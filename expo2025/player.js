@@ -22,7 +22,8 @@ export function player(){
   function confine(x,y){
     const w=panel.offsetWidth,h=panel.offsetHeight
     const margin=Math.min(6,Math.max(0,(innerWidth-w)/2))
-    const top=Math.min(72,Math.max(0,innerHeight-h-12))
+    const edge=document.querySelector('header').getBoundingClientRect().bottom
+    const top=Math.min(edge+6,Math.max(0,innerHeight-h-8))
     const left=Math.max(margin,Math.min(x,innerWidth-w-margin))
     panel.style.left=left+'px'
     panel.style.top=Math.max(top,Math.min(y,innerHeight-h-6))+'px'
@@ -80,15 +81,18 @@ export function player(){
     delete status.dataset.error
     drive=false;seen=false;failed=false;started=false
     panel.classList.remove('apple');link.textContent='YouTube で開く ↗'
-    if(yt){yt.destroy();yt=null}
+    const active=yt
+    yt=null;onChange=null
+    try{active?.destroy()}catch{}
     container.replaceChildren()
+    status.textContent=''
     $('#sync').setAttribute('aria-pressed','false')
     $('#music').setAttribute('aria-pressed','false')
   }
   function error(){
     drive=false;failed=true;seen=false
     status.dataset.error='1'
-    status.textContent='再生できない場合は右のリンクへ'
+    status.textContent='外部で再生できます'
     $('#sync').setAttribute('aria-pressed','false')
     onChange?.('error')
   }
@@ -118,7 +122,7 @@ export function player(){
     onChange=act?.update
     const seq=token
     panel.hidden=false
-    compact(innerWidth<650||innerHeight<530)
+    compact(innerWidth<=760||innerHeight<=545||matchMedia('(pointer:coarse)').matches)
     $('#sourceName').textContent=name
     status.textContent='YouTube に接続中…'
     $(drive?'#sync':'#music').setAttribute('aria-pressed','true')
@@ -155,10 +159,20 @@ export function player(){
       setTimeout(()=>{if(seq===token&&!seen&&!failed)error()},16000)
     }catch{if(seq===token)error()}
   }
-  $('#closeAudio').onclick=()=>{
-    const callback=drive&&onChange
-    close();callback?.('closed')
+  function dismiss(){
+    if(panel.hidden)return
+    const callback=onChange
+    close()
+    callback?.('closed')
+    $('#scene').focus({preventScroll:true})
   }
+  $('#closeAudio').onclick=dismiss
+  document.addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&!panel.hidden&&!document.querySelector('dialog[open]')){
+      e.stopImmediatePropagation()
+      dismiss()
+    }
+  },true)
   return {open,close,watchAt,song,
     get visible(){return !panel.hidden},get driving(){return drive},
     time(){

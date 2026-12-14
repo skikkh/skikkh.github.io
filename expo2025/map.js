@@ -272,7 +272,7 @@ export function atlas(w,nav,go,ui){
     if(sec-last>.085){
       const p=nav.focus.base,z=nav.focus.mode==='air'&&nav.focus.range>250?0:1
       const k=radar.clientWidth/(z?320:948)
-      diagram(radar,k,z?p.x:clamp(p.x,-250,250),z?p.z:clamp(p.z,-240,240),true)
+      if(k>0)diagram(radar,k,z?p.x:clamp(p.x,-250,250),z?p.z:clamp(p.z,-240,240),true)
       last=sec
     }
     pins.hidden=!labels||nav.focus.mode!=='air'||nav.focus.range<89

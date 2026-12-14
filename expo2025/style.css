@@ -506,25 +506,43 @@ body[data-act] #distance{bottom:-16px}
 }
 
 
-#audioHead{touch-action:none;cursor:grab;user-select:none}
+#audioHead{touch-action:manipulation;cursor:grab;user-select:none}
 #audioHead:active,#moveAudio:active{cursor:grabbing}
 #audioHead strong{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;flex:1}
+#moveAudio,#sourceName{touch-action:none}
 #moveAudio{cursor:grab;width:22px;height:29px;flex:none}
 #moveAudio svg{width:16px;stroke-width:3.5}
 #shrinkAudio{display:flex;gap:4px;align-items:center;justify-content:center;font-size:11px;white-space:nowrap;border-radius:18px;padding:0 9px;height:27px;background:#ffffff1f;flex:none}
 #shrinkAudio svg{width:14px;height:14px}
 #audio.apple #shrinkAudio{display:none}
-#audio.small{width:234px;max-width:calc(100% - 12px);padding:0 4px 4px;border-radius:13px}
-#audio.small #embed{height:200px;aspect-ratio:auto}
-#audio.small #audioHead{padding:0 1px;height:32px;min-height:32px;gap:3px;font-size:10px}
-#audio.small .video-foot{display:none}
-#audio.small #closeAudio{height:30px;width:29px}
-#audio.small #shrinkAudio{padding:0 7px;height:24px;font-size:10px}
-#audio.small:has(#syncState[data-error]) .video-foot{display:flex}
+/* YouTube 最小表示。小窓の上下には UI を置かない。 */
+#audio.small{
+ width:246px;max-width:none;height:200px;padding:0 0 0 46px;right:var(--edge);
+ border:0;box-shadow:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;
+ border-radius:0;pointer-events:none
+}
+#audio.small #embed{width:200px;height:200px;aspect-ratio:auto;pointer-events:auto;box-shadow:0 2px 15px #00102054}
+#audio.small #audioHead{
+ position:absolute;left:0;top:0;width:42px;height:auto;min-height:0;gap:0;flex-direction:column;
+ background:#0c2132ee;box-shadow:inset 0 0 0 1px #ffffff30,0 3px 11px #06132429;
+ padding:0;border-radius:21px;pointer-events:auto;overflow:hidden
+}
+#audio.small #audioHead button{height:44px;width:42px;padding:0;background:none;border-radius:0}
+#audio.small #audioHead button:is(:hover,:focus-visible){background:#ffffff18;outline-offset:-4px}
+#audio.small #audioHead #closeAudio{order:-1}
+#audio.small :is(#closeAudio,#shrinkAudio) svg{width:19px;height:19px}
+#audio.small #audioHead :is(#sourceName,span),#audio.small>.video-foot:not(#embed){display:none}
+#audio.small:has(#syncState[data-error])>.video-foot:not(#embed){
+ display:flex;position:absolute;right:204px;top:138px;width:42px;height:42px;min-height:0;
+ background:#0c2132ee;border-radius:50%;padding:0;pointer-events:auto
+}
 #audio.small #syncState{display:none}
-@media(max-width:650px){#audio.small{width:214px;right:9px;top:calc(var(--top) + 49px)}#audio:not(.small) #audioHead{padding:0;letter-spacing:0}#audio:not(.small) #sourceName{font-size:10px}}
-@media(max-height:520px) and (orientation:landscape){
- #audio.small{right:5px;top:calc(var(--top) + 43px);width:218px}
+#audio.small #ytLink{width:100%;height:100%;font-size:0;text-align:center;line-height:42px}
+#audio.small #ytLink:after{content:'↗';font-size:20px}
+#audio:not(.small) #closeAudio{height:40px;width:40px;flex:none}
+@media(max-width:760px){#audio.small{right:9px;top:calc(var(--top) + 46px)}#audio:not(.small) #audioHead{padding:0;letter-spacing:0}#audio:not(.small) #sourceName{font-size:10px}}
+@media(max-height:545px) and (orientation:landscape){
+ #audio.small{right:6px;top:calc(var(--top) + 43px)}
  body:has(#audio.small:not([hidden])) #showControls{width:calc(100% - 246px)}
 }
 
@@ -617,4 +635,124 @@ body[data-act=drone] #eventTitle,html[lang=en] #eventTitle{letter-spacing:-.014e
  body[data-act]:has(#audio:not([hidden])) #showControls{width:calc(100% - 296px)}
  body[data-act]:has(#audio.small:not([hidden])) #showControls{width:calc(100% - 246px)}
  body[data-act]:has(#audio:not([hidden])) .show-name{display:none}
+}
+
+/* スマホでは遠景を優先する。位置表示、移動、視界の設定は同じ操作パネルに収める。 */
+.handset{display:none}
+.i-more{stroke-width:3.1}
+.handheld{
+ --edge:14px;--top:calc(12px + env(safe-area-inset-top));
+ --bottom:calc(12px + env(safe-area-inset-bottom));
+}
+.handheld .handset{display:inline-flex}
+.handheld #brand,.handheld #hint,.handheld .shows:not(.expand){display:none}
+.handheld .shade{background:linear-gradient(#03182b55,transparent 15%,transparent 82%,#04162562)}
+.handheld header{gap:10px;align-items:center;z-index:8}
+.handheld .tools{gap:6px;flex:none}
+.handheld #placeMenu,.handheld #eventsOpen{height:37px;padding:0 12px;font-size:12px;gap:6px;background:#061c2da3;border-color:#fcffff42}
+.handheld #placeMenu{padding:0 11px 0 5px;overflow:hidden}
+.handheld #placeMenu img{width:29px;height:28px;flex:none}
+.handheld #placeMenu span{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.handheld #placeMenu svg{width:12px}
+.handheld #eventsOpen svg{width:17px}
+.handheld header .tools :is(.round,#daylight,#dream){width:37px;height:37px;min-width:0;padding:0}
+.handheld #daylight span,.handheld #daylight .i-swap,.handheld #dream span{display:none}
+.handheld #moreOpen[aria-expanded=true],.handheld #eventsOpen[aria-expanded=true]{background:#eefbff;color:#102b39}
+.handheld .shows.expand,#morePanel{
+ position:absolute;display:grid;gap:7px;left:auto;right:var(--edge);transform:none;top:calc(var(--top) + 47px);
+ width:min(342px,calc(100% - var(--edge) * 2));max-height:calc(100dvh - var(--top) - var(--bottom) - 58px);
+ border-radius:21px;border:1px solid #d4f3ff30;background:#081d2eeb;color:#fafeff;
+ box-shadow:0 13px 50px #0315224a;backdrop-filter:blur(21px) saturate(140%);-webkit-backdrop-filter:blur(21px) saturate(140%);padding:13px;z-index:7;
+ overflow:auto;overscroll-behavior:contain}
+.handheld .shows.expand{right:0;top:46px;width:min(344px,100%);grid-template-columns:repeat(2,minmax(0,1fr));padding:9px}
+.handheld .shows button{
+  border-radius:13px;position:relative;overflow:hidden;margin:0;height:79px;
+  padding:0 9px 10px;display:flex;align-items:end;justify-content:flex-start;gap:6px;
+  background-size:cover;background-position:50% 49%;font-size:12px;color:white;
+  text-shadow:0 1px 5px #000d}
+.handheld .shows button svg{display:inline;width:16px;height:16px;margin-bottom:1px}
+.handheld .shows button+button:before{display:none}
+.handheld .shows button[data-act=drone]{background-image:linear-gradient(transparent 28%,#021022ee),url(views/drone-370.webp)}
+.handheld .shows button[data-act=fire]{background-image:linear-gradient(transparent 28%,#021022ee),url(views/fire-297.webp)}
+.handheld .shows button[data-act=day]{background-image:linear-gradient(transparent 25%,#021925e3),url(views/day-105.webp)}
+.handheld .shows button[data-act=night]{background-image:linear-gradient(transparent 30%,#021022e8),url(views/night-1115.webp)}
+.handheld #moving{width:max-content;max-width:calc(100vw - 16px);left:50%;bottom:var(--bottom);transform:translateX(-50%);display:flex}
+.handheld #dock{padding:4px;min-width:0;gap:0;max-width:100%;background:#071d30b8}
+.handheld #dock button{font-size:11px;height:37px;gap:5px;letter-spacing:.01em;padding:0 clamp(7px,2.6vw,14px)}
+.handheld #dock button svg{width:16px;height:16px}
+.handheld #dock button .i-play{padding:3.5px;width:17px;height:17px}
+.handheld :is(#movie,#map,#cameras) span,.handheld #dock .divider{display:none}
+.handheld #walking{left:calc(50% - 50vw + var(--edge));bottom:61px;gap:10px}
+.handheld #walking #stick{width:68px;height:68px;background:#061c2b63;box-shadow:0 2px 11px #00102b26;border:1px solid #e6f9ff60;backdrop-filter:blur(6px)}
+.handheld #walking #stick b{width:30%;height:30%}
+.handheld #walking #stick svg{opacity:.79}
+.handheld #walking #halt{height:32px;padding:0 10px;font-size:11px}
+.handheld #halt svg{width:16px}
+.handheld #lap{position:absolute;left:0;bottom:calc(100% + 9px);top:auto}
+.handheld #morePanel #spot{width:100%;position:static;max-width:100%;display:block;pointer-events:auto;text-shadow:none;padding:4px 4px 5px}
+#morePanel #title,#morePanel #title.long{font-size:19px;line-height:1.35;margin:7px 0 11px;max-width:100%;overflow-wrap:anywhere}
+#morePanel #locator{font-size:10px;margin:0}
+#morePanel #number{font-size:10px}
+#morePanel .pager{gap:6px;max-width:100%;flex-wrap:wrap}
+#morePanel .pager button{height:35px}
+#morePanel #others{display:flex;font-size:12px;gap:9px}
+body[data-mode=camera] #morePanel #others{display:none}
+#moveTools,#viewTools,#settingTools{border-top:1px solid #d6f0ff27;padding-top:8px;display:flex;align-items:center;gap:5px}
+body:not(:is([data-mode=walk],[data-mode=roof])) #moveTools{display:none}
+#morePanel #onFoot{display:flex;gap:4px;flex:1}
+#morePanel #onFoot button{font-size:11px;min-height:34px;padding:0 8px;gap:4px}
+#morePanel #onFoot svg{width:14px}
+#morePanel #onFoot #pace{min-width:35px}
+#morePanel #distance{font-size:10px;position:static;display:block;padding:0 1px;background:none}
+.handheld #morePanel #navigator{position:static;display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:10px;width:100%;align-items:center}
+#morePanel #radar{display:block;width:62px;height:62px;flex:none}
+#morePanel #radar span{font-size:8px;top:0}
+#morePanel .actions{display:flex;gap:4px;background:none;border:0;box-shadow:none;padding:0;flex-wrap:wrap}
+#morePanel .actions button{height:36px;width:36px}
+#morePanel .actions .divider{display:none}
+#settingTools{justify-content:space-around}
+#settingTools :is(.round,#dream){width:38px;height:38px}
+#settingTools #dream span{display:none}
+#hideTools{padding:10px;font-size:12px;border-radius:11px;background:#ffffff14}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
+.handheld #pins{opacity:.91}
+.handheld #notify{max-width:min(92vw,420px);top:calc(var(--top) + 51px);font-size:11px;z-index:3}
+.handheld[data-act] #walking{bottom:145px}
+.handheld[data-act] #eventTitle{font-size:18px;line-height:1.15}
+.handheld[data-act] #eventMeta{font-size:10px;letter-spacing:.045em;margin-bottom:4px}
+.handheld[data-act] .event-head{gap:8px;margin-bottom:8px}
+.handheld[data-act] #back,.handheld[data-act] #sync{height:36px;font-size:11px;gap:5px;padding:0 10px}
+.handheld[data-act] .shade{background:linear-gradient(#02091658,transparent 17%,transparent 64%,#010617b8)}
+.handheld[data-act] #showControls{bottom:var(--bottom)}
+@media(max-width:399px){
+ .handheld[data-act] #help{display:none}
+}
+@media(max-width:360px){
+ .handheld[data-act] #sync span{display:none}
+ .handheld[data-act] #sync{width:37px;padding:0}
+}
+@media(max-width:380px){
+ .handheld{--edge:10px}
+ .handheld #dock button{padding:0 7px}
+ .handheld .tools{gap:4px}
+ .handheld #eventsOpen{padding:0 9px}
+ #morePanel #onFoot button{padding:0 6px;font-size:10px}
+ #morePanel .actions{gap:2px}
+ #morePanel .actions button{width:32px}
+}
+@media(max-width:340px){
+ .handheld #dock button{padding:0 5px;gap:3px;font-size:10px}
+ #morePanel #distance{display:none}
+ #morePanel .actions button{width:30px}
+ #morePanel #radar{width:48px;height:48px}
+}
+@media(max-height:545px) and (orientation:landscape){
+ .handheld #walking{bottom:0}
+ .handheld[data-act] #walking{bottom:87px}
+ .handheld #walking #stick{width:60px;height:60px}
+ .handheld #walking #halt{position:absolute;bottom:68px}
+ .handheld .shows button{height:64px}
+ .handheld #morePanel{width:366px}
+ .handheld #lap{bottom:calc(100% + 51px)}
 }

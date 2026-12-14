@@ -33,19 +33,26 @@ export const hazePass=`
     vec3 amber=mix(vec3(1.,.885,.692),vec3(1.,.574,.239),dusk);
     vec3 base=mix(vec3(.51,.611,.71),vec3(.67,.46,.509),dusk);
     vec3 shaft=amber*(.56+.63*dusk)*sunbeams;
-    float jitter=hash(gl_FragCoord.xy);
+    // 地面近くの薄い層を飛び越えないように、各区間の幅を両端から計算する。
+    // 空を向いた光線では微小なサンプルのずれが筋にならないよう変動幅を抑える。
+    float openSky=smoothstep(760.,1800.,limit)*smoothstep(-.023,.095,dir.y);
+    float jitter=mix(.5,hash(gl_FragCoord.xy),mix(.27,.022,openSky));
+    float strength=thickness<=1.?thickness:1.+.55*(thickness-1.);
     float air=1.;
     vec3 sum=vec3(0.);
     vec3 wind=vec3(-time*.0071,time*.0021,time*.0048);
     float span=end-start;
-    float bias=mix(1.57,.21,smoothstep(25.,93.,start));
-    float den=1./(exp2(bias)-1.);
-    float stride=span/float(STEPS);
+    float bias=mix(5.86,.94,smoothstep(3.,105.,start));
+    float den=span/(exp2(bias)-1.);
+    float a=start;
+    float highPass=smoothstep(4.,13.,origin.y)*(1.-smoothstep(20.,156.,origin.y));
+    float above=smoothstep(-.021,.12,dir.y);
+    float skylane=highPass*above;
     for(int k=0;k<STEPS;k++){
-      float f=(float(k)+jitter)/float(STEPS);
-      float stepExp=exp2(bias*f);
-      float s=start+span*(stepExp-1.)*den;
-      float seg=stride*stepExp*bias*.693147*den;
+      float b=start+(exp2(bias*float(k+1)/float(STEPS))-1.)*den;
+      float s=mix(a,b,jitter);
+      float seg=b-a;
+      a=b;
       vec3 p=origin+dir*s;
       float y=max(0.,p.y);
       float radius=length(p.xz);
@@ -60,18 +67,21 @@ export const hazePass=`
       float shape=textureLod(vapor,uv,0.).r;
       float noise=textureLod(vapor,uv*3.25-wind*1.55+vec3(.24,.55,.18),0.).r;
       float bank=smoothstep(.382,.733,.73*shape+.27*noise);
-      float clear=through(p);
+      float clear=mix(through(p),.76,smoothstep(63.,175.,s)*.84+openSky*.12);
       float glow=ring*.77+grove*.51;
       float local=(.29+.94*bank)*(.47+.53*higher);
       float density=.00027*higher+.00066*local*floorH;
       vec3 fog;
       if(night<.5){
-        float ray=(ring*.94+grove*.63+.31)*near;
-        density+=near*local*(.00132+.0065*ray+.00086*dusk);
-        density+=floorH*bank*(.00124+.00228*dusk)*(.36+bay);
-        density*=1.+.77*dusk;
+        float canopy=1.-smoothstep(6.8,13.4,y);
+        float ray=(ring*.88+grove*.84+.14)*near*canopy;
+        density+=near*local*(.00083+.0039*ray+.00052*dusk)*(.2+.8*canopy);
+        density+=floorH*(.25+.75*bank)*(.00092+.00156*dusk)*(.36+bay);
+        density*=(1.+.38*dusk)*(1.-.67*skylane);
+        density*=1.-.68*openSky;
         density+=pond*exp(-.89*y)*(.006+bank*.014);
-        fog=base*(.352+.34*clear)+shaft*clear*(.76+ray*1.42);
+        fog=base*(.44+.39*clear)+shaft*clear*(.28+.16*floorH+ray*.94);
+        fog=mix(fog,base*.94+amber*.17,skylane);
         fog=mix(fog,vec3(.27,.363,.492)+.244*amber*ring*clear,after*.71);
       }else{
         float layer=exp(-abs(p.y-.34)*(.69-.32*bank));
@@ -99,7 +109,7 @@ export const hazePass=`
         fog+=vec3(.31,.38,.54)*clear*(.22+.73*near);
       }
       float distanceFade=1.-.79*smoothstep(370.,1230.,s);
-      float absorption=1.-exp(-seg*thickness*density*distanceFade);
+      float absorption=1.-exp(-seg*strength*density*distanceFade);
       sum+=fog*absorption*air;
       air*=1.-absorption;
       if(air<.054)break;

@@ -1,3 +1,4 @@
+import {handset} from './handset.js'
 import {skyClock} from './clock.js'
 import {stations,cameras} from './cameras.js'
 import {icons,icon} from './icons.js'
@@ -13,6 +14,7 @@ const body=document.body,canvas=$('#scene'),music=player()
 const params=new URLSearchParams(location.search)
 const touched=matchMedia('(pointer:coarse)').matches
 icons()
+handset()
 let world,nav,chart,show,cams,clock,loading=true,failed=false,stop=false
 let mainClock=0,last=0,timeout,tooltip,openFilm=0,scale=1,frameCounter=0,frameStart=0
 function message(msg,ms=2900){

@@ -8,7 +8,7 @@ export function finish(renderer,camera,light,mobile,film){
   const adapted=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{type,depthBuffer:false,minFilter:T.NearestFilter,magFilter:T.NearestFilter}))
   let index=0,lastFrame=0,initialized=false
   const ao=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
-  const fog=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
+  const fog=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
   const uniforms={...light.uniforms,adaptation:{value:0},lens:{value:0},exposure:{value:adapted[0].texture},eye:{value:camera.matrixWorld},mist:{value:fog.texture},mistSize:{value:new T.Vector2()},image:{value:rt.texture},depthMap:{value:rt.depthTexture},occlusion:{value:ao.texture},nearFar:{value:new T.Vector2()},size:{value:new T.Vector2()},projection:{value:new T.Vector2()},sunUV:{value:new T.Vector3()},night:light.uniforms.night,fire:light.uniforms.fire,dream:light.uniforms.dream,dusk:light.uniforms.dusk,focus:{value:new T.Vector2()}}
   const highlights=Array.from({length:5},()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false}))
   highlights.forEach((target,i)=>uniforms['glow'+i]={value:target.texture})
@@ -97,7 +97,7 @@ export function finish(renderer,camera,light,mobile,film){
       gl_FragColor=vec4(vec3(factor),1.);
     }`)
   const volume=pass(hazePass)
-  volume.material.defines={STEPS:film?52:mobile?13:22}
+  volume.material.defines={STEPS:film?56:mobile?19:28}
   volume.frustumCulled=false
   const grade=pass(`
     uniform sampler2D mist;

@@ -381,6 +381,7 @@ export function controls(world,canvas,ui){
     touches.delete(e.pointerId)
     const now=performance.now()
     if(!v||v.dist>=7||now-v.start>450||pan)return
+    if(document.body.classList.contains('uncluttered'))return
     if(walking()){destination(e);return}
     if(now-lastTap<345&&aim.mode==='air'){
       const origin=world.camera.position

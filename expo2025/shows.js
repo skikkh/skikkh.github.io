@@ -158,7 +158,7 @@ export function shows(world,nav,player,ui){
     }
     if(pos>=act.duration-.01)seek(0)
     rate(1);run(false)
-    $('#sync span').textContent='同期を終了'
+    $('#sync span').textContent='映像を閉じる'
     player.open(act.video,act.by,pos,{
       update(state){
         if(!active)return
@@ -182,6 +182,8 @@ export function shows(world,nav,player,ui){
     const rates=player.driving?[1,1.5,2,.5]:[1,1.5,2,4,.5]
     rate(rates[(rates.indexOf(speed)+1)%rates.length])
   }
+  const labelSync=()=>$('#sync').setAttribute('aria-label',$('#sync span').textContent)
+  new MutationObserver(labelSync).observe($('#sync span'),{childList:true})
   $('#sync').onclick=sync
   bar.oninput=()=>seek(+bar.value)
   chapter.onclick=openChapters

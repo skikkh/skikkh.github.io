@@ -28,7 +28,8 @@
         <img src="./mark.svg" width="53" height="48" alt="">
         <span>大阪・関西万博<small>EXPO 2025 <i></i> 夢洲回遊</small></span>
       </button>
-      <nav class="shows glass tour" aria-label="ショーを再生">
+      <button class="handset tour glass" id="placeMenu" aria-label="現在地と見どころ"><img src="./mark.svg" width="28" height="28" alt=""><span>大阪・関西万博</span><i data-icon="down"></i></button>
+      <nav id="eventsMenu" class="shows glass tour" aria-label="ショーを再生">
         <button data-act="drone" title="One World, One Planet."><i data-icon="drone"></i>ドローンショー</button>
         <button data-act="day" title="水と空気のシンフォニー"><i data-icon="fountain"></i>昼の噴水</button>
         <button data-act="night" title="アオと夜の虹のパレード"><i data-icon="rainbow"></i>アオと夜の虹</button>
@@ -36,16 +37,27 @@
       </nav>
       <button class="showing glass" id="back"><i data-icon="back"></i>散策に戻る</button>
       <div class="tools">
+        <button id="eventsOpen" class="handset tour glass" aria-expanded="false" aria-controls="eventsMenu"><i data-icon="fire"></i>ショー</button>
         <button id="daylight" class="tour glass" title="時刻と天気を選ぶ" aria-label="時刻と天気" aria-controls="weather" aria-expanded="false">
           <i data-icon="sun"></i><span>昼</span><i data-icon="swap"></i>
         </button>
+        <button id="moreOpen" class="handset tour round glass" aria-label="その他の操作" title="その他の操作" aria-expanded="false" aria-controls="morePanel"><i data-icon="more"></i></button>
         <button id="dream" class="glass" title="幻想の夜景に切り替える" aria-pressed="false" aria-label="幻想の夜景"><i data-icon="dream"></i><span>幻想</span></button>
         <button class="tour glass round" id="music" aria-label="公式ソング・音楽" title="公式ソング・音楽"><i data-icon="music"></i></button>
-        <button class="showing glass" id="sync" title="YouTube の音声付き映像に3Dを合わせます" aria-pressed="false"><i data-icon="sound"></i><span>映像と同期</span></button>
+        <button class="showing glass" id="sync" aria-label="映像と同期" title="YouTube の音声付き映像に3Dを合わせます" aria-pressed="false"><i data-icon="sound"></i><span>映像と同期</span></button>
+        <button id="cleanView" class="showing glass round" title="映像を閉じて景色だけを見る。画面タップで操作を戻す" aria-label="映像を閉じて景色だけを見る。画面タップで操作を戻す"><i data-icon="clearView"></i></button>
         <button class="glass round" id="help" aria-label="操作方法と出典" title="操作方法と出典"><i data-icon="info"></i></button>
         <button class="glass round" id="fullscreen" aria-label="全画面" title="全画面"><i data-icon="full"></i></button>
       </div>
     </header>
+    <aside id="morePanel" hidden aria-label="散策と表示の設定">
+      <div id="placeTools"></div>
+      <div id="moveTools"></div>
+      <div id="viewTools"></div>
+      <div id="settingTools"></div>
+      <button id="hideTools"><i data-icon="clearView"></i>景色だけを見る</button>
+    </aside>
+    <span id="reveal" role="status" class="sr-only"></span>
     <section id="weather" class="tour glass" aria-label="時刻と天気" hidden>
       <div class="clock-head"><strong>時刻と天気</strong><output id="hourValue" for="hour">12:00</output><button id="weatherClose" aria-label="設定を閉じる"><i data-icon="x"></i></button></div>
       <div id="phases"></div>
@@ -79,6 +91,7 @@
     <div id="moving" class="tour">
       <div id="walking" role="group" aria-label="歩行操作">
         <div id="stick" aria-label="前後左右にドラッグして移動"><i data-icon="arrows"></i><b></b></div>
+        <button id="halt" class="handset glass" aria-label="歩行を止める"><i data-icon="pause"></i><span></span></button>
         <div id="onFoot">
           <button id="forward" class="glass" aria-pressed="false"><i data-icon="walk"></i><span>自動で歩く</span></button>
           <button id="circuit" class="glass" aria-pressed="false"><i data-icon="restart"></i><span>屋上を一周</span></button>
@@ -129,7 +142,7 @@
     </section>
     <div id="notify" role="status" aria-live="polite"></div>
     <aside id="audio" class="glass" hidden>
-      <div id="audioHead"><button id="moveAudio" title="ドラッグで移動、押すと位置を切り替え" aria-label="プレーヤーの位置を変える"><i data-icon="grip"></i></button><strong id="sourceName"></strong><button id="shrinkAudio" aria-label="小窓で再生" title="小窓で再生" aria-pressed="false"><i data-icon="mini"></i><span>小窓</span></button><button id="closeAudio" title="再生を終了" aria-label="再生を終了"><i data-icon="x"></i></button></div>
+      <div id="audioHead"><button id="moveAudio" title="ドラッグで移動、押すと位置を切り替え" aria-label="プレーヤーの位置を変える"><i data-icon="grip"></i></button><strong id="sourceName"></strong><button id="shrinkAudio" aria-label="小窓で再生" title="小窓で再生" aria-pressed="false"><i data-icon="mini"></i><span>小窓</span></button><button id="closeAudio" title="映像と音声を閉じる" aria-label="映像と音声を閉じる"><i data-icon="x"></i></button></div>
       <div id="embed"></div>
       <div class="video-foot"><span id="syncState">接続中…</span><a id="ytLink" target="_blank" rel="noopener">YouTube で開く ↗</a></div>
     </aside>
@@ -176,9 +189,10 @@
       <dt>上空</dt><dd>ドラッグで回転、ホイールかピンチで拡大・縮小。右ドラッグまたは2本指で平行移動します。地面をダブルクリックすると付近に降りられます。</dd>
       <dt>歩く</dt><dd>地面をクリックまたはタップすると、白い輪の位置まで歩きます。ドラッグで見回し、W・A・S・D、矢印キー、左のスティックでも移動できます。Shift で早歩き。「屋上を一周」では速度と位置を選べます。</dd>
       <dt>ショー</dt><dd>歩行中は今いる位置、会場全景からは正面席で始まります。観覧中も歩けます。「現在地」で演出の方角を向き、マップで別の場所に移れます。建物に隠れるときは「正面」へ。定点カメラでは方角が固定されます。場面名から好きな瞬間へ移動できます。</dd>
-      <dt>映像と同期</dt><dd>記録映像の音と再生時刻に合わせて3Dが動きます。「小窓」で映像を縮小し、上の帯をドラッグして移動できます。× で映像を閉じても3Dは続きます。</dd>
+      <dt>映像と同期</dt><dd>記録映像の音と再生時刻に合わせて3Dが動きます。スマホでは最小の小窓で開きます。点のついたボタンをドラッグして移動、四隅のボタンで拡大できます。× で映像と音声を閉じても3Dは続きます。</dd>
       <dt>カメラ</dt><dd>会期中の定点写真をもとにした3D再現です。方向・画角は固定しています。画面の矢印、数字キー、または [ と ] で地点を切り替えます。照明、天候や人の動きは演出です。実際の混雑状況や当時の録画は表示しません。</dd>
       <dt>空と時間</dt><dd>右上の時刻ボタンで早朝から夜まで15分ごとに選べます。晴れと雨上がりは時刻とは別に設定できます。「夕暮れを眺める」では約95秒かけて夕方から夜へと移ります。時刻や天気は演出用の設定です。星のボタンは、天の川やオーロラと光の粒が会場を包む創作の夜景です。もう一度押すと元の空に戻ります。画面右の霧のボタンで霞の濃さを変えられます。</dd>
+      <dt>景色だけを見る</dt><dd>ショー中は斜線入りの目のボタン、散策中は「その他の操作」から選べます。外部映像を終了し、すべての操作表示を消します。画面をタップするか H キーで元に戻ります。</dd>
       <dt>音楽</dt><dd>音符ボタンから公式ソングのミュージックビデオを開けます。外部プレーヤーは選択時にのみ読み込みます。動画の再生には通信が必要です。</dd>
     </dl>
     <h3>再現範囲</h3>
