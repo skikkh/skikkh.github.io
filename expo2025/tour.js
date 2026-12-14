@@ -1,3 +1,4 @@
+import {plinthBlock} from './statues.js'
 import {counterAccess} from './registration.js'
 import {boothBlock} from './stalls.js'
 import {serviceBlock} from './joinery.js'
@@ -24,6 +25,10 @@ export function catalogue(db,guide){
   return guide.map(info=>{
     const {name,id,at,code}=info
     if(info.spot!=null)return {...spots[info.spot],...info}
+    if(code==='X04'){
+      const p=[-41.73,1.67,162.34],t=[-18.9,5.72,151.22]
+      return {...info,p,t,street:[p,t],mark:[-19.09,12.8,149.35],mode:'walk',index:-1,fov:45}
+    }
     if(code==='P23'||code==='P32'){
       const at=code==='P23'
       const p=at?[127.63,1.67,119.53]:[83.8,1.67,112.18]
@@ -103,7 +108,7 @@ export function controls(world,canvas,ui){
   function ground(x,z){
     const counter=counterAccess(x,z)
     if(counter!==null)return counter
-    if(!Number.isFinite(x+z)||nav.blocked(x,z)||serviceBlock(x,z)||boothBlock(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
+    if(!Number.isFinite(x+z)||plinthBlock(x,z)||nav.blocked(x,z)||serviceBlock(x,z)||boothBlock(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
     if(z>187+.292*x&&x> -196&&x<80)return false
     if(Math.hypot(x+57,z-183.22)<1)return false
     for(const a of [-.55,0,.55])for(const b of [-.55,0,.55]){

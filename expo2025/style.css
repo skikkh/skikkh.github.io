@@ -645,15 +645,20 @@ body[data-act=drone] #eventTitle,html[lang=en] #eventTitle{letter-spacing:-.014e
  --bottom:calc(12px + env(safe-area-inset-bottom));
 }
 .handheld .handset{display:inline-flex}
-.handheld #brand,.handheld #hint,.handheld .shows:not(.expand){display:none}
+.handheld #hint,.handheld .shows:not(.expand){display:none}
 .handheld .shade{background:linear-gradient(#03182b55,transparent 15%,transparent 82%,#04162562)}
 .handheld header{gap:10px;align-items:center;z-index:8}
 .handheld .tools{gap:6px;flex:none}
-.handheld #placeMenu,.handheld #eventsOpen{height:37px;padding:0 12px;font-size:12px;gap:6px;background:#061c2da3;border-color:#fcffff42}
-.handheld #placeMenu{padding:0 11px 0 5px;overflow:hidden}
-.handheld #placeMenu img{width:29px;height:28px;flex:none}
-.handheld #placeMenu span{min-width:0;overflow:hidden;text-overflow:ellipsis}
-.handheld #placeMenu svg{width:12px}
+.handheld #eventsOpen{height:37px;padding:0 12px;font-size:12px;gap:6px;background:#061c2da3;border-color:#fcffff42}
+.handheld #brand{font-size:clamp(13px,3.6vw,16px);gap:6px;text-shadow:0 1px 6px #03121caa;letter-spacing:.045em}
+.handheld #brand img{width:clamp(32px,8.9vw,39px);height:auto;filter:drop-shadow(0 1px 4px #00152855)}
+.handheld #brand small{font-size:clamp(7px,1.85vw,8.1px);line-height:1.15;font-weight:650;gap:6px;margin-top:4px}
+#mediaShelf{display:flex;gap:10px;margin:0 0 23px;flex-wrap:wrap}
+#mediaShelf button{background:#102e38;color:white;padding:9px 17px;font-size:13px;border-radius:40px;min-height:42px}
+#mediaShelf button:hover{background:#225262}
+body[data-act] #mediaShelf{display:none}
+#settingTools #movie{border:1px solid #effaff32;background:#ffffff0c;height:38px;border-radius:22px;padding:0 13px;font-size:12px}
+#settingTools #movie svg{width:16px;height:16px;padding:4px}
 .handheld #eventsOpen svg{width:17px}
 .handheld header .tools :is(.round,#daylight,#dream){width:37px;height:37px;min-width:0;padding:0}
 .handheld #daylight span,.handheld #daylight .i-swap,.handheld #dream span{display:none}
@@ -678,7 +683,7 @@ body[data-act=drone] #eventTitle,html[lang=en] #eventTitle{letter-spacing:-.014e
 .handheld .shows button[data-act=night]{background-image:linear-gradient(transparent 30%,#021022e8),url(views/night-1115.webp)}
 .handheld #moving{width:max-content;max-width:calc(100vw - 16px);left:50%;bottom:var(--bottom);transform:translateX(-50%);display:flex}
 .handheld #dock{padding:4px;min-width:0;gap:0;max-width:100%;background:#071d30b8}
-.handheld #dock button{font-size:11px;height:37px;gap:5px;letter-spacing:.01em;padding:0 clamp(7px,2.6vw,14px)}
+.handheld #dock button{font-size:12px;height:38px;gap:6px;letter-spacing:.01em;padding:0 clamp(9px,3vw,16px)}
 .handheld #dock button svg{width:16px;height:16px}
 .handheld #dock button .i-play{padding:3.5px;width:17px;height:17px}
 .handheld :is(#movie,#map,#cameras) span,.handheld #dock .divider{display:none}
@@ -734,7 +739,7 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
 }
 @media(max-width:380px){
  .handheld{--edge:10px}
- .handheld #dock button{padding:0 7px}
+ .handheld #dock button{padding:0 9px}
  .handheld .tools{gap:4px}
  .handheld #eventsOpen{padding:0 9px}
  #morePanel #onFoot button{padding:0 6px;font-size:10px}
@@ -742,7 +747,9 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
  #morePanel .actions button{width:32px}
 }
 @media(max-width:340px){
- .handheld #dock button{padding:0 5px;gap:3px;font-size:10px}
+ .handheld #dock button{padding:0 8px;gap:4px;font-size:11px}
+ .handheld #eventsOpen{font-size:11px;padding:0 7px}
+ .handheld header{gap:6px}
  #morePanel #distance{display:none}
  #morePanel .actions button{width:30px}
  #morePanel #radar{width:48px;height:48px}
@@ -756,3 +763,22 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
  .handheld #morePanel{width:366px}
  .handheld #lap{bottom:calc(100% + 51px)}
 }
+
+#listening{position:absolute;z-index:3;left:var(--edge);top:calc(var(--top) + 61px);display:flex;align-items:center;gap:0;background:#081d2aaf}
+#listening button{height:40px;font-size:12px;gap:7px;border-radius:99px}
+#listening svg{width:16px;height:16px}
+#volume{width:40px;color:#d6e8f4}
+#volume[aria-pressed=true]{color:#affbef}
+#listenLive{padding:0 15px 0 7px}
+#listenLive svg{width:12px;height:12px}
+#listening button:hover{background:#ffffff22}
+#fieldSources{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 19px}
+#fieldSources button{font-size:12px;color:#145463;background:#e3eff1;padding:8px 13px;border-radius:40px}
+.handheld #listening{top:calc(var(--top) + 46px)}
+.handheld #listening button{height:35px;font-size:11px}
+.handheld #listening svg{width:15px}
+body:has(#moreOpen[aria-expanded=true],#eventsOpen[aria-expanded=true],#weather:not([hidden]),#audio:not([hidden])) #listening{display:none}
+.recordings{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0}
+.recordings button{display:flex;gap:8px;align-items:center;font-size:13px;color:#f6fafc;border-radius:25px;padding:10px 17px;background:#123844}
+.recordings svg{width:15px;height:15px;color:#a8efea}
+#notes .recCredit{font-size:11px;color:#526c73;line-height:1.425;margin:8px 0 19px}

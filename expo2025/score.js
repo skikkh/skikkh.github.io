@@ -261,14 +261,14 @@ function disconnect(mesh,ranges){
  return (a.length-next.length)/3
 }
 
-export async function staff(scene,light,ring){
+export async function staff(scene,light,ring,extra=[]){
  const [data,letters]=await Promise.all(['score','letters'].map(k=>fetch('model/'+k+'.json').then(r=>r.json())))
  const root=new T.Group(),near=new T.Group()
  root.name='P23　オーストリア館'
  scene.add(root);root.add(near)
  const point=sampler(data.axis)
  const old=ring.find(m=>m.userData.group===103)
- const removed=disconnect(old,data.original.concat(data.stands))
+ const removed=disconnect(old,data.original.concat(data.stands,extra))
  const counters=stalls(root,near,light,letters)
  const stair=staircase(root,near,light,data.stair)
  stair.group.visible=false

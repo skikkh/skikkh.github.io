@@ -28,7 +28,6 @@
         <img src="./mark.svg" width="53" height="48" alt="">
         <span>大阪・関西万博<small>EXPO 2025 <i></i> 夢洲回遊</small></span>
       </button>
-      <button class="handset tour glass" id="placeMenu" aria-label="現在地と見どころ"><img src="./mark.svg" width="28" height="28" alt=""><span>大阪・関西万博</span><i data-icon="down"></i></button>
       <nav id="eventsMenu" class="shows glass tour" aria-label="ショーを再生">
         <button data-act="drone" title="One World, One Planet."><i data-icon="drone"></i>ドローンショー</button>
         <button data-act="day" title="水と空気のシンフォニー"><i data-icon="fountain"></i>昼の噴水</button>
@@ -43,7 +42,6 @@
         </button>
         <button id="moreOpen" class="handset tour round glass" aria-label="その他の操作" title="その他の操作" aria-expanded="false" aria-controls="morePanel"><i data-icon="more"></i></button>
         <button id="dream" class="glass" title="幻想の夜景に切り替える" aria-pressed="false" aria-label="幻想の夜景"><i data-icon="dream"></i><span>幻想</span></button>
-        <button class="tour glass round" id="music" aria-label="公式ソング・音楽" title="公式ソング・音楽"><i data-icon="music"></i></button>
         <button class="showing glass" id="sync" aria-label="映像と同期" title="YouTube の音声付き映像に3Dを合わせます" aria-pressed="false"><i data-icon="sound"></i><span>映像と同期</span></button>
         <button id="cleanView" class="showing glass round" title="映像を閉じて景色だけを見る。画面タップで操作を戻す" aria-label="映像を閉じて景色だけを見る。画面タップで操作を戻す"><i data-icon="clearView"></i></button>
         <button class="glass round" id="help" aria-label="操作方法と出典" title="操作方法と出典"><i data-icon="info"></i></button>
@@ -106,8 +104,6 @@
         <button id="walk" aria-pressed="false"><i data-icon="walk"></i>歩く</button>
         <button id="map"><i data-icon="map"></i><span>会場</span>マップ</button>
         <button id="cameras" aria-label="ライブカメラの3D再現" aria-pressed="false"><i data-icon="camera"></i><span>ライブ</span>カメラ</button>
-        <span class="divider"></span>
-        <button id="movie"><i data-icon="play"></i>映像<span>1:00</span></button>
       </nav>
     </div>
     <aside class="tour" id="navigator">
@@ -141,6 +137,10 @@
       </div>
     </section>
     <div id="notify" role="status" aria-live="polite"></div>
+    <aside id="listening" hidden class="glass tour" aria-label="null² の音">
+      <button id="volume" aria-label="周囲の音を聴く" aria-pressed="false"><i data-icon="mute"></i></button>
+      <button id="listenLive" title="null² の前で録音された動画を再生"><i data-icon="play"></i>現地の音</button>
+    </aside>
     <aside id="audio" class="glass" hidden>
       <div id="audioHead"><button id="moveAudio" title="ドラッグで移動、押すと位置を切り替え" aria-label="プレーヤーの位置を変える"><i data-icon="grip"></i></button><strong id="sourceName"></strong><button id="shrinkAudio" aria-label="小窓で再生" title="小窓で再生" aria-pressed="false"><i data-icon="mini"></i><span>小窓</span></button><button id="closeAudio" title="映像と音声を閉じる" aria-label="映像と音声を閉じる"><i data-icon="x"></i></button></div>
       <div id="embed"></div>
@@ -184,6 +184,16 @@
     <form method="dialog"><button class="close" aria-label="閉じる"><i data-icon="x"></i></button></form>
     <h2 id="infoTitle">夢洲回遊　先行公開版</h2>
     <p>大阪・関西万博の会場を巡る、個人制作の非公式3Dツアーです。建物は外観を中心に再構成しています。会場の細部、各館の映像演出、カメラの位置は現在も実景と照合中です。</p>
+    <div id="mediaShelf">
+      <button id="movie"><i data-icon="play"></i>映像を見る</button>
+      <button id="music" aria-pressed="false"><i data-icon="music"></i>万博の音楽</button>
+    </div>
+    <h3>会場の音と光</h3>
+    <div class="recordings"><button data-field="EUlaNM2anM8" data-title="万博会場の「音」を覚えていますか？"><i data-icon="play"></i>会場の音を聴く</button><button data-field="SQsawVMI3qs" data-title="「null²」を体験"><i data-icon="play"></i>null² を体験</button></div>
+    <p class="recCredit">大阪・関西万博公式チャンネルの記録映像</p>
+    <h3>null² の音と光</h3>
+    <p>近づくと響く低音は現地の録音をもとにした合成音です。音の強さに合わせて鏡膜が震え、ホルンの中心の光が変化します。ブラウザで音が出ない場合はスピーカーのボタンを押してください。</p>
+    <div id="fieldSources"><button data-field="P85DZth7wVc">昼の現地音</button><button data-field="rSEIoPJmtAA">夜の光</button><button data-field="Hxlu2p_zL0Y">夜の「さようなら」</button></div>
     <h3>歩き方</h3>
     <dl>
       <dt>上空</dt><dd>ドラッグで回転、ホイールかピンチで拡大・縮小。右ドラッグまたは2本指で平行移動します。地面をダブルクリックすると付近に降りられます。</dd>
@@ -193,7 +203,7 @@
       <dt>カメラ</dt><dd>会期中の定点写真をもとにした3D再現です。方向・画角は固定しています。画面の矢印、数字キー、または [ と ] で地点を切り替えます。照明、天候や人の動きは演出です。実際の混雑状況や当時の録画は表示しません。</dd>
       <dt>空と時間</dt><dd>右上の時刻ボタンで早朝から夜まで15分ごとに選べます。晴れと雨上がりは時刻とは別に設定できます。「夕暮れを眺める」では約95秒かけて夕方から夜へと移ります。時刻や天気は演出用の設定です。星のボタンは、天の川やオーロラと光の粒が会場を包む創作の夜景です。もう一度押すと元の空に戻ります。画面右の霧のボタンで霞の濃さを変えられます。</dd>
       <dt>景色だけを見る</dt><dd>ショー中は斜線入りの目のボタン、散策中は「その他の操作」から選べます。外部映像を終了し、すべての操作表示を消します。画面をタップするか H キーで元に戻ります。</dd>
-      <dt>音楽</dt><dd>音符ボタンから公式ソングのミュージックビデオを開けます。外部プレーヤーは選択時にのみ読み込みます。動画の再生には通信が必要です。</dd>
+      <dt>音楽</dt><dd>「万博の音楽」から公式テーマソングを配信元で聴けます。外部プレーヤーは選択時にのみ読み込みます。動画の再生には通信が必要です。</dd>
     </dl>
     <h3>再現範囲</h3>
     <p>建物とリングは公開3Dデータをもとにしています。木の位置と樹冠は計測点群と航空写真から推定しました。計測の死角、樹種、木目、照度、店舗の陳列、遠景には推定や演出が含まれます。散策できる範囲は実際の通行範囲と異なります。</p>
@@ -201,6 +211,8 @@
     <h3>出典と利用条件</h3>
     <p>国土交通省都市局「<a href="https://www.geospatial.jp/ckan/dataset/plateau-27999-osaka-shi-2025" target="_blank" rel="noopener">2025年大阪・関西万博 3D都市モデル（Project PLATEAU）</a>」を加工して制作しました。<strong>非営利利用に限ります。</strong> 詳細は<a href="https://gic-plateau.s3.ap-northeast-1.amazonaws.com/2025/expo-doc/3d-license/license.pdf" target="_blank" rel="noopener">利用規約（PDF）</a>をご確認ください。</p>
     <p>ライブカメラは博覧会協会の<a href="https://www.expo2025.or.jp/wp/wp-content/uploads/JKA2025.pdf#page=1" target="_blank" rel="noopener">万博ライブ情報カメラの写真6点</a>と<a href="https://livecam.asia/expo/" target="_blank" rel="noopener">ライブカメラDBの配信一覧</a>を参照。位置、高さ、画角は推定値です。放送局の中継は撮影エリアごとにまとめています。</p>
+    <p>null² の音響と動きは<a href="https://note.com/ochyai/n/n7ec2ae741214" target="_blank" rel="noopener">落合陽一氏の解説</a>、<a href="https://www.itmedia.co.jp/pcuser/articles/2508/29/news066.html" target="_blank" rel="noopener">ホルンのLEDと動作機構</a>、<a href="https://www.youtube.com/watch?v=gajCgxXHo-s" target="_blank" rel="noopener">現地映像</a>を参照しました。色の変化、灯具の位置と音は近似です。「現地の音」では撮影者の動画を開きます。</p>
+    <p>フランス館の階段は<a href="https://presse.franceosaka2025.fr/sites/presse/files/2025-02/press_release_launch-france_pavilion_2025.pdf#page=13" target="_blank" rel="noopener">フランス館の発表資料</a>と<a href="https://www.youtube.com/watch?v=SlWprsVzMdQ" target="_blank" rel="noopener">現地の夜間映像</a>で照合しました。鏡面の曲率・光色と切り替えのタイミングは近似です。</p>
     <p>オーストリア館の木の五線譜は<a href="https://www.werkraum.com/en/projects/expo-osaka-2025-pavilion-austria/" target="_blank" rel="noopener">構造設計資料</a>と<a href="https://www.hetgallery.com/expo2025-austria-pavilion.html" target="_blank" rel="noopener">外階段・木組みの写真</a>を参照。全長91m、幅4.3m、斜材265本、鋼柱5本を基準に組み直しました。照明色と音符の位置は推定です。</p>
     <p>東西ゲートは<a href="https://wood.jp/12-product/expo2025/gate.html" target="_blank" rel="noopener">木材の仕様</a>と会場の計測点群、当日登録・免税センターは<a href="https://note.com/yota_nakamura/n/n85bd7cc06e77" target="_blank" rel="noopener">入口の記録写真</a>を参照しました。</p>
     <p>アメリカ館は<a href="https://www.youtube.com/watch?v=Ye6u95H_zis" target="_blank" rel="noopener">協会の紹介映像</a>と<a href="https://www.gbrc.or.jp/expo2025/" target="_blank" rel="noopener">日本建築総合試験所の施設資料</a>を参照し、左右の映像装置で星条旗が動く場面を再構成しています。</p>

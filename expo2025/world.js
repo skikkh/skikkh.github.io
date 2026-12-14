@@ -1,3 +1,5 @@
+import {parvis} from './statues.js'
+import {france,gateSigns} from './france.js'
 import {registration} from './registration.js'
 import {staff} from './score.js'
 import {portals,withoutOldGates} from './gates.js'
@@ -45,7 +47,8 @@ export async function createWorld(canvas,progress,film=false){
   }))
   withoutOldGates(low)
   scene.add(...low,...ring)
-  const austria=await staff(scene,light,ring)
+  await parvis(scene,light,ring)
+  const austria=await staff(scene,light,ring,gateSigns)
   const gateways=await portals(scene,light)
   progress(84)
   island(scene,light,terrainMap.park)
@@ -54,6 +57,7 @@ export async function createWorld(canvas,progress,film=false){
   canyon(scene,light)
   const refund=await registration(scene,light)
   const craft=await joinery(scene,light)
+  const stair=await france(renderer,scene,light,mobile,film)
   const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film)
   const fittings=await illumination(scene,light,mobile)
   const meshFence=ring.find(m=>m.userData.group===200)
@@ -87,6 +91,7 @@ export async function createWorld(canvas,progress,film=false){
           const meshes=await loadMeshes('b'+g.key,buildingMat)
           try{
             if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
+            if(g.key==='47')stair.split(meshes)
             if(g.key==='52')austria.split(meshes)
             if(g.key==='60'){refund.split(meshes);pavilion.split(meshes);refund.group.visible=true}
             if(g.key==='4'){craft.split(meshes);craft.active=true}
@@ -127,6 +132,7 @@ export async function createWorld(canvas,progress,film=false){
     jets.visible=[1,2].includes(jets.material.uniforms.mode.value)
     shows.update(seconds)
     dust.visible=!!(light.uniforms.dream.value&&light.uniforms.night.value)
+    stair.update(camera,groups.some(g=>g.key==='47'&&g.hi))
     pavilion.update(camera,seconds,groups.some(g=>g.key==='60'&&g.hi))
     draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
     post.composite()
@@ -141,5 +147,5 @@ export async function createWorld(canvas,progress,film=false){
     camera.updateProjectionMatrix()
   }
   progress(100)
-  return {shows,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {shows,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

@@ -1,5 +1,8 @@
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
+import {iris} from './irisLight.js'
+import {gallery} from './portalGlass.js'
+import {reading} from './resonance.js'
 import {unpack} from './data.js'
 const V=(...a)=>new T.Vector3(...a)
 const origin=V(-16.434,0,150.559)
@@ -8,7 +11,7 @@ attribute vec3 mechanical;
 varying vec3 shiny,profile;
 uniform vec3 axle;
 uniform float id;
-uniform float time;
+uniform float time,pulse;
 varying vec3 P;
 void main(){
   float r=mechanical.y;
@@ -16,10 +19,10 @@ void main(){
   float phase=time*(.49+.043*id)+id*1.784;
   float wide=id<1.5?1.38:.76;
   float motor=sin(phase)+.32*sin(phase*2.49);
-  float speaker=sin(time*17.71+id)*pow(max(.0,sin(phase*2.29)),5.);
-  float move=motor*.218+.036*speaker;
+  float speaker=(.16+pulse)*sin(18.99*time+id)*(.74+.26*sin(phase*2.29));
+  float move=motor*.182+.048*speaker;
   float influence=exp(-r*r/(wide*wide*2.))*gap;
-  float wrinkle=sin(r*12.-time*3.8+phase)*gap;
+  float wrinkle=sin(r*12.-time*3.8+phase)*gap+sin(r*18.-time*12.6)*pulse*.47;
   vec3 p=position+axle*influence*(move+.017*wrinkle);
   shiny=normal;
   profile=vec3(mechanical.x,r,mechanical.z+move*influence);
@@ -50,8 +53,10 @@ varying vec3 shiny,profile;
 uniform float id;
 uniform vec3 axle;
 uniform vec3 focus;
+uniform float pulse;
+float sq(float a){return a*a;}
 varying vec3 P;
-`+common+`
+`+common+iris+`
 void main(){
   if(P.y<captureFloor)discard;
   vec3 base=normalize(shiny);
@@ -64,7 +69,7 @@ void main(){
   float width=id<1.5?1.38:.76;
   float impulse=exp(-r*r/(width*width*2.));
   float f=.267*motor*impulse*(r/width);
-  float throb=.052*sin(14.*r-3.8*time+t)*impulse;
+  float throb=(.042*sin(14.*r-3.8*time+t)+.043*pulse*sin(18.*r-12.6*time))*impulse;
   vec3 n=normalize(base+radial*(f+throb)*profile.x);
   vec3 eye=normalize(cameraPosition-P);
   vec3 ray=reflect(-eye,n);
@@ -78,10 +83,50 @@ void main(){
   vec3 nested=mix(bounce,silver*.15,occlusion);
   vec3 result=mix(reflection,nested,sat(.74*block+.38*deep+.28*occlusion));
   float neck=smoothstep(.38,.84,profile.z/width);
-  result*=.37+.63*neck;
+  result*=.53+.47*neck;
+  result+=reflection*night*.37;
   result=mix(result,vec3(.004,.005,.009),throat*(.61+.37*deep));
   float edge=1.-smoothstep(.008,.067,profile.x);
   result=mix(result,vec3(.358,.386,.417)*(.93-.74*night),edge*.95);
+  // 球状のくぼみの底に丸いLED。縁の返りは曲面の視線と法線でずれる。
+  vec3 lateral=normalize(cross(axle,vec3(0.,1.,0.)));
+  vec3 bottom=cross(axle,lateral);
+  float az=atan(dot(radial,bottom),dot(radial,lateral));
+  float radius=id<1.5?.77:.392;
+  float a=r/radius;
+  float activity=.87+.15*sin(time*.83+id)+.22*pulse;
+  float patternTime=time*.192+id*.127;
+  vec3 led=irisColor(time,id,night);
+  float glow=(.54+.46*night)*activity;
+  float off=irisPhase(time,id);
+  float spin=az-1.68*time+1.27*sin(a*6.74+time*.73)+.38*sin(time*.64+id);
+  float curl=sin(3.*spin+1.22*sin(2.*spin-7.*a)+sin(4.*az+14.*a+time)+a*5.42);
+  float ripple=sin(1.89*curl+2.*spin-9.*a+time*.78);
+  float swish=sin(4.*spin+ripple*.76+5.*az+12.*a);
+  float halo=.13+.86*smoothstep(-.76,.69,ripple+.41*swish);
+  float rim=exp(-sq((a-.79-.041*curl)*19.));
+  float seam=exp(-sq((a-.952)*62.));
+  float pixel=1.-smoothstep(.91,1.01,a);
+  float ink=smoothstep(-.22,.097,curl*.58+sin(2.*spin-9.*a)*.51+ripple*.72);
+  vec3 eyeLight=led*(.062+(1.006+.64*swish)*ink+rim*.83+seam);
+  eyeLight+=vec3(.91,.981,1.)*(1.56*rim*rim+.73*seam+(ink*halo)*1.91);
+  float luminous=off*glow*(.725+night*.826);
+  float spread=exp(-3.54*max(0.,a-1.));
+  float multiple=exp(-sq(8.*(a-1.182)))*.61+exp(-sq(11.*(a-1.58)))*.41;
+  float reflectionRim=pow(sat(abs(dot(ray,axle))),12.);
+  vec3 silverReturn=(vec3(.762,.81,1.)*(.07+.318*reflectionRim)+led*.132)*night;
+  // 膜の折れ目に沿い、建物のライン光源と中央の発光部が細く反射する。
+  float bands=abs(fract(profile.z*1.13+.48)-.5);
+  float joint=1.-smoothstep(.004,.008+fwidth(bands),bands);
+  float horizon=exp(-sq((ray.y+.056)*33.))+exp(-sq((ray.y-.183)*24.))*.66;
+  float dash=smoothstep(-.56,.28,sin(az*4.21+a*2.16+ripple*.06));
+  float porthole=exp(-sq((a-1.31+.037*ripple)*21.))+.61*exp(-sq((a-1.592)*27.));
+  result+=(vec3(1.12,.897,.56)*horizon*(.22+.617*dash)+vec3(.356,.399,.48)*joint*.52)*night;
+  result+=vec3(.85,.91,1.)*luminous*(porthole*(.41+.57*dash)+.191*reflectionRim);
+  result+=silverReturn*(.266+impulse*.49+.18*sin(az*5.+patternTime*7.));
+  result+=luminous*(eyeLight*pixel+led*(.208*spread+.646*multiple*(.35+.65*halo)+.093*reflectionRim));
+  result+=led*glow*off*pow(sat(abs(dot(n,lateral))),13.)*.117;
+  result+=vec3(.679,.688,.842)*pow(1.-sat(abs(dot(eye,n))),4.)*.151;
   gl_FragColor=vec4(haze(max(vec3(.001),result),P),1.);
 }`
 // 反射膜の区別は、XY座標や三角形の向きだけに依存しない。面ごとの建物番号と展開図を読む。
@@ -101,7 +146,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
   camera.position.copy(probe)
   const group=new T.Group()
   group.name='null²　六つの可動曲面'
-  const uniforms={...light.uniforms,localScene:wrap(cube.texture),origin:wrap(probe)}
+  const uniforms={...light.uniforms,pulse:wrap(.33),localScene:wrap(cube.texture),origin:wrap(probe)}
   scene.add(group);group.visible=false
   for(const [id,count,total,direction,focus] of meshes){
     const geometry=new T.BufferGeometry()
@@ -128,6 +173,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
         vec3 normal0=normalize(cross(dFdx(P),dFdy(P)));
         vec2 dir=abs(dot(normal0.xz,U0))<.703?U0:V0;
         bool vertical=abs(normal0.y)<.5;
+        if(vertical&&P.y<2.235&&uv.x> -3.056&&uv.x<1.018&&uv.y>-.058&&uv.y<1.989)discard;
         bool faceU=abs(dot(normal0.xz,U0))>.703;
         float side=faceU?uv.y:uv.x-1.;
         vec2 local=vec2(side,P.y-.25);
@@ -149,13 +195,24 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
         vec3 col=reflectCity(P,normal,.39+1.21*pow(sideDist,8.));
         vec3 silver=vec3(.489,.519,.56);
         col=mix(silver*.12,col,edge);
+        float entrance=(1.-smoothstep(3.93,7.36,P.y))*(1.-smoothstep(7.,12.,length(uv-vec2(0.,.5))));
+        vec3 reflected=reflect(normalize(P-cameraPosition),normal);
+        float thin=exp(-pow(abs(reflected.y-.036)*31.,2.))+.46*exp(-pow(abs(reflected.y+.173)*13.,2.));
+        col+=night*edge*(.31+.691*entrance)*(.06+.88*thin)*vec3(.96,.813,.6);
+        col+=night*entrance*vec3(.16,.108,.046)*(.21+.74*edge);
         if(!vertical)col*=.74;
         if(P.y<.24)col*=.38;
-        col+=vec3(.028,.033,.048)*night;
+        float cornice=1.-smoothstep(.004,.012,min(abs(local.x-2.*floor(local.x/2.+.5)),abs(local.y-2.*floor(local.y/2.+.5))));
+        float lower=1.-smoothstep(3.4,8.,P.y);
+        col+=vec3(.052,.071,.108)*night;
+        col+=(vec3(.084,.062,.047)+.036*phase/19.)*night*lower;
+        col*=1.-cornice*.17*(1.-smoothstep(.008,.066,length(fwidth(local))));
+        if(P.y<.236)col=vec3(.033,.036,.041);
         gl_FragColor=vec4(haze(col*.967,P),1.);
       }
     `
   })
+  const {reflect}=gallery(scene,light,uniforms,common)
   let last='',frame=-1
   function split(items){
     for(const m of items){
@@ -178,6 +235,8 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
     last=''
   }
   function update(view,sec,loaded){
+    const {force,hit}=reading(sec)
+    uniforms.pulse.value=force*.91+hit*.78
     group.visible=loaded
     if(!loaded)return
     const u=light.uniforms
@@ -186,9 +245,9 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
     last=key;frame=sec
     const old=u.wetMirror.value,level=u.wetLevel.value
     u.wetMirror.value=null;u.wetLevel.value=-100
-    mirror.visible=group.visible=false
+    reflect.visible=mirror.visible=group.visible=false
     try{camera.update(renderer,scene)}
-    finally{mirror.visible=group.visible=true;u.wetMirror.value=old;u.wetLevel.value=level}
+    finally{reflect.visible=mirror.visible=group.visible=true;u.wetMirror.value=old;u.wetLevel.value=level}
   }
-  return {split,update,group}
+  return {split,update,group,horns:meshes.map(m=>m[4])}
 }

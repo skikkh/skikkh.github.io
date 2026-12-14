@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 export function handset(){
   const body=document.body, tray=$('morePanel'), events=$('eventsMenu')
   const match=matchMedia('(max-width:760px), (max-height:545px) and (max-width:1024px)')
-  const tools=[['spot','placeTools'],['onFoot','moveTools'],['distance','moveTools'],['navigator','viewTools'],...['dream','music','help','fullscreen'].map(n=>[n,'settingTools'])]
+  const tools=[['spot','placeTools'],['onFoot','moveTools'],['distance','moveTools'],['navigator','viewTools'],...['dream','movie','help','fullscreen'].map(n=>[n,'settingTools'])]
   const keep=tools.map(([name,id])=>{
     const el=$(name),mark=document.createComment(name)
     el.before(mark)
@@ -44,7 +44,6 @@ export function handset(){
   for(const name of ['events','more']){
     $(name+'Open').onclick=()=>display(menu===name?'':name)
   }
-  $('placeMenu').onclick=()=>display(menu==='more'?'':'more')
   $('hideTools').onclick=()=>clear(true)
   $('cleanView').onclick=()=>clear(true)
   let tap
@@ -73,7 +72,7 @@ export function handset(){
   new MutationObserver(track).observe($('distance'),{childList:true})
   track()
   document.addEventListener('pointerdown',e=>{
-    if(menu&&!e.target.closest('#morePanel,#eventsMenu,#placeMenu,#eventsOpen,#moreOpen'))display('')
+    if(menu&&!e.target.closest('#morePanel,#eventsMenu,#eventsOpen,#moreOpen'))display('')
   })
   events.addEventListener('click',e=>{if(e.target.closest('button'))display('')})
   tray.addEventListener('click',e=>{
@@ -89,12 +88,4 @@ export function handset(){
       clear(false);e.stopImmediatePropagation()
     }
   },true)
-  const title=$('title')
-  const name=()=>{
-    const t=title.textContent
-    $('placeMenu').querySelector('span').textContent=t
-    $('placeMenu').title=t
-  }
-  new MutationObserver(name).observe(title,{childList:true,characterData:true,subtree:true})
-  name()
 }

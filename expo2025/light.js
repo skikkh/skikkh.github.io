@@ -1,3 +1,4 @@
+import {reflectedIris} from './irisLight.js'
 import {areaRig,localLight} from './linear-light.js'
 import {microSurface,reflectiveInterface,residualDrops} from './micro.js'
 import {displayFilter,buildingInput,receiveLight,lighting} from './lighting.js'
@@ -141,6 +142,7 @@ vec3 surfaceNormal(sampler2D map,vec2 uv,vec3 n,vec3 view,float strength){
   return normalize(n+strength*(S*m.x-T*m.y)*inversesqrt(max(1.e-12,max(dot(S,S),dot(T,T)))));
 }
 
+  `+reflectedIris+`
   // 06OC95982D の舗装境界。直交した壁面グリッドとは異なる敷地の折れ線に従う。
   float mirrorSite(vec2 p){
     float edge=1e3;
@@ -168,7 +170,7 @@ void main(){
     if((building==117.&&P.y>8.68)||(building==131.&&P.y>7.594))discard;
   #endif
   vec3 n=normalize(cross(dFdx(P),dFdy(P)));
-  if((kind==9||kind==10||kind==11)&&abs(dot(toolNormal,n))>.62)n=normalize(toolNormal)*sign(dot(toolNormal,n));
+  if((kind==9||kind==10||kind==11||kind==12)&&abs(dot(toolNormal,n))>.62)n=normalize(toolNormal)*sign(dot(toolNormal,n));
   vec3 view=normalize(cameraPosition-P);
   float dist=distance(P,cameraPosition);
   float r=length(P.xz);
@@ -240,7 +242,7 @@ void main(){
       float stripe=1.-smoothstep(.112,.134+aa,abs(edge+.42));
       vec3 noise=texture2D(grain,road*.847).rgb;
       vec3 fines=texture2D(grain,road*1.923).rgb;
-      vec3 basalt=vec3(.115,.119,.131)*(.53+noise.r*.71+fines.b*.33);
+      vec3 basalt=vec3(.178,.181,.192)*(.53+noise.r*.71+fines.b*.33);
       float stones=smoothstep(.61,.835,noise.r)*smoothstep(.51,.65,fines.r);
       basalt+=.117*stones;
       float whiteLine=(1.-smoothstep(.067,.098+aa,abs(dot(P.xz-vec2(-23.91,155.65),vec2(.93,.367)))))*smoothstep(151.65,152.11,P.z);
@@ -454,8 +456,19 @@ void main(){
     if(barCount>0&&dist<63.&&kind!=4&&kind!=6&&kind!=7){
       fixtures+=nearFixtures(P,n,view,base,sat(gloss*3.13))*(1.-smoothstep(54.,63.,dist));
     }
+    #ifndef FACADES
+    if(kind==1&&abs(P.x+15.)<29.&&abs(P.z-149.)<30.){
+      fixtures+=forecourt(P,n,view,base)*smoothstep(-.24,.19,mirrorSite(P.xz));
+    }
+    #endif
     float inter=level*(.74+.26*level);
     result=rgbLight(result,inter*rgbLight(reflected,fixtures));
+  }
+  if(kind==12){
+    float wrapLight=.54+.46*dot(n,normalize(vec3(-.42,.73,.54)));
+    float edge=pow(1.-sat(dot(n,view)),3.);
+    vec3 diffuse=base*(vec3(.196,.163,.154)+vec3(.196,.167,.127)*wrapLight);
+    result+=diffuse*(.59+.339*power+.135*tile.g)+vec3(.074,.081,.102)*edge;
   }
   if(kind==10){
     float trough=smoothstep(.19,.76,P.y)*(1.-smoothstep(.95,1.74,P.y));

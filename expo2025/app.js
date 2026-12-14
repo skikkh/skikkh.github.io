@@ -1,3 +1,4 @@
+import {soundfield} from './soundfield.js'
 import {handset} from './handset.js'
 import {skyClock} from './clock.js'
 import {stations,cameras} from './cameras.js'
@@ -15,7 +16,7 @@ const params=new URLSearchParams(location.search)
 const touched=matchMedia('(pointer:coarse)').matches
 icons()
 handset()
-let world,nav,chart,show,cams,clock,loading=true,failed=false,stop=false
+let field,world,nav,chart,show,cams,clock,loading=true,failed=false,stop=false
 let mainClock=0,last=0,timeout,tooltip,openFilm=0,scale=1,frameCounter=0,frameStart=0
 function message(msg,ms=2900){
   clearTimeout(timeout);$('#notify').textContent=msg
@@ -48,6 +49,7 @@ function spot(s){
   else if(s.mode==='air')hint(touched?'ドラッグで回転　ピンチで拡大・縮小':'ドラッグで回転　スクロールでズーム')
 }
 function fail(reason){
+  field?.halt()
   stop=true;failed=true;loading=false;body.dataset.mode='air'
   body.classList.remove('loading');body.classList.add('failed')
   $('#fallback').hidden=false
@@ -70,6 +72,7 @@ function events(){
   const notes=$('#notes'),sound=$('#soundtrack'),film=$('#film'),reel=$('#reel')
   $('#help').onclick=()=>{nav?.stop();notes.showModal()}
   $('#music').onclick=()=>{
+    if(notes.open)notes.close()
     if(music.visible)music.close()
     else{nav?.stop();sound.showModal()}
   }
@@ -114,6 +117,7 @@ function events(){
     }
   }
   $('#movie').onclick=$('#flatFilm').onclick=()=>{
+    if(notes.open)notes.close()
     nav?.stop();music.close();engaged()
     film.showModal()
     reel.currentTime=0
@@ -152,13 +156,14 @@ function resize(){
 }
 function frame(t){
   if(stop)return
-  if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
+  if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock,true);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
   const seconds=(t-(last||t-16.7))*.001
   last=t;mainClock+=seconds
   nav.tick(Math.min(.095,Math.max(.001,seconds)))
   clock.step(seconds)
   if(!show.active)cams.update(seconds)
   const elapsed=show.active?show.step(seconds):mainClock
+  field.update(mainClock,false)
   world.render(elapsed)
   chart.update(mainClock)
   if(!frameStart)frameStart=t
@@ -181,6 +186,7 @@ async function start(){
     world=await createWorld(canvas,v=>{$('#loading').value=v})
     resize();addEventListener('resize',resize)
     const ui={spot,engaged,knob:$('#stick b'),message}
+    field=soundfield(world,music)
     nav=controls(world,canvas,ui)
     chart=atlas(world,nav,go,ui)
     show=shows(world,nav,music,ui)
