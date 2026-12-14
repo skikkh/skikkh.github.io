@@ -3,6 +3,11 @@ import {batch} from './scenery.js'
 import {channel,incandescent} from './fixtures.js'
 import {festival,rampLevel,switchShed} from './festival.js'
 import {feast,feastGround} from './feast.js'
+import {theatre,stageGround} from './theatre.js'
+import {waraii,laughterGround} from './waraii.js'
+import {conch,conchGround} from './conch.js'
+import {messe,messeGround} from './messe.js'
+import {orbital} from './orbital.js'
 import {ocean,bridgeLevel} from './ocean.js'
 import {brocade,brocadeGround} from './brocade.js'
 import {flame,flameGround} from './flame.js'
@@ -343,6 +348,11 @@ export async function sills(scene,light,letters,ring){
     if(s.key==='W02')mountain(s,block)
     else if(s.key==='W04')await brocade(s,block)
     else if(s.key==='W03')flame(s,block)
+    else if(s.key==='W10-S'||s.key==='W10-B')theatre(s,block)
+    else if(s.key==='W10')waraii(s,block)
+    else if(s.key==='W09')conch(s,block)
+    else if(s.key==='W11')messe(s,block)
+    else if(s.key==='W07')orbital(s,block)
     else if(s.key==='W06')ocean(s,block)
     else if(s.key==='W05')feast(s,block)
     else if(s.key==='W01')studio(s,block)
@@ -378,5 +388,5 @@ export async function sills(scene,light,letters,ring){
     }
     return false
   }
-  return {split,update,blocked,rampLevel:(x,z)=>bridgeLevel(x,z)??brocadeGround(x,z)??flameGround(x,z)??feastGround(x,z)??mountainGround(x,z)??rampLevel(x,z)}
+  return {split,update,blocked,rampLevel:(x,z)=>messeGround(x,z)??conchGround(x,z)??stageGround(x,z)??laughterGround(x,z)??bridgeLevel(x,z)??brocadeGround(x,z)??flameGround(x,z)??feastGround(x,z)??mountainGround(x,z)??rampLevel(x,z)}
 }

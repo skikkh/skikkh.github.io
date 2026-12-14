@@ -1,0 +1,242 @@
+// よしもと館の建築。路面と同じ位置を基準に、球面と二つの芝生の丘の下に通路を通す。
+import * as T from './lib/three.module.min.js'
+import {V,meshBatch,brushed,axis,attach} from './join.js'
+import {ornament} from './ornament.js'
+import {incandescent} from './fixtures.js'
+const tau=2*Math.PI,pi=Math.PI,steel=0x485552,iron=0x363b42,brace=0x92999c
+const mix=(a,b,t)=>a+(b-a)*t
+const clamp=k=>Math.min(1,Math.max(0,k))
+const margin=z=>Math.max(1.843,.384*Math.abs(z)-.376)
+let terrain
+function shape(S){
+  const [A,B,m]=S.hill
+  function point(i,j,l){
+    let v=33.6*j/(B-1)-16.8
+    return [(2*l-1)*mix(margin(v),18.02,i/(A-1)),m[(l*B+j)*A+i]*.001,v]
+  }
+  function height(x,z){
+    const dx=x-S.x,dz=z-S.z
+    if(Math.abs(dx)>23||Math.abs(dz)>23)return
+    const u=dx*S.n[1]-dz*S.n[0],v=dx*S.n[0]+dz*S.n[1]
+    if(Math.abs(u)>18.02||Math.abs(v)>16.8)return
+    const w=margin(v)
+    if(Math.abs(u)<w)return .011
+    const i0=(Math.abs(u)-w)/(18.02-w)*(A-1),j0=(v/33.6+.5)*(B-1)
+    const i=Math.min(A-2,Math.floor(i0)),j=Math.max(0,Math.min(B-2,Math.floor(j0)))
+    const k=((u>0?B:0)+j)*A+i
+    return Math.max(0,.001*mix(mix(m[k],m[k+1],i0-i),mix(m[k+A],m[k+1+A],i0-i),j0-j))
+  }
+  terrain=height
+  const lawn=brushed(S,[.257,.391,.273],`
+    vec2 grassAt=localP.xz*.46+vec2(.051,.24)*P.y;
+    vec3 meadow=texture2D(grass,grassAt).rgb;
+    float pitchL=abs(fract(localP.x*.48+.492)-.5);
+    float jointL=(1.-smoothstep(.0003,.0025+.7*fwidth(localP.x),pitchL))*(1.-smoothstep(13.,26.,dist));
+    base*=.76+meadow*.582+sampleGrit*.138-.109*jointL;
+    base*=.65+.35*smoothstep(8.84,11.03,length(localP.xz));
+    n=normalize(n+vec3(meadow.gb-.37,meadow.g-.36)*.194);
+    gloss=.008;
+  `,`
+    result+=base*(.085+.318*power)*(.48+.52*smoothstep(9.,15.,length(localP.xz)));
+  `,10)
+  const cliff=brushed(S,[.099,.233,.183],`
+    float lineL=abs(fract(localP.z*.993)-.5);
+    base*=.961+.139*sampleGrit.r-.235*(1.-smoothstep(.001,.004+fwidth(localP.z),lineL));
+  `,'result+=power*base*vec3(.28,.35,.32);')
+  for(let l=0;l<2;l++){
+    let pos=[],idx=[],side=[],edges=[]
+    for(let j=0;j<B;j++)for(let i=0;i<A;i++){
+      let k=j*A+i,[x,y,z]=point(i,j,l)
+      pos.push(x,y>.021?y:-.011,z)
+      if(i&&j)idx.push(k,k-1,k-A,k-A,k-1,k-A-1)
+      if(i===0){
+        side.push(x,-.06,z,x,y,z)
+        if(j){let h=2*j;edges.push(h-2,h-1,h,h,h-1,h+1)}
+      }
+    }
+    for(let [q,r,t]of [[pos,idx,lawn],[side,edges,cliff]]){
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(q,3))
+      g.setIndex(r)
+      attach(S,t===lawn?'左右の丘':'客用通路の側壁',g,t)
+    }
+  }
+}
+export const laughterGround=(x,z)=>terrain?.(x,z)
+
+function membrane(S){
+  // 点群の色境界は球面の経度で扱う。内外から透過する光に強い方向性がある。
+  const mat=brushed(S,[.835,.245,.143],`
+    vec3 locus=localP-vec3(.0,10.191,0.);
+    float latitude=locus.y;
+    float turnL=atan(abs(locus.x)+.000001,abs(locus.z)+.000002);
+    float heightL=localP.y;
+    float areaL=turnL*9.581;
+    float wPanel=abs(fract(areaL/1.003)-.5);
+    float grainL=texture2D(grain,vec2(areaL*.147,heightL*.827)).r;
+    float seamL=(1.-smoothstep(.001,.006+fwidth(areaL),wPanel))*min(1.,.021/(.0001+fwidth(areaL)));
+    float panelL=.038*cos(6.264*areaL+.094*sin(heightL*3.83));
+    float creaseL=.102*sin(areaL*47.2+sin(heightL*.56)*2.3+sin(areaL*19.1))*exp(-abs(heightL-3.3)*1.42);
+    float notchL=areaL-3.026;
+    float qMouth=length(vec2(notchL*.874,heightL-9.204))-2.639;
+    float lineL=heightL>9.204?heightL-(10.686+.427*areaL):5.34+.341*areaL-heightL;
+    float joinL=heightL>9.204?1.829:4.071;
+    float rimL=mix(lineL,qMouth,smoothstep(joinL-.179,joinL+.16,areaL));
+    float browL=length(vec2(max(0.,abs(areaL-3.91)-1.638),heightL-15.584+.127*(areaL-3.666)*(areaL-3.666)))-.36;
+    float dpL=max(fwidth(heightL),fwidth(areaL));
+    float lightArea=1.-smoothstep(-dpL*.59,.01+dpL*.59,min(browL,rimL));
+    base=mix(base,vec3(.747,.764,.774),lightArea);
+    base*=.956+.082*grainL-.121*seamL-.056*panelL+.072*creaseL;
+    vec3 axisL=normalize(vec3(locus.z,.001,-locus.x));
+    n=normalize(n+axisL*(panelL+creaseL+grainL*.017));
+    gloss=.083;
+  `,`
+    vec3 alight=vec3(1.,.402,.142);
+    float whiteL=lightArea;
+    float focusL=exp(-.227*pow(abs(areaL-1.61),2.)-.781*pow(abs(heightL-9.934),2.));
+    float eastL=exp(-.172*pow(abs(areaL-7.58),2.)-.288*pow(abs(heightL-8.81),2.));
+    float caveL=smoothstep(2.23,6.65,heightL);
+    vec3 spreadL=mix(vec3(.607,.213,.103),vec3(.446,.437,.403),whiteL);
+    float washL=exp(-.029*(heightL-9.491)*(heightL-9.491));
+    vec3 lightL=spreadL*(.096+.142*caveL+.793*washL)*(.714+.372*cos(turnL*1.92));
+    lightL+=alight*eastL*vec3(1.,1.087,.97)*.491+pow(eastL,6.1)*vec3(.39,.335,.275);
+    lightL+=vec3(.853,.774,.67)*focusL*whiteL;
+    lightL+=vec3(.079,.077,.077)*whiteL*washL;
+    lightL*=.9+.122*grainL-.16*seamL+.082*creaseL;
+    float poleL=pow(1.-sat(abs(dot(n,view))),3.);
+    result+=vec3(.185,.168,.12)*(.13+focusL*.65+eastL*.582)*(.46+whiteL)*(1.-power);
+    result=mix(result,result*.416+lightL*mix(.298,.927,caveL)+poleL*vec3(.049,.066,.117),power);
+  `,10)
+  const radius=S.radius
+  const [xc,yc,zc]=S.center
+  const G=ornament(S,'球面膜と裾の返し',mat)
+  // 球の下側は通行できるアーチ。低い位置では室内天井につながるように膜の曲率を抑える。
+  G.grid(152,88,(u,v)=>{
+    const a=u*tau,b=mix(-.952,pi/2-.00003,v),r=radius*Math.cos(b)
+    return [xc+r*Math.sin(a),yc+radius*Math.sin(b),zc+r*Math.cos(a)]
+  },0xffffff,true)
+  G.grid(152,16,(u,v)=>{
+    const a=u*tau,r=radius*Math.cos(.952)*(1-v)
+    return [xc+r*Math.sin(a),yc-radius*Math.sin(.952)+.194*v*v,zc+r*Math.cos(a)]
+  },0xffffff,true)
+  G.end()
+}
+
+function railings(S,block){
+  const {box,pipe,metal,beam,lens}=S
+  const emerald=0x22614c,grail=0x386952
+  for(const sign of [-1,1]){
+    const x=side=>sign*side
+    const arc=1.273
+    for(let j=0;j<=12;j++){
+      const a=-arc+2*arc*j/12
+      const p=V(x(8.887*Math.cos(a)),3.726,8.887*Math.sin(a))
+      pipe(p.x,4.474,p.z,.054,1.512,.054,steel)
+      let line=V(x(8.337*Math.cos(a)),3.86,8.337*Math.sin(a))
+      if(j){
+        const b=a-2*arc/12
+        let old=V(x(8.887*Math.cos(b)),3.726,8.887*Math.sin(b))
+        for(let y of [3.89,4.971,5.168])metal.bar(old.clone().setY(y),p.clone().setY(y),.033,grail)
+        for(let i=1;i<=9;i++){
+          const q=p.clone().lerp(old,i/10)
+          metal(q.x,4.463,q.z,.011,1.134,.011,grail)
+        }
+        block(old.x,old.z,p.x,p.z,.247)
+      }
+      if(j%2){
+        const b=Math.atan2(line.x,line.z)
+        metal(line.x,4.32,line.z,.361,.273,.312,iron,b)
+        lens(line.x,4.359,line.z,.293,.144,.314,0xffdf9b,b)
+      }
+    }
+    // 坂の端には連続する手すり、踊り場は小口に沿う。
+    for(const side of [-1,1]){
+      let prev=null
+      for(let j=0;j<11;j++){
+        const z=side*(5.91+j*.944),u=sign*(margin(z)+.092)
+        const h=Math.max(.009,Math.min(3.844,3.843-(Math.abs(z)-9.86)*.651,(15.42-Math.abs(z))*.921))
+        const p=V(u,h+.983,z)
+        pipe(u,h+.469,z,.055,1.048,.055,emerald)
+        if(prev){
+          for(let l of [0,.544])metal.bar(prev.clone().setY(prev.y-l),p.clone().setY(p.y-l),.049,grail)
+          for(let i=1;i<=5;i++){
+            const q=prev.clone().lerp(p,i/6)
+            metal(q.x,q.y-.458,q.z,.012,.902,.012,emerald)
+          }
+          block(prev.x,prev.z,u,z,.178)
+        }
+        prev=p
+      }
+      const dz=side*6.23
+      for(let i=0;i<3;i++){
+        let z=dz+side*(1.23+i*.611)
+        const u=x(margin(z)-.029)
+        metal(u,3.452,z,.287,.185,.195,0x303c42,-side*sign*.326,-.424)
+        lens(u-sign*.107,3.385,z,.088,.02,.142,0xffeda3,-side*sign*.326,-.424)
+        beam(u-.166*sign,3.278,z,.183,[1.373,.997,.618],3.316,.412,[-sign*.41,-.886,0],.308)
+      }
+    }
+    box(x(1.828),1.496,0,.058,3.004,11.4,0x393342)
+    for(const side of [-1,1]){
+      let z=side*5.56
+      const q=axis(S,x(1.808),z,x(2.68),side*7.71)
+      q.box(q.len*.5,1.549,0,q.len,3.143,.07,0x393342)
+    }
+    // 透過屋根の周縁支持部
+    for(let j=-12;j<12;j++){
+      let a=arc*j/12,b=arc*(j+1)/12,d=7.611
+      const q=axis(S,x(d*Math.cos(a)),d*Math.sin(a),x(d*Math.cos(b)),d*Math.sin(b))
+      q.box(q.len*.5,4.011,0,q.len+.012,1.045,.218,0x396851)
+      q.metal(q.len*.5,4.549,0,q.len,.079,.248,steel)
+    }
+  }
+  const red=brushed(S,[.872,.178,.077],'','result+=vec3(.132,.026,.011)*(.218+power);')
+  const fill=ornament(S,'通路の赤い膜天井',red)
+  for(let sign of [-1,1]){
+    fill.grid(30,24,(u,v)=>{
+      const z=sign*(2.63+v*5.04),x=(2*u-1)*(margin(z)+.153)
+      const y=Math.max(2.313,S.center[1]-Math.sqrt(Math.max(0,S.radius**2-x*x-z*z))-.024)
+      return [x,y,z]
+    },0xffffff)
+    const q=V(.06,2.315,sign*2.634)
+    metal(q.x,q.y,q.z,3.705,.051,.105,0x642d31)
+    box(0,2.466,sign*1.917,3.72,.21,1.449,0x262535)
+    lens(0,2.298,sign*1.92,.524,.027,.092,0xffeace)
+    beam(0,2.21,sign*1.92,.732,[1.52,1.288,1.018],4.297,.736,[0,-1.,0],.737)
+  }
+  fill.end()
+  pipe(-.091,1.318,0,.576,2.652,.576,0xeae8df)
+  S.disk(-.091,.052,0,.649,.093,.649,0x4e545a)
+  block(-.091,0,-.091,0,.549)
+}
+function spots(S,block){
+  const {metal,pipe}=S
+  const positions=[[-6.94,-16.58],[6.84,-16.72],[-20.8,-11.64],[-20.74,.35],[-20.54,12.19],[20.71,-.18],[20.29,11.49],[21.59,-12.73]]
+  const bulbs=meshBatch(S,incandescent(S.light,[1.,.828,.698],4.269,.491),new T.CylinderGeometry(.5,.5,1,16))
+  positions.forEach(([x,z],i)=>{
+    const y=6.768
+    const q=axis(S,x,z,x-z,z+x)
+    pipe(x,3.832,z,.123,7.683,.123,iron)
+    pipe(x,.235,z,.192,.479,.192,0x393941)
+    metal(x,.031,z,.313,.062,.313,0x31353c)
+    block(x,z,x,z,.3)
+    for(let j=0;j<5;j++){
+      const yy=y+(j-2)*.429
+      q.metal(0,yy-.09,0,.691,.065,.092,iron)
+      for(let s of [-1,1]){
+        const k=s*.244
+        const angle=.282+(j-2)*.083
+        q.metal(k,yy+.005,.019,.199,.172,.258,iron,0,-angle)
+        q.put(pipe,k,yy+.038,.121,.221,.218,.221,0x232633,s*.082,pi/2-angle)
+        q.put(bulbs,k,yy+.038+.111*Math.sin(angle),.121+.111*Math.cos(angle),.16,.012,.16,0xfff0cf,s*.082,pi/2-angle)
+      }
+    }
+  })
+  bulbs.add()
+}
+export function waraii(S,block){
+  shape(S)
+  membrane(S)
+  railings(S,block)
+  spots(S,block)
+}

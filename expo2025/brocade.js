@@ -79,14 +79,13 @@ function textile(S,tex,fold=false){
   return m
 }
 // 補間曲面の共通辺を同じ式で描く。谷を越えて法線を平均しない。
-function surface(S,mat){
-  const [xyz,nrm,index,uvs]=S.fabric
+export function surface(S,mat,data=S.fabric,order=5,name='西陣織　曲面ごとの張力と袖の折り返し'){
+  const [xyz,nrm,index,uvs]=data
   const xyzOut=[],idx=[],uvOut=[]
   const pt=(v,i)=>V(v[3*i]*.001,v[i*3+1]*.001,v[i*3+2]*.001)
   const vs=Array.from({length:xyz.length/3},(_,k)=>pt(xyz,k))
   const ns=vs.map((_,k)=>pt(nrm,k).normalize())
   const point=V()
-  const order=5
   for(let q=0;q<index.length;q+=4){
     const an=index[q],bn=index[q+1],cn=index[q+2],code=index[q+3]
     const A=vs[an],B=vs[bn],C=vs[cn]
@@ -109,7 +108,7 @@ function surface(S,mat){
           .addScaledVector(mid,6*u*t*v)
         const id=xyzOut.length/3
         xyzOut.push(point.x,point.y,point.z)
-        for(let h=0;h<2;h++)uvOut.push((uvs[base+h]*u+uvs[base+2+h]*t+uvs[base+4+h]*v)*.001)
+        if(uvs.length)for(let h=0;h<2;h++)uvOut.push((uvs[base+h]*u+uvs[base+2+h]*t+uvs[base+4+h]*v)*.001)
         if(j>0){
           const k=id-width-1
           idx.push(k,k+1,id)
@@ -120,7 +119,7 @@ function surface(S,mat){
   }
   const geom=new T.BufferGeometry()
   geom.setAttribute('position',new T.Float32BufferAttribute(xyzOut,3))
-  geom.setAttribute('uv',new T.Float32BufferAttribute(uvOut,2))
+  if(uvOut.length)geom.setAttribute('uv',new T.Float32BufferAttribute(uvOut,2))
   geom.setIndex(idx)
   geom.computeVertexNormals()
   // 共有頂点上の滑らかな曲面のみ補間。折り返しの鋭い稜線は残す。
@@ -140,7 +139,7 @@ function surface(S,mat){
       du.normalize();normal.setXYZ(neighbors[j],du.x,du.y,du.z)
     }
   }
-  attach(S,'西陣織　曲面ごとの張力と袖の折り返し',geom,mat)
+  return attach(S,name,geom,mat)
 }
 
 function cover(S,block){

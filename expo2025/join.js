@@ -40,7 +40,9 @@ export function brushed(S,rgb=[.8,.81,.84],base='',shine='',id=5,colors=false){
   const m=S.light.material(id,null,rgb,colors)
   const [a,b]=S.n
   const t='vec2 dPl=P.xz-vec2('+[S.x,S.z].map(x=>x.toFixed(6))+');vec2 pPl=vec2(dot(dPl,vec2('+b.toFixed(8)+','+(-a).toFixed(8)+')),dot(dPl,vec2('+a.toFixed(8)+','+b.toFixed(8)+')));vec3 localP=vec3(pPl.x,P.y,pPl.y);'
-  const f=m.fragmentShader
+  // 専用の仕上げでは種類が固定される。壁、路面、水面などの別経路をシェーダー最適化で除く。
+  const f=m.fragmentShader.replace('uniform int kind;','const int kind='+id+';')
+    .replace('uniform bool mapped;','const bool mapped=false;')
   m.fragmentShader=f.replace('float lambert=sat(dot(n,sun));',t+base+'\nfloat lambert=sat(dot(n,sun));')
     .replace('if(any(isnan(result))',shine+'\nif(any(isnan(result))')
   if(!m.fragmentShader.includes('vec3 localP='))throw Error('外装を移植できません')

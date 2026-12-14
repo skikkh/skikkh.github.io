@@ -259,6 +259,35 @@ void main(){
     float blend=inside*(1.-smoothstep(120.,760.,dist)*.47);
     blend=max(blend,ringway);
     base=mix(ortho*1.05,plaza,blend);
+    if(P.x< -291.&&P.x> -366.&&P.z< -184.&&P.z> -254.){
+      vec2 dd=P.xz-vec2(-320.,-255.);
+      vec2 site=vec2(dot(dd,vec2(.832845,.553505)),dot(dd,vec2(-.553505,.832845)));
+      float front=dot(site-vec2(-9.255,46.274),vec2(.46938,.882994));
+      float edge=site.x-13.902;
+      float y=site.y;
+      if(site.x> -10.613&&front<9.751&&edge<21.096&&y>7.324&&max(edge,front)>-1.758){
+        vec2 v=vec2(dot(site,vec2(.882994,-.46938)),front);
+        vec2 q=vec2(v.x/.438,v.y/.223);
+        q.x+=.5*mod(floor(q.y),2.);
+        vec2 id=floor(q);
+        float h=fract(17.31*fract(dot(id,vec2(.06127,.138989)))*fract(.1119*id.x+.6691*id.y));
+        float lig=mod(id.x+.5*id.y,4.);
+        float lightTile=step(3.4,lig)*step(2.9,mod(id.y,4.));
+        float reg=step(4.81,front)+step(19.,y)*step(4.73,edge);
+        vec3 terracotta=mix(vec3(.638,.475,.347),vec3(.818,.693,.547),.19+.231*h);
+        float v2=floor(v.y*1.096)+floor(v.x*.16);
+        if(reg>.5&&mod(v2*3.71,6.)>3.472)terracotta=mix(terracotta,vec3(.944,.813,.629),.759);
+        terracotta+=.158*lightTile;
+        float whiteZone=1.-smoothstep(2.36,2.47,max(edge,front));
+        terracotta=mix(terracotta,vec3(.861,.849,.812),whiteZone);
+        vec2 aa=min(vec2(.433),fwidth(q)*.49);
+        vec2 gap=smoothstep(vec2(.004),aa+.015,abs(fract(q)-.5));
+        float seam=1.-.236*(1.-min(gap.x,gap.y))*(1.-smoothstep(.1,.346,aa.y));
+        vec3 aggregate=texture2D(grain,v*.729).rgb;
+        base=terracotta*seam*(.81+.35*aggregate.g+.104*h);
+        green=0.;
+      }
+    }
     float darkApron=0.;
     if(abs(P.x+15.)<29.&&abs(P.z-149.)<30.){
       float edge=mirrorSite(P.xz);
