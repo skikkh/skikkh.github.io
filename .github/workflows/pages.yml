@@ -61,6 +61,9 @@ jobs:
         uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: '.'
+      # アップロード直後に配信側の一覧が空になる場合があるため、反映を待つ。
+      - name: Pages用ファイルの反映を待つ
+        run: sleep 15
       - name: GitHub Pagesへ配信
         id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5
