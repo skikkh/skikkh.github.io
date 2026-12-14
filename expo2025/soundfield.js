@@ -1,5 +1,5 @@
 // null² のウーファー群。現地で収録された映像から低音域の起伏を計測し、共鳴音を合成する。
-import {shoreMusic} from './surroundings.js'
+import {shoreMusic} from './surroundings.js?audio=15'
 import {emitters,impulses} from './knock.js'
 import {measure} from './bands.js'
 import {reading} from './resonance.js'
@@ -115,7 +115,23 @@ export function woofer(c,output=c.destination){
 export function soundfield(world,player){
   const sources=world.horns
   const bar=el('listening'),muter=el('volume')
-  const audio=el('audio'),amb=el('ambientToggle')
+  const audio=el('audio'),amb=el('ambientToggle'),slider=el('scoreLevel')
+  let musicBus
+  try{
+    const n=localStorage.getItem('expo.musicLevel')
+    if(n!==null&&Number.isFinite(+n))slider.value=n
+  }catch{}
+  function volume(){
+    slider.nextElementSibling.value=slider.value+'%'
+    if(musicBus)set(musicBus.gain,(+slider.value/72)**1.7,ctx.currentTime,.085)
+  }
+  slider.oninput=()=>{
+    try{localStorage.setItem('expo.musicLevel',slider.value)}catch{}
+    if(+slider.value&&muted)change(false)
+    else if(+slider.value)allow(true)
+    volume()
+  }
+  volume()
   let ctx,out,voices,scenery,within=false,nextStop=0,live=false,muted=false,active=false
   try{muted=localStorage.getItem('expo.quiet')==='1'}catch{}
   function label(){
@@ -138,6 +154,7 @@ export function soundfield(world,player){
         out=ctx.createDynamicsCompressor()
         out.threshold.value=-12;out.knee.value=7;out.ratio.value=6;out.attack.value=.004;out.release.value=.21
         out.connect(ctx.destination)
+        musicBus=ctx.createGain();musicBus.gain.value=(+slider.value/72)**1.7;musicBus.connect(out)
         ctx.onstatechange=label
       }
       if(ctx.state!=='running')ctx.resume().catch(()=>{})
@@ -146,10 +163,12 @@ export function soundfield(world,player){
   }
   function intent(e){
     if(!e.isTrusted||e.code==='KeyM'||e.target?.closest?.('#volume,#closeAudio,#music,#tunes,#listen,#ambientToggle')||e.ctrlKey||e.metaKey||e.altKey)return
-    if(!muted&&ctx?.state!=='running')allow(!!e.target?.closest?.('#guide, #mirrorViews'))
+    if(!muted&&ctx?.state!=='running')allow(!!e.target?.closest?.('#guide, #mirrorViews, #scoreLevel'))
   }
   label()
-  for(const k of ['pointerup','keydown','click','touchend'])document.addEventListener(k,intent,true)
+  // 許可済みなら入場時から。初訪問では通常のドラッグ、タップ、キー入力でも再開できる。
+  allow()
+  for(const k of ['pointerdown','pointerup','keydown','click','touchend'])document.addEventListener(k,intent,true)
   function change(value){
     muted=value
     try{localStorage.setItem('expo.quiet',muted?'1':'0')}catch{}
@@ -197,8 +216,8 @@ export function soundfield(world,player){
       }
       nextStop=0
       const uniform=world.light.uniforms
-      if(uniform.dream.value>.5){
-        if(!scenery)scenery=shoreMusic(ctx,out)
+      if(+slider.value>0){
+        if(!scenery)scenery=shoreMusic(ctx,musicBus)
         scenery.update(world.camera.position,pos.level,uniform.night.value,uniform.rain.value,world.fogPark?.strength||0)
       }else if(scenery){scenery.end();scenery=null}
       if(pos.level>.001){

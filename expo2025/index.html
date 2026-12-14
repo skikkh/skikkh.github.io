@@ -11,7 +11,7 @@
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー（非公式・二次創作）</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="./style.css?audio=15">
   <link rel="modulepreload" href="./world.js">
   <link rel="modulepreload" href="./lib/three.module.min.js">
   <link rel="preload" as="image" href="./cover.jpg">
@@ -145,7 +145,7 @@
     <aside id="audio" class="glass" hidden>
       <div id="audioHead"><button id="moveAudio" title="ドラッグで移動、押すと位置を切り替え" aria-label="プレーヤーの位置を変える"><i data-icon="grip"></i></button><strong id="sourceName"></strong><button id="shrinkAudio" aria-label="小窓で再生" title="小窓で再生" aria-pressed="false"><i data-icon="mini"></i><span>小窓</span></button><button id="closeAudio" title="映像と音声を閉じる" aria-label="映像と音声を閉じる"><i data-icon="x"></i></button></div>
       <div id="embed"></div>
-      <div class="video-foot"><span id="syncState">接続中…</span><a id="ytLink" target="_blank" rel="noopener">YouTube で開く ↗</a></div>
+      <div class="video-foot"><span id="syncState">接続中…</span><button id="switchTune" type="button" hidden><i data-icon="play"></i><span></span></button><a id="ytLink" target="_blank" rel="noopener">YouTube で開く ↗</a></div>
     </aside>
   </main>
   <dialog id="scenes" aria-labelledby="sceneTitle">
@@ -213,7 +213,7 @@
       <dt>カメラ</dt><dd>会期中の定点写真をもとにした3D再現です。方向・画角は固定しています。画面の矢印、数字キー、または [ と ] で地点を切り替えます。照明、天候や人の動きは演出です。実際の混雑状況や当時の録画は表示しません。</dd>
       <dt>空と時間</dt><dd>右上の時刻ボタンで早朝から夜まで15分ごとに選べます。晴れと雨上がりは時刻とは別に設定できます。「夕暮れを眺める」では約95秒かけて夕方から夜へと移ります。時刻や天気は演出用の設定です。星のボタンは、天の川やオーロラと光の粒が会場を包む創作の夜景です。もう一度押すと元の空に戻ります。画面右の霧のボタンで霞の濃さを変えられます。</dd>
       <dt>景色だけを見る</dt><dd>ショー中は斜線入りの目のボタン、散策中は「その他の操作」から選べます。外部映像を終了し、すべての操作表示を消します。画面をタップするか H キーで元に戻ります。</dd>
-      <dt>音楽</dt><dd>最初の操作で散策中の音が有効になります。M キーか右上の音符から消音できます。音符から会場のサウンドスケープ、時報、公式テーマソングも聴けます。外部プレーヤーは選択時にのみ読み込みます。動画の再生には通信が必要です。</dd>
+      <dt>音楽</dt><dd>歩くと場所ごとに、このサイトのための曲が自然に入れ替わります。自動再生が制限されている場合は最初の操作から流れます。M キーか右上の音符から消音できます。音符から会場のサウンドスケープ、時報、公式テーマソングも聴けます。外部プレーヤーは選択時にのみ読み込みます。動画の再生には通信が必要です。</dd>
     </dl>
     <h3>再現範囲</h3>
     <p>建物とリングは公開3Dデータをもとにしています。木の位置と樹冠は計測点群と航空写真から推定しました。計測の死角、樹種、木目、照度、店舗の陳列、遠景には推定や演出が含まれます。散策できる範囲は実際の通行範囲と異なります。</p>
@@ -247,14 +247,21 @@
   <dialog id="soundtrack" class="paper" aria-labelledby="musicTitle">
     <form method="dialog"><button class="close" aria-label="閉じる"><i data-icon="x"></i></button></form>
     <h2 id="musicTitle">万博の音楽</h2>
+    <button id="playHere" type="button">
+      <i data-icon="play"></i>
+      <span><small>現在地の会場録音を聴く</small><strong id="areaTitle"></strong></span>
+      <b id="areaMark" aria-hidden="true"></b>
+    </button>
+    <p class="widgetGuide" id="playGuide">散策しながら聴けます。音が出ないときはプレーヤーの ▶ を押してください。</p>
     <button id="ambientToggle" aria-pressed="true"><i data-icon="sound"></i><span>散策中の音</span><b>オン</b></button>
-    <p class="fieldHelp">null² に近づくと低音が聞こえます。星のボタンで創作の夜景を選んだときだけ、各エリアに合わせた創作音が加わります。映像や配信音源の再生中は止まります。</p>
+    <label class="mixLevel"><span>散策用BGM</span><input id="scoreLevel" type="range" min="0" max="100" value="72" aria-label="散策用BGMの音量"><output for="scoreLevel">72%</output></label>
+    <p class="fieldHelp">このサイトのための音楽が、歩く場所に合わせて移り変わります。null² のそばでは鏡の膜が響きます。会場の録音や映像を開くと、散策中の音は止まります。</p>
     <section class="venueSounds" aria-labelledby="soundsTitle">
       <h3 id="soundsTitle">いのちのアンサンブル</h3>
       <p>会場で響いていた音を、場所から選べます。<a href="https://expoworlds.jp/ja/sound/" target="_blank" rel="noopener">EXPO WORLDs</a> が公開している録音です。</p>
       <div id="collections"></div>
       <label class="saveTune"><input id="rememberTune" type="checkbox">次回から選んだ音を先頭に表示</label>
-      <p class="widgetGuide">選ぶと SoundCloud のプレーヤーが開きます。音が出ないときはプレーヤーの再生ボタンを押してください。</p>
+      <p class="widgetGuide">移動すると、次のエリアの曲をプレーヤーの下から選べます。配信は SoundCloud です。</p>
     </section>
     <section class="song">
       <span>大阪・関西万博 公式テーマソング</span>
@@ -271,6 +278,6 @@
     <p class="fine">公式の音源は各配信元から再生します。公式の音源データはサイトや60秒の映像「夢洲回遊」に収録していません。</p>
   </dialog>
   <noscript>3Dの表示には JavaScript が必要です。<a href="./film.mp4">60秒の映像を見る</a></noscript>
-  <script type="module" src="./app.js"></script>
+  <script type="module" src="./app.js?audio=15"></script>
 </body>
 </html>

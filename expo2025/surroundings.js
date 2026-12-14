@@ -193,6 +193,7 @@ export function shoreMusic(c,output){
     }
   }
   let next=-1,index=0,prev=-1,alive=false
+  const sounding=areaNames.map(()=>false)
   return {
     update(point,nearMirror,night,wet,wind=0,t=c.currentTime){
       if(t-prev<.046)return
@@ -204,7 +205,15 @@ export function shoreMusic(c,output){
       tune(main.gain,.86*attenuation*(1-ease(y,28,148)*.55),t,.56)
       tune(lp.frequency,(6210-1580*night-910*wet)*(1-.46*nearMirror),t,.58)
       tune(residual.gain,.164+.224*weights[2]+.084*weights[4]+.12*weights[6],t,.81)
-      layers.forEach((layer,i)=>tune(layer.gain,weights[i],t,.79))
+      layers.forEach((layer,i)=>{
+        tune(layer.gain,weights[i],t,.69)
+        // 別の場所に直接移動したときも次の小節まで無音にしない
+        if(weights[i]>.09&&!sounding[i]&&index%16){
+          const a=voicings[Math.floor(index/16)%voicings.length]
+          chord(layer,t+.035,a.slice(0,3),.013,1.8+(16-index%16)*.24)
+        }
+        sounding[i]=weights[i]>(sounding[i]?.013:.09)
+      })
       bed.forEach(({v,f,hz},i)=>{
         const gentle=.794+.212*Math.sin(t*.44+1.7*i)+.114*Math.sin(t*.717+3.14*i)
         const swell=(.024+.032*weights[5]+.018*weights[1]+.071*wind+.011*wet)*gentle
@@ -213,7 +222,7 @@ export function shoreMusic(c,output){
       })
       while(next<t+.462){
         for(let i=0;i<weights.length;i++)if(weights[i]>.056)score(i,next,index,night,wet)
-        next+=.25;index++
+        next+=.241+.041*night;index++
       }
     },
     mute(){if(alive)tune(main.gain,0,c.currentTime,.046);alive=false;next=-1},

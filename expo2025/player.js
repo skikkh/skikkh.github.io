@@ -90,6 +90,7 @@ export function player(){
     token++
     panel.hidden=true
     grab=null;reset();compact(false)
+    $('#switchTune').hidden=true;status.hidden=false
     delete status.dataset.error
     drive=false;seen=false;failed=false;started=false
     panel.classList.remove('apple','library','expanded');link.textContent='YouTube で開く ↗'

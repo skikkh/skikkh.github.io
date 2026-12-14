@@ -1,3 +1,4 @@
+import {spatialMix} from './surroundings.js?audio=15'
 // EXPO WORLDs が自ら公開している SoundCloud のシェア用プレーヤー。音源の取り込み、抽出、映像との同期は行わない。
 export const albums=[
  ['祭','ゲート前後','Around the gates','KEIZOmachine!',2003642840,'keizomachine','#ce4a39'],
@@ -12,7 +13,53 @@ export const albums=[
  ['環','時報型音響作品','TimeTone','evala + 土井樹',2076809540,'evaladoi-itsuki_timetone_stereo-mst','#4a677b',true]
 ]
 const el=id=>document.getElementById(id)
-export function listeningRoom(player){
+// プレーヤーは利用者が再生を選んだときだけ開く。見どころの切替では配信を中断しない。
+export function areaAt(point,current=-1){
+ if(!point)return 1
+ const weights=spatialMix(point.x,point.y,point.z)
+ const next=weights.indexOf(Math.max(...weights))
+ return current>=0&&weights[current]+.135>=weights[next]?current:next
+}
+export function listeningRoom(player,position){
+ const playHere=el('playHere'),switchTune=el('switchTune')
+ const status=el('syncState'),panel=el('audio')
+ let active=-1,current=-1,last=-1
+ const play=index=>{
+   const [,title,en,,id,path,hue,track]=albums[index]
+   dialog.close()
+   const href='https://soundcloud.com/expoworlds/'+(track?'':'sets/')+path
+   player.share({
+     title:document.documentElement.lang==='en'?en:title,
+     src:'https://w.soundcloud.com/player/?'+new URLSearchParams({
+       url:'https://api.soundcloud.com/'+(track?'tracks':'playlists')+'/'+id,
+       color:hue,auto_play:'true',visual:'false',show_user:'true',
+       show_comments:'false',show_artwork:'false',hide_related:'true'
+     }).toString(),
+     link:href
+   })
+   active=index
+   update(true)
+ }
+ function update(force=false){
+   const listen=!panel.hidden&&panel.classList.contains('library')
+   if(!force&&(!listen||performance.now()-last<280))return
+   last=performance.now()
+   const next=areaAt(position(),current)
+   if(!force&&next===current)return
+   current=next
+   const [mark,jp,en,,, ,hue]=albums[next]
+   const english=document.documentElement.lang==='en'
+   const title=english?en:jp
+   el('areaTitle').textContent=title
+   el('areaMark').textContent=mark
+   playHere.style.setProperty('--accent',hue)
+   playHere.dataset.area=next
+   switchTune.hidden=!(listen&&active!==current&&!(active===8&&current===6))
+   switchTune.querySelector('span').textContent=english?'Play '+en:jp+'を聴く'
+   status.hidden=!switchTune.hidden
+ }
+ playHere.onclick=switchTune.onclick=()=>{update(true);play(current)}
+
  const shelf=el('collections'),dialog=el('soundtrack')
  const opener=el('tunes')
  for(const [index,album] of albums.entries()){
@@ -30,17 +77,7 @@ export function listeningRoom(player){
    desc.append(name,artist)
    pick.append(letter,desc)
    pick.onclick=()=>{
-     const single=!!track
-     dialog.close()
-     player.share({
-       title:name.textContent,
-       src:'https://w.soundcloud.com/player/?'+new URLSearchParams({
-          url:'https://api.soundcloud.com/'+(single?'tracks':'playlists')+'/'+id,
-          color:hue,auto_play:'true',visual:'false',show_user:'true',
-          show_comments:'false',show_artwork:'true',hide_related:'true'
-       }).toString(),
-       link:'https://soundcloud.com/expoworlds/'+(single?'':'sets/')+path
-     })
+     play(index)
      try{
        if(el('rememberTune').checked)localStorage.setItem('expo.shelf',String(index))
        else localStorage.removeItem('expo.shelf')
@@ -64,9 +101,11 @@ export function listeningRoom(player){
       if(pin)delete pin.dataset.favourite
     }
  })
+ update(true)
  dialog.addEventListener('close',()=>opener.setAttribute('aria-expanded','false'))
  dialog.addEventListener('click',e=>{if(e.target===dialog){
    const b=dialog.getBoundingClientRect()
    if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close()
  }})
+ return {update}
 }

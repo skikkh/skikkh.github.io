@@ -1,5 +1,5 @@
-import {listeningRoom} from './soundscape.js'
-import {soundfield} from './soundfield.js?membrane=2'
+import {listeningRoom} from './soundscape.js?audio=15'
+import {soundfield} from './soundfield.js?membrane=3'
 import {handset} from './handset.js'
 import {skyClock} from './clock.js'
 import {stations,cameras} from './cameras.js'
@@ -9,7 +9,7 @@ import {controls,spots} from './tour.js'
 import {atlas} from './map.js'
 import {shows} from './shows.js'
 import {acts} from './performance.js'
-import {player} from './player.js'
+import {player} from './player.js?audio=15'
 
 const $=q=>document.querySelector(q)
 const body=document.body,canvas=$('#scene'),music=player()
@@ -17,7 +17,7 @@ const params=new URLSearchParams(location.search)
 const touched=matchMedia('(pointer:coarse)').matches
 icons()
 handset()
-let field,world,nav,chart,show,cams,clock,loading=true,failed=false,stop=false
+let room,field,world,nav,chart,show,cams,clock,loading=true,failed=false,stop=false
 let mainClock=0,last=0,timeout,tooltip,openFilm=0,scale=1,frameCounter=0,frameStart=0
 function message(msg,ms=2900){
   clearTimeout(timeout);$('#notify').textContent=msg
@@ -94,7 +94,7 @@ function next(d){
 function events(){
   const notes=$('#notes'),sound=$('#soundtrack'),film=$('#film'),reel=$('#reel')
   $('#help').onclick=()=>{nav?.stop();notes.showModal()}
-  listeningRoom(music)
+  room=listeningRoom(music,()=>world?.camera.position)
   for(const button of document.querySelectorAll('[data-statue]')){
     button.onclick=()=>{
       const point=chart?.all.find(s=>s.code===button.dataset.statue)
@@ -117,6 +117,7 @@ function events(){
     if(notes.open)notes.close()
     nav?.stop()
     $('#tunes').setAttribute('aria-expanded','true')
+    room.update(true)
     sound.showModal()
     sound.scrollTop=0
   }
@@ -200,7 +201,7 @@ function resize(){
 }
 function frame(t){
   if(stop)return
-  if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock,true);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
+  if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock,!$('#soundtrack').open);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
   last=t;mainClock+=seconds
   nav.tick(Math.min(.095,Math.max(.001,seconds)))
@@ -210,6 +211,7 @@ function frame(t){
   field.update(mainClock,false)
   world.render(elapsed)
   chart.update(mainClock)
+  room.update()
   if(!frameStart)frameStart=t
   if(++frameCounter>4&&t-frameStart>2400){
     const fps=frameCounter*1000/(t-frameStart)
