@@ -95,6 +95,17 @@ function events(){
   const notes=$('#notes'),sound=$('#soundtrack'),film=$('#film'),reel=$('#reel')
   $('#help').onclick=()=>{nav?.stop();notes.showModal()}
   listeningRoom(music)
+  for(const button of document.querySelectorAll('[data-statue]')){
+    button.onclick=()=>{
+      const point=chart?.all.find(s=>s.code===button.dataset.statue)
+      if(!point)return
+      notes.close()
+      if(show.active)$('#back').click()
+      if(music.visible)$('#closeAudio').click()
+      field?.enable()
+      go(point)
+    }
+  }
   for(const button of document.querySelectorAll('[data-mirror]')){
     button.onclick=()=>{
       notes.close()
@@ -190,7 +201,7 @@ function resize(){
 function frame(t){
   if(stop)return
   if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock,true);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
-  const seconds=(t-(last||t-16.7))*.001
+  const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
   last=t;mainClock+=seconds
   nav.tick(Math.min(.095,Math.max(.001,seconds)))
   clock.step(seconds)
@@ -230,7 +241,7 @@ async function start(){
     if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()))
     if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
     if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
-    if(pending)await show.start(pending)
+    if(pending)await show.start(pending,params.has('at')?Number(params.get('at')):undefined)
     else if(nav.focus.mode==='walk'){
       await world.detail(nav.focus.base,41,1).catch(e=>console.warn('入口の読み込み',e))
     }

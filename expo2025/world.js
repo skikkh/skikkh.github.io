@@ -1,3 +1,4 @@
+import {monuments} from './monuments.js'
 import {kuroshio} from './kuroshio.js'
 import {seasons} from './seasons.js'
 import {parvis} from './statues.js'
@@ -60,6 +61,7 @@ export async function createWorld(canvas,progress,film=false){
   canyon(scene,light)
   const refund=await registration(scene,light)
   const craft=await joinery(scene,light)
+  const pair=await monuments(scene,light,craft.letters)
   const korean=await seasons(scene,light,craft.letters)
   const spanish=await kuroshio(scene,light)
   const shore=await terrace(scene,light,craft.letters)
@@ -132,6 +134,7 @@ export async function createWorld(canvas,progress,film=false){
     shows.stage.visible=false; jets.visible=false; dust.visible=false
     fittings.group.visible=false
     meshFence.visible=false
+    pair.update(camera.position)
     spanish.update(groups.some(g=>g.key==='31'&&g.hi))
     korean.update(seconds,groups.some(g=>g.key==='4'&&g.hi))
     light.update(camera.position,seconds)
@@ -154,9 +157,11 @@ export async function createWorld(canvas,progress,film=false){
     camera.updateMatrixWorld()
     if(camera.view?.enabled)camera.clearViewOffset()
     camera.fov=fov
-    camera.near=camera.position.y>80?1.2:camera.position.y<1.3?.013:.1
+    // 低い位置でも遠くの文字と薄膜の前後が入れ替わらないようにする。接写時だけ最短距離を詰める。
+    const range=Math.hypot(p[0]-t[0],p[1]-t[1],p[2]-t[2])
+    camera.near=camera.position.y>80?1.2:range<.71?.013:.131
     camera.updateProjectionMatrix()
   }
   progress(100)
-  return {shows,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {shows,pair,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

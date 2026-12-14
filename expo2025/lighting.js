@@ -168,7 +168,11 @@ vec3 timberLight(vec3 p,vec3 n,vec3 view,vec3 base,float r,int object){
  vec3 lit=mix(deck,fromCeiling,low);
  float bandTop=peak((r-315.)*.64)*(.041+.137*dream);
  lit+=material*seasonal*bandTop;
- lit+=eventColor*spectacle*(.025+.104*span)*low;
+ // 演出中、水面に面した内周側の上部に細い紫の光だけが残る
+ float hush=waterline*spectacle*low;
+ lit*=1.-hush*(.812+flying*.127);
+ lit+=eventColor*spectacle*(.025+.104*span)*low*(1.-flying);
+ lit+=vec3(.63,.042,1.)*hush*flying*peak((h-10.74)*1.237)*(.491+.69*span);
  return lit*vec3(.806,.851,.903);
 }
 #ifdef FACADES

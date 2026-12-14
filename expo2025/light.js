@@ -182,7 +182,7 @@ const int kind=1;
 uniform int kind;
 #endif
 uniform vec3 koreaFlux[3];
-uniform float spectacle;
+uniform float spectacle,flying;
 uniform bool mapped;
 `+localLight+reflectiveInterface+residualDrops+stains+timberShader+microSurface+lighting+wallLight+displayFilter()+`
 void main(){
@@ -195,7 +195,7 @@ void main(){
     if((building==117.&&P.y>8.68)||(building==131.&&P.y>7.594))discard;
   #endif
   vec3 n=normalize(cross(dFdx(P),dFdy(P)));
-  if((kind==9||kind==10||kind==11||kind==12||kind==14)&&abs(dot(toolNormal,n))>.62)n=normalize(toolNormal)*sign(dot(toolNormal,n));
+  if((kind==9||kind==10||kind==11||kind==12||kind==13||kind==14)&&abs(dot(toolNormal,n))>.62)n=normalize(toolNormal)*sign(dot(toolNormal,n));
   vec3 view=normalize(cameraPosition-P);
   float dist=distance(P,cameraPosition);
   float r=length(P.xz);
@@ -373,6 +373,13 @@ void main(){
       gloss=.237;
     }
   }
+  if(kind==13){base=pow(max(base,vec3(.001)),vec3(1.197));gloss=.137;}
+  if(kind==15){
+    vec2 uv=P.y<.944?vec2(U.x*.746,U.y*.448):vec2(U.y*.643,U.x*.236);
+    vec3 maple=texture2D(wood,uv).rgb;
+    base=vec3(.961,.807,.602)*(.632+.614*dot(maple,vec3(.22,.665,.115)));
+    gloss=.07;
+  }
   if(kind==8){base=gateBoards(P,n,dist);gloss=.018;}
   if(kind==10||kind==11){
     if(mapped){
@@ -463,6 +470,8 @@ void main(){
           float band=abs(h-15.285);
           cool+=vec3(.72,.97,1.1)*peak(band*9.6)*step(side,5.879);
           vec3 activeGate=eventColor*(.71+.279*cos(P.y*.25+time))+.119;
+          if(flying>.5&&time>=482.)activeGate=eventColor*vec3(.944,1.,.924)*(.933+.077*cone+.11*reveal)
+            +vec3(.107,.11,.075)*peak((h-15.22)*5.);
           fixtures=(fire>.5||spectacle<.5)?cool+spill*.136+vec3(.016,.116,.354)*dream:activeGate;
         }else fixtures=base*incandescent*(.108+.258*peak((P.y-1.3)*.54));
       #endif
@@ -509,6 +518,25 @@ void main(){
     #endif
     float inter=level*(.74+.26*level);
     result=rgbLight(result,inter*rgbLight(reflected,fixtures));
+  }
+  if(kind==13){
+    // 曲面上の顔料層と透明塗膜を分離する。小さな光沢点の背後に空と地面の広い反射を残す。
+    vec3 reflected=reflect(-view,n);
+    float grazing=.034+.93*pow(1.-sat(dot(view,n)),5.);
+    float glint=pow(sat(dot(reflected,sun)),354.);
+    vec3 skyPart=atmosphere(normalize(reflected))*mix(.67,.14,power);
+    vec3 pavement=vec3(.338,.294,.235)*mix(.65,.188,power);
+    vec3 coat=mix(pavement,skyPart,smoothstep(-.06,.11,reflected.y));
+    float baseAO=smoothstep(0.,.221,P.y-(P.x>0.?1.032:.54));
+    vec3 ambient=vec3(.155,.171,.199)*sat(n.y+.79)*(.93-.63*power);
+    vec3 sky=vec3(.088,.155,.251)*power;
+    vec3 gate=vec3(.278,.143,.08)*sat(dot(n,normalize(vec3(.536*sign(P.x),.37,.316))))*power;
+    float turn=pow(1.-sat(dot(n,view)),3.);
+    result=result*(.68+.32*baseAO)+base*(ambient+sky+gate);
+    result+=vec3(.296,.461,.676)*turn*(.18+.158*max(0.,n.y))*power;
+    result+=vec3(.269,.292,.361)*(.186+.65*sat(n.y))*pow(sat(dot(reflected,normalize(vec3(.74,.635,-.43)))),32.);
+    result=mix(result,coat,.672*grazing);
+    result+=key*vis*glint*3.84+coat*.068;
   }
   if(kind==14){
     vec3 alb=tint*col;
@@ -572,7 +600,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
   const rig=areaRig(mobile)
-  const uniforms={...rig.uniforms,koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
+  const uniforms={...rig.uniforms,koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+cloudShader+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
   dome.renderOrder=-100

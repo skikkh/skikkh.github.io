@@ -88,7 +88,7 @@ export function shows(world,nav,player,ui){
     camera(-1)
     if(nav.spot.mode==='camera')ui.message('定点カメラの向きは固定です。')
   }
-  async function start(id){
+  async function start(id,initialTime){
     const token=++requested
     if(active)return
     const data=acts[id]
@@ -110,6 +110,7 @@ export function shows(world,nav,player,ui){
     const here=params.get('view')==='here'||nav.spot.index!==0||nav.moved
     camera(here?-1:0)
     pos=({drone:40,day:1.8,night:46,fire:0})[id]
+    if(Number.isFinite(initialTime))pos=Math.min(act.duration-.1,Math.max(0,initialTime))
     $('#eventTitle').textContent=act.title
     $('#length').textContent=clock(act.duration)
     $('#sync span').textContent='映像と同期'

@@ -1,3 +1,4 @@
+import {monumentAt} from './monuments.js'
 import {plinthBlock} from './statues.js'
 import {counterAccess} from './registration.js'
 import {boothBlock} from './stalls.js'
@@ -65,7 +66,7 @@ export const watch={
     [[-261,137,164],[-153,92,586],51]
   ],
   drone:[
-    [[-44,7.5,124],[-146,129,528],43],
+    [[-47.218,7.126,103.481],[-154.844,146.773,528],38.38],
     [[32,12,186],[-146,134,528],49],
     [[-206,87,154],[-146,119,528],51]
   ],
@@ -110,7 +111,7 @@ export function controls(world,canvas,ui){
     if(world.spanish.boundary(x,z))return false
     const counter=counterAccess(x,z)
     if(counter!==null)return counter
-    if(!Number.isFinite(x+z)||plinthBlock(x,z)||nav.blocked(x,z)||serviceBlock(x,z)||boothBlock(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
+    if(!Number.isFinite(x+z)||plinthBlock(x,z)||monumentAt(x,z)||nav.blocked(x,z)||serviceBlock(x,z)||boothBlock(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
     if(z>187+.292*x&&x> -196&&x<80)return false
     if(Math.hypot(x+57,z-183.22)<1)return false
     for(const a of [-.55,0,.55])for(const b of [-.55,0,.55]){
@@ -461,6 +462,12 @@ export function controls(world,canvas,ui){
       const scale=view.mode==='show'?1.11:view.mode==='food'?.96:1.28
       f=clamp(T.MathUtils.radToDeg(2*Math.atan(Math.tan(rad(f*.5))*Math.max(1,(scale/ratio)**.58))),16,96)
     }
+    if(view.fit){
+      // 端末を横持ちから縦持ちへ戻しても、左右の文字を含む演出幅を切らない。手動の拡大率を保つ。
+      const zoomRatio=Math.tan(rad(view.fov*.5))/Math.tan(rad(view.fit.base*.5))
+      const tanFov=view.fit.side*zoomRatio/ratio
+      f=Math.min(111,Math.max(f,T.MathUtils.radToDeg(2*Math.atan(tanFov))))
+    }
     if(ratio>2.1)f*=.94
     const stride=walking()?view.base.distanceTo(before):0
     if(walking()&&stride>.001&&stride<4&&assist!=='lap'){
@@ -501,6 +508,17 @@ export function controls(world,canvas,ui){
     moved=saved.moved
     ui.spot(point)
   }
+  function fit(id,p,t,base){
+    if(id!=='drone')return
+    const dir=t.clone().sub(p).normalize()
+    const right=dir.clone().cross(V(0,1,0)).normalize()
+    let side=0
+    for(const u of [-164,164])for(const d of [-7,51]){
+      const edge=V(-146-.96*u-.28*d,211,528-.28*u+.96*d).sub(p)
+      side=Math.max(side,Math.abs(edge.dot(right))/Math.max(50,edge.dot(dir)))
+    }
+    return {side:side*1.061,base}
+  }
   function face(id){
     if(aim.mode==='camera'||aim.mode==='show')return
     stop()
@@ -515,6 +533,7 @@ export function controls(world,canvas,ui){
     if(aim.mode==='air'){aim.base.copy(target);aim.range=d}
     const halfSpan=id==='fire'?187:id==='drone'?168:67
     aim.fov=clamp(T.MathUtils.radToDeg(2*Math.atan(halfSpan/d))*(id==='day'||id==='night'?.67:1.12),22,73)
+    aim.fit=fit(id,eye,target,aim.fov)
     view={...aim,base:aim.base.clone()}
   }
   function show(id,i){
@@ -526,6 +545,7 @@ export function controls(world,canvas,ui){
     remember()
     const [p,t,fov]=watch[id][i]
     place({mode:'show',p,t,fov})
+    aim.fit=view.fit=fit(id,V(...p),V(...t),fov)
   }
   function exit(){restore();saved=null}
   place(spots[0]);tick(.03)

@@ -9,7 +9,7 @@
   <meta property="og:title" content="大阪・関西万博を巡る｜夢洲回遊">
   <meta property="og:description" content="大屋根リングを歩く。空からパビリオンを巡る。水と光のショーを見上げる。">
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
-  <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
+  <title>夢洲回遊｜大阪・関西万博 3Dツアー（非公式・二次創作）</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <link rel="modulepreload" href="./world.js">
@@ -67,6 +67,7 @@
     <section id="welcome" aria-label="会場を読み込み中">
       <span id="loadText">夢洲を読み込んでいます</span>
       <progress max="100" value="0" id="loading"></progress>
+      <small>非公式・二次創作</small>
     </section>
     <section id="fallback" hidden>
       <h2>3D表示を開始できませんでした</h2>
@@ -202,6 +203,12 @@
     </div>
     <p class="recCredit">視点を選ぶと、その場所の変化が始まる少し前に移動します。</p>
     <div id="fieldSources"><button data-field="P85DZth7wVc">昼の現地音</button><button data-field="QhSwrdp6LLk">側面の動き</button><button data-field="Cr0f-ltICj0">夜の明滅</button><button data-field="rSEIoPJmtAA">光の渦</button><button data-field="Hxlu2p_zL0Y">夜の「さようなら」</button></div>
+    <h3>東西のミャクミャク像</h3>
+    <p>お辞儀で迎える東ゲートと、片足を上げた西ゲート。夜は台座からの光で表情が変わります。</p>
+    <div id="monumentViews">
+      <button data-statue="MY-E">東・いらっしゃい</button><button data-statue="MY-W">西・ワクワク</button>
+    </div>
+    <p class="recCredit">このサイトのミャクミャクは、個人による非営利の二次創作です。©Expo 2025<br><a href="https://www.expo2025.or.jp/news/news-20250412-03/" target="_blank" rel="noopener">会場のモニュメント</a> ｜ <a href="https://www.expo2025.or.jp/wp/wp-content/themes/expo2025orjp_2022/assets/pdf/character/character_terms.pdf" target="_blank" rel="noopener">公式キャラクター二次創作ガイドライン</a></p>
     <h3>歩き方</h3>
     <dl>
       <dt>上空</dt><dd>ドラッグで回転、ホイールかピンチで拡大・縮小。右ドラッグまたは2本指で平行移動します。地面をダブルクリックすると付近に降りられます。</dd>
@@ -215,7 +222,7 @@
     </dl>
     <h3>再現範囲</h3>
     <p>建物とリングは公開3Dデータをもとにしています。木の位置と樹冠は計測点群と航空写真から推定しました。計測の死角、樹種、木目、照度、店舗の陳列、遠景には推定や演出が含まれます。散策できる範囲は実際の通行範囲と異なります。</p>
-    <p>ドローンショーは映像上の光点から隊形を推定し、奥行きを補っています。終盤の一部は独自の光の演出です。噴水は映像の光量や色の変化を使って水柱と照明を動かしています。花火は開花時刻や彩りを参考にし、広がりや奥行き、個々の光跡を再構成しました。キャラクターの投影や物語の映像は記録映像でご覧ください。</p>
+    <p>ドローンショーは映像上の光点から隊形を推定し、奥行きを補っています。終盤は<a href="https://redcliff-inc.co.jp/pressrelease/guinnessworldrecords_expo2025/" target="_blank" rel="noopener">レッドクリフの発表</a>に基づき、ミャクミャクの二次創作を約215 mの高さに構成。手の振りと左右の文字は映像から動きを追い、背面の点、落ちる火花、煙を補いました。噴水は映像の光量や色の変化を使って水柱と照明を動かしています。花火は開花時刻や彩りを参考にし、広がりや奥行き、個々の光跡を再構成しました。キャラクターの投影や物語の映像は記録映像でご覧ください。</p>
     <h3>出典と利用条件</h3>
     <p>国土交通省都市局「<a href="https://www.geospatial.jp/ckan/dataset/plateau-27999-osaka-shi-2025" target="_blank" rel="noopener">2025年大阪・関西万博 3D都市モデル（Project PLATEAU）</a>」を加工して制作しました。<strong>非営利利用に限ります。</strong> 詳細は<a href="https://gic-plateau.s3.ap-northeast-1.amazonaws.com/2025/expo-doc/3d-license/license.pdf" target="_blank" rel="noopener">利用規約（PDF）</a>をご確認ください。</p>
     <p>ライブカメラは博覧会協会の<a href="https://www.expo2025.or.jp/wp/wp-content/uploads/JKA2025.pdf#page=1" target="_blank" rel="noopener">万博ライブ情報カメラの写真6点</a>と<a href="https://livecam.asia/expo/" target="_blank" rel="noopener">ライブカメラDBの配信一覧</a>を参照。位置、高さ、画角は推定値です。放送局の中継は撮影エリアごとにまとめています。</p>
