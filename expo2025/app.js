@@ -1,0 +1,197 @@
+import {skyClock} from './clock.js'
+import {stations,cameras} from './cameras.js'
+import {icons,icon} from './icons.js'
+import {createWorld} from './world.js'
+import {controls,spots} from './tour.js'
+import {atlas} from './map.js'
+import {shows} from './shows.js'
+import {acts} from './performance.js'
+import {player} from './player.js'
+
+const $=q=>document.querySelector(q)
+const body=document.body,canvas=$('#scene'),music=player()
+const params=new URLSearchParams(location.search)
+const touched=matchMedia('(pointer:coarse)').matches
+icons()
+let world,nav,chart,show,cams,clock,loading=true,failed=false,stop=false
+let mainClock=0,last=0,timeout,tooltip,openFilm=0,scale=1,frameCounter=0,frameStart=0
+function message(msg,ms=2900){
+  clearTimeout(timeout);$('#notify').textContent=msg
+  if(msg&&ms)timeout=setTimeout(()=>$('#notify').textContent='',ms)
+}
+function engaged(){clearTimeout(tooltip);$('#hint').textContent=''}
+function hint(text){
+  engaged()
+  $('#hint').textContent=text
+  tooltip=setTimeout(engaged,9400)
+}
+const pad=n=>('0'+n).slice(-2)
+function spot(s){
+  const resizeCamera=(body.dataset.mode==='camera')!==(s.mode==='camera')
+  body.dataset.mode=s.mode;engaged()
+  if(resizeCamera)resize()
+  if(s.mode==='show'){cams?.mark(s);return}
+  $('#title').textContent=s.name
+  $('#title').classList.toggle('long',s.name.length>=10)
+  $('#zone').textContent=s.zone
+  $('#number').textContent=s.index>=0?pad(s.index+1)+' / '+pad(spots.length):s.code&&/^[CSPXWEL]\d/.test(s.code)?s.code:'会場マップ'
+  cams?.mark(s)
+  const walking=s.mode==='walk'||s.mode==='roof'
+  $('#walk').setAttribute('aria-pressed',String(walking))
+  $('#air').setAttribute('aria-pressed',String(s.mode==='air'))
+  $('#walk').title=walking?'自動歩行の開始・停止':'地上に降りる'
+  if(walking)hint(touched?'地面をタップして移動　ドラッグで見回す':'地面をクリック、または W A S D で移動　ドラッグで見回す')
+  else if(s.mode==='air')hint(touched?'ドラッグで回転　ピンチで拡大・縮小':'ドラッグで回転　スクロールでズーム')
+}
+function fail(reason){
+  stop=true;failed=true;loading=false;body.dataset.mode='air'
+  body.classList.remove('loading');body.classList.add('failed')
+  $('#fallback').hidden=false
+  if(reason)$('#reason').textContent=reason
+  message('')
+}
+function go(s){
+  if(!nav||failed||!s)return
+  if(show?.active)show.exit()
+  if(s.dusk&&clock&&!clock.magic)clock.change(17.5)
+  nav.place(s)
+}
+function next(d){
+  if(nav?.spot.mode==='camera'){cams.move(d);return}
+  if(nav?.spot.code){chart.step(nav.spot,d);return}
+  const i=nav?.spot.index??0
+  go(spots[(Math.max(0,i)+d+spots.length)%spots.length])
+}
+function events(){
+  const notes=$('#notes'),sound=$('#soundtrack'),film=$('#film'),reel=$('#reel')
+  $('#help').onclick=()=>{nav?.stop();notes.showModal()}
+  $('#music').onclick=()=>{
+    if(music.visible)music.close()
+    else{nav?.stop();sound.showModal()}
+  }
+  $('#listen').onclick=()=>{sound.close();music.song()}
+  let hazeLevel=0
+  $('#haze').onclick=()=>{
+    hazeLevel=(hazeLevel+1)%3
+    world.light.uniforms.thickness.value=[1,2.45,0][hazeLevel]
+    const caption='霞の濃さ　'+['標準','濃い','なし'][hazeLevel],button=$('#haze')
+    button.title=caption;button.setAttribute('aria-label',caption)
+    button.setAttribute('aria-pressed',String(hazeLevel!==2))
+    button.style.color=['','#8fffe4','#b4bec4'][hazeLevel]
+    message(caption,1950)
+  }
+  $('#retry').onclick=()=>location.reload()
+  $('#brand').onclick=()=>go(spots[0])
+  $('#prev').onclick=()=>next(-1);$('#next').onclick=()=>next(1)
+  $('#air').onclick=()=>nav.sky()
+  $('#walk').onclick=()=>nav.walk()
+  $('#home').onclick=()=>nav.home()
+  $('#closer').onclick=()=>nav.zoom(-.24)
+  $('#farther').onclick=()=>nav.zoom(.24)
+  const full=$('#fullscreen')
+  if(!document.fullscreenEnabled)full.hidden=true
+  full.onclick=async()=>{
+    try{
+      if(document.fullscreenElement)await document.exitFullscreen()
+      else await document.documentElement.requestFullscreen()
+    }catch{message('この画面では全画面表示を利用できません。')}
+  }
+  document.addEventListener('fullscreenchange',()=>{
+    const on=!!document.fullscreenElement
+    full.replaceChildren(icon(on?'shrink':'full'))
+    full.title=on?'全画面を終了':'全画面';full.setAttribute('aria-label',full.title)
+  })
+  for(const button of document.querySelectorAll('[data-act]')){
+    button.onclick=()=>{
+      const id=button.dataset.act
+      if(failed){music.open(acts[id].video,acts[id].by);return}
+      if(loading){message('会場の読み込み後にショーを開始します。');pending=id;return}
+      show.start(id)
+    }
+  }
+  $('#movie').onclick=$('#flatFilm').onclick=()=>{
+    nav?.stop();music.close();engaged()
+    film.showModal()
+    reel.currentTime=0
+    reel.play().catch(()=>{})
+  }
+  function reveal(){
+    clearTimeout(openFilm);film.classList.remove('idle')
+    openFilm=setTimeout(()=>{if(!reel.paused)film.classList.add('idle')},2100)
+  }
+  film.onpointermove=reveal;film.onpointerdown=reveal
+  reel.onplay=reveal
+  reel.onpause=()=>{clearTimeout(openFilm);film.classList.remove('idle')}
+  film.onclose=()=>{reel.pause();reel.currentTime=0}
+  for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('click',e=>{
+    if(e.target!==dialog)return
+    const r=dialog.getBoundingClientRect()
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close()
+  })
+  addEventListener('keydown',e=>{
+    if(e.key==='Escape'&&music.visible&&!show?.active&&!document.querySelector('dialog[open]'))music.close()
+  })
+}
+let pending=params.has('show')&&Object.hasOwn(acts,params.get('show'))?params.get('show'):null
+const small=innerWidth<800||navigator.maxTouchPoints>1
+function resize(){
+  if(!world||stop)return
+  const cap=small?1160000:2640000
+  const fixed=body.dataset.mode==='camera'
+  const width=fixed?Math.min(innerWidth,innerHeight*16/9):innerWidth
+  const height=fixed?width*9/16:innerHeight
+  const density=Math.min(devicePixelRatio||1,Math.sqrt(cap/(width*height)))*scale
+  const w=fixed?16*Math.max(1,Math.round(width*density/16)):Math.max(2,Math.floor(width*density))
+  const h=fixed?w*9/16:Math.max(2,Math.floor(height*density))
+  if(canvas.width!==w||canvas.height!==h)world.size(w,h)
+  frameCounter=0;frameStart=0
+}
+function frame(t){
+  if(stop)return
+  if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
+  const seconds=(t-(last||t-16.7))*.001
+  last=t;mainClock+=seconds
+  nav.tick(Math.min(.095,Math.max(.001,seconds)))
+  clock.step(seconds)
+  cams.update(seconds)
+  const elapsed=show.active?show.step(seconds):mainClock
+  world.render(elapsed)
+  chart.update(mainClock)
+  if(!frameStart)frameStart=t
+  if(++frameCounter>4&&t-frameStart>2400){
+    const fps=frameCounter*1000/(t-frameStart)
+    const change=fps<21&&scale>.64?-.12:fps>45&&scale<1?.08:0
+    frameCounter=0;frameStart=t
+    if(change){scale=Math.min(1,Math.max(.63,scale+change));resize()}
+  }
+  requestAnimationFrame(frame)
+}
+events()
+async function start(){
+  try{
+    if(!window.WebGL2RenderingContext||!window.DecompressionStream){fail();return}
+    canvas.addEventListener('webglcontextlost',e=>{
+      e.preventDefault()
+      fail('3D表示用のメモリを確保できませんでした。他のタブを閉じてから再読み込みしてください。')
+    })
+    world=await createWorld(canvas,v=>{$('#loading').value=v})
+    resize();addEventListener('resize',resize)
+    const ui={spot,engaged,knob:$('#stick b'),message}
+    nav=controls(world,canvas,ui)
+    chart=atlas(world,nav,go,ui)
+    show=shows(world,nav,music,ui)
+    cams=stations(nav,ui)
+    clock=skyClock(world,nav,message)
+    await clock.init(params)
+    if(params.has('spot')&&spots[+params.get('spot')-1])go(spots[+params.get('spot')-1])
+    if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()))
+    if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
+    if(pending)await show.start(pending)
+    frame(performance.now())
+    requestAnimationFrame(()=>{body.classList.remove('loading');loading=false})
+  }catch(e){
+    console.error(e)
+    fail(canvas.getContext('webgl2')?'会場のデータを読み込めませんでした。通信環境を確認して再読み込みしてください。':null)
+  }
+}
+start()

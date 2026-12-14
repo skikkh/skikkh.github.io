@@ -1,0 +1,354 @@
+// 会場図の区画ごとの配光。表の1行は主色・補助色・外接矩形の中心と間口・軸と奥行。
+export const buildingInput=`
+#ifdef FACADES
+ attribute float venue;
+ uniform highp sampler2D optics;
+ flat out vec4 lampsA,lampsB,house,axis;
+ flat out float building;
+#endif
+`
+export const receiveLight=`
+#ifdef FACADES
+  int row=int(venue+.5);
+  lampsA=texelFetch(optics,ivec2(0,row),0);
+  lampsB=texelFetch(optics,ivec2(1,row),0);
+  house=texelFetch(optics,ivec2(2,row),0);
+  axis=texelFetch(optics,ivec2(3,row),0);
+  building=venue;
+#endif
+`
+export const lighting=`
+const float tau=6.283185307;
+const vec3 amber=vec3(1.,.704,.389);
+const vec3 ivory=vec3(1.,.907,.743);
+const vec3 incandescent=vec3(1.,.802,.548);
+float duration(){return max(night,smoothstep(.023,.79,after));}
+float band(float p,float line,float w){
+ float aa=min(.23,fwidth(p))+.012;
+ return 1.-smoothstep(w,w+aa,abs(p-line));
+}
+float luma(vec3 c){return dot(c,vec3(.227,.687,.086));}
+float spacing(float x,float d){return abs(fract(x/d+.5)-.5)*d;}
+float peak(float x){return 1./(1.+x*x);}
+float glow(float x){return exp(-abs(x));}
+float smoothSource(float x,float w){return glow(x*x/(w*w));}
+float filament(float p,float freq,float sharp){return pow(sat(.5+.5*cos(p*freq)),sharp);}
+vec3 rgbLight(vec3 diffuse,vec3 additive){
+ // 自発光と反射光を線形化してからエネルギーを加算。ハイライトは合成パスまでクリップしない。
+ return sqrt(max(vec3(0.),diffuse*diffuse+additive*additive));
+}
+vec3 fillLight(vec3 p,vec3 n,vec3 base){
+ vec3 at=vec3((p.xz+n.xz*.874+vec2(684.,456.))/vec2(1368.,864.),clamp((p.y+n.y*.57-.47)/3.55+.5,.5,7.5)/24.+2./3.);
+ if(min(at.x,at.y)<0.||max(at.x,at.y)>1.)return base*vec3(.093,.075,.048);
+ vec4 energy=texture(bounce,at)*vec4(.693,.693,.693,1.74);
+ float oriented=mix(.33,1.,sat(n.y*.8+.2));
+ return base*(energy.rgb*(.715-.115*n.y)+incandescent*energy.a*oriented);
+}
+vec2 gateUV(vec2 point,bool east){
+ vec2 delta=point-(east?vec2(556.63,-147.41):vec2(-589.42,-286.1));
+ vec2 across=east?vec2(.7759,.6308):vec2(.83236,.55424);
+ return vec2(dot(delta,across),dot(delta,vec2(across.y,-across.x)));
+}
+float gatePavement(vec3 p,bool east){
+ vec2 uv=gateUV(p.xz,east);
+ return (1.-smoothstep(73.,99.,abs(uv.x)))*smoothstep(-42.,-13.,uv.y)*(1.-smoothstep(88.,115.,uv.y));
+}
+vec3 wavePaving(vec3 p,vec3 original,bool east){
+ vec2 uv=gateUV(p.xz,east);
+ float t=gatePavement(p,east);
+ vec2 coord=uv*vec2(2.05,2.21);
+ coord.x+=.5*mod(floor(coord.y),2.);
+ float slot=spacing(coord.x,1.),z=spacing(coord.y,1.);
+ float a=fwidth(coord.y)+.01;
+ float line=(1.-smoothstep(.333,.35+min(.17,a),slot))*(1.-smoothstep(.012,.059+min(.12,a),z));
+ float wave=sin((uv.x+.57*uv.y)*.61+sin(uv.y*.5)*2.)*.47+.51;
+ float dash=mix(line,.108,smoothstep(.13,.73,a))*smoothstep(.13,.91,wave);
+ vec3 stone=vec3(.282,.299,.335)*(.654+.927*luma(original))+.645*dash;
+ return mix(original,stone,t*(east?.89:.47));
+}
+// 木の庇から下向きに出る光、地上の照度と低い角度に出る艶を一致させる。
+vec3 gateGround(vec3 p,vec3 n,vec3 base,vec3 view,bool east){
+ vec2 uv=gateUV(p.xz,east);
+ float limit=east?59.56:73.03;
+ float dist=length(max(vec2(0.),abs(uv)-vec2(limit,11.)));
+ float pools=peak(length(vec2(spacing(uv.x,5.8),spacing(uv.y,5.7)))*.352);
+ float q=peak(dist*.143);
+ float sheen=sat(dot(reflect(-view,n),normalize(vec3(-n.x,.18,-n.z))));
+ return incandescent*((.4+.68*pools)*q*base+vec3(.087,.062,.038)*peak(dist*.21)+.048*q*sheen);
+}
+// 6列の天井灯、両端の投光器、上部の手すり灯。柱上と足元に同じピッチの明暗を作る。
+vec3 timberLight(vec3 p,vec3 n,vec3 view,vec3 base,float r,int object){
+ float theta=atan(p.z,p.x)/tau;
+ float dist=distance(cameraPosition,p);
+ float tangential=spacing((theta*400.-.5),1.)*5.061;
+ float side=spacing(r-309.45,5.185);
+ float overhead=peak(length(vec2(side,tangential))*.452);
+ float rim=abs(r-322.48);
+ float span=peak(spacing(theta*350.,1.)*2.96);
+ float trim=peak((rim-14.53)*.806);
+ float fill=peak((rim-14.)*.211);
+ float low=1.-smoothstep(10.9,12.4,p.y);
+ if(object==1){
+  float edge=1.-smoothstep(14.,25.5,rim);
+  float path=.269+.326*overhead+.103*fill+.213*span*trim;
+  return (base*vec3(1.,.833,.62)*path+vec3(.052,.036,.027))*edge;
+ }
+ vec3 reflection=reflect(-view,n);
+ float upward=sat(reflection.y);
+ vec3 material=base;
+ float vertical=1.-abs(n.y);
+ float h=p.y;
+ float loft=peak((h-10.2)*.392);
+ float pillar=(.211+.283*overhead+.342*loft+.097*fill);
+ float rimwash=trim*(.212+.84*span)*(.27+.75*loft);
+ float sheen=pow(sat(upward),9.)*(.029+.131*overhead);
+ vec3 fromCeiling=(material*(pillar+rimwash)+sheen)*vec3(1.,.784,.487);
+ float soffit=sat(-n.y)*(.348+.83*overhead);
+ fromCeiling+=material*incandescent*soffit;
+ fromCeiling+=ivory*overhead*overhead*peak((h-11.8)*2.71)*.139;
+ fromCeiling+=vec3(.134,.087,.052)*peak((h-1.34)*.824)*vertical;
+ float slope=spacing(theta*800.,1.)*2.54;
+ float lip=peak((r-307.9)*1.23)+peak((r-337.)*1.23);
+ float rail=peak(slope*1.28);
+ float underRoof=1.-smoothstep(2.5,6.4,r-308.);
+ float run=peak((r-309.36)*.86)+peak((r-335.69)*.86);
+ float along=peak((slope-.04)*.892);
+ vec3 seasonal=mix(incandescent,mix(vec3(.219,.902,1.),vec3(1.,.324,.693),.5+.5*cos(50.26*theta+time*.34)),dream*.88);
+ vec3 deck=material*seasonal*(lip*(.39+.648*rail)+run*(.217+.42*along)+underRoof*.096);
+ deck+=incandescent*material*(.44+.91*span)*trim*(1.-sat(n.y));
+ deck+=incandescent*.106*lip*rail*peak((r-308.5)*.7);
+ if(object==5)deck*=.175;
+ else if(n.y<.6)deck*=.327;
+ float waterline=smoothstep(207.,221.,p.z-.292*p.x);
+ vec3 softWhite=vec3(1.,.797,.668);
+ float wash=.44+.56*peak((h-3.17)*.238);
+ float pier=peak(spacing(theta*400.,1.)*3.51);
+ fromCeiling+=softWhite*waterline*vertical*(.059+.311*material)*wash*(.719+.428*span);
+ fromCeiling+=softWhite*waterline*(.159+.127*span)*peak((h-5.15)*.49)*pier;
+ deck+=softWhite*(.16+.41*rail)*peak((h-12.36)*3.)*waterline;
+ vec3 lit=mix(deck,fromCeiling,low);
+ float bandTop=peak((r-315.)*.64)*(.041+.137*dream);
+ lit+=material*seasonal*bandTop;
+ lit+=eventColor*spectacle*(.025+.104*span)*low;
+ return lit*vec3(.806,.851,.903);
+}
+#ifdef FACADES
+flat in vec4 lampsA,lampsB,house,axis;
+flat in float building;
+vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
+ int id=int(building+.5);
+ float ht=max(2.,house.z);
+ float y=max(0.,p.y);
+ float h=sat(y/ht);
+ vec2 xy=p.xz-house.xy;
+ float wide=max(2.,house.w);
+ vec2 along=axis.xy;
+ vec2 front=vec2(-along.y,along.x);
+ float u=dot(along,xy),v=dot(front,xy);
+ float q=u/wide+.5;
+ float angle=atan(xy.y,xy.x);
+ float vertical=1.-abs(n.y);
+ float wall=.066+.934*sqrt(max(.0,vertical));
+ float floor=peak((y-1.8)*.38);
+ float ceiling=peak((h-.881)*7.);
+ float fascia=smoothstep(.29,.57,h)*(1.-smoothstep(.96,1.,h));
+ float opening=filament(u,1.52,4.);
+ float bar=spacing(abs(dot(along,n.xz))>.83?v:u,4.64);
+ float north=sat(dot(front,n.xz));
+ float rise=peak(bar/(.237+.154*y));
+ float low=peak((y-.561)*.548);
+ float lit=(.208+.91*rise)*(.45+.77*floor);
+ float warm=lampsA.w;
+ vec3 primary=lampsA.rgb;
+ vec3 tint2=lampsB.rgb;
+ int form=int(lampsB.w+.2);
+ float reflectance=luma(base);
+ float pale=smoothstep(.32,.86,reflectance);
+ float dark=1.-smoothstep(.102,.315,reflectance);
+ float chroma=max(max(base.r,base.g),base.b)-min(min(base.r,base.g),base.b);
+ vec3 raw=mix(base,vec3(reflectance),.25);
+ vec3 shade=vec3(.087,.112,.193);
+ // 面を一様に白くせず、元の写真の明度、窓の色、庇の下かどうかに応じて照度を変える。
+ vec3 paper=(.145+.808*raw)*(.82+.18*pale);
+ vec3 c=primary*raw*(.052+.227*floor);
+ float banding=band(y,3.63,.065)+band(h,.96,.009);
+ float pane=peak((y-1.84)*.76);
+ vec3 bottom=incandescent*(.12+.4*base)*(.2+.68*opening)*pane;
+ if(form==0||form==1){
+   c+=primary*paper*lit;
+   c+=tint2*(.17+.31*base)*low*rise;
+ }else if(form==2){
+   float layer=.13+.68*pale+.11*filament(u,1.67,2.)+.08*filament(y,.916,2.);
+   c+=mix(primary,tint2,ceiling*.57)*paper*(layer+.127)+bottom*.79;
+ }else if(form==3){
+   c+=primary*paper*(.072+.61*lit*floor)+bottom;
+ }else if(form==4){
+   float grain=filament(u,6.7,6.)*.132+.87;
+   c+=primary*paper*grain*(.39+.276*lit+.29*floor+.27*pale);
+   c+=tint2*(.065+.138*ceiling)*rise+bottom*.32;
+ }else if(form==5||form==11||form==12){
+   float pulse=.5+.5*sin(.38*time+q*2.6+h*1.44);
+   vec3 colour=mix(primary,tint2,form==12?smoothstep(.175,.82,1.-h):pulse);
+   float w=form==11?.045+.975*pale*pale+.19*grit.r:.25+.526*pale+.12*lit;
+   c+=colour*(.163+raw)*w+bottom*.412;
+   if(form==11)c+=colour*pow(pale,4.)*.25*opening;
+ }else if(form==6){
+   c+=primary*paper*(.152+.626*ceiling+.38*floor)+tint2*.293*banding;
+ }else if(form==7){
+   c+=mix(primary,tint2,.5+.5*sin(.5*time+q*5.1))*paper*(.37+.3*opening+.22*fascia);
+ }else if(form==8){
+   float row=peak((h-.61)*3.6);
+   c+=primary*raw*(.352+.54*row+.458*rise*floor);
+   c+=primary*pale*pale*(.166+.22*row)+bottom;
+   c+=tint2*raw*band(h,.466,.009)*.227;
+ }else if(form==9){
+   c+=tint2*paper*(.641*floor+.103)+primary*paper*(h*.972)+bottom*.73;
+ }else if(form==10){
+   c+=primary*paper*(.581+.348*lit+.135*ceiling);
+ }else if(form==13){
+   c+=mix(primary,tint2,h)*paper*(.411+.598*lit+.139*opening)+bottom;
+ }else{
+   float layer=filament(y,1.283,21.);
+   c+=incandescent*paper*(.463+.267*lit+.266*ceiling)+bottom*.45;
+   c+=primary*paper*(.46*layer)+primary*layer*.151;
+ }
+ c*=wall;
+ // 共同棟の国ごとに異なる間口
+ if(id==24||id==19||id==46||id==54||id==67){
+   vec3 shade=ivory;
+   if(id==24){
+     float s=dot(p.xz-vec2(-236.,-111.),vec2(.96,.278));
+     shade=s<10.5?vec3(.719,.807,1.):s<22.5?incandescent:s<34.5?ivory:s<46.5?amber:s<58.5?vec3(1.,.565,.479):vec3(1.,.396,.217);
+   }
+   if(id==46){
+     float s=dot(p.xz-vec2(94.,-66.),vec2(.98,-.2));
+     shade=s<19.?vec3(1.,.62,.29):s<36.?vec3(1.,.852,.781):s<55.?vec3(.637,.811,1.):ivory;
+   }
+   if(id==67)shade=p.x>49.&&p.x<64.?vec3(.61,.81,1.):ivory;
+   if(id==54)shade=p.x<273.?vec3(.461,.68,1.):p.x<281.?amber:ivory;
+   if(id==19)shade=p.x> -181.?amber:ivory;
+   c=mix(c,shade*paper*(.717+.586*fascia+.53*rise*floor)*wall,.738);
+   c+=incandescent*raw*peak((y-3.61)*1.618)*(.283+.51*rise)*wall;
+ }
+ if(id==5||id==22||id==23||id==35||id==38||id==45){
+   c+=raw*(.073+smoothstep(.07,.35,chroma)*.421)*fascia*wall;
+   c+=ivory*pow(pale,5.)*.662*fascia*wall;
+ }
+ // 入口正面と上部庇。東西の門は外側から見た文字を別部材として取り付ける。
+ if(id==117||id==131){
+   bool east=id==117;
+   vec2 b=gateUV(p.xz,east);
+   float per=spacing(b.x,east?5.83:6.45);
+   float rect=peak(per*.56);
+   float down=sat(-n.y);
+   float roof=smoothstep(4.8,6.65,y);
+   float battens=spacing(b.x,.147);
+   float slat=mix(.37+.42*smoothstep(.006,.027,battens),.751,smoothstep(.041,.15,fwidth(b.x)));
+   c=incandescent*(.193+.664*base)*(.11+(.639+.353*rect)*down*slat+.034*floor);
+   c+=incandescent*(.211+.17*rect)*roof*vertical*base;
+   c+=ivory*min(.221,peak((y-(east?8.1:7.55))*12.)*.371)*vertical;
+   if(y<6.)c+=incandescent*base*(.271+.38*ceiling)*wall;
+   if(n.y>.75)c*=.21;
+   if(y>(east?8.68:7.64))c*=.14;
+ }
+ // 国別の発光面。スクリーン、天井灯、木組みを一律の発光体にしない。
+ if(id==52){
+   float x=u+.5;
+   float curtains=smoothstep(12.,25.,v)*vertical;
+   vec3 tricolor=mix(vec3(.057,.141,1.),vec3(.99,.949,.914),smoothstep(-7.81,-3.12,x));
+   tricolor=mix(tricolor,vec3(1.,.108,.139),smoothstep(3.52,7.72,x));
+   float fringe=(.616+.44*pale)*(.72+.28*filament(u,5.64,3.));
+   vec3 cloth=tricolor*fringe*(.53+.55*rise+.147*sin(h*4.));
+   float stairs=smoothstep(.038,.13,base.r-base.b)*.88;
+   c=mix(c*vec3(1.,.689,.384),mix(cloth,amber*raw*1.143,stairs),curtains);
+   c+=ivory*pow(pale,4.)*.43*curtains+incandescent*peak((h-.93)*27.)*.29*curtains;
+ }else if(id==51){
+   c=paper*incandescent*(.063+.279*lit)*wall;
+ }else if(id==4||id==72){
+   float led=step(1.96,y)*smoothstep(.06,.31,chroma+.19*dark)*wall;
+   if(id==4)led=max(led,smoothstep(.52,.91,north)*.88*wall);
+   vec3 video=mix(lampsA.rgb,lampsB.rgb,.083+.411*smoothstep(.19,1.,sin(.13*u+.31*y-time*.86)));
+   float pixels=.74+.26*filament(y,69.,1.);
+   vec3 panel=mix(video,base*1.127,smoothstep(.18,.35,chroma))*(.83+.31*reflectance)*pixels;
+   c=mix(incandescent*paper*(.08+.482*lit)*wall,panel,led);
+   if(id==4)c+=vec3(.17,.38,.91)*filament(y-.17*sin(u*.131+time),.71,15.)*led;
+ }else if(id==32){
+   float wallPart=smoothstep(.116,.38,base.r-base.g+.081);
+   float globe=max(wallPart,smoothstep(.35,.74,base.r)*smoothstep(.39,.55,h))*smoothstep(.08,.25,h);
+   float pin=filament(angle,165.,12.)*filament(h,131.,12.);
+   vec3 sphere=vec3(1.,.181,.062)*(.44+.29*base.r+.14*sin(u*.34+time*.47)+pin*.532);
+   sphere+=ivory*(.67*pow(h,10.)+.347*pow(pale,5.));
+   c=mix(raw*amber*(.379+.52*floor)*wall,sphere,globe);
+ }else if(id==34){
+   float bulb=length(vec2((v-9.7)*.92,(y-7.21)*1.19));
+   float ball=smoothstep(.54,.75,reflectance)*step(bulb,9.6);
+   vec3 pearl=mix(vec3(.422,.362,.883),vec3(1.11,1.06,1.25),sat(.41+.69*pale));
+   c=mix(raw*vec3(.974,.612,.293)*(.218+.812*lit),pearl,ball);
+   c+=vec3(.14,.114,.228)*peak((y-7.32)*.24)*wall;
+ }else if(id==39){
+   float cedar=pow(sat(.22+(base.r-base.b)*2.1),.82);
+   float stave=filament(u+.138*v,9.2,2.);
+   c=raw*incandescent*(.243+.297*lit+.42*pale+.23*cedar)*wall;
+   c+=vec3(1.,.542,.177)*(.077+.174*stave)*cedar*wall;
+   c+=ivory*pale*pale*wall*.41;
+ }else if(id==61){
+   float f=.5+.5*u/(.5*wide);
+   vec3 flag=mix(vec3(1.,.85,.105),vec3(.093,.278,.941),smoothstep(.37,.59,f));
+   flag=mix(flag,vec3(1.,.134,.19),smoothstep(.65,.83,f));
+   c+=paper*(.43+.31*lit)*flag*wall;
+ }else if(id==31||id==33){
+   vec3 flag=mix(vec3(.1,.864,.422),ivory,smoothstep(-6.,-.62,u));
+   flag=mix(flag,vec3(.993,.164,.124),smoothstep(1.8,6.,u));
+   c=paper*ivory*(.179+.771*lit+.21*ceiling)*wall;
+   c+=flag*wall*peak(v*.07)*(.226+.157*lit)*fascia;
+ }else if(id==12){
+   vec3 horizon=vec3(1.,.28,.123);
+   float disk=length(vec2(u*.09,(y-7.44)*.14));
+   c*=.38;
+   c+=horizon*(.195+.65*(1.-smoothstep(.48,.61,disk)))*wall;
+   c+=ivory*.28*filament(y,3.9,24.)*wall;
+ }else if(id==102){
+   float sunshade=filament(angle*33.,1.,3.);
+   c=raw*amber*(.241+.675*rise+.387*floor+.318*sunshade)*wall;
+   c+=raw*ivory*pow(pale,2.)*.305*wall;
+   c+=incandescent*floor*rise*.199*wall;
+ }else if(id==103){
+   float a=atan(p.z-164.,p.x-383.);
+   float projection=sin(a*11.+y*.31+sin(y*.61+time*.25)*1.43);
+   vec3 dye=mix(vec3(.777,.204,.393),vec3(.142,.281,.735),.5+.5*projection);
+   dye=mix(dye,vec3(1.,.615,.263),filament(a+sin(y*.41+time*.18)*.184,17.,5.));
+   c=paper*dye*(.416+.457*pale+.293*filament(y+a*9.,1.63,2.));
+   c=mix(c,raw*incandescent*1.14,smoothstep(.77,.94,h));
+   c+=incandescent*peak((h-.872)*37.)*.644;
+   c*=.153+.847*max(wall,sat(-n.y));
+ }else if(id==98){
+   vec3 blossom=mix(vec3(.324,.64,1.),vec3(1.,.113,.375),.5+.5*sin(.074*u+time*.3));
+   c=paper*blossom*(.33+.67*pale+.394*filament(v+u*.554,2.25,4.))*(.4+.6*wall);
+   c+=incandescent*paper*peak((y-2.)*.84)*.58;
+ }else if(id==95||id==78){
+   float edge=.49+.33*filament(y,1.78,7.)+.19*lit;
+   vec3 canopyLight=mix(amber,lampsB.rgb,smoothstep(.16,.84,h));
+   c=(.17+raw)*canopyLight*edge*(.44+.56*max(wall,sat(-n.y)));
+   c+=ivory*paper*(.763*floor+.19*rise)*wall;
+ }else if(id==79){
+   c=vec3(.0);
+ }else if(id==75){
+   float rim=filament(y+.023*u,1.53,11.);
+   c=ivory*paper*(.524+.532*pale)*wall+raw*amber*rim*.544;
+ }else if(id==66||id==44||id==50||id==11){
+   c+=amber*paper*(.512*rise+.21*lit)*wall;
+   c+=incandescent*paper*(.097+.576*smoothstep(.4,.8,sat(-n.y)));
+ }
+ c=max(vec3(0.),c)*warm;
+ if(id==39)c*=vec3(.862,.804,.679);
+ float e=max(c.r,max(c.g,c.b));
+ c*=mix(.922,.625,smoothstep(.29,1.36,e));
+ if(id==23||id==61||id==62||id==59||id==101)c*=.812;
+ if(id==76||id==80||id==81)c*=.793;
+ if(id==10||id==7||id==34)c*=.875;
+ if(id==52)c*=.955;
+ if(id==66)c*=vec3(1.,.91,.863);
+ return c;
+}
+#endif
+`

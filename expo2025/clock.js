@@ -1,0 +1,85 @@
+import {icon} from './icons.js'
+import {phases,clockText} from './weather.js'
+const $=q=>document.querySelector(q)
+const hours=h=>Math.max(5.5,Math.min(21,Math.round(h*4)/4))
+export function skyClock(world,nav,message){
+  const sun=$('#daylight'),dream=$('#dream'),popup=$('#weather'),bar=$('#hour'),run=$('#sundown')
+  let ticket=0,hour=12,wet=false,magic=false,flowing=false,count=0
+  const preset=[]
+  function paint(){
+    const clock=clockText(hour)
+    $('#hourValue').textContent=magic?'幻想の夜':clock
+    sun.querySelector('span').textContent=magic?'夜景':clock
+    sun.querySelector('svg').replaceWith(icon(magic||hour>=19.25?'moon':wet?'rain':hour<8||hour>=16.5?'sunset':'sun'))
+    sun.setAttribute('aria-label','時刻と天気　'+(magic?'幻想の夜':clock)+(wet?' 雨上がり':' 晴れ'))
+    bar.value=hour
+    bar.setAttribute('aria-valuetext',clock)
+    dream.setAttribute('aria-pressed',String(magic))
+    dream.title=magic?'元の空に戻る':'幻想の夜景に切り替える'
+    for(let b of preset)b.setAttribute('aria-pressed',String(!magic&&Math.abs(hour-b.dataset.hour)<.126))
+    $('#dry').setAttribute('aria-pressed',String(!wet))
+    $('#rain').setAttribute('aria-pressed',String(wet))
+    run.setAttribute('aria-pressed',String(flowing))
+    run.replaceChildren(icon(flowing?'pause':'play'),document.createTextNode(flowing?'時刻を止める':'夕暮れを眺める'))
+  }
+  function close(){
+    popup.hidden=true
+    sun.setAttribute('aria-expanded','false')
+  }
+  async function change(h=hour,r=wet,m=false,play=false){
+    const token=++ticket
+    flowing=false
+    try{
+      const toggle=magic!==m
+      await world.light.setTime(h,r,m)
+      if(token!==ticket)return
+      hour=h;wet=r;magic=m;flowing=play;count=0
+      if(toggle&&nav.spot.index===0&&nav.focus.mode==='air'&&!nav.moved){
+        nav.place(m?{...nav.spot,p:[233,134,640],t:[10,111,-20],fov:51}:savedHome)
+      }
+      paint()
+    }catch(e){if(token===ticket)message('空の読み込みに失敗しました。もう一度お試しください。');console.error(e)}
+  }
+  const savedHome=nav.spot
+  for(const [h,name] of phases){
+    const b=document.createElement('button'),label=document.createElement('span'),s=document.createElement('small')
+    b.dataset.hour=h;label.textContent=name;s.textContent=clockText(h)
+    b.append(label,s)
+    b.onclick=()=>change(h)
+    $('#phases').append(b);preset.push(b)
+  }
+  function step(dt){
+    if(!flowing||nav.focus.mode==='show')return
+    count+=dt
+    if(count<.045)return
+    hour=Math.min(19.25,hour+Math.min(.18,count)/38)
+    count=0
+    world.light.sunlightAt(hour,wet)
+    if(hour>=19.25)flowing=false
+    if($('#hourValue').textContent!==clockText(hour)||!flowing)paint()
+  }
+  async function init(params){
+    const mode=params.get('sun')
+    const h=({'set':17.5,'day':12,'night':20,'rain':18,'dream':20})[mode]??12
+    const n=params.has('hour')&&Number.isFinite(+params.get('hour'))?hours(+params.get('hour')):h
+    await change(n,params.get('rain')==='1'||mode==='rain',mode==='dream')
+  }
+  sun.onclick=()=>{
+    if(!popup.hidden){close();return}
+    nav.stop()
+    popup.hidden=false;sun.setAttribute('aria-expanded','true')
+  }
+  dream.onclick=()=>{
+    close()
+    change(hour,wet,!magic)
+  }
+  $('#weatherClose').onclick=close
+  bar.oninput=()=>change(+bar.value)
+  $('#dry').onclick=()=>change(hour,false,magic)
+  $('#rain').onclick=()=>change(hour,true,magic)
+  run.onclick=()=>flowing?change(hour,wet):change(16.76,wet,false,true)
+  document.addEventListener('pointerdown',e=>{if(!popup.hidden&&!popup.contains(e.target)&&!sun.contains(e.target))close()})
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!popup.hidden){close();sun.focus()}})
+  paint()
+  return {change,close,step,init,get hour(){return hour},get wet(){return wet},get magic(){return magic}}
+}

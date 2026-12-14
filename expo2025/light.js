@@ -1,0 +1,458 @@
+import {displayFilter} from './canyon.js'
+import {buildingInput,receiveLight,lighting} from './lighting.js'
+import {wallLight} from './cascades.js'
+import {stains} from './wet.js'
+import {dayCurve,cloudShader} from './weather.js'
+import {heavens} from './mirage.js'
+import * as T from './lib/three.module.min.js'
+import {texture,voxel} from './data.js'
+const v3=(...a)=>new T.Vector3(...a)
+const wrap=value=>({value})
+const varying=`
+varying vec3 P;
+varying vec2 U;
+varying vec3 col;
+`
+const vert=varying+buildingInput+`
+void main(){
+  `+receiveLight+`
+  U=uv;
+  col=vec3(1.);
+  vec4 world=vec4(position,1.);
+  #ifdef USE_INSTANCING
+    world=instanceMatrix*world;
+  #endif
+  #ifdef USE_INSTANCING_COLOR
+    col=instanceColor;
+  #endif
+  #ifdef USE_COLOR
+    col*=color.rgb;
+  #endif
+  world=modelMatrix*world;
+  P=world.xyz;
+  gl_Position=projectionMatrix*viewMatrix*world;
+}`
+const air=`
+uniform vec3 sun;
+uniform float dusk,night,fire,dream,rain,after;
+uniform vec3 spill;
+uniform vec3 eventColor;
+uniform sampler2D sky;
+uniform float time;
+float sat(float x){return clamp(x,0.,1.);}
+vec3 atmosphere(vec3 ray){
+  float az=atan(ray.z,ray.x)-atan(sun.z,sun.x);
+  vec2 uv=vec2(az*.15915494+mix(.595,.59985,dusk),1.-asin(clamp(ray.y,-1.,1.))*.63662);
+  vec3 c=textureLod(sky,vec2(uv.x+time*.000045,min(.998,uv.y)),0.).rgb;
+  vec3 day=pow(c,vec3(1.22,1.09,.96))*vec3(.98,1.025,1.055);
+  vec3 evening=pow(c,vec3(1.29,1.73,1.94))*vec3(1.12,.96,.91)+vec3(.045,.026,.1);
+  c=mix(day,evening,dusk);
+  float d=sat(dot(sun,ray));
+  c+=vec3(1.,.73,.42)*dusk*(.32*pow(d,20.)+.54*pow(d,470.));
+  if(night>.5){
+    vec3 nightSky=vec3(.009,.019,.055)+c*vec3(.029,.04,.06);
+    nightSky+=vec3(.122,.088,.075)*pow(1.-sat(ray.y),8.);
+    nightSky+=eventColor*.077*pow(1.-sat(ray.y),3.);
+    nightSky+=spill*vec3(.17,.14,.13)*pow(sat(dot(normalize(vec3(-.24,.24,1.)),ray)),5.);
+    return nightSky;
+  }
+  return mix(c,mix(vec3(.79,.865,.957),vec3(.99,.74,.54),dusk),smoothstep(-.15,.025,-ray.y));
+}
+vec3 haze(vec3 c,vec3 p){
+  vec3 delta=p-cameraPosition;
+  float dist=length(delta);
+  float glow=pow(sat(dot(normalize(delta),sun)),6.);
+  vec3 fog=mix(vec3(.67,.805,.896),vec3(.578,.57,.702),dusk);
+  fog+=glow*vec3(.184,.113,.065)*dusk;
+  fog=mix(fog,vec3(.262,.345,.536),after);
+  if(night>.5)fog=mix(vec3(.039,.065,.112),vec3(.123,.153,.282),dream*.84);
+  else fog+=glow*vec3(.208,.122,.08)*(1.-after);
+  float fogAmt=dist*(.00016+.00009*dusk)+max(0.,dist-885.)*.000677;
+  fogAmt*=1.-.38*smoothstep(290.,1060.,cameraPosition.y+length(cameraPosition.xz)*.52);
+  if(night>.5&&dist>875.)fogAmt*=.74;
+  return mix(c,fog,1.-exp(-fogAmt));
+}
+`
+const shade=`
+uniform mat4 shadowTransform,nearTransform;
+uniform sampler2D shadow,closeShadow;
+uniform float coarse;
+float visibility(sampler2D depth,vec3 v,float bias,float softness){
+  float result=0.;
+  vec2 unit=1./vec2(textureSize(depth,0));
+  for(int i=0;i<8;i++){
+    float r=float(i)+.5;
+    vec2 offset=vec2(sin(r*2.4),cos(r*2.4))*sqrt(r)*softness*unit;
+    result+=smoothstep(-.000025,.000025,texture2D(depth,v.xy+offset).r-v.z+bias);
+  }
+  return result*.125;
+}
+float lightAt(vec3 p,vec3 n){
+  float incidence=dot(n,sun);
+  if(incidence<=0.)return 0.;
+  vec3 v=(nearTransform*vec4(p+n*.036,1.)).xyz*.5+.5;
+  if(max(abs(v.x-.5),abs(v.y-.5))<.498&&v.z<1.&&v.z>0.){
+    return visibility(closeShadow,v,.000085,.72);
+  }
+  v=(shadowTransform*vec4(p+n*coarse,1.)).xyz*.5+.5;
+  if(max(abs(v.x-.5),abs(v.y-.5))>.498)return 1.;
+  return visibility(shadow,v,.00012,.46);
+}`
+const frag=varying+air+shade+`
+uniform sampler2D tex,stone,grass,wood,island,ambient,grain,woodNormal,stoneNormal;
+uniform highp sampler3D beamVolume,skyVolume,bounce;
+uniform sampler2D wetMirror;
+uniform mat4 wetProjection;
+uniform float wetLevel,captureFloor;
+vec4 radiance(vec3 point){
+  vec3 at=vec3((point.xz+vec2(684.,456.))/vec2(1368.,864.),clamp((point.y-.47)/3.55+.5,.5,7.5)/24.);
+  if(min(at.x,at.y)<0.||max(at.x,at.y)>1.)return vec4(.056);
+  vec4 day=texture(bounce,at)*1.386,late=texture(bounce,at+vec3(0.,0.,1./3.))*1.386;
+  return mix(day*day,late*late,dusk);
+}
+float skyAccess(vec3 p){
+  float radius=length(p.xz);
+  vec3 town=vec3((p.xz+vec2(648.,474.))/vec2(1248.,888.),p.y/30.);
+  float city=texture(skyVolume,town).r;
+  if(radius<300.||radius>346.)return city;
+  vec3 ring=vec3(.5+atan(p.z,p.x)*.15915494,(radius-299.)/48.,p.y/24.);
+  float local=texture(beamVolume,ring).r;
+  return mix(city,local,1.-smoothstep(18.,23.,abs(radius-323.)));
+}
+vec3 surfaceNormal(sampler2D map,vec2 uv,vec3 n,vec3 view,float strength){
+  vec3 dp1=dFdx(-view),dp2=dFdy(-view);
+  vec2 a=dFdx(uv),b=dFdy(uv);
+  vec3 right=cross(dp2,n),up=cross(n,dp1);
+  vec3 S=right*a.x+up*b.x,T=right*a.y+up*b.y;
+  vec2 m=texture2D(map,uv).xy*2.-1.;
+  return normalize(n+strength*(S*m.x-T*m.y)*inversesqrt(max(1.e-12,max(dot(S,S),dot(T,T)))));
+}
+uniform vec3 tint;
+#ifdef FACADES
+const int kind=0;
+#else
+uniform int kind;
+#endif
+uniform float spectacle;
+uniform bool mapped;
+`+stains+lighting+wallLight+displayFilter()+`
+void main(){
+  if(P.y<captureFloor)discard;
+  #ifdef FACADES
+    if(building==51.&&frontLED(P,normalize(cross(dFdx(P),dFdy(P))).xz))discard;
+    if((building==117.&&P.y>8.68)||(building==131.&&P.y>7.594))discard;
+  #endif
+  vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+  vec3 view=normalize(cameraPosition-P);
+  float dist=distance(P,cameraPosition);
+  float r=length(P.xz);
+  float occ=1.;
+  float gloss=.025;
+  vec3 base=tint*col;
+  vec3 sampleGrit=texture2D(grain,P.xz*.39+P.yy*vec2(.2,.31)).rgb;
+  vec3 tile=vec3(.214+sampleGrit.r*.719);
+  #ifndef FACADES
+  if(kind==1){
+    vec2 uv=vec2((P.x+1923.77)/3437.86,(P.z+1033.64)/1848.9);
+    vec3 ortho=texture2D(island,uv).rgb;
+    vec2 road=mat2(.96,-.28,.28,.96)*P.xz;
+    vec3 pave=texture2D(stone,road*.204).rgb;
+    float green=smoothstep(.022,.056,ortho.g-ortho.r)*smoothstep(.0,.05,ortho.g-ortho.b*.96);
+    float inside=1.-smoothstep(370.,545.,r);
+    vec3 plaza=pave*vec3(1.29,1.37,1.5);
+    float ringway=smoothstep(304.,307.,r)*(1.-smoothstep(338.,340.,r));
+    if(ringway>.1){
+      vec2 deck=vec2(atan(P.z,P.x)*60.,r*.19);
+      vec3 strip=texture2D(stone,deck).rgb*vec3(1.5,1.51,1.52);
+      float line=abs(fract((r-307.)/7.25)-.5);
+      plaza=mix(plaza,strip*(.90+.1*smoothstep(.002,.013,line)),ringway);
+      green*=1.-ringway;
+    }
+    vec3 lawn=texture2D(grass,P.xz*.19).rgb*vec3(.78,1.26,.68);
+    green*=1.-smoothstep(0.,.23,max(0.,ortho.g-.28));
+    plaza=mix(plaza,lawn,green);
+    float border=abs(fract(road.x/4.)-.5);
+    plaza*=.972+.028*smoothstep(.0,.012,border);
+    if(abs(P.z-.292*P.x-195.)<6.){
+      plaza=mix(plaza,texture2D(wood,road*.13).rgb*vec3(1.32,1.37,1.4),.72);
+    }
+    float grove=length(P.xz-vec2(12.,-102.));
+    if(grove<57.){
+      float a=atan(P.z+102.,P.x-12.);
+      float trail=min(abs(grove-35.-3.6*cos(a+.9)),abs(grove-20.-6.3*cos(a+.3)));
+      float path=1.-smoothstep(1.12,1.66,trail);
+      vec3 dirt=texture2D(grass,P.xz*.33).rgb*vec3(.61,.89,.48);
+      vec3 moss=mix(dirt,vec3(texture2D(grain,P.xz*.455).r+.071)*vec3(.89,.82,.69),path);
+      plaza=mix(plaza,moss,1.-smoothstep(39.,57.,grove));
+      if(grove<10.3)plaza=vec3(.095,.18,.12);
+    }
+    float blend=inside*(1.-smoothstep(120.,760.,dist)*.47);
+    blend=max(blend,ringway);
+    base=mix(ortho*1.05,plaza,blend);
+    if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true);
+    if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false);
+    float o=texture2D(ambient,P.xz/1638.4+.5).r;
+    occ=(1.-o*.478)*(1.-ringway*.056);
+    if(dist<95.){
+      n=surfaceNormal(stoneNormal,road*.204,n,cameraPosition-P,.56*(1.-smoothstep(34.,95.,dist)));
+    }
+  }else if(kind==2){
+    vec3 photo=U.x<1.5?texture2D(tex,U).rgb:vec3(0.);
+    vec2 local=vec2(atan(P.z,P.x)*322.,r);
+    float h=P.y;
+    bool top=h>10.8&&n.y>.61;
+    if(top && U.x<1.5){
+      base=photo;
+      if(photo.g>photo.r*.95 && photo.r<.59 && r>314.0)
+        base=texture2D(grass,local*.27).rgb*vec3(.69,1.06,.61);
+      if(photo.r>.7)base=texture2D(stone,local*.21).rgb*1.32;
+      if(r<314.7){
+        vec2 deck=local*vec2(.19,.305);
+        base=texture2D(wood,deck).rgb*vec3(1.048,1.102,1.14);
+        if(dist<45.)n=surfaceNormal(woodNormal,deck,n,cameraPosition-P,.71);
+        base*=.89+.11*smoothstep(.0,.066,abs(fract(deck.y*12.)-.5));
+        base*=.80+.2*smoothstep(.003,.014,abs(fract(local.x/4.)-.5));
+        if(r>313.7||r<307.85)base=tile*1.58;
+      }
+    }else{
+      vec2 grainDir=U.x>1.5?U:vec2(h*.193,(local.x+local.y)*.27);
+      vec3 timber=texture2D(wood,grainDir).rgb;
+      base=timber*vec3(1.36,1.31,1.22);
+      if(dist<40.)n=surfaceNormal(woodNormal,grainDir,n,cameraPosition-P,.63);
+      if(h<.46)base=tile*1.27;
+      if(photo.r>.77&&photo.g>.77)base=vec3(.95,.93,.9)*(.7+tile*.68);
+      occ=.91+.09*smoothstep(0.,.8,h);
+    }
+    gloss=.045;
+  }else if(kind==3){
+    base=texture2D(wood,vec2(P.x+P.z,P.y)*.38).rgb*tint;
+  }else
+  #endif
+  if(kind==0){
+    if(mapped)base=texture2D(tex,U).rgb;
+    if(length(base)<.058)base=vec3(.16,.18,.2);
+    base=pow(base,vec3(.93))*vec3(1.02,1.025,1.025);
+    float b=base.b-base.r;
+    float glass=smoothstep(.015,.115,b)*(1.-abs(n.y));
+    gloss+=glass*.25;
+    base=mix(base,atmosphere(reflect(-view,n)),glass*.21);
+    base*=.94+tile*.165;
+    occ*=.73+.27*smoothstep(.0,2.4,P.y);
+  }
+  float ambientLight=skyAccess(P+n*.71);
+  if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);
+  vec4 bounceLight=radiance(P+n*1.46);
+  float rimPower=1.-smoothstep(6.,21.,abs(r-323.));
+  if(kind==5){
+    gloss=.14;
+    base*=.89+tile*.237;
+  }
+  float lambert=sat(dot(n,sun));
+  float vis=lightAt(P,n);
+  vec3 light=mix(vec3(.448,.554,.614),vec3(.344,.395,.574),dusk);
+  light=mix(light,vec3(.124,.191,.336),after);
+  light+=n.y*vec3(.13,.125,.105)+vec3(.167,.081,.027)*sat(-n.y);
+  light*=mix(vec3(.69,.621,.569),vec3(1.082,1.073,1.056),ambientLight);
+  vec3 bounced=sqrt(max(vec3(.0),bounceLight.rgb))*mix(vec3(.332,.315,.271),vec3(.581,.356,.21),dusk);
+  light+=bounced*(.78+.44*(1.-ambientLight))*(1.-after*.89);
+  if(kind==2)light+=vec3(.071,.049,.024)*(1.-ambientLight);
+  vec3 key=mix(vec3(.596,.507,.411),vec3(.98,.67,.307),dusk)*(1.-after*.96);
+  float direct=vis*mix(lambert,sqrt(lambert),.492);
+  light*=.789+.191*ambientLight;
+  key*=vec3(1.279,1.221,1.139);
+  float grainRough=.34+.36*sampleGrit.g;
+  vec3 halfway=normalize(view+sun);
+  float nh=sat(dot(n,halfway));
+  float vh=sat(dot(view,halfway));
+  float rough2=pow(grainRough,4.);
+  float nd=nh*nh*(rough2-1.)+1.;
+  float fresnel=.041+.959*pow(1.-vh,5.);
+  float spec=fresnel*rough2/(3.14159*nd*nd+.0001);
+  float coat=(kind==0?1.25:kind==2?.64:kind==5?1.51:.26);
+  vec3 result=base*(light*occ+key*direct);
+  result+=key*direct*(gloss*pow(nh,36.)+min(1.13,spec*coat));
+  if(kind==4)result=base;
+  if(kind==7){
+    float floor=fract(P.y*.184);
+    float stretch=fract((P.x+P.z)*.125);
+    float bay=smoothstep(.33,.36,floor)*(1.-smoothstep(.76,.8,floor))*step(.08,stretch);
+    result*=.89+.11*smoothstep(.0,.19,fract((P.x+P.z)*.652));
+    result=mix(result,result*vec3(.268,.34,.42),bay*(1.-abs(n.y)));
+  }
+  if(kind==6){
+    float cladding=smoothstep(.28,.36,fract(P.y*.31));
+    float glass=smoothstep(.16,.23,fract((P.x+P.z)*.43));
+    result=mix(result,result*vec3(.38,.52,.67),cladding*glass*.92*(1.-abs(n.y)));
+  }
+  if(kind==2&&P.y<11.)result*=vec3(1.106,1.075,1.032)*(1.-.093*sat((P.y-4.)/8.));
+  // 空からの光に、日没後の灯具による照度と反射を加える。
+  float power=duration();
+  if(power>.0001){
+    float level=power*(.848+.152*night);
+    vec3 skyLight=base*mix(vec3(.114,.146,.219),vec3(.175,.219,.317),dream*.677);
+    skyLight*=.32+.584*ambientLight+.18*n.y;
+    if(kind==4)skyLight*=.63;
+    skyLight+=spill*base*(.163+.156*sat(n.z));
+    result=mix(result,skyLight,max(night,smoothstep(.74,1.,after)*.87));
+    vec3 reflected=fillLight(P,n,base)*occ*vec3(.815,.832,.865);
+    vec3 fixtures=vec3(0.);
+    if(kind==0){
+      #ifdef FACADES
+        fixtures=facadeLight(P,n,view,base,sampleGrit);
+      #else
+        if(distance(P.xz,vec2(-77.88,229.48))<10.){
+          vec2 axis=vec2(.95994,.28019);
+          vec2 xy=P.xz-vec2(-77.88,229.48);
+          float side=abs(dot(xy,axis)),h=P.y+1.12;
+          float cone=peak((side-6.974)*.652)*peak((h-3.25)*.102);
+          float tablet=peak((h-16.)*.746)*peak(side*.137);
+          float reveal=abs(dot(n.xz,axis));
+          vec3 cool=vec3(.769,.914,.962)*(.499+.47*cone+.209*tablet+.092*reveal);
+          cool+=vec3(.065,.14,.166)*peak((h-1.76)*.34);
+          cool*=.68+.37*smoothstep(.0,.42,h);
+          float band=abs(h-15.285);
+          cool+=vec3(.72,.97,1.1)*peak(band*9.6)*step(side,5.879);
+          vec3 activeGate=eventColor*(.71+.279*cos(P.y*.25+time))+.119;
+          fixtures=(fire>.5||spectacle<.5)?cool+spill*.136+vec3(.016,.116,.354)*dream:activeGate;
+        }else fixtures=base*incandescent*(.108+.258*peak((P.y-1.3)*.54));
+      #endif
+    }else if(kind==1){
+      if(abs(r-322.48)<26.)fixtures=timberLight(P,n,view,base,r,1);
+      if(P.x>423.&&P.z<31.)fixtures+=gateGround(P,n,base,view,true);
+      if(P.x< -421.&&P.z< -128.)fixtures+=gateGround(P,n,base,view,false);
+      float woods=length(P.xz-vec2(12.,-102.));
+      if(woods<58.){
+        float local=atan(P.z+102.,P.x-12.);
+        float mark=spacing(local/tau*37.,1.)*6.;
+        float path=peak((woods-36.43-3.6*cos(local+.9))*1.33)*peak(mark*1.31);
+        float inside=peak((woods-21.43-6.3*cos(local+.3))*1.33)*peak(spacing((local-.2)/tau*20.,1.)*6.);
+        fixtures+=base*amber*(path+inside)*1.48;
+        fixtures+=dream*vec3(.025,.097,.10)*base;
+      }
+      float waterside=1.-smoothstep(3.,12.,abs(P.z-P.x*.292-184.));
+      fixtures+=waterside*base*(.202*amber+.398*spectacle*eventColor);
+    }else if(kind==2||kind==5){
+      if(abs(r-322.48)<18.)fixtures=timberLight(P,n,view,base,r,kind);
+      else fixtures+=base*incandescent*.139*peak((P.y-.57)*1.34);
+    }else if(kind==6||kind==7){
+      float window=fract(P.y*.306);
+      float line=fract((P.x+P.z)*.411);
+      vec2 spot=floor(vec2((P.x+P.z)*.411,P.y*.306));
+      float random=fract(41.783*fract(spot.x*.196+spot.y*.029)*fract(spot.x*.0037+spot.y*.055));
+      float windows=step(.31,window)*step(.16,line)*step(.31,random)*(1.-abs(n.y));
+      fixtures=mix(vec3(.46,.724,1.),incandescent,random)*windows*(.336+random*.706);
+    }
+    float inter=level*(.74+.26*level);
+    result=rgbLight(result,inter*rgbLight(reflected,fixtures));
+  }
+  if(kind==1||(kind==2&&n.y>.72&&P.y>11.45&&r<316.)){
+    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist);
+  }
+  #ifdef FACADES
+  if(building==77.)result=wetWall(result,n,view,base,power,dist);
+  #endif
+  if(any(isnan(result))||any(isinf(result)))result=max(base*.41,vec3(.027));
+  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);
+}`
+export async function sunlight(renderer,scene,terrain,mobile){
+  const cutouts=[]
+  const [optData,bounce,vapor,beam,skyLight,stoneN,woodN,sky,wood,stone,grass,grain,island]=await Promise.all([fetch('model/optics.bin').then(r=>r.arrayBuffer()),voxel('bounce',456,288,24),voxel('vapor',96,96,96),voxel('beam',2048,48,32),voxel('skyLight',832,592,24),texture('stoneNormal',true),texture('woodNormal',true),texture('sky1'),texture('hinoki_planks',true),texture('concrete_pavement_02',true),texture('grass_ground',true),texture('wear',true),texture('island')])
+  vapor.wrapS=vapor.wrapT=vapor.wrapR=T.RepeatWrapping
+  sky.wrapS=T.RepeatWrapping;sky.needsUpdate=true
+  const sun=v3(-.88,1.18,.49).normalize()
+  const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
+  optics.needsUpdate=true
+  const uniforms={optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
+  const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?15:28},vertexShader:vert,fragmentShader:varying+air+cloudShader+heavens+`
+  void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
+  dome.renderOrder=-100
+  scene.add(dome)
+  const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
+  const maps=[mobile?2048:4096,mobile?1024:2048].map((size,i)=>{
+    const fb=new T.WebGLRenderTarget(size,size,{depthTexture:new T.DepthTexture(size,size)})
+    fb.depthTexture.type=T.UnsignedIntType
+    const half=i?38:621,cam=new T.OrthographicCamera(-half,half,half,-half,.1,i?270:2100)
+    const transform=new T.Matrix4()
+    uniforms[i?'closeShadow':'shadow']=wrap(fb.depthTexture)
+    uniforms[i?'nearTransform':'shadowTransform']=wrap(transform)
+    return function(center){
+      cam.position.copy(center).addScaledVector(sun,i?130:1000)
+      cam.lookAt(center)
+      cam.updateMatrixWorld()
+      transform.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+      renderer.setRenderTarget(fb)
+      scene.overrideMaterial=depth
+      dome.visible=false
+      for(const item of cutouts)item.m.material=item.cutout
+      renderer.render(scene,cam)
+      for(const item of cutouts)item.m.material=item.mat
+      dome.visible=true
+      scene.overrideMaterial=null
+      renderer.setRenderTarget(null)
+    }
+  })
+  function material(kind,tex=null,tint=[.78,.75,.7],vertexColors=false,facades=false){
+    return new T.ShaderMaterial({defines:facades?{FACADES:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:frag,side:T.DoubleSide,vertexColors})
+  }
+  let dirty=true,near=v3(999,0,0)
+  function update(p,sec){
+    uniforms.time.value=sec
+    dome.position.copy(p)
+    if(dirty)maps[0](v3())
+    if(dirty||near.distanceTo(p)>22){
+      near.copy(p)
+      maps[1](v3(p.x,6,p.z))
+    }
+    dirty=false
+  }
+  let cloudPromise=null
+  async function loadCloud(){
+    if(!cloudPromise)cloudPromise=Promise.all([voxel('cloud',640,88,80),texture('sky3')]).then(([cloud,cirrus])=>{
+      cirrus.wrapS=T.RepeatWrapping;cirrus.needsUpdate=true
+      uniforms.cloud.value=cloud;uniforms.cirrus.value=cirrus
+      uniforms.skyReady.value=1
+    }).catch(e=>{cloudPromise=null;throw e})
+    return cloudPromise
+  }
+  let clock=0,hour=12,wet=false,currentShow=null,previous=-100
+  function sunlightAt(h,water){
+    hour=h;wet=water
+    const actual=currentShow==='day'?12:hour
+    const curve=dayCurve(actual)
+    const isDark=curve.night||uniforms.dream.value>.5
+    uniforms.tourNight.value=Number(isDark)
+    uniforms.night.value=currentShow?Number(currentShow!=='day'):uniforms.tourNight.value
+    uniforms.after.value=uniforms.night.value?0:curve.after
+    uniforms.dusk.value=curve.dusk
+    uniforms.rain.value=Number(water)
+    if(Math.abs(actual-previous)>.063){
+      if(actual===12)sun.set(-.88,1.18,.49).normalize()
+      else sun.set(...curve.dir).normalize()
+      dirty=true;previous=actual
+    }
+  }
+  async function setTime(h=12,water=false,magic=false){
+    const token=++clock
+    const curve=dayCurve(h)
+    const [sky]=await Promise.all([texture(curve.dusk>.56?'sky2':'sky1'),(water||curve.dusk>.008)&&!magic?loadCloud():null,magic?loadStars():null])
+    if(token!==clock)return
+    if(sky.wrapS!==T.RepeatWrapping){sky.wrapS=T.RepeatWrapping;sky.needsUpdate=true}
+    uniforms.sky.value=sky
+    uniforms.dream.value=Number(magic)
+    sunlightAt(h,water)
+  }
+  function show(id){currentShow=id;sunlightAt(hour,wet)}
+  async function loadStars(){
+    const names=['stars','moon','curtain']
+    const packed=await Promise.all(names.map(n=>texture(n)))
+    packed.forEach((t,i)=>{
+      if(t.wrapS!==T.RepeatWrapping){t.wrapS=T.RepeatWrapping;t.needsUpdate=true}
+      uniforms[names[i]].value=t
+    })
+  }
+  return {uniforms,material,update,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
+    setSky(mode){return setTime(mode==='night'?20:mode==='rain'?17.94:hour,mode==='rain',mode==='dream')},
+    setDusk(on){return setTime(on?17.4:12,false)}
+  }
+}
+export {shade,air,vert,varying,wrap}

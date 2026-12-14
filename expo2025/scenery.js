@@ -1,0 +1,163 @@
+import {port} from './port.js'
+import * as T from './lib/three.module.min.js'
+import {garden} from './garden.js'
+const pi=Math.PI,tau=2*pi,s=Math.sin,c=Math.cos,V=(...v)=>new T.Vector3(...v)
+function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296}}
+const rand=rng(4601)
+function color(hex){return new T.Color(hex).convertLinearToSRGB()}
+export function batch(scene,material,geo=new T.BoxGeometry()){
+  const items=[]
+  const o=new T.Object3D()
+  function put(x,y,z,w,h,d,k,a=0,pitch=0,roll=0){
+    o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(pitch,a,roll,'YXZ')
+    o.updateMatrix();items.push([o.matrix.clone(),k])
+  }
+  put.bar=(a,b,w,k,d=w)=>{
+    const mid=a.clone().lerp(b,.5)
+    o.position.copy(mid);o.scale.set(w,a.distanceTo(b)+.008,d)
+    o.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize())
+    o.updateMatrix();items.push([o.matrix.clone(),k])
+  }
+  put.add=()=>{
+    let m=new T.InstancedMesh(geo,material,items.length)
+    items.forEach(([a,k],i)=>{m.setMatrixAt(i,a);m.setColorAt(i,typeof k==='number'?color(k):k)})
+    m.computeBoundingSphere();scene.add(m)
+    return m
+  }
+  return put
+}
+function horizon(scene,light){
+  const distant=new T.Group()
+  const add=batch(distant,light.material(6,null,[1,1,1]))
+  const red=0xb74129,white=0xe1d8bf
+  function crane(x,z,a){
+    const point=(u,v,w)=>V(x+c(a)*u-s(a)*w,v,z+s(a)*u+c(a)*w)
+    for(const side of [-8,8]){
+      for(const dir of [-1,1]){
+        add.bar(point(dir*14,0,side),point(dir*8,45,side),2.6,red)
+        add.bar(point(dir*8,45,side),point(0,75,side),1.25,white)
+        add.bar(point(dir*32,45,side),point(0,75,side),.68,red)
+      }
+      add.bar(point(-35,45,side),point(31,45,side),2.6,red)
+      add.bar(point(31,45,side),point(69,79,side),2.2,red)
+      add.bar(point(0,75,side),point(69,79,side),.48,white)
+    }
+    let b=point(-23,49,0);add(b.x,b.y,b.z,14,8,18,white,-a)
+  }
+  for(const [x,z] of [[1095,410],[1131,369],[1163,318],[1372,77],[1407,36],[1444,-16]])crane(x,z,.681)
+  for(let i=0;i<930;i++){
+    const a=rand()*4.05-3.22,r=1670+rand()*952+48*Math.sin(a*17.)
+    const h=7+rand()**4*(67+52*Math.sin(a*8.1)**4)
+    const x=c(a)*r,z=s(a)*r
+    add(x,h*.5-3,z,11+rand()*23,h,17+rand()*24,[0x8193a4,0x576882,0x728090,0xb7b4aa][i%4],a)
+    if(h>65)add(x,h-1,z,14,14,14,0x9a9ea0)
+  }
+  // 湾岸の稜線。東から北にかけて奥行きの異なる山並みを重ねる
+  for(let j=0;j<3;j++){
+    const pos=[],idx=[]
+    for(let i=0;i<=860;i++){
+      let a=i/860*tau
+      const r=2090+j*340
+      const h=(66+23*s(a*9+j)+12*s(a*23+j*4)+28*s(a*3+j)+7*rand()+j*42+4*s(a*37)+5*s(a*55+j))*(.71-.37*s(a))
+      pos.push(r*c(a),-21,r*s(a),r*c(a),h,r*s(a))
+      if(i>0)idx.push(i*2-2,i*2-1,i*2,i*2-1,i*2,i*2+1)
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    g.setIndex(idx)
+    distant.add(new T.Mesh(g,light.material(4,null,[.12,.24,.32])))
+  }
+  for(let i=0;i<88;i++){
+    const a=i*.048-3.3,r=1790
+    add(c(a)*r,-.3,s(a)*r,775,3.8,94,0x435463,-a)
+  }
+  add.add();scene.add(distant)
+  return distant
+}
+function rails(scene,light,nav){
+  const add=batch(scene,light.material(5,null,[1,1,1]))
+  const steel=0x827e76,silver=0xaba9a4,stone=0xc5baad,wood=0xb1845c
+  function deckHeight(r,a){
+    let h=nav.height(r*c(a),r*s(a))
+    if(h<10||h>21)h=12.45+Math.max(0,r-315)*.34
+    return h
+  }
+  for(const r of [307.88,337.05]){
+    const n=1224
+    let hs=[]
+    for(let i=0;i<n;i++)hs.push(deckHeight(r,tau*i/n))
+    hs=hs.map((h,i)=>[h,hs[(i+n-1)%n],hs[(i+1)%n]].sort((a,b)=>a-b)[1])
+    for(let i=0;i<n;i++){
+      const a=tau*i/n,b=tau*(i+1)/n,h=hs[i],h1=hs[(i+1)%n]
+      const p=V(r*c(a),h,r*s(a)),q=V(r*c(b),h1,r*s(b))
+      add(p.x,h+.53,p.z,.066,1.2,.067,silver,-a)
+      if(Math.abs(h-h1)>.58)continue
+      for(const y of [.084,1.13]){
+        const thick=y===1.13?.061:.038
+        add.bar(p.clone().add(V(0,y,0)),q.clone().add(V(0,y,0)),thick,y===1.13?wood:steel)
+      }
+    }
+  }
+  // 海上部の連絡路と基礎
+  const span=tau/612
+  for(let i=0;i<612;i++){
+    const a=span*(i+.5),x=322*c(a),z=322*s(a)
+    if(z-202-.292*x < -18)continue
+    add(x,-.39,z,30.4,.765,3.51,0x90877e,-a)
+    for(let r of [306.95,337.1]){
+      add(r*c(a),.49,r*s(a),.056,1.12,.064,steel,-a)
+      for(let h of [.09,.57,1.03])add(r*c(a),h,r*s(a),.078,.065,span*r+.01,steel,-a)
+    }
+    if(i%3===0)for(let r of [309,321,335]){
+      add(r*c(a),-1.28,r*s(a),1.33,1.38,1.52,0x665e59,-a)
+    }
+  }
+  for(let i=0;i<240;i++){
+    let x=i*2.82-409,z=200.5+.292*x
+    add(x,.56,z,.09,1.16,.09,steel)
+    for(let y of [.12,.5,.8,1.11])
+      add(x+1.41,y,z+.412,2.99,y===1.11?.092:.03,.073,y===1.11?wood:steel,-.284)
+  }
+  for(let i=0;i<105;i++){
+    const a=i*tau/105
+    const r=305.8
+    if(r*s(a)>196+.292*r*c(a))continue
+    // 内周の縁石と木製ベンチ
+    const x=r*c(a),z=r*s(a)
+    for(const d of [-1,1])add(x-d*1.8*s(a),.23,z+d*1.8*c(a),.48,.45,.32,stone,-a)
+    for(let j=-2;j<=2;j++)add(x+j*.119*c(a),.47,z+j*.119*s(a),.105,.075,4.6,wood,-a)
+  }
+  add.add()
+}
+async function bases(scene,light){
+  const feet=await fetch('model/bases.json').then(r=>r.json())
+  const mat=light.material(5,null,[1,1,1])
+  const groups=[]
+  for(let j=0;j<24;j++){
+    const put=batch(scene,mat)
+    const mid=tau*(j+.5)/24
+    for(const [x,z,w,d] of feet){
+      const a=(Math.atan2(z,x)+tau)%tau
+      if(Math.floor(a/tau*24)!==j)continue
+      put(x,.173,z,w+.064,.354,d+.064,0xbbafa1,-a)
+      put(x,.478,z,w+.035,.266,d+.035,0x696359,-a)
+      put(x,.354,z,w+.081,.033,d+.081,0xabaaa8,-a)
+      for(const e of [-1,1]){
+        put(x+e*(w*.5+.023)*c(a),.481,z+e*(w*.5+.023)*s(a),.036,.062,.062,0xd5d2cb,-a)
+        put(x-e*(d*.5+.021)*s(a),.481,z+e*(d*.5+.021)*c(a),.06,.06,.038,0xd5d2cb,-a)
+        for(let y of [3.76,4.65,7.45,8.24])put(x+e*(w*.5+.01)*c(a),y,z+e*(w*.5+.01)*s(a),.041,.072,.072,0x6e6153,-a)
+      }
+    }
+    const m=put.add()
+    groups.push([m,322*c(mid),322*s(mid)])
+    m.visible=false
+  }
+  return p=>{for(let [m,x,z] of groups)m.visible=p.y<40&&(x-p.x)**2+(z-p.z)**2<142**2}
+}
+export async function scenery(scene,light,nav,mobile){
+  const view=horizon(scene,light)
+  port(scene,light,mobile)
+  rails(scene,light,nav)
+  const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
+  return {view,trees:plants.trees,update(p){plants.update(p);feet(p)}}
+}

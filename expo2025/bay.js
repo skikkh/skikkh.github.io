@@ -1,0 +1,220 @@
+import {splashField,seaMesh,oscillate,spectrum} from './hydrodynamics.js'
+import {basins} from './basins.js'
+import {pond} from './pond.js'
+import * as T from './lib/three.module.min.js'
+import {shade,air,varying,wrap} from './light.js'
+const sea=-1.15
+export function island(scene,light){
+  const coords=[[-963,-337],[-495,-1032],[804,-1032],[1510,-898],[1510,-38],[849,790],[742,718],[-407,633]]
+  const lagoon=[[-652,12],[359,307],[129,639],[-393,598]]
+  const shape=new T.Shape(coords.map(([x,z])=>new T.Vector2(x,-z)))
+  shape.holes.push(new T.Path(lagoon.map(([x,z])=>new T.Vector2(x,-z))))
+  const surface=new T.Mesh(new T.ShapeGeometry(shape),light.material(1))
+  surface.rotateX(-Math.PI/2)
+  scene.add(surface)
+  surface.name='夢洲の地面'
+  const wall=light.material(5,null,[.47,.47,.46])
+  for(const a of [coords,lagoon])for(let i=0;i<a.length;i++){
+    const [x,z]=a[i], [xx,zz]=a[(i+1)%a.length]
+    const m=new T.Mesh(new T.BoxGeometry(Math.hypot(xx-x,zz-z),2.5,.28),wall)
+    m.position.set((x+xx)/2,-1.19,(z+zz)/2)
+    m.rotation.y=-Math.atan2(zz-z,xx-x)
+    scene.add(m)
+  }
+}
+export async function water(renderer,scene,light,mobile,film,jets){
+  const hdr=renderer.extensions.has('EXT_color_buffer_float')&&renderer.extensions.has('OES_texture_float_linear')
+  const type=hdr?T.HalfFloatType:T.UnsignedByteType
+  const make=()=>new T.WebGLRenderTarget(2,2,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,type})
+  const street=make(),fb=make()
+  const cam=new T.PerspectiveCamera(),reflected=new T.Matrix4()
+  fb.depthTexture=new T.DepthTexture(2,2,T.UnsignedIntType)
+  const simulation=splashField(renderer,mobile,hdr,jets)
+  const shared={reflection:wrap(fb.texture),mirrored:wrap(reflected)}
+  const uniforms={...light.uniforms,...shared,mirrorDepth:wrap(fb.depthTexture),nearFar:wrap(new T.Vector2()),
+    impactMap:simulation.uniform,hasSplash:simulation.hasSplash}
+  const hydrology=oscillate+`
+    uniform sampler2D impactMap;
+    uniform float hasSplash;
+    vec3 impulse(vec2 coord){
+      return textureLod(impactMap,coord,0.).rgb;
+    }
+    vec3 longWaves(vec2 p,float footprint){
+      vec3 sum=vec3(0.);
+      `+spectrum(false,mobile)+`
+      return sum*openSea(p);
+    }`
+  const surface=new T.Mesh(seaMesh(mobile),new T.ShaderMaterial({
+    uniforms,
+    vertexShader:varying+`uniform float time;`+hydrology+`
+    void main(){
+      P=(modelMatrix*vec4(position,1.)).xyz;
+      float span=.67+smoothstep(215.,680.,length(P.xz-vec2(-50.,207.)))*7.;
+      P.y+=longWaves(P.xz,span).x;
+      if(hasSplash>.5)P.y+=impulse(localWater(P.xz)).r;
+      gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+    }`,
+    fragmentShader:varying+air+shade+hydrology+`
+    uniform sampler2D reflection,mirrorDepth;
+    uniform vec2 nearFar;
+    uniform mat4 mirrored;
+    float hash(vec2 pos){
+      vec3 m=fract(vec3(pos.xyx)*.1031);
+      m+=dot(m,m.yzx+33.33);
+      return fract((m.x+m.y)*m.z);
+    }
+    float noise(vec2 x){
+      vec2 f=fract(x);
+      f=f*f*(3.-2.*f);
+      vec2 i=floor(x);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+    }
+    vec3 shortWaves(vec2 p,float footprint){
+      vec3 sum=vec3(0.);
+      `+spectrum(true,mobile)+`
+      return sum;
+    }
+    float forwardDepth(vec2 uv){
+      float z=textureLod(mirrorDepth,uv,0.).r;
+      return nearFar.x/(1.-z*(1.-nearFar.x/nearFar.y));
+    }
+    // 鏡像カメラの深度から反射先までの距離を推定し、傾いた局所法線で光線を折り返す。
+    vec3 radiance(vec3 ray,vec3 view,float roughness,out float skyWeight){
+      vec4 base=mirrored*vec4(P,1.);
+      vec2 uv=base.xy/base.w*.5+.5;
+      vec3 plane=vec3(-view.x,view.y,-view.z);
+      float forward=max(dot(plane,vec3(mirrored[0].w,mirrored[1].w,mirrored[2].w)),.25);
+      float depth=forwardDepth(uv);
+      float travel=clamp((depth-base.w)/forward,.03,1800.);
+      vec4 hit=mirrored*vec4(P+ray*travel,1.);
+      vec2 bent=hit.xy/max(.001,hit.w)*.5+.5;
+      float alt=forwardDepth(bent);
+      float valid=smoothstep(base.w*.87,base.w*.999,alt);
+      vec2 q=mix(uv,bent,valid);
+      vec2 edge=smoothstep(vec2(.002),vec2(.051),min(q,1.-q));
+      q=clamp(mix(uv,q,edge.x*edge.y),.002,.998);
+      skyWeight=smoothstep(730.,1660.,max(alt,depth));
+      float lod=.16+roughness*1.72;
+      vec3 color=textureLod(reflection,q,lod).rgb;
+      vec3 soft=textureLod(reflection,q,lod+1.73).rgb;
+      return mix(color,soft,.09+roughness*.32);
+    }
+    void main(){
+      vec3 view=normalize(cameraPosition-P);
+      float r=distance(P,cameraPosition);
+      vec2 p=P.xz;
+      float pixel=max(length(dFdx(p)),length(dFdy(p)));
+      // 近い水面ほど細い毛管波を残し、画素より小さくなるにつれて鏡像の粗さに移す。
+      float footprint=min(pixel,.0014*r+.015);
+      vec3 low=longWaves(p,footprint);
+      vec3 cap=shortWaves(p,.65*footprint);
+      float wind=.165+.19*noise(p*.056+time*.046)+.16*rain;
+      float ocean=openSea(p);
+      float sheltered=1.-smoothstep(.266,.917,ocean);
+      float still=night*sheltered*(1.-hasSplash)*(.27+.58*noise(p*.044+time*.021));
+      vec2 slope=(low.yz*(.34+.27*ocean)+cap.yz*wind*ocean)*(1.-still*.799);
+      float foam=0.;
+      if(hasSplash>.5){
+        vec2 uv=localWater(p);
+        vec2 px=1./vec2(textureSize(impactMap,0));
+        vec2 grad=vec2(impulse(uv+vec2(px.x,0)).r-impulse(uv-vec2(px.x,0)).r,
+                       impulse(uv+vec2(0,px.y)).r-impulse(uv-vec2(0,px.y)).r);
+        grad/=512.*px.x;
+        slope+=mat2(.95994,.28019,-.28019,.95994)*grad;
+        foam=impulse(uv).b;
+        slope+=cap.yz*foam*.53;
+      }
+      vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
+      vec3 ray=reflect(-view,n);
+      float alpha=sat(.03+wind*.31+.49*smoothstep(.072,1.5,pixel)+.34*foam);
+      float skyWeight;
+      vec3 mirror=radiance(ray,view,alpha,skyWeight);
+      float nv=sat(dot(n,view));
+      float fres=.02037+.97963*pow(1.-nv,5.);
+      float reef=noise(p*.023);
+      vec3 c=mix(vec3(.048,.331,.347),vec3(.061,.431,.434),reef);
+      c=mix(c,vec3(.033,.117,.21),dusk*.82+smoothstep(400.,2000.,r)*.18);
+      c=mix(c,vec3(.009,.024,.045),night);
+      float sh=night>.5?1.:lightAt(P,vec3(0.,1.,0.));
+      c*=.43+.57*sh;
+      float lantern=(.095+.169*still)*night+.033*dusk;
+      c=sqrt(mix(c*c,mirror*mirror,fres+(1.-fres)*lantern));
+      float sunray=sat(dot(ray,sun));
+      c+=vec3(1.,.84,.59)*(pow(sunray,1490.)*2.35+pow(sunray,212.)*.33)*sh*(1.-night)*(1.-after)*(.21+.79*skyWeight);
+      c+=vec3(.98,.453,.147)*dusk*(1.-night)*(1.-after)*pow(sunray,34.)*.225;
+      if(night>.5){
+        c+=spill*vec3(.133,.122,.112)*(.58+.45*noise(p*.95+time))*exp(-abs(P.z-298.)*.007);
+        if(dream>.5){
+          float moon=sat(dot(ray,normalize(vec3(-.61,.213,-1.))));
+          c+=vec3(.947,.827,.61)*pow(moon,986.)*.64;
+          float life=noise(p*.067+sin(.14*time)*.31);
+          float crest=smoothstep(.046,.12,length(slope))+.33*smoothstep(.001,.007,cap.x);
+          float light=.042+.59*crest*life+.21*foam;
+          c+=vec3(.017,.677,.926)*light*(.22+.78*reef)*(.2+.79*exp(-r*.005));
+        }
+      }
+      if(foam>.001){
+        float froth=noise(p*15.+vec2(0.,time*2.));
+        vec3 bubbles=mix(vec3(.81,.94,.968),mix(mirror,eventColor,.37)+.12,night);
+        c=mix(c,bubbles,sat((foam*1.41-.21+froth*.36)*foam*.84));
+      }
+      gl_FragColor=vec4(haze(c,P),1.);
+    }`
+  }))
+  surface.position.y=sea
+  surface.visible=false
+  scene.add(surface)
+  const up=new T.Vector3(),target=new T.Vector3()
+  const park=pond(scene,light,shared)
+  const pools=await basins(scene,light,shared)
+  const land=scene.getObjectByName('夢洲の地面')
+  return (camera,render=true,targetBuffer)=>{
+    const p=camera.position,u=light.uniforms
+    const inPark=park.update(p)|pools.update(p)
+    simulation.step(u.time.value,jets.visible)
+    u.wetMirror.value=null
+    function mirrorPass(level,buffer,transform,scale,overScan){
+      const w=Math.max(2,Math.ceil(targetBuffer.width*scale)),h=Math.max(2,Math.ceil(targetBuffer.height*scale))
+      if(buffer.width!==w||buffer.height!==h)buffer.setSize(w,h)
+      cam.copy(camera)
+      cam.zoom/=overScan
+      cam.updateProjectionMatrix()
+      cam.position.y=2*level-camera.position.y
+      camera.getWorldDirection(target);target.y*=-1
+      up.set(0,1,0).applyQuaternion(camera.quaternion);up.y*=-1
+      cam.up.copy(up)
+      cam.lookAt(target.add(cam.position));cam.updateMatrixWorld()
+      transform.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+      uniforms.nearFar.value.set(cam.near,cam.far)
+      u.captureFloor.value=level-.049
+      renderer.setRenderTarget(buffer)
+      renderer.render(scene,cam)
+      renderer.setRenderTarget(null)
+      u.captureFloor.value=-200
+    }
+    if(render||inPark){
+      if(inPark)land.visible=false
+      mirrorPass(inPark?.036:sea,fb,reflected,film?.96:mobile?.64:.835,1.12)
+      land.visible=true
+    }
+    if(u.rain.value>.5&&p.y<114){
+      const r=Math.hypot(p.x,p.z)
+      const roof=r>306&&r<338&&p.y>12.6&&p.y<27
+      const level=roof?12.43:.012
+      land.visible=false
+      u.wetLevel.value=level
+      mirrorPass(level,street,u.wetProjection.value,film?.76:mobile?.48:.67,1.045)
+      u.wetMirror.value=street.texture
+      land.visible=true
+    }else u.wetLevel.value=-100
+    renderer.setRenderTarget(targetBuffer)
+    surface.visible=true
+    pools.water.visible=true
+    park.water.visible=true
+    renderer.render(scene,camera)
+    surface.visible=false
+    pools.water.visible=false
+    park.water.visible=false
+    pools.layer.visible=false
+  }
+}

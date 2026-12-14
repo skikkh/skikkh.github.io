@@ -1,0 +1,130 @@
+import {canyon} from './canyon.js'
+import {joinery} from './joinery.js'
+import {mirrorPavilion} from './membrane.js'
+import {illumination,webnet} from './fixtures.js'
+import {stardust} from './mirage.js'
+import {performances} from "./performance.js"
+import {snack} from "./snack.js"
+import {plaza} from "./plaza.js"
+import {scenery} from "./scenery.js"
+import * as T from './lib/three.module.min.js'
+import {loadMeshes,freeMeshes,terrain,resolution} from './data.js'
+import {sunlight} from './light.js'
+import {finish} from './post.js'
+import {island,water} from './bay.js'
+
+export async function createWorld(canvas,progress,film=false){
+  const mobile=!film&&(innerWidth<800||navigator.maxTouchPoints>1)
+  resolution(film?'film':mobile?'mobile':'desktop')
+  const renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:film,powerPreference:'high-performance'})
+  renderer.autoClear=true
+  const camera=new T.PerspectiveCamera(48,1,.12,6200)
+  camera.rotation.order='YXZ'
+  const scene=new T.Scene()
+  progress(10)
+  const [terrainMap,db,street,guide]=await Promise.all([terrain(),fetch('model/places.json').then(r=>r.json()),fetch('model/street.json').then(r=>r.json()),fetch('model/guide.json').then(r=>r.json())])
+  for(const [key,boxes] of Object.entries(db))boxes.forEach((b,i)=>b.street=street[key+'-'+i])
+  progress(28)
+  const light=await sunlight(renderer,scene,terrainMap,mobile)
+  const buildingMat=(g,t)=>light.material(0,t,undefined,false,true)
+  const finishes=[
+    [.51,.49,.455],[.68,.66,.64],[.67,.66,.65],[.63,.66,.67],
+    [.465,.482,.49],[.66,.65,.61],[.73,.715,.68],[.34,.35,.36],
+    [.56,.50,.45],[.66,.48,.33],[.72,.69,.65],[.53,.51,.47]
+  ]
+  const ringMat=(g,t)=>g===200?webnet(light):g>=200?light.material(5,null,finishes[g-200]):g===100?light.material(2,t):light.material(0,t)
+  progress(53)
+  const [low,ring]=await Promise.all([loadMeshes('low',buildingMat),loadMeshes('timber',ringMat)])
+  const groups=Object.keys(db).map(key=>({
+    key,lo:low.filter(m=>m.userData.group===+key),
+    boxes:db[key].map(({min,max})=>new T.Box3(new T.Vector3(...min),new T.Vector3(...max))),
+    hi:null,d:Infinity,last:0
+  }))
+  scene.add(...low,...ring)
+  progress(84)
+  island(scene,light)
+  const post=finish(renderer,camera,light,mobile,film)
+  const landscape=await scenery(scene,light,terrainMap,mobile)
+  canyon(scene,light)
+  const craft=await joinery(scene,light)
+  const pavilion=mirrorPavilion(renderer,scene,light,mobile,film)
+  const fittings=await illumination(scene,light,mobile)
+  const meshFence=ring.find(m=>m.userData.group===200)
+  const table=snack(scene,light)
+  const jets=plaza(scene,light,mobile)
+  const draw=await water(renderer,scene,light,mobile,film,jets)
+  const dust=stardust(scene,light,jets.material.uniforms.pixelHeight,mobile)
+  const shows=performances(scene,light,jets,mobile,film)
+
+  let now=0,last=-10,lastShadow=-10,pending=false
+  function rank(pos){
+    for(const g of groups)g.d=Math.min(...g.boxes.map(b=>b.distanceToPoint(pos)))
+    groups.sort((a,b)=>a.d-b.d)
+  }
+  async function detail(pos,range=film?225:mobile?88:150){
+    if(pending)return
+    pending=true
+    try{
+      rank(pos)
+      const max=film?17:mobile?3:7
+      const selected=groups.filter(g=>g.d<range).slice(0,max)
+      for(const g of groups){
+        if(g.hi&&!selected.includes(g)){
+          freeMeshes(g.hi);g.hi=null;g.lo.forEach(m=>m.visible=true)
+          lastShadow=-10
+        }
+      }
+      for(const g of selected){
+        if(!g.hi){
+          g.hi=await loadMeshes('b'+g.key,buildingMat)
+          if(g.key==='60')pavilion.split(g.hi)
+          if(g.key==='4')craft.split(g.hi)
+          g.lo.forEach(m=>m.visible=false)
+          scene.add(...g.hi)
+          lastShadow=-10
+        }
+      }
+    }finally{craft.active=!!groups.find(g=>g.key==='4')?.hi;pending=false}
+  }
+  function size(width,height){
+    renderer.setSize(width,height,false)
+    post.resize(width,height);jets.material.uniforms.pixelHeight.value=height
+    camera.aspect=width/height;camera.updateProjectionMatrix()
+  }
+  function render(seconds){
+    now=performance.now()*.001
+    landscape.update(camera.position)
+    if(!film && now-last>.42){
+      last=now
+      detail(camera.position).catch(e=>console.warn('近景の読み込み',e))
+    }
+    if(lastShadow<0 && !pending){light.refresh();lastShadow=now}
+    table.visible=camera.position.y<30&&Math.hypot(camera.position.x+57,camera.position.z-183.22)<64
+    const active=shows.stage.visible
+    shows.stage.visible=false; jets.visible=false; dust.visible=false
+    fittings.group.visible=false
+    meshFence.visible=false
+    light.update(camera.position,seconds)
+    meshFence.visible=true
+    fittings.group.visible=true
+    fittings.update(camera)
+    shows.stage.visible=active
+    jets.visible=[1,2].includes(jets.material.uniforms.mode.value)
+    shows.update(seconds)
+    dust.visible=!!(light.uniforms.dream.value&&light.uniforms.night.value)
+    pavilion.update(camera,seconds,groups.some(g=>g.key==='60'&&g.hi))
+    draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
+    post.composite()
+  }
+  function aim(p,t,fov=48,roll=0){
+    camera.position.fromArray(p)
+    camera.lookAt(...t)
+    camera.rotateZ(roll)
+    camera.updateMatrixWorld()
+    camera.fov=fov
+    camera.near=camera.position.y>80?1.2:camera.position.y<1.3?.013:.1
+    camera.updateProjectionMatrix()
+  }
+  progress(100)
+  return {shows,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+}
