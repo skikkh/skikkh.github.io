@@ -44,7 +44,19 @@ export function player(){
     shrink.querySelector('svg').replaceWith(icon(flag?'full':'mini'))
     if(custom&&!panel.hidden)confine(prior.left+prior.width/2>innerWidth/2?prior.right-panel.offsetWidth:prior.left,prior.top)
   }
-  shrink.onclick=()=>compact(!panel.classList.contains('small'))
+  shrink.onclick=()=>{
+    if(panel.classList.contains('library')){
+      const expand=panel.classList.toggle('expanded')
+      shrink.setAttribute('aria-pressed',String(expand))
+      shrink.title=expand?'小さくする':'曲目を表示'
+      shrink.setAttribute('aria-label',shrink.title)
+      shrink.querySelector('span').textContent=expand?'小さく':'曲目'
+      shrink.querySelector('svg').replaceWith(icon(expand?'mini':'full'))
+      if(custom){const p=panel.getBoundingClientRect();confine(p.left,p.top)}
+      return
+    }
+    compact(!panel.classList.contains('small'))
+  }
   head.addEventListener('pointerdown',e=>{
     if(e.button!==0||e.target.closest('#shrinkAudio,#closeAudio,a'))return
     const p=panel.getBoundingClientRect()
@@ -80,7 +92,7 @@ export function player(){
     grab=null;reset();compact(false)
     delete status.dataset.error
     drive=false;seen=false;failed=false;started=false
-    panel.classList.remove('apple');link.textContent='YouTube で開く ↗'
+    panel.classList.remove('apple','library','expanded');link.textContent='YouTube で開く ↗'
     const active=yt
     yt=null;onChange=null
     try{active?.destroy()}catch{}
@@ -99,6 +111,25 @@ export function player(){
   function watchAt(t){
     const mark=t>1?'&t='+Math.floor(t)+'s':''
     link.href='https://www.youtube.com/watch?v='+video+mark
+  }
+  function share({title,src,link:href}){
+    close()
+    panel.hidden=false
+    panel.classList.add('library')
+    $('#music').setAttribute('aria-pressed','true')
+    $('#sourceName').textContent=title
+    status.textContent='EXPO WORLDs'
+    link.href=href
+    link.textContent='SoundCloud で開く ↗'
+    shrink.title='曲目を表示'
+    shrink.setAttribute('aria-label',shrink.title)
+    shrink.querySelector('span').textContent='曲目'
+    shrink.querySelector('svg').replaceWith(icon('full'))
+    const iframe=document.createElement('iframe')
+    iframe.title=title+' — EXPO WORLDs · SoundCloud'
+    iframe.allow='autoplay; encrypted-media'
+    iframe.src=src
+    container.append(iframe)
   }
   function song(){
     close()
@@ -173,7 +204,7 @@ export function player(){
       dismiss()
     }
   },true)
-  return {open,close,watchAt,song,
+  return {open,close,watchAt,song,share,
     get visible(){return !panel.hidden},get driving(){return drive},
     time(){
       if(!drive||!seen||!started||!yt?.getCurrentTime)return null

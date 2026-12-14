@@ -1,3 +1,4 @@
+import {listeningRoom} from './soundscape.js'
 import {soundfield} from './soundfield.js'
 import {handset} from './handset.js'
 import {skyClock} from './clock.js'
@@ -62,6 +63,24 @@ function go(s){
   if(s.dusk&&clock&&!clock.magic)clock.change(17.5)
   nav.place(s)
 }
+// 観察用の視点を選んだ時だけ、その箇所の変化の直前から見られるようにする。
+const mirrorViews={
+  membrane:[[-24.108,1.67,149.304],[-22.038,1.17,145.123],36,26.47,14],
+  corner:[[-21.708,1.67,152.24],[-23.677,4.18,147.206],56,83.37,14],
+  horn:[[-34.28,1.67,157.66],[-19.09,9.31,149.35],31,7.6,20],
+  front:[[-41.73,1.67,162.34],[-18.9,5.72,151.22],45,6.8,20]
+}
+async function lookAtMirror(key){
+  if(!Object.hasOwn(mirrorViews,key)||!world)return
+  const [p,t,fov,at,hour]=mirrorViews[key]
+  const venue=chart.all.find(s=>s.code==='X04')
+  if(!venue)return
+  if(show.active)$('#back').click()
+  if(music.visible)$('#closeAudio').click()
+  mainClock=at
+  go({...venue,p,t,fov})
+  await clock.change(hour,clock.wet,false)
+}
 function next(d){
   if(nav?.spot.mode==='camera'){cams.move(d);return}
   if(nav?.spot.code){chart.step(nav.spot,d);return}
@@ -71,10 +90,20 @@ function next(d){
 function events(){
   const notes=$('#notes'),sound=$('#soundtrack'),film=$('#film'),reel=$('#reel')
   $('#help').onclick=()=>{nav?.stop();notes.showModal()}
-  $('#music').onclick=()=>{
+  listeningRoom(music)
+  for(const button of document.querySelectorAll('[data-mirror]')){
+    button.onclick=()=>{
+      notes.close()
+      field?.enable()
+      lookAtMirror(button.dataset.mirror)
+    }
+  }
+  $('#tunes').onclick=$('#music').onclick=()=>{
     if(notes.open)notes.close()
-    if(music.visible)music.close()
-    else{nav?.stop();sound.showModal()}
+    nav?.stop()
+    $('#tunes').setAttribute('aria-expanded','true')
+    sound.showModal()
+    sound.scrollTop=0
   }
   $('#listen').onclick=()=>{sound.close();music.song()}
   let hazeLevel=0
@@ -195,6 +224,7 @@ async function start(){
     await clock.init(params)
     if(params.has('spot')&&spots[+params.get('spot')-1])go(spots[+params.get('spot')-1])
     if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()))
+    if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
     if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
     if(pending)await show.start(pending)
     else if(nav.focus.mode==='walk'){

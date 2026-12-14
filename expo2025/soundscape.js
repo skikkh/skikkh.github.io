@@ -1,0 +1,72 @@
+// EXPO WORLDs が自ら公開している SoundCloud のシェア用プレーヤー。音源の取り込み、抽出、映像との同期は行わない。
+export const albums=[
+ ['祭','ゲート前後','Around the gates','KEIZOmachine!',2003642840,'keizomachine','#ce4a39'],
+ ['空','リング上','On the Ring','Koshi Miura',2003653052,'koshi-miura','#277ab3'],
+ ['地','リング下','Under the Ring','Kuniyuki Takahashi',2003652388,'kuniyuki-takahashi','#9e6646'],
+ ['街','各広場','Plazas','Midori Hirano',2003667872,'midori-hirano','#b35b79'],
+ ['森','静けさの森周辺','Forest of Tranquility','Masayoshi Fujita',2003647840,'masayoshi-fujita','#30795d'],
+ ['水','ウォータープラザ','Water Plaza','HIROSHI WATANABE aka KAITO',2003688708,'78b875c9-c4ba-445a-8e4c-345c3b1e8ecc','#147d94'],
+ ['命','いのちパーク','Inochi Park','INOCHI',2003656132,'inochi','#965aa0'],
+ ['環','江戸時報','Edo time signals','EDO JIHO',2004169128,'edo-jiho','#496494'],
+ ['命','いのちパークの霧','Inochi Park','evala',2076790600,'evala_inochi_stereo-mst','#904b85',true],
+ ['環','時報型音響作品','TimeTone','evala + 土井樹',2076809540,'evaladoi-itsuki_timetone_stereo-mst','#4a677b',true]
+]
+const el=id=>document.getElementById(id)
+export function listeningRoom(player){
+ const shelf=el('collections'),dialog=el('soundtrack')
+ const opener=el('tunes')
+ for(const [index,album] of albums.entries()){
+   const [area,title,en,credit,id,path,hue,track]=album
+   const pick=document.createElement('button')
+   pick.dataset.collection=index
+   pick.style.setProperty('--accent',hue)
+   const letter=document.createElement('span'),desc=document.createElement('span')
+   const name=document.createElement('strong'),artist=document.createElement('small')
+   letter.textContent=area
+   letter.setAttribute('aria-hidden','true')
+   name.textContent=title
+   name.dataset.en=en
+   artist.textContent=credit
+   desc.append(name,artist)
+   pick.append(letter,desc)
+   pick.onclick=()=>{
+     const single=!!track
+     dialog.close()
+     player.share({
+       title:name.textContent,
+       src:'https://w.soundcloud.com/player/?'+new URLSearchParams({
+          url:'https://api.soundcloud.com/'+(single?'tracks':'playlists')+'/'+id,
+          color:hue,auto_play:'true',visual:'false',show_user:'true',
+          show_comments:'false',show_artwork:'true',hide_related:'true'
+       }).toString(),
+       link:'https://soundcloud.com/expoworlds/'+(single?'':'sets/')+path
+     })
+     try{
+       if(el('rememberTune').checked)localStorage.setItem('expo.shelf',String(index))
+       else localStorage.removeItem('expo.shelf')
+     }catch{}
+   }
+   shelf.append(pick)
+ }
+ const remember=el('rememberTune')
+ let saved
+ try{saved=localStorage.getItem('expo.shelf')}catch{}
+ if(saved!=null&&albums[saved]){
+   remember.checked=true
+   const selected=shelf.children[+saved]
+   selected.dataset.favourite='1'
+   shelf.prepend(selected)
+ }
+ remember.addEventListener('change',()=>{
+    if(!remember.checked){
+      try{localStorage.removeItem('expo.shelf')}catch{}
+      const pin=shelf.querySelector('[data-favourite]')
+      if(pin)delete pin.dataset.favourite
+    }
+ })
+ dialog.addEventListener('close',()=>opener.setAttribute('aria-expanded','false'))
+ dialog.addEventListener('click',e=>{if(e.target===dialog){
+   const b=dialog.getBoundingClientRect()
+   if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)dialog.close()
+ }})
+}

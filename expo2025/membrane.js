@@ -1,8 +1,9 @@
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
-import {iris} from './irisLight.js'
+import {iris,scoreLights} from './irisLight.js'
 import {gallery} from './portalGlass.js'
 import {reading} from './resonance.js'
+import {adaptiveSkin,deflect,sheetVertex} from './knock.js'
 import {unpack} from './data.js'
 const V=(...a)=>new T.Vector3(...a)
 const origin=V(-16.434,0,150.559)
@@ -94,11 +95,11 @@ void main(){
   float az=atan(dot(radial,bottom),dot(radial,lateral));
   float radius=id<1.5?.77:.392;
   float a=r/radius;
-  float activity=.87+.15*sin(time*.83+id)+.22*pulse;
+  float activity=.906+.058*sin(time*.83+id)+.101*pulse;
   float patternTime=time*.192+id*.127;
-  vec3 led=irisColor(time,id,night);
+  vec3 led=irisColor(id);
   float glow=(.54+.46*night)*activity;
-  float off=irisPhase(time,id);
+  float off=irisPhase(id);
   float spin=az-1.68*time+1.27*sin(a*6.74+time*.73)+.38*sin(time*.64+id);
   float curl=sin(3.*spin+1.22*sin(2.*spin-7.*a)+sin(4.*az+14.*a+time)+a*5.42);
   float ripple=sin(1.89*curl+2.*spin-9.*a+time*.78);
@@ -109,12 +110,12 @@ void main(){
   float pixel=1.-smoothstep(.91,1.01,a);
   float ink=smoothstep(-.22,.097,curl*.58+sin(2.*spin-9.*a)*.51+ripple*.72);
   vec3 eyeLight=led*(.062+(1.006+.64*swish)*ink+rim*.83+seam);
-  eyeLight+=vec3(.91,.981,1.)*(1.56*rim*rim+.73*seam+(ink*halo)*1.91);
+  eyeLight+=mix(vec3(.94,.984,1.),led,.223)*(1.12*rim*rim+.61*seam+(ink*halo)*1.54);
   float luminous=off*glow*(.725+night*.826);
   float spread=exp(-3.54*max(0.,a-1.));
   float multiple=exp(-sq(8.*(a-1.182)))*.61+exp(-sq(11.*(a-1.58)))*.41;
   float reflectionRim=pow(sat(abs(dot(ray,axle))),12.);
-  vec3 silverReturn=(vec3(.762,.81,1.)*(.07+.318*reflectionRim)+led*.132)*night;
+  vec3 silverReturn=(vec3(.762,.81,1.)*(.05+.216*reflectionRim)+led*.113*off)*night;
   // 膜の折れ目に沿い、建物のライン光源と中央の発光部が細く反射する。
   float bands=abs(fract(profile.z*1.13+.48)-.5);
   float joint=1.-smoothstep(.004,.008+fwidth(bands),bands);
@@ -131,7 +132,8 @@ void main(){
 }`
 // 反射膜の区別は、XY座標や三角形の向きだけに依存しない。面ごとの建物番号と展開図を読む。
 export async function mirrorPavilion(renderer,scene,light,mobile,film){
-  const array=await unpack('irises'),dv=new DataView(array)
+  const [array,observed]=await Promise.all([unpack('irises'),fetch('model/iris.json').then(r=>r.json())])
+  const applyLight=scoreLights(observed),dv=new DataView(array)
   const size=dv.getUint32(0,true)
   const {tags,meshes}=JSON.parse(new TextDecoder().decode(new Uint8Array(array,4,size)))
   let offset=4+size
@@ -146,7 +148,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
   camera.position.copy(probe)
   const group=new T.Group()
   group.name='null²　六つの可動曲面'
-  const uniforms={...light.uniforms,pulse:wrap(.33),localScene:wrap(cube.texture),origin:wrap(probe)}
+  const uniforms={...light.uniforms,flexion:wrap(Array.from({length:4},()=>new T.Vector4())),pulse:wrap(.33),localScene:wrap(cube.texture),origin:wrap(probe)}
   scene.add(group);group.visible=false
   for(const [id,count,total,direction,focus] of meshes){
     const geometry=new T.BufferGeometry()
@@ -166,11 +168,22 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
   const mirror=new T.ShaderMaterial({
     side:T.DoubleSide,uniforms,vertexShader:vert,
     fragmentShader:varying+common+`
+      #ifdef ACTUATOR
+        varying vec3 rest,axisN;
+      #endif
       void main(){
         if(P.y<captureFloor)discard;
-        vec2 here=P.xz-vec2(-16.434,150.559);
+        #ifdef ACTUATOR
+          vec2 here=rest.xz-vec2(-16.434,150.559);
+        #else
+          vec2 here=P.xz-vec2(-16.434,150.559);
+        #endif
         vec2 uv=vec2(dot(here,U0),dot(here,V0));
-        vec3 normal0=normalize(cross(dFdx(P),dFdy(P)));
+        #ifdef ACTUATOR
+          vec3 normal0=normalize(cross(dFdx(rest),dFdy(rest)));
+        #else
+          vec3 normal0=normalize(cross(dFdx(P),dFdy(P)));
+        #endif
         vec2 dir=abs(dot(normal0.xz,U0))<.703?U0:V0;
         bool vertical=abs(normal0.y)<.5;
         if(vertical&&P.y<2.235&&uv.x> -3.056&&uv.x<1.018&&uv.y>-.058&&uv.y<1.989)discard;
@@ -191,15 +204,19 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
         float flex=.027*sin(.81*time+phase)+.016*cos(.31*time-phase*.6)+.047;
         vec2 twist=coord*(.21*exp(-12.*(1.-d))+flex*(1.-d.yx*d.yx));
         twist+=.0045*sin(local*vec2(8.,3.71)+time*.61+phase);
+        #ifdef ACTUATOR
+          normal0=normalize(axisN);
+          twist*=.387;
+        #endif
         vec3 normal=normalize(normal0+vec3(twist.x*dir.x,twist.y,twist.x*dir.y)*(vertical?1.:.19));
-        vec3 col=reflectCity(P,normal,.39+1.21*pow(sideDist,8.));
+        vec3 col=reflectCity(P,normal,.81+1.04*pow(sideDist,8.));
         vec3 silver=vec3(.489,.519,.56);
         col=mix(silver*.12,col,edge);
         float entrance=(1.-smoothstep(3.93,7.36,P.y))*(1.-smoothstep(7.,12.,length(uv-vec2(0.,.5))));
         vec3 reflected=reflect(normalize(P-cameraPosition),normal);
         float thin=exp(-pow(abs(reflected.y-.036)*31.,2.))+.46*exp(-pow(abs(reflected.y+.173)*13.,2.));
-        col+=night*edge*(.31+.691*entrance)*(.06+.88*thin)*vec3(.96,.813,.6);
-        col+=night*entrance*vec3(.16,.108,.046)*(.21+.74*edge);
+        col+=night*edge*(.22+.381*entrance)*(.06+.88*thin)*vec3(.804,.683,.52);
+        col+=night*entrance*vec3(.16,.108,.046)*(.148+.462*edge);
         if(!vertical)col*=.74;
         if(P.y<.24)col*=.38;
         float cornice=1.-smoothstep(.004,.012,min(abs(local.x-2.*floor(local.x/2.+.5)),abs(local.y-2.*floor(local.y/2.+.5))));
@@ -212,6 +229,10 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
       }
     `
   })
+  const movingMaterial=new T.ShaderMaterial({
+    defines:{ACTUATOR:1},side:T.DoubleSide,uniforms,vertexShader:sheetVertex,fragmentShader:mirror.fragmentShader
+  })
+  const patches=adaptiveSkin(group,mobile,movingMaterial)
   const {reflect}=gallery(scene,light,uniforms,common)
   let last='',frame=-1
   function split(items){
@@ -222,6 +243,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
       if(mapping.length*3!==index.length)throw Error('鏡面パッチの索引が一致しません')
       const other=[],metal=[]
       for(let i=0;i<mapping.length;i++){
+        if(mapping[i]>=8)patches.face(g.attributes.position,index,i*3,mapping[i]-8)
         if(mapping[i]>1)continue
         const dest=mapping[i]===1?metal:other
         dest.push(index[i*3],index[i*3+1],index[i*3+2])
@@ -232,10 +254,14 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film){
       g.addGroup(other.length,metal.length,1)
       m.material=[m.material,mirror]
     }
+    patches.finish()
     last=''
   }
   function update(view,sec,loaded){
-    const {force,hit}=reading(sec)
+    const state=reading(sec,light.uniforms.night.value>.5)
+    const {force,hit}=state
+    applyLight(light.uniforms.hornSignal.value,state)
+    deflect(state,uniforms.flexion.value)
     uniforms.pulse.value=force*.91+hit*.78
     group.visible=loaded
     if(!loaded)return

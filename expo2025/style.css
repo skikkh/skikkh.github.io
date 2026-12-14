@@ -344,7 +344,7 @@ video{display:block;width:100%;height:100%;object-fit:contain}
 #dream[aria-pressed=true]{color:#e5f9ff;border-color:#b4edff8c;background:linear-gradient(110deg,#336c8cde,#553b8fcc);box-shadow:0 0 22px #3aa8ef4a}
 #dream[aria-pressed=true] svg{filter:drop-shadow(0 0 4px #4dfff0)}
 .failed #dream,body[data-act=day] #dream{display:none}
-@media(max-width:1250px){#dream span{display:none}#dream{padding:0;width:44px;border-radius:50%}}
+@media(max-width:1440px){#dream span{display:none}#dream{padding:0;width:44px;border-radius:50%}}
 @media(max-width:1130px){#dream{width:38px;height:38px}}
 @media(min-width:941px) and (max-width:1030px){#daylight span,#daylight .i-swap{display:none}#daylight{width:38px;padding:0}}
 @media(max-width:650px){#dream{width:37px;height:37px}.tools{gap:4px}#brand{gap:7px}#brand img{width:37px}#brand span{font-size:14px}#brand small{font-size:7px}}
@@ -772,6 +772,9 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
 #listenLive{padding:0 15px 0 7px}
 #listenLive svg{width:12px;height:12px}
 #listening button:hover{background:#ffffff22}
+#mirrorViews{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}
+#mirrorViews button{font-size:13px;padding:11px 4px;border-radius:11px;color:#f7fcff;background:#103643}
+#mirrorViews button:hover{background:#155568}
 #fieldSources{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 19px}
 #fieldSources button{font-size:12px;color:#145463;background:#e3eff1;padding:8px 13px;border-radius:40px}
 .handheld #listening{top:calc(var(--top) + 46px)}
@@ -782,3 +785,64 @@ body:has(#moreOpen[aria-expanded=true],#eventsOpen[aria-expanded=true],#weather:
 .recordings button{display:flex;gap:8px;align-items:center;font-size:13px;color:#f6fafc;border-radius:25px;padding:10px 17px;background:#123844}
 .recordings svg{width:15px;height:15px;color:#a8efea}
 #notes .recCredit{font-size:11px;color:#526c73;line-height:1.425;margin:8px 0 19px}
+
+/* 会場の音。散策中は素の波形プレーヤーを残し、必要な時だけリストを開く。 */
+#tunes svg{width:21px;height:21px}
+#tunes[aria-expanded=true],body:has(#audio:is(.library,.apple):not([hidden])) #tunes{background:#ecfcf8;color:#0a3a42}
+#soundtrack{padding:30px 35px 28px;max-width:94vw;max-height:88dvh}
+#soundtrack .close{right:-19px;top:-17px}
+#musicTitle{font-size:24px;letter-spacing:.09em}
+.venueSounds h3#soundsTitle{font-size:14.5px;color:#14635d;margin-top:19px}
+.venueSounds p{font-size:13px;line-height:1.65;letter-spacing:.02em;margin:5px 0 16px}
+#collections{display:grid;grid-template-columns:1fr 1fr;column-gap:24px;border-bottom:1px solid #ccd9d9}
+#collections button{display:flex;align-items:center;justify-content:start;text-align:left;color:#082831;gap:11px;border-top:1px solid #cddcda;padding:12px 0;min-width:0;white-space:normal}
+#collections button>span:first-child{flex-shrink:0;width:37px;height:37px;display:grid;place-items:center;position:relative;border-radius:50%;color:white;font:500 17px serif;background:radial-gradient(ellipse at 41% 120%,#ffffff61,transparent 73%),var(--accent)}
+#collections button strong{display:block;font-size:13px;line-height:1.35;letter-spacing:.026em;font-weight:640}
+#collections button small{display:block;color:#536570;line-height:1.24;font-size:10px;margin-top:4px;font-family:Arial,sans-serif;letter-spacing:.014em}
+#collections button:hover strong,#collections button:focus-visible strong{color:var(--accent)}
+#collections button:is(:hover,:focus-visible)>span:first-child{font-size:0}
+#collections button:is(:hover,:focus-visible)>span:first-child:after{content:'';border:solid transparent;border-width:6px 0 6px 10px;border-left-color:#fff;margin-left:2px}
+.saveTune{display:flex;align-items:center;gap:7px;font-size:12px;color:#19414c;margin-top:16px;cursor:pointer}
+.saveTune input{accent-color:#137377;width:16px;height:16px;margin:0}
+.venueSounds .widgetGuide{line-height:1.6;font-size:11px;color:#57676b;margin-top:9px}
+#audio.library{width:min(89vw,375px);padding:0 8px;border-radius:15px;max-width:calc(100vw - 20px);background:#0b2233db}
+#audio.library #embed,#audio.library iframe{width:100%;height:124px;min-height:0;aspect-ratio:auto;background:#fff}
+#audio.library.expanded #embed,#audio.library.expanded iframe{height:clamp(148px,52dvh,381px)}
+#audio.library #audioHead{min-height:37px}
+#audio.library #audioHead button{min-height:32px}
+#audio.library .video-foot:not(#embed){min-height:26px;font-size:10px;letter-spacing:.03em}
+@media(max-width:1450px) and (min-width:941px){
+ body:not([data-act]) #daylight span,body:not([data-act]) #daylight .i-swap{display:none}
+ body:not([data-act]) #daylight{width:38px;padding:0}
+ body:not([data-act]) header .tools{gap:6px}
+}
+@media(max-width:584px){
+ #soundtrack{padding:23px 18px}
+ #soundtrack .close{right:-9px;top:-13px}
+ #musicTitle{font-size:21px}
+ #collections{column-gap:10px}
+ #collections button{gap:7px;padding:11px 0}
+ #collections button strong{font-size:11.5px}
+ #collections button small{font-size:9.2px}
+ #collections button>span:first-child{height:30px;width:30px;font-size:14px}
+ .venueSounds p{font-size:12px}
+ #tunes svg{width:17px;height:17px}
+}
+@media(max-width:415px){
+ .handheld #eventsOpen{font-size:0;width:37px;padding:0;gap:0}
+}
+@media(max-width:349px){
+ .handheld header{gap:4px}
+ .handheld header .tools{gap:4px}
+ .handheld header .tools :is(.round,#eventsOpen,#daylight){width:33px;height:33px}
+ .handheld #brand{font-size:12px;gap:4px}
+ .handheld #brand img{width:28px}
+}
+
+#ambientToggle{display:flex;align-items:center;gap:10px;padding:11px 13px;width:100%;background:#e4f1ef;color:#104d4a;border-radius:11px;margin:16px 0 6px;text-align:left;font-size:13px}
+#ambientToggle span{flex:1}
+#ambientToggle svg{width:18px;height:18px}
+#ambientToggle b{font-size:11px;font-weight:600;color:#fafefb;background:#1d6a64;border-radius:18px;padding:4px 11px}
+#ambientToggle[aria-pressed=false]{background:#e7ebed;color:#4e6267}
+#ambientToggle[aria-pressed=false] b{background:#526569}
+#soundtrack .fieldHelp{font-size:11.5px;letter-spacing:.036em;color:#536871;line-height:1.68;margin:7px 1px 0}
