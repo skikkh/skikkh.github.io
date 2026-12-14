@@ -97,8 +97,24 @@ void main(){
  float joints=stroke((p.y-.19)/.86,.006);
  vec3 glass=(.61+.21*axial+.23*fres)*vec3(.89,.889,.91);
  color=mix(glass,tint*(.245+.51*axial+beat*(.45+.924*sparkle))+.065+.315*fres,on)*(1.-joints*.49);
- #elif LAYER == 5
- color=mix(vec3(.931,.931,.885)*(.7+.24*sat(dot(n,eye))),vec3(2.73,2.485,2.32),on);
+ #elif LAYER == 5 || LAYER == 9 || LAYER == 10
+ // FRANCE とフランスのチャンネル文字。支持材・小口は反射光のみ。
+ // 旧版の面分類がキャッシュされていても吊り材に白色を流さない。
+ float face=abs(dot(n.xz,V0));
+ vec3 bounce=colors(p);
+ float edge=pow(sat(1.-abs(dot(n,eye))),3.);
+ float rod=sat(dot(n,normalize(vec3(.562,.169,-.695))));
+ vec3 steel=vec3(.193,.201,.204)+vec3(.194,.207,.234)*rod+.117*edge;
+ vec3 bleed=mix(vec3(.046,.042,.052),bounce*.331,.294+.217*rod)+edge*.043;
+ color=mix(steel,bleed,on);
+ if(LAYER==10||(LAYER==5&&p.z>9.98)){
+   vec3 side=mix(vec3(.358,.361,.366),vec3(.634,.629,.682),rod);
+   color=mix(side,.163*side+.099*bounce+vec3(.036,.031,.029),on);
+ }
+ if(LAYER==5&&p.z>10.114&&face>.994){
+   vec3 enamel=vec3(.958,.95,.919)*(.738+.18*sat(dot(n,sun))+.083*edge);
+   color=mix(enamel,vec3(1.324,1.278,1.206)*(.91+.09*sat(dot(n,eye))),on);
+ }
  #elif LAYER == 6
  float seam=stroke(p.y*1.32,.0019);
  float weave=stroke(p.z*157.,.12);
@@ -282,7 +298,7 @@ export async function france(renderer,scene,light,mobile,film){
  const camera=new T.CubeCamera(.12,3200,cube)
  camera.position.copy(anchor)
  const uniforms={...light.uniforms,hallView:wrap(cube.texture),centre:wrap(anchor)}
- const panels=Array.from({length:8},(_,i)=>new T.ShaderMaterial({
+ const panels=Array.from({length:10},(_,i)=>new T.ShaderMaterial({
    defines:{LAYER:i+1},uniforms,side:T.DoubleSide,vertexShader:vert,fragmentShader:varying+air+metal
  }))
  for(const sign of [-1,1]){
@@ -298,7 +314,7 @@ export async function france(renderer,scene,light,mobile,film){
    const obj=hi.find(m=>m.userData.label==='3-47-0')
    const mesh=obj.geometry,idx=mesh.index.array
    if(idx.length!==data.n*3)throw Error('フランス館の部材索引を再作成してください')
-   const groups=Array.from({length:9},()=>[])
+   const groups=Array.from({length:panels.length+1},()=>[])
    for(let j=0;j<data.n;j++)groups[cel[j]].push(idx[j*3],idx[j*3+1],idx[j*3+2])
    mesh.clearGroups()
    let k=0
