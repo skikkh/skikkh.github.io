@@ -1,3 +1,4 @@
+import {nozzles} from './basin-layout.js'
 import {Vector3} from './lib/three.module.min.js'
 import {spots,catalogue} from './tour.js'
 import {icon} from './icons.js'
@@ -69,10 +70,7 @@ function cartography(w){
   circle(0,0,323,'#f3e1be',28)
   circle(0,0,324,'#8fb58c',13)
   circle(0,0,331,'#f7f0d7',3)
-  for(let i=0;i<6;i++)for(let j=0;j<50;j++){
-    const x=j*4.06-99,r=(i-2.5)*(11.8-Math.abs(x)*.072)
-    circle(-78+.96*x-.28*r,229+.28*x+.96*r,1.1,'#ffffffce')
-  }
+  for(const {x,z} of nozzles)circle(x,z,1.04,'#ffffffce')
   return tile
 }
 export function atlas(w,nav,go,ui){

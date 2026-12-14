@@ -193,6 +193,7 @@ uniform int kind;
 uniform vec3 koreaFlux[3];
 uniform float spectacle,flying;
 uniform vec3 letterGate[5];
+uniform vec3 archLight[17],quay[8];
 uniform float innerWash[64];
 uniform bool mapped;
 `+localLight+reflectiveInterface+residualDrops+stains+timberShader+microSurface+lighting+wallLight+displayFilter()+`
@@ -509,7 +510,11 @@ void main(){
           cool*=.68+.37*smoothstep(.0,.42,h);
           float band=abs(h-15.285);
           cool+=vec3(.72,.97,1.1)*peak(band*9.6)*step(side,5.879);
-          vec3 activeGate=eventColor*(.71+.279*cos(P.y*.25+time))+.119;
+          float gx=dot(xy,axis);
+          float l=h>15.57?12.+clamp(2.+gx*.293,0.,3.999):
+            (gx<0.?0.:6.)+clamp(h/2.82-.5,0.,4.999);
+          vec3 activeGate=mix(archLight[int(l)],archLight[int(l)+1],fract(l));
+          activeGate*=.874+.142*reveal;
           if(flying>.5){
             float j=clamp(2.-dot(xy,axis)*.244,0.,3.999);
             activeGate=mix(letterGate[int(j)],letterGate[int(j)+1],fract(j));
@@ -647,7 +652,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
   const rig=areaRig(mobile)
-  const uniforms={...rig.uniforms,upperSky:wrap(v3()),middleSky:wrap(v3()),droneSky:wrap(0),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
+  const uniforms={...rig.uniforms,upperSky:wrap(v3()),middleSky:wrap(v3()),droneSky:wrap(0),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+cloudShader+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
   dome.renderOrder=-100

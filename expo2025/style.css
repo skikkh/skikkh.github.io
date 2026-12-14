@@ -83,7 +83,6 @@ header>*{pointer-events:auto}
 #welcome{bottom:12%;font-size:13px;letter-spacing:.13em;font-weight:500;text-shadow:0 1px 5px #002734}
 body:not(.loading) #welcome{display:none}
 #loading{display:block;width:215px;appearance:none;height:3px;margin:14px auto 0;border-radius:3px;overflow:hidden;border:none;background:#fff6;color:#fff}
-#welcome small{display:block;font-size:10px;letter-spacing:.12em;margin-top:12px;opacity:.91}
 #loading::-webkit-progress-bar{background:transparent}
 #loading::-webkit-progress-value{background:#fff;transition:width .25s}
 #notify{z-index:7;top:calc(var(--top) + 69px);max-width:87%;border-radius:16px;padding:10px 18px;line-height:1.6;font-size:13px;background:#0a1b24dd;color:white;pointer-events:none}

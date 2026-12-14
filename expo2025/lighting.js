@@ -179,6 +179,14 @@ vec3 timberLight(vec3 p,vec3 n,vec3 view,vec3 base,float r,int object){
  float hush=waterline*spectacle*low;
  lit*=1.-hush*(.812+flying*.127);
  lit+=eventColor*spectacle*(.025+.104*span)*low*(1.-flying);
+ if(waterline>.001&&spectacle>.5&&flying<.5&&fire<.5){
+   float j=theta*400.-.5-118.;
+   float extent=1.-smoothstep(17.,22.,abs(j));
+   float station=clamp(3.5+(j-2.5)*.225,0.,6.999);
+   vec3 light=mix(quay[int(station)],quay[int(station)+1],fract(station));
+   float wood=(.62+.39*loft+.31*overhead+.64*pier)*(.77+.24*vertical);
+   lit=mix(lit,.27*lit+.48*light*wood,extent*waterline*low);
+ }
  if(flying>.5&&waterline>.001){
    // 客席から見た方向で、リング内周の見える範囲だけ点灯強度を参照。
    vec2 d=p.xz-vec2(-44.,104.);

@@ -1,9 +1,8 @@
 import * as T from './lib/three.module.min.js'
 import {air,wrap} from './light.js'
+import {angle,waterY,floorPlan,nozzles,frontBoxes} from './basin-layout.js'
 import {batch} from './scenery.js'
 const V=(...a)=>new T.Vector3(...a)
-const tau=Math.PI*2,ca=Math.cos(.284),sa=Math.sin(.284)
-const point=(u,h,v)=>V(-78+ca*u-sa*v,h,229.48+sa*u+ca*v)
 const deck=(x,h,off)=>V(x,h,202+.292*x-off)
 let seed=723
 function rand(){seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296}
@@ -26,78 +25,78 @@ export function plaza(scene,light,mobile){
       posts(q.x,.5,q.z,.105,1,.105,silver)
     }
   }
-  // 幅200mの水上舞台に300基を配置。各噴出口の圧力は放出時刻で評価
-  const source=[],params=[],layout=[],locations=[],fields=[]
-  for(let row=0;row<6;row++)for(let i=0;i<50;i++){
-    const u=i*(198/49)-99
-    const v=(row-2.5)*(11.8-Math.abs(u)*.072)
-    const start=point(u,-1.062,v)
-    if(row===0||row===5||i%8===0)posts(start.x,-1.124,start.z,.55,.23,.55,grey)
-    locations.push(...start.toArray())
-    fields.push((49-i)/49,row/5)
-    for(let t=0;t<(mobile?96:264);t++){
-      source.push(...start.toArray())
-      params.push(rand(),rand()*2-1,rand()*2-1,rand())
-      layout.push((49-i)/49,row/5)
+  // 航空写真の噴射盤と前列の黒い筐体。140m弱の格子を門の位置で二分する。
+  const source=[],params=[],layout=[],locations=[],fields=[],N=nozzles.length
+  for(const [u,v] of frontBoxes){
+    const [x,z]=floorPlan(u,v)
+    steel(x,waterY+.62,z,2.46,1.36,1.52,0x17191c,-angle)
+  }
+  for(const side of [-1,1]){
+    const [x,z]=floorPlan(side*7.37,0)
+    steel(x,waterY+.052,z,2.36,.298,3.62,0x5a5d62,-angle)
+  }
+  for(let i=0;i<N;i++){
+    const {x,z,u,row}=nozzles[i]
+    posts(x,waterY+.017,z,.341,.137,.341,0x2e333b)
+    posts(x,waterY+.093,z,.097,.081,.097,0x6a7379)
+    const code=[(i+.5)/N,1.-(u+64.77)/129.,(row-1)/13]
+    locations.push(x,waterY+.131,z)
+    fields.push(...code)
+    const samples=mobile?178:354
+    for(let t=0;t<samples;t++){
+      source.push(x,waterY+.131,z)
+      const a=rand()*Math.PI*2,r=Math.sqrt(rand())
+      params.push((t+rand())/samples,Math.cos(a)*r,Math.sin(a)*r,rand())
+      layout.push(...code)
     }
   }
   steel.add();posts.add();seats.add()
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(source,3))
   geo.setAttribute('params',new T.Float32BufferAttribute(params,4))
-  geo.setAttribute('field',new T.Float32BufferAttribute(layout,2))
+  geo.setAttribute('field',new T.Float32BufferAttribute(layout,3))
   const uniforms={...light.uniforms,pixelHeight:wrap(850),mode:wrap(0),score:wrap(null),duration:wrap(1)}
   // 噴流は放出時刻の水圧から自由落下させ、上昇する芯と風に流れる飛沫に分ける
   const flow=`
-    attribute vec2 field;
+    attribute vec3 field;
     uniform float time,pixelHeight,mode,duration,night;
     uniform sampler2D score;
     varying float alpha;varying vec3 P,led;
     varying vec3 details;
     void jet(vec3 origin,float age,vec3 offset,float side){
-      float x=field.x;
-      float row=field.y;
+      float x=field.y;
+      float row=field.z;
       float t=time-age;
-      float phase=x*13.6+row*2.15;
-      float wave=.5+.5*sin(phase+t*1.75);
-      float h=(.39+.61*wave)*(4.+7.*pow(max(0.,sin(x*3.14159)),2.));
-      float steer=.92*sin(t*.83+phase*.44);
-      float forward=(.5-row)*2.5;
+      float h=0.,steer=0.,forward=0.;
       led=vec3(.94,.99,1.);
-      if(night>.5&&mode==0.){
-        h*=.19+.219*wave;
-        led=mix(vec3(.086,.316,.729),vec3(.54,.123,.526),.5+.5*cos(x*8.+.42*t));
-      }
-      if(mode>0.){
+      if(mode>.5&&mode<1.5){
+        float wave=.5+.5*sin(x*13.6+row*2.15+t*1.75);
         vec4 val=texture2D(score,vec2(x,(t+.82)/duration));
-        if(mode<1.5){
-          h=max(0.,val.r-.047)*19.*(.60+.47*wave);
-          h*=smoothstep(-.7,.6,t)*(1.-smoothstep(297.,303.,t));
-          steer=sin(t*.79+.32*row)*(.65+smoothstep(.4,.86,cos(.12*t))*2.88);
-          forward+=sin(x*12.+t*.46)*1.1;
-        }else{
-          vec4 live=texture2D(score,vec2(x,time/duration));
-          float weight=.34+.66*wave;
-          float profile=sin(x*3.14159);
-          h=val.a*weight*(7.+profile*8.5)+val.a*1.5;
-          if(t>109.&&t<443.||t>773.&&t<943.||t>1120.&&t<1189.)h*=.17;
-          h*=smoothstep(.0,2.,t)*(1.-smoothstep(1364.,1372.,t));
-          vec3 rgb=live.rgb/max(.12,max(live.r,max(live.g,live.b)));
-          led=pow(rgb,vec3(1.39))*(.72+.38*live.a)+vec3(.027);
-          if(t>716.&&t<776.){led=mix(led,vec3(1.,.39,.045),.87);h*=.74;}
-          if(mode>2.5)h=0.;
-          steer*=1.32;
-        }
+        h=max(0.,val.r-.047)*19.*(.60+.47*wave);
+        h*=smoothstep(-.7,.6,t)*(1.-smoothstep(297.,303.,t));
+        steer=sin(t*.79+.32*row)*(.65+smoothstep(.4,.86,cos(.12*t))*2.88);
+        forward=(.5-row)*2.5+sin(x*12.+t*.46)*1.1;
+      }else if(mode>1.5&&mode<2.5){
+        vec4 live=texture2D(score,vec2(field.x,.5));
+        h=live.a*18.;
+        led=pow(live.rgb,vec3(1.54));
+        led*=.47+.35*smoothstep(.1,4.2,h);
       }
       float speed=sqrt(max(0.,19.62*h))*(.94+.105*offset.z);
+      // 観測した上端から鉛直初速を逆算。落下側に到達するまでの時間も圧力ごとに変わる。
+      #ifndef IMPACT
+        if(mode>1.5)age=age*speed/(4.905*4.);
+      #endif
       float y=age*(speed-4.905*age);
       float f=age*4.905/max(.1,speed);
-      float spread=.04+age*(.19+.31*f);
+      float spread=.027+age*(.105+.335*f);
       vec3 p=origin;
       p.y+=y;
       p.xz+=vec2(steer,forward)*age+offset.xy*spread;
-      p.x-=.29*age*age;
-      float width=(.086+spread*.73)*max(.5,1.-f*.33);
+      if(mode<1.5)p.x-=.29*age*age;
+      // 液柱、破砕後の飛沫、着水部を同じカメラ座標で評価する
+      if(mode>1.5)led*=.78*exp(-.132*y)+.57*exp(-1.7*y)+.118;
+      float width=(.052+spread*.72)*max(.5,1.-f*.33);
       p.xz+=vec2(viewMatrix[0][0],viewMatrix[2][0])*width*side;
       details=vec3(side,f,h);
       P=p;
@@ -106,7 +105,7 @@ export function plaza(scene,light,mobile){
       #ifdef STREAM
         alpha*=(.89-.76*smoothstep(.0,.53,f))*(1.-smoothstep(.28,.74,f));
       #else
-        gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*(.119+.226*spread)/gl_Position.w,1.32,51.);
+        gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*(mode<1.5?.119+.226*spread:.074+.155*spread)/gl_Position.w,1.32,51.);
         alpha*=(.73-.57*f);
         if(alpha<.001)gl_Position=vec4(-3.,-3.,-3.,1.);
       #endif
@@ -119,48 +118,102 @@ export function plaza(scene,light,mobile){
       float f=details.y;
       vec3 color=mix(led,vec3(1.,.87,.706),dusk*(1.-night));
       color*=.91+noise*.21;
-      if(night>.5)color+=vec3(.21,.23,.29)*exp(-max(P.y+1.1,0.)*.66);
+      if(night>.5){
+        color+=vec3(.005,.006,.009);
+        color*=.86+.42*noise;
+      }
       #ifdef STREAM
         float a=alpha*(1.-smoothstep(.13,1.,abs(details.x)))*(.86+.28*noise);
         color+=night*.24*led*exp(-abs(details.x)*4.);
       #else
         float l=length(gl_PointCoord-.5);
-        float a=alpha*(1.-smoothstep(.02,.5,l))*(.61+.73*noise);
+        float a=alpha*(1.-smoothstep(.0,.5,l))*(.61+.73*noise);
       #endif
-      gl_FragColor=vec4(haze(color,P),a);
+      // 夜の噴流は濃い霧でも後方の光を遮りきらない。発光と消散の係数を分ける。
+      float attenuation=mix(1.,.29,night);
+      vec3 emission=mix(haze(color,P),color,night*.963);
+      gl_FragColor=vec4(emission*a*mix(1.,.53,night),a*attenuation);
     }`
-  const jets=new T.Points(geo,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
-    vertexShader:flow+`attribute vec4 params;void main(){jet(position,fract(time/4.85+params.x)*4.85,params.yzw,0.);}`,fragmentShader:spray}))
+  const jets=new T.Points(geo,new T.ShaderMaterial({uniforms,transparent:true,premultipliedAlpha:true,depthWrite:false,
+    vertexShader:flow+`attribute vec4 params;void main(){float life=mode>1.5?max(.15,2.*sqrt(2.*18.*texture2D(score,vec2(field.x,.5)).a/9.81)):4.85;
+      jet(position,fract(time/life+params.x)*(mode>1.5?4.:4.85),params.yzw,0.);}`,fragmentShader:spray}))
   const shell=new T.InstancedBufferGeometry()
   shell.copy(new T.PlaneGeometry(2,1,1,mobile?28:48))
   shell.setAttribute('origin',new T.InstancedBufferAttribute(new Float32Array(locations),3))
-  shell.setAttribute('field',new T.InstancedBufferAttribute(new Float32Array(fields),2))
-  shell.instanceCount=300
-  const streams=new T.Mesh(shell,new T.ShaderMaterial({uniforms,defines:{STREAM:1},transparent:true,
+  shell.setAttribute('field',new T.InstancedBufferAttribute(new Float32Array(fields),3))
+  shell.instanceCount=N
+  const streams=new T.Mesh(shell,new T.ShaderMaterial({uniforms,defines:{STREAM:1},premultipliedAlpha:true,transparent:true,
     side:T.DoubleSide,forceSinglePass:true,depthWrite:false,
     vertexShader:flow+`attribute vec3 origin;void main(){
-      float age=3.18*uv.y;jet(origin,age,vec3(.0,.0,.62),position.x);
+      float age=(mode>1.5?4.:3.18)*uv.y;jet(origin,age,vec3(.0,.0,.62),position.x);
     }`,fragmentShader:spray}))
   streams.frustumCulled=jets.frustumCulled=false
   jets.renderOrder=5
   streams.renderOrder=4
-  jets.add(streams)
+  // 灯具自体が水に隠れる瞬間にも散乱は続く。光の芯、周辺の飛沫、細かな水煙を
+  // 光源からの距離で積分。俯瞰時には蒸気の高さを視線側に射影する。
+  const corona=new T.InstancedBufferGeometry()
+  corona.copy(new T.PlaneGeometry(2,2))
+  corona.setAttribute('origin',shell.attributes.origin)
+  corona.setAttribute('field',shell.attributes.field)
+  corona.instanceCount=N
+  const glow=new T.Mesh(corona,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
+    blending:T.AdditiveBlending,
+    vertexShader:`
+      attribute vec3 origin,field;
+      uniform sampler2D score;
+      uniform float mode,pixelHeight;
+      varying vec2 offset;
+      varying vec3 energy;
+      varying float height,up,unit;
+      void main(){
+        vec4 datum=texture2D(score,vec2(field.x,.5));
+        if(mode<1.5||dot(datum.rgb,datum.rgb)<.0009){gl_Position=vec4(2.,2.,1.,1.);return;}
+        energy=pow(datum.rgb,vec3(1.56));
+        height=18.*datum.a;
+        vec4 p=viewMatrix*vec4(origin,1.);
+        up=length(viewMatrix[1].xy);
+        unit=max(.047,-p.z/(pixelHeight*projectionMatrix[1][1]));
+        offset=position.xy*vec2(2.22,2.32+min(6.,height)*.17*up);
+        p.xy+=offset;
+        gl_Position=projectionMatrix*p;
+      }`,fragmentShader:`
+      varying vec2 offset;
+      varying vec3 energy;
+      varying float height,up,unit;
+      void main(){
+        vec2 p=offset;
+        float source=max(.093,unit*1.63);
+        float light=exp(-dot(p,p)/(source*source))*.0116/(source*source);
+        float d=length(p);
+        float chain=exp(-d*4.8);
+        float h=min(1.96,.56+height*.16);
+        float radius=.44+max(0.,p.y)*.21;
+        vec2 fog=vec2(p.x/radius,(p.y-.4*up*h)/h);
+        float scatter=exp(-dot(fog,fog))*smoothstep(-.48,.13,p.y);
+        float spread=exp(-dot(p,p)*1.14);
+        gl_FragColor=vec4(energy*(light*1.48+.43*chain+.068*spread+.085*scatter),1.);
+      }`
+  }))
+  glow.renderOrder=7
+  glow.frustumCulled=false
+  jets.add(streams,glow)
   scene.add(jets)
   // 噴流と同じ放出時刻・水圧・風で飛翔を評価し、水面を横切る飛沫だけを波動方程式の外力に使う。
   jets.impactSource=(width)=>{
     const scale=width/512
     const p=[],f=[],ages=[]
-    for(let k=0;k<300;k++)for(let j=1;j<=38;j++){
+    for(let k=0;k<N;k++)for(let j=1;j<=38;j++){
       p.push(...locations.slice(3*k,3*k+3))
-      f.push(fields[2*k],fields[2*k+1])
+      f.push(fields[3*k],fields[3*k+1],fields[3*k+2])
       ages.push((j+((k*731)%137)/137)*.104)
     }
     const g=new T.BufferGeometry()
     g.setAttribute('position',new T.Float32BufferAttribute(p,3))
-    g.setAttribute('field',new T.Float32BufferAttribute(f,2))
+    g.setAttribute('field',new T.Float32BufferAttribute(f,3))
     g.setAttribute('past',new T.Float32BufferAttribute(ages,1))
     const impulse=new T.Points(g,new T.ShaderMaterial({
-      uniforms,transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false,
+      uniforms,defines:{IMPACT:1},transparent:true,blending:T.AdditiveBlending,depthTest:false,depthWrite:false,
       vertexShader:flow+`attribute float past; varying float impact;
       void main(){
         jet(position,past,vec3(.0,.0,.55),0.);

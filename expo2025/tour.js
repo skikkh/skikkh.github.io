@@ -78,7 +78,7 @@ export const watch={
     [[-34,88,105],[-80,1,229],48]
   ],
   night:[
-    [[-58,6.8,159],[-78,11.5,229],51],
+    [[-63.624,2.179,186.377],[-77.446,11.185,228.244],59.637],
     [[-151,9,139],[-77,10.5,230],47],
     [[-41,80,111],[-78,5,229],52]
   ]
@@ -471,7 +471,7 @@ export function controls(world,canvas,ui){
       // 端末を横持ちから縦持ちへ戻しても、左右の文字を含む演出幅を切らない。手動の拡大率を保つ。
       const zoomRatio=Math.tan(rad(view.fov*.5))/Math.tan(rad(view.fit.base*.5))
       const tanFov=view.fit.side*zoomRatio/ratio
-      f=Math.min(111,Math.max(f,T.MathUtils.radToDeg(2*Math.atan(tanFov))))
+      f=Math.min(view.fit.maxFov||111,Math.max(f,T.MathUtils.radToDeg(2*Math.atan(tanFov))))
     }
     let offsetX=0,offsetY=0
     if(ratio>2.1&&view.mode!=='show')f*=.94
@@ -482,7 +482,7 @@ export function controls(world,canvas,ui){
       const base=Math.tan(rad(view.fov*.5))
       const width=view.fit?view.fit.side*base/Math.tan(rad(view.fit.base*.5)):base*1.16
       const span=Math.max(base*innerHeight/h,width*innerHeight/w)
-      f=Math.min(116,Math.max(f,T.MathUtils.radToDeg(2*Math.atan(span))))
+      f=Math.min(view.fit?.maxFov||116,Math.max(f,T.MathUtils.radToDeg(2*Math.atan(span))))
       offsetX=.5*(innerWidth-w)-x
       offsetY=.5*(innerHeight-h)-y
     }
@@ -560,6 +560,10 @@ export function controls(world,canvas,ui){
     return bounds=frame
   }
   function fit(id,p,t,base){
+    if(id==='night'&&Math.abs(p.x-watch.night[0][0][0])<.01&&Math.abs(p.z-watch.night[0][0][2])<.01){
+      // 正面は記録の16:9の投影幅を基準にする。縦画面ではレンズの上限内で左右の扇を残す。
+      return {side:Math.tan(rad(base*.5))*16/9,base,maxFov:134}
+    }
     if(id!=='drone')return
     const dir=t.clone().sub(p).normalize()
     const right=dir.clone().cross(V(0,1,0)).normalize()

@@ -4,6 +4,7 @@ import {vending} from './vending.js'
 import {inochi} from './inochi.js'
 import {classifyShell} from './globe-surfaces.js'
 import {monuments} from './monuments.js'
+import {steed} from './steed.js'
 import {kuroshio} from './kuroshio.js'
 import {seasons} from './seasons.js'
 import {parvis} from './statues.js'
@@ -58,6 +59,7 @@ export async function createWorld(canvas,progress,film=false){
   }))
   for(const m of low)classifyShell(m,false)
   withoutOldGates(low)
+  const tm=await steed(renderer,scene,light,low,mobile)
   const nederland=await dutch(scene,light,low,ring)
   scene.add(...low,...ring)
   await parvis(scene,light,ring)
@@ -75,7 +77,7 @@ export async function createWorld(canvas,progress,film=false){
   const entries=await sills(scene,light,craft.letters,ring)
   const pair=await monuments(scene,light,craft.letters)
   const korean=await seasons(scene,light,craft.letters)
-  const spanish=await kuroshio(scene,light)
+  const spanish=await kuroshio(scene,light,low)
   const shore=await terrace(scene,light,craft.letters)
   const stair=await france(renderer,scene,light,mobile,film)
   const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film,terrainMap.ground)
@@ -111,8 +113,10 @@ export async function createWorld(canvas,progress,film=false){
         if(!g.hi){
           const meshes=await loadMeshes('b'+g.key,buildingMat)
           try{
+            if(g.key==='31')spanish.split(meshes)
             if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
             for(const m of meshes)classifyShell(m,true)
+            tm.split(g.key,meshes)
             entries.split(g.key,meshes)
             shore.split(g.key,meshes)
             if(g.key==='47')stair.split(meshes)
@@ -141,6 +145,7 @@ export async function createWorld(canvas,progress,film=false){
     drinks.update(camera.position)
     shore.update(groups)
     entries.update(groups,seconds)
+    tm.update(camera,seconds)
     austria.update(camera.position,groups.some(g=>g.key==='52'&&g.hi))
     gateways.update(camera.position)
     if(!film && now-last>.42){
@@ -154,7 +159,7 @@ export async function createWorld(canvas,progress,film=false){
     fittings.group.visible=false
     meshFence.visible=false
     pair.update(camera.position)
-    spanish.update(groups.some(g=>g.key==='31'&&g.hi))
+    spanish.update(camera.position)
     korean.update(seconds,groups.some(g=>g.key==='4'&&g.hi))
     light.update(camera.position,seconds)
     meshFence.visible=true
