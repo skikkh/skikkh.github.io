@@ -4,28 +4,21 @@ import {wrap,vert,varying} from './light.js'
 import {iris} from './irisLight.js'
 export const drive=`
 attribute vec3 mechanical;
-varying vec3 shiny,profile,P,quiet;
-uniform vec3 axle;
-uniform float id;
-uniform float time,pulse,radius;
+varying vec3 shiny,profile,P;
+// ホルンは固定。LED、保持環と同じ座標に保ち、光の再生時刻を頂点に与えない。
 void main(){
-  vec3 m=mechanical;
-  float r=m.y;
-  float phase=time*(.49+.043*id)+id*1.784;
-  float motor=sin(phase)+.32*sin(phase*2.49);
-  float tremor=(.16+pulse)*sin(18.99*time+id-6.4*r)*(.74+.26*sin(phase*2.29));
-  float move=(motor*.023+.006*tremor)*smoothstep(.0,.999,m.x);
-  move*=radius>0.?exp(-.75*pow(max(0.,r-radius-.35),2.)):.56;
-  quiet=position;
-  P=position+axle*move;
+  P=position;
   shiny=normal;
-  profile=vec3(m.x,r,m.z+move);
-  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+  profile=mechanical;
+  gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
 }`
 const program=iris+`
 uniform vec3 focus,axle;
 uniform mat3 basis;
-uniform float radius,id,letter;
+uniform float radius,letter;
+#ifndef SADDLE
+ uniform float id;
+#endif
 uniform sampler2D logotype;
 vec3 led(vec2 p,float area){
   float a=irisPhase(id);
@@ -140,7 +133,7 @@ export function instrument(group,shared,common,geometry,id,direction,center,radi
     rim.quaternion.copy(screen.quaternion)
     group.add(rim)
   }else uniforms.sliceMap=wrap(null)
-  const material=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:drive,fragmentShader:skin(common)})
+  const material=new T.ShaderMaterial({uniforms,defines:radius>0?{}:{SADDLE:1},side:T.DoubleSide,vertexShader:drive,fragmentShader:skin(common)})
   const membrane=new T.Mesh(geometry,material)
   membrane.name='null²　張力膜 '+id
   group.add(membrane)
@@ -148,7 +141,7 @@ export function instrument(group,shared,common,geometry,id,direction,center,radi
 
 function skin(common){
   return `
-varying vec3 P,shiny,profile,quiet;
+varying vec3 P,shiny,profile;
 uniform sampler2D sliceMap;
 `+common+program+`
 vec2 sectionAt(float z){
@@ -204,9 +197,23 @@ void main(){
   vec3 view=normalize(cameraPosition-P);
   vec3 n=normalize(shiny);
   n=dot(view,n)<0.?-n:n;
-  vec3 n0=normalize(cross(dFdx(quiet),dFdy(quiet)));
-  vec3 n1=normalize(cross(dFdx(P),dFdy(P)));
-  n=normalize(n+n1-n0);
+  #ifdef SADDLE
+    // 鞍型鏡膜と周囲の金属枠。ホルンの放射状の縫い目はここに存在しない。
+    bool frame=profile.z>.5;
+    float dx=max(.0001,fwidth(profile.x));
+    float join=(1.-smoothstep(.002,.004+dx,profile.x))*sat(.006/dx);
+    float nearEdge=1.-smoothstep(.0,.055,profile.x);
+    float band=abs(fract(profile.y/.84+.5)-.5)*.84;
+    float dy=max(.0001,fwidth(profile.y));
+    float thread=(1.-smoothstep(.0006,.002+dy,band))*sat(.002/dy);
+    vec3 ray=reflect(-view,n);
+    vec3 c=cityRay(P,ray,frame?.78:.395);
+    c*=frame?vec3(.857,.87,.874):vec3(.977,.982,.99);
+    c*=1.-.048*nearEdge;
+    c*=1.-(frame?0.:.37*thread);
+    c=mix(c,vec3(.023,.029,.034),join*.97);
+    gl_FragColor=vec4(haze(c,P),1.);
+  #else
   vec3 pc=(P-focus)*basis;
   vec2 radial=normalize(pc.xy+vec2(.00001));
   float angle=atan(radial.y,radial.x);
@@ -235,6 +242,7 @@ void main(){
   result=mix(result,vec3(.35,.38,.45)*(.35+.65*sat(ray.y+.4)),thin*.62);
   result*=.78+.22*smoothstep(.0,.022,profile.x);
   gl_FragColor=vec4(haze(result,P),1.);
+  #endif
 }
 `
 }

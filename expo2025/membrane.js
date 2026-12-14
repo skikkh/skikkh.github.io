@@ -4,6 +4,7 @@ import {field,optics} from './silver.js'
 import {instrument,lettering} from './throat.js'
 import {scoreLights} from './irisLight.js'
 import {gallery} from './portalGlass.js'
+import {membraneMotion} from './tension.js'
 import {reading} from './resonance.js'
 import {adaptiveSkin,deflect,sheetVertex} from './knock.js'
 import {unpack} from './data.js'
@@ -26,8 +27,8 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   const camera=new T.CubeCamera(.12,6500,cube)
   camera.position.copy(probe)
   const group=new T.Group()
-  group.name='null²　六つの可動曲面'
-  const uniforms={...light.uniforms,silverField:wrap(silver),secondaryLED:light.uniforms.hornSignal,logotype:wrap(lettering()),letter:wrap(0),flexion:wrap(Array.from({length:4},()=>new T.Vector4())),pulse:wrap(.33),localScene:wrap(cube.texture),origin:wrap(probe)}
+  group.name='null²　固定のホルン・鏡面と駆動膜'
+  const uniforms={...light.uniforms,silverField:wrap(silver),secondaryLED:light.uniforms.hornSignal,logotype:wrap(lettering()),letter:wrap(0),twists:wrap(new T.Vector4()),strokes:wrap(Array.from({length:4},()=>new T.Vector4())),flexion:wrap(Array.from({length:4},()=>new T.Vector4())),pulse:wrap(.33),localScene:wrap(cube.texture),origin:wrap(probe)}
   scene.add(group);group.visible=false
   for(const [id,count,total,direction,focus,radius] of meshes){
     const geometry=new T.BufferGeometry()
@@ -48,7 +49,6 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     fragmentShader:varying+common+`
       #ifdef ACTUATOR
         varying vec3 rest,axisN;
-        varying float faceNumber;
       #endif
       void main(){
         if(P.y<captureFloor)discard;
@@ -161,6 +161,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     const st=state.second
     uniforms.letter.value=state.scene===0?T.MathUtils.smoothstep(st,10.7,11.72)*(1-T.MathUtils.smoothstep(st,15.13,16.76)):0
     deflect(state,uniforms.flexion.value)
+    membraneMotion(sec,uniforms.strokes.value,uniforms.twists.value)
     uniforms.pulse.value=force*.91+hit*.78
     group.visible=loaded
     if(!loaded)return

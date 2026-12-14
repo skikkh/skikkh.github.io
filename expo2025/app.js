@@ -1,5 +1,5 @@
 import {listeningRoom} from './soundscape.js'
-import {soundfield} from './soundfield.js'
+import {soundfield} from './soundfield.js?membrane=2'
 import {handset} from './handset.js'
 import {skyClock} from './clock.js'
 import {stations,cameras} from './cameras.js'
@@ -240,6 +240,7 @@ async function start(){
     if(params.has('spot')&&spots[+params.get('spot')-1])go(spots[+params.get('spot')-1])
     if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()))
     if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
+    if((params.has('hour')||params.has('sun'))&&(params.has('spot')||params.has('venue')))await clock.init(params)
     if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
     if(pending)await show.start(pending,params.has('at')?Number(params.get('at')):undefined)
     else if(nav.focus.mode==='walk'){

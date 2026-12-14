@@ -141,7 +141,6 @@
     <div id="notify" role="status" aria-live="polite"></div>
     <aside id="listening" hidden class="glass tour" aria-label="null² の音">
       <button id="volume" aria-label="周囲の音を聴く" aria-pressed="false"><i data-icon="mute"></i></button>
-      <button id="listenLive" title="null² の前で録音された動画を再生"><i data-icon="play"></i>現地の音</button>
     </aside>
     <aside id="audio" class="glass" hidden>
       <div id="audioHead"><button id="moveAudio" title="ドラッグで移動、押すと位置を切り替え" aria-label="プレーヤーの位置を変える"><i data-icon="grip"></i></button><strong id="sourceName"></strong><button id="shrinkAudio" aria-label="小窓で再生" title="小窓で再生" aria-pressed="false"><i data-icon="mini"></i><span>小窓</span></button><button id="closeAudio" title="映像と音声を閉じる" aria-label="映像と音声を閉じる"><i data-icon="x"></i></button></div>
@@ -190,11 +189,8 @@
       <button id="movie"><i data-icon="play"></i>映像を見る</button>
       <button id="music" aria-pressed="false"><i data-icon="music"></i>万博の音楽</button>
     </div>
-    <h3>会場の音と光</h3>
-    <div class="recordings"><button data-field="EUlaNM2anM8" data-title="万博会場の「音」を覚えていますか？"><i data-icon="play"></i>会場の音を聴く</button><button data-field="SQsawVMI3qs" data-title="「null²」を体験"><i data-icon="play"></i>null² を体験</button></div>
-    <p class="recCredit">大阪・関西万博公式チャンネルの記録映像</p>
     <h3>null² の音と光</h3>
-    <p>待機列の前に立つと鏡がふくらみ、反射した景色が波打ちます。夜はくぼみの奥の光が一つずつ明滅します。画面を一度操作してから近づくと、映像の低音を参考に合成した響きが聞こえます。</p>
+    <p>正面のホルンは奥の円形LEDが光り、側面では四角い鏡の膜が動きます。画面を一度操作して近づくと、低い響きや膜をたたく音が聞こえます。音量は距離と向きによって変わります。</p>
     <div id="mirrorViews">
       <button data-mirror="court">正面からの全景</button><button data-mirror="facade">斜めからの全景</button>
       <button data-mirror="membrane">昼の待機列</button><button data-mirror="corner">側面を見上げる</button>
@@ -202,7 +198,6 @@
       <button data-mirror="front">夜の正面</button><button data-mirror="horn">光の中心</button>
     </div>
     <p class="recCredit">視点を選ぶと、その場所の変化が始まる少し前に移動します。</p>
-    <div id="fieldSources"><button data-field="P85DZth7wVc">昼の現地音</button><button data-field="QhSwrdp6LLk">側面の動き</button><button data-field="Cr0f-ltICj0">夜の明滅</button><button data-field="rSEIoPJmtAA">光の渦</button><button data-field="Hxlu2p_zL0Y">夜の「さようなら」</button></div>
     <h3>東西のミャクミャク像</h3>
     <p>お辞儀で迎える東ゲートと、片足を上げた西ゲート。夜は台座からの光で表情が変わります。</p>
     <div id="monumentViews">
@@ -226,7 +221,7 @@
     <h3>出典と利用条件</h3>
     <p>国土交通省都市局「<a href="https://www.geospatial.jp/ckan/dataset/plateau-27999-osaka-shi-2025" target="_blank" rel="noopener">2025年大阪・関西万博 3D都市モデル（Project PLATEAU）</a>」を加工して制作しました。<strong>非営利利用に限ります。</strong> 詳細は<a href="https://gic-plateau.s3.ap-northeast-1.amazonaws.com/2025/expo-doc/3d-license/license.pdf" target="_blank" rel="noopener">利用規約（PDF）</a>をご確認ください。</p>
     <p>ライブカメラは博覧会協会の<a href="https://www.expo2025.or.jp/wp/wp-content/uploads/JKA2025.pdf#page=1" target="_blank" rel="noopener">万博ライブ情報カメラの写真6点</a>と<a href="https://livecam.asia/expo/" target="_blank" rel="noopener">ライブカメラDBの配信一覧</a>を参照。位置、高さ、画角は推定値です。放送局の中継は撮影エリアごとにまとめています。</p>
-    <p>null² の音響と動きは<a href="https://note.com/ochyai/n/n7ec2ae741214" target="_blank" rel="noopener">落合陽一氏の解説</a>、<a href="https://www.itmedia.co.jp/pcuser/articles/2508/29/news066.html" target="_blank" rel="noopener">ホルンのLEDと動作機構</a>、<a href="https://www.youtube.com/watch?v=gajCgxXHo-s" target="_blank" rel="noopener">現地映像</a>を参照しました。<a href="https://www.asratec.co.jp/portfolio_page/null2/" target="_blank" rel="noopener">外装の制御</a>と<a href="https://mag.tecture.jp/feature/20250704-null2/" target="_blank" rel="noopener">設計者の解説</a>も参照しました。<a href="https://noizarchitects.com/projects/1142/" target="_blank" rel="noopener">NOIZ の竣工写真</a>と<a href="https://architecturephoto.net/233781/" target="_blank" rel="noopener">平面図・断面図</a>で入口と膜の位置を照合しています。夜の正面4か所は映像から明るさと色の変化を読み取りました。光の模様、膜の変形量、打音は近似です。昼夜の断片を繰り返す構成で、実際の上演時刻は未確認です。「現地の音」では撮影者の動画を開きます。</p>
+    <p>null² の音響と動きは<a href="https://note.com/ochyai/n/n7ec2ae741214" target="_blank" rel="noopener">落合陽一氏の解説</a>、<a href="https://www.itmedia.co.jp/pcuser/articles/2508/29/news066.html" target="_blank" rel="noopener">ホルンのLEDと動作機構</a>、<a href="https://www.youtube.com/watch?v=gajCgxXHo-s" target="_blank" rel="noopener">現地映像</a>を参照しました。<a href="https://www.asratec.co.jp/portfolio_page/null2/" target="_blank" rel="noopener">外装の制御</a>と<a href="https://mag.tecture.jp/feature/20250704-null2/" target="_blank" rel="noopener">設計者の解説</a>も参照しました。<a href="https://noizarchitects.com/projects/1142/" target="_blank" rel="noopener">NOIZ の竣工写真</a>と<a href="https://architecturephoto.net/233781/" target="_blank" rel="noopener">平面図・断面図</a>で入口と膜の位置を照合しています。<a href="https://www.youtube.com/watch?v=o0AdYtlI_wg" target="_blank" rel="noopener">四点の駆動映像</a>と<a href="https://www.youtube.com/watch?v=MN6htdb0g7Q" target="_blank" rel="noopener">施工記録</a>で膜の動きを確認しました。夜の正面4か所は映像から明るさと色の変化を読み取りました。光の模様、膜の変形量、打音は近似です。昼夜の断片を繰り返す構成で、実際の上演時刻は未確認です。音響は<a href="https://www.youtube.com/watch?v=P85DZth7wVc" target="_blank" rel="noopener">正面</a>・<a href="https://www.youtube.com/watch?v=QhSwrdp6LLk" target="_blank" rel="noopener">側面</a>・<a href="https://www.youtube.com/watch?v=Cr0f-ltICj0" target="_blank" rel="noopener">夜間</a>の低音を8帯域に分け、変化を測ってブラウザで合成しています。</p>
     <p>フランス館の階段と吊り文字は<a href="https://presse.franceosaka2025.fr/sites/presse/files/2025-02/press_release_launch-france_pavilion_2025.pdf#page=13" target="_blank" rel="noopener">フランス館の発表資料</a>、<a href="https://www.youtube.com/watch?v=wOtdRfv-lWU" target="_blank" rel="noopener">昼の入口</a>と<a href="https://www.youtube.com/watch?v=SlWprsVzMdQ&amp;t=11s" target="_blank" rel="noopener">現地の夜間映像</a>で照合しました。鏡面の曲率・光色と切り替えのタイミングは近似です。</p>
     <p>韓国館は<a href="https://koreapavilion2025.kr/en/pavilion/architecture/" target="_blank" rel="noopener">公式の建築紹介</a>にある幅27m、高さ10mの正面を発光面にしました。<a href="https://www.youtube.com/watch?v=Ktrwv5NWhww" target="_blank" rel="noopener">現地記録</a>を参考に、区画別の光量、色と場面の移り変わりを推定しています。映像は宮殿や海などを描いた独自のプログラムです。</p>
     <p>スペイン館は<a href="https://www.ksmteng.com/works/2025/spain-pavilion-expo-osaka-2025" target="_blank" rel="noopener">構造設計者の資料</a>と<a href="https://www.hetgallery.com/expo2025-spain-pavilion.html" target="_blank" rel="noopener">現地写真</a>を参照。3D都市モデルの段の高さを歩行に反映し、陶板の色分け、照明や太陽の見え方を推定しました。中央を上って太陽の広場まで進めます。</p>
@@ -253,7 +248,7 @@
     <form method="dialog"><button class="close" aria-label="閉じる"><i data-icon="x"></i></button></form>
     <h2 id="musicTitle">万博の音楽</h2>
     <button id="ambientToggle" aria-pressed="true"><i data-icon="sound"></i><span>散策中の音</span><b>オン</b></button>
-    <p class="fieldHelp">歩くと場所に合わせて音が変わります。現地の録音と各エリアの設計を参考にした創作音です。配信音源を開いている間は止まります。</p>
+    <p class="fieldHelp">null² に近づくと低音が聞こえます。星のボタンで創作の夜景を選んだときだけ、各エリアに合わせた創作音が加わります。映像や配信音源の再生中は止まります。</p>
     <section class="venueSounds" aria-labelledby="soundsTitle">
       <h3 id="soundsTitle">いのちのアンサンブル</h3>
       <p>会場で響いていた音を、場所から選べます。<a href="https://expoworlds.jp/ja/sound/" target="_blank" rel="noopener">EXPO WORLDs</a> が公開している録音です。</p>

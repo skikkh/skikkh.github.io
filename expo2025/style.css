@@ -779,23 +779,17 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
 #listening{position:absolute;z-index:3;left:var(--edge);top:calc(var(--top) + 61px);display:flex;align-items:center;gap:0;background:#081d2aaf}
 #listening button{height:40px;font-size:12px;gap:7px;border-radius:99px}
 #listening svg{width:16px;height:16px}
-#volume{width:40px;color:#d6e8f4}
+#volume{width:40px;color:#d6e8f4;display:grid;place-items:center}
 #volume[aria-pressed=true]{color:#affbef}
-#listenLive{padding:0 15px 0 7px}
-#listenLive svg{width:12px;height:12px}
 #listening button:hover{background:#ffffff22}
 :is(#mirrorViews,#monumentViews){display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}
 :is(#mirrorViews,#monumentViews) button{font-size:13px;padding:11px 4px;border-radius:11px;color:#f7fcff;background:#103643}
 :is(#mirrorViews,#monumentViews) button:hover{background:#155568}
-#fieldSources{display:flex;gap:6px;flex-wrap:wrap;margin:4px 0 19px}
-#fieldSources button{font-size:12px;color:#145463;background:#e3eff1;padding:8px 13px;border-radius:40px}
 .handheld #listening{top:calc(var(--top) + 46px)}
 .handheld #listening button{height:35px;font-size:11px}
-.handheld #listening svg{width:15px}
+.handheld #listening svg{width:17px;height:17px}
+.handheld #listening #volume{width:38px;height:38px}
 body:has(#moreOpen[aria-expanded=true],#eventsOpen[aria-expanded=true],#weather:not([hidden]),#audio:not([hidden])) #listening{display:none}
-.recordings{display:flex;gap:7px;flex-wrap:wrap;margin:7px 0}
-.recordings button{display:flex;gap:8px;align-items:center;font-size:13px;color:#f6fafc;border-radius:25px;padding:10px 17px;background:#123844}
-.recordings svg{width:15px;height:15px;color:#a8efea}
 #notes .recCredit{font-size:11px;color:#526c73;line-height:1.425;margin:8px 0 19px}
 
 /* 会場の音。散策中は素の波形プレーヤーを残し、必要な時だけリストを開く。 */

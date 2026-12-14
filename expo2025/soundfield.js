@@ -1,6 +1,7 @@
 // null² のウーファー群。現地で収録された映像から低音域の起伏を計測し、共鳴音を合成する。
 import {shoreMusic} from './surroundings.js'
 import {emitters,impulses} from './knock.js'
+import {measure} from './bands.js'
 import {reading} from './resonance.js'
 import {icon} from './icons.js'
 const el=id=>document.getElementById(id)
@@ -33,10 +34,10 @@ export function woofer(c,output=c.destination){
   body.connect(filter);air.connect(filter)
   const nodes=[]
   function source(n){n.start();nodes.push(n);return n}
-  const tones=[[1,.421],[.978,.163],[1.535,.182],[1.974,.17],[2.074,.121],[3.156,.066],[4.04,.04]].map(([multiple,power],i)=>{
+  const tones=[38,54,73,97,121,151,192,250].map((pitch,i)=>{
     const g=c.createGain(),o=c.createOscillator()
-    g.gain.value=power;o.frequency.value=62*multiple;o.connect(g).connect(body);source(o)
-    return {g,o,multiple,power,i}
+    g.gain.value=0;o.frequency.value=pitch;o.connect(g).connect(body);source(o)
+    return {g,o,pitch,power:0,i}
   })
   const buf=c.createBuffer(1,Math.floor(c.sampleRate*3.71),c.sampleRate)
   const wave=buf.getChannelData(0)
@@ -85,19 +86,21 @@ export function woofer(c,output=c.destination){
       if(time-now<.024)return
       now=time
       const {d,level,pan,face}=space
-      const {force,pitch,hit,harmonics}=reading(t-Math.min(d,58)/342,night)
+      const heard=reading(t-Math.min(d,58)/342,night)
+      measure(heard,tones)
+      const {pitch,hit}=heard
       impact(reading(t,night),space,camera,time)
       // 反射による遅れを加え、耳から遠い側ほど高い倍音を弱める。
       set(master.gain,level*(.834+.113*face),time,.126)
       set(side.pan,pan*.716,time,.076)
       set(filter.frequency,216+205*level+75*face,time,.074)
-      set(body.gain,.022+.195*Math.pow(force,2.07)+.088*hit,time,.051)
-      set(air.gain,.051+.34*force+.144*harmonics+.384*hit,time,.047)
-      set(cavity.frequency,pitch+8.1,time,.17)
-      set(shell.frequency,211+Math.sin(.51*t)*57,time,.17)
-      for(const {g,o,multiple,power,i} of tones){
-        set(o.frequency,(pitch+Math.sin(.71*t+i*2.741)*1.25+hit*3.16)*multiple,time,.128)
-        set(g.gain,power*(.885+.176*Math.sin(t*.627+i*4.51))*(i>=2?.465+harmonics*.774:1),time,.085)
+      set(body.gain,.086,time,.034)
+      set(air.gain,.005+.112*tones[1].power+.064*tones[6].power+.128*hit,time,.038)
+      set(cavity.frequency,pitch+8.1,time,.1)
+      set(shell.frequency,tones[7].pitch,time,.1)
+      for(const {g,o,pitch,power} of tones){
+        set(o.frequency,pitch,time,.066)
+        set(g.gain,power,time,.029)
       }
     },
     mute(){set(master.gain,0,c.currentTime,.035)},
@@ -111,7 +114,7 @@ export function woofer(c,output=c.destination){
 }
 export function soundfield(world,player){
   const sources=world.horns
-  const bar=el('listening'),muter=el('volume'),toggle=el('listenLive')
+  const bar=el('listening'),muter=el('volume')
   const audio=el('audio'),amb=el('ambientToggle')
   let ctx,out,voices,scenery,within=false,nextStop=0,live=false,muted=false,active=false
   try{muted=localStorage.getItem('expo.quiet')==='1'}catch{}
@@ -142,8 +145,8 @@ export function soundfield(world,player){
     label()
   }
   function intent(e){
-    if(!e.isTrusted||e.code==='KeyM'||e.target?.closest?.('#volume,#listenLive,#closeAudio,#music,#tunes,#listen,#ambientToggle')||e.ctrlKey||e.metaKey||e.altKey)return
-    if(!muted&&ctx?.state!=='running')allow()
+    if(!e.isTrusted||e.code==='KeyM'||e.target?.closest?.('#volume,#closeAudio,#music,#tunes,#listen,#ambientToggle')||e.ctrlKey||e.metaKey||e.altKey)return
+    if(!muted&&ctx?.state!=='running')allow(!!e.target?.closest?.('#guide, #mirrorViews'))
   }
   label()
   for(const k of ['pointerup','keydown','click','touchend'])document.addEventListener(k,intent,true)
@@ -168,17 +171,6 @@ export function soundfield(world,player){
     if(scenery){scenery.end();scenery=null}
     if(voices){voices.end();voices=null}
     nextStop=0
-  }
-  function record(id,title){
-    live=true;hush()
-    player.open(id,title||'null²　現地の映像と音',id==='Hxlu2p_zL0Y'?7:0)
-  }
-  toggle.onclick=()=>record(world.light.uniforms.night.value>.5?'Hxlu2p_zL0Y':'P85DZth7wVc')
-  for(const button of document.querySelectorAll('[data-field]')){
-    button.onclick=()=>{
-      el('notes').close()
-      record(button.dataset.field,button.dataset.title)
-    }
   }
   new MutationObserver(()=>{
     live=!audio.hidden
@@ -205,8 +197,10 @@ export function soundfield(world,player){
       }
       nextStop=0
       const uniform=world.light.uniforms
-      if(!scenery)scenery=shoreMusic(ctx,out)
-      scenery.update(world.camera.position,pos.level,uniform.night.value,uniform.rain.value,world.fogPark?.strength||0)
+      if(uniform.dream.value>.5){
+        if(!scenery)scenery=shoreMusic(ctx,out)
+        scenery.update(world.camera.position,pos.level,uniform.night.value,uniform.rain.value,world.fogPark?.strength||0)
+      }else if(scenery){scenery.end();scenery=null}
       if(pos.level>.001){
         if(!voices)voices=woofer(ctx,out)
         voices.update(pos,t,uniform.night.value>.5,ctx.currentTime,world.camera)

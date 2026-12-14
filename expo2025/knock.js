@@ -18,14 +18,8 @@ const sequences=[
    [64.34,2,-.101,3.2],[68.71,2,.069,1.45],[72.92,2,.103,2.66],[75.61,2,-.154,3.87],
    [79.32,2,.12,2.74],[82.36,3,.105,2.57],[84.34,2,-.11,3.32],[85.46,3,-.103,2.64],
    [87.7,2,.117,2.86],[90.65,2,-.119,2.29],[93.41,2,.108,1.46],[95.11,2,-.092,1.32],[97.41,2,.071,1.39]],
-  // 夜の録画では手前の人に隠れる。低音の山と昼に見られた可動範囲を使った補間。
-  [[4.38,0,.107,.69],[6.61,0,-.084,.62],[10.81,2,.108,2.41],[14.32,3,-.099,1.94],[17.93,1,.124,.57],
-   [25.94,0,.132,.67],[29.93,0,-.07,.54],[32.53,2,.128,2.6],[33.98,1,.105,.48],[37.13,3,-.072,1.16],
-   [41.7,0,.086,.66],[43.5,1,-.111,.86],[45.58,2,.122,2.17],[47.75,2,-.105,1.45],
-   [50.37,0,.131,.69],[52.27,0,-.091,.84],[54.41,2,.111,3.66],[58.53,3,-.083,2.77],
-   [64.67,0,.14,.93],[66.94,2,-.111,3.34],[71.85,2,.097,1.74],
-   [76.75,1,.098,1.13],[80.55,2,-.13,2.86],[84.56,3,.066,2.72],[90.05,0,.146,.72],
-   [93.25,0,-.081,.73],[95.76,1,.11,.66],[98.06,2,-.081,1.81]]
+  // 夜間の録画では人に隠れている。音圧から機構の動作を推論しない。
+  []
 ]
 const rise=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x)}
 export function impulses({scene,second},visit){
@@ -50,12 +44,12 @@ export function deflect(state,uniform){
   })
 }
 // フレーム上の頂点は固定。膜の変位の微分から反射用の法線を作る。
-// 竣工写真の左側面。四つの引き込み位置は枠から計測し、深さと位相差は推定。
+// 竣工写真の左側面。四つの引き込み位置は枠から計測し、相対位相は制御会社の映像。奥行きの実測値は未公表。
 export const sheetVertex=`
 varying vec3 P,rest,axisN;
 varying float faceNumber;
 attribute float panel;
-uniform vec4 flexion[4];
+uniform vec4 flexion[4],strokes[4],twists;
 uniform float time,pulse;
 float surface(vec2 st,float radius,vec4 drive){
   float x=length(st)/radius;
@@ -74,20 +68,25 @@ float heightAt(vec2 uv){
   if(panel>2.5){
     vec2 mid=uv-vec2(-3.015,6.30);
     vec2 edge=vec2(2.012,1.969)-abs(mid);
-    float clampEdge=smoothstep(.0,.72,min(edge.x,edge.y));
+    float clampEdge=smoothstep(.0,.68,min(edge.x,edge.y));
     float z=0.;
     for(int k=0;k<4;k++){
       float index=float(k);
-      vec2 st=vec2(-1.179+2.358*mod(index,2.),-.806+1.612*step(2.,index));
-      float phase=time*.273+index*1.642;
-      float force=smoothstep(.13,.91,.57+.31*sin(phase)+.34*sin(time*.401-index*.573));
+      vec2 st=vec2(-1.179+2.358*mod(index,2.),.806-1.612*step(2.,index));
       vec2 local=mid-st;
-      float d=length(local);
-      float rim=sqrt(d*d+.007);
-      float depth=(.008+.238*force)*(.8+.157*pulse);
-      float stress=exp(-1.34*rim);
-      float ring=sin(7.*atan(local.y+.0001,local.x+.0001)+sin(phase)+d*7.7);
-      z+=stress*(-depth+force*ring*.0034*smoothstep(.045,.276,d));
+      float r2=dot(local,local);
+      float d=sqrt(r2+.00001);
+      vec4 stroke=strokes[k];
+      // 支点近くの平坦部から、二軸の傾き、ひねり、張力で減衰する撓みへ。
+      float neck=smoothstep(.056,.151,d);
+      float root=1./(1.+r2*7.34);
+      float load=mix(1.,pow(root,.785),neck);
+      float tilt=dot(local,stroke.yz*vec2(.322,-.307))*root*root;
+      vec2 xy=vec2(local.x*local.x-local.y*local.y,2.*local.x*local.y);
+      float curl=dot(xy,vec2(stroke.w,twists[k]))*root*root*1.025;
+      float angle=atan(local.y+.0001,local.x+.0001);
+      float crease=sin(angle*7.+1.22*stroke.w-4.*d);
+      z+=-stroke.x*load+tilt+neck*(curl+.033*stroke.x*root*crease);
     }
     return z*clampEdge;
   }

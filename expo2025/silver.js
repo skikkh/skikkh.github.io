@@ -19,9 +19,15 @@ uniform float captureFloor;
 const vec2 U0=vec2(-.367,.93);
 const vec2 V0=vec2(-.93,-.367);
 const mat3 axes=mat3(U0.x,0.,U0.y, 0.,1.,0., V0.x,0.,V0.y);
+#ifdef SADDLE
+ uniform float id;
+#endif
 const vec3 pivot=vec3(-16.434,0.,150.559);
 vec4 item(int i){return texelFetch(silverField,ivec2(i&255,i>>8),0);}
-vec4 closest(vec3 p,vec3 d,out float slot){
+#ifdef ACTUATOR
+ varying float faceNumber;
+#endif
+vec4 closest(vec3 p,vec3 d,out float slot,float skip){
   float hit=64.;
   vec3 facing=vec3(0.);
   vec3 safe=mix(vec3(-1.),vec3(1.),step(vec3(.0),d))/max(abs(d),vec3(.000001));
@@ -42,6 +48,8 @@ vec4 closest(vec3 p,vec3 d,out float slot){
       vec4 pt=item(at);
       vec3 u=item(at+1).xyz,v=item(at+2).xyz;
       at+=3;
+      // 変形前の近似形状と、今見ている鏡の裏側との偽の交点を作らない。
+      if(abs(pt.w-skip)<.01)continue;
       vec3 aux=cross(d,v);
       float det=dot(u,aux);
       if(abs(det)<1e-8)continue;
@@ -52,7 +60,7 @@ vec4 closest(vec3 p,vec3 d,out float slot){
       float y=dot(d,aux2);
       if(y<0.||x+y>1.)continue;
       float z=dot(v,aux2);
-      if(z>.016&&z<hit&&(pt.w==0.||z>.361)){
+      if(z>.016&&z<hit&&(pt.w<=0.||z>.361)){
         vec3 point=p+z*d;
         if(point.y<2.228&&((abs(point.z+.038)<.015&&abs(point.x+4.069)<.97)||
           (abs(point.x-.981)<.012&&abs(point.z+13.03)<.985)))continue;
@@ -95,7 +103,14 @@ vec3 cityRay(vec3 place,vec3 ray,float rough){
   if(distance(cameraPosition,place)<68.){
     for(int j=0;j<2;j++){
       float slot;
-      vec4 intersection=closest(pos,d,slot);
+      float skip=100.;
+      #ifdef ACTUATOR
+        if(j==0)skip=-1.-floor(faceNumber+.5);
+      #endif
+      #ifdef SADDLE
+        if(j==0)skip=id;
+      #endif
+      vec4 intersection=closest(pos,d,slot,skip);
       if(intersection.w>=63.)break;
       pos+=intersection.w*d;
       if(slot>6.){
