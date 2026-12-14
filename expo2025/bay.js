@@ -168,7 +168,8 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap){
   scene.add(surface)
   const up=new T.Vector3(),target=new T.Vector3()
   const park=pond(scene,light,shared,parkMap)
-  const pools=await basins(scene,light,shared)
+  const basinMirror=make(),poolProjection=new T.Matrix4()
+  const pools=await basins(scene,light,{reflection:wrap(basinMirror.texture),mirrored:wrap(poolProjection)})
   const land=scene.getObjectByName('夢洲の地面')
   // 実測高の違う水盤が同じ反射カメラを奪い合わないよう、各水位の投影を別々に維持する。
   const surfaces=new Map(),frustum=new T.Frustum(),clip=new T.Matrix4()
@@ -182,8 +183,9 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap){
   }
   return (camera,render=true,targetBuffer)=>{
     const p=camera.position,u=light.uniforms
-    const poolView=pools.update(p),grove=park.update(p)
-    const inPark=poolView
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    const poolView=pools.update(p,frustum),grove=park.update(p)
+    u.wetLevel.value=-100
     simulation.step(u.time.value,jets.visible)
     u.wetMirror.value=null
     function mirrorPass(level,buffer,transform,scale,overScan){
@@ -206,12 +208,14 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap){
       u.captureFloor.value=-200
     }
     const rForest=Math.hypot(p.x-10.61,p.z+103.85)
-    if(render&&!(rForest<96&&p.y<48)||inPark){
-      if(inPark)land.visible=false
-      mirrorPass(poolView?.036:sea,fb,reflected,film?.96:mobile?.64:.835,1.12)
+    if(render&&!(rForest<96&&p.y<48)){
+      mirrorPass(sea,fb,reflected,film?.96:mobile?.64:.835,1.12)
+    }
+    if(poolView){
+      land.visible=false
+      mirrorPass(.036,basinMirror,poolProjection,film?.9:mobile?.526:.712,1.12)
       land.visible=true
     }
-    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     for(const sheet of surfaces.values()){
       let dist=Infinity
       for(const {bounds,mesh} of sheet.objs){
@@ -224,13 +228,15 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap){
       mirrorPass(sheet.level,sheet.target,sheet.projection,k,1.093)
       for(const {mesh} of sheet.objs)mesh.material.uniforms.pondReady.value=1
     }
-    if(u.rain.value>.5&&p.y<114){
+    const rain=u.rain.value>.5,evening=u.night.value>.5||u.after.value>.087
+    if((rain&&p.y<114)||(evening&&p.y<16&&rForest>42)){
       const r=Math.hypot(p.x,p.z)
       const roof=r>306&&r<338&&p.y>12.6&&p.y<27
       const level=roof?12.43:parkMap.ground(p.x,p.z)+.012
       land.visible=false
       u.wetLevel.value=level
-      mirrorPass(level,street,u.wetProjection.value,film?.76:mobile?.48:.67,1.045)
+      const width=rain?(film?.76:mobile?.48:.67):(film?.62:mobile?.364:.464)
+      mirrorPass(level,street,u.wetProjection.value,width,rain?1.045:1.184)
       u.wetMirror.value=street.texture
       land.visible=true
     }else u.wetLevel.value=-100

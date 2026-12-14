@@ -176,14 +176,20 @@ vec3 surfaceNormal(sampler2D map,vec2 uv,vec3 n,vec3 view,float strength){
 uniform vec3 tint;
 #ifdef FACADES
 const int kind=0;
+#elif defined(PAVING)
+const int kind=1;
 #else
 uniform int kind;
 #endif
+uniform vec3 koreaFlux[3];
 uniform float spectacle;
 uniform bool mapped;
 `+localLight+reflectiveInterface+residualDrops+stains+timberShader+microSurface+lighting+wallLight+displayFilter()+`
 void main(){
   if(P.y<captureFloor)discard;
+  #ifdef PAVING
+    if(captureFloor> -19.&&abs(captureFloor-wetLevel)<.005)discard;
+  #endif
   #ifdef FACADES
     if(building==51.&&frontLED(P,normalize(cross(dFdx(P),dFdy(P))).xz))discard;
     if((building==117.&&P.y>8.68)||(building==131.&&P.y>7.594))discard;
@@ -195,11 +201,12 @@ void main(){
   float r=length(P.xz);
   float occ=1.;
   float gloss=.025;
+  float vitrified=.47;
   vec3 base=tint*col;
   vec3 sampleGrit=texture2D(grain,P.xz*.39+P.yy*vec2(.2,.31)).rgb;
   vec3 tile=vec3(.214+sampleGrit.r*.719);
-  #ifndef FACADES
-  if(kind==1){
+  #ifdef PAVING
+  {
     vec2 uv=vec2((P.x+1923.77)/3437.86,(P.z+1033.64)/1848.9);
     vec3 ortho=texture2D(island,uv).rgb;
     vec2 road=mat2(.96,-.28,.28,.96)*P.xz;
@@ -272,6 +279,7 @@ void main(){
     }
     if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true);
     if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false);
+    vitrified=(1.-max(leafCover,green))*(1.-.46*footpath)*(1.-darkApron*.62);
     float o=texture2D(ambient,P.xz/1638.4+.5).r;
     occ=(1.-o*.478)*(1.-ringway*.056);
     vec2 dp=max(abs(dFdx(P.xz)),abs(dFdy(P.xz)));
@@ -290,7 +298,9 @@ void main(){
       if(mapped)chip*=.37+.61*footpath;
       if(P.y<.08||mapped)washAggregate(base,n,P.xz,chip,max(dp.x,dp.y),rain);
     }
-  }else if(kind==2){
+  }
+  #elif !defined(FACADES)
+  if(kind==2){
     vec3 photo=U.x<1.5?texture2D(tex,U).rgb:vec3(0.);
     vec2 local=vec2(atan(P.z,P.x)*322.,r);
     float h=P.y;
@@ -325,6 +335,23 @@ void main(){
     if(mapped)base=texture2D(tex,U).rgb;
     if(length(base)<.058)base=vec3(.16,.18,.2);
     base=pow(base,vec3(.93))*vec3(1.02,1.025,1.025);
+    #ifdef FACADES
+    if(building==12.)base=ceramics(P,n,base,sampleGrit);
+    if(building==4.){
+      vec2 q=P.xz-vec2(160.42825,-244.49483);
+      vec2 k=vec2(dot(q,vec2(-.8676232,-.4972223)),dot(q,vec2(.4972223,-.8676232)));
+      bool signBoard=(k.x<.12&&k.y> -10.264&&k.y< -3.55)
+           || (k.x>26.883&&k.y> -11.248&&k.y< -4.48)
+           || (k.y< -81.90&&k.x<23.641&&k.x>16.792);
+      if(signBoard&&P.y>9.017&&P.y<10.882)base=vec3(.813,.816,.793);
+      if((k.x>.0&&k.x<.13||k.x<27.067&&k.x>26.934)&&P.y>1.5){
+        float edgeK=spacing(k.y+.48,2.);
+        float crossK=spacing(P.y-.55,1.);
+        float latticeK=max(1.-smoothstep(.012,.037+fwidth(k.y),edgeK),1.-smoothstep(.009,.021+fwidth(P.y),crossK));
+        base*=1.-.201*latticeK*(1.-smoothstep(.03,.146,length(fwidth(P))));
+      }
+    }
+    #endif
     float b=base.b-base.r;
     float glass=smoothstep(.015,.115,b)*(1.-abs(n.y));
     gloss+=glass*.25;
@@ -472,8 +499,8 @@ void main(){
       float windows=step(.31,window)*step(.16,line)*step(.31,random)*(1.-abs(n.y));
       fixtures=mix(vec3(.46,.724,1.),incandescent,random)*windows*(.336+random*.706);
     }
-    if(barCount>0&&dist<63.&&kind!=4&&kind!=6&&kind!=7){
-      fixtures+=nearFixtures(P,n,view,base,sat(gloss*3.13))*(1.-smoothstep(54.,63.,dist));
+    if(barCount>0&&dist<89.&&kind!=4&&kind!=6&&kind!=7){
+      fixtures+=nearFixtures(P,n,view,base,sat(gloss*3.13))*(1.-smoothstep(57.,89.,dist));
     }
     #ifndef FACADES
     if(kind==1&&abs(P.x+15.)<29.&&abs(P.z-149.)<30.){
@@ -510,8 +537,25 @@ void main(){
     float metal=1.-smoothstep(.029,.13,max(abs(base.r-base.g),abs(base.g-base.b)));
     result+=brushedRail(n,view,P,base,vis*(1.-after))*metal*(kind==10?1.56:.87)*(1.-smoothstep(9.,31.,dist));
   }
+  // 三つの発光区画から受ける光を立体角で減衰させる。正面側だけに届かせる。
+  if(abs(P.x-148.691)<40.&&abs(P.z+251.22)<34.&&P.y<21.){
+    vec2 axisK=vec2(.4972223,-.8676232),tanK=vec2(axisK.y,-axisK.x);
+    vec2 d=P.xz-vec2(148.693,-251.22);
+    float z=dot(d,axisK),x=dot(d,tanK);
+    if(z>.0&&z<28.){
+      vec3 waterK=vec3(0.);
+      for(int j=0;j<3;j++){
+        float w=x-(float(j)-1.)*9.017;
+        vec2 to=-w*tanK-z*axisK;
+        vec3 L=vec3(to.x,6.448-P.y,to.y);
+        float r=dot(L,L)+16.;
+        waterK+=koreaFlux[j]*(z+1.)*max(0.,dot(L,n)+1.8)*46./(r*r);
+      }
+      result+=waterK*(1.-smoothstep(14.,28.,z))*mix(.21,1.,power)*(.145+base*.923);
+    }
+  }
   if(kind==1||(kind==2&&n.y>.72&&P.y>11.45&&r<316.)){
-    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist);
+    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified);
   }
   #ifdef FACADES
   if(building==77.)result=wetWall(result,n,view,base,power,dist);
@@ -528,7 +572,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
   const rig=areaRig(mobile)
-  const uniforms={...rig.uniforms,hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
+  const uniforms={...rig.uniforms,koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+cloudShader+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
   dome.renderOrder=-100
@@ -558,7 +602,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
     }
   })
   function material(kind,tex=null,tint=[.78,.75,.7],vertexColors=false,facades=false){
-    return new T.ShaderMaterial({defines:facades?{FACADES:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:frag,side:T.DoubleSide,vertexColors})
+    return new T.ShaderMaterial({defines:facades?{FACADES:1}:kind===1?{PAVING:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:frag,side:T.DoubleSide,vertexColors})
   }
   let dirty=true,near=v3(999,0,0)
   function update(p,sec){

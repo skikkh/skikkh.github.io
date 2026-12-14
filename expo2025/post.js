@@ -9,14 +9,14 @@ export function finish(renderer,camera,light,mobile,film){
   let index=0,lastFrame=0,initialized=false
   const ao=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
   const fog=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
-  const uniforms={...light.uniforms,adaptation:{value:0},lens:{value:0},exposure:{value:adapted[0].texture},eye:{value:camera.matrixWorld},mist:{value:fog.texture},mistSize:{value:new T.Vector2()},image:{value:rt.texture},depthMap:{value:rt.depthTexture},occlusion:{value:ao.texture},nearFar:{value:new T.Vector2()},size:{value:new T.Vector2()},projection:{value:new T.Vector2()},sunUV:{value:new T.Vector3()},night:light.uniforms.night,fire:light.uniforms.fire,dream:light.uniforms.dream,dusk:light.uniforms.dusk,focus:{value:new T.Vector2()}}
+  const uniforms={...light.uniforms,adaptation:{value:0},lens:{value:0},exposure:{value:adapted[0].texture},eye:{value:camera.matrixWorld},mist:{value:fog.texture},mistSize:{value:new T.Vector2()},image:{value:rt.texture},depthMap:{value:rt.depthTexture},occlusion:{value:ao.texture},nearFar:{value:new T.Vector2()},size:{value:new T.Vector2()},projection:{value:new T.Vector2()},principal:{value:new T.Vector2()},sunUV:{value:new T.Vector3()},night:light.uniforms.night,fire:light.uniforms.fire,dream:light.uniforms.dream,dusk:light.uniforms.dusk,focus:{value:new T.Vector2()}}
   const highlights=Array.from({length:5},()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false}))
   highlights.forEach((target,i)=>uniforms['glow'+i]={value:target.texture})
   const quad=new T.PlaneGeometry(2,2)
   const common=`
     uniform sampler2D image,depthMap,occlusion,exposure;
     uniform float adaptation,lens,after,rain,time;
-    uniform vec2 nearFar,size,projection,focus;
+    uniform vec2 nearFar,size,projection,principal,focus;
     uniform vec3 sunUV;
     uniform float dusk,night,dream,fire;
     uniform sampler2D glow0,glow1,glow2,glow3,glow4;
@@ -25,7 +25,7 @@ export function finish(renderer,camera,light,mobile,film){
       float d=texture2D(depthMap,q).r;
       return nearFar.x/(1.-d*(1.-nearFar.x/nearFar.y));
     }
-    vec3 point(vec2 q,float depth){return vec3((q*2.-1.)*projection,-1.)*depth;}
+    vec3 point(vec2 q,float depth){return vec3((q*2.-1.+principal)*projection,-1.)*depth;}
     float hash(vec2 a){return fract(52.982*.9999*fract(dot(a,vec2(.06711056,.00583715))));}
   `
   const pass=fragmentShader=>new T.Mesh(quad,new T.ShaderMaterial({uniforms,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:common+fragmentShader,depthTest:false,depthWrite:false}))
@@ -190,12 +190,13 @@ export function finish(renderer,camera,light,mobile,film){
     uniforms.size.value.set(w,h)
   }
   function composite(){
-    const h=Math.tan(camera.fov*Math.PI/360)
+    const m=camera.projectionMatrix.elements,h=1/m[5]
+    uniforms.principal.value.set(m[8],m[9])
     uniforms.nearFar.value.set(camera.near,camera.far)
     uniforms.projection.value.set(h*camera.aspect,h)
     const s=uniforms.sunUV.value
     s.copy(light.uniforms.sun.value).applyQuaternion(camera.quaternion.clone().invert())
-    if(s.z<-.2)s.set(.5-s.x/(2*h*camera.aspect*s.z),.5-s.y/(2*h*s.z),1)
+    if(s.z<-.2)s.set(.5*(1-m[8])-s.x/(2*h*camera.aspect*s.z),.5*(1-m[9])-s.y/(2*h*s.z),1)
     else s.set(0,0,0)
     const now=performance.now()*.001
     uniforms.adaptation.value=!initialized||film?1:1.-Math.exp(-Math.min(.2,now-lastFrame)*2.41)

@@ -26,8 +26,8 @@ export function catalogue(db,guide){
     const {name,id,at,code}=info
     if(info.spot!=null)return {...spots[info.spot],...info}
     if(code==='X04'){
-      const p=[-41.73,1.67,162.34],t=[-18.9,5.72,151.22]
-      return {...info,p,t,street:[p,t],mark:[-19.09,12.8,149.35],mode:'walk',index:-1,fov:45}
+      const p=[-42.0454,1.67,158.7693],t=[-22.97668,1.67,147.78828]
+      return {...info,p,t,street:[p,t],mark:[-19.09,12.8,149.35],mode:'walk',index:-1,fov:48.5,rise:.258}
     }
     if(code==='P23'||code==='P32'){
       const at=code==='P23'
@@ -45,11 +45,11 @@ export function catalogue(db,guide){
     const [group,n]=id?.split('-')||[],box=db[group]?.[n]
     const street=info.door||box?.street
     const common={...info,street,index:-1}
-    if(i!==undefined)return {...spots[i],...common}
+    if(!info.door&&i!==undefined)return {...spots[i],...common}
     if(info.door||street&&/^[CSPXWEL]\d/.test(code)){
       const [p,t]=street
       const mark=[t[0],(box?.max[1]||t[1])+1,t[2]]
-      return {...common,mark,p,t,mode:'walk',fov:info.door?56:60}
+      return {...common,mark,p,t,mode:'walk',fov:info.fov||(info.door?56:60)}
     }
     const [x,y,z]=at?[at[0],2,at[1]]:box.max.map((v,j)=>(v+box.min[j])/2)
     const h=at?42:Math.max(31,...box.max.map((v,j)=>(v-box.min[j])*.68),box.max[1]*1.8)
@@ -97,15 +97,17 @@ export function controls(world,canvas,ui){
   let aim=pose(spots[0]),view=pose(spots[0]),saved=null
   let point=spots[0],moved=false
   const keys=new Set(),stick={x:0,y:0},touches=new Map(),stumps=new Map()
-  for(const t of world.landscape.trees){
+  for(const t of [...world.landscape.trees,...world.fittings.posts.map(([x,,z])=>[x,z])]){
     const k=grid(t[0],t[1])
     if(!stumps.has(k))stumps.set(k,[])
     stumps.get(k).push(t)
   }
-  let lastTap=0,pan=0,foot=0,sway=0
+  let lastTap=0,pan=0,foot=0,sway=0,tiltShift=0
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
   function ground(x,z){
+    if(world.spanish.walkable(x,z))return true
+    if(world.spanish.boundary(x,z))return false
     const counter=counterAccess(x,z)
     if(counter!==null)return counter
     if(!Number.isFinite(x+z)||plinthBlock(x,z)||nav.blocked(x,z)||serviceBlock(x,z)||boothBlock(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
@@ -118,7 +120,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&nav.elevation(u,v)<8
+    const clear=(u,v)=>ground(u,v)&&(nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -174,7 +176,7 @@ export function controls(world,canvas,ui){
   const landing=document.getElementById('landing')
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
-    return aim.mode==='roof'?nav.height(x,z):nav.ground(x,z)
+    return aim.mode==='roof'?nav.height(x,z):world.spanish.level(x,z,nav.ground)
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
@@ -184,14 +186,15 @@ export function controls(world,canvas,ui){
   function castGround(e){
     const origin=world.camera.position
     const ray=V(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,.4).unproject(world.camera).sub(origin).normalize()
-    if(ray.y>-.03)return null
+    if(ray.y>=(aim.mode==='walk'&&origin.x< -31&&origin.x> -64&&origin.z< -243&&origin.z> -308?.238:-.03))return null
     const ground=aim.mode==='roof'?aim.base.y-1.67:0
     const target=origin.clone().addScaledVector(ray,Math.min(52,(ground-origin.y)/ray.y))
     if(aim.mode==='walk'){
       // 斜面の手前側の交点を採る。丘の裏への飛び越しを防ぐ。
-      const test=(d)=>origin.y+d*ray.y-nav.ground(origin.x+d*ray.x,origin.z+d*ray.z)
+      const test=(d)=>origin.y+d*ray.y-floorAt(origin.x+d*ray.x,origin.z+d*ray.z)
       let q=0
       while(q<52&&test(q)>.0)q+=.48
+      if(q>=52&&ray.y>=-.03)return null
       if(q<52)for(let s=.24;s>.002;s*=.5){if(test(q-s)<0)q-=s}
       target.copy(origin).addScaledVector(ray,Math.min(q,52))
     }
@@ -269,6 +272,8 @@ export function controls(world,canvas,ui){
     stop();point=spot;moved=false
     travel=0;distance.textContent='0 m'
     aim=pose(spot)
+    tiltShift=spot.mode==='walk'&&spot.rise&&spot.p===spot.street?.[0]?2*spot.rise*Math.tan(rad(spot.fov*.5)):0
+    aim.pitch+=Math.atan(tiltShift)
     if(aim.mode==='walk'&&!ground(aim.base.x,aim.base.z)){
       const t=near(aim.base.x,aim.base.z)
       if(t)aim.base.set(t[0],1.68,t[1])
@@ -443,11 +448,14 @@ export function controls(world,canvas,ui){
       else step((dx*Math.cos(a)+dz*Math.sin(a))*speed,(dx*Math.sin(a)-dz*Math.cos(a))*speed)
     }
     assisted(dt)
-    if(aim.mode==='walk')aim.base.y=nav.ground(aim.base.x,aim.base.z)+1.67
+    if(aim.mode==='walk')aim.base.y=floorAt(aim.base.x,aim.base.z)+1.67
     const u=1-Math.exp(-24*dt)
     view.base.lerp(aim.base,u)
     for(const key of ['yaw','pitch','range','fov'])view[key]+=(aim[key]-view[key])*u
-    const [p,t]=camera(view)
+    // 建築写真のような上方シフト。歩き出しと視線操作では画面中央の方向を保って通常の投影に戻す。
+    if(moved||assist||!walking())tiltShift*=Math.exp(-5.82*dt)
+    if(tiltShift<.0001)tiltShift=0
+    const [p,t]=camera(tiltShift?{...view,pitch:view.pitch-Math.atan(tiltShift)}:view)
     let f=view.fov,ratio=innerWidth/innerHeight
     if(ratio<1.42){
       const scale=view.mode==='show'?1.11:view.mode==='food'?.96:1.28
@@ -465,7 +473,7 @@ export function controls(world,canvas,ui){
     sway+=((floating?1:0)-sway)*(1.-Math.exp(-12.*dt))
     if(walkingNow)foot+=stride*3.53
     let roll=0
-    world.post.lens.value=walking()?1:0
+    world.post.lens.value=walking()?1-clamp(tiltShift*16,0,1):0
     if(walking()){
       const lift=Math.sin(foot*2.)*.0224*sway
       const lateral=Math.sin(foot)*.0267*sway
@@ -476,6 +484,7 @@ export function controls(world,canvas,ui){
       f+=.48*sway
     }else sway=0
     world.aim(p.toArray(),t.toArray(),f,roll)
+    if(tiltShift)world.camera.setViewOffset(innerWidth,innerHeight,0,-innerHeight*.5*tiltShift/Math.tan(rad(f*.5)),innerWidth,innerHeight)
     drawTarget()
     if(aim.mode==='food')world.post.focus.set(aim.range,Math.min(17,innerHeight*.016))
     else world.post.focus.set(0,0)

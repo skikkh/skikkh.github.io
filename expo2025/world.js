@@ -1,3 +1,5 @@
+import {kuroshio} from './kuroshio.js'
+import {seasons} from './seasons.js'
 import {parvis} from './statues.js'
 import {france,gateSigns} from './france.js'
 import {registration} from './registration.js'
@@ -58,10 +60,12 @@ export async function createWorld(canvas,progress,film=false){
   canyon(scene,light)
   const refund=await registration(scene,light)
   const craft=await joinery(scene,light)
+  const korean=await seasons(scene,light,craft.letters)
+  const spanish=await kuroshio(scene,light)
   const shore=await terrace(scene,light,craft.letters)
   const stair=await france(renderer,scene,light,mobile,film)
-  const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film)
-  const fittings=await illumination(scene,light,mobile)
+  const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film,terrainMap.ground)
+  const fittings=await illumination(scene,light,mobile,terrainMap.ground)
   const meshFence=ring.find(m=>m.userData.group===200)
   const table=snack(scene,light)
   const jets=plaza(scene,light,mobile)
@@ -97,7 +101,7 @@ export async function createWorld(canvas,progress,film=false){
             if(g.key==='47')stair.split(meshes)
             if(g.key==='52')austria.split(meshes)
             if(g.key==='60'){refund.split(meshes);pavilion.split(meshes);refund.group.visible=true}
-            if(g.key==='4'){craft.split(meshes);craft.active=true}
+            if(g.key==='4'){korean.split(meshes);craft.split(meshes);craft.active=true}
           }catch(e){freeMeshes(meshes);throw e}
           g.hi=meshes
           g.lo.forEach(m=>m.visible=false)
@@ -128,6 +132,8 @@ export async function createWorld(canvas,progress,film=false){
     shows.stage.visible=false; jets.visible=false; dust.visible=false
     fittings.group.visible=false
     meshFence.visible=false
+    spanish.update(groups.some(g=>g.key==='31'&&g.hi))
+    korean.update(seconds,groups.some(g=>g.key==='4'&&g.hi))
     light.update(camera.position,seconds)
     meshFence.visible=true
     fittings.group.visible=true
@@ -146,10 +152,11 @@ export async function createWorld(canvas,progress,film=false){
     camera.lookAt(...t)
     camera.rotateZ(roll)
     camera.updateMatrixWorld()
+    if(camera.view?.enabled)camera.clearViewOffset()
     camera.fov=fov
     camera.near=camera.position.y>80?1.2:camera.position.y<1.3?.013:.1
     camera.updateProjectionMatrix()
   }
   progress(100)
-  return {shows,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {shows,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

@@ -30,11 +30,12 @@ export function scoreLights({frames,led}){
     const tint=signal(h*6,.13+.776*Math.min(1,s/6.45),intensity)
     return [frames[i]*.04,tint]
   }))
-  // 1 正面大、2 左上、3 左側面、4 裏側、5 右下、6 左下。
+  // 1 正面大、2 左隅（鏡）、3 左上、4 右隅（鏡）、5 右下、6 左下。
   const index=[0,1,1,3,3,2]
   return function apply(vectors,state){
     const {second,scene}=state
     for(let id=0;id<6;id++){
+      if(id===1||id===3){vectors[id].set(0,0,0,0);continue}
       let value
       if(scene===2){
         const track=tracks[index[id]]

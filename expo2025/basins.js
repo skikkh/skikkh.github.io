@@ -262,10 +262,10 @@ export async function basins(scene,light,shared){
  layer.add(glow)
  curb.add();stands.add()
  water.visible=false;layer.visible=false
- return {water,layer,update(p){
+ return {water,layer,update(p,frustum){
    let on=false
    for(const {mesh,bounds} of zones){
-    mesh.visible=bounds.distanceToPoint(p)<136
+    mesh.visible=bounds.distanceToPoint(p)<136&&frustum.intersectsSphere(bounds)
     on||=mesh.visible
    }
    layer.visible=on

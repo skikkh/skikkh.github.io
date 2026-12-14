@@ -17,6 +17,7 @@ export const receiveLight=`
   building=venue;
 #endif
 `
+import {kuroSurface} from './ceramic.js'
 export const lighting=`
 const float tau=6.283185307;
 const vec3 amber=vec3(1.,.704,.389);
@@ -173,6 +174,7 @@ vec3 timberLight(vec3 p,vec3 n,vec3 view,vec3 base,float r,int object){
 #ifdef FACADES
 flat in vec4 lampsA,lampsB,house,axis;
 flat in float building;
+`+kuroSurface+`
 vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
  int id=int(building+.5);
  float ht=max(2.,house.z);
@@ -302,14 +304,16 @@ vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
    c+=ivory*pow(pale,4.)*.43*curtains+incandescent*peak((h-.93)*27.)*.29*curtains;
  }else if(id==51){
    c=paper*incandescent*(.063+.279*lit)*wall;
- }else if(id==4||id==72){
+ }else if(id==4){
+   float gauze=peak((y-11.49)*.394);
+   c=base*vec3(.94,.898,.817)*(.076+.194*h+.468*gauze)*(.74+.26*vertical);
+   c+=base*incandescent*(.433*peak((y-1.23)*.748)+.09*opening*floor);
+ }else if(id==72){
    float led=step(1.96,y)*smoothstep(.06,.31,chroma+.19*dark)*wall;
-   if(id==4)led=max(led,smoothstep(.52,.91,north)*.88*wall);
    vec3 video=mix(lampsA.rgb,lampsB.rgb,.083+.411*smoothstep(.19,1.,sin(.13*u+.31*y-time*.86)));
    float pixels=.74+.26*filament(y,69.,1.);
    vec3 panel=mix(video,base*1.127,smoothstep(.18,.35,chroma))*(.83+.31*reflectance)*pixels;
    c=mix(incandescent*paper*(.08+.482*lit)*wall,panel,led);
-   if(id==4)c+=vec3(.17,.38,.91)*filament(y-.17*sin(u*.131+time),.71,15.)*led;
  }else if(id==32){
    float wallPart=smoothstep(.116,.38,base.r-base.g+.081);
    float globe=max(wallPart,smoothstep(.35,.74,base.r)*smoothstep(.39,.55,h))*smoothstep(.08,.25,h);
@@ -340,11 +344,7 @@ vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
    c=paper*ivory*(.179+.771*lit+.21*ceiling)*wall;
    c+=flag*wall*peak(v*.07)*(.226+.157*lit)*fascia;
  }else if(id==12){
-   vec3 horizon=vec3(1.,.28,.123);
-   float disk=length(vec2(u*.09,(y-7.44)*.14));
-   c*=.38;
-   c+=horizon*(.195+.65*(1.-smoothstep(.48,.61,disk)))*wall;
-   c+=ivory*.28*filament(y,3.9,24.)*wall;
+   c=tideLight(p,n,raw,view);
  }else if(id==102){
    float sunshade=filament(angle*33.,1.,3.);
    c=raw*amber*(.241+.675*rise+.387*floor+.318*sunshade)*wall;
@@ -382,6 +382,15 @@ vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
    float rim=peak((v-5.)*.23)*(.43+.24*peak((u+4.)*.2));
    c=base*mix(vec3(.213,.194,.182),vec3(.413,.288,.188),rim);
    c+=primary*.089*paper*floor;
+ }
+ if(id==11||id==13||id==15){
+   vec3 k=tidePosition(p);
+   if(k.z> -3.1&&k.z<52.&&abs(k.x)<27.8){
+     float side=smoothstep(41.,52.,k.z)+1.-smoothstep(-3.1,4.,k.z);
+     vec3 caustic=vec3(.572,.089,.021)*paper*peak((k.z-13.)*.092)*(.43+.29*rise);
+     caustic+=vec3(.669,.377,.142)*paper*.25*peak((p.y-1.)*.391);
+     c=mix(.154*c+caustic,c,sat(side));
+   }
  }
  if(id==39)c*=vec3(.862,.804,.679);
  float e=max(c.r,max(c.g,c.b));

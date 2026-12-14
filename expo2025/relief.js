@@ -1,8 +1,9 @@
+import {heights} from './patches.js'
 import * as T from './lib/three.module.min.js'
 
 // 10cmの地表区分と40cmの高さを共用し、足元、木の根元、空撮用の地形を一致させる。
 export async function relief(unpack){
- const [plan,raw]=await Promise.all([fetch('model/woods.json').then(r=>r.json()),unpack('woods')])
+ const [plan,raw,patches]=await Promise.all([fetch('model/woods.json').then(r=>r.json()),unpack('woods'),heights(unpack)])
  const {origin:[x0,z0],span:[w,d],shape:[ny,nx],scale,heightStep:step}=plan
  const cells=nx*ny
  const values=new Uint16Array(raw,0,cells),landscape=new Uint8Array(raw,cells*2)
@@ -11,7 +12,7 @@ export async function relief(unpack){
  const inside=(x,z)=>x>=x0&&x<x0+w&&z>=z0&&z<z0+d
  const at=(x,z)=>4*(Math.round((x-x0)*scale)+width*Math.round((z-z0)*scale))
  function ground(x,z){
-   if(!inside(x,z))return 0
+   if(!inside(x,z))return patches.ground(x,z)
    const u=(x-x0)/step,v=(z-z0)/step
    const i=Math.min(nx-2,Math.floor(u)),j=Math.min(ny-2,Math.floor(v))
    const s=u-i,t=v-j,k=i+nx*j
@@ -23,6 +24,7 @@ export async function relief(unpack){
  const planted=(x,z)=>inside(x,z)?landscape[at(x,z)]/255:0
  const path=(x,z)=>inside(x,z)&&landscape[at(x,z)+1]>111
  function surface(scene,light,shape){
+   patches.add(scene,light,shape)
    shape.holes.push(new T.Path([[x0,z0],[x0+w,z0],[x0+w,z0+d],[x0,z0+d]].map(([x,z])=>new T.Vector2(x,-z))))
    const channel=new T.DataTexture(landscape,width,height)
    channel.minFilter=T.LinearMipmapLinearFilter;channel.magFilter=T.LinearFilter

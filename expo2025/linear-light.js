@@ -1,74 +1,115 @@
-import {Vector3,Vector4} from './lib/three.module.min.js'
+import {DataTexture,RGBAFormat,FloatType,Vector3} from './lib/three.module.min.js'
 
-// 棚下・窓枠・庇・階段で使う有限の線光源。地面の照度と、磨いた金物に返るハイライトを同じ灯具から求める。
+// 各灯具の放射範囲が交わる 6 m 四方の区画に登録する。
+// 移動で光が脱落しないようカメラの位置やフレーム番号は表の構築に使わない。
+// 320×240 区画。先頭に索引、次に参照番号、最後に始点・線分・強度・照射方向を置く。
+const cols=320,rows=240,start=cols*rows,pitch=6,wide=1024
 export function areaRig(mobile){
- const count=mobile?9:16,all=[]
- const arr=()=>({value:Array.from({length:16},()=>new Vector4())})
- const uniforms={barCount:{value:0},barStart:arr(),barSpan:arr(),barFlux:arr(),barCenter:{value:new Vector4()}}
- const previous=new Vector3(999,0,0)
- let dirty=true
- function line(a,b,c,range=5,soft=.28,down=0){
-   const va=new Vector3().fromArray(a),vb=new Vector3().fromArray(b)
-   const center=va.clone().lerp(vb,.5),delta=vb.clone().sub(va)
-   all.push({center,delta,va,range,soft,c,down,radius:.5*delta.length()+range})
-   dirty=true
- }
- function update(p){
-   if(!dirty&&previous.distanceToSquared(p)<.45)return
-   previous.copy(p);dirty=false
-   const closest=[]
-   for(const f of all){
-     const score=p.distanceTo(f.center)-f.radius
-     if(score<41)closest.push({f,score})
-   }
-   closest.sort((a,b)=>a.score-b.score)
-   const n=Math.min(count,closest.length)
-   uniforms.barCount.value=n
-   if(!n)return
-   const center=new Vector3()
-   for(let j=0;j<n;j++)center.add(closest[j].f.center)
-   center.multiplyScalar(1/n)
-   let r=0
-   for(let j=0;j<n;j++){
-     const {f,score}=closest[j],{va,delta,range,c,soft,down}=f
-     const w=Math.min(1,(41-score)*.107)
-     uniforms.barStart.value[j].set(va.x,va.y,va.z,1/(range*range))
-     uniforms.barSpan.value[j].set(delta.x,delta.y,delta.z,soft*soft)
-     uniforms.barFlux.value[j].set(c[0]*w,c[1]*w,c[2]*w,down)
-     r=Math.max(r,center.distanceTo(f.center)+f.radius)
-   }
-   uniforms.barCenter.value.set(center.x,center.y,center.z,r*r)
- }
- return {uniforms,line,update,all}
+  const all=[],stats={}
+  const lightList={value:null}
+  const uniforms={lightList,barCount:{value:0}}
+  let dirty=true
+  // axis は光の進む方向。台座や外壁に光が突き抜けないよう、任意に半空間を指定する。
+  function line(a,b,c,range=5,soft=.28,down=0,axis=null){
+    const va=new Vector3().fromArray(a),vb=new Vector3().fromArray(b)
+    const center=va.clone().lerp(vb,.5),delta=vb.clone().sub(va)
+    const forward=axis?new Vector3().fromArray(axis).normalize():null
+    all.push({center,delta,va,range,soft,c,down,forward,radius:.5*delta.length()+range})
+    dirty=true
+  }
+  function update(){
+    if(!dirty)return
+    dirty=false
+    let links=0,max=0
+    const cells=new Map()
+    for(const [i,{va,delta,range}] of all.entries()){
+      const lenSq=delta.x**2+delta.z**2
+      const x0=va.x+960,z0=va.z+960,x1=x0+delta.x,z1=z0+delta.z
+      const lo=(a,b)=>Math.max(0,Math.floor((Math.min(a,b)-range)/pitch))
+      const hi=(a,b,n)=>Math.min(n-1,Math.floor((Math.max(a,b)+range)/pitch))
+      for(let z=lo(z0,z1);z<=hi(z0,z1,rows);z++){
+        for(let x=lo(x0,x1);x<=hi(x0,x1,cols);x++){
+          const dx=(x+.5)*pitch-x0,dz=(z+.5)*pitch-z0
+          const f=lenSq?Math.max(0,Math.min(1,(dx*delta.x+dz*delta.z)/lenSq)):0
+          if(Math.hypot(dx-f*delta.x,dz-f*delta.z)>range+pitch*.70711)continue
+          const k=x+z*cols
+          if(!cells.has(k))cells.set(k,[])
+          max=Math.max(max,cells.get(k).push(i))
+          links++
+        }
+      }
+    }
+    const base=start+Math.ceil(links/4)
+    const h=Math.ceil((base+4*all.length)/wide),data=new Float32Array(wide*h*4)
+    let offset=start*4
+    for(const [cell,indices] of cells){
+      data[cell*4]=offset
+      data[cell*4+1]=indices.length
+      for(const j of indices)data[offset++]=base+4*j
+    }
+    for(const [i,{va,delta,range,c,soft,down,forward}] of all.entries()){
+      const n=(base+4*i)*4
+      data.set([va.x,va.y,va.z,1/(range*range),delta.x,delta.y,delta.z,soft*soft,
+                c[0],c[1],c[2],down,forward?.x||0,forward?.y||0,forward?.z||0,forward?1:0],n)
+    }
+    const tex=new DataTexture(data,wide,h,RGBAFormat,FloatType)
+    tex.needsUpdate=true
+    lightList.value?.dispose()
+    lightList.value=tex
+    uniforms.barCount.value=all.length
+    Object.assign(stats,{count:all.length,max,links,bytes:data.byteLength})
+  }
+  return {uniforms,line,update,all,stats}
 }
+
 export const localLight=`
 uniform int barCount;
-uniform vec4 barStart[16],barSpan[16],barFlux[16],barCenter;
+uniform highp sampler2D lightList;
+vec4 barFetch(int i){return texelFetch(lightList,ivec2(i&1023,i>>10),0);}
 vec3 nearFixtures(vec3 p,vec3 n,vec3 v,vec3 albedo,float smoothness){
-  vec3 d0=p-barCenter.xyz;
-  if(barCount==0||dot(d0,d0)>barCenter.w)return vec3(0.);
+  ivec2 cell=ivec2(floor((p.xz+960.)/6.));
+  if(any(lessThan(cell,ivec2(0)))||cell.x>=320||cell.y>=240)return vec3(0.);
+  ivec2 entry=ivec2(barFetch(cell.x+320*cell.y).xy);
+  if(entry.y<1)return vec3(0.);
   vec3 sum=vec3(0.);
-  for(int i=0;i<16;i++){
-    if(i>=barCount)break;
-    vec3 d=barStart[i].xyz-p;
-    vec3 line=barSpan[i].xyz;
+  vec3 r=reflect(-v,n);
+  // 直近の点で拡散光、反射方向に最も近い位置で、面粗度に応じた反射光を計算。
+  for(int i=0;i<entry.y;i++){
+    int at=entry.x+i;
+    int k=int(barFetch(at>>2)[at&3]);
+    vec4 start=barFetch(k),span=barFetch(k+1);
+    vec3 d=start.xyz-p,line=span.xyz;
     float ll=max(.00001,dot(line,line));
     float along=-dot(d,line)/ll;
     vec3 l=d+line*sat(along);
-    float r2=dot(l,l)+barSpan[i].w;
-    float cutoff=1.-r2*barStart[i].w;
-    if(cutoff<=.0)continue;
-    float ndl=dot(n,l)*inversesqrt(r2);
-    vec3 end=d+line;
-    float fraction=2./(sqrt(dot(d,d)+barSpan[i].w)+sqrt(dot(end,end)+barSpan[i].w));
-    float solidAngle=fraction*inversesqrt(r2);
-    float facing=mix(1.,smoothstep(-.37,.64,l.y*inversesqrt(r2)),barFlux[i].w);
+    float r2=dot(l,l)+span.w;
+    float cutoff=1.-r2*start.w;
+    if(cutoff<=0.)continue;
+    vec4 flux=barFetch(k+2),axis=barFetch(k+3);
+    float fall=inversesqrt(max(.0001,r2));
+    float beam=mix(1.,smoothstep(-.37,.64,l.y*fall),flux.w);
+    if(axis.w>.5)beam*=smoothstep(-.065,.22,-dot(axis.xyz,l)*fall);
+    if(beam<.00001)continue;
+    vec3 finish=d+line;
+    float fraction=2./(sqrt(dot(d,d)+span.w)+sqrt(dot(finish,finish)+span.w));
+    float integrated=fraction*fall;
+    float ndl=dot(n,l)*fall;
     float diffuse=clamp(.081+.919*ndl,.023,1.);
-    vec3 h=normalize(v+normalize(l+vec3(.00001)));
-    float spec=pow(sat(dot(n,h)),mix(9.,64.,smoothness));
-    vec3 f=albedo*diffuse+spec*(.032+.251*smoothness);
-    sum+=f*barFlux[i].rgb*(solidAngle*facing*cutoff*cutoff);
+    vec3 perp=line-r*dot(r,line);
+    vec3 specRay=d+line*sat(-dot(perp,d)/max(.00001,dot(perp,perp)));
+    vec3 lightDir=normalize(specRay+vec3(.00001));
+    vec3 h=normalize(v+lightDir+vec3(.00001));
+    float nv=sat(dot(n,v)),nl=sat(dot(n,lightDir));
+    float graze=pow(1.-sat(dot(v,h)),5.);
+    float rough=mix(.446,.117,smoothness);
+    float alpha2=min(.64,rough*rough+.113*span.w*fall*fall);
+    float nh=sat(dot(n,h));
+    float den=nh*nh*(alpha2-1.)+1.;
+    float spec=(.036+.81*graze)*alpha2/(12.56637*den*den+.00001);
+    spec*=nl/(max(.07,nv*nl)+.49*rough*(nv+nl)+.026);
+    vec3 f=albedo*diffuse+min(1.78,spec*(.39+.86*smoothness));
+    sum+=f*flux.rgb*(integrated*beam*cutoff*cutoff);
   }
-  return min(sum,albedo*1.5+vec3(.145));
+  return min(sum,albedo*1.86+vec3(.334));
 }
 `

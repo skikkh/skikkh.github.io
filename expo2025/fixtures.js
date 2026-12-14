@@ -132,7 +132,7 @@ export function channel(scene,letters,light){
     return m
   }
 }
-export async function illumination(scene,light,mobile){
+export async function illumination(scene,light,mobile,ground){
   const [data,letters]=await Promise.all(['fixtures','letters'].map(f=>fetch('model/'+f+'.json').then(r=>r.json())))
   const group=new T.Group(),metal=new T.Group()
   group.name='照明と入口';metal.name='天井灯・手すり灯の器具'
@@ -170,6 +170,7 @@ export async function illumination(scene,light,mobile){
       mount(x+.054*dx,y+.016,z+.054*dz,.16,.052,.129,shade,-u)
       lamp.bar(a,b,.115,shade)
       disc.bar(b,l,.091,0xffecbc)
+      light.rig.line([l.x,l.y-.024,l.z],[l.x+dx*.043,l.y-.026,l.z+dz*.043],[.638,.349,.164],3.47,.294,.812,[dx,-1.88,dz])
       push(l.x+.014*dx,l.y-.018,l.z+.014*dz,.853,[1.46,.926,.512])
     }
   }
@@ -184,25 +185,75 @@ export async function illumination(scene,light,mobile){
     }
   }
   for(const s of sections){s.mount.add();s.lamp.add();s.disc.add()}
-  for(const [x,y,z,type] of data.path){
-    if(x>130&&x<151&&z>104&&z<126)continue // 譜面前の広場は実景と照合
-    const low=type===1||type===2
-    const w=low?.092:.132
-    torch(x,y*.5-.04,z,w,y-.07,w,shade)
-    torch(x,.105,z,w*1.76,.21,w*1.76,bronze)
-    torch(x,.038,z,w*2.7,.069,w*2.7,steel)
+  // 柱心・全高・高所断面の主軸は点群から。器具の奥行、点検蓋、取付金具は写真からの推定。
+  for(const [x,h,z,type,a=0] of data.path){
+    const foot=ground(x,z),top=foot+h,low=type===1||type===2
+    const d=low?.092:type===4?.209:type===6?.143:.177
+    const cap=low?.07:.11
+    const dx=Math.cos(a),dz=Math.sin(a),dark=0x232628
+    torch(x,foot+(h-cap)*.5,z,d,h-cap,d,shade)
+    torch(x,foot+.102,z,d*1.34,.201,d*1.34,dark)
+    torch(x,foot+.031,z,d*1.94,.061,d*1.94,shade)
     if(low){
-      torch(x,y+.067,z,.173,.061,.173,shade)
-      prism(x,y-.009,z,.157,.096,.157,0xffdc91)
-      push(x,y,z,.733,[1.47,.824,.263])
+      torch(x,top+.067,z,.173,.061,.173,shade)
+      prism(x,top-.009,z,.157,.096,.157,0xffdc91)
+      push(x,top,z,.733,[1.47,.824,.263])
+      light.rig.line([x,top-.023,z],[x,top+.029,z],[.434,.244,.111],2.96,.291,.34)
+      continue
+    }
+    for(let t=0;t<4;t++){
+      const b=a+Math.PI*(.25+t*.5)
+      torch(x+.815*d*Math.cos(b),foot+.076,z+.815*d*Math.sin(b),.029,.033,.029,steel)
+    }
+    strut(x-.479*d*dx,foot+.635,z-.479*d*dz,.018,.42,d*.56,dark,-a)
+    strut(x-.513*d*dx,foot+.635,z-.513*d*dz,.011,.396,d*.492,shade,-a)
+    for(const v of [.464,.806])strut(x-.559*d*dx,foot+v,z-.559*d*dz,.008,.009,.009,steel,-a)
+    torch(x,top-.111,z,d*1.09,.093,d*1.09,dark)
+    if(type===9){
+      // 設備柱には発光部を設けない。
+      torch(x,top-.045,z,d,.089,d,steel)
+      for(let i=0;i<3;i++){
+        const k=a+i*tau/3,c=Math.cos(k),s=Math.sin(k),y=top-.385
+        strut(x+c*.145,y,z+s*.145,.152,.073,.06,shade,-k)
+        strut(x+c*.227,y,z+s*.227,.167,.314,.183,0xaaaeb0,-k,0,-.18)
+        strut(x+c*.311,y-.018,z+s*.311,.009,.274,.154,0x5e6264,-k,0,-.18)
+      }
+      continue
+    }
+    const watt=h*h*.637,span=h*2.103
+    const shine=(u,y,v,power,ax,az,len,scale)=>{
+      light.rig.line([u-ax*len,y,v-az*len],[u+ax*len,y,v+az*len],
+          [power,.791*power,.551*power],span,.833,.978,[.192*ax,-1,.192*az])
+      push(u,y-.025,v,scale,[1.824,1.498,1.12])
+    }
+    if(type===8){
+      torch(x,top-.047,z,d,.091,d,dark)
+      torch(x,foot+h*.604,z,d+.008,.048,d+.008,0xb03829)
+      for(let i=0;i<4;i++){
+        const k=a+i*2.39996,c=Math.cos(k),s=Math.sin(k),y=top-.343-i*.367
+        const pivot=V(x+c*.19,y,z+s*.19),end=V(x+c*.358,y-.17,z+s*.358)
+        strut(x+c*.13,y,z+s*.13,.116,.046,.064,shade,-k)
+        torch.bar(pivot.clone().lerp(end,-.244),end,.159,dark)
+        prism.bar(end,end.clone().lerp(pivot,-.075),.134,0xfff9f0)
+        shine(end.x,y-.181,end.z,watt*.243,c*2.8,s*2.8,.017,.865)
+      }
+    }else if(type===7&&x>280&&x<500){
+      torch(x,top-.134,z,.321,.112,.321,dark)
+      torch(x,top-.054,z,.936,.098,.936,shade)
+      prism(x,top-.115,z,.877,.021,.877,0xfff9f0)
+      shine(x,top-.127,z,watt,dx,dz,.317,1.52)
     }else{
-      const a=Math.atan2(z,x)+Math.PI/2
-      strut(x,y+.104,z,.39,.211,.321,shade,-a)
-      for(const j of [-1,1]){
-        const u=x+j*.374*Math.cos(a),v=z+j*.374*Math.sin(a)
-        strut(u,y+.14,v,.538,.103,.345,shade,-a,0,.12*j)
-        slab(u,y+.074,v,.449,.034,.274,0xfffbe9,-a,0,.12*j)
-        push(u,y-.011,v,1.8,[1.873,1.72,1.522])
+      const both=type===7
+      const arm=type===5?1.237:type===6?.591:both?.499:.585
+      const width=type===6?.277:both?.364:.316,len=both?.412:.499
+      strut(x,top-.097,z,d+.021,.159,d+.014,dark,-a)
+      for(const sign of both?[-1,1]:[1]){
+        const q=arm-len*.5,c=dx*sign,s=dz*sign,u=x+c*q,v=z+s*q
+        strut(x+c*q*.5,top-.062,z+s*q*.5,q,.112,d*.795,shade,-a)
+        strut(u,top-.053,v,len,.105,width,shade,-a)
+        strut(u,top-.108,v,len*.96,.017,width*.944,dark,-a)
+        slab(u,top-.119,v,len*.832,.014,width*.789,0xfff7e8,-a)
+        shine(u,top-.133,v,watt*(both?.5:1),c,s,len*.401,both?1.11:1.39)
       }
     }
   }

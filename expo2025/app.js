@@ -68,17 +68,21 @@ const mirrorViews={
   membrane:[[-24.108,1.67,149.304],[-22.038,1.17,145.123],36,26.47,14],
   corner:[[-21.708,1.67,152.24],[-23.677,4.18,147.206],56,83.37,14],
   horn:[[-34.28,1.67,157.66],[-19.09,9.31,149.35],31,7.6,20],
-  front:[[-41.73,1.67,162.34],[-18.9,5.72,151.22],45,6.8,20]
+  front:[[-42.0454,1.67,158.7693],[-22.97668,1.67,147.78828],48.5,6.8,20,.258],
+  court:[[-36.68324,1.67,157.26403],[-16.72958,1.67,147.98769],76,30.87,14,.191],
+  facade:[[-27.71283,1.67,168.10851],[-20.1008,1.67,147.46255],64.4,33.4,14,.204],
+  tension:[[-43.047,1.67,136.8324],[-30.306,1.67,141.8603],45,6.8,17.75,.362],
+  arcade:[[-24.209,1.67,151.825],[-17.61,2.75,153.77],68,25.16,20]
 }
 async function lookAtMirror(key){
   if(!Object.hasOwn(mirrorViews,key)||!world)return
-  const [p,t,fov,at,hour]=mirrorViews[key]
+  const [p,t,fov,at,hour,rise=0]=mirrorViews[key]
   const venue=chart.all.find(s=>s.code==='X04')
   if(!venue)return
   if(show.active)$('#back').click()
   if(music.visible)$('#closeAudio').click()
   mainClock=at
-  go({...venue,p,t,fov})
+  go({...venue,p,t,street:[p,t],fov,rise})
   await clock.change(hour,clock.wet,false)
 }
 function next(d){

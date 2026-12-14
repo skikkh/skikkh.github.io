@@ -2,7 +2,7 @@ import * as T from './lib/three.module.min.js'
 
 // 映像で大きな膨らみを確認した箇所をパネルの縁からの比率で配置。
 // 座標はパビリオンの直交軸での推定値。値は静止中の膜からの距離（m）。
-const positions=[[-3.04,1.09,7.16],[-4.24,1.18,-.034],[-.16,3.54,7.96],[-.72,5.02,7.96]]
+const positions=[[-3.04,1.09,7.16],[-2.055,1.16,1.96],[-.16,3.54,7.96],[-.72,5.02,7.96]]
 export const emitters=positions.map(([u,y,v])=>[-16.434-.367*u-.93*v,y,150.559+.93*u-.367*v])
 // 先頭は立ち上がり。次に面番号、押し出し量、戻りまでの秒数。
 // 待機列の録画の連打と、側面の録画で観察したねじれ。異なる撮影は別の区間に分ける。
@@ -50,8 +50,10 @@ export function deflect(state,uniform){
   })
 }
 // フレーム上の頂点は固定。膜の変位の微分から反射用の法線を作る。
+// 竣工写真の左側面。四つの引き込み位置は枠から計測し、深さと位相差は推定。
 export const sheetVertex=`
 varying vec3 P,rest,axisN;
+varying float faceNumber;
 attribute float panel;
 uniform vec4 flexion[4];
 uniform float time,pulse;
@@ -68,15 +70,36 @@ float surface(vec2 st,float radius,vec4 drive){
 }
 float heightAt(vec2 uv){
   if(panel<.5)return surface(uv-vec2(7.16,1.09),.985,flexion[0]);
-  if(panel<1.5)return surface(uv-vec2(-4.24,1.18),1.064,flexion[1]);
+  if(panel<1.5)return surface(uv-vec2(-2.055,1.16),.941,flexion[1]);
+  if(panel>2.5){
+    vec2 mid=uv-vec2(-3.015,6.30);
+    vec2 edge=vec2(2.012,1.969)-abs(mid);
+    float clampEdge=smoothstep(.0,.72,min(edge.x,edge.y));
+    float z=0.;
+    for(int k=0;k<4;k++){
+      float index=float(k);
+      vec2 st=vec2(-1.179+2.358*mod(index,2.),-.806+1.612*step(2.,index));
+      float phase=time*.273+index*1.642;
+      float force=smoothstep(.13,.91,.57+.31*sin(phase)+.34*sin(time*.401-index*.573));
+      vec2 local=mid-st;
+      float d=length(local);
+      float rim=sqrt(d*d+.007);
+      float depth=(.008+.238*force)*(.8+.157*pulse);
+      float stress=exp(-1.34*rim);
+      float ring=sin(7.*atan(local.y+.0001,local.x+.0001)+sin(phase)+d*7.7);
+      z+=stress*(-depth+force*ring*.0034*smoothstep(.045,.276,d));
+    }
+    return z*clampEdge;
+  }
   return surface(uv-vec2(-.16,3.54),1.105,flexion[2])+
     surface(uv-vec2(-.72,5.02),1.115,flexion[3]);
 }
 void main(){
   vec3 u=normalize(vec3(-.367,0.,.93)),v=normalize(vec3(-.93,0.,-.367));
-  vec3 outward=panel<.5?u:(panel<1.5?v:-v);
+  vec3 outward=panel<.5?u:(panel<1.5||panel>2.5?v:-v);
   vec3 across=panel<.5?v:u;
   rest=position;
+  faceNumber=panel;
   vec2 st=vec2(dot(position-vec3(-16.434,0.,150.559),across),position.y);
   const float h=.008;
   float dx=heightAt(st+vec2(h,0.))-heightAt(st-vec2(h,0.));
@@ -93,7 +116,7 @@ export function adaptiveSkin(group,mobile,material){
     const a=new T.Vector3().fromBufferAttribute(position,index[offset])
     const b=new T.Vector3().fromBufferAttribute(position,index[offset+1]).sub(a)
     const c=new T.Vector3().fromBufferAttribute(position,index[offset+2]).sub(a)
-    const n=(mobile?17:29)*(k===1?3:2)
+    const n=k===3?(mobile?65:132):(mobile?24:44)*(k===1?3:2)
     for(let row=0;row<=n;row++){
       const width=n-row
       for(let col=0;col<=width;col++){
