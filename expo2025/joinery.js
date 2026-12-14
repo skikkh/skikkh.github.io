@@ -5,13 +5,13 @@ import {batch} from './scenery.js'
 import {channel} from './fixtures.js'
 const V=(...p)=>new T.Vector3(...p)
 const pi=Math.PI,white=0xf3efe6,silver=0xaab1b6,iron=0x3c4149
-export function wallKit(parent,light,origin,n,name){
+export function wallKit(parent,light,origin,n,name,material=5){
   const group=new T.Group()
   group.name=name
   group.position.fromArray(origin)
   group.rotation.y=Math.atan2(n[0],n[1])
   parent.add(group)
-  const body=light.material(5,null,[1,1,1])
+  const body=light.material(material,null,[1,1,1])
   const box=batch(group,body),pipe=batch(group,body,new T.CylinderGeometry(.5,.5,1,48))
   const bolt=batch(group,body,new T.CylinderGeometry(.5,.5,1,6))
   function panel(x,y,front,w,h,d,c,a=0){
@@ -160,5 +160,5 @@ export async function joinery(scene,light){
       geo.setIndex(keep)
     }
   }
-  return {split,set active(on){g.visible=on}}
+  return {split,letters,set active(on){g.visible=on}}
 }

@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 export function handset(){
   const body=document.body, tray=$('morePanel'), events=$('eventsMenu')
   const match=matchMedia('(max-width:760px), (max-height:545px) and (max-width:1024px)')
-  const tools=[['spot','placeTools'],['onFoot','moveTools'],['distance','moveTools'],['navigator','viewTools'],...['dream','movie','help','fullscreen'].map(n=>[n,'settingTools'])]
+  const tools=[['spot','placeTools'],['onFoot','moveTools'],['distance','moveTools'],['lensTools','viewTools'],...['dream','movie','help','fullscreen'].map(n=>[n,'settingTools'])]
   const keep=tools.map(([name,id])=>{
     const el=$(name),mark=document.createComment(name)
     el.before(mark)
@@ -77,7 +77,7 @@ export function handset(){
   events.addEventListener('click',e=>{if(e.target.closest('button'))display('')})
   tray.addEventListener('click',e=>{
     const b=e.target.closest('button')
-    if(b&&!['prev','next','haze','labels','pace','closer','farther'].includes(b.id))display('')
+    if(b&&!['prev','next','haze','labels','pace','closer','farther','mapSpan'].includes(b.id))display('')
   })
   document.addEventListener('keydown',e=>{
     if(e.code==='KeyH'&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea,select')&&

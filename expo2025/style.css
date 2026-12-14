@@ -709,9 +709,19 @@ body:not(:is([data-mode=walk],[data-mode=roof])) #moveTools{display:none}
 #morePanel #onFoot svg{width:14px}
 #morePanel #onFoot #pace{min-width:35px}
 #morePanel #distance{font-size:10px;position:static;display:block;padding:0 1px;background:none}
-.handheld #morePanel #navigator{position:static;display:flex;flex-direction:row-reverse;justify-content:flex-end;gap:10px;width:100%;align-items:center}
-#morePanel #radar{display:block;width:62px;height:62px;flex:none}
-#morePanel #radar span{font-size:8px;top:0}
+#scaleBar{
+ position:absolute;bottom:13%;left:50%;transform:translateX(-50%);
+ text-align:center;font:600 10px/1.25 system-ui;letter-spacing:0;white-space:nowrap;
+ text-shadow:0 1px 2px #001c2b,0 0 4px #001c2b;pointer-events:none
+}
+#scaleBar::after{content:"";display:block;height:3px;border:solid currentColor;border-width:0 1.4px 1.4px;filter:drop-shadow(0 1px 1px #012836)}
+.handheld #navigator{bottom:calc(var(--bottom) + 61px);right:var(--edge)}
+.handheld #radar{display:flex;width:76px;height:76px;align-items:center;padding:3px}
+.handheld #radar span{font-size:9px;line-height:1;top:6px}
+.handheld #radar #scaleBar{font-size:9px;bottom:10%}
+#viewTools{justify-content:space-between}
+#mapSpan{height:32px;font-size:11px;gap:5px;padding:0 10px;border:1px solid #def4ff4d;border-radius:88px}
+#mapSpan svg{width:14px;height:14px}
 #morePanel .actions{display:flex;gap:4px;background:none;border:0;box-shadow:none;padding:0;flex-wrap:wrap}
 #morePanel .actions button{height:36px;width:36px}
 #morePanel .actions .divider{display:none}
@@ -752,7 +762,8 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
  .handheld header{gap:6px}
  #morePanel #distance{display:none}
  #morePanel .actions button{width:30px}
- #morePanel #radar{width:48px;height:48px}
+ .handheld #navigator{bottom:var(--bottom)}
+ .handheld #radar{width:66px;height:66px}
 }
 @media(max-height:545px) and (orientation:landscape){
  .handheld #walking{bottom:0}

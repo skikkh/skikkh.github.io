@@ -266,13 +266,31 @@ export function atlas(w,nav,go,ui){
     pins.appendChild(b)
     return {s,b,p:new Vector3(...s.mark)}
   })
-  let last=-1
+  let last=-1,level=0
+  const bar=$('#scaleBar'),switcher=$('#mapSpan'),spans=[0,80,160,320,960]
+  function levelNow(){return level||(nav.focus.mode==='air'&&nav.focus.range>250?4:3)}
+  function setLevel(i){
+    level=i
+    switcher.querySelector('span').textContent=level?spans[level]+' m':'自動'
+    last=-1
+  }
+  switcher.onclick=()=>setLevel((level+1)%spans.length)
+  $('#radar').addEventListener('wheel',e=>{
+    e.preventDefault();e.stopPropagation()
+    setLevel(clamp(levelNow()+Math.sign(e.deltaY),1,4))
+  },{passive:false})
   function update(sec){
     if(document.body.dataset.act)return
     if(sec-last>.085){
-      const p=nav.focus.base,z=nav.focus.mode==='air'&&nav.focus.range>250?0:1
-      const k=radar.clientWidth/(z?320:948)
-      if(k>0)diagram(radar,k,z?p.x:clamp(p.x,-250,250),z?p.z:clamp(p.z,-240,240),true)
+      const p=nav.focus.base,r=spans[levelNow()]
+      const k=radar.clientWidth/r
+      if(k>0){
+        diagram(radar,k,p.x,p.z,true)
+        const n=r===960?300:r*5/16
+        if(bar.textContent!==n+' m')bar.textContent=n+' m'
+        const width=(k*n).toFixed(2)+'px'
+        if(bar.style.width!==width)bar.style.width=width
+      }
       last=sec
     }
     pins.hidden=!labels||nav.focus.mode!=='air'||nav.focus.range<89

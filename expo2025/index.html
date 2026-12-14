@@ -52,7 +52,7 @@
     <aside id="morePanel" hidden aria-label="散策と表示の設定">
       <div id="placeTools"></div>
       <div id="moveTools"></div>
-      <div id="viewTools"></div>
+      <div id="viewTools"><button id="mapSpan" title="ミニマップの縮尺を切り替え"><i data-icon="map"></i><span>自動</span></button></div>
       <div id="settingTools"></div>
       <button id="hideTools"><i data-icon="clearView"></i>景色だけを見る</button>
     </aside>
@@ -108,14 +108,14 @@
       </nav>
     </div>
     <aside class="tour" id="navigator">
-      <div class="actions glass">
+      <div class="actions glass" id="lensTools">
         <button id="haze" title="霞の濃さ　標準" aria-label="霞の濃さ　標準" aria-pressed="true"><i data-icon="haze"></i></button>
         <button id="labels" title="地名を表示・非表示" aria-label="地名を表示・非表示" aria-pressed="true"><i data-icon="label"></i></button>
         <button id="home" title="視点を戻す" aria-label="視点を戻す"><i data-icon="reset"></i></button>
         <button id="closer" title="拡大" aria-label="拡大"><i data-icon="plus"></i></button>
         <button id="farther" title="縮小" aria-label="縮小"><i data-icon="minus"></i></button>
       </div>
-      <button class="glass" id="radar" aria-label="現在地を会場マップで見る" title="会場マップを開く"><canvas id="mini"></canvas><span>北</span></button>
+      <button class="glass" id="radar" aria-label="現在地を会場マップで見る" title="会場マップを開く"><canvas id="mini"></canvas><span>北</span><small id="scaleBar"></small></button>
     </aside>
     <section id="showControls" class="showing">
       <div class="event-head">
@@ -220,6 +220,7 @@
     <p>null² の音響と動きは<a href="https://note.com/ochyai/n/n7ec2ae741214" target="_blank" rel="noopener">落合陽一氏の解説</a>、<a href="https://www.itmedia.co.jp/pcuser/articles/2508/29/news066.html" target="_blank" rel="noopener">ホルンのLEDと動作機構</a>、<a href="https://www.youtube.com/watch?v=gajCgxXHo-s" target="_blank" rel="noopener">現地映像</a>を参照しました。<a href="https://www.asratec.co.jp/portfolio_page/null2/" target="_blank" rel="noopener">外装の制御</a>と<a href="https://mag.tecture.jp/feature/20250704-null2/" target="_blank" rel="noopener">設計者の解説</a>も参照しました。夜の正面4か所は映像の明るさと色を追跡しました。側面と裏側の光、膜の動く量、打音は推定です。昼夜の断片を繰り返す構成で、実際の上演時刻は未確認です。「現地の音」では撮影者の動画を開きます。</p>
     <p>フランス館の階段は<a href="https://presse.franceosaka2025.fr/sites/presse/files/2025-02/press_release_launch-france_pavilion_2025.pdf#page=13" target="_blank" rel="noopener">フランス館の発表資料</a>と<a href="https://www.youtube.com/watch?v=SlWprsVzMdQ" target="_blank" rel="noopener">現地の夜間映像</a>で照合しました。鏡面の曲率・光色と切り替えのタイミングは近似です。</p>
     <p>オーストリア館の木の五線譜は<a href="https://www.werkraum.com/en/projects/expo-osaka-2025-pavilion-austria/" target="_blank" rel="noopener">構造設計資料</a>と<a href="https://www.hetgallery.com/expo2025-austria-pavilion.html" target="_blank" rel="noopener">外階段・木組みの写真</a>を参照。全長91m、幅4.3m、斜材265本、鋼柱5本を基準に組み直しました。照明色と音符の位置は推定です。</p>
+    <p>ウォータープラザ前「トイレ7」の樹脂パネルと扉は、建物形状、計測点群と<a href="https://info.jp.toto.com/com-et/jirei/uploadfile/docs/2586.pdf" target="_blank" rel="noopener">TOTOの竣工事例</a>を参考に作成。手掛け、取付具や照明は近似で、触知案内図は表示用の略図です。</p>
     <p>東西ゲートは<a href="https://wood.jp/12-product/expo2025/gate.html" target="_blank" rel="noopener">木材の仕様</a>と会場の計測点群、当日登録・免税センターは<a href="https://note.com/yota_nakamura/n/n85bd7cc06e77" target="_blank" rel="noopener">入口の記録写真</a>を参照しました。</p>
     <p>アメリカ館は<a href="https://www.youtube.com/watch?v=Ye6u95H_zis" target="_blank" rel="noopener">協会の紹介映像</a>と<a href="https://www.gbrc.or.jp/expo2025/" target="_blank" rel="noopener">日本建築総合試験所の施設資料</a>を参照し、左右の映像装置で星条旗が動く場面を再構成しています。</p>
     <p>森の池は「<a href="https://for-resonance.jp/" target="_blank" rel="noopener">静けさの森 アートプロジェクト</a>」と航空写真を参考に直径を約20mとしました。</p>

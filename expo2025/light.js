@@ -101,12 +101,31 @@ float visibility(sampler2D depth,vec3 v,float bias,float softness){
   }
   return result*.125;
 }
+// 近くの壁で各サンプルの比較深度を受光面の傾きに合わせる。
+// 同一面が浅い角度で自己遮蔽する格子や、手すり下の影の浮きを減らす。
+float softContact(vec3 v,vec3 n,float incidence){
+  vec2 screen=vec2(textureSize(closeShadow,0));
+  vec2 at=v.xy*screen-.5,uv=fract(at);
+  vec2 rightUp=vec2(dot(n,vec3(nearTransform[0][0],nearTransform[1][0],nearTransform[2][0])),
+                    dot(n,vec3(nearTransform[0][1],nearTransform[1][1],nearTransform[2][1])))*38.;
+  vec2 gradient=(76./269.9)*rightUp/(screen*max(.163,incidence));
+  ivec2 base=ivec2(floor(at));
+  float result=0.;
+  for(int j=-1;j<=2;j++)for(int i=-1;i<=2;i++){
+    vec2 offset=vec2(float(i),float(j))-uv;
+    vec2 w=max(vec2(0.),min(vec2(1.),2.-abs(offset)));
+    float a=texelFetch(closeShadow,base+ivec2(i,j),0).r;
+    float delta=a-v.z-dot(gradient,offset);
+    result+=w.x*w.y*smoothstep(-.000027,.000017,delta+.000035);
+  }
+  return result/9.;
+}
 float lightAt(vec3 p,vec3 n){
   float incidence=dot(n,sun);
   if(incidence<=0.)return 0.;
-  vec3 v=(nearTransform*vec4(p+n*.036,1.)).xyz*.5+.5;
+  vec3 v=(nearTransform*vec4(p+n*.0082,1.)).xyz*.5+.5;
   if(max(abs(v.x-.5),abs(v.y-.5))<.498&&v.z<1.&&v.z>0.){
-    return visibility(closeShadow,v,.000085,.72);
+    return softContact(v,n,incidence);
   }
   v=(shadowTransform*vec4(p+n*coarse,1.)).xyz*.5+.5;
   if(max(abs(v.x-.5),abs(v.y-.5))>.498)return 1.;
@@ -170,7 +189,7 @@ void main(){
     if((building==117.&&P.y>8.68)||(building==131.&&P.y>7.594))discard;
   #endif
   vec3 n=normalize(cross(dFdx(P),dFdy(P)));
-  if((kind==9||kind==10||kind==11||kind==12)&&abs(dot(toolNormal,n))>.62)n=normalize(toolNormal)*sign(dot(toolNormal,n));
+  if((kind==9||kind==10||kind==11||kind==12||kind==14)&&abs(dot(toolNormal,n))>.62)n=normalize(toolNormal)*sign(dot(toolNormal,n));
   vec3 view=normalize(cameraPosition-P);
   float dist=distance(P,cameraPosition);
   float r=length(P.xz);
@@ -463,6 +482,13 @@ void main(){
     #endif
     float inter=level*(.74+.26*level);
     result=rgbLight(result,inter*rgbLight(reflected,fixtures));
+  }
+  if(kind==14){
+    vec3 alb=tint*col;
+    float grazing=pow(1.-sat(dot(n,view)),4.);
+    float hemi=.82+.18*n.y;
+    result+=alb*(vec3(.086,.081,.089)*(1.-after)+vec3(.094,.087,.085)*power)*hemi;
+    result+=vec3(.022,.025,.028)*grazing;
   }
   if(kind==12){
     float wrapLight=.54+.46*dot(n,normalize(vec3(-.42,.73,.54)));

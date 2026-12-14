@@ -4,6 +4,7 @@ import {registration} from './registration.js'
 import {staff} from './score.js'
 import {portals,withoutOldGates} from './gates.js'
 import {canyon} from './canyon.js'
+import {terrace} from './terrace.js'
 import {joinery} from './joinery.js'
 import {mirrorPavilion} from './membrane.js'
 import {illumination,webnet} from './fixtures.js'
@@ -57,6 +58,7 @@ export async function createWorld(canvas,progress,film=false){
   canyon(scene,light)
   const refund=await registration(scene,light)
   const craft=await joinery(scene,light)
+  const shore=await terrace(scene,light,craft.letters)
   const stair=await france(renderer,scene,light,mobile,film)
   const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film)
   const fittings=await illumination(scene,light,mobile)
@@ -91,6 +93,7 @@ export async function createWorld(canvas,progress,film=false){
           const meshes=await loadMeshes('b'+g.key,buildingMat)
           try{
             if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
+            shore.split(g.key,meshes)
             if(g.key==='47')stair.split(meshes)
             if(g.key==='52')austria.split(meshes)
             if(g.key==='60'){refund.split(meshes);pavilion.split(meshes);refund.group.visible=true}
@@ -112,6 +115,7 @@ export async function createWorld(canvas,progress,film=false){
   function render(seconds){
     now=performance.now()*.001
     landscape.update(camera.position)
+    shore.update(groups)
     austria.update(camera.position,groups.some(g=>g.key==='52'&&g.hi))
     gateways.update(camera.position)
     if(!film && now-last>.42){
