@@ -34,7 +34,7 @@ export function skyClock(world,nav,message){
       await world.light.setTime(h,r,m)
       if(token!==ticket)return
       hour=h;wet=r;magic=m;flowing=play;count=0
-      if(toggle&&nav.spot.index===0&&nav.focus.mode==='air'&&!nav.moved){
+      if(toggle&&!document.body.dataset.act&&nav.spot.index===0&&nav.focus.mode==='air'&&!nav.moved){
         nav.place(m?{...nav.spot,p:[233,134,640],t:[10,111,-20],fov:51}:savedHome)
       }
       paint()
@@ -49,7 +49,7 @@ export function skyClock(world,nav,message){
     $('#phases').append(b);preset.push(b)
   }
   function step(dt){
-    if(!flowing||nav.focus.mode==='show')return
+    if(!flowing||document.body.dataset.act)return
     count+=dt
     if(count<.045)return
     hour=Math.min(19.25,hour+Math.min(.18,count)/38)

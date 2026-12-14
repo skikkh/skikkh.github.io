@@ -1,3 +1,4 @@
+import {icon} from './icons.js'
 // 配信元の映像とプレーヤーをそのまま表示し、再生時刻だけを3Dに渡す
 let loadingApi
 function youtube(){
@@ -16,9 +17,67 @@ export function player(){
   const $=q=>document.querySelector(q)
   const panel=$('#audio'),container=$('#embed'),link=$('#ytLink'),status=$('#syncState')
   let yt=null,token=0,seen=false,drive=false,failed=false,started=false,onChange,video=''
+  const shrink=$('#shrinkAudio'),head=$('#audioHead'),grip=$('#moveAudio')
+  let grab=null,custom=false,dragged=false,dock=0
+  function confine(x,y){
+    const w=panel.offsetWidth,h=panel.offsetHeight
+    const margin=Math.min(6,Math.max(0,(innerWidth-w)/2))
+    const top=Math.min(72,Math.max(0,innerHeight-h-12))
+    const left=Math.max(margin,Math.min(x,innerWidth-w-margin))
+    panel.style.left=left+'px'
+    panel.style.top=Math.max(top,Math.min(y,innerHeight-h-6))+'px'
+    panel.style.right='auto'
+    custom=true
+  }
+  function reset(){
+    panel.style.removeProperty('left');panel.style.removeProperty('top');panel.style.removeProperty('right')
+    custom=false;dock=0
+  }
+  function compact(flag){
+    const prior=panel.getBoundingClientRect()
+    panel.classList.toggle('small',flag)
+    shrink.setAttribute('aria-pressed',String(flag))
+    shrink.title=flag?'通常サイズに戻す':'小窓で再生'
+    shrink.setAttribute('aria-label',shrink.title)
+    shrink.querySelector('span').textContent=flag?'戻す':'小窓'
+    shrink.querySelector('svg').replaceWith(icon(flag?'full':'mini'))
+    if(custom&&!panel.hidden)confine(prior.left+prior.width/2>innerWidth/2?prior.right-panel.offsetWidth:prior.left,prior.top)
+  }
+  shrink.onclick=()=>compact(!panel.classList.contains('small'))
+  head.addEventListener('pointerdown',e=>{
+    if(e.button!==0||e.target.closest('#shrinkAudio,#closeAudio,a'))return
+    const p=panel.getBoundingClientRect()
+    const handle=e.target.closest('#moveAudio')||head
+    handle.setPointerCapture(e.pointerId)
+    grab={id:e.pointerId,x:e.clientX,y:e.clientY,l:p.left,t:p.top}
+    dragged=false
+  })
+  head.addEventListener('pointermove',e=>{
+    if(grab?.id!==e.pointerId)return
+    const dx=e.clientX-grab.x,dy=e.clientY-grab.y
+    if(!dragged&&Math.hypot(dx,dy)<3)return
+    dragged=true
+    confine(grab.l+dx,grab.t+dy)
+  })
+  for(const type of ['pointercancel','lostpointercapture','pointerup'])window.addEventListener(type,e=>{if(e.pointerId===grab?.id)grab=null})
+  grip.onclick=e=>{
+    if(e.detail&&dragged){dragged=false;return}
+    dock=(dock+1)%4
+    if(!dock){reset();return}
+    const low=innerHeight-panel.offsetHeight-(drive?170:105)
+    confine(dock===3?innerWidth-panel.offsetWidth-15:15,dock>=2?Math.max(85,low):76)
+  }
+  addEventListener('resize',()=>{
+    if(custom&&!panel.hidden){
+      const p=panel.getBoundingClientRect()
+      confine(p.left,p.top)
+    }
+  })
   function close(){
     token++
     panel.hidden=true
+    grab=null;reset();compact(false)
+    delete status.dataset.error
     drive=false;seen=false;failed=false;started=false
     panel.classList.remove('apple');link.textContent='YouTube で開く ↗'
     if(yt){yt.destroy();yt=null}
@@ -28,6 +87,7 @@ export function player(){
   }
   function error(){
     drive=false;failed=true;seen=false
+    status.dataset.error='1'
     status.textContent='再生できない場合は右のリンクへ'
     $('#sync').setAttribute('aria-pressed','false')
     onChange?.('error')
@@ -58,6 +118,7 @@ export function player(){
     onChange=act?.update
     const seq=token
     panel.hidden=false
+    compact(innerWidth<650||innerHeight<530)
     $('#sourceName').textContent=name
     status.textContent='YouTube に接続中…'
     $(drive?'#sync':'#music').setAttribute('aria-pressed','true')

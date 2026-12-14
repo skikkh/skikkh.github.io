@@ -31,6 +31,7 @@ function spot(s){
   body.dataset.mode=s.mode;engaged()
   if(resizeCamera)resize()
   if(s.mode==='show'){cams?.mark(s);return}
+  if(show?.active)show.placed()
   $('#title').textContent=s.name
   $('#title').classList.toggle('long',s.name.length>=10)
   $('#zone').textContent=s.zone
@@ -40,6 +41,7 @@ function spot(s){
   $('#walk').setAttribute('aria-pressed',String(walking))
   $('#air').setAttribute('aria-pressed',String(s.mode==='air'))
   $('#walk').title=walking?'自動歩行の開始・停止':'地上に降りる'
+  if(show?.active)return
   if(walking)hint(touched?'地面をタップして移動　ドラッグで見回す':'地面をクリック、または W A S D で移動　ドラッグで見回す')
   else if(s.mode==='air')hint(touched?'ドラッグで回転　ピンチで拡大・縮小':'ドラッグで回転　スクロールでズーム')
 }
@@ -52,7 +54,7 @@ function fail(reason){
 }
 function go(s){
   if(!nav||failed||!s)return
-  if(show?.active)show.exit()
+  if(show?.active){nav.place(s);return}
   if(s.dusk&&clock&&!clock.magic)clock.change(17.5)
   nav.place(s)
 }
@@ -153,7 +155,7 @@ function frame(t){
   last=t;mainClock+=seconds
   nav.tick(Math.min(.095,Math.max(.001,seconds)))
   clock.step(seconds)
-  cams.update(seconds)
+  if(!show.active)cams.update(seconds)
   const elapsed=show.active?show.step(seconds):mainClock
   world.render(elapsed)
   chart.update(mainClock)

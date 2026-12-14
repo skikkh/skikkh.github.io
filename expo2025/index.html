@@ -29,7 +29,7 @@
         <span>大阪・関西万博<small>EXPO 2025 <i></i> 夢洲回遊</small></span>
       </button>
       <nav class="shows glass tour" aria-label="ショーを再生">
-        <button data-act="drone" title="One World, One Planet."><i data-icon="drone"></i>ドローン</button>
+        <button data-act="drone" title="One World, One Planet."><i data-icon="drone"></i>ドローンショー</button>
         <button data-act="day" title="水と空気のシンフォニー"><i data-icon="fountain"></i>昼の噴水</button>
         <button data-act="night" title="アオと夜の虹のパレード"><i data-icon="rainbow"></i>アオと夜の虹</button>
         <button data-act="fire" title="万博最後の花火"><i data-icon="fire"></i>花火</button>
@@ -109,9 +109,12 @@
     </aside>
     <section id="showControls" class="showing">
       <div class="event-head">
-        <div><div id="eventMeta"></div><h2 id="eventTitle"></h2></div>
+        <div class="show-name">
+          <div id="eventMeta"><i id="actIcon"></i><span id="actName"></span><span id="actNumber"></span><span id="chapterName"></span></div>
+          <h2 id="eventTitle"></h2>
+        </div>
         <div class="view-angle glass" aria-label="観覧位置">
-          <button data-cam="0" aria-pressed="true">正面</button><button data-cam="1" aria-pressed="false">斜め</button><button data-cam="2" aria-pressed="false">上空</button>
+          <button data-cam="-1" aria-pressed="false" title="今いる場所から見る。もう一度押すと演出の方向を向きます"><i data-icon="pin"></i>現在地</button><button data-cam="0" aria-pressed="true">正面</button><button data-cam="1" aria-pressed="false">斜め</button><button data-cam="2" aria-pressed="false">上空</button><button id="showMap" title="会場マップで観覧位置を選ぶ" aria-label="会場マップで観覧位置を選ぶ"><i data-icon="map"></i></button>
         </div>
       </div>
       <div class="transport glass">
@@ -121,16 +124,22 @@
         <div id="seekBar"><div id="marks"></div><input type="range" aria-label="再生位置" id="time" min="0" step=".1" value="0" max="100"></div>
         <time id="length"></time>
         <button id="speed" aria-label="再生速度">1×</button>
-        <label class="chapter"><i data-icon="list"></i><span id="chapterName"></span><select id="chapter" aria-label="見たい場面"></select></label>
+        <button class="chapter" id="chapter" aria-haspopup="dialog" aria-controls="scenes" aria-expanded="false" title="場面一覧" aria-label="場面一覧"><i data-icon="list"></i><span>場面一覧</span><i data-icon="up"></i></button>
       </div>
     </section>
     <div id="notify" role="status" aria-live="polite"></div>
     <aside id="audio" class="glass" hidden>
-      <div><strong id="sourceName"></strong><button id="closeAudio" aria-label="再生を終了"><i data-icon="x"></i></button></div>
+      <div id="audioHead"><button id="moveAudio" title="ドラッグで移動、押すと位置を切り替え" aria-label="プレーヤーの位置を変える"><i data-icon="grip"></i></button><strong id="sourceName"></strong><button id="shrinkAudio" aria-label="小窓で再生" title="小窓で再生" aria-pressed="false"><i data-icon="mini"></i><span>小窓</span></button><button id="closeAudio" title="再生を終了" aria-label="再生を終了"><i data-icon="x"></i></button></div>
       <div id="embed"></div>
       <div class="video-foot"><span id="syncState">接続中…</span><a id="ytLink" target="_blank" rel="noopener">YouTube で開く ↗</a></div>
     </aside>
   </main>
+  <dialog id="scenes" aria-labelledby="sceneTitle">
+    <div class="sceneHeading"><div><span id="sceneKicker"></span><h2 id="sceneTitle"></h2></div>
+      <form method="dialog"><button class="round" title="閉じる" aria-label="閉じる"><i data-icon="x"></i></button></form>
+    </div>
+    <div id="sceneRows"></div>
+  </dialog>
   <dialog id="guide" aria-labelledby="guideTitle">
     <form method="dialog"><button class="close" aria-label="閉じる"><i data-icon="x"></i></button></form>
     <div class="list-pane">
@@ -166,14 +175,15 @@
     <dl>
       <dt>上空</dt><dd>ドラッグで回転、ホイールかピンチで拡大・縮小。右ドラッグまたは2本指で平行移動します。地面をダブルクリックすると付近に降りられます。</dd>
       <dt>歩く</dt><dd>地面をクリックまたはタップすると、白い輪の位置まで歩きます。ドラッグで見回し、W・A・S・D、矢印キー、左のスティックでも移動できます。Shift で早歩き。「屋上を一周」では速度と位置を選べます。</dd>
-      <dt>ショー</dt><dd>場面名から好きな瞬間へ移動できます。ドラッグで見回し、ホイールかピンチで拡大できます。「映像と同期」で記録映像が開き、映像の音と再生位置に合わせて3Dが動きます。</dd>
+      <dt>ショー</dt><dd>歩行中は今いる位置、会場全景からは正面席で始まります。観覧中も歩けます。「現在地」で演出の方角を向き、マップで別の場所に移れます。建物に隠れるときは「正面」へ。定点カメラでは方角が固定されます。場面名から好きな瞬間へ移動できます。</dd>
+      <dt>映像と同期</dt><dd>記録映像の音と再生時刻に合わせて3Dが動きます。「小窓」で映像を縮小し、上の帯をドラッグして移動できます。× で映像を閉じても3Dは続きます。</dd>
       <dt>カメラ</dt><dd>会期中の定点写真をもとにした3D再現です。方向・画角は固定しています。画面の矢印、数字キー、または [ と ] で地点を切り替えます。照明、天候や人の動きは演出です。実際の混雑状況や当時の録画は表示しません。</dd>
       <dt>空と時間</dt><dd>右上の時刻ボタンで早朝から夜まで15分ごとに選べます。晴れと雨上がりは時刻とは別に設定できます。「夕暮れを眺める」では約95秒かけて夕方から夜へと移ります。時刻や天気は演出用の設定です。星のボタンは、天の川やオーロラと光の粒が会場を包む創作の夜景です。もう一度押すと元の空に戻ります。画面右の霧のボタンで霞の濃さを変えられます。</dd>
       <dt>音楽</dt><dd>音符ボタンから公式ソングのミュージックビデオを開けます。外部プレーヤーは選択時にのみ読み込みます。動画の再生には通信が必要です。</dd>
     </dl>
     <h3>再現範囲</h3>
     <p>建物とリングは公開3Dデータをもとにしています。木の位置と樹冠は計測点群と航空写真から推定しました。計測の死角、樹種、木目、照度、店舗の陳列、遠景には推定や演出が含まれます。散策できる範囲は実際の通行範囲と異なります。</p>
-    <p>ドローンは映像上の光点から隊形を推定し、奥行きを補っています。終盤の一部は独自の光の演出です。噴水は映像の光量や色の変化を使って水柱と照明を動かしています。花火は開花時刻や彩りを参考にし、広がりや奥行き、個々の光跡を再構成しました。キャラクターの投影や物語の映像は記録映像でご覧ください。</p>
+    <p>ドローンショーは映像上の光点から隊形を推定し、奥行きを補っています。終盤の一部は独自の光の演出です。噴水は映像の光量や色の変化を使って水柱と照明を動かしています。花火は開花時刻や彩りを参考にし、広がりや奥行き、個々の光跡を再構成しました。キャラクターの投影や物語の映像は記録映像でご覧ください。</p>
     <h3>出典と利用条件</h3>
     <p>国土交通省都市局「<a href="https://www.geospatial.jp/ckan/dataset/plateau-27999-osaka-shi-2025" target="_blank" rel="noopener">2025年大阪・関西万博 3D都市モデル（Project PLATEAU）</a>」を加工して制作しました。<strong>非営利利用に限ります。</strong> 詳細は<a href="https://gic-plateau.s3.ap-northeast-1.amazonaws.com/2025/expo-doc/3d-license/license.pdf" target="_blank" rel="noopener">利用規約（PDF）</a>をご確認ください。</p>
     <p>ライブカメラは博覧会協会の<a href="https://www.expo2025.or.jp/wp/wp-content/uploads/JKA2025.pdf#page=1" target="_blank" rel="noopener">万博ライブ情報カメラの写真6点</a>と<a href="https://livecam.asia/expo/" target="_blank" rel="noopener">ライブカメラDBの配信一覧</a>を参照。位置、高さ、画角は推定値です。放送局の中継は撮影エリアごとにまとめています。</p>

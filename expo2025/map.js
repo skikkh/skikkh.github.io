@@ -251,7 +251,7 @@ export function atlas(w,nav,go,ui){
     updateList()
     render()
   }
-  $('#map').onclick=()=>show()
+  $('#map').onclick=$('#showMap').onclick=()=>show()
   $('#others').onclick=()=>show()
   $('#radar').onclick=()=>show(true)
   dialog.addEventListener('close',()=>{open=false})
@@ -268,7 +268,7 @@ export function atlas(w,nav,go,ui){
   })
   let last=-1
   function update(sec){
-    if(nav.focus.mode==='show')return
+    if(document.body.dataset.act)return
     if(sec-last>.085){
       const p=nav.focus.base,z=nav.focus.mode==='air'&&nav.focus.range>250?0:1
       const k=radar.clientWidth/(z?320:948)

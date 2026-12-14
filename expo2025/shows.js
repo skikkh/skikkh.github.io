@@ -5,6 +5,40 @@ const pad=x=>String(Math.floor(x)).padStart(2,'0')
 const clock=t=>pad(t/60)+':'+pad(t%60)
 export function shows(world,nav,player,ui){
   const bar=$('#time'),pause=$('#pause'),chapter=$('#chapter')
+  const sheet=$('#scenes'),rows=$('#sceneRows')
+  function populate(){
+    $('#actIcon').replaceChildren(icon(({day:'fountain',night:'rainbow',fire:'fire',drone:'drone'})[active]))
+    $('#actName').textContent=act.label
+    $('#sceneKicker').textContent=act.label
+    $('#sceneTitle').textContent=act.title
+    rows.replaceChildren()
+    act.cues.forEach(([time,name],index)=>{
+      const b=document.createElement('button'),art=new Image(),n=document.createElement('small'),label=document.createElement('strong'),start=document.createElement('time')
+      art.alt='';art.loading='lazy';art.width=112;art.height=63
+      art.src='./views/'+active+'-'+time+'.webp'
+      art.addEventListener('error',()=>{art.hidden=true})
+      n.textContent=pad(index+1)
+      label.textContent=name;start.textContent=clock(time)
+      b.append(n,art,label,start,icon('play'))
+      b.onclick=()=>{seek(time);sheet.close()}
+      rows.append(b)
+    })
+  }
+  function openChapters(){
+    if(!active)return
+    sheet.showModal()
+    chapter.setAttribute('aria-expanded','true')
+    const row=rows.children[chapterIndex]
+    if(row){row.focus({preventScroll:true});row.scrollIntoView({block:'center'})}
+  }
+  sheet.addEventListener('close',()=>chapter.setAttribute('aria-expanded','false'))
+  sheet.addEventListener('keydown',e=>{
+    const keys={ArrowDown:1,ArrowUp:-1,Home:-Infinity,End:Infinity}
+    if(!Object.hasOwn(keys,e.key))return
+    e.preventDefault()
+    const i=[...rows.children].indexOf(document.activeElement)
+    rows.children[Math.max(0,Math.min(rows.children.length-1,i+keys[e.key]))]?.focus()
+  })
   let active=null,act=null,pos=0,running=false,speed=1,angle=0,stamp=0,requested=0
   let chapterIndex=-1,sec=-1,holdUntil=0
   function run(on){
@@ -31,9 +65,9 @@ export function shows(world,nav,player,ui){
     const i=act.cues.findLastIndex(c=>pos>=c[0])
     if(i!==chapterIndex&&i>=0){
       chapterIndex=i
-      chapter.value=String(act.cues[i][0])
+      $('#actNumber').textContent=pad(i+1)
       $('#chapterName').textContent=act.cues[i][1]
-      $('#eventMeta').textContent=act.label+'　/　3D再構成　・　'+act.cues[i][1]
+      for(let j=0;j<rows.children.length;j++)rows.children[j].setAttribute('aria-current',String(j===i))
     }
   }
   function seek(t){
@@ -42,10 +76,17 @@ export function shows(world,nav,player,ui){
     holdUntil=performance.now()+450
     progress()
   }
-  function camera(i){
+  let selecting=false
+  function camera(i,turn=true){
     angle=i
-    nav.show(active,i)
+    selecting=true
+    try{if(turn)nav.show(active,i)}finally{selecting=false}
     for(let el of document.querySelectorAll('[data-cam]'))el.setAttribute('aria-pressed',String(+el.dataset.cam===i))
+  }
+  function placed(){
+    if(!active||selecting)return
+    camera(-1)
+    if(nav.spot.mode==='camera')ui.message('定点カメラの向きは固定です。')
   }
   async function start(id){
     const token=++requested
@@ -65,28 +106,29 @@ export function shows(world,nav,player,ui){
     }
     document.body.dataset.act=id
     active=id;act=data;chapterIndex=-1;sec=-1;stamp=0;holdUntil=0
-    camera(0)
+    const params=new URLSearchParams(location.search)
+    const here=params.get('view')==='here'||nav.spot.index!==0||nav.moved
+    camera(here?-1:0)
     pos=({drone:40,day:1.8,night:46,fire:0})[id]
     $('#eventTitle').textContent=act.title
     $('#length').textContent=clock(act.duration)
     $('#sync span').textContent='映像と同期'
     bar.max=act.duration
     const marks=$('#marks')
-    marks.replaceChildren();chapter.replaceChildren()
-    for(let [s,name] of act.cues){
-      const option=new Option(clock(s)+'　'+name,s)
-      chapter.append(option)
+    marks.replaceChildren();populate()
+    for(let [s] of act.cues){
       if(!s)continue
       const mark=document.createElement('i')
       mark.style.left=s/act.duration*100+'%';marks.append(mark)
     }
     rate(1);run(true);progress()
-    ui.message('「映像と同期」で記録映像の音声も楽しめます。',2800)
+    ui.message(here?nav.spot.mode==='camera'?'カメラの向きは固定です。見えないときは「正面」へ。':'現在地から見ています。建物に隠れるときは「正面」へ。':'「現在地」やマップから好きな場所で観覧できます。',3100)
   }
   function exit(){
     requested++
     if(!active)return
     player.close()
+    if(sheet.open)sheet.close()
     active=null;running=false
     delete document.body.dataset.act
     world.shows.play(null)
@@ -142,16 +184,18 @@ export function shows(world,nav,player,ui){
   }
   $('#sync').onclick=sync
   bar.oninput=()=>seek(+bar.value)
-  chapter.onchange=()=>{seek(+chapter.value);chapter.blur()}
+  chapter.onclick=openChapters
   for(let b of document.querySelectorAll('[data-cam]'))b.onclick=()=>camera(+b.dataset.cam)
   pause.onclick=toggle
   addEventListener('keydown',e=>{
     if(!active||document.querySelector('dialog[open]')||e.target.matches('input,select')||e.metaKey||e.ctrlKey)return
     if(e.key==='Escape')exit()
+    if(e.code==='KeyC')openChapters()
     if(e.code==='Space'&&!e.target.closest('button')){e.preventDefault();toggle()}
     if(e.code==='KeyL')seek(pos+10)
     if(e.code==='KeyJ')seek(pos-10)
+    if(e.code==='Digit0')camera(-1)
     if(['Digit1','Digit2','Digit3'].includes(e.code))camera(Number(e.key)-1)
   })
-  return {step,start,exit,get active(){return active},get playing(){return running},get time(){return pos},get index(){return angle}}
+  return {step,start,placed,exit,get active(){return active},get playing(){return running},get time(){return pos},get index(){return angle}}
 }

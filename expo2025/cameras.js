@@ -64,7 +64,7 @@ export function stations(nav,ui){
   $('#watchAll').onclick=()=>{choose(0);setAuto(true)}
   cycle.onclick=()=>setAuto(!auto)
   addEventListener('keydown',e=>{
-    if(nav.spot.mode!=='camera'||document.querySelector('dialog[open]')||e.metaKey||e.altKey||e.ctrlKey)return
+    if(document.body.dataset.act||nav.spot.mode!=='camera'||document.querySelector('dialog[open]')||e.metaKey||e.altKey||e.ctrlKey)return
     if(e.key==='Escape'){nav.sky();return}
     if(e.code==='BracketLeft'||e.code==='BracketRight')move(e.code==='BracketRight'?1:-1)
     if(e.code.startsWith('Digit')&&cameras[+e.key-1])choose(+e.key-1)

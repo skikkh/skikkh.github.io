@@ -90,7 +90,7 @@ function camera(pos){
 const grid=(x,z)=>Math.floor(x/8)+Math.floor(z/8)*500
 export function controls(world,canvas,ui){
   let aim=pose(spots[0]),view=pose(spots[0]),saved=null
-  let point=spots[0],previous=spots[0],moved=false
+  let point=spots[0],moved=false
   const keys=new Set(),stick={x:0,y:0},touches=new Map(),stumps=new Map()
   for(const t of world.landscape.trees){
     const k=grid(t[0],t[1])
@@ -338,15 +338,17 @@ export function controls(world,canvas,ui){
     const k=(air?3.05:1.57)*rad(view.fov/58)*62/Math.max(320,Math.min(innerHeight,innerWidth))
     if(assist==='lap')panOffset-=dx*k
     aim.yaw-=dx*k
-    aim.pitch=clamp(aim.pitch+dy*k,air?-1.535:food?-1.35:event?-.53:-1.48,air?-.058:1.475)
-    if(air)aim.pitch=Math.min(aim.pitch,-Math.asin(clamp((Math.min(26,point.p[1])-aim.base.y)/aim.range,0,.95)))
+    aim.pitch=clamp(aim.pitch+dy*k,air?-1.535:food?-1.35:event?-.53:-1.48,air&&!document.body.dataset.act?-.058:1.475)
+    if(air&&document.body.dataset.act)aim.pitch=Math.min(aim.pitch,Math.asin(clamp((aim.base.y-Math.min(4,point.p[1]))/aim.range,-.999,.999)))
+    if(air&&!document.body.dataset.act)aim.pitch=Math.min(aim.pitch,-Math.asin(clamp((Math.min(26,point.p[1])-aim.base.y)/aim.range,0,.95)))
   }
   function zoom(d){
     if(aim.mode==='camera')return
     ui.engaged();moved=true
     if(aim.mode==='air'){
-      const safe=Math.max(7,(Math.min(point.p[1],28)-aim.base.y)/-Math.sin(aim.pitch))
-      aim.range=clamp(aim.range*Math.exp(d),Math.min(981,safe),1080)
+      const safe=document.body.dataset.act?7:Math.max(7,(Math.min(point.p[1],28)-aim.base.y)/-Math.sin(aim.pitch))
+      const limit=document.body.dataset.act&&aim.pitch>.0001?(aim.base.y-Math.min(4,point.p[1]))/Math.sin(aim.pitch):1500
+      aim.range=clamp(aim.range*Math.exp(d),Math.min(981,safe),Math.min(document.body.dataset.act?1500:1080,limit))
     }else aim.fov=clamp(aim.fov*Math.exp(d),19,86)
   }
   function down(e){
@@ -472,16 +474,45 @@ export function controls(world,canvas,ui){
     if(aim.mode==='food')world.post.focus.set(aim.range,Math.min(17,innerHeight*.016))
     else world.post.focus.set(0,0)
   }
+  // 観覧席への切り替え中も、最後に歩いた位置とその時の視線を保持する。
+  function remember(){
+    if(aim.mode!=='show')saved={point,pose:{...aim,base:aim.base.clone()},travel,moved}
+  }
+  function restore(){
+    if(!saved||aim.mode!=='show')return
+    stop();point=saved.point
+    aim={...saved.pose,base:saved.pose.base.clone()};view={...aim,base:aim.base.clone()}
+    travel=saved.travel;distance.textContent=(travel<10?+travel.toFixed(1):Math.floor(travel))+' m'
+    moved=saved.moved
+    ui.spot(point)
+  }
+  function face(id){
+    if(aim.mode==='camera'||aim.mode==='show')return
+    stop()
+    const [eye]=camera(aim)
+    const target=V(...watch[id][0][1]),dir=target.clone().sub(eye),d=dir.length()
+    if(d<.3)return
+    const yaw=Math.atan2(dir.x,-dir.z)
+    aim.yaw+=Math.atan2(Math.sin(yaw-aim.yaw),Math.cos(yaw-aim.yaw))
+    aim.pitch=clamp(Math.asin(dir.y/d),-1.54,1.54)
+    // 地面と屋上では位置を一切変えずに視線だけを向ける。
+    // 上空は旋回中心を変更し、視点の座標は保つ。
+    if(aim.mode==='air'){aim.base.copy(target);aim.range=d}
+    const halfSpan=id==='fire'?187:id==='drone'?168:67
+    aim.fov=clamp(T.MathUtils.radToDeg(2*Math.atan(halfSpan/d))*(id==='day'||id==='night'?.67:1.12),22,73)
+    view={...aim,base:aim.base.clone()}
+  }
   function show(id,i){
-    if(aim.mode!=='show'){saved={...aim,base:aim.base.clone()};previous=point}
+    if(i<0){
+      restore()
+      face(id)
+      return
+    }
+    remember()
     const [p,t,fov]=watch[id][i]
     place({mode:'show',p,t,fov})
   }
-  function exit(){
-    if(!saved)return
-    stop();point=previous;aim=saved;view={...saved,base:saved.base.clone()};saved=null
-    ui.spot(point)
-  }
+  function exit(){restore();saved=null}
   place(spots[0]);tick(.03)
-  return {place,walk,sky,show,exit,stop,zoom,tick,land,near,home:()=>place(point),get focus(){return view},get spot(){return point},get moved(){return moved}}
+  return {place,walk,sky,show,face,exit,stop,zoom,tick,land,near,home:()=>place(point),get focus(){return view},get spot(){return point},get moved(){return moved}}
 }
