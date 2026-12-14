@@ -508,9 +508,7 @@ void main(){
       float windows=step(.31,window)*step(.16,line)*step(.31,random)*(1.-abs(n.y));
       fixtures=mix(vec3(.46,.724,1.),incandescent,random)*windows*(.336+random*.706);
     }
-    if(barCount>0&&dist<89.&&kind!=4&&kind!=6&&kind!=7){
-      fixtures+=nearFixtures(P,n,view,base,sat(gloss*3.13))*(1.-smoothstep(57.,89.,dist));
-    }
+
     #ifndef FACADES
     if(kind==1&&abs(P.x+15.)<29.&&abs(P.z-149.)<30.){
       fixtures+=forecourt(P,n,view,base)*smoothstep(-.24,.19,mirrorSite(P.xz));
@@ -518,6 +516,12 @@ void main(){
     #endif
     float inter=level*(.74+.26*level);
     result=rgbLight(result,inter*rgbLight(reflected,fixtures));
+  }
+  if(barCount>0&&dist<89.&&kind!=4&&kind!=6&&kind!=7){
+    float level=power*(.848+.152*night);
+    float inter=level*(.74+.26*level);
+    vec3 nearLight=nearFixtures(P,n,view,base,sat(gloss*3.13),inter);
+    result=rgbLight(result,nearLight*(1.-smoothstep(57.,89.,dist)));
   }
   if(kind==13){
     // 曲面上の顔料層と透明塗膜を分離する。小さな光沢点の背後に空と地面の広い反射を残す。

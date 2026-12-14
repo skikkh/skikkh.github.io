@@ -10,11 +10,11 @@ export function areaRig(mobile){
   const uniforms={lightList,barCount:{value:0}}
   let dirty=true
   // axis は光の進む方向。台座や外壁に光が突き抜けないよう、任意に半空間を指定する。
-  function line(a,b,c,range=5,soft=.28,down=0,axis=null){
+  function line(a,b,c,range=5,soft=.28,down=0,axis=null,day=0){
     const va=new Vector3().fromArray(a),vb=new Vector3().fromArray(b)
     const center=va.clone().lerp(vb,.5),delta=vb.clone().sub(va)
     const forward=axis?new Vector3().fromArray(axis).normalize():null
-    all.push({center,delta,va,range,soft,c,down,forward,radius:.5*delta.length()+range})
+    all.push({center,delta,va,range,soft,c,down,forward,day,radius:.5*delta.length()+range})
     dirty=true
   }
   function update(){
@@ -45,12 +45,13 @@ export function areaRig(mobile){
     for(const [cell,indices] of cells){
       data[cell*4]=offset
       data[cell*4+1]=indices.length
+      data[cell*4+2]=indices.some(i=>all[i].day>0)?1:0
       for(const j of indices)data[offset++]=base+4*j
     }
-    for(const [i,{va,delta,range,c,soft,down,forward}] of all.entries()){
+    for(const [i,{va,delta,range,c,soft,down,forward,day}] of all.entries()){
       const n=(base+4*i)*4
       data.set([va.x,va.y,va.z,1/(range*range),delta.x,delta.y,delta.z,soft*soft,
-                c[0],c[1],c[2],down,forward?.x||0,forward?.y||0,forward?.z||0,forward?1:0],n)
+                c[0],c[1],c[2],down,forward?.x||0,forward?.y||0,forward?.z||0,(forward?2:0)+Math.max(0,Math.min(1,day))],n)
     }
     const tex=new DataTexture(data,wide,h,RGBAFormat,FloatType)
     tex.needsUpdate=true
@@ -66,11 +67,11 @@ export const localLight=`
 uniform int barCount;
 uniform highp sampler2D lightList;
 vec4 barFetch(int i){return texelFetch(lightList,ivec2(i&1023,i>>10),0);}
-vec3 nearFixtures(vec3 p,vec3 n,vec3 v,vec3 albedo,float smoothness){
+vec3 nearFixtures(vec3 p,vec3 n,vec3 v,vec3 albedo,float smoothness,float dimmer){
   ivec2 cell=ivec2(floor((p.xz+960.)/6.));
   if(any(lessThan(cell,ivec2(0)))||cell.x>=320||cell.y>=240)return vec3(0.);
-  ivec2 entry=ivec2(barFetch(cell.x+320*cell.y).xy);
-  if(entry.y<1)return vec3(0.);
+  ivec3 entry=ivec3(barFetch(cell.x+320*cell.y).xyz);
+  if(entry.y<1||(entry.z==0&&dimmer<.0001))return vec3(0.);
   vec3 sum=vec3(0.);
   vec3 r=reflect(-v,n);
   // 直近の点で拡散光、反射方向に最も近い位置で、面粗度に応じた反射光を計算。
@@ -88,7 +89,8 @@ vec3 nearFixtures(vec3 p,vec3 n,vec3 v,vec3 albedo,float smoothness){
     vec4 flux=barFetch(k+2),axis=barFetch(k+3);
     float fall=inversesqrt(max(.0001,r2));
     float beam=mix(1.,smoothstep(-.37,.64,l.y*fall),flux.w);
-    if(axis.w>.5)beam*=smoothstep(-.065,.22,-dot(axis.xyz,l)*fall);
+    beam*=mix(mod(axis.w,2.),1.,dimmer);
+    if(axis.w>=2.)beam*=smoothstep(-.065,.22,-dot(axis.xyz,l)*fall);
     if(beam<.00001)continue;
     vec3 finish=d+line;
     float fraction=2./(sqrt(dot(d,d)+span.w)+sqrt(dot(finish,finish)+span.w));

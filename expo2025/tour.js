@@ -107,11 +107,12 @@ export function controls(world,canvas,ui){
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
   function ground(x,z){
+    if(world.entries.rampLevel(x,z)!==undefined)return !world.entries.blocked(x,z)
     if(world.spanish.walkable(x,z))return true
     if(world.spanish.boundary(x,z))return false
     const counter=counterAccess(x,z)
     if(counter!==null)return counter
-    if(!Number.isFinite(x+z)||plinthBlock(x,z)||monumentAt(x,z)||nav.blocked(x,z)||serviceBlock(x,z)||boothBlock(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
+    if(!Number.isFinite(x+z)||plinthBlock(x,z)||monumentAt(x,z)||nav.blocked(x,z)||serviceBlock(x,z)||boothBlock(x,z)||world.entries.blocked(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
     if(z>187+.292*x&&x> -196&&x<80)return false
     if(Math.hypot(x+57,z-183.22)<1)return false
     for(const a of [-.55,0,.55])for(const b of [-.55,0,.55]){
@@ -177,7 +178,7 @@ export function controls(world,canvas,ui){
   const landing=document.getElementById('landing')
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
-    return aim.mode==='roof'?nav.height(x,z):world.spanish.level(x,z,nav.ground)
+    return aim.mode==='roof'?nav.height(x,z):(world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
