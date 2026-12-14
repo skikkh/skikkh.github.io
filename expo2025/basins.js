@@ -1,6 +1,7 @@
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 import {air,wrap} from './light.js'
+import {baselines,worldOcean,seaColour} from './inlet.js'
 import {waterLight} from './cascades.js'
 const tau=Math.PI*2
 const V=(...v)=>new T.Vector3(...v)
@@ -14,7 +15,7 @@ const vert=`
    gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
  }
 `
-const poolShader=air+waterLight+`
+const poolShader=air+waterLight+seaColour+`
  uniform sampler2D reflection;
  uniform mat4 mirrored;
  uniform float kind;
@@ -34,7 +35,7 @@ const poolShader=air+waterLight+`
    float power=max(night,smoothstep(.05,.91,after));
    float v=Q.y;
    vec2 q=Q;
-   float amp=kind==0.?(.452+.634*exp(-v*2.)):kind==1.?.391:kind==2.?.264:.077;
+   float amp=kind==0.?(.452+.634*exp(-v*2.)):kind==1.?.391:kind==2.?.264:kind==4.?.182:.077;
    float fall=smoothstep(.67,1.,sin(v*82.-time*18.1));
    float h=wave(p);
    vec2 gradient=(vec2(wave(p+vec2(.004,.0)),wave(p+vec2(.0,.004)))-h)*250.;
@@ -66,6 +67,19 @@ const poolShader=air+waterLight+`
    if(kind==2.)c+=power*vec3(1.,.628,.345)*(.058+.094*edge);
    if(kind==3.)c*=.29;
    float f=mix(.29,.58,power)+.64*reflectance;
+   if(kind==4.){
+     vec2 uo=Q-vec2(.842,-.67);
+     float along=atan(uo.x,-uo.y)*21.;
+     float offset=length(uo)-21.817;
+     float lamp=abs(fract(along/2.061+.5)-.5)*2.061;
+     float intensity=exp(-offset*offset*131.)*exp(-lamp*lamp*85.);
+     vec3 cone=cobaltBeam(along);
+     float drop=exp(-abs(offset)*2.)*exp(-lamp*lamp*2.48);
+     c*=.51;
+     c+=cone*power*(.212*drop+2.351*intensity);
+     f=min(.966,mix(.28,.535,power)+.665*reflectance);
+     f*=1.-.71*intensity;
+   }
    c=sqrt(mix(c*c,capture*capture,min(.983,f)));
    c+=vec3(1.,.917,.73)*pow(sat(dot(ray,sun)),1300.)*1.58*(1.-power);
    gl_FragColor=vec4(haze(c,P),1.);
@@ -157,6 +171,23 @@ export async function basins(scene,light,shared){
    zones.push({mesh,bounds:geo.boundingSphere})
  }
  function edge(){return {inner:[],outer:[],along:[]}}
+ {
+   const pos=[],uv=[],idx=[]
+   // 名称サインと橋脚も反射カメラに入れる。歩道・橋・前室は水面の外。
+   for(const ring of baselines){
+     const base=pos.length/3
+     for(const [u,v]of ring){
+       pos.push(...worldOcean(u,.036,v).toArray());uv.push(u,v)
+     }
+     for(const tri of T.ShapeUtils.triangulateShape(ring.map(a=>new T.Vector2(...a)),[]))idx.push(...tri.map(i=>base+i))
+   }
+   const g=new T.BufferGeometry()
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx)
+   const m=new T.Mesh(g,new T.ShaderMaterial({side:T.DoubleSide,vertexShader:vert,fragmentShader:poolShader,uniforms:{...shared,...light.uniforms,kind:wrap(4)}}))
+   m.name='海の蘇生　水盤と水中灯'
+   water.add(m);g.computeBoundingSphere()
+   zones.push({mesh:m,bounds:g.boundingSphere})
+ }
  {
    let {b,c}=plans.X02
    let paths=[],path=null,length=0,next=0,last=null,phase=0

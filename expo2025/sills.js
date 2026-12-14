@@ -2,6 +2,12 @@ import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 import {channel,incandescent} from './fixtures.js'
 import {festival,rampLevel,switchShed} from './festival.js'
+import {feast,feastGround} from './feast.js'
+import {ocean,bridgeLevel} from './ocean.js'
+import {brocade,brocadeGround} from './brocade.js'
+import {flame,flameGround} from './flame.js'
+import {studio} from './studio.js'
+import {mountain,mountainGround} from './mountain.js'
 import {fronts} from './fronts.js'
 const V=(...p)=>new T.Vector3(...p)
 const black=0x282b31,seam=0x191d23,steel=0x666c76,edge=0x797f87,chrome=0xbec0c3,handle=0xb4babb
@@ -315,15 +321,17 @@ function awning(S){
 }
 export async function sills(scene,light,letters,ring){
   const swap=switchShed(ring)
-  const [data,flowers,orbs]=await Promise.all(['sills','jasmine','orbs'].map(k=>fetch('model/'+k+'.json').then(r=>r.json())))
+  const [data,flowers,orbs,detail]=await Promise.all(['sills','jasmine','orbs','detail'].map(k=>fetch('model/'+k+'.json').then(r=>r.json())))
   const store=new Map(),colliders=[]
   const tick=[]
-  for(const info of data){
+  for(const info of [...data,...detail]){
     const s=kit(info,scene,light,letters)
     if(!store.has(info.group))store.set(info.group,[])
     store.get(info.group).push(s)
-    for(const row of info.doors)door(s,row)
-    awning(s)
+    if(info.profile){
+      for(const row of info.doors)door(s,row)
+      awning(s)
+    }
     const block=(a,b,c,d,r=.198)=>{
       const [x,,z]=s.world(a,0,b),[u,,v]=s.world(c,0,d)
       colliders.push([x,z,u-x,v-z,r*r])
@@ -332,7 +340,13 @@ export async function sills(scene,light,letters,ring){
       festival(s,block)
       tick.push(()=>swap(s.g.visible))
     }
-    fronts(s,block,tick,flowers,orbs)
+    if(s.key==='W02')mountain(s,block)
+    else if(s.key==='W04')await brocade(s,block)
+    else if(s.key==='W03')flame(s,block)
+    else if(s.key==='W06')ocean(s,block)
+    else if(s.key==='W05')feast(s,block)
+    else if(s.key==='W01')studio(s,block)
+    else fronts(s,block,tick,flowers,orbs)
     s.add()
   }
   function split(k,meshes){
@@ -364,5 +378,5 @@ export async function sills(scene,light,letters,ring){
     }
     return false
   }
-  return {split,update,blocked,rampLevel}
+  return {split,update,blocked,rampLevel:(x,z)=>bridgeLevel(x,z)??brocadeGround(x,z)??flameGround(x,z)??feastGround(x,z)??mountainGround(x,z)??rampLevel(x,z)}
 }
