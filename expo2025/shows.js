@@ -1,3 +1,4 @@
+import {asset} from './assets.js'
 import {acts} from './performance.js'
 import {icon} from './icons.js'
 const $=q=>document.querySelector(q)
@@ -15,7 +16,7 @@ export function shows(world,nav,player,ui){
     act.cues.forEach(([time,name],index)=>{
       const b=document.createElement('button'),art=new Image(),n=document.createElement('small'),label=document.createElement('strong'),start=document.createElement('time')
       art.alt='';art.loading='lazy';art.width=112;art.height=63
-      art.src='./views/'+active+'-'+time+'.webp'
+      art.src=asset('views/'+active+'-'+time+'.webp')
       art.addEventListener('error',()=>{art.hidden=true})
       n.textContent=pad(index+1)
       label.textContent=name;start.textContent=clock(time)

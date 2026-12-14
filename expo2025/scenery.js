@@ -1,3 +1,4 @@
+import {fitEscalatorRail} from './escalators.js'
 import {port} from './port.js'
 import * as T from './lib/three.module.min.js'
 import {garden} from './garden.js'
@@ -90,7 +91,8 @@ function rails(scene,light,nav){
     for(let i=0;i<n;i++){
       const a=tau*i/n,b=tau*(i+1)/n,h=hs[i],h1=hs[(i+1)%n]
       const p=V(r*c(a),h,r*s(a)),q=V(r*c(b),h1,r*s(b))
-      add(p.x,h+.53,p.z,.066,1.2,.067,silver,-a)
+      if(r===307.88&&!fitEscalatorRail(p,q))continue
+      add(p.x,p.y+.53,p.z,.066,1.2,.067,silver,-a)
       if(Math.abs(h-h1)>.58)continue
       for(const y of [.084,1.13]){
         const thick=y===1.13?.061:.038

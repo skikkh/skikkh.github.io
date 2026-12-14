@@ -1,3 +1,5 @@
+import {liftRegistration} from './escalators.js'
+import {vendingTreeConflict} from './vending.js'
 import {inochiTree} from './inochi.js'
 import {canopy} from './canopy.js'
 import * as T from './lib/three.module.min.js'
@@ -116,5 +118,5 @@ export async function garden(scene,light,nav,mobile){
   const deck=roof(scene,nav,light,herb,bush,mobile)
   herb.finish();bush.finish()
   const forest=canopy(scene,light,nav.park,trees,mobile)
-  return {trees:trees.filter(([x,z])=>!inochiTree(x,z)),update(p){deck(p);forest(p)}}
+  return {trees:trees.filter(([x,z])=>!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z)),update(p){deck(p);forest(p)}}
 }

@@ -7,11 +7,33 @@ export function encore(raw){
   let offset=0
   const read=()=>{const a=v.getUint16(offset,true);offset+=2;return a}
   const stable=read(),jets=Array.from({length:read()},read)
+  const last=read(),levels=[]
+  for(let k=0;k<last;k++){
+    const t=631+read()*.001
+    levels.push({t,offset})
+    offset+=2*jets.length
+  }
+  function segment(t,list){
+    let l=0,r=list.length-1
+    while(r-l>1){
+      const m=l+r>>1
+      if(list[m].t<=t)l=m
+      else r=m
+    }
+    return l
+  }
+  // 44か所を同時に点火せず、発光が読めた区間でだけ粒と煙を発生させる。
+  function source(i,t) {
+    const k=segment(t,levels),a=levels[k],b=levels[k+1],f=(t-a.t)/(b.t-a.t)
+    const rate=c=>mix(v.getUint8(a.offset+2*i+c),v.getUint8(b.offset+2*i+c),f)/255
+    return [rate(0),rate(1)]
+  }
   const frames=[]
   while(offset<raw.byteLength){
+    const t=start+v.getUint32(offset,true)*.001;offset+=4
     const n=read(),delta=n===stable&&frames.at(-1)?.n===n
     if(n>3000||offset+9*n>raw.byteLength)throw Error('隊形データの点数を確認してください')
-    const block={n,offset}
+    const block={n,offset,t}
     if(delta){
       const prev=frames.at(-1).offset
       for(let i=0;i<n*6;i+=2)v.setInt16(offset+i,v.getInt16(offset+i,true)+v.getInt16(prev+i,true),true)
@@ -27,19 +49,23 @@ export function encore(raw){
     return j<3?v.getInt16(o+2*i,true)/64:power[v.getUint8(o+i)]
   }
   function sample(f){
-    const q=frames[f-start*4]
+    const q=frames[f]
     if(!q)return []
     return Array.from({length:q.n},(_,i)=>[tex(q,i,0),tex(q,i,1),tex(q,i,3),tex(q,i,4),tex(q,i,5),tex(q,i,2)])
   }
   const absolute=(x,y,d)=>[-146-.96*x-.28*d,y,528-.28*x+.96*d]
   function origin(j,t){
-    const s=(t-start)*4,k=Math.floor(s)
-    return absolute(...[0,1,2].map(a=>mix(tex(frames[k],j,a),tex(frames[k+1],j,a),s-k)))
+    const k=segment(t,frames),a=frames[k],b=frames[k+1]
+    return absolute(...[0,1,2].map(i=>mix(tex(a,j,i),tex(b,j,i),(t-a.t)/(b.t-a.t))))
   }
-  const dust=veil(jets,origin)
-  const tail=fall(jets,origin)
+  function clock(t){
+    const f=segment(t,frames)
+    return f+Math.min(.999999,Math.max(0,(t-frames[f].t)/(frames[f+1].t-frames[f].t)))
+  }
+  const dust=veil(jets,origin,source)
+  const tail=fall(jets,origin,source)
   function animate(t,px){
-    const visible=t>632.25&&t<679
+    const visible=t>=631&&t<679
     for(const child of [tail,dust]){
       child.visible=visible&&(child===dust||t<658.5)
       if(child.visible){
@@ -49,7 +75,7 @@ export function encore(raw){
       }
     }
   }
-  return {sample,stable,absolute,animate,objects:[tail,dust]}
+  return {sample,clock,stable,absolute,animate,objects:[tail,dust]}
 }
 function sequence(seed){
   return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -58,20 +84,18 @@ function material(vertexShader,fragmentShader,add){
   return new T.ShaderMaterial({uniforms:{time:{value:0},px:{value:1}},vertexShader,fragmentShader,
     transparent:true,depthWrite:false,blending:add?T.AdditiveBlending:T.NormalBlending})
 }
-function range(k){
-  const u=Math.sin(57.32*k+.632)
-  return [632.63+.176*u,653.22+1.28*u+.531*Math.sin(k*.99)]
-}
-function fall(jets,origin){
+function fall(jets,origin,source){
   const rand=sequence(35861)
   const rows=[]
   // 各束は観測した文字の下端に追従。散り始めた粒は親の回転から離れて落下する。
-  for(const j of jets){
-    const [a,b]=range(j)
-    for(let t=a;t<b;t+=.042+.025*rand()){
+  for(const [i,j] of jets.entries()){
+    for(let t=631.08;t<655.06;t+=.011+.009*rand()){
+      const [level,length]=source(i,t)
+      if(level<.047||rand()>level*1.34)continue
       const start=origin(j,t)
-      const ember=rand()<.078
-      rows.push(...start,t-632,(rand()-.5)*2.15,rand(),rand(),ember?1.59+rand()*.89:.75+rand()*.69)
+      const ember=rand()<.049
+      const k=Math.min(1,length*1.31)
+      rows.push(...start,t-632,(rand()-.5)*1.71,rand(),rand()*level,ember?1.62+rand()*.855:(.71+rand()*.667)*(.474+.736*k))
     }
   }
   const g=new T.BufferGeometry(),buf=new T.InterleavedBuffer(new Float32Array(rows),8)
@@ -86,7 +110,7 @@ function fall(jets,origin){
       p.x-=p.y*slope.x;
       float d=dot(p,p);
       float h=75.*p.x*p.x+slope.y*p.y*p.y;
-      float k=.47*exp(-h)+.103*exp(-d*25.)+.036*exp(-d*10.);
+      float k=.276*exp(-h)+.057*exp(-d*25.)+.019*exp(-d*10.);
       gl_FragColor=vec4(pigment*k,1.);
     }`
   const m=material(`
@@ -99,13 +123,13 @@ function fall(jets,origin){
       float t=time-born;
       if(t<0.||t>drift.w){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
       float age=t/drift.w;
-      vec3 bend=vec3(.68+drift.x,0.,(drift.y-.5)*1.94);
-      vec3 force=vec3(.41,-4.23,0.)*t;
+      vec3 bend=vec3(-.426+drift.x,0.,(drift.y-.5)*1.94);
+      vec3 force=vec3(-.38,-4.23,.1)*t;
       vec3 p=position+t*(bend+force-vec3(0.,3.93+drift.z*1.893,0.));
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       float embers=step(1.54,drift.w);
       float l=px*projectionMatrix[1][1]/gl_Position.w;
-      gl_PointSize=clamp(l*(1.74-embers*.73+drift.z*.583),2.84,31.);
+      gl_PointSize=clamp(l*(1.86-embers*.83+drift.z*.58),2.84,31.);
       float k=1.-smoothstep(.43,1.,age);
       float scatter=.53+.47*abs(sin(31.*born+17.*time+6.28*drift.z));
       vec3 hot=mix(vec3(1.,.86,.46),vec3(1.,.33,.054),smoothstep(.516,1.,age));
@@ -119,14 +143,15 @@ function fall(jets,origin){
   return v
 }
 // まとまった煙は発生位置を少し遅れて離れ、風に流されながら、隣り合う渦が重なる。
-function veil(jets,origin){
+function veil(jets,origin,source){
   const rand=sequence(20132)
   let pts=[],seeds=[]
-  for(const j of jets){
-    const [a,b]=range(j)
-    for(let t=a;t<b;t+=.73+.249*rand()){
+  for(const [i,j] of jets.entries()){
+    for(let t=631.26;t<655.;t+=.39+.223*rand()){
+      const [level,length]=source(i,t)
+      if(level<.052||rand()>level*1.3)continue
       let [x,y,z]=origin(j,t)
-      pts.push(x,y-7.51+(rand()-.5)*3.48,z)
+      pts.push(x,y-2.3-6.79*length,z)
       seeds.push(t-632,rand(),rand(),rand())
     }
   }
@@ -143,14 +168,14 @@ function veil(jets,origin){
       if(t<0.||t>24.){gl_Position=vec4(2.,2.,2.,1.);gl_PointSize=1.;return;}
       vec3 p=position;
       p.y+=-4.9*(1.-exp(-t*.86))+t*(.27+seed.w*.83)+1.61*sin(t*.51+7.*seed.w);
-      p.x+=t*(1.743+1.047*seed.y)+sin(p.z+seed.z*6.28)*t*.226;
+      p.x-=t*(1.25+.83*seed.y)+sin(p.z+seed.z*6.28)*t*.226;
       p.z+=t*(seed.z-.37)+1.896*cos(seed.y*6.28+t*.22);
       gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
       float spread=9.67+t*(1.81+1.03*seed.z);
       gl_PointSize=clamp(spread*.5*px*projectionMatrix[1][1]/gl_Position.w,2.,284.);
-      float f=.156*smoothstep(0.,.64,t)*(1.-smoothstep(7.,24.,t))/(1.+.178*t);
+      float f=.185*smoothstep(0.,.64,t)*(1.-smoothstep(7.,24.,t))/(1.+.178*t);
       float warm=(1.-smoothstep(.15,4.51,t))*(1.-smoothstep(20.,23.,time));
-      mist=vec4(mix(vec3(.226,.211,.254),vec3(1.81,1.416,.67),warm),f);
+      mist=vec4(mix(vec3(.226,.211,.254),vec3(1.44,1.312,.724),warm),f);
       phase=vec2(seed.z*7.038-time*.037,seed.w*4.918+t*.05);
     }`,`
     varying vec4 mist;
@@ -173,7 +198,7 @@ function veil(jets,origin){
       float w=f(uv)*.573+f(uv*2.32)*.29+f(uv*5.38)*.137;
       gl_FragColor=vec4(mist.rgb,mist.a*smoothstep(.08,.83,w)*pow(max(0.,1.-4.*d),2.));
     }`,false)
-  let mists=new T.Points(g,m)
+  const mists=new T.Points(g,m)
   mists.frustumCulled=false;mists.renderOrder=41
   mists.name='風下へ散る細かな煙'
   return mists

@@ -473,7 +473,19 @@ export function controls(world,canvas,ui){
       const tanFov=view.fit.side*zoomRatio/ratio
       f=Math.min(111,Math.max(f,T.MathUtils.radToDeg(2*Math.atan(tanFov))))
     }
-    if(ratio>2.1)f*=.94
+    let offsetX=0,offsetY=0
+    if(ratio>2.1&&view.mode!=='show')f*=.94
+    if(view.mode==='show'&&!document.body.classList.contains('uncluttered')){
+      // 立ち位置と目線を保ち、再生バーや記録映像に重ならない範囲に投影する。
+      // 撮影用の全画面では、本来の画角へ戻す。
+      const {x,y,w,h}=screenBounds()
+      const base=Math.tan(rad(view.fov*.5))
+      const width=view.fit?view.fit.side*base/Math.tan(rad(view.fit.base*.5)):base*1.16
+      const span=Math.max(base*innerHeight/h,width*innerHeight/w)
+      f=Math.min(116,Math.max(f,T.MathUtils.radToDeg(2*Math.atan(span))))
+      offsetX=.5*(innerWidth-w)-x
+      offsetY=.5*(innerHeight-h)-y
+    }
     const stride=walking()?view.base.distanceTo(before):0
     if(walking()&&stride>.001&&stride<4&&assist!=='lap'){
       travel+=stride
@@ -496,6 +508,7 @@ export function controls(world,canvas,ui){
       f+=.48*sway
     }else sway=0
     world.aim(p.toArray(),t.toArray(),f,roll)
+    if(offsetX||offsetY)world.camera.setViewOffset(innerWidth,innerHeight,offsetX,offsetY,innerWidth,innerHeight)
     if(tiltShift)world.camera.setViewOffset(innerWidth,innerHeight,0,-innerHeight*.5*tiltShift/Math.tan(rad(f*.5)),innerWidth,innerHeight)
     drawTarget()
     if(aim.mode==='food')world.post.focus.set(aim.range,Math.min(17,innerHeight*.016))
@@ -513,12 +526,45 @@ export function controls(world,canvas,ui){
     moved=saved.moved
     ui.spot(point)
   }
+  let bounds
+  const buttons=document.getElementById('showControls'),clean=document.getElementById('cleanView'),audio=document.getElementById('audio')
+  const invalidate=()=>{bounds=null}
+  const reserve=new ResizeObserver(invalidate)
+  for(const node of [buttons,clean,audio])reserve.observe(node)
+  new MutationObserver(invalidate).observe(audio,{attributes:true,attributeFilter:['style','hidden','class']})
+  window.addEventListener('resize',invalidate)
+  function screenBounds(){
+    if(bounds)return bounds
+    const head=clean.getBoundingClientRect()
+    const end=buttons.getBoundingClientRect()
+    const top=head.height?Math.ceil(head.bottom)+6:6
+    const bottom=end.height?Math.floor(end.top)-9:innerHeight-4
+    const frame={x:0,y:top,w:innerWidth,h:Math.max(innerHeight*.33,bottom-top)}
+    if(!audio.hidden){
+      const box=audio.getBoundingClientRect()
+      if(box.height&&box.bottom>top&&box.top<bottom){
+        const right=box.x+box.width/2>innerWidth/2
+        const gap=right?box.left-6:innerWidth-box.right-6
+        const above=box.y+box.height/2<(top+bottom)/2
+        const free=above?bottom-box.bottom-6:box.top-top-6
+        const ar=1.38
+        if(free>innerHeight*.28&&Math.min(innerWidth,free*ar)>Math.min(gap,frame.h*ar)){
+          frame.y=above?box.bottom+6:top
+          frame.h=free
+        }else if(gap>innerWidth*.36){
+          frame.w=gap
+          frame.x=right?0:innerWidth-gap
+        }
+      }
+    }
+    return bounds=frame
+  }
   function fit(id,p,t,base){
     if(id!=='drone')return
     const dir=t.clone().sub(p).normalize()
     const right=dir.clone().cross(V(0,1,0)).normalize()
     let side=0
-    for(const u of [-164,164])for(const d of [-7,51]){
+    for(const u of [-175,181])for(const d of [-17,54]){
       const edge=V(-146-.96*u-.28*d,211,528-.28*u+.96*d).sub(p)
       side=Math.max(side,Math.abs(edge.dot(right))/Math.max(50,edge.dot(dir)))
     }

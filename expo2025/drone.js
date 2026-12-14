@@ -65,7 +65,7 @@ function track(a,b,r=1){
   return pairs
 }
 export async function droneSwarm(light,mobile){
-  const [search,first,end,columns]=await Promise.all([unpack('rays').then(rays),unpack('paths').then(paths),unpack('encore').then(encore),
+  const [search,first,end,columns]=await Promise.all([unpack('shafts').then(rays),unpack('paths').then(paths),unpack('applause').then(encore),
     Promise.all([unpack('stageflight'),unpack('sky-flux')]).then(([a,b])=>golden(a,light,mobile,new Uint8Array(b)))])
   const geometry=new T.BufferGeometry()
   const xyz=new T.BufferAttribute(new Float32Array(total*3),3)
@@ -96,11 +96,12 @@ export async function droneSwarm(light,mobile){
     end.animate(t,size)
     columns.update(t,size)
     search.update(t)
-    const i=Math.floor(t*4),u=t*4-i
+    const frame=t<594?t*4:2376+end.clock(t)
+    const i=Math.floor(frame),u=frame-i
     if(i!==index){
       if(i<2376)pairs=first(i)
       else{
-        const a=end.sample(i),b=end.sample(i+1)
+        const a=end.sample(i-2376),b=end.sample(i-2375)
         if(a.length===end.stable&&b.length===end.stable)pairs=a.map((p,k)=>[p,b[k]])
         else pairs=track(a,b,.324)
       }

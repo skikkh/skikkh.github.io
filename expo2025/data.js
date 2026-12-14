@@ -1,8 +1,9 @@
+import {asset} from './assets.js'
 import {relief} from './relief.js'
 import * as T from './lib/three.module.min.js'
 const path = 'model/'
 export async function unpack(name){
-  const r=await fetch(path+name+'.dat')
+  const r=await fetch(asset(path+name+'.dat'))
   if(!r.ok) throw Error(name+' '+r.status)
   return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
 }

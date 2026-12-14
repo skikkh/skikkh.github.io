@@ -1,3 +1,5 @@
+import {dutch} from './dutch.js'
+import {escalators} from './escalators.js'
 import {vending} from './vending.js'
 import {inochi} from './inochi.js'
 import {classifyShell} from './globe-surfaces.js'
@@ -48,6 +50,7 @@ export async function createWorld(canvas,progress,film=false){
   const ringMat=(g,t)=>g===200?webnet(light):g>=200?light.material(5,null,finishes[g-200]):g===100?light.material(2,t):light.material(0,t)
   progress(53)
   const [low,ring]=await Promise.all([loadMeshes('low',buildingMat),loadMeshes('timber',ringMat)])
+  const lifts=escalators(scene,light,ring,mobile)
   const groups=Object.keys(db).map(key=>({
     key,lo:low.filter(m=>m.userData.group===+key),
     boxes:db[key].map(({min,max})=>new T.Box3(new T.Vector3(...min),new T.Vector3(...max))),
@@ -55,6 +58,7 @@ export async function createWorld(canvas,progress,film=false){
   }))
   for(const m of low)classifyShell(m,false)
   withoutOldGates(low)
+  const nederland=await dutch(scene,light,low,ring)
   scene.add(...low,...ring)
   await parvis(scene,light,ring)
   const austria=await staff(scene,light,ring,gateSigns)
@@ -103,6 +107,7 @@ export async function createWorld(canvas,progress,film=false){
         }
       }
       for(const g of selected){
+        if(nederland&&g.key==='81')continue
         if(!g.hi){
           const meshes=await loadMeshes('b'+g.key,buildingMat)
           try{
@@ -132,6 +137,7 @@ export async function createWorld(canvas,progress,film=false){
     now=performance.now()*.001
     parkMist.update(camera.position,seconds)
     landscape.update(camera.position)
+    lifts.update(camera.position,seconds)
     drinks.update(camera.position)
     shore.update(groups)
     entries.update(groups,seconds)
