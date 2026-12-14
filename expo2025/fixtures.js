@@ -185,6 +185,7 @@ export async function illumination(scene,light,mobile){
   }
   for(const s of sections){s.mount.add();s.lamp.add();s.disc.add()}
   for(const [x,y,z,type] of data.path){
+    if(x>130&&x<151&&z>104&&z<126)continue // 譜面前の広場は実景と照合
     const low=type===1||type===2
     const w=low?.092:.132
     torch(x,y*.5-.04,z,w,y-.07,w,shade)
@@ -205,55 +206,7 @@ export async function illumination(scene,light,mobile){
       }
     }
   }
-  const type=channel(group,letters,light)
-  for(const east of [true,false]){
-    const cx=east?556.63:-589.42,cz=east?-147.41:-286.10
-    const u=east?.77591:.83236,v=east?.63085:.55424
-    const p=(t,h,s)=>V(cx+u*t+v*s,h,cz+v*t-u*s)
-    const h=east?8.19:6.8,span=east?118.92:145.8
-    const a=-Math.atan2(v,u),edge=east?14.45:16.
-    const normal=V(v,0,-u)
-    // 発光文字の背面レール
-    for(const side of [1,-1]){
-      for(let t=-span*.5+.42;t<span*.5;t+=1.857){
-        const b=p(t,h-.056,(edge-.257)*side)
-        strut(b.x,b.y,b.z,.714,.085,.222,bronze,a)
-        slab(b.x,b.y-.054,b.z,.701,.018,.144,0xffe5ab,a)
-        push(b.x,b.y-.077,b.z,.593,[1.208,.827,.481])
-      }
-      const outer=p(0,h-.119,side*(edge-.01))
-      strut(outer.x,outer.y,outer.z,span,.272,.235,0x998677,a)
-      slab(outer.x,h-.018,outer.z,span,.034,.251,0xfff6d6,a)
-      const z0=side*(edge-.454)
-      for(let x=-32;x<=32;x+=2.46){
-        const b=p(x,h+.34,z0)
-        strut(b.x,b.y,b.z,.068,.846,.089,bronze,a)
-      }
-      const signWidth=east?19.17:20.42
-      const dir=normal.clone().multiplyScalar(side)
-      type((east?'東ゲート EAST GATE':'西ゲート WEST GATE'),p(-16.82*side,h+.414,side*(edge-.317)),dir,signWidth,1.58,.142)
-      type('EXPO 2025 OSAKA,KANSAI,JAPAN',p(10.77*side,h+.414,side*(edge-.317)),dir,32.71,1.33,.142)
-      const bottom=p(0,h+.382,z0)
-      strut(bottom.x,bottom.y,bottom.z,64.,.081,.273,bronze,a)
-    }
-    for(let i=-14;i<=14;i++){
-      const t=i*3.89
-      const x=p(t,h-.127,0)
-      slab(x.x,x.y,x.z,.036,.015,2*edge-.65,0xffecbc,a)
-      // 改札端末、天板と通路を区切るステンレスの支柱
-      const l=p(t,.543,1.72)
-      strut(l.x,l.y,l.z,.356,1.09,1.428,0x736e6a,a)
-      strut(l.x,1.104,l.z,.391,.062,1.46,silver,a)
-      const lid=p(t,1.192,2.12)
-      strut(lid.x,lid.y,lid.z,.274,.153,.418,shade,a,.13)
-      slab(lid.x,lid.y+.087,lid.z,.207,.014,.272,0x44b9b3,a,.13)
-      for(const s of [-1.49,4.8]){
-        const post=p(t,.503,s)
-        torch(post.x,post.y,post.z,.082,1.01,.082,steel)
-        torch(post.x,.068,post.z,.197,.131,.197,shade)
-      }
-    }
-  }
+  // 東西の門は、屋根の断面、文字、通路各列の部材を gates.js でまとめて作る。
   torch.add();strut.add();prism.add();slab.add()
   const dots=beacons(group,light,points)
   group.add(metal);scene.add(group)
@@ -265,5 +218,5 @@ export async function illumination(scene,light,mobile){
     }
     dots.visible=light.uniforms.night.value>.5||light.uniforms.after.value>.03
   }
-  return {group,update,type,posts:data.path}
+  return {group,update,type:channel(group,letters,light),posts:data.path}
 }

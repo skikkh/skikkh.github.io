@@ -5,20 +5,6 @@ import {batch} from './scenery.js'
 // 47-2 の2棟の内壁。各面の上端にある切り欠きから、筐体の幅と高さを採寸。
 const left=[216.17262,-30.34924,-.9853223,.1707044]
 const right=[128.34857+89.0906*.9020579,-15.2692-89.0906*.431615,-.9020579,.431615]
-export function displayFilter(){return `
-#ifdef FACADES
-bool frontLED(vec3 p,vec2 n){
-  vec2 d=p.xz-vec2(216.17262,-30.34924);
-  vec2 a=vec2(-.9853223,.1707044);
-  vec2 e=p.xz-vec2(208.711,-53.722);
-  vec2 b=vec2(-.9020579,.431615);
-  vec2 delta=vec2(dot(d,vec2(-a.y,a.x)),dot(e,vec2(b.y,-b.x)));
-  vec2 u=vec2(dot(d,a),dot(e,b));
-  return (abs(delta.x)<.024&&u.x>.001&&u.x<27.32&&abs(dot(n,a))<.048)
-    || (abs(delta.y)<.024&&u.y>.001&&u.y<27.32&&abs(dot(n,b))<.048);
-}
-#endif
-`}
 const program=`
 uniform float flip;
 uniform float captureFloor;

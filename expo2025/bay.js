@@ -1,14 +1,16 @@
+import {reflectiveInterface} from './micro.js'
 import {splashField,seaMesh,oscillate,spectrum} from './hydrodynamics.js'
 import {basins} from './basins.js'
 import {pond} from './pond.js'
 import * as T from './lib/three.module.min.js'
 import {shade,air,varying,wrap} from './light.js'
 const sea=-1.15
-export function island(scene,light){
+export function island(scene,light,park){
   const coords=[[-963,-337],[-495,-1032],[804,-1032],[1510,-898],[1510,-38],[849,790],[742,718],[-407,633]]
   const lagoon=[[-652,12],[359,307],[129,639],[-393,598]]
   const shape=new T.Shape(coords.map(([x,z])=>new T.Vector2(x,-z)))
   shape.holes.push(new T.Path(lagoon.map(([x,z])=>new T.Vector2(x,-z))))
+  park.surface(scene,light,shape)
   const surface=new T.Mesh(new T.ShapeGeometry(shape),light.material(1))
   surface.rotateX(-Math.PI/2)
   scene.add(surface)
@@ -22,7 +24,7 @@ export function island(scene,light){
     scene.add(m)
   }
 }
-export async function water(renderer,scene,light,mobile,film,jets){
+export async function water(renderer,scene,light,mobile,film,jets,parkMap){
   const hdr=renderer.extensions.has('EXT_color_buffer_float')&&renderer.extensions.has('OES_texture_float_linear')
   const type=hdr?T.HalfFloatType:T.UnsignedByteType
   const make=()=>new T.WebGLRenderTarget(2,2,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,type})
@@ -54,7 +56,7 @@ export async function water(renderer,scene,light,mobile,film,jets){
       if(hasSplash>.5)P.y+=impulse(localWater(P.xz)).r;
       gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
     }`,
-    fragmentShader:varying+air+shade+hydrology+`
+    fragmentShader:varying+air+shade+hydrology+reflectiveInterface+`
     uniform sampler2D reflection,mirrorDepth;
     uniform vec2 nearFar;
     uniform mat4 mirrored;
@@ -130,7 +132,7 @@ export async function water(renderer,scene,light,mobile,film,jets){
       float skyWeight;
       vec3 mirror=radiance(ray,view,alpha,skyWeight);
       float nv=sat(dot(n,view));
-      float fres=.02037+.97963*pow(1.-nv,5.);
+      float fres=fresnelDielectric(nv,1.,1.333);
       float reef=noise(p*.023);
       vec3 c=mix(vec3(.048,.331,.347),vec3(.061,.431,.434),reef);
       c=mix(c,vec3(.033,.117,.21),dusk*.82+smoothstep(400.,2000.,r)*.18);
@@ -165,12 +167,23 @@ export async function water(renderer,scene,light,mobile,film,jets){
   surface.visible=false
   scene.add(surface)
   const up=new T.Vector3(),target=new T.Vector3()
-  const park=pond(scene,light,shared)
+  const park=pond(scene,light,shared,parkMap)
   const pools=await basins(scene,light,shared)
   const land=scene.getObjectByName('夢洲の地面')
+  // 実測高の違う水盤が同じ反射カメラを奪い合わないよう、各水位の投影を別々に維持する。
+  const surfaces=new Map(),frustum=new T.Frustum(),clip=new T.Matrix4()
+  for(const obj of park.patches){
+    const k=obj.level.toFixed(3)
+    if(!surfaces.has(k))surfaces.set(k,{level:obj.level,target:make(),projection:new T.Matrix4(),objs:[]})
+    const sheet=surfaces.get(k),mat=obj.mesh.material.uniforms
+    sheet.objs.push(obj)
+    mat.reflection=wrap(sheet.target.texture)
+    mat.mirrored=wrap(sheet.projection)
+  }
   return (camera,render=true,targetBuffer)=>{
     const p=camera.position,u=light.uniforms
-    const inPark=park.update(p)|pools.update(p)
+    const poolView=pools.update(p),grove=park.update(p)
+    const inPark=poolView
     simulation.step(u.time.value,jets.visible)
     u.wetMirror.value=null
     function mirrorPass(level,buffer,transform,scale,overScan){
@@ -186,21 +199,35 @@ export async function water(renderer,scene,light,mobile,film,jets){
       cam.lookAt(target.add(cam.position));cam.updateMatrixWorld()
       transform.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
       uniforms.nearFar.value.set(cam.near,cam.far)
-      u.captureFloor.value=level-.049
+      u.captureFloor.value=level+.002
       renderer.setRenderTarget(buffer)
       renderer.render(scene,cam)
       renderer.setRenderTarget(null)
       u.captureFloor.value=-200
     }
-    if(render||inPark){
+    const rForest=Math.hypot(p.x-10.61,p.z+103.85)
+    if(render&&!(rForest<96&&p.y<48)||inPark){
       if(inPark)land.visible=false
-      mirrorPass(inPark?.036:sea,fb,reflected,film?.96:mobile?.64:.835,1.12)
+      mirrorPass(poolView?.036:sea,fb,reflected,film?.96:mobile?.64:.835,1.12)
       land.visible=true
+    }
+    frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const sheet of surfaces.values()){
+      let dist=Infinity
+      for(const {bounds,mesh} of sheet.objs){
+        mesh.material.uniforms.pondReady.value=0
+        mesh.visible=frustum.intersectsBox(bounds)
+        if(mesh.visible)dist=Math.min(dist,bounds.distanceToPoint(p))
+      }
+      if(!grove||dist>78||dist>42&&p.y<8)continue
+      const k=dist<=19?(film?.91:mobile?.53:.748):dist<=40?.454:.26
+      mirrorPass(sheet.level,sheet.target,sheet.projection,k,1.093)
+      for(const {mesh} of sheet.objs)mesh.material.uniforms.pondReady.value=1
     }
     if(u.rain.value>.5&&p.y<114){
       const r=Math.hypot(p.x,p.z)
       const roof=r>306&&r<338&&p.y>12.6&&p.y<27
-      const level=roof?12.43:.012
+      const level=roof?12.43:parkMap.ground(p.x,p.z)+.012
       land.visible=false
       u.wetLevel.value=level
       mirrorPass(level,street,u.wetProjection.value,film?.76:mobile?.48:.67,1.045)

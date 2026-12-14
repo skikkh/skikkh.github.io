@@ -1,3 +1,4 @@
+import {relief} from './relief.js'
 import * as T from './lib/three.module.min.js'
 const path = 'model/'
 export async function unpack(name){
@@ -112,7 +113,7 @@ export function freeMeshes(meshes){
   }
 }
 export async function terrain(){
-  const [data,ext]=await Promise.all([unpack('nav'),unpack('west')])
+  const [data,ext,park]=await Promise.all([unpack('nav'),unpack('west'),relief(unpack)])
   const westWalls=new Uint8Array(ext,0,393216),westMap=new Uint8Array(ext,393216)
   const walls=new Uint8Array(data,0,2097152)
   const roof=new Uint8Array(data,walls.byteLength,16777216)
@@ -133,5 +134,5 @@ export async function terrain(){
   }
   const height=(x,z)=>roof[index(x,z)]*.1
   const elevation=(x,z)=>x< -815?westMap[Math.round(x/1.6+688)+192*Math.round(z/1.6+512)]:map[Math.round(x/1.6+512)+1024*Math.round(z/1.6+512)]
-  return {ao,blocked,height,map,elevation,westMap}
+  return {ao,blocked,height,map,elevation,westMap,park,ground:park.ground}
 }

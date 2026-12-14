@@ -56,15 +56,53 @@ float gatePavement(vec3 p,bool east){
 vec3 wavePaving(vec3 p,vec3 original,bool east){
  vec2 uv=gateUV(p.xz,east);
  float t=gatePavement(p,east);
- vec2 coord=uv*vec2(2.05,2.21);
- coord.x+=.5*mod(floor(coord.y),2.);
- float slot=spacing(coord.x,1.),z=spacing(coord.y,1.);
- float a=fwidth(coord.y)+.01;
- float line=(1.-smoothstep(.333,.35+min(.17,a),slot))*(1.-smoothstep(.012,.059+min(.12,a),z));
+ vec2 coord=uv/vec2(.102,.405);
+ coord.y+=.5*mod(floor(coord.x),2.);
+ vec2 a=max(vec2(.002),fwidth(coord));
+ vec2 seam=abs(fract(coord+.5)-.5);
+ vec2 joint=(1.-smoothstep(vec2(.003),a*.84+vec2(.016,.005),seam))*min(vec2(1.),vec2(.033,.01)/a);
  float wave=sin((uv.x+.57*uv.y)*.61+sin(uv.y*.5)*2.)*.47+.51;
- float dash=mix(line,.108,smoothstep(.13,.73,a))*smoothstep(.13,.91,wave);
- vec3 stone=vec3(.282,.299,.335)*(.654+.927*luma(original))+.645*dash;
- return mix(original,stone,t*(east?.89:.47));
+ vec2 q=floor(coord);
+ float grainValue=woodSeed(q),stock=woodSeed(q+14.2);
+ float pale=smoothstep(.871,.956,grainValue)*smoothstep(.07,.78,wave);
+ float color=mix(.894+.289*stock+.447*pale,1.058,smoothstep(.39,1.05,a.x));
+ vec3 pavers=vec3(.569,.579,.608)*color*(.94+.104*luma(original));
+ pavers*=1.-.46*max(joint.x,joint.y);
+ float micro=texture2D(grain,p.xz*1.08).r;
+ vec3 fine=vec3(.507,.509,.512)*(.922+.163*micro);
+ float local=smoothstep(-.035,.035,uv.y+(east?14.51:16.))*(1.-smoothstep(16.21,16.31,uv.y));
+ float end=1.-smoothstep((east?60.:73.),(east?62.:75.),abs(uv.x));
+ vec3 stone=mix(pavers,fine,local*end);
+ return mix(original,stone,t);
+}
+vec3 gateBoards(vec3 p,vec3 n,float d){
+ bool east=p.x>0.;
+ if(n.y>.41)return east?vec3(.856,.869,.867):vec3(.445,.468,.47);
+ if(abs(n.y)<.154)return vec3(.557,.428,.314);
+ vec2 uv=gateUV(p.xz,east);
+ float span=east?119.11:146.;
+ float row=east?266.:300.;
+ vec2 board=(uv+vec2(span*.5,east?14.51:16.))*vec2((east?60.:73.)/span,row/(east?29.02:32.));
+ vec2 cell=floor(board),at=fract(board);
+ float seed=woodSeed(cell),b=woodSeed(cell+12.);
+ vec2 tile=vec2(uv.x*.21+seed,(floor(b*13.)+.059+.88*at.y)/13.);
+ vec2 dx=dFdx(board)*vec2(.411,.0677),dy=dFdy(board)*vec2(.411,.0677);
+ vec3 timber=textureGrad(wood,tile,dx,dy).rgb;
+ float knotSeed=woodSeed(cell+2.7);
+ vec2 axis=(at-vec2(.15+.7*knotSeed,.31+.338*b))*vec2(13.2,1.);
+ float knot=length(axis);
+ float band=uv.y*211.+.63*sin(uv.x*5.+4.*b)+.47*sin(uv.y*63.);
+ band+=2.81*exp(-knot*knot*5.)*sign(axis.y);
+ float detail=1.-smoothstep(.16,.88,fwidth(board.y));
+ float late=filteredRings(band,fwidth(band));
+ float burl=(1.-smoothstep(.068,.161,knot))*step(.716,knotSeed);
+ vec2 joints=min(at,1.-at);
+ vec2 f=max(fwidth(board),vec2(.0001));
+ vec2 slot=(1.-smoothstep(vec2(.0),vec2(.003,.021)+f*.866,joints))*min(vec2(1.),vec2(.006,.037)/f);
+ vec3 value=mix(vec3(.764,.614,.434),timber*vec3(1.46,1.53,1.58),.713);
+ value*=1.+detail*((seed-.5)*.162-.716*burl+(.282-late)*.178);
+ value*=1.-.568*max(slot.x,slot.y);
+ return value;
 }
 // 木の庇から下向きに出る光、地上の照度と低い角度に出る艶を一致させる。
 vec3 gateGround(vec3 p,vec3 n,vec3 base,vec3 view,bool east){
@@ -340,6 +378,11 @@ vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
    c+=incandescent*paper*(.097+.576*smoothstep(.4,.8,sat(-n.y)));
  }
  c=max(vec3(0.),c)*warm;
+ if(id==63){
+   float rim=peak((v-5.)*.23)*(.43+.24*peak((u+4.)*.2));
+   c=base*mix(vec3(.213,.194,.182),vec3(.413,.288,.188),rim);
+   c+=primary*.089*paper*floor;
+ }
  if(id==39)c*=vec3(.862,.804,.679);
  float e=max(c.r,max(c.g,c.b));
  c*=mix(.922,.625,smoothstep(.29,1.36,e));
@@ -352,3 +395,17 @@ vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
 }
 #endif
 `
+export function displayFilter(){return `
+#ifdef FACADES
+bool frontLED(vec3 p,vec2 n){
+  vec2 d=p.xz-vec2(216.17262,-30.34924);
+  vec2 a=vec2(-.9853223,.1707044);
+  vec2 e=p.xz-vec2(208.711,-53.722);
+  vec2 b=vec2(-.9020579,.431615);
+  vec2 delta=vec2(dot(d,vec2(-a.y,a.x)),dot(e,vec2(b.y,-b.x)));
+  vec2 u=vec2(dot(d,a),dot(e,b));
+  return (abs(delta.x)<.024&&u.x>.001&&u.x<27.32&&abs(dot(n,a))<.048)
+    || (abs(delta.y)<.024&&u.y>.001&&u.y<27.32&&abs(dot(n,b))<.048);
+}
+#endif
+`}

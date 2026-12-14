@@ -1,4 +1,4 @@
-import {distanceToPond,trail} from './pond.js'
+import {canopy} from './canopy.js'
 import * as T from './lib/three.module.min.js'
 import {texture} from './data.js'
 import {air,shade,wrap} from './light.js'
@@ -110,37 +110,10 @@ function roof(scene,nav,light,herb,bush,mobile){
   }
 }
 export async function garden(scene,light,nav,mobile){
-  const [list,...maps]=await Promise.all([fetch('model/grove.json').then(r=>r.json()),...['tree','branch','herb','crown','bush'].map(k=>texture(k))])
-  const trees=list.filter(([x,z])=>!trail(x,z))
-  const [trunk,twig,herb,canopy,bush]=maps.map((tex,i)=>blades(scene,light,tex,i===3))
-  const wood=batch(scene,light.material(5,null,[1,1,1]),new T.CylinderGeometry(.25,.5,1,6))
-  const colors=[0xdfe58e,0xc5e1be,0xf4de74,0xbbe59a,0xddf8a2,0xefe5a4].map(v=>new T.Color(v).convertLinearToSRGB())
-  for(let [x,z,h] of trees){
-    if(z-.292*x>185&&x>-197&&x<66)continue
-    if(Math.hypot(x,z)>500)h*=1.28
-    const a=rand()*tau,k=colors[Math.floor(rand()*colors.length)].clone().multiplyScalar(.85+rand()*.46)
-    trunk(x,h*.48,z,h*1.05,h*1.078,1,k,a)
-    trunk(x,h*.48,z,h*.97,h*1.078,1,k,a+1.57)
-    canopy(x,h*.71,z,h*.98,h*.94,1,k,a,-1.57)
-    wood(x,h*.238,z,.034*h,h*.491,.034*h,0x655744)
-    for(let j=0;j<(mobile?3:7);j++){
-      let b=a+j*2.4,r=h*(.091+rand()*.124),y=(.495+.233*rand())*h
-      let tx=x+r*c(b),tz=z+r*s(b)
-      let size=h*(.235+.173*rand())
-      if(j%3===0)wood.bar(V(x,h*.31,z),V(tx,y,tz),h*.014,0x625344)
-      twig(tx,y,tz,size,size*.9,1,k,b,-.8+rand()*1.6,rand()*.68-.34)
-    }
-    for(let j=0;j<3;j++)herb(x+rand()-.5,.23,z+rand()-.5,1.16,1,1,0xa1cf81,a+j*2.11,-.18)
-  }
-  for(let i=0;i<(mobile?1600:3350);i++){
-    let x=rand()*133-52,z=rand()*105-151
-    if(trail(x,z)||distanceToPond(x,z)>59)continue
-    let size=.8+rand()*2.4
-    twig(x,.47*size,z,size*1.2,size,1,colors[i%6],i,rand()-.5)
-    herb(x,.23,z,1.11,.91,1,0x99c762,i+1,rand()-.5)
-  }
-  const update=roof(scene,nav,light,herb,bush,mobile)
-  for(let b of [trunk,twig,herb,canopy,bush])b.finish()
-  wood.add()
-  return {trees,update}
+  const [trees,plants,shrubs]=await Promise.all([fetch('model/grove.json').then(r=>r.json()),texture('herb'),texture('bush')])
+  const herb=blades(scene,light,plants),bush=blades(scene,light,shrubs)
+  const deck=roof(scene,nav,light,herb,bush,mobile)
+  herb.finish();bush.finish()
+  const forest=canopy(scene,light,nav.park,trees,mobile)
+  return {trees,update(p){deck(p);forest(p)}}
 }

@@ -7,7 +7,9 @@ function clear(a,b,allowed){
   return true
 }
 export function route(start,target,allowed){
-  const space=.4
+  // 幅80 cmの開口は、格子が斜めに横断しても中心を通れる間隔で探索する。
+  const inLane=Math.hypot(start.x-556.63,start.z+147.41)<85||Math.hypot(start.x+589.42,start.z+286.1)<96
+  const space=inLane?.218:.4
   const length=Math.hypot(target.x-start.x,target.z-start.z)
   if(length<.12)return []
   if(clear(start,target,allowed))return [target]

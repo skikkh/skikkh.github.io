@@ -187,6 +187,9 @@ async function start(){
     if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()))
     if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
     if(pending)await show.start(pending)
+    else if(nav.focus.mode==='walk'){
+      await world.detail(nav.focus.base,41,1).catch(e=>console.warn('入口の読み込み',e))
+    }
     frame(performance.now())
     requestAnimationFrame(()=>{body.classList.remove('loading');loading=false})
   }catch(e){

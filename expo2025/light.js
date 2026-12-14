@@ -1,6 +1,8 @@
-import {displayFilter} from './canyon.js'
-import {buildingInput,receiveLight,lighting} from './lighting.js'
+import {areaRig,localLight} from './linear-light.js'
+import {microSurface,reflectiveInterface,residualDrops} from './micro.js'
+import {displayFilter,buildingInput,receiveLight,lighting} from './lighting.js'
 import {wallLight} from './cascades.js'
+import {timberShader} from './timber.js'
 import {stains} from './wet.js'
 import {dayCurve,cloudShader} from './weather.js'
 import {heavens} from './mirage.js'
@@ -12,15 +14,25 @@ const varying=`
 varying vec3 P;
 varying vec2 U;
 varying vec3 col;
+varying vec3 toolNormal;
 `
 const vert=varying+buildingInput+`
+#ifdef PRINT_ATLAS
+attribute vec4 printUV;
+#endif
 void main(){
   `+receiveLight+`
   U=uv;
+  #ifdef PRINT_ATLAS
+  U=uv*printUV.zw+printUV.xy;
+  #endif
   col=vec3(1.);
   vec4 world=vec4(position,1.);
+  vec3 normalL=normal;
   #ifdef USE_INSTANCING
     world=instanceMatrix*world;
+    mat3 frame=mat3(instanceMatrix);
+    normalL=frame*(normal/max(vec3(.0000001),vec3(dot(frame[0],frame[0]),dot(frame[1],frame[1]),dot(frame[2],frame[2]))));
   #endif
   #ifdef USE_INSTANCING_COLOR
     col=instanceColor;
@@ -28,6 +40,7 @@ void main(){
   #ifdef USE_COLOR
     col*=color.rgb;
   #endif
+  toolNormal=normalize(mat3(modelMatrix)*normalL+vec3(.000000001));
   world=modelMatrix*world;
   P=world.xyz;
   gl_Position=projectionMatrix*viewMatrix*world;
@@ -127,6 +140,18 @@ vec3 surfaceNormal(sampler2D map,vec2 uv,vec3 n,vec3 view,float strength){
   vec2 m=texture2D(map,uv).xy*2.-1.;
   return normalize(n+strength*(S*m.x-T*m.y)*inversesqrt(max(1.e-12,max(dot(S,S),dot(T,T)))));
 }
+
+  // 06OC95982D の舗装境界。直交した壁面グリッドとは異なる敷地の折れ線に従う。
+  float mirrorSite(vec2 p){
+    float edge=1e3;
+    edge=min(edge,dot(p-vec2(-40.211,139.957),vec2(0.824480,0.565892)));
+    edge=min(edge,dot(p-vec2(-27.201,121.002),vec2(0.006177,0.999981)));
+    edge=min(edge,dot(p-vec2(-17.326,120.941),vec2(-0.579152,0.815219)));
+    edge=min(edge,dot(p-vec2(9.541,140.028),vec2(-0.935940,-0.352159)));
+    edge=min(edge,dot(p-vec2(-3.989,175.987),vec2(0.465169,-0.885222)));
+    edge=min(edge,dot(p-vec2(-19.038,168.079),vec2(0.798887,-0.601481)));
+    return edge;
+  }
 uniform vec3 tint;
 #ifdef FACADES
 const int kind=0;
@@ -135,7 +160,7 @@ uniform int kind;
 #endif
 uniform float spectacle;
 uniform bool mapped;
-`+stains+lighting+wallLight+displayFilter()+`
+`+localLight+reflectiveInterface+residualDrops+stains+timberShader+microSurface+lighting+wallLight+displayFilter()+`
 void main(){
   if(P.y<captureFloor)discard;
   #ifdef FACADES
@@ -143,6 +168,7 @@ void main(){
     if((building==117.&&P.y>8.68)||(building==131.&&P.y>7.594))discard;
   #endif
   vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+  if((kind==9||kind==10||kind==11)&&abs(dot(toolNormal,n))>.62)n=normalize(toolNormal)*sign(dot(toolNormal,n));
   vec3 view=normalize(cameraPosition-P);
   float dist=distance(P,cameraPosition);
   float r=length(P.xz);
@@ -162,39 +188,86 @@ void main(){
     vec3 plaza=pave*vec3(1.29,1.37,1.5);
     float ringway=smoothstep(304.,307.,r)*(1.-smoothstep(338.,340.,r));
     if(ringway>.1){
-      vec2 deck=vec2(atan(P.z,P.x)*60.,r*.19);
-      vec3 strip=texture2D(stone,deck).rgb*vec3(1.5,1.51,1.52);
-      float line=abs(fract((r-307.)/7.25)-.5);
-      plaza=mix(plaza,strip*(.90+.1*smoothstep(.002,.013,line)),ringway);
+      // 細粒の舗装。大判タイルの見た目と法線はここで切り替える。
+      vec2 deck=vec2(atan(P.z,P.x)*322.6,r);
+      vec3 fines=texture2D(grain,road*.291).rgb;
+      vec3 pebble=texture2D(grain,road*.871).rgb;
+      float line=abs(fract((r-307.02)/7.2+.5)-.5);
+      float wear=smoothstep(.12,.98,fines.r+.225*pebble.r+.08*sin(deck.x*.27));
+      vec3 warmGrey=vec3(.914,.815,.759)*(.91+.093*wear);
+      float aggregate=clamp(pebble.r-.42,-.15,.244);
+      vec3 strip=warmGrey*(.881+.45*aggregate+.16*fines.g+.25*sampleGrit.b);
+      plaza=mix(plaza,strip*(.927+.073*smoothstep(.0,.0025,line)),ringway);
       green*=1.-ringway;
     }
     vec3 lawn=texture2D(grass,P.xz*.19).rgb*vec3(.78,1.26,.68);
     green*=1.-smoothstep(0.,.23,max(0.,ortho.g-.28));
     plaza=mix(plaza,lawn,green);
     float border=abs(fract(road.x/4.)-.5);
-    plaza*=.972+.028*smoothstep(.0,.012,border);
+    plaza*=mix(.972+.028*smoothstep(.0,.012,border),1.,ringway);
     if(abs(P.z-.292*P.x-195.)<6.){
       plaza=mix(plaza,texture2D(wood,road*.13).rgb*vec3(1.32,1.37,1.4),.72);
     }
-    float grove=length(P.xz-vec2(12.,-102.));
-    if(grove<57.){
-      float a=atan(P.z+102.,P.x-12.);
-      float trail=min(abs(grove-35.-3.6*cos(a+.9)),abs(grove-20.-6.3*cos(a+.3)));
-      float path=1.-smoothstep(1.12,1.66,trail);
-      vec3 dirt=texture2D(grass,P.xz*.33).rgb*vec3(.61,.89,.48);
-      vec3 moss=mix(dirt,vec3(texture2D(grain,P.xz*.455).r+.071)*vec3(.89,.82,.69),path);
-      plaza=mix(plaza,moss,1.-smoothstep(39.,57.,grove));
-      if(grove<10.3)plaza=vec3(.095,.18,.12);
+    float footpath=0.,leafCover=0.;
+    if(mapped){
+      vec4 survey=texture2D(tex,U);
+      leafCover=survey.r;
+      footpath=survey.g;
+      float damp=clamp((survey.a*255.-4.)/248.,0.,1.);
+      // 砕石を洗い出した路面と薄茶色の道。築山では落葉、湿った土、細かな下草が混ざる。
+      vec3 dust=texture2D(grain,road*.543).rgb;
+      vec3 stoneGrit=texture2D(grain,road*.893).rgb;
+      vec3 bank=texture2D(grass,P.xz*.269).rgb*vec3(1.18,1.05,.904);
+      vec3 leaves=mix(vec3(.329,.273,.161),vec3(.205,.284,.159),smoothstep(.26,.83,dust.b));
+      vec3 loam=mix(leaves*.93,bank,.567)*(.788+.36*dust.g+.191*stoneGrit.g);
+      vec3 track=vec3(.844,.71,.618)*(.789+.21*dust.r+.265*clamp(stoneGrit.r,.295,.75));
+      float stepCut=abs(fract((P.x*.314-P.z*.812)*.53)-.5);
+      track*=.939+.061*smoothstep(.0,.012,stepCut);
+      vec3 terrazzo=vec3(.693,.682,.667)*(.714+.362*dust.r+.315*stoneGrit.r);
+      vec3 lining=mix(terrazzo,loam,smoothstep(.03,.71,leafCover));
+      plaza=mix(plaza,mix(lining,track,footpath),survey.b);
+      if(length(P.xz-vec2(10.61,-103.85))<9.46)plaza=vec3(.061,.090,.063);
     }
     float blend=inside*(1.-smoothstep(120.,760.,dist)*.47);
     blend=max(blend,ringway);
     base=mix(ortho*1.05,plaza,blend);
+    float darkApron=0.;
+    if(abs(P.x+15.)<29.&&abs(P.z-149.)<30.){
+      float edge=mirrorSite(P.xz);
+      float aa=clamp(fwidth(edge),.001,.14);
+      darkApron=smoothstep(-aa,aa,edge);
+      float rim=1.-smoothstep(.025,.034+aa,abs(edge+.06));
+      float stripe=1.-smoothstep(.112,.134+aa,abs(edge+.42));
+      vec3 noise=texture2D(grain,road*.847).rgb;
+      vec3 fines=texture2D(grain,road*1.923).rgb;
+      vec3 basalt=vec3(.115,.119,.131)*(.53+noise.r*.71+fines.b*.33);
+      float stones=smoothstep(.61,.835,noise.r)*smoothstep(.51,.65,fines.r);
+      basalt+=.117*stones;
+      float whiteLine=(1.-smoothstep(.067,.098+aa,abs(dot(P.xz-vec2(-23.91,155.65),vec2(.93,.367)))))*smoothstep(151.65,152.11,P.z);
+      basalt=mix(basalt,vec3(.62,.63,.586)*(.499+noise.g),whiteLine);
+      base=mix(base,basalt,darkApron);
+      base=mix(base,vec3(.874,.695,.342),stripe*.49);
+      base*=1.-rim*.41;
+    }
     if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true);
     if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false);
     float o=texture2D(ambient,P.xz/1638.4+.5).r;
     occ=(1.-o*.478)*(1.-ringway*.056);
+    vec2 dp=max(abs(dFdx(P.xz)),abs(dFdy(P.xz)));
     if(dist<95.){
-      n=surfaceNormal(stoneNormal,road*.204,n,cameraPosition-P,.56*(1.-smoothstep(34.,95.,dist)));
+      float fine=max(max(darkApron,ringway),footpath);
+      float apron=abs(P.x)>421.?gatePavement(P,P.x>0.):0.;
+      fine=max(fine,apron);
+      n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-.842*apron)*(1.-smoothstep(34.,95.,dist)));
+      float chip=.148+.193*footpath+.066*ringway;
+      if(apron>.01){
+        vec2 face=gateUV(P.xz,P.x>0.);
+        float center=1.-smoothstep(-.019,.019,abs(face.y-(P.x>0.?.87:.14))-(P.x>0.?15.38:16.14));
+        chip=mix(chip,.068+.515*center,apron);
+      }
+      chip*=1.-max(leafCover,green);
+      if(mapped)chip*=.37+.61*footpath;
+      if(P.y<.08||mapped)washAggregate(base,n,P.xz,chip,max(dp.x,dp.y),rain);
     }
   }else if(kind==2){
     vec3 photo=U.x<1.5?texture2D(tex,U).rgb:vec3(0.);
@@ -216,10 +289,9 @@ void main(){
       }
     }else{
       vec2 grainDir=U.x>1.5?U:vec2(h*.193,(local.x+local.y)*.27);
-      vec3 timber=texture2D(wood,grainDir).rgb;
-      base=timber*vec3(1.36,1.31,1.22);
-      if(dist<40.)n=surfaceNormal(woodNormal,grainDir,n,cameraPosition-P,.63);
-      if(h<.46)base=tile*1.27;
+      base=glulam(grainDir,local,P,n,dist);
+      // 木柱が仕上げ面に直接接する。下端の土はねと濡れは色だけにとどめる。
+      base*=1.-.048*exp(-4.2*max(.0,h));
       if(photo.r>.77&&photo.g>.77)base=vec3(.95,.93,.9)*(.7+tile*.68);
       occ=.91+.09*smoothstep(0.,.8,h);
     }
@@ -246,6 +318,27 @@ void main(){
   if(kind==5){
     gloss=.14;
     base*=.89+tile*.237;
+    if(U.x>8.){
+      // いのちの未来の水盤に据えられた濃色の石
+      float dust=texture2D(grain,vec2(P.x+P.z*.296,P.z+P.y)*1.25).r;
+      base=vec3(.098,.093,.092)*(.38+1.83*dust);
+      gloss=.237;
+    }
+  }
+  if(kind==8){base=gateBoards(P,n,dist);gloss=.018;}
+  if(kind==10||kind==11){
+    if(mapped){
+      vec4 printLayer=texture2D(tex,U);
+      if(printLayer.a<.46)discard;
+      base*=printLayer.rgb;
+    }
+    gloss=kind==10?.153:.077;
+    occ*=.63+.37*smoothstep(.0,.43,P.y);
+  }
+  if(kind==9){
+    base*=.962+.073*sampleGrit.r;
+    gloss=.168;
+    occ*=.7+.30*smoothstep(.0,.35,P.y);
   }
   float lambert=sat(dot(n,sun));
   float vis=lightAt(P,n);
@@ -255,7 +348,7 @@ void main(){
   light*=mix(vec3(.69,.621,.569),vec3(1.082,1.073,1.056),ambientLight);
   vec3 bounced=sqrt(max(vec3(.0),bounceLight.rgb))*mix(vec3(.332,.315,.271),vec3(.581,.356,.21),dusk);
   light+=bounced*(.78+.44*(1.-ambientLight))*(1.-after*.89);
-  if(kind==2)light+=vec3(.071,.049,.024)*(1.-ambientLight);
+  if(kind==2||kind==1&&abs(r-323.)<18.)light+=mix(vec3(.316,.294,.297),vec3(.102,.073,.061),after)*(1.-ambientLight);
   vec3 key=mix(vec3(.596,.507,.411),vec3(.98,.67,.307),dusk)*(1.-after*.96);
   float direct=vis*mix(lambert,sqrt(lambert),.492);
   light*=.789+.191*ambientLight;
@@ -268,6 +361,15 @@ void main(){
   float nd=nh*nh*(rough2-1.)+1.;
   float fresnel=.041+.959*pow(1.-vh,5.);
   float spec=fresnel*rough2/(3.14159*nd*nd+.0001);
+  if(kind>=8&&kind<=11)light+=vec3(.163,.151,.132)*(1.-after);
+  if((kind==1||kind==9)&&abs(P.x)>421.){
+    vec2 uv=gateUV(P.xz,P.x>0.);
+    vec2 distTo=abs(uv)-vec2(P.x>0.?59.55:73.,P.x>0.?14.51:16.);
+    float apron=1.-smoothstep(.0,2.81,length(max(vec2(.0),distTo)));
+    float scatter=apron*(1.-direct)*(1.-after);
+    light+=mix(vec3(.326,.319,.297),vec3(.221,.159,.108),dusk)*scatter*(kind==1?.922:.53);
+    if(kind==1)occ=mix(occ,.913,apron*.87);
+  }
   float coat=(kind==0?1.25:kind==2?.64:kind==5?1.51:.26);
   vec3 result=base*(light*occ+key*direct);
   result+=key*direct*(gloss*pow(nh,36.)+min(1.13,spec*coat));
@@ -320,20 +422,27 @@ void main(){
       if(abs(r-322.48)<26.)fixtures=timberLight(P,n,view,base,r,1);
       if(P.x>423.&&P.z<31.)fixtures+=gateGround(P,n,base,view,true);
       if(P.x< -421.&&P.z< -128.)fixtures+=gateGround(P,n,base,view,false);
-      float woods=length(P.xz-vec2(12.,-102.));
-      if(woods<58.){
-        float local=atan(P.z+102.,P.x-12.);
-        float mark=spacing(local/tau*37.,1.)*6.;
-        float path=peak((woods-36.43-3.6*cos(local+.9))*1.33)*peak(mark*1.31);
-        float inside=peak((woods-21.43-6.3*cos(local+.3))*1.33)*peak(spacing((local-.2)/tau*20.,1.)*6.);
-        fixtures+=base*amber*(path+inside)*1.48;
-        fixtures+=dream*vec3(.025,.097,.10)*base;
+      if(mapped){
+        vec4 survey=texture2D(tex,U);
+        float path=clamp((survey.a*255.-2.)/246.,0.,1.);
+        fixtures+=base*amber*path*2.78;
+        fixtures+=survey.b*base*(vec3(.053,.084,.107)+dream*vec3(.009,.108,.13));
       }
       float waterside=1.-smoothstep(3.,12.,abs(P.z-P.x*.292-184.));
       fixtures+=waterside*base*(.202*amber+.398*spectacle*eventColor);
     }else if(kind==2||kind==5){
       if(abs(r-322.48)<18.)fixtures=timberLight(P,n,view,base,r,kind);
       else fixtures+=base*incandescent*.139*peak((P.y-.57)*1.34);
+    }else if(kind==8||kind==9){
+      bool east=P.x>0.;
+      vec2 gate=gateUV(P.xz,east);
+      float rim=1.-smoothstep(0.,5.9,abs(abs(gate.y)-(east?14.55:16.)));
+      float row=peak(spacing(gate.x-(east?2.04:0.),east?4.:3.945)*.51);
+      float focus=peak((abs(gate.y)-10.)*.257);
+      if(kind==8){
+        vec3 incandescentWood=vec3(1.28,1.04,.8)*base;
+        fixtures=incandescentWood*(.529+.274*rim+.57*rim*rim+.214*row+.217*focus)*sat(-n.y);
+      }else fixtures=base*mix(incandescent,ivory,.47)*(.50+.35*rim+.33*row*focus);
     }else if(kind==6||kind==7){
       float window=fract(P.y*.306);
       float line=fract((P.x+P.z)*.411);
@@ -342,8 +451,25 @@ void main(){
       float windows=step(.31,window)*step(.16,line)*step(.31,random)*(1.-abs(n.y));
       fixtures=mix(vec3(.46,.724,1.),incandescent,random)*windows*(.336+random*.706);
     }
+    if(barCount>0&&dist<63.&&kind!=4&&kind!=6&&kind!=7){
+      fixtures+=nearFixtures(P,n,view,base,sat(gloss*3.13))*(1.-smoothstep(54.,63.,dist));
+    }
     float inter=level*(.74+.26*level);
     result=rgbLight(result,inter*rgbLight(reflected,fixtures));
+  }
+  if(kind==10){
+    float trough=smoothstep(.19,.76,P.y)*(1.-smoothstep(.95,1.74,P.y));
+    result+=base*power*vec3(.164,.185,.221)*(.63+.68*trough);
+  }
+  if(kind==11){
+    float wrapLight=.45+.55*max(.0,dot(n,normalize(vec3(-.217,.81,.492))));
+    float edge=.52+.48*pow(sat(dot(n,view)),.46);
+    result=result*.369+base*vec3(1.076,1.159,1.267)*wrapLight*edge*(.88+.42*power);
+    result+=vec3(.234,.264,.301)*pow(1.-sat(dot(n,view)),4.)*sat(n.y+.57);
+  }
+  if((kind==9||kind==10)&&dist<31.){
+    float metal=1.-smoothstep(.029,.13,max(abs(base.r-base.g),abs(base.g-base.b)));
+    result+=brushedRail(n,view,P,base,vis*(1.-after))*metal*(kind==10?1.56:.87)*(1.-smoothstep(9.,31.,dist));
   }
   if(kind==1||(kind==2&&n.y>.72&&P.y>11.45&&r<316.)){
     result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist);
@@ -362,7 +488,8 @@ export async function sunlight(renderer,scene,terrain,mobile){
   const sun=v3(-.88,1.18,.49).normalize()
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
-  const uniforms={optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
+  const rig=areaRig(mobile)
+  const uniforms={...rig.uniforms,optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?15:28},vertexShader:vert,fragmentShader:varying+air+cloudShader+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
   dome.renderOrder=-100
@@ -397,6 +524,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
   let dirty=true,near=v3(999,0,0)
   function update(p,sec){
     uniforms.time.value=sec
+    rig.update(p)
     dome.position.copy(p)
     if(dirty)maps[0](v3())
     if(dirty||near.distanceTo(p)>22){
@@ -450,7 +578,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
       uniforms[names[i]].value=t
     })
   }
-  return {uniforms,material,update,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
+  return {uniforms,rig,material,update,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
     setSky(mode){return setTime(mode==='night'?20:mode==='rain'?17.94:hour,mode==='rain',mode==='dream')},
     setDusk(on){return setTime(on?17.4:12,false)}
   }

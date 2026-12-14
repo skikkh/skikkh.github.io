@@ -25,9 +25,14 @@ vec3 weathered(vec3 c,vec3 n,vec3 p,float range,vec3 surface){
 vec3 wetFinish(vec3 c,vec3 p,vec3 n,vec3 view,float openness,bool boards,float vis,float range){
   vec2 uv=mat2(.96,-.28,.28,.96)*p.xz;
   vec2 plan=uv*.068;
-  vec3 surface=texture2D(grain,plan).rgb;
+  vec4 wear=texture2D(grain,plan);
+  vec3 surface=wear.rgb;
   vec3 micro=texture2D(grain,vec2(-plan.y,plan.x)*3.13).rgb;
   float road=boards?0.:asphaltZone(p.xz);
+  vec2 apronDelta=p.x>0.?p.xz-vec2(556.63,-147.41):p.xz-vec2(-589.42,-286.1);
+  vec2 along=p.x>0.?vec2(.77591,.63085):vec2(.83236,.55424);
+  float apron=(1.-smoothstep(79.,105.,abs(dot(apronDelta,along))))*(1.-smoothstep(74.,124.,abs(dot(apronDelta,vec2(along.y,-along.x)))));
+  road*=1.-apron;
   float close=1.-smoothstep(54.,384.,range);
   float ring=1.-smoothstep(12.8,17.6,abs(length(p.xz)-323.));
   float depression=texture2D(grain,p.xz*.018).g;
@@ -36,9 +41,17 @@ vec3 wetFinish(vec3 c,vec3 p,vec3 n,vec3 view,float openness,bool boards,float v
   float grit=clamp((surface.r-.435)*2.3,-.75,.88);
   vec3 tarmac=vec3(.351,.367,.383)*(1.+grit*.96+footfall*.155);
   float crack=smoothstep(.49,.765,.43-surface.r+1.-surface.b);
+  // tokyo-platform の破断線を 14.7 m と 7.4 m の別々の座標で合成
+  float joint=(1.-wear.a)*1.45;
+  float fine=(1.-texture2D(grain,mat2(.826,.564,-.564,.826)*plan*1.985).a)*1.45;
+  float openCrack=sat(joint+fine*.64)*smoothstep(.12,.68,micro.g+.34*surface.b);
+  openCrack*=boards||mapped?0.:(1.-ring)*(1.-apron);
+  openCrack*=smoothstep(.268,.778,surface.g)*.668;
+  crack=sat(crack*(1.-apron)+openCrack);
   tarmac*=1.-.63*crack;
+  c*=1.-openCrack*close*mix(.18,.42,road);
   c=mix(c,c*tarmac*2.03,road*(.36+.64*close));
-  c*=1.-.11*close*crack;
+  c*=1.-.11*close*crack*(1.-ring)*(mapped?.13:1.);
   if(rain<.01||captureFloor> -19.||abs(p.y-wetLevel)>2.)return c;
   float exposed=boards?1.:mix(smoothstep(.14,.74,openness),smoothstep(3.,18.,abs(length(p.xz)-323.)),ring);
   exposed*=.87+.13*surface.b;
@@ -50,14 +63,16 @@ vec3 wetFinish(vec3 c,vec3 p,vec3 n,vec3 view,float openness,bool boards,float v
   float saturated=smoothstep(.13,.57,water)*exposed;
   float rough=mix(.64*micro.b+.19*surface.g+.16,.048,puddle);
   rough*=1.-.21*saturated;
-  float fres=pow(1.-sat(dot(view,n)),3.62);
+  float fres=fresnelDielectric(sat(dot(view,n)),1.,1.333);
   c*=vec3(1.-.53*saturated,1.-.491*saturated,1.-.423*saturated);
   vec3 normal=normalize(mix(n,vec3(0.,1.,0.),.21+.75*puddle));
+  vec2 fineDrop=dripGradient(p.xz,time,max(length(dFdx(p.xz)),length(dFdy(p.xz))),puddle*rain);
+  normal=normalize(normal-vec3(fineDrop.x,0.,fineDrop.y));
   vec4 coord=wetProjection*vec4(p.x,wetLevel,p.z,1.);
   vec2 q=coord.xy/max(.01,coord.w)*.5+.5;
   vec2 gritXY=vec2(surface.r-.45,micro.b-.68);
   float ripple=sin(uv.y*31.+time*1.8+micro.g)*.00054*rain;
-  vec2 delta=(gritXY*.041+normal.xz*.147)*mix(.95,.063,puddle);
+  vec2 delta=(gritXY*.041+normal.xz*.147)*mix(.95,.063,puddle)-fineDrop*.24;
   q+=vec2(delta.x,.3*delta.y+ripple)*close;
   vec2 border=min(q,1.-q);
   float coverage=smoothstep(.0,.04,min(border.x,border.y))*step(.0,coord.w);

@@ -1,0 +1,50 @@
+import * as T from './lib/three.module.min.js'
+
+// 10cmの地表区分と40cmの高さを共用し、足元、木の根元、空撮用の地形を一致させる。
+export async function relief(unpack){
+ const [plan,raw]=await Promise.all([fetch('model/woods.json').then(r=>r.json()),unpack('woods')])
+ const {origin:[x0,z0],span:[w,d],shape:[ny,nx],scale,heightStep:step}=plan
+ const cells=nx*ny
+ const values=new Uint16Array(raw,0,cells),landscape=new Uint8Array(raw,cells*2)
+ const width=w*scale+1,height=d*scale+1
+ if(landscape.length!==4*width*height)throw Error('地形データのサイズが違います')
+ const inside=(x,z)=>x>=x0&&x<x0+w&&z>=z0&&z<z0+d
+ const at=(x,z)=>4*(Math.round((x-x0)*scale)+width*Math.round((z-z0)*scale))
+ function ground(x,z){
+   if(!inside(x,z))return 0
+   const u=(x-x0)/step,v=(z-z0)/step
+   const i=Math.min(nx-2,Math.floor(u)),j=Math.min(ny-2,Math.floor(v))
+   const s=u-i,t=v-j,k=i+nx*j
+   // PlaneGeometry の対角線に合わせ、二つの三角面のどちらかを線形補間
+   const a=values[k],b=values[k+1],c=values[k+nx],h=values[k+nx+1]
+   return .01*(s+t<=1?a+(b-a)*s+(c-a)*t:h+(c-h)*(1-s)+(b-h)*(1-t))
+ }
+ const block=(x,z)=>inside(x,z)&&(landscape[at(x,z)+3]&7)!==0
+ const planted=(x,z)=>inside(x,z)?landscape[at(x,z)]/255:0
+ const path=(x,z)=>inside(x,z)&&landscape[at(x,z)+1]>111
+ function surface(scene,light,shape){
+   shape.holes.push(new T.Path([[x0,z0],[x0+w,z0],[x0+w,z0+d],[x0,z0+d]].map(([x,z])=>new T.Vector2(x,-z))))
+   const channel=new T.DataTexture(landscape,width,height)
+   channel.minFilter=T.LinearMipmapLinearFilter;channel.magFilter=T.LinearFilter
+   channel.generateMipmaps=true;channel.anisotropy=4;channel.needsUpdate=true
+   api.texture=channel
+   const tile=light.material(1,channel)
+   // 遠くからの一望と近接時の描画範囲を分け、区画の境界では高さを共有
+   for(let j=0;j<ny-1;j+=96)for(let i=0;i<nx-1;i+=96){
+     const sx=Math.min(nx-1-i,96),sy=Math.min(ny-1-j,96)
+     const geo=new T.PlaneGeometry(sx*step,sy*step,sx,sy)
+     const p=geo.attributes.position,uv=geo.attributes.uv
+     let k=0
+     for(let v=0;v<=sy;v++)for(let u=0;u<=sx;u++,k++){
+       p.setXYZ(k,x0+step*(i+u),.01*values[i+u+nx*(j+v)],z0+step*(j+v))
+       uv.setXY(k,((i+u)*step*scale+.5)/width,((j+v)*step*scale+.5)/height)
+     }
+     geo.computeBoundingSphere()
+     const ground=new T.Mesh(geo,tile)
+     ground.name='静けさの森・築山と歩道'
+     scene.add(ground)
+   }
+ }
+ const api={ground,inside,path,planted,block,surface,plan}
+ return api
+}

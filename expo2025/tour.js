@@ -1,3 +1,5 @@
+import {counterAccess} from './registration.js'
+import {boothBlock} from './stalls.js'
 import {serviceBlock} from './joinery.js'
 import {route} from './path.js'
 import * as T from './lib/three.module.min.js'
@@ -7,7 +9,7 @@ export const spots=[
   ['大屋根リング','夢洲上空','air',[210,212,614],[0,-12,0],47,[279,16,155]],
   ['リングの木組み','リンググラウンドウォーク','walk',[317,1.68,-8],[314,4.5,21],62,[317,5,-8]],
   ['スカイウォーク','大屋根リング屋上','roof',[-45,14.18,307.1],[-91,14.6,298],59,[-174,14,259]],
-  ['静けさの森','会場中央','walk',[22.84,1.74,-99.62],[5,2.98,-102],64,[9,13,-91]],
+  ['静けさの森','会場中央','walk',[-2,3.05,-102],[11,2.72,-104],67,[10.61,13,-103.85]],
   ['フランス館','エンパワーリングゾーン','walk',[232,1.69,-37],[211,7.7,-9],58,[202,17,-9]],
   ['ポーランド館','セービングゾーン','walk',[-193,1.69,49],[-151,6.5,74],53,[-146,13,74]],
   ['オランダ館','セービングゾーン','walk',[-278,1.69,64],[-274,6,32],47,[-275,14,32]],
@@ -22,6 +24,18 @@ export function catalogue(db,guide){
   return guide.map(info=>{
     const {name,id,at,code}=info
     if(info.spot!=null)return {...spots[info.spot],...info}
+    if(code==='P23'||code==='P32'){
+      const at=code==='P23'
+      const p=at?[127.63,1.67,119.53]:[83.8,1.67,112.18]
+      const t=at?[150.25,8.6,115.64]:[81.14,3.56,120.28]
+      return {...info,p,t,street:[p,t],mark:[t[0],at?17:7.6,t[2]],mode:'walk',index:-1,fov:at?49:59}
+    }
+    if(code==='B0-9'||code==='B44-3'){
+      const east=code==='B0-9'
+      const p=east?[579.8532,1.67,-176.4726]:[-571.029,1.67,-318.3062]
+      const t=east?[556.3856,4.65,-147.6087]:[-591.5359,3.87,-287.5089]
+      return {...info,p,t,street:[p,t],mark:[t[0],10,t[2]],mode:'walk',index:-1,fov:54}
+    }
     const i=direct.get(code)
     const [group,n]=id?.split('-')||[],box=db[group]?.[n]
     const street=info.door||box?.street
@@ -87,7 +101,9 @@ export function controls(world,canvas,ui){
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
   function ground(x,z){
-    if(!Number.isFinite(x+z)||nav.blocked(x,z)||serviceBlock(x,z)||Math.hypot(x-12,z+102)<10.45)return false
+    const counter=counterAccess(x,z)
+    if(counter!==null)return counter
+    if(!Number.isFinite(x+z)||nav.blocked(x,z)||serviceBlock(x,z)||boothBlock(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
     if(z>187+.292*x&&x> -196&&x<80)return false
     if(Math.hypot(x+57,z-183.22)<1)return false
     for(const a of [-.55,0,.55])for(const b of [-.55,0,.55]){
@@ -153,7 +169,7 @@ export function controls(world,canvas,ui){
   const landing=document.getElementById('landing')
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
-    return aim.mode==='roof'?nav.height(x,z):0
+    return aim.mode==='roof'?nav.height(x,z):nav.ground(x,z)
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
@@ -166,6 +182,14 @@ export function controls(world,canvas,ui){
     if(ray.y>-.03)return null
     const ground=aim.mode==='roof'?aim.base.y-1.67:0
     const target=origin.clone().addScaledVector(ray,Math.min(52,(ground-origin.y)/ray.y))
+    if(aim.mode==='walk'){
+      // 斜面の手前側の交点を採る。丘の裏への飛び越しを防ぐ。
+      const test=(d)=>origin.y+d*ray.y-nav.ground(origin.x+d*ray.x,origin.z+d*ray.z)
+      let q=0
+      while(q<52&&test(q)>.0)q+=.48
+      if(q<52)for(let s=.24;s>.002;s*=.5){if(test(q-s)<0)q-=s}
+      target.copy(origin).addScaledVector(ray,Math.min(q,52))
+    }
     if(aim.mode==='roof'){
       const roof=floorAt(target.x,target.z)
       if(Math.abs(roof-ground)<.7)target.copy(origin).addScaledVector(ray,(roof-origin.y)/ray.y)
@@ -244,7 +268,7 @@ export function controls(world,canvas,ui){
       const t=near(aim.base.x,aim.base.z)
       if(t)aim.base.set(t[0],1.68,t[1])
     }
-    if(aim.mode==='roof')aim.base.y=nav.height(aim.base.x,aim.base.z)+1.67
+    if(aim.mode==='roof'||aim.mode==='walk')aim.base.y=floorAt(aim.base.x,aim.base.z)+1.67
     if(snap)view={...aim,base:aim.base.clone()}
     ui.spot(spot)
   }
@@ -298,7 +322,7 @@ export function controls(world,canvas,ui){
       if(valid(x,z)){a.x=x;a.z=z}
       else if(valid(x,a.z))a.x=x
       else if(valid(a.x,z))a.z=z
-      if(aim.mode==='roof')a.y=nav.height(a.x,a.z)+1.67
+      a.y=floorAt(a.x,a.z)+1.67
     }
   }
   function drag(dx,dy,slide=false){
@@ -411,6 +435,7 @@ export function controls(world,canvas,ui){
       else step((dx*Math.cos(a)+dz*Math.sin(a))*speed,(dx*Math.sin(a)-dz*Math.cos(a))*speed)
     }
     assisted(dt)
+    if(aim.mode==='walk')aim.base.y=nav.ground(aim.base.x,aim.base.z)+1.67
     const u=1-Math.exp(-24*dt)
     view.base.lerp(aim.base,u)
     for(const key of ['yaw','pitch','range','fov'])view[key]+=(aim[key]-view[key])*u

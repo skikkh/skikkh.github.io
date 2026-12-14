@@ -129,30 +129,42 @@ function rails(scene,light,nav){
   }
   add.add()
 }
+// 実在の列間隔が変化するユニット境界で、主通路の両側にある柱から取り付け面を計算。
 async function bases(scene,light){
-  const feet=await fetch('model/bases.json').then(r=>r.json())
+  const {cols,numbers}=await fetch('model/bases.json').then(r=>r.json())
   const mat=light.material(5,null,[1,1,1])
-  const groups=[]
-  for(let j=0;j<24;j++){
-    const put=batch(scene,mat)
-    const mid=tau*(j+.5)/24
-    for(const [x,z,w,d] of feet){
-      const a=(Math.atan2(z,x)+tau)%tau
-      if(Math.floor(a/tau*24)!==j)continue
-      put(x,.173,z,w+.064,.354,d+.064,0xbbafa1,-a)
-      put(x,.478,z,w+.035,.266,d+.035,0x696359,-a)
-      put(x,.354,z,w+.081,.033,d+.081,0xabaaa8,-a)
-      for(const e of [-1,1]){
-        put(x+e*(w*.5+.023)*c(a),.481,z+e*(w*.5+.023)*s(a),.036,.062,.062,0xd5d2cb,-a)
-        put(x-e*(d*.5+.021)*s(a),.481,z+e*(d*.5+.021)*c(a),.06,.06,.038,0xd5d2cb,-a)
-        for(let y of [3.76,4.65,7.45,8.24])put(x+e*(w*.5+.01)*c(a),y,z+e*(w*.5+.01)*s(a),.041,.072,.072,0x6e6153,-a)
+  const disc=batch(scene,mat,new T.CylinderGeometry(.5,.5,1,36))
+  const glyphs=numbers.map(([w,h,loops])=>{
+    const shapes=loops.map(paths=>{
+      const parts=paths.map(coords=>{
+        let xy=[]
+        for(let i=0;i<coords.length;i+=2)xy.push(new T.Vector2((coords[i]-w/2)/h,(coords[i+1]-h/2)/h))
+        return xy
+      })
+      let shape=new T.Shape(parts[0])
+      shape.holes=parts.slice(1).map(pts=>new T.Path(pts))
+      return shape
+    })
+    return batch(scene,mat,new T.ExtrudeGeometry(shapes,{depth:1,steps:1,bevelEnabled:false}))
+  })
+  for(const [id,col] of cols.entries()){
+    const digits=String(id+1).padStart(2,'0')
+    for(const [x,z,t,d,side] of col){
+      const cx=c(t)*side,cz=s(t)*side
+      const a=Math.atan2(cx,cz)
+      const at=(u,dep)=>[x+(d+dep)*cx+u*cz,z+(d+dep)*cz-u*cx]
+      const [u,v]=at(0,.0065)
+      disc(u,2.173,v,.274,.0125,.274,0x343d43,a,pi*.5)
+      const [m,n]=at(0,.0134)
+      disc(m,2.173,n,.269,.0013,.269,0x555e64,a,pi*.5)
+      for(let j=0;j<2;j++){
+        const [px,pz]=at((j-.5)*.084,.0142)
+        glyphs[+digits[j]](px,2.173,pz,.115,.115,.00064,0xf5f4ed,a)
       }
     }
-    const m=put.add()
-    groups.push([m,322*c(mid),322*s(mid)])
-    m.visible=false
   }
-  return p=>{for(let [m,x,z] of groups)m.visible=p.y<40&&(x-p.x)**2+(z-p.z)**2<142**2}
+  const collection=[disc,...glyphs].map(q=>q.add())
+  return p=>{for(const m of collection)m.visible=p.y<31&&Math.abs(Math.hypot(p.x,p.z)-323)<79}
 }
 export async function scenery(scene,light,nav,mobile){
   const view=horizon(scene,light)

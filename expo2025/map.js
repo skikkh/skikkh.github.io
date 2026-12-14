@@ -25,9 +25,24 @@ function cartography(w){
   }
   shape([[-963,-337],[-495,-1032],[338,-1032],[1487,-878],[1487,90],[844,795],[-408,648]],'#eeeada')
   shape([[-652,12],[359,307],[129,639],[-393,598]],'#88c1d1')
-  circle(9,-96,63,'#9ab799')
-  circle(7,-99,16,'#7cbbce')
-  for(let [x,z,h] of w.landscape.trees)circle(x,z,h*.74,'#a3bf9c')
+  for(const row of w.landscape.trees){
+    const [x,z,h,dx=0,dz=0]=row
+    const spread=row.length>13?row.slice(6,14).reduce((a,b)=>a+b,0)/8:h*.244
+    circle(x+dx,z+dz,Math.max(.74,spread),'#a3bf9c')
+  }
+  const {plan,texture}=w.terrainMap.park
+  const [ox,oz]=plan.origin,[sw,sd]=plan.span
+  const patch=document.createElement('canvas')
+  patch.width=sw*3;patch.height=sd*3
+  const c=patch.getContext('2d'),base=c.createImageData(patch.width,patch.height)
+  for(let j=0;j<patch.height;j++)for(let i=0;i<patch.width;i++){
+    const u=4*(Math.round(i*plan.scale/3)+texture.image.width*Math.round(j*plan.scale/3))
+    const data=texture.image.data
+    if(data[u+2]<79)continue
+    base.data.set(data[u+3]&7?[113,187,207,255]:data[u+1]>113?[253,246,219,255]:data[u]>67?[135,176,135,179]:[237,236,216,213],4*(i+j*patch.width))
+  }
+  c.putImageData(base,0,0)
+  pen.drawImage(patch,ox,oz,sw,sd)
   const h=w.terrainMap.map
   const layer=document.createElement('canvas')
   layer.width=layer.height=1024

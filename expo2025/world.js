@@ -1,3 +1,6 @@
+import {registration} from './registration.js'
+import {staff} from './score.js'
+import {portals,withoutOldGates} from './gates.js'
 import {canyon} from './canyon.js'
 import {joinery} from './joinery.js'
 import {mirrorPavilion} from './membrane.js'
@@ -40,19 +43,23 @@ export async function createWorld(canvas,progress,film=false){
     boxes:db[key].map(({min,max})=>new T.Box3(new T.Vector3(...min),new T.Vector3(...max))),
     hi:null,d:Infinity,last:0
   }))
+  withoutOldGates(low)
   scene.add(...low,...ring)
+  const austria=await staff(scene,light,ring)
+  const gateways=await portals(scene,light)
   progress(84)
-  island(scene,light)
+  island(scene,light,terrainMap.park)
   const post=finish(renderer,camera,light,mobile,film)
   const landscape=await scenery(scene,light,terrainMap,mobile)
   canyon(scene,light)
+  const refund=await registration(scene,light)
   const craft=await joinery(scene,light)
-  const pavilion=mirrorPavilion(renderer,scene,light,mobile,film)
+  const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film)
   const fittings=await illumination(scene,light,mobile)
   const meshFence=ring.find(m=>m.userData.group===200)
   const table=snack(scene,light)
   const jets=plaza(scene,light,mobile)
-  const draw=await water(renderer,scene,light,mobile,film,jets)
+  const draw=await water(renderer,scene,light,mobile,film,jets,terrainMap.park)
   const dust=stardust(scene,light,jets.material.uniforms.pixelHeight,mobile)
   const shows=performances(scene,light,jets,mobile,film)
 
@@ -61,30 +68,36 @@ export async function createWorld(canvas,progress,film=false){
     for(const g of groups)g.d=Math.min(...g.boxes.map(b=>b.distanceToPoint(pos)))
     groups.sort((a,b)=>a.d-b.d)
   }
-  async function detail(pos,range=film?225:mobile?88:150){
+  async function detail(pos,range=film?225:mobile?88:150,count=film?17:mobile?3:7){
     if(pending)return
     pending=true
     try{
       rank(pos)
-      const max=film?17:mobile?3:7
-      const selected=groups.filter(g=>g.d<range).slice(0,max)
+      const selected=groups.filter(g=>g.d<range).slice(0,count)
       for(const g of groups){
         if(g.hi&&!selected.includes(g)){
+          if(g.key==='60')refund.group.visible=false
+          if(g.key==='4')craft.active=false
           freeMeshes(g.hi);g.hi=null;g.lo.forEach(m=>m.visible=true)
           lastShadow=-10
         }
       }
       for(const g of selected){
         if(!g.hi){
-          g.hi=await loadMeshes('b'+g.key,buildingMat)
-          if(g.key==='60')pavilion.split(g.hi)
-          if(g.key==='4')craft.split(g.hi)
+          const meshes=await loadMeshes('b'+g.key,buildingMat)
+          try{
+            if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
+            if(g.key==='52')austria.split(meshes)
+            if(g.key==='60'){refund.split(meshes);pavilion.split(meshes);refund.group.visible=true}
+            if(g.key==='4'){craft.split(meshes);craft.active=true}
+          }catch(e){freeMeshes(meshes);throw e}
+          g.hi=meshes
           g.lo.forEach(m=>m.visible=false)
           scene.add(...g.hi)
           lastShadow=-10
         }
       }
-    }finally{craft.active=!!groups.find(g=>g.key==='4')?.hi;pending=false}
+    }finally{pending=false}
   }
   function size(width,height){
     renderer.setSize(width,height,false)
@@ -94,6 +107,8 @@ export async function createWorld(canvas,progress,film=false){
   function render(seconds){
     now=performance.now()*.001
     landscape.update(camera.position)
+    austria.update(camera.position,groups.some(g=>g.key==='52'&&g.hi))
+    gateways.update(camera.position)
     if(!film && now-last>.42){
       last=now
       detail(camera.position).catch(e=>console.warn('近景の読み込み',e))
@@ -126,5 +141,5 @@ export async function createWorld(canvas,progress,film=false){
     camera.updateProjectionMatrix()
   }
   progress(100)
-  return {shows,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {shows,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }
