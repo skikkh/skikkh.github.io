@@ -5,14 +5,8 @@ import {waterScreen} from './mist.js'
 import {flames} from './blaze.js'
 import {lagoon} from './lagoon.js'
 import {waterScore} from './water-score.js'
-async function dayScore(){
-  const r=await fetch('model/day.bin')
-  if(!r.ok)throw Error('昼の噴水の演出データ')
-  const data=new Uint8Array(await r.arrayBuffer())
-  const tex=new T.DataTexture(data,21,data.length/21,T.RedFormat)
-  tex.minFilter=tex.magFilter=T.LinearFilter;tex.needsUpdate=true
-  return tex
-}
+import {dayScore} from './noon.js'
+import {steering} from './steering.js'
 export const acts={
  fire:{title:'万博最後の花火',label:'閉幕日の花火',by:'ABCテレビニュース 記録映像',video:'3g64JdJL9dI',duration:317,
   cues:[[0,'開演'],[3,'最初の光'],[23,'紅と緑'],[37,'紫の花'],[59,'金色の波'],[104,'銀の大輪'],[119,'光の枝'],[133,'色の重なり'],[163,'光の輪'],[175,'一輪'],[192,'青の空'],[206,'紅の連なり'],[233,'花の波'],[240,'金の庭'],[264,'紅の星'],[285,'枝垂れ'],[297,'大団円'],[310,'余韻']]},
@@ -31,12 +25,29 @@ export function performances(scene,light,jets,mobile,film){
   const basin=new T.Group()
   stage.add(basin)
   const surface=waterScreen(basin,light,u.pixelHeight,mobile)
-  let ignition
+  let ignition,motion,motionLoad
+  const pending={}
+  function load(id){
+    if(id==='night'){
+      motionLoad??=steering(basin,light,u.pixelHeight,mobile).catch(error=>{motionLoad=null;throw error})
+      return Promise.all([waterScore(),motionLoad]).then(([score,parts])=>{
+        motion=parts
+        return score
+      })
+    }
+    if(id==='day')return dayScore()
+    if(id==='fire')return fireworks(light,u.pixelHeight,mobile,film)
+    if(id==='drone')return droneSwarm(light,mobile)
+    return null
+  }
   let swarm=null,fire=null,name=null,token=0
   async function play(id){
     const seq=++token
     if(id&&!cache[id]){
-      cache[id]=id==='night'?await waterScore():id==='day'?await dayScore():id==='fire'?fireworks(light,u.pixelHeight,mobile,film):id==='drone'?await droneSwarm(light,mobile):null
+      pending[id]??=Promise.resolve(load(id)).then(result=>{
+        cache[id]=result
+      }).finally(()=>{delete pending[id]})
+      await pending[id]
     }
     if(seq!==token)return false
     name=id
@@ -62,7 +73,7 @@ export function performances(scene,light,jets,mobile,film){
       swarm.swarm.visible=true
     }
     basin.visible=id==='night'
-    if(id==='day'){u.score.value=cache.day;u.duration.value=cache.day.image.height*.25}
+    if(id==='day'){cache.day.update(0);u.score.value=cache.day.texture}
     if(id==='night'){
       ignition??=flames(basin,mobile)
       surface.lamps??=lagoon(basin,light.uniforms.time,u.pixelHeight,mobile)
@@ -74,9 +85,13 @@ export function performances(scene,light,jets,mobile,film){
     return true
   }
   function update(t){
+    if(name==='day')cache.day.update(t)
     if(name==='fire')fire.update(t)
     if(name==='drone')swarm.update(t,u.pixelHeight.value)
-    if(name==='night')cache.night.update(t,light.uniforms,surface,ignition)
+    if(name==='night'){
+      motion.update(t)
+      cache.night.update(t,light.uniforms,surface,ignition)
+    }
   }
   return {play,update,stage,get fire(){return fire}}
 }

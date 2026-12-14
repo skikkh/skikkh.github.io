@@ -1,3 +1,4 @@
+import {noonFlow} from './noon.js'
 import * as T from './lib/three.module.min.js'
 import {air,wrap} from './light.js'
 import {angle,waterY,floorPlan,nozzles,frontBoxes} from './basin-layout.js'
@@ -70,12 +71,7 @@ export function plaza(scene,light,mobile){
       float h=0.,steer=0.,forward=0.;
       led=vec3(.94,.99,1.);
       if(mode>.5&&mode<1.5){
-        float wave=.5+.5*sin(x*13.6+row*2.15+t*1.75);
-        vec4 val=texture2D(score,vec2(x,(t+.82)/duration));
-        h=max(0.,val.r-.047)*19.*(.60+.47*wave);
-        h*=smoothstep(-.7,.6,t)*(1.-smoothstep(297.,303.,t));
-        steer=sin(t*.79+.32*row)*(.65+smoothstep(.4,.86,cos(.12*t))*2.88);
-        forward=(.5-row)*2.5+sin(x*12.+t*.46)*1.1;
+        ${noonFlow}
       }else if(mode>1.5&&mode<2.5){
         vec4 live=texture2D(score,vec2(field.x,.5));
         h=live.a*18.;
@@ -93,7 +89,7 @@ export function plaza(scene,light,mobile){
       vec3 p=origin;
       p.y+=y;
       p.xz+=vec2(steer,forward)*age+offset.xy*spread;
-      if(mode<1.5)p.x-=.29*age*age;
+      if(mode<.5)p.x-=.29*age*age;
       // 液柱、破砕後の飛沫、着水部を同じカメラ座標で評価する
       if(mode>1.5)led*=.78*exp(-.132*y)+.57*exp(-1.7*y)+.118;
       float width=(.052+spread*.72)*max(.5,1.-f*.33);

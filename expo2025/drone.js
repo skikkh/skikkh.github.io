@@ -71,18 +71,28 @@ export async function droneSwarm(light,mobile){
   const xyz=new T.BufferAttribute(new Float32Array(total*3),3)
   const rgb=new T.BufferAttribute(new Float32Array(total*3),3)
   geometry.setAttribute('position',xyz);geometry.setAttribute('led',rgb)
-  const pixel={value:1}
-  const material=new T.ShaderMaterial({uniforms:{pixel},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  const pixel={value:1},screening={value:0}
+  const material=new T.ShaderMaterial({uniforms:{pixel,screening},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
    vertexShader:`attribute vec3 led;varying vec3 tint;uniform float pixel;
     void main(){
       tint=led;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       gl_PointSize=clamp(pixel*projectionMatrix[1][1]*3.62/gl_Position.w,7.,55.);
     }`,
-   fragmentShader:`varying vec3 tint;
+   fragmentShader:`varying vec3 tint;uniform float screening;
     void main(){
       float d=length(gl_PointCoord-.5);
-      vec3 c=tint*(2.14*exp(-d*d*400.)+.238*exp(-d*d*38.)+.045*exp(-d*d*12.));
+      // 高輝度の白は狭い発光部とその外の光芒に分ける。色付きの文字には白を混ぜない。
+      float white=smoothstep(.33,.57,min(tint.r,min(tint.g,tint.b)));
+      vec3 c=tint*((2.01-1.816*white-.315*screening)*exp(-d*d*358.)
+                    +(.26+.228*screening)*exp(-d*d*38.)+(.043+.085*screening)*exp(-d*d*12.)
+                    +white*(.32*exp(-d*d*105.)+.242*exp(-d*d*15.)));
+      // 終幕は淡い点の高周波成分と、同色の光点が空間で重なる光芒を分離。
+      float lum=max(tint.r,max(tint.g,tint.b));
+      vec3 ratio=tint/max(.0001,lum);
+      c+=screening*(.39*(lum-tint)*exp(-d*d*332.)+
+              .142*lum*ratio*ratio*ratio*exp(-d*d*11.)*
+              (1.-smoothstep(.32,.5,d))*(1.-smoothstep(.32,.88,min(ratio.x,min(ratio.y,ratio.z)))));
       gl_FragColor=vec4(c,1.);
     }`})
   const swarm=new T.Group()
@@ -93,6 +103,7 @@ export async function droneSwarm(light,mobile){
   let index=-1,pairs=[]
   function update(t,size){
     pixel.value=size
+    screening.value=clamp(Math.min(t-610.,656.-t),0,1)
     end.animate(t,size)
     columns.update(t,size)
     search.update(t)

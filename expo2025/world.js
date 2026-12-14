@@ -12,7 +12,8 @@ import {france,gateSigns} from './france.js'
 import {registration} from './registration.js'
 import {staff} from './score.js'
 import {portals,withoutOldGates} from './gates.js'
-import {canyon} from './canyon.js'
+import {america} from './america.js'
+import {swiss} from './swiss.js'
 import {terrace} from './terrace.js'
 import {sills} from './sills.js'
 import {joinery} from './joinery.js'
@@ -71,7 +72,13 @@ export async function createWorld(canvas,progress,film=false){
   const drinks=vending(scene,light,mobile)
   const post=finish(renderer,camera,light,mobile,film)
   const landscape=await scenery(scene,light,terrainMap,mobile)
-  canyon(scene,light)
+  const usa=await america(renderer,scene,light,low,ring,mobile)
+  const helvetia=await swiss(scene,light,low)
+  const p22=guide.find(o=>o.code==='P22')
+  if(p22)Object.assign(p22,{
+    door:[[147.1037,1.67,136.6868],[168.9736,1.67,130.5295]],
+    fov:48,rise:.209
+  })
   const refund=await registration(scene,light)
   const craft=await joinery(scene,light)
   const entries=await sills(scene,light,craft.letters,ring)
@@ -117,7 +124,9 @@ export async function createWorld(canvas,progress,film=false){
             if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
             for(const m of meshes)classifyShell(m,true)
             tm.split(g.key,meshes)
+            usa.split(g.key,meshes)
             entries.split(g.key,meshes)
+            if(g.key==='56')helvetia.split(meshes)
             shore.split(g.key,meshes)
             if(g.key==='47')stair.split(meshes)
             if(g.key==='52')austria.split(meshes)
@@ -143,8 +152,10 @@ export async function createWorld(canvas,progress,film=false){
     landscape.update(camera.position)
     lifts.update(camera.position,seconds)
     drinks.update(camera.position)
+    helvetia.update(camera.position)
     shore.update(groups)
     entries.update(groups,seconds)
+    usa.update(camera,seconds)
     tm.update(camera,seconds)
     austria.update(camera.position,groups.some(g=>g.key==='52'&&g.hi))
     gateways.update(camera.position)
@@ -187,5 +198,5 @@ export async function createWorld(canvas,progress,film=false){
     camera.updateProjectionMatrix()
   }
   progress(100)
-  return {drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }
