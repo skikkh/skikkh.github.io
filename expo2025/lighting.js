@@ -2,6 +2,10 @@
 export const buildingInput=`
 #ifdef FACADES
  attribute float venue;
+ #ifdef LUMINOUS_SHELL
+ attribute float onShell;
+ flat out float emitter;
+ #endif
  uniform highp sampler2D optics;
  flat out vec4 lampsA,lampsB,house,axis;
  flat out float building;
@@ -15,6 +19,9 @@ export const receiveLight=`
   house=texelFetch(optics,ivec2(2,row),0);
   axis=texelFetch(optics,ivec2(3,row),0);
   building=venue;
+  #ifdef LUMINOUS_SHELL
+  emitter=onShell;
+  #endif
 #endif
 `
 import {kuroSurface} from './ceramic.js'
@@ -172,12 +179,24 @@ vec3 timberLight(vec3 p,vec3 n,vec3 view,vec3 base,float r,int object){
  float hush=waterline*spectacle*low;
  lit*=1.-hush*(.812+flying*.127);
  lit+=eventColor*spectacle*(.025+.104*span)*low*(1.-flying);
- lit+=vec3(.63,.042,1.)*hush*flying*peak((h-10.74)*1.237)*(.491+.69*span);
+ if(flying>.5&&waterline>.001){
+   // 客席から見た方向で、リング内周の見える範囲だけ点灯強度を参照。
+   vec2 d=p.xz-vec2(-44.,104.);
+   float x=576.-902.*dot(d,vec2(.95959,.28161))/max(1.,.946*dot(d,vec2(-.28161,.95959))+.325*(h-7.4));
+   float j=clamp((x-94.)*.069565-.5,0.,62.999);
+   float lamp=mix(innerWash[int(j)],innerWash[int(j)+1],fract(j));
+   lamp*=smoothstep(82.,107.,x)*(1.-smoothstep(1001.,1024.,x));
+   lit+=vec3(.668,.099,1.)*hush*lamp*peak((h-10.74)*1.237)*(.78+1.16*span);
+   lit+=incandescent*waterline*low*(.24+.185*span)*(1.-lamp)*(.66+.34*material);
+ }
  return lit*vec3(.806,.851,.903);
 }
 #ifdef FACADES
 flat in vec4 lampsA,lampsB,house,axis;
 flat in float building;
+#ifdef LUMINOUS_SHELL
+flat in float emitter;
+#endif
 `+kuroSurface+`
 vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
  int id=int(building+.5);
@@ -319,18 +338,38 @@ vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
    vec3 panel=mix(video,base*1.127,smoothstep(.18,.35,chroma))*(.83+.31*reflectance)*pixels;
    c=mix(incandescent*paper*(.08+.482*lit)*wall,panel,led);
  }else if(id==32){
-   float wallPart=smoothstep(.116,.38,base.r-base.g+.081);
-   float globe=max(wallPart,smoothstep(.35,.74,base.r)*smoothstep(.39,.55,h))*smoothstep(.08,.25,h);
-   float pin=filament(angle,165.,12.)*filament(h,131.,12.);
-   vec3 sphere=vec3(1.,.181,.062)*(.44+.29*base.r+.14*sin(u*.34+time*.47)+pin*.532);
-   sphere+=ivory*(.67*pow(h,10.)+.347*pow(pale,5.));
-   c=mix(raw*amber*(.379+.52*floor)*wall,sphere,globe);
+   c=raw*incandescent*wall*(.19+.531*floor+.112*ceiling);
+   #ifdef LUMINOUS_SHELL
+   if(emitter>.5){
+     vec3 radial=normalize(p-vec3(-288.131,7.705,-5.126));
+     float pin=filament(atan(radial.z,radial.x),165.,12.)*filament(radial.y,74.,12.);
+     vec3 dye=mix(vec3(1.11,.223,.059),vec3(.446,.071,.049),smoothstep(.0,1.,radial.y));
+     c=dye*(.57+.65*base.r+pin*.575)+ivory*smoothstep(.73,.96,pale)*.726;
+   }
+   #endif
  }else if(id==34){
-   float bulb=length(vec2((v-9.7)*.92,(y-7.21)*1.19));
-   float ball=smoothstep(.54,.75,reflectance)*step(bulb,9.6);
-   vec3 pearl=mix(vec3(.422,.362,.883),vec3(1.11,1.06,1.25),sat(.41+.69*pale));
-   c=mix(raw*vec3(.974,.612,.293)*(.218+.812*lit),pearl,ball);
-   c+=vec3(.14,.114,.228)*peak((y-7.32)*.24)*wall;
+   // オランダ館。球はガラスの奥、波打つ横ルーバーと上部見切りはそれぞれ別の受光面。
+   vec3 origin=vec3(-275.337,8.275,33.215);
+   vec3 delta=p-origin;
+   float offset=dot(delta.xz,vec2(.99712,-.07594));
+   float depth=dot(delta.xz,vec2(.07594,.99712));
+   vec3 pearl=vec3(.638,.599,1.167);
+   float roof=smoothstep(.28,.86,abs(n.y))*smoothstep(8.66,9.07,y);
+   float distanceToShell=max(.0,length(delta)-5.6);
+   vec3 bounce=pearl*exp(-.43*distanceToShell)*(.044+.171*abs(dot(n,normalize(delta))));
+   float lantern=exp(-.52*max(.0,abs(offset)-4.9));
+   float inside=smoothstep(.62,2.87,depth);
+   float rimLight=peak((y-1.15)*.24);
+   vec3 lamp=vec3(1.,.783,.412)*(.223+.475*rimLight+.162*pale);
+   c=(mix(lamp,pearl*.382,lantern)*(.21+.92*base)*(.52+.48*wall)*(.46+.54*inside)+bounce);
+   c*=1.-.899*roof;
+   #ifdef LUMINOUS_SHELL
+   if(emitter>.5){
+     float rim=1.-abs(dot(normalize(delta),view));
+     float fold=.906+.086*reflectance+.044*grit.r;
+     c=mix(pearl,vec3(.756,.698,1.09),rim*.47)*fold;
+   }
+   #endif
  }else if(id==39){
    float cedar=pow(sat(.22+(base.r-base.b)*2.1),.82);
    float stave=filament(u+.138*v,9.2,2.);

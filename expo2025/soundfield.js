@@ -112,8 +112,10 @@ export function woofer(c,output=c.destination){
     }
   }
 }
-export function soundfield(world,player){
-  const sources=world.horns
+export function soundfield(player){
+  let world
+  let stopped=false,lastTick=0,clock=0,hasRun=false
+  const film=el('film')
   const bar=el('listening'),muter=el('volume')
   const audio=el('audio'),amb=el('ambientToggle'),slider=el('scoreLevel')
   let musicBus
@@ -135,9 +137,10 @@ export function soundfield(world,player){
   let ctx,out,voices,scenery,within=false,nextStop=0,live=false,muted=false,active=false
   try{muted=localStorage.getItem('expo.quiet')==='1'}catch{}
   function label(){
-    amb.setAttribute('aria-pressed',String(!muted))
+    const waiting=!muted&&ctx&&ctx.state!=='running'
+    amb.setAttribute('aria-pressed',String(!muted&&!waiting))
     amb.querySelector('svg')?.replaceWith(icon(muted?'mute':'sound'))
-    amb.querySelector('b').textContent=muted?'オフ':'オン'
+    amb.querySelector('b').textContent=muted?'オフ':waiting?'音を再開':'オン'
     const on=!muted&&ctx?.state==='running'
     const msg=on?'周囲の音を消す':'周囲の音を聴く'
     muter.replaceChildren(icon(on?'sound':'mute'))
@@ -145,30 +148,35 @@ export function soundfield(world,player){
     muter.setAttribute('aria-pressed',String(!!on))
   }
   function allow(explicit=false){
-    if(muted||document.hidden||(!explicit&&document.querySelector('dialog[open]')))return
+    if(stopped||muted||document.hidden)return
     const Audio=window.AudioContext||window.webkitAudioContext
     if(!Audio)return
     try{
+      if(ctx?.state==='closed'){release();ctx=null}
       if(!ctx){
         ctx=new Audio()
         out=ctx.createDynamicsCompressor()
         out.threshold.value=-12;out.knee.value=7;out.ratio.value=6;out.attack.value=.004;out.release.value=.21
         out.connect(ctx.destination)
         musicBus=ctx.createGain();musicBus.gain.value=(+slider.value/72)**1.7;musicBus.connect(out)
-        ctx.onstatechange=label
+        ctx.onstatechange=()=>{
+          if(ctx.state==='running')hasRun=true
+          label()
+        }
       }
-      if(ctx.state!=='running')ctx.resume().catch(()=>{})
+      if(ctx.state==='running')hasRun=true
+      else if(explicit||hasRun)ctx.resume().catch(()=>{})
     }catch{}
     label()
   }
   function intent(e){
-    if(!e.isTrusted||e.code==='KeyM'||e.target?.closest?.('#volume,#closeAudio,#music,#tunes,#listen,#ambientToggle')||e.ctrlKey||e.metaKey||e.altKey)return
-    if(!muted&&ctx?.state!=='running')allow(!!e.target?.closest?.('#guide, #mirrorViews, #scoreLevel'))
+    if(!e.isTrusted||e.code==='KeyM'||e.target?.closest?.('#volume,#ambientToggle')||e.ctrlKey||e.metaKey||e.altKey)return
+    if(!muted&&ctx?.state!=='running')allow(true)
   }
   label()
   // 許可済みなら入場時から。初訪問では通常のドラッグ、タップ、キー入力でも再開できる。
   allow()
-  for(const k of ['pointerdown','pointerup','keydown','click','touchend'])document.addEventListener(k,intent,true)
+  for(const k of ['pointerdown','pointerup','keydown','click','touchstart','touchend'])document.addEventListener(k,intent,true)
   function change(value){
     muted=value
     try{localStorage.setItem('expo.quiet',muted?'1':'0')}catch{}
@@ -177,7 +185,7 @@ export function soundfield(world,player){
     label()
   }
   muter.onclick=()=>change(!muted&&ctx?.state==='running')
-  amb.onclick=()=>change(!muted)
+  amb.onclick=()=>change(!muted&&ctx?.state==='running')
   document.addEventListener('keydown',e=>{
     if(e.code==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.closest('input,textarea,select')&&
        !document.querySelector('dialog[open]')){change(!muted);e.preventDefault()}
@@ -194,21 +202,32 @@ export function soundfield(world,player){
   new MutationObserver(()=>{
     live=!audio.hidden
     if(live)hush()
+    else if(ctx?.state!=='running'&&hasRun)allow()
   }).observe(audio,{attributes:true,attributeFilter:['hidden']})
-  document.addEventListener('visibilitychange',()=>{
-    if(document.hidden){hush();ctx?.suspend().catch(()=>{})}
-    else if(ctx&&!muted)ctx.resume().catch(()=>{})
-  })
-  addEventListener('pagehide',release)
-  return {
-    update(t,paused){
-      const pos=perspective(world.camera,sources)
+  function resume(){
+    if(!muted&&!stopped&&!document.hidden){
+      if(ctx?.state!=='running')allow()
+      lastTick=-Infinity
+    }
+  }
+  function suspend(){
+    if(ctx?.state==='running')hasRun=true
+    hush()
+    if(ctx&&ctx.state!=='closed')ctx.suspend().catch(()=>{})
+  }
+  document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume())
+  addEventListener('pagehide',suspend)
+  for(const event of ['pageshow','focus'])addEventListener(event,resume)
+  function tick(){
+      if(!world||stopped)return
+      lastTick=performance.now()
+      const pos=perspective(world.camera,world.horns)
       const at=pos.d<(within?39:36)&&!document.body.dataset.act&&world.camera.position.y<21
       within=at
-      const blocked=paused||player.visible||document.hidden||document.body.matches('.loading,.failed')
+      const blocked=film.open||player.visible||document.hidden||document.body.matches('.loading,.failed')
       const hide=!at||blocked
       if(bar.hidden!==hide)bar.hidden=hide
-      active=!blocked&&!muted&&!document.body.dataset.act&&!live
+      active=!blocked&&!muted&&!live
       if(!active||ctx?.state!=='running'){
         hush()
         if(nextStop&&performance.now()>=nextStop)release()
@@ -218,13 +237,19 @@ export function soundfield(world,player){
       const uniform=world.light.uniforms
       if(+slider.value>0){
         if(!scenery)scenery=shoreMusic(ctx,musicBus)
-        scenery.update(world.camera.position,pos.level,uniform.night.value,uniform.rain.value,world.fogPark?.strength||0)
+        scenery.update(world.camera.position,pos.level,uniform.night.value,uniform.rain.value,world.parkMist?.strength||0)
       }else if(scenery){scenery.end();scenery=null}
       if(pos.level>.001){
         if(!voices)voices=woofer(ctx,out)
-        voices.update(pos,t,uniform.night.value>.5,ctx.currentTime,world.camera)
+        voices.update(pos,clock,uniform.night.value>.5,ctx.currentTime,world.camera)
       }else if(voices){voices.end();voices=null}
-    },
-    enable:()=>allow(true),halt:release
+  }
+  // ダイアログ表示や描画負荷でフレームが落ちても音符の先読みを維持
+  const timer=setInterval(()=>{if(!document.hidden&&performance.now()-lastTick>112)tick()},102)
+  return {
+    attach(w){world=w;resume()},
+    update(t){clock=t;tick()},
+    enable:()=>allow(true),
+    halt(){stopped=true;clearInterval(timer);release()}
   }
 }

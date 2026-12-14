@@ -202,7 +202,7 @@ export function shoreMusic(c,output){
       const {x,y,z}=point
       const weights=spatialMix(x,y,z)
       const attenuation=1-.986*ease(nearMirror,.03,.58)
-      tune(main.gain,.86*attenuation*(1-ease(y,28,148)*.55),t,.56)
+      tune(main.gain,1.49*attenuation*(1-ease(y,28,148)*.37),t,.56)
       tune(lp.frequency,(6210-1580*night-910*wet)*(1-.46*nearMirror),t,.58)
       tune(residual.gain,.164+.224*weights[2]+.084*weights[4]+.12*weights[6],t,.81)
       layers.forEach((layer,i)=>{
@@ -220,7 +220,7 @@ export function shoreMusic(c,output){
         tune(v.gain,swell*(i===2?.357:.888),t,.42)
         tune(f.frequency,hz*(.93+.205*Math.sin(.584*t+i))*(1+.77*wind),t,.351)
       })
-      while(next<t+.462){
+      while(next<t+.86){
         for(let i=0;i<weights.length;i++)if(weights[i]>.056)score(i,next,index,night,wet)
         next+=.241+.041*night;index++
       }

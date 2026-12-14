@@ -1,5 +1,5 @@
 import {listeningRoom} from './soundscape.js?audio=15'
-import {soundfield} from './soundfield.js?membrane=3'
+import {soundfield} from './soundfield.js?membrane=4'
 import {handset} from './handset.js'
 import {skyClock} from './clock.js'
 import {stations,cameras} from './cameras.js'
@@ -60,6 +60,7 @@ function fail(reason){
 function go(s){
   if(!nav||failed||!s)return
   if(show?.active){nav.place(s);return}
+  if(s.index===12)world.parkMist.start(mainClock+1.35)
   if(s.dusk&&clock&&!clock.magic)clock.change(17.5)
   nav.place(s)
 }
@@ -201,14 +202,14 @@ function resize(){
 }
 function frame(t){
   if(stop)return
-  if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock,!$('#soundtrack').open);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
+  if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
   last=t;mainClock+=seconds
   nav.tick(Math.min(.095,Math.max(.001,seconds)))
   clock.step(seconds)
   if(!show.active)cams.update(seconds)
   const elapsed=show.active?show.step(seconds):mainClock
-  field.update(mainClock,false)
+  field.update(mainClock)
   world.render(elapsed)
   chart.update(mainClock)
   room.update()
@@ -229,10 +230,11 @@ async function start(){
       e.preventDefault()
       fail('3D表示用のメモリを確保できませんでした。他のタブを閉じてから再読み込みしてください。')
     })
+    field=soundfield(music)
     world=await createWorld(canvas,v=>{$('#loading').value=v})
     resize();addEventListener('resize',resize)
     const ui={spot,engaged,knob:$('#stick b'),message}
-    field=soundfield(world,music)
+    field.attach(world)
     nav=controls(world,canvas,ui)
     chart=atlas(world,nav,go,ui)
     show=shows(world,nav,music,ui)

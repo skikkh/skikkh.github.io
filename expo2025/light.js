@@ -50,6 +50,8 @@ const air=`
 uniform vec3 sun;
 uniform float dusk,night,fire,dream,rain,after;
 uniform vec3 spill;
+uniform vec3 upperSky,middleSky;
+uniform float droneSky;
 uniform vec3 eventColor;
 uniform sampler2D sky;
 uniform float time;
@@ -68,6 +70,13 @@ vec3 atmosphere(vec3 ray){
     nightSky+=vec3(.122,.088,.075)*pow(1.-sat(ray.y),8.);
     nightSky+=eventColor*.077*pow(1.-sat(ray.y),3.);
     nightSky+=spill*vec3(.17,.14,.13)*pow(sat(dot(normalize(vec3(-.24,.24,1.)),ray)),5.);
+    if(droneSky>.5){
+      vec3 target=normalize(vec3(-.257,.302,1.));
+      float concentration=pow(sat(dot(target,ray)),18.);
+      float intensity=pow(sat(dot(target,ray)),3.);
+      vec3 flightTint=mix(upperSky,middleSky,concentration);
+      nightSky=mix(nightSky,flightTint,intensity);
+    }
     return nightSky;
   }
   return mix(c,mix(vec3(.79,.865,.957),vec3(.99,.74,.54),dusk),smoothstep(-.15,.025,-ray.y));
@@ -183,6 +192,8 @@ uniform int kind;
 #endif
 uniform vec3 koreaFlux[3];
 uniform float spectacle,flying;
+uniform vec3 letterGate[5];
+uniform float innerWash[64];
 uniform bool mapped;
 `+localLight+reflectiveInterface+residualDrops+stains+timberShader+microSurface+lighting+wallLight+displayFilter()+`
 void main(){
@@ -499,8 +510,11 @@ void main(){
           float band=abs(h-15.285);
           cool+=vec3(.72,.97,1.1)*peak(band*9.6)*step(side,5.879);
           vec3 activeGate=eventColor*(.71+.279*cos(P.y*.25+time))+.119;
-          if(flying>.5&&time>=482.)activeGate=eventColor*vec3(.944,1.,.924)*(.933+.077*cone+.11*reveal)
-            +vec3(.107,.11,.075)*peak((h-15.22)*5.);
+          if(flying>.5){
+            float j=clamp(2.-dot(xy,axis)*.244,0.,3.999);
+            activeGate=mix(letterGate[int(j)],letterGate[int(j)+1],fract(j));
+            activeGate*=.956+.066*cone+.094*reveal;
+          }
           fixtures=(fire>.5||spectacle<.5)?cool+spill*.136+vec3(.016,.116,.354)*dream:activeGate;
         }else fixtures=base*incandescent*(.108+.258*peak((P.y-1.3)*.54));
       #endif
@@ -633,7 +647,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
   const rig=areaRig(mobile)
-  const uniforms={...rig.uniforms,koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
+  const uniforms={...rig.uniforms,upperSky:wrap(v3()),middleSky:wrap(v3()),droneSky:wrap(0),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+cloudShader+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
   dome.renderOrder=-100

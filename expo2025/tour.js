@@ -19,7 +19,9 @@ export const spots=[
   ['日本館','東ゲートゾーン','air',[333,35,125],[395,7,77],53,[397,14,82]],
   ['ウォータープラザ','水上ステージ','seat',[-61,5.9,171],[-78,7.55,229],53,[-78,19,229]],
   ['水辺のたこ焼き','ウォータープラザの水際','food',[-56.868,1.035,182.866],[-57,.88,183.22],33,[-57,1.3,183]],
-  ['夕暮れの大阪湾','大屋根リング海上部','air',[-84,38,375],[-225,14,269],44,[-241,18,214]]
+  ['夕暮れの大阪湾','大屋根リング海上部','air',[-84,38,375],[-225,14,269],44,[-241,18,214]],
+  ['いのちパーク','霧の彫刻','walk',[-33.74,1.36,84.6],[-27.8,.75,66],65,[-28.54,7,68.55]],
+  ['森東の自動販売機','静けさの森・東側','walk',[87.9791,1.66,-108.0094],[85.7129,1.43,-105.4747],71.99,[87.71,2,-104.91]]
 ].map(([name,zone,mode,p,t,fov,mark],index)=>({name,zone,mode,p,t,fov,mark,index,dusk:index===11}))
 export function catalogue(db,guide){
   const direct=new Map([['P12',4],['S20',5],['S13',6]])
@@ -66,7 +68,7 @@ export const watch={
     [[-261,137,164],[-153,92,586],51]
   ],
   drone:[
-    [[-47.218,7.126,103.481],[-154.844,146.773,528],38.38],
+    [[-44,7.4,104],[-168.42936,159.42186,528],39.542601],
     [[32,12,186],[-146,134,528],49],
     [[-206,87,154],[-146,119,528],51]
   ],
@@ -107,6 +109,8 @@ export function controls(world,canvas,ui){
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
   function ground(x,z){
+    if(world.drinks.blocked(x,z))return false
+    if(world.parkMist.level(x,z)!==undefined)return !world.parkMist.blocked(x,z)
     if(world.entries.rampLevel(x,z)!==undefined)return !world.entries.blocked(x,z)
     if(world.spanish.walkable(x,z))return true
     if(world.spanish.boundary(x,z))return false
@@ -122,7 +126,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -178,7 +182,7 @@ export function controls(world,canvas,ui){
   const landing=document.getElementById('landing')
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
-    return aim.mode==='roof'?nav.height(x,z):(world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return aim.mode==='roof'?nav.height(x,z):(world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)

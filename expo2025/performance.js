@@ -11,7 +11,7 @@ const V=(...a)=>new T.Vector3(...a)
 export const acts={
  fire:{title:'万博最後の花火',label:'閉幕日の花火',by:'ABCテレビニュース 記録映像',video:'3g64JdJL9dI',duration:317,
   cues:[[0,'開演'],[3,'最初の光'],[23,'紅と緑'],[37,'紫の花'],[59,'金色の波'],[104,'銀の大輪'],[119,'光の枝'],[133,'色の重なり'],[163,'光の輪'],[175,'一輪'],[192,'青の空'],[206,'紅の連なり'],[233,'花の波'],[240,'金の庭'],[264,'紅の星'],[285,'枝垂れ'],[297,'大団円'],[310,'余韻']]},
- drone:{title:'One World, One Planet.',label:'ドローンショー',by:'REDCLIFF 公式映像',video:'tsPOB27wmLI',duration:713,start:39,
+ drone:{title:'One World, One Planet.',label:'ドローンショー',by:'REDCLIFF 公式映像',video:'tsPOB27wmLI',duration:713,start:0,
   cues:[[0,'開演'],[40,'光の列'],[108,'交差'],[148,'球体'],[179,'砂時計'],[217,'光の環'],[274,'人'],[333,'蝶'],[370,'生命の木'],[429,'開花'],[465,'世界へ'],[501,'世界へのメッセージ'],[542,'協賛の光'],[583,'光のしずく'],[611.75,'ミャクミャク'],[632.65,'感謝の花火'],[654.25,'余韻'],[700.5,'東と西へ']]},
  day:{title:'水と空気のシンフォニー',label:'昼の噴水ショー',by:'観客席からの記録映像',video:'OpIXKcGGBhE',duration:307,start:0,
   cues:[[0,'開演'],[37,'波紋'],[105,'水の弧'],[147,'交差'],[203,'連なり'],[264,'フィナーレ']]},
@@ -35,6 +35,11 @@ function stageLights(stage,light){
   const o=new T.Object3D(),Y=V(0,1,0)
   function update(t,night,table){
     const hue=light.uniforms.eventColor.value
+    if(!night){
+      beams.visible=lights.visible=false
+      projection(t,false)
+      return
+    }
     const flame=night&&t>=717&&t<777
     if(night){
       const average=V(0,0,0)
@@ -98,7 +103,7 @@ export function performances(scene,light,jets,mobile,film){
   async function play(id){
     const seq=++token
     if(id&&!cache[id]){
-      cache[id]=id==='fire'?fireworks(light,u.pixelHeight,mobile,film):id==='drone'?await droneSwarm():await score(id)
+      cache[id]=id==='fire'?fireworks(light,u.pixelHeight,mobile,film):id==='drone'?await droneSwarm(light,mobile):await score(id)
     }
     if(seq!==token)return false
     name=id
@@ -108,7 +113,7 @@ export function performances(scene,light,jets,mobile,film){
     for(const child of stage.children)if(!child.userData.special)child.visible=false
     light.uniforms.spill.value.setScalar(0)
     light.uniforms.spectacle.value=stage.visible?1:0
-    light.uniforms.flying.value=id==='drone'?1:0
+    light.uniforms.flying.value=light.uniforms.droneSky.value=id==='drone'?1:0
     light.uniforms.fire.value=id==='fire'?1:0
     if(id==='fire'){
       fire=cache[id]

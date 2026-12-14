@@ -1,3 +1,4 @@
+import {inochiHaze,inochiGlare} from './inochi.js'
 import {hazePass} from './haze.js'
 import * as T from './lib/three.module.min.js'
 /* 深度から接地影を求め、逆光と焦点の処理を最後に合成する。 */
@@ -96,10 +97,11 @@ export function finish(renderer,camera,light,mobile,film){
       float factor=1.-min(.64,sum*2.55/float(N));
       gl_FragColor=vec4(vec3(factor),1.);
     }`)
-  const volume=pass(hazePass)
+  const volume=pass(inochiHaze(hazePass,mobile))
   volume.material.defines={STEPS:film?56:mobile?19:28}
   volume.frustumCulled=false
   const grade=pass(`
+    ${inochiGlare}
     uniform sampler2D mist;
     uniform vec2 mistSize;
     vec4 gather(vec2 uv,float depth){
@@ -149,7 +151,8 @@ export function finish(renderer,camera,light,mobile,film){
         }
       #endif
       vec4 air=gather(uv,d);
-      float spark=smoothstep(.54,.96,max(c.r,max(c.g,c.b)));
+      float mistLight=parkTransmission(uv,d,air.a);
+      float spark=mistLight*smoothstep(.54,.96,max(c.r,max(c.g,c.b)));
       c=c*(1.-air.a*(1.-spark*.64*night))+air.rgb*(1.-.46*night*spark);
       float eye=texture2D(exposure,vec2(.5)).r*2.;
       c*=eye;
@@ -167,6 +170,7 @@ export function finish(renderer,camera,light,mobile,film){
       vec2 toSun=(v-sunUV.xy)*vec2(size.x/size.y,1.);
       vec3 halo=texture2D(glow0,v).rgb*.205+texture2D(glow1,v).rgb*.24
         +texture2D(glow2,v).rgb*.265+texture2D(glow3,v).rgb*.207+texture2D(glow4,v).rgb*.14;
+      halo*=mistLight;
       if(night>.5){
         float luminous=max(c.r,max(c.g,c.b));
         c+=min(halo,vec3(.88))*(.371+.094*dream+.157*fire)*(1.06-.663*luminous);

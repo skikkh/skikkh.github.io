@@ -1,3 +1,4 @@
+import {inochiOpening} from './inochi.js'
 import {reflectiveInterface} from './micro.js'
 import {splashField,seaMesh,oscillate,spectrum} from './hydrodynamics.js'
 import {basins} from './basins.js'
@@ -11,6 +12,7 @@ export function island(scene,light,park){
   const shape=new T.Shape(coords.map(([x,z])=>new T.Vector2(x,-z)))
   shape.holes.push(new T.Path(lagoon.map(([x,z])=>new T.Vector2(x,-z))))
   park.surface(scene,light,shape)
+  inochiOpening(shape)
   const surface=new T.Mesh(new T.ShapeGeometry(shape),light.material(1))
   surface.rotateX(-Math.PI/2)
   scene.add(surface)

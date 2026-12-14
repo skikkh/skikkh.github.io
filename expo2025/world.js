@@ -1,3 +1,6 @@
+import {vending} from './vending.js'
+import {inochi} from './inochi.js'
+import {classifyShell} from './globe-surfaces.js'
 import {monuments} from './monuments.js'
 import {kuroshio} from './kuroshio.js'
 import {seasons} from './seasons.js'
@@ -50,6 +53,7 @@ export async function createWorld(canvas,progress,film=false){
     boxes:db[key].map(({min,max})=>new T.Box3(new T.Vector3(...min),new T.Vector3(...max))),
     hi:null,d:Infinity,last:0
   }))
+  for(const m of low)classifyShell(m,false)
   withoutOldGates(low)
   scene.add(...low,...ring)
   await parvis(scene,light,ring)
@@ -57,6 +61,8 @@ export async function createWorld(canvas,progress,film=false){
   const gateways=await portals(scene,light)
   progress(84)
   island(scene,light,terrainMap.park)
+  const parkMist=inochi(scene,light,mobile)
+  const drinks=vending(scene,light,mobile)
   const post=finish(renderer,camera,light,mobile,film)
   const landscape=await scenery(scene,light,terrainMap,mobile)
   canyon(scene,light)
@@ -101,6 +107,7 @@ export async function createWorld(canvas,progress,film=false){
           const meshes=await loadMeshes('b'+g.key,buildingMat)
           try{
             if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
+            for(const m of meshes)classifyShell(m,true)
             entries.split(g.key,meshes)
             shore.split(g.key,meshes)
             if(g.key==='47')stair.split(meshes)
@@ -123,7 +130,9 @@ export async function createWorld(canvas,progress,film=false){
   }
   function render(seconds){
     now=performance.now()*.001
+    parkMist.update(camera.position,seconds)
     landscape.update(camera.position)
+    drinks.update(camera.position)
     shore.update(groups)
     entries.update(groups,seconds)
     austria.update(camera.position,groups.some(g=>g.key==='52'&&g.hi))
@@ -167,5 +176,5 @@ export async function createWorld(canvas,progress,film=false){
     camera.updateProjectionMatrix()
   }
   progress(100)
-  return {shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

@@ -1,3 +1,4 @@
+import {inochiTree} from './inochi.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade} from './light.js'
 const vertex=`
@@ -297,7 +298,8 @@ export function canopy(scene,light,park,trees,mobile){
    const warm=row.length>14?.26+.55*row[14]:.36+.39*rand()
    const dry=(row.length>15?.22+.26*Math.max(0,Math.min(1,(row[15]-47)/117)):.41)+.33*rand()
    const values=[x,park.ground(x,z),z,h,a,b,d,radius,...radii,warm,dry,0,rand()*tau]
-   data.push({x,z,g:Math.floor(6*rand()),values})
+   const g=Math.floor(6*rand())
+   if(!inochiTree(x,z))data.push({x,z,g,values})
  }
  // 下草の占有帯は点群の植え込み境界から得る。一本ごとの形は近似。
  const sprouts=[]

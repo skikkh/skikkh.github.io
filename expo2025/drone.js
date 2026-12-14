@@ -1,33 +1,43 @@
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
+import {rays} from './rays.js'
+import {golden} from './golden.js'
 import {encore} from './encore.js'
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
-const total=3000
-// 輝点を1/4秒ごとに復元。2D観測で得られない奥行きは隊形に応じて近似
-function load(raw){
-  const data=new DataView(raw),offsets=[]
-  let o=0
-  while(o<data.byteLength){
-    const n=data.getUint16(o,true)
-    offsets.push([o+2,n]);o+=2+n*5
+const total=4000
+// 位置と機体の対応は別々に読む。対応のない光は元の位置で消灯する。
+function paths(raw){
+  const v=new DataView(raw),offsets=[]
+  for(let p=0;p<v.byteLength;){
+    const n=v.getUint16(p,true)
+    if(n>2000||p+2+n*11>v.byteLength)throw Error('飛行データの長さ')
+    offsets.push([p+2,n]);p+=2+n*11
   }
-  function sample(frame){
-    let p=[]
-    const t=frame*.25
-    if(frame<offsets.length){
-      const [start,n]=offsets[frame]
-      for(let i=0;i<n;i++){
-        const v=data.getUint32(start+4*i,true),u=data.getUint8(start+4*n+i)
-        let x=v&2047,y=(v>>11)&1023
-        const r=(v>>21)&31,g=(v>>26)&31,b=u&31
-        if(t<85&&(y<566||x<457||x>732))continue
-        const value=Math.max(1,r,g,b),amp=clamp((u>>5)*.125+.23,.32,1)
-        p.push([x,y,(r/value)**2.65*amp,(g/value)**2.65*amp,(b/value)**2.65*amp])
-      }
+  if(offsets.length!==2376)throw Error('飛行データの時間')
+  function sample(i){
+    const [o,n]=offsets[Math.min(i,offsets.length-1)]
+    const out=[]
+    for(let j=0;j<n;j++){
+      const f=o+j*2
+      const p=o+n*8+j
+      out.push([v.getInt16(f+n*2,true)/32-150,v.getInt16(f+n*4,true)/32+150,v.getInt16(f+n*6,true)/32+500,
+        (v.getUint8(p)/255)**2,(v.getUint8(p+n)/255)**2,(v.getUint8(p+n*2)/255)**2,v.getUint16(f,true)])
     }
-    return p
+    return out
   }
-  return sample
+  return i=>{
+    const a=sample(i),b=sample(i+1)
+    if(i===2375)return a.map(p=>[p,p])
+    const pairs=[],seen=new Uint8Array(a.length)
+    const dark=p=>[p[0],p[1],p[2],0,0,0]
+    for(const p of b){
+      const j=p[6]
+      if(j===65535)pairs.push([dark(p),p])
+      else if(j<a.length){pairs.push([a[j],p]);seen[j]=1}
+    }
+    for(let j=0;j<a.length;j++)if(!seen[j])pairs.push([a[j],dark(a[j])])
+    return pairs
+  }
 }
 function track(a,b,r=1){
   const buckets=new Map()
@@ -54,9 +64,9 @@ function track(a,b,r=1){
   for(let i=0;i<b.length;i++)if(!used[i])pairs.push([[b[i][0],b[i][1],0,0,0,b[i][5]],b[i]])
   return pairs
 }
-export async function droneSwarm(){
-  const [first,end]=await Promise.all([unpack('flight').then(load),unpack('encore').then(encore)])
-  function sample(frame){return frame>=2376?end.sample(frame):first(frame)}
+export async function droneSwarm(light,mobile){
+  const [search,first,end,columns]=await Promise.all([unpack('rays').then(rays),unpack('paths').then(paths),unpack('encore').then(encore),
+    Promise.all([unpack('stageflight'),unpack('sky-flux')]).then(([a,b])=>golden(a,light,mobile,new Uint8Array(b)))])
   const geometry=new T.BufferGeometry()
   const xyz=new T.BufferAttribute(new Float32Array(total*3),3)
   const rgb=new T.BufferAttribute(new Float32Array(total*3),3)
@@ -78,18 +88,22 @@ export async function droneSwarm(){
   const swarm=new T.Group()
   const leds=new T.Points(geometry,material)
   leds.frustumCulled=false;leds.renderOrder=40
-  swarm.add(leds,...end.objects)
+  swarm.add(leds,search.shafts,...end.objects,...columns.objects)
   swarm.frustumCulled=false
   let index=-1,pairs=[]
   function update(t,size){
     pixel.value=size
     end.animate(t,size)
+    columns.update(t,size)
+    search.update(t)
     const i=Math.floor(t*4),u=t*4-i
     if(i!==index){
-      const a=sample(i),b=sample(i+1)
-      if(i>=2376&&a.length===end.stable&&b.length===end.stable)pairs=a.map((p,k)=>[p,b[k]])
-      else if(i===2375)pairs=track(a,a)
-      else pairs=track(a,b,i>=2376?.324:1)
+      if(i<2376)pairs=first(i)
+      else{
+        const a=end.sample(i),b=end.sample(i+1)
+        if(a.length===end.stable&&b.length===end.stable)pairs=a.map((p,k)=>[p,b[k]])
+        else pairs=track(a,b,.324)
+      }
       index=i
     }
     const n=Math.min(pairs.length,total)
@@ -102,17 +116,8 @@ export async function droneSwarm(){
         rgb.setXYZ(j,a[2]+u*(b[2]-a[2]),a[3]+u*(b[3]-a[3]),a[4]+u*(b[4]-a[4]))
         continue
       }
-      const x=(a[0]+u*(b[0]-a[0])-586)*.302
-      const y=47+(870-a[1]-u*(b[1]-a[1]))*.302
-      let d=0
-      if(t>=88&&t<206)d=22*Math.sin(x*.073+t*.18+y*.012)
-      if(t>=206&&t<270)d=38*Math.sin((y+x)*.04+t*.1)
-      if(t>=270&&t<336)d=7*Math.sin(y*.09)
-      if(t>=336&&t<475)d=12*Math.sin(x*.044+y*.032)
-      // 観客席から見た投影寸法を保って奥行きを付ける
-      const k=1+d/386,lateral=x*k
-      xyz.setXYZ(j,-146-.96*lateral-.28*d,4+(y-4)*k,528-.28*lateral+.96*d)
-      rgb.setXYZ(j,...[2,3,4].map(k=>a[k]+u*(b[k]-a[k])))
+      xyz.setXYZ(j,a[0]+u*(b[0]-a[0]),a[1]+u*(b[1]-a[1]),a[2]+u*(b[2]-a[2]))
+      rgb.setXYZ(j,a[3]+u*(b[3]-a[3]),a[4]+u*(b[4]-a[4]),a[5]+u*(b[5]-a[5]))
     }
     xyz.needsUpdate=rgb.needsUpdate=true
   }

@@ -109,7 +109,7 @@ export function shows(world,nav,player,ui){
     const params=new URLSearchParams(location.search)
     const here=params.get('view')==='here'||nav.spot.index!==0||nav.moved
     camera(here?-1:0)
-    pos=({drone:40,day:1.8,night:46,fire:0})[id]
+    pos=({drone:0,day:1.8,night:46,fire:0})[id]
     if(Number.isFinite(initialTime))pos=Math.min(act.duration-.1,Math.max(0,initialTime))
     $('#eventTitle').textContent=act.title
     $('#length').textContent=clock(act.duration)
