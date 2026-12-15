@@ -1,10 +1,11 @@
+import {readModel} from './resources.js'
 import {shores,finishShore} from './shore.js'
 import {heights} from './patches.js'
 import * as T from './lib/three.module.min.js'
 
 // 10cmの地表区分と40cmの高さを共用し、足元、木の根元、空撮用の地形を一致させる。
 export async function relief(unpack){
- const [plan,raw,patches,shoreRaw]=await Promise.all([fetch('model/woods.json').then(r=>r.json()),unpack('woods'),heights(unpack),unpack('shore')])
+ const [plan,raw,patches,shoreRaw]=await Promise.all([readModel('model/woods.json'),unpack('woods'),heights(unpack),unpack('shore')])
  const {origin:[x0,z0],span:[w,d],shape:[ny,nx],scale,heightStep:step}=plan
  const cells=nx*ny
  const values=new Uint16Array(raw,0,cells),landscape=new Uint8Array(raw,cells*2)

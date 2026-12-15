@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 import * as T from './lib/three.module.min.js'
 import {osakaPools} from './osaka.js'
 import {batch} from './scenery.js'
@@ -141,7 +142,7 @@ function spray(group,light,b,curve){
 }
 
 export async function basins(scene,light,shared){
- const plans=await fetch('model/basins.json').then(r=>r.json())
+ const plans=await readModel('model/basins.json')
  const layer=new T.Group(),water=new T.Group()
  scene.add(layer,water)
  const curb=batch(layer,light.material(5,null,[.88,.92,.98]))

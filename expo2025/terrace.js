@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 // ウォータープラザ側トイレ7。構成は竣工時の配置図、幅は建物形状と点群から。
 // 切り取る三角形番号を保持し、隣棟・null²と共有のファイルも同じ順で読めるようにする。
 import * as T from './lib/three.module.min.js'
@@ -303,7 +304,7 @@ function cladding(root,light,arr){
   bar.add()
 }
 export async function terrace(scene,light,letters){
-  const info=await fetch('model/terrace.json').then(r=>r.json())
+  const info=await readModel('model/terrace.json')
   for(const row of info){
     const group=new T.Group()
     group.visible=false;scene.add(group)

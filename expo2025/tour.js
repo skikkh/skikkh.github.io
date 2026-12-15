@@ -1,3 +1,4 @@
+import {linkLevel,linkBarrier} from './roof-links.js'
 import {stationLevel} from './yumeshima.js'
 import {monumentAt} from './monuments.js'
 import {plinthBlock} from './statues.js'
@@ -260,10 +261,11 @@ export function controls(world,canvas,ui){
   function floorAt(x,z){
     const platform=boardingHeight(x,z,aim.mode==='roof')
     if(platform!==undefined)return platform
-    return aim.mode==='roof'?nav.height(x,z):(stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return aim.mode==='roof'?(linkLevel(x,z,aim.base.y)??nav.height(x,z)):(stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
+    if(linkBarrier(x,z,aim.base.y))return false
     const r=Math.hypot(x,z),h=floorAt(x,z)
     return ((r>308.28&&r<336.54)||boardingHeight(x,z,true)!==undefined)&&h>10.6&&Math.abs(h+1.67-aim.base.y)<.62
   }

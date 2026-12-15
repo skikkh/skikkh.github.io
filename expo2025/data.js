@@ -1,25 +1,9 @@
-import {asset} from './assets.js'
+import {readModel} from './resources.js'
 import {relief} from './relief.js'
 import * as T from './lib/three.module.min.js'
 const path = 'model/'
 export async function unpack(name){
-  const url=asset(path+name+'.dat')
-  // CDN の一時的な失敗と転送中断だけ再取得する。版は変えず、恒久的なエラーを隠さない。
-  for(let attempt=0;;attempt++){
-    const retry=attempt<2
-    let r
-    try{
-      r=await fetch(url,attempt?{cache:'reload'}:undefined)
-      if(r.ok)return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-    }catch(error){
-      if(!retry||!(error instanceof TypeError))throw error
-    }
-    if(r&&!r.ok){
-      if(!retry||![408,500,502,503,504].includes(r.status))throw Error(name+' '+r.status)
-      await r.body?.cancel().catch(()=>{})
-    }
-    await new Promise(done=>setTimeout(done,attempt===0?320:1050))
-  }
+  return readModel(path+name+'.dat','gzip')
 }
 let device='desktop'
 export function resolution(mode){device=mode}
@@ -40,10 +24,16 @@ export async function voxel(name,w,h,d){
   t.needsUpdate=true
   return t
 }
+async function loadTexture(name){
+  const blob=await readModel(path+name+'.webp','blob')
+  const url=URL.createObjectURL(blob)
+  try{return await new T.TextureLoader().loadAsync(url)}
+  finally{URL.revokeObjectURL(url)}
+}
 const cache=new Map()
 export function texture(name,repeat=false){
   if(!cache.has(name)){
-    const request=new T.TextureLoader().loadAsync(path+name+'.webp').then(t=>{
+    const request=loadTexture(name).then(t=>{
       const limit=device==='mobile'?(/^(2-|3-)/.test(name)?1024:2048):device==='desktop'?3072:8192
       const ratio=limit/Math.max(t.image.width,t.image.height)
       if(ratio<1){

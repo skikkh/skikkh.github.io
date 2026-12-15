@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 import {registrationFront} from './un-counters.js'
 import {redCrossFacade,removeRedCrossPrint} from './red-cross.js'
 // P32の正面。原点はPLATEAU内の看板左端の地表投影。開口幅、庇、取付フレームを別々に扱う。
@@ -188,7 +189,7 @@ function entrance(group,light,box,pipe){
  bright.add();interior.add();fill.add()
 }
 export async function registration(scene,light){
- const letters=await fetch('model/letters.json').then(r=>r.json())
+ const letters=await readModel('model/letters.json')
  const group=new T.Group()
  group.name='P32　免税センターとパビリオン・イベント当日登録'
  group.position.set(x0,0,z0);group.rotation.y=Math.atan2(nx,nz)

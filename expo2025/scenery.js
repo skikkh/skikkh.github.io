@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 import {replacedPlate} from "./tactile.js"
 import {fitEscalatorRail} from './escalators.js'
 import {port} from './port.js'
@@ -134,7 +135,7 @@ function rails(scene,light,nav){
 }
 // 実在の列間隔が変化するユニット境界で、主通路の両側にある柱から取り付け面を計算。
 async function bases(scene,light){
-  const {cols,numbers}=await fetch('model/bases.json').then(r=>r.json())
+  const {cols,numbers}=await readModel('model/bases.json')
   const mat=light.material(5,null,[1,1,1])
   const disc=batch(scene,mat,new T.CylinderGeometry(.5,.5,1,36))
   const glyphs=numbers.map(([w,h,loops])=>{

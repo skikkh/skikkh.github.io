@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {unpack,texture} from './data.js'
@@ -150,7 +151,7 @@ function lens(light){
 
 export async function kuroshio(scene,light,low){
   const [{stairs,fins},building]=await Promise.all([
-    fetch('model/tides.json').then(r=>r.json()),shell(light)
+    readModel('model/tides.json'),shell(light)
   ])
   separate(low)
   const g=new T.Group()

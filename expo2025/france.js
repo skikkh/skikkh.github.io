@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 // P12　ピンク色の金属板と光のカーテン。PLATEAUの段と側面を独立に再照明する。
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
@@ -286,7 +287,7 @@ function directions(group,light,letters){
  }
 }
 export async function france(renderer,scene,light,mobile,film){
- const [data,letters]=await Promise.all(['escalier','letters'].map(s=>fetch('model/'+s+'.json').then(r=>r.json())))
+ const [data,letters]=await Promise.all(['escalier','letters'].map(s=>readModel('model/'+s+'.json')))
  const group=new T.Group()
  scene.add(group)
  group.name='フランス館　銅板と光のカーテン'

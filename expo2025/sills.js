@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 import {unFixture,unSoffit} from './un-counters.js'
 import {redCrossBay} from './red-cross.js'
 import * as T from './lib/three.module.min.js'
@@ -332,7 +333,7 @@ function awning(S){
 export async function sills(scene,light,letters,ring,low,mobile){
   const attachCommons=await commonsFront(scene,light,low,mobile)
   const swap=switchShed(ring)
-  const [data,flowers,orbs,detail]=await Promise.all(['sills','jasmine','orbs','detail'].map(k=>fetch('model/'+k+'.json').then(r=>r.json())))
+  const [data,flowers,orbs,detail]=await Promise.all(['sills','jasmine','orbs','detail'].map(k=>readModel('model/'+k+'.json')))
   const store=new Map(),colliders=[]
   const tick=[]
   for(const info of [...data,...detail]){

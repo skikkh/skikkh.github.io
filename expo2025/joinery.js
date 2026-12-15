@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 // 立面の原点・法線は測量座標。奥行きは写真と通行幅から推定。
 // すべての寸法は m。板の厚み、取付け面、地面との接点を区別する。
 import * as T from './lib/three.module.min.js'
@@ -140,7 +141,7 @@ export function serviceBlock(x,z){
     ||(u>21.95&&u<23.62&&v<.92)||(u>27.6&&u<29.29&&v<.92)
 }
 export async function joinery(scene,light){
-  const letters=await fetch('model/letters.json').then(r=>r.json())
+  const letters=await readModel('model/letters.json')
   const g=new T.Group()
   scene.add(g)
   commons(wallKit(g,light,[cx,0,cz],[-az,ax],'コモンズ-F　通路側の設備'),light,letters)

@@ -1,3 +1,5 @@
+import {readModel} from './resources.js'
+import {alignStock} from './rootbed.js'
 import {wallTree,greenwall} from './greenwall.js'
 import {extraTrees} from './outer-detail.js'
 import {outerPost} from './outer-posts.js'
@@ -11,8 +13,9 @@ import {canopy} from './canopy.js'
 import {seedbed} from './seedbed.js'
 
 export async function garden(scene,light,nav,mobile){
-  const allTrees=await fetch('model/grove.json').then(r=>r.json())
+  const allTrees=await readModel('model/grove.json')
   nav.park.shore.adjust(allTrees)
+  alignStock(allTrees)
   const trees=allTrees.filter(([x,z])=>(x!==441.12||z!==-43.43)&&!outerPost(x,z))
   // 乱数と元の樹木の対応を保ち、実測で確認した幹だけ末尾に加える。
   for(const row of extraTrees){

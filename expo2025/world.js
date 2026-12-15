@@ -1,3 +1,6 @@
+import {readModel} from './resources.js'
+import {roofLinks} from './roof-links.js'
+import {indiaRoof} from './india.js'
 import {turkiyeFront} from './turkiye.js'
 import {sumitomo} from './sumitomo.js'
 import {dutch} from './dutch.js'
@@ -47,7 +50,7 @@ export async function createWorld(canvas,progress,film=false){
   camera.rotation.order='YXZ'
   const scene=new T.Scene()
   progress(10)
-  const [terrainMap,db,street,guide]=await Promise.all([terrain(),fetch('model/places.json').then(r=>r.json()),fetch('model/street.json').then(r=>r.json()),fetch('model/guide.json').then(r=>r.json())])
+  const [terrainMap,db,street,guide]=await Promise.all([terrain(),readModel('model/places.json'),readModel('model/street.json'),readModel('model/guide.json')])
   for(const [key,boxes] of Object.entries(db))boxes.forEach((b,i)=>b.street=street[key+'-'+i])
   progress(28)
   const light=await sunlight(renderer,scene,terrainMap,mobile)
@@ -61,6 +64,7 @@ export async function createWorld(canvas,progress,film=false){
   progress(53)
   const [low,ring]=await Promise.all([loadMeshes('low',buildingMat),loadMeshes('timber',ringMat)])
   const lifts=escalators(scene,light,ring,mobile)
+  roofLinks(scene,light)
   const groups=Object.keys(db).map(key=>({
     key,lo:low.filter(m=>m.userData.group===+key),
     boxes:db[key].map(({min,max})=>new T.Box3(new T.Vector3(...min),new T.Vector3(...max))),
@@ -97,6 +101,7 @@ export async function createWorld(canvas,progress,film=false){
   const post=finish(renderer,camera,light,mobile,film)
   const infinity=infiniteGarden(renderer,scene,light,mobile,film)
   const landscape=await scenery(scene,light,terrainMap,mobile)
+  const india=indiaRoof(scene,light)
   const usa=await america(renderer,scene,light,low,ring,mobile)
   const helvetia=await swiss(scene,light,low)
   const p22=guide.find(o=>o.code==='P22')
@@ -138,6 +143,7 @@ export async function createWorld(canvas,progress,film=false){
       if(inside&&!selected.includes(inside))selected.push(inside)
       for(const g of groups){
         if(g.hi&&!selected.includes(g)){
+          if(g.key==='32')india.group.visible=false
           if(g.key==='5')turkiye.group.visible=false
           if(g.key==='60')refund.group.visible=false
           if(g.key==='4')craft.active=false
@@ -164,6 +170,7 @@ export async function createWorld(canvas,progress,film=false){
             if(g.key==='52')austria.split(meshes)
             if(g.key==='60'){refund.split(meshes);pavilion.split(meshes);refund.group.visible=true}
             if(g.key==='4'){korean.split(meshes);craft.split(meshes);craft.active=true}
+            if(g.key==='32')india.split(meshes)
             if(g.key==='5')turkiye.split(meshes)
           }catch(e){freeMeshes(meshes);throw e}
           g.hi=meshes
@@ -192,6 +199,7 @@ export async function createWorld(canvas,progress,film=false){
     reborn.update(camera.position,seconds)
     shore.update(groups)
     entries.update(groups,seconds,camera.position)
+    india.update(camera,seconds)
     usa.update(camera,seconds)
     tm.update(camera,seconds)
     austria.update(camera.position,groups.some(g=>g.key==='52'&&g.hi))

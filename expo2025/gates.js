@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 import {yumeshima} from './yumeshima.js'
 import {outerWalk} from './outer-walk.js'
 import {gateApproach} from './gate-approach.js'
@@ -524,7 +525,7 @@ function build(parent,spec,light,letters){
  return {block,update,group}
 }
 export async function portals(scene,light){
- const letters=await fetch('model/letters.json').then(r=>r.json())
+ const letters=await readModel('model/letters.json')
  const list=specs.map(s=>build(scene,s,light,letters))
  list.push(gateApproach(scene,light,true),outerWalk(scene,light),yumeshima(scene,light))
  return {update(p,seconds){for(const g of list)g.update(p,seconds)},block(x,z){return list.some(g=>g.block(x,z))}}

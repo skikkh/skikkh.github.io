@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 // オーストリア館「未来を作曲」。PLATEAU の街路設備を面のまま残さず、
 // 上弦・下弦の中心から 91 m × 4.3 m の曲面を組み直す。根拠は制作記録を参照。
 import * as T from './lib/three.module.min.js'
@@ -262,7 +263,7 @@ function disconnect(mesh,ranges){
 }
 
 export async function staff(scene,light,ring,extra=[]){
- const [data,letters]=await Promise.all(['score','letters'].map(k=>fetch('model/'+k+'.json').then(r=>r.json())))
+ const [data,letters]=await Promise.all(['score','letters'].map(k=>readModel('model/'+k+'.json')))
  const root=new T.Group(),near=new T.Group()
  root.name='P23　オーストリア館'
  scene.add(root);root.add(near)

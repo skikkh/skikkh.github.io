@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
 import {field,optics} from './silver.js'
@@ -12,7 +13,7 @@ const V=(...a)=>new T.Vector3(...a)
 const origin=V(-16.434,0,150.559)
 const common=air+optics
 export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
-  const [array,observed,silver]=await Promise.all([unpack('irises'),fetch('model/iris.json').then(r=>r.json()),field()])
+  const [array,observed,silver]=await Promise.all([unpack('irises'),readModel('model/iris.json'),field()])
   const applyLight=scoreLights(observed),dv=new DataView(array)
   const size=dv.getUint32(0,true)
   const {tags,meshes}=JSON.parse(new TextDecoder().decode(new Uint8Array(array,4,size)))

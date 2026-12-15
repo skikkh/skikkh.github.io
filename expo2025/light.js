@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 import {reflectedIris} from './irisLight.js'
 import {areaRig,localLight} from './linear-light.js'
 import {microSurface,reflectiveInterface,residualDrops} from './micro.js'
@@ -647,7 +648,7 @@ void main(){
 }`
 export async function sunlight(renderer,scene,terrain,mobile){
   const cutouts=[]
-  const [optData,bounce,vapor,beam,skyLight,stoneN,woodN,sky,wood,stone,grass,grain,island]=await Promise.all([fetch('model/optics.bin').then(r=>r.arrayBuffer()),voxel('bounce',456,288,24),voxel('vapor',96,96,96),voxel('beam',2048,48,32),voxel('skyLight',832,592,24),texture('stoneNormal',true),texture('woodNormal',true),texture('sky1'),texture('hinoki_planks',true),texture('concrete_pavement_02',true),texture('grass_ground',true),texture('wear',true),texture('island')])
+  const [optData,bounce,vapor,beam,skyLight,stoneN,woodN,sky,wood,stone,grass,grain,island]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),voxel('bounce',456,288,24),voxel('vapor',96,96,96),voxel('beam',2048,48,32),voxel('skyLight',832,592,24),texture('stoneNormal',true),texture('woodNormal',true),texture('sky1'),texture('hinoki_planks',true),texture('concrete_pavement_02',true),texture('grass_ground',true),texture('wear',true),texture('island')])
   vapor.wrapS=vapor.wrapT=vapor.wrapR=T.RepeatWrapping
   sky.wrapS=T.RepeatWrapping;sky.needsUpdate=true
   const sun=v3(-.88,1.18,.49).normalize()

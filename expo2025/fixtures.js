@@ -1,3 +1,4 @@
+import {readModel} from './resources.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
 import {batch} from './scenery.js'
@@ -134,7 +135,7 @@ export function channel(scene,letters,light){
   }
 }
 export async function illumination(scene,light,mobile,ground){
-  const [data,letters]=await Promise.all(['fixtures','letters'].map(f=>fetch('model/'+f+'.json').then(r=>r.json())))
+  const [data,letters]=await Promise.all(['fixtures','letters'].map(f=>readModel('model/'+f+'.json')))
   const group=new T.Group(),metal=new T.Group()
   group.name='照明と入口';metal.name='天井灯・手すり灯の器具'
   const body=light.material(5,null,[1,1,1])

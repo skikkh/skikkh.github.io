@@ -1,3 +1,5 @@
+import {linkGrass,linkBed} from './roof-links.js'
+import {rootbed,bankFinish} from './rootbed.js'
 import {bankCover} from './shore.js'
 // 位置と層の高さは断面集計。葉数・個体ごとの向き・色・遮蔽の幅は描画近似。
 import * as T from './lib/three.module.min.js'
@@ -76,7 +78,7 @@ function embankments(scene,nav,field,material){
   for(const t of cells.values()){
     if(t.shadowOnly)continue
     // 盛土は遠方の幹も支持する。視距離で消さず、256m単位で視錐台判定を行う。
-    const id=key(Math.floor(t.x/256),Math.floor(t.z/256))
+    const id=t.local?(t.z< -80?"コモンズB脇":"園路脇"):key(Math.floor(t.x/256),Math.floor(t.z/256))
     if(!parts.has(id))parts.set(id,{xyz:[],indices:[],seen:new Map()})
     const {xyz,indices,seen}=parts.get(id)
     function point(u,v){
@@ -106,11 +108,10 @@ function embankments(scene,nav,field,material){
     defines:{...material.defines,RAISED_BED:1},side:T.DoubleSide
   })
   const banks=[]
-  for(const {xyz,indices} of parts.values()){
+  for(const [id,{xyz,indices}] of parts){
     if(!indices.length)continue
     const g=new T.BufferGeometry()
-    g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-    g.setIndex(indices)
+    field.refine(g,xyz,indices,typeof id==='string')
     g.computeBoundingSphere()
     const mesh=new T.Mesh(g,raised)
     mesh.name='植樹床・舗装からの比高'
@@ -477,6 +478,7 @@ function leaves(light,park){
 
 // 同じ格子から同じ個体を生成。揺れで園路へ越境させず、画面から離れた区画の個体は保持しない。
 function specimens(t,ground){
+  if(t.local)return t.local[0]
   const rand=random(Math.imul(t.x,177409)^Math.imul(t.z,57347)^334478)
   const rows=t.bank?.slice()??[]
   for(let i=0;i<N*N;i++){
@@ -497,6 +499,7 @@ function specimens(t,ground){
 }
 
 function lowCover(t,ground){
+  if(t.local)return t.local[1]
   const rand=random(Math.imul(t.x,554443)^Math.imul(t.z,317437)^89237)
   const out=[]
   for(let i=0;i<N*N;i++){
@@ -602,17 +605,22 @@ function meadow(t){
     // 狭いマスクの縁で長い葉を束ねて立てず、支持幅に収まる低い部分だけ描く。
     const h=Math.min(.019+radius*2.94,(.75+.25*rand())*data[k+2]*.01)
     const tint=(data[k+3]&31)/31
-    out.push(x,y-.009,z,radius,h+.009,tau*rand(),.8+.32*rand(),.847+.544*tint,rand())
+    const height=linkGrass(x,z,y,h),angle=tau*rand(),scale=.8+.32*rand(),phase=rand()
+    if(height>0)out.push(x,y-.009,z,radius,height+.009,angle,scale,.847+.544*tint,phase)
   }
+  linkBed(t.x,t.z,out,rand)
   return new Float32Array(out)
 }
 
 export async function seedbed(scene,light,nav,trees,mobile){
-  const [raw,roofRaw]=await Promise.all([unpack('seedbed'),unpack('skymeadow')])
+  const [raw,roofRaw,roots]=await Promise.all([unpack('seedbed'),unpack('skymeadow'),unpack('rootbed')])
   const field=survey(raw,trees),roof=roofSurvey(roofRaw)
+  const connect=rootbed(roots,field)
   const surfaceMap=surface(scene,field)
+  bankFinish(surfaceMap.plaza)
   embankments(scene,nav,field,surfaceMap.plaza)
   nav.park.shore.undergrowth(field,nav.park.ground,specimens)
+  connect(nav.park.ground,specimens,lowCover)
   const material=leaves(light,nav.park)
   const ranges=mobile?[4.8,16,28]:[7,24,38]
   const groups=[0,1,2,3,4,5,6,7,8].map(i=>{
