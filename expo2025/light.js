@@ -251,7 +251,7 @@ void main(){
     plaza=mix(plaza,lawn,green);
     float border=abs(fract(road.x/4.)-.5);
     plaza*=mix(.972+.028*smoothstep(.0,.012,border),1.,ringway);
-    if(abs(P.z-.292*P.x-195.)<6.){
+    if(abs(P.z-.292*P.x-195.)<6. && !(P.x>200. && r>305. && r<344.)){
       plaza=mix(plaza,texture2D(wood,road*.13).rgb*vec3(1.32,1.37,1.4),.72);
     }
     float footpath=0.,leafCover=0.;

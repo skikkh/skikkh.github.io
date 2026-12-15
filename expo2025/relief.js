@@ -1,6 +1,7 @@
 import {readModel} from './resources.js'
 import {shores,finishShore} from './shore.js'
 import {heights} from './patches.js'
+import {hillFloor} from './hill-survey.js'
 import * as T from './lib/three.module.min.js'
 
 // 10cmの地表区分と40cmの高さを共用し、足元、木の根元、空撮用の地形を一致させる。
@@ -8,7 +9,7 @@ export async function relief(unpack){
  const [plan,raw,patches,shoreRaw]=await Promise.all([readModel('model/woods.json'),unpack('woods'),heights(unpack),unpack('shore')])
  const {origin:[x0,z0],span:[w,d],shape:[ny,nx],scale,heightStep:step}=plan
  const cells=nx*ny
- const values=new Uint16Array(raw,0,cells),landscape=new Uint8Array(raw,cells*2)
+ const values=hillFloor(new Uint16Array(raw,0,cells),x0,z0,nx,step),landscape=new Uint8Array(raw,cells*2)
  const width=w*scale+1,height=d*scale+1
  if(landscape.length!==4*width*height)throw Error('地形データのサイズが違います')
  const inside=(x,z)=>x>=x0&&x<x0+w&&z>=z0&&z<z0+d
@@ -34,6 +35,15 @@ export async function relief(unpack){
    api.texture=channel
    const tile=light.material(1,channel)
    finishShore(tile)
+   // 高低差を復元した休憩所4の地表は、明るい土の仕上げ。
+   tile.fragmentShader=tile.fragmentShader.replace('if(any(isnan(result))',`
+     if(P.x>61.6&&P.x<83.6&&P.z<-109.2&&P.z>-141.6){
+       float band4=min(min(P.x-61.6,83.6-P.x),min(P.z+141.6,-109.2-P.z));
+       float noise4=texture2D(grain,P.xz*.562).g;
+       vec3 loose4=vec3(.71,.666,.607)*(.56+noise4*.38)*(.33+.67*vis)*(.905+.095*n.y)*(1.-after*.894);
+       result=mix(result,loose4,.821*smoothstep(.0,2.2,band4));
+     }
+     if(any(isnan(result))`)
    // 遠くからの一望と近接時の描画範囲を分け、区画の境界では高さを共有
    for(let j=0;j<ny-1;j+=96)for(let i=0;i<nx-1;i+=96){
      const sx=Math.min(nx-1-i,96),sy=Math.min(ny-1-j,96)

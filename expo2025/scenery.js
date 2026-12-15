@@ -108,7 +108,8 @@ function rails(scene,light,nav){
   const span=tau/612
   for(let i=0;i<612;i++){
     const a=span*(i+.5),x=322*c(a),z=322*s(a)
-    if(z-202-.292*x < -18)continue
+    // 78番は陸上の樹床と園路。海側のフェンスは横断通路から約9m先で始まる。
+    if(z-202-.292*x < -18||i>=84&&i<=86)continue
     add(x,-.39,z,30.4,.765,3.51,0x90877e,-a)
     for(let r of [306.95,337.1]){
       add(r*c(a),.49,r*s(a),.056,1.12,.064,steel,-a)

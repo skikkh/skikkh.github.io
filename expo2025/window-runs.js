@@ -10,6 +10,8 @@ import {earthService} from './earth-service.js'
 import {cabinetBack} from './cabinet-back.js'
 import {kansaiAnnex} from './kansai-annex.js'
 import {serviceBay} from './service-bay.js'
+import {curveUnit} from './curve-unit.js'
+import {screenYard} from './screen-yard.js'
 import {panel,wallKit} from './glazing.js'
 import {muralWall} from './mural-wall.js'
 const records=[
@@ -293,13 +295,7 @@ function assemble(light,r){
  }else if(id==='120'){
   marketNorth({holes,box,metal,pieces,b})
  }else if(id==='146'){
-  // 前後二列の境界を点群から復元。開口の見えない部分に窓を作らない。
-  holes.push([l-.005,h+.005,b-.005,t+.005])
-  box(l,h,b,2.89,-.976,-.90,0x52565b)
-  box(l,h,2.89,t,-.976,.001,0x858988)
-  for(const x of [l,h-.07])box(x,x+.07,b,2.89,-.9,0,0x5c6369)
-  box(l+.07,h-.07,b,2.02,-.26,-.16,0x62696c)
-  box(l+.07,h-.07,2.02,2.24,-.26,.041,0x747978)
+  return screenYard({l,h,b,t,box,metal,pieces,holes,finish})
  }else if(id==='162'){
   const openings=[[-4.01,-3.11],[-1.81,-.91],[-.01,.89]]
   holes.push([l-.003,h+.003,b-.003,t+.003])
@@ -435,34 +431,7 @@ function assemble(light,r){
   box(-.131,h,b,2.721,-.008,.158,0x6e7474,metal)
   box(l,-1.044,2.262,2.322,-.011,.097,0x848887,metal)
  }else if(id==='025'){
-  // 低い機器の上端と前縁。背面は元の多角形の壁に沿う。
-  // 立ち上がりの写真との重なりを避ける。連続する壁面の下部だけ元の稜線上に張り直す。
-  holes.push([-4.71,.02,b-.01,2.50])
-  const wall=new T.BufferGeometry()
-  const faces=[],edge=[[-4.698,-1.983],[-3.684,-1.081],[-2.666,-.503],[-1.391,0],[.018,0]]
-  for(let i=1;i<edge.length;i++){
-   const [x,z]=edge[i-1],[X,Z]=edge[i]
-   faces.push(x,b,z,X,b,Z,X,2.50,Z,x,b,z,X,2.50,Z,x,2.50,z)
-  }
-  wall.setAttribute('position',new T.Float32BufferAttribute(faces,3));wall.computeVertexNormals()
-  pieces(0,wall)(0,0,0,1,1,1,0x495968)
-  const position=[],normal=[]
-  for(const [points,top] of [
-   [[[-4.18,-1.58],[-3.08,-.738],[-3.33,-.17],[-3.58,-.19],[-4.02,-.54],[-4.28,-.95]],1.35],
-   [[[-3.06,-.728],[-2.08,-.312],[-2.25,.26],[-2.6,.16],[-3.0,0],[-3.29,-.16]],.75],
-   [[[-2.07,-.308],[-1.39,-.025],[-.86,-.024],[-.92,.485],[-1.29,.492],[-1.78,.425],[-2.14,.32]],1.35],
-   [[[-.795,-.024],[.018,-.024],[.277,-.134],[.34,.497],[-.21,.533],[-.72,.552]],1.35]
-  ]){
-   const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
-   const g=new T.ExtrudeGeometry(shape,{depth:top-b,bevelEnabled:false})
-   g.rotateX(-Math.PI/2);g.translate(0,b,0)
-   position.push(...g.attributes.position.array);normal.push(...g.attributes.normal.array);g.dispose()
-  }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
-  g.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
-  pieces(10,g)(0,0,0,1,1,1,0x959699)
-  ports([[-3.80,-.364,.515,[.70],-.672],[-2.70,.121,.454,[.41],-.381],[-1.50,.465,.59,[.74],-.136],[-.18,.534,.63,[.78],.061]])
+  curveUnit({b,holes,box,metal,pieces,ports,bay,rebuild})
  }else if(id==='139'){
   // 外壁前の2台。手前の樹幹と干渉しない範囲。
   box(-3.34,-2.39,b,1.65,-.009,.62,0x97958d,metal)
@@ -493,13 +462,13 @@ function openRun(r){
   const [x,z,nx,nz]=r.pose
   const inside=k=>{
    const u=(p[k]-x)*nz-(p[k+2]-z)*nx,v=(p[k]-x)*nx+(p[k+2]-z)*nz
-   return u>=-4.705&&u<=.024&&v<=.006&&v>=-1.99&&p[k+1]<=7.53
+   return u>=-6.196&&u<=.024&&v<=.006&&v>=-5.764&&p[k+1]<=7.53
   }
   for(let i=0;i<index.length;i+=3){
    const a=index[i],b=index[i+1],c=index[i+2]
    if(Math.min(p[3*a+1],p[3*b+1],p[3*c+1])<.01&&a!==b&&b!==c&&a!==c&&inside(3*a)&&inside(3*b)&&inside(3*c))offsets.push(i)
   }
-  return offsets.length===8?offsets:null
+  return offsets.length===14?offsets:null
  }:pick
  const cache=new WeakMap()
  return (meshes,light)=>{

@@ -10,7 +10,9 @@ import {courtyards} from './white-courts.js'
 import {fukuHall} from './fuku-hall.js'
 import {stoneRooms} from './stone-rooms.js'
 import {forestRooms} from './forest-rooms.js'
-const sites=[forestRooms,stoneRooms,fukuHall,courtyards,mirage,waterSteps,blocks,clay,fabric,zannen]
+import {hillRooms} from './hill-rooms.js'
+import {serviceWings} from './service-wings.js'
+const sites=[serviceWings,hillRooms,forestRooms,stoneRooms,fukuHall,courtyards,mirage,waterSteps,blocks,clay,fabric,zannen]
 export function siteFinish(group,mat){
   for(const item of sites){
     if(!item.finish||!item.groups?.includes(group))continue
@@ -46,6 +48,9 @@ export function siteFittings(scene,light,ground){
 // 周辺の棟を残し、置き換える範囲内に全頂点をもつ面だけを外す。
 export function siteShell(m){
   for(const s of sites){
+    if(s.expose&&s.groups.includes(m.userData.group)){
+      m.userData.raised=s.expose(m.geometry.attributes.position)
+    }
     if(!s.replaces||!s.groups.includes(m.userData.group))continue
     const geo=m.geometry,pos=geo.getAttribute('position'),idx=geo.getIndex().array
     const mask=new Uint8Array(pos.count)

@@ -20,6 +20,7 @@ import {escalators} from './escalators.js'
 import {vending} from './vending.js'
 import {inochi} from './inochi.js'
 import {classifyShell} from './globe-surfaces.js'
+import {skyFacilities} from './roof-rooms.js'
 import {siteFinish,siteFittings,siteShell} from './toilet-sites.js'
 import {monuments} from './monuments.js'
 import {steed} from './steed.js'
@@ -135,6 +136,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const pergola=stonePergola(scene,light,terrainMap.ground,stoneData)
   const gardenToilet=gardenRestroom(scene,light,terrainMap.ground)
   const toiletSites=siteFittings(scene,light,terrainMap.ground)
+  skyFacilities(scene,light,ring,toiletSites)
   const entries=await sills(scene,light,craft.letters,ring,low,mobile)
   const pair=await monuments(scene,light,craft.letters)
   const korean=await seasons(scene,light,craft.letters,low,mobile)

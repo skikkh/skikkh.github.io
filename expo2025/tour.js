@@ -291,6 +291,8 @@ export function controls(world,canvas,ui){
   function floorAt(x,z){
     const hall=elevatorAccess(x,z,aim.mode==='roof',aim.base.y)
     if(typeof hall==='number')return hall
+    const link=aim.mode==='roof'&&world.toiletSites.roof?.(x,z,aim.base.y)
+    if(typeof link==='number')return link
     const platform=boardingHeight(x,z,aim.mode==='roof')
     if(platform!==undefined)return platform
     return aim.mode==='roof'?(linkLevel(x,z,aim.base.y)??nav.height(x,z)):(world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
@@ -300,6 +302,8 @@ export function controls(world,canvas,ui){
     const hall=elevatorAccess(x,z,true,aim.base.y)
     if(hall!==undefined)return hall!==false
     if(linkBarrier(x,z,aim.base.y))return false
+    const link=world.toiletSites.roof?.(x,z,aim.base.y)
+    if(link!==undefined)return link!==false
     const r=Math.hypot(x,z),h=floorAt(x,z)
     return ((r>308.28&&r<336.54)||boardingHeight(x,z,true)!==undefined)&&h>10.6&&Math.abs(h+1.67-aim.base.y)<.62
   }
