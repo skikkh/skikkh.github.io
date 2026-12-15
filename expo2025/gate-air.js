@@ -1,6 +1,6 @@
 // 門の外縁の散乱光と前後の板の照度。公式の演目時計を基準に、5 Hz で観測した局所値だけを補間する。
 import * as T from './lib/three.module.min.js'
-import {frame} from './arch-layout.js'
+import {gateVapor} from './gate-vapor.js'
 
 const byLight=new WeakMap()
 const sizes=[162,162,216,32]
@@ -49,98 +49,11 @@ vec3 gateFace(vec3 fallback, vec3 p, float panel){
   return mix(fallback,e,amount);
 }`
 
-const vertex=`
-  varying vec3 point,eye;
-  attribute float region;
-  varying float kind;
-  void main(){
-    point=position;
-    eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
-    kind=region;
-    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-  }`
-const fragment=`
-  varying vec3 point,eye;
-  varying float kind;
-  uniform highp sampler3D vapor;
-  uniform sampler2D reflected;
-  uniform float time;
-  void main(){
-    bool roof=kind>1.5;
-    float side=kind<.5?-1.:1.;
-    vec3 d=normalize(point-eye);
-    float B=${frame.width/2},H=${frame.top};
-    vec3 lo=roof?vec3(-B,H-1.8,.32):vec3(side*B-1.94,0.,.32);
-    vec3 hi=roof?vec3(B,H+2.,4.25):vec3(side*B+1.94,H,4.25);
-    vec3 end=max((lo-point)/(d+1e-7),(hi-point)/(d+1e-7));
-    float stride=clamp(min(end.x,min(end.y,end.z)),0.,21.)/float(TAPS);
-    if(stride<.0001)discard;
-    float jitter=fract(dot(gl_FragCoord.xy,vec2(.754877,.5698403)));
-    vec3 rgb=vec3(0.);
-    float trans=1.;
-    for(int k=0;k<TAPS;k++){
-      vec3 p=point+d*stride*(float(k)+.21+.58*jitter);
-      float edge=roof?p.y-H:abs(p.x)-B;
-      if(!roof&&edge<0.&&p.y>H-1.8)continue;
-      if(edge<0.&&p.z<1.815)continue;
-      float q=roof?p.x+8.5:p.y-.5;
-      q=clamp(q,0.,16.999);
-      int j=int(kind+.5)*18+int(q);
-      vec4 f=mix(texelFetch(reflected,ivec2(j,2),0),texelFetch(reflected,ivec2(j+1,2),0),fract(q));
-      if(max(max(f.g,f.b),f.a)<.012)continue;
-      // 空間内で縁を巻く霧。起点は鏡面の奥寄り。奥へ離れた分だけ広がり、濃度が落ちる。
-      vec3 uv=p*vec3(.161,.147,.186)-time*vec3(.031,.097,.052);
-      float a=textureLod(vapor,uv,0.).r;
-      float b=textureLod(vapor,uv*3.3+.18*a-vec3(.0,time*.126,.0),0.).r;
-      float puff=smoothstep(.267,.78,.58*a+.54*b);
-      float z=p.z-1.81;
-      float bias=roof?1.03:.66;
-      float outside=edge-bias-.68*(a-.46)+.33*(b-.46);
-      float body=exp(-4.91*outside*outside-1.39*(z+.44)*(z+.44))*smoothstep(-.02,.12,edge);
-      body*=1.-smoothstep(1.57,1.93,edge);
-      float wash=exp(-.93*(edge+.38)*(edge+.38)-1.05*(z-.75)*(z-.75))*smoothstep(.0,.29,z);
-      float core=exp(-3.32*edge*edge-2.63*z*z)*smoothstep(-.014,.079,edge);
-      body+=core*.68;
-      float density=.044+1.49*puff*puff;
-      float occlusion=(body*max(f.g,f.b)+wash*f.a)*density;
-      vec3 source=f.rgb*body*mix(.72,1.98,smoothstep(.69,1.,d.z))+vec3(.46,.73,.72)*wash*f.a;
-      rgb+=trans*source*density*stride;
-      trans*=exp(-.83*occlusion*stride);
-    }
-    gl_FragColor=vec4(rgb,1.-trans);
-  }`
-
-function plume(light,reflected,mobile){
-  const g=new T.BufferGeometry(),pos=[],zone=[],index=[]
-  const half=frame.width/2,H=frame.top
-  function box(x,y,w,h,r){
-    const base=pos.length/3
-    const b=new T.BoxGeometry(w,h,3.93).translate(x,y,2.285)
-    pos.push(...b.attributes.position.array)
-    for(let i=0;i<b.attributes.position.count;i++)zone.push(r)
-    for(const i of b.index.array)index.push(base+i)
-    b.dispose()
-  }
-  box(-half,H/2,3.88,H,0)
-  box(half,H/2,3.88,H,1)
-  box(0,H+.1,frame.width,3.8,2)
-  g.setIndex(index)
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('region',new T.Float32BufferAttribute(zone,1))
-  const {time,vapor}=light.uniforms
-  const mesh=new T.Mesh(g,new T.ShaderMaterial({
-    uniforms:{time,vapor,reflected:{value:reflected}},defines:{TAPS:mobile?9:16},
-    transparent:true,premultipliedAlpha:true,depthWrite:false,vertexShader:vertex,fragmentShader:fragment
-  }))
-  mesh.name='門の外縁のミスト'
-  mesh.renderOrder=5
-  return mesh
-}
-
 export function gateAir(group,light,reflected,mobile){
   const levels=new T.Vector3(),data=reflected.image.data,n=reflected.image.width
   if(n<108)throw Error('門の照り返しの領域')
-  let mesh,prev=-1,live=0
+  const vapor=gateVapor(group,light,reflected,mobile)
+  let prev=-1,live=0
   let j=0,u=0,val,stride
   function get(){
     const c=val[j]*(1-u)+val[j+stride]*u
@@ -181,7 +94,7 @@ export function gateAir(group,light,reflected,mobile){
     const rows=byLight.get(light)
     if(light.uniforms.waterNight.value<.5||light.uniforms.night.value<.5||!rows){
       levels.setScalar(0)
-      if(mesh)mesh.visible=false
+      vapor(-1)
       prev=-1
       return
     }
@@ -189,9 +102,7 @@ export function gateAir(group,light,reflected,mobile){
     prev=t
     const f=t*5
     levels.set(set(rows,0,f,4*n),set(rows,1,f,4*(n+54)),set(rows,3,f,4*(2*n+54)))
-    const fog=set(rows,2,f,8*n)>.032
-    if(fog&&!mesh){mesh=plume(light,reflected,mobile);group.add(mesh)}
-    if(mesh)mesh.visible=fog
+    vapor(f,set(rows,2,f,8*n)>.032)
   }
   return {update,levels}
 }

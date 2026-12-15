@@ -1,3 +1,5 @@
+import {originX,originZ,angle as stageBearing} from './basin-layout.js'
+import {frame as gateFrame} from './arch-layout.js'
 import {linkLevel,linkBarrier} from './roof-links.js'
 import {stationLevel} from './yumeshima.js'
 import {monumentAt} from './monuments.js'
@@ -73,6 +75,13 @@ export function catalogue(db,guide){
     return {...common,p,t:[x,y,z],mark:[x,(box?.max[1]??3)+1,z],fov:53,mode:'air'}
   })
 }
+// 門の中心から正面板の法線上に観覧位置を取る。客席からの距離と従来の仰角を保つ。
+// 記録映像の撮影位置は軸から外れているため、実写照合のカメラとは分ける。
+function gateView(distance,height,rise,fov){
+  const yaw=stageBearing+gateFrame.skew
+  const seat=[originX+Math.sin(yaw)*distance,height,originZ-Math.cos(yaw)*distance]
+  return [seat,[originX,height+rise*distance,originZ],fov]
+}
 export const watch={
   fire:[
     [[-58,9.5,159],[-166,119,594],47],
@@ -85,12 +94,12 @@ export const watch={
     [[-206,87,154],[-146,119,528],51]
   ],
   day:[
-    [[-61,5.9,171],[-78,7.55,229],53],
+    gateView(60.86744,5.9,0.0272998,53),
     [[-150,8,143],[-77,5.6,230],43],
     [[-34,88,105],[-80,1,229],48]
   ],
   night:[
-    [[-63.624,2.179,186.377],[-77.446,11.185,228.244],59.637],
+    gateView(45.39936,2.179,Math.tan(.2014964),59.637),
     [[-151,9,139],[-77,10.5,230],47],
     [[-41,80,111],[-78,5,229],52]
   ]

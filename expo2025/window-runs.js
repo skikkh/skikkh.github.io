@@ -1,5 +1,6 @@
 // 点群の奥行きと対応する測量立面だけを使い、確認できない壁部分は残す。
 import * as T from './lib/three.module.min.js'
+import {arenaWings,arenaFaces,arenaBody} from './arena-wings.js'
 import {panel,wallKit} from './glazing.js'
 const records=[
 {"id":"008","group":"1","label":"3-1-0","pose":[285.24122643,-205.53857521,-0.7278481,0.6857384],"bounds":[-14.8273,7.3418,-0.024,5.4405],"count":2},
@@ -239,23 +240,45 @@ function assemble(light,r){
    box(x-.016,x+.016,b,high-.015,-.004,.025,0x927a61)
   }
  }else if(id==='184'){
+  // 06OC95880A。後壁と左端の折れ、前面別の戸と機器。壁への一枚の写り込みは切り取る。
   holes.push([-2.09,4.58,b,2.704])
-  box(-2.09,4.58,b,2.704,-.41,-.35,0x986b51)
-  for(const x of [-2.09,4.48])box(x,x+.10,b,2.704,-.35,.002,0xcdb6a2)
-  box(-1.99,4.48,2.60,2.704,-.35,.002,0xcdb6a2)
-  box(-1.94,-.41,b,1.57,-.35,-.11,0xd8d0bb)
-  box(.01,1.07,b,.68,-.35,.126,0xbab2a4)
-  box(1.62,2.57,b,.68,-.35,.126,0xbab2a4)
-  box(2.87,4.22,b,2.34,-.35,.12,0x48484b)
- }else if(id==='051'){
-  // 点群では表示面の前縁と、その上の細い帯は別の奥行き。
-  for(const [a,e,d]of [[-42.471,-30.97,1.18],[-7.796,3.682,1.23]]){
-   const top=d-.32
-   for(const k of [a-.095,e])box(k,k+.095,2.02,8.916,-.009,d+.023,0x323641,metal)
-   box(a-.095,e+.095,8.916,9.047,-.008,d+.023,0x323641,metal)
-   box(a-.095,e+.095,9.56,9.767,-.008,top,0x383d48,metal)
-   box(a,e,2.018,2.096,-.007,d+.018,0x33383f,metal)
+  // 全体の周辺標高ではなく、手前の地面と各上端の差で高さをとる。
+  const matte=pieces(9)
+  box(-2.09,-1.80,b,2.704,-.54,-.505,0x6d5142,matte)
+  box(-1.82,-1.80,b,2.704,-.505,-.378,0x88614b,matte)
+  box(-1.80,4.58,b,2.704,-.416,-.378,0x926b50,matte)
+  for(const x of [-2.09,4.546])box(x,x+.034,b,2.704,x<0?-.505:-.378,.002,0xa18a77,matte)
+  box(-1.48,-1.225,2.225,2.473,-.378,-.287,0x989491,metal)
+  // 左側の3面は高さと見込みが異なる。右下は上の面より9mm奥。
+  box(-1.695,-.098,b,1.479,-.378,-.224,0x80796f,matte)
+  box(-1.695,-.696,b,1.479,-.224,-.186,0x827b6f,metal)
+  for(const [x,X,z,a,y] of [[-1.691,-1.188,-.171,-1.611,.797],[-1.18,-.697,-.169,-1.113,.79],[-.686,-.101,-.209,-.623,1.05]]){
+   const high=x>-.69
+   box(x,X,high?.679:b+.004,1.474,high?-.224:-.186,z,0xbab5a6,metal)
+   box(a-.017,a+.017,y-.048,y+.048,z,z+.003,0x9e988d,metal)
   }
+  box(-.686,-.101,b+.004,.67,-.224,-.218,0x78716b,metal)
+  // 前面の円周は反射強度の変曲点を採用。羽根や銘板の文字は未確認。
+  const disk=pieces(10,new T.CylinderGeometry(.5,.5,1,32))
+  const rim=pieces(10,new T.LatheGeometry([[.221,-.010],[.221,.006],[.229,.011],[.238,.006],[.238,-.010]].reverse().map(p=>new T.Vector2(...p)),32))
+  for(const [a,e,h,z,u,y] of [[.188,1.069,.693,.10,.54,.408],[1.685,2.571,.706,.098,2.04,.42]]){
+   box(a,e,b,h,-.204,z-.012,0x928d85,matte)
+   box(a+.006,a+.811,b,h-.031,z-.012,z,0x948f84,metal)
+   box(a+.006,a+.811,h-.031,h,z-.012,z+.004,0xa7a196,metal)
+   disk(u,y,z+.002,.442,.004,.442,0x736f68,0,Math.PI/2)
+   rim(u,y,z,1,1,1,0x918a7f,0,Math.PI/2)
+  }
+  // 右側は別の扉2枚。上部2か所の矩形と中央の縦長の金具のみ。
+  // 壁際の測点に残る段。扉の前端を越え、約0.29mまで張り出す。
+  box(2.809,4.546,b,.188,-.378,.292,0x827769,matte)
+  box(3.098,4.31,.188,2.414,-.291,.019,0x343130,matte)
+  for(const [a,e,x]of [[3.11,3.697,3.633],[3.708,4.303,3.774]]){
+   box(a,e,.195,2.4,.019,.05,0x453f3d,metal)
+   box(x-.027,x+.027,1.198,1.378,.05,.056,0x605b58,metal)
+  }
+  for(const x of [3.324,3.516])box(x-.065,x+.065,2.051,2.266,.05,.056,0x302c2c,matte)
+ }else if(id==='051'){
+  arenaWings(box,metal,pieces)
  }else if(id==='107'){
   // 実測された白い張り出し。正面から上方へ奥に引いていく輪郭。
   rebuild(-1.57,1.29,b,2.88,0x646a70)
@@ -604,11 +627,12 @@ function openRun(r){
    if(covers.length!==4)return
    for(const i of covers)index[i+1]=index[i+2]=index[i]
   }
-  // Matsuriの既存2画面。元の表示内容を維持し、前面だけを測点の位置へ。
+  // Matsuriの既存2画面。表示面と下の掲示を測点に合わせて分離。
   let screens,panels
   if(r.id==='051'){
    const p=g.attributes.position.array,[x,z,nx,nz]=r.pose
-   screens=[];panels=[]
+   screens=[];panels=arenaBody(g,r.pose)
+   if(!panels)return
    // 近景の分割後は元の番号が変わるため四隅と深さで選ぶ。
    for(const [a,e,Y,D,B]of [[-42.471,-30.97,10.58,.312,.064],[-7.796,3.682,10.629,.335,.087]]){
     const start=panels.length,front=screens.length
@@ -642,13 +666,7 @@ function openRun(r){
    if(screens){
     const face=outside(g,screens,r.pose,[])
     if(!face||face.attributes.position.count!==12)return
-    const p=face.attributes.position
-    for(let i=0;i<p.count;i++){
-     p.setY(i,p.getY(i)>5?8.917:2.095)
-     p.setZ(i,p.getX(i)<-20?1.18:1.23)
-    }
-    face.computeVertexNormals()
-    inset=new T.Mesh(face,m.material);root.add(inset)
+    inset=new T.Mesh(arenaFaces(face),m.material);root.add(inset)
    }
    if(r.id==='157'){
     // 左右の実測点に合わせたセットバックのみ。中央の像の意味は未確認なので既存の面を保持。

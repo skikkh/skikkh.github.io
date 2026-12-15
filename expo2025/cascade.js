@@ -4,6 +4,7 @@ import * as T from './lib/three.module.min.js'
 import {air,shade,wrap} from './light.js'
 import {angle,originX,originZ,waterY,nozzles} from './basin-layout.js'
 import {cladding,frame} from './arch-layout.js'
+import {gateProjection,gateWall} from './gate-projection.js'
 import {gateAir,gateShader} from './gate-air.js'
 import {unpack} from './data.js'
 
@@ -155,6 +156,7 @@ uniform vec3 letterGate[5],archLight[17];
 uniform sampler2D reflected,mirror;
 uniform float mirrorSide;
 ${gateShader}
+${gateWall}
 float seed(vec2 xy){
  vec3 i=fract(xy.xyx*.1031);i+=dot(i,i.zyx+31.32);
  return fract((i.x+i.y)*i.z);
@@ -195,7 +197,7 @@ void main(){
        float f=clamp(2.-x*.244,0.,3.999);
        color=.965*mix(letterGate[int(f)],letterGate[int(f)+1],fract(f));
      }else{
-       if(id.y<1.5)direct=gateFace(direct,A,id.y);
+       if(id.y<1.5)direct=gatePattern(gateFace(direct,A,id.y),A);
        float directLight=id.y<1.5?.846:id.y<2.5?.416:id.y>4.5?.18:.249;
        color=direct*directLight*.82+bounce*.62;
        // 梁下面では、白い上端を天面に回り込ませない。
@@ -238,7 +240,7 @@ export async function cascade(renderer,scene,light,meshes,mobile,film){
   const side=wrap(0)
   const group=new T.Group()
   const mist=gateAir(group,light,gi.reflected,mobile)
-  const uniforms={...light.uniforms,gateLevels:wrap(mist.levels),reflected:wrap(gi.reflected),mirror:wrap(target.texture),mirrorSide:side}
+  const uniforms={...light.uniforms,...gateProjection(light).plate,gateLevels:wrap(mist.levels),reflected:wrap(gi.reflected),mirror:wrap(target.texture),mirrorSide:side}
   const material=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:vertex,fragmentShader:fragment})
   const front=new T.Mesh(plates(panels,false),material)
   const mirror=new T.Mesh(plates(panels,true),material)

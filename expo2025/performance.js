@@ -45,7 +45,7 @@ export function performances(scene,light,jets,mobile,film){
       motionLoad??=steering(basin,light,u.pixelHeight,mobile).catch(error=>{motionLoad=null;throw error})
       finaleLoad??=rainbow(basin,surface.opt,light.uniforms.time,mobile).catch(error=>{finaleLoad=null;throw error})
       riseLoad??=upper(basin,surface.opt,light.uniforms.time,u.pixelHeight,mobile).catch(error=>{riseLoad=null;throw error})
-      return Promise.all([raysLoad,waterScore(),motionLoad,finaleLoad,riseLoad,petalLoad,flight(false),hazeLoad,wingLoad]).then(([beams,score,parts,end,plume,flower,impulse,cloud])=>{
+      return Promise.all([raysLoad,waterScore(),motionLoad,finaleLoad,riseLoad,petalLoad,flight(false),hazeLoad,surface.gate.load(),wingLoad]).then(([beams,score,parts,end,plume,flower,impulse,cloud])=>{
         haze=cloud
         petal=flower
         rays=beams
@@ -120,9 +120,10 @@ export function performances(scene,light,jets,mobile,film){
       rise.update(t)
       cache.night.update(t,light.uniforms,surface,ignition,motion.curves)
       wings.update(t)
+      surface.gate.update(t)
       surface.lamps.userData.sampleBanks(t)
       haze.update(t,surface.lamps)
     }
   }
-  return {play,update,stage,get wings(){return wings},get fire(){return fire}}
+  return {play,update,stage,gateProjection:surface.gate,get wings(){return wings},get fire(){return fire}}
 }

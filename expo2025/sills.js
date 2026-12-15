@@ -393,6 +393,15 @@ export async function sills(scene,light,letters,ring,low,mobile){
   }
   function blocked(x,z){
     if(palmBlocked(x,z))return true
+    // 32-1の折れ壁。既存の歩行用地図で抜けていた両端と扉前の段を含む。
+    if(x> -243&&x< -235&&z> -286&&z< -278){
+      const u=x+239.7396288,v=z+283.58030448
+      const a=.67765658*u+.73537852*v,h=-.73537852*u+.67765658*v
+      if(a> -2.49&&a<4.975&&h>-.67&&h<.236)return true
+      if(a>-.055&&a<1.302&&h>=.236&&h<.334)return true
+      if(a>1.452&&a<2.804&&h>=.236&&h<.332)return true
+      if(a>2.576&&a<4.779&&h>=.236&&h<.526)return true
+    }
     for(const [cx,cz,dx,dz,r]of colliders){
       const u=x-cx,v=z-cz
       if(Math.abs(u)>Math.abs(dx)+1||Math.abs(v)>Math.abs(dz)+1)continue

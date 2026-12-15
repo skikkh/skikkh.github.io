@@ -1,5 +1,6 @@
 import {waterPath} from './jet-path.js'
 import * as T from './lib/three.module.min.js'
+import {gateProjection,gateCurtain} from './gate-projection.js'
 import {optics,spectrum} from './rainbow.js'
 import {moonCode,moonUniforms} from './uplift.js'
 import {wrap} from './light.js'
@@ -14,6 +15,9 @@ uniform vec4 grid;
 uniform vec2 extent;
 uniform float curtain;
 uniform vec4 tones[8];
+#ifdef GATE_PROJECTION
+${gateCurtain}
+#endif
 // 水滴が通る実寸位置に色を投射する。画面に貼るテクスチャを持たず、色と分散だけを参照。
 vec3 incident(vec2 uv){
   vec3 E=vec3(0.);
@@ -63,6 +67,9 @@ vec3 received(vec2 xy){
     spot/=1.+arc*max(0.,strength-.55)*.73;
     field=max(field*(1.-(.58+.21*arc)*smoothstep(.015,.24,strength)),spot);
   }
+  #ifdef GATE_PROJECTION
+  if(gateMix>0.)field=mix(field,gateDrops(xy),gateWeight(xy.y));
+  #endif
   return field*feather;
 }
 float hash(vec2 p){
@@ -75,6 +82,9 @@ float noise(vec2 p){
 `
 const veilVertex=photometry+waterPath+`
 varying vec3 loc;
+#ifdef GATE_PROJECTION
+varying vec3 gatePoint;
+#endif
 varying float a;
 varying float sheetArea;
 void main(){
@@ -93,6 +103,9 @@ void main(){
   }
   a=age;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(loc,1.);
+  #ifdef GATE_PROJECTION
+  gatePoint=loc;
+  #endif
   // 門上の扇を真横から見るとき、奥行き方向で重なる面の寄与を抑える。
   // 1セルの投影幅が既存の飛沫の広がりより小さいときだけ、立体の水粒へ移る。
   sheetArea=1.;
@@ -107,6 +120,9 @@ void main(){
 const veilFragment=photometry+`
 varying float sheetArea;
 varying vec3 loc;
+#ifdef GATE_PROJECTION
+varying vec3 gatePoint;
+#endif
 varying float a;
 void main(){
   vec2 p=loc.xy;
@@ -130,6 +146,10 @@ void main(){
   concentration*=.73+.63*thread;
   vec2 through=p+vec2(breakup-.5,flow-.5)*mix(.36+.63*h,.052+.167*(1.-h),max(closing,moon));
   through+=closing*vec2(.044*(column-.5),.092*(fall-.5));
+  #ifdef GATE_PROJECTION
+  gateRay(gatePoint,p);
+  through=mix(through,p+(through-p)*.12,gateWeight(p.y));
+  #endif
   vec3 irradiance=received(through);
   vec3 light=irradiance*(1.-exp(-1.2*depth))*body;
   light*=mix(1.,concentration*1.29,closing);
@@ -150,6 +170,11 @@ void main(){
     float mass=water*depth*mix(.52,1.15,curtain)*body;
     opacity=max(opacity,sheet*(1.-exp(-mass)));
     light*=mix(1.,water*1.21,sheet);
+    #ifdef GATE_PROJECTION
+    // 受光量に比例して散乱する。既存の滴と面が重なる明部は透過率で減衰。
+    vec3 spread=irradiance*(.42+.13*depth+.071*water);
+    light=mix(light,spread,.81*gateWeight(p.y)*sheet);
+    #endif
   }
   gl_FragColor=vec4(light*(1.36+.24*dither),opacity)*sheetArea;
 }`
@@ -172,12 +197,21 @@ void main(){
     p=vec3(x,fanBase(extent.y)+age*(rise-4.905*age),fanDepth(x,extent.x)+age*(seed-.5)*.91);
   }
   vec4 pos=modelViewMatrix*vec4(p,1.);
+  #ifdef GATE_PROJECTION
+  vec3 gateGrain=p;
+  #endif
   gl_Position=projectionMatrix*pos;
   // 以降の測光は元の位置を参照する。左右の扇は原点・範囲ともそのまま。
   if(curtain>.5)p.xy=vec2(.5*extent.x*theta,extent.y*(1.-phase*phase));
   else p.y-=fanBase(extent.y);
   gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*(.045+.131*phase)/max(1.,-pos.z),1.,19.);
+  #ifdef GATE_PROJECTION
+  gateRay(gateGrain,p.xy);
+  #endif
   energy=received(p.xy)*(.14+.255*position.z)*((curtain>.5&&time>=1344.)?.65:1.);
+  #ifdef GATE_PROJECTION
+  energy*=mix(1.,.13,gateWeight(p.y));
+  #endif
   if(dot(energy,energy)<.000003)gl_Position=vec4(3.,3.,1.,1.);
 }`
 function drops(n){
@@ -192,6 +226,7 @@ function drops(n){
   return g
 }
 export function waterScreen(group,light,pixelHeight,mobile){
+  const gate=gateProjection(light)
   const opt={...optics(),...moonUniforms()}
   const a=wrap(null),b=wrap(null),u=wrap(0)
   const common={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
@@ -200,12 +235,13 @@ export function waterScreen(group,light,pixelHeight,mobile){
   const wash=Array.from({length:4},()=>wrap(new Float32Array(32)))
   function jet(at,y,w,h,grid,fall=false){
     const tones=wash[fall?0:h>31?3:at[0]<0?1:2]
-    const uniforms={...opt,tones,time:light.uniforms.time,pixelHeight,beamStart:a,beamEnd:b,fraction:u,
+    const defines=fall?{GATE_PROJECTION:1}:{}
+    const uniforms={...opt,...(fall?gate.sheet:{}),tones,time:light.uniforms.time,pixelHeight,beamStart:a,beamEnd:b,fraction:u,
       extent:wrap(new T.Vector2(w,h)),curtain:wrap(fall?1:0),grid:wrap(new T.Vector4(...grid))}
-    const cover=new T.Mesh(sheets,new T.ShaderMaterial({...common,uniforms,
+    const cover=new T.Mesh(sheets,new T.ShaderMaterial({...common,uniforms,defines,
       blending:T.NormalBlending,premultipliedAlpha:true,
       side:T.DoubleSide,forceSinglePass:true,vertexShader:veilVertex,fragmentShader:veilFragment}))
-    const mist=new T.Points(grains,new T.ShaderMaterial({...common,uniforms,vertexShader:dropVertex,
+    const mist=new T.Points(grains,new T.ShaderMaterial({...common,uniforms,defines,vertexShader:dropVertex,
       fragmentShader:`varying vec3 energy;
       void main(){
         vec2 d=gl_PointCoord-.5;
@@ -222,5 +258,5 @@ export function waterScreen(group,light,pixelHeight,mobile){
   jet(sideScreens[0],.06,46,23,[0,0,54,27])
   jet(sideScreens[1],.06,46,23,[78,0,54,27])
   jet([.06,-.05],.1,12.35,15.32,[54,0,24,36],true)
-  return {a,b,u,opt,wash}
+  return {a,b,u,opt,wash,gate}
 }
