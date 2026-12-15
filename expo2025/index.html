@@ -11,8 +11,8 @@
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=8ad3db6f39">
-  <link rel="modulepreload" href="./visit.min.js?v=df56285691">
+  <link rel="stylesheet" href="./style.css?v=21880b5d77">
+  <link rel="modulepreload" href="./visit.min.js?v=63f8877b1e">
   <link rel="preload" as="image" href="./cover.jpg">
 </head>
 <body data-mode="air" class="loading">
@@ -241,7 +241,7 @@
       <dt>カメラ</dt><dd>会期中の定点写真をもとにした3D再現です。方向・画角は固定しています。画面の矢印、数字キー、または [ と ] で地点を切り替えます。照明、天候や人の動きは演出です。実際の混雑状況や当時の録画は表示しません。</dd>
       <dt>空と時間</dt><dd>右上の時刻ボタンで早朝から夜まで15分ごとに選べます。晴れ・雨上がりと霧の濃さを時刻とは別に設定できます。「時間を進める」を押すと、選んだ時刻から約38秒で1時間進み、21時に止まります。夕焼けは17:45を選ぶとすぐに見られます。時刻や天気は演出用の設定です。「幻想の夜景」は、天の川やオーロラと光の粒が会場を包む創作の夜景です。もう一度押すと元の空に戻ります。</dd>
       <dt>景色だけを見る</dt><dd>ショー中は斜線入りの目のボタン、散策中は「その他の操作」から選べます。外部映像を終了し、すべての操作表示を消します。画面をタップするか H キーで元に戻ります。</dd>
-      <dt>音楽</dt><dd>歩くと場所ごとに、このサイトのための曲が自然に入れ替わります。自動再生が制限されている場合は最初の操作から流れます。M キーか右上のスピーカーで消音できます。「…」の「音量と万博の音楽」から音量を変えたり、会場のサウンドスケープ、時報、公式テーマソングを聴いたりできます。外部プレーヤーは選択時にのみ読み込みます。動画の再生には通信が必要です。</dd>
+      <dt>音楽</dt><dd>場所と時刻、天気に合わせて散策用BGMが変わります。上空では画面中央の場所の音が聞こえます。自動再生が制限されている場合は最初の操作から流れます。M キーか右上のスピーカーで消音できます。「…」の「音量と万博の音楽」から音量を変えたり、会場のサウンドスケープ、時報、公式テーマソングを聴いたりできます。外部プレーヤーは選択時にのみ読み込みます。動画の再生には通信が必要です。</dd>
     </dl>
     <h3>再現範囲</h3>
     <p>建物とリングは公開3Dデータをもとにしています。木の位置と樹冠は計測点群と航空写真から推定しました。計測の死角、樹種、木目、照度、店舗の陳列、遠景には推定や演出が含まれます。散策できる範囲は実際の通行範囲と異なります。</p>
@@ -283,22 +283,29 @@
     <button id="ambientToggle" aria-pressed="true"><i data-icon="sound"></i><span>散策中の音</span><b>オン</b></button>
     <label class="mixLevel"><span>散策用BGM</span><input id="scoreLevel" type="range" min="0" max="100" value="72" aria-label="散策用BGMの音量"><output for="scoreLevel">72%</output></label>
     <label class="mixLevel"><span>周囲の音</span><input id="effectLevel" type="range" min="0" max="100" value="72" aria-label="周囲の音の音量"><output for="effectLevel">72%</output></label>
-    <p class="fieldHelp">散策用BGMは会場の音の地図に合わせたオリジナル曲です。録音や映像の再生中は止まります。</p>
-    <button id="playHere" type="button">
-      <i data-icon="play"></i>
-      <span><small>現在地の会場録音を聴く</small><strong id="areaTitle"></strong></span>
-      <b id="areaMark" aria-hidden="true"></b>
-    </button>
-    <label class="saveTune follow"><input id="followTune" type="checkbox" checked>移動先と時刻に合わせて録音を切り替える</label>
-    <label class="mixLevel"><span>会場の録音</span><input id="recordLevel" type="range" min="0" max="100" value="72" aria-label="会場録音の音量"><output for="recordLevel">72%</output></label>
-    <p class="widgetGuide" id="playGuide">音が出ないときはプレーヤーの再生ボタンを押してください。</p>
-    <section class="venueSounds" aria-labelledby="soundsTitle">
-      <h3 id="soundsTitle">いのちのアンサンブル</h3>
-      <p>選んだ場所へ移動し、現地の音を再生します。<a href="https://expoworlds.jp/ja/sound/" target="_blank" rel="noopener">EXPO WORLDs</a> が公開している録音です。</p>
-      <div id="collections"></div>
-      <label class="saveTune"><input id="rememberTune" type="checkbox">次回から選んだ音を先頭に表示</label>
-      <p class="widgetGuide">時報は会場全域の録音です。移動しても切り替わりません。</p>
+    <p class="fieldHelp"><strong id="soundRegion"></strong>散策用BGMは場所・時刻・天気に合わせたオリジナル曲です。録音や映像の再生中は止まります。</p>
+    <section class="venueSounds" aria-labelledby="travelTitle">
+      <h3 id="travelTitle">音でめぐる会場</h3>
+      <div id="soundTrips"></div>
     </section>
+    <details id="listenRecords">
+      <summary>当時の会場録音を聴く</summary>
+      <button id="playHere" type="button">
+        <i data-icon="play"></i>
+        <span><small>現在地の会場録音を聴く</small><strong id="areaTitle"></strong></span>
+        <b id="areaMark" aria-hidden="true"></b>
+      </button>
+      <label class="saveTune follow"><input id="followTune" type="checkbox" checked>移動先と時刻に合わせて録音を切り替える</label>
+      <label class="mixLevel"><span>会場の録音</span><input id="recordLevel" type="range" min="0" max="100" value="72" aria-label="会場録音の音量"><output for="recordLevel">72%</output></label>
+      <p class="widgetGuide" id="playGuide">音が出ないときはプレーヤーの再生ボタンを押してください。</p>
+      <section class="venueSounds">
+        <h3 id="soundsTitle">いのちのアンサンブル</h3>
+        <p><a href="https://expoworlds.jp/ja/sound/" target="_blank" rel="noopener">EXPO WORLDs</a> 公開の録音です。選んだ場所に移動し、SoundCloud のプレーヤーを開きます。</p>
+        <div id="collections"></div>
+        <label class="saveTune"><input id="rememberTune" type="checkbox">次回から選んだ音を先頭に表示</label>
+        <p class="widgetGuide">時報は会場全域の録音です。移動しても切り替わりません。</p>
+      </section>
+    </details>
     <section class="song">
       <span>大阪・関西万博 公式テーマソング</span>
       <h3>この地球（ほし）の続きを</h3>
@@ -326,7 +333,7 @@
     if(lite)document.querySelector('#loadText').textContent='軽量3Dを読み込んでいます'
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=df56285691"
+    const entry="./visit.min.js?v=63f8877b1e"
     for(let attempt=0;attempt<3;attempt++){
       try{
         await import(attempt?entry+'&retry='+attempt:entry)

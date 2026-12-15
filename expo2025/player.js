@@ -138,8 +138,8 @@ export function player(){
     link.href='https://www.youtube.com/watch?v='+video+mark
   }
   function share({title,src,link:href,single},following=false){
-    if(following&&record){record.release();container.replaceChildren()}
-    else close()
+    const reuse=following&&record?.load(src)
+    if(!reuse)close()
     panel.hidden=false
     panel.classList.add('library')
     $('#music').setAttribute('aria-pressed','true')
@@ -154,6 +154,11 @@ export function player(){
       shrink.setAttribute('aria-label',shrink.title)
       shrink.querySelector('span').textContent='曲目'
       shrink.querySelector('svg').replaceWith(icon('full'))
+    }
+    if(reuse){
+      container.querySelector('iframe').title=title+' — EXPO WORLDs · SoundCloud'
+      document.dispatchEvent(new Event('recordingchange'))
+      return
     }
     const iframe=document.createElement('iframe')
     iframe.title=title+' — EXPO WORLDs · SoundCloud'

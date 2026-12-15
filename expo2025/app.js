@@ -22,6 +22,9 @@ const lightweight=params.get('lite')==='1'
 const touched=matchMedia('(pointer:coarse)').matches
 icons()
 handset()
+import {listener,musicHour} from './music-time.js'
+const musicPoint=()=>listener(world,nav)
+const musicTime=()=>musicHour(clock)
 let gallery,room,field,world,nav,chart,show,cams,clock,loading=true,failed=false,stop=false
 let mainClock=0,last=0,timeout,tooltip,openFilm=0,scale=1,frameCounter=0,frameStart=0
 function message(msg,ms=2900){
@@ -105,25 +108,26 @@ function next(d){
 function events(){
   const notes=$('#notes'),sound=$('#soundtrack'),film=$('#film'),reel=$('#reel')
   $('#help').onclick=()=>{nav?.stop();notes.showModal()}
-  room=listeningRoom(music,()=>world?.camera.position,index=>{
+  room=listeningRoom(music,musicPoint,index=>{
     if(!nav||failed||!chart||!show)return
     const east=chart.all.find(s=>s.code==='B0-9')
     // 時報には専用の発音地点がない。屋根の上と下を試聴地点にする。
     const dest=[east,spots[2],spots[1],spots[16],spots[3],spots[9],spots[12],spots[1],spots[12],spots[2]][index]
     if(!dest)return
     if(show.active)$('#back').click()
+    field?.enable()
     if(index===8){world.parkMist.quiet(mainClock);nav.place(dest)}
     else go(dest)
     message('')
     if(index===7||index===9)message('会場全域の時報を'+(index===7?'リングの下':'リングの上')+'で聴きます')
-  },()=>({hour:clock?.hour??12,deck:world?.terrainMap.height,show:world?.parkMist.performing}))
+  },()=>({hour:musicTime(),deck:world?.terrainMap.height,show:world?.parkMist.performing}))
   for(const button of document.querySelectorAll('[data-statue]')){
     button.onclick=()=>{
       const point=chart?.all.find(s=>s.code===button.dataset.statue)
       if(!point)return
       notes.close()
       if(show.active)$('#back').click()
-      if(music.visible)$('#closeAudio').click()
+      if(music.visible&&!music.record)$('#closeAudio').click()
       field?.enable()
       go(point)
     }
@@ -267,7 +271,7 @@ async function start(){
       resizeTimer=setTimeout(resize,120)
     })
     const ui={spot,engaged,knob:$('#stick b'),message}
-    field.attach(world)
+    field.attach(world,musicPoint,musicTime)
     nav=controls(world,canvas,ui)
     gallery=galleryTour(world,nav,canvas,message)
     chart=atlas(world,nav,go,ui)

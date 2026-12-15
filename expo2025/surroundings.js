@@ -7,6 +7,7 @@ function ease(x,a,b){
 }
 export const areaNames=['祭','空','地','街','森','水','命']
 // EXPO WORLDsの分布は概念図。各エリア外周までの符号付き距離で歩行時につなぐ。
+import {periodAt} from './music-time.js'
 import {boundaries} from './sound-map.js'
 function inside(points,x,z){
   let positive=false,squared=Infinity
@@ -59,7 +60,25 @@ const voicings=[
   [-12,0,7,14,23],[-15,-5,2,7,14],[-19,-3,4,9,16],[-17,-5,0,7,11],
   [-12,-5,4,14,19],[-15,-3,2,11,16],[-20,-8,-1,4,11],[-17,-5,2,7,14]
 ]
-const stepSong=[4,2,0,7,9,14,11,7,2,4,7,4,2,-3,2,0]
+// 各時間帯で和声の順番・旋律・音域・拍の重みを交替。隣の区域と同じ拍の上で演奏する。
+// 配信音源を合成した曲や当時の楽譜の再現ではない。
+const sections=[
+  // 早朝、9時、10時（森・水）、11時、13時、15時、17時、19時、21時
+  [[3,0,7,2,3,4,1,0],[7,9,14,16,11,9,7,4],.6],
+  [[0,1,5,3,4,2,6,7],[4,2,0,7,9,14,11,7],1],
+  [[0,1,5,3,4,2,6,7],[11,7,9,4,2,7,14,9],.96],
+  [[4,3,0,5,2,7,6,1],[7,4,2,9,4,7,-3,0],.98],
+  [[2,6,3,4,1,5,0,7],[2,7,9,2,0,4,7,-3],.91],
+  [[1,0,2,7,6,4,3,5],[0,-3,2,7,4,2,11,7],.89],
+  [[6,3,2,0,5,7,1,4],[-5,2,0,4,-3,7,2,-5],.81],
+  [[7,5,3,6,2,4,1,0],[-3,-5,2,4,0,-3,-1,2],.74],
+  [[3,2,6,7,0,1,4,0],[-5,0,-1,-3,-8,-5,2,0],.66]
+]
+const steps=[3,1,5,7,3,5,1]
+const accent=[[0,6,8,11,14],[0,3,6,8,12,15],[0,4,8,12],[0,6,8,14]]
+const phraseAt=(zone,part,j)=>sections[part][1][(j*steps[zone]+zone)&7]
+const harmonyAt=(part,bar)=>voicings[sections[part][0][bar&7]]
+const busId=(area,period,show)=>period+(area===6&&show?9:0)
 // 発音を時刻指定するので、フレームの間隔が乱れても打音のタイミングを保てる
 export function shoreMusic(c,output,deck){
   const main=c.createGain(),lp=c.createBiquadFilter(),room=c.createConvolver()
@@ -144,29 +163,30 @@ export function shoreMusic(c,output,deck){
       if(i<3)voice(bus,time+w+.057,f*1.004,power*.657,span*.916,span*.288,-lr,0,.995,1.001)
     }
   }
-  function score(which,t,j,night,wet){
+  function score(which,t,j,night,wet,id){
     const bus=layers[which]
     const bar=Math.floor(j/16),tick=j%16
-    const arr=voicings[bar%8],pan=.43*Math.sin(j*17.3)
-    const phr=stepSong[(bar*3+Math.floor(tick/2))%16]
+    const part=id%9,quiet=part>=6||part===0||wet>.55
+    const arr=harmonyAt(part,bar),pan=.43*Math.sin(j*17.3)
+    const phr=phraseAt(which,part,bar*3+Math.floor(tick/2))
     const expression=.87+.121*Math.sin(j*1.982+which)
-    const power=expression*(1-.278*wet)
-    const pulse=(f,p=.041)=>voice(bus,t,f,p,.64,.005,pan*.4,0,1.745,.882)
+    const power=expression*(1-.278*wet)*sections[part][2]
+    const pulse=(f,p=.041)=>voice(bus,t,f,p*power,.64,.005,pan*.4,0,1.745,.882)
     switch(which){
       case 0:
         // ゲート。低い太鼓、高い木の響き、細い笛が入れ替わる
-        if([0,6,8,11,14].includes(tick)){
+        if(accent[quiet?3:part%3].includes(tick)){
           pulse(tick%4?114:74,tick%4?.030:.078)
-          beat(bus,t,.064,tick%4?1380:674,.133,pan)
+          beat(bus,t,.064*power,tick%4?1380:674,.133,pan)
         }
-        if([3,5,7,10,12,15].includes(tick))bell(bus,t,phr+7,.013*power,.412,pan,true)
+        if((!quiet||tick%2===0)&&[3,5,7,10,12,15].includes(tick))bell(bus,t,phr+7,.013*power,.412,pan,true)
         if([0,5,8,14].includes(tick)&&bar%3!==1)voice(bus,t+.021,freq(phr+7),.016*power,1.36,.187,pan,2,.982,1.002)
         if(tick===0)chord(bus,t,arr.slice(0,3),.018,6.4)
         break
       case 1:
         // スカイウォーク。長い和音の裾と風の高い音を残す
         if(tick===0)chord(bus,t,arr,.016,9.624)
-        if(tick===0||tick===7||tick===13&&bar%2)bell(bus,t+.06,phr+7,.0175*power,3.41,pan)
+        if(tick===0||tick===7||!quiet&&tick===13&&bar%2)bell(bus,t+.06,phr+7,.0175*power,3.41,pan)
         if(tick===9&&bar%5===2&&night<.4)for(let i=0;i<2;i++){
           const f=2010-i*95+122*Math.sin(bar)
           voice(bus,t+i*.138,f,.0037,.215,.037,.69,1,.661,.71)
@@ -175,22 +195,22 @@ export function shoreMusic(c,output,deck){
       case 2:
         // リング下。木材を打つ短いアタック、足元の低い共鳴
         if(tick===0)chord(bus,t,[arr[0],arr[2],arr[3]],.023,6.24)
-        if(tick%4===0)pulse(freq(-25),.052)
-        if([2,6,9,10,14].includes(tick)){
+        if(tick%(quiet?8:4)===0)pulse(freq(arr[0]-12),.052)
+        if((quiet?[2,9,14]:[2,6,9,10,14]).includes(tick)){
           bell(bus,t,arr[(bar+tick)%4],.023*power,1.22,pan,true)
-          beat(bus,t,.019,775,.08,pan)
+          beat(bus,t,.019*power,775,.08,pan)
         }
         break
       case 3:
         // 広場。フェルトで抑えた鍵盤、遠くの乾いた拍子
         if(tick===0)chord(bus,t,arr.slice(0,4),.0164,7.2)
-        if([0,3,6,10,13].includes(tick))bell(bus,t+.013,phr,.022*power,tick%2?1.01:2.36,pan,true)
-        if(tick%4===2)beat(bus,t,.015,1520,.143,-pan)
+        if((quiet?[0,6,13]:[0,3,6,10,13]).includes(tick))bell(bus,t+.013,phr,.022*power,tick%2?1.01:2.36,pan,true)
+        if(tick%(quiet?8:4)===2)beat(bus,t,.015*power,1520,.143,-pan)
         break
       case 4:
         // 森。残響の長い金属の倍音と葉擦れの間を空ける
         if(tick===0)chord(bus,t,[arr[0],arr[2],arr[3]],.012,10.4)
-        if([0,9,11].includes(tick)&&!(tick===9&&bar%2))bell(bus,t+.044,arr[(bar+tick)%5],.018*power,4.26,pan)
+        if([0,9,11].includes(tick)&&!(tick===9&&bar%2))bell(bus,t+.044,tick===0?phr:arr[(bar+tick+part)%5],.018*power,4.26,pan)
         if(tick===3&&bar%3===0&&night<.5){
           voice(bus,t,1841,.0037,.346,.065,-.61,1,1.42,1.031)
           voice(bus,t+.235,2312,.0031,.371,.033,-.624,1,.92,.765)
@@ -199,9 +219,16 @@ export function shoreMusic(c,output,deck){
       case 5:
         if(tick===0)chord(bus,t,arr,.0182,8.83)
         if(tick%4===0||tick===13)voice(bus,t,freq(phr+7),power*.016,2.674,.206,pan,0,.965,1.002)
-        if(tick%2&&bar%3)voice(bus,t+.159,freq(phr+19),.005,.362,.013,-pan,1,.711)
+        if(!quiet&&tick%2&&bar%3)voice(bus,t+.159,freq(phr+19),.005,.362,.013,-pan,1,.711)
         break
       case 6:
+        if(id>=9){
+          // 霧の放出中。通常の低い鼓動から、上を通る響きへ。
+          if(!tick)chord(bus,t,arr,.017,7.24)
+          if([0,4,7,10,12].includes(tick))bell(bus,t+.026,phr+12,.021*power,2.38,pan)
+          if(!(tick%4))voice(bus,t,freq(arr[0]-12),.035*power,1.82,.128,-pan,1,.93)
+          break
+        }
         if(tick===0)chord(bus,t,arr.slice(0,4),.0187,7.68)
         if([0,6,11].includes(tick))voice(bus,t,freq(phr+2),.022*power,1.89,.032,pan,2,.61,1.018)
         if(tick%8===0)voice(bus,t+.018,82.41,.049,1.17,.057,-pan*.32,0,1.071)
@@ -210,35 +237,48 @@ export function shoreMusic(c,output,deck){
     }
   }
   let next=-1,index=0,prev=-1,alive=false
-  const sounding=areaNames.map(()=>false)
+  const previous=areaNames.map(()=>-1)
+  function reseat(i,t){
+    const old=layers[i]
+    tune(old.gain,0,t,.126)
+    const layer=c.createGain()
+    layer.gain.value=0
+    layer.connect(image)
+    layers[i]=layer
+    // 残っている旧曲の長い音符や先読み分を新しい音量で再発音しない。
+    setTimeout(()=>old.disconnect(),1050)
+  }
   return {
-    update(point,nearMirror,night,wet,wind=0,t=c.currentTime){
-      if(t-prev<.046)return
+    update(point,nearMirror,night,wet,wind=0,t=c.currentTime,hour=12,show=false){
+      if(!point||t-prev<.046)return
       if(next<t){next=t+.027;if(!alive)index=0}
       alive=true;prev=t
       const {x,y,z}=point
       const weights=spatialMix(x,y,z,deck)
       const attenuation=1-.986*ease(nearMirror,.03,.58)
-      tune(main.gain,1.49*attenuation*(1-ease(y,28,148)*.37),t,.56)
-      tune(lp.frequency,(6210-1580*night-910*wet)*(1-.46*nearMirror),t,.58)
+      tune(main.gain,1.49*attenuation*(1-ease(y,28,148)*.37),t,.38)
+      tune(lp.frequency,(6600-1770*night-1010*wet)*(1-.46*nearMirror),t,.58)
       tune(residual.gain,.164+.224*weights[2]+.084*weights[4]+.12*weights[6],t,.81)
-      layers.forEach((layer,i)=>{
-        tune(layer.gain,weights[i],t,.69)
-        // 別の場所に直接移動したときも次の小節まで無音にしない
-        if(weights[i]>.09&&!sounding[i]&&index%16){
-          const a=voicings[Math.floor(index/16)%voicings.length]
-          chord(layer,t+.035,a.slice(0,3),.013,1.8+(16-index%16)*.25)
+      for(let i=0;i<weights.length;i++){
+        const weight=weights[i],id=busId(i,periodAt(i,hour),show)
+        const was=previous[i],on=weight>(was<0?.065:.02)
+        if(on&&id!==was){
+          if(was>=0)reseat(i,t)
+          // 移動直後から新しい場所の音色を聴かせ、次の拍から共通の演奏に戻す。
+          if(index>0)score(i,t+.038,index-index%16,night,wet,id)
         }
-        sounding[i]=weights[i]>(sounding[i]?.013:.09)
-      })
+        if(was>=0&&!on)reseat(i,t)
+        previous[i]=on?id:-1
+        if(on)tune(layers[i].gain,weight,t,.235)
+      }
       bed.forEach(({v,f,hz},i)=>{
         const gentle=.794+.212*Math.sin(t*.44+1.7*i)+.114*Math.sin(t*.717+3.14*i)
         const swell=(.024+.032*weights[5]+.018*weights[1]+.071*wind+.011*wet)*gentle
         tune(v.gain,swell*(i===2?.357:.888),t,.42)
         tune(f.frequency,hz*(.93+.205*Math.sin(.584*t+i))*(1+.77*wind),t,.351)
       })
-      while(next<t+.86){
-        for(let i=0;i<weights.length;i++)if(weights[i]>.056)score(i,next,index,night,wet)
+      while(next<t+.68){
+        for(let i=0;i<weights.length;i++)if(previous[i]>=0)score(i,next,index,night,wet,previous[i])
         next+=.25;index++
       }
     },

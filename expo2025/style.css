@@ -851,6 +851,7 @@ body.uncluttered #viewer > :not(#scene,#reveal,#audio){display:none!important}
 #ambientToggle b{font-size:11px;font-weight:600;color:#fafefb;background:#1d6a64;border-radius:18px;padding:4px 11px}
 #ambientToggle[aria-pressed=false]{background:#e7ebed;color:#4e6267}
 #ambientToggle[aria-pressed=false] b{background:#526569}
+#soundtrack #soundRegion{display:block;font-size:13px;margin:0 0 2px;font-weight:650}
 #soundtrack .fieldHelp{font-size:11.5px;letter-spacing:.036em;color:#536871;line-height:1.68;margin:7px 1px 0}
 
 /* 現在地の会場曲。音楽を聴いている間も同じウィジェットで操作できる。 */
@@ -1108,3 +1109,22 @@ body[data-act]:has(#audio.video.on-left:not([hidden])) header{
 @media(max-width:526px) and (min-width:489px){
  body[data-act]:has(#audio.video:not(.small,[hidden])) header{flex-direction:column;align-items:flex-start}
 }
+#soundRegion{display:flex;gap:8px;align-items:center;color:#164644;font-size:13px;margin-block:10px 4px}
+#soundRegion:before{content:"";width:9px;height:9px;border-radius:50%;background:var(--accent)}
+#soundtrack #travelTitle{font-size:15px;color:#14635d;margin:22px 0 8px}
+#soundTrips{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 15px}
+#soundTrips button{display:flex;align-items:center;gap:9px;border-top:1px solid #d3dede;padding:10px 3px;min-height:53px;text-align:left;font-size:13px;line-height:1.4;font-weight:620;white-space:normal;color:#123336}
+#soundTrips button>span:first-child{border-radius:50%;display:grid;place-items:center;background:var(--accent);color:white;font:500 16px serif;width:31px;height:31px;flex:none}
+#soundTrips button[aria-current=true]>span:first-child{outline:1.5px solid var(--accent);outline-offset:2px}
+#soundTrips button:hover,#soundTrips button:focus-visible{background:#eaf4f1}
+#soundTrips button svg{margin-left:auto;flex:none;width:13px;height:13px;color:#486a6a}
+#listenRecords{margin:12px 0 0;border-block:1px solid #c7d8d8;padding:0 3px}
+#listenRecords summary{cursor:pointer;font-size:14px;font-weight:650;line-height:1.6;padding:14px 0;color:#14635d}
+#listenRecords[open]{padding-bottom:14px}
+@media(max-width:540px){
+ #soundTrips{gap:0 9px}
+ #soundTrips button{font-size:12px;gap:6px;padding:8px 3px}
+ #soundTrips button>span:first-child{width:26px;height:26px;font-size:14px}
+ #soundTrips button svg{display:none}
+}
+@media(max-width:355px){#soundTrips{grid-template-columns:1fr}}

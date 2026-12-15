@@ -1,6 +1,7 @@
 // 点群の奥行きと対応する測量立面だけを使い、確認できない壁部分は残す。
 import * as T from './lib/three.module.min.js'
 import {arenaWings,arenaFaces,arenaBody} from './arena-wings.js'
+import {gateRear} from './gate-rear.js'
 import {panel,wallKit} from './glazing.js'
 const records=[
 {"id":"008","group":"1","label":"3-1-0","pose":[285.24122643,-205.53857521,-0.7278481,0.6857384],"bounds":[-14.8273,7.3418,-0.024,5.4405],"count":2},
@@ -34,7 +35,7 @@ const records=[
 {"id":"240","group":"64","label":"3-64-0","pose":[609.85218522,502.73510509,0.77722069,0.62922809],"bounds":[-9.4718,4.2562,-0.026,5.3655],"count":2}
 ]
 // 確認した矩形の内側だけを切り抜く。外側のUV・照明区画は旧三角形から補間。
-function outside(g,ids,pose,holes){
+function outside(g,ids,pose,holes,roof=null){
  const [x,z,nx,nz]=pose,p=g.attributes.position,uv=g.attributes.uv,v=g.attributes.venue
  const positions=[],uvs=[],zones=[],index=g.index.array
  function vertex(i){
@@ -56,7 +57,14 @@ function outside(g,ids,pose,holes){
  }
  for(const offset of ids){
   let polys=[[vertex(index[offset]),vertex(index[offset+1]),vertex(index[offset+2])]]
-  for(const [a,b,l,h] of holes){
+  // 屋根はXZ、左右の小口はZYで切り、切り取った分だけUVを補間し直す。
+  const side=roof&&offset!==roof[0]
+  if(roof)for(const q of polys[0]){
+   const k=side?0:1
+   const swap=q[k]
+   q[k]=q[2];q[2]=swap
+  }
+  for(const [a,b,l,h] of side?[[-.438,.01,-.1,3.069]]:holes){
    const next=[]
    for(let poly of polys){
     if(poly.every(q=>q[0]<=a)||poly.every(q=>q[0]>=b)||poly.every(q=>q[1]<=l)||poly.every(q=>q[1]>=h)){next.push(poly);continue}
@@ -73,7 +81,7 @@ function outside(g,ids,pose,holes){
    const a=poly[0],b=poly[i-1],c=poly[i]
    if(Math.abs((b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]))<1e-8)continue
    for(const q of [a,b,c]){
-    positions.push(q[0],q[1],q[2]);uvs.push(q[3],q[4]);if(v)zones.push(v.getX(index[offset]))
+    positions.push(q[side?2:0],q[roof&&!side?2:1],q[side?0:roof?1:2]);uvs.push(q[3],q[4]);if(v)zones.push(v.getX(index[offset]))
    }
   }
  }
@@ -454,10 +462,7 @@ function assemble(light,r){
    pipe(u,(y+Y)/2,.034,.084,Y-y,.084,0x898c8d)
   }
  }else if(id==='104'){
-  // 開口境界は元の四隅。周囲の白い矩形は用途・奥行きが不明なので残す。
-  bay(-25.993,-24.635,.005,2.578,.058,-.084,0x525459,0x696c72)
-  // 右端で地表から高さ1.5まで測点のある突出。中央の白い像は保留。
-  box(10.30,11.1,b,1.52,-.01,.432,0x8d9094,metal)
+  gateRear({l,h,b,t,holes,box,metal,ports})
  }else if(id==='015'){
   // 元の頂点で確定する三つの矩形。間の横桟の高さのみ測量立面を併用。
   const xs=[-22.557,-21.39,-20.496,-19.412,-18.522,-17.451,-16.56,-15.461]
@@ -611,6 +616,37 @@ function openRun(r){
   if(!m||Array.isArray(m.material))return
   const g=m.geometry,index=g.index.array,ids=choose(index,g.attributes.position.array)
   if(!ids)return
+  // 0-8の屋根前端のみ。既存の屋根がはしごを横断する箇所を切り欠く。
+  let roof
+  if(r.id==='104'){
+   const p=g.attributes.position.array,[x,z,nx,nz]=r.pose
+   const [l,h]=r.bounds
+   roof=[]
+   for(let i=0;i<index.length;i+=3){
+    if(index[i]===index[i+1]||index[i]===index[i+2])continue
+    let front=false,ok=true
+    for(let k=i;k<i+3;k++){
+     const j=index[k]*3,dx=p[j]-x,dz=p[j+2]-z,u=dx*nz-dz*nx,v=dx*nx+dz*nz
+     if(Math.abs(p[j+1]-4.203)>.008||Math.min(Math.abs(u-l),Math.abs(u-h))>.012||Math.min(Math.abs(v),Math.abs(v+23.07))>.012){ok=false;break}
+     if(Math.abs(v)<.01&&Math.abs(u-h)<.01)front=true
+    }
+    if(ok&&front)roof.push(i)
+   }
+   if(roof.length!==1)return
+   for(let i=0;i<index.length;i+=3){
+    if(index[i]===index[i+1]||index[i]===index[i+2])continue
+    let left=true,right=true,edge=false,low=false
+    for(let k=i;k<i+3;k++){
+     const j=index[k]*3,dx=p[j]-x,dz=p[j+2]-z,u=dx*nz-dz*nx,v=dx*nx+dz*nz
+     if(Math.abs(u-l)>.012)left=false
+     if(Math.abs(u-h)>.012)right=false
+     if(Math.abs(v)<.008)edge=true
+     if(p[j+1]<3.069)low=true
+    }
+    if(edge&&low&&(left||right))roof.push(i)
+   }
+   if(roof.length!==27)return
+  }
   // 関西館の別棟で、入口前の投影面2枚だけを外す。4三角形の対応が崩れた版は無変更で返す。
   if(r.id==='111'){
    const p=g.attributes.position.array,[x,z,nx,nz]=r.pose
@@ -661,7 +697,8 @@ function openRun(r){
     const id=g.attributes.venue.getX(index[ids[0]])
     child.geometry.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(child.geometry.attributes.position.count).fill(id),1))
    }
-   const shape=holes.length?outside(g,ids,r.pose,holes):null
+   const shape=roof?outside(g,roof,r.pose,[[10.14,11.24,-.64,.04]],roof):holes.length?outside(g,ids,r.pose,holes):null
+   if(roof&&!shape)return
    let inset=null
    if(screens){
     const face=outside(g,screens,r.pose,[])
@@ -687,6 +724,7 @@ function openRun(r){
    for(const i of panels)index[i+1]=index[i+2]=index[i]
    g.index.needsUpdate=true
   }
+  if(roof)for(const i of roof)index[i+1]=index[i+2]=index[i]
   if(state.replace){
    for(const i of ids)index[i+1]=index[i+2]=index[i]
    g.index.needsUpdate=true

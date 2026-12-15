@@ -113,7 +113,7 @@ export function woofer(c,output=c.destination){
   }
 }
 export function soundfield(player){
-  let world
+  let world,listener=()=>world.camera.position,time=()=>12
   let stopped=false,lastTick=0,clock=0,hasRun=false
   const film=el('film')
   const muter=el('volume')
@@ -258,7 +258,8 @@ export function soundfield(player){
       const uniform=world.light.uniforms
       if(+slider.value>0){
         if(!scenery)scenery=shoreMusic(ctx,musicBus,world.terrainMap.height)
-        scenery.update(world.camera.position,pos.level,uniform.night.value,uniform.rain.value,world.parkMist?.strength||0)
+        scenery.update(listener(),pos.level,uniform.night.value,uniform.rain.value,
+          world.parkMist?.strength||0,ctx.currentTime,time(),world.parkMist?.performing)
       }else if(scenery){scenery.end();scenery=null}
       if(pos.level>.001&&+fx.value>0){
         if(!voices)voices=woofer(ctx,effects)
@@ -268,7 +269,7 @@ export function soundfield(player){
   // ダイアログ表示や描画負荷でフレームが落ちても音符の先読みを維持
   const timer=setInterval(()=>{if(!document.hidden&&performance.now()-lastTick>112)tick()},102)
   return {
-    attach(w){world=w;resume()},
+    attach(w,point=listener,hour=time){world=w;listener=point;time=hour;resume()},
     update(t){clock=t;tick()},
     enable:()=>allow(true),
     halt(){stopped=true;clearInterval(timer);release()}

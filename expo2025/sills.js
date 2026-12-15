@@ -1,3 +1,4 @@
+import {serviceFronts} from './gate-rear.js'
 import {palmBlocked} from './palm-corner.js'
 import {readModel} from './resources.js'
 import {unFixture,unSoffit} from './un-counters.js'
@@ -393,6 +394,15 @@ export async function sills(scene,light,letters,ring,low,mobile){
   }
   function blocked(x,z){
     if(palmBlocked(x,z))return true
+    if(x>615&&x<663&&z>-129&&z<-89){
+      const u=x-650.7397257,v=z+99.89174575
+      const a=.77474705*u+.63227131*v,h=-.63227131*u+.77474705*v
+      if(a>-43&&a<12.34&&h>-.75&&h<.14)return true
+      if(h>=.14&&h<1.015){
+        for(const [l,r,f]of serviceFronts)if(a>l-.13&&a<r+.13&&h<f+.15)return true
+        if(a>-.99&&a<0&&h<.196)return true
+      }
+    }
     // 32-1の折れ壁。既存の歩行用地図で抜けていた両端と扉前の段を含む。
     if(x> -243&&x< -235&&z> -286&&z< -278){
       const u=x+239.7396288,v=z+283.58030448
