@@ -965,3 +965,37 @@ body[data-mode=camera] #morePanel #viewTools{display:none}
  .handheld header .tools #eventsOpen{gap:3px;padding:0 6px}
  #haze span{margin-right:6px;font-size:12px}
 }
+
+/* フランス館の案内は散策と同じ画面で開閉する */
+#enterFrance,#exitFrance{position:absolute;left:var(--edge);font-size:14px;font-weight:650;border-radius:30px;height:44px;padding:0 17px;gap:8px;z-index:3}
+#enterFrance{left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 78px);background:#fff;color:#142c39}
+#viewer:has(#enterFrance:not([hidden])) #hint{visibility:hidden}
+#enterFrance .i-right{width:12px}
+#enterFrance:disabled{opacity:.6}
+#exitFrance{top:var(--top);pointer-events:auto}
+.visiting #viewer>:not(#scene,#gallery,#cover,#notify,.shade),.loading #enterFrance,.failed #enterFrance{display:none!important}
+#gallery{position:absolute;inset:0;z-index:4;pointer-events:none}
+#galleryPanel{position:absolute;bottom:var(--bottom);left:50%;transform:translateX(-50%);width:min(470px,calc(100vw - 28px));pointer-events:auto}
+.galleryHead{display:flex;align-items:center;gap:13px;color:white;text-shadow:0 1px 6px #071d3066;margin:0 9px 6px 14px;font-size:15px;letter-spacing:.055em}
+#galleryIndex{font:550 12px/1.2 "Helvetica Neue",sans-serif;font-variant-numeric:tabular-nums}
+.galleryHead details{margin-left:auto}
+.galleryHead summary{display:flex;list-style:none;cursor:pointer;padding:9px}
+.galleryHead summary::-webkit-details-marker{display:none}
+.galleryHead details p{position:absolute;bottom:100%;left:3px;right:3px;padding:14px 17px;margin-bottom:9px;background:#081d2ff2;line-height:1.72;border:1px solid #ffffff54;border-radius:16px;font-size:13px;font-weight:400;letter-spacing:.04em}
+#galleryTools{border-radius:26px;padding:6px 9px 9px 7px;display:grid;grid-template-columns:43px 40px 1fr 40px;align-items:center;column-gap:5px;background:#081d2fd9;color:#fff}
+#galleryTools button{height:42px;justify-content:center}
+#galleryTools button:disabled{opacity:.35}
+#galleryPlay{background:#fff;color:#102d35}
+#galleryPlay svg{width:19px}
+#galleryTools label{position:relative;display:flex;align-items:center;min-width:0}
+#galleryStop{cursor:pointer;font-family:inherit;font-size:16px;font-weight:600;appearance:none;-webkit-appearance:none;width:100%;background:transparent;border:none;color:#fff;text-align:center;text-align-last:center;height:42px;padding:0 20px 0 2px}
+#galleryStop option{color:#102d35}
+#galleryStop+svg{width:16px;position:absolute;right:4px;pointer-events:none;opacity:.7}
+#galleryTrack{grid-column:1/-1;display:block;margin:0 9px;cursor:pointer;width:calc(100% - 18px);height:21px;accent-color:#cef5ff}
+.handheld #enterFrance{left:50%;transform:translateX(-50%);bottom:calc(var(--bottom) + 69px);font-size:12px;height:38px}
+.handheld #exitFrance{font-size:12px;height:37px;padding:0 13px}
+.handheld #galleryPanel{max-width:402px}
+.handheld #galleryTools{padding:4px 5px 5px;border-radius:22px;column-gap:1px;grid-template-columns:40px 36px 1fr 36px}
+.handheld #galleryStop{font-size:14px;height:38px}
+.handheld .galleryHead{font-size:13px;margin-bottom:1px}
+@media (max-height:450px){#galleryPanel{width:60vw}.galleryHead{display:none}}

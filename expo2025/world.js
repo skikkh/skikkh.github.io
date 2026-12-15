@@ -132,6 +132,8 @@ export async function createWorld(canvas,progress,film=false){
     try{
       rank(pos)
       const selected=groups.filter(g=>g.key!=='10'&&g.d<range).slice(0,count)
+      const inside=groups.find(g=>g.frVisit)
+      if(inside&&!selected.includes(inside))selected.push(inside)
       for(const g of groups){
         if(g.hi&&!selected.includes(g)){
           if(g.key==='60')refund.group.visible=false

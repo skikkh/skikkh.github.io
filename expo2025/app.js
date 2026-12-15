@@ -7,6 +7,7 @@ import {icons,icon} from './icons.js'
 import {createWorld} from './world.js'
 import {controls,spots} from './tour.js'
 import {atlas} from './map.js'
+import {galleryTour} from './gallery.js'
 import {shows} from './shows.js'
 import {acts} from './performance.js'
 import {player} from './player.js?audio=15'
@@ -17,7 +18,7 @@ const params=new URLSearchParams(location.search)
 const touched=matchMedia('(pointer:coarse)').matches
 icons()
 handset()
-let room,field,world,nav,chart,show,cams,clock,loading=true,failed=false,stop=false
+let gallery,room,field,world,nav,chart,show,cams,clock,loading=true,failed=false,stop=false
 let mainClock=0,last=0,timeout,tooltip,openFilm=0,scale=1,frameCounter=0,frameStart=0
 function message(msg,ms=2900){
   clearTimeout(timeout);$('#notify').textContent=msg
@@ -33,6 +34,7 @@ const pad=n=>('0'+n).slice(-2)
 function spot(s){
   const resizeCamera=(body.dataset.mode==='camera')!==(s.mode==='camera')
   body.dataset.mode=s.mode;engaged()
+  gallery?.place(s)
   if(resizeCamera)resize()
   if(s.mode==='show'){cams?.mark(s);return}
   if(show?.active)show.placed()
@@ -208,9 +210,10 @@ function frame(t){
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
   last=t;mainClock+=seconds
   const elapsed=show.active?show.step(seconds):mainClock
-  nav.tick(Math.min(.095,Math.max(.001,seconds)),show.active?elapsed:0)
+  if(!gallery.active)nav.tick(Math.min(.095,Math.max(.001,seconds)),show.active?elapsed:0)
+  else gallery.frame(seconds,mainClock)
   clock.step(seconds)
-  if(!show.active)cams.update(seconds)
+  if(!show.active&&!gallery.active)cams.update(seconds)
   field.update(mainClock)
   world.render(elapsed)
   chart.update(mainClock)
@@ -238,11 +241,13 @@ async function start(){
     const ui={spot,engaged,knob:$('#stick b'),message}
     field.attach(world)
     nav=controls(world,canvas,ui)
+    gallery=galleryTour(world,nav,canvas,message)
     chart=atlas(world,nav,go,ui)
     show=shows(world,nav,music,ui)
     cams=stations(nav,ui)
     clock=skyClock(world,nav,message)
     await clock.init(params)
+    if(params.has('inside')&&!params.has('venue')&&params.get('inside')==='P12')go(spots[4])
     if(params.has('spot')&&spots[+params.get('spot')-1])go(spots[+params.get('spot')-1])
     if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()))
     if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
@@ -252,6 +257,7 @@ async function start(){
     else if(nav.focus.mode==='walk'){
       await world.detail(nav.focus.base,41,1).catch(e=>console.warn('入口の読み込み',e))
     }
+    if(!pending&&params.get('inside')==='P12')await gallery.enter(+params.get('stop')||1)
     frame(performance.now())
     requestAnimationFrame(()=>{body.classList.remove('loading');loading=false})
   }catch(e){
