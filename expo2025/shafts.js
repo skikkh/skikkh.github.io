@@ -1,3 +1,4 @@
+import {fanBurst} from './fan-burst.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
 import {angle,waterY,floorPlan} from './basin-layout.js'
@@ -148,7 +149,7 @@ const fragment=`
  varying vec3 point,base,axis,flux;
  varying float lengthM,spread,zoom;
  uniform float pixelHeight;
- uniform bool blueEnd;
+ uniform bool blueEnd,fanCue;
  void main(){
    vec3 d=normalize(point);
    float c=dot(axis,d);
@@ -164,6 +165,7 @@ const fragment=`
    float scatter=exp(-.693*side)+.095*exp(-.245*side);
    float phase=.54+.46*pow(max(0.,-c),4.);
    float profile=smoothstep(.18,1.18,h)*(1.-smoothstep(.74,1.,k));
+   if(fanCue)profile*=.384+.639*exp(-91.*(k-.77)*(k-.77));
    // 正面の青成分の中央値。水煙に届いた先の明部は mist.js に任せる。
    if(blueEnd){
      float nearLamp=.19*(1.-smoothstep(.08,.23,k))*smoothstep(.04,.10,k);
@@ -185,7 +187,7 @@ function uplights(n,pixelHeight,mobile){
     const size=name==='width'?1:3
     geo.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(n*size),size).setUsage(T.DynamicDrawUsage))
   }
-  const m=new T.Mesh(geo,new T.ShaderMaterial({...common,uniforms:{pixelHeight,blueEnd:{value:false}},vertexShader:vertex,fragmentShader:fragment}))
+  const m=new T.Mesh(geo,new T.ShaderMaterial({...common,uniforms:{pixelHeight,blueEnd:{value:false},fanCue:{value:false}},vertexShader:vertex,fragmentShader:fragment}))
   m.renderOrder=5
   m.frustumCulled=false
   m.visible=false
@@ -202,7 +204,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
   group.rotation.y=-angle
   group.name='水上舞台・水際と上空の光線'
   const pair=[bank(1,chart,mobile),bank(-1,chart,mobile)]
-  const high=uplights(tracks.length,pixelHeight,mobile)
+  const high=uplights(tracks.length+24,pixelHeight,mobile)
   group.add(...pair,high)
   stage.add(group)
   const attrs=high.geometry.attributes,vec=new Float32Array(7)
@@ -233,7 +235,8 @@ export async function shafts(stage,light,pixelHeight,mobile){
       u.fill.value=fill
       u.thickness.value=Math.min(.056,Math.max(.025,read(3)/271))*(.74+fill*.55)
     }
-    let count=0
+    let count=fanBurst(t,attrs)
+    high.material.uniforms.fanCue.value=count>0
     for(const track of tracks){
       const {samples,start,origin}=track
       const s=step-start

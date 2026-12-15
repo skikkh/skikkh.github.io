@@ -255,7 +255,7 @@ export function atlas(w,nav,go,ui){
   dialog.addEventListener('close',()=>{open=false})
   new ResizeObserver(render).observe(map)
   $('#labels').onclick=e=>{
-    labels=!labels;e.currentTarget.setAttribute('aria-pressed',String(labels));ui.message(labels?'地名を表示します':'地名を隠しました')
+    labels=!labels;e.currentTarget.querySelector('span').textContent=labels?'オン':'オフ';e.currentTarget.setAttribute('aria-pressed',String(labels));ui.message(labels?'地名を表示します':'地名を隠しました')
   }
   const anchors=[9,3,8,7,2,4,5,6,1,10].map(i=>{
     const s=spots[i],b=document.createElement('button')

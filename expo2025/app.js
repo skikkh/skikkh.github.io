@@ -95,7 +95,17 @@ function next(d){
 function events(){
   const notes=$('#notes'),sound=$('#soundtrack'),film=$('#film'),reel=$('#reel')
   $('#help').onclick=()=>{nav?.stop();notes.showModal()}
-  room=listeningRoom(music,()=>world?.camera.position)
+  room=listeningRoom(music,()=>world?.camera.position,index=>{
+    if(!nav||failed||!chart||!show)return
+    const east=chart.all.find(s=>s.code==='B0-9')
+    // 時報には専用の発音地点がない。屋根の上と下を試聴地点にする。
+    const dest=[east,spots[2],spots[1],spots[16],spots[3],spots[9],spots[12],spots[1],spots[12],spots[2]][index]
+    if(!dest)return
+    if(show.active)$('#back').click()
+    go(dest)
+    message('')
+    if(index===7||index===9)message('会場全域の時報を'+(index===7?'リングの下':'リングの上')+'で聴きます')
+  })
   for(const button of document.querySelectorAll('[data-statue]')){
     button.onclick=()=>{
       const point=chart?.all.find(s=>s.code===button.dataset.statue)
@@ -128,6 +138,7 @@ function events(){
     hazeLevel=(hazeLevel+1)%3
     world.light.uniforms.thickness.value=[1,2.45,0][hazeLevel]
     const caption='霞の濃さ　'+['標準','濃い','なし'][hazeLevel],button=$('#haze')
+    button.querySelector('span').textContent=['標準','濃い','なし'][hazeLevel]
     button.title=caption;button.setAttribute('aria-label',caption)
     button.setAttribute('aria-pressed',String(hazeLevel!==2))
     button.style.color=['','#8fffe4','#b4bec4'][hazeLevel]
@@ -151,7 +162,8 @@ function events(){
   }
   document.addEventListener('fullscreenchange',()=>{
     const on=!!document.fullscreenElement
-    full.replaceChildren(icon(on?'shrink':'full'))
+    full.querySelector('svg').replaceWith(icon(on?'shrink':'full'))
+    full.querySelector('span').textContent=on?'元に戻す':'全画面'
     full.title=on?'全画面を終了':'全画面';full.setAttribute('aria-label',full.title)
   })
   for(const button of document.querySelectorAll('[data-act]')){

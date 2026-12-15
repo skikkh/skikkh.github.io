@@ -37,7 +37,7 @@ export function skyClock(world,nav,message){
       if(toggle&&!document.body.dataset.act&&nav.spot.index===0&&nav.focus.mode==='air'&&!nav.moved){
         nav.place(m?{...nav.spot,p:[233,134,640],t:[10,111,-20],fov:51}:savedHome)
       }
-      paint()
+      paint();display()
     }catch(e){if(token===ticket)message('空の読み込みに失敗しました。もう一度お試しください。');console.error(e)}
   }
   const savedHome=nav.spot
@@ -64,7 +64,17 @@ export function skyClock(world,nav,message){
     const n=params.has('hour')&&Number.isFinite(+params.get('hour'))?hours(+params.get('hour')):h
     await change(n,params.get('rain')==='1'||mode==='rain',mode==='dream')
   }
+  function display(){
+    const showing=document.body.dataset.act
+    popup.querySelector('.clock-head strong').textContent=showing?'ショーの夜景':'時刻と天気'
+    if(showing&&showing!=='day'){
+      sun.querySelector('svg').replaceWith(icon(magic?'dream':'moon'))
+      sun.setAttribute('aria-label','ショーの夜景を選ぶ')
+    }
+  }
+  new MutationObserver(()=>{close();paint();display()}).observe(document.body,{attributes:true,attributeFilter:['data-act']})
   sun.onclick=()=>{
+    display()
     if(!popup.hidden){close();return}
     nav.stop()
     popup.hidden=false;sun.setAttribute('aria-expanded','true')

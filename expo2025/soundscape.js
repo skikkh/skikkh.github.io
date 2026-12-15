@@ -1,3 +1,4 @@
+import {icon} from './icons.js'
 import {spatialMix} from './surroundings.js?audio=15'
 // EXPO WORLDs が自ら公開している SoundCloud のシェア用プレーヤー。音源の取り込み、抽出、映像との同期は行わない。
 export const albums=[
@@ -20,7 +21,7 @@ export function areaAt(point,current=-1){
  const next=weights.indexOf(Math.max(...weights))
  return current>=0&&weights[current]+.135>=weights[next]?current:next
 }
-export function listeningRoom(player,position){
+export function listeningRoom(player,position,travel){
  const playHere=el('playHere'),switchTune=el('switchTune')
  const status=el('syncState'),panel=el('audio')
  let active=-1,current=-1,last=-1
@@ -54,7 +55,7 @@ export function listeningRoom(player,position){
    el('areaMark').textContent=mark
    playHere.style.setProperty('--accent',hue)
    playHere.dataset.area=next
-   switchTune.hidden=!(listen&&active!==current&&!(active===8&&current===6))
+   switchTune.hidden=!(listen&&active!==current&&!(active===8&&current===6)&&active!==7&&active!==9)
    switchTune.querySelector('span').textContent=english?'Play '+en:jp+'を聴く'
    status.hidden=!switchTune.hidden
  }
@@ -75,8 +76,12 @@ export function listeningRoom(player,position){
    name.dataset.en=en
    artist.textContent=credit
    desc.append(name,artist)
-   pick.append(letter,desc)
+   const target=['東ゲート','スカイウォーク','リングの木組み','光のひろば','静けさの森','ウォータープラザ','いのちパーク','リング下','いのちパーク','リング上'][index]
+   pick.setAttribute('aria-label',title+'　'+target+'へ移動して聴く　'+credit)
+   pick.title=target+'へ移動して聴く'
+   pick.append(letter,desc,icon('right'))
    pick.onclick=()=>{
+     travel(index)
      play(index)
      try{
        if(el('rememberTune').checked)localStorage.setItem('expo.shelf',String(index))

@@ -9,10 +9,12 @@ import {petals} from './petals.js'
 import {upper} from './uplift.js'
 import {waterScore} from './water-score.js'
 import {dayScore} from './noon.js'
+import {flight} from './flight.js'
 import {steering} from './steering.js'
 import {shafts} from './shafts.js'
+import {columnMist} from './column-mist.js'
 export const acts={
- fire:{title:'万博最後の花火',label:'閉幕日の花火',by:'ABCテレビニュース 記録映像',video:'3g64JdJL9dI',duration:317,
+ fire:{title:'EXPO Thanks 花火大会',label:'閉幕日の花火',by:'ABCテレビニュース 記録映像',video:'3g64JdJL9dI',duration:317,
   cues:[[0,'開演'],[3,'最初の光'],[23,'紅と緑'],[37,'紫の花'],[59,'金色の波'],[104,'銀の大輪'],[119,'光の枝'],[133,'色の重なり'],[163,'光の輪'],[175,'一輪'],[192,'青の空'],[206,'紅の連なり'],[233,'花の波'],[240,'金の庭'],[264,'紅の星'],[285,'枝垂れ'],[297,'大団円'],[310,'余韻']]},
  drone:{title:'One World, One Planet.',label:'ドローンショー',by:'REDCLIFF 公式映像',video:'tsPOB27wmLI',duration:713,start:0,
   cues:[[0,'開演'],[40,'光の列'],[108,'交差'],[148,'球体'],[179,'砂時計'],[217,'光の環'],[274,'人'],[333,'蝶'],[370,'生命の木'],[429,'開花'],[465,'世界へ'],[501,'世界へのメッセージ'],[542,'協賛の光'],[583,'光のしずく'],[611.75,'ミャクミャク'],[632.08,'感謝の花火'],[654.25,'余韻'],[700.5,'東と西へ']]},
@@ -30,25 +32,27 @@ export function performances(scene,light,jets,mobile,film){
   stage.add(basin)
   const surface=waterScreen(basin,light,u.pixelHeight,mobile)
   let rays,raysLoad,petal,petalLoad
-  let ignition,motion,motionLoad,finale,finaleLoad,rise,riseLoad
+  let haze,hazeLoad,ignition,motion,motionLoad,finale,finaleLoad,rise,riseLoad
   const pending={}
   function load(id){
     if(id==='night'){
+      hazeLoad??=columnMist(basin,light,mobile).catch(error=>{hazeLoad=null;throw error})
       petalLoad??=petals(basin,light.uniforms.time,u.pixelHeight,mobile).catch(error=>{petalLoad=null;throw error})
       raysLoad??=shafts(basin,light,u.pixelHeight,mobile).catch(error=>{raysLoad=null;throw error})
       motionLoad??=steering(basin,light,u.pixelHeight,mobile).catch(error=>{motionLoad=null;throw error})
       finaleLoad??=rainbow(basin,surface.opt,light.uniforms.time,mobile).catch(error=>{finaleLoad=null;throw error})
       riseLoad??=upper(basin,surface.opt,light.uniforms.time,u.pixelHeight,mobile).catch(error=>{riseLoad=null;throw error})
-      return Promise.all([raysLoad,waterScore(),motionLoad,finaleLoad,riseLoad,petalLoad]).then(([beams,score,parts,end,plume,flower])=>{
+      return Promise.all([raysLoad,waterScore(),motionLoad,finaleLoad,riseLoad,petalLoad,flight(false),hazeLoad]).then(([beams,score,parts,end,plume,flower,impulse,cloud])=>{
+        haze=cloud
         petal=flower
         rays=beams
         rise=plume
         finale=end
         motion=parts
-        return score
+        return {...score,impulse}
       })
     }
-    if(id==='day')return dayScore()
+    if(id==='day')return Promise.all([dayScore(),flight(true)]).then(([score,impulse])=>({...score,impulse}))
     if(id==='fire')return fireworks(light,u.pixelHeight,mobile,film)
     if(id==='drone')return droneSwarm(light,mobile)
     return null
@@ -86,6 +90,7 @@ export function performances(scene,light,jets,mobile,film){
       swarm.swarm.visible=true
     }
     basin.visible=id==='night'
+    u.impulse.value=basin.visible||id==='day'?cache[id].impulse:null
     if(id==='day'){cache.day.update(0);u.score.value=cache.day.texture}
     if(id==='night'){
       ignition??=flames(basin,mobile)
@@ -108,6 +113,7 @@ export function performances(scene,light,jets,mobile,film){
       finale.update(t)
       rise.update(t)
       cache.night.update(t,light.uniforms,surface,ignition)
+      haze.update(t,surface.lamps)
     }
   }
   return {play,update,stage,get fire(){return fire}}

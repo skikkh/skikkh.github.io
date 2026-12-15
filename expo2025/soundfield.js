@@ -116,33 +116,40 @@ export function soundfield(player){
   let world
   let stopped=false,lastTick=0,clock=0,hasRun=false
   const film=el('film')
-  const bar=el('listening'),muter=el('volume')
+  const muter=el('volume')
   const audio=el('audio'),amb=el('ambientToggle'),slider=el('scoreLevel')
-  let musicBus
+  const fx=el('effectLevel')
+  let musicBus,effects
   try{
     const n=localStorage.getItem('expo.musicLevel')
     if(n!==null&&Number.isFinite(+n))slider.value=n
+    const f=localStorage.getItem('expo.effects')
+    if(f!==null&&Number.isFinite(+f))fx.value=f
   }catch{}
   function volume(){
     slider.nextElementSibling.value=slider.value+'%'
+    fx.nextElementSibling.value=fx.value+'%'
+    if(effects)set(effects.gain,(+fx.value/72)**1.7,ctx.currentTime,.044)
     if(musicBus)set(musicBus.gain,(+slider.value/72)**1.7,ctx.currentTime,.085)
   }
-  slider.oninput=()=>{
+  fx.oninput=slider.oninput=e=>{
+    try{localStorage.setItem('expo.effects',fx.value)}catch{}
     try{localStorage.setItem('expo.musicLevel',slider.value)}catch{}
-    if(+slider.value&&muted)change(false)
-    else if(+slider.value)allow(true)
-    volume()
+    if(+e.target.value&&muted)change(false)
+    else if(+e.target.value)allow(true)
+    volume();label()
   }
   volume()
-  let ctx,out,voices,scenery,within=false,nextStop=0,live=false,muted=false,active=false
+  let ctx,out,voices,scenery,nextStop=0,live=false,muted=false,active=false
   try{muted=localStorage.getItem('expo.quiet')==='1'}catch{}
   function label(){
-    const waiting=!muted&&ctx&&ctx.state!=='running'
-    amb.setAttribute('aria-pressed',String(!muted&&!waiting))
-    amb.querySelector('svg')?.replaceWith(icon(muted?'mute':'sound'))
-    amb.querySelector('b').textContent=muted?'オフ':waiting?'音を再開':'オン'
-    const on=!muted&&ctx?.state==='running'
-    const msg=on?'周囲の音を消す':'周囲の音を聴く'
+    const audible=+fx.value>0||+slider.value>0
+    const waiting=!muted&&audible&&ctx&&ctx.state!=='running'
+    amb.setAttribute('aria-pressed',String(!muted&&!waiting&&audible))
+    amb.querySelector('svg')?.replaceWith(icon(muted||!audible||waiting?'mute':'sound'))
+    amb.querySelector('b').textContent=muted||!audible?'オフ':waiting?'音を再開':'オン'
+    const on=!muted&&ctx?.state==='running'&&audible
+    const msg=on?'散策中の音を消す':waiting?'散策中の音を再開':'散策中の音をオンにする'
     muter.replaceChildren(icon(on?'sound':'mute'))
     muter.title=msg;muter.setAttribute('aria-label',msg)
     muter.setAttribute('aria-pressed',String(!!on))
@@ -159,6 +166,7 @@ export function soundfield(player){
         out.threshold.value=-12;out.knee.value=7;out.ratio.value=6;out.attack.value=.004;out.release.value=.21
         out.connect(ctx.destination)
         musicBus=ctx.createGain();musicBus.gain.value=(+slider.value/72)**1.7;musicBus.connect(out)
+        effects=ctx.createGain();effects.gain.value=(+fx.value/72)**1.7;effects.connect(out)
         ctx.onstatechange=()=>{
           if(ctx.state==='running')hasRun=true
           label()
@@ -184,11 +192,18 @@ export function soundfield(player){
     else allow(true)
     label()
   }
-  muter.onclick=()=>change(!muted&&ctx?.state==='running')
-  amb.onclick=()=>change(!muted&&ctx?.state==='running')
+  function toggle(){
+    if(!+fx.value&&!+slider.value){
+      fx.value=slider.value='72'
+      try{localStorage.setItem('expo.effects','72');localStorage.setItem('expo.musicLevel','72')}catch{}
+      volume()
+      change(false)
+    }else change(!muted&&ctx?.state==='running')
+  }
+  muter.onclick=amb.onclick=toggle
   document.addEventListener('keydown',e=>{
     if(e.code==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.closest('input,textarea,select')&&
-       !document.querySelector('dialog[open]')){change(!muted);e.preventDefault()}
+       !document.querySelector('dialog[open]')){toggle();e.preventDefault()}
   })
   function hush(){
     scenery?.mute()
@@ -222,11 +237,7 @@ export function soundfield(player){
       if(!world||stopped)return
       lastTick=performance.now()
       const pos=perspective(world.camera,world.horns)
-      const at=pos.d<(within?39:36)&&!document.body.dataset.act&&world.camera.position.y<21
-      within=at
       const blocked=film.open||player.visible||document.hidden||document.body.matches('.loading,.failed')
-      const hide=!at||blocked
-      if(bar.hidden!==hide)bar.hidden=hide
       active=!blocked&&!muted&&!live
       if(!active||ctx?.state!=='running'){
         hush()
@@ -239,8 +250,8 @@ export function soundfield(player){
         if(!scenery)scenery=shoreMusic(ctx,musicBus)
         scenery.update(world.camera.position,pos.level,uniform.night.value,uniform.rain.value,world.parkMist?.strength||0)
       }else if(scenery){scenery.end();scenery=null}
-      if(pos.level>.001){
-        if(!voices)voices=woofer(ctx,out)
+      if(pos.level>.001&&+fx.value>0){
+        if(!voices)voices=woofer(ctx,effects)
         voices.update(pos,clock,uniform.night.value>.5,ctx.currentTime,world.camera)
       }else if(voices){voices.end();voices=null}
   }

@@ -775,20 +775,9 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
  .handheld #lap{bottom:calc(100% + 51px)}
 }
 
-#listening{position:absolute;z-index:3;left:var(--edge);top:calc(var(--top) + 61px);display:flex;align-items:center;gap:0;background:#081d2aaf}
-#listening button{height:40px;font-size:12px;gap:7px;border-radius:99px}
-#listening svg{width:16px;height:16px}
-#volume{width:40px;color:#d6e8f4;display:grid;place-items:center}
-#volume[aria-pressed=true]{color:#affbef}
-#listening button:hover{background:#ffffff22}
 :is(#mirrorViews,#monumentViews){display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:10px 0}
 :is(#mirrorViews,#monumentViews) button{font-size:13px;padding:11px 4px;border-radius:11px;color:#f7fcff;background:#103643}
 :is(#mirrorViews,#monumentViews) button:hover{background:#155568}
-.handheld #listening{top:calc(var(--top) + 46px)}
-.handheld #listening button{height:35px;font-size:11px}
-.handheld #listening svg{width:17px;height:17px}
-.handheld #listening #volume{width:38px;height:38px}
-body:has(#moreOpen[aria-expanded=true],#eventsOpen[aria-expanded=true],#weather:not([hidden]),#audio:not([hidden])) #listening{display:none}
 #notes .recCredit{font-size:11px;color:#526c73;line-height:1.425;margin:8px 0 19px}
 
 /* 会場の音。散策中は素の波形プレーヤーを残し、必要な時だけリストを開く。 */
@@ -833,9 +822,6 @@ body:has(#moreOpen[aria-expanded=true],#eventsOpen[aria-expanded=true],#weather:
  .venueSounds p{font-size:12px}
  #tunes svg{width:17px;height:17px}
 }
-@media(max-width:415px){
- .handheld #eventsOpen{font-size:0;width:37px;padding:0;gap:0}
-}
 @media(max-width:349px){
  .handheld header{gap:4px}
  .handheld header .tools{gap:4px}
@@ -876,3 +862,101 @@ body:has(#moreOpen[aria-expanded=true],#eventsOpen[aria-expanded=true],#weather:
 #audio.library #embed,#audio.library iframe{height:116px}
 #audio.library.expanded #embed,#audio.library.expanded iframe{height:clamp(146px,51dvh,381px)}
 @media(max-width:480px){#playHere{min-height:65px;padding:10px 14px;margin-top:10px}#playHere strong{font-size:16px}#playGuide{font-size:11px}}
+/* ショー名を省略せず、端末の幅で番組表を畳む */
+#eventsMenu button>span{display:grid;gap:2px;line-height:1.33;text-align:left;letter-spacing:.02em;font-weight:650}
+#eventsMenu button small{font-size:10px;letter-spacing:.06em;font-weight:550;color:#c2efff}
+#eventsMenu button:is(:hover,:focus-visible) small{color:inherit}
+#soundTools{display:flex;align-items:center;height:44px;overflow:hidden}
+#soundTools button{position:relative;width:42px;height:100%;color:#fff}
+#soundTools button:hover{background:#fff2}
+#soundTools button:focus-visible{outline-offset:-4px;border-radius:20px}
+#soundTools button svg{width:19px;height:19px}
+#soundTools #volume[aria-pressed=true]{color:#affbef}
+#soundTools #tunes:before{content:"";position:absolute;left:0;height:15px;width:1px;background:#d6efff47}
+#soundTools #tunes[aria-expanded=true]{color:#0a3a42}
+header :is(#help,#fullscreen) span,#navigator .actions :is(b,span){display:none}
+#eventsOpen{height:42px;padding:0 15px;font-size:13px}
+body:not(.handheld) #eventsMenu{top:50%;transform:translate(-50%,-50%);padding:4px 6px}
+body:not(.handheld) #eventsMenu button{height:45px;font-size:13px;gap:9px;padding:0 14px}
+@media(max-width:1470px) and (min-width:1341px){
+ body:not(.handheld) #eventsMenu{left:47%}
+ body:not(.handheld) #eventsMenu button{font-size:12px;padding:0 11px}
+}
+@media(max-width:1340px){
+ body:not(.handheld) #eventsOpen{display:inline-flex}
+ body:not(.handheld) #eventsMenu{display:none}
+ body:not(.handheld) #eventsMenu.expand{display:grid;grid-template-columns:1fr 1fr;gap:8px;left:auto;right:0;top:53px;transform:none;border-radius:20px;background:#061c2dec;max-width:100%;padding:10px}
+ body:not(.handheld) #eventsMenu button{height:70px;padding:0 18px;background:#edfaff0b;border-radius:13px}
+ body:not(.handheld) #eventsMenu button:hover{background-color:#e7feff22}
+ #eventsMenu button+button:before{display:none}
+}
+.handheld #soundTools{height:37px}
+.handheld #soundTools button{width:35px}
+.handheld #soundTools button svg{width:17px;height:17px}
+.handheld #eventsMenu.expand{width:min(378px,100%);padding:9px;gap:6px}
+.handheld #eventsMenu button{height:92px;align-items:flex-end;padding:7px 9px 10px;box-shadow:inset 0 -58px 32px -18px #02152ad6}
+.handheld #eventsMenu button+button{margin:0}
+.handheld #eventsMenu button>span{font-size:clamp(11px,3.02vw,12.5px);letter-spacing:0;white-space:normal;text-wrap:balance}
+.handheld #eventsMenu button>span small{font-size:10px}
+.handheld #eventsMenu button svg{display:none}
+@media(max-width:415px){
+ .handheld header{gap:5px}.handheld .tools{gap:4px}.handheld #eventsOpen{padding:0 9px;font-size:11px;width:auto}.handheld #eventsOpen svg{display:none}
+}
+@media(max-width:380px){
+ .handheld #soundTools{height:35px}.handheld #soundTools button{width:32px}
+ .handheld #eventsOpen{width:45px;padding:0;font-size:11px}
+ .handheld #brand{font-size:12px;gap:4px}.handheld #brand small{font-size:6.5px;gap:3px}.handheld #brand img{width:28px}
+ .handheld #eventsMenu button{padding-inline:6px}
+}
+@media(max-width:350px){
+ .handheld header #brand img{display:none}.handheld #soundTools button{width:30px}
+ .handheld header .tools #eventsOpen{width:44px;padding:0 2px}
+ .handheld #eventsMenu button>span{font-size:10.5px}
+}
+#weather{overflow:auto;overscroll-behavior:contain;max-height:calc(100dvh - var(--top) - var(--bottom) - 62px)}
+.lightActions{display:flex;gap:7px;margin-top:9px}
+#weather .lightActions button{display:flex;height:41px;flex:1;min-width:0;padding:0 4px;gap:6px;border-radius:14px;font-size:12px;margin:0}
+#weather #dream{background:#cdbaff20;width:auto}
+#weather #dream span{display:inline}
+#weather #dream svg{color:#c7ebff;flex:none}
+#weather #dream[aria-pressed=true]{color:#17394b;background:#eafafa;box-shadow:none}
+#weather #dream[aria-pressed=true] svg{color:#3d438c}
+body[data-act] #weather :is(#phases,#hour,.climate,#sundown,#hourValue),body[data-act=day] #daylight,body[data-act] #daylight :is(span,.i-swap){display:none}
+body[data-act] #weather{width:min(259px,90vw)}
+body[data-act] #daylight{width:40px;height:40px;padding:0}
+#morePanel #viewTools{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#viewTools #lensTools{display:contents}
+#morePanel #viewTools #lensTools :is(#closer,#farther){display:none}
+#morePanel #viewTools button{margin:0;display:flex;justify-content:flex-start;gap:7px;width:100%;min-height:42px;padding:0 10px;font-size:11.5px;border:1px solid #d6f0ff1e;border-radius:12px;background:#d6f0ff0b;color:#f6fbff}
+#morePanel #viewTools button svg{height:16px;width:16px;color:#bce8ff}
+#morePanel #viewTools b{font-weight:540}
+#morePanel #viewTools span{margin-left:auto;font-size:11px;color:#baf5eb;letter-spacing:0;font-weight:650}
+#morePanel #viewTools #labels[aria-pressed=false]{opacity:1}
+#morePanel #viewTools #labels[aria-pressed=false] span{color:#a5b9c9}
+#morePanel #settingTools{gap:6px}
+#settingTools :is(#movie,#help,#fullscreen){flex:1;gap:5px;font-size:11.5px;padding:0 6px;border:0;background:none;min-height:39px}
+#settingTools :is(#help,#fullscreen) svg{height:17px;width:17px}
+#settingTools #movie{border-radius:12px}
+#collections button{min-width:0}
+#collections button>span:nth-child(2){min-width:0;flex:1;white-space:normal;line-break:strict}
+#collections button>svg{color:#507582;width:15px;height:15px;flex:none}
+#collections button:hover>svg{color:var(--accent)}
+#soundtrack .mixLevel span{min-width:6.4em}
+@media(max-width:560px){
+ #soundtrack{padding:25px 20px 28px}
+ #collections{grid-template-columns:1fr}
+ #collections button{min-height:59px;padding:9px 2px;gap:13px}
+ #collections button>span:first-child{width:35px;height:35px;font-size:17px}
+ #collections button strong{font-size:13px}
+ #collections button small{font-size:11px}
+ #soundtrack .mixLevel{gap:7px}
+ #morePanel #viewTools button{gap:5px;padding:0 7px;font-size:11px}
+}
+@media(max-height:475px){
+ .handheld #eventsMenu button{height:66px}
+}
+#eventsMenu .programIcon{font:normal 18px/1.1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
+.handheld #eventsMenu .programIcon{position:absolute;top:10px;left:10px;font-size:18px;filter:drop-shadow(0 1px 3px #04142b99)}
+.handheld #eventsMenu button>span{display:block;white-space:nowrap}
+.handheld #eventsMenu button>span small{display:block;margin-bottom:3px}
+@media(max-height:475px){.handheld #eventsMenu .programIcon{top:7px;font-size:15px}.handheld #eventsMenu button{padding-bottom:6px}}

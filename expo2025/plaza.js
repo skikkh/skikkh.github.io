@@ -1,4 +1,5 @@
 import {noonFlow} from './noon.js'
+import {velocity} from './flight.js'
 import * as T from './lib/three.module.min.js'
 import {air,wrap} from './light.js'
 import {angle,waterY,floorPlan,nozzles,frontBoxes} from './basin-layout.js'
@@ -56,19 +57,18 @@ export function plaza(scene,light,mobile){
   geo.setAttribute('position',new T.Float32BufferAttribute(source,3))
   geo.setAttribute('params',new T.Float32BufferAttribute(params,4))
   geo.setAttribute('field',new T.Float32BufferAttribute(layout,3))
-  const uniforms={...light.uniforms,pixelHeight:wrap(850),mode:wrap(0),score:wrap(null),duration:wrap(1)}
+  const uniforms={...light.uniforms,pixelHeight:wrap(850),mode:wrap(0),score:wrap(null),impulse:wrap(null),duration:wrap(1)}
   // 噴流は放出時刻の水圧から自由落下させ、上昇する芯と風に流れる飛沫に分ける
   const flow=`
     attribute vec3 field;
     uniform float time,pixelHeight,mode,duration,night;
     uniform sampler2D score;
+    ${velocity}
     varying float alpha;varying vec3 P,led;
     varying vec3 details;
     void jet(vec3 origin,float age,vec3 offset,float side){
-      float x=field.y;
-      float row=field.z;
       float t=time-age;
-      float h=0.,steer=0.,forward=0.;
+      float h=0.,low=0.;
       led=vec3(.94,.99,1.);
       if(mode>.5&&mode<1.5){
         ${noonFlow}
@@ -80,31 +80,33 @@ export function plaza(scene,light,mobile){
       }
       float finish=step(1344.,time)*step(1.5,mode);
       led*=mix(vec3(1.),vec3(.74,.85,1.28),finish);
-      float speed=sqrt(max(0.,19.62*h))*(.94+.105*offset.z);
-      // 観測した上端から鉛直初速を逆算。落下側に到達するまでの時間も圧力ごとに変わる。
-      #ifndef IMPACT
-        if(mode>1.5)age=age*speed/(4.905*4.);
-      #endif
+      // 同じ滴は一度だけ放出する。照明の変化や次の噴射で既存の軌道を動かさない。
+      float v0=mode>.5&&mode<2.5?released(t):0.;
+      float speed=v0*(.956+.044*offset.z);
       float y=age*(speed-4.905*age);
-      float f=age*4.905/max(.1,speed);
+      float f=min(1.5,age*4.905/max(.1,speed));
       float spread=.027+age*(.105+.335*f);
       vec3 p=origin;
       p.y+=y;
-      p.xz+=vec2(steer,forward)*age+offset.xy*spread;
-      if(mode<.5)p.x-=.29*age*age;
+      p.xz+=offset.xy*spread;
       // 液柱、破砕後の飛沫、着水部を同じカメラ座標で評価する
-      if(mode>1.5)led*=.78*exp(-.132*y)+.57*exp(-1.7*y)+.118;
+      if(mode>1.5)led*=.78*exp(-.132*max(y,0.))+.57*exp(-1.7*max(y,0.))+.118;
       float width=(.052+spread*.72)*max(.5,1.-f*.33)*(1.+.17*finish);
       p.xz+=vec2(viewMatrix[0][0],viewMatrix[2][0])*width*side;
       details=vec3(side,f,h);
       P=p;
       gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
-      alpha=smoothstep(.04,.385,h)*smoothstep(-.12,.19,y+.11);
+      alpha=smoothstep(.04,.385,h)*smoothstep(.48,1.84,v0)*smoothstep(-.12,.19,y+.11);
+      if(low>0.)alpha*=smoothstep(low-.05,low+.11,y);
+      // 照明が上端にしか届かない時でも水面に達するまでは飛行を続ける。
+      #ifndef IMPACT
+        alpha*=1.-smoothstep(h+.16,h+.85+.34*spread,y);
+      #endif
       #ifdef STREAM
         alpha*=(.89-.76*smoothstep(.0,.53,f))*(1.-smoothstep(.28,.74,f));
       #else
         gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*(mode<1.5?.119+.226*spread:(.074+.155*spread)*(1.+.17*finish))/gl_Position.w,1.32,51.);
-        alpha*=(.73-.57*f);
+        alpha*=(.73-.57*f)*(mode>1.5?clamp(3.93/sqrt(max(.5,v0)),1.,1.84):1.075);
         if(alpha<.001)gl_Position=vec4(-3.,-3.,-3.,1.);
       #endif
     }`
@@ -133,8 +135,10 @@ export function plaza(scene,light,mobile){
       gl_FragColor=vec4(emission*a*mix(1.,.53,night),a*attenuation);
     }`
   const jets=new T.Points(geo,new T.ShaderMaterial({uniforms,transparent:true,premultipliedAlpha:true,depthWrite:false,
-    vertexShader:flow+`attribute vec4 params;void main(){float life=mode>1.5?max(.15,2.*sqrt(2.*18.*texture2D(score,vec2(field.x,.5)).a/9.81)):4.85;
-      jet(position,fract(time/life+params.x)*(mode>1.5?4.:4.85),params.yzw,0.);}`,fragmentShader:spray}))
+    vertexShader:flow+`attribute vec4 params;void main(){
+      float age=mod(time+params.x*4.18,4.18);
+      jet(position,age,params.yzw,0.);
+    }`,fragmentShader:spray}))
   const shell=new T.InstancedBufferGeometry()
   shell.copy(new T.PlaneGeometry(2,1,1,mobile?28:48))
   shell.setAttribute('origin',new T.InstancedBufferAttribute(new Float32Array(locations),3))
@@ -143,7 +147,7 @@ export function plaza(scene,light,mobile){
   const streams=new T.Mesh(shell,new T.ShaderMaterial({uniforms,defines:{STREAM:1},premultipliedAlpha:true,transparent:true,
     side:T.DoubleSide,forceSinglePass:true,depthWrite:false,
     vertexShader:flow+`attribute vec3 origin;void main(){
-      float age=(mode>1.5?4.:3.18)*uv.y;jet(origin,age,vec3(.0,.0,.62),position.x);
+      float age=2.68*uv.y;jet(origin,age,vec3(.0,.0,.62),position.x);
     }`,fragmentShader:spray}))
   streams.frustumCulled=jets.frustumCulled=false
   jets.renderOrder=5

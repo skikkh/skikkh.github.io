@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id)
 export function handset(){
   const body=document.body, tray=$('morePanel'), events=$('eventsMenu')
   const match=matchMedia('(max-width:760px), (max-height:545px) and (max-width:1024px)')
-  const tools=[['spot','placeTools'],['onFoot','moveTools'],['distance','moveTools'],['lensTools','viewTools'],...['dream','movie','help','fullscreen'].map(n=>[n,'settingTools'])]
+  const tools=[['spot','placeTools'],['onFoot','moveTools'],['distance','moveTools'],['lensTools','viewTools'],...['movie','help','fullscreen'].map(n=>[n,'settingTools'])]
   const keep=tools.map(([name,id])=>{
     const el=$(name),mark=document.createComment(name)
     el.before(mark)
@@ -14,6 +14,7 @@ export function handset(){
     menu=s
     tray.hidden=s!=='more'
     events.classList.toggle('expand',s==='events')
+    if(s==='events')events.scrollTop=0
     for(const name of ['events','more'])$(name+'Open').setAttribute('aria-expanded',String(name===s))
     if(s)$('weatherClose').click()
   }
@@ -32,13 +33,14 @@ export function handset(){
     body.classList.toggle('handheld',match.matches)
     if(body.classList.contains('failed'))clear(false)
     for(const [el,mark,to] of keep){
-      // ショー中は幻想とヘルプのボタンを元のヘッダーへ戻す。
+      // 公演中は操作をヘッダーに戻す。
       if(match.matches&&(!body.dataset.act||to.id!=='settingTools')){
         if(el.parentNode!==to)to.append(el)
       }else if(mark.nextSibling!==el)mark.after(el)
     }
   }
   match.addEventListener('change',adapt)
+  matchMedia('(max-width:1340px)').addEventListener('change',()=>display(''))
   new MutationObserver(adapt).observe(body,{attributes:true,attributeFilter:['data-act']})
   adapt()
   for(const name of ['events','more']){

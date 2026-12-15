@@ -36,19 +36,13 @@ export async function dayScore(){
   return {texture,update}
 }
 
-// plaza.js の jet 内、mode=1 専用。水位は現在時刻の観測値で、放出時刻の圧力ではない。
+// 上下端はその時刻に映像から見えた範囲。噴出圧と混同しない。
+// 昼の全停止と33秒台の水面から離れた飛沫は観測した時刻を守る。
 export const noonFlow=`
         vec2 extent=texture2D(score,vec2(field.x,.5)).rg*63.75;
         h=extent.x;
-        offset.z=min(offset.z,4./7.);
-        float exitSpeed=sqrt(19.62*h)*(.94+.105*offset.z);
-        #ifdef STREAM
-          age*=exitSpeed/(4.905*3.18);
+        low=extent.y;
+        #if defined(STREAM) || defined(IMPACT)
+          if(low>0.)h=0.;
         #endif
-        if(extent.y>0.){
-          #if defined(STREAM) || defined(IMPACT)
-            h=0.;
-          #else
-            if(age*(exitSpeed-4.905*age)<extent.y)h=0.;
-          #endif
-        }`
+`
