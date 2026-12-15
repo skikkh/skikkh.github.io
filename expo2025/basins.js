@@ -1,4 +1,5 @@
 import * as T from './lib/three.module.min.js'
+import {osakaPools} from './osaka.js'
 import {batch} from './scenery.js'
 import {air,wrap} from './light.js'
 import {baselines,worldOcean,seaColour} from './inlet.js'
@@ -59,7 +60,7 @@ const poolShader=air+waterLight+seaColour+`
      c+=vec3(.55,.68,.81)*(.73+.27*pebbles)*fall*edge*.19;
    }
    if(kind==1.){
-     vec3 led=poolLight(q.x*.076);
+     vec3 led=vec3(.84,.548,.334);
      float zone=exp(-3.*abs(v-.132));
      c+=power*led*(.135+.379*zone+.11*pulse(v*8.));
      c*=.86+.73*turbulence(p*3.7+h*14.);
@@ -146,8 +147,7 @@ export async function basins(scene,light,shared){
  const curb=batch(layer,light.material(5,null,[.88,.92,.98]))
  const stands=batch(layer,light.material(5,null,[.82,.87,.99]),new T.SphereGeometry(.5,20,15))
  const led=[],zones=[]
- function apron(kind,paths){
-   const pos=[],idx=[],uv=[]
+ function apron(kind,paths,{pos=[],idx=[],uv=[]}={}){
    for(const {inner,outer,along} of paths){
      let previous=pos.length/3
      for(let i=0;i<inner.length;i++){
@@ -225,26 +225,8 @@ export async function basins(scene,light,shared){
    spray(layer,light,b,c)
  }
  {
-   // 大阪ヘルスケア。公開された水中照明の総数に従い曲面の外周に沿って配置
-   const {b,c}=plans.E02
-   const curve=new T.CatmullRomCurve3(c.map(([u,v])=>point(b,u,v,.038)),false)
-   const points=curve.getSpacedPoints(344),path=edge()
-   let distance=0
-   points.forEach((p,i)=>{
-     const t=curve.getTangentAt(i/344)
-     const out=V(t.z,0,-t.x).normalize()
-     if(i)distance+=p.distanceTo(points[i-1])
-     path.inner.push(p.clone().addScaledVector(out,-3.4))
-     path.outer.push(p.clone().addScaledVector(out,2.94+Math.sin(i*.038)*.52))
-     path.along.push(distance)
-     if(i%2===1){
-       const lamp=p.clone().addScaledVector(out,1.073)
-       lamp.y=.071
-       led.push([lamp,distance,1])
-       curb(lamp.x,.041,lamp.z,.17,.033,.21,0x697481)
-     }
-   })
-   apron(1,[path])
+   // E02 の入口側の水盤。水中灯・反射・水面の揺らぎを既存処理に渡す。
+   apron(1,[],osakaPools(curb,led))
  }
  {
    const {b}=plans.P34
@@ -281,7 +263,7 @@ export async function basins(scene,light,shared){
    varying vec3 c;
    void main(){
      float power=max(night,smoothstep(.0,.81,after));
-     c=power*(source.y>.5?poolLight(source.x*.076):waterReading(source.x));
+     c=power*(source.y>.5?vec3(.84,.548,.334):waterReading(source.x));
      gl_Position=projectionMatrix*viewMatrix*vec4(position,1.);
      gl_PointSize=clamp(204.*projectionMatrix[1][1]/max(.01,gl_Position.w),1.,51.);
    }`,

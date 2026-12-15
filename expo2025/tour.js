@@ -112,7 +112,7 @@ export function controls(world,canvas,ui){
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
   function ground(x,z){
-    if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z)||world.eastNtt.blocked(x,z))return false
+    if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z)||world.eastNtt.blocked(x,z)||world.reborn.blocked(x,z))return false
     if(world.eastInner.blocked(x,z))return false
     if(world.eastInner.deck(x,z))return true
     if(world.infinity.level(x,z)!==undefined)return !world.infinity.blocked(x,z)

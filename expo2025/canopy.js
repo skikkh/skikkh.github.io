@@ -1,4 +1,5 @@
 import {gardenTree,gardenPaving} from './infinite.js'
+import {osakaTree} from './osaka.js'
 import {liftRegistration} from './escalators.js'
 import {eastPlayTree} from './east-stage.js'
 import {inochiTree} from './inochi.js'
@@ -523,7 +524,7 @@ export function canopy(scene,light,park,trees,mobile){
    const dry=(row.length>15?.22+.26*Math.max(0,Math.min(1,(row[15]-47)/117)):.41)+.33*rand()
    const values=[x,park.ground(x,z),z,h,a,b,d,radius,...radii,warm,dry,0,rand()*tau]
    const g=Math.floor(6*rand())
-   if(!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z))data.push({x,z,g,values})
+   if(!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))data.push({x,z,g,values})
  }
  // 下草の占有帯は点群の植え込み境界から得る。一本ごとの形は近似。
  const sprouts=[]

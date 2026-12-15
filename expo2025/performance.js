@@ -5,10 +5,12 @@ import {waterScreen} from './mist.js'
 import {flames} from './blaze.js'
 import {lagoon} from './lagoon.js'
 import {rainbow} from './rainbow.js'
+import {petals} from './petals.js'
 import {upper} from './uplift.js'
 import {waterScore} from './water-score.js'
 import {dayScore} from './noon.js'
 import {steering} from './steering.js'
+import {shafts} from './shafts.js'
 export const acts={
  fire:{title:'万博最後の花火',label:'閉幕日の花火',by:'ABCテレビニュース 記録映像',video:'3g64JdJL9dI',duration:317,
   cues:[[0,'開演'],[3,'最初の光'],[23,'紅と緑'],[37,'紫の花'],[59,'金色の波'],[104,'銀の大輪'],[119,'光の枝'],[133,'色の重なり'],[163,'光の輪'],[175,'一輪'],[192,'青の空'],[206,'紅の連なり'],[233,'花の波'],[240,'金の庭'],[264,'紅の星'],[285,'枝垂れ'],[297,'大団円'],[310,'余韻']]},
@@ -27,14 +29,19 @@ export function performances(scene,light,jets,mobile,film){
   const basin=new T.Group()
   stage.add(basin)
   const surface=waterScreen(basin,light,u.pixelHeight,mobile)
+  let rays,raysLoad,petal,petalLoad
   let ignition,motion,motionLoad,finale,finaleLoad,rise,riseLoad
   const pending={}
   function load(id){
     if(id==='night'){
+      petalLoad??=petals(basin,light.uniforms.time,u.pixelHeight,mobile).catch(error=>{petalLoad=null;throw error})
+      raysLoad??=shafts(basin,light,u.pixelHeight,mobile).catch(error=>{raysLoad=null;throw error})
       motionLoad??=steering(basin,light,u.pixelHeight,mobile).catch(error=>{motionLoad=null;throw error})
       finaleLoad??=rainbow(basin,surface.opt,light.uniforms.time,mobile).catch(error=>{finaleLoad=null;throw error})
       riseLoad??=upper(basin,surface.opt,light.uniforms.time,u.pixelHeight,mobile).catch(error=>{riseLoad=null;throw error})
-      return Promise.all([waterScore(),motionLoad,finaleLoad,riseLoad]).then(([score,parts,end,plume])=>{
+      return Promise.all([raysLoad,waterScore(),motionLoad,finaleLoad,riseLoad,petalLoad]).then(([beams,score,parts,end,plume,flower])=>{
+        petal=flower
+        rays=beams
         rise=plume
         finale=end
         motion=parts
@@ -95,6 +102,8 @@ export function performances(scene,light,jets,mobile,film){
     if(name==='fire')fire.update(t)
     if(name==='drone')swarm.update(t,u.pixelHeight.value)
     if(name==='night'){
+      rays.update(t)
+      petal.update(t)
       motion.update(t)
       finale.update(t)
       rise.update(t)

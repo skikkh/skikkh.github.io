@@ -33,6 +33,10 @@ vec3 received(vec2 xy){
   }
   if(extent.y>22.&&extent.y<24.&&time>=1132.03&&time<=1146.94)
     field*=1.-smoothstep(1132.03,1132.72,time)*(1.-smoothstep(1146.04,1146.94,time));
+  if(extent.y>31.&&time>1134.&&time<1221.2){
+    float pulse=smoothstep(1134.,1135.21,time)*(1.-smoothstep(1219.91,1221.2,time));
+    field*=1.-.91*pulse*(1.-smoothstep(17.,20.8,abs(xy.x)-xy.y*.34));
+  }
   return field*feather;
 }
 float hash(vec2 p){

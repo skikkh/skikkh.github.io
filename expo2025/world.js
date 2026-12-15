@@ -12,6 +12,7 @@ import {parvis} from './statues.js'
 import {france,gateSigns} from './france.js'
 import {registration} from './registration.js'
 import {staff} from './score.js'
+import {osaka} from './osaka.js'
 import {ntt} from './ntt.js'
 import {portals,withoutOldGates} from './gates.js'
 import {america} from './america.js'
@@ -64,6 +65,9 @@ export async function createWorld(canvas,progress,film=false){
   }))
   for(const m of low)classifyShell(m,false)
   withoutOldGates(low)
+  const reborn=await osaka(scene,light,low,mobile)
+  const e02=guide.find(o=>o.code==='E02')
+  if(e02)Object.assign(e02,{fov:56,rise:.214})
   const eastNtt=await ntt(renderer,scene,light,low,mobile)
   const e03=guide.find(o=>o.code==='E03')
   if(e03)e03.rise=.134
@@ -118,7 +122,7 @@ export async function createWorld(canvas,progress,film=false){
     pending=true
     try{
       rank(pos)
-      const selected=groups.filter(g=>g.d<range).slice(0,count)
+      const selected=groups.filter(g=>g.key!=='10'&&g.d<range).slice(0,count)
       for(const g of groups){
         if(g.hi&&!selected.includes(g)){
           if(g.key==='60')refund.group.visible=false
@@ -167,6 +171,7 @@ export async function createWorld(canvas,progress,film=false){
     lifts.update(camera.position,seconds)
     drinks.update(camera.position)
     helvetia.update(camera.position)
+    reborn.update(camera.position,seconds)
     shore.update(groups)
     entries.update(groups,seconds)
     usa.update(camera,seconds)
@@ -215,5 +220,5 @@ export async function createWorld(canvas,progress,film=false){
     camera.updateProjectionMatrix()
   }
   progress(100)
-  return {infinity,eastNtt,eastInner,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {infinity,reborn,eastNtt,eastInner,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

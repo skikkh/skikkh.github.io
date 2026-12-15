@@ -1,4 +1,5 @@
 import {gardenTree} from './infinite.js'
+import {osakaTree} from './osaka.js'
 import {liftRegistration} from './escalators.js'
 import {vendingTreeConflict} from './vending.js'
 import {eastPlayTree} from './east-stage.js'
@@ -120,5 +121,5 @@ export async function garden(scene,light,nav,mobile){
   const deck=roof(scene,nav,light,herb,bush,mobile)
   herb.finish();bush.finish()
   const forest=canopy(scene,light,nav.park,trees,mobile)
-  return {trees:trees.filter(([x,z])=>!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z)),update(p){deck(p);forest(p)}}
+  return {trees:trees.filter(([x,z])=>!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)),update(p){deck(p);forest(p)}}
 }
