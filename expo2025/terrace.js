@@ -143,11 +143,8 @@ function openings(container,light,letters,row){
     }
     panel(u,h-.026,gauge+.009,dx-.033,.042,.04,rubber)
     box(u,.007,gauge*.5,dx-.031,.014,.086-gauge,rim)
-    if(pass){
-      panel(u,1.16,gauge,dx,2.32,.076,0x484d53)
-      box(u,1.75,-.54,dx-.036,.024,.31,steel)
-      continue
-    }
+    // 中庭側の通路を開放し、枠と敷居だけを残す。
+    if(pass)continue
     panel(u,(h-.021)/2,gauge,dx-.04,h-.067,.038,0xc7c7c5)
     const handle=b-(hardware?.089:.065)
     if(hardware){

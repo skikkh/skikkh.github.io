@@ -148,7 +148,7 @@ export function controls(world,canvas,ui){
     if(world.entries.rampLevel(x,z)!==undefined)return !world.entries.blocked(x,z)
     if(world.pergola.block(x,z))return false
     if(world.gardenToilet.block(x,z))return false
-    const siteAccess=world.toiletSites.access(x,z)
+    const siteAccess=world.toiletSites.access(x,z,aim.base.y)
     if(siteAccess!==undefined)return siteAccess
     if(world.spanish.walkable(x,z))return true
     if(world.spanish.boundary(x,z))return false
@@ -293,7 +293,7 @@ export function controls(world,canvas,ui){
     if(typeof hall==='number')return hall
     const platform=boardingHeight(x,z,aim.mode==='roof')
     if(platform!==undefined)return platform
-    return aim.mode==='roof'?(linkLevel(x,z,aim.base.y)??nav.height(x,z)):(stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return aim.mode==='roof'?(linkLevel(x,z,aim.base.y)??nav.height(x,z)):(world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)

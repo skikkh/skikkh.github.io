@@ -1,4 +1,12 @@
 import {linkGrass,linkBed} from './roof-links.js'
+// トイレ4の手洗い前。植込みの推定範囲に含まれた床のみ対象。
+function clayFloor(x,z){
+  if(x< -240||x> -234||z< -267||z> -260)return false
+  const a=x+241.128207,b=z+282.416934
+  const u=(.026356506*a+.017168276*b)/.000989415
+  const v=(.026356506*b-.017168276*a)/.000989415
+  return u>397&&u<475&&v>386&&v<523
+}
 import {rootbed,bankFinish} from './rootbed.js'
 import {bankCover} from './shore.js'
 // 位置と層の高さは断面集計。葉数・個体ごとの向き・色・遮蔽の幅は描画近似。
@@ -655,6 +663,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
         const rows=t.rows??=specimens(t,nav.park.ground)
         for(let k=0;k<rows.length;k+=9){
           const x=rows[k],y=rows[k+1],z=rows[k+2]
+          if(clayFloor(x,z))continue
           const d=(x-p.x)**2+(z-p.z)**2+(.44*Math.max(0,p.y-y-1.8))**2
           if(d>=radius*radius)continue
           // 池の対岸等で下草が距離境界を一斉に消えないよう、草丈と各株の固定値で打ち切り距離を変える。
@@ -677,6 +686,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
         const m=groups[8]
         for(let k=0;k<low.length;k+=9){
           const x=low[k],y=low[k+1],z=low[k+2],a=low[k+5],w=low[k+3]
+          if(clayFloor(x,z))continue
           const d=(x-p.x)**2+(z-p.z)**2+Math.max(0,p.y-y-1.8)**2
           if(d>(reach*(.43+.57*a/tau))**2||m.count>=m.instanceMatrix.count)continue
           const c=w*Math.cos(a),s=w*Math.sin(a),v=low[k+6]

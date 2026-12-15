@@ -6,6 +6,10 @@ import {marketNorth} from './market-north.js'
 import {marketHoods} from './market-vents.js'
 import {eastShelter} from './east-shelter.js'
 import {gateRear} from './gate-rear.js'
+import {earthService} from './earth-service.js'
+import {cabinetBack} from './cabinet-back.js'
+import {kansaiAnnex} from './kansai-annex.js'
+import {serviceBay} from './service-bay.js'
 import {panel,wallKit} from './glazing.js'
 import {muralWall} from './mural-wall.js'
 const records=[
@@ -163,30 +167,7 @@ function assemble(light,r){
   for(const u of [-7.3,-5.5,-3.7,-1.9,-.1,1.8,3.6,5.5,7.2])box(u-.026,u+.026,b,5.8,-.002,.037,0x3b3d40,metal)
   box(4.24,4.68,1.38,1.77,-.005,.018,0xaba59a,metal)
  }else if(id==='111'){
-  for(const [a,e,y] of [[-12.03,-10.63],[-10.33,-8.73],[-8.43,-6.93],[-4.93,-3.43],[-3.13,-1.53],[-1.33,.27],[2.37,3.77],[4.17,5.57],[5.87,7.47],[9.47,10.97],[11.27,12.87,6.22]]){
-   bay(a,e,5.18,y||6.82,.074,-.17,0x586370,0x9e998e)
-  }
-  for(const [a,e]of [[-13.83,-12.43],[-12.03,-10.53]])bay(a,e,1.12,2.92,.074,-.17,0x586370,0x9e998e)
-  rebuild(l+.001,h-.001,4.78,7.11,0x96836f)
-  // 409・410、417・418面は開口をふさいでいた。側面4枚ずつと上部の折返しは残す。
-  for(const [x,X,H,posts]of [[-10.681,-6.664,2.395,[-8.65]],[-5.252,-3.028,2.485,[]]]){
-   const cut=[x,...posts,X],w=.123
-   for(const a of [x,...posts.map(k=>k-w/2),X-w])box(a,a+w,b,2.1,-.324,-.132,0x796853,metal)
-   for(let i=1;i<cut.length;i++){
-    const a=cut[i-1]+(i===1?w:w/2),e=cut[i]-(i===cut.length-1?w:w/2)
-    box(a,e,b+.067,2.032,-.337,-.304,0x28282b)
-    for(const y of [b,2.032])box(a,e,y,y+.068,-.337,-.132,0x746758,metal)
-   }
-   box(x,X,2.10,H-.012,-.328,.472,0x95836c)
-   box(x,X,H-.012,H+.04,.472,.62,0xc8bba6,metal)
-  }
-  box(-6.66,-5.26,b,2.395,-.007,.737,0xb5a690,metal)
-  rebuild(-10.681,-6.664,2.395,4.78,0x96836f)
-  rebuild(-6.664,-5.252,2.395,4.78,0x96836f)
-  rebuild(-5.252,-3.028,2.485,4.78,0x96836f)
-  rebuild(-3.028,h,b,4.78,0x96836f)
-  rebuild(l,-10.681,b,4.78,0x96836f)
-  for(const [x,X,y]of [[-2.98,.76,1.35],[6.22,7.2,1.05],[12.05,13.1,1.35]])box(x,X,b,y,.83,1.34,0x838381,metal)
+  kansaiAnnex({b,holes,box,metal,pieces,ports,bay,rebuild})
  }else if(id==='158'){
   holes.push([l-.003,h+.003,b-.004,t+.003])
   marketHoods(id,0,pieces)
@@ -334,26 +315,7 @@ function assemble(light,r){
   for(const x of [l,h-.096])box(x,x+.096,b,3.64,-.91,.001,0x625f62)
   for(const x of [19.8,21.4])box(x,x+.9,b,.76,-.91,-.44,0x6c6c69)
  }else if(id==='195'){
-  for(const a of [-7.1,-4.4,2.8,10.0,17.2]){
-   box(a,a+1.50,2.18,2.29,-.006,.92,0x98999a,metal)
-  }
-  for(const a of [12,19.4]){
-   box(a,a+2.6,b,2.26,-.006,.90,0x797573)
-   box(a,a+2.6,2.26,2.73,-.006,.60,0x696869)
-  }
-  bay(24.774,25.975,b,2.124,.062,-.135,0x3c3d40,0x777576)
-  box(24.35,26.22,2.18,2.29,-.006,.97,0x999b9b,metal)
-  for(const [a,e,d,y] of [[-2.13,-.92,.90,2.25],[5.05,6.26,.91,2.25],[14.72,15.94,.93,2.25],[22.08,23.37,1.01,2.25],[27.9,29.2,.56,1.65],[29.4,30.48,.56,1.65]]){
-   box(a,e,b,y,-.006,d,0x918a80,metal)
-  }
-  for(const [a,e,z]of [[.63,1.46,.36],[7.34,8.23,.14]])box(a,e,b,1.46,-.005,z,0x96938e,metal)
-  for(const [a,e]of [[-4.45,-2.82],[2.73,4.36],[9.95,11.62],[17.16,18.94]]){
-   // 小庇の直下とその上の帯は、反射の中央値が約0.1m異なる。
-   holes.push([a,e,b,2.18])
-   box(a,e,b,2.18,-.207,-.152,0x555358)
-   for(const x of [a,e-.04])box(x,x+.04,b,2.18,-.152,0,0x686668)
-  }
-  rebuild(-4.46,11.97,b,3.54,0x646565)
+  earthService({b,holes,box,metal,pieces,ports,bay,rebuild})
  }else if(id==='206'||id==='207'){
   const east=id==='207'
   // 壁の法線方向は各棟の原位置。上部の張り出しだけを壁からの出で復元。
@@ -387,40 +349,9 @@ function assemble(light,r){
    box(x,x+.078,3.73,5.178,hood,0,0x635f5d)
   }
  }else if(id==='250'){
-  for(const x of [109,171,235,298,361,422,486]){
-   const u=x/36-10
-   box(u-.037,u+.037,1.86,3.64,-.006,.135,0x4b5155,metal)
-  }
-  for(const v of [13,29,41,52,77]){
-   const y=4-v/36
-   box(l,h,y-.046,y+.046,-.006,.173,0x8e969e,metal)
-  }
-  // 下段三条の間も点群ではっきり暗くなる。
-  rebuild(-6.08,2.31,b,1.86,0x888b8c)
-  for(const y of [.15,.45])box(-6.08,2.31,y-.043,y+.043,-.005,.182,0x44454a,metal)
-  for(const x of [-5.2,-3.45,-1.71,.06,1.8])box(x-.039,x+.039,.502,1.86,-.005,.15,0x4f5359,metal)
-  box(-8.68,-7.72,b,1.95,-.007,.78,0x73797f,metal)
-  box(-7.4,-6.2,b,1.05,-.007,.78,0x7c8182,metal)
-  box(2.42,3.29,b,1.86,-.007,.55,0x838789,metal)
+  serviceBay({b,holes,box,metal,pieces,ports,bay,rebuild})
  }else if(id==='273'){
-  box(-12,-11,b,1.55,-.006,.80,0x888a87)
-  box(-8.30,-5,b,1.64,-.006,1.0,0x5a5955)
-  // 現地写真の小窓は手前左の機器と別の二枚の戸にある。
-  for(const x of [-.02,.81])box(x-.143,x+.143,1.48,1.76,-.008,.031,0x171b22)
-  // 屋上手摺の実際の空隙を抜く。縦材は測量立面の線の中心だけ。
-  holes.push([-14.59,-.48,3.886,4.84])
-  for(const y of [3.886,4.53,4.773])box(-14.59,-.48,y,y+.052,-.041,.041,0x8a8d8d,metal)
-  for(const px of [18,28,39,49,59,68,78,88,97,107,118,128,147,155,166,174,184,195,203,214,222,232,243,252,271,291,320,326,335,345,354,364,372,383,391,401,410,419,429,437,447,456,466,475,483,493,502,510]){
-   const x=px/36-15
-   for(const [a,e]of [[3.938,4.53],[4.582,4.773]])box(x-.022,x+.022,a,e,-.025,.025,0x717476,metal)
-  }
-  bay(-13.56,-12.008,.171,2.325,.061,-.134,0x47474a,0x666769)
-  bay(-10.442,-9.617,.171,2.325,.061,-.135,0x46474a,0x606266)
-  const pipe=pieces(10,new T.CylinderGeometry(.5,.5,1,8))
-  for(const [px,y,Y]of [[142,1.55,3.88],[154,1.55,3.88],[165,1.55,3.88],[378,1.65,3.88],[399,1.65,3.88],[416,1.65,3.45]]){
-   const u=px/36-15
-   pipe(u,(y+Y)/2,.034,.084,Y-y,.084,0x898c8d)
-  }
+  cabinetBack({b,holes,box,metal,pieces,ports,bay,rebuild})
  }else if(id==='104'){
   gateRear({l,h,b,t,holes,box,metal,ports})
  }else if(id==='015'){
@@ -576,6 +507,13 @@ function openRun(r){
   if(!m||Array.isArray(m.material))return
   const g=m.geometry,index=g.index.array,ids=choose(index,g.attributes.position.array)
   if(!ids)return
+  if(r.id==='273'){
+   // 右端の高欄を塞ぐ5cm厚の測量面だけ。前後・天端・底・左小口各2三角形。
+   const [x,z,nx,nz]=r.pose
+   const rightEnd=panel(x-.025*nx,z-.025*nz,nx,nz,-.038,3.011,3.883,4.714,10,.029)(index,g.attributes.position.array)
+   if(!rightEnd||rightEnd.filter(i=>ids.includes(i)).length!==2)return
+   for(const i of rightEnd)if(!ids.includes(i))ids.push(i)
+  }
   // 0-8の屋根前端のみ。既存の屋根がはしごを横断する箇所を切り欠く。
   let roof
   if(r.id==='104'){
@@ -607,21 +545,26 @@ function openRun(r){
    }
    if(roof.length!==27)return
   }
-  // 関西館の別棟で、入口前の投影面2枚だけを外す。4三角形の対応が崩れた版は無変更で返す。
+  // 1-3の2つの庇の投影。正面4・左右8・天端4の三角形の一致時だけ実測外形に置換。
   if(r.id==='111'){
    const p=g.attributes.position.array,[x,z,nx,nz]=r.pose
-   const covers=[]
-   for(let i=0;i<index.length;i+=3){
-    if(index[i]===index[i+1]||index[i+1]===index[i+2])continue
-    let good=true
-    for(let k=i;k<i+3;k++){
-     const j=index[k]*3,dx=p[j]-x,dz=p[j+2]-z,u=dx*nz-dz*nx,v=dx*nx+dz*nz
-     if(v<.466||v>.505||p[j+1]>2.49||u<-10.69||u>-3.02){good=false;break}
+   const old=[]
+   for(const [left,right,top] of [[-10.681,-6.664,2.395],[-5.252,-3.028,2.485]]){
+    const begin=old.length
+    for(let i=0;i<index.length;i+=3){
+     if(index[i]===index[i+1]||index[i]===index[i+2]||index[i]===index[i+2])continue
+     let match=true,front=false
+     for(let k=i;k<i+3;k++){
+      const j=index[k]*3,dx=p[j]-x,dz=p[j+2]-z,u=dx*nz-dz*nx,v=dx*nx+dz*nz
+      if(Math.min(Math.abs(u-left),Math.abs(u-right))>.006||Math.min(Math.abs(p[j+1]+.025),Math.abs(p[j+1]-top))>.005){match=false;break}
+      if(v>.466&&v<.505)front=true
+      else if(Math.abs(v)>.005){match=false;break}
+     }
+     if(match&&front)old.push(i)
     }
-    if(good)covers.push(i)
+    if(old.length-begin!==8)return
    }
-   if(covers.length!==4)return
-   for(const i of covers)index[i+1]=index[i+2]=index[i]
+   for(const i of old)index[i+1]=index[i+2]=index[i]
   }
   // Matsuriの既存2画面。表示面と下の掲示を測点に合わせて分離。
   let screens,panels
