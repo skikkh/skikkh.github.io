@@ -1,5 +1,6 @@
 // 大阪ヘルスケアパビリオン E02。座標・照明の照合条件は作業側の統合.md。
 import * as T from './lib/three.module.min.js'
+import {osakaEntry} from './osaka-entry.js'
 import {unpack} from './data.js'
 import {air,shade,vert,varying,wrap} from './light.js'
 
@@ -216,6 +217,24 @@ function canopy(group,light,signal,model,main,web,lattice){
     }
     lattice.bar(upper[i],lower[j],.023,steel,4)
   }
+  // 竣工写真3の上方で確認できる黒色部材のうち、投影誤差30px以内の区画。
+  for(const i of [1162,1024,1125,1057,1066,1293,1147]){
+    const center=upper[i].clone().lerp(lower[i],.5)
+    const span=V(.959,0,.284)
+    for(const j of [-1,0,1]){
+      const p=center.clone().addScaledVector(span,j*.298)
+      const q=p.clone().setY(p.y+.361),b=p.clone().setY(p.y-.361)
+      const d=span.clone().multiplyScalar(.139)
+      const a=q.clone().sub(d),r=q.clone().add(d),t=b.clone().add(d),w=b.clone().sub(d)
+      const offset=V(-.284,0,.959).multiplyScalar(.02)
+      const back=p=>p.clone().add(offset)
+      lattice.quad(a,r,t,w,0x252532)
+      lattice.quad(back(w),back(t),back(r),back(a),0x252532)
+      for(const [l,h]of [[a,r],[r,t],[t,w],[w,a]])lattice.quad(l,back(l),back(h),h,0x454653)
+      if(j)lattice.bar(q,upper[i],.009,steel,4)
+    }
+    lattice.bar(center.clone().addScaledVector(span,-.443),center.clone().addScaledVector(span,.443),.016,steel,4)
+  }
   // 外膜の下に見える二次材。斜面の縦方向だけ、弦材の中間にも細い受けを通す。
   for(let j=0;j<faces.length;j+=3){
     const ids=[faces[j],faces[j+1],faces[j+2]]
@@ -278,7 +297,7 @@ function canopy(group,light,signal,model,main,web,lattice){
   return rim.finish(group,membrane(light,signal),'ETFE 外周とアトリウム')
 }
 
-function building(data,body,trim,light,words){
+function building(data,body,light){
   const [coords,faces]=data
   const points=coords.map(cm)
   const colors=[0xc8c6bf,0xb76e3c,0x33454a]
@@ -288,40 +307,8 @@ function building(data,body,trim,light,words){
     const pt=p=>body.pt(p,colors[type],type,((p.x-350)*n.z-(p.z+210)*n.x)*6.9)
     body.ids.push(pt(A),pt(B),pt(C))
   }
-  // 南面の入口。白い枠と背の高いガラスの割付は点灯式の昼のカットと現地パノラマから。
-  const p=V(337.88,0,-185.15),q=V(352.62,0,-176.14)
-  const d=q.clone().sub(p).normalize(),out=V(-d.z,0,d.x)
-  const at=(u,y,v=.071)=>p.clone().addScaledVector(d,u).addScaledVector(out,v).setY(y)
-  const frame=(a,b,h,n,color,r)=>{
-    body.quad(at(a,0),at(b,0),at(b,h),at(a,h),0x283d43,2)
-    for(let i=0;i<=n;i++){
-      const x=a+(b-a)*i/n
-      trim.bar(at(x,0,.135),at(x,h,.135),r,color)
-    }
-    for(const y of [h,2.82])trim.bar(at(a,y,.135),at(b,y,.135),r,color)
-  }
-  frame(.67,5.16,3.85,4,0xd5d0c8,.072)
-  frame(5.95,11.43,10.47,5,0x393839,.044)
-  // 図2のエントランスホールから水盤までが約6m。西の折れ面に銘板と片開き扉を載せる。
-  const leftEnd=V(331.83,0,-179.34),west=p.clone().sub(leftEnd).normalize()
-  const side=(u,y,v=.071)=>leftEnd.clone().addScaledVector(west,u).addScaledVector(V(-west.z,0,west.x),v).setY(y)
-  body.quad(side(1.39,0),side(2.28,0),side(2.28,2.65),side(1.39,2.65),0x3f3934,2)
-  for(const x of [1.39,2.28])trim.bar(side(x,0,.1),side(x,2.65,.1),.031,steel)
-  trim.bar(side(1.39,2.65,.1),side(2.28,2.65,.1),.031,steel)
-  light.rig.line(at(.63,3.88,.2).toArray(),at(5.2,3.88,.2).toArray(),[2.8,2.33,1.63],5,.56,1)
-  for(const [i,row]of words.slice(2).entries()){
-    let left=3.96
-    const y=4.45-i*.456,s=i===3?.00177:.00235
-    for(const [w,loops]of row){
-      if(loops.length){
-        const paths=loops.map(a=>a.map(([x,y])=>new T.Vector2(x,y)))
-        const tri=T.ShapeUtils.triangulateShape(paths[0],paths.slice(1))
-        const pts=paths.flat().map(p=>trim.pt(side(left+p.x*s,y-p.y*s,.077),0xf4f1e5,3))
-        for(const [a,b,c]of tri)trim.ids.push(pts[a],pts[b],pts[c])
-      }
-      left+=(w+6)*s
-    }
-  }
+  // 入口本体は osaka-entry.js に集約。既存の水盤と照明登録を残す。
+  light.rig.line([338.313,3.88,-184.65],[342.212,3.88,-182.267],[2.8,2.33,1.63],5,.56,1)
   const edge=mainBank.map(v=>pool(...v))
   for(let i=1;i<edge.length;i++){
     const a=edge[i-1],b=edge[i],d=b.clone().sub(a).normalize(),front=V(-d.z,0,d.x)
@@ -360,9 +347,11 @@ function letters(detail,words){
       x+=(w+space)*scale
     }
   }
-  for(let j=0;j<13;j++){
-    const x=-.87+j*.242
-    detail.bar(at(x,0,-.072),at(x,1.71,-.072),.015,0x74736a)
+  // East-053。水盤内の基台は標章の下にも続く。
+  detail.bar(at(-2.126,.064,-.014),at(2.136,.064,-.014),.066,0xb0a9a1,8)
+  for(let j=0;j<16;j++){
+    const x=-1.884+j*.262
+    detail.bar(at(x,.079,-.055),at(x,1.71,-.055),.015,0x74736a)
   }
   // 左の卵形の標章。輪郭と色の重なりをそれぞれ別の立体として張る。
   for(const [x,y,w,h,col,z]of [[-1.505,.841,.488,.732,0x20236a,.052],[-1.59,.708,.403,.511,0x197047,.069],[-1.388,1.052,.348,.521,0x225d9e,.086],[-1.327,1.096,.234,.324,0xe1e4dc,.101]]){
@@ -375,7 +364,7 @@ function letters(detail,words){
     for(let j=0;j<48;j++){
       const a=points[j],b=points[(j+1)%48]
       detail.ids.push(center,detail.pt(a,col,3),detail.pt(b,col,3))
-      const offset=V(s,0,-c).multiplyScalar(z===.052?.142:.016)
+      const offset=V(s,0,-c).multiplyScalar(z===.052?.142:.018)
       detail.quad(a,b,b.clone().add(offset),a.clone().add(offset),col)
     }
   }
@@ -387,6 +376,15 @@ export async function osaka(scene,light,low,mobile){
   const [roof,casing,readings,words]=JSON.parse(new TextDecoder().decode(await unpack('osaka')))
   const frames=readings.map(([s,colors])=>[s-readings[0][0],colors.map(c=>V(...c.map(v=>(v/255)**2.2)))])
   const signal=wrap(frames[0][1].map(v=>v.clone()))
+  // 旧入口の折れ壁2面をガラス・木壁・通路に差し替える。
+  const gate=casing[1].slice(21,25)
+  if(gate.length!==4||!gate.every(([t,...ids])=>t===1&&ids.every(i=>{
+    const [x,,z]=casing[0][i]
+    return x===33788&&z===-18515||x===33183&&z===-17934||x===35262&&z===-17614
+  })))throw Error('E02入口の基準面を再照合してください')
+  // 内覧会12.01・18.00秒と点群38～50層。低い白壁の上と背後は木の外壁。
+  for(let j=11;j<=20;j++)casing[1][j][0]=1
+  casing[1].splice(21,4)
   // 元の歩行マスクで通行可になっている壁際だけを補う。外装の地際の辺を再利用。
   const edgeWalls=[]
   for(const [,i,j,k]of casing[1]){
@@ -402,7 +400,15 @@ export async function osaka(scene,light,low,mobile){
   group.name='大阪ヘルスケアパビリオン E02'
   const body=batch(),trim=batch(),main=batch(),web=batch(),lattice=batch()
   const skin=canopy(group,light,signal,roof,main,web,lattice)
-  building(casing,body,trim,light,words)
+  const upperFaces=[]
+  casing[1]=casing[1].filter(face=>{
+    const levels=face.slice(1).map(i=>casing[0][i][1])
+    if(Math.max(...levels)<=1300||Math.min(...levels)>=1220)return true
+    upperFaces.push(face.slice(1).map(i=>cm(casing[0][i])))
+    return false
+  })
+  if(upperFaces.length!==41)throw Error('E02吹抜の外殻を再照合してください')
+  building(casing,body,light)
   letters(trim,words)
   const steelwork=solid(light,signal,true),walls=solid(light,signal,false)
   body.finish(group,walls,'本館の木壁と隣接棟')
@@ -411,10 +417,12 @@ export async function osaka(scene,light,low,mobile){
   const under=lattice.finish(group,steelwork,'下弦材と斜材')
   const sign=trim.finish(group,walls,'入口とOSAKAサイン')
   under.visible=upper.visible=sign.visible=false
+  const entry=osakaEntry(group,light,mobile,words,upperFaces)
   split(low)
   scene.add(group)
   let start=null,last=-1
   function update(position,seconds){
+    entry.update(position)
     const dist=skin.geometry.boundingSphere.center.distanceTo(position)
     upper.visible=dist<(mobile?133:210)
     under.visible=dist<(mobile?91:144)
@@ -432,6 +440,8 @@ export async function osaka(scene,light,low,mobile){
   function blocked(x,z){
     if(x<308||x>392||z< -263||z> -152)return false
     if(z> -191&&outlines.some(path=>inside(path,x,z)))return true
+    const decision=entry.access(x,z)
+    if(decision!==undefined)return !decision
     for(const [a,b,u,v]of edgeWalls){
       const t=T.MathUtils.clamp(((x-a)*u+(z-b)*v)/(u*u+v*v),0,1)
       if((x-a-t*u)**2+(z-b-t*v)**2<.0625)return true
@@ -440,5 +450,5 @@ export async function osaka(scene,light,low,mobile){
     if(Math.abs(a*.955-b*.296)<2.16&&Math.abs(a*.296+b*.955)<.32)return true
     return roof[4].some(([,X,,Z])=>(x-X*.01)**2+(z-Z*.01)**2<.47)
   }
-  return {group,split,update,blocked}
+  return {group,split,update,blocked,entry,level:entry.level}
 }

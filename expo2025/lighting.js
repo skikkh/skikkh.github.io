@@ -1,3 +1,4 @@
+import {approachPaving} from './approach-paving.js'
 // 会場図の区画ごとの配光。表の1行は主色・補助色・外接矩形の中心と間口・軸と奥行。
 export const buildingInput=`
 #ifdef FACADES
@@ -81,6 +82,7 @@ vec3 wavePaving(vec3 p,vec3 original,bool east){
  float local=smoothstep(-.035,.035,uv.y+(east?14.51:16.))*(1.-smoothstep(16.21,16.31,uv.y));
  float end=1.-smoothstep((east?60.:73.),(east?62.:75.),abs(uv.x));
  vec3 stone=mix(pavers,fine,local*end);
+ ${approachPaving}
  return mix(original,stone,t);
 }
 vec3 gateBoards(vec3 p,vec3 n,float d){

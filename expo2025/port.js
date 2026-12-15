@@ -1,3 +1,5 @@
+import {atCulvert} from './approach-paving.js'
+import {outerRoad} from './outer-line.js'
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 
@@ -29,7 +31,7 @@ export function port(scene,light,mobile){
     [134,400,66,19,9,.653],[181,73,61,54,12,.662],
   ]
   buildings.forEach(([X,Z,b,d,h,a],i)=>{
-    const put=yard(x(X),z(Z),a)
+    const put=X===138&&Z===216&&b===23&&d===239?()=>{}:yard(x(X),z(Z),a)
     put(wall,0,0,h*.5,b,d,h,roofs[i%5])
     put(prop,0,0,h,b+1.6,d+1.6,.85,roofs[(i+3)%5])
     if(i===6){
@@ -72,7 +74,9 @@ export function port(scene,light,mobile){
     for(let k=0;k<steps;k++){
       const p=spline.getPointAt(k/steps),q=spline.getPointAt((k+1)/steps)
       const mid=p.clone().lerp(q,.5),a=Math.atan2(q.z-p.z,q.x-p.x),l=p.distanceTo(q)
-      const put=yard(mid.x,mid.z,a)
+      // 外周道路の北端がリング内の歩道に入り込む区間。車等の乱数列は維持。
+      const entersRing=i===0&&Math.min(Math.hypot(p.x,p.z),Math.hypot(q.x,q.z))-width*.5<337.2
+      const put=entersRing||atCulvert(i,p,q)||outerRoad(i,p,q)?()=>{}:yard(mid.x,mid.z,a)
       put(prop,0,0,.025,l+.55,width,.117,0x545c63)
       put(prop,0,0,.108,l+.37,.32,.062,0xe5e2ce)
       for(let g of [-1,1]){

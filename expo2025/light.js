@@ -309,7 +309,6 @@ void main(){
       float aa=clamp(fwidth(edge),.001,.14);
       darkApron=smoothstep(-aa,aa,edge);
       float rim=1.-smoothstep(.025,.034+aa,abs(edge+.06));
-      float stripe=1.-smoothstep(.112,.134+aa,abs(edge+.42));
       vec3 noise=texture2D(grain,road*.847).rgb;
       vec3 fines=texture2D(grain,road*1.923).rgb;
       vec3 basalt=vec3(.178,.181,.192)*(.53+noise.r*.71+fines.b*.33);
@@ -318,7 +317,6 @@ void main(){
       float whiteLine=(1.-smoothstep(.067,.098+aa,abs(dot(P.xz-vec2(-23.91,155.65),vec2(.93,.367)))))*smoothstep(151.65,152.11,P.z);
       basalt=mix(basalt,vec3(.62,.63,.586)*(.499+noise.g),whiteLine);
       base=mix(base,basalt,darkApron);
-      base=mix(base,vec3(.874,.695,.342),stripe*.49);
       base*=1.-rim*.41;
     }
     if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true);

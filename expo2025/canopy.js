@@ -1,3 +1,4 @@
+import {outerPost} from './outer-posts.js'
 import {gardenTree,gardenPaving} from './infinite.js'
 import {osakaTree} from './osaka.js'
 import {liftRegistration} from './escalators.js'
@@ -514,7 +515,7 @@ export function canopy(scene,light,park,trees,mobile){
  const capacity=[185,1152,trees.length,trees.length]
  const groups=capacity.map((count,lvl)=>Array.from({length:3},(_,i)=>
    groupFor(scene,light,park,treeShape(lvl,77115+830911*i),count,foliage)))
- const grass=[0,1].map(lvl=>groupFor(scene,light,park,treeShape(lvl,629021,true),lvl===0?6900:14484,foliage))
+
  const data=[]
  for(const row of trees){
    const [x,z,h,a=0,b=0,d=h*.027]=row
@@ -524,23 +525,10 @@ export function canopy(scene,light,park,trees,mobile){
    const dry=(row.length>15?.22+.26*Math.max(0,Math.min(1,(row[15]-47)/117)):.41)+.33*rand()
    const values=[x,park.ground(x,z),z,h,a,b,d,radius,...radii,warm,dry,0,rand()*tau]
    const g=Math.floor(6*rand())
-   if(!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))data.push({x,z,g,values})
- }
- // 下草の占有帯は点群の植え込み境界から得る。一本ごとの形は近似。
- const sprouts=[]
- for(let i=0;i<201000;i++){
-   const x=park.plan.origin[0]+rand()*park.plan.span[0],z=park.plan.origin[1]+rand()*park.plan.span[1]
-   const q=park.planted(x,z)
-   if(q<.29||park.block(x,z)||park.path(x,z)||rand()>.38+.58*q)continue
-   const clump=.51+.29*Math.sin(.73*x+.18*z)*Math.cos(.44*z)+.19*Math.cos(x-z*.514)
-   const h=(.216+.291*rand()+clump*.429)*(.21+.913*q)*(.47+.531*rand())
-   const w=.278+.34*rand()
-   const type=rand()
-   const sprout={x,z,values:[x,park.ground(x,z),z,h,w,w,0,0,0,0,0,0,0,0,0,0,.34+.35*clump,type,.65,rand()*tau]}
-   if(!gardenPaving(x,z))sprouts.push(sprout)
+   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))data.push({x,z,g,values})
  }
  let X=Infinity,Z=Infinity,Y=Infinity
- const all=[...groups.flat(),...grass]
+ const all=groups.flat()
  return p=>{
   // 毎フレームの割合だけはGPUで追従し、組み直しは50cm移動した時だけ。
   foliage.viewer.value.copy(p)
@@ -557,11 +545,6 @@ export function canopy(scene,light,park,trees,mobile){
      groups[level][group].add(t.values,level+1)
      groups[level+1][group].add(t.values,-level-1)
    }
-  }
-  if(Y<48&&Math.abs(X-10)<142&&Math.abs(Z+100)<134)for(const t of sprouts){
-   const d=(t.x-X)**2+(t.z-Z)**2+Math.max(0,Y-3)**2
-   if(d<(mobile?8:13)**2)grass[0].add(t.values)
-   else if(d<(mobile?18:31)**2)grass[1].add(t.values)
   }
   for(const group of all)group.flush()
  }

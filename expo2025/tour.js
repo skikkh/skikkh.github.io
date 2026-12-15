@@ -113,6 +113,9 @@ export function controls(world,canvas,ui){
   const nav=world.terrainMap
   function ground(x,z){
     if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z)||world.eastNtt.blocked(x,z)||world.reborn.blocked(x,z))return false
+    if(world.reborn.level(x,z)!==undefined)return true
+    if(world.sumitomoHall.blocked(x,z))return false
+    if(world.sumitomoHall.level(x,z)!==undefined)return true
     if(world.eastInner.blocked(x,z))return false
     if(world.eastInner.deck(x,z))return true
     if(world.infinity.level(x,z)!==undefined)return !world.infinity.blocked(x,z)
@@ -133,7 +136,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -189,7 +192,7 @@ export function controls(world,canvas,ui){
   const landing=document.getElementById('landing')
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
-    return aim.mode==='roof'?nav.height(x,z):(world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return aim.mode==='roof'?nav.height(x,z):(world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)

@@ -1,3 +1,5 @@
+import {outerWalk} from './outer-walk.js'
+import {gateApproach} from './gate-approach.js'
 // 立面は PLATEAU 0-9・44-3。軒天の断面、柱列と機器の列は会期中の
 // 移動計測点群を集計。正面向きが +z となる右手系。鋼材の厚み等は推定値。
 import * as T from './lib/three.module.min.js'
@@ -523,5 +525,6 @@ function build(parent,spec,light,letters){
 export async function portals(scene,light){
  const letters=await fetch('model/letters.json').then(r=>r.json())
  const list=specs.map(s=>build(scene,s,light,letters))
+ list.push(gateApproach(scene,light,true),outerWalk(scene,light))
  return {update(p){for(const g of list)g.update(p)},block(x,z){return list.some(g=>g.block(x,z))}}
 }

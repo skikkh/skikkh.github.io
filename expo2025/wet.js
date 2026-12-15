@@ -1,3 +1,4 @@
+import {approachWear} from './approach-paving.js'
 // 舗装のひび、低く水が集まる箇所、軒下の乾いた領域を別々に評価
 export const stains=`
 float fadeEdge(float a,float b,float x){return 1.-smoothstep(a,b,x);}
@@ -62,6 +63,7 @@ vec3 wetFinish(vec3 c,vec3 p,vec3 n,vec3 view,float openness,bool boards,float v
   vec2 apronDelta=p.x>0.?p.xz-vec2(556.63,-147.41):p.xz-vec2(-589.42,-286.1);
   vec2 along=p.x>0.?vec2(.77591,.63085):vec2(.83236,.55424);
   float apron=(1.-smoothstep(79.,105.,abs(dot(apronDelta,along))))*(1.-smoothstep(74.,124.,abs(dot(apronDelta,vec2(along.y,-along.x)))));
+  ${approachWear}
   road*=1.-apron;
   float close=1.-smoothstep(54.,384.,range);
   float ring=1.-smoothstep(12.8,17.6,abs(length(p.xz)-323.));

@@ -1,3 +1,4 @@
+import {sumitomoOpening} from './sumitomo.js'
 import {eastOpening} from './east-stage.js'
 import {inochiOpening} from './inochi.js'
 import {reflectiveInterface} from './micro.js'
@@ -15,6 +16,7 @@ export function island(scene,light,park){
   park.surface(scene,light,shape)
   inochiOpening(shape)
   eastOpening(shape)
+  sumitomoOpening(shape)
   const surface=new T.Mesh(new T.ShapeGeometry(shape),light.material(1))
   surface.rotateX(-Math.PI/2)
   scene.add(surface)

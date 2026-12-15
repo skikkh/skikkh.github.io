@@ -1,3 +1,4 @@
+import {redCrossFacade,removeRedCrossPrint} from './red-cross.js'
 // P32の正面。原点はPLATEAU内の看板左端の地表投影。開口幅、庇、取付フレームを別々に扱う。
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
@@ -133,9 +134,6 @@ function signs(parent,light,letters,box,rod){
  text('当日登録',r,1.234,-.868,1.836,.346,cream)
  text('Pavilion and Event',r,.827,-.868,1.571,.14,cream)
  text('On-Site Registration',r,.588,-.868,1.819,.139,cream)
- box(11.428,1.733,-.898,2.695,2.901,.038,paper)
- text('国際赤十字・赤新月運動館',11.428,2.393,-.877,2.46,.192,ann)
- text('International Red Cross and Red Crescent Movement Pavilion',11.428,2.137,-.877,2.443,.074,ann)
 }
 
 
@@ -193,7 +191,7 @@ function entrance(group,light,box,pipe){
      box(x,.965,-12.174,.298,.022,.143,ink)
    }
  }
- for(let i=0;i<5;i++){
+ for(let i=0;i<4;i++){
    const x=.9145+(i-1)*2.991
    for(let s of [-1,1]){
      const u=x+s*.16
@@ -206,14 +204,14 @@ function entrance(group,light,box,pipe){
    }
    light.rig.line(local(x-.231,3.129,-.36),local(x+.231,3.129,-.36),[1.233,1.012,.801],4.78,.412,.673)
  }
- for(let j=0;j<18;j++)box(4.87,3.438,-.796+j*.089,13.947,.031,.041,smoke)
+ for(let j=0;j<18;j++)box(3.90075,3.438,-.796+j*.089,12.0085,.031,.041,smoke)
  for(let j=0;j<3;j++){
    const x=.917+2.991*j
    light.rig.line(local(x-.145,3.861,.594),local(x+.145,3.861,.594),[.903,.741,.544],4.9,.548)
  }
  // 上段の薄い横桟と掲示の無い面への雨仕舞
- box(4.817,7.52,-.881,14.322,.403,.092,0x626c79)
- box(4.817,7.737,-.831,14.322,.035,.126,0x879099)
+ box(3.7805,7.52,-.881,12.249,.403,.092,0x626c79)
+ box(3.7805,7.737,-.831,12.249,.035,.126,0x879099)
  bright.add();interior.add();fill.add()
 }
 export async function registration(scene,light){
@@ -225,6 +223,7 @@ export async function registration(scene,light){
  const box=batch(group,mat),pipe=batch(group,mat,new T.CylinderGeometry(.5,.5,1,24))
  signs(group,light,letters,box,pipe)
  entrance(group,light,box,pipe)
+ redCrossFacade(group,light,local,letters)
  box.add();pipe.add()
  group.visible=false
  scene.add(group)
@@ -235,6 +234,7 @@ export async function registration(scene,light){
    // null²の鏡面パッチは同じファイルの三角形番号を参照するので、元の番号をずらさず除く。
    const ids=[13,14,30,31,76,81,82,87,103,...Array.from({length:14},(_,i)=>1843+i)]
    for(const i of ids)a[3*i+2]=a[3*i+1]=a[3*i]
+   removeRedCrossPrint(g)
    g.index.needsUpdate=true
  }
  return {group,split}

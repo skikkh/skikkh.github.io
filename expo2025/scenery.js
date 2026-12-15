@@ -1,3 +1,4 @@
+import {replacedPlate} from "./tactile.js"
 import {fitEscalatorRail} from './escalators.js'
 import {port} from './port.js'
 import * as T from './lib/three.module.min.js'
@@ -152,6 +153,7 @@ async function bases(scene,light){
   for(const [id,col] of cols.entries()){
     const digits=String(id+1).padStart(2,'0')
     for(const [x,z,t,d,side] of col){
+      if(replacedPlate(x,z))continue
       const cx=c(t)*side,cz=s(t)*side
       const a=Math.atan2(cx,cz)
       const at=(u,dep)=>[x+(d+dep)*cx+u*cz,z+(d+dep)*cz-u*cx]

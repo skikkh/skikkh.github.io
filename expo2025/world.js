@@ -1,3 +1,4 @@
+import {sumitomo} from './sumitomo.js'
 import {dutch} from './dutch.js'
 import {escalators} from './escalators.js'
 import {vending} from './vending.js'
@@ -27,6 +28,7 @@ import {performances} from "./performance.js"
 import {snack} from "./snack.js"
 import {cascade} from './cascade.js'
 import {plaza} from "./plaza.js"
+import {tactile} from './tactile.js'
 import {scenery} from "./scenery.js"
 import * as T from './lib/three.module.min.js'
 import {loadMeshes,freeMeshes,terrain,resolution} from './data.js'
@@ -66,6 +68,12 @@ export async function createWorld(canvas,progress,film=false){
   for(const m of low)classifyShell(m,false)
   withoutOldGates(low)
   const reborn=await osaka(scene,light,low,mobile)
+  const sumitomoHall=sumitomo(scene,light,low,mobile)
+  const e07=guide.find(o=>o.code==='E07')
+  if(e07){
+    const {p,t,fov}=sumitomoHall.views[2]
+    Object.assign(e07,{door:[p,t],fov,rise:0})
+  }
   const e02=guide.find(o=>o.code==='E02')
   if(e02)Object.assign(e02,{fov:56,rise:.214})
   const eastNtt=await ntt(renderer,scene,light,low,mobile)
@@ -80,7 +88,8 @@ export async function createWorld(canvas,progress,film=false){
   progress(84)
   const eastInner=await eastStage(scene,light,ring,mobile)
   const originalGround=terrainMap.park.ground
-  terrainMap.ground=terrainMap.park.ground=(x,z)=>eastInner.level(x,z)??originalGround(x,z)
+  terrainMap.ground=terrainMap.park.ground=(x,z)=>sumitomoHall.level(x,z)??eastInner.level(x,z)??originalGround(x,z)
+  const tactiles=tactile(scene,light,terrainMap.ground,mobile)
   island(scene,light,terrainMap.park)
   const parkMist=inochi(scene,light,mobile)
   const drinks=vending(scene,light,mobile)
@@ -96,7 +105,7 @@ export async function createWorld(canvas,progress,film=false){
   })
   const refund=await registration(scene,light)
   const craft=await joinery(scene,light)
-  const entries=await sills(scene,light,craft.letters,ring)
+  const entries=await sills(scene,light,craft.letters,ring,low,mobile)
   const pair=await monuments(scene,light,craft.letters)
   const korean=await seasons(scene,light,craft.letters,low,mobile)
   const spanish=await kuroshio(scene,light,low)
@@ -142,6 +151,7 @@ export async function createWorld(canvas,progress,film=false){
             for(const m of meshes)classifyShell(m,true)
             tm.split(g.key,meshes)
             usa.split(g.key,meshes)
+            if(g.key==='46')sumitomoHall.split(meshes)
             entries.split(g.key,meshes)
             if(g.key==='56')helvetia.split(meshes)
             shore.split(g.key,meshes)
@@ -165,15 +175,17 @@ export async function createWorld(canvas,progress,film=false){
   }
   function render(seconds){
     now=performance.now()*.001
+    sumitomoHall.update(camera.position)
     eastInner.update(camera.position)
     parkMist.update(camera.position,seconds)
     landscape.update(camera.position)
+    tactiles.update(camera.position)
     lifts.update(camera.position,seconds)
     drinks.update(camera.position)
     helvetia.update(camera.position)
     reborn.update(camera.position,seconds)
     shore.update(groups)
-    entries.update(groups,seconds)
+    entries.update(groups,seconds,camera.position)
     usa.update(camera,seconds)
     tm.update(camera,seconds)
     austria.update(camera.position,groups.some(g=>g.key==='52'&&g.hi))
@@ -220,5 +232,5 @@ export async function createWorld(canvas,progress,film=false){
     camera.updateProjectionMatrix()
   }
   progress(100)
-  return {infinity,reborn,eastNtt,eastInner,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {infinity,reborn,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

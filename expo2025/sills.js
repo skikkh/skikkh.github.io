@@ -1,3 +1,4 @@
+import {redCrossBay} from './red-cross.js'
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 import {channel,incandescent} from './fixtures.js'
@@ -14,6 +15,7 @@ import {flame,flameGround} from './flame.js'
 import {studio} from './studio.js'
 import {mountain,mountainGround} from './mountain.js'
 import {fronts} from './fronts.js'
+import {commonsFront} from './commons-front.js'
 const V=(...p)=>new T.Vector3(...p)
 const black=0x282b31,seam=0x191d23,steel=0x666c76,edge=0x797f87,chrome=0xbec0c3,handle=0xb4babb
 const half=Math.PI/2
@@ -290,7 +292,7 @@ function awning(S){
   for(const [i,x] of joints.entries()){
     if(tun(x))continue
     const before=joints[i-1],next=joints[i+1]
-    const separate=before==null||x-before>1.65
+    const separate=key!=='S17'&&(before==null||x-before>1.65)&&!redCrossBay(S,x,z,true)
     const reach=key==='S02'&&x>24?.481:key==='P04'&&x>36&&x<48?.364:key==='P13'?.171:0
     if(separate)bracket(S,x,reach)
     const f=key==='C20'||key==='P04'
@@ -306,6 +308,7 @@ function awning(S){
       beam(x,under-.151,z-.151,.457,warm?[1.297,.49,.286]:[1.58,1.503,1.414],5.054,.52,[0,-.848,-.39])
     }
     if(next==null||next-x<.61||tun((x+next)*.5))continue
+    if(redCrossBay(S,(x+next)*.5,z,true))continue
     const gap=next-x
     const length=outer-inner
     const mid=x+gap*.5
@@ -324,7 +327,8 @@ function awning(S){
     metal(x,under-.109,v,.122,.014,length,0x737984)
   }
 }
-export async function sills(scene,light,letters,ring){
+export async function sills(scene,light,letters,ring,low,mobile){
+  const attachCommons=await commonsFront(scene,light,low,mobile)
   const swap=switchShed(ring)
   const [data,flowers,orbs,detail]=await Promise.all(['sills','jasmine','orbs','detail'].map(k=>fetch('model/'+k+'.json').then(r=>r.json())))
   const store=new Map(),colliders=[]
@@ -333,13 +337,14 @@ export async function sills(scene,light,letters,ring){
     const s=kit(info,scene,light,letters)
     if(!store.has(info.group))store.set(info.group,[])
     store.get(info.group).push(s)
-    if(info.profile){
-      for(const row of info.doors)door(s,row)
-      awning(s)
-    }
     const block=(a,b,c,d,r=.198)=>{
       const [x,,z]=s.world(a,0,b),[u,,v]=s.world(c,0,d)
       colliders.push([x,z,u-x,v-z,r*r])
+    }
+    attachCommons(s,block)
+    if(info.profile){
+      for(const row of info.doors)if(!redCrossBay(s,row[0],row[2],false))door(s,row)
+      awning(s)
     }
     if(info.key==='P13'){
       festival(s,block)
@@ -360,7 +365,10 @@ export async function sills(scene,light,letters,ring){
     s.add()
   }
   function split(k,meshes){
-    for(const s of store.get(k)||[])s.attachAtlas?.(meshes)
+    for(const s of store.get(k)||[]){
+      s.attachAtlas?.(meshes)
+      s.cutCommons?.(meshes)
+    }
     for(const {cut} of store.get(k)||[])for(const [label,ids]of Object.entries(cut)){
       const m=meshes.find(o=>o.userData.label===label)
       if(!m)throw Error('建具の参照先がありません '+label)
@@ -372,10 +380,10 @@ export async function sills(scene,light,letters,ring){
       index.needsUpdate=true
     }
   }
-  function update(groups,t){
+  function update(groups,t,pos){
     for(const {key,hi} of groups){
       const list=store.get(key)
-      if(list)for(const part of list)part.g.visible=!!hi
+      if(list)for(const part of list)part.g.visible=part.commonsNear?.(pos)||!!hi
     }
     for(const fn of tick)fn(t)
   }
