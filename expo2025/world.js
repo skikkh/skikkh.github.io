@@ -6,11 +6,13 @@ import {classifyShell} from './globe-surfaces.js'
 import {monuments} from './monuments.js'
 import {steed} from './steed.js'
 import {kuroshio} from './kuroshio.js'
-import {seasons} from './seasons.js'
+import {seasons} from './korea.js'
+import {infiniteGarden} from './infinite.js'
 import {parvis} from './statues.js'
 import {france,gateSigns} from './france.js'
 import {registration} from './registration.js'
 import {staff} from './score.js'
+import {ntt} from './ntt.js'
 import {portals,withoutOldGates} from './gates.js'
 import {america} from './america.js'
 import {swiss} from './swiss.js'
@@ -29,6 +31,7 @@ import * as T from './lib/three.module.min.js'
 import {loadMeshes,freeMeshes,terrain,resolution} from './data.js'
 import {sunlight} from './light.js'
 import {finish} from './post.js'
+import {eastStage} from './east-stage.js'
 import {island,water} from './bay.js'
 
 export async function createWorld(canvas,progress,film=false){
@@ -61,6 +64,9 @@ export async function createWorld(canvas,progress,film=false){
   }))
   for(const m of low)classifyShell(m,false)
   withoutOldGates(low)
+  const eastNtt=await ntt(renderer,scene,light,low,mobile)
+  const e03=guide.find(o=>o.code==='E03')
+  if(e03)e03.rise=.134
   const tm=await steed(renderer,scene,light,low,mobile)
   const nederland=await dutch(scene,light,low,ring)
   scene.add(...low,...ring)
@@ -68,10 +74,14 @@ export async function createWorld(canvas,progress,film=false){
   const austria=await staff(scene,light,ring,gateSigns)
   const gateways=await portals(scene,light)
   progress(84)
+  const eastInner=await eastStage(scene,light,ring,mobile)
+  const originalGround=terrainMap.park.ground
+  terrainMap.ground=terrainMap.park.ground=(x,z)=>eastInner.level(x,z)??originalGround(x,z)
   island(scene,light,terrainMap.park)
   const parkMist=inochi(scene,light,mobile)
   const drinks=vending(scene,light,mobile)
   const post=finish(renderer,camera,light,mobile,film)
+  const infinity=infiniteGarden(renderer,scene,light,mobile,film)
   const landscape=await scenery(scene,light,terrainMap,mobile)
   const usa=await america(renderer,scene,light,low,ring,mobile)
   const helvetia=await swiss(scene,light,low)
@@ -84,7 +94,7 @@ export async function createWorld(canvas,progress,film=false){
   const craft=await joinery(scene,light)
   const entries=await sills(scene,light,craft.letters,ring)
   const pair=await monuments(scene,light,craft.letters)
-  const korean=await seasons(scene,light,craft.letters)
+  const korean=await seasons(scene,light,craft.letters,low,mobile)
   const spanish=await kuroshio(scene,light,low)
   const shore=await terrace(scene,light,craft.letters)
   const stair=await france(renderer,scene,light,mobile,film)
@@ -124,6 +134,7 @@ export async function createWorld(canvas,progress,film=false){
           try{
             if(g.key==='31')spanish.split(meshes)
             if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
+            if(g.key==='0')eastNtt.split(meshes)
             for(const m of meshes)classifyShell(m,true)
             tm.split(g.key,meshes)
             usa.split(g.key,meshes)
@@ -150,6 +161,7 @@ export async function createWorld(canvas,progress,film=false){
   }
   function render(seconds){
     now=performance.now()*.001
+    eastInner.update(camera.position)
     parkMist.update(camera.position,seconds)
     landscape.update(camera.position)
     lifts.update(camera.position,seconds)
@@ -173,7 +185,7 @@ export async function createWorld(canvas,progress,film=false){
     meshFence.visible=false
     pair.update(camera.position)
     spanish.update(camera.position)
-    korean.update(seconds,groups.some(g=>g.key==='4'&&g.hi))
+    korean.update(seconds,groups.some(g=>g.key==='4'&&g.hi),camera)
     light.update(camera.position,seconds)
     meshFence.visible=true
     fittings.group.visible=true
@@ -184,7 +196,9 @@ export async function createWorld(canvas,progress,film=false){
     arch.illuminate(seconds,jets.material.uniforms.score.value)
     dust.visible=!!(light.uniforms.dream.value&&light.uniforms.night.value)
     stair.update(camera,groups.some(g=>g.key==='47'&&g.hi))
+    eastNtt.update(camera,seconds,groups.some(g=>g.key==='0'&&g.hi))
     pavilion.update(camera,seconds,groups.some(g=>g.key==='60'&&g.hi))
+    infinity.update(camera,seconds)
     draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
     post.composite()
   }
@@ -201,5 +215,5 @@ export async function createWorld(canvas,progress,film=false){
     camera.updateProjectionMatrix()
   }
   progress(100)
-  return {usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {infinity,eastNtt,eastInner,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

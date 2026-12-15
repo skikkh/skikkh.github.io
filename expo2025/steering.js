@@ -178,6 +178,7 @@ export async function steering(stage,light,pixelHeight,mobile){
     last=t
     let drops=0,rays=0
     for(let j=0;j<lanes.length;j++){
+      if(j>=4&&j<8&&t>=1125.&&t<1138.)continue
       const lane=lanes[j],s=lane[find(lane,t,first)]
       if(!s||t>s.end)continue
       const {times,stride,values,start}=s

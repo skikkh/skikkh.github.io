@@ -1,11 +1,12 @@
 import * as T from './lib/three.module.min.js'
 import {optics,spectrum} from './rainbow.js'
+import {moonCode,moonUniforms} from './uplift.js'
 import {wrap} from './light.js'
 import {floorPlan,waterY,sideScreens,angle} from './basin-layout.js'
 
 // 扇とカーテンの光は粒子が空間内の照射域を横切るときにだけ受ける。
 // 区域ごとの照度と、噴流の運動・散乱粒子の密度は独立している。
-const photometry=spectrum+`
+const photometry=spectrum+moonCode+`
 uniform sampler2D beamStart,beamEnd;
 uniform float fraction,time;
 uniform vec4 grid;
@@ -21,6 +22,17 @@ vec3 received(vec2 xy){
   vec3 b=texture2D(beamEnd,loc).rgb;
   vec3 field=mix(a,b,fraction);
   float feather=smoothstep(.0,.061,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
+  if(curtain>.5&&time>1128.91&&time<1145.8){
+    float visible=smoothstep(1128.91,1129.65,time)*(1.-smoothstep(1145.02,1145.8,time));
+    return mix(field*feather,lunarRadiance(xy,field),visible);
+  }
+  if(extent.y>31.&&time>=1124.8&&time<=1146.94){
+    float side=abs(xy.x)-xy.y*.32;
+    float pulse=smoothstep(1124.8,1125.21,time)*(1.-smoothstep(1146.04,1146.94,time));
+    field*=1.-pulse*(1.-smoothstep(8.,10.,side));
+  }
+  if(extent.y>22.&&extent.y<24.&&time>=1132.03&&time<=1146.94)
+    field*=1.-smoothstep(1132.03,1132.72,time)*(1.-smoothstep(1146.04,1146.94,time));
   return field*feather;
 }
 float hash(vec2 p){
@@ -63,16 +75,18 @@ void main(){
   float dither=hash(floor(gl_FragCoord.xy)+floor(p.yx*5.));
   float depth=.26+.61*flow+.38*breakup+.345*spray+.14*dither;
   float closing=curtain*step(1344.,time);
+  float moon=curtain*moonLight;
   float column=noise(vec2(p.x*18.,a*1.75-time*1.83));
   float fall=noise(vec2(p.x*4.8+flow*.25,4.2*(a-time)));
   float concentration=.23+.54*fall+.68*column;
   float thread=noise(vec2(p.x*8.+.09*flow,time*2.8-a*3.1));
   concentration*=.73+.63*thread;
-  vec2 through=p+vec2(breakup-.5,flow-.5)*mix(.36+.63*h,.052+.167*(1.-h),closing);
+  vec2 through=p+vec2(breakup-.5,flow-.5)*mix(.36+.63*h,.052+.167*(1.-h),max(closing,moon));
   through+=closing*vec2(.044*(column-.5),.092*(fall-.5));
   vec3 irradiance=received(through);
   vec3 light=irradiance*(1.-exp(-1.2*depth))*body;
   light*=mix(1.,concentration*1.29,closing);
+  if(moon>.0)light*=.747+.18*fall+.23*column;
   if(closing>.5){
     // 梁の下から落ちる水の筋の背後に、対岸の光の一部を残す。
     float glow=dot(received(through+vec2(.115,.081))+received(through-vec2(.115,.081)),vec3(.153,.25,.097));
@@ -80,7 +94,7 @@ void main(){
     light+=lettering*vec3(.047,.075,.114)*fine*(.47+.53*breakup)*smoothstep(.0,.61,p.y);
     light+=vec3(.145,.175,.224)*glow;
   }
-  float opacity=closing*(1.-exp(-1.46*concentration*depth*lettering))*smoothstep(0.,.82,p.y);
+  float opacity=max(closing,moonLight*curtain*1.15)*(1.-exp(-1.46*concentration*depth*max(lettering,moonLight)))*smoothstep(0.,.82,p.y);
   gl_FragColor=vec4(light*(1.36+.24*dither),opacity);
 }`
 const dropVertex=photometry+`
@@ -119,7 +133,7 @@ function drops(n){
   return g
 }
 export function waterScreen(group,light,pixelHeight,mobile){
-  const opt=optics()
+  const opt={...optics(),...moonUniforms()}
   const a=wrap(null),b=wrap(null),u=wrap(0)
   const common={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
   const grains=drops(mobile?6200:16400)

@@ -1,4 +1,6 @@
+import {gardenTree,gardenPaving} from './infinite.js'
 import {liftRegistration} from './escalators.js'
+import {eastPlayTree} from './east-stage.js'
 import {inochiTree} from './inochi.js'
 import {vendingTreeConflict} from './vending.js'
 import * as T from './lib/three.module.min.js'
@@ -521,7 +523,7 @@ export function canopy(scene,light,park,trees,mobile){
    const dry=(row.length>15?.22+.26*Math.max(0,Math.min(1,(row[15]-47)/117)):.41)+.33*rand()
    const values=[x,park.ground(x,z),z,h,a,b,d,radius,...radii,warm,dry,0,rand()*tau]
    const g=Math.floor(6*rand())
-   if(!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z))data.push({x,z,g,values})
+   if(!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z))data.push({x,z,g,values})
  }
  // 下草の占有帯は点群の植え込み境界から得る。一本ごとの形は近似。
  const sprouts=[]
@@ -533,7 +535,8 @@ export function canopy(scene,light,park,trees,mobile){
    const h=(.216+.291*rand()+clump*.429)*(.21+.913*q)*(.47+.531*rand())
    const w=.278+.34*rand()
    const type=rand()
-   sprouts.push({x,z,values:[x,park.ground(x,z),z,h,w,w,0,0,0,0,0,0,0,0,0,0,.34+.35*clump,type,.65,rand()*tau]})
+   const sprout={x,z,values:[x,park.ground(x,z),z,h,w,w,0,0,0,0,0,0,0,0,0,0,.34+.35*clump,type,.65,rand()*tau]}
+   if(!gardenPaving(x,z))sprouts.push(sprout)
  }
  let X=Infinity,Z=Infinity,Y=Infinity
  const all=[...groups.flat(),...grass]

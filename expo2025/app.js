@@ -205,10 +205,10 @@ function frame(t){
   if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
   last=t;mainClock+=seconds
-  nav.tick(Math.min(.095,Math.max(.001,seconds)))
+  const elapsed=show.active?show.step(seconds):mainClock
+  nav.tick(Math.min(.095,Math.max(.001,seconds)),show.active?elapsed:0)
   clock.step(seconds)
   if(!show.active)cams.update(seconds)
-  const elapsed=show.active?show.step(seconds):mainClock
   field.update(mainClock)
   world.render(elapsed)
   chart.update(mainClock)

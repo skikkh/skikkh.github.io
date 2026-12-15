@@ -21,7 +21,10 @@ export const spots=[
   ['水辺のたこ焼き','ウォータープラザの水際','food',[-56.868,1.035,182.866],[-57,.88,183.22],33,[-57,1.3,183]],
   ['夕暮れの大阪湾','大屋根リング海上部','air',[-84,38,375],[-225,14,269],44,[-241,18,214]],
   ['いのちパーク','霧の彫刻','walk',[-33.74,1.36,84.6],[-27.8,.75,66],65,[-28.54,7,68.55]],
-  ['森東の自動販売機','静けさの森・東側','walk',[87.9791,1.66,-108.0094],[85.7129,1.43,-105.4747],71.99,[87.71,2,-104.91]]
+  ['森東の自動販売機','静けさの森・東側','walk',[87.9791,1.66,-108.0094],[85.7129,1.43,-105.4747],71.99,[87.71,2,-104.91]],
+  ['Infinite Garden','静けさの森・レアンドロ・エルリッヒ','walk',[38.751,1.685,-50.0904],[36.691,1.44,-54.448],71,[36.98,3,-54.4]],
+  ['ポップアップステージ 東内','アメリカ館前','walk',[278,1.8,-56.18],[271,1.70,-61.58],62,[271.011,7.3,-61.287]],
+  ['光のひろば','遊び場','walk',[280.13,1.67,-32.05],[270,1.35,-24],69,[270,4,-24]]
 ].map(([name,zone,mode,p,t,fov,mark],index)=>({name,zone,mode,p,t,fov,mark,index,dusk:index===11}))
 export function catalogue(db,guide){
   const direct=new Map([['P12',4],['S20',5],['S13',6]])
@@ -109,7 +112,10 @@ export function controls(world,canvas,ui){
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
   function ground(x,z){
-    if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z))return false
+    if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z)||world.eastNtt.blocked(x,z))return false
+    if(world.eastInner.blocked(x,z))return false
+    if(world.eastInner.deck(x,z))return true
+    if(world.infinity.level(x,z)!==undefined)return !world.infinity.blocked(x,z)
     if(world.usa.level(x,z)!==undefined)return !world.usa.blocked(x,z)
     if(world.parkMist.level(x,z)!==undefined)return !world.parkMist.blocked(x,z)
     if(world.entries.rampLevel(x,z)!==undefined)return !world.entries.blocked(x,z)
@@ -127,7 +133,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -183,7 +189,7 @@ export function controls(world,canvas,ui){
   const landing=document.getElementById('landing')
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
-    return aim.mode==='roof'?nav.height(x,z):(world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return aim.mode==='roof'?nav.height(x,z):(world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
@@ -434,7 +440,7 @@ export function controls(world,canvas,ui){
   })
   addEventListener('keyup',e=>keys.delete(e.code))
   addEventListener('blur',stop)
-  function tick(dt){
+  function tick(dt,showTime=0){
     if(aim.mode==='camera'){
       world.post.focus.set(0,0)
       world.post.lens.value=0
@@ -462,8 +468,13 @@ export function controls(world,canvas,ui){
     // 建築写真のような上方シフト。歩き出しと視線操作では画面中央の方向を保って通常の投影に戻す。
     if(moved||assist||!walking())tiltShift*=Math.exp(-5.82*dt)
     if(tiltShift<.0001)tiltShift=0
-    const [p,t]=camera(tiltShift?{...view,pitch:view.pitch-Math.atan(tiltShift)}:view)
-    let f=view.fov,ratio=innerWidth/innerHeight
+    // 水上ショーの正面だけ、上梁の白い水柱が上がる間、最高点が枠内に入るようにする。
+    // 見上げ量を毎回時刻から決め、カメラを動かした分もそのまま残す。
+    const follow=view.mode==='show'&&point.p===watch.night[0][0]?
+      T.MathUtils.smoothstep(showTime,1123.6,1129.13)*(1-T.MathUtils.smoothstep(showTime,1134.23,1139.64)):0
+    const [p,t]=camera(tiltShift||follow?{...view,pitch:view.pitch-Math.atan(tiltShift)+.1403*follow}:view)
+    const lens=view.fov+6.763*follow
+    let f=lens,ratio=innerWidth/innerHeight
     if(ratio<1.42){
       const scale=view.mode==='show'?1.11:view.mode==='food'?.96:1.28
       f=clamp(T.MathUtils.radToDeg(2*Math.atan(Math.tan(rad(f*.5))*Math.max(1,(scale/ratio)**.58))),16,96)
@@ -480,7 +491,7 @@ export function controls(world,canvas,ui){
       // 立ち位置と目線を保ち、再生バーや記録映像に重ならない範囲に投影する。
       // 撮影用の全画面では、本来の画角へ戻す。
       const {x,y,w,h}=screenBounds()
-      const base=Math.tan(rad(view.fov*.5))
+      const base=Math.tan(rad(lens*.5))
       const width=view.fit?view.fit.side*base/Math.tan(rad(view.fit.base*.5)):base*1.16
       const span=Math.max(base*innerHeight/h,width*innerHeight/w)
       f=Math.min(view.fit?.maxFov||116,Math.max(f,T.MathUtils.radToDeg(2*Math.atan(span))))

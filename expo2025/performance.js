@@ -5,6 +5,7 @@ import {waterScreen} from './mist.js'
 import {flames} from './blaze.js'
 import {lagoon} from './lagoon.js'
 import {rainbow} from './rainbow.js'
+import {upper} from './uplift.js'
 import {waterScore} from './water-score.js'
 import {dayScore} from './noon.js'
 import {steering} from './steering.js'
@@ -26,13 +27,15 @@ export function performances(scene,light,jets,mobile,film){
   const basin=new T.Group()
   stage.add(basin)
   const surface=waterScreen(basin,light,u.pixelHeight,mobile)
-  let ignition,motion,motionLoad,finale,finaleLoad
+  let ignition,motion,motionLoad,finale,finaleLoad,rise,riseLoad
   const pending={}
   function load(id){
     if(id==='night'){
       motionLoad??=steering(basin,light,u.pixelHeight,mobile).catch(error=>{motionLoad=null;throw error})
       finaleLoad??=rainbow(basin,surface.opt,light.uniforms.time,mobile).catch(error=>{finaleLoad=null;throw error})
-      return Promise.all([waterScore(),motionLoad,finaleLoad]).then(([score,parts,end])=>{
+      riseLoad??=upper(basin,surface.opt,light.uniforms.time,u.pixelHeight,mobile).catch(error=>{riseLoad=null;throw error})
+      return Promise.all([waterScore(),motionLoad,finaleLoad,riseLoad]).then(([score,parts,end,plume])=>{
+        rise=plume
         finale=end
         motion=parts
         return score
@@ -94,6 +97,7 @@ export function performances(scene,light,jets,mobile,film){
     if(name==='night'){
       motion.update(t)
       finale.update(t)
+      rise.update(t)
       cache.night.update(t,light.uniforms,surface,ignition)
     }
   }
