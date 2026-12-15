@@ -1,5 +1,6 @@
 import {nozzles} from './basin-layout.js'
 import {Vector3} from './lib/three.module.min.js'
+import {liftStops} from './escalators.js'
 import {spots,catalogue} from './tour.js'
 import {icon} from './icons.js'
 const $=q=>document.querySelector(q)
@@ -74,7 +75,7 @@ function cartography(w){
   return tile
 }
 export function atlas(w,nav,go,ui){
-  const image=cartography(w),all=catalogue(w.db,w.guide)
+  const image=cartography(w),all=catalogue(w.db,w.guide).concat(liftStops)
   const countries=all.flatMap(s=>(s.members||[]).map(m=>{
     const shared=s.members.length>1
     const name=shared?m.name.replace(/館$/,'')+(s.code==='P29'?'':'館'):s.name

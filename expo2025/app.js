@@ -210,12 +210,12 @@ function frame(t){
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
   last=t;mainClock+=seconds
   const elapsed=show.active?show.step(seconds):mainClock
-  if(!gallery.active)nav.tick(Math.min(.095,Math.max(.001,seconds)),show.active?elapsed:0)
+  if(!gallery.active)nav.tick(Math.min(.095,Math.max(.001,seconds)),show.active?elapsed:0,mainClock)
   else gallery.frame(seconds,mainClock)
   clock.step(seconds)
   if(!show.active&&!gallery.active)cams.update(seconds)
   field.update(mainClock)
-  world.render(elapsed)
+  world.render(elapsed,mainClock)
   chart.update(mainClock)
   room.update()
   if(!frameStart)frameStart=t
@@ -249,7 +249,7 @@ async function start(){
     await clock.init(params)
     if(params.has('inside')&&!params.has('venue')&&params.get('inside')==='P12')go(spots[4])
     if(params.has('spot')&&spots[+params.get('spot')-1])go(spots[+params.get('spot')-1])
-    if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()))
+    if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()||s.code===params.get('venue')))
     if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
     if((params.has('hour')||params.has('sun'))&&(params.has('spot')||params.has('venue')))await clock.init(params)
     if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)

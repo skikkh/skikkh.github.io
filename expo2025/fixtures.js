@@ -1,6 +1,7 @@
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
 import {batch} from './scenery.js'
+import {overLiftLanding} from './escalators.js'
 const tau=2*Math.PI
 const V=(...args)=>new T.Vector3(...args)
 const cylinder=(n=10)=>new T.CylinderGeometry(.5,.5,1,n)
@@ -161,6 +162,7 @@ export async function illumination(scene,light,mobile,ground){
   for(const key of ['inner','outer']){
     const sign=key==='inner'?1:-1
     for(const [x,y,z] of data[key]){
+      if(key==='inner'&&overLiftLanding(x,z))continue
       const u=Math.atan2(z,x),dx=Math.cos(u)*sign,dz=Math.sin(u)*sign
       const {mount,lamp,disc}=bay(x,z)
       const a=V(x+.109*dx,y-.028,z+.109*dz)
@@ -177,6 +179,7 @@ export async function illumination(scene,light,mobile,ground){
   for(const key of ['lipIn','lipOut']){
     const sign=key==='lipIn'?-1:1
     for(const [x,y,z] of data[key]){
+      if(key==='lipIn'&&overLiftLanding(x,z))continue
       const dx=x/Math.hypot(x,z)*sign,dz=z/Math.hypot(x,z)*sign
       const {lamp,mount}=bay(x,z)
       mount(x,y,z,.28,.142,.22,bronze,-Math.atan2(z,x))

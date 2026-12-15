@@ -999,3 +999,13 @@ body[data-mode=camera] #morePanel #viewTools{display:none}
 .handheld #galleryStop{font-size:14px;height:38px}
 .handheld .galleryHead{font-size:13px;margin-bottom:1px}
 @media (max-height:450px){#galleryPanel{width:60vw}.galleryHead{display:none}}
+
+#liftAction{position:absolute;bottom:calc(var(--bottom) + 78px);left:50%;transform:translateX(-50%);z-index:3;gap:9px;height:44px;background:#fff;color:#142c39;padding:0 18px;font-weight:650;font-size:14px;border-radius:30px;white-space:nowrap}
+#liftAction svg{width:16px}
+#liftAction.descending svg{transform:rotate(180deg)}
+#liftAction.skip svg{transform:rotate(90deg)}
+#liftAction small{font-variant-numeric:tabular-nums;opacity:.71}
+#liftAction small:empty,.riding #walk,.riding .pager{display:none}
+#viewer:has(#liftAction:not([hidden])) :is(#hint,#enterFrance){visibility:hidden}
+.handheld #liftAction{bottom:calc(var(--bottom) + 72px);height:38px;padding:0 13px;font-size:12px}
+.handheld.riding #liftAction{bottom:calc(var(--bottom) + 62px)}

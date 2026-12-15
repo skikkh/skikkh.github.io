@@ -175,14 +175,14 @@ export async function createWorld(canvas,progress,film=false){
     post.resize(width,height);jets.material.uniforms.pixelHeight.value=height
     camera.aspect=width/height;camera.updateProjectionMatrix()
   }
-  function render(seconds){
+  function render(seconds,travelClock=seconds){
     now=performance.now()*.001
     sumitomoHall.update(camera.position)
     eastInner.update(camera.position)
     parkMist.update(camera.position,seconds)
     landscape.update(camera.position)
     tactiles.update(camera.position)
-    lifts.update(camera.position,seconds)
+    lifts.update(camera.position,travelClock)
     drinks.update(camera.position)
     helvetia.update(camera.position)
     reborn.update(camera.position,seconds)

@@ -28,6 +28,14 @@ export function liftRegistration(x,z){
   return liftFootprints.some(([a,b])=>Math.abs(x-a)<.022&&Math.abs(z-b)<.022)
 }
 
+// 内周手すりに取り付ける灯具は、乗降口にあたる柵の開口内には置かない。
+export function overLiftLanding(x,z){
+  return sites.some(b=>{
+    const dx=x-b.x,dz=z-b.z,u=dx*b.c+dz*b.s
+    return u>=b.end-.1&&u<=b.end+2.5&&Math.abs(dz*b.c-dx*b.s)<b.guard+.1
+  })
+}
+
 // scenery.js の半径 307.88 m の柵だけに使う。p/q はその区間専用の Vector3。
 export function fitEscalatorRail(p,q){
   for(const b of sites){
@@ -84,6 +92,104 @@ function track(b){
   return {point,top,low,lengths,profile:lengths.map(point)}
 }
 
+// 対象は5か所・9列。上から見て近い乗降板だけを歩行可能にする。
+// 斜路に地上歩行の平面を延長せず、降りた後は元の地面・屋上の判定に戻す。
+const directions=['南東','西南西','東北東','北','北西']
+const toWorld=(b,u,v,y)=>[b.x+u*b.c-v*b.s,y,b.z+u*b.s+v*b.c]
+const rides=sites.flatMap((b,id)=>{
+  const rail=track(b)
+  return (b.lane?[1,-1]:[1]).map(dir=>{
+    const up=dir>0,lane=b.lane*dir,from=up?-2.74:b.end+2.78
+    const h=up?0:b.h,mode=up?'walk':'roof'
+    const p=toWorld(b,from,lane,h+1.67),t=toWorld(b,from+dir*8,lane,h+(up?2.37:-1.39))
+    const code='lift-'+(id+1)+(up?'-up':'-down')
+    const stop={code,mode,p,t,mark:p,fov:63,index:-1,zone:'大屋根リング '+directions[id],
+      name:directions[id]+'エスカレーター'+(up?' 上り':' 下り'),alias:'えすかれーたー エスカレータ '+(up?'登る 昇る 屋上へ スカイウォーク':'降りる 下る 地上へ')}
+    return {b,rail,dir,lane,mode,stop,id}
+  })
+})
+export const liftStops=rides.map(r=>r.stop)
+
+function site(x,z,roof){
+  for(const b of sites){
+    const dx=x-b.x,dz=z-b.z
+    if(dx*dx+dz*dz>1400)continue
+    const u=dx*b.c+dz*b.s
+    if(roof?(u<b.exit-.09||u>b.end+2.48):(u<b.start-.29||u>b.comb+.09))continue
+    const v=dz*b.c-dx*b.s
+    if(Math.abs(v)>b.guard)continue
+    if(roof?u<b.exit+1.19:u>b.comb-1.19){
+      if(Math.abs(Math.abs(v)-b.lane)>.354)continue
+    }else if(Math.abs(v)>b.guard-.23)continue
+    return b
+  }
+}
+export function boardingHeight(x,z,roof){
+  const b=site(x,z,roof)
+  if(b)return roof?b.h+.013:.013
+}
+
+export function onLanding(pos){
+  const roof=pos.mode==='roof'
+  if(!roof&&pos.mode!=='walk')return
+  const {x,z}=pos.base
+  for(const ride of rides){
+    if(pos.mode!==ride.mode)continue
+    const {b,lane,dir}=ride,dx=x-b.x,dz=z-b.z
+    if(dx*dx+dz*dz>1400)continue
+    const u=dx*b.c+dz*b.s,v=dz*b.c-dx*b.s
+    const left=dir*((roof?b.exit:b.comb)-u)
+    if(left<-.08||left>7.9||Math.abs(v-lane)>(left<1.52?.38:2.74))continue
+    if(left<3.6&&Math.abs(v)>b.guard-.16)continue
+    if(Math.abs(Math.atan2(Math.sin(pos.yaw-b.a-dir*PI/2),Math.cos(pos.yaw-b.a-dir*PI/2)))>1.45)continue
+    return ride
+  }
+}
+
+const frac=(x,lo,hi)=>Math.min(1,Math.max(0,(x-lo)/(hi-lo)))
+const ease=k=>k*k*(3-2*k)
+export function journey(ride,eye,time){
+  const {b,dir,lane,rail,id,stop}=ride
+  const up=dir===1,H=1.67
+  const entry=up?rail.low:rail.top-pitch,exit=up?rail.top-pitch:rail.low
+  const u0=(eye.x-b.x)*b.c+(eye.z-b.z)*b.s,v0=(eye.z-b.z)*b.c-(eye.x-b.x)*b.s
+  const uEnter=(up?b.comb:b.exit)+dir*pitch*.5
+  const uLeave=(up?b.exit:b.comb)-dir*pitch*.5
+  const end=up?b.end+2.81:-2.12
+  const walk=Math.max(.68,Math.hypot(u0-uEnter,v0-lane)/1.34)
+  // 同じ時刻に描画される踏段を1つ特定。櫛歯の下から現れるタイミングに乗せる。
+  const phase=T.MathUtils.euclideanModulo(dir*(entry-rail.low)-speed*(time+walk),pitch)
+  const begin=time+walk+phase/speed
+  const finish=begin+Math.abs(exit-entry)/speed
+  const duration=Math.abs(end-uLeave)/1.27
+  const done=finish+duration
+  const slope=up?.28:-.515
+  const yaw=b.a+dir*PI/2
+  const h=up?b.h:0
+  const landing={mode:up?'roof':'walk',zone:stop.zone,name:up?'スカイウォーク':'リンググラウンドウォーク',index:-1,
+    p:toWorld(b,end,lane,h+H),t:toWorld(b,end+dir*5,lane,h+H),fov:62,mark:toWorld(b,end,lane,h)}
+  function point(now){
+    let u,y,v=lane
+    if(now<begin){
+      const k=frac(now,time,begin)
+      u=T.MathUtils.lerp(u0,uEnter,k*k*(2-k))
+      v=T.MathUtils.lerp(v0,lane,ease(Math.min(1,k*1.82)))
+      y=T.MathUtils.lerp(eye.y-H,(up?0:b.h)+.006,k)
+    }else if(now<=finish){
+      const d=entry+dir*(now-begin)*speed
+      const a=rail.point(d),c=rail.point(d+pitch)
+      u=(a[0]+c[0])*.5
+      y=a[1]+.006
+    }else{
+      const k=frac(now,finish,done)
+      u=T.MathUtils.lerp(uLeave,end,.37*k+.63*k*k*(2-k))
+      y=h+.006*(1-k)
+    }
+    const tilt=slope*ease(frac(now,begin-1,begin+3))*(1-ease(frac(now,finish-4,finish+1)))
+    return {p:toWorld(b,u,v,y+H),tilt}
+  }
+  return {begin,finish,done,yaw,point,landing,id}
+}
 const aluminum=0xc0c5c9,bright=0xd3d7d8,edge=0x788188,graphite=0x45494f,black=0x202328
 // 頂点の U.x は仕上げ、U.y はベルトの弧長または踏面の幅座標。
 function finish(light,glass){
