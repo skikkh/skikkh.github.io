@@ -12,6 +12,7 @@ import {seedbed} from './seedbed.js'
 
 export async function garden(scene,light,nav,mobile){
   const allTrees=await fetch('model/grove.json').then(r=>r.json())
+  nav.park.shore.adjust(allTrees)
   const trees=allTrees.filter(([x,z])=>(x!==441.12||z!==-43.43)&&!outerPost(x,z))
   // 乱数と元の樹木の対応を保ち、実測で確認した幹だけ末尾に加える。
   for(const row of extraTrees){

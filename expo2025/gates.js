@@ -1,3 +1,4 @@
+import {yumeshima} from './yumeshima.js'
 import {outerWalk} from './outer-walk.js'
 import {gateApproach} from './gate-approach.js'
 // 立面は PLATEAU 0-9・44-3。軒天の断面、柱列と機器の列は会期中の
@@ -19,7 +20,7 @@ export function withoutOldGates(meshes){
    const g=mesh.geometry,attr=g.attributes.venue.array,I=g.index.array,keep=[]
    for(let i=0;i<I.length;i+=3){
      const k=attr[I[i]]
-     if(k!==117&&k!==131)keep.push(I[i],I[i+1],I[i+2])
+     if(k!==116&&k!==117&&k!==131)keep.push(I[i],I[i+1],I[i+2])
    }
    if(keep.length<I.length)g.setIndex(keep)
  }
@@ -525,6 +526,6 @@ function build(parent,spec,light,letters){
 export async function portals(scene,light){
  const letters=await fetch('model/letters.json').then(r=>r.json())
  const list=specs.map(s=>build(scene,s,light,letters))
- list.push(gateApproach(scene,light,true),outerWalk(scene,light))
+ list.push(gateApproach(scene,light,true),outerWalk(scene,light),yumeshima(scene,light))
  return {update(p,seconds){for(const g of list)g.update(p,seconds)},block(x,z){return list.some(g=>g.block(x,z))}}
 }

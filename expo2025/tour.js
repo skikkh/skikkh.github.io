@@ -1,3 +1,4 @@
+import {stationLevel} from './yumeshima.js'
 import {monumentAt} from './monuments.js'
 import {plinthBlock} from './statues.js'
 import {counterAccess} from './registration.js'
@@ -41,6 +42,12 @@ export function catalogue(db,guide){
       const p=at?[127.63,1.67,119.53]:[83.8,1.67,112.18]
       const t=at?[150.25,8.6,115.64]:[81.14,3.56,120.28]
       return {...info,p,t,street:[p,t],mark:[t[0],at?17:7.6,t[2]],mode:'walk',index:-1,fov:at?49:59}
+    }
+    if(code==='B0-7'||code==='C11'){
+      const station=code==='B0-7'
+      const p=station?[531.38554,1.67,-261.08370]:[14.13471,1.67,-306.33955]
+      const t=station?[540.83794,3.83,-272.60161]:[13.79743,4.021,-296.75586]
+      return {...info,p,t,street:[p,t],mark:[t[0],6,t[2]],mode:'walk',index:-1,fov:station?51:64}
     }
     if(code==='B0-9'||code==='B44-3'){
       const east=code==='B0-9'
@@ -128,7 +135,7 @@ export function controls(world,canvas,ui){
     if(world.spanish.boundary(x,z))return false
     const counter=counterAccess(x,z)
     if(counter!==null)return counter
-    if(!Number.isFinite(x+z)||plinthBlock(x,z)||monumentAt(x,z)||nav.blocked(x,z)||serviceBlock(x,z)||boothBlock(x,z)||world.entries.blocked(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
+    if(!Number.isFinite(x+z)||plinthBlock(x,z)||monumentAt(x,z)||(nav.blocked(x,z)&&stationLevel(x,z)===undefined)||serviceBlock(x,z)||boothBlock(x,z)||world.entries.blocked(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
     if(z>187+.292*x&&x> -196&&x<80)return false
     if(Math.hypot(x+57,z-183.22)<1)return false
     for(const a of [-.55,0,.55])for(const b of [-.55,0,.55]){
@@ -138,7 +145,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -253,7 +260,7 @@ export function controls(world,canvas,ui){
   function floorAt(x,z){
     const platform=boardingHeight(x,z,aim.mode==='roof')
     if(platform!==undefined)return platform
-    return aim.mode==='roof'?nav.height(x,z):(world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return aim.mode==='roof'?nav.height(x,z):(stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)

@@ -1,9 +1,10 @@
+import {shores,finishShore} from './shore.js'
 import {heights} from './patches.js'
 import * as T from './lib/three.module.min.js'
 
 // 10cmの地表区分と40cmの高さを共用し、足元、木の根元、空撮用の地形を一致させる。
 export async function relief(unpack){
- const [plan,raw,patches]=await Promise.all([fetch('model/woods.json').then(r=>r.json()),unpack('woods'),heights(unpack)])
+ const [plan,raw,patches,shoreRaw]=await Promise.all([fetch('model/woods.json').then(r=>r.json()),unpack('woods'),heights(unpack),unpack('shore')])
  const {origin:[x0,z0],span:[w,d],shape:[ny,nx],scale,heightStep:step}=plan
  const cells=nx*ny
  const values=new Uint16Array(raw,0,cells),landscape=new Uint8Array(raw,cells*2)
@@ -18,7 +19,7 @@ export async function relief(unpack){
    const s=u-i,t=v-j,k=i+nx*j
    // PlaneGeometry の対角線に合わせ、二つの三角面のどちらかを線形補間
    const a=values[k],b=values[k+1],c=values[k+nx],h=values[k+nx+1]
-   return .01*(s+t<=1?a+(b-a)*s+(c-a)*t:h+(c-h)*(1-s)+(b-h)*(1-t))
+   return shore.sample(x,z)+.01*(s+t<=1?a+(b-a)*s+(c-a)*t:h+(c-h)*(1-s)+(b-h)*(1-t))
  }
  const block=(x,z)=>inside(x,z)&&(landscape[at(x,z)+3]&7)!==0
  const planted=(x,z)=>inside(x,z)?landscape[at(x,z)]/255:0
@@ -31,6 +32,7 @@ export async function relief(unpack){
    channel.generateMipmaps=true;channel.anisotropy=4;channel.needsUpdate=true
    api.texture=channel
    const tile=light.material(1,channel)
+   finishShore(tile)
    // 遠くからの一望と近接時の描画範囲を分け、区画の境界では高さを共有
    for(let j=0;j<ny-1;j+=96)for(let i=0;i<nx-1;i+=96){
      const sx=Math.min(nx-1-i,96),sy=Math.min(ny-1-j,96)
@@ -41,12 +43,14 @@ export async function relief(unpack){
        p.setXYZ(k,x0+step*(i+u),.01*values[i+u+nx*(j+v)],z0+step*(j+v))
        uv.setXY(k,((i+u)*step*scale+.5)/width,((j+v)*step*scale+.5)/height)
      }
+     shore.detail(geo,i,j,sx,sy)
      geo.computeBoundingSphere()
      const ground=new T.Mesh(geo,tile)
      ground.name='静けさの森・築山と歩道'
      scene.add(ground)
    }
  }
- const api={ground,inside,path,planted,block,surface,plan}
+ const shore=shores(shoreRaw,plan,landscape)
+ const api={shore,ground,inside,path,planted,block,surface,plan}
  return api
 }

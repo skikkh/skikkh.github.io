@@ -1,3 +1,4 @@
+import {bankCover} from './shore.js'
 // 位置と層の高さは断面集計。葉数・個体ごとの向き・色・遮蔽の幅は描画近似。
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
@@ -151,7 +152,8 @@ function surface(scene,field){
     if(m.name==='静けさの森・築山と歩道'){
       // 地表のフラグメントシェーダーは既に16スロット使用。森では既存の地形頂点を使う。
       const g=m.geometry,p=g.attributes.position,cover=new Uint8Array(4*p.count)
-      for(let i=0;i<p.count;i++){
+      if(g.userData.fine)bankCover(g,field,cover)
+      else for(let i=0;i<p.count;i++){
         const x=p.getX(i),z=p.getZ(i),t=field.cells.get(key(tile(x),tile(z)))
         if(!t)continue
         const j=Math.round((x-t.x)*5)+N*Math.round((z-t.z)*5)
@@ -476,7 +478,7 @@ function leaves(light,park){
 // 同じ格子から同じ個体を生成。揺れで園路へ越境させず、画面から離れた区画の個体は保持しない。
 function specimens(t,ground){
   const rand=random(Math.imul(t.x,177409)^Math.imul(t.z,57347)^334478)
-  const rows=[]
+  const rows=t.bank?.slice()??[]
   for(let i=0;i<N*N;i++){
     const density=(t.data[i*4]>>2)/63,top=t.data[i*4+1]*.01,clear=t.data[i*4+3]*.01
     const root=t.contact[i]/255
@@ -491,7 +493,7 @@ function specimens(t,ground){
     // 同じ起点から伸ばし、株の中心を支持面にわずかに埋め込む。
     rows.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,+bush)
   }
-  return new Float32Array(rows)
+  return new Float32Array(t.bankLimit?t.bankLimit(rows):rows)
 }
 
 function lowCover(t,ground){
@@ -514,7 +516,7 @@ function lowCover(t,ground){
       if(t.interior[i])out.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,2)
     }
   }
-  return new Float32Array(out)
+  return new Float32Array(t.bankLimit?t.bankLimit(out):out)
 }
 
 // 大屋根のチガヤ主体の草地。根の高さは描画面の実際の対角線、丈は周囲の占有帯からの描画近似。
@@ -610,6 +612,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
   const field=survey(raw,trees),roof=roofSurvey(roofRaw)
   const surfaceMap=surface(scene,field)
   embankments(scene,nav,field,surfaceMap.plaza)
+  nav.park.shore.undergrowth(field,nav.park.ground,specimens)
   const material=leaves(light,nav.park)
   const ranges=mobile?[4.8,16,28]:[7,24,38]
   const groups=[0,1,2,3,4,5,6,7,8].map(i=>{

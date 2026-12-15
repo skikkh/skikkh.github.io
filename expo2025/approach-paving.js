@@ -33,6 +33,14 @@ export const approachPaving=`
      float tunnel=min(min(depth-166.7,175.-depth),4.35-abs(lateral+66.));
      pavement*=1.-.64*smoothstep(.0,1.35,tunnel);
    }
+   // 夢洲駅の軒下と基礎際。航空写真の濃色帯の内側でのみ変更する。
+   if(east&&lateral>74.&&depth>76.){
+     vec2 ds=p.xz-vec2(562.40716,-298.88409);
+     float acrossStation=dot(ds,vec2(-.77301404,-.63438891));
+     float alongStation=dot(ds,vec2(.63438891,-.77301404));
+     float apronStation=min(min(acrossStation+13.5,14.-acrossStation),min(alongStation+41.1,37.3-alongStation));
+     pavement=mix(pavement,darkWay,smoothstep(-edgeAA,edgeAA,apronStation));
+   }
    return pavement;
  }
 `
@@ -53,5 +61,10 @@ export const approachWear=`
                         min(min(entryUV.y-20.,126.-entryUV.y),min(entryUV.x+137.,74.-entryUV.x));
  if(p.x<0.)entryDist=max(entryDist,min(min(entryUV.y-125.,133.-entryUV.y),min(entryUV.x+122.75,24.25-entryUV.x)));
  if(p.x>0.)entryDist=max(entryDist,min(min(entryUV.y-166.5,180.65-entryUV.y),min(entryUV.x+98.,-35.-entryUV.x)));
+ if(p.x>526.&&p.x<600.&&p.z< -252.&&p.z> -341.){
+   vec2 ds=p.xz-vec2(562.40716,-298.88409);
+   float sx=dot(ds,vec2(-.77301404,-.63438891)),sz=dot(ds,vec2(.63438891,-.77301404));
+   entryDist=max(entryDist,min(min(sx+13.5,14.-sx),min(sz+41.1,37.3-sz)));
+ }
  if(!boards)apron=max(apron,smoothstep(-.35,.35,entryDist));
 `

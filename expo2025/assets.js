@@ -191,6 +191,7 @@ const hashes={
   "model/screen-light.dat": "040640f187",
   "model/seedbed.dat": "3091f8efc5",
   "model/shafts.dat": "a139816f60",
+  "model/shore.dat": "7e297ab99e",
   "model/signs.webp": "10d9e26879",
   "model/silver.dat": "30f3d0fffe",
   "model/siteground.dat": "7e69502bd2",

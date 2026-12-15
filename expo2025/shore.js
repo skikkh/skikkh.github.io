@@ -1,0 +1,256 @@
+// 岸の断面を既存の築山に縫い合わせる。独立した平面は重ねない。
+import * as T from './lib/three.module.min.js'
+
+const id=(i,j)=>i+512*j
+export function shores(raw,plan,landscape){
+  const view=new DataView(raw)
+  if(view.getUint32(0)!==0x53485232)throw Error('水際標本の形式が違います')
+  const cells=new Map(),roots=[]
+  const blocks=view.getUint32(4,true),count=view.getUint32(8,true)
+  const trunk=[view.getFloat32(12,true),view.getFloat32(16,true)]
+  let off=20
+  for(let k=0;k<blocks;k++){
+    const x=view.getUint16(off,true),z=view.getUint16(off+2,true)
+    const n=view.getUint8(off+4),group=view.getUint8(off+5)
+    if((n!==4&&n!==8)||cells.has(id(x,z))||x>=380||z>=330)throw Error('水際の重複または範囲外')
+    cells.set(id(x,z),{n,group,start:off+6})
+    off+=6+5*(n+1)**2
+  }
+  for(let k=0;k<count;k++,off+=9){
+    const x=view.getInt16(off,true)*.01,z=view.getInt16(off+2,true)*.01
+    roots.push([x,z,view.getUint8(off+4)*.01,view.getUint8(off+5)*.01,view.getUint8(off+6)*Math.PI/128,
+      view.getUint8(off+7)*.005,view.getUint8(off+8)*.005])
+  }
+  const pools=new Set(),before=plan.pools.map(p=>p[1].slice())
+  while(off+10<=raw.byteLength){
+    const pool=view.getUint8(off),index=view.getUint8(off+1)
+    plan.pools[pool][1][index]=[view.getFloat32(off+2,true),view.getFloat32(off+6,true)]
+    pools.add(pool)
+    off+=10
+  }
+  const changed=new Map()
+  for(const j of pools){
+    // 同じポリゴンの内側だけを歩行禁止に追加。光量の上位ビットは維持。
+    const poly=plan.pools[j][1]
+    const v=poly.map(p=>p[1])
+    for(let t=Math.floor(Math.min(...v)*10);t<=Math.ceil(Math.max(...v)*10);t++){
+      const z=t*.1,hit=[]
+      for(let i=0;i<poly.length;i++){
+        const [a,b]=poly[i],[c,d]=poly[(i+1)%poly.length]
+        if((b>z)!==(d>z))hit.push(a+(c-a)*(z-b)/(d-b))
+      }
+      hit.sort((a,b)=>a-b)
+      for(let n=0;n<hit.length;n+=2)for(let s=Math.ceil(hit[n]*10);s<hit[n+1]*10;s++){
+        const k=4*(s+660+1521*(1660+t))+3
+        if(landscape[k]&7)continue
+        let prior=false
+        for(let a=0;a<poly.length;a++){
+          const [u,v]=before[j][a],[w,q]=before[j][(a+1)%poly.length]
+          if((v>z)!==(q>z)&&u+(w-u)*(z-v)/(q-v)>s*.1)prior=!prior
+        }
+        if(!prior){
+          landscape[k]|=j+1
+          landscape[k-3]=0
+          changed.set(s+t*4096,[s,t])
+        }
+      }
+    }
+  }
+  // 東水盤の推定灯具は水盤面しか返っていない。水盤内に入った場合だけ台座と寄与分を外す。
+  if(changed.has(432-921*4096)){
+    const ix=plan.lights.findIndex(([x,z])=>x===43.173&&z===-92.121)
+    if(ix!==-1){
+      plan.lights.splice(ix,1)
+      const lamps=plan.lights.map(([a,b,c,d])=>[Math.round((a+.32*c)*10),Math.round((b+.32*d)*10)])
+      for(let j=-999;j<=-846;j++)for(let i=352;i<=505;i++){
+        let d=Infinity
+        for(const [x,z] of lamps)d=Math.min(d,(i-x)**2+(j-z)**2)
+        const k=4*(i+660+(1660+j)*1521)+3
+        landscape[k]=(landscape[k]&7)|8*Math.round(31/(1+d*.0109))
+      }
+    }
+  }
+  if(off!==raw.byteLength)throw Error('水際標本の長さが違います')
+  function sample(x,z,channel=0){
+    const u=(x+66)*2.5,v=(z+166)*2.5
+    const i=Math.floor(u),j=Math.floor(v),cell=cells.get(id(i,j))
+    if(!cell||i<0||i>=380||j<0||j>=330)return 0
+    const {n,start}=cell,w=(u-i)*n,t=(v-j)*n
+    const a=Math.floor(w),b=Math.floor(t),s=w-a,r=t-b
+    const p=start+5*(a+(n+1)*b),step=5*(n+1)
+    function value(k){return channel?view.getUint8(k+channel)/255:view.getInt16(k,true)*.001}
+    if(s+r<=1)return value(p)*(1-s-r)+value(p+5)*s+value(p+step)*r
+    return value(p+5+step)*(s+r-1)+value(p+step)*(1-s)+value(p+5)*(1-r)
+  }
+
+  function detail(geo,i,j,sx,sz){
+    const fine=geo.attributes.position,st=geo.attributes.uv
+    let extra=0,total=0
+    for(let v=0;v<sz;v++)for(let u=0;u<sx;u++){
+      const cell=cells.get(id(i+u,j+v))
+      if(cell)extra+=(cell.n+1)**2
+      total+=cell?cell.n**2:1
+    }
+    geo.userData.fine=extra>0
+    const ink=new Uint8Array((fine.count+extra)*3)
+    geo.setAttribute('bankInk',new T.BufferAttribute(ink,3,true))
+    if(!extra)return
+    const pos=new Float32Array((fine.count+extra)*3),uv=new Float32Array((fine.count+extra)*2)
+    pos.set(fine.array);uv.set(st.array)
+    const indices=fine.count+extra>65535?new Uint32Array(6*total):new Uint16Array(6*total)
+    let cursor=fine.count,index=0
+    function quad(k,row){
+      indices[index++]=k;indices[index++]=k+row;indices[index++]=k+1
+      indices[index++]=k+row;indices[index++]=k+row+1;indices[index++]=k+1
+    }
+    for(let v=0;v<sz;v++)for(let u=0;u<sx;u++){
+      const cell=cells.get(id(i+u,j+v)),k=u+(sx+1)*v
+      if(!cell){quad(k,sx+1);continue}
+      const {n,start}=cell
+      const A=fine.getY(k),B=fine.getY(k+1),C=fine.getY(k+sx+1),D=fine.getY(k+sx+2)
+      for(let b=0;b<=n;b++)for(let a=0;a<=n;a++,cursor++){
+        const s=a/n,t=b/n,p=start+5*(a+(n+1)*b)
+        const x=(i+u+s)*.4,z=(j+v+t)*.4
+        pos[3*cursor]=x-66
+        pos[3*cursor+1]=(s+t<=1?A+(B-A)*s+(C-A)*t:D+(B-D)*(1-t)+(C-D)*(1-s))+view.getInt16(p,true)*.001
+        pos[3*cursor+2]=z-166
+        uv[2*cursor]=(x*10+.5)/1521;uv[2*cursor+1]=(z*10+.5)/1321
+        for(let c=0;c<3;c++)ink[3*cursor+c]=view.getUint8(p+2+c)
+        if(a<n&&b<n)quad(cursor,n+1)
+      }
+    }
+    if(cursor*3!==pos.length||index!==indices.length)throw Error('岸の面数が不一致です')
+    geo.setAttribute('position',new T.BufferAttribute(pos,3))
+    geo.setAttribute('uv',new T.BufferAttribute(uv,2))
+    geo.setIndex(new T.BufferAttribute(indices,1))
+    geo.deleteAttribute('normal')
+    geo.computeVertexNormals()
+  }
+  function adjust(trees){
+    const row=trees.find(([x,z])=>x===11.592&&z===-28.711)
+    if(!row||row.length<6)return
+    // 幹下部の反射帯へ寄せ、偏心を逆補正して上部の中心は保持する。
+    for(let i=0;i<2;i++){
+      row[i+3]+=row[i]-trunk[i]
+      row[i]=trunk[i]
+    }
+  }
+  function undergrowth(field,ground,specimens){
+    // 既存株の水側への広がりも、新たに水面が及ぶ格子までに抑える。
+    const existing=new Map()
+    for(const [u,v] of changed.values()){
+      for(let i=Math.floor((u-6)/80);i<=Math.floor((u+6)/80);i++)
+        for(let j=Math.floor((v-6)/80);j<=Math.floor((v+6)/80);j++){
+          const tile=field.cells.get(i+4096*j)
+          if(tile)tile.bankLimit=limit
+        }
+    }
+    function limit(rows){
+      let cursor=0
+      for(let i=0;i<rows.length;i+=9){
+        const x=rows[i]*10,z=rows[i+2]*10
+        let d=rows[i+3]*10
+        for(let j=Math.floor(z-d-1);j<=Math.ceil(z+d+1);j++)
+          for(let k=Math.floor(x-d-1);k<=Math.ceil(x+d+1);k++){
+            if(!changed.has(k+j*4096))continue
+            d=Math.min(d,Math.hypot(x-k,z-j)-.76)
+          }
+        if(d<.26)continue
+        if(d<rows[i+3]*10){
+          rows[i+3]=.1*d
+          rows[i+4]=Math.min(rows[i+4],.34*d)
+        }
+        for(let k=0;k<9;k++)rows[cursor++]=rows[i+k]
+      }
+      rows.length=cursor
+      return rows
+    }
+    function sparse(x,z){
+      // 既存の近接株と同じ場所には重ねない。
+      for(let j=Math.floor((z-.19)/8);j<=Math.floor((z+.19)/8);j++)for(let i=Math.floor((x-.19)/8);i<=Math.floor((x+.19)/8);i++){
+        const k=i+j*4096,t=field.cells.get(k)
+        if(!t||t.shadowOnly)continue
+        if(!existing.has(k))existing.set(k,specimens(t,ground))
+        const rows=existing.get(k)
+        for(let n=0;n<rows.length;n+=9)if((rows[n]-x)**2+(rows[n+2]-z)**2<.19**2)return false
+      }
+      return true
+    }
+    for(const [x,z,w,h,angle,tone,hue] of roots){
+      if(!sparse(x,z))continue
+      const i=Math.floor(x/8),j=Math.floor(z/8),k=i+4096*j
+      let t=field.cells.get(k)
+      if(!t){
+        t={x:i*8,z:j*8,data:new Uint8Array(6400),contact:new Uint8Array(1600)}
+        field.cells.set(k,t)
+      }
+      if(t.shadowOnly)t.shadowOnly=false
+      t.interior??=new Uint8Array(1600)
+      t.bank??=[]
+      t.bank.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,0)
+    }
+  }
+  // 既存の仮の石と、測量から得た石積みの二重描画を避ける。
+  function measured(x,z){
+    if(Math.abs(Math.hypot(x-10.61,z+103.85)-9.46)<.65)return true
+    if(sample(x,z,4)>.48)return true
+    for(let a=-3;a<=3;a++)for(let b=-3;b<=3;b++){
+      if(a*a+b*b<=10&&sample(x+a*.4,z+b*.4,2)>.24)return true
+    }
+    return false
+  }
+  return {sample,detail,adjust,undergrowth,measured}
+}
+
+export function finishShore(mat){
+  const anchor='float lambert=sat(dot(n,sun));'
+  if(!mat.fragmentShader.includes(anchor))throw Error('地表照明の挿入位置が不一致です')
+  mat.vertexShader='attribute vec3 bankInk; varying vec3 shoreData;\n'+mat.vertexShader.replace('void main(){','void main(){shoreData=bankInk;')
+  mat.fragmentShader='varying vec3 shoreData;\n'+mat.fragmentShader.replace(anchor,`
+    if(max(shoreData.r,shoreData.b)>.003){
+      vec2 uv=P.xz+vec2(.39,.53)*P.y;
+      vec3 grit=texture2D(grain,uv*1.729).rgb;
+      vec3 fleck=texture2D(grain,uv*5.442).rgb;
+      float wetline=abs(P.y-(length(P.xz-vec2(10.61,-103.85))<13.?1.057:P.z< -75.?.796:.012));
+      float damp=1.-smoothstep(.003,.083,wetline);
+      float contrast=.56+.4*grit.g+.29*fleck.r;
+      float facet=.91+.09*smoothstep(.02,.76,n.y);
+      float groove=1.-smoothstep(.04,.41,shoreData.g);
+      contrast*=1.-.18*groove*shoreData.r;
+      contrast*=mix(1.,facet,shoreData.r);
+      vec3 stoneFace=mix(vec3(.148,.136,.118),vec3(.725,.68,.632),shoreData.g)*contrast;
+      vec3 wash=mix(vec3(.44,.42,.40),vec3(.725,.685,.646),shoreData.g)*contrast;
+      base=mix(base,wash*(1.-.27*damp),shoreData.b);
+      base=mix(base,stoneFace*(1.-.23*damp),shoreData.r);
+      occ*=1.-shoreData.r*(.068+.134*damp);
+      gloss=mix(gloss,.094+.146*damp,max(shoreData.b,shoreData.r));
+      n=normalize(n+vec3(grit.r-.45,0.,grit.b-.45)*(.21*shoreData.r+.09*shoreData.b));
+    }
+  `+anchor)
+}
+
+// 地被データは20cm、地形は5〜10cm。格子の中央を挟む4標本で混合する。
+export function bankCover(g,field,cover){
+  const pos=g.attributes.position
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i)*5,z=pos.getZ(i)*5
+    const u=Math.floor(x),v=Math.floor(z)
+    let a=0,b=0,c=0,d=0
+    for(let s=0;s<=1;s++)for(let t=0;t<=1;t++){
+      const U=u+s,V=v+t
+      const cell=field.cells.get(Math.floor(U/40)+4096*Math.floor(V/40))
+      if(!cell)continue
+      const k=U-cell.x*5+40*(V-cell.z*5)
+      const w=(1-Math.abs(U-x))*(1-Math.abs(V-z))
+      c+=cell.contact[k]*w
+      if(!cell.data[4*k])continue
+      a+=cell.data[4*k]*w
+      b+=Math.min(255,cell.data[4*k+1]*2)*w
+      d+=w
+    }
+    cover[4*i]=Math.round(a)
+    cover[4*i+1]=Math.round(b)
+    cover[4*i+2]=Math.round(c)
+    cover[4*i+3]=Math.round(255*d)
+  }
+}

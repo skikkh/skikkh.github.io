@@ -1,3 +1,4 @@
+import {stationOpening,stationCut} from './yumeshima.js'
 import {sumitomoOpening} from './sumitomo.js'
 import {eastOpening} from './east-stage.js'
 import {inochiOpening} from './inochi.js'
@@ -17,6 +18,7 @@ export function island(scene,light,park){
   inochiOpening(shape)
   eastOpening(shape)
   sumitomoOpening(shape)
+  stationOpening(shape)
   const surface=new T.Mesh(new T.ShapeGeometry(shape),light.material(1))
   surface.rotateX(-Math.PI/2)
   scene.add(surface)
@@ -108,6 +110,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       return mix(color,soft,.09+roughness*.32);
     }
     void main(){
+      ${stationCut}
       vec3 view=normalize(cameraPosition-P);
       float r=distance(P,cameraPosition);
       vec2 p=P.xz;

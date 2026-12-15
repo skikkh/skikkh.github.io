@@ -1,3 +1,4 @@
+import {turkiyeFront} from './turkiye.js'
 import {sumitomo} from './sumitomo.js'
 import {dutch} from './dutch.js'
 import {escalators} from './escalators.js'
@@ -105,6 +106,7 @@ export async function createWorld(canvas,progress,film=false){
   })
   const refund=await registration(scene,light)
   const craft=await joinery(scene,light)
+  const turkiye=turkiyeFront(scene,light)
   const entries=await sills(scene,light,craft.letters,ring,low,mobile)
   const pair=await monuments(scene,light,craft.letters)
   const korean=await seasons(scene,light,craft.letters,low,mobile)
@@ -136,6 +138,7 @@ export async function createWorld(canvas,progress,film=false){
       if(inside&&!selected.includes(inside))selected.push(inside)
       for(const g of groups){
         if(g.hi&&!selected.includes(g)){
+          if(g.key==='5')turkiye.group.visible=false
           if(g.key==='60')refund.group.visible=false
           if(g.key==='4')craft.active=false
           freeMeshes(g.hi);g.hi=null;g.lo.forEach(m=>m.visible=true)
@@ -161,6 +164,7 @@ export async function createWorld(canvas,progress,film=false){
             if(g.key==='52')austria.split(meshes)
             if(g.key==='60'){refund.split(meshes);pavilion.split(meshes);refund.group.visible=true}
             if(g.key==='4'){korean.split(meshes);craft.split(meshes);craft.active=true}
+            if(g.key==='5')turkiye.split(meshes)
           }catch(e){freeMeshes(meshes);throw e}
           g.hi=meshes
           g.lo.forEach(m=>m.visible=false)

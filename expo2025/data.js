@@ -3,9 +3,23 @@ import {relief} from './relief.js'
 import * as T from './lib/three.module.min.js'
 const path = 'model/'
 export async function unpack(name){
-  const r=await fetch(asset(path+name+'.dat'))
-  if(!r.ok) throw Error(name+' '+r.status)
-  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+  const url=asset(path+name+'.dat')
+  // CDN の一時的な失敗と転送中断だけ再取得する。版は変えず、恒久的なエラーを隠さない。
+  for(let attempt=0;;attempt++){
+    const retry=attempt<2
+    let r
+    try{
+      r=await fetch(url,attempt?{cache:'reload'}:undefined)
+      if(r.ok)return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+    }catch(error){
+      if(!retry||!(error instanceof TypeError))throw error
+    }
+    if(r&&!r.ok){
+      if(!retry||![408,500,502,503,504].includes(r.status))throw Error(name+' '+r.status)
+      await r.body?.cancel().catch(()=>{})
+    }
+    await new Promise(done=>setTimeout(done,attempt===0?320:1050))
+  }
 }
 let device='desktop'
 export function resolution(mode){device=mode}

@@ -52,7 +52,15 @@ const reflectedPool=varying+air+shade+reflectiveInterface+residualDrops+`
    vec3 transmitted=refract(-view,n,.75018755);
    vec3 tau=beerTransmittance(vec3(.724,.352,.613),layer/max(.1,abs(transmitted.y)));
    bottom=bottom*tau+vec3(.043,.18,.196)*(1.-tau)*(.23+.77*s)*(1.-night*.75);
-   vec3 c=mix(bottom,reflectionColor,clamp(.24+fres+.238*waveEdge+.061*pondRadius-.124*rim,.154,.984));
+   // 水深が浅い岸では屈折先の砂利の濃淡が見える。細粒は画素より小さくなると消す。
+   vec2 sub=p+transmitted.xz*(layer/max(.18,abs(transmitted.y)));
+   vec2 cell=floor(sub*64.);
+   vec3 q0=fract(vec3(cell.xyx)*vec3(.1031,.103,.0973));
+   q0+=dot(q0,q0.yzx+33.33);
+   float speck=fract((q0.x+q0.y)*q0.z);
+   float bed=(1.-smoothstep(.003,.022,footprint))*(1.-pondRadius+rim);
+   bottom*=1.+bed*(speck-.5)*.42;
+   vec3 c=mix(bottom,reflectionColor,clamp(.125+fres+.118*waveEdge+.096*pondRadius-.153*rim,.09,.984));
    c+=vec3(1.,.803,.523)*sunlight*(1.-night)*s*1.41;
    c+=dream*night*vec3(.034,.447,.522)*length(grad)*6.08;
    gl_FragColor=vec4(c,1.);
@@ -95,7 +103,8 @@ export function pond(scene,light,mirror,field){
  const stones=Array.from({length:5},(_,i)=>batch(bank,rockMat,stoneShape(11*i)))
  function rock(x,y,z,w,h,d,a,k){
    const place=stones[Math.floor(rand()*stones.length)]
-   place(x,y,z,w,h,d,k,a,.19*rand()-.076,.206*rand()-.108)
+   const pitch=.19*rand()-.076,roll=.206*rand()-.108
+   if(!field.shore.measured(x,z))place(x,y,z,w,h,d,k,a,pitch,roll)
  }
  const kinds=[0x8b796b,0xb7a89d,0xb1a798,0xa99c92,0x9d8270,0xb5a58f]
  const color=()=>kinds[Math.floor(rand()*kinds.length)]
