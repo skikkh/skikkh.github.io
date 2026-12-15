@@ -57,7 +57,7 @@ export function plaza(scene,light,mobile){
   geo.setAttribute('position',new T.Float32BufferAttribute(source,3))
   geo.setAttribute('params',new T.Float32BufferAttribute(params,4))
   geo.setAttribute('field',new T.Float32BufferAttribute(layout,3))
-  const uniforms={...light.uniforms,pixelHeight:wrap(850),mode:wrap(0),sections:wrap(null),score:wrap(null),impulse:wrap(null),duration:wrap(1)}
+  const uniforms={...light.uniforms,pixelHeight:wrap(850),mode:wrap(0),sections:wrap(null),emit:wrap(null),score:wrap(null),impulse:wrap(null),duration:wrap(1)}
   // 噴流は放出時刻の水圧から自由落下させ、上昇する芯と風に流れる飛沫に分ける
   const flow=`
     attribute vec3 field;
@@ -184,27 +184,33 @@ export function plaza(scene,light,mobile){
     blending:T.AdditiveBlending,
     vertexShader:`
       attribute vec3 origin,field;
-      uniform sampler2D score;
+      uniform sampler2D score,emit;
       uniform float mode,pixelHeight,time;
       varying vec2 offset;
       varying vec3 energy;
-      varying float height,up,unit;
+      varying float height,up,unit,elevation;
+      varying vec4 lamp;
       void main(){
         vec4 datum=texture2D(score,vec2(field.x,.5));
-        if(mode<1.5||dot(datum.rgb,datum.rgb)<.0009){gl_Position=vec4(2.,2.,1.,1.);return;}
+        lamp=texture2D(emit,vec2(field.x,.5));
+        if(mode<1.5||(dot(datum.rgb,datum.rgb)<.0009&&dot(lamp.rgb,lamp.rgb)<.0004)){gl_Position=vec4(2.,2.,1.,1.);return;}
         energy=pow(datum.rgb,vec3(1.56));
         if(time>1344.)energy+=vec3(.29,.34,.82)*energy+.11*vec3(min(energy.b,energy.g));
         height=18.*datum.a;
-        vec4 p=viewMatrix*vec4(origin,1.);
+        // 発光面を金属キャップ上に置く。視線方向の補正はキャップの半幅以内。
+        vec4 p=viewMatrix*vec4(origin+vec3(0.,.014,0.),1.);
+        elevation=smoothstep(.065,.315,(cameraPosition.y-origin.y)/max(.02,length(p.xyz)));
+        p.xyz-=normalize(p.xyz)*.043;
         up=length(viewMatrix[1].xy);
-        unit=max(.047,-p.z/(pixelHeight*projectionMatrix[1][1]));
+        unit=max(.004,-p.z/(pixelHeight*projectionMatrix[1][1]));
         offset=position.xy*vec2(2.22,2.32+min(6.,height)*.17*up);
         p.xy+=offset;
         gl_Position=projectionMatrix*p;
       }`,fragmentShader:`
       varying vec2 offset;
       varying vec3 energy;
-      varying float height,up,unit;
+      varying float height,up,unit,elevation;
+      varying vec4 lamp;
       uniform float time;
       void main(){
         vec2 p=offset;
@@ -227,8 +233,18 @@ export function plaza(scene,light,mobile){
         float veil=exp(-dot(p,p)/(.36+unit*unit*2.4));
         float lightPath=exp(-abs(p.x)*3.76-abs(p.y-.2)*1.74);
         float opening=1.-.53*smoothstep(.2,2.,height)*(1.-pulse);
-        gl_FragColor=vec4(energy*opening*(light*1.48+.43*chain+.068*spread+.085*scatter
-           +lit*(.74*pin+.29*lightPath+.12*scatter)+pulse*(direct+.225*veil+.19*scatter)),1.);
+        vec3 low=energy*opening*(light*1.48+.43*chain+.068*spread+.085*scatter
+           +lit*(.74*pin+.29*lightPath+.12*scatter)+pulse*(direct+.225*veil+.19*scatter));
+        // 発光面の芯と飛沫の散乱を独立に積分し、遠景でも灯体ごとの分離を保つ。
+        float w2=.024+2.56*unit*unit;
+        float core=exp(-dot(p,p)/w2);
+        float rim=exp(-dot(p,p)/(.128+3.2*unit*unit));
+        vec3 above=energy*(core*(2.12+1.15*pulse+.75*lit)+.32*rim+.027*spread+.043*scatter);
+        // 空撮で捉えた色は可視率を乗算済み。水柱高で光源自体を暗くしない。
+        vec3 measured=lamp.rgb*lamp.rgb*(.81*core+.20*rim+.167*spread);
+        measured+=lamp.rgb*vec3(.044,.036,.247)*(rim+.65*scatter);
+        above=above*(1.-lamp.a)+measured;
+        gl_FragColor=vec4(mix(low,above,elevation),1.);
       }`
   }))
   glow.renderOrder=7

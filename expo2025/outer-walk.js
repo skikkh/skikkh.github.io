@@ -1,3 +1,4 @@
+import {measuredRails} from './outer-detail.js'
 import {streetPosts,pavementOpenings} from './outer-posts.js'
 // 9月の東→西外周歩道。実測座標、会期中の記録との対応は統合.mdを参照。
 import * as T from './lib/three.module.min.js'
@@ -7,7 +8,7 @@ import {route} from './path.js'
 import {edges,marks as m,foot,fromStation,toWest,openings} from './outer-line.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
-const floor=.016,iron=0x302f30,bronze=0x3f342c,white=0xf1ede3,red=0xf24120,silver=0xb3b7ba
+const floor=.016,iron=0x302f30,bronze=0x28282a,white=0xf1ede3,red=0xf24120,silver=0xb3b7ba
 const east=(x,z,y=0)=>V(556.63-.77591*x+.63085*z,y,-147.41-.63085*x-.77591*z)
 const stations=[]
 let s=0
@@ -154,10 +155,10 @@ function paving(group,light){
     vec2 id=floor(tile);
     vec2 rim=min(fract(tile),1.-fract(tile))*vec2(.2,.1);
     float seed=fract(52.982*fract(dot(id,vec2(.06711056,.00583715))));
-    float rock=seed<.18?.462:(seed<.49?.632:.777);
-    rock=mix(rock,.674,smoothstep(.036,.20,max(pix.x,pix.y)));
+    float rock=seed<.18?.553:(seed<.49?.593:.618);
+    rock=mix(rock,.598,smoothstep(.036,.20,max(pix.x,pix.y)));
     float joint=min(smoothstep(.002-pix.x*.44,.002+pix.x*.44,rim.x),smoothstep(.002-pix.y*.44,.002+pix.y*.44,rim.y));
-    base=mix(vec3(.34),vec3(rock*.914,rock*.954,rock),mix(joint,.96,smoothstep(.006,.05,max(pix.x,pix.y))))*(.87+.237*grit);
+    base=mix(vec3(.34),vec3(rock*.931,rock*.942,rock*.975),mix(joint,.96,smoothstep(.006,.05,max(pix.x,pix.y))))*(.87+.237*grit);
   }else if(band==6.){
     base=vec3(.742,.281,.221)*(.884+.22*grit);
   }else if(band>1.){
@@ -216,9 +217,55 @@ function addFence(S,start,end,offset,last){
    bar(a.x,.032,a.z,.175,.064,.162,0xe5e3dd,-Math.atan2(b.z-a.z,b.x-a.x))
  }
 }
+// 実測区間の内側だけ旧来の等間隔列を除く。外の区間は最端の実測柱で接続。
+function outsideSurvey(runs){
+ for(const line of measuredRails){
+   const a=line[0][0],b=line.at(-1)[0]
+   runs=runs.flatMap(([p,q])=>q<=a||p>=b?[[p,q]]:
+     [[p,Math.min(a,q)],[Math.max(b,p),q]].filter(([x,z])=>z-x>.5))
+ }
+ return runs
+}
+function roadsidePin(S,a,yaw){
+ const {bar,post}=S
+ post(a.x,.44,a.z,.081,.88,.081,bronze)
+ post(a.x,.806,a.z,.091,.029,.091,0x936c3a)
+ post(a.x,.854,a.z,.095,.025,.095,0xb18c52)
+ S.top(a.x,.897,a.z,.093,.086,.093,0x987338)
+ bar(a.x,.037,a.z,.172,.074,.159,0xbabbb7,yaw)
+}
+const railEnds=measuredRails.flatMap(line=>[line[0],line.at(-1)])
+const railBars=[[.25,.092],[.50,.089],[.75,.085]]
+function surveyed(S,line){
+ // 点群の横桟は柱列より車道側。柱と横桟の間は実写に沿った短い接続部。
+ const p=(i,h=0)=>V(line[i][1],h,line[i][2])
+ for(let i=0;i<line.length;i++){
+   const a=p(i),b=p(i===line.length-1?i-1:i+1)
+   const tangent=b.clone().sub(a).normalize()
+   if(i===line.length-1)tangent.negate()
+   const normal=V(-tangent.z,0,tangent.x)
+   roadsidePin(S,a,-Math.atan2(tangent.z,tangent.x))
+   S.stop(a,a,.061)
+   S.contact(a.x,a.z,.172,.159,.43,-Math.atan2(tangent.z,tangent.x),floor+.005,.134)
+   for(const [h,q] of railBars){
+     const start=p(i,h+floor).addScaledVector(normal,q)
+     S.post.bar(p(i,h+floor),start,.039,bronze)
+     if(i+1===line.length||line[i][3])continue
+     const end=p(i+1,h+floor).addScaledVector(normal,q)
+     S.post.bar(start,end,.039,bronze)
+     if(h===.50)S.stop(start,end,.042)
+   }
+ }
+}
 function roadside(S,start,end,last){
- const {bar,post,stop}=S
- const p=(d,h)=>at(d)(rail(d),h)
+ const {post,stop}=S
+ const joint=d=>railEnds.find(([s])=>Math.abs(d-s)<.001)
+ const p=(d,h)=>{
+   const edge=joint(d)
+   if(!edge)return at(d)(rail(d),h)
+   const [y,q]=h===0?[0,0]:railBars[h===.234?0:h===.491?1:2]
+   return V(edge[1]+q*.286,h===0?0:y+floor,edge[2]-q*.958)
+ }
  const seq=along(start,end)
  for(let j=1;j<seq.length;j++){
    const a=seq[j-1],b=seq[j]
@@ -227,13 +274,9 @@ function roadside(S,start,end,last){
  }
  const pins=span(start,end,2)
  for(const d of last?pins:pins.slice(0,-1)){
-   const a=p(d,0)
-   post(a.x,.44,a.z,.081,.88,.081,bronze)
-   post(a.x,.806,a.z,.091,.029,.091,0xc39750)
-   post(a.x,.854,a.z,.095,.025,.095,0xd7aa5c)
-   S.top(a.x,.897,a.z,.093,.086,.093,0xdbb159)
-   const b=p(d+.04,0)
-   bar(a.x,.037,a.z,.172,.074,.159,0xbabbb7,-Math.atan2(b.z-a.z,b.x-a.x))
+   if(joint(d))continue
+   const a=p(d,0),b=p(d+.04,0)
+   roadsidePin(S,a,-Math.atan2(b.z-a.z,b.x-a.x))
  }
 }
 function yellow(S,start,end,left=true){
@@ -319,6 +362,10 @@ export function outerWalk(scene,light){
  group.name='夢洲駅から西広場への外周歩道'
  scene.add(group)
  const metal=light.material(10,null,[1,1,1])
+ // 写真では金色の頭部に暗部と空の小さな反射が並ぶ。既存の金属反射を頭部にも通す。
+ const brass=light.material(10,null,[1,1,1])
+ brass.fragmentShader=brass.fragmentShader.replace(')*metal*(kind==10?',')*(kind==10?')
+    .replace('gloss=kind==10?.153:.077;','gloss=.62;')
  const paint=light.material(5,null,[1,1,1],true)
  const blue=coneBody(),tint=blue.getAttribute('color')
  for(let i=0;i<tint.count;i++)if(tint.getY(i)<.8)tint.setXYZ(i,.053,.493,.683)
@@ -330,7 +377,7 @@ export function outerWalk(scene,light){
    plot.name=label
    group.add(plot);plot.add(near)
    const bar=batch(plot,metal,box),post=batch(plot,metal,pipe),wire=batch(near,metal,box)
-   const top=batch(plot,metal,cap),cone=batch(plot,paint,shape),cyan=batch(plot,paint,blue),contact=contacts(near)
+   const top=batch(plot,brass,cap),cone=batch(plot,paint,shape),cyan=batch(plot,paint,blue),contact=contacts(near)
    build({bar,post,wire,top,cone,blue:cyan,contact,stop})
    for(const [put,tag] of [[top,'金色の頭部'],[bar,'横桟・基礎'],[post,'鋼管・手摺'],[wire,'網線'],[cone,'反射コーン'],[cyan,'青コーン']]){
      const g=put.add();g.name=tag
@@ -368,7 +415,7 @@ export function outerWalk(scene,light){
      }
    }
  })
- const runs=[[m.舗装開始,openings[0]-.82],...openings.map((d,i)=>[d+.82,i===openings.length-1?m.環道:openings[i+1]-.82]).filter(([a,b])=>b-a>.5),[m.タクシー側,m.待機場角],[m.乗場接続,m.横断部-6.9]]
+ const runs=outsideSurvey([[m.舗装開始,openings[0]-.82],...openings.map((d,i)=>[d+.82,i===openings.length-1?m.環道:openings[i+1]-.82]).filter(([a,b])=>b-a>.5),[m.タクシー側,m.待機場角],[m.乗場接続,m.横断部-6.9]])
  const chunks=new Map()
  for(const [a,b] of runs){
    const seq=span(a,b,88)
@@ -381,6 +428,7 @@ export function outerWalk(scene,light){
  for(const list of chunks.values())section('車道側の三段柵',S=>{
    for(const args of list)roadside(S,...args)
  })
+ for(const line of measuredRails)section('北側の三段柵・実測支柱',S=>surveyed(S,line))
  section('乗場前ベルト',S=>{
    const seq=span(m.西通路,m.横断部-7.1,2.1)
    for(let j=0;j<seq.length;j++){

@@ -1,3 +1,4 @@
+import {extraTrees} from './outer-detail.js'
 import {outerPost} from './outer-posts.js'
 import {gardenTree} from './infinite.js'
 import {osakaTree} from './osaka.js'
@@ -11,6 +12,10 @@ import {seedbed} from './seedbed.js'
 export async function garden(scene,light,nav,mobile){
   const allTrees=await fetch('model/grove.json').then(r=>r.json())
   const trees=allTrees.filter(([x,z])=>(x!==441.12||z!==-43.43)&&!outerPost(x,z))
+  // 乱数と元の樹木の対応を保ち、実測で確認した幹だけ末尾に加える。
+  for(const row of extraTrees){
+    if(!allTrees.some(([x,z])=>Math.hypot(x-row[0],z-row[1])<.5))trees.push(row)
+  }
   const selected=trees.filter(([x,z])=>!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
   const beds=await seedbed(scene,light,nav,selected,mobile)
   const forest=canopy(scene,light,nav.park,trees,mobile)

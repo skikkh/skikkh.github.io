@@ -10,7 +10,7 @@ function raster(w,h){
   return tex
 }
 export async function waterScore(){
-  const [buf,pulses,wash,sections]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('jet-light')])
+  const [buf,pulses,wash,sections,spots]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('jet-light'),unpack('fan-points')])
   const projection=new Uint8Array(wash)
   const [first,rate,count,channels]=new Uint32Array(pulses,0,4)
   const low=new Uint8Array(pulses,16)
@@ -22,6 +22,9 @@ export async function waterScore(){
   if(bands.length!==n*rows)throw Error('噴流の断面数')
   const profile=raster(jets,5)
   const offsets=new Uint32Array(buf,16,n+1),stride=4*jets
+  const emit=raster(jets,1),points=new Uint8Array(spots)
+  if(points.length!==581*stride)throw Error('光の扇の点灯位置')
+  let hadPoints=false
   const data=new Uint8Array(buf,16+4*(n+1),n*stride)
   const lights=new Uint8Array(buf,data.byteOffset+data.length,n*165)
   const start=lights.byteOffset+lights.length
@@ -58,6 +61,17 @@ export async function waterScore(){
       for(let k=0;k<stride;k++){
         const j=stride*i+k
         out[k]=data[j]+u*(data[j+stride]-data[j])+.5
+      }
+      // 空撮で灯具の位置が同定できた時刻だけ、直射の色と観測範囲を10Hzで補間する。
+      const at=(t-456)*10,active=at>=0&&at<=580
+      if(active||hadPoints){
+        const a=emit.image.data
+        if(active){
+          const m=Math.min(579,Math.floor(at)),v=at-m
+          for(let p=0,j=m*stride;p<stride;p++,j++)a[p]=points[j]+(points[j+stride]-points[j])*v+.5
+        }else a.fill(0)
+        emit.needsUpdate=true
+        hadPoints=active
       }
       // 水面直上の点灯は通常の測光より短い。噴出量の時系列は変えず、灯体だけを30 Hzで補間。
       const frame=t*rate-first
@@ -124,5 +138,5 @@ export async function waterScore(){
     }
     surface.a.value=read(i);surface.b.value=read(i+1);surface.u.value=u
   }
-  return {illuminated,profile,update}
+  return {illuminated,profile,emit,update}
 }

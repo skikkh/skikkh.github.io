@@ -285,6 +285,77 @@ function reveals({g,light,box}){
  stands.add().name='右開口から見える支柱と籠'
 }
 
+// 点群で地表から上まで連続した案内板と、待機列の外側2列。
+// 可動物の位置は計測時に固定。中央は足元の幅と列間隔が両立する確証を得られず保留。
+const lanes=[
+ [[13.11,.794],[13.099,2.337],[13.102,3.9],[13.084,5.357]],
+ [[16.012,.985],[16.021,2.475],[16.007,3.834],[16.045,5.176]]
+]
+function forecourt({g,light,metal,white}){
+ const x=17.424,z=.452
+ const face=z+.019
+ // 実写1、3、5、7の白い縦板と床に載る平板。追加の貼り紙は日で違う。
+ metal(x,.008,z,.24,.016,.286,0xbec1c3)
+ white(x,.733,z,.222,1.434,.038,0xf4f5fa)
+ // 汎用の斜線入り円。赤十字標章、小さな英文と臨時の貼り紙は含めない。
+ const sign=new T.Shape()
+ const r=.0525
+ sign.absarc(0,0,r,0,Math.PI*2,false)
+ // 印刷の交差部分が二重にならないよう、斜線の両側をそれぞれくり抜く。
+ const hole=r-.006,a=Math.asin(.003/hole)
+ for(const side of [0,Math.PI]){
+  const p=new T.Path()
+  p.absarc(0,0,hole,side-Math.PI/4+a,side+3*Math.PI/4-a,false)
+  p.closePath()
+  sign.holes.push(p)
+ }
+ const red=light.material(9,null,[.714,.185,.189])
+ red.polygonOffset=true;red.polygonOffsetFactor=-1;red.polygonOffsetUnits=-2
+ const stamp=new T.Mesh(new T.ShapeGeometry(sign,32),red)
+ stamp.name='出口の案内板の斜線入り円'
+ stamp.position.set(x,1.345,face+.0004)
+ g.add(stamp)
+ // 円盤、軸、ベルトの巻取り部。接触位置は既存地面の実ジオメトリを使用。
+ const inox=light.material(10,null,[1,1,1])
+ // 実写3で丸い台座の中心を通る細長い反射と、軸に沿う縦長の明暗が確認できる。
+ // 平らな台座のヘアラインを同心円とし、既存の金属反射関数へ接線を渡す。
+ inox.vertexShader='varying vec3 radial;\n'+inox.vertexShader.replace('U=uv;',`
+    radial=mat3(modelMatrix)*vec3(position.x,0.,position.z);
+    U=uv;`)
+ inox.fragmentShader='varying vec3 radial;\n'+inox.fragmentShader
+   .replace('vec3(.623,0.,.782):cross(n,vec3(0.,1.,0.))','vec3(radial.z+1e-6,0.,-radial.x):cross(n,vec3(0.,1.,0.))')
+   .replace('if(any(isnan(result))',`
+    vec3 tangent=normalize(vec3(radial.z+1e-6,0.,-radial.x));
+    if(n.y>.95){
+      vec3 reflected=reflect(-view,n);
+      float lobe=dot(tangent,reflected);
+      float polish=exp(-lobe*lobe*53.)*(1.-smoothstep(.036,.153,fwidth(lobe)));
+      result+=mix(vec3(.26,.254,.236),vec3(.082,.064,.04),power)*polish;
+    }else if(abs(n.y)<.09){
+      float f=abs(dot(view,n));
+      result*=.79+.31*smoothstep(.03,.78,f);
+      result+=vec3(.166,.157,.14)*exp(-abs(f-.814)*19.)*(1.-smoothstep(.08,.4,fwidth(f)));
+    }
+    if(any(isnan(result))`)
+ const post=batch(g,inox,new T.CylinderGeometry(.5,.5,1,32))
+ const belt=batch(g,light.material(5,null,[1,1,1]))
+ for(const line of lanes){
+  for(const [i,[u,v]] of line.entries()){
+   post(u,.008,v,.326,.016,.326,0xbab8b1)
+   post(u,.359,v,.046,.686,.046,0xbcb9b2)
+   post(u,.757,v,.073,.110,.073,0xada99f)
+   if(!i)continue
+   const [u0,v0]=line[i-1]
+   const dx=u-u0,dz=v-v0
+   const span=Math.hypot(dx,dz)
+   const yaw=Math.atan2(dx,dz)
+   belt((u+u0)/2,.753,(v+v0)/2,.006,.052,span-.072,0x222325,yaw)
+  }
+ }
+ post.add().name='待機列の外側の支柱'
+ belt.add().name='待機列の外側の帯'
+}
+
 function fixtures({box,metal,rod,lens}){
  for(const x of lamps)for(const s of [-1,1]){
   // 上は梁の広場側、下は庇の付け根に近い位置。器具座標で発光面と筐体を分離。
@@ -328,6 +399,9 @@ function lettering({g,light,letters}){
   mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2
  }
  const labels=[
+  // 実写1・3・7で比較できる2行。英語の行は未収録。
+  ['出口/こちらは',17.424,1.256,.119,.027,ink,.4714],
+  ['出口/出口です',17.424,1.219,.122,.027,ink,.4714],
   ['奥壁/International Red Cross and Red Crescent',14.493,1.62,1.056,.042,ink,-4.6994],
   ['奥壁/Movement Pavilion',14.493,1.534,.482,.042,ink,-4.6994],
   ['奥壁/April 13-October 13, 2025',14.493,1.464,.628,.042,ink,-4.6994],
@@ -426,6 +500,7 @@ export function redCrossFacade(parent,light,local,letters){
  cases(kit)
  entries(kit)
  reveals(kit)
+ forecourt(kit)
  fixtures(kit)
  lettering(kit)
  illuminate(kit)

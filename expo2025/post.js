@@ -75,9 +75,11 @@ export function finish(renderer,camera,light,mobile,film){
   })
   const shadow=pass(`
     void main(){
-      float d=z(v);
+      // 縮小した接地影の位置・法線は同じ深度テクセル中心から復元する。
+      vec2 uv=(floor(v*size)+.5)/size;
+      float d=z(uv);
       if(d>1300.){gl_FragColor=vec4(1.);return;}
-      vec3 p=point(v,d);
+      vec3 p=point(uv,d);
       vec3 dx=dFdx(p),dy=dFdy(p);
       vec3 n=normalize(cross(dx,dy));
       float radius=clamp(d*.032,.93,21.);
@@ -89,7 +91,7 @@ export function finish(renderer,camera,light,mobile,film){
       for(int i=0;i<N;i++){
         dir=mat2(-.7374,.6755,-.6755,-.7374)*dir;
         float f=(float(i)+.42)/float(N);
-        vec2 q=v+dir*(2.+pixels*f*f)/size;
+        vec2 q=(floor(uv*size+dir*(2.+pixels*f*f))+.5)/size;
         vec3 delta=point(q,z(q))-p;
         float ds=length(delta);
         sum+=max(0.,dot(n,delta)/max(ds,.0001)-.08)*max(0.,1.-ds/radius);
