@@ -278,5 +278,5 @@ export async function cascade(renderer,scene,light,meshes,mobile,film){
       group.visible=true
     }
   }
-  return {group,removed,capture,illuminate(t,jets){gi.apply(light.uniforms,t,jets)}}
+  return {group,removed,capture,inView:f=>f.intersectsSphere(bounds),illuminate(t,jets){gi.apply(light.uniforms,t,jets)}}
 }

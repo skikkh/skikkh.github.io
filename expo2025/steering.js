@@ -1,3 +1,4 @@
+import {rearRays} from './rear-rays.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
 import {angle,waterY,floorPlan} from './basin-layout.js'
@@ -92,66 +93,14 @@ void main(){
   flux=rgb*energy*(.71+.56*seed)*(1.-smoothstep(.78,1.,t))*smoothstep(0.,.035,t);
 }`
 
-// 立体の光束を視線との距離で積分。光源の点像は lagoon.js に一本化。
-const volume=`
-attribute vec3 source,tip,tint;
-varying vec3 anchor,start,axis,power;
-varying float extent;
-void main(){
-  vec3 diff=tip-source;
-  extent=length(diff);
-  vec3 d=diff/extent;
-  vec3 a=normalize(cross(d,vec3(0.,1.,0.)));
-  vec3 b=cross(d,a);
-  float radius=.115+position.z*extent*.044;
-  vec3 p=mix(source,tip,position.z)+radius*(a*position.x+b*position.y);
-  vec4 eye=modelViewMatrix*vec4(p,1.);
-  anchor=eye.xyz;
-  start=(modelViewMatrix*vec4(source,1.)).xyz;
-  axis=mat3(modelViewMatrix)*d;
-  power=tint*(abs(source.x)>60.?2.85:1.);
-  gl_Position=projectionMatrix*eye;
-}`
-const scatter=`
-varying vec3 anchor,start,axis,power;
-varying float extent;
-void main(){
-  vec3 view=normalize(anchor);
-  float dotA=dot(view,axis);
-  float s2=max(.0001,1.-dotA*dotA);
-  float u=dot(start,view*dotA-axis)/s2;
-  float depth=dot(view,start)+u*dotA;
-  if(depth<=0.||u<=0.||u>=extent)discard;
-  vec3 delta=view*depth-(start+u*axis);
-  float width=.115+.044*u;
-  float r2=dot(delta,delta)/(width*width);
-  float axial=smoothstep(.05,.72,u)*(1.-smoothstep(.54,1.,u/extent));
-  float forward=.44+.56*pow(max(0.,-dotA),3.);
-  float density=exp(-r2*4.5)*min(3.6,inversesqrt(s2));
-  gl_FragColor=vec4(power*density*forward*axial*.26/(1.+u*.052),1.);
-}`
-function beams(group,common){
-  const geo=new T.InstancedBufferGeometry(),vertices=[]
-  const point=(i,z)=>[Math.cos(i*Math.PI/8),Math.sin(i*Math.PI/8),z]
-  for(let i=0;i<16;i++){
-    vertices.push(...point(i,0),...point(i+1,0),...point(i,1),...point(i+1,0),...point(i+1,1),...point(i,1))
-  }
-  geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  for(const name of ['source','tip','tint']){
-    geo.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(24*3),3).setUsage(T.DynamicDrawUsage))
-  }
-  const mesh=new T.Mesh(geo,new T.ShaderMaterial({...common,vertexShader:volume,fragmentShader:scatter}))
-  mesh.renderOrder=5;mesh.frustumCulled=false;mesh.visible=false
-  group.add(mesh)
-  return mesh
-}
 export async function steering(stage,light,pixelHeight,mobile){
-  const {size,lanes}=parse(await unpack('steering'))
+  const [water,optics]=await Promise.all([unpack('steering'),unpack('rear-rays')])
+  const {size,lanes}=parse(water)
   const group=new T.Group(),[x,z]=floorPlan(0,0)
   group.position.set(x,waterY,z);group.rotation.y=-angle
   group.name='水上舞台・操向噴水と上向きの光束'
   const common={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
-  const spots=beams(group,common)
+  const {mesh:spots,sample,used}=rearRays(group,common,pixelHeight,optics)
   const table=new Float32Array(size*8*8)
   const track=new T.DataTexture(table,size*2,8,T.RGBAFormat,T.FloatType)
   const count=mobile?1100:2560,pts=new Float32Array(count*8*3)
@@ -176,11 +125,11 @@ export async function steering(stage,light,pixelHeight,mobile){
   function update(t){
     if(t===last)return
     last=t
-    let drops=0,rays=0
+    let drops=0,rays=sample(t)
     for(let j=0;j<lanes.length;j++){
       if(j>=4&&j<8&&t>=1125.&&t<1221.2)continue
       const lane=lanes[j],s=lane[find(lane,t,first)]
-      if(!s||t>s.end)continue
+      if(!s||t>s.end||(s.start&&used[j-8]))continue
       const {times,stride,values,start}=s
       const i=Math.min(times.length-2,find(times,t,identity))
       const u=(t-times[i])/(times[i+1]-times[i])

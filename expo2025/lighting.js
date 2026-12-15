@@ -364,9 +364,20 @@ vec3 facadeLight(vec3 p,vec3 n,vec3 view,vec3 base,vec3 grit){
    #ifdef LUMINOUS_SHELL
    if(emitter>.5){
      vec3 radial=normalize(p-vec3(-288.131,7.705,-5.126));
-     float pin=filament(atan(radial.z,radial.x),165.,12.)*filament(radial.y,74.,12.);
-     vec3 dye=mix(vec3(1.11,.223,.059),vec3(.446,.071,.049),smoothstep(.0,1.,radial.y));
-     c=dye*(.57+.65*base.r+pin*.575)+ivory*smoothstep(.73,.96,pale)*.726;
+     // S11。実写 FWaerFvVFNw 13.86・27.90秒。上の反射と下の赤を分ける。
+     // 縦の光の周期は投影上の目安。遠方と輪郭では周期関数の平均に寄せる。
+     float cap=smoothstep(.0,.61,radial.y);
+     float a=atan(radial.z,radial.x+1e-7)*165.;
+     float b=asin(clamp(radial.y,-1.,1.))*187.;
+     vec2 lattice=.5+.5*cos(vec2(a,b));
+     float glint=lattice.y*lattice.y*(.18+.82*lattice.x);
+     float pitch=length(cameraPosition-p)/max(.19,abs(dot(radial,view)));
+     float blur=smoothstep(42.,104.,pitch);
+     glint=mix(glint,.22125,blur);
+     vec3 red=mix(vec3(.356,.028,.008),vec3(.098,.004,.007),smoothstep(-.15,.59,radial.y));
+     vec3 white=vec3(2.25,1.97,1.95)*(.22+1.65*base.r);
+     c=red*(.31+1.52*base.r)+mix(vec3(.136,.01,.006),white,cap)*glint;
+     c+=ivory*smoothstep(.73,.96,pale)*.726;
    }
    #endif
  }else if(id==34){

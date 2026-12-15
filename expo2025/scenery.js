@@ -3,6 +3,7 @@ import {replacedPlate} from "./tactile.js"
 import {fitEscalatorRail} from './escalators.js'
 import {port} from './port.js'
 import * as T from './lib/three.module.min.js'
+import {treeView} from './tree-view.js'
 import {garden} from './garden.js'
 const pi=Math.PI,tau=2*pi,s=Math.sin,c=Math.cos,V=(...v)=>new T.Vector3(...v)
 function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296}}
@@ -176,5 +177,6 @@ export async function scenery(scene,light,nav,mobile){
   port(scene,light,mobile)
   rails(scene,light,nav)
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
+  treeView(scene,light.cutouts)
   return {view,trees:plants.trees,update(p){plants.update(p);feet(p)}}
 }

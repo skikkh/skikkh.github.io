@@ -1,3 +1,4 @@
+import {basinView} from './basin-view.js'
 import {stationOpening,stationCut} from './yumeshima.js'
 import {sumitomoOpening} from './sumitomo.js'
 import {eastOpening} from './east-stage.js'
@@ -221,7 +222,8 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     if(render&&!(rForest<96&&p.y<48)){
       mirrorPass(sea,fb,reflected,film?.96:mobile?.64:.835,1.12)
     }
-    if(poolView){
+    // カスケードの鏡にも水盤が映り得る。水中灯・噴霧の可視判定は変更しない。
+    if(poolView&&(arch.inView(frustum)||basinView(pools.water,frustum))){
       land.visible=false
       mirrorPass(.036,basinMirror,poolProjection,film?.9:mobile?.526:.712,1.12)
       land.visible=true

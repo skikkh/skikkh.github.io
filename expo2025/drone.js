@@ -137,7 +137,14 @@ export async function droneSwarm(light,mobile){
       rgb.setXYZ(j,a[3]+u*(b[3]-a[3]),a[4]+u*(b[4]-a[4]),a[5]+u*(b[5]-a[5]))
     }
     apply(t,n,rgb.array)
-    xyz.needsUpdate=rgb.needsUpdate=true
+    if(n){
+      // drawRange に含まれない予約領域は転送しない。シークで増えた分も毎回含む。
+      xyz.clearUpdateRanges()
+      rgb.clearUpdateRanges()
+      xyz.addUpdateRange(0,n*3)
+      rgb.addUpdateRange(0,n*3)
+      xyz.needsUpdate=rgb.needsUpdate=true
+    }
   }
   return {swarm,update}
 }
