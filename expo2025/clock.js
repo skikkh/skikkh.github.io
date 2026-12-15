@@ -83,6 +83,11 @@ export function skyClock(world,nav,message){
     close()
     change(hour,wet,!magic)
   }
+  const densities=document.querySelectorAll('#haze [data-density]')
+  for(const button of densities)button.onclick=()=>{
+    world.light.uniforms.thickness.value=Number(button.dataset.density)
+    for(const other of densities)other.setAttribute('aria-pressed',String(other===button))
+  }
   $('#weatherClose').onclick=close
   bar.oninput=()=>change(+bar.value)
   $('#dry').onclick=()=>change(hour,false,magic)

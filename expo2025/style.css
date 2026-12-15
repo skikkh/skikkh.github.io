@@ -709,19 +709,10 @@ body:not(:is([data-mode=walk],[data-mode=roof])) #moveTools{display:none}
 #morePanel #onFoot svg{width:14px}
 #morePanel #onFoot #pace{min-width:35px}
 #morePanel #distance{font-size:10px;position:static;display:block;padding:0 1px;background:none}
-#scaleBar{
- position:absolute;bottom:13%;left:50%;transform:translateX(-50%);
- text-align:center;font:600 10px/1.25 system-ui;letter-spacing:0;white-space:nowrap;
- text-shadow:0 1px 2px #001c2b,0 0 4px #001c2b;pointer-events:none
-}
-#scaleBar::after{content:"";display:block;height:3px;border:solid currentColor;border-width:0 1.4px 1.4px;filter:drop-shadow(0 1px 1px #012836)}
 .handheld #navigator{bottom:calc(var(--bottom) + 61px);right:var(--edge)}
 .handheld #radar{display:flex;width:76px;height:76px;align-items:center;padding:3px}
 .handheld #radar span{font-size:9px;line-height:1;top:6px}
-.handheld #radar #scaleBar{font-size:9px;bottom:10%}
 #viewTools{justify-content:space-between}
-#mapSpan{height:32px;font-size:11px;gap:5px;padding:0 10px;border:1px solid #def4ff4d;border-radius:88px}
-#mapSpan svg{width:14px;height:14px}
 #morePanel .actions{display:flex;gap:4px;background:none;border:0;box-shadow:none;padding:0;flex-wrap:wrap}
 #morePanel .actions button{height:36px;width:36px}
 #morePanel .actions .divider{display:none}
@@ -762,7 +753,7 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
  .handheld header{gap:6px}
  #morePanel #distance{display:none}
  #morePanel .actions button{width:30px}
- .handheld #navigator{bottom:var(--bottom)}
+ .handheld #navigator{bottom:calc(var(--bottom) + 57px)}
  .handheld #radar{width:66px;height:66px}
 }
 @media(max-height:545px) and (orientation:landscape){
@@ -866,14 +857,15 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
 #eventsMenu button>span{display:grid;gap:2px;line-height:1.33;text-align:left;letter-spacing:.02em;font-weight:650}
 #eventsMenu button small{font-size:10px;letter-spacing:.06em;font-weight:550;color:#c2efff}
 #eventsMenu button:is(:hover,:focus-visible) small{color:inherit}
-#soundTools{display:flex;align-items:center;height:44px;overflow:hidden}
-#soundTools button{position:relative;width:42px;height:100%;color:#fff}
-#soundTools button:hover{background:#fff2}
-#soundTools button:focus-visible{outline-offset:-4px;border-radius:20px}
-#soundTools button svg{width:19px;height:19px}
-#soundTools #volume[aria-pressed=true]{color:#affbef}
-#soundTools #tunes:before{content:"";position:absolute;left:0;height:15px;width:1px;background:#d6efff47}
-#soundTools #tunes[aria-expanded=true]{color:#0a3a42}
+#volume[aria-pressed=true]{color:#affbef}
+#volume svg{width:19px;height:19px}
+#morePanel #tunes{display:flex;width:100%;gap:10px;justify-content:flex-start;font-size:12.5px;padding:0 12px;height:43px;background:#d6f0ff0b;color:#f6fbff;border:1px solid #d6f0ff1e;border-radius:12px}
+#morePanel #tunes svg{width:17px;height:17px;color:#bce8ff}
+#morePanel #tunes .i-right{margin-left:auto;width:14px}
+#morePanel #tunes:hover{background-color:#c9edff22}
+#morePanel>div:empty{display:none}
+body:not(.handheld) #morePanel{top:calc(var(--top) + 55px);width:259px}
+body[data-mode=camera] .actions{display:none}
 header :is(#help,#fullscreen) span,#navigator .actions :is(b,span){display:none}
 #eventsOpen{height:42px;padding:0 15px;font-size:13px}
 body:not(.handheld) #eventsMenu{top:50%;transform:translate(-50%,-50%);padding:4px 6px}
@@ -890,27 +882,27 @@ body:not(.handheld) #eventsMenu button{height:45px;font-size:13px;gap:9px;paddin
  body:not(.handheld) #eventsMenu button:hover{background-color:#e7feff22}
  #eventsMenu button+button:before{display:none}
 }
-.handheld #soundTools{height:37px}
-.handheld #soundTools button{width:35px}
-.handheld #soundTools button svg{width:17px;height:17px}
+
+
+
 .handheld #eventsMenu.expand{width:min(378px,100%);padding:9px;gap:6px}
 .handheld #eventsMenu button{height:92px;align-items:flex-end;padding:7px 9px 10px;box-shadow:inset 0 -58px 32px -18px #02152ad6}
 .handheld #eventsMenu button+button{margin:0}
 .handheld #eventsMenu button>span{font-size:clamp(11px,3.02vw,12.5px);letter-spacing:0;white-space:normal;text-wrap:balance}
 .handheld #eventsMenu button>span small{font-size:10px}
-.handheld #eventsMenu button svg{display:none}
+.handheld #eventsMenu button svg{display:block}
 @media(max-width:415px){
- .handheld header{gap:5px}.handheld .tools{gap:4px}.handheld #eventsOpen{padding:0 9px;font-size:11px;width:auto}.handheld #eventsOpen svg{display:none}
+ .handheld header{gap:5px}.handheld .tools{gap:4px}.handheld #eventsOpen{padding:0 9px;font-size:11px;width:auto}.handheld #eventsOpen{gap:4px} .handheld #eventsOpen svg{display:block;width:16px;height:16px}
 }
 @media(max-width:380px){
- .handheld #soundTools{height:35px}.handheld #soundTools button{width:32px}
- .handheld #eventsOpen{width:45px;padding:0;font-size:11px}
+
+ .handheld #eventsOpen{width:auto;padding:0 7px;font-size:11px}
  .handheld #brand{font-size:12px;gap:4px}.handheld #brand small{font-size:6.5px;gap:3px}.handheld #brand img{width:28px}
  .handheld #eventsMenu button{padding-inline:6px}
 }
 @media(max-width:350px){
- .handheld header #brand img{display:none}.handheld #soundTools button{width:30px}
- .handheld header .tools #eventsOpen{width:44px;padding:0 2px}
+  .handheld header #brand img{display:none}
+ .handheld header .tools #eventsOpen{width:auto;padding:0 6px}
  .handheld #eventsMenu button>span{font-size:10.5px}
 }
 #weather{overflow:auto;overscroll-behavior:contain;max-height:calc(100dvh - var(--top) - var(--bottom) - 62px)}
@@ -955,8 +947,18 @@ body[data-act] #daylight{width:40px;height:40px;padding:0}
 @media(max-height:475px){
  .handheld #eventsMenu button{height:66px}
 }
-#eventsMenu .programIcon{font:normal 18px/1.1 "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif}
-.handheld #eventsMenu .programIcon{position:absolute;top:10px;left:10px;font-size:18px;filter:drop-shadow(0 1px 3px #04142b99)}
+.handheld #eventsMenu button svg{position:absolute;top:10px;left:10px;font-size:18px;filter:drop-shadow(0 1px 3px #04142b99)}
 .handheld #eventsMenu button>span{display:block;white-space:nowrap}
 .handheld #eventsMenu button>span small{display:block;margin-bottom:3px}
-@media(max-height:475px){.handheld #eventsMenu .programIcon{top:7px;font-size:15px}.handheld #eventsMenu button{padding-bottom:6px}}
+@media(max-height:475px){.handheld #eventsMenu button svg{top:7px;font-size:15px}.handheld #eventsMenu button{padding-bottom:6px}}
+#haze,#haze span{display:flex;align-items:center}
+#haze{margin:11px 0 1px;padding:5px 0;gap:5px}
+#haze span{gap:7px;margin:0 10px 0 4px;font-size:13px;font-weight:600}
+#haze svg{width:17px;height:17px}
+#haze button{min-height:37px;flex:1;font-size:12px;border:1px solid #ffffff1c;border-radius:12px;background:#ffffff0a}
+body[data-act] #weather{width:min(318px,calc(100% - 28px))}
+body[data-mode=camera] #morePanel #viewTools{display:none}
+@media(max-width:365px){.handheld #brand{font-size:11.5px;letter-spacing:.01em}
+ .handheld header .tools #eventsOpen{gap:3px;padding:0 6px}
+ #haze span{margin-right:6px;font-size:12px}
+}

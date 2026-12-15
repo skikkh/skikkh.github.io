@@ -133,17 +133,6 @@ function events(){
     sound.scrollTop=0
   }
   $('#listen').onclick=()=>{sound.close();music.song()}
-  let hazeLevel=0
-  $('#haze').onclick=()=>{
-    hazeLevel=(hazeLevel+1)%3
-    world.light.uniforms.thickness.value=[1,2.45,0][hazeLevel]
-    const caption='霞の濃さ　'+['標準','濃い','なし'][hazeLevel],button=$('#haze')
-    button.querySelector('span').textContent=['標準','濃い','なし'][hazeLevel]
-    button.title=caption;button.setAttribute('aria-label',caption)
-    button.setAttribute('aria-pressed',String(hazeLevel!==2))
-    button.style.color=['','#8fffe4','#b4bec4'][hazeLevel]
-    message(caption,1950)
-  }
   $('#retry').onclick=()=>location.reload()
   $('#brand').onclick=()=>go(spots[0])
   $('#prev').onclick=()=>next(-1);$('#next').onclick=()=>next(1)

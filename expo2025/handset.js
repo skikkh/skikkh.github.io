@@ -79,7 +79,7 @@ export function handset(){
   events.addEventListener('click',e=>{if(e.target.closest('button'))display('')})
   tray.addEventListener('click',e=>{
     const b=e.target.closest('button')
-    if(b&&!['prev','next','haze','labels','pace','closer','farther','mapSpan'].includes(b.id))display('')
+    if(b&&!['prev','next','labels','pace','closer','farther'].includes(b.id))display('')
   })
   document.addEventListener('keydown',e=>{
     if(e.code==='KeyH'&&!e.repeat&&!e.altKey&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('input,textarea,select')&&
