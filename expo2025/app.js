@@ -4,6 +4,7 @@ import {handset} from './handset.js'
 import {skyClock} from './clock.js'
 import {stations,cameras} from './cameras.js'
 import {icons,icon} from './icons.js'
+import {endModels} from './resources.js'
 import {createWorld} from './world.js'
 import {controls,spots} from './tour.js'
 import {atlas} from './map.js'
@@ -15,6 +16,7 @@ import {player} from './player.js?audio=15'
 const $=q=>document.querySelector(q)
 const body=document.body,canvas=$('#scene'),music=player()
 const params=new URLSearchParams(location.search)
+const lightweight=params.get('lite')==='1'
 const touched=matchMedia('(pointer:coarse)').matches
 icons()
 handset()
@@ -52,9 +54,12 @@ function spot(s){
   else if(s.mode==='air')hint(touched?'ドラッグで回転　ピンチで拡大・縮小':'ドラッグで回転　スクロールでズーム')
 }
 function fail(reason){
+  if(failed)return
+  endModels()
   field?.halt()
+  delete body.dataset.act
   stop=true;failed=true;loading=false;body.dataset.mode='air'
-  body.classList.remove('loading');body.classList.add('failed')
+  body.classList.remove('loading','visiting','uncluttered');body.classList.add('failed')
   $('#fallback').hidden=false
   if(reason)$('#reason').textContent=reason
   message('')
@@ -194,7 +199,7 @@ let pending=params.has('show')&&Object.hasOwn(acts,params.get('show'))?params.ge
 const small=innerWidth<800||navigator.maxTouchPoints>1
 function resize(){
   if(!world||stop)return
-  const cap=small?1160000:2640000
+  const cap=lightweight?520000:small?1160000:2640000
   const fixed=body.dataset.mode==='camera'
   const width=fixed?Math.min(innerWidth,innerHeight*16/9):innerWidth
   const height=fixed?width*9/16:innerHeight
@@ -205,6 +210,14 @@ function resize(){
   frameCounter=0;frameStart=0
 }
 function frame(t){
+  if(stop)return
+  try{drawFrame(t)}
+  catch(error){
+    console.error(error)
+    fail('3D表示を続けられませんでした。表示方法を切り替えてお試しください。')
+  }
+}
+function drawFrame(t){
   if(stop)return
   if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
@@ -236,7 +249,12 @@ async function start(){
       fail('3D表示用のメモリを確保できませんでした。他のタブを閉じてから再読み込みしてください。')
     })
     field=soundfield(music)
-    world=await createWorld(canvas,v=>{$('#loading').value=v})
+    world=await createWorld(canvas,v=>{
+      $('#loading').value=v
+      if(stop)throw new Error('3D表示は停止済みです')
+      if(v===100)$('#loadText').textContent='最初の景色を描いています'
+    },false,lightweight)
+    if(stop)return
     resize();addEventListener('resize',resize)
     const ui={spot,engaged,knob:$('#stick b'),message}
     field.attach(world)
@@ -258,9 +276,18 @@ async function start(){
       await world.detail(nav.focus.base,41,1).catch(e=>console.warn('入口の読み込み',e))
     }
     if(!pending&&params.get('inside')==='P12')await gallery.enter(+params.get('stop')||1)
+    if(stop)return
+    await new Promise(requestAnimationFrame)
     frame(performance.now())
-    requestAnimationFrame(()=>{body.classList.remove('loading');loading=false})
+    if(stop)return
+    const gl=world.renderer.getContext()
+    if(gl.isContextLost()||gl.getError()===gl.OUT_OF_MEMORY){
+      fail('3D表示に必要なメモリが足りません。表示方法を切り替えてお試しください。')
+      return
+    }
+    requestAnimationFrame(()=>{if(!stop){body.classList.remove('loading');loading=false}})
   }catch(e){
+    if(stop){endModels();return}
     console.error(e)
     fail(canvas.getContext('webgl2')?'会場のデータを読み込めませんでした。通信環境を確認して再読み込みしてください。':null)
   }

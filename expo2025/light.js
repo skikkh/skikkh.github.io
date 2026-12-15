@@ -1,3 +1,5 @@
+import {uploadLighting} from './static-memory.js'
+import {layered} from './volume-layers.js'
 import {readModel} from './resources.js'
 import {reflectedIris} from './irisLight.js'
 import {areaRig,localLight} from './linear-light.js'
@@ -646,17 +648,18 @@ void main(){
   if(any(isnan(result))||any(isinf(result)))result=max(base*.41,vec3(.027));
   gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);
 }`
-export async function sunlight(renderer,scene,terrain,mobile){
+export async function sunlight(renderer,scene,terrain,mobile,lightweight=false){
   const cutouts=[]
   const [optData,bounce,vapor,beam,skyLight,stoneN,woodN,sky,wood,stone,grass,grain,island]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),voxel('bounce',456,288,24),voxel('vapor',96,96,96),voxel('beam',2048,48,32),voxel('skyLight',832,592,24),texture('stoneNormal',true),texture('woodNormal',true),texture('sky1'),texture('hinoki_planks',true),texture('concrete_pavement_02',true),texture('grass_ground',true),texture('wear',true),texture('island')])
   vapor.wrapS=vapor.wrapT=vapor.wrapR=T.RepeatWrapping
+  if(lightweight)uploadLighting(renderer,bounce,vapor,beam,skyLight)
   sky.wrapS=T.RepeatWrapping;sky.needsUpdate=true
   const sun=v3(-.88,1.18,.49).normalize()
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
   const rig=areaRig(mobile)
   const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
-  const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+cloudShader+heavens+`
+  const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+layered(cloudShader)+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
   dome.renderOrder=-100
   scene.add(dome)
@@ -685,7 +688,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
     }
   })
   function material(kind,tex=null,tint=[.78,.75,.7],vertexColors=false,facades=false){
-    return new T.ShaderMaterial({defines:facades?{FACADES:1}:kind===1?{PAVING:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:frag,side:T.DoubleSide,vertexColors})
+    return new T.ShaderMaterial({defines:facades?{FACADES:1}:kind===1?{PAVING:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:layered(frag),side:T.DoubleSide,vertexColors})
   }
   let dirty=true,near=v3(999,0,0)
   function update(p,sec){
@@ -703,6 +706,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
   async function loadCloud(){
     if(!cloudPromise)cloudPromise=Promise.all([voxel('cloud',640,88,80),texture('sky3')]).then(([cloud,cirrus])=>{
       cirrus.wrapS=T.RepeatWrapping;cirrus.needsUpdate=true
+      if(lightweight)uploadLighting(renderer,cloud)
       uniforms.cloud.value=cloud;uniforms.cirrus.value=cirrus
       uniforms.skyReady.value=1
     }).catch(e=>{cloudPromise=null;throw e})

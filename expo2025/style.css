@@ -90,6 +90,13 @@ body:not(.loading) #welcome{display:none}
 #fallback{top:50%;transform:translate(-50%,-50%);padding:30px;width:min(480px,90%);background:#0a1f2df0;border-radius:25px}
 #fallback h2{font-size:19px}
 #fallback p{font-size:14px;line-height:1.8;margin:14px auto}
+.loadChoices{display:flex;justify-content:center;gap:8px;margin-top:18px;white-space:nowrap}
+.loadChoices a,#fallback a[data-light]{display:inline-flex;align-items:center;justify-content:center;border-radius:32px;color:white;border:1px solid #ffffff5c;background:#092335d9;padding:0 16px;min-height:44px;text-decoration:none;letter-spacing:.025em;font-size:13px;font-weight:600}
+.loadChoices a:focus-visible,#fallback a[data-light]:focus-visible{outline:3px solid white;outline-offset:2px}
+#fallback a[data-light]{margin:5px;background:#eaf5ff;color:#123144}
+body.failed #fallback{z-index:19;max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+body.failed #viewer>#gallery,body.failed #viewer>#morePanel,body.failed #viewer>#liftAction{display:none!important}
+@media(max-height:520px){#welcome{bottom:7%}.loadChoices{margin-top:10px}#fallback p{margin:6px auto}}
 #fallback button{margin:5px;background:#fff2;border-radius:40px;height:45px;padding:0 16px}
 #stick{display:none;position:absolute;bottom:86px;left:calc(50% - 50vw + var(--edge));width:104px;height:104px;border-radius:50%;background:#0e213544;border:1px solid #fff8;box-shadow:0 2px 15px #0c263925;touch-action:none;pointer-events:auto;align-items:center;justify-content:center;cursor:move}
 #stick svg{width:89%;height:89%;stroke-width:.44;opacity:.92}

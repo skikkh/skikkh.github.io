@@ -11,8 +11,8 @@
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=f8dea3a2f8">
-  <link rel="modulepreload" href="./visit.min.js?v=3b861d2dbb">
+  <link rel="stylesheet" href="./style.css?v=3fedc9d999">
+  <link rel="modulepreload" href="./visit.min.js?v=a3a3b02469">
   <link rel="preload" as="image" href="./cover.jpg">
 </head>
 <body data-mode="air" class="loading">
@@ -75,10 +75,15 @@
     <section id="welcome" aria-label="会場を読み込み中">
       <span id="loadText">夢洲を読み込んでいます</span>
       <progress max="100" value="0" id="loading"></progress>
+      <div class="loadChoices">
+        <a data-light href="?lite=1">軽量3Dで開く</a>
+        <a href="./film.mp4">映像で見る</a>
+      </div>
     </section>
     <section id="fallback" hidden>
       <h2>3D表示を開始できませんでした</h2>
       <p id="reason">WebGL 2 対応のブラウザで、ハードウェアアクセラレーションを有効にしてください。</p>
+      <a data-light href="?lite=1">軽量3Dで開く</a>
       <button id="retry">再読み込み</button>
       <button id="flatFilm"><i data-icon="play"></i> 映像で巡る</button>
       <p>上のボタンから各ショーの記録映像もご覧いただけます。</p>
@@ -208,6 +213,7 @@
     <form method="dialog"><button class="close" aria-label="閉じる"><i data-icon="x"></i></button></form>
     <h2 id="infoTitle">夢洲回遊　先行公開版</h2>
     <p>大阪・関西万博の会場を巡る、個人制作の非公式3Dツアーです。建物は外観を中心に再構成しています。会場の細部、各館の映像演出、カメラの位置は現在も実景と照合中です。</p>
+    <p>動作が重いときは、画面の解像度を抑えて表示できます。<a data-light href="?lite=1">軽量3Dで開く</a></p>
     <div id="mediaShelf">
       <button id="movie"><i data-icon="play"></i>映像を見る</button>
       <button id="music" aria-pressed="false"><i data-icon="music"></i>万博の音楽</button>
@@ -309,8 +315,19 @@
     <p class="fine">公式の音源は各配信元から再生します。公式の音源データはサイトや60秒の映像「夢洲回遊」に収録していません。</p>
   </dialog>
   <noscript>3Dの表示には JavaScript が必要です。<a href="./film.mp4">60秒の映像を見る</a></noscript>
+  <script type="module" data-display-mode>
+    const next=new URL(location.href)
+    const lite=next.searchParams.get('lite')==='1'
+    if(lite)next.searchParams.delete('lite')
+    else next.searchParams.set('lite','1')
+    for(const a of document.querySelectorAll('[data-light]')){
+      a.href=next.href
+      if(lite)a.textContent='通常の3Dで開く'
+    }
+    if(lite)document.querySelector('#loadText').textContent='軽量3Dを読み込んでいます'
+  </script>
   <script type="module">
-    const entry="./visit.min.js?v=3b861d2dbb"
+    const entry="./visit.min.js?v=a3a3b02469"
     for(let attempt=0;attempt<3;attempt++){
       try{
         await import(attempt?entry+'&retry='+attempt:entry)

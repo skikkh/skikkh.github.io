@@ -1,3 +1,4 @@
+import {volumeTexture} from './volume-layers.js'
 import {readModel} from './resources.js'
 import {relief} from './relief.js'
 import * as T from './lib/three.module.min.js'
@@ -16,7 +17,7 @@ export async function voxel(name,w,h,d){
   }else data=new Uint8Array(await unpack(name))
   const rgba=['cloud','bounce'].includes(name)
   if(data.length!==w*h*d*(rgba?4:1))throw Error(name)
-  const t=new T.Data3DTexture(data,w,h,d)
+  const t=volumeTexture(data,w,h,d)
   t.format=rgba?T.RGBAFormat:T.RedFormat
   t.minFilter=t.magFilter=T.LinearFilter
   t.unpackAlignment=1

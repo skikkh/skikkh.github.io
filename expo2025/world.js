@@ -1,4 +1,5 @@
-import {readModel} from './resources.js'
+import {volumeLimit,adaptVolumes} from './volume-layers.js'
+import {beginModels,endModels,readModel} from './resources.js'
 import {roofLinks} from './roof-links.js'
 import {indiaRoof} from './india.js'
 import {turkiyeFront} from './turkiye.js'
@@ -41,10 +42,12 @@ import {finish} from './post.js'
 import {eastStage} from './east-stage.js'
 import {island,water} from './bay.js'
 
-export async function createWorld(canvas,progress,film=false){
-  const mobile=!film&&(innerWidth<800||navigator.maxTouchPoints>1)
+export async function createWorld(canvas,progress,film=false,lightweight=false){
+  const mobile=!film&&(lightweight||innerWidth<800||navigator.maxTouchPoints>1)
   resolution(film?'film':mobile?'mobile':'desktop')
   const renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:film,powerPreference:'high-performance'})
+  const gl=renderer.getContext()
+  volumeLimit(gl.getParameter(gl.MAX_3D_TEXTURE_SIZE))
   renderer.autoClear=true
   const camera=new T.PerspectiveCamera(48,1,.12,6200)
   camera.rotation.order='YXZ'
@@ -53,7 +56,7 @@ export async function createWorld(canvas,progress,film=false){
   const [terrainMap,db,street,guide]=await Promise.all([terrain(),readModel('model/places.json'),readModel('model/street.json'),readModel('model/guide.json')])
   for(const [key,boxes] of Object.entries(db))boxes.forEach((b,i)=>b.street=street[key+'-'+i])
   progress(28)
-  const light=await sunlight(renderer,scene,terrainMap,mobile)
+  const light=await sunlight(renderer,scene,terrainMap,mobile,lightweight&&!film)
   const buildingMat=(g,t)=>light.material(0,t,undefined,false,true)
   const finishes=[
     [.51,.49,.455],[.68,.66,.64],[.67,.66,.65],[.63,.66,.67],
@@ -62,6 +65,7 @@ export async function createWorld(canvas,progress,film=false){
   ]
   const ringMat=(g,t)=>g===200?webnet(light):g>=200?light.material(5,null,finishes[g-200]):g===100?light.material(2,t):light.material(0,t)
   progress(53)
+  if(!film)beginModels()
   const [low,ring]=await Promise.all([loadMeshes('low',buildingMat),loadMeshes('timber',ringMat)])
   const lifts=escalators(scene,light,ring,mobile)
   roofLinks(scene,light)
@@ -245,6 +249,8 @@ export async function createWorld(canvas,progress,film=false){
     camera.near=camera.position.y>80?1.2:range<.71?.013:.131
     camera.updateProjectionMatrix()
   }
+  endModels()
+  adaptVolumes(scene)
   progress(100)
   return {infinity,reborn,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }
