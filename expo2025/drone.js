@@ -1,6 +1,6 @@
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
-import {rays} from './rays.js'
+import {rays} from './night-rays.js'
 import {golden} from './golden.js'
 import {encore} from './encore.js'
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
@@ -65,7 +65,7 @@ function track(a,b,r=1){
   return pairs
 }
 export async function droneSwarm(light,mobile){
-  const [search,first,end,columns]=await Promise.all([unpack('shafts').then(rays),unpack('paths').then(paths),unpack('applause').then(encore),
+  const [search,first,end,columns]=await Promise.all([unpack('night-rays').then(rays),unpack('paths').then(paths),unpack('applause').then(encore),
     Promise.all([unpack('stageflight'),unpack('sky-flux')]).then(([a,b])=>golden(a,light,mobile,new Uint8Array(b)))])
   const geometry=new T.BufferGeometry()
   const xyz=new T.BufferAttribute(new Float32Array(total*3),3)

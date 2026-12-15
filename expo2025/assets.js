@@ -169,6 +169,7 @@ const hashes={
   "model/mercury.dat": "8949883979",
   "model/moon.webp": "a6dd3434ec",
   "model/nav.dat": "698d31d1c1",
+  "model/night-rays.dat": "71c32284d8",
   "model/noon.dat": "eb74856b16",
   "model/ntt.dat": "3d496edc58",
   "model/osaka.dat": "1977714a32",
