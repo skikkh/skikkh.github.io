@@ -116,6 +116,8 @@ export async function droneSwarm(light,mobile){
       if(i<2376)pairs=first(i)
       else{
         const a=end.sample(i-2376),b=end.sample(i-2375)
+        apply.tone(i-2376,a)
+        apply.tone(i-2375,b)
         if(a.length===end.stable&&b.length===end.stable)pairs=a.map((p,k)=>[p,b[k]])
         else pairs=track(a,b,.324)
       }
