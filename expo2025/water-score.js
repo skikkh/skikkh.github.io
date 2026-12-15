@@ -1,3 +1,5 @@
+import {lampClock} from './lamp-clock.js'
+import {jetLightLink} from './jet-light-link.js'
 import {sectionRows} from './sparse-water.js'
 import {applyWave} from './wave-points.js'
 import {applyCrests} from './jet-crest.js'
@@ -14,7 +16,7 @@ function raster(w,h){
   return tex
 }
 export async function waterScore(){
-  const [buf,pulses,wash,sections,spots,redData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('section-runs'),unpack('fan-points'),unpack('red-tide')])
+  const [buf,pulses,wash,sections,spots,redData,clockData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('section-runs'),unpack('fan-points'),unpack('red-tide'),unpack('lamp-clock')])
   const wave=redTide(redData,nozzles.length)
   const projection=new Uint8Array(wash)
   const [first,rate,count,channels]=new Uint32Array(pulses,0,4)
@@ -31,6 +33,7 @@ export async function waterScore(){
   let hadPoints=false
   const data=new Uint8Array(buf,16+4*(n+1),n*stride)
   const measuredAt=await applyCrests(data,false,bands)
+  const lightAt=lampClock(clockData,n,jets),linked=jetLightLink(raster)
   const foreground=await applyWave(data,bands)
   const section=sectionRows(sections,n,rows,bands)
   const lights=new Uint8Array(buf,data.byteOffset+data.length,n*165)
@@ -60,15 +63,12 @@ export async function waterScore(){
     return frames[k]
   }
   let stamp=-1
-  function update(t,uniforms,surface,ignition){
+  function update(t,uniforms,surface,ignition,curves){
     const f=Math.max(0,Math.min(n-1,t*5)),i=Math.min(n-2,Math.floor(f)),u=f-i
     const power=uniforms.eventColor.value
     if(stamp!==f){
       const out=illuminated.image.data
-      for(let k=0;k<stride;k++){
-        const j=stride*i+k
-        out[k]=data[j]+u*(data[j+stride]-data[j])+.5
-      }
+      lightAt(data,out,i,u)
       // 空撮で灯具の位置が同定できた時刻だけ、直射の色と観測範囲を10Hzで補間する。
       const at=(t-456)*10,active=at>=0&&at<=580
       const waveLit=foreground.light(t,emit.image.data)
@@ -151,6 +151,7 @@ export async function waterScore(){
       surface.lamps.needsUpdate=true
     }
     surface.a.value=read(i);surface.b.value=read(i+1);surface.u.value=u
+    linked.update(curves,i,u,surface)
   }
   return {illuminated,profile,emit,update}
 }

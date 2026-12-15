@@ -25,7 +25,12 @@ const records=[
 {"id":"015","group":"7","label":"3-7-0","pose":[-6.60412896,-231.06270652,0.99996562,0.00829216],"bounds":[-22.5571,31.8653,-0.024,3.5022],"count":30},
 {"id":"186","group":"34","label":"3-34-0","pose":[-422.70884706,-265.49426291,0.55374414,-0.83268687],"bounds":[-45.2924,10.2219,-0.026,4.3943],"count":92,"windows":[[-24.6243,1.8136,-22.9844,3.5297],[-22.8371,1.8136,-21.1971,3.5295],[-21.0526,1.8134,-19.4107,3.5292],[-42.5064,1.8816,-40.8665,3.5965],[-40.7192,1.8814,-39.0793,3.5965],[-38.932,1.8811,-37.2893,3.5963],[-37.1448,1.8811,-35.5021,3.5961],[-35.3576,1.8809,-33.7149,3.5958],[-33.5676,1.8807,-31.9276,3.5956],[-31.7803,1.8804,-30.1404,3.5954],[-29.9931,1.8802,-28.3532,3.5954]]},
 {"id":"225","group":"55","label":"3-55-0","pose":[323.63554208,185.30033931,0.28472881,-0.95860811],"bounds":[-26.3691,25.9917,-0.026,8.2618],"count":78,"windows":[[-10.9369,4.7103,-8.9906,5.6633],[-8.7374,4.7104,-6.7905,5.6634],[-6.5373,4.7104,-4.5902,5.6634],[-4.3379,4.7104,-2.3909,5.6636],[-2.1378,4.7105,-0.1906,5.6636],[0.0617,4.7105,2.0086,5.6636],[2.2618,4.7107,4.209,5.6637],[4.4612,4.7107,6.4082,5.6637],[6.6614,4.7108,8.6086,5.6638]]},
-{"id":"220","group":"52","label":"3-52-0","pose":[129.37737878,48.05337195,0.95388089,0.30018535],"bounds":[-10.7743,18.7145,-0.0257,7.9486],"count":5}
+{"id":"220","group":"52","label":"3-52-0","pose":[129.37737878,48.05337195,0.95388089,0.30018535],"bounds":[-10.7743,18.7145,-0.0257,7.9486],"count":5},
+{"id":"012","group":"5","label":"3-5-0","pose":[36.10701325,-270.03440443,0.82694114,-0.56228849],"bounds":[-1.4596,-0.0458,-0.0258,5.1669],"count":6},
+{"id":"025","group":"24","label":"3-24-0","pose":[-580.50908339,-626.92480854,0.99829771,0.05832398],"bounds":[-1.3907,0.0177,-0.0233,7.5228],"count":2},
+{"id":"139","group":"19","label":"3-19-0","pose":[85.48809991,-58.21835563,0.93938644,0.34286019],"bounds":[-6.4123,1.8671,-0.0258,6.6201],"count":10},
+{"id":"157","group":"26","label":"3-26-0","pose":[-552.32996575,-475.30617575,0.83273915,0.55366552],"bounds":[-9.3049,20.057,-0.0243,4.1325],"count":2},
+{"id":"240","group":"64","label":"3-64-0","pose":[609.85218522,502.73510509,0.77722069,0.62922809],"bounds":[-9.4718,4.2562,-0.026,5.3655],"count":2}
 ]
 // 確認した矩形の内側だけを切り抜く。外側のUV・照明区画は旧三角形から補間。
 function outside(g,ids,pose,holes){
@@ -331,12 +336,77 @@ function assemble(light,r){
   geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
   pieces(10,geo)(0,0,0,1,1,1,0x9a9ba1)
   box(-6.78,8.84,1.59,2.11,-.006,.674,0x808389,metal)
+ }else if(id==='012'){
+  // 円筒正面の下端。隣接パネルの円弧状の意匠は覆わない。
+  bay(l,-.963,b,2.27,.046,-.145,0x394146,0x888888)
+  box(-1.044,-.957,b,2.721,-.012,.197,0x797d7d,metal)
+  box(-.131,h,b,2.721,-.008,.158,0x6e7474,metal)
+  box(l,-1.044,2.262,2.322,-.011,.097,0x848887,metal)
+ }else if(id==='025'){
+  // 低い機器の上端と前縁。背面は元の多角形の壁に沿う。
+  // 立ち上がりの写真との重なりを避ける。連続する壁面の下部だけ元の稜線上に張り直す。
+  holes.push([-4.71,.02,b-.01,2.50])
+  const wall=new T.BufferGeometry()
+  const faces=[],edge=[[-4.698,-1.983],[-3.684,-1.081],[-2.666,-.503],[-1.391,0],[.018,0]]
+  for(let i=1;i<edge.length;i++){
+   const [x,z]=edge[i-1],[X,Z]=edge[i]
+   faces.push(x,b,z,X,b,Z,X,2.50,Z,x,b,z,X,2.50,Z,x,2.50,z)
+  }
+  wall.setAttribute('position',new T.Float32BufferAttribute(faces,3));wall.computeVertexNormals()
+  pieces(0,wall)(0,0,0,1,1,1,0x495968)
+  const position=[],normal=[]
+  for(const [points,top] of [
+   [[[-4.18,-1.58],[-3.08,-.738],[-3.33,-.17],[-3.58,-.19],[-4.02,-.54],[-4.28,-.95]],1.35],
+   [[[-3.06,-.728],[-2.08,-.312],[-2.25,.26],[-2.6,.16],[-3.0,0],[-3.29,-.16]],.75],
+   [[[-2.07,-.308],[-1.39,-.025],[-.86,-.024],[-.92,.485],[-1.29,.492],[-1.78,.425],[-2.14,.32]],1.35],
+   [[[-.795,-.024],[.018,-.024],[.277,-.134],[.34,.497],[-.21,.533],[-.72,.552]],1.35]
+  ]){
+   const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
+   const g=new T.ExtrudeGeometry(shape,{depth:top-b,bevelEnabled:false})
+   g.rotateX(-Math.PI/2);g.translate(0,b,0)
+   position.push(...g.attributes.position.array);normal.push(...g.attributes.normal.array);g.dispose()
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  g.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
+  pieces(10,g)(0,0,0,1,1,1,0x79797a)
+ }else if(id==='139'){
+  // 外壁前の2台。手前の樹幹と干渉しない範囲。
+  box(-3.34,-2.39,b,1.65,-.009,.62,0x84817b,metal)
+  box(-2.07,-1.1,b,1.65,-.009,.62,0x83837e,metal)
+ }else if(id==='157'){
+  // 左右の点群で共通する約42cm奥の面。中央に明瞭な面の測点はない。
+  holes.push([-1.93,6.37,b-.006,2.62])
+
+  for(const x of [-1.93,6.3])box(x,x+.07,b,2.62,-.42,.002,0x686e73)
+  box(-1.86,6.3,2.53,2.62,-.42,.003,0x515860)
+ }else if(id==='240'){
+  // 上部の水平2本、柱と桟。左端の既存の折返しまでが約0.1m。
+  const u=x=>x/36-10,y=p=>6-p/36
+  box(u(221),u(237),b,t,-.008,.1,0xa2a5a5,metal)
+  box(u(237),h,y(75),y(69),-.008,.081,0x82888b,metal)
+  box(u(237),h,y(124),y(104),-.008,.1,0x878d94,metal)
+  for(const x of [329,417])box(u(x-2),u(x+2),y(104),y(75),-.008,.071,0x686d71,metal)
  }
  return {root:finish(),holes}
 }
 function openRun(r){
  const [l,h,b,t]=r.bounds
- const choose=panel(...r.pose,l-.004,h+.004,b-.004,t+.004,r.count,.009)
+ const pick=panel(...r.pose,l-.004,h+.004,b-.004,t+.004,r.count,.009)
+ const choose=r.id==='025'?(index,p)=>{
+  if(!pick(index,p))return null
+  const offsets=[]
+  const [x,z,nx,nz]=r.pose
+  const inside=k=>{
+   const u=(p[k]-x)*nz-(p[k+2]-z)*nx,v=(p[k]-x)*nx+(p[k+2]-z)*nz
+   return u>=-4.705&&u<=.024&&v<=.006&&v>=-1.99&&p[k+1]<=7.53
+  }
+  for(let i=0;i<index.length;i+=3){
+   const a=index[i],b=index[i+1],c=index[i+2]
+   if(Math.min(p[3*a+1],p[3*b+1],p[3*c+1])<.01&&a!==b&&b!==c&&a!==c&&inside(3*a)&&inside(3*b)&&inside(3*c))offsets.push(i)
+  }
+  return offsets.length===8?offsets:null
+ }:pick
  const cache=new WeakMap()
  return (meshes,light)=>{
   const m=meshes.find(o=>o.userData.label===r.label)
@@ -352,12 +422,22 @@ function openRun(r){
     child.geometry.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(child.geometry.attributes.position.count).fill(id),1))
    }
    const shape=holes.length?outside(g,ids,r.pose,holes):null
+   let inset=null
+   if(r.id==='157'){
+    // 左右の実測点に合わせたセットバックのみ。中央の像の意味は未確認なので既存の面を保持。
+    const [x,X,y,Y]=holes[0]
+    const center=outside(g,ids,r.pose,[[-12,x,-1,6],[X,21,-1,6],[x,X,Y,6]])
+    if(!center)return
+    center.translate(0,0,-.42)
+    inset=new T.Mesh(center,m.material);root.add(inset)
+   }
    const rest=shape?new T.Mesh(shape,m.material):null
    if(rest)root.add(rest)
-   state={root,rest,replace:holes.length>0}
+   state={root,rest,inset,replace:holes.length>0}
    cache.set(light,state)
   }
   if(state.rest)state.rest.material=m.material
+  if(state.inset)state.inset.material=m.material
   if(state.replace){
    for(const i of ids)index[i+1]=index[i+2]=index[i]
    g.index.needsUpdate=true

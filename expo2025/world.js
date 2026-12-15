@@ -1,3 +1,4 @@
+import {cornerSlats} from './corner-slats.js'
 import {measuredBays} from './measured-bays.js'
 import {windowRuns} from './window-runs.js'
 import {install as mobilityGable} from './mobility-gable.js'
@@ -191,6 +192,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
             if(g.key==='59')nordicScreen(meshes,light)
             measuredBays(g.key,meshes,light)
             windowRuns(g.key,meshes,light)
+            if(g.key==='13')cornerSlats(meshes,light)
           }catch(e){freeMeshes(meshes);throw e}
           g.hi=meshes
           g.lo.forEach(m=>m.visible=false)

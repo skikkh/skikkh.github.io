@@ -156,5 +156,5 @@ export async function steering(stage,light,pixelHeight,mobile){
       for(const k of ['source','tip','tint'])spots.geometry.attributes[k].needsUpdate=true
     }
   }
-  return {update}
+  return {update,curves:lanes.slice(0,8)}
 }
