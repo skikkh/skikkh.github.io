@@ -1,3 +1,4 @@
+import {measuredPeaks} from './bank-observations.js'
 // 会期中の客席正面実写から、対岸24灯の直達光だけを再測定。
 // 公式秒×5、列内の灯番号を含む通し番号、現行tideのRGBからの差分。
 // 水煙や水幕の参照値は変更しない。
@@ -426,7 +427,7 @@ const samples=[
 ]
 export function bankPeaks(geo,lamps){
   const table=new Map()
-  for(const record of samples){
+  for(const record of samples.concat(measuredPeaks())){
     const tick=record[0]
     if(!table.has(tick))table.set(tick,[])
     table.get(tick).push(record)

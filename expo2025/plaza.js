@@ -84,19 +84,26 @@ export function plaza(scene,light,mobile){
       float v0=mode>.5&&mode<2.5?released(t):0.;
       float speed=v0*(.956+.044*offset.z);
       float y=age*(speed-4.905*age);
+      float sourceHeight=h;
       float f=min(1.5,age*4.905/max(.1,speed));
       float spread=.027+age*(.105+.335*f);
       vec3 band=vec3(0.);
-      float visibleWidth=0.,crest=0.;
+      float visibleWidth=0.,crest=0.,tipWidth=0.,tipWeight=0.;
       #ifndef IMPACT
       if(mode>1.5&&mode<2.5){
         float v=clamp((y/max(.1,h)-.1)/.79,0.,1.);
-        vec4 sampleBand=texture2D(sections,vec2(field.x,.1+.8*v));
+        vec4 sampleBand=texture2D(sections,vec2(field.x,(.5+4.*v)/6.));
+        // 直噴の見かけの上端だけを引き上げる。元の5断面の標高は固定する。
+        vec3 tip=texture2D(sections,vec2(field.x,5.5/6.)).rgb;
+        h+=18.*tip.r;
+        tipWidth=2.55*tip.g;
+        tipWeight=tip.b*smoothstep(.72,.89,y/max(.1,h));
         crest=sampleBand.a;
         band=sampleBand.rgb;
         band.rg/=max(.001,band.b);
         visibleWidth=band.r*.63;
         spread=mix(spread,visibleWidth*(.61+.73*f),band.b*.71);
+        spread=mix(spread,tipWidth*(.61+.73*f),tipWeight*.71);
       }
       #endif
       vec3 p=origin;
@@ -107,11 +114,12 @@ export function plaza(scene,light,mobile){
       float width=(.052+spread*.72)*max(.5,1.-f*.33)*(1.+.17*finish);
       if(mode>1.5&&mode<2.5){
         vec3 hue=led/max(.032,max(led.r,max(led.g,led.b)));
-        float heightWeight=smoothstep(0.,.24,y/max(.1,h));
+        float heightWeight=smoothstep(0.,.24,y/max(.1,sourceHeight));
         float delta=pow(band.g,1.16);
         vec3 core=hue*(.072+delta*1.84);
         led=mix(led*(.84+.36*heightWeight),core,band.b*.92);
         width=mix(width,visibleWidth*.904,band.b);
+        width=mix(width,tipWidth*.904,tipWeight);
       }
       p.xz+=vec2(viewMatrix[0][0],viewMatrix[2][0])*width*side;
       details=vec3(side,f,h);
@@ -137,6 +145,7 @@ export function plaza(scene,light,mobile){
           alpha*=mix(1.,abs(1.-2.*min(f,1.)),crest);
         }
         radius=mix(radius,max(radius,visibleWidth),crest*smoothstep(0.,.5,f));
+        radius=mix(radius,tipWidth,tipWeight);
         gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*radius/gl_Position.w,1.32,51.);
         alpha*=mix(.73-.57*f,.73*(1.-smoothstep(.5,1.,f)),crest)*(mode>1.5?clamp(3.93/sqrt(max(.5,v0)),1.,1.84):1.075);
         if(alpha<.001)gl_Position=vec4(-3.,-3.,-3.,1.);
@@ -144,7 +153,13 @@ export function plaza(scene,light,mobile){
     }`
   const spray=air+`
     varying float alpha;varying vec3 P,led,details;
-    float grain(vec2 p){return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));}
+    uniform float mode;
+    float grain(vec2 p){
+      if(mode<1.5)return fract(52.982*fract(dot(p,vec2(.06711056,.00583715))));
+      vec3 q=fract(p.xyx*vec3(.1031,.1030,.0973));
+      q+=dot(q,q.yzx+33.33);
+      return fract((q.x+q.y)*q.z);
+    }
     void main(){
       float noise=grain(gl_FragCoord.xy+P.xz*6.);
       float f=details.y;

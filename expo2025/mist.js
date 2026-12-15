@@ -1,3 +1,4 @@
+import {waterPath} from './jet-path.js'
 import * as T from './lib/three.module.min.js'
 import {optics,spectrum} from './rainbow.js'
 import {moonCode,moonUniforms} from './uplift.js'
@@ -72,22 +73,39 @@ float noise(vec2 p){
   return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
 }
 `
-const veilVertex=photometry+`
+const veilVertex=photometry+waterPath+`
 varying vec3 loc;
 varying float a;
+varying float sheetArea;
 void main(){
   float h=uv.y;
   float side=uv.x*2.-1.;
-  float age=curtain>.5?sqrt(2.*(1.-h)*extent.y/9.81):sqrt(2.*h*extent.y/9.81);
+  float age=curtain>.5?fallTime((1.-h)*sill):risingTime(h*extent.y,extent.y);
   vec2 p=(uv-vec2(.5,0.))*extent;
   float wave=sin(p.x*.58+age*4.8-time*2.63);
-  float arc=curtain>.5?.12:1.7;
-  float thick=curtain>.5?.047:.23+.42*h;
-  loc=vec3(p,arc*side*side+thick*(wave+noise(p*.55-time*.94)));
+  float jitter=wave+noise(p*.55-time*.94);
+  if(curtain>.5){
+    float drift=(.12*side*side+.047*jitter)*age/fallTime(sill);
+    loc=curtainPoint(side,h*sill,drift);
+  }else{
+    float spread=(.23+.42*h)*jitter*age/fallTime(extent.y);
+    loc=vec3(p.x,p.y+fanBase(extent.y),fanDepth(p.x,extent.x)+spread);
+  }
   a=age;
   gl_Position=projectionMatrix*modelViewMatrix*vec4(loc,1.);
+  // 門上の扇を真横から見るとき、奥行き方向で重なる面の寄与を抑える。
+  // 1セルの投影幅が既存の飛沫の広がりより小さいときだけ、立体の水粒へ移る。
+  sheetArea=1.;
+  if(extent.y>31.){
+    vec3 eye=normalize((modelViewMatrix*vec4(loc,1.)).xyz);
+    float facing=abs(dot(eye,normalize(normalMatrix[2])));
+    sheetArea=smoothstep(0.,.23+.42*h,facing*extent.x/58.);
+  }
+  // 投影の採光位置は既存の計測格子を保つ。
+  loc.xy=p;
 }`
 const veilFragment=photometry+`
+varying float sheetArea;
 varying vec3 loc;
 varying float a;
 void main(){
@@ -133,9 +151,9 @@ void main(){
     opacity=max(opacity,sheet*(1.-exp(-mass)));
     light*=mix(1.,water*1.21,sheet);
   }
-  gl_FragColor=vec4(light*(1.36+.24*dither),opacity);
+  gl_FragColor=vec4(light*(1.36+.24*dither),opacity)*sheetArea;
 }`
-const dropVertex=photometry+`
+const dropVertex=photometry+waterPath+`
 uniform float pixelHeight;
 varying vec3 energy;
 void main(){
@@ -143,18 +161,21 @@ void main(){
   float seed=position.z;
   float speed=sqrt(19.62*extent.y)*(.81+.26*seed);
   float rise=speed*sqrt(max(.013,1.-theta*theta));
-  float period=curtain>.5?sqrt(2.*extent.y/9.81):rise/4.905;
+  float period=curtain>.5?fallTime(sill):rise/4.905;
   float phase=fract(time/period+position.y);
   float age=period*phase;
   vec3 p;
   if(curtain>.5){
-    p=vec3(.5*extent.x*theta,extent.y-4.905*age*age,.12*theta*theta);
+    p=curtainPoint(theta,sill-4.905*age*age,.12*theta*theta*phase+age*(seed-.5)*.91);
   }else{
-    p=vec3(.5*extent.x*theta*phase*2.,age*(rise-4.905*age),theta*theta*1.7);
+    float x=extent.x*theta*phase;
+    p=vec3(x,fanBase(extent.y)+age*(rise-4.905*age),fanDepth(x,extent.x)+age*(seed-.5)*.91);
   }
-  p.z+=age*(seed-.5)*.91;
   vec4 pos=modelViewMatrix*vec4(p,1.);
   gl_Position=projectionMatrix*pos;
+  // 以降の測光は元の位置を参照する。左右の扇は原点・範囲ともそのまま。
+  if(curtain>.5)p.xy=vec2(.5*extent.x*theta,extent.y*(1.-phase*phase));
+  else p.y-=fanBase(extent.y);
   gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*(.045+.131*phase)/max(1.,-pos.z),1.,19.);
   energy=received(p.xy)*(.14+.255*position.z)*((curtain>.5&&time>=1344.)?.65:1.);
   if(dot(energy,energy)<.000003)gl_Position=vec4(3.,3.,1.,1.);

@@ -1,3 +1,4 @@
+import {measuredBeams} from './bank-observations.js'
 import {bankV} from './short-fans.js'
 import {waterSweep} from './water-sweep.js'
 import {fanBurst} from './fan-burst.js'
@@ -161,7 +162,7 @@ const vertex=`
    vec3 end=tip-origin;
    lengthM=length(end);
    vec3 d=end/lengthM;
-   vec3 a=normalize(cross(d,vec3(0.,1.,0.)));
+   vec3 a=normalize(cross(d,d.x==0.&&d.z==0.?vec3(1.,0.,0.):vec3(0.,1.,0.)));
    vec3 b=cross(d,a);
    float k=position.z;
    float rad=mix(.092,max(width*2.65,.19),k);
@@ -288,6 +289,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
       attrs.tint.setXYZ(count,vec[4],vec[5],vec[6])
       count++
     }
+    count=measuredBeams(step,attrs,count)
     high.visible=count>0
     if(count){
       high.material.uniforms.blueEnd.value=t>=1315.8

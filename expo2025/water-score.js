@@ -2,6 +2,7 @@ import {ledCore} from './led-core.js'
 import {lampClock} from './lamp-clock.js'
 import {jetLightLink} from './jet-light-link.js'
 import {sectionRows} from './sparse-water.js'
+import {surfaceProfile} from './jet-profile.js'
 import {applyWave} from './wave-points.js'
 import {applyCrests} from './jet-crest.js'
 import * as T from './lib/three.module.min.js'
@@ -27,7 +28,7 @@ export async function waterScore(){
   const [n,jets,w,h]=new Uint32Array(buf,0,4)
   if(projection.length!==n*96||n!==6941||jets!==nozzles.length||w!==132||h!==76)throw Error('水上舞台の測定点数')
   const bands=Object.create(null),rows=5*jets
-  const profile=raster(jets,5)
+  const profile=raster(jets,6)
   const offsets=new Uint32Array(buf,16,n+1),stride=4*jets
   const emit=raster(jets,1),points=new Uint8Array(spots)
   if(points.length!==581*stride)throw Error('光の扇の点灯位置')
@@ -37,6 +38,7 @@ export async function waterScore(){
   const lightAt=lampClock(clockData,n,jets),linked=jetLightLink(raster)
   const direct=ledCore(ledData,data,n,jets,raster)
   const foreground=await applyWave(data,bands)
+  const refine=surfaceProfile(data)
   const section=sectionRows(sections,n,rows,bands)
   const lights=new Uint8Array(buf,data.byteOffset+data.length,n*165)
   const start=lights.byteOffset+lights.length
@@ -109,6 +111,7 @@ export async function waterScore(){
         // 再測定した断面だけを透過率の補正に使う。
         dst[p+3]=sectionAt?(a*sectionAt(i,channel)+b*sectionAt(i+1,channel))*17+.5:0
       }
+      refine(dst,i,u)
       profile.needsUpdate=true
       illuminated.needsUpdate=true
       direct.update(t,i,u,out)

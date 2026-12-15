@@ -1,6 +1,8 @@
+import {spraySections,sprayCode} from './jet-spray.js'
 import {bankV} from './short-fans.js'
 import {rearRays} from './rear-rays.js'
 import * as T from './lib/three.module.min.js'
+import {frame} from './arch-layout.js'
 import {unpack} from './data.js'
 import {angle,waterY,floorPlan} from './basin-layout.js'
 
@@ -64,6 +66,7 @@ const first=s=>s.times[0],identity=x=>x
 // 各実測断面に沿って芯と散った水粒を流す。重力・旋回による曲がり自体は測った中心線に含まれる。
 const droplets=`
 uniform sampler2D track;
+${sprayCode}
 uniform float pixelHeight;
 varying vec3 flux;
 void main(){
@@ -73,30 +76,45 @@ void main(){
   float t=phase*(1.28-.28*phase);
   float h=t*19.;
   int k=min(18,int(h))*2;
-  float f=fract(h);
+  float f=h-float(k/2);
   vec4 section=mix(texelFetch(track,ivec2(k,jet),0),texelFetch(track,ivec2(k+2,jet),0),f);
   vec3 rgb=mix(texelFetch(track,ivec2(k+1,jet),0).rgb,texelFetch(track,ivec2(k+3,jet),0).rgb,f);
-  vec3 d=texelFetch(track,ivec2(k+2,jet),0).xyz-texelFetch(track,ivec2(k,jet),0).xyz;
+  // 測った中心線は動かさず、各節の両側を使って飛沫の断面方向を連続にする。
+  vec3 left=texelFetch(track,ivec2(k,jet),0).xyz;
+  vec3 right=texelFetch(track,ivec2(k+2,jet),0).xyz;
+  vec3 before=texelFetch(track,ivec2(max(0,k-2),jet),0).xyz;
+  vec3 after=texelFetch(track,ivec2(min(38,k+4),jet),0).xyz;
+  vec3 d=mix(right-before,after-left,f);
   d=length(d)>.001?normalize(d):vec3(0.,1.,0.);
-  vec3 a=normalize(cross(d,vec3(0.,0.,1.)));
+  vec3 a=normalize(cross(d,abs(d.z)<.9999?vec3(0.,0.,1.):vec3(1.,0.,0.)));
   vec3 b=cross(d,a);
   float radius=section.w;
   float seed=fract(position.y*31.771+position.z*13.804);
   float spread=seed<.27?.23:1.;
-  vec3 q=section.xyz+radius*spread*(position.y*a+position.z*b);
+  vec3 q=section.xyz+spread*disperse(jet,k/2,f,section,d,position.y*a+position.z*b);
+  // 水面下および梁の内部だけを除く。門の外に落ちる水は落下を続ける。
+  const float angle=${frame.skew};
+  vec2 local=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*q.xz;
+  bool roof=q.y>${frame.soffit}&&q.y<${frame.top}&&abs(local.x)<${frame.width/2}&&abs(local.y)<${frame.depth/2};
+  if(q.y<0.||roof){
+    gl_Position=vec4(3.,3.,0.,1.);gl_PointSize=1.;flux=vec3(0.);return;
+  }
   vec4 eye=modelViewMatrix*vec4(q,1.);
   float scale=.5*pixelHeight*projectionMatrix[1][1]/max(1.,-eye.z);
-  float width=clamp(scale*(.17+.52*radius)*(.71+.74*seed),1.12,30.);
+  // 粒の数を倍にし、同じ断面を小さい粒で被覆する。エネルギーの積分には変更前の径を使う。
+  float original=clamp(scale*(.17+.52*radius)*(.71+.74*seed),1.12,30.);
+  float width=max(1.12,original*inversesqrt(2.));
   gl_PointSize=width;
   gl_Position=projectionMatrix*eye;
   float pixels=lengthM*scale*max(.34,radius*scale);
-  float energy=min(1.55,11.5*pixels/(float(COUNT)*width*width));
+  float energy=min(1.55,23.*pixels/(float(COUNT)*original*original))*.5*original*original/(width*width);
   flux=rgb*energy*(.71+.56*seed)*(1.-smoothstep(.78,1.,t))*smoothstep(0.,.035,t);
 }`
 
 export async function steering(stage,light,pixelHeight,mobile){
-  const [water,optics]=await Promise.all([unpack('steering'),unpack('rear-rays')])
+  const [water,optics,profiles]=await Promise.all([unpack('steering'),unpack('rear-rays'),unpack('jet-spray')])
   const {size,lanes}=parse(water)
+  const air=spraySections(profiles,parse,lanes)
   const group=new T.Group(),[x,z]=floorPlan(0,0)
   group.position.set(x,waterY,z);group.rotation.y=-angle
   group.name='水上舞台・操向噴水と上向きの光束'
@@ -104,7 +122,7 @@ export async function steering(stage,light,pixelHeight,mobile){
   const {mesh:spots,sample,used}=rearRays(group,common,pixelHeight,optics)
   const table=new Float32Array(size*8*8)
   const track=new T.DataTexture(table,size*2,8,T.RGBAFormat,T.FloatType)
-  const count=mobile?1100:2560,pts=new Float32Array(count*8*3)
+  const count=mobile?2200:5120,pts=new Float32Array(count*8*3)
   for(let i=0;i<count*8;i++){
     const r=Math.sqrt(-2*Math.log(Math.max(.004,1.-(i*.7548776662467)%1)))
     const a=i*2.3999632297
@@ -113,7 +131,7 @@ export async function steering(stage,light,pixelHeight,mobile){
   const geom=new T.BufferGeometry()
   geom.setAttribute('position',new T.BufferAttribute(pts,3))
   const spray=new T.Points(geom,new T.ShaderMaterial({...common,defines:{COUNT:count},
-    uniforms:{track:{value:track},pixelHeight},vertexShader:droplets,fragmentShader:`
+    uniforms:{track:{value:track},scatterWidth:{value:air.texture},pixelHeight},vertexShader:droplets,fragmentShader:`
     varying vec3 flux;
     void main(){
       vec2 d=gl_PointCoord-.5;
@@ -121,15 +139,17 @@ export async function steering(stage,light,pixelHeight,mobile){
     }`}))
   spray.renderOrder=7;spray.frustumCulled=false;spray.visible=false
   group.add(spray);stage.add(group)
+  const falling=air.falling(group,common,pixelHeight,mobile)
   let last=NaN
   const ray=new Float32Array(8)
   function update(t){
     if(t===last)return
     last=t
+    falling(t)
     let drops=0,rays=sample(t)
     for(let j=0;j<lanes.length;j++){
       if(j>=4&&j<8&&t>=1125.&&t<1221.2)continue
-      const lane=lanes[j],s=lane[find(lane,t,first)]
+      const lane=air.water[j],s=lane[find(lane,t,first)]
       if(!s||t>s.end||(s.start&&used[j-8]))continue
       const {times,stride,values,start}=s
       const i=Math.min(times.length-2,find(times,t,identity))
@@ -145,11 +165,12 @@ export async function steering(stage,light,pixelHeight,mobile){
         source.setXYZ(rays,start[0],start[1],bankV(start[0],start[2]));tip.setXYZ(rays,ray[0],ray[1],ray[2]);tint.setXYZ(rays,ray[4],ray[5],ray[6])
         rays++
       }else{
+        air.sample(j,drops,s,i,u)
         drops++
       }
     }
     spray.visible=drops>0
-    if(drops){geom.setDrawRange(0,drops*count);track.needsUpdate=true}
+    if(drops){geom.setDrawRange(0,drops*count);track.needsUpdate=true;air.texture.needsUpdate=true}
     spots.visible=rays>0
     if(rays){
       spots.geometry.instanceCount=rays
