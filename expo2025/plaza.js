@@ -57,12 +57,12 @@ export function plaza(scene,light,mobile){
   geo.setAttribute('position',new T.Float32BufferAttribute(source,3))
   geo.setAttribute('params',new T.Float32BufferAttribute(params,4))
   geo.setAttribute('field',new T.Float32BufferAttribute(layout,3))
-  const uniforms={...light.uniforms,pixelHeight:wrap(850),mode:wrap(0),score:wrap(null),impulse:wrap(null),duration:wrap(1)}
+  const uniforms={...light.uniforms,pixelHeight:wrap(850),mode:wrap(0),sections:wrap(null),score:wrap(null),impulse:wrap(null),duration:wrap(1)}
   // 噴流は放出時刻の水圧から自由落下させ、上昇する芯と風に流れる飛沫に分ける
   const flow=`
     attribute vec3 field;
     uniform float time,pixelHeight,mode,duration,night;
-    uniform sampler2D score;
+    uniform sampler2D score,sections;
     ${velocity}
     varying float alpha;varying vec3 P,led;
     varying vec3 details;
@@ -86,12 +86,31 @@ export function plaza(scene,light,mobile){
       float y=age*(speed-4.905*age);
       float f=min(1.5,age*4.905/max(.1,speed));
       float spread=.027+age*(.105+.335*f);
+      vec3 band=vec3(0.);
+      float visibleWidth=0.;
+      #ifndef IMPACT
+      if(mode>1.5&&mode<2.5){
+        float v=clamp((y/max(.1,h)-.1)/.79,0.,1.);
+        band=texture2D(sections,vec2(field.x,.1+.8*v)).rgb;
+        band.rg/=max(.001,band.b);
+        visibleWidth=band.r*.63;
+        spread=mix(spread,visibleWidth*(.61+.73*f),band.b*.71);
+      }
+      #endif
       vec3 p=origin;
       p.y+=y;
       p.xz+=offset.xy*spread;
       // 液柱、破砕後の飛沫、着水部を同じカメラ座標で評価する
       if(mode>1.5)led*=.78*exp(-.132*max(y,0.))+.57*exp(-1.7*max(y,0.))+.118;
       float width=(.052+spread*.72)*max(.5,1.-f*.33)*(1.+.17*finish);
+      if(mode>1.5&&mode<2.5){
+        vec3 hue=led/max(.032,max(led.r,max(led.g,led.b)));
+        float heightWeight=smoothstep(0.,.24,y/max(.1,h));
+        float delta=pow(band.g,1.16);
+        vec3 core=hue*(.072+delta*1.84);
+        led=mix(led*(.84+.36*heightWeight),core,band.b*.92);
+        width=mix(width,visibleWidth*.904,band.b);
+      }
       p.xz+=vec2(viewMatrix[0][0],viewMatrix[2][0])*width*side;
       details=vec3(side,f,h);
       P=p;
@@ -103,7 +122,9 @@ export function plaza(scene,light,mobile){
         alpha*=1.-smoothstep(h+.16,h+.85+.34*spread,y);
       #endif
       #ifdef STREAM
-        alpha*=(.89-.76*smoothstep(.0,.53,f))*(1.-smoothstep(.28,.74,f));
+        if(mode>1.5){
+          alpha*=(.915-.255*smoothstep(.16,.53,f))*(1.-smoothstep(.45,.76,f));
+        }else alpha*=(.89-.76*smoothstep(.0,.53,f))*(1.-smoothstep(.28,.74,f));
       #else
         gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*(mode<1.5?.119+.226*spread:(.074+.155*spread)*(1.+.17*finish))/gl_Position.w,1.32,51.);
         alpha*=(.73-.57*f)*(mode>1.5?clamp(3.93/sqrt(max(.5,v0)),1.,1.84):1.075);
@@ -198,9 +219,16 @@ export function plaza(scene,light,mobile){
         float spread=exp(-dot(p,p)*1.14);
         float lit=step(1344.,time);
         float pin=exp(-dot(p,p)/(.031+.39*unit*unit));
+        // 噴流がない場面でも発光口は水面から見える。遠景では画素の角度幅まで積分する。
+        float pulse=smoothstep(623.56,623.72,time)*(1.-smoothstep(640.78,641.,time));
+        float sig=max(.103,unit*1.92);
+        vec2 r=p/vec2(sig,max(.138,sig));
+        float direct=exp(-dot(r,r))*min(1.84,.43/max(sig,.01));
+        float veil=exp(-dot(p,p)/(.36+unit*unit*2.4));
         float lightPath=exp(-abs(p.x)*3.76-abs(p.y-.2)*1.74);
-        gl_FragColor=vec4(energy*(light*1.48+.43*chain+.068*spread+.085*scatter
-           +lit*(.74*pin+.29*lightPath+.12*scatter)),1.);
+        float opening=1.-.53*smoothstep(.2,2.,height)*(1.-pulse);
+        gl_FragColor=vec4(energy*opening*(light*1.48+.43*chain+.068*spread+.085*scatter
+           +lit*(.74*pin+.29*lightPath+.12*scatter)+pulse*(direct+.225*veil+.19*scatter)),1.);
       }`
   }))
   glow.renderOrder=7

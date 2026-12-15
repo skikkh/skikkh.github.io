@@ -12,6 +12,17 @@ uniform float fraction,time;
 uniform vec4 grid;
 uniform vec2 extent;
 uniform float curtain;
+uniform vec4 tones[8];
+// 水滴が通る実寸位置に色を投射する。画面に貼るテクスチャを持たず、色と分散だけを参照。
+vec3 incident(vec2 uv){
+  vec3 E=vec3(0.);
+  for(int j=0;j<4;j++){
+    vec4 spot=tones[2*j];
+    vec2 p=(uv-spot.xy)/max(vec2(.012),spot.zw);
+    E+=tones[2*j+1].rgb*exp(-.5*dot(p,p));
+  }
+  return E;
+}
 vec3 received(vec2 xy){
   if(time>=1344.&&curtain>.5)return curtainRays(xy);
   if(time>=1344.&&curtain<.5)return vec3(0.);
@@ -21,7 +32,7 @@ vec3 received(vec2 xy){
   vec3 a=texture2D(beamStart,loc).rgb;
   vec3 b=texture2D(beamEnd,loc).rgb;
   vec3 field=mix(a,b,fraction);
-  float feather=smoothstep(.0,.061,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
+  float feather=smoothstep(.0,.043,min(min(uv.x,1.-uv.x),min(uv.y,1.-uv.y)));
   if(curtain>.5&&time>1128.91&&time<1145.8){
     float visible=smoothstep(1128.91,1129.65,time)*(1.-smoothstep(1145.02,1145.8,time));
     return mix(field*feather,lunarRadiance(xy,field),visible);
@@ -36,6 +47,12 @@ vec3 received(vec2 xy){
   if(extent.y>31.&&time>1134.&&time<1221.2){
     float pulse=smoothstep(1134.,1135.21,time)*(1.-smoothstep(1219.91,1221.2,time));
     field*=1.-.91*pulse*(1.-smoothstep(17.,20.8,abs(xy.x)-xy.y*.34));
+  }
+  if(extent.y<31.&&time<1212.){
+    vec3 beam=incident(uv);
+    float strength=max(max(beam.r,beam.g),beam.b);
+    // 前列の水柱と重なる下側も、同じ時刻に幕に戻った色があれば受ける。
+    field=max(field*(1.-.58*smoothstep(.015,.24,strength)),beam*mix(2.13,1.46,curtain));
   }
   return field*feather;
 }
@@ -99,6 +116,15 @@ void main(){
     light+=vec3(.145,.175,.224)*glow;
   }
   float opacity=max(closing,moonLight*curtain*1.15)*(1.-exp(-1.46*concentration*depth*max(lettering,moonLight)))*smoothstep(0.,.82,p.y);
+  if(time<1212.&&extent.y<31.){
+    // 柱の間を透過して見える対岸と、色を受けた滴を別に扱う。
+    float signal=max(max(irradiance.r,irradiance.g),irradiance.b);
+    float sheet=smoothstep(.009,.415,signal);
+    float water=mix(.42+.32*breakup+.48*spray,concentration,curtain);
+    float mass=water*depth*mix(.52,1.15,curtain)*body;
+    opacity=max(opacity,sheet*(1.-exp(-mass)));
+    light*=mix(1.,water*1.21,sheet);
+  }
   gl_FragColor=vec4(light*(1.36+.24*dither),opacity);
 }`
 const dropVertex=photometry+`
@@ -142,8 +168,10 @@ export function waterScreen(group,light,pixelHeight,mobile){
   const common={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
   const grains=drops(mobile?6200:16400)
   const sheets=new T.PlaneGeometry(1,1,58,38)
+  const wash=Array.from({length:4},()=>wrap(new Float32Array(32)))
   function jet(at,y,w,h,grid,fall=false){
-    const uniforms={...opt,time:light.uniforms.time,pixelHeight,beamStart:a,beamEnd:b,fraction:u,
+    const tones=wash[fall?0:h>31?3:at[0]<0?1:2]
+    const uniforms={...opt,tones,time:light.uniforms.time,pixelHeight,beamStart:a,beamEnd:b,fraction:u,
       extent:wrap(new T.Vector2(w,h)),curtain:wrap(fall?1:0),grid:wrap(new T.Vector4(...grid))}
     const cover=new T.Mesh(sheets,new T.ShaderMaterial({...common,uniforms,
       blending:T.NormalBlending,premultipliedAlpha:true,
@@ -165,5 +193,5 @@ export function waterScreen(group,light,pixelHeight,mobile){
   jet(sideScreens[0],.06,46,23,[0,0,54,27])
   jet(sideScreens[1],.06,46,23,[78,0,54,27])
   jet([.06,-.05],.1,12.35,15.32,[54,0,24,36],true)
-  return {a,b,u,opt}
+  return {a,b,u,opt,wash}
 }

@@ -48,7 +48,7 @@ void main(){
 }`
 const air=`
 uniform vec3 sun;
-uniform float dusk,night,fire,dream,rain,after;
+uniform float dusk,night,fire,dream,rain,after,waterNight;
 uniform vec3 spill;
 uniform vec3 upperSky,middleSky,lowSky,beltSky;
 uniform float droneSky;
@@ -80,7 +80,7 @@ vec3 atmosphere(vec3 ray){
       vec3 flightTint=mix(upperSky,gradient,max(concentration,lobe*(1.-smoothstep(.39,.629,ray.y))));
       nightSky=mix(nightSky,flightTint,intensity);
     }
-    return nightSky;
+    return nightSky*mix(vec3(1.),vec3(.57,.405,.229),waterNight);
   }
   return mix(c,mix(vec3(.79,.865,.957),vec3(.99,.74,.54),dusk),smoothstep(-.15,.025,-ray.y));
 }
@@ -492,6 +492,7 @@ void main(){
     float level=power*(.848+.152*night);
     vec3 skyLight=base*mix(vec3(.114,.146,.219),vec3(.175,.219,.317),dream*.677);
     skyLight*=.32+.584*ambientLight+.18*n.y;
+    skyLight*=1.-waterNight*.61*smoothstep(188.,218.,P.z-.292*P.x);
     if(kind==4)skyLight*=.63;
     skyLight+=spill*base*(.163+.156*sat(n.z));
     result=mix(result,skyLight,max(night,smoothstep(.74,1.,after)*.87));
@@ -655,7 +656,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
   const rig=areaRig(mobile)
-  const uniforms={...rig.uniforms,upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
+  const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+cloudShader+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
   dome.renderOrder=-100
@@ -735,7 +736,7 @@ export async function sunlight(renderer,scene,terrain,mobile){
     uniforms.dream.value=Number(magic)
     sunlightAt(h,water)
   }
-  function show(id){currentShow=id;sunlightAt(hour,wet)}
+  function show(id){uniforms.waterNight.value=id==='night'?1:0;currentShow=id;sunlightAt(hour,wet)}
   async function loadStars(){
     const names=['stars','moon','curtain']
     const packed=await Promise.all(names.map(n=>texture(n)))

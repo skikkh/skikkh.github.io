@@ -10,10 +10,17 @@ function raster(w,h){
   return tex
 }
 export async function waterScore(){
-  const buf=await unpack('tide')
+  const [buf,pulses,wash,sections]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('jet-light')])
+  const projection=new Uint8Array(wash)
+  const [first,rate,count,channels]=new Uint32Array(pulses,0,4)
+  const low=new Uint8Array(pulses,16)
+  if(channels!==nozzles.length||rate!==30||count<2||low.length!==count*channels*3)throw Error('低い赤色灯の記録')
   const view=new DataView(buf),u16=o=>view.getUint16(o,true)
   const [n,jets,w,h]=new Uint32Array(buf,0,4)
-  if(n!==6941||jets!==nozzles.length||w!==132||h!==76)throw Error('水上舞台の測定点数')
+  if(projection.length!==n*96||n!==6941||jets!==nozzles.length||w!==132||h!==76)throw Error('水上舞台の測定点数')
+  const bands=new Uint16Array(sections),rows=5*jets
+  if(bands.length!==n*rows)throw Error('噴流の断面数')
+  const profile=raster(jets,5)
   const offsets=new Uint32Array(buf,16,n+1),stride=4*jets
   const data=new Uint8Array(buf,16+4*(n+1),n*stride)
   const lights=new Uint8Array(buf,data.byteOffset+data.length,n*165)
@@ -52,6 +59,28 @@ export async function waterScore(){
         const j=stride*i+k
         out[k]=data[j]+u*(data[j+stride]-data[j])+.5
       }
+      // 水面直上の点灯は通常の測光より短い。噴出量の時系列は変えず、灯体だけを30 Hzで補間。
+      const frame=t*rate-first
+      if(frame>=0&&frame<=count-1){
+        const n=Math.min(count-2,Math.floor(frame)),w=frame-n
+        const a=Math.min(1,frame/3,(count-1-frame)/6),weight=a*a*(3-2*a)
+        for(let j=0,p=n*channels*3;j<stride;j+=4){
+          for(let c=0;c<3;c++,p++){
+            const v=low[p]+(low[p+3*channels]-low[p])*w
+            out[j+c]+=weight*(v-out[j+c])+.5
+          }
+        }
+      }
+      // 各噴口を5つの高さで計測。幅と光量差は信頼度で重み付けしてから時間・空間補間する。
+      const dst=profile.image.data
+      for(let p=0,j=rows*i;p<rows*4;p+=4,j++){
+        const v=bands[j],z=bands[j+rows]
+        const a=(v>>>12)*(1-u),b=(z>>>12)*u
+        dst[p]=((v&63)*a+(z&63)*b)*(17/63)+.5
+        dst[p+1]=(((v>>>6)&63)*a+((z>>>6)&63)*b)*(17/63)+.5
+        dst[p+2]=(a+b)*17+.5
+      }
+      profile.needsUpdate=true
       illuminated.needsUpdate=true
       ignition.update(t,illuminated)
       stamp=f
@@ -70,6 +99,21 @@ export async function waterScore(){
       const k=51+j*3
       uniforms.quay.value[j].set(channel(k),channel(k+1),channel(k+2))
     }
+    // 中央の落水と左右の噴霧は独立した照射域。位置は輝度を重みにして補間する。
+    if(surface.wash){
+      for(let screen=0;screen<3;screen++){
+        const dst=surface.wash[screen].value
+        for(let p=0;p<32;p+=8){
+          const k=i*96+screen*32+p
+          const w=(1-u)*Math.max(projection[k+4],projection[k+5],projection[k+6])
+          const v=u*Math.max(projection[k+100],projection[k+101],projection[k+102])
+          const inv=1/(255*Math.max(.001,w+v))
+          for(let c=0;c<4;c++)dst[p+c]=(w*projection[k+c]+v*projection[k+96+c])*inv
+          for(let c=4;c<7;c++)dst[p+c]=((1-u)*projection[k+c]+u*projection[k+96+c])*(2/255)
+          dst[p+7]=0
+        }
+      }
+    }
     if(surface.lamps){
       const table=surface.lamps.image.data
       for(let j=0;j<30;j++){
@@ -80,5 +124,5 @@ export async function waterScore(){
     }
     surface.a.value=read(i);surface.b.value=read(i+1);surface.u.value=u
   }
-  return {illuminated,update}
+  return {illuminated,profile,update}
 }

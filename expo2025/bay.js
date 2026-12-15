@@ -145,6 +145,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       c*=.43+.57*sh;
       float lantern=(.095+.169*still)*night+.033*dusk;
       c=sqrt(mix(c*c,mirror*mirror,fres+(1.-fres)*lantern));
+      c*=1.-waterNight*.29*smoothstep(138.,189.,P.z-.292*P.x);
       float sunray=sat(dot(ray,sun));
       c+=vec3(1.,.84,.59)*(pow(sunray,1490.)*2.35+pow(sunray,212.)*.33)*sh*(1.-night)*(1.-after)*(.21+.79*skyWeight);
       c+=vec3(.98,.453,.147)*dusk*(1.-night)*(1.-after)*pow(sunray,34.)*.225;

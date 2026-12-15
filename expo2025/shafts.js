@@ -1,3 +1,4 @@
+import {waterSweep} from './water-sweep.js'
 import {fanBurst} from './fan-burst.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
@@ -59,7 +60,11 @@ const lowFragment=`
  }
  void main(){
    vec3 d=normalize(pos-eye);
+   #ifdef SWEEP
+   const float lo=0.,hi=1.37638192,range=89.1;
+   #else
    const float lo=.06992681,hi=.96568877,range=89.1;
+   #endif
    const float tilt=.76/range;
    vec3 p=pos;
    float h=p.y+tilt*p.z;
@@ -84,12 +89,18 @@ const lowFragment=`
      if(len<=0.)discard;
      p+=d*start;
    }
+   #ifdef SWEEP
+   vec3 beam=vec3(0.);
+   #else
    float sum=0.;
+   #endif
    float dt=len/float(N);
    for(int i=0;i<N;i++){
      vec3 q=p+d*(dt*(float(i)+.5));
+     #ifndef SWEEP
      float a=(degrees(atan(q.x,max(.0001,q.z)))-4.)*.025;
      float power=texture2D(distribution,vec2((.5+500.*a)/501.,row)).r;
+     #endif
      float r=clamp(q.z/range,0.,1.);
      // plaza.js の前列機器。黒い箱で遮られた方向へ光を通さない。
      if(q.z>79.64){
@@ -97,15 +108,32 @@ const lowFragment=`
        if(abs(mod(atBox+.25,13.)-6.5)<1.23)continue;
      }
      float dy=(q.y+tilt*q.z)/mix(.009,thickness,r);
+     #ifdef SWEEP
+     if(r<.08||r>.8)continue;
+     float th=degrees(atan(q.x,max(.0001,q.z)));
+     vec2 uv=vec2((.5+180.*clamp(th/54.,0.,1.))/181.,row+(.5+17.*clamp((r-.105)/.68,0.,1.))/36.);
+     vec3 intensity=texture2D(distribution,uv).rgb;
+     float density=exp(-.693*dy*dy)*smoothstep(.025,.13,r)*(1.-smoothstep(.696,.81,r));
+     beam+=intensity*sqrt(intensity)*density;
+     #else
      sum+=along(r)*power*sqrt(power)*exp(-.693*dy*dy)*smoothstep(0.,.037,r)*(1.-smoothstep(.964,1.,r));
+     #endif
    }
+   #ifdef SWEEP
+   float forward=clamp(-dot(d,normalize(pos+vec3(0.,0.,.001))),0.,1.);
+   vec3 integrated=beam*min(dt,16./float(N));
+   // 近くで水平に見ると散乱体を長く通り、真上からは薄い層だけを通過する。
+   vec3 emission=(.72+1.34*pow(forward,5.))*(1.-exp(-.54*integrated));
+   gl_FragColor=vec4(emission,1.);
+   #else
    float opacity=sum*min(dt,16./float(N));
    float forward=clamp(-dot(d,normalize(pos+vec3(0.,0.,.001))),0.,1.);
    float flux=(.37+mix(2.18,.54,fill)*pow(forward,6.))*(1.-exp(-.96*opacity));
    gl_FragColor=vec4(hue*flux,1.);
+   #endif
  }`
-function bank(sign,texture,mobile){
-  const r=89.1,x=.06992681*r,z=.96568877*r
+function bank(sign,texture,mobile,sweep=false){
+  const r=89.1,x=sweep?0:.06992681*r,z=(sweep?1.37638192:.96568877)*r
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute([
     0,-.26,0,x,-1.02,r,z,-1.02,r,
@@ -113,7 +141,7 @@ function bank(sign,texture,mobile){
   ],3))
   geo.setIndex([0,2,1, 3,4,5, 0,1,4,0,4,3, 1,2,5,1,5,4, 2,0,3,2,3,5])
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({...common,side:T.DoubleSide,forceSinglePass:true,
-    defines:{N:mobile?8:14},uniforms:{distribution:{value:texture},row:{value:0},rise:{value:new T.Vector4()},fade:{value:new T.Vector4()},fill:{value:0},signU:{value:sign},hue:{value:new T.Vector3()},thickness:{value:.1}},
+    defines:sweep?{N:mobile?12:20,SWEEP:1}:{N:mobile?8:14},uniforms:{distribution:{value:texture},row:{value:0},rise:{value:new T.Vector4()},fade:{value:new T.Vector4()},fill:{value:0},signU:{value:sign},hue:{value:new T.Vector3()},thickness:{value:.1}},
     vertexShader:lowVertex,fragmentShader:lowFragment}))
   mesh.position.set(sign*71.5,1.03,55.3)
   mesh.scale.set(-sign,1,-1)
@@ -194,7 +222,8 @@ function uplights(n,pixelHeight,mobile){
   return m
 }
 export async function shafts(stage,light,pixelHeight,mobile){
-  const {first,rows,size,values,tint,tracks}=decode(await unpack('lagoon-shafts'))
+  const [lighting,colors]=await Promise.all([unpack('lagoon-shafts'),unpack('water-sweep')])
+  const {first,rows,size,values,tint,tracks}=decode(lighting)
   const chart=new T.DataTexture(values,size,rows*2,T.RedFormat)
   chart.minFilter=chart.magFilter=T.LinearFilter
   chart.unpackAlignment=1
@@ -206,12 +235,14 @@ export async function shafts(stage,light,pixelHeight,mobile){
   const pair=[bank(1,chart,mobile),bank(-1,chart,mobile)]
   const high=uplights(tracks.length+24,pixelHeight,mobile)
   group.add(...pair,high)
+  const sweep=waterSweep(colors,group,bank,mobile)
   stage.add(group)
   const attrs=high.geometry.attributes,vec=new Float32Array(7)
   let last=NaN
   function update(t){
     if(t===last)return
     last=t
+    sweep(t)
     const step=t*5
     // 公式映像の編集点でカメラの時刻が約1秒飛ぶ。両側の観測をつながない。
     const q=(step>4399&&step<4400?4399:step)-first

@@ -19,7 +19,7 @@ export function finish(renderer,camera,light,mobile,film){
     uniform float adaptation,lens,after,rain,time;
     uniform vec2 nearFar,size,projection,principal,focus;
     uniform vec3 sunUV;
-    uniform float dusk,night,dream,fire;
+    uniform float dusk,night,dream,fire,waterNight;
     uniform sampler2D glow0,glow1,glow2,glow3,glow4;
     varying vec2 v;
     float z(vec2 q){
@@ -174,7 +174,7 @@ export function finish(renderer,camera,light,mobile,film){
       if(night>.5){
         float luminous=max(c.r,max(c.g,c.b));
         c+=min(halo,vec3(.88))*(.371+.094*dream+.157*fire)*(1.06-.663*luminous);
-        c+=vec3(.011,.014,.026)*(1.-smoothstep(.031,.332,luminous));
+        c+=mix(vec3(.011,.014,.026),vec3(.012,.009,-.002),waterNight)*(1.-smoothstep(.031,.332,luminous));
       }else c+=min(halo,vec3(.96))*(.071+.104*dusk+.072*after)*(1.-c);
       if(night<.5)c+=sunUV.z*vec3(1.,.73,.4)*(.064+.139*dusk)*(1.-after)*exp(-length(toSun)*3.4);
       c*=1.-.31*dot(screen,screen);

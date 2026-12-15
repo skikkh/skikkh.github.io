@@ -197,6 +197,7 @@ vec3 timberLight(vec3 p,vec3 n,vec3 view,vec3 base,float r,int object){
    float incoming=wood*up*grazing*depth;
    lit=mix(lit,(.17-.12*dyed)*lit+washColor*(.44*wood+incoming*(.81+.74*dyed)),
      extent*waterline*(1.-smoothstep(11.46,12.18,h)));
+   lit*=1.-extent*waterline*.43;
  }
  if(flying>.5&&waterline>.001){
    // 客席から見た方向で、リング内周の見える範囲だけ点灯強度を参照。

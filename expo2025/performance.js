@@ -96,6 +96,7 @@ export function performances(scene,light,jets,mobile,film){
       ignition??=flames(basin,mobile)
       surface.lamps??=lagoon(basin,light.uniforms.time,u.pixelHeight,mobile)
       u.score.value=cache.night.illuminated
+      u.sections.value=cache.night.profile
     }
     u.mode.value=!id?0:id==='day'?1:id==='night'?2:3
     light.show(id)
