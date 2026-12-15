@@ -1,5 +1,6 @@
 import {volumeTexture} from './volume-layers.js'
 import {readModel} from './resources.js'
+import {heightBlocks} from './height-blocks.js'
 import {relief} from './relief.js'
 import * as T from './lib/three.module.min.js'
 const path = 'model/'
@@ -139,12 +140,11 @@ export function freeMeshes(meshes){
   }
 }
 export async function terrain(){
-  const [data,ext,park]=await Promise.all([unpack('nav'),unpack('west'),relief(unpack)])
+  const [data,ext,park]=await Promise.all([unpack('nav-blocks'),unpack('west'),relief(unpack)])
   const westWalls=new Uint8Array(ext,0,393216),westMap=new Uint8Array(ext,393216)
-  const walls=new Uint8Array(data,0,2097152)
-  const roof=new Uint8Array(data,walls.byteLength,16777216)
-  const ambient=new Uint8Array(data,18874368,4194304)
-  const map=new Uint8Array(data,23068672,1048576)
+  const blocks=heightBlocks(data)
+  const ambient=new Uint8Array(data,0,4194304)
+  const map=new Uint8Array(data,4194304,1048576)
   const ao=new T.DataTexture(ambient,2048,2048,T.RedFormat)
   ao.magFilter=ao.minFilter=T.LinearFilter
   ao.needsUpdate=true
@@ -156,9 +156,9 @@ export async function terrain(){
       return Boolean(westWalls[i>>3]&(128>>(i&7)))
     }
     const i=index(x,z)
-    return Boolean(walls[i>>3]&(128>>(i&7)))
+    return blocks.blocked(i)
   }
-  const height=(x,z)=>roof[index(x,z)]*.1
+  const height=(x,z)=>blocks.height(index(x,z))*.1
   const elevation=(x,z)=>x< -815?westMap[Math.round(x/1.6+688)+192*Math.round(z/1.6+512)]:map[Math.round(x/1.6+512)+1024*Math.round(z/1.6+512)]
   return {ao,blocked,height,map,elevation,westMap,park,ground:park.ground}
 }

@@ -332,7 +332,6 @@ video{display:block;width:100%;height:100%;object-fit:contain}
  #audio>div:not(#embed){font-size:10px;min-height:23px}
  #audio #closeAudio{height:22px}
  #audio .video-foot{min-height:25px}
- body:has(#audio:not([hidden])) #showControls{width:calc(100% - 302px);left:14px;transform:none}
  body:has(#audio:not([hidden])) #restart{display:none}
  body:has(#audio:not([hidden])) .chapter{min-width:24px}
  #notify{top:calc(var(--top) + 40px)}
@@ -476,8 +475,6 @@ body:is([data-mode=walk],[data-mode=roof]) #walking{display:flex}
 @media(max-height:720px) and (orientation:portrait){#walking{bottom:212px}}
 
 
-#landing{position:absolute;pointer-events:none;width:48px;height:48px;border-radius:50%;border:3px solid white;background:#fff3;box-shadow:0 0 0 2px #0f283a4d,0 3px 9px #0e203c4d;transform:translate(-50%,-50%) scaleY(.46);transform-origin:center}
-#landing[data-going=true]{background:#57ddff77;box-shadow:0 0 14px 4px #5cdbff9c,0 0 0 2px #0f283a6e}
 body:is([data-mode=walk],[data-mode=roof]) #scene{cursor:crosshair}
 body:is([data-mode=walk],[data-mode=roof]) #scene:active{cursor:grabbing}
 
@@ -523,20 +520,22 @@ body[data-act] #distance{bottom:-16px}
 #shrinkAudio svg{width:14px;height:14px}
 #audio.apple #shrinkAudio,#audio.library.single #shrinkAudio{display:none}
 /* YouTube 最小表示。小窓の上下には UI を置かない。 */
+/* プレーヤーの200pxは映像専用。外側の操作帯は小窓と一緒に移動する。 */
 #audio.small{
- width:246px;max-width:none;height:200px;padding:0 0 0 46px;right:var(--edge);
+ width:200px;max-width:none;height:240px;padding:40px 0 0;right:var(--edge);
  border:0;box-shadow:none;background:none;backdrop-filter:none;-webkit-backdrop-filter:none;
  border-radius:0;pointer-events:none
 }
 #audio.small #embed{width:200px;height:200px;aspect-ratio:auto;pointer-events:auto;box-shadow:0 2px 15px #00102054}
 #audio.small #audioHead{
- position:absolute;left:0;top:0;width:42px;height:auto;min-height:0;gap:0;flex-direction:column;
- background:#0c2132ee;box-shadow:inset 0 0 0 1px #ffffff30,0 3px 11px #06132429;
- padding:0;border-radius:21px;pointer-events:auto;overflow:hidden
+ position:absolute;left:0;top:0;width:200px;height:40px;min-height:0;gap:0;
+ background:#01050af5;padding:0 3px;pointer-events:auto;touch-action:none;
+ border-radius:12px 12px 0 0;overflow:hidden
 }
-#audio.small #audioHead button{height:44px;width:42px;padding:0;background:none;border-radius:0}
+#audio.small #audioHead button{height:40px;width:52px;padding:0;background:none;border-radius:8px}
 #audio.small #audioHead button:is(:hover,:focus-visible){background:#ffffff18;outline-offset:-4px}
-#audio.small #audioHead #closeAudio{order:-1}
+#audio.small #audioHead #moveAudio{flex:1;justify-content:center}
+#audio.small #moveAudio svg{transform:rotate(90deg)}
 #audio.small :is(#closeAudio,#shrinkAudio) svg{width:19px;height:19px}
 #audio.small #audioHead :is(#sourceName,span),#audio.small>.video-foot:not(#embed){display:none}
 #audio.small:has(#syncState[data-error])>.video-foot:not(#embed){
@@ -550,7 +549,6 @@ body[data-act] #distance{bottom:-16px}
 @media(max-width:760px){#audio.small{right:9px;top:calc(var(--top) + 46px)}#audio:not(.small) #audioHead{padding:0;letter-spacing:0}#audio:not(.small) #sourceName{font-size:10px}}
 @media(max-height:545px) and (orientation:landscape){
  #audio.small{right:6px;top:calc(var(--top) + 43px)}
- body:has(#audio.small:not([hidden])) #showControls{width:calc(100% - 246px)}
 }
 
 /* 演目名と場面選択。映像の下地を一段暗くし、見出しは映像の外側で読み取れるようにする。 */
@@ -559,6 +557,21 @@ body[data-act=day]{--cue:#b3f5f2}
 body[data-act=night]{--cue:#cfbcff}
 body[data-act=fire]{--cue:#ffd7a2}
 body[data-act] .shade{background:linear-gradient(#02091673,transparent 17%,transparent 58%,#03091848 72%,#030914dc 100%)}
+@media(max-height:408px) and (orientation:landscape){
+ body[data-act]:has(#audio:not(.library,.apple,.small,[hidden])) header{right:calc(min(43vw,396px) + 18px + env(safe-area-inset-right))}
+ body:has(#audio:not(.library,.apple,.small,[hidden])) #sync{display:none!important}
+ #audio:not(.library,.apple,.small){
+    top:5px;right:max(8px,env(safe-area-inset-right));width:clamp(226px,43vw,396px);
+    padding:0 4px 4px;border-radius:13px
+ }
+ #audio:not(.library,.apple,.small) #audioHead{min-height:37px}
+ #audio:not(.library,.apple,.small) #embed{width:100%;height:clamp(200px,100dvh - 135px,263px);aspect-ratio:auto}
+ #audio:not(.library,.apple,.small)>.video-foot:not(#embed){min-height:24px}
+}
+@media(max-height:346px) and (orientation:landscape){
+ #audio:not(.library,.apple,.small)>.video-foot:not(#embed){display:none}
+ body[data-act]:has(#audio:not([hidden])) #showControls{bottom:max(6px,env(safe-area-inset-bottom))}
+}
 body[data-act] #showControls{width:min(964px,calc(100% - 2 * var(--edge)))}
 .event-head{margin:0 0 19px;padding:0 4px;gap:10px;text-shadow:0 1px 10px #0009}
 #eventMeta{display:flex;align-items:center;font-size:13px;letter-spacing:.075em;height:22px;line-height:1.3;margin-bottom:8px}
@@ -639,9 +652,17 @@ body[data-act=drone] #eventTitle,html[lang=en] #eventTitle{letter-spacing:-.014e
  #eventMeta{display:none}
  #eventTitle,body[data-act=drone] #eventTitle,html[lang=en] #eventTitle{font-size:18px;letter-spacing:0}
  #scenes{height:88dvh;width:416px;inset:0}
- body[data-act]:has(#audio:not([hidden])) #showControls{width:calc(100% - 296px)}
- body[data-act]:has(#audio.small:not([hidden])) #showControls{width:calc(100% - 246px)}
+}
+@media(max-height:590px) and (orientation:landscape){
+ #audio.small{right:max(8px,env(safe-area-inset-right));top:calc(var(--top) + 46px)}
+ body[data-act]:has(#audio:not([hidden])) #showControls{width:calc(100% - 2 * var(--edge))}
  body[data-act]:has(#audio:not([hidden])) .show-name{display:none}
+}
+@media(max-height:403px) and (orientation:landscape){
+ /* 操作帯をヘッダーと同じ高さに。小窓の有無で映像と再生バーを横にずらさない。 */
+ body[data-act]:has(#audio.small:not([hidden])) header{right:calc(220px + env(safe-area-inset-right))}
+ body:has(#audio.small:not([hidden])) #sync{display:none!important}
+ #audio.small{top:min(var(--top),8px)}
 }
 
 /* スマホでは遠景を優先する。位置表示、移動、視界の設定は同じ操作パネルに収める。 */
@@ -728,7 +749,7 @@ body:not(:is([data-mode=walk],[data-mode=roof])) #moveTools{display:none}
 #settingTools #dream span{display:none}
 #hideTools{padding:10px;font-size:12px;border-radius:11px;background:#ffffff14}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
+body.uncluttered #viewer > :not(#scene,#reveal,#audio){display:none!important}
 .handheld #pins{opacity:.91}
 .handheld #notify{max-width:min(92vw,420px);top:calc(var(--top) + 51px);font-size:11px;z-index:3}
 .handheld[data-act] #walking{bottom:145px}

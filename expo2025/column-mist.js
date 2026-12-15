@@ -1,4 +1,5 @@
 import * as T from './lib/three.module.min.js'
+import {registerGate} from './gate-air.js'
 import {unpack} from './data.js'
 import {floorPlan,angle,waterY} from './basin-layout.js'
 
@@ -61,7 +62,8 @@ const absorption=`
   }`
 
 export async function columnMist(stage,light,mobile){
-  const bytes=await unpack('haze-jets')
+  const [bytes,gate]=await Promise.all([unpack('haze-jets'),unpack('gate-air')])
+  registerGate(light,gate)
   if(bytes.byteLength<24+4*(n+1)||bytes.byteLength%4)throw Error('水煙の長さ')
   const meta=new Uint32Array(bytes,0,6)
   if(new DataView(bytes).getUint32(0)!==0x464f4732||meta[1]!==n||meta[2]!==width||meta[3]!==height||

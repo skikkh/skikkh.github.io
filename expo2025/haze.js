@@ -26,18 +26,23 @@ export const hazePass=`
     float upDist=max(0.,origin.y-35.);
     float aerial=smoothstep(25.,132.,upDist);
 
-    float foresight=pow(sat(dot(dir,sun)),6.);
-    float phase=pow(sat(dot(dir,sun)),32.);
+    // 太陽高度と散乱角から霧の色と光の筋を決める。空の深度でも手前の霧は残す。
+    float cosSun=dot(dir,sun);
+    float low=(1.-smoothstep(.10,.55,sun.y))*dusk;
+    float sunlight=(1.-rain*.86)*smoothstep(-.052,.051,sun.y);
     float bluehour=night*(.227+.773*dream);
-    float sunbeams=(.55+1.14*foresight+1.29*phase+.31*dusk)*(1.-after*.873);
-    vec3 amber=mix(vec3(1.,.885,.692),vec3(1.,.574,.239),dusk);
-    vec3 base=mix(vec3(.51,.611,.71),vec3(.67,.46,.509),dusk);
-    vec3 shaft=amber*(.56+.63*dusk)*sunbeams;
+    float g=.68;
+    float lobe=max(.01,1.+g*g-2.*g*cosSun);
+    float phase=(1.-g*g)*inversesqrt(lobe)/lobe;
+    vec3 sunColor=mix(vec3(1.,.923,.79),vec3(1.,.52,.16),.26*dusk+.74*low);
+    vec3 base=mix(vec3(.51,.614,.752),vec3(.397,.414,.615),dusk);
+    vec3 ambient=mix(base,vec3(.29,.344,.492),after);
+    vec3 sunFog=sunColor*sunlight*(.47+.75*dusk)*(.48+2.88*phase/(phase+4.));
     // 地面近くの薄い層を飛び越えないように、各区間の幅を両端から計算する。
     // 空を向いた光線では微小なサンプルのずれが筋にならないよう変動幅を抑える。
     float openSky=smoothstep(760.,1800.,limit)*smoothstep(-.023,.095,dir.y);
     float jitter=mix(.5,hash(gl_FragCoord.xy),mix(.27,.022,openSky));
-    float strength=thickness<=1.?thickness:1.+.55*(thickness-1.);
+    float strength=thickness<=1.?thickness:1.+.82*(thickness-1.);
     float air=1.;
     vec3 sum=vec3(0.);
     vec3 wind=vec3(-time*.0071,time*.0021,time*.0048);
@@ -45,9 +50,6 @@ export const hazePass=`
     float bias=mix(5.86,.94,smoothstep(3.,105.,start));
     float den=span/(exp2(bias)-1.);
     float a=start;
-    float highPass=smoothstep(4.,13.,origin.y)*(1.-smoothstep(20.,156.,origin.y));
-    float above=smoothstep(-.021,.12,dir.y);
-    float skylane=highPass*above;
     for(int k=0;k<STEPS;k++){
       float b=start+(exp2(bias*float(k+1)/float(STEPS))-1.)*den;
       float s=mix(a,b,jitter);
@@ -73,16 +75,20 @@ export const hazePass=`
       float density=.00027*higher+.00066*local*floorH;
       vec3 fog;
       if(night<.5){
-        float canopy=1.-smoothstep(6.8,13.4,y);
-        float ray=(ring*.88+grove*.84+.14)*near*canopy;
-        density+=near*local*(.00083+.0039*ray+.00052*dusk)*(.2+.8*canopy);
-        density+=floorH*(.25+.75*bank)*(.00092+.00156*dusk)*(.36+bay);
-        density*=(1.+.38*dusk)*(1.-.67*skylane);
-        density*=1.-.68*openSky;
+        float canopy=1.-smoothstep(7.,23.,y);
+        float ray=(.32+ring*.81+grove*.55+bay*.18)*near;
+        // 低い層の濃淡を風で流す。遠景の上空まで同じ濃さで染めない。
+        float curtain=.32+.68*bank;
+        float husk=exp(-abs(y-1.8)*.44);
+        float aerialFog=higher*(.00032+.00072*curtain)*(.39+.61*dusk);
+        float rays=(.0008+.0038*dusk+.0024*low)*ray*local;
+        float drift=(.0014+.0068*dusk)*curtain*curtain*(.56+.44*noise);
+        density=(density+aerialFog)*(1.-.67*openSky)+rays*(.5+.5*canopy);
+        density+=drift*(husk+.31*canopy)*(.33+bay+.43*grove);
         density+=pond*exp(-.89*y)*(.006+bank*.014);
-        fog=base*(.44+.39*clear)+shaft*clear*(.28+.16*floorH+ray*.94);
-        fog=mix(fog,base*.94+amber*.17,skylane);
-        fog=mix(fog,vec3(.27,.363,.492)+.244*amber*ring*clear,after*.71);
+        float soft=1.-.67*smoothstep(7.,18.,origin.y);
+        float beam=clear*(.16+(.36+ray+.94*canopy)*near*soft);
+        fog=ambient*(.62+.155*clear)+sunFog*beam*(1.-.44*openSky);
       }else{
         float layer=exp(-abs(p.y-.34)*(.69-.32*bank));
         float ripples=smoothstep(.43,.68,noise*.32+shape*.68);
@@ -114,5 +120,7 @@ export const hazePass=`
       air*=1.-absorption;
       if(air<.054)break;
     }
+    // 屋上や水辺の逆光でも雲と反射の輪郭を残す。
+    if(night<.5)sum*=1./(1.+.84*max(0.,sum.r-.138));
     gl_FragColor=vec4(sum,1.-air);
   }`

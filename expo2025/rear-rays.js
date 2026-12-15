@@ -1,3 +1,4 @@
+import {bankV,shortFans,rangeWeight} from './short-fans.js'
 import * as T from './lib/three.module.min.js'
 
 // 水面・水幕と独立した光束。両端を閉じた立体の出口側だけを描画する。
@@ -99,14 +100,24 @@ export function rearRays(group,common,pixelHeight,buffer){
   function sample(t){
     used.fill(0)
     const q=t*5,i=Math.floor(q),f=q-i,a=frames.get(i),b=frames.get(i+1)
-    if(!a&&!b)return 0
-    let n=0
+    let n=shortFans(t,source,tip,tint,used)
+    if(!a&&!b)return n
+    const w=rangeWeight(t)
     for(let id=0;id<capacity;id++){
       const left=a?.get(id),right=b?.get(id)
       if(!left&&(!right||!f))continue
       const p=left||right,r=right||left
-      const u=left?1-f:0,v=right?f:0
-      source.setXYZ(n,p[1],p[2],p[3])
+      const scale=id<8||(id>=16&&id<24)?1-w:1
+      if(!scale)continue
+      const u=left?(1-f)*scale:0,v=right?f*scale:0
+      if(used[id]){
+        // 新旧の測定区間の境界でも同じ灯を二度描かない。
+        const slot=used[id]-1
+        tip.setXYZ(slot,tip.getX(slot)*w+p[4]*u+r[4]*v,tip.getY(slot)*w+p[5]*u+r[5]*v,tip.getZ(slot)*w+p[6]*u+r[6]*v)
+        tint.setXYZ(slot,tint.getX(slot)+p[7]*u+r[7]*v,tint.getY(slot)+p[8]*u+r[8]*v,tint.getZ(slot)+p[9]*u+r[9]*v)
+        continue
+      }
+      source.setXYZ(n,p[1],p[2],id<24?bankV(p[1],p[3]):p[3])
       tip.setXYZ(n,p[4]+(r[4]-p[4])*f,p[5]+(r[5]-p[5])*f,p[6]+(r[6]-p[6])*f)
       tint.setXYZ(n,p[7]*u+r[7]*v,p[8]*u+r[8]*v,p[9]*u+r[9]*v)
       used[id]=1

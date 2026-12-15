@@ -1,3 +1,4 @@
+import {bankV} from './short-fans.js'
 import {rearRays} from './rear-rays.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
@@ -141,7 +142,7 @@ export async function steering(stage,light,pixelHeight,mobile){
       }
       if(start){
         const {source,tip,tint}=spots.geometry.attributes
-        source.setXYZ(rays,...start);tip.setXYZ(rays,ray[0],ray[1],ray[2]);tint.setXYZ(rays,ray[4],ray[5],ray[6])
+        source.setXYZ(rays,start[0],start[1],bankV(start[0],start[2]));tip.setXYZ(rays,ray[0],ray[1],ray[2]);tint.setXYZ(rays,ray[4],ray[5],ray[6])
         rays++
       }else{
         drops++

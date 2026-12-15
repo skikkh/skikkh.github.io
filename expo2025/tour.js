@@ -160,7 +160,7 @@ export function controls(world,canvas,ui){
   const R=310.5,L=R*2*Math.PI
   let assist='',goal=null,travel=0,origin=0,turn=0,panOffset=0,rate=1
   function drive(id,target=null){
-    if(id!=='target'){stops=[];hover=null;marker=null;landing.hidden=true}
+    if(id!=='target'){stops=[];hover=null;marker=null;landing.w=0}
     goal=target
     assist=id
     forward.setAttribute('aria-pressed',String(!!id))
@@ -256,7 +256,7 @@ export function controls(world,canvas,ui){
     const wait=Math.ceil(ride.done-now)+'秒'
     if(liftTime.textContent!==wait)liftTime.textContent=wait
   }
-  const landing=document.getElementById('landing')
+  const landing=world.post.landing
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
     const platform=boardingHeight(x,z,aim.mode==='roof')
@@ -292,13 +292,11 @@ export function controls(world,canvas,ui){
   }
   function drawTarget(){
     const p=marker||hover
-    if(!p||!walking()){landing.hidden=true;return}
-    const v=V(p.x,floorAt(p.x,p.z)+.06,p.z).project(world.camera)
-    if(v.z>1||v.z< -1||Math.abs(v.x)>.996||Math.abs(v.y)>1){landing.hidden=true;return}
-    landing.hidden=false
-    landing.dataset.going=String(!!marker)
-    landing.style.left=(v.x+1)*50+'%'
-    landing.style.top=(1-v.y)*50+'%'
+    if(!p||!walking()||document.body.classList.contains('uncluttered')){landing.w=0;return}
+    const h=floorAt(p.x,p.z)
+    const d=Math.hypot(p.x-world.camera.position.x,p.z-world.camera.position.z)
+    const radius=clamp(d*.045,.18,.83)
+    landing.set(p.x,h,p.z,marker?radius:-radius)
   }
   canvas.addEventListener('pointermove',e=>{
     if(!walking()||e.pointerType==='touch'||e.buttons||assist){hover=null;return}
@@ -517,6 +515,7 @@ export function controls(world,canvas,ui){
     rideNow=venueTime
     if(ride)rideStep(venueTime)
     if(aim.mode==='camera'){
+      landing.w=0
       world.post.focus.set(0,0)
       world.post.lens.value=0
       world.aim(point.p,point.t,point.fov,point.roll||0)
@@ -629,20 +628,15 @@ export function controls(world,canvas,ui){
     const top=head.height?Math.ceil(head.bottom)+6:6
     const bottom=end.height?Math.floor(end.top)-9:innerHeight-4
     const frame={x:0,y:top,w:innerWidth,h:Math.max(innerHeight*.33,bottom-top)}
-    if(!audio.hidden){
+    if(!audio.hidden&&innerWidth<=innerHeight){
       const box=audio.getBoundingClientRect()
       if(box.height&&box.bottom>top&&box.top<bottom){
-        const right=box.x+box.width/2>innerWidth/2
-        const gap=right?box.left-6:innerWidth-box.right-6
         const above=box.y+box.height/2<(top+bottom)/2
         const free=above?bottom-box.bottom-6:box.top-top-6
-        const ar=1.38
-        if(free>innerHeight*.28&&Math.min(innerWidth,free*ar)>Math.min(gap,frame.h*ar)){
+        // 縦画面は上下の空きを利用する。小窓の移動・開閉で左右の軸は変えない。
+        if(free>innerHeight*.28){
           frame.y=above?box.bottom+6:top
           frame.h=free
-        }else if(gap>innerWidth*.36){
-          frame.w=gap
-          frame.x=right?0:innerWidth-gap
         }
       }
     }

@@ -11,14 +11,13 @@
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=a2b9af2837">
-  <link rel="modulepreload" href="./visit.min.js?v=74cd42c973">
+  <link rel="stylesheet" href="./style.css?v=5d0007f7ac">
+  <link rel="modulepreload" href="./visit.min.js?v=2ca62d148c">
   <link rel="preload" as="image" href="./cover.jpg">
 </head>
 <body data-mode="air" class="loading">
   <main id="viewer">
     <canvas id="scene" aria-label="大阪・関西万博会場の3Dビュー。ドラッグで視点を動かせます" tabindex="0"></canvas>
-    <div id="landing" aria-hidden="true" hidden></div>
     <div id="cover" aria-hidden="true"></div>
     <div class="shade"></div>
     <nav id="pins" class="tour" aria-label="地図上の見どころ"></nav>
@@ -42,7 +41,7 @@
         <button id="volume" class="tour round glass" title="散策中の音" aria-label="散策中の音" aria-pressed="false"><i data-icon="mute"></i></button>
         <button id="moreOpen" class="tour round glass" aria-label="その他の操作" title="その他の操作" aria-expanded="false" aria-controls="morePanel"><i data-icon="more"></i></button>
         <button class="showing glass" id="sync" aria-label="映像と同期" title="YouTube の音声付き映像に3Dを合わせます" aria-pressed="false"><i data-icon="sound"></i><span>映像と同期</span></button>
-        <button id="cleanView" class="showing glass round" title="映像を閉じて景色だけを見る。画面タップで操作を戻す" aria-label="映像を閉じて景色だけを見る。画面タップで操作を戻す"><i data-icon="clearView"></i></button>
+        <button id="cleanView" class="showing glass round" title="小窓を残して操作を隠す。画面タップで戻す" aria-label="小窓を残して操作を隠す。画面タップで戻す"><i data-icon="clearView"></i></button>
         <button class="glass round" id="help" aria-label="操作方法と出典" title="操作方法と出典"><i data-icon="info"></i><span>使い方</span></button>
         <button class="glass round" id="fullscreen" aria-label="全画面" title="全画面"><i data-icon="full"></i><span>全画面</span></button>
       </div>
@@ -327,7 +326,7 @@
     if(lite)document.querySelector('#loadText').textContent='軽量3Dを読み込んでいます'
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=74cd42c973"
+    const entry="./visit.min.js?v=2ca62d148c"
     for(let attempt=0;attempt<3;attempt++){
       try{
         await import(attempt?entry+'&retry='+attempt:entry)

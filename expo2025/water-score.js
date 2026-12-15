@@ -1,3 +1,5 @@
+import {sectionRows} from './sparse-water.js'
+import {applyWave} from './wave-points.js'
 import {applyCrests} from './jet-crest.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
@@ -12,7 +14,7 @@ function raster(w,h){
   return tex
 }
 export async function waterScore(){
-  const [buf,pulses,wash,sections,spots,redData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('jet-light'),unpack('fan-points'),unpack('red-tide')])
+  const [buf,pulses,wash,sections,spots,redData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('section-runs'),unpack('fan-points'),unpack('red-tide')])
   const wave=redTide(redData,nozzles.length)
   const projection=new Uint8Array(wash)
   const [first,rate,count,channels]=new Uint32Array(pulses,0,4)
@@ -21,8 +23,7 @@ export async function waterScore(){
   const view=new DataView(buf),u16=o=>view.getUint16(o,true)
   const [n,jets,w,h]=new Uint32Array(buf,0,4)
   if(projection.length!==n*96||n!==6941||jets!==nozzles.length||w!==132||h!==76)throw Error('水上舞台の測定点数')
-  const bands=new Uint16Array(sections),rows=5*jets
-  if(bands.length!==n*rows)throw Error('噴流の断面数')
+  const bands=Object.create(null),rows=5*jets
   const profile=raster(jets,5)
   const offsets=new Uint32Array(buf,16,n+1),stride=4*jets
   const emit=raster(jets,1),points=new Uint8Array(spots)
@@ -30,6 +31,8 @@ export async function waterScore(){
   let hadPoints=false
   const data=new Uint8Array(buf,16+4*(n+1),n*stride)
   const measuredAt=await applyCrests(data,false,bands)
+  const foreground=await applyWave(data,bands)
+  const section=sectionRows(sections,n,rows,bands)
   const lights=new Uint8Array(buf,data.byteOffset+data.length,n*165)
   const start=lights.byteOffset+lights.length
   if(start+offsets[n]!==buf.byteLength)throw Error('投射の時間データ')
@@ -68,14 +71,15 @@ export async function waterScore(){
       }
       // 空撮で灯具の位置が同定できた時刻だけ、直射の色と観測範囲を10Hzで補間する。
       const at=(t-456)*10,active=at>=0&&at<=580
-      if(active||hadPoints){
+      const waveLit=foreground.light(t,emit.image.data)
+      if(active||hadPoints||waveLit){
         const a=emit.image.data
         if(active){
           const m=Math.min(579,Math.floor(at)),v=at-m
           for(let p=0,j=m*stride;p<stride;p++,j++)a[p]=points[j]+(points[j+stride]-points[j])*v+.5
-        }else a.fill(0)
+        }else if(!waveLit)a.fill(0)
         emit.needsUpdate=true
-        hadPoints=active
+        hadPoints=active||waveLit
       }
       // 水面直上の点灯は通常の測光より短い。噴出量の時系列は変えず、灯体だけを30 Hzで補間。
       const frame=t*rate-first
@@ -91,16 +95,17 @@ export async function waterScore(){
       }
       wave(t,out)
       // 各噴口を5つの高さで計測。幅と光量差は信頼度で重み付けしてから時間・空間補間する。
-      const dst=profile.image.data
-      for(let p=0,j=rows*i;p<rows*4;p+=4,j++){
-        const v=bands[j],z=bands[j+rows]
+      const dst=profile.image.data,left=section(i),right=section(i+1)
+      const sectionAt=t>=665&&t<765?measuredAt:
+        t>=50&&t<105||t>=940&&t<1010?foreground.measuredAt:null
+      for(let p=0,channel=0;p<rows*4;p+=4,channel++){
+        const v=left[channel],z=right[channel]
         const a=(v>>>12)*(1-u),b=(z>>>12)*u
         dst[p]=((v&63)*a+(z&63)*b)*(17/63)+.5
         dst[p+1]=(((v>>>6)&63)*a+((z>>>6)&63)*b)*(17/63)+.5
         dst[p+2]=(a+b)*17+.5
         // 再測定した断面だけを透過率の補正に使う。
-        const channel=j-rows*i
-        dst[p+3]=t>=665&&t<765?(a*measuredAt(i,channel)+b*measuredAt(i+1,channel))*17+.5:0
+        dst[p+3]=sectionAt?(a*sectionAt(i,channel)+b*sectionAt(i+1,channel))*17+.5:0
       }
       profile.needsUpdate=true
       illuminated.needsUpdate=true

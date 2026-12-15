@@ -10,7 +10,8 @@ export function finish(renderer,camera,light,mobile,film){
   let index=0,lastFrame=0,initialized=false
   const ao=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
   const fog=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
-  const uniforms={...light.uniforms,adaptation:{value:0},lens:{value:0},exposure:{value:adapted[0].texture},eye:{value:camera.matrixWorld},mist:{value:fog.texture},mistSize:{value:new T.Vector2()},image:{value:rt.texture},depthMap:{value:rt.depthTexture},occlusion:{value:ao.texture},nearFar:{value:new T.Vector2()},size:{value:new T.Vector2()},projection:{value:new T.Vector2()},principal:{value:new T.Vector2()},sunUV:{value:new T.Vector3()},night:light.uniforms.night,fire:light.uniforms.fire,dream:light.uniforms.dream,dusk:light.uniforms.dusk,focus:{value:new T.Vector2()}}
+  const landing=new T.Vector4(0,0,0,0)
+  const uniforms={landing:{value:landing},...light.uniforms,adaptation:{value:0},lens:{value:0},exposure:{value:adapted[0].texture},eye:{value:camera.matrixWorld},mist:{value:fog.texture},mistSize:{value:new T.Vector2()},image:{value:rt.texture},depthMap:{value:rt.depthTexture},occlusion:{value:ao.texture},nearFar:{value:new T.Vector2()},size:{value:new T.Vector2()},projection:{value:new T.Vector2()},principal:{value:new T.Vector2()},sunUV:{value:new T.Vector3()},night:light.uniforms.night,fire:light.uniforms.fire,dream:light.uniforms.dream,dusk:light.uniforms.dusk,focus:{value:new T.Vector2()}}
   const highlights=Array.from({length:5},()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false}))
   highlights.forEach((target,i)=>uniforms['glow'+i]={value:target.texture})
   const quad=new T.PlaneGeometry(2,2)
@@ -106,6 +107,25 @@ export function finish(renderer,camera,light,mobile,film){
     ${inochiGlare}
     uniform sampler2D mist;
     uniform vec2 mistSize;
+    uniform vec4 landing;
+    vec3 groundMark(vec3 rgb,vec2 uv,float depth){
+      // 描画済みの前面を世界座標に戻す。舗装やスロープの起伏・段差と遮蔽を共有する。
+      vec3 p=(eye*vec4(point(uv,depth),1.)).xyz-landing.xyz;
+      vec3 dx=dFdx(p),dy=dFdy(p),normal=cross(dx,dy);
+      float r=length(p.xz);
+      float width=clamp(.55*fwidth(r),.001,.45*abs(landing.w));
+      float radius=abs(landing.w);
+      float delta=r-radius;
+      if(delta>radius*.46||abs(p.y)>.14+r*.55||abs(normal.y)<.66*length(normal))return rgb;
+      float stroke=max(radius*.057,min(width*1.22,radius*.16));
+      float line=1.-smoothstep(stroke-width,stroke+width,abs(delta));
+      float going=step(0.,landing.w);
+      vec3 tint=mix(vec3(.51,.86,.97),vec3(.258,.826,1.),going);
+      float fill=1.-smoothstep(-width,width,delta);
+      float glow=exp(-abs(delta)*10./radius);
+      vec3 lit=mix(rgb,tint,(.21+.16*going)*fill+.19*glow);
+      return mix(lit,vec3(1.),line*.98);
+    }
     vec4 gather(vec2 uv,float depth){
       vec4 value=vec4(0.);float count=0.;
       vec2 origin=floor(uv*mistSize)+.5;
@@ -181,6 +201,7 @@ export function finish(renderer,camera,light,mobile,film){
       if(night<.5)c+=sunUV.z*vec3(1.,.73,.4)*(.064+.139*dusk)*(1.-after)*exp(-length(toSun)*3.4);
       c*=1.-.31*dot(screen,screen);
       c+=(hash(gl_FragCoord.xy+floor(mod(time,23.)*22.))-.5)*(.0085+.009*lens);
+      if(landing.w!=0.)c=groundMark(c,uv,d);
       gl_FragColor=vec4(c,1.);
     }`)
   grade.material.defines={CINEMA:1}
@@ -218,5 +239,5 @@ export function finish(renderer,camera,light,mobile,film){
     renderer.setRenderTarget(fog);renderer.render(volume,cam)
     renderer.setRenderTarget(null);renderer.render(grade,cam)
   }
-  return {resize,rt,composite,hdr,lens:uniforms.lens,focus:uniforms.focus.value}
+  return {resize,rt,composite,hdr,landing,lens:uniforms.lens,focus:uniforms.focus.value}
 }

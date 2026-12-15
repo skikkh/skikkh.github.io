@@ -1,3 +1,5 @@
+import {bankV} from './short-fans.js'
+import {bankPeaks} from './bank-peaks.js'
 import * as T from './lib/three.module.min.js'
 import {angle,waterY,floorPlan} from './basin-layout.js'
 
@@ -75,7 +77,7 @@ export function lagoon(group,clock,pixelHeight,mobile){
   const geo=new T.BufferGeometry(),points=[]
   for(const [u,v] of [[-71.5,55.3],[0,59.2],[71.5,55.3]]){
     for(let j=0;j<8;j++){
-      const [x,z]=floorPlan(u-(j-3.5)*1.12,v)
+      const [x,z]=floorPlan(u-(j-3.5)*1.12,bankV(u,v))
       points.push(x,waterY+.54,z)
     }
   }
@@ -83,11 +85,12 @@ export function lagoon(group,clock,pixelHeight,mobile){
   const banks=new T.Points(geo,new T.ShaderMaterial({...common,blending:T.AdditiveBlending,
     vertexShader:light+`
      uniform float pixelHeight;
+     attribute vec3 bankDelta;
      varying vec3 intensity;
      varying float core;
      void main(){
        vec4 eye=viewMatrix*vec4(position,1.);
-       vec3 source=inputAt(gl_VertexID);
+       vec3 source=clamp(inputAt(gl_VertexID)+bankDelta,0.,1.);
        float l=max(max(source.r,source.g),source.b);
        float angle=dot(normalize(cameraPosition-position),vec3(.28019,0.,-.95994));
        intensity=source*l*mix(.026,1.,smoothstep(.0,.62,angle));
@@ -101,9 +104,10 @@ export function lagoon(group,clock,pixelHeight,mobile){
      varying float core;
      void main(){
        float d=distance(gl_PointCoord,vec2(.5)),q=d*d;
-       float light=1.91*exp(-q/(core*core))+.465*exp(-q*164.)+.145*exp(-q*24.);
+       float light=1.91*exp(-q/(core*core))+.27*exp(-q*345.)+.055*exp(-q*52.);
        gl_FragColor=vec4(light*intensity,1.);
      }`}))
+  lamps.userData.sampleBanks=bankPeaks(geo,lamps)
   banks.renderOrder=6
   group.add(banks)
   // 幕の上端。柱の内法の幅だけ、落下する水に光が当たる。

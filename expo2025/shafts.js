@@ -1,3 +1,4 @@
+import {bankV} from './short-fans.js'
 import {waterSweep} from './water-sweep.js'
 import {fanBurst} from './fan-burst.js'
 import * as T from './lib/three.module.min.js'
@@ -222,7 +223,7 @@ function uplights(n,pixelHeight,mobile){
   return m
 }
 export async function shafts(stage,light,pixelHeight,mobile){
-  const [lighting,colors]=await Promise.all([unpack('lagoon-shafts'),unpack('water-sweep')])
+  const [lighting,colors]=await Promise.all([unpack('lagoon-shafts'),unpack('sweep-runs')])
   const {first,rows,size,values,tint,tracks}=decode(lighting)
   const chart=new T.DataTexture(values,size,rows*2,T.RedFormat)
   chart.minFilter=chart.magFilter=T.LinearFilter
@@ -268,13 +269,20 @@ export async function shafts(stage,light,pixelHeight,mobile){
     }
     let count=fanBurst(t,attrs)
     high.material.uniforms.fanCue.value=count>0
+    for(let j=0;j<count;j++)attrs.origin.setZ(j,bankV(attrs.origin.getX(j),attrs.origin.getZ(j)))
     for(const track of tracks){
       const {samples,start,origin}=track
       const s=step-start
       if(s<0||s>track.count-1)continue
       const k=Math.min(track.count-2,Math.floor(s)),u=s-k
       for(let j=0;j<7;j++)vec[j]=samples[7*k+j]*(1-u)+samples[7*k+7+j]*u
-      attrs.origin.setXYZ(count,...origin)
+      // 中央の両端は rear-rays の長い同一光軸と重なる。旧測定を同時加算しない。
+      if(step>4685&&step<4731&&origin[1]===.54&&Math.abs(origin[0])===3.92){
+        const weight=Math.max(0,4686-step,step-4730)
+        if(!weight)continue
+        for(let j=4;j<7;j++)vec[j]*=weight
+      }
+      attrs.origin.setXYZ(count,origin[0],origin[1],bankV(origin[0],origin[2]))
       attrs.tip.setXYZ(count,vec[0],vec[1],vec[2])
       attrs.width.setX(count,vec[3])
       attrs.tint.setXYZ(count,vec[4],vec[5],vec[6])

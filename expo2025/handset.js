@@ -20,7 +20,7 @@ export function handset(){
   }
   function clear(flag){
     if(flag){
-      if(!$('audio').hidden)$('closeAudio').click()
+      // 小窓は再作成も一時停止もせず、会場の操作だけを畳む。
       $('weatherClose').click()
       $('scene').focus({preventScroll:true})
     }

@@ -4,6 +4,7 @@ import * as T from './lib/three.module.min.js'
 import {air,shade,wrap} from './light.js'
 import {angle,originX,originZ,waterY,nozzles} from './basin-layout.js'
 import {cladding,frame} from './arch-layout.js'
+import {gateAir,gateShader} from './gate-air.js'
 import {unpack} from './data.js'
 
 const yaw=angle+frame.skew,cs=Math.cos(yaw),sn=Math.sin(yaw)
@@ -93,24 +94,30 @@ function indirect(panels,bin){
   const range=panels.map(f=>{
     const c=f.points.map(vec).reduce((a,p)=>a.add(p),new T.Vector3()).divideScalar(f.points.length)
     const id=f.kind==='top'?12+c.x*.293+2:(c.x<0?0:6)+Math.min(4.999,Math.max(0,c.y/2.82-.5))
-    return [Math.floor(id),id%1,['top','pillar'].includes(f.kind)?1:0]
+    const k=f.kind==='top'?36+Math.round(8.5+c.x*1.25):(c.x<0?0:18)+Math.min(17,Math.floor(c.y/.9))
+    return [Math.floor(id),id%1,['top','pillar'].includes(f.kind)?1:0,k,f.region]
   })
-  const colors=new Float32Array(4*N)
-  const reflected=new T.DataTexture(colors,N,1,T.RGBAFormat,T.FloatType)
+  const colors=new Float32Array(12*N)
+  const reflected=new T.DataTexture(colors,N,3,T.RGBAFormat,T.FloatType)
   reflected.magFilter=reflected.minFilter=T.NearestFilter
   reflected.needsUpdate=true
   let last=-1
-  function apply(u,t,jets){
+  function apply(u,t,jets,levels){
     if(!jets||u.spectacle.value<.5||u.night.value<.5||u.flying.value>.5||u.fire.value>.5||last===t)return
     last=t
     const wall=u.archLight.value
     const luma=jets.image.data
     for(let j=0;j<N;j++){
-      const [a,r,z]=range[j]
+      const [a,r,z,k,region]=range[j]
       const f=wall[a],g=wall[a+1]
       source[3*j]=z*(f.x+(g.x-f.x)*r)
       source[3*j+1]=z*(f.y+(g.y-f.y)*r)
       source[3*j+2]=z*(f.z+(g.z-f.z)*r)
+      const blend=region>0?levels.y:levels.x
+      if(z&&blend>0){
+        const p=4*(N+k+(region>0?54:0))
+        for(let c=0;c<3;c++)source[3*j+c]+=(colors[p+c]-source[3*j+c])*blend
+      }
     }
     for(let i=0,k=3*N;i<luma.length;i+=4){
       source[k++]=luma[i]/255
@@ -147,6 +154,7 @@ uniform float flying,spectacle,captureFloor;
 uniform vec3 letterGate[5],archLight[17];
 uniform sampler2D reflected,mirror;
 uniform float mirrorSide;
+${gateShader}
 float seed(vec2 xy){
  vec3 i=fract(xy.xyx*.1031);i+=dot(i,i.zyx+31.32);
  return fract((i.x+i.y)*i.z);
@@ -187,6 +195,7 @@ void main(){
        float f=clamp(2.-x*.244,0.,3.999);
        color=.965*mix(letterGate[int(f)],letterGate[int(f)+1],fract(f));
      }else{
+       if(id.y<1.5)direct=gateFace(direct,A,id.y);
        float directLight=id.y<1.5?.846:id.y<2.5?.416:id.y>4.5?.18:.249;
        color=direct*directLight*.82+bounce*.62;
        // 梁下面では、白い上端を天面に回り込ませない。
@@ -227,9 +236,10 @@ export async function cascade(renderer,scene,light,meshes,mobile,film){
     type:renderer.extensions.has('EXT_color_buffer_float')&&renderer.extensions.has('OES_texture_float_linear')?T.HalfFloatType:T.UnsignedByteType,
     generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
   const side=wrap(0)
-  const uniforms={...light.uniforms,reflected:wrap(gi.reflected),mirror:wrap(target.texture),mirrorSide:side}
-  const material=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:vertex,fragmentShader:fragment})
   const group=new T.Group()
+  const mist=gateAir(group,light,gi.reflected,mobile)
+  const uniforms={...light.uniforms,gateLevels:wrap(mist.levels),reflected:wrap(gi.reflected),mirror:wrap(target.texture),mirrorSide:side}
+  const material=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexShader:vertex,fragmentShader:fragment})
   const front=new T.Mesh(plates(panels,false),material)
   const mirror=new T.Mesh(plates(panels,true),material)
   const removed=clearShell(meshes)
@@ -278,5 +288,5 @@ export async function cascade(renderer,scene,light,meshes,mobile,film){
       group.visible=true
     }
   }
-  return {group,removed,capture,inView:f=>f.intersectsSphere(bounds),illuminate(t,jets){gi.apply(light.uniforms,t,jets)}}
+  return {group,removed,capture,inView:f=>f.intersectsSphere(bounds),illuminate(t,jets){mist.update(t);gi.apply(light.uniforms,t,jets,mist.levels)}}
 }

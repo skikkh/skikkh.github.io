@@ -115,6 +115,7 @@ export function performances(scene,light,jets,mobile,film){
       finale.update(t)
       rise.update(t)
       cache.night.update(t,light.uniforms,surface,ignition)
+      surface.lamps.userData.sampleBanks(t)
       haze.update(t,surface.lamps)
     }
   }

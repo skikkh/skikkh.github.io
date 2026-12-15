@@ -1,3 +1,8 @@
+import {measuredBays} from './measured-bays.js'
+import {windowRuns} from './window-runs.js'
+import {install as mobilityGable} from './mobility-gable.js'
+import {install as romaniaWindow} from './romania-window.js'
+import {install as emiratesGlass} from './emirates-glass.js'
 import {install as nordicScreen} from './nordic-screen.js'
 import {install as brazilBay} from './brazil-bay.js'
 import {volumeLimit,adaptVolumes} from './volume-layers.js'
@@ -179,8 +184,13 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
             if(g.key==='4'){korean.split(meshes);craft.split(meshes);craft.active=true}
             if(g.key==='32')india.split(meshes)
             if(g.key==='5')turkiye.split(meshes)
+            if(g.key==='24')mobilityGable(meshes,light)
+            if(g.key==='70')romaniaWindow(meshes,light)
+            if(g.key==='47')emiratesGlass(meshes,light)
             if(g.key==='52')brazilBay(meshes,light)
             if(g.key==='59')nordicScreen(meshes,light)
+            measuredBays(g.key,meshes,light)
+            windowRuns(g.key,meshes,light)
           }catch(e){freeMeshes(meshes);throw e}
           g.hi=meshes
           g.lo.forEach(m=>m.visible=false)

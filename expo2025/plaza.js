@@ -132,6 +132,10 @@ export function plaza(scene,light,mobile){
       #else
         float radius=mode<1.5?.119+.226*spread:(.074+.155*spread)*(1.+.17*finish);
         // 円形の粒子は半径の半分で半値になる。上方の実測幅に合わせて投影する。
+        // 頂点付近で飛沫が重なるので、鉛直速度の比で見かけの密度を補正する。
+        if(crest>0.&&((time>=50.&&time<105.)||(time>=940.&&time<1010.))){
+          alpha*=mix(1.,abs(1.-2.*min(f,1.)),crest);
+        }
         radius=mix(radius,max(radius,visibleWidth),crest*smoothstep(0.,.5,f));
         gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*radius/gl_Position.w,1.32,51.);
         alpha*=mix(.73-.57*f,.73*(1.-smoothstep(.5,1.,f)),crest)*(mode>1.5?clamp(3.93/sqrt(max(.5,v0)),1.,1.84):1.075);
@@ -221,6 +225,8 @@ export function plaza(scene,light,mobile){
       uniform float time;
       void main(){
         vec2 p=offset;
+        // 10 Hzの灯心は直射のみ。散乱光や水柱の色へ流用しない。
+        bool front=(time>=65.&&time<79.)||(time>=959.&&time<971.);
         float source=max(.093,unit*1.63);
         float light=exp(-dot(p,p)/(source*source))*.0116/(source*source);
         float d=length(p);
@@ -250,7 +256,14 @@ export function plaza(scene,light,mobile){
         // 空撮で捉えた色は可視率を乗算済み。水柱高で光源自体を暗くしない。
         vec3 measured=lamp.rgb*lamp.rgb*(.81*core+.20*rim+.167*spread);
         measured+=lamp.rgb*vec3(.044,.036,.247)*(rim+.65*scatter);
-        above=above*(1.-lamp.a)+measured;
+        if(front){
+          vec3 pointEnergy=pow(lamp.rgb,vec3(1.56));
+          float peak=max(lamp.r,max(lamp.g,lamp.b));
+          float focus=smoothstep(.11,.72,peak);
+          // 個々の灯心と、噴霧まで広がる光を区別する。
+          above=max(above*(1.-focus*.45*(1.-rim)),pointEnergy*(2.12*core+.32*rim));
+          low=max(low*(1.-focus*.45*(1.-rim)),pointEnergy*(direct+.22*rim));
+        }else above=above*(1.-lamp.a)+measured;
         gl_FragColor=vec4(mix(low,above,elevation),1.);
       }`
   }))
