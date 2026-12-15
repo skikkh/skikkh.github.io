@@ -14,6 +14,8 @@ const posts=[
 ]
 // 位置の近い別の幹は除かない。
 export function outerPost(x,z){
+ // 西の降車枠の柱。灯具と柱は taxi-access.js 側で描画する。
+ if(Math.abs(x+320.772)<.002&&Math.abs(z+286.669)<.002)return true
  return z< -270&&z> -410&&x> -41&&x<404&&posts.some(([a,b])=>Math.abs(a-x)<.002&&Math.abs(b-z)<.002)
 }
 export function streetPosts({post,bar,stop,contact}){

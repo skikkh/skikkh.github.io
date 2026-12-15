@@ -17,7 +17,7 @@ function expose(pos){
 export const hillRooms={groups:[19],expose,build}
 function build(scene,light,ground){
  const kit=roomTool(scene,light,ground,'休憩所4・鉄筋の丘のトイレ',[254,298],32,matrix)
- const {wall,plank,doors,deck,basins,urinals,mix,from}=kit
+ const {wall,plank,doors,deck,urinals,mix,from,pipe,pt,shift}=kit
  const earth=0xd1b499,dark=0x342927,inside=0x38312e,lime=0xcfc2b6
  const slab=(P,c=earth)=>wall(P,c,2.6,.146,0,true,c===earth?'土壁':'室内')
  const lit=(a,b,n)=>{
@@ -33,6 +33,31 @@ function build(scene,light,ground){
    deck(p,0,.015,lime,'室内')
    deck(p,2.46,2.584,dark,'室内')
  }
+ // F42 の手洗い。図の矩形に合わせた天板・くぼみと、壁側から手前に向く水栓。
+ function counter(a,b){
+   const div=seq(a,b,3),depth=7*kit.k-.073
+   plank(a,b,0xece6de,depth*2,.689,.678,false,'室内')
+   for(let j=0;j<3;j++){
+     const p=div[j],q=div[j+1],center=mix(p,q,.5)
+     const w=Math.hypot(p[0]-q[0],p[1]-q[1])*kit.k*.5
+     const at=(u,v,h)=>pt(shift(center,q,v,u),h)
+     const ring=(x,z,y)=>[at(-x,-z,y),at(x,-z,y),at(x,z,y),at(-x,z,y)]
+     const rings=[ring(w,depth,.689),ring(w,depth,.818),ring(.207,.176,.818),
+                  ring(.194,.164,.804),ring(.164,.124,.726),ring(.016,.016,.717)]
+     const faces=[]
+     for(let k=0;k<rings.length-1;k++)for(let i=0;i<4;i++){
+       if(!k&&(i===1&&j<2||i===3&&j>0))continue
+       const l=k*4+i,r=k*4+(i+1)%4
+       faces.push(l,l+4,r,r,l+4,r+4)
+     }
+     kit.surface(rings.flat(),faces,0xece6de)
+     pipe(at(0,0,.016),at(0,0,.715),.027,0x96918b,'鋼板')
+     pipe(at(0,0,.713),at(0,0,.72),.024,0x827c74,'鋼板')
+     pipe(at(0,.219,.818),at(0,.219,.966),.016,0x95918c,'鋼板')
+     pipe(at(0,.219,.966),at(0,.072,.966),.016,0x95918c,'鋼板')
+     kit.collide(kit.to(p),kit.to(q),depth*2)
+   }
+ }
  // 西側の列。小便器七台と奥の四室。
  slab([[24,306],[24,266],[145,266],[145,302],[163,302]])
  slab([[24,324],[24,341],[61,341],[61,387]])
@@ -41,8 +66,8 @@ function build(scene,light,ground){
  slab([[145,302],[145,341],[61,341]],dark)
  slab([[76,341],[76,305]],dark)
  inner([76,305],[145,305],4)
- urinals([33,266],[138,266],7,.15)
- basins(seq([71,334],[30,334],3))
+ urinals([33,266],[138,266],7,.072)
+ counter([30,334],[71,334])
  lit([37,295],[141,295],4)
  // 共用・バリアフリー・カームダウン室の外扉。
  for(const [p,q]of [[61,81],[81,100],[100,149],[149,198],[198,225],[225,251]])doors([[p,387],[q,387]],earth,earth,2.6,'土壁',.865)
@@ -54,12 +79,12 @@ function build(scene,light,ground){
  slab([[225,302],[225,257],[189,257],[189,212],[490,212],[490,377],[406,377],[406,373]])
  slab([[352,341],[364,341],[364,305],[406,305],[406,352]])
  opening([406,352],[406,373])
- // 女性側。二列の扉と壁沿いの洗面。
+ // 女性側。左奥の一室は図に矩形と円の記号。便器は残り4室と右列9室。
  floor([[382,212],[490,212],[490,377],[406,377],[406,304],[382,304]])
  slab([[382,305],[382,212]],dark)
  inner([420,214],[420,304],5)
  inner([456,214],[456,373],9)
- basins(seq([413,344],[413,307],4))
+ counter([413,307],[413,344])
  lit([439,217],[439,369],6)
  const o=kit.end()
  for(const m of o.group.children){

@@ -10,6 +10,8 @@ import {curveUnitBlocked} from './curve-unit.js'
 import {westPairBlocked} from './west-bay-pair.js'
 import {screenYardBlocked} from './screen-yard.js'
 import {panelSeamBlocked} from './panel-seam.js'
+import {bambooBlocked} from './bamboo-front.js'
+import {waBlocked} from './wa-rings.js'
 import {palmBlocked} from './palm-corner.js'
 import {readModel} from './resources.js'
 import {unFixture,unSoffit} from './un-counters.js'
@@ -415,6 +417,8 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(westPairBlocked(x,z))return true
     if(screenYardBlocked(x,z))return true
     if(panelSeamBlocked(x,z))return true
+    if(bambooBlocked(x,z))return true
+    if(waBlocked(x,z))return true
     if(palmBlocked(x,z))return true
     if(x>615&&x<663&&z>-129&&z<-89){
       const u=x-650.7397257,v=z+99.89174575

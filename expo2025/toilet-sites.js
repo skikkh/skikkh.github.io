@@ -12,7 +12,11 @@ import {stoneRooms} from './stone-rooms.js'
 import {forestRooms} from './forest-rooms.js'
 import {hillRooms} from './hill-rooms.js'
 import {serviceWings} from './service-wings.js'
-const sites=[serviceWings,hillRooms,forestRooms,stoneRooms,fukuHall,courtyards,mirage,waterSteps,blocks,clay,fabric,zannen]
+import {eastRooms} from './east-rooms.js'
+import {serviceEntries} from './entry-runs.js'
+import {southernService} from './southern-service.js'
+import {familyCentres} from './family-centres.js'
+const sites=[...familyCentres,southernService,...serviceEntries,eastRooms,serviceWings,hillRooms,forestRooms,stoneRooms,fukuHall,courtyards,mirage,waterSteps,blocks,clay,fabric,zannen]
 export function siteFinish(group,mat){
   for(const item of sites){
     if(!item.finish||!item.groups?.includes(group))continue

@@ -1,3 +1,4 @@
+import {taxiAccess} from './taxi-access.js'
 import {measuredRails} from './outer-detail.js'
 import {streetPosts,pavementOpenings} from './outer-posts.js'
 // 9月の東→西外周歩道。実測座標、会期中の記録との対応は統合.mdを参照。
@@ -123,11 +124,8 @@ function paving(group,light){
    strip(a,b,(_,d)=>busPoint(d,1),(_,d)=>busPoint(d,2),2,.011)
  }
  // 外周道路の標準断面は車道15m、両脇は各7.5m（歩道と自転車道の合計）。
- strip(m.外壁端,m.環道,outer,(p,d)=>p(d<180?-15.5:d<m.分岐?-15:-8),3,.01)
- strip(m.環道,m.タクシー側,p=>p(-8),outer,2,.01)
- strip(m.タクシー側,m.乗場接続,p=>p(-8),outer,4,.012)
- strip(m.乗場接続,m.横断部-6.9,p=>p(-7.9),outer,4,.012)
- strip(m.西通路,m.横断部-6.9,outer,p=>p(.91),6,.023)
+ strip(m.外壁端,1171.31,outer,(p,d)=>p(d<180?-15.5:d<m.分岐?-15:-8),3,.01)
+ strip(m.西通路,1294.65,outer,p=>p(1.42),6,.023)
  strip(m.横断部-6.9,m.西広場,p=>p(-10),outer,5,.011)
  // 本体の広場舗装はX=-421以西で有効になるので、その境界まで連結する。
  const west=(x,z)=>V(-589.42-.83236*x+.55424*z,0,-286.1-.55424*x-.83236*z)
@@ -137,6 +135,7 @@ function paving(group,light){
  }
  index.push(k,k+2,k+1,k+1,k+2,k+3)
  strip(m.車列脇,m.環道,inner,p=>p(6.5,0,true),5,.01)
+ strip(m.環道,1213.08,inner,p=>p(.85,0,true),0)
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  geometry.setAttribute('uv',new T.Float32BufferAttribute(tex,2))
@@ -389,6 +388,7 @@ export function outerWalk(scene,light){
    plots.push({plot,near,bounds})
  }
  paving(group,light)
+ taxiAccess(group,light,section,at,cones)
  pavementOpenings(group,light,T,batch)
  section('外周・道路照明柱',streetPosts)
  section('東広場臨時動線',S=>{
@@ -398,14 +398,14 @@ export function outerWalk(scene,light){
  })
  // 北側の点群で路肩折点から金網までの離隔は約8m。西の狭い部分では約3.6m。
  const offset=d=>d<291?0:d<391?.61*(d-291)/100:d<870?.61:d<933?.61*(933-d)/63:d<1100?0:.74
- for(const [lo,hi] of [[m.内側金網,m.分岐],[m.西の金網,m.環道]]){
+ for(const [lo,hi] of [[m.内側金網,m.分岐],[m.西の金網,1213.08]]){
    const seq=span(lo,hi,76)
    for(let j=1;j<seq.length;j++)section('場内道路の金網',S=>{
      addFence(S,seq[j-1],seq[j],offset,j===seq.length-1)
    })
  }
  section('歩道縁石',S=>{
-   for(const [a,b,w,h,left] of [[m.外壁端,m.タクシー側,.255,.17,false],[m.タクシー側,m.待機場角,.222,.151,false],[m.分岐,m.西の金網,.212,.099,true]]){
+   for(const [a,b,w,h,left] of [[m.外壁端,1171.31,.255,.17,false],[m.分岐,m.西の金網,.212,.099,true]]){
      const seq=along(a,b)
      for(let i=1;i<seq.length;i++){
        const u=at(seq[i-1])(0,h/2,left),v=at(seq[i])(0,h/2,left)
@@ -415,7 +415,7 @@ export function outerWalk(scene,light){
      }
    }
  })
- const runs=outsideSurvey([[m.舗装開始,openings[0]-.82],...openings.map((d,i)=>[d+.82,i===openings.length-1?m.環道:openings[i+1]-.82]).filter(([a,b])=>b-a>.5),[m.タクシー側,m.待機場角],[m.乗場接続,m.横断部-6.9]])
+ const runs=outsideSurvey([[m.舗装開始,openings[0]-.82],...openings.map((d,i)=>[d+.82,i===openings.length-1?1171.31:openings[i+1]-.82]).filter(([a,b])=>b-a>.5),[1294.65,m.横断部-6.9]])
  const chunks=new Map()
  for(const [a,b] of runs){
    const seq=span(a,b,88)
@@ -432,11 +432,11 @@ export function outerWalk(scene,light){
  section('乗場前ベルト',S=>{
    const seq=span(m.西通路,m.横断部-7.1,2.1)
    for(let j=0;j<seq.length;j++){
-     const a=at(seq[j])(1.14,0)
+     const a=at(seq[j])(1.53,0)
      S.post(a.x,.037,a.z,.342,.043,.342,silver)
      S.post(a.x,.479,a.z,.056,.878,.056,silver)
      if(j){
-       const b=at(seq[j-1])(1.14,0)
+       const b=at(seq[j-1])(1.53,0)
        const p=a.clone().lerp(b,.5)
        S.bar(p.x,.864,p.z,a.distanceTo(b),.055,.013,0x8b242c,-Math.atan2(a.z-b.z,a.x-b.x))
        S.stop(a,b,.073)
@@ -445,7 +445,6 @@ export function outerWalk(scene,light){
  })
  section('駐車場境界',S=>{
    yellow(S,m.車列脇,m.西の金網)
-   yellow(S,m.環道,m.タクシー側,false)
  })
  // 実写で手前から本数を追える範囲。未確認の間隔を埋める自動散布はしない。
  const groups=[

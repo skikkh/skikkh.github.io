@@ -19,9 +19,12 @@ import {ringElevators} from './ring-elevators.js'
 import {escalators} from './escalators.js'
 import {vending} from './vending.js'
 import {inochi} from './inochi.js'
+import {maltaDisplay} from './malta-front.js'
+import {southSlips} from './bamboo-front.js'
 import {classifyShell} from './globe-surfaces.js'
 import {skyFacilities} from './roof-rooms.js'
 import {siteFinish,siteFittings,siteShell} from './toilet-sites.js'
+import {waRings} from './wa-rings.js'
 import {monuments} from './monuments.js'
 import {steed} from './steed.js'
 import {kuroshio} from './kuroshio.js'
@@ -86,6 +89,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const lifts=escalators(scene,light,ring,mobile)
   const elevators=ringElevators(scene,light,ring)
   roofLinks(scene,light)
+  maltaDisplay(low,light,false)
+  southSlips(low,light,false)
   const groups=Object.keys(db).map(key=>({
     key,lo:low.filter(m=>m.userData.group===+key),
     boxes:db[key].map(({min,max})=>new T.Box3(new T.Vector3(...min),new T.Vector3(...max))),
@@ -145,6 +150,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const stair=await france(renderer,scene,light,mobile,film)
   const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film,terrainMap.ground)
   const fittings=await illumination(scene,light,mobile,terrainMap.ground)
+  const waReflection=waRings(scene,light,ring,renderer,mobile)
   const meshFence=ring.find(m=>m.userData.group===200)
   const table=snack(scene,light)
   const jets=plaza(scene,light,mobile)
@@ -193,6 +199,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
             shore.split(g.key,meshes)
             if(g.key==='47')stair.split(meshes)
             if(g.key==='52')austria.split(meshes)
+            if(g.key==='60')maltaDisplay(meshes,light,true)
             if(g.key==='60'){refund.split(meshes);pavilion.split(meshes);refund.group.visible=true}
             if(g.key==='4'){korean.split(meshes);craft.split(meshes);craft.active=true}
             if(g.key==='32')india.split(meshes)
@@ -205,6 +212,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
             measuredBays(g.key,meshes,light)
             windowRuns(g.key,meshes,light)
             if(g.key==='13')cornerSlats(meshes,light)
+            if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
           }catch(e){freeMeshes(meshes);throw e}
           g.hi=meshes
           g.lo.forEach(m=>m.visible=false)
@@ -267,6 +275,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     eastNtt.update(camera,seconds,groups.some(g=>g.key==='0'&&g.hi))
     // ショーをシークしても、散策中の鏡膜と音は同じ連続時刻を使う。
     pavilion.update(camera,travelClock,groups.some(g=>g.key==='60'&&g.hi))
+    waReflection?.(camera,groups.some(g=>g.key==='17'&&g.hi))
     infinity.update(camera,seconds)
     draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
     post.composite()
