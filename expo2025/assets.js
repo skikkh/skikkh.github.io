@@ -161,6 +161,7 @@ const hashes={
   "model/flight-sun.dat": "3edcdc17ee",
   "model/flight.dat": "a833966fe2",
   "model/grass_ground.webp": "25c7bb85d7",
+  "model/greenwall.dat": "122c349f20",
   "model/haze-jets.dat": "5903b43972",
   "model/herb.webp": "873f048a15",
   "model/hinoki_planks.webp": "22d3f80d89",

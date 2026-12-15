@@ -189,7 +189,7 @@ export async function createWorld(canvas,progress,film=false){
     usa.update(camera,seconds)
     tm.update(camera,seconds)
     austria.update(camera.position,groups.some(g=>g.key==='52'&&g.hi))
-    gateways.update(camera.position)
+    gateways.update(camera.position,seconds)
     if(!film && now-last>.42){
       last=now
       detail(camera.position).catch(e=>console.warn('近景の読み込み',e))

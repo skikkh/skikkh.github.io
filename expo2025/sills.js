@@ -1,3 +1,4 @@
+import {unFixture,unSoffit} from './un-counters.js'
 import {redCrossBay} from './red-cross.js'
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
@@ -292,7 +293,7 @@ function awning(S){
   for(const [i,x] of joints.entries()){
     if(tun(x))continue
     const before=joints[i-1],next=joints[i+1]
-    const separate=key!=='S17'&&(before==null||x-before>1.65)&&!redCrossBay(S,x,z,true)
+    const separate=key!=='S17'&&(before==null||x-before>1.65)&&!redCrossBay(S,x,z,true)&&!unFixture(S,x)
     const reach=key==='S02'&&x>24?.481:key==='P04'&&x>36&&x<48?.364:key==='P13'?.171:0
     if(separate)bracket(S,x,reach)
     const f=key==='C20'||key==='P04'
@@ -308,7 +309,7 @@ function awning(S){
       beam(x,under-.151,z-.151,.457,warm?[1.297,.49,.286]:[1.58,1.503,1.414],5.054,.52,[0,-.848,-.39])
     }
     if(next==null||next-x<.61||tun((x+next)*.5))continue
-    if(redCrossBay(S,(x+next)*.5,z,true))continue
+    if(redCrossBay(S,(x+next)*.5,z,true)||unSoffit(S,(x+next)*.5))continue
     const gap=next-x
     const length=outer-inner
     const mid=x+gap*.5
@@ -323,6 +324,7 @@ function awning(S){
     }
     metal(mid,under-.016,outer-.012,gap-.17,.043,.024,steel)
     box(mid,under-.032,inner+.023,gap-.176,.056,.046,black)
+    if(unFixture(S,x))continue
     metal(x,under-.055,v,.092,.106,length,0x3e4449)
     metal(x,under-.109,v,.122,.014,length,0x737984)
   }
@@ -343,7 +345,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     }
     attachCommons(s,block)
     if(info.profile){
-      for(const row of info.doors)if(!redCrossBay(s,row[0],row[2],false))door(s,row)
+      for(const row of info.doors)if(!redCrossBay(s,row[0],row[2],false)&&!unFixture(s,row[0],true))door(s,row)
       awning(s)
     }
     if(info.key==='P13'){

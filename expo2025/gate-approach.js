@@ -487,7 +487,7 @@ function district(scene,light,east,flags,openWest=false){
    detail:part(near,'可動柵の縦桟'),mesh:east?part(close,'金網と壁の目地'):null,
    led:part(group,'器具',undefined,incandescent(light,[1.,.976,.916],1.29,.89))}
  queues(S,east)
- flags(S,east)
+ const playFlags=flags(S,east)
  if(east){
    S.cone=part(near,'コーン',new T.CylinderGeometry(.05,.5,1,14))
    S.bands=[.298,.489].map(y=>{
@@ -498,10 +498,11 @@ function district(scene,light,east,flags,openWest=false){
  }else terminal(S)
  for(const [put,name] of parts){const m=put.add();m.name=name}
  S.occlude.add()
- function update(p){
+ function update(p,seconds){
    const a=p.x-cx,b=p.z-cz,x=cos*a-sin*b,z=sin*a+cos*b
    const range=Math.hypot(Math.max(0,x-104,-143-x),Math.max(0,15-z,z-(east?181:126)),p.y)
    group.visible=range<540
+   if(group.visible)playFlags(seconds)
    near.visible=range<96
    close.visible=east&&Math.hypot(Math.max(0,Math.abs(x+58)-41),z-174,p.y)<72
  }
@@ -512,5 +513,5 @@ export function gateApproach(scene,light,openWest=false){
  const flags=flagPlazas(light)
  const east=district(scene,light,true,flags,openWest),west=district(scene,light,false,flags)
  return {block(x,z){return east.block(x,z)||west.block(x,z)},
-   update(p){east.update(p);west.update(p)}}
+   update(p,seconds){east.update(p,seconds);west.update(p,seconds)}}
 }

@@ -526,5 +526,5 @@ export async function portals(scene,light){
  const letters=await fetch('model/letters.json').then(r=>r.json())
  const list=specs.map(s=>build(scene,s,light,letters))
  list.push(gateApproach(scene,light,true),outerWalk(scene,light))
- return {update(p){for(const g of list)g.update(p)},block(x,z){return list.some(g=>g.block(x,z))}}
+ return {update(p,seconds){for(const g of list)g.update(p,seconds)},block(x,z){return list.some(g=>g.block(x,z))}}
 }

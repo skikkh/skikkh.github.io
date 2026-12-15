@@ -1,3 +1,4 @@
+import {unitedFront,seatedQueue} from './un-counters.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {incandescent} from './fixtures.js'
@@ -712,13 +713,8 @@ function airMobility(S,block){
 
 function united(S,block,orbs){
   const {box,metal,pipe,light,print,lens,g,beam}=S
-  const blue=0x0978af,cyan=0x0095ca,white=0xf2efe7
+  const white=0xf2efe7
   const x=30.253
-  // 奥の青い壁を経てガラス面まで。球を平面に押しつぶさず全周を保つ。
-  box(x,5.142,.168,11.059,2.926,.273,0x1373a3)
-  metal(x,6.616,.783,10.991,.565,1.263,0x167faf)
-  for(const h of [3.836,6.245])metal(x,h,.917,11.154,.076,1.224,0x70b4d1)
-  for(const a of [-1,1])metal(x+5.497*a,5.048,.853,.035,2.368,1.206,0xa0d4e3)
   const shell=surface(S,`
     vec3 paint(){
       vec3 n=normalize(toolNormal);
@@ -730,11 +726,11 @@ function united(S,block,orbs){
       float spec=pow(sat(dot(normalize(vec3(.58,.624,-.497)),r)),57.);
       float row=pow(sat(1.-abs(r.y+.32)),12.)*smoothstep(.15,.64,cos(r.x*41.));
       float reflection=pow(smoothstep(.081,.5,r.y),3.);
-      vec3 day=col*(.629+soft*.345+.152*n.y);
+      vec3 day=col*(.724+soft*.345+.152*n.y);
       day+=vec3(.117,.163,.193)*(edge+.496*reflection)+vec3(.997,.985,.891)*(.31*spec+.661*high+.176*row);
       float foot=(1.-smoothstep(3.817,5.13,P.y));
       float shine=pow(sat(dot(r,normalize(vec3(.03,-.944,.331)))),8.);
-      vec3 lit=col*(.327+foot*.46+.242*sat(-n.y))+.41*shine*vec3(.669,.84,1.)+.066*edge;
+      vec3 lit=col*(.432+foot*.46+.242*sat(-n.y)+.228*smoothstep(5.38,6.19,P.y))+.41*shine*vec3(.669,.84,1.)+.066*edge;
       return mix(day,lit,max(night,after))/max(col,vec3(.026));
     }
   `)
@@ -757,10 +753,8 @@ function united(S,block,orbs){
       vec3 c=mix(vec3(.501,.676,.723),atmosphere(r),.74);
       gl_FragColor=vec4(haze(c,P),.094+.381*pow(1.-v,4.)+k);
     }`})
-  rect(S,x,5.032,1.418,10.99,2.367,glassMat)
-  for(let j=0;j<=5;j++)metal(24.75+2.199*j,5.044,1.421,j===0||j===5?.034:.009,2.354,.031,0xacced5)
   // 中央の白色の枠。外壁の地球儀の経緯線と両脇の葉を個々に組み立てる。
-  const mid=5.183,z=1.451
+  const mid=5.183,z=1.305
   const emblem=batch(g,incandescent(light,[1,.972,.926],1.148,1.622),new T.CylinderGeometry(.5,.5,1,6))
   for(let j=1;j<=4;j++){
     const r=j*.123
@@ -776,41 +770,11 @@ function united(S,block,orbs){
       for(let e of [-1,1])emblem.bar(p(t,.697),p(t+.162,.694+e*.132),.052,white)
     }
   }
-  for(let a of [-1,1]){
-    const u=x+4.386*a
-    box(u,1.643,.295,3.121,3.226,.088,cyan)
-    metal(u,.094,.362,3.131,.138,.09,blue)
-  }
   emblem.add()
-  for(const a of [-1,1])beam(x+a*4.317,3.128,1.699,.821,[1.641,1.567,1.346],5.22,.69,[0,-.855,-.512])
+  for(const a of [25.842,34.66])beam(a,3.174,.604,.934,[1.641,1.567,1.346],5.22,.69,[0,-.855,-.512])
   const shades=[0xe5243b,0xdda63a,0x4c9f38,0xc5192d,0xff3a21,0x26bde2,0xfcc30b,0xa21942,0xfd6925,0xdd1367,0xfd9d24,0xbf8b2e,0x3f7e44,0x0a97d9,0x56c02b,0x00689d,0x19486a]
-  const disk=25.846
-  for(let i=0;i<17;i++){
-    const a=pi*.5-(i+.5)*tau/17
-    for(let j=0;j<6;j++){
-      const t=a+(j-2.5)*.057
-      box(disk+.814*Math.cos(t),1.731+.814*Math.sin(t),.384,.062,.429,.087,shades[i],0,0,t-pi*.5)
-    }
-  }
-  const paper=incandescent(light,[.812,.904,1.],.851,1.177)
-  print('#ForAllForTheFuture',V(disk,.484,.387),front,1.155,.132,.019,paper)
-  const right=34.634
-  box(right,2.484,.359,2.611,.559,.035,0xe7f3f5)
-  box(right,1.409,.36,2.611,1.416,.04,0xe5edf6)
-  const navy=light.material(5,null,[.051,.186,.356])
-  print('国連パビリオン',V(right+.191,2.517,.384),front,1.288,.136,.014,navy)
-  print('UN PAVILION',V(right+.21,2.308,.384),front,1.43,.143,.017,navy)
-  print('TEST YOUR KNOWLEDGE ON THE SDGs!',V(right,1.945,.392),front,2.314,.123,.015,navy)
-  for(const a of [-1,1])for(let i=0;i<3;i++){
-    const u=right+a*(i===1?.851:.422)
-    box(u,1.663-i*.354,.407,.446,.294,.024,0x359abf)
-    for(let j=0;j<3;j++)box(u,1.711-i*.354-.047*j,.422,j===2?.211:.304,.013,.006,white)
-  }
-  for(let u of [25.554,28.235,30.944,33.978]){
-    lens(u,3.91,1.31,2.636,.027,.041,0xb2dbff)
-    beam(u,4.018,1.318,1.635,[.404,1.144,2.213],3.671,.463,[0,.754,-.679])
-  }
-  queue(S,block,[[31.411,.84],[31.411,3.418,2],[35.862,3.418,2],[35.862,2.261],[33.218,2.261]],0x273d7b)
+  unitedFront(S,glassMat,shades)
+  queue(seatedQueue(S),block,[[31.411,.84],[31.411,3.418,2],[35.862,3.418,2],[35.862,2.261],[33.218,2.261]],0x273d7b)
 }
 
 function cambodia(S,block){

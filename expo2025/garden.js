@@ -1,3 +1,4 @@
+import {wallTree,greenwall} from './greenwall.js'
 import {extraTrees} from './outer-detail.js'
 import {outerPost} from './outer-posts.js'
 import {gardenTree} from './infinite.js'
@@ -16,8 +17,8 @@ export async function garden(scene,light,nav,mobile){
   for(const row of extraTrees){
     if(!allTrees.some(([x,z])=>Math.hypot(x-row[0],z-row[1])<.5))trees.push(row)
   }
-  const selected=trees.filter(([x,z])=>!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
-  const beds=await seedbed(scene,light,nav,selected,mobile)
+  const selected=trees.filter(([x,z])=>!wallTree(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
+  const [beds,wall]=await Promise.all([seedbed(scene,light,nav,selected,mobile),greenwall(scene,light,nav,mobile)])
   const forest=canopy(scene,light,nav.park,trees,mobile)
-  return {trees:selected,update(p){forest(p);beds(p)}}
+  return {trees:selected,update(p){forest(p);beds(p);wall(p)}}
 }

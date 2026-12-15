@@ -1,3 +1,4 @@
+import {registrationFront} from './un-counters.js'
 import {redCrossFacade,removeRedCrossPrint} from './red-cross.js'
 // P32の正面。原点はPLATEAU内の看板左端の地表投影。開口幅、庇、取付フレームを別々に扱う。
 import * as T from './lib/three.module.min.js'
@@ -115,8 +116,9 @@ function signs(parent,light,letters,box,rod){
  text('On-Site Registration',5.768,4.31,front,2.151,.17,black)
  const makeCurve=(p,left)=>{
    const q=new T.Shape()
-   q.moveTo(-1.2,0);q.lineTo(-1.2,2.003)
-   q.quadraticCurveTo(0,left?2.78:1.25,1.2,2.003)
+   const y=left?1.678:2.204
+   q.moveTo(-1.2,0);q.lineTo(-1.2,y)
+   q.quadraticCurveTo(0,left?2.502:1.453,1.2,y)
    q.lineTo(1.2,0);q.closePath()
    const mesh=new T.Mesh(new T.ExtrudeGeometry(q,{bevelEnabled:false,depth:.003,curveSegments:22}),left?blue:ann)
    mesh.position.set(p,.298,-.875)
@@ -127,22 +129,25 @@ function signs(parent,light,letters,box,rod){
    box(x,1.735,-.897,2.414,2.89,.041,paper)
    makeCurve(x,x===l)
  }
- logo(l,2.789,-.873,.893);memo(r,2.79,-.873,1.06)
- for(const [i,s] of ['Tax','Refund','Center'].entries())text(s,l,1.942-i*.284,-.868,[.592,1.14,1.114][i],.183,cream)
- for(const [i,s] of ['退税中心','退稅中心','부가세 환급 센터'].entries())text(s,l,1.047-i*.221,-.868,i===2?1.01:.646,.119,cream)
- text('パビリオン / イベント',r,1.553,-.868,1.838,.135,cream)
- text('当日登録',r,1.234,-.868,1.836,.346,cream)
- text('Pavilion and Event',r,.827,-.868,1.571,.14,cream)
- text('On-Site Registration',r,.588,-.868,1.819,.139,cream)
+ logo(l,2.789,-.873,.893);memo(r,2.677,-.873,1.06)
+ for(const [i,s] of ['Tax','Refund','Center'].entries()){
+   const width=[.592,1.14,1.114][i]
+   text(s,l-.57+width*.5,2.003-i*.286,-.868,width,.183,cream)
+ }
+ for(const [i,s] of ['退税中心','退稅中心','부가세 환급 센터'].entries())text(s,l,1.099-i*.221,-.868,i===2?1.01:.646,.119,cream)
+ text('パビリオン / イベント',r,1.823,-.868,1.838,.135,cream)
+ text('当日登録',r,1.524,-.868,1.836,.346,cream)
+ text('Pavilion and Event',r,1.069,-.868,1.571,.14,cream)
+ text('On-Site Registration',r,.881,-.868,1.819,.139,cream)
 }
 
 
 function entrance(group,light,box,pipe){
  const bright=batch(group,incandescent(light,[1.,.911,.731],2.361))
- const interior=batch(group,light.material(11,null,[1.183,1.093,.866]))
+ const interior=batch(group,light.material(11,null,[.924,.927,.913]))
  const fill=batch(group,light.material(11,null,[1.173,1.101,.968]))
  const blue=0x164294
- for(const [left,right] of [[-2.3644,1.024],[6.793,13.035]]){
+ for(const [left,right] of [[9.905,13.035]]){
    const x=(left+right)*.5,w=right-left
    box(x,1.827,-.947,w,3.118,.048,0x93948e)
    for(let j=0;j<4;j++)box(x,.65+j*.771,-.919,w-.012,.762,.008,[0x93918a,0x96948e,0x8d8d86,0x93928b][j])
@@ -151,26 +156,15 @@ function entrance(group,light,box,pipe){
  const corridorX=3.91
  interior(corridorX,2.21,-13.35,11.495,4.42,.107,paper)
  box(corridorX,.019,-7.98,11.49,.038,10.724,0xb1b09e)
- interior(corridorX,3.447,-7.98,11.495,.127,10.724,0xc6c4bb)
+ box(corridorX,3.447,-7.98,11.495,.127,10.724,0x252930)
  for(const dir of [-1,1]){
    interior(corridorX+dir*5.694,1.692,-7.981,.103,3.383,10.703,0xd4d3c6)
    for(let i=0;i<4;i++)bright(corridorX+dir*2.091,3.368,-3.847-i*2.81,3.184,.032,.084,0xffeebe)
  }
  for(const [a,b] of [[1.024,3.713],[4.09,6.793]]){
    const width=b-a,m=(b+a)/2
-   fill(m,3.118,-2.576,width,.497,.037,0x423e38)
-   box(m,3.357,-2.53,width,.024,.101,white)
-   box(m,2.841,-2.53,width,.087,.101,0x9fa5a7)
    light.rig.line(local(a+.232,2.92,-6.4),local(b-.232,2.92,-6.4),[7.813,6.721,4.83],7.27,.87,.51)
    box(m,.022,-2.589,width,.044,.164,steel)
-   for(const x of [a+.038,b-.038]){
-     box(x,1.706,-2.53,.072,3.317,.103,steel)
-     box(x,1.42,-2.471,.031,2.748,.012,white)
-   }
-   for(let j=0;j<5;j++){
-     const k=j*.195
-     box(m,3.353,-1.056-k,width-.103,.033,.071,0x696c6b)
-   }
    light.rig.line(local(a+.224,3.181,-2.539),local(b-.224,3.181,-2.539),[4.81,4.062,2.829],5.9,.936,.56)
    for(let j=0;j<3;j++){
      const x=m+(j-1)*1.207
@@ -191,27 +185,6 @@ function entrance(group,light,box,pipe){
      box(x,.965,-12.174,.298,.022,.143,ink)
    }
  }
- for(let i=0;i<4;i++){
-   const x=.9145+(i-1)*2.991
-   for(let s of [-1,1]){
-     const u=x+s*.16
-     box(u,3.341,-.374,.041,.184,.041,dark)
-     box(u,3.217,-.364,.249,.092,.228,smoke,0,0,.291*s)
-     bright(u+.015*s,3.166,-.364,.21,.018,.184,0xffefcd,0,0,.291*s)
-     box(u,3.63,.672,.041,.257,.051,ink)
-     box(u,3.822,.665,.232,.163,.141,smoke,-s*.302,.509)
-     bright(u+.019*s,3.866,.597,.201,.137,.019,0xfff2dc,-s*.302,.509)
-   }
-   light.rig.line(local(x-.231,3.129,-.36),local(x+.231,3.129,-.36),[1.233,1.012,.801],4.78,.412,.673)
- }
- for(let j=0;j<18;j++)box(3.90075,3.438,-.796+j*.089,12.0085,.031,.041,smoke)
- for(let j=0;j<3;j++){
-   const x=.917+2.991*j
-   light.rig.line(local(x-.145,3.861,.594),local(x+.145,3.861,.594),[.903,.741,.544],4.9,.548)
- }
- // 上段の薄い横桟と掲示の無い面への雨仕舞
- box(3.7805,7.52,-.881,12.249,.403,.092,0x626c79)
- box(3.7805,7.737,-.831,12.249,.035,.126,0x879099)
  bright.add();interior.add();fill.add()
 }
 export async function registration(scene,light){
@@ -223,6 +196,7 @@ export async function registration(scene,light){
  const box=batch(group,mat),pipe=batch(group,mat,new T.CylinderGeometry(.5,.5,1,24))
  signs(group,light,letters,box,pipe)
  entrance(group,light,box,pipe)
+ registrationFront(group,light,local)
  redCrossFacade(group,light,local,letters)
  box.add();pipe.add()
  group.visible=false
@@ -234,6 +208,7 @@ export async function registration(scene,light){
    // null²の鏡面パッチは同じファイルの三角形番号を参照するので、元の番号をずらさず除く。
    const ids=[13,14,30,31,76,81,82,87,103,...Array.from({length:14},(_,i)=>1843+i)]
    for(const i of ids)a[3*i+2]=a[3*i+1]=a[3*i]
+   for(const j of [92,94,137,138,152,153,178,179,180,183,184,185])a[3*j+1]=a[3*j+2]=a[3*j]
    removeRedCrossPrint(g)
    g.index.needsUpdate=true
  }

@@ -1,5 +1,6 @@
 // 東は2列と曲線、西は4列と横断路2本。旗順と数値の根拠・未確定区間は統合.mdを参照。
 import * as T from './lib/three.module.min.js'
+import {flagPlayback} from './flag-weave.js'
 import {batch} from './scenery.js'
 import {flagOrder,patterns,poleLabels} from './flag-shapes.js'
 
@@ -91,10 +92,23 @@ function clothMaterial(light){
  mat.fragmentShader=mat.fragmentShader
    .replace('vec3 base=tint*col;',`vec3 base=texture2D(tex,U).rgb;
      n=normalize(toolNormal)*sign(dot(toolNormal,n));
-     gloss=.009;`)
+     gloss=.009;
+     // 糸の太さは未計測。既存の微細な凹凸を布の縦横に沿わせ、画素以下の領域で消す。
+     vec2 fabricUV=U*vec2(4082.,1846.)/vec2(190.,126.);
+     vec2 footprint=fwidth(fabricUV);
+     vec2 yarn=fabricUV*vec2(1.5,1.);
+     vec2 dxYarn=dFdx(yarn),dyYarn=dFdy(yarn);
+     float nearCloth=step(5.,P.y)*(1.-smoothstep(.002,.009,max(footprint.x,footprint.y)));
+     if(nearCloth>0.){
+       vec2 fibers=textureGrad(grain,yarn,dxYarn,dyYarn).rg-.5;
+       vec3 thread=normalize(cross(n,vec3(0.,1.,0.))+vec3(.0000001));
+       n=normalize(n+(thread*fibers.x+cross(n,thread)*fibers.y)*(.19*nearCloth));
+     }`)
    .replace('vec3 result=base*(light*occ+key*direct);',`vec3 result=base*(light*occ+key*direct);
-     float cloth=smoothstep(6.,6.6,P.y);
-     result+=base*(key*.18*sat(-dot(n,sun))*(1.-night))*cloth;`)
+     float cloth=step(5.,P.y);
+     // 同じ印刷面を通った逆光。表面の向きと光源、既存の日陰を反映する。
+     float rear=sat(-dot(n,sun));
+     result+=base*key*((.18*rear+.17*sqrt(rear))*vis*cloth*(1.-night));`)
    .replace('if(any(isnan(result))', `result+=base*power*(vec3(.835,.792,.742)*cloth*(.61+.32*abs(n.y)+.15*abs(n.z))+.096);
      if(any(isnan(result))`)
  return mat
@@ -131,6 +145,7 @@ function surface(parent,mat,name){
        tri.push(a-1,b-1,b,b,a,a-1)
      }
    }
+   return base
  }
  function flush(){
    const g=new T.BufferGeometry()
@@ -139,6 +154,7 @@ function surface(parent,mat,name){
    g.setIndex(tri);g.computeVertexNormals()
    const m=new T.Mesh(g,mat)
    m.name=name;parent.add(m)
+   return g
  }
  return {add,flush}
 }
@@ -161,7 +177,7 @@ export function flagPlazas(light){
        for(let k=-7;k<=7;k++)S.detail(x+k*.038,.012,100.16,.016,.002,.28,0x444545)
      }
    }
-   const record=[]
+   const record=[],rectangles=[]
    flagOrder.forEach((code,i)=>{
      const [x,z,angle]=poleAt(i,east),[u0,v0]=cell(i)
      record.push([i+1,code,x,z])
@@ -189,7 +205,7 @@ export function flagPlazas(light){
        pipe(x,.192,z,.135,.043,.135,0x86898b)
      }
      if(code.startsWith('?'))return
-     // 布幅に沿った積分でひだの分だけ投影長を縮める。実写で風を受けた一瞬を固定し、風速や周期は設定しない。
+     // 布幅に沿った積分でひだの分だけ投影長を縮める。静止形状は共通。実写で追えた布だけ同じ支持辺のまま曲げる。
      const phase=(x*.91+z*.72),a=east?-.87:1.21
      const vx=Math.cos(a),vz=Math.sin(a)
      const edge=.077
@@ -209,10 +225,11 @@ export function flagPlazas(light){
        // 双三角形の外形も頂点で切り、影まで同じ形にする。
        cloth.add(9,6,(s,t)=>point(s*(.011+.568*t),t*.511))
        cloth.add(9,6,(s,t)=>point(s*(.19+.378*t),.511+t*.489))
-     }else cloth.add(16,7,point)
+     }else rectangles.push([i+1,cloth.add(16,7,point),code])
    })
    cap.add().name='ポールの頂部';head.add().name='銘板下のねじ'
-   cloth.flush();labels.flush()
+   const fabric=cloth.flush();labels.flush()
    group.userData.flagPoles=record
+   return flagPlayback(fabric,east,rectangles,light)
  }
 }
