@@ -91,6 +91,17 @@ function assemble(light,r){
  const box=(a,e,c,f,z,d,color,draw=glass)=>{
   if(e>a&&f>c&&d>z)draw((a+e)/2,(c+f)/2,(z+d)/2,e-a,f-c,d-z,color)
  }
+ // 点群の前面に輪郭が残る部分。直径と中心を測れない機器には追加しない。
+ function ports(rows){
+  const face=pieces(10,new T.CylinderGeometry(.471,.471,.027,20))
+  const lip=pieces(10,new T.LatheGeometry([[.464,.018],[.464,.04],[.489,.048],[.512,.034],[.512,-.03]].reverse().map(p=>new T.Vector2(...p)),20))
+  for(const [x,z,d,ys,angle=0]of rows){
+   for(const y of ys){
+    face(x,y,z+.004,d,d,d,z<-.5?0x454748:0x68696a,angle,Math.PI/2)
+    lip(x,y,z,d,d,d,z<-.5?0x737472:0x8a8986,angle,Math.PI/2)
+   }
+  }
+ }
  function bay(a,e,c,f,w,s,color,edge,posts=[]){
   holes.push([a,e,c,f])
   for(const u of [a,e-w,...posts.map(x=>x-w/2)])box(u,u+w,c,f,s-.032,.009,edge,metal)
@@ -125,22 +136,69 @@ function assemble(light,r){
   bay(-1.58,-.60,.08,2.11,.091,-.34,0x2c3034,0x8a8c89)
   rebuild(l+.001,h-.001,b,2.43,0x9e9f9c)
  }else if(id==='102'){
-  // 同じ位置で2段とも壁より前に約0.7m出ている箱状部。
-  for(const [c,f] of [[.30,1.50],[3.10,4.15]]){
-   box(2.35,3.25,c,f,-.008,.69,0x8a9494)
-   box(2.52,3.08,c+.14,f-.09,.69,.714,0x323b3c)
+  // 前端で暗く読める矩形と上下の縁を奥行きのある箱に分離。
+  for(const [c,f,d]of [[.30,1.50,.754],[3.10,4.15,.682]]){
+   const e=2.35,F=3.25
+   for(const a of [e,F-.149])box(a,a+.149,c,f,-.006,d,0x969995,metal)
+   box(e+.149,F-.149,c,c+.136,-.006,d,0x929895,metal)
+   box(e+.149,F-.149,f-.106,f,-.006,d,0x929895,metal)
+   box(e+.149,F-.149,c+.136,f-.106,-.006,d-.092,0x282e35)
   }
+  // 点群反射色の縦の谷。端部の折れ線より低い範囲に限定。
+  rebuild(l,h,b,5.8,0x5f666e)
+  for(const u of [-7.3,-5.5,-3.7,-1.9,-.1,1.8,3.6,5.5,7.2])box(u-.026,u+.026,b,5.8,-.002,.037,0x3b3d40,metal)
+  box(4.24,4.68,1.38,1.77,-.005,.018,0xaba59a,metal)
  }else if(id==='111'){
   for(const [a,e,y] of [[-12.03,-10.63],[-10.33,-8.73],[-8.43,-6.93],[-4.93,-3.43],[-3.13,-1.53],[-1.33,.27],[2.37,3.77],[4.17,5.57],[5.87,7.47],[9.47,10.97],[11.27,12.87,6.22]]){
    bay(a,e,5.18,y||6.82,.074,-.17,0x586370,0x9e998e)
   }
   for(const [a,e]of [[-13.83,-12.43],[-12.03,-10.53]])bay(a,e,1.12,2.92,.074,-.17,0x586370,0x9e998e)
   rebuild(l+.001,h-.001,4.78,7.11,0x96836f)
+  // 409・410、417・418面は開口をふさいでいた。側面4枚ずつと上部の折返しは残す。
+  for(const [x,X,H,posts]of [[-10.681,-6.664,2.395,[-8.65]],[-5.252,-3.028,2.485,[]]]){
+   const cut=[x,...posts,X],w=.123
+   for(const a of [x,...posts.map(k=>k-w/2),X-w])box(a,a+w,b,2.1,-.324,-.132,0x796853,metal)
+   for(let i=1;i<cut.length;i++){
+    const a=cut[i-1]+(i===1?w:w/2),e=cut[i]-(i===cut.length-1?w:w/2)
+    box(a,e,b+.067,2.032,-.337,-.304,0x28282b)
+    for(const y of [b,2.032])box(a,e,y,y+.068,-.337,-.132,0x746758,metal)
+   }
+   box(x,X,2.10,H-.012,-.328,.472,0x95836c)
+   box(x,X,H-.012,H+.04,.472,.62,0xc8bba6,metal)
+  }
+  box(-6.66,-5.26,b,2.395,-.007,.737,0xb5a690,metal)
+  rebuild(-10.681,-6.664,2.395,4.78,0x96836f)
+  rebuild(-6.664,-5.252,2.395,4.78,0x96836f)
+  rebuild(-5.252,-3.028,2.485,4.78,0x96836f)
+  rebuild(-3.028,h,b,4.78,0x96836f)
+  rebuild(l,-10.681,b,4.78,0x96836f)
+  for(const [x,X,y]of [[-2.98,.76,1.35],[6.22,7.2,1.05],[12.05,13.1,1.35]])box(x,X,b,y,.83,1.34,0x838381,metal)
  }else if(id==='158'){
   for(const [a,e,y]of [[-31.56,-30.86],[-29.06,-27.66],[-26.36,-25.36],[-23.66,-22.66,2.47],[-17.96,-17.36],[-15.26,-14.76],[-10.06,-9.16],[-7.36,-6.46,2.47],[-1.76,-1.16],[1.04,1.74],[3.14,4.04,2.47],[4.64,5.54,2.47],[7.04,7.74],[12.84,13.84]]){
    bay(a,e,y||2.62,3.08,.061,-.116,0x394659,0x767b81)
   }
   rebuild(l-.003,h+.003,1.97,t+.003,0x455260)
+  const inset=pieces(10,new T.CylinderGeometry(.5,.5,1,24))
+  const edge=pieces(10,new T.TorusGeometry(.5,.022,6,24))
+  // 反射色で二段の円形が読めるものだけ。ファンの羽根、細かい網や回転は推定しない。
+  for(const [a,e,y,z,depth,levels]of [
+   [-32.08,-30.86,1.2,1.25,.55,[]],[-30.67,-29.45,1.2,1.22,.45,[]],
+   [-16.88,-15.83,1.35,1.45,.47,[.72]],[-15.61,-14.58,1.95,1.44,.37,[.58,1.30]],
+   [-14.30,-13.25,1.95,1.45,.39,[.58,1.30]],[-13.03,-12,1.95,1.45,.41,[.58,1.30]],
+   [-8.48,-7.48,1.95,1.27,.41,[.58,1.30]],[-7.2,-6.18,1.95,1.90,.44,[.58,1.30]],
+   [-4.53,-3.49,1.95,1.94,.44,[.60,1.32]],[-3.29,-2.27,1.95,1.40,.46,[.58,1.30]],
+   [2.64,3.67,1.95,1.21,.35,[.62,1.36]],[3.82,4.86,.91,1.18,.39,[.54]],[5.2,6.20,.91,1.2,.38,[.54]]]){
+   box(a,e,b,y,z-depth,z,0xa69f90,metal)
+   for(const k of levels){
+    inset(a+.424,k,z+.006,.604,.014,.604,0x645f54,0,Math.PI/2)
+    edge(a+.424,k,z+.017,.62,.62,.62,0x8a8175)
+   }
+  }
+  rebuild(-17,-11.63,b,1.97,0x455260)
+  rebuild(-8.8,-6.07,b,1.97,0x455260)
+  rebuild(-4.61,-2.10,b,1.97,0x455260)
+  rebuild(2.46,3.74,b,1.97,0x455260)
+  rebuild(3.74,6.27,b,.91,0x455260)
  }else if(id==='194'){
   for(const [a,e]of [[-18.782,-16.978],[-16.918,-15.114],[-13.382,-11.578],[-11.518,-9.714]]){
    for(const y of [1.289,5.158]){
@@ -148,6 +206,28 @@ function assemble(light,r){
     bay(a,e,y,y+1.354,.063,-.159,0x727f92,0x4a4d55,[(a+e)/2])
    }
   }
+  // 既存の段と庇の間。元の壁の四隅と測量立面の左右のガラス、中央桟。
+  bay(-11.448,-9.668,.444,2.472,.088,-.096,0x464b50,0x787b7b,[-10.558])
+  for(const a of [-11.36,-10.514]){
+   box(a,a+.802,.532,1.408,-.096,.004,0x676e71,metal)
+   box(a,a+.802,1.408,1.478,-.096,.013,0x85898a,metal)
+  }
+  // 壁面に重複した窓の印刷を外す。窓の穴と扉は維持。
+  rebuild(l,h,b,t,0x787c80)
+  for(const x of [-18.68,-13.30,-7.9,-2.48,2.9]){
+   const y=x< -18?.62:b
+   box(x-.056,x+.056,y,t,-.006,.225,0x464a4c,metal)
+  }
+  for(const v of [10,19,29,40,51,60,71,81,91,101,112,123,139,155,215,251,262,276]){
+   const y=8-v/36
+   const sections=(y>5.15&&y<6.54)?[[l,-18.79],[-15.10,-13.39],[-9.7,h]]:
+    (y>1.28&&y<2.66)?[[l,-18.79],[-15.10,-13.39],[-9.65,h]]:
+    y<2.48?[[l,-11.46],[-9.65,h]]:[[l,h]]
+   for(const [a,e]of sections)box(a,e,y-.011,y+.011,-.003,.018,0x555a60,metal)
+  }
+  for(const [a,e,d]of [[-18.68,-17.7,.54],[-17.42,-16.5,.48],[-16.22,-15.29,.46]])box(a,e,b,.62,-.006,d,0x9c9a97,metal)
+  const vent=pieces(10,new T.CylinderGeometry(.5,.5,1,20))
+  for(const [x,z]of [[-18.10,.54],[-16.96,.48],[-15.84,.46]])vent(x,.324,z+.006,.472,.014,.472,0x575754,0,Math.PI/2)
  }else if(id==='135'){
   // 立面の分割材の高さは元の折れ線上で止める。
   const border=[[l,9.1708],[-.32,5.24],[1.57,5.24],[14.56,1.37],[15.38,1.13],[h,1.13]]
@@ -168,15 +248,17 @@ function assemble(light,r){
   box(1.62,2.57,b,.68,-.35,.126,0xbab2a4)
   box(2.87,4.22,b,2.34,-.35,.12,0x48484b)
  }else if(id==='051'){
-  // 二画面の枠。既存の表示面と上端を残し、点群で両側が確認できる範囲のみ。
-  for(const [a,e]of [[-42.47,-30.97],[-7.8,3.68]]){
-   box(a-.095,a,2.03,9.74,-.008,1.21,0x323641,metal)
-   box(e,e+.095,2.03,9.74,-.008,1.21,0x323641,metal)
-   box(a-.095,e+.095,9.74,9.84,-.008,1.21,0x383d48,metal)
+  // 点群では表示面の前縁と、その上の細い帯は別の奥行き。
+  for(const [a,e,d]of [[-42.471,-30.97,1.18],[-7.796,3.682,1.23]]){
+   const top=d-.32
+   for(const k of [a-.095,e])box(k,k+.095,2.02,8.916,-.009,d+.023,0x323641,metal)
+   box(a-.095,e+.095,8.916,9.047,-.008,d+.023,0x323641,metal)
+   box(a-.095,e+.095,9.56,9.767,-.008,top,0x383d48,metal)
+   box(a,e,2.018,2.096,-.007,d+.018,0x33383f,metal)
   }
  }else if(id==='107'){
   // 実測された白い張り出し。正面から上方へ奥に引いていく輪郭。
-  rebuild(-1.12,.88,b,2.7,0x666969)
+  rebuild(-1.57,1.29,b,2.88,0x646a70)
   const outline=new T.Shape()
   const profile=[[-.012,b],[.84,b],[.78,1.5],[.72,1.8],[.65,1.95],[.60,2.10],[.50,2.25],[.4,2.4],[.12,2.66],[-.012,2.66]]
   outline.moveTo(-profile[0][0],profile[0][1])
@@ -187,13 +269,47 @@ function assemble(light,r){
   }
   for(const [z,y] of profile.slice(-2))outline.lineTo(-z,y)
   outline.closePath()
-  const shape=new T.ExtrudeGeometry(outline,{depth:1.92,bevelEnabled:false,curveSegments:3})
-  shape.rotateY(Math.PI/2);shape.translate(-1.07,0,0)
-  pieces(0,shape)(0,0,0,1,1,1,0xdadcd9)
+  const shape=new T.ExtrudeGeometry(outline,{depth:2.41,bevelEnabled:false,curveSegments:3})
+  shape.rotateY(Math.PI/2)
+  // 白い面の中央と右端は高さ1.5で約0.16mずれる。
+  const vertices=shape.attributes.position
+  for(let i=0;i<vertices.count;i++){
+   const u=vertices.getX(i)-1.24,v=vertices.getZ(i)
+   if(v>0)vertices.setZ(i,v*Math.min(.98,.953-.193*Math.max(0,u-.3)))
+  }
+  shape.computeVertexNormals()
+  // 上端と左右の小口は平面を保ち、曲面のみ断面位置を共有する頂点の法線を揃える。
+  const normals=shape.attributes.normal,rows=new Map()
+  for(let i=0;i<vertices.count;i++){
+   if(normals.getZ(i)<.12)continue
+   const y=vertices.getY(i)
+   if(!rows.has(y))rows.set(y,[])
+   rows.get(y).push(i)
+  }
+  for(const row of rows.values()){
+   const n=new T.Vector3()
+   for(const i of row)n.add(new T.Vector3().fromBufferAttribute(normals,i))
+   n.normalize()
+   for(const i of row)normals.setXYZ(i,n.x,n.y,n.z)
+  }
+  shape.translate(-1.24,0,0)
+  pieces(0,shape)(0,0,0,1,1,1,0xb5bdc4)
  }else if(id==='120'){
   for(const [a,e,c,f]of [[-29.91,-29.11,.52,2.32],[2.49,3.29,.37,2.32],[24.09,24.89,.52,2.32],[29.39,30.19,.37,1.88]]){
    bay(a,e,c,f,.068,-.192,0x4a5053,0x878481)
   }
+  // 暗い設備の前面と壁面は測点列が別。明確な継ぎ目のある区画は分割する。
+  const inlet=pieces(10,new T.CylinderGeometry(.5,.5,1,20))
+  for(const [a,e,d,y] of [[-43.3,-39.2,1.15,1.95],[-34.9,-30.7,1.18,1.95],[-19.4,-15.4,1.2,1.95],[-12.1,-10.1,1.2,1.95],[-4.9,.43,.8,2.1],[6.08,7.3,.56,1.80]]){
+   box(a,e,b,y,d-.52,d,0x535356,metal)
+  }
+  for(const a of [-25,-23.59]){
+   box(a,a+1.22,b,1.95,-.01,.455,0x9d9b96,metal)
+   box(a+.13,a+1.19,1.95,3.37,-.01,.366,0xaba79c,metal)
+   for(const y of [.73,1.51,2.28,2.98])inlet(a+.61,y,y<1.95?.461:.372,.601,.014,.601,0x646160,0,Math.PI/2)
+  }
+  for(const a of [-3.56,-2.28,-.94])box(a-.036,a+.036,b,1.76,.8,.855,0xaca89f,metal)
+  box(-4.9,.43,1.76,2.09,.8,.842,0xa8a59f,metal)
  }else if(id==='146'){
   // 前後二列の境界を点群から復元。開口の見えない部分に窓を作らない。
   holes.push([l-.005,h+.005,b-.005,t+.005])
@@ -224,6 +340,19 @@ function assemble(light,r){
    box(a,a+2.6,b,2.26,-.006,.90,0x797573)
    box(a,a+2.6,2.26,2.73,-.006,.60,0x696869)
   }
+  bay(24.774,25.975,b,2.124,.062,-.135,0x3c3d40,0x777576)
+  box(24.35,26.22,2.18,2.29,-.006,.97,0x999b9b,metal)
+  for(const [a,e,d,y] of [[-2.13,-.92,.90,2.25],[5.05,6.26,.91,2.25],[14.72,15.94,.93,2.25],[22.08,23.37,1.01,2.25],[27.9,29.2,.56,1.65],[29.4,30.48,.56,1.65]]){
+   box(a,e,b,y,-.006,d,0x918a80,metal)
+  }
+  for(const [a,e,z]of [[.63,1.46,.36],[7.34,8.23,.14]])box(a,e,b,1.46,-.005,z,0x96938e,metal)
+  for(const [a,e]of [[-4.45,-2.82],[2.73,4.36],[9.95,11.62],[17.16,18.94]]){
+   // 小庇の直下とその上の帯は、反射の中央値が約0.1m異なる。
+   holes.push([a,e,b,2.18])
+   box(a,e,b,2.18,-.207,-.152,0x555358)
+   for(const x of [a,e-.04])box(x,x+.04,b,2.18,-.152,0,0x686668)
+  }
+  rebuild(-4.46,11.97,b,3.54,0x646565)
  }else if(id==='206'||id==='207'){
   const east=id==='207'
   // 下面と上の帯との差は断面上でおよそ0.75m。窓は立面と点群の両方で空く箇所。
@@ -235,10 +364,18 @@ function assemble(light,r){
   const boxes=east?[
    [-26.7,-25.9,1.6,-.4],[-24.9,-21.7,1.6,-.4],[-16.9,-16,1.4,-.8],[-15.6,-14.7,1.4,-.8],[-14,-8.3,1.6,-.4],[-7.7,-3,1.6,-.8],[-.3,2,1.5,-.6],[3.9,4.8,.9,-.8],[5.1,5.9,.9,-.8],[6.2,7.2,1.2,-.8],[7.8,8.7,.9,-.8],[10.1,11.2,.9,-.8],[13.3,14.4,1.2,-.8],[14.8,15.8,1.2,-.8],[16.3,17.4,1.2,-.8],[22,23.2,1.6,-.7],[25.2,26.3,1.4,-.7],[33.9,35,1.4,-.8],[45.6,46.6,1.4,-.9],[49.3,54.1,1.6,-.8],[55.9,58,2.1,-.2],[58.3,60.7,1.8,-.7]
   ]:[
-   [-72.4,-71.4,1.6,-.6],[-71,-69.5,1.6,-.7],[-69,-66.9,1.6,-.6],[-66.3,-64.5,1.8,-.6],[-54.4,-53.4,1.8,-.3],[-51.4,-50.1,1.8,-.3],[-36.2,-35.2,1.8,-.2],[-32.8,-31.8,1.8,-.2],[-31.3,-29.8,1.8,-.2],[-20.5,-19.7,.8,-.7],[-11.8,-10.6,1.8,-.6],[-10.3,-9.2,1.4,-.6],[-5.2,-4.3,1.4,-.6],[-4,-3.1,.9,-.6],[-2.8,-1.2,1.4,-.5],[3,4.6,1.8,-.6],[4.9,6.2,1.4,-.5],[6.7,9.2,1.4,-.5],[13.4,14.3,1.2,-.5],[14.6,15.6,1.4,-.5],[15.9,16.8,1.4,-.5]
+   [-72.4,-71.4,1.6,-.65],[-71,-69.5,1.6,-.7],[-69,-67.959,1.6,-.65],[-67.94,-66.9,1.6,-.65],[-66.3,-64.5,1.8,-.6],[-54.4,-53.4,1.8,-.3],[-51.4,-50.1,1.8,-.3],[-36.2,-35.2,1.8,-.2],[-32.8,-31.8,1.8,-.2],[-31.3,-29.8,1.8,-.2],[-20.5,-19.7,.8,-.7],[-11.8,-10.6,1.8,-.6],[-10.3,-9.2,1.4,-.6],[-5.2,-4.3,1.4,-.6],[-4,-3.1,.9,-.6],[-2.8,-1.2,1.4,-.5],[3,4.6,1.8,-.6],[4.9,6.2,1.4,-.5],[6.7,9.2,1.4,-.5],[13.4,14.3,1.2,-.5],[14.6,15.6,1.4,-.5],[15.9,16.8,1.4,-.5]
   ]
   box(l,h,b,2.42,z-.134,z,0x656264)
   for(const [a,e,y,f] of boxes)box(a,e,b,y,z,f,0x85878a)
+  ports(east?[
+   [4.21,-.8,.52,[.54]],[5.42,-.8,.54,[.54]],[6.56,-.8,.56,[.78]],
+   [8.10,-.8,.54,[.58]],[10.46,-.8,.56,[.59]],
+   [13.77,-.8,.59,[.74]],[15.24,-.8,.59,[.78]],[16.83,-.8,.59,[.74]],
+   [22.44,-.7,.57,[.61,1.26]]
+  ]:[
+   [-71.90,-.65,.54,[.57,1.18]],[-68.56,-.65,.54,[.61,1.18]],[-67.52,-.65,.54,[.53,1.18]]
+  ])
   if(!east)box(-22.9,-22.2,b,2.17,z,z+.02,0x393a40)
 
   holes.push([l-.006,h+.006,b-.003,5.19])
@@ -267,15 +404,37 @@ function assemble(light,r){
    const y=4-v/36
    box(l,h,y-.046,y+.046,-.006,.173,0x8e969e,metal)
   }
+  // 下段三条の間も点群ではっきり暗くなる。
+  rebuild(-6.08,2.31,b,1.86,0x888b8c)
+  for(const y of [.15,.45])box(-6.08,2.31,y-.043,y+.043,-.005,.182,0x44454a,metal)
+  for(const x of [-5.2,-3.45,-1.71,.06,1.8])box(x-.039,x+.039,.502,1.86,-.005,.15,0x4f5359,metal)
+  box(-8.68,-7.72,b,1.95,-.007,.78,0x73797f,metal)
+  box(-7.4,-6.2,b,1.05,-.007,.78,0x7c8182,metal)
+  box(2.42,3.29,b,1.86,-.007,.55,0x838789,metal)
  }else if(id==='273'){
   box(-12,-11,b,1.55,-.006,.80,0x888a87)
   box(-8.30,-5,b,1.64,-.006,1.0,0x5a5955)
   // 現地写真の小窓は手前左の機器と別の二枚の戸にある。
   for(const x of [-.02,.81])box(x-.143,x+.143,1.48,1.76,-.008,.031,0x171b22)
-
+  // 屋上手摺の実際の空隙を抜く。縦材は測量立面の線の中心だけ。
+  holes.push([-14.59,-.48,3.886,4.84])
+  for(const y of [3.886,4.53,4.773])box(-14.59,-.48,y,y+.052,-.041,.041,0x8a8d8d,metal)
+  for(const px of [18,28,39,49,59,68,78,88,97,107,118,128,147,155,166,174,184,195,203,214,222,232,243,252,271,291,320,326,335,345,354,364,372,383,391,401,410,419,429,437,447,456,466,475,483,493,502,510]){
+   const x=px/36-15
+   for(const [a,e]of [[3.938,4.53],[4.582,4.773]])box(x-.022,x+.022,a,e,-.025,.025,0x717476,metal)
+  }
+  bay(-13.56,-12.008,.171,2.325,.061,-.134,0x47474a,0x666769)
+  bay(-10.442,-9.617,.171,2.325,.061,-.135,0x46474a,0x606266)
+  const pipe=pieces(10,new T.CylinderGeometry(.5,.5,1,8))
+  for(const [px,y,Y]of [[142,1.55,3.88],[154,1.55,3.88],[165,1.55,3.88],[378,1.65,3.88],[399,1.65,3.88],[416,1.65,3.45]]){
+   const u=px/36-15
+   pipe(u,(y+Y)/2,.034,.084,Y-y,.084,0x898c8d)
+  }
  }else if(id==='104'){
   // 開口境界は元の四隅。周囲の白い矩形は用途・奥行きが不明なので残す。
   bay(-25.993,-24.635,.005,2.578,.058,-.084,0x525459,0x696c72)
+  // 右端で地表から高さ1.5まで測点のある突出。中央の白い像は保留。
+  box(10.30,11.1,b,1.52,-.01,.432,0x8d9094,metal)
  }else if(id==='015'){
   // 元の頂点で確定する三つの矩形。間の横桟の高さのみ測量立面を併用。
   const xs=[-22.557,-21.39,-20.496,-19.412,-18.522,-17.451,-16.56,-15.461]
@@ -308,6 +467,7 @@ function assemble(light,r){
   for(const [a,c,e,f]of r.windows){
    bay(a,e,c,f,west?.071:.086,west?-.071:-.244,west?0x606a71:0x39434b,west?0x646769:0x555c61)
   }
+  if(!west)box(-1.21,1.21,2.491,2.609,-.016,.932,0x484142,metal)
  }else if(id==='220'){
   // 写真上の立上がりの外形。点群で奥行きと上端の曲がりを確認。
   const geo=new T.BufferGeometry(),pos=[],norm=[]
@@ -319,23 +479,36 @@ function assemble(light,r){
   }
   for(const [x,X,top,z] of [[-6.06,-5.5,6.28,.45],[-3.94,-3.25,6.44,.63],[-2.33,-1.72,5.39,.54],[1.75,2.25,5.40,.56],[2.97,3.89,6.48,.76],[5.61,6.14,6.36,.58]]){
    const profile=new T.Shape()
-   profile.moveTo(.018,2.11);profile.lineTo(-z,2.11);profile.lineTo(-z,top-z)
+   profile.moveTo(.018,1.925);profile.lineTo(-z,1.925);profile.lineTo(-z,top-z)
    profile.quadraticCurveTo(-z,top,.018,top)
    profile.closePath()
    extrude(profile,X-x,g=>{g.rotateY(Math.PI/2);g.translate(x,0,0)})
   }
   const pipe=new T.Shape()
-  pipe.moveTo(6.47,2.11);pipe.lineTo(6.47,3.07)
+  pipe.moveTo(6.47,1.925);pipe.lineTo(6.47,3.07)
   pipe.bezierCurveTo(6.47,3.62,6.81,3.98,7.33,3.98)
   pipe.lineTo(12.24,3.98);pipe.lineTo(12.56,4.24);pipe.lineTo(12.56,6.3)
   pipe.lineTo(13.14,6.3);pipe.lineTo(13.14,4.24)
   pipe.bezierCurveTo(13.14,3.72,12.79,3.39,12.24,3.39)
-  pipe.lineTo(7.33,3.39);pipe.lineTo(7.06,3.07);pipe.lineTo(7.06,2.11);pipe.closePath()
+  pipe.lineTo(7.33,3.39);pipe.lineTo(7.06,3.07);pipe.lineTo(7.06,1.925);pipe.closePath()
   extrude(pipe,.6,g=>g.translate(0,0,-.008))
+  // 縦管の下、壁から離れた上下2本の横材。支柱は高さ1.05・1.20の両方に出る6列。
+  const member=new T.Shape()
+  member.moveTo(-3.48,.19);member.lineTo(7.48,.19);member.lineTo(9.14,.91)
+  member.lineTo(9.14,1.49);member.lineTo(7.45,.83);member.lineTo(-3.48,.83);member.closePath()
+  extrude(member,.66,g=>g.translate(0,0,1.26))
+  for(const [x,X]of [[-3.94,-3.25],[2.97,3.89]])box(Math.max(-3.48,x),X,.83,1.48,-.006,1.37,0x797c80,metal)
+  box(-6.07,-5.52,1.562,1.94,-.01,.65,0x818287,metal)
+  box(-5.52,9.15,1.47,1.991,.62,1.989,0x87898d,metal)
+  box(-5.52,7.08,1.553,1.935,-.012,.62,0x85878d,metal)
+  for(const x of [-4.8,-2.25,-.4,2.95,5.61,7.39]){
+   box(x-.051,x+.051,b,1.983,1.984,2.158,0x5e6062,metal)
+  }
+  // 壁との接合部5か所。立面36px/mで位置と幅を採寸。
+  for(const x of [180,262,511,594,840])box(x/36-11,(x+39)/36-11,5.98,6.56,-.007,.092,0x929395,metal)
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
-  pieces(10,geo)(0,0,0,1,1,1,0x9a9ba1)
-  box(-6.78,8.84,1.59,2.11,-.006,.674,0x808389,metal)
+  pieces(10,geo)(0,0,0,1,1,1,0x8a8b91)
  }else if(id==='012'){
   // 円筒正面の下端。隣接パネルの円弧状の意匠は覆わない。
   bay(l,-.963,b,2.27,.046,-.145,0x394146,0x888888)
@@ -369,11 +542,13 @@ function assemble(light,r){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(position,3))
   g.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
-  pieces(10,g)(0,0,0,1,1,1,0x79797a)
+  pieces(10,g)(0,0,0,1,1,1,0x959699)
+  ports([[-3.80,-.364,.515,[.70],-.672],[-2.70,.121,.454,[.41],-.381],[-1.50,.465,.59,[.74],-.136],[-.18,.534,.63,[.78],.061]])
  }else if(id==='139'){
   // 外壁前の2台。手前の樹幹と干渉しない範囲。
-  box(-3.34,-2.39,b,1.65,-.009,.62,0x84817b,metal)
-  box(-2.07,-1.1,b,1.65,-.009,.62,0x83837e,metal)
+  box(-3.34,-2.39,b,1.65,-.009,.62,0x97958d,metal)
+  box(-2.07,-1.1,b,1.65,-.009,.62,0x969591,metal)
+  ports([[-2.95,.62,.552,[.59,1.19]],[-1.62,.62,.556,[.59,1.19]]])
  }else if(id==='157'){
   // 左右の点群で共通する約42cm奥の面。中央に明瞭な面の測点はない。
   holes.push([-1.93,6.37,b-.006,2.62])
@@ -413,6 +588,47 @@ function openRun(r){
   if(!m||Array.isArray(m.material))return
   const g=m.geometry,index=g.index.array,ids=choose(index,g.attributes.position.array)
   if(!ids)return
+  // 関西館の別棟で、入口前の投影面2枚だけを外す。4三角形の対応が崩れた版は無変更で返す。
+  if(r.id==='111'){
+   const p=g.attributes.position.array,[x,z,nx,nz]=r.pose
+   const covers=[]
+   for(let i=0;i<index.length;i+=3){
+    if(index[i]===index[i+1]||index[i+1]===index[i+2])continue
+    let good=true
+    for(let k=i;k<i+3;k++){
+     const j=index[k]*3,dx=p[j]-x,dz=p[j+2]-z,u=dx*nz-dz*nx,v=dx*nx+dz*nz
+     if(v<.466||v>.505||p[j+1]>2.49||u<-10.69||u>-3.02){good=false;break}
+    }
+    if(good)covers.push(i)
+   }
+   if(covers.length!==4)return
+   for(const i of covers)index[i+1]=index[i+2]=index[i]
+  }
+  // Matsuriの既存2画面。元の表示内容を維持し、前面だけを測点の位置へ。
+  let screens,panels
+  if(r.id==='051'){
+   const p=g.attributes.position.array,[x,z,nx,nz]=r.pose
+   screens=[];panels=[]
+   // 近景の分割後は元の番号が変わるため四隅と深さで選ぶ。
+   for(const [a,e,Y,D,B]of [[-42.471,-30.97,10.58,.312,.064],[-7.796,3.682,10.629,.335,.087]]){
+    const start=panels.length,front=screens.length
+    for(let i=0;i<index.length;i+=3){
+     if(index[i]===index[i+1]||index[i]===index[i+2]||index[i+1]===index[i+2])continue
+     let valid=true,face=true
+     for(let k=i;k<i+3;k++){
+      const j=index[k]*3,dx=p[j]-x,dz=p[j+2]-z,u=dx*nz-dz*nx,v=dx*nx+dz*nz
+      if(!(Math.min(Math.abs(u-a),Math.abs(u-e))<.006&&Math.min(Math.abs(v-D),Math.abs(v-B))<.005&&
+       Math.min(Math.abs(p[j+1]-2.01),Math.abs(p[j+1]-Y))<.012)){valid=false;break}
+      if(Math.abs(v-D)>.005)face=false
+     }
+     if(valid){
+      panels.push(i)
+      if(face)screens.push(i)
+     }
+    }
+    if(panels.length-start!==10||screens.length-front!==2)return
+   }
+  }
   let state=cache.get(light)
   if(!state){
    const {root,holes}=assemble(light,r)
@@ -423,6 +639,17 @@ function openRun(r){
    }
    const shape=holes.length?outside(g,ids,r.pose,holes):null
    let inset=null
+   if(screens){
+    const face=outside(g,screens,r.pose,[])
+    if(!face||face.attributes.position.count!==12)return
+    const p=face.attributes.position
+    for(let i=0;i<p.count;i++){
+     p.setY(i,p.getY(i)>5?8.917:2.095)
+     p.setZ(i,p.getX(i)<-20?1.18:1.23)
+    }
+    face.computeVertexNormals()
+    inset=new T.Mesh(face,m.material);root.add(inset)
+   }
    if(r.id==='157'){
     // 左右の実測点に合わせたセットバックのみ。中央の像の意味は未確認なので既存の面を保持。
     const [x,X,y,Y]=holes[0]
@@ -438,6 +665,10 @@ function openRun(r){
   }
   if(state.rest)state.rest.material=m.material
   if(state.inset)state.inset.material=m.material
+  if(screens){
+   for(const i of panels)index[i+1]=index[i+2]=index[i]
+   g.index.needsUpdate=true
+  }
   if(state.replace){
    for(const i of ids)index[i+1]=index[i+2]=index[i]
    g.index.needsUpdate=true

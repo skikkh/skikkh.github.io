@@ -1,3 +1,4 @@
+import {ledCore} from './led-core.js'
 import {lampClock} from './lamp-clock.js'
 import {jetLightLink} from './jet-light-link.js'
 import {sectionRows} from './sparse-water.js'
@@ -16,7 +17,7 @@ function raster(w,h){
   return tex
 }
 export async function waterScore(){
-  const [buf,pulses,wash,sections,spots,redData,clockData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('section-runs'),unpack('fan-points'),unpack('red-tide'),unpack('lamp-clock')])
+  const [buf,pulses,wash,sections,spots,redData,clockData,ledData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('section-runs'),unpack('fan-points'),unpack('red-tide'),unpack('lamp-clock'),unpack('led-core')])
   const wave=redTide(redData,nozzles.length)
   const projection=new Uint8Array(wash)
   const [first,rate,count,channels]=new Uint32Array(pulses,0,4)
@@ -34,6 +35,7 @@ export async function waterScore(){
   const data=new Uint8Array(buf,16+4*(n+1),n*stride)
   const measuredAt=await applyCrests(data,false,bands)
   const lightAt=lampClock(clockData,n,jets),linked=jetLightLink(raster)
+  const direct=ledCore(ledData,data,n,jets,raster)
   const foreground=await applyWave(data,bands)
   const section=sectionRows(sections,n,rows,bands)
   const lights=new Uint8Array(buf,data.byteOffset+data.length,n*165)
@@ -109,6 +111,7 @@ export async function waterScore(){
       }
       profile.needsUpdate=true
       illuminated.needsUpdate=true
+      direct.update(t,i,u,out)
       ignition.update(t,illuminated)
       stamp=f
     }
@@ -153,5 +156,5 @@ export async function waterScore(){
     surface.a.value=read(i);surface.b.value=read(i+1);surface.u.value=u
     linked.update(curves,i,u,surface)
   }
-  return {illuminated,profile,emit,update}
+  return {illuminated,profile,emit,update,ledCore:direct.texture}
 }

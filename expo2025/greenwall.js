@@ -1,3 +1,4 @@
+import {poleCluster} from './palm-corner.js'
 // 06OC95871E。緑の層の範囲、奥行き、色は10cm区画で集計。葉の輪郭・枚数・向きは描画近似。
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
@@ -6,7 +7,7 @@ import {air,shade} from './light.js'
 const stems=[[-292.065,-220.247],[-292.053,-218.347],[-292.045,-216.947],
              [-292.128,-214.146],[-292.121,-213.047],[-292.101,-209.847]]
 // ブラジル館別棟の立ち上がり管2本。樹木生成の乱数順は変えない。
-export const wallTree=(x,z)=>(x===130.935&&z===45.057)||(x===128.775&&z===51.471)||x< -292&&x> -292.2&&stems.some(([a,b])=>a===x&&b===z)
+export const wallTree=(x,z)=>poleCluster(x,z)||(x===130.935&&z===45.057)||(x===128.775&&z===51.471)||x< -292&&x> -292.2&&stems.some(([a,b])=>a===x&&b===z)
 const origin=-220.4,plane=z=>-292.1-.008*(z+214)
 
 function surface(light){

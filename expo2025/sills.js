@@ -1,3 +1,4 @@
+import {palmBlocked} from './palm-corner.js'
 import {readModel} from './resources.js'
 import {unFixture,unSoffit} from './un-counters.js'
 import {redCrossBay} from './red-cross.js'
@@ -391,6 +392,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     for(const fn of tick)fn(t)
   }
   function blocked(x,z){
+    if(palmBlocked(x,z))return true
     for(const [cx,cz,dx,dz,r]of colliders){
       const u=x-cx,v=z-cz
       if(Math.abs(u)>Math.abs(dx)+1||Math.abs(v)>Math.abs(dz)+1)continue

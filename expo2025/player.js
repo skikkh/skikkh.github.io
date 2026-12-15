@@ -22,17 +22,37 @@ export function player(){
   const shrink=$('#shrinkAudio'),head=$('#audioHead'),grip=$('#moveAudio')
   let grab=null,custom=false,dragged=false,dock=0
   function confine(x,y){
-    const w=panel.offsetWidth,h=panel.offsetHeight
-    const margin=Math.min(6,Math.max(0,(innerWidth-w)/2))
-    const edge=document.querySelector('header').getBoundingClientRect().bottom
-    const top=Math.min(edge+6,Math.max(0,innerHeight-h-8))
-    const left=Math.max(margin,Math.min(x,innerWidth-w-margin))
+    const w=panel.offsetWidth,h=panel.offsetHeight,video=panel.classList.contains('video')
+    const style=getComputedStyle(panel)
+    const inset=name=>parseFloat(style.getPropertyValue('--player-'+name))||0
+    const l=video?inset('left'):6,r=video?inset('right'):6
+    const left=Math.max(l,Math.min(x,innerWidth-w-r))
+    const flip=video&&left+w*.5<innerWidth*.5
+    panel.classList.toggle('on-left',flip)
+    const header=document.querySelector('header').getBoundingClientRect()
+    const canTop=video&&(!header.height||left>=header.right+2||left+w<=header.left-2)
+    const edge=canTop?inset('inset'):header.bottom+6
+    let maxY=innerHeight-h-(video?0:6)
+    const bar=document.querySelector('.transport')?.getBoundingClientRect()
+    if(video&&bar?.height&&maxY>bar.top-h&&bar.top-h>=edge)maxY=bar.top-h-3
     panel.style.left=left+'px'
-    panel.style.top=Math.max(top,Math.min(y,innerHeight-h-6))+'px'
+    panel.style.top=Math.max(0,Math.min(maxY,Math.max(edge,y)))+'px'
     panel.style.right='auto'
     custom=true
   }
+  // 埋め込み前と回転・拡縮後を同一のCSSピクセル寸法にする。
+  function videoBox(){
+    return [Math.max(200,container.clientWidth),Math.max(200,container.clientHeight)]
+  }
+  function reshape(){
+    if(panel.hidden||!panel.classList.contains('video')||!yt?.setSize)return
+    const [width,height]=videoBox()
+    const el=yt.getIframe()
+    if(+el.width!==width||+el.height!==height)yt.setSize(width,height)
+  }
+  new ResizeObserver(reshape).observe(container)
   function reset(){
+    panel.classList.remove('on-left')
     panel.style.removeProperty('left');panel.style.removeProperty('top');panel.style.removeProperty('right')
     custom=false;dock=0
   }
@@ -79,8 +99,7 @@ export function player(){
     if(e.detail&&dragged){dragged=false;return}
     dock=(dock+1)%4
     if(!dock){reset();return}
-    const low=innerHeight-panel.offsetHeight-(drive?170:105)
-    confine(dock===3?innerWidth-panel.offsetWidth-15:15,dock>=2?Math.max(85,low):76)
+    confine(dock===3?innerWidth:0,dock>=2?innerHeight:0)
   }
   addEventListener('resize',()=>{
     if(custom&&!panel.hidden){
@@ -97,7 +116,7 @@ export function player(){
     $('#switchTune').hidden=true;status.hidden=false
     delete status.dataset.error
     drive=false;seen=false;failed=false;started=false
-    panel.classList.remove('apple','library','expanded','single');link.textContent='YouTube で開く ↗'
+    panel.classList.remove('apple','library','expanded','single','video');link.textContent='YouTube で開く ↗'
     const active=yt
     yt=null;onChange=null
     try{active?.destroy()}catch{}
@@ -162,6 +181,7 @@ export function player(){
   async function open(id,name,start=0,act=null){
     close()
     video=id
+    panel.classList.add('video')
     drive=!!act
     onChange=act?.update
     const seq=token
@@ -176,13 +196,14 @@ export function player(){
     try{
       const api=await youtube()
       if(seq!==token)return
+      const [width,height]=videoBox()
       yt=new api.Player(el,{
-        width:'100%',height:'100%',videoId:id,
+        width,height,videoId:id,
         playerVars:{start:Math.floor(start),controls:1,playsinline:1,autoplay:1,origin:location.origin,rel:0},
         events:{
           onReady:e=>{
             if(seq!==token)return
-            seen=true
+            seen=true;reshape()
             status.textContent='映像の再生ボタンを押してください'
             e.target.playVideo()
           },
@@ -212,7 +233,7 @@ export function player(){
   }
   $('#closeAudio').onclick=dismiss
   document.addEventListener('keydown',e=>{
-    if(e.key==='Escape'&&!panel.hidden&&!document.querySelector('dialog[open]')){
+    if(e.key==='Escape'&&!document.body.classList.contains('uncluttered')&&!panel.hidden&&!document.querySelector('dialog[open]')){
       e.stopImmediatePropagation()
       dismiss()
     }
