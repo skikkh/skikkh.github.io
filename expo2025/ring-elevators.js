@@ -1,0 +1,522 @@
+import * as T from './lib/three.module.min.js'
+import {air,shade,vert,varying} from './light.js'
+import {sites,elevatorTrip,level} from './elevator-ride.js'
+
+const iron=0x333638,black=0x171c20,silver=0xbcbdbb,metal=0x959897,white=0xe2e1da
+const pane=0xb2d0d4,screen=0x151927,ivory=0xfffcf1
+const half=.55,doorH=2.10,carW=1.083,front=-.66,back=-2.70
+const V=(...a)=>new T.Vector3(...a)
+const cube=new T.BoxGeometry(),round=new T.CylinderGeometry(1,1,1,16)
+const axis=V(0,1,0)
+function batch(){
+  const pos=[],norm=[],uv=[],colors=[],index=[]
+  function part(geo,x,y,z,w,h,d,color,kind,rotation){
+    const {position,normal}=geo.attributes,start=pos.length/3
+    const p=V(),n=V(),t=new T.Color(color)
+    for(let i=0;i<position.count;i++){
+      p.fromBufferAttribute(position,i)
+      n.fromBufferAttribute(normal,i)
+      p.set(p.x*w,p.y*h,p.z*d)
+      if(rotation){p.applyQuaternion(rotation);n.applyQuaternion(rotation)}
+      pos.push(x+p.x,y+p.y,z+p.z);norm.push(n.x,n.y,n.z)
+      colors.push(t.r,t.g,t.b);uv.push(kind,0)
+    }
+    for(const i of geo.index.array)index.push(start+i)
+  }
+  function box(x,y,z,w,h,d,c,k=0){part(cube,x,y,z,w,h,d,c,k)}
+  function bar(a,b,r,c,k=1){
+    const dir=b.clone().sub(a),m=a.clone().lerp(b,.5)
+    part(round,m.x,m.y,m.z,r,dir.length(),r,c,k,new T.Quaternion().setFromUnitVectors(axis,dir.normalize()))
+  }
+  function add(parent,mat,name){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    g.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    g.setIndex(index)
+    const m=new T.Mesh(g,mat)
+    m.name=name
+    parent.add(m)
+    return m
+  }
+  function top(points,color,k){
+    const start=pos.length/3,t=new T.Color(color)
+    for(const p of points){
+      pos.push(p.x,p.y,p.z);norm.push(0,1,0);uv.push(k,0)
+      colors.push(t.r,t.g,t.b)
+    }
+    index.push(start,start+1,start+2)
+    if(points.length===4)index.push(start,start+2,start+3)
+  }
+  return {box,bar,add,top}
+}
+// 仕上げ 0 塗装、1 金属、2 天井、3 有孔板、4 床、5 表示、6・7 階ボタン、8 木床
+function material(light,glass,signals){
+  const m=new T.ShaderMaterial({
+    uniforms:{...light.uniforms,signals},vertexColors:true,side:T.DoubleSide,
+    transparent:glass,depthWrite:!glass,
+    vertexShader:'varying vec3 here;\n'+vert.replace('U=uv;','U=uv;here=position;'),
+    fragmentShader:varying+air+shade+`
+    varying vec3 here;
+    uniform vec3 signals;
+    uniform sampler2D wood;
+    uniform float captureFloor;
+    void main(){
+      if(P.y<captureFloor)discard;
+      vec3 v=normalize(cameraPosition-P),n=normalize(toolNormal);
+      if(dot(n,v)<0.)n=-n;
+      vec3 r=reflect(-v,n);
+      float fres=pow(1.-sat(dot(v,n)),4.);
+      float dark=max(night,after);
+      vec3 env=atmosphere(r)*mix(.33,.84,smoothstep(-.3,.4,r.y));
+      `+(glass?`
+        gl_FragColor=vec4(haze(mix(col*mix(.61,.14,dark),env,.58+.41*fres),P),.105+.43*fres);
+      `:`
+        float k=U.x;
+        float sunlit=lightAt(P,n)*sat(dot(n,sun));
+        // 同じ天井とかご床の間にある仕上げだけに室内の間接光を残す。
+        float cabin=1.-smoothstep(1.2,1.57,abs(P.y-signals.x-1.17));
+        if(here.z>-.5)cabin*=.34;
+        float lit=mix(.65,.20,dark)+sunlit*.42+.105*n.y+cabin*(.29+.48*dark);
+        float strip=pow(sat(dot(r,sun)),76.)*sunlit;
+        vec3 result=col*lit;
+        if(k<.5){
+          result+=env*(.022+.088*fres);
+        }else if(k<1.5){
+          float sharp=exp(-abs(r.y-.43)*8.);
+          // 側窓・天井光の映り込み。鏡面の傾きに応じて幅と明度を変える。
+          float band=smoothstep(-.39,-.22,r.y)*(1.-smoothstep(.12,.24,r.y));
+          float edge=smoothstep(.42,.58,r.y);
+          float side=abs(dot(r,vec3(.714,0.,-.700)));
+          float skyBand=band*(.31+.69*side)*(1.-.74*dark);
+          result+=vec3(.17,.19,.22)*skyBand+vec3(1.,.94,.84)*edge*.17*cabin;
+          result*=.78+.41*smoothstep(-.55,-.43,r.y)+.12*side;
+          float grain=(1.-smoothstep(.0006,.003,fwidth(P.y)))*.025*sin(3692.*P.y);
+          result*=.76+grain+.24*smoothstep(-.48,.55,r.y);
+          result+=env*(.15+.25*fres)+vec3(.98,.948,.855)*(.21*sharp*cabin+.52*strip+.023);
+        }else if(k<2.5){
+          result=col*1.25;
+        }else if(k<3.5){
+          vec2 q=here.xy/vec2(.052,.045);
+          q.x+=.5*mod(floor(q.y),2.);
+          vec2 f=abs(fract(q)-.5);
+          float edge=max(f.x,.5*f.x+.75*f.y);
+          if(edge<.397)discard;
+        }else if(k<4.5){
+          float grain=sin(here.x*31.+sin(here.z*8.))*sin(56.*here.z+5.*here.x);
+          result*=.96+.027*grain;
+          result+=env*.06+vec3(.06)*pow(sat(r.y),4.);
+        }else if(k<5.5){
+          result=col*.87;
+        }else if(k>7.5){
+          vec2 uv=vec2(here.z,here.x-.032*here.z);
+          float grain=dot(texture2D(wood,uv*vec2(.195,.485)).rgb,vec3(.32,.51,.17));
+          float seam=abs(fract(uv.y*6.3+.5)-.5);
+          result=col*(.69+.45*grain)*(.84+.16*smoothstep(0.,.05+fwidth(uv.y)*4.,seam));
+          result*=mix(.76,.21,dark)+sunlit*.39;
+        }else{
+          result=col*(abs((k-5.)-signals.z)<.2?1.55:.53);
+        }
+        gl_FragColor=vec4(haze(result,P),1.);
+      `)+`
+    }`
+  })
+  if(glass){m.forceSinglePass=true;m.allowOverride=false}
+  return m
+}
+function group(parent,name){
+  const g=new T.Group();g.name=name;parent.add(g);return g
+}
+// 乗場戸とかご戸は別のレールを走る。戸先を原点として左右別々に窓と縁を組む。
+function leaf(parent,mat,glass,side,z,inside){
+  const g=group(parent,inside?'かご戸':'乗場戸'),s=batch(),p=batch()
+  const tone=inside?white:silver,k=inside?0:1,x=side*half*.5
+  g.position.z=z
+  const edge=.108,low=.21,high=1.90,mid=(low+high)/2
+  for(const sign of [-1,1])s.box(x+sign*(half-edge)/2,doorH/2,0,edge,doorH,.036,tone,k)
+  for(const [y,h] of [[low/2,low],[(doorH+high)/2,doorH-high]])s.box(x,y,0,half-2*edge,h,.036,tone,k)
+  const w=half-2*edge,h=high-low
+  for(const sign of [-1,1]){
+    s.box(x+sign*(w-.009)/2,mid,0,.009,h,.038,metal,1)
+    s.box(x,mid+sign*(h-.009)/2,0,w-.018,.009,.038,metal,1)
+  }
+  s.box(side*.004,doorH/2,inside?-.019:.019,.005,doorH,.002,iron)
+  p.box(x,mid,0,w-.018,h-.018,.006,pane)
+  s.add(g,mat,'扉の枠');p.add(g,glass,'縦窓')
+  return g
+}
+function landing(root,b,y,mat,glass,s){
+  const g=group(root,y>1?'2階乗場':'1階乗場')
+  g.position.y=y
+  const doors=[]
+  for(const side of [-1,1]){
+    doors.push(leaf(g,mat,glass,side,-.39,false))
+    s.box(side*.768,y+1.10,-.14,.43,2.20,.28,silver,1)
+    s.box(side*.553,y+1.05,-.315,.042,2.10,.07,metal,1)
+    s.box(side*.989,y+1.1,-.145,.012,2.20,.29,iron)
+  }
+  s.box(0,y+2.15,-.175,1.106,.10,.35,metal,1)
+  s.box(0,y+2.36,-.22,1.99,.32,.40,silver,1)
+  s.box(.703,y+1.17,.005,.142,.91,.009,silver,1)
+  for(const h of [.91,1.31]){
+    s.bar(V(.703,y+h,.009),V(.703,y+h,.016),.032,iron)
+    s.bar(V(.703,y+h,.016),V(.703,y+h,.02),.028,ivory,5)
+    for(const side of [-1,1]){
+      const t=y>1?-1:1
+      s.bar(V(.703,y+h+.006*t,.021),V(.703+side*.013,y+h-.006*t,.021),.0025,black,0)
+    }
+  }
+  const lip=y>1?(b.id===6?.418:.65):.05
+  if(y>1&&b.id!==6){
+    // 4・5号機のデッキ側の短い返し。既存の長い柵は残す。
+    for(const x of [-.78,1.22]){
+      s.box(x,b.h+.575,.04,.055,1.15,.055,metal,1)
+      for(const j of [.68,.84,1.15])s.bar(V(x,b.h+j,0),V(x,b.h+j,b.id===4?.765:.735),.019,silver)
+    }
+  }
+  s.box(0,y-.027,(lip-.58)/2,1.58,.056,lip+.58,silver,1)
+  for(const z of [-.425,-.36,-.3])s.box(0,y+.0015,z,1.11,.001,.01,iron)
+  return doors
+}
+// 西と北西の乗場。既存の steps の上面を拾い、幅員や勾配、柱の切り欠きを保存する。
+function deck(s,b,steps){
+  const pos=steps.attributes.position,first=b.id===4?41549:3528
+  const local=i=>{
+    const p=V().fromBufferAttribute(pos,steps.index.getX(i))
+    const x=p.x-b.x,z=p.z-b.z
+    return V(z*b.c-x*b.s,p.y+.006,-x*b.c-z*b.s)
+  }
+  let area=0
+  for(let j=3*first;j<3*(first+530);j+=3){
+    const p=[local(j),local(j+1),local(j+2)]
+    if(p.some(a=>a.y<b.h-.087||a.y>b.h+.002))continue
+    const n=p[1].clone().sub(p[0]).cross(p[2].clone().sub(p[0]))
+    if(Math.abs(n.y)<.99*n.length()||n.lengthSq()<1e-10)continue
+    area+=Math.abs(n.y)*.5
+    s.top(p,0xd8cfc1,8)
+  }
+  if(Math.abs(area-107.04)>.5)throw Error('西側の乗場形状を再照合してください')
+  const at=(x,z,h=0)=>V(x,b.h+h-.0805*Math.min(1,Math.max(0,(z-4.06)/14.58)),z)
+  // r2000 の金網を残し、支柱・笠木と中段の手すりを別材で立てる。
+  const posts=new Set()
+  const fence=(a,l,n)=>{
+    const A=at(...a),B=at(...l)
+    for(let j=0;j<=n;j++){
+      const p=A.clone().lerp(B,j/n)
+      const atPost=p.x.toFixed(3)+'/'+p.z.toFixed(3)
+      if(posts.has(atPost))continue
+      posts.add(atPost)
+      s.box(p.x,p.y+.575,p.z,.052,1.15,.047,metal,1)
+      s.box(p.x,p.y+.008,p.z,.115,.016,.095,silver,1)
+    }
+    for(const [h,r] of [[.68,.014],[.84,.019],[1.15,.016]]){
+      s.bar(at(...a,h),at(...l,h),r,silver)
+    }
+  }
+  const front=b.id===4?.765:.735
+  fence([-.78,front],[-3.82,front],3)
+  fence([1.22,front],[3.11,front],2)
+  fence([3.11,front],[3.035,3.494],3)
+  fence([3.035,3.494],[-3.86,3.494],6)
+  fence([-3.86,3.494],[-3.366,18.95],13)
+  fence([-6.50,3.59],[-6.005,19.03],13)
+  fence([-6.615,.04],[-6.50,3.59],3)
+  fence([-6.615,.04],[-7.22,.06],1)
+  fence([-7.22,.06],[-7.315,-2.91],3)
+  fence([-7.315,-2.91],[-3.945,-3.02],3)
+  fence([-3.945,-3.02],[-3.82,front],3)
+  // 黄色い点群の帯と実写に対応する区間。既設の内周路に達する手前まで。
+  const tile=(a,l,n)=>{
+    const dx=(l[0]-a[0])/n,dz=(l[1]-a[1])/n,length=Math.hypot(dx,dz)
+    const p=(j,k,h)=>at(a[0]+dx*j-dz*k/length,a[1]+dz*j+dx*k/length,h)
+    for(let j=0;j<n;j++){
+      const strip=(w,k,h,c)=>{
+        const [x,y]=[j+.006,j+.994]
+        s.top([p(x,k-w,h),p(y,k-w,h),p(y,k+w,h),p(x,k+w,h)],c,0)
+      }
+      strip(.148,0,.006,0xe7bd60)
+      for(const k of [-.108,-.036,.036,.108])strip(.009,k,.011,0xf8d075)
+    }
+  }
+  const v=b.id===4?1.98:2.05,x=b.id===4?-4.85:-4.95
+  tile([x,v+.15],[x+.54,18.73],55)
+  tile([x-.14,v],[.64,v],19)
+}
+function shaft(parent,b,mat,glass,steps){
+  const g=group(parent,'昇降路'),s=batch(),p=batch(),W=b.width*.5,D=b.depth,H=b.top-.15
+  if(b.id!==6)deck(s,b,steps)
+  const lower=landing(g,b,.008,mat,glass,s),upper=landing(g,b,b.h+b.sill,mat,glass,s)
+  const rail=H/2
+  for(const side of [-1,1]){
+    for(const z of [-.22,-D+.14])s.box(side*(W-.16),rail,z,.18,H,.19,iron,1)
+    s.box(side*(W-.04),rail,-D/2,.065,H,.082,iron,1)
+    p.box(side*(W-.01),rail,-D/2,.013,H,D-.02,pane)
+    p.box(side*(W+1)/2,rail,-.20,W-1,H,.014,pane)
+    for(const z of [-D+.012,-.20])s.box(side*.996,rail,z,.05,H,.04,iron,1)
+    for(const x of [1.21,1.275,1.34])s.bar(V(side*x,0,-2.04),V(side*x,H,-2.04),.012,iron,1)
+    s.box(side*1.37,rail,-1.62,.105,H,.111,metal,1)
+    s.box(side*.69,rail,-D+.028,.05,H,.055,iron,1)
+  }
+  // 背面の横材は点群の地上から約3、6、9 mの密な帯に合わせる。
+  for(const y of [.11,3,6,9,b.h-.16,b.h+2.51,H-.12]){
+    for(const side of [-1,1])s.box(side*(W-.12),y,-D/2,.14,.15,D-.18,iron,1)
+    s.box(0,y,-D+.13,b.width-.20,.15,.16,iron,1)
+    if(y>.11)s.box(0,y,-.23,b.width-.2,.14,.12,iron,1)
+  }
+  p.box(0,rail,-D,b.width,H,.018,pane)
+  p.box(0,(b.h+2.52)/2,-.20,1.95,b.h-2.52,.014,pane)
+  p.box(0,(b.h+2.52+H)/2,-.20,1.95,H-b.h-2.52,.014,pane)
+  s.box(0,(b.h+2.52)/2,-.56,1.28,b.h-2.52,.023,iron,3)
+  s.box(0,H+.075,-D/2,b.id===6?5.26:b.width,.15,b.id===6?4.84:D,iron,1)
+  s.add(g,mat,'鉄骨・乗場・有孔板');p.add(g,glass,'外周ガラス')
+  return {lower,upper}
+}
+// 文字は読み取れた分だけ描画。案内板の写真・映像は一切読み込まない。
+function label(parent,x,y,z,w,h,angle,W,H){
+  const canvas=document.createElement('canvas')
+  canvas.width=W;canvas.height=H
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  const mat=new T.MeshBasicMaterial({map})
+  const m=new T.Mesh(new T.PlaneGeometry(w,h),mat)
+  m.name='表示面'
+  m.position.set(x,y,z);m.rotation.y=angle
+  parent.add(m)
+  const c=canvas.getContext('2d')
+  c.textAlign='center';c.textBaseline='middle'
+  return {c,map,mesh:m}
+}
+function sign(root,b){
+  const {c,map,mesh}=label(root,-1.29,1.30,-.19,.49,1.60,0,256,820)
+  const copy=mesh.clone();copy.position.y+=b.h;root.add(copy)
+  c.fillStyle='#262426';c.fillRect(0,0,256,820)
+  c.fillStyle='#f3f1e9';c.fillRect(68,25,120,135)
+  c.fillStyle='#282529';c.fillRect(86,76,84,73)
+  c.fillStyle='#fffefa'
+  for(const x of [106,128,150]){
+    c.beginPath();c.arc(x,93,7,0,Math.PI*2);c.fill()
+    c.fillRect(x-7,102,14,22)
+    for(const j of [-1,1])c.fillRect(x+j*4-2,124,4,14)
+  }
+  c.font='bold 42px sans-serif';c.fillStyle='#262426';c.fillText('↓↑',128,51)
+  c.fillStyle='#fffefa';c.font='bold 22px sans-serif';c.fillText('エレベーター',128,186)
+  c.font='18px sans-serif';c.fillText('Elevator',128,210)
+  c.fillRect(15,241,226,2)
+  c.font='bold 55px sans-serif';c.fillText('EV'+b.id,128,291)
+  c.fillRect(15,343,226,2)
+  c.font='bold 27px sans-serif';c.fillText('優先利用',128,384)
+  c.font='19px sans-serif';c.fillText('Priority use',128,415)
+  // 6号機 339.09秒と、4・5号機の左側の優先利用案内。細部や小字は省略。
+  c.fillRect(27,435,202,2)
+  c.save();c.translate(0,445)
+  for(let j=0;j<8;j++){
+    c.save();c.translate(86+j%2*84,31+67*Math.floor(j/2))
+    c.fillStyle='#f6f4ed';c.fillRect(-34,-29,68,58)
+    c.fillStyle='#212123'
+    if(j===0){c.font='51px sans-serif';c.fillText('♿︎',0,0)}
+    else if(j===7){
+      c.fillStyle='#9f2131';c.fillRect(-15,-21,30,42)
+      c.fillStyle='#f6f4ed';c.fillRect(-10,-9,20,6);c.fillRect(-3,-16,6,20)
+    }else{
+      c.beginPath();c.arc(0,-19,5,0,Math.PI*2);c.fill()
+      c.fillRect(-7,-12,14,22)
+      for(const side of [-1,1]){c.fillRect(side*5-2,9,4,15);c.fillRect(side*10-1,-10,3,16)}
+      if(j===1||j===2)c.fillRect(-14,3,2,21)
+      if(j===3){c.beginPath();c.arc(6,0,8,0,Math.PI*2);c.fill()}
+      if(j===4||j===5){
+        c.fillStyle='#f6f4ed';c.beginPath();c.arc(j===4?0:-4,-6,4,0,Math.PI*2);c.fill()
+        c.fillRect(j===4?-1:-5,-4,2,12)
+      }
+      if(j===6){
+        c.fillRect(-29,9,13,6)
+        c.beginPath();c.arc(-23,4,4,0,Math.PI*2);c.fill()
+        for(const x of [-26,-18]){c.beginPath();c.arc(x,20,3,0,Math.PI*2);c.fill()}
+        c.strokeStyle=c.fillStyle;c.lineWidth=3;c.beginPath();c.moveTo(-10,-6);c.lineTo(-18,15);c.stroke()
+      }
+    }
+    c.restore()
+  }
+  c.restore()
+  c.fillStyle='#e5e0d6';c.beginPath();c.arc(128,764,32,0,Math.PI*2);c.fill()
+  map.needsUpdate=true
+}
+function displays(g){
+  const {c,map,mesh}=label(g,.66,1.797,-.718,.158,.34,Math.PI,112,240)
+  const other=mesh.clone();other.position.x=-.66;g.add(other)
+  for(const sign of [-1,1]){
+    const replica=mesh.clone()
+    replica.position.set(sign*(carW-.03),1.052,-1.65-sign*.24)
+    replica.scale.set(.53,.56,1)
+    replica.rotation.y=-sign*Math.PI/2
+    g.add(replica)
+  }
+  let last
+  return (floor,dir)=>{
+    const state=floor*10+dir
+    if(state===last)return
+    last=state
+    c.fillStyle='#10121b';c.fillRect(0,0,112,240)
+    c.fillStyle='#f2f4ff';c.font='70px sans-serif';c.fillText(String(floor),56,86)
+    if(dir)for(let j=-3;j<=3;j++){
+      c.beginPath();c.arc(56+7*j,139+dir*(-12+Math.abs(j)*7),3.7,0,Math.PI*2);c.fill()
+    }
+    map.needsUpdate=true
+  }
+}
+// かご内から扉を見たときの左右2枚の操作盤と、側壁の副操作盤。
+function controls(s){
+  function key(x,y,z,kind,side=0){
+    const n=side?V(-side,0,0):V(0,0,-1)
+    const along=side?V(0,0,side):V(-1,0,0)
+    const p=V(x,y,z)
+    const at=(u,h,d)=>p.clone().addScaledVector(n,d).addScaledVector(along,u).add(V(0,h,0))
+    s.bar(p,at(0,0,.006),.026,metal)
+    s.bar(at(0,0,.006),at(0,0,.009),.022,ivory,kind>0?kind+5:5)
+    const stroke=(x,y,X,Y)=>s.bar(at(x,y,.010),at(X,Y,.010),.0017,black,0)
+    if(kind===1){stroke(0,-.011,0,.011);stroke(-.005,.006,0,.011)}
+    else if(kind===2){
+      stroke(-.006,.008,0,.012);stroke(0,.012,.006,.008);stroke(.006,.008,-.007,-.01);stroke(-.007,-.01,.008,-.01)
+    }else for(const j of [-1,1])for(const k of [-1,1])stroke(j*(kind===-1?.012:.002),0,j*(kind===-1?.002:.012),k*.007)
+  }
+  for(const side of [-1,1]){
+    const x=side*.66
+    s.box(x,1.09,-.697,.178,2.18,.033,silver,1)
+    s.box(x,1.797,-.715,.164,.35,.004,screen)
+    s.box(x,1.535,-.715,.073,.004,.003,iron)
+    s.box(x,1.437,-.716,.061,.065,.004,ivory,1)
+    s.box(x,1.437,-.722,.043,.045,.009,0xb73538)
+    for(const f of [1,2])key(x,1.185+.09*(f-1),-.716,f)
+    key(x+.038,.884,-.716,-1);key(x-.038,.884,-.716,-2)
+    const a=side*(carW-.014),p=side*(carW-.028)
+    s.box(a,1.052,-1.65,.028,.264,.645,silver,1)
+    key(p,1.096,-1.65-.082*side,1,side);key(p,1.096,-1.65+.045*side,2,side)
+    key(p,1.009,-1.65-.106*side,-1,side);key(p,1.009,-1.65-.017*side,-2,side)
+    s.box(p,1.009,-1.65+.155*side,.02,.05,.046,0xb73538)
+    s.box(p,1.142,-1.65+.19*side,.006,.004,.072,iron)
+  }
+}
+function cabin(parent,mat,glass){
+  const g=group(parent,'かご'),s=batch(),p=batch(),W=carW,D=front-back,M=(back+front)/2
+  s.box(0,-.068,M+.034,2*W,.136,D+.068,0xd5d6d3,4)
+  s.box(0,2.302,M,2*W,.07,D,iron,1)
+  s.box(0,2.258,M,2*W-.065,.02,D-.045,ivory,2)
+  s.box(0,2.174,front-.025,2*W,.148,.053,silver,1)
+  // かご戸を手前の枠にのみ重ね、移動する戸先と段差を分ける。
+  s.box(0,2.091,front-.008,1.10,.018,.044,iron)
+  for(const side of [-1,1])s.box(side*.54,1.041,front-.008,.021,2.082,.044,iron)
+  for(const side of [-1,1]){
+    // 中央開き。扉は側壁より前の戸袋を通る。
+    s.box(side*(W+half)/2,1.05,front-.014,W-half,2.10,.028,silver,1)
+    const x=side*(W+.022)
+    for(const z of [front-.039,back+.039])s.box(x,1.125,z,.044,2.25,.078,metal,1)
+    s.box(x,.068,M,.044,.136,D-.156,metal,1)
+    s.box(x,2.18,M,.044,.14,D-.156,silver,1)
+    s.box(x,.867,M,.044,.10,D-.156,silver,1)
+    s.box(x,.78,-1.65,.044,1.288,.86,0xc5c6c5)
+    for(const j of [-1,1]){
+      const end=j>0?front-.078:back+.078
+      const z=-1.65+j*.43
+      const length=Math.abs(end-z)
+      p.box(x,.478,(z+end)/2,.01,.677,length,pane)
+      p.box(x,1.514,(z+end)/2,.01,1.192,length,pane)
+      s.box(x,1.125,z,.044,1.98,.044,silver,1)
+    }
+    p.box(x,1.765,-1.65,.01,.68,.82,pane)
+    s.bar(V(side*1,.838,-2.614),V(side*1,.838,-.786),.022,silver)
+    for(const z of [-2.53,-1.65,-.87])s.bar(V(side*W,.82,z),V(side*1,.83,z),.011,metal)
+    p.box(side*(W-.03)/2,.472,back,W-.10,.62,.012,pane)
+    p.box(side*(W-.03)/2,1.523,back,W-.10,1.205,.012,pane)
+    s.box(side*(W-.037),1.124,back,.074,2.248,.05,metal,1)
+  }
+  for(const [y,h] of [[.08,.16],[.85,.14],[2.185,.125]])s.box(0,y,back,2*W-.148,h,.05,silver,1)
+  for(const [y,h] of [[.47,.62],[1.52,1.20]])s.box(0,y,back,.073,h,.05,metal,1)
+  s.bar(V(-1,.838,back+.095),V(1,.838,back+.095),.022,silver)
+  for(const x of [-.89,0,.89])s.bar(V(x,.832,back),V(x,.838,back+.095),.011,metal)
+  controls(s)
+  const doors=[-1,1].map(sign=>leaf(g,mat,glass,sign,-.615,true))
+  s.add(g,mat,'床・天井・手すり・操作盤');p.add(g,glass,'背面・側面窓')
+  return {g,doors,display:displays(g)}
+}
+function bank(scene,light,b,steps){
+  const root=group(scene,'大屋根リング EV'+b.id)
+  root.position.set(b.x,0,b.z);root.rotation.y=-b.a-Math.PI/2
+  const signals={value:V(0,1,0)},mat=material(light,false,signals),glass=material(light,true,signals)
+  const {lower,upper}=shaft(root,b,mat,glass,steps)
+  sign(root,b)
+  const car=cabin(root,mat,glass)
+  let ride,parked,offset=0
+  function sample(now){return ride?ride.sample(now+offset):{y:parked??0,gap:0}}
+  function start(choice,eye,time){
+    const current=sample(time)
+    if(parked===undefined&&!ride)current.y=choice.dir===1?0:b.h
+    if(current.gap>0&&current.y!==(choice.dir===1?0:b.h))current.gap=0
+    ride=elevatorTrip(choice,eye,time,current)
+    offset=0
+    return ride
+  }
+  function settle(trip,now,arrive){
+    if(trip!==ride)return
+    if(arrive){
+      parked=ride.to
+      offset=ride.done-now
+    }else{
+      parked=ride.from;ride=null;offset=0
+    }
+  }
+  function update(p,now){
+    const far=(p.x-b.x)**2+(p.z-b.z)**2
+    if(parked===undefined&&!ride&&far<36)parked=p.y>b.h*.5?b.h:0
+    const {y,gap}=sample(now)
+    car.g.position.y=level(b,y,-1)
+    for(const [pair,open] of [[lower,y===0],[upper,y===b.h],[car.doors,true]]){
+      pair[1].position.x=open?gap*half:0;pair[0].position.x=-pair[1].position.x
+    }
+    const t=now+offset
+    const dir=ride&&t<ride.arrival?(t<ride.opening?-ride.dir:ride.dir):0
+    const selected=ride&&t>=ride.ready+4&&t<ride.arrival?(ride.dir>0?2:1):0
+    signals.value.set(y,y>b.h*.5?2:1,selected)
+    car.display(signals.value.y,dir)
+    if(ride&&t>ride.done+10){parked=ride.to;ride=null}
+  }
+  return {start,settle,update}
+}
+// 旧金網の2区間は roof-links の分岐柵に重なる。6号機の開口内の端面を含む16面。
+function clearEntrance(ring,b){
+  const net=ring.find(m=>m.userData.group===200)?.geometry
+  if(net?.index.count!==199076*3)throw Error('屋上の柵を再照合してください')
+  const v=net.attributes.position
+  for(const f of [634,635,636,637,638,639,642,643,772,773,774,775,776,777,782,783]){
+    for(let i=3*f;i<3*f+3;i++){
+      const j=net.index.getX(i),x=v.getX(j)-b.x,z=v.getZ(j)-b.z
+      if(Math.abs(x*b.c+z*b.s+.49)>.06||Math.abs(z*b.c-x*b.s)>3.84||Math.abs(v.getY(j)-13.10)>.60)
+        throw Error('6号機の乗場の金網位置が変わりました')
+    }
+    net.index.array.fill(net.index.getX(3*f),3*f,3*f+3)
+  }
+  net.index.needsUpdate=true
+}
+export function ringElevators(scene,light,ring){
+  const old=ring.find(m=>m.userData.group===203)?.geometry
+  if(old?.index.count!==654*3)throw Error('昇降機の面構成が変わりました')
+  const steps=ring.find(m=>m.userData.group===101)?.geometry
+  if(steps?.index.count!==46251*3)throw Error('屋上の乗場を再照合してください')
+  const banks=new Map()
+  for(const b of sites){
+    const {index,attributes:{position}}=old
+    for(let i=b.first*3;i<(b.first+b.count)*3;i++){
+      const j=index.getX(i)
+      if(Math.hypot(position.getX(j)-b.x,position.getZ(j)-b.z)>5.4)throw Error('昇降機の位置を再照合してください')
+    }
+    // 同じメッシュのほかの号機や面番号を維持する。
+    index.array.fill(index.getX(3*b.first),3*b.first,3*(b.first+b.count))
+    index.needsUpdate=true
+    if(b.id===6)clearEntrance(ring,b)
+    banks.set(b,bank(scene,light,b,steps))
+  }
+  return {
+    start:(choice,eye,now)=>banks.get(choice.b).start(choice,eye,now),
+    settle:(trip,now,arrive)=>banks.get(trip.b).settle(trip,now,arrive),
+    update:(p,t)=>{for(const station of banks.values())station.update(p,t)}
+  }
+}

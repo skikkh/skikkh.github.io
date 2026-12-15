@@ -1,3 +1,4 @@
+import {windBlocked} from './wind-court.js'
 import {serviceFronts} from './gate-rear.js'
 import {palmBlocked} from './palm-corner.js'
 import {readModel} from './resources.js'
@@ -393,6 +394,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     for(const fn of tick)fn(t)
   }
   function blocked(x,z){
+    if(windBlocked(x,z))return true
     if(palmBlocked(x,z))return true
     if(x>615&&x<663&&z>-129&&z<-89){
       const u=x-650.7397257,v=z+99.89174575

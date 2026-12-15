@@ -1,7 +1,9 @@
+import {gateGreeting} from './gate-greeting.js'
 import {readModel} from './resources.js'
 import {yumeshima} from './yumeshima.js'
 import {outerWalk} from './outer-walk.js'
 import {gateApproach} from './gate-approach.js'
+import {sortingStation} from './sorting-station.js'
 // 立面は PLATEAU 0-9・44-3。軒天の断面、柱列と機器の列は会期中の
 // 移動計測点群を集計。正面向きが +z となる右手系。鋼材の厚み等は推定値。
 import * as T from './lib/three.module.min.js'
@@ -506,6 +508,7 @@ function build(parent,spec,light,letters){
  roofSection(group,near,spec,light,box,led)
  lettering(group,spec,light,letters,box)
  roofSupports(kit)
+ gateGreeting(group,light,key===117)
  const material=incandescent(light,[.81,.912,1.],1.51,1.95)
  equipment({...kit,box:make(mid,surface),led:make(mid,bright),pipe:make(mid,surface,round),
    lightBar:make(near,material),drum:make(mid,surface,readerSurface()),
@@ -527,6 +530,7 @@ function build(parent,spec,light,letters){
 export async function portals(scene,light){
  const letters=await readModel('model/letters.json')
  const list=specs.map(s=>build(scene,s,light,letters))
+ list.push(sortingStation(scene,light))
  list.push(gateApproach(scene,light,true),outerWalk(scene,light),yumeshima(scene,light))
  return {update(p,seconds){for(const g of list)g.update(p,seconds)},block(x,z){return list.some(g=>g.block(x,z))}}
 }

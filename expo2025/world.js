@@ -13,6 +13,7 @@ import {indiaRoof} from './india.js'
 import {turkiyeFront} from './turkiye.js'
 import {sumitomo} from './sumitomo.js'
 import {dutch} from './dutch.js'
+import {ringElevators} from './ring-elevators.js'
 import {escalators} from './escalators.js'
 import {vending} from './vending.js'
 import {inochi} from './inochi.js'
@@ -77,6 +78,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   if(!film)beginModels()
   const [low,ring]=await Promise.all([loadMeshes('low',buildingMat),loadMeshes('timber',ringMat)])
   const lifts=escalators(scene,light,ring,mobile)
+  const elevators=ringElevators(scene,light,ring)
   roofLinks(scene,light)
   const groups=Object.keys(db).map(key=>({
     key,lo:low.filter(m=>m.userData.group===+key),
@@ -215,6 +217,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     landscape.update(camera.position)
     tactiles.update(camera.position)
     lifts.update(camera.position,travelClock)
+    elevators.update(camera.position,travelClock)
     drinks.update(camera.position)
     helvetia.update(camera.position)
     reborn.update(camera.position,seconds)
@@ -269,5 +272,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   endModels()
   adaptVolumes(scene)
   progress(100)
-  return {infinity,reborn,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {elevators,infinity,reborn,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

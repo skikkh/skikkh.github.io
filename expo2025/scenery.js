@@ -2,6 +2,7 @@ import {readModel} from './resources.js'
 import {replacedPlate} from "./tactile.js"
 import {fitEscalatorRail} from './escalators.js'
 import {port} from './port.js'
+import {seatRows} from './seat-rows.js'
 import * as T from './lib/three.module.min.js'
 import {treeView} from './tree-view.js'
 import {garden} from './garden.js'
@@ -176,7 +177,8 @@ export async function scenery(scene,light,nav,mobile){
   const view=horizon(scene,light)
   port(scene,light,mobile)
   rails(scene,light,nav)
+  const updateSeats=seatRows(scene,light)
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
   treeView(scene,light.cutouts)
-  return {view,trees:plants.trees,update(p){plants.update(p);feet(p)}}
+  return {view,trees:plants.trees,update(p){plants.update(p);feet(p);updateSeats(p)}}
 }

@@ -102,21 +102,13 @@ export function shoreMusic(c,output,deck){
   const layers=areaNames.map(()=>{
     const g=c.createGain();g.connect(image);g.gain.value=0;return g
   })
-  const hiss=noise(c,4.43,27711),active=new Set()
+  // 打楽器のアタックだけ。持続ノイズは鳴らさない。
+  const strike=noise(c,.23,27711),active=new Set()
   const make=(o,start,end)=>{
     o.start(start)
     if(end)o.stop(end)
     active.add(o);o.onended=()=>active.delete(o)
   }
-  const bed=[[-.531,418,.914],[.58,845,1.143],[.24,1810,1.313]].map(([pan,hz,rate])=>{
-    const v=c.createGain(),spread=c.createStereoPanner(),air=c.createBufferSource(),f=c.createBiquadFilter()
-    spread.pan.value=pan;v.gain.value=0
-    f.type='bandpass';f.frequency.value=hz;f.Q.value=.85
-    air.buffer=hiss;air.loop=true;air.playbackRate.value=rate
-    air.connect(f).connect(spread).connect(v).connect(lp)
-    make(air,c.currentTime)
-    return {v,f,hz}
-  })
   const instruments=[
     [0,1,.25,.043,.104,.021,.009,.003],
     [0,1,0,.047,0,.004],
@@ -141,7 +133,7 @@ export function shoreMusic(c,output,deck){
   }
   function beat(bus,t,level,f,d,pan){
     const s=c.createBufferSource(),g=c.createGain(),filter=c.createBiquadFilter(),p=c.createStereoPanner()
-    s.buffer=hiss
+    s.buffer=strike
     filter.type='bandpass';filter.frequency.value=f;filter.Q.value=1.66
     g.gain.setValueAtTime(.00001,t)
     g.gain.linearRampToValueAtTime(level,t+.0047)
@@ -208,7 +200,7 @@ export function shoreMusic(c,output,deck){
         if(tick%(quiet?8:4)===2)beat(bus,t,.015*power,1520,.143,-pan)
         break
       case 4:
-        // 森。残響の長い金属の倍音と葉擦れの間を空ける
+        // 森。残響の長い金属の倍音の間を空ける
         if(tick===0)chord(bus,t,[arr[0],arr[2],arr[3]],.012,10.4)
         if([0,9,11].includes(tick)&&!(tick===9&&bar%2))bell(bus,t+.044,tick===0?phr:arr[(bar+tick+part)%5],.018*power,4.26,pan)
         if(tick===3&&bar%3===0&&night<.5){
@@ -271,12 +263,6 @@ export function shoreMusic(c,output,deck){
         previous[i]=on?id:-1
         if(on)tune(layers[i].gain,weight,t,.235)
       }
-      bed.forEach(({v,f,hz},i)=>{
-        const gentle=.794+.212*Math.sin(t*.44+1.7*i)+.114*Math.sin(t*.717+3.14*i)
-        const swell=(.024+.032*weights[5]+.018*weights[1]+.071*wind+.011*wet)*gentle
-        tune(v.gain,swell*(i===2?.357:.888),t,.42)
-        tune(f.frequency,hz*(.93+.205*Math.sin(.584*t+i))*(1+.77*wind),t,.351)
-      })
       while(next<t+.68){
         for(let i=0;i<weights.length;i++)if(previous[i]>=0)score(i,next,index,night,wet,previous[i])
         next+=.25;index++

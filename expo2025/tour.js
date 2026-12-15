@@ -3,10 +3,12 @@ import {frame as gateFrame} from './arch-layout.js'
 import {linkLevel,linkBarrier} from './roof-links.js'
 import {stationLevel} from './yumeshima.js'
 import {monumentAt} from './monuments.js'
+import {seatBlocked} from './seat-rows.js'
 import {plinthBlock} from './statues.js'
 import {counterAccess} from './registration.js'
 import {boothBlock} from './stalls.js'
 import {serviceBlock} from './joinery.js'
+import {access as elevatorAccess,atElevator} from './elevator-ride.js'
 import {journey,onLanding,boardingHeight} from './escalators.js'
 import {route} from './path.js'
 import * as T from './lib/three.module.min.js'
@@ -130,10 +132,13 @@ export function controls(world,canvas,ui){
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
   function ground(x,z){
+    const hall=elevatorAccess(x,z,false)
+    if(hall!==undefined)return hall!==false
     if(boardingHeight(x,z,false)!==undefined)return true
     if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z)||world.eastNtt.blocked(x,z)||world.reborn.blocked(x,z))return false
     if(world.reborn.level(x,z)!==undefined)return true
     if(world.sumitomoHall.blocked(x,z))return false
+    if(seatBlocked(x,z))return false
     if(world.sumitomoHall.level(x,z)!==undefined)return true
     if(world.eastInner.blocked(x,z))return false
     if(world.eastInner.deck(x,z))return true
@@ -211,37 +216,38 @@ export function controls(world,canvas,ui){
   const liftButton=document.getElementById('liftAction')
   const liftText=liftButton.querySelector('span'),liftTime=liftButton.querySelector('small')
   let ride,available,rideNow=0
-  function setRide(r){
+  function setRide(r,arrived=false){
+    if(ride?.elevator)world.elevators.settle(ride,rideNow,arrived)
     ride=r
     available=null
     liftButton.hidden=!ride
     document.body.classList.toggle('riding',!!ride)
   }
   function promptLift(){
-    const next=walking()&&assist!=='lap'&&!document.body.dataset.act?onLanding(aim):null
+    const next=walking()&&assist!=='lap'&&!document.body.dataset.act?(atElevator(aim)??onLanding(aim)):null
     if(next===available)return
     available=next
     liftButton.hidden=!next
     if(!next)return
     ui.engaged()
-    liftText.textContent=next.dir===1?'屋上へ上る':'地上へ下りる'
+    liftText.textContent=(next.elevator?'エレベーターで':'')+(next.dir===1?'屋上へ上る':'地上へ下りる')
     liftTime.textContent=''
     liftButton.classList.toggle('descending',next.dir<0)
     liftButton.classList.remove('skip')
   }
   function board(){
     if(!available||!walking()||document.body.dataset.act)return
-    const choice=onLanding(view)
+    const choice=atElevator(view)??onLanding(view)
     if(!choice||choice!==available)return
     stop()
-    const trip=journey(choice,view.base.clone(),rideNow)
+    const trip=choice.elevator?world.elevators.start(choice,view.base,rideNow):journey(choice,view.base.clone(),rideNow)
     const delta=trip.yaw-view.yaw
     trip.angle=view.yaw+Math.atan2(Math.sin(delta),Math.cos(delta))
     trip.start=rideNow;trip.tilt=0
     setRide(trip)
-    liftText.textContent='降り口へ'
+    liftText.textContent=trip.elevator?'乗車をやめる':'降り口へ'
     liftButton.classList.add('skip')
-    point={...choice.stop,mode:'lift',name:'エスカレーター',zone:choice.stop.zone+(choice.dir>0?'　上り':'　下り')}
+    point={...choice.stop,mode:'lift',name:trip.elevator?'エレベーター'+trip.b.id+'号機':'エスカレーター',zone:choice.stop.zone+(choice.dir>0?'　上り':'　下り')}
     aim={mode:'lift',base:view.base.clone(),yaw:trip.angle,pitch:0,range:5,fov:65}
     view.mode='lift'
     tiltShift=sway=0
@@ -252,13 +258,24 @@ export function controls(world,canvas,ui){
     const {landing}=ride
     const a=along(aim)
     landing.t=landing.p.map((q,i)=>q+a.getComponent(i)*5)
+    if(ride.elevator)setRide(null,true)
     place(landing)
     ui.engaged()
   }
-  liftButton.onclick=()=>{if(ride)arrive();else board()}
+  function leaveLift(){
+    if(ride?.elevator&&rideNow<ride.begin)place(ride.origin)
+    else arrive()
+  }
+  liftButton.onclick=()=>{if(ride)leaveLift();else board()}
   function rideStep(now){
     if(now>=ride.done){arrive();return}
-    const {p,tilt}=ride.point(now)
+    const {p,tilt,turn}=ride.point(now)
+    if(ride.elevator){
+      aim.yaw+=turn-(ride.turn??0)
+      ride.turn=turn
+      const label=now<ride.begin?'乗車をやめる':'降り口へ'
+      if(liftText.textContent!==label)liftText.textContent=label
+    }
     aim.base.fromArray(p)
     aim.pitch=clamp(aim.pitch+tilt-ride.tilt,-1.43,1.44)
     ride.tilt=tilt
@@ -268,12 +285,16 @@ export function controls(world,canvas,ui){
   const landing=world.post.landing
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
+    const hall=elevatorAccess(x,z,aim.mode==='roof',aim.base.y)
+    if(typeof hall==='number')return hall
     const platform=boardingHeight(x,z,aim.mode==='roof')
     if(platform!==undefined)return platform
     return aim.mode==='roof'?(linkLevel(x,z,aim.base.y)??nav.height(x,z)):(stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
+    const hall=elevatorAccess(x,z,true,aim.base.y)
+    if(hall!==undefined)return hall!==false
     if(linkBarrier(x,z,aim.base.y))return false
     const r=Math.hypot(x,z),h=floorAt(x,z)
     return ((r>308.28&&r<336.54)||boardingHeight(x,z,true)!==undefined)&&h>10.6&&Math.abs(h+1.67-aim.base.y)<.62
@@ -513,6 +534,7 @@ export function controls(world,canvas,ui){
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>{stick.x=stick.y=0;ui.knob.style.transform='none'}
   addEventListener('keydown',e=>{
     if(aim.mode==='camera'||e.metaKey||e.altKey||e.ctrlKey||document.querySelector('dialog[open]')||e.target.matches('select,input,video'))return
+    if(e.code==='Escape'&&ride?.elevator){leaveLift();return}
     if(e.code==='Escape'&&assist){drive('');return}
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyA','KeyW','KeyS','KeyD','ShiftLeft','ShiftRight'].includes(e.code)){
       keys.add(e.code);ui.engaged();e.preventDefault()
@@ -612,6 +634,7 @@ export function controls(world,canvas,ui){
   }
   // 観覧席への切り替え中も、最後に歩いた位置とその時の視線を保持する。
   function remember(){
+    if(ride?.elevator)leaveLift()
     if(aim.mode!=='show')saved={point,pose:{...aim,base:aim.base.clone()},travel,moved,ride}
   }
   function restore(){
@@ -702,5 +725,5 @@ export function controls(world,canvas,ui){
     moved=true
     ui.engaged()
   }
-  return {place,resume,walk,sky,show,face,exit,stop,zoom,tick,land,near,home:()=>place(point),get focus(){return view},get spot(){return point},get moved(){return moved}}
+  return {place,resume,walk,sky,show,face,exit,stop,zoom,tick,land,near,home:()=>ride?.elevator?leaveLift():place(point),get focus(){return view},get spot(){return point},get moved(){return moved}}
 }
