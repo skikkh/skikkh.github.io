@@ -1,6 +1,7 @@
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
 import {rays} from './night-rays.js'
+import {pulse,pulseGLSL} from './night-pulse.js'
 import {golden} from './golden.js'
 import {encore} from './encore.js'
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
@@ -65,21 +66,22 @@ function track(a,b,r=1){
   return pairs
 }
 export async function droneSwarm(light,mobile){
-  const [search,first,end,columns]=await Promise.all([unpack('night-rays').then(rays),unpack('paths').then(paths),unpack('applause').then(encore),
-    Promise.all([unpack('stageflight'),unpack('sky-flux')]).then(([a,b])=>golden(a,light,mobile,new Uint8Array(b)))])
+  const [search,first,end,columns,apply]=await Promise.all([unpack('night-rays').then(rays),unpack('paths').then(paths),unpack('applause').then(encore),
+    Promise.all([unpack('stageflight'),unpack('sky-flux')]).then(([a,b])=>golden(a,light,mobile,new Uint8Array(b))),
+    unpack('night-pulse').then(pulse)])
   const geometry=new T.BufferGeometry()
   const xyz=new T.BufferAttribute(new Float32Array(total*3),3)
   const rgb=new T.BufferAttribute(new Float32Array(total*3),3)
   geometry.setAttribute('position',xyz);geometry.setAttribute('led',rgb)
   const pixel={value:1},screening={value:0}
-  const material=new T.ShaderMaterial({uniforms:{pixel,screening},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+  const material=new T.ShaderMaterial({uniforms:{pixel,screening,band:apply.band},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
    vertexShader:`attribute vec3 led;varying vec3 tint;uniform float pixel;
     void main(){
       tint=led;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
       gl_PointSize=clamp(pixel*projectionMatrix[1][1]*3.62/gl_Position.w,7.,55.);
     }`,
-   fragmentShader:`varying vec3 tint;uniform float screening;
+   fragmentShader:`varying vec3 tint;uniform float screening; uniform vec2 band;
     void main(){
       float d=length(gl_PointCoord-.5);
       // 高輝度の白は狭い発光部とその外の光芒に分ける。色付きの文字には白を混ぜない。
@@ -93,6 +95,7 @@ export async function droneSwarm(light,mobile){
       c+=screening*(.39*(lum-tint)*exp(-d*d*332.)+
               .142*lum*ratio*ratio*ratio*exp(-d*d*11.)*
               (1.-smoothstep(.32,.5,d))*(1.-smoothstep(.32,.88,min(ratio.x,min(ratio.y,ratio.z)))));
+      ${pulseGLSL}
       gl_FragColor=vec4(c,1.);
     }`})
   const swarm=new T.Group()
@@ -131,6 +134,7 @@ export async function droneSwarm(light,mobile){
       xyz.setXYZ(j,a[0]+u*(b[0]-a[0]),a[1]+u*(b[1]-a[1]),a[2]+u*(b[2]-a[2]))
       rgb.setXYZ(j,a[3]+u*(b[3]-a[3]),a[4]+u*(b[4]-a[4]),a[5]+u*(b[5]-a[5]))
     }
+    apply(t,n,rgb.array)
     xyz.needsUpdate=rgb.needsUpdate=true
   }
   return {swarm,update}
