@@ -184,8 +184,19 @@ vec3 timberLight(vec3 p,vec3 n,vec3 view,vec3 base,float r,int object){
    float extent=1.-smoothstep(17.,22.,abs(j));
    float station=clamp(3.5+(j-2.5)*.225,0.,6.999);
    vec3 light=mix(quay[int(station)],quay[int(station)+1],fract(station));
-   float wood=(.62+.39*loft+.31*overhead+.64*pier)*(.77+.24*vertical);
-   lit=mix(lit,.27*lit+.48*light*wood,extent*waterline*low);
+   // 舞台側から柱列へ入る光。内周を向く面と貫の下面、柱間の影を分ける。
+   float depth=1.-smoothstep(310.,331.,r);
+   float facing=sat(dot(-p.xz/r,n.xz));
+   float wood=(.42+.48*loft+.43*overhead+.36*pier)*(.72+.29*vertical);
+   float grazing=.31+.77*facing+.245*abs(n.y);
+   float up=.63+.37*peak((h-5.)*.24);
+   float contrast=smoothstep(.15,.38,max(max(light.r,light.g),light.b));
+   float cool=smoothstep(.033,.241,light.b-light.r);
+   float dyed=contrast*mix(.62,1.,cool);
+   vec3 washColor=light*mix(vec3(1.),vec3(.69,1.34,1.15),cool);
+   float incoming=wood*up*grazing*depth;
+   lit=mix(lit,(.17-.12*dyed)*lit+washColor*(.44*wood+incoming*(.81+.74*dyed)),
+     extent*waterline*(1.-smoothstep(11.46,12.18,h)));
  }
  if(flying>.5&&waterline>.001){
    // 客席から見た方向で、リング内周の見える範囲だけ点灯強度を参照。

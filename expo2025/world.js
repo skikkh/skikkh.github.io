@@ -22,6 +22,7 @@ import {illumination,webnet} from './fixtures.js'
 import {stardust} from './mirage.js'
 import {performances} from "./performance.js"
 import {snack} from "./snack.js"
+import {cascade} from './cascade.js'
 import {plaza} from "./plaza.js"
 import {scenery} from "./scenery.js"
 import * as T from './lib/three.module.min.js'
@@ -92,7 +93,8 @@ export async function createWorld(canvas,progress,film=false){
   const meshFence=ring.find(m=>m.userData.group===200)
   const table=snack(scene,light)
   const jets=plaza(scene,light,mobile)
-  const draw=await water(renderer,scene,light,mobile,film,jets,terrainMap.park)
+  const arch=await cascade(renderer,scene,light,ring,mobile,film)
+  const draw=await water(renderer,scene,light,mobile,film,jets,terrainMap.park,arch)
   const dust=stardust(scene,light,jets.material.uniforms.pixelHeight,mobile)
   const shows=performances(scene,light,jets,mobile,film)
 
@@ -179,6 +181,7 @@ export async function createWorld(canvas,progress,film=false){
     shows.stage.visible=active
     jets.visible=[1,2].includes(jets.material.uniforms.mode.value)
     shows.update(seconds)
+    arch.illuminate(seconds,jets.material.uniforms.score.value)
     dust.visible=!!(light.uniforms.dream.value&&light.uniforms.night.value)
     stair.update(camera,groups.some(g=>g.key==='47'&&g.hi))
     pavilion.update(camera,seconds,groups.some(g=>g.key==='60'&&g.hi))

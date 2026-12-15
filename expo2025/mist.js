@@ -1,16 +1,19 @@
 import * as T from './lib/three.module.min.js'
+import {optics,spectrum} from './rainbow.js'
 import {wrap} from './light.js'
 import {floorPlan,waterY,sideScreens,angle} from './basin-layout.js'
 
 // 扇とカーテンの光は粒子が空間内の照射域を横切るときにだけ受ける。
 // 区域ごとの照度と、噴流の運動・散乱粒子の密度は独立している。
-const photometry=`
+const photometry=spectrum+`
 uniform sampler2D beamStart,beamEnd;
 uniform float fraction,time;
 uniform vec4 grid;
 uniform vec2 extent;
 uniform float curtain;
 vec3 received(vec2 xy){
+  if(time>=1344.&&curtain>.5)return curtainRays(xy);
+  if(time>=1344.&&curtain<.5)return vec3(0.);
   vec2 uv=xy/extent+vec2(.5,0.);
   if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))return vec3(0.);
   vec2 loc=(grid.xy+clamp(uv*grid.zw,vec2(.501),grid.zw-.501))/vec2(132.,76.);
@@ -59,10 +62,26 @@ void main(){
   float spray=noise(vec2(c*3.14,t*11.7));
   float dither=hash(floor(gl_FragCoord.xy)+floor(p.yx*5.));
   float depth=.26+.61*flow+.38*breakup+.345*spray+.14*dither;
-  vec2 through=p+vec2(breakup-.5,flow-.5)*(.36+.63*h);
+  float closing=curtain*step(1344.,time);
+  float column=noise(vec2(p.x*18.,a*1.75-time*1.83));
+  float fall=noise(vec2(p.x*4.8+flow*.25,4.2*(a-time)));
+  float concentration=.23+.54*fall+.68*column;
+  float thread=noise(vec2(p.x*8.+.09*flow,time*2.8-a*3.1));
+  concentration*=.73+.63*thread;
+  vec2 through=p+vec2(breakup-.5,flow-.5)*mix(.36+.63*h,.052+.167*(1.-h),closing);
+  through+=closing*vec2(.044*(column-.5),.092*(fall-.5));
   vec3 irradiance=received(through);
   vec3 light=irradiance*(1.-exp(-1.2*depth))*body;
-  gl_FragColor=vec4(light*(1.36+.24*dither),1.);
+  light*=mix(1.,concentration*1.29,closing);
+  if(closing>.5){
+    // 梁の下から落ちる水の筋の背後に、対岸の光の一部を残す。
+    float glow=dot(received(through+vec2(.115,.081))+received(through-vec2(.115,.081)),vec3(.153,.25,.097));
+    float fine=.55+.35*column+.54*thread;
+    light+=lettering*vec3(.047,.075,.114)*fine*(.47+.53*breakup)*smoothstep(.0,.61,p.y);
+    light+=vec3(.145,.175,.224)*glow;
+  }
+  float opacity=closing*(1.-exp(-1.46*concentration*depth*lettering))*smoothstep(0.,.82,p.y);
+  gl_FragColor=vec4(light*(1.36+.24*dither),opacity);
 }`
 const dropVertex=photometry+`
 uniform float pixelHeight;
@@ -85,7 +104,7 @@ void main(){
   vec4 pos=modelViewMatrix*vec4(p,1.);
   gl_Position=projectionMatrix*pos;
   gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*(.045+.131*phase)/max(1.,-pos.z),1.,19.);
-  energy=received(p.xy)*(.14+.255*position.z);
+  energy=received(p.xy)*(.14+.255*position.z)*((curtain>.5&&time>=1344.)?.65:1.);
   if(dot(energy,energy)<.000003)gl_Position=vec4(3.,3.,1.,1.);
 }`
 function drops(n){
@@ -100,14 +119,16 @@ function drops(n){
   return g
 }
 export function waterScreen(group,light,pixelHeight,mobile){
+  const opt=optics()
   const a=wrap(null),b=wrap(null),u=wrap(0)
   const common={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
   const grains=drops(mobile?6200:16400)
   const sheets=new T.PlaneGeometry(1,1,58,38)
   function jet(at,y,w,h,grid,fall=false){
-    const uniforms={time:light.uniforms.time,pixelHeight,beamStart:a,beamEnd:b,fraction:u,
+    const uniforms={...opt,time:light.uniforms.time,pixelHeight,beamStart:a,beamEnd:b,fraction:u,
       extent:wrap(new T.Vector2(w,h)),curtain:wrap(fall?1:0),grid:wrap(new T.Vector4(...grid))}
     const cover=new T.Mesh(sheets,new T.ShaderMaterial({...common,uniforms,
+      blending:T.NormalBlending,premultipliedAlpha:true,
       side:T.DoubleSide,forceSinglePass:true,vertexShader:veilVertex,fragmentShader:veilFragment}))
     const mist=new T.Points(grains,new T.ShaderMaterial({...common,uniforms,vertexShader:dropVertex,
       fragmentShader:`varying vec3 energy;
@@ -126,5 +147,5 @@ export function waterScreen(group,light,pixelHeight,mobile){
   jet(sideScreens[0],.06,46,23,[0,0,54,27])
   jet(sideScreens[1],.06,46,23,[78,0,54,27])
   jet([.06,-.05],.1,12.35,15.32,[54,0,24,36],true)
-  return {a,b,u}
+  return {a,b,u,opt}
 }

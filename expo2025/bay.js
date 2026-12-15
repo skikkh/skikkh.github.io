@@ -26,7 +26,7 @@ export function island(scene,light,park){
     scene.add(m)
   }
 }
-export async function water(renderer,scene,light,mobile,film,jets,parkMap){
+export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
   const hdr=renderer.extensions.has('EXT_color_buffer_float')&&renderer.extensions.has('OES_texture_float_linear')
   const type=hdr?T.HalfFloatType:T.UnsignedByteType
   const make=()=>new T.WebGLRenderTarget(2,2,{generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter,magFilter:T.LinearFilter,type})
@@ -246,6 +246,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap){
     surface.visible=true
     pools.water.visible=true
     park.water.visible=true
+    arch.capture(camera,targetBuffer)
     renderer.render(scene,camera)
     surface.visible=false
     pools.water.visible=false

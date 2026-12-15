@@ -78,6 +78,8 @@ export function plaza(scene,light,mobile){
         led=pow(live.rgb,vec3(1.54));
         led*=.47+.35*smoothstep(.1,4.2,h);
       }
+      float finish=step(1344.,time)*step(1.5,mode);
+      led*=mix(vec3(1.),vec3(.74,.85,1.28),finish);
       float speed=sqrt(max(0.,19.62*h))*(.94+.105*offset.z);
       // 観測した上端から鉛直初速を逆算。落下側に到達するまでの時間も圧力ごとに変わる。
       #ifndef IMPACT
@@ -92,7 +94,7 @@ export function plaza(scene,light,mobile){
       if(mode<.5)p.x-=.29*age*age;
       // 液柱、破砕後の飛沫、着水部を同じカメラ座標で評価する
       if(mode>1.5)led*=.78*exp(-.132*y)+.57*exp(-1.7*y)+.118;
-      float width=(.052+spread*.72)*max(.5,1.-f*.33);
+      float width=(.052+spread*.72)*max(.5,1.-f*.33)*(1.+.17*finish);
       p.xz+=vec2(viewMatrix[0][0],viewMatrix[2][0])*width*side;
       details=vec3(side,f,h);
       P=p;
@@ -101,7 +103,7 @@ export function plaza(scene,light,mobile){
       #ifdef STREAM
         alpha*=(.89-.76*smoothstep(.0,.53,f))*(1.-smoothstep(.28,.74,f));
       #else
-        gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*(mode<1.5?.119+.226*spread:.074+.155*spread)/gl_Position.w,1.32,51.);
+        gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*(mode<1.5?.119+.226*spread:(.074+.155*spread)*(1.+.17*finish))/gl_Position.w,1.32,51.);
         alpha*=(.73-.57*f);
         if(alpha<.001)gl_Position=vec4(-3.,-3.,-3.,1.);
       #endif
@@ -158,7 +160,7 @@ export function plaza(scene,light,mobile){
     vertexShader:`
       attribute vec3 origin,field;
       uniform sampler2D score;
-      uniform float mode,pixelHeight;
+      uniform float mode,pixelHeight,time;
       varying vec2 offset;
       varying vec3 energy;
       varying float height,up,unit;
@@ -166,6 +168,7 @@ export function plaza(scene,light,mobile){
         vec4 datum=texture2D(score,vec2(field.x,.5));
         if(mode<1.5||dot(datum.rgb,datum.rgb)<.0009){gl_Position=vec4(2.,2.,1.,1.);return;}
         energy=pow(datum.rgb,vec3(1.56));
+        if(time>1344.)energy+=vec3(.29,.34,.82)*energy+.11*vec3(min(energy.b,energy.g));
         height=18.*datum.a;
         vec4 p=viewMatrix*vec4(origin,1.);
         up=length(viewMatrix[1].xy);
@@ -177,6 +180,7 @@ export function plaza(scene,light,mobile){
       varying vec2 offset;
       varying vec3 energy;
       varying float height,up,unit;
+      uniform float time;
       void main(){
         vec2 p=offset;
         float source=max(.093,unit*1.63);
@@ -188,7 +192,11 @@ export function plaza(scene,light,mobile){
         vec2 fog=vec2(p.x/radius,(p.y-.4*up*h)/h);
         float scatter=exp(-dot(fog,fog))*smoothstep(-.48,.13,p.y);
         float spread=exp(-dot(p,p)*1.14);
-        gl_FragColor=vec4(energy*(light*1.48+.43*chain+.068*spread+.085*scatter),1.);
+        float lit=step(1344.,time);
+        float pin=exp(-dot(p,p)/(.031+.39*unit*unit));
+        float lightPath=exp(-abs(p.x)*3.76-abs(p.y-.2)*1.74);
+        gl_FragColor=vec4(energy*(light*1.48+.43*chain+.068*spread+.085*scatter
+           +lit*(.74*pin+.29*lightPath+.12*scatter)),1.);
       }`
   }))
   glow.renderOrder=7
