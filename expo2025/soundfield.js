@@ -1,8 +1,7 @@
 // null² のウーファー群。現地で収録された映像から低音域の起伏を計測し、共鳴音を合成する。
 import {shoreMusic} from './surroundings.js?audio=15'
-import {emitters,impulses} from './knock.js'
-import {measure} from './bands.js'
-import {reading} from './resonance.js'
+import {reading,measure} from './null2-clock.js'
+import {wooferSamples} from './null2-woofers.js'
 import {icon} from './icons.js'
 const el=id=>document.getElementById(id)
 const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
@@ -51,45 +50,17 @@ export function woofer(c,output=c.destination){
   cavity.type='bandpass';cavity.frequency.value=76;cavity.Q.value=2.45
   shell.type='bandpass';shell.frequency.value=218;shell.Q.value=1.92
   noise.connect(cavity).connect(air);noise.connect(shell).connect(air);source(noise)
-  // 膜を押す先端と枠が響く短い非整数倍の打音。押し引きのたびに一回だけ鳴らす。
+  // 実写の低域には打音や周辺音も含まれる。可動点と個別音源の対応は未確定。
+  // 見えている変形から別の打音を起こさず、録画の時間軸に沿った帯域合成だけを使う。
   let now=-10
-  const previous=new Map()
-  function impact(state,space,camera,time){
-    impulses(state,(k,age,height,d,beat)=>{
-      if(age>.134||previous.get(k)===beat)return
-      previous.set(k,beat)
-      const near=camera?perspective(camera,[emitters[k]]):space
-      if(near.level<.05)return
-      const when=time+Math.max(.003,near.d/342-age)
-      const level=Math.abs(height)*near.level*(d<1.6?.421:.151)
-      const shell=c.createStereoPanner()
-      shell.pan.value=near.pan*.746
-      shell.connect(master)
-      const pitch=k<2?79.4:58
-      let ends=0
-      for(const [multiple,power,decay] of [[1,1,.281],[1.687,.553,.183],[2.61,.36,.135],[4.78,.224,.087],[8.12,.092,.054]]){
-        const tone=c.createOscillator(),env=c.createGain()
-        tone.frequency.setValueAtTime(pitch*multiple*(height<0?1.22:1.37),when)
-        tone.frequency.exponentialRampToValueAtTime(pitch*multiple,when+.073)
-        env.gain.setValueAtTime(.00001,when)
-        env.gain.exponentialRampToValueAtTime(Math.max(.00005,level*power),when+.006)
-        env.gain.exponentialRampToValueAtTime(.00001,when+decay)
-        tone.connect(env).connect(shell)
-        ends++
-        tone.onended=()=>{tone.disconnect();env.disconnect();if(--ends===0)shell.disconnect()}
-        tone.start(when);tone.stop(when+decay+.01)
-      }
-    })
-  }
   return {
-    update(space,t,night=false,time=c.currentTime,camera){
+    update(space,t,night=false,time=c.currentTime){
       if(time-now<.024)return
       now=time
       const {d,level,pan,face}=space
       const heard=reading(t-Math.min(d,58)/342,night)
       measure(heard,tones)
       const {pitch,hit}=heard
-      impact(reading(t,night),space,camera,time)
       // 反射による遅れを加え、耳から遠い側ほど高い倍音を弱める。
       set(master.gain,level*(.834+.113*face),time,.126)
       set(side.pan,pan*.716,time,.076)
@@ -261,9 +232,10 @@ export function soundfield(player){
         scenery.update(listener(),pos.level,uniform.night.value,uniform.rain.value,
           world.parkMist?.strength||0,ctx.currentTime,time(),world.parkMist?.performing)
       }else if(scenery){scenery.end();scenery=null}
-      if(pos.level>.001&&+fx.value>0){
+      const acoustic=perspective(world.camera,wooferSamples)
+      if(acoustic.level>.001&&+fx.value>0){
         if(!voices)voices=woofer(ctx,effects)
-        voices.update(pos,clock,uniform.night.value>.5,ctx.currentTime,world.camera)
+        voices.update(acoustic,clock,uniform.night.value>.5,ctx.currentTime)
       }else if(voices){voices.end();voices=null}
   }
   // ダイアログ表示や描画負荷でフレームが落ちても音符の先読みを維持

@@ -2,9 +2,12 @@
 import * as T from './lib/three.module.min.js'
 import {arenaWings,arenaFaces,arenaBody} from './arena-wings.js'
 import {windYard} from './wind-court.js'
+import {marketNorth} from './market-north.js'
 import {marketHoods} from './market-vents.js'
+import {eastShelter} from './east-shelter.js'
 import {gateRear} from './gate-rear.js'
 import {panel,wallKit} from './glazing.js'
+import {muralWall} from './mural-wall.js'
 const records=[
 {"id":"008","group":"1","label":"3-1-0","pose":[285.24122643,-205.53857521,-0.7278481,0.6857384],"bounds":[-14.8273,7.3418,-0.024,5.4405],"count":2},
 {"id":"052","group":"44","label":"3-44-0","pose":[-725.94548599,-307.31372892,-0.96594116,-0.25876182],"bounds":[-2.1798,0.4072,-0.0258,2.9975],"count":3},
@@ -305,22 +308,9 @@ function assemble(light,r){
   }
   shape.translate(-1.24,0,0)
   pieces(0,shape)(0,0,0,1,1,1,0xb5bdc4)
+  eastShelter({b,holes,box,metal,pieces})
  }else if(id==='120'){
-  for(const [a,e,c,f]of [[-29.91,-29.11,.52,2.32],[2.49,3.29,.37,2.32],[24.09,24.89,.52,2.32],[29.39,30.19,.37,1.88]]){
-   bay(a,e,c,f,.068,-.192,0x4a5053,0x878481)
-  }
-  // 暗い設備の前面と壁面は測点列が別。明確な継ぎ目のある区画は分割する。
-  const inlet=pieces(10,new T.CylinderGeometry(.5,.5,1,20))
-  for(const [a,e,d,y] of [[-43.3,-39.2,1.15,1.95],[-34.9,-30.7,1.18,1.95],[-19.4,-15.4,1.2,1.95],[-12.1,-10.1,1.2,1.95],[-4.9,.43,.8,2.1],[6.08,7.3,.56,1.80]]){
-   box(a,e,b,y,d-.52,d,0x535356,metal)
-  }
-  for(const a of [-25,-23.59]){
-   box(a,a+1.22,b,1.95,-.01,.455,0x9d9b96,metal)
-   box(a+.13,a+1.19,1.95,3.37,-.01,.366,0xaba79c,metal)
-   for(const y of [.73,1.51,2.28,2.98])inlet(a+.61,y,y<1.95?.461:.372,.601,.014,.601,0x646160,0,Math.PI/2)
-  }
-  for(const a of [-3.56,-2.28,-.94])box(a-.036,a+.036,b,1.76,.8,.855,0xaca89f,metal)
-  box(-4.9,.43,1.76,2.09,.8,.842,0xa8a59f,metal)
+  marketNorth({holes,box,metal,pieces,b})
  }else if(id==='146'){
   // 前後二列の境界を点群から復元。開口の見えない部分に窓を作らない。
   holes.push([l-.005,h+.005,b-.005,t+.005])
@@ -465,7 +455,7 @@ function assemble(light,r){
   for(const [a,c,e,f]of r.windows){
    bay(a,e,c,f,west?.071:.086,west?-.071:-.244,west?0x606a71:0x39434b,west?0x646769:0x555c61)
   }
-  if(!west)box(-1.21,1.21,2.491,2.609,-.016,.932,0x484142,metal)
+  if(!west)muralWall(bay,metal,pieces)
  }else if(id==='220'){
   // 写真上の立上がりの外形。点群で奥行きと上端の曲がりを確認。
   const geo=new T.BufferGeometry(),pos=[],norm=[]

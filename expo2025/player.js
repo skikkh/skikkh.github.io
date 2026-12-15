@@ -21,24 +21,102 @@ export function player(){
   let yt=null,token=0,seen=false,drive=false,failed=false,started=false,onChange,video=''
   const shrink=$('#shrinkAudio'),head=$('#audioHead'),grip=$('#moveAudio')
   let grab=null,custom=false,dragged=false,dock=0
-  function confine(x,y){
-    const w=panel.offsetWidth,h=panel.offsetHeight,video=panel.classList.contains('video')
+  const resizer=$('#resizeVideo')
+  let resizeGrab=null,dragResize=false,restore=null
+  function limits(){
     const style=getComputedStyle(panel)
     const inset=name=>parseFloat(style.getPropertyValue('--player-'+name))||0
-    const l=video?inset('left'):6,r=video?inset('right'):6
-    const left=Math.max(l,Math.min(x,innerWidth-w-r))
-    const flip=video&&left+w*.5<innerWidth*.5
-    panel.classList.toggle('on-left',flip)
-    const header=document.querySelector('header').getBoundingClientRect()
-    const canTop=video&&(!header.height||left>=header.right+2||left+w<=header.left-2)
-    const edge=canTop?inset('inset'):header.bottom+6
-    let maxY=innerHeight-h-(video?0:6)
-    const bar=document.querySelector('.transport')?.getBoundingClientRect()
-    if(video&&bar?.height&&maxY>bar.top-h&&bar.top-h>=edge)maxY=bar.top-h-3
+    return {l:inset('left'),r:innerWidth-inset('right'),t:inset('inset'),b:innerHeight-inset('bottom')}
+  }
+  // 取っ手は動画フレームの外側。画面の左端なら下へ、下端にも近ければ右へ逃がす。
+  function handle(){
+    if(panel.hidden||!panel.classList.contains('video'))return
+    const p=panel.getBoundingClientRect(),{l,b}=limits(),left=p.left-l<37.9
+    panel.classList.toggle('handle-under',left&&p.bottom+42<=b)
+    panel.classList.toggle('handle-right',left&&p.bottom+42>b)
+  }
+  function confine(x,y){
+    const {l,r,t,b}=panel.classList.contains('video')?limits():{l:6,r:innerWidth-6,t:document.querySelector('header').getBoundingClientRect().bottom+6,b:innerHeight-6}
+    let left=Math.max(l,Math.min(x,r-panel.offsetWidth))
+    let top=Math.max(t,Math.min(y,b-panel.offsetHeight))
+    if(panel.classList.contains('video')&&left-l<38&&r-left-panel.offsetWidth<38&&b-top-panel.offsetHeight<42){
+      if(r-l-panel.offsetWidth>=38)left=x>l+19?l+38:l
+      else if(b-t-panel.offsetHeight>=42)top=b-panel.offsetHeight-42
+    }
     panel.style.left=left+'px'
-    panel.style.top=Math.max(0,Math.min(maxY,Math.max(edge,y)))+'px'
+    panel.style.top=top+'px'
     panel.style.right='auto'
     custom=true
+    handle()
+  }
+  function clearSize(){
+    resizeGrab=null;restore=null
+    panel.classList.remove('sized','handle-under','handle-right')
+    panel.style.removeProperty('--movie-width')
+    panel.style.removeProperty('--movie-height')
+    resizer.setAttribute('aria-pressed','false')
+    resizer.setAttribute('aria-label','映像を広げる')
+  }
+  function sizeMovie(p,requested,fromRight=false){
+    const {l,r,t,b}=limits()
+    const left=p.left-l<38
+    // 最大時でも取っ手と天部の操作列を画面の内側に残す。
+    const room=Math.max(200,b-t-38)
+    const span=Math.max(200,Math.floor(Math.min(r-l-38,room*16/9)))
+    const w=Math.round(Math.max(200,Math.min(span,requested))),h=Math.max(200,Math.round(w*9/16))
+    if(!restore)restore={small:panel.classList.contains('small'),x:p.left,y:p.top,custom}
+    panel.style.setProperty('--movie-width',w+'px')
+    panel.style.setProperty('--movie-height',h+'px')
+    panel.classList.add('sized')
+    if(!panel.classList.contains('small'))compact(true)
+    resizer.setAttribute('aria-pressed','true')
+    resizer.setAttribute('aria-label','映像の大きさを戻す')
+    shrink.setAttribute('aria-label','小窓で再生')
+    shrink.title='小窓で再生'
+    shrink.querySelector('svg').replaceWith(icon('mini'))
+    const x=fromRight||left?p.left:p.right-w
+    confine(x,p.top)
+  }
+  function toggleSize(){
+    if(restore){
+      const prev=restore
+      clearSize()
+      compact(prev.small)
+      if(prev.custom)confine(prev.x,prev.y)
+      else{reset();handle()}
+    }else{
+      const p=panel.getBoundingClientRect()
+      sizeMovie(p,Math.max(p.width*1.55,innerWidth*.69))
+    }
+  }
+  resizer.addEventListener('pointerdown',e=>{
+    if(e.button!==0||grab||resizeGrab)return
+    dragResize=false
+    resizeGrab={id:e.pointerId,x:e.clientX,y:e.clientY,box:panel.getBoundingClientRect(),right:panel.classList.contains('handle-right')}
+    resizer.setPointerCapture(e.pointerId)
+  })
+  resizer.addEventListener('pointermove',e=>{
+    const s=resizeGrab
+    if(!s||s.id!==e.pointerId)return
+    const dx=(e.clientX-s.x)*(s.right?1:-1),dy=e.clientY-s.y
+    if(!dragResize&&Math.hypot(dx,dy)<4)return
+    dragResize=true
+    const delta=Math.abs(dx)>=Math.abs(dy)?dx:dy*16/9
+    sizeMovie(s.box,s.box.width+delta,s.right)
+  })
+  for(const k of ['pointerup','pointercancel','lostpointercapture'])resizer.addEventListener(k,e=>{
+    if(resizeGrab?.id===e.pointerId)resizeGrab=null
+  })
+  resizer.onclick=e=>{
+    if(e.detail&&dragResize){dragResize=false;return}
+    toggleSize()
+  }
+  resizer.onkeydown=e=>{
+    const by={ArrowLeft:32,ArrowDown:32,ArrowRight:-32,ArrowUp:-32}[e.key]
+    if(!by)return
+    e.preventDefault();e.stopPropagation()
+    const p=panel.getBoundingClientRect()
+    sizeMovie(p,p.width+by)
   }
   // 埋め込み前と回転・拡縮後を同一のCSSピクセル寸法にする。
   function videoBox(){
@@ -50,9 +128,9 @@ export function player(){
     const el=yt.getIframe()
     if(+el.width!==width||+el.height!==height)yt.setSize(width,height)
   }
-  new ResizeObserver(reshape).observe(container)
+  new ResizeObserver(()=>{reshape();handle()}).observe(container)
   function reset(){
-    panel.classList.remove('on-left')
+    clearSize()
     panel.style.removeProperty('left');panel.style.removeProperty('top');panel.style.removeProperty('right')
     custom=false;dock=0
   }
@@ -77,10 +155,12 @@ export function player(){
       if(custom){const p=panel.getBoundingClientRect();confine(p.left,p.top)}
       return
     }
+    if(restore){clearSize();compact(true);handle();return}
     compact(!panel.classList.contains('small'))
+    handle()
   }
   head.addEventListener('pointerdown',e=>{
-    if(e.button!==0||e.target.closest('#shrinkAudio,#closeAudio,a'))return
+    if(e.button!==0||resizeGrab||e.target.closest('#shrinkAudio,#closeAudio,a'))return
     const p=panel.getBoundingClientRect()
     const handle=e.target.closest('#moveAudio')||head
     handle.setPointerCapture(e.pointerId)
@@ -98,14 +178,19 @@ export function player(){
   grip.onclick=e=>{
     if(e.detail&&dragged){dragged=false;return}
     dock=(dock+1)%4
-    if(!dock){reset();return}
+    if(!dock){
+      if(restore)confine(innerWidth,0)
+      else{reset();handle()}
+      return
+    }
     confine(dock===3?innerWidth:0,dock>=2?innerHeight:0)
   }
   addEventListener('resize',()=>{
-    if(custom&&!panel.hidden){
-      const p=panel.getBoundingClientRect()
-      confine(p.left,p.top)
-    }
+    if(panel.hidden)return
+    const p=panel.getBoundingClientRect()
+    if(restore)sizeMovie(p,p.width)
+    else if(custom)confine(p.left,p.top)
+    else handle()
   })
   function close(){
     token++
@@ -192,6 +277,7 @@ export function player(){
     const seq=token
     panel.hidden=false
     compact(innerWidth<=760||innerHeight<=545||matchMedia('(pointer:coarse)').matches)
+    handle()
     $('#sourceName').textContent=name
     status.textContent='YouTube に接続中…'
     $(drive?'#sync':'#music').setAttribute('aria-pressed','true')

@@ -3,11 +3,12 @@ import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
 import {field,optics} from './silver.js'
 import {instrument,lettering} from './throat.js'
-import {scoreLights} from './irisLight.js'
+import {scoreLights} from './null2-display.js'
 import {gallery} from './portalGlass.js'
-import {membraneMotion} from './tension.js'
-import {reading} from './resonance.js'
-import {adaptiveSkin,deflect,sheetVertex} from './knock.js'
+import {drive,panelTag} from './null2-motion.js'
+import {reading} from './null2-clock.js'
+import {adaptiveSkin} from './knock.js'
+import {sheetVertex} from './null2-sheet.js'
 import {unpack} from './data.js'
 const V=(...a)=>new T.Vector3(...a)
 const origin=V(-16.434,0,150.559)
@@ -29,7 +30,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   camera.position.copy(probe)
   const group=new T.Group()
   group.name='null²　固定のホルン・鏡面と駆動膜'
-  const uniforms={...light.uniforms,silverField:wrap(silver),secondaryLED:light.uniforms.hornSignal,logotype:wrap(lettering()),letter:wrap(0),twists:wrap(new T.Vector4()),strokes:wrap(Array.from({length:4},()=>new T.Vector4())),flexion:wrap(Array.from({length:4},()=>new T.Vector4())),pulse:wrap(.33),localScene:wrap(cube.texture),origin:wrap(probe)}
+  const uniforms={...light.uniforms,silverField:wrap(silver),secondaryLED:light.uniforms.hornSignal,logotype:wrap(lettering()),letter:wrap(0),twists:wrap(new T.Vector4()),strokes:wrap(Array.from({length:4},()=>new T.Vector4())),flexion:wrap(Array.from({length:4},()=>new T.Vector4())),localScene:wrap(cube.texture),origin:wrap(probe)}
   scene.add(group);group.visible=false
   for(const [id,count,total,direction,focus,radius] of meshes){
     const geometry=new T.BufferGeometry()
@@ -90,9 +91,9 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
         float edge=1.-smoothstep(.996-w,.996+w,sideDist);
         vec2 cell=floor(local/wide);
         float phase=dot(cell,vec2(3.7,5.2));
-        float flex=.0031*sin(.81*time+phase)+.0017*cos(.31*time-phase*.6)+.0061;
-        vec2 twist=coord*(.019*exp(-39.*(1.-d))+flex*(1.-d.yx*d.yx));
-        twist+=.00088*sin(local*vec2(8.,3.71)+time*.61+phase);
+        // 未観測の平面には周期的な擬似変形を与えない。
+        vec2 twist=coord*(.019*exp(-39.*(1.-d))+.0061*(1.-d.yx*d.yx));
+        twist+=.00088*sin(local*vec2(8.,3.71)+phase);
         #ifdef ACTUATOR
           normal0=normalize(axisN);
           twist*=.25;
@@ -101,6 +102,16 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
         vec3 col=reflectCity(P,normal,.26+.45*pow(sideDist,8.));
         vec3 silver=vec3(.489,.519,.56);
         col=mix(silver*.12,col,edge);
+        #ifdef ACTUATOR
+          vec2 point=vec2(faceNumber<1.5?uv.y:uv.x,rest.y);
+          float contact=contactEdge(point,faceNumber);
+          float span=max(.0005,fwidth(contact));
+          // 接合跡が見える範囲だけ縁の反射を分ける。寸法は投影径からの近似。
+          float rim=(1.-smoothstep(.002,.006+span*.58,abs(contact)))*sat(.009/span);
+          float centre=1.-smoothstep(-.007-span,.0+span,contact);
+          col=mix(col,silver*.82,centre*.24);
+          col=mix(col,contact<0.?silver*1.1:silver*.084,rim*.87);
+        #endif
         float entrance=(1.-smoothstep(3.93,7.36,P.y))*(1.-smoothstep(7.,12.,length(uv-vec2(0.,.5))));
         vec3 reflected=reflect(normalize(P-cameraPosition),normal);
         float thin=exp(-pow(abs(reflected.y-.036)*31.,2.))+.46*exp(-pow(abs(reflected.y+.173)*13.,2.));
@@ -141,9 +152,10 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
       if(mapping.length*3!==index.length)throw Error('鏡面パッチの索引が一致しません')
       const other=[],metal=[]
       for(let i=0;i<mapping.length;i++){
-        if(mapping[i]>=8)patches.face(g.attributes.position,index,i*3,mapping[i]-8)
-        if(mapping[i]>1)continue
-        const dest=mapping[i]===1?metal:other
+        const tag=panelTag(mapping[i],g.attributes.position,index,i*3)
+        if(tag>=8)patches.face(g.attributes.position,index,i*3,tag-8)
+        if(tag>1)continue
+        const dest=tag===1?metal:other
         dest.push(index[i*3],index[i*3+1],index[i*3+2])
       }
       if(!metal.length)continue
@@ -157,13 +169,8 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   }
   function update(view,sec,loaded){
     const state=reading(sec,light.uniforms.night.value>.5)
-    const {force,hit}=state
-    applyLight(light.uniforms.hornSignal.value,state)
-    const st=state.second
-    uniforms.letter.value=state.scene===0?T.MathUtils.smoothstep(st,10.7,11.72)*(1-T.MathUtils.smoothstep(st,15.13,16.76)):0
-    deflect(state,uniforms.flexion.value)
-    membraneMotion(sec,uniforms.strokes.value,uniforms.twists.value)
-    uniforms.pulse.value=force*.91+hit*.78
+    uniforms.letter.value=applyLight(light.uniforms.hornSignal.value,state)
+    drive(state,uniforms)
     group.visible=loaded
     if(!loaded)return
     const u=light.uniforms

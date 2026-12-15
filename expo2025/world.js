@@ -1,3 +1,5 @@
+import {gardenRestroom} from './garden-restroom.js'
+import {stonePergola} from './stone-pergola.js'
 import {cornerSlats} from './corner-slats.js'
 import {measuredBays} from './measured-bays.js'
 import {windowRuns} from './window-runs.js'
@@ -18,6 +20,7 @@ import {escalators} from './escalators.js'
 import {vending} from './vending.js'
 import {inochi} from './inochi.js'
 import {classifyShell} from './globe-surfaces.js'
+import {siteFinish,siteFittings,siteShell} from './toilet-sites.js'
 import {monuments} from './monuments.js'
 import {steed} from './steed.js'
 import {kuroshio} from './kuroshio.js'
@@ -67,7 +70,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   progress(28)
   // 携帯では通常画質のまま、固定照明の転送後にCPU側の複製を破棄。
   const light=await sunlight(renderer,scene,terrainMap,mobile,mobile)
-  const buildingMat=(g,t)=>light.material(0,t,undefined,false,true)
+  const buildingMat=(g,t)=>siteFinish(g,light.material(0,t,undefined,false,true))
   const finishes=[
     [.51,.49,.455],[.68,.66,.64],[.67,.66,.65],[.63,.66,.67],
     [.465,.482,.49],[.66,.65,.61],[.73,.715,.68],[.34,.35,.36],
@@ -76,7 +79,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const ringMat=(g,t)=>g===200?webnet(light):g>=200?light.material(5,null,finishes[g-200]):g===100?light.material(2,t):light.material(0,t)
   progress(53)
   if(!film)beginModels()
-  const [low,ring]=await Promise.all([loadMeshes('low',buildingMat),loadMeshes('timber',ringMat)])
+  const [low,ring,stoneData]=await Promise.all([
+    loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip')
+  ])
   const lifts=escalators(scene,light,ring,mobile)
   const elevators=ringElevators(scene,light,ring)
   roofLinks(scene,light)
@@ -85,7 +90,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     boxes:db[key].map(({min,max})=>new T.Box3(new T.Vector3(...min),new T.Vector3(...max))),
     hi:null,d:Infinity,last:0
   }))
-  for(const m of low)classifyShell(m,false)
+  for(const m of low){classifyShell(m,false);siteShell(m)}
   withoutOldGates(low)
   const reborn=await osaka(scene,light,low,mobile)
   const sumitomoHall=sumitomo(scene,light,low,mobile)
@@ -127,6 +132,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const refund=await registration(scene,light)
   const craft=await joinery(scene,light)
   const turkiye=turkiyeFront(scene,light)
+  const pergola=stonePergola(scene,light,terrainMap.ground,stoneData)
+  const gardenToilet=gardenRestroom(scene,light,terrainMap.ground)
+  const toiletSites=siteFittings(scene,light,terrainMap.ground)
   const entries=await sills(scene,light,craft.letters,ring,low,mobile)
   const pair=await monuments(scene,light,craft.letters)
   const korean=await seasons(scene,light,craft.letters,low,mobile)
@@ -174,7 +182,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
             if(g.key==='31')spanish.split(meshes)
             if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
             if(g.key==='0')eastNtt.split(meshes)
-            for(const m of meshes)classifyShell(m,true)
+            for(const m of meshes){classifyShell(m,true);siteShell(m)}
             tm.split(g.key,meshes)
             usa.split(g.key,meshes)
             if(g.key==='46')sumitomoHall.split(meshes)
@@ -219,6 +227,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     lifts.update(camera.position,travelClock)
     elevators.update(camera.position,travelClock)
     drinks.update(camera.position)
+    pergola.update(camera.position)
+    gardenToilet.update(camera.position)
+    toiletSites.update(camera.position)
     helvetia.update(camera.position)
     reborn.update(camera.position,seconds)
     shore.update(groups)
@@ -252,7 +263,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     dust.visible=!!(light.uniforms.dream.value&&light.uniforms.night.value)
     stair.update(camera,groups.some(g=>g.key==='47'&&g.hi))
     eastNtt.update(camera,seconds,groups.some(g=>g.key==='0'&&g.hi))
-    pavilion.update(camera,seconds,groups.some(g=>g.key==='60'&&g.hi))
+    // ショーをシークしても、散策中の鏡膜と音は同じ連続時刻を使う。
+    pavilion.update(camera,travelClock,groups.some(g=>g.key==='60'&&g.hi))
     infinity.update(camera,seconds)
     draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
     post.composite()
@@ -272,5 +284,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   endModels()
   adaptVolumes(scene)
   progress(100)
-  return {elevators,infinity,reborn,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {elevators,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

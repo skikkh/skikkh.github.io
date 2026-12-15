@@ -1,3 +1,5 @@
+import {restroomTree} from './restroom-trees.js'
+import {pergolaTree} from './stone-pergola.js'
 import {wallTree} from './greenwall.js'
 import {outerPost} from './outer-posts.js'
 import {gardenTree,gardenPaving} from './infinite.js'
@@ -525,7 +527,7 @@ export function canopy(scene,light,park,trees,mobile){
    const dry=(row.length>15?.22+.26*Math.max(0,Math.min(1,(row[15]-47)/117)):.41)+.33*rand()
    const values=[x,park.ground(x,z),z,h,a,b,d,radius,...radii,warm,dry,0,rand()*tau]
    const g=Math.floor(6*rand())
-   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!vendingTreeConflict(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!wallTree(x,z))data.push({x,z,g,values})
+   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!wallTree(x,z))data.push({x,z,g,values})
  }
  let X=Infinity,Z=Infinity,Y=Infinity
  const all=groups.flat()

@@ -11,8 +11,8 @@
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=21880b5d77">
-  <link rel="modulepreload" href="./visit.min.js?v=342f542df9">
+  <link rel="stylesheet" href="./style.css?v=748110cf43">
+  <link rel="modulepreload" href="./visit.min.js?v=19c3351348">
   <link rel="preload" as="image" href="./cover.jpg">
 </head>
 <body data-mode="air" class="loading">
@@ -172,6 +172,9 @@
     <aside id="audio" class="glass" hidden>
       <div id="audioHead"><button id="moveAudio" title="ドラッグで移動、押すと位置を切り替え" aria-label="プレーヤーの位置を変える"><i data-icon="grip"></i></button><strong id="sourceName"></strong><button id="shrinkAudio" aria-label="小窓で再生" title="小窓で再生" aria-pressed="false"><i data-icon="mini"></i><span>小窓</span></button><button id="closeAudio" title="映像と音声を閉じる" aria-label="映像と音声を閉じる"><i data-icon="x"></i></button></div>
       <div id="embed"></div>
+      <button type="button" id="resizeVideo" aria-label="映像を広げる" aria-pressed="false" title="タップで拡大・復元、ドラッグで大きさを調整">
+        <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8h8M4.5 19.5 19 5M14 5h5v5"/></svg>
+      </button>
       <div class="video-foot"><span id="syncState">接続中…</span><button id="switchTune" type="button" hidden><i data-icon="play"></i><span></span></button><a id="ytLink" target="_blank" rel="noopener">YouTube で開く ↗</a></div>
     </aside>
   </main>
@@ -218,7 +221,7 @@
       <button id="music" aria-pressed="false"><i data-icon="music"></i>万博の音楽</button>
     </div>
     <h3>null² の音と光</h3>
-    <p>正面のホルンは奥の円形LEDが光り、側面では四角い鏡の膜が動きます。画面を一度操作して近づくと、低い響きや膜をたたく音が聞こえます。音量は距離と向きによって変わります。</p>
+    <p>正面のホルンは奥の円形LEDが光り、側面では四角い鏡の膜が動きます。近づくと、屋外の実写から測った低音をもとに合成した響きが聞こえます。距離や向きで音量が変わります。</p>
     <div id="mirrorViews">
       <button data-mirror="court">正面からの全景</button><button data-mirror="facade">斜めからの全景</button>
       <button data-mirror="membrane">昼の待機列</button><button data-mirror="corner">側面を見上げる</button>
@@ -252,7 +255,7 @@
     <h3>出典と利用条件</h3>
     <p>国土交通省都市局「<a href="https://www.geospatial.jp/ckan/dataset/plateau-27999-osaka-shi-2025" target="_blank" rel="noopener">2025年大阪・関西万博 3D都市モデル（Project PLATEAU）</a>」を加工して制作しました。<strong>非営利利用に限ります。</strong> 詳細は<a href="https://gic-plateau.s3.ap-northeast-1.amazonaws.com/2025/expo-doc/3d-license/license.pdf" target="_blank" rel="noopener">利用規約（PDF）</a>をご確認ください。</p>
     <p>ライブカメラは博覧会協会の<a href="https://www.expo2025.or.jp/wp/wp-content/uploads/JKA2025.pdf#page=1" target="_blank" rel="noopener">万博ライブ情報カメラの写真6点</a>と<a href="https://livecam.asia/expo/" target="_blank" rel="noopener">ライブカメラDBの配信一覧</a>を参照。位置、高さ、画角は推定値です。放送局の中継は撮影エリアごとにまとめています。</p>
-    <p>null² の音響と動きは<a href="https://note.com/ochyai/n/n7ec2ae741214" target="_blank" rel="noopener">落合陽一氏の解説</a>、<a href="https://www.itmedia.co.jp/pcuser/articles/2508/29/news066.html" target="_blank" rel="noopener">ホルンのLEDと動作機構</a>、<a href="https://www.youtube.com/watch?v=gajCgxXHo-s" target="_blank" rel="noopener">現地映像</a>を参照しました。<a href="https://www.asratec.co.jp/portfolio_page/null2/" target="_blank" rel="noopener">外装の制御</a>と<a href="https://mag.tecture.jp/feature/20250704-null2/" target="_blank" rel="noopener">設計者の解説</a>も参照しました。<a href="https://noizarchitects.com/projects/1142/" target="_blank" rel="noopener">NOIZ の竣工写真</a>と<a href="https://architecturephoto.net/233781/" target="_blank" rel="noopener">平面図・断面図</a>で入口と膜の位置を照合しています。<a href="https://www.youtube.com/watch?v=o0AdYtlI_wg" target="_blank" rel="noopener">四点の駆動映像</a>と<a href="https://www.youtube.com/watch?v=MN6htdb0g7Q" target="_blank" rel="noopener">施工記録</a>で膜の動きを確認しました。夜の正面4か所は映像から明るさと色の変化を読み取りました。光の模様、膜の変形量、打音は近似です。昼夜の断片を繰り返す構成で、実際の上演時刻は未確認です。音響は<a href="https://www.youtube.com/watch?v=P85DZth7wVc" target="_blank" rel="noopener">正面</a>・<a href="https://www.youtube.com/watch?v=QhSwrdp6LLk" target="_blank" rel="noopener">側面</a>・<a href="https://www.youtube.com/watch?v=Cr0f-ltICj0" target="_blank" rel="noopener">夜間</a>の低音を8帯域に分け、変化を測ってブラウザで合成しています。</p>
+    <p>null² の音響と動きは<a href="https://note.com/ochyai/n/n7ec2ae741214" target="_blank" rel="noopener">落合陽一氏の解説</a>、<a href="https://www.itmedia.co.jp/pcuser/articles/2508/29/news066.html" target="_blank" rel="noopener">ホルンのLEDと動作機構</a>、<a href="https://www.youtube.com/watch?v=gajCgxXHo-s" target="_blank" rel="noopener">現地映像</a>を参照しました。<a href="https://www.asratec.co.jp/portfolio_page/null2/" target="_blank" rel="noopener">外装の制御</a>と<a href="https://mag.tecture.jp/feature/20250704-null2/" target="_blank" rel="noopener">設計者の解説</a>も参照しました。<a href="https://noizarchitects.com/projects/1142/" target="_blank" rel="noopener">NOIZ の竣工写真</a>と<a href="https://architecturephoto.net/233781/" target="_blank" rel="noopener">平面図・断面図</a>で入口と膜の位置を照合しています。<a href="https://www.youtube.com/watch?v=o0AdYtlI_wg" target="_blank" rel="noopener">四点の駆動映像</a>と<a href="https://www.youtube.com/watch?v=MN6htdb0g7Q" target="_blank" rel="noopener">施工記録</a>で膜の動きを確認しました。夜の正面4か所は映像から明るさと色の変化を読み取りました。光の模様と膜の変形量は近似です。個々の変形と打音が同期するかは確認できていません。昼夜の断片を繰り返す構成で、実際の上演時刻は未確認です。音響は<a href="https://www.youtube.com/watch?v=P85DZth7wVc" target="_blank" rel="noopener">正面</a>・<a href="https://www.youtube.com/watch?v=QhSwrdp6LLk" target="_blank" rel="noopener">側面</a>・<a href="https://www.youtube.com/watch?v=Cr0f-ltICj0" target="_blank" rel="noopener">夜間</a>の低音を8帯域に分け、変化を測ってブラウザで合成しています。</p>
     <p>フランス館の階段と吊り文字は<a href="https://presse.franceosaka2025.fr/sites/presse/files/2025-02/press_release_launch-france_pavilion_2025.pdf#page=13" target="_blank" rel="noopener">フランス館の発表資料</a>、<a href="https://www.youtube.com/watch?v=wOtdRfv-lWU" target="_blank" rel="noopener">昼の入口</a>と<a href="https://www.youtube.com/watch?v=SlWprsVzMdQ&amp;t=11s" target="_blank" rel="noopener">現地の夜間映像</a>で照合しました。鏡面の曲率・光色と切り替えのタイミングは近似です。</p>
     <p>韓国館は<a href="https://koreapavilion2025.kr/en/pavilion/architecture/" target="_blank" rel="noopener">公式の建築紹介</a>にある幅27m、高さ10mの正面を発光面にしました。<a href="https://www.youtube.com/watch?v=Ktrwv5NWhww" target="_blank" rel="noopener">現地記録</a>を参考に、区画別の光量、色と場面の移り変わりを推定しています。映像は宮殿や海などを描いた独自のプログラムです。</p>
     <p>スペイン館は<a href="https://www.ksmteng.com/works/2025/spain-pavilion-expo-osaka-2025" target="_blank" rel="noopener">構造設計者の資料</a>と<a href="https://www.hetgallery.com/expo2025-spain-pavilion.html" target="_blank" rel="noopener">現地写真</a>を参照。3D都市モデルの段の高さを歩行に反映し、陶板の色分け、照明や太陽の見え方を推定しました。中央を上って太陽の広場まで進めます。</p>
@@ -333,7 +336,7 @@
     if(lite)document.querySelector('#loadText').textContent='軽量3Dを読み込んでいます'
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=342f542df9"
+    const entry="./visit.min.js?v=19c3351348"
     for(let attempt=0;attempt<3;attempt++){
       try{
         await import(attempt?entry+'&retry='+attempt:entry)

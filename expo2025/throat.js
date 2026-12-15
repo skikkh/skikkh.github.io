@@ -24,7 +24,7 @@ vec3 led(vec2 p,float area){
   float a=irisPhase(id);
   float r=length(p);
   vec3 tint=irisColor(id);
-  float t=time*.57+id*1.895;
+  float t=time*.57;
   vec2 q=p*1.49;
   // 滑らかな二次元の非定常流で細い帯を引き伸ばす。
   for(int i=0;i<5;i++){
@@ -39,7 +39,7 @@ vec3 led(vec2 p,float area){
   float line=1.-smoothstep(.0,.18+area,abs(u+.62));
   float ridge=1.-smoothstep(.0,.108+area,abs(u-.615));
   float satin=pow(sat(.53+.47*cos(stripe*1.62+.41*q.y)),2.);
-  vec3 edge=mix(tint.zyx,tint.yzx,.39)*.49+.22*tint;
+  vec3 edge=tint*.71;
   vec3 c=vec3(.004,.008,.016)+tint*((.095+1.61*satin)*pow(sat(.49+u*.54),1.83));
   c+=edge*line*(.41+1.98*satin);
   c+=mix(tint,vec3(1.),.71)*ridge*(.17+1.09*satin);
@@ -51,8 +51,9 @@ vec3 led(vec2 p,float area){
   vec3 base=vec3(.009,.011,.013)*(1.-night*.81);
   vec3 shape=base+((a*(1.62+night*2.45))*grad*c+tint*ring*a);
   if(letter>.001){
-    float word=textureLod(logotype,vec2(.5)+p*vec2(.704,2.814),clamp(log2(area*579.),0.,6.)).r;
-    shape=mix(shape,vec3(1.17,1.18,1.23),letter*word);
+    vec2 uv=vec2(.5)+p*vec2(.67,.72);
+    float word=textureLod(logotype,uv,clamp(log2(area*430.),0.,7.)).r;
+    shape=mix(shape,mix(base,vec3(1.17,1.18,1.23),word),letter);
   }
   float pixel=1.-smoothstep(.001,.007,area);
   vec2 cell=fract((p+1.)*radius*191.)-.5;
@@ -90,13 +91,17 @@ function section(id,parameters,radius){
 }
 export function lettering(){
   const c=document.createElement('canvas')
-  c.width=1024;c.height=256
+  c.width=512;c.height=512
   const ctx=c.getContext('2d')
   ctx.fillStyle='black'
-  ctx.fillRect(0,0,1024,256)
-  ctx.font='184px "Times New Roman",serif';ctx.fillStyle='white'
-  ctx.textAlign='center';ctx.letterSpacing='16px'
-  ctx.fillText('null²',512,193)
+  ctx.fillRect(0,0,512,512)
+  // 竣工写真で読める主文字。デザイン書体と右肩の細字は未同定。
+  ctx.font='bold 220px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'
+  ctx.fillStyle='white'
+  ctx.textAlign='center';ctx.textBaseline='middle'
+  ctx.translate(256,256)
+  ctx.scale(1,1.6)
+  ctx.fillText('ヌル',0,0)
   return new T.CanvasTexture(c)
 }
 export function instrument(group,shared,common,geometry,id,direction,center,radius){

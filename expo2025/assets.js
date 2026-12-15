@@ -173,6 +173,7 @@ const hashes={
   "model/greenwall.dat": "122c349f20",
   "model/grove.json": "844e95bde7",
   "model/guide.json": "528f5b7ece",
+  "model/hanging.dat": "b1d44786c1",
   "model/haze-jets.dat": "5903b43972",
   "model/herb.webp": "873f048a15",
   "model/hinoki_planks.webp": "22d3f80d89",

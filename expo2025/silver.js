@@ -1,16 +1,19 @@
 // 点群と立体の輪郭から作った三角形を束ね、鏡に映り込む次の壁を視線ごとに探す。
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
+import {deformation} from './null2-sheet.js'
+import {prepareReflections} from './null2-reflections.js'
 export async function field(){
   const raw=await unpack('silver')
   if(raw.byteLength%4096)throw Error('鏡の反射面を読み取れません')
-  const t=new T.DataTexture(new Float32Array(raw),256,raw.byteLength/4096,T.RGBAFormat,T.FloatType)
+  const smooth=prepareReflections(raw)
+  const t=new T.DataTexture(smooth,256,smooth.byteLength/4096,T.RGBAFormat,T.FloatType)
   t.magFilter=t.minFilter=T.NearestFilter
   t.unpackAlignment=1
   t.needsUpdate=true
   return t
 }
-export const optics=`
+export const optics=deformation+`
 uniform highp samplerCube localScene;
 uniform highp sampler2D silverField;
 uniform vec4 secondaryLED[6];
@@ -30,6 +33,8 @@ vec4 item(int i){return texelFetch(silverField,ivec2(i&255,i>>8),0);}
 vec4 closest(vec3 p,vec3 d,out float slot,float skip){
   float hit=64.;
   vec3 facing=vec3(0.);
+  int row=-1;
+  vec2 barycentric=vec2(0.);
   vec3 safe=mix(vec3(-1.),vec3(1.),step(vec3(.0),d))/max(abs(d),vec3(.000001));
   int at=0;
   int stop=int(item(1).w);
@@ -66,9 +71,16 @@ vec4 closest(vec3 p,vec3 d,out float slot,float skip){
           (abs(point.x-.981)<.012&&abs(point.z+13.03)<.985)))continue;
         hit=z;
         facing=cross(u,v);
+        row=at-3;
+        barycentric=vec2(x,y);
         slot=pt.w;
       }
     }
+  }
+  if(row>=0&&(slot==1.||slot==3.||slot==5.||slot==6.)){
+    int i=row+textureSize(silverField,0).y*128;
+    vec3 pn=item(i).xyz*(1.-barycentric.x-barycentric.y)+item(i+1).xyz*barycentric.x+item(i+2).xyz*barycentric.y;
+    if(dot(pn,pn)>.01)facing=pn;
   }
   return vec4(facing,hit);
 }
@@ -118,6 +130,11 @@ vec3 cityRay(vec3 place,vec3 ray,float rough){
         return color.rgb*color.a*through*(.72+night*1.29)+radiance;
       }
       vec3 n=normalize(intersection.xyz);
+      if(slot<-.5){
+        // 隣の鏡に映った膜の法線も同じ時刻で変える。交点は加速構造の静止面による近似。
+        float panel=-slot-1.;
+        n=sheetNormal(vec2(panel<1.5?pos.z:pos.x,pos.y),panel);
+      }
       if(slot>.5){
         vec4 color=secondaryLED[int(slot)-1];
         radiance+=through*color.rgb*color.a*(.043+.116*night);

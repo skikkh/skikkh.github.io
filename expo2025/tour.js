@@ -146,6 +146,10 @@ export function controls(world,canvas,ui){
     if(world.usa.level(x,z)!==undefined)return !world.usa.blocked(x,z)
     if(world.parkMist.level(x,z)!==undefined)return !world.parkMist.blocked(x,z)
     if(world.entries.rampLevel(x,z)!==undefined)return !world.entries.blocked(x,z)
+    if(world.pergola.block(x,z))return false
+    if(world.gardenToilet.block(x,z))return false
+    const siteAccess=world.toiletSites.access(x,z)
+    if(siteAccess!==undefined)return siteAccess
     if(world.spanish.walkable(x,z))return true
     if(world.spanish.boundary(x,z))return false
     const counter=counterAccess(x,z)
