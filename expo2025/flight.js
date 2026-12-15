@@ -1,3 +1,4 @@
+import {applyCrests} from './jet-crest.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
 import {nozzles} from './basin-layout.js'
@@ -12,6 +13,7 @@ export async function flight(day){
   if(buf.byteLength!==16+size*levels||v.getUint32(0)!==0x4a455432||
       v.getUint32(4,true)!==nozzles.length||v.getUint32(8,true)!==expected||
       v.getUint32(12,true)!==10)throw Error('噴口ごとの初速記録')
+  if(!day)await applyCrests(new Uint8Array(buf,16),true)
   const texture=new T.DataTexture(new Uint8Array(buf,16),size,levels,T.RedFormat)
   texture.minFilter=texture.magFilter=T.NearestFilter
   texture.unpackAlignment=1

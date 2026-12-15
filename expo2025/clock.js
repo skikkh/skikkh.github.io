@@ -5,6 +5,7 @@ const hours=h=>Math.max(5.5,Math.min(21,Math.round(h*4)/4))
 export function skyClock(world,nav,message){
   const sun=$('#daylight'),dream=$('#dream'),popup=$('#weather'),bar=$('#hour'),run=$('#sundown')
   let ticket=0,hour=12,wet=false,magic=false,flowing=false,count=0
+  const limit=Number(bar.max),secondsPerHour=38
   const preset=[]
   function paint(){
     const clock=clockText(hour)
@@ -19,8 +20,10 @@ export function skyClock(world,nav,message){
     for(let b of preset)b.setAttribute('aria-pressed',String(!magic&&Math.abs(hour-b.dataset.hour)<.126))
     $('#dry').setAttribute('aria-pressed',String(!wet))
     $('#rain').setAttribute('aria-pressed',String(wet))
+    run.disabled=!flowing&&hour>=limit&&!magic
+    run.title=run.disabled?'21時に到達しました。早い時刻を選ぶと再開できます。':'選んだ時刻から21時まで'
     run.setAttribute('aria-pressed',String(flowing))
-    run.replaceChildren(icon(flowing?'pause':'play'),document.createTextNode(flowing?'時刻を止める':'夕暮れを眺める'))
+    run.replaceChildren(icon(flowing?'pause':'play'),document.createTextNode(flowing?'時間を止める':'時間を進める'))
   }
   function close(){
     popup.hidden=true
@@ -31,9 +34,9 @@ export function skyClock(world,nav,message){
     flowing=false
     try{
       const toggle=magic!==m
-      await world.light.setTime(h,r,m)
+      await world.light.setTime(h,r,m,play)
       if(token!==ticket)return
-      hour=h;wet=r;magic=m;flowing=play;count=0
+      hour=h;wet=r;magic=m;flowing=play&&hour<limit&&!magic;count=0
       if(toggle&&!document.body.dataset.act&&nav.spot.index===0&&nav.focus.mode==='air'&&!nav.moved){
         nav.place(m?{...nav.spot,p:[233,134,640],t:[10,111,-20],fov:51}:savedHome)
       }
@@ -52,10 +55,10 @@ export function skyClock(world,nav,message){
     if(!flowing||document.body.dataset.act)return
     count+=dt
     if(count<.045)return
-    hour=Math.min(19.25,hour+Math.min(.18,count)/38)
+    hour=Math.min(limit,hour+count/secondsPerHour)
     count=0
     world.light.sunlightAt(hour,wet)
-    if(hour>=19.25)flowing=false
+    if(hour>=limit)flowing=false
     if($('#hourValue').textContent!==clockText(hour)||!flowing)paint()
   }
   async function init(params){
@@ -90,11 +93,16 @@ export function skyClock(world,nav,message){
   }
   $('#weatherClose').onclick=close
   bar.oninput=()=>change(+bar.value)
-  $('#dry').onclick=()=>change(hour,false,magic)
-  $('#rain').onclick=()=>change(hour,true,magic)
-  run.onclick=()=>flowing?change(hour,wet):change(16.76,wet,false,true)
+  $('#dry').onclick=()=>change(hour,false,magic,flowing)
+  $('#rain').onclick=()=>change(hour,true,magic,flowing)
+  run.onclick=()=>{
+    if(flowing){
+      flowing=false
+      paint()
+    }else change(hour,wet,false,true)
+  }
   document.addEventListener('pointerdown',e=>{if(!popup.hidden&&!popup.contains(e.target)&&!sun.contains(e.target))close()})
   document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!popup.hidden){close();sun.focus()}})
   paint()
-  return {change,close,step,init,get hour(){return hour},get wet(){return wet},get magic(){return magic}}
+  return {change,close,step,init,get flowing(){return flowing},get hour(){return hour},get wet(){return wet},get magic(){return magic}}
 }

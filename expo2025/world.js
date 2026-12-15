@@ -1,3 +1,5 @@
+import {install as nordicScreen} from './nordic-screen.js'
+import {install as brazilBay} from './brazil-bay.js'
 import {volumeLimit,adaptVolumes} from './volume-layers.js'
 import {beginModels,endModels,readModel} from './resources.js'
 import {roofLinks} from './roof-links.js'
@@ -56,7 +58,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const [terrainMap,db,street,guide]=await Promise.all([terrain(),readModel('model/places.json'),readModel('model/street.json'),readModel('model/guide.json')])
   for(const [key,boxes] of Object.entries(db))boxes.forEach((b,i)=>b.street=street[key+'-'+i])
   progress(28)
-  const light=await sunlight(renderer,scene,terrainMap,mobile,lightweight&&!film)
+  // 携帯では通常画質のまま、固定照明の転送後にCPU側の複製を破棄。
+  const light=await sunlight(renderer,scene,terrainMap,mobile,mobile)
   const buildingMat=(g,t)=>light.material(0,t,undefined,false,true)
   const finishes=[
     [.51,.49,.455],[.68,.66,.64],[.67,.66,.65],[.63,.66,.67],
@@ -176,6 +179,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
             if(g.key==='4'){korean.split(meshes);craft.split(meshes);craft.active=true}
             if(g.key==='32')india.split(meshes)
             if(g.key==='5')turkiye.split(meshes)
+            if(g.key==='52')brazilBay(meshes,light)
+            if(g.key==='59')nordicScreen(meshes,light)
           }catch(e){freeMeshes(meshes);throw e}
           g.hi=meshes
           g.lo.forEach(m=>m.visible=false)

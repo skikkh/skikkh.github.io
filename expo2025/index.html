@@ -11,8 +11,8 @@
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=3fedc9d999">
-  <link rel="modulepreload" href="./visit.min.js?v=a3a3b02469">
+  <link rel="stylesheet" href="./style.css?v=a2b9af2837">
+  <link rel="modulepreload" href="./visit.min.js?v=74cd42c973">
   <link rel="preload" as="image" href="./cover.jpg">
 </head>
 <body data-mode="air" class="loading">
@@ -69,7 +69,7 @@
       </div>
       <div class="lightActions">
         <button id="dream" aria-pressed="false" aria-label="幻想の夜景"><i data-icon="dream"></i><span>幻想の夜景</span></button>
-        <button id="sundown" aria-pressed="false"><i data-icon="play"></i>夕暮れを眺める</button>
+        <button id="sundown" aria-pressed="false"><i data-icon="play"></i>時間を進める</button>
       </div>
     </section>
     <section id="welcome" aria-label="会場を読み込み中">
@@ -240,7 +240,7 @@
       <dt>ショー</dt><dd>歩行中は今いる位置、会場全景からは正面席で始まります。観覧中も歩けます。「現在地」で演出の方角を向き、マップで別の場所に移れます。建物に隠れるときは「正面」へ。定点カメラでは方角が固定されます。場面名から好きな瞬間へ移動できます。</dd>
       <dt>映像と同期</dt><dd>記録映像の音と再生時刻に合わせて3Dが動きます。スマホでは最小の小窓で開きます。点のついたボタンをドラッグして移動、四隅のボタンで拡大できます。× で映像と音声を閉じても3Dは続きます。</dd>
       <dt>カメラ</dt><dd>会期中の定点写真をもとにした3D再現です。方向・画角は固定しています。画面の矢印、数字キー、または [ と ] で地点を切り替えます。照明、天候や人の動きは演出です。実際の混雑状況や当時の録画は表示しません。</dd>
-      <dt>空と時間</dt><dd>右上の時刻ボタンで早朝から夜まで15分ごとに選べます。晴れ・雨上がりと霧の濃さを時刻とは別に設定できます。「夕暮れを眺める」では約95秒かけて夕方から夜へと移ります。時刻や天気は演出用の設定です。「幻想の夜景」は、天の川やオーロラと光の粒が会場を包む創作の夜景です。もう一度押すと元の空に戻ります。画面右の霧のボタンで霞の濃さを変えられます。</dd>
+      <dt>空と時間</dt><dd>右上の時刻ボタンで早朝から夜まで15分ごとに選べます。晴れ・雨上がりと霧の濃さを時刻とは別に設定できます。「時間を進める」を押すと、選んだ時刻から約38秒で1時間進み、21時に止まります。夕焼けは17:45を選ぶとすぐに見られます。時刻や天気は演出用の設定です。「幻想の夜景」は、天の川やオーロラと光の粒が会場を包む創作の夜景です。もう一度押すと元の空に戻ります。</dd>
       <dt>景色だけを見る</dt><dd>ショー中は斜線入りの目のボタン、散策中は「その他の操作」から選べます。外部映像を終了し、すべての操作表示を消します。画面をタップするか H キーで元に戻ります。</dd>
       <dt>音楽</dt><dd>歩くと場所ごとに、このサイトのための曲が自然に入れ替わります。自動再生が制限されている場合は最初の操作から流れます。M キーか右上のスピーカーで消音できます。「…」の「音量と万博の音楽」から音量を変えたり、会場のサウンドスケープ、時報、公式テーマソングを聴いたりできます。外部プレーヤーは選択時にのみ読み込みます。動画の再生には通信が必要です。</dd>
     </dl>
@@ -327,7 +327,7 @@
     if(lite)document.querySelector('#loadText').textContent='軽量3Dを読み込んでいます'
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=a3a3b02469"
+    const entry="./visit.min.js?v=74cd42c973"
     for(let attempt=0;attempt<3;attempt++){
       try{
         await import(attempt?entry+'&retry='+attempt:entry)

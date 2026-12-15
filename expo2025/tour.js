@@ -693,5 +693,11 @@ export function controls(world,canvas,ui){
   }
   function exit(){restore();saved=null}
   place(spots[0]);tick(.03)
-  return {place,walk,sky,show,face,exit,stop,zoom,tick,land,near,home:()=>place(point),get focus(){return view},get spot(){return point},get moved(){return moved}}
+  function resume(location,origin){
+    place(location)
+    if(origin.mode===location.mode)point=origin
+    moved=true
+    ui.engaged()
+  }
+  return {place,resume,walk,sky,show,face,exit,stop,zoom,tick,land,near,home:()=>place(point),get focus(){return view},get spot(){return point},get moved(){return moved}}
 }

@@ -7,6 +7,7 @@ import {eastPlayTree} from './east-stage.js'
 import {inochiTree} from './inochi.js'
 import {vendingTreeConflict} from './vending.js'
 import * as T from './lib/three.module.min.js'
+import {shoot} from './twig.js'
 import {air,shade} from './light.js'
 
 const vertex=`
@@ -32,6 +33,14 @@ vec3 center(vec3 p,mat2 turned){
  vec2 spine=radial*crown+stem.xy*smoothstep(.05,.68,p.y);
  return vec3(spine.x,p.y*stand.w,spine.y);
 }
+#ifdef INDIVIDUAL
+// 葉柄は細枝と同じ端点を風で移動してから補間する。
+float sway(vec3 axis,float h){
+ vec3 at=stand.xyz+axis;
+ float breeze=.42*sin(1.18*time+at.z*.221+at.x*.168)+.38*cos(.87*time+at.z*.136);
+ return (breeze*(.079+.024*foliageSeed.y)+.013*sin(time*2.7+at.x*1.81+at.z*1.024))*h*h;
+}
+#endif
 void main(){
  float h=position.y;
  float kind=seedData.x;
@@ -42,9 +51,12 @@ void main(){
  {
    axis=center(position,turned);
    #ifdef INDIVIDUAL
+   axis.xz+=vec2(1.,.355)*sway(axis,h);
    if(kind>.5&&kind<1.5){
      // 極端に偏った樹冠でも葉柄が浮かないよう、両端を変換した後で補間する。
-     axis=mix(axis,center(ending.xyz,turned),ending.w);
+     vec3 tip=center(ending.xyz,turned);
+     tip.xz+=vec2(1.,.355)*sway(tip,ending.y);
+     axis=mix(axis,tip,ending.w);
      h=mix(h,ending.y,ending.w);
    }
    #endif
@@ -66,16 +78,20 @@ void main(){
  }
  #endif
  vec3 at=stand.xyz+axis;
+ #ifndef INDIVIDUAL
  float breeze=.42*sin(1.18*time+at.z*.221+at.x*.168)+.38*cos(.87*time+at.z*.136);
  float ripple=sin(time*2.7+at.x*1.81+at.z*1.024);
  at.xz+=vec2(1.,.355)*(breeze*(.079+.024*foliageSeed.y)+ripple*.013)*h*h;
  if(kind>.5)at.y+=seedData.z*(kind<1.5?.009:.017)*ripple;
+ #else
+ if(kind>.5)at.y+=seedData.z*.009*sin(time*2.7+at.x*1.81+at.z*1.024);
+ #endif
  P=at;
  N=vec3(0.,facing.y,0.);
  N.xz=turned*facing.xz;
  float tint=seedData.y;
  #ifdef INDIVIDUAL
- if(kind>.5&&kind<1.5)tint+=.24*(fract(ending.w*15.)-.5);
+ if(kind>.5&&kind<1.5)tint+=.24*(fract(ending.w*51.)-.5);
  #endif
  leaf=vec4(kind,foliageSeed.x,foliageSeed.y,tint);
  detail=vec4(seedData.zw,h,axis.y);
@@ -179,7 +195,7 @@ void main(){
      float mid=1.-smoothstep(.012,.036+aa,rib);
      float vein=abs(fract(along*7.2-rib*(.81+.19*along))-.5);
      float line=1.-smoothstep(.012,.054+aa,vein);
-     base*=.839+.2*along+.052*rib;
+     base*=(.859+.164*along+.066*rib)*(.08+.92*leaf.x);
      base+=vec3(.089,.097,.042)*(mid+.48*line)*(1.-smoothstep(1.3,5.,range));
      #else
      base*=.634+.625*cluster.x;
@@ -189,6 +205,12 @@ void main(){
    }
    ambient=(.58+.42*sky)*(.68+.4*h)*(.7+.38*age);
    diffusion=.162+.71*abs(sunlit)+pow(back,4.)*.59;
+   #ifdef INDIVIDUAL
+   // 映像/緑.py の透過成分 .32 を葉面の反対側からの受光に使う。
+   float side=dot(n,v)<0.?-sunlit:sunlit;
+   float through=max(0.,-side);
+   diffusion=.125+1.21*(.68*max(0.,side)+.32*through)+pow(back,4.)*(.26+.57*through);
+   #endif
    float reflected=sat(dot(reflect(-v,n),sun));
    glint=pow(reflected,mix(23.,46.,rain))*(.056+.165*rain);
  }else{
@@ -294,14 +316,14 @@ function branchField(){
  return tex
 }
 
-function treeShape(level,seed,grass=false){
+function treeShape(level,seed,grass=false,mobile=false){
  const rand=random(seed)
  const coords=[],limbs=[],normals=[],vdata=[],indices=[],ends=[]
  function put(p,d,n,k,m,u,v=0,end,t){
    const extent=k<2.5?Math.max(1,Math.hypot(p.x,p.z)):1
    coords.push(p.x/extent,k<2.5?Math.min(1,p.y):p.y,p.z/extent)
    limbs.push(d.x,d.y,d.z)
-   if(k===1){
+   if(k>.5&&k<1.5){
      const bound=Math.max(1,Math.hypot(end.x,end.z))
      ends.push(end.x/bound,end.y,end.z/bound,t)
    }else if(!grass&&level===0)ends.push(0,0,0,0)
@@ -333,27 +355,7 @@ function treeShape(level,seed,grass=false){
      }
    }
  }
- // 一枚の葉を基部・左右の肩・主脈・しなる先端で表す。
- function leaf(p,end,t,a,r,tilt,g){
-   const along=radial(a,Math.cos(tilt),Math.sin(tilt))
-   const side=radial(a+Math.PI/2)
-   const axis=side.clone().cross(along).normalize()
-   side.applyAxisAngle(along,(rand()-.5)*1.47)
-   const n=side.clone().cross(along).normalize()
-   const w=r*(.213+.119*rand()),bend=.086+.119*rand()
-   const k=put(p,V(),n,1,g,0,0,end,t)
-   for(const sign of [-1,1]){
-     const normal=n.clone().addScaledVector(side,sign*.33).normalize()
-     for(const u of [.29,.659]){
-       const edge=along.clone().multiplyScalar(r*u).addScaledVector(side,sign*w*(u<.5?.87:.81))
-       edge.addScaledVector(n,r*(.022-bend*u*u))
-       put(p,edge,normal,1,g,u,sign,end,t)
-     }
-   }
-   put(p,along.clone().multiplyScalar(r).addScaledVector(axis,-r*bend),n.clone().addScaledVector(along,.28).normalize(),1,g,1,0,end,t)
-   put(p,along.clone().multiplyScalar(r*.49).addScaledVector(n,r*.071),n,1,g,.49,0,end,t)
-   indices.push(k,k+1,k+6,k+1,k+2,k+6,k+2,k+5,k+6,k,k+6,k+3,k+3,k+6,k+4,k+4,k+6,k+5)
- }
+ const choice=random(seed+731)
  // 枝先を軸としてねじれた四面を張る。位置・法線は視線から独立。
  function spray(p,a,len,lift,width,tone,twist){
    const forward=radial(a,len,lift)
@@ -432,18 +434,15 @@ function treeShape(level,seed,grass=false){
        wood([base,elbow,knee,tip],[thick,.61*thick,.353*thick,.018],detail?6:3,tone)
        for(const {angle,start,split,tone:g,twist} of forks){
          if(detail){
-           wood([start,split],[.036,.011],4,tone)
+           wood([start,split],[.036,.011],4,g)
            for(let j=0;j<3;j++){
              const at=j===0?start:split
              const d=angle+(j===0?-.63:j===1?.75:-.24)+.58*(rand()-.5)
              const end=at.clone().add(radial(d,.142+.173*rand(),.016+.043*rand()))
              end.y=Math.min(.988,end.y)
-             wood([at,end],[.014,.004],3,tone)
-             const lift=rand()*.72
-             for(let k=0;k<10;k++){
-               const azimuth=d+(k%2?1:-1)*(.64+.665*rand())
-               leaf(at,end,(k+.76)/10,azimuth,.094+.078*rand(),lift-.91*rand(),g)
-             }
+             shoot(at,end,choice,put,indices,wood,g,mobile)
+             // 既存の枝分かれと各LODの骨格を変えない。
+             for(let k=0;k<61;k++)rand()
            }
          }else{
            spray(start,angle,.464,.089,.213,g,twist)
@@ -515,7 +514,7 @@ export function canopy(scene,light,park,trees,mobile){
  const foliage={branching:{value:branchField()},limits:{value:bands.flat()},viewer:{value:V()}}
  const capacity=[185,1152,trees.length,trees.length]
  const groups=capacity.map((count,lvl)=>Array.from({length:3},(_,i)=>
-   groupFor(scene,light,park,treeShape(lvl,77115+830911*i),count,foliage)))
+   groupFor(scene,light,park,treeShape(lvl,77115+830911*i,false,mobile),count,foliage)))
 
  const data=[]
  for(const row of trees){

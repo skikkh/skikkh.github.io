@@ -10,8 +10,10 @@ export function dayCurve(h){
   const dusk=morning?1-ease(5.7,9.2):ease(13,17.55)
   const after=morning?(1-ease(5.5,6.7))*.77:ease(17.26,19.20)
   const night=h>=19.25
-  const altitude=h<12?mix(.021,.868,Math.sin((h-5.5)/6.5*1.57)):Math.max(-.19,.868*Math.cos((h-12)*.25134))
-  const az=morning?.226+.087*(h-6.):2.622+Math.min(6.7,h-12)*.0435
+  // 早朝と午後を既存の正午の太陽方向で連続に接続。10時の影の反転を防ぐ。
+  const midday=Math.atan2(1.18,Math.hypot(.88,.49)),south=Math.atan2(.49,-.88)
+  const altitude=h<12?mix(.021,midday,Math.sin((h-5.5)/6.5*Math.PI*.5)):Math.max(-.19,midday*Math.cos((h-12)*.25134))
+  const az=mix(.226+.087*(h-6.),south+Math.min(6.7,h-12)*.0435,ease(8.5,12,h))
   return {dusk,after,night,dir:[Math.cos(az)*Math.cos(altitude),Math.sin(altitude),Math.sin(az)*Math.cos(altitude)]}
 }
 

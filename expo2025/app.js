@@ -5,6 +5,7 @@ import {skyClock} from './clock.js'
 import {stations,cameras} from './cameras.js'
 import {icons,icon} from './icons.js'
 import {endModels} from './resources.js'
+import {returnView} from './return-view.js'
 import {createWorld} from './world.js'
 import {controls,spots} from './tour.js'
 import {atlas} from './map.js'
@@ -15,6 +16,7 @@ import {player} from './player.js?audio=15'
 
 const $=q=>document.querySelector(q)
 const body=document.body,canvas=$('#scene'),music=player()
+const resume=returnView()
 const params=new URLSearchParams(location.search)
 const lightweight=params.get('lite')==='1'
 const touched=matchMedia('(pointer:coarse)').matches
@@ -55,6 +57,7 @@ function spot(s){
 }
 function fail(reason){
   if(failed)return
+  resume.interrupted(nav,clock,!!show?.active||!!gallery?.active)
   endModels()
   field?.halt()
   delete body.dataset.act
@@ -68,7 +71,7 @@ function go(s){
   if(!nav||failed||!s)return
   if(show?.active){nav.place(s);return}
   if(s.index===12)world.parkMist.start(mainClock+1.35)
-  if(s.dusk&&clock&&!clock.magic)clock.change(17.5)
+  if(s.dusk&&clock&&!clock.magic&&!clock.flowing)clock.change(17.75)
   nav.place(s)
 }
 // 観察用の視点を選んだ時だけ、その箇所の変化の直前から見られるようにする。
@@ -198,7 +201,7 @@ function events(){
 let pending=params.has('show')&&Object.hasOwn(acts,params.get('show'))?params.get('show'):null
 const small=innerWidth<800||navigator.maxTouchPoints>1
 function resize(){
-  if(!world||stop)return
+  if(!world||stop||!innerWidth||!innerHeight)return
   const cap=lightweight?520000:small?1160000:2640000
   const fixed=body.dataset.mode==='camera'
   const width=fixed?Math.min(innerWidth,innerHeight*16/9):innerWidth
@@ -228,6 +231,7 @@ function drawFrame(t){
   clock.step(seconds)
   if(!show.active&&!gallery.active)cams.update(seconds)
   field.update(mainClock)
+  resume.save(nav,clock,show.active||gallery.active)
   world.render(elapsed,mainClock)
   chart.update(mainClock)
   room.update()
@@ -255,7 +259,13 @@ async function start(){
       if(v===100)$('#loadText').textContent='最初の景色を描いています'
     },false,lightweight)
     if(stop)return
-    resize();addEventListener('resize',resize)
+    resize()
+    // 縦横切替やアドレスバーのアニメーション途中のサイズで描画先を作り直さない。
+    let resizeTimer
+    addEventListener('resize',()=>{
+      clearTimeout(resizeTimer)
+      resizeTimer=setTimeout(resize,120)
+    })
     const ui={spot,engaged,knob:$('#stick b'),message}
     field.attach(world)
     nav=controls(world,canvas,ui)
@@ -271,6 +281,7 @@ async function start(){
     if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
     if((params.has('hour')||params.has('sun'))&&(params.has('spot')||params.has('venue')))await clock.init(params)
     if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
+    if(!pending&&!params.has('inside')&&!params.has('cam')&&await resume.restore(nav,clock,chart,spots))message('中断前の視点に戻りました')
     if(pending)await show.start(pending,params.has('at')?Number(params.get('at')):undefined,params.get('view'))
     else if(nav.focus.mode==='walk'){
       await world.detail(nav.focus.base,41,1).catch(e=>console.warn('入口の読み込み',e))

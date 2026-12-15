@@ -25,26 +25,46 @@ export async function voxel(name,w,h,d){
   t.needsUpdate=true
   return t
 }
+// 近景の外壁は原寸で最大3072×6144。取得は並行し、携帯では展開と縮小だけを直列化する。
+let decodeQueue=Promise.resolve()
+async function decode(blob,name){
+  const url=URL.createObjectURL(blob)
+  try{
+    const t=await new T.TextureLoader().loadAsync(url)
+    const limit=device==='mobile'?(/^(2-|3-)/.test(name)?1024:2048):device==='desktop'?3072:8192
+    const ratio=limit/Math.max(t.image.width,t.image.height)
+    if(ratio<1){
+      const c=document.createElement('canvas')
+      c.width=Math.round(t.image.width*ratio);c.height=Math.round(t.image.height*ratio)
+      const ctx=c.getContext('2d',{alpha:false})
+      if(!ctx)throw Error('画像の展開用メモリが不足しています')
+      ctx.imageSmoothingQuality='high'
+      ctx.drawImage(t.image,0,0,c.width,c.height)
+      if(device==='mobile'){
+        t.image.removeAttribute('src')
+        // GPUへの初回転送後、この固定WebP専用の縮小キャンバスを解放。
+        // 再読み込み時はURLから再生成。地図・動画・可変データには使用しない。
+        t.onUpdate=()=>{
+          t.onUpdate=null
+          c.width=c.height=1
+        }
+      }
+      t.image=c
+    }
+    return t
+  }finally{URL.revokeObjectURL(url)}
+}
 async function loadTexture(name){
   const blob=await readModel(path+name+'.webp','blob')
-  const url=URL.createObjectURL(blob)
-  try{return await new T.TextureLoader().loadAsync(url)}
-  finally{URL.revokeObjectURL(url)}
+  if(device!=='mobile')return decode(blob,name)
+  const run=decodeQueue.then(()=>decode(blob,name))
+  decodeQueue=run.then(()=>{},()=>{})
+  return run
 }
 const cache=new Map()
 export function texture(name,repeat=false){
   if(!cache.has(name)){
     const request=loadTexture(name).then(t=>{
-      const limit=device==='mobile'?(/^(2-|3-)/.test(name)?1024:2048):device==='desktop'?3072:8192
-      const ratio=limit/Math.max(t.image.width,t.image.height)
-      if(ratio<1){
-        const c=document.createElement('canvas')
-        c.width=Math.round(t.image.width*ratio);c.height=Math.round(t.image.height*ratio)
-        const ctx=c.getContext('2d',{alpha:false})
-        ctx.imageSmoothingQuality='high'
-        ctx.drawImage(t.image,0,0,c.width,c.height)
-        t.image=c
-      }
       t.flipY=false
       t.anisotropy=repeat?8:4
       if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping

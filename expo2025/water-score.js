@@ -1,5 +1,7 @@
+import {applyCrests} from './jet-crest.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
+import {redTide} from './red-tide.js'
 import {nozzles} from './basin-layout.js'
 
 // 前後の収録の時計は変換時に合わせる。実行時の再生、逆方向のシーク、静止で同じ灯体を使う。
@@ -10,7 +12,8 @@ function raster(w,h){
   return tex
 }
 export async function waterScore(){
-  const [buf,pulses,wash,sections,spots]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('jet-light'),unpack('fan-points')])
+  const [buf,pulses,wash,sections,spots,redData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('jet-light'),unpack('fan-points'),unpack('red-tide')])
+  const wave=redTide(redData,nozzles.length)
   const projection=new Uint8Array(wash)
   const [first,rate,count,channels]=new Uint32Array(pulses,0,4)
   const low=new Uint8Array(pulses,16)
@@ -26,6 +29,7 @@ export async function waterScore(){
   if(points.length!==581*stride)throw Error('光の扇の点灯位置')
   let hadPoints=false
   const data=new Uint8Array(buf,16+4*(n+1),n*stride)
+  const measuredAt=await applyCrests(data,false,bands)
   const lights=new Uint8Array(buf,data.byteOffset+data.length,n*165)
   const start=lights.byteOffset+lights.length
   if(start+offsets[n]!==buf.byteLength)throw Error('投射の時間データ')
@@ -85,6 +89,7 @@ export async function waterScore(){
           }
         }
       }
+      wave(t,out)
       // 各噴口を5つの高さで計測。幅と光量差は信頼度で重み付けしてから時間・空間補間する。
       const dst=profile.image.data
       for(let p=0,j=rows*i;p<rows*4;p+=4,j++){
@@ -93,6 +98,9 @@ export async function waterScore(){
         dst[p]=((v&63)*a+(z&63)*b)*(17/63)+.5
         dst[p+1]=(((v>>>6)&63)*a+((z>>>6)&63)*b)*(17/63)+.5
         dst[p+2]=(a+b)*17+.5
+        // 再測定した断面だけを透過率の補正に使う。
+        const channel=j-rows*i
+        dst[p+3]=t>=665&&t<765?(a*measuredAt(i,channel)+b*measuredAt(i+1,channel))*17+.5:0
       }
       profile.needsUpdate=true
       illuminated.needsUpdate=true

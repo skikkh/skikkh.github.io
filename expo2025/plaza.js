@@ -87,11 +87,13 @@ export function plaza(scene,light,mobile){
       float f=min(1.5,age*4.905/max(.1,speed));
       float spread=.027+age*(.105+.335*f);
       vec3 band=vec3(0.);
-      float visibleWidth=0.;
+      float visibleWidth=0.,crest=0.;
       #ifndef IMPACT
       if(mode>1.5&&mode<2.5){
         float v=clamp((y/max(.1,h)-.1)/.79,0.,1.);
-        band=texture2D(sections,vec2(field.x,.1+.8*v)).rgb;
+        vec4 sampleBand=texture2D(sections,vec2(field.x,.1+.8*v));
+        crest=sampleBand.a;
+        band=sampleBand.rgb;
         band.rg/=max(.001,band.b);
         visibleWidth=band.r*.63;
         spread=mix(spread,visibleWidth*(.61+.73*f),band.b*.71);
@@ -123,11 +125,16 @@ export function plaza(scene,light,mobile){
       #endif
       #ifdef STREAM
         if(mode>1.5){
-          alpha*=(.915-.255*smoothstep(.16,.53,f))*(1.-smoothstep(.45,.76,f));
+          // 上段にも計測断面があるときは、上昇流の芯を頂点まで残す。
+          float stream=1.-smoothstep(.45,.76,f);
+          alpha*=(.915-.255*smoothstep(.16,.53,f))*mix(stream,1.-smoothstep(.5,1.,f),crest);
         }else alpha*=(.89-.76*smoothstep(.0,.53,f))*(1.-smoothstep(.28,.74,f));
       #else
-        gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*(mode<1.5?.119+.226*spread:(.074+.155*spread)*(1.+.17*finish))/gl_Position.w,1.32,51.);
-        alpha*=(.73-.57*f)*(mode>1.5?clamp(3.93/sqrt(max(.5,v0)),1.,1.84):1.075);
+        float radius=mode<1.5?.119+.226*spread:(.074+.155*spread)*(1.+.17*finish);
+        // 円形の粒子は半径の半分で半値になる。上方の実測幅に合わせて投影する。
+        radius=mix(radius,max(radius,visibleWidth),crest*smoothstep(0.,.5,f));
+        gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*radius/gl_Position.w,1.32,51.);
+        alpha*=mix(.73-.57*f,.73*(1.-smoothstep(.5,1.,f)),crest)*(mode>1.5?clamp(3.93/sqrt(max(.5,v0)),1.,1.84):1.075);
         if(alpha<.001)gl_Position=vec4(-3.,-3.,-3.,1.);
       #endif
     }`

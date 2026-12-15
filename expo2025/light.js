@@ -712,30 +712,34 @@ export async function sunlight(renderer,scene,terrain,mobile,lightweight=false){
     }).catch(e=>{cloudPromise=null;throw e})
     return cloudPromise
   }
-  let clock=0,hour=12,wet=false,currentShow=null,previous=-100
+  let clock=0,hour=12,wet=false,currentShow=null,previous=-100,evening=null
   function sunlightAt(h,water){
     hour=h;wet=water
     const actual=currentShow==='day'?12:hour
     const curve=dayCurve(actual)
+    if(evening)uniforms.sky.value=curve.dusk>.56?evening:sky
     const isDark=curve.night||uniforms.dream.value>.5
     uniforms.tourNight.value=Number(isDark)
     uniforms.night.value=currentShow?Number(currentShow!=='day'):uniforms.tourNight.value
     uniforms.after.value=uniforms.night.value?0:curve.after
     uniforms.dusk.value=curve.dusk
     uniforms.rain.value=Number(water)
+    sun.set(...curve.dir).normalize()
     if(Math.abs(actual-previous)>.063){
-      if(actual===12)sun.set(-.88,1.18,.49).normalize()
-      else sun.set(...curve.dir).normalize()
       dirty=true;previous=actual
     }
   }
-  async function setTime(h=12,water=false,magic=false){
+  async function setTime(h=12,water=false,magic=false,advance=false){
     const token=++clock
     const curve=dayCurve(h)
-    const [sky]=await Promise.all([texture(curve.dusk>.56?'sky2':'sky1'),(water||curve.dusk>.008)&&!magic?loadCloud():null,magic?loadStars():null])
+    // 時間を進める場合は早朝から昼、夕焼けへと移る前に空と雲を用意しておく。
+    const [late]=await Promise.all([advance||curve.dusk>.56?texture('sky2'):null,
+      (advance||water||curve.dusk>.008)&&!magic?loadCloud():null,magic?loadStars():null])
     if(token!==clock)return
-    if(sky.wrapS!==T.RepeatWrapping){sky.wrapS=T.RepeatWrapping;sky.needsUpdate=true}
-    uniforms.sky.value=sky
+    if(late){
+      evening=late
+      if(late.wrapS!==T.RepeatWrapping){late.wrapS=T.RepeatWrapping;late.needsUpdate=true}
+    }
     uniforms.dream.value=Number(magic)
     sunlightAt(h,water)
   }
