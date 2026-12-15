@@ -319,7 +319,9 @@ export function inochi(scene,light,mobile){
   return {
     level,blocked,
     get strength(){return strength},
+    get performing(){return phase.x>=0&&phase.x<210},
     start(seconds){origin=seconds;clock(seconds)},
+    quiet(seconds){origin=seconds-210;clock(seconds)},
     update(p,seconds){
       clock(seconds)
       const close=Math.hypot(p.x-X,p.y,p.z-Z)<(mobile?38:62)

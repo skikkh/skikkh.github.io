@@ -102,10 +102,11 @@ function events(){
     const dest=[east,spots[2],spots[1],spots[16],spots[3],spots[9],spots[12],spots[1],spots[12],spots[2]][index]
     if(!dest)return
     if(show.active)$('#back').click()
-    go(dest)
+    if(index===8){world.parkMist.quiet(mainClock);nav.place(dest)}
+    else go(dest)
     message('')
     if(index===7||index===9)message('会場全域の時報を'+(index===7?'リングの下':'リングの上')+'で聴きます')
-  })
+  },()=>({hour:clock?.hour??12,deck:world?.terrainMap.height,show:world?.parkMist.performing}))
   for(const button of document.querySelectorAll('[data-statue]')){
     button.onclick=()=>{
       const point=chart?.all.find(s=>s.code===button.dataset.statue)

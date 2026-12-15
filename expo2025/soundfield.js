@@ -148,6 +148,14 @@ export function soundfield(player){
     amb.setAttribute('aria-pressed',String(!muted&&!waiting&&audible))
     amb.querySelector('svg')?.replaceWith(icon(muted||!audible||waiting?'mute':'sound'))
     amb.querySelector('b').textContent=muted||!audible?'オフ':waiting?'音を再開':'オン'
+    if(player.record){
+      const on=player.record.playing
+      muter.replaceChildren(icon(on?'sound':'mute'))
+      muter.title=on?'会場録音を一時停止':'会場録音を再生'
+      muter.setAttribute('aria-label',muter.title)
+      muter.setAttribute('aria-pressed',String(on))
+      return
+    }
     const on=!muted&&ctx?.state==='running'&&audible
     const msg=on?'散策中の音を消す':waiting?'散策中の音を再開':'散策中の音をオンにする'
     muter.replaceChildren(icon(on?'sound':'mute'))
@@ -200,10 +208,12 @@ export function soundfield(player){
       change(false)
     }else change(!muted&&ctx?.state==='running')
   }
-  muter.onclick=amb.onclick=toggle
+  document.addEventListener('recordingchange',label)
+  muter.onclick=()=>player.record?player.record.toggle():toggle()
+  amb.onclick=toggle
   document.addEventListener('keydown',e=>{
     if(e.code==='KeyM'&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&!e.target.closest('input,textarea,select')&&
-       !document.querySelector('dialog[open]')){toggle();e.preventDefault()}
+       !document.querySelector('dialog[open]')){muter.onclick();e.preventDefault()}
   })
   function hush(){
     scenery?.mute()
@@ -247,7 +257,7 @@ export function soundfield(player){
       nextStop=0
       const uniform=world.light.uniforms
       if(+slider.value>0){
-        if(!scenery)scenery=shoreMusic(ctx,musicBus)
+        if(!scenery)scenery=shoreMusic(ctx,musicBus,world.terrainMap.height)
         scenery.update(world.camera.position,pos.level,uniform.night.value,uniform.rain.value,world.parkMist?.strength||0)
       }else if(scenery){scenery.end();scenery=null}
       if(pos.level>.001&&+fx.value>0){

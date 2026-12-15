@@ -8,58 +8,112 @@ export const albums=[
  ['街','各広場','Plazas','Midori Hirano',2003667872,'midori-hirano','#b35b79'],
  ['森','静けさの森周辺','Forest of Tranquility','Masayoshi Fujita',2003647840,'masayoshi-fujita','#30795d'],
  ['水','ウォータープラザ','Water Plaza','HIROSHI WATANABE aka KAITO',2003688708,'78b875c9-c4ba-445a-8e4c-345c3b1e8ecc','#147d94'],
- ['命','いのちパーク','Inochi Park','INOCHI',2003656132,'inochi','#965aa0'],
+ ['命','いのちパークの霧','Inochi Park mist show','INOCHI',2003656132,'inochi','#965aa0'],
  ['環','江戸時報','Edo time signals','EDO JIHO',2004169128,'edo-jiho','#496494'],
- ['命','いのちパークの霧','Inochi Park','evala',2076790600,'evala_inochi_stereo-mst','#904b85',true],
+ ['命','いのちパーク','Inochi Park','evala',2076790600,'evala_inochi_stereo-mst','#904b85',true],
  ['環','時報型音響作品','TimeTone','evala + 土井樹',2076809540,'evaladoi-itsuki_timetone_stereo-mst','#4a677b',true]
 ]
 const el=id=>document.getElementById(id)
-// プレーヤーは利用者が再生を選んだときだけ開く。見どころの切替では配信を中断しない。
-export function areaAt(point,current=-1){
+// 公式プレイヤーの getSounds で確認した時間帯別の公開曲（変換/収録名.mjs）。
+// 一覧の後半の曲名は遅延読み込みされるため、時刻指定は曲のIDを直接使う。
+export const recordingIds=[
+  [2076165132,2076165128,2076165124,2076165116,2076165120,2076165136,2076165140],
+  [2076176892,2076176876,2076176884,2076176880,2076176896,2076176900,2076176888],
+  [2076175636,2076175628,2076175612,2076175640,2076175616,2076175632,2076175624],
+  [2076192828,2076192848,2076192844,2076192824,2076192836,2076192840,2076192832],
+  [2076170228,2076170248,2076170252,2076170232,2076170244,2076170236,2076170240,2076170224],
+  [2076211464,2076211476,2076211460,2076211448,2076211452,2076211456,2076211468,2076211472]
+]
+// 変換/収録名.mjs で公開プレイリストの順序を確認。森と水の午前は1時間刻み。
+// 開場前の時刻に対応する録音はないため、9時の曲と明示する。
+export function trackAt(index,hour){
+ const from=index===4||index===5?[9,10,11,13,15,17,19,21]:[9,11,13,15,17,19,21]
+ if(index>=6)return {slot:0,label:''}
+ const slot=Math.max(0,from.findLastIndex(t=>hour>=t))
+ return {slot,label:from[slot]+'時〜'+(from[slot+1]??22)+'時'}
+}
+export function areaAt(point,current=-1,deck){
  if(!point)return 1
- const weights=spatialMix(point.x,point.y,point.z)
+ const weights=spatialMix(point.x,point.y,point.z,deck)
  const next=weights.indexOf(Math.max(...weights))
  return current>=0&&weights[current]+.135>=weights[next]?current:next
 }
-export function listeningRoom(player,position,travel){
- const playHere=el('playHere'),switchTune=el('switchTune')
- const status=el('syncState'),panel=el('audio')
- let active=-1,current=-1,last=-1
- const play=index=>{
+export function listeningRoom(player,position,travel,settings){
+ const playHere=el('playHere'),switchTune=el('switchTune'),follow=el('followTune')
+ const status=el('syncState'),panel=el('audio'),slider=el('recordLevel')
+ let active=-1,current=-1,last=-Infinity,startedAt='',candidate='',since=0,requested=-1
+ try{
+   follow.checked=localStorage.getItem('expo.follow')!=='0'
+   const volume=localStorage.getItem('expo.recordLevel')
+   if(volume!=null&&Number.isFinite(+volume))slider.value=volume
+ }catch{}
+ slider.nextElementSibling.value=slider.value+'%'
+ slider.oninput=()=>{
+   slider.nextElementSibling.value=slider.value+'%'
+   try{localStorage.setItem('expo.recordLevel',slider.value)}catch{}
+   player.record?.setLevel()
+ }
+ const play=(index,automatic=false)=>{
    const [,title,en,,id,path,hue,track]=albums[index]
-   dialog.close()
+   const {hour}=settings(),{slot,label}=trackAt(index,hour)
+   const english=document.documentElement.lang==='en'
+   const key=recordingIds[index]?.[slot]
+   if(!automatic)dialog.close()
    const href='https://soundcloud.com/expoworlds/'+(track?'':'sets/')+path
+   active=index
+   startedAt=index+':'+slot
+   candidate=''
    player.share({
-     title:document.documentElement.lang==='en'?en:title,
+     title:english?en:title,
      src:'https://w.soundcloud.com/player/?'+new URLSearchParams({
-       url:'https://api.soundcloud.com/'+(track?'tracks':'playlists')+'/'+id,
+       url:'https://api.soundcloud.com/'+(key||track?'tracks':'playlists')+'/'+(key||id),
        color:hue,auto_play:'true',visual:'false',show_user:'true',
        show_comments:'false',show_artwork:'false',hide_related:'true'
      }).toString(),
-     link:href
-   })
-   active=index
+     link:href,single:!!key||!!track
+   },automatic)
+   status.textContent=label?'EXPO WORLDs · '+label:'EXPO WORLDs'
    update(true)
  }
  function update(force=false){
    const listen=!panel.hidden&&panel.classList.contains('library')
-   if(!force&&(!listen||performance.now()-last<280))return
-   last=performance.now()
-   const next=areaAt(position(),current)
-   if(!force&&next===current)return
-   current=next
-   const [mark,jp,en,,, ,hue]=albums[next]
+   const now=performance.now()
+   if(!force&&(!listen||now-last<265))return
+   last=now
+   const {deck,hour,show}=settings()
+   current=areaAt(position(),current,deck)
+   requested=current===6&&!show?8:current
+   const [mark,jp,en,,,,hue]=albums[requested]
    const english=document.documentElement.lang==='en'
-   const title=english?en:jp
-   el('areaTitle').textContent=title
-   el('areaMark').textContent=mark
-   playHere.style.setProperty('--accent',hue)
-   playHere.dataset.area=next
-   switchTune.hidden=!(listen&&active!==current&&!(active===8&&current===6)&&active!==7&&active!==9)
-   switchTune.querySelector('span').textContent=english?'Play '+en:jp+'を聴く'
+   const {slot,label}=trackAt(requested,hour)
+   const id=requested+':'+slot
+   const mayChange=listen&&active!==7&&active!==9&&startedAt!==id
+   if(force||candidate!==id){
+     el('areaTitle').textContent=english?en:jp
+     playHere.querySelector('small').textContent=(english?'Play recording here':'現在地の録音を聴く')+(label?'　'+label:'')
+     el('areaMark').textContent=mark
+     playHere.style.setProperty('--accent',hue)
+     playHere.dataset.area=current
+     switchTune.querySelector('span').textContent=english?'Play '+en:(active===requested?label:jp)+'を聴く'
+     candidate=id;since=now
+   }
+   // 一時停止、時報、プレーヤーを閉じた後には自動で再生しない。
+   // 一覧から指定した通常音と演出曲は同じ場所にいる間は明示的な選択を尊重する。
+   const samePark=(active===6||active===8)&&current===6
+   const locked=samePark&&manualPark
+   if(!samePark&&!force)manualPark=false
+   const auto=mayChange&&!locked&&follow.checked&&player.record?.playing&&!document.hidden&&!dialog.open
+   switchTune.hidden=!mayChange||locked||auto
    status.hidden=!switchTune.hidden
+   if(auto&&now-since>=1300)play(requested,true)
  }
- playHere.onclick=switchTune.onclick=()=>{update(true);play(current)}
+ let manualPark=false
+ follow.onchange=()=>{
+   try{localStorage.setItem('expo.follow',follow.checked?'1':'0')}catch{}
+   manualPark=false
+   update(true)
+ }
+ playHere.onclick=switchTune.onclick=()=>{manualPark=false;update(true);play(requested)}
 
  const shelf=el('collections'),dialog=el('soundtrack')
  const opener=el('tunes')
@@ -81,6 +135,7 @@ export function listeningRoom(player,position,travel){
    pick.title=target+'へ移動して聴く'
    pick.append(letter,desc,icon('right'))
    pick.onclick=()=>{
+     manualPark=index===6||index===8
      travel(index)
      play(index)
      try{

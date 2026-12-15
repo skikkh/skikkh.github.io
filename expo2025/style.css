@@ -514,7 +514,7 @@ body[data-act] #distance{bottom:-16px}
 #moveAudio svg{width:16px;stroke-width:3.5}
 #shrinkAudio{display:flex;gap:4px;align-items:center;justify-content:center;font-size:11px;white-space:nowrap;border-radius:18px;padding:0 9px;height:27px;background:#ffffff1f;flex:none}
 #shrinkAudio svg{width:14px;height:14px}
-#audio.apple #shrinkAudio{display:none}
+#audio.apple #shrinkAudio,#audio.library.single #shrinkAudio{display:none}
 /* YouTube 最小表示。小窓の上下には UI を置かない。 */
 #audio.small{
  width:246px;max-width:none;height:200px;padding:0 0 0 46px;right:var(--edge);
@@ -838,6 +838,8 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
  background:linear-gradient(104deg,#0a3039,color-mix(in srgb,var(--accent) 55%,#082c37));
  border-radius:15px;color:white;text-align:left;overflow:hidden;position:relative;isolation:isolate
 }
+.saveTune.follow{margin:14px 2px 6px;font-weight:600;line-height:1.5}
+.saveTune.follow input{flex:none}
 #playHere:focus-visible{outline:3px solid #ed634d;outline-offset:3px}
 #playHere svg{border-radius:50%;width:42px;height:42px;padding:12px 11px 12px 13px;color:#0b3e44;background:#fff;flex:none}
 #playHere:hover svg{background:#b9f9e9}
@@ -851,6 +853,7 @@ body.uncluttered #viewer > :not(#scene,#reveal){display:none!important}
 #switchTune span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #audio.library .video-foot a{flex:none}
 #audio.library #embed,#audio.library iframe{height:116px}
+#audio.library.single #embed,#audio.library.single iframe{height:116px}
 #audio.library.expanded #embed,#audio.library.expanded iframe{height:clamp(146px,51dvh,381px)}
 @media(max-width:480px){#playHere{min-height:65px;padding:10px 14px;margin-top:10px}#playHere strong{font-size:16px}#playGuide{font-size:11px}}
 /* ショー名を省略せず、端末の幅で番組表を畳む */
@@ -870,11 +873,11 @@ header :is(#help,#fullscreen) span,#navigator .actions :is(b,span){display:none}
 #eventsOpen{height:42px;padding:0 15px;font-size:13px}
 body:not(.handheld) #eventsMenu{top:50%;transform:translate(-50%,-50%);padding:4px 6px}
 body:not(.handheld) #eventsMenu button{height:45px;font-size:13px;gap:9px;padding:0 14px}
-@media(max-width:1470px) and (min-width:1341px){
- body:not(.handheld) #eventsMenu{left:47%}
+@media(max-width:1600px) and (min-width:1391px){
+ body:not(.handheld) #eventsMenu{left:47.5%}
  body:not(.handheld) #eventsMenu button{font-size:12px;padding:0 11px}
 }
-@media(max-width:1340px){
+@media(max-width:1390px){
  body:not(.handheld) #eventsOpen{display:inline-flex}
  body:not(.handheld) #eventsMenu{display:none}
  body:not(.handheld) #eventsMenu.expand{display:grid;grid-template-columns:1fr 1fr;gap:8px;left:auto;right:0;top:53px;transform:none;border-radius:20px;background:#061c2dec;max-width:100%;padding:10px}

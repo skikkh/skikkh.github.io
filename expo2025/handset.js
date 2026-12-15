@@ -40,7 +40,7 @@ export function handset(){
     }
   }
   match.addEventListener('change',adapt)
-  matchMedia('(max-width:1340px)').addEventListener('change',()=>display(''))
+  matchMedia('(max-width:1390px)').addEventListener('change',()=>display(''))
   new MutationObserver(adapt).observe(body,{attributes:true,attributeFilter:['data-act']})
   adapt()
   for(const name of ['events','more']){

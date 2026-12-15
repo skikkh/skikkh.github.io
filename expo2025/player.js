@@ -1,5 +1,6 @@
 import {icon} from './icons.js'
 // 配信元の映像とプレーヤーをそのまま表示し、再生時刻だけを3Dに渡す
+import {recording} from './recordings.js'
 let loadingApi
 function youtube(){
   if(window.YT?.Player)return Promise.resolve(window.YT)
@@ -16,6 +17,7 @@ function youtube(){
 export function player(){
   const $=q=>document.querySelector(q)
   const panel=$('#audio'),container=$('#embed'),link=$('#ytLink'),status=$('#syncState')
+  let record=null
   let yt=null,token=0,seen=false,drive=false,failed=false,started=false,onChange,video=''
   const shrink=$('#shrinkAudio'),head=$('#audioHead'),grip=$('#moveAudio')
   let grab=null,custom=false,dragged=false,dock=0
@@ -88,16 +90,19 @@ export function player(){
   })
   function close(){
     token++
+    const last=record
+    record=null;last?.release()
     panel.hidden=true
     grab=null;reset();compact(false)
     $('#switchTune').hidden=true;status.hidden=false
     delete status.dataset.error
     drive=false;seen=false;failed=false;started=false
-    panel.classList.remove('apple','library','expanded');link.textContent='YouTube で開く ↗'
+    panel.classList.remove('apple','library','expanded','single');link.textContent='YouTube で開く ↗'
     const active=yt
     yt=null;onChange=null
     try{active?.destroy()}catch{}
     container.replaceChildren()
+    if(last)document.dispatchEvent(new Event('recordingchange'))
     status.textContent=''
     $('#sync').setAttribute('aria-pressed','false')
     $('#music').setAttribute('aria-pressed','false')
@@ -113,8 +118,9 @@ export function player(){
     const mark=t>1?'&t='+Math.floor(t)+'s':''
     link.href='https://www.youtube.com/watch?v='+video+mark
   }
-  function share({title,src,link:href}){
-    close()
+  function share({title,src,link:href,single},following=false){
+    if(following&&record){record.release();container.replaceChildren()}
+    else close()
     panel.hidden=false
     panel.classList.add('library')
     $('#music').setAttribute('aria-pressed','true')
@@ -122,15 +128,21 @@ export function player(){
     status.textContent='EXPO WORLDs'
     link.href=href
     link.textContent='SoundCloud で開く ↗'
-    shrink.title='曲目を表示'
-    shrink.setAttribute('aria-label',shrink.title)
-    shrink.querySelector('span').textContent='曲目'
-    shrink.querySelector('svg').replaceWith(icon('full'))
+    panel.classList.toggle('single',single)
+    if(single)panel.classList.remove('expanded')
+    if(!following||!panel.classList.contains('expanded')){
+      shrink.title='曲目を表示'
+      shrink.setAttribute('aria-label',shrink.title)
+      shrink.querySelector('span').textContent='曲目'
+      shrink.querySelector('svg').replaceWith(icon('full'))
+    }
     const iframe=document.createElement('iframe')
     iframe.title=title+' — EXPO WORLDs · SoundCloud'
     iframe.allow='autoplay; encrypted-media'
     iframe.src=src
     container.append(iframe)
+    record=recording(iframe)
+    document.dispatchEvent(new Event('recordingchange'))
   }
   function song(){
     close()
@@ -206,7 +218,7 @@ export function player(){
     }
   },true)
   return {open,close,watchAt,song,share,
-    get visible(){return !panel.hidden},get driving(){return drive},
+    get record(){return record},get visible(){return !panel.hidden},get driving(){return drive},
     time(){
       if(!drive||!seen||!started||!yt?.getCurrentTime)return null
       const t=yt.getCurrentTime()

@@ -6,25 +6,42 @@ function ease(x,a,b){
   return f*f*(3-2*f)
 }
 export const areaNames=['祭','空','地','街','森','水','命']
-export function spatialMix(x,y,z){
-  const r=Math.hypot(x,z),roof=ease(y,6.35,12.3)
-  const close=(d,r,w)=>1-ease(d,r,r+w)
-  const ring=close(Math.abs(r-322.45),13.7,18.3)
-  const gates=Math.max(
-    close(Math.hypot(x-552,z+147),56,111),
-    close(Math.hypot(x+581,z+295),62,115))
-  const shore=close(Math.abs(z-.292*x-197),14,47)*(1-ease(Math.abs(x+58),111,57+111))
-  const green=close(Math.hypot((x-10.61)*.88,z+103.85),47,29)
-  const park=close(Math.hypot(x+28.1,(z-67.36)*.783),30.6,37.8)
-  const climb=ease(y,19,68)
-  const sky=Math.max(climb,ring*roof)
-  const earth=ring*(1-roof)
-  const plaza=(1-Math.max(gates,ring,green,shore,park))*(1-.75*climb)
-  const layer=[gates,sky,earth,plaza,green,shore,park]
-  // 等パワーでクロスフェード。区画の継ぎ目で二重に大きくしない
-  for(let i=0;i<layer.length;i++)if(i!==1)layer[i]*=(1-climb)*(1-(i>2?ring*.89:0))
-  const den=1/Math.max(Math.hypot(...layer),.001)
-  return layer.map(q=>q*den)
+// EXPO WORLDsの分布は概念図。各エリア外周までの符号付き距離で歩行時につなぐ。
+import {boundaries} from './sound-map.js'
+function inside(points,x,z){
+  let positive=false,squared=Infinity
+  for(let i=0,j=points.length-2;i<points.length;j=i,i+=2){
+    const a=points[j],b=points[j+1],dx=points[i]-a,dz=points[i+1]-b
+    const t=sat(((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz))
+    squared=Math.min(squared,(x-a-t*dx)**2+(z-b-t*dz)**2)
+    if((b>z)!==(points[i+1]>z)&&x<a+dx*(z-b)/dz)positive=!positive
+  }
+  return Math.sqrt(squared)*(positive?1:-1)
+}
+export function spatialMix(x,y,z,deck){
+  const r=Math.hypot(x,z)
+  const weights=boundaries.map(paths=>paths.reduce((d,p)=>Math.max(d,inside(p,x,z)),-Infinity))
+  // 各広場の分布が中央を横切る。パークの楕円形の床では「命」を優先する。
+  const c=Math.cos(.3062),s=Math.sin(.3062),a=x+28.54,b=z-68.55
+  const park=Math.hypot((a*c+b*s)/14.35,(b*c-a*s)/30.2)
+  const core=1-ease(park,1.04,1.65)
+  const max=Math.max(...weights)
+  const ring=1-ease(Math.abs(r-322.465),14.585,25)
+  // スカイウォークの床は外周へ向かって高くなる。上空という理由だけで「空」にしない。
+  const floor=ring&&deck?.(x,z)
+  const upper=ease(y,(floor>10?floor:12.5)-3.2,(floor>10?floor:12.5)+.2)
+  for(let i=0;i<7;i++){
+    const level=ease(weights[i]-max,-28,0)
+    weights[i]=level*(1-core)+(i===6?core:0)
+  }
+  // 専用の「森」「命」「水」と広場が重なる区間を優先して聴かせる。
+  weights[3]*=1-.91*ease(Math.max(weights[4],weights[5],weights[6]),.47,1)
+  let gain=(1-ring)/Math.max(.0001,Math.hypot(...weights))
+  for(let i=0;i<7;i++)weights[i]*=gain
+  weights[1]=ring*upper
+  weights[2]=ring*(1-upper)
+  const den=1/Math.max(.001,Math.hypot(...weights))
+  return weights.map(q=>q*den)
 }
 function random(seed){
   return ()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
@@ -44,7 +61,7 @@ const voicings=[
 ]
 const stepSong=[4,2,0,7,9,14,11,7,2,4,7,4,2,-3,2,0]
 // 発音を時刻指定するので、フレームの間隔が乱れても打音のタイミングを保てる
-export function shoreMusic(c,output){
+export function shoreMusic(c,output,deck){
   const main=c.createGain(),lp=c.createBiquadFilter(),room=c.createConvolver()
   const residual=c.createGain(),image=c.createGain()
   main.gain.value=0
@@ -200,7 +217,7 @@ export function shoreMusic(c,output){
       if(next<t){next=t+.027;if(!alive)index=0}
       alive=true;prev=t
       const {x,y,z}=point
-      const weights=spatialMix(x,y,z)
+      const weights=spatialMix(x,y,z,deck)
       const attenuation=1-.986*ease(nearMirror,.03,.58)
       tune(main.gain,1.49*attenuation*(1-ease(y,28,148)*.37),t,.56)
       tune(lp.frequency,(6210-1580*night-910*wet)*(1-.46*nearMirror),t,.58)
@@ -210,7 +227,7 @@ export function shoreMusic(c,output){
         // 別の場所に直接移動したときも次の小節まで無音にしない
         if(weights[i]>.09&&!sounding[i]&&index%16){
           const a=voicings[Math.floor(index/16)%voicings.length]
-          chord(layer,t+.035,a.slice(0,3),.013,1.8+(16-index%16)*.24)
+          chord(layer,t+.035,a.slice(0,3),.013,1.8+(16-index%16)*.25)
         }
         sounding[i]=weights[i]>(sounding[i]?.013:.09)
       })
@@ -222,7 +239,7 @@ export function shoreMusic(c,output){
       })
       while(next<t+.86){
         for(let i=0;i<weights.length;i++)if(weights[i]>.056)score(i,next,index,night,wet)
-        next+=.241+.041*night;index++
+        next+=.25;index++
       }
     },
     mute(){if(alive)tune(main.gain,0,c.currentTime,.046);alive=false;next=-1},
