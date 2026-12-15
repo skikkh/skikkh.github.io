@@ -124,7 +124,8 @@ export async function waterScore(){
           const inv=1/(255*Math.max(.001,w+v))
           for(let c=0;c<4;c++)dst[p+c]=(w*projection[k+c]+v*projection[k+96+c])*inv
           for(let c=4;c<7;c++)dst[p+c]=((1-u)*projection[k+c]+u*projection[k+96+c])*(2/255)
-          dst[p+7]=0
+          const ca=projection[k+7],cb=projection[k+103]
+          dst[p+7]=((ca?2*ca-255:0)*w+(cb?2*cb-255:0)*v)*inv
         }
       }
     }

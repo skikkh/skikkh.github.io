@@ -89,7 +89,7 @@ export function shows(world,nav,player,ui){
     camera(-1)
     if(nav.spot.mode==='camera')ui.message('定点カメラの向きは固定です。')
   }
-  async function start(id,initialTime){
+  async function start(id,initialTime,initialView){
     const token=++requested
     if(active)return
     const data=acts[id]
@@ -107,9 +107,10 @@ export function shows(world,nav,player,ui){
     }
     document.body.dataset.act=id
     active=id;act=data;chapterIndex=-1;sec=-1;stamp=0;holdUntil=0
-    const params=new URLSearchParams(location.search)
-    const here=params.get('view')==='here'||nav.spot.index!==0||nav.moved
-    camera(here?-1:0)
+    // 共有リンクで指定された視点は初回の公演にだけ適用。散策中の次の公演は現在地を保つ。
+    const requestedView=['front','oblique','above'].indexOf(initialView)
+    const here=requestedView<0&&(initialView==='here'||nav.spot.index!==0||nav.moved)
+    camera(here?-1:Math.max(0,requestedView))
     pos=({drone:0,day:1.8,night:46,fire:0})[id]
     if(Number.isFinite(initialTime))pos=Math.min(act.duration-.1,Math.max(0,initialTime))
     $('#eventTitle').textContent=act.title

@@ -19,7 +19,11 @@ vec3 incident(vec2 uv){
   for(int j=0;j<4;j++){
     vec4 spot=tones[2*j];
     vec2 p=(uv-spot.xy)/max(vec2(.012),spot.zw);
-    E+=tones[2*j+1].rgb*exp(-.5*dot(p,p));
+    vec4 tone=tones[2*j+1];
+    // 実写上で測った色域の傾き。幕のローカル座標に固定し視点と一緒に回転させない。
+    float rho=tone.w;
+    p.y=(p.y-rho*p.x)*inversesqrt(max(.14,1.-rho*rho));
+    E+=tone.rgb*exp(-.5*dot(p,p));
   }
   return E;
 }
@@ -52,7 +56,11 @@ vec3 received(vec2 xy){
     vec3 beam=incident(uv);
     float strength=max(max(beam.r,beam.g),beam.b);
     // 前列の水柱と重なる下側も、同じ時刻に幕に戻った色があれば受ける。
-    field=max(field*(1.-.58*smoothstep(.015,.24,strength)),beam*mix(2.13,1.46,curtain));
+    float arc=smoothstep(445.6,446.4,time)*(1.-smoothstep(513.65,514.1,time));
+    vec3 spot=beam*mix(mix(2.13,1.46,curtain),mix(1.22,1.36,curtain),arc);
+    // 白飛びで水滴の暖色と青が溶け合わないよう、重なった色を同じ割合で減衰する。
+    spot/=1.+arc*max(0.,strength-.55)*.73;
+    field=max(field*(1.-(.58+.21*arc)*smoothstep(.015,.24,strength)),spot);
   }
   return field*feather;
 }
