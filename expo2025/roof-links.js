@@ -1,3 +1,4 @@
+import {deckDirections} from './roof-directions.js'
 import {guideBase,guideRib,guideMaterial} from './roof-guide.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
@@ -140,7 +141,7 @@ function material(light){
    gl_FragColor=vec4(haze(outColor,P),1.);
  }`,})
 }
-function build(b,mat,floor){
+function build(b,mat,floor,directions){
   // 726・785・741・754・774。円周方向の誘導帯を横切る板。6号機の橋とは色と割りを分ける。
   const landing=[[.565,.551,.586],[.524,.54,.565],[.549,.582,.62],[.695,.707,.749],[.589,.602,.625]][b.i]
   const guide=guideBase.toArray(),ridge=guideRib.toArray()
@@ -277,8 +278,9 @@ function build(b,mat,floor){
     }
   }
   const firstTile=ids.length
+  const u=[34.61,34.18,33.9,34.7,34.18][b.i]
   if(!b.i){
-    tiles(34.91,-.1,38.589,-.1,12)
+    tiles(u+.45,-.1,38.589,-.1,12)
     tiles(38.589,-.1,54.93,-.1,54)
     for(const u of [55.08,55.38])for(const v of [-.4,-.1])dots(u,v)
     // 6号機。正面の右側で曲がる。端の切り口は点状部に合わせる。
@@ -289,9 +291,8 @@ function build(b,mat,floor){
   }
   {
     // 東北東も741-0/2で両側に続く四本線。降り口外の経路は別。
-    const u=[34.61,34.18,33.9,34.7,34.18][b.i]
     if(!b.i){
-      for(const v of [-.4,-.1,.2])for(const a of [u-.15,u+.15])dots(a,v)
+      for(const v of [-.4,-.1,.2])for(const a of [u,u+.3])dots(a,v)
       tiles(u,-8.45,u,-.55,26);tiles(u,.35,u,8.45,27)
     }else if(b.i===2){
       // 東北東の板面の横断勾配へ誘導面と突起の底を合わせる。
@@ -312,19 +313,19 @@ function build(b,mat,floor){
     tiles.setIndex(tileIndices);tiles.boundingSphere=g.boundingSphere
     const strip=new T.Mesh(tiles,floor)
     strip.name='降り口'+b.i+'の誘導面'
-    m.add(strip)
+    m.add(strip,directions(b,surfaces[b.i][0],u,finish))
   }
   m.name='降り口'+b.i
   return m
 }
 export function roofLinks(scene,light){
   const mat=material(light)
-  const floor=guideMaterial(light)
+  const floor=guideMaterial(light),directions=deckDirections(light)
   mat.vertexShader='attribute float finishId; varying float surface;\n'+vert.replace('U=uv;','U=uv; surface=finishId;')
   const group=new T.Group()
   group.name='大屋根・降り口と横断路'
   for(const b of stops){
-    const mesh=build(b,mat,floor)
+    const mesh=build(b,mat,floor,directions)
     const lod=new T.LOD()
     const center=mesh.geometry.boundingSphere.center
     lod.position.copy(center);mesh.position.copy(center).negate()
