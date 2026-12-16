@@ -1,3 +1,4 @@
+import {avenueFittings} from './avenue-fittings.js'
 import {taxiAccess} from './taxi-access.js'
 import {measuredRails} from './outer-detail.js'
 import {streetPosts,pavementOpenings} from './outer-posts.js'
@@ -377,7 +378,7 @@ export function outerWalk(scene,light){
    group.add(plot);plot.add(near)
    const bar=batch(plot,metal,box),post=batch(plot,metal,pipe),wire=batch(near,metal,box)
    const top=batch(plot,brass,cap),cone=batch(plot,paint,shape),cyan=batch(plot,paint,blue),contact=contacts(near)
-   build({bar,post,wire,top,cone,blue:cyan,contact,stop})
+   build({bar,post,wire,top,cone,blue:cyan,contact,stop,near,plot})
    for(const [put,tag] of [[top,'金色の頭部'],[bar,'横桟・基礎'],[post,'鋼管・手摺'],[wire,'網線'],[cone,'反射コーン'],[cyan,'青コーン']]){
      const g=put.add();g.name=tag
      if(!g.count)g.removeFromParent()
@@ -391,6 +392,7 @@ export function outerWalk(scene,light){
  taxiAccess(group,light,section,at,cones)
  pavementOpenings(group,light,T,batch)
  section('外周・道路照明柱',streetPosts)
+ avenueFittings(section,light)
  section('東広場臨時動線',S=>{
    portable(S,east(71.7,86),east(71.7,155.4))
    portable(S,east(71.7,155.4),east(-64.9,155.4))
