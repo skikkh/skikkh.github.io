@@ -207,7 +207,7 @@ uniform bool mapped,measuredWest;
 
 #ifdef PAVING
 float courseCode(int x,int y){
-  int key=y*1152+x;
+  int key=y*1344+x+248;
   int n=key/3;
   int value=int(texelFetch(lightList,ivec2(n&1023,n>>10),0).w);
   return float((value>>(8*(key-3*n)))&255);
@@ -316,21 +316,29 @@ void main(){
         green=0.;
       }
     }
-    // 232-1〜235-3付近。目地法線は会場X軸から16.26度。各列の目地補正と端部を個別に読む。
+    // 230-2〜235-3付近。目地法線は会場X軸から16.26度。各列の目地補正と端部を個別に読む。
     float courseMix=0.;
-    if(!mapped&&!measuredWest&&P.x> -76.&&P.x< -2.&&P.z>124.&&P.z<184.){
+    if(!mapped&&!measuredWest&&P.x> -96.&&P.x< -2.&&P.z>124.&&P.z<184.){
       vec2 coord=(road-vec2(-36.,130.))/vec2(.07524,.3);
-      int i=clamp(int(floor(coord.x)),0,1150);
+      int i=clamp(int(floor(coord.x)),-248,1094);
       vec2 pos=vec2(courseCode(i,0),courseCode(i+1,0));
       coord.x-=(mix(pos.x,pos.y,fract(coord.x))-128.)/128.;
-      int j=clamp(int(floor(coord.x)),0,1151);
+      int j=clamp(int(floor(coord.x)),-248,1095);
       float endCode=courseCode(j,1);
       coord.y-=(endCode-128.)/252.;
-      int row=clamp(int(floor(coord.y))+2,2,189);
+      int row=clamp(int(floor(coord.y))+2,2,170);
       float data=courseCode(j,row);
       float level=mod(data,16.);
-      float onGrid=min(min(coord.x,1152.-coord.x),min(coord.y,188.-coord.y));
+      float onGrid=min(min(coord.x+248.,1096.-coord.x),min(coord.y,169.-coord.y));
       courseMix=floor(data/16.)/15.*step(.0,onGrid);
+      // X14の円形部。2025年点群の境界113断面を使い、周囲の歩行面と一続きにする。
+      float court=0.;
+      if(P.x< -62.&&P.x> -82.&&P.z>149.&&P.z<169.){
+        float delta=length(P.xz-vec2(-72.121,159.025))-9.321;
+        float aa=clamp(fwidth(delta),.001,.10);
+        court=1.-smoothstep(-aa,aa,delta);
+        courseMix*=1.-court;
+      }
       vec2 gap=(fract(coord+.5)-.5)*vec2(.07524,.30);
       vec2 aa=max(.0001*vec2(1.),.54*fwidth(road));
       vec2 seam=(1.-smoothstep(max(vec2(0.),.0012-aa),.0021+aa,abs(gap)))*min(vec2(1.),.0022/aa);
@@ -342,6 +350,8 @@ void main(){
       vec2 bevel=sign(gap)*seam*(1.-seam)*.66*detail*courseMix;
       n=normalize(n-vec3(.96*bevel.x-.28*bevel.y,0.,.28*bevel.x+.96*bevel.y));
       base=mix(base,finish*(1.-.49*max(seam.x,seam.y)),courseMix);
+      base=mix(base,vec3(.408,.349,.318)*(.47+.73*grit+.41*sampleGrit.r),court);
+      courseMix+=court;
     }
     float darkApron=0.;
     if(abs(P.x+15.)<29.&&abs(P.z-149.)<30.){
@@ -695,10 +705,10 @@ void main(){
   if(any(isnan(result))||any(isinf(result)))result=max(base*.41,vec3(.027));
   gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);
 }`
-export async function sunlight(renderer,scene,terrain,mobile,lightweight=false){
+export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=false){
   const cutouts=[]
-  const [optData,bounce,vapor,beam,skyLight,stoneN,woodN,sky,wood,stone,grass,grain,island,course]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),voxel('bounce',456,288,24),voxel('vapor',96,96,96),voxel('beam',2048,48,32),voxel('skyLight',832,592,24),texture('stoneNormal',true),texture('woodNormal',true),texture('sky1'),texture('hinoki_planks',true),texture('concrete_pavement_02',true),texture('grass_ground',true),texture('wear',true),texture('island'),readModel('model/signature-course.dat','gzip')])
-  if(course.byteLength!==1152*190)throw Error('シグネチャーゾーンの測量表のサイズが違います')
+  const [optData,bounce,vapor,beam,skyLight,stoneN,woodN,sky,wood,stone,grass,grain,island,course,terrain]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),voxel('bounce',456,288,24),voxel('vapor',96,96,96),voxel('beam',2048,48,32),voxel('skyLight',832,592,24),texture('stoneNormal',true),texture('woodNormal',true),texture('sky1'),texture('hinoki_planks',true),texture('concrete_pavement_02',true),texture('grass_ground',true),texture('wear',true),texture('island'),readModel('model/signature-course.dat','gzip'),terrainSource])
+  if(course.byteLength!==1344*171)throw Error('シグネチャーゾーンの測量表のサイズが違います')
   vapor.wrapS=vapor.wrapT=vapor.wrapR=T.RepeatWrapping
   if(lightweight)uploadLighting(renderer,bounce,vapor,beam,skyLight)
   sky.wrapS=T.RepeatWrapping;sky.needsUpdate=true
@@ -739,8 +749,22 @@ export async function sunlight(renderer,scene,terrain,mobile,lightweight=false){
       renderer.setRenderTarget(null)
     }
   })
+  // 通常の材質は同じプログラムを共有する。専用の描画を追加した材質だけ、
+  // 生成時に決まる種別を定数化し、床や木組みなど不要な分岐を省く。
+  const common=layered(frag)
+  function variant(){
+    if(this.fragmentShader===common||this.defines?.FACADES||this.defines?.PAVING)return ''
+    const kind=this.uniforms.kind?.value
+    return Number.isInteger(kind)?'kind'+kind:''
+  }
+  function specialize(shader){
+    if(variant.call(this))shader.fragmentShader=shader.fragmentShader.replace('uniform int kind;', 'const int kind='+this.uniforms.kind.value+';')
+  }
   function material(kind,tex=null,tint=[.78,.75,.7],vertexColors=false,facades=false){
-    return new T.ShaderMaterial({defines:facades?{FACADES:1}:kind===1?{PAVING:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),measuredWest:wrap(false),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:layered(frag),side:T.DoubleSide,vertexColors})
+    const mat=new T.ShaderMaterial({defines:facades?{FACADES:1}:kind===1?{PAVING:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),measuredWest:wrap(false),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:common,side:T.DoubleSide,vertexColors})
+    mat.customProgramCacheKey=variant
+    mat.onBeforeCompile=specialize
+    return mat
   }
   let dirty=true,near=v3(999,0,0)
   function update(p,sec){

@@ -1,4 +1,4 @@
-import {measuredPlants,localPlant} from './park-plants.js'
+import {measuredPlants,localPlant,openPlots} from './park-plants.js'
 import {solidFootings} from './collar.js'
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
@@ -40,7 +40,7 @@ const umbrellas=[
   [-54.321,141.876,.42],[-17.65,177.358,-.183]
 ]
 // 手前左右と中ほどに見える、腰掛けのない植樹穴。
-const bare=[[-36.56,43.14],[-50.376,123.06],[-41.733,131.007],[-50.634,109.187],[-26.87,108.52],[-22.714,101.194],[-48.177,90.25]]
+const bare=[[-36.56,43.14],[-50.376,123.06],...openPlots,[-50.634,109.187],[-26.87,108.52],[-22.714,101.194],[-48.177,90.25]]
 const tau=Math.PI*2,cs=Math.cos,sn=Math.sin
 // 傘と座板を拾った座標及び一つの株の重複だけを除く。元の樹冠の乱数列は維持。
 export function parkNonTree(x,z){
@@ -151,6 +151,17 @@ function canyonMesh(scene,light){
 // 壁や座面を下草に誤認した地表を、立ち上がりの内側でだけ除外する。
 // t.data は展開後の当該区画用。shadowOnly の共有領域には書かない。
 export function prepareCanyon(cells,key){
+ // 既存の20cm格子表土が実測の開口からにじまないようにする。隣接床と高さは変えない。
+ for(const [x,z,,r] of openPlots){
+   for(let v=Math.floor(z*5)-8;v<=Math.ceil(z*5)+8;v++)
+   for(let u=Math.floor(x*5)-8;u<=Math.ceil(x*5)+8;u++){
+     if((u/5-x)**2+(v/5-z)**2>(r+.54)**2)continue
+     const t=cells.get(key(Math.floor(u/40),Math.floor(v/40)))
+     if(!t?.interior)continue
+     const j=u-5*t.x+40*(v-5*t.z)
+     if(!t.data[j*4+2])t.interior[j]=2
+   }
+ }
  for(let i=-31;i<=-29;i++)for(let j=-32;j<=-31;j++){
    const t=cells.get(key(i,j))
    if(!t?.interior)continue
@@ -241,6 +252,9 @@ for(const [x,z] of solidFootings)register(x,z,Math.sqrt(.23))
 // 日本興業の会場納入仕様 φ2400。座面の外半径に合わせる。
 const seatRadius=1.20
 for(const [x,z] of seats)register(x,z,seatRadius+.22)
+for(const [x,z,,r] of openPlots)register(x,z,r+.22)
+// Inochi-30。植穴南側に張り出す低い細枝（地上約1.35〜1.7m）の下だけを避ける。
+register(-84.33,154.77,.415,[1,0,.015,.17])
 // 台座の角も含めて歩行者の半径22cmを確保。東側の1基は表示と同じ回転・縮尺。
 const east=9,eastAngle=.38,eastSize=.962
 for(const [i,[x,z]] of umbrellas.entries()){
@@ -576,6 +590,9 @@ export function parkSeats(scene,light){
      if(items===umbrellas&&i===east){
        q.rotation.y=-eastAngle
        q.scale.set(eastSize,1.043,eastSize)
+     }else if(items[i][3]&&name==='植樹穴'){
+       const ratio=items[i][3]/.97
+       q.scale.set(ratio,1,ratio)
      }else q.scale.setScalar(1)
      q.updateMatrix()
      m.setMatrixAt(i,q.matrix)

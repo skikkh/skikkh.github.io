@@ -14,15 +14,16 @@ const V=(...a)=>new T.Vector3(...a)
 const origin=V(-16.434,0,150.559)
 const common=air+optics
 export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
-  const [array,observed,silver]=await Promise.all([unpack('irises'),readModel('model/iris.json'),field()])
-  const applyLight=scoreLights(observed),dv=new DataView(array)
-  const size=dv.getUint32(0,true)
-  const {tags,meshes}=JSON.parse(new TextDecoder().decode(new Uint8Array(array,4,size)))
-  let offset=4+size
+  const [observed,silver]=await Promise.all([readModel('model/iris.json'),field()])
+  const applyLight=scoreLights(observed)
+  // model/irises.dat の有音4面の中心だけは最初から保持し、遠景でも音源位置を変えない。
+  const horns=[
+    [-19.071082373577315,9.300508201122284,149.35041903864075],
+    [-28.545741902138097,6.294336140155792,142.87688350815216],
+    [-17.337159920214134,2.2729717567563057,157.84428994216208],
+    [-25.466843670243193,4.246905967593193,146.1745777457315]
+  ]
   const table=new Map()
-  for(const [name,n] of tags){
-    table.set(name,new Uint8Array(array,offset,n));offset+=n
-  }
   const probe=V(-31.56,4.19,158.43)
   const hdr=renderer.extensions.has('EXT_color_buffer_float')
   const cube=new T.WebGLCubeRenderTarget(mobile?256:film?1024:512,{type:hdr?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
@@ -32,20 +33,35 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   group.name='null²　固定のホルン・鏡面と駆動膜'
   const uniforms={...light.uniforms,silverField:wrap(silver),secondaryLED:light.uniforms.hornSignal,logotype:wrap(lettering()),letter:wrap(0),twists:wrap(new T.Vector4()),strokes:wrap(Array.from({length:4},()=>new T.Vector4())),flexion:wrap(Array.from({length:4},()=>new T.Vector4())),localScene:wrap(cube.texture),origin:wrap(probe)}
   scene.add(group);group.visible=false
-  for(const [id,count,total,direction,focus,radius] of meshes){
-    const geometry=new T.BufferGeometry()
-    const raw=new Float32Array(array.slice(offset,offset+count*36));offset+=count*36
-    const points=new Float32Array(count*3),normals=points.slice(),params=points.slice()
-    const v=(-.367)**2+.93**2
-    for(let i=0;i<count;i++){
-      const [x,y,z,nx,ny,nz,d,r,h]=raw.subarray(i*9,i*9+9)
-      points.set([origin.x+(-.367*x-.93*z)/v,y,origin.z+(.93*x-.367*z)/v],3*i)
-      normals.set([nx,ny,nz],3*i);params.set([d,r,h],3*i)
+  let prepared=false
+  async function prepare(signal){
+    if(prepared)return
+    const array=await unpack('irises',signal)
+    if(signal?.aborted)return
+    const dv=new DataView(array)
+    const size=dv.getUint32(0,true)
+    const {tags,meshes}=JSON.parse(new TextDecoder().decode(new Uint8Array(array,4,size)))
+    let offset=4+size
+    for(const [name,n] of tags){
+      table.set(name,new Uint8Array(array,offset,n).slice());offset+=n
     }
-    for(const [name,array] of [['position',points],['normal',normals],['mechanical',params]])geometry.setAttribute(name,new T.BufferAttribute(array,3))
-    geometry.setIndex(new T.BufferAttribute(new Uint16Array(array.slice(offset,offset+total*2)),1));offset+=total*2
-    instrument(group,uniforms,common,geometry,id,direction,focus,radius)
+    for(const [id,count,total,direction,focus,radius] of meshes){
+      const geometry=new T.BufferGeometry()
+      const raw=new Float32Array(array.slice(offset,offset+count*36));offset+=count*36
+      const points=new Float32Array(count*3),normals=points.slice(),params=points.slice()
+      const v=(-.367)**2+.93**2
+      for(let i=0;i<count;i++){
+        const [x,y,z,nx,ny,nz,d,r,h]=raw.subarray(i*9,i*9+9)
+        points.set([origin.x+(-.367*x-.93*z)/v,y,origin.z+(.93*x-.367*z)/v],3*i)
+        normals.set([nx,ny,nz],3*i);params.set([d,r,h],3*i)
+      }
+      for(const [name,array] of [['position',points],['normal',normals],['mechanical',params]])geometry.setAttribute(name,new T.BufferAttribute(array,3))
+      geometry.setIndex(new T.BufferAttribute(new Uint16Array(array.slice(offset,offset+total*2)),1));offset+=total*2
+      instrument(group,uniforms,common,geometry,id,direction,focus,radius)
+    }
+    prepared=true
   }
+  if(film)await prepare()
   const mirror=new T.ShaderMaterial({
     side:T.DoubleSide,uniforms,vertexShader:vert,
     fragmentShader:varying+common+`
@@ -183,5 +199,5 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     try{camera.update(renderer,scene)}
     finally{reflect.visible=mirror.visible=group.visible=true;u.wetMirror.value=old;u.wetLevel.value=level}
   }
-  return {split,update,group,horns:meshes.filter(m=>m[5]>0).map(m=>m[4])}
+  return {split,update,prepare,group,horns}
 }

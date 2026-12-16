@@ -294,7 +294,7 @@ const hashes={
   "model/seedbed.dat": "3091f8efc5",
   "model/shafts.dat": "a139816f60",
   "model/shore.dat": "7e297ab99e",
-  "model/signature-course.dat": "1b026d9df0",
+  "model/signature-course.dat": "1cdc21d8b8",
   "model/signs.webp": "10d9e26879",
   "model/sills.json": "7a4a9c0fe2",
   "model/silver.dat": "30f3d0fffe",

@@ -34,5 +34,5 @@ export async function garden(scene,light,nav,mobile){
   palmCorner(scene,light,nav,selected)
   const [beds,wall]=await Promise.all([seedbed(scene,light,nav,selected,mobile),greenwall(scene,light,nav,mobile)])
   const forest=canopy(scene,light,plantLevels(nav.park),trees,mobile)
-  return {trees:selected,update(p){forest(p);beds(p);wall(p)}}
+  return {trees:selected,loadRoof:beds.loadRoof,update(p){forest(p);beds.update(p);wall(p)}}
 }

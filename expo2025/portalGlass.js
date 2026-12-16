@@ -5,6 +5,20 @@ import {vert,varying} from './light.js'
 
 // null² の構造グリッドに沿う。入口・鏡面の隅は建物形状、柵は点群と入口の記録に基づく概形。
 const V=(...x)=>new T.Vector3(...x)
+// 設置された待機列の帯の軸と足元の歩行判定を共用。展示物の形状・位置はそのまま。
+const queueLines=new WeakMap()
+export function queueBlocked(scene,x,z){
+  if(x< -42||x>11||z<120||z>177)return false
+  const lines=queueLines.get(scene)
+  if(!lines)return false
+  for(const [u,v,a,b,inv] of lines){
+    const dx=x-u,dz=z-v
+    const t=Math.max(0,Math.min(1,(dx*a+dz*b)*inv))
+    // 台座半径158.5mmと歩行時の余白。最大1歩210mmで細い帯をすり抜けない幅を取る。
+    if((dx-a*t)**2+(dz-b*t)**2<.23*.23)return true
+  }
+  return false
+}
 export function gallery(scene,light,uniforms,common,ground){
   const frame=new T.Group()
   frame.name='null²　入口のガラスと待機列'
@@ -84,6 +98,8 @@ export function gallery(scene,light,uniforms,common,ground){
     [-.97,12.05,-.97,14.107],[-.97,14.107,-2.986,14.107],[-2.986,14.107,-2.986,16.224],
     [-2.986,16.224,-9.06,16.224],[5.008,-.115,4.995,-4.044],[9.185,-.082,9.176,-4.08]
   ])edge(...line)
+  const boundary=[]
+  queueLines.set(scene,boundary)
   const installed=new Set()
   const stand=(u,v)=>{
     const id=[u.toFixed(2),v.toFixed(2)].join(',')
@@ -100,6 +116,9 @@ export function gallery(scene,light,uniforms,common,ground){
     let [x,z]=line[0]
     stand(x,z)
     for(const [u,v] of line.slice(1)){
+      const [x0,,z0]=where(x,0,z),[x1,,z1]=where(u,0,v)
+      const dx=x1-x0,dz=z1-z0
+      if(dx||dz)boundary.push([x0,z0,dx,dz,1/(dx*dx+dz*dz)])
       const n=Math.ceil(Math.hypot(u-x,v-z)/2.62)
       for(let i=0;i<n;i++){
         const a=V(x,.881,z).lerp(V(u,.881,v),i/n)

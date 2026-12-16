@@ -631,8 +631,21 @@ function meadow(t){
 }
 
 export async function seedbed(scene,light,nav,trees,mobile){
-  const [raw,roofRaw,roots]=await Promise.all([unpack('seedbed'),unpack('skymeadow'),unpack('rootbed')])
-  const field=survey(raw,trees),roof=roofSurvey(roofRaw)
+  const [raw,roots]=await Promise.all([unpack('seedbed'),unpack('rootbed')])
+  const field=survey(raw,trees)
+  // 屋上草地の表土は常駐する。根元から生える近距離の穂だけを分離する。
+  let roof,request,retryAfter=0
+  function loadRoof(){
+    if(!request)request=unpack('skymeadow').then(roofSurvey).then(value=>{
+      roof=value
+      previous.x=Infinity
+    }).catch(e=>{
+      request=null
+      retryAfter=performance.now()+15000
+      throw e
+    })
+    return request
+  }
   const connect=rootbed(roots,field)
   const surfaceMap=surface(scene,field)
   dateGravel(T,scene,light)
@@ -659,7 +672,12 @@ export async function seedbed(scene,light,nav,trees,mobile){
   })
   let previous=new T.Vector3(Infinity,Infinity,Infinity),resident=new Set()
   const basis=new T.Matrix4(),tint=new T.Color()
-  return p=>{
+  const range=mobile?21:32
+  function update(p){
+    const ringDistance=Math.abs(Math.hypot(p.x,p.z)-327)
+    if(!request&&p.y>3&&p.y<48+range&&ringDistance<range+42&&performance.now()>retryAfter){
+      loadRoof().catch(e=>{if(e.name!=='AbortError')console.warn('屋上の草地の取得を延期',e)})
+    }
     if(previous.distanceToSquared(p)<.25)return
     previous.copy(p)
     surfaceMap.update(p)
@@ -707,8 +725,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
         }
       }
     }
-    const range=mobile?21:32
-    if(p.y>6&&p.y<24+range&&Math.abs(Math.hypot(p.x,p.z)-327)<range+14){
+    if(roof&&p.y>6&&p.y<24+range&&ringDistance<range+14){
       for(let j=tile(p.z-range);j<=tile(p.z+range);j++)for(let i=tile(p.x-range);i<=tile(p.x+range);i++){
         const t=roof.get(key(i,j))
         if(!t)continue
@@ -740,4 +757,5 @@ export async function seedbed(scene,light,nav,trees,mobile){
       }
     }
   }
+  return {update,loadRoof}
 }

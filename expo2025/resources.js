@@ -9,11 +9,12 @@ export function modelTexture(file,mobile){
   return mobile&&asset(reduced)!==reduced?reduced:'model/'+file
 }
 const early=[
+  'timber.dat','low.dat','facades.dat','hanging.dat',
   '2-0-0.webp','2-1-0.webp','2-2-0.webp','2-3-0.webp','ring.webp','signs.webp',
   'osaka.dat','ntt.dat','steed.dat','b81.dat','3-81-0.webp','mercury.dat',
   'score.json','letters.json','east-plaza.dat','grove.json','bases.json',
-  'seedbed.dat','skymeadow.dat','rootbed.dat','greenwall.dat','america.dat',
-  'swiss.dat','commons-front.dat','irises.dat','sills.json','jasmine.json','orbs.json',
+  'seedbed.dat','rootbed.dat','greenwall.dat','america.dat',
+  'swiss.dat','commons-front.dat','sills.json','jasmine.json','orbs.json',
   'detail.json','brocade.webp','welcome.dat','joy.dat','korea.dat','tides.json',
   'b31.dat','3-31-1.webp','terrace.json','escalier.json','iris.json',
   'silver.dat','fixtures.json','radiosity.dat','basins.json'
@@ -29,9 +30,11 @@ let queue
 export function beginModels(mobile=false){
   if(modelSignal.aborted)return
   const pending=new Set(early.map(f=>modelTexture(f,mobile))),ready=new Map()
-  let running=0
-  const pump=()=>{
-    while(pending.size&&running<4&&ready.size<12){
+  let running=0,demanded=false
+  const pump=(consume=false)=>{
+    if(consume)demanded=true
+    // 最も大きな木組みと遠景を優先。照明転送中の回線を後続の画像で塞がない。
+    while(pending.size&&running<(demanded?6:2)&&ready.size<(demanded?16:2)){
       const path=pending.values().next().value
       pending.delete(path)
       running++
@@ -62,7 +65,7 @@ export async function readModel(path,type='json',signal=modelSignal){
   }
   // 文字形状を各館が個別に扱えるよう、元のバイト列だけを共有。
   if(path!=='model/letters.json')queue.ready.delete(path)
-  queue.pump()
+  queue.pump(true)
   const saved=await job
   if(signal.aborted)throw new DOMException('取得を中断しました','AbortError')
   return type==='blob'?saved.blob:download(path,type,saved,signal)

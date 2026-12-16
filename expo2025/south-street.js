@@ -1,8 +1,10 @@
 // 会期中の Inochi-32、Inochi-35、06OC95982C、82D、83D。
 // 幅、奥行は外周。分別箱の長手軸は建物の北西側壁面に合わせている。
 import * as T from './lib/three.module.min.js'
+import {southLamp,southLampBlocked} from './southern-lamp.js'
+import {parkIron} from './park-iron.js'
 import {contacts} from './contacts.js'
-import {southDirectory} from './ring-directory.js'
+import {southDirectory,parkCover} from './ring-directory.js'
 
 const map=[-58.939,144.993,-1.2677,1.752,.911]
 const wc=[-29.421,173.312,-1.2852,.900,.418]
@@ -19,6 +21,7 @@ const clusters=[suite(1.114,3.006,-.405,.079),suite(-2.68,.556,-.405,.079),
 const fixed=[map,wc,terminal,...clusters]
 export function southBlocked(x,z){
   if(x< -60.4||x> -13.6||z<143.4||z>184.6)return false
+  if(southLampBlocked(x,z))return true
   for(const [u,v,a,w,d] of fixed){
     const p=x-u,q=z-v,c=Math.cos(a),s=Math.sin(a)
     const i=Math.max(0,Math.abs(p*c+q*s)-w*.5)
@@ -29,6 +32,7 @@ export function southBlocked(x,z){
 }
 
 export function southStreet(scene,light,nav,batch){
+  const lamp=southLamp(scene,light,batch)
   const group=new T.Group()
   group.name='いのちパーク南・独立案内と分別設備'
   scene.add(group)
@@ -205,6 +209,29 @@ export function southStreet(scene,light,nav,batch){
     round(x,.088,z,.176,.052,.176,0x262833,-wall[2],0,Math.PI/2)
   }
 
+  // Inochi-31の植穴5400。手前の黒い円形部。光源と配線は未確認。
+  // 既存の植穴の内側。歩行判定は park-seats に集約。
+  round(-67.98,.054,145.902,.173,.108,.173,0x292931)
+  round(-67.98,.1086,145.902,.121,.0012,.121,0x615f60)
+  shade(-67.98,145.902,.173,.173,.4,0,.019,.063)
+
+  // 点群06OC95982Cの断面で周辺舗装との差は中央値0mm。
+  // 地面との描画の競合を避けるため表面のみ1.8mmずらす。通行高は変えない。
+  // 実測中心(-53.300,135.683)。既存の点字線との法線距離を実測0.54mに合わせる。
+  const cx=-53.275,cz=135.608
+  const plate=new T.CircleGeometry(.3182,80)
+  const ink=new T.CanvasTexture(parkCover())
+  ink.anisotropy=8
+  const lid=coating(light.material(5,ink,[1,1,1]))
+  lid.fragmentShader=lid.fragmentShader.replace('vec3 base=tint*col;','vec3 raw=texture2D(tex,U).rgb; vec3 base=mix(raw,vec3(dot(raw,vec3(.2126,.7152,.0722))),.212)*vec3(.843,.861,.878);')
+  const iron=new T.Mesh(plate,lid)
+  iron.name='いのちパーク南・点字ブロック脇の彩色蓋'
+  iron.position.set(cx,.0018,cz)
+  iron.rotation.set(-Math.PI/2,-.322,0,'YXZ')
+  group.add(iron)
+  const red=parkIron(group,light)
+  round(cx,.00065,cz,.6365,.0013,.6365,0x515a6a)
+
   bar.add().name='案内の筐体・白い分別箱・隣接する容器'
   round.add().name='車輪と丸い金具'
   shade.add()
@@ -227,8 +254,11 @@ export function southStreet(scene,light,nav,batch){
   art.name='案内四面とトイレ表示、分別図記号'
   group.add(art)
   return eye=>{
+    lamp(eye)
     const d=(eye.x+38)**2+(eye.z-164)**2
     group.visible=d<151**2&&eye.y<67
+    iron.visible=(eye.x-cx)**2+(eye.z-cz)**2<54**2
+    red.visible=(eye.x+19.134)**2+(eye.z-171.062)**2<37**2
     art.visible=d<112**2
     end.visible=chutes.visible=d<103**2
   }

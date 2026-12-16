@@ -18,8 +18,7 @@ function build(scene,light,ground){
   const O=at([347,408]),kit=workbench(scene,light,'トイレ8・半円の小棟と広場',...O,11,ground)
   const {strip,slab,pipe}=kit
   const porcelain=0xf2f1ed,white=0xefefeb,gray=0xaba197,reveal=0x8d8c86
-  const floor=Array.from({length:96},(_,j)=>at([347+214*Math.cos(j*Math.PI/48),408+214*Math.sin(j*Math.PI/48)]))
-  slab(floor,0,.014,0x685951,'石')
+  // 外周の円形床は広場の舗装に含める。小棟の床と壁は引き続きここで生成。
   for(const [i,[x,z,r,n,tail,h,doors]]of units.entries()){
     const c=Math.cos(n*Math.PI/2),s=Math.sin(n*Math.PI/2),open=i<2
     const local=(u,v)=>at([x+c*u-s*v,z+s*u+c*v])

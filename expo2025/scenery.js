@@ -186,5 +186,5 @@ export async function scenery(scene,light,nav,mobile,ring){
   const updateStreet=ringStreet(scene,light,nav,batch)
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
   treeView(scene,light.cutouts)
-  return {view,trees:plants.trees,update(p){plants.update(p);feet(p);updateSeats(p);updateStreet(p)}}
+  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p){plants.update(p);feet(p);updateSeats(p);updateStreet(p)}}
 }

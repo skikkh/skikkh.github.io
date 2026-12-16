@@ -64,7 +64,8 @@ import {island,water} from './bay.js'
 export async function createWorld(canvas,progress,film=false,lightweight=false){
   const mobile=!film&&(lightweight||innerWidth<800||navigator.maxTouchPoints>1)
   resolution(film?'film':mobile?'mobile':'desktop')
-  const renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:film,powerPreference:'high-performance'})
+  // 最終画面は全面を覆う一枚。3Dのマルチサンプル処理は post.rt で行う。
+  const renderer=new T.WebGLRenderer({canvas,antialias:film,preserveDrawingBuffer:film,powerPreference:'high-performance'})
   const gl=renderer.getContext()
   if(!film)modelSignal.addEventListener('abort',()=>{
     renderer.dispose()
@@ -76,11 +77,17 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   camera.rotation.order='YXZ'
   const scene=new T.Scene()
   progress(10)
-  const [terrainMap,db,street,guide]=await Promise.all([terrain(),readModel('model/places.json'),readModel('model/street.json'),readModel('model/guide.json')])
+  // 照明が地形を読むのは最後の一度だけ。先に両方を要求して通信待ちを重ねる。
+  const ground=terrain()
+  const layout=Promise.all([ground,readModel('model/places.json'),readModel('model/street.json'),readModel('model/guide.json')])
+  const lighting=sunlight(renderer,scene,ground,mobile,!film)
+  const [[terrainMap,db,street,guide],light]=await Promise.all([layout.then(data=>{
+    progress(28)
+    // 形状は圧縮状態で先読み。展開は照明の転送が済んでから行う。
+    if(!film)beginModels(mobile)
+    return data
+  }),lighting])
   for(const [key,boxes] of Object.entries(db))boxes.forEach((b,i)=>b.street=street[key+'-'+i])
-  progress(28)
-  // 動画生成を除き、固定照明の転送後にCPU側の複製だけを破棄。
-  const light=await sunlight(renderer,scene,terrainMap,mobile,!film)
   const buildingMat=(g,t)=>siteFinish(g,light.material(0,t,undefined,false,true))
   const finishes=[
     [.51,.49,.455],[.68,.66,.64],[.67,.66,.65],[.63,.66,.67],
@@ -89,7 +96,6 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   ]
   const ringMat=(g,t)=>g===200?webnet(light):g>=200?light.material(5,null,finishes[g-200]):g===100?light.material(2,t):light.material(0,t)
   progress(53)
-  if(!film)beginModels(mobile)
   // 建物の取得中に固定画像を原寸のまま転送。完了を待ってから組み立てる。
   const [low,ring,stoneData]=await Promise.all([
     loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip'),
@@ -137,6 +143,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const post=finish(renderer,camera,light,mobile,film)
   const infinity=infiniteGarden(renderer,scene,light,mobile,film)
   const landscape=await scenery(scene,light,terrainMap,mobile,ring)
+  if(film)await landscape.loadRoof()
   const westWall=megaCanvas(renderer,scene,light,terrainMap,mobile)
   const india=indiaRoof(scene,light)
   const usa=await america(renderer,scene,light,low,ring,mobile)
@@ -229,6 +236,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       modelSignal.addEventListener('abort',cancel,{once:true})
       let meshes
       try{
+        // 60区画へ入るまで鏡膜の高精細な面は不要。音の位置・遠景・待機列は常駐。
+        if(g.key==='60')await pavilion.prepare(signal)
+        if(signal.aborted)continue
         meshes=await loadMeshes('b'+g.key,buildingMat,signal)
         if(signal.aborted||!selected.includes(g)){freeMeshes(meshes);continue}
         install(g,meshes)
@@ -273,8 +283,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     camera.aspect=width/height;camera.updateProjectionMatrix()
   }
   // 最初に見える物体だけをまとめてリンクする。描画・画質の選択は既存のまま。
-  let firstView=!film
-  function render(seconds,travelClock=seconds){
+  let firstView=!film,wasHigh=true
+  function render(seconds,travelClock=seconds,initial=false){
     now=performance.now()*.001
     sumitomoHall.update(camera.position)
     eastInner.update(camera.position)
@@ -311,7 +321,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     pair.update(camera.position)
     spanish.update(camera.position)
     korean.update(seconds,groups.some(g=>g.key==='4'&&g.hi),camera)
-    if(firstView){
+    const entering=wasHigh&&camera.position.y<5
+    if(camera.position.y>8)wasHigh=true
+    else if(entering)wasHigh=false
+    if(firstView||(!film&&entering)){
       firstView=false
       scene.updateMatrixWorld()
       const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -320,8 +333,18 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         if(m.isMesh&&!m.children.length&&(!m.frustumCulled||frustum.intersectsObject(m)))batch.children.push(m)
       })
       renderer.setRenderTarget(post.rt)
-      try{renderer.compile(batch,camera,scene)}finally{renderer.setRenderTarget(null)}
+      try{
+        if(initial&&renderer.extensions.has('KHR_parallel_shader_compile')){
+          return renderer.compileAsync(batch,camera,scene).then(()=>{
+            if(!modelSignal.aborted)paint(seconds,travelClock,active)
+          })
+        }
+        renderer.compile(batch,camera,scene)
+      }finally{renderer.setRenderTarget(null)}
     }
+    paint(seconds,travelClock,active)
+  }
+  function paint(seconds,travelClock,active){
     light.update(camera.position,seconds)
     meshFence.visible=true
     fittings.group.visible=true

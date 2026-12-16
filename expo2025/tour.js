@@ -4,6 +4,7 @@ import {linkLevel,linkBarrier} from './roof-links.js'
 import {stationLevel} from './yumeshima.js'
 import {monumentAt} from './monuments.js'
 import {seatBlocked} from './seat-rows.js'
+import {queueBlocked} from './portalGlass.js'
 import {ringStreetBlocked} from './ring-street.js'
 import {plinthBlock} from './statues.js'
 import {counterAccess} from './registration.js'
@@ -144,7 +145,7 @@ export function controls(world,canvas,ui){
     if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z)||world.eastNtt.blocked(x,z)||world.reborn.blocked(x,z))return false
     if(world.reborn.level(x,z)!==undefined)return true
     if(world.sumitomoHall.blocked(x,z))return false
-    if(seatBlocked(x,z)||ringStreetBlocked(x,z))return false
+    if(seatBlocked(x,z)||ringStreetBlocked(x,z)||queueBlocked(world.scene,x,z))return false
     if(world.sumitomoHall.level(x,z)!==undefined)return true
     if(world.eastInner.blocked(x,z))return false
     if(world.eastInner.deck(x,z))return true
@@ -598,6 +599,13 @@ export function controls(world,canvas,ui){
     if(aim.mode==='walk')aim.base.y=floorAt(aim.base.x,aim.base.z)+1.67
     const u=1-Math.exp(-24*dt)
     view.base.lerp(aim.base,ride?1:u)
+    // 緩い地面を速く歩くときも、追従中の水平位置の標高を使う。
+    // 階段・乗り物・建物の床をまたぐ移動は元の高さ補間を保つ。
+    if(!ride&&aim.mode==='walk'&&view.mode==='walk'&&(before.x!==aim.base.x||before.z!==aim.base.z)&&
+        aim.base.y===nav.ground(aim.base.x,aim.base.z)+1.67&&before.y===nav.ground(before.x,before.z)+1.67){
+      const eye=nav.ground(view.base.x,view.base.z)+1.67
+      if(Math.abs(eye-view.base.y)<.035)view.base.y=eye
+    }
     const turnSpeed=ride&&rideNow-ride.start<1.55?1-Math.exp(-3.1*dt):u
     for(const key of ['yaw','pitch','range','fov'])view[key]+=(aim[key]-view[key])*turnSpeed
     // 建築写真のような上方シフト。歩き出しと視線操作では画面中央の方向を保って通常の投影に戻す。

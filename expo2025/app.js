@@ -209,7 +209,24 @@ const small=innerWidth<800||navigator.maxTouchPoints>1
 // canvas.width/height を変更すると直前のフレームは消える。イベントや描画後は
 // 予約だけを行い、次に実際に描画するフレーム内で寸法を反映する。
 let needsResize=true,fastWindows=0
-function resize(){needsResize=true}
+let lastActive=-1,lastDraw=-1,nextStill=-1
+const pose=new Float64Array(32)
+function resize(){needsResize=true;lastActive=-1}
+// 操作・音声・時刻は毎フレーム進める。静止時に間引くのは3Dの描き直しだけ。
+// タイムラインや乗り物の動きを入力イベントだけで判断しない。
+function stillView(t){
+  const {matrixWorld,projectionMatrix,position}=world.camera
+  let moved=false
+  for(let i=0;i<16;i++){
+    const value=matrixWorld.elements[i],lens=projectionMatrix.elements[i]
+    if(Math.abs(pose[i]-value)>1e-7||Math.abs(pose[16+i]-lens)>1e-7)moved=true
+    pose[i]=value;pose[16+i]=lens
+  }
+  if(moved||lastActive<0||show.active||gallery.active||clock.flowing||nav.focus.mode==='camera'||
+    (position.y<40&&Math.hypot(position.x+15,position.z-149)<62)||
+    (world.parkMist.performing&&Math.hypot(position.x+28.54,position.y,position.z-68.55)<80))lastActive=t
+  return t-lastActive>900
+}
 function fitScene(){
   if(!needsResize||!world||stop||!innerWidth||!innerHeight)return
   needsResize=false
@@ -231,7 +248,7 @@ function frame(t){
     fail('3D表示を続けられませんでした。表示方法を切り替えてお試しください。')
   }
 }
-function drawFrame(t){
+function drawFrame(t,initial=false){
   if(stop)return
   if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
@@ -245,9 +262,22 @@ function drawFrame(t){
   field.update(mainClock)
   resume.save(nav,clock,show.active||gallery.active)
   fitScene()
-  world.render(elapsed,mainClock)
+  const still=stillView(t)
+  if(still){
+    const interval=1000/(lightweight?15:world.camera.position.y>70?20:24)
+    if(nextStill<0)nextStill=lastDraw+interval
+    if(t<nextStill-1){requestAnimationFrame(frame);return}
+    nextStill=Math.max(t,nextStill+interval)
+  }else nextStill=-1
+  lastDraw=t
+  const ready=world.render(elapsed,mainClock,initial)
+  if(ready)return ready.then(()=>{if(!stop)endFrame(last=lastDraw=performance.now(),false)})
+  endFrame(t,still)
+}
+function endFrame(t,still){
   chart.update(mainClock)
   room.update()
+  if(still){frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
   if(!frameStart)frameStart=t
   if(++frameCounter>4&&t-frameStart>2400){
     const fps=frameCounter*1000/(t-frameStart)
@@ -303,7 +333,9 @@ async function start(){
       if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
     }
     if(pending)await show.start(pending,params.has('at')?Number(params.get('at')):undefined,params.get('view'))
-    else if(nav.focus.mode==='walk'){
+    else if(nav.focus.mode==='roof'){
+      await world.landscape.loadRoof().catch(e=>console.warn('屋上の草地の取得を延期',e))
+    }else if(nav.focus.mode==='walk'){
       await world.detail(nav.focus.base,41,1).catch(e=>console.warn('入口の読み込み',e))
     }
     if(!restored&&!pending&&params.get('inside')==='P12')await gallery.enter(+params.get('stop')||1)
@@ -312,7 +344,7 @@ async function start(){
       if(document.hidden&&!stop)resume.save(nav,clock,show.active||gallery.active,true)
     })
     await new Promise(requestAnimationFrame)
-    frame(performance.now())
+    await drawFrame(performance.now(),true)
     if(stop)return
     const gl=world.renderer.getContext()
     if(gl.isContextLost()||gl.getError()===gl.OUT_OF_MEMORY){

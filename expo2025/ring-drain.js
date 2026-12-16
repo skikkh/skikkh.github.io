@@ -112,8 +112,8 @@ export function ringDrains(scene,light){
   return p=>{
     group.visible=p.y<59&&Math.abs(Math.hypot(p.x,p.z)-322.6)<108
     if(!group.visible)return
-    rails.visible=p.y<5.3
-    if(!rails.visible||(p.x-lastX)**2+(p.z-lastZ)**2<.36)return
+    rails.visible=p.y<5.3&&rails.count>0
+    if(p.y>=5.3||(p.x-lastX)**2+(p.z-lastZ)**2<.36)return
     lastX=p.x
     lastZ=p.z
     n=0
@@ -124,6 +124,7 @@ export function ringDrains(scene,light){
         if((row.x-p.x)**2+(row.z-p.z)**2<7.3**2)bars(row)
       }
     }
+    rails.visible=n>0
     rails.count=n
     rails.instanceMatrix.needsUpdate=true
     if(rails.instanceColor)rails.instanceColor.needsUpdate=true

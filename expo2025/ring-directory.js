@@ -1,4 +1,4 @@
-// 協会の会場記録 RL-mid24〜26、Inochi-01・32・35 と会期点群の四面を照合。
+// 協会の会場記録 RL-mid24〜26、Inochi-01・31・32・35 と会期点群の四面を照合。
 // 各面を独立に作図。現地印刷物の細字や判読できない記号は再現対象外。
 import {outlines,catalog} from './venue-outlines.js'
 
@@ -156,7 +156,7 @@ export function directory(){
 // 公園北側の案内。+v面の周辺案内の索引は右、-v面の広域案内の索引は下。
 function parkPlan(c,nav,full,south=false){
   const [left,top,w,h]=full?[5,6,886,612]:[5,5,563,1014]
-  const [tx,tz,scale]=south?(full?[424,363,.498]:[554,301,1.274]):full?[468,377,.481]:[297,585,1.274]
+  const [tx,tz,scale]=south?(full?[424,363,.498]:[566,275,1.274]):full?[468,377,.481]:[297,585,1.274]
   c.save()
   c.beginPath()
   c.rect(left,top,w,h)
@@ -201,7 +201,7 @@ function parkPlan(c,nav,full,south=false){
     table(c,catalog,14,632,870,378,5)
   }else{
     labels(c,points,6,6,560,1010,px,pz,12,[])
-    if(!south)here(c,px,pz,78)
+    here(c,px,pz,south?76:78)
     line(c,568,5,568,1018,2,'#b3b1ac')
     table(c,points,578,18,312,929,2)
   }
@@ -374,5 +374,60 @@ export function southDirectory(nav){
   c.fill()
   mark(c,0,0,74,'#d6e0e2')
   c.restore()
+  return page
+}
+
+// Inochi-32。提供写真にもある案内図記号の色形、会期写真の色分布をもとに作図。
+// 銘文や鍵穴など現地で同定できない細部は加えない。
+export function parkCover(){
+  const [page,c]=plate(512,512)
+  const blue='#53a0df',red='#d34365',edge='#3d4558',cream='#e4e3e1'
+  c.translate(256,256)
+  c.fillStyle=edge
+  c.fillRect(-256,-256,512,512)
+  mark(c,0,0,251,'#73849c')
+  mark(c,0,0,246,'#5c667e')
+  mark(c,0,0,189,edge)
+  mark(c,0,0,185,cream)
+  for(const [a,b,k]of [[2.45,4.6,blue],[4.82,7.08,red]]){
+    c.strokeStyle=k
+    c.lineWidth=45
+    c.beginPath()
+    c.arc(0,0,215,a,b)
+    c.stroke()
+  }
+  for(const [x,y,r]of [[-129,-84,15],[-137,-14,11],[-155,35,15],[-103,55,11],[-108,103,14],[-66,-148,9],[93,-120,12],[90,100,14],[144,64,8]]){
+    mark(c,x,y,r,edge)
+    mark(c,x,y,r-2,blue)
+  }
+  function path(d,fill){
+    const a=new Path2D(d)
+    c.strokeStyle=edge
+    c.lineWidth=5
+    c.stroke(a)
+    c.fillStyle=fill
+    c.fill(a)
+  }
+  path('M35 -80Q103 -74 149 -94Q154 -120 164 -115T168 -105Q177 -129 184 -115T177 -88Q149 -68 115 -61L185 -59Q197 -101 222 -94Q237 -84 219 -76L207 -51Q224 -47 234 -57T245 -46Q243 -31 217 -14C193 21 161 30 109 23Q137 56 122 71T106 61Q105 44 93 49T91 37L40 10Z',blue)
+  c.save()
+  c.translate(0,-44)
+  mark(c,0,0,81,blue)
+  for(const [x,y,r,j] of [[-76,-32,29,1],[-46,-66,32,0],[-8,-78,27,0],[38,-74,32,1],[66,-43,29,0],[67,-6,26,0],[63,29,31,1],[25,51,27,0],[-8,66,31,1],[-50,48,31,0],[-69,21,22,0],[-78,-1,29,1]]){
+    mark(c,x,y,r+2,edge)
+    mark(c,x,y,r,red)
+    if(j){
+      mark(c,x,y,r*.58,edge)
+      mark(c,x,y,r*.51,cream)
+      mark(c,x+3,y-2,r*.24,'#2985c4')
+    }
+  }
+  path('M-27 -12Q-6 -3 9 -22Q46 6 20 27Q-14 27 -27 -12Z',cream)
+  c.restore()
+  for(const [j,s]of ['EXPO','2025'].entries()){
+    for(const [i,v]of Array.from(s).entries()){
+      text(c,v,i*34-53,99+j*41,40,'center',edge)
+      text(c,v,i*34-53,99+j*41,37,'center',j?blue:red)
+    }
+  }
   return page
 }

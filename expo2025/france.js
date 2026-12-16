@@ -310,6 +310,9 @@ export async function france(renderer,scene,light,mobile,film){
  }
  const cel=new Uint8Array(data.n)
  data.ranges.forEach(([l,r,c])=>cel.fill(c,l,r+1))
+ // 同じ区画に東ゲート側の建物も含まれる。金属面が視野の外にある間は
+ // 6方向への反射の更新を保留し、画面に入ったフレームの描画前に反映する。
+ const extent=new T.Box3(),frustum=new T.Frustum(),clip=new T.Matrix4(),vertex=V()
  let last=''
  function split(hi){
    const obj=hi.find(m=>m.userData.label==='3-47-0')
@@ -317,6 +320,14 @@ export async function france(renderer,scene,light,mobile,film){
    if(idx.length!==data.n*3)throw Error('フランス館の部材索引を再作成してください')
    const groups=Array.from({length:panels.length+1},()=>[])
    for(let j=0;j<data.n;j++)groups[cel[j]].push(idx[j*3],idx[j*3+1],idx[j*3+2])
+   extent.makeEmpty()
+   for(const tag of [1,7,8])for(const i of groups[tag]){
+     extent.expandByPoint(vertex.fromBufferAttribute(mesh.attributes.position,i))
+   }
+   extent.expandByScalar(2)
+   // 見上げ・見下ろしでも水面に映る側は準備する。上下に反転した像を含める。
+   extent.min.y=Math.min(extent.min.y,-extent.max.y-12)
+   extent.max.y=Math.max(extent.max.y,25-extent.min.y)
    mesh.clearGroups()
    let k=0
    groups.forEach((list,i)=>{mesh.addGroup(k,list.length,i);k+=list.length})
@@ -331,11 +342,18 @@ export async function france(renderer,scene,light,mobile,film){
    const u=light.uniforms
    const key=[u.night.value,u.rain.value,u.dream.value,Math.round(u.after.value*8),Math.round(u.dusk.value*7),Math.round(u.sun.value.x*6)].join('/')
    if(key===last)return
-   last=key
+   if(!film&&!extent.isEmpty()){
+     view.updateMatrixWorld()
+     // 水面の反射と視野際に余裕を持たせる。撮影モードは全方向を常に扱う。
+     clip.copy(view.projectionMatrix)
+     clip.elements[0]*=.78
+     clip.elements[5]*=.78
+     if(!frustum.setFromProjectionMatrix(clip.multiply(view.matrixWorldInverse)).intersectsBox(extent))return
+   }
    const old=u.wetMirror.value,level=u.wetLevel.value
    u.wetMirror.value=null;u.wetLevel.value=-100
    for(const i of [0,6,7])panels[i].visible=false
-   try{camera.update(renderer,scene)}
+   try{camera.update(renderer,scene);last=key}
    finally{for(const i of [0,6,7])panels[i].visible=true;u.wetMirror.value=old;u.wetLevel.value=level}
  }
  return {split,update}
