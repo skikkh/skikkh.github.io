@@ -4,7 +4,8 @@ import {handset} from './handset.js'
 import {skyClock} from './clock.js'
 import {stations,cameras} from './cameras.js'
 import {icons,icon} from './icons.js'
-import {stopModels} from './resources.js'
+import {modelSignal,stopModels} from './resources.js'
+import {releaseStoppedGeometry} from './static-memory.js'
 import {returnView} from './return-view.js'
 import {createWorld} from './world.js'
 import {controls,spots} from './tour.js'
@@ -60,12 +61,21 @@ function spot(s){
 }
 function fail(reason){
   if(failed)return
-  resume.interrupted(nav,clock,!!show?.active||!!gallery?.active)
-  stopModels()
-  world?.scene.clear()
-  field?.halt()
+  stop=true;failed=true;loading=false
+  // 同期的に再入しても停止は一度だけ。個々の解放に失敗しても再試行の案内を残す。
+  const clean=fn=>{try{fn()}catch(e){console.warn('3D終了処理',e)}}
+  clean(()=>resume.interrupted(nav,clock,!!show?.active||!!gallery?.active))
+  clean(()=>show?.exit())
+  clean(()=>gallery?.place(spots[0]))
+  clean(stopModels)
+  if(world){
+    clean(()=>releaseStoppedGeometry(world.scene))
+    clean(()=>world.scene.clear())
+  }
+  clean(()=>field?.halt())
+  canvas.width=canvas.height=1
   delete body.dataset.act
-  stop=true;failed=true;loading=false;body.dataset.mode='air'
+  body.dataset.mode='air'
   body.classList.remove('loading','visiting','uncluttered');body.classList.add('failed')
   $('#fallback').hidden=false
   if(reason)$('#reason').textContent=reason
@@ -250,7 +260,8 @@ function frame(t){
 }
 function drawFrame(t,initial=false){
   if(stop)return
-  if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
+  // 初回は操作案内が開いていても、描画とメモリ不足の検査を終える。
+  if(!initial&&(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open)){field.update(mainClock);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
   last=t;mainClock+=seconds
   fitScene()
@@ -293,24 +304,25 @@ events()
 async function start(){
   try{
     if(!window.WebGL2RenderingContext||!window.DecompressionStream){fail();return}
-    canvas.addEventListener('webglcontextlost',e=>{
-      e.preventDefault()
+    canvas.addEventListener('webglcontextlost',()=>{
       fail('3D表示が中断されました。再読み込みするか、表示方法を切り替えてください。')
     })
     field=soundfield(music)
-    world=await createWorld(canvas,v=>{
+    const built=await createWorld(canvas,v=>{
       $('#loading').value=v
       if(stop)throw new Error('3D表示は停止済みです')
       if(v===100)$('#loadText').textContent='最初の景色を描いています'
     },false,lightweight)
     if(stop)return
+    world=built
     resize()
     // 縦横切替やアドレスバーのアニメーション途中のサイズで描画先を作り直さない。
     let resizeTimer
     addEventListener('resize',()=>{
       clearTimeout(resizeTimer)
       resizeTimer=setTimeout(resize,120)
-    })
+    },{signal:modelSignal})
+    modelSignal.addEventListener('abort',()=>clearTimeout(resizeTimer),{once:true})
     const ui={spot,engaged,knob:$('#stick b'),message}
     field.attach(world,musicPoint,musicTime)
     nav=controls(world,canvas,ui)
@@ -320,7 +332,9 @@ async function start(){
     cams=stations(nav,ui)
     clock=skyClock(world,nav,message)
     await clock.init(params)
+    if(stop)return
     const restored=await resume.restore(nav,clock,chart,spots)
+    if(stop)return
     if(restored){
       pending=null
       message('中断前の視点に戻りました')
@@ -329,7 +343,9 @@ async function start(){
       if(params.has('spot')&&spots[+params.get('spot')-1])go(spots[+params.get('spot')-1])
       if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()||s.code===params.get('venue')))
       if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
+      if(stop)return
       if((params.has('hour')||params.has('sun'))&&(params.has('spot')||params.has('venue')))await clock.init(params)
+      if(stop)return
       if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
     }
     if(pending)await show.start(pending,params.has('at')?Number(params.get('at')):undefined,params.get('view'))
@@ -338,16 +354,22 @@ async function start(){
     }else if(nav.focus.mode==='walk'){
       await world.detail(nav.focus.base,41,1).catch(e=>console.warn('入口の読み込み',e))
     }
+    if(stop)return
     if(!restored&&!pending&&params.get('inside')==='P12')await gallery.enter(+params.get('stop')||1)
     if(stop)return
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&!stop)resume.save(nav,clock,show.active||gallery.active,true)
-    })
+    },{signal:modelSignal})
     await new Promise(requestAnimationFrame)
     await drawFrame(performance.now(),true)
     if(stop)return
     const gl=world.renderer.getContext()
-    if(gl.isContextLost()||gl.getError()===gl.OUT_OF_MEMORY){
+    // 起動時だけ、先に別のエラーが立ったときもメモリ不足を確認する。
+    if(gl.isContextLost()){fail('3D表示が中断されました。再読み込みするか、表示方法を切り替えてください。');return}
+    for(let i=0;i<8;i++){
+      const error=gl.getError()
+      if(error===gl.NO_ERROR)break
+      if(error!==gl.OUT_OF_MEMORY)continue
       fail('3D表示に必要なメモリが足りません。表示方法を切り替えてお試しください。')
       return
     }
@@ -355,7 +377,7 @@ async function start(){
   }catch(e){
     if(stop)return
     console.error(e)
-    fail(canvas.getContext('webgl2')?'会場のデータを読み込めませんでした。通信環境を確認して再読み込みしてください。':null)
+    fail($('#loading').value>0?'会場のデータを読み込めませんでした。通信環境を確認して再読み込みしてください。':null)
   }
 }
 start()

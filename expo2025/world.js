@@ -111,6 +111,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     boxes:db[key].map(({min,max})=>new T.Box3(new T.Vector3(...min),new T.Vector3(...max))),
     hi:null,d:Infinity,last:0
   }))
+  // rank は配列の順序だけを変える。6館の近景の有無は同じグループを直接参照する。
+  const byGroup=Object.fromEntries(groups.map(g=>[g.key,g]))
   for(const m of low){classifyShell(m,false);siteShell(m)}
   withoutOldGates(low)
   const reborn=await osaka(scene,light,low,mobile)
@@ -306,7 +308,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     india.update(camera,seconds)
     usa.update(camera,seconds)
     tm.update(camera,seconds)
-    austria.update(camera.position,groups.some(g=>g.key==='52'&&g.hi))
+    austria.update(camera.position,!!byGroup['52']?.hi)
     gateways.update(camera.position,seconds)
     if(!film && now-last>.42){
       last=now
@@ -320,7 +322,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     meshFence.visible=false
     pair.update(camera.position)
     spanish.update(camera.position)
-    korean.update(seconds,groups.some(g=>g.key==='4'&&g.hi),camera)
+    korean.update(seconds,!!byGroup['4']?.hi,camera)
     const entering=wasHigh&&camera.position.y<5
     if(camera.position.y>8)wasHigh=true
     else if(entering)wasHigh=false
@@ -345,7 +347,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     paint(seconds,travelClock,active)
   }
   function paint(seconds,travelClock,active){
-    light.update(camera.position,seconds)
+    light.update(camera.position,seconds,landscape.view)
     meshFence.visible=true
     fittings.group.visible=true
     fittings.update(camera)
@@ -354,11 +356,11 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     shows.update(seconds)
     arch.illuminate(seconds,jets.material.uniforms.score.value)
     dust.visible=!!(light.uniforms.dream.value&&light.uniforms.night.value)
-    stair.update(camera,groups.some(g=>g.key==='47'&&g.hi))
-    eastNtt.update(camera,seconds,groups.some(g=>g.key==='0'&&g.hi))
+    stair.update(camera,!!byGroup['47']?.hi)
+    eastNtt.update(camera,seconds,!!byGroup['0']?.hi)
     // ショーをシークしても、散策中の鏡膜と音は同じ連続時刻を使う。
-    pavilion.update(camera,travelClock,groups.some(g=>g.key==='60'&&g.hi))
-    waReflection?.(camera,groups.some(g=>g.key==='17'&&g.hi))
+    pavilion.update(camera,travelClock,!!byGroup['60']?.hi)
+    waReflection?.(camera,!!byGroup['17']?.hi)
     infinity.update(camera,seconds)
     draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
     post.composite()

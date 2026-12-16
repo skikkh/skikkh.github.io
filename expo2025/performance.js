@@ -1,3 +1,4 @@
+import {modelSignal} from './resources.js'
 import {waterTraces} from './water-traces.js'
 import {mistGlints} from './mist-glints.js'
 import {waterDrawing} from './water-drawing.js'
@@ -68,17 +69,64 @@ export function performances(scene,light,jets,mobile,film){
     return null
   }
   let swarm=null,fire=null,name=null,token=0
+  // 再入場時には同じ版指定の HTTP キャッシュから展開する。
+  // 直後の見直しは保持し、別の公演へ移る時は大きな記録を同時に持たない。
+  let wanted=null,expiry=0
+  function retire(id){
+    const item=cache[id]
+    if(!item)return
+    delete cache[id]
+    if(id==='drone'||id==='fire'){
+      const root=id==='drone'?item.swarm:item.group
+      if(item===swarm)swarm=null
+      if(item===fire)fire=null
+      root.removeFromParent()
+      root.traverse(m=>{
+        m.geometry?.dispose()
+        m.material?.dispose()
+      })
+    }else{
+      for(const key of ['score','impulse','emit','ledCore','sections']){
+        const ref=u[key]
+        if(ref.value&&(ref.value===item.impulse||ref.value===item.texture||ref.value===item.illuminated||
+          ref.value===item.emit||ref.value===item.ledCore||ref.value===item.profile))ref.value=null
+      }
+      item.impulse.dispose()
+      if(id==='day')item.texture.dispose()
+      else item.dispose(surface)
+    }
+  }
+  function trim(){
+    for(const id of Object.keys(cache))if(id!==wanted&&id!==name)retire(id)
+  }
+  if(!film)modelSignal.addEventListener('abort',()=>{
+    token++
+    clearTimeout(expiry)
+    name=wanted=null
+    trim()
+  },{once:true})
   async function play(id,at){
     const seq=++token
+    if(!film){
+      clearTimeout(expiry)
+      wanted=id
+      if(id)trim()
+    }
     if(id&&!cache[id]){
       pending[id]??=Promise.resolve(load(id)).then(result=>{
         cache[id]=result
+        if(!film&&id!==wanted&&id!==name)retire(id)
       }).finally(()=>{delete pending[id]})
       await pending[id]
     }
+    if(seq!==token)return false
     if(id==='night')await traces.prepare(at)
     if(seq!==token)return false
     name=id
+    if(!film){
+      if(id)trim()
+      else expiry=setTimeout(trim,45000)
+    }
     if(swarm)swarm.swarm.visible=false
     if(fire)fire.group.visible=false
     stage.visible=id==='night'||id==='drone'||id==='fire'

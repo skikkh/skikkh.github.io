@@ -850,7 +850,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     const transform=new T.Matrix4()
     uniforms[i?'closeShadow':'shadow']=wrap(fb.depthTexture)
     uniforms[i?'nearTransform':'shadowTransform']=wrap(transform)
-    return function(center){
+    return function(center,distant){
       cam.position.copy(center).addScaledVector(sun,i?130:1000)
       cam.lookAt(center)
       cam.updateMatrixWorld()
@@ -859,11 +859,17 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
       scene.overrideMaterial=depth
       dome.visible=false
       for(const item of cutouts)item.m.material=item.cutout
-      renderer.render(scene,cam)
-      for(const item of cutouts)item.m.material=item.mat
-      dome.visible=true
-      scene.overrideMaterial=null
-      renderer.setRenderTarget(null)
+      // 近影の箱は中心から最大約150m。半径800m以内では1kmより遠い対岸群は入らない。
+      const skip=i&&distant?.visible&&center.x*center.x+center.z*center.z<800*800
+      if(skip)distant.visible=false
+      try{renderer.render(scene,cam)}
+      finally{
+        if(skip)distant.visible=true
+        for(const item of cutouts)item.m.material=item.mat
+        dome.visible=true
+        scene.overrideMaterial=null
+        renderer.setRenderTarget(null)
+      }
     }
   })
   // 通常の材質は同じプログラムを共有する。専用の描画を追加した材質だけ、
@@ -891,14 +897,14 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     return mat
   }
   let dirty=true,near=v3(999,0,0)
-  function update(p,sec){
+  function update(p,sec,distant){
     uniforms.time.value=sec
     rig.update(p)
     dome.position.copy(p)
     if(dirty)maps[0](v3())
     if(dirty||near.distanceTo(p)>22){
       near.copy(p)
-      maps[1](v3(p.x,6,p.z))
+      maps[1](v3(p.x,6,p.z),distant)
     }
     dirty=false
   }

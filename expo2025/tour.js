@@ -571,6 +571,8 @@ export function controls(world,canvas,ui){
   })
   addEventListener('keyup',e=>keys.delete(e.code))
   addEventListener('blur',stop)
+  const before=V(0,0,0)
+  const held=(key,a)=>Number(keys.has(key)||keys.has(a))
   function tick(dt,showTime=0,venueTime=rideNow+dt){
     rideNow=venueTime
     if(ride)rideStep(venueTime)
@@ -581,15 +583,14 @@ export function controls(world,canvas,ui){
       world.aim(point.p,point.t,point.fov,point.roll||0)
       return
     }
-    const k=(key,a)=>Number(keys.has(key)||keys.has(a))
-    let dx=k('KeyD','ArrowRight')-k('KeyA','ArrowLeft')+stick.x
-    let dz=k('KeyW','ArrowUp')-k('KeyS','ArrowDown')-stick.y
-    const before=view.base.clone()
+    let dx=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+stick.x
+    let dz=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')-stick.y
+    before.copy(view.base)
     if(!ride&&(dx||dz)){
       if(assist)drive('')
       moved=true
       let speed=(aim.mode==='air'?Math.max(8,aim.range*.23):2.25)*dt/Math.max(1,Math.hypot(dx,dz))
-      const boost=k('ShiftLeft','ShiftRight')?2.42:1
+      const boost=held('ShiftLeft','ShiftRight')?2.42:1
       speed*=walking()?Math.min(12,rate*boost):boost
       let a=aim.yaw
       if(aim.mode==='show'||aim.mode==='food'||aim.mode==='seat')drag(-dx*dt*180,dz*dt*180)

@@ -180,7 +180,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
   const surfaces=new Map(),frustum=new T.Frustum(),clip=new T.Matrix4()
   for(const obj of park.patches){
     const k=obj.level.toFixed(3)
-    if(!surfaces.has(k))surfaces.set(k,{level:obj.level,target:make(),projection:new T.Matrix4(),objs:[]})
+    if(!surfaces.has(k))surfaces.set(k,{level:obj.level,target:make(),projection:new T.Matrix4(),band:2,objs:[]})
     const sheet=surfaces.get(k),mat=obj.mesh.material.uniforms
     sheet.objs.push(obj)
     mat.reflection=wrap(sheet.target.texture)
@@ -196,7 +196,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     function mirrorPass(level,buffer,transform,scale,overScan){
       const w=Math.max(2,Math.ceil(targetBuffer.width*scale)),h=Math.max(2,Math.ceil(targetBuffer.height*scale))
       if(buffer.width!==w||buffer.height!==h)buffer.setSize(w,h)
-      cam.copy(camera)
+      cam.copy(camera,false)
       cam.zoom/=overScan
       cam.updateProjectionMatrix()
       cam.position.y=2*level-camera.position.y
@@ -230,7 +230,10 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
         if(mesh.visible)dist=Math.min(dist,bounds.distanceToPoint(p))
       }
       if(!grove||dist>78||dist>42&&p.y<8)continue
-      const k=dist<=19?(film?.91:mobile?.53:.748):dist<=40?.454:.26
+      // 手前に寄る時の解像度は従来通り。遠ざかる時だけ余裕を設けて境界付近の再確保を防ぐ。
+      const band=dist<=19+(!film&&sheet.band===0?1.5:0)?0:dist<=40+(!film&&sheet.band<2?1.5:0)?1:2
+      sheet.band=band
+      const k=band===0?(film?.91:mobile?.53:.748):band===1?.454:.26
       mirrorPass(sheet.level,sheet.target,sheet.projection,k,1.093)
       for(const {mesh} of sheet.objs)mesh.material.uniforms.pondReady.value=1
     }

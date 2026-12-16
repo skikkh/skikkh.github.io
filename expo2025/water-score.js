@@ -14,13 +14,20 @@ import {redTide} from './red-tide.js'
 import {nozzles} from './basin-layout.js'
 
 // 前後の収録の時計は変換時に合わせる。実行時の再生、逆方向のシーク、静止で同じ灯体を使う。
-function raster(w,h){
+function image(w,h){
   const tex=new T.DataTexture(new Uint8Array(4*w*h),w,h,T.RGBAFormat)
   tex.magFilter=tex.minFilter=T.LinearFilter
   tex.needsUpdate=true
   return tex
 }
 export async function waterScore(){
+  // 補間用の二面と移流用の二面も含め、今回作るテクスチャだけを終了時に戻す。
+  const owned=[]
+  const raster=(w,h)=>{const t=image(w,h);owned.push(t);return t}
+  function dispose(surface){
+    for(const key of ['a','b'])if(owned.includes(surface[key].value))surface[key].value=null
+    for(const t of owned)t.dispose()
+  }
   const [buf,pulses,wash,sections,spots,redData,clockData,ledData,glintData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('section-runs'),unpack('fan-points'),unpack('red-tide'),unpack('lamp-clock'),unpack('led-core'),unpack('fixed-glints')])
   const glints=fixedGlints(glintData,nozzles.length)
   const wave=redTide(redData,nozzles.length)
@@ -169,5 +176,5 @@ export async function waterScore(){
     surface.a.value=read(i);surface.b.value=read(i+1);surface.u.value=u
     linked.update(curves,i,u,surface)
   }
-  return {illuminated,profile,emit,update,ledCore:direct.texture}
+  return {illuminated,profile,emit,update,ledCore:direct.texture,dispose}
 }

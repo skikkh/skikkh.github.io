@@ -1,3 +1,4 @@
+import {discardBuffer} from './static-memory.js'
 import {volumeTexture} from './volume-layers.js'
 import {readModel,modelTexture} from './resources.js'
 import {heightBlocks} from './height-blocks.js'
@@ -15,6 +16,7 @@ export async function voxel(name,w,h,d){
     const [day,night]=await Promise.all([unpack(name),unpack('lamplight')])
     data=new Uint8Array(day.byteLength+night.byteLength)
     data.set(new Uint8Array(day));data.set(new Uint8Array(night),day.byteLength)
+    discardBuffer(day);discardBuffer(night)
   }else data=new Uint8Array(await unpack(name))
   const rgba=['cloud','bounce'].includes(name)
   if(data.length!==w*h*d*(rgba?4:1))throw Error(name)
@@ -135,6 +137,8 @@ export async function loadMeshes(name,material,signal){
     geo.computeBoundingSphere()
     parts.push({geo,group,label})
   }
+  // 全頂点・面は独立配列に展開済み。外壁区分は意匠の別バッファを参照する。
+  discardBuffer(raw)
   // 1枚の失敗で同じ区画の他の画像や作成済みジオメトリを残さない。
   const owned=new Map(),built=[]
   try{

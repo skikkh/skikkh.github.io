@@ -20,15 +20,25 @@ const early=[
   'silver.dat','fixtures.json','radiosity.dat','basins.json'
 ]
 // 復帰は別ページで行う。同一ページでの通常の先読み終了と、致命的な停止を区別する。
+// 携帯幅で再入場したとき、ブラウザに残らず再転送された大きな3本だけを短時間保持。
+// 確認した版の圧縮済みの Blob に限る。展開した配列や書き換え後の座標は共有しない。
+const repeats=new Map(),large=new Set(['model/paths.dat','model/fire-lights.dat','model/tide.dat'])
+let timeout
+function expire(){
+  clearTimeout(timeout)
+  repeats.clear()
+}
 const session=new AbortController()
 export const modelSignal=session.signal
 export function stopModels(){
   endModels()
+  expire()
   session.abort()
 }
 let queue
 export function beginModels(mobile=false){
-  if(modelSignal.aborted)return
+  if(modelSignal.aborted||queue)return
+  const unclaimed=new Map()
   const pending=new Set(early.map(f=>modelTexture(f,mobile))),ready=new Map()
   let running=0,demanded=false
   const pump=(consume=false)=>{
@@ -38,21 +48,33 @@ export function beginModels(mobile=false){
       const path=pending.values().next().value
       pending.delete(path)
       running++
-      const request=download(path,'prepared').finally(()=>{running--;pump()})
+      const controller=new AbortController(),cancel=()=>controller.abort()
+      unclaimed.set(path,cancel)
+      modelSignal.addEventListener('abort',cancel,{once:true})
+      const request=download(path,'prepared',null,controller.signal).finally(()=>{
+        modelSignal.removeEventListener('abort',cancel)
+        unclaimed.delete(path)
+        running--;pump()
+      })
       // 呼び出し側でのみ失敗を確定する。未消費の先読み失敗を未処理にしない。
       request.catch(()=>{})
       ready.set(path,request)
     }
   }
-  queue={pending,ready,pump}
+  queue={pending,ready,pump,unclaimed}
   pump()
 }
 export function endModels(){
-  queue?.pending.clear()
-  queue?.ready.clear()
+  if(!queue)return
+  queue.pending.clear()
+  // 正常終了では既に読取側へ渡した要求を残し、未使用の先読みだけを止める。
+  for(const cancel of queue.unclaimed.values())cancel()
+  queue.ready.clear()
   queue=null
 }
 export async function readModel(path,type='json',signal=modelSignal){
+  if(signal.aborted||modelSignal.aborted)throw new DOMException('取得を中断しました','AbortError')
+  if(signal!==modelSignal&&AbortSignal.any)signal=AbortSignal.any([signal,modelSignal])
   let job=queue?.ready.get(path)
   if(!job&&queue&&path==='model/letters.json'){
     queue.pending.delete(path)
@@ -64,15 +86,23 @@ export async function readModel(path,type='json',signal=modelSignal){
     return download(path,type,null,signal)
   }
   // 文字形状を各館が個別に扱えるよう、元のバイト列だけを共有。
+  queue.unclaimed.delete(path)
   if(path!=='model/letters.json')queue.ready.delete(path)
   queue.pump(true)
-  const saved=await job
-  if(signal.aborted)throw new DOMException('取得を中断しました','AbortError')
+  let saved
+  try{saved=await job}
+  catch(e){
+    if(queue?.ready.get(path)===job)queue.ready.delete(path)
+    throw e
+  }
+  if(signal.aborted||modelSignal.aborted)throw new DOMException('取得を中断しました','AbortError')
   return type==='blob'?saved.blob:download(path,type,saved,signal)
 }
 
 async function download(path,type='json',saved,signal=modelSignal){
   const url=asset(path)
+  const reusable=type==='gzip'&&large.has(path)
+  if(reusable&&!saved&&repeats.has(url))saved={blob:repeats.get(url),attempt:0}
   for(let attempt=saved?.attempt??0;;attempt++){
     if(signal.aborted)throw new DOMException('取得を中断しました','AbortError')
     const retry=attempt<2
@@ -81,12 +111,26 @@ async function download(path,type='json',saved,signal=modelSignal){
       r=attempt===saved?.attempt?new Response(saved.blob):await fetch(url,{signal,cache:attempt?'reload':url!==path?'force-cache':'default'})
       if(r.ok){
         if(type==='prepared')return {blob:await r.blob(),attempt}
-        if(type==='gzip')return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+        if(type==='gzip'){
+          // 先読みした Blob の Response は fetch の中断に連動しない。
+          const blob=reusable?(attempt===saved?.attempt?saved.blob:await r.blob()):null
+          const stream=blob?blob.stream():r.body
+          const data=await new Response(stream.pipeThrough(new DecompressionStream('gzip'),{signal})).arrayBuffer()
+          if(signal.aborted||modelSignal.aborted)throw new DOMException('展開を中断しました','AbortError')
+          if(blob&&blob.size<=10*1024*1024){
+            repeats.set(url,blob)
+            clearTimeout(timeout)
+            timeout=setTimeout(expire,180000)
+            timeout.unref?.()
+          }
+          return data
+        }
         if(type==='arrayBuffer')return await r.arrayBuffer()
         if(type==='blob')return await r.blob()
         return await r.json()
       }
     }catch(error){
+      if(reusable&&repeats.get(url)===saved?.blob)repeats.delete(url)
       if(signal.aborted||!retry||!(error instanceof TypeError))throw error
     }
     if(r&&!r.ok){

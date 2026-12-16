@@ -126,12 +126,22 @@ export function atlas(w,nav,go,ui){
   const focus=$('#mapTitle'),pins=$('#pins')
   let mode='tour',group=spots,highlight=null,scale=1,cx=0,cz=-6,drag=null,open=false
   let fs=0,angle=0,labels=true
+  const mini={}
+  radar.addEventListener('contextrestored',()=>{mini.width=0})
   const tw=1.25
   function diagram(canvas,zoom,x,z,isMini){
     const ratio=Math.min(2,devicePixelRatio||1)
     const a=canvas.clientWidth,b=canvas.clientHeight
     if(!a||!b)return
-    if(canvas.width!==Math.round(a*ratio)||canvas.height!==Math.round(b*ratio)){
+    const resized=canvas.width!==Math.round(a*ratio)||canvas.height!==Math.round(b*ratio)
+    // 地図の下絵は固定。移動・方位・縮尺・画素比のどれかが変わった時だけ縮小合成する。
+    if(isMini&&!resized&&mini.width===a&&mini.height===b&&mini.ratio===ratio&&mini.zoom===zoom&&
+      mini.x===x&&mini.z===z&&mini.yaw===nav.focus.yaw)return
+    if(isMini){
+      mini.width=a;mini.height=b;mini.ratio=ratio;mini.zoom=zoom
+      mini.x=x;mini.z=z;mini.yaw=nav.focus.yaw
+    }
+    if(resized){
       canvas.width=Math.round(a*ratio);canvas.height=Math.round(b*ratio)
     }
     const g=canvas.getContext('2d')
@@ -301,8 +311,9 @@ export function atlas(w,nav,go,ui){
     b.className='marker';b.textContent=s.name;b.hidden=true
     b.onclick=()=>go(s)
     pins.appendChild(b)
-    return {s,b,p:new Vector3(...s.mark)}
+    return {s,b,p:new Vector3(...s.mark),x:NaN,y:NaN}
   })
+  const projected=new Vector3(),used=new Float64Array(6)
   let last=-1
   function update(sec){
     if(document.body.dataset.act)return
@@ -314,19 +325,25 @@ export function atlas(w,nav,go,ui){
       }
       last=sec
     }
-    pins.hidden=!labels||nav.focus.mode!=='air'||nav.focus.range<89
-    if(pins.hidden)return
-    const width=innerWidth,height=innerHeight
-    const used=[]
-    for(const {s,b,p} of anchors){
-      const v=p.clone().project(w.camera),x=(v.x+1)*width*.5,y=(1-v.y)*height*.5-59
-      let ok=v.z<1&&x>(width<620?53:76)&&x<width-(width<620?54:85)&&y>Math.min(126,height*.27)&&y<height-(width<940?198:151)&&s.index!==nav.spot.index
-      if(ok&&used.length>=(width<620?2:3))ok=false
-      if(ok&&used.some(([a,b])=>Math.abs(x-a)<139&&Math.abs(y-b)<66))ok=false
+    const hide=!labels||nav.focus.mode!=='air'||nav.focus.range<89
+    if(pins.hidden!==hide)pins.hidden=hide
+    if(hide)return
+    const width=innerWidth,height=innerHeight,limit=width<620?4:6
+    let count=0
+    for(const anchor of anchors){
+      const {s,b,p}=anchor
+      const v=projected.copy(p).project(w.camera),x=(v.x+1)*width*.5,y=(1-v.y)*height*.5-59
+      let ok=count<limit&&v.z<1&&x>(width<620?53:76)&&x<width-(width<620?54:85)&&y>Math.min(126,height*.27)&&y<height-(width<940?198:151)&&s.index!==nav.spot.index
+      for(let i=0;ok&&i<count;i+=2)if(Math.abs(x-used[i])<139&&Math.abs(y-used[i+1])<66)ok=false
       if(ok){
-        used.push([x,y]);b.style.transform='translate3d('+Math.round(x)+'px,'+Math.round(y)+'px,0) translateX(-50%)'
+        used[count++]=x;used[count++]=y
+        const left=Math.round(x),top=Math.round(y)
+        if(anchor.x!==left||anchor.y!==top){
+          anchor.x=left;anchor.y=top
+          b.style.transform='translate3d('+left+'px,'+top+'px,0) translateX(-50%)'
+        }
       }
-      b.hidden=!ok
+      if(b.hidden===ok)b.hidden=!ok
     }
   }
   function step(point,d){

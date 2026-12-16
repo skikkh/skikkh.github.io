@@ -9,14 +9,14 @@ export function returnView(){
   try{
     const item=JSON.parse(sessionStorage.getItem(key))
     const age=Date.now()-item?.time
-    if(item?.url===u.href&&age>=0&&age<300000&&
+    if(item?.url===u.href&&Number.isFinite(item.time)&&age>=0&&age<300000&&
        (item.retry||document.body.dataset.recovery==='lite'||document.wasDiscarded||performance.getEntriesByType('navigation')[0]?.type==='reload'))prior=item
   }catch{}
-  // 軽量再開の準備中に再び中断された場合、元の有効期限のまま視点を残す。
-  if(prior&&document.body.dataset.recovery==='lite')last='pending'
+  // 通常の再試行でも、再開準備中の強制終了に備えて最初の保存まで元の期限で保持。
+  if(prior)last='pending'
   else forget()
   addEventListener('pagehide',()=>{leaving=true;if(!retry)forget()})
-  addEventListener('pageshow',()=>{leaving=false;last=''})
+  addEventListener('pageshow',e=>{leaving=false;if(e.persisted)last=''})
   function save(nav,clock,skip,force=false){
     if(!nav||!clock||leaving)return
     const now=performance.now()

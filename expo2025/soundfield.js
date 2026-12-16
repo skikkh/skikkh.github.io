@@ -162,7 +162,8 @@ export function soundfield(player){
   }
   label()
   // 許可済みなら入場時から。初訪問では通常のドラッグ、タップ、キー入力でも再開できる。
-  allow()
+  // 会場の最初の取得と音声機器の準備を重ねる。利用者の入力からの再開は同期のまま。
+  queueMicrotask(()=>{if(!ctx)allow()})
   for(const k of ['pointerdown','pointerup','keydown','click','touchstart','touchend'])document.addEventListener(k,intent,true)
   function change(value){
     muted=value
@@ -244,6 +245,12 @@ export function soundfield(player){
     attach(w,point=listener,hour=time){world=w;listener=point;time=hour;resume()},
     update(t){clock=t;tick()},
     enable:()=>allow(true),
-    halt(){stopped=true;clearInterval(timer);release()}
+    halt(){
+      stopped=true;clearInterval(timer)
+      try{release()}finally{
+        world=null
+        if(ctx){ctx.onstatechange=null;if(ctx.state!=='closed')ctx.close().catch(()=>{})}
+      }
+    }
   }
 }

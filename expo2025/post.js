@@ -216,13 +216,14 @@ export function finish(renderer,camera,light,mobile,film){
     uniforms.mistSize.value.set(fog.width,fog.height)
     uniforms.size.value.set(w,h)
   }
+  const inverse=new T.Quaternion()
   function composite(){
     const m=camera.projectionMatrix.elements,h=1/m[5]
     uniforms.principal.value.set(m[8],m[9])
     uniforms.nearFar.value.set(camera.near,camera.far)
     uniforms.projection.value.set(h*camera.aspect,h)
     const s=uniforms.sunUV.value
-    s.copy(light.uniforms.sun.value).applyQuaternion(camera.quaternion.clone().invert())
+    s.copy(light.uniforms.sun.value).applyQuaternion(inverse.copy(camera.quaternion).invert())
     if(s.z<-.2)s.set(.5*(1-m[8])-s.x/(2*h*camera.aspect*s.z),.5*(1-m[9])-s.y/(2*h*s.z),1)
     else s.set(0,0,0)
     const now=performance.now()*.001

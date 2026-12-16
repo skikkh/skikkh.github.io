@@ -28,27 +28,31 @@ export function shores(raw,plan,landscape){
     pools.add(pool)
     off+=10
   }
-  const changed=new Map()
+  // 各水際と同じ高さで交わる辺のXを先に求め、全ての格子点で辺を走査し直さない。
+  function crossings(poly,z,out){
+    out.length=0
+    for(let i=0;i<poly.length;i++){
+      const a=poly[i],b=poly[(i+1)%poly.length]
+      if((a[1]>z)!==(b[1]>z))out.push(a[0]+(b[0]-a[0])*(z-a[1])/(b[1]-a[1]))
+    }
+    out.sort((a,b)=>a-b)
+  }
+  const changed=new Map(),hit=[],old=[]
   for(const j of pools){
     // 同じポリゴンの内側だけを歩行禁止に追加。光量の上位ビットは維持。
     const poly=plan.pools[j][1]
     const v=poly.map(p=>p[1])
     for(let t=Math.floor(Math.min(...v)*10);t<=Math.ceil(Math.max(...v)*10);t++){
-      const z=t*.1,hit=[]
-      for(let i=0;i<poly.length;i++){
-        const [a,b]=poly[i],[c,d]=poly[(i+1)%poly.length]
-        if((b>z)!==(d>z))hit.push(a+(c-a)*(z-b)/(d-b))
-      }
-      hit.sort((a,b)=>a-b)
+      const z=t*.1
+      crossings(poly,z,hit)
+      if(!hit.length)continue
+      let cursor=0,ready=false
       for(let n=0;n<hit.length;n+=2)for(let s=Math.ceil(hit[n]*10);s<hit[n+1]*10;s++){
         const k=4*(s+660+1521*(1660+t))+3
         if(landscape[k]&7)continue
-        let prior=false
-        for(let a=0;a<poly.length;a++){
-          const [u,v]=before[j][a],[w,q]=before[j][(a+1)%poly.length]
-          if((v>z)!==(q>z)&&u+(w-u)*(z-v)/(q-v)>s*.1)prior=!prior
-        }
-        if(!prior){
+        if(!ready){crossings(before[j],z,old);ready=true}
+        while(cursor<old.length&&old[cursor]<=s*.1)cursor++
+        if((old.length-cursor)%2===0){
           landscape[k]|=j+1
           landscape[k-3]=0
           changed.set(s+t*4096,[s,t])
@@ -62,9 +66,11 @@ export function shores(raw,plan,landscape){
     if(ix!==-1){
       plan.lights.splice(ix,1)
       const lamps=plan.lights.map(([a,b,c,d])=>[Math.round((a+.32*c)*10),Math.round((b+.32*d)*10)])
+      // 75格子以上離れると上位5ビットへの寄与は丸めで0。
+      const close=lamps.filter(([x,z])=>x>352-75&&x<505+75&&z> -999-75&&z< -846+75)
       for(let j=-999;j<=-846;j++)for(let i=352;i<=505;i++){
         let d=Infinity
-        for(const [x,z] of lamps)d=Math.min(d,(i-x)**2+(j-z)**2)
+        for(const [x,z] of close)d=Math.min(d,(i-x)**2+(j-z)**2)
         const k=4*(i+660+(1660+j)*1521)+3
         landscape[k]=(landscape[k]&7)|8*Math.round(31/(1+d*.0109))
       }
