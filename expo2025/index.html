@@ -31,15 +31,15 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=00c69a6266')
+      const updated=classic.getAttribute('href').endsWith('?v=d01524ddb8')
       const enabled=updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       if(enabled){
-        classic.href='./tour-0018de265289e5.js'
+        classic.href='./tour-11b1a8b5b48bb3.js'
         const pack=document.createElement('link')
         pack.rel='preload'
         pack.as='fetch'
         pack.crossOrigin='anonymous'
-        pack.href='./scene-696022cd624b14.dat'
+        pack.href='./scene-ed8e4874b610c9.dat'
         links.append(pack)
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
@@ -499,7 +499,7 @@
         if(document.body.dataset.recovery==='paused')break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-0018de265289e5.js'?'./tour-0018de265289e5.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-11b1a8b5b48bb3.js'?'./tour-11b1a8b5b48bb3.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry)await import(entry);else throw error}
         break
