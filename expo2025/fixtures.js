@@ -134,7 +134,7 @@ export function channel(scene,letters,light){
     return m
   }
 }
-export async function illumination(scene,light,mobile,ground){
+export async function illumination(scene,light,mobile,ground,sky){
   const [data,letters]=await Promise.all(['fixtures','letters'].map(f=>readModel('model/'+f+'.json')))
   const group=new T.Group(),metal=new T.Group()
   group.name='照明と入口';metal.name='天井灯・手すり灯の器具'
@@ -162,8 +162,9 @@ export async function illumination(scene,light,mobile,ground){
   }
   for(const key of ['inner','outer']){
     const sign=key==='inner'?1:-1
-    for(const [x,y,z] of data[key]){
-      if(key==='inner'&&overLiftLanding(x,z))continue
+    for(const [px,py,pz] of data[key]){
+      if(key==='inner'&&overLiftLanding(px,pz))continue
+      const [x,y,z]=sky.anchor(px,py,pz,key==='inner')
       const u=Math.atan2(z,x),dx=Math.cos(u)*sign,dz=Math.sin(u)*sign
       const {mount,lamp,disc}=bay(x,z)
       const a=V(x+.109*dx,y-.028,z+.109*dz)

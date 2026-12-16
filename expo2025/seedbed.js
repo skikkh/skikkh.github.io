@@ -1,3 +1,4 @@
+import {fitParkFoliage} from './park-seats.js'
 import {avenuePaving,avenueSoil} from './avenue-beds.js'
 import {linkGrass,linkBed} from './roof-links.js'
 // トイレ4の手洗い前。植込みの推定範囲に含まれた床のみ対象。
@@ -663,7 +664,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
         const t=field.cells.get(key(i,j))
         if(!t||t.shadowOnly)continue
         active.add(t)
-        const rows=t.rows??=specimens(t,nav.park.ground)
+        const rows=t.rows??=fitParkFoliage(t,specimens(t,nav.park.ground),nav.park.ground)
         for(let k=0;k<rows.length;k+=9){
           const x=rows[k],y=rows[k+1],z=rows[k+2]
           if(clayFloor(x,z))continue

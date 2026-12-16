@@ -196,7 +196,7 @@ export function controls(world,canvas,ui){
   function guided(){
     const a=origin+turn/R
     let x=R*Math.cos(a),z=R*Math.sin(a)
-    aim.base.set(x,nav.height(x,z)+1.67,z)
+    aim.base.set(x,(nav.sky.slab(x,z)??nav.height(x,z))+1.67,z)
     aim.yaw=Math.PI+a+panOffset
     lapPos.value=String(Math.round(1000*turn/L))
     document.getElementById('lapMark').textContent=Math.floor(100*turn/L)+'%'
@@ -214,7 +214,7 @@ export function controls(world,canvas,ui){
   }
   loop.onclick=startLap
   forward.onclick=()=>drive(assist?'':'forward')
-  const hidePace=walkPace(document.getElementById('walk'),pace,n=>{rate=n})
+  const paceMenu=walkPace(document.getElementById('walk'),pace,n=>{rate=n})
   lapPos.oninput=()=>{
     turn=Number(lapPos.value)*L*.001
     guided();view={...aim,base:aim.base.clone()}
@@ -303,10 +303,12 @@ export function controls(world,canvas,ui){
     if(typeof link==='number')return link
     const platform=boardingHeight(x,z,aim.mode==='roof')
     if(platform!==undefined)return platform
-    return aim.mode==='roof'?(linkLevel(x,z,aim.base.y)??nav.height(x,z)):(world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    if(aim.mode==='roof')return linkLevel(x,z,aim.base.y)??nav.sky.high(x,z)??nav.sky.slab(x,z)??nav.height(x,z)
+    return (world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
+    if(nav.sky.blocked(x,z,aim.base.y))return false
     const hall=elevatorAccess(x,z,true,aim.base.y)
     if(hall!==undefined)return hall!==false
     if(linkBarrier(x,z,aim.base.y))return false
@@ -399,7 +401,7 @@ export function controls(world,canvas,ui){
     }
   }
   function stop(){
-    hidePace()
+    paceMenu.close()
     drive('')
     keys.clear();touches.clear()
     stick.x=stick.y=0
@@ -734,11 +736,16 @@ export function controls(world,canvas,ui){
   }
   function exit(){restore();saved=null}
   place(spots[0]);tick(.03)
-  function resume(location,origin){
+  function resume(location,origin,progress={}){
     place(location)
+    paceMenu.restore(progress.rate)
+    if(walking()&&Number.isFinite(progress.travel)&&progress.travel>0&&progress.travel<1e6){
+      travel=progress.travel
+      distance.textContent=(travel<10?travel.toFixed(1):Math.floor(travel))+' m'
+    }
     if(origin.mode===location.mode)point=origin
     moved=true
     ui.engaged()
   }
-  return {place,resume,walk,sky,show,face,exit,stop,zoom,tick,land,near,home:()=>ride?.elevator?leaveLift():place(point),get focus(){return view},get spot(){return point},get moved(){return moved}}
+  return {place,resume,get progress(){return {rate,travel:assist==='lap'?turn:travel}},walk,sky,show,face,exit,stop,zoom,tick,land,near,home:()=>ride?.elevator?leaveLift():place(point),get focus(){return view},get spot(){return point},get moved(){return moved}}
 }

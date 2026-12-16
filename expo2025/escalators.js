@@ -36,24 +36,16 @@ export function overLiftLanding(x,z){
   })
 }
 
-// scenery.js の半径 307.88 m の柵だけに使う。p/q はその区間専用の Vector3。
-export function fitEscalatorRail(p,q){
+// 乗降口の網の端を、既存のガラス側壁に合わせる。鉛直方向は網の上端を保つ。
+export function railOffset(x,z,end){
   for(const b of sites){
-    const u=(p.x-b.x)*b.c+(p.z-b.z)*b.s
-    if(u<b.end-.1||u>b.end+2.5)continue
-    const v=(p.z-b.z)*b.c-(p.x-b.x)*b.s
-    if(Math.abs(v)>b.guard+2)continue
-    const w=(q.z-b.z)*b.c-(q.x-b.x)*b.s
-    const a=Math.abs(v)<b.guard,d=Math.abs(w)<b.guard
-    if(a&&d)return false
-    if(a||d){
-      const t=((a?Math.sign(w):Math.sign(v))*b.guard-v)/(w-v)
-      const end=a?p.lerp(q,t):q.lerp(p,1-t)
-      end.y=b.h+.01
-    }
-    return p.distanceToSquared(q)>.0016
+    const dx=x-b.x,dz=z-b.z,u=dx*b.c+dz*b.s
+    if(u<b.end-.1||u>b.end+1)continue
+    const v=dz*b.c-dx*b.s
+    if(Math.abs(v)>b.guard+(end?.12:0))continue
+    const d=v-Math.sign(v)*b.guard
+    return [b.s*d,-b.c*d]
   }
-  return true
 }
 
 function removeOld(ring){
@@ -327,7 +319,7 @@ function casing(b,rail,body,glass,detail){
     strip(sill,v-sign*.08,sign*(b.lane+.502),0,0,edge)
     // 側壁の上に独立したガラス柵。上端は内周柵への取り合いまで延長。
     const side=b.x*b.c+b.z*b.s,cross=b.z*b.c-b.x*b.s+v
-    const stop=Math.sqrt(307.88**2-cross**2)-side
+    const stop=Math.sqrt(307.35**2-cross**2)-side
     const cap=[...path,[stop,h]]
     glass.strip(cap,v,v,.46,1.155,0xb9d1d2)
     strip(cap,v-sign*.024,v+sign*.024,1.155,1.155,graphite)

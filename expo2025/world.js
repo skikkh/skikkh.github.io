@@ -88,7 +88,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   ]
   const ringMat=(g,t)=>g===200?webnet(light):g>=200?light.material(5,null,finishes[g-200]):g===100?light.material(2,t):light.material(0,t)
   progress(53)
-  if(!film)beginModels()
+  if(!film)beginModels(mobile)
   // 建物の取得中に固定画像を原寸のまま転送。完了を待ってから組み立てる。
   const [low,ring,stoneData]=await Promise.all([
     loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip'),
@@ -135,7 +135,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const drinks=vending(scene,light,mobile)
   const post=finish(renderer,camera,light,mobile,film)
   const infinity=infiniteGarden(renderer,scene,light,mobile,film)
-  const landscape=await scenery(scene,light,terrainMap,mobile)
+  const landscape=await scenery(scene,light,terrainMap,mobile,ring)
   const india=indiaRoof(scene,light)
   const usa=await america(renderer,scene,light,low,ring,mobile)
   const helvetia=await swiss(scene,light,low)
@@ -158,7 +158,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const shore=await terrace(scene,light,craft.letters)
   const stair=await france(renderer,scene,light,mobile,film)
   const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film,terrainMap.ground)
-  const fittings=await illumination(scene,light,mobile,terrainMap.ground)
+  const fittings=await illumination(scene,light,mobile,terrainMap.ground,terrainMap.sky)
   const waReflection=waRings(scene,light,ring,renderer,mobile)
   const meshFence=ring.find(m=>m.userData.group===200)
   const table=snack(scene,light)
@@ -168,68 +168,102 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const dust=stardust(scene,light,jets.material.uniforms.pixelHeight,mobile)
   const shows=performances(scene,light,jets,mobile,film)
 
-  let now=0,last=-10,lastShadow=-10,pending=false
+  let now=0,last=-10,lastShadow=-10,pending=null,loading=null
+  let selected=[]
   function rank(pos){
-    for(const g of groups)g.d=Math.min(...g.boxes.map(b=>b.distanceToPoint(pos)))
+    for(const g of groups){
+      g.d=Infinity
+      for(const box of g.boxes)g.d=Math.min(g.d,box.distanceToPoint(pos))
+    }
     groups.sort((a,b)=>a.d-b.d)
   }
-  async function detail(pos,range=film?225:mobile?88:150,count=film?17:mobile?3:7){
-    if(pending)return
-    pending=true
-    try{
-      rank(pos)
-      const selected=groups.filter(g=>g.key!=='10'&&g.d<range).slice(0,count)
-      const inside=groups.find(g=>g.frVisit)
-      if(inside&&!selected.includes(inside))selected.push(inside)
-      for(const g of groups){
-        if(g.hi&&!selected.includes(g)){
-          if(g.key==='32')india.group.visible=false
-          if(g.key==='5')turkiye.group.visible=false
-          if(g.key==='60')refund.group.visible=false
-          if(g.key==='4')craft.active=false
-          freeMeshes(g.hi);g.hi=null;g.lo.forEach(m=>m.visible=true)
-          lastShadow=-10
-        }
+  function unload(g){
+    if(g.key==='32')india.group.visible=false
+    if(g.key==='5')turkiye.group.visible=false
+    if(g.key==='60')refund.group.visible=false
+    if(g.key==='4')craft.active=false
+    freeMeshes(g.hi);g.hi=null;g.lo.forEach(m=>m.visible=true)
+    lastShadow=-10
+  }
+  function install(g,meshes){
+    if(g.key==='31')spanish.split(meshes)
+    if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
+    if(g.key==='0')eastNtt.split(meshes)
+    for(const m of meshes){classifyShell(m,true);siteShell(m)}
+    tm.split(g.key,meshes)
+    usa.split(g.key,meshes)
+    if(g.key==='46')sumitomoHall.split(meshes)
+    entries.split(g.key,meshes)
+    if(g.key==='56')helvetia.split(meshes)
+    shore.split(g.key,meshes)
+    if(g.key==='47')stair.split(meshes)
+    if(g.key==='52')austria.split(meshes)
+    if(g.key==='60')maltaDisplay(meshes,light,true)
+    if(g.key==='60'){refund.split(meshes);pavilion.split(meshes);refund.group.visible=true}
+    if(g.key==='4'){korean.split(meshes);craft.split(meshes);craft.active=true}
+    if(g.key==='32')india.split(meshes)
+    if(g.key==='5')turkiye.split(meshes)
+    if(g.key==='24')mobilityGable(meshes,light)
+    if(g.key==='70')romaniaWindow(meshes,light)
+    if(g.key==='47')emiratesGlass(meshes,light)
+    if(g.key==='52')brazilBay(meshes,light)
+    if(g.key==='59')nordicScreen(meshes,light)
+    measuredBays(g.key,meshes,light)
+    windowRuns(g.key,meshes,light)
+    if(g.key==='13')cornerSlats(meshes,light)
+    if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
+    g.hi=meshes
+    g.lo.forEach(m=>m.visible=false)
+    scene.add(...meshes)
+    lastShadow=-10
+  }
+  async function drain(){
+    while(!modelSignal.aborted){
+      const g=selected.find(o=>!o.hi&&(o.retryAt||0)<=performance.now())
+      if(!g)break
+      const controller=new AbortController(),cancel=()=>controller.abort()
+      const {signal}=controller
+      loading={g,cancel}
+      modelSignal.addEventListener('abort',cancel,{once:true})
+      let meshes
+      try{
+        meshes=await loadMeshes('b'+g.key,buildingMat,signal)
+        if(signal.aborted||!selected.includes(g)){freeMeshes(meshes);continue}
+        install(g,meshes)
+        g.retries=0;g.retryAt=0
+      }catch(error){
+        if(meshes)freeMeshes(meshes)
+        if(signal.aborted)continue
+        if(film||g.frVisit)throw error
+        g.retries=(g.retries||0)+1
+        g.retryAt=performance.now()+Math.min(30000,1500*2**(g.retries-1))
+        console.warn('近景の読み込みを延期',g.key,error)
+      }finally{
+        if(!g.hi)controller.abort()
+        modelSignal.removeEventListener('abort',cancel)
+        loading=null
       }
-      for(const g of selected){
-        if(nederland&&g.key==='81')continue
-        if(!g.hi){
-          const meshes=await loadMeshes('b'+g.key,buildingMat)
-          try{
-            if(g.key==='31')spanish.split(meshes)
-            if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
-            if(g.key==='0')eastNtt.split(meshes)
-            for(const m of meshes){classifyShell(m,true);siteShell(m)}
-            tm.split(g.key,meshes)
-            usa.split(g.key,meshes)
-            if(g.key==='46')sumitomoHall.split(meshes)
-            entries.split(g.key,meshes)
-            if(g.key==='56')helvetia.split(meshes)
-            shore.split(g.key,meshes)
-            if(g.key==='47')stair.split(meshes)
-            if(g.key==='52')austria.split(meshes)
-            if(g.key==='60')maltaDisplay(meshes,light,true)
-            if(g.key==='60'){refund.split(meshes);pavilion.split(meshes);refund.group.visible=true}
-            if(g.key==='4'){korean.split(meshes);craft.split(meshes);craft.active=true}
-            if(g.key==='32')india.split(meshes)
-            if(g.key==='5')turkiye.split(meshes)
-            if(g.key==='24')mobilityGable(meshes,light)
-            if(g.key==='70')romaniaWindow(meshes,light)
-            if(g.key==='47')emiratesGlass(meshes,light)
-            if(g.key==='52')brazilBay(meshes,light)
-            if(g.key==='59')nordicScreen(meshes,light)
-            measuredBays(g.key,meshes,light)
-            windowRuns(g.key,meshes,light)
-            if(g.key==='13')cornerSlats(meshes,light)
-            if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
-          }catch(e){freeMeshes(meshes);throw e}
-          g.hi=meshes
-          g.lo.forEach(m=>m.visible=false)
-          scene.add(...g.hi)
-          lastShadow=-10
-        }
-      }
-    }finally{pending=false}
+    }
+  }
+  // 取得と画像展開は1区画ずつ。移動後は新しい候補を優先し、旧位置の応答を取り付けない。
+  function detail(pos,range=film?225:mobile?88:150,count=film?17:mobile?(lightweight?2:3):7){
+    rank(pos)
+    const margin=film?0:4
+    const priority=g=>g.d-(g.hi||g===loading?.g?Math.min(g.d,margin):0)
+    const inside=groups.find(g=>g.frVisit)
+    selected=groups.filter(g=>g.key!=='10'&&(film||!nederland||g.key!=='81')&&g.d<range+(g.hi?margin:0))
+      .sort((a,b)=>priority(a)-priority(b)||a.d-b.d).slice(0,count)
+    if(nederland)selected=selected.filter(g=>g.key!=='81')
+    if(inside&&!selected.includes(inside)){
+      if(!film&&selected.length===count)selected.pop()
+      selected.unshift(inside)
+    }
+    if(loading&&!selected.includes(loading.g))loading.cancel()
+    for(const g of groups)if(g.hi&&!selected.includes(g))unload(g)
+    if(pending)return pending
+    if(!selected.some(g=>!g.hi&&(g.retryAt||0)<=performance.now()))return Promise.resolve()
+    pending=drain().finally(()=>{pending=null})
+    return pending
   }
   function size(width,height){
     renderer.setSize(width,height,false)

@@ -1,11 +1,11 @@
 import {volumeTexture} from './volume-layers.js'
-import {readModel} from './resources.js'
+import {readModel,modelTexture} from './resources.js'
 import {heightBlocks} from './height-blocks.js'
 import {relief} from './relief.js'
 import * as T from './lib/three.module.min.js'
 const path = 'model/'
-export async function unpack(name){
-  return readModel(path+name+'.dat','gzip')
+export async function unpack(name,signal){
+  return readModel(path+name+'.dat','gzip',signal)
 }
 let device='desktop'
 export function resolution(mode){device=mode}
@@ -26,12 +26,17 @@ export async function voxel(name,w,h,d){
   t.needsUpdate=true
   return t
 }
-// 近景の外壁は原寸で最大3072×6144。取得は並行し、携帯では展開と縮小だけを直列化する。
+// 画像は区画ごとに取得。携帯では長辺1024の外壁を選び、展開を直列化する。
 let decodeQueue=Promise.resolve()
-async function decode(blob,name){
+function check(signal){
+  if(signal?.aborted)throw new DOMException('表示範囲の外です','AbortError')
+}
+async function decode(blob,name,signal){
+  check(signal)
   const url=URL.createObjectURL(blob)
   try{
     const t=await new T.TextureLoader().loadAsync(url)
+    if(signal?.aborted){t.image.removeAttribute('src');t.dispose();check(signal)}
     const limit=device==='mobile'?(/^(2-|3-)/.test(name)?1024:2048):device==='desktop'?3072:8192
     const ratio=limit/Math.max(t.image.width,t.image.height)
     if(ratio<1){
@@ -52,26 +57,35 @@ async function decode(blob,name){
       }
       t.image=c
     }
+    if(device==='mobile'&&/^[23]-/.test(name)&&!t.onUpdate){
+      // 静的な外壁はGPU転送が完了した時点でデコーダーの画像を解放する。
+      t.onUpdate=()=>{
+        t.onUpdate=null
+        t.image.removeAttribute('src')
+      }
+    }
     return t
   }finally{URL.revokeObjectURL(url)}
 }
-async function loadTexture(name){
-  const blob=await readModel(path+name+'.webp','blob')
-  if(device!=='mobile')return decode(blob,name)
-  const run=decodeQueue.then(()=>decode(blob,name))
+async function loadTexture(name,signal){
+  const file=modelTexture(name+'.webp',device==='mobile')
+  const blob=await readModel(file,'blob',signal)
+  check(signal)
+  if(device!=='mobile')return decode(blob,name,signal)
+  const run=decodeQueue.then(()=>decode(blob,name,signal))
   decodeQueue=run.then(()=>{},()=>{})
   return run
 }
 const cache=new Map()
-export function texture(name,repeat=false){
+export function texture(name,repeat=false,signal){
   if(!cache.has(name)){
-    const request=loadTexture(name).then(t=>{
+    const request=loadTexture(name,signal).then(t=>{
       t.flipY=false
       t.anisotropy=repeat?8:4
       if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping
       return t
     })
-    request.catch(()=>cache.delete(name))
+    request.catch(()=>{if(cache.get(name)===request)cache.delete(name)})
     cache.set(name,request)
   }
   return cache.get(name)
@@ -82,17 +96,17 @@ async function facades(){
   const data=await unpack('facades'),n=new DataView(data).getUint32(0,true)
   return {data,start:n+4,parts:JSON.parse(text.decode(new Uint8Array(data,4,n)))}
 }
-export async function loadMeshes(name,material,small=false){
-  const [raw,info]=await Promise.all([unpack(name),name==='timber'?null:(facadeTable??=facades())]),data=new DataView(raw)
+export async function loadMeshes(name,material,signal){
+  const [raw,info]=await Promise.all([unpack(name,signal),name==='timber'?null:(facadeTable??=facades())]),data=new DataView(raw)
   let i=0
   const uint=()=>{i+=4;return data.getUint32(i-4,true)}
   const float=()=>{i+=4;return data.getFloat32(i-4,true)}
+  check(signal)
   const parts=[]
   while(i<raw.byteLength){
     const group=uint(),n=uint(),count=uint(),len=uint()
     const min=Array.from({length:5},float),range=Array.from({length:5},float)
     const label=text.decode(new Uint8Array(raw,i,len)); i+=len
-    const tex=label?texture(label):null
     const pos=new Float32Array(n*3),uv=new Float32Array(n*2)
     for(let a=0;a<5;a++){
       const out=a<3?pos:uv,stride=a<3?3:2,offset=a<3?a:a-3
@@ -119,13 +133,37 @@ export async function loadMeshes(name,material,small=false){
     }
     geo.setIndex(new T.BufferAttribute(indices,1))
     geo.computeBoundingSphere()
-    parts.push(Promise.resolve(tex).then(t=>{
-      const m=new T.Mesh(geo,material(group,t))
-      m.userData={group,label}
-      return m
-    }))
+    parts.push({geo,group,label})
   }
-  return Promise.all(parts)
+  // 1枚の失敗で同じ区画の他の画像や作成済みジオメトリを残さない。
+  const owned=new Map(),built=[]
+  try{
+    const jobs=parts.map(({label})=>{
+      if(!label)return null
+      const shared=cache.has(label)
+      const job=texture(label,false,signal)
+      if(!shared)owned.set(label,job)
+      return job
+    })
+    const textures=await Promise.all(jobs)
+    check(signal)
+    for(const [i,{geo,group,label}] of parts.entries()){
+      const m=new T.Mesh(geo,material(group,textures[i]))
+      m.userData={group,label}
+      built.push(m)
+    }
+    return built
+  }catch(error){
+    for(const m of built)m.material.dispose()
+    for(const p of parts)p.geo.dispose()
+    for(const [label,job] of owned)releaseTexture(label,job)
+    throw error
+  }
+}
+function releaseTexture(label,job=cache.get(label)){
+  if(!job||cache.get(label)!==job)return
+  cache.delete(label)
+  job.then(t=>{t.image?.removeAttribute?.('src');t.dispose()},()=>{})
 }
 export function freeMeshes(meshes){
   for(const m of meshes){
@@ -133,10 +171,7 @@ export function freeMeshes(meshes){
     m.geometry.dispose()
     if(Array.isArray(m.material))m.material[0].dispose()
     else m.material.dispose()
-    if(m.userData.label){
-      cache.get(m.userData.label)?.then(t=>t.dispose())
-      cache.delete(m.userData.label)
-    }
+    if(m.userData.label&&m.userData.label!=='3-31-1')releaseTexture(m.userData.label)
   }
 }
 export async function terrain(){

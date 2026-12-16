@@ -290,19 +290,27 @@ async function start(){
     cams=stations(nav,ui)
     clock=skyClock(world,nav,message)
     await clock.init(params)
-    if(params.has('inside')&&!params.has('venue')&&params.get('inside')==='P12')go(spots[4])
-    if(params.has('spot')&&spots[+params.get('spot')-1])go(spots[+params.get('spot')-1])
-    if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()||s.code===params.get('venue')))
-    if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
-    if((params.has('hour')||params.has('sun'))&&(params.has('spot')||params.has('venue')))await clock.init(params)
-    if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
-    if(!pending&&!params.has('inside')&&!params.has('cam')&&await resume.restore(nav,clock,chart,spots))message('中断前の視点に戻りました')
+    const restored=await resume.restore(nav,clock,chart,spots)
+    if(restored){
+      pending=null
+      message('中断前の視点に戻りました')
+    }else{
+      if(params.has('inside')&&!params.has('venue')&&params.get('inside')==='P12')go(spots[4])
+      if(params.has('spot')&&spots[+params.get('spot')-1])go(spots[+params.get('spot')-1])
+      if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()||s.code===params.get('venue')))
+      if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
+      if((params.has('hour')||params.has('sun'))&&(params.has('spot')||params.has('venue')))await clock.init(params)
+      if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
+    }
     if(pending)await show.start(pending,params.has('at')?Number(params.get('at')):undefined,params.get('view'))
     else if(nav.focus.mode==='walk'){
       await world.detail(nav.focus.base,41,1).catch(e=>console.warn('入口の読み込み',e))
     }
-    if(!pending&&params.get('inside')==='P12')await gallery.enter(+params.get('stop')||1)
+    if(!restored&&!pending&&params.get('inside')==='P12')await gallery.enter(+params.get('stop')||1)
     if(stop)return
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden&&!stop)resume.save(nav,clock,show.active||gallery.active,true)
+    })
     await new Promise(requestAnimationFrame)
     frame(performance.now())
     if(stop)return

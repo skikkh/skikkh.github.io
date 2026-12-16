@@ -11,8 +11,8 @@
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=f5cca6a2df">
-  <link rel="modulepreload" href="./visit.min.js?v=39bc907372">
+  <link rel="stylesheet" href="./style.css?v=c872468292">
+  <link rel="modulepreload" href="./visit.min.js?v=a53bf89443">
   <link rel="preload" as="image" href="./cover.jpg">
 </head>
 <body data-mode="air" class="loading">
@@ -347,7 +347,8 @@
       const age=Date.now()-last?.time
       const type=performance.getEntriesByType('navigation')[0]?.type
       if(last?.href===location.href&&Number.isFinite(last.time)&&age>=0&&age<300000&&typeof last.lite==='boolean'&&
-         type!=='back_forward'&&(document.wasDiscarded||type==='reload'||(!type&&performance.navigation?.type===1)))previous=last
+         type!=='back_forward'&&(document.wasDiscarded||type==='reload'||(!type&&performance.navigation?.type===1)||
+           (last.tab&&last.tab===history.state?.expoTab&&type==='navigate'&&!window.opener)))previous=last
     }catch{}
     const paused=previous?.lite===true
     const lite=requested||!!previous
@@ -365,10 +366,18 @@
       })
     }
     if(lite)document.querySelector('#loadText').textContent=previous?'前の表示が中断されたため、軽量3Dで再開します':'軽量3Dを読み込んでいます'
-    let timer
+    // 一部のブラウザではレンダリングプロセス再起動時も navigate となる。
+    // 同じ履歴項目の復旧だけを識別し、別タブの新規訪問とは分ける。
+    let timer,tab=history.state?.expoTab
+    try{
+      if(!tab&&(!history.state||typeof history.state==='object')){
+        tab=crypto.randomUUID()
+        history.replaceState({...history.state,expoTab:tab},'')
+      }
+    }catch{tab=null}
     function mark(){
       try{
-        sessionStorage.setItem(key,JSON.stringify({href:location.href,time:Date.now(),lite}))
+        sessionStorage.setItem(key,JSON.stringify({href:location.href,time:Date.now(),lite,tab}))
         return true
       }catch{return false}
     }
@@ -422,7 +431,7 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=39bc907372"
+    const entry="./visit.min.js?v=a53bf89443"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused')break

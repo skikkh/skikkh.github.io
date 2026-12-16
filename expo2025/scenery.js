@@ -1,6 +1,6 @@
 import {readModel} from './resources.js'
 import {replacedPlate} from "./tactile.js"
-import {fitEscalatorRail} from './escalators.js'
+import {ringWalk} from './ring-walk.js'
 import {port} from './port.js'
 import {seatRows} from './seat-rows.js'
 import * as T from './lib/three.module.min.js'
@@ -82,26 +82,28 @@ function horizon(scene,light){
 function rails(scene,light,nav){
   const add=batch(scene,light.material(5,null,[1,1,1]))
   const steel=0x827e76,silver=0xaba9a4,stone=0xc5baad,wood=0xb1845c
-  function deckHeight(r,a){
-    let h=nav.height(r*c(a),r*s(a))
-    if(h<10||h>21)h=12.45+Math.max(0,r-315)*.34
-    return h
-  }
-  for(const r of [307.88,337.05]){
-    const n=1224
-    let hs=[]
-    for(let i=0;i<n;i++)hs.push(deckHeight(r,tau*i/n))
-    hs=hs.map((h,i)=>[h,hs[(i+n-1)%n],hs[(i+1)%n]].sort((a,b)=>a-b)[1])
-    for(let i=0;i<n;i++){
-      const a=tau*i/n,b=tau*(i+1)/n,h=hs[i],h1=hs[(i+1)%n]
-      const p=V(r*c(a),h,r*s(a)),q=V(r*c(b),h1,r*s(b))
-      if(r===307.88&&!fitEscalatorRail(p,q))continue
-      add(p.x,p.y+.53,p.z,.066,1.2,.067,silver,-a)
-      if(Math.abs(h-h1)>.58)continue
-      for(const y of [.084,1.13]){
-        const thick=y===1.13?.061:.038
-        add.bar(p.clone().add(V(0,y,0)),q.clone().add(V(0,y,0)),thick,y===1.13?wood:steel)
+  // 網と開口を共用。端部と折れ点の柱を笠木の内側まで立て、斜路の床に合わせる。
+  const post=new Set()
+  for(const line of nav.sky.rails){
+    for(let j=1;j<line.length;j++){
+      const p=V(...line[j-1]),q=V(...line[j])
+      const span=p.distanceTo(q),n=Math.max(1,Math.round(span/1.52))
+      for(let i=0;i<=n;i++){
+        const a=p.clone().lerp(q,i/n)
+        const id=Math.round(a.x*20)+'/'+Math.round(a.z*20)+'/'+Math.round(a.y*20)
+        if(post.has(id))continue
+        post.add(id)
+        const top=nav.sky.high(a.x,a.z)??nav.sky.slab(a.x,a.z)
+        const h=top!==undefined&&Math.abs(a.y-top-1.15)<.16?a.y-top:1.17
+        add(a.x,a.y-h*.5-.012,a.z,.056,h-.024,.048,silver,-Math.atan2(a.z,a.x))
       }
+      // 局所Xを長手にし、折れ点で断面がねじれたり網が上に抜けたりしないようにする。
+      const m=p.clone().lerp(q,.5),yaw=-Math.atan2(q.z-p.z,q.x-p.x),slope=Math.asin((q.y-p.y)/span)
+      const bar=(offset,h,d,color)=>add(m.x,m.y+offset,m.z,span+Math.min(.068,d+.006),h,d,color,yaw,0,slope)
+      // 曲面の上面には折れ点をまたぐ対角辺がある。軸からの最大の張り出し約41 mmを覆う。
+      bar(-.019,.056,.084,silver)
+      bar(-.34,.034,.034,steel)
+      bar(-1.03,.032,.032,steel)
     }
   }
   // 海上部の連絡路と基礎
@@ -174,7 +176,8 @@ async function bases(scene,light){
   const collection=[disc,...glyphs].map(q=>q.add())
   return p=>{for(const m of collection)m.visible=p.y<31&&Math.abs(Math.hypot(p.x,p.z)-323)<79}
 }
-export async function scenery(scene,light,nav,mobile){
+export async function scenery(scene,light,nav,mobile,ring){
+  nav.sky=ringWalk(ring,scene,light)
   const view=horizon(scene,light)
   port(scene,light,mobile)
   rails(scene,light,nav)

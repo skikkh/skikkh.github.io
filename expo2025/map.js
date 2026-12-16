@@ -84,6 +84,10 @@ export function atlas(w,nav,go,ui){
   all.push({index:-1,code:'PARKSEAT',name:'いのちパークの円形ベンチ',zone:'シグネチャーゾーン',alias:'イス 椅子 腰掛け 植樹 休憩 日傘 パラソル',
     mode:'air',p:[-55.17,16.78,157.59],t:[-32.72,.76,83.48],fov:43.05,
     mark:[-49.96,.43,127.61],street:[[-47.8,1.67,131.21],[-49.85,1.07,127.61]]})
+  all.push({index:-1,code:'BENCH54',name:'54番柱の木製ベンチ',zone:'大屋根リング下',alias:'長椅子 イス いす 腰掛け 休憩 グラウンドウォーク',
+    mode:'walk',p:[299.5899,1.67,-132.9843],t:[304.7532,1.22,-137.1724],fov:65,mark:[304.7532,.44,-137.1724]})
+  all.push({index:-1,code:'RAMP',name:'東側の上り坂',zone:'大屋根リング屋上',alias:'斜路 登路 スカイウォーク 坂道 手すり',
+    mode:'roof',p:[317.7199,17.801,33.3937],t:[318.7823,17.171,27.8898],fov:68,mark:[317.7199,16.13,33.3937]})
   const countries=all.flatMap(s=>(s.members||[]).map(m=>{
     const shared=s.members.length>1
     const name=shared?m.name.replace(/館$/,'')+(s.code==='P29'?'':'館'):s.name

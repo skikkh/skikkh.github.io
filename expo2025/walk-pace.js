@@ -33,7 +33,8 @@ export function walkPace(control,pace,change){
   }
   function open(keyboard=false){
     const a=control.getBoundingClientRect(),b=panel.parentNode.getBoundingClientRect()
-    panel.style.left=Math.round(a.left+a.width/2-b.left)+'px'
+    const right=toggle.getBoundingClientRect().right
+    panel.style.left=Math.round((a.left+right)/2-b.left)+'px'
     panel.hidden=false
     for(const btn of [control,toggle])btn.setAttribute('aria-expanded','true')
     if(keyboard)choices[current].focus({preventScroll:true})
@@ -62,34 +63,44 @@ export function walkPace(control,pace,change){
       if(press.slide)preview(indexAt(e))
     }else if(across>24||up< -17){consumed=true;close()}
   }
-  control.addEventListener('pointerdown',e=>{
-    if(e.button!==0||!e.isPrimary||press)return
-    consumed=!panel.hidden
-    if(consumed){close();return}
-    control.setPointerCapture(e.pointerId)
-    const timer=setTimeout(()=>{consumed=true;open()},380)
-    press={id:e.pointerId,x:e.clientX,y:e.clientY,timer,slide:false}
-  })
-  control.addEventListener('pointermove',move)
-  control.addEventListener('pointerup',e=>{
-    move(e)
-    if(!press||press.id!==e.pointerId)return
-    const slide=press.slide
-    clearTimeout(press.timer)
-    press=null
-    if(slide)pick(indexAt(e))
-  })
-  for(const type of ['pointercancel','lostpointercapture'])control.addEventListener(type,e=>{
-    if(press?.id===e.pointerId){consumed=true;close()}
-  })
-  control.addEventListener('contextmenu',e=>e.preventDefault())
-  control.addEventListener('click',e=>{
-    if(consumed&&e.detail!==0){
-      e.preventDefault()
-      e.stopImmediatePropagation()
-    }
-    consumed=false
-  },true)
+  function hold(){
+    if(!press||!panel.hidden)return
+    consumed=true
+    open()
+  }
+  for(const button of [control,toggle]){
+    button.addEventListener('pointerdown',e=>{
+      if(e.button!==0||!e.isPrimary||press)return
+      consumed=!panel.hidden
+      if(consumed){close();return}
+      button.setPointerCapture(e.pointerId)
+      // 描画が詰まった時も指を置いた時点から測る。
+      const age=performance.now()-e.timeStamp
+      const timer=setTimeout(hold,380-(age>=0&&age<2000?age:0))
+      press={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,timer,slide:false}
+    })
+    button.addEventListener('pointermove',move)
+    button.addEventListener('pointerup',e=>{
+      move(e)
+      if(!press||press.id!==e.pointerId)return
+      if(e.timeStamp-press.start>=380)hold()
+      const slide=press.slide
+      clearTimeout(press.timer)
+      press=null
+      if(slide)pick(indexAt(e))
+    })
+    for(const type of ['pointercancel','lostpointercapture'])button.addEventListener(type,e=>{
+      if(press?.id===e.pointerId){consumed=true;close()}
+    })
+    button.addEventListener('contextmenu',e=>e.preventDefault())
+    button.addEventListener('click',e=>{
+      if(consumed&&(e.detail!==0||e.pointerType)){
+        e.preventDefault()
+        e.stopImmediatePropagation()
+      }
+      consumed=false
+    },true)
+  }
   toggle.onclick=e=>panel.hidden?open(!e.detail):close()
   choices.forEach((el,i)=>el.onclick=e=>pick(i,!e.detail))
   for(const b of [control,toggle])b.addEventListener('keydown',e=>{
@@ -115,5 +126,5 @@ export function walkPace(control,pace,change){
   },true)
   for(const type of ['blur','resize','pagehide'])window.addEventListener(type,close)
   document.addEventListener('visibilitychange',close)
-  return close
+  return {close,restore(rate){const i=rates.indexOf(rate);if(i>=0)choose(i)}}
 }

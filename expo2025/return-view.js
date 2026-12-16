@@ -4,7 +4,7 @@ export function returnView(){
   const key='expo2025.walk.v1'
   const u=new URL(location.href)
   u.searchParams.delete('lite')
-  let prior=null,last='',stamp=-Infinity,leaving=false,retry=false
+  let prior=null,last='',updated=-Infinity,stamp=-Infinity,leaving=false,retry=false
   const forget=()=>{try{sessionStorage.removeItem(key)}catch{}}
   try{
     const item=JSON.parse(sessionStorage.getItem(key))
@@ -20,7 +20,7 @@ export function returnView(){
   function save(nav,clock,skip,force=false){
     if(!nav||!clock||leaving)return
     const now=performance.now()
-    if(!force&&now-stamp<500)return
+    if(!force&&now-stamp<300)return
     stamp=now
     const {spot,focus:v}=nav
     if(skip||!['air','walk','roof','seat','food'].includes(v.mode)||(!nav.moved&&spot.index===0&&v.mode==='air')){
@@ -29,11 +29,12 @@ export function returnView(){
       return
     }
     const pose=[...v.base.toArray(),v.yaw,v.pitch,v.range,v.fov]
-    const signature=[...pose.map(n=>n.toFixed(4)),spot.index,spot.code,v.mode,clock.hour,clock.wet,clock.magic].join()
-    if(signature===last&&!force)return
-    last=signature
+    const {travel,rate}=nav.progress||{}
+    const signature=[rate,...pose.map(n=>n.toFixed(4)),spot.index,spot.code,v.mode,clock.hour,clock.wet,clock.magic].join()
+    if(signature===last&&!force&&now-updated<30000)return
+    last=signature;updated=now
     try{
-      sessionStorage.setItem(key,JSON.stringify({time:Date.now(),url:u.href,mode:v.mode,pose,index:spot.index,code:spot.code,
+      sessionStorage.setItem(key,JSON.stringify({time:Date.now(),url:u.href,mode:v.mode,pose,travel,rate,index:spot.index,code:spot.code,
         hour:clock.hour,wet:clock.wet,magic:clock.magic,retry}))
     }catch{}
   }
@@ -56,11 +57,13 @@ export function returnView(){
     if(Math.abs(x)>1300||Math.abs(y)>900||Math.abs(z)>1200||Math.abs(yaw)>1e6||Math.abs(pitch)>1.57||
        range<=0||range>2000||fov<10||fov>140)return false
     const spot=code?chart.all.find(s=>s.code===code):Number.isInteger(index)&&spots[index]
-    const root=spot||(index===-1&&mode==='walk'?{...spots[1],name:'会場散策',zone:'会場マップ',index:-1}:null)
+    // 地図を直接タップ、または掲載位置が更新済みの入口から散策中でも座標を捨てない。
+    const root=spot||(index===-1&&['walk','air','roof'].includes(mode)?
+      {name:'会場散策',zone:'会場マップ',mode,index:-1,mark:[x,y,z]}:null)
     if(!root)return false
     const a=Math.cos(pitch),dx=Math.sin(yaw)*a*range,dy=Math.sin(pitch)*range,dz=-Math.cos(yaw)*a*range
     const base=[x,y,z],p=mode==='air'?[x-dx,y-dy,z-dz]:base,t=mode==='air'?base:[x+dx,y+dy,z+dz]
-    nav.resume({...root,mode,p,t,fov,rise:0},root)
+    nav.resume({...root,mode,p,t,fov,rise:0},root.p?root:{...root,p,t,fov},item)
     if(Number.isFinite(hour)&&hour>=5.5&&hour<=21&&(clock.hour!==hour||clock.wet!==wet||clock.magic!==magic))
       await clock.change(hour,!!wet,!!magic)
     return true
