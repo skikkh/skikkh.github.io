@@ -38,18 +38,21 @@ const scatter=air+light+`
    float tau=1.;
    for(int j=0;j<SAMPLES;j++){
      vec3 p=anchor+ray*(float(j)+.5)*dt;
-     float u=clamp(p.x/8.+2.,0.,3.999);
+     float u=clamp((p.x+.167)/8.+2.,0.,3.999);
      vec3 power=mix(inputAt(24+int(u)),inputAt(25+int(u)),fract(u));
      float l=max(max(power.r,power.g),power.b);
      if(l<.027)continue;
      float scale=smoothstep(.03,.4,l);
      float h=1.81+p.y;
-     float adj=1.-smoothstep(53.,65.,abs(p.x));
+     // 観測した前列は中心の5区間（各8 m）。外側の霧に端の照度を複製しない。
+     float adj=1.-smoothstep(16.,24.,abs(p.x+.167));
+     if(adj<=0.)continue;
      vec3 v=p*vec3(.24,.62,.28)+time*vec3(-.222,-.119,.042);
      float big=noise(v);
      float fine=noise(v*3.46-big*.9);
-     float dense=smoothstep(.19,.84,.72*big+.51*fine);
-     float mass=exp(-.17*p.z*p.z-h*(1.25-.45*dense))*(.6+1.52*dense*dense);
+     float dense=smoothstep(.32,.76,.68*big+.32*fine);
+     // 低く流れる飛沫は開いた水面に向けて崩れ、明るい塊ほど上まで届く。
+     float mass=exp(-.245*p.z*p.z-h*(2.16-1.08*dense))*(.09+1.74*dense*dense);
      float weight=1.-exp(-mass*dt*mix(.046,.273,scale)*scale*adj);
      radiance+=power*tau*weight*(.79+.29*dense);
      tau*=1.-weight;
@@ -81,6 +84,9 @@ export function lagoon(group,clock,pixelHeight,mobile){
       points.push(x,waterY+.54,z)
     }
   }
+  // 高い視点では八灯の列より上に白点が見える。透視による高さの推定。列の点滅は独立。
+  const [mx,mz]=floorPlan(.15,63.)
+  points.push(mx,waterY+2.96,mz)
   geo.setAttribute('position',new T.Float32BufferAttribute(points,3))
   const banks=new T.Points(geo,new T.ShaderMaterial({...common,blending:T.AdditiveBlending,
     vertexShader:light+`
@@ -91,12 +97,26 @@ export function lagoon(group,clock,pixelHeight,mobile){
      void main(){
        vec4 eye=viewMatrix*vec4(position,1.);
        vec3 source=clamp(inputAt(gl_VertexID)+bankDelta,0.,1.);
+       bool center=gl_VertexID==24;
+       if(center){
+         vec3 dir=normalize(cameraPosition-position);
+         float high=smoothstep(.033,.143,abs(dir.y))*smoothstep(.62,.94,dot(dir,vec3(.28019,0.,-.95994)));
+         float opening=smoothstep(39.6,40.1,time)*(1.-smoothstep(47.5,48.1,time));
+         float flare=smoothstep(59.4,59.66,time)*(1.-smoothstep(65.3,65.9,time));
+         float wave=smoothstep(77.1,77.84,time)*(1.-smoothstep(85.62,86.,time));
+         vec3 tint=mix(vec3(.95,.99,1.),vec3(.955,.83,1.),smoothstep(82.5,84.5,time));
+         source=tint*sqrt(high*(opening+flare+wave));
+       }
        float l=max(max(source.r,source.g),source.b);
        float angle=dot(normalize(cameraPosition-position),vec3(.28019,0.,-.95994));
        intensity=source*l*mix(.026,1.,smoothstep(.0,.62,angle));
        gl_Position=projectionMatrix*eye;
        gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*6.75/max(1.,-eye.z),4.,218.);
        core=max(.023,1.31/gl_PointSize);
+       if(center){
+         core=max(.052,1.28/gl_PointSize);
+         intensity*=1.93;
+       }
        if(l<.015)gl_Position=vec4(3.,3.,0.,1.);
      }`,
     fragmentShader:`

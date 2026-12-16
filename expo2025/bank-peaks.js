@@ -433,7 +433,7 @@ export function bankPeaks(geo,lamps){
     if(!table.has(tick))table.set(tick,[])
     table.get(tick).push(record)
   }
-  const color=new T.BufferAttribute(new Float32Array(72),3).setUsage(T.DynamicDrawUsage)
+  const color=new T.BufferAttribute(new Float32Array(3*geo.getAttribute('position').count),3).setUsage(T.DynamicDrawUsage)
   geo.setAttribute('bankDelta',color)
   let last=-1,active=false
   function add(rows,weight){

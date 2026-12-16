@@ -43,18 +43,20 @@ const absorption=`
       float power=max(light.r,max(light.g,light.b));
       if(power<.014)continue;
       float h=p.y+bounds.y;
-      vec3 t=p*vec3(.051,.038,.056)-vec3(0.,time*.086,0.);
+      // 時刻を巻き戻しても同じ位置に復元できる移流。大きな塊と飛沫の渦を分ける。
+      vec3 t=p*vec3(.082,.062,.091)-time*vec3(.058,.082,-.019);
       float rough=textureLod(vapor,t,0.).r;
       float eddy=textureLod(vapor,t*2.66+rough*.084-vec3(0.,time*.042,0.),0.).r;
-      float plume=smoothstep(.262,.831,.55*rough+.54*eddy);
+      float plume=smoothstep(.335,.746,.62*rough+.38*eddy);
       float water=smoothstep(.0,1.15,h)*(1.-smoothstep(.88,1.,abs(p.x)/bounds.x));
-      float cloud=(.157+1.41*plume)*water;
-      float absorb=1.-exp(-delta*cloud*power*.058);
+      // 低い観測値には灯具自身のかぶりがある。水柱の間を一様な光の膜で塞がない。
+      float cloud=(.034+1.64*plume*plume)*water*smoothstep(.023,.22,power);
+      float absorb=1.-exp(-delta*cloud*power*.053);
       // 奥の灯列と観客を結ぶ光路。散乱する水がなければ光の柱を作らない。
       vec3 from=normalize(vec3(.27, .54-8.46,59.2+1.316)-p);
       float axial=dot(from,d);
       float scatter=pow(max(0.,axial),46.);
-      vec3 radiance=light*(.86+.29*plume);
+      vec3 radiance=light*(.79+.37*plume);
       radiance+=lamp*(1.-back)*scatter*water*clamp(power*2.,0.,1.)*.69;
       sum+=through*absorb*radiance;
       through*=1.-absorb;

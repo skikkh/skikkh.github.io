@@ -220,6 +220,15 @@ vec3 timberLight(vec3 p,vec3 n,vec3 view,vec3 base,float r,int object){
    lit=mix(lit,(.17-.12*dyed)*lit+washColor*(.44*wood+incoming*(.81+.74*dyed)),
      extent*waterline*(1.-smoothstep(11.46,12.18,h)));
    lit*=1.-extent*waterline*.43;
+   if(time>=40.&&time<54.4){
+     // 柱の根元から横架材へ、各位置で色が立ち上がる。区画間の光を補間して横に送る。
+     float x=clamp(j+21.,0.,42.999);
+     int a=int(x),b=a+1;
+     float pulse=mix(quayCrest[a/4][a%4],quayCrest[b/4][b%4],fract(x));
+     float wall=extent*waterline*(1.-smoothstep(11.46,12.18,h));
+     vec3 accent=vec3(.123,.595,.87)*(.29+.65*pier+.18*overhead)*pulse;
+     lit+=wall*(.26*wood+.71*incoming)*(accent+.32*washColor);
+   }
  }
  if(flying>.5&&waterline>.001){
    // 客席から見た方向で、リング内周の見える範囲だけ点灯強度を参照。

@@ -1,6 +1,6 @@
 import {refineLaunch} from './jet-profile.js'
 import {applyWave} from './wave-points.js'
-import {applyCrests} from './jet-crest.js'
+import {applyCrests,applyLift} from './jet-crest.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
 import {nozzles} from './basin-layout.js'
@@ -17,7 +17,11 @@ export async function flight(day){
       v.getUint32(12,true)!==10)throw Error('噴口ごとの初速記録')
   if(!day)await applyCrests(new Uint8Array(buf,16),true)
   if(!day)await applyWave(new Uint8Array(buf,16))
-  if(!day)refineLaunch(new Uint8Array(buf,16))
+  if(!day){
+    const data=new Uint8Array(buf,16)
+    refineLaunch(data)
+    await applyLift(data,true)
+  }
   const texture=new T.DataTexture(new Uint8Array(buf,16),size,levels,T.RedFormat)
   texture.minFilter=texture.magFilter=T.NearestFilter
   texture.unpackAlignment=1

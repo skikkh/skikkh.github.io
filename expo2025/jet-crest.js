@@ -6,10 +6,31 @@ function records(){
   return pending??=unpack('jet-crest').then(buf=>{
     const words=new Uint32Array(buf,0,Math.floor(buf.byteLength/4))
     const n=words[1],m=words[n+2],end=3+n+m
-    if(words[0]!==0x3230434a||!n||!m||buf.byteLength!==4*end+10*m)
+    const extra=4*end+10*m
+    if(words[0]!==0x3230434a||!n||!m||buf.byteLength<extra)
       throw Error('水柱の補正記録')
-    return [words.subarray(2,2+n),words.subarray(3+n,end),new Uint16Array(buf,4*end)]
+    const blocks=[words.subarray(2,2+n),words.subarray(3+n,end),new Uint16Array(buf,4*end,5*m)]
+    if(buf.byteLength>extra){
+      const ext=new DataView(buf,extra)
+      const launch=ext.getUint32(4,true),height=ext.getUint32(8,true)
+      if(ext.getUint32(0)!==0x4a433033||12+4*(launch+height)!==ext.byteLength)throw Error('噴水の二方向記録')
+      blocks.push(new DataView(buf,extra+12,4*launch),new DataView(buf,extra+12+4*launch,4*height))
+    }
+    return blocks
   }).catch(error=>{pending=null;throw error})
+}
+// 変換/対向二方向の噴水.py。従来の全補正を適用した後の増分。無噴射の区間はそのまま。
+export async function applyLift(data,velocity){
+  const block=(await records())[velocity?3:4]
+  if(!block)return
+  let index=0
+  for(let p=0;p<block.byteLength;p+=4){
+    const word=block.getUint32(p,true),delta=word&0xffffff,gain=word>>>24
+    index+=delta
+    const k=velocity?index:index*4+3
+    if(!delta||!gain||!data[k]||data[k]+gain>255)throw Error('噴水の上端の照合値')
+    data[k]+=gain
+  }
 }
 export async function applyCrests(data,velocity,bands){
   const blocks=await records(),block=blocks[velocity?0:1]

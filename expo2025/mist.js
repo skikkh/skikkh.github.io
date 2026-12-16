@@ -72,6 +72,11 @@ vec3 received(vec2 xy){
   #ifdef GATE_PROJECTION
   if(gateMix>0.)field=mix(field,gateDrops(xy),gateWeight(xy.y));
   #endif
+  // 梁裏からの漏光は噴流と別に測光している。落下が始まる前の明るい縁を二重に描かない。
+  if(curtain>.5){
+    float lower=smoothstep(.14,1.25,extent.y-xy.y);
+    field*=mix(lower,1.,max(moonLight,smoothstep(.28,.69,max(field.r,max(field.g,field.b)))));
+  }
   field*=1.-traceWeight;
   return field*feather;
 }
@@ -147,7 +152,9 @@ void main(){
   float concentration=.23+.54*fall+.68*column;
   float thread=noise(vec2(p.x*8.+.09*flow,time*2.8-a*3.1));
   concentration*=.73+.63*thread;
-  vec2 through=p+vec2(breakup-.5,flow-.5)*mix(.36+.63*h,.052+.167*(1.-h),max(closing,moon));
+  // 落水は梁を離れる瞬間の横ずれが小さく、下ほど飛沫が広がる。
+  float blur=mix(.36+.63*h,.035+.41*(1.-h),curtain);
+  vec2 through=p+vec2(breakup-.5,flow-.5)*mix(blur,.052+.167*(1.-h),max(closing,moon));
   through+=closing*vec2(.044*(column-.5),.092*(fall-.5));
   #ifdef GATE_PROJECTION
   gateRay(gatePoint,p);
@@ -240,6 +247,7 @@ export function waterScreen(group,light,pixelHeight,mobile){
   const grains=drops(mobile?6200:16400)
   const sheets=new T.PlaneGeometry(1,1,58,38)
   const wash=Array.from({length:4},()=>wrap(new Float32Array(32)))
+  const lower=[]
   function jet(at,y,w,h,grid,fall=false){
     const tones=wash[fall?0:h>31?3:at[0]<0?1:2]
     const defines=fall?{GATE_PROJECTION:1}:{}
@@ -258,6 +266,7 @@ export function waterScreen(group,light,pixelHeight,mobile){
     for(const obj of [cover,mist]){
       obj.position.set(x,waterY+y,z);obj.rotation.y=-angle
       obj.renderOrder=obj===cover?6:7;obj.frustumCulled=false
+      if(h<31)lower.push(obj)
       group.add(obj)
     }
   }
@@ -265,5 +274,10 @@ export function waterScreen(group,light,pixelHeight,mobile){
   jet(sideScreens[0],.06,46,23,[0,0,54,27])
   jet(sideScreens[1],.06,46,23,[78,0,54,27])
   jet([.06,-.05],.1,12.35,15.32,[54,0,24,36],true)
-  return {a,b,u,opt,wash,gate,traceWeight}
+  // 序盤の観測平面を横切るのは直噴の上端と対岸の灯列。水幕への投影とは分ける。
+  function projectionAt(t){
+    const active=t<39.8||t>=119.6
+    for(const part of lower)part.visible=active
+  }
+  return {a,b,u,opt,wash,gate,traceWeight,projectionAt}
 }

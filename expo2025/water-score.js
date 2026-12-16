@@ -1,3 +1,5 @@
+import {nozzlePulse} from './jet-pulse.js'
+import {quayFlux} from './quay-flux.js'
 import {fixedGlints} from './fixed-glints.js'
 import {ledCore} from './led-core.js'
 import {lampClock} from './lamp-clock.js'
@@ -5,7 +7,7 @@ import {jetLightLink} from './jet-light-link.js'
 import {sectionRows} from './sparse-water.js'
 import {surfaceProfile} from './jet-profile.js'
 import {applyWave} from './wave-points.js'
-import {applyCrests} from './jet-crest.js'
+import {applyCrests,applyLift} from './jet-crest.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
 import {redTide} from './red-tide.js'
@@ -38,9 +40,11 @@ export async function waterScore(){
   const data=new Uint8Array(buf,16+4*(n+1),n*stride)
   const measuredAt=await applyCrests(data,false,bands)
   const lightAt=lampClock(clockData,n,jets),linked=jetLightLink(raster)
+  const pulse=nozzlePulse(data,nozzles,n)
   const direct=ledCore(ledData,data,n,jets,raster)
   const foreground=await applyWave(data,bands)
   const refine=surfaceProfile(data)
+  await applyLift(data,false)
   const section=sectionRows(sections,n,rows,bands)
   const lights=new Uint8Array(buf,data.byteOffset+data.length,n*165)
   const start=lights.byteOffset+lights.length
@@ -118,6 +122,7 @@ export async function waterScore(){
       illuminated.needsUpdate=true
       direct.update(t,i,u,out)
       glints(t,direct.texture.image.data)
+      pulse(t,i,u,direct.texture.image.data)
       ignition.update(t,illuminated)
       stamp=f
     }
@@ -131,11 +136,13 @@ export async function waterScore(){
       const k=j*3
       uniforms.archLight.value[j].set(channel(k),channel(k+1),channel(k+2))
     }
+    quayFlux(t,uniforms.quayCrest?.value)
     for(let j=0;j<8;j++){
       const k=51+j*3
       uniforms.quay.value[j].set(channel(k),channel(k+1),channel(k+2))
     }
     // 中央の落水と左右の噴霧は独立した照射域。位置は輝度を重みにして補間する。
+    surface.projectionAt?.(t)
     if(surface.wash){
       for(let screen=0;screen<3;screen++){
         const dst=surface.wash[screen].value

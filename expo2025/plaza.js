@@ -9,6 +9,16 @@ const V=(...a)=>new T.Vector3(...a)
 const deck=(x,h,off)=>V(x,h,202+.292*x-off)
 let seed=723
 function rand(){seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296}
+// 測光された水色を光源と水柱で共有する。特に序盤の青は緑成分の二重減衰を避ける。
+const lampColor=`
+    vec3 waterLight(vec3 c,float t){
+      float blue=smoothstep(.08,.45,c.b-c.g)*(1.-smoothstep(.27,.55,c.r/max(.012,c.b)));
+      float opening=smoothstep(92.,100.,t)*(1.-smoothstep(120.,127.,t));
+      c.g+=blue*(.094+.378*opening)*(c.b-c.g);
+      c.r+=.052*blue*(c.b-c.r);
+      return pow(clamp(c,0.,1.),vec3(1.32));
+    }
+`
 export function plaza(scene,light,mobile){
   const steel=batch(scene,light.material(5,null,[1,1,1]))
   const seats=batch(scene,light.material(3,null,[1.35,1.31,1.26]))
@@ -65,30 +75,56 @@ export function plaza(scene,light,mobile){
     uniform float time,pixelHeight,mode,duration,night;
     uniform sampler2D score,sections,ledCore;
     ${velocity}
+    ${lampColor}
     varying float alpha;varying vec3 P,led;
     varying vec3 details;
     void jet(vec3 origin,float age,vec3 offset,float side){
       float t=time-age;
-      float h=0.,low=0.;
+      float h=0.,low=0.,blink=0.,blueWake=0.;
       led=vec3(.94,.99,1.);
       if(mode>.5&&mode<1.5){
         ${noonFlow}
       }else if(mode>1.5&&mode<2.5){
         vec4 live=texture2D(score,vec2(field.x,.5));
         h=live.a*18.;
-        if(time>701.697&&time<709.798)live.rgb=texture2D(ledCore,vec2(field.x,.5)).rgb;
-        led=pow(live.rgb,vec3(1.54));
+        vec4 source=texture2D(ledCore,vec2(field.x,.5));
+        if(time>701.697&&time<709.798)live.rgb=source.rgb;
+        blink=source.a-.5;
+        blueWake=smoothstep(.12,.58,live.b-live.r)*smoothstep(.08,.44,live.g-live.r*.68);
+        led=waterLight(live.rgb,time);
         led*=.47+.35*smoothstep(.1,4.2,h);
       }
       float finish=step(1344.,time)*step(1.5,mode);
       led*=mix(vec3(1.),vec3(.74,.85,1.28),finish);
       // 同じ滴は一度だけ放出する。照明の変化や次の噴射で既存の軌道を動かさない。
       float v0=mode>.5&&mode<2.5?released(t):0.;
-      float speed=v0*(.956+.044*offset.z);
+      // 逆算した初速を上昇流の芯で保つ。噴圧のむらは外縁の水滴に限る。
+      float speed=v0*(mode<1.5?.956+.044*offset.z:1.-.034*(1.-offset.z)*length(offset.xy));
       float y=age*(speed-4.905*age);
       float sourceHeight=h;
       float f=min(1.5,age*4.905/max(.1,speed));
       float spread=.027+age*(.105+.335*f);
+      float collision=0.;
+      #if !defined(STREAM) && !defined(IMPACT)
+        // 落下中の水滴と、後続の上昇流が同じ高さを通るとき。再噴出側の通過時刻を
+        // 逆算し、実際に放出された初速でその位置まで到達したものに限り飛沫を散らす。
+        if(mode>1.5&&mode<2.5&&f>.51&&f<.99&&y>.18&&h>y*.70){
+          float v=released(time);
+          float after=2.*y/max(.1,v+sqrt(max(0.,v*v-19.62*y)));
+          // 水柱の最大高には先に噴いた水も含まれる。後続側の実際の初速で到達時刻を解き直す。
+          float first=released(time-min(after,age));
+          after=2.*y/max(.1,first+sqrt(max(0.,first*first-19.62*y)));
+          float next=released(time-min(age,after));
+          float dist=abs(after*(next-4.905*after)-y);
+          float meet=smoothstep(.0,.9,next-9.81*after)*smoothstep(.51,.66,f);
+          // 一定圧の噴射を再噴出と取り違えない。間で圧力が落ちてから戻った組だけ。
+          float gap=age-after;
+          float rest=released(t+.5*gap);
+          float burst=smoothstep(.33,.81,gap)*smoothstep(.64,2.9,speed-rest)
+                      *smoothstep(.45,1.07,next/max(.05,rest));
+          collision=meet*burst*(1.-smoothstep(.04,.43+.072*y,dist));
+        }
+      #endif
       vec3 band=vec3(0.);
       float visibleWidth=0.,crest=0.,tipWidth=0.,tipWeight=0.;
       #ifndef IMPACT
@@ -108,8 +144,15 @@ export function plaza(scene,light,mobile){
         spread=mix(spread,tipWidth*(.61+.73*f),tipWeight*.71);
       }
       #endif
+      // 空中で出会う滴のみに横速度を与える。水面の発光や着水の波には足さない。
+      float crown=smoothstep(.32,.53,f)*(1.-smoothstep(.60,.85,f))*smoothstep(1.4,8.4,y);
+      if(mode>1.5){
+        spread=spread*mix(.52,.84,smoothstep(.28,.64,f))+.36*collision;
+        // 水滴が柱を離れ、鉛直速度が小さい頂点だけ幅が開く。
+        spread+=crown*min(.182,.012*v0);
+      }
       vec3 p=origin;
-      p.y+=y;
+      p.y+=y+.13*collision*(offset.z-.35);
       p.xz+=offset.xy*spread;
       // 液柱、破砕後の飛沫、着水部を同じカメラ座標で評価する
       if(mode>1.5)led*=.78*exp(-.132*max(y,0.))+.57*exp(-1.7*max(y,0.))+.118;
@@ -118,11 +161,19 @@ export function plaza(scene,light,mobile){
         vec3 hue=led/max(.032,max(led.r,max(led.g,led.b)));
         float heightWeight=smoothstep(0.,.24,y/max(.1,sourceHeight));
         float delta=pow(band.g,1.16);
-        vec3 core=hue*(.072+delta*1.84);
+        vec3 core=hue*(.094+delta*1.96);
         led=mix(led*(.84+.36*heightWeight),core,band.b*.92);
         width=mix(width,visibleWidth*.904,band.b);
         width=mix(width,tipWidth*.904,tipWeight);
+        // 噴口の短い明滅を水に反映する。水柱がないときに発光形状を加えない。
+        float lowJet=1.-smoothstep(4.6,8.5,sourceHeight);
+        float leg=blueWake*(.19+.81*lowJet);
+        led*=max(.53,1.+blink*.83)*(1.+.43*leg);
+        float power=max(led.r,max(led.g,led.b));
+        led=mix(led,vec3(power),leg*(.119+.123*blink));
+        width*=1.+.26*leg;
       }
+      if(mode>1.5)width*=.79;
       p.xz+=vec2(viewMatrix[0][0],viewMatrix[2][0])*width*side;
       details=vec3(side,f,h);
       P=p;
@@ -131,25 +182,57 @@ export function plaza(scene,light,mobile){
       if(low>0.)alpha*=smoothstep(low-.05,low+.11,y);
       // 照明が上端にしか届かない時でも水面に達するまでは飛行を続ける。
       #ifndef IMPACT
-        alpha*=1.-smoothstep(h+.16,h+.85+.34*spread,y);
+        float shell=1.-smoothstep(h+.16,h+.85+.34*spread,y);
+        #ifdef STREAM
+          alpha*=shell;
+        #else
+          // 給水を絞った後も放出済みの飛沫を頂点から水面まで追う。
+          float falling=smoothstep(.43,.65,f)*(1.-smoothstep(.92,1.,f));
+          if(mode>1.5){
+            float keep=falling*smoothstep(.7,2.,v0)*smoothstep(.12,.55,y);
+            alpha=max(alpha*shell,.20*keep)+.23*collision;
+          }else alpha*=shell;
+        #endif
       #endif
       #ifdef STREAM
         if(mode>1.5){
           // 上段にも計測断面があるときは、上昇流の芯を頂点まで残す。
-          float stream=1.-smoothstep(.45,.76,f);
-          alpha*=(.915-.255*smoothstep(.16,.53,f))*mix(stream,1.-smoothstep(.5,1.,f),crest);
+          float stream=1.-smoothstep(.438,.67,f);
+          // 噴圧を落とすと、隣接する放出時刻の水が離れる。空白を一枚の帯で描きつながない。
+          float stepAge=.05;
+          float prev=age+stepAge;
+          float stretch=abs(prev*(released(t-stepAge)-4.905*prev)-y)/stepAge;
+          float density=1.-smoothstep(1.12,2.08,stretch/max(1.,v0));
+          alpha*=density;
+          led*=mix(1.,.58,smoothstep(.14,.59,age)*(1.-density));
+          // 直射光が入る液柱の芯とそのすぐ上の飛沫。噴口を離れるほど細く暗くなる。
+          float base=exp(-max(y,0.)*.81)*smoothstep(0.,.15,y)*smoothstep(.1,.6,h);
+          led+=led*vec3(1.06,.82,.61)*base;
+          alpha*=(1.05-.16*smoothstep(.16,.53,f))*mix(stream,1.-smoothstep(.5,1.,f),crest);
         }else alpha*=(.89-.76*smoothstep(.0,.53,f))*(1.-smoothstep(.28,.74,f));
       #else
         float radius=mode<1.5?.119+.226*spread:(.074+.155*spread)*(1.+.17*finish);
         // 円形の粒子は半径の半分で半値になる。上方の実測幅に合わせて投影する。
         // 頂点付近で飛沫が重なるので、鉛直速度の比で見かけの密度を補正する。
-        if(crest>0.&&((time>=50.&&time<105.)||(time>=940.&&time<1010.))){
-          alpha*=mix(1.,abs(1.-2.*min(f,1.)),crest);
+        if(crest>0.){
+          alpha*=mix(1.,max(.48,abs(1.-2.*min(f,1.))),crest);
         }
         radius=mix(radius,max(radius,visibleWidth),crest*smoothstep(0.,.5,f));
         radius=mix(radius,tipWidth,tipWeight);
+        if(mode>1.5){
+          radius=min(radius*(.77+.086*offset.z),.159+.086*smoothstep(.18,.49,f));
+          radius+=(.037+.058*offset.z)*crown+.041*collision;
+          led+=crown*led*vec3(.32,.29,.31);
+        }
         gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*radius/gl_Position.w,1.32,51.);
         alpha*=mix(.73-.57*f,.73*(1.-smoothstep(.5,1.,f)),crest)*(mode>1.5?clamp(3.93/sqrt(max(.5,v0)),1.,1.84):1.075);
+        if(mode>1.5){
+          float spray=smoothstep(.32,.48,f)*(1.-smoothstep(.49,.63,f));
+          alpha=alpha*(.89+.54*spray)+.145*collision;
+          // 最高点を過ぎて粒が拡散し、同じ面積の光量が下がる。
+          alpha*=1.-.44*smoothstep(.50,.64,f);
+          led*=1.+.82*collision;
+        }
         if(alpha<.001)gl_Position=vec4(-3.,-3.,-3.,1.);
       #endif
     }`
@@ -173,13 +256,13 @@ export function plaza(scene,light,mobile){
       }
       #ifdef STREAM
         float a=alpha*(1.-smoothstep(.13,1.,abs(details.x)))*(.86+.28*noise);
-        color+=night*.24*led*exp(-abs(details.x)*4.);
+        color+=night*.69*led*exp(-abs(details.x)*4.);
       #else
         float l=length(gl_PointCoord-.5);
         float a=alpha*(1.-smoothstep(.0,.5,l))*(.61+.73*noise);
       #endif
       // 夜の噴流は濃い霧でも後方の光を遮りきらない。発光と消散の係数を分ける。
-      float attenuation=mix(1.,.29,night);
+      float attenuation=mix(1.,.485,night);
       vec3 emission=mix(haze(color,P),color,night*.963);
       gl_FragColor=vec4(emission*a*mix(1.,.53,night),a*attenuation);
     }`
@@ -211,6 +294,7 @@ export function plaza(scene,light,mobile){
   const glow=new T.Mesh(corona,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
     blending:T.AdditiveBlending,
     vertexShader:`
+      ${lampColor}
       attribute vec3 origin,field;
       uniform sampler2D score,emit,ledCore;
       uniform float mode,pixelHeight,time;
@@ -221,12 +305,20 @@ export function plaza(scene,light,mobile){
       void main(){
         vec4 datum=texture2D(score,vec2(field.x,.5));
         lamp=texture2D(emit,vec2(field.x,.5));
-        vec3 pinRGB=texture2D(ledCore,vec2(field.x,.5)).rgb;
+        vec4 measuredPin=texture2D(ledCore,vec2(field.x,.5));
+        vec3 pinRGB=measuredPin.rgb;
         if(mode<1.5||(dot(datum.rgb,datum.rgb)<.0009&&dot(pinRGB,pinRGB)<.0009&&dot(lamp.rgb,lamp.rgb)<.0004)){gl_Position=vec4(2.,2.,1.,1.);return;}
-        energy=pow(pinRGB,vec3(1.56));
+        energy=waterLight(pinRGB,time);
+        float glimmer=measuredPin.a-.5;
+        float activeFlow=smoothstep(.04,1.32,18.*datum.a);
+        float peak=max(energy.r,max(energy.g,energy.b));
+        float cool=smoothstep(.06,.57,pinRGB.b-pinRGB.r)*(1.-smoothstep(.19,.47,pinRGB.r-pinRGB.g));
+        // 直射光は水柱に重なっても消灯させない。芯の短い明滅と飛沫の色を別々に評価する。
+        float white=activeFlow*cool*(.36+.326*glimmer);
+        energy=mix(energy,vec3(peak),white)*(1.+1.08*glimmer)*(1.+.366*activeFlow*cool);
         if(time>1344.)energy+=vec3(.29,.34,.82)*energy+.11*vec3(min(energy.b,energy.g));
         // 火の照り返しや水柱の色は従来の散乱成分だけに残す。
-        ambient=time>1344.?energy:pow(datum.rgb,vec3(1.56));
+        ambient=time>1344.?energy:waterLight(datum.rgb,time);
         height=18.*datum.a;
         // 発光面を金属キャップ上に置く。視線方向の補正はキャップの半幅以内。
         vec4 p=viewMatrix*vec4(origin+vec3(0.,.014,0.),1.);
@@ -247,15 +339,15 @@ export function plaza(scene,light,mobile){
         vec2 p=offset;
         // 10 Hzの灯心は直射のみ。散乱光や水柱の色へ流用しない。
         bool front=(time>=65.&&time<79.)||(time>=959.&&time<971.);
-        float source=max(.093,unit*1.63);
-        float light=exp(-dot(p,p)/(source*source))*.0116/(source*source);
+        float source=max(.093,unit*1.78);
+        float light=exp(-dot(p,p)/(source*source))*.0169/(source*source);
         float d=length(p);
         float chain=exp(-d*4.8);
         float h=min(1.96,.56+height*.16);
         float radius=.44+max(0.,p.y)*.21;
         vec2 fog=vec2(p.x/radius,(p.y-.4*up*h)/h);
         float scatter=exp(-dot(fog,fog))*smoothstep(-.48,.13,p.y);
-        float spread=exp(-dot(p,p)*1.14);
+        float spread=exp(-dot(p,p)*2.96)*smoothstep(-.085,.18,p.y);
         float lit=step(1344.,time);
         float pin=exp(-dot(p,p)/(.031+.39*unit*unit));
         // 噴流がない場面でも発光口は水面から見える。遠景では画素の角度幅まで積分する。
@@ -265,24 +357,24 @@ export function plaza(scene,light,mobile){
         float direct=exp(-dot(r,r))*min(1.84,.43/max(sig,.01));
         float veil=exp(-dot(p,p)/(.36+unit*unit*2.4));
         float lightPath=exp(-abs(p.x)*3.76-abs(p.y-.2)*1.74);
-        float opening=1.-.53*smoothstep(.2,2.,height)*(1.-pulse);
-        vec3 low=opening*(energy*(light*1.48+.43*chain+lit*.74*pin+pulse*direct)
-           +ambient*(.068*spread+.085*scatter+lit*(.29*lightPath+.12*scatter)+pulse*(.225*veil+.19*scatter)));
+        float opening=1.-.065*smoothstep(.2,2.,height)*(1.-pulse);
+        vec3 low=opening*(energy*(light*1.68+.14*chain+lit*.74*pin+pulse*direct)
+           +ambient*(.019*spread+.051*scatter+lit*(.29*lightPath+.12*scatter)+pulse*(.225*veil+.19*scatter)));
         // 発光面の芯と飛沫の散乱を独立に積分し、遠景でも灯体ごとの分離を保つ。
-        float w2=.024+2.56*unit*unit;
+        float w2=.016+2.75*unit*unit;
         float core=exp(-dot(p,p)/w2);
-        float rim=exp(-dot(p,p)/(.128+3.2*unit*unit));
-        vec3 above=energy*(core*(2.12+1.15*pulse+.75*lit)+.32*rim)+ambient*(.027*spread+.043*scatter);
+        float rim=exp(-dot(p,p)/(.097+2.72*unit*unit));
+        vec3 above=energy*(core*(3.04+1.15*pulse+.75*lit)+.145*rim)+ambient*(.014*spread+.032*scatter);
         // 空撮で捉えた色は可視率を乗算済み。水柱高で光源自体を暗くしない。
-        vec3 measured=lamp.rgb*lamp.rgb*(.81*core+.20*rim+.167*spread);
+        vec3 measured=lamp.rgb*lamp.rgb*(1.04*core+.146*rim+.091*spread);
         measured+=lamp.rgb*vec3(.044,.036,.247)*(rim+.65*scatter);
         if(front){
           vec3 pointEnergy=pow(lamp.rgb,vec3(1.56));
           float peak=max(lamp.r,max(lamp.g,lamp.b));
           float focus=smoothstep(.11,.72,peak);
           // 個々の灯心と、噴霧まで広がる光を区別する。
-          above=max(above*(1.-focus*.45*(1.-rim)),pointEnergy*(2.12*core+.32*rim));
-          low=max(low*(1.-focus*.45*(1.-rim)),pointEnergy*(direct+.22*rim));
+          above=max(above*(1.-focus*.45*(1.-rim)),pointEnergy*(2.45*core+.16*rim));
+          low=max(low*(1.-focus*.45*(1.-rim)),pointEnergy*(direct+.14*rim));
         }else above=above*(1.-lamp.a)+measured;
         ${redCore}
         gl_FragColor=vec4(mix(low,above,elevation),1.);

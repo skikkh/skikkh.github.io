@@ -1,5 +1,6 @@
 import {crossBeams,beamClock} from './cross-beams.js'
 import {rapidBeams,rapidFan,beamVolume} from './rapid-beams.js'
+import {openingBeams} from './opening-beams.js'
 import {measuredBeams} from './bank-observations.js'
 import {bankV} from './short-fans.js'
 import {waterSweep} from './water-sweep.js'
@@ -158,11 +159,15 @@ function bank(sign,texture,mobile,sweep=false){
 const vertex=`
  uniform float pixelHeight;
  attribute vec3 origin,tip,tint;
- attribute float width;
+ attribute float width,run;
  varying vec3 point,base,axis,flux;
- varying float lengthM,spread,zoom;
+ varying float lengthM,spread,zoom,measured;
  void main(){
    vec3 end=tip-origin;
+   // 上向きの筋の観測終端より先は細い光を減衰させる。水面上の投影は従来どおり。
+   measured=run<0.?run:length(end);
+   float scale=1.+max(0.,run);
+   end*=scale;
    lengthM=length(end);
    vec3 d=end/lengthM;
    vec3 a=normalize(cross(d,d.x==0.&&d.z==0.?vec3(1.,0.,0.):vec3(0.,1.,0.)));
@@ -171,19 +176,19 @@ const vertex=`
    // 画素未満になる始端でも、補正後の断面を立体の側面で切らない。
    float depth=max(0.,-(modelViewMatrix*vec4(origin+k*end,1.)).z);
    float pixel=2.*depth/(pixelHeight*projectionMatrix[1][1]);
-   float rad=max(mix(.092,max(width*2.65,.19),k),1.55*pixel);
+   float rad=max(mix(.092,max(width*scale*2.65,.19),k),1.55*pixel);
    vec3 q=origin+k*end+rad*(a*position.x+b*position.y);
    point=(modelViewMatrix*vec4(q,1.)).xyz;
    base=(modelViewMatrix*vec4(origin,1.)).xyz;
    axis=mat3(modelViewMatrix)*d;
    flux=tint;
-   spread=width;
+   spread=width*scale;
    zoom=projectionMatrix[1][1];
    gl_Position=projectionMatrix*vec4(point,1.);
  }`
 const fragment=`
  varying vec3 point,base,axis,flux;
- varying float lengthM,spread,zoom;
+ varying float lengthM,spread,zoom,measured;
  uniform float pixelHeight;
  uniform bool blueEnd,fanCue;
  void main(){
@@ -202,6 +207,13 @@ const fragment=`
    float scatter=exp(-.693*side)+.095*exp(-.245*side);
    float phase=.54+.46*pow(max(0.,-c),4.);
    float profile=smoothstep(.18,1.18,h)*(1.-smoothstep(.74,1.,k));
+   if(measured<0.){
+     // 序章の交差は中央を越えて急減。頭上へ向く光は空気中でより長く残る。
+     if(measured< -1.5)profile*=(.034+2.8*exp(-.044*h))*(1.-smoothstep(.46,.84,k));
+     else profile*=(.115+.94*exp(-h*.047));
+   }else if(lengthM>measured+.01){
+     profile*=exp(-max(0.,h-measured*.54)/max(7.,.54*measured));
+   }
    if(fanCue)profile*=.384+.639*exp(-91.*(k-.77)*(k-.77));
    // 正面の青成分の中央値。水煙に届いた先の明部は mist.js に任せる。
    if(blueEnd){
@@ -221,8 +233,8 @@ function uplights(n,pixelHeight,mobile){
       0,0,0,...ring(i+1,0),...ring(i,0),0,0,1,...ring(i,1),...ring(i+1,1))
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(v,3))
-  for(const name of ['origin','tip','tint','width']){
-    const size=name==='width'?1:3
+  for(const name of ['origin','tip','tint','width','run']){
+    const size=name==='width'||name==='run'?1:3
     geo.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(n*size),size).setUsage(T.DynamicDrawUsage))
   }
   const m=new T.Mesh(geo,new T.ShaderMaterial({...common,side:T.BackSide,uniforms:{pixelHeight,blueEnd:{value:false},fanCue:{value:false}},vertexShader:vertex,fragmentShader:fragment}))
@@ -286,6 +298,8 @@ export async function shafts(stage,light,pixelHeight,mobile){
       const {samples,start,origin}=track
       const s=step-start
       if(s<0||s>track.count-1)continue
+      // 1:44〜1:49は同じ中央灯を正面からも追跡した。二重加算せず奥行きの観測値だけ使う。
+      if(t>=104.2&&t<=109.8&&origin[1]===.54&&origin[2]===59.2)continue
       const k=Math.min(track.count-2,Math.floor(s)),u=s-k
       for(let j=0;j<7;j++)vec[j]=samples[7*k+j]*(1-u)+samples[7*k+7+j]*u
       // 中央の両端は rear-rays の長い同一光軸と重なる。旧測定を同時加算しない。
@@ -300,7 +314,16 @@ export async function shafts(stage,light,pixelHeight,mobile){
       attrs.tint.setXYZ(count,vec[4],vec[5],vec[6])
       count++
     }
-    count=measuredBeams(step,attrs,count)
+    const begin=count
+    const opening=openingBeams(t,attrs,count,tracks)
+    count=opening??measuredBeams(step,attrs,count)
+    attrs.run.array.fill(0,0,opening===null?count:begin)
+    if(opening===null)for(let i=begin;i<count;i++){
+      const h=attrs.tip.getY(i)-attrs.origin.getY(i)
+      const u=attrs.tip.getX(i)-attrs.origin.getX(i)
+      if(h>2.8)attrs.run.setX(i,Math.min(3.2,37/Math.hypot(u,h)))
+    }
+    attrs.run.needsUpdate=true
     count=crossing(t,attrs,count)
     high.visible=count>0
     if(count){
