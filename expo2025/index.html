@@ -43,19 +43,43 @@
            type!=='back_forward'&&(document.wasDiscarded||type==='reload'||(!type&&performance.navigation?.type===1)||
              (last.tab&&last.tab===history.state?.expoTab&&type==='navigate'&&!window.opener)))previous=last
       }catch{}
+      // 3Dを準備中に描画プロセスが停止した場合、同じ履歴項目に残した印も利用する。
+      // sessionStorage が引き継がれないときだけ参照する。通常の再読込や履歴の前後移動は除く。
+      if(!previous)try{
+        const state=history.state,b=state?.expoBoot
+        const type=performance.getEntriesByType('navigation')[0]?.type
+        const age=Date.now()-b?.time
+        if(b?.tab&&sessionStorage.getItem(key)===null&&b.tab===state.expoTab&&b.href===location.href&&typeof b.lite==='boolean'&&
+           Number.isFinite(b.time)&&age>=0&&age<300000&&type!=='back_forward'&&
+           (document.wasDiscarded||type==='reload'||(!type&&performance.navigation?.type===1)||
+            (type==='navigate'&&!window.opener)))previous=b
+      }catch{}
       if(previous){
         document.getElementById('tourLinks').dataset.recovery=previous.lite?'paused':'lite'
         if(previous.lite)classic.remove()
       }
       const enabled=!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       if(enabled){
-        classic.href='./tour-1857e58a6a7cfc.js'
-        const pack=document.createElement('link')
-        pack.rel='preload'
-        pack.as='fetch'
-        pack.crossOrigin='anonymous'
-        pack.href='./scene-be758cb0ea5034.dat'
-        links.append(pack)
+        classic.href='./tour-4ad134028a0615.js'
+        const entry=document.getElementById('tourLinks')
+        const control=new AbortController(),pending=new Map()
+        // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
+        entry.take=url=>{
+          const work=pending.get(url)
+          pending.delete(url)
+          return typeof work==='function'?work():work
+        }
+        entry.finish=()=>{
+          control.abort()
+          pending.clear()
+          delete entry.take
+          delete entry.finish
+        }
+        const request=(file,priority)=>{
+          const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
+          pending.set(file,work)
+        }
+        const pack='./scene-d12fd9f049a76c.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -63,18 +87,25 @@
           dep.href='./lib/'+name
           links.append(dep)
         }
-        if(innerWidth>=800&&!(navigator.maxTouchPoints>1)&&!navigator.connection?.saveData){
-          // 後で使う木組みと外壁はアプリで取得する。初期表示に必要な共通データに限る。
-          for(const file of ["model/nav-blocks.dat?v=6df3b0c5cf", "model/west.dat?v=f19536b97a", "model/woods.json?v=bd3611a43e", "model/woods.dat?v=2022350d96", "model/siteground.dat?v=c906b8fca6", "model/west-court.dat?v=485472a7df", "model/places.json?v=bab2e6b83a", "model/shore.dat?v=7e297ab99e", "model/street.json?v=7620a3147d", "model/guide.json?v=528f5b7ece", "model/optics.bin?v=5fa9ffdc37", "model/lamplight.dat?v=b6714d5239", "model/bounce.dat?v=237cff6ae0", "model/vapor.dat?v=e770b357ec", "model/skyLight.dat?v=2c0f7a4a9d", "model/beam.dat?v=097489d5c9", "model/woodNormal.webp?v=9c07b62e13", "model/stoneNormal.webp?v=3d6c4f8d1b", "model/sky1.webp?v=8510a6e9c1", "model/grass_ground.webp?v=25c7bb85d7", "model/hinoki_planks.webp?v=22d3f80d89", "model/concrete_pavement_02.webp?v=eff91dcbbd", "model/wear.webp?v=5c6fdd8f1d", "model/signature-course.dat?v=6d14f57da1", "model/island.webp?v=d9963167a9"]){
-            const link=document.createElement('link')
-            link.rel='preload'
-            link.as='fetch'
-            link.crossOrigin='anonymous'
-            link.fetchPriority='low'
-            link.href='./'+file
-            links.append(link)
-          }
+        document.head.append(links)
+        request(pack,'high')
+        // 一度にまとめて取得。展開・照合に失敗した場合は個別の元ファイルから読み直す。
+        const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=c906b8fca6":[12973,33647],"model/west-court.dat?v=485472a7df":[33647,49981],"model/places.json?v=bab2e6b83a":[49981,80856],"model/street.json?v=7620a3147d":[80856,89606],"model/guide.json?v=528f5b7ece":[89606,132464],"model/optics.bin?v=5fa9ffdc37":[132464,148848],"model/signature-course.dat?v=6d14f57da1":[148848,198341],"model/facades.dat?v=4307963e1e":[198341,204826],"model/osaka.dat?v=1977714a32":[204826,254010],"model/ntt.dat?v=3d496edc58":[254010,307018],"model/mercury.dat?v=8949883979":[307018,566710],"model/score.json?v=18e1bafff3":[566710,609254],"model/east-plaza.dat?v=4202f6a4f1":[609254,751268],"model/bases.json?v=16541756b6":[751268,766830],"model/rootbed.dat?v=a93d77fd5f":[766830,912202],"model/greenwall.dat?v=122c349f20":[912202,926101],"model/america.dat?v=b94c4d592d":[926101,934265],"model/sills.json?v=7a4a9c0fe2":[934265,942635],"model/jasmine.json?v=eb3742b37b":[942635,949151],"model/orbs.json?v=3c6d9a9bee":[949151,953633],"model/korea.dat?v=2c14d439d0":[953633,1112551],"model/tides.json?v=41032a4830":[1112551,1114902],"model/terrace.json?v=7225cd7eb8":[1114902,1117792],"model/escalier.json?v=1d64a8a999":[1117792,1142738],"model/iris.json?v=c3f16c9911":[1142738,1159395],"model/silver.dat?v=30f3d0fffe":[1159395,1240284],"model/fixtures.json?v=8aa1272c30":[1240284,1366023],"model/radiosity.dat?v=fec70154a3":[1366023,1427654],"model/basins.json?v=65846e2dca":[1427654,1434213],"model/letters.json?v=60009af2a3":[1434213,1807660],"model/grove.json?v=844e95bde7":[1807660,2412266],"model/detail.json?v=f5ca9cd095":[2412266,2679337]}
+        const group=fetch('./start-d66a2f4649d078.dat',{signal:control.signal,cache:'force-cache'}).then(async r=>{
+          if(!r.ok||!r.body)throw Error()
+          const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+          if(data.byteLength!==2679337)throw Error()
+          return data
+        }).catch(()=>null)
+        for(const [url,[start,end]] of Object.entries(ranges)){
+          pending.set(url,()=>group.then(data=>data?new Response(new Uint8Array(data,start,end-start)):null))
         }
+        if(!navigator.connection?.saveData){
+          const mobile=innerWidth<800||navigator.maxTouchPoints>1
+          const models=mobile?["model/timber.dat?v=68ead418f9","model/low.dat?v=6640b40905","model/nav-blocks.dat?v=6df3b0c5cf","model/bounce.dat?v=237cff6ae0","model/wear.webp?v=5c6fdd8f1d","model/island.webp?v=d9963167a9"]:["model/timber.dat?v=68ead418f9","model/low.dat?v=6640b40905","model/nav-blocks.dat?v=6df3b0c5cf","model/west.dat?v=f19536b97a","model/woods.json?v=bd3611a43e","model/woods.dat?v=2022350d96","model/siteground.dat?v=c906b8fca6","model/west-court.dat?v=485472a7df","model/places.json?v=bab2e6b83a","model/shore.dat?v=7e297ab99e","model/street.json?v=7620a3147d","model/guide.json?v=528f5b7ece","model/optics.bin?v=5fa9ffdc37","model/lamplight.dat?v=b6714d5239","model/bounce.dat?v=237cff6ae0","model/vapor.dat?v=e770b357ec","model/skyLight.dat?v=2c0f7a4a9d","model/beam.dat?v=097489d5c9","model/woodNormal.webp?v=9c07b62e13","model/stoneNormal.webp?v=3d6c4f8d1b","model/sky1.webp?v=8510a6e9c1","model/grass_ground.webp?v=25c7bb85d7","model/hinoki_planks.webp?v=22d3f80d89","model/concrete_pavement_02.webp?v=eff91dcbbd","model/wear.webp?v=5c6fdd8f1d","model/signature-course.dat?v=6d14f57da1","model/island.webp?v=d9963167a9"]
+          for(const file of models)if(!pending.has(file))request(file,'low')
+        }
+        return
       }
       document.head.append(links)
     })()
@@ -444,6 +475,19 @@
         history.replaceState({...history.state,expoTab:tab},'')
       }
     }catch{tab=null}
+    // 履歴の印は初回表示中だけ。操作できた後は従来の中断検知に戻す。
+    function bootMark(active){
+      try{
+        const state=history.state
+        if(!tab||state?.expoTab!==tab)return
+        if(active&&!paused){
+          history.replaceState({...state,expoBoot:{tab,href:location.href,time:Date.now(),lite}},'')
+        }else if(state?.expoBoot){
+          const {expoBoot,...rest}=state
+          history.replaceState(rest,'')
+        }
+      }catch{}
+    }
     function mark(){
       try{
         sessionStorage.setItem(key,JSON.stringify({href:location.href,time:Date.now(),lite,tab}))
@@ -451,13 +495,20 @@
       }catch{return false}
     }
     function clear(){
+      bootMark(false)
       clearInterval(timer)
-      try{sessionStorage.removeItem(key)}catch{}
+      // Chrome は pagehide より前に履歴を複製する。通常離脱時は復旧の印を無効にする。
+      try{
+        if(document.body.classList.contains('loading'))sessionStorage.setItem(key,'null')
+        else sessionStorage.removeItem(key)
+      }catch{}
     }
     function arm(){
       if(!paused&&document.body.classList.contains('failed'))return
       clearInterval(timer)
-      if(mark())timer=setInterval(()=>{if(!document.hidden&&!mark())clearInterval(timer)},30000)
+      const marked=mark()
+      bootMark(marked&&document.body.classList.contains('loading'))
+      if(marked)timer=setInterval(()=>{if(!document.hidden&&!mark())clearInterval(timer)},30000)
     }
     addEventListener('pagehide',clear)
     addEventListener('pageshow',e=>{if(e.persisted)arm()})
@@ -495,7 +546,11 @@
       panel.prepend(panel.querySelector('h2'),panel.querySelector('#reason'),movie||'',retry)
     }else{
       // 処理できたエラーの場合は既存の復帰操作に任せる。
-      new MutationObserver(()=>{if(document.body.classList.contains('failed'))clear()})
+      let starting=true
+      new MutationObserver(()=>{
+        if(document.body.classList.contains('failed'))clear()
+        else if(starting&&!document.body.classList.contains('loading')){starting=false;bootMark(false)}
+      })
         .observe(document.body,{attributes:true,attributeFilter:['class']})
     }
   </script>
@@ -506,9 +561,9 @@
         if(document.body.dataset.recovery==='paused')break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-1857e58a6a7cfc.js'?'./tour-1857e58a6a7cfc.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-4ad134028a0615.js'?'./tour-4ad134028a0615.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
-        catch(error){if(attempt===0&&selected!==entry)await import(entry);else throw error}
+        catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break
       }catch(error){
         if(error instanceof TypeError&&attempt<2){
