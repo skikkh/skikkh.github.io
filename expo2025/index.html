@@ -34,7 +34,7 @@
       const updated=classic.getAttribute('href').endsWith('?v=05a4960e6d')
       const enabled=updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       if(enabled){
-        classic.href='./tour-493aeb807144ad.js'
+        classic.href='./tour-f21f5999b575c5.js'
         const pack=document.createElement('link')
         pack.rel='preload'
         pack.as='fetch'
@@ -47,6 +47,18 @@
           dep.rel='modulepreload'
           dep.href='./lib/'+name
           links.append(dep)
+        }
+        if(innerWidth>=800&&!(navigator.maxTouchPoints>1)&&!navigator.connection?.saveData){
+          // 後で使う木組みと外壁はアプリで取得する。初期表示に必要な共通データに限る。
+          for(const file of ["model/nav-blocks.dat?v=6df3b0c5cf", "model/west.dat?v=f19536b97a", "model/woods.json?v=bd3611a43e", "model/woods.dat?v=2022350d96", "model/siteground.dat?v=c906b8fca6", "model/west-court.dat?v=485472a7df", "model/places.json?v=bab2e6b83a", "model/shore.dat?v=7e297ab99e", "model/street.json?v=7620a3147d", "model/guide.json?v=528f5b7ece", "model/optics.bin?v=5fa9ffdc37", "model/lamplight.dat?v=b6714d5239", "model/bounce.dat?v=237cff6ae0", "model/vapor.dat?v=e770b357ec", "model/skyLight.dat?v=2c0f7a4a9d", "model/beam.dat?v=097489d5c9", "model/woodNormal.webp?v=9c07b62e13", "model/stoneNormal.webp?v=3d6c4f8d1b", "model/sky1.webp?v=8510a6e9c1", "model/grass_ground.webp?v=25c7bb85d7", "model/hinoki_planks.webp?v=22d3f80d89", "model/concrete_pavement_02.webp?v=eff91dcbbd", "model/wear.webp?v=5c6fdd8f1d", "model/signature-course.dat?v=6d14f57da1", "model/island.webp?v=d9963167a9"]){
+            const link=document.createElement('link')
+            link.rel='preload'
+            link.as='fetch'
+            link.crossOrigin='anonymous'
+            link.fetchPriority='low'
+            link.href='./'+file
+            links.append(link)
+          }
         }
       }
       document.head.append(links)
@@ -476,7 +488,7 @@
         if(document.body.dataset.recovery==='paused')break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-493aeb807144ad.js'?'./tour-493aeb807144ad.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-f21f5999b575c5.js'?'./tour-f21f5999b575c5.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry)await import(entry);else throw error}
         break
