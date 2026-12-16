@@ -232,7 +232,7 @@ void main(){
   float occ=1.;
   float gloss=.025;
   float vitrified=.47;
-  float chowa=0.;
+  float chowa=0.,kaze=0.;
   vec3 base=tint*col;
   vec3 sampleGrit=texture2D(grain,P.xz*.39+P.yy*vec2(.2,.31)).rgb;
   vec3 tile=vec3(.214+sampleGrit.r*.719);
@@ -388,6 +388,22 @@ void main(){
       vec3 mineral=vec3(.453,.497,.588)*(.946+.082*sampleGrit.b+.39*grit*grainAmount);
       base=mix(base,mineral,chowa);
     }
+    // 西ゲート北西。265-2/3・266-1の北列と269-0/1/2の南列。植樹帯を挟み敷材が続く範囲。
+    if(!mapped&&!measuredWest&&P.x> -716.&&P.x< -640.&&P.z> -606.&&P.z< -516.&&P.y<.22){
+      vec2 uv=mat2(.833146,-.553053,.553053,.833146)*(P.xz-vec2(-678.55,-562.64));
+      vec2 gap=uv.y<0.?min(uv-vec2(-4.9,-30.7),vec2(11.1,-12.5)-uv):
+                        min(uv-vec2(-12.2,13.9),vec2(15.4,32.2)-uv);
+      float end=min(gap.x,gap.y);
+      // 南北の植込みの外端。点群色で舗装と区別できる所を除く。
+      float bed=min(length((uv-vec2(2.72,-6.35))/vec2(3.05,6.55)),
+                    length((uv-vec2(3.73,7.62))/vec2(3.59,8.13)));
+      bed=min(bed,length((uv-vec2(1.78,-32.96))/vec2(2.76,4.53)));
+      kaze=smoothstep(-1.95,1.95,end)*smoothstep(.91,1.15,bed)*(1.-green);
+      float pix=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
+      float grit=noise2(P.xz*143.7)+.37*noise2(P.xz*65.9);
+      vec3 ash=vec3(.617,.647,.777)*(.923+.136*sampleGrit.r+.239*grit*(1.-smoothstep(.008,.029,pix)));
+      base=mix(base,ash,kaze);
+    }
     float roadEntry=0.;
     if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true,roadEntry);
     if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false,roadEntry);
@@ -402,7 +418,7 @@ void main(){
       float fine=max(max(darkApron,ringway),footpath);
       float apron=abs(P.x)>421.?gatePavement(P,P.x>0.):0.;
       fine=max(fine,apron);
-      n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-chowa)*(1.-smoothstep(34.,95.,dist)));
+      n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-chowa-kaze)*(1.-smoothstep(34.,95.,dist)));
       float chip=.148+.193*footpath+.066*ringway;
       if(apron>.01){
         vec2 face=gateUV(P.xz,P.x>0.);
@@ -414,7 +430,7 @@ void main(){
         vec2 lip=gateUV(P.xz,true);
         chip+=.49*(1.-smoothstep(4.0,4.54,abs(lip.x-66.)))*smoothstep(162.,165.7,lip.y)*(1.-smoothstep(166.94,167.26,lip.y));
       }
-      chip=mix(chip,.658,chowa);
+      chip=mix(chip,.658,chowa+kaze);
       chip*=1.-max(leafCover,green);
       if(mapped)chip*=.37+.61*footpath;
       if(P.y<.08||mapped)washAggregate(base,n,P.xz,chip,max(dp.x,dp.y),rain);
@@ -482,6 +498,25 @@ void main(){
     base=mix(base,atmosphere(reflect(-view,n)),glass*.21);
     base*=.94+tile*.165;
     occ*=.73+.27*smoothstep(.0,2.4,P.y);
+  }
+  // 231-0/1・230-2の舗装と誘導帯を横切る継ぎ目。06OC95982Cで端を取れた部分のみ。
+  if(kind==1&&!mapped&&abs(P.y)<.012&&P.x> -83.53&&P.x< -66.69&&P.z>143.35&&P.z<148.67){
+    vec4 ends=
+      P.x>-68.193?vec4(-66.817,143.4868,-67.6917,143.7813):
+      P.x>-70.048?vec4(-68.6944,144.0639,-69.5458,144.3252):
+      P.x>-71.894?vec4(-70.5496,144.6371,-71.4745,144.9079):
+      P.x>-76.942?vec4(-72.3127,145.1791,-73.3541,145.4938):
+      P.x>-82.036?vec4(-80.5293,147.658,-81.415,147.9469):
+             vec4(-82.6572,148.308,-83.3971,148.5571);
+    vec2 v=ends.zw-ends.xy;
+    vec2 dp=P.xz-ends.xy;
+    float len=length(v);
+    vec2 at=vec2(dot(dp,v),dot(dp,vec2(-v.y,v.x)))/len;
+    vec2 aa=clamp(.54*fwidth(at),vec2(.0008),vec2(.12));
+    float cut=P.x> -68.?.03:P.x> -70.?.020:.023;
+    float cap=1.-smoothstep(-aa.x,aa.x,max(-at.x,at.x-len));
+    float seam=(1.-smoothstep(max(.0,cut-aa.y),cut+aa.y,abs(at.y)))*min(1.,cut/aa.y);
+    base*=1.-seam*cap*(P.x> -68.?.34:.58);
   }
   float ambientLight=skyAccess(P+n*.71);
   if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);
@@ -719,7 +754,7 @@ void main(){
     }
   }
   if(kind==1||(kind==2&&n.y>.72&&P.y>11.45&&r<316.)){
-    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified,chowa);
+    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified,chowa+kaze);
   }
   #ifdef FACADES
   if(building==77.)result=wetWall(result,n,view,base,power,dist);

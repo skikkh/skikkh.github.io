@@ -1,9 +1,10 @@
 // EXPO WORLDs Co-MYAKU Sign。会期点群に合わせた塗膜の三角形。写真・画像の読込なし。
 import * as T from './lib/three.module.min.js'
+import {deckMarks} from './deck-outlines.js'
 import {panels} from './pavement-outlines.js'
 
 // 各色は露光の異なる実写と既存の東西ゲートの表示を基準にしたsRGB近似。
-const tones=[0xc7202e,0x007eea,0xf6f9fc,0x00c5b6,0xb8e94b,0xe8a9ec,0xff8a31,0xfacf41,0x1465c4,0xff6333,0x9de6ff,0xfff7c4,0xced4d6,0xffec74,0x21d5fc]
+const tones=[0xc7202e,0x007eea,0xf6f9fc,0x00c5b6,0xb8e94b,0xe8a9ec,0xff8a31,0xfacf41,0x1465c4,0xff6333,0x9de6ff,0xfff7c4,0xced4d6,0xffec74,0x21d5fc,0xff5629,0xffac46,0xff952e]
 const inks=tones.map(k=>new T.Color(k).convertLinearToSRGB())
 export function pavementSigns(scene,light,nav){
   const paint=light.material(1,null,[1,1,1],true)
@@ -15,26 +16,48 @@ export function pavementSigns(scene,light,nav){
   const group=new T.Group()
   group.name='会場の路面サイン'
   scene.add(group)
-  const sites=panels.map(([name,x,z,r,body])=>{
-    // 中心からのmm差。面単位の色番号、頂点の組、三角形の添字を順に読む。
+  const sites=panels.concat(deckMarks).map(([name,x,z,r,vertices,indices,body],index)=>{
+    const roof=index>=panels.length
+    const floor=roof?(name==='ゆうひ'?nav.sky.high:nav.sky.slab):nav.ground
+    // 面ごとの色、点数と三角形数。座標はミリ単位で、添字も直前からの差を読む。
     const raw=atob(body)
-    const buf=new DataView(Uint8Array.from(raw,c=>c.charCodeAt(0)).buffer)
-    let off=0
-    const read=()=>{const n=buf.getUint16(off,true);off+=2;return n}
-    const xyz=[],rgb=[],ind=[]
-    while(off<buf.byteLength){
-      const color=inks[read()],n=read(),m=read(),base=xyz.length/3
-      for(let i=0;i<n;i++){
-        const u=x+(read()-32768)*.001,v=z+(read()-32768)*.001
-        xyz.push(u,nav.ground(u,v),v)
-        rgb.push(color.r,color.g,color.b)
-      }
-      for(let j=0;j<3*m;j++)ind.push(read()+base)
+    const xyz=new Float32Array(vertices*3),rgb=new Float32Array(vertices*3)
+    const ind=new Uint16Array(indices)
+    let off=0,v=0,i=0
+    function read(){
+      let k=0,b,shift=0
+      do{
+        if(off>=raw.length||shift>21)throw Error(name+'の路面データ')
+        b=raw.charCodeAt(off++)
+        k|=(b&127)<<shift
+        shift+=7
+      }while(b&128)
+      return k
     }
+    function delta(){const k=read();return (k>>>1)^-(k&1)}
+    while(off<raw.length){
+      const color=inks[read()],n=read(),m=read(),base=v/3
+      if(!color||!n||!m||v+n*3>xyz.length||i+m*3>indices)throw Error(name+'の面数')
+      let sx=0,sz=0,vertex=0
+      for(let j=0;j<n;j++){
+        sx+=delta();sz+=delta()
+        const u=x+sx*.001,w=z+sz*.001,y=floor(u,w)
+        if(!Number.isFinite(y))return null
+        xyz[v]=u;xyz[v+1]=y;xyz[v+2]=w
+        color.toArray(rgb,v)
+        v+=3
+      }
+      for(let j=0;j<3*m;j++){
+        vertex+=delta()
+        if(vertex<0||vertex>=n)throw Error(name+'の三角形')
+        ind[i++]=vertex+base
+      }
+    }
+    if(v!==xyz.length||i!==indices)throw Error(name+'の頂点数')
     const geo=new T.BufferGeometry()
-    geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-    geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
-    geo.setIndex(ind)
+    geo.setAttribute('position',new T.BufferAttribute(xyz,3))
+    geo.setAttribute('color',new T.BufferAttribute(rgb,3))
+    geo.setIndex(new T.BufferAttribute(ind,1))
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
     const mesh=new T.Mesh(geo,paint)
@@ -42,7 +65,7 @@ export function pavementSigns(scene,light,nav){
     mesh.visible=false
     group.add(mesh)
     return {mesh,x,z,d2:(r+70)**2}
-  })
+  }).filter(Boolean)
   // コモンズA前。点群の低明度域と制作元の写真で一致した一枚だけを重ねる。
   // 主溝の角度は極座標400分割での輝度谷。2段の反射差は描画用で鋳造高は未確認。
   {

@@ -83,7 +83,7 @@ vec3 wetFinish(vec3 c,vec3 p,vec3 n,vec3 view,float openness,bool boards,float v
   crack=sat(crack*(1.-apron)*(1.-smoothPaving)+openCrack);
   tarmac*=1.-.63*crack;
   c*=1.-openCrack*close*mix(.18,.42,road);
-  c=mix(c,c*tarmac*2.03,road*(.36+.64*close));
+  c=mix(c,c*tarmac*2.03,road*(1.-smoothPaving)*(.36+.64*close));
   c*=1.-.11*close*crack*(1.-ring)*(mapped?.13:1.);
   if(captureFloor> -19.||abs(p.y-wetLevel)>2.)return c;
   float polish=clamp(.59+.228*footfall-.39*surface.g+.36*(micro.b-.46),.114,.92);

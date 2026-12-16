@@ -25,17 +25,17 @@ const vertexShader=`
     float angular=max(.11,(profile.x*profile.x-1.43)/6.5);
     float crossWidth=sqrt(.08+angular*relative*relative);
     if(axis.w< -1.5){
-      float spread=profile.y>.5?crossWidth*1.025:sqrt(.109+.241*relative*relative);
+      float spread=profile.y>.5?crossWidth*1.042:sqrt(.109+.241*relative*relative);
       vec3 extent=mat3(viewMatrix)*axis.xyz;
       vec2 projected=(extent.xy+p.xy*extent.z/(-p.z))*px;
       float len=length(projected);
       vec2 tangent=len>.01?projected/len:vec2(1.,0.);
-      float segment=min(len*.87,54.*spread);
+      float segment=min(len*.92,54.*spread);
       vec2 cell=position.xy*vec2(6.*spread+segment,6.*spread);
       p.xy+=(cell.x*tangent+cell.y*vec2(-tangent.y,tangent.x))/px;
       tube=vec3(cell,segment*.5)/spread;
       gl_Position=projectionMatrix*p;
-      tint=vec4(colour.rgb,colour.a*mix(1.84,.811,smoothstep(0.,4.,len))*smoothstep(.02,.68,relative));
+      tint=vec4(colour.rgb,colour.a*mix(1.83,.79,smoothstep(0.,4.,len))*smoothstep(.02,.68,relative));
       scatter=vec2(-1.,0.);return;
     }
     if(axis.w<0.){
@@ -54,10 +54,10 @@ const vertexShader=`
     vec2 movement=mix(shortPath,track,smoothstep(.0,1.2,observed));
     float r=clamp(here.w*px,.01,24.);
     float spot=sqrt(.169+pow(r*mix(.49,.245,smoothstep(.8,4.,observed)),2.));
-    float sigma=mix(spot,clamp(crossWidth*.90,.27,24.),profile.y);
+    float sigma=mix(spot,clamp(crossWidth*.937,.27,24.),profile.y);
     float lengthPx=length(movement);
     vec2 along=lengthPx>.001?movement/lengthPx:vec2(1.,0.);
-    float tail=min(lengthPx*mix(.43,.83,smoothstep(2.,8.,observed)),23.*sigma);
+    float tail=min(lengthPx*mix(.48,.916,smoothstep(2.,8.,observed)),23.*sigma);
     float radius=clamp(5.35*relative,1.30,42.);
     float pad=max(5.*sigma,(axis.w>.007?2.7:1.5)*radius);
     vec2 cell=vec2(mix(-pad,tail+pad,uv.x),position.y*2.*pad);
@@ -65,9 +65,9 @@ const vertexShader=`
     gl_Position=projectionMatrix*p;
     tube=vec3(cell,tail)/sigma;
     scatter=vec2(axis.w,sigma/radius);
-    float coverage=mix(.94*mix(.38,1.,smoothstep(0.,.9,r)),.721,profile.y)*min(1.,px*25.);
+    float coverage=mix(.94*mix(.38,1.,smoothstep(0.,.9,r)),.688,profile.y)*min(1.,px*25.);
     vec3 hue=colour.rgb/max(.001,max(colour.r,max(colour.g,colour.b)));
-    hue=mix(hue,vec3(1.),.055);
+    hue=mix(hue,vec3(1.),.022);
     tint=vec4(hue,colour.a*coverage);
   }
 `
@@ -84,13 +84,13 @@ const fragmentShader=`
     float s=clamp(tube.x,0.,tube.z);
     vec2 d=tube.xy-vec2(s,0.);
     float r2=dot(d,d);
-    float trail=1.-.52*s/(tube.z+1.);
+    float trail=1.-.443*s/(tube.z+1.);
     float core=exp(-.5*r2),rim=exp(-.113*r2);
     // 光跡は芯だけに残す。散乱は観測された重心から丸く減衰させる。
     vec2 center=vec2(tube.x-.41*tube.z,tube.y)*scatter.y;
     float radius2=dot(center,center);
     float halo=scatter.x*(exp(-.5*radius2)-.026);
-    float direct=trail*(1.56*core+rim*.21);
+    float direct=trail*(1.51*core+rim*.20);
     gl_FragColor=vec4(tint.rgb,tint.a*direct+max(0.,halo));
   }
 `
