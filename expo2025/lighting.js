@@ -62,7 +62,8 @@ float gatePavement(vec3 p,bool east){
  vec2 uv=gateUV(p.xz,east);
  return (1.-smoothstep(73.,99.,abs(uv.x)))*smoothstep(-42.,-13.,uv.y)*(1.-smoothstep(88.,115.,uv.y));
 }
-vec3 wavePaving(vec3 p,vec3 original,bool east){
+vec3 wavePaving(vec3 p,vec3 original,bool east,out float roadEntry){
+ roadEntry=0.;
  vec2 uv=gateUV(p.xz,east);
  float t=gatePavement(p,east);
  vec2 coord=uv/vec2(.102,.405);

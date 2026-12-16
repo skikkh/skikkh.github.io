@@ -24,10 +24,21 @@ export const approachPaving=`
    float cover=smoothstep(-edgeAA,edgeAA,roadMask);
    if(!east&&depth>125.)cover*=1.-smoothstep(130.9,133.,depth);
    if(east)cover*=smoothstep(-98.,-96.,lateral)*(1.-smoothstep(-38.,-35.,lateral));
+   // 広場と車路の範囲を下地法線の制御にも共有する。
+   roadEntry=max(cover,smoothstep(-edgeAA,edgeAA,pad));
    pavement=mix(pavement,darkWay,cover);
    if(!east){
      float island=min(min(depth-96.1,103.87-depth),min(lateral+97.,13.45-lateral));
      pavement=mix(pavement,asphalt*1.12,smoothstep(-edgeAA,edgeAA,island));
+   }
+   // 8月の通行映像 26:35～38。横断蓋の広場側にも暗い骨材面が続く。
+   // 51357381の画像では奥行164～166.5mで周囲より暗く、進むと滑らかな面になる。
+   if(east&&depth>161.&&depth<168.&&lateral> -71.&&lateral< -61.){
+     float bed=smoothstep(162.,165.7,depth)*(1.-smoothstep(166.94,167.26,depth));
+     bed*=1.-smoothstep(4.12,4.61,abs(lateral+66.));
+     float chips=texture2D(grain,p.xz*1.77).g;
+     vec3 porous=mix(asphalt,darkWay,.55)*(.868+.296*chips);
+     pavement=mix(pavement,porous,bed);
    }
    if(east && depth>166.7 && depth<175.){
      float tunnel=min(min(depth-166.7,175.-depth),4.35-abs(lateral+66.));

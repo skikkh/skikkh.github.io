@@ -3,6 +3,7 @@
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
 import {inochiFurniture,inochiFurnitureBlocked} from './inochi-furniture.js'
+import {ringDrains} from './ring-drain.js'
 import {directory} from './ring-directory.js'
 
 const board=[310.269,81.231,.2389,.916,.916]
@@ -36,6 +37,7 @@ export function ringStreetBlocked(x,z){
 }
 
 export function ringStreet(scene,light,nav,batch){
+  const drain=ringDrains(scene,light)
   const park=inochiFurniture(scene,light,nav,batch)
   const group=new T.Group()
   group.name='大屋根リング・66番の地図と67番の設備'
@@ -150,6 +152,7 @@ export function ringStreet(scene,light,nav,batch){
   shade.add()
   return p=>{
     park(p)
+    drain(p)
     const d=(p.x-305)**2+(p.z-80)**2
     group.visible=d<148**2&&p.y<65
     sheet.visible=d<88**2

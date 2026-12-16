@@ -323,8 +323,9 @@ void main(){
       base=mix(base,basalt,darkApron);
       base*=1.-rim*.41;
     }
-    if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true);
-    if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false);
+    float roadEntry=0.;
+    if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true,roadEntry);
+    if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false,roadEntry);
     if(measuredWest){
     `+westFinish+`
     }
@@ -336,12 +337,17 @@ void main(){
       float fine=max(max(darkApron,ringway),footpath);
       float apron=abs(P.x)>421.?gatePavement(P,P.x>0.):0.;
       fine=max(fine,apron);
-      n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-.842*apron)*(1.-smoothstep(34.,95.,dist)));
+      n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-.842*apron)*(1.-roadEntry)*(1.-smoothstep(34.,95.,dist)));
       float chip=.148+.193*footpath+.066*ringway;
       if(apron>.01){
         vec2 face=gateUV(P.xz,P.x>0.);
         float center=1.-smoothstep(-.019,.019,abs(face.y-(P.x>0.?.87:.14))-(P.x>0.?15.38:16.14));
         chip=mix(chip,.068+.515*center,apron);
+      }
+      // 開口の広場側は実写で骨材が粗い。一般部との切替を入口の座標に合わせる。
+      if(P.x>706.&&P.x<719.&&P.z< -224.&&P.z> -242.){
+        vec2 lip=gateUV(P.xz,true);
+        chip+=.49*(1.-smoothstep(4.0,4.54,abs(lip.x-66.)))*smoothstep(162.,165.7,lip.y)*(1.-smoothstep(166.94,167.26,lip.y));
       }
       chip*=1.-max(leafCover,green);
       if(mapped)chip*=.37+.61*footpath;

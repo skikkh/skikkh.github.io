@@ -82,6 +82,10 @@ export function atlas(w,nav,go,ui){
   const image=cartography(w),all=catalogue(w.db,w.guide).concat(liftStops,elevatorStops,crossingStops,taxiStop)
   restroomStops(all)
   all.push(megaStop(innerWidth<800))
+  all.push({index:-1,code:'DRAIN',name:'柱沿いの側溝と集水ます',zone:'大屋根リング下',alias:'集水桝 排水溝 グレーチング 格子 みぞ',
+    mode:'walk',p:[230.889,1.67,201.589],t:[229.505,.14,204.585],fov:64,mark:[230.168,.03,203.836]})
+  all.push({index:-1,code:'CULVERT',name:'二連カルバートの通路',zone:'東ゲート前',alias:'夢洲駅 連絡通路 地下道 誘導帯 点字ブロック',
+    mode:'walk',p:[720.157,1.67,-240.24],t:[713.69,.85,-232.36],fov:69,mark:[717.44,1.18,-236.92]})
   all.push({index:-1,code:'WESTPAV',name:'西ゲートの路面サイン',zone:'西ゲート',alias:'西門 床 文字 目地 WELCOME THANK YOU',
     mode:'walk',p:[-605.49,1.67,-261.96],t:[-600.505,.74,-269.453],fov:69,mark:[-603.06,.1,-265.61]})
   all.push({index:-1,code:'EASTPAV',name:'東ゲートの路面サイン',zone:'東ゲート',alias:'東門 床 文字 目地 WELCOME THANK YOU',
