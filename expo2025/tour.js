@@ -11,6 +11,7 @@ import {serviceBlock} from './joinery.js'
 import {access as elevatorAccess,atElevator} from './elevator-ride.js'
 import {journey,onLanding,boardingHeight} from './escalators.js'
 import {route} from './path.js'
+import {walkPace} from './walk-pace.js'
 import * as T from './lib/three.module.min.js'
 const V=(...p)=>new T.Vector3(...p)
 const clamp=T.MathUtils.clamp,rad=T.MathUtils.degToRad
@@ -213,10 +214,7 @@ export function controls(world,canvas,ui){
   }
   loop.onclick=startLap
   forward.onclick=()=>drive(assist?'':'forward')
-  pace.onclick=()=>{
-    rate=rate===1?2:rate===2?5:rate===5?12:1
-    pace.textContent=rate+'×'
-  }
+  const hidePace=walkPace(document.getElementById('walk'),pace,n=>{rate=n})
   lapPos.oninput=()=>{
     turn=Number(lapPos.value)*L*.001
     guided();view={...aim,base:aim.base.clone()}
@@ -401,6 +399,7 @@ export function controls(world,canvas,ui){
     }
   }
   function stop(){
+    hidePace()
     drive('')
     keys.clear();touches.clear()
     stick.x=stick.y=0
@@ -584,7 +583,8 @@ export function controls(world,canvas,ui){
       if(assist)drive('')
       moved=true
       let speed=(aim.mode==='air'?Math.max(8,aim.range*.23):2.25)*dt/Math.max(1,Math.hypot(dx,dz))
-      speed*=k('ShiftLeft','ShiftRight')?2.42:1
+      const boost=k('ShiftLeft','ShiftRight')?2.42:1
+      speed*=walking()?Math.min(12,rate*boost):boost
       let a=aim.yaw
       if(aim.mode==='show'||aim.mode==='food'||aim.mode==='seat')drag(-dx*dt*180,dz*dt*180)
       else step((dx*Math.cos(a)+dz*Math.sin(a))*speed,(dx*Math.sin(a)-dz*Math.cos(a))*speed)

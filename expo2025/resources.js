@@ -14,8 +14,16 @@ const early=[
   'b31.dat','3-31-1.webp','terrace.json','escalier.json','iris.json',
   'silver.dat','fixtures.json','radiosity.dat','basins.json'
 ].map(file=>'model/'+file)
+// 復帰は別ページで行う。同一ページでの通常の先読み終了と、致命的な停止を区別する。
+const session=new AbortController()
+export const modelSignal=session.signal
+export function stopModels(){
+  endModels()
+  session.abort()
+}
 let queue
 export function beginModels(){
+  if(modelSignal.aborted)return
   const pending=new Set(early),ready=new Map()
   let running=0
   const pump=()=>{
@@ -58,10 +66,11 @@ export async function readModel(path,type='json'){
 async function download(path,type='json',saved){
   const url=asset(path)
   for(let attempt=saved?.attempt??0;;attempt++){
+    if(modelSignal.aborted)throw new DOMException('3D表示は停止済みです','AbortError')
     const retry=attempt<2
     let r
     try{
-      r=attempt===saved?.attempt?new Response(saved.blob):await fetch(url,attempt?{cache:'reload'}:url!==path?{cache:'force-cache'}:undefined)
+      r=attempt===saved?.attempt?new Response(saved.blob):await fetch(url,{signal:modelSignal,cache:attempt?'reload':url!==path?'force-cache':'default'})
       if(r.ok){
         if(type==='prepared')return {blob:await r.blob(),attempt}
         if(type==='gzip')return await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -70,7 +79,7 @@ async function download(path,type='json',saved){
         return await r.json()
       }
     }catch(error){
-      if(!retry||!(error instanceof TypeError))throw error
+      if(modelSignal.aborted||!retry||!(error instanceof TypeError))throw error
     }
     if(r&&!r.ok){
       if(!retry||!transient.has(r.status))throw Error(path+' '+r.status)

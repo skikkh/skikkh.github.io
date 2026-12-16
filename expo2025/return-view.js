@@ -37,6 +37,11 @@ export function returnView(){
   }
   function interrupted(nav,clock,skip){
     retry=true
+    // 再読込中の連続失敗では、直前の散策記録と元の有効期限を保つ。
+    if(prior&&!skip){
+      try{sessionStorage.setItem(key,JSON.stringify({...prior,retry:true}))}catch{}
+      return
+    }
     save(nav,clock,skip,true)
   }
   async function restore(nav,clock,chart,spots){

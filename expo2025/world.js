@@ -9,7 +9,8 @@ import {install as emiratesGlass} from './emirates-glass.js'
 import {install as nordicScreen} from './nordic-screen.js'
 import {install as brazilBay} from './brazil-bay.js'
 import {volumeLimit,adaptVolumes} from './volume-layers.js'
-import {beginModels,endModels,readModel} from './resources.js'
+import {releaseRing} from './static-memory.js'
+import {beginModels,endModels,readModel,modelSignal} from './resources.js'
 import {roofLinks} from './roof-links.js'
 import {indiaRoof} from './india.js'
 import {turkiyeFront} from './turkiye.js'
@@ -64,6 +65,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   resolution(film?'film':mobile?'mobile':'desktop')
   const renderer=new T.WebGLRenderer({canvas,antialias:true,preserveDrawingBuffer:film,powerPreference:'high-performance'})
   const gl=renderer.getContext()
+  if(!film)modelSignal.addEventListener('abort',()=>{
+    renderer.dispose()
+    if(!gl.isContextLost())renderer.forceContextLoss()
+  },{once:true})
   volumeLimit(gl.getParameter(gl.MAX_3D_TEXTURE_SIZE))
   renderer.autoClear=true
   const camera=new T.PerspectiveCamera(48,1,.12,6200)
@@ -73,8 +78,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const [terrainMap,db,street,guide]=await Promise.all([terrain(),readModel('model/places.json'),readModel('model/street.json'),readModel('model/guide.json')])
   for(const [key,boxes] of Object.entries(db))boxes.forEach((b,i)=>b.street=street[key+'-'+i])
   progress(28)
-  // 携帯では通常画質のまま、固定照明の転送後にCPU側の複製を破棄。
-  const light=await sunlight(renderer,scene,terrainMap,mobile,mobile)
+  // 動画生成を除き、固定照明の転送後にCPU側の複製だけを破棄。
+  const light=await sunlight(renderer,scene,terrainMap,mobile,!film)
   const buildingMat=(g,t)=>siteFinish(g,light.material(0,t,undefined,false,true))
   const finishes=[
     [.51,.49,.455],[.68,.66,.64],[.67,.66,.65],[.63,.66,.67],
@@ -84,8 +89,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const ringMat=(g,t)=>g===200?webnet(light):g>=200?light.material(5,null,finishes[g-200]):g===100?light.material(2,t):light.material(0,t)
   progress(53)
   if(!film)beginModels()
+  // 建物の取得中に固定画像を原寸のまま転送。完了を待ってから組み立てる。
   const [low,ring,stoneData]=await Promise.all([
-    loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip')
+    loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip'),
+    !film&&Promise.resolve().then(()=>light.uploadSurfaces())
   ])
   const lifts=escalators(scene,light,ring,mobile)
   const elevators=ringElevators(scene,light,ring)
@@ -229,6 +236,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     post.resize(width,height);jets.material.uniforms.pixelHeight.value=height
     camera.aspect=width/height;camera.updateProjectionMatrix()
   }
+  // 最初に見える物体だけをまとめてリンクする。描画・画質の選択は既存のまま。
+  let firstView=!film
   function render(seconds,travelClock=seconds){
     now=performance.now()*.001
     sumitomoHall.update(camera.position)
@@ -265,6 +274,17 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     pair.update(camera.position)
     spanish.update(camera.position)
     korean.update(seconds,groups.some(g=>g.key==='4'&&g.hi),camera)
+    if(firstView){
+      firstView=false
+      scene.updateMatrixWorld()
+      const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+      const batch=new T.Group()
+      scene.traverseVisible(m=>{
+        if(m.isMesh&&!m.children.length&&(!m.frustumCulled||frustum.intersectsObject(m)))batch.children.push(m)
+      })
+      renderer.setRenderTarget(post.rt)
+      try{renderer.compile(batch,camera,scene)}finally{renderer.setRenderTarget(null)}
+    }
     light.update(camera.position,seconds)
     meshFence.visible=true
     fittings.group.visible=true
@@ -297,6 +317,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   }
   endModels()
   adaptVolumes(scene)
+  if(!film)releaseRing(ring)
   progress(100)
   return {crossings,elevators,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

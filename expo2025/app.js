@@ -4,7 +4,7 @@ import {handset} from './handset.js'
 import {skyClock} from './clock.js'
 import {stations,cameras} from './cameras.js'
 import {icons,icon} from './icons.js'
-import {endModels} from './resources.js'
+import {stopModels} from './resources.js'
 import {returnView} from './return-view.js'
 import {createWorld} from './world.js'
 import {controls,spots} from './tour.js'
@@ -53,7 +53,7 @@ function spot(s){
   const walking=s.mode==='walk'||s.mode==='roof'
   $('#walk').setAttribute('aria-pressed',String(walking))
   $('#air').setAttribute('aria-pressed',String(s.mode==='air'))
-  $('#walk').title=walking?'自動歩行の開始・停止':'地上に降りる'
+  $('#walk').title=(walking?'自動歩行の開始・停止':'地上に降りる')+'（長押しで速さを変更）'
   if(show?.active)return
   if(walking)hint(touched?'地面をタップして移動　ドラッグで見回す':'地面をクリック、または W A S D で移動　ドラッグで見回す')
   else if(s.mode==='air')hint(touched?'ドラッグで回転　ピンチで拡大・縮小':'ドラッグで回転　スクロールでズーム')
@@ -61,7 +61,8 @@ function spot(s){
 function fail(reason){
   if(failed)return
   resume.interrupted(nav,clock,!!show?.active||!!gallery?.active)
-  endModels()
+  stopModels()
+  world?.scene.clear()
   field?.halt()
   delete body.dataset.act
   stop=true;failed=true;loading=false;body.dataset.mode='air'
@@ -255,7 +256,7 @@ async function start(){
     if(!window.WebGL2RenderingContext||!window.DecompressionStream){fail();return}
     canvas.addEventListener('webglcontextlost',e=>{
       e.preventDefault()
-      fail('3D表示用のメモリを確保できませんでした。他のタブを閉じてから再読み込みしてください。')
+      fail('3D表示が中断されました。再読み込みするか、表示方法を切り替えてください。')
     })
     field=soundfield(music)
     world=await createWorld(canvas,v=>{
@@ -303,7 +304,7 @@ async function start(){
     }
     requestAnimationFrame(()=>{if(!stop){body.classList.remove('loading');loading=false}})
   }catch(e){
-    if(stop){endModels();return}
+    if(stop)return
     console.error(e)
     fail(canvas.getContext('webgl2')?'会場のデータを読み込めませんでした。通信環境を確認して再読み込みしてください。':null)
   }

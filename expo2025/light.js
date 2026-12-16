@@ -654,6 +654,9 @@ export async function sunlight(renderer,scene,terrain,mobile,lightweight=false){
   vapor.wrapS=vapor.wrapT=vapor.wrapR=T.RepeatWrapping
   if(lightweight)uploadLighting(renderer,bounce,vapor,beam,skyLight)
   sky.wrapS=T.RepeatWrapping;sky.needsUpdate=true
+  function uploadSurfaces(){
+    for(const t of [stoneN,woodN,sky,wood,stone,grass,grain,island])renderer.initTexture(t)
+  }
   const sun=v3(-.88,1.18,.49).normalize()
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
@@ -665,7 +668,8 @@ export async function sunlight(renderer,scene,terrain,mobile,lightweight=false){
   scene.add(dome)
   const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
   const maps=[mobile?2048:4096,mobile?1024:2048].map((size,i)=>{
-    const fb=new T.WebGLRenderTarget(size,size,{depthTexture:new T.DepthTexture(size,size)})
+    // 参照するのは深度だけ。付随する未使用の色面は1成分で足りる。
+    const fb=new T.WebGLRenderTarget(size,size,{format:T.RedFormat,depthTexture:new T.DepthTexture(size,size)})
     fb.depthTexture.type=T.UnsignedIntType
     const half=i?38:621,cam=new T.OrthographicCamera(-half,half,half,-half,.1,i?270:2100)
     const transform=new T.Matrix4()
@@ -752,7 +756,7 @@ export async function sunlight(renderer,scene,terrain,mobile,lightweight=false){
       uniforms[names[i]].value=t
     })
   }
-  return {uniforms,rig,material,update,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
+  return {uniforms,rig,material,update,uploadSurfaces,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
     setSky(mode){return setTime(mode==='night'?20:mode==='rain'?17.94:hour,mode==='rain',mode==='dream')},
     setDusk(on){return setTime(on?17.4:12,false)}
   }

@@ -41,7 +41,7 @@ async function decode(blob,name){
       if(!ctx)throw Error('画像の展開用メモリが不足しています')
       ctx.imageSmoothingQuality='high'
       ctx.drawImage(t.image,0,0,c.width,c.height)
-      if(device==='mobile'){
+      if(device!=='film'){
         t.image.removeAttribute('src')
         // GPUへの初回転送後、この固定WebP専用の縮小キャンバスを解放。
         // 再読み込み時はURLから再生成。地図・動画・可変データには使用しない。
