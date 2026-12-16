@@ -123,9 +123,9 @@ export function player(){
     panel.classList.toggle('small',flag)
     resizer.hidden=resizer.disabled=!canResize()
     shrink.setAttribute('aria-pressed',String(flag))
-    shrink.title=flag?'通常サイズに戻す':'小窓で再生'
+    shrink.title=flag?'通常サイズに戻す':'映像を最小化'
     shrink.setAttribute('aria-label',shrink.title)
-    shrink.querySelector('span').textContent=flag?'戻す':'小窓'
+    shrink.querySelector('span').textContent=''
     shrink.querySelector('svg').replaceWith(icon(flag?'full':'mini'))
     if(custom&&!panel.hidden)confine(prior.left+prior.width/2>innerWidth/2?prior.right-panel.offsetWidth:prior.left,prior.top)
   }

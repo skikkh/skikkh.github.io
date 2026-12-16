@@ -11,8 +11,8 @@
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=cad25c0517">
-  <link rel="modulepreload" href="./visit.min.js?v=d6207fe309">
+  <link rel="stylesheet" href="./style.css?v=2391f5ecc8">
+  <link rel="modulepreload" href="./visit.min.js?v=bb0f629163">
   <link rel="preload" as="image" href="./cover.jpg">
 </head>
 <body data-mode="air" class="loading">
@@ -34,15 +34,15 @@
       </nav>
       <button class="showing glass" id="back"><i data-icon="back"></i>散策に戻る</button>
       <div class="tools">
+        <button class="showing glass" id="sync" aria-label="映像同期（YouTubeの映像と音声）" title="YouTubeの映像と音声に3Dを合わせる" aria-controls="audio" aria-pressed="false"><i data-icon="play"></i><span>映像同期</span></button>
+        <button id="cleanView" class="showing glass round" title="映像を残して操作を隠す。画面タップで戻す" aria-label="映像を残して操作を隠す。画面タップで戻す"><i data-icon="clearView"></i></button>
         <button id="eventsOpen" aria-label="ショー" class="handset tour glass" aria-expanded="false" aria-controls="eventsMenu"><i data-icon="fire"></i>ショー</button>
         <button id="daylight" class="glass" title="時刻と天気を選ぶ" aria-label="時刻と天気" aria-controls="weather" aria-expanded="false">
           <i data-icon="sun"></i><span>昼</span><i data-icon="swap"></i>
         </button>
         <button id="volume" class="tour round glass" title="散策中の音" aria-label="散策中の音" aria-pressed="false"><i data-icon="mute"></i></button>
         <button id="moreOpen" class="tour round glass" aria-label="その他の操作" title="その他の操作" aria-expanded="false" aria-controls="morePanel"><i data-icon="more"></i></button>
-        <button class="showing glass" id="sync" aria-label="映像同期（YouTubeの映像と音声）" title="YouTubeの映像と音声に3Dを合わせる" aria-controls="audio" aria-pressed="false"><i data-icon="play"></i><span>映像同期</span></button>
-        <button id="cleanView" class="showing glass round" title="小窓を残して操作を隠す。画面タップで戻す" aria-label="小窓を残して操作を隠す。画面タップで戻す"><i data-icon="clearView"></i></button>
-        <button class="glass round" id="help" aria-label="操作方法と出典" title="操作方法と出典"><i data-icon="info"></i><span>使い方</span></button>
+        <button class="tour glass round" id="help" aria-label="操作方法と出典" title="操作方法と出典"><i data-icon="info"></i><span>使い方</span></button>
         <button class="glass round" id="fullscreen" aria-label="全画面" title="全画面"><i data-icon="full"></i><span>全画面</span></button>
       </div>
     </header>
@@ -180,7 +180,7 @@
     </section>
     <div id="notify" role="status" aria-live="polite"></div>
     <aside id="audio" class="glass" hidden>
-      <div id="audioHead"><button id="moveAudio" title="ドラッグで移動、押すと位置を切り替え" aria-label="プレーヤーの位置を変える"><i data-icon="grip"></i></button><strong id="sourceName"></strong><button id="shrinkAudio" aria-label="小窓で再生" title="小窓で再生" aria-pressed="false"><i data-icon="mini"></i><span>小窓</span></button><button id="closeAudio" title="映像と音声を閉じる" aria-label="映像と音声を閉じる"><i data-icon="x"></i></button></div>
+      <div id="audioHead"><button id="moveAudio" title="ドラッグで移動、押すと位置を切り替え" aria-label="プレーヤーの位置を変える"><i data-icon="grip"></i></button><strong id="sourceName"></strong><button id="shrinkAudio" aria-label="映像を最小化" title="映像を最小化" aria-pressed="false"><i data-icon="mini"></i><span></span></button><button id="closeAudio" title="映像と音声を閉じる" aria-label="映像と音声を閉じる"><i data-icon="x"></i></button></div>
       <div id="embed"></div>
       <button type="button" id="resizeVideo" hidden disabled aria-label="映像を広げる" aria-pressed="false" title="タップで拡大・復元、ドラッグで大きさを調整">
         <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12v8h8M4.5 19.5 19 5M14 5h5v5"/></svg>
@@ -431,7 +431,7 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=d6207fe309"
+    const entry="./visit.min.js?v=bb0f629163"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused')break
