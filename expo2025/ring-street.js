@@ -1,5 +1,6 @@
 // 協会 RL-mid24〜26 と会期点群 06OC95991C。X、Z、長手の方位、幅、奥行き。
 // 現地の外観だけを表現。用途や機構は断定しない。
+import {deckPosts} from './deck-posts.js'
 import * as T from './lib/three.module.min.js'
 import {waterShade,waterBlocked} from './shore-bamboo.js'
 import {contacts} from './contacts.js'
@@ -46,6 +47,7 @@ export function ringStreetBlocked(x,z){
 }
 
 export function ringStreet(scene,light,nav,batch){
+  const markers=deckPosts(scene,light,nav.sky,batch)
   const waterside=waterShade(scene,light,nav,batch)
   const western=westGatePost(scene,light,nav,batch)
   const signs=pavementSigns(scene,light,nav)
@@ -167,6 +169,7 @@ export function ringStreet(scene,light,nav,batch){
   shade.add()
   return p=>{
     park(p)
+    markers(p)
     drain(p)
     waterside(p)
     signs(p)

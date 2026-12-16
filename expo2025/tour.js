@@ -307,7 +307,7 @@ export function controls(world,canvas,ui){
     if(typeof link==='number')return link
     const platform=boardingHeight(x,z,aim.mode==='roof')
     if(platform!==undefined)return platform
-    if(aim.mode==='roof')return linkLevel(x,z,aim.base.y)??nav.sky.high(x,z)??nav.sky.slab(x,z)??nav.height(x,z)
+    if(aim.mode==='roof')return linkLevel(x,z,aim.base.y)??nav.sky.level(x,z,aim.base.y)??nav.height(x,z)
     const outer=world.eastOuter.access(x,z)
     if(Number.isFinite(outer))return outer
     return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))

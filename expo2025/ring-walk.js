@@ -7,6 +7,10 @@ import {vert,varying,air,shade} from './light.js'
 const ramps=[[4436,8386],[18575,4052],[40115,1434]]
 // frn:2000 のうち内縁、高い歩廊とその前後、展望部の縁。低い植栽柵や昇降機は含まない。
 const fences=[[0,516],[1132,436],[1684,956],[3376,996],[4540,620],[5204,1548],[32560,140],[32764,324],[33116,444],[33560,68],[33664,1004],[34668,180],[47996,284],[48280,20],[73340,236],[73828,380],[99280,332],[128552,300],[129200,988],[130188,716],[165896,292],[195620,372],[195992,612],[198020,28]]
+// RU-in73/74・65/66。横断路両端と途中の勾配を元の床面から読み、上段と別の歩行面にする。
+const spans=[[23147,2],[23513,2]]
+const landings=[[23143,4],[23515,4]]
+const railsAcross=[[47174,2],[1582,2],[73814,2],[129086,2]]
 const cell=x=>Math.floor(x*.25)
 function store(map,shape,left,right,near,far,pad){
   for(let x=cell(left-pad);x<=cell(right+pad);x++)for(let z=cell(near-pad);z<=cell(far+pad);z++){
@@ -109,9 +113,17 @@ export function ringWalk(ring,scene,light){
   if(steps.index.count!==46251*3||net.index.count!==199076*3)throw Error('屋上の通路の位置を再照合してください')
   for(const m of ring)if(m.userData.group===100)surface(floor,m.geometry,0,m.geometry.index.count/3,true)
   for(const [first,n] of ramps)surface(ramp,steps,first,n,false)
-  for(const [first,n] of fences){
+  const doors=[],underpass=new Map()
+  for(const [first,n] of spans)surface(underpass,steps,first,n,false)
+  for(const [first,n] of spans)surface(floor,steps,first,n,false)
+  for(const [first,n] of [...fences,...railsAcross]){
     const path=centre(net,first,n)
     rails.push(path)
+    if(rails.length>fences.length){
+      const far=path.reduce((a,b)=>Math.hypot(a[0],a[2])>Math.hypot(b[0],b[2])?a:b)
+      if((rails.length-fences.length)%2)doors.push([far])
+      else doors.at(-1).push(far)
+    }
     for(let j=1;j<path.length;j++){
       const [x,y,z]=path[j-1],[u,h,v]=path[j],dx=u-x,dz=v-z
       const a=[x,z,y,dx,dz,h-y,1/(dx*dx+dz*dz)]
@@ -119,8 +131,23 @@ export function ringWalk(ring,scene,light){
     }
   }
   net.attributes.position.needsUpdate=true
+  for(const [[x,y,z],[u,h,v]] of doors){
+    const dx=u-x,dz=v-z
+    const a=[x,z,y,dx,dz,h-y,1/(dx*dx+dz*dz)]
+    store(barriers,a,Math.min(u,x),Math.max(u,x),Math.min(v,z),Math.max(v,z),.91)
+  }
   const slab=(x,z)=>height(floor,x,z)
   const high=(x,z)=>height(ramp,x,z)
+  // 南西は上段が横断路の真上を通る。重なる部分では、今歩いている高さに続く床を優先。
+  function level(x,z,eye){
+    const top=high(x,z)
+    if(top===undefined)return slab(x,z)
+    if(top>eye){
+      const low=height(underpass,x,z)
+      if(low!==undefined&&Math.abs(low+1.67-eye)<.62)return low
+    }
+    return top
+  }
   function blocked(x,z,eye){
     const list=barriers.get(cell(x)*256+cell(z))
     if(!list)return false
@@ -145,22 +172,24 @@ export function ringWalk(ring,scene,light){
     }
     return out
   }
-  if(scene)boards(scene,light,steps,high)
-  return {slab,high,blocked,rails,anchor}
+  if(scene)boards(scene,light,steps,high,slab)
+  return {slab,high,blocked,rails,anchor,doors,level}
 }
 
 // 上面を既存の三角形から取り出す。表裏が混ざるため法線を上に向け、
 // 形を変えずに長い辺を中点で分割する。隣の面も同じ中点を使う。
-function boards(scene,light,steps,high){
+function boards(scene,light,steps,high,slab){
   const v=steps.attributes.position,idx=steps.index.array
   const pos=[],norm=[],uv=[],shared=new Map(),faces=[]
   const vec=i=>new T.Vector3().fromBufferAttribute(v,i)
-  for(const [start,n] of ramps)for(let j=start*3;j<3*(start+n);j+=3){
+  for(const [start,n] of [...ramps,...spans,...landings])for(let j=start*3;j<3*(start+n);j+=3){
     const a=vec(idx[j]),b=vec(idx[j+1]),c=vec(idx[j+2])
     const face=T.Triangle.getNormal(a,b,c,new T.Vector3())
     if(Math.abs(face.y)<.82)continue
     const mid=a.clone().add(b).add(c).multiplyScalar(1/3)
-    const h=high(mid.x,mid.z)
+    const back=landings.some(p=>p[0]===start)
+    const cross=back||spans.some(p=>p[0]===start)
+    const h=back?mid.y:(cross?slab:high)(mid.x,mid.z)
     if(h===undefined||Math.abs(h-mid.y)>.003)continue
     const points=face.y<0?[a,c,b]:[a,b,c]
     if(face.y<0)face.negate()
@@ -169,7 +198,7 @@ function boards(scene,light,steps,high){
       if(!shared.has(key))shared.set(key,new T.Vector3())
       const normal=shared.get(key)
       normal.add(face)
-      return {p,normal}
+      return {p,normal,cross}
     })
     faces.push(row)
     idx[j+1]=idx[j+2]=idx[j]
@@ -179,14 +208,14 @@ function boards(scene,light,steps,high){
     if(Math.max(x,y,z)>25){
       if(y>=x&&y>=z)[a,b,c]=[b,c,a]
       else if(z>=x)[a,b,c]=[c,a,b]
-      const mid={p:a.p.clone().lerp(b.p,.5),normal:a.normal.clone().lerp(b.normal,.5).normalize()}
+      const mid={cross:a.cross,p:a.p.clone().lerp(b.p,.5),normal:a.normal.clone().lerp(b.normal,.5).normalize()}
       emit(a,mid,c);emit(mid,b,c)
       return
     }
     for(const {p,normal} of [a,b,c]){
       pos.push(p.x,p.y,p.z)
       norm.push(normal.x,normal.y,normal.z)
-      uv.push(0,0)
+      uv.push(a.cross?1:0,0)
     }
   }
   for(const n of shared.values())n.normalize()
@@ -208,6 +237,10 @@ function boards(scene,light,steps,high){
       vec2 u=vec2(atan(P.z,P.x)*65.2535267,(r-333.)*.627);
       vec2 dx=vec2(dot(across,dFdx(P.xz))*65.2535267/r,dot(axis,dFdx(P.xz))*.627);
       vec2 dy=vec2(dot(across,dFdy(P.xz))*65.2535267/r,dot(axis,dFdy(P.xz))*.627);
+      // 横断路の板目を進行方向に通す。両方の偏微分を分岐の手前で求める。
+      vec2 lateral=vec2(r*.217,atan(P.z,P.x)*156.);
+      vec2 lx=dFdx(lateral),ly=dFdy(lateral);
+      if(U.x>.5){u=lateral;dx=lx;dy=ly;}
       vec3 stock=textureGrad(wood,u,dx,dy).rgb;
       float beam=abs(fract(u.y*13.)-.5);
       float seam=.919+.081*smoothstep(.0,.05+13.*(abs(dx.y)+abs(dy.y)),beam);
@@ -216,6 +249,7 @@ function boards(scene,light,steps,high){
       float luma=dot(stock,vec3(.32,.51,.17));
       vec3 board=.281+mix(vec3(luma),stock,.245)*.917;
       vec3 base=board*vec3(1.069,1.041,1.126)*seam;
+      if(U.x>.5)base*=vec3(.884,.822,.729);
       vec3 fill=mix(vec3(.765,.795,.835),vec3(.31,.293,.287)+spill*.16,dusk);
       vec3 result=base*(fill+direct*vec3(.42,.38,.33)*(1.-dusk));
       if(rain>.001){

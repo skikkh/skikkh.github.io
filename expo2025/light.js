@@ -789,8 +789,9 @@ ${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材
       if(photo.g>photo.r*.95 && photo.r<.59 && r>314.0)
         base=texture2D(grass,local*.27).rgb*vec3(.69,1.06,.61);
       if(photo.r>.7)base=texture2D(stone,local*.21).rgb*1.32;
-      if(r<314.7){
-        if(r>313.7||r<307.85)base=tile*1.58;
+      if(r<314.83){
+        // RU-in13・65・73。外側も植栽前の手すりの足元まで同じ横張り。
+        if(r<307.85)base=tile*1.58;
         else{
           // RU-in の通路では板目が誘導帯を横切る。13枚の木目画像を一周で整数回にする。
           vec2 deck=vec2((r-310.)*.195,local.x*(1296./(322.*6.283185307)));
