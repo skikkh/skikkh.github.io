@@ -1,3 +1,4 @@
+import {westFinish} from './west-court.js'
 import {uploadLighting} from './static-memory.js'
 import {layered} from './volume-layers.js'
 import {readModel} from './resources.js'
@@ -201,7 +202,7 @@ uniform float spectacle,flying;
 uniform vec3 letterGate[5];
 uniform vec3 archLight[17],quay[8];
 uniform float innerWash[64];
-uniform bool mapped;
+uniform bool mapped,measuredWest;
 `+localLight+reflectiveInterface+residualDrops+stains+timberShader+microSurface+lighting+wallLight+displayFilter()+`
 void main(){
   if(P.y<captureFloor)discard;
@@ -324,6 +325,9 @@ void main(){
     }
     if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true);
     if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false);
+    if(measuredWest){
+    `+westFinish+`
+    }
     vitrified=(1.-max(leafCover,green))*(1.-.46*footpath)*(1.-darkApron*.62);
     float o=texture2D(ambient,P.xz/1638.4+.5).r;
     occ=(1.-o*.478)*(1.-ringway*.056);
@@ -692,7 +696,7 @@ export async function sunlight(renderer,scene,terrain,mobile,lightweight=false){
     }
   })
   function material(kind,tex=null,tint=[.78,.75,.7],vertexColors=false,facades=false){
-    return new T.ShaderMaterial({defines:facades?{FACADES:1}:kind===1?{PAVING:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:layered(frag),side:T.DoubleSide,vertexColors})
+    return new T.ShaderMaterial({defines:facades?{FACADES:1}:kind===1?{PAVING:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),measuredWest:wrap(false),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:layered(frag),side:T.DoubleSide,vertexColors})
   }
   let dirty=true,near=v3(999,0,0)
   function update(p,sec){

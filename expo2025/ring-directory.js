@@ -15,7 +15,7 @@ function plate(w,h){
   return [page,c]
 }
 function text(c,s,x,z,size,align='center',fill=ink,w=495){
-  c.font='600 '+size+'px sans-serif'
+  c.font=(size>42?'500 ':'600 ')+size+'px sans-serif'
   c.textAlign=align
   c.textBaseline='middle'
   c.fillStyle=fill
@@ -148,6 +148,149 @@ export function directory(){
     c.clip()
     if(k%2)directions(c,k===3)
     else ringPlan(c,k===2)
+    c.restore()
+  }
+  return page
+}
+
+// 公園北側の案内。+v面の周辺案内の索引は右、-v面の広域案内の索引は下。
+function parkPlan(c,nav,full){
+  const [left,top,w,h]=full?[5,6,886,612]:[5,5,563,1014]
+  const [tx,tz,scale]=full?[468,377,.481]:[297,585,1.274]
+  c.save()
+  c.beginPath()
+  c.rect(left,top,w,h)
+  c.clip()
+  c.fillStyle='#e0e3e6'
+  c.fillRect(left,top,w,h)
+  c.translate(tx,tz)
+  c.scale(scale,scale)
+  // 全体案内と同じ水辺の境界、建物外形を使用。
+  c.beginPath()
+  for(const [x,z] of [[-652,12],[359,307],[129,639],[-393,598]])c.lineTo(x,z)
+  c.closePath()
+  c.fillStyle='#c1dbea'
+  c.fill()
+  mark(c,0,0,320,'#f4efe4')
+  const {plan,texture}=nav.park
+  const [ox,oz]=plan.origin,[sw,sd]=plan.span
+  const pixels=texture.image.data
+  // 既存の地形の水域と植生の区分を読み、印刷図の色に置き換える。
+  for(let v=0;v<sd;v+=2)for(let u=0;u<sw;u+=2){
+    const i=(Math.round(u*plan.scale)+texture.image.width*Math.round(v*plan.scale))*4
+    if(pixels[i+2]<79)continue
+    c.fillStyle=pixels[i+3]&7?'#9fc8da':pixels[i+1]>113?'#eee9d7':pixels[i]>67?'#a3c28d':'#d5e5bc'
+    c.fillRect(ox+u,oz+v,2.4,2.4)
+  }
+  c.beginPath()
+  c.ellipse(-28.54,68.55,14.35,30.2,.3062,0,Math.PI*2)
+  c.fillStyle='#dfd2e1'
+  c.fill()
+  buildings(c)
+  c.restore()
+  const px=tx-13.13*scale,pz=tz+31.173*scale
+  const points=catalog.map(([code,name,x,z])=>[code,name,tx+x*scale,tz+z*scale])
+    .filter(([, ,u,v])=>u>=left&&u<left+w&&v>=top&&v<top+h)
+  if(full){
+    const mini=[174,472]
+    line(c,px,pz,...mini,3,'#ca2140')
+    labels(c,points,6,6,889,616,px,pz,8.3,[[174,490,54,32]])
+    here(c,...mini,88)
+    mark(c,px,pz,5,'#ca2140')
+    line(c,8,620,888,620,2,'#b3b1ac')
+    table(c,catalog,14,632,870,378,5)
+  }else{
+    labels(c,points,6,6,560,1010,px,pz,12,[])
+    here(c,px,pz,78)
+    line(c,568,5,568,1018,2,'#b3b1ac')
+    table(c,points,578,18,312,929,2)
+  }
+}
+// 支給の正面写真と会期の両側面の点色に基づく、下段の図記号。細字は含めない。
+function information(c,other){
+  mark(c,224,175,94,ink)
+  mark(c,224,175,84,paper)
+  mark(c,224,128,14,ink)
+  c.fillStyle=ink
+  c.fillRect(212,153,24,73)
+  c.fillRect(200,152,36,8)
+  c.fillRect(200,222,48,8)
+  c.save()
+  c.translate(224,682)
+  if(other)c.rotate(-.18)
+  c.strokeStyle='#0557b2'
+  c.lineCap='round'
+  function arc(x,y,a,b,u,v,width){
+    c.lineWidth=width
+    c.beginPath()
+    c.moveTo(x,y)
+    c.quadraticCurveTo(a,b,u,v)
+    c.stroke()
+  }
+  arc(0,68,28,111,0,157,73)
+  if(other){
+    arc(-2,152,-40,184,-92,172,36)
+    arc(0,157,64,179,75,146,35)
+    arc(9,83,42,115,98,84,24)
+  }else{
+    arc(-6,156,-22,183,-24,216,36)
+    arc(16,156,38,187,32,216,35)
+    arc(24,85,59,118,93,92,24)
+  }
+  arc(-27,82,-70,107,-95,76,24)
+  mark(c,25,128,13,'#c72b40')
+  mark(c,25,128,8,'#fff')
+  mark(c,23,128,4,'#1459ac')
+  mark(c,0,0,78,'#0753af')
+  for(const [x,y,r,eye] of [[-80,5,36,0],[-73,-39,32,1],[-35,-68,31,0],[0,-88,33,1],[38,-59,37,0],[71,-33,36,0],[82,9,38,1],[73,52,31,0],[29,68,25,1],[-6,68,22,0],[-42,66,32,1],[-76,38,27,0]]){
+    mark(c,x,y,r,'#cf2441')
+    if(eye){
+      mark(c,x+1,y,r*.57,'#faf9f6')
+      mark(c,x,y+3,r*.26,'#1554a5')
+    }
+  }
+  c.strokeStyle='#fcfaf3'
+  arc(-25,9,0,37,25,10,8)
+  c.restore()
+}
+export function parkDirectory(nav){
+  const [page,c]=plate(2048,2048)
+  for(const [x,y,w,h,kind]of [[0,0,896,1024,0],[896,0,448,1024,1],[0,1024,896,1024,2],[896,1024,448,1024,3],[1344,0,448,1460,4],[1344,1460,282,564,5]]){
+    c.save()
+    c.translate(x,y)
+    c.beginPath()
+    c.rect(0,0,w,h)
+    c.clip()
+    if(kind<4){
+      if(kind%2)information(c,kind===3)
+      else parkPlan(c,nav,kind===2)
+    }else if(kind===4){
+      mark(c,224,164,89,'#795685')
+      text(c,'X',224,164,97,'center',paper)
+      for(const [i,s]of Array.from('いのちパーク').entries()){
+        c.save()
+        c.translate(251,333+90*i)
+        if(s==='ー')c.rotate(Math.PI/2)
+        text(c,s,0,0,78)
+        c.restore()
+      }
+      c.save()
+      c.translate(156,296)
+      c.rotate(Math.PI/2)
+      text(c,'Inochi Park',0,0,48,'left')
+      c.restore()
+    }else{
+      c.fillStyle='#e6e7f5'
+      c.fillRect(0,0,w,h)
+      mark(c,235,525,180,'#c8e8cf')
+      mark(c,192,-68,117,'#5aafce')
+      mark(c,-25,7,92,'#8ec5f4')
+      mark(c,179,303,194,'#b6a9d8')
+      mark(c,333,360,98,'#40acbd')
+      mark(c,98,261,53,'#edeaf4')
+      mark(c,89,236,28,'#0466d5')
+      mark(c,61,607,88,'#074db3')
+    }
     c.restore()
   }
   return page

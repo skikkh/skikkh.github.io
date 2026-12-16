@@ -66,6 +66,14 @@ vec3 wavePaving(vec3 p,vec3 original,bool east){
  vec2 uv=gateUV(p.xz,east);
  float t=gatePavement(p,east);
  vec2 coord=uv/vec2(.102,.405);
+ // 06OC96802A・03A、東の内側。正射補正した長目地の法線は門軸から -22.5度。
+ // サイン中央とその両脇の測定域。仕上げ色・短目地のずれ量は未同定。
+ vec2 inner=uv*vec2(1.,-1.);
+ float insideEast=east?smoothstep(24.,26.,inner.y)*(1.-smoothstep(35.,37.,inner.y))
+                    *smoothstep(-19.,-16.,inner.x)*(1.-smoothstep(11.,14.,inner.x)):0.;
+ vec2 eastRows=vec2(dot(inner,vec2(.92388,-.382683)),dot(inner,vec2(.382683,.92388)))/vec2(.0753,.300);
+ vec2 eastWidth=max(vec2(.002),fwidth(eastRows));
+ eastRows.y+=.5*mod(floor(eastRows.x),2.);
  coord.y+=.5*mod(floor(coord.x),2.);
  vec2 a=max(vec2(.002),fwidth(coord));
  vec2 seam=abs(fract(coord+.5)-.5);
@@ -80,8 +88,18 @@ vec3 wavePaving(vec3 p,vec3 original,bool east){
  float micro=texture2D(grain,p.xz*1.08).r;
  vec3 fine=vec3(.507,.509,.512)*(.922+.163*micro);
  float local=smoothstep(-.035,.035,uv.y+(east?14.51:16.))*(1.-smoothstep(16.21,16.31,uv.y));
+ // 西門内側。上屋端から排水帯まで連続する細粒面。
+ if(!east&&abs(uv.x)<73.&&uv.y< -15.9)local=1.-smoothstep(20.39,20.47,-uv.y-.0014*uv.x);
  float end=1.-smoothstep((east?60.:73.),(east?62.:75.),abs(uv.x));
  vec3 stone=mix(pavers,fine,local*end);
+ if(insideEast>0.){
+   vec2 e=abs(fract(eastRows+.5)-.5);
+   vec2 g=(1.-smoothstep(vec2(0.),eastWidth*.69+vec2(.022,.006),e))*min(vec2(1.),vec2(.037,.011)/eastWidth);
+   float tintTile=mix(.894+.289*woodSeed(floor(eastRows)+14.2),1.058,smoothstep(.39,1.05,eastWidth.x));
+   vec3 rowStone=vec3(.528,.552,.594)*tintTile*(.835+.33*micro)*(1.-.42*max(g.x,g.y));
+   stone=mix(stone,rowStone,insideEast);
+   t=max(t,insideEast);
+ }
  ${approachPaving}
  return mix(original,stone,t);
 }

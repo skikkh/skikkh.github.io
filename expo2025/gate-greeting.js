@@ -1,6 +1,7 @@
 // 東西ゲートの路面サイン。入場側から見た輪郭を cm で記録。
 // 軸は gates.js。西の正面実写を点群地表色に射影し、両斜めの実写で開口を照合。
 // 向きで図柄を入れ替えず、色の境界で面を分割。文字の中を元の舗装が通る。
+import {fitWestSign} from './west-court.js'
 import * as T from './lib/three.module.min.js'
 
 function contour(coords){
@@ -91,6 +92,7 @@ export function gateGreeting(parent,light,east){
   const sign=new T.Mesh(signGeometry(),mat)
   sign.name=(east?'東':'西')+'門・Welcome と Good bye'
   sign.position.set(east?-2:-.21,0,east?-28.30:-25.04)
+  if(!east)fitWestSign(sign)
   parent.add(sign)
   return sign
 }

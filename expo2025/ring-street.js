@@ -2,6 +2,7 @@
 // 現地の外観だけを表現。用途や機構は断定しない。
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
+import {inochiFurniture,inochiFurnitureBlocked} from './inochi-furniture.js'
 import {directory} from './ring-directory.js'
 
 const board=[310.269,81.231,.2389,.916,.916]
@@ -23,6 +24,7 @@ function place([x,z,a],u,v){return [x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a
 const pipe=place(panel,.502,0)
 const fixed=[board,panel,box]
 export function ringStreetBlocked(x,z){
+  if(inochiFurnitureBlocked(x,z))return true
   if(x<297||x>312||z<75||z>85)return false
   for(const [u,v,a,w,d] of fixed){
     const c=Math.cos(a),s=Math.sin(a),p=x-u,q=z-v
@@ -34,6 +36,7 @@ export function ringStreetBlocked(x,z){
 }
 
 export function ringStreet(scene,light,nav,batch){
+  const park=inochiFurniture(scene,light,nav,batch)
   const group=new T.Group()
   group.name='大屋根リング・66番の地図と67番の設備'
   scene.add(group)
@@ -146,6 +149,7 @@ export function ringStreet(scene,light,nav,batch){
   parts.name='丸蓋・丸窓・側管'
   shade.add()
   return p=>{
+    park(p)
     const d=(p.x-305)**2+(p.z-80)**2
     group.visible=d<148**2&&p.y<65
     sheet.visible=d<88**2

@@ -82,6 +82,18 @@ export function atlas(w,nav,go,ui){
   const image=cartography(w),all=catalogue(w.db,w.guide).concat(liftStops,elevatorStops,crossingStops,taxiStop)
   restroomStops(all)
   all.push(megaStop(innerWidth<800))
+  all.push({index:-1,code:'WESTPAV',name:'西ゲートの路面サイン',zone:'西ゲート',alias:'西門 床 文字 目地 WELCOME THANK YOU',
+    mode:'walk',p:[-605.49,1.67,-261.96],t:[-600.505,.74,-269.453],fov:69,mark:[-603.06,.1,-265.61]})
+  all.push({index:-1,code:'EASTPAV',name:'東ゲートの路面サイン',zone:'東ゲート',alias:'東門 床 文字 目地 WELCOME THANK YOU',
+    mode:'walk',p:[536.443,1.67,-122.581],t:[545.906,1,-134.22],fov:67,mark:[539.461,.1,-126.293]})
+  all.push({index:-1,code:'PARASOL',name:'日傘と植え込み',zone:'いのちパーク',alias:'緑の日傘 パラソル 丸ベンチ 足元',
+    mode:'walk',p:[-55.61,1.67,144.33],t:[-54.238,1.23,140.82],fov:63,mark:[-54.32,1.3,141.88]})
+  all.push({index:-1,code:'PARKX',name:'いのちパークの案内板',zone:'シグネチャーゾーン',alias:'X いのちパーク 地図 案内図 幟 照明柱',
+    mode:'walk',p:[-17.58,1.67,36.63],t:[-13.94,1.42,30.96],fov:60,mark:[-13.13,1.3,31.173]})
+  all.push({index:-1,code:'MAP66',name:'66番柱の案内板',zone:'大屋根リング下',alias:'地図 案内図 カタール館 グラウンドウォーク',
+    mode:'walk',p:[309.45,1.67,84.45],t:[310.269,1.21,81.231],fov:58,mark:[310.269,1.32,81.231]})
+  all.push({index:-1,code:'UAEG',name:'UAE館前の植栽',zone:'エンパワーリングゾーン',alias:'アラブ首長国連邦 デーツ ナツメヤシ 館前 敷き材',
+    mode:'walk',p:[275.2,1.67,125.2],t:[270.67,1.03,131.93],fov:59,mark:[270.65,0.3,131.5]})
   // 南の植樹列を一望し、「歩く」で傘と座面のそばに降りる。
   all.push({index:-1,code:'PARKSEAT',name:'いのちパークの円形ベンチ',zone:'シグネチャーゾーン',alias:'イス 椅子 腰掛け 植樹 休憩 日傘 パラソル',
     mode:'air',p:[-55.17,16.78,157.59],t:[-32.72,.76,83.48],fov:43.05,

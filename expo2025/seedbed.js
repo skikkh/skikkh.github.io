@@ -1,3 +1,4 @@
+import {fitGravel,dateGravel} from './banks.js'
 import {fillStock,blendStock} from './collar.js'
 import {fitParkFoliage,prepareCanyon} from './park-seats.js'
 import {avenuePaving,avenueSoil} from './avenue-beds.js'
@@ -80,6 +81,7 @@ function survey(raw,trees){
   avenuePaving(cells,key)
   prepareCanyon(cells,key)
   fillStock(cells,key)
+  fitGravel(cells,key)
   return {cells,level,rise}
 }
 
@@ -633,6 +635,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
   const field=survey(raw,trees),roof=roofSurvey(roofRaw)
   const connect=rootbed(roots,field)
   const surfaceMap=surface(scene,field)
+  dateGravel(T,scene,light)
   bankFinish(surfaceMap.plaza)
   embankments(scene,nav,field,surfaceMap.plaza)
   nav.park.shore.undergrowth(field,nav.park.ground,specimens)

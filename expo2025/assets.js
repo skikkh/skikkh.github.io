@@ -325,6 +325,7 @@ const hashes={
   "model/wave-points.dat": "4350592afa",
   "model/wear.webp": "5c6fdd8f1d",
   "model/welcome.dat": "b24da01ebc",
+  "model/west-court.dat": "485472a7df",
   "model/west.dat": "f19536b97a",
   "model/wing-projection.dat": "845fca30dd",
   "model/woodNormal.webp": "9c07b62e13",
