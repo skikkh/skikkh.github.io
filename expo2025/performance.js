@@ -29,7 +29,7 @@ export const acts={
  night:{title:'アオと夜の虹のパレード',label:'夜の水上ショー',by:'公式アーカイブ',video:'rBrqqwsNKWg',duration:1388,start:0,
   cues:[[0,'序章'],[58,'水の光'],[137,'出会い'],[228,'緑の息吹'],[448,'光の扇'],[523,'翠の波'],[580,'炎と水'],[590.1,'金色の扇'],[598.1,'光の波紋'],[667.41,'最初の炎'],[685.6,'赤い水面'],[701.9,'門の上の扇'],[718,'赤い光'],[734.03,'水上を巡る炎'],[749.08,'炎の列'],[775,'静寂'],[956,'再会'],[1115,'月の光'],[1136,'夜の虹'],[1192,'パレード'],[1307,'フィナーレ'],[1352,'終幕']]}
 }
-export function performances(scene,light,jets,mobile,film){
+export function performances(scene,light,jets,mobile,film,renderer){
   const stage=new T.Group()
   scene.add(stage)
   stage.visible=false
@@ -83,6 +83,7 @@ export function performances(scene,light,jets,mobile,film){
       if(item===fire)fire=null
       root.removeFromParent()
       root.traverse(m=>{
+        if(m.geometry&&!modelSignal.aborted)renderer?.releaseDetails?.([m])
         m.geometry?.dispose()
         m.material?.dispose()
       })
@@ -113,6 +114,14 @@ export function performances(scene,light,jets,mobile,film){
       wanted=id
       if(id)trim()
     }
+    // 準備中の連打で複数公演を同時に展開しない。最新の選択と同じ公演の共有は従来どおり。
+    if(mobile&&!film&&id&&!cache[id]&&!pending[id]){
+      const loading=Object.values(pending)
+      if(loading.length){
+        await Promise.allSettled(loading)
+        if(seq!==token)return false
+      }
+    }
     if(id&&!cache[id]){
       pending[id]??=Promise.resolve(load(id)).then(result=>{
         cache[id]=result
@@ -126,7 +135,8 @@ export function performances(scene,light,jets,mobile,film){
     name=id
     if(!film){
       if(id)trim()
-      else expiry=setTimeout(trim,45000)
+      // 携帯では他の区画を開く前に公演専用の記録を返す。再生中や準備中のものは trim の対象外。
+      else expiry=setTimeout(trim,mobile?2000:45000)
     }
     if(swarm)swarm.swarm.visible=false
     if(fire)fire.group.visible=false

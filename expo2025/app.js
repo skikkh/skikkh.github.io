@@ -190,10 +190,12 @@ function events(){
       show.start(id)
     }
   }
+  const filmSource=reel.getAttribute('src')
   $('#movie').onclick=$('#flatFilm').onclick=()=>{
     if(notes.open)notes.close()
     nav?.stop();music.close();engaged()
     film.showModal()
+    if(!reel.hasAttribute('src')&&filmSource)reel.setAttribute('src',filmSource)
     reel.currentTime=0
     reel.play().catch(()=>{})
   }
@@ -204,7 +206,13 @@ function events(){
   film.onpointermove=reveal;film.onpointerdown=reveal
   reel.onplay=reveal
   reel.onpause=()=>{clearTimeout(openFilm);film.classList.remove('idle')}
-  film.onclose=()=>{reel.pause();reel.currentTime=0}
+  film.onclose=()=>{
+    if(film.open)return
+    reel.pause()
+    // iPhone 等では閉じた映像の読み込みも止める。次の再生操作内で同じ映像を戻す。
+    if(small&&filmSource){reel.removeAttribute('src');reel.load()}
+    else reel.currentTime=0
+  }
   for(const dialog of document.querySelectorAll('dialog'))dialog.addEventListener('click',e=>{
     if(e.target!==dialog)return
     const r=dialog.getBoundingClientRect()
