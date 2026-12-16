@@ -1,4 +1,3 @@
-import {redReflection} from './fixed-glints.js'
 import {basinView} from './basin-view.js'
 import {stationOpening,stationCut} from './yumeshima.js'
 import {sumitomoOpening} from './sumitomo.js'
@@ -126,7 +125,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       float sheltered=1.-smoothstep(.266,.917,ocean);
       float still=night*sheltered*(1.-hasSplash)*(.27+.58*noise(p*.044+time*.021));
       vec2 slope=(low.yz*(.34+.27*ocean)+cap.yz*wind*ocean)*(1.-still*.799);
-      float foam=0.;
+      // 着水の履歴は波の減衰だけに使う。水面には勾配に応じた反射を残す。
       if(hasSplash>.5){
         vec2 uv=localWater(p);
         vec2 px=1./vec2(textureSize(impactMap,0));
@@ -134,12 +133,11 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
                        impulse(uv+vec2(0,px.y)).r-impulse(uv-vec2(0,px.y)).r);
         grad/=512.*px.x;
         slope+=mat2(.95994,.28019,-.28019,.95994)*grad;
-        foam=impulse(uv).b;
-        slope+=cap.yz*foam*.53;
+        slope+=cap.yz*min(.38,2.6*length(grad));
       }
       vec3 n=normalize(vec3(-slope.x,1.,-slope.y));
       vec3 ray=reflect(-view,n);
-      float alpha=sat(.03+wind*.31+.49*smoothstep(.072,1.5,pixel)+.34*foam);
+      float alpha=sat(.03+wind*.31+.49*smoothstep(.072,1.5,pixel));
       float skyWeight;
       vec3 mirror=radiance(ray,view,alpha,skyWeight);
       float nv=sat(dot(n,view));
@@ -163,15 +161,9 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
           c+=vec3(.947,.827,.61)*pow(moon,986.)*.64;
           float life=noise(p*.067+sin(.14*time)*.31);
           float crest=smoothstep(.046,.12,length(slope))+.33*smoothstep(.001,.007,cap.x);
-          float light=.042+.59*crest*life+.21*foam;
+          float light=.042+.59*crest*life;
           c+=vec3(.017,.677,.926)*light*(.22+.78*reef)*(.2+.79*exp(-r*.005));
         }
-      }
-      if(foam>.001){
-        float froth=noise(p*15.+vec2(0.,time*2.));
-        vec3 bubbles=mix(vec3(.81,.94,.968),mix(mirror,eventColor,.37)+.12,night);
-        ${redReflection}
-        c=mix(c,bubbles,sat((foam*1.41-.21+froth*.36)*foam*.84));
       }
       gl_FragColor=vec4(haze(c,P),1.);
     }`

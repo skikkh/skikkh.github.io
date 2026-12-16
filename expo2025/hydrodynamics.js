@@ -27,8 +27,9 @@ export function splashField(renderer,mobile,enabled,jets){
         float speed=(u.r-u.g)*(.986-.182*(1.-edge));
         float acceleration=coefficient*dd+(.00549*force.g-.016*force.r)*(.14+.86*(1.-u.b));
         float wave=clamp((u.r+speed+acceleration)*.996,-.19,.19)*edge;
-        float foam=clamp(u.b*.969+force.b*.23+.005*abs(dd),0.,1.);
-        gl_FragColor=vec4(wave,u.r,foam*edge,1.);
+        // 連続した入水で波高が発散しないように、Bには減衰量だけを記録する。
+        float damping=clamp(u.b*.969+force.b*.23+.005*abs(dd),0.,1.);
+        gl_FragColor=vec4(wave,u.r,damping*edge,1.);
       }`
   }))
   physical.frustumCulled=false

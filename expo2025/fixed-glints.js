@@ -48,8 +48,3 @@ export const redCore=`
     above=mix(above,spot+falloff*(1.+.56*second),glint);
     low=mix(low,low*.53+.63*spot+.22*falloff,glint);
   }`
-
-// 夜の固定噴口の泡が、消灯中でも全灯平均で赤く発光するのを避ける。
-// 波高、着水、反射カメラは既存のまま、局所の反射光で泡の照り返しを評価する。
-export const redReflection=`
-  if(waterNight>.5)bubbles=mix(bubbles,mix(c,mirror,.27),${redWindow});`
