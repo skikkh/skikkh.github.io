@@ -192,7 +192,10 @@ export async function illumination(scene,light,mobile,ground,sky){
   for(const s of sections){s.mount.add();s.lamp.add();s.disc.add()}
   // 柱心・全高・高所断面の主軸は点群から。器具の奥行、点検蓋、取付金具は写真からの推定。
   // 06OC95982D、Inochi-35。座板を貫く規則配置の1点のみ除外。実測柱は残す。
-  const paths=data.path.filter(([x,h,z,type])=>!(type===2&&x===-16.4&&z===180.211&&h===.825))
+  // 水辺の箱付き柱は二連の実測形へ置換。
+  // 実測で床のみが反射した20地点。形と発光を同時に除く。
+  const emptyQuay=new Set([-191.2,-182.0,-172.8,-163.6,-154.4,-145.2,-136.0,-126.8,-117.6,-108.4,-7.2,2.0,11.2,20.4,29.6,38.8,48.0,66.4,75.6,84.8])
+  const paths=data.path.filter(([x,h,z,type])=>!(type===2&&h===.825&&emptyQuay.has(x)&&Math.abs(z-.292*x-185)<.001)&&!(type===9&&x===-200.952&&z===137.12)&&!(type===2&&x===-16.4&&z===180.211&&h===.825))
   for(const [x,h,z,type,a=0] of paths){
     const foot=ground(x,z),top=foot+h,low=type===1||type===2
     const d=low?.092:type===4?.209:type===6?.143:.177

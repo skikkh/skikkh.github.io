@@ -15,14 +15,24 @@ const 鏡南分岐=junctions.push([-18.108,171.378])
 // 231-0・231-1と06OC95982C。トイレ8の手前、暗い縁の測線と案内面の根元。
 const 白棟分岐=junctions.push([-68.741,139.491])
 const 白棟前=junctions.push([-70.377,152.275])
+// 94-1/2・105-3。案内所から東門への三差路。既存の分岐番号はそのまま。
+const 東案内=junctions.length+1
+junctions.push([589.6582,-101.1018],[586.7486,-97.5389],[572.7028,-80.3238],[574.6820,-78.7159],[597.6232,-94.6027],[594.7247,-91.0694])
+// 94-1・2の両側で細い横断部の手前・先にそれぞれ点状面がある。
+junctions.push([491.7190,-91.2080],[509.5660,-83.6120],[592.6255,-98.6802],[593.5447,-97.9355],[589.7224,-95.1095],[590.6425,-94.3627])
 const paths={
   白棟横:[[白棟分岐,[-66.465,146.850],[-70.187,151.096],白棟前]],
-  東カルバート:[[[743.36021,-221.96884],入口折れ+0,[715.10656,-234.10141],[714.9178,-233.87082],入口折れ+1,[731.40635,-207.47234],[733.00462,-191.99334],入口折れ+2,入口折れ+3,[608.94133,-124.59738]]],
+  東カルバート:[[[743.36021,-221.96884],入口折れ+0,[715.10656,-234.10141],[714.9178,-233.87082],入口折れ+1,[731.40635,-207.47234],[733.00462,-191.99334],入口折れ+2,入口折れ+3,[608.94133,-124.59738],東案内,東案内+1]],
   東内:[[[102.511,-100.839],[138.039,-97.669],[167.896,-94.813],[206.642,-91.477],2,[243.021,-103.568],[254.555,-100.357],[265.828,-96.873],[276.891,-93.783],[292.245,-98.819],1]],
   光:[[2,[226.186,-60.726],[226.689,-58.685],[227.629,-56.57],[229.085,-52.309],[233.89,-36.313],[245.011,-15.399],[264.699,1.08],[310.899,1.249],[313.2,1.003],3]],
   東環口:[[1,[317.589,-107.523],[321.46,-108.875],4,[348.31,-117.788],5,[467.199,-138.789],[474.346,-143.512]]],
   東門:[[5,[461.172,-118.911],[460.455,-115.893],6,[452.791,-90.879]]],
-  東門横:[[6,[490.61,-91.67]]],
+  // 113-1・3と123-0。扉前の折れと横一列。123-2から106-4へは点状面を挟まず折れる。
+  東門横:[[6,[477.3152,-95.7164]]],
+  東案内西:[[[477.3152,-95.7164],[490.8132,-91.7451],東案内+6]],
+  東案内東:[[東案内+7,[511.5677,-83.3678],[519.5084,-80.8788],[549.1442,-99.8337],[562.2292,-89.1460],[566.6869,-85.1969],東案内+2,東案内+3,[576.7590,-76.9937]]],
+  東壁沿:[[東案内+1,東案内+2],[東案内+3,[547.9354,-45.8316],[541.9970,-38.8671],[534.3734,-29.9089]]],
+  東通路脇:[[東案内,東案内+8],[東案内+9,東案内+4,[618.3715,-77.7502]],[東案内+1,東案内+10],[東案内+11,東案内+5,[614.2529,-75.1574]],[東案内+4,[600.2263,-97.8646]],[東案内+5,[593.8162,-89.9045]]],
   東門南:[[7,[320.935,-63.235],[327.937,-64.432],[333.886,-65.786],[360.887,-70.999],[383.176,-74.731],[428.606,-81.95],[449.0,-85.498]]],
   東口南:[[[453.627,-75.122],[456.138,-61.452],[456.186,-59.023],[457.908,-51.717],[459.871,-42.016]]],
   東門北:[[4,[323.451,-132.043],8,[330.447,-155.926]]],
@@ -102,14 +112,15 @@ const edged=new Set(['西交通北','未来枝','画廊枝','北端枝'])
 // 進行方向を横切る点状ブロックの枚数。踏切08・22・50・74の両側と、
 // 昇降機04・19・33・77・62・52の手前。62は降車時の片側の張り出しから幅を推定。
 const warningRows=new Map([[56,3],[57,3],[58,3],[59,3],[60,3],[61,3],[62,3],[63,3],
-                           [64,2],[65,2],[66,2],[67,3],[68,2],[69,2],[白棟前,4]])
+                           [64,2],[65,2],[66,2],[67,3],[68,2],[69,2],[白棟前,4],
+                           [東案内+6,3],[東案内+7,3],[東案内+8,3],[東案内+9,3],[東案内+10,3],[東案内+11,3]])
 function survey(){
   const links=new Map(),runs=[]
   function add(p,q,black){
     const pos=point(p),key=pos.join(',')
-    if(!links.has(key))links.set(key,{pos,arms:[],index:typeof p==='number'?p:0,black})
+    if(!links.has(key))links.set(key,{pos,arms:[],index:typeof p==='number'?p:0,black:0})
     const join=links.get(key)
-    join.black||=black
+    if((black!==4&&black!==5)||(p!==6&&p!==東案内+1))join.black||=black
     const arm={d:direction(pos,point(q)),pos}
     join.arms.push(arm)
     return arm
@@ -123,7 +134,9 @@ function survey(){
           (j===1&&(name==='鏡横'||name==='鏡南枝'))||
           (name==='南北'&&(p===23||q===24))
         // Mori-14・Mori-11。コップの脇の折れと森側の直線。縁の見かけ幅は両側とも約90mm。
-        const black=name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
+        // 113-1・3と123-0・2。中央300mmとした両側比。西の黒縁71mm、東64mm。端の継目と影を含む概算。
+        // B03・E012・B21。中央300mm基準で、外縁の暗い目地を含む灰色の側帯。
+        const black=name==='東内'&&j===2?6:name==='西交通南'&&j===9?7:name==='東門横'||name==='東案内西'?4:name==='東案内東'||(name==='東壁沿'&&q===東案内+2)?5:name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
         runs.push({a:add(p,q,black),b:add(q,p,black),black})
       }
     }
@@ -149,7 +162,7 @@ function survey(){
       }
       // 白棟の横列は線の軸から片側に約17cm偏る。半枚ずらして線を3枚目に合わせる。
       const center=index===白棟前?plus(pos,turn(along),-.15):pos
-      pads.push({pos:center,arms,along,lateral:turn(along),index,tiles})
+      pads.push({pos:center,arms,along,lateral:turn(along),index,tiles,black})
       continue
     }
     // 丁字は直進側の一列と枝側の一列。十字だけは中央列の両側に一列ずつ。
@@ -195,15 +208,36 @@ function batch(ground,upper=false){
   function point(p,h,color){
     const [x,z]=p
     xyz.push(x,(upper?(ground(x,z)??p[3]):ground(x,z))+h+(upper?(p[2]??0):crossingLip(x,z)),z)
-    if(upper)rgb.push(color[0]*.674,color[1]*.785,color[2]*.82+59)
+    if(upper){
+      // 西南西・北西の降り口に接する区間。5号機付近は元の色。
+      const t=Math.max(0,Math.min(1,(Math.abs(z+34.99)-93)/17))
+      rgb.push(color[0]*.674-3*t,color[1]*.785+13*t,color[2]*.82+59+28*t)
+    }
+    else if(inochiTile.has(color)&&((x>127&&x<176&&z> -101&&z< -91)||(x> -689&&x< -670&&z> -365&&z< -315))){
+      // 250329_054・183。通路によって下地の照りと帯の青みが異なる。
+      const side=x>0
+      const t=side?Math.min(1,(x-127)/12,(176-x)/12):Math.min(1,(z+365)/14,(-315-z)/11)
+      rgb.push(Math.round(color[0]*(1-(side?.046:-.076)*t)),Math.round(color[1]*(1+(side?.008:.235)*t)),Math.round(color[2]+(side?46:104)*t))
+    }
+    else if(x>454&&x<620&&z> -129&&z< -35&&(inochiTile.has(color)||color===blackEdge)){
+      const w=Math.max(0,Math.min(1,(x-454)/14,(620-x)/15,(z+129)/19,(-35-z)/12))
+      const t=Math.min(1,Math.max(0,(x-482)/24))
+      const inSun=Math.min(1,Math.max(0,(x-519)/3),Math.max(0,(583-x)/4))
+      const crossing=Math.min(1,Math.max(0,(x-581)/7))
+      const paving=Math.max(Math.min(1,Math.max(0,(477.315-x)*2)),Math.min(1,Math.max(0,(x-523)/5)))
+      const door=Math.min(1,Math.max(0,(x-481)/4),Math.max(0,(499-x)/5))
+      if(color===blackEdge)rgb.push(Math.round(49+w*(-5+13*t-10*door+39*paving)),Math.round(47+w*(-1+12*t-5*door+44*paving)),Math.round(44+w*(15+6*t-12*door+58*paving)))
+      else rgb.push(Math.round(color[0]*(1-(.342-.099*t+.041*door+.104*inSun+.16*crossing)*w)),Math.round(color[1]*(1-(.288-.032*t+.026*door+.016*inSun+.071*crossing)*w)),Math.round(color[2]+w*(35-8*t-6*door+15*inSun+19*crossing)))
+    }
     else if(x> -18.33&&x<38.35&&z> -167.5&&z< -146.2&&(inochiTile.has(color)||color===forestEdge)){
       const t=Math.max(0,Math.min(1,(x-5.7)/6.3))
       if(color===forestEdge)rgb.push(Math.round(91+10*t),Math.round(101+6*t),Math.round(128+3*t))
       else rgb.push(Math.round(color[0]*(.559+.047*t)),Math.round(color[1]*(.672+.042*t)),Math.round(color[2]*.81+49+7*t))
-    }else if(x>100&&x<180&&z>116&&z<204&&inochiTile.has(color)){
-      // 調和の広場。日向と日陰の30-3・30-4・34-2、地表反射より淡い黄土色。灰色の縁は足さない。
-      const t=Math.min(1,(x-100)/11,(180-x)/13,(z-116)/17,(204-z)/12)
-      rgb.push(Math.round(color[0]*(1-.326*t)),Math.round(color[1]*(1-.21*t)),Math.round(color[2]*(1-.2*t)+66*t))
+    }else if(x>91&&x<180&&z>116&&z<224&&inochiTile.has(color)){
+      // 35-4/0/3・36-0。角と短辺は淡い黄土色。北の敷材の色から接続する。
+      const south=Math.min(1,Math.max(0,(z-187)/9),Math.max(0,(224-z)/13),Math.max(0,(x-91)/7),Math.max(0,(135-x)/11))
+      const t=Math.max(0,Math.min(1,(x-100)/11,(180-x)/13,(z-116)/17,(204-z)/12))*(1-south)
+      rgb.push(Math.round(color[0]*(1-.326*t-0.150*south)),Math.round(color[1]*(1-.21*t-0.139*south)),Math.round(color[2]*(1-.2*t-0.160*south)+66*t+61.0*south))
     }else if(x> -108&&x<2&&z>118&&z<193){
       const local=inochiTile.get(color)
       const t=Math.min(1,(x+108)/12,(2-x)/12,(z-118)/9,(193-z)/11)
@@ -273,11 +307,11 @@ function batch(ground,upper=false){
 const circle=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),-Math.sin(i*Math.PI/6)])
 // 231-0/2/4・232-1と06OC95982C/D。中央300mm、両側各75mmの灰色の縁。
 const signatureEdge=[148,150,175],signatureJoint=[77,79,96]
-const forestEdge=[98,106,132]
+const forestEdge=[98,106,132],leafEdge=[146,136,157],noteEdge=[147,141,162]
 function lineSurface(g,run,near){
   const {frame,step,count,black}=run
-  const edging=black===3?forestEdge:black===2?signatureEdge:blackEdge
-  const border=black===3?.09:black===2?.075:black?.052:0
+  const edging=black===6?leafEdge:black===7?noteEdge:black===3?forestEdge:black===2?signatureEdge:blackEdge
+  const border=black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
   if(!near){
     const w=.15
     // 同じ高さが続く区間は端の切り口を保って面を統合。勾配があれば枚ごとに採る。
@@ -293,7 +327,7 @@ function lineSurface(g,run,near){
       const a=step*i,b=step*next
       i=next
       g.plane(frame,a,b,-w,w,.0016,ochre)
-      if(black===2||black===3){
+      if(black===2||black===3||black===6||black===7){
         // 外側の目地も各縁幅に含める。地面側の面と同じメッシュにまとめる。
         const outer=w+border,join=outer-.004
         g.plane(frame,a,b,-outer,-join,.0016,signatureJoint)
@@ -301,8 +335,8 @@ function lineSurface(g,run,near){
         g.plane(frame,a,b,w,join,.0016,edging)
         g.plane(frame,a,b,join,outer,.0016,signatureJoint)
       }else if(black){
-        g.plane(frame,a,b,-.202,-w,.0016,edging)
-        g.plane(frame,a,b,w,.202,.0016,edging)
+        g.plane(frame,a,b,-w-border,-w,.0016,edging)
+        g.plane(frame,a,b,w,w+border,.0016,edging)
       }
     }
     return
@@ -322,12 +356,12 @@ function lineSurface(g,run,near){
   }
 }
 // 四隅を判別できる警告面。標識のコードは含めない。
-const marked=new Set([1,7,13,40,41,42,44,45,46,48,50])
+const marked=new Set([1,7,13,40,41,42,44,45,46,48,49,50,東案内+2])
 function alertSurface(g,pad,near){
   const {pos,along,lateral,cross,bend,index,black}=pad
   const edging=black===2?signatureEdge:blackEdge
-  const border=black===2?.075:black?.052:0
-  const joint=black===2&&!cross&&!bend
+  const border=black===2?.075:black===4?.071:black===5?.064:black?.052:0
+  const joint=(black===2||black===5&&!pad.tiles)&&!cross&&!bend
   const frame=(u,v)=>{
     if(joint){
       // 分岐から最初に切られた1枚は斜めに出る。灰色の角を両側ともその実際の辺へ寄せる。
@@ -348,6 +382,13 @@ function alertSurface(g,pad,near){
     const tail=index===69
     if(!near){
       g.plane(frame,-.15,.15,-w,w,.0016,ochre)
+      if(black===4||black===5){
+        g.plane(frame,-.15-border,-.15,-w-border,w+border,.0016,edging)
+        for(const d of [-1,1]){
+          g.plane(frame,-.15,.15,d*w+Math.min(0,d*border),d*w+Math.max(0,d*border),.0016,edging)
+          g.plane(frame,.15,.15+border,Math.min(d*(.15+border),d*(w+border)),Math.max(d*(.15+border),d*(w+border)),.0016,edging)
+        }
+      }
       if(tail)g.plane(frame,.15,.45,-.15,.15,.0016,ochre)
       return
     }
@@ -487,6 +528,15 @@ export function tactile(scene,light,ground,mobile=false,terrain){
           if(P.y<8.&&col.r>col.g+.10)base=mix(base,vec3(217.,173.,91.)/255.,smoothstep(5.,15.,dist));
         }`)
     }
+    // 停留所の誘導帯。513-2/3/4・514-1/2・516-2/3の木陰で黄土色が沈まないよう周辺の反射光を足す。
+    if(kind===1)m.fragmentShader=m.fragmentShader.replace('float nd=nh*nh',`
+      if(P.y<.08&&P.x>193.&&P.z>204.&&r>304.&&r<342.){
+        float u=dot(P.xz-vec2(213.4,239.4),vec2(-.7604,.6495));
+        float w=smoothstep(.0,6.,min(min(21.-abs(u),r-304.),342.-r));
+        light+=vec3(.399,.246,.341)*w*(1.-vis)*(1.-after)*(1.-dusk*.59);
+        base.b*=1.+.213*w;
+      }
+      float nd=nh*nh`)
     m.polygonOffset=offset
     m.polygonOffsetUnits=-1
     return m
@@ -503,7 +553,7 @@ export function tactile(scene,light,ground,mobile=false,terrain){
     if(!detail.has(id))detail.set(id,{x:10*i+5,z:10*j+5,items:[],mesh:null,material,slab})
     detail.get(id).items.push({draw,item})
   }
-  for(const pad of pads)if(pad.black!==2)add(...pad.pos,alertSurface,pad)
+  for(const pad of pads)if(pad.black!==2&&pad.black!==5)add(...pad.pos,alertSurface,pad)
   for(const {a,b,black} of runs){
     const [x,z]=a.pos,[dx,dz]=plus(b.pos,a.pos,-1)
     const length=Math.hypot(dx,dz)
@@ -526,7 +576,7 @@ export function tactile(scene,light,ground,mobile=false,terrain){
       add(...frame(count*step*.5,0),lineSurface,{frame,step,count,black,start:!i&&a.end,end:i+count===n&&b.end})
     }
   }
-  for(const pad of pads)if(pad.black===2)add(...pad.pos,alertSurface,pad)
+  for(const pad of pads)if(pad.black===2||pad.black===5)add(...pad.pos,alertSurface,pad)
   function show(){
     for(const {g,material} of wide.values())scene.add(g.finish(material[0]))
     wide.clear()
@@ -599,6 +649,9 @@ const bands=[
   [3,'降',-1,'P01 E08 E01 L W F C','604-2'],
   [10,'降',1,'P16 P01 E09 E01 L W F C','602'],
   [12,'降',1,'P18 P01 E10 E01 L W C','566'],
+  [49,'降',1,'P19 P01 C E','516-2'],
+  [49,'外',-1,'昇降機','516-2'],
+  [50,'外',1,'矢印のみ','514-2'],
   [50,'降',1,'L W C S F X P E','514-1']
 ]
 const palette={X:0x9a568d,S:0xdf6951,W:0x2464a2,L:0x78ae55,E:0xd74559,C:0x228acc,P:0x25977e,F:0xd5b548,森印:0xb5c94d}
@@ -714,16 +767,21 @@ function band(pad,mode,side,codes,g,ground){
   }
   const items=codes.split(' ')
   const info=items[0]==='案内',lift=items[0]==='昇降機'
-  let y=items[0]==='森'?.325:.535
+  // 516-2。矢印のすぐ後ろにP19の緑。514-2の曲がりは矢印からLまで間隔が広い。
+  const stop=pad.index===49||pad.index===50
+  let y=items[0]==='森'||pad.index===49?.325:.535
   const rows=[]
   for(const token of items){
     const w=token==='森'?.67:token==='森印'||token.length===1?.222:.167
     rows.push([token,y+w/2])
     y+=w
   }
-  const length=info?1.05:lift?.62:Math.ceil((y+.036)*10)/10
-  g.shape(frame,[[-.149,.001],[.149,.001],[.149,length],[-.149,length]],.00145,0x4b535c,0)
+  const partial=items[0]==='矢印のみ'
+  const length=partial?1.84:info?1.05:lift?.62:Math.ceil((y+.036)*10)/10
+  g.shape(frame,[[-.149,.001],[.149,.001],[.149,length],[-.149,length]],.00145,stop?0x797679:0x4b535c,0)
   g.arrow(frame,0,.156,.151,.0023,paper)
+  // 514-2の白い見出しと丸印は字形がつぶれているので保留。
+  if(partial)return
   if(info||lift){
     const at=info?.86:.431
     g.capsule(frame,0,at,.192,.192,.00193,paper)
@@ -870,6 +928,12 @@ function wayfinding(scene,light,ground,mobile,pads){
   for(const beam of beamFaces)add(beam[3],beam[4],g=>onBeam(g,beam))
   for(const post of signPosts)add(post[1],post[2],g=>onPost(g,post))
   const material=light.material(5,null,[1,1,1],true)
+  // 516-2・514-1/2。点状面に接する矢印と案内面だけで、白い文字と灰色の差を保つ。
+  material.fragmentShader=material.fragmentShader.replace('float nd=nh*nh',`
+    if(P.y<.03&&P.x>202.&&P.x<225.&&P.z>223.&&P.z<246.){
+      light+=vec3(.603,.527,.632)*(1.-vis)*(1.-after)*(1.-dusk*.59);
+    }
+    float nd=nh*nh`)
   material.polygonOffset=true
   material.polygonOffsetUnits=-1
   const radius=mobile?46:75

@@ -1,3 +1,4 @@
+import {pairAxes} from './paired-lights.js'
 import {crossBeams,beamClock} from './cross-beams.js'
 import {rapidBeams,rapidFan,beamVolume} from './rapid-beams.js'
 import {openingBeams} from './opening-beams.js'
@@ -325,6 +326,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
     }
     attrs.run.needsUpdate=true
     count=crossing(t,attrs,count)
+    pairAxes(t,attrs,count)
     high.visible=count>0
     if(count){
       high.material.uniforms.blueEnd.value=t>=1315.8

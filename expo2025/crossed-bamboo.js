@@ -1,0 +1,234 @@
+// 竹六商店 02・05・09、anna 1002667、会期点群の横断。Xの交点を基準に、座面側は局所-Z。
+import * as T from './lib/three.module.min.js'
+import {bambooSeats} from './reed-positions.js'
+const V=(...a)=>new T.Vector3(...a)
+const items=bambooSeats.map(([x,z,angle,slope])=>{
+  const a=angle*Math.PI/180
+  return {x,z,a,c:Math.cos(a),s:Math.sin(a),slope}
+})
+export function crossedAt(x,z){
+  if(z> -18||z< -287||x< -682||x>548)return false
+  for(const r of items){
+    const dx=x-r.x,dz=z-r.z
+    if(Math.abs(dx)>2.65||Math.abs(dz)>2.65)continue
+    const u=Math.abs(dx*r.c+dz*r.s),v=dz*r.c-dx*r.s
+    const p=Math.max(0,u-1.925),q=Math.max(0,-.885-v,v-.72)
+    if(p*p+q*q<.19*.19)return true
+  }
+  return false
+}
+
+// 近景では筒の小口・節・座面の巻き・交差に掛かる綾掛け・端板を別々に組む。
+function form(level){
+  const near=level===2,mid=level===1,points=[],indices=[],tints=[],coords=[]
+  const put=(p,col,u=0,v=-1)=>{
+    points.push(p.x,p.y,p.z)
+    tints.push(((col>>16)&255)/255,((col>>8)&255)/255,(col&255)/255)
+    coords.push(u,v)
+  }
+  function rod(start,end,r,colour,n,r2=r,bamboo=false,cap=false,seed=0){
+    const f=end.clone().sub(start),length=f.length()
+    f.normalize()
+    const side=V(1,0,0)
+    if(Math.abs(f.x)>.9)side.set(0,1,0)
+    const other=f.clone().cross(side).normalize()
+    side.crossVectors(other,f)
+    const path=[]
+    if(near&&cap)path.push([.058,r*.69,0x48311e],[0,r*.69,0x745332],[0,r,0xe6c190])
+    path.push([0,r,colour])
+    if(bamboo&&near){
+      for(let y=.14+.027*(seed%6);y<length-.09;y+=.29+.021*((seed+Math.floor(y*3))%4)){
+        const R=r+(r2-r)*y/length
+        path.push([y-.009,R,colour],[y,R+.0019,0x99744e],[y+.009,R,colour])
+      }
+    }
+    path.push([length,r2,colour])
+    if(near&&cap)path.push([length,r2,0xe6c190],[length,r2*.7,0xbb8e60],[length-.058,r2*.7,0x48311e])
+    const offset=points.length/3
+    for(let j=0;j<path.length;j++){
+      const [h,radius,col]=path[j]
+      for(let k=0;k<n;k++){
+        const a=k*2*Math.PI/n
+        put(start.clone().addScaledVector(f,h).addScaledVector(side,Math.cos(a)*radius).addScaledVector(other,Math.sin(a)*radius),col,Math.cos(a),bamboo?h:-1)
+        if(j&&(path[j-1][0]!==h||path[j-1][1]!==radius)){
+          const i=offset+n*j+k,b=offset+n*j+(k+1)%n
+          indices.push(i-n,b-n,b,b,i,i-n)
+        }
+      }
+    }
+    if(near||mid)for(let k=1;k<n-1;k++){
+      const end=offset+(path.length-1)*n
+      indices.push(offset,offset+k+1,offset+k,end,end+k,end+k+1)
+    }
+  }
+  const steel=0xbabbb7,tie=0x3b2c26
+  const metal=(a,b,r)=>rod(a,b,r,steel,near?8:4)
+  const lash=(a,b)=>rod(a,b,.006,tie,5)
+  const shaft=near?9:mid?6:4
+  const tones=[0xc79b67,0xd8b17e,0xc79d70,0xd2a976,0xd5ac78]
+  for(let j=0;j<31;j++){
+    const x=(j-15)*.123
+    rod(V(x,.045,.692),V(x,3.591,-1.504),.032,tones[j%5],shaft,.025,true,false,j)
+    if(j<30)rod(V(x+.0615,.04,-.621),V(x+.0615,1.415,.217),.029,tones[(j+2)%5],shaft,.028,true,false,31+j)
+    if(near){
+      for(const d of [-1,1]){
+        lash(V(x-d*.059,1.082,-.046),V(x+d*.059,1.194,-.047))
+        lash(V(x-d*.059,1.082,.103),V(x+d*.059,1.194,.098))
+      }
+    }
+  }
+  // 座板は長手に並ぶ6本。竹材の肉厚と内部の暗部を分離。
+  for(let j=0;j<6;j++){
+    const z=-.836+j*.066
+    rod(V(-1.93,.408,z),V(1.93,.408,z),.0325,tones[(j+3)%5],near?14:mid?8:5,.0325,true,true,j+3)
+  }
+  metal(V(-1.921,1.12,.033),V(1.921,1.12,.033),.026)
+  for(const z of [-.676,.562])metal(V(-1.927,.333,z),V(1.927,.333,z),.036)
+  if(near||mid){
+    for(const x of [-1.58,-.79,-.182,.182,.79,1.58]){
+      metal(V(x,.332,-.873),V(x,.332,-.431),.021)
+      if(near){
+        for(let j=0;j<6;j++){
+          const z=-.836+j*.066
+          for(let k=0;k<6;k++){
+            const point=m=>V(x,.408+.035*Math.cos(Math.PI*(m/6-.5)),z+.035*Math.sin(Math.PI*(m/6-.5)))
+            lash(point(k),point(k+1))
+          }
+        }
+        for(const z of [-.872,-.469])lash(V(x,.413,z),V(x,.318,z))
+      }
+    }
+    for(const x of [-1.86,1.86]){
+      for(const z of [-.66,.561]){
+        metal(V(x,0,z),V(x,.34,z),.011)
+        metal(V(x,.337,z),V(x,.708,.014),.014)
+      }
+      metal(V(x,.016,-.674),V(x,.016,.563),.011)
+    }
+  }
+  // 側面の三方に分かれる鋼板と横桟
+  for(const sign of [-1,1]){
+    const x=sign*1.913
+    function plate(y,z,b,d,w){
+      const theta=Math.atan2(d-z,b-y),dy=w*.5*Math.sin(theta),dz=-w*.5*Math.cos(theta)
+      const i=points.length/3
+      for(const f of [-.009,.009])for(const [h,p]of [[y+dy,z+dz],[y-dy,z-dz],[b-dy,d-dz],[b+dy,d+dz]])put(V(x+f,h,p),steel)
+      for(const [a,b,c,d] of [[0,1,2,3],[7,6,5,4],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]])indices.push(i+a,i+b,i+c,i+c,i+d,i+a)
+    }
+    plate(.604,.02,1.15,.02,.073)
+    plate(.64,.02,.33,-.714,.075)
+    plate(.64,.02,.334,.6,.075)
+    if(near){
+      for(const [y,z]of [[.336,-.682],[.336,.556],[1.127,.02]])rod(V(x-.016,y,z),V(x+.016,y,z),.015,0x74767b,8)
+      for(const v of [-.64,.56])metal(V(x-sign*.067,.326,v),V(x-sign*.067,1.115,.022),.01)
+    }
+  }
+  const geom=new T.BufferGeometry()
+  geom.setIndex(indices)
+  for(const [name,data,n]of [['position',points,3],['color',tints,3],['uv',coords,2]])geom.setAttribute(name,new T.Float32BufferAttribute(data,n))
+  geom.computeVertexNormals()
+  return geom
+}
+// 床面を起点に日光の向きへたどり、斜めの竹と交わる部分だけを減光する。
+function shade(light){
+  const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,uniforms:light.uniforms,
+  vertexShader:`
+    uniform vec3 sun;
+    attribute float inclination;
+    varying vec3 axis;
+    varying vec2 ground;
+    varying float slope;
+    varying float fade;
+    void main(){
+      vec4 w=instanceMatrix*vec4(position,1.);
+      ground=position.xz;
+      slope=inclination;
+      axis=vec3(dot(instanceMatrix[0].xyz,sun),sun.y,dot(instanceMatrix[2].xyz,sun));
+      fade=1.-smoothstep(16.,42.,distance(w.xyz,cameraPosition));
+      gl_Position=projectionMatrix*viewMatrix*w;
+    }`,
+  fragmentShader:`
+    varying vec3 axis;
+    varying vec2 ground;
+    varying float slope;
+    varying float fade;
+    uniform float night,after,rain;
+    float mask(float origin,float gradient,float low,float high,float shift){
+      float den=axis.z+gradient*axis.y;
+      float t=(origin-ground.y)/((den<.0?-1.:1.)*max(abs(den),.001));
+      float y=t*axis.y;
+      float x=ground.x+t*axis.x+shift;
+      float err=abs(x-.123*floor(.5+x/.123));
+      float aa=clamp(fwidth(x)*.56+.0022*max(0.,y),.002,.042);
+      float k=1.-smoothstep(.031-aa,.031+aa,err);
+      return k*smoothstep(low-.017,low+.017,y)*(1.-smoothstep(high-.017,high+.017,y))*(1.-smoothstep(1.86,1.895,abs(x)));
+    }
+    void main(){
+      float stripes=max(mask(.72+1.157*(slope-.619),slope,.05,3.59,.0),mask(-.647,-.608,.045,1.415,.0615));
+      vec2 at=ground+axis.xz*.412/max(.1,axis.y);
+      float seated=(1.-smoothstep(1.86,1.93,abs(at.x)))*(1.-smoothstep(.16,.212,abs(at.y+.67)));
+      float contact=exp(-3.6*length(max(abs(ground+vec2(.0,.18))-vec2(1.72,.51),vec2(.0))));
+      float sunlit=fade*smoothstep(.18,.41,axis.y)*(1.-max(night,max(rain,after)));
+      float alpha=max(stripes,seated)*sunlit*.362*(1.-smoothstep(3.1,5.,max(abs(ground.x),abs(ground.y))));
+      gl_FragColor=vec4(.018,.022,.037,alpha+contact*.122*fade);
+    }`})
+  const g=new T.PlaneGeometry(10,10).rotateX(-Math.PI/2)
+  const mesh=new T.InstancedMesh(g,mat,items.length)
+  mesh.name='竹日よけ・地面の縞'
+  mesh.renderOrder=-7
+  return mesh
+}
+export function crossedBamboo(scene,light,nav,mobile){
+  const group=new T.Group()
+  group.name='竹のベンチ'
+  const mat=light.material(9,null,[1,1,1],true)
+  mat.vertexShader='attribute float inclination;\n'+mat.vertexShader.replace('vec4 world=vec4(position,1.);',`
+    vec4 world=vec4(position,1.);
+    world.z+=(.619-inclination)*max(position.y-1.157,.0);
+  `)
+  mat.fragmentShader=mat.fragmentShader.replace('vec3 base=tint*col;',`
+    vec3 base=tint*col;
+    if(U.y>=0.){
+      float skin=sin(61.*U.x+1.72*U.y)+.42*sin(107.*U.x-2.16*U.y);
+      base*=1.+.038*skin*(1.-smoothstep(.018,.095,fwidth(U.x)));
+    }`)
+  const layers=[0,1,2].map(i=>{
+    const m=new T.InstancedMesh(form(i),mat,items.length)
+    m.name=['竹の日よけ・遠景','竹のベンチ・中景','竹のベンチ・小口と結束'][i]
+    return m
+  })
+  const shadow=shade(light)
+  const tmp=new T.Object3D()
+  const rows=items.map(r=>{
+    tmp.position.set(r.x,nav.ground(r.x,r.z),r.z)
+    tmp.rotation.y=-r.a
+    tmp.updateMatrix()
+    const matrix=tmp.matrix.clone()
+    const floor=matrix.clone()
+    floor.elements[13]+=.003
+    return {...r,matrix,floor}
+  })
+  const all=[...layers,shadow]
+  group.add(...all);scene.add(group)
+  for(const m of all){
+    m.geometry.setAttribute('inclination',new T.InstancedBufferAttribute(new Float32Array(items.length),1).setUsage(T.DynamicDrawUsage))
+    m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage)}
+  let px=Infinity,py=Infinity,pz=Infinity
+  return p=>{
+    if((px-p.x)**2+(pz-p.z)**2+(py-p.y)**2<.09)return
+    px=p.x;py=p.y;pz=p.z
+    for(const m of all)m.count=0
+    for(const r of rows){
+      const d=(r.x-px)**2+(r.z-pz)**2+(py-1.5)**2
+      if(d>(mobile?122:179)**2)continue
+      const m=d<(mobile?9:13)**2?layers[2]:d<(mobile?32:45)**2?layers[1]:layers[0]
+      m.geometry.attributes.inclination.setX(m.count,r.slope)
+      m.setMatrixAt(m.count++,r.matrix)
+      if(d<43**2){
+        shadow.geometry.attributes.inclination.setX(shadow.count,r.slope)
+        shadow.setMatrixAt(shadow.count++,r.floor)
+      }
+    }
+    for(const m of all){m.visible=m.count>0;if(m.visible){m.instanceMatrix.needsUpdate=true;m.geometry.attributes.inclination.needsUpdate=true}}
+  }
+}

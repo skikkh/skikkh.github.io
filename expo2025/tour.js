@@ -2,7 +2,7 @@ import {originX,originZ,angle as stageBearing} from './basin-layout.js'
 import {frame as gateFrame} from './arch-layout.js'
 import {linkLevel,linkBarrier} from './roof-links.js'
 import {stationLevel} from './yumeshima.js'
-import {monumentAt} from './monuments.js'
+import {monumentAt,photoLevel} from './monuments.js'
 import {seatBlocked} from './seat-rows.js'
 import {queueBlocked} from './portalGlass.js'
 import {ringStreetBlocked} from './ring-street.js'
@@ -310,7 +310,7 @@ export function controls(world,canvas,ui){
     if(aim.mode==='roof')return linkLevel(x,z,aim.base.y)??nav.sky.high(x,z)??nav.sky.slab(x,z)??nav.height(x,z)
     const outer=world.eastOuter.access(x,z)
     if(Number.isFinite(outer))return outer
-    return (world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
@@ -420,6 +420,18 @@ export function controls(world,canvas,ui){
     stop();point=spot;moved=false
     travel=0;distance.textContent='0 m'
     aim=pose(spot)
+    // 東西の像を選んだ最初の歩行視点。画面の横幅に収まる位置までだけ後退する。
+    if((spot.code==='MY-E'||spot.code==='MY-W')&&spot.mode==='walk'&&spot.p===spot.street?.[0]){
+      const ratio=innerWidth/innerHeight
+      const tangent=Math.min(Math.tan(rad(48)),Math.tan(rad(aim.fov*.5))*Math.max(1,(1.28/ratio)**.58))
+      const range=Math.min(19.6,3.64+4.52/(ratio*tangent))
+      if(range>aim.range){
+        aim.base.x=spot.t[0]-Math.sin(aim.yaw)*range
+        aim.base.z=spot.t[2]+Math.cos(aim.yaw)*range
+        aim.pitch=Math.atan2(spot.t[1]-aim.base.y,range)
+        aim.range=Math.hypot(spot.t[1]-aim.base.y,range)
+      }
+    }
     tiltShift=spot.mode==='walk'&&spot.rise&&spot.p===spot.street?.[0]?2*spot.rise*Math.tan(rad(spot.fov*.5)):0
     aim.pitch+=Math.atan(tiltShift)
     if(aim.mode==='walk'&&!ground(aim.base.x,aim.base.z)){

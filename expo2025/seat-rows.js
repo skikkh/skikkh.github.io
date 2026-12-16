@@ -1,5 +1,6 @@
 // 大屋根リング 76〜77番柱間。77番柱脇が原点、x は外周方向。単位は m。
 // 行は各ベンチの座面中心、長手の角度、全長。現地点群の最小二乗線から取る。
+import {crossedAt} from './crossed-bamboo.js'
 import * as T from './lib/three.module.min.js'
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js'
 import {parkSeats,parkSeatBlocked} from './park-seats.js'
@@ -21,7 +22,7 @@ const width=.40,top=.44,depth=.09,gap=.006
 const boards=(width-2*gap)/3
 const inset=.08,leg=.046,stock=.011
 export function seatBlocked(x,z){
-  if(chowaBlocked(x,z)||ringBenchBlocked(x,z)||parkSeatBlocked(x,z))return true
+  if(crossedAt(x,z)||chowaBlocked(x,z)||ringBenchBlocked(x,z)||parkSeatBlocked(x,z))return true
   if(x<220||x>251||z<214||z>240)return false
   const a=u*(x-along)+v*(z-cross),b=-v*(x-along)+u*(z-cross)
   for(const [i,j,t,w] of seats){

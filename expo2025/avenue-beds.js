@@ -1,8 +1,30 @@
+import {bambooSeats} from './reed-positions.js'
 import {notStock} from './collar.js'
 // 地上植樹候補のうち、会場点群で支柱や面の輪郭を追える座標だけを除く。
 // grove.json の元の座標を使う。近くの樹木には距離判定を広げない。
 export function avenueNonTree(x,z){
   if(notStock(x,z))return true
+  // 水辺の竹屋根。G-5385は座板と軒があり、幹の高さに反射なし。
+  if(x===-152.942&&z===144.587)return true
+  // 竹の交点・背板で、連続した幹がないものだけ。
+  if((x===269.022&&z===-87.682) ||
+    (x===-41.9&&z===-65.0) ||
+    (x===-38.6&&z===-64.3) ||
+    (x===-75.976&&z===-105.773) ||
+    (x===86.4&&z===-90.6) ||
+    (x===87.9&&z===-90.1) ||
+    (x===461.758&&z===-145.358) ||
+    (x===407.031&&z===-101.326) ||
+    (x===78.3&&z===-94.8) ||
+    (x===80.5&&z===-94.5) ||
+    (x===81.5&&z===-94.2) ||
+    (x===275.896&&z===-91.124) ||
+    (x===113.378&&z===-79.63) ||
+    (x===-551.505&&z===-211.961) ||
+    (x===-677.333&&z===-282.489) ||
+    (x===-642.192&&z===-259.504))return true
+  // 06OC95892E、公式135。切り抜きの前列の面。背後の植栽はそのまま。
+  if(x===442.547&&z===-130.74)return true
   if(x>0){
     // リング55番柱外側の斜格子、東ゲート連絡路の柱2本
     return x===325.854&&z===-130.926 ||
@@ -44,6 +66,36 @@ export function avenuePaving(cells,key){
   clip(-88,-40,false)
   clip(40,-17,true)
   clip(41,-17,true)
+  // 竹と両側の脚の直下だけ。盛土がある場所は変更しない。
+  for(const [x,z,degrees] of bambooSeats){
+    const r=degrees*Math.PI/180,c=Math.cos(r),s=Math.sin(r)
+    for(let a=Math.floor((x-2.4)/8);a<=Math.floor((x+2.4)/8);a++)for(let b=Math.floor((z-2.4)/8);b<=Math.floor((z+2.4)/8);b++){
+      const t=cells.get(key(a,b))
+      if(!t?.interior)continue
+      for(let i=0;i<t.interior.length;i++){
+        if(!t.data[4*i]||t.data[4*i+2])continue
+        const u=t.x+(i%40)/5-x,v=t.z+Math.floor(i/40)/5-z
+        const across=v*c-u*s
+        if(Math.abs(u*c+v*s)<1.98&&across>-.93&&across<.74)t.interior[i]=2
+      }
+    }
+  }
+  // 06OC95993A、公式45。赤と青の半球をつなぐ淡色舗装内の17格子。
+  for(const [a,indices] of [[14,[516,556,596]],[15,[1047,1048,1087,1088,1127,1128,1287,1288,1334,1375,1376,1377,1416,1456]]]){
+    const t=cells.get(key(a,25))
+    if(t?.interior)for(const i of indices)if(t.data[4*i]&&!t.data[4*i+2])t.interior[i]=2
+  }
+  // 06OC95980C、公式862。団体休憩所前の遊具の青い裾に重なる平らな格子。
+  for(let a=-14;a<=-12;a++)for(let b=4;b<=5;b++){
+    const t=cells.get(key(a,b))
+    if(!t?.interior)continue
+    for(let i=0;i<t.interior.length;i++){
+      if(!t.data[4*i]||t.data[4*i+2])continue
+      const x=t.x+(i%40)/5+100.63,z=t.z+Math.floor(i/40)/5-36.92
+      const u=.972776*x+.231748*z,v=.972776*z-.231748*x
+      if((u/6.5)**2+(v/4.51)**2<1)t.interior[i]=2
+    }
+  }
 
   // 同じ植樹帯の株元で舗装が露出する箇所。断面の地表反射と高さ層が
   // 周囲の植樹床に続く20cm格子のみ。既存の表土を使い、草や比高は足さない。

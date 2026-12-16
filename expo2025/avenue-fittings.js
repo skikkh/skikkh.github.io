@@ -299,7 +299,7 @@ function terminal(S,light){
 export function avenueFittings(section,light){
  section('西交通南・案内2基',S=>wayfinding(S,light))
  section('西交通東・乗場の端',S=>terminal(S,light))
- section('55番柱外側・斜格子',S=>shade(S,light))
+ // 55番柱外側は crossed-bamboo.js の実測列で描画・接触を扱う。
  section('西門東・灯柱',S=>lamp(S,light,-492.96,-205.69,[1.59,1.47,1.34,1.27,1.24],null,true))
  section('東内・灯柱',S=>lamp(S,light,258.29,-100.94,[1.02,.96,.95,.96,.97],[
    [0xbcc6cc,0xb1c9dc,0xc2cbd0,0xc8d0d3],[0xc3c384,0xb0bb87,0x99b395,0xa1b596],

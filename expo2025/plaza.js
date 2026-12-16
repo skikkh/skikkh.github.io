@@ -25,7 +25,8 @@ export function plaza(scene,light,mobile){
   const seats=batch(scene,light.material(3,null,[1.35,1.31,1.26]))
   const posts=batch(scene,light.material(5,null,[1,1,1]),new T.CylinderGeometry(.5,.5,1,16))
   const silver=0xb6bbbd,grey=0x576269
-  for(const x of [-183,-166,-149,-132,-115,-98,-81,-64,-47,-30,-13,4,21,38,55,72]){
+  // 両端と間の通路を竹屋根・個別の座板へ置換。中央部の仮設段床は維持。
+  for(const x of [-98,-81,-64,-47,-30]){
     for(let i=0;i<7;i++){
       let p=deck(x,.13+i*.198,3.2+i*1.14)
       seats(p.x,p.y,p.z,16.9,.27,1.19,0xf1ede5,-.284)
@@ -94,6 +95,8 @@ export function plaza(scene,light,mobile){
         blueWake=smoothstep(.12,.58,live.b-live.r)*smoothstep(.08,.44,live.g-live.r*.68);
         led=waterLight(live.rgb,time);
         led*=.47+.35*smoothstep(.1,4.2,h);
+        float cold=smoothstep(65.,67.,time)*(1.-smoothstep(77.28,77.82,time));
+        led*=mix(vec3(1.),vec3(.315,.435,.53),cold);
       }
       float finish=step(1344.,time)*step(1.5,mode);
       led*=mix(vec3(1.),vec3(.74,.85,1.28),finish);
@@ -422,28 +425,43 @@ export function plaza(scene,light,mobile){
         float plain=1.-glint*.63;
         vec3 additional=(casing+plume)*plain;
         vec3 result=mix(low,above,elevation)+additional*glass;
+        // 低い視線では奥の灯まで重なる。発光面の下半分を水際に残し、飛沫の散乱と
+        // レンズの裾は視線の角度に応じて減衰する。光源信号と各灯の位置は保つ。
+        float incline=smoothstep(.02,.88,elevation);
+        float blueStage=smoothstep(54.22,55.,time)*(1.-smoothstep(116.,122.,time));
+        float dryScore=smoothstep(40.,42.,time)*(1.-smoothstep(51.,54.4,time));
+        vec3 glare=energy*(light*1.22+.024*chain)+ambient*(.006*spread+.022*scatter);
+        float deep=smoothstep(89.,100.,time);
+        float entry=1.-smoothstep(69.05,70.16,time);
+        vec3 skim=glare*mix(vec3(.328,.645,1.04),vec3(.52,.8,1.29),deep)+.047*additional;
+        skim+=enamel*(.016*edge+.047*flare)*vec3(.11,.83,1.36)*(1.+1.72*entry+.55*deep);
+        skim+=vec3(.005,.092,.148)*lampPeak*(.22*edge+.33*scatter)*entry;
+        float azure=blueStage*(1.-incline);
+        result=mix(result,skim,azure);
+        result*=1.-dryScore*.56;
         if(passage>0.){
           // 10Hz の波。灯心の白と周りの水色の面積を、同じ画角の測定値で独立に動かす。
           float cyan=clamp((sampled.g-.37*sampled.r)/max(.16,sampled.b),.24,.88);
-          vec3 shell=vec3(.118,cyan*.623,.713);
-          float aperture=.018+.034*signal+2.9*unit*unit;
+          vec3 shell=vec3(.076+.119*signal,cyan*(.642-.079*signal),.641);
+          float aperture=.020+.023*signal+2.84*unit*unit;
           float axis=exp(-dot(p,p)/aperture);
-          float hot=(.448+.664*signal)*axis;
+          float hot=(.51+.35*signal)*axis;
           float peal=exp(-length(p*vec2(1.,.94))*1.78);
           float fin=exp(-dot(p,p)/(.178+3.3*unit*unit));
           float linear=.667+.196*signal;
-          vec3 hue=vec3(.60+.478*signal,.501+.239*signal,.615);
+          vec3 hue=vec3(.635+.308*signal,.567+.225*signal,.647);
           vec3 dotRGB=hue*(hot+.155*linear*fin);
-          vec3 glimmer=shell*(.688*peal+.262*fin+.087*scatter*wet)*linear;
+          vec3 glimmer=shell*(.623*peal+.259*fin+.104*scatter*wet)*linear;
           vec3 timed=(dotRGB+glimmer)*mix(.84,1.257,elevation);
-          float sky=mix(1.,.84,smoothstep(.18,.74,signal));
+          float sky=mix(1.,.818,smoothstep(.18,.74,signal));
           timed.gb*=vec2(sky,sky*.92);
-          result=mix(result,timed,passage);
+          float overlap=.51+.49*smoothstep(.0,.64,elevation);
+          result=mix(result,timed*overlap,passage);
         }
         if(under>.5){
           // 鏡像にはレンズ由来の裾をもう一度描き込まない。水柱側の光が波で崩れる。
           float reflected=exp(-abs(p.x)*3.65-abs(p.y+.18)*1.27);
-          result=(energy*.33+enamel*.39)*lens+enamel*(.19*edge+.37*reflected);
+          result=((energy*.33+enamel*.39)*lens+enamel*(.19*edge+.37*reflected))*(1.-.84*azure);
         }
         gl_FragColor=vec4(result,1.);
       }`

@@ -3,14 +3,14 @@ const rates=[2,4,8,12]
 export function walkPace(control,pace,change){
   const panel=document.getElementById('speedMenu')
   const toggle=document.getElementById('walkRate')
-  const badge=toggle.querySelector('span')
   const choices=[...panel.querySelectorAll('button')]
   let current=0,press=null,consumed=false,hover=-1
   const label=i=>rates[i]+'×'
   function choose(i){
     current=i
     choices.forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)))
-    pace.textContent=badge.textContent=label(i)
+    pace.textContent=label(i)
+    toggle.title='歩く速さを変更（現在'+rates[i]+'倍）'
     for(const b of [pace,toggle])b.setAttribute('aria-label','歩く速さ '+rates[i]+'倍')
     control.setAttribute('aria-description','歩く速さ '+rates[i]+'倍。上にスライド、長押し、または上矢印で変更')
     change(rates[i])
@@ -21,7 +21,6 @@ export function walkPace(control,pace,change){
     if(hover===i)return
     hover=i
     choices.forEach((el,j)=>el.classList.toggle('over',j===i))
-    badge.textContent=label(i<0?current:i)
   }
   function close(){
     if(press)clearTimeout(press.timer)

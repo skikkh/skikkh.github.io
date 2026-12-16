@@ -1,11 +1,13 @@
 // EXPO WORLDs Co-MYAKU Sign。会期点群に合わせた塗膜の三角形。写真・画像の読込なし。
 import * as T from './lib/three.module.min.js'
+import {linkLevel} from './roof-links.js'
 import {deckMarks} from './deck-outlines.js'
 import {panels} from './pavement-outlines.js'
+import {moreGround,moreDeck,tones2} from './additional-signs.js'
 
 // 各色は露光の異なる実写と既存の東西ゲートの表示を基準にしたsRGB近似。
 const tones=[0xc7202e,0x007eea,0xf6f9fc,0x00c5b6,0xb8e94b,0xe8a9ec,0xff8a31,0xfacf41,0x1465c4,0xff6333,0x9de6ff,0xfff7c4,0xced4d6,0xffec74,0x21d5fc,0xff5629,0xffac46,0xff952e]
-const inks=tones.map(k=>new T.Color(k).convertLinearToSRGB())
+const inks=tones.concat(tones2).map(k=>new T.Color(k).convertLinearToSRGB())
 export function pavementSigns(scene,light,nav){
   const paint=light.material(1,null,[1,1,1],true)
   paint.fragmentShader=paint.fragmentShader.replace('vitrified=(1.-max(leafCover,green))',
@@ -13,22 +15,172 @@ export function pavementSigns(scene,light,nav){
   paint.polygonOffset=true
   paint.polygonOffsetFactor=-1
   paint.polygonOffsetUnits=-2
+  const film=light.material(1,null,[1,1,1],true)
+  film.defines={...film.defines,SIGN_FILM:1}
+  film.polygonOffset=true
+  film.polygonOffsetFactor=-1
+  film.polygonOffsetUnits=-2
   const group=new T.Group()
   group.name='会場の路面サイン'
   scene.add(group)
-  const sites=panels.concat(deckMarks).map(([name,x,z,r,vertices,indices,body],index)=>{
-    // 森北の給水器前。公式370-0/2と点群で東寄りの2つが明るい。補間は描画時の視線によらず固定。
-    const water=name==='みずのみば往路'
-    const palette=water?inks.slice():inks
-    const east=water?[]:null
-    if(water){
-      for(const [n,main,end] of [[14,0x1473ff,0x5989ff],[2,0x7b96ff,0x86a0ff],[1,0x005ed3,0x4579c9]]){
-        palette[n]=new T.Color(main).convertLinearToSRGB()
-        east[n]=new T.Color(end).convertLinearToSRGB()
+  const ground=panels.concat(moreGround)
+  const sites=ground.concat(deckMarks,moreDeck).map(([name,x,z,r,vertices,indices,body],index)=>{
+    // 公式265-2/3・266-1・269-0〜2、236-0・237-2/3、368-1/4・370-0/2の画面色。
+    const ink=rgb=>new T.Color(rgb).convertLinearToSRGB()
+    const paintPlane=name==='そらとぶ北'||name==='そらとぶ南'
+    const shore=name==='みずべ西'||name==='みずべ東'
+    const eastInfo=name==='さがしもの東側'
+    const leaf=name==='おちば東'||name==='おちば西青'
+    const stone=name==='ざんねんいし'
+    const note=name==='メロディ北'
+    const eastFoot=name==='あしあと東',westFoot=name==='あしあと西'
+    const inBus=name==='バスのりば柱側',outBus=name==='バスのりば外向き'
+    const market=name==='いただきます北西'||name==='いただきます北東'
+    const sunset=name.startsWith('ゆうひ'),skyExit=name.startsWith('空のいのち')
+    const palette=sunset||skyExit||name==='おーい'||inBus||outBus||market||eastFoot||westFoot||leaf||stone||note||eastInfo||shore||paintPlane||name==='あゆみ'||name==='みずのみば往路'||name==='みずのみば復路'?inks.slice():inks
+    let east,farPupil
+    // 830・831の夕日、制作24〜27の正対。おーいは41の俯瞰と42・43の近景を併用。
+    if(sunset){
+      palette[15]=ink(0xff866f)
+      palette[16]=ink(0xffc875)
+    }
+    if(name==='おーい'){
+      palette[0]=ink(0xdf4144)
+      palette[1]=ink(0x048aff)
+    }
+    if(skyExit){
+      // 774-4・2、726-2、754-2。手前に見える図柄4枚の目と配色。
+      if(name==='空のいのち続き1'){
+        palette[0]=ink(0x883868)
+        palette[1]=ink(0x0366da)
+        palette[2]=ink(0x79bcff)
+      }
+      else if(name==='空のいのち続き2'){
+        palette[0]=ink(0x347ef9)
+        palette[1]=ink(0x409ce6)
+        palette[2]=ink(0x6d91fa)
+        palette[3]=ink(0x88c5d1)
+        palette[4]=ink(0x75bfff)
+      }
+      else if(name==='空のいのち続き3'){
+        palette[0]=ink(0x6881f8)
+        palette[1]=ink(0x458ce9)
+        palette[2]=ink(0x2475f3)
+        palette[3]=ink(0x83bdff)
+      }
+      else if(name==='空のいのち続き4'){
+        palette[0]=ink(0x83cfb0)
+        // 北754-2、板の影と空の反射を含めた青と白目。
+        palette[1]=new T.Color(0,.483,1.155)
+        palette[2]=new T.Color(.524,.722,1.147)
+      }
+      if(name.startsWith('空のいのち西南西')){
+        palette[0]=ink(0x9e2858)
+        palette[1]=ink(0x0b64d5)
+        palette[2]=ink(0xb6d1ed)
+        palette[3]=ink(0x0e8ec7)
+      }
+      if(name==='空のいのち東北東'){
+        palette[0]=ink(0xbc527e)
+        palette[1]=ink(0x086ede)
+      }
+      if(name==='空のいのち北西'){
+        palette[35]=ink(0xd12e3b)
+        palette[36]=ink(0x018dfb)
+        palette[37]=ink(0x00a8ce)
+      }
+      if(name==='空のいのち北の旗側'){
+        palette[56]=ink(0xff9f45)
+        palette[57]=ink(0xffb64c)
+        palette[58]=ink(0xffc25a)
+        palette[59]=ink(0xd94b5a)
       }
     }
-    const roof=index>=panels.length
-    const floor=roof?(name==='ゆうひ'?nav.sky.high:nav.sky.slab):nav.ground
+    if(inBus||outBus){
+      // 514-1・516-3、制作08の赤と青。水際を向いたときの白い映り込みは表面側で扱う。
+      palette[30]=ink(inBus?0xd64958:0xec3030)
+      palette[31]=ink(inBus?0x1964ee:0x0565ff)
+      palette[2]=ink(0xeae8ff)
+      palette[29]=ink(0xe4e1ff)
+    }
+    if(market){
+      // 661-2・659-1、635-0。はしごの青は水色で、濃紺の模様と区別。
+      palette[39]=ink(name==='いただきます北東'?0x0886ff:0x5d95ff)
+      palette[40]=ink(name==='いただきます北東'?0xf33b67:0xda627c)
+      palette[42]=ink(name==='いただきます北東'?0xd4deff:0xbec1e3)
+    }
+    if(eastFoot||westFoot){
+      // 144-3/4 は赤が淡く青海波は水色。西の像側は06-01/02で濃い青。
+      palette[0]=ink(eastFoot?0xe16e90:0xff4144)
+      palette[1]=ink(eastFoot?0x0076ff:0x007cff)
+      palette[2]=ink(eastFoot?0xd0dbff:0xeaf2ff)
+    }
+    if(leaf){
+      // 制作03/06、主催01-02/03。西の青と東の青緑・黄は別のインキ。
+      palette[1]=ink(name==='おちば東'?0x006aff:0x0079ff)
+      palette[3]=ink(0x00d2ee)
+      palette[13]=ink(0xffed82)
+    }
+    if(note){
+      palette[0]=ink(0xff5861)
+      palette[1]=ink(0x00acff)
+      palette[2]=ink(0xf5fcff)
+    }
+    if(stone){
+      // 883-2/3、885-0/4。制作49/53より石の灰色と赤の差が穏やか。
+      palette[0]=ink(0xad526e)
+      palette[6]=ink(0xec863e)
+      palette[7]=ink(0xf7ae54)
+      palette[9]=ink(0xee7f4b)
+      palette[12]=ink(0x85a7ff)
+    }
+    if(eastInfo){
+      // 東案内所の赤と青。123-1・2と主催者11-03/04で光が異なる。鍵と白目の色は保つ。
+      palette[27]=ink(0xd75a6a)
+      palette[28]=ink(0x0071ff)
+    }
+    if(shore){
+      // 35-4/0・制作14・主催04-02。水色と緑は別のインキ。白目は元のまま。
+      palette[22]=ink(0x007aff)
+      palette[23]=ink(0x00b7cc)
+      palette[24]=ink(0xca94ff)
+      palette[25]=ink(0xadea97)
+      palette[26]=ink(0x19d8ef)
+    }
+    if(paintPlane){
+      palette[1]=ink(0x2371ff)
+      palette[2]=ink(0xc2cbff)
+      palette[3]=ink(0x57a6f8)
+      palette[7]=ink(0xffbe7e)
+      palette[10]=ink(0x7ba0db)
+    }
+    if(name==='あゆみ'){
+      palette[0]=ink(0xda798f)
+      palette[1]=ink(0x0078ff)
+    }
+    // 復路は368-4と368-1で明暗が異なる。点群の列に沿い、西の3枚目から東寄りまで緩やかにつなぐ。
+    if(name==='みずのみば復路'){
+      east=[]
+      palette[18]=ink(0x87a5ff)
+      east[18]=ink(0x6783ff)
+      palette[20]=ink(0x0078ff)
+      east[20]=ink(0x0066ff)
+    }
+    if(name==='みずのみば往路'){
+      // 370-2で西端と次の瞳は別の青。X7.36〜7.50の瞳の領域だけ。
+      farPupil=ink(0x005594)
+      east=[]
+      palette[14]=ink(0x0373ff)
+      east[14]=ink(0x5682ff)
+      palette[2]=ink(0x728eff)
+      east[2]=ink(0x869bff)
+      palette[1]=ink(0x0054be)
+      east[1]=ink(0x567ab6)
+    }
+    const roof=index>=ground.length
+    // 屋上の降り口には、元の木床に沿って張られた仕上げ面がある。
+    const exitMark=roof&&name.startsWith('空のいのち')
+    const floor=exitMark?((x,z)=>linkLevel(x,z,14.1)??nav.sky.slab(x,z)):roof?(name.startsWith('ゆうひ')?nav.sky.high:nav.sky.slab):nav.ground
     // 面ごとの色、点数と三角形数。座標はミリ単位で、添字も直前からの差を読む。
     const raw=atob(body)
     const xyz=new Float32Array(vertices*3),rgb=new Float32Array(vertices*3)
@@ -55,8 +207,9 @@ export function pavementSigns(scene,light,nav){
         const u=x+sx*.001,w=z+sz*.001,y=floor(u,w)
         if(!Number.isFinite(y))return null
         xyz[v]=u;xyz[v+1]=y;xyz[v+2]=w
-        if(tint){
-          const t=T.MathUtils.clamp(tone===1?(u-9.91)/3.02:(u-11.56)/1.31,0,1)
+        if(farPupil&&tone===1&&u<7.52)farPupil.toArray(rgb,v)
+        else if(tint){
+          const t=T.MathUtils.clamp(tone>=18?(u-29.5)/1.6:tone===1?(u-9.91)/3.02:tone===2?(u-9.98)/2.85:(u-11.54)/.96,0,1)
           rgb[v]=color.r+(tint.r-color.r)*t
           rgb[v+1]=color.g+(tint.g-color.g)*t
           rgb[v+2]=color.b+(tint.b-color.b)*t
@@ -76,7 +229,7 @@ export function pavementSigns(scene,light,nav){
     geo.setIndex(new T.BufferAttribute(ind,1))
     geo.computeVertexNormals()
     geo.computeBoundingSphere()
-    const mesh=new T.Mesh(geo,paint)
+    const mesh=new T.Mesh(geo,film)
     mesh.name=name
     mesh.visible=false
     group.add(mesh)

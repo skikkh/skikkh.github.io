@@ -1133,35 +1133,28 @@ body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
  #soundTrips button svg{display:none}
 }
 @media(max-width:355px){#soundTrips{grid-template-columns:1fr}}
-/* 倍率は桁数を問わず同じ領域を使う。上へなぞる順に1倍から2倍まで。 */
+/* 「歩く」と速度の矢印は一組。タップする領域は分け、倍率はメニューに表示。 */
 #walk,#walkRate{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-#dock #walk{padding-right:8px}
 #walk:active,#walkRate:active,#pace:active,#speed:active{transform:none}
-#dock #walkRate{
- flex:0 0 56px;width:56px;gap:2px;padding:0 4px;font-size:12px;
- font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:0;position:relative
-}
-#dock #walkRate .i-up{width:11px;height:11px;stroke-width:2.4}
-#dock #walkRate[aria-expanded=true]{background:#d2f0ff26}
+#dock #walk{padding-right:5px;border-radius:30px 0 0 30px}
+#dock #walkRate{flex:0 0 36px;position:relative;margin-left:-1px;padding:0 5px 0 0;border-radius:0 30px 30px 0}
+#dock #walkRate .i-up{width:15px;height:15px;stroke-width:2.2}
 #dock #walkRate[aria-expanded=true] svg{transform:rotate(180deg)}
+#dock #walk[aria-pressed=true]{box-shadow:none}
+#dock #walk[aria-pressed=true]+#walkRate{background:white;color:#16303b}
+#dock #walk[aria-pressed=true]+#walkRate::before{content:"";position:absolute;left:1px;height:16px;border-left:1px solid #16303b26}
+#dock #walk[aria-pressed=false]:has(+ #walkRate:is(:hover,[aria-expanded=true])){background:#ffffff30}
+#dock #walk[aria-pressed=false]:hover+#walkRate,#dock #walkRate[aria-expanded=true]{background:#ffffff30}
+#dock #walkRate:focus-visible,#dock #walk:focus-visible{z-index:1}
 #morePanel #moveTools #pace,#onFoot #pace,.transport #speed{
  flex:0 0 52px;width:52px;min-width:52px;padding-inline:0;font-variant-numeric:tabular-nums;letter-spacing:0
 }
 .transport #speed{background:#e7f8ff10;border-radius:10px;height:34px}
-#moving:has(#speedMenu:not([hidden])) #dock{background:#0b2131}
 #speedMenu{
- position:absolute;bottom:calc(100% - 1px);transform:translateX(-50%);width:104px;
- padding:6px 7px 9px;z-index:7;background:#0b2131;color:white;border-radius:19px 19px 0 0;
- border-bottom:0;pointer-events:auto;box-shadow:0 -5px 24px #00101d24;
- backdrop-filter:none;-webkit-backdrop-filter:none
+ position:absolute;bottom:calc(100% + 9px);transform:translateX(-50%);width:116px;
+ padding:7px;z-index:7;background:#0b2131f2;color:white;border-radius:20px;
+ pointer-events:auto;box-shadow:0 8px 28px #00101d38
 }
-#speedMenu::before,#speedMenu::after{
- content:"";position:absolute;bottom:0;width:15px;height:15px;pointer-events:none;
- background:radial-gradient(circle at top left,transparent 13px,#495966 13.4px 14px,#0b2131 14.5px)
-}
-#speedMenu::before{right:100%}
-#speedMenu::after{left:100%;transform:scaleX(-1)}
-#speedMenu>div::before{content:"";height:1px;background:#b5def031;margin:5px 5px 0}
 #speedMenu strong{display:block;text-align:center;padding:5px 0 8px;font-size:11px;color:#c3dbe8;line-height:1.35}
 #speedMenu>div{display:flex;flex-direction:column-reverse;gap:3px}
 #speedMenu button{
@@ -1176,8 +1169,9 @@ body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
 @media(hover:hover){#speedMenu button:hover{background:#84e4ff;color:#081f32}}
 @media(max-width:760px),(max-height:545px){
  .handheld #dock button{padding-inline:clamp(6px,2.25vw,13px);gap:5px}
- .handheld #dock #walkRate,.transport #speed{flex-basis:46px;width:46px;min-width:46px;font-size:11px;padding:0;gap:1px}
- .handheld #dock #walkRate svg{width:10px}
+ .transport #speed{flex-basis:46px;width:46px;min-width:46px;font-size:11px;padding:0;gap:1px}
+ .handheld #dock #walkRate{flex-basis:31px;padding:0 4px 0 0}
+ .handheld #dock #walkRate svg{width:13px}
  #dock #walk{padding-right:4px}
  #dock #walk[aria-pressed=true]{padding-right:4px}
 }
@@ -1190,3 +1184,80 @@ body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
  .transport #length{display:none}
 }
 @media(max-height:318px){#speedMenu strong{display:none}#speedMenu button{height:34px}}
+
+/* 会場図の上段は表示切替、下段は地図と同じ色と形の凡例。 */
+#guide[open]{width:1240px;height:min(790px,90dvh);background:#fff}
+.map-pane{background:#e5ecee;container-type:size}
+#mapViews,#mapKey{display:flex;align-items:center;position:absolute;left:16px;gap:4px}
+#mapViews{top:15px;padding:4px;background:#fff;border-radius:25px;box-shadow:0 2px 10px #16384816}
+#mapViews button{font-size:13px;padding:0 13px;height:36px;gap:5px;border-radius:20px}
+#mapViews svg{width:16px;height:16px}
+#mapViews :is(#mVenue,#mTrails)[aria-pressed=true]{color:#fff;background:#173e4a}
+
+#mapTip{position:absolute;bottom:17px;left:16px;padding:9px 13px;color:#173f4b;font-size:12px;font-weight:600;background:#fffffff0;border-radius:12px;pointer-events:none}
+#mapViews #mFit{position:relative}
+#mapViews #mFit:before{content:"";height:15px;width:1px;background:#12384826;position:absolute;left:-2px}
+#mapViews #mHere{width:36px;padding:0}
+#mapViews #mHere svg{width:18px;height:18px;display:block}
+#mapTools button:disabled{cursor:default}
+#mapViews #mTrails[aria-pressed=true]{background:#0f659d;color:white}
+#mapTools{bottom:60px;right:16px}
+#mapKey{bottom:14px;background:#fffffff5;border-radius:10px;padding:10px 13px;gap:17px;font-size:12px;pointer-events:none;font-weight:600}
+#mapKey span{display:flex;align-items:center;gap:6px;white-space:nowrap}
+#mapKey span::before{content:"";width:16px;height:10px;border-radius:3px;border:1px solid #8499a4;background:white}
+#mapKey span:first-child::before{width:10px;border-radius:50%;background:#f13e32;border-color:white;box-shadow:0 0 0 1px #e73828}
+#mapKey span:nth-child(3)::before{border-color:#b27831;background:#fee5b2}
+#mapTitle{bottom:63px;max-width:calc(100% - 84px);border-radius:12px;left:16px}
+#zoneLabels button{position:absolute;transform:translate(-50%,-50%);padding:4px 12px 4px 5px;border:1px solid #14344112;background:white;font-size:14px;border-radius:24px;box-shadow:0 2px 7px #20363e20;letter-spacing:.015em;gap:7px}
+#zoneLabels b,#places b.zoneCode{display:grid;place-items:center;font:700 14px/1 Helvetica,Arial;color:white;background:var(--zone);width:25px;height:25px;border-radius:50%}
+#places b.zoneCode{font-size:11px;width:33px;height:25px;border-radius:7px}
+#zoneLabels .gate{padding:6px 11px;color:var(--zone);border:1.5px solid var(--zone);font-size:13px}
+#zoneLabels .gate::after{content:"";position:absolute;top:100%;border:6px solid transparent;border-top:7px solid var(--zone)}
+#zoneLabels button:active{transform:translate(-50%,-50%) scale(.97)}
+@media(hover:hover){
+ #zoneLabels button:hover{box-shadow:0 0 0 2px var(--zone),0 4px 10px #1641502b}
+ #mapViews button:hover{background:#ecf3f6}
+}
+#mapKey span:last-child::before{width:18px;height:0;border:none;border-top:3px dotted #106cbe;border-radius:0}
+@media(max-width:940px) and (orientation:portrait){
+ #guide[open]{height:94dvh;max-height:94dvh;flex-direction:column-reverse}
+ #guide .list-pane{width:100%;height:min(47%,390px)}
+ #guideTitle{display:none}
+}
+@media(max-height:545px) and (orientation:landscape){
+ #guide[open]{flex-direction:row;max-height:95dvh;height:95dvh}
+ #guide .list-pane{width:min(300px,40%);height:auto}
+ #guideTitle{display:none}
+ #guide .search{margin:10px 10px 2px;height:36px}
+ #guide .tabs{gap:10px;padding:0 10px}
+ #guide .tabs button{height:36px;font-size:12px}
+}
+@container (max-width:650px) or (max-height:550px){
+ #mapViews{left:9px;top:10px;gap:0;padding:3px}
+ #mapViews button{height:32px;font-size:11px;padding:0 9px;gap:4px}
+ #mapViews svg{width:14px;height:14px}
+ #mapViews #mHere{width:32px}
+ #mapViews #mFit:before{display:none}
+ #mapTools{bottom:44px;right:8px;gap:4px}
+ .overview #mapTools{display:flex;bottom:7px}
+ .overview #mapTools button{width:30px;height:30px}
+ #mapTip{bottom:9px;left:9px;font-size:11px;padding:7px 10px}
+ #mapTools button{height:34px;width:34px}
+ #mapKey{bottom:9px;left:9px;font-size:10px;gap:10px;padding:7px 9px;letter-spacing:0}
+ #mapKey span{gap:4px}
+ #mapKey span::before{width:11px;height:8px}
+ #mapKey span:first-child::before{width:8px}
+ #mapTitle{bottom:44px;left:9px}
+ #zoneLabels button{font-size:11px;letter-spacing:0;gap:4px;padding:3px 8px 3px 3px}
+ #zoneLabels b{font-size:12px;width:19px;height:19px}
+ #zoneLabels .gate{font-size:11px;padding:4px 7px}
+}
+@container (max-width:340px) or (max-height:325px){
+ #mapViews button{padding:0 7px}
+ #mapViews button:not(#mHere) svg{display:none}
+ #zoneLabels button:not(.gate){padding:2px 3px;gap:2px;font-size:10px}
+ #zoneLabels .gate{font-size:10px;padding:3px 5px}
+ #zoneLabels b{height:16px;width:16px;font-size:10px}
+ #mapKey{gap:6px}
+ #mapKey span:last-child::before{width:11px}
+}

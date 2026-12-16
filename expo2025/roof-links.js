@@ -119,7 +119,7 @@ function material(light){
      vec3 stock=texture2D(wood,U*vec2(.195,.485)).rgb;
      float grain=dot(stock,vec3(.32,.51,.17));
      color*=.76+.39*grain;
-     color*=.865+.135*smoothstep(.0,.04+fwidth(U.y)*4.,abs(fract(U.y*6.3+.5)-.5));
+     color*=.964+.036*smoothstep(.0,.04+fwidth(U.y)*4.,abs(fract(U.y*6.3+.5)-.5));
    }else if(surface>3.5){
      vec3 turf=texture2D(grass,U*.27).rgb;
      float shadeGrass=texture2D(grass,U*.071).g;
@@ -141,16 +141,18 @@ function material(light){
 }
 function build(b,mat,floor){
   const west=b.i===1||b.i===4
-  const guide=west?[150/255,140/255,138/255]:[.797,.674,.475]
-  const ridge=west?[155/255,148/255,147/255]:[.89,.779,.601]
+  // 726・785・741・754・774。円周方向の誘導帯を横切る板。6号機の橋とは色と割りを分ける。
+  const landing=[[.565,.551,.586],[.524,.54,.565],[.549,.582,.62],[.695,.707,.749],[.589,.602,.625]][b.i]
+  const guide=west?[147/255,153/255,166/255]:b.i===3?[.831,.776,.734]:b.i===2?[.687,.69,.657]:[.667,.65,.66]
+  const ridge=west?[152/255,161/255,175/255]:b.i===3?[.884,.817,.78]:b.i===2?[.751,.74,.706]:[.726,.709,.707]
   const pos=[],normal=[],uv=[],tint=[],kind=[],ids=[]
-  function polygon(points,col,type=2,along=false){
+  function polygon(points,col,type=2){
     const [p,q,r]=points,base=pos.length/3,n=q.clone().sub(p).cross(r.clone().sub(p)).normalize()
     if(!n.lengthSq())return
     for(const a of points){
       pos.push(b.x+a.x*b.c-a.z*b.s,a.y,b.z+a.x*b.s+a.z*b.c)
       normal.push(n.x*b.c-n.z*b.s,n.y,n.x*b.s+n.z*b.c)
-      uv.push(along?a.z:a.x,along?a.x:a.z)
+      uv.push(a.x,a.z*(col===landing?1.321:1))
       tint.push(...col);kind.push(type)
     }
     ids.push(base,base+1,base+2)
@@ -183,7 +185,7 @@ function build(b,mat,floor){
   for(const [i,a] of surfaces[b.i].entries()){
     for(let k=0;k<a.length;k+=9){
       const p=j=>V(a[k+j],a[k+j+1]+finish,a[k+j+2])
-      polygon([p(0),p(3),p(6)],[wood,[.88,.885,.892],[.211,.228,.151],[.16,.202,.102]][i],[0,3,4,4][i],i===0)
+      polygon([p(0),p(3),p(6)],[landing,[.88,.885,.892],[.211,.228,.151],[.16,.202,.102]][i],[0,3,4,4][i])
     }
   }
   const joints=new Map()
@@ -286,11 +288,16 @@ function build(b,mat,floor){
     for(const v of [-5.12,-4.82])dots(56.91,v)
   }
   const firstTile=ids.length
-  if([0,1,3,4].includes(b.i)){
-    const u=[34.61,34.18,0,34.7,34.18][b.i]
+  {
+    // 東北東も741-0/2で両側に続く四本線。降り口外の経路は別。
+    const u=[34.61,34.18,33.9,34.7,34.18][b.i]
     if(!b.i){
       for(const v of [-.4,-.1,.2])for(const a of [u-.15,u+.15])dots(a,v)
       tiles(u,-8.45,u,-.55,26);tiles(u,.35,u,8.45,27)
+    }else if(b.i===2){
+      // 東北東の板面の横断勾配へ誘導面と突起の底を合わせる。
+      const cross=V(1,(pavement(b,u+.15,0)-pavement(b,u-.15,0))/.3,0).normalize()
+      tiles(u,-8.45,u,8.45,56,cross)
     }else tiles(u,-8.45,u,8.45,56)
   }
   const g=new T.BufferGeometry()

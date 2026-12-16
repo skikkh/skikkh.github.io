@@ -1,6 +1,7 @@
 // 協会 RL-mid24〜26 と会期点群 06OC95991C。X、Z、長手の方位、幅、奥行き。
 // 現地の外観だけを表現。用途や機構は断定しない。
 import * as T from './lib/three.module.min.js'
+import {waterShade,waterBlocked} from './shore-bamboo.js'
 import {contacts} from './contacts.js'
 import {inochiFurniture,inochiFurnitureBlocked} from './inochi-furniture.js'
 import {westGatePost,westGateBlocked} from './west-gate-post.js'
@@ -9,6 +10,7 @@ import {westPaving} from './west-paving.js'
 import {chowaFittings,chowaBlocked} from './chowa-fittings.js'
 import {ringDrains} from './ring-drain.js'
 import {southStreet,southBlocked} from './south-street.js'
+import {discAt} from './philippine-walk.js'
 import {directory} from './ring-directory.js'
 
 const board=[310.269,81.231,.2389,.916,.916]
@@ -30,7 +32,8 @@ function place([x,z,a],u,v){return [x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a
 const pipe=place(panel,.502,0)
 const fixed=[board,panel,box]
 export function ringStreetBlocked(x,z){
-  if(chowaBlocked(x,z)||westGateBlocked(x,z)||southBlocked(x,z)||inochiFurnitureBlocked(x,z))return true
+  if(discAt(x,z))return true
+  if(waterBlocked(x,z)||chowaBlocked(x,z)||westGateBlocked(x,z)||southBlocked(x,z)||inochiFurnitureBlocked(x,z))return true
   if(x<297||x>312||z<75||z>85)return false
   for(const [u,v,a,w,d] of fixed){
     const c=Math.cos(a),s=Math.sin(a),p=x-u,q=z-v
@@ -42,6 +45,7 @@ export function ringStreetBlocked(x,z){
 }
 
 export function ringStreet(scene,light,nav,batch){
+  const waterside=waterShade(scene,light,nav,batch)
   const western=westGatePost(scene,light,nav,batch)
   const signs=pavementSigns(scene,light,nav)
   const westLids=westPaving(scene,light,nav)
@@ -163,6 +167,7 @@ export function ringStreet(scene,light,nav,batch){
   return p=>{
     park(p)
     drain(p)
+    waterside(p)
     signs(p)
     westLids(p)
     chowa(p)

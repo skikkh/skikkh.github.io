@@ -1,10 +1,13 @@
+import {philippinePots} from './philippine-pots.js'
 import {readModel} from './resources.js'
 import {replacedPlate} from "./tactile.js"
 import {ringWalk} from './ring-walk.js'
 import {port} from './port.js'
+import {crossedBamboo} from './crossed-bamboo.js'
 import {seatRows} from './seat-rows.js'
 import {ringStreet} from './ring-street.js'
 import * as T from './lib/three.module.min.js'
+import {philippineWalk} from './philippine-walk.js'
 import {treeView} from './tree-view.js'
 import {garden} from './garden.js'
 const pi=Math.PI,tau=2*pi,s=Math.sin,c=Math.cos,V=(...v)=>new T.Vector3(...v)
@@ -178,13 +181,29 @@ async function bases(scene,light){
   return p=>{for(const m of collection)m.visible=p.y<31&&Math.abs(Math.hypot(p.x,p.z)-323)<79}
 }
 export async function scenery(scene,light,nav,mobile,ring){
+  // 進歩のトイレ標1基。元データの帯が地上1.806mに浮く。点群の上端と地際に戻す。
+  const sign=ring.find(m=>m.userData.group===103&&m.userData.label==='signs')
+  const p=sign?.geometry.attributes.position
+  if(p){
+    const ids=[]
+    for(let i=0;i<p.count;i++){
+      if(Math.abs(p.getX(i)+218.31)<.52&&Math.abs(p.getZ(i)-83.886)<.42)ids.push(i)
+    }
+    if(ids.length===24&&ids.every(i=>Math.abs(p.getY(i)-(p.getY(i)<2?1.80592:4.08971))<.001)){
+      for(const i of ids)p.setY(i,p.getY(i)<2?0:3.30)
+      p.needsUpdate=true
+    }
+  }
   nav.sky=ringWalk(ring,scene,light)
+  philippineWalk(scene,light,nav,batch,ring)
   const view=horizon(scene,light)
   port(scene,light,mobile)
   rails(scene,light,nav)
+  const updateBamboo=crossedBamboo(scene,light,nav,mobile)
   const updateSeats=seatRows(scene,light)
+  const updatePots=philippinePots(scene,light,ring)
   const updateStreet=ringStreet(scene,light,nav,batch)
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
   treeView(scene,light.cutouts)
-  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p){plants.update(p);feet(p);updateSeats(p);updateStreet(p)}}
+  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p){plants.update(p);feet(p);updateBamboo(p);updateSeats(p);updateStreet(p);updatePots?.(p)}}
 }

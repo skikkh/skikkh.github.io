@@ -1,3 +1,4 @@
+import {pairAxes} from './paired-lights.js'
 // 正面と公式の光軸の再照合。舞台 (u,高さ,v) m、時刻は演目秒。水幕の受光面は変更しない。
 import * as T from './lib/three.module.min.js'
 
@@ -191,6 +192,7 @@ export function crossBeams(group,pixelHeight,raw,mobile,volume){
       n++
     }
     if(!n)return count
+    pairAxes(t,geo.attributes,n)
     mesh.visible=true;geo.instanceCount=n
     source.needsUpdate=tip.needsUpdate=tint.needsUpdate=section.needsUpdate=shape.needsUpdate=extension.needsUpdate=middle.needsUpdate=true
     // 同じ灯具を旧短軸と重ねない。再測定していない灯は保持。

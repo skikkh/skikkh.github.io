@@ -58,8 +58,10 @@ export function lampReflections(jets,simulation,hydrology,mobile){
         float wave=smoothstep(77.667,77.817,time)*(1.-smoothstep(85.718,85.868,time));
         vec3 pin=pow(lamp.rgb,vec3(1.58));
         vec3 tint=vec3(.075,.527,.93)*lamp.b;
-        emission=mix(pin,tint,wave)*mix(.178,.67,wave)*(.35+.65*spreading)
-           *(.56+.82*lamp.a)*(1.-steep);
+        emission=mix(pin,tint,wave)*mix(.178,.588,wave)*(.35+.65*spreading)
+           *(.72+.49*lamp.a)*(1.-steep);
+        float packedLight=(1.-smoothstep(.13,.32,pitch))*(1.-wave)*smoothstep(54.2,55.,time)*(1.-smoothstep(116.,122.,time));
+        emission*=mix(vec3(1.),vec3(.059,.26,.37),packedLight);
         gl_Position=projectionMatrix*viewMatrix*vec4(water.x,height,water.y,1.);
       }`,
     fragmentShader:vary+hydrology+`
@@ -82,7 +84,7 @@ export function lampReflections(jets,simulation,hydrology,mobile){
         float side=dot(across,slope);
         float glint=dot(vec2(across.y,-across.x),slope);
         float dx=offset.x+clamp(side*(.58+.38*along),-.66,.66);
-        float crest=.27+1.48*smoothstep(-.096,.105,glint);
+        float crest=.52+.98*smoothstep(-.13,.115,glint);
         float sharp=exp(-dx*dx/(width*width))*crest;
         float rough=.474*exp(-abs(dx)*2.59)*(.79+.26*crest);
         float reflected=(sharp+rough)*exp(-extent)*(1.-smoothstep(2.1,3.3,extent))*smoothstep(.0,.46,along);

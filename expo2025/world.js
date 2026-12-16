@@ -166,7 +166,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const toiletSites=siteFittings(scene,light,terrainMap.ground)
   skyFacilities(scene,light,ring,toiletSites)
   const entries=await sills(scene,light,craft.letters,ring,low,mobile)
-  const pair=await monuments(scene,light,craft.letters)
+  const pair=await monuments(scene,light,craft.letters,terrainMap.ground)
   const korean=await seasons(scene,light,craft.letters,low,mobile)
   const spanish=await kuroshio(scene,light,low)
   const shore=await terrace(scene,light,craft.letters)

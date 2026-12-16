@@ -17,8 +17,11 @@ function oval(x,y,a,b,degrees=0){
     return new T.Vector2(x+c*u-s*v,y+s*u+c*v)
   })
 }
-function signGeometry(){
-  const red=[.938,.139,.137],blue=[.025,.692,.889],white=[.965,.969,.962]
+function signGeometry(east){
+  // 内側の路面文字。101-0、102-0、970-3の青と白の差。西は制作写真でも比較。
+  const red=east?[.763,.313,.452]:[.943,.283,.324]
+  const blue=east?[.127,.435,1.12]:[.121,.415,1.042]
+  const white=east?[.485,.693,1.08]:[.747,.813,.938]
   const vertices=[],colors=[],index=[]
   function face(rgb,outer,holes=[]){
     const offset=vertices.length/3
@@ -84,12 +87,10 @@ function signGeometry(){
 }
 export function gateGreeting(parent,light,east){
   const mat=light.material(1,null,[1,1,1],true)
-  // 本体の路面照明、雨の鏡面反射、影を共用。舗装の細粒だけを透かす。
-  mat.fragmentShader=mat.fragmentShader.replace('vitrified=(1.-max(leafCover,green))',
-    'base=col*(.921+.127*sampleGrit.r+.052*luma(base));\n    vitrified=(1.-max(leafCover,green))')
+  mat.defines={...mat.defines,SIGN_FILM:1}
   mat.side=T.FrontSide
   mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2
-  const sign=new T.Mesh(signGeometry(),mat)
+  const sign=new T.Mesh(signGeometry(east),mat)
   sign.name=(east?'東':'西')+'門・Welcome と Good bye'
   sign.position.set(east?-2:-.21,0,east?-28.30:-25.04)
   if(!east)fitWestSign(sign)

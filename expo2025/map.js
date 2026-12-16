@@ -1,6 +1,6 @@
 import {megaStop} from './mega-canvas.js'
 import {restroomStops} from './restroom-stops.js'
-import {nozzles} from './basin-layout.js'
+import {baseMap,paper,mapScale,stations,zones,zoneOf,trailPoint} from './map-art.js'
 import {Vector3} from './lib/three.module.min.js'
 import {elevatorStops} from './elevator-ride.js'
 import {crossingStops,taxiStop} from './crossing.js'
@@ -13,73 +13,8 @@ const normalize=s=>s.toLowerCase().normalize('NFKC').replace(/[ぁ-ゖ]/g,k=>Str
 const groupName=s=>s.name.length>34?s.name.slice(0,34)+'…':s.name
 const digit=n=>('0'+n).slice(-2)
 const tau=Math.PI*2
-function cartography(w){
-  const tile=document.createElement('canvas')
-  tile.width=tile.height=2048
-  const pen=tile.getContext('2d')
-  pen.fillStyle='#93c6d3';pen.fillRect(0,0,2048,2048)
-  pen.translate(1024,1024);pen.scale(1.25,1.25)
-  function shape(points,fill){
-    pen.beginPath()
-    for(const p of points)pen.lineTo(...p)
-    pen.closePath();pen.fillStyle=fill;pen.fill()
-  }
-  function circle(x,z,r,color,width=0){
-    pen.beginPath();pen.arc(x,z,r,0,tau)
-    if(width){pen.strokeStyle=color;pen.lineWidth=width;pen.stroke()}
-    else{pen.fillStyle=color;pen.fill()}
-  }
-  shape([[-963,-337],[-495,-1032],[338,-1032],[1487,-878],[1487,90],[844,795],[-408,648]],'#eeeada')
-  shape([[-652,12],[359,307],[129,639],[-393,598]],'#88c1d1')
-  for(const row of w.landscape.trees){
-    const [x,z,h,dx=0,dz=0]=row
-    const spread=row.length>13?row.slice(6,14).reduce((a,b)=>a+b,0)/8:h*.244
-    circle(x+dx,z+dz,Math.max(.74,spread),'#a3bf9c')
-  }
-  const {plan,texture}=w.terrainMap.park
-  const [ox,oz]=plan.origin,[sw,sd]=plan.span
-  const patch=document.createElement('canvas')
-  patch.width=sw*3;patch.height=sd*3
-  const c=patch.getContext('2d'),base=c.createImageData(patch.width,patch.height)
-  for(let j=0;j<patch.height;j++)for(let i=0;i<patch.width;i++){
-    const u=4*(Math.round(i*plan.scale/3)+texture.image.width*Math.round(j*plan.scale/3))
-    const data=texture.image.data
-    if(data[u+2]<79)continue
-    base.data.set(data[u+3]&7?[113,187,207,255]:data[u+1]>113?[253,246,219,255]:data[u]>67?[135,176,135,179]:[237,236,216,213],4*(i+j*patch.width))
-  }
-  c.putImageData(base,0,0)
-  pen.drawImage(patch,ox,oz,sw,sd)
-  const h=w.terrainMap.map
-  const layer=document.createElement('canvas')
-  layer.width=layer.height=1024
-  const l=layer.getContext('2d'),b=l.createImageData(1024,1024)
-  for(let i=0;i<h.length;i++){
-    if(h[i]<3)continue
-    const v=clamp(h[i]*.6,2,48)
-    b.data.set([171-v,183-v,174-v*.76,255],i*4)
-  }
-  l.putImageData(b,0,0)
-  pen.drawImage(layer,-819.2+1.1,-819.2+1.4,1638.4,1638.4)
-  for(let i=0;i<h.length;i++)if(h[i]>=3){
-    const v=h[i]
-    b.data.set([244+v*.1,247+v*.08,245+v*.08,255],i*4)
-  }
-  l.putImageData(b,0,0);pen.drawImage(layer,-819.2,-819.2,1638.4,1638.4)
-  for(let i=0;i<w.terrainMap.westMap.length;i++){
-    const v=w.terrainMap.westMap[i]
-    if(v<3)continue
-    pen.fillStyle='#f6f3e9'
-    pen.fillRect(i%192*1.6-1100.8,Math.floor(i/192)*1.6-819.2,1.66,1.66)
-  }
-  circle(0,0,323,'#a8845f',33)
-  circle(0,0,323,'#f3e1be',28)
-  circle(0,0,324,'#8fb58c',13)
-  circle(0,0,331,'#f7f0d7',3)
-  for(const {x,z} of nozzles)circle(x,z,1.04,'#ffffffce')
-  return tile
-}
 export function atlas(w,nav,go,ui){
-  const image=cartography(w),all=catalogue(w.db,w.guide).concat(liftStops,elevatorStops,crossingStops,taxiStop)
+  const all=catalogue(w.db,w.guide).concat(liftStops,elevatorStops,crossingStops,taxiStop)
   restroomStops(all)
   all.push(megaStop(innerWidth<800))
   all.push({index:-1,code:'DRAIN',name:'柱沿いの側溝と集水ます',zone:'大屋根リング下',alias:'集水桝 排水溝 グレーチング 格子 みぞ',
@@ -124,89 +59,136 @@ export function atlas(w,nav,go,ui){
   const groups={tour:spots,all,countries}
   const radar=$('#mini'),map=$('#atlas'),dialog=$('#guide'),list=$('#places'),field=$('#find')
   const focus=$('#mapTitle'),pins=$('#pins')
-  let mode='tour',group=spots,highlight=null,scale=1,cx=0,cz=-6,drag=null,open=false
-  let fs=0,angle=0,labels=true
-  const mini={}
+  let mode='tour',group=spots,highlight=null,scale=1,cx=-90,cz=-180,open=false
+  let fs=0,labels=true,paths=true,visible=[],selected=null
+  const mini={},layer=$('#zoneLabels'),miniZoom=$('#mHere')
+  const image=paper(()=>{mini.width=0;render()})
+  let walkImage
+  const project=s=>[(s.mark[0]-cx)*fs+map.clientWidth/2,(s.mark[2]-cz)*fs+map.clientHeight/2]
+  const overview=()=>scale===1&&cx===-90&&cz===-180
+  const fit=()=>Math.min((map.clientWidth-30)/1640,(map.clientHeight-94)/1200)
   radar.addEventListener('contextrestored',()=>{mini.width=0})
-  const tw=1.25
+
+  const callouts=zones.map(zone=>{
+    const [key,name,color]=zone,button=document.createElement('button')
+    const letter=document.createElement('b')
+    button.dataset.zone=letter.textContent=key
+    button.append(letter,name+(['W','E'].includes(key)?'ゾーン':''))
+    button.style.setProperty('--zone',color)
+    button.setAttribute('aria-label',name+'ゾーンを拡大')
+    button.onclick=()=>showZone(zone)
+    layer.append(button)
+    return {button,zone}
+  })
+  const gates=['B44-3','B0-9'].map((code,i)=>{
+    const s=all.find(t=>t.code===code),button=document.createElement('button')
+    button.className='gate';button.textContent=s.name
+    button.style.setProperty('--zone',i?'#c7333e':'#1566b4')
+    button.onclick=()=>pick(s)
+    layer.append(button)
+    return {button,s}
+  })
+  function overviewLabels(g,a,b,dx,dz,k){
+    const compact=a<570||b<540
+    const places=compact?
+      [[.25,.06],[.16,.49],[.65,.125],[.775,.26],[.77,.79],[.16,.62],[.21,.77],[.51,.94]]:
+      [[.30,.07],[.155,.52],[.51,.15],[.735,.255],[.84,.71],[.16,.66],[.255,.84],[.56,.94]]
+    const pos=(button,x,y)=>{
+      const w=button.offsetWidth/2
+      const left=clamp(x,w+7,a-w-7)
+      button.style.left=left+'px';button.style.top=y+'px'
+      return left
+    }
+    const top=compact?56:70
+    callouts.forEach(({button,zone:[,,color,x,z]},i)=>{
+      button.hidden=paths
+      if(paths)return
+      const [fx,fy]=places[i]
+      const v=top+fy*(b-top-(compact?45:55))
+      const u=pos(button,fx*a,v)
+      const X=dx+x*k,Y=dz+z*k
+      g.beginPath();g.moveTo(X,Y);g.lineTo(u,v)
+      g.lineWidth=3;g.strokeStyle='#ffffffcc';g.stroke()
+      g.lineWidth=1.15;g.strokeStyle=color;g.stroke()
+      g.beginPath();g.arc(X,Y,compact?3.2:4.5,0,tau)
+      g.fillStyle=color;g.fill();g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke()
+    })
+    for(const {button,s} of gates){
+      const [x,y]=project(s)
+      pos(button,x,y-button.offsetHeight/2-6)
+    }
+  }
   function diagram(canvas,zoom,x,z,isMini){
-    const ratio=Math.min(2,devicePixelRatio||1)
+    const ratio=isMini?Math.min(2,devicePixelRatio||1):2
     const a=canvas.clientWidth,b=canvas.clientHeight
     if(!a||!b)return
     const resized=canvas.width!==Math.round(a*ratio)||canvas.height!==Math.round(b*ratio)
-    // 地図の下絵は固定。移動・方位・縮尺・画素比のどれかが変わった時だけ縮小合成する。
     if(isMini&&!resized&&mini.width===a&&mini.height===b&&mini.ratio===ratio&&mini.zoom===zoom&&
       mini.x===x&&mini.z===z&&mini.yaw===nav.focus.yaw)return
-    if(isMini){
-      mini.width=a;mini.height=b;mini.ratio=ratio;mini.zoom=zoom
-      mini.x=x;mini.z=z;mini.yaw=nav.focus.yaw
-    }
+    if(isMini)Object.assign(mini,{width:a,height:b,ratio,zoom,x,z,yaw:nav.focus.yaw})
     if(resized){
       canvas.width=Math.round(a*ratio);canvas.height=Math.round(b*ratio)
     }
     const g=canvas.getContext('2d')
     g.setTransform(ratio,0,0,ratio,0,0)
-    g.fillStyle='#93c6d3';g.fillRect(0,0,a,b)
     const dx=a/2-x*zoom,dz=b/2-z*zoom
-    g.drawImage(image,dx-1024*zoom/tw,dz-1024*zoom/tw,2048*zoom/tw,2048*zoom/tw)
+    baseMap(g,!isMini&&paths&&walkImage?.naturalWidth?walkImage:image,dx,dz,zoom,a,b,isMini,paths)
     const p=nav.focus.base
     const px=p.x*zoom+dx,pz=p.z*zoom+dz
     if(isMini){
-      g.globalCompositeOperation='multiply'
-      g.fillStyle='#527885';g.fillRect(0,0,a,b)
-      g.globalCompositeOperation='source-over'
-      g.strokeStyle='#fff';g.lineWidth=1.7
+      g.fillStyle='#14354455';g.fillRect(0,0,a,b)
+      g.strokeStyle='#fff';g.lineWidth=1.5
       g.beginPath();g.arc(dx,dz,322*zoom,0,tau);g.stroke()
     }else{
-      g.fillStyle='#3b6069';g.font='600 12px sans-serif'
-      g.textAlign='center';g.fillText('北',30,25)
-      g.beginPath();g.moveTo(30,31);g.lineTo(36,49);g.lineTo(30,45);g.lineTo(24,49);g.fill()
-      const span=zoom<.8?100:zoom<2?50:20
-      const left=a-90-span*zoom
-      g.fillStyle='#103e4e';g.font='600 11px sans-serif'
-      g.fillText(span+' m',left+span*zoom*.5,b-35)
-      g.fillRect(left,b-30,span*zoom,2)
-      g.fillRect(left,b-34,1.5,6);g.fillRect(left+span*zoom-1.5,b-34,1.5,6)
-      for(let s of group){
-        let [u,,v]=s.mark
-        u=u*zoom+dx;v=v*zoom+dz
-        if(u<0||u>a||v<0||v>b)continue
-        let hover=s===highlight
-        g.beginPath();g.fillStyle=hover?'#e14c3c':'#183e4b';g.strokeStyle='#fff';g.lineWidth=1.45
-        g.arc(u,v,hover?12:mode==='tour'?10:4,0,tau);g.fill();g.stroke()
-        if(mode==='tour'&&s.index>=0){
-          g.font='600 11px Arial';g.fillStyle='white';g.fillText(s.index+1,u,v+3.5)
-        }
+      visible=[]
+      layer.hidden=!overview()||!!highlight&&!paths
+      if(!layer.hidden)overviewLabels(g,a,b,dx,dz,zoom)
+      if(!layer.hidden&&paths){
+        const landmarks=['L05','L06','W11','E10','F1','A1','B0-7']
+        const list=landmarks.map(c=>all.find(s=>s.code===c))
+        visible=stations(g,list,project,a,b,zoom,[px-12,pz-12,px+12,pz+12],highlight,false)
       }
+      if(!overview()){
+        const selection=field.value||mode!=='tour'?group:[...spots,...all.filter(s=>/^[EWCLSPX]\d|^B(0-9|44-3|0-7)$/.test(s.code)&&!spots.some(t=>t.name===s.name))]
+        visible=stations(g,selection,project,a,b,zoom,[px-11,pz-11,px+11,pz+11],highlight,mode==='tour'&&!field.value)
+      }
+      mapScale(g,a,b,zoom)
     }
-    const r=isMini?Math.min(a*.36,49):44
-    angle=nav.focus.yaw-Math.PI*.5
+    const r=isMini?Math.min(a*.36,49):33,angle=nav.focus.yaw-Math.PI*.5
     const grad=g.createRadialGradient(px,pz,2,px,pz,r)
     grad.addColorStop(0,'#ff4b40dd');grad.addColorStop(1,'#ff4b4000')
     g.beginPath();g.moveTo(px,pz);g.arc(px,pz,r,angle-.61,angle+.61);g.fillStyle=grad;g.fill()
-    g.beginPath();g.arc(px,pz,isMini?4.6:6,0,tau);g.fillStyle='#ff4e40';g.strokeStyle='#fff';g.lineWidth=2;g.fill();g.stroke()
+    g.beginPath();g.arc(px,pz,isMini?4.6:6.5,0,tau);g.fillStyle='#f13e32';g.strokeStyle='#fff';g.lineWidth=2;g.fill();g.stroke()
     if(!isMini&&highlight){
-      const [x,,z]=highlight.mark
-      g.font='600 12px sans-serif';g.textAlign='center'
+      const [x,z]=project(highlight)
+      if(x<0||z<0||x>a||z>b)return
+      g.beginPath();g.arc(x,z,7,0,tau);g.fillStyle='#163746';g.fill();g.stroke()
+      g.font='600 13px sans-serif';g.textAlign='center'
       const name=groupName(highlight)
       const width=Math.min(a-20,g.measureText(name).width+24)
-      const tx=clamp(x*zoom+dx,width/2+6,a-width/2-6),tz=clamp(z*zoom+dz-31,18,b-20)
-      g.beginPath();g.roundRect(tx-width/2,tz-14,width,28,14);g.fillStyle='#113743';g.fill()
+      const tx=clamp(x,width/2+6,a-width/2-6),tz=z<94?z+31:z-31
+      g.beginPath();g.roundRect(tx-width/2,tz-15,width,30,15);g.fillStyle='#113743';g.fill()
       g.fillStyle='#fff';g.fillText(name,tx,tz+4,width-16)
+      visible.unshift({s:highlight,x,y:z,box:[tx-width/2,tz-15,tx+width/2,tz+15]})
     }
   }
   function render(){
-    if(!open)return
-    fs=Math.min(map.clientWidth,map.clientHeight)/817*scale
+    if(!open||!map.clientWidth)return
+    fs=fit()*scale
+    map.parentElement.classList.toggle('overview',overview()&&!paths)
+    $('#mapTip').textContent=overview()?'ゾーンを選んで拡大':'施設名や通路を選んで移動'
+    $('#mFit').disabled=overview()&&!field.value&&mode==='tour'
+    $('#mOut').disabled=scale===1
+    $('#mIn').disabled=scale===20
     diagram(map,fs,cx,cz,false)
   }
   function center(s){
     highlight=s
-    if(s){
+    if(s&&!overview()){
       const [x,,z]=s.mark
-      if(Math.abs(x-cx)*fs>map.clientWidth*.39||Math.abs(z-cz)*fs>map.clientHeight*.36){cx=x;cz=z}
-      focus.textContent=groupName(s)
-    }else focus.textContent='地点を選んで移動'
+      if(Math.abs(x-cx)*fs>map.clientWidth*.39||Math.abs(z-cz)*fs>map.clientHeight*.32){cx=x;cz=z}
+    }
+    focus.hidden=true
     render()
   }
   function pick(s){
@@ -215,7 +197,8 @@ export function atlas(w,nav,go,ui){
   }
   function updateList(){
     const q=normalize(field.value.trim())
-    if(q){
+    if(selected)group=all.filter(s=>zoneOf(s)===selected)
+    else if(q){
       const score=s=>normalize(s.name)===q?0:normalize(s.name).startsWith(q)?1:normalize(s.name).includes(q)?2:3
       const hits=new Set()
       group=library.filter(s=>names(s).includes(q)&&!hits.has(s.name)&&hits.add(s.name)).sort((a,b)=>score(a)-score(b))
@@ -228,6 +211,8 @@ export function atlas(w,nav,go,ui){
       const row=document.createElement('button'),order=document.createElement('b'),title=document.createElement('span')
       order.textContent=s.code&&/^[CSPXWEL]\d/.test(s.code)?s.code:s.index>=0?digit(s.index+1):''
       if(!order.textContent)order.append(icon('pin'))
+      const zone=zoneOf(s)
+      if(zone&&s.code){order.className='zoneCode';order.style.setProperty('--zone',zone[2])}
       const subtitle=document.createElement('small')
       title.textContent=s.name
       subtitle.textContent=s.zone+' ・ '+({walk:'地上',air:'上空',roof:'屋上',food:'拡大',seat:'観客席'}[s.mode])
@@ -241,67 +226,172 @@ export function atlas(w,nav,go,ui){
       list.append(row)
     }
     list.scrollTop=0
+    list.onpointerleave=()=>{if(!field.value||selected)center(null)}
     for(let b of document.querySelectorAll('[data-list]'))b.setAttribute('aria-pressed',String(b.dataset.list===mode))
-    if(q&&group.length)center(group[0])
+    if(q&&group.length&&!selected){
+      const first=group[0]
+      cx=first.mark[0];cz=first.mark[2]
+      scale=Math.max(scale,2.5)
+      center(first)
+    }
     else center(null)
   }
   function nearest(e){
     const box=map.getBoundingClientRect()
-    const dx=e.clientX-box.left-box.width*.5,dz=e.clientY-box.top-box.height*.5
-    const x=dx/fs+cx,z=dz/fs+cz
-    let d=16/fs,t=null
-    for(let s of group){
-      const r=Math.hypot(x-s.mark[0],z-s.mark[2])
+    const u=e.clientX-box.left,v=e.clientY-box.top
+    const x=(u-box.width/2)/fs+cx,z=(v-box.height/2)/fs+cz
+    let d=e.pointerType==='touch'?15:10,t=null
+    for(const {s,x:a,y:b,box} of visible){
+      if(box&&u>=box[0]&&v>=box[1]&&u<=box[2]&&v<=box[3])return [x,z,s]
+      const r=Math.hypot(u-a,v-b)
       if(r<d){t=s;d=r}
     }
     return [x,z,t]
   }
-  map.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,cx,cz,dist:0};map.setPointerCapture(e.pointerId)}
+  function reset(){
+    cx=-90;cz=-180;scale=1;highlight=null;focus.hidden=true
+  }
+  function showZone(zone){
+    selected=zone;mode='all'
+    field.value=zone[1]+'ゾーン'
+    const [left,top,right,bottom]=zone[5]
+    cx=(left+right)/2;cz=(top+bottom)/2
+    scale=clamp(Math.min((map.clientWidth-40)/(right-left),(map.clientHeight-116)/(bottom-top))/fit(),1.1,20)
+    updateList()
+  }
+  function locate(){
+    cx=nav.focus.base.x;cz=nav.focus.base.z
+    scale=clamp(Math.min(map.clientWidth,map.clientHeight)/320/fit(),1.2,20)
+    center(null)
+  }
+  function moveTo(e){
+    const [x,z,s]=nearest(e)
+    if(s){pick(s);return}
+    if(overview()&&!paths){
+      // 全域の空白を選ぶと周囲を拡大。重なり合った地点を直接選ばない。
+      setZoom(2.8,x,z)
+      return
+    }
+    const onPath=paths&&trailPoint(x,z,Math.min(7,5/fs))
+    if(onPath){
+      const position=nav.near(...onPath,.8)
+      if(position){
+        const [a,b]=position,angle=nav.focus.yaw
+        pick({name:'会場散策',zone:'地上の散策路',index:-1,mode:'walk',mark:[a,0,b],p:[a,1.67,b],
+          t:[a+20*Math.sin(angle),2.1,b-20*Math.cos(angle)],fov:62})
+        return
+      }
+    }
+    const roof=Math.abs(Math.hypot(x,z)-322.55)<15.65&&w.terrainMap.height(x,z)>11
+    const p=nav.near(x,z,Math.min(5,4/fs))
+    if(!roof&&!p){
+      if(!paths&&!nav.near(x,z,42)){
+        pick({name:'夢洲の眺め',index:-1,zone:'夢洲上空',mark:[x,1,z],p:[x+48,102,z+85],t:[x,0,z],fov:55,mode:'air'})
+        return
+      }
+      focus.textContent='白い道や広場を選んでください'
+      focus.hidden=false
+      return
+    }
+    dialog.close()
+    const [u,v]=roof?[x,z]:p
+    nav.land(u,v,{index:-1,name:'会場散策',zone:'夢洲',mark:[u,0,v]})
+  }
+  const pointers=new Map()
+  let drag=null
+  function gesture(){
+    const [p,q]=pointers.values(),box=map.getBoundingClientRect()
+    return {x:(p.x+q.x-box.width)/2-box.left,z:(p.y+q.y-box.height)/2-box.top,d:Math.max(1,Math.hypot(p.x-q.x,p.y-q.y))}
+  }
+  map.onpointerleave=()=>{if(!pointers.size&&highlight)center(null)}
+  map.onpointerdown=e=>{
+    if(e.button!==0)return
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    map.setPointerCapture(e.pointerId)
+    if(pointers.size===1)drag={x:e.clientX,y:e.clientY,cx,cz,tap:true}
+    if(pointers.size===2)drag={cx,cz,scale,fs,pinch:gesture(),tap:false}
+  }
   map.onpointermove=e=>{
-    if(!drag){
+    if(!pointers.has(e.pointerId)){
+      if(e.pointerType!=='mouse')return
       const s=nearest(e)[2]
-      if(s!==highlight){highlight=s;render()}
-      map.style.cursor=s?'pointer':'crosshair'
+      if(s!==highlight&&(!overview()||!field.value)){highlight=s;render()}
+      map.style.cursor=s?'pointer':overview()&&!paths?'zoom-in':'crosshair'
+      return
+    }
+    pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
+    if(!drag)return
+    if(drag.pinch){
+      if(pointers.size!==2)return
+      const now=gesture(),start=drag.pinch
+      const n=clamp(drag.scale*now.d/start.d,1,20)
+      setZoom(n,drag.cx+start.x/drag.fs-now.x/(fit()*n),drag.cz+start.z/drag.fs-now.z/(fit()*n))
       return
     }
     const x=drag.x-e.clientX,z=drag.y-e.clientY
-    drag.dist=Math.max(drag.dist,Math.hypot(x,z))
-    cx=clamp(drag.cx+x/fs,-953,791);cz=clamp(drag.cz+z/fs,-816,612)
-    highlight=null;render()
+    if(drag.tap&&Math.hypot(x,z)<6)return
+    drag.tap=false
+    setZoom(scale,drag.cx+x/fs,drag.cz+z/fs)
   }
   map.onpointerup=e=>{
-    if(drag&&drag.dist<6){
-      const [x,z,s]=nearest(e)
-      if(s)pick(s)
-      else{
-        dialog.close()
-        if(!nav.near(x,z,42)&&Math.abs(Math.hypot(x,z)-322)>16)go({name:'夢洲の眺め',index:-1,zone:'夢洲上空',mark:[x,1,z],p:[x+48,102,z+85],t:[x,0,z],fov:55,mode:'air'})
-        else nav.land(x,z,{index:-1,name:'会場散策',zone:'夢洲',mark:[x,0,z]})
-      }
-    }
-    drag=null
+    if(!pointers.has(e.pointerId))return
+    if(drag?.tap)moveTo(e)
+    pointers.delete(e.pointerId);drag=null
   }
-  map.onlostpointercapture=()=>{drag=null}
-  function setZoom(n){scale=clamp(n,.45,8);render()}
-  map.onwheel=e=>{e.preventDefault();setZoom(scale*Math.exp(-e.deltaY*.0018))}
-  $('#mIn').onclick=()=>setZoom(scale*1.45)
-  $('#mOut').onclick=()=>setZoom(scale/1.45)
-  $('#mFit').onclick=()=>{cx=-80;cz=-166;highlight=null;setZoom(.55)}
-  for(let b of document.querySelectorAll('[data-list]'))b.onclick=()=>{mode=b.dataset.list;field.value='';updateList()}
-  field.oninput=updateList
-  field.onkeydown=e=>{if(!e.isComposing&&e.key==='Enter'&&group.length)pick(group[0])}
+  map.onpointercancel=map.onlostpointercapture=e=>{if(pointers.delete(e.pointerId))drag=null}
+  function setZoom(n,x=cx,z=cz){
+    scale=clamp(n,1,20)
+    if(scale===1)reset()
+    else{cx=clamp(x,-953,791);cz=clamp(z,-816,412)}
+    center(null)
+  }
+  map.onwheel=e=>{
+    e.preventDefault()
+    const [x,z]=nearest(e),n=clamp(scale*Math.exp(-e.deltaY*.0018),1,20)
+    setZoom(n,x+(cx-x)*scale/n,z+(cz-z)*scale/n)
+  }
+  $('#mIn').onclick=()=>setZoom(scale*1.55)
+  $('#mOut').onclick=()=>setZoom(scale/1.55)
+  $('#mFit').onclick=()=>{reset();selected=null;field.value='';mode='tour';updateList()}
+  miniZoom.onclick=locate
+  function setPaths(on){
+    paths=on
+    if(paths)walkImage??=paper(render,true)
+    $('#mTrails').setAttribute('aria-pressed',String(on))
+    $('#mVenue').setAttribute('aria-pressed',String(!on))
+    $('#mapKey').hidden=!on
+    $('#mapTip').hidden=on
+    center(null)
+  }
+  $('#mTrails').onclick=()=>setPaths(true)
+  $('#mVenue').onclick=()=>setPaths(false)
+  for(const b of document.querySelectorAll('[data-list]'))b.onclick=()=>{
+    selected=null;mode=b.dataset.list;field.value='';updateList()
+  }
+  field.oninput=()=>{
+    selected=null
+    const zone=zones.find(t=>field.value===t[1]+'ゾーン')
+    if(zone)showZone(zone)
+    else{if(!field.value)reset();updateList()}
+  }
+  field.onkeydown=e=>{
+    if(!e.isComposing&&e.key==='Enter'&&group.length){
+      e.preventDefault();e.stopPropagation()
+      pick(group[0])
+    }
+  }
   function show(near=false){
     nav.stop();open=true
-    mode='tour';field.value='';scale=near?1.54:1
-    cx=near?nav.focus.base.x:0;cz=near?nav.focus.base.z:-9
+    mode='tour';field.value='';selected=null
     dialog.showModal()
+    reset();setPaths(near)
+    if(near)locate()
     updateList()
-    render()
   }
   $('#map').onclick=$('#showMap').onclick=()=>show()
   $('#others').onclick=()=>show()
   $('#radar').onclick=()=>show(true)
-  dialog.addEventListener('close',()=>{open=false})
+  dialog.addEventListener('close',()=>{open=false;pointers.clear();drag=null})
   new ResizeObserver(render).observe(map)
   $('#labels').onclick=e=>{
     labels=!labels;e.currentTarget.querySelector('span').textContent=labels?'オン':'オフ';e.currentTarget.setAttribute('aria-pressed',String(labels));ui.message(labels?'地名を表示します':'地名を隠しました')

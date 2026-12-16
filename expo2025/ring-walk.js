@@ -204,15 +204,18 @@ function boards(scene,light,steps,high){
       vec3 n=normalize(toolNormal),v=normalize(cameraPosition-P);
       vec2 axis=P.xz/r;
       vec2 across=vec2(-axis.y,axis.x);
-      vec2 u=vec2(r*.195,atan(P.z,P.x)*165.52114);
-      vec2 dx=vec2(dot(axis,dFdx(P.xz))*.195,dot(across,dFdx(P.xz))*165.52114/r);
-      vec2 dy=vec2(dot(axis,dFdy(P.xz))*.195,dot(across,dFdy(P.xz))*165.52114/r);
+      // 外側の高い歩廊は長手張り。角度の切れ目で画像が飛ばないよう全周で410回。
+      vec2 u=vec2(atan(P.z,P.x)*65.2535267,(r-333.)*.627);
+      vec2 dx=vec2(dot(across,dFdx(P.xz))*65.2535267/r,dot(axis,dFdx(P.xz))*.627);
+      vec2 dy=vec2(dot(across,dFdy(P.xz))*65.2535267/r,dot(axis,dFdy(P.xz))*.627);
       vec3 stock=textureGrad(wood,u,dx,dy).rgb;
       float beam=abs(fract(u.y*13.)-.5);
-      float seam=.8+.2*smoothstep(.0,.05+13.*(abs(dx.y)+abs(dy.y)),beam);
+      float seam=.919+.081*smoothstep(.0,.05+13.*(abs(dx.y)+abs(dy.y)),beam);
       float dusk=max(night,after);
       float direct=lightAt(P,n)*sat(dot(n,sun));
-      vec3 base=stock*vec3(1.01,1.09,1.14)*seam;
+      float luma=dot(stock,vec3(.32,.51,.17));
+      vec3 board=.281+mix(vec3(luma),stock,.245)*.917;
+      vec3 base=board*vec3(1.069,1.041,1.126)*seam;
       vec3 fill=mix(vec3(.765,.795,.835),vec3(.31,.293,.287)+spill*.16,dusk);
       vec3 result=base*(fill+direct*vec3(.42,.38,.33)*(1.-dusk));
       if(rain>.001){
