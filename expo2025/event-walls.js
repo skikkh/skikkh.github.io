@@ -4,7 +4,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   const name='一般施設'+id
   if(meshes.some(m=>m.name===name))return
   const info={},smooth=[],pos=[],cols=[],color=new T.Color()
-  if(id==='210')info.count=()=>pos.length/3
+  if(id==='210'||id==='192'||id==='030')info.count=()=>pos.length/3
   function local(p,i){
     const x=p.getX(i)-X,z=p.getZ(i)-Z
     return [dx*x+dz*z,p.getY(i),dx*z-dz*x]
@@ -37,7 +37,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
     for(let i=from;i<to;i++)normal.setXYZ(i,...ns.get(id(i)).normalize())
   }
   let material
-  const street={'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
+  const street={'212':46,'192':35,'030':27,'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
   if(id==='210')material=finishGuest(g,light,info)
   else if(street[id]){
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
@@ -59,6 +59,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
       material.fragmentShader=material.fragmentShader.replace('if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);','')
     }
   }else material=light.material(9,null,[1,1,1],true)
+  if(id==='030')saunaFold(g,material,info)
   const mesh=new T.Mesh(g,material)
   mesh.name=name
   mesh.rotation.y=Math.atan2(-dz,dx)
@@ -1346,7 +1347,249 @@ function finishGuest(g,light,info){
     gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);`)
   return mat
 }
+// 立面全体の番号と位置を照合してから該当する面に限り変更。旧面の頂点と照明区分は変更しない。
+function facilitySection(ctx,key,pick,count){
+  const {meshes,local,info}=ctx
+  const g=meshes.find(m=>m.userData.label==='3-'+key+'-0')?.geometry
+  if(!g?.index)return
+  const p=g.attributes.position,ix=g.index.array,rows=[]
+  for(let j=0;j<ix.length;j+=3){
+    const tri=[0,1,2].map(i=>local(p,ix[j+i]))
+    if(pick(tri))rows.push([j,tri])
+  }
+  if(rows.length!==count)return
+  info.venue=g.attributes.venue.getX(ix[rows[0][0]])
+  return {rows,remove(){
+    for(const [j] of rows)ix[j+1]=ix[j+2]=ix[j]
+    g.index.needsUpdate=true
+  }}
+}
+// 東ゲートのJAPANマルシェ。East-057〜059。既存の8か所の庇を残す。
+function japanMarket(ctx){
+  const {front,quad,face,block}=ctx
+  const section=facilitySection(ctx,46,t=>t.every(([u,y,v])=>Math.abs(u)<37.5&&y<3.54&&v>-3.51&&v<4.1)
+    &&(t.every(q=>Math.abs(q[2]-2.301)<.018)||t.some(q=>q[2]>4.06)&&t.every(q=>q[1]<1.45)),308)
+  if(!section)return
+  // 原モデルの両開き扉・窓の長辺を収集。前面が手すりの上端で切れていたため床まで延長する。
+  const bays=[]
+  for(const [,t]of section.rows){
+    const xx=t.map(q=>q[0]),yy=t.map(q=>q[1])
+    const l=Math.min(...xx),r=Math.max(...xx),h=Math.max(...yy)
+    if(l+.1>r||r-l<1.52||r-l>2.13||Math.min(...yy)>1.69||h<2.55||h>3.36)continue
+    if(!bays.some(b=>Math.abs(b[0]-l)<.026))bays.push([l,r,h])
+  }
+  if(bays.length!==31||bays.filter(q=>q[2]<2.72).length!==8)return
+  section.remove()
+  const frame=0x25252c,edge=0x35353b,pane=0x41475c,steel=0x969492
+  const a=-37.449,b=37.034,z=2.301,deck=.509
+  front(a,b,-.026,3.492,z,frame)
+  for(const [x,v]of [[a,-3.471],[b,1.801]])face([x,1.436,z],[x,-.026,v],[x,-.026,z],frame)
+  const box=(l,r,y,h,d,D,c)=>block(l,r,y,h,z+d,z+D,c)
+  // 黒い扉枠と小庇下の金物。座標の異なる2枚のガラスを1面で覆わない。
+  for(const [l,r,h]of bays){
+    const x=(l+r)/2,door=h<2.72
+    front(l,r,deck,h,z+.014,pane)
+    for(const u of [l,r])box(u-.035,u+.035,deck,h,.009,.09,edge)
+    for(const y of [deck+.052,h-.042])box(l+.035,r-.035,y-.041,y+.041,.013,.09,edge)
+    if(door){
+      box(x-.036,x+.036,deck,h,.015,.109,frame)
+      box(x-.174,x+.174,2.678,2.739,.094,.333,0xd3cecb)
+      for(const u of [x-.102,x+.102]){
+        for(const y of [1.41,1.717])box(u-.016,u+.016,y-.012,y+.012,.013,.198,steel)
+        box(u-.015,u+.015,1.38,1.74,.192,.222,0xd2cfbf)
+      }
+    }else{
+      // 明るい掲示の外枠だけを点群の明るい列に合わせる。未判読の広告は補筆しない。
+      const tone=x< -25?0xb7bfaf:x< -16?0xb89583:x< -7?0xc3c8ca:x<2?0xd8d5cf:x<11.5?0xbc936e:null
+      // East-058で見える北端の3面と戸の先の2面。点群撮影時とは掲示状況が違う。
+      if(x>23){
+        const lower=x<25?0xbcd6b2:x<28?0xd8d8d5:x<30?0xdbd6d0:x<35?0xb8a47a:null
+        if(lower!==null)front(l+.048,r-.048,deck+.103,x<30?1.885:1.533,z+.019,lower)
+        if(x>35)front(l+.051,r-.05,2.09,2.78,z+.019,0xc4a780)
+        if(x<30){
+          box(l+.048,r-.048,h-.19,h-.148,.016,.048,0xd5d1ba)
+          if(x>28)box(l+.048,r-.048,h-.398,h-.356,.016,.046,0xd4cfbf)
+        }
+      }
+      if(tone!==null)front(l+.048,r-.048,deck+.103,x< -16?1.754:1.987,z+.019,tone)
+    }
+  }
+  // 点群の前庭と通路の高低差約0.5m。
+  block(a,b,.378,deck,z,4.073,0x997765)
+  front(a,b,.212,.381,4.074,frame)
+  for(let j=0;j<=32;j++){
+    const x=a+.074+(b-a-.148)*j/32
+    block(x-.067,x+.067,-.024,.215,3.724,4.055,frame)
+  }
+  for(const [u,v]of [[a,-21.38],[-20.07,-14.61],[-12.96,27.38],[28.98,b]]){
+    const count=Math.round((v-u)/1.55),pitch=(v-u)/count
+    for(let i=0;i<=count;i++){
+      const x=u+i*pitch
+      block(x-.022,x+.022,deck,1.418,3.978,4.024,frame)
+      block(x-.063,x+.063,deck,deck+.038,3.946,4.053,edge)
+    }
+    for(const y of [.99,1.414])block(u-.021,v+.021,y-.017,y+.022,3.977,4.026,frame)
+  }
+  // 151-4に写る斜路の側壁。点群で通路に抜ける位置を空ける。共通の地面には接続しない。
+  for(const [l,r,up]of [[-13.04,-1.2,true],[14.5,27.56,false]]){
+    const y=up?.52:.036,Y=up?.036:.52
+    quad([l,-.02,4.377],[r,-.02,4.377],[r,Y,4.377],[l,y,4.377],0xc3c1ba)
+    quad([l,y,4.377],[r,Y,4.377],[r,Y,4.073],[l,y,4.073],0xd3d2ca)
+    for(const [x,H] of [[l,y],[r,Y]])quad([x,-.02,4.073],[x,-.02,4.377],[x,H,4.377],[x,H,4.073],0xc3c1ba)
+  }
+  return true
+}
+// まねき食品。点群の二つの円と中間メッシュのガラス開口4三角形を使う。
+// measured-baysの側壁、中央の表示器と庇、階下のメニューには手を加えない。
+function manekiLanterns(ctx){
+  const {front,block,face,quad,info,smooth}=ctx
+  const section=facilitySection(ctx,35,t=>t.every(([x,y,z])=>Math.abs(z-5.518)<.012&&Math.abs(x)<5.4&&y>4.22&&y<6.96),4)
+  if(!section)return
+  section.remove()
+  const ink=[[[[251,112,244,109,239,113,233,115,230,118,229,122,222,132,216,134,215,136,218,136,220,133,230,131,241,125,248,123,252,120]],[[139,114,139,118,142,122,157,130,170,139,172,139,190,149,198,148,208,142,208,140,202,141,187,140,178,134,179,124,173,125,168,128,161,128,159,126,158,119,150,120,147,117,148,113,154,108,159,100,164,96,168,90,165,90,159,94]],[[211,87,209,94,217,102,229,104,234,102,233,98,222,89,216,86]],[[184,79,185,81,188,82,201,82,203,81,203,79,196,74,187,75]]],[[[192,229,191,196,186,200,187,201,187,210,185,216,181,219,174,219,170,217,163,209,160,200,159,201,158,200,158,197,158,200,160,202,160,208,158,210,152,210,154,210,164,217,174,221,189,230]],[[137,187,137,200,145,206,148,206,149,208,151,208,144,202,137,190]],[[240,186,236,189,235,191,236,192,238,191]],[[258,183,255,186,255,189,251,198,242,206,245,206,251,202,257,200]],[[145,183,147,187,156,195,156,193,154,192,152,188,147,183]],[[182,181,190,188,191,191,191,179,188,181]],[[151,162,162,171,163,170]],[[137,161,136,163,137,180,137,177,139,175,144,175,151,181,160,193,166,198,168,198,169,194,153,182,144,173,137,163]],[[240,154,238,154,232,163,227,173,226,179,237,168,240,167]],[[213,147,200,153,197,157,196,162,197,164,197,182,198,183,198,190,197,191,198,192,198,229,202,229,241,208,232,210,227,207,225,213,218,219,214,219,211,216,211,214,206,217,202,217,198,213,198,202,200,200,200,196,205,185,201,184,198,181,198,175,204,166,208,166,210,164,211,160,209,158,209,153]],[[137,140,136,141,136,154,137,155,141,152,144,153,147,158,150,160,139,146]],[[240,133,218,143,224,145,227,150]],[[253,126,252,128,249,128,246,131,251,132,255,136,257,142,256,149,257,169,257,127]],[[137,126,136,131,137,136,140,133,144,133,160,150,166,145,170,145,172,147,174,147,181,154,182,158,179,162,181,164,184,164,190,171,191,170,190,156,187,153,156,136,150,134]]],[[[950,199,947,200,945,204,946,209,948,211,950,211]],[[958,174,959,176,965,175,967,178,967,185,966,186,958,183,958,195,967,207,967,174,965,175]],[[859,168,865,174,866,179,868,180,871,178,871,176,868,172]],[[895,164,889,164,889,172,886,176,877,183,871,183,864,185,853,185,853,189,855,189,857,187,866,187,867,186,869,187,869,190,865,194,861,202,861,208,864,212,870,215,878,213,897,212,899,210,898,208,893,208,892,210,885,212,873,212,869,210,865,205,865,201,868,194,877,185,883,185,889,183,901,183,904,185,904,181,890,183,885,181,886,178,893,171,893,167]],[[917,156,916,158,916,221,932,221,933,222,956,223,960,225,967,225,967,213,965,216,963,216,958,207,958,213,953,218,943,217,938,212,937,209,931,216,928,216,923,212,921,206,921,173,919,171,919,168,921,166,930,166,931,167,931,188,930,189,931,190,930,192,931,205,933,202,937,203,937,199,942,193,950,192,950,182,941,181,937,183,935,181,935,173,937,171,939,171,943,174,950,174,950,171,948,168,956,162,963,162,966,165,967,169,967,161,941,156]],[[928,126,927,130,925,132,925,135,927,138,939,145,945,145,939,145,938,143,932,141,928,135,929,129,935,124,944,124,931,124]],[[925,103,925,106,926,105,942,105,945,108,946,112,944,115,939,115,946,115,948,117,949,124,947,126,952,130,952,124,950,122,950,119,953,116,948,113,948,108,949,107,956,108,957,107,948,106,946,104,944,97,942,97,944,102,942,105,926,105]],[[912,88,882,88,874,90,862,90,857,92,848,92,844,94,845,159,882,153,912,152],[864,95,868,94,875,94,876,95,877,94,889,98,893,102,893,104,889,107,891,109,891,114,883,121,887,122,891,126,892,137,894,141,899,140,899,138,903,134,905,134,908,137,908,142,904,146,894,149,891,148,889,149,885,147,882,143,881,130,875,130,872,132,864,144,865,148,862,151,852,151,850,149,860,134,867,126,868,123,875,116,875,115,872,115,867,117,862,117,860,119,856,120,854,118,854,111,856,109,863,110,883,107,876,103,863,101,861,98]]]]
+  for(const [j,l,r,foot,top,x0,z0]of [[0,-5.35,-2.081,4.261,6.934,-3.76,4.46],[1,2.097,5.376,4.25,6.928,3.77,4.48]]){
+    const back=3.04,lip=5.519,timber=0xbe9a73
+    for(const x of [l,r])quad([x,foot,back],[x,foot,lip],[x,top,lip],[x,top,back],0x697980)
+    for(const y of [top,foot])quad([l,y,back],[r,y,back],[r,y,lip],[l,y,lip],0x738181)
+    // 奥と小口は別の面。開口正面は空けて提灯を内側へ置く。
+    front(l,r,foot,top,back,0x53616a)
+    for(const a of [l,r])block(a-.038,a+.038,foot-.023,top+.024,lip-.01,lip+.044,timber)
+    for(const y of [foot,top])block(l+.038,r-.038,y-.027,y+.03,lip-.01,lip+.045,timber)
+    const steps=[[foot,.59],[4.36,.714],[4.48,.845],[4.63,.902],[6.05,.902],[6.23,.856],[6.37,.761],[6.52,.608],[6.593,.418],[6.624,.285],[6.63,0]]
+    const N=36
+    const curve=(k,[y,r])=>{
+      const theta=2*Math.PI*(k%N)/N
+      return [x0+Math.sin(theta)*r,y,z0+Math.cos(theta)*r]
+    }
+    const base=info.count()
+    for(let k=0;k<N;k++)for(let i=0;i<steps.length-1;i++){
+      const p=steps[i],q=steps[i+1],tone=i<2?0xb6bab3:0xc7d7d6
+      if(q[1])quad(curve(k,p),curve(k+1,p),curve(k+1,q),curve(k,q),tone)
+      else face(curve(k,p),curve(k+1,p),curve(k,q),tone)
+    }
+    smooth.push([base,info.count()])
+    // 文字の輪郭を胴の曲面で分ける。長い三角形が本体の裏に潜らないようにする。
+    function map([x,y]){
+      let R=.902
+      for(let k=1;k<steps.length;k++)if(y<=steps[k][0]){
+        const [a,r]=steps[k-1],[b,t]=steps[k]
+        R=r+(t-r)*(y-a)/(b-a)
+        break
+      }
+      return [x0+x,y,z0+Math.sqrt(Math.max(0,R*R-x*x))+.009]
+    }
+    function clip(vertices,limit,side){
+      const out=[]
+      for(let i=0;i<vertices.length;i++){
+        const a=vertices[i],b=vertices[(i+1)%vertices.length]
+        const first=(a[0]-limit)*side>=0,last=(b[0]-limit)*side>=0
+        if(first)out.push(a)
+        if(first!==last)out.push([limit,a[1]+(b[1]-a[1])*(limit-a[0])/(b[0]-a[0])])
+      }
+      return out
+    }
+    for(const layer of j?[2]:[0,1])for(const shape of ink[layer]){
+      const loops=shape.map(arr=>{
+        const points=[]
+        for(let k=0;k<arr.length;k+=2)points.push(new T.Vector2((arr[k]-(j?906:197))/97,7.102-arr[k+1]/97))
+        return points
+      })
+      const ids=T.ShapeUtils.triangulateShape(loops[0],loops.slice(1)),points=loops.flat()
+      for(const item of ids){
+        const tri=item.map(i=>points[i].toArray()),xs=tri.map(p=>p[0])
+        for(let k=Math.floor(Math.min(...xs)*14);k<=Math.floor(Math.max(...xs)*14);k++){
+          const a=clip(clip(tri,k/14,1),(k+1)/14,-1)
+          for(let i=1;i<a.length-1;i++){
+            const [u,v,w]=[a[0],a[i],a[i+1]]
+            if(Math.abs((v[0]-u[0])*(w[1]-u[1])-(v[1]-u[1])*(w[0]-u[0]))>3e-7)
+              face(map(u),map(v),map(w),layer===0?0xa43d46:0x26323b)
+          }
+        }
+      }
+    }
+  }
+  return true
+}
+// 太陽のつぼみの長棟だけ。別の建物番号の二つの膜、敷地の柵、共通の誘導面はそのまま。
+function saunaBlock(ctx){
+  const {front,face,block,quad,info}=ctx
+  const part=facilitySection(ctx,27,t=>t.every(([x,y])=>Math.abs(x)<24.26&&y<5.7)
+    &&t.every(q=>Math.abs(q[2]+6.029)<.016),22)
+  if(!part)return
+  part.remove()
+  const charcoal=0x25262d,ink=0x191b23,edge=0x2b2c32,leaf=0x23252c,satin=0x797b7c
+  const lo=-24.202,hi=24.202
+  function stretch(l,r,h,H,z,Z,color){block(l,r,h,H,z,Z,color)}
+  function portico(z,sign,gaps,cap){
+    const Z=t=>z+t*sign
+    const box=(l,r,h,H,t,T,c)=>stretch(l,r,h,H,Z(t),Z(T),c)
+    let left=lo
+    for(const [l,r,height]of gaps){
+      front(left,l,-.026,cap,z,charcoal)
+      front(l,r,height,cap,z,charcoal)
+      front(l,r,-.026,height,Z(-.135),ink)
+      for(const x of [l,r])box(x-.046,x+.046,-.018,height,-.138,.041,edge)
+      box(l-.046,r+.046,height-.043,height+.065,-.139,.042,ink)
+      box(l+.044,r-.044,.027,height-.074,-.135,-.074,leaf)
+      box(l,r,.013,.052,-.114,.008,satin)
+      left=r
+    }
+    front(left,hi,-.026,cap,z,charcoal)
+  }
+  // 点群で開くのは上端が約2.6mの範囲。GMLと点群の北端の差0.89mを長辺に沿って戻す。
+  // 反対の面は既存の通り抜けと入口枠を維持。
+  portico(-5.335,-1,[[15.07,16.63,2.54],[19.21,21.375,2.547]],4.16)
+  quad([lo,4.16,-5.335],[hi,4.16,-5.335],[hi,4.16,-6.029],[lo,4.16,-6.029],ink)
+  // 原形の小庇3区間の根元を引き込んだ外壁まで延ばす。庇の先端位置は維持。
+  for(const [a,b]of [[-23.735,-20.187],[-13.848,-7.552],[12.598,23.2]]){
+    quad([a,2.991,-5.335],[b,2.991,-5.335],[b,2.991,-6.03],[a,2.991,-6.03],ink)
+    quad([a,3.142,-5.335],[b,3.142,-5.335],[b,3.142,-6.03],[a,3.142,-6.03],edge)
+    for(const x of [a,b])quad([x,2.991,-5.335],[x,2.991,-6.03],[x,3.142,-6.03],[x,3.142,-5.335],edge)
+  }
+  {
+    const x=23.581
+    // 軒から下る角の縦材。写真で見える端まで。
+    stretch(x-.061,x+.061,-.012,4.162,-5.331,-5.47,edge)
+  }
+  stretch(17.84,18.122,2.867,2.992,-6.02,-6.459,edge)
+  stretch(17.873,18.093,2.846,2.872,-6.084,-6.365,0xd5d5cb)
+  // 小さな掲示の枠、面と戸脇の金物。読めないピクトと細字は作らない。
+  stretch(21.044,21.315,1.967,2.223,-5.405,-5.453,0xd4d3d0)
+  stretch(18.488,18.807,1.342,1.637,-5.331,-5.36,0xbdbec5)
+  for(const a of [18.052,18.248])stretch(a,a+.059,.945,1.087,-5.335,-5.37,satin)
+  // 西の軒鼻。Kaze-43の縦筋を折った断面で作る。投影した間隔が狭い時は段差を減らす。
+  info.pleats=info.count()
+  const n=404,pitch=(hi-lo)/n,z=-6.029
+  for(let j=0;j<n;j++){
+    const a=lo+j*pitch
+    const s=[[0,0],[.19,.014],[.56,.014],[.76,0],[1,0]]
+    for(let k=1;k<s.length;k++){
+      const [u,t]=s[k-1],[v,T]=s[k],l=a+u*pitch,r=a+v*pitch
+      quad([l,4.16,z-t],[r,4.16,z-T],[r,5.643,z-T],[l,5.643,z-t],0x292b33)
+    }
+  }
+  return true
+}
+function saunaFold(g,material,info){
+  const uv=new Float32Array(g.attributes.position.count*2)
+  for(let i=info.pleats;i<g.attributes.position.count;i++)uv[2*i]=1
+  g.setAttribute('uv',new T.BufferAttribute(uv,2))
+  if(material.vertexShader)material.vertexShader=material.vertexShader.replace('  P=world.xyz;',`
+  if(U.x>.5){
+    vec2 axis=vec2(.83117843,.55600577);
+    vec2 delta=cameraPosition.xz-vec2(-828.772,-396.1);
+    float depth=abs(dot(delta,axis)+6.029);
+    vec3 v=world.xyz-cameraPosition;
+    float d2=max(1.,dot(v,v));
+    float show=smoothstep(.023,.081,depth/d2);
+    world.xz+=axis*max(0.,-6.029-position.z)*(1.-show);
+  }
+  P=world.xyz;`)
+}
 export function eventWalls(key,meshes,light){
+  if(key==='46')build(meshes,light,'212',463.044,29.692,-0.20456953,-0.97885204,japanMarket)
+  if(key==='35')build(meshes,light,'192',-48.117,-156.751,0.99625432,0.08647161,manekiLanterns)
+  if(key==='27')build(meshes,light,'030',-828.772,-396.1,0.55600577,-0.83117843,saunaBlock)
   if(key==='44')build(meshes,light,'206',-538.737,-179.418,-.98900646,-.1478723,gateK)
   if(key==='44')build(meshes,light,'207',-630.229,-214.599,-.83168084,-.55525398,gateJ)
   if(key==='26')build(meshes,light,'158',-603.007,-471.699,-.55385924,.83261032,windH)
