@@ -31,6 +31,55 @@ export function finish(renderer,camera,light,mobile,film){
     float hash(vec2 a){return fract(52.982*.9999*fract(dot(a,vec2(.06711056,.00583715))));}
   `
   const pass=fragmentShader=>new T.Mesh(quad,new T.ShaderMaterial({uniforms,vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:common+fragmentShader,depthTest:false,depthWrite:false}))
+  // 直前に確定した画面と今回の出力。8ビットの第4成分には対数距離を格納する。
+  const history=[0,1].map(()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false}))
+  const former=new T.Matrix4(),lastEye=new T.Vector3(),lastDirection=new T.Quaternion()
+  const subpixel=new T.Vector2(),viewChange=new T.Matrix4()
+  const prior={value:rt.texture},cycle={value:-1}
+  // 8標本で各軸の8区間を一巡。連続する二点は中心を挟む。
+  const offsets=[-1,-3,1,3,5,-7,-5,7,-7,-1,7,1,-3,5,3,-5]
+  let phase=0,weight=0,temporal=false,centerX=0,centerY=0,previousSun=-9,lastFocal=0,lastOffsetX=0,lastOffsetY=0,rest=0
+  function begin(action,low){
+    temporal=!film&&!action&&!low&&uniforms.lens.value<.001
+    const mat=camera.projectionMatrix.elements
+    centerX=mat[8];centerY=mat[9]
+    const power=light.uniforms.sun.value.y
+    const angle=Math.sqrt(Math.max(0,2-2*Math.abs(lastDirection.dot(camera.quaternion))))
+    const travel=lastEye.distanceTo(camera.position)
+    const pixels=rt.height*mat[5]*angle+rt.height*Math.abs(mat[5]-lastFocal)*.5+
+      .5*(rt.width*Math.abs(centerX-lastOffsetX)+rt.height*Math.abs(centerY-lastOffsetY))
+    if(!temporal||pixels>48||travel>1.6||Math.abs(power-previousSun)>.015)weight=0
+    rest=weight&&pixels<.003&&travel<.0001&&Math.abs(power-previousSun)<.00005?Math.min(24,rest+1):0
+    lastFocal=mat[5];lastOffsetX=centerX;lastOffsetY=centerY
+    previousSun=power
+    prior.value=weight?history[index].texture:rt.texture
+    cycle.value=temporal?Math.min(.985,(weight+Math.max(0,rest-7)*4)/(weight+1+Math.max(0,rest-7)*4)):-1
+    if(!temporal)return
+    camera.updateMatrixWorld()
+    viewChange.multiplyMatrices(former,camera.matrixWorld)
+    // 視点を切り替えた直後はピクセル中心。速い旋回ではぶれを残さない。
+    const amount=weight?Math.max(0,Math.min(1,1.25-pixels*.037-travel*.84))/16:0
+    subpixel.set(offsets[phase]*amount,offsets[phase+1]*amount)
+    phase=weight?(phase+2)%offsets.length:0
+    mat[8]+=2*subpixel.x/rt.width
+    mat[9]+=2*subpixel.y/rt.height
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert()
+  }
+  function end(){
+    if(!temporal)return
+    const mat=camera.projectionMatrix
+    mat.elements[8]=centerX
+    mat.elements[9]=centerY
+    camera.projectionMatrixInverse.copy(mat).invert()
+    former.multiplyMatrices(mat,camera.matrixWorldInverse)
+    lastEye.copy(camera.position)
+    lastDirection.copy(camera.quaternion)
+  }
+  const present=pass(`uniform sampler2D completed;
+    void main(){gl_FragColor=vec4(texture2D(completed,v).rgb,1.);}`)
+  present.material.uniforms={completed:{value:null}}
+  present.frustumCulled=false
+  Object.assign(uniforms,{prior,cycle,subpixel:{value:subpixel},viewChange:{value:viewChange}})
   const adapt=pass(`
     void main(){
       // 中央を重くした対数平均測光。夕日そのものは抑え、空と暗部の両方を残す
@@ -104,6 +153,60 @@ export function finish(renderer,camera,light,mobile,film){
   volume.material.defines={STEPS:film?56:mobile?19:28}
   volume.frustumCulled=false
   const grade=pass(`
+    // 5画素の範囲で明暗が繰り返す軸にだけ混ぜる。単一の輪郭と平坦部は保つ。
+    float ripple;
+    float lightLevel(vec3 col){ return dot(col,vec3(.24,.65,.11)); }
+    vec4 across(vec2 center,vec2 stepUV,float value){
+      vec3 a=texture2D(image,center-stepUV).rgb;
+      vec3 b=texture2D(image,center+stepUV).rgb;
+      float p=lightLevel(a),q=lightLevel(b);
+      float u=lightLevel(texture2D(image,center-2.*stepUV).rgb);
+      float w=lightLevel(texture2D(image,center+2.*stepUV).rgb);
+      vec4 change=abs(vec4(p-u,value-p,q-value,w-q));
+      float path=dot(change,vec4(1.));
+      float hi=max(value,max(max(p,q),max(u,w)));
+      float lo=min(value,min(min(p,q),min(u,w)));
+      float rate=(path-(hi-lo))/(.009+hi-lo);
+      float signal=smoothstep(.011,.08,hi-lo);
+      float repeat=smoothstep(.91,2.66,rate);
+      ripple=max(ripple,hi-lo);
+      float amount=signal*(.04*smoothstep(.12,.82,rate)+.40*repeat);
+      return vec4((a+b)*.5,amount);
+    }
+    vec3 screenLines(vec2 uv,vec3 c){
+      ripple=0.;
+      vec4 h=across(uv,vec2(1./size.x,0.),lightLevel(c));
+      vec4 v0=across(uv,vec2(0.,1./size.y),lightLevel(c));
+      float mixLimit=max(1.,(h.a+v0.a)*1.8);
+      return c+((h.rgb-c)*h.a+(v0.rgb-c)*v0.a)/mixLimit;
+    }
+    uniform sampler2D prior;
+    uniform mat4 viewChange;
+    uniform vec2 subpixel;
+    uniform float cycle;
+    // 前の視点に投影し、手前に現れた建物や大きな視点移動には履歴を持ち越さない。
+    vec3 stabilize(vec3 c,float depth,float contrast){
+      if(cycle<=0.)return c;
+      vec3 ray=point(v-subpixel/size,depth);
+      vec4 clip=viewChange*vec4(ray,1.);
+      vec2 old=.5+.5*clip.xy/max(clip.w,.0001);
+      if(clip.w<=0.||any(lessThan(old,vec2(.0)))||any(greaterThan(old,vec2(1.))))return c;
+      vec2 delta=(old-v)*size;
+      float shift=length(delta);
+      if(shift<.012)old=v;
+      vec4 prev=texture2D(prior,old);
+      float dz=abs(log2(1.+max(.0,clip.w))/13.-prev.a);
+      float occlusion=smoothstep(.005,.019,dz)*smoothstep(.025,1.06,shift);
+      float scale=mix(.985,.5,smoothstep(.04,2.98,shift))*(1.-smoothstep(12.,31.,shift));
+      float change=max(max(abs(c.r-prev.r),abs(c.g-prev.g)),abs(c.b-prev.b));
+      float deviation=.046+1.06*contrast;
+      float keep=1.-smoothstep(deviation,1.6*deviation+.038,change);
+      // 視点固定時は格子の明暗を十分に平均するが、点灯・消灯など面全体の変化は追う。
+      float admit=smoothstep(.78,.93,cycle)*(1.-smoothstep(.01,.12,shift))*smoothstep(.09,.26,contrast);
+      float w=min(cycle,scale)*(1.-occlusion)*mix(.43*(1.-smoothstep(.55,3.1,shift)),1.,max(keep,admit));
+      return mix(c,prev.rgb,w);
+    }
+
     ${inochiGlare}
     uniform sampler2D mist;
     uniform vec2 mistSize;
@@ -144,6 +247,8 @@ export function finish(renderer,camera,light,mobile,film){
       float r2=dot(screen,screen);
       vec2 uv=.5+screen*(1.-lens*.067*(.51-r2));
       vec3 c=texture2D(image,uv).rgb;
+      ripple=0.;
+      if(cycle>=0.)c=screenLines(uv,c);
       if(lens>.01){
         vec2 shift=(uv-.5)*lens*.00156*r2;
         c.r=texture2D(image,uv+shift).r;
@@ -210,12 +315,15 @@ export function finish(renderer,camera,light,mobile,film){
       c*=1.-.31*dot(screen,screen);
       c+=(hash(gl_FragCoord.xy+floor(mod(time,23.)*22.))-.5)*(.0085+.009*lens);
       if(landing.w!=0.)c=groundMark(c,uv,d);
-      gl_FragColor=vec4(c,1.);
+      float encodedDepth=cycle<0.?1.:log2(1.+d)/13.;
+      gl_FragColor=vec4(stabilize(c,d,ripple),encodedDepth);
     }`)
   grade.material.defines={CINEMA:1}
   const cam=new T.OrthographicCamera(-1,1,1,-1,.1,2)
   shadow.frustumCulled=grade.frustumCulled=false
   function resize(w,h){
+    weight=0
+    for(const target of history)target.setSize(w,h)
     rt.setSize(w,h)
     highlights.forEach((target,i)=>target.setSize(Math.max(1,Math.ceil(w/(2**(i+1)))),Math.max(1,Math.ceil(h/(2**(i+1))))))
     ao.setSize(Math.round(w*(film?.85:.6)),Math.round(h*(film?.85:.6)))
@@ -246,7 +354,14 @@ export function finish(renderer,camera,light,mobile,film){
     }
     renderer.setRenderTarget(ao);renderer.render(shadow,cam)
     renderer.setRenderTarget(fog);renderer.render(volume,cam)
-    renderer.setRenderTarget(null);renderer.render(grade,cam)
+    renderer.setRenderTarget(temporal?history[index]:null)
+    renderer.render(grade,cam)
+    if(temporal){
+      present.material.uniforms.completed.value=history[index].texture
+      renderer.setRenderTarget(null)
+      renderer.render(present,cam)
+      weight=Math.min(weight+1,8)
+    }
   }
-  return {resize,rt,composite,hdr,landing,walkLight:uniforms.walkLight,lens:uniforms.lens,focus:uniforms.focus.value}
+  return {begin,end,resize,rt,composite,hdr,landing,walkLight:uniforms.walkLight,lens:uniforms.lens,focus:uniforms.focus.value}
 }

@@ -2,6 +2,8 @@ import {megaCanvas} from './mega-canvas.js'
 import {gardenRestroom} from './garden-restroom.js'
 import {stonePergola} from './stone-pergola.js'
 import {cornerSlats} from './corner-slats.js'
+import {canadaLight,canadaName} from './canada-light.js'
+import {czechGlass} from './czech-glass.js'
 import {measuredBays} from './measured-bays.js'
 import {windowRuns} from './window-runs.js'
 import {groupRoofs} from './group-roofs.js'
@@ -133,6 +135,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   if(e03)e03.rise=.134
   const tm=await steed(renderer,scene,light,low,mobile)
   const nederland=await dutch(scene,light,low,ring)
+  canadaName(ring,light)
   scene.add(...low,...ring)
   await parvis(scene,light,ring)
   const austria=await staff(scene,light,ring,gateSigns)
@@ -224,6 +227,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='47')emiratesGlass(meshes,light)
     if(g.key==='52')brazilBay(meshes,light)
     if(g.key==='59')nordicScreen(meshes,light)
+    if(g.key==='56')canadaLight(meshes,light)
+    if(g.key==='60')czechGlass(meshes,light)
     measuredBays(g.key,meshes,light)
     windowRuns(g.key,meshes,light)
     groupRoofs(g.key,meshes,light)
@@ -369,8 +374,11 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     pavilion.update(camera,travelClock,!!byGroup['60']?.hi)
     waReflection?.(camera,!!byGroup['17']?.hi)
     infinity.update(camera,seconds)
-    draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
-    post.composite()
+    post.begin(active||jets.material.uniforms.mode.value!==0,lightweight)
+    try{
+      draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
+      post.composite()
+    }finally{post.end()}
   }
   function aim(p,t,fov=48,roll=0){
     camera.position.fromArray(p)
