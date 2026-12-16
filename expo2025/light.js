@@ -355,6 +355,28 @@ void main(){
       float plazaShade=smoothstep(.0,4.5,min(min(P.x+85.,-37.-P.x),min(P.z-125.,151.-P.z)));
       vec3 pale=vec3(.664,.676,.789)+vec3(.071,.071,.094)*(1.-smoothstep(-75.,-67.,P.x));
       vec3 finish=mix(vec3(.626,.638,.711),pale,plazaShade)*tone*(.784+.146*sampleGrit.r+.322*grit);
+      // あゆみ。公式236-0と237-2/3。年号の列は東から南西へ明度と色味が変わる。
+      if(P.x> -61.&&P.x< -50.&&P.z>148.&&P.z<164.&&abs(P.y)<.012){
+        vec2 loc=road-vec2(-9.8056,165.1308);
+        float wt=1.-smoothstep(.66,1.,max(abs(P.x+55.5)/5.5,abs(P.z-156.)/8.));
+        float east=smoothstep(-58.7,-52.9,P.x);
+        float south=smoothstep(154.6,160.4,P.z);
+        vec3 dim=mix(vec3(-.005,-.026,-.008),vec3(-.108,-.101,-.059),east);
+        dim+=south*vec3(.048,.030,.018);
+        dim+=(1.-smoothstep(153.28,154.9,P.z))*vec3(.069,.066,.057);
+        dim+=smoothstep(157.6,160.3,P.z)*(1.-smoothstep(-58.7,-55.9,P.x))*vec3(.030,.033,.047);
+        finish*=1.+wt*(dim+.174*(grit-.5)+.126*(sampleGrit.r-.5));
+        // 06OC95982C低反射帯と実写。金属枠は除き、短区間は確認できた部分だけ。
+        float s=loc.y;
+        float d=loc.x-1.039884+.007208*s;
+        vec2 limits=s< -5.35?vec2(-6.85,-5.86):s< -3.43?vec2(-4.82,-3.87):
+                    s< -2.2?vec2(-2.88,-2.63):s<.0?vec2(-1.83,-.845):
+                    s<2.1?vec2(.649,1.61):s<4.?vec2(2.59,3.57):vec2(4.64,5.);
+        float w=clamp(aa.x+.007208*aa.y,.0008,.12);
+        float dark=(1.-smoothstep(max(.0,.019-w),.019+w,abs(d)))*min(1.,.019/w);
+        float cap=1.-smoothstep(-aa.y,aa.y,max(limits.x-s,s-limits.y));
+        finish*=1.-.525*cap*dark;
+      }
       vec2 bevel=sign(gap)*seam*(1.-seam)*.66*detail*courseMix;
       n=normalize(n-vec3(.96*bevel.x-.28*bevel.y,0.,.28*bevel.x+.96*bevel.y));
       base=mix(base,finish*(1.-(.49+.13*plazaShade)*max(seam.x,seam.y)),courseMix);

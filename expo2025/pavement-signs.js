@@ -17,9 +17,16 @@ export function pavementSigns(scene,light,nav){
   group.name='会場の路面サイン'
   scene.add(group)
   const sites=panels.concat(deckMarks).map(([name,x,z,r,vertices,indices,body],index)=>{
-    // 森北の給水器へ向かう8個。水色の面のみを公式370-0/2と制作写真35に合わせる。
-    const palette=name==='みずのみば往路'?inks.slice():inks
-    if(palette!==inks)palette[14]=new T.Color(0x207aff).convertLinearToSRGB()
+    // 森北の給水器前。公式370-0/2と点群で東寄りの2つが明るい。補間は描画時の視線によらず固定。
+    const water=name==='みずのみば往路'
+    const palette=water?inks.slice():inks
+    const east=water?[]:null
+    if(water){
+      for(const [n,main,end] of [[14,0x1473ff,0x5989ff],[2,0x7b96ff,0x86a0ff],[1,0x005ed3,0x4579c9]]){
+        palette[n]=new T.Color(main).convertLinearToSRGB()
+        east[n]=new T.Color(end).convertLinearToSRGB()
+      }
+    }
     const roof=index>=panels.length
     const floor=roof?(name==='ゆうひ'?nav.sky.high:nav.sky.slab):nav.ground
     // 面ごとの色、点数と三角形数。座標はミリ単位で、添字も直前からの差を読む。
@@ -39,15 +46,21 @@ export function pavementSigns(scene,light,nav){
     }
     function delta(){const k=read();return (k>>>1)^-(k&1)}
     while(off<raw.length){
-      const color=palette[read()],n=read(),m=read(),base=v/3
+      const tone=read(),color=palette[tone],n=read(),m=read(),base=v/3
       if(!color||!n||!m||v+n*3>xyz.length||i+m*3>indices)throw Error(name+'の面数')
+      const tint=east?.[tone]
       let sx=0,sz=0,vertex=0
       for(let j=0;j<n;j++){
         sx+=delta();sz+=delta()
         const u=x+sx*.001,w=z+sz*.001,y=floor(u,w)
         if(!Number.isFinite(y))return null
         xyz[v]=u;xyz[v+1]=y;xyz[v+2]=w
-        color.toArray(rgb,v)
+        if(tint){
+          const t=T.MathUtils.clamp(tone===1?(u-9.91)/3.02:(u-11.56)/1.31,0,1)
+          rgb[v]=color.r+(tint.r-color.r)*t
+          rgb[v+1]=color.g+(tint.g-color.g)*t
+          rgb[v+2]=color.b+(tint.b-color.b)*t
+        }else color.toArray(rgb,v)
         v+=3
       }
       for(let j=0;j<3*m;j++){

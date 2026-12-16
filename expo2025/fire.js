@@ -23,7 +23,10 @@ const vertexShader=`
     float relative=length(here.xyz-vec3(-1.2823,.935,213.003))*px/392.;
     // 保持された角幅を今のカメラへ投影。スケールの小さい時にも画素被覆を保つ。
     float angular=max(.11,(profile.x*profile.x-1.43)/6.5);
-    float crossWidth=sqrt(.08+angular*relative*relative);
+    // 観覧席での横断値から、太い光跡の減衰と細い火の粉の被覆を分けて補正。
+    float bias=clamp((profile.x-1.63)*.443,0.,1.);
+    float corrected=relative*(1.+0.1485*bias+(axis.w< -1.5?0.0441:0.));
+    float crossWidth=sqrt(.08+angular*corrected*corrected);
     if(axis.w< -1.5){
       float spread=profile.y>.5?crossWidth*1.042:sqrt(.109+.241*relative*relative);
       vec3 extent=mat3(viewMatrix)*axis.xyz;
@@ -53,7 +56,7 @@ const vertexShader=`
     vec2 shortPath=motion*min(.11,px*.90/max(length(motion),.001));
     vec2 movement=mix(shortPath,track,smoothstep(.0,1.2,observed));
     float r=clamp(here.w*px,.01,24.);
-    float spot=sqrt(.169+pow(r*mix(.49,.245,smoothstep(.8,4.,observed)),2.));
+    float spot=sqrt(.169+pow(r*mix(.49,0.2774,smoothstep(.8,4.,observed)),2.));
     float sigma=mix(spot,clamp(crossWidth*.937,.27,24.),profile.y);
     float lengthPx=length(movement);
     vec2 along=lengthPx>.001?movement/lengthPx:vec2(1.,0.);
