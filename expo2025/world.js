@@ -20,6 +20,9 @@ import {futureFeet} from './future-feet.js'
 import {powerSkin} from './power-skin.js'
 import {womenTrellis} from './women-trellis.js'
 import {nomoShell} from './nomo-shell.js'
+import {romaniaEntries} from './romania-entries.js'
+import {thaiEnds} from './thai-ends.js'
+import {emiratesPalms} from './emirates-palms.js'
 import {measuredBays} from './measured-bays.js'
 import {windowRuns} from './window-runs.js'
 import {groupRoofs} from './group-roofs.js'
@@ -270,6 +273,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='46')womenTrellis(meshes,light)
     if(g.key==='46')nomoShell(meshes,light)
     if(g.key==='13')cornerSlats(meshes,light)
+    if(g.key==='70')romaniaEntries(meshes,light)
+    if(g.key==='7')thaiEnds(meshes,light)
+    if(g.key==='47')emiratesPalms(meshes,light)
     if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
     g.hi=meshes
     g.lo.forEach(m=>m.visible=false)
