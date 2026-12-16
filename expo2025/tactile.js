@@ -110,7 +110,11 @@ function survey(){
   for(const [name,rows] of Object.entries(paths)){
     for(const row of rows){
       for(let j=1;j<row.length;j++){
-        const p=row[j-1],q=row[j],black=edged.has(name)
+        const p=row[j-1],q=row[j]
+        // 232-1の分岐からnull²西側まで。左右の暗色帯の谷の間は測線で約38cm。
+        const framed=(name==='南辺'&&(q===23||q===24||q===38||p===38))||
+          (name==='南北'&&(p===23||q===24))
+        const black=framed?2:edged.has(name)
         runs.push({a:add(p,q,black),b:add(q,p,black),black})
       }
     }
@@ -223,8 +227,10 @@ function batch(ground){
   return {plane,bevel,dome,wall,finish,ground}
 }
 const circle=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),-Math.sin(i*Math.PI/6)])
+const signatureEdge=[99,100,110]
 function lineSurface(g,run,near){
   const {frame,step,count,black}=run
+  const edging=black===2?signatureEdge:blackEdge
   if(!near){
     const w=.15
     // 同じ高さが続く区間は端の切り口を保って面を統合。勾配があれば枚ごとに採る。
@@ -241,15 +247,15 @@ function lineSurface(g,run,near){
       i=next
       g.plane(frame,a,b,-w,w,.0016,ochre)
       if(black){
-        g.plane(frame,a,b,-.202,-w,.0016,blackEdge)
-        g.plane(frame,a,b,w,.202,.0016,blackEdge)
+        g.plane(frame,a,b,-.202,-w,.0016,edging)
+        g.plane(frame,a,b,w,.202,.0016,edging)
       }
     }
     return
   }
   for(let i=0;i<count;i++){
     const a=i*step,b=a+step
-    const w=black?.202:.15,c=black?blackEdge:edge
+    const w=black?.202:.15,c=black?edging:edge
     g.wall(frame,a,w,b,w,c)
     g.wall(frame,b,-w,a,-w,c)
     if(i===0&&run.start)g.wall(frame,a,-w,a,w,c)
@@ -265,6 +271,7 @@ function lineSurface(g,run,near){
 const marked=new Set([1,7,13,40,41,42,44,45,46,48,50])
 function alertSurface(g,pad,near){
   const {pos,along,lateral,cross,bend,index,black}=pad
+  const edging=black===2?signatureEdge:blackEdge
   const frame=(u,v)=>plus(plus(pos,along,u),lateral,v)
   if(pad.tiles){
     const w=.15*pad.tiles
@@ -301,15 +308,15 @@ function alertSurface(g,pad,near){
       for(let j=cross?-1:0;j<=1;j++)g.plane(frame,.30*i-.15,.30*i+.15,.30*j-.15,.30*j+.15,.0016,ochre)
     }
     if(black){
-      g.plane(frame,-.502,.502,lo-.052,lo,.0016,blackEdge)
-      g.plane(frame,-.502,-.45,.15,.45,.0016,blackEdge)
-      g.plane(frame,.45,.502,.15,.45,.0016,blackEdge)
-      g.plane(frame,-.502,-.15,.45,.502,.0016,blackEdge)
-      g.plane(frame,.15,.502,.45,.502,.0016,blackEdge)
+      g.plane(frame,-.502,.502,lo-.052,lo,.0016,edging)
+      g.plane(frame,-.502,-.45,.15,.45,.0016,edging)
+      g.plane(frame,.45,.502,.15,.45,.0016,edging)
+      g.plane(frame,-.502,-.15,.45,.502,.0016,edging)
+      g.plane(frame,.15,.502,.45,.502,.0016,edging)
     }
     return
   }
-  const half=black?.502:.45,w=black?.202:.15,c=black?blackEdge:edge
+  const half=black?.502:.45,w=black?.202:.15,c=black?edging:edge
   for(const side of [-1,1]){
     const h=side*half
     if(bend&&side<0){g.wall(frame,-w,-w,half,-w,c);g.wall(frame,-w,-w,-w,half,c);continue}

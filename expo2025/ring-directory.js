@@ -1,4 +1,4 @@
-// 協会の会場記録 RL-mid24〜26、Inochi-01 と会期点群の四面を照合。
+// 協会の会場記録 RL-mid24〜26、Inochi-01・32・35 と会期点群の四面を照合。
 // 各面を独立に作図。現地印刷物の細字や判読できない記号は再現対象外。
 import {outlines,catalog} from './venue-outlines.js'
 
@@ -154,9 +154,9 @@ export function directory(){
 }
 
 // 公園北側の案内。+v面の周辺案内の索引は右、-v面の広域案内の索引は下。
-function parkPlan(c,nav,full){
+function parkPlan(c,nav,full,south=false){
   const [left,top,w,h]=full?[5,6,886,612]:[5,5,563,1014]
-  const [tx,tz,scale]=full?[468,377,.481]:[297,585,1.274]
+  const [tx,tz,scale]=south?(full?[424,363,.498]:[554,301,1.274]):full?[468,377,.481]:[297,585,1.274]
   c.save()
   c.beginPath()
   c.rect(left,top,w,h)
@@ -188,20 +188,20 @@ function parkPlan(c,nav,full){
   c.fill()
   buildings(c)
   c.restore()
-  const px=tx-13.13*scale,pz=tz+31.173*scale
+  const px=tx-(south?58.939:13.13)*scale,pz=tz+(south?144.993:31.173)*scale
   const points=catalog.map(([code,name,x,z])=>[code,name,tx+x*scale,tz+z*scale])
     .filter(([, ,u,v])=>u>=left&&u<left+w&&v>=top&&v<top+h)
   if(full){
-    const mini=[174,472]
+    const mini=south?[356,516]:[174,472]
     line(c,px,pz,...mini,3,'#ca2140')
-    labels(c,points,6,6,889,616,px,pz,8.3,[[174,490,54,32]])
+    labels(c,points,6,6,889,616,px,pz,8.3,[[mini[0],mini[1]+18,54,32]])
     here(c,...mini,88)
     mark(c,px,pz,5,'#ca2140')
     line(c,8,620,888,620,2,'#b3b1ac')
     table(c,catalog,14,632,870,378,5)
   }else{
     labels(c,points,6,6,560,1010,px,pz,12,[])
-    here(c,px,pz,78)
+    if(!south)here(c,px,pz,78)
     line(c,568,5,568,1018,2,'#b3b1ac')
     table(c,points,578,18,312,929,2)
   }
@@ -293,5 +293,86 @@ export function parkDirectory(nav){
     }
     c.restore()
   }
+  return page
+}
+
+// Inochi-32・35。南の手前は全体案内。向こうは周辺案内で、左右は情報マーク。
+export function southDirectory(nav){
+  const [page,c]=plate(2048,2048)
+  for(const [x,y,w,h,k] of [[0,0,896,1024,0],[896,0,448,1024,1],[0,1024,896,1024,2],[896,1024,448,1024,3]]){
+    c.save()
+    c.translate(x,y)
+    c.beginPath()
+    c.rect(0,0,w,h)
+    c.clip()
+    if(k%2)information(c,k===3)
+    else parkPlan(c,nav,k===0,true)
+    c.restore()
+  }
+  c.save()
+  c.translate(1344,0)
+  mark(c,224,165,91,'#43414b')
+  c.fillStyle=paper
+  for(const x of [190,258]){
+    mark(c,x,118,10,paper)
+    c.fillRect(x-12,134,24,49)
+    c.fillRect(x-22,136,6,41)
+    c.fillRect(x+16,136,6,41)
+    c.fillRect(x-11,179,8,39)
+    c.fillRect(x+3,179,8,39)
+  }
+  c.beginPath()
+  c.moveTo(258,134)
+  c.lineTo(278,190)
+  c.lineTo(238,190)
+  c.fill()
+  for(const [j,v] of Array.from('トイレ').entries())text(c,v,250,333+90*j,78)
+  // 欧文は判読できず保留。
+  c.restore()
+  // 白い分別箱のうち、判読した図記号だけを描く。表示のない箇所にラベルを推定しない。
+  const dark='#282c35'
+  const shape=(d,filled=false)=>{
+    const p=new Path2D(d)
+    if(filled)c.fill(p)
+    else c.stroke(p)
+  }
+  for(let j=0;j<5;j++){
+    c.save()
+    c.translate(1440+(j%3)*208,1591+Math.floor(j/3)*213)
+    c.fillStyle='#e5e6e8'
+    c.fillRect(-94,-94,188,188)
+    c.lineJoin='round'
+    c.lineCap='round'
+    c.fillStyle=c.strokeStyle=dark
+    c.lineWidth=8
+    if(!j){
+      shape('M-23 -45V46M-37 -45V-26Q-37 -12 -23 -12Q-9 -12 -9 -26V-45')
+      shape('M24 -44C6 -44 5 -7 19 0V45H28V0C43 -8 42 -44 24 -44Z',true)
+    }else if(j<3){
+      shape('M-2 -47C8 -25 -21 -21 -16 1Q-29 -5 -28 -18C-50 11 -28 38 -3 38C28 41 45 4 19 -16Q19 -4 12 -3C18 -25 8 -39 -2 -47Z',true)
+      c.fillStyle=paper
+      shape('M-1 -3C8 12 17 26 -1 29C-19 24 -7 8 -1 -3Z',true)
+      if(j===2){
+        c.beginPath()
+        c.arc(0,0,57,0,2*Math.PI)
+        c.stroke()
+        shape('M-42 -39L42 39')
+      }
+    }else{
+      shape('M16 -49H33V-27L41 -15V44H8V-15L16 -27Z')
+      if(j===3)shape('M-44 -21H-12V43H-44ZM-44 -12H-12')
+    }
+    c.restore()
+  }
+  // 隣の銀色の箱の正面で色の確認できた領域。文字と小さな図柄は不明。
+  c.save()
+  c.translate(1898,160)
+  mark(c,0,0,98,'#bf425b')
+  c.fillStyle='#62b7cc'
+  c.beginPath()
+  c.arc(0,0,98,.74,Math.PI+.74)
+  c.fill()
+  mark(c,0,0,74,'#d6e0e2')
+  c.restore()
   return page
 }

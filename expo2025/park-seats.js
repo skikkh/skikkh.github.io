@@ -1,3 +1,4 @@
+import {measuredPlants,localPlant} from './park-plants.js'
 import {solidFootings} from './collar.js'
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
@@ -43,6 +44,8 @@ const bare=[[-36.56,43.14],[-50.376,123.06],[-41.733,131.007],[-50.634,109.187],
 const tau=Math.PI*2,cs=Math.cos,sn=Math.sin
 // 傘と座板を拾った座標及び一つの株の重複だけを除く。元の樹冠の乱数列は維持。
 export function parkNonTree(x,z){
+ // 独立した実測株を下で描く。共通の幹と樹冠を二重に生成しない。
+ if(localPlant(x,z))return true
  if(x===-54.361&&z===141.885||x===-17.749&&z===177.362)return true
  // 南西の2基の傘と、座板で止まり幹の連続がない4点。元の生成順を変えない。
  if(x< -84&&x> -98&&z>149&&z<154&&(
@@ -267,6 +270,17 @@ export function parkSeatBlocked(x,z){
 // 既存の本数・草丈・色・向き・生成順を保持。根元の高さは移動先の地表から再取得。
 export function fitParkFoliage(t,rows,ground){
  if(t.x===-240&&t.z===-256)return canyonFoliage(t,rows)
+ // 置換先の株元を二重描画しない。隣接する植栽は残す。
+ if(t.x>=-64&&t.x<=-16&&t.z>=128&&t.z<=184){
+   let next=0
+   for(let i=0;i<rows.length;i+=9){
+     const a=rows[i],b=rows[i+2]
+     if((a+54.597)**2+(b-139.889)**2<.97**2||(a+16.775)**2+(b-179.278)**2<.97**2)continue
+     if(next!==i)rows.copyWithin(next,i,i+9)
+     next+=9
+   }
+   rows=rows.subarray(0,next)
+ }
  if(t.x< -112||t.x>32||t.z<24||t.z>184)return rows
  for(let i=0;i<rows.length;i+=9){
    const x=rows[i],z=rows[i+2],w=rows[i+3]
@@ -550,6 +564,7 @@ export function parkSeats(scene,light){
  const group=new T.Group(),shadow=contacts(group)
  group.name='いのちパーク・円形座面と日傘'
  const metal=light.material(10,null,[1,1,1],true),matte=light.material(5,null,[1,1,1],true)
+ const updatePlants=measuredPlants(T,scene,matte)
  const canyonGroup=canyonMesh(scene,light)
  const plantersGroup=boxesOfSoil(scene,matte)
  function add(name,items,geo,mat){
@@ -599,6 +614,7 @@ export function parkSeats(scene,light){
  shadow.add()
  scene.add(group)
  return p=>{
+   updatePlants(p)
    canyonGroup.visible=p.y<135&&Math.abs(p.x+235)<112&&Math.abs(p.z+252)<112
    plantersGroup.visible=p.y<130&&Math.abs(p.x+239)<100&&Math.abs(p.z-27)<100
    group.visible=p.y<175&&Math.abs(p.x+31)<165&&Math.abs(p.z-98)<187

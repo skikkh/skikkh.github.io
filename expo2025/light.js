@@ -204,6 +204,15 @@ uniform vec3 archLight[17],quay[8];
 uniform float innerWash[64];
 uniform bool mapped,measuredWest;
 `+localLight+reflectiveInterface+residualDrops+stains+timberShader+microSurface+lighting+wallLight+displayFilter()+`
+
+#ifdef PAVING
+float courseCode(int x,int y){
+  int key=y*1152+x;
+  int n=key/3;
+  int value=int(texelFetch(lightList,ivec2(n&1023,n>>10),0).w);
+  return float((value>>(8*(key-3*n)))&255);
+}
+#endif
 void main(){
   if(P.y<captureFloor)discard;
   #ifdef PAVING
@@ -307,6 +316,33 @@ void main(){
         green=0.;
       }
     }
+    // 232-1〜235-3付近。目地法線は会場X軸から16.26度。各列の目地補正と端部を個別に読む。
+    float courseMix=0.;
+    if(!mapped&&!measuredWest&&P.x> -76.&&P.x< -2.&&P.z>124.&&P.z<184.){
+      vec2 coord=(road-vec2(-36.,130.))/vec2(.07524,.3);
+      int i=clamp(int(floor(coord.x)),0,1150);
+      vec2 pos=vec2(courseCode(i,0),courseCode(i+1,0));
+      coord.x-=(mix(pos.x,pos.y,fract(coord.x))-128.)/128.;
+      int j=clamp(int(floor(coord.x)),0,1151);
+      float endCode=courseCode(j,1);
+      coord.y-=(endCode-128.)/252.;
+      int row=clamp(int(floor(coord.y))+2,2,189);
+      float data=courseCode(j,row);
+      float level=mod(data,16.);
+      float onGrid=min(min(coord.x,1152.-coord.x),min(coord.y,188.-coord.y));
+      courseMix=floor(data/16.)/15.*step(.0,onGrid);
+      vec2 gap=(fract(coord+.5)-.5)*vec2(.07524,.30);
+      vec2 aa=max(.0001*vec2(1.),.54*fwidth(road));
+      vec2 seam=(1.-smoothstep(max(vec2(0.),.0012-aa),.0021+aa,abs(gap)))*min(vec2(1.),.0022/aa);
+      seam.y*=step(.5,endCode);
+      float detail=1.-smoothstep(.011,.064,aa.x);
+      float tone=1.+(level-5.)*.039*step(.5,level)*detail;
+      float grit=texture2D(grain,road*1.14).r;
+      vec3 finish=vec3(.626,.638,.711)*tone*(.784+.146*sampleGrit.r+.322*grit);
+      vec2 bevel=sign(gap)*seam*(1.-seam)*.66*detail*courseMix;
+      n=normalize(n-vec3(.96*bevel.x-.28*bevel.y,0.,.28*bevel.x+.96*bevel.y));
+      base=mix(base,finish*(1.-.49*max(seam.x,seam.y)),courseMix);
+    }
     float darkApron=0.;
     if(abs(P.x+15.)<29.&&abs(P.z-149.)<30.){
       float edge=mirrorSite(P.xz);
@@ -320,6 +356,7 @@ void main(){
       basalt+=.117*stones;
       float whiteLine=(1.-smoothstep(.067,.098+aa,abs(dot(P.xz-vec2(-23.91,155.65),vec2(.93,.367)))))*smoothstep(151.65,152.11,P.z);
       basalt=mix(basalt,vec3(.62,.63,.586)*(.499+noise.g),whiteLine);
+      courseMix*=1.-darkApron;
       base=mix(base,basalt,darkApron);
       base*=1.-rim*.41;
     }
@@ -337,7 +374,7 @@ void main(){
       float fine=max(max(darkApron,ringway),footpath);
       float apron=abs(P.x)>421.?gatePavement(P,P.x>0.):0.;
       fine=max(fine,apron);
-      n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-.842*apron)*(1.-roadEntry)*(1.-smoothstep(34.,95.,dist)));
+      n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-smoothstep(34.,95.,dist)));
       float chip=.148+.193*footpath+.066*ringway;
       if(apron>.01){
         vec2 face=gateUV(P.xz,P.x>0.);
@@ -660,7 +697,8 @@ void main(){
 }`
 export async function sunlight(renderer,scene,terrain,mobile,lightweight=false){
   const cutouts=[]
-  const [optData,bounce,vapor,beam,skyLight,stoneN,woodN,sky,wood,stone,grass,grain,island]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),voxel('bounce',456,288,24),voxel('vapor',96,96,96),voxel('beam',2048,48,32),voxel('skyLight',832,592,24),texture('stoneNormal',true),texture('woodNormal',true),texture('sky1'),texture('hinoki_planks',true),texture('concrete_pavement_02',true),texture('grass_ground',true),texture('wear',true),texture('island')])
+  const [optData,bounce,vapor,beam,skyLight,stoneN,woodN,sky,wood,stone,grass,grain,island,course]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),voxel('bounce',456,288,24),voxel('vapor',96,96,96),voxel('beam',2048,48,32),voxel('skyLight',832,592,24),texture('stoneNormal',true),texture('woodNormal',true),texture('sky1'),texture('hinoki_planks',true),texture('concrete_pavement_02',true),texture('grass_ground',true),texture('wear',true),texture('island'),readModel('model/signature-course.dat','gzip')])
+  if(course.byteLength!==1152*190)throw Error('シグネチャーゾーンの測量表のサイズが違います')
   vapor.wrapS=vapor.wrapT=vapor.wrapR=T.RepeatWrapping
   if(lightweight)uploadLighting(renderer,bounce,vapor,beam,skyLight)
   sky.wrapS=T.RepeatWrapping;sky.needsUpdate=true
@@ -670,7 +708,7 @@ export async function sunlight(renderer,scene,terrain,mobile,lightweight=false){
   const sun=v3(-.88,1.18,.49).normalize()
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
-  const rig=areaRig(mobile)
+  const rig=areaRig(mobile,new Uint8Array(course))
   const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(1),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+layered(cloudShader)+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
