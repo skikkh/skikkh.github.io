@@ -6,6 +6,8 @@ import {parkSeats,parkSeatBlocked} from './park-seats.js'
 import {ringBenchRows,ringBenchBlocked} from './ring-benches.js'
 import {contacts} from './contacts.js'
 
+import {chowaSeats,chowaBlocked} from './chowa-seats.js'
+
 const seats=[
   [7.981,-13.467,-.005,1.78],[9.778,-13.466,.004,1.78],[11.679,-13.493,-.001,1.78],
   [8.079,-12.455,-.018,1.78],[9.868,-12.484,-.016,1.78],[11.664,-12.535,-.041,1.78],
@@ -19,7 +21,7 @@ const width=.40,top=.44,depth=.09,gap=.006
 const boards=(width-2*gap)/3
 const inset=.08,leg=.046,stock=.011
 export function seatBlocked(x,z){
-  if(ringBenchBlocked(x,z)||parkSeatBlocked(x,z))return true
+  if(chowaBlocked(x,z)||ringBenchBlocked(x,z)||parkSeatBlocked(x,z))return true
   if(x<220||x>251||z<214||z>240)return false
   const a=u*(x-along)+v*(z-cross),b=-v*(x-along)+u*(z-cross)
   for(const [i,j,t,w] of seats){
@@ -87,5 +89,6 @@ export function seatRows(scene,light){
   scene.add(g)
   const updateRingBenches=ringBenchRows(scene,light)
   const updateParkSeats=parkSeats(scene,light)
-  return p=>{updateRingBenches(p);updateParkSeats(p);g.visible=Math.hypot(p.x-243,p.z-228,p.y)<125}
+  const updateChowa=chowaSeats(scene,light,wood)
+  return p=>{updateChowa(p);updateRingBenches(p);updateParkSeats(p);g.visible=Math.hypot(p.x-243,p.z-228,p.y)<125}
 }

@@ -176,6 +176,12 @@ function survey(){
 // 各面の接地高を散策側の関数から取る。主材の色は sRGB の頂点色。
 const ochre=[217,173,91],face=[223,179,97],edge=[160,112,62]
 const rib=[231,189,108],foot=[183,132,68],blackEdge=[49,47,44]
+// いのちパークの小割の上。231-0、231-2、231-4、232-1の淡い黄土色。
+// 暗い縁材・表示域は従来どおり。両端は測点の外で段階的に既存色に戻す。
+const inochiTile=new Map([
+  [ochre,[185,160,155]],[face,[191,165,161]],[rib,[201,174,170]],
+  [foot,[154,128,123]],[edge,[139,115,111]]
+])
 // 広場側の横断蓋は既存の gate-approach.js の上端+12mm。両端を1枚でまたぐ。
 function crossingLip(x,z){
   if(x<714||x>716||z< -235||z> -233)return 0
@@ -183,12 +189,18 @@ function crossingLip(x,z){
   // 水平の下地と近接時の突起で同じ高さを参照。両側は各端の切り物1枚で元の地表へ接続する。
   return .012*Math.max(0,Math.min(1,(167.394-d)/.1543,(d-166.664)/.2776))
 }
-function batch(ground){
+function batch(ground,upper=false){
   const xyz=[],rgb=[],indices=[]
   function point(p,h,color){
     const [x,z]=p
-    xyz.push(x,ground(x,z)+h+crossingLip(x,z),z)
-    rgb.push(...color)
+    xyz.push(x,(upper?(ground(x,z)??p[3]):ground(x,z))+h+(upper?(p[2]??0):crossingLip(x,z)),z)
+    if(upper)rgb.push(color[0]*.674,color[1]*.785,color[2]*.82+59)
+    else if(x> -108&&x<2&&z>118&&z<193){
+      const local=inochiTile.get(color)
+      const t=Math.min(1,(x+108)/12,(2-x)/12,(z-118)/9,(193-z)/11)
+      if(local)for(let i=0;i<3;i++)rgb.push(Math.round(color[i]*(1-t)+local[i]*t))
+      else rgb.push(...color)
+    }else rgb.push(...color)
     return xyz.length/3-1
   }
   function plane(frame,a,b,c,d,y,color){
@@ -237,10 +249,12 @@ function batch(ground){
   return {plane,bevel,dome,wall,finish,ground}
 }
 const circle=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),-Math.sin(i*Math.PI/6)])
-const signatureEdge=[99,100,110]
+// 231-0/2/4・232-1と06OC95982C/D。中央300mm、両側各75mmの灰色の縁。
+const signatureEdge=[145,146,169],signatureJoint=[77,79,96]
 function lineSurface(g,run,near){
   const {frame,step,count,black}=run
   const edging=black===2?signatureEdge:blackEdge
+  const border=black===2?.075:black?.052:0
   if(!near){
     const w=.15
     // 同じ高さが続く区間は端の切り口を保って面を統合。勾配があれば枚ごとに採る。
@@ -256,7 +270,14 @@ function lineSurface(g,run,near){
       const a=step*i,b=step*next
       i=next
       g.plane(frame,a,b,-w,w,.0016,ochre)
-      if(black){
+      if(black===2){
+        // 外側の目地も75mmに含める。地面側の面と同じメッシュにまとめる。
+        const outer=w+border,join=outer-.004
+        g.plane(frame,a,b,-outer,-join,.0016,signatureJoint)
+        g.plane(frame,a,b,-join,-w,.0016,edging)
+        g.plane(frame,a,b,w,join,.0016,edging)
+        g.plane(frame,a,b,join,outer,.0016,signatureJoint)
+      }else if(black){
         g.plane(frame,a,b,-.202,-w,.0016,edging)
         g.plane(frame,a,b,w,.202,.0016,edging)
       }
@@ -265,7 +286,7 @@ function lineSurface(g,run,near){
   }
   for(let i=0;i<count;i++){
     const a=i*step,b=a+step
-    const w=black?.202:.15,c=black?edging:edge
+    const w=.15+border,c=black?edging:edge
     g.wall(frame,a,w,b,w,c)
     g.wall(frame,b,-w,a,-w,c)
     if(i===0&&run.start)g.wall(frame,a,-w,a,w,c)
@@ -282,7 +303,22 @@ const marked=new Set([1,7,13,40,41,42,44,45,46,48,50])
 function alertSurface(g,pad,near){
   const {pos,along,lateral,cross,bend,index,black}=pad
   const edging=black===2?signatureEdge:blackEdge
-  const frame=(u,v)=>plus(plus(pos,along,u),lateral,v)
+  const border=black===2?.075:black?.052:0
+  const joint=black===2&&!cross&&!bend
+  const frame=(u,v)=>{
+    if(joint){
+      // 分岐から最初に切られた1枚は斜めに出る。灰色の角を両側ともその実際の辺へ寄せる。
+      const h=.45+border,w=.15+border
+      if((Math.abs(u)===h&&v===w)||(Math.abs(u)===w&&v===h)){
+        const side=v===w,axis=side?along:lateral,sign=side?Math.sign(u):1
+        const arm=pad.arms.find(a=>sign*dot(a.d,axis)>.707)
+        const t=side?dot(arm.side,lateral)*v:dot(arm.side,along)*u
+        const p=arm.edgeFrame(0,t),dir=plus(arm.edgeFrame(.30,t),p,-1)
+        return plus(p,dir,sign*border/dot(dir,axis))
+      }
+    }
+    return plus(plus(pos,along,u),lateral,v)
+  }
   if(pad.tiles){
     const w=.15*pad.tiles
     // 2号機の地上。横の2枚に表示域、その手前に点状1枚（gnSnvSkFMsg 2:09〜2:10）。
@@ -318,7 +354,15 @@ function alertSurface(g,pad,near){
     for(let i=bend?0:-1;i<=1;i++){
       for(let j=cross?-1:0;j<=1;j++)g.plane(frame,.30*i-.15,.30*i+.15,.30*j-.15,.30*j+.15,.0016,ochre)
     }
-    if(black){
+    if(joint){
+      // 丁字の3本に重ならないよう、縁の外端で切り合わせる。
+      const half=.45+border,w=.15+border
+      g.plane(frame,-.45,.45,-w,-.15,.0016,edging)
+      g.plane(frame,-half,-.45,w,.45,.0016,edging)
+      g.plane(frame,.45,half,w,.45,.0016,edging)
+      g.plane(frame,-half,-w,.45,half,.0016,edging)
+      g.plane(frame,w,half,.45,half,.0016,edging)
+    }else if(black){
       g.plane(frame,-.502,.502,lo-.052,lo,.0016,edging)
       g.plane(frame,-.502,-.45,.15,.45,.0016,edging)
       g.plane(frame,.45,.502,.15,.45,.0016,edging)
@@ -327,11 +371,11 @@ function alertSurface(g,pad,near){
     }
     return
   }
-  const half=black?.502:.45,w=black?.202:.15,c=black?edging:edge
+  const half=.45+border,w=.15+border,c=black?edging:edge
   for(const side of [-1,1]){
     const h=side*half
     if(bend&&side<0){g.wall(frame,-w,-w,half,-w,c);g.wall(frame,-w,-w,-w,half,c);continue}
-    if(!cross&&side<0)g.wall(frame,-half,-w,half,-w,c)
+    if(!cross&&side<0)g.wall(frame,joint?-.45:-half,-w,joint?.45:half,-w,c)
     else{
       if(!bend)g.wall(frame,-half,h,-w,h,c)
       g.wall(frame,w,h,half,h,c)
@@ -354,8 +398,47 @@ function alertSurface(g,pad,near){
 }
 
 
+// RU-in61 と RU-in50 間の木床。19,600分割の方位と半径310mからの差（cm）。
+// 点群の軸を内縁の柵と乗場の両手すりで登録。降り口上の既存面を除き、最初に屋上へ近づいた時に生成する。
+function skyGuides(add,slab){
+  const lines=[
+    [9016.08936,9434.10333,2.857684,3.025745,139,[33.893,37,44,54,62,69,77,79,81,82,82,81,79,80,80,81,81,82,81,79,77,76,76,75.984],1],
+    [9443.13762,11346.29457,3.025745,-2.624277,632,[75.984,77,78,80,82,81,81,80,77,74,75,78,81,82,81,80,81,80,74,71,72,72,72,72,72,75,76,76,77,76,77,79,79,77,77,79,79,78,76,74,73,73,72,72,72,73,76,78,78,75,73,71,71,73,75,76,75,73,71,69,69,70,72,73,73,73,72,71,70,71,73,74,74,75,76,76,75,75,74,73,72,74,80,84,86,85,81,75,73,72,73,76,77,76,75,74,71,63,52,40,30,24.887],2],
+    [9438.62047,310.75951,-312.80291,36.54527,12,0,12.4845]
+  ]
+  const q=Math.PI/9800
+  function run(n,at){
+    const step=.3
+    for(let j=0;j<n;j+=20){
+      const count=Math.min(n-j,20)
+      const frame=(s,w)=>at((j+s/step)/n,w)
+      add(...frame(count*step*.5,0).slice(0,2),lineSurface,{frame,step,count},slab)
+    }
+  }
+  for(const [a,b,c,d,n,r,stop=0] of lines){
+    if(!r){
+      // 5号機の分岐。既設の乗場とは別の側にある短い区間。
+      const x=Math.cos(a*q),z=Math.sin(a*q),pos=[b*x,b*z]
+      add(...pos,alertSurface,{pos,along:[z,-x],lateral:[x,z]},slab)
+      run(n,(t,w)=>[(b+.45)*x*(1-t)+c*t-z*w,(b+.45)*z*(1-t)+d*t+x*w,.006*Math.min(1,Math.max(0,3-n*(1-t))),stop])
+      continue
+    }
+    const start=Math.atan2(Math.sin(c-a*q),Math.cos(c-a*q))
+    const end=Math.atan2(Math.sin(d-b*q),Math.cos(d-b*q))
+    run(n,(t,w)=>{
+      const index=t*(r.length-1),j=Math.min(r.length-2,Math.floor(index))
+      const theta=q*(a+(b-a)*t)
+      const radius=310+.01*(r[j]+(r[j+1]-r[j])*(index-j))
+      const l=Math.max(0,1-n*t),h=Math.max(0,1-n*(1-t))
+      const cross=theta+l*start+h*end
+      const rise=.006*((stop&1?l:0)+(stop&2?h:0))
+      return [radius*Math.cos(theta)-w*Math.cos(cross),radius*Math.sin(theta)-w*Math.sin(cross),rise]
+    })
+  }
+}
+
 // 広域では道筋を残し、目地、突起、表示域だけを近距離で生成する。
-export function tactile(scene,light,ground,mobile=false){
+export function tactile(scene,light,ground,mobile=false,terrain){
   const {pads,runs}=survey()
   const wide=new Map(),detail=new Map()
   // 既存の床と同じ投光・雨天反射を受け、舗装柄の決定だけは頂点色に任せる。
@@ -363,6 +446,12 @@ export function tactile(scene,light,ground,mobile=false){
   function surface(kind,offset){
     const m=light.material(kind,null,[1,1,1],true)
     delete m.defines.PAVING
+    if(kind===1&&offset)m.fragmentShader=m.fragmentShader.replace('vec3 tile=vec3(.214+sampleGrit.r*.719);',`
+      vec3 tile=vec3(.214+sampleGrit.r*.719);
+      if(col.b>col.r+.08&&P.y<3.&&P.x> -93.&&P.x< -10.&&P.z>126.&&P.z<181.){
+        vec3 chip=texture2D(grain,P.xz*1.19).rgb;
+        base*=.55+.64*chip.r+.164*sampleGrit.b;
+      }`)
     // リング下の突起の面取りが画素より細いとき、照明計算を路面の法線に寄せる。
     // 近接時の立体と影はそのまま。遠景下地や路面案内の材質は変えない。
     if(kind===1&&!offset){
@@ -372,7 +461,7 @@ export function tactile(scene,light,ground,mobile=false){
         if(r>306.&&r<341.){
           float fade=smoothstep(.003,.014,footprint);
           n=normalize(mix(n,vec3(0.,1.,0.),fade));
-          if(col.r>col.g+.10)base=mix(base,vec3(217.,173.,91.)/255.,smoothstep(5.,15.,dist));
+          if(P.y<8.&&col.r>col.g+.10)base=mix(base,vec3(217.,173.,91.)/255.,smoothstep(5.,15.,dist));
         }`)
     }
     m.polygonOffset=offset
@@ -381,17 +470,17 @@ export function tactile(scene,light,ground,mobile=false){
   }
   const inside=[surface(1,true),surface(1,false)]
   const outer=[surface(5,true),surface(5,false)]
-  function add(x,z,draw,item){
+  function add(x,z,draw,item,slab){
     const external=x< -420||x>425
     const material=external?outer:inside
-    const k=Math.floor(x/96)+64*Math.floor(z/96)+(external?4096:0)
-    if(!wide.has(k))wide.set(k,{g:batch(ground),material})
+    const k=Math.floor(x/96)+64*Math.floor(z/96)+(external?4096:slab?8192:0)
+    if(!wide.has(k))wide.set(k,{g:batch(slab||ground,!!slab),material})
     draw(wide.get(k).g,item,false)
-    const i=Math.floor(x/10),j=Math.floor(z/10),id=i+256*j+(external?65536:0)
-    if(!detail.has(id))detail.set(id,{x:10*i+5,z:10*j+5,items:[],mesh:null,material})
+    const i=Math.floor(x/10),j=Math.floor(z/10),id=i+256*j+(external?65536:slab?131072:0)
+    if(!detail.has(id))detail.set(id,{x:10*i+5,z:10*j+5,items:[],mesh:null,material,slab})
     detail.get(id).items.push({draw,item})
   }
-  for(const pad of pads)add(...pad.pos,alertSurface,pad)
+  for(const pad of pads)if(pad.black!==2)add(...pad.pos,alertSurface,pad)
   for(const {a,b,black} of runs){
     const [x,z]=a.pos,[dx,dz]=plus(b.pos,a.pos,-1)
     const length=Math.hypot(dx,dz)
@@ -414,8 +503,13 @@ export function tactile(scene,light,ground,mobile=false){
       add(...frame(count*step*.5,0),lineSurface,{frame,step,count,black,start:!i&&a.end,end:i+count===n&&b.end})
     }
   }
-  for(const {g,material} of wide.values())scene.add(g.finish(material[0]))
-  wide.clear()
+  for(const pad of pads)if(pad.black===2)add(...pad.pos,alertSurface,pad)
+  function show(){
+    for(const {g,material} of wide.values())scene.add(g.finish(material[0]))
+    wide.clear()
+  }
+  show()
+  let roofReady=false
   const signs=wayfinding(scene,light,ground,mobile,pads)
   const radius=mobile?19:26
   let lastX=Infinity,lastY=Infinity,lastZ=Infinity
@@ -423,10 +517,15 @@ export function tactile(scene,light,ground,mobile=false){
     if((x-lastX)**2+(y-lastY)**2+(z-lastZ)**2<.36)return
     lastX=x;lastY=y;lastZ=z
     signs({x,y,z})
+    if(!roofReady&&y>8&&x< -210&&z> -212&&z<142&&Math.abs(Math.hypot(x,z)-311)<65&&terrain?.sky){
+      skyGuides(add,terrain.sky.slab)
+      show()
+      roofReady=true
+    }
     for(const tile of detail.values()){
-      const d=(x-tile.x)**2+(z-tile.z)**2+y*y
+      const d=tile.slab&&y<7?Infinity:(x-tile.x)**2+(z-tile.z)**2+(tile.slab?(y-12)**2:y*y)
       if(!tile.mesh&&d<radius*radius){
-        const g=batch(ground)
+        const g=batch(tile.slab||ground,!!tile.slab)
         for(const {draw,item} of tile.items)draw(g,item,true)
         tile.mesh=g.finish(tile.material[1])
         scene.add(tile.mesh)

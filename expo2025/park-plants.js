@@ -1,3 +1,4 @@
+import {stems} from './park-stems.js'
 // いのちパーク南東・南西。地上の主幹と枝の広がりは会期測量、残る葉と株元は協会 Inochi-32 と35。
 // 各7バイトは接続先、X・Z (2cm)、Y (2.5cm)、半径 (mm)、枝先の葉の相対量。
 // 上部の接続、葉形・色と下草の密度は描画近似。撮影日と樹種は未同定。
@@ -18,6 +19,9 @@ const trees=[
  [-42.305,151.911,"///vAPcjAAAA8Az3IAABAOwS9h8AAgDkHvgdAAMA3jD8GQD///YA8xoABQD2DPQYAAYA9xLxFwAHAPce7RUACAD4MOgTAP//+gD3HAAKAPoM9xkACwD8EvYYAAwAAh72FgANAAQw9RQA///zAP8eAA8A8wz/GwAQAPESARoAEQDyHgQYABIA8zAGFgD///oA/x0AFAD6DP8aABUA+xIBGQAWAPweBRcAFwD9MAoVAP///QADHQAZAP0MAxoAGgD/EgUZABsABR4GFwAcAAowBhUABADWSPkVAB4A0k33FAAfAMZU/AMhHwDYZuoQACEA1mzmDQAiANV32wgAIwDVfs8DACMA1IrTBQAlANCWygMAIgDUcuQJACcAy37jAwAnANWQ3AUAKQDVnNQDCCEA2nLiBwArANuK3gUALADfltkDBSEA2WzsBgAuAN9y7QMALgDQePIDAB8AxlTtAxIeANBUBgMcCQD3NugbADMA9VTZEQA0APNg1A0ANQDzZtMLADYA8WzTCQA3AO5+ywUAOADukMADNjcA73jUBQA6APiK2QMANgACeMUDADUA73LGBQA9AOmEuwMANAD0YM8HAD8AAmzAAwA/APBrxQUAQQDucrsDADMA/k7nDwBDAAdm3gkARAAJctgHAEUAEYTKAwBFAAZ9zwUARwAChMUDAEMA/XLdBgBJAP142QMASQAChNkDADMA60jqBwBMAOla7QMUTADkWuMDEgkA5EjoDABPANxU4woAUADGZtkDAFAA2WXQBgBSANpmwAMAUgDVcsoDAA4AAkLuEwBVAANg7BAAVgAGZuwOAFcACHLpDABYAAd46QsAWQAIfuoJAFoAB6jeAwBaABGQ8gMQWQD4iu0DAVgADXfrBQBeABt+8gMAVwARcvIDAFYA+HLtBQBhAOmE6AMADgACSPwNAGMA/lr9CwBkAAFmAQcAZQACeAEDAGUAAn4LAwBkAPpm/AYAaAD4fvwDAA4ACkL0BgBqABta9wMBEwDyNgYlAGwA60L/FABtAOZO/RMAbgDjbPwQAG8A33j8DgBwANKL6QUAcQDQnOMDL3AA4H76CQBzAOmW7QMAcwDglvcFAHUA5KjtAwBwAMuQ/AMAcADahAsDAGwA7kIKHQB5AO5IDBwAegDuZg0ZAHsA73gLFgB8AO1+DBQAfQDrigsQAH4A7JALCQB/AO2WDwcAgADzohADFoAA6agaAy1/AO6bBAUAgwDpogEDAX4A85YFCQCFAPei/ggAhgD9uvwDAIYAB7roAwB+AOGWCAUAiQDaogYDAH4AAqgVAwB9AN+QGgMBfQDvhAoIAI0A9pX8BQCOAPic8gMAjQAClgsDF3wAAo8CBwCRABGoAQMAkQAHnPIDIXsA5HgaAwF6AO1NEAUAlQDkVBoDC3kA31QLAw8YAP42DB4AmAD+QhQTAJkA/logDwCaAPlsLQUAmwD5fjgDAJoA/GYhCwCdAPN4HwMAnQD6cigJAJ8A934tBQCgAPSKLgMAnwADfi0FAKIADYouAwCfAOp+LgMAmgAIZikDAJkA/kgaBwCmAAhaKQMTpgD0VCkDE5gAATwOFgCpAAZOERQAqgALbBsOAKsAEHIeBwCsABx+LgMArAAqhB8DAKsACXIcCgCvAAOEHAYAsAD9ih8DALAAB5YVAwCvAAl+GAUAswAMihADAKsAEX4bBQC1ABGKHwMAqgARWBsIALcAFlokAxW3ABVfHwYAuQAWZiQDALkAJXIkAwCqAAJaCwMTqQAMRBYFAL0AFkgfAwAdABFCBxkAvwASVAYVAMAAFVoIFADBABdsCg8AwgAbeAwJAMMAJ5AHBQDEADSiBgMJwwAbkBUDAMIAFn4FCADHAAyQAQMIxwAbivwDAMcAFpb8AwDBAClyCwkAywA0fgoFAMwAPooGAwDLADOECAUAzgA+lvwDAMAAEWD8AwC/ACZYAwYA0QAvWgEDIdEAL2YBAwC/ABtaFQMT",5447]
 ]
 export function localPlant(x,z){
+ if(x>=-46&&x<=-36&&z>125&&z<152){
+   for(const s of stems)if(x===s[4]&&z===s[5])return true
+ }
  if(x>=-85&&x<=-41&&z>130&&z<154){
    for(let n=2;n<trees.length;n++)if(x===trees[n][0]&&z===trees[n][1])return true
  }
@@ -28,7 +32,7 @@ export function measuredPlants(T,scene,mat){
  const tau=2*Math.PI
  // 遠景も同じ節と枝の接続を使い、見えない細片だけをまとめる。
  function shape(n,code,far){
-   const plot=openPlots[n-2],id=trees[n][3]
+   const plot=openPlots[n-2],row=n>=trees.length?stems[n-trees.length]:null,id=row?row[3]:trees[n][3]
    let seed=id||(n?5456:5395)
    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
    const data=atob(code),byte=i=>data.charCodeAt(i),pts=[],children=[]
@@ -75,7 +79,7 @@ export function measuredPlants(T,scene,mat){
      ix.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3)
    }
    // 上下を追跡した幹を滑らかにつなぐ。分岐で親と同じ太さの子を複製しない。
-   const bark=plot?[187,159,135]:n?[168,143,125]:[166,146,121]
+   const bark=row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
    const forks=pts.map(()=>[]),branchStart=new Map()
    for(const [j,[id]]of pts.entries())if(id!==65535)forks[id].push(j)
    function spine(k){
@@ -85,7 +89,7 @@ export function measuredPlants(T,scene,mat){
        while(forks[ids.at(-1)].length===1)ids.push(forks[ids.at(-1)][0])
        const last=ids.at(-1)
        const rr=kids.length===1?r:Math.min(r,pts[child][2]*1.22)
-       const m=far?3:rr>.029?10:rr>.013?7:rr>.007?5:plot?3:4
+       const m=far?3:rr>.029?10:rr>.013?7:rr>.007?5:plot||row?3:4
        let u
        const first=pos.length/3
        const nodes=ids.map((i,j)=>{
@@ -127,17 +131,17 @@ export function measuredPlants(T,scene,mat){
      if(children[i]||b.y<1.57)continue
      const d=b.clone().sub(a).normalize()
      seed=i+8191*(n+2)
-     const leaf=plot?light>(id===5447?.039:id===5437?.021:id===5415?.11:.062):n?light>.169:light>.018
+     const leaf=row?light>(id===53||id===57?.071:id===7?.068:.031):plot?light>(id===5447?.039:id===5437?.021:id===5415?.11:.062):n?light>.169:light>.018
      if(far&&!leaf)continue
-     for(let j=0;j<(far?2:leaf?5:3);j++){
-       const t=.24+j*(far?.55:.176),angle=rand()*tau,tip=a.clone().lerp(b,t)
+     for(let j=0;j<(far?2:row?leaf?4:2:leaf?5:3);j++){
+       const t=.24+j*(far?.55:row?.226:.176),angle=rand()*tau,tip=a.clone().lerp(b,t)
        const end=tip.clone().addScaledVector(d,.096+.095*rand()).addScaledVector(V(Math.sin(angle),.46,Math.cos(angle)),.067+.056*rand())
        rod(tip,end,.0032,.00155,bark,3)
        if(!leaf)continue
-       const count=far?3:(plot?3:n?2:5)+Math.floor((plot?3:5)*light+rand()*2)
+       const count=far?3:row?3+Math.floor(rand()*2+light*5):(plot?3:n?2:5)+Math.floor((plot?3:5)*light+rand()*2)
        for(let u=0;u<count;u++){
          const joint=tip.clone().lerp(end,(u+1)/count)
-         const green=rand()<(id===5447?.16:id===5437?.33:plot?.89:n?.29:.82)
+         const green=rand()<(row?id===53||id===57?.89:id===5?.65:.42:id===5447?.16:id===5437?.33:plot?.89:n?.29:.82)
          blade(joint,angle+u*2.396,(.042+.041*rand())*(far?1.59:n?1:1.15),(.015+.017*rand())*(far?1.85:n?1:1.14),.027-.066*rand(),green?[122,159,61]:[182,146,64],.64+.5*rand())
        }
      }
@@ -146,6 +150,28 @@ export function measuredPlants(T,scene,mat){
    if(plot){
      // 231-0では案内板と反対側、230-2ではカメラから奥側、232-3はほぼ土、233-2は外周まで草。
      const dx=plot[0]-trees[n][0],dz=plot[1]-trees[n][1],R=plot[3]
+     // Inochi-31。器具外径に20mmを加えた円内と重なる葉だけを除く。
+     // 中心は5400の幹からの差分。平面上で葉を2本の斜辺で挟む。
+     const lamps=id===5400?[[-.392,-.166,.0895,.1062],[-.055,.533,.090,.0922],[.355,-.268,.0965,.1092]]:null
+     function clips(q,t,k,w,tip){
+       const c=Math.cos(t),s=Math.sin(t)
+       for(const [x,z,r,top]of lamps){
+         const u=x-q.x,v=z-q.z
+         if(u*u+v*v>(r+k)**2)continue
+         const a=u*c+v*s,b=Math.abs(v*c-u*s)
+         // 上半分の三角形の内部、または斜辺までの距離が半径以内。
+         const m=.25*k
+         if((a-m)**2+Math.max(0,b-w)**2<=r*r)return true
+         for(const origin of [0,k]){
+           if(origin===k&&tip>top)continue
+           const dx=m-origin
+           if(a>=Math.min(m,origin)&&a<=Math.max(m,origin)&&b<=w*(a-origin)/dx)return true
+           const d=Math.min(1,Math.max(0,((a-origin)*dx+b*w)/(dx*dx+w*w)))
+           if((a-origin-d*dx)**2+(b-d*w)**2<=r*r)return true
+         }
+       }
+       return false
+     }
      const amount=id===5437?10:id===5415?289:236
      for(let i=0;i<(far?Math.ceil(amount*.36):amount);i++){
        seed=(i+401)*31337+id
@@ -162,6 +188,7 @@ export function measuredPlants(T,scene,mat){
          const m=q.clone().add(V(.25*k*Math.cos(t),h*(.27+.45*rand()),.25*k*Math.sin(t)))
          const end=q.clone().add(V(k*Math.cos(t),Math.max(.027,m.y+h*(.45*rand()-.14)),k*Math.sin(t)))
          const v=.93+.62*rand()
+         if(lamps&&clips(q,t,k,w,Math.min(m.y,end.y)))continue
          const o=point(q,[46,73,18],v)
          point(m.clone().add(edge),[97,143,34],v)
          point(m.clone().sub(edge),[121,155,41],v)
@@ -169,20 +196,20 @@ export function measuredPlants(T,scene,mat){
          ix.push(o,o+1,o+2,o+1,o+3,o+2)
        }
      }
-   }else for(let i=0;i<(far?72:168);i++){
+   }else for(let i=0;i<(row?far?37:109:far?72:168);i++){
      seed=(i+173)*107979+(n+1)*831713
      const a=tau*rand(),r=.25+.566*Math.sqrt(rand())
      const x=r*Math.cos(a),z=r*Math.sin(a)
      // 実測座板の支持脚と水平材に寄せない。
-     const slot=(a+(n?.392:.15))*6
+     const slot=(row?a-row[6]:a+(n?.392:.15))*6
      const limit=Math.cos(slot)>.53?.838:.952
      const f=.48+.34*(1+Math.sin(a*3+.7))*.5+.3*rand()
-     const cover=n?1:.57+.43*Math.max(0,Math.cos(a-.16))
-     const high=((n?.161:.201)*f+.157*rand())*cover
-     for(let j=0;j<(far?4:9);j++){
+     const cover=row?(.54+.34*Math.cos(a-(id===53?-.82:id===57?.77:id===52?-2.11:id===1?1.9:id===3?.31:id===5?-1.7:0))):n?1:.57+.43*Math.max(0,Math.cos(a-.16))
+     const high=row?(.086+.141*f+.131*rand())*Math.max(.46,cover):((n?.161:.201)*f+.157*rand())*cover
+     for(let j=0;j<(row?far?3:6:far?4:9);j++){
        const angle=tau*rand()
        const root=V(x+.074*(rand()-.5),.009,z+.074*(rand()-.5))
-       const h=high*(.48+.44*rand()),w=(.009+.009*rand())*(far?1.8:1.)
+       const h=high*(.48+.44*rand()),w=(row?.006+.005*rand():.009+.009*rand())*(far?1.8:1.)
        const base=point(root,[36,57,18],f)
        for(let s=1;s<=2;s++){
         const t=s*.5,d=(.042+.094*rand())*t*t
@@ -194,6 +221,29 @@ export function measuredPlants(T,scene,mat){
         point(q.clone().addScaledVector(u,s===1?-1:-.09),[120,146,48],f*t+.2)
        }
        ix.push(base,base+1,base+2,base+1,base+3,base+2,base+2,base+3,base+4)
+     }
+   }
+   if(row&&id>50){
+     // 233-2・3 で幹から離れて見える低い枝葉。53 は細い立ち上がり。
+     const [x,z,h]=id===53?[-.159,-.44,1.17]:id===57?[.36,.112,.818]:[-.285,-.353,.719]
+     const fine=id===53
+     for(let j=0;j<(fine?2:far?4:7);j++){
+       seed=id*43700+j*214249
+       const angle=tau*rand()
+       const p=V(x+.071*(rand()-.5),.008,z+.071*(rand()-.5))
+       const b=V(x+(fine?.07:.166)*Math.cos(angle),h*(.54+.53*rand()),z+(fine?.075:.17)*Math.sin(angle))
+       rod(p,b,fine?.005:.007,.002,[91,78,39],4)
+       for(let i=0;i<19;i+=far?3:1){
+         const t=.14+.86*(i+1)/19,l=angle+2.39*i
+         const q=p.clone().lerp(b,t)
+         const L=fine?0:(.036+.107*rand())*(1-t*t*.7)
+         const twig=q.clone().add(V(L*Math.cos(l),.68*L,L*Math.sin(l)))
+         if(!fine)rod(q,twig,.0021,.0011,[86,95,40],3)
+         for(let u=0;u<(far?2:4);u++){
+           const joint=q.clone().lerp(twig,(u+1)*.25)
+           blade(joint,l+u*1.87,(fine?.039:.061)+.05*rand(),(fine?.009:.021)*(.81+rand()*.62),.119*rand()-.047,[136,156,76],.57+.65*rand())
+         }
+       }
      }
    }
    if(n===1){
@@ -219,24 +269,24 @@ export function measuredPlants(T,scene,mat){
    g.computeVertexNormals()
    const normals=g.getAttribute('normal').array,packed=new Int8Array(normals.length)
    for(let i=0;i<packed.length;i++)packed[i]=Math.round(127*normals[i])
-   g.setAttribute('normal',new T.Int8BufferAttribute(packed,3,true))
+   g.setAttribute('normal',new T.BufferAttribute(packed,3,true))
    // 有効範囲は原点から7m以内。座標の量子化誤差は軸当たり約0.11mm以下。
    const points=new Int16Array(pos.length)
    for(let i=0;i<points.length;i++)points[i]=Math.round(pos[i]*4681)
-   g.setAttribute('position',new T.Int16BufferAttribute(points,3,true))
+   g.setAttribute('position',new T.BufferAttribute(points,3,true))
    return g
  }
- const list=trees.map(([ox,oz,code],n)=>{
+ const list=trees.concat(stems).map(([ox,oz,code],n)=>{
    const coarse=shape(n,code,true)
    const m=new T.Mesh(coarse,mat)
    m.scale.setScalar(7)
-   m.name=n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
+   m.name=n>=trees.length?'座面の植栽・'+stems[n-trees.length][3]:n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
    m.position.set(ox,0,oz)
    scene.add(m)
    let fine=null,close=false
    return p=>{
      const d=(p.x-ox)**2+(p.z-oz)**2+(p.y-2.5)**2
-     if(n>1?(close?d<22**2:d>=16**2):(close?d<43**2:d>=34**2))return
+     if(n>=trees.length?(close?d<14**2:d>=10**2):n>1?(close?d<22**2:d>=16**2):(close?d<43**2:d>=34**2))return
      close=!close
      if(close&&!fine)fine=shape(n,code,false)
      m.geometry=close?fine:coarse

@@ -73,6 +73,8 @@ vec3 atmosphere(vec3 ray){
     vec3 nightSky=vec3(.009,.019,.055)+c*vec3(.029,.04,.06);
     nightSky+=vec3(.122,.088,.075)*pow(1.-sat(ray.y),8.);
     nightSky+=eventColor*.077*pow(1.-sat(ray.y),3.);
+    // 閉幕の観覧映像では空の青い被りが少ない。地平沿いの灯と実際の光点による照り返しは別に保つ。
+    if(fire>.5)nightSky*=mix(vec3(.72,.60,.54),vec3(.31,.25,.175),smoothstep(.0,.32,ray.y));
     nightSky+=spill*vec3(.17,.14,.13)*pow(sat(dot(normalize(vec3(-.24,.24,1.)),ray)),5.);
     if(droneSky>.5){
       vec3 target=normalize(vec3(-.257,.302,1.));
@@ -413,12 +415,15 @@ void main(){
         base=texture2D(grass,local*.27).rgb*vec3(.69,1.06,.61);
       if(photo.r>.7)base=texture2D(stone,local*.21).rgb*1.32;
       if(r<314.7){
-        vec2 deck=local*vec2(.19,.305);
-        base=texture2D(wood,deck).rgb*vec3(1.048,1.102,1.14);
-        if(dist<45.)n=surfaceNormal(woodNormal,deck,n,cameraPosition-P,.71);
-        base*=.89+.11*smoothstep(.0,.066,abs(fract(deck.y*12.)-.5));
-        base*=.80+.2*smoothstep(.003,.014,abs(fract(local.x/4.)-.5));
         if(r>313.7||r<307.85)base=tile*1.58;
+        else{
+          // RU-in の通路では板目が誘導帯を横切る。13枚の木目画像を一周で整数回にする。
+          vec2 deck=vec2((r-310.)*.195,local.x*(1296./(322.*6.283185307)));
+          vec3 stock=texture2D(wood,deck).rgb;
+          float luma=dot(stock,vec3(.32,.51,.17));
+          base=(.167+.657*mix(vec3(luma),stock,.239))*vec3(.979,1.081,1.244);
+          if(dist<45.)n=surfaceNormal(woodNormal,deck,n,cameraPosition-P,.44);
+        }
       }
     }else{
       vec2 grainDir=U.x>1.5?U:vec2(h*.193,(local.x+local.y)*.27);

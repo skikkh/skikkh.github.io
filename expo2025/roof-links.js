@@ -100,7 +100,7 @@ export function linkBed(x0,z0,out,rand){
 }
 const V=(x,y,z)=>new T.Vector3(x,y,z)
 const steel=[.49,.526,.56],dark=[.179,.19,.21],edge=[.42,.43,.445]
-const wood=[.671,.624,.575],guide=[.797,.674,.475],ridge=[.89,.779,.601]
+const wood=[.671,.624,.575]
 function material(light){
  return new T.ShaderMaterial({uniforms:light.uniforms,vertexColors:true,side:T.DoubleSide,vertexShader:vert,fragmentShader:varying+air+shade+`
  uniform sampler2D wood,grass;
@@ -139,7 +139,10 @@ function material(light){
    gl_FragColor=vec4(haze(outColor,P),1.);
  }`,})
 }
-function build(b,mat){
+function build(b,mat,floor){
+  const west=b.i===1||b.i===4
+  const guide=west?[150/255,140/255,138/255]:[.797,.674,.475]
+  const ridge=west?[155/255,148/255,147/255]:[.89,.779,.601]
   const pos=[],normal=[],uv=[],tint=[],kind=[],ids=[]
   function polygon(points,col,type=2,along=false){
     const [p,q,r]=points,base=pos.length/3,n=q.clone().sub(p).cross(r.clone().sub(p)).normalize()
@@ -282,6 +285,7 @@ function build(b,mat){
     tiles(55.54,-4.83,56.76,-4.97,4,V(0,0,1))
     for(const v of [-5.12,-4.82])dots(56.91,v)
   }
+  const firstTile=ids.length
   if([0,1,3,4].includes(b.i)){
     const u=[34.61,34.18,0,34.7,34.18][b.i]
     if(!b.i){
@@ -292,18 +296,30 @@ function build(b,mat){
   const g=new T.BufferGeometry()
   for(const [name,values,size]of [['position',pos,3],['normal',normal,3],['color',tint,3],['uv',uv,2],['finishId',kind,1]])
     g.setAttribute(name,new T.Float32BufferAttribute(values,size))
+  const tileIndices=west?ids.splice(firstTile):null
   g.setIndex(ids);g.computeBoundingSphere()
   const m=new T.Mesh(g,mat)
+  // 頂点と表示距離を共有し、接続先の本線と同じ材質で誘導面だけ描き分ける。
+  if(west){
+    const tiles=new T.BufferGeometry()
+    for(const key of ['position','normal','color','uv'])tiles.setAttribute(key,g.attributes[key])
+    tiles.setIndex(tileIndices);tiles.boundingSphere=g.boundingSphere
+    const strip=new T.Mesh(tiles,floor)
+    strip.name='西側降り口の誘導面'
+    m.add(strip)
+  }
   m.name='降り口'+b.i
   return m
 }
 export function roofLinks(scene,light){
   const mat=material(light)
+  const floor=light.material(1,null,[1,1,1],true)
+  delete floor.defines.PAVING
   mat.vertexShader='attribute float finishId; varying float surface;\n'+vert.replace('U=uv;','U=uv; surface=finishId;')
   const group=new T.Group()
   group.name='大屋根・降り口と横断路'
   for(const b of stops){
-    const mesh=build(b,mat)
+    const mesh=build(b,mat,floor)
     const lod=new T.LOD()
     const center=mesh.geometry.boundingSphere.center
     lod.position.copy(center);mesh.position.copy(center).negate()

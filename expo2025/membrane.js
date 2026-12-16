@@ -1,4 +1,4 @@
-import {readModel} from './resources.js'
+import {readModel,modelSignal} from './resources.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
 import {field,optics} from './silver.js'
@@ -33,32 +33,69 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   group.name='null²　固定のホルン・鏡面と駆動膜'
   const uniforms={...light.uniforms,silverField:wrap(silver),secondaryLED:light.uniforms.hornSignal,logotype:wrap(lettering()),letter:wrap(0),twists:wrap(new T.Vector4()),strokes:wrap(Array.from({length:4},()=>new T.Vector4())),flexion:wrap(Array.from({length:4},()=>new T.Vector4())),localScene:wrap(cube.texture),origin:wrap(probe)}
   scene.add(group);group.visible=false
-  let prepared=false
+  // 近景の切替時は待っている区画だけを離脱させる。通信は一度だけで、全体の停止時には中断。
+  // 別の館へ移ったままなら展開済みのバイト列だけを短時間で手放し、立体は作らない。
+  let prepared=false,packet=null,expiry
+  function forget(){
+    packet=null
+    clearTimeout(expiry)
+  }
+  modelSignal.addEventListener('abort',forget,{once:true})
   async function prepare(signal){
-    if(prepared)return
-    const array=await unpack('irises',signal)
-    if(signal?.aborted)return
+    if(prepared||signal?.aborted||modelSignal.aborted)return
+    if(!packet){
+      const job=packet=unpack('irises',modelSignal)
+      job.then(()=>{
+        if(job===packet)expiry=setTimeout(forget,12000)
+      },()=>{if(job===packet)forget()})
+    }
+    let array,leave
+    try{
+      array=signal?await Promise.race([packet,new Promise(done=>{
+        leave=()=>done(null)
+        signal.addEventListener('abort',leave,{once:true})
+      })]):await packet
+    }finally{
+      if(leave)signal.removeEventListener('abort',leave)
+    }
+    if(!array||prepared||signal?.aborted||modelSignal.aborted)return
+    forget()
     const dv=new DataView(array)
     const size=dv.getUint32(0,true)
     const {tags,meshes}=JSON.parse(new TextDecoder().decode(new Uint8Array(array,4,size)))
-    let offset=4+size
+    // 読みかけの配列から一部だけを会場に足すと再取得時に重複する。先に終端まで照合。
+    const bytes=n=>{
+      if(!Number.isSafeInteger(n)||n<0)throw Error('null² の形状データ件数')
+      return n
+    }
+    let offset=4+size,end=offset
+    for(const [,n] of tags)end+=bytes(n)
+    for(const [,n,m] of meshes)end+=36*bytes(n)+2*bytes(m)
+    if(end!==array.byteLength)throw Error('null² の形状データ長')
+    const parts=new T.Group(),mappings=[]
     for(const [name,n] of tags){
-      table.set(name,new Uint8Array(array,offset,n).slice());offset+=n
+      mappings.push([name,new Uint8Array(array,offset,n).slice()]);offset+=n
     }
     for(const [id,count,total,direction,focus,radius] of meshes){
       const geometry=new T.BufferGeometry()
-      const raw=new Float32Array(array.slice(offset,offset+count*36));offset+=count*36
+      const raw=offset%4?new Float32Array(array.slice(offset,offset+count*36)):new Float32Array(array,offset,count*9)
+      offset+=count*36
       const points=new Float32Array(count*3),normals=points.slice(),params=points.slice()
       const v=(-.367)**2+.93**2
-      for(let i=0;i<count;i++){
-        const [x,y,z,nx,ny,nz,d,r,h]=raw.subarray(i*9,i*9+9)
-        points.set([origin.x+(-.367*x-.93*z)/v,y,origin.z+(.93*x-.367*z)/v],3*i)
-        normals.set([nx,ny,nz],3*i);params.set([d,r,h],3*i)
+      for(let i=0,p=0;i<raw.length;i+=9,p+=3){
+        const x=raw[i],z=raw[i+2]
+        points[p]=origin.x+(-.367*x-.93*z)/v
+        points[p+1]=raw[i+1]
+        points[p+2]=origin.z+(.93*x-.367*z)/v
+        normals[p]=raw[i+3];normals[p+1]=raw[i+4];normals[p+2]=raw[i+5]
+        params[p]=raw[i+6];params[p+1]=raw[i+7];params[p+2]=raw[i+8]
       }
       for(const [name,array] of [['position',points],['normal',normals],['mechanical',params]])geometry.setAttribute(name,new T.BufferAttribute(array,3))
       geometry.setIndex(new T.BufferAttribute(new Uint16Array(array.slice(offset,offset+total*2)),1));offset+=total*2
-      instrument(group,uniforms,common,geometry,id,direction,focus,radius)
+      instrument(parts,uniforms,common,geometry,id,direction,focus,radius)
     }
+    for(const [name,value] of mappings)table.set(name,value)
+    group.add(...parts.children)
     prepared=true
   }
   if(film)await prepare()

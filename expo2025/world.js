@@ -10,7 +10,7 @@ import {install as emiratesGlass} from './emirates-glass.js'
 import {install as nordicScreen} from './nordic-screen.js'
 import {install as brazilBay} from './brazil-bay.js'
 import {volumeLimit,adaptVolumes} from './volume-layers.js'
-import {releaseRing} from './static-memory.js'
+import {releaseRing,releaseForest} from './static-memory.js'
 import {beginModels,endModels,readModel,modelSignal} from './resources.js'
 import {roofLinks} from './roof-links.js'
 import {indiaRoof} from './india.js'
@@ -136,7 +136,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const originalGround=terrainMap.park.ground
   terrainMap.ground=terrainMap.park.ground=(x,z)=>sumitomoHall.level(x,z)??eastInner.level(x,z)??originalGround(x,z)
   const crossings=ringCrossings(scene,light,terrainMap.ground)
-  const tactiles=tactile(scene,light,terrainMap.ground,mobile)
+  const tactiles=tactile(scene,light,terrainMap.ground,mobile,terrainMap)
   island(scene,light,terrainMap.park)
   const parkMist=inochi(scene,light,mobile)
   const drinks=vending(scene,light,mobile)
@@ -377,7 +377,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   }
   endModels()
   adaptVolumes(scene)
-  if(!film)releaseRing(ring)
+  if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
   return {crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

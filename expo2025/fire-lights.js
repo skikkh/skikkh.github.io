@@ -4,32 +4,51 @@ import {unpack} from './data.js'
 
 export async function fireLights(){
   const [points,traces]=await Promise.all([unpack('fire-lights'),unpack('fire-arcs')])
-  return decodeFireLights(points,traces)
+  // 展開した直後の専用バッファに座標を戻し、二重保持を避ける。
+  return decodeFireLights(points,traces,true)
 }
 
-export function decodeFireLights(buffer,traces){
+export function decodeFireLights(buffer,traces,reuse=false){
   const view=new DataView(buffer)
   if(view.getUint32(0,false)!==0x464c5331)throw Error('花火の発光データ形式')
   const frames=view.getUint32(4,true),points=view.getUint32(8,true)
   if(frames<2||points<1||buffer.byteLength!==16+8*frames+12*points)
     throw Error('花火の測定数')
-  // FLT2。4成分の長軸・散乱光に続け、極大点が重なって分離できない領域を記録する。
+  // 発光の長軸と散乱光、重なり、近い光の間に独立した極大が見える粒の順。
   const lengths=new DataView(traces)
   const boundary=8+4*points,origin=boundary+4*(frames+2)
-  if(traces.byteLength<origin||lengths.getUint32(0)!==0x464c5432||lengths.getUint32(4,true)!==points||
+  if(traces.byteLength<origin||lengths.getUint32(0)!==0x464c5433||lengths.getUint32(4,true)!==points||
      lengths.getUint32(boundary)!==0x46524731)throw Error('花火の光跡の測定数')
   const spans=new Int8Array(traces,8,4*points)
   const split=new Uint32Array(traces,boundary+4,frames+1)
   const diffuse=split[frames]
-  if(split[0]||origin+diffuse*10!==traces.byteLength)throw Error('散乱光の測定数')
+  const fineHeader=origin+diffuse*10,borigin=fineHeader+4*(frames+2)
+  if(split[0]||borigin>traces.byteLength||lengths.getUint32(fineHeader)!==0x46445434)
+    throw Error('散乱光の測定数')
+  // 散乱光の件数によって境界が2バイトずれるため、時刻表だけを読み直す。
+  const grains=new Uint32Array(frames+1)
+  for(let j=0;j<=frames;j++)grains[j]=lengths.getUint32(fineHeader+4+j*4,true)
+  const fine=grains[frames]
+  if(grains[0]||borigin+9*fine+Math.ceil((points+fine)/2)!==traces.byteLength)throw Error('細光の測定数')
+  const advance=new Uint8Array(traces,borigin,fine)
+  const delta=new Int8Array(traces,borigin+fine,3*fine)
+  const detail=new Uint8Array(traces,borigin+4*fine,2*fine)
+  const fineAxis=new Int8Array(traces,borigin+6*fine,3*fine)
+  // 斜め客席から光の筋を直角に横切って測った半値全幅。0は測定対象外。
+  const widths=new Uint8Array(traces,borigin+9*fine)
+  const code=i=>(widths[i>>1]>>((i&1)*4))&15
   const ms=new Uint32Array(buffer,12,frames),start=new Uint32Array(buffer,12+frames*4,frames+1)
   let offset=16+frames*8
-  const bytes=new Uint8Array(buffer)
+  const bytes=new Uint8Array(buffer),prev=new Uint16Array(points)
+  // 逆引き表を作る前だけ、同じ領域に変換前の各軸を退避。
+  const temp=reuse?new Uint8Array(prev.buffer):null
   function coordinate(){
-    const q=new Int16Array(points)
+    const q=reuse?new Int16Array(buffer,offset,points):new Int16Array(points)
+    if(reuse)temp.set(bytes.subarray(offset,offset+2*points))
+    const src=reuse?temp:bytes,base=reuse?0:offset
     let n=0
     for(let i=0;i<points;i++){
-      n+=bytes[offset+i]|(bytes[offset+i+points]<<8)
+      n+=src[base+i]|(src[base+i+points]<<8)
       q[i]=n
     }
     offset+=points*2
@@ -39,12 +58,13 @@ export function decodeFireLights(buffer,traces){
   const rgb=new Uint16Array(buffer,offset,points)
   const power=new Uint8Array(buffer,offset+2*points,points)
   const width=new Uint8Array(buffer,offset+3*points,points)
-  const next=new Uint16Array(buffer,offset+4*points,points),prev=new Uint16Array(points)
+  const next=new Uint16Array(buffer,offset+4*points,points)
+  if(reuse)prev.fill(0)
   let capacity=0
   if(start[0]!==0||start[frames]!==points)throw Error('花火の発光区間')
   for(let j=0;j<frames;j++){
     const a=start[j],b=start[j+1],c=start[j+2]??b
-    if(b<a||b>points||(j&&ms[j]<=ms[j-1]))throw Error('花火の収録時刻')
+    if(b<a||c<b||c>points||(j&&ms[j]<=ms[j-1]))throw Error('花火の収録時刻')
     let count=b-a
     for(let i=a;i<b;i++){
       if(!next[i])continue
@@ -53,12 +73,20 @@ export function decodeFireLights(buffer,traces){
       prev[k]=next[i]
     }
     for(let k=b;k<c;k++)if(!prev[k])count++
-    if(split[j]>split[j+1])throw Error('散乱光の区間')
-    capacity=Math.max(count+split[Math.min(j+2,frames)]-split[j],capacity)
+    if(split[j]>split[j+1]||split[j+1]>diffuse)throw Error('散乱光の区間')
+    if(grains[j]>grains[j+1]||grains[j+1]>fine)throw Error('細光の区間')
+    let anchor=0
+    for(let m=grains[j];m<grains[j+1];m++){
+      anchor+=advance[m]
+      if(anchor>=b-a||detail[m]>=192)
+        throw Error('細光の参照')
+    }
+    const end=Math.min(j+2,frames)
+    capacity=Math.max(count+split[end]-split[j]+grains[end]-grains[j],capacity)
   }
-  // 書出順は x,y,z, 半値半径, R,G,B, 相対光度, 直前のx,y,z, 根拠区分。
+  // x,y,z, 半値半径, R,G,B, 相対光度, 直前のx,y,z, 根拠区分, 観測半値全幅, 測定の寄与率。
   // 返す点数だけを描く。dstの末尾は更新しない。同じ時刻へ戻れば同じ結果を得る。
-  const stride=12
+  const stride=14
   function sample(t,dst,arcs){
     const at=Math.round(t*1e6)*.001
     if(!Number.isFinite(at)||at<ms[0]||at>ms[frames-1])return 0
@@ -78,7 +106,10 @@ export function decodeFireLights(buffer,traces){
       dst[d]=(v*x[i]+u*x[k])*.125
       dst[d+1]=(v*y[i]+u*y[k])*.125
       dst[d+2]=(v*z[i]+u*z[k])*.125
+      const a0=arcs?code(i):0,b0=arcs?code(k):0
       dst[d+3]=((width[i]&63)*v+(width[k]&63)*u)*.1
+      dst[d+12]=a0||b0?.95+.2*((a0||b0)*v+(b0||a0)*u):0
+      dst[d+13]=(a0?v:0)+(b0?u:0)
       const r=rgb[i],s=rgb[k]
       dst[d+4]=((r>>11)*v+(s>>11)*u)/31
       dst[d+5]=(((r>>5)&63)*v+((s>>5)&63)*u)/63
@@ -120,13 +151,39 @@ export function decodeFireLights(buffer,traces){
         dst[j+6]=lengths.getUint8(offset+9)/255
         dst[j+7]=gain
         dst[j+8]=dst[j];dst[j+9]=dst[j+1];dst[j+10]=dst[j+2];dst[j+11]=-1
+        dst[j+12]=dst[j+13]=0
         arcs[4*n]=arcs[4*n+1]=arcs[4*n+2]=0
         arcs[4*n+3]=-1
         n++
       }
     }
-    if(arcs){region(lo,1-f);if(f>0)region(hi,f)}
+    // 本体と区別できた明点。観測位置・色を保ち、前後の非対応点を線でつながない。
+    function speckles(frame,gain){
+      let anchor=start[frame]
+      for(let k=grains[frame];k<grains[frame+1];k++){
+        anchor+=advance[k]
+        const i=anchor,j=n*stride,s=4*n
+        dst[j]=dst[j+8]=x[i]*.125+delta[k]*.25
+        dst[j+1]=dst[j+9]=y[i]*.125+delta[k+fine]*.25
+        dst[j+2]=dst[j+10]=z[i]*.125+delta[k+2*fine]*.25
+        const q=code(points+k)
+        dst[j+3]=0;dst[j+12]=q?.95+.2*q:0;dst[j+13]=q?1:0
+        const c=detail[k],peak=c>>6
+        dst[j+4+peak]=1
+        dst[j+4+(peak+1)%3]=((c>>3)&7)/7
+        dst[j+4+(peak+2)%3]=(c&7)/7
+        dst[j+7]=gain*detail[k+fine]/255
+        dst[j+11]=-2
+        arcs[s]=fineAxis[k]*.5;arcs[s+1]=fineAxis[k+fine]*.5
+        arcs[s+2]=fineAxis[k+fine*2]*.5;arcs[s+3]=-2
+        n++
+      }
+    }
+    if(arcs){
+      region(lo,1-f);if(f>0)region(hi,f)
+      speckles(lo,1-f);if(f>0)speckles(hi,f)
+    }
     return n
   }
-  return {sample,stride,capacity,frames,points,diffuse,ms,start}
+  return {sample,stride,capacity,frames,points,diffuse,fine,ms,start}
 }

@@ -1,5 +1,6 @@
 // トイレ1「GARDEN FOR YUMESHIMA」。TOTOの平面図に合わせた壁の折点を
 // 点群の反射線へ剛体変換。内部は一般公開側から確認できる範囲。
+import {plantCourt} from './yard-planting.js'
 import {courtDetail} from './courtyard-wash.js'
 import {workbench} from './facility-kit.js'
 const K=.03532051,A=-.00025283
@@ -128,7 +129,7 @@ export function gardenRestroom(scene,light,ground){
   }
   // 竣工平面図に基づく中庭の植栽縁と通路の境。
   const garden=[[383,81],[354,95],[363,129],[336,131],[339,168],[374,166],[366,270],[452,273],[503,300],[541,279],[581,293],[575,270],[598,261],[566,214],[582,159],[556,172],[529,58],[501,92],[477,39],[474,53],[434,3],[412,18],[433,93]].map(xy)
-  slab(garden,.002,.029,0x857d70)
+  slab(garden,.002,.547,0x817c73)
   courtDetail(kit,xy,wall,garden)
-  return kit.end()
+  return plantCourt(kit.end(),garden,light)
 }

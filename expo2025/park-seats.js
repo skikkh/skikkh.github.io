@@ -1,3 +1,5 @@
+import {springGarden,springBed,springTree,springBlocked} from './garden-spring.js'
+import {stems} from './park-stems.js'
 import {measuredPlants,localPlant,openPlots} from './park-plants.js'
 import {solidFootings} from './collar.js'
 import * as T from './lib/three.module.min.js'
@@ -45,7 +47,7 @@ const tau=Math.PI*2,cs=Math.cos,sn=Math.sin
 // 傘と座板を拾った座標及び一つの株の重複だけを除く。元の樹冠の乱数列は維持。
 export function parkNonTree(x,z){
  // 独立した実測株を下で描く。共通の幹と樹冠を二重に生成しない。
- if(localPlant(x,z))return true
+ if(springTree(x,z)||localPlant(x,z))return true
  if(x===-54.361&&z===141.885||x===-17.749&&z===177.362)return true
  // 南西の2基の傘と、座板で止まり幹の連続がない4点。元の生成順を変えない。
  if(x< -84&&x> -98&&z>149&&z<154&&(
@@ -151,6 +153,7 @@ function canyonMesh(scene,light){
 // 壁や座面を下草に誤認した地表を、立ち上がりの内側でだけ除外する。
 // t.data は展開後の当該区画用。shadowOnly の共有領域には書かない。
 export function prepareCanyon(cells,key){
+ springBed(cells,key)
  // 既存の20cm格子表土が実測の開口からにじまないようにする。隣接床と高さは変えない。
  for(const [x,z,,r] of openPlots){
    for(let v=Math.floor(z*5)-8;v<=Math.ceil(z*5)+8;v++)
@@ -267,7 +270,7 @@ const mast=[-43.766,101.744]
 register(...mast,.338)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
- if(canyonBlocked(x,z))return true
+ if(springBlocked(x,z)||canyonBlocked(x,z))return true
  const group=cells.get(cell(x,z))
  if(group)for(const [u,v,r,foot] of group){
    const a=x-u,b=z-v
@@ -284,6 +287,19 @@ export function parkSeatBlocked(x,z){
 // 既存の本数・草丈・色・向き・生成順を保持。根元の高さは移動先の地表から再取得。
 export function fitParkFoliage(t,rows,ground){
  if(t.x===-240&&t.z===-256)return canyonFoliage(t,rows)
+ // 座面内で置換する7株。区画内で低木を二重生成しない。
+ if(t.x>=-48&&t.x<=-32&&t.z>=120&&t.z<=152){
+   for(const [x,z] of stems){
+     if(x<t.x-1||x>t.x+9||z<t.z-1||z>t.z+9)continue
+     let n=0
+     for(let i=0;i<rows.length;i+=9){
+       if((rows[i]-x)**2+(rows[i+2]-z)**2<.97**2)continue
+       if(i!==n)rows.copyWithin(n,i,i+9)
+       n+=9
+     }
+     rows=rows.subarray(0,n)
+   }
+ }
  // 置換先の株元を二重描画しない。隣接する植栽は残す。
  if(t.x>=-64&&t.x<=-16&&t.z>=128&&t.z<=184){
    let next=0
@@ -578,6 +594,7 @@ export function parkSeats(scene,light){
  const group=new T.Group(),shadow=contacts(group)
  group.name='いのちパーク・円形座面と日傘'
  const metal=light.material(10,null,[1,1,1],true),matte=light.material(5,null,[1,1,1],true)
+ const updateGarden=springGarden(T,scene,light)
  const updatePlants=measuredPlants(T,scene,matte)
  const canyonGroup=canyonMesh(scene,light)
  const plantersGroup=boxesOfSoil(scene,matte)
@@ -631,6 +648,7 @@ export function parkSeats(scene,light){
  shadow.add()
  scene.add(group)
  return p=>{
+   updateGarden(p)
    updatePlants(p)
    canyonGroup.visible=p.y<135&&Math.abs(p.x+235)<112&&Math.abs(p.z+252)<112
    plantersGroup.visible=p.y<130&&Math.abs(p.x+239)<100&&Math.abs(p.z-27)<100

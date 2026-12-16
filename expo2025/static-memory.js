@@ -18,6 +18,18 @@ export function uploadLighting(renderer,...textures){
   }
 }
 
+// 静けさの森の地形は植栽の被覆を加え終えてから対象にする。
+// 歩行・植栽判定は relief の高さ表と区分図を参照する。どちらにも触れない。
+export function releaseForest(scene){
+  for(const mesh of scene.children){
+    if(mesh.name!=='静けさの森・築山と歩道')continue
+    const g=mesh.geometry
+    if(!g.boundingSphere||!g.attributes.bankInk||!g.attributes.bedCover)continue
+    if(!g.boundingBox)g.computeBoundingBox()
+    for(const a of [g.index,...Object.values(g.attributes)])a.onUpload(releaseArray)
+  }
+}
+
 // 常設の木組みだけ。歩行用の高さ表は別配列。可動部の101、昇降設備、近景は対象外。
 // Three.js r180 はバッファ作成時に型と長さを保持。喪失時はアプリ全体を再読込。
 function releaseArray(){discard(this.array);this.array=null}

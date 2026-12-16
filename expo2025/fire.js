@@ -5,6 +5,7 @@ import {fireLights} from './fire-lights.js'
 // 幅は光点の半値半径を基準に、画素より小さな光もサブピクセルで連続に描く。
 const vertexShader=`
   attribute vec4 here,colour,earlier,axis;
+  attribute vec2 profile;
   uniform float pixelHeight;
   varying vec4 tint;
   varying vec3 tube;
@@ -16,14 +17,33 @@ const vertexShader=`
       gl_Position=vec4(2.,2.,2.,1.);
       scatter=vec2(0.);tint=vec4(0.);tube=vec3(0.);return;
     }
+    float focal=.5*pixelHeight*projectionMatrix[1][1];
+    float px=focal/(-p.z);
+    // 斜め客席で一点ごとに測った光の角径。高解像度でも芯の面積を保つ。
+    float relative=length(here.xyz-vec3(-1.2823,.935,213.003))*px/392.;
+    // 保持された角幅を今のカメラへ投影。スケールの小さい時にも画素被覆を保つ。
+    float angular=max(.11,(profile.x*profile.x-1.43)/6.5);
+    float crossWidth=sqrt(.08+angular*relative*relative);
+    if(axis.w< -1.5){
+      float spread=profile.y>.5?crossWidth*1.025:sqrt(.109+.241*relative*relative);
+      vec3 extent=mat3(viewMatrix)*axis.xyz;
+      vec2 projected=(extent.xy+p.xy*extent.z/(-p.z))*px;
+      float len=length(projected);
+      vec2 tangent=len>.01?projected/len:vec2(1.,0.);
+      float segment=min(len*.87,54.*spread);
+      vec2 cell=position.xy*vec2(6.*spread+segment,6.*spread);
+      p.xy+=(cell.x*tangent+cell.y*vec2(-tangent.y,tangent.x))/px;
+      tube=vec3(cell,segment*.5)/spread;
+      gl_Position=projectionMatrix*p;
+      tint=vec4(colour.rgb,colour.a*mix(1.84,.811,smoothstep(0.,4.,len))*smoothstep(.02,.68,relative));
+      scatter=vec2(-1.,0.);return;
+    }
     if(axis.w<0.){
       p.xy+=position.xy*5.6*here.w;
       gl_Position=projectionMatrix*p;
       tube=vec3(position.xy*5.6,0.);
-      tint=colour;scatter=vec2(-1.,0.);return;
+      tint=vec4(colour.rgb,colour.a);scatter=vec2(-1.,0.);return;
     }
-    float focal=.5*pixelHeight*projectionMatrix[1][1];
-    float px=focal/(-p.z);
     vec2 motion=(q.xy/max(.12,-q.z)-p.xy/(-p.z))*focal;
     vec3 span=mat3(viewMatrix)*axis.xyz;
     vec2 track=(span.xy+p.xy*span.z/(-p.z))*px;
@@ -33,20 +53,21 @@ const vertexShader=`
     vec2 shortPath=motion*min(.11,px*.90/max(length(motion),.001));
     vec2 movement=mix(shortPath,track,smoothstep(.0,1.2,observed));
     float r=clamp(here.w*px,.01,24.);
-    float sigma=sqrt(.166+pow(r*mix(.50,.26,smoothstep(.8,4.,observed)),2.));
+    float spot=sqrt(.169+pow(r*mix(.49,.245,smoothstep(.8,4.,observed)),2.));
+    float sigma=mix(spot,clamp(crossWidth*.90,.27,24.),profile.y);
     float lengthPx=length(movement);
     vec2 along=lengthPx>.001?movement/lengthPx:vec2(1.,0.);
-    float tail=min(lengthPx*.86,32.*sigma);
-    float radius=clamp(.0136*length(here.xyz-vec3(-1.2823,.935,213.003))*px,1.28,44.);
+    float tail=min(lengthPx*mix(.43,.83,smoothstep(2.,8.,observed)),23.*sigma);
+    float radius=clamp(5.35*relative,1.30,42.);
     float pad=max(5.*sigma,(axis.w>.007?2.7:1.5)*radius);
     vec2 cell=vec2(mix(-pad,tail+pad,uv.x),position.y*2.*pad);
     p.xy+=((cell.x-tail*.41)*along+cell.y*vec2(-along.y,along.x))/px;
     gl_Position=projectionMatrix*p;
     tube=vec3(cell,tail)/sigma;
     scatter=vec2(axis.w,sigma/radius);
-    float coverage=mix(.38,1.,smoothstep(0.,.9,r))*min(1.,px*25.);
+    float coverage=mix(.94*mix(.38,1.,smoothstep(0.,.9,r)),.721,profile.y)*min(1.,px*25.);
     vec3 hue=colour.rgb/max(.001,max(colour.r,max(colour.g,colour.b)));
-    hue*=mix(vec3(1.),hue,.62);
+    hue=mix(hue,vec3(1.),.055);
     tint=vec4(hue,colour.a*coverage);
   }
 `
@@ -56,7 +77,8 @@ const fragmentShader=`
   varying vec2 scatter;
   void main(){
     if(scatter.x<0.){
-      float power=max(0.,exp(-.5*dot(tube.xy,tube.xy))-.02);
+      vec2 local=vec2(max(0.,abs(tube.x)-tube.z),tube.y);
+      float power=max(0.,exp(-.5*dot(local,local))-.02);
       gl_FragColor=vec4(tint.rgb,tint.a*power);return;
     }
     float s=clamp(tube.x,0.,tube.z);
@@ -64,9 +86,11 @@ const fragmentShader=`
     float r2=dot(d,d);
     float trail=1.-.52*s/(tube.z+1.);
     float core=exp(-.5*r2),rim=exp(-.113*r2);
-    float radius2=r2*scatter.y*scatter.y;
-    float halo=scatter.x*(exp(-.5*radius2)-.026)*.83;
-    float direct=trail*(1.68*core+rim*.20);
+    // 光跡は芯だけに残す。散乱は観測された重心から丸く減衰させる。
+    vec2 center=vec2(tube.x-.41*tube.z,tube.y)*scatter.y;
+    float radius2=dot(center,center);
+    float halo=scatter.x*(exp(-.5*radius2)-.026);
+    float direct=trail*(1.56*core+rim*.21);
     gl_FragColor=vec4(tint.rgb,tint.a*direct+max(0.,halo));
   }
 `
@@ -81,6 +105,7 @@ export async function fireworks(light,pixel){
   for(const [i,key] of ['here','colour','earlier'].entries()){
     geo.setAttribute(key,new T.InterleavedBufferAttribute(stream,4,i*4))
   }
+  geo.setAttribute('profile',new T.InterleavedBufferAttribute(stream,2,12))
   const arcs=new T.InstancedBufferAttribute(new Float32Array(score.capacity*4),4)
   arcs.setUsage(T.DynamicDrawUsage)
   geo.setAttribute('axis',arcs)

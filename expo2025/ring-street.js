@@ -3,6 +3,10 @@
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
 import {inochiFurniture,inochiFurnitureBlocked} from './inochi-furniture.js'
+import {westGatePost,westGateBlocked} from './west-gate-post.js'
+import {pavementSigns} from './pavement-signs.js'
+import {westPaving} from './west-paving.js'
+import {chowaFittings,chowaBlocked} from './chowa-fittings.js'
 import {ringDrains} from './ring-drain.js'
 import {southStreet,southBlocked} from './south-street.js'
 import {directory} from './ring-directory.js'
@@ -26,7 +30,7 @@ function place([x,z,a],u,v){return [x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a
 const pipe=place(panel,.502,0)
 const fixed=[board,panel,box]
 export function ringStreetBlocked(x,z){
-  if(southBlocked(x,z)||inochiFurnitureBlocked(x,z))return true
+  if(chowaBlocked(x,z)||westGateBlocked(x,z)||southBlocked(x,z)||inochiFurnitureBlocked(x,z))return true
   if(x<297||x>312||z<75||z>85)return false
   for(const [u,v,a,w,d] of fixed){
     const c=Math.cos(a),s=Math.sin(a),p=x-u,q=z-v
@@ -38,6 +42,10 @@ export function ringStreetBlocked(x,z){
 }
 
 export function ringStreet(scene,light,nav,batch){
+  const western=westGatePost(scene,light,nav,batch)
+  const signs=pavementSigns(scene,light,nav)
+  const westLids=westPaving(scene,light,nav)
+  const chowa=chowaFittings(scene,light,nav,batch)
   const drain=ringDrains(scene,light)
   const southern=southStreet(scene,light,nav,batch)
   const park=inochiFurniture(scene,light,nav,batch)
@@ -155,6 +163,10 @@ export function ringStreet(scene,light,nav,batch){
   return p=>{
     park(p)
     drain(p)
+    signs(p)
+    westLids(p)
+    chowa(p)
+    western(p)
     southern(p)
     const d=(p.x-305)**2+(p.z-80)**2
     group.visible=d<148**2&&p.y<65

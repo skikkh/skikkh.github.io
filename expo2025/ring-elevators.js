@@ -193,7 +193,7 @@ function landing(root,b,y,mat,glass,s){
   return doors
 }
 // 西と北西の乗場。既存の steps の上面を拾い、幅員や勾配、柱の切り欠きを保存する。
-function deck(s,b,steps){
+function deck(s,b,steps,tileBatch){
   const pos=steps.attributes.position,first=b.id===4?41549:3528
   const local=i=>{
     const p=V().fromBufferAttribute(pos,steps.index.getX(i))
@@ -241,6 +241,10 @@ function deck(s,b,steps){
   fence([-7.315,-2.91],[-3.945,-3.02],3)
   fence([-3.945,-3.02],[-3.82,front],3)
   // 黄色い点群の帯と実写に対応する区間。既設の内周路に達する手前まで。
+  // 5号機の誘導材だけを屋上本線と同じ照明・反射に渡す。
+  const guideBase=tileBatch?new T.Color(150/255,140/255,138/255):0xe7bd60
+  const guideRib=tileBatch?new T.Color(155/255,148/255,147/255):0xf8d075
+  if(tileBatch)s=tileBatch
   const tile=(a,l,n)=>{
     const dx=(l[0]-a[0])/n,dz=(l[1]-a[1])/n,length=Math.hypot(dx,dz)
     const p=(j,k,h)=>at(a[0]+dx*j-dz*k/length,a[1]+dz*j+dx*k/length,h)
@@ -249,8 +253,8 @@ function deck(s,b,steps){
         const [x,y]=[j+.006,j+.994]
         s.top([p(x,k-w,h),p(y,k-w,h),p(y,k+w,h),p(x,k+w,h)],c,0)
       }
-      strip(.148,0,.006,0xe7bd60)
-      for(const k of [-.108,-.036,.036,.108])strip(.009,k,.011,0xf8d075)
+      strip(.148,0,.006,guideBase)
+      for(const k of [-.108,-.036,.036,.108])strip(.009,k,.011,guideRib)
     }
   }
   const v=b.id===4?1.98:2.05,x=b.id===4?-4.85:-4.95
@@ -260,8 +264,8 @@ function deck(s,b,steps){
   const from=x-.14,length=(center-.45-from)/17
   for(let j=0;j<17;j++){
     const a=from+length*(j+.5)
-    s.box(a,b.h+.003,v,length-.004,.006,.296,0xe7bd60)
-    for(const k of [-.108,-.036,.036,.108])s.box(a,b.h+.0085,v+k,length-.02,.005,.018,0xf8d075)
+    s.box(a,b.h+.003,v,length-.004,.006,.296,guideBase)
+    for(const k of [-.108,-.036,.036,.108])s.box(a,b.h+.0085,v+k,length-.02,.005,.018,guideRib)
   }
   function dots(u,d){
     const normal=d<.65?V(0,.65,b.sill).normalize():axis
@@ -276,12 +280,12 @@ function deck(s,b,steps){
     const plate=h=>[[-1,-1],[-1,1],[1,1],[1,-1]].map(([a,l])=>point(u+a*.148,d+l*.148,h))
     const top=plate(.006)
     sides(plate(0),top,0xb78444)
-    s.top(top,0xe7bd60,0,normal)
+    s.top(top,guideBase,0,normal)
     for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
       const a=u+i*.06,l=d+j*.06,hi=ring(a,l,.007,.011)
       sides(ring(a,l,.012,.006),hi,0xd8a957)
-      s.top(hi.slice(0,4),0xf8d075,0,normal)
-      s.top([hi[0],...hi.slice(3)],0xf8d075,0,normal)
+      s.top(hi.slice(0,4),guideRib,0,normal)
+      s.top([hi[0],...hi.slice(3)],guideRib,0,normal)
     }
   }
   for(const u of [center-.15,center+.15])dots(u,.50)
@@ -289,13 +293,19 @@ function deck(s,b,steps){
   const step=(v-.45-.65)/3
   for(let j=0;j<3;j++){
     const d=.65+step*(j+.5)
-    s.box(center,b.h+.003,d,.296,.006,step-.004,0xe7bd60)
-    for(const k of [-.108,-.036,.036,.108])s.box(center+k,b.h+.0085,d,.018,.005,step-.02,0xf8d075)
+    s.box(center,b.h+.003,d,.296,.006,step-.004,guideBase)
+    for(const k of [-.108,-.036,.036,.108])s.box(center+k,b.h+.0085,d,.018,.005,step-.02,guideRib)
   }
 }
-function shaft(parent,b,mat,glass,steps){
+function shaft(parent,b,mat,glass,steps,light){
   const g=group(parent,'昇降路'),s=batch(),p=batch(),W=b.width*.5,D=b.depth,H=b.top-.15
-  if(b.id!==6)deck(s,b,steps)
+  const tiles=b.id===5?batch():null
+  if(b.id!==6)deck(s,b,steps,tiles)
+  if(tiles){
+    const floor=light.material(1,null,[1,1,1],true)
+    delete floor.defines.PAVING
+    tiles.add(g,floor,'5号機の誘導面')
+  }
   const lower=landing(g,b,.008,mat,glass,s),upper=landing(g,b,b.h+b.sill,mat,glass,s)
   const rail=H/2
   for(const side of [-1,1]){
@@ -493,7 +503,7 @@ function bank(scene,light,b,steps){
   root.position.set(b.x,0,b.z);root.rotation.y=-b.a-Math.PI/2
   const signals={value:V(0,1,0)},mat=material(light,false,signals),glass=material(light,true,signals)
   const east=b.id<=3?eastBank(root,b,mat,glass,steps,{batch,group,label,leaf,V}):null
-  const {lower,upper}=east??shaft(root,b,mat,glass,steps)
+  const {lower,upper}=east??shaft(root,b,mat,glass,steps,light)
   sign(root,b)
   const car=east?.car??cabin(root,mat,glass)
   let ride,parked,offset=0

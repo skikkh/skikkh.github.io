@@ -162,7 +162,7 @@ const hashes={
   "model/escalier.json": "1d64a8a999",
   "model/facades.dat": "4307963e1e",
   "model/fan-points.dat": "5da8c43897",
-  "model/fire-arcs.dat": "aafb8e2d35",
+  "model/fire-arcs.dat": "5f96b23b14",
   "model/fire-lights.dat": "c69af53d12",
   "model/fixed-glints.dat": "bfd727a112",
   "model/fixtures.json": "8aa1272c30",
