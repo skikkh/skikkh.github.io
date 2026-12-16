@@ -8,6 +8,12 @@ import {ukBlock} from './uk-block.js'
 import {japanBoard} from './japan-board.js'
 import {luxFrame,luxRoof} from './lux-frame.js'
 import {kuraFront} from './kura-front.js'
+import {nepalCourt} from './nepal-court.js'
+import {earthShelf} from './earth-shelf.js'
+import {belgiumEdge} from './belgium-edge.js'
+import {saudiLight} from './saudi-light.js'
+import {motherRibs} from './mother-ribs.js'
+import {koreaRail} from './korea-rail.js'
 import {measuredBays} from './measured-bays.js'
 import {windowRuns} from './window-runs.js'
 import {groupRoofs} from './group-roofs.js'
@@ -245,6 +251,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     groupRoofs(g.key,meshes,light)
     marketBays(g.key,meshes,light)
     eventWalls(g.key,meshes,light)
+    if(g.key==='11')nepalCourt(meshes,light)
+    if(g.key==='66')earthShelf(meshes,light)
+    if(g.key==='40')belgiumEdge(meshes,light)
+    if(g.key==='31')saudiLight(meshes,light)
+    if(g.key==='46')motherRibs(meshes,light)
+    if(g.key==='4')koreaRail(meshes,light)
     if(g.key==='13')cornerSlats(meshes,light)
     if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
     g.hi=meshes
