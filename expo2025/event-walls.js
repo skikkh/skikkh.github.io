@@ -36,9 +36,9 @@ function build(meshes,light,id,X,Z,dx,dz,make){
     for(let i=from;i<to;i++)normal.setXYZ(i,...ns.get(id(i)).normalize())
   }
   let material
-  if(id==='120'||id==='205'||id==='215'){
+  if(id==='120'||id==='205'||id==='215'||id==='229'||id==='256'){
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
-    material=light.material(0,null,[1,1,1],true,true,id==='120'?3:id==='215'?46:44)
+    material=light.material(0,null,[1,1,1],true,true,id==='120'?3:id==='215'?46:id==='229'?61:id==='256'?84:44)
   }else if(id==='193')material=finishSushi(g,light,info.venue)
   else if(id==='028'||id==='058'||id==='075'||id==='109'){
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
@@ -858,11 +858,114 @@ function gateShop({meshes,local,quad,face,info}){
   }
   return true
 }
+// 229。Chowa-37〜39、ガラス間の暗い壁。別面のmeasuredBaysは保持。
+function watersideEast({meshes,local,quad,face,info}){
+  const g=meshes.find(m=>m.userData.label==='3-61-0')?.geometry
+  if(!g?.index)return
+  const ix=g.index.array,p=g.attributes.position,cut=[]
+  for(let j=0;j<ix.length;j+=3){
+    const t=[0,1,2].map(i=>local(p,ix[j+i]))
+    if(t.every(([x,y,z])=>Math.abs(z)<.012&&(Math.abs(x-9.98)<.015||Math.abs(x-20.881)<.015)&&(Math.abs(y-3.044)<.012||Math.abs(y+.025)<.012)))cut.push(j)
+  }
+  if(cut.length!==2)return
+  info.venue=g.attributes.venue.getX(ix[cut[0]])
+  for(const j of cut)ix[j+1]=ix[j+2]=ix[j]
+  g.index.needsUpdate=true
+  const metal=0x282832,dark=0x20202b,tile=0x191b26,white=0xe7e8eb
+  const l=9.98,r=20.881,b=-.025,h=3.044
+  const sheet=(x,z,u,d,c)=>quad([x,b,z],[u,b,d],[u,h,d],[x,h,z],c)
+  for(let i=0;i<30;i++){
+    const x=l+(r-l)*i/30,u=l+(r-l)*(i+1)/30
+    sheet(x,0,x+.027,.022,metal)
+    sheet(x+.027,.022,u-.027,.022,metal)
+    sheet(u-.027,.022,u,0,dark)
+  }
+  function raised(path,z,d,c){
+    const vs=path.map(([x,y])=>new T.Vector2(x,y))
+    const point=(i,v)=>[path[i][0],path[i][1],v]
+    for(const [a,b,c0] of T.ShapeUtils.triangulateShape(vs,[]))face(point(a,d),point(b,d),point(c0,d),c)
+    for(let i=0;i<path.length;i++){
+      const j=(i+1)%path.length
+      quad(point(i,z),point(j,z),point(j,d),point(i,d),c)
+    }
+  }
+  // 43-1の案内板。輪郭は実写左上を基準に手で採寸。上端の手前を横切る白い日傘は含めない。
+  raised([[11.12,1.117],[12.663,1.117],[12.663,2.531],[11.12,2.531]],.018,.065,tile)
+  const mark=points=>raised(points.map(([x,y])=>[11.12+(x-17)*.034,2.531-(y-24)*.0316]),.065,.088,white)
+  for(const x of [32.35,48.95])mark(Array.from({length:16},(_,j)=>[x+2.17*Math.cos(j*Math.PI/8),32.3+2.29*Math.sin(j*Math.PI/8)]))
+  mark([[25.9,48.8],[25.9,40.2],[26.5,38],[28.8,36],[35.9,36],[38.1,37.7],[39,40],[39,48.8],[37.1,48.8],[37.1,41.4],[36.5,41.4],[36.5,62.5],[33.35,62.5],[33.35,49.3],[31.85,49.3],[31.85,62.5],[28.6,62.5],[28.6,41.4],[28,41.4],[28,48.8]])
+  mark([[42,46.8],[43.7,39],[45.8,36.5],[51.8,36.5],[53.9,38.5],[56.1,46.7],[54.2,47.4],[52.1,40.8],[52,43.4],[54.8,51.8],[50.7,51.8],[50.7,62.5],[47.3,62.5],[47.3,51.8],[43.2,51.8],[46.1,43.4],[46,40.8],[43.75,47.4]])
+  return true
+}
+// 256。Shinpo-41。元の面の掲示、庇と斜材、別面にある既存の前室は継承。
+function watersideWest({meshes,local,quad,face,info}){
+  const g=meshes.find(m=>m.userData.label==='3-84-0')?.geometry
+  if(!g?.index)return
+  const ix=g.index.array,p=g.attributes.position,doors=[4.215,14.088],found=[[],[]]
+  for(let j=0;j<ix.length;j+=3){
+    const t=[0,1,2].map(i=>local(p,ix[j+i]))
+    for(const [k,x]of doors.entries()){
+      if(t.every(([a,b,z])=>Math.abs(z)<.014&&Math.abs(Math.abs(a-x-.915)-.915)<.012&&Math.abs(Math.abs(b-1.1755)-1.2025)<.014))found[k].push(j)
+    }
+  }
+  if(found.some(a=>a.length!==2))return
+  info.venue=g.attributes.venue.getX(ix[found[0][0]])
+  const iron=0x807d79,rim=0xc6c1bd,frame=0x454349,ink=0x2d3c46
+  function rail(a,b,y,Y,z,Z,c){
+    quad([a,y,Z],[b,y,Z],[b,Y,Z],[a,Y,Z],c)
+    for(const x of [a,b])quad([x,y,z],[x,Y,z],[x,Y,Z],[x,y,Z],c)
+    for(const h of [y,Y])quad([a,h,z],[b,h,z],[b,h,Z],[a,h,Z],c)
+  }
+  // 側枠は元の扉の両端。左右4枚、中8枚、上の欄間と2口の照明ケース。
+  for(const [a,b,n]of [[0,4.215,4],[6.044,14.088,8],[15.918,19.944,4]]){
+    for(let j=0;j<=n;j++){
+      const x=a+(b-a)*j/n
+      rail(Math.max(0,x-.029),Math.min(x+.029,19.944),-.018,3.022,-.007,.082,iron)
+    }
+    rail(a+.029,b-.029,.018,.128,-.004,.061,iron)
+  }
+  for(const y of [2.378,2.978])rail(0,19.944,y-.039,y+.039,.082,.12,iron)
+  for(const x of doors){
+    const c=x+.915
+    for(const a of [x+.051,c,x+1.779])rail(a-.047,a+.047,.025,2.338,-.009,.116,rim)
+    rail(x,x+1.83,.024,.204,.116,.134,rim)
+    rail(x,x+1.83,2.203,2.336,.116,.134,rim)
+    rail(x,x+1.83,2.337,2.479,.119,.174,rim)
+    rail(c-.037,c+.037,2.48,2.955,-.007,.082,iron)
+    rail(c-.135,c+.135,2.803,2.97,0,.397,frame)
+    rail(c-.113,c+.113,2.819,2.941,.397,.412,0xc4c2b6)
+  }
+  // 会場写真で読める右側の二段の表示。右隣の献立と価格は読めない。
+  rail(15.061,15.854,1.508,2.18,0,.024,0xe1dfdb)
+  const glyphs={
+    T:[[0,1,1,1],[.5,1,.5,0]],A:[[0,0,.45,1],[.45,1,.55,1],[.55,1,1,0],[.21,.38,.79,.38]],
+    K:[[0,0,0,1],[0,.44,1,1],[.35,.65,1,0]],E:[[0,0,0,1],[0,0,1,0],[0,.51,.87,.51],[0,1,1,1]],
+    O:[[0,.17,0,.83],[0,.83,.22,1],[.22,1,.78,1],[.78,1,1,.83],[1,.83,1,.17],[1,.17,.78,0],[.78,0,.22,0],[.22,0,0,.17]],
+    U:[[0,1,0,.15],[0,.15,.22,0],[.22,0,.78,0],[.78,0,1,.15],[1,.15,1,1]]
+  }
+  for(const [word,x0,y0]of [['TAKE',15.127,1.931],['OUT',15.22,1.639]]){
+    for(const [j,t]of Array.from(word).entries()){
+      for(const [a,b,c,d]of glyphs[t]){
+        const x=x0+j*.18+a*.118,y=y0+b*.153,X=x0+j*.18+c*.118,Y=y0+d*.153
+        const k=.011/Math.hypot(X-x,Y-y),u=(Y-y)*k,v=(x-X)*k
+        const points=[[x-u,y-v],[x+u,y+v],[X+u,Y+v],[X-u,Y-v]]
+        quad(...points.map(q=>[...q,.029]),ink)
+        for(let t=0;t<4;t++){
+          const a=points[t],b=points[(t+1)%4]
+          quad([...a,.024],[...b,.024],[...b,.029],[...a,.029],ink)
+        }
+      }
+    }
+  }
+  return true
+}
 export function eventWalls(key,meshes,light){
   if(key==='24')build(meshes,light,'028',-640.2176,-581.2844,-.547262,.836955,gallery)
   if(key==='1')build(meshes,light,'109',182.858,-305.846,-.95794036,-.28696737,eastShop)
   if(key==='3')build(meshes,light,'120',-17.092,-355.799,-.95975052,-.28085396,westRingShop)
   if(key==='35')build(meshes,light,'193',-63.995,-154.497,.08717518,-.996193,sushi)
+  if(key==='61')build(meshes,light,'229',163.394246,209.195939,-.91183117,.41057495,watersideEast)
+  if(key==='84')build(meshes,light,'256',-243.431496,134.889445,.28496595,-.95853374,watersideWest)
   if(key==='57')build(meshes,light,'075',286.008,253.556,-.88448605,.46656664,rayHall)
   if(key==='46')build(meshes,light,'215',581.536,-41.62,-.6340814,.7732663,gateShop)
   if(key==='46')build(meshes,light,'058',394.05,165.245,-.9583572,-.28557219,foyer)
