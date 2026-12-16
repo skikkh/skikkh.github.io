@@ -5,6 +5,7 @@ import {ringWalk} from './ring-walk.js'
 import {port} from './port.js'
 import {crossedBamboo} from './crossed-bamboo.js'
 import {seatRows} from './seat-rows.js'
+import {plazaLamps} from './plaza-lamps.js'
 import {ringStreet} from './ring-street.js'
 import * as T from './lib/three.module.min.js'
 import {philippineWalk} from './philippine-walk.js'
@@ -204,6 +205,7 @@ export async function scenery(scene,light,nav,mobile,ring){
   const updatePots=philippinePots(scene,light,ring)
   const updateStreet=ringStreet(scene,light,nav,batch)
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
+  const updatePlaza=plazaLamps(scene,light,nav,batch)
   treeView(scene,light.cutouts)
-  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p){plants.update(p);feet(p);updateBamboo(p);updateSeats(p);updateStreet(p);updatePots?.(p)}}
+  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p){plants.update(p);feet(p);updateBamboo(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
 }

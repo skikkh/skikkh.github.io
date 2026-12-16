@@ -1,3 +1,4 @@
+import {gateArms} from './gate-arms.js'
 import {gateGreeting} from './gate-greeting.js'
 import {readModel} from './resources.js'
 import {yumeshima} from './yumeshima.js'
@@ -158,14 +159,17 @@ function roofSupports(s){
      }
    }
  }
- // 左右の鋼製横桟、線状の灯具とグレーチング
- for(const z of east?[10,-10]:[10,-10]){
+ gateArms(s)
+ // グレーチングと機器は従来の柱列側。
+ for(const z of [10,-10]){
    const y=east?3.55:3.46,width=axes.at(-1)-axes[0]
-   box(0,y,z,.001+width,.166,.104,warm)
-   box(0,y+.07,z,.001+width,.025,.123,metal)
-   for(let x=-width/2;x<width/2-.44;x+=1.99){
-     const w=Math.min(width/2-x,1.988)
-     led(x+w*.5,y-.088,z,w-.032,.014,.073,0xffe5ba)
+   if(east?z>0:z<0){
+     box(0,y,z,.001+width,.166,.104,warm)
+     box(0,y+.07,z,.001+width,.025,.123,metal)
+     for(let x=-width/2;x<width/2-.44;x+=1.99){
+       const w=Math.min(width/2-x,1.988)
+       led(x+w*.5,y-.088,z,w-.032,.014,.073,0xffe5ba)
+     }
    }
    const run=z>0?z-.32:z+.32
    box(0,.0015,run,width,.003,.244,0x66686a)

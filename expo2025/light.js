@@ -1012,7 +1012,11 @@ ${paving?`  // 368-4 と 368-0 の木陰。同じ敷材の受ける拡散光を�
       float focus=peak((abs(gate.y)-10.)*.257);
       if(kind==8){
         vec3 incandescentWood=vec3(1.28,1.04,.8)*base;
-        fixtures=incandescentWood*(.529+.274*rim+.57*rim*rim+.214*row+.217*focus)*sat(-n.y);
+        // 上向きのライン照明。木天井の中央を暗転させず、実写と同様に軒先を抑える。
+        vec2 arm=east?vec2(-8.58,10.):vec2(-10.,8.58);
+        vec2 gap=vec2(gate.y)-arm;
+        float lineGlow=peak(gap.x*.205)+peak(gap.y*.205);
+        fixtures=incandescentWood*(.54+.33*lineGlow+.11*row-.14*rim)*sat(-n.y);
       }else fixtures=base*mix(incandescent,ivory,.47)*(.50+.35*rim+.33*row*focus);
     }else if(kind==6||kind==7){
       float window=fract(P.y*.306);

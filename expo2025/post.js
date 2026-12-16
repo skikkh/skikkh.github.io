@@ -11,7 +11,7 @@ export function finish(renderer,camera,light,mobile,film){
   const ao=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
   const fog=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
   const landing=new T.Vector4(0,0,0,0)
-  const uniforms={landing:{value:landing},...light.uniforms,adaptation:{value:0},lens:{value:0},exposure:{value:adapted[0].texture},eye:{value:camera.matrixWorld},mist:{value:fog.texture},mistSize:{value:new T.Vector2()},image:{value:rt.texture},depthMap:{value:rt.depthTexture},occlusion:{value:ao.texture},nearFar:{value:new T.Vector2()},size:{value:new T.Vector2()},projection:{value:new T.Vector2()},principal:{value:new T.Vector2()},sunUV:{value:new T.Vector3()},night:light.uniforms.night,fire:light.uniforms.fire,dream:light.uniforms.dream,dusk:light.uniforms.dusk,focus:{value:new T.Vector2()}}
+  const uniforms={walkLight:{value:0},landing:{value:landing},...light.uniforms,adaptation:{value:0},lens:{value:0},exposure:{value:adapted[0].texture},eye:{value:camera.matrixWorld},mist:{value:fog.texture},mistSize:{value:new T.Vector2()},image:{value:rt.texture},depthMap:{value:rt.depthTexture},occlusion:{value:ao.texture},nearFar:{value:new T.Vector2()},size:{value:new T.Vector2()},projection:{value:new T.Vector2()},principal:{value:new T.Vector2()},sunUV:{value:new T.Vector3()},night:light.uniforms.night,fire:light.uniforms.fire,dream:light.uniforms.dream,dusk:light.uniforms.dusk,focus:{value:new T.Vector2()}}
   const highlights=Array.from({length:5},()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false}))
   highlights.forEach((target,i)=>uniforms['glow'+i]={value:target.texture})
   const quad=new T.PlaneGeometry(2,2)
@@ -108,6 +108,7 @@ export function finish(renderer,camera,light,mobile,film){
     uniform sampler2D mist;
     uniform vec2 mistSize;
     uniform vec4 landing;
+    uniform float walkLight;
     vec3 groundMark(vec3 rgb,vec2 uv,float depth){
       // 描画済みの前面を世界座標に戻す。舗装やスロープの起伏・段差と遮蔽を共有する。
       vec3 p=(eye*vec4(point(uv,depth),1.)).xyz-landing.xyz;
@@ -176,8 +177,15 @@ export function finish(renderer,camera,light,mobile,film){
       float mistLight=parkTransmission(uv,d,air.a);
       float spark=mistLight*smoothstep(.54,.96,max(c.r,max(c.g,c.b)));
       c=c*(1.-air.a*(1.-spark*.64*night))+air.rgb*(1.-.46*night*spark);
-      float eye=texture2D(exposure,vec2(.5)).r*2.;
-      c*=eye;
+      float gain=texture2D(exposure,vec2(.5)).r*2.;
+      c*=gain;
+      // 夜間探索時のみ。発光面と遠景を保ち、視点より下の近い暗部を最大約0.4段補う。
+      if(walkLight>0.&&night>0.&&d<15.){
+        vec3 relative=mat3(eye)*point(uv,d);
+        float feet=smoothstep(.17,1.14,-relative.y)*(1.-smoothstep(6.,15.,length(relative)));
+        float low=1.-smoothstep(.105,.42,max(c.r,max(c.g,c.b)));
+        c*=1.+.32*walkLight*night*feet*low;
+      }
       float shoulder=mix(.73,.638,night);
       vec3 excess=max(vec3(0.),c-shoulder);
       c=min(c,vec3(shoulder))+(1.-shoulder)*(1.-exp(-excess/(1.-shoulder)));
@@ -240,5 +248,5 @@ export function finish(renderer,camera,light,mobile,film){
     renderer.setRenderTarget(fog);renderer.render(volume,cam)
     renderer.setRenderTarget(null);renderer.render(grade,cam)
   }
-  return {resize,rt,composite,hdr,landing,lens:uniforms.lens,focus:uniforms.focus.value}
+  return {resize,rt,composite,hdr,landing,walkLight:uniforms.walkLight,lens:uniforms.lens,focus:uniforms.focus.value}
 }

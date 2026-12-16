@@ -4,6 +4,7 @@ import * as T from './lib/three.module.min.js'
 import {waterShade,waterBlocked} from './shore-bamboo.js'
 import {contacts} from './contacts.js'
 import {inochiFurniture,inochiFurnitureBlocked} from './inochi-furniture.js'
+import {plazaLampBlocked} from './plaza-lamps.js'
 import {westGatePost,westGateBlocked} from './west-gate-post.js'
 import {pavementSigns} from './pavement-signs.js'
 import {westPaving} from './west-paving.js'
@@ -33,7 +34,7 @@ const pipe=place(panel,.502,0)
 const fixed=[board,panel,box]
 export function ringStreetBlocked(x,z){
   if(discAt(x,z))return true
-  if(waterBlocked(x,z)||chowaBlocked(x,z)||westGateBlocked(x,z)||southBlocked(x,z)||inochiFurnitureBlocked(x,z))return true
+  if(plazaLampBlocked(x,z)||waterBlocked(x,z)||chowaBlocked(x,z)||westGateBlocked(x,z)||southBlocked(x,z)||inochiFurnitureBlocked(x,z))return true
   if(x<297||x>312||z<75||z>85)return false
   for(const [u,v,a,w,d] of fixed){
     const c=Math.cos(a),s=Math.sin(a),p=x-u,q=z-v

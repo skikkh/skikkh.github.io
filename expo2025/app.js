@@ -281,6 +281,7 @@ function drawFrame(t,initial=false){
     nextStill=Math.max(t,nextStill+interval)
   }else nextStill=-1
   lastDraw=t
+  world.post.walkLight.value=!show.active&&!gallery.active&&(nav.focus.mode==='walk'||nav.focus.mode==='roof')?1:0
   const ready=world.render(elapsed,mainClock,initial)
   if(ready)return ready.then(()=>{if(!stop)endFrame(last=lastDraw=performance.now(),false)})
   endFrame(t,still)

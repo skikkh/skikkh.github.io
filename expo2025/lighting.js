@@ -134,12 +134,14 @@ vec3 gateBoards(vec3 p,vec3 n,float d){
  value*=1.-.568*max(slot.x,slot.y);
  return value;
 }
-// 木の庇から下向きに出る光、地上の照度と低い角度に出る艶を一致させる。
+// ゲートの横桟の下向き光。光源列からの距離で床の明るさを求める。
 vec3 gateGround(vec3 p,vec3 n,vec3 base,vec3 view,bool east){
  vec2 uv=gateUV(p.xz,east);
  float limit=east?59.56:73.03;
  float dist=length(max(vec2(0.),abs(uv)-vec2(limit,11.)));
- float pools=peak(length(vec2(spacing(uv.x,5.8),spacing(uv.y,5.7)))*.352);
+ vec2 dy=vec2(uv.y)-(east?vec2(-8.58,10.):vec2(-10.,8.58));
+ dy/=east?vec2(4.30,3.55):vec2(3.46,2.58);
+ float pools=peak(min(abs(dy.x),abs(dy.y)));
  float q=peak(dist*.143);
  float sheen=sat(dot(reflect(-view,n),normalize(vec3(-n.x,.18,-n.z))));
  return incandescent*((.4+.68*pools)*q*base+vec3(.087,.062,.038)*peak(dist*.21)+.048*q*sheen);
