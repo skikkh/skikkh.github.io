@@ -5,6 +5,7 @@ import {cornerSlats} from './corner-slats.js'
 import {measuredBays} from './measured-bays.js'
 import {windowRuns} from './window-runs.js'
 import {groupRoofs} from './group-roofs.js'
+import {marketBays} from './market-bays.js'
 import {install as mobilityGable} from './mobility-gable.js'
 import {install as romaniaWindow} from './romania-window.js'
 import {install as emiratesGlass} from './emirates-glass.js'
@@ -226,6 +227,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     measuredBays(g.key,meshes,light)
     windowRuns(g.key,meshes,light)
     groupRoofs(g.key,meshes,light)
+    marketBays(g.key,meshes,light)
     if(g.key==='13')cornerSlats(meshes,light)
     if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
     g.hi=meshes
