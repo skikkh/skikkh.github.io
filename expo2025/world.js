@@ -1,3 +1,4 @@
+import {megaCanvas} from './mega-canvas.js'
 import {gardenRestroom} from './garden-restroom.js'
 import {stonePergola} from './stone-pergola.js'
 import {cornerSlats} from './corner-slats.js'
@@ -136,6 +137,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const post=finish(renderer,camera,light,mobile,film)
   const infinity=infiniteGarden(renderer,scene,light,mobile,film)
   const landscape=await scenery(scene,light,terrainMap,mobile,ring)
+  const westWall=megaCanvas(renderer,scene,light,terrainMap,mobile)
   const india=indiaRoof(scene,light)
   const usa=await america(renderer,scene,light,low,ring,mobile)
   const helvetia=await swiss(scene,light,low)
@@ -278,6 +280,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     eastInner.update(camera.position)
     parkMist.update(camera.position,seconds)
     landscape.update(camera.position)
+    westWall.update(camera,travelClock)
     tactiles.update(camera.position)
     crossings.update(camera.position,travelClock)
     lifts.update(camera.position,travelClock)
@@ -353,5 +356,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film)releaseRing(ring)
   progress(100)
-  return {crossings,elevators,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

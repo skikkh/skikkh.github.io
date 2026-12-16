@@ -1,8 +1,9 @@
+import {solidFootings} from './collar.js'
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
 
 // いのちパーク両脇の植樹列。会場の10cm点群、座面中心X,Zと脚の方向（rad、六分の一周期）。
-// 先の15基の日傘のうち1、7、8、13は写真からの逆投影、2は台座の写る位置に合わせた。
+// 先の19基の日傘のうち1、7、8、13は写真からの逆投影、2は台座の写る位置に合わせた。
 // 10は点群の柱心から約12cmの範囲で描画枝との交差を回避。他は点群の柱心。14・15は協会の地上実写で開傘を確認。14は枝から約16cm調整。会期を通じた固定位置ではない。
 const seats=[
   [-40.85,133.69,0.136],[-49.96,127.61,0.16],[-38.84,130.22,-0.478],
@@ -33,13 +34,16 @@ const umbrellas=[
   [-30.314,106.605],[-25.852,102.908],[-49.639,92.064],[-21.5,100.01],
   [-49.066,83.55],[-11.735,80.481],[-8.161,63.603],[-2.89,81.232],
   [-14.787,87.581],[-55.625,63.259],[-49.944,64.332],
-  [-85.211,150.06],[-97.42,152.722],[14.903,80.686]
+  [-85.211,150.06],[-97.42,152.722],[14.903,80.686],[-75.799,149.344],
+  // 協会 Inochi-32・35 の開傘。柱心は06OC95982C・D、角度は台座外縁の近似。
+  [-54.321,141.876,.42],[-17.65,177.358,-.183]
 ]
 // 手前左右と中ほどに見える、腰掛けのない植樹穴。
-const bare=[[-50.376,123.06],[-41.733,131.007],[-50.634,109.187],[-26.87,108.52],[-22.714,101.194],[-48.177,90.25]]
+const bare=[[-36.56,43.14],[-50.376,123.06],[-41.733,131.007],[-50.634,109.187],[-26.87,108.52],[-22.714,101.194],[-48.177,90.25]]
 const tau=Math.PI*2,cs=Math.cos,sn=Math.sin
 // 傘と座板を拾った座標及び一つの株の重複だけを除く。元の樹冠の乱数列は維持。
 export function parkNonTree(x,z){
+ if(x===-54.361&&z===141.885||x===-17.749&&z===177.362)return true
  // 南西の2基の傘と、座板で止まり幹の連続がない4点。元の生成順を変えない。
  if(x< -84&&x> -98&&z>149&&z<154&&(
    x===-85.213&&z===149.973||
@@ -58,7 +62,139 @@ export function parkNonTree(x,z){
    x===-28.437&&z===113.929||x===-30.62&&z===116.743||
    x===-5.928&&z===82.591||x===-9.359&&z===77.512
 }
+// 06OC95980A。高さ30〜60cmに連続する角の外形と地上90〜135cmの幹。
+const planters=[[-242.814,27.391,-.0479,.589],[-234.604,27.276,-.0226,.594]]
+// トイレ4前。06OC95880A の高さ30、60、90cmと壁の上端から横断位置を取る。
+// X,Z は前の幹候補から0.56radの座標。外壁、内壁、天端高、外・内に出る腰掛けの水平距離。
+const canyonSections=[
+ [2.12,.63,2.13,.99,1.055,0,0],[1.76,.56,1.68,1.28,1.041,.16,0],
+ [1.29,.52,1.2,1.61,1.036,.29,0],[.93,.43,.83,1.59,1.07,.23,.14],
+ [.55,.22,.42,1.42,1.086,.15,.11],[.11,-.05,.01,1.22,1.11,0,.35],
+ [-.31,.014,-.33,1.2,1.158,0,.43],[-.61,.19,-.63,1.32,1.207,0,.42],
+ [-.65,.54,-.78,1.48,1.252,0,.32],[-1.08,1.11,-1.04,1.87,1.285,0,.22],
+ [-1.6,1.38,-1.24,2.08,1.313,0,.13],[-2.09,1.55,-1.34,2.33,1.336,0,.11],
+ [-2.38,2.1,-1.41,2.57,1.392,0,.14],[-2.62,2.53,-1.45,2.82,1.424,0,.18],
+ [-2.63,3.04,-1.44,3.11,1.44,0,.19],[-2.53,3.57,-1.39,3.4,1.388,.04,.24],
+ [-2.29,4.06,-1.25,3.75,1.343,.09,.25],[-2.12,4.47,-1,4.06,1.322,.18,.23],
+ [-1.86,4.81,-.75,4.3,1.262,.29,.17],[-1.48,5.04,-.48,4.57,1.252,.25,.39],
+ [-.94,5.22,-.28,4.7,1.257,.34,.41],[-.39,5.43,.01,4.79,1.276,.45,.47],
+ [.17,5.56,.23,4.8,1.265,.39,.44],[.68,5.64,.58,4.72,1.216,.35,.41],
+ [1.13,5.48,.87,4.54,1.22,.16,.24],[1.55,5.2,1.13,4.35,1.23,.03,.13],
+ [1.86,4.83,1.35,4.09,1.201,0,.13],[2.18,4.13,1.5,3.9,1.138,.11,0],
+ [2.65,3.85,1.48,3.55,1.136,.05,0],[2.86,3.43,1.45,3.34,1.121,0,0],
+ [2.79,3.13,1.38,3.22,1.047,0,0],[2.5,2.83,1.34,3.17,1.018,0,0],
+ [2.1,2.73,1.29,3.12,.966,0,0],[1.64,2.81,1.21,3.06,.938,0,0],
+ [1.22,2.9,1.15,3.01,.91,0,0]
+]
+function canyonPoint(x,z){return [-233.276+cs(.56)*x-sn(.56)*z,-254.103+sn(.56)*x+cs(.56)*z]}
+// 同じ2断面の間で角を落とす。地表で歩行者を止める外周も同じ補間を使用。
+const sections=[canyonSections[0]]
+for(let i=1;i<canyonSections.length;i++){
+ const a=canyonSections[i-1],b=canyonSections[i]
+ for(const t of [.19,.81])sections.push(a.map((v,j)=>v+(b[j]-v)*t))
+}
+sections.push(canyonSections[canyonSections.length-1])
+const slices=sections.map(([u,v,s,t,h,a,b])=>{
+ const [x,z]=canyonPoint(u,v),[y,w]=canyonPoint(s,t)
+ const l=Math.hypot(y-x,w-z),c=(y-x)/l,d=(w-z)/l
+ return {x,z,c,d,l,h,a,b,at:(q,k)=>[x+q*c,k,z+q*d]}
+})
+const canyonOuter=slices.map(t=>t.at(-t.a,0)).concat(slices.map(t=>t.at(t.l+t.b,0)).reverse())
+function canyonBlocked(x,z,margin=.22){
+ if(x< -240||x> -230||z< -256||z> -246)return false
+ let inside=false
+ for(let i=0,j=canyonOuter.length-1;i<canyonOuter.length;j=i++){
+   const [u,,v]=canyonOuter[i],[a,,b]=canyonOuter[j],m=a-u,n=b-v
+   if((v>z)!==(b>z)&&x<u+m*(z-v)/n)inside=!inside
+   const h=Math.max(0,Math.min(1,((x-u)*m+(z-v)*n)/(m*m+n*n)))
+   if((x-u-h*m)**2+(z-v-h*n)**2<margin*margin)return true
+ }
+ return inside
+}
+function canyonMesh(scene,light){
+ const material=light.material(5,null,[1,1,1],true)
+ // 積層面の細部だけを近景の陰影で近似。遠方での縞のちらつきは抑える。
+ material.fragmentShader=material.fragmentShader.replace('base*=.89+tile*.237;',`base*=.89+tile*.237;
+   float band=31.*(P.y+.002*(tile.r-.5));
+   float detail=1.-smoothstep(.18,.47,fwidth(band));
+   float rib=1.-smoothstep(.04,.24,abs(fract(band)-.5));
+   if(abs(n.y)<.71)base*=1.-detail*(.18*rib+.08*tile.r);
+   else if(base.r<.19)base*=.70+.44*tile.r;
+ `)
+
+ const group=new T.Group(),f=form(),contact=contacts(group)
+ group.name='土の峡谷前・ベンチ一体型プランター'
+ let last
+ for(const [i,t]of slices.entries()){
+   const {x,z,c,d,l,h,a,b,at}=t
+   const lip=Math.min(.091,.18*l)
+   const path=[at(-a,-.012),at(-a,.323),at(0,.332),at(.017,h-.024),at(.032,h),at(lip,h),at(lip,h-.038),
+     at(l-lip,h-.038),at(l-lip,h),at(l-.032,h),at(l-.017,h-.024),at(l,.332),at(l+b,.323),at(l+b,-.012)]
+   const clay=0xa86d53,burnt=0x95604b,cap=0xb78064
+   const colors=[burnt,cap,clay,clay,cap,burnt,0x57432e,burnt,cap,clay,clay,cap,burnt]
+   if(last)for(let j=0;j<path.length-1;j++)f.face([path[j],last[j],last[j+1],path[j+1]],colors[j])
+   if(i===0||i===slices.length-1){
+     for(let j=0;j<6;j++)f.face([path[j],path[j+1],path[12-j],path[13-j]],clay)
+   }
+   const [u,,v]=at(l*.5,0)
+   if(i%2===0)contact(u,v,l+.08,.52,.17,-Math.atan2(d,c),.004,.14)
+   last=path
+ }
+ const mesh=new T.Mesh(f.finish(),material)
+ mesh.name=group.name
+ group.add(mesh);contact.add();scene.add(group)
+ return group
+}
+// 壁や座面を下草に誤認した地表を、立ち上がりの内側でだけ除外する。
+// t.data は展開後の当該区画用。shadowOnly の共有領域には書かない。
+export function prepareCanyon(cells,key){
+ for(let i=-31;i<=-29;i++)for(let j=-32;j<=-31;j++){
+   const t=cells.get(key(i,j))
+   if(!t?.interior)continue
+   for(let k=0;k<1600;k++)if(canyonBlocked(t.x+k%40*.2,t.z+Math.floor(k/40)*.2,.48)){
+     t.interior[k]=2
+     t.data.fill(0,4*k,4*k+4)
+   }
+ }
+}
+// 実測の緑色の高さ（横断間の94パーセンタイル、cm）。本数、個々の葉、向きは描画近似。
+const tops=[45,76,89,87,85,96,91,76,50,50,47,58,69,66,68,58,61,65,69,39,38,37,55,58,42,43,48,66,82,89,106,110,110,0]
+function canyonFoliage(t,rows){
+ if(t.x!==-240||t.z!==-256)return rows
+ const extra=[]
+ for(let j=0;j<tops.length;j++){
+   const a=slices[2*j+1],b=slices[2*j+2]
+   const [u,,v]=a.at(a.l*.5,0),[x,,z]=b.at(b.l*.5,0)
+   const h=(a.h+b.h)*.5-.065,l=(a.l+b.l)*.5
+   if(tops[j]<18||l<.3)continue
+   extra.push((u+x)*.5,h,(v+z)*.5,Math.min(l*.36,.41),tops[j]*.01+.027,
+      Math.atan2(z-v,x-u)+Math.PI,.91,.94,1)
+ }
+ const out=new Float32Array(rows.length+extra.length)
+ out.set(rows);out.set(extra,rows.length)
+ return out
+}
+// 高さだけを描画の直前に折り返す。歩行と地形の基準面に段差は追加しない。
+const raisedRoots=[[2911,-233.276,-254.103,...canyonPoint(-.213,.64),1.066],[2912,-232.87,-253.106,...canyonPoint(.814,.964),.989]]
+export function plantLevels(park){
+ return {ground(x,z){
+   if(x> -235&&x< -231&&z> -255&&z< -251)for(const [,,,u,v,h]of raisedRoots)if(x===u&&z===v)return h
+   return park.ground(x,z)
+ }}
+}
+
 export function alignParkTrees(trees){
+ for(const [i,x,z,u,v,lift]of raisedRoots){
+   const row=trees[i]
+   if(row?.[0]===x&&row[1]===z){row[0]=u;row[1]=v;row[2]-=lift;row[3]+=x-u;row[4]+=z-v}
+ }
+ for(const [i,x,z,u,v] of [
+   [4842,-242.357,27.039,-242.812,27.365],[4843,-234.953,27.794,-234.613,27.251],
+   [5089,-36.87,43.083,-36.62,43.20]
+ ]){
+   const row=trees[i]
+   if(row?.[0]===x&&row[1]===z){row[0]=u;row[1]=v;row[3]+=x-u;row[4]+=z-v}
+ }
  // 座面より上の高さ75〜105cmで確認した株の中心。樹高は維持。
  for(const [i,x,z,u,v] of [
    [5408,-92.502,151.718,-93.085,151.182],[5445,-41.329,148.005,-41.41,148.4],
@@ -98,19 +234,23 @@ function register(x,z,r,foot=null){
    cells.get(k).push(p)
  }
 }
-for(const [x,z] of seats)register(x,z,1.245+.22)
+for(const [x,z] of solidFootings)register(x,z,Math.sqrt(.23))
+// 日本興業の会場納入仕様 φ2400。座面の外半径に合わせる。
+const seatRadius=1.20
+for(const [x,z] of seats)register(x,z,seatRadius+.22)
 // 台座の角も含めて歩行者の半径22cmを確保。東側の1基は表示と同じ回転・縮尺。
 const east=9,eastAngle=.38,eastSize=.962
 for(const [i,[x,z]] of umbrellas.entries()){
- const a=i===east?eastAngle:0,f=i===east?eastSize:1
+ const a=i===east?eastAngle:umbrellas[i][2]||0,f=i===east?eastSize:1
  register(x,z,.66,[cs(a),sn(a),.301*f,.304*f])
 }
 const guides=[[-48.922,69.421,1.8262],[-9.599,72.854,1.8416]]
 for(const [x,z,a] of guides)register(x,z,.91,[cs(a),sn(a),.6225,.261])
 const mast=[-43.766,101.744]
 register(...mast,.338)
+for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
- if(x< -102||x>28||z<35||z>182)return false
+ if(canyonBlocked(x,z))return true
  const group=cells.get(cell(x,z))
  if(group)for(const [u,v,r,foot] of group){
    const a=x-u,b=z-v
@@ -126,6 +266,7 @@ export function parkSeatBlocked(x,z){
 // 8m区画の生成時のみ。座板の高さに届く株の水平な広がりを植樹穴に収める。
 // 既存の本数・草丈・色・向き・生成順を保持。根元の高さは移動先の地表から再取得。
 export function fitParkFoliage(t,rows,ground){
+ if(t.x===-240&&t.z===-256)return canyonFoliage(t,rows)
  if(t.x< -112||t.x>32||t.z<24||t.z>184)return rows
  for(let i=0;i<rows.length;i+=9){
    const x=rows[i],z=rows[i+2],w=rows[i+3]
@@ -133,9 +274,9 @@ export function fitParkFoliage(t,rows,ground){
    const nearby=cells.get(cell(x,z))
    if(!nearby)continue
    for(const [a,b,r]of nearby){
-     if(r<1.46)continue
+     if(r<seatRadius+.22)continue
      const dx=x-a,dz=z-b,d2=dx*dx+dz*dz
-     if(d2>1.245*1.245)continue
+     if(d2>seatRadius*seatRadius)continue
      const reach=Math.sqrt(d2)+1.26*w
      if(reach>.827){
        const scale=.827/reach
@@ -190,18 +331,21 @@ function circle(){
    for(let i=0;i<7;i++){
      const s=a+i*step/7+(i===0?.003:0),e=a+(i+1)*step/7-(i===6?.003:0)
      const edge=(r,h,d,y,col)=>f.face([pt(r,h,s),pt(r,h,e),pt(d,y,e),pt(d,y,s)],col)
-     edge(.85,.428,1.237,.428,0x686e76)
-     edge(1.237,.428,1.245,.42,0x5b5f68)
-     edge(1.245,.42,1.245,.377,0x484951)
+     edge(.85,.428,seatRadius-.008,.428,0x686e76)
+     edge(seatRadius-.008,.428,seatRadius,.42,0x5b5f68)
+     edge(seatRadius,.42,seatRadius,.377,0x484951)
      edge(.85,.377,.85,.428,0x5f6064)
-     edge(.85,.377,1.245,.377,0x4a4b50)
+     edge(.85,.377,seatRadius,.377,0x4a4b50)
    }
    for(const b of [a+.003,a+step-.003])
-     f.face([pt(.85,.377,b),pt(1.245,.377,b),pt(1.237,.428,b),pt(.85,.428,b)],0x535458)
-   for(const h of [.012,.366])f.bar(pt(.881,h,a),pt(1.195,h,a),.024,.024,iron)
-   for(const r of [.894,1.182])f.bar(pt(r,0,a),pt(r,.379,a),.044,.046,iron)
+     f.face([pt(.85,.377,b),pt(seatRadius,.377,b),pt(seatRadius-.008,.428,b),pt(.85,.428,b)],0x535458)
+   for(const h of [.012,.366])f.bar(pt(.881,h,a),pt(1.15,h,a),.024,.024,iron)
+   for(const r of [.894,1.137])f.bar(pt(r,0,a),pt(r,.379,a),.044,.046,iron)
  }
- return f.finish()
+ const g=f.finish(),uv=new Int8Array(2*g.attributes.position.count)
+ uv.fill(-1)
+ g.setAttribute('uv',new T.Int8BufferAttribute(uv,2))
+ return g
 }
 function shade(){
  const f=form(),iron=0x25272b
@@ -319,10 +463,95 @@ function bed(){
  }
  return f.finish()
 }
+function boxesOfSoil(scene,material){
+ // 色は各段の地上点群から。個々の板割、金具や未知の装飾は足さない。
+ const group=new T.Group(),contact=contacts(group)
+ group.name='コモンズD付近・二つの植樹箱'
+ const f=form()
+ for(const [x,z,a,r] of planters){
+   const p=(i,j,h)=>[x+i*cs(a)-j*sn(a),h,z+i*sn(a)+j*cs(a)]
+   const square=(s,y)=>[p(-s,-s,y),p(s,-s,y),p(s,s,y),p(-s,s,y)]
+   const bottom=square(r,-.008),top=square(r,.748),lip=square(r-.065,.748),earth=square(r-.065,.716)
+   for(let i=0;i<4;i++){
+     const j=(i+1)%4
+     f.face([bottom[i],top[i],top[j],bottom[j]],0x6c5946)
+     f.face([top[i],lip[i],lip[j],top[j]],0xa58e72)
+     f.face([lip[i],earth[i],earth[j],lip[j]],0x544330)
+   }
+   f.face(earth.reverse(),0x655139)
+   contact(x,z,1.48,1.48,.52,-a,.004,.16)
+ }
+ const mesh=new T.Mesh(f.finish(),material)
+ mesh.name=group.name;group.add(mesh);contact.add();scene.add(group)
+ return group
+}
+// 日本興業 NIKKO WORKS №20250515 p.2。リング状の光が座板の下から床と土へ落ちる。
+// 照度と配光は写真からの近似。時間は会場共通。足元の接地影は既設の contacts と合成。
+function seatLight(group,light,metal,soil){
+ const anchor='if(any(isnan(result))'
+ const spill=`
+    float d=(r-1.025)*2.64;
+    float e=1./(1.+d*d);
+    float flux=e*sqrt(e)*(.82+.18*smoothstep(.45,.92,r));
+    vec3 lamp=vec3(1.,.785,.486)*flux;`
+ soil.vertexShader=soil.vertexShader.replace('U=uv;',`U=gl_InstanceID<${seats.length}?position.xz:vec2(4.,4.);`)
+ soil.fragmentShader=soil.fragmentShader.replace(anchor,`
+   if(power>.001&&U.x<2.){
+     float r=length(U);${spill}
+     result=rgbLight(result,(2.35*base+vec3(.11,.135,.139))*lamp*power);
+   }
+ `+anchor)
+ metal.fragmentShader=metal.fragmentShader.replace(anchor,`
+   if(U.x<-.5&&power>.001){
+     float y=clamp(P.y/.377,0.,1.);
+     float bottom=step(.372,P.y)*step(P.y,.38)*max(0.,-n.y);
+     vec3 bounce=vec3(1.,.785,.486)*power;
+     result=rgbLight(result,bounce*(bottom*.64+base*(.44+.56*y)*(1.-smoothstep(.365,.42,P.y))));
+   }
+ `+anchor)
+ const {grain,night,after,captureFloor}=light.uniforms
+ const mat=new T.ShaderMaterial({uniforms:{grain,night,after,captureFloor},
+   transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+   polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,
+   vertexShader:`
+     varying vec2 local,world;
+     void main(){
+       vec4 v=modelMatrix*instanceMatrix*vec4(position,1.);
+       local=position.xz;
+       world=v.xz;
+       gl_Position=projectionMatrix*viewMatrix*v;
+     }`,
+   fragmentShader:`
+     varying vec2 local,world;
+     uniform float night,after,captureFloor;
+     uniform sampler2D grain;
+     void main(){
+       float r=length(local);
+       if(r>2.42||r<.959||captureFloor>.002)discard;
+       ${spill}
+       float across=min(abs(local.y),abs(.8660254*abs(local.x)-.5*abs(local.y)));
+       float partial=1.-.48*(1.-smoothstep(.008,.125+.15*abs(r-1.025),across));
+       float grit=texture2D(grain,world*1.93).r;
+       float power=max(night,smoothstep(.023,.79,after));
+       float fall=(1.-smoothstep(1.92,2.42,r))*(1.-smoothstep(65.,164.,distance(cameraPosition.xz,world)));
+       gl_FragColor=vec4(lamp*smoothstep(.958,.978,r)*partial*(.629+.229*grit)*power*fall,1.);
+     }`})
+ const g=new T.PlaneGeometry(4.84,4.84).rotateX(-Math.PI/2)
+ const m=new T.InstancedMesh(g,mat,seats.length),o=new T.Object3D()
+ seats.forEach(([x,z,a],j)=>{
+   o.position.set(x,.002,z);o.rotation.y=-a;o.updateMatrix()
+   m.setMatrixAt(j,o.matrix)
+ })
+ m.name='円形ベンチ・足元の反射光';m.renderOrder=-8;m.computeBoundingSphere()
+ group.add(m)
+ return m
+}
 export function parkSeats(scene,light){
  const group=new T.Group(),shadow=contacts(group)
  group.name='いのちパーク・円形座面と日傘'
  const metal=light.material(10,null,[1,1,1],true),matte=light.material(5,null,[1,1,1],true)
+ const canyonGroup=canyonMesh(scene,light)
+ const plantersGroup=boxesOfSoil(scene,matte)
  function add(name,items,geo,mat){
    const m=new T.InstancedMesh(geo,mat,items.length),q=new T.Object3D()
    m.name=name
@@ -360,16 +589,20 @@ export function parkSeats(scene,light){
     gloss=.02;
     n=normalize(n+vec3(grit.r-.5,0.,grit.g-.5)*.29);
  `+anchor)
+ const glow=seatLight(group,light,metal,soil)
  add('植樹穴',[...seats,...bare],bed(),soil)
- for(const [i,[x,z]] of umbrellas.entries())shadow(x,z,.6,.6,.56,i===east?-eastAngle:0,.003,.13)
+ for(const [i,[x,z]] of umbrellas.entries())shadow(x,z,.6,.6,.56,i===east?-eastAngle:-(umbrellas[i][2]||0),.003,.13)
  for(const [x,z,a] of seats)for(let j=0;j<6;j++){
    const t=a+tau*j/6
-   shadow(x+1.048*cs(t),z+1.048*sn(t),.33,.075,.38,-t,.022,.21)
+   shadow(x+1.016*cs(t),z+1.016*sn(t),.285,.075,.38,-t,.022,.21)
  }
  shadow.add()
  scene.add(group)
  return p=>{
+   canyonGroup.visible=p.y<135&&Math.abs(p.x+235)<112&&Math.abs(p.z+252)<112
+   plantersGroup.visible=p.y<130&&Math.abs(p.x+239)<100&&Math.abs(p.z-27)<100
    group.visible=p.y<175&&Math.abs(p.x+31)<165&&Math.abs(p.z-98)<187
+   glow.visible=group.visible&&(light.uniforms.night.value>0||light.uniforms.after.value>.023)
    faces.visible=group.visible&&p.y<36&&Math.abs(p.x+29)<63&&Math.abs(p.z-71)<47
  }
 }

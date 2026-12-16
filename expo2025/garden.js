@@ -12,7 +12,7 @@ import {osakaTree} from './osaka.js'
 import {liftRegistration} from './escalators.js'
 import {vendingTreeConflict} from './vending.js'
 import {eastPlayTree} from './east-stage.js'
-import {alignParkTrees,parkStock} from './park-seats.js'
+import {alignParkTrees,parkStock,plantLevels} from './park-seats.js'
 import {inochiTree} from './inochi.js'
 import {canopy} from './canopy.js'
 import {seedbed} from './seedbed.js'
@@ -31,6 +31,6 @@ export async function garden(scene,light,nav,mobile){
   const selected=trees.filter(([x,z])=>!avenueNonTree(x,z)&&!wallTree(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
   palmCorner(scene,light,nav,selected)
   const [beds,wall]=await Promise.all([seedbed(scene,light,nav,selected,mobile),greenwall(scene,light,nav,mobile)])
-  const forest=canopy(scene,light,nav.park,trees,mobile)
+  const forest=canopy(scene,light,plantLevels(nav.park),trees,mobile)
   return {trees:selected,update(p){forest(p);beds(p);wall(p)}}
 }

@@ -1,5 +1,5 @@
 // 「歩く」の短押しは通常の移動。上へ滑らせるか長押しで速さを選ぶ。
-export const rates=[1,1.25,1.5,2]
+const rates=[2,4,8,12]
 export function walkPace(control,pace,change){
   const panel=document.getElementById('speedMenu')
   const toggle=document.getElementById('walkRate')

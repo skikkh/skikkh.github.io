@@ -1,8 +1,8 @@
-import {rates} from './walk-pace.js'
 import {asset} from './assets.js'
 import {acts} from './performance.js'
 import {icon} from './icons.js'
 const $=q=>document.querySelector(q)
+const rates=[1,1.25,1.5,2]
 const pad=x=>String(Math.floor(x)).padStart(2,'0')
 const clock=t=>pad(t/60)+':'+pad(t%60)
 export function shows(world,nav,player,ui){

@@ -1,4 +1,5 @@
-import {fitParkFoliage} from './park-seats.js'
+import {fillStock,blendStock} from './collar.js'
+import {fitParkFoliage,prepareCanyon} from './park-seats.js'
 import {avenuePaving,avenueSoil} from './avenue-beds.js'
 import {linkGrass,linkBed} from './roof-links.js'
 // トイレ4の手洗い前。植込みの推定範囲に含まれた床のみ対象。
@@ -77,6 +78,8 @@ function survey(raw,trees){
     }
   }
   avenuePaving(cells,key)
+  prepareCanyon(cells,key)
+  fillStock(cells,key)
   return {cells,level,rise}
 }
 
@@ -260,6 +263,7 @@ function surface(scene,field){
     for(let j=0;j<10;j++)for(let i=0;i<10;i++){
       const t=field.cells.get(key(x0/8+i,z0/8+j))
       if(!t)continue
+      blendStock(t,rgba,4*(j*N*side+i*N),side)
       for(let v=0;v<N;v++){
         let k=4*((j*N+v)*side+i*N)
         for(let u=0;u<N;u++,k+=4){

@@ -4,6 +4,7 @@ import {linkLevel,linkBarrier} from './roof-links.js'
 import {stationLevel} from './yumeshima.js'
 import {monumentAt} from './monuments.js'
 import {seatBlocked} from './seat-rows.js'
+import {ringStreetBlocked} from './ring-street.js'
 import {plinthBlock} from './statues.js'
 import {counterAccess} from './registration.js'
 import {boothBlock} from './stalls.js'
@@ -143,7 +144,7 @@ export function controls(world,canvas,ui){
     if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z)||world.eastNtt.blocked(x,z)||world.reborn.blocked(x,z))return false
     if(world.reborn.level(x,z)!==undefined)return true
     if(world.sumitomoHall.blocked(x,z))return false
-    if(seatBlocked(x,z))return false
+    if(seatBlocked(x,z)||ringStreetBlocked(x,z))return false
     if(world.sumitomoHall.level(x,z)!==undefined)return true
     if(world.eastInner.blocked(x,z))return false
     if(world.eastInner.deck(x,z))return true
@@ -181,7 +182,7 @@ export function controls(world,canvas,ui){
   const forward=document.getElementById('forward'),loop=document.getElementById('circuit'),pace=document.getElementById('pace')
   const lap=document.getElementById('lap'),lapPos=document.getElementById('lapPos'),distance=document.getElementById('distance')
   const R=310.5,L=R*2*Math.PI
-  let assist='',goal=null,travel=0,origin=0,turn=0,panOffset=0,rate=1
+  let assist='',goal=null,travel=0,origin=0,turn=0,panOffset=0,rate=2
   function drive(id,target=null){
     if(id!=='target'){stops=[];hover=null;marker=null;landing.w=0}
     goal=target
@@ -393,7 +394,9 @@ export function controls(world,canvas,ui){
       else drive('')
       return
     }
-    const ds=Math.min(len,dt*rate*(goal?.guide?1.55:2.16))
+    // 自動前進の方向は単位ベクトル。処理の重いフレームでも 1m に制限せず、step 内で細分する。
+    const stride=dt*rate*(goal?.guide?1.55:2.16)
+    const ds=goal?Math.min(len,stride):stride
     step(dx*ds/len,dz*ds/len);moved=true
     if(Math.hypot(aim.base.x-x,aim.base.z-z)<ds*.054){
       drive('')

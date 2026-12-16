@@ -1,6 +1,8 @@
+import {notStock} from './collar.js'
 // 地上植樹候補のうち、会場点群で支柱や面の輪郭を追える座標だけを除く。
 // grove.json の元の座標を使う。近くの樹木には距離判定を広げない。
 export function avenueNonTree(x,z){
+  if(notStock(x,z))return true
   if(x>0){
     // リング55番柱外側の斜格子、東ゲート連絡路の柱2本
     return x===325.854&&z===-130.926 ||
@@ -75,13 +77,13 @@ export function avenuePaving(cells,key){
   bare(-1594,-3491,-3488)
 }
 
-// 西の株元だけ。表土を合成した後に舗装の割れ目が上書きされるのを防ぐ。
+// 植樹床だけ。表土を合成した後に舗装の割れ目が上書きされるのを防ぐ。
 // 既存の舗装マスクに同じ混合率を渡す。雨や照明、門前の舗装判定は維持。
 export function avenueSoil(shader){
   const joint='road*=1.-apron;'
   if(!shader.includes(joint))return shader
   return 'float avenueSoilMix=0.;\n'+shader
     .replace('vitrified*=1.-blend;',`vitrified*=1.-blend;
-      if(P.x> -699.9&&P.x< -695.2&&P.z> -321.8&&P.z< -317.9)avenueSoilMix=blend;`)
+      avenueSoilMix=blend;`)
     .replace(joint,'apron=max(apron,avenueSoilMix);'+joint)
 }
