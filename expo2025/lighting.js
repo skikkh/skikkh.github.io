@@ -5,6 +5,7 @@ export const buildingInput=`
  attribute float venue;
  #ifdef LUMINOUS_SHELL
  attribute float onShell;
+ uniform int shellMode;
  flat out float emitter;
  #endif
  uniform highp sampler2D optics;
@@ -21,7 +22,7 @@ export const receiveLight=`
   axis=texelFetch(optics,ivec2(3,row),0);
   building=venue;
   #ifdef LUMINOUS_SHELL
-  emitter=onShell;
+  emitter=shellMode==0?0.:onShell*float(shellMode);
   #endif
 #endif
 `

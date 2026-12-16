@@ -180,8 +180,8 @@ const rib=[231,189,108],foot=[183,132,68],blackEdge=[49,47,44]
 // いのちパークの小割の上。231-0、231-2、231-4、232-1の淡い黄土色。
 // 暗い縁材・表示域は従来どおり。両端は測点の外で段階的に既存色に戻す。
 const inochiTile=new Map([
-  [ochre,[185,160,155]],[face,[191,165,161]],[rib,[201,174,170]],
-  [foot,[154,128,123]],[edge,[139,115,111]]
+  [ochre,[187,160,157]],[face,[193,165,163]],[rib,[203,174,172]],
+  [foot,[156,128,125]],[edge,[141,115,113]]
 ])
 // 広場側の横断蓋は既存の gate-approach.js の上端+12mm。両端を1枚でまたぐ。
 function crossingLip(x,z){
@@ -196,8 +196,10 @@ function batch(ground,upper=false){
     const [x,z]=p
     xyz.push(x,(upper?(ground(x,z)??p[3]):ground(x,z))+h+(upper?(p[2]??0):crossingLip(x,z)),z)
     if(upper)rgb.push(color[0]*.674,color[1]*.785,color[2]*.82+59)
-    else if(x> -18.33&&x<38.35&&z> -167.5&&z< -146.2&&inochiTile.has(color)){
-      rgb.push(Math.round(color[0]*.593),Math.round(color[1]*.708),Math.round(color[2]*.81+54))
+    else if(x> -18.33&&x<38.35&&z> -167.5&&z< -146.2&&(inochiTile.has(color)||color===forestEdge)){
+      const t=Math.max(0,Math.min(1,(x-5.7)/6.3))
+      if(color===forestEdge)rgb.push(Math.round(91+10*t),Math.round(101+6*t),Math.round(128+3*t))
+      else rgb.push(Math.round(color[0]*(.559+.047*t)),Math.round(color[1]*(.672+.042*t)),Math.round(color[2]*.81+49+7*t))
     }else if(x>100&&x<180&&z>116&&z<204&&inochiTile.has(color)){
       // 調和の広場。日向と日陰の30-3・30-4・34-2、地表反射より淡い黄土色。灰色の縁は足さない。
       const t=Math.min(1,(x-100)/11,(180-x)/13,(z-116)/17,(204-z)/12)
@@ -205,7 +207,20 @@ function batch(ground,upper=false){
     }else if(x> -108&&x<2&&z>118&&z<193){
       const local=inochiTile.get(color)
       const t=Math.min(1,(x+108)/12,(2-x)/12,(z-118)/9,(193-z)/11)
-      if(local)for(let i=0;i<3;i++)rgb.push(Math.round(color[i]*(1-t)+local[i]*t))
+      // 231-0・2・4の三方向。角で急に変わらないよう、分岐から各方へ測色差をなじませる。
+      if((local||color===signatureEdge)&&x> -86&&x< -44&&z>128&&z<149){
+        const ramp=a=>Math.max(0,Math.min(1,a))
+        const fade=ramp(Math.min(x+86,-44-x,z-128,149-z)/3)
+        const w=ramp((-68.74-x)/2.7)*fade
+        const e=ramp((x+68.74)/2.1)*ramp((140.1-z)/1.6)*fade
+        const far=ramp((x+63)/6)*fade
+        const b=ramp((z-139.5)/2.1)*ramp((x+69.1)/1.2)*ramp((-64-x)/2.5)*fade
+        if(local)rgb.push(Math.round(local[0]+14*w+6*far-4*b),Math.round(local[1]+3*w+e+1*far),Math.round(local[2]+4*b-w))
+        else{
+          const k=e*(1-far)
+          rgb.push(Math.round(color[0]+2*w-7*k),Math.round(color[1]+w-5*k),Math.round(color[2]+w-4*k-2*b))
+        }
+      }else if(local)for(let i=0;i<3;i++)rgb.push(Math.round(color[i]*(1-t)+local[i]*t))
       else rgb.push(...color)
     }else rgb.push(...color)
     return xyz.length/3-1
@@ -257,7 +272,7 @@ function batch(ground,upper=false){
 }
 const circle=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),-Math.sin(i*Math.PI/6)])
 // 231-0/2/4・232-1と06OC95982C/D。中央300mm、両側各75mmの灰色の縁。
-const signatureEdge=[145,146,169],signatureJoint=[77,79,96]
+const signatureEdge=[148,150,175],signatureJoint=[77,79,96]
 const forestEdge=[98,106,132]
 function lineSurface(g,run,near){
   const {frame,step,count,black}=run
@@ -274,7 +289,7 @@ function lineSurface(g,run,near){
       }
     }
     for(let i=0;i<count;){
-      const next=flat&&i>1&&i<count-2?count-2:i+1
+      const next=flat&&i>1&&i<count-2?(black===2?Math.min(i+8,count-2):count-2):i+1
       const a=step*i,b=step*next
       i=next
       g.plane(frame,a,b,-w,w,.0016,ochre)

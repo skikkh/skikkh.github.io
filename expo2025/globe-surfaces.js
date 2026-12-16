@@ -26,5 +26,23 @@ export function classifyShell(mesh,near){
   if(!count)return
   mesh.userData.shellFaces=count
   geo.setAttribute('onShell',new T.BufferAttribute(mask,1))
-  mesh.material.defines.LUMINOUS_SHELL=1
+  mesh.material.uniforms.shellMode.value=1
 }
+
+// オランダ館の詳細モデルの球体にだけFRPの継ぎ目を描く。
+export const shellJoints=`
+ if(emitter>1.5){
+   vec3 d=normalize(P-vec3(-275.33687,8.27499,33.21515));
+   float a=atan(d.x,d.z)*2.546479+.193;
+   float v=asin(clamp(d.y,-1.,1.))*2.546479-.49;
+   float j=floor(v),q=fract(v);
+   float ax=a+.5*j;
+   float s0=abs(fract(ax-.5*q+.5)-.5);
+   float s1=abs(fract(ax+.5*q+.5)-.5);
+   float px=max(.001,fwidth(a)+fwidth(v));
+   float l=min(min(s0,s1)*max(.4,1.-d.y*d.y),min(q,1.-q));
+   float cut=(1.-smoothstep(.002,.005+.41*px,l))*min(1.,.021/px);
+   vec2 uv=vec2(a*.375,v*.36);
+   vec2 mottling=texture2D(grain,uv).rg;
+   result*=1.+.256*(mottling.g-.53)+.163*(mottling.r-.49)-.249*cut;
+ }`

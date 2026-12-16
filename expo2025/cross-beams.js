@@ -65,6 +65,8 @@ export function crossPoints(t,diff,transfer){
 // 低い白。発光点から側幕上の左右端までを閉じた扇で結ぶ。
 // 横向きの層の内部を通る視線を6平面で切り、背面から見ても1回だけ積分する。
 function blade(group,mobile,windows,planes){
+  // 599.587秒の断面を基準に、同じ斜め画角の白の半値幅比で右の層を薄くする。単位はm。
+  const halfHeight={599000:0.3945,599090:0.1487,599200:0.1568,599209:0.1575,599335:0.1750,599400:0.2061,599463:0.2363}
   const v=[]
   for(const [a,b,c,d] of [[0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]]){
     for(const i of [a,c,b,a,d,c])v.push((i&1)?1:-1,(i&2)?1:-1,i>>2)
@@ -76,31 +78,31 @@ function blade(group,mobile,windows,planes){
     geo.setAttribute(name,a.setUsage(T.DynamicDrawUsage))
     return a
   }
-  const start=attr('source',3),tip=attr('tip',3),span=attr('span',1),tint=attr('tint',3)
+  const start=attr('source',3),tip=attr('tip',3),span=attr('span',2),tint=attr('tint',3)
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({
     transparent:true,side:T.BackSide,depthWrite:false,blending:T.AdditiveBlending,
     defines:{N:mobile?5:8},
     vertexShader:`
       attribute vec3 source,tip,tint;
-      attribute float span;
+      attribute vec2 span;
       varying vec3 point,eye,delta,energy;
-      varying float width;
+      varying vec2 extent;
       void main(){
         delta=tip-source;
-        width=span;energy=tint;
+        extent=span;energy=tint;
         eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz-source;
         float u=position.z;
-        point=u*delta+vec3(position.xy*mix(vec2(.071,.055),vec2(width,.49),u),0.);
+        point=u*delta+vec3(position.xy*mix(vec2(.071,.055),extent,u),0.);
         gl_Position=projectionMatrix*modelViewMatrix*vec4(source+point,1.);
       }`,
     fragmentShader:`
       varying vec3 point,eye,delta,energy;
-      varying float width;
+      varying vec2 extent;
       void main(){
         vec3 ray=normalize(eye-point);
         float z=point.z/delta.z,dz=ray.z/delta.z;
         vec2 xy=point.xy-z*delta.xy,dxy=ray.xy-dz*delta.xy;
-        vec2 change=vec2(width-.071,.435);
+        vec2 change=extent-vec2(.071,.055);
         vec2 halfSize=vec2(.071,.055)+z*change;
         vec4 margin=vec4(halfSize+xy,halfSize-xy);
         vec4 slope=vec4(dxy+dz*change,dz*change-dxy);
@@ -115,7 +117,9 @@ function blade(group,mobile,windows,planes){
           float f=smoothstep(.0,.065,k)*(1.-smoothstep(.77,.994,k));
           sum+=f*exp(-4.45*rel.y*rel.y)*(1.-smoothstep(.82,1.,abs(rel.x)));
         }
-        float light=(1.-exp(-.65*sum*dt))*(.32+.68*smoothstep(-.2,.68,ray.z));
+        // ray は光のある点から目へ向かう。発光点から幕への向きと比較する。
+        float facing=dot(normalize(delta),ray);
+        float light=(1.-exp(-.65*sum*dt))*(.27+.50*smoothstep(-.2,.68,facing));
         gl_FragColor=vec4(energy*light,1.);
       }`
   }))
@@ -132,7 +136,8 @@ function blade(group,mobile,windows,planes){
       const light=.00062*v(3)*Math.min(1,1+(ms-a[0])/200)
       if(light<=0)continue
       start.setXYZ(n,...windows[i]);tip.setXYZ(n,.01*v(0),.01*v(1),-4)
-      span.setX(n,.01*v(2))
+      const ha=halfHeight[a[0]]??.49,hb=halfHeight[b[0]]??.49
+      span.setXY(n,.01*v(2),i===1?ha+f*(hb-ha):.49)
       tint.setXYZ(n,.85*light,.925*light,light)
       n++
     }
@@ -156,6 +161,21 @@ export function crossBeams(group,pixelHeight,raw,mobile,volume){
     let n=0
     for(const [id,o,rows] of axes){
       const first=rows[0][0],last=rows[rows.length-1][0],edge=id===24?23:100
+      // 531秒で同じ灯が既存の測定に移る。次の標本への減衰と移動を同じ一本にまとめる。
+      if(last===530800&&(id===16||id===18)&&ms>last&&ms<531000){
+        const a=attributes,q=rows[rows.length-1],f=(531000-ms)/200
+        let joined=false
+        for(let i=0;i<count;i++){
+          if(Math.abs(a.origin.getX(i)-o[0])>.001||Math.abs(a.origin.getY(i)-o[1])>.001||Math.abs(a.origin.getZ(i)-o[2])>.001)continue
+          a.tip.setXYZ(i,(1-f)*a.tip.getX(i)+.01*f*q[1],(1-f)*a.tip.getY(i)+.01*f*q[2],(1-f)*a.tip.getZ(i)+.01*f*q[3])
+          a.width.setX(i,(1-f)*a.width.getX(i)+.001*f*q[4])
+          // 既存側の輝度にはすでに補間係数が入っている。
+          a.tint.setXYZ(i,a.tint.getX(i)+.001*f*q[5],a.tint.getY(i)+.001*f*q[6],a.tint.getZ(i)+.001*f*q[7])
+          joined=true
+          break
+        }
+        if(joined)continue
+      }
       if(ms<=first-edge||ms>=last+edge||used[id])continue
       const k=before(rows,ms),a=rows[k],b=rows[k+1],f=Math.max(0,Math.min(1,(ms-a[0])/(b[0]-a[0])))
       const v=j=>a[j]+f*(b[j]-a[j])

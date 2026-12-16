@@ -221,29 +221,6 @@ void main(){
  gl_FragColor=vec4(haze(value,P),opacity);
 }`
 
-// 親の三角形判定・発光式を維持し、球体の三角形だけでFRPの継ぎ目を減光する。
-function seams(shell){
- const mat=shell.material
- const at='gl_FragColor=vec4(clamp(haze(result,P)'
- if(!mat.fragmentShader.includes(at)||!shell.userData.shellFaces)return
- mat.fragmentShader=mat.fragmentShader.replace(at,`
- if(emitter>.5){
-   vec3 d=normalize(P-vec3(-275.33687,8.27499,33.21515));
-   float a=atan(d.x,d.z)*2.546479+.193;
-   float v=asin(clamp(d.y,-1.,1.))*2.546479-.49;
-   float j=floor(v),q=fract(v);
-   float ax=a+.5*j;
-   float s0=abs(fract(ax-.5*q+.5)-.5);
-   float s1=abs(fract(ax+.5*q+.5)-.5);
-   float px=max(.001,fwidth(a)+fwidth(v));
-   float l=min(min(s0,s1)*max(.4,1.-d.y*d.y),min(q,1.-q));
-   float cut=(1.-smoothstep(.002,.005+.41*px,l))*min(1.,.021/px);
-   vec2 uv=vec2(a*.375,v*.36);
-   vec2 mottling=texture2D(grain,uv).rg;
-   result*=1.+.256*(mottling.g-.53)+.163*(mottling.r-.49)-.249*cut;
- }
- `+at)
-}
 
 function material(light,type){
  const glass=type==='glass'
@@ -525,7 +502,7 @@ function split(source,group,light){
    draw(group,['三面の波型FRP','外壁とアトリウム','屋根と見切り'][i],g,material(light,i))
  }
  geo.setIndex(new T.BufferAttribute(idx.slice(0,960*3),1))
- seams(source)
+ source.material.uniforms.shellMode.value=2
  source.name='蘭　太陽'
  group.add(source)
 }

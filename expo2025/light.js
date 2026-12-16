@@ -1,3 +1,4 @@
+import {shellJoints} from './globe-surfaces.js'
 import {westFinish} from './west-court.js'
 import {uploadLighting} from './static-memory.js'
 import {layered} from './volume-layers.js'
@@ -193,6 +194,7 @@ vec3 surfaceNormal(sampler2D map,vec2 uv,vec3 n,vec3 view,float strength){
   }
 uniform vec3 tint;
 #ifdef FACADES
+uniform int venueGroup;
 const int kind=0;
 #elif defined(PAVING)
 const int kind=1;
@@ -349,12 +351,44 @@ void main(){
       float detail=1.-smoothstep(.011,.064,aa.x);
       float tone=1.+(level-5.)*.039*step(.5,level)*detail;
       float grit=texture2D(grain,road*1.14).r;
-      vec3 finish=vec3(.626,.638,.711)*tone*(.784+.146*sampleGrit.r+.322*grit);
+      // 231-0・2・4、232-1。白棟の北と動的平衡館前は帯の外も明るく青みを帯びる。
+      float plazaShade=smoothstep(.0,4.5,min(min(P.x+85.,-37.-P.x),min(P.z-125.,151.-P.z)));
+      vec3 pale=vec3(.664,.676,.789)+vec3(.071,.071,.094)*(1.-smoothstep(-75.,-67.,P.x));
+      vec3 finish=mix(vec3(.626,.638,.711),pale,plazaShade)*tone*(.784+.146*sampleGrit.r+.322*grit);
       vec2 bevel=sign(gap)*seam*(1.-seam)*.66*detail*courseMix;
       n=normalize(n-vec3(.96*bevel.x-.28*bevel.y,0.,.28*bevel.x+.96*bevel.y));
-      base=mix(base,finish*(1.-.49*max(seam.x,seam.y)),courseMix);
+      base=mix(base,finish*(1.-(.49+.13*plazaShade)*max(seam.x,seam.y)),courseMix);
       base=mix(base,vec3(.408,.349,.318)*(.47+.73*grit+.41*sampleGrit.r),court);
       courseMix+=court;
+    }
+    // 森北。370-0・370-2のコップ列、362-1へ抜ける舗装。植込みの内側と南の土道は除く。
+    if(!measuredWest&&P.y<.075&&P.x> -18.&&P.x<38.&&P.z> -175.&&P.z< -141.){
+      float x=P.x;
+      float inner=x<4.?min(-149.73-.35*x,-151.4-.96*x):
+                  x<13.?-155.24-.94*(x-4.):
+                  max(-163.7-.176*(x-13.),-165.58+.284*(x-24.));
+      float outer=min(-158.68-.54*x,-160.3-1.1*x);
+      float south=min(P.z-outer,5.-x);
+      float north=min(min(x-1.55,max(x-3.91,-167.7-P.z)),P.z+172.49-.055*(x-3.));
+      float fence=min(min(x+17.95,37.81-x),P.z+173.1);
+      float edge=min(inner-P.z,max(south,north));
+      float insideWalk=smoothstep(-.52,.37,edge)*smoothstep(.0,3.9,fence);
+      courseMix=insideWalk*(1.-max(max(leafCover,green),footpath));
+      vec2 q=road/vec2(.07524,.3);
+      q.y+=mod(floor(q.x),4.)*.25;
+      vec2 gap=(fract(q+.5)-.5)*vec2(.07524,.3);
+      vec2 aa=max(vec2(.0001),.54*fwidth(road));
+      vec2 seam=(1.-smoothstep(max(vec2(0.),.0012-aa),.0021+aa,abs(gap)))*min(vec2(1.),.0022/aa);
+      float detail=1.-smoothstep(.012,.061,aa.x);
+      float tone=1.+(woodSeed(floor(q))-.5)*.213*detail;
+      float grit=texture2D(grain,road*1.14).r;
+      // 森際は観測された内縁からの距離に応じて彩度と明度を抑える。
+      vec3 cool=mix(vec3(.459,.491,.606),vec3(.481,.505,.624),smoothstep(6.,11.,x));
+      float verge=(1.-smoothstep(1.67,3.56,inner-P.z))*(1.-smoothstep(8.,13.,x));
+      vec3 block=mix(cool,vec3(.405,.447,.563),verge)*tone*(.784+.146*sampleGrit.r+.322*grit);
+      vec2 bevel=sign(gap)*seam*(1.-seam)*.58*detail*courseMix;
+      n=normalize(n-vec3(.96*bevel.x-.28*bevel.y,0.,.28*bevel.x+.96*bevel.y));
+      base=mix(base,block*(1.-.49*max(seam.x,seam.y)),courseMix);
     }
     float darkApron=0.;
     if(abs(P.x+15.)<29.&&abs(P.z-149.)<30.){
@@ -760,9 +794,12 @@ void main(){
   if(building==77.)result=wetWall(result,n,view,base,power,dist);
   #endif
   if(any(isnan(result))||any(isinf(result)))result=max(base*.41,vec3(.027));
+  #ifdef LUMINOUS_SHELL
+`+shellJoints+`
+  #endif
   gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);
 }`
-export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=false){
+export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=false,finish=''){
   const cutouts=[]
   const [optData,bounce,vapor,beam,skyLight,stoneN,woodN,sky,wood,stone,grass,grain,island,course,terrain]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),voxel('bounce',456,288,24),voxel('vapor',96,96,96),voxel('beam',2048,48,32),voxel('skyLight',832,592,24),texture('stoneNormal',true),texture('woodNormal',true),texture('sky1'),texture('hinoki_planks',true),texture('concrete_pavement_02',true),texture('grass_ground',true),texture('wear',true),texture('island'),readModel('model/signature-course.dat','gzip'),terrainSource])
   if(course.byteLength!==1344*171)throw Error('シグネチャーゾーンの測量表のサイズが違います')
@@ -809,6 +846,8 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   // 通常の材質は同じプログラムを共有する。専用の描画を追加した材質だけ、
   // 生成時に決まる種別を定数化し、床や木組みなど不要な分岐を省く。
   const common=layered(frag)
+  const tag='    base=pow(base,vec3(.93))*vec3(1.02,1.025,1.025);'
+  const facadeShader=common.replace(tag,tag+'\n'+finish)
   function variant(){
     if(this.fragmentShader===common||this.defines?.FACADES||this.defines?.PAVING)return ''
     const kind=this.uniforms.kind?.value
@@ -817,8 +856,13 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   function specialize(shader){
     if(variant.call(this))shader.fragmentShader=shader.fragmentShader.replace('uniform int kind;', 'const int kind='+this.uniforms.kind.value+';')
   }
-  function material(kind,tex=null,tint=[.78,.75,.7],vertexColors=false,facades=false){
-    const mat=new T.ShaderMaterial({defines:facades?{FACADES:1}:kind===1?{PAVING:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),measuredWest:wrap(false),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:common,side:T.DoubleSide,vertexColors})
+  function material(kind,tex=null,tint=[.78,.75,.7],vertexColors=false,facades=false,group=-1){
+    const mat=new T.ShaderMaterial({defines:facades?{FACADES:1,LUMINOUS_SHELL:1}:kind===1?{PAVING:1}:{},uniforms:{...uniforms,kind:wrap(kind),tex:wrap(tex),mapped:wrap(!!tex),measuredWest:wrap(false),tint:wrap(v3(...tint))},vertexShader:vert,fragmentShader:facades?facadeShader:common,side:T.DoubleSide,vertexColors})
+    if(facades){
+      mat.uniforms.venueGroup=wrap(group)
+      mat.uniforms.shellMode=wrap(0)
+      mat.defaultAttributeValues.onShell=[0]
+    }
     mat.customProgramCacheKey=variant
     mat.onBeforeCompile=specialize
     return mat

@@ -80,7 +80,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   // 照明が地形を読むのは最後の一度だけ。先に両方を要求して通信待ちを重ねる。
   const ground=terrain()
   const layout=Promise.all([ground,readModel('model/places.json'),readModel('model/street.json'),readModel('model/guide.json')])
-  const lighting=sunlight(renderer,scene,ground,mobile,!film)
+  const lighting=sunlight(renderer,scene,ground,mobile,!film,siteFinish)
   const [[terrainMap,db,street,guide],light]=await Promise.all([layout.then(data=>{
     progress(28)
     // 形状は圧縮状態で先読み。展開は照明の転送が済んでから行う。
@@ -88,7 +88,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     return data
   }),lighting])
   for(const [key,boxes] of Object.entries(db))boxes.forEach((b,i)=>b.street=street[key+'-'+i])
-  const buildingMat=(g,t)=>siteFinish(g,light.material(0,t,undefined,false,true))
+  const buildingMat=(g,t)=>light.material(0,t,undefined,false,true,g)
   const finishes=[
     [.51,.49,.455],[.68,.66,.64],[.67,.66,.65],[.63,.66,.67],
     [.465,.482,.49],[.66,.65,.61],[.73,.715,.68],[.34,.35,.36],

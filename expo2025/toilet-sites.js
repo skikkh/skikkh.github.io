@@ -19,14 +19,11 @@ import {familyCentres} from './family-centres.js'
 import {marketRooms} from './market-rooms.js'
 import {waterMarket} from './water-market.js'
 const sites=[waterMarket,...marketRooms,...familyCentres,southernService,...serviceEntries,eastRooms,serviceWings,hillRooms,forestRooms,stoneRooms,fukuHall,courtyards,mirage,waterSteps,blocks,clay,fabric,zannen]
-export function siteFinish(group,mat){
-  for(const item of sites){
-    if(!item.finish||!item.groups?.includes(group))continue
-    const tag='    base=pow(base,vec3(.93))*vec3(1.02,1.025,1.025);'
-    mat.fragmentShader=mat.fragmentShader.replace(tag,tag+'\n'+item.finish)
-  }
-  return mat
-}
+// 頂点のvenueは照明の区分。ここでは従来と同じメッシュのグループ番号で仕上げを分ける。
+// 以前の文字列差し込みと同じく、複数該当すれば後の定義を先に適用する。
+export const siteFinish=sites.filter(s=>s.finish&&s.groups?.length).reverse().map(s=>
+  'if('+s.groups.map(id=>'venueGroup=='+id).join('||')+'){\n'+s.finish+'\n}'
+).join('\n')
 export function siteFittings(scene,light,ground){
   const items=sites.filter(s=>s.build).map(s=>s.build(scene,light,ground))
   return {

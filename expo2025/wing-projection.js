@@ -1,6 +1,7 @@
 // 客席左が舞台 u 正、右が負。既設の側幕の面と水滴だけが同じ測光を受ける。
 import * as T from './lib/three.module.min.js'
 import {readArcs,arcReceiver} from './wing-arcs.js'
+import {receiverLayers} from './wing-layers.js'
 import {unpack} from './data.js'
 import {sideScreens,angle,waterY,floorPlan} from './basin-layout.js'
 
@@ -68,6 +69,7 @@ uniform vec4 wingSpots[12];
 uniform vec4 wingStyle;
 uniform vec3 wingEmitter,wingCenter;
 uniform vec2 wingTurn;
+uniform vec3 wingBank;
 vec4 wingHit=vec4(0.);
 // 光源から水滴を通る半直線と、測光の基準面 z=k*x*x の手前の交点を求める。
 // d は規格化しない。Q=P+t*d なので光源からの距離比は 1+t となる。
@@ -88,7 +90,18 @@ vec4 wingRay(vec3 P,vec3 N,float tau){
   return vec4(q,gain,back);
 }
 vec3 wingLight(vec2 p,vec3 base){
-  if(wingWeights.x+wingWeights.y==0.)return base;
+  if(wingWeights.x+wingWeights.y==0.){
+    // 白青の掃引が側幕の測光にも写り込む。専用の投影のない間だけ白い重複を抑える。
+    float sweep=smoothstep(529.6,529.8,time)*(1.-smoothstep(530.4,530.6,time));
+    float white=smoothstep(.008,.12,min(base.r,min(base.g,base.b)));
+    if(sweep*white<=0.)return base;
+    // 後方の白の散乱は対岸の列、受光部、視点がほぼ一直線にあるときに強い。
+    vec3 v=cameraPosition-wingCenter;
+    v.xz=mat2(wingTurn.x,-wingTurn.y,wingTurn.y,wingTurn.x)*v.xz;
+    vec3 hit=vec3(p,1.7*p.x*p.x/(23.*23.));
+    float forward=dot(normalize(hit-wingBank),normalize(v-hit));
+    return base*(1.-white*sweep*mix(.96,.37,smoothstep(.945,.988,forward)));
+  }
   bool ray=wingEmitter.z>0.;
   if(ray)p=wingHit.xy;
   vec2 st=p/vec2(46.,23.)+vec2(.5,0.);
@@ -126,6 +139,7 @@ vec3 wingLight(vec2 p,vec3 base){
 `
 function layer(right,arcs){
   const drawArcs=arcReceiver(arcs,right)
+  const layers=receiverLayers(right)
   const texture=()=>{
     const t=new T.DataTexture(new Uint8Array(4*width*height),width,height,T.RGBAFormat)
     t.minFilter=t.magFilter=T.LinearFilter
@@ -138,6 +152,7 @@ function layer(right,arcs){
   const [u0,v0]=sideScreens[right?0:1],[x,z]=floorPlan(u0,v0)
   const source=new T.Vector3(...wingWindows[right?1:0]).sub(new T.Vector3(u0,.06,v0))
   const u={wingEmitter:{value:new T.Vector3()},wingCenter:{value:new T.Vector3(x,waterY+.06,z)},
+    wingBank:{value:new T.Vector3((right?-71.5:71.5)-u0,.48,(right?50.7:52.7)-v0)},
     wingTurn:{value:new T.Vector2(Math.cos(angle),Math.sin(angle))},wingStyle:{value:new T.Vector4()},wingSpots:{value:spots},wingA:{value:frames[0]},wingB:{value:frames[1]},wingWeights:{value:weights},
     wingDisk:{value:disk},wingAxis:{value:axis},wingColor:{value:color}}
   function read(i,lines){
@@ -147,7 +162,7 @@ function layer(right,arcs){
       frames[k].needsUpdate=true
       stamp[k]=i
     }
-    return frames[k]
+    return layers(i,frames[k])
   }
   function sample(i,f,a,b,ms){
     const fade=!a&&!b&&drawArcs(ms,frames[0].image.data)
