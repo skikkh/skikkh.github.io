@@ -131,7 +131,11 @@ export function controls(world,canvas,ui){
   let lastTap=0,pan=0,foot=0,sway=0,tiltShift=0
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
+  const austria=world.austria.walk
   function ground(x,z){
+    const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
+    if(stair!==undefined)return stair!==false
+    if(world.crossings.blocked(x,z))return false
     const hall=elevatorAccess(x,z,false)
     if(hall!==undefined)return hall!==false
     if(boardingHeight(x,z,false)!==undefined)return true
@@ -227,23 +231,27 @@ export function controls(world,canvas,ui){
     liftButton.hidden=!ride
     document.body.classList.toggle('riding',!!ride)
   }
+  function nearbyLift(state){
+    return atElevator(state)??onLanding(state)??(state.mode==='walk'&&!assist?austria.prompt(state.base,point.code==='P23'):null)
+  }
   function promptLift(){
-    const next=walking()&&assist!=='lap'&&!document.body.dataset.act?(atElevator(aim)??onLanding(aim)):null
+    const next=walking()&&assist!=='lap'&&!document.body.dataset.act?nearbyLift(aim):null
     if(next===available)return
     available=next
     liftButton.hidden=!next
     if(!next)return
     ui.engaged()
-    liftText.textContent=(next.elevator?'エレベーターで':'')+(next.dir===1?'屋上へ上る':'地上へ下りる')
+    liftText.textContent=next.label??(next.elevator?'エレベーターで':'')+(next.dir===1?'屋上へ上る':'地上へ下りる')
     liftTime.textContent=''
     liftButton.classList.toggle('descending',next.dir<0)
     liftButton.classList.remove('skip')
   }
   function board(){
     if(!available||!walking()||document.body.dataset.act)return
-    const choice=atElevator(view)??onLanding(view)
+    const choice=nearbyLift(view)
     if(!choice||choice!==available)return
     stop()
+    if(choice.stairs){flyTo(choice);return}
     const trip=choice.elevator?world.elevators.start(choice,view.base,rideNow):journey(choice,view.base.clone(),rideNow)
     const delta=trip.yaw-view.yaw
     trip.angle=view.yaw+Math.atan2(Math.sin(delta),Math.cos(delta))
@@ -289,6 +297,8 @@ export function controls(world,canvas,ui){
   const landing=world.post.landing
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
+    const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
+    if(typeof stair==='number')return stair
     const hall=elevatorAccess(x,z,aim.mode==='roof',aim.base.y)
     if(typeof hall==='number')return hall
     const link=aim.mode==='roof'&&world.toiletSites.roof?.(x,z,aim.base.y)
@@ -310,6 +320,10 @@ export function controls(world,canvas,ui){
   function castGround(e){
     const origin=world.camera.position
     const ray=V(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,.4).unproject(world.camera).sub(origin).normalize()
+    if(aim.mode==='walk'){
+      const step=austria.pick(origin,ray)
+      if(step)return step
+    }
     if(ray.y>=(aim.mode==='walk'&&origin.x< -31&&origin.x> -64&&origin.z< -243&&origin.z> -308?.238:-.03))return null
     const ground=aim.mode==='roof'?aim.base.y-1.67:0
     const target=origin.clone().addScaledVector(ray,Math.min(52,(ground-origin.y)/ray.y))
@@ -331,14 +345,14 @@ export function controls(world,canvas,ui){
   function drawTarget(){
     const p=marker||hover
     if(!p||!walking()||document.body.classList.contains('uncluttered')){landing.w=0;return}
-    const h=floorAt(p.x,p.z)
+    const h=p.stairs?p.y:floorAt(p.x,p.z)
     const d=Math.hypot(p.x-world.camera.position.x,p.z-world.camera.position.z)
     const radius=clamp(d*.045,.18,.83)
     landing.set(p.x,h,p.z,marker?radius:-radius)
   }
   canvas.addEventListener('pointermove',e=>{
     if(!walking()||e.pointerType==='touch'||e.buttons||assist){hover=null;return}
-    const p=castGround(e);hover=p&&passable(p.x,p.z)?p:null
+    const p=castGround(e);hover=p&&(p.stairs||passable(p.x,p.z))?p:null
   })
   canvas.addEventListener('pointerleave',()=>{hover=null})
   function destination(e){
@@ -351,12 +365,13 @@ export function controls(world,canvas,ui){
     }else flyTo(target)
   }
   function flyTo(target){
-    const path=route(aim.base,target,passable)
+    const climb=aim.mode==='walk'?austria.routeTo(aim.base,target,route,passable):undefined
+    const path=climb??route(aim.base,target,passable)
     drive('')
     if(!path.length){
       ui.message('通路や広場の地面を選んでください。',1650);return
     }
-    marker=path[path.length-1];stops=path
+    marker=target.dir?null:path[path.length-1];stops=path
     drive('target',stops.shift())
     moved=true
   }
@@ -372,12 +387,13 @@ export function controls(world,canvas,ui){
     let dx=goal?goal.x-x:Math.sin(aim.yaw)
     let dz=goal?goal.z-z:-Math.cos(aim.yaw)
     const len=Math.hypot(dx,dz)
+    if(goal?.guide)austria.steer(aim,goal,dt)
     if(len<.076){
       if(stops.length)goal=stops.shift()
       else drive('')
       return
     }
-    const ds=Math.min(len,dt*rate*2.16)
+    const ds=Math.min(len,dt*rate*(goal?.guide?1.55:2.16))
     step(dx*ds/len,dz*ds/len);moved=true
     if(Math.hypot(aim.base.x-x,aim.base.z-z)<ds*.054){
       drive('')

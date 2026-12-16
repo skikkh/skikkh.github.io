@@ -1,3 +1,4 @@
+import {rapidBeams,rapidFan} from './rapid-beams.js'
 import {measuredBeams} from './bank-observations.js'
 import {bankV} from './short-fans.js'
 import {waterSweep} from './water-sweep.js'
@@ -224,7 +225,7 @@ function uplights(n,pixelHeight,mobile){
   return m
 }
 export async function shafts(stage,light,pixelHeight,mobile){
-  const [lighting,colors]=await Promise.all([unpack('lagoon-shafts'),unpack('sweep-runs')])
+  const [lighting,colors,rapid]=await Promise.all([unpack('lagoon-shafts'),unpack('sweep-runs'),unpack('rapid-beams')])
   const {first,rows,size,values,tint,tracks}=decode(lighting)
   const chart=new T.DataTexture(values,size,rows*2,T.RedFormat)
   chart.minFilter=chart.magFilter=T.LinearFilter
@@ -238,6 +239,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
   const high=uplights(tracks.length+24,pixelHeight,mobile)
   group.add(...pair,high)
   const sweep=waterSweep(colors,group,bank,mobile)
+  const flash=rapidBeams(group,pixelHeight,rapid,mobile)
   stage.add(group)
   const attrs=high.geometry.attributes,vec=new Float32Array(7)
   let last=NaN
@@ -245,6 +247,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
     if(t===last)return
     last=t
     sweep(t)
+    flash(t)
     const step=t*5
     // 公式映像の編集点でカメラの時刻が約1秒飛ぶ。両側の観測をつながない。
     const q=(step>4399&&step<4400?4399:step)-first
@@ -268,7 +271,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
       u.fill.value=fill
       u.thickness.value=Math.min(.056,Math.max(.025,read(3)/271))*(.74+fill*.55)
     }
-    let count=fanBurst(t,attrs)
+    let count=fanBurst(t,attrs,rapidFan)
     high.material.uniforms.fanCue.value=count>0
     for(let j=0;j<count;j++)attrs.origin.setZ(j,bankV(attrs.origin.getX(j),attrs.origin.getZ(j)))
     for(const track of tracks){

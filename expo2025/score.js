@@ -6,6 +6,7 @@ import {air,vert,varying,shade} from './light.js'
 import {batch} from './scenery.js'
 import {channel,incandescent} from './fixtures.js'
 import {staircase} from './steps.js'
+import {austriaWalk} from './austria-walk.js'
 import {stalls} from './stalls.js'
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const cream=0xf3c784,red=0xbe3922
@@ -271,7 +272,7 @@ export async function staff(scene,light,ring,extra=[]){
  const old=ring.find(m=>m.userData.group===103)
  const removed=disconnect(old,data.original.concat(data.stands,extra))
  const counters=stalls(root,near,light,letters)
- const stair=staircase(root,near,light,data.stair)
+ const stair=staircase(root,near,light,data.stair,point)
  stair.group.visible=false
  for(const s of [2.93,7.5,15,21,35,43,58,69,78]){
    light.rig.line(point(s-1.81,-.1,.21).toArray(),point(s+1.81,-.1,.21).toArray(),[6.45,3.25,1.63],7.55,.76)
@@ -287,7 +288,7 @@ export async function staff(scene,light,ring,extra=[]){
    for(const sx of [-1,1])for(const sz of [-1,1])pin(x+.195*sx,.071,z+.185*sz,.071,.038,.071,0x8f8478)
  }
  plates.add();pin.add()
- return {root,removed,
+ return {root,removed,walk:austriaWalk(data.stair),
   split(hi){
    const stairMesh=hi.find(m=>m.userData.label==='3-52-0')
    disconnect(stairMesh,[data.stair.omit])

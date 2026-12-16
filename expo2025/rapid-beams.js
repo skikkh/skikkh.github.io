@@ -1,0 +1,245 @@
+import * as T from './lib/three.module.min.js'
+
+// アオの対岸灯。正面の個別灯と、前後・上空でも位置を照合した射出軸を分ける。
+// 夜公演の読込時に1回展開。共有するのは読み取り専用の観測表だけ。
+let recording
+function index(stamps,ms){
+  let l=0,r=stamps.length
+  while(l<r){
+    const m=(l+r)>>>1
+    if(stamps[m]<=ms)l=m+1
+    else r=m
+  }
+  return l-1
+}
+function decode(raw){
+  const [version,points,fans,axes]=JSON.parse(new TextDecoder().decode(raw))
+  function check(x,rows){
+    if(x.length!==rows.length||!x.length||x.some((a,i)=>!Number.isInteger(a)||a<0||a>1388000||i&&a<=x[i-1]))throw Error('短時間点灯の時刻')
+  }
+  if(version!==1||fans.length!==4)throw Error('短時間点灯の形式')
+  for(const [base,mode,x,rows] of points){
+    check(x,rows)
+    const n=rows[0].length
+    if(base<0||base+n>24||mode<0||mode>2||rows.some(a=>a.length!==n||a.some(v=>v.length!==3||v.some(c=>!Number.isInteger(c)||c< -1||c>255))))throw Error('対岸の点灯値')
+  }
+  for(const [x,rows] of fans){
+    check(x,rows)
+    if(rows.some(a=>a.length!==3||a.some(c=>!Number.isInteger(c)||c<0||c>255)))throw Error('短い扇の測光値')
+  }
+  const tracks=Object.entries(axes).map(([key,[origin,x,rows]])=>{
+    check(x,rows)
+    const id=Number(key)
+    if(!Number.isInteger(id)||id<0||id>37||origin.length!==3||!origin.every(Number.isFinite)||
+       rows.some(a=>a.length!==15||!a.every(Number.isFinite)||a[1]<=100*origin[1]||a[3]<=0||a[4]<=0||a[13]<0||a[13]>24000||a[14]<0||a[14]>600||a.slice(5,13).some(c=>c<0||c>255)))throw Error('後方光束の測定値')
+    return {id,origin,x,rows}
+  })
+  return {points,fans,tracks}
+}
+const clamp=x=>Math.max(0,Math.min(1,x))
+function fraction(x,i,ms){return i+1<x.length?clamp((ms-x[i])/(x[i+1]-x[i])):0}
+export function rapidInterval(t){
+  return recording&&(t>=469.19&&t<=480.78||t>=564.96&&t<=574.23||t>=674.52&&t<=681.58||
+    t>=1063.1&&t<=1072.79||t>=1287.9&&t<=1310.96)
+}
+// 測光不能は -1。元の補正も含めて維持する。飽和列は芯の見えた明部だけを補う。
+export function rapidPoints(t,diff,transfer){
+  if(!rapidInterval(t))return false
+  const ms=t*1000
+  let active=false
+  for(const [base,mode,x,rows] of recording.points){
+    if(ms<x[0]||ms>x[x.length-1])continue
+    const i=index(x,ms),u=fraction(x,i,ms),p=rows[i],q=rows[i+1]||p
+    const w=clamp(Math.min(ms-x[0],x[x.length-1]-ms)/48)
+    for(let j=0;j<p.length;j++){
+      const a=p[j],b=q[j]
+      if(a[0]<0&&b[0]<0)continue
+      const k=3*(base+j),l=4*(base+j)
+      let peak=0
+      for(let c=0;c<3;c++)peak=Math.max(peak,transfer[l+c]+255*diff[k+c])
+      const left=a[0]>=0&&(mode!==2||Math.max(a[0],a[1],a[2])>peak)
+      const right=b[0]>=0&&(mode!==2||Math.max(b[0],b[1],b[2])>peak)
+      for(let c=0;c<3;c++){
+        const v=diff[k+c],src=transfer[l+c]
+        const a0=left?(a[c]-src)/255:v,b0=right?(b[c]-src)/255:v
+        diff[k+c]=v+w*(a0+(b0-a0)*u-v)
+      }
+    }
+    active=true
+  }
+  return active
+}
+// 7分台の再計測で暗かった標本だけ既存の短い扇を弱める。同じ軸を追加しない。
+export function rapidWings(t,used,tint){
+  if(!recording||t<469.19||t>480.78)return
+  const ms=t*1000
+  for(const [base,mode,x,rows] of recording.points){
+    if(mode!==1||ms<x[0]||ms>x[x.length-1])continue
+    const i=index(x,ms),u=fraction(x,i,ms),a=rows[i],b=rows[i+1]||a
+    for(let j=0;j<a.length;j++){
+      const k=used[base+j]-1
+      if(k<0)continue
+      const w=1-(a[j][0]===0?1-u:0)-(b[j][0]===0?u:0)
+      if(w<1)tint.setXYZ(k,tint.getX(k)*w,tint.getY(k)*w,tint.getZ(k)*w)
+    }
+  }
+}
+// 黄・青緑・薄紫・白の順。時刻を別の演出や水面へ流用しない。
+export function rapidFan(t,cue){
+  const [x,rows]=recording.fans[cue],ms=t*1000
+  if(ms<x[0]||ms>x[x.length-1])return
+  const i=index(x,ms),u=fraction(x,i,ms),a=rows[i],b=rows[i+1]||a
+  const beam=j=>(a[j]*(1-u)+b[j]*u)/255
+  return [beam(0),beam(1),beam(2)]
+}
+
+// 閉じた筒の出口側で視線と光軸の最近点を評価。反射カメラを含め常に舞台の3次元座標を使用。
+const vertexShader=`
+uniform float pixelHeight;
+attribute vec3 source,tip,tint;
+attribute vec4 section,shape;
+attribute vec2 extension;
+varying vec3 eye,base,direction,energy;
+varying vec4 sizes,profile;
+varying vec4 endAndCore;
+void main(){
+  vec3 end=tip-source;
+  float len=length(end);
+  vec3 d=end/len;
+  vec3 a=normalize(cross(d,abs(d.y)<.94?vec3(0.,1.,0.):vec3(1.,0.,0.)));
+  vec3 b=cross(d,a);
+  vec3 q=source+position.z*end;
+  vec3 p=(modelViewMatrix*vec4(q,1.)).xyz;
+  float pixel=2./(pixelHeight*projectionMatrix[1][1]);
+  float radius=3.45*(mix(section.x,section.y,position.z)+max(-p.z,0.)*pixel*.5);
+  vec3 pt=q+radius*(a*position.x+b*position.y);
+  eye=(modelViewMatrix*vec4(pt,1.)).xyz;
+  base=(modelViewMatrix*vec4(source,1.)).xyz;
+  direction=mat3(modelViewMatrix)*d;
+  energy=tint;
+  profile=shape;
+  sizes=vec4(section.xy,len,pixel);
+  endAndCore=vec4(section.zw,extension);
+  gl_Position=projectionMatrix*vec4(eye,1.);
+}`
+const fragmentShader=`
+varying vec3 eye,base,direction,energy;
+varying vec4 sizes,profile;
+varying vec4 endAndCore;
+void main(){
+  vec3 ray=normalize(eye);
+  float c=dot(ray,direction);
+  vec3 normal=direction-c*ray;
+  float s2=dot(normal,normal);
+  float h=mix(.5*sizes.z,clamp(-dot(base,normal)/max(.000001,s2),0.,sizes.z),smoothstep(.000001,.0001,s2));
+  vec3 p=base+h*direction;
+  float depth=dot(p,ray);
+  if(depth<=0.)discard;
+  float u=h/(sizes.z*endAndCore.z);
+  float w=mix(sizes.x,sizes.y,min(1.35,u));
+  float pixel=sizes.w*max(0.,-p.z)*.43;
+  float sigma=sqrt(w*w+pixel*pixel);
+  vec3 e=p-depth*ray;
+  float r=dot(e,e)/(sigma*sigma);
+  float density=(exp(-.693*r)+.045*exp(-.22*r))*w/sigma;
+  float k=clamp(4.*u,0.,4.);
+  float brightness=k<1.?mix(profile.x,profile.y,k):k<2.?mix(profile.y,profile.z,k-1.):
+                   k<3.?mix(profile.z,profile.w,k-2.):mix(profile.w,endAndCore.x,k-3.);
+  // 空を背景に背面から確認できた区間だけ、正面の有効長の先へつなぐ。
+  brightness=mix(brightness,endAndCore.w,smoothstep(.88,1.06,u));
+  float visibility=smoothstep(0.,.42,h)*(1.-smoothstep(.94,1.,h/sizes.z));
+  float scatter=mix(1.,.12,smoothstep(.1,.7,c))*min(2.8,inversesqrt(max(.0001,s2)));
+  // 白・金の射出口は同じ筒の中で一度だけ。黄の24灯には既存の点光を使う。
+  vec3 radial=base-ray*dot(base,ray);
+  float d2=dot(radial,radial)/(.0144+pixel*pixel);
+  float light=endAndCore.y*(exp(-.693*d2)+.045*exp(-.15*d2));
+  gl_FragColor=vec4(energy*density*brightness*visibility*scatter+light,1.);
+}`
+export function rapidBeams(group,pixelHeight,raw,mobile){
+  recording??=decode(raw)
+  const tracks=recording.tracks
+  const geo=new T.InstancedBufferGeometry(),v=[],sides=mobile?6:10
+  const pos=(i,h)=>[Math.cos(i*Math.PI*2/sides),Math.sin(i*Math.PI*2/sides),h]
+  for(let i=0;i<sides;i++){
+    const a=pos(i,0),b=pos(i+1,0),c=pos(i,1),d=pos(i+1,1)
+    v.push(...a,...b,...c,...b,...d,...c,0,0,0,...b,...a,0,0,1,...c,...d)
+  }
+  geo.setAttribute('position',new T.Float32BufferAttribute(v,3))
+  function attr(name,n){
+    const a=new T.InstancedBufferAttribute(new Float32Array(n*tracks.length),n)
+    geo.setAttribute(name,a.setUsage(T.DynamicDrawUsage))
+    return a
+  }
+  const source=attr('source',3),tip=attr('tip',3),tint=attr('tint',3),section=attr('section',4),shape=attr('shape',4)
+  const extension=attr('extension',2)
+  const mesh=new T.Mesh(geo,new T.ShaderMaterial({
+    uniforms:{pixelHeight},transparent:true,side:T.BackSide,depthWrite:false,blending:T.AdditiveBlending,vertexShader,fragmentShader
+  }))
+  mesh.name='対岸の高速点灯と細線'
+  mesh.renderOrder=5;mesh.frustumCulled=false;mesh.visible=false
+  group.add(mesh)
+  const axes=new Float32Array(tracks.length*3)
+  const strength=new Float32Array(tracks.length),maxima=new Float32Array(4),first=new Int8Array(4)
+  return t=>{
+    mesh.visible=false
+    if(!(t>=565.7&&t<575.31||t>=675.1&&t<681.58||t>=977.2&&t<994.9||t>=1303.6&&t<1310.96))return
+    maxima.fill(0);first.fill(-1)
+    let count=0
+    const ms=1000*t
+    for(const {id,origin,x,rows} of tracks){
+      if(ms<=x[0]-33||ms>=x[x.length-1]+33)continue
+      const i=index(x,ms)
+      let p=rows[i],q=rows[i+1]
+      const span=x[i+1]-x[i]
+      let f=0,weight=1
+      if(p&&q&&span<=(id>=35?45:79)){
+        f=clamp((ms-x[i])/span)
+      }else{
+        // 1コマを超える空白はたどらない。各側の最後の1コマで消灯。
+        if(p&&ms-x[i]<33)weight=1-(ms-x[i])/33
+        else if(q&&x[i+1]-ms<33){p=q;weight=1-(x[i+1]-ms)/33}
+        else continue
+        q=p
+      }
+      const lerp=j=>p[j]+(q[j]-p[j])*f
+      const yellow=id<24,thin=id!==30&&!yellow
+      const column=yellow?-1:id===30?3:id===24||id===25||id===31?0:id===28||id===29||id===34?2:1
+      const level=weight*(yellow?.56:thin?(id>=35?.24:column===1?.29:.185):.35)*Math.pow(lerp(4)/900,yellow?1.22:1.38)
+      const power=j=>level*Math.pow(lerp(j)/255,1.85)
+      const a=.01*lerp(0),b=.01*lerp(1),c=.01*lerp(2)
+      let k=count
+      if(column>=0){
+        if(first[column]<0)first[column]=k
+        maxima[column]=Math.max(maxima[column],weight)
+      }
+      let amount=1,sky=0
+      if(thin){
+        const dx=a-origin[0],dy=b-origin[1],dz=c-origin[2],l=Math.sqrt(dx*dx+dy*dy+dz*dz)
+        if(p[13]||q[13]){
+          amount=1+((1-f)*Math.max(0,p[13]*.01-l)+f*Math.max(0,q[13]*.01-l))/l
+          sky=Math.min(.34,.0028*lerp(14))
+        }
+        // 3次元で1.5度以内に重なった補間軸の加算を避ける。実測同時刻の最小開きは2度以上。
+        for(let j=0;j<count;j++){
+          if(Math.abs(source.getX(j)-origin[0])>.01)continue
+          if(axes[3*j]*dx+axes[3*j+1]*dy+axes[3*j+2]*dz>l*.9996573){k=j;break}
+        }
+        if(k<count&&strength[k]>=level)continue
+        axes[3*k]=dx/l;axes[3*k+1]=dy/l;axes[3*k+2]=dz/l
+        strength[k]=level
+      }
+      source.setXYZ(k,...origin)
+      tip.setXYZ(k,origin[0]+(a-origin[0])*amount,origin[1]+(b-origin[1])*amount,origin[2]+(c-origin[2])*amount)
+      extension.setXY(k,1/amount,sky)
+      tint.setXYZ(k,power(5),power(6),power(7))
+      section.setXYZW(k,yellow?.082:.072,.001*lerp(3),lerp(12)/255,0)
+      shape.setXYZW(k,lerp(8)/255,lerp(9)/255,lerp(10)/255,lerp(11)/255)
+      if(k===count)count++
+    }
+    for(let i=0;i<4;i++)if(first[i]>=0)section.setW(first[i],maxima[i]*1.14)
+    geo.instanceCount=count
+    if(!count)return
+    mesh.visible=true
+    source.needsUpdate=tip.needsUpdate=tint.needsUpdate=shape.needsUpdate=section.needsUpdate=extension.needsUpdate=true
+  }
+}

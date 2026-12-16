@@ -1,3 +1,4 @@
+import {rapidWings} from './rapid-beams.js'
 import {bankV,shortFans,rangeWeight} from './short-fans.js'
 import * as T from './lib/three.module.min.js'
 
@@ -101,6 +102,7 @@ export function rearRays(group,common,pixelHeight,buffer){
     used.fill(0)
     const q=t*5,i=Math.floor(q),f=q-i,a=frames.get(i),b=frames.get(i+1)
     let n=shortFans(t,source,tip,tint,used)
+    if(n)rapidWings(t,used,tint)
     if(!a&&!b)return n
     const w=rangeWeight(t)
     for(let id=0;id<capacity;id++){

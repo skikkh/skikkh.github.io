@@ -1,0 +1,206 @@
+// 4踏切の両側のサービス車路。各列は測量の半径方向距離、左縁、右縁。
+// 一般通路との境界、車止め、外周側の折れを、車線ごとの測量断面に合わせる。
+import * as T from './lib/three.module.min.js'
+const arms={
+  8:{
+    inner:[[255,-8.51,-2.86],[281.8,-5.10,.76],[302.92,-2.35,3.58]],
+    outer:[[340.85,-2.72,4.29],[346.24,-1.18,7.44],[352.5,-.15,8.08],[360.6,1.35,8.85],[386.3,4.56,12.15],[411.86,7.94,15.35]],
+    rails:[[282.6,302.9,-2.70,.13],[281.8,302.9,3.18,.135],[341.36,349.72,7.2,.13]],
+    asphalt:360.6,line:363.85,letters:[366.5,369.69,372.82],div:0
+  },
+  22:{
+    inner:[[256.16,-13.25,-6.14],[282.28,-7.95,-.98],[302.68,-3.8,3.15]],
+    outer:[[341.08,-3.81,3.03],[348.5,-5.99,1.14],[367.83,-12.25,-4.94],[382.55,-16.39,-9.63],[386.7,-16.84,-10.18],[391.76,-16.57,-8.83],[393.94,-17.22,-8.16]],
+    rails:[[282.29,302.69,-4.35,.203],[294.28,302.65,2.60,.204],[368.3,382.1,-4.31,-.316]],
+    asphalt:350.42,line:393.27,letters:[391.19,388.37,385.53],div:1
+  },
+  50:{
+    inner:[[258.77,7.49,13.71],[280.38,1.29,7.46],[302.4,-4.98,1.15]],
+    outer:[[340.38,-3.1,3.49],[345.5,-2.46,4.21],[351.88,-1.64,5.10],[357.9,-.82,5.88],[359.33,-.90,5.67],[362.10,-2.22,3.82],[366.79,-5.32,.70],[400.73,-26.61,-20.56],[406.72,-30.35,-24.30]],
+    rails:[[280.43,302.23,-4.28,-.285],[282.03,302.68,1.83,-.285],[340.4,362.93,-2.61,.13],[340.39,351.89,4,.13],[366.76,400.9,14.85,-.625]],
+    asphalt:354.06,line:355.55,letters:[357.63,360.2,362.94],div:2
+  },
+  74:{
+    inner:[[235.58,-17.69,-11.7],[284.75,-6.71,-.66],[302.8,-2.67,3.3]],
+    outer:[[341,-3.67,3.54],[345.2,-3.82,4.11],[348.79,-5.07,3.75],[360.5,-9.13,-.30],[378.74,-15.38,-6.51],[389.65,-19.18,-10.32],[393.44,-19.31,-11.68],[401.92,-13.70,-7.21]],
+    rails:[[284.81,302.73,-3.29,.222],[281.12,302.8,2.69,.222],[348.7,372.7,-3.40,-.344],[348.92,378.7,5.43,-.344]],
+    asphalt:361.6,line:351.58,letters:[353.46,356.70,359.52],div:3
+  }
+}
+// 文字の縦長比と3字の間隔を別々に設定。近距離用の輪郭と遠距離用ミップ。
+function lettering(){
+  const page=document.createElement('canvas')
+  page.width=256;page.height=1536
+  const g=page.getContext('2d')
+  g.fillStyle='#f8f7ef';g.textAlign='center';g.textBaseline='middle'
+  g.font='700 248px "Hiragino Kaku Gothic ProN", sans-serif'
+  g.scale(1,2)
+  Array.from('とまれ').forEach((k,i)=>g.fillText(k,128,128+i*256,248))
+  const m=new T.CanvasTexture(page)
+  m.anisotropy=8
+  return m
+}
+export function accessMaterials(light){
+  const pavement=light.material(9,null,[1,1,1],true)
+  pavement.fragmentShader=pavement.fragmentShader.replace('gloss=.168;',`
+    vec3 aggregate=texture2D(grain,P.xz*1.137).rgb;
+    float coarse=texture2D(grain,P.xz*.217).r;
+    float grit=texture2D(grain,P.xz*2.95).g;
+    float wheels=abs(abs(U.x-(U.x>40.?60.:0.))-.77);
+    base*=.784+.167*aggregate.g+.246*grit+.091*coarse;
+    if(U.y>222.){
+      float diamond=U.x*.47-U.y*.351;
+      float seam=abs(fract(diamond)-.5);
+      float line=max(.001,min(.24,fwidth(diamond)));
+      float inlay=step(U.y,303.)*step(0.,U.y);
+      if(U.x>40.){
+        base*=mix(1.,.69+.094*floor(mod(diamond,3.)),inlay);
+        base*=.91+.09*smoothstep(.002,.002+line,seam);
+      }
+    }
+    base*=1.-.047*(1.-smoothstep(.06,.36,wheels));
+    float seams=abs(fract(U.x*.25)-.5);
+    base*=.889+.111*smoothstep(.001,.002+min(fwidth(seams),.05),seams);
+    gloss=.026+.018*coarse;
+  `)
+  pavement.fragmentShader=pavement.fragmentShader.replace('result+=brushedRail(n,view,P,base,vis*(1.-after))','result+=vec3(0.)')
+  const paint=light.material(10,lettering(),[.91,.92,.89])
+  // 透明な板を重ねない。細い格子線は投影画素幅に応じて間引く。
+  const mesh=light.material(9,null,[.12,.15,.16])
+  mesh.fragmentShader=mesh.fragmentShader.replace('gloss=.168;',`
+    vec2 f=abs(fract(U)-.5),aa=max(fwidth(U)*.56,vec2(.001));
+    if(max(aa.x,aa.y)>.68||min((f.x-.023)/aa.x,(f.y-.021)/aa.y)>.24)discard;
+    gloss=.105;
+  `)
+  pavement.polygonOffset=paint.polygonOffset=true
+  pavement.polygonOffsetFactor=-.58;pavement.polygonOffsetUnits=-1
+  paint.polygonOffsetFactor=-1.1;paint.polygonOffsetUnits=-2
+  return {pavement,paint,mesh}
+}
+const color=new T.Color()
+function layers(){
+  const v=[],uv=[],indices=[],cols=[]
+  return {
+    face(a,b,c,d,x0,z0,x1,z1,k){
+      const from=v.length/3
+      v.push(...a,...b,...c,...d)
+      uv.push(x0,z0,x1,z0,x1,z1,x0,z1)
+      indices.push(from,from+1,from+2,from,from+2,from+3)
+      if(k!==undefined){
+        color.setHex(k).convertLinearToSRGB()
+        for(let i=0;i<4;i++)cols.push(color.r,color.g,color.b)
+      }
+    },
+    draw(group,mat,name){
+      if(v.length===0)return
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(v,3))
+      g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+      if(cols.length)g.setAttribute('color',new T.Float32BufferAttribute(cols,3))
+      g.setIndex(indices);g.computeVertexNormals()
+      const obj=new T.Mesh(g,mat)
+      obj.name=name;group.add(obj)
+    }
+  }
+}
+const solve=(path,r)=>{
+  let j=1
+  while(j+1<path.length&&r>path[j][0])j++
+  const [x,a,b]=path[j-1],[y,e,f]=path[j],q=(r-x)/(y-x)
+  return [a+(e-a)*q,b+(f-b)*q]
+}
+export function approaches(group,shared,id,c,s,part){
+  const {inner,outer,rails,asphalt,line,letters,div}=arms[id]
+  const deck=layers(),print=layers(),mesh=layers()
+  const walls=[]
+  const floor=(r,u)=>shared.ground(r*c-u*s,r*s+u*c)
+  const vertex=(r,u,dy)=>[r,floor(r,u)+dy,u]
+  for(const path of [inner,outer]){
+    const near=path===inner
+    const cuts=path.map(a=>a[0])
+    if(!near)cuts.push(asphalt)
+    cuts.sort((a,b)=>a-b)
+    for(let j=1;j<cuts.length;j++){
+      const x=cuts[j-1],y=cuts[j]
+      const sections=Math.ceil((y-x)/1.28)
+      for(let q=0;q<sections;q++){
+        const r0=x+(y-x)*q/sections,r1=x+(y-x)*(q+1)/sections
+        const [l,h]=solve(path,r0),[ll,hh]=solve(path,r1)
+        const tile=near&&(id===50||id===74)
+        const k=near?tile?0x717b84:0x606973:r0<asphalt?0x757e85:0x474c53
+        const n=tile?5:2
+        for(let m=0;m<n;m++){
+          const a=l+(h-l)*m/n,b=l+(h-l)*(m+1)/n
+          const e=ll+(hh-ll)*m/n,f=ll+(hh-ll)*(m+1)/n
+          deck.face(vertex(r0,a,.005),vertex(r0,b,.005),vertex(r1,f,.005),vertex(r1,e,.005),
+            a-(l+h)*.5+(tile?60:0),r0,b-(l+h)*.5+(tile?60:0),r1,k)
+        }
+      }
+    }
+    if(near)continue
+    // 白線、停止線の位置と文字の向きは同一テンプレートにしない。
+    function stripe(r,d,l,h,z0=l,z1=h){
+      const at=(x,t)=>{const [lo,hi]=solve(path,x);return vertex(x,lo+(hi-lo)*t,.011)}
+      deck.face(at(r,l),at(r,h),at(r+d,z1),at(r+d,z0),0,0,.8,.5,0xe2dfd7)
+    }
+    const stop=line
+    if(div===1)stripe(stop,.27,.025,.974)
+    else stripe(stop,.27,.493,.956)
+    if(div!==0){
+      const lines=div===1?[[350.1,393.12]]:div===2?[[342,369]]:[[344.2,401.86]]
+      for(const [lo,hi] of lines){
+        for(const a of [.04,.949]){
+          if(div===2&&a<.1)continue
+          for(let r=lo;r<hi;r+=.65)stripe(r,Math.min(.65,hi-r),a,a+.016)
+        }
+      }
+    }
+    const dashes=[[],[354,356,358,360,362,364,366,368,370],[346,348,350,352,354,379,381,383,385,387],[350,359.6,369,378.45,387.95,397.45]][div]
+    for(const r of dashes){
+      const length=div===3?4.72:1.1
+      for(let t=r;t<r+length;t+=.6)stripe(t,Math.min(.6,r+length-t),.49,.51)
+    }
+    const sign=div===1?-1:1
+    for(let i=0;i<3;i++){
+      const r=letters[i],y0=r-sign*1.15,y1=r+sign*1.15
+      const coord=(x,dx)=>{
+        const [a,b]=solve(path,x),u=a+(b-a)*(div===1?.402:.716)
+        return vertex(x,u+sign*dx,.012)
+      }
+      print.face(coord(y0,.545),coord(y0,-.545),coord(y1,-.545),coord(y1,.545),.01,1-i/3-.004,.99,1-(i+1)/3+.004)
+    }
+  }
+  for(const [start,end,t0,slope] of rails){
+    const v=r=>t0+(r-(start>320?344:300))*slope
+    const len=Math.hypot(1,slope),yaw=-Math.atan(slope)
+    const n=Math.ceil((end-start)*len/1.98)
+    walls.push([start,end,t0,slope,start>320?344:300])
+    const span=(a,b,h,t,w,k)=>{
+      const r=(a+b)*.5,u=v(r)
+      part('base',r,floor(r,u)+h,u,len*(b-a),t,w,k,yaw)
+    }
+    for(let i=0;i<=n;i++){
+      const r=start+(end-start)*i/n,u=v(r)
+      const base=floor(r,u)
+      part('base',r,.602+base,u,.065,1.202,.065,0x233139,yaw)
+      part('base',r,1.21+base,u,.072,.022,.074,0x303841,yaw)
+      part('base',r,.022+base,u,.139,.044,.128,0x454a4d,yaw)
+      if(!i)continue
+      const a=start+(end-start)*(i-1)/n,b=r
+      span(a,b,.021,.042,.163,0xb6b4a9)
+      for(const y of [.108,.628,1.144])span(a,b,y,.031,.029,0x283037)
+      mesh.face(vertex(a,v(a),.12),vertex(b,v(b),.12),
+        vertex(b,v(b),1.13),vertex(a,v(a),1.13),0,0,Math.round((b-a)*len/.072),9)
+    }
+  }
+  deck.draw(group,shared.access.pavement,'業務車両専用路')
+  print.draw(group,shared.access.paint,'路面のとまれ表示')
+  mesh.draw(group,shared.access.mesh,'歩車道境界の網')
+  return (r,u)=>{
+    if(r>=303&&r<=340)return false
+    for(const [a,b,f,k,r0] of walls){
+      if(r>=a-.15&&r<=b+.15&&Math.abs(u-(f+k*(r-r0)))<.184)return true
+    }
+    return false
+  }
+}

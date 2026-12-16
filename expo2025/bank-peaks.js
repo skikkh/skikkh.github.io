@@ -1,3 +1,4 @@
+import {rapidInterval,rapidPoints} from './rapid-beams.js'
 import {measuredPeaks} from './bank-observations.js'
 // 会期中の客席正面実写から、対岸24灯の直達光だけを再測定。
 // 公式秒×5、列内の灯番号を含む通し番号、現行tideのRGBからの差分。
@@ -446,10 +447,11 @@ export function bankPeaks(geo,lamps){
     if(last===t)return
     last=t
     const q=5*t,i=Math.floor(q),f=q-i,a=table.get(i),b=table.get(i+1)
-    if(!active&&!a&&!b&&!(t>469&&t<481))return
+    if(!active&&!a&&!b&&!rapidInterval(t)&&!(t>469&&t<481))return
     color.array.fill(0)
     add(a,1-f);add(b,f)
     color.needsUpdate=true
-    active=direct(t,color.array,lamps.image.data)||!!(a||b)
+    const wings=direct(t,color.array,lamps.image.data)
+    active=rapidPoints(t,color.array,lamps.image.data)||wings||!!(a||b)
   }
 }

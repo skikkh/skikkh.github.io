@@ -1,4 +1,5 @@
 import * as T from './lib/three.module.min.js'
+import {rockDetails,rockMask} from './granite-wash.js'
 import {heading} from './garden-title.js'
 import {workbench} from './facility-kit.js'
 // S72 トイレ2。建屋、盛土、残念石の外形は会場の既存形状を使用。
@@ -59,9 +60,10 @@ function build(scene,light,ground){
     pipe([x,h-.22,z],[x,h,z],.0485,0xd9d5c7,'普通',16)
     collide([x-.016,z],[x+.016,z],.093)
   }
-  return kit.end()
+  const open=rockDetails(kit,scene)
+  return {...kit.end(),passage:open}
 }
-export const zannen={build,groups:[73],finish:`
+export const zannen={build,...rockMask,groups:[73],finish:`
     {
       vec2 a=P.xz-vec2(-232.295,79.76);
       vec2 b=P.xz-vec2(-226.365,83.47);

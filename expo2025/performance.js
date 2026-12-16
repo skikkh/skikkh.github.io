@@ -1,3 +1,4 @@
+import {waterDrawing} from './water-drawing.js'
 import {wingProjection} from './wing-projection.js'
 import * as T from './lib/three.module.min.js'
 import {fireworks} from './fire.js'
@@ -32,6 +33,7 @@ export function performances(scene,light,jets,mobile,film){
   const basin=new T.Group()
   stage.add(basin)
   const surface=waterScreen(basin,light,u.pixelHeight,mobile)
+  let drawings,drawingLoad
   let wings,wingLoad
   let rays,raysLoad,petal,petalLoad
   let haze,hazeLoad,ignition,motion,motionLoad,finale,finaleLoad,rise,riseLoad
@@ -39,13 +41,14 @@ export function performances(scene,light,jets,mobile,film){
   function load(id){
     if(id==='night'){
       wingLoad??=wingProjection(basin,surface).then(x=>{wings=x}).catch(error=>{wingLoad=null;throw error})
+      drawingLoad??=wingLoad.then(()=>waterDrawing(basin,surface,mobile)).then(x=>{drawings=x}).catch(error=>{drawingLoad=null;throw error})
       hazeLoad??=columnMist(basin,light,mobile).catch(error=>{hazeLoad=null;throw error})
       petalLoad??=petals(basin,light.uniforms.time,u.pixelHeight,mobile).catch(error=>{petalLoad=null;throw error})
       raysLoad??=shafts(basin,light,u.pixelHeight,mobile).catch(error=>{raysLoad=null;throw error})
       motionLoad??=steering(basin,light,u.pixelHeight,mobile).catch(error=>{motionLoad=null;throw error})
       finaleLoad??=rainbow(basin,surface.opt,light.uniforms.time,mobile).catch(error=>{finaleLoad=null;throw error})
       riseLoad??=upper(basin,surface.opt,light.uniforms.time,u.pixelHeight,mobile).catch(error=>{riseLoad=null;throw error})
-      return Promise.all([raysLoad,waterScore(),motionLoad,finaleLoad,riseLoad,petalLoad,flight(false),hazeLoad,surface.gate.load(),wingLoad]).then(([beams,score,parts,end,plume,flower,impulse,cloud])=>{
+      return Promise.all([raysLoad,waterScore(),motionLoad,finaleLoad,riseLoad,petalLoad,flight(false),hazeLoad,surface.gate.load(),wingLoad,drawingLoad]).then(([beams,score,parts,end,plume,flower,impulse,cloud])=>{
         haze=cloud
         petal=flower
         rays=beams
@@ -120,10 +123,11 @@ export function performances(scene,light,jets,mobile,film){
       rise.update(t)
       cache.night.update(t,light.uniforms,surface,ignition,motion.curves)
       wings.update(t)
+      drawings.update(t)
       surface.gate.update(t)
       surface.lamps.userData.sampleBanks(t)
       haze.update(t,surface.lamps)
     }
   }
-  return {play,update,stage,gateProjection:surface.gate,get wings(){return wings},get fire(){return fire}}
+  return {play,update,stage,gateProjection:surface.gate,get drawings(){return drawings},get wings(){return wings},get fire(){return fire}}
 }

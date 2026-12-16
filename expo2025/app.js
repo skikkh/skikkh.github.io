@@ -73,6 +73,7 @@ function fail(reason){
 function go(s){
   if(!nav||failed||!s)return
   if(show?.active){nav.place(s);return}
+  if(s.crossing)world.crossings.visit(s.crossing,mainClock)
   if(s.index===12)world.parkMist.start(mainClock+1.35)
   if(s.dusk&&clock&&!clock.magic&&!clock.flowing)clock.change(17.75)
   nav.place(s)

@@ -12,7 +12,7 @@
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=748110cf43">
-  <link rel="modulepreload" href="./visit.min.js?v=183688dc1d">
+  <link rel="modulepreload" href="./visit.min.js?v=033461b39e">
   <link rel="preload" as="image" href="./cover.jpg">
 </head>
 <body data-mode="air" class="loading">
@@ -336,7 +336,7 @@
     if(lite)document.querySelector('#loadText').textContent='軽量3Dを読み込んでいます'
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=183688dc1d"
+    const entry="./visit.min.js?v=033461b39e"
     for(let attempt=0;attempt<3;attempt++){
       try{
         await import(attempt?entry+'&retry='+attempt:entry)

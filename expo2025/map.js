@@ -2,6 +2,7 @@ import {restroomStops} from './restroom-stops.js'
 import {nozzles} from './basin-layout.js'
 import {Vector3} from './lib/three.module.min.js'
 import {elevatorStops} from './elevator-ride.js'
+import {crossingStops,taxiStop} from './crossing.js'
 import {liftStops} from './escalators.js'
 import {spots,catalogue} from './tour.js'
 import {icon} from './icons.js'
@@ -77,7 +78,7 @@ function cartography(w){
   return tile
 }
 export function atlas(w,nav,go,ui){
-  const image=cartography(w),all=catalogue(w.db,w.guide).concat(liftStops,elevatorStops)
+  const image=cartography(w),all=catalogue(w.db,w.guide).concat(liftStops,elevatorStops,crossingStops,taxiStop)
   restroomStops(all)
   const countries=all.flatMap(s=>(s.members||[]).map(m=>{
     const shared=s.members.length>1

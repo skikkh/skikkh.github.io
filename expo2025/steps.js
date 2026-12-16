@@ -1,9 +1,10 @@
 // P23 の54段・踊り場、手すりの笠木と鋼製の網。上昇する経路では段の高さも利用する。
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
+import {deckFinish,risers,cap,support,landings} from './austria-deck.js'
 import {air,vert,varying} from './light.js'
 const V=(...p)=>new T.Vector3(...p)
-export function staircase(root,near,light,{tread,rim,rails}){
+export function staircase(root,near,light,{tread,rim,rails},point){
  const q=new T.Group()
  q.name='外階段、展望テラスと踊り場'
  root.add(q)
@@ -27,13 +28,13 @@ export function staircase(root,near,light,{tread,rim,rails}){
    return obj
  }
  const steel=light.material(10,null,[1,1,1])
- const deck=light.material(10,null,[1,1,1],true)
+ const deck=deckFinish(light,point)
  const frame=batch(q,steel)
  const fine=batch(near,steel)
- const handle=batch(q,steel,new T.CylinderGeometry(.5,.5,1,10))
+ const handle=batch(q,steel,new T.CylinderGeometry(.5,.5,1,16))
  const edge=0x975344,bright=0xbd7563,shade=0x68392f
  for(const t of tread){
-   for(const p of t)vertex(p,0,0x634840)
+   for(const p of t)vertex(p,0,0x38363a)
    for(const p of t.slice().reverse())vertex(p,-.093,0x794739)
  }
  for(const [p,r] of rim){
@@ -42,19 +43,21 @@ export function staircase(root,near,light,{tread,rim,rails}){
    vertex(r,-.093,side);vertex(p,-.093,side);vertex(p,0,side)
    const a=V(...p),b=V(...r),len=a.distanceTo(b)
    if(Math.abs(len-2)<.014||Math.abs(len-1.82)<.014){
-     fine.bar(a,b,.011,0xa6977a,.018)
+     fine.bar(a,b,.005,0x985641,.006)
    }
  }
  build(deck,'踏板と段鼻')
  const posts=new Map()
  function below(x,a){return V(x.x,Math.max(0,x.y-a),x.z)}
  // 一枚板に塞がれていた手すりに支柱、幅木、メッシュ、笠木、側桁を分けて通す。
- for(const [s,t] of rails){
+ risers(frame,rim)
+ const joins=new Map()
+ for(const [i,[s,t]] of rails.entries()){
    let a=V(...s),b=V(...t),length=a.distanceTo(b)
    if(b.y<a.y)[a,b]=[b,a]
    if(b.y-a.y>1.4&&a.y>2.1)light.rig.line(below(a,.23).toArray(),below(b,.23).toArray(),[1.72,1.17,.751],3.4,.582)
    const count=Math.max(1,Math.ceil(length/1.51))
-   const gap=.106,span=1.061
+   const gap=.05,span=1.061
    for(let j=0;j<=count;j++){
      const p=a.clone().lerp(b,j/count)
      const key=[p.x,p.y,p.z].map(v=>Math.round(v*1000)).join(',')
@@ -63,8 +66,7 @@ export function staircase(root,near,light,{tread,rim,rails}){
        posts.set(key,p)
      }
    }
-   handle.bar(a,b,.058,bright)
-   frame.bar(below(a,gap),below(b,gap),.028,bright,.029)
+   cap(frame,handle,a,b,i,joins)
    frame.bar(below(a,span),below(b,span),.039,shade,.039)
    frame.bar(below(a,1.213),below(b,1.213),.096,edge,.219)
    frame.bar(below(a,1.313),below(b,1.313),.126,bright,.013)
@@ -76,25 +78,24 @@ export function staircase(root,near,light,{tread,rim,rails}){
    const a=V(...rails[u][0]),b=V(...rails[u][1]),c=V(...rails[v][0]),d=V(...rails[v][1])
    if(a.distanceTo(c)>a.distanceTo(d)){const old=c.clone();c.copy(d);d.copy(old)}
    for(let k=0;k<7;k++){
-     const pa=below(a.clone().lerp(b,k/7),1.296),pb=below(c.clone().lerp(d,k/7),1.296)
+     const pa=below(a.clone().lerp(b,k/7),1.414),pb=below(c.clone().lerp(d,k/7),1.414)
      frame.bar(pa,pb,.067,bright,.069)
-     fine.bar(pa,below(c.clone().lerp(d,(k+1)/7),1.296),.047,0x98533d)
+     fine.bar(pa,below(c.clone().lerp(d,(k+1)/7),1.414),.047,0x98533d)
    }
  }
- for(const [x,z,y] of [[152.91,115.59,2.974],[156.64,118.01,8.51],[160.62,121.1,5.51],[156.54,124.03,8.49]]){
-   handle(x,y/2,z,.224,y,.224,0x883e30)
-   frame(x,.029,z,.367,.058,.369,0x5c4137)
- }
+ support(handle,frame)
+ landings(q,light,rails)
  const screen=new T.ShaderMaterial({side:T.DoubleSide,transparent:true,forceSinglePass:true,depthWrite:false,
    vertexShader:vert,uniforms:light.uniforms,fragmentShader:varying+air+`
    uniform float captureFloor;
    void main(){
      if(P.y<captureFloor)discard;
      vec2 q=U/.043;
-     float frequency=max(fwidth(q.x),fwidth(q.y));
+     vec2 w=max(vec2(.001),fwidth(q));
      vec2 cell=abs(fract(q+.5)-.5);
-     float wire=1.-smoothstep(.015,.049,min(cell.x,cell.y));
-     wire=mix(wire,.119,smoothstep(.13,1.11,frequency));
+     vec2 line=clamp((.024-cell)/w+.5,0.,1.)*min(vec2(1.),.048/w);
+     line=mix(line,vec2(.048),smoothstep(.32,1.,w));
+     float wire=1.-(1.-line.x)*(1.-line.y);
      gl_FragColor=vec4(haze(mix(vec3(.39,.187,.121),vec3(.253,.162,.109),after),P),.807*wire);
    }`})
  build(screen,'手すりの網')

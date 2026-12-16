@@ -16,7 +16,9 @@ import {eastRooms} from './east-rooms.js'
 import {serviceEntries} from './entry-runs.js'
 import {southernService} from './southern-service.js'
 import {familyCentres} from './family-centres.js'
-const sites=[...familyCentres,southernService,...serviceEntries,eastRooms,serviceWings,hillRooms,forestRooms,stoneRooms,fukuHall,courtyards,mirage,waterSteps,blocks,clay,fabric,zannen]
+import {marketRooms} from './market-rooms.js'
+import {waterMarket} from './water-market.js'
+const sites=[waterMarket,...marketRooms,...familyCentres,southernService,...serviceEntries,eastRooms,serviceWings,hillRooms,forestRooms,stoneRooms,fukuHall,courtyards,mirage,waterSteps,blocks,clay,fabric,zannen]
 export function siteFinish(group,mat){
   for(const item of sites){
     if(!item.finish||!item.groups?.includes(group))continue
@@ -52,6 +54,7 @@ export function siteFittings(scene,light,ground){
 // 周辺の棟を残し、置き換える範囲内に全頂点をもつ面だけを外す。
 export function siteShell(m){
   for(const s of sites){
+    if(s.cut&&s.groups.includes(m.userData.group))s.cut(m)
     if(s.expose&&s.groups.includes(m.userData.group)){
       m.userData.raised=s.expose(m.geometry.attributes.position)
     }

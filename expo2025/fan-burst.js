@@ -13,7 +13,7 @@ const fans=[
  [570.45,570.87,571.24,[.784,.714,1.]],
  [573.26,573.59,573.96,[.998,.903,.733]]
 ]
-export function fanBurst(t,attrs){
+export function fanBurst(t,attrs,readFan){
  const smooth=x=>x<=0?0:x>=1?1:x*x*(3-2*x)
  let n=0
  const ray=(x,z,u,y,v,amplitude,c)=>{
@@ -26,15 +26,17 @@ export function fanBurst(t,attrs){
    attrs.width.setX(n,l*.0218)
    n++
  }
- for(const [a,b,d,col] of fans){
-   if(t<a||t>d+.15)continue
-   const wing=smooth((t-a)/.073)*smooth((b+.095-t)/.196)
-   const core=smooth((t-b+.058)/.083)*smooth((d+.079-t)/.172)
+ for(let cue=0;cue<fans.length;cue++){
+   const [a,b,d,col]=fans[cue]
+   const power=readFan?.(t,cue)
+   if(!power&&(t<a||t>d+.15))continue
+   const wing=power?0:smooth((t-a)/.073)*smooth((b+.095-t)/.196)
+   const core=power?power[1]:smooth((t-b+.058)/.083)*smooth((d+.079-t)/.172)
    for(let j=0;j<8;j++){
      const [u,y,v]=lateral[j]
      const m=j-3.5
      for(const side of [-1,1]){
-       ray(side*(71.5-m*1.12),55.3,side*u,y,v,wing*.71,col)
+       ray(side*(71.5-m*1.12),55.3,side*u,y,v,(power?power[side<0?0:2]:wing)*.71,col)
      }
      // 中央は、門の左右の柱に隠れる内側からの放射
      const spread=(71.5-u)*Math.sign(m)

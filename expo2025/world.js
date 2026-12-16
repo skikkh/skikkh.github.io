@@ -17,6 +17,7 @@ import {sumitomo} from './sumitomo.js'
 import {dutch} from './dutch.js'
 import {ringElevators} from './ring-elevators.js'
 import {escalators} from './escalators.js'
+import {ringCrossings} from './crossing.js'
 import {vending} from './vending.js'
 import {inochi} from './inochi.js'
 import {maltaDisplay} from './malta-front.js'
@@ -120,6 +121,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const eastInner=await eastStage(scene,light,ring,mobile)
   const originalGround=terrainMap.park.ground
   terrainMap.ground=terrainMap.park.ground=(x,z)=>sumitomoHall.level(x,z)??eastInner.level(x,z)??originalGround(x,z)
+  const crossings=ringCrossings(scene,light,terrainMap.ground)
   const tactiles=tactile(scene,light,terrainMap.ground,mobile)
   island(scene,light,terrainMap.park)
   const parkMist=inochi(scene,light,mobile)
@@ -234,6 +236,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     parkMist.update(camera.position,seconds)
     landscape.update(camera.position)
     tactiles.update(camera.position)
+    crossings.update(camera.position,travelClock)
     lifts.update(camera.position,travelClock)
     elevators.update(camera.position,travelClock)
     drinks.update(camera.position)
@@ -295,5 +298,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   endModels()
   adaptVolumes(scene)
   progress(100)
-  return {elevators,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {crossings,elevators,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }
