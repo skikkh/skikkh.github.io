@@ -2,6 +2,7 @@ import {megaCanvas} from './mega-canvas.js'
 import {gardenRestroom} from './garden-restroom.js'
 import {stonePergola} from './stone-pergola.js'
 import {cornerSlats} from './corner-slats.js'
+import {malaysiaName} from './malaysia-name.js'
 import {canadaLight,canadaName} from './canada-light.js'
 import {czechGlass} from './czech-glass.js'
 import {ukBlock} from './uk-block.js'
@@ -13,6 +14,7 @@ import {earthShelf} from './earth-shelf.js'
 import {belgiumEdge} from './belgium-edge.js'
 import {saudiLight} from './saudi-light.js'
 import {motherRibs} from './mother-ribs.js'
+import {malaysiaLower} from './malaysia-lower.js'
 import {koreaRail} from './korea-rail.js'
 import {luxRail} from './lux-rail.js'
 import {azFacade} from './az-facade.js'
@@ -159,6 +161,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const tm=await steed(renderer,scene,light,low,mobile)
   luxRoof(ring,light)
   const nederland=await dutch(scene,light,low,ring)
+  malaysiaName(ring,light)
   canadaName(ring,light)
   scene.add(...low,...ring)
   await parvis(scene,light,ring)
@@ -267,6 +270,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='40')belgiumEdge(meshes,light)
     if(g.key==='31')saudiLight(meshes,light)
     if(g.key==='46')motherRibs(meshes,light)
+    if(g.key==='13')malaysiaLower(meshes,light)
     if(g.key==='4')koreaRail(meshes,light)
     if(g.key==='11')luxRail(meshes,light)
     if(g.key==='4')azFacade(meshes,light)

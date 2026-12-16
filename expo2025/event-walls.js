@@ -4,7 +4,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   const name='一般施設'+id
   if(meshes.some(m=>m.name===name))return
   const info={},smooth=[],pos=[],cols=[],color=new T.Color()
-  if(id==='210'||id==='192'||id==='030')info.count=()=>pos.length/3
+  if(id==='210'||id==='192'||id==='030'||id==='223'||id==='230')info.count=()=>pos.length/3
   function local(p,i){
     const x=p.getX(i)-X,z=p.getZ(i)-Z
     return [dx*x+dz*z,p.getY(i),dx*z-dz*x]
@@ -37,7 +37,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
     for(let i=from;i<to;i++)normal.setXYZ(i,...ns.get(id(i)).normalize())
   }
   let material
-  const street={'212':46,'192':35,'030':27,'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
+  const street={'212':46,'192':35,'030':27,'223':52,'230':61,'276':88,'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
   if(id==='210')material=finishGuest(g,light,info)
   else if(street[id]){
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
@@ -60,6 +60,9 @@ function build(meshes,light,id,X,Z,dx,dz,make){
     }
   }else material=light.material(9,null,[1,1,1],true)
   if(id==='030')saunaFold(g,material,info)
+  if(id==='223')softenHall(g,material,info)
+  if(id==='230')studioFinish(g,material,info)
+  if(id==='276')softenWest(g,material)
   const mesh=new T.Mesh(g,material)
   mesh.name=name
   mesh.rotation.y=Math.atan2(-dz,dx)
@@ -1586,10 +1589,196 @@ function saunaFold(g,material,info){
   }
   P=world.xyz;`)
 }
+// ブラジルとオーストリアの間の52-6。正面の既存の支柱と庇、入口前の休憩設備は保持。
+function restHall(ctx){
+  const {block,quad,info}=ctx
+  const part=facilitySection(ctx,52,t=>{
+    const xx=t.map(v=>v[0])
+    return t.every(([x,y,z])=>Math.abs(x)<15&&Math.abs(Math.abs(z)-5.044)<.013&&y>5.4&&y<6.4)
+      &&Math.abs(Math.max(...xx)-Math.min(...xx)-1.57)<.01
+  },24)
+  if(!part)return
+  part.remove()
+  const large=[[-14.66,-13.09],[-7.336,-5.766],[-4.885,-3.315],[2.65,4.22],[5.117,6.686],[12.452,14.023]]
+  const small=[[-12.04,-11.03],[-9.6,-8.58],[-2.16,-1.13],[.30,1.407],[7.834,8.89],[10.27,11.35]]
+  const ribs=[]
+  for(const s of [-1,1]){
+    const Z=t=>s*(5.044+t)
+    const box=(x,X,h,H,p,q,t)=>block(x,X,h,H,Z(p),Z(q),t)
+    for(const wide of [true,false]){
+      const lo=wide?5.453:5.731,hi=wide?6.346:6.277
+      for(const [l,r]of wide?large:small){
+        const color=wide?0x41434a:0x55545a
+        for(const x of [l,r])box(x-.034,x+.034,lo-.03,hi+.03,-.004,.075,color)
+        for(const y of [lo,hi])box(l+.034,r-.034,y-.032,y+.033,-.004,.075,color)
+        ribs.push({l:l+.032,r:r-.032,s,lo:lo+.03,hi:hi-.03,n:wide?7:4,color:wide?0x494b52:0x5b5c61})
+      }
+    }
+    // 二本と一本で左右が異なる。下部設備は元の立面に残す。
+    for(const x of s>0?[-5.317,4.78]:[-5.312]){
+      const circle=(i,y,r)=>[x+r*Math.sin(Math.PI*(i%10)/5),y,Z(.124+r*Math.cos(Math.PI*(i%10)/5))]
+      for(let j=0;j<10;j++)quad(circle(j,-.016,.075),circle(j+1,-.016,.075),circle(j+1,6.54,.075),circle(j,6.54,.075),0x64646b)
+      for(const y of [2.694,3.972,5.261,6.48])box(x-.092,x+.092,y-.027,y+.028,-.007,.218,0x68686d)
+      box(x-.087,x+.087,6.47,6.683,-.008,.208,0x66676d)
+    }
+  }
+  // 短辺。四区画の背面にある水平の折れのみ。元の柱芯、庇、奥の戸は動かさない。
+  for(const [l,r]of [[-4.77,-2.39],[-2.39,-.007],[-.007,2.39],[2.39,4.8]]){
+    for(let j=0;j<9;j++){
+      const y=3.682+j*.3141
+      const a=(z,d,h)=>[14.742+d,y+h,z]
+      quad(a(l,0,0),a(r,0,0),a(r,.008,.022),a(l,.008,.022),0x46474e)
+      quad(a(l,.008,.022),a(r,.008,.022),a(r,.008,.292),a(l,.008,.292),0x46474e)
+      quad(a(l,.008,.292),a(r,.008,.292),a(r,0,.3141),a(l,0,.3141),0x46474e)
+    }
+  }
+  // 羽根を連続した折れ面にし、視線が浅い場合や遠くでは法線の差を小さくする。
+  info.slats=info.count()
+  for(const {l,r,s,lo,hi,n,color}of ribs){
+    const p=(x,y,d)=>[x,y,s*(5.066+d)]
+    for(let j=0;j<n;j++){
+      const y=lo+(hi-lo)*j/n,Y=lo+(hi-lo)*(j+1)/n,m=y+(Y-y)*.23
+      quad(p(l,y,0),p(r,y,0),p(r,m,.025),p(l,m,.025),color)
+      quad(p(l,m,.025),p(r,m,.025),p(r,Y,0),p(l,Y,0),color)
+    }
+  }
+  return true
+}
+function softenHall(g,material,info){
+  const a=new Float32Array(g.attributes.position.count*2)
+  for(let i=info.slats;i<g.attributes.position.count;i++)a[i*2]=1
+  g.setAttribute('uv',new T.BufferAttribute(a,2))
+  if(material.vertexShader)material.vertexShader=material.vertexShader.replace('  P=world.xyz;',`
+  if(U.x>.5){
+    vec2 outDir=vec2(-.92898735,-.37011147)*sign(position.z);
+    vec3 v=cameraPosition-world.xyz;
+    float projected=abs(dot(v.xz,outDir))/max(1.,dot(v,v));
+    world.xz-=outDir*max(0.,abs(position.z)-5.066)*(1.-smoothstep(.032,.1,projected));
+  }
+  P=world.xyz;`)
+}
+// 時木の積層。既存の幹、稲わらの面、放送局側のガラス・サイン・石を残す。
+// 柱頭の光は3.798mの実測断面のすぐ外。空中や地表には描画しない。
+function studioEast(ctx){
+  const {face,quad,info}=ctx
+  const caps=[[3.482,-8.513,.1],[2.993,-5.771,.129],[7.875,-3.143,.192],
+    [5.496,-3.28,.215],[1.522,-5.204,.278],[6.317,-6.335,.301],[3.278,-5.482,.115]]
+  const sheet=facilitySection(ctx,61,t=>{
+    if(!t.every(([x,y,z])=>x>.705&&z<-.754&&x<10.06&&z>-10.06&&y<3.829))return false
+    const span=j=>Math.max(...t.map(q=>q[j]))-Math.min(...t.map(q=>q[j]))
+    if(t.every(q=>q[1]>3.81))return span(0)+span(2)>1.36
+    return span(1)>3.8&&(t.every(q=>Math.abs(q[0]-.719)<.007)&&span(2)>8
+      ||t.every(q=>Math.abs(q[2]+.768)<.007)&&span(0)>8)
+  },16)
+  if(!sheet)return
+  const h=3.798
+  const trunks=facilitySection(ctx,61,t=>t.every(([x,y,z])=>x>.8&&x<9&&z<-.84&&z>-8.94)
+    &&t.some(q=>q[1]>h)&&t.some(q=>q[1]<h),259)
+  if(!trunks)return
+  const rings=caps.map(()=>[])
+  for(const [,t]of trunks.rows){
+    const arc=[]
+    for(let i=0;i<3;i++){
+      const a=t[i],b=t[(i+1)%3]
+      if((a[1]-h)*(b[1]-h)>=0)continue
+      const f=(h-a[1])/(b[1]-a[1])
+      arc.push([a[0]+(b[0]-a[0])*f,a[2]+(b[2]-a[2])*f])
+    }
+    if(arc.length!==2)continue
+    const id=caps.findIndex(([x,z,r])=>arc.every(([u,v])=>Math.hypot(u-x,v-z)<r+.017))
+    if(id<0)return
+    rings[id].push(arc)
+  }
+  if(rings.some(v=>v.length<24))return
+  sheet.remove()
+  for(const [,t] of sheet.rows)face(t[0],t[1],t[2],t.every(q=>q[1]>3.81)?0x888883:0xacaeaa)
+  info.glass=info.count()
+  info.caps=caps
+  rings.forEach((ring,i)=>{
+    const [x,z,r]=caps[i]
+    const w=1+.024/r
+    const P=([u,v],y,scale=w)=>[x+(u-x)*scale,y,z+(v-z)*scale]
+    for(const [a,b]of ring){
+      quad(P(a,3.779),P(b,3.779),P(b,3.817),P(a,3.817),0x9a8a6e)
+      quad(P(a,3.779,.98),P(b,3.779,.98),P(b,3.779),P(a,3.779),0x9a8a6e)
+    }
+  })
+  return true
+}
+function studioFinish(g,material,info){
+  const a=new Float32Array(g.attributes.position.count*2)
+  for(let i=info.glass;i<g.attributes.position.count;i++)a[2*i]=1
+  g.setAttribute('uv',new T.BufferAttribute(a,2))
+  if(!material.fragmentShader)return
+  const highlights=info.caps.map(([x,z,r])=>`
+    rel=loc-vec2(${x},${z});
+    p2=dot(rel,rel);
+    d2=max(.0,sqrt(p2)-${r});
+    reflected+=.68/(1.+116.*d2*d2)+.09/(1.+3.*p2);`).join('')
+  const anchor='  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  material.fragmentShader=material.fragmentShader.replace(anchor,`
+  if(U.x>.5)result+=vec3(2.41,1.31,.47)*power;
+  else{
+    vec2 diff=P.xz-vec2(109.225,218.609);
+    vec2 loc=vec2(dot(diff,vec2(.979252,-.20264627)),dot(diff,vec2(.20264627,.979252)));
+    vec2 rel;
+    float reflected=0.,p2,d2;
+    ${highlights}
+    float yGap=3.819-P.y;
+    result+=vec3(1.,.561,.216)*reflected*power/(1.+1.9*yGap*yGap);
+  }
+  ${anchor}`)
+}
+// Shinpo-34とShinpo-41。西の放送棟の両妻。木の壁、丸太、接合金物、円環は残す。
+// 2面の白塗り範囲を実写の境と既存の斜材から逆投影し、下見板の重なりに沿わせる。
+function studioWest(ctx){
+  const {face,quad}=ctx
+  const sides=[[1,8.797,-.778,-.23728852,.97143922,4.704,-1.247,3.714,.483],
+    [-1,-8.216,-1.434,-.25272668,.96753771,4.677,-1.373,3.954,.484]]
+  const part=facilitySection(ctx,88,t=>sides.some(([,x,z,a,b])=>t.every(([X,y,Z])=>Math.abs((X-x)*b-(Z-z)*a)<.008))
+    &&Math.max(...t.map(q=>q[2]))-Math.min(...t.map(q=>q[2]))>7
+    &&Math.max(...t.map(q=>q[1]))-Math.min(...t.map(q=>q[1]))>2,3)
+  if(!part)return
+  for(const [s,x,z,a,b,c,h,r,base]of sides){
+    const P=(u,y,v)=>[x+u*a+s*v*b,y,z+u*b-s*v*a]
+    const edge=(y,sign)=>c+sign*Math.sqrt(Math.max(0,r*r-(y-h)*(y-h)))
+    const step=.174,top=h+r,tone=0xdad9d2
+    for(let i=0;base+i*step<top;i++){
+      const lo=base+i*step,hi=Math.min(top,lo+step)
+      const knots=[0,.083,.32,.6,.81,.95,1]
+      const section=t=>{
+        const y=lo+(hi-lo)*t,d=.012+(t<.083?.011*t/.083:.011*(1-t)/.917)
+        return [P(edge(y,-1),y,d),P(edge(y,1),y,d)]
+      }
+      for(let k=1;k<knots.length;k++){
+        const [l,r]=section(knots[k-1]),[L,R]=section(knots[k])
+        if(k===knots.length-1&&hi===top)face(l,r,P(c,top,.012),tone)
+        else quad(l,r,R,L,tone)
+      }
+    }
+  }
+  return true
+}
+function softenWest(g,material){
+  if(!material.vertexShader)return
+  material.vertexShader=material.vertexShader.replace('  P=world.xyz;',`
+  bool plusSide=position.x>0.;
+  vec2 outLocal=plusSide?vec2(.97143922,.23728852):vec2(-.96753771,-.25272668);
+  vec2 originLocal=plusSide?vec2(8.797,-.778):vec2(-8.216,-1.434);
+  vec2 outDir=mat2(-.79920687,.60105605,-.60105605,-.79920687)*outLocal;
+  vec3 v=cameraPosition-world.xyz;
+  float pitch=abs(dot(v.xz,outDir))/max(1.,dot(v,v));
+  float lap=dot(position.xz-originLocal,outLocal)-.012;
+  world.xz-=lap*outDir*(1.-smoothstep(.024,.078,pitch));
+  P=world.xyz;`)
+}
 export function eventWalls(key,meshes,light){
   if(key==='46')build(meshes,light,'212',463.044,29.692,-0.20456953,-0.97885204,japanMarket)
   if(key==='35')build(meshes,light,'192',-48.117,-156.751,0.99625432,0.08647161,manekiLanterns)
   if(key==='27')build(meshes,light,'030',-828.772,-396.1,0.55600577,-0.83117843,saunaBlock)
+  if(key==='52')build(meshes,light,'223',133.985,83.583,-0.37011147,0.92898735,restHall)
+  if(key==='61')build(meshes,light,'230',109.225,218.609,0.979252,-0.20264627,studioEast)
+  if(key==='88')build(meshes,light,'276',-215.31,123.013,-0.79920687,0.60105605,studioWest)
   if(key==='44')build(meshes,light,'206',-538.737,-179.418,-.98900646,-.1478723,gateK)
   if(key==='44')build(meshes,light,'207',-630.229,-214.599,-.83168084,-.55525398,gateJ)
   if(key==='26')build(meshes,light,'158',-603.007,-471.699,-.55385924,.83261032,windH)
