@@ -1,5 +1,6 @@
 // 門の外縁の散乱光と前後の板の照度。公式の演目時計を基準に、5 Hz で観測した局所値だけを補間する。
 import * as T from './lib/three.module.min.js'
+import {returnLight,innerWall} from './gate-return.js'
 import {gateVapor} from './gate-vapor.js'
 
 const byLight=new WeakMap()
@@ -26,6 +27,7 @@ export function registerGate(light,buffer){
 
 // 照り返しと同じ浮動小数点バッファを使う。0行目は既存、1行目は正面・背面、2行目は霧と点状の照射。
 export const gateShader=`
+${innerWall}
 uniform vec3 gateLevels;
 vec3 gateFace(vec3 fallback, vec3 p, float panel){
   bool rear=p.z>0.;
@@ -37,6 +39,10 @@ vec3 gateFace(vec3 fallback, vec3 p, float panel){
   q=clamp(q,0.,16.999);
   int i=id+int(q);
   vec3 e=mix(texelFetch(reflected,ivec2(i,1),0).rgb,texelFetch(reflected,ivec2(i+1,1),0).rgb,fract(q));
+  if(rear&&panel>.5){
+    vec3 slope=mix(beamGradient(i),beamGradient(i+1),fract(q));
+    e=max(vec3(0.),e+slope*clamp((p.y-16.74)/1.55,-.5,.5));
+  }
   if(rear&&gateLevels.z>.0){
     for(int k=0;k<8;k++){
       vec4 spot=texelFetch(reflected,ivec2(54+k,2),0);
@@ -52,6 +58,7 @@ vec3 gateFace(vec3 fallback, vec3 p, float panel){
 export function gateAir(group,light,reflected,mobile){
   const levels=new T.Vector3(),data=reflected.image.data,n=reflected.image.width
   if(n<108)throw Error('門の照り返しの領域')
+  const received=returnLight(light,reflected)
   const vapor=gateVapor(group,light,reflected,mobile)
   let prev=-1,live=0
   let j=0,u=0,val,stride
@@ -93,6 +100,7 @@ export function gateAir(group,light,reflected,mobile){
   function update(t){
     const rows=byLight.get(light)
     if(light.uniforms.waterNight.value<.5||light.uniforms.night.value<.5||!rows){
+      received.reset()
       levels.setScalar(0)
       vapor(-1)
       prev=-1
@@ -100,9 +108,12 @@ export function gateAir(group,light,reflected,mobile){
     }
     if(prev===t)return
     prev=t
+    received.reset()
     const f=t*5
     levels.set(set(rows,0,f,4*n),set(rows,1,f,4*(n+54)),set(rows,3,f,4*(2*n+54)))
-    vapor(f,set(rows,2,f,8*n)>.032)
+    const behind=set(rows,2,f,8*n)>.032
+    received.update(t,levels)
+    vapor(f,behind)
   }
   return {update,levels}
 }

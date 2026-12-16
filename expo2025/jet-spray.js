@@ -1,3 +1,4 @@
+import {sideExposure} from './side-jet-light.js'
 import {fallingSpray} from './jet-fall.js'
 import * as T from './lib/three.module.min.js'
 
@@ -15,9 +16,9 @@ export function spraySections(buf,parse,lanes){
     // 前後の実写に対して重なった粒の赤成分のピークを合わせる。
     // 飛散した後の粒の測光と、上書き部分より前のデータを保持する。
     const core={...track,values:track.values.slice()}
-    const gain=j<4?.05:.025
-    for(let k=(j<4?6:8)*track.stride;k<core.values.length;k+=8){
-      for(let c=4;c<=6;c++)core.values[k+c]*=gain
+    if(j<4)sideExposure(j,core)
+    else for(let k=8*track.stride;k<core.values.length;k+=8){
+      for(let c=4;c<=6;c++)core.values[k+c]*=.025
     }
     const other=lane.filter(s=>s.end<track.times[0]||s.times[0]>track.end)
     return [...other,core].sort((a,b)=>a.times[0]-b.times[0])

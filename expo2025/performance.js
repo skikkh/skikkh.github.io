@@ -1,3 +1,5 @@
+import {waterTraces} from './water-traces.js'
+import {mistGlints} from './mist-glints.js'
 import {waterDrawing} from './water-drawing.js'
 import {wingProjection} from './wing-projection.js'
 import * as T from './lib/three.module.min.js'
@@ -33,7 +35,8 @@ export function performances(scene,light,jets,mobile,film){
   const basin=new T.Group()
   stage.add(basin)
   const surface=waterScreen(basin,light,u.pixelHeight,mobile)
-  let drawings,drawingLoad
+  const traces=waterTraces(basin,surface,mobile)
+  let drawings,drawingLoad,glints,glintLoad
   let wings,wingLoad
   let rays,raysLoad,petal,petalLoad
   let haze,hazeLoad,ignition,motion,motionLoad,finale,finaleLoad,rise,riseLoad
@@ -42,13 +45,14 @@ export function performances(scene,light,jets,mobile,film){
     if(id==='night'){
       wingLoad??=wingProjection(basin,surface).then(x=>{wings=x}).catch(error=>{wingLoad=null;throw error})
       drawingLoad??=wingLoad.then(()=>waterDrawing(basin,surface,mobile)).then(x=>{drawings=x}).catch(error=>{drawingLoad=null;throw error})
+      glintLoad??=drawingLoad.then(()=>mistGlints(basin,surface)).then(x=>{glints=x}).catch(error=>{glintLoad=null;throw error})
       hazeLoad??=columnMist(basin,light,mobile).catch(error=>{hazeLoad=null;throw error})
       petalLoad??=petals(basin,light.uniforms.time,u.pixelHeight,mobile).catch(error=>{petalLoad=null;throw error})
       raysLoad??=shafts(basin,light,u.pixelHeight,mobile).catch(error=>{raysLoad=null;throw error})
       motionLoad??=steering(basin,light,u.pixelHeight,mobile).catch(error=>{motionLoad=null;throw error})
       finaleLoad??=rainbow(basin,surface.opt,light.uniforms.time,mobile).catch(error=>{finaleLoad=null;throw error})
       riseLoad??=upper(basin,surface.opt,light.uniforms.time,u.pixelHeight,mobile).catch(error=>{riseLoad=null;throw error})
-      return Promise.all([raysLoad,waterScore(),motionLoad,finaleLoad,riseLoad,petalLoad,flight(false),hazeLoad,surface.gate.load(),wingLoad,drawingLoad]).then(([beams,score,parts,end,plume,flower,impulse,cloud])=>{
+      return Promise.all([raysLoad,waterScore(),motionLoad,finaleLoad,riseLoad,petalLoad,flight(false),hazeLoad,surface.gate.load(),wingLoad,drawingLoad,glintLoad]).then(([beams,score,parts,end,plume,flower,impulse,cloud])=>{
         haze=cloud
         petal=flower
         rays=beams
@@ -64,7 +68,7 @@ export function performances(scene,light,jets,mobile,film){
     return null
   }
   let swarm=null,fire=null,name=null,token=0
-  async function play(id){
+  async function play(id,at){
     const seq=++token
     if(id&&!cache[id]){
       pending[id]??=Promise.resolve(load(id)).then(result=>{
@@ -72,6 +76,7 @@ export function performances(scene,light,jets,mobile,film){
       }).finally(()=>{delete pending[id]})
       await pending[id]
     }
+    if(id==='night')await traces.prepare(at)
     if(seq!==token)return false
     name=id
     if(swarm)swarm.swarm.visible=false
@@ -124,6 +129,8 @@ export function performances(scene,light,jets,mobile,film){
       cache.night.update(t,light.uniforms,surface,ignition,motion.curves)
       wings.update(t)
       drawings.update(t)
+      glints.update(t)
+      traces.update(t)
       surface.gate.update(t)
       surface.lamps.userData.sampleBanks(t)
       haze.update(t,surface.lamps)

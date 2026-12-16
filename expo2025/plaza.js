@@ -1,3 +1,4 @@
+import {redCore} from './fixed-glints.js'
 import {noonFlow} from './noon.js'
 import {velocity} from './flight.js'
 import * as T from './lib/three.module.min.js'
@@ -62,7 +63,7 @@ export function plaza(scene,light,mobile){
   const flow=`
     attribute vec3 field;
     uniform float time,pixelHeight,mode,duration,night;
-    uniform sampler2D score,sections;
+    uniform sampler2D score,sections,ledCore;
     ${velocity}
     varying float alpha;varying vec3 P,led;
     varying vec3 details;
@@ -75,6 +76,7 @@ export function plaza(scene,light,mobile){
       }else if(mode>1.5&&mode<2.5){
         vec4 live=texture2D(score,vec2(field.x,.5));
         h=live.a*18.;
+        if(time>701.697&&time<709.798)live.rgb=texture2D(ledCore,vec2(field.x,.5)).rgb;
         led=pow(live.rgb,vec3(1.54));
         led*=.47+.35*smoothstep(.1,4.2,h);
       }
@@ -282,6 +284,7 @@ export function plaza(scene,light,mobile){
           above=max(above*(1.-focus*.45*(1.-rim)),pointEnergy*(2.12*core+.32*rim));
           low=max(low*(1.-focus*.45*(1.-rim)),pointEnergy*(direct+.22*rim));
         }else above=above*(1.-lamp.a)+measured;
+        ${redCore}
         gl_FragColor=vec4(mix(low,above,elevation),1.);
       }`
   }))

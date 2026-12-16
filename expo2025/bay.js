@@ -1,3 +1,4 @@
+import {redReflection} from './fixed-glints.js'
 import {basinView} from './basin-view.js'
 import {stationOpening,stationCut} from './yumeshima.js'
 import {sumitomoOpening} from './sumitomo.js'
@@ -169,6 +170,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       if(foam>.001){
         float froth=noise(p*15.+vec2(0.,time*2.));
         vec3 bubbles=mix(vec3(.81,.94,.968),mix(mirror,eventColor,.37)+.12,night);
+        ${redReflection}
         c=mix(c,bubbles,sat((foam*1.41-.21+froth*.36)*foam*.84));
       }
       gl_FragColor=vec4(haze(c,P),1.);

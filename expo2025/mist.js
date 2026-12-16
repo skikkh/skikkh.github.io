@@ -1,5 +1,6 @@
 import {waterPath} from './jet-path.js'
 import * as T from './lib/three.module.min.js'
+import {curtainBands,curtainLight,rimFragment} from './gate-return.js'
 import {gateProjection,gateCurtain} from './gate-projection.js'
 import {optics,spectrum} from './rainbow.js'
 import {moonCode,moonUniforms} from './uplift.js'
@@ -10,13 +11,14 @@ import {floorPlan,waterY,sideScreens,angle} from './basin-layout.js'
 // 区域ごとの照度と、噴流の運動・散乱粒子の密度は独立している。
 const photometry=spectrum+moonCode+`
 uniform sampler2D beamStart,beamEnd;
-uniform float fraction,time;
+uniform float fraction,time,traceWeight;
 uniform vec4 grid;
 uniform vec2 extent;
 uniform float curtain;
 uniform vec4 tones[8];
 #ifdef GATE_PROJECTION
 ${gateCurtain}
+${curtainLight}
 #endif
 // 水滴が通る実寸位置に色を投射する。画面に貼るテクスチャを持たず、色と分散だけを参照。
 vec3 incident(vec2 uv){
@@ -70,6 +72,7 @@ vec3 received(vec2 xy){
   #ifdef GATE_PROJECTION
   if(gateMix>0.)field=mix(field,gateDrops(xy),gateWeight(xy.y));
   #endif
+  field*=1.-traceWeight;
   return field*feather;
 }
 float hash(vec2 p){
@@ -176,6 +179,9 @@ void main(){
     light=mix(light,spread,.81*gateWeight(p.y)*sheet);
     #endif
   }
+  #ifdef GATE_PROJECTION
+  ${rimFragment}
+  #endif
   gl_FragColor=vec4(light*(1.36+.24*dither),opacity)*sheetArea;
 }`
 const dropVertex=photometry+waterPath+`
@@ -210,7 +216,7 @@ void main(){
   #endif
   energy=received(p.xy)*(.14+.255*position.z)*((curtain>.5&&time>=1344.)?.65:1.);
   #ifdef GATE_PROJECTION
-  energy*=mix(1.,.13,gateWeight(p.y));
+  energy*=mix(1.,.13,gateWeight(p.y))*(1.-.935*abs(rimLevel)*rearScatter());
   #endif
   if(dot(energy,energy)<.000003)gl_Position=vec4(3.,3.,1.,1.);
 }`
@@ -227,7 +233,8 @@ function drops(n){
 }
 export function waterScreen(group,light,pixelHeight,mobile){
   const gate=gateProjection(light)
-  const opt={...optics(),...moonUniforms()}
+  const traceWeight=wrap(0)
+  const opt={...optics(),...moonUniforms(),traceWeight}
   const a=wrap(null),b=wrap(null),u=wrap(0)
   const common={transparent:true,depthWrite:false,blending:T.AdditiveBlending}
   const grains=drops(mobile?6200:16400)
@@ -236,7 +243,7 @@ export function waterScreen(group,light,pixelHeight,mobile){
   function jet(at,y,w,h,grid,fall=false){
     const tones=wash[fall?0:h>31?3:at[0]<0?1:2]
     const defines=fall?{GATE_PROJECTION:1}:{}
-    const uniforms={...opt,...(fall?gate.sheet:{}),tones,time:light.uniforms.time,pixelHeight,beamStart:a,beamEnd:b,fraction:u,
+    const uniforms={...opt,...(fall?{...gate.sheet,...curtainBands(light)}:{}),tones,time:light.uniforms.time,pixelHeight,beamStart:a,beamEnd:b,fraction:u,
       extent:wrap(new T.Vector2(w,h)),curtain:wrap(fall?1:0),grid:wrap(new T.Vector4(...grid))}
     const cover=new T.Mesh(sheets,new T.ShaderMaterial({...common,uniforms,defines,
       blending:T.NormalBlending,premultipliedAlpha:true,
@@ -258,5 +265,5 @@ export function waterScreen(group,light,pixelHeight,mobile){
   jet(sideScreens[0],.06,46,23,[0,0,54,27])
   jet(sideScreens[1],.06,46,23,[78,0,54,27])
   jet([.06,-.05],.1,12.35,15.32,[54,0,24,36],true)
-  return {a,b,u,opt,wash,gate}
+  return {a,b,u,opt,wash,gate,traceWeight}
 }

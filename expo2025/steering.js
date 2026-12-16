@@ -1,3 +1,4 @@
+import {sideJetCode,sideJetLight} from './side-jet-light.js'
 import {spraySections,sprayCode} from './jet-spray.js'
 import {bankV} from './short-fans.js'
 import {rearRays} from './rear-rays.js'
@@ -67,12 +68,16 @@ const first=s=>s.times[0],identity=x=>x
 const droplets=`
 uniform sampler2D track;
 ${sprayCode}
+${sideJetCode}
 uniform float pixelHeight;
 varying vec3 flux;
 void main(){
   int jet=gl_VertexID/COUNT;
   float lengthM=texelFetch(track,ivec2(1,jet),0).w;
-  float phase=fract(position.x+texelFetch(track,ivec2(3,jet),0).w);
+  vec3 root=texelFetch(track,ivec2(0,jet),0).xyz;
+  bool side=root.y<1.;
+  vec3 grain=side?sideGrain(root.x):position;
+  float phase=fract(grain.x+texelFetch(track,ivec2(3,jet),0).w);
   float t=phase*(1.28-.28*phase);
   float h=t*19.;
   int k=min(18,int(h))*2;
@@ -89,9 +94,9 @@ void main(){
   vec3 a=normalize(cross(d,abs(d.z)<.9999?vec3(0.,0.,1.):vec3(1.,0.,0.)));
   vec3 b=cross(d,a);
   float radius=section.w;
-  float seed=fract(position.y*31.771+position.z*13.804);
-  float spread=seed<.27?.23:1.;
-  vec3 q=section.xyz+spread*disperse(jet,k/2,f,section,d,position.y*a+position.z*b);
+  float seed=fract(grain.y*31.771+grain.z*13.804);
+  float spread=seed<.27?(side?.68:.23):1.;
+  vec3 q=section.xyz+spread*disperse(jet,k/2,f,section,d,grain.y*a+grain.z*b);
   // 水面下および梁の内部だけを除く。門の外に落ちる水は落下を続ける。
   const float angle=${frame.skew};
   vec2 local=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*q.xz;
@@ -100,15 +105,16 @@ void main(){
     gl_Position=vec4(3.,3.,0.,1.);gl_PointSize=1.;flux=vec3(0.);return;
   }
   vec4 eye=modelViewMatrix*vec4(q,1.);
-  float scale=.5*pixelHeight*projectionMatrix[1][1]/max(1.,-eye.z);
+  float scale=.5*(side?sprayHeight:pixelHeight)*projectionMatrix[1][1]/max(1.,-eye.z);
   // 粒の数を倍にし、同じ断面を小さい粒で被覆する。エネルギーの積分には変更前の径を使う。
   float original=clamp(scale*(.17+.52*radius)*(.71+.74*seed),1.12,30.);
-  float width=max(1.12,original*inversesqrt(2.));
+  float width=max(1.12,original*(side?.50:inversesqrt(2.)));
   gl_PointSize=width;
   gl_Position=projectionMatrix*eye;
-  float pixels=lengthM*scale*max(.34,radius*scale);
+  float pixels=lengthM*scale*(side?radius*scale:max(.34,radius*scale));
   float energy=min(1.55,23.*pixels/(float(COUNT)*original*original))*.5*original*original/(width*width);
-  flux=rgb*energy*(.71+.56*seed)*(1.-smoothstep(.78,1.,t))*smoothstep(0.,.035,t);
+  float edge=side?sideWaterEdge(q.y,radius,t):(1.-smoothstep(.78,1.,t))*smoothstep(0.,.035,t);
+  flux=rgb*energy*(.71+.56*seed)*edge;
 }`
 
 export async function steering(stage,light,pixelHeight,mobile){
@@ -177,5 +183,5 @@ export async function steering(stage,light,pixelHeight,mobile){
       for(const k of ['source','tip','tint'])spots.geometry.attributes[k].needsUpdate=true
     }
   }
-  return {update,curves:lanes.slice(0,8)}
+  return {update,curves:sideJetLight(spray,air.water,lanes)}
 }

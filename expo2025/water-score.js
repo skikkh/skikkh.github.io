@@ -1,3 +1,4 @@
+import {fixedGlints} from './fixed-glints.js'
 import {ledCore} from './led-core.js'
 import {lampClock} from './lamp-clock.js'
 import {jetLightLink} from './jet-light-link.js'
@@ -18,7 +19,8 @@ function raster(w,h){
   return tex
 }
 export async function waterScore(){
-  const [buf,pulses,wash,sections,spots,redData,clockData,ledData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('section-runs'),unpack('fan-points'),unpack('red-tide'),unpack('lamp-clock'),unpack('led-core')])
+  const [buf,pulses,wash,sections,spots,redData,clockData,ledData,glintData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('section-runs'),unpack('fan-points'),unpack('red-tide'),unpack('lamp-clock'),unpack('led-core'),unpack('fixed-glints')])
+  const glints=fixedGlints(glintData,nozzles.length)
   const wave=redTide(redData,nozzles.length)
   const projection=new Uint8Array(wash)
   const [first,rate,count,channels]=new Uint32Array(pulses,0,4)
@@ -115,6 +117,7 @@ export async function waterScore(){
       profile.needsUpdate=true
       illuminated.needsUpdate=true
       direct.update(t,i,u,out)
+      glints(t,direct.texture.image.data)
       ignition.update(t,illuminated)
       stamp=f
     }

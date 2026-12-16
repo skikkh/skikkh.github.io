@@ -98,7 +98,7 @@ export function shows(world,nav,player,ui){
     nav.stop()
     player.close()
     try{
-      if(!await world.shows.play(id)||token!==requested)return
+      if(!await world.shows.play(id,initialTime??0)||token!==requested)return
     }catch{
       if(token!==requested)return
       ui.message('3Dデータを開けなかったため、記録映像を表示します。')

@@ -118,7 +118,8 @@ const fragment=`
       q=clamp(q,0.,16.999);
       w=clamp(w,0.,16.999);
       int j=lane*18+int(q),l=${base}+lane*18+int(w);
-      float rear=mix(texelFetch(reflected,ivec2(j,2),0).a,texelFetch(reflected,ivec2(j+1,2),0).a,fract(q));
+      vec4 measured=mix(texelFetch(reflected,ivec2(j,2),0),texelFetch(reflected,ivec2(j+1,2),0),fract(q));
+      float rear=measured.a;
       vec4 f=mix(texelFetch(reflected,ivec2(l,2),0),texelFetch(reflected,ivec2(l+1,2),0),fract(w));
       // 梁の上端の角。奥にある柱先端と梁端が正面から見える範囲まで、両辺の測光を継ぐ。
       float along=roof?1.:0.;
@@ -151,13 +152,20 @@ const fragment=`
       float body=exp(-outside*outside-1.39*(z+.44)*(z+.44))*smoothstep(-.02,.12,edge);
       body*=1.-smoothstep(1.57,1.93,edge);
       if(corner)body*=1.-smoothstep(1.86,2.24,length(vec2(lateral,p.y-H)));
-      float wash=exp(-.93*(edge+.38)*(edge+.38)-1.05*(z-.75)*(z-.75))*smoothstep(.0,.29,z);
+      // リング側の画角で測った色を、散乱域の奥行きに応じて板面へ戻す。
+      float shift=roof?20.668-H:side*33.946-B;
+      float offset=edge-shift*(p.z-1.477)/(85.358-1.477)+.77;
+      float wash=exp(-.77*offset*offset-1.05*(z-.75)*(z-.75))*smoothstep(.0,.29,z);
+      wash*=smoothstep(roof?-1.8:-1.94,-1.51,edge)*(1.-smoothstep(1.59,1.94,edge));
+      if(!roof&&edge<0.)wash*=1.-smoothstep(H-2.14,H-1.8,p.y);
       float core=exp(-3.32*edge*edge-2.63*z*z)*smoothstep(-.014,.079,edge);
       body+=core*.48;
       float density=.42+.71*puff*puff;
       float occlusion=(body*value+wash*rear)*density;
       float gain=mix(1.92,1.40,smoothstep(.42,.9,value))+.31*along;
-      vec3 source=f.rgb*body*mix(.45,gain,smoothstep(.69,1.,d.z))+vec3(.46,.73,.72)*wash*rear;
+      float confidence=smoothstep(.13,.85,max(measured.r,max(measured.g,measured.b)));
+      vec3 hue=mix(vec3(.46,.73,.72),measured.rgb*(roof?1.21:1.45),confidence);
+      vec3 source=f.rgb*body*mix(.45,gain,smoothstep(.69,1.,d.z))+hue*wash*rear;
       float attenuation=exp(-.83*occlusion*stride);
       rgb+=trans*source*density*stride*(.5+.5*attenuation);
       trans*=attenuation;

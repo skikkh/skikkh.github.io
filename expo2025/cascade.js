@@ -200,6 +200,7 @@ void main(){
        if(id.y<1.5)direct=gatePattern(gateFace(direct,A,id.y),A);
        float directLight=id.y<1.5?.846:id.y<2.5?.416:id.y>4.5?.18:.249;
        color=direct*directLight*.82+bounce*.62;
+       if(id.y>1.5&&id.y<2.5&&x<0.)color=innerColor(color,A);
        // 梁下面では、白い上端を天面に回り込ませない。
        if(id.y>2.5&&id.y<3.5)color+=.055*eventColor;
      }
