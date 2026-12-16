@@ -11,9 +11,40 @@
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
+  <template id="tourLinks">
   <link rel="stylesheet" href="./style.css?v=2391f5ecc8">
   <link rel="modulepreload" href="./visit.min.js?v=05a4960e6d">
   <link rel="preload" as="image" href="./cover.jpg">
+  </template>
+  <style>
+    .loading header .tools,.loading header #eventsMenu{visibility:hidden}
+    #welcome{width:max-content;max-width:94%;bottom:12%;text-align:center}
+    #welcome #loading{display:none}
+    #welcome .sway{width:68px;height:61px;display:block;margin:0 auto 12px;filter:drop-shadow(0 3px 9px #09232c80);animation:sway 2.6s ease-in-out infinite;transform-origin:50% 80%}
+    #welcome #loadText{display:block;font-size:12px;line-height:1.7;letter-spacing:.16em;color:white}
+    @keyframes sway{0%,100%{transform:translateX(-16px) rotate(-9deg)}50%{transform:translateX(16px) rotate(9deg)}}
+    @media(prefers-reduced-motion:reduce){#welcome .sway{animation:none}}
+    @media(max-height:480px){#welcome{bottom:6%}#welcome .sway{height:43px;margin-bottom:4px}}
+  </style>
+  <script>
+    (()=>{
+      const links=document.getElementById('tourLinks').content
+      const classic=links.querySelector('link[rel="modulepreload"]')
+      const params=new URLSearchParams(location.search)
+      const updated=classic.getAttribute('href').endsWith('?v=05a4960e6d')
+      const enabled=updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
+      if(enabled){
+        classic.href='./tour-51faa993a949b0.js'
+        const pack=document.createElement('link')
+        pack.rel='preload'
+        pack.as='fetch'
+        pack.crossOrigin='anonymous'
+        pack.href='./scene-7a014eb44114fe.dat'
+        links.append(pack)
+      }
+      document.head.append(links)
+    })()
+  </script>
 </head>
 <body data-mode="air" class="loading">
   <main id="viewer">
@@ -72,8 +103,9 @@
       </div>
     </section>
     <section id="welcome" aria-label="会場を読み込み中">
-      <span id="loadText">夢洲を読み込んでいます</span>
-      <progress max="100" value="0" id="loading"></progress>
+      <img class="sway" src="./mark.svg" width="68" height="61" alt="">
+      <span role="status" id="loadText">夢洲を旅する準備中</span>
+      <input type="hidden" value="0" id="loading">
       <div class="loadChoices">
         <a data-light href="?lite=1">軽量3Dで開く</a>
         <a href="./film.mp4">映像で見る</a>
@@ -81,7 +113,7 @@
     </section>
     <section id="fallback" hidden>
       <h2>3D表示を開始できませんでした</h2>
-      <p id="reason">WebGL 2 対応のブラウザで、ハードウェアアクセラレーションを有効にしてください。</p>
+      <p id="reason">表示方法を切り替えるか、再読み込みしてください。</p>
       <a data-light href="?lite=1">軽量3Dで開く</a>
       <button id="retry">再読み込み</button>
       <button id="flatFilm"><i data-icon="play"></i> 映像で巡る</button>
@@ -435,7 +467,11 @@
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused')break
-        await import(attempt?entry+'&retry='+attempt:entry)
+        // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
+        const preload=document.head.querySelector('link[rel="modulepreload"]')
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-51faa993a949b0.js'?'./tour-51faa993a949b0.js':entry
+        try{await import(attempt?entry+'&retry='+attempt:selected)}
+        catch(error){if(attempt===0&&selected!==entry)await import(entry);else throw error}
         break
       }catch(error){
         if(error instanceof TypeError&&attempt<2){
