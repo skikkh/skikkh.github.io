@@ -1,3 +1,4 @@
+import {avenueNonTree} from './avenue-beds.js'
 import {restroomTree} from './restroom-trees.js'
 import {pergolaTree} from './stone-pergola.js'
 import {palmCorner} from './palm-corner.js'
@@ -24,7 +25,7 @@ export async function garden(scene,light,nav,mobile){
   for(const row of extraTrees){
     if(!allTrees.some(([x,z])=>Math.hypot(x-row[0],z-row[1])<.5))trees.push(row)
   }
-  const selected=trees.filter(([x,z])=>!wallTree(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
+  const selected=trees.filter(([x,z])=>!avenueNonTree(x,z)&&!wallTree(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
   palmCorner(scene,light,nav,selected)
   const [beds,wall]=await Promise.all([seedbed(scene,light,nav,selected,mobile),greenwall(scene,light,nav,mobile)])
   const forest=canopy(scene,light,nav.park,trees,mobile)

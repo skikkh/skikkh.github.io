@@ -1,10 +1,12 @@
 // 座標は PLATEAU frn:5020 の開口中央。X は乗場から向かって右、Z は乗場へ。
 // 高さは地表を0にした会場と屋上の仕上げ面に接続。単位 m、秒。
+import {eastSites,eastHall,eastCycle} from './ring-east.js'
 const {cos,sin,PI,abs}=Math
 export const sites=[
   {id:6,zone:'南東',x:233.588,z:238.1491,a:.7950766,first:86,count:100,h:12.532,top:16.851,width:4.056,depth:3.46,sill:0},
   {id:4,zone:'北西',x:-248.3532,z:-222.7817,a:-2.4102228,first:420,count:86,h:12.461,top:16.95,width:4.12,depth:3.61,sill:.014},
-  {id:5,zone:'西',x:-331.8857,z:34.0738,a:3.0391495,first:0,count:86,h:12.571,top:17.06,width:4.12,depth:3.61,sill:.014}
+  {id:5,zone:'西',x:-331.8857,z:34.0738,a:3.0391495,first:0,count:86,h:12.571,top:17.06,width:4.12,depth:3.61,sill:.014},
+  ...eastSites
 ].map(b=>({...b,c:cos(b.a),s:sin(b.a)}))
 
 export function worldPoint(b,x,y,z){
@@ -29,6 +31,7 @@ export const elevatorStops=stops.map(r=>r.stop)
 const sat=x=>Math.min(1,Math.max(0,x))
 export function level(b,y,z){
   const r=y/b.h
+  if(b.id<=3)return y+.008*(1-r)*sat((.25-z)/.2)+b.sill*r*sat(((b.id===3?.703:.567)-z)/.2)
   return y+.008*(1-r)*sat((.94-z)/.7)+b.sill*r*sat((.76-z)/.2)
 }
 // 西・北西は steps 3528 / 41549 から各530面。正面を左へ折れ、横断路を内周へ。
@@ -50,6 +53,7 @@ export function access(x,z,roof,y){
     const [u,d]=local(b,x,z),w=abs(u)
     if(w<b.width/2+.21&&d> -b.depth-.21&&d<.24)return false
     if(roof){
+      if(b.id<=3)return eastHall(b,u,d,level)
       if(b.id!==6)return west(b,u,d)
       if(d>=.24&&d<.85&&w<2.1)return w<.52?b.h:false
       if(d>=.85&&d<2.95&&w<1.2)return b.h
@@ -62,7 +66,7 @@ export function atElevator(p){
     if(r.mode!==p.mode||abs(p.base.x-b.x)>6||abs(p.base.z-b.z)>6)continue
     if(abs(p.base.y-H-(dir>0?0:b.h))>.18)continue
     const [x,z]=local(b,p.base.x,p.base.z)
-    if(z<.235||z>(dir>0?3.38:2.94)||abs(x)>Math.min(.98,.22+.34*z))continue
+    if(z<.235||z>(dir>0?3.38:2.94)||abs(x)>Math.min(.98,(b.id<=3?.34:.22)+.34*z))continue
     if(dir<0&&access(p.base.x,p.base.z,true,p.base.y)===false)continue
     if(cos(p.yaw-b.a-PI/2)>.27)return r
   }
@@ -85,14 +89,15 @@ function motion(t){
   if(v>1-a)return 1-(1-v)**2/(2*a*(1-a))
   return (v-a*.5)/(1-a)
 }
-const travel=13.42,levelTime=1.25,delay=2.43,hold=8.04
+const westCycle={open,close,travel:13.42,levelTime:1.25,delay:2.43,hold:8.04,openingTime:1.9,closingTime:2.23}
 export function elevatorTrip(choice,eye,time,initial){
   const {b,dir,stop}=choice,up=dir>0,from=up?0:b.h,to=up?b.h:0
+  const {open,close,travel,levelTime,delay,hold,openingTime,closingTime}=b.id<=3?eastCycle(b,curve):westCycle
   const [u,d]=local(b,eye.x,eye.z)
   const call=initial.y===from?0:travel+levelTime
-  const opening=time+call,ready=opening+(initial.gap===1?0:1.9)
-  const closing=ready+hold,begin=closing+2.23+delay,finish=begin+travel
-  const arrival=finish+levelTime,exit=arrival+1.9,leaving=up?2.05:2.45
+  const opening=time+call,ready=opening+(initial.gap===1?0:openingTime)
+  const closing=ready+hold,begin=closing+closingTime+delay,finish=begin+travel
+  const arrival=finish+levelTime,exit=arrival+openingTime,leaving=up?2.05:2.45
   const done=exit+(leaving+1.89)/1.27
   const origin={...stop,p:worldPoint(b,u,from+H,d),t:worldPoint(b,0,from+H,-2)}
   const landing={mode:up?'roof':'walk',zone:stop.zone,index:-1,fov:63,
@@ -108,7 +113,7 @@ export function elevatorTrip(choice,eye,time,initial){
   function point(t){
     const y=t<opening?from:sample(t).y
     // 乗り口に来る前に中心線へ。乗り終えた後でドアの方へ振り向く。
-    const align=ease((t-time)/1.45),x=u*(1-align)
+    const align=ease((t-time)/(b.id<=3?Math.min(1.45,Math.max(.3,d*.68)):1.45)),x=u*(1-align)
     const k=sat((t-ready)/((d+1.89)/1.34))
     const out=sat((t-exit)/(done-exit))
     const z=d-(d+1.89)*k+(leaving+1.89)*out

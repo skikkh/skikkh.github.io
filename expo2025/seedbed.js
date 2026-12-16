@@ -1,3 +1,4 @@
+import {avenuePaving,avenueSoil} from './avenue-beds.js'
 import {linkGrass,linkBed} from './roof-links.js'
 // トイレ4の手洗い前。植込みの推定範囲に含まれた床のみ対象。
 function clayFloor(x,z){
@@ -74,6 +75,7 @@ function survey(raw,trees){
       interior[i]=+(count>=8)
     }
   }
+  avenuePaving(cells,key)
   return {cells,level,rise}
 }
 
@@ -246,6 +248,7 @@ function surface(scene,field){
       }
     }
     `+anchor)
+    if(outer)mat.fragmentShader=avenueSoil(mat.fragmentShader)
     mat.needsUpdate=true
   }
   function update(p){
@@ -261,7 +264,7 @@ function surface(scene,field){
         for(let u=0;u<N;u++,k+=4){
           const index=v*N+u
           rgba[k+2]=t.contact[index]
-          if(!t.data[index*4])continue
+          if(!t.data[index*4]||t.interior?.[index]===2)continue
           rgba[k]=t.data[index*4]
           rgba[k+1]=Math.min(255,2*t.data[index*4+1])
           rgba[k+3]=255
@@ -499,7 +502,7 @@ function specimens(t,ground){
     const w=Math.min(clear-jitter-.007,(bush?.204:top<.15?.077:.166)+rand()*.129+top*.194)
     const h=Math.min(.021+(bush?3.9:1.88)*w,top*(.68+.467*rand())),tone=.82+.336*rand()
     const angle=tau*rand(),hue=.879+.344*rand()
-    if(!t.interior[i])continue
+    if(t.interior[i]!==1)continue
     // 同じ起点から伸ばし、株の中心を支持面にわずかに埋め込む。
     rows.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,+bush)
   }
@@ -524,7 +527,7 @@ function lowCover(t,ground){
       const x=t.x+i%N*.2+u,z=t.z+Math.floor(i/N)*.2+v
       const h=Math.min(.024+1.94*w,Math.min(.3,top)*(k===0?.449+.53*rand():.217+.45*rand()))
       const angle=tau*rand(),tone=.733+.344*rand(),hue=.838+.445*rand()
-      if(t.interior[i])out.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,2)
+      if(t.interior[i]===1)out.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,2)
     }
   }
   return new Float32Array(t.bankLimit?t.bankLimit(out):out)

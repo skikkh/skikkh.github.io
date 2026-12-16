@@ -1,5 +1,6 @@
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
+import {eastBank} from './ring-east.js'
 import {sites,elevatorTrip,level} from './elevator-ride.js'
 
 const iron=0x333638,black=0x171c20,silver=0xbcbdbb,metal=0x959897,white=0xe2e1da
@@ -129,11 +130,11 @@ function group(parent,name){
   const g=new T.Group();g.name=name;parent.add(g);return g
 }
 // 乗場戸とかご戸は別のレールを走る。戸先を原点として左右別々に窓と縁を組む。
-function leaf(parent,mat,glass,side,z,inside){
+function leaf(parent,mat,glass,side,z,inside,half=.55){
   const g=group(parent,inside?'かご戸':'乗場戸'),s=batch(),p=batch()
   const tone=inside?white:silver,k=inside?0:1,x=side*half*.5
   g.position.z=z
-  const edge=.108,low=.21,high=1.90,mid=(low+high)/2
+  const edge=.108,low=half<.5?.31:.21,high=half<.5?1.81:1.90,mid=(low+high)/2
   for(const sign of [-1,1])s.box(x+sign*(half-edge)/2,doorH/2,0,edge,doorH,.036,tone,k)
   for(const [y,h] of [[low/2,low],[(doorH+high)/2,doorH-high]])s.box(x,y,0,half-2*edge,h,.036,tone,k)
   const w=half-2*edge,h=high-low
@@ -442,9 +443,10 @@ function bank(scene,light,b,steps){
   const root=group(scene,'大屋根リング EV'+b.id)
   root.position.set(b.x,0,b.z);root.rotation.y=-b.a-Math.PI/2
   const signals={value:V(0,1,0)},mat=material(light,false,signals),glass=material(light,true,signals)
-  const {lower,upper}=shaft(root,b,mat,glass,steps)
+  const east=b.id<=3?eastBank(root,b,mat,glass,steps,{batch,group,label,leaf,V}):null
+  const {lower,upper}=east??shaft(root,b,mat,glass,steps)
   sign(root,b)
-  const car=cabin(root,mat,glass)
+  const car=east?.car??cabin(root,mat,glass)
   let ride,parked,offset=0
   function sample(now){return ride?ride.sample(now+offset):{y:parked??0,gap:0}}
   function start(choice,eye,time){
@@ -470,7 +472,7 @@ function bank(scene,light,b,steps){
     const {y,gap}=sample(now)
     car.g.position.y=level(b,y,-1)
     for(const [pair,open] of [[lower,y===0],[upper,y===b.h],[car.doors,true]]){
-      pair[1].position.x=open?gap*half:0;pair[0].position.x=-pair[1].position.x
+      pair[1].position.x=open?gap*(b.half??half):0;pair[0].position.x=-pair[1].position.x
     }
     const t=now+offset
     const dir=ride&&t<ride.arrival?(t<ride.opening?-ride.dir:ride.dir):0

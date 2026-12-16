@@ -755,10 +755,6 @@ body.uncluttered #viewer > :not(#scene,#reveal,#audio){display:none!important}
 @media(max-width:399px){
  .handheld[data-act] #help{display:none}
 }
-@media(max-width:360px){
- .handheld[data-act] #sync span{display:none}
- .handheld[data-act] #sync{width:37px;padding:0}
-}
 @media(max-width:380px){
  .handheld{--edge:10px}
  .handheld #dock button{padding:0 9px}
@@ -1048,8 +1044,10 @@ body[data-act] header .tools>button{
  backdrop-filter:none;-webkit-backdrop-filter:none
 }
 body[data-act] header .tools>button:is(:focus-visible,:hover){background-color:#ffffff1e}
-body[data-act] header .tools>#sync{width:11.2em;flex:none;padding:0 15px;color:white;background:#c9362d}
-body[data-act] header .tools>#sync[aria-pressed=false]{background:#ffffff16}
+body[data-act] header .tools>#sync{width:8em;flex:none;gap:5px;padding:0 10px;color:white;background:#c9362d}
+body[data-act] header .tools>#sync:is(:hover,:focus-visible){background:#dc3a32}
+body[data-act] header .tools>#sync[aria-pressed=true]{background:#ffffff20}
+body[data-act] header .tools>#sync .i-play{width:15px;height:15px}
 body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
 body[data-act] header #cleanView{order:-1}
 #audio.video{
@@ -1080,18 +1078,17 @@ body[data-act] header #cleanView{order:-1}
  body[data-act] header{gap:7px}
  body[data-act] header .tools>button{width:36px;height:36px}
  body[data-act] header .tools>button svg{width:18px;height:18px}
- body[data-act] header .tools>#sync{padding:0 11px}
-}
-@media(max-width:488px){
- body[data-act] header .tools>#sync{width:37px;padding:0}
- body[data-act] header #sync span{display:none}
+ body[data-act] header .tools>#sync{padding:0 8px}
 }
 /* 上部の操作列の位置は小窓の位置、サイズ、開閉に依存しない。 */
 @media(max-width:359px){
  body[data-act] header{--edge:7px}
 }
 @media(max-width:315px){
- body[data-act] header .tools>button,body[data-act] header .tools>#sync{width:32px;height:34px}
+ body[data-act] header .tools>button{width:32px;height:34px}
+ body[data-act] header .tools>#sync{width:7em;padding:0 5px}
+ body[data-act] header #back{padding:0 5px}
+ body[data-act] header #back svg{display:none}
 }
 #audio.video{--player-bottom:env(safe-area-inset-bottom,0px);overflow:visible}
 #audio.video.small #audioHead{width:100%}

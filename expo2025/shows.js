@@ -115,7 +115,7 @@ export function shows(world,nav,player,ui){
     if(Number.isFinite(initialTime))pos=Math.min(act.duration-.1,Math.max(0,initialTime))
     $('#eventTitle').textContent=act.title
     $('#length').textContent=clock(act.duration)
-    $('#sync span').textContent='映像と同期'
+    videoButton(false)
     bar.max=act.duration
     const marks=$('#marks')
     marks.replaceChildren();populate()
@@ -154,21 +154,28 @@ export function shows(world,nav,player,ui){
     }
     return pos
   }
+  function videoButton(open){
+    const b=$('#sync')
+    b.querySelector('span').textContent=open?'閉じる':'映像同期'
+    b.querySelector('svg').replaceWith(icon(open?'x':'play'))
+    b.setAttribute('aria-label',open?'YouTubeの映像と音声を閉じる':'映像同期（YouTubeの映像と音声）')
+    b.title=open?'YouTubeの映像と音声を閉じる':'YouTubeの映像と音声に3Dを合わせる'
+  }
   function sync(){
     if(!active)return
     if(player.visible){
-      player.close();$('#sync span').textContent='映像と同期';run(pos<act.duration);return
+      player.close();videoButton(false);run(pos<act.duration);return
     }
     if(pos>=act.duration-.01)seek(0)
     rate(1);run(false)
-    $('#sync span').textContent='映像を閉じる'
+    videoButton(true)
     player.open(act.video,act.by,pos,{
       update(state){
         if(!active)return
         if(state==='play')run(true)
         if(state==='pause'||state==='ended')run(false)
         if(state==='error'||state==='closed'){
-          $('#sync span').textContent=state==='closed'?'映像と同期':'映像を閉じる'
+          videoButton(state!=='closed')
           run(pos<act.duration)
         }
       }
@@ -185,8 +192,6 @@ export function shows(world,nav,player,ui){
     const rates=player.driving?[1,1.5,2,.5]:[1,1.5,2,4,.5]
     rate(rates[(rates.indexOf(speed)+1)%rates.length])
   }
-  const labelSync=()=>$('#sync').setAttribute('aria-label',$('#sync span').textContent)
-  new MutationObserver(labelSync).observe($('#sync span'),{childList:true})
   $('#sync').onclick=sync
   bar.oninput=()=>seek(+bar.value)
   chapter.onclick=openChapters
