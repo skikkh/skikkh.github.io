@@ -10,8 +10,8 @@
   <meta property="og:description" content="大屋根リングを歩く。空からパビリオンを巡る。水と光のショーを見上げる。">
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
-  <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <template id="tourLinks">
+  <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=2391f5ecc8">
   <link rel="modulepreload" href="./visit.min.js?v=05a4960e6d">
   <link rel="preload" as="image" href="./cover.jpg">
@@ -34,13 +34,20 @@
       const updated=classic.getAttribute('href').endsWith('?v=05a4960e6d')
       const enabled=updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       if(enabled){
-        classic.href='./tour-51faa993a949b0.js'
+        classic.href='./tour-493aeb807144ad.js'
         const pack=document.createElement('link')
         pack.rel='preload'
         pack.as='fetch'
         pack.crossOrigin='anonymous'
         pack.href='./scene-7a014eb44114fe.dat'
         links.append(pack)
+        // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
+        for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
+          const dep=document.createElement('link')
+          dep.rel='modulepreload'
+          dep.href='./lib/'+name
+          links.append(dep)
+        }
       }
       document.head.append(links)
     })()
@@ -469,7 +476,7 @@
         if(document.body.dataset.recovery==='paused')break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-51faa993a949b0.js'?'./tour-51faa993a949b0.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-493aeb807144ad.js'?'./tour-493aeb807144ad.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry)await import(entry);else throw error}
         break
