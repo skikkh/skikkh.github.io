@@ -1,3 +1,4 @@
+import {guideBase,guideRib,guideMaterial} from './roof-guide.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 import {eastBank} from './ring-east.js'
@@ -241,10 +242,7 @@ function deck(s,b,steps,tileBatch){
   fence([-7.315,-2.91],[-3.945,-3.02],3)
   fence([-3.945,-3.02],[-3.82,front],3)
   // 黄色い点群の帯と実写に対応する区間。既設の内周路に達する手前まで。
-  // 5号機の誘導材だけを屋上本線と同じ照明・反射に渡す。
-  const guideBase=tileBatch?new T.Color(150/255,140/255,138/255):0xe7bd60
-  const guideRib=tileBatch?new T.Color(155/255,148/255,147/255):0xf8d075
-  if(tileBatch)s=tileBatch
+  s=tileBatch
   const tile=(a,l,n)=>{
     const dx=(l[0]-a[0])/n,dz=(l[1]-a[1])/n,length=Math.hypot(dx,dz)
     const p=(j,k,h)=>at(a[0]+dx*j-dz*k/length,a[1]+dz*j+dx*k/length,h)
@@ -299,12 +297,10 @@ function deck(s,b,steps,tileBatch){
 }
 function shaft(parent,b,mat,glass,steps,light){
   const g=group(parent,'昇降路'),s=batch(),p=batch(),W=b.width*.5,D=b.depth,H=b.top-.15
-  const tiles=b.id===5?batch():null
-  if(b.id!==6)deck(s,b,steps,tiles)
-  if(tiles){
-    const floor=light.material(1,null,[1,1,1],true)
-    delete floor.defines.PAVING
-    tiles.add(g,floor,'5号機の誘導面')
+  if(b.id!==6){
+    const tiles=batch()
+    deck(s,b,steps,tiles)
+    tiles.add(g,guideMaterial(light),b.id+'号機の誘導面')
   }
   const lower=landing(g,b,.008,mat,glass,s),upper=landing(g,b,b.h+b.sill,mat,glass,s)
   const rail=H/2
@@ -502,7 +498,7 @@ function bank(scene,light,b,steps){
   const root=group(scene,'大屋根リング EV'+b.id)
   root.position.set(b.x,0,b.z);root.rotation.y=-b.a-Math.PI/2
   const signals={value:V(0,1,0)},mat=material(light,false,signals),glass=material(light,true,signals)
-  const east=b.id<=3?eastBank(root,b,mat,glass,steps,{batch,group,label,leaf,V}):null
+  const east=b.id<=3?eastBank(root,b,mat,glass,steps,{batch,group,label,leaf,V},light):null
   const {lower,upper}=east??shaft(root,b,mat,glass,steps,light)
   sign(root,b)
   const car=east?.car??cabin(root,mat,glass)

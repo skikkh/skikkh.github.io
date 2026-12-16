@@ -4,6 +4,10 @@ import {stonePergola} from './stone-pergola.js'
 import {cornerSlats} from './corner-slats.js'
 import {canadaLight,canadaName} from './canada-light.js'
 import {czechGlass} from './czech-glass.js'
+import {ukBlock} from './uk-block.js'
+import {japanBoard} from './japan-board.js'
+import {luxFrame,luxRoof} from './lux-frame.js'
+import {kuraFront} from './kura-front.js'
 import {measuredBays} from './measured-bays.js'
 import {windowRuns} from './window-runs.js'
 import {groupRoofs} from './group-roofs.js'
@@ -110,6 +114,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const elevators=ringElevators(scene,light,ring)
   roofLinks(scene,light)
   maltaDisplay(low,light,false)
+  kuraFront(low,light,false)
   southSlips(low,light,false)
   const groups=Object.keys(db).map(key=>({
     key,lo:low.filter(m=>m.userData.group===+key),
@@ -134,6 +139,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const e03=guide.find(o=>o.code==='E03')
   if(e03)e03.rise=.134
   const tm=await steed(renderer,scene,light,low,mobile)
+  luxRoof(ring,light)
   const nederland=await dutch(scene,light,low,ring)
   canadaName(ring,light)
   scene.add(...low,...ring)
@@ -211,6 +217,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     for(const m of meshes){classifyShell(m,true);siteShell(m)}
     tm.split(g.key,meshes)
     usa.split(g.key,meshes)
+    if(g.key==='46')japanBoard(meshes,light)
     if(g.key==='46')sumitomoHall.split(meshes)
     entries.split(g.key,meshes)
     if(g.key==='56')helvetia.split(meshes)
@@ -229,6 +236,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='59')nordicScreen(meshes,light)
     if(g.key==='56')canadaLight(meshes,light)
     if(g.key==='60')czechGlass(meshes,light)
+    if(g.key==='71')ukBlock(meshes,light)
+    if(g.key==='11')luxFrame(meshes,light)
+    if(g.key==='27')kuraFront(meshes,light)
     measuredBays(g.key,meshes,light)
     windowRuns(g.key,meshes,light)
     groupRoofs(g.key,meshes,light)

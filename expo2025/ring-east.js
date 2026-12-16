@@ -1,3 +1,4 @@
+import {guideBase,guideRib,guideMaterial} from './roof-guide.js'
 // 東・北東・北。既存の会場座標では右が x、扉の正面から内周へ進む向きが z。
 // frn:5020、steps、r2000 の対応面。h は床上面 + 既存通路と同じ 6 mm の仕上げ。
 export const eastSites=[
@@ -36,7 +37,7 @@ export function eastCycle(b,curve){
 }
 
 const steel=0xadb1b3,dark=0x22262a,black=0x111417,skin=0xc9c9c5,glassTint=0xb8cdd1,wall=0xbdbebc
-function landingDeck(b,steps,s,V){
+function landingDeck(b,steps,s,V,guide){
   const p=steps.attributes.position,idx=steps.index
   const read=k=>{
     const i=idx.getX(k),x=p.getX(i)-b.x,z=p.getZ(i)-b.z
@@ -86,17 +87,17 @@ function landingDeck(b,steps,s,V){
         const a=j+.006,c=j+.994
         const cap=y=>[spot(a,k-r,y),spot(c,k-r,y),spot(c,k+r,y),spot(a,k+r,y)]
         const top=cap(h)
-        s.top(top,t,0)
+        guide.top(top,t,0)
         if(d<=turn){
           const base=cap(k?.006:0)
           for(let m=0;m<4;m++){
             const n=(m+1)%4
-            s.top([base[m],base[n],top[n],top[m]],k?0xd8a957:0xb78444,0)
+            guide.top([base[m],base[n],top[n],top[m]],k?0xd8a957:0xb78444,0)
           }
         }
       }
-      stripe(.148,0,.006,0xe7bd60)
-      for(const k of [-.108,-.036,.036,.108])stripe(.009,k,.011,0xf8d075)
+      stripe(.148,0,.006,guideBase)
+      for(const k of [-.108,-.036,.036,.108])stripe(.009,k,.011,guideRib)
     }
   }
   // 1号機 NkoOpBy0paI 0:28、0:36。2・3号機 gnSnvSkFMsg 2:39、2:47。
@@ -108,10 +109,10 @@ function landingDeck(b,steps,s,V){
     const plate=(lo,hi)=>{
       const p=(side,d,h)=>surface(x+side*.148,d,h)
       const top=[p(-1,lo,.006),p(-1,hi,.006),p(1,hi,.006),p(1,lo,.006)]
-      s.top(top,0xe7bd60,0)
+      guide.top(top,guideBase,0)
       for(let j=0;j<4;j++){
         const v=top[j],w=top[(j+1)%4]
-        s.top([v,w,surface(w.x,w.z,0),surface(v.x,v.z,0)],0xb78444,0)
+        guide.top([v,w,surface(w.x,w.z,0),surface(v.x,v.z,0)],0xb78444,0)
       }
     }
     if(!north&&a<.367&&c>.367){plate(a,.367);plate(.367,c)}
@@ -122,10 +123,10 @@ function landingDeck(b,steps,s,V){
       const lo=ring(.012,.006),hi=ring(.007,.011)
       for(let k=0;k<6;k++){
         const n=(k+1)%6
-        s.top([lo[k],lo[n],hi[n],hi[k]],0xd8a957,0)
+        guide.top([lo[k],lo[n],hi[n],hi[k]],0xd8a957,0)
       }
-      s.top(hi.slice(0,4),0xf8d075,0)
-      s.top([hi[0],...hi.slice(3)],0xf8d075,0)
+      guide.top(hi.slice(0,4),guideRib,0)
+      guide.top([hi[0],...hi.slice(3)],guideRib,0)
     }
   }
   for(const side of [-1,1])dots(center+.15*side,north?.413:.337)
@@ -139,10 +140,12 @@ function landingDeck(b,steps,s,V){
   tiles(north?start-.45:start+b.side*.15,turn,bend+b.side*.45,turn)
 }
 
-export function eastBank(root,b,mat,glass,steps,{batch,group,label,leaf,V}){
+export function eastBank(root,b,mat,glass,steps,{batch,group,label,leaf,V},light){
   const w=b.half,W=b.width/2,D=b.depth,H=b.top-.15,F=b.id===3?-.5:-.6
   const fixed=batch(),clear=batch(),g=group(root,'昇降路')
-  landingDeck(b,steps,fixed,V)
+  const tiles=batch()
+  landingDeck(b,steps,fixed,V,tiles)
+  tiles.add(g,guideMaterial(light),b.id+'号機の誘導面')
   const labels=[]
   function display(parent,x,y,z,a,width,height,type){
     const {c,map}=label(parent,x,y,z,width,height,a,128,160)

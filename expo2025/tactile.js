@@ -209,9 +209,8 @@ function batch(ground,upper=false){
     const [x,z]=p
     xyz.push(x,(upper?(ground(x,z)??p[3]):ground(x,z))+h+(upper?(p[2]??0):crossingLip(x,z)),z)
     if(upper){
-      // 西南西・北西の降り口に接する区間。5号機付近は元の色。
-      const t=Math.max(0,Math.min(1,(Math.abs(z+34.99)-93)/17))
-      rgb.push(color[0]*.674-3*t,color[1]*.785+13*t,color[2]*.82+59+28*t)
+      // 木床上の基板・突起。乗場と降り口まで同じ配合。地上の色は下で区別する。
+      rgb.push(color[0]*.674,color[1]*.785,color[2]*.82+59)
     }
     else if(inochiTile.has(color)&&((x>127&&x<176&&z> -101&&z< -91)||(x> -689&&x< -670&&z> -365&&z< -315))){
       // 250329_054・183。通路によって下地の照りと帯の青みが異なる。
@@ -462,12 +461,25 @@ function alertSurface(g,pad,near){
 }
 
 
-// RU-in61 と RU-in50 間の木床。19,600分割の方位と半径310mからの差（cm）。
-// 点群の軸を内縁の柵と乗場の両手すりで登録。降り口上の既存面を除き、最初に屋上へ近づいた時に生成する。
+// 約12mの木床の内周。公式VRの53地点と点群、既設の5か所の降り口と昇降機前で接続。
+// 方位は周を19,600分割、半径は310mからの差（cm）。木床で反射の弱い範囲は実写を参照して補間。
+// 約20mの高路、分岐が確認できない6号機側には延長しない。
 function skyGuides(add,slab){
   const lines=[
+    [178.83684,2442.30309,0.05588,0.82712,752,[77.033,77,77,77,77,77,77,77,77,77,77,77,77,77,77,76,76,76,76,77,77,77,77,77,77,78,78,78,78,78,78,79,79,79,79,79,79,80,80,80,80,80,80,81,81,81,81,81,81,82,82,82,82,82,82,83,83,83,83,83,83,84,84,84,84,84,84,85,85,85,85,85,85,86,86,86,86,86,86,87,87,87,87,87,87,88,88,88,88,88,88,88,88,88,89,89,88,86,86,86,87,93,96,95,94,91,86,81,79,78,81,84,86,89,92,95,100,105,111,115,116.724],2],
+    [2611.79947,8846.17204,0.82712,2.85768,2071,[87.943,88,87,86,86,85,85,85,85,85,85,85,85,85,85,85,84,83,83,85,90,94,96,97,97,94,90,88,87,86,87,90,92,93,93,93,93,91,91,91,92,93,95,95,95,95,95,94,93,91,90,92,94,93,91,89,90,90,89,88,87,88,89,92,95,95,92,89,89,92,94,94,95,96,96,95,95,94,91,89,88,88,89,92,94,94,95,95,94,92,89,87,87,89,92,95,94,92,91,91,91,91,91,91,90,90,91,92,92,91,90,89,86,86,87,90,93,93,95,95,93,89,86,84,84,86,91,94,95,94,92,89,88,87,86,85,86,88,89,89,89,87,84,82,82,82,85,89,93,94,95,94,92,87,84,83,84,87,91,93,92,91,91,89,89,90,90,92,93,94,93,92,92,91,89,86,86,88,90,95,96,96,95,95,94,93,92,90,89,90,92,93,92,89,88,85,81,79,81,88,92,94,94,94,92,89,86,84,84,86,87,89,90,91,91,91,92,92,91,90,91,92,92,92,93,94,94,93,93,90,88,89,91,94,95,95,92,88,86,86,88,91,93,95,98,97,95,94,94,93,91,90,91,93,95,96,97,96,95,93,90,90,91,93,94,95,96,96,94,92,89,89,90,93,94,95,96,96,96,95,93,92,91,93,94,96,96,95,90,88,87,86,87,89,90,90,91,92,90,88,86,85,85,81,82,84,87,88,87,84,80,80,73,69,67,67,68,68,66,64,61,59,60,67,68,61,51,39,28,24.807],3],
     [9016.08936,9434.10333,2.857684,3.025745,139,[33.893,37,44,54,62,69,77,79,81,82,82,81,79,80,80,81,81,82,81,79,77,76,76,75.984],1],
     [9443.13762,11346.29457,3.025745,-2.624277,632,[75.984,77,78,80,82,81,81,80,77,74,75,78,81,82,81,80,81,80,74,71,72,72,72,72,72,75,76,76,77,76,77,79,79,77,77,79,79,78,76,74,73,73,72,72,72,73,76,78,78,75,73,71,71,73,75,76,75,73,71,69,69,70,72,73,73,73,72,71,70,71,73,74,74,75,76,76,75,75,74,73,72,74,80,84,86,85,81,75,73,72,73,76,77,76,75,74,71,63,52,40,30,24.887],2],
+    [11516.2101,12034.39748,-2.624277,3.859323,172,[34.382,38,47,58,68,74,77,78,78,78,78,76,75,75,76,78,79,82,84,83,80,78,78,79,81,81,78,76,75.03],1],
+    [12043.43205,14719.0887,3.85932,4.71996,888,[75.03,74,73,74,75,76,78,80,80,80,79,77,74,73,74,74,73,72,72,71,71,72,71,70,69,69,68,68,68,68,70,71,72,71,70,68,68,69,70,71,72,72,72,73,77,80,76,72,70,68,67,66,66,64,66,68,69,70,76,76,76,76,76,78,78,77,77,76,75,75,75,76,76,76,76,75,75,76,73,74,74,74,74,74,74,74,75,76,75,73,72,73,73,72,71,71,72,73,73,72,72,71,75,78,78,78,77,76,77,79,79,80,80,82,85,84,84,83,83,82,81,80,79,79,79,79,79,78,77,77,76,76,75,76,77,78,78,78,78,77,77,76.57]],
+    [14728.12282,15244.0976,4.719956,-1.36318,171,[76.57,77,77,76,75,76,77,78,77,77,76,76,76,76,76,76,76,76,76,76,77,78,78,77,77,78,82,84,84.94],2],
+    [15413.73807,17799.36995,-1.36318,5.7074,792,[74.79,75,75,75,75,75,76,78,80,80,78,78,79,80,81,81,80,80,81,81,81,80,80,80,81,81,81,81,82,82,82,83,83,83,83,84,84,84,84,85,85,85,85,86,86,86,87,87,87,87,88,88,88,88,89,89,89,89,90,90,90,90,91,88,86,84,83,82,83,83,81,79,77,77,78,80,83,84,85,85,84,82,82,83,83,84,85,85,83,81,79,78,77,77,78,79,80,81,81,82,82,81,81,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,80,79,79,78,77,77.033],1],
+    [17808.40394,18618.47544,5.7074,-0.29309,269,[77.033,77,77,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,78,76,75,73,73,72,74,76,80,84,84,84,80,79,79,78,78,78,76,72,63,53,45,40.977],2],
+    [18788.30263,19769.80285,-0.29309,0.05588,326,[50.55,52,57,63,69,73,75,75,74,74,73,73,73,74,74,74,74,73,74,75,76,78,80,81,80,79,78,78,78,79,79,80,80,81,81,81,81,81,81,81,81,81,81,81,81,81,81,81,80,79,78,77,77.033],1],
+    [174.31985,310.77,314.48171,17.5143,12,0,12.42441],
+    [17803.88695,310.77,264.30037,-171.48297,13,0,12.29488],
+    [14723.60576,310.76538,2.39627,-314.92173,12,0,11.54928],
+    [12038.91477,310.74997,-237.29181,-207.06436,12,0,12.3745],
     [9438.62047,310.75951,-312.80291,36.54527,12,0,12.4845]
   ]
   const q=Math.PI/9800
@@ -481,7 +493,7 @@ function skyGuides(add,slab){
   }
   for(const [a,b,c,d,n,r,stop=0] of lines){
     if(!r){
-      // 5号機の分岐。既設の乗場とは別の側にある短い区間。
+      // 1〜5号機の分岐。最後の3枚で乗場の仕上げ高に合わせる。
       const x=Math.cos(a*q),z=Math.sin(a*q),pos=[b*x,b*z]
       add(...pos,alertSurface,{pos,along:[z,-x],lateral:[x,z]},slab)
       run(n,(t,w)=>[(b+.45)*x*(1-t)+c*t-z*w,(b+.45)*z*(1-t)+d*t+x*w,.006*Math.min(1,Math.max(0,3-n*(1-t))),stop])
@@ -504,7 +516,7 @@ function skyGuides(add,slab){
 // 広域では道筋を残し、目地、突起、表示域だけを近距離で生成する。
 export function tactile(scene,light,ground,mobile=false,terrain){
   const {pads,runs}=survey()
-  const wide=new Map(),detail=new Map()
+  const wide=new Map(),detail=new Map(),roof=new Map()
   // 既存の床と同じ投光・雨天反射を受け、舗装柄の決定だけは頂点色に任せる。
   // 場外のアスファルト領域 (wet.js) では、ひび割れが黄帯に重ならないよう汎用材にする。
   function surface(kind,offset){
@@ -546,9 +558,16 @@ export function tactile(scene,light,ground,mobile=false,terrain){
   function add(x,z,draw,item,slab){
     const external=x< -420||x>425
     const material=external?outer:inside
-    const k=Math.floor(x/96)+64*Math.floor(z/96)+(external?4096:slab?8192:0)
-    if(!wide.has(k))wide.set(k,{g:batch(slab||ground,!!slab),material})
-    draw(wide.get(k).g,item,false)
+    if(slab){
+      // 同じ分岐、端部処理を使い、屋上の全周分を一度に作らず32mの区画で出し入れする。
+      const i=Math.floor(x/32),j=Math.floor(z/32),k=i+64*j
+      if(!roof.has(k))roof.set(k,{x:32*i+16,z:32*j+16,items:[],mesh:null,material,slab})
+      roof.get(k).items.push({draw,item})
+    }else{
+      const k=Math.floor(x/96)+64*Math.floor(z/96)+(external?4096:0)
+      if(!wide.has(k))wide.set(k,{g:batch(ground),material})
+      draw(wide.get(k).g,item,false)
+    }
     const i=Math.floor(x/10),j=Math.floor(z/10),id=i+256*j+(external?65536:slab?131072:0)
     if(!detail.has(id))detail.set(id,{x:10*i+5,z:10*j+5,items:[],mesh:null,material,slab})
     detail.get(id).items.push({draw,item})
@@ -577,37 +596,39 @@ export function tactile(scene,light,ground,mobile=false,terrain){
     }
   }
   for(const pad of pads)if(pad.black===2||pad.black===5)add(...pad.pos,alertSurface,pad)
-  function show(){
-    for(const {g,material} of wide.values())scene.add(g.finish(material[0]))
-    wide.clear()
-  }
-  show()
+  for(const {g,material} of wide.values())scene.add(g.finish(material[0]))
+  wide.clear()
   let roofReady=false
   const signs=wayfinding(scene,light,ground,mobile,pads)
   const radius=mobile?19:26
   let lastX=Infinity,lastY=Infinity,lastZ=Infinity
-  function update({x,y=0,z}){
-    if((x-lastX)**2+(y-lastY)**2+(z-lastZ)**2<.36)return
-    lastX=x;lastY=y;lastZ=z
-    signs({x,y,z})
-    if(!roofReady&&y>8&&x< -210&&z> -212&&z<142&&Math.abs(Math.hypot(x,z)-311)<65&&terrain?.sky){
-      skyGuides(add,terrain.sky.slab)
-      show()
-      roofReady=true
-    }
-    for(const tile of detail.values()){
+  function display(tiles,x,y,z,near,limit,margin){
+    const enter=limit*limit,leave=(limit+margin)**2
+    for(const tile of tiles.values()){
       const d=tile.slab&&y<7?Infinity:(x-tile.x)**2+(z-tile.z)**2+(tile.slab?(y-12)**2:y*y)
-      if(!tile.mesh&&d<radius*radius){
+      if(!tile.mesh&&d<enter){
         const g=batch(tile.slab||ground,!!tile.slab)
-        for(const {draw,item} of tile.items)draw(g,item,true)
-        tile.mesh=g.finish(tile.material[1])
+        for(const {draw,item} of tile.items)draw(g,item,near)
+        tile.mesh=g.finish(tile.material[near?1:0])
         scene.add(tile.mesh)
-      }else if(tile.mesh&&d>(radius+7)**2){
+      }else if(tile.mesh&&d>leave){
         tile.mesh.removeFromParent()
         tile.mesh.geometry.dispose()
         tile.mesh=null
       }
     }
+  }
+  function update({x,y=0,z}){
+    if((x-lastX)**2+(y-lastY)**2+(z-lastZ)**2<.36)return
+    lastX=x;lastY=y;lastZ=z
+    signs({x,y,z})
+    const reach=mobile?136:172
+    if(!roofReady&&y>7&&y<reach+12&&Math.abs(Math.hypot(x,z)-311)<reach&&terrain?.sky){
+      skyGuides(add,terrain.sky.slab)
+      roofReady=true
+    }
+    if(roofReady)display(roof,x,y,z,false,reach,25)
+    display(detail,x,y,z,true,radius,7)
   }
   return {update}
 }

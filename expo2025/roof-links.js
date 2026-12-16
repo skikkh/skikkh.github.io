@@ -1,3 +1,4 @@
+import {guideBase,guideRib,guideMaterial} from './roof-guide.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 import {surfaces,beds} from './roof-surfaces.js'
@@ -140,11 +141,9 @@ function material(light){
  }`,})
 }
 function build(b,mat,floor){
-  const west=b.i===1||b.i===4
   // 726・785・741・754・774。円周方向の誘導帯を横切る板。6号機の橋とは色と割りを分ける。
   const landing=[[.565,.551,.586],[.524,.54,.565],[.549,.582,.62],[.695,.707,.749],[.589,.602,.625]][b.i]
-  const guide=west?[147/255,153/255,166/255]:b.i===3?[.831,.776,.734]:b.i===2?[.687,.69,.657]:[.667,.65,.66]
-  const ridge=west?[152/255,161/255,175/255]:b.i===3?[.884,.817,.78]:b.i===2?[.751,.74,.706]:[.726,.709,.707]
+  const guide=guideBase.toArray(),ridge=guideRib.toArray()
   const pos=[],normal=[],uv=[],tint=[],kind=[],ids=[]
   function polygon(points,col,type=2){
     const [p,q,r]=points,base=pos.length/3,n=q.clone().sub(p).cross(r.clone().sub(p)).normalize()
@@ -277,6 +276,7 @@ function build(b,mat,floor){
       bar(p,p.clone().add(V(0,.005,0)),.019,.019,ridge,1,6)
     }
   }
+  const firstTile=ids.length
   if(!b.i){
     tiles(34.91,-.1,38.589,-.1,12)
     tiles(38.589,-.1,54.93,-.1,54)
@@ -287,7 +287,6 @@ function build(b,mat,floor){
     tiles(55.54,-4.83,56.76,-4.97,4,V(0,0,1))
     for(const v of [-5.12,-4.82])dots(56.91,v)
   }
-  const firstTile=ids.length
   {
     // 東北東も741-0/2で両側に続く四本線。降り口外の経路は別。
     const u=[34.61,34.18,33.9,34.7,34.18][b.i]
@@ -303,16 +302,16 @@ function build(b,mat,floor){
   const g=new T.BufferGeometry()
   for(const [name,values,size]of [['position',pos,3],['normal',normal,3],['color',tint,3],['uv',uv,2],['finishId',kind,1]])
     g.setAttribute(name,new T.Float32BufferAttribute(values,size))
-  const tileIndices=west?ids.splice(firstTile):null
+  const tileIndices=ids.splice(firstTile)
   g.setIndex(ids);g.computeBoundingSphere()
   const m=new T.Mesh(g,mat)
   // 頂点と表示距離を共有し、接続先の本線と同じ材質で誘導面だけ描き分ける。
-  if(west){
+  {
     const tiles=new T.BufferGeometry()
     for(const key of ['position','normal','color','uv'])tiles.setAttribute(key,g.attributes[key])
     tiles.setIndex(tileIndices);tiles.boundingSphere=g.boundingSphere
     const strip=new T.Mesh(tiles,floor)
-    strip.name='西側降り口の誘導面'
+    strip.name='降り口'+b.i+'の誘導面'
     m.add(strip)
   }
   m.name='降り口'+b.i
@@ -320,8 +319,7 @@ function build(b,mat,floor){
 }
 export function roofLinks(scene,light){
   const mat=material(light)
-  const floor=light.material(1,null,[1,1,1],true)
-  delete floor.defines.PAVING
+  const floor=guideMaterial(light)
   mat.vertexShader='attribute float finishId; varying float surface;\n'+vert.replace('U=uv;','U=uv; surface=finishId;')
   const group=new T.Group()
   group.name='大屋根・降り口と横断路'
