@@ -3,7 +3,7 @@ import * as T from './lib/three.module.min.js'
 import {panels} from './pavement-outlines.js'
 
 // 各色は露光の異なる実写と既存の東西ゲートの表示を基準にしたsRGB近似。
-const tones=[0xc7202e,0x007eea,0xf6f9fc,0x00c5b6,0xb8e94b,0xe8a9ec,0xff8a31,0xfacf41,0x1465c4,0xff6333,0x9de6ff]
+const tones=[0xc7202e,0x007eea,0xf6f9fc,0x00c5b6,0xb8e94b,0xe8a9ec,0xff8a31,0xfacf41,0x1465c4,0xff6333,0x9de6ff,0xfff7c4,0xced4d6,0xffec74]
 const inks=tones.map(k=>new T.Color(k).convertLinearToSRGB())
 export function pavementSigns(scene,light,nav){
   const paint=light.material(1,null,[1,1,1],true)

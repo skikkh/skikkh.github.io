@@ -1,4 +1,5 @@
-import {rapidBeams,rapidFan} from './rapid-beams.js'
+import {crossBeams,beamClock} from './cross-beams.js'
+import {rapidBeams,rapidFan,beamVolume} from './rapid-beams.js'
 import {measuredBeams} from './bank-observations.js'
 import {bankV} from './short-fans.js'
 import {waterSweep} from './water-sweep.js'
@@ -155,6 +156,7 @@ function bank(sign,texture,mobile,sweep=false){
 
 // 上向きの光束は実測した太さで開く。点光源は lagoon.js のまま。
 const vertex=`
+ uniform float pixelHeight;
  attribute vec3 origin,tip,tint;
  attribute float width;
  varying vec3 point,base,axis,flux;
@@ -166,7 +168,10 @@ const vertex=`
    vec3 a=normalize(cross(d,d.x==0.&&d.z==0.?vec3(1.,0.,0.):vec3(0.,1.,0.)));
    vec3 b=cross(d,a);
    float k=position.z;
-   float rad=mix(.092,max(width*2.65,.19),k);
+   // 画素未満になる始端でも、補正後の断面を立体の側面で切らない。
+   float depth=max(0.,-(modelViewMatrix*vec4(origin+k*end,1.)).z);
+   float pixel=2.*depth/(pixelHeight*projectionMatrix[1][1]);
+   float rad=max(mix(.092,max(width*2.65,.19),k),1.55*pixel);
    vec3 q=origin+k*end+rad*(a*position.x+b*position.y);
    point=(modelViewMatrix*vec4(q,1.)).xyz;
    base=(modelViewMatrix*vec4(origin,1.)).xyz;
@@ -184,14 +189,15 @@ const fragment=`
  void main(){
    vec3 d=normalize(point);
    float c=dot(axis,d);
-   float denom=max(.000001,1.-c*c);
-   float h=dot(base,c*d-axis)/denom;
+   vec3 normal=axis-c*d;
+   float denom=max(.000001,dot(normal,normal));
+   float h=mix(.5*lengthM,-dot(base,normal)/denom,smoothstep(.000001,.0001,denom));
    float depth=dot(base,d)+h*c;
    if(h<=0.||h>=lengthM||depth<=0.)discard;
    vec3 delta=depth*d-base-axis*h;
    float k=h/lengthM;
    float r=mix(.029,spread,k);
-   float w=max(r,.66*depth/(pixelHeight*zoom));
+   float w=max(r,.94*max(.0,-(base+axis*h).z)/(pixelHeight*zoom));
    float side=dot(delta,delta)/(w*w);
    float scatter=exp(-.693*side)+.095*exp(-.245*side);
    float phase=.54+.46*pow(max(0.,-c),4.);
@@ -211,21 +217,22 @@ function uplights(n,pixelHeight,mobile){
   const v=[],sides=mobile?8:12
   const ring=(i,h)=>[Math.cos(i*Math.PI*2/sides),Math.sin(i*Math.PI*2/sides),h]
   for(let i=0;i<sides;i++){
-    v.push(...ring(i,0),...ring(i+1,0),...ring(i,1),...ring(i+1,0),...ring(i+1,1),...ring(i,1))
+    v.push(...ring(i,0),...ring(i+1,0),...ring(i,1),...ring(i+1,0),...ring(i+1,1),...ring(i,1),
+      0,0,0,...ring(i+1,0),...ring(i,0),0,0,1,...ring(i,1),...ring(i+1,1))
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(v,3))
   for(const name of ['origin','tip','tint','width']){
     const size=name==='width'?1:3
     geo.setAttribute(name,new T.InstancedBufferAttribute(new Float32Array(n*size),size).setUsage(T.DynamicDrawUsage))
   }
-  const m=new T.Mesh(geo,new T.ShaderMaterial({...common,uniforms:{pixelHeight,blueEnd:{value:false},fanCue:{value:false}},vertexShader:vertex,fragmentShader:fragment}))
+  const m=new T.Mesh(geo,new T.ShaderMaterial({...common,side:T.BackSide,uniforms:{pixelHeight,blueEnd:{value:false},fanCue:{value:false}},vertexShader:vertex,fragmentShader:fragment}))
   m.renderOrder=5
   m.frustumCulled=false
   m.visible=false
   return m
 }
 export async function shafts(stage,light,pixelHeight,mobile){
-  const [lighting,colors,rapid]=await Promise.all([unpack('lagoon-shafts'),unpack('sweep-runs'),unpack('rapid-beams')])
+  const [lighting,colors,rapid,extra]=await Promise.all([unpack('lagoon-shafts'),unpack('sweep-runs'),unpack('rapid-beams'),unpack('cross-beams')])
   const {first,rows,size,values,tint,tracks}=decode(lighting)
   const chart=new T.DataTexture(values,size,rows*2,T.RedFormat)
   chart.minFilter=chart.magFilter=T.LinearFilter
@@ -240,6 +247,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
   group.add(...pair,high)
   const sweep=waterSweep(colors,group,bank,mobile)
   const flash=rapidBeams(group,pixelHeight,rapid,mobile)
+  const crossing=crossBeams(group,pixelHeight,extra,mobile,beamVolume)
   stage.add(group)
   const attrs=high.geometry.attributes,vec=new Float32Array(7)
   let last=NaN
@@ -271,7 +279,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
       u.fill.value=fill
       u.thickness.value=Math.min(.056,Math.max(.025,read(3)/271))*(.74+fill*.55)
     }
-    let count=fanBurst(t,attrs,rapidFan)
+    let count=fanBurst(beamClock(t),attrs,rapidFan)
     high.material.uniforms.fanCue.value=count>0
     for(let j=0;j<count;j++)attrs.origin.setZ(j,bankV(attrs.origin.getX(j),attrs.origin.getZ(j)))
     for(const track of tracks){
@@ -293,6 +301,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
       count++
     }
     count=measuredBeams(step,attrs,count)
+    count=crossing(t,attrs,count)
     high.visible=count>0
     if(count){
       high.material.uniforms.blueEnd.value=t>=1315.8

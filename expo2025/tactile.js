@@ -195,7 +195,11 @@ function batch(ground,upper=false){
     const [x,z]=p
     xyz.push(x,(upper?(ground(x,z)??p[3]):ground(x,z))+h+(upper?(p[2]??0):crossingLip(x,z)),z)
     if(upper)rgb.push(color[0]*.674,color[1]*.785,color[2]*.82+59)
-    else if(x> -108&&x<2&&z>118&&z<193){
+    else if(x>100&&x<180&&z>116&&z<204&&inochiTile.has(color)){
+      // 調和の広場。日向と日陰の30-3・30-4・34-2、地表反射より淡い黄土色。灰色の縁は足さない。
+      const t=Math.min(1,(x-100)/11,(180-x)/13,(z-116)/17,(204-z)/12)
+      rgb.push(Math.round(color[0]*(1-.326*t)),Math.round(color[1]*(1-.21*t)),Math.round(color[2]*(1-.2*t)+66*t))
+    }else if(x> -108&&x<2&&z>118&&z<193){
       const local=inochiTile.get(color)
       const t=Math.min(1,(x+108)/12,(2-x)/12,(z-118)/9,(193-z)/11)
       if(local)for(let i=0;i<3;i++)rgb.push(Math.round(color[i]*(1-t)+local[i]*t))

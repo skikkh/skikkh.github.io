@@ -232,6 +232,7 @@ void main(){
   float occ=1.;
   float gloss=.025;
   float vitrified=.47;
+  float chowa=0.;
   vec3 base=tint*col;
   vec3 sampleGrit=texture2D(grain,P.xz*.39+P.yy*vec2(.2,.31)).rgb;
   vec3 tile=vec3(.214+sampleGrit.r*.719);
@@ -372,6 +373,21 @@ void main(){
       base=mix(base,basalt,darkApron);
       base*=1.-rim*.41;
     }
+    // 調和の広場・トイレ1の前。30-0〜4と31-1の粒状面、06OC95992Aの通路の抜けに沿う。
+    if(!mapped&&!measuredWest&&P.y<.08&&P.x>102.&&P.x<181.&&P.z>90.&&P.z<202.){
+      float north=max(101.7+.72*(P.x-116.),129.+1.18*(P.x-152.));
+      float south=min(201.,196.-.25*(P.x-128.));
+      float opening=max(P.x-127.8,max(129.4+.93*(P.x-116.)-P.z,P.z-167.6+(P.x-128.)));
+      float side=min(P.x-102.,181.-P.x);
+      float gap=min(min(P.z-north,south-P.z),opening);
+      // 視野端は敷材の切替位置が不明。広場の中に直線の境界を作らない。
+      chowa=smoothstep(-.3,2.1,gap)*smoothstep(.0,9.,side)*(1.-green);
+      float pixel=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
+      float grit=noise2(P.xz*129.3)+.52*noise2(P.xz*269.7);
+      float grainAmount=1.-smoothstep(.006,.027,pixel);
+      vec3 mineral=vec3(.453,.497,.588)*(.946+.082*sampleGrit.b+.39*grit*grainAmount);
+      base=mix(base,mineral,chowa);
+    }
     float roadEntry=0.;
     if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true,roadEntry);
     if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false,roadEntry);
@@ -386,7 +402,7 @@ void main(){
       float fine=max(max(darkApron,ringway),footpath);
       float apron=abs(P.x)>421.?gatePavement(P,P.x>0.):0.;
       fine=max(fine,apron);
-      n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-smoothstep(34.,95.,dist)));
+      n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-chowa)*(1.-smoothstep(34.,95.,dist)));
       float chip=.148+.193*footpath+.066*ringway;
       if(apron>.01){
         vec2 face=gateUV(P.xz,P.x>0.);
@@ -398,6 +414,7 @@ void main(){
         vec2 lip=gateUV(P.xz,true);
         chip+=.49*(1.-smoothstep(4.0,4.54,abs(lip.x-66.)))*smoothstep(162.,165.7,lip.y)*(1.-smoothstep(166.94,167.26,lip.y));
       }
+      chip=mix(chip,.658,chowa);
       chip*=1.-max(leafCover,green);
       if(mapped)chip*=.37+.61*footpath;
       if(P.y<.08||mapped)washAggregate(base,n,P.xz,chip,max(dp.x,dp.y),rain);
@@ -702,7 +719,7 @@ void main(){
     }
   }
   if(kind==1||(kind==2&&n.y>.72&&P.y>11.45&&r<316.)){
-    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified);
+    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified,chowa);
   }
   #ifdef FACADES
   if(building==77.)result=wetWall(result,n,view,base,power,dist);

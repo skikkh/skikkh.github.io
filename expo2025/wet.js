@@ -53,7 +53,7 @@ vec3 satin(vec3 c,vec3 p,vec3 n,vec3 view,float road,float crack,float polish,fl
   float k=(.032+.69*fres)*weight*polish*mix(.22,1.,n.y)*(1.-.81*road)*(1.-.93*crack);
   return sqrt(mix(c*c,flux,clamp(k,.0,.274)));
 }
-vec3 wetFinish(vec3 c,vec3 p,vec3 n,vec3 view,float openness,bool boards,float vis,float range,float vitrified){
+vec3 wetFinish(vec3 c,vec3 p,vec3 n,vec3 view,float openness,bool boards,float vis,float range,float vitrified,float smoothPaving){
   vec2 uv=mat2(.96,-.28,.28,.96)*p.xz;
   vec2 plan=uv*.068;
   vec4 wear=texture2D(grain,plan);
@@ -79,7 +79,8 @@ vec3 wetFinish(vec3 c,vec3 p,vec3 n,vec3 view,float openness,bool boards,float v
   float openCrack=sat(joint+fine*.64)*smoothstep(.12,.68,micro.g+.34*surface.b);
   openCrack*=boards||mapped?0.:(1.-ring)*(1.-apron);
   openCrack*=smoothstep(.268,.778,surface.g)*.668;
-  crack=sat(crack*(1.-apron)+openCrack);
+  openCrack*=1.-smoothPaving;
+  crack=sat(crack*(1.-apron)*(1.-smoothPaving)+openCrack);
   tarmac*=1.-.63*crack;
   c*=1.-openCrack*close*mix(.18,.42,road);
   c=mix(c,c*tarmac*2.03,road*(.36+.64*close));

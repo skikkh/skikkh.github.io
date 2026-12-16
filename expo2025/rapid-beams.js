@@ -1,3 +1,4 @@
+import {crossPoints,crossInterval,beamClock} from './cross-beams.js'
 import * as T from './lib/three.module.min.js'
 
 // アオの対岸灯。正面の個別灯と、前後・上空でも位置を照合した射出軸を分ける。
@@ -39,13 +40,14 @@ function decode(raw){
 const clamp=x=>Math.max(0,Math.min(1,x))
 function fraction(x,i,ms){return i+1<x.length?clamp((ms-x[i])/(x[i+1]-x[i])):0}
 export function rapidInterval(t){
-  return recording&&(t>=469.19&&t<=480.78||t>=564.96&&t<=574.23||t>=674.52&&t<=681.58||
+  return recording&&(crossInterval(t)||t>=469.19&&t<=480.78||t>=564.96&&t<=574.23||t>=674.52&&t<=681.58||
     t>=1063.1&&t<=1072.79||t>=1287.9&&t<=1310.96)
 }
 // 測光不能は -1。元の補正も含めて維持する。飽和列は芯の見えた明部だけを補う。
 export function rapidPoints(t,diff,transfer){
   if(!rapidInterval(t))return false
-  const ms=t*1000
+  if(crossInterval(t))return crossPoints(t,diff,transfer)
+  const ms=beamClock(t)*1000
   let active=false
   for(const [base,mode,x,rows] of recording.points){
     if(ms<x[0]||ms>x[x.length-1])continue
@@ -98,6 +100,10 @@ const vertexShader=`
 uniform float pixelHeight;
 attribute vec3 source,tip,tint;
 attribute vec4 section,shape;
+#ifdef MEASURED
+attribute vec4 middle;
+varying vec4 odd;
+#endif
 attribute vec2 extension;
 varying vec3 eye,base,direction,energy;
 varying vec4 sizes,profile;
@@ -111,18 +117,24 @@ void main(){
   vec3 q=source+position.z*end;
   vec3 p=(modelViewMatrix*vec4(q,1.)).xyz;
   float pixel=2./(pixelHeight*projectionMatrix[1][1]);
-  float radius=3.45*(mix(section.x,section.y,position.z)+max(-p.z,0.)*pixel*.5);
+  float radius=3.72*(mix(section.x,section.y,position.z)+max(-p.z,0.)*pixel*.5);
   vec3 pt=q+radius*(a*position.x+b*position.y);
   eye=(modelViewMatrix*vec4(pt,1.)).xyz;
   base=(modelViewMatrix*vec4(source,1.)).xyz;
   direction=mat3(modelViewMatrix)*d;
   energy=tint;
   profile=shape;
+#ifdef MEASURED
+  odd=middle;
+#endif
   sizes=vec4(section.xy,len,pixel);
   endAndCore=vec4(section.zw,extension);
   gl_Position=projectionMatrix*vec4(eye,1.);
 }`
 const fragmentShader=`
+#ifdef MEASURED
+varying vec4 odd;
+#endif
 varying vec3 eye,base,direction,energy;
 varying vec4 sizes,profile;
 varying vec4 endAndCore;
@@ -141,23 +153,42 @@ void main(){
   float sigma=sqrt(w*w+pixel*pixel);
   vec3 e=p-depth*ray;
   float r=dot(e,e)/(sigma*sigma);
-  float density=(exp(-.693*r)+.045*exp(-.22*r))*w/sigma;
+  // 中心の半値径と外周の霧を分ける。幅が画素未満になった芯を霧で置き換えない。
+  float fine=1.-smoothstep(.12,.29,w);
+  float mistWidth=mix(1.98,1.63,fine);
+  float haloSigma=sqrt(w*w*mistWidth*mistWidth+pixel*pixel);
+  float bright=exp(-.693*r);
+  float mist=exp(-.693*dot(e,e)/(haloSigma*haloSigma));
+  float density=bright*w/sigma+mix(.072,.024,fine)*mist*w*mistWidth/haloSigma;
+  // 遠景の細線を1画素より細い線幅で二度減衰させない。近距離は実測径を維持。
+  float coverage=clamp(w/sigma,.001,1.);
+  density*=mix(1.,min(2.8,inversesqrt(coverage)),fine);
   float k=clamp(4.*u,0.,4.);
   float brightness=k<1.?mix(profile.x,profile.y,k):k<2.?mix(profile.y,profile.z,k-1.):
                    k<3.?mix(profile.z,profile.w,k-2.):mix(profile.w,endAndCore.x,k-3.);
+#ifdef MEASURED
+  float mid=k<1.?odd.x:k<2.?odd.y:k<3.?odd.z:odd.w;
+  float halfStep=fract(k)*2.;
+  float even0=k<1.?profile.x:k<2.?profile.y:k<3.?profile.z:profile.w;
+  float even1=k<1.?profile.y:k<2.?profile.z:k<3.?profile.w:endAndCore.x;
+  brightness=k>=4.?endAndCore.x:halfStep<1.?mix(even0,mid,halfStep):mix(mid,even1,halfStep-1.);
+#else
   // 空を背景に背面から確認できた区間だけ、正面の有効長の先へつなぐ。
-  brightness=mix(brightness,endAndCore.w,smoothstep(.88,1.06,u));
+  brightness=mix(brightness,max(0.,endAndCore.w),smoothstep(.88,1.06,u));
+#endif
   float visibility=smoothstep(0.,.42,h)*(1.-smoothstep(.94,1.,h/sizes.z));
   float scatter=mix(1.,.12,smoothstep(.1,.7,c))*min(2.8,inversesqrt(max(.0001,s2)));
+#ifndef MEASURED
+  // 黄は光軸に近い視線のときだけ手前の霧が長く重なる。正面から見た別の軸には掛けない。
+  if(endAndCore.w<0.)scatter*=1.-endAndCore.w*2.53*smoothstep(.979,.999,-c)*smoothstep(.15,.48,u);
+#endif
   // 白・金の射出口は同じ筒の中で一度だけ。黄の24灯には既存の点光を使う。
   vec3 radial=base-ray*dot(base,ray);
   float d2=dot(radial,radial)/(.0144+pixel*pixel);
   float light=endAndCore.y*(exp(-.693*d2)+.045*exp(-.15*d2));
   gl_FragColor=vec4(energy*density*brightness*visibility*scatter+light,1.);
 }`
-export function rapidBeams(group,pixelHeight,raw,mobile){
-  recording??=decode(raw)
-  const tracks=recording.tracks
+export function beamVolume(group,pixelHeight,mobile,capacity,measured=false){
   const geo=new T.InstancedBufferGeometry(),v=[],sides=mobile?6:10
   const pos=(i,h)=>[Math.cos(i*Math.PI*2/sides),Math.sin(i*Math.PI*2/sides),h]
   for(let i=0;i<sides;i++){
@@ -166,18 +197,25 @@ export function rapidBeams(group,pixelHeight,raw,mobile){
   }
   geo.setAttribute('position',new T.Float32BufferAttribute(v,3))
   function attr(name,n){
-    const a=new T.InstancedBufferAttribute(new Float32Array(n*tracks.length),n)
+    const a=new T.InstancedBufferAttribute(new Float32Array(n*capacity),n)
     geo.setAttribute(name,a.setUsage(T.DynamicDrawUsage))
     return a
   }
   const source=attr('source',3),tip=attr('tip',3),tint=attr('tint',3),section=attr('section',4),shape=attr('shape',4)
   const extension=attr('extension',2)
+  const middle=measured?attr('middle',4):null
   const mesh=new T.Mesh(geo,new T.ShaderMaterial({
-    uniforms:{pixelHeight},transparent:true,side:T.BackSide,depthWrite:false,blending:T.AdditiveBlending,vertexShader,fragmentShader
+    defines:measured?{MEASURED:1}:{},uniforms:{pixelHeight},transparent:true,side:T.BackSide,depthWrite:false,blending:T.AdditiveBlending,vertexShader,fragmentShader
   }))
-  mesh.name='対岸の高速点灯と細線'
+  mesh.name=measured?'対岸の交差と散乱':'対岸の高速点灯と細線'
   mesh.renderOrder=5;mesh.frustumCulled=false;mesh.visible=false
   group.add(mesh)
+  return {mesh,geo,source,tip,tint,section,shape,extension,middle}
+}
+export function rapidBeams(group,pixelHeight,raw,mobile){
+  recording??=decode(raw)
+  const tracks=recording.tracks
+  const {mesh,geo,source,tip,tint,section,shape,extension}=beamVolume(group,pixelHeight,mobile,tracks.length)
   const axes=new Float32Array(tracks.length*3)
   const strength=new Float32Array(tracks.length),maxima=new Float32Array(4),first=new Int8Array(4)
   return t=>{
@@ -185,7 +223,7 @@ export function rapidBeams(group,pixelHeight,raw,mobile){
     if(!(t>=565.7&&t<575.31||t>=675.1&&t<681.58||t>=977.2&&t<994.9||t>=1303.6&&t<1310.96))return
     maxima.fill(0);first.fill(-1)
     let count=0
-    const ms=1000*t
+    const ms=1000*beamClock(t)
     for(const {id,origin,x,rows} of tracks){
       if(ms<=x[0]-33||ms>=x[x.length-1]+33)continue
       const i=index(x,ms)
@@ -204,9 +242,18 @@ export function rapidBeams(group,pixelHeight,raw,mobile){
       const lerp=j=>p[j]+(q[j]-p[j])*f
       const yellow=id<24,thin=id!==30&&!yellow
       const column=yellow?-1:id===30?3:id===24||id===25||id===31?0:id===28||id===29||id===34?2:1
-      const level=weight*(yellow?.56:thin?(id>=35?.24:column===1?.29:.185):.35)*Math.pow(lerp(4)/900,yellow?1.22:1.38)
-      const power=j=>level*Math.pow(lerp(j)/255,1.85)
-      const a=.01*lerp(0),b=.01*lerp(1),c=.01*lerp(2)
+      const level=weight*(yellow?.69:thin?(id>=35?.24:column===1?.55:.168):.35)*Math.pow(lerp(4)/900,yellow?1.22:1.38)
+      const yellowMix=yellow?clamp(Math.min(t-678.75,681.48-t)*5):0
+      const whiteMix=column===1&&id<35?clamp(Math.min(t-571.59,571.90-t)*12):0
+      const factor=1+yellowMix*(id===14?.25:id===15?-.82:id===8||id===9?-.59:0)+whiteMix*.38
+      const power=j=>factor*level*Math.pow(lerp(j)/255,1.85)
+      let a=.01*lerp(0),b=.01*lerp(1),c=.01*lerp(2)
+      // 11分台の中央右。公式の低い2本を正面と交会し、手前の水煙の明部まで同じ軸を伸ばす。
+      const fog=id===13||id===14?yellowMix:0
+      if(fog){
+        const end=id===14?[-12.17,14.42,-4.64]:[-19.22,7.38,8.59]
+        a+=(end[0]-a)*fog;b+=(end[1]-b)*fog;c+=(end[2]-c)*fog
+      }
       let k=count
       if(column>=0){
         if(first[column]<0)first[column]=k
@@ -230,10 +277,21 @@ export function rapidBeams(group,pixelHeight,raw,mobile){
       }
       source.setXYZ(k,...origin)
       tip.setXYZ(k,origin[0]+(a-origin[0])*amount,origin[1]+(b-origin[1])*amount,origin[2]+(c-origin[2])*amount)
-      extension.setXY(k,1/amount,sky)
+      extension.setXY(k,1/amount,id===14?-fog:sky)
       tint.setXYZ(k,power(5),power(6),power(7))
-      section.setXYZW(k,yellow?.082:.072,.001*lerp(3),lerp(12)/255,0)
+      const radius=.001*lerp(3)
+      section.setXYZW(k,yellow?.082:.072,radius+(id===14?1.045-radius:.49)*fog,lerp(12)/255,0)
       shape.setXYZW(k,lerp(8)/255,lerp(9)/255,lerp(10)/255,lerp(11)/255)
+      if(fog>0){
+        const prior=id===14?[.22,.55,1.,.64]:[.14,.23,.83,.64]
+        for(let m=0;m<4;m++)shape.array[4*k+m]=Math.max(shape.array[4*k+m],fog*prior[m])
+      }
+      // 背面でも空へ抜けた中央の細線。門に隠れる区間の輝度欠測を、両側の断面で補う。
+      if(whiteMix>0&&column===1&&b>18){
+        const fill=Math.min(shape.getY(k),.36)*whiteMix
+        shape.setZ(k,Math.max(fill,shape.getZ(k)))
+        shape.setW(k,Math.max(.75*fill,shape.getW(k)))
+      }
       if(k===count)count++
     }
     for(let i=0;i<4;i++)if(first[i]>=0)section.setW(first[i],maxima[i]*1.14)
