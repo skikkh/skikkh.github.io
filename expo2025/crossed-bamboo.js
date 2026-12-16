@@ -2,9 +2,12 @@
 import * as T from './lib/three.module.min.js'
 import {bambooSeats} from './reed-positions.js'
 const V=(...a)=>new T.Vector3(...a)
+// 協会夜景4.54秒・西マーケット東棟の5月7日正面。座下と背の内側が明るい4点。
+const litSeats=[[408.716,-100.735],[396.146,-123.392],[399.613,-125.836],[-433.230,-184.445]]
 const items=bambooSeats.map(([x,z,angle,slope])=>{
   const a=angle*Math.PI/180
-  return {x,z,a,c:Math.cos(a),s:Math.sin(a),slope}
+  const wash=+litSeats.some(([u,v])=>Math.abs(x-u)<.02&&Math.abs(z-v)<.02)
+  return {x,z,a,wash,c:Math.cos(a),s:Math.sin(a),slope}
 })
 export function crossedAt(x,z){
   if(z> -18||z< -287||x< -682||x>548)return false
@@ -26,7 +29,7 @@ function form(level){
     tints.push(((col>>16)&255)/255,((col>>8)&255)/255,(col&255)/255)
     coords.push(u,v)
   }
-  function rod(start,end,r,colour,n,r2=r,bamboo=false,cap=false,seed=0){
+  function rod(start,end,r,colour,n,r2=r,bamboo=false,cap=false,seed=0,rail=false){
     const f=end.clone().sub(start),length=f.length()
     f.normalize()
     const side=V(1,0,0)
@@ -49,7 +52,7 @@ function form(level){
       const [h,radius,col]=path[j]
       for(let k=0;k<n;k++){
         const a=k*2*Math.PI/n
-        put(start.clone().addScaledVector(f,h).addScaledVector(side,Math.cos(a)*radius).addScaledVector(other,Math.sin(a)*radius),col,Math.cos(a),bamboo?h:-1)
+        put(start.clone().addScaledVector(f,h).addScaledVector(side,Math.cos(a)*radius).addScaledVector(other,Math.sin(a)*radius),col,Math.cos(a),bamboo?h:rail?-2:-1)
         if(j&&(path[j-1][0]!==h||path[j-1][1]!==radius)){
           const i=offset+n*j+k,b=offset+n*j+(k+1)%n
           indices.push(i-n,b-n,b,b,i,i-n)
@@ -82,7 +85,7 @@ function form(level){
     const z=-.836+j*.066
     rod(V(-1.93,.408,z),V(1.93,.408,z),.0325,tones[(j+3)%5],near?14:mid?8:5,.0325,true,true,j+3)
   }
-  metal(V(-1.921,1.12,.033),V(1.921,1.12,.033),.026)
+  rod(V(-1.921,1.12,.033),V(1.921,1.12,.033),.026,steel,near?8:4,.026,false,false,0,true)
   for(const z of [-.676,.562])metal(V(-1.927,.333,z),V(1.927,.333,z),.036)
   if(near||mid){
     for(const x of [-1.58,-.79,-.182,.182,.79,1.58]){
@@ -134,15 +137,16 @@ function shade(light){
   const mat=new T.ShaderMaterial({transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,uniforms:light.uniforms,
   vertexShader:`
     uniform vec3 sun;
-    attribute float inclination;
+    attribute vec2 inclination;
     varying vec3 axis;
     varying vec2 ground;
-    varying float slope;
+    varying float slope,lowLight;
     varying float fade;
     void main(){
       vec4 w=instanceMatrix*vec4(position,1.);
       ground=position.xz;
-      slope=inclination;
+      slope=inclination.x;
+      lowLight=inclination.y;
       axis=vec3(dot(instanceMatrix[0].xyz,sun),sun.y,dot(instanceMatrix[2].xyz,sun));
       fade=1.-smoothstep(16.,42.,distance(w.xyz,cameraPosition));
       gl_Position=projectionMatrix*viewMatrix*w;
@@ -150,7 +154,7 @@ function shade(light){
   fragmentShader:`
     varying vec3 axis;
     varying vec2 ground;
-    varying float slope;
+    varying float slope,lowLight;
     varying float fade;
     uniform float night,after,rain;
     float mask(float origin,float gradient,float low,float high,float shift){
@@ -171,6 +175,11 @@ function shade(light){
       float sunlit=fade*smoothstep(.18,.41,axis.y)*(1.-max(night,max(rain,after)));
       float alpha=max(stripes,seated)*sunlit*.362*(1.-smoothstep(3.1,5.,max(abs(ground.x),abs(ground.y))));
       gl_FragColor=vec4(.018,.022,.037,alpha+contact*.122*fade);
+      if(lowLight>.5&&max(night,after)>.0){
+        float reach=length(max(abs(ground)-vec2(1.69,.16),vec2(.0)));
+        float glow=fade*max(night,smoothstep(.023,.79,after))*.72*exp(-3.6*reach*reach);
+        gl_FragColor=mix(gl_FragColor,vec4(1.05,.713,.411,.78),glow);
+      }
     }`})
   const g=new T.PlaneGeometry(10,10).rotateX(-Math.PI/2)
   const mesh=new T.InstancedMesh(g,mat,items.length)
@@ -182,16 +191,33 @@ export function crossedBamboo(scene,light,nav,mobile){
   const group=new T.Group()
   group.name='竹のベンチ'
   const mat=light.material(9,null,[1,1,1],true)
-  mat.vertexShader='attribute float inclination;\n'+mat.vertexShader.replace('vec4 world=vec4(position,1.);',`
+  const washVarying='varying vec3 benchWash;\n'
+  mat.vertexShader=washVarying+'attribute vec2 inclination;\n'+mat.vertexShader.replace('vec4 world=vec4(position,1.);',`
     vec4 world=vec4(position,1.);
-    world.z+=(.619-inclination)*max(position.y-1.157,.0);
+    float response=mix(.24,1.,step(.09,color.r-color.b));
+    float front=step(position.z,-.022);
+    float seat=step(abs(position.y-.408),.05)*step(position.z,-.47);
+    float outside=smoothstep(.1,.62,-normal.z);
+    response*=mix(1.,mix(1.-.95*outside,.23+.37*max(.0,normal.y),seat),front);
+    benchWash=vec3(position.y,inclination.y,response*(.88-.39*normal.z*sign(position.z)));
+    world.z+=(.619-inclination.x)*max(position.y-1.157,.0);
   `)
-  mat.fragmentShader=mat.fragmentShader.replace('vec3 base=tint*col;',`
+  mat.fragmentShader=washVarying+mat.fragmentShader.replace('vec3 base=tint*col;',`
     vec3 base=tint*col;
     if(U.y>=0.){
       float skin=sin(61.*U.x+1.72*U.y)+.42*sin(107.*U.x-2.16*U.y);
       base*=1.+.038*skin*(1.-smoothstep(.018,.095,fwidth(U.x)));
     }`)
+  // 横桟の下側を照射帯とする近似。型番、取付金具、配線は不明。
+  mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
+    if(benchWash.y>.5&&power>.0){
+      float h=benchWash.x;
+      float wash=(1.-smoothstep(.98,1.28,h))*(1.24-.49*smoothstep(.04,.89,h));
+      wash+=.67*smoothstep(.66,1.0,h)*(1.-smoothstep(1.0,1.12,h));
+      result+=base*vec3(1.022,.816,.523)*power*wash*(.82-.3*n.y)*benchWash.z;
+      if(U.y< -1.5)result+=power*vec3(2.37,1.91,1.09)*smoothstep(.38,.89,-n.y);
+    }
+    if(any(isnan(result))`)
   const layers=[0,1,2].map(i=>{
     const m=new T.InstancedMesh(form(i),mat,items.length)
     m.name=['竹の日よけ・遠景','竹のベンチ・中景','竹のベンチ・小口と結束'][i]
@@ -211,7 +237,7 @@ export function crossedBamboo(scene,light,nav,mobile){
   const all=[...layers,shadow]
   group.add(...all);scene.add(group)
   for(const m of all){
-    m.geometry.setAttribute('inclination',new T.InstancedBufferAttribute(new Float32Array(items.length),1).setUsage(T.DynamicDrawUsage))
+    m.geometry.setAttribute('inclination',new T.InstancedBufferAttribute(new Float32Array(2*items.length),2).setUsage(T.DynamicDrawUsage))
     m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage)}
   let px=Infinity,py=Infinity,pz=Infinity
   return p=>{
@@ -222,10 +248,10 @@ export function crossedBamboo(scene,light,nav,mobile){
       const d=(r.x-px)**2+(r.z-pz)**2+(py-1.5)**2
       if(d>(mobile?122:179)**2)continue
       const m=d<(mobile?9:13)**2?layers[2]:d<(mobile?32:45)**2?layers[1]:layers[0]
-      m.geometry.attributes.inclination.setX(m.count,r.slope)
+      m.geometry.attributes.inclination.setXY(m.count,r.slope,r.wash)
       m.setMatrixAt(m.count++,r.matrix)
       if(d<43**2){
-        shadow.geometry.attributes.inclination.setX(shadow.count,r.slope)
+        shadow.geometry.attributes.inclination.setXY(shadow.count,r.slope,r.wash)
         shadow.setMatrixAt(shadow.count++,r.floor)
       }
     }
