@@ -147,6 +147,8 @@ export function controls(world,canvas,ui){
     if(world.sumitomoHall.blocked(x,z))return false
     if(seatBlocked(x,z)||ringStreetBlocked(x,z)||queueBlocked(world.scene,x,z))return false
     if(world.sumitomoHall.level(x,z)!==undefined)return true
+    const outer=world.eastOuter.access(x,z)
+    if(outer!==undefined)return outer!==false
     if(world.eastInner.blocked(x,z))return false
     if(world.eastInner.deck(x,z))return true
     if(world.infinity.level(x,z)!==undefined)return !world.infinity.blocked(x,z)
@@ -171,7 +173,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -306,6 +308,8 @@ export function controls(world,canvas,ui){
     const platform=boardingHeight(x,z,aim.mode==='roof')
     if(platform!==undefined)return platform
     if(aim.mode==='roof')return linkLevel(x,z,aim.base.y)??nav.sky.high(x,z)??nav.sky.slab(x,z)??nav.height(x,z)
+    const outer=world.eastOuter.access(x,z)
+    if(Number.isFinite(outer))return outer
     return (world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){

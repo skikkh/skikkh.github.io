@@ -58,6 +58,7 @@ import * as T from './lib/three.module.min.js'
 import {loadMeshes,freeMeshes,terrain,resolution} from './data.js'
 import {sunlight} from './light.js'
 import {finish} from './post.js'
+import {outerStage,clearOuterStage} from './outer-stage.js'
 import {eastStage} from './east-stage.js'
 import {island,water} from './bay.js'
 
@@ -115,6 +116,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const byGroup=Object.fromEntries(groups.map(g=>[g.key,g]))
   for(const m of low){classifyShell(m,false);siteShell(m)}
   withoutOldGates(low)
+  clearOuterStage(low)
   const reborn=await osaka(scene,light,low,mobile)
   const sumitomoHall=sumitomo(scene,light,low,mobile)
   const e07=guide.find(o=>o.code==='E07')
@@ -134,6 +136,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const austria=await staff(scene,light,ring,gateSigns)
   const gateways=await portals(scene,light)
   progress(84)
+  const eastOuter=outerStage(scene,light,guide,mobile)
   const eastInner=await eastStage(scene,light,ring,mobile)
   const originalGround=terrainMap.park.ground
   terrainMap.ground=terrainMap.park.ground=(x,z)=>sumitomoHall.level(x,z)??eastInner.level(x,z)??originalGround(x,z)
@@ -199,7 +202,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   function install(g,meshes){
     if(g.key==='31')spanish.split(meshes)
     if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
-    if(g.key==='0')eastNtt.split(meshes)
+    if(g.key==='0'){clearOuterStage(meshes);eastNtt.split(meshes)}
     for(const m of meshes){classifyShell(m,true);siteShell(m)}
     tm.split(g.key,meshes)
     usa.split(g.key,meshes)
@@ -381,5 +384,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

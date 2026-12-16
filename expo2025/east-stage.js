@@ -486,3 +486,6 @@ export async function eastStage(scene,light,ring,mobile){
   }
   return {level,blocked,deck,update}
 }
+
+// 東外の円形舞台でも同じ部材の集約処理を使う。
+export {parts as stageParts}
