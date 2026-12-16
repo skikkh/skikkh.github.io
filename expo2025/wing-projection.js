@@ -1,5 +1,6 @@
 // 客席左が舞台 u 正、右が負。既設の側幕の面と水滴だけが同じ測光を受ける。
 import * as T from './lib/three.module.min.js'
+import {readArcs,arcReceiver} from './wing-arcs.js'
 import {unpack} from './data.js'
 import {sideScreens,angle,waterY,floorPlan} from './basin-layout.js'
 
@@ -123,7 +124,8 @@ vec3 wingLight(vec2 p,vec3 base){
   return max((1.-replace)*base,light*(ray?wingHit.z:1.)*mix(1.,.24,ray?wingHit.w:rearScatter()))*spray;
 }
 `
-function layer(right){
+function layer(right,arcs){
+  const drawArcs=arcReceiver(arcs,right)
   const texture=()=>{
     const t=new T.DataTexture(new Uint8Array(4*width*height),width,height,T.RGBAFormat)
     t.minFilter=t.magFilter=T.LinearFilter
@@ -147,7 +149,19 @@ function layer(right){
     }
     return frames[k]
   }
-  function sample(i,f,a,b){
+  function sample(i,f,a,b,ms){
+    const fade=!a&&!b&&drawArcs(ms,frames[0].image.data)
+    if(fade){
+      // 専用測定のない2秒間だけ。既存の左右の幕と滴が同じ光を受ける。
+      stamp[0]=-1
+      frames[0].needsUpdate=true
+      u.wingA.value=u.wingB.value=frames[0]
+      u.wingEmitter.value.set(0,0,0)
+      // 既存の受光と弧の大きい側を使い、無関係な背景は減光しない。
+      u.wingStyle.value.set(0,0,.81/.45,0)
+      weights.set(fade,0,0)
+      return
+    }
     const wa=a?.lines.length?1-f:0,wb=b?.lines.length?f:0
     const l=a?.globe,r=b?.globe
     const weight=(l?l[5]*(1-f):0)+(r?r[5]*f:0)
@@ -178,9 +192,10 @@ function layer(right){
 }
 
 // 既存の2面だけに組み込む。中央・上部と共有している測光データは書き換えない。
-export async function wingProjection(basin,surface,raw){
-  const rows=decodeWings(raw??await unpack('wing-projection'))
-  const sides=[layer(false),layer(true)]
+export async function wingProjection(basin,surface,raw,arcRaw){
+  const [w,c]=await Promise.all([raw??unpack('wing-projection'),arcRaw??unpack('wing-arcs')])
+  const rows=decodeWings(w),arcs=readArcs(c)
+  const sides=[layer(false,arcs),layer(true,arcs)]
   const edits=[]
   for(const obj of basin.children){
     const m=obj.material,u=m?.uniforms
@@ -239,7 +254,7 @@ export async function wingProjection(basin,surface,raw){
     const pos=Math.min(count-1,Math.max(0,t*5)),i=Math.min(count-2,Math.floor(pos))
     const active=enabled&&Number.isFinite(t)&&t>=0&&t<=1388&&!reserved(t)
     const a=active?rows.get(i):null,b=active?rows.get(i+1):null
-    for(let j=0;j<2;j++)sides[j].sample(i,active?pos-i:0,a?.[j],b?.[j])
+    for(let j=0;j<2;j++)sides[j].sample(i,active?pos-i:0,a?.[j],b?.[j],active?1000*t:0)
   }
   return {update,objects:edits.map(e=>e.obj),get enabled(){return enabled},set enabled(v){enabled=!!v}}
 }

@@ -329,6 +329,7 @@ const hashes={
   "model/welcome.dat": "b24da01ebc",
   "model/west-court.dat": "485472a7df",
   "model/west.dat": "f19536b97a",
+  "model/wing-arcs.dat": "eec051c7a6",
   "model/wing-projection.dat": "845fca30dd",
   "model/woodNormal.webp": "9c07b62e13",
   "model/woods.dat": "2022350d96",
