@@ -2,6 +2,7 @@
 // 行は各ベンチの座面中心、長手の角度、全長。現地点群の最小二乗線から取る。
 import * as T from './lib/three.module.min.js'
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js'
+import {parkSeats,parkSeatBlocked} from './park-seats.js'
 import {contacts} from './contacts.js'
 
 const seats=[
@@ -17,6 +18,7 @@ const width=.40,top=.44,depth=.09,gap=.006
 const boards=(width-2*gap)/3
 const inset=.08,leg=.046,stock=.011
 export function seatBlocked(x,z){
+  if(parkSeatBlocked(x,z))return true
   if(x<220||x>251||z<214||z>240)return false
   const a=u*(x-along)+v*(z-cross),b=-v*(x-along)+u*(z-cross)
   for(const [i,j,t,w] of seats){
@@ -82,5 +84,6 @@ export function seatRows(scene,light){
   stockMesh(g,new T.BoxGeometry(),light.material(5,null,[.117,.114,.119]),steel,'黒い角形の脚')
   occlude.add()
   scene.add(g)
-  return p=>{g.visible=Math.hypot(p.x-243,p.z-228,p.y)<125}
+  const updateParkSeats=parkSeats(scene,light)
+  return p=>{updateParkSeats(p);g.visible=Math.hypot(p.x-243,p.z-228,p.y)<125}
 }

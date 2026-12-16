@@ -80,6 +80,10 @@ function cartography(w){
 export function atlas(w,nav,go,ui){
   const image=cartography(w),all=catalogue(w.db,w.guide).concat(liftStops,elevatorStops,crossingStops,taxiStop)
   restroomStops(all)
+  // 南の植樹列を一望し、「歩く」で傘と座面のそばに降りる。
+  all.push({index:-1,code:'PARKSEAT',name:'いのちパークの円形ベンチ',zone:'シグネチャーゾーン',alias:'イス 椅子 腰掛け 植樹 休憩 日傘 パラソル',
+    mode:'air',p:[-55.17,16.78,157.59],t:[-32.72,.76,83.48],fov:43.05,
+    mark:[-49.96,.43,127.61],street:[[-47.8,1.67,131.21],[-49.85,1.07,127.61]]})
   const countries=all.flatMap(s=>(s.members||[]).map(m=>{
     const shared=s.members.length>1
     const name=shared?m.name.replace(/館$/,'')+(s.code==='P29'?'':'館'):s.name

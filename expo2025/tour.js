@@ -617,9 +617,8 @@ export function controls(world,canvas,ui){
     }
     let offsetX=0,offsetY=0
     if(ratio>2.1&&view.mode!=='show')f*=.94
-    if(view.mode==='show'&&!document.body.classList.contains('uncluttered')){
-      // 立ち位置と目線を保ち、再生バーや記録映像に重ならない範囲に投影する。
-      // 撮影用の全画面では、本来の画角へ戻す。
+    if(view.mode==='show'){
+      // 小窓の開閉・移動・伸縮、操作表示の切り替えでは投影を変えない。
       const {x,y,w,h}=screenBounds()
       const base=Math.tan(rad(lens*.5))
       const width=view.fit?view.fit.side*base/Math.tan(rad(view.fit.base*.5)):base*1.16
@@ -671,11 +670,10 @@ export function controls(world,canvas,ui){
     ui.spot(point)
   }
   let bounds
-  const buttons=document.getElementById('showControls'),clean=document.getElementById('cleanView'),audio=document.getElementById('audio')
+  const buttons=document.getElementById('showControls'),clean=document.getElementById('cleanView')
   const invalidate=()=>{bounds=null}
   const reserve=new ResizeObserver(invalidate)
-  for(const node of [buttons,clean,audio])reserve.observe(node)
-  new MutationObserver(invalidate).observe(audio,{attributes:true,attributeFilter:['style','hidden','class']})
+  for(const node of [buttons,clean])reserve.observe(node)
   window.addEventListener('resize',invalidate)
   function screenBounds(){
     if(bounds)return bounds
@@ -684,18 +682,6 @@ export function controls(world,canvas,ui){
     const top=head.height?Math.ceil(head.bottom)+6:6
     const bottom=end.height?Math.floor(end.top)-9:innerHeight-4
     const frame={x:0,y:top,w:innerWidth,h:Math.max(innerHeight*.33,bottom-top)}
-    if(!audio.hidden&&innerWidth<=innerHeight){
-      const box=audio.getBoundingClientRect()
-      if(box.height&&box.bottom>top&&box.top<bottom){
-        const above=box.y+box.height/2<(top+bottom)/2
-        const free=above?bottom-box.bottom-6:box.top-top-6
-        // 縦画面は上下の空きを利用する。小窓の移動・開閉で左右の軸は変えない。
-        if(free>innerHeight*.28){
-          frame.y=above?box.bottom+6:top
-          frame.h=free
-        }
-      }
-    }
     return bounds=frame
   }
   function fit(id,p,t,base){

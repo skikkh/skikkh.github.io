@@ -12,6 +12,7 @@ import {osakaTree} from './osaka.js'
 import {liftRegistration} from './escalators.js'
 import {vendingTreeConflict} from './vending.js'
 import {eastPlayTree} from './east-stage.js'
+import {alignParkTrees,parkStock} from './park-seats.js'
 import {inochiTree} from './inochi.js'
 import {canopy} from './canopy.js'
 import {seedbed} from './seedbed.js'
@@ -20,11 +21,13 @@ export async function garden(scene,light,nav,mobile){
   const allTrees=await readModel('model/grove.json')
   nav.park.shore.adjust(allTrees)
   alignStock(allTrees)
+  alignParkTrees(allTrees)
   const trees=allTrees.filter(([x,z])=>(x!==441.12||z!==-43.43)&&!outerPost(x,z))
   // 乱数と元の樹木の対応を保ち、実測で確認した幹だけ末尾に加える。
   for(const row of extraTrees){
     if(!allTrees.some(([x,z])=>Math.hypot(x-row[0],z-row[1])<.5))trees.push(row)
   }
+  parkStock(trees)
   const selected=trees.filter(([x,z])=>!avenueNonTree(x,z)&&!wallTree(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
   palmCorner(scene,light,nav,selected)
   const [beds,wall]=await Promise.all([seedbed(scene,light,nav,selected,mobile),greenwall(scene,light,nav,mobile)])

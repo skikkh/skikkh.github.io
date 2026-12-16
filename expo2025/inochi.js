@@ -1,4 +1,5 @@
 import * as T from './lib/three.module.min.js'
+import {parkNonTree} from './park-seats.js'
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js'
 
 // 10 cm 方眼の柱断面。最後の値は照明の付く面の内向き法線（+X から +Z へ）。
@@ -40,6 +41,7 @@ function blocked(x,z){
   return false
 }
 export function inochiTree(x,z){
+  if(parkNonTree(x,z))return true
   return Math.abs(x-X)<17&&Math.abs(z-Z)<29&&columns.some(([u,v])=>(x-u)**2+(z-v)**2<.5**2)
 }
 // island の外周と影用深度パスが同じ開口を使う。輪郭は下の床の最終列と一致。

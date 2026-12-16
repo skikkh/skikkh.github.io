@@ -1,3 +1,4 @@
+import {rates} from './walk-pace.js'
 import {asset} from './assets.js'
 import {acts} from './performance.js'
 import {icon} from './icons.js'
@@ -52,6 +53,7 @@ export function shows(world,nav,player,ui){
   function rate(r){
     speed=r
     $('#speed').textContent=speed+'×'
+    $('#speed').setAttribute('aria-label','再生速度 '+speed+'倍')
     player.speed(speed)
   }
   function progress(){
@@ -189,7 +191,6 @@ export function shows(world,nav,player,ui){
   $('#back').onclick=exit
   $('#restart').onclick=()=>{seek(0);run(true);player.play(true)}
   $('#speed').onclick=()=>{
-    const rates=player.driving?[1,1.5,2,.5]:[1,1.5,2,4,.5]
     rate(rates[(rates.indexOf(speed)+1)%rates.length])
   }
   $('#sync').onclick=sync

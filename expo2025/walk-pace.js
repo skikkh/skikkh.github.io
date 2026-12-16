@@ -1,74 +1,83 @@
-// 「歩く」の短押しは従来の着地・自動歩行。長押しは速度だけを変え、移動を始めない。
+// 「歩く」の短押しは通常の移動。上へ滑らせるか長押しで速さを選ぶ。
+export const rates=[1,1.25,1.5,2]
 export function walkPace(control,pace,change){
   const panel=document.getElementById('speedMenu')
+  const toggle=document.getElementById('walkRate')
+  const badge=toggle.querySelector('span')
   const choices=[...panel.querySelectorAll('button')]
-  const rates=choices.map(el=>Number(el.value))
-  const badge=control.querySelector('.speedValue')
-  let current=1,press=null,consumed=false
-  function choose(index){
-    current=index
-    const label=rates[index]+'×'
-    choices.forEach((el,i)=>el.setAttribute('aria-pressed',String(i===index)))
-    pace.textContent=badge.textContent=label
-    pace.setAttribute('aria-label','歩く速さ '+rates[index]+'倍')
-    control.classList.toggle('paced',rates[index]!==1)
-    control.setAttribute('aria-description','歩く速さ '+rates[index]+'倍。長押し、または上矢印キーで変更')
-    change(rates[index])
+  let current=0,press=null,consumed=false,hover=-1
+  const label=i=>rates[i]+'×'
+  function choose(i){
+    current=i
+    choices.forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)))
+    pace.textContent=badge.textContent=label(i)
+    for(const b of [pace,toggle])b.setAttribute('aria-label','歩く速さ '+rates[i]+'倍')
+    control.setAttribute('aria-description','歩く速さ '+rates[i]+'倍。上にスライド、長押し、または上矢印で変更')
+    change(rates[i])
   }
-  choose(1)
-  // 「…」にもある倍率ボタンの短押し操作を維持する。
-  pace.onclick=()=>choose(current===rates.length-1?1:current+1)
-  function preview(index){
-    choices.forEach((el,i)=>el.classList.toggle('over',i===index))
+  choose(0)
+  pace.onclick=()=>choose((current+1)%rates.length)
+  function preview(i){
+    if(hover===i)return
+    hover=i
+    choices.forEach((el,j)=>el.classList.toggle('over',j===i))
+    badge.textContent=label(i<0?current:i)
   }
-  function close(focus=false){
+  function close(){
     if(press)clearTimeout(press.timer)
     press=null
     if(panel.hidden)return
     panel.hidden=true
-    control.setAttribute('aria-expanded','false')
-    if(focus)control.focus({preventScroll:true})
+    preview(-1)
+    for(const b of [control,toggle])b.setAttribute('aria-expanded','false')
   }
   function open(keyboard=false){
-    preview(-1)
+    const a=control.getBoundingClientRect(),b=panel.parentNode.getBoundingClientRect()
+    panel.style.left=Math.round(a.left+a.width/2-b.left)+'px'
     panel.hidden=false
-    control.setAttribute('aria-expanded','true')
+    for(const btn of [control,toggle])btn.setAttribute('aria-expanded','true')
     if(keyboard)choices[current].focus({preventScroll:true})
   }
   function indexAt(e){
-    // 捕捉中は常に「歩く」に届くため、最終座標で選ぶ。
-    const hit=document.elementFromPoint(e.clientX,e.clientY)?.closest('button')
-    return choices.indexOf(hit)
+    const rect=choices[0].getBoundingClientRect()
+    const step=rect.top-choices[1].getBoundingClientRect().top
+    if(step<=0||e.clientX<rect.left-42||e.clientX>rect.right+42||e.clientY>rect.bottom+10)return -1
+    return Math.min(choices.length-1,Math.max(0,Math.round((rect.top+rect.height/2-e.clientY)/step)))
   }
-  function pick(index,keyboard=false){
-    if(index<0)return
-    choose(index)
-    close(keyboard)
+  function pick(i,keyboard=false){
+    if(i>=0)choose(i)
+    close()
+    if(keyboard)toggle.focus({preventScroll:true})
+  }
+  function move(e){
+    if(!press||press.id!==e.pointerId)return
+    const up=press.y-e.clientY,across=Math.abs(press.x-e.clientX)
+    if(panel.hidden&&up>=9&&up>across*.6){
+      clearTimeout(press.timer)
+      consumed=true
+      open()
+    }
+    if(!panel.hidden){
+      if(up>18)press.slide=true
+      if(press.slide)preview(indexAt(e))
+    }else if(across>24||up< -17){consumed=true;close()}
   }
   control.addEventListener('pointerdown',e=>{
-    if(e.button!==0||!e.isPrimary)return
+    if(e.button!==0||!e.isPrimary||press)return
     consumed=!panel.hidden
     if(consumed){close();return}
     control.setPointerCapture(e.pointerId)
-    const timer=setTimeout(()=>{
-      consumed=true
-      open()
-    },400)
-    press={id:e.pointerId,x:e.clientX,y:e.clientY,timer}
+    const timer=setTimeout(()=>{consumed=true;open()},380)
+    press={id:e.pointerId,x:e.clientX,y:e.clientY,timer,slide:false}
   })
-  control.addEventListener('pointermove',e=>{
-    if(!press||press.id!==e.pointerId)return
-    if(!panel.hidden)preview(indexAt(e))
-    else if(Math.hypot(e.clientX-press.x,e.clientY-press.y)>13){
-      consumed=true
-      close()
-    }
-  })
+  control.addEventListener('pointermove',move)
   control.addEventListener('pointerup',e=>{
+    move(e)
     if(!press||press.id!==e.pointerId)return
+    const slide=press.slide
     clearTimeout(press.timer)
     press=null
-    if(!panel.hidden)pick(indexAt(e))
+    if(slide)pick(indexAt(e))
   })
   for(const type of ['pointercancel','lostpointercapture'])control.addEventListener(type,e=>{
     if(press?.id===e.pointerId){consumed=true;close()}
@@ -81,8 +90,9 @@ export function walkPace(control,pace,change){
     }
     consumed=false
   },true)
-  choices.forEach((el,i)=>el.onclick=e=>pick(i,e.detail===0))
-  control.addEventListener('keydown',e=>{
+  toggle.onclick=e=>panel.hidden?open(!e.detail):close()
+  choices.forEach((el,i)=>el.onclick=e=>pick(i,!e.detail))
+  for(const b of [control,toggle])b.addEventListener('keydown',e=>{
     if(['ArrowUp','ArrowDown','ContextMenu'].includes(e.key)||e.shiftKey&&e.key==='F10'){
       e.preventDefault();e.stopPropagation()
       open(true)
@@ -96,13 +106,14 @@ export function walkPace(control,pace,change){
     choices[Math.max(0,Math.min(choices.length-1,to))].focus({preventScroll:true})
   })
   document.addEventListener('keydown',e=>{
-    if(!panel.hidden&&e.key==='Escape'){e.preventDefault();e.stopPropagation();close(true)}
-    else if(['KeyH','KeyM'].includes(e.code))close()
+    if(!panel.hidden&&e.key==='Escape'){
+      e.preventDefault();e.stopPropagation();close();toggle.focus({preventScroll:true})
+    }else if(['KeyH','KeyM'].includes(e.code))close()
   },true)
   for(const type of ['pointerdown','focusin'])document.addEventListener(type,e=>{
-    if(!panel.contains(e.target)&&!control.contains(e.target))close()
+    if(!panel.contains(e.target)&&!control.contains(e.target)&&!toggle.contains(e.target))close()
   },true)
-  for(const type of ['blur','resize','pagehide'])window.addEventListener(type,()=>close())
-  document.addEventListener('visibilitychange',()=>close())
-  return ()=>close()
+  for(const type of ['blur','resize','pagehide'])window.addEventListener(type,close)
+  document.addEventListener('visibilitychange',close)
+  return close
 }

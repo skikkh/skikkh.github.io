@@ -53,7 +53,7 @@ function spot(s){
   const walking=s.mode==='walk'||s.mode==='roof'
   $('#walk').setAttribute('aria-pressed',String(walking))
   $('#air').setAttribute('aria-pressed',String(s.mode==='air'))
-  $('#walk').title=(walking?'自動歩行の開始・停止':'地上に降りる')+'（長押しで速さを変更）'
+  $('#walk').title=(walking?'自動歩行の開始・停止':'地上に降りる')+'（上にスライド、または長押しで速さを変更）'
   if(show?.active)return
   if(walking)hint(touched?'地面をタップして移動　ドラッグで見回す':'地面をクリック、または W A S D で移動　ドラッグで見回す')
   else if(s.mode==='air')hint(touched?'ドラッグで回転　ピンチで拡大・縮小':'ドラッグで回転　スクロールでズーム')

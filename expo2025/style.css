@@ -332,8 +332,6 @@ video{display:block;width:100%;height:100%;object-fit:contain}
  #audio>div:not(#embed){font-size:10px;min-height:23px}
  #audio #closeAudio{height:22px}
  #audio .video-foot{min-height:25px}
- body:has(#audio:not([hidden])) #restart{display:none}
- body:has(#audio:not([hidden])) .chapter{min-width:24px}
  #notify{top:calc(var(--top) + 40px)}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -568,7 +566,6 @@ body[data-act] .shade{background:linear-gradient(#02091673,transparent 17%,trans
 }
 @media(max-height:346px) and (orientation:landscape){
  #audio:not(.library,.apple,.small)>.video-foot:not(#embed){display:none}
- body[data-act]:has(#audio:not([hidden])) #showControls{bottom:max(6px,env(safe-area-inset-bottom))}
 }
 body[data-act] #showControls{width:min(964px,calc(100% - 2 * var(--edge)))}
 .event-head{margin:0 0 19px;padding:0 4px;gap:10px;text-shadow:0 1px 10px #0009}
@@ -653,8 +650,6 @@ body[data-act=drone] #eventTitle,html[lang=en] #eventTitle{letter-spacing:-.014e
 }
 @media(max-height:590px) and (orientation:landscape){
  #audio.small{right:max(8px,env(safe-area-inset-right));top:calc(var(--top) + 46px)}
- body[data-act]:has(#audio:not([hidden])) #showControls{width:calc(100% - 2 * var(--edge))}
- body[data-act]:has(#audio:not([hidden])) .show-name{display:none}
 }
 
 
@@ -742,7 +737,8 @@ body:not(:is([data-mode=walk],[data-mode=roof])) #moveTools{display:none}
 #settingTools #dream span{display:none}
 #hideTools{padding:10px;font-size:12px;border-radius:11px;background:#ffffff14}
 .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-body.uncluttered #viewer > :not(#scene,#reveal,#audio){display:none!important}
+body.uncluttered #viewer > :not(#scene,#reveal,#audio,header,#showControls){display:none!important}
+body.uncluttered #viewer > :is(header,#showControls){visibility:hidden!important;pointer-events:none!important}
 .handheld #pins{opacity:.91}
 .handheld #notify{max-width:min(92vw,420px);top:calc(var(--top) + 51px);font-size:11px;z-index:3}
 .handheld[data-act] #walking{bottom:145px}
@@ -1129,24 +1125,51 @@ body[data-act] header #cleanView{order:-1}
  #soundTrips button svg{display:none}
 }
 @media(max-width:355px){#soundTrips{grid-template-columns:1fr}}
-/* 長押し中も歩行モードと選択中の倍率を保持する。 */
-#walk{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
-#walk .speedValue,#walk.paced svg{display:none}
-#walk.paced .speedValue{display:inline-flex;align-items:center;justify-content:center;font-size:.86em;font-weight:760;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+/* 倍率は桁数を問わず同じ領域を使う。上へなぞる順に1倍から2倍まで。 */
+#walk,#walkRate{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+#dock #walk{padding-right:8px}
+#walk:active,#walkRate:active,#pace:active,#speed:active{transform:none}
+#dock #walkRate{
+ flex:0 0 56px;width:56px;gap:2px;padding:0 4px;font-size:12px;
+ font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:0;position:relative
+}
+#dock #walkRate .i-up{width:11px;height:11px;stroke-width:2.4}
+#dock #walkRate[aria-expanded=true]{background:#d2f0ff26}
+#dock #walkRate[aria-expanded=true] svg{transform:rotate(180deg)}
+#morePanel #moveTools #pace,#onFoot #pace,.transport #speed{
+ flex:0 0 52px;width:52px;min-width:52px;padding-inline:0;font-variant-numeric:tabular-nums;letter-spacing:0
+}
+.transport #speed{background:#e7f8ff10;border-radius:10px;height:34px}
 #speedMenu{
- position:absolute;left:50%;bottom:calc(100% + 12px);transform:translateX(-50%);
- width:min(322px,calc(100vw - 22px));padding:13px 10px 9px;z-index:7;
- background:rgba(8,26,42,.94);color:white;border-radius:23px;pointer-events:auto;
- box-shadow:0 9px 27px #04131f40,inset 0 1px #ffffff13
+ position:absolute;bottom:calc(100% + 7px);transform:translateX(-50%);width:100px;
+ padding:7px;z-index:7;background:#081b2af2;color:white;border-radius:22px;pointer-events:auto;
+ box-shadow:0 10px 27px #04131f52,inset 0 1px #ffffff24
 }
-#speedMenu strong{display:block;text-align:left;padding:0 9px 10px;font-size:13px;letter-spacing:.065em;line-height:1.4}
-#speedMenu>div{display:flex;align-items:center;gap:3px}
+#speedMenu strong{display:block;text-align:center;padding:5px 0 8px;font-size:11px;color:#c3dbe8;line-height:1.35}
+#speedMenu>div{display:flex;flex-direction:column-reverse;gap:3px}
 #speedMenu button{
- flex:1 1 0;height:44px;min-width:0;justify-content:center;padding:0;border-radius:14px;
- background:#ffffff0e;font-size:14px;font-weight:680;letter-spacing:0;font-variant-numeric:tabular-nums
+ height:clamp(35px,11dvh,44px);width:100%;padding:0;border-radius:15px;
+ font-size:15px;font-weight:650;letter-spacing:0;font-variant-numeric:tabular-nums
 }
-#speedMenu button[aria-pressed=true]{background:#f7fcff;color:#092337}
-#speedMenu button.over,#speedMenu button:focus-visible{background:#84e4ff;color:#081f32;outline:none}
-#moving:has(#speedMenu:not([hidden])) #hint,body[data-act] #speedMenu{display:none}
+#speedMenu button[aria-pressed=true]{background:#e9f8ff19;color:#bef0ff}
+#speedMenu:not(:has(.over)) [aria-pressed=true],#speedMenu button.over,#speedMenu button:focus-visible{
+ background:#f1fcff;color:#0a2635
+}
+#moving:has(#speedMenu:not([hidden])) #hint,body[data-act] #speedMenu,.riding #walkRate{display:none}
 @media(hover:hover){#speedMenu button:hover{background:#84e4ff;color:#081f32}}
-@media(max-width:330px){#speedMenu button{font-size:12px}}
+@media(max-width:760px),(max-height:545px){
+ .handheld #dock button{padding-inline:clamp(6px,2.25vw,13px);gap:5px}
+ .handheld #dock #walkRate,.transport #speed{flex-basis:46px;width:46px;min-width:46px;font-size:11px;padding:0;gap:1px}
+ .handheld #dock #walkRate svg{width:10px}
+ #dock #walk{padding-right:4px}
+ #dock #walk[aria-pressed=true]{padding-right:4px}
+}
+@media(max-width:354px){
+ .handheld #dock button{padding-inline:5px;gap:3px;font-size:11px}
+ .transport{gap:5px;padding:5px}
+}
+@media(max-width:310px){
+ .handheld #dock :is(#air,#cameras) svg{display:none}
+ .transport #length{display:none}
+}
+@media(max-height:318px){#speedMenu strong{display:none}#speedMenu button{height:34px}}
