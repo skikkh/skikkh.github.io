@@ -63,7 +63,7 @@ export function performances(scene,light,jets,mobile,film){
       })
     }
     if(id==='day')return Promise.all([dayScore(),flight(true)]).then(([score,impulse])=>({...score,impulse}))
-    if(id==='fire')return fireworks(light,u.pixelHeight,mobile,film)
+    if(id==='fire')return fireworks(light,u.pixelHeight)
     if(id==='drone')return droneSwarm(light,mobile)
     return null
   }

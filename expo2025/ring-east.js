@@ -12,11 +12,13 @@ export const eastSites=[
    rails:[[[.777,.81],[3.84,.81],[3.96,-2.97],[7.34,-2.86],[7.25,.11],[6.62,.09],[6.49,4.21],[6.01,19.08]],[[-1.223,.81],[-3.12,.81],[-3.03,3.54],[3.86,3.54],[3.36,19]]]}
 ]
 const clamp=x=>Math.min(1,Math.max(0,x))
+// r5020 の上面。3号機の370、371面は戸口から床まで一続きの勾配。
+export const sillHeight=(b,d)=>b.sill*clamp(b.id===3?1-d/.703:(.567-d)/.2)
 const deckY=(b,d)=>b.h-b.drop*clamp((d-b.join)/14.66)
 const path=(b,d)=>b.side*(b.axis-.032*(d-b.join))
 export function eastHall(b,u,d,level){
   const x=u*b.side
-  if(d>=.24&&d<1.28&&(Math.abs(x)<.46||(d>(b.id===3?.703:.57)&&u>0&&u<(b.id===3?.56:.88))))return level(b,b.h,d)
+  if(d>=.24&&d<1.28&&u>-.46&&u<(b.id===3?.56:.88))return level(b,b.h,d)
   if(d>=1.28&&d<3.19&&x>(b.id===3?-2.61:-1.05)&&x<b.axis+.83)return b.h
   const gap=Math.abs(u-path(b,d))
   if(d>=3.19&&d<19.32&&gap<1.02)return deckY(b,d)
@@ -38,7 +40,9 @@ function landingDeck(b,steps,s,V){
   const p=steps.attributes.position,idx=steps.index
   const read=k=>{
     const i=idx.getX(k),x=p.getX(i)-b.x,z=p.getZ(i)-b.z
-    return V(z*b.c-x*b.s,p.getY(i)+.006,-x*b.c-z*b.s)
+    // timber.dat で量子化された乗場の平坦部を設計高に戻す（各基0.16 mm以内）。
+    const d=-x*b.c-z*b.s,y=p.getY(i)+.006
+    return V(z*b.c-x*b.s,d<b.join+.2&&Math.abs(y-b.h)<.0002?b.h:y,d)
   }
   let area=0
   for(let j=3*b.start;j<3*(b.start+b.faces);j+=3){
@@ -68,52 +72,71 @@ function landingDeck(b,steps,s,V){
       last=[x,z]
     }
   }
-  // 既録の屋上実景 738〜739、745〜746、756〜757。地上の tactile.js は独立。
+  // 屋上の端部。柱間の長い列は既存のまま。
   const turn=b.id===3?1.60:2.12,start=path(b,turn)-b.side*.37
   function tiles(x,z,u,d,skew=false){
     const len=Math.hypot(u-x,d-z),n=Math.round(len/.3)
     const spot=(j,k,h)=>{
       // 3号機の斜めの短片は敷居と角の両端で水平に切り揃える。
       const v=z+(d-z)*j/n+(skew?0:(u-x)*k/len)
-      return at(x+(u-x)*j/n-(skew?1:(d-z)/len)*k,v,h+(b.id===3?b.sill*clamp((.703-v)/.2):0))
+      return at(x+(u-x)*j/n-(skew?1:(d-z)/len)*k,v,h+sillHeight(b,v))
     }
     for(let j=0;j<n;j++){
       const stripe=(r,k,h,t)=>{
         const a=j+.006,c=j+.994
-        s.top([spot(a,k-r,h),spot(c,k-r,h),spot(c,k+r,h),spot(a,k+r,h)],t,0)
+        const cap=y=>[spot(a,k-r,y),spot(c,k-r,y),spot(c,k+r,y),spot(a,k+r,y)]
+        const top=cap(h)
+        s.top(top,t,0)
+        if(d<=turn){
+          const base=cap(k?.006:0)
+          for(let m=0;m<4;m++){
+            const n=(m+1)%4
+            s.top([base[m],base[n],top[n],top[m]],k?0xd8a957:0xb78444,0)
+          }
+        }
       }
       stripe(.148,0,.006,0xe7bd60)
       for(const k of [-.108,-.036,.036,.108])stripe(.009,k,.011,0xf8d075)
     }
   }
-  tiles(start,turn+.15,path(b,18.78)-b.side*.37,18.78)
-  function dots(x,z,y,rows){
-    s.box(x,y+.003,z,.296,.006,rows*.06-.004,0xe7bd60)
+  // 1号機 NkoOpBy0paI 0:28、0:36。2・3号機 gnSnvSkFMsg 2:39、2:47。
+  // 部材の高さは歩行と同じ断面から取り、傾斜が変わる位置で板を分ける。
+  const north=b.id===3,center=north?.44:.56,bend=north?.525:center
+  const surface=(x,z,h)=>at(x,z,h+sillHeight(b,z))
+  function dots(x,z,rows=5){
+    const a=z-rows*.03+.002,c=z+rows*.03-.002
+    const plate=(lo,hi)=>{
+      const p=(side,d,h)=>surface(x+side*.148,d,h)
+      const top=[p(-1,lo,.006),p(-1,hi,.006),p(1,hi,.006),p(1,lo,.006)]
+      s.top(top,0xe7bd60,0)
+      for(let j=0;j<4;j++){
+        const v=top[j],w=top[(j+1)%4]
+        s.top([v,w,surface(w.x,w.z,0),surface(v.x,v.z,0)],0xb78444,0)
+      }
+    }
+    if(!north&&a<.367&&c>.367){plate(a,.367);plate(.367,c)}
+    else plate(a,c)
     for(let i=-2;i<=2;i++)for(let j=0;j<rows;j++){
-      const a=x+i*.06,d=z+(j-(rows-1)/2)*.06
-      const pt=k=>V(a+.012*Math.cos(k*Math.PI/4),y+.011,d+.012*Math.sin(k*Math.PI/4))
-      for(let k=1;k<=5;k+=2)s.top([pt(0),pt(k),pt(k+1),pt(k+2)],0xf8d075,0)
+      const u=x+i*.06,d=z+(j-(rows-1)/2)*.06
+      const ring=(r,h)=>Array.from({length:6},(_,k)=>surface(u+r*Math.cos(k*Math.PI/3),d+r*Math.sin(k*Math.PI/3),h))
+      const lo=ring(.012,.006),hi=ring(.007,.011)
+      for(let k=0;k<6;k++){
+        const n=(k+1)%6
+        s.top([lo[k],lo[n],hi[n],hi[k]],0xd8a957,0)
+      }
+      s.top(hi.slice(0,4),0xf8d075,0)
+      s.top([hi[0],...hi.slice(3)],0xf8d075,0)
     }
   }
-  if(b.id===3){
-    // 06OC95784D の屋上。黄色の帯は奥行0.3〜0.5で広く、1.6で折れる。
-    // 敷居上は r5020 の右縁までに収め、斜面を経て点群の中心へ戻す。
-    s.box(.376,b.h+b.sill+.003,.355,.398,.006,.294,0xe7bd60)
-    tiles(.425,.503,.425,.703)
-    tiles(.425,.703,.525,turn-.45,true)
-    s.box(.675,b.h+.003,turn-.15,.596,.006,.596,0xe7bd60)
-    tiles(start+.15,turn,.975,turn)
-  }else{
-    // 1号機の上階 NkoOpBy0paI 0:28〜0:36 と2号機 gnSnvSkFMsg 2:39 付近。
-    for(const x of [.41,.71])dots(x,.156,b.h+b.sill,5)
-    if(b.id===1){
-      dots(.56,.336,b.h+b.sill,1)
-      dots(.56,.664,b.h,3)
-    }
-    dots(.56,turn,b.h,5)
-    tiles(.56,b.id===1?.754:.567,.56,turn-.15)
-    tiles(start+b.side*.15,turn,.56+b.side*.15,turn)
-  }
+  for(const side of [-1,1])dots(center+.15*side,north?.413:.337)
+  dots(center,north?.623:.517,north?2:1)
+  if(b.id===1)dots(center,.664,3)
+  tiles(center,b.id===1?.754:north?.71:.574,bend,turn-.45,north)
+  for(const z of [turn-.30,turn])for(const x of [bend,bend+b.side*.30])dots(x,z)
+  // RU-in33 で確認した3号機の横断路側の曲がり角。
+  if(north)for(const z of [turn,turn+.30])for(const x of [start,start-.30])dots(x,z)
+  tiles(start,turn+(north?.45:.15),path(b,18.78)-b.side*.37,18.78,north)
+  tiles(north?start-.45:start+b.side*.15,turn,bend+b.side*.45,turn)
 }
 
 export function eastBank(root,b,mat,glass,steps,{batch,group,label,leaf,V}){
@@ -155,12 +178,12 @@ export function eastBank(root,b,mat,glass,steps,{batch,group,label,leaf,V}){
         fixed.bar(V(.63,y+height+.011*a,.02),V(.63+side*.013,y+height-.009*a,.02),.0028,0xffb378,5)
       }
     }
-    const lip=upper?(b.id===3?.503:.367):.05
-    // r5020 の敷居上面と幅 200 mm の取り合い。視線の補間も同じ基点で行う。
-    const left=upper?(b.id===3?-1.023:-1.307):-.77,right=upper?(b.id===3?.577:1.33):.77
+    const lip=upper?(b.id===3?0:.367):.05,end=upper?(b.id===3?.703:.567):.25
+    // 3号機の幅200 mmの柵の簡略形状内は、実写の黄帯を支える鋼板を縦材の内側まで。
+    const left=upper?(b.id===3?-1.023:-1.307):-.77,right=upper?(b.id===3?.753:1.33):.77
     fixed.box((left+right)/2,y-.032,(lip+F)/2,right-left,.064,lip-F,steel,1)
-    const base=upper?b.h:.0005
-    fixed.top([V(left,y,lip),V(right,y,lip),V(right,base,lip+.20),V(left,base,lip+.20)],steel,1)
+    const base=upper?b.h:0
+    fixed.top([V(left,y,lip),V(right,y,lip),V(right,base,end),V(left,base,end)],steel,1)
     for(const d of [face-.045,face+.03,F+.065])fixed.box(0,y+.0008,d,2*w,.0016,.009,black)
     if(upper){
       for(const [[a,d]] of b.rails){

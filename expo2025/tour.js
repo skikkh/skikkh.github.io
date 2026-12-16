@@ -86,9 +86,9 @@ function gateView(distance,height,rise,fov){
 }
 export const watch={
   fire:[
-    [[-58,9.5,159],[-166,119,594],47],
-    [[36,18,186],[-166,114,594],51],
-    [[-261,137,164],[-153,92,586],51]
+    [[-60.8417,9.5,159],[-166,269,594],66],
+    [[36,18,186],[-138,270,594],66],
+    [[-76,141,18],[-166,294,584],68]
   ],
   drone:[
     [[-44,7.4,104],[-168.42936,159.42186,528],39.542601],
@@ -702,6 +702,11 @@ export function controls(world,canvas,ui){
     if(id==='night'&&Math.abs(p.x-watch.night[0][0][0])<.01&&Math.abs(p.z-watch.night[0][0][2])<.01){
       // 正面は記録の16:9の投影幅を基準にする。縦画面ではレンズの上限内で左右の扇を残す。
       return {side:Math.tan(rad(base*.5))*16/9,base,maxFov:134}
+    }
+    if(id==='fire'){
+      // 閉幕日の全時刻を各定点に投影したときの最大水平比。現在地は利用者の視野を保つ。
+      const i=watch.fire.findIndex(([eye])=>p.distanceToSquared(V(...eye))<1e-6)
+      return i<0?undefined:{side:[.81,.73,.81][i],base,maxFov:137}
     }
     if(id!=='drone')return
     const dir=t.clone().sub(p).normalize()
