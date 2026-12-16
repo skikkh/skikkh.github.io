@@ -18,7 +18,7 @@ const $=q=>document.querySelector(q)
 const body=document.body,canvas=$('#scene'),music=player()
 const resume=returnView()
 const params=new URLSearchParams(location.search)
-const lightweight=params.get('lite')==='1'
+const lightweight=params.get('lite')==='1'||body.dataset.recovery==='lite'
 const touched=matchMedia('(pointer:coarse)').matches
 icons()
 handset()
@@ -206,8 +206,13 @@ function events(){
 }
 let pending=params.has('show')&&Object.hasOwn(acts,params.get('show'))?params.get('show'):null
 const small=innerWidth<800||navigator.maxTouchPoints>1
-function resize(){
-  if(!world||stop||!innerWidth||!innerHeight)return
+// canvas.width/height を変更すると直前のフレームは消える。イベントや描画後は
+// 予約だけを行い、次に実際に描画するフレーム内で寸法を反映する。
+let needsResize=true,fastWindows=0
+function resize(){needsResize=true}
+function fitScene(){
+  if(!needsResize||!world||stop||!innerWidth||!innerHeight)return
+  needsResize=false
   const cap=lightweight?520000:small?1160000:2640000
   const fixed=body.dataset.mode==='camera'
   const width=fixed?Math.min(innerWidth,innerHeight*16/9):innerWidth
@@ -231,6 +236,7 @@ function drawFrame(t){
   if(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open){field.update(mainClock);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
   last=t;mainClock+=seconds
+  fitScene()
   const elapsed=show.active?show.step(seconds):mainClock
   if(!gallery.active)nav.tick(Math.min(.095,Math.max(.001,seconds)),show.active?elapsed:0,mainClock)
   else gallery.frame(seconds,mainClock)
@@ -238,15 +244,18 @@ function drawFrame(t){
   if(!show.active&&!gallery.active)cams.update(seconds)
   field.update(mainClock)
   resume.save(nav,clock,show.active||gallery.active)
+  fitScene()
   world.render(elapsed,mainClock)
   chart.update(mainClock)
   room.update()
   if(!frameStart)frameStart=t
   if(++frameCounter>4&&t-frameStart>2400){
     const fps=frameCounter*1000/(t-frameStart)
-    const change=fps<21&&scale>.64?-.12:fps>45&&scale<1?.08:0
+    // 上げ下げが短い周期で交互に起きないよう、上昇は2区間続いたときだけ。
+    fastWindows=fps>45&&scale<1?fastWindows+1:0
+    const change=fps<21&&scale>.64?-.12:fastWindows>=2?.08:0
     frameCounter=0;frameStart=t
-    if(change){scale=Math.min(1,Math.max(.63,scale+change));resize()}
+    if(change){fastWindows=0;scale=Math.min(1,Math.max(.63,scale+change));resize()}
   }
   requestAnimationFrame(frame)
 }

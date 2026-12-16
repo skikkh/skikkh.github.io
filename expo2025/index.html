@@ -12,7 +12,7 @@
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=599bf971f3">
-  <link rel="modulepreload" href="./visit.min.js?v=66213ac657">
+  <link rel="modulepreload" href="./visit.min.js?v=05596028da">
   <link rel="preload" as="image" href="./cover.jpg">
 </head>
 <body data-mode="air" class="loading">
@@ -337,19 +337,95 @@
   <noscript>3Dの表示には JavaScript が必要です。<a href="./film.mp4">60秒の映像を見る</a></noscript>
   <script type="module" data-display-mode>
     const next=new URL(location.href)
-    const lite=next.searchParams.get('lite')==='1'
-    if(lite)next.searchParams.delete('lite')
-    else next.searchParams.set('lite','1')
+    const requested=next.searchParams.get('lite')==='1'
+    // 正常な再読み込み・離脱では pagehide で消える。同一タブで通知なしに
+    // 中断された直後だけ、通常 → 軽量 → 自動起動を停止 の順で試す。
+    const key='expo2025.render.v1'
+    let previous
+    try{
+      const last=JSON.parse(sessionStorage.getItem(key))
+      const age=Date.now()-last?.time
+      const type=performance.getEntriesByType('navigation')[0]?.type
+      if(last?.href===location.href&&Number.isFinite(last.time)&&age>=0&&age<300000&&typeof last.lite==='boolean'&&
+         type!=='back_forward'&&(document.wasDiscarded||type==='reload'||(!type&&performance.navigation?.type===1)))previous=last
+    }catch{}
+    const paused=previous?.lite===true
+    const lite=requested||!!previous
+    if(previous)document.body.dataset.recovery=paused?'paused':'lite'
+    if(requested)next.searchParams.delete('lite')
+    else if(!lite)next.searchParams.set('lite','1')
     for(const a of document.querySelectorAll('[data-light]')){
       a.href=next.href
       if(lite)a.textContent='通常の3Dで開く'
+      // 自動軽量化では URL を動かさない。同じフラグメントへの移動でも再起動する。
+      if(a.href===location.href)a.addEventListener('click',e=>{
+        if(e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||e.button)return
+        e.preventDefault()
+        location.reload()
+      })
     }
-    if(lite)document.querySelector('#loadText').textContent='軽量3Dを読み込んでいます'
+    if(lite)document.querySelector('#loadText').textContent=previous?'前の表示が中断されたため、軽量3Dで再開します':'軽量3Dを読み込んでいます'
+    let timer
+    function mark(){
+      try{
+        sessionStorage.setItem(key,JSON.stringify({href:location.href,time:Date.now(),lite}))
+        return true
+      }catch{return false}
+    }
+    function clear(){
+      clearInterval(timer)
+      try{sessionStorage.removeItem(key)}catch{}
+    }
+    function arm(){
+      if(!paused&&document.body.classList.contains('failed'))return
+      clearInterval(timer)
+      if(mark())timer=setInterval(()=>{if(!document.hidden&&!mark())clearInterval(timer)},30000)
+    }
+    addEventListener('pagehide',clear)
+    addEventListener('pageshow',e=>{if(e.persisted)arm()})
+    arm()
+    if(paused){
+      const panel=document.querySelector('#fallback')
+      const movie=panel.querySelector('#flatFilm')
+      const film=movie?.href||document.querySelector('#welcome a[href]:not([data-light])')?.href||document.querySelector('#reel')?.src
+      document.querySelector('#viewer').replaceChildren(document.querySelector('#cover'),panel)
+      document.body.classList.replace('loading','failed')
+      panel.hidden=false
+      panel.querySelector('h2').textContent='3Dの自動起動を止めました'
+      panel.querySelector('#reason').textContent='前の3D表示が中断されました。映像で会場を巡るか、他のタブを閉じてからお試しください。'
+      for(const p of panel.querySelectorAll('p:not(#reason)'))p.hidden=true
+      const retry=panel.querySelector('#retry')
+      retry.textContent='軽量3Dを再試行'
+      // この画面では returnView が起動しない。明示的な再試行だけに視点を渡す。
+      let retrying=false
+      addEventListener('pagehide',()=>{
+        try{
+          const walk='expo2025.walk.v1'
+          const item=JSON.parse(sessionStorage.getItem(walk))
+          if(retrying&&item)sessionStorage.setItem(walk,JSON.stringify({...item,retry:true}))
+          else sessionStorage.removeItem(walk)
+        }catch{}
+        retrying=false
+      })
+      retry.onclick=()=>{
+        retrying=true
+        if(requested)location.reload()
+        else{const url=new URL(location.href);url.searchParams.set('lite','1');location.assign(url.href)}
+      }
+      if(movie&&!movie.href&&film)movie.onclick=()=>location.assign(film)
+      if(movie&&!film)movie.hidden=true
+      panel.prepend(panel.querySelector('h2'),panel.querySelector('#reason'),movie||'',retry)
+    }else{
+      // 処理できたエラーの場合は既存の復帰操作に任せる。
+      new MutationObserver(()=>{if(document.body.classList.contains('failed'))clear()})
+        .observe(document.body,{attributes:true,attributeFilter:['class']})
+    }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=66213ac657"
+    const entry="./visit.min.js?v=05596028da"
     for(let attempt=0;attempt<3;attempt++){
       try{
+        if(document.body.dataset.recovery==='paused')break
         await import(attempt?entry+'&retry='+attempt:entry)
         break
       }catch(error){

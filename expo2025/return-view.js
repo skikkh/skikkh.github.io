@@ -10,9 +10,11 @@ export function returnView(){
     const item=JSON.parse(sessionStorage.getItem(key))
     const age=Date.now()-item?.time
     if(item?.url===u.href&&age>=0&&age<300000&&
-       (item.retry||document.wasDiscarded||performance.getEntriesByType('navigation')[0]?.type==='reload'))prior=item
+       (item.retry||document.body.dataset.recovery==='lite'||document.wasDiscarded||performance.getEntriesByType('navigation')[0]?.type==='reload'))prior=item
   }catch{}
-  forget()
+  // 軽量再開の準備中に再び中断された場合、元の有効期限のまま視点を残す。
+  if(prior&&document.body.dataset.recovery==='lite')last='pending'
+  else forget()
   addEventListener('pagehide',()=>{leaving=true;if(!retry)forget()})
   addEventListener('pageshow',()=>{leaving=false;last=''})
   function save(nav,clock,skip,force=false){
