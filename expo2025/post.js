@@ -40,7 +40,8 @@ export function finish(renderer,camera,light,mobile,film){
   const offsets=[-1,-3,1,3,5,-7,-5,7,-7,-1,7,1,-3,5,3,-5]
   let phase=0,weight=0,temporal=false,centerX=0,centerY=0,previousSun=-9,lastFocal=0,lastOffsetX=0,lastOffsetY=0,rest=0
   function begin(action,low){
-    temporal=!film&&!action&&!low&&uniforms.lens.value<.001
+    const lines=!film&&!action&&uniforms.lens.value<.001
+    temporal=lines&&!low
     const mat=camera.projectionMatrix.elements
     centerX=mat[8];centerY=mat[9]
     const power=light.uniforms.sun.value.y
@@ -53,7 +54,8 @@ export function finish(renderer,camera,light,mobile,film){
     lastFocal=mat[5];lastOffsetX=centerX;lastOffsetY=centerY
     previousSun=power
     prior.value=weight?history[index].texture:rt.texture
-    cycle.value=temporal?Math.min(.985,(weight+Math.max(0,rest-7)*4)/(weight+1+Math.max(0,rest-7)*4)):-1
+    // 軽量散策では隣接画素だけを参照し、前の画面を保持しない。
+    cycle.value=temporal?Math.min(.985,(weight+Math.max(0,rest-7)*4)/(weight+1+Math.max(0,rest-7)*4)):lines?-2:-1
     if(!temporal)return
     camera.updateMatrixWorld()
     viewChange.multiplyMatrices(former,camera.matrixWorld)
@@ -248,7 +250,7 @@ export function finish(renderer,camera,light,mobile,film){
       vec2 uv=.5+screen*(1.-lens*.067*(.51-r2));
       vec3 c=texture2D(image,uv).rgb;
       ripple=0.;
-      if(cycle>=0.)c=screenLines(uv,c);
+      if(cycle!=-1.)c=screenLines(uv,c);
       if(lens>.01){
         vec2 shift=(uv-.5)*lens*.00156*r2;
         c.r=texture2D(image,uv+shift).r;
