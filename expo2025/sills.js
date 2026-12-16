@@ -4,6 +4,7 @@ import {serviceFronts} from './gate-rear.js'
 import {eastShelterBlocked} from './east-shelter.js'
 import {earthBlocked} from './earth-service.js'
 import {cabinetBackBlocked} from './cabinet-back.js'
+import {kansaiSidesBlocked} from './kansai-sides.js'
 import {kansaiAnnexBlocked} from './kansai-annex.js'
 import {serviceBayBlocked} from './service-bay.js'
 import {curveUnitBlocked} from './curve-unit.js'
@@ -413,6 +414,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(eastShelterBlocked(x,z))return true
     if(earthBlocked(x,z))return true
     if(cabinetBackBlocked(x,z))return true
+    if(kansaiSidesBlocked(x,z))return true
     if(kansaiAnnexBlocked(x,z))return true
     if(serviceBayBlocked(x,z))return true
     if(curveUnitBlocked(x,z))return true

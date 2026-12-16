@@ -17,6 +17,8 @@ import {koreaRail} from './korea-rail.js'
 import {luxRail} from './lux-rail.js'
 import {azFacade} from './az-facade.js'
 import {futureFeet} from './future-feet.js'
+import {kansaiSides} from './kansai-sides.js'
+import {nordicExit} from './nordic-exit.js'
 import {powerSkin} from './power-skin.js'
 import {womenTrellis} from './women-trellis.js'
 import {nomoShell} from './nomo-shell.js'
@@ -269,6 +271,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='11')luxRail(meshes,light)
     if(g.key==='4')azFacade(meshes,light)
     if(g.key==='25')futureFeet(meshes,light)
+    if(g.key==='1')kansaiSides(meshes,light)
+    if(g.key==='59')nordicExit(meshes,light)
     if(g.key==='46')powerSkin(meshes,light)
     if(g.key==='46')womenTrellis(meshes,light)
     if(g.key==='46')nomoShell(meshes,light)
