@@ -154,10 +154,10 @@ function build(b,mat){
     if(points.length===4)ids.push(base,base+2,base+3)
   }
   const Y=V(0,1,0)
-  function bar(a,b,w,h,col=steel,type=2,round=0){
+  function bar(a,b,w,h,col=steel,type=2,round=0,across){
     const axis=b.clone().sub(a).normalize()
     if(!axis.lengthSq())return
-    const side=axis.clone().cross(Math.abs(axis.y)>.999?V(1,0,0):Y).normalize()
+    const side=across??axis.clone().cross(Math.abs(axis.y)>.999?V(1,0,0):Y).normalize()
     const up=side.clone().cross(axis).normalize()
     const ring=[]
     for(let i=0;i<(round||4);i++){
@@ -257,12 +257,12 @@ function build(b,mat){
       for(let v=s+.013;v<t;v+=.029)line(38.33,v,38.54,v,.007,.008,.006)
     }
   }
-  function tiles(u,v,s,t,steps){
+  function tiles(u,v,s,t,steps,across){
     const du=(s-u)/steps,dv=(t-v)/steps,w=Math.hypot(du,dv)
     for(let j=0;j<steps;j++){
-      const at=(f,d,y)=>deck(u+du*(j+f)-dv*d/w,v+dv*(j+f)+du*d/w,y)
-      bar(at(.005,0,.003),at(.995,0,.003),.297,.006,guide,1)
-      for(const d of [-.109,-.036,.036,.109])bar(at(.035,d,.008),at(.965,d,.008),.019,.005,ridge,1)
+      const at=(f,d,y)=>deck(u+du*(j+f)+(across?across.x*d:-dv*d/w),v+dv*(j+f)+(across?across.z*d:du*d/w),y)
+      bar(at(.005,0,.003),at(.995,0,.003),.297,.006,guide,1,0,across)
+      for(const d of [-.109,-.036,.036,.109])bar(at(.035,d,.008),at(.965,d,.008),.019,.005,ridge,1,0,across)
     }
   }
   function dots(u,v){
@@ -276,7 +276,11 @@ function build(b,mat){
     tiles(34.91,-.1,38.589,-.1,12)
     tiles(38.589,-.1,54.93,-.1,54)
     for(const u of [55.08,55.38])for(const v of [-.4,-.1])dots(u,v)
-    tiles(55.23,-.55,55.04,-6.25,19)
+    // 6号機。正面の右側で曲がる。端の切り口は点状部に合わせる。
+    tiles(55.23,-.55,55.09,-4.38,13,V(1,0,0))
+    for(const u of [55.09,55.39])for(const v of [-4.83,-4.53])dots(u,v)
+    tiles(55.54,-4.83,56.76,-4.97,4,V(0,0,1))
+    for(const v of [-5.12,-4.82])dots(56.91,v)
   }
   if([0,1,3,4].includes(b.i)){
     const u=[34.61,34.18,0,34.7,34.18][b.i]

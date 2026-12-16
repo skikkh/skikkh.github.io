@@ -41,10 +41,10 @@ function batch(){
     parent.add(m)
     return m
   }
-  function top(points,color,k){
+  function top(points,color,k,n=axis){
     const start=pos.length/3,t=new T.Color(color)
     for(const p of points){
-      pos.push(p.x,p.y,p.z);norm.push(0,1,0);uv.push(k,0)
+      pos.push(p.x,p.y,p.z);norm.push(n.x,n.y,n.z);uv.push(k,0)
       colors.push(t.r,t.g,t.b)
     }
     index.push(start,start+1,start+2)
@@ -168,7 +168,7 @@ function landing(root,b,y,mat,glass,s){
       s.bar(V(.703,y+h+.006*t,.021),V(.703+side*.013,y+h-.006*t,.021),.0025,black,0)
     }
   }
-  const lip=y>1?(b.id===6?.418:.65):.05
+  const lip=y>1?0:.05
   if(y>1&&b.id!==6){
     // 4・5号機のデッキ側の短い返し。既存の長い柵は残す。
     for(const x of [-.78,1.22]){
@@ -176,7 +176,19 @@ function landing(root,b,y,mat,glass,s){
       for(const j of [.68,.84,1.15])s.bar(V(x,b.h+j,0),V(x,b.h+j,b.id===4?.765:.735),.019,silver)
     }
   }
-  s.box(0,y-.027,(lip-.58)/2,1.58,.056,lip+.58,silver,1)
+  // かごの床端まで敷居を延ばす。4・5号機は r5020 の467〜468、83〜85面に沿う。
+  const inner=front+.068
+  s.box(0,y-.028,(lip+inner)/2,1.58,.056,lip-inner,silver,1)
+  if(y>1&&b.id===6){
+    // roof-links の木床端は扉に対して僅かに傾く。
+    s.top([V(-.79,y,0),V(-.79,y,.41371),V(.79,y,.41694),V(.79,y,0)],silver,1)
+  }else{
+    const left=y>1?-.58:-.79,right=y>1?1.02:.79
+    const d=y>1?.65:.25,h=y>1?b.h:0
+    const normal=V(0,d-lip,y-h).normalize()
+    s.top([V(left,y,lip),V(left,h,d),V(right,h,d),V(right,y,lip)],silver,1,normal)
+    for(const x of [left,right])s.top([V(x,y,lip),V(x,h,d),V(x,h,lip)],metal,1,V(Math.sign(x),0,0))
+  }
   for(const z of [-.425,-.36,-.3])s.box(0,y+.0015,z,1.11,.001,.01,iron)
   return doors
 }
@@ -186,7 +198,8 @@ function deck(s,b,steps){
   const local=i=>{
     const p=V().fromBufferAttribute(pos,steps.index.getX(i))
     const x=p.x-b.x,z=p.z-b.z
-    return V(z*b.c-x*b.s,p.y+.006,-x*b.c-z*b.s)
+    const d=-x*b.c-z*b.s,y=p.y+.006
+    return V(z*b.c-x*b.s,d<4.2&&Math.abs(y-b.h)<.00025?b.h:y,d)
   }
   let area=0
   for(let j=3*first;j<3*(first+530);j+=3){
@@ -242,7 +255,43 @@ function deck(s,b,steps){
   }
   const v=b.id===4?1.98:2.05,x=b.id===4?-4.85:-4.95
   tile([x,v+.15],[x+.54,18.73],55)
-  tile([x-.14,v],[.64,v],19)
+  // 4・5号機。操作盤寄りの横2枚と手前の曲がり角。敷居から木床へ下がる面に沿わせる。
+  const center=.56
+  const from=x-.14,length=(center-.45-from)/17
+  for(let j=0;j<17;j++){
+    const a=from+length*(j+.5)
+    s.box(a,b.h+.003,v,length-.004,.006,.296,0xe7bd60)
+    for(const k of [-.108,-.036,.036,.108])s.box(a,b.h+.0085,v+k,length-.02,.005,.018,0xf8d075)
+  }
+  function dots(u,d){
+    const normal=d<.65?V(0,.65,b.sill).normalize():axis
+    const point=(a,l,h)=>V(a,level(b,b.h,l)+h,l)
+    const ring=(a,l,r,h)=>Array.from({length:6},(_,i)=>point(a+r*Math.cos(i*Math.PI/3),l+r*Math.sin(i*Math.PI/3),h))
+    const sides=(low,high,color)=>{
+      for(let i=0;i<low.length;i++){
+        const k=(i+1)%low.length
+        s.top([low[i],low[k],high[k],high[i]],color,0,T.Triangle.getNormal(low[i],low[k],high[k],V()))
+      }
+    }
+    const plate=h=>[[-1,-1],[-1,1],[1,1],[1,-1]].map(([a,l])=>point(u+a*.148,d+l*.148,h))
+    const top=plate(.006)
+    sides(plate(0),top,0xb78444)
+    s.top(top,0xe7bd60,0,normal)
+    for(let i=-2;i<=2;i++)for(let j=-2;j<=2;j++){
+      const a=u+i*.06,l=d+j*.06,hi=ring(a,l,.007,.011)
+      sides(ring(a,l,.012,.006),hi,0xd8a957)
+      s.top(hi.slice(0,4),0xf8d075,0,normal)
+      s.top([hi[0],...hi.slice(3)],0xf8d075,0,normal)
+    }
+  }
+  for(const u of [center-.15,center+.15])dots(u,.50)
+  for(const u of [center,center-.30])for(const d of [v,v-.30])dots(u,d)
+  const step=(v-.45-.65)/3
+  for(let j=0;j<3;j++){
+    const d=.65+step*(j+.5)
+    s.box(center,b.h+.003,d,.296,.006,step-.004,0xe7bd60)
+    for(const k of [-.108,-.036,.036,.108])s.box(center+k,b.h+.0085,d,.018,.005,step-.02,0xf8d075)
+  }
 }
 function shaft(parent,b,mat,glass,steps){
   const g=group(parent,'昇降路'),s=batch(),p=batch(),W=b.width*.5,D=b.depth,H=b.top-.15

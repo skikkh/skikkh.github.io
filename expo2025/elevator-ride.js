@@ -31,13 +31,13 @@ export const elevatorStops=stops.map(r=>r.stop)
 const sat=x=>Math.min(1,Math.max(0,x))
 export function level(b,y,z){
   const r=y/b.h
-  if(b.id<=3)return y+.008*(1-r)*sat((.25-z)/.2)+r*sillHeight(b,z)
-  return y+.008*(1-r)*sat((.94-z)/.7)+b.sill*r*sat((.76-z)/.2)
+  const rise=b.id<=3?sillHeight(b,z):b.sill*sat(1-z/.65)
+  return y+.008*(1-r)*sat((.25-z)/.2)+r*rise
 }
 // 西・北西は steps 3528 / 41549 から各530面。正面を左へ折れ、横断路を内周へ。
 // 柵内の中心寄りだけを通す。屋上の別段からは乗り移らない。
 function west(b,u,d){
-  if(d>=.24&&d<1.28&&abs(u)<.52)return level(b,b.h,d)
+  if(d>=.24&&d<1.28&&u>-.52&&u<.85)return level(b,b.h,d)
   if(d>=1.28&&d<3.18&&u> -5.96&&u<2.61)return b.h
   const path=-5.19+.0315*(d-4.06)
   if(d>=3.18&&d<19.32&&abs(u-path)<.97)return b.h-.0805*sat((d-4.06)/14.58)
@@ -66,7 +66,8 @@ export function atElevator(p){
     if(r.mode!==p.mode||abs(p.base.x-b.x)>6||abs(p.base.z-b.z)>6)continue
     if(abs(p.base.y-H-(dir>0?0:b.h))>.18)continue
     const [x,z]=local(b,p.base.x,p.base.z)
-    const onGuide=b.id<=3&&x>0&&x<=.58
+    // 6号機の地上は斜めに近づく。点状列の中央とその手前で表示を保つ。
+    const onGuide=x>0&&x<=(b.id<=3?.58:.72)
     if(z<.235||z>(dir>0?3.38:2.94)||(!onGuide&&abs(x)>Math.min(.98,(b.id<=3?.34:.22)+.34*z)))continue
     if(dir<0&&access(p.base.x,p.base.z,true,p.base.y)===false)continue
     if(cos(p.yaw-b.a-PI/2)>.27)return r
@@ -100,7 +101,7 @@ export function elevatorTrip(choice,eye,time,initial){
   const closing=ready+hold,begin=closing+closingTime+delay,finish=begin+travel
   const arrival=finish+levelTime,exit=arrival+openingTime,leaving=up?2.05:2.45
   const done=exit+(leaving+1.89)/1.27
-  const origin={...stop,p:worldPoint(b,u,(b.id<=3?level(b,from,d):from)+H,d),t:worldPoint(b,0,from+H,-2)}
+  const origin={...stop,p:worldPoint(b,u,level(b,from,d)+H,d),t:worldPoint(b,0,from+H,-2)}
   const landing={mode:up?'roof':'walk',zone:stop.zone,index:-1,fov:63,
     name:up?'スカイウォーク':'リンググラウンドウォーク',
     p:worldPoint(b,0,to+H,leaving),t:worldPoint(b,0,to+H,leaving+5),mark:worldPoint(b,0,to,leaving)}
@@ -112,8 +113,8 @@ export function elevatorTrip(choice,eye,time,initial){
     return {y,gap}
   }
   // 戸がすでに開いた状態で操作盤側の端に立つ場合も、枠の前で横移動を済ませる。
-  const alignTime=b.id<=3?Math.min(1.45,Math.max(.3,d*.68,abs(u)*1.1)):1.45
-  const enter=b.id<=3?Math.max(ready,time+alignTime-d*.68):ready
+  const alignTime=Math.min(1.45,Math.max(.3,d*.68,abs(u)*1.1))
+  const enter=Math.max(ready,time+alignTime-d*.68)
   function point(t){
     const y=t<opening?from:sample(t).y
     // 乗り口に来る前に中心線へ。乗り終えた後でドアの方へ振り向く。
