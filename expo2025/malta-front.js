@@ -1,9 +1,10 @@
 // 078 / P37。凹面の上端、足元と開口の接触位置を保ちながら弧上で光を連続させる。
 import * as T from './lib/three.module.min.js'
+import {maltaBasin,basinFinish,replaceMalta} from './malta-basin.js'
 import {relief} from './mdina-light.js'
 import {maltaLetters} from './malta-type.js'
 const front=[12781,12782,12847,12848,12849,12850,12878,12879,12880,12881,12892,12893,12913,12914,12983,12984,12987,12988,13001,13002]
-const jamb=[12776,12777,12785,12786,12787,12788,12799,12800,12851,12852,12856,12857,12868,12869,12870,12871,12872,12873,12885,12886,12887,12917,12918,12919,12920,12921,12922,12923,12924,12925,12926,12927,12928]
+const jamb=[12785,12786,12787,12788,12799,12800,12851,12852,12856,12857,12868,12869,12870,12871,12872,12873,12885,12886,12887,12917,12918,12919,12920,12921,12922,12923,12924,12925,12926,12927,12928]
 const c=.958/(.958**2+.2867**2),s=-.2867/(.958**2+.2867**2)
 const fit=[[-9.432,2.698],[-7.655,1.628],[-5.731,.844],[-3.708,.366],[-2.887,.303],[-1.638,.206],[-.389,.304],[.434,.367],[2.454,.846],[4.378,1.630],[6.16,2.704]]
 const distant=[[-9.588,2.333],[-7.924,1.392],[-5.773,.507],[-3.45,-.017],[-3.069,-.05],[-1.894,-.151],[-.757,-.057],[0,.005],[2.169,.149],[3.801,1.117],[6.122,2.507]]
@@ -31,7 +32,7 @@ function create(light,m,near){
   return vertex(x-Math.sin(d/R)*r,y,z+Math.cos(d/R)*r,off?d+50:d,y)
  }
  for(let i=0;i<pairs.length-1;i++){
-  const bottom=i===4||i===5?L:near?-.026:-.09
+  const bottom=i===4||i===5?L:near?.953:-.09
   let prior
   const n=near?12:1
   for(let j=0;j<=n;j++){
@@ -83,6 +84,7 @@ function create(light,m,near){
    uv.push(100,j<12778?2:1)
   }
  }
+ maltaBasin(m,near,vertex,idx)
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
@@ -93,7 +95,7 @@ function create(light,m,near){
   'gl_Position=projectionMatrix*viewMatrix*world; if(uv.x>30.&&uv.x<90.) gl_Position.z-=4.768372e-7*gl_Position.w;')
  const start=mat.fragmentShader.lastIndexOf('void main(){')
  if(start<0)throw Error('マルタ館の発光材を初期化できません')
- mat.fragmentShader=mat.fragmentShader.slice(0,start)+relief+`
+ mat.fragmentShader=mat.fragmentShader.slice(0,start)+relief+basinFinish+`
  void main(){
   if(P.y<captureFloor)discard;
   vec2 screen=U;
@@ -103,12 +105,14 @@ function create(light,m,near){
   float evening=max(night,smoothstep(.21,.81,after));
   float shade=clamp(abs(dot(n,view)),.0,1.);
   vec3 outputMd;
-  if(screen.x>90.){
+  if(screen.x>105.){
+    outputMd=maltaSurface(screen.y,n,view,evening);
+  }else if(screen.x>90.){
     float depth=dot(P.xz-vec2(38.89,171.96),vec2(-.2867,.958));
     float opening=smoothstep(-.87,1.233,depth);
     vec3 flashed=vec3(.278,.212,.179)*(.49+.5*evening)*smoothstep(.46,1.12,depth);
     outputMd=vec3(.068,.066,.078)*(.53+.47*opening)+flashed*.36;
-    if(screen.y>1.5)outputMd=vec3(.254,.211,.166)*(.931+.252*evening);
+    if(depth>1.23)outputMd+=vec3(.047,.054,.071)*(1.-evening);
     if(n.y>.7)outputMd+=vec3(.136,.118,.096)*opening;
   }else{
     bool letter=screen.x>30.;
@@ -130,7 +134,7 @@ export function maltaDisplay(meshes,light,near){
  if(!src||src.geometry.index.count!==(near?13315:2057)*3)return
  const mesh=create(light,src,near)
  const a=src.geometry.index.array
- for(const i of (near?[...front,...jamb]:Array.from({length:20},(_,k)=>2006+k)))a[i*3+1]=a[i*3+2]=a[i*3]
+ for(const i of (near?[...front,12776,12777,...jamb,...replaceMalta]:Array.from({length:20},(_,k)=>2006+k)))a[i*3+1]=a[i*3+2]=a[i*3]
  src.geometry.index.needsUpdate=true
  meshes.push(mesh)
 }

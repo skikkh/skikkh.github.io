@@ -1,6 +1,7 @@
 // L06。GLは圧縮後の近景モデルに合わせ、06OC95763D・64D・64Eを舞台断面に照合。
 // 左右の見付け、支持材、掲示は別々の測点。場内の映像・標章を作り足さない。
 import * as T from './lib/three.module.min.js'
+import {arenaBoards} from './arena-boards.js'
 const wings=[
  {left:true,ends:[-44.688,-27.9],lower:2.017,posts:[-44.66,-42.53,-40.54,-38.55,-37.03,-35.52,-33.53,-31.03],rails:[3.97,5.765,6.413,7.564,8.79,9.373],top:11.145,plane:.732,
   screen:[-42.54,-31.02,3.862,10.376,1.183],board:[-38.83,-34.68,2.635,3.74,1.172]},
@@ -53,6 +54,7 @@ function flutes(pieces){
 }
 export function arenaWings(box,metal,pieces){
  flutes(pieces)
+ arenaBoards(wings,pieces)
  const frame=0x292b32,trim=0x35383f,recess=0x191b20
  for(const wing of wings){
   const {left,ends:[a,e],lower,posts,rails,plane,top,screen,board}=wing
@@ -83,7 +85,7 @@ export function arenaFaces(source){
  const {position:p,uv,venue}=source.attributes
  const coords=[],tex=[],ids=[]
  for(const wing of wings){
-  const {left,screen,board}=wing
+  const {left,screen}=wing
   const corner=[]
   // 携帯用では元の見付けが別の画像座標に再配置される。各面の四隅から毎回内挿する。
   for(let i=0;i<12;i++){
@@ -97,12 +99,11 @@ export function arenaFaces(source){
     tex.push((1-t)*((1-s)*value(0)+s*value(1))+t*((1-s)*value(2)+s*value(3)))
    }
   }
-  for(const q of [screen,board]){
+  for(const q of [screen]){
    for(const k of [0,1,2,2,1,3]){
     const right=k%2,up=k>1
     coords.push(q[right],q[up?3:2],q[4])
-    if(q===board)interp(right?.678:.327,up?(left?.192:.208):(left?.089:.105))
-    else interp(right,up?1:(left?.223:.24))
+    interp(right,up?1:(left?.223:.24))
     if(venue)ids.push(venue.getX(corner[k]))
    }
   }
