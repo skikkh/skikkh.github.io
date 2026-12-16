@@ -47,8 +47,8 @@ export async function waterScore(){
   const data=new Uint8Array(buf,16+4*(n+1),n*stride)
   const measuredAt=await applyCrests(data,false,bands)
   const lightAt=lampClock(clockData,n,jets),linked=jetLightLink(raster)
-  const pulse=nozzlePulse(data,nozzles,n)
   const direct=ledCore(ledData,data,n,jets,raster)
+  const pulse=nozzlePulse(data,nozzles,n,direct.trace,direct.beats)
   const foreground=await applyWave(data,bands)
   const refine=surfaceProfile(data)
   await applyLift(data,false)
@@ -129,7 +129,7 @@ export async function waterScore(){
       illuminated.needsUpdate=true
       direct.update(t,i,u,out)
       glints(t,direct.texture.image.data)
-      pulse(t,i,u,direct.texture.image.data)
+      pulse(t,i,u,direct.texture.image.data,active||waveLit?emit.image.data:null)
       ignition.update(t,illuminated)
       stamp=f
     }

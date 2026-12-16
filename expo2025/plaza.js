@@ -1,3 +1,4 @@
+import {partners} from './lamp-pairs.js'
 import {redCore} from './fixed-glints.js'
 import {noonFlow} from './noon.js'
 import {velocity} from './flight.js'
@@ -68,7 +69,7 @@ export function plaza(scene,light,mobile){
   geo.setAttribute('position',new T.Float32BufferAttribute(source,3))
   geo.setAttribute('params',new T.Float32BufferAttribute(params,4))
   geo.setAttribute('field',new T.Float32BufferAttribute(layout,3))
-  const uniforms={...light.uniforms,pixelHeight:wrap(850),mode:wrap(0),sections:wrap(null),emit:wrap(null),ledCore:wrap(null),score:wrap(null),impulse:wrap(null),duration:wrap(1)}
+  const uniforms={...light.uniforms,pixelHeight:wrap(850),allOn:wrap(0),mode:wrap(0),sections:wrap(null),emit:wrap(null),ledCore:wrap(null),score:wrap(null),impulse:wrap(null),duration:wrap(1)}
   // 噴流は放出時刻の水圧から自由落下させ、上昇する芯と風に流れる飛沫に分ける
   const flow=`
     attribute vec3 field;
@@ -172,6 +173,9 @@ export function plaza(scene,light,mobile){
         float power=max(led.r,max(led.g,led.b));
         led=mix(led,vec3(power),leg*(.119+.123*blink));
         width*=1.+.26*leg;
+        float wave=smoothstep(77.667,77.817,time)*(1.-smoothstep(85.718,85.868,time));
+        led*=mix(vec3(1.),vec3(1.04,.52,.58),wave);
+        width*=1.+.42*wave;
       }
       if(mode>1.5)width*=.79;
       p.xz+=vec2(viewMatrix[0][0],viewMatrix[2][0])*width*side;
@@ -287,9 +291,11 @@ export function plaza(scene,light,mobile){
   // 灯具自体が水に隠れる瞬間にも散乱は続く。光の芯、周辺の飛沫、細かな水煙を
   // 光源からの距離で積分。俯瞰時には蒸気の高さを視線側に射影する。
   const corona=new T.InstancedBufferGeometry()
-  corona.copy(new T.PlaneGeometry(2,2))
+  corona.copy(new T.PlaneGeometry(2,2,1,4))
   corona.setAttribute('origin',shell.attributes.origin)
   corona.setAttribute('field',shell.attributes.field)
+  const paired=Float32Array.from(partners(nozzles),i=>(i+.5)/N)
+  corona.setAttribute('paired',new T.InstancedBufferAttribute(paired,1))
   corona.instanceCount=N
   const glow=new T.Mesh(corona,new T.ShaderMaterial({uniforms,transparent:true,depthWrite:false,
     blending:T.AdditiveBlending,
@@ -297,7 +303,10 @@ export function plaza(scene,light,mobile){
       ${lampColor}
       attribute vec3 origin,field;
       uniform sampler2D score,emit,ledCore;
-      uniform float mode,pixelHeight,time;
+      uniform float mode,pixelHeight,time,allOn;
+      attribute float paired;
+      varying vec4 sampled;
+      varying float passage,under;
       varying vec2 offset;
       varying vec3 energy,ambient;
       varying float height,up,unit,elevation;
@@ -306,6 +315,14 @@ export function plaza(scene,light,mobile){
         vec4 datum=texture2D(score,vec2(field.x,.5));
         lamp=texture2D(emit,vec2(field.x,.5));
         vec4 measuredPin=texture2D(ledCore,vec2(field.x,.5));
+        sampled=measuredPin;
+        under=step(cameraPosition.y,origin.y-.145);
+        passage=smoothstep(77.667,77.817,time)*(1.-smoothstep(85.718,85.868,time));
+        if(allOn>.5){
+          vec4 opposite=texture2D(score,vec2(paired,.5));
+          datum.rgb=.5*(datum.rgb+opposite.rgb);
+          datum.a=max(datum.a,opposite.a);
+        }
         vec3 pinRGB=measuredPin.rgb;
         if(mode<1.5||(dot(datum.rgb,datum.rgb)<.0009&&dot(pinRGB,pinRGB)<.0009&&dot(lamp.rgb,lamp.rgb)<.0004)){gl_Position=vec4(2.,2.,1.,1.);return;}
         energy=waterLight(pinRGB,time);
@@ -329,12 +346,22 @@ export function plaza(scene,light,mobile){
         offset=position.xy*vec2(2.22,2.32+min(6.,height)*.17*up);
         p.xy+=offset;
         gl_Position=projectionMatrix*p;
+        // 空中に見える灯心の裾が水面で半分に切れないように、光源からカメラ側へだけ深度を補正。
+        // 投影位置と大きさ、機材や柱による遮蔽は維持する。
+        if(under<.5){
+          float dy=max(.55,cameraPosition.y-origin.y);
+          float shift=min(.0,dot(viewMatrix[1].xy,offset)-.045);
+          float visibleDepth=max(.68,dy/(dy-shift));
+          gl_Position.z=projectionMatrix[2].z*p.z+projectionMatrix[3].z/visibleDepth;
+        }
       }`,fragmentShader:`
       varying vec2 offset;
       varying vec3 energy,ambient;
       varying float height,up,unit,elevation;
       varying vec4 lamp;
       uniform float time;
+      varying vec4 sampled;
+      varying float passage,under;
       void main(){
         vec2 p=offset;
         // 10 Hzの灯心は直射のみ。散乱光や水柱の色へ流用しない。
@@ -377,7 +404,48 @@ export function plaza(scene,light,mobile){
           low=max(low*(1.-focus*.45*(1.-rim)),pointEnergy*(direct+.14*rim));
         }else above=above*(1.-lamp.a)+measured;
         ${redCore}
-        gl_FragColor=vec4(mix(low,above,elevation),1.);
+        // 水面の円で光を足さず、見ている方向に対する光学的な芯と裾を別々に積分する。
+        float signal=clamp(sampled.a,0.,1.);
+        float lampPeak=max(sampled.r,max(sampled.g,sampled.b));
+        float wet=smoothstep(.0,.9,height);
+        float glass=mix(.52,1.,elevation);
+        float disc=.027+2.6*unit*unit;
+        float lens=exp(-dot(p,p)/disc);
+        vec2 upRay=vec2(p.x,p.y*.87);
+        float edge=exp(-dot(upRay,upRay)/(.235+3.*unit*unit));
+        float flare=exp(-length(vec2(p.x,p.y*.885))*1.86);
+        float veilGain=.64+signal*.72;
+        vec3 enamel=pow(sampled.rgb,vec3(1.27));
+        float pupil=smoothstep(.11,.67,lampPeak);
+        vec3 casing=energy*(.77*lens+.27*edge+.084*flare);
+        vec3 plume=enamel*pupil*(.067*scatter*wet+.08*edge+.117*flare)*veilGain;
+        float plain=1.-glint*.63;
+        vec3 additional=(casing+plume)*plain;
+        vec3 result=mix(low,above,elevation)+additional*glass;
+        if(passage>0.){
+          // 10Hz の波。灯心の白と周りの水色の面積を、同じ画角の測定値で独立に動かす。
+          float cyan=clamp((sampled.g-.37*sampled.r)/max(.16,sampled.b),.24,.88);
+          vec3 shell=vec3(.118,cyan*.623,.713);
+          float aperture=.018+.034*signal+2.9*unit*unit;
+          float axis=exp(-dot(p,p)/aperture);
+          float hot=(.448+.664*signal)*axis;
+          float peal=exp(-length(p*vec2(1.,.94))*1.78);
+          float fin=exp(-dot(p,p)/(.178+3.3*unit*unit));
+          float linear=.667+.196*signal;
+          vec3 hue=vec3(.60+.478*signal,.501+.239*signal,.615);
+          vec3 dotRGB=hue*(hot+.155*linear*fin);
+          vec3 glimmer=shell*(.688*peal+.262*fin+.087*scatter*wet)*linear;
+          vec3 timed=(dotRGB+glimmer)*mix(.84,1.257,elevation);
+          float sky=mix(1.,.84,smoothstep(.18,.74,signal));
+          timed.gb*=vec2(sky,sky*.92);
+          result=mix(result,timed,passage);
+        }
+        if(under>.5){
+          // 鏡像にはレンズ由来の裾をもう一度描き込まない。水柱側の光が波で崩れる。
+          float reflected=exp(-abs(p.x)*3.65-abs(p.y+.18)*1.27);
+          result=(energy*.33+enamel*.39)*lens+enamel*(.19*edge+.37*reflected);
+        }
+        gl_FragColor=vec4(result,1.);
       }`
   }))
   glow.renderOrder=7

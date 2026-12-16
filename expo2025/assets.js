@@ -194,7 +194,7 @@ const hashes={
   "model/lagoon-shafts.dat": "1b3711e07b",
   "model/lamp-clock.dat": "0735710b00",
   "model/lamplight.dat": "b6714d5239",
-  "model/led-core.dat": "5254a4ffac",
+  "model/led-core.dat": "6d3e693260",
   "model/letters.json": "60009af2a3",
   "model/low.dat": "6640b40905",
   "model/m-2-0-0.webp": "265abfa7a4",

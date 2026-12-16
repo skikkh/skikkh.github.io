@@ -1,3 +1,4 @@
+import {lampReflections} from './lamp-wakes.js'
 import {basinView} from './basin-view.js'
 import {stationOpening,stationCut} from './yumeshima.js'
 import {sumitomoOpening} from './sumitomo.js'
@@ -55,6 +56,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       `+spectrum(false,mobile)+`
       return sum*openSea(p);
     }`
+  lampReflections(jets,simulation,hydrology,mobile)
   const surface=new T.Mesh(seaMesh(mobile),new T.ShaderMaterial({
     uniforms,
     vertexShader:varying+`uniform float time;`+hydrology+`
@@ -105,10 +107,17 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       vec2 edge=smoothstep(vec2(.002),vec2(.051),min(q,1.-q));
       q=clamp(mix(uv,q,edge.x*edge.y),.002,.998);
       skyWeight=smoothstep(730.,1660.,max(alt,depth));
-      float lod=.16+roughness*1.72;
+      float show=waterNight*(1.-smoothstep(74.,118.,length(P.xz-vec2(-78.,229.48))));
+      float lod=.16+roughness*1.72+.682*show;
       vec3 color=textureLod(reflection,q,lod).rgb;
       vec3 soft=textureLod(reflection,q,lod+1.73).rgb;
-      return mix(color,soft,.09+roughness*.32);
+      vec3 hitRGB=mix(color,soft,.09+roughness*.32);
+      if(show>0.){
+        // 近くの水柱や灯具が背後の構造物の深度で極端に横へ飛ばないよう、細い反射を面積で平均する。
+        vec3 nearRGB=textureLod(reflection,mix(uv,q,.16),lod+.68).rgb;
+        hitRGB=mix(hitRGB,nearRGB,.38*show);
+      }
+      return hitRGB;
     }
     void main(){
       ${stationCut}

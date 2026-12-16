@@ -2,8 +2,9 @@
 export function ledCore(buffer,source,n,jets,raster){
   const view=new DataView(buffer)
   const count=view.getUint16(6,true),steady=view.getUint32(8,true),first=view.getUint32(12,true)
-  if(view.getUint32(0)!==0x4c454431||view.getUint16(4,true)!==jets||
-     count<3||buffer.byteLength!==16+count*2+7*(steady+first))throw Error('水中灯の測光データ')
+  const base=16+count*2+7*(steady+first)
+  if(view.getUint32(0)!==0x4c454434||view.getUint16(4,true)!==jets||
+     count<3||buffer.byteLength<base+2*n)throw Error('水中灯の測光データ')
   const times=new Uint16Array(buffer,16,count)
   for(let i=0;i<count;i++){
     if(times[i]<40000||times[i]>45000||(i&&times[i]<=times[i-1]))throw Error('点列の時刻')
@@ -20,6 +21,34 @@ export function ledCore(buffer,source,n,jets,raster){
       for(let c=0;c<3;c++)row[k+c]=view.getUint8(p+4+c)-(absolute?0:source[index*4+c])
       row[k+3]=1
       prior=index;p+=7
+    }
+  }
+  // 対岸で再検出した灯だけを標本ごとに索引化する。噴射高や照り返しは変えない。
+  const changesAt=new Uint32Array(n+1),delta=new Uint8Array(buffer,base+2*n)
+  for(let frame=0;frame<n;frame++){
+    const count=view.getUint16(base+2*frame,true)
+    const start=changesAt[frame],end=changesAt[frame+1]=start+4*count
+    if(count>jets||end>delta.length)throw Error('水中灯の補正数')
+    let prev=-1
+    for(let q=start;q<end;q+=4){
+      const id=delta[q]+((delta[q+1]&1)<<8)
+      if(id>=jets||id<=prev)throw Error('水中灯の補正位置')
+      prev=id
+    }
+  }
+  const pulseEnd=changesAt[n]+n*(jets/2)
+  if((jets&1)||pulseEnd>=delta.length)throw Error('水中灯の補正サイズ')
+  const beats=delta.subarray(changesAt[n],pulseEnd)
+  // 二時刻の正負の差を合算してから一度だけ丸める。片側ずつ飽和させない。
+  const scratch=new Float32Array(stride)
+  function recover(frame,weight){
+    if(!weight)return
+    weight*=2 // 符号付き差分は半分の値で格納する。
+    for(let q=changesAt[frame],end=changesAt[frame+1];q<end;q+=4){
+      const j=4*(delta[q]+((delta[q+1]&1)<<8))
+      scratch[j]+=((delta[q+1]&254)-128)*weight
+      scratch[j+1]+=(delta[q+2]-128)*weight
+      scratch[j+2]+=(delta[q+3]-128)*weight
     }
   }
   function update(t,i,u,out){
@@ -43,7 +72,14 @@ export function ledCore(buffer,source,n,jets,raster){
         dst[c]=Math.max(0,Math.min(255,out[c]+x+(y-x)*u+.5))
       }
     }
+    if(!start&&changesAt[i]!==changesAt[i+2]){
+      scratch.fill(0)
+      recover(i,1-u)
+      recover(i+1,u)
+      for(let p=0;p<stride;p+=4)for(let c=p;c<p+3;c++)
+        dst[c]=Math.max(0,Math.min(255,Math.round(dst[c]+scratch[c])))
+    }
     texture.needsUpdate=true
   }
-  return {texture,update}
+  return {texture,update,beats,trace:delta.subarray(pulseEnd)}
 }

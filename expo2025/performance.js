@@ -1,3 +1,4 @@
+import {together} from './lamp-pairs.js'
 import {modelSignal} from './resources.js'
 import {waterTraces} from './water-traces.js'
 import {mistGlints} from './mist-glints.js'
@@ -174,6 +175,7 @@ export function performances(scene,light,jets,mobile,film){
       motion.update(t)
       finale.update(t)
       rise.update(t)
+      u.allOn.value=together(t)?1:0
       cache.night.update(t,light.uniforms,surface,ignition,motion.curves)
       wings.update(t)
       drawings.update(t)
