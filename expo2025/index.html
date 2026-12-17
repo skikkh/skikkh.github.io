@@ -13,7 +13,7 @@
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=86104395d5">
-  <link rel="modulepreload" href="./visit.min.js?v=8e08494901">
+  <link rel="modulepreload" href="./visit.min.js?v=8495178171">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -31,7 +31,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=8e08494901')
+      const updated=classic.getAttribute('href').endsWith('?v=8495178171')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -60,7 +60,7 @@
       }
       const enabled=!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       if(enabled){
-        classic.href='./tour-82ab181a899dc5.js'
+        classic.href='./tour-23658df4bd6b93.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -79,7 +79,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-98a038ed8daa99.dat'
+        const pack='./scene-a055c0625d60ce.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -545,6 +545,78 @@
       if(movie&&!film)movie.hidden=true
       panel.prepend(panel.querySelector('h2'),panel.querySelector('#reason'),movie||'',retry)
     }else{
+      // 読み込みと最初の描画を段階別に監視する。裏に回した時間は加算しない。
+      const links=document.getElementById('tourLinks'),caption=document.getElementById('loadText')
+      let workTimer,then=0,active=0,stuck=0,stage=0,ended=false
+      function pauseWatch(){
+        clearTimeout(workTimer)
+        then=0
+      }
+      function stopWatch(){
+        ended=true
+        pauseWatch()
+        watch.disconnect()
+        document.removeEventListener('visibilitychange',visibility)
+        removeEventListener('pagehide',pauseWatch)
+        removeEventListener('pageshow',visibility)
+        delete links.progress
+        delete links.interrupt
+      }
+      function visibility(){
+        pauseWatch()
+        if(ended||document.hidden)return
+        then=performance.now()
+        workTimer=setTimeout(checkBoot,650)
+      }
+      function checkBoot(){
+        if(ended||!document.body.classList.contains('loading')){stopWatch();return}
+        if(document.hidden){pauseWatch();return}
+        const t=performance.now(),delta=t-then
+        active+=delta
+        stuck+=delta
+        then=t
+        if(stuck<25000&&active<70000){
+          workTimer=setTimeout(checkBoot,650)
+          return
+        }
+        const interrupt=links.interrupt
+        stopWatch()
+        links.timedOut=true
+        const reason='3Dの準備に時間がかかっています。通信状況を確認して再読み込みするか、映像で会場を巡れます。'
+        try{links.finish?.()}catch{}
+        try{interrupt?.(reason)}catch{}
+        clear()
+        if(!lite){
+          // 別の文書で一度だけ再試行。詳細な地点、時刻、ショー指定はそのまま引き継ぐ。
+          const url=new URL(location.href)
+          url.searchParams.set('lite','1')
+          caption.textContent='軽量3Dに切り替えています'
+          location.replace(url.href)
+          return
+        }
+        document.body.classList.remove('loading')
+        document.body.classList.add('failed')
+        document.querySelector('#fallback').hidden=false
+        document.querySelector('#reason').textContent=reason
+        document.querySelector('#retry').onclick=()=>location.reload()
+        document.querySelector('#flatFilm').onclick=()=>location.assign('./film.mp4')
+      }
+      links.progress=(step,label)=>{
+        if(ended||step<=stage)return
+        stage=step
+        const now=performance.now()
+        if(then){active+=now-then;then=now}
+        stuck=0
+        caption.textContent=label
+      }
+      const watch=new MutationObserver(()=>{
+        if(!document.body.classList.contains('loading'))stopWatch()
+      })
+      watch.observe(document.body,{attributes:true,attributeFilter:['class']})
+      document.addEventListener('visibilitychange',visibility)
+      addEventListener('pagehide',pauseWatch)
+      addEventListener('pageshow',visibility)
+      visibility()
       // 処理できたエラーの場合は既存の復帰操作に任せる。
       let starting=true
       new MutationObserver(()=>{
@@ -555,17 +627,18 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=8e08494901"
+    const entry="./visit.min.js?v=8495178171"
     for(let attempt=0;attempt<3;attempt++){
       try{
-        if(document.body.dataset.recovery==='paused')break
+        if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-82ab181a899dc5.js'?'./tour-82ab181a899dc5.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-23658df4bd6b93.js'?'./tour-23658df4bd6b93.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break
       }catch(error){
+        if(document.getElementById('tourLinks').timedOut)break
         if(error instanceof TypeError&&attempt<2){
           await new Promise(done=>setTimeout(done,attempt===0?340:1100))
           continue

@@ -1,4 +1,5 @@
 // E52 西面。斜めの軒先、勾配のついた軒裏、建具と通路を別々に扱う。
+import {southGlazing,finishSouthGlass} from './southern-glass.js'
 import {workbench} from './facility-kit.js'
 import {plan,elevation,finish} from './gate-room-kit.js'
 const ref=plan(318,195,16.69)
@@ -15,10 +16,10 @@ const low=u=>(3.24655-.14025*u-2.7)/.53017
 const corner=u=>3.646-.909*u
 const cross=(3.646-(3.24655-2.7)/.53017)/(.909-.14025/.53017)
 const foot=u=>Math.min(corner(u),low(u))
-const wall=0x685955,plaster=0xb1a59b,trim=0x968474
+const wall=0x685955,plaster=0xb1a59b,trim=0x302d2e
 function build(scene,light,ground){
   const kit=workbench(scene,light,'トイレ併設棟 E52',295,189,51,ground)
-  const {front,side,windowrow}=elevation(kit,{pos})
+  const {front,side}=elevation(kit,{pos})
   function point(u,d,y){const [x,z]=pos(u,d);return [x,y,z]}
   function face(a,b,c,d,col,key='普通'){
     kit.surface([a,b,c,d],[0,1,2,0,2,3],col,key)
@@ -37,26 +38,22 @@ function build(scene,light,ground){
   }
   // 頂部の高さを勾配面から求めた台形の欄間。外側に高い部分がある。
   const lintel=u=>Math.max(2.7,Math.min(4.63,height(u,0)))
-  for(const [a,b] of [[-9.03,-7.93],[-7.93,-6.87],[-6.87,-5.77],[-5.77,-4.73],[-4.73,-3.53],[-3.53,-1.45],[-1.45,-.07],[-.07,.78],[.78,1.83],[1.83,2.93],[2.93,4.01],[4.01,4.44],[4.44,5.51]]){
+  for(const [a,b] of [[-9.03,-7.93],[-7.93,-6.87],[-6.87,-5.77],[-5.77,-4.73],[-4.73,-3.53],[-3.53,-2.49],[-2.49,-1.45],[-1.45,-.36],[-.36,.78],[.78,1.83],[1.83,2.93],[2.93,4.01],[4.01,4.44],[4.44,5.51]]){
     const h=lintel(a),t=lintel(b)
-    face(point(a,.016,2.312),point(b,.016,2.312),point(b,.016,t),point(a,.016,h),0x34363b,'窓')
-    front(a-.027,a+.027,.01,2.284,h,trim,.093,'鋼板')
-    face(point(a,-.043,h-.067),point(b,-.043,t-.067),point(b,-.043,t),point(a,-.043,h),trim,'鋼板')
+    face(point(a,.016,2.312),point(b,.016,2.312),point(b,.016,t),point(a,.016,h),0x34363b,a>=4.01?'普通':'窓')
+    front(a-.027,a+.027,.01,2.284,h,trim,.093,'普通')
+    face(point(a,-.043,h-.067),point(b,-.043,t-.067),point(b,-.043,t),point(a,-.043,h),trim,'普通')
   }
   front(left+.012,-9.03,.052,null,4.63,wall,.108,'外壁')
-  front(-4.74,-3.53,.052,null,2.314,0x8c7e75,.108,'外壁')
-  front(-1.45,.78,.052,null,2.314,wall,.108,'外壁')
-  windowrow(-9.03,-4.74,.031,4,.082,2.298)
-  windowrow(.78,4.02,.031,3,.082,2.298)
-  for(const [a,b] of [[-9.03,-4.74],[.78,4.02]])kit.collide(pos(a,0),pos(b,0),.104)
+  southGlazing(kit,pos)
   for(const [a,b,d] of [[-3.53,-1.45,1.07],[4.02,5.51,.275]]){
     const h=a<0?2.315:2.075
     for(const x of [a,b])side(x,-.03,d,null,h,trim,.067,'鋼板')
-    front(a,b,d,null,h,0x665b55,.077,'普通')
+    front(a,b,d,null,h,a<0?0x8b705e:0x3c3532,.077,a<0?'窓':'普通')
     front(a,b,d*.5,h,h+.054,trim,d+.06,'鋼板')
     if(h<2.3)front(a,b,.055,h+.054,2.312,wall,.11,'外壁')
   }
-  front(-9.03,5.51,.012,2.27,2.349,trim,.138,'鋼板')
+  front(-9.03,5.51,.012,2.27,2.349,trim,.138,'普通')
   front(5.51,6.534,.061,null,2.7,0x50413d,.123,'外壁')
   // 右端の通路。袖は検出できた端まで。11.58 mの折れとその先の断片をつながない。
   side(6.534,0,9.91,null,2.7,0x473635,.112)
@@ -67,6 +64,7 @@ function build(scene,light,ground){
   // 屋根と建具の間の端。既存の長手の壁はそのまま使う。
   side(left+.049,rim(left),.097,null,4.64,wall,.097,'外壁')
   const out=finish(kit.end())
+  finishSouthGlass(out)
   out.passage=(x,z)=>{
     if(Math.abs(x-298)>32||Math.abs(z-189)>32)return false
     const [u,d]=local(x,z)

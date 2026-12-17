@@ -19,6 +19,14 @@ const $=q=>document.querySelector(q)
 const body=document.body,canvas=$('#scene'),music=player()
 const resume=returnView()
 const params=new URLSearchParams(location.search)
+const startup=$('#tourLinks')
+function construction(v){
+  $('#loading').value=v
+  if(stop)throw new Error('3D表示は停止済みです')
+  const label=v<28?'地形を読み込んでいます':v<53?'会場の光と色を準備しています':
+    v<84?'大屋根リングと建物を組み立てています':v<92?'通路と水辺を準備しています':'見学地点を準備しています'
+  startup?.progress?.(v,label)
+}
 const lightweight=params.get('lite')==='1'||body.dataset.recovery==='lite'
 const touched=matchMedia('(pointer:coarse)').matches
 icons()
@@ -224,6 +232,10 @@ function events(){
 }
 let pending=params.has('show')&&Object.hasOwn(acts,params.get('show'))?params.get('show'):null
 const small=innerWidth<800||navigator.maxTouchPoints>1
+// 携帯で最初から高密度の描画先を何枚も確保しない。余裕が続くと段階的に戻す。
+const applePhone=/iPhone|iPod/.test(navigator.userAgent)
+const adaptive=applePhone&&!lightweight
+if(adaptive)scale=.73
 // canvas.width/height を変更すると直前のフレームは消える。イベントや描画後は
 // 予約だけを行い、次に実際に描画するフレーム内で寸法を反映する。
 let needsResize=true,fastWindows=0
@@ -248,7 +260,7 @@ function stillView(t){
 function fitScene(){
   if(!needsResize||!world||stop||!innerWidth||!innerHeight)return
   needsResize=false
-  const cap=lightweight?520000:small?1160000:2640000
+  const cap=lightweight?520000:adaptive?940000:small?1160000:2640000
   const fixed=body.dataset.mode==='camera'
   const width=fixed?Math.min(innerWidth,innerHeight*16/9):innerWidth
   const height=fixed?width*9/16:innerHeight
@@ -274,7 +286,7 @@ function drawFrame(t,initial=false){
   last=t;mainClock+=seconds
   fitScene()
   const elapsed=show.active?show.step(seconds):mainClock
-  if(!gallery.active)nav.tick(Math.min(.095,Math.max(.001,seconds)),show.active?elapsed:0,mainClock)
+  if(!gallery.active)nav.tick(Math.min(applePhone&&seconds>.15?.047:.095,Math.max(.001,seconds)),show.active?elapsed:0,mainClock)
   else gallery.frame(seconds,mainClock)
   clock.step(seconds)
   if(!show.active&&!gallery.active)cams.update(seconds)
@@ -298,30 +310,28 @@ function endFrame(t,still){
   chart.update(mainClock)
   room.update()
   if(still){frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
-  if(!frameStart)frameStart=t
-  if(++frameCounter>4&&t-frameStart>2400){
+  if(!frameStart){frameStart=t;frameCounter=0}
+  else if(++frameCounter>=(adaptive?3:5)&&t-frameStart>(adaptive?1150:2400)){
     const fps=frameCounter*1000/(t-frameStart)
-    // 上げ下げが短い周期で交互に起きないよう、上昇は2区間続いたときだけ。
-    fastWindows=fps>45&&scale<1?fastWindows+1:0
-    const change=fps<21&&scale>.64?-.12:fastWindows>=2?.08:0
+    // iPhoneの省電力時など、30Hzでも余裕があれば細部を戻す。
+    fastWindows=fps>(adaptive?28:45)&&scale<1?fastWindows+1:0
+    const lower=adaptive?.53:.63
+    const change=fps<21&&scale>lower?-.12:fastWindows>=(adaptive?3:2)?.08:0
     frameCounter=0;frameStart=t
-    if(change){fastWindows=0;scale=Math.min(1,Math.max(.63,scale+change));resize()}
+    if(change){fastWindows=0;scale=Math.min(1,Math.max(lower,scale+change));resize()}
   }
   requestAnimationFrame(frame)
 }
-events()
 async function start(){
   try{
+    startup?.progress?.(1,'3D表示を準備しています')
     if(!window.WebGL2RenderingContext||!window.DecompressionStream){fail();return}
+    body.dataset.renderer=lightweight?'WebGL 軽量':'WebGL'
     canvas.addEventListener('webglcontextlost',()=>{
       fail('3D表示が中断されました。再読み込みするか、表示方法を切り替えてください。')
     })
     field=soundfield(music)
-    const built=await createWorld(canvas,v=>{
-      $('#loading').value=v
-      if(stop)throw new Error('3D表示は停止済みです')
-      if(v===100)$('#loadText').textContent='最初の景色を描いています'
-    },false,lightweight)
+    const built=await createWorld(canvas,v=>construction(Math.min(v,92)),false,lightweight)
     if(stop)return
     world=built
     resize()
@@ -369,8 +379,12 @@ async function start(){
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&!stop)resume.save(nav,clock,show.active||gallery.active,true)
     },{signal:modelSignal})
+    startup?.progress?.(94,'光と影を準備しています')
     await new Promise(requestAnimationFrame)
+    if(stop)return
+    startup?.progress?.(97,'最初の景色を描いています')
     await drawFrame(performance.now(),true)
+    $('#loading').value=100
     if(stop)return
     const gl=world.renderer.getContext()
     // 起動時だけ、先に別のエラーが立ったときもメモリ不足を確認する。
@@ -389,4 +403,8 @@ async function start(){
     fail($('#loading').value>0?'会場のデータを読み込めませんでした。通信環境を確認して再読み込みしてください。':null)
   }
 }
-start()
+if(!startup?.timedOut){
+  if(startup)startup.interrupt=reason=>fail(reason)
+  events()
+  start()
+}
