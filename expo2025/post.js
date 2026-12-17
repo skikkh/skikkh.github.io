@@ -61,7 +61,8 @@ export function finish(renderer,camera,light,mobile,film){
     viewChange.multiplyMatrices(former,camera.matrixWorld)
     // 視点を切り替えた直後はピクセル中心。速い旋回ではぶれを残さない。
     const amount=weight?Math.max(0,Math.min(1,1.25-pixels*.037-travel*.84))/16:0
-    subpixel.set(offsets[phase]*amount,offsets[phase+1]*amount)
+    const span=amount*(1-.38*Math.min(1,pixels*3.8+travel*40))
+    subpixel.set(offsets[phase]*span,offsets[phase+1]*span)
     phase=weight?(phase+2)%offsets.length:0
     mat[8]+=2*subpixel.x/rt.width
     mat[9]+=2*subpixel.y/rt.height
@@ -198,14 +199,26 @@ export function finish(renderer,camera,light,mobile,film){
       if(shift<.012)old=v;
       vec4 prev=texture2D(prior,old);
       float dz=abs(log2(1.+max(.0,clip.w))/13.-prev.a);
-      float occlusion=smoothstep(.005,.019,dz)*smoothstep(.025,1.06,shift);
-      float scale=mix(.985,.5,smoothstep(.04,2.98,shift))*(1.-smoothstep(12.,31.,shift));
+      float occlusion=smoothstep(.005,.019,dz)*smoothstep(.07,1.16,shift);
+      // 再投影で生じる線幅の拡大を、移動量が画素の端数になる軸で補う。
+      if(shift>.013&&shift<3.6&&contrast>.026){
+        vec2 f=fract(old*size-.5);
+        vec2 phase2=f*(1.-f);
+        float along=smoothstep(.008,.16,min(phase2.x,phase2.y));
+        vec2 k=phase2*mix(.266,.417,along);
+        vec2 stepX=vec2(1./size.x,0.);
+        vec2 stepY=vec2(0.,1./size.y);
+        vec3 edgeX=2.*prev.rgb-texture2D(prior,old-stepX).rgb-texture2D(prior,old+stepX).rgb;
+        vec3 edgeY=2.*prev.rgb-texture2D(prior,old-stepY).rgb-texture2D(prior,old+stepY).rgb;
+        prev.rgb+=clamp(k.x*edgeX+k.y*edgeY,-.071,.071)*(1.-occlusion);
+      }
+      float scale=mix(.985,.5,smoothstep(.14,3.04,shift))*(1.-smoothstep(12.,31.,shift));
       float change=max(max(abs(c.r-prev.r),abs(c.g-prev.g)),abs(c.b-prev.b));
       float deviation=.046+1.06*contrast;
       float keep=1.-smoothstep(deviation,1.6*deviation+.038,change);
       // 視点固定時は格子の明暗を十分に平均するが、点灯・消灯など面全体の変化は追う。
-      float admit=smoothstep(.78,.93,cycle)*(1.-smoothstep(.01,.12,shift))*smoothstep(.09,.26,contrast);
-      float w=min(cycle,scale)*(1.-occlusion)*mix(.43*(1.-smoothstep(.55,3.1,shift)),1.,max(keep,admit));
+      float admit=smoothstep(.78,.93,cycle)*(1.-smoothstep(.12,.74,shift))*smoothstep(.09,.26,contrast);
+      float w=min(cycle+.031*smoothstep(.05,.17,shift),scale)*(1.-occlusion)*mix(.56*(1.-smoothstep(.55,3.1,shift)),1.,max(keep,admit));
       return mix(c,prev.rgb,w);
     }
 
