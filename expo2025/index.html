@@ -13,7 +13,7 @@
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=86104395d5">
-  <link rel="modulepreload" href="./visit.min.js?v=e677592fc3">
+  <link rel="modulepreload" href="./visit.min.js?v=2191980099">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -31,7 +31,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=e677592fc3')
+      const updated=classic.getAttribute('href').endsWith('?v=2191980099')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -60,7 +60,7 @@
       }
       const enabled=!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       if(enabled){
-        classic.href='./tour-3a78da821e31af.js'
+        classic.href='./tour-aca5f3756c6338.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -79,7 +79,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-abbdd6b4ecfda6.dat'
+        const pack='./scene-19a1e6edc937d5.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -555,13 +555,13 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=e677592fc3"
+    const entry="./visit.min.js?v=2191980099"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused')break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-3a78da821e31af.js'?'./tour-3a78da821e31af.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-aca5f3756c6338.js'?'./tour-aca5f3756c6338.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

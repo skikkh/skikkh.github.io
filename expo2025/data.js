@@ -1,3 +1,4 @@
+import {iceBlock} from './cool-spot-interior.js'
 import {discardBuffer} from './static-memory.js'
 import {volumeTexture} from './volume-layers.js'
 import {readModel,modelTexture} from './resources.js'
@@ -193,6 +194,10 @@ export async function terrain(){
     if(x< -815){
       const i=Math.round(x*2.5+2752)+768*Math.round(z*2.5+2048)
       return Boolean(westWalls[i>>3]&(128>>(i&7)))
+    }
+    if(x> -260&&x< -248&&z>50&&z<62){
+      const ice=iceBlock(x,z)
+      if(ice!==undefined)return ice
     }
     const i=index(x,z)
     return blocks.blocked(i)

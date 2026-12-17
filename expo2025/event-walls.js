@@ -1,10 +1,11 @@
+import {coolSeats} from './cool-spot-interior.js'
 // 案内用の建物番号と実測した座標の両方で照合する。対象外の壁・後ろの入口・演出は既存のまま。
 import * as T from './lib/three.module.min.js'
 function build(meshes,light,id,X,Z,dx,dz,make){
   const name='一般施設'+id
   if(meshes.some(m=>m.name===name))return
   const info={},smooth=[],pos=[],cols=[],color=new T.Color()
-  if(id==='210'||id==='192'||id==='030'||id==='223'||id==='230'||id==='122'||id==='255')info.count=()=>pos.length/3
+  if(id==='210'||id==='192'||id==='030'||id==='223'||id==='230'||id==='122'||id==='255'||id==='219')info.count=()=>pos.length/3
   function local(p,i){
     const x=p.getX(i)-X,z=p.getZ(i)-Z
     return [dx*x+dz*z,p.getY(i),dx*z-dz*x]
@@ -37,7 +38,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
     for(let i=from;i<to;i++)normal.setXYZ(i,...ns.get(id(i)).normalize())
   }
   let material
-  const street={'138':18,'122':4,'139':19,'135':17,'255':82,'212':46,'192':35,'030':27,'223':52,'230':61,'276':88,'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
+  const street={'219':50,'138':18,'122':4,'139':19,'135':17,'255':82,'212':46,'192':35,'030':27,'223':52,'230':61,'276':88,'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
   if(id==='210')material=finishGuest(g,light,info)
   else if(street[id]){
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
@@ -66,11 +67,13 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   if(id==='122')northFolds(g,material,info)
   if(id==='135')waterPrint(g,material,info)
   if(id==='255')coolTimber(g,material,info)
+  if(id==='219')forestFrames(g,material,info)
   const mesh=new T.Mesh(g,material)
   mesh.name=name
   mesh.rotation.y=Math.atan2(-dz,dx)
   mesh.position.set(X,0,Z)
   meshes.push(mesh)
+  if(id==='219')forestPanes(meshes,light,mesh,info)
 }
 // 052の東側。西の小扉は別の開口。No.16 図1・8、Kaze-46、48、06OC95764E・95860E。
 function camp({meshes,local,face,quad,front,block,smooth,info}){
@@ -2144,6 +2147,7 @@ function coolSpot(ctx){
       bar(x,height-.78,3.281,x*.753,3.26+.0434*(c*2.438-s*x*.753),2.438,.103,-.108,0xb48b68)
     }
   }
+  coolSeats(ctx)
   return true
 }
 // 桟の影の参照位置を同じ面の面外方向に合わせる。個々の桟は残し、投影間隔で材の明暗だけを抑える。
@@ -2193,8 +2197,167 @@ function coolTimber(g,material,info){
       n=normalize(mix(panel,n,.026*signal));
     }else n=normalize(mix(panel,n,.19));
   }`)
+  // 木格子を通る拡散光は建物全体の遮蔽だけでは拾えない。開口近くの採光と室内の木の反射色を補う。
+  if(material.fragmentShader)material.fragmentShader=material.fragmentShader.replace('  vec3 result=base*(light*occ+key*direct);',`
+  vec3 result=base*(light*occ+key*direct);
+  if(coolPlane.w<.5){
+    vec2 room=P.xz-vec2(-254.086,56.14);
+    float inside=1.-smoothstep(3.68,4.02,length(room));
+    float gate=1.-smoothstep(.37,2.48,distance(room,vec2(2.87,-1.06)));
+    float openSky=smoothstep(2.28,3.4,P.y);
+    vec3 ambient=vec3(.224,.181,.150)+vec3(.153,.139,.116)*gate+vec3(.095,.115,.124)*openSky;
+    result+=base*ambient*(.78+.22*abs(n.y))*inside*(1.-after)*(1.-dusk*.63);
+  }`)
+}
+// 50-0 森の集会所。Mori-78、79、80、83。開口に面した西の7区画と入口の表示のみ。
+function forestHouse(ctx){
+  const {info,front,block}=ctx
+  const west=facilitySection(ctx,50,t=>t.every(([x,y,z])=>x> -5.41&&x<7.49&&Math.abs(z+5.017)<.006&&y<7.064),26)
+  const name=facilitySection(ctx,50,t=>t.every(([x,y,z])=>x> -8.47&&x< -5.39&&Math.abs(z+.433)<.005&&y<3.56)
+    &&t.some(p=>p[1]<0)&&t.some(p=>p[1]>3.55),2)
+  const entrance=facilitySection(ctx,50,t=>t.every(([x,y,z])=>Math.abs(x+5.398)<.005&&y<3.562&&z<-.428&&z> -5.03),21)
+  if(!west||!name||!entrance)return
+  entrance.remove()
+  west.remove()
+  name.remove()
+  const parts=info.house={panes:[],thin:[]}
+  // 入口側。435-1の壁の足元と既存の幅から文字の端を求めた。
+  front(-8.464,-5.398,-.029,3.556,-.433,0xa5a09a)
+  // 足元が残る元データの8本の位置に合わせる。
+  const axes=[-5.338,-3.516,-1.695,.127,1.948,3.769,5.591,7.412]
+  const post=0x69544c,beam=0x594039,ash=0x978e82,wood=0x7b6359
+  function rail(l,r,b,t,v,z,tone){
+    block(l,r,b,t,v,z,tone)
+    front(l,r,b,t,v,tone)
+  }
+  function pane(l,r,b,h){
+    const z=-4.951
+    parts.panes.push(l,b,z,l,h,z,r,h,z,r,h,z,r,b,z,l,b,z)
+  }
+  // 窓の間の太い柱。ガラスを通して見える後ろ側の面も閉じる。
+  for(const x of axes){
+    rail(x-.06,x+.06,-.029,7.059,-4.897,-5.017,post)
+    for(const [b,t]of [[.062,3.194],[3.774,7.059]]){
+      block(x-.033,x+.033,b,t,-5.016,-5.034,0x827970)
+    }
+  }
+  for(let i=0;i<7;i++){
+    const l=axes[i]+.06,r=axes[i+1]-.06
+    for(const [b,t]of [[3.194,3.314],[3.654,3.774]])rail(l,r,b,t,-4.897,-5.017,beam)
+    pane(l,r,3.314,3.654)
+    // 上下で桟のない場所が異なる。点群ではこの区画だけ窓の範囲の測点が少ない。
+    for(const upper of [false,true]){
+      const b=upper?3.774:-.029,t=upper?7.059:3.194
+      const framed=i!==1&&i!==6&&!(i===2&&upper)
+      if(!framed){pane(l,r,b,t);continue}
+      const foot=upper?4.528:.735,mid=upper?5.734:1.853,cap=upper?6.896:2.963
+      if(upper)pane(l,r,b,foot-.045)
+      else rail(l,r,b,foot-.045,-4.912,-4.986,0x5c655c)
+      for(const y of [foot,mid,cap])rail(l,r,y-.045,y+.045,-4.900,-5.030,wood)
+      if(cap+.045<t)pane(l,r,cap+.045,t)
+      for(const [B,T]of [[foot+.045,mid-.045],[mid+.045,cap-.045]]){
+        pane(l,r,B,T)
+        const offset=info.count(),bar=(a,c,h,H)=>rail(a,c,h,H,-4.952,-4.989,ash)
+        // Mori-78,80,83 の同じ窓で縦枠を含め明部が7本。縦6区画、上下の中桟。
+        const L=l+.028,R=r-.028
+        for(let j=0;j<=6;j++){
+          const x=L+(R-L)*j/6,w=j===0||j===6?.026:.014
+          bar(x-w,x+w,B,T)
+        }
+        const h=.5*(B+T)
+        for(let j=0;j<6;j++){
+          const a=L+(R-L)*j/6+(j===0?.026:.014),c=L+(R-L)*(j+1)/6-(j===5?.026:.014)
+          bar(a,c,h-.011,h+.011)
+        }
+        parts.thin.push([offset,info.count()])
+      }
+    }
+  }
+  // 折れた入口側のガラス。435-0、1、4。左の二枚の上の見切りと足元、中央の2本の木柱。
+  function upright(l,r,b,t,x,X,tone){
+    rail(x,X,b,t,r,l,tone)
+  }
+  function sidePane(l,r,b,h){
+    const x=-5.347
+    parts.panes.push(x,b,l,x,b,r,x,h,r,x,h,r,x,h,l,x,b,l)
+  }
+  for(const z of [-3.135,-1.321]){
+    upright(z-.060,z+.060,-.029,3.556,-5.398,-5.278,post)
+    upright(z-.018,z+.018,.019,3.538,-5.409,-5.393,0x837772)
+  }
+  const steel=0x9b9d9b
+  for(const [l,r]of [[-4.897,-3.195],[-3.075,-1.381],[-1.261,-.433]]){
+    upright(l,r,.006,.082,-5.390,-5.285,steel)
+    if(l< -4){
+      upright(l,r,1.856,2.014,-5.416,-5.284,steel)
+      sidePane(l,r,2.014,3.556)
+      const c=(l+r)/2
+      sidePane(l,c-.005,.082,1.856)
+      sidePane(c+.005,r,.082,1.856)
+      for(const v of [c-.058,c+.058])upright(v-.019,v+.019,.021,.112,-5.399,-5.373,0x75726d)
+    }else sidePane(l,r,.082,3.556)
+  }
+  return true
+}
+function forestFrames(g,mat,info){
+  const marks=new Int8Array(g.attributes.position.count)
+  marks.fill(-1,0,6)
+  for(const [l,r]of info.house.thin)marks.fill(1,l,r)
+  g.setAttribute('houseTrim',new T.Int8BufferAttribute(marks,1))
+  if(!mat.vertexShader||typeof document==='undefined')return
+  const board=document.createElement('canvas')
+  board.width=512;board.height=96
+  const c=board.getContext('2d')
+  c.fillStyle='white'
+  c.font='500 78px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif'
+  c.textAlign='center'
+  Array.from('森の集会所').forEach((ch,i)=>c.fillText(ch,51+102*i,77,96))
+  const ink=new T.CanvasTexture(board)
+  mat.uniforms.houseInk={value:ink}
+  mat.addEventListener('dispose',()=>ink.dispose())
+  const tag='varying vec3 houseDetail;\n'
+  mat.vertexShader=tag+'attribute float houseTrim;\n'+mat.vertexShader.replace('  P=world.xyz;',`
+  houseDetail=vec3((-position.x-7.217)/1.036,(position.y-1.599)/.145,houseTrim);
+  if(houseTrim>.5){
+    vec3 outward=mat3(modelMatrix)*vec3(0.,0.,-1.);
+    vec3 gaze=cameraPosition-world.xyz;
+    float cover=abs(dot(gaze,outward))/max(1.,dot(gaze,gaze));
+    float retain=smoothstep(.029,.135,cover);
+    world.xyz-=outward*(1.-retain)*(-4.949-position.z);
+    col=mix(vec3(.23,.23,.215),col,retain);
+  }
+  P=world.xyz;`)
+  mat.fragmentShader=tag+'uniform sampler2D houseInk;\n'+mat.fragmentShader.replace('  vec3 base=tint*col;',`
+  vec3 base=tint*col;
+  if(houseDetail.z<-.5){
+    float textFace=texture2D(houseInk,houseDetail.xy).a;
+    base=mix(base,vec3(.914,.897,.84),textFace);
+  }`)
+}
+// 透過する部分だけ別の組として登録。呼出元と同じ解放処理を通す。
+function forestPanes(meshes,light,frame,info){
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(info.house.panes,3))
+  geo.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(info.house.panes.length/3).fill(info.venue),1))
+  geo.computeVertexNormals()
+  const mat=light.material(0,null,[.235,.303,.302],false,true,50)
+  mat.transparent=true
+  mat.depthWrite=false
+  mat.forceSinglePass=true
+  if(mat.fragmentShader)mat.fragmentShader=mat.fragmentShader.replace('  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);',`
+  vec3 ray=reflect(-view,n);
+  float edge=pow(1.-abs(dot(view,n)),4.);
+  vec3 paneLight=mix(vec3(.132,.175,.166)*(1.-after*.85),atmosphere(ray)*(.54-after*.28),smoothstep(-.08,.27,ray.y));
+  result=mix(result,paneLight,.29+.39*edge);
+  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),.42+.44*edge);`)
+  const pane=new T.Mesh(geo,mat)
+  pane.rotation.copy(frame.rotation)
+  pane.position.copy(frame.position)
+  pane.name='森の集会所西窓'
+  meshes.push(pane)
 }
 export function eventWalls(key,meshes,light){
+  if(key==='50')build(meshes,light,'219',-30.619,-17.906,-0.20114643,-0.97956118,forestHouse)
   if(key==='18')build(meshes,light,'138',-32.331,-156.347,0.08318684,-0.99653397,farmCafe)
   if(key==='4')build(meshes,light,'122',66.342,-283.163,0.25883962,-0.96592031,northRoom)
   if(key==='19')build(meshes,light,'139',79.074,-56.111,0.34277202,-0.93941862,forestSide)

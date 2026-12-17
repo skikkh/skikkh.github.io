@@ -1,5 +1,6 @@
 // W76 休憩所1。大屋根は維持し、その下の閉塞面だけを除く。
 import {roomTool} from './bathhouse-kit.js'
+import {fukuColumns} from './fuku-columns.js'
 const matrix=[-375.38937,29.053462,.085558967,.025453923]
 function replaces(x,y,z){
   if(x< -373||x> -339||z<55||z>90)return false
@@ -78,6 +79,7 @@ function build(scene,light,ground){
     }
     kit.collide(to([m[0]-2,m[1]]),to([m[0]+2,m[1]]),.853)
   }
+  fukuColumns(kit)
   const o=kit.end()
   const mat=o.group.children.find(m=>m.name===wood).material
   mat.fragmentShader=mat.fragmentShader.replace('base*=.89+tile*.237;',`
