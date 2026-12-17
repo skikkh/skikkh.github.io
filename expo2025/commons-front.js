@@ -74,7 +74,7 @@ function upperLights(s,shortSide){
     const put=lit?s.lens:s.metal
     put(a,y,b,w,h,d,c,shortSide?-1.709463:0,tilt)
   }
-  const xs=shortSide?[1.584,2.984,4.384,6.87,10.22,12.44]:[3.69,6.19,8.7,11.2,13.71]
+  const xs=shortSide?[1.584,2.984,4.384,6.87,10.22,12.44]:[4.40,7.55,10.34,12.95]
   const h=shortSide?6.854:7.709,z=shortSide?2.654:2.818
   for(const x of xs){
     const sign=shortSide&&x>5

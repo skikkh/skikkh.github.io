@@ -6,6 +6,7 @@ import {malaysiaName} from './malaysia-name.js'
 import {canadaLight,canadaName} from './canada-light.js'
 import {czechGlass} from './czech-glass.js'
 import {coBeingFeet} from './co-being-feet.js'
+import {bulgariaSash} from './bulgaria-sash.js'
 import {ukBlock} from './uk-block.js'
 import {monacoGlazing} from './monaco-glazing.js'
 import {japanBoard} from './japan-board.js'
@@ -15,6 +16,7 @@ import {kuraFront} from './kura-front.js'
 import {nepalCourt} from './nepal-court.js'
 import {dialogueEntry} from './dialogue-entry.js'
 import {philippineEdge} from './philippine-edge.js'
+import {brazilTransom} from './brazil-transom.js'
 import {earthShelf} from './earth-shelf.js'
 import {belgiumEdge} from './belgium-edge.js'
 import {australiaArch} from './australia-arch.js'
@@ -29,6 +31,7 @@ import {luxAnnex} from './lux-annex.js'
 import {luxRail} from './lux-rail.js'
 import {azFacade} from './az-facade.js'
 import {futureFeet} from './future-feet.js'
+import {lifeBoxes} from './life-boxes.js'
 import {commonsTrim} from './commons-trim.js'
 import {kansaiSides} from './kansai-sides.js'
 import {nordicExit} from './nordic-exit.js'
@@ -270,6 +273,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='56')canadaLight(meshes,light)
     if(g.key==='60')czechGlass(meshes,light)
     if(g.key==='49')coBeingFeet(meshes,light)
+    if(g.key==='77')bulgariaSash(meshes,light)
     if(g.key==='71')ukBlock(meshes,light)
     if(g.key==='11')luxFrame(meshes,light)
     if(g.key==='88')angolaSide(meshes,light)
@@ -282,6 +286,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='11')nepalCourt(meshes,light)
     if(g.key==='66')dialogueEntry(meshes,light)
     if(g.key==='14')philippineEdge(meshes,light)
+    if(g.key==='52')brazilTransom(meshes,light)
     if(g.key==='66')earthShelf(meshes,light)
     if(g.key==='40')belgiumEdge(meshes,light)
     if(g.key==='31')australiaArch(meshes,light)
@@ -296,6 +301,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='11')luxRail(meshes,light)
     if(g.key==='4')azFacade(meshes,light)
     if(g.key==='25')futureFeet(meshes,light)
+    if(g.key==='24')lifeBoxes(meshes,light)
     if(g.key==='19')commonsTrim(meshes,light)
     if(g.key==='1')kansaiSides(meshes,light)
     if(g.key==='59')nordicExit(meshes,light)

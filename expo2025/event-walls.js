@@ -2306,18 +2306,30 @@ function forestFrames(g,mat,info){
   g.setAttribute('houseTrim',new T.Int8BufferAttribute(marks,1))
   if(!mat.vertexShader||typeof document==='undefined')return
   const board=document.createElement('canvas')
-  board.width=512;board.height=96
+  // Mori-79 と公式映像 36.5〜38秒。和英の端をそろえ、端末差があっても実際の字面で合わせる。
+  board.width=1024;board.height=256
   const c=board.getContext('2d')
   c.fillStyle='white'
-  c.font='500 78px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif'
-  c.textAlign='center'
-  Array.from('森の集会所').forEach((ch,i)=>c.fillText(ch,51+102*i,77,96))
+  function line(text,x,y,w,h){
+    const m=c.measureText(text)
+    const l=m.actualBoundingBoxLeft,r=m.actualBoundingBoxRight
+    const a=m.actualBoundingBoxAscent,b=m.actualBoundingBoxDescent
+    c.save()
+    c.translate(x,y)
+    c.scale(w/(l+r),h/(a+b))
+    c.fillText(text,l,a)
+    c.restore()
+  }
+  c.font='600 128px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif'
+  Array.from('森の集会所').forEach((ch,i)=>line(ch,35+202*i,8,146,111))
+  c.font='600 56px Arial,sans-serif'
+  line('Meeting House in the Forest',35,193,954,45)
   const ink=new T.CanvasTexture(board)
   mat.uniforms.houseInk={value:ink}
   mat.addEventListener('dispose',()=>ink.dispose())
   const tag='varying vec3 houseDetail;\n'
   mat.vertexShader=tag+'attribute float houseTrim;\n'+mat.vertexShader.replace('  P=world.xyz;',`
-  houseDetail=vec3((-position.x-7.217)/1.036,(position.y-1.599)/.145,houseTrim);
+  houseDetail=vec3((-position.x-7.193)/1.080,(position.y-1.463)/.276,houseTrim);
   if(houseTrim>.5){
     vec3 outward=mat3(modelMatrix)*vec3(0.,0.,-1.);
     vec3 gaze=cameraPosition-world.xyz;
@@ -2331,7 +2343,14 @@ function forestFrames(g,mat,info){
   vec3 base=tint*col;
   if(houseDetail.z<-.5){
     float textFace=texture2D(houseInk,houseDetail.xy).a;
-    base=mix(base,vec3(.914,.897,.84),textFace);
+    // 公式映像 36.5、37.5、38秒。反射方向による明暗の境を、撮影位置と文字ごとの濃淡から近似。
+    vec3 ray=reflect(-view,n);
+    float along=dot(ray.xz,vec2(-.20114643,-.97956118));
+    float across=dot(ray.xz,vec2(.97956118,-.20114643));
+    float edge=along/max(.08,-across);
+    float openSide=1.-smoothstep(1.02,1.46,edge);
+    vec3 metal=mix(vec3(.415,.385,.359),vec3(.871,.847,.794),openSide);
+    base=mix(base,metal,textFace);
   }`)
 }
 // 透過する部分だけ別の組として登録。呼出元と同じ解放処理を通す。
