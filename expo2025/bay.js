@@ -28,6 +28,18 @@ export function island(scene,light,park){
   const wall=light.material(5,null,[.47,.47,.46])
   for(const a of [coords,lagoon])for(let i=0;i<a.length;i++){
     const [x,z]=a[i], [xx,zz]=a[(i+1)%a.length]
+    if(a===lagoon&&i===0){
+      // 既存の護岸と段床が重なる区間だけ笠木を床の下に納める。
+      const cut=[x,-205.4,93.2,xx],k=(zz-z)/(xx-x)
+      for(let j=1;j<cut.length;j++){
+        const u=(cut[j]+cut[j-1])*.5
+        const p=new T.Mesh(new T.BoxGeometry((cut[j]-cut[j-1])*Math.hypot(1,k),2.5,.28),wall)
+        p.position.set(u,j===2?-1.28:-1.19,z+(u-x)*k)
+        p.rotation.y=-Math.atan(k)
+        scene.add(p)
+      }
+      continue
+    }
     const m=new T.Mesh(new T.BoxGeometry(Math.hypot(xx-x,zz-z),2.5,.28),wall)
     m.position.set((x+xx)/2,-1.19,(z+zz)/2)
     m.rotation.y=-Math.atan2(zz-z,xx-x)

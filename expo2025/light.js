@@ -269,7 +269,8 @@ void main(){
     plaza=mix(plaza,lawn,green);
     float border=abs(fract(road.x/4.)-.5);
     plaza*=mix(.972+.028*smoothstep(.0,.012,border),1.,ringway);
-    if(abs(P.z-.292*P.x-195.)<6. && !(P.x>200. && r>305. && r<344.)){
+    // 観覧席から竹屋根までの会場側は木デッキではない。
+    if(abs(P.z-.292*P.x-195.)<6. && (P.x< -206.||P.x>94.) && !(P.x>200. && r>305. && r<344.)){
       plaza=mix(plaza,texture2D(wood,road*.13).rgb*vec3(1.32,1.37,1.4),.72);
     }
     float footpath=0.,leafCover=0.;
@@ -711,6 +712,13 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
     if(quayWalk>.0){
       vec3 terrazzo=vec3(.569,.585,.603)*(.784+.19*sampleGrit.r+.206*texture2D(grain,P.xz*.87).r);
       base=mix(base,terrazzo,quayWalk);
+    }
+    // 240〜245 の水辺棟に挟まれた広場。敷石の割付は段床側の仕上げに続ける。
+    if(quayRun> -46.252&&quayRun<26.53&&quayDepth>1.4&&quayDepth<12.46&&green<.1&&leafCover<.1&&footpath<.1){
+      float row=floor((quayDepth+12.5)/.18),cell=(quayRun+7.+row*.25)/.507;
+      float hash=fract(sin(row*13.152+floor(cell)*41.623)*1379.176);
+      float fine=1.-smoothstep(19.,54.,dist);
+      base=vec3(.515,.519,.538)*(.89+.19*sampleGrit.r+fine*.23*(hash-.5));
     }
     vitrified=(1.-max(leafCover,green))*(1.-.46*footpath)*(1.-darkApron*.62);
     float o=texture2D(ambient,P.xz/1638.4+.5).r;

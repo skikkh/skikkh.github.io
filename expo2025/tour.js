@@ -1,3 +1,4 @@
+import {terraceLevel,terraceClear} from './water-terraces.js'
 import {originX,originZ,angle as stageBearing} from './basin-layout.js'
 import {frame as gateFrame} from './arch-layout.js'
 import {linkLevel,linkBarrier} from './roof-links.js'
@@ -176,10 +177,11 @@ export function controls(world,canvas,ui){
     if(siteAccess!==undefined)return siteAccess
     if(world.spanish.walkable(x,z))return true
     if(world.spanish.boundary(x,z))return false
+    const terrace=terraceLevel(x,z)
+    if(terrace!==undefined)return terrace!==false
     const counter=counterAccess(x,z)
     if(counter!==null)return counter
     if(!Number.isFinite(x+z)||plinthBlock(x,z)||monumentAt(x,z)||(nav.blocked(x,z)&&stationLevel(x,z)===undefined)||serviceBlock(x,z)||boothBlock(x,z)||world.entries.blocked(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
-    if(z>187+.292*x&&x> -196&&x<80)return false
     if(Math.hypot(x+57,z-183.22)<1)return false
     for(const a of [-.55,0,.55])for(const b of [-.55,0,.55]){
       const tree=stumps.get(grid(x+a,z+b))
@@ -188,7 +190,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -326,6 +328,8 @@ export function controls(world,canvas,ui){
     if(aim.mode==='roof')return linkLevel(x,z,aim.base.y)??nav.sky.level(x,z,aim.base.y)??nav.height(x,z)
     const outer=world.eastOuter.access(x,z)
     if(Number.isFinite(outer))return outer
+    const seat=terraceLevel(x,z)
+    if(typeof seat==='number')return seat
     return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
@@ -388,7 +392,7 @@ export function controls(world,canvas,ui){
   }
   function flyTo(target){
     const climb=aim.mode==='walk'?austria.routeTo(aim.base,target,route,passable):undefined
-    const path=climb??route(aim.base,target,passable)
+    const path=climb??route(aim.base,target,passable,aim.mode==='walk'?terraceClear:null)
     drive('')
     if(!path.length){
       ui.message('通路や広場の地面を選んでください。',1650);return
@@ -582,6 +586,11 @@ export function controls(world,canvas,ui){
     const now=performance.now()
     if(!v||v.dist>=7||now-v.start>450||pan)return
     if(document.body.classList.contains('uncluttered'))return
+    if(aim.mode==='walk'&&world.sumitomoHall.receive(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){
+      drive('')
+      ui.message('ランタンを受け取りました。左の通路から森へ進めます。')
+      return
+    }
     if(walking()){destination(e);return}
     if(now-lastTap<345&&aim.mode==='air'){
       const origin=world.camera.position

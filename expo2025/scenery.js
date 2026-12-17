@@ -128,6 +128,7 @@ function rails(scene,light,nav){
   }
   for(let i=0;i<240;i++){
     let x=i*2.82-409,z=200.5+.292*x
+    if(x>=-206&&x<94)continue // 段床は最前列の水際に独立した柵を持つ
     add(x,.56,z,.09,1.16,.09,steel)
     for(let y of [.12,.5,.8,1.11])
       add(x+1.41,y,z+.412,2.99,y===1.11?.092:.03,.073,y===1.11?wood:steel,-.284)

@@ -1,3 +1,4 @@
+import {waterTerraces} from './water-terraces.js'
 import {partners} from './lamp-pairs.js'
 import {redCore} from './fixed-glints.js'
 import {noonFlow} from './noon.js'
@@ -7,7 +8,6 @@ import {air,wrap} from './light.js'
 import {angle,waterY,floorPlan,nozzles,frontBoxes} from './basin-layout.js'
 import {batch} from './scenery.js'
 const V=(...a)=>new T.Vector3(...a)
-const deck=(x,h,off)=>V(x,h,202+.292*x-off)
 let seed=723
 function rand(){seed=(Math.imul(seed,1664525)+1013904223)|0;return (seed>>>0)/4294967296}
 // 測光された水色を光源と水柱で共有する。特に序盤の青は緑成分の二重減衰を避ける。
@@ -22,24 +22,8 @@ const lampColor=`
 `
 export function plaza(scene,light,mobile){
   const steel=batch(scene,light.material(5,null,[1,1,1]))
-  const seats=batch(scene,light.material(3,null,[1.35,1.31,1.26]))
   const posts=batch(scene,light.material(5,null,[1,1,1]),new T.CylinderGeometry(.5,.5,1,16))
-  const silver=0xb6bbbd,grey=0x576269
-  // 両端と間の通路を竹屋根・個別の座板へ置換。中央部の仮設段床は維持。
-  for(const x of [-98,-81,-64,-47,-30]){
-    for(let i=0;i<7;i++){
-      let p=deck(x,.13+i*.198,3.2+i*1.14)
-      seats(p.x,p.y,p.z,16.9,.27,1.19,0xf1ede5,-.284)
-      steel(p.x,p.y*.5-.12,p.z,16.92,p.y,1.1,0x706355,-.284)
-    }
-    for(const side of [-1,1]){
-      let p=deck(x+side*7.52,0,11)
-      posts(p.x,1.3,p.z,.115,2.6,.115,silver)
-      let q=deck(x+side*7.52,0,3)
-      steel.bar(q.clone().add(V(0,1,0)),p.clone().add(V(0,2.54,0)),.071,silver)
-      posts(q.x,.5,q.z,.105,1,.105,silver)
-    }
-  }
+  waterTerraces(scene,light)
   // 航空写真の噴射盤と前列の黒い筐体。140m弱の格子を門の位置で二分する。
   const source=[],params=[],layout=[],locations=[],fields=[],N=nozzles.length
   for(const [u,v] of frontBoxes){
@@ -65,7 +49,7 @@ export function plaza(scene,light,mobile){
       layout.push(...code)
     }
   }
-  steel.add();posts.add();seats.add()
+  steel.add();posts.add()
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(source,3))
   geo.setAttribute('params',new T.Float32BufferAttribute(params,4))

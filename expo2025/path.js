@@ -1,18 +1,19 @@
 // 地表ナビゲーションの40cm間隔の通行データに沿って、近い目的地までA*探索する。
-function clear(a,b,allowed){
+function clear(a,b,allowed,segment){
+  if(segment&&!segment(a,b))return false
   const n=Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/.15)
   for(let j=1;j<=n;j++){
     if(!allowed(a.x+(b.x-a.x)*j/n,a.z+(b.z-a.z)*j/n))return false
   }
   return true
 }
-export function route(start,target,allowed){
+export function route(start,target,allowed,segment=null){
   // 幅80 cmの開口は、格子が斜めに横断しても中心を通れる間隔で探索する。
   const inLane=Math.hypot(start.x-556.63,start.z+147.41)<85||Math.hypot(start.x+589.42,start.z+286.1)<96
   const space=inLane?.218:.4
   const length=Math.hypot(target.x-start.x,target.z-start.z)
   if(length<.12)return []
-  if(clear(start,target,allowed))return [target]
+  if(clear(start,target,allowed,segment))return [target]
   const nx=Math.round((target.x-start.x)/space),nz=Math.round((target.z-start.z)/space)
   const margin=45,w=Math.abs(nx)+2*margin+1,h=Math.abs(nz)+2*margin+1
   if(w*h>120000)return []
@@ -67,7 +68,7 @@ export function route(start,target,allowed){
       if(visited[id]||next>=costs[id]-.0001||!free(id))continue
       if(k*m&&(!free(j+k)||!free(j+w*m)))continue
       const b=gridPos(id)
-      if(!allowed((a.x+b.x)*.5,(a.z+b.z)*.5))continue
+      if(!allowed((a.x+b.x)*.5,(a.z+b.z)*.5)||(segment&&!segment(a,b)))continue
       costs[id]=next;from[id]=j
       offer(id,next+Math.hypot(target.x-b.x,target.z-b.z)/space*1.06)
     }
@@ -76,13 +77,13 @@ export function route(start,target,allowed){
   const all=[]
   for(let j=best;j!==at;j=from[j])all.push(gridPos(j))
   all.reverse()
-  if(clear(all[all.length-1],target,allowed))all.push(target)
+  if(clear(all[all.length-1],target,allowed,segment))all.push(target)
   const stops=[]
   let here=start
   for(let n=0;n<all.length;){
     let next=n
     for(let j=n+1;j<all.length;j++){
-      if(!clear(here,all[j],allowed))break
+      if(!clear(here,all[j],allowed,segment))break
       next=j
     }
     here=all[next];stops.push(here);n=next+1
