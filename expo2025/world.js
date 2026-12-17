@@ -21,6 +21,9 @@ import {brazilTransom} from './brazil-transom.js'
 import {pavilionBays} from './pavilion-bays.js'
 import {earthShelf} from './earth-shelf.js'
 import {bahrainFrame} from './bahrain-frame.js'
+import {facadeLamps} from './facade-lamps.js'
+import {gardenFrames} from './garden-frames.js'
+import {sailFront} from './sail-front.js'
 import {belgiumEdge} from './belgium-edge.js'
 import {kuwaitRim} from './kuwait-rim.js'
 import {australiaArch} from './australia-arch.js'
@@ -300,6 +303,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     pavilionBays(g.key,meshes,light)
     if(g.key==='66')earthShelf(meshes,light)
     if(g.key==='40')belgiumEdge(meshes,light)
+    if(g.key==='31')sailFront(meshes,light)
+    if(g.key==='36')gardenFrames(meshes,light)
+    if(g.key==='40'||g.key==='76')facadeLamps(g.key,meshes,light)
     if(g.key==='52')kuwaitRim(meshes,light)
     if(g.key==='31')australiaArch(meshes,light)
     if(g.key==='31')saudiLight(meshes,light)

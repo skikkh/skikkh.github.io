@@ -44,7 +44,7 @@ function signage(S){
   uniform sampler2D notice;
   void main(){
     vec3 pix=pow(texture2D(notice,U).rgb,vec3(2.12));
-    vec2 cell=U*vec2(448.,336.);
+    vec2 cell=U*vec2(396.,264.);
     float res=1.-smoothstep(.22,.98,length(fwidth(cell)));
     vec2 m=abs(fract(cell)-.5);
     float gap=1.-.697*smoothstep(.365,.496,max(m.x,m.y));
@@ -52,15 +52,16 @@ function signage(S){
     gl_FragColor=vec4(haze(col,P),1.);
   }`})
   for(const x of [-49.95,-22.78]){
-    S.metal(x,2.466,.106,1.827,1.388,.205,black)
-    S.metal(x,2.466,.211,1.768,1.33,.021,0x151417)
-    attach(S,'WASSE 壁掛け式LED案内板',new T.PlaneGeometry(1.691,1.268),face).position.set(x,2.466,.224)
+    // W11、壁掛け2面。筐体の外形は測点の上端と幅を保ち、発光する内側は納入寸法に合わせる。
+    S.metal(x,2.56,.106,1.827,1.20,.205,black)
+    S.metal(x,2.56,.211,1.768,1.142,.021,0x151417)
+    attach(S,'WASSE 壁掛け式LED案内板',new T.PlaneGeometry(1.5,1),face).position.set(x,2.56,.224)
     const sign=x<-40?1:-1
     const u=x+sign*1.071
     S.metal(u,1.017,.065,.266,1.823,.127,iron)
     S.box(u,1.512,.201,.233,.192,.164,0xd9d6d2,0,.3)
     for(let i=0;i<11;i++)S.box(u+(i-5)*.011,1.501,.283,.0032,.101,.0032,iron,0,.3)
-    S.beam(x,2.52,.283,1.518,[4.716,5.261,9.16],4.641,.943,[0,.291,.87])
+    S.beam(x,2.56,.283,1.5,[4.716,5.261,9.16],4.641,.943,[0,.291,.87])
     S.beam(x,.927,.364,1.217,[.558,.606,.931],4.531,1.238,[0,-.94,.33])
   }
 }
@@ -168,9 +169,9 @@ export function messe(S,block){
         float halo=exp(-.14*dl*dl-.189*(d-1.47)*(d-1.47));
         float reflectedBoard=0.;
         if(ray.z<-.05&&d>.224){
-          vec2 q=vec2(u,P.y-2.466)+ray.xy*((.224-d)/ray.z);
+          vec2 q=vec2(u,P.y-2.56)+ray.xy*((.224-d)/ray.z);
           float edge=min(abs(q.x+22.78),abs(q.x+49.95));
-          reflectedBoard=(1.-smoothstep(.51,1.19,edge))*(1.-smoothstep(.313,.973,abs(q.y)));
+          reflectedBoard=(1.-smoothstep(.41,1.09,edge))*(1.-smoothstep(.17,.83,abs(q.y)));
         }
         vec3 diffuseCanopy=result*vec3(.16,.184,.237)+vec3(.167,.132,.13);
         vec3 tintBoard=vec3(.238,.245,.35)*halo+vec3(.214,.209,.26)*reflectedBoard;

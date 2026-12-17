@@ -1,6 +1,7 @@
 // 夢洲駅・南東出入口。原点は PLATEAU 0-7 の水平外接矩形の中心。
 // +z は正面からエレベーター側。太陽工業の施工寸法で膜の外周を拘束する。
 import * as T from './lib/three.module.min.js'
+import {track as handrailPath} from './escalators.js'
 import {batch} from './scenery.js'
 import {contacts} from './contacts.js'
 import {incandescent} from './fixtures.js'
@@ -26,6 +27,10 @@ function block(x,z){
  const t=-a*u-b*v,d=a*v-b*u
  if(Math.abs(t)>10.76||d< -37.74||d>34.44)return false
  if(d< -33.25)return Math.abs(Math.abs(t)-8.51)<.31
+ if(d< -26.95&&d>=-27.83&&t>=-8.73&&t< -2.24){
+   const center=-7.91875+1.6225*Math.floor((t+8.73)/1.6225)
+   if(Math.abs(t-center)>.38)return true
+ }
  if(d< -26.95)return Math.abs(t)>=8.22||frontPiers.some(q=>Math.abs(t-q)<.48&&Math.abs(d+32.58)<.53)
  if(d>33.33&&Math.abs(t+5.075)<2.22)return false
  return d<28.16?Math.abs(t)<10.52:t>=-10.4&&t<=10.69
@@ -71,12 +76,21 @@ function finish(light,role){
      vec3 bounce=mix(vec3(.117,.207,.24),vec3(.493,.721,.776),.48+.44*view.y);
      result=mix(result,base*(.75+.22*power)+bounce*(.33+.58*edge)*(1.-.73*power),.72);`,
    deck:local+`
-     result+=base*power*(.46+.49*smoothstep(-38.,-31.,sz));
+     result+=base*power*(.24+.06*smoothstep(-38.,-31.,sz));
      vec2 landingCoords=vec2(sx,sz)/.3;
      vec2 rTile=abs(fract(landingCoords+.5)-.5);
      vec2 pix=max(vec2(.001),fwidth(landingCoords));
      float line=max(1.-smoothstep(.003,.006+pix.x*.56,rTile.x),1.-smoothstep(.003,.006+pix.y*.56,rTile.y));
-     result+=vec3(.108,.107,.106)*line*(1.-smoothstep(.13,.58,max(pix.x,pix.y))); `
+     result+=vec3(.108,.107,.106)*line*(1.-smoothstep(.13,.58,max(pix.x,pix.y)));
+     if(base.r>2.*base.b){
+       vec2 ax=vec2(sx+5.485+.15,sz+27.79);
+       if(P.y<0.)ax=vec2(mod(sx+8.73,1.6225)-.81125,sz+3.486);
+       vec2 d=fract(ax/.06)-.5;
+       float q=max(fwidth(ax.x),fwidth(ax.y))/.06;
+       float cap=1.-smoothstep(.115,.195+.45*q,length(d));
+       float relief=(.24-.83*d.y-.39*d.x)*cap*(1.-smoothstep(.14,.73,q));
+       result=base*(.86+.095*power+relief);
+     } `
  }
  mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',treatment[role]+'\n if(any(isnan(result))')
  if(role==='glass'){
@@ -381,6 +395,172 @@ export const stationCut=`
     if(abs(dot(ds,vec2(.773014,.634389)))<8.84&&abs(dot(ds,vec2(.634389,-.773014))-.885)<27.48)discard;
   }
 `
+// 夢洲駅の主出入口。6月の上り映像（約4分08秒から4分50秒）の運行例。
+// +u は地下から地上側、駅の局所座標では -z。隣の大階段の踊り場には追従しない。
+function stationBank(S,high,low,start,stop,end){
+ const {sheet,glass,rod,slim,near,light}=S
+ // 地下と地上の取付板を除いた移動区間。寸法は映像と隣の60段からの近似。
+ const upper=stop+.7,lower=end-1.48
+ const route=handrailPath({h:high-low,comb:0,exit:lower-upper})
+ // 40.8〜44.9秒に櫛歯を通過した6段の間隔の中央値は0.8秒。所要は約42秒。
+ const run=route.top-route.low,pitch=run/52,velocity=pitch/.8
+ const n=Math.ceil(run/pitch)+2, lanes=[1,1,1,-1]
+ const left=-8.73,lane=(8.73-2.24)/4
+ const centers=lanes.map((d,i)=>left+(i+.5)*lane)
+ const rail=[route.low,...route.lengths,route.top].map(d=>{
+   const [u,h]=route.point(d)
+   return [lower-u,low+h]
+ })
+ function height(z){
+   if(z<=upper)return high
+   for(let k=1;k<rail.length;k++){
+     const [a,h]=rail[k-1],[b,j]=rail[k]
+     if(z>=b)return h+(j-h)*(a-z)/(a-b)
+   }
+   return low
+ }
+ // 踏段の間に空が抜けないよう、傾斜に沿った底板とスカートを固定する。
+ const plate=(x,w,z,h,q,j,c)=>sheet([x-w/2,h,z],[x+w/2,h,z],[x+w/2,j,q],[x-w/2,j,q],c)
+ for(let k=1;k<rail.length;k++){
+   const [a,h]=rail[k-1],[b,j]=rail[k]
+   plate(left+2*lane,4*lane,a,h-.229,b,j-.229,0x24262a)
+   for(const x of centers)for(const s of [-1,1]){
+     const edge=x+s*.508
+     sheet([edge,h-.23,a],[edge,h+.081,a],[edge,j+.081,b],[edge,j-.23,b],0x434746)
+     plate(x+s*(lane*.25+.254),lane*.5-.508,a,h+.082,b,j+.082,0x646c6c)
+   }
+ }
+ for(const x of centers){
+   plate(x,lane,upper,high+.014,-27.56,high+.014,0x82837e)
+   plate(x,lane,end+1.02,low+.014,lower,low+.014,0x82837e)
+   for(const [z,h,sgn]of [[upper,high,-1],[lower,low,1]]){
+     slim(x,h+.016,z+.041*sgn,1.016,.015,.082,0xd9ae45)
+   }
+   for(const s of [-1,1]){
+     const r=x+.636*s
+     // 4台の各両側。隣の台とのすき間には独立した手すりが並ぶ。
+     // ガラスの上縁に沿う黒いベルト。断面を共有し、分割ごとの小口は作らない。
+     const path=[[end+.67,low],...rail,[-27.175,high]],strip=[]
+     for(let k=0;k<=12;k++){
+       const a=k*pi/12
+       strip.push([end+.67+.438*Math.sin(a),low+.438-.438*Math.cos(a),Math.sin(a),-Math.cos(a)])
+     }
+     for(let k=1;k+1<path.length;k++){
+       const [z,h]=path[k],[p,y]=path[k-1],[q,j]=path[k+1]
+       const d=Math.hypot(j-y,p-q)
+       strip.push([z,h+.876,(j-y)/d,(p-q)/d])
+     }
+     for(let k=0;k<=12;k++){
+       const a=k*pi/12
+       strip.push([-27.175-.438*Math.sin(a),high+.438+.438*Math.cos(a),-Math.sin(a),Math.cos(a)])
+     }
+     for(let k=1;k<strip.length;k++){
+       const [zp,yp,b,c]=strip[k-1],[zq,yq,d,e]=strip[k]
+       const p=(i,j)=>[r+i*.042,yp+c*j*.029,zp+b*j*.029]
+       const q=(i,j)=>[r+i*.042,yq+e*j*.029,zq+d*j*.029]
+       for(const side of [-1,1]){
+         sheet(p(-1,side),p(1,side),q(1,side),q(-1,side),0x1b1e23)
+         sheet(p(side,-1),p(side,1),q(side,1),q(side,-1),0x222428)
+       }
+       if(k<=12||k>=strip.length-12){
+         const center=k<=12?[r,low+.438,end+.67]:[r,high+.438,-27.175]
+         glass(center,[r,yp,zp],[r,yq,zq],center,0x99b5af)
+       }
+     }
+     for(let k=1;k<path.length;k++){
+       const [z,h]=path[k-1],[q,j]=path[k]
+       glass([r,h+.876,z],[r,j+.876,q],[r,j,q],[r,h,z],0x99b5af)
+       for(const v of [-.065,.065]){
+         sheet([r+v,h+.117,z],[r+v,j+.117,q],[r+v,j-.011,q],[r+v,h-.011,z],0x70736f)
+       }
+       plate(r,.13,z,h+.12,q,j+.12,0xafb4af)
+     }
+     for(const [z,h]of [[upper,high],[lower,low]]){
+       const edge=x+s*.519
+       S.glow([edge,h+.039,z-.1],[edge,h+.084,z-.1],[edge,h+.084,z+.1],[edge,h+.039,z+.1],0xf6eacc)
+     }
+   }
+ }
+ // 壁側と大階段側の間にある各列の境界。上端の案内と下端の進行表示。
+ for(let j=0;j<=4;j++){
+   const x=left+lane*j
+   if(j>0&&j<4){
+     slim(x,high+.37,-27.28,.216,.705,.121,0xb7b9b7)
+     slim(x,high+.55,-27.352,.184,.118,.01,0xe6e5e1)
+     slim(x,high+.565,-27.36,.153,.028,.005,0x9f3736)
+   }
+   const t=x+(j===0?.17:j===4?-.17:0)
+   rod(t,low+.48,end+1.02,.224,.96,.224,0xa7a69c)
+   rod(t,high+.453,-27.645,.154,.91,.154,0xb99f74)
+   slim(t,low+.762,end+1.13,.135,.225,.018,0x172421)
+   const col=j<3?0x32d580:0xe24636
+   const point=(a,b)=>[t+a,low+.762+b,end+1.14]
+   sheet(point(-.046,-.016),point(.046,-.016),point(.046,.016),point(-.046,.016),col)
+   if(j<3){
+     sheet(point(-.013,-.076),point(.013,-.076),point(.013,.038),point(-.013,.038),col)
+     sheet(point(-.049,.028),point(.049,.028),point(0,.082),point(-.049,.028),col)
+   }
+ }
+ // 降り口の2列の点状面、下階の各4枚幅。正確な敷設端と長手方向の位置は近似。
+ function warning(x,z,y,n,m,sign){
+   for(let a=0;a<n;a++)for(let b=0;b<m;b++){
+     const p=x+.3*(a-n*.5)+.002,q=p+.296,r=z+sign*(.3*b+.002),s=r+sign*.296
+     S.deck([p,y,r],[q,y,r],[q,y,s],[p,y,s],0xe2ac28)
+   }
+ }
+ warning(left+2*lane,-27.79,high+.009,21,1,-1)
+ warning(left+2*lane,-28.39,high+.009,21,2,-1)
+ for(const x of centers){
+   warning(x,end+1.23,low+.009,4,2,1)
+   for(const [z,h,dir,l] of [[upper,high,-1,-27.56],[lower,low,1,end+1.02]]){
+     for(const s of [-1,1])slim(x+s*.519,h+.024,(l+z)/2,.018,.02,Math.abs(l-z),0x292a2b)
+     slim(x,h+.024,z+dir*.46,1.004,.016,.012,0x292a2b)
+   }
+ }
+ // 1段を全列で共有。正面の蹴上げだけが直前の踏面まで伸び、両端では水平にそろう。
+ const unit=new T.Group(),step=faces(unit,'主出入口の踏段',null)
+ const yellow=0xf4a438
+ const top=(a,b,p,q,c)=>step([a,0,-p],[b,0,-p],[b,0,-q],[a,0,-q],c)
+ top(-.505,.505,0,.078,yellow)
+ top(-.505,.505,.945,1,yellow)
+ top(-.505,-.478,.078,.945,yellow)
+ top(.478,.505,.078,.945,yellow)
+ top(-.478,.478,.078,.945,0x46474b)
+ step([-.505,-1,0],[.505,-1,0],[.505,-.08,0],[-.505,-.08,0],0x292a2c)
+ step([-.505,-.08,0],[.505,-.08,0],[.505,0,0],[-.505,0,0],yellow)
+ step.finish()
+ const belt=new T.InstancedMesh(unit.children[0].geometry,finish(light,'frame'),n*4)
+ belt.name='夢洲駅・主出入口の踏段'
+ belt.instanceMatrix.setUsage(T.DynamicDrawUsage)
+ belt.boundingSphere=new T.Sphere(V(left+lane*2,(high+low)*.5,(end+stop)*.5),14)
+ near.add(belt)
+ const tr=new T.Matrix4()
+ function update(t,active,moving){
+   belt.visible=active
+   if(!active||!moving&&belt.count!==n*4)return
+   let count=0
+   for(let j=0;j<lanes.length;j++){
+     const dist=t*velocity*lanes[j]/pitch
+     const first=route.low+(dist-Math.floor(dist)-1)*pitch
+     let [u,h]=route.point(first),prev=h
+     for(let k=1;k<=n;k++){
+       const [next,y]=route.point(first+k*pitch)
+       const a=Math.max(0,u),b=Math.min(lower-upper,next)
+       if(b-a>.00001){
+         tr.makeScale(1,Math.max(.001,h-prev),b-a)
+         tr.setPosition(centers[j],low+h+.005,lower-a)
+         belt.setMatrixAt(count++,tr)
+       }
+       u=next;prev=h;h=y
+     }
+   }
+   belt.count=count
+   belt.instanceMatrix.needsUpdate=true
+ }
+ S.advance=update
+ return height
+}
+
 function stairwell(S){
  const {box,sheet,rod,glass,slim}=S
  const start=-26.43,high=floor(start),rise=.16,depth=.309
@@ -394,7 +574,7 @@ function stairwell(S){
  }
  sheet([-8.73,high,28.21],[8.73,high,28.21],[8.73,low,28.21],[-8.73,low,28.21],white)
  // 吹き抜け側に見える薄い立上り。階段とエスカレーターの勾配差は各段でふさぐ。
- const escalator=z=>high-(high-low)*Math.max(0,(z-stop)/(end-stop))
+ const escalator=stationBank(S,high,low,start,stop,end)
 
  sheet([-8.73,low,end],[8.73,low,end],[8.73,low,28.21],[-8.73,low,28.21],0x8c8782)
  for(let i=0;i<4;i++){
@@ -420,30 +600,6 @@ function stairwell(S){
        const a=y-15*rise*j/14,b=y-j*rise-(j===14?rise:0)
        rod(x+dx,(b+a+.89)/2,z+depth*j,.068,.89+a-b,.068,rail)
      }
-   }
- }
- // 四つの並列開口と欄干。外から見える先端の丸みまで。運行は再現していない。
- for(let i=0;i<4;i++){
-   const a=-8.73+i*1.6225,b=a+1.6225
-   sheet([a,high,start],[b,high,start],[b,high,stop],[a,high,stop],sill)
-   sheet([a,high,stop],[b,high,stop],[b,low,end],[a,low,end],lead)
- }
- for(let i=0;i<=4;i++){
-   const x=-8.52+i*1.535
-   let p=V(x,high,-27.175)
-   const middle=[x,high+.415,-27.175]
-   for(let k=1;k<=12;k++){
-     const q=V(x,high+.415-.415*Math.cos(k*pi/12),-27.175-.415*Math.sin(k*pi/12))
-     rod.bar(p,q,.078,lead)
-     glass(middle,p.toArray(),q.toArray(),middle,0xa9ccbf)
-     p=q
-   }
-   for(const [z,y]of [[stop,high],[end,low]]){
-     const q=V(x,y+.83,z)
-     rod.bar(p,q,.078,lead)
-     glass(p.toArray(),q.toArray(),[x,y,z],[x,p.y-.83,p.z],0xa9ccbf)
-     rod.bar(V(x,p.y-.788,p.z),V(x,y+.042,z),.156,steel)
-     p=q
    }
  }
 }
@@ -564,9 +720,10 @@ export function yumeshima(scene,light){
  for(const key of ['glass','sheet','cloth','deck','glow'])S[key].finish()
  for(const [builder,name]of sets)builder.add().name=name
  S.occlude.add()
- function update(p){
+ function update(p,seconds=0){
    const a=p.x-cx,b=p.z-cz
    near.visible=a*a+b*b<141*141
+   S.advance(seconds,near.visible,a*a+b*b<56*56)
  }
  return {group,block,update}
 }

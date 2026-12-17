@@ -73,6 +73,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   mesh.rotation.y=Math.atan2(-dz,dx)
   mesh.position.set(X,0,Z)
   meshes.push(mesh)
+  if(id==='075')rayTerraces(light.rig,X,Z,dx,dz)
   if(id==='219')forestPanes(meshes,light,mesh,info)
 }
 // 052の東側。西の小扉は別の開口。No.16 図1・8、Kaze-46、48、06OC95764E・95860E。
@@ -269,6 +270,23 @@ function foyer({meshes,local,quad,info}){
     quad(P(tip,B),P(tip,H),outer,[outer[0],B,outer[2]],0xe5e1dc)
   }
   return true
+}
+// 075。会場の詳細モデルは距離で入れ替わる。点灯区間は会場につき一度だけ登録。
+const rayHallRigs=new WeakSet()
+function rayTerraces(rig,X,Z,c,s){
+  if(!rig||rayHallRigs.has(rig))return
+  const at=(x,y,z)=>[X+c*x-s*z,y,Z+s*x+c*z]
+  function edge(l,h,z,r,H,q){
+    const length=Math.hypot(r-l,H-h,q-z)
+    rig.line(at(l,h+.035,z+.163),at(r,H+.035,q+.163),
+      [length*.364,length*.285,length*.115],.588,.153,.033,[s,.993,-c])
+  }
+  // RL-out02。階段状の縁と、逆向きに傾くスロープ。分割は軒の折れによる。
+  edge(-25.34,3.40,25.83,25.30,6.20,29.15)
+  edge(-25.77,8.05,23.29,24.58,6.20,26.42)
+  edge(.64,10.30,20.08,45.75,13.02,23.04)
+  edge(26.56,16.82,16.73,54.48,18.88,18.61)
+  rayHallRigs.add(rig)
 }
 // 075 レイガーデン。RL-out02・03、06OC95993B/C。ガラス戸の並ぶ部分を実測位置まで下げる。
 function rayHall({meshes,local,quad,face,info}){
@@ -547,12 +565,20 @@ function finishSushi(g,light,id){
       vec2 f=vec2(dot(d,vec2(.08717518,-.996193)),dot(d,vec2(.996193,.08717518)));
       float x=f.x+13.593+f.y-7.601;
       float h=(P.y-.547)/5.155;
-      float u=x+.027*sin(P.y*3.+time*2.1+x*5.)+.012*sin(8.*P.y+time*3.);
-      float fall=P.y+time*2.6;
-      float thin=1.-smoothstep(.006,.031,fwidth(x));
-      float stria=.428+.113*sin(21.*u+fall)*sin(14.*x-fall)+.072*sin(44.*u+fall*3.);
-      stria+=thin*(.072*sin(157.*u+fall*2.3)+.052*sin(81.*u-fall*5.));
-      float foam=1.-smoothstep(.085,.35,h-.027*sin(u*9.+time));
+      // 東角LEDの落水。映像0.60～3.60秒の縦方向の移動を表示面の距離に換算。
+      // 到達時間に沿って斑を落とす。外壁2面の角を同じ展開座標で通す。
+      float down=max(0.,5.702-P.y);
+      float delay=(sqrt(.52144+1.964*down)-.722)*1.01833;
+      float phase=delay-time;
+      float u=x+.017*sin(x*5.+phase*7.)+.008*sin(phase*17.-x*11.);
+      float dx=fwidth(x),dt=fwidth(delay);
+      float broad=1.-smoothstep(.028,.099,max(dx,dt*.73));
+      float fine=1.-smoothstep(.009,.036,max(dx,dt*.64));
+      float flow=noise2(vec2(u*13.84,phase*9.8));
+      float lace=noise2(vec2(u*35.5+10.23,phase*17.75+.72*x));
+      float thread=noise2(vec2(x*6.57,4.+phase*.71));
+      float stria=.431+broad*(.312*flow+.311*thread)+fine*.461*lace;
+      float foam=1.-smoothstep(.14,.305,h-.023*sin(x*8.+time*2.));
       float veil=(1.-.652*smoothstep(1.41,2.04,abs(x-.282)))*stria;
       result=mix(vec3(.175,.197,.422),vec3(.725,.796,1.),clamp(foam*.415+veil,0.,1.))*(1.-.4*night);
     }else if(U.x>.5){

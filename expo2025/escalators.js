@@ -66,7 +66,7 @@ function removeOld(ring){
 }
 
 // 踏段のピンを弧長で送り、水平区間→円弧→等勾配→円弧→水平区間をつなぐ。
-function track(b){
+export function track(b){
   const a=PI/6,r=2.25,arc=r*a,rise=r*(1-cos(a))
   const run=(b.h-2*rise)/sin(a),reach=2*r*sin(a)+run*cos(a)
   const u0=(b.exit+b.comb-reach)*.5,u1=u0+reach,total=run+2*arc
