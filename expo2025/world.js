@@ -7,6 +7,7 @@ import {rinnLight} from './rinn-light.js'
 import {malaysiaName} from './malaysia-name.js'
 import {canadaLight,canadaName} from './canada-light.js'
 import {czechGlass} from './czech-glass.js'
+import {italyFoyer,italyLeft} from './italy-foyer.js'
 import {coBeingFeet} from './co-being-feet.js'
 import {bulgariaSash} from './bulgaria-sash.js'
 import {brocadeRear} from './brocade-rear.js'
@@ -16,6 +17,7 @@ import {monacoGlazing} from './monaco-glazing.js'
 import {japanBoard} from './japan-board.js'
 import {luxFrame,luxRoof} from './lux-frame.js'
 import {angolaSide} from './angola-side.js'
+import {cellCourt} from './cell-court.js'
 import {kuraFront} from './kura-front.js'
 import {nepalCourt} from './nepal-court.js'
 import {courtRibbon} from './court-ribbon.js'
@@ -40,6 +42,7 @@ import {motherRibs} from './mother-ribs.js'
 import {malaysiaLower} from './malaysia-lower.js'
 import {walletBays} from './wallet-bays.js'
 import {travelRoom} from './travel-room.js'
+import {podlasiePanel} from './podlasie-panel.js'
 import {koreaRail} from './korea-rail.js'
 import {luxAnnex} from './lux-annex.js'
 import {luxRail} from './lux-rail.js'
@@ -56,12 +59,14 @@ import {nuriFlags} from './nuri-flags.js'
 import {kansaiSides} from './kansai-sides.js'
 import {waInfo} from './wa-info.js'
 import {nordicExit} from './nordic-exit.js'
+import {dhowBasin} from './dhow-basin.js'
 import {powerSkin} from './power-skin.js'
 import {womenTrellis} from './women-trellis.js'
 import {nomoShell} from './nomo-shell.js'
 import {nomoCues} from './nomo-cues.js'
 import {romaniaEntries} from './romania-entries.js'
 import {thaiEnds} from './thai-ends.js'
+import {equilibriumCrown} from './equilibrium-crown.js'
 import {emiratesPalms} from './emirates-palms.js'
 import {measuredBays} from './measured-bays.js'
 import {windowRuns} from './window-runs.js'
@@ -208,6 +213,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   canadaName(ring,light)
   scene.add(...low,...ring)
   await parvis(scene,light,ring)
+  italyLeft(scene,ring,light)
   const austria=await staff(scene,light,ring,gateSigns)
   const gateways=await portals(scene,light)
   progress(84)
@@ -288,6 +294,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='46')sumitomoHall.split(meshes)
     entries.split(g.key,meshes)
     if(g.key==='56')helvetia.split(meshes)
+    if(g.key==='47')dhowBasin(meshes,light)
     shore.split(g.key,meshes)
     if(g.key==='47')stair.split(meshes)
     if(g.key==='52')austria.split(meshes)
@@ -305,6 +312,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='59')nordicScreen(meshes,light)
     if(g.key==='56')canadaLight(meshes,light)
     if(g.key==='60')czechGlass(meshes,light)
+    if(g.key==='40')italyFoyer(meshes,light)
     if(g.key==='49')coBeingFeet(meshes,light)
     if(g.key==='77')bulgariaSash(meshes,light)
     if(g.key==='30')brocadeRear(meshes,light)
@@ -312,6 +320,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='71')ukBlock(meshes,light)
     if(g.key==='11')luxFrame(meshes,light)
     if(g.key==='88')angolaSide(meshes,light)
+    if(g.key==='68')cellCourt(meshes,light)
     if(g.key==='27')kuraFront(meshes,light)
     measuredBays(g.key,meshes,light)
     windowRuns(g.key,meshes,light)
@@ -340,6 +349,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='13')malaysiaLower(meshes,light)
     if(g.key==='4')walletBays(meshes,light)
     if(g.key==='4')travelRoom(meshes,light)
+    if(g.key==='69')podlasiePanel(meshes,light)
     if(g.key==='4')koreaRail(meshes,light)
     if(g.key==='11')luxAnnex(meshes,light)
     if(g.key==='11')luxRail(meshes,light)
@@ -363,6 +373,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='13')rinnLight(meshes,light)
     if(g.key==='70')romaniaEntries(meshes,light)
     if(g.key==='7')thaiEnds(meshes,light)
+    if(g.key==='88')equilibriumCrown(meshes,light)
     if(g.key==='47')emiratesPalms(meshes,light)
     if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
     pavilionNight(g.key,meshes)
