@@ -39,7 +39,7 @@ export function finish(renderer,camera,light,mobile,film){
   // 8標本で各軸の8区間を一巡。連続する二点は中心を挟む。
   const offsets=[-1,-3,1,3,5,-7,-5,7,-7,-1,7,1,-3,5,3,-5]
   let phase=0,weight=0,temporal=false,centerX=0,centerY=0,previousSun=-9,lastFocal=0,lastOffsetX=0,lastOffsetY=0,rest=0
-  function begin(action,low){
+  function begin(action,low,newReflection){
     const lines=!film&&!action&&uniforms.lens.value<.001
     temporal=lines&&!low
     const mat=camera.projectionMatrix.elements
@@ -49,7 +49,7 @@ export function finish(renderer,camera,light,mobile,film){
     const travel=lastEye.distanceTo(camera.position)
     const pixels=rt.height*mat[5]*angle+rt.height*Math.abs(mat[5]-lastFocal)*.5+
       .5*(rt.width*Math.abs(centerX-lastOffsetX)+rt.height*Math.abs(centerY-lastOffsetY))
-    if(!temporal||pixels>48||travel>1.6||Math.abs(power-previousSun)>.015)weight=0
+    if(newReflection||!temporal||pixels>48||travel>1.6||Math.abs(power-previousSun)>.015)weight=0
     rest=weight&&pixels<.003&&travel<.0001&&Math.abs(power-previousSun)<.00005?Math.min(24,rest+1):0
     lastFocal=mat[5];lastOffsetX=centerX;lastOffsetY=centerY
     previousSun=power

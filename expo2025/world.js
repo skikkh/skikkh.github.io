@@ -449,10 +449,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     stair.update(camera,!!byGroup['47']?.hi)
     eastNtt.update(camera,seconds,!!byGroup['0']?.hi)
     // ショーをシークしても、散策中の鏡膜と音は同じ連続時刻を使う。
-    pavilion.update(camera,travelClock,!!byGroup['60']?.hi)
+    const newReflection=pavilion.update(camera,travelClock,byGroup['60'])
     waReflection?.(camera,!!byGroup['17']?.hi)
     infinity.update(camera,seconds)
-    post.begin(active||jets.material.uniforms.mode.value!==0,lightweight)
+    post.begin(active||jets.material.uniforms.mode.value!==0,lightweight,newReflection)
     try{
       draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
       post.composite()

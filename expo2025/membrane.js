@@ -26,7 +26,8 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   const table=new Map()
   const probe=V(-31.56,4.19,158.43)
   const hdr=renderer.extensions.has('EXT_color_buffer_float')
-  const cube=new T.WebGLCubeRenderTarget(mobile?256:film?1024:512,{type:hdr?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+  const makeTarget=()=>new T.WebGLCubeRenderTarget(mobile?256:film?1024:512,{type:hdr?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
+  const cube=makeTarget()
   const camera=new T.CubeCamera(.12,6500,cube)
   camera.position.copy(probe)
   const group=new T.Group()
@@ -218,23 +219,80 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
       m.material=[m.material,mirror]
     }
     patches.finish()
-    last=''
+    last='';face=0;pending=null
   }
-  function update(view,sec,loaded){
+  // 携帯では、表示中の6面を残したまま次の景色を1面ずつ撮る。
+  // 初回だけは映り込みがそろうまで区画の遠景をそのまま見せる。
+  let front=null,back=cube,face=0,collecting='',pending=null
+  function showDetail(on){
+    for(const m of pending.lo)m.visible=!on
+    for(const m of pending.hi)m.visible=on
+  }
+  function captureFace(){
+    if(!back)back=makeTarget()
+    const target=renderer.getRenderTarget(),index=renderer.getActiveCubeFace()
+    const level=renderer.getActiveMipmapLevel(),xr=renderer.xr.enabled
+    const texture=back.texture,mips=texture.mipmapsAutoUpdate
+    if(camera.coordinateSystem!==renderer.coordinateSystem){
+      camera.coordinateSystem=renderer.coordinateSystem
+      camera.updateCoordinateSystem()
+    }
+    camera.updateMatrixWorld(true)
+    try{
+      renderer.xr.enabled=false
+      texture.mipmapsAutoUpdate=face===5&&mips
+      renderer.setRenderTarget(back,face)
+      renderer.render(scene,camera.children[face])
+    }finally{
+      texture.mipmapsAutoUpdate=mips
+      renderer.setRenderTarget(target,index,level)
+      renderer.xr.enabled=xr
+    }
+    if(++face<6)return false
+    face=0
+    texture.needsPMREMUpdate=true
+    uniforms.localScene.value=texture
+    const previous=front
+    front=back;back=previous
+    return true
+  }
+  function update(view,sec,tile){
     const state=reading(sec,light.uniforms.night.value>.5)
     uniforms.letter.value=applyLight(light.uniforms.hornSignal.value,state)
     drive(state,uniforms)
-    group.visible=loaded
-    if(!loaded)return
+    group.visible=!!tile?.hi
+    if(!group.visible){
+      face=0;pending=null
+      if(mobile&&back&&front){back.dispose();back=null}
+      return
+    }
     const u=light.uniforms
     const key=[u.night.value,u.dream.value,u.rain.value,Math.round(u.after.value*13),Math.round(u.dusk.value*10),Math.round(u.sun.value.x*10)].join('.')
-    if(key===last&&Math.abs(sec-frame)<(film?4:6))return
-    last=key;frame=sec
+    if(!face&&key===last&&Math.abs(sec-frame)<(film?4:6))return
+    if(key!==collecting){collecting=key;face=0}
+    if(mobile&&!front){
+      if(!pending)pending={lo:tile.lo,hi:tile.hi.filter(m=>m.visible)}
+      showDetail(true)
+    }
     const old=u.wetMirror.value,level=u.wetLevel.value
     u.wetMirror.value=null;u.wetLevel.value=-100
     reflect.visible=mirror.visible=group.visible=false
-    try{camera.update(renderer,scene)}
-    finally{reflect.visible=mirror.visible=group.visible=true;u.wetMirror.value=old;u.wetLevel.value=level}
+    try{
+      if(mobile){
+        if(!captureFace())return
+        pending=null
+      }else camera.update(renderer,scene)
+      // 切り替え時は前の時刻の鏡面や遠景を残像にしない。
+      const changed=mobile&&last!==key
+      last=key;frame=sec
+      return changed
+    }finally{
+      if(pending)showDetail(false)
+      reflect.visible=group.visible=!pending
+      mirror.visible=true
+      u.wetMirror.value=old;u.wetLevel.value=level
+    }
   }
+
   return {split,update,prepare,group,horns}
 }
