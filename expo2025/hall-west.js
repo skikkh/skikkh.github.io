@@ -1,3 +1,4 @@
+import {stopStems,stopSurface,stopEdges,stopPlants,stopTrees} from './stop-verge.js'
 // E52 西側。元番号、旧X/Z、実測幹心、植樹ます中心と半径、比高、幹の節、地被32方向。
 // 06OC95992C・95993C、協会RL-out05・06。細枝の接続と葉・草の密度、径、色と土の比高は描画近似。
 const row=[
@@ -8,6 +9,7 @@ const row=[
 ]
 const tau=2*Math.PI,cos=Math.cos,sin=Math.sin
 export function westStems(trees){
+ stopStems(trees)
  for(const [,a,b,x,z]of row){
    const i=trees.findIndex(t=>t[0]===a&&t[1]===b)
    if(i<0)continue
@@ -22,6 +24,7 @@ export function westStems(trees){
  }
 }
 export function westSurface(cells,key){
+ stopSurface(cells,key)
  for(const [,,,,,x,z,r]of row){
    for(let i=Math.floor(5*x)-7;i<=Math.ceil(5*x)+7;i++)
    for(let j=Math.floor(5*z)-7;j<=Math.ceil(5*z)+7;j++){
@@ -34,6 +37,7 @@ export function westSurface(cells,key){
  }
 }
 export function westEdges(register){
+ stopEdges(register)
  for(const [,,,,,x,z,r]of row)register(x,z,r+.22)
 }
 function rise(t,h){return .004+h*(1-Math.min(1,t**1.7))}
@@ -215,7 +219,7 @@ function shape(T,record,lod){
 function westLight(soil){
  const a='float lambert=sat(dot(n,sun));'
  soil.fragmentShader=soil.fragmentShader.replace(a,`
-   if(P.x>275.&&P.x<299.&&P.z>173.&&P.z<202.){
+   if((P.x>275.&&P.x<299.&&P.z>173.&&P.z<202.)||(P.x< -413.&&P.x> -426.&&P.z< -148.&&P.z> -157.)){
      float closeUp=1.-smoothstep(4.,12.,dist);
      float daylight=(1.-after)*(.98-.42*dusk);
      gloss=.028;
@@ -263,10 +267,11 @@ function westLight(soil){
 export function westPlants(T,scene,soil){
  westLight(soil)
  mound(T,scene,soil)
- const list=row.map(record=>{
+ const groundCover=stopPlants(T,scene,soil)
+ const list=row.concat(stopTrees).map(record=>{
    const [id,,,x,z]=record
    const mesh=new T.Mesh(shape(T,record,2),soil)
-   mesh.name='E52西の株・'+id
+   mesh.name=(id<3000?'西ゲート南②・':'E52西の株・')+id
    mesh.scale.setScalar(11);mesh.position.set(x,0,z)
    scene.add(mesh)
    let level=2
@@ -279,5 +284,5 @@ export function westPlants(T,scene,soil){
      mesh.geometry=cache[next]??=shape(T,record,next)
    }
  })
- return p=>{for(const change of list)change(p)}
+ return p=>{groundCover(p);for(const change of list)change(p)}
 }

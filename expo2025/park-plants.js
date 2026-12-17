@@ -35,13 +35,14 @@ export function measuredPlants(T,scene,mat){
  // 遠景も同じ節と枝の接続を使い、見えない細片だけをまとめる。
  function shape(n,code,far){
    const row=n>=trees.length?allStems[n-trees.length]:null,plot=row?row[7]:openPlots[n-2],id=row?row[3]:trees[n][3]
-   const north=row&&(id>5300||id===5205)
+   const stall=row&&id>=5278&&id<=5298
+   const north=row&&(id>5300||id===5205||stall)
    let seed=id||(n?5456:5395)
    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
    const data=atob(code),byte=i=>data.charCodeAt(i),pts=[],children=[]
    for(let j=0;j<data.length;j+=7){
      const parent=byte(j)+256*byte(j+1)
-     const p=V((byte(j+2)<<24>>24)*.02,byte(j+3)*(id===5319?1/32:.025),(byte(j+4)<<24>>24)*.02)
+     const p=V((byte(j+2)<<24>>24)*.02,byte(j+3)*(id===5319||id===5282?1/32:.025),(byte(j+4)<<24>>24)*.02)
      children.push(0)
      if(parent!==65535)children[parent]++
      pts.push([parent,p,byte(j+5)*.001,byte(j+6)/255])
@@ -66,7 +67,7 @@ export function measuredPlants(T,scene,mat){
        point(a.clone().addScaledVector(u,ra).addScaledVector(d,-.3*ra),c,f*(a.y<.05?.54:.98))
        point(b.clone().addScaledVector(u,rb).addScaledVector(d,.32*rb),c,f)
        ix.push(k,l,k+1,l+1,k+1,l)
-       if(j>=2)ix.push(start,start+2*j,start+2*j-2,start+1,start+2*j-1,start+2*j+1)
+       if(far!==2&&j>=2)ix.push(start,start+2*j,start+2*j-2,start+1,start+2*j-1,start+2*j+1)
      }
    }
    function blade(a,angle,len,w,up,c,f){
@@ -75,6 +76,13 @@ export function measuredPlants(T,scene,mat){
      const side=V(-h.z,.38*rand()-.19,h.x).multiplyScalar(w)
      const m=a.clone().addScaledVector(d,.47).addScaledVector(axis,.25*w)
      const k=point(a,c,.56*f)
+     if(far===2){
+       point(m.clone().add(side),c,.83*f)
+       point(m.clone().sub(side),c,.94*f)
+       point(a.clone().add(d),c,(.88+rand()*.27)*f)
+       ix.push(k,k+1,k+3,k,k+3,k+2)
+       return
+     }
      point(m.clone().add(side),c,.83*f)
      point(m.clone().addScaledVector(axis,.34*w),c,1.07*f)
      point(m.clone().sub(side),c,.94*f)
@@ -82,7 +90,7 @@ export function measuredPlants(T,scene,mat){
      ix.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3)
    }
    // 上下を追跡した幹を滑らかにつなぐ。分岐で親と同じ太さの子を複製しない。
-   const bark=row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
+   const bark=stall?[165,151,137]:row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
    const forks=pts.map(()=>[]),branchStart=new Map()
    for(const [j,[id]]of pts.entries())if(id!==65535)forks[id].push(j)
    function spine(k){
@@ -122,7 +130,7 @@ export function measuredPlants(T,scene,mat){
          }
        }
        const end=pos.length/3-m
-       for(let j=2;j<m;j++)ix.push(first,first+j,first+j-1,end,end+j-1,end+j)
+       if(far!==2||k<8)for(let j=2;j<m;j++)ix.push(first,first+j,first+j-1,end,end+j-1,end+j)
        spine(last)
      }
    }
@@ -134,7 +142,7 @@ export function measuredPlants(T,scene,mat){
      if(children[i]||b.y<1.57)continue
      const d=b.clone().sub(a).normalize()
      seed=i+8191*(n+2)
-     const leaf=north?light>(id===5320?.051:id===5317?.063:.039):row?light>(id===53||id===57?.071:id===7?.068:.031):plot?light>(id===5447?.039:id===5437?.021:id===5415?.11:.062):n?light>.169:light>.018
+     const leaf=stall?light>(id===5292?.085:id===5282?.008:id===5286?.013:.056):north?light>(id===5320?.051:id===5317?.063:.039):row?light>(id===53||id===57?.071:id===7?.068:.031):plot?light>(id===5447?.039:id===5437?.021:id===5415?.11:.062):n?light>.169:light>.018
      if(far&&!leaf)continue
      for(let j=0;j<(far?2:row?leaf?4:2:leaf?5:3);j++){
        const t=.24+j*(far?.55:row?.226:.176),angle=rand()*tau,tip=a.clone().lerp(b,t)
@@ -144,12 +152,23 @@ export function measuredPlants(T,scene,mat){
        const count=far?3:row?3+Math.floor(rand()*2+light*5):(plot?3:n?2:5)+Math.floor((plot?3:5)*light+rand()*2)
        for(let u=0;u<count;u++){
          const joint=tip.clone().lerp(end,(u+1)/count)
-         const green=rand()<(north?id===5205?.68:id===5320?.82:id===5319?.73:.47:row?id===53||id===57?.89:id===5?.65:.42:id===5447?.16:id===5437?.33:plot?.89:n?.29:.82)
+         const green=rand()<(stall?id===5292?.34:id===5278?.81:.68:north?id===5205?.68:id===5320?.82:id===5319?.73:.47:row?id===53||id===57?.89:id===5?.65:.42:id===5447?.16:id===5437?.33:plot?.89:n?.29:.82)
          blade(joint,angle+u*2.396,(.042+.041*rand())*(far?1.59:n?1:1.15),(.015+.017*rand())*(far?1.85:n?1:1.14),.027-.066*rand(),green?[122,159,61]:[182,146,64],.64+.5*rand())
        }
      }
    }
    // 低い葉群の開きと草丈。座板・脚から離し、葉元は植樹穴内の土へ埋める。
+   const rise=id===5292?.114:id===5282?.085:0
+   if(rise){
+     const m=24,base=point(V(0,rise,0),[78,65,39],.7)
+     for(let i=0;i<4;i++)for(let j=0;j<m;j++){
+       const t=j*tau/m,r=[.205,.39,.592,.775][i],h=[rise,.063,.031,.008][i]
+       const a=point(V(r*Math.cos(t),h,r*Math.sin(t)),[81,69,44],.7+.24*Math.cos(11*t+i))
+       const b=j===m-1?a-m+1:a+1
+       if(i)ix.push(a-m,b,a,a-m,b-m,b)
+       else ix.push(base,b,a)
+     }
+   }
    if(plot){
      // 231-0では案内板と反対側、230-2ではカメラから奥側、232-3はほぼ土、233-2は外周まで草。
      const origin=row||trees[n],dx=plot[0]-origin[0],dz=plot[1]-origin[1],R=plot[3]
@@ -204,21 +223,26 @@ export function measuredPlants(T,scene,mat){
    }else for(let i=0;i<(row?far?37:109:far?72:168);i++){
      seed=(i+173)*107979+(n+1)*831713
      const a=tau*rand(),r=.25+.566*Math.sqrt(rand())
-     const x=r*Math.cos(a),z=r*Math.sin(a)
+     const x=r*Math.cos(a)*(stall?.932:1),z=r*Math.sin(a)*(stall?.932:1)
      // 実測座板の支持脚と水平材に寄せない。
      const slot=(row?a-row[6]:a+(n?.392:.15))*6
-     const limit=Math.cos(slot)>.53?.838:.952
+     const limit=stall?.827:Math.cos(slot)>.53?.838:.952
      const f=.48+.34*(1+Math.sin(a*3+.7))*.5+.3*rand()
      const cover=north?(.61+.31*Math.cos(a-(id===5320?-1.64:id===5319?-2.44:id===5314?.36:2.47))):row?(.54+.34*Math.cos(a-(id===53?-.82:id===57?.77:id===52?-2.11:id===1?1.9:id===3?.31:id===5?-1.7:0))):n?1:.57+.43*Math.max(0,Math.cos(a-.16))
-     const high=row?(.086+.141*f+.131*rand())*Math.max(.46,cover):((n?.161:.201)*f+.157*rand())*cover
-     for(let j=0;j<(row?far?3:6:far?4:9);j++){
+     const high=stall?(.57+.61*rand())*(id===5278?.25:id===5292?.18:id===5282?.123:.145):row?(.086+.141*f+.131*rand())*Math.max(.46,cover):((n?.161:.201)*f+.157*rand())*cover
+     for(let j=0;j<(far===2?2:row?far?3:6:far?4:9);j++){
        const angle=tau*rand()
        const root=V(x+.074*(rand()-.5),.009,z+.074*(rand()-.5))
-       const h=high*(.48+.44*rand()),w=(row?.006+.005*rand():.009+.009*rand())*(far?1.8:1.)
+       if(rise){
+         const d=Math.hypot(root.x,root.z)
+         const y=d<=.205?rise:d<.39?rise+(.063-rise)*(d-.205)/.185:d<.592?.063-.032*(d-.39)/.202:.031-.023*(d-.592)/.183
+         root.y=Math.max(.009,y-.009)
+       }
+       const h=high*(.48+.44*rand()),w=(row?.006+.005*rand():.009+.009*rand())*(far===2?2.57:far?1.8:1.)
        const base=point(root,[36,57,18],f)
        for(let s=1;s<=2;s++){
         const t=s*.5,d=(.042+.094*rand())*t*t
-        const q=V(root.x+Math.cos(angle)*d,.009+h*(s===1?.71:1),root.z+Math.sin(angle)*d)
+        const q=V(root.x+Math.cos(angle)*d,root.y+h*(s===1?.71:1),root.z+Math.sin(angle)*d)
         const u=V(-Math.sin(angle)*w,0,Math.cos(angle)*w)
         const scale=Math.max(1,Math.hypot(q.x,q.z)/limit)
         q.x/=scale;q.z/=scale
@@ -319,23 +343,34 @@ export function measuredPlants(T,scene,mat){
    const normals=g.getAttribute('normal').array,packed=new Int8Array(normals.length)
    for(let i=0;i<packed.length;i++)packed[i]=Math.round(127*normals[i])
    g.setAttribute('normal',new T.BufferAttribute(packed,3,true))
-   // 5319は原点から9m以内、他は7m以内。量子化誤差は軸当たり約0.14mm以下。
-   const points=new Int16Array(pos.length),unit=id===5319?3640:4681
+   // 5282・5319は原点から9m以内、他は7m以内。量子化誤差は軸当たり約0.14mm以下。
+   const points=new Int16Array(pos.length),unit=id===5319||id===5282?3640:4681
    for(let i=0;i<points.length;i++)points[i]=Math.round(pos[i]*unit)
    g.setAttribute('position',new T.BufferAttribute(points,3,true))
    return g
  }
  const list=trees.concat(allStems).map(([ox,oz,code],n)=>{
-   const coarse=shape(n,code,true)
+   const id=allStems[n-trees.length]?.[3],stall=id>=5278&&id<=5298
+   const coarse=shape(n,code,stall?2:true)
    const m=new T.Mesh(coarse,mat)
    const extra=allStems[n-trees.length]
-   m.scale.setScalar(extra?.[3]===5319?9:7)
+   m.scale.setScalar(extra?.[3]===5319||extra?.[3]===5282?9:7)
    m.name=extra?.[7]?'座面なしの株・'+extra[3]:n>=trees.length?'座面の植栽・'+extra[3]:n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
    m.position.set(ox,0,oz)
    scene.add(m)
-   let fine=null,close=false
+   let fine=null,close=false,mid=null,level=2
    return p=>{
      const d=(p.x-ox)**2+(p.z-oz)**2+(p.y-2.5)**2
+     if(stall){
+       const current=d<(level===0?14:10)**2?0:d<(level===2?31:38)**2?1:2
+       if(level!==current){
+         level=current
+         if(level===0&&!fine)fine=shape(n,code,false)
+         if(level===1&&!mid)mid=shape(n,code,true)
+         m.geometry=level===2?coarse:level===1?mid:fine
+       }
+       return
+     }
      if(n>=trees.length?(close?d<14**2:d>=10**2):n>1?(close?d<22**2:d>=16**2):(close?d<43**2:d>=34**2))return
      close=!close
      if(close&&!fine)fine=shape(n,code,false)

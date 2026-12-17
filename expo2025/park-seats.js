@@ -1,3 +1,4 @@
+import {westKiosks,westKiosksBlocked} from './park-kiosks.js'
 import {westBed,sizeMonaco} from './monaco-palms.js'
 import {alignSchool,schoolBed,schoolBlocked} from './school-border.js'
 import {westEdges,westPlants} from './hall-west.js'
@@ -291,7 +292,7 @@ const post218=[-46.56,61.399]
 register(...post218,.322)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
- if(springBlocked(x,z)||canyonBlocked(x,z)||schoolBlocked(x,z)||westBed(x,z))return true
+ if(westKiosksBlocked(x,z)||springBlocked(x,z)||canyonBlocked(x,z)||schoolBlocked(x,z)||westBed(x,z))return true
  const group=cells.get(cell(x,z))
  if(group)for(const [u,v,r,foot] of group){
    const a=x-u,b=z-v
@@ -309,7 +310,7 @@ export function parkSeatBlocked(x,z){
 export function fitParkFoliage(t,rows,ground){
  if(t.x===-240&&t.z===-256)return canyonFoliage(t,rows)
  // 座面内で置換する7株。区画内で低木を二重生成しない。
- const north=t.x>=-40&&t.x<=-24&&t.z>=96&&t.z<=112
+ const north=t.x>=-40&&t.x<=-24&&t.z>=96&&t.z<=112||t.x>=-8&&t.x<=24&&t.z>=72&&t.z<=88
  if(north||t.x>=-48&&t.x<=-32&&t.z>=120&&t.z<=152){
    for(const [x,z] of north?northStems:stems){
      if(x<t.x-1||x>t.x+9||z<t.z-1||z>t.z+9)continue
@@ -696,6 +697,7 @@ export function parkSeats(scene,light){
  add('円形ベンチ',seats,circle(),metal)
  add('緑の日傘',umbrellas,shade(),matte)
  add('広場案内・筐体',guides,guide(),metal)
+ const kiosks=westKiosks(group,light,metal,shadow)
  const faces=lettering(group,light)
  for(const [x,z,a] of guides)shadow(x,z,1.14,.42,.47,-a,.004,.23)
  add('中央左・設備柱',[mast],fixture(),metal)
@@ -728,6 +730,7 @@ export function parkSeats(scene,light){
  shadow.add()
  scene.add(group)
  return p=>{
+   kiosks(p)
    updateGarden(p)
    updatePlants(p)
    west(p)
