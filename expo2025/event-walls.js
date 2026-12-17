@@ -1,3 +1,4 @@
+import {addShinePorch} from './shine-porch.js'
 import {coolSeats} from './cool-spot-interior.js'
 // 案内用の建物番号と実測した座標の両方で照合する。対象外の壁・後ろの入口・演出は既存のまま。
 import * as T from './lib/three.module.min.js'
@@ -47,9 +48,9 @@ function build(meshes,light,id,X,Z,dx,dz,make){
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
     material=light.material(0,null,[1,1,1],true,true,id==='120'?3:id==='215'?46:id==='229'?61:id==='256'?84:44)
   }else if(id==='193')material=finishSushi(g,light,info.venue)
-  else if(id==='028'||id==='058'||id==='075'||id==='109'){
+  else if(id==='028'||id==='075'||id==='109'){
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
-    material=light.material(0,null,[1,1,1],true,true,id==='028'?24:id==='058'?46:id==='075'?57:1)
+    material=light.material(0,null,[1,1,1],true,true,id==='028'?24:id==='075'?57:1)
   }else if(id==='052'){
     // 既存の外壁照明を同じ建築物IDで使い、なだらかな部分だけ頂点法線を利用する。
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
@@ -201,74 +202,6 @@ function gallery({meshes,local,quad,front,block,info}){
     quad([x,y-.146,-.04],[X,Y-.146,-.04],[X,Y-.146,-.194],[x,y-.146,-.194],0x97948f)
   }
   block(.145,.298,4.99,6.42,-14.57,-14.42,0xbcbab3)
-  return true
-}
-// 058の1階。協会VR E11-03、06、点群の円弧と両端の建具。上の投影面は触らない。
-function foyer({meshes,local,quad,info}){
-  const g=meshes.find(m=>m.userData.label==='3-46-0')?.geometry
-  if(!g?.index)return
-  const ix=g.index.array,p=g.attributes.position,cut=[],upper=[]
-  const angle=([x,y,z])=>Math.atan2(z-.035,x-14.22)*180/Math.PI
-  for(let j=0;j<ix.length;j+=3){
-    const a=[0,1,2].map(k=>local(p,ix[j+k]))
-    if(!a.every(([x,y,z])=>x>35.95&&x<50.2&&z> -6.1&&z<27.49&&y<4.56))continue
-    if(!a.some(q=>q[1]<0)||!a.some(q=>q[1]>4.53))continue
-    cut.push(j)
-    for(const q of a)if(q[1]>4.53&&!upper.some(v=>Math.abs(angle(v)-angle(q))<.02))upper.push(q)
-  }
-  if(cut.length!==14||upper.length!==8)return
-  upper.sort((a,b)=>angle(a)-angle(b))
-  if(Math.abs(angle(upper[0])+9.796)>.04||Math.abs(angle(upper.at(-1))-51.478)>.04)return
-  info.venue=g.attributes.venue.getX(ix[cut[0]])
-  for(const j of cut)ix[j+1]=ix[j+2]=ix[j]
-  g.index.needsUpdate=true
-  const l=-9.2,r=45.05,H=4.541,B=-.024,wall=0xd8cdc0
-  function polar(a,r,y,w=0){
-    const k=a*Math.PI/180,c=Math.cos(k),s=Math.sin(k)
-    return [14.22+c*r-s*w,y,.035+s*r+c*w]
-  }
-  const back=y=>31.4-.327*y
-  // 切り取った縁に天井をつなぐ。庇の外周は既存のまま。
-  for(let j=0;j<upper.length-1;j++){
-    const a=upper[j],b=upper[j+1]
-    quad(a,b,polar(angle(b),29.73,H),polar(angle(a),29.73,H),0x221e20)
-  }
-  for(let j=0;j<54;j++){
-    const a=l+(r-l)*j/54,b=l+(r-l)*(j+1)/54
-    quad(polar(a,back(B),B),polar(a,back(H),H),polar(b,back(H),H),polar(b,back(B),B),wall)
-  }
-  // 内壁から放射状に伸びる軒裏。点群の周期とE11-06中央の明暗間隔で近似。
-  for(let j=0;j<108;j++){
-    const a=l+(r-l)*(j+.5)/108
-    const inside=back(H-.13),outside=35.31
-    const p=(R,d,y)=>polar(a,R,H-y,d)
-    for(const s of [-.027,.027])quad(p(inside,s,.13),p(outside,s,.13),p(outside,s,0),p(inside,s,0),0x29262a)
-    quad(p(inside,-.027,.13),p(outside,-.027,.13),p(outside,.027,.13),p(inside,.027,.13),0x464345)
-    quad(p(outside,-.027,.13),p(outside,.027,.13),p(outside,.027,0),p(outside,-.027,0),0x302d30)
-  }
-  for(const [a,sign,tip,outer]of [[l,1,36.82,upper[0]],[r,-1,36.25,upper.at(-1)]]){
-    const P=(R,y,d=0)=>polar(a,R,y,d*sign)
-    const sill=.105,lintel=3.16,first=31.43,last=tip-.34
-    function panel(x,X,y,Y,d,t){quad(P(x,y,d),P(x,Y,d),P(X,Y,d),P(X,y,d),t)}
-    function frame(x,X,y,Y,d,t){
-      panel(x,X,y,Y,d,t)
-      for(const u of [x,X])quad(P(u,y),P(u,Y),P(u,Y,d),P(u,y,d),0x332f2b)
-      for(const h of [y,Y])quad(P(x,h),P(X,h),P(X,h,d),P(x,h,d),0x332f2b)
-    }
-    // 両側の戸当たり、方立、足元と欄間。内部の人物や催事ごとの仮設掲示を作らない。
-    quad(P(back(B),B),P(back(H),H),P(first,H),P(first,B),0x342e2b)
-    panel(first,last,lintel,H,0,0x302b2b)
-    panel(first,last,B,sill,0,0x423d3b)
-    panel(first,last,sill,lintel,0,0x1e1d20)
-    frame(first,last,lintel-.065,lintel+.06,.072,0x554b43)
-    frame(first,last,sill,sill+.105,.072,0x665f58)
-    for(let k=0;k<=5;k++){
-      const x=first+(last-first)*k/5
-      frame(x-.039,x+.039,sill+.105,lintel-.065,.072,0x554b43)
-    }
-    panel(last,tip,B,H,0,0xe3dfd9)
-    quad(P(tip,B),P(tip,H),outer,[outer[0],B,outer[2]],0xe5e1dc)
-  }
   return true
 }
 // 075。会場の詳細モデルは距離で入れ替わる。点灯区間は会場につき一度だけ登録。
@@ -2428,7 +2361,7 @@ export function eventWalls(key,meshes,light){
   if(key==='84')build(meshes,light,'256',-243.431496,134.889445,.28496595,-.95853374,watersideWest)
   if(key==='57')build(meshes,light,'075',286.008,253.556,-.88448605,.46656664,rayHall)
   if(key==='46')build(meshes,light,'215',581.536,-41.62,-.6340814,.7732663,gateShop)
-  if(key==='46')build(meshes,light,'058',394.05,165.245,-.9583572,-.28557219,foyer)
+  if(key==='46')addShinePorch(meshes,light)
   if(key==='44')build(meshes,light,'205',-462.411,-168.344,.98878098,.14937262,westShop)
   if(key==='44')build(meshes,light,'052',-710.8302,-306.0856,0,-1,camp)
 }

@@ -1,3 +1,4 @@
+import {shinePass} from './shine-porch.js'
 import {womenPoolBank} from './women-pool-crown.js'
 import {womenWay} from './women-house.js'
 import {womenBarrier} from './women-ground.js'
@@ -190,7 +191,7 @@ export function controls(world,canvas,ui){
     if(terrace!==undefined)return terrace!==false
     const counter=counterAccess(x,z)
     if(counter!==null)return counter
-    const hallEdge=x>300.96&&x<330&&z>158.84&&z<179.25?hallPass(x,z):undefined
+    const hallEdge=x>300.96&&x<330&&z>158.84&&z<179.25?hallPass(x,z):shinePass(x,z)
     if(hallEdge===false)return false
     if(!Number.isFinite(x+z)||plinthBlock(x,z)||monumentAt(x,z)||(hallEdge!==true&&nav.blocked(x,z)&&stationLevel(x,z)===undefined)||serviceBlock(x,z)||boothBlock(x,z)||world.entries.blocked(x,z)||world.gateways.block(x,z)||nav.park.block(x,z))return false
     if(Math.hypot(x+57,z-183.22)<1)return false
@@ -201,7 +202,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(womenWay(u,v)===true||hallPass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)

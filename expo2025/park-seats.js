@@ -1,3 +1,5 @@
+import {alignSchool,schoolBed,schoolBlocked} from './school-border.js'
+import {westEdges,westPlants} from './hall-west.js'
 import {springGarden,springBed,springTree,springBlocked} from './garden-spring.js'
 import {stems} from './park-stems.js'
 import {measuredPlants,localPlant,openPlots} from './park-plants.js'
@@ -154,6 +156,7 @@ function canyonMesh(scene,light){
 // t.data は展開後の当該区画用。shadowOnly の共有領域には書かない。
 export function prepareCanyon(cells,key){
  springBed(cells,key)
+ schoolBed(cells,key)
  // 既存の20cm格子表土が実測の開口からにじまないようにする。隣接床と高さは変えない。
  for(const [x,z,,r] of openPlots){
    for(let v=Math.floor(z*5)-8;v<=Math.ceil(z*5)+8;v++)
@@ -201,6 +204,7 @@ export function plantLevels(park){
 }
 
 export function alignParkTrees(trees){
+ alignSchool(trees)
  for(const [i,x,z,u,v,lift]of raisedRoots){
    const row=trees[i]
    if(row?.[0]===x&&row[1]===z){row[0]=u;row[1]=v;row[2]-=lift;row[3]+=x-u;row[4]+=z-v}
@@ -258,6 +262,7 @@ for(const [x,z] of solidFootings){
 }
 // 日本興業の会場納入仕様 φ2400。座面の外半径に合わせる。
 const seatRadius=1.20
+westEdges(register)
 for(const [x,z] of seats)register(x,z,seatRadius+.22)
 for(const [x,z,,r] of openPlots)register(x,z,r+.22)
 // Inochi-30。植穴南側に張り出す低い細枝（地上約1.35〜1.7m）の下だけを避ける。
@@ -274,7 +279,7 @@ const mast=[-43.766,101.744]
 register(...mast,.338)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
- if(springBlocked(x,z)||canyonBlocked(x,z))return true
+ if(springBlocked(x,z)||canyonBlocked(x,z)||schoolBlocked(x,z))return true
  const group=cells.get(cell(x,z))
  if(group)for(const [u,v,r,foot] of group){
    const a=x-u,b=z-v
@@ -642,6 +647,7 @@ export function parkSeats(scene,light){
     gloss=.02;
     n=normalize(n+vec3(grit.r-.5,0.,grit.g-.5)*.29);
  `+anchor)
+ const west=westPlants(T,scene,soil)
  const glow=seatLight(group,light,metal,soil)
  add('植樹穴',[...seats,...bare],bed(),soil)
  for(const [i,[x,z]] of umbrellas.entries())shadow(x,z,.6,.6,.56,i===east?-eastAngle:-(umbrellas[i][2]||0),.003,.13)
@@ -654,6 +660,7 @@ export function parkSeats(scene,light){
  return p=>{
    updateGarden(p)
    updatePlants(p)
+   west(p)
    canyonGroup.visible=p.y<135&&Math.abs(p.x+235)<112&&Math.abs(p.z+252)<112
    plantersGroup.visible=p.y<130&&Math.abs(p.x+239)<100&&Math.abs(p.z-27)<100
    group.visible=p.y<175&&Math.abs(p.x+31)<165&&Math.abs(p.z-98)<187

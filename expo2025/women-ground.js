@@ -180,7 +180,20 @@ export function womenGround(scene,light,shape){
  }
  // 06OC95990D。回廊と庭が同じ8.175m層。南口から8.025、7.875m層へ下る。
  const grey=[.639,.635,.632],subgrade=[.236,.211,.18]
- for(let i=0;i<J.length;i+=3)add([V[J[i]],V[J[i+1]],V[J[i+2]]],i>=underStart?subgrade:i>=streetStart?grey:sand,i>=underStart?2:0)
+ // 679-0/1、678-4。北西の坂から日本館前まで同じ骨材面。靴底と共有する三角形を移す。
+ const common=[]
+ for(let i=0;i<J.length;i+=3){
+  const face=[V[J[i]],V[J[i+1]],V[J[i+2]]]
+  if(i>=streetStart&&i<underStart&&face.every(v=>v[0]<=361.02))common.push(...face)
+  else add(face,i>=underStart?subgrade:i>=streetStart?grey:sand,i>=underStart?2:0)
+ }
+ const apron=new T.BufferGeometry()
+ apron.setAttribute('position',new T.Float32BufferAttribute(common.flat(),3))
+ apron.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(2*common.length).fill(-1),2))
+ apron.computeVertexNormals()
+ const way=new T.Mesh(apron,light.material(1))
+ way.name='日本館前と西の坂'
+ scene.add(way)
  // 通路周囲の立ち上がり。空洞と水面への路面の重なりをともに避ける。
  for(const loop of [courtOpening]){
   for(let i=0;i<loop.length;i++){

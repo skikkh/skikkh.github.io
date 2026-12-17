@@ -1,4 +1,5 @@
 import {overWomenPool} from './women-pool-crown.js'
+import {hallStems} from './hall-planting.js'
 import {joinStems} from './banks.js'
 import {avenueNonTree} from './avenue-beds.js'
 import {restroomTree} from './restroom-trees.js'
@@ -31,7 +32,8 @@ export async function garden(scene,light,nav,mobile){
     if(!allTrees.some(([x,z])=>Math.hypot(x-row[0],z-row[1])<.5))trees.push(row)
   }
   parkStock(trees)
-  const selected=trees.filter(([x,z])=>!overWomenPool(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z,true)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
+  hallStems(trees)
+  const selected=trees.filter(([x,z],i)=>!trees[i].hallFork&&!overWomenPool(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z,true)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
   palmCorner(scene,light,nav,selected)
   const [beds,wall]=await Promise.all([seedbed(scene,light,nav,selected,mobile),greenwall(scene,light,nav,mobile)])
   const forest=canopy(scene,light,plantLevels(nav.park),trees,mobile)

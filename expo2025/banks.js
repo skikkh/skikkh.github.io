@@ -1,6 +1,7 @@
 // UAE 館の正面。協会 RL-in05・06、測量 06OC95992B・06OC95991C、SLA の施工資料。
 // 中心 X,Z、短辺方向・長辺方向の両端（会場の+Xから+Zへ24.5°回した座標）。
 // 中央は案内面の下の敷き材。樹木は南北のみ。縁は床と同じ高さ。
+import {hallSurface,hallGrass} from './hall-planting.js'
 const beds=[
  [270.65,131.5,-1.98,1.60,-3.60,4.0],
  [276.2,117.2,-2.70,2.43,-3.80,3.74],
@@ -41,6 +42,7 @@ export function joinStems(trees){
 // 既存の20cm格子で推定した斑状の土が、直線の外に滲まないようにする。
 // 元の高さ、草丈、乱数列には手を加えない。
 export function fitGravel(cells,key){
+ hallSurface(cells,key)
  for(const [x,z,left,right,top,bottom] of beds){
    for(let v=Math.floor(z*5)-28;v<=Math.ceil(z*5)+28;v++)
    for(let u=Math.floor(x*5)-28;u<=Math.ceil(x*5)+28;u++){
@@ -150,6 +152,7 @@ export function dateGravel(T,scene,light){
  m.name='UAE館前・デーツの種の敷き材'
  scene.add(m)
  irishGarden(T,scene,mat)
+ hallGrass(T,scene,mat)
 }
 
 // アイルランド館の外構。明るい粒状の地表のうち測量色から読み取れる内側だけ。
