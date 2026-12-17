@@ -52,7 +52,16 @@ const poolShader=air+waterLight+seaColour+`
    float pebbles=turbulence(p*17.);
    c+=pebbles*.048*(1.-power);
    vec2 seam=abs(fract(p*4.)-.5);
-   c*=.88+.12*smoothstep(.001,.019,min(seam.x,seam.y));
+   // 西面の看板前。公式映像11.36秒。浅い水の下で半枚ずれる横目地。
+   if(kind==0.&&p.x<.14&&p.x> -1.12&&p.y>56.51&&p.y<60.89){
+     vec2 off=p-vec2(-.403,58.70);
+     float a=dot(off,vec2(-.9997,-.024))/.071;
+     float b=dot(off,vec2(-.024,.9997))/.166+.69+.5*mod(floor(a),2.);
+     vec2 gap=abs(fract(vec2(b,a)+.5)-.5)*vec2(.166,.071);
+     float edgeWidth=clamp(r*.00063,.0008,.009);
+     float joint=1.-smoothstep(.0004,.0018+edgeWidth,min(gap.x,gap.y));
+     c=c*vec3(.88,.97,1.02)+vec3(.15,.163,.184)*joint*min(1.,.0025/edgeWidth);
+   }else c*=.88+.12*smoothstep(.001,.019,min(seam.x,seam.y));
    float edge=1.-smoothstep(.037,.17,v);
    if(kind==0.){
      vec3 light=waterReading(q.x);
@@ -94,7 +103,7 @@ function spray(group,light,b,curve){
  const props=[],positions=[]
  for(let i=0;i<curve.length;i+=3){
   const [x,z]=curve[i]
-  if(z>15.&&x> -3.&&x<9.8||x< -7.&&x> -12.&&z>12.)continue
+  if(z>15.&&x> -3.&&x<9.8||x< -7.&&x> -12.&&z>12.||i>15&&i<27)continue
   let angle=Math.atan2(z,x)
   const d=1+.71/Math.hypot(x,z)
   positions.push(...point(b,x*d,z*d,.083).toArray())
@@ -149,7 +158,7 @@ export async function basins(scene,light,shared){
  const stands=batch(layer,light.material(5,null,[.82,.87,.99]),new T.SphereGeometry(.5,20,15))
  const led=[],zones=[]
  function apron(kind,paths,{pos=[],idx=[],uv=[]}={}){
-   for(const {inner,outer,along} of paths){
+   for(const {inner,outer,along,signEnd} of paths){
      let previous=pos.length/3
      for(let i=0;i<inner.length;i++){
        const a=inner[i],b=outer[i]
@@ -157,7 +166,7 @@ export async function basins(scene,light,shared){
        pos.push(...a.toArray(),...b.toArray());uv.push(along[i],0,along[i],1)
        if(j!==previous){
          idx.push(j-2,j,j-1,j,j+1,j-1)
-         curb.bar(outer[i-1],b,.071,0x444848,.12)
+         if(!(i<=signEnd&&i>signEnd-8))curb.bar(outer[i-1],b,.071,0x444848,.12)
        }
      }
    }
@@ -191,6 +200,13 @@ export async function basins(scene,light,shared){
  }
  {
    let {b,c}=plans.X02
+   // 229-0・1・4。西の踏み面で両側の水面を切る。元の膜輪郭と灯具割は保持。
+   const westSouth=[[-1.008262,58.43,4.49357,58.1381],[-1.003656,57.83,4.50238,57.3956],[-0.998896,57.21,4.51119,56.6531],[-0.994,56.57228,4.52,55.9106]]
+   const westNorth=[[-0.815,44.415735],[-0.816,43.61],[-0.755,42.8],[-0.617,41.94],[-0.438,41.2],[-0.222,40.32],[0.134,39.403],[1.2,39.373],[2.45,39.319],[3.581,39.024],[4.92,38.885],[6.426,38.556]]
+   const westEnd=(a,b)=>{
+     const dx=b.x-a.x,dz=b.z-a.z
+     curb((a.x+b.x)*.5,.018,(a.z+b.z)*.5,Math.hypot(dx,dz),.044,.024,0x36393e,-Math.atan2(dz,dx))
+   }
    let paths=[],path=null,length=0,next=0,last=null,phase=0
    for(let i=0;i<=c.length;i++){
      let [x,z]=c[i%c.length]
@@ -201,20 +217,48 @@ export async function basins(scene,light,shared){
      let entrance=z>14.25&&x> -3.25&&x<10.
      let side=x< -7.&&x> -12.5&&z>12.1
      if(entrance||side){path=null;continue}
-     if(!path){path=edge();paths.push(path)}
+     // 228-2。南面の小開口へ届く通路。水中灯の距離だけは元の輪郭で積算する。
+     const bridge=i>15&&i<27
+     if(bridge)path=null
+     else if(!path){path=edge();paths.push(path)}
      const a=c[(i+c.length-1)%c.length],v=c[(i+1)%c.length]
      let dx=v[1]-a[1],dz=a[0]-v[0],d=Math.hypot(dx,dz)
      dx/=d;dz/=d
      const reach=Math.min(4.48,Math.max(1.71,(22.65-Math.abs(x))/Math.max(.1,Math.abs(dx))),(22.93-Math.abs(z))/Math.max(.1,Math.abs(dz)))
      let boundary=point(b,x+dx*reach,z+dz*reach,.038)
-     path.inner.push(point(b,x-dx*.86,z-dz*.86,.038))
+     if(bridge){
+       if(last)length+=last.distanceTo(boundary)
+       if(length>=next)next=length+1.403
+       // 25番の補助石も通路では生成しない。西の石は建物の既存メッシュに含まれる。
+       last=boundary
+       continue
+     }
+     const south=westSouth[i-58],north=westNorth[i-99]
+     const seat=i===15?V(14.09864,.038,66.07558):i===27?V(11.18775,.038,65.38321):south?V(south[2],.038,south[3]):i===99?V(4.9,.038,45.7359):point(b,x-dx*.86,z-dz*.86,.038)
+     path.inner.push(seat)
      // X02西南部。06OC95981Dと228-1・2の直線3辺。元の外周距離で灯具を割り付ける。
-     if(i>27&&i<57){
+     if(i>53&&i<=57){
+       // 公式映像11.36秒の直線。看板前8区間を一続きの薄い縁にする。
+       const p=[[-1.023047,60.355714],[-1.016093,59.45],[-1.013542,59.117699],[-1.010991,58.785398]][i-54]
+       path.outer.push(V(p[0],.038,p[1]))
+     }else if(i>27&&i<=53){
        const [j,k,X,Z,u,v]=i<=30?[27,30,8.792907,70.300059,7.75,70.43]:
          i<=42?[30,42,7.75,70.43,2.052,69.088]:i<=48?[42,48,2.052,69.088,-1.03,65.79]:
-         i<=55?[48,55,-1.03,65.79,-1.03,59.45]:[55,57,-1.03,59.45,-.854511,58.785398]
+         [48,55,-1.03,65.79,-1.03,59.45]
        const t=(i-j)/(k-j)
        path.outer.push(V(X+(u-X)*t,.038,Z+(v-Z)*t))
+     }else if(i===15||i===27){
+       const rim=i===15?V(12.1807,.038,71.10694):boundary
+       westEnd(rim,seat)
+       path.outer.push(rim)
+     }else if(south||north){
+       const p=south||north,rim=V(p[0],.038,p[1])
+       if(i===61||i===99||i===110)westEnd(rim,seat)
+       if(i===61){
+         path.signEnd=path.outer.length
+         westEnd(path.outer[path.signEnd-8],rim)
+       }
+       path.outer.push(rim)
      }else path.outer.push(boundary)
      path.along.push(theta)
      if(last)length+=last.distanceTo(boundary)

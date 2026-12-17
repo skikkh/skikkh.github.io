@@ -4,7 +4,7 @@ import {DataTexture,RGBAFormat,FloatType,Vector3} from './lib/three.module.min.j
 // 移動で光が脱落しないようカメラの位置やフレーム番号は表の構築に使わない。
 // 320×240 区画。先頭に索引、次に参照番号、最後に始点・線分・強度・照射方向を置く。
 const cols=320,rows=240,start=cols*rows,pitch=6,wide=1024
-export function areaRig(mobile,course){
+export function areaRig(mobile,course,tones){
   const all=[],stats={}
   const lightList={value:null}
   const uniforms={lightList,barCount:{value:0}}
@@ -40,7 +40,12 @@ export function areaRig(mobile,course){
       }
     }
     const base=start+Math.ceil(links/4)
-    const h=Math.ceil((base+4*all.length)/wide),data=new Float32Array(wide*h*4)
+    const h=Math.ceil((base+4*all.length)/wide)+(tones?1:0),data=new Float32Array(wide*h*4)
+    // いのちの未来前の敷材は照明と既存の舗装から独立した末尾の1行だけを使う。
+    if(tones){
+      if(tones.length!==wide*4*3)throw Error('いのちの未来前の敷材数が違います')
+      for(let i=0,j=(h-1)*wide*4;i<tones.length;i+=3,j++)data[j]=tones[i]+256*tones[i+1]+65536*tones[i+2]
+    }
     // 舗装用。索引の先頭320×240件の未使用の第4成分に3バイトずつ置く。
     // 24ビットの整数はFloat32に正確に収まる。照明索引のxyzと後続の参照配列は保つ。
     if(course){

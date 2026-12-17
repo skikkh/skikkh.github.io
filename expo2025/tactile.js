@@ -218,6 +218,12 @@ function crossingLip(x,z){
   // 水平の下地と近接時の突起で同じ高さを参照。両側は各端の切り物1枚で元の地表へ接続する。
   return .012*Math.max(0,Math.min(1,(167.394-d)/.1543,(d-166.664)/.2776))
 }
+// 226-4と226-1。鎖の前だけ黄と灰をそれぞれ接続する。折れ点と日時計の手前へは延ばさない。
+function chainAxis(x,z){
+  if(z<86||z>103||x< -20||x> -8.4||Math.abs((x+7.952)*.85254759+(z-84.776)*.52264961)>.247)return 0
+  return (z-84.776)*.85254759-(x+7.952)*.52264961
+}
+function chainWeight(s){return Math.max(0,Math.min(1,(s-2.18)/1.62,(20.68-s)/1.62))}
 function batch(ground,upper=false){
   const xyz=[],rgb=[],indices=[]
   function point(p,h,color){
@@ -252,25 +258,39 @@ function batch(ground,upper=false){
       const south=Math.min(1,Math.max(0,(z-187)/9),Math.max(0,(224-z)/13),Math.max(0,(x-91)/7),Math.max(0,(135-x)/11))
       const t=Math.max(0,Math.min(1,(x-100)/11,(180-x)/13,(z-116)/17,(204-z)/12))*(1-south)
       rgb.push(Math.round(color[0]*(1-.326*t-0.150*south)),Math.round(color[1]*(1-.21*t-0.139*south)),Math.round(color[2]*(1-.2*t-0.160*south)+66*t+61.0*south))
+    }else if(color===signatureJoint&&z>86&&z<103&&x> -20&&x< -8.4){
+      // 226-4・1の縁。幅4mmの外側の継ぎ目は日中の濃い黒を抑える。
+      const w=chainWeight(chainAxis(x,z))
+      rgb.push(Math.round(color[0]+40*w),Math.round(color[1]+40*w),Math.round(color[2]+45*w))
     }else if(color===signatureEdge&&z>36.13&&z<127&&x> -57&&x< -2.22){
       const middle=Math.min(1,Math.max(0,Math.min((z-81)/9,(127-z)/8,(x+52)/8)))
       const front=Math.max(0,Math.min(1,(z-36.25)/4,(63.4-z)/5))
-      rgb.push(Math.round(142-22*middle-32*front),Math.round(145-20*middle-32*front),Math.round(170-17*middle-38*front))
+      // 229-4・1。入口の北と南で、縁と黄土色の見えの差を別々に吸収する。
+      const along=x> -3.25&&x< -2.22?Math.max(0,Math.min(1,(z-39.55)/4.5,(61.0-z)/4.5)):0
+      const south=Math.max(0,Math.min(1,(z-48.1)/4.3))
+      const t=chainAxis(x,z),w=chainWeight(t),h=Math.max(0,Math.min(1,(t-5.3)/7.6))
+      rgb.push(Math.round(142-22*middle-32*front-along*(26-14*south)+w*(11*h-3)),Math.round(145-20*middle-32*front-along*(24-14*south)+w*(11*h-4)),Math.round(170-17*middle-38*front-along*(27-16*south)+w*(14*h-9)))
     }else if(inochiTile.has(color)&&z>36.13&&z<127&&((x> -35&&x< -2.22)||(x>=-2.58&&x<15.824&&Math.abs(z-.2272*x-74.405)<.23)||(x> -56&&x< -53&&z>102.46))){
       // 鏡へ下る側と動的平衡館前の黄土色。南では従来の分岐の測色値に接続。
       const target=inochiTile.get(color)
       const fade=Math.max(0,Math.min(1,(z-36.13)/2.5,(15.824-x)/3,(127-z)/3))
       const west=x< -53
       const mix=west?.84:1
+      const t=chainAxis(x,z),w=chainWeight(t),h=Math.max(0,Math.min(1,(t-5.11)/6.2))
       const ramp=Math.max(0,Math.min(1,(z-118)/9))
+      const along=x> -3.25&&x< -2.22?Math.max(0,Math.min(1,(z-39.55)/4.5,(61.0-z)/4.5)):0
+      const south=Math.max(0,Math.min(1,(z-48.1)/4.3))
       for(let i=0;i<3;i++){
         const old=color[i]+(target[i]-color[i])*ramp
         const middle=Math.max(0,Math.min(1,(z-81)/10,(127-z)/10))
         const bias=west?[4,-6,2][i]:[6,4,5][i]-[21,13,8][i]*middle
-        const surface=color[i]+(target[i]-color[i])*mix+bias
+        // 228-3・227-2。いのちの未来南の横断部。陰から日向に出る側の黄土色。
+        const east=Math.abs(z-.22722*x-74.418)<.22?Math.max(0,Math.min(1,(x+1.65)/1.4,(2.146-x)/.337)):0
+        const shade=w*([-28,-18,-16][i]+[11,14,15][i]*h+(color===foot?16:color===edge?8:0))
+        const surface=color[i]+(target[i]-color[i])*mix+bias-east*[19,18,20][i]+shade
         const bend=Math.max(0,Math.min(1,(77.8-z)/4,(2.2-x)/4))
         const front=Math.max(0,Math.min(1,(z-36.25)/4,(63.4-z)/5))
-        rgb.push(Math.round(old+(surface-old-[23,23,21][i]*bend-[40,27,19][i]*front)*fade))
+        rgb.push(Math.round(old+(surface-old-[23,23,21][i]*bend-[40,27,19][i]*front-along*([21,8,14][i]-[14,15,18][i]*south))*fade))
       }
     }else if(x> -108&&x<2&&z>118&&z<193){
       const local=inochiTile.get(color)
@@ -313,6 +333,19 @@ function batch(ground,upper=false){
     point(frame(c,d),0,color);point(frame(c,d),.0016,color);point(frame(a,b),.0016,color)
     indices.push(i,i+1,i+2,i,i+2,i+3)
   }
+  // 229-1の線状鋲。先端の短い斜面が明るく、胴は暗く見える。
+  function lineStud(frame,a,b,v){
+    const i=xyz.length/3,flank=[33,38,48],top=[36,42,54],edge=[205,217,233]
+    for(const [x,w,h,c]of [[a,.013,.0001,flank],[b,.013,.0001,flank],[a+.005,.008,.005,top],[b-.039,.008,.005,top],[b-.006,.008,.004,edge]]){
+      point(frame(x,v-w),h,c);point(frame(x,v+w),h,c)
+    }
+    for(const j of [4,6])indices.push(i+j,i+j+1,i+j+3,i+j,i+j+3,i+j+2)
+    indices.push(i,i+1,i+5,i,i+5,i+4,i+3,i+2,i+8,i+3,i+8,i+9)
+    for(const [a,b,c]of [[0,2,4],[3,1,9]]){
+      const d=a?-2:2
+      indices.push(i+a,i+c,i+c+d,i+a,i+c+d,i+b,i+b,i+c+d,i+c+2*d)
+    }
+  }
   function dome(frame,x,z,stud=null){
     const i=xyz.length/3
     for(let j=0;j<2;j++){
@@ -336,7 +369,7 @@ function batch(ground,upper=false){
     m.name='視覚障害者誘導用ブロック'
     return m
   }
-  return {plane,bevel,dome,wall,finish,ground}
+  return {plane,bevel,dome,lineStud,wall,finish,ground}
 }
 const circle=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),-Math.sin(i*Math.PI/6)])
 // 231-0/2/4・232-1と06OC95982C/D。中央300mm、両側各75mmの灰色の縁。
@@ -347,7 +380,14 @@ function lineSurface(g,run,near){
   // 229-1・4の両側。入口前だけ灰縁を91mmにし、折れの前と南の狭い縁へ戻す。
   const frame=black!==2?baseFrame:(s,w)=>{
     const p=baseFrame(s,w)
-    if(Math.abs(w)<=.15||p[0]< -3.25||p[0]> -2.20||p[1]<=39.53||p[1]>=61.1)return p
+    if(Math.abs(w)<=.15)return p
+    const span=chainAxis(p[0],p[1])
+    if(span){
+      const hill=(p[0]+7.952)*.85254759+(p[1]-84.776)*.52264961>0
+      const width=hill?.010:.007-.007*Math.max(0,Math.min(1,(span-9.5)/4))
+      return baseFrame(s,w+Math.sign(w)*Math.min(1,(Math.abs(w)-.15)/.071)*chainWeight(span)*width)
+    }
+    if(p[0]< -3.25||p[0]> -2.20||p[1]<=39.53||p[1]>=61.1)return p
     const taper=Math.min(1,(p[1]-39.53)/2,(61.1-p[1])/3)
     return baseFrame(s,w+Math.sign(w)*Math.min(1,(Math.abs(w)-.15)/.071)*.016*taper)
   }
@@ -356,7 +396,9 @@ function lineSurface(g,run,near){
   if(!near){
     const w=.15
     // 同じ高さが続く区間は端の切り口を保って面を統合。勾配があれば枚ごとに採る。
-    const h=g.ground(...frame(0,0))
+    const start=frame(0,0)
+    const h=g.ground(...start)
+    const southLine=Math.abs(start[0]+4.02468)<.01&&Math.abs(start[1]-73.504)<.01
     let flat=true
     for(let j=0;j<=count&&flat;j++){
       for(const v of [-w,0,w]){
@@ -364,7 +406,7 @@ function lineSurface(g,run,near){
       }
     }
     for(let i=0;i<count;){
-      const next=flat&&i>1&&i<count-2?(black===2?Math.min(i+8,count-2):count-2):i+1
+      const next=flat&&i>1&&i<count-2?(southLine?Math.min(i<8?8:i+3,count-2):black===2?Math.min(i+8,count-2):count-2):i+1
       const a=step*i,b=step*next
       i=next
       g.plane(frame,a,b,-w,w,.0016,ochre)
@@ -577,6 +619,22 @@ export function tactile(scene,light,ground,mobile=false,terrain){
       m.fragmentShader=m.fragmentShader.replace('vec3 base=tint*col;',`
         vec3 base=tint*col;
         float footprint=max(length(dFdx(P)),length(dFdy(P)));
+        // 228-3。地面へ投影した画素が突起幅27mmを超えたら通常の面の色に戻す。
+        float rayWidth=length(dFdy(view));
+        if(P.x> -1.65&&P.x<2.146&&abs(P.z-.22722*P.x-74.418)<.16&&n.y>.04&&n.y<.99){
+          float shoulder=smoothstep(.002,.009,footprint)*min(1.,min((P.x+1.65)/1.4,(2.146-P.x)/.337));
+          float span=dist*rayWidth/max(.08,abs(view.y));
+          n=normalize(mix(n,vec3(0.,1.,0.),.93*shoulder*(1.-smoothstep(.027,.054,span))));
+        }
+        // 226-4・1。鎖前の黄帯だけ、丸みを拾える距離では立体の法線を優先。
+        if(P.z>86.&&P.z<103.&&P.x> -20.&&P.x< -8.4&&n.y>.04&&n.y<.99){
+          vec2 shift=P.xz-vec2(-7.952,84.776);
+          float at=dot(shift,vec2(-.52264961,.85254759));
+          float off=abs(dot(shift,vec2(.85254759,.52264961)));
+          float span=dist*rayWidth/max(.08,abs(view.y));
+          float blend=smoothstep(.002,.009,footprint)*smoothstep(2.18,3.8,at)*(1.-smoothstep(19.06,20.68,at));
+          n=normalize(mix(n,vec3(0.,1.,0.),.947*blend*(1.-smoothstep(.15,.16,off))*(1.-smoothstep(.035,.078,span))));
+        }
         if(r>306.&&r<341.){
           float fade=smoothstep(.003,.014,footprint);
           n=normalize(mix(n,vec3(0.,1.,0.),fade));
@@ -640,6 +698,12 @@ export function tactile(scene,light,ground,mobile=false,terrain){
     for(let j=0;j<15;j++)for(let i=0;i<(j>=5&&j<10?11:5);i++){
       if(j===13&&i===0||j===14&&i===1)continue
       g.dome(point,-1.25476+.06242*i-.001085*j,52.38628+.001599*i+.06205*j,metal)
+    }
+    // 229-1・0。反射端を追える範囲の線状鋲。4節目の端は柵の両脇から補間。
+    const strip=(u,v)=>[-.35356+.99822*u-.05956*v,52.73192+.05956*u+.99822*v]
+    for(let i=0;i<11;i++)for(let j=0;j<4;j++){
+      const end=i*.34660,v=.0801*j
+      g.lineStud(strip,end-(i?.275:.227),end+.009,v)
     }
   })
   for(const pad of pads)if(pad.black!==2&&pad.black!==5)add(...pad.pos,alertSurface,pad)

@@ -1,3 +1,4 @@
+import {lifeEntrance,lifePlinth} from './life-entrance.js'
 import {jellyHill} from './jelly-hill.js'
 import {jellyVerge} from './jelly-verge.js'
 import {surveyedUtilities} from './surveyed-utilities.js'
@@ -178,6 +179,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip'),
     !film&&Promise.resolve().then(()=>light.uploadSurfaces())
   ])
+  lifePlinth(ring)
   const lifts=escalators(scene,light,ring,mobile)
   const elevators=ringElevators(scene,light,ring)
   roofLinks(scene,light)
@@ -384,7 +386,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     pavilionNight(g.key,meshes)
     pavilionDepth(g.key,meshes)
     if(g.key==='53'){
-      hill.install(meshes)
+      lifeEntrance(meshes,light,hill)
       meshes.push(jellyVerge(T,light))
     }
     g.hi=meshes

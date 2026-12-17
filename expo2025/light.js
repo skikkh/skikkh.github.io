@@ -459,8 +459,11 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
     // 228-1・4、227-1。図上20測点の折れ。水盤の西辺から斜面の裾まで。
     float futureEdge=-2.114-.02159*clamp(P.z-65.55,0.,3.6984)-.29055*max(0.,P.z-69.2484);
     // 229-4→0→1。通り庭の際を北西の水盤から入口前へ。
+    // 227-4。折れの手前は左の細粒面と小割で同じ縁を使う。白い鎖の脚の所で折り返す。
+    float bend227=smoothstep(81.52,83.42,P.z)*(1.-smoothstep(85.43,85.81,P.z));
+    futureEdge-=.165*bend227;
     if(P.z<65.55)futureEdge=-1.532-.0195*(P.z-45.)+.39*max(41.79-P.z,.0)-.181275*clamp((P.z-57.22)/8.33,.0,1.);
-    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<65.55))&&P.z<184.&&(P.z>124.||(P.z>73.35&&P.x> -58.6)||(P.x> -15.&&P.z>36.12))){
+    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<65.55))&&P.z<184.&&(P.z>124.||(P.z>73.35&&P.x> -58.6)||(P.x> -25.&&P.z>36.12))){
       vec2 coord=(road-vec2(-36.,130.))/vec2(.07524,.3);
       int i=clamp(int(floor(coord.x)),-248,1094);
       vec2 pos=vec2(courseCode(i,0),courseCode(i+1,0));
@@ -476,7 +479,7 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       // 222-4、224-1・4、225-0～2、226-1。日時計の前と植穴の間へ同一列の目地をつなぐ。
       // 旧表の北端より先に各タイルの濃淡は未収録。列の端の明度を帯状に引き延ばさない。
       if(P.z<=124.)courseMix=0.;
-      float rimNorth=0.,soilNorth=0.,northShade=0.,slot=1.,dialFace=0.;
+      float rimNorth=0.,soilNorth=0.,northShade=0.,slot=1.,dialFace=0.,paleGap=0.;
       if(P.z<132.&&P.x> -58.6){
         // 222-1・4。西側は平場の排水蓋手前と斜路の裾で緩く折れる。
         float west=56.755+.039*clamp(P.z-109.51,0.,4.);
@@ -489,7 +492,21 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
         float east=1.081+.49*clamp(along-2.64,0.,1.);
         east+=1.33*clamp((along-3.64)/2.6,0.,1.)+.3*clamp((along-6.24)/2.55,0.,1.);
         east-=2.15*clamp((along-9.)/8.4,0.,1.);
-        float shoulder=mix(futureEdge-P.x,east-outwards,smoothstep(83.41,85.36,P.z));
+        // クラゲ館の白い鎖の下。226-4→0→1の小割端。外側の明るい細粒部と植生を分ける。
+        float strip=smoothstep(5.76,6.22,along)*(1.-smoothstep(17.17,17.88,along));
+        float pavingBank=along<9.74?(along<7.55?2.91+.21729323*max(0.,along-6.22):3.199-.02694064*(along-7.55)):
+          along<12.68?(along<10.82?3.14-.07037037*(along-9.74):3.064-.18387097*(along-10.82)):
+          along<15.92?2.722-.36574074*(along-12.68):
+          along<16.5?1.537-.3137931*(along-15.92):1.355-.13731343*min(.67,along-16.5);
+        east=mix(east,pavingBank,strip);
+        float shoulder=mix(futureEdge-P.x,east-outwards,smoothstep(85.30,85.38,P.z));
+        if(strip>0.&&abs(shoulder)<.64){
+          float width=along<8.66?(along<7.45?.197-.0124*(along-6.24):.182+.10083*(along-7.45)):
+            along<10.83?(along<9.66?.304-.055*(along-8.66):.249-.171795*(along-9.66)):
+            along<12.7?.048-.00909*(along-10.83):along<14.3?(along<13.5?.031+.08125*(along-12.7):.096-.04125*(along-13.5)):
+            along<15.42?.063+.09821*(along-14.3):along<16.6?.173-.01864*(along-15.42):max(.061,.151-.15517*(along-16.6));
+          paleGap=strip*smoothstep(-.039,.039,shoulder+width);
+        }
         // 225-0の日時計を回る斜めの見切りから鏡の北端にかけて。斜面と広場を分ける。
         float returnEdge=.82666*(P.z-111.13-.68*(P.x+23.));
         float turnBack=min(returnEdge,-13.82-P.x);
@@ -498,7 +515,9 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
         float aa=clamp(.47*max(fwidth(outwards),fwidth(P.x)),.001,.09);
         float edge=min(P.x+west,shoulder);
         float north=smoothstep(36.12,38.21,P.z)*(1.-smoothstep(129.,132.,P.z));
-        float westLimit=mix(-15.,-27.,smoothstep(80.,95.,P.z));
+        // 229-2・3と228-0。広場は専用の楕円床、外の小割は楕円の外周まで連続。
+        float westLimit=mix(-15.,-24.85,smoothstep(37.4,42.35,P.z));
+        westLimit=mix(westLimit,-27.,smoothstep(85.,95.,P.z));
         float area=max(smoothstep(96.,99.8,P.z),smoothstep(westLimit,westLimit+2.,P.x));
         float stones=area*north*smoothstep(-aa,aa,edge)*(1.-green);
         // 距離21〜28mで黄帯の東1.0〜1.1mに暗い線。蓋本体は別担当。
@@ -508,6 +527,10 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
         float northShoulder=smoothstep(2.82,3.75,along)*(1.-smoothstep(29.9,30.56,along));
         float aroundDial=smoothstep(109.,110.42,P.z)*smoothstep(-23.14,-22.98,P.x)*(1.-smoothstep(-19.71,-19.13,P.x))*(1.-smoothstep(.38,1.89,-returnEdge));
         soilNorth=max(northShoulder,aroundDial)*(1.-smoothstep(.63,1.45,-shoulder))*(1.-smoothstep(-aa,aa,shoulder));
+        // 227-3・4。白い鎖の足元から折れの外側に続く淡い礫。小割を覆わない。
+        float bendBed=smoothstep(-.075,.06,along)*(1.-smoothstep(2.29,3.24,along))*(1.-smoothstep(.36,.65,-shoulder));
+        paleGap=max(paleGap,bendBed);
+        soilNorth=max(soilNorth,bendBed*(1.-smoothstep(-aa,aa,shoulder)));
         northShade=mid*stones;
         float returnSlit=smoothstep(-23.06,-22.89,P.x)*(1.-smoothstep(-20.2,-19.95,P.x));
         rimNorth=max(rimNorth,returnSlit*(1.-smoothstep(.034-aa,.034+aa,abs(returnEdge))));
@@ -540,8 +563,26 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       vec2 aa=max(.0001*vec2(1.),.54*fwidth(road));
       vec2 seam=(1.-smoothstep(max(vec2(0.),.0012-aa),.0021+aa,abs(gap)))*min(vec2(1.),.0022/aa);
       seam.y*=step(.5,endCode);
+      // 226-2・3、228-0、229-1～4。小割の目地が広く黒ずむ箇所と粒状舗装を分ける。
+      float apronWest=smoothstep(41.2,44.3,P.z)*(1.-smoothstep(74.6,79.8,P.z))*smoothstep(-16.8,-12.65,P.x);
+      float apronPark=smoothstep(85.4,88.72,P.z)*(1.-smoothstep(98.5,101.6,P.z))*smoothstep(-22.6,-19.4,P.x)*(1.-smoothstep(-14.26,-11.93,P.x));
+      // 226-4・1。鎖沿いの帯の両脇で実測した小割に、大判用のひび割れを重ねない。
+      vec2 delta226=P.xz-vec2(-7.952,84.776);
+      float s226=dot(delta226,vec2(-.52264961,.85254759));
+      float d226=dot(delta226,vec2(.85254759,.52264961));
+      float paving226=smoothstep(2.55,3.93,s226)*(1.-smoothstep(18.5,20.62,s226))*(1.-smoothstep(2.18,3.23,abs(d226)));
+      seam*=1.-.53*apronWest-max(.31*apronPark,.335*paving226);
       float detail=1.-smoothstep(.011,.064,aa.x);
       float tone=1.+(level-5.)*.039*step(.5,level)*detail;
+      // 1行に192枚×256段。各色成分に12枚ずつ、暗・中・明を実写の周囲差によって指定。
+      if(P.z>42.&&P.z<101.&&P.x> -22.&&P.x< -1.&&detail>.0){
+        int sx=j-512,sy=int(floor(coord.y))+304;
+        if(sx>=0&&sx<192&&sy>=0&&sy<256){
+          vec4 marks=texelFetch(lightList,ivec2(sy*4+sx/48,textureSize(lightList,0).y-1),0);
+          int code=(int(marks[(sx/12)&3])>>((sx%12)*2))&3;
+          tone+=float(code==3?-1:code)*.053*detail;
+        }
+      }
       float grit=texture2D(grain,road*1.14).r;
       // 231-0・2・4、232-1。白棟の北と動的平衡館前は帯の外も明るく青みを帯びる。
       float plazaShade=smoothstep(.0,4.5,min(min(P.x+85.,-37.-P.x),min(P.z-125.,151.-P.z)));
@@ -575,10 +616,30 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       base*=mix(vec3(1.),vec3(.944,.951,1.035),northShade);
       float turn=(1.-smoothstep(73.4,78.85,P.z))*courseMix;
       base*=mix(vec3(1.),vec3(.911,.906,.938),turn);
-      float westEntry=turn*(1.-smoothstep(55.24,62.85,P.z))*smoothstep(36.85,40.,P.z);
-      base*=mix(vec3(1.),vec3(.721,.76,.838),westEntry);
-      futureSmooth=turn;
+      float westEntry=turn*(1.-smoothstep(55.24,62.85,P.z))*smoothstep(36.85,40.,P.z)*(1.-smoothstep(8.,15.4,-P.x));
+      float walkway=smoothstep(47.96,52.5,P.z);
+      vec3 greyWest=mix(vec3(-.010,-.026,-.083),vec3(.086,.072,.012),walkway);
+      vec3 greyPark=vec3(.181,.177,.123);
+      base*=mix(vec3(1.),vec3(.721,.76,.838)+apronWest*mix(greyWest,greyPark,smoothstep(4.22,5.92,-P.x)),westEntry);
+      base*=1.+vec3(.047,.041,.049)*smoothstep(63.,69.,P.z)*apronWest*courseMix;
+      base*=1.+vec3(.018,.017,.019)*apronPark*courseMix;
+      float hill226=smoothstep(-1.57,.94,d226);
+      vec3 z226=mix(vec3(-.034,-.027,-.030),vec3(-.033,-.019,-.011),hill226);
+      vec3 w226=mix(vec3(-.009,-.005,-.017),vec3(.024,.03,.016),hill226);
+      base*=1.+mix(z226,w226,smoothstep(9.28,13.7,s226))*paving226*courseMix;
+      float row227=smoothstep(-3.43,-1.89,s226)*(1.-smoothstep(1.49,2.81,s226));
+      row227*=smoothstep(.13,.39,d226)*courseMix;
+      base*=1.+row227*vec3(.101,.068,.052);
+      futureSmooth=max(turn,max(apronPark,max(paving226,row227))*courseMix);
       vec3 soil=vec3(.429,.342,.292)*(.72+.34*grit+.23*sampleGrit.g);
+      if(paleGap>0.){
+        float scale=1.-smoothstep(.003,.026,max(aa.x,aa.y));
+        // 227-4の淡い礫。noise2は中心がすでに0で、近づいても平均輝度が落ちないようにする。
+        float grain227=noise2(road*85.);
+        float fleck=(s226<3.5?.58*grain227:grain227-.5)*scale;
+        vec3 gravel=vec3(.592,.562,.559)*(.777+.224*grit+.235*sampleGrit.g+.93*fleck);
+        soil=mix(soil,gravel,paleGap);
+      }
       base=mix(base,soil,soilNorth);
       courseMix=max(courseMix,soilNorth);
       vec3 rimStone=vec3(.182,.194,.235)*(.85+.32*grit);
@@ -613,8 +674,9 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       // 西口の黒い小割。縦に半枚ずつずらし、際に既存の排水溝を通す。
       float x=P.x,z=P.z;
       float b=x-futureEdge,w=clamp(.46*fwidth(b),.001,.062);
-      float lip=smoothstep(-w,w,b)*(1.-smoothstep(3.55,4.7,x));
-      float ramp=min(z-44.47-.226*(x+1.54),56.64-.181*(x+1.68)-z);
+      float lip=smoothstep(-w,w,b)*(1.-smoothstep(4.45,4.7,x));
+      // 229-4・0、229-1の水端まで同じ目地のまま続ける。
+      float ramp=min(z-44.583-.231*x,56.474-.12*x-z);
       float strip=max(ramp,1.276-b);
       lip*=smoothstep(-w,w,strip)*smoothstep(39.21,39.54,z);
       vec2 local=mat2(.9998,-.0195,.0195,.9998)*(P.xz-vec2(-1.593,50.20))/.157;
@@ -653,8 +715,19 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       float rim=min(border,max(1.51+pool,1.35-border));
       float curb=smoothstep(-aa,aa,rim)*(1.-smoothstep(-aa,aa,pool))*(1.-smoothstep(12.78,15.824,x));
       base=mix(base,vec3(.275,.284,.316)*(.78+.39*sampleGrit.r+.132*pebbles),curb);
+      float nearBend=bend227*(1.-smoothstep(.23,.93,border));
+      finish*=1.+nearBend*vec3(.265,.211,.153);
+      finish+=nearBend*vec3(.075*pebbles);
       base=mix(base,finish,outer);
-      futureSmooth=max(futureSmooth,max(curb,outer));
+      // 228-2。渡りは水盤に向かう斜めの縁で止まり、開口の前で暗くなる。
+      vec2 fromPool=P.xz-vec2(8.65,70.65);
+      float u=dot(fromPool,vec2(.97236,.23349)),v=dot(fromPool,vec2(.23349,-.97236));
+      float end=min(v+.86,5.71-v);
+      float stepEdge=min(u+.075-.21922*v,3.551+.12924*v-u);
+      float entry=smoothstep(-aa,aa,min(end,stepEdge));
+      vec3 walkStone=vec3(.482,.503,.599)*(.815+.37*sampleGrit.r+.11*pebbles);
+      base=mix(base,walkStone*(1.-.41*smoothstep(2.14,2.59,v)),entry);
+      futureSmooth=max(futureSmooth,max(entry,max(curb,outer)));
       footpath=max(footpath,outer);
       courseMix=max(courseMix,futureSmooth);
     }
@@ -1482,7 +1555,10 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   const sun=v3(-.88,1.18,.49).normalize()
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
-  const rig=areaRig(mobile,new Uint8Array(course))
+  // 226、228、229。測れた敷材の明暗だけを2ビットで保持。未記録は元のまま。
+  const tones=new Uint8Array(12288),cells=atob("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")
+  for(let i=0;i<cells.length;i+=3)tones[cells.charCodeAt(i)+256*cells.charCodeAt(i+1)]=cells.charCodeAt(i+2)
+  const rig=areaRig(mobile,new Uint8Array(course),tones)
   const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quayCrest:wrap(new Float32Array(44)),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(0),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+layered(cloudShader)+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))

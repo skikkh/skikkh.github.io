@@ -442,7 +442,7 @@ function fixture(){
  return f.finish()
 }
 // 西と東の樹木に見えていた案内板2基。西向き面は公式の周囲219・213から判読できる範囲。
-// 小さな構内図・距離・反対側の印刷は判読できないため未収録。
+// 東の一基は228-0・4と227-0で東面を照合。距離と細かな地名は判読保留。
 function guide(){
  const f=form(),dark=0x222328
  const post=(u,v,y0,y1,w,d,c)=>f.bar([u,y0,v],[u,y1,v],w,d,c)
@@ -457,11 +457,12 @@ function lettering(group,light){
  const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
  mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-1
  const pos=[],uv=[],ix=[]
- guides.forEach(([x,z,a],i)=>{
+ const [ex,ez,ea]=guides[1]
+ ;[...guides,[ex,ez,ea+Math.PI]].forEach(([x,z,a],i)=>{
    for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
      const h=(u-.5)*1.185
      pos.push(x+cs(a)*h-sn(a)*.243,.355+v*2.954,z+sn(a)*h+cs(a)*.243)
-     uv.push((u+i)*.5,v)
+     uv.push((u+i)/3,v)
    }
    ix.push(...[0,1,2,0,2,3].map(j=>j+i*4))
  })
@@ -474,16 +475,16 @@ function lettering(group,light){
  m.onBeforeRender=(_r,_s,_c,_g,material)=>{
    if(material!==mat||tex.image)return
    const page=document.createElement('canvas')
-   page.width=352;page.height=440
+   page.width=528;page.height=440
    const c=page.getContext('2d',{alpha:false}),dark='#191b20'
-   c.fillStyle='#c5c6c9';c.fillRect(0,0,352,440)
+   c.fillStyle='#c5c6c9';c.fillRect(0,0,528,440)
    function text(t,x,y,w,h,color=dark,align='left'){
      c.fillStyle=color;c.textAlign=align;c.textBaseline='middle'
      c.font='bold '+h+'px "Hiragino Sans",sans-serif';c.fillText(t,x,y,w)
    }
    function mark(x,y,w,color,t){
      c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,30,15);c.fill()
-     text(t,x+w/2,y+16,w-9,w>31?13:20,'white','center')
+     text(t,x+w/2,y+16,w-9,w>32?13:20,'white','center')
    }
    function arrow(x,y,a){
      c.save();c.translate(x,y);c.rotate(a)
@@ -511,6 +512,41 @@ function lettering(group,light){
      text('Water Plaza',156,v+31,79,6,dark,'right')
      c.translate(176,0)
    }
+   // 228-0の四隅に合わせて座標を正規化。小さい文字列は長さと行位置だけを表す。
+   c.fillStyle='#d9d9da';c.fillRect(0,0,176,440)
+   arrow(27,23,-Math.PI/2)
+   mark(12,46,32,'#db7947','S');mark(50,46,32,'#1185bb','W')
+   mark(88,46,32,'#13acda','C');mark(12,82,32,'#8bb749','L')
+   arrow(26,157,Math.PI);arrow(148,228,0)
+   c.fillStyle='#99999c'
+   for(const y of [141,213])c.fillRect(12,y,151,1)
+   for(const [x,y,w] of [[13,123,39],[55,123,28],[86,123,14],[13,129,52],[34,177,41],[34,183,27],
+      [13,195,57],[73,195,17],[13,201,61],[85,246,46],[92,252,35],[89,265,42],[87,271,44]]){
+     c.fillStyle=y===129||y%6===3?'#909198':'#4d5058';c.fillRect(x,y,w,2.5)
+   }
+   for(const [x,y,k]of [[20,180,'#74747a'],[154,249,'#77787e'],[154,267,'#e6c737']]){
+     c.fillStyle=k;c.beginPath();c.arc(x,y,6.7,0,tau);c.fill()
+     c.fillStyle='#fff';c.fillRect(x-3.5,y-1,7,2);c.fillRect(x-1,y-3.5,2,7)
+   }
+   // 下段の図の色域と園路。案内先や細部を推定で書き足さない。
+   c.save();c.translate(13,289)
+   c.fillStyle='#e4d9d7';c.fillRect(0,0,150,72)
+   c.fillStyle='#b0c5d2';c.fillRect(0,0,13,72)
+   c.fillStyle='#b9ca98';c.fillRect(99,2,50,66)
+   for(let i=0;i<7;i++)for(let j=0;j<4;j++){
+     const x=22+i*17,y=3+j*16
+     c.fillStyle=i>4?'#99b680':j%2?'#ceb3ac':'#cfbbb5'
+     c.fillRect(x,y,10+((i+j)%3),11)
+   }
+   c.strokeStyle='#f6f4f2';c.lineWidth=5
+   c.beginPath();c.ellipse(79,33,45,27,-.18,0,tau);c.stroke()
+   c.beginPath();c.moveTo(18,50);c.lineTo(100,12);c.lineTo(146,53);c.stroke()
+   c.strokeStyle='#858788';c.lineWidth=1.3
+   c.beginPath();c.ellipse(64,36,37,18,-.22,0,tau);c.stroke()
+   c.fillStyle='#e45b66';c.fillRect(83,27,20,13);c.fillRect(88,33,10,14)
+   c.fillStyle='#805050';c.beginPath();c.arc(84,41,2.5,0,tau);c.fill()
+   c.restore()
+   for(let j=0;j<6;j++){c.fillStyle='#9b9b9b';c.fillRect(15+24*j,366,16,2)}
    tex.image=page;tex.anisotropy=2;tex.needsUpdate=true
  }
  group.add(m)

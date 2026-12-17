@@ -1,3 +1,4 @@
+import {lifeWay} from './life-entrance.js'
 import {shinePass} from './shine-porch.js'
 import {womenPoolBank} from './women-pool-crown.js'
 import {womenWay} from './women-house.js'
@@ -155,11 +156,28 @@ export function controls(world,canvas,ui){
     }
     return false
   }
+  // いのちの未来、通り庭の南北。水面の両端と縁材の外に入口を残す。
+  const westPoolSouth=[[-1.071446,58.84436],[4.544041,58.941634],[4.580808,55.842873],[-1.053593,56.519001]]
+  const westPoolNorth=[[-0.874941,44.463469],[4.958195,45.810923],[5.008658,43.734154],[5.071366,43.458667],[5.156905,43.182765],[5.263451,42.906346],[5.387599,42.636883],[5.529348,42.374327],[5.686099,42.123162],[5.857509,41.885444],[6.043656,41.662334],[6.24592,41.45194],[6.485136,41.235868],[6.486024,38.481472],[4.91047,38.825667],[3.570269,38.964792],[2.441033,39.259331],[1.197861,39.313036],[0.092486,39.344145],[-0.279342,40.301916],[-0.67587,41.928175],[-0.814641,42.792982],[-0.876003,43.607781]]
+  const smallPoolEast=[[14.031726,71.612475],[15.296238,66.300798],[14.061354,66.004947],[12.100319,71.149357]]
+  const smallPoolWest=[[8.832605,70.355577],[11.274434,65.342261],[8.604734,64.703119],[7.202328,70.362653],[7.74673,70.490871]]
+  function inWestPool(x,z,ring){
+    let inside=false
+    for(let i=0,j=ring.length-1;i<ring.length;j=i++){
+      const a=ring[i],b=ring[j]
+      if((a[1]>z)!==(b[1]>z)&&x<a[0]+(z-a[1])*(b[0]-a[0])/(b[1]-a[1]))inside=!inside
+    }
+    return inside
+  }
   function ground(x,z){
     if(atUtilityGlass(x,z))return false
+    if(x>7.16&&x<15.37&&z>64.66&&z<71.68&&(inWestPool(x,z,smallPoolWest)||inWestPool(x,z,smallPoolEast)))return false
+    if(x> -1.10&&x<6.52&&z>38.46&&z<59.0){
+      if(z<45.82&&inWestPool(x,z,westPoolNorth)||z>55.82&&inWestPool(x,z,westPoolSouth))return false
+    }
     // X02の西南の水際。建物の出入口の外で、水の中と縁材の上だけを除く。
     if(x> -1.09&&x<8.793&&z>58.7854&&z<70.49){
-      const west=-1.09+.264*Math.max(0,59.45-z)
+      const west=-1.09+.0076773*Math.max(0,61.261429-z)
       const shore=Math.min(66.98+1.0701*x,68.6701+.23552*x,70.49-.1246*(x-7.75))
       if(x>west&&z<shore)return false
     }
@@ -178,6 +196,8 @@ export function controls(world,canvas,ui){
     if(world.reborn.level(x,z)!==undefined)return true
     if(world.sumitomoHall.blocked(x,z))return false
     if(world.court.blocked(x,z)||seatBlocked(x,z)||ringStreetBlocked(x,z)||queueBlocked(world.scene,x,z))return false
+    const opening=lifeWay(x,z)
+    if(opening!==undefined)return opening
     if(world.hill.blocked(x,z))return false
     if(world.hill.level(x,z)!==undefined)return true
     if(world.sumitomoHall.level(x,z)!==undefined)return true
@@ -210,7 +230,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -337,6 +357,7 @@ export function controls(world,canvas,ui){
   const landing=world.post.landing
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
+    if(aim.mode==='walk'&&lifeWay(x,z)===true)return 0
     const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
     if(typeof stair==='number')return stair
     const hall=elevatorAccess(x,z,aim.mode==='roof',aim.base.y)
