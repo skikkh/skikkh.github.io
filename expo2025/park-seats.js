@@ -251,7 +251,11 @@ function register(x,z,r,foot=null){
    cells.get(k).push(p)
  }
 }
-for(const [x,z] of solidFootings)register(x,z,Math.sqrt(.23))
+for(const [x,z] of solidFootings){
+ // 休憩所3の南、G-1736。樹幹候補の中心でなく、複数の高さで測った柱に合わせる。
+ if(x===60.1&&z===-41.9)register(60.03,-41.717,.372)
+ else register(x,z,Math.sqrt(.23))
+}
 // 日本興業の会場納入仕様 φ2400。座面の外半径に合わせる。
 const seatRadius=1.20
 for(const [x,z] of seats)register(x,z,seatRadius+.22)

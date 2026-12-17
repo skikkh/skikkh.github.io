@@ -1,3 +1,4 @@
+import {wallStripes} from './forest-pilotis.js'
 import * as T from './lib/three.module.min.js'
 
 // 静けさの森・休憩所3、20-0。開口と壁の折れ点は躯体、庇と足元は点群から。
@@ -17,7 +18,7 @@ export function womenRooms(kit,figures){
      const t=position.getX(k)/len+.5
      const slope=j===1?1.-t:j===sides.length-1?t:0
      position.setY(k,position.getY(k)<0?-.031:2.435+.437*slope)
-     uv.setXY(k,t*len,3)
+     uv.setXY(k,t*len,j>1&&j<sides.length-1&&position.getZ(k)>0?4:3)
    }
    g.rotateY(-Math.atan2(v,u)).translate((a[0]+b[0])/2,0,(a[1]+b[1])/2)
    kit.mesh(g,frameName,0xd6d7db)
@@ -89,6 +90,10 @@ export function lightDoors(group){
     aggregateF+=fineF*.85;
     base*=clamp(1.03+(aggregateF-.5)*.99,.45,1.66);
     gloss=.027;`).replace('if(any(isnan(result))',`
+   if(duration()>.0&&P.x>59.0&&P.x<62.1&&P.z> -49.4&&P.z< -46.7){
+     float spotF=min(length(P.xz-vec2(59.75,-47.38)),length(P.xz-vec2(61.43,-48.66)));
+     result+=vec3(.153,.128,.101)*duration()*(1.-smoothstep(.0,.43,spotF));
+   }
    float speckF=(texture2D(grain,P.xz*.517).g-.5)*.53;
    result*=clamp(1.+speckF,.78,1.23);
    result+=vec3(.026,.025,.028)*(1.-after)*(1.-direct*.78);
@@ -102,6 +107,7 @@ export function lightDoors(group){
     vec2 uvF=vec2((P.x-P.z)*.97,P.y*.26);
     float brushF=texture2D(grain,uvF).r-.50;
     if(abs(U.y-2.)>.5&&abs(n.y)<.3){
+      ${wallStripes}
       float doorF=1.-step(.5,abs(U.y-1.));
       vec3 acrossF=vec3(-n.z,0.,n.x);
       n=normalize(n+acrossF*(mix(.48,.069,doorF)*waveF+.036*brushF));
@@ -142,7 +148,7 @@ export function lightDoors(group){
 
 // 黄色い誘導路の中心。森地表の色点とTOTO納入写真の路面の交点から。
 const way=[[54.39,-58.94],[54.64,-59.57],[54.99,-60.22],[55.46,-61.03],[56.01,-61.88],[56.47,-62.52],[56.89,-63.10],[57.51,-63.82],[58.13,-64.49],[58.96,-65.44]]
-export function approach(kit,front,junction){
+export function approach(kit,front,junction,route){
  const {slab,to,surface}=kit
  const pavement='個室前の舗装'
  // 植栽の土際から手洗い前まで。座標が異なる図面と実測値を混ぜない。
@@ -190,6 +196,7 @@ export function approach(kit,front,junction){
    if(stop)for(const c of [-.3,0,.3])dots(0,c)
    dots(L,0)
  }
+ blocks(route,true)
  blocks(way,true)
  // 森南の既設誘導ブロックへ合流。樹木に隠れる箇所は両端をつなぐ。
  const branch=[58.074,-67.36]

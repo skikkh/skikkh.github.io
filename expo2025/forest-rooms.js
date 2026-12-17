@@ -1,6 +1,7 @@
 // F52　休憩所3。点群に合わせた弧状の女性棟と吹き抜けの男性棟。
 // 共用個室は男性棟と一体。救護所棟の既存外壁は残す。
 import {womenRooms,lightDoors,approach} from './forest-wall.js'
+import {pilotisShell,pilotisFinish,structure,paint,route,lightFrame} from './forest-pilotis.js'
 import {roomTool} from './bathhouse-kit.js'
 const matrix=[45.7380494,-84.4090333,.0834163903,-.000470781]
 function replaces(x,y,z){
@@ -17,6 +18,7 @@ const deckLight=`
       base=mix(base,vec3(3.2,2.24,1.44)*(.89+.19*pool+.09*sampleGrit.r),duration());
     }`
 function liftDeck(mesh){
+  if(mesh.userData.group===20)return pilotisShell(mesh)
   if(mesh.userData.group!==19||mesh.userData.label!=='3-19-0')return
   const g=mesh.geometry,p=g.attributes.position,idx=g.index.array,inside=new Set(),outside=new Set()
   const on=i=>Math.abs(p.getY(i)-7.478)<.01&&p.getX(i)>68.32&&p.getX(i)<84.75&&p.getZ(i)>-74.42&&p.getZ(i)<-61.43
@@ -65,7 +67,7 @@ function underDeck(kit){
     kit.strip(p,end,y,y+.057,.227,color,'上屋の梁')
   }
 }
-export const forestRooms={groups:[19,20],replaces,build,cut:liftDeck,finish:deckLight}
+export const forestRooms={groups:[19,20],replaces,build,cut:liftDeck,finish:deckLight+pilotisFinish}
 function build(scene,light,ground){
  const kit=roomTool(scene,light,ground,'休憩所3・森の中の三棟',[225,299],25,matrix)
  const {wall,plank,doors,deck,pt,to,from,pipe,basins,urinals,surface,shift,mix}=kit
@@ -159,10 +161,9 @@ function build(scene,light,ground){
  const yellowLine=0xebc578,ink=0xb4624b
  // 色と折れ点は森地表・森女地表の抽出結果から。
  deck(outline([[-5,-1.18],[-2.4,-1.18],[-2.4,.03],[4.96,.03],[4.96,4.7],[10,4.7],[10,6.62],[4.2,6.62],[.2,7.69],[-2.94,6.69],[-6.45,6.89],[-7.12,4.34],[-6.2,1.52],[-4.8,1.42]]),0,.013,0x38363c,'舗装')
- approach(kit,front,to(loc(-3.94,2.75)))
+ approach(kit,front,to(loc(-3.94,2.75)),route)
  const guide=(p)=>wall(p,yellowLine,.023,.274,.015,false)
  guide(outline([[-3.94,2.75],[-2.57,2.75],[-2.57,5.22],[-.59,5.22],[-.59,3.7],[.04,3.7]]))
- guide(outline([[-6.9,6.06],[-2.57,5.22]]))
  const strokes={A:[[[0,1],[.5,0],[1,1]],[[.2,.65],[.8,.65]]],L:[[[0,0],[0,1],[1,1]]],M:[[[0,1],[0,0],[.5,.65],[1,0],[1,1]]],E:[[[1,1],[0,1],[0,0],[1,0]],[[0,.5],[.91,.5]]],N:[[[0,1],[0,0],[1,1],[1,0]]],W:[[[0,0],[.26,1],[.5,.41],[.74,1],[1,0]]],O:[[[.24,0],[.76,0],[1,.19],[1,.81],[.76,1],[.24,1],[0,.81],[0,.19],[.24,0]]],R:[[[0,1],[0,0],[.73,0],[1,.16],[1,.4],[.73,.53],[0,.53]],[[.57,.53],[1,1]]],S:[[[1,.14],[.76,0],[.23,0],[0,.18],[0,.37],[1,.64],[1,.82],[.79,1],[.21,1],[0,.9]]],T:[[[0,0],[1,0]],[[.5,0],[.5,1]]]}
  const text=(title,o,t,scale)=>{
    for(let i=0;i<title.length;i++)for(const seg of strokes[title[i]]||[]){
@@ -203,9 +204,12 @@ function build(scene,light,ground){
  mirror([-.045,.603],[-.104,.602],1.49,.286)
  for(const v of [2.39,3.014])mirror([-1.31,v],[-1.354,v],1.486,.149)
  for(const u of [-.962,-.444])mirror([u,1.375],[u,1.42],1.565,.142)
+ structure(kit)
+ paint(kit)
  underDeck(kit)
  const o=kit.end()
  lightDoors(o.group)
+ lightFrame(scene,o.group)
  const beams=o.group.children.find(m=>m.name==='上屋の梁')
  beamSet.set(scene,beams)
  beams.visible=false
@@ -244,6 +248,14 @@ function build(scene,light,ground){
  const panels=o.group.children.find(m=>m.name==='採光面').material
  panels.fragmentShader=panels.fragmentShader.replace('if(any(isnan(result))','result+=vec3(.238,.239,.247)*(1.-after);if(any(isnan(result))')
  o.passage=(x,z)=>{
+   // 20-1。粗い通行格子が曲がり角と縦樋脇に重なる。実測誘導帯の幅だけ通す。
+   if(x>59.87&&x<61.1&&((z> -42.82&&z< -41.63)||(z> -47.11&&z< -46.58))){
+     for(const i of [1,2,5]){
+       const [a,b]=route[i],[c,d]=route[i+1]
+       const u=c-a,v=d-b,t=Math.max(0,Math.min(1,((x-a)*u+(z-b)*v)/(u*u+v*v)))
+       if((x-a-t*u)**2+(z-b-t*v)**2<.151**2)return true
+     }
+   }
    if(x<47||x>70||z< -70||z> -54)return false
    const [u,v]=from(x,z)
    const a=(u-v+8)*.059,b=(u+v-408)*.059
