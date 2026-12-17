@@ -1,3 +1,6 @@
+import {womenPoolBank} from './women-pool-crown.js'
+import {womenWay} from './women-house.js'
+import {womenBarrier} from './women-ground.js'
 import {terraceLevel,terraceClear} from './water-terraces.js'
 import {originX,originZ,angle as stageBearing} from './basin-layout.js'
 import {frame as gateFrame} from './arch-layout.js'
@@ -152,6 +155,11 @@ export function controls(world,canvas,ui){
   }
   function ground(x,z){
     if(atUtilityGlass(x,z))return false
+    if(x>338.7&&x<441.39&&z>12.35&&z<49){
+      if(womenBarrier(x,z)||womenPoolBank(x,z))return false
+      const way=womenWay(x,z)
+      if(way!==undefined)return way
+    }
     const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
     if(stair!==undefined)return stair!==false
     if(world.crossings.blocked(x,z))return false
@@ -190,7 +198,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(womenWay(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)

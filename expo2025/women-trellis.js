@@ -1,94 +1,209 @@
-// 通路側の折り紙状の架構。上端の折点を原形状から読み、奥行きと高さの反復を点群から取る。
+// ウーマンズ パビリオン。設計者の展開図と06OC95990C/Dの外周で照合した節点。
+// 三角形の3本の弦は左右の折れに従って交互に表裏へ張る。壁の開口は柱ごと外す。
 import * as T from './lib/three.module.min.js'
+import {vert,varying,air,shade} from './light.js'
+import {womenHouse} from './women-house.js'
+// 赤紫の陰影が読めた南面の小割と、点群の反射を参照した北・西・上の分布。1字の各ビットは3つの三角形。
+const membrane={"南":["551161312","041337302","417423370","326240450","650563340","030030152","041370060","124573020","344750170","270113100","164670000","066120000","630330000","206252142","527310062","531762020","260755402","227763660","616307332","350215670","340231252","334262142","210752630","371714062","572770020","215512020","271205750","451504010","645667340","731543170","554653530","612762052","534221232","541225552","066260672","264260012","073307370","623400511","167471012","440672050","244577250","261110100","271042623","365540343","171662414","516130030","647602550","504776212","000207072","000000000"],"北":["400070500","464741172","340045060","660033510","622543260","654460044","561631000","032200450","425466104","432024130","637664760","400240476","546614425","225247250","324210010","200000622","000000000"],"西":["170107010","655136360","135225620","070321252","000131030","662525000","240410000","564200000","035171362","460621152","141414000","374610062","106201240","252627732","113170610","134521343"]}
+const overhead=["E00E08F00F15G00G10H00H14I00I09J00J15K00K13L00L09M00M08N00N15O00O10P00P11Q08","E00F00F10G00G14H00H14I00I14J00J10K00K08L00L14M00M15N00N08O00O08P00Q11","D00E00E14F00F15G00G14H00H12I00I12J00J13K00K10L00L10M00M09N00N11O00O14P08","D00D08E00E09F00F09G00G12H00H12I00I11J00J12K00K14L00L14M00M12N00N15O00O08","D00D08E00E10F00F13G00G13H00H08I00I09J00J13K00K10L00L09M00M13N00N13O09","E00F00F09G00G09H00H13I00I08J00J09K00K15L00L12M00M09N00N08O00O11","E00E15F00F12G00G12H00H11I00I08J00J12K00K09L12M00M08N00O13","E00F00F15G00G08H00H12I00I11J00J08K00K14L00L09M00M08N00","D00E00E09F00F14G00G14H00H12","D00E00"]
+const V=(x,y,z)=>new T.Vector3(x,y,z)
+const axis=.004955,c=Math.cos(axis),s=Math.sin(axis)
+const place=(u,y,d)=>V(382.98+c*u+s*d,y-.714,30.13-s*u+c*d)
+const span=1.810415,pace=Math.sqrt(3)*span*.5
+const low=.124,depth=.49242
+const surface=()=>varying+air+shade+`
+void main(){
+ vec3 eye=normalize(cameraPosition-P);
+ vec3 n=normalize(toolNormal);
+ if(dot(n,eye)<0.)n=-n;
+ float membrane=step(.5,U.y);
+ float direct=lightAt(P,n);
+ float power=max(night,dusk*.71);
+ float lambert=dot(sun,n);
+ float diff=direct*max(0.,lambert);
+ float see=abs(dot(n,eye));
+ float seam=1.-smoothstep(.018,.105+fwidth(U.x),U.x);
+ float facing=pow(max(0.,dot(n,normalize(eye+sun))),42.);
+ float back=membrane*(.11+.235*max(0.,-lambert));
+ vec3 white=vec3(.939,.922,.883)*col;
+ vec3 day=white*(vec3(.52,.584,.65)*(.86+.14*n.y)+vec3(.875,.815,.746)*diff+back);
+ day+=vec3(.68,.66,.62)*(1.-.7*membrane)*facing*direct;
+ vec2 local=P.xz-vec2(382.98,30.13);
+ float phase=local.x-1.16*min(0.,local.y+3.);
+ float wash=.5+.5*cos(1.336*phase+.43*P.y);
+ float foot=exp(-.44*max(0.,P.y));
+ float openSky=smoothstep(6.8,9.2,P.y);
+ float light=(.46+.47*wash+.27*max(n.y,0.)+.23*see)*(.84+.44*membrane);
+ vec3 neutral=vec3(.77,.837,.985);
+ vec3 warm=vec3(1.,.675,.36);
+ vec3 lit=white*(mix(neutral,warm,.076+.216*foot+.11*wash)*light);
+ lit+=warm*foot*wash*.18;
+ lit*=1.-openSky*.22;
+ vec3 color=mix(day,lit,power)*(1.-.19*seam*membrane);
+ gl_FragColor=vec4(haze(color,P),1.);
+}`
+function cloth(){
+ // 辺から中心へわずかに張り出す膜。三隅を接合球に寄せ、辺のケーブルとの隙間を残す。
+ const g=new T.BufferGeometry()
+ const p=[],st=[],idx=[]
+ const points=[[.035,.035,0],[.463,.043,.012],[.93,.035,0],[.478,.478,.011],[.035,.93,0],[.043,.463,.013],[.333,.333,.048]]
+ for(let i=0;i<points.length;i++){
+  p.push(...points[i]);st.push(i===6?1:0,1)
+  if(i<6)idx.push(i,(i+1)%6,6)
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(st,2))
+ g.setIndex(idx);g.computeVertexNormals()
+ return g
+}
+function frame(meshes,light){
+ const rods=[],balls=[],sheets=[],seen=new Set(),pins=new Set()
+ const key=a=>Math.round(a.x*1000)+','+Math.round(a.y*1000)+','+Math.round(a.z*1000)
+ const up=V(0,1,0),quaternion=new T.Quaternion()
+ function joint(a,r){
+  const i=key(a)
+  if(pins.has(i))return
+  pins.add(i)
+  balls.push(new T.Matrix4().makeScale(r,r,r).setPosition(a))
+ }
+ function bar(a,b,r=.022){
+  const i=key(a),j=key(b)
+  if(i===j)return
+  const code=i<j?i+'/'+j:j+'/'+i
+  if(seen.has(code))return
+  seen.add(code)
+  const vec=b.clone().sub(a),length=vec.length()
+  if(length<.017)return
+  const center=a.clone().addScaledVector(vec,.5)
+  quaternion.setFromUnitVectors(up,vec.normalize())
+  rods.push(new T.Matrix4().compose(center,quaternion,V(r,length,r)))
+ }
+ function sail(a,b,z){
+  const first=b.clone().sub(a),last=z.clone().sub(a)
+  const normal=V().crossVectors(first,last)
+  if(normal.lengthSq()<.0001)return
+  sheets.push(new T.Matrix4().makeBasis(first,last,normal.normalize()).setPosition(a))
+ }
+ function unit(a,b,z,peak,bits){
+  joint(peak,.047)
+  for(const v of [a,b,z]){joint(v,.083);bar(v,peak,.0145)}
+  bar(a,b);bar(b,z);bar(z,a)
+  if(bits&1)sail(b,z,peak)
+  if(bits&2)sail(a,b,peak)
+  if(bits&4)sail(z,a,peak)
+ }
+ function corner(n,ox,oz,angle){
+  const i=(n%4+4)%4
+  const x=pace*(Math.floor(n/4)*3+[0,.5,1.5,2][i])
+  const z=i===1||i===2?-pace*.8660254:0
+  return [ox+x*Math.cos(angle)-z*Math.sin(angle),oz+z*Math.cos(angle)+x*Math.sin(angle)]
+ }
+ function wall(name,start,x,z,rotation){
+  const line=membrane[name]
+  const side=(i,y)=>{
+   const [u,d]=name==='西'&&i===0?corner(-1,-30.558,-14.292,-.0007854):corner(i+start,x,z,rotation)
+   return place(u,y,d)
+  }
+  for(let i=0;i<line.length;i++)for(let k=1;k<10;k++){
+   if(name==='南'&&i>=10&&i<=12&&k>=6)continue
+   if(name==='西'&&i>=5&&i<=7&&(k>6||k===6&&i!==5))continue
+   if(name==='北'&&i===16)continue
+   const h=(10-k)*span*.5+low,j=i+((i+start+k+1)&1)
+   const a=side(j,h),b=side(2*i+1-j,h+span*.5),q=side(2*i+1-j,h-span*.5)
+   const normal=V(a.z-b.z,0,b.x-a.x).normalize()
+   const tip=a.clone().add(b).add(q).multiplyScalar(1/3).addScaledVector(normal,depth)
+   unit(a,b,q,tip,Number(line[i][k-1]))
+  }
+  for(let i=0;i<=line.length;i++){
+   if(name==='南'&&(i===11||i===12)||name==='西'&&(i===6||i===7)||name==='北'&&i===17)continue
+   const y=low+((i+start)&1?0:span*.5)
+   const v=side(i,y)
+   const bottom=v.clone();bottom.y=name==='西'||name==='北'?-.75:-.99
+   bar(bottom,v,.032);joint(v,.083)
+  }
+  return side
+ }
+ const south=wall('南',-16,.612434,-.504882,-.001083)
+ const north=wall('北',-1,-30.558,-14.292,-.0007854)
+ const west=wall('西',-3,-30.29,-10.53,.784526)
+ // 三辺の折れと建物端をつなぐ控え材
+ for(let i=0;i<5;i++){
+  const y=low+i*span
+  bar(west(16,y),south(0,y+span*.5))
+  bar(west(16,y+span),south(0,y+span*.5))
+  bar(north(16,y),place(-12.34,y,-14.7))
+  for(let j=1;j<=49;j+=2){
+   if(i!==2)continue
+   const a=south(j,y),t=a.clone()
+   const spanToWall=(a.x-382.98)*s+(a.z-30.13)*c+2.54
+   t.x-=s*spanToWall;t.z-=c*spanToWall
+   bar(a,t,.024)
+  }
+ }
+ // 上部の格子。庇の外に出た三角を除き、実測で線と面を別々に抽出。
+ for(let j=0;j<overhead.length;j++){
+  const row=overhead[j]
+  for(let n=0;n<row.length;n+=3){
+   const i=row.charCodeAt(n)-88,v=Number(row.slice(n+1,n+3)),h=v>>3
+   const x=i*1.568+.36+j*1.109,z=-13.102+j*1.109
+   const a=place(x+h*1.109,8.25,z+h*1.109)
+   const b=place(x+h*1.109+1.568*(1-2*h),8.25,z+h*1.109)
+   const q=place(x+(1-h)*1.109,8.25,z+(1-h)*1.109)
+   const mid=a.clone().add(b).add(q).multiplyScalar(1/3);mid.y-=.408
+   unit(a,b,q,mid,v&7)
+   if((j+h)%2===0){a.y+=.75;b.y+=.75;joint(a,.061);joint(b,.061)}
+   else {q.y+=.75;joint(q,.061)}
+   bar(a,b,.017);bar(a,q,.017);bar(b,q,.017)
+  }
+ }
+ // 外周と上部格子の取り合い。両端間を25分点で測り、反射が連続する位置。
+ const connectors=[[0,0,0,-19,10,0],[1,1,0,-19,0,0],[1,1,0,-19,0,1],[1,5,0,-17,0,0],[1,5,0,-17,0,1],[1,5,0,-16,0,0],[1,5,0,-16,0,1],[1,9,0,-14,0,0],[1,9,0,-14,0,1],[1,9,0,-13,0,0],[1,9,0,-13,0,1],[1,13,0,-11,0,0],[1,13,0,-11,0,1],[1,13,0,-10,0,0],[1,13,0,-10,0,1],[2,1,0,-19,0,0],[2,1,0,-19,0,1],[2,1,0,-20,1,0],[2,2,0,-20,1,0],[2,3,0,-20,1,0],[2,3,0,-20,2,0],[2,3,0,-20,2,1],[2,4,0,-20,3,0],[2,4,1,-20,3,0],[2,5,0,-19,2,0],[2,5,0,-19,2,1],[2,5,0,-20,2,0],[2,5,0,-20,2,1],[2,5,0,-19,3,0],[2,5,0,-20,4,0],[2,5,0,-20,4,1],[2,5,0,-21,4,0],[2,5,0,-21,4,1],[2,6,0,-20,3,0],[2,6,0,-21,4,0],[2,6,0,-21,5,0],[2,6,1,-20,3,0],[2,6,1,-21,4,1],[2,7,0,-20,4,0],[2,7,0,-20,4,1],[2,7,0,-21,4,0],[2,7,0,-21,4,1],[2,7,0,-20,5,0],[2,9,0,-20,5,0],[2,9,0,-19,5,0],[2,9,0,-19,6,0],[2,9,0,-19,6,1],[2,9,0,-20,7,0],[2,10,0,-20,7,0],[2,11,0,-20,7,0],[2,11,0,-20,8,0],[2,11,0,-20,8,1],[2,12,0,-20,9,0],[2,12,1,-20,8,1],[2,12,1,-20,9,0],[2,13,0,-19,8,0],[2,13,0,-19,8,1],[2,13,0,-20,8,0],[2,13,0,-19,9,0],[2,13,0,-20,10,0],[2,13,0,-20,10,1],[2,13,1,-20,9,0],[2,14,0,-20,9,0],[2,14,1,-20,9,0],[2,15,0,-20,10,0],[2,15,0,-20,10,1]]
+ for(const [wall,i,l,j,k,high] of connectors){
+  const index=i+(wall===0?-16:wall===1?-1:-3)
+  const node=[south,north,west][wall](i,low+span*(5-.5*((index+1)&1)-l))
+  const target=place(j*1.568+.36+k*1.109,8.25+.75*high,-13.102+k*1.109)
+  bar(node,target,.020)
+ }
+ const fragmentShader=surface()
+ function emit(label,geometry,matrices,soft){
+  if(!soft)geometry.setAttribute('uv',new T.BufferAttribute(new Float32Array(2*geometry.attributes.position.count),2))
+  const mat=new T.ShaderMaterial({vertexShader:vert,fragmentShader,uniforms:{...light.uniforms},side:soft?T.DoubleSide:T.FrontSide})
+  const m=new T.InstancedMesh(geometry,mat,matrices.length)
+  for(let i=0;i<matrices.length;i++)m.setMatrixAt(i,matrices[i])
+  m.name='E09 '+label;m.userData.group=46
+  geometry.addEventListener('dispose',()=>m.dispose())
+  meshes.push(m)
+ }
+ emit('白い立体架構',new T.CylinderGeometry(1,1,1,5,1,true),rods,false)
+ emit('球継手',new T.IcosahedronGeometry(1,0),balls,false)
+ emit('フッ素樹脂膜',cloth(),sheets,true)
+}
 export function womenTrellis(meshes,light){
  const base=meshes.find(m=>m.userData.label==='3-46-0')
- if(!base||meshes.some(m=>m.name==='E09 通路側の立体格子'))return
- const {position:p,venue}=base.geometry.attributes,I=base.geometry.index.array
- const cut=[],pins=new Map(),tops=[],P=[],C=[],J=[],V=[]
- for(let j=0;j<I.length;j+=3){
-  const pts=[]
-  let lo=20,hi=0
-  for(let k=j;k<j+3;k++){
-   const i=I[k],x=p.getX(i),y=p.getY(i),z=p.getZ(i)
-   if(x<382.976||x>420.551||z<27.9||z>30.24)break
-   lo=Math.min(lo,y);hi=Math.max(hi,y);pts.push([x,y,z])
+ if(!base||meshes.some(m=>m.name==='E09 白い立体架構'))return
+ // 46区画の他の施設の面番号と写真位置を維持し、当館の壁・屋根とその下の底だけを畳む。
+ const replace=[]
+ for(const mesh of meshes){
+  const g=mesh.geometry,{venue,position:p}=g.attributes
+  if(!venue||!g.index||mesh.isInstancedMesh)continue
+  const ix=g.index.array,cut=[]
+  for(let a=0;a<ix.length;a+=3){
+   if(venue.getX(ix[a])!==101)continue
+   let count=0
+   for(let j=a;j<a+3;j++){
+    const o=ix[j]
+    if(venue.getX(o)===101&&p.getX(o)>=350.6&&p.getX(o)<=443.05&&p.getZ(o)>=13.4&&p.getZ(o)<=30.26)count++
+   }
+   if(count===3)cut.push(a)
   }
-  if(pts.length!==3||lo>=0||hi<=8.3)continue
-  cut.push(j)
-  const cap=pts.filter(t=>t[1]>8)
-  for(const q of cap)if(q[1]>8.48&&q[1]<8.9&&(q[2]>29.9||q[2]<29))pins.set(q[0],q)
-  if(cap.length===2)tops.push(cap)
+  if(cut.length)replace.push([g,cut])
  }
- if(cut.length!==141||pins.size!==17)return
- const id=venue.getX(I[cut[0]]),A=[...pins.values()].sort((a,b)=>a[0]-b[0])
- const edges=new Set()
- function vertex(q,k){
-  P.push(...q);C.push(k,k,k);V.push(id);return V.length-1
+ if(replace.length!==2||!replace.some(([g,idx])=>g===base.geometry&&idx.length===1368)||!replace.some(([,idx])=>idx.length===356))return
+ womenHouse(meshes,light)
+ frame(meshes,light)
+ for(const [g,cut] of replace){
+  const ix=g.index.array
+  for(const a of cut)ix[a+1]=ix[a+2]=ix[a]
+  g.index.needsUpdate=true
  }
- function pole(a,b,r=.019){
-  const key=[a.join(','),b.join(',')].sort().join('/')
-  if(edges.has(key))return
-  edges.add(key)
-  const d=new T.Vector3().fromArray(a).sub(new T.Vector3().fromArray(b)).normalize()
-  const u=new T.Vector3().crossVectors(d,Math.abs(d.y)>.93?new T.Vector3(1,0,0):new T.Vector3(0,1,0)).normalize()
-  const v=new T.Vector3().crossVectors(d,u)
-  const first=V.length
-  for(const f of [u,v,u.clone().negate(),v.clone().negate()]){
-   for(const q of [a,b])vertex([q[0]+r*f.x,q[1]+r*f.y,q[2]+r*f.z],.82)
-  }
-  for(let j=0;j<8;j+=2){
-   const i=first+j,k=first+(j+2)%8
-   J.push(i,i+1,k,k,i+1,k+1)
-  }
- }
- function wing(a,b,c){
-  pole(a,b);pole(a,c);pole(b,c)
-  // 三隅は枠に接続し、辺の中央のみわずかに控える。
-  const center=a.map((x,i)=>(x+b[i]+c[i])/3)
-  const ring=[]
-  for(const [q,t]of [[a,b],[b,c],[c,a]]){
-   ring.push(vertex(q,1),vertex(q.map((v,i)=>.465*(v+t[i])+.07*center[i]),1))
-  }
-  const [u,v,w,x,y,z]=ring
-  J.push(u,v,z,v,w,x,x,y,z,v,x,z)
- }
- for(const [a,b]of tops)pole(a,b)
- // 計測の前列・後列を交互に使用。白い三角の境界は見付けからの近似。
- const heights=[.25,2.09,3.925,5.76,7.595]
- const rows=A.map(([x,h,z],i)=>{
-  const levels=heights.map(y=>[x,y,z])
-  levels.push(A[i])
-  const ends=[]
-  for(let k=0;k<5;k++){
-   const a=levels[k],b=levels[k+1],y=(a[1]+b[1])*.5
-   const l=[x-.96,y,z-.51],r=[x+.62,y,z-.574]
-   const back=[x,y,z-.84]
-   if(i>0){pole(a,l);pole(l,b);pole(l,back);if(k>0)wing(l,back,b)}
-   if(i<16){pole(a,r);pole(r,b);pole(r,back);if(k<4)wing(r,back,a)}
-   pole(a,back);pole(back,b)
-   if(k&&i>0&&i<16)pole(ends[k-1][2],back,.022)
-   ends.push([l,r,back])
-  }
-  pole([x,-.024,z-.84],ends[0][2],.034)
-  pole([x,-.024,z],levels[0],.023)
-  return {levels,ends}
- })
- for(let i=0;i<16;i++){
-  const a=rows[i],b=rows[i+1]
-  for(let k=0;k<5;k++){
-   const r=a.ends[k][1],l=b.ends[k][0]
-   pole(r,l)
-   pole(a.levels[k],b.levels[k])
-   if(k>0&&k<4)wing(r,l,i%2?b.levels[k+1]:a.levels[k])
-   else pole(r,b.levels[k+1])
-  }
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(P,3))
- geo.setAttribute('color',new T.Float32BufferAttribute(C,3))
- geo.setAttribute('venue',new T.Uint8BufferAttribute(V,1));geo.setIndex(J)
- const item=new T.Mesh(geo,light.material(0,null,[.9,.889,.877],true,true,46))
- item.name='E09 通路側の立体格子';item.userData.group=46
- for(const j of cut)I[j+1]=I[j+2]=I[j]
- base.geometry.index.needsUpdate=true;meshes.push(item)
 }

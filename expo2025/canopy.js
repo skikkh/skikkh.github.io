@@ -1,3 +1,4 @@
+import {overWomenPool,widenWomenPool} from './women-pool-crown.js'
 import {avenueNonTree} from './avenue-beds.js'
 import {restroomTree} from './restroom-trees.js'
 import {pergolaTree} from './stone-pergola.js'
@@ -523,12 +524,13 @@ export function canopy(scene,light,park,trees,mobile){
  for(const row of trees){
    const [x,z,h,a=0,b=0,d=h*.027]=row
    const radii=row.length>13?row.slice(6,14):Array.from({length:8},()=>h*(.146+.19*rand()))
+   widenWomenPool(x,z,radii)
    const radius=radii.reduce((a,b)=>a+b,0)/8
    const warm=row.length>14?.26+.55*row[14]:.36+.39*rand()
    const dry=(row.length>15?.22+.26*Math.max(0,Math.min(1,(row[15]-47)/117)):.41)+.33*rand()
    const values=[x,park.ground(x,z),z,h,a,b,d,radius,...radii,warm,dry,0,rand()*tau]
    const g=Math.floor(6*rand())
-   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z))data.push({x,z,g,values})
+   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!overWomenPool(x,z))data.push({x,z,g,values})
  }
  let X=Infinity,Z=Infinity,Y=Infinity
  const all=groups.flat()

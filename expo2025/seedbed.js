@@ -1,3 +1,4 @@
+import {womenBedOverlap} from './women-garden.js'
 import {fitGravel,dateGravel} from './banks.js'
 import {fillStock,blendStock} from './collar.js'
 import {fitParkFoliage,prepareCanyon} from './park-seats.js'
@@ -82,6 +83,7 @@ function survey(raw,trees){
   prepareCanyon(cells,key)
   fillStock(cells,key)
   fitGravel(cells,key)
+  womenBedOverlap(cells,key)
   return {cells,level,rise}
 }
 

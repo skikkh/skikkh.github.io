@@ -1,3 +1,7 @@
+import {womenGarden} from './women-garden.js'
+import {womenSouthBase} from './women-ground.js'
+import {womenCourt as westPlants} from './women-west-plants.js'
+import {womenCourt} from './women-courts.js'
 import {philippinePots} from './philippine-pots.js'
 import {readModel} from './resources.js'
 import {replacedPlate} from "./tactile.js"
@@ -204,11 +208,15 @@ export async function scenery(scene,light,nav,mobile,ring){
   port(scene,light,mobile)
   rails(scene,light,nav)
   const updateBamboo=crossedBamboo(scene,light,nav,mobile)
+  const updateSouth=womenGarden(scene,light,{base:womenSouthBase})
+  const updateWest=westPlants(scene,light,'west',-.714)
+  const updateUpper=womenCourt(scene,light,'upper',3.156)
+  const updateWA=womenCourt(scene,light,'wa',3.156)
   const updateSeats=seatRows(scene,light)
   const updatePots=philippinePots(scene,light,ring)
   const updateStreet=ringStreet(scene,light,nav,batch)
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
   const updatePlaza=plazaLamps(scene,light,nav,batch)
   treeView(scene,light.cutouts)
-  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p){plants.update(p);feet(p);updateBamboo(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
+  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p){plants.update(p);feet(p);updateBamboo(p);updateSouth(p);updateWest(p);updateUpper(p);updateWA(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
 }

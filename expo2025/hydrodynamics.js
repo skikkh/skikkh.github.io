@@ -108,6 +108,8 @@ export function seaMesh(mobile){
   for(let j=0;j<zs.length;j++)for(let i=0;i<xs.length;i++){
     let n=i+j*xs.length
     pos[off++]=xs[i];pos[off++]=0;pos[off++]=zs[j]
+    // 島内の E09 南側街路。道路が海面の基準高さより下にあり、直下に重なる海の面だけを除く。
+    if(xs[i]<429&&xs[i+1]>343&&zs[j]<49&&zs[j+1]>25)continue
     if(i+1<xs.length&&j+1<zs.length)ids.push(n,n+xs.length,n+1,n+1,n+xs.length,n+1+xs.length)
   }
   const geo=new T.BufferGeometry()
