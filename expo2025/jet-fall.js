@@ -1,3 +1,4 @@
+import {redMist} from './red-mist.js'
 import * as T from './lib/three.module.min.js'
 import {frame} from './arch-layout.js'
 
@@ -41,12 +42,15 @@ void main(){
   flux=light.rgb*gain*min(.54,2.4*coverage/float(GRAINS));
 }`
 
-export function fallingSpray(group,common,pixelHeight,mobile,view,start,gate){
-  const n=(view.byteLength-start)/8
+export function fallingSpray(group,common,pixelHeight,mobile,view,start,gate,water){
+  // 既存の門上・水面側7秒間とは重ならない。最後の正常な断面を離れた微粒子。
+  // +0.2秒、+0.4秒の両方向で光と色を確認。位置は自由落下換算、横速度は未測定。
+  const residual=[[2,771769,16],[3,826642,11],[3,826642,12],[1,882929,15],[2,889863,14],[2,941078,18],[2,942100,13],[2,942100,14],[1,1222802,11]]
+  const stored=(view.byteLength-start)/8,n=stored+residual.length
   if(!Number.isInteger(n)||n<1||n>2048)throw Error('残留する水粒の記録')
   const table=new Float32Array(n*24)
   let first=Infinity,last=0
-  for(let i=0;i<n;i++){
+  for(let i=0;i<stored;i++){
     const record=view.getUint32(start+i*8,true),duration=.2*view.getUint32(start+i*8+4,true)
     const k=record%20,j=Math.floor(record/20)%8,t=Math.floor(record/160)*.001
     const {times,stride,values}=gate[j][0]
@@ -62,6 +66,20 @@ export function fallingSpray(group,common,pixelHeight,mobile,view,start,gate){
     }
     table.set(values.subarray(p+4,p+7),i*24+8)
     table.set([t,duration,hasNext?times[index+1]-t:0,1,j<4?0:frame.top],i*24+11)
+  }
+  for(let i=0;i<residual.length;i++){
+    const [j,ms,k]=residual[i],p=24*(i+stored)
+    const curve=water[j].find(s=>Math.round(s.end*1000)===ms)
+    if(!curve||ms<Math.round(table[p-13]*1000))throw Error('側方の残留粒の時刻')
+    const q=curve.values,b=q.length-curve.stride+8*k
+    for(let c=0;c<4;c++){
+      const m=b+c
+      table[p+c]=table[p+4+c]=.5*(q[m-8]+q[m])
+      table[p+16+c]=table[p+20+c]=.5*(q[m+8]+q[m])
+    }
+    table.set(q.subarray(b+4,b+7),p+8)
+    table.set([curve.end,.4,0,1,0],p+11)
+    last=Math.max(last,curve.end+.4)
   }
   const data=new T.DataTexture(table,6,n,T.RGBAFormat,T.FloatType)
   data.needsUpdate=true
@@ -93,11 +111,14 @@ export function fallingSpray(group,common,pixelHeight,mobile,view,start,gate){
     }
     return i
   }
+  const red=redMist(cloud,data,instant,count)
   return t=>{
+    if(red(t))return
     cloud.visible=t>first&&t<last
     if(!cloud.visible)return
     instant.value=t
-    const lower=upper(t-2.8)
-    geom.setDrawRange(lower*count,(upper(t)-lower)*count)
+    const lower=upper(t-2.8),end=upper(t)
+    cloud.visible=lower<end&&t<table[24*(end-1)+11]+(end>stored?.4:2.8)
+    if(cloud.visible)geom.setDrawRange(lower*count,(end-lower)*count)
   }
 }

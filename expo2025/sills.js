@@ -5,6 +5,7 @@ import {eastShelterBlocked} from './east-shelter.js'
 import {earthBlocked} from './earth-service.js'
 import {cabinetBackBlocked} from './cabinet-back.js'
 import {luxAnnexBlocked} from './lux-annex.js'
+import {pavilionLimits} from './pavilion-limits.js'
 import {kansaiSidesBlocked} from './kansai-sides.js'
 import {kansaiAnnexBlocked} from './kansai-annex.js'
 import {coBeingFeetBlocked} from './co-being-feet.js'
@@ -421,6 +422,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(cabinetBackBlocked(x,z))return true
     if(luxAnnexBlocked(x,z))return true
     if(kansaiSidesBlocked(x,z))return true
+    if(pavilionLimits(x,z))return true
     if(kansaiAnnexBlocked(x,z))return true
     if(coBeingFeetBlocked(x,z))return true
     if(serviceBayBlocked(x,z))return true

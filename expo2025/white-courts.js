@@ -28,7 +28,7 @@ function build(scene,light,ground){
     const ring=(R,div)=>i===13?[[-tail,R],[-tail,-R]]:Array.from({length:div+1},(_,j)=>[-tail-R*Math.sin(j*Math.PI/div),R*Math.cos(j*Math.PI/div)])
     const line=R=>[[0,R],...ring(R,20),[0,-R]]
     const outline=line(r).map(v=>local(...v))
-    slab(outline,0,.131,gray)
+    slab(outline,0,.131,gray,open?'内張り':'普通')
     slab(outline,h-.106,h,white)
     function shell(R,y,Y,col,inside=false,div=20,mat='普通'){
       const a=[[0,R],...ring(R,div),[0,-R]]
@@ -47,6 +47,9 @@ function build(scene,light,ground){
       const R=32
       shell(R,.125,2.25,white,true,5,'内張り')
       shell(R,2.25,h-.102,0xb97447,true,5,'内張り')
+      // 開放された二つの小棟で、陶器と床も既設の内壁と同じ暖色の光を受ける。
+      const inside={...kit,surface:(p,f,col)=>kit.surface(p,f,col,'内張り')}
+      const {urinals}=ceramicFixtures(inside,p=>p,(x,y,z)=>[x,y+.129,z])
       const points=[[0,R],...ring(R,5),[0,-R]]
       for(let j=1;j<points.length;j++){
         const [u,v]=points[j-1],[p,q]=points[j]
@@ -54,7 +57,6 @@ function build(scene,light,ground){
         // 正面から見て奥と左右に二つずつ。
         if(j===3||j===5)continue
         const A=local(u,v),B=local(p,q)
-        const {urinals}=ceramicFixtures(kit,p=>p,(x,y,z)=>[x,y+.129,z])
         urinals(A,B,1,.006)
       }
       for(const v of [-1,1])edge(-1.78,v*R,-1.78,v*r,.13,2.26,.14,white,true)
@@ -83,7 +85,7 @@ function build(scene,light,ground){
   const o=kit.end()
   // 実写で暖色灯が当たる小便器コーナー。照度と色温度の数値は未調査。
   const mat=o.group.children.find(v=>v.name==='内張り').material
-  mat.fragmentShader=mat.fragmentShader.replace('if(kind==13){\n    // 曲面','result+=night*vec3(.34,.238,.152)*base*smoothstep(.02,2.38,P.y); $&')
+  mat.fragmentShader=mat.fragmentShader.replace('if(kind==13){\n    // 曲面','if(P.y>.14||n.y>.87)result+=max(after,night)*vec3(.61,.423,.262)*base*(.45+.55*smoothstep(.1,2.38,P.y))*(.74+.26*max(n.y,0.)); $&')
   o.passage=(x,z)=>z<187+.292*x&&Math.hypot(x-O[0],z-O[1])<8.49
   return o
 }

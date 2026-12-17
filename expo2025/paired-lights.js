@@ -22,6 +22,7 @@ function match(a,p,q,blink){
 }
 // bankPeaks の最終段だけ。水煙と共有する転送用テクスチャには書き戻さない。
 export const allBanksAt=t=>inside(t,fullBank)
+const gaps=[[1112.4,10,255,254,249],[1112.4,11,255,254,249],[1113.8,11,254,247,249],[1116.2,7,5,5,5]]
 const tmp=new Uint8Array(4*24)
 export function pairBanks(t,rgba,delta){
   if(!allBanksAt(t))return
@@ -30,6 +31,19 @@ export function pairBanks(t,rgba,delta){
     tmp[p]=Math.max(0,Math.min(255,Math.round(rgba[p]+255*delta[d])))
   }
   for(let i=0;i<12;i++)match(tmp,4*i,4*(23-i),false)
+  // 白い扇で光軸が続くのに点光源の測定だけ0になる3標本。両側同時に補う。
+  // 中央は前後の同じ灯の平均。終端の外端は直前の12に光軸の減衰比17.1/40.9を掛ける。
+  if(t>1112.2&&t<=1116.2){
+    for(const [at,id,r,g,b] of gaps){
+      const f=1-5*Math.abs(t-at)
+      if(f<=0)continue
+      for(const j of [4*id,4*(23-id)]){
+        tmp[j]=Math.min(255,tmp[j]+Math.round(f*r))
+        tmp[j+1]=Math.min(255,tmp[j+1]+Math.round(f*g))
+        tmp[j+2]=Math.min(255,tmp[j+2]+Math.round(f*b))
+      }
+    }
+  }
   for(let i=0;i<24;i++)for(let c=0;c<3;c++){
     const p=4*i+c
     delta[3*i+c]=(tmp[p]-rgba[p])/255

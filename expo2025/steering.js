@@ -1,3 +1,4 @@
+import {sideFlow} from './side-flow.js'
 import {sideJetCode,sideJetLight} from './side-jet-light.js'
 import {spraySections,sprayCode} from './jet-spray.js'
 import {bankV} from './short-fans.js'
@@ -120,6 +121,7 @@ void main(){
 export async function steering(stage,light,pixelHeight,mobile){
   const [water,optics,profiles]=await Promise.all([unpack('steering'),unpack('rear-rays'),unpack('jet-spray')])
   const {size,lanes}=parse(water)
+  const flow=sideFlow()
   const air=spraySections(profiles,parse,lanes)
   const group=new T.Group(),[x,z]=floorPlan(0,0)
   group.position.set(x,waterY,z);group.rotation.y=-angle
@@ -171,6 +173,7 @@ export async function steering(stage,light,pixelHeight,mobile){
         source.setXYZ(rays,start[0],start[1],bankV(start[0],start[2]));tip.setXYZ(rays,ray[0],ray[1],ray[2]);tint.setXYZ(rays,ray[4],ray[5],ray[6])
         rays++
       }else{
+        if(j<4)flow(t,j,table,base,s)
         air.sample(j,drops,s,i,u)
         drops++
       }

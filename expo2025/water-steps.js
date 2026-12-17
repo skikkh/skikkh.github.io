@@ -118,6 +118,19 @@ function build(scene,light,ground){
       kit.collide(world(x-.063,z),world(x+.063,z),.142)
     }
   }
+  // 南から撮影された夜景。既設の金属手すりの下向き光と、向かいの板壁を伝う間接光。
+  // 斜面・踊り場・斜面に分ける。区切りは器具の分割数ではない。
+  const wash=(z,path,flux,range,soft,axis)=>{
+    const [dy,dz]=axis
+    for(let i=1;i<path.length;i++){
+      const [a,y]=path[i-1],[b,h]=path[i]
+      light.rig.line(pt(a,y,z),pt(b,h,z),flux.map(q=>q*Math.hypot(b-a,h-y)),range,soft,.64,[-dz*s,dy,dz*c])
+    }
+  }
+  wash(2.791,[[-9.05,1.063],[3.45,4.744],[5.346,4.744],[14.69,7.5]],[.875,.744,.487],2.626,.378,[-.59,-1])
+  wash(-6.298,[[-9.49,1.34],[3.447,5.207],[5.34,5.207],[18.25,9.03]],[.201,.159,.094],1.27,.195,[-.54,-1])
+  // 入口側は青い小庇の内側から木の壁へ向く既存の光。外の通路に抜ける分を絞る。
+  wash(6.143,[[-3.079,2.085],[15.397,2.085]],[.729,.544,.383],2.524,.396,[-.825,-1])
   const item=kit.end()
   for(const mesh of item.group.children)if(mesh.name==='鋼板'){
     mesh.material.fragmentShader=mesh.material.fragmentShader.replace('vec3 skyTone=atmosphere(steelView);','vec3 skyTone=(P.y<1.25?vec3(.43,.399,.371):atmosphere(steelView));')

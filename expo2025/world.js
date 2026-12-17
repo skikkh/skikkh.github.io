@@ -37,6 +37,8 @@ import {azFacade} from './az-facade.js'
 import {futureFeet} from './future-feet.js'
 import {lifeBoxes} from './life-boxes.js'
 import {commonsTrim} from './commons-trim.js'
+import {kansaiBands} from './kansai-bands.js'
+import {monacoCourt} from './monaco-court.js'
 import {kansaiSides} from './kansai-sides.js'
 import {nordicExit} from './nordic-exit.js'
 import {powerSkin} from './power-skin.js'
@@ -314,6 +316,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='24')lifeBoxes(meshes,light)
     if(g.key==='19')commonsTrim(meshes,light)
     if(g.key==='1')kansaiSides(meshes,light)
+    if(g.key==='5'||g.key==='6')monacoCourt(g.key,meshes,light)
+    if(g.key==='1')kansaiBands(meshes,light)
     if(g.key==='59')nordicExit(meshes,light)
     if(g.key==='46')powerSkin(meshes,light)
     if(g.key==='46')womenTrellis(meshes,light)

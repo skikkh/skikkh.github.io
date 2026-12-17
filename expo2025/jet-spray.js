@@ -47,7 +47,7 @@ export function spraySections(buf,parse,lanes){
     }
   }
   function falling(group,common,pixelHeight,mobile){
-    return fallingSpray(group,common,pixelHeight,mobile,view,8+bytes+8*count,gate)
+    return fallingSpray(group,common,pixelHeight,mobile,view,8+bytes+8*count,gate,water)
   }
   return {water,texture,sample,falling}
 }

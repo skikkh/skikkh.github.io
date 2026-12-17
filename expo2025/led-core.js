@@ -79,6 +79,17 @@ export function ledCore(buffer,source,n,jets,raster){
       for(let p=0;p<stride;p+=4)for(let c=p;c<p+3;c++)
         dst[c]=Math.max(0,Math.min(255,Math.round(dst[c]+scratch[c])))
     }
+    // 俯瞰と同じカットの赤から橙の点列。最大成分・消灯時刻・噴射高はそのまま。
+    // 既に暖色の灯だけが対象。白い水幕や別の光源の色には渡さない。
+    if(t>632&&t<636.1){
+      const w=Math.min(1,(t-632)*5,(636.1-t)*5)
+      for(let p=0;p<stride;p+=4){
+        const r=dst[p],g=dst[p+1],b=dst[p+2]
+        if(!r||Math.max(g,b)>.74*r)continue
+        dst[p+1]=Math.round(g*(1+.096*w))
+        dst[p+2]=Math.round(b*(1-.275*w))
+      }
+    }
     texture.needsUpdate=true
   }
   return {texture,update,beats,trace:delta.subarray(pulseEnd)}

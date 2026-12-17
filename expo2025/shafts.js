@@ -1,3 +1,4 @@
+import {lowCrossings} from './low-crossings.js'
 import {pairAxes} from './paired-lights.js'
 import {crossBeams,beamClock} from './cross-beams.js'
 import {rapidBeams,rapidFan,beamVolume} from './rapid-beams.js'
@@ -278,7 +279,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
     }
     return direct
   })
-  const high=uplights(tracks.length+24,pixelHeight,mobile)
+  const high=uplights(tracks.length+33,pixelHeight,mobile)
   group.add(...pair,high)
   const sweep=waterSweep(colors,group,bank,mobile)
   const flash=rapidBeams(group,pixelHeight,rapid,mobile)
@@ -373,6 +374,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
     attrs.run.needsUpdate=true
     count=crossing(t,attrs,count)
     pairAxes(t,attrs,count)
+    count=lowCrossings(t,attrs,count)
     high.visible=count>0
     if(count){
       high.material.uniforms.blueEnd.value=t>=1315.8

@@ -1,3 +1,4 @@
+import {sideMist} from './side-mist.js'
 import * as T from './lib/three.module.min.js'
 import {registerVapor} from './gate-vapor.js'
 import {registerReturn} from './gate-return.js'
@@ -89,6 +90,7 @@ export async function columnMist(stage,light,mobile){
         if(x>=out.length||b>=32768)throw Error('水煙の記録範囲')
         out[x]=b&31;out[x+1]=(b>>5)&31;out[x+2]=b>>10
       }
+      sideMist(out,i)
       loaded[k]=i
     }
     return frames[k]
