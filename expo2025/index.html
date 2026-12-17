@@ -13,7 +13,7 @@
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=dd9e59f431">
-  <link rel="modulepreload" href="./visit.min.js?v=d8e7bd906a">
+  <link rel="modulepreload" href="./visit.min.js?v=9845883404">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -31,7 +31,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=d8e7bd906a')
+      const updated=classic.getAttribute('href').endsWith('?v=9845883404')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -63,7 +63,7 @@
       const phoneGL=/iPhone|iPod/.test(navigator.userAgent)&&window.WebGL2RenderingContext&&params.get('gpu')!=='1'
       const enabled=!phoneGL&&!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       if(enabled){
-        classic.href='./tour-a8394bd830a38f.js'
+        classic.href='./tour-d6dbe1930a1116.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -630,13 +630,13 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=d8e7bd906a"
+    const entry="./visit.min.js?v=9845883404"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-a8394bd830a38f.js'?'./tour-a8394bd830a38f.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-d6dbe1930a1116.js'?'./tour-d6dbe1930a1116.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

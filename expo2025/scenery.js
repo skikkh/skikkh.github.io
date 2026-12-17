@@ -136,6 +136,8 @@ function rails(scene,light,nav){
     const a=i*tau/105
     const r=305.8
     if(r*s(a)>196+.292*r*c(a))continue
+    // 61・02・40番柱側の横断路は座板も台座もない。柱間の実測席は seatRows で描く。
+    if(i===0||i===49||i===84)continue
     // 内周の縁石と木製ベンチ
     const x=r*c(a),z=r*s(a)
     for(const d of [-1,1])add(x-d*1.8*s(a),.23,z+d*1.8*c(a),.48,.45,.32,stone,-a)
