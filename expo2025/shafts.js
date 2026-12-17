@@ -1,4 +1,5 @@
-import {lowCrossings} from './low-crossings.js'
+import {bankGlints} from './bank-glints.js'
+import {lowCrossings,crossingChart} from './low-crossings.js'
 import {pairAxes} from './paired-lights.js'
 import {crossBeams,beamClock} from './cross-beams.js'
 import {rapidBeams,rapidFan,beamVolume} from './rapid-beams.js'
@@ -257,7 +258,8 @@ export async function shafts(stage,light,pixelHeight,mobile){
       values[p]=Math.round(255*(v+weight*.39*(Math.sqrt(v)-v)))
     }
   }
-  const chart=new T.DataTexture(values,size,rows*2,T.RedFormat)
+  const inner=crossingChart(values,first,rows,size)
+  const chart=new T.DataTexture(inner.all,size,inner.count,T.RedFormat)
   chart.minFilter=chart.magFilter=T.LinearFilter
   chart.unpackAlignment=1
   chart.needsUpdate=true
@@ -279,7 +281,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
     }
     return direct
   })
-  const high=uplights(tracks.length+33,pixelHeight,mobile)
+  const high=uplights(tracks.length+39,pixelHeight,mobile)
   group.add(...pair,high)
   const sweep=waterSweep(colors,group,bank,mobile)
   const flash=rapidBeams(group,pixelHeight,rapid,mobile)
@@ -302,7 +304,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
       const y=rows*i+q,k=Math.min(rows*(i+1)-2,Math.floor(y)),f=y-k
       const u=mesh.material.uniforms
       const read=j=>tint[k*12+j]*(1-f)+tint[k*12+12+j]*f
-      u.row.value=(y+.5)/(rows*2)
+      u.row.value=inner.index(t,i,y)
       u.hue.value.set(read(0),read(1),read(2)).multiplyScalar(1/255)
       u.rise.value.set(read(4),read(5),read(6),read(7)).multiplyScalar(1/255)
       u.fade.value.set(read(8),read(9),read(10),read(11)).multiplyScalar(1/255)
@@ -375,6 +377,7 @@ export async function shafts(stage,light,pixelHeight,mobile){
     count=crossing(t,attrs,count)
     pairAxes(t,attrs,count)
     count=lowCrossings(t,attrs,count)
+    count=bankGlints(t,attrs,count)
     high.visible=count>0
     if(count){
       high.material.uniforms.blueEnd.value=t>=1315.8

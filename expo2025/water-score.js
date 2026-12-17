@@ -1,3 +1,5 @@
+import {wingWash} from './wing-wash.js'
+import {sprayCrests} from './spray-crests.js'
 import {reflectedFans} from './reflected-fans.js'
 import {nozzlePulse} from './jet-pulse.js'
 import {quayFlux} from './quay-flux.js'
@@ -134,6 +136,7 @@ export async function waterScore(){
       pulse(t,i,u,direct.texture.image.data,active||waveLit?emit.image.data:null)
       separate(i,u,direct.texture.image.data,out)
       ignition.update(t,illuminated)
+      sprayCrests(t,out,dst)
       stamp=f
     }
     let r=0,g=0,b=0
@@ -167,6 +170,7 @@ export async function waterScore(){
           dst[p+7]=((ca?2*ca-255:0)*w+(cb?2*cb-255:0)*v)*inv
         }
       }
+      wingWash(t,surface.wash)
     }
     if(surface.lamps){
       const table=surface.lamps.image.data

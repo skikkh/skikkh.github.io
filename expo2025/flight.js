@@ -1,3 +1,4 @@
+import {launchCrests} from './spray-crests.js'
 import {refineLaunch} from './jet-profile.js'
 import {applyWave} from './wave-points.js'
 import {applyCrests,applyLift} from './jet-crest.js'
@@ -21,6 +22,7 @@ export async function flight(day){
     const data=new Uint8Array(buf,16)
     refineLaunch(data)
     await applyLift(data,true)
+    launchCrests(data)
   }
   const texture=new T.DataTexture(new Uint8Array(buf,16),size,levels,T.RedFormat)
   texture.minFilter=texture.magFilter=T.NearestFilter

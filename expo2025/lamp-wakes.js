@@ -60,8 +60,11 @@ export function lampReflections(jets,simulation,hydrology,mobile){
         vec3 tint=vec3(.075,.527,.93)*lamp.b;
         emission=mix(pin,tint,wave)*mix(.178,.588,wave)*(.35+.65*spreading)
            *(.72+.49*lamp.a)*(1.-steep);
-        float packedLight=(1.-smoothstep(.13,.32,pitch))*(1.-wave)*smoothstep(54.2,55.,time)*(1.-smoothstep(116.,122.,time));
-        emission*=mix(vec3(1.),vec3(.059,.26,.37),packedLight);
+        float packedLight=(1.-smoothstep(.13,.32,pitch))*smoothstep(54.2,55.,time)*(1.-smoothstep(116.,122.,time));
+        // 低い客席で重なる反射だけを補正する。青い波の開始・終了でも同じ入射角を使う。
+        // 点灯の位相、灯具の直射、上から見た反射、赤い波の時間帯は変えない。
+        vec3 nearGain=mix(vec3(.059,.26,.37),vec3(.20),wave);
+        emission*=mix(vec3(1.),nearGain,packedLight);
         gl_Position=projectionMatrix*viewMatrix*vec4(water.x,height,water.y,1.);
       }`,
     fragmentShader:vary+hydrology+`

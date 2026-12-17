@@ -45,7 +45,9 @@ void main(){
 export function fallingSpray(group,common,pixelHeight,mobile,view,start,gate,water){
   // 既存の門上・水面側7秒間とは重ならない。最後の正常な断面を離れた微粒子。
   // +0.2秒、+0.4秒の両方向で光と色を確認。位置は自由落下換算、横速度は未測定。
-  const residual=[[2,771769,16],[3,826642,11],[3,826642,12],[1,882929,15],[2,889863,14],[2,941078,18],[2,942100,13],[2,942100,14],[1,1222802,11]]
+  // 噴口、最後に見えた断面の時刻ms、断面番号、消える時刻までの0.1秒数。
+  // 最後に確認したコマで消さず、その次の0.2秒標本までに減衰させる。
+  const residual=[[2,768930,10,6],[2,768930,11,6],[2,771769,16,6],[3,826561,17,6],[3,826642,11,6],[3,826642,12,8],[1,882929,15,6],[2,889863,14,6],[2,941078,18,6],[2,942100,13,6],[2,942100,14,6],[1,1222802,11,6]]
   const stored=(view.byteLength-start)/8,n=stored+residual.length
   if(!Number.isInteger(n)||n<1||n>2048)throw Error('残留する水粒の記録')
   const table=new Float32Array(n*24)
@@ -68,18 +70,19 @@ export function fallingSpray(group,common,pixelHeight,mobile,view,start,gate,wat
     table.set([t,duration,hasNext?times[index+1]-t:0,1,j<4?0:frame.top],i*24+11)
   }
   for(let i=0;i<residual.length;i++){
-    const [j,ms,k]=residual[i],p=24*(i+stored)
-    const curve=water[j].find(s=>Math.round(s.end*1000)===ms)
-    if(!curve||ms<Math.round(table[p-13]*1000))throw Error('側方の残留粒の時刻')
-    const q=curve.values,b=q.length-curve.stride+8*k
+    const [j,ms,k,ticks]=residual[i],p=24*(i+stored)
+    const curve=water[j].find(s=>ms>=Math.round(s.times[0]*1000)&&ms<=Math.round(s.end*1000))
+    const frame=curve?.times.findIndex(t=>Math.round(t*1000)===ms)
+    if(!curve||frame<0||ms<Math.round(table[p-13]*1000))throw Error('側方の残留粒の時刻')
+    const q=curve.values,b=frame*curve.stride+8*k
     for(let c=0;c<4;c++){
       const m=b+c
       table[p+c]=table[p+4+c]=.5*(q[m-8]+q[m])
       table[p+16+c]=table[p+20+c]=.5*(q[m+8]+q[m])
     }
     table.set(q.subarray(b+4,b+7),p+8)
-    table.set([curve.end,.4,0,1,0],p+11)
-    last=Math.max(last,curve.end+.4)
+    table.set([ms*.001,ticks*.1,0,1,0],p+11)
+    last=Math.max(last,ms*.001+ticks*.1)
   }
   const data=new T.DataTexture(table,6,n,T.RGBAFormat,T.FloatType)
   data.needsUpdate=true
@@ -118,7 +121,10 @@ export function fallingSpray(group,common,pixelHeight,mobile,view,start,gate,wat
     if(!cloud.visible)return
     instant.value=t
     const lower=upper(t-2.8),end=upper(t)
-    cloud.visible=lower<end&&t<table[24*(end-1)+11]+(end>stored?.4:2.8)
+    cloud.visible=false
+    for(let k=end-1;k>=lower;k--){
+      if(t<table[24*k+11]+table[24*k+12]){cloud.visible=true;break}
+    }
     if(cloud.visible)geom.setDrawRange(lower*count,(end-lower)*count)
   }
 }

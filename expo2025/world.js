@@ -47,6 +47,7 @@ import {nordicExit} from './nordic-exit.js'
 import {powerSkin} from './power-skin.js'
 import {womenTrellis} from './women-trellis.js'
 import {nomoShell} from './nomo-shell.js'
+import {nomoCues} from './nomo-cues.js'
 import {romaniaEntries} from './romania-entries.js'
 import {thaiEnds} from './thai-ends.js'
 import {emiratesPalms} from './emirates-palms.js'
@@ -158,6 +159,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const lifts=escalators(scene,light,ring,mobile)
   const elevators=ringElevators(scene,light,ring)
   roofLinks(scene,light)
+  const applyNomo=nomoCues(low)
   maltaDisplay(low,light,false)
   kuraFront(low,light,false)
   southSlips(low,light,false)
@@ -327,7 +329,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='59')nordicExit(meshes,light)
     if(g.key==='46')powerSkin(meshes,light)
     if(g.key==='46')womenTrellis(meshes,light)
-    if(g.key==='46')nomoShell(meshes,light)
+    if(g.key==='46'){nomoShell(meshes,light);applyNomo(meshes)}
     if(g.key==='13')cornerSlats(meshes,light)
     if(g.key==='70')romaniaEntries(meshes,light)
     if(g.key==='7')thaiEnds(meshes,light)
@@ -417,6 +419,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     reborn.update(camera.position,seconds)
     shore.update(groups)
     entries.update(groups,seconds,camera.position)
+    eastOuter.update(camera,seconds)
     india.update(camera,seconds)
     usa.update(camera,seconds)
     tm.update(camera,seconds)

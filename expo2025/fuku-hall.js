@@ -16,6 +16,27 @@ function vertical(p,i,j,k){
 export const fukuHall={groups:[86],replaces,vertical,build,finish:`
     // 頭上のテント地の透過光。トイレ3はさらに北側にある。
     vec2 plazaD=P.xz-vec2(-353.75,73.67);
+    // W76の布の斜面だけ。リング側から見た裾の赤・上の黄と頂部の陰。
+    if(duration()>0.&&P.x> -370.35&&P.x< -339.84&&P.z>55.78&&P.z<89.54&&P.y>.64&&abs(n.y)>.10&&abs(n.y)<.965){
+      vec3 drape=P-vec3(-353.706,12.227,73.385);
+      float clothLength=length(drape);
+      float course=clothLength/.366+.15*(base.g-base.b);
+      // 近くで識別できる重ねの端。遠方と斜めは帯の平均に収束。
+      float span=fwidth(course);
+      float seamNear=1.-smoothstep(.044,.189,span);
+      course+=seamNear*(.096*noise2(drape.xz*3.64+drape.yy)+.103*(sampleGrit.g-.5));
+      float fade=1.-smoothstep(.134,.308,span);
+      float overlap=smoothstep(.021,.328,abs(fract(course)-.5));
+      float weave=mix(.891,.269+.955*overlap,fade);
+      weave*=1.+seamNear*.54*(sampleGrit.r-.5);
+      float clothGlow=duration()*(1.-smoothstep(10.42,11.32,P.y));
+      float crest=smoothstep(1.7,6.1,P.y);
+      float hue=smoothstep(2.26,7.45,P.y);
+      vec3 dye=mix(vec3(2.86,.092,.031),vec3(4.08,2.64,.224),hue);
+      float warmth=.74+.31*min(base.r,1.);
+      float grainK=.875+.188*smoothstep(.05,.65,base.g);
+      base=mix(base,dye*weave*warmth*grainK*(.57+.43*crest),clothGlow);
+    }
     vec2 plazaUV=vec2(dot(plazaD,vec2(.95848,.28514)),dot(plazaD,vec2(-.28514,.95848)));
     if(plazaUV.y> -16.2&&plazaUV.y<14.5&&plazaUV.x> -21.5&&plazaUV.x<17.0&&P.y>1.8&&P.y>cameraPosition.y){
       float diffCloth=smoothstep(1.8,3.86,P.y)*smoothstep(0.,1.86,P.y-cameraPosition.y);
@@ -93,6 +114,12 @@ function build(scene,light,ground){
     if(m.name==='鋼板')continue
     m.material.fragmentShader=m.material.fragmentShader.replace('if(any(isnan(result))',`
       float fukuDiffuse=.278*(1.-after)+.133*night;
+      // 内側から照らされた杉板と腰掛け。中央広場の内向きの面で減衰させる。
+      vec2 innerArc=vec2(-353.74,73.676)-P.xz;
+      float radialMask=1.-smoothstep(8.44,9.2,length(innerArc));
+      float innerFace=smoothstep(.06,.58,dot(n.xz,innerArc)/max(.35,length(innerArc)));
+      float innerLit=mix(.39,1.,max(innerFace,.69*max(n.y,0.)));
+      result+=base*vec3(1.13,.964,.813)*duration()*radialMask*innerLit*(.64+.36*smoothstep(.15,1.76,P.y));
       result+=base*vec3(1.,.818,.735)*fukuDiffuse*(.53+.47*smoothstep(0.,.88,P.y));
       if(any(isnan(result))`)
   }

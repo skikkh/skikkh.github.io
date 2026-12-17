@@ -339,9 +339,37 @@ function greenery(m,mobile){
 }
 
 const rotated=v=>[C*v.x-S*v.z,v.y,S*v.x+C*v.z]
+// 閉場時の投影。文字幅と送りは7月の正面映像45〜94秒を半円の縁に沿って計測。
+// 線は実際の鋼管と吊り具の位置に残し、読めた範囲の案内を1枚のマップで組む。
+function closingText(){
+  const c=document.createElement('canvas')
+  c.width=2048
+  c.height=64
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#000'
+  ctx.fillRect(0,0,c.width,c.height)
+  ctx.fillStyle='#fff'
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.font='500 50px "Hiragino Sans","Yu Gothic",sans-serif'
+  const jp='ご来場ありがとうございました。また来てね。'
+  for(let i=0;i<jp.length;i++)ctx.fillText(jp[i],64+60*(i+(i>=15?.341:0)),33,55)
+  ctx.font='bold 54px Arial,sans-serif'
+  const en='Thank you for'
+  for(const [i,u]of [23.72,24.4,25.05,25.68,26.29,0,27.29,27.96,28.65,0,29.57,30.09,30.68].entries()){
+    if(u)ctx.fillText(en[i],64+60*u,33,41)
+  }
+  const tex=new T.CanvasTexture(c)
+  tex.flipY=false
+  tex.minFilter=T.LinearMipmapLinearFilter
+  return tex
+}
+
 function finish(light){
   const m=light.material(9,null,[1,1,1],true)
-  m.fragmentShader=m.fragmentShader.replace('if(any(isnan(result))',`
+  m.uniforms.farewell={value:-1}
+  m.uniforms.tex.value=closingText()
+  m.fragmentShader='uniform float farewell;\n'+m.fragmentShader.replace('if(any(isnan(result))',`
     vec2 uvStage=mat2(${C},${-S},${S},${C})*(P.xz-vec2(${X},${Z}));
     float stageRadius=length(uvStage);
     vec3 shell=normalize(vec3(P.x-${X},P.y-2.5,P.z+${-Z}));
@@ -376,6 +404,48 @@ function finish(light){
       warm*=1.-.58*outer-.32*inner*(1.-outer)-shadow*facing;
       warm+=vec3(.02,.025,.061)*outer;
       result=mix(fabric*(1.-after*.5),warm+result*.066,power);
+      if(farewell>=0.&&facing<.5){
+        result*=vec3(.588,.52,.443);
+      }else if(farewell>=0.){
+        // 球の開口軸は客席側に24度下向き。開口に正対した座標へ戻して測る。
+        vec3 way=normalize(vec3(uvStage.x,P.y-2.5,uvStage.y));
+        float toward=dot(way.yz,vec2(-.40673664,.91354546));
+        float rise=dot(way.yz,vec2(.91354546,.40673664));
+        float az=atan(way.x,rise);
+        float edge=acos(clamp(toward,-1.,1.))-.77687;
+        float cover=smoothstep(.12,.41,way.z)*smoothstep(-.02,.37,way.y+.15);
+        float f=clamp(farewell,0.,94.);
+        float running=step(44.5,f);
+        float glowTime=1.-smoothstep(42.1,42.9,f)+smoothstep(44.1,44.9,f);
+        float a=az-.038+.157*(f-45.);
+        vec2 st=vec2((64.+60.*a/.27)/2048.,.50-(edge-.103)/.238);
+        vec2 aaSign=max(fwidth(st),vec2(.00004));
+        float ink=texture2D(tex,clamp(st,vec2(.0),vec2(1.))).r;
+        ink*=1.-smoothstep(.46,.52+aaSign.y,abs(st.y-.5));
+        // 色と境界の密度を膜上に近似。上側と下側は別々に遮光する。
+        vec2 pat=way.xy+way.z*vec2(.2,-.12);
+        float drift=sin(f*.74+pat.y*6.)*.4;
+        vec2 h=pat*vec2(24.,29.)+vec2(1.4*sin(pat.y*33.+drift),1.34*cos(pat.x*29.6-drift));
+        float den=sin(h.x)+.78*cos(h.y)+.48*sin(1.82*h.y+.68*h.x);
+        float hue=sin(h.x*.52-h.y*.49+way.z*8.+.36*drift);
+        vec3 paper=vec3(.718,.73,.704);
+        vec3 color=mix(vec3(.249,.358,.652),vec3(.592,.251,.283),smoothstep(-.15,.08,hue));
+        vec3 spots=mix(paper,color,smoothstep(-.353,-.042,den));
+        vec2 washCoord=way.xy*vec2(7.2,8.8)+.17*vec2(sin(1.9*way.z+f*.5),drift);
+        float wet=sin(1.4*washCoord.x+washCoord.y)*.42+cos(washCoord.y*1.6-washCoord.x+.66*drift);
+        vec3 cool=mix(vec3(.232,.402,.419),vec3(.646,.694,.692),smoothstep(-.68,.1,way.x));
+        vec3 frontLight=mix(cool,vec3(.77,.51,.166),smoothstep(.33,.67,way.x));
+        vec3 first=mix(vec3(.102,.047,.074),mix(color,frontLight,smoothstep(-.233,.031,wet)),smoothstep(-1.15,-.85,wet));
+        first*=.923+.047*sin(washCoord.x+3.*washCoord.y+drift*1.43);
+        float strip=1.-smoothstep(.214,.242,edge);
+        vec3 message=mix(spots,mix(paper,vec3(.39,.331,.274),ink),strip);
+        vec3 lightSheet=mix(first,message,running);
+        lightSheet*=1.-.74*outer-.48*inner*(1.-outer)-.13*seam;
+        float support=1.-smoothstep(.008,.026+aa,abs(P.y-5.21));
+        float fixture=1.-smoothstep(.085,.123+aa,length(vec2(4.3*.20944*(fract(pitch)-.5),P.y-5.045)));
+        lightSheet*=1.-.68*max(support,fixture)*smoothstep(.10,.80,way.z);
+        result=mix(result,lightSheet+result*.03,cover*glowTime);
+      }
     }else if(U.x>1.5&&U.x<2.5){
       float plank=uvStage.y/.18;
       float pixel=max(.002,fwidth(plank));
@@ -387,8 +457,15 @@ function finish(light){
       result=mix(result*.70+base*vec3(.34,.37,.425),lit+result*.05,power);
       result*=(.666+.50*fiber)*(.958+.055*fract(sin(floor(plank+.5)*51.2)*1447.));
       result*=1.-.55*groove*(1.-smoothstep(.4,1.3,fwidth(plank)))*max(0.,n.y);
+      if(farewell>=0.){
+        float fore=uvStage.y+3.36;
+        float core=exp(-abs(uvStage.x+.35)*(18./(1.+.45*abs(fore)))-1.64*abs(fore));
+        result=result*vec3(.26,.221,.211)+max(n.y,0.)*smoothstep(.0,.18,fore)*core*vec3(.78,.83,.92);
+      }
+    }else if(U.x>7.5&&U.x<8.5){
+      result=vec3(4.1,4.3,4.5)*(.06+.94*smoothstep(.38,.8,dot(n,view)));
     }else if(U.x>2.5&&U.x<3.5){
-      result+=vec3(3.5,2.94,2.39)*power;
+      if(farewell<0.)result+=vec3(3.5,2.94,2.39)*power;
     }else if(U.x>3.5&&U.x<4.5){
       float lawn=smoothstep(2.,5.,-uvStage.y);
       result*=mix(vec3(.89,.91,.95),vec3(.48,.86,.34),lawn)*(.35+1.12*sampleGrit.g);
@@ -409,13 +486,41 @@ function finish(light){
   return m
 }
 
-function access(heights,x,z){
+// 7月の退場時だけ見える床置きの発光部と箱、脇の三脚。実写の足元幅から近似した。
+function closingGear(group,material){
+  const m=stageParts(),caseColor=0x202124,steel=0x2d292c
+  const x=-.35,z=-3.66
+  m.box(V(x,.14,z),1.01,.27,.55,caseColor)
+  m.box(V(x,.388,z-.016),.63,.25,.414,steel)
+  for(const dx of [-.416,.416])m.box(V(x+dx,.055,z+.018),.067,.11,.57,0x141117)
+  m.tube(V(x,.301,z+.19),V(x,.304,z+.31),.161,0x181920,14)
+  m.tube(V(x,.304,z+.311),V(x,.304,z+.319),.103,0x8fff7ee,14)
+  const t=V(1.37,.74,-3.69)
+  for(let i=0;i<3;i++){
+    const b=(2*i+.56)*Math.PI/3
+    m.tube(t,V(1.37+.36*s(b),.012,-3.69+.36*c(b)),.015,steel,6)
+  }
+  m.tube(t,V(1.37,1.026,-3.69),.024,steel)
+  m.tube(V(1.435,1.03,-3.82),V(1.30,1.05,-3.55),.139,black,12)
+  m.box(V(-1.78,.385,-3.19),.455,.77,.39,0x95918c)
+  m.box(V(-1.78,.828,-3.19),.5,.126,.395,0x994725)
+  const mesh=m.mesh(group,material,'東外・閉場案内の床置き機材')
+  mesh.visible=false
+  return mesh
+}
+function atGear(u,v){
+  return Math.abs(u+.35)<.724&&Math.abs(v+3.66)<.513||Math.hypot(u-1.37,v+3.69)<.524||
+    Math.abs(u+1.78)<.46&&Math.abs(v+3.19)<.433
+}
+
+function access(heights,x,z,closing){
   const dx=x-X,dz=z-Z
   if(dx*dx+dz*dz>310)return
   const u=C*dx+S*dz,v=C*dz-S*dx,r=Math.hypot(u,v)
   const run=along*u+across*v,width=Math.abs(across*u-along*v)
   if(width<.345&&run>=5&&run<6.2)return floor-.14*(1+Math.floor((run-5)/.30))
   if(width<.345&&run>=6.2&&run<6.63)return 0
+  if(closing&&atGear(u,v))return false
   if(r<4.49){
     if(treeBed(u,v)<1.32||Math.hypot(Math.abs(u)-3,v-2.43)<.59)return false
     return floor
@@ -462,5 +567,28 @@ export function outerStage(scene,light,guide,mobile){
   greenery(plants,mobile)
   plants.mesh(group,material,'東外・中庭と前面の植栽')
   scene.add(group)
-  return {access:(x,z)=>access(heights,x,z),group}
+  const gear=closingGear(group,material)
+  let started=-1
+  function update(camera,seconds){
+    const p=camera.position,dist=(p.x-X)**2+(p.z-Z)**2+(p.y-3.1)**2
+    const cue=material.uniforms.farewell
+    // 閉場案内は時刻バー最終枠の観察例。通常夜景と水上ショーの時間は分離する。
+    if(!light.closing||dist>90**2){
+      gear.visible=false
+      started=-1
+      cue.value=-1
+      return
+    }
+    if(started<0||seconds<started){
+      if(dist>42**2||p.y>24){cue.value=-1;return}
+      started=seconds
+    }
+    // 時刻を切り替えた瞬間に歩行者の足元へ機材を置かない。
+    if(!gear.visible){
+      const dx=p.x-X,dz=p.z-Z
+      gear.visible=!atGear(C*dx+S*dz,C*dz-S*dx)
+    }
+    cue.value=Math.min(94,seconds-started+1)
+  }
+  return {access:(x,z)=>access(heights,x,z,gear.visible),group,update}
 }

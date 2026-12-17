@@ -1,3 +1,4 @@
+import {mistCrests} from './spray-crests.js'
 // 水面側左右の赤〜橙の噴霧。客席とリング上から照合した4段の相対光量。
 // 正面で画面左が u 正。手前の噴口格子や奥の8灯列にはこの色を渡さない。
 const sample=Uint8Array.from(atob('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFgsFCwYEAAAAAAAAHAwECgYEAAAAAAAAFgoFDQcEAAAAAAAAHAwE' +
@@ -54,6 +55,7 @@ const sample=Uint8Array.from(atob('AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
   'AAAADAYDDggFCAQDAAAACgUDCAQCCQUCAAAAHw0EDwgECAUDAAAACgYDCQUCCwYDAAAAHxIIHREIHw8GAAAAHw8HHQ4GHw4GAAAAHw4GHQ0FHw0FAAAA' +
   'Hw0FHQsEHw0FAAAAHxIIHQ8HHw0GAQEBHw4FHQwFHwwEAAAAHxAGHQ0GHw0GAQEBHw0FHQoEHwwFAAAAHxEHHREIHw0GAAAAHxEIHQ8HHw4GAAAA'),v=>v.charCodeAt(0))
 export function sideMist(row,tick){
+  mistCrests(row,tick)
   const frame=tick>=3110&&tick<=3210?tick-3110:tick>=3585&&tick<=3675?101+tick-3585:-1
   if(frame<0)return
   for(let x=0;x<22;x++){

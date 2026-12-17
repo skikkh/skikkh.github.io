@@ -1261,6 +1261,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     })
   }
   return {uniforms,rig,material,update,uploadSurfaces,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
+    get closing(){return hour>=20.999&&!currentShow&&!uniforms.dream.value},
     setSky(mode){return setTime(mode==='night'?20:mode==='rain'?17.94:hour,mode==='rain',mode==='dream')},
     setDusk(on){return setTime(on?17.4:12,false)}
   }

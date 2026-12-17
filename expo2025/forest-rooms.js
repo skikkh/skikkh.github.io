@@ -7,7 +7,64 @@ function replaces(x,y,z){
  const [X,Z,a,b]=matrix,d=a*a+b*b,u=((x-X)*a+(z-Z)*b)/d,v=((z-Z)*a-(x-X)*b)/d
  return u>168&&u<284&&v>175&&v<257||u>25&&u<184&&v>282&&v<357
 }
-export const forestRooms={groups:[19,20],replaces,build}
+// 19-1。高い柱4本をつなぐ床組。19-0の救護所と20-0の個室は別。
+const beamSet=new WeakMap()
+const deckLight=`
+    if(venueGroup==19&&abs(P.y-7.947)<.01&&P.x>68.32&&P.x<84.75&&P.z> -74.42&&P.z< -61.43&&abs(n.y)>.98){
+      // 竣工写真の乳白色の照り返し。階段塔を照らさない。
+      float pool=1.-smoothstep(.0,3.7,length(P.xz-vec2(73.5,-69.3)));
+      base=mix(base,vec3(3.2,2.24,1.44)*(.89+.19*pool+.09*sampleGrit.r),duration());
+    }`
+function liftDeck(mesh){
+  if(mesh.userData.group!==19||mesh.userData.label!=='3-19-0')return
+  const g=mesh.geometry,p=g.attributes.position,idx=g.index.array,inside=new Set(),outside=new Set()
+  const on=i=>Math.abs(p.getY(i)-7.478)<.01&&p.getX(i)>68.32&&p.getX(i)<84.75&&p.getZ(i)>-74.42&&p.getZ(i)<-61.43
+  let faces=0
+  for(let j=0;j<idx.length;j+=3){
+    const i=idx[j],k=idx[j+1],l=idx[j+2],hit=on(i)&&on(k)&&on(l)
+    if(hit)faces++
+    const s=hit?inside:outside
+    s.add(i);s.add(k);s.add(l)
+  }
+  // 外周壁・柱と頂点を共有していたら既存の高さを保つ。
+  if(faces!==56||inside.size!==66)return
+  for(const i of inside)if(outside.has(i))return
+  // 元の下面は各柱頭に12角の穴がある。側面の同じ輪郭も床まで延ばす。
+  const crown=new Set()
+  for(const i of inside){
+    if([[70.348,-71.975],[72.579,-66.044],[77.013,-68.659],[82.523,-70.87]].some(([x,z])=>Math.hypot(p.getX(i)-x,p.getZ(i)-z)<.18)){
+      crown.add(p.getX(i)+','+p.getZ(i))
+    }
+  }
+  if(crown.size!==48)return
+  for(const i of outside)if(on(i)&&crown.has(p.getX(i)+','+p.getZ(i)))inside.add(i)
+  if(inside.size!==129)return
+  for(const i of inside)p.setY(i,7.947)
+  p.needsUpdate=true
+  let frame
+  mesh.addEventListener('added',()=>{
+    frame=beamSet.get(mesh.parent)
+    if(frame)frame.visible=true
+  })
+  mesh.addEventListener('removed',()=>{
+    if(frame)frame.visible=false
+    frame=null
+  })
+}
+function underDeck(kit){
+  // 点群の下面に通った交差梁・柱間梁と外縁へのつなぎ。幅は近似。
+  const a=[70.348,-71.975],b=[72.579,-66.044],c=[77.013,-68.659],d=[82.523,-70.87]
+  const lines=[[a,b],[a,c],[b,c],[c,d],[d,[82.66,-65.95]],[c,[79.427,-66.844]],[b,[69.97,-66.044]],[a,[68.401,-71.975]],[a,[70.154,-74.327]],[b,[72.703,-64.44]],[c,[76.925,-71.507]],[c,[77.174,-65.291]],[d,[82.541,-72.965]],[d,[84.66,-71.137]]]
+  for(const [i,[p,q]]of lines.entries()){
+    const depth=Math.hypot(q[0]-p[0],q[1]-p[1])
+    const end=i<4?q:kit.mix(p,q,1-.134/depth)
+    // 底を同一面で重ねない。低い方は柱頭に接続。
+    const y=7.477-.0015*i,color=i<3?0x484b54:0x9999a4
+    kit.strip(p,end,y+.054,7.952,.105,color,'上屋の梁')
+    kit.strip(p,end,y,y+.057,.227,color,'上屋の梁')
+  }
+}
+export const forestRooms={groups:[19,20],replaces,build,cut:liftDeck,finish:deckLight}
 function build(scene,light,ground){
  const kit=roomTool(scene,light,ground,'休憩所3・森の中の三棟',[225,299],25,matrix)
  const {wall,plank,doors,deck,pt,to,from,pipe,basins,urinals,surface,shift,mix}=kit
@@ -149,7 +206,58 @@ function build(scene,light,ground){
    for(let i=1;i<P.length;i++)pipe(g(...P[i-1]),g(...P[i]),.024,pale,'普通',6)
    pipe(g(-.08,1.53),g(-.08,1.543),.047,pale,'普通',12)
  }
+ // 19-2。TOTO 2590の男性入口、屋外手洗い、身繕いの鏡上。
+ // 台座は壁側へ少し入れる。発光面の外へは出さない。
+ const lip=(a,b,h,w,kind='鏡上灯')=>plank(loc(...a),loc(...b),0xfff6e5,w,h+.018,h-.018,false,kind)
+ plank(loc(-.095,.171),loc(-.120,1.04),0xb8b4aa,.103,2.206,2.151)
+ lip([-.161,.19],[-.185,1.021],2.164,.034)
+ plank(loc(-1.352,2.256),loc(-1.352,3.11),0xb8b4aa,.093,2.426,2.371)
+ lip([-1.412,2.274],[-1.412,3.092],2.384,.032)
+ // 緑色の身繕いコーナー。壁面の灯具は昼の取材写真。夜の発光量は留保。
+ plank(loc(-1.104,1.422),loc(-.305,1.422),0xaebbb0,.094,2.342,2.287)
+ lip([-1.087,1.481],[-.322,1.481],2.3,.032,'普通')
+ // 鏡上灯の直下。壁に接する円盤。鋼板の既存の反射を共有。
+ const mirror=(a,b,h,r)=>pipe(pt(loc(...a),h),pt(loc(...b),h),r,0x929898,'鋼板',r>.22?24:16)
+ mirror([-.045,.603],[-.104,.602],1.49,.286)
+ for(const v of [2.39,3.014])mirror([-1.31,v],[-1.354,v],1.486,.149)
+ for(const u of [-.962,-.444])mirror([u,1.375],[u,1.42],1.565,.142)
+ underDeck(kit)
  const o=kit.end()
+ const beams=o.group.children.find(m=>m.name==='上屋の梁')
+ beamSet.set(scene,beams)
+ beams.visible=false
+ beams.material.fragmentShader=beams.material.fragmentShader.replace('if(any(isnan(result))',`
+   result+=base*vec3(.91,.754,.65)*duration()*(.23+.75*max(0.,n.y+.58));
+   if(any(isnan(result))`)
+ for(const m of o.group.children){
+   const source=m.name==='鏡上灯'
+   if(!source&&m.name!=='普通')continue
+   const mat=m.material
+   // 外向きの二つの照明だけ。夜は近接する壁と器具に限定し、背面に抜けないようにする。
+   const reflect=source?`
+    result+=power*vec3(3.21,2.63,1.89)*(1.-smoothstep(22.,41.,dist));
+   `:`
+    if(power>.001&&P.y>.14&&P.y<2.684&&P.x>60.45&&P.x<64.09&&P.z> -67.25&&P.z< -63.31){
+      vec2 offsetF=P.xz-vec2(62.51925,-67.15258);
+      float uF=dot(offsetF,vec2(.70329,-.71128));
+      float vF=dot(offsetF,vec2(.71128,.70329));
+      float reachF=1.-smoothstep(21.,47.,dist);
+      // 黄色の内壁と左右の袖。u軸が入口から奥へ、v軸が共用側へ。
+      if(uF< -.041&&uF> -2.59&&vF> -.083&&vF<1.199&&P.y<2.42){
+        vec3 rayF=vec3(max(.0,-.173-uF),max(.0,abs(vF-.605)-.413),P.y-2.164);
+        float zoneF=(1.-smoothstep(1.92,2.56,-uF))*(1.-smoothstep(2.23,2.42,P.y));
+        result+=vec3(.63,.386,.081)*(.58+.43*base)*power*zoneF*reachF/(1.+2.96*dot(rayF,rayF));
+      }
+      // 屋外手洗い2台。緑の仕切り裏には照射しない。
+      if(uF< -1.298&&uF> -2.38&&vF>2.044&&vF<3.294){
+        vec3 rayF=vec3(max(.0,-1.415-uF),max(.0,abs(vF-2.683)-.411),P.y-2.384);
+        float sideF=1.-smoothstep(.76,1.,-1.298-uF);
+        result+=vec3(.504,.445,.367)*(.811+.13*base)*power*sideF*reachF/(1.+3.87*dot(rayF,rayF));
+      }
+    }
+   `
+   mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',reflect+'if(any(isnan(result))')
+ }
  const panels=o.group.children.find(m=>m.name==='採光面').material
  panels.fragmentShader=panels.fragmentShader.replace('if(any(isnan(result))','result+=vec3(.238,.239,.247)*(1.-after);if(any(isnan(result))')
  o.passage=(x,z)=>{

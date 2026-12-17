@@ -1,5 +1,7 @@
+import {overhead} from './overhead-pins.js'
 // 噴流・水幕とは独立した水中灯の直射。時刻補正の適用済み配列を再度ずらさない。
 export function ledCore(buffer,source,n,jets,raster){
+  const sample=overhead(jets)
   const view=new DataView(buffer)
   const count=view.getUint16(6,true),steady=view.getUint32(8,true),first=view.getUint32(12,true)
   const base=16+count*2+7*(steady+first)
@@ -79,7 +81,7 @@ export function ledCore(buffer,source,n,jets,raster){
       for(let p=0;p<stride;p+=4)for(let c=p;c<p+3;c++)
         dst[c]=Math.max(0,Math.min(255,Math.round(dst[c]+scratch[c])))
     }
-    // 俯瞰と同じカットの赤から橙の点列。最大成分・消灯時刻・噴射高はそのまま。
+    // 俯瞰と同じカットの赤から橙の点列。死角の灯は従来の色補正を残す。
     // 既に暖色の灯だけが対象。白い水幕や別の光源の色には渡さない。
     if(t>632&&t<636.1){
       const w=Math.min(1,(t-632)*5,(636.1-t)*5)
@@ -90,6 +92,7 @@ export function ledCore(buffer,source,n,jets,raster){
         dst[p+2]=Math.round(b*(1-.275*w))
       }
     }
+    sample(t,dst)
     texture.needsUpdate=true
   }
   return {texture,update,beats,trace:delta.subarray(pulseEnd)}

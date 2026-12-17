@@ -1,7 +1,7 @@
 // 078 / P37。凹面の上端、足元と開口の接触位置を保ちながら弧上で光を連続させる。
 import * as T from './lib/three.module.min.js'
 import {maltaBasin,basinFinish,replaceMalta} from './malta-basin.js'
-import {relief} from './mdina-light.js'
+import {dayRelief as relief,maltaDay} from './malta-day.js'
 import {maltaLetters} from './malta-type.js'
 const front=[12781,12782,12847,12848,12849,12850,12878,12879,12880,12881,12892,12893,12913,12914,12983,12984,12987,12988,13001,13002]
 const jamb=[12785,12786,12787,12788,12799,12800,12851,12852,12856,12857,12868,12869,12870,12871,12872,12873,12885,12886,12887,12917,12918,12919,12920,12921,12922,12923,12924,12925,12926,12927,12928]
@@ -125,6 +125,7 @@ function create(light,m,near){
   gl_FragColor=vec4(clamp(haze(outputMd,P),0.,16.),1.);
  }`
  const mesh=new T.Mesh(geo,mat)
+ maltaDay(mesh,light)
  mesh.name='P37 マルタの曲面'
  mesh.userData.group=60
  return mesh

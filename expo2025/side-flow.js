@@ -139,11 +139,16 @@ export function sideFlow(){
   const rows=Uint8Array.from(atob(packed),c=>c.charCodeAt(0))
   const offsets=new Uint16Array(6941*4)
   for(let n=0;n<rows.length;n+=8)offsets[rows[n]+256*rows[n+1]]=n+2
+  // 11分41秒以降、赤以外にも飛沫で散乱した成分。3色の局所差の最小値。
+  // 背景や隣の光線を避け、噴口別に複数断面を確認できた時刻だけを用いる。
+  const neutral=[[0,0,0,0],[0,14,16,10],[13,13,16,58],[12,9,19,52],[13,36,18,51],[16,28,13,33],[10,0,27,39],[13,0,18,0],[11,0,18,0],[13,0,20,0],[13,0,19,0],[14,0,15,0],[10,0,16,0],[10,0,16,0],[0,0,16,0],[0,0,17,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[0,0,0,0],[8,0,0,0],[10,0,15,0],[13,0,14,0],[6,0,0,0],[64,22,0,0],[0,0,0,0],[0,0,0,0],[0,0,12,0],[0,0,29,0],[0,0,27,0],[0,0,27,0],[0,13,0,0],[0,0,0,0],[0,0,0,0],[0,0,21,0],[0,0,27,0],[0,0,0,0]]
   const levels=new Float32Array(6)
   return (t,j,table,base,s)=>{
     const tick=Math.floor(5*t),u=t*5-tick
     const a=offsets[4*tick+j],b=offsets[4*(tick+1)+j]
-    if(!a&&!b)return
+    const v0=neutral[tick-3510]?.[j]||0,v1=neutral[tick-3509]?.[j]||0
+    const reflected=(v0+(v1-v0)*u)/255
+    if(!a&&!b&&!reflected)return
     // 断面の観測がないところで幅・水量をごく近い別の噴口から引かない。
     for(let k=0;k<6;k+=2){
       const wa=a&&rows[a+k]&&tick>=5*s.times[0]-.5?1-u:0
@@ -170,7 +175,9 @@ export function sideFlow(){
       const original=Math.min(1,head/.084,tail/.084)
       const amount=brightness*(original>0?ramp/original:1)
       table[p+3]*=width
-      for(let c=4;c<7;c++)table[p+c]*=amount
+      const floor=1.16*reflected*original*Math.min(1,Math.max(0,table[p+1]-.6))
+      const white=Math.max(0,floor-Math.min(table[p+4],table[p+5],table[p+6]))
+      for(let c=4;c<7;c++)table[p+c]=(table[p+c]+white)*amount
     }
   }
 }
