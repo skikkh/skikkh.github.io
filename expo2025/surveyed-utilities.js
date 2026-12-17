@@ -62,6 +62,27 @@ function build(parts,material,id) {
         for(let j=0;j<3;j++)push(l[j],r[j],r[j+1],l[j+1],c)
       }
     }
+    if(type===6){
+      // 東ゲート北停留所。芯線を一続きの丸管にして途中の小口を出さない。
+      const [line,d]=p
+      let z,prev
+      for(let i=0;i<line.length;i++){
+        const x=v3(line[Math.min(i+1,line.length-1)]).sub(v3(line[Math.max(0,i-1)])).normalize()
+        if(!z)z=x.clone().cross(Math.abs(x.y)>.92?new T.Vector3(0,0,1):new T.Vector3(0,1,0))
+        z.addScaledVector(x,-x.dot(z)).normalize()
+        const y=z.clone().cross(x)
+        const row=[]
+        for(let k=0;k<8;k++){
+          const angle=k*Math.PI/4
+          row.push(v3(line[i]).addScaledVector(y,d*.5*Math.cos(angle)).addScaledVector(z,d*.5*Math.sin(angle)).toArray())
+        }
+        if(prev)for(let k=0;k<8;k++){
+          const j=(k+1)%8
+          push(prev[k],prev[j],row[j],row[k],c)
+        }
+        prev=row
+      }
+    }
     if(type===5){
       // 透かし、木の小壁、黒い筐体に納めた表示面。背後にも奥行きを付ける。
       const [rim,back,mode]=p
@@ -136,13 +157,15 @@ export function surveyedUtilities(scene,light,byGroup){
     install(key,meshes){
       const data=utilityParts[key]
       if(!data)return
+      if(key==='0')northSurface(meshes)
       if(key==='46')south=southOpening(meshes)
       if(key==='68')cellLight(meshes)
       if(key==='64'){tower=removeHull(meshes);roundVessels(meshes)}
       if(items.has(key))return
       const list=[]
       for(const [i,parts] of data){
-        const obj=build(parts,i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
+        const obj=build(parts,i===102?eastLowLight(light):i===101?northSteel(light):i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
+        if(i===99)obj.add(eastInformation(light))
         if(i===155)obj.add(foodName(light))
         scene.add(obj)
         list.push([i,obj])
@@ -368,4 +391,111 @@ function waterfrontFinish(light){
     }
   `+end)
   return m
+}
+
+// 0-2 東案内所。既存庇の下で、3入口に沿った同一の横書き。外から左→右。
+function eastInformation(light){
+  const c=document.createElement('canvas')
+  c.width=1024;c.height=144
+  const ctx=c.getContext('2d')
+  // 地は透明。文字と案内記号のみを既設の帯に重ねる。
+  ctx.fillStyle='#f8f9fb'
+  ctx.beginPath();ctx.arc(61,72,55,0,Math.PI*2);ctx.fill()
+  ctx.textBaseline='middle'
+  ctx.textAlign='center'
+  ctx.fillStyle='#272533'
+  ctx.font='bold 100px serif'
+  ctx.fillText('i',61,78)
+  ctx.fillStyle='#f8f9fb'
+  ctx.font='500 64px "Hiragino Kaku Gothic ProN",sans-serif'
+  ctx.fillText('案 内 所',275,74,238)
+  ctx.font='54px Arial,sans-serif'
+  ctx.fillText('Information Center',744,76,531)
+  const tex=new T.CanvasTexture(c)
+  tex.anisotropy=4
+  const mat=light.material(0,tex,[1,1,1])
+  mat.side=T.FrontSide
+  mat.fragmentShader=mat.fragmentShader.replace('void main(){','void main(){if(texture2D(tex,U).a<.42)discard;')
+  const vertices=[],uv=[],index=[]
+  for(const deg of [11.15,124,212.6]){
+    const angle=deg*Math.PI/180
+    for(let j=0;j<=24;j++){
+      const u=j/24,a=angle-(u-.5)*4.02/10.05
+      const x=499.9103+10.056*Math.cos(a),z=-85.6456+10.056*Math.sin(a)
+      const k=vertices.length/3
+      vertices.push(x,4.45,z,x,5.015,z)
+      uv.push(u,0,u,1)
+      if(j<24)index.push(k,k+2,k+1,k+1,k+2,k+3)
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  const m=new T.Mesh(g,mat)
+  m.name='東案内所 3入口'
+  return m
+}
+
+// 0-4 Shellver。菊川工業の正面夕景に写る上部の透かしと内側の鋼管の色。
+// 共通の光源は増やさず、当該棟の面・丸管だけを既存の日没係数で変化させる。
+function northShade(mat,frame){
+  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  if(!mat.fragmentShader.includes(end))return
+  mat.fragmentShader=mat.fragmentShader.replace(end,`
+  if(${frame?'true':'building==115.'}){
+    vec2 localXZ=P.xz-vec2(443.77162,-247.97298);
+    float u=dot(localXZ,vec2(.9565327,.2916252));
+    float v=dot(localXZ,vec2(-.2916252,.9565327));
+    float height=P.y;
+    ${frame?'':`
+      // 頂部右側。菊川10〜12の空が透ける側に限定。
+      if(u>5.12&&u<10.37&&height>6.31-.051*(10.37-u)*(10.37-u))discard;
+      float inside=clamp(-dot(n.xz,vec2(-.2916252,.9565327))*.76-.62*n.y,.0,1.);
+      vec3 steel=mix(vec3(.655,.711,.746),vec3(.354,.399,.435),inside);
+      float lum=dot(result,vec3(.21,.7,.09));
+      result=mix(result,steel*(.68+.45*lum),.58*(1.-power));
+    `}
+    if(power>0.){
+      float mid=smoothstep(1.67,4.53,height);
+      vec3 hue=mix(vec3(.052,.598,1.0),vec3(.407,.968,.402),mid);
+      hue=mix(hue,vec3(1.,.643,.212),smoothstep(4.76,5.82,height));
+      float amount=${frame?
+        'mix(.68,1.58,smoothstep(.08,1.45,v))*(.48+.52*abs(dot(n,normalize(vec3(.17,-.67,-.78)))))':
+        '(.012+.50*inside)*(.47+.53*smoothstep(.18,1.21,v))+.165*smoothstep(1.3,3.3,v)*(1.-smoothstep(.48,1.55,height))'};
+      result+=power*hue*amount;
+    }
+  }
+  `+end)
+}
+function northSurface(meshes){
+  for(const m of meshes){
+    if(m.userData.group!==0||!m.material?.defines?.FACADES||!m.geometry.attributes.venue?.array.includes(115))continue
+    northShade(m.material,false)
+    m.userData.northStop=true
+  }
+}
+function northSteel(light){
+  const mat=light.material(5,null,[1,1,1],true)
+  northShade(mat,true)
+  return mat
+}
+
+// 0-5 道路と北停留所に面した2面のみ。大和ハウスの俯瞰夕景で光が見える箇所。
+function eastLowLight(light){
+  const mat=light.material(5,null,[1,1,1],true)
+  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  mat.fragmentShader=mat.fragmentShader.replace(end,`
+    if(U.x>.5){
+      if(U.x<1.5){
+        result+=power*vec3(.952,.871,.689);
+      }else{
+        if(power<.001)discard;
+        float amount=U.x<2.5?.68:.37;
+        result=mix(result,vec3(.985,.817,.450)*amount,power);
+      }
+    }
+  `+end)
+  return mat
 }
