@@ -135,7 +135,22 @@ export function controls(world,canvas,ui){
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
   const austria=world.austria.walk
+  // 25-2と68-0の閉じたガラス面に沿って、通行セルの隙間だけを塞ぐ。
+  function atUtilityGlass(x,z){
+    if(x< -660&&x> -672&&z> -562&&z< -531){
+      const dx=x+659.62808,dz=z+566.98166
+      const u=-.308249*dx+.9513057*dz,d=-.9513057*dx-.308249*dz
+      return u>6.48&&u<37.08&&d>-.18&&d<.256
+    }
+    if(x> -64&&x< -60&&z>77&&z<82){
+      const dx=x+60.61375,dz=z-81.32777
+      const u=-.599674*dx-.8002444*dz,d=.8002444*dx-.599674*dz
+      return u>.11&&u<4.89&&d>-.18&&d<.249
+    }
+    return false
+  }
   function ground(x,z){
+    if(atUtilityGlass(x,z))return false
     const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
     if(stair!==undefined)return stair!==false
     if(world.crossings.blocked(x,z))return false

@@ -8,6 +8,7 @@ import {canadaLight,canadaName} from './canada-light.js'
 import {czechGlass} from './czech-glass.js'
 import {coBeingFeet} from './co-being-feet.js'
 import {bulgariaSash} from './bulgaria-sash.js'
+import {brocadeRear} from './brocade-rear.js'
 import {bulgariaFins} from './bulgaria-fins.js'
 import {ukBlock} from './uk-block.js'
 import {monacoGlazing} from './monaco-glazing.js'
@@ -45,6 +46,7 @@ import {azFacade} from './az-facade.js'
 import {futureFeet} from './future-feet.js'
 import {valleyGate} from './valley-gate.js'
 import {lifeBoxes} from './life-boxes.js'
+import {villagePassage} from './village-passage.js'
 import {commonsTrim} from './commons-trim.js'
 import {kansaiBands} from './kansai-bands.js'
 import {monacoCourt} from './monaco-court.js'
@@ -300,6 +302,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='60')czechGlass(meshes,light)
     if(g.key==='49')coBeingFeet(meshes,light)
     if(g.key==='77')bulgariaSash(meshes,light)
+    if(g.key==='30')brocadeRear(meshes,light)
     if(g.key==='77')bulgariaFins(meshes,light)
     if(g.key==='71')ukBlock(meshes,light)
     if(g.key==='11')luxFrame(meshes,light)
@@ -339,6 +342,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='25')futureFeet(meshes,light)
     if(g.key==='11')valleyGate(meshes,light)
     if(g.key==='24')lifeBoxes(meshes,light)
+    if(g.key==='24')villagePassage(meshes,light,terrainMap.ground)
     if(g.key==='19')commonsTrim(meshes,light)
     if(g.key==='1')kansaiSides(meshes,light)
     if(g.key==='1')waInfo(meshes,light)

@@ -1,3 +1,4 @@
+import {villagePassageBlocked,villagePassageLevel} from './village-passage.js'
 import {northBlocked} from './market-north.js'
 import {windBlocked} from './wind-court.js'
 import {serviceFronts} from './gate-rear.js'
@@ -37,6 +38,7 @@ import {messe,messeGround} from './messe.js'
 import {orbital} from './orbital.js'
 import {ocean,bridgeLevel} from './ocean.js'
 import {brocade,brocadeGround} from './brocade.js'
+import {brocadeRearBlocked} from './brocade-rear.js'
 import {flame,flameGround} from './flame.js'
 import {studio} from './studio.js'
 import {mountain,mountainGround} from './mountain.js'
@@ -429,6 +431,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(coBeingFeetBlocked(x,z))return true
     if(serviceBayBlocked(x,z))return true
     if(lifeBoxesBlocked(x,z)||gableEdgeBlocked(x,z))return true
+    if(villagePassageBlocked(x,z))return true
     if(curveUnitBlocked(x,z))return true
     if(westPairBlocked(x,z))return true
     if(screenYardBlocked(x,z))return true
@@ -438,6 +441,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(maltaBlocked(x,z))return true
     if(bambooBlocked(x,z))return true
     if(waBlocked(x,z))return true
+    if(brocadeRearBlocked(x,z))return true
     if(palmBlocked(x,z))return true
     if(x>615&&x<663&&z>-129&&z<-89){
       const u=x-650.7397257,v=z+99.89174575
@@ -465,5 +469,5 @@ export async function sills(scene,light,letters,ring,low,mobile){
     }
     return false
   }
-  return {split,update,blocked,rampLevel:(x,z)=>messeGround(x,z)??conchGround(x,z)??stageGround(x,z)??laughterGround(x,z)??bridgeLevel(x,z)??brocadeGround(x,z)??flameGround(x,z)??feastGround(x,z)??mountainGround(x,z)??rampLevel(x,z)}
+  return {split,update,blocked,rampLevel:(x,z)=>villagePassageLevel(x,z)??messeGround(x,z)??conchGround(x,z)??stageGround(x,z)??laughterGround(x,z)??bridgeLevel(x,z)??brocadeGround(x,z)??flameGround(x,z)??feastGround(x,z)??mountainGround(x,z)??rampLevel(x,z)}
 }

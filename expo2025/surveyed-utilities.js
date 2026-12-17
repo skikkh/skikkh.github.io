@@ -1,5 +1,5 @@
 // 第110回基準。棟ごとの測定は「設備・交通51棟」の部材.tsvを参照。
-// 座標は場内m。既存の高精細区画にだけ追従し、地形・衝突・照明には介入しない。
+// 座標は場内m。既存の高精細区画にだけ追従し、地形・衝突・共通照明には介入しない。
 import * as T from './lib/three.module.min.js'
 import {utilityParts} from './utility-parts.js'
 
@@ -107,11 +107,13 @@ export function surveyedUtilities(scene,light,byGroup){
     install(key,meshes){
       const data=utilityParts[key]
       if(!data)return
+      if(key==='68')cellLight(meshes)
       if(key==='64'){tower=removeHull(meshes);roundVessels(meshes)}
       if(items.has(key))return
       const list=[]
       for(const [i,parts] of data){
         const obj=build(parts,mat,i)
+        if(i===155)obj.add(foodName(light))
         scene.add(obj)
         list.push([i,obj])
       }
@@ -193,4 +195,74 @@ function roundVessels(meshes){
   g.setIndex(keep)
   g.computeBoundingSphere()
   mesh.userData.vesselFaces=sides.map(v=>v.length)
+}
+
+// 高精細68の最後の2棟のみ。先頭の大棟は変更しない。
+// 点灯中の実写にあるガラス面の光と角の反射だけを扱い、上映内容は作らない。
+function cellLight(meshes){
+  const obj=meshes.find(o=>o.userData.group===68&&o.userData.label==='3-68-0')
+  if(!obj||obj.geometry.index.count!==6570*3)return
+  const g=obj.geometry,idx=g.index.array,p=g.attributes.position,mat=obj.material
+  const main='void main(){',end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  if(!mat.vertexShader.includes(main)||!mat.fragmentShader.includes(end)||!mat.fragmentShader.includes(main))return
+  const id=new Uint8Array(p.count)
+  for(let j=5790*3;j<idx.length;j++){
+    const k=idx[j],x=p.getX(k),z=p.getZ(k),a=j>=6306*3
+    if(a?(x< -69.4||x> -60.5||z<72.5||z>84.4):(x< -78||x> -56.2||z<81.5||z>98.2))return
+    if(id[k]&&id[k]!== (a?1:2))return
+    id[k]=a?1:2
+  }
+  for(let j=0;j<5790*3;j++)if(id[idx[j]])return
+  g.setAttribute('cellPart',new T.BufferAttribute(id,1))
+  mat.vertexShader=mat.vertexShader.replace(main,'attribute float cellPart; varying float cellID;\n'+main+'cellID=cellPart;')
+  mat.fragmentShader=mat.fragmentShader.replace(main,'varying float cellID;\n'+main).replace(end,`
+  if(cellID>.5&&power>0.){
+    bool a=cellID<1.5;
+    vec2 q=P.xz-vec2(-60.614,81.328);
+    float u=dot(q,vec2(-.59967,-.80024));
+    if(a&&abs(dot(q,vec2(.80024,-.59967)))<.026&&u>.29&&u<4.70&&P.y>.19&&P.y<4.23){
+      float edge=min(min(u-.29,4.70-u),min(P.y-.19,4.23-P.y));
+      result+=vec3(.365,.544,.702)*power*(.57+.43*smoothstep(.0,.61,edge))*(.65+.35*smoothstep(.3,4.4,u));
+    }
+    vec2 cyan=P.xz-(a?vec2(-65.58,76.88):vec2(-61.85,82.92));
+    float pool=(1.-smoothstep(1.04,2.35,length(cyan)))*(1.-smoothstep(.5,2.42,P.y));
+    result+=vec3(.004,.608,.696)*power*pool;
+    vec2 mid=a?vec2(-64.73,77.13):P.x< -67.?vec2(-70.75,86.94):vec2(-64.64,84.63);
+    vec2 v=P.xz-mid;
+    float baseY=mid.x< -67.?6.11:4.75;
+    float localY=P.y-baseY;
+    float warm=(1.-smoothstep(1.26,2.28,length(v)))*smoothstep(-.66,.04,localY)*(1.-smoothstep(2.05,2.48,localY));
+    float inside=smoothstep(.05,.70,-dot(n.xz,v));
+    result+=vec3(.965,.389,.102)*warm*power*(.116+.79*inside)*(.98-.19*localY);
+  }
+  `+end)
+  mat.needsUpdate=true
+}
+
+// 西面の入口。正面から見て横方向の増加は世界座標で(-.308249,0,.951306)。
+function foodName(light){
+  const c=document.createElement('canvas')
+  c.width=512;c.height=184
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#f2f3ed'
+  ctx.fillRect(0,0,512,184)
+  ctx.fillStyle='#a62727'
+  ctx.fillRect(26,17,460,61)
+  ctx.textAlign='center'
+  ctx.textBaseline='middle'
+  ctx.fillStyle='#fff'
+  ctx.font='bold 46px "Hiragino Kaku Gothic ProN",sans-serif'
+  ctx.fillText('グランドフードコート',256,49,449)
+  ctx.fillStyle='#152950'
+  ctx.font='italic bold 40px sans-serif'
+  ctx.fillText('GRAND FOOD COURT',256,109,460)
+  const tex=new T.CanvasTexture(c)
+  tex.anisotropy=4
+  const material=light.material(0,tex,[1,1,1])
+  material.side=T.FrontSide
+  const sign=new T.Mesh(new T.PlaneGeometry(1.47,.529),material)
+  sign.name='グランドフードコート 西面'
+  sign.rotation.y=-1.884148184
+  sign.position.set(-669.2945,2.678,-537.5323)
+  return sign
 }
