@@ -225,7 +225,33 @@ function build(scene,light,ground){
     const p=place(x-d*(v-z)/l,z+d*(u-x)/l),q=place(u-d*(v-z)/l,v+d*(u-x)/l)
     strip(p,q,.012,1.13,.009,0xd4d1cb)
   }
+  // 木天井に埋め込む小径のダウンライト。小便器列の両側を分ける。
+  for(const x of [7.98,9.965])for(const z of [-2.435,-1.27,-.107]){
+    pipe(point(x,2.481,z),point(x,2.465,z),.064,shadow,'普通',12)
+    pipe(point(x,2.465,z),point(x,2.46,z),.046,0xfff0cf,'発光面',12)
+  }
+  // 洗面台の対面、既存の鋼板の上端に沿う長い線状灯。鏡の端を越えない。
+  board(back[0]-.11,2.174,back[1],.096,.079,2.018,0x867e77)
+  board(back[0]-.16,2.16,back[1],.011,.044,1.991,0xfff6e4,0,'発光面')
   const item=kit.end()
+  const last='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  for(const m of item.group.children){
+    const shader=m.material.fragmentShader
+    if(m.name==='発光面')m.material.fragmentShader=shader.replace(last,`
+      float localLamp=(1.-smoothstep(36.,61.,dist));
+      result+=localLamp*(.15+power*1.57)*vec3(1.,.898,.765);
+      ${last}`)
+    if(m.name==='普通')m.material.fragmentShader=shader.replace(last,`
+      if(power>.001 && dist<58.){
+        vec2 dv=P.xz-vec2(-356.722,45.229);
+        vec2 q=vec2(dot(dv,vec2(.958614,.284706)),dot(dv,vec2(-.284706,.958614)));
+        float table=(1.-smoothstep(.88,1.42,abs(q.y-.84)))*(1.-smoothstep(.17,1.8,abs(q.x+4.86)))*(1.-smoothstep(2.14,2.23,P.y));
+        float spots=1.-smoothstep(.2,1.21,min(abs(q.x-7.98),abs(q.x-9.965)));
+        spots*=1.-smoothstep(1.31,2.14,abs(q.y+1.27));
+        result+=power*(1.-smoothstep(34.,58.,dist))*base*vec3(.37,.333,.26)*(.86*table+spots*(1.-smoothstep(2.38,2.52,P.y)));
+      }
+      ${last}`)
+  }
   // 屋内の鏡面に屋外の青空が映り込まないよう、室内側の反射基調に限定する。
   for(const m of item.group.children)if(m.name==='鋼板'){
     m.material.fragmentShader=m.material.fragmentShader

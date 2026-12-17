@@ -16,6 +16,7 @@ import {luxFrame,luxRoof} from './lux-frame.js'
 import {angolaSide} from './angola-side.js'
 import {kuraFront} from './kura-front.js'
 import {nepalCourt} from './nepal-court.js'
+import {courtRibbon} from './court-ribbon.js'
 import {dialogueEntry} from './dialogue-entry.js'
 import {philippineEdge} from './philippine-edge.js'
 import {brazilTransom} from './brazil-transom.js'
@@ -39,14 +40,17 @@ import {travelRoom} from './travel-room.js'
 import {koreaRail} from './korea-rail.js'
 import {luxAnnex} from './lux-annex.js'
 import {luxRail} from './lux-rail.js'
+import {nuriSide} from './nuri-side.js'
 import {azFacade} from './az-facade.js'
 import {futureFeet} from './future-feet.js'
+import {valleyGate} from './valley-gate.js'
 import {lifeBoxes} from './life-boxes.js'
 import {commonsTrim} from './commons-trim.js'
 import {kansaiBands} from './kansai-bands.js'
 import {monacoCourt} from './monaco-court.js'
 import {nuriFlags} from './nuri-flags.js'
 import {kansaiSides} from './kansai-sides.js'
+import {waInfo} from './wa-info.js'
 import {nordicExit} from './nordic-exit.js'
 import {powerSkin} from './power-skin.js'
 import {womenTrellis} from './women-trellis.js'
@@ -307,6 +311,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     marketBays(g.key,meshes,light)
     eventWalls(g.key,meshes,light)
     if(g.key==='11')nepalCourt(meshes,light)
+    if(g.key==='11')courtRibbon(meshes,light)
     if(g.key==='66')dialogueEntry(meshes,light)
     if(g.key==='14')philippineEdge(meshes,light)
     if(g.key==='52')brazilTransom(meshes,light)
@@ -329,11 +334,14 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='4')koreaRail(meshes,light)
     if(g.key==='11')luxAnnex(meshes,light)
     if(g.key==='11')luxRail(meshes,light)
+    if(g.key==='6')nuriSide(meshes,light)
     if(g.key==='4')azFacade(meshes,light)
     if(g.key==='25')futureFeet(meshes,light)
+    if(g.key==='11')valleyGate(meshes,light)
     if(g.key==='24')lifeBoxes(meshes,light)
     if(g.key==='19')commonsTrim(meshes,light)
     if(g.key==='1')kansaiSides(meshes,light)
+    if(g.key==='1')waInfo(meshes,light)
     if(g.key==='5'||g.key==='6')monacoCourt(g.key,meshes,light)
     if(g.key==='6')nuriFlags(meshes,light,terrainMap.ground)
     if(g.key==='1')kansaiBands(meshes,light)

@@ -55,17 +55,20 @@ function setup(o){
     for(const [a,b,d,left,right,back] of o.mouths){
       front(at,a,.061,null,opening,color,.122)
       at=b
+      // 北東だけ。点群で奥行約37cmの4面は床上1.95m、深い3入口は2.25mから面が揃う。
+      const lintel=o.id==='E45'?(d<.6?1.95:2.25):opening
+      if(lintel<opening)front(a,b,.061,lintel,opening,color,.122)
       const lo=left??a,hi=right??b
       for(const [x,u] of [[a,lo],[b,hi]]){
-        side(x,-.023,.129,null,opening,frame,.052,'鋼板')
-        if(x!==u)front(Math.min(x,u),Math.max(x,u),.148,null,opening,0x8f847b,.051,'普通')
-        if(u===left||u===right||d<.6)side(u,.119,d,null,opening,0x9e9791,.083,'普通')
+        side(x,-.023,.129,null,lintel,frame,.052,'鋼板')
+        if(x!==u)front(Math.min(x,u),Math.max(x,u),.148,null,lintel,0x8f847b,.051,'普通')
+        if(u===left||u===right||d<.6)side(u,.119,d,null,lintel,0x9e9791,.083,'普通')
       }
-      front(a,b,.047,opening-.028,opening+.023,frame,.15,'鋼板')
-      if(back||d<.6)front(lo,hi,back??d,null,opening,back?0x7c776f:0x575457,.074,'普通')
+      front(a,b,.047,lintel-.028,lintel+.023,frame,.15,'鋼板')
+      if(back||d<.6)front(lo,hi,back??d,null,lintel,back?0x7c776f:0x575457,.074,'普通')
       const path=[pos(lo,-.027),pos(hi,-.027),pos(hi,d),pos(lo,d)]
       kit.slab(path,-.029,.009,0x716f6b,'床')
-      kit.slab(path,opening,opening+.065,0x9a948f,'普通')
+      kit.slab(path,lintel,lintel+.065,0x9a948f,'普通')
     }
     front(at,r,.061,null,opening,color,.122)
     if(o.id==='W63'){

@@ -67,6 +67,27 @@ function build(scene,light,ground){
  slab([[76,341],[76,305]],dark)
  inner([76,305],[145,305],4)
  urinals([33,266],[138,266],7,.072)
+ // 西側の男子室。入口側一台だけに床固定の手すり。上の光点は器具列の軸に合わせる。
+ const rail=(x,y,z)=>pt([40.5+x/kit.k,266+z/kit.k],y)
+ function tube(a,b,r=.016){pipe(rail(...a),rail(...b),r,0xb1aaa5,'鋼板',10)}
+ for(const sign of [-1,1]){
+   const x=.305*sign
+   const footprint=z=>kit.to([40.5+x/kit.k,266+z/kit.k])
+   kit.collide(footprint(.213),footprint(.561),.032)
+   tube([x,.015,.213],[x,.042,.213],.045)
+   tube([x,.042,.213],[x,1.076,.213])
+   tube([x,1.076,.213],[x-sign*.038,1.114,.213])
+   tube([x,.687,.213],[x,.687,.493])
+   tube([x,.823,.213],[x,.823,.493])
+   const arc=i=>[x,.755-.068*Math.cos(i*Math.PI/6),.493+.068*Math.sin(i*Math.PI/6)]
+   for(let i=0;i<6;i++)tube(arc(i),arc(i+1))
+ }
+ tube([-.267,1.114,.213],[.267,1.114,.213])
+ for(let i=0;i<7;i++){
+   const p=z=>pt([40.5+15*i,266+z/kit.k],1.727)
+   pipe(p(.071),p(.109),.059,0x443832,'鋼板',10)
+   pipe(p(.108),p(.116),.042,0xffdfae,'灯',10)
+ }
  counter([30,334],[71,334])
  lit([37,295],[141,295],4)
  // 共用・バリアフリー・カームダウン室の外扉。
@@ -94,7 +115,22 @@ function build(scene,light,ground){
      float spot=texture2D(grain,facing*.327).b;
      float dustWall=texture2D(grain,facing*3.11).r;
      base*=.61+.426*dustWall+.259*spot;
-     gloss=.047;`)
+     gloss=.047;
+     // 西室の壁灯が並ぶ内側だけ暗色。西側の外壁や鉄筋屋根には掛けない。
+     vec2 tileOff=P.xz-vec2(71.2760415,-112.202827);
+     vec2 westSide=vec2(dot(tileOff,vec2(.088946,-.996036)),dot(tileOff,vec2(.996036,.088946)));
+     if(P.y<2.46 && westSide.x>1.282 && westSide.x<7.299 && westSide.y>13.566 && westSide.y<15.333){
+       base=vec3(.192,.158,.146)*(.874+.22*dustWall);
+       gloss=.143;
+     }`).replace('gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);',`
+       vec2 innerDelta=P.xz-vec2(71.2760415,-112.202827);
+       vec2 westLight=vec2(dot(innerDelta,vec2(.088946,-.996036)),dot(innerDelta,vec2(.996036,.088946)));
+       if(westLight.x>1.282 && westLight.x<7.299 && abs(westLight.y-13.577)<.012 && dist<20.){
+         float along=westLight.x-2.0561;
+         vec2 lightEdge=vec2(along-clamp(floor(along/.76153+.5),0.,6.)*.76153,(P.y-1.727)*1.35);
+         result+=vec3(.31,.19,.10)*exp(-31.*dot(lightEdge,lightEdge))*(1.-smoothstep(11.,20.,dist));
+       }
+       gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);`)
    else if(m.name!=='鋼板'){
      const lamp=m.name==='灯'?'vec3(2.17,1.89,1.32)':'base*vec3(.266,.218,.175)'
      mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))','result+='+lamp+'; if(any(isnan(result))')

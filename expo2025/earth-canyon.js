@@ -99,7 +99,7 @@ function build(scene,light,ground){
     const th=-1.068+(i+.5)*3.461/9
     const pos=r=>point(551+Math.cos(th)*r,1.83,339+Math.sin(th)*r)
     pipe(pos(86.2),pos(84.4),.084,0x603721)
-    pipe(pos(84.4),pos(83.2),.059,0xffb35a)
+    pipe(pos(84.4),pos(83.2),.059,0xffb35a,'発光面')
   }
   // 手洗いの丸い基台。背面の立ち上がりは現地の黒い水栓。
   for(const [x,z,angle]of [[291,351,0],[291,376,0],[333,351,Math.PI],[333,376,Math.PI],[289,448,-2.13],[352,450,-1.03],[369,461,-1.03]]){
@@ -115,7 +115,44 @@ function build(scene,light,ground){
     pipe(p(.221,1.019),p(.084,1.019),.012,ash)
     kit.collide(world(x-1,z),world(x+1,z),.522)
   }
+  // 円弧壁の前から見た棟端。壁と案内板に接する片持ちの下向き灯具を分離。
+  const face=551+.1965/scale
+  const xPlate=face+.011/scale
+  strip(world(xPlate,541.5),world(xPlate,560.5),1.208,1.745,.024,0xe9bf97)
+  const fixture=(d,y)=>point(face+d/scale,y,551)
+  pipe(fixture(-.004,2.36),fixture(.028,2.36),.067,ash)
+  pipe(fixture(.022,2.36),fixture(.159,2.36),.018,0x696264,'鋼板')
+  pipe(fixture(.159,2.39),fixture(.132,2.234),.052,0x827869,'鋼板')
+  pipe(fixture(.132,2.234),fixture(.131,2.227),.04,0xffda94,'発光面')
+  // 中庭の対面洗面。小さな琥珀色の壁灯は個室の扉や円弧壁から離す。
+  for(const z of [351,376])for(const sign of [-1,1]){
+    const p=(r,y)=>point(313+sign*r/scale,y,z)
+    pipe(p(.18,1.821),p(.245,1.821),.082,0x693d25)
+    pipe(p(.244,1.821),p(.296,1.821),.069,0xffb960,'発光面')
+  }
   const item=kit.end()
+  const last='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  for(const m of item.group.children){
+    const shader=m.material.fragmentShader
+    if(m.name==='発光面')m.material.fragmentShader=shader.replace(last,`
+      float localLamp=(1.-smoothstep(36.,61.,dist));
+      result+=localLamp*(.15+power*1.57)*vec3(1.23,.635,.189);
+      ${last}`)
+    if(m.name==='普通'||m.name==='積層')m.material.fragmentShader=shader.replace(last,`
+      if(power>.001 && dist<58.){
+        vec2 dv=P.xz-vec2(-241.128207,-282.416934);
+        vec2 q=vec2(dot(dv,vec2(.026356506,.017168276)),dot(dv,vec2(-.017168276,.026356506)))/.0009894151;
+        float reach=1.-smoothstep(35.,58.,dist);
+        float cone=max(.15,(2.36-P.y)*.78+.12);
+        float signLight=(1.-smoothstep(.035,.39,abs(q.x-557.25)*.03145))
+          *(1.-smoothstep(2.21,2.35,P.y))*(1.-smoothstep(.09,cone+.09,abs(q.y-551.)*.03145));
+        float eave=(1.-smoothstep(4.,58.,abs(q.y-532.)))*smoothstep(315.,515.,q.x)*(1.-smoothstep(551.,555.,q.x));
+        float sink=(1.-smoothstep(5.,26.,abs(q.x-313.)))*(1.-smoothstep(3.,22.,abs(abs(q.y-363.5)-12.5)))*(1.-smoothstep(.08,1.55,abs(P.y-1.82)));
+        float canopy=(1.-smoothstep(84.,118.,length(q-vec2(324.,402.))))*smoothstep(2.23,2.6,P.y)*max(0.,-n.y);
+        result+=reach*power*(.047+.94*base)*vec3(1.,.79,.31)*(.93*signLight+.36*eave+.39*sink+.38*canopy);
+      }
+      ${last}`)
+  }
   for(const m of item.group.children)if(m.name==='積層'){
     m.material.fragmentShader=m.material.fragmentShader.replace('base*=.89+tile*.237;',`
       float layer=(P.y+.003*(sampleGrit.g-.5))/.022;

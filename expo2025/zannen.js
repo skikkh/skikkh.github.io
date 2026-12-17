@@ -54,14 +54,40 @@ function build(scene,light,ground){
   board(-228.35,74.51,Math.PI+.217,true)
   board(-231.45,86.34,.548,false)
   // 出入口の小径灯。全高は地面に対する点群の最高点。盛土内の下端を基面まで延ばす。
-  for(const [dx,dz,h]of [[-.98,-5.87,.60],[2.34,-4.79,.75],[-4.06,-4.44,.90],[.48,-2.46,.75],[5.26,.4,.90],[5.84,2.8,.75]]){
+  for(const [dx,dz,h]of [[-.98,-5.87,.60],[2.34,-4.79,.75],[-4.06,-4.44,.90],[.48,-2.46,.75],[5.26,.4,.90],[5.84,2.8,.75],[-5.97,-.50,.60]]){
     const x=-228+dx,z=80+dz
     pipe([x,Math.min(0,ground(x,z)),z],[x,h-.22,z],.048,0x847e73,'鋼板')
-    pipe([x,h-.22,z],[x,h,z],.0485,0xd9d5c7,'普通',16)
+    pipe([x,h-.22,z],[x,h,z],.0485,0xd9d5c7,'小径灯',16)
     collide([x-.016,z],[x+.016,z],.093)
   }
+  // 庭側の引き戸。戸面は既存のくぼみを利用。外から見える把手と金物だけを足す。
+  const front=(v,offset)=>at(-232.295,79.76,.9654,.261,-1.275-offset,v)
+  const garden=(u,offset)=>at(-226.365,83.47,.795,-.607,u,1.772+offset)
+  const point=([x,z],y)=>[x,y,z]
+  function mount(f,u,h,len,r){
+    pipe(point(f(u,0),h),point(f(u,len),h),r,0xb4b2ad,'鋼板',8)
+  }
+  for(const v of [-.16,.58]){
+    for(const h of [.91,1.46])mount(front,v,h,.056,.012)
+    pipe(point(front(v,.055),.886),point(front(v,.055),1.484),.015,0xc7c0b5,'鋼板',8)
+    mount(front,v,.813,.016,.027)
+  }
+  for(const v of [-1.253,1.672])
+    kit.strip(front(v-.042,.187),front(v+.042,.187),1.995,2.124,.064,0xaaa8a1,'鋼板')
+  for(const u of [-.939,.052,1.042,2.032]){
+    kit.strip(garden(u-.022,.018),garden(u+.022,.018),.928,1.177,.038,0x73716e,'鋼板')
+    mount(garden,u,.856,.022,.026)
+  }
   const open=rockDetails(kit,scene)
-  return {...kit.end(),passage:open}
+  const o=kit.end()
+  // 庭の小径灯の乳白筒のみ。鋼製の下部と壁の金物には発光を掛けない。
+  const lamp=o.group.getObjectByName('小径灯').material
+  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  lamp.fragmentShader=lamp.fragmentShader.replace(end,`
+    float footDiffuser=power*(1.-smoothstep(52.,78.,dist));
+    result+=vec3(1.18,.81,.49)*footDiffuser;
+    ${end}`)
+  return {...o,passage:open}
 }
 export const zannen={build,...rockMask,groups:[73],finish:`
     {

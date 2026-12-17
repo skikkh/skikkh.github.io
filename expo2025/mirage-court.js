@@ -110,7 +110,37 @@ function build(scene,light,ground){
     [[391,348],[423,299]],[[486,429],[479,380]],
     [[461,445],[499,457],[519,431]],[[226,303],[273,287],[288,284]]
   ])for(let j=1;j<run.length;j++)collide(rel(run[j-1]),rel(run[j]),.048)
+  // 中庭の両側。竣工写真で露出している鋼製小梁と、各区間の直管形の照明。
+  // 上の屋根面と外周のひだ付きパネルは既存形状を維持。
+  for(const [a,b] of [[[300,361],[233,376]],[[295,390],[226,395]],[[290,427],[227,415]],
+                       [[399,374],[469,356]],[[402,397],[479,391]],[[405,421],[483,426]]]){
+    strip(rel(a),rel(b),2.604,2.762,.086,0x555458,'鋼板')
+    strip(rel(a),rel(b),2.599,2.62,.115,0x67666a)
+  }
+  for(const [x,z,u,v] of [[265,382,1,-.15],[260,410,1,.05],[436,379,1,-.148],[442,409,1,.014]]){
+    const at=k=>world(x+u*k/scale,z+v*k/scale)
+    strip(at(-.602),at(.602),2.641,2.76,.122,0x92918f)
+    strip(at(-.58),at(.58),2.619,2.643,.069,0xfff6e4,'発光面')
+  }
   const item=kit.end()
+  const last='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  for(const m of item.group.children){
+    const shader=m.material.fragmentShader
+    if(m.name==='発光面')m.material.fragmentShader=shader.replace(last,`
+      float localLamp=(1.-smoothstep(36.,61.,dist));
+      result+=localLamp*(.15+power*1.57)*vec3(1.,.864,.7);
+      ${last}`)
+    if(m.name==='普通')m.material.fragmentShader=shader.replace(last,`
+      if(power>.001 && dist<58.){
+        vec2 q=P.xz-vec2(-57.8183046,150.704559);
+        float u=dot(q,vec2(.99998,-.006445));
+        float v=dot(q,vec2(.006445,.99998));
+        float spread=1.-smoothstep(.52,2.28,abs(v-17.25));
+        float rooms=1.-smoothstep(.72,1.76,min(abs(u-11.5),abs(u-19.18)));
+        result+=power*(1.-smoothstep(34.,58.,dist))*base*vec3(.272,.245,.212)*spread*rooms;
+      }
+      ${last}`)
+  }
   item.passage=(x,z)=>{
     if(Math.abs(x+43)>11||Math.abs(z-167)>11)return false
     const p=inv(x,z)
