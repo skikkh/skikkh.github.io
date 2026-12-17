@@ -1,3 +1,4 @@
+import {monacoSoil} from './monaco-palms.js'
 import {schoolStones} from './school-border.js'
 import {womenBedOverlap} from './women-garden.js'
 import {fitGravel,dateGravel} from './banks.js'
@@ -499,6 +500,7 @@ function leaves(light,park){
 
 // 同じ格子から同じ個体を生成。揺れで園路へ越境させず、画面から離れた区画の個体は保持しない。
 function specimens(t,ground){
+  if(t.monaco)return t.monaco(specimens,ground,false)
   if(t.school)return t.school(specimens,ground,false)
   if(t.local)return t.local[0]
   const rand=random(Math.imul(t.x,177409)^Math.imul(t.z,57347)^334478)
@@ -521,6 +523,7 @@ function specimens(t,ground){
 }
 
 function lowCover(t,ground){
+  if(t.monaco)return t.monaco(lowCover,ground,true)
   if(t.school)return t.school(lowCover,ground,true)
   if(t.local)return t.local[1]
   const rand=random(Math.imul(t.x,554443)^Math.imul(t.z,317437)^89237)
@@ -652,6 +655,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
     return request
   }
   const connect=rootbed(roots,field)
+  monacoSoil(field.cells,key)
   const surfaceMap=surface(scene,field)
   dateGravel(T,scene,light)
   schoolStones(T,scene,light)

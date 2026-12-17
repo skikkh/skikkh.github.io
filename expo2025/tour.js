@@ -157,6 +157,12 @@ export function controls(world,canvas,ui){
   }
   function ground(x,z){
     if(atUtilityGlass(x,z))return false
+    // X02の西南の水際。建物の出入口の外で、水の中と縁材の上だけを除く。
+    if(x> -1.09&&x<8.793&&z>58.7854&&z<70.49){
+      const west=-1.09+.264*Math.max(0,59.45-z)
+      const shore=Math.min(66.98+1.0701*x,68.6701+.23552*x,70.49-.1246*(x-7.75))
+      if(x>west&&z<shore)return false
+    }
     if(x>338.7&&x<441.39&&z>12.35&&z<49){
       if(womenBarrier(x,z)||womenPoolBank(x,z))return false
       const way=womenWay(x,z)
@@ -171,7 +177,7 @@ export function controls(world,canvas,ui){
     if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z)||world.eastNtt.blocked(x,z)||world.reborn.blocked(x,z))return false
     if(world.reborn.level(x,z)!==undefined)return true
     if(world.sumitomoHall.blocked(x,z))return false
-    if(seatBlocked(x,z)||ringStreetBlocked(x,z)||queueBlocked(world.scene,x,z))return false
+    if(world.court.blocked(x,z)||seatBlocked(x,z)||ringStreetBlocked(x,z)||queueBlocked(world.scene,x,z))return false
     if(world.sumitomoHall.level(x,z)!==undefined)return true
     const outer=world.eastOuter.access(x,z)
     if(outer!==undefined)return outer!==false
@@ -573,6 +579,11 @@ export function controls(world,canvas,ui){
     canvas.setPointerCapture(e.pointerId)
     touches.set(e.pointerId,{x:e.clientX,y:e.clientY,dist:0,start:performance.now()})
     pan=e.button!==0||e.shiftKey
+    if(touches.size>1){
+      for(const point of touches.values())point.turn=null
+    }else if(!pan&&aim.mode==='walk'){
+      touches.get(e.pointerId).turn=world.court.grab(world.camera,{x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight})
+    }
   }
   canvas.addEventListener('pointerdown',down)
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
@@ -581,7 +592,9 @@ export function controls(world,canvas,ui){
     if(!v)return
     const dx=e.clientX-v.x,dy=e.clientY-v.y
     v.dist+=Math.hypot(dx,dy)
-    if(touches.size===1)drag(dx,dy,pan)
+    if(touches.size===1&&v.turn&&aim.mode==='walk'){
+      v.turn({x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight})
+    }else if(touches.size===1)drag(dx,dy,pan)
     else if(touches.size===2){
       const other=[...touches.values()].find(t=>t!==v)
       const before=Math.hypot(v.x-other.x,v.y-other.y)
@@ -596,7 +609,7 @@ export function controls(world,canvas,ui){
     const v=touches.get(e.pointerId)
     touches.delete(e.pointerId)
     const now=performance.now()
-    if(!v||v.dist>=7||now-v.start>450||pan)return
+    if(!v||v.turn||v.dist>=7||now-v.start>450||pan)return
     if(document.body.classList.contains('uncluttered'))return
     if(aim.mode==='walk'&&world.sumitomoHall.receive(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){
       drive('')

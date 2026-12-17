@@ -235,6 +235,53 @@ export function pavementSigns(scene,light,nav){
     group.add(mesh)
     return {mesh,x,z,d2:(r+70)**2}
   }).filter(Boolean)
+  // 225-1。手前は舗装の中の丸蓋、奥は黒い敷地へ突出する受枠と小径の蓋。
+  // 06OC95981Dの径と外枠。断面高さは暫定、中心の刻印・用途は判別できない。
+  {
+    const positions=[],colors=[],faces=[],count=64
+    function cover(x,z,r,square){
+      function band(inner,y,outer,h,color){
+        const rgb=new T.Color(color).convertLinearToSRGB(),first=positions.length/3
+        for(let i=0;i<=count;i++){
+          const t=i*2*Math.PI/count,dx=Math.cos(t),dz=Math.sin(t)
+          for(const [rad,lift] of [[inner,y],[outer,h]]){
+            const scale=rad<0?-rad/Math.max(Math.abs(dx),Math.abs(dz)):rad
+            const a=x+(.815219*dx-.579152*dz)*scale,b=z+(.579152*dx+.815219*dz)*scale
+            positions.push(a,nav.ground(a,b)+lift,b)
+            colors.push(rgb.r,rgb.g,rgb.b)
+          }
+          if(i<count){
+            const j=first+2*i
+            if(inner)faces.push(j,j+2,j+1)
+            faces.push(j+1,j+2,j+3)
+          }
+        }
+      }
+      const rim=square?.012:.034
+      band(0,.004,r-rim-.006,.004,square?0x727a96:0x65677b)
+      band(r-rim-.006,.004,r-rim,.001,0x353a43)
+      band(r-rim,.001,r-rim+.004,.004,0x484a54)
+      band(r-rim+.004,.004,r,.003,square?0x9299af:0x57596b)
+      if(square){
+        band(r,.003,-.505,.003,0xc2c3cd)
+        band(-.505,.003,-.509,.001,0x888d97)
+        band(-.509,.001,-.68,.002,0x9899a2)
+        band(-.68,.002,-.68,-.003,0x535866)
+      }else band(r,.003,r,-.003,0x434754)
+    }
+    cover(-22.264,115.053,.385,false)
+    cover(-20.35565,119.73132,.325,true)
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    geo.setIndex(faces)
+    geo.computeVertexNormals()
+    const mesh=new T.Mesh(geo,paint)
+    mesh.name='鏡の北の丸蓋と受枠'
+    mesh.visible=false
+    group.add(mesh)
+    sites.push({mesh,x:-21.31,z:117.39,d2:48*48})
+  }
   // コモンズA前。点群の低明度域と制作元の写真で一致した一枚だけを重ねる。
   // 主溝の角度は極座標400分割での輝度谷。2段の反射差は描画用で鋳造高は未確認。
   {

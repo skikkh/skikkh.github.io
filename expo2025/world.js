@@ -118,6 +118,7 @@ import {terrace} from './terrace.js'
 import {sills} from './sills.js'
 import {commonsFDoor} from './commons-f-door.js'
 import {joinery} from './joinery.js'
+import {scanCourt} from './scan-court.js'
 import {mirrorPavilion} from './membrane.js'
 import {illumination,webnet} from './fixtures.js'
 import {stardust} from './mirage.js'
@@ -254,6 +255,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const shore=await terrace(scene,light,craft.letters)
   const stair=await france(renderer,scene,light,mobile,film)
   const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film,terrainMap.ground)
+  const court=scanCourt(scene,light,ring,terrainMap.ground,pavilion.reflect)
   const fittings=await illumination(scene,light,mobile,terrainMap.ground,terrainMap.sky)
   const waReflection=waRings(scene,light,ring,renderer,mobile)
   const meshFence=ring.find(m=>m.userData.group===200)
@@ -504,6 +506,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     paint(seconds,travelClock,active)
   }
   function paint(seconds,travelClock,active){
+    court.update(camera.position)
     light.update(camera.position,seconds,landscape.view)
     meshFence.visible=true
     fittings.group.visible=true
@@ -541,5 +544,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

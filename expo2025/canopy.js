@@ -530,7 +530,7 @@ export function canopy(scene,light,park,trees,mobile){
    const dry=(row.length>15?.22+.26*Math.max(0,Math.min(1,(row[15]-47)/117)):.41)+.33*rand()
    const values=[x,park.ground(x,z),z,h,a,b,d,radius,...radii,warm,dry,0,rand()*tau]
    let g=Math.floor(6*rand())
-   if(row.hallFork||row.hallWest)continue
+   if(row.hallFork||row.hallWest||row.parkFork)continue
    if(row.hallCrown){g=row.hallCrown[0];values[19]=row.hallCrown[1]}
    if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!overWomenPool(x,z))data.push({x,z,g,values})
  }

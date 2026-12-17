@@ -208,7 +208,15 @@ export async function basins(scene,light,shared){
      const reach=Math.min(4.48,Math.max(1.71,(22.65-Math.abs(x))/Math.max(.1,Math.abs(dx))),(22.93-Math.abs(z))/Math.max(.1,Math.abs(dz)))
      let boundary=point(b,x+dx*reach,z+dz*reach,.038)
      path.inner.push(point(b,x-dx*.86,z-dz*.86,.038))
-     path.outer.push(boundary);path.along.push(theta)
+     // X02西南部。06OC95981Dと228-1・2の直線3辺。元の外周距離で灯具を割り付ける。
+     if(i>27&&i<57){
+       const [j,k,X,Z,u,v]=i<=30?[27,30,8.792907,70.300059,7.75,70.43]:
+         i<=42?[30,42,7.75,70.43,2.052,69.088]:i<=48?[42,48,2.052,69.088,-1.03,65.79]:
+         i<=55?[48,55,-1.03,65.79,-1.03,59.45]:[55,57,-1.03,59.45,-.854511,58.785398]
+       const t=(i-j)/(k-j)
+       path.outer.push(V(X+(u-X)*t,.038,Z+(v-Z)*t))
+     }else path.outer.push(boundary)
+     path.along.push(theta)
      if(last)length+=last.distanceTo(boundary)
      if(length>=next){
       const p=point(b,x+dx*.57,z+dz*.57,.083)

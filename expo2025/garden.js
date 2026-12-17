@@ -1,3 +1,4 @@
+import {monacoPalms} from './monaco-palms.js'
 import {overWomenPool} from './women-pool-crown.js'
 import {hallStems} from './hall-planting.js'
 import {joinStems} from './banks.js'
@@ -35,6 +36,7 @@ export async function garden(scene,light,nav,mobile){
   hallStems(trees)
   const selected=trees.filter(([x,z],i)=>!trees[i].hallFork&&!overWomenPool(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z,true)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
   palmCorner(scene,light,nav,selected)
+  monacoPalms(scene,light,selected)
   const [beds,wall]=await Promise.all([seedbed(scene,light,nav,selected,mobile),greenwall(scene,light,nav,mobile)])
   const forest=canopy(scene,light,plantLevels(nav.park),trees,mobile)
   return {trees:selected,loadRoof:beds.loadRoof,update(p){forest(p);beds.update(p);wall(p)}}

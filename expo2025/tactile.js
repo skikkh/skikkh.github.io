@@ -57,7 +57,7 @@ const paths={
   南西:[[40,[-294.593,61.262],[-284.855,58.976],[-275.071,56.987],[-243.523,71.329],[-241.308,70.888],36,21,[-203.55,60.338],[-188.43,53.985],[-176.703,50.991],[-172.711,49.659],[-159.418,46.328],[-155.692,45.161],[-141.772,41.424],[-126.874,46.149],[-123.84,46.835],[-116.285,49.15],[-108.167,52.009],[-92.54,56.311],[-86.519,58.512],[-84.525,59.514],[-74.97,62.812],20]],
   南西横:[[21,[-222.063,68.208],[-208.567,100.483],[-198.89,122.982],[-198.823,123.495],22,[-203.768,140.071]]],
   南辺:[[22,[-194.239,126.212],[-192.454,126.526],[-190.692,127.265],[-167.356,134.381],[-165.204,134.861],[-147.325,140.336],[-140.845,142.05],[-108.776,151.667],[-102.554,149.893],[-96.763,147.974],[-95.269,147.731],[-91.989,146.565],白棟分岐,23,24,38,鏡南分岐,[-12.377,179.123],[-11.36,179.447]]],
-  南北:[[23,[-55.278,127.226],[-54.818,107.931],[-53.701,102.474],[-52.924,74.786],20,[-51.976,66.014],[-47.814,52.231]],[[-46.509,49.989],[-37.692,35.604],19,[-8.495,36.258],[-2.502,39.543],[-2.928,61.097],[-3.264,69.176]],[[-4.208,72.234],25,[-7.952,84.776],[-23.63,110.35],[-25.686,115.64],[-28.8444,121.0751],[-33.0921,127.8627],[-38.3522,136.3813],24]],
+  南北:[[23,[-55.278,127.226],[-54.818,107.931],[-53.701,102.474],[-52.924,74.786],20,[-51.976,66.014],[-47.814,52.231]],[[-46.509,49.989],[-37.692,35.604],19,[-8.495,36.258],[-2.502,39.543],[-2.928,61.097],[-3.264,69.176],[-4.208,72.234],25,[-7.952,84.776],[-23.8703,110.7420],[-25.4143,115.2336],[-28.8444,121.0751],[-33.0921,127.8627],[-38.3522,136.3813],24]],
   南東:[[25,[15.824,78.014],[30.688,81.19],[94.362,97.361],[107.836,102.714],[126.397,113.155],[137.97,121.724],[148.258,134.083],26,[179.775,182.367],49,[225.979,232.026],67]],
   南東横:[[26,37,[130.938,178.98],[110.435,199.905],[109.647,200.28],[99.295,203.223],27,[93.079,223.861],[92.929,225.068]]],
   水際:[[[-11.36,179.447],[14.403,187.163],[21.16,188.991],[84.363,207.948],27]],
@@ -138,7 +138,8 @@ function survey(){
         const framed=name==='白棟横'||(name==='南辺'&&(q===白棟分岐||q===23||q===24||q===38||p===38||p===鏡南分岐||j===row.length-1))||
           (j===1&&(name==='鏡横'||name==='鏡南枝'))||
           // 224-1・4と225-1。鏡の北西辺から分岐24まで続く線状列と両側の灰色。
-          (name==='南北'&&(p===23||q===24||(row[row.length-1]===24&&j>=row.length-3)))
+          // 222-1・4と225～227。折れ点の前後とも黄の両脇に灰色の小割が続く。
+          (name==='南北'&&((row[0]===23&&j<=3)||(row[row.length-1]===24&&j>=4)))
         // Mori-14・Mori-11。コップの脇の折れと森側の直線。縁の見かけ幅は両側とも約90mm。
         // 113-1・3と123-0・2。中央300mmとした両側比。西の黒縁71mm、東64mm。端の継目と影を含む概算。
         // B03・E012・B21。中央300mm基準で、外縁の暗い目地を含む灰色の側帯。
@@ -251,6 +252,26 @@ function batch(ground,upper=false){
       const south=Math.min(1,Math.max(0,(z-187)/9),Math.max(0,(224-z)/13),Math.max(0,(x-91)/7),Math.max(0,(135-x)/11))
       const t=Math.max(0,Math.min(1,(x-100)/11,(180-x)/13,(z-116)/17,(204-z)/12))*(1-south)
       rgb.push(Math.round(color[0]*(1-.326*t-0.150*south)),Math.round(color[1]*(1-.21*t-0.139*south)),Math.round(color[2]*(1-.2*t-0.160*south)+66*t+61.0*south))
+    }else if(color===signatureEdge&&z>36.13&&z<127&&x> -57&&x< -2.22){
+      const middle=Math.min(1,Math.max(0,Math.min((z-81)/9,(127-z)/8,(x+52)/8)))
+      const front=Math.max(0,Math.min(1,(z-36.25)/4,(63.4-z)/5))
+      rgb.push(Math.round(142-22*middle-32*front),Math.round(145-20*middle-32*front),Math.round(170-17*middle-38*front))
+    }else if(inochiTile.has(color)&&z>36.13&&z<127&&((x> -35&&x< -2.22)||(x>=-2.58&&x<15.824&&Math.abs(z-.2272*x-74.405)<.23)||(x> -56&&x< -53&&z>102.46))){
+      // 鏡へ下る側と動的平衡館前の黄土色。南では従来の分岐の測色値に接続。
+      const target=inochiTile.get(color)
+      const fade=Math.max(0,Math.min(1,(z-36.13)/2.5,(15.824-x)/3,(127-z)/3))
+      const west=x< -53
+      const mix=west?.84:1
+      const ramp=Math.max(0,Math.min(1,(z-118)/9))
+      for(let i=0;i<3;i++){
+        const old=color[i]+(target[i]-color[i])*ramp
+        const middle=Math.max(0,Math.min(1,(z-81)/10,(127-z)/10))
+        const bias=west?[4,-6,2][i]:[6,4,5][i]-[21,13,8][i]*middle
+        const surface=color[i]+(target[i]-color[i])*mix+bias
+        const bend=Math.max(0,Math.min(1,(77.8-z)/4,(2.2-x)/4))
+        const front=Math.max(0,Math.min(1,(z-36.25)/4,(63.4-z)/5))
+        rgb.push(Math.round(old+(surface-old-[23,23,21][i]*bend-[40,27,19][i]*front)*fade))
+      }
     }else if(x> -108&&x<2&&z>118&&z<193){
       const local=inochiTile.get(color)
       const t=Math.min(1,(x+108)/12,(2-x)/12,(z-118)/9,(193-z)/11)
@@ -292,11 +313,11 @@ function batch(ground,upper=false){
     point(frame(c,d),0,color);point(frame(c,d),.0016,color);point(frame(a,b),.0016,color)
     indices.push(i,i+1,i+2,i,i+2,i+3)
   }
-  function dome(frame,x,z){
+  function dome(frame,x,z,stud=null){
     const i=xyz.length/3
     for(let j=0;j<2;j++){
       const r=j?.006:.011
-      for(const [u,v] of circle)point(frame(x+r*u,z+r*v),j?.008:.003,j?rib:foot)
+      for(const [u,v] of circle)point(frame(x+r*u,z+r*v),stud?(j?.005:.0001):(j?.008:.003),stud?stud[j]:j?rib:foot)
     }
     const n=circle.length
     for(let j=0;j<n;j++){
@@ -322,7 +343,14 @@ const circle=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),-Math.sin(i*Ma
 const signatureEdge=[148,150,175],signatureJoint=[77,79,96]
 const forestEdge=[98,106,132],leafEdge=[146,136,157],noteEdge=[147,141,162]
 function lineSurface(g,run,near){
-  const {frame,step,count,black}=run
+  const {frame:baseFrame,step,count,black}=run
+  // 229-1・4の両側。入口前だけ灰縁を91mmにし、折れの前と南の狭い縁へ戻す。
+  const frame=black!==2?baseFrame:(s,w)=>{
+    const p=baseFrame(s,w)
+    if(Math.abs(w)<=.15||p[0]< -3.25||p[0]> -2.20||p[1]<=39.53||p[1]>=61.1)return p
+    const taper=Math.min(1,(p[1]-39.53)/2,(61.1-p[1])/3)
+    return baseFrame(s,w+Math.sign(w)*Math.min(1,(Math.abs(w)-.15)/.071)*.016*taper)
+  }
   const edging=black===6?leafEdge:black===7?noteEdge:black===3?forestEdge:black===2?signatureEdge:blackEdge
   const border=black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
   if(!near){
@@ -463,7 +491,8 @@ function alertSurface(g,pad,near){
   for(let i=bend?0:-1;i<=1;i++)for(let j=cross?-1:0;j<=1;j++){
     const u=.30*i,v=.30*j
     g.bevel(frame,u-.149,u+.149,v-.149,v+.149,.0016,.003,.0014,edge,face)
-    const mark=marked.has(index)&&(bend||i!==0)&&(!cross||j!==0)
+    // 228-4の手前で読める二つの表示域。奥は未確認。
+    const mark=(index===25&&i===-1)||(marked.has(index)&&(bend||i!==0)&&(!cross||j!==0))
     for(let k=-2;k<=2;k++)for(let l=-2;l<=2;l++){
       if(mark&&!k&&!l)continue
       g.dome(frame,u+k*.06,v+l*.06)
@@ -604,6 +633,15 @@ export function tactile(scene,light,ground,mobile=false,terrain){
     if(!detail.has(id))detail.set(id,{x:10*i+5,z:10*j+5,items:[],mesh:null,material,slab})
     detail.get(id).items.push({draw,item})
   }
+  // 229-1。下板のない鋲。手前の柵に掛かる2点は未判読。
+  add(-1.12,52.82,(g,_,near)=>{
+    if(!near)return
+    const point=(x,z)=>[x,z],metal=[[87,92,102],[169,178,193]]
+    for(let j=0;j<15;j++)for(let i=0;i<(j>=5&&j<10?11:5);i++){
+      if(j===13&&i===0||j===14&&i===1)continue
+      g.dome(point,-1.25476+.06242*i-.001085*j,52.38628+.001599*i+.06205*j,metal)
+    }
+  })
   for(const pad of pads)if(pad.black!==2&&pad.black!==5)add(...pad.pos,alertSurface,pad)
   for(const {a,b,black} of runs){
     const [x,z]=a.pos,[dx,dz]=plus(b.pos,a.pos,-1)

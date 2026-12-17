@@ -1,6 +1,8 @@
+import {westBed,sizeMonaco} from './monaco-palms.js'
 import {alignSchool,schoolBed,schoolBlocked} from './school-border.js'
 import {westEdges,westPlants} from './hall-west.js'
 import {springGarden,springBed,springTree,springBlocked} from './garden-spring.js'
+import {northStems,northOpen} from './park-north.js'
 import {stems} from './park-stems.js'
 import {measuredPlants,localPlant,openPlots} from './park-plants.js'
 import {solidFootings} from './collar.js'
@@ -44,7 +46,7 @@ const umbrellas=[
   [-54.321,141.876,.42],[-17.65,177.358,-.183]
 ]
 // 手前左右と中ほどに見える、腰掛けのない植樹穴。
-const bare=[[-36.56,43.14],[-50.376,123.06],...openPlots,[-50.634,109.187],[-26.87,108.52],[-22.714,101.194],[-48.177,90.25]]
+const bare=[[-36.56,43.14],[-50.376,123.06],...openPlots,[-50.634,109.187],...northOpen,[-48.177,90.25]]
 const tau=Math.PI*2,cs=Math.cos,sn=Math.sin
 // 傘と座板を拾った座標及び一つの株の重複だけを除く。元の樹冠の乱数列は維持。
 export function parkNonTree(x,z){
@@ -158,7 +160,7 @@ export function prepareCanyon(cells,key){
  springBed(cells,key)
  schoolBed(cells,key)
  // 既存の20cm格子表土が実測の開口からにじまないようにする。隣接床と高さは変えない。
- for(const [x,z,,r] of openPlots){
+ for(const [x,z,,r] of openPlots.concat(northOpen)){
    for(let v=Math.floor(z*5)-8;v<=Math.ceil(z*5)+8;v++)
    for(let u=Math.floor(x*5)-8;u<=Math.ceil(x*5)+8;u++){
      if((u/5-x)**2+(v/5-z)**2>(r+.54)**2)continue
@@ -205,6 +207,12 @@ export function plantLevels(park){
 
 export function alignParkTrees(trees){
  alignSchool(trees)
+ sizeMonaco(trees)
+ // 樹冠だけを置換。座席、通行判定、既存の接地影の座標を保つ。
+ for(const s of northStems){
+   const t=trees[s[3]]
+   if(t?.[0]===s[4]&&t[1]===s[5])t.parkFork=true
+ }
  for(const [i,x,z,u,v,lift]of raisedRoots){
    const row=trees[i]
    if(row?.[0]===x&&row[1]===z){row[0]=u;row[1]=v;row[2]-=lift;row[3]+=x-u;row[4]+=z-v}
@@ -264,7 +272,7 @@ for(const [x,z] of solidFootings){
 const seatRadius=1.20
 westEdges(register)
 for(const [x,z] of seats)register(x,z,seatRadius+.22)
-for(const [x,z,,r] of openPlots)register(x,z,r+.22)
+for(const [x,z,,r] of openPlots.concat(northOpen))register(x,z,r+.22)
 // Inochi-30。植穴南側に張り出す低い細枝（地上約1.35〜1.7m）の下だけを避ける。
 register(-84.33,154.77,.415,[1,0,.015,.17])
 // 台座の角も含めて歩行者の半径22cmを確保。東側の1基は表示と同じ回転・縮尺。
@@ -279,7 +287,7 @@ const mast=[-43.766,101.744]
 register(...mast,.338)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
- if(springBlocked(x,z)||canyonBlocked(x,z)||schoolBlocked(x,z))return true
+ if(springBlocked(x,z)||canyonBlocked(x,z)||schoolBlocked(x,z)||westBed(x,z))return true
  const group=cells.get(cell(x,z))
  if(group)for(const [u,v,r,foot] of group){
    const a=x-u,b=z-v
@@ -297,8 +305,9 @@ export function parkSeatBlocked(x,z){
 export function fitParkFoliage(t,rows,ground){
  if(t.x===-240&&t.z===-256)return canyonFoliage(t,rows)
  // 座面内で置換する7株。区画内で低木を二重生成しない。
- if(t.x>=-48&&t.x<=-32&&t.z>=120&&t.z<=152){
-   for(const [x,z] of stems){
+ const north=t.x>=-40&&t.x<=-24&&t.z>=96&&t.z<=112
+ if(north||t.x>=-48&&t.x<=-32&&t.z>=120&&t.z<=152){
+   for(const [x,z] of north?northStems:stems){
      if(x<t.x-1||x>t.x+9||z<t.z-1||z>t.z+9)continue
      let n=0
      for(let i=0;i<rows.length;i+=9){

@@ -294,5 +294,5 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     }
   }
 
-  return {split,update,prepare,group,horns}
+  return {split,update,prepare,group,horns,reflect}
 }
