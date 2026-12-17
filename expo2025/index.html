@@ -12,8 +12,8 @@
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=e0110be497">
-  <link rel="modulepreload" href="./visit.min.js?v=5362b7e349">
+  <link rel="stylesheet" href="./style.css?v=dd9e59f431">
+  <link rel="modulepreload" href="./visit.min.js?v=d8e7bd906a">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -31,7 +31,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=5362b7e349')
+      const updated=classic.getAttribute('href').endsWith('?v=d8e7bd906a')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -63,7 +63,7 @@
       const phoneGL=/iPhone|iPod/.test(navigator.userAgent)&&window.WebGL2RenderingContext&&params.get('gpu')!=='1'
       const enabled=!phoneGL&&!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       if(enabled){
-        classic.href='./tour-f16bd8cc73c900.js'
+        classic.href='./tour-a8394bd830a38f.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -82,7 +82,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-37e2344b4373b1.dat'
+        const pack='./scene-7731a6622e9278.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -146,12 +146,12 @@
       </div>
     </header>
     <aside id="morePanel" hidden aria-label="散策と表示の設定">
+      <button id="hideTools" type="button" title="画面をタップすると操作を表示します"><i data-icon="clearView"></i>操作を隠す<span>タップで戻す</span></button>
       <div id="placeTools"></div>
       <div id="moveTools"></div>
       <div id="viewTools"></div>
       <button id="tunes" title="音量と万博の音楽" aria-haspopup="dialog" aria-controls="soundtrack" aria-expanded="false"><i data-icon="sliders"></i>音量と万博の音楽<i data-icon="right"></i></button>
       <div id="settingTools"></div>
-      <button id="hideTools"><i data-icon="clearView"></i>景色だけを見る</button>
     </aside>
     <span id="reveal" role="status" class="sr-only"></span>
     <section id="weather" class="glass" aria-label="時刻と天気" hidden>
@@ -357,7 +357,7 @@
     <p class="recCredit">このサイトのミャクミャクは、個人による非営利の二次創作です。©Expo 2025<br><a href="https://www.expo2025.or.jp/news/news-20250412-03/" target="_blank" rel="noopener">会場のモニュメント</a> ｜ <a href="https://www.expo2025.or.jp/wp/wp-content/themes/expo2025orjp_2022/assets/pdf/character/character_terms.pdf" target="_blank" rel="noopener">公式キャラクター二次創作ガイドライン</a></p>
     <h3>歩き方</h3>
     <dl>
-      <dt>上空</dt><dd>ドラッグで回転、ホイールかピンチで拡大・縮小。右ドラッグまたは2本指で平行移動します。地面をダブルクリックすると付近に降りられます。</dd>
+      <dt>上空</dt><dd>ドラッグで回転、ホイールかピンチで拡大・縮小。上空では一番遠くまで引いてから、さらに縮小すると10mm相当（35mm判の長辺基準）まで広がります。歩行中は2本指を閉じるかホイールで直接引けます。「操作を隠す」で景色だけになり、タップで元に戻ります。右ドラッグまたは2本指で平行移動します。地面をダブルクリックすると付近に降りられます。</dd>
       <dt>会場マップ</dt><dd>ゾーン名を選ぶと、周辺の地図と施設一覧を開きます。白い道や広場で地上へ、金色のリングで屋上へ移動できます。青い点線は3D内を地上で歩く散策例です。「歩ける道」で散策例を表示します。地図は<a href="https://www.expo2025.or.jp/wp/wp-content/themes/expo2025orjp_2022/assets/pdf/expo-map-index/map/map01_A3_color.pdf" target="_blank" rel="noopener">公式マップ Ver.2</a>のゾーンと3Dの地形をもとに作成した非公式の案内図です。</dd>
       <dt>歩く</dt><dd>地面をクリックまたはタップすると、白い輪の位置まで歩きます。ドラッグで見回し、W・A・S・D、矢印キー、左のスティックでも移動できます。「歩く」から上にスライドし、好きな速さで指を離します。長押しか「歩く」の右の矢印をタップしても、2倍・4倍・8倍・12倍から選べます。キーボードでは「歩く」にフォーカスして ↑ キーでも開けます。Shift で早歩き。「屋上を一周」では速度と位置を選べます。マップで「エスカレーター」を検索すると、上りと下りの乗り口を選べます。乗り口で「屋上へ上る」または「地上へ下りる」を選ぶと、見回しながら移動できます。北は上り専用です。</dd>
       <dt>ショー</dt><dd>歩行中は今いる位置、会場全景からは正面席で始まります。観覧中も歩けます。「現在地」で演出の方角を向き、マップで別の場所に移れます。建物に隠れるときは「正面」へ。定点カメラでは方角が固定されます。場面名から好きな瞬間へ移動できます。</dd>
@@ -630,13 +630,13 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=5362b7e349"
+    const entry="./visit.min.js?v=d8e7bd906a"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-f16bd8cc73c900.js'?'./tour-f16bd8cc73c900.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-a8394bd830a38f.js'?'./tour-a8394bd830a38f.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

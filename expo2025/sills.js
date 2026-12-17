@@ -11,6 +11,7 @@ import {kansaiSidesBlocked} from './kansai-sides.js'
 import {kansaiAnnexBlocked} from './kansai-annex.js'
 import {coBeingFeetBlocked} from './co-being-feet.js'
 import {serviceBayBlocked} from './service-bay.js'
+import {villageEavesBlocked} from './village-eaves.js'
 import {lifeBoxesBlocked} from './life-boxes.js'
 import {gableEdgeBlocked} from './gable-edge.js'
 import {curveUnitBlocked} from './curve-unit.js'
@@ -426,6 +427,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(cabinetBackBlocked(x,z))return true
     if(luxAnnexBlocked(x,z))return true
     if(kansaiSidesBlocked(x,z))return true
+    if(villageEavesBlocked(x,z))return true
     if(pavilionLimits(x,z))return true
     if(kansaiAnnexBlocked(x,z))return true
     if(coBeingFeetBlocked(x,z))return true

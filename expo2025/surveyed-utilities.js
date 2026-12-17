@@ -5,12 +5,12 @@ import {utilityParts} from './utility-parts.js'
 
 function build(parts,material,id) {
   const pos=[],color=[],indices=[],uv=[]
-  const push=(a,b,c,d,rgb)=>{
+  const push=(a,b,c,d,rgb,emission=0)=>{
     const n=pos.length/3
     for(const p of [a,b,c,d]){
       pos.push(...p)
       color.push(((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255)
-      uv.push(0,0)
+      uv.push(emission,0)
     }
     indices.push(n,n+1,n+2,n,n+2,n+3)
   }
@@ -34,7 +34,7 @@ function build(parts,material,id) {
     if(type===0)beam(...p,c)
     if(type===1){
       const [a,b,c1,d]=p
-      push(a,b,c1,d,c)
+      push(a,b,c1,d,c,p[4])
     }
     if(type===2){
       const [x,z,y0,y1,r,n,cap]=p
@@ -60,6 +60,35 @@ function build(parts,material,id) {
         const section=o=>[-.5,-.23,.23,.5].map((v,j)=>plus(plus(o,u,distance*k+v*w),n,j===0||j===3?-.002:h))
         const l=section(a),r=section(b)
         for(let j=0;j<3;j++)push(l[j],r[j],r[j+1],l[j+1],c)
+      }
+    }
+    if(type===5){
+      // 透かし、木の小壁、黒い筐体に納めた表示面。背後にも奥行きを付ける。
+      const [rim,back,mode]=p
+      const center=rim.reduce((a,q)=>plus(a,q,1/6),[0,0,0])
+      const inset=(s,d)=>rim.map(q=>plus(plus(q,plus(center,q,-1),s),back,d))
+      const surround=(a,b,t)=>{
+        for(let k=0;k<6;k++){
+          const j=(k+1)%6
+          push(a[k],a[j],b[j],b[k],t)
+        }
+      }
+      const cap=(a,t,e=0)=>{
+        push(a[0],a[1],a[2],a[3],t,e)
+        push(a[0],a[3],a[4],a[5],t,e)
+      }
+      const inner=inset(.065,0),rear=inset(.065,1)
+      surround(rim,inner,c)
+      surround(inner,rear,0xb98957)
+      surround(rear,inset(0,1),c)
+      if(mode<0){
+        cap(inset(.065,.21),c)
+        cap(rear,0xb48251)
+      }else if(mode>0){
+        const front=inset(.114,-.46)
+        surround(inset(.114,1),front,0x1a191d)
+        cap(inset(.114,1),0x171a22)
+        cap(front,0x123443,mode)
       }
     }
     if(type===4){
@@ -102,17 +131,18 @@ function removeHull(meshes) {
 
 export function surveyedUtilities(scene,light,byGroup){
   const items=new Map(),mat=light.material(5,null,[1,1,1],true)
-  let tower=false
+  let tower=false,south=false
   return {
     install(key,meshes){
       const data=utilityParts[key]
       if(!data)return
+      if(key==='46')south=southOpening(meshes)
       if(key==='68')cellLight(meshes)
       if(key==='64'){tower=removeHull(meshes);roundVessels(meshes)}
       if(items.has(key))return
       const list=[]
       for(const [i,parts] of data){
-        const obj=build(parts,mat,i)
+        const obj=build(parts,i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
         if(i===155)obj.add(foodName(light))
         scene.add(obj)
         list.push([i,obj])
@@ -121,8 +151,15 @@ export function surveyedUtilities(scene,light,byGroup){
     },
     update(p){
       for(const [key,list] of items)for(const [id,obj]of list){
+        // 東の水辺棟は鏡面館と同一区画。携帯の反射六面を撮り終わるまで
+        // 低精細の外壁から窓枠や吊り箱だけが突き出さないよう本体に追従。
+        if(id===228){
+          const host=byGroup[key].hi?.find(m=>m.userData.label==='3-60-0')
+          if(!host){obj.visible=false;obj.removeFromParent();continue}
+          if(obj.parent!==host)host.add(obj)
+        }
         const s=obj.geometry.boundingSphere
-        obj.visible=!!byGroup[key].hi&&(id===232?tower:s.center.distanceToSquared(p)<(s.radius+110)**2)
+        obj.visible=!!byGroup[key].hi&&(id!==211||south)&&(id===232?tower:s.center.distanceToSquared(p)<(s.radius+110)**2)
       }
     }
   }
@@ -265,4 +302,70 @@ function foodName(light){
   sign.rotation.y=-1.884148184
   sign.position.set(-669.2945,2.678,-537.5323)
   return sign
+}
+
+// 東ゲート南 46-5。既存の弧のうち、木立のように抜けている部分だけを木格子に交換。
+// 頂部の平面、東端、中央の鋼柱および他の停留所には触らない。
+function southOpening(meshes){
+  const rules=[
+    ['',4172,[[893,35]],487.494,3.302,59.309],
+    ['3-46-0',29060,[[4391,6],[4399,2],[4412,2],[4415,58],[4484,57]],486.426,2.484,58.163]
+  ]
+  const swaps=[]
+  for(const [label,count,ranges,x,y,z] of rules){
+    const g=meshes.find(m=>m.userData.label===label&&m.userData.group===46)?.geometry
+    if(!g||g.index.count!==count*3)return false
+    const raw=g.index.array,p=g.attributes.position
+    const ref=raw[3*(count===4172?893:4415)]
+    if(Math.hypot(p.getX(ref)-x,p.getY(ref)-y,p.getZ(ref)-z)>.008)return false
+    for(const [at,n] of ranges){
+      for(let k=3*at;k<3*(at+n);k++){
+        const j=raw[k]
+        if(p.getX(j)<484.45||p.getX(j)>487.84||p.getZ(j)<58.01||p.getZ(j)>64.26||
+          p.getY(j)<.27||p.getY(j)>3.46)return false
+      }
+    }
+    // 日本館の看板など、同じ区画の他棟による頂点参照を保持。
+    swaps.push(()=>{
+      for(const [at,n] of ranges)for(let k=3*at;k<3*(at+n);k+=3)raw[k+1]=raw[k+2]=raw[k]
+      g.index.needsUpdate=true
+    })
+  }
+  for(const swap of swaps)swap()
+  return true
+}
+
+// 写真の発光色の一例。広告や時系列は再生しない。照明の変更は南停留所の追加材に限定。
+function southFinish(light){
+  const m=light.material(5,null,[1,1,1],true)
+  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  m.fragmentShader=m.fragmentShader.replace(end,`
+    if(U.x>.5){
+      vec3 lamp=U.x<1.5?vec3(.064,.756,.94):vec3(.954,.365,.068);
+      result+=lamp*(.55+power*.18);
+    }else if(power>.0){
+      float u=dot(P.xz-vec2(483.78783,58.57986),vec2(.974886,-.222704));
+      float t=clamp((u-6.)/25.,0.,1.);
+      float fade=smoothstep(2.54,3.12,P.y)*smoothstep(2.,5.8,u);
+      result+=power*fade*mix(vec3(.095,.158,.80),vec3(.46,.078,.73),t)*(.36+.41*abs(n.y));
+    }
+  `+end)
+  return m
+}
+
+// リング上から水辺を向いた実写。上段の赤い光と下段の白い光のみ。
+// 上映状態は既存の waterNight に従う。独立の時刻・点滅・場外への光は作らない。
+function waterfrontFinish(light){
+  const m=light.material(5,null,[1,1,1],true)
+  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  m.fragmentShader=m.fragmentShader.replace(end,`
+    if(U.x>2.5){
+      if(waterNight<.5)discard;
+      if(U.x<3.5){
+        float low=1.-smoothstep(4.42,5.42,P.y);
+        result=vec3(.367,.074,.095)*(.52+low*.55);
+      }else result=vec3(.646,.656,.636);
+    }
+  `+end)
+  return m
 }

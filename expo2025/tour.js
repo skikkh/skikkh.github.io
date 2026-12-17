@@ -277,6 +277,7 @@ export function controls(world,canvas,ui){
     liftText.textContent=trip.elevator?'乗車をやめる':'降り口へ'
     liftButton.classList.add('skip')
     point={...choice.stop,mode:'lift',name:trip.elevator?'エレベーター'+trip.b.id+'号機':'エスカレーター',zone:choice.stop.zone+(choice.dir>0?'　上り':'　下り')}
+    optical=normal=0
     aim={mode:'lift',base:view.base.clone(),yaw:trip.angle,pitch:0,range:5,fov:65}
     view.mode='lift'
     tiltShift=sway=0
@@ -435,6 +436,7 @@ export function controls(world,canvas,ui){
     stop();point=spot;moved=false
     travel=0;distance.textContent='0 m'
     aim=pose(spot)
+    optical=normal=0
     // 東西の像を選んだ最初の歩行視点。画面の横幅に収まる位置までだけ後退する。
     if((spot.code==='MY-E'||spot.code==='MY-W')&&spot.mode==='walk'&&spot.p===spot.street?.[0]){
       const ratio=innerWidth/innerHeight
@@ -514,7 +516,7 @@ export function controls(world,canvas,ui){
     ui.engaged()
     moved=true
     if(slide&&aim.mode==='air'){
-      const k=Math.tan(rad(view.fov*.5))*view.range*2/innerHeight
+      const k=Math.tan(rad((optical||view.fov)*.5))*view.range*2/innerHeight
       step(-k*(dx*Math.cos(aim.yaw)+dy*Math.sin(aim.yaw)),k*(dy*Math.cos(aim.yaw)-dx*Math.sin(aim.yaw)))
       return
     }
@@ -526,14 +528,28 @@ export function controls(world,canvas,ui){
     if(air&&document.body.dataset.act)aim.pitch=Math.min(aim.pitch,Math.asin(clamp((aim.base.y-Math.min(4,point.p[1]))/aim.range,-.999,.999)))
     if(air&&!document.body.dataset.act)aim.pitch=Math.min(aim.pitch,-Math.asin(clamp((Math.min(26,point.p[1])-aim.base.y)/aim.range,0,.95)))
   }
+  // 35mm判の長辺36mmを基準にする。縦持ちでは画面の縦が長辺。
+  const halfFilm=()=>18/Math.max(1,world.camera.aspect)
+  const fromMm=mm=>T.MathUtils.radToDeg(2*Math.atan(halfFilm()/mm))
+  const toMm=f=>halfFilm()/Math.tan(rad(f*.5))
+  let optical=0,normal=0
   function zoom(d){
     if(aim.mode==='camera')return
     ui.engaged();moved=true
     if(aim.mode==='air'){
       const safe=document.body.dataset.act?7:Math.max(7,(Math.min(point.p[1],28)-aim.base.y)/-Math.sin(aim.pitch))
       const limit=document.body.dataset.act&&aim.pitch>.0001?(aim.base.y-Math.min(4,point.p[1]))/Math.sin(aim.pitch):1500
-      aim.range=clamp(aim.range*Math.exp(d),Math.min(981,safe),Math.min(document.body.dataset.act?1500:1080,limit))
-    }else aim.fov=clamp(aim.fov*Math.exp(d),19,86)
+      const maxRange=Math.min(document.body.dataset.act?1500:1080,limit)
+      const ratio=Math.exp(d),base=toMm(normal||aim.fov)
+      // 高度の上限から先は、位置を変えずに画角を広げる。戻すときは逆順。
+      const factor=aim.range*ratio*(aim.mm?base/aim.mm:1)
+      aim.range=clamp(factor,Math.min(981,safe),maxRange)
+      aim.mm=factor>maxRange?Math.max(10,base*maxRange/factor):0
+    }else if(aim.mode==='show'){
+      aim.fov=clamp(aim.fov*Math.exp(d),19,86)
+    }else{
+      aim.mm=clamp((aim.mm||toMm(normal||world.camera.fov))*Math.exp(-d),10,Math.max(10,toMm(19)))
+    }
   }
   function down(e){
     if(aim.mode==='camera')return
@@ -578,7 +594,7 @@ export function controls(world,canvas,ui){
     }else lastTap=now
   })
   for(let evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>touches.delete(e.pointerId))
-  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(clamp(e.deltaY*(e.deltaMode? .033:.00132),-.35,.35))},{passive:false})
+  canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(clamp(e.deltaY*(e.deltaMode? .033:e.ctrlKey?.009:.00132),-.35,.35))},{passive:false})
   const pad=ui.knob.parentElement
   function tilt(e){
     if(!pad.hasPointerCapture(e.pointerId))return
@@ -693,6 +709,14 @@ export function controls(world,canvas,ui){
       roll=Math.cos(foot)*.0067*sway
       f+=.48*sway
     }else sway=0
+    normal=f
+    if(aim.mm||optical){
+      const target=aim.mm?fromMm(aim.mm):f
+      const previous=optical||f
+      optical=previous+(target-previous)*turnSpeed
+      if(steady.matches||Math.abs(optical-target)<.001)optical=aim.mm?target:0
+      f=optical||f
+    }
     world.aim(p.toArray(),t.toArray(),f,roll)
     if(offsetX||offsetY)world.camera.setViewOffset(innerWidth,innerHeight,offsetX,offsetY,innerWidth,innerHeight)
     if(tiltShift)world.camera.setViewOffset(innerWidth,innerHeight,0,-innerHeight*.5*tiltShift/Math.tan(rad(f*.5)),innerWidth,innerHeight)
@@ -710,6 +734,7 @@ export function controls(world,canvas,ui){
     stop();point=saved.point
     setRide(saved.ride)
     aim={...saved.pose,base:saved.pose.base.clone()};view={...aim,base:aim.base.clone()}
+    optical=normal=0
     travel=saved.travel;distance.textContent=(travel<10?+travel.toFixed(1):Math.floor(travel))+' m'
     moved=saved.moved
     ui.spot(point)

@@ -13,6 +13,7 @@ export function handset(){
   function display(s){
     menu=s
     tray.hidden=s!=='more'
+    if(s==='more')tray.scrollTop=0
     events.classList.toggle('expand',s==='events')
     if(s==='events')events.scrollTop=0
     for(const name of ['events','more'])$(name+'Open').setAttribute('aria-expanded',String(name===s))

@@ -3,6 +3,7 @@ import {megaCanvas} from './mega-canvas.js'
 import {gardenRestroom} from './garden-restroom.js'
 import {stonePergola} from './stone-pergola.js'
 import {cornerSlats} from './corner-slats.js'
+import {rinnLight} from './rinn-light.js'
 import {malaysiaName} from './malaysia-name.js'
 import {canadaLight,canadaName} from './canada-light.js'
 import {czechGlass} from './czech-glass.js'
@@ -32,6 +33,7 @@ import {belgiumEdge} from './belgium-edge.js'
 import {kuwaitRim} from './kuwait-rim.js'
 import {australiaArch} from './australia-arch.js'
 import {saudiLight} from './saudi-light.js'
+import {courtStone} from './court-stone.js'
 import {omanEnds} from './oman-ends.js'
 import {hungaryPosts} from './hungary-posts.js'
 import {motherRibs} from './mother-ribs.js'
@@ -67,6 +69,7 @@ import {groupRoofs} from './group-roofs.js'
 import {marketBays} from './market-bays.js'
 import {eventWalls} from './event-walls.js'
 import {install as mobilityGable} from './mobility-gable.js'
+import {villageEaves} from './village-eaves.js'
 import {install as romaniaWindow} from './romania-window.js'
 import {install as emiratesGlass} from './emirates-glass.js'
 import {install as nordicScreen} from './nordic-screen.js'
@@ -201,6 +204,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   luxRoof(ring,light)
   const nederland=await dutch(scene,light,low,ring)
   malaysiaName(ring,light)
+  rinnLight(ring,light,true)
   canadaName(ring,light)
   scene.add(...low,...ring)
   await parvis(scene,light,ring)
@@ -293,6 +297,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='32')india.split(meshes)
     if(g.key==='5')turkiye.split(meshes)
     if(g.key==='24')mobilityGable(meshes,light)
+    if(g.key==='24')villageEaves(meshes,light)
     if(g.key==='70')romaniaWindow(meshes,light)
     if(g.key==='47')emiratesGlass(meshes,light)
     if(g.key==='52')brazilBay(meshes,light)
@@ -328,6 +333,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='52')kuwaitRim(meshes,light)
     if(g.key==='31')australiaArch(meshes,light)
     if(g.key==='31')saudiLight(meshes,light)
+    if(g.key==='31')courtStone(meshes,light)
     if(g.key==='67')omanEnds(meshes,light)
     if(g.key==='67')hungaryPosts(meshes,light)
     if(g.key==='46')motherRibs(meshes,light)
@@ -354,6 +360,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='46')womenTrellis(meshes,light)
     if(g.key==='46'){nomoShell(meshes,light);applyNomo(meshes)}
     if(g.key==='13')cornerSlats(meshes,light)
+    if(g.key==='13')rinnLight(meshes,light)
     if(g.key==='70')romaniaEntries(meshes,light)
     if(g.key==='7')thaiEnds(meshes,light)
     if(g.key==='47')emiratesPalms(meshes,light)
