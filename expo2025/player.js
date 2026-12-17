@@ -19,6 +19,32 @@ export function player(){
   const panel=$('#audio'),container=$('#embed'),link=$('#ytLink'),status=$('#syncState')
   let record=null
   let yt=null,token=0,seen=false,drive=false,failed=false,started=false,onChange,video=''
+  // アオの映像同期だけに使用。古いプレーヤーの返答は token で破棄する。
+  let follow=false,pending=null,requestedRate=1,requestedPlay=true
+  function sendSeek(){
+    if(!pending||!seen)return
+    pending.sent=performance.now()
+    yt.seekTo(pending.time,true)
+  }
+  function followTime(t,state){
+    // バッファ中の時計には移動前の秒が残りうる。停止中のスクラブも受け取る。
+    if(state!==1&&state!==2&&state!==0)return null
+    if(pending){
+      const age=performance.now()-pending.sent
+      const gap=Math.abs(t-pending.time)
+      // キーフレームへの丸めは実際の再生位置を採用。古い秒が続いたら一度だけ再送。
+      if(gap>2.1&&state!==0){
+        if(age<1250)return null
+        if(!pending.retried){
+          pending.retried=true
+          sendSeek()
+          return null
+        }
+      }else if(state===0&&gap>2.1&&age<1250)return null
+      pending=null
+    }
+    return t
+  }
   const shrink=$('#shrinkAudio'),head=$('#audioHead'),grip=$('#moveAudio')
   let grab=null,custom=false,dragged=false,dock=0
   const resizer=$('#resizeVideo')
@@ -192,6 +218,7 @@ export function player(){
     $('#switchTune').hidden=true;status.hidden=false
     delete status.dataset.error
     drive=false;seen=false;failed=false;started=false
+    follow=false;pending=null;requestedRate=1;requestedPlay=true
     panel.classList.remove('apple','library','expanded','single','video');link.textContent='YouTube で開く ↗'
     const active=yt
     yt=null;onChange=null
@@ -264,6 +291,7 @@ export function player(){
     video=id
     panel.classList.add('video')
     drive=!!act
+    follow=!!act?.followSeek
     onChange=act?.update
     const seq=token
     panel.hidden=false
@@ -283,9 +311,14 @@ export function player(){
         playerVars:{start:Math.floor(start),controls:1,playsinline:1,autoplay:1,origin:location.origin,rel:0},
         events:{
           onReady:e=>{
-            if(seq!==token)return
+            if(seq!==token||failed)return
             seen=true;reshape()
             status.textContent='映像の再生ボタンを押してください'
+            if(follow){
+              sendSeek()
+              if(requestedRate!==1&&yt.getAvailablePlaybackRates?.().includes(requestedRate))yt.setPlaybackRate(requestedRate)
+              if(!requestedPlay){yt.pauseVideo();return}
+            }
             e.target.playVideo()
           },
           onAutoplayBlocked:()=>{if(seq===token)status.textContent='映像の再生ボタンを押してください'},
@@ -322,12 +355,20 @@ export function player(){
   return {open,close,watchAt,song,share,
     get record(){return record},get visible(){return !panel.hidden},get driving(){return drive},
     time(){
-      if(!drive||!seen||!started||!yt?.getCurrentTime)return null
+      if(!drive||!seen||!yt?.getCurrentTime||!started&&!follow)return null
       const t=yt.getCurrentTime()
-      return Number.isFinite(t)&&yt.getPlayerState()>=0?t:null
+      if(!Number.isFinite(t))return null
+      const state=yt.getPlayerState()
+      return follow?followTime(t,state):state>=0?t:null
     },
-    seek(t){if(drive&&seen)yt?.seekTo(t,true)},
-    play(on){if(drive&&seen){if(on)yt.playVideo();else yt.pauseVideo()}},
-    speed(r){if(drive&&seen&&yt.getAvailablePlaybackRates?.().includes(r))yt.setPlaybackRate(r)}
+    seek(t){
+      if(!drive)return
+      if(!follow){if(seen)yt?.seekTo(t,true);return}
+      pending={time:t,sent:0,retried:false}
+      watchAt(t)
+      sendSeek()
+    },
+    play(on){if(follow)requestedPlay=on;if(drive&&seen){if(on)yt.playVideo();else yt.pauseVideo()}},
+    speed(r){if(follow)requestedRate=r;if(drive&&seen&&yt.getAvailablePlaybackRates?.().includes(r))yt.setPlaybackRate(r)}
   }
 }

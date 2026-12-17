@@ -44,7 +44,7 @@ export function shows(world,nav,player,ui){
   let active=null,act=null,pos=0,running=false,speed=1,angle=0,stamp=0,requested=0
   let chapterIndex=-1,sec=-1,holdUntil=0
   function run(on){
-    if(on&&pos>=act.duration-.01)seek(0)
+    if(on&&pos>=act.duration-.01&&!(active==='night'&&player.driving))seek(0)
     running=on
     pause.replaceChildren(icon(on?'pause':'play'))
     pause.setAttribute('aria-label',on?'一時停止':'再生')
@@ -60,7 +60,7 @@ export function shows(world,nav,player,ui){
     if(sec!==Math.floor(pos)){
       sec=Math.floor(pos)
       $('#now').textContent=clock(pos)
-      if(player.driving)player.watchAt(pos)
+      if(player.driving||active==='night'&&player.visible)player.watchAt(pos)
     }
     bar.style.setProperty('--value',pos/act.duration*100+'%')
     bar.value=pos
@@ -76,7 +76,7 @@ export function shows(world,nav,player,ui){
   function seek(t){
     pos=Math.max(0,Math.min(act.duration,t))
     player.seek(pos)
-    holdUntil=performance.now()+450
+    holdUntil=active==='night'?0:performance.now()+450
     progress()
   }
   let selecting=false
@@ -134,6 +134,7 @@ export function shows(world,nav,player,ui){
     if(!active)return
     player.close()
     if(sheet.open)sheet.close()
+    preview=false;touch=null
     active=null;running=false
     delete document.body.dataset.act
     world.shows.play(null)
@@ -142,6 +143,7 @@ export function shows(world,nav,player,ui){
   }
   function step(dt){
     if(!active)return 0
+    if(preview)return pos
     if(player.driving){
       const t=player.time()
       if(t!==null&&performance.now()>holdUntil)pos=Math.min(act.duration,Math.max(0,t))
@@ -172,6 +174,7 @@ export function shows(world,nav,player,ui){
     rate(1);run(false)
     videoButton(true)
     player.open(act.video,act.by,pos,{
+      followSeek:active==='night',
       update(state){
         if(!active)return
         if(state==='play')run(true)
@@ -194,7 +197,51 @@ export function shows(world,nav,player,ui){
     rate(rates[(rates.indexOf(speed)+1)%rates.length])
   }
   $('#sync').onclick=sync
-  bar.oninput=()=>seek(+bar.value)
+  // タッチで動かしている間は3Dを即時プレビューし、離した位置だけを送る。
+  let preview=false,touch=null,changed=false
+  function scrub(t){
+    pos=Math.min(act.duration,Math.max(0,t))
+    changed=true
+    progress()
+  }
+  function slide(e){
+    if(!preview||touch!==e.pointerId)return
+    const b=bar.getBoundingClientRect()
+    // つまみは現行CSSの14px。横向きに切り替えた後の幅で読み直す。
+    const fraction=(e.clientX-b.left-7)/Math.max(1,b.width-14)
+    scrub(Math.round(fraction*act.duration*10)/10)
+  }
+  function commit(){
+    if(!preview)return
+    preview=false
+    touch=null
+    if(changed&&active==='night'&&player.driving)player.seek(pos)
+  }
+  bar.addEventListener('pointerdown',e=>{
+    if(active!=='night'||!player.driving||!e.isPrimary||e.button!==0)return
+    preview=true
+    changed=false
+    if(e.pointerType==='touch'){
+      // 携帯でつまみ以外を押して動かすと input が出ない場合がある。
+      e.preventDefault()
+      touch=e.pointerId
+      bar.setPointerCapture(touch)
+      slide(e)
+    }
+  })
+  bar.addEventListener('pointermove',slide)
+  bar.addEventListener('pointerup',e=>{
+    if(!e.isPrimary)return
+    slide(e)
+    commit()
+  })
+  for(const type of ['pointercancel','lostpointercapture','blur'])bar.addEventListener(type,commit)
+  bar.oninput=()=>{
+    if(preview){
+      if(touch===null)scrub(+bar.value)
+      else bar.value=pos
+    }else if(active!=='night'||!player.driving||Math.abs(+bar.value-pos)>.049)seek(+bar.value)
+  }
   chapter.onclick=openChapters
   for(let b of document.querySelectorAll('[data-cam]'))b.onclick=()=>camera(+b.dataset.cam)
   pause.onclick=toggle

@@ -25,6 +25,11 @@ function fascia(S,side){
       float glare=pow(1.-abs(dot(normalize(P-cameraPosition),normalize(toolNormal))),4.);
       float lit=.34+.672*pow(1.-U.y,3.)*(.67+.33*cos(U.x*18.85));
       vec3 color=ink*fold*mix(.86,lit,max(after,night))+glare*.158;
+      // リング上の会期映像で確認できる、青が左の正面のみ。
+      `+(side?`
+      vec3 wash=mix(vec3(.679,.846,1.166),vec3(1.227,.456,.292),smoothstep(.03,.97,U.x));
+      color+=wash*max(after,night)*fold*(.472+.342*(1.-U.y));
+      `:'')+`
       gl_FragColor=vec4(haze(color,P),1.);
     }`
   }))
@@ -42,7 +47,7 @@ function fascia(S,side){
       metal(...pt(t,5.246,.019).toArray(),.017,2.827,.012,warm?0x993240:0x2f4271,angle)
     }
   }
-  const white=incandescent(light,[.944,.913,.861],.813,.923)
+  const white=incandescent(light,[.944,.913,.861],side?2.249:.813,.923)
   for(let s of [-1,1]){
     const left=s<0
     print(left?'Festival':'Station',pt(2.448*s,5.124,.028),orientation,left?4.26:3.738,.792,.037,white)
@@ -122,6 +127,20 @@ function portable(S,block,x,z,a){
   }
 }
 export function festival(S,block){
+  S.solid.fragmentShader=S.solid.fragmentShader.replace(
+    '  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);',`
+    // 光の広場側の館名帯。下縁からの青と赤の照り返しを隣の袖板までつなぐ。
+    if(P.y>3.819&&P.y<6.673&&max(after,night)>0.){
+      vec2 p=P.xz-vec2(187.00488,53.12753);
+      float front=dot(p,vec2(.84179,-.5398052));
+      float side=-dot(p,vec2(.5398052,.84179))-11.278;
+      if(abs(front-57.65)<.044&&abs(side)>5.43&&abs(side)<10.85){
+        float low=clamp((6.665-P.y)/2.84,0.,1.);
+        vec3 paint=side<0.?vec3(.764,.901,1.147):vec3(1.332,.49,.358);
+        result+=max(after,night)*paint*(.561+.579*low*low);
+      }
+    }
+    $&`)
   fascia(S,true);fascia(S,false)
   portable(S,block,59.612,-11.237,half)
   portable(S,block,64.11,3.781,pi)

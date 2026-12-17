@@ -150,6 +150,34 @@ function canopy(S){
   }
 }
 export function messe(S,block){
+  for(const m of [S.solid,S.machined])m.fragmentShader=m.fragmentShader.replace(
+    '  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);',`
+    // 白い庇の裏。案内板の上の反射は板面と視線から求める。掲示内容は変えない。
+    if(((P.y>3.56&&P.y<4.40)||(P.y>-.055&&P.y<.031&&n.y>.93))&&max(after,night)>0.){
+      vec2 r=vec2(.28519126,-.95847063),s=vec2(-r.y,r.x);
+      vec2 p=P.xz+vec2(350.07,46.25);
+      float d=dot(p,s),u=dot(p,r);
+      float dl=min(abs(u+22.78),abs(u+49.95));
+      if(P.y<.031&&d>.224&&d<4.031&&dl<4.){
+        // 案内板の直下に回る光は既設の犬走りの上面内だけ。
+        result+=vec3(.094,.118,.219)*max(after,night)*exp(-.38*dl*dl-.37*(d-1.75)*(d-1.75));
+      }
+      float delta=P.y-3.803-.13579*d;
+      if(d>.136&&d<4.08&&delta>-.169&&delta<.028&&n.y<.20){
+        vec3 ray=reflect(vec3(-dot(view.xz,r),-view.y,-dot(view.xz,s)),normalize(vec3(0.,-1.,.13579)));
+        float halo=exp(-.14*dl*dl-.189*(d-1.47)*(d-1.47));
+        float reflectedBoard=0.;
+        if(ray.z<-.05&&d>.224){
+          vec2 q=vec2(u,P.y-2.466)+ray.xy*((.224-d)/ray.z);
+          float edge=min(abs(q.x+22.78),abs(q.x+49.95));
+          reflectedBoard=(1.-smoothstep(.51,1.19,edge))*(1.-smoothstep(.313,.973,abs(q.y)));
+        }
+        vec3 diffuseCanopy=result*vec3(.16,.184,.237)+vec3(.167,.132,.13);
+        vec3 tintBoard=vec3(.238,.245,.35)*halo+vec3(.214,.209,.26)*reflectedBoard;
+        result=mix(result,(diffuseCanopy+tintBoard)*(kind==10?.84:1.),max(after,night));
+      }
+    }
+    $&`)
   const {box,metal,doors,print}=S
   const glass=panes(S,[.173,.185,.198],.377)
   const stone=meshBatch(S,brushed(S,[.448,.401,.395],`

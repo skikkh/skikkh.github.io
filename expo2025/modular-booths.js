@@ -268,6 +268,52 @@ function build(scene,light,ground){
       base*=.91+.056*flute;
       gloss=.187;`).replace('gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);','gl_FragColor=vec4(clamp(haze(result,P),0.,16.),.57);')
   }
+  // 写真集の5・17枚目に写る東側の軒下と高窓。個室の内側と軒先からの
+  // 回り込みを区別し、手前の青い急勾配と金具には光を通さない。
+  for(const m of item.group.children){
+    if(m.name==='鋼板')continue
+    const mat=m.material,glass=m.name==='透光板'
+    const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),'
+    mat.fragmentShader=mat.fragmentShader.replace(end,`
+    if(power>.001){
+      vec2 rel=P.xz-vec2(76.227977,-371.036441);
+      vec2 plan=vec2(dot(rel,vec2(.95873935,.28428658)),dot(rel,vec2(-.28428658,.95873935)))/.0561727;
+      float u=plan.x,v=plan.y;
+      float upper=smoothstep(3.76,3.89,P.y);
+      float yellow=smoothstep(509.,516.,u)*(1.-smoothstep(652.,663.,u));
+      float blue=smoothstep(315.,326.,u)*(1.-smoothstep(451.,459.,u));
+      float front=(1.-smoothstep(31.,36.,abs(v-490.5)))*smoothstep(535.,540.,u)*(1.-smoothstep(591.,603.,u));
+      float side=(1.-smoothstep(31.,34.,abs(u-453.5)))*smoothstep(468.,472.,v)*(1.-smoothstep(523.,533.,v));
+      float left=(1.-smoothstep(25.,39.,abs(v-514.)))*smoothstep(279.,288.,u)*(1.-smoothstep(353.,371.,u));
+      float back=yellow*(1.-smoothstep(445.,463.,v))+blue*(1.-smoothstep(455.,482.,v));
+      float high=smoothstep(2.46,2.6,P.y);
+      ${glass?`
+      float cell=max(max(front,side),max(.80*left,.77*back));
+      float trans=mix(cell,blue*.43+yellow*.70,upper);
+      float strength=trans*(1.-.31*abs(n.y))*(.76+.34*(1.-smoothstep(2.6,3.75,P.y)));
+      vec3 warm=mix(vec3(1.,.70,.48),vec3(1.,.89,.75),upper*blue);
+      result+=power*warm*strength*1.13;`:`
+      float line=front*exp(-.018*(u-573.)*(u-573.));
+      float openings=front*smoothstep(550.,570.,u)+side*smoothstep(507.,522.,v);
+      float roofFace=smoothstep(.12,.58,n.y)*high;
+      float hood=front*high*smoothstep(.03,.47,-n.y);
+      float cover=(yellow*.48+blue*.25)*upper;
+      float wall=mix(.44,1.,smoothstep(.08,2.58,P.y));
+      float enclosure=front+side*.68+left*.66+back*.46;
+      float shade=mix(enclosure*.23+openings*.44+line*.27+hood*.69,cover,upper);
+      float floorLight=(1.-smoothstep(.03,.12,P.y))*(.077+.29*(1.-smoothstep(.0,1.,length((plan-vec2(565.,505.))/vec2(92.,65.))))+.38*(1.-smoothstep(.1,1.,length((plan-vec2(430.,521.))/vec2(83.,60.)))));
+      float bounce=shade*mix(wall,.094,roofFace)+floorLight;
+      vec3 warm=mix(vec3(1.69,.80,.349),vec3(1.16,1.015,.72),smoothstep(.02,.15,P.y));
+      float warmLine=line*exp(-6.*abs(P.y-2.52))*(1.-roofFace);
+      float blueSlope=smoothstep(606.,625.,u)*smoothstep(445.,460.,v);
+      float skyTint=blueSlope*(.35+.44*max(n.y,0.))*smoothstep(.02,.6,P.y);
+      float scatter=blueSlope*max(n.y,0.)*.130*smoothstep(.10,.95,P.y);
+      float taps=side*smoothstep(506.,522.,v)*max(0.,-dot(n.xz,vec2(.28428658,-.95873935)));
+      float ribs=(.5+.5*cos((v-461.)*.319485))*line;
+      result+=power*(base*(warm*(bounce+.12*ribs+.22*taps)+vec3(.89,.72,.61)*skyTint)+vec3(1.,.60,.28)*warmLine*(.86+.97*ribs)+vec3(1.,.92,.85)*scatter);`}
+    }
+    `+end)
+  }
   // 低い屋根の背面も室の内側。周縁には通常の歩行半径を適用。
   const blocked=item.block
   item.block=(x,z)=>{

@@ -1,3 +1,4 @@
+import {reflectedFans} from './reflected-fans.js'
 import {nozzlePulse} from './jet-pulse.js'
 import {quayFlux} from './quay-flux.js'
 import {fixedGlints} from './fixed-glints.js'
@@ -29,6 +30,7 @@ export async function waterScore(){
     for(const t of owned)t.dispose()
   }
   const [buf,pulses,wash,sections,spots,redData,clockData,ledData,glintData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('section-runs'),unpack('fan-points'),unpack('red-tide'),unpack('lamp-clock'),unpack('led-core'),unpack('fixed-glints')])
+  const separate=reflectedFans()
   const glints=fixedGlints(glintData,nozzles.length)
   const wave=redTide(redData,nozzles.length)
   const projection=new Uint8Array(wash)
@@ -130,6 +132,7 @@ export async function waterScore(){
       direct.update(t,i,u,out)
       glints(t,direct.texture.image.data)
       pulse(t,i,u,direct.texture.image.data,active||waveLit?emit.image.data:null)
+      separate(i,u,direct.texture.image.data,out)
       ignition.update(t,illuminated)
       stamp=f
     }

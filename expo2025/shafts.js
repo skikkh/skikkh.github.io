@@ -247,6 +247,15 @@ function uplights(n,pixelHeight,mobile){
 export async function shafts(stage,light,pixelHeight,mobile){
   const [lighting,colors,rapid,extra]=await Promise.all([unpack('lagoon-shafts'),unpack('sweep-runs'),unpack('rapid-beams'),unpack('cross-beams')])
   const {first,rows,size,values,tint,tracks}=decode(lighting)
+  // 暗い外縁の細い筋だけ、量子化で消えたコントラストを戻す。測光値0には触れない。
+  for(let j=0;j<2;j++)for(let i=30;i<155;i++){
+    const k=j*rows+i
+    const weight=Math.min(1,(i-30)/4,(155-i)/10)
+    for(let n=0;n<size;n++){
+      const p=k*size+n,v=values[p]/255
+      values[p]=Math.round(255*(v+weight*.39*(Math.sqrt(v)-v)))
+    }
+  }
   const chart=new T.DataTexture(values,size,rows*2,T.RedFormat)
   chart.minFilter=chart.magFilter=T.LinearFilter
   chart.unpackAlignment=1
@@ -256,6 +265,19 @@ export async function shafts(stage,light,pixelHeight,mobile){
   group.rotation.y=-angle
   group.name='水上舞台・水際と上空の光線'
   const pair=[bank(1,chart,mobile),bank(-1,chart,mobile)]
+  // 鏡像を含む測光だった白い扇。鏡像カメラに同じ直射をもう一度入れない。
+  const reflected=pair.map(mesh=>{
+    const direct=new T.Vector3()
+    const z=mesh.position.x<0?bankV(mesh.position.x,55.3):55.3
+    // 右の白線の起点のみ再測定した右列へ。左と前列機器側の終点は維持。
+    mesh.userData.sourceDepth=z
+    mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+      const color=mesh.material.uniforms.hue.value
+      color.copy(direct)
+      if(camera.position.y<waterY)color.multiplyScalar(mesh.userData.reflectionGain)
+    }
+    return direct
+  })
   const high=uplights(tracks.length+24,pixelHeight,mobile)
   group.add(...pair,high)
   const sweep=waterSweep(colors,group,bank,mobile)
@@ -289,8 +311,32 @@ export async function shafts(stage,light,pixelHeight,mobile){
         cover+=Math.min(1,(values[h]*(1-f)+values[h+size]*f)/95)
       }
       const fill=Math.max(0,Math.min(1,(cover-52)/92))
+      // 白の細線は、正面の投影断面に対して光源の直近だけ明るくなりすぎる。
+      // 水際の既測の山と谷、左右差を保持したまま手前までの散乱を戻す。
+      const white=Math.min(read(0),read(1),read(2))/255
+      const thin=Math.max(0,Math.min(1,(t-768.6)*2,(794-t)*.5,(white-.76)*6))*(1-fill)
+      if(thin>0){
+        u.hue.value.multiplyScalar(1+thin*(i===0?.13:.51))
+        u.hue.value.x*=1-.11*thin
+        u.hue.value.y*=1+.04*thin
+        u.rise.value.x*=1-.19*thin
+        u.rise.value.z*=1+.13*thin
+        u.rise.value.w*=1+.07*thin
+        u.fade.value.multiplyScalar(1+.12*thin)
+      }
+      const spread=Math.max(0,Math.min(1,(t-792)*.5,(926.4-t)*.5,(white-.8)*7))*fill
+      if(spread>0){
+        u.hue.value.multiplyScalar(1+spread*(i===0?.16:.22))
+        u.rise.value.w*=1+.28*spread
+        u.fade.value.multiplyScalar(1+.35*spread)
+      }
+      const shift=(mesh.userData.sourceDepth-55.3)*Math.max(0,Math.min(1,(t-768.6)*2,(794-t)*.5))
+      mesh.position.z=55.3+shift
+      mesh.scale.z=-(1+shift/89.1)
+      reflected[i].copy(u.hue.value)
+      mesh.userData.reflectionGain=1-.68*thin-.32*spread
       u.fill.value=fill
-      u.thickness.value=Math.min(.056,Math.max(.025,read(3)/271))*(.74+fill*.55)
+      u.thickness.value=Math.min(.056,Math.max(.025,read(3)/271))*(.74+fill*.55+thin*.04+spread*.2)
     }
     let count=fanBurst(beamClock(t),attrs,rapidFan)
     high.material.uniforms.fanCue.value=count>0
