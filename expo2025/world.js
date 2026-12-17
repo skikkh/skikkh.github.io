@@ -5,6 +5,7 @@ import {cornerSlats} from './corner-slats.js'
 import {malaysiaName} from './malaysia-name.js'
 import {canadaLight,canadaName} from './canada-light.js'
 import {czechGlass} from './czech-glass.js'
+import {coBeingFeet} from './co-being-feet.js'
 import {ukBlock} from './uk-block.js'
 import {japanBoard} from './japan-board.js'
 import {luxFrame,luxRoof} from './lux-frame.js'
@@ -261,6 +262,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='59')nordicScreen(meshes,light)
     if(g.key==='56')canadaLight(meshes,light)
     if(g.key==='60')czechGlass(meshes,light)
+    if(g.key==='49')coBeingFeet(meshes,light)
     if(g.key==='71')ukBlock(meshes,light)
     if(g.key==='11')luxFrame(meshes,light)
     if(g.key==='27')kuraFront(meshes,light)
