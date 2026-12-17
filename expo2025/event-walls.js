@@ -4,7 +4,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   const name='一般施設'+id
   if(meshes.some(m=>m.name===name))return
   const info={},smooth=[],pos=[],cols=[],color=new T.Color()
-  if(id==='210'||id==='192'||id==='030'||id==='223'||id==='230')info.count=()=>pos.length/3
+  if(id==='210'||id==='192'||id==='030'||id==='223'||id==='230'||id==='122')info.count=()=>pos.length/3
   function local(p,i){
     const x=p.getX(i)-X,z=p.getZ(i)-Z
     return [dx*x+dz*z,p.getY(i),dx*z-dz*x]
@@ -37,7 +37,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
     for(let i=from;i<to;i++)normal.setXYZ(i,...ns.get(id(i)).normalize())
   }
   let material
-  const street={'138':18,'212':46,'192':35,'030':27,'223':52,'230':61,'276':88,'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
+  const street={'138':18,'122':4,'139':19,'135':17,'212':46,'192':35,'030':27,'223':52,'230':61,'276':88,'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
   if(id==='210')material=finishGuest(g,light,info)
   else if(street[id]){
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
@@ -63,6 +63,8 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   if(id==='223')softenHall(g,material,info)
   if(id==='230')studioFinish(g,material,info)
   if(id==='276')softenWest(g,material)
+  if(id==='122')northFolds(g,material,info)
+  if(id==='135')waterPrint(g,material,info)
   const mesh=new T.Mesh(g,material)
   mesh.name=name
   mesh.rotation.y=Math.atan2(-dz,dx)
@@ -1828,8 +1830,242 @@ function farmCafe(ctx){
   }
   return true
 }
+// 4-4。Sora-08・11、RL-in25。隣の舞台と臨時テントは対象外。
+function northRoom(ctx){
+  const {face,quad,info}=ctx
+  const nearby=t=>t.every(([x,y,z])=>Math.abs(x)<3.71&&Math.abs(z)<3.01&&y>.04&&y<2.34)
+  const windows=facilitySection(ctx,4,t=>nearby(t)&&(
+    t.every(q=>q[2]>2.99&&q[0]<-1.58)||
+    t.every(q=>q[2]<-2.99)&&(t.every(q=>q[0]>1.83)||t.every(q=>q[0]<-1.70)||t.every(q=>q[0]>-.90&&q[0]<.69))||
+    t.every(q=>q[0]>3.69&&q[2]<-.67)
+  ),14)
+  if(!windows)return
+  windows.remove()
+  // 裏の中央には枠がない。元の周辺の面にそのまま継ぐ。
+  for(const [,t]of windows.rows)if(t.every(q=>q[2]<-2.99&&q[0]>-.90&&q[0]<.69))face(...t,0x25232b)
+  const ranges=info.north=[]
+  for(const sign of [1,-1,0]){
+    const P=(x,y,z)=>sign?[x,y,sign*(3.001+z)]:[3.701+z,y,x]
+    const plate=(l,r,b,t,z,c)=>quad(P(l,b,z),P(r,b,z),P(r,t,z),P(l,t,z),c)
+    const frame=0x14151b
+    function rail(l,r,b,t,z,d,c){
+      plate(l,r,b,t,d,c)
+      for(const y of [b,t])quad(P(l,y,z),P(r,y,z),P(r,y,d),P(l,y,d),c)
+      for(const x of [l,r])quad(P(x,b,z),P(x,b,d),P(x,t,d),P(x,t,z),c)
+    }
+    // 左右の窓の高さは原データに従う。新規の中央は反対側に入っていた同じ窓の位置。
+    const bays=sign===1?[[-3.471,-1.589,1.079,2.296,0xa69f99,0x666465],[-.893,.677,1.022,2.319,0x272630,0x313039]]:
+      sign===-1?[[-3.277,-1.708,.07,1.948,0x8e8583,0x7e7677],[1.838,3.408,1.009,2.306,0x9d9799,0x878386]]:
+      [[-2.329,-.681,1.013,2.273,0x908f92,0xa09994]]
+    for(const [l,r,b,t,left,right]of bays){
+      const m=(l+r)*.5,door=b<.1,offset=sign===1&&l> -1?.009:-.059
+      const a=l+.067,A=r-.067,c=b+.061,C=t-.072
+      for(const [x,X]of [[l,a],[A,r],[m-.034,m+.034]])rail(x,X,c,C,offset-.014,.064,frame)
+      for(const [y,Y]of [[b,c],[C,t]])rail(l,r,y,Y,offset-.014,.069,frame)
+      rail(l-.029,r+.029,t,t+.045,-.005,.107,0x19181e)
+      for(const [x,X,tone]of [[a,m-.034,left],[m+.034,A,right]]){
+        // VRの下端と中間の影から、奥のカーテンの折れを緩く起こす。
+        const folds=tone<0x400000?[0,0]:[0,.011,-.007,.013,-.009,.009,-.005,.007,0]
+        const f=(j,y)=>P(x+(X-x)*j/(folds.length-1),y,offset+folds[j])
+        for(let j=1;j<folds.length;j++)quad(f(j-1,c),f(j,c),f(j,C),f(j-1,C),tone)
+      }
+      if(door)for(const s of [-1,1]){
+        const x=m+s*.052
+        rail(x-.012,x+.012,.872,1.116,.019,.112,0x716d69)
+      }
+    }
+    const limit=sign?3.701:3.001
+    rail(-limit,limit,2.647,2.796,-.003,.066,0x23222b)
+    const edges=sign?[-3.701,-1.234,1.234,3.701]:[-3.001,3.001]
+    for(const [i,x]of edges.entries()){
+      const l=i===0?x:x-(i===edges.length-1?.12:.088)
+      const r=i===edges.length-1?x:x+(i===0?.12:.088)
+      rail(l,r,.033,2.646,-.003,.053,0x1b1c23)
+    }
+    // 短辺の右手前以外はテントの死角。元の2窓には板を重ねない。
+    const stops=sign?bays:[...bays,[-.522,1.126,1.013,2.273],[1.287,2.934,1.013,2.273]]
+    for(let i=0;i<edges.length-1;i++){
+      const l=edges[i]+.127,r=edges[i+1]-.127,N=sign?8:21,period=(r-l)/N
+      for(let j=0;j<N;j++){
+        const x=l+period*(j+.5),cut=stops.find(([a,b])=>x+.1>a&&x-.1<b)
+        // 梯形の鋼板の折れだけを作り、黒を縞として印刷しない。
+        for(const [h,H]of cut?[[.035,cut[2]],[cut[3]+.045,2.645]]:[[.035,2.645]]){
+          if(H-h<.04)continue
+          const ix=info.count(),a=x-.061,b=x+.061
+          plate(a,b,h,H,.029,0x25252b)
+          for(const s of [-1,1])quad(P(x+s*.095,h,-.004),P(x+s*.061,h,.029),P(x+s*.061,H,.029),P(x+s*.095,H,-.004),0x242329)
+          for(const t of [h,H])quad(P(x-.095,t,-.004),P(x+.095,t,-.004),P(b,t,.029),P(a,t,.029),0x23222a)
+          ranges.push([ix,info.count(),sign])
+        }
+      }
+    }
+  }
+  return true
+}
+function northFolds(g,material,info){
+  const p=g.attributes.position,marks=new Int8Array(p.count)
+  for(const [a,b,s]of info.north)marks.fill(s||2,a,b)
+  g.setAttribute('northPanel',new T.Int8BufferAttribute(marks,1))
+  if(!material.vertexShader)return
+  material.vertexShader='attribute float northPanel;\n'+material.vertexShader.replace('  P=world.xyz;',`
+  if(abs(northPanel)>.5){
+    bool shortFace=northPanel>1.5;
+    vec3 outward=mat3(modelMatrix)*(shortFace?vec3(1.,0.,0.):vec3(0.,0.,northPanel));
+    vec3 gaze=cameraPosition-world.xyz;
+    float northPitch=abs(dot(gaze,outward))/max(1.,dot(gaze,gaze));
+    float fold=shortFace?position.x-3.701:northPanel*position.z-3.001;
+    world.xyz-=outward*(fold+.007)*(1.-smoothstep(.024,.080,northPitch));
+  }
+  P=world.xyz;`)
+}
+// 19-0 休憩所3に併設の救護所。Mori-112,113,114。隣棟の階段、庇、既設の空調機を残す。
+function forestSide(ctx){
+  const {face,quad,block}=ctx
+  const pair=facilitySection(ctx,19,t=>t.every(([x,y,z])=>x>=-1.32&&x<=6.051&&Math.abs(z+5.303)<.003&&y<2.68),2)
+  const upper=facilitySection(ctx,19,t=>t.every(([x,y,z])=>x>=-2.24&&x<=6.051&&Math.abs(z+1.288)<.003&&y>2.65&&y<6.63)
+    &&t.some(q=>q[1]>6.61),3)
+  if(!pair||!upper)return
+  pair.remove();upper.remove()
+  // 点群の各標高帯で青の外側の位置を拾い、同じ壁の中を分割する。
+  function bands(l,r,z,outline,paint,blue){
+    for(let i=1;i<outline.length;i++){
+      const [b,a,c]=outline[i-1],[h,A,C]=outline[i]
+      function strip(x,X,u,U,tone){
+        if(x<X)face([x,b,z],[X,b,z],[U,h,z],tone)
+        if(u<U)face([U,h,z],[u,h,z],[x,b,z],tone)
+      }
+      strip(l,a,l,A,paint)
+      strip(a,c,A,C,blue)
+      strip(c,r,C,r,paint)
+    }
+  }
+  const l=-1.315,r=6.045
+  bands(l,r,-5.3035,[[-.026,l,l],[.17,l,l],[.30,l,-.57],[.45,l,-.08],[.60,l,.12],[.75,l,.31],[.90,l,.44],[1.2,l,.67],[1.5,l,.91],[1.8,l,1.17],[2.1,l,1.29],[2.4,l,1.33],[2.672,l,1.31]],0xdddada,0x2198ce)
+  const a=-2.234
+  bands(a,r,-1.2876,[[2.672,a,-.68],[3,a,-.38],[3.3,a,.45],[3.6,a,.8],[3.9,a,1.02],[4.05,a,1.07],[4.2,a,1.02],[4.5,a,.81],[4.8,a,.49],[4.95,a,.31],[5.1,a,.06],[5.25,-2.09,-.21],[5.4,-1.89,-.61],[5.50,-1.70,-1.06],[5.56,-1.44,-1.44],[6.62,-1.44,-1.44]],0xb0a4e2,0x61b9ec)
+  face([a,2.656,-1.2876],[l,2.672,-1.2876],[a,2.672,-1.2876],0xb0a4e2)
+  // 建物に付く小箱と管。黒白の境界は旧外壁と同じ切替え。
+  const P=(v,y,o)=>[6.046+o,y,v]
+  function tube(p,q,bend,rad,tone){
+    const n=10
+    const point=(a,j)=>bend(a,rad*Math.cos(2*Math.PI*j/n),rad*Math.sin(2*Math.PI*j/n))
+    for(let i=0;i<n;i++){
+      quad(point(p,i),point(q,i),point(q,i+1),point(p,i+1),tone)
+      face(point(q,i),point(q,i+1),q,tone)
+    }
+  }
+  const pole=([x,y,z],u,v)=>[x+u,y,z+v]
+  for(const [v,cut,H]of [[-.095,1.76,1.76],[-2.91,1.33,1.84]]){
+    tube(P(v,.013,.064),P(v,cut,.064),pole,.049,0x27252b)
+    if(cut<H)tube(P(v,cut,.064),P(v,H,.064),pole,.049,0xb0aeb0)
+    for(const h of [.30,H-.058])block(6.036,6.12,h-.024,h+.024,v-.052,v+.052,h<cut?0x222128:0x89898d)
+  }
+  block(6.04,6.174,2.094,2.445,-4.385,-4.026,0xb3b1b4)
+  block(6.04,6.169,2.208,2.366,-4.631,-4.52,0xaeadb0)
+  const disk=([x,y,z],u,v)=>[x,y+u,z+v]
+  tube(P(-5.036,2.356,-.004),P(-5.036,2.356,.058),disk,.078,0x46444c)
+  tube(P(-5.036,2.356,.039),P(-5.036,2.299,.242),disk,.041,0x393843)
+  // 低い屋根の端。庇支持材・青い上屋と重ならない位置の突出部2か所。
+  const tip=([x,y,z],u,v)=>[x+u,y+v,z]
+  for(const x of [5.21,5.58])tube([x,1.982,-5.295],[x,1.982,-5.39],tip,.092,0x797a82)
+  return true
+}
+// 17-1。南の外壁。竣工写真004、006で読める左右の矢印、外部扉の表示と赤い取付部。
+function waterArrows(ctx){
+  const {info,face,block}=ctx
+  const wall=facilitySection(ctx,17,t=>t.every(([x,y,z])=>Math.abs(z-5.619)<.004&&x>=-9.51&&x<=.15)
+    &&t.some(p=>p[0]<-9.49)&&t.some(p=>p[0]>.13)&&t.some(p=>p[1]<1.33)&&t.some(p=>p[1]>1.25),2)
+  if(!wall)return
+  const ink=info.water=[]
+  // 矢印の軸と折れを切り合い、各向きの印字に同じ縮尺を使う。壁の木目と板割りは保持。
+  const vector=(pts,map,tone,z=5.629)=>{
+    for(let i=1;i<pts.length-1;i++){
+      const indices=[0,i,i+1]
+      face(...indices.map(j=>[...pts[j],z]),tone)
+      for(const j of indices)ink.push(...map(...pts[j]))
+    }
+  }
+  const marker=(l,r,y,tone,offset)=>{
+    const w=.044,d=.125,span=.544
+    const flat=(x,h)=>[(x-l)/.391,offset-(h-y)/(.088*4)+.125]
+    vector([[l,y-w],[r-d-w,y-w],[r-d,y],[r-d-w,y+w],[l,y+w]],flat,tone)
+    for(const s of [1,-1]){
+      const map=(x,h)=>[s*(x-r+s*(y-h))*(.7071/.391),offset+.125-((x-r+d/2)+s*(h-y))*(.7071/.352)]
+      vector([[r,y],[r-span,y+span*s],[r-span-d/2,y+(span-d/2)*s],[r-d,y]],map,tone)
+    }
+  }
+  marker(-7.014,-5.344,1.296,0x201f23,0)
+  marker(-5.037,-3.371,1.283,0xf6f2ef,.25)
+  // 開口の後ろは既存の扉を使用。確認できた左端の小表示のみ。
+  vector([[.395,1.489],[.881,1.489],[.881,1.58],[.395,1.58]],(x,h)=>[(x-.395)/.486,.75-(h-1.489)/.364],0xf6f2ef,5.356)
+  const red=0x8d4132
+  block(-3.129,15.531,2.023,2.099,5.612,5.708,red)
+  for(let j=0;j<=16;j++){
+    const x=-3.129+j*1.1
+    block(x-.021,x+.021,2.47,2.498,5.619,6.585,red)
+  }
+  block(1.304,1.388,1.466,1.598,5.606,5.687,0x943b33)
+  return true
+}
+// 文字だけのマスク。近接時の読み取り用に、一つの材質、同じ印字解像度に揃える。
+function waterPrint(g,material,info){
+  const uv=new Float32Array(g.attributes.position.count*2)
+  uv.fill(-1);uv.set(info.water)
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  if(!material.vertexShader||typeof document==='undefined')return
+  const canvas=document.createElement('canvas')
+  canvas.width=512;canvas.height=384
+  const ctx=canvas.getContext('2d')
+  ctx.fillStyle='#fff';ctx.strokeStyle='#fff'
+  function type(word,x,y,w,h){
+    ctx.save()
+    ctx.font='bold '+h+'px sans-serif'
+    ctx.translate(x,y);ctx.scale(w/ctx.measureText(word).width,1)
+    ctx.fillText(word,0,0);ctx.restore()
+  }
+  type('WE ARE ALL FISH',22,50,352,46)
+  type('IN ONE WATER',36,93,332,46)
+  ctx.lineWidth=7
+  for(let k=0;k<3;k++){
+    const a=2*Math.PI*k/3
+    ctx.beginPath();ctx.arc(446,64,33,a,a+1.59);ctx.stroke()
+    ctx.beginPath();ctx.arc(446+33*Math.cos(a),64+33*Math.sin(a),7,0,Math.PI*2);ctx.fill()
+  }
+  function icons(x,y,scale){
+    ctx.save();ctx.translate(x,y);ctx.scale(scale,scale)
+    for(let i=0;i<2;i++){
+      const a=18+i*53
+      ctx.beginPath();ctx.arc(a,12,9,0,Math.PI*2);ctx.fill()
+      ctx.fillRect(a-7,24,14,29)
+      ctx.fillRect(a-16,24,32,8)
+      if(i)for(let j=0;j<23;j++)ctx.fillRect(a-8-j*.42,32+j,16+j*.84,1.2)
+      for(const s of [-1,1])ctx.fillRect(a+5*s-3,52,6,22)
+    }
+    ctx.lineWidth=6
+    ctx.beginPath();ctx.arc(124,51,20,.4,5.56);ctx.stroke()
+    ctx.beginPath();ctx.arc(117,11,7,0,Math.PI*2);ctx.fill()
+    ctx.beginPath();ctx.moveTo(118,22);ctx.lineTo(123,43);ctx.lineTo(143,43);ctx.lineTo(154,61);ctx.stroke()
+    ctx.restore()
+  }
+  icons(27,154,1.08)
+  type('ALL',292,165,74,29);type('GENDER',248,196,170,29);type('TOILET',260,227,155,29)
+  icons(25,288,.86);icons(349,288,.86)
+  type('ALL',219,293,61,25);type('GENDER',181,320,135,25);type('TOILET',190,347,124,25)
+  const mask=new T.CanvasTexture(canvas)
+  mask.flipY=false;mask.wrapS=T.RepeatWrapping
+  material.uniforms.waterInk={value:mask}
+  material.fragmentShader='uniform sampler2D waterInk;\n'+material.fragmentShader.replace('  vec3 base=tint*col;',`
+  vec3 base=tint*col;
+  if(U.y>=0.){
+    float glyph=texture2D(waterInk,vec2(U.x,U.y/.75)).a;
+    base=mix(base,vec3(U.y<.25?.927:.147),glyph);
+  }`)
+}
 export function eventWalls(key,meshes,light){
   if(key==='18')build(meshes,light,'138',-32.331,-156.347,0.08318684,-0.99653397,farmCafe)
+  if(key==='4')build(meshes,light,'122',66.342,-283.163,0.25883962,-0.96592031,northRoom)
+  if(key==='19')build(meshes,light,'139',79.074,-56.111,0.34277202,-0.93941862,forestSide)
+  if(key==='17')build(meshes,light,'135',67.717,-178.692,0.99750938,0.07053395,waterArrows)
   if(key==='46')build(meshes,light,'212',463.044,29.692,-0.20456953,-0.97885204,japanMarket)
   if(key==='35')build(meshes,light,'192',-48.117,-156.751,0.99625432,0.08647161,manekiLanterns)
   if(key==='27')build(meshes,light,'030',-828.772,-396.1,0.55600577,-0.83117843,saunaBlock)
