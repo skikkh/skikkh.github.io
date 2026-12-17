@@ -499,6 +499,34 @@ function leaves(light,park){
 }
 
 // 同じ格子から同じ個体を生成。揺れで園路へ越境させず、画面から離れた区画の個体は保持しない。
+// 東ゲートのG-4633。測量で連続した同じ植生層の中で、幹を貫通した細葉・下草だけを寄せる。
+// 個々の葉束は描画近似。元の株元X、Zと変位はmm。角度は表示距離にも使うので維持する。
+const eastTufts=[
+ [473006,-75550,229,274],
+ [473193,-75665,44,-24],
+ [472535,-75416,-16,3],
+ [473199,-75430,108,20],
+ [472573,-75153,-13,15],
+ [472741,-75140,-24,66],
+ [472674,-75414,-37,14],
+ [472860,-75263,-2,46],
+ [473032,-75277,12,16]
+]
+function setEastTufts(rows,ground){
+  for(let j=0;j<rows.length;j+=9){
+    const x=rows[j],z=rows[j+2]
+    if(x<472.5||x>473.21||z< -75.68||z> -75.13)continue
+    const u=Math.round(x*1000),v=Math.round(z*1000)
+    for(let k=0;k<eastTufts.length;k++){
+      const step=eastTufts[k]
+      if(step[0]!==u||step[1]!==v)continue
+      rows[j]+=step[2]*.001
+      rows[j+2]+=step[3]*.001
+      rows[j+1]=ground(rows[j],rows[j+2])-.009
+      break
+    }
+  }
+}
 function specimens(t,ground){
   if(t.monaco)return t.monaco(specimens,ground,false)
   if(t.school)return t.school(specimens,ground,false)
@@ -507,7 +535,7 @@ function specimens(t,ground){
   const rows=t.bank?.slice()??[]
   for(let i=0;i<N*N;i++){
     const density=(t.data[i*4]>>2)/63,top=t.data[i*4+1]*.01,clear=t.data[i*4+3]*.01
-    const root=t.contact[i]/255
+    const root=(t.vergePlacement??t.contact)[i]/255
     if(!top||root>.72||rand()>(.157+.395*density)*(1-.84*root))continue
     const a=tau*rand(),jitter=Math.min(clear*.31,.084)*Math.sqrt(rand())
     const x=t.x+(i%N)*.2+jitter*Math.cos(a),z=t.z+Math.floor(i/N)*.2+jitter*Math.sin(a)
@@ -519,6 +547,7 @@ function specimens(t,ground){
     // 同じ起点から伸ばし、株の中心を支持面にわずかに埋め込む。
     rows.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,+bush)
   }
+  if(t.x===472&&t.z===-80)setEastTufts(rows,ground)
   return new Float32Array(t.bankLimit?t.bankLimit(rows):rows)
 }
 
@@ -529,7 +558,7 @@ function lowCover(t,ground){
   const rand=random(Math.imul(t.x,554443)^Math.imul(t.z,317437)^89237)
   const out=[]
   for(let i=0;i<N*N;i++){
-    const strength=t.data[i*4]&3,root=t.contact[i]/255
+    const strength=t.data[i*4]&3,root=(t.vergePlacement??t.contact)[i]/255
     if(!strength||root>.64||rand()>(.29+.22*strength)*(1.-root*.68))continue
     const clear=t.data[i*4+3]*.01,top=t.data[i*4+1]*.01
     // 同一の低い占有層の中に広がる細葉。近景用に基部を分け、各点で接地を取り直す。
@@ -545,6 +574,7 @@ function lowCover(t,ground){
       if(t.interior[i]===1)out.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,2)
     }
   }
+  if(t.x===472&&t.z===-80)setEastTufts(out,ground)
   return new Float32Array(t.bankLimit?t.bankLimit(out):out)
 }
 

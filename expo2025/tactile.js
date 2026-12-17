@@ -233,6 +233,16 @@ function batch(ground,upper=false){
       // 木床上の基板・突起。乗場と降り口まで同じ配合。地上の色は下で区別する。
       rgb.push(color[0]*.674,color[1]*.785,color[2]*.82+59)
     }
+    // 7-2/3、8-3/4、9-1、10-1/2。灰色の道路を通る黄土色の線。幅と切り物は既存の線を使用。
+    else if(x>15.824&&x<94.362&&z>77.78&&z<97.64&&inochiTile.has(color)&&
+      Math.abs(z-81.19-(x-30.688)*(x<30.688?3.176/14.864:16.171/63.674))<.211){
+      const w=Math.max(0,Math.min(1,(x-15.824)/3.61,(94.362-x)/5.2))
+      const local=inochiTile.get(color)
+      const cool=Math.max(0,Math.min(1,(x-45)/32))
+      rgb.push(Math.round(color[0]+(local[0]-40-8*cool-color[0])*w),
+               Math.round(color[1]+(local[1]-26-color[1])*w),
+               Math.round(color[2]+(local[2]-11+5*cool-color[2])*w))
+    }
     else if(inochiTile.has(color)&&((x>127&&x<176&&z> -101&&z< -91)||(x> -689&&x< -670&&z> -365&&z< -315))){
       // 250329_054・183。通路によって下地の照りと帯の青みが異なる。
       const side=x>0

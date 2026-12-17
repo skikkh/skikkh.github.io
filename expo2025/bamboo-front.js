@@ -1,5 +1,6 @@
 // P28 南端。正面の列と巻き込む壁を共通の基準に置き、文字・継ぎ目と見付けを分ける。
 import * as T from './lib/three.module.min.js'
+import {courtBlocked,bambooCourt} from './bamboo-court.js'
 import {bambooRows,bambooEdges} from './bamboo-type.js'
 import {boards,cut,sides,back} from './bamboo-frame.js'
 const origin=[68.39,67.02],c=.9526/(.9526**2+.3043**2),s=-.3043/(.9526**2+.3043**2)
@@ -123,8 +124,14 @@ function build(light,near,ground){
   'gl_Position=projectionMatrix*viewMatrix*world; if(uv.y>.5&&uv.y<1.5) gl_Position.z-=4.768372e-7*gl_Position.w;')
  // 板目の長手と継ぎ目。格子や文字の画像はサンプルしない。
  mat.fragmentShader=mat.fragmentShader.replace('if(mapped)base=texture2D(tex,U).rgb;',`
+    vec2 a=P.xz*25.74;
+    float chipWidth=length(fwidth(a));
+    float along=U.y<.1?U.x:P.x*.832+P.z*.51;
+    float footprint=max(.0005,fwidth(along));
+    float joinWidth=max(.0001,fwidth(P.y));
+    float fiber=texture2D(grain,vec2(along*2.92,P.y*.118)).r;
+    float fine=texture2D(grain,vec2(along*10.15,P.y*.25)).g;
     if(abs(U.y-3.)<.1){
-      vec2 a=P.xz*25.74;
       float nearD=2.,nextD=2.,tone=0.;
       for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
         vec2 cell=floor(a)+vec2(float(i),float(j));
@@ -135,16 +142,13 @@ function build(light,near,ground){
       }
       float chip=.811+.23*tone+.187*(1.-smoothstep(.15,.7,nearD));
       chip*=.726+.274*smoothstep(.012,.13,nextD-nearD);
-      base*=mix(chip,.948,smoothstep(.27,1.14,length(fwidth(a))));
+      base*=mix(chip,.948,smoothstep(.27,1.14,chipWidth));
     }else if(U.y<2.5&&abs(U.y-1.)>.1){
-      float along=U.y<.1?U.x:P.x*.832+P.z*.51;
-      float footprint=max(.0005,fwidth(along));
-      float fiber=texture2D(grain,vec2(along*2.92,P.y*.118)).r;
-      float fine=texture2D(grain,vec2(along*10.15,P.y*.25)).g;
+      fine=mix(fine,.5,smoothstep(.024,.112,footprint));
       base*=.909+.185*fiber+.126*fine;
       float joinY=min(abs(P.y-7.54),abs(P.y-12.98));
-      float joinAlpha=min(1.,.009/max(.0001,fwidth(P.y)));
-      float joint=1.-smoothstep(.003,.007+fwidth(P.y),joinY);
+      float joinAlpha=min(1.,.009/joinWidth);
+      float joint=1.-smoothstep(.003,.007+joinWidth,joinY);
       base*=1.-.43*joint*joinAlpha;
       base*=1.-.18*(1.-smoothstep(.0,.02+footprint,.398-abs(along)))*float(U.y<.1);
       gloss=.071;
@@ -167,10 +171,12 @@ export function southSlips(meshes,light,near,ground){
  for(const j of (near?cut:[63,64]))a[3*j+1]=a[3*j+2]=a[3*j]
  m.geometry.index.needsUpdate=true
  meshes.push(replacement)
+ if(near)meshes.push(bambooCourt(light,m))
 }
 // 入口の屋根の下を通路として扱う粗い歩行地図では、個別の竹簡が抜ける。
 // 板ごとに端まで距離を測る。階段・回廊・敷石上の空き領域を一括では塞がない。
 export function bambooBlocked(X,Z){
+ if(courtBlocked(X,Z))return true
  if(X<45||X>74||Z<45||Z>69)return false
  const dx=X-origin[0],dz=Z-origin[1]
  const u=dx*.9526+dz*.3043,v=dz*.9526-dx*.3043

@@ -52,6 +52,8 @@ const tau=Math.PI*2,cs=Math.cos,sn=Math.sin
 export function parkNonTree(x,z){
  // 独立した実測株を下で描く。共通の幹と樹冠を二重に生成しない。
  if(springTree(x,z)||localPlant(x,z))return true
+ // G-5202。公式217-3と218-3、06OC95980C・981Cの設備柱。隣の株は残す。
+ if(x===-46.654&&z===61.34)return true
  if(x===-54.361&&z===141.885||x===-17.749&&z===177.362)return true
  // 南西の2基の傘と、座板で止まり幹の連続がない4点。元の生成順を変えない。
  if(x< -84&&x> -98&&z>149&&z<154&&(
@@ -285,6 +287,8 @@ const guides=[[-48.922,69.421,1.8262],[-9.599,72.854,1.8416]]
 for(const [x,z,a] of guides)register(x,z,.91,[cs(a),sn(a),.6225,.261])
 const mast=[-43.766,101.744]
 register(...mast,.338)
+const post218=[-46.56,61.399]
+register(...post218,.322)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
  if(springBlocked(x,z)||canyonBlocked(x,z)||schoolBlocked(x,z)||westBed(x,z))return true
@@ -423,6 +427,25 @@ function shade(){
    f.bar([0,2.532,0],corner,.018,.018,iron)
    f.bar([0,1.925,0],pt(.69,2.304,a),.015,.015,iron)
  }
+ return f.finish()
+}
+function fixture218(){
+ // 218-3 上部の張出しは地上3.45〜3.9mの反射。機種と発光は未確認。
+ const f=form(),iron=0x292a30
+ for(let i=0;i<12;i++){
+   const a=i*tau/12,b=(i+1)*tau/12
+   f.face([pt(.083,0,a),pt(.083,0,b),pt(.054,3.83,b),pt(.054,3.83,a)],iron)
+   f.face([pt(.054,3.83,a),pt(.054,3.83,b),pt(.035,3.83,b),pt(.035,3.83,a)],iron)
+   f.face([pt(.035,3.83,a),pt(.035,3.83,b),pt(.035,4.22,b),pt(.035,4.22,a)],iron)
+   f.face([pt(.035,4.22,a),pt(.035,4.22,b),[0,4.22,0]],iron)
+ }
+ for(const [x,z] of [[.09,-.274],[-.237,-.069],[-.016,.248]]){
+   f.bar([0,3.56,0],[x,3.56,z],.043,.051,iron)
+   f.bar([.92*x,3.43,.92*z],[1.08*x,3.803,1.08*z],.164,.155,0x27292f)
+ }
+ f.bar([.036,3.12,.161],[.087,3.12,-.21],.046,.052,iron)
+ f.bar([.071,3.07,-.206],[.071,3.156,-.206],.104,.086,0x33353b)
+ f.bar([.03,3.026,.15],[.03,3.166,.15],.148,.124,0x33353b)
  return f.finish()
 }
 // 写真中央左の黒い設備柱。支柱と点群で輪郭が取れる取付物のみ。用途や配光は未確定。
@@ -677,6 +700,8 @@ export function parkSeats(scene,light){
  for(const [x,z,a] of guides)shadow(x,z,1.14,.42,.47,-a,.004,.23)
  add('中央左・設備柱',[mast],fixture(),metal)
  shadow(...mast,.18,.18,.48,0,.003,.15)
+ add('いのち西・設備柱218',[post218],fixture218(),metal)
+ shadow(...post218,.176,.176,.48,0,.003,.15)
  // 既存の地表照明、陰影と粒材を共用。土と舗装の境界は円周の実形状で切る。
  const soil=light.material(5,null,[1,1,1],true)
  const anchor='float lambert=sat(dot(n,sun));'

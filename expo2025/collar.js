@@ -1,6 +1,10 @@
 // 10cm断面で支持面・設備の列、または航空推定位置で平坦な地表だけが続く箇所。
 // 識別は元のX、Zをmm整数にした組。正しい木との近接や樹高だけで除かない。
 const nonTree=new Set([
+  // 東ゲート広場。06OC95893Eと130-3。G-4638はG-4633の上の枝。banks.jsで同じ株の広がりを復元。
+  992355474754,
+  // e Mover西ゲート南②の柵外。上空の緑と同じ場所の低い植生を下で復元。935-1/2、06OC95872C/D。
+  -955714227330,-946465787180,-941453602840,-928996524530,-932372941240,-916078055880,-933631229290,
   // X08 階段東。実測主幹4956で周囲の枝葉を受ける。
   -72687276251,-70585929653,-70147623386,
   // X08 北の植込み。案内標1と低い植生3の上方にある軒等を樹冠扱いしない。
@@ -208,6 +212,46 @@ export function fillStock(cells,key){
     if(offset)buf.set(t.banks)
     buf.set(rows,offset)
     t.banks=buf
+  }
+  southVerge(cells,key)
+}
+// 既存と同じ20cmの被覆列に、10cm断面の草丈と代表点を追加。位置は区画内cm。
+// 個々の葉束は描画近似。既存の地面標高0の範囲に限定。通常の草木の乱数を進めない。
+function southVerge(cells,key){
+  // G-6059と同じ区画の既存株だけ、配置計算に元の乱数列を維持。旧幹の影や歩行判定は残さない。
+  const t0=cells.get(key(-55,-15))
+  if(t0){
+    const placement=t0.vergePlacement=t0.contact.slice()
+    for(let j=0;j<9;j++)for(let i=11;i<21;i++){
+      const d2=(t0.x+i*.2+436.82)**2+(t0.z+j*.2+119.24)**2
+      const v=Math.round(255*Math.exp(-d2/(.047+.78*(4.9*.027)**2)))
+      const n=j*40+i
+      placement[n]=Math.max(placement[n],v)
+    }
+  }
+  const data=atob('xvEIAAAfg0aLbZOTo7qr4bMLpDaMx+8LAACHhK6M1ZT9lCWVTo11lZ2VxZXujReGx/AfAA4eqEW4bMCUwL3Ax4Dl0A7JNsleyYbJr8HXwf/BJspN0nXSnNrC6uviFNs+y2WNaoWKrZGlsfXY/f/9Jv42hrgCtwAjPD+8s68CVwEfLUbJsSUC6AIfLdnEr+oC3wAfLXS5srgCGwEfLT7DsX0COgEjPAPQr64C6QAfLbS5soUB/QIfLUjOsMsChQAfLYrGt9cCdQELD7fKsJACmQAfLS++sxIDwQAfLWTFuOoCEQEXHk++sYUBywIPLT7Ks8fxLgAZDPgciDT4RIBc+IT4pJCs+Mug1uDysP/YGrEn0UK5T9FqyXbRkvmiqbv5y6Hk+fSRDPockjT6RIpc+myKg/qTgqn6uYrQ+uCK+PoIgyD7SPtw436DmNvA0+jDEKy4AVUAHy0Txq/JABQBI0snyK/eAGQBIzzIyK9zAcMAHy1Fxa+hAOwAIzwUxq9VAesAIzzOwK+2AJYBHy0Awa98ATcAIzwoy6+5AcMAFB7fxa/gAZAAFR7Gxq8aAYwBFR6EzK/7ADwBHy01ya8SAgQAFx5Ew6+RAR0BEA+aya96AFsBI1ozyq9LAR0BHy3Ox69lAJ0AHy3Jz6+EAI0BI0sSwq9eAWkAIzzmxq8/APEBFjzlxK/+AUAAFx5Ww7BmAMkBIzxG1a8uAVABFx4Fya/MASMAFx6Oza/oAKABER64yq/I7gEAADCWyO9AABkYmD+oZcCM0LTQ3NgE2SzhVdl+yabJzsn2yRKqHsI5ukXKYMJtwojClMqwwrzK2MrjygH7EZsp+zmbTJNQ+2CjcvuCy5r7qrvB+9HD6fv5uxH8IYw4/EiUYPxwhIj8mISw/MOU2PzqnAD1EpUo7TuNUO1jhXjdoM3IzfCd9aUYzhwCJwAQDz29rxwCdwAXHjayrzkB1wEXHkLIr9UAMQIXHmjIr4gBrgEXHhPOsWcA7AEXHnXStzsCAwERLbi+r8QBpAEQDw3MsFkCswAQDzu8rwgBbQIXHurGrxQCZwEQD7/DrwACKwEXHl3Gr/8BnwAfLZy8rwoCowEQD1LJsDkBCQIXHtHIrzEC0QAXHjO+r3IABAMUHq3Kr5MB6gEPHj7Gr8QBXgEXHlXIr2cAWgIXHsC/s+MB1gEQD7vJr6MAUAIfLUHKtgkC7wAXHtCzr/IANwEXHnHGrxEBJwIXHuzLr8jwHgADAMgosDCIUahYiFyAeKCAkKCgqYjImNGI8Jj5iBiZIYFAkWiRkIm4ieCBCIIwgjaKWIKAgqiC0IL4giCDVQAMABUetcqvSwA+AAoeTsqvGQCEABUt386zyfAJAAEGhS2VVZ19naWdqoXOnfelH66VALkCEA8KxLbJ8RcACgigKYAvqFGIVch48KDwyPDx+Bn5QelQgWnZk8m8weXBDcI1ul2KYZqKirGK2oI9AKcAFy1Q06+/ALAAIzy1z6+MAGsAIzyFyq/wAJIAGC0czq/nANgADh4U0a/TABQBEi0n2q/wAGAAFx7T0LBaAH8AEA/dyq/SAC4AHy3byrK+AGoAIzwF0K8=')
+  let p=0
+  const byte=()=>data.charCodeAt(p++),word=()=>byte()+256*byte()
+  while(p<data.length){
+    const a=byte()<<24>>24,b=byte()<<24>>24,len=word(),n=byte()
+    const id=key(a,b)
+    let t=cells.get(id)
+    if(!t){
+      t={x:a*8,z:b*8,data:new Uint8Array(6400),contact:new Uint8Array(1600)}
+      cells.set(id,t)
+    }
+    const start=t.banks?.length||0,cols=new Uint16Array(start+len)
+    if(start)cols.set(t.banks)
+    for(let j=0;j<len;j++)cols[start+j]=word()
+    t.banks=cols
+    if(!n)continue
+    t.shadowOnly=false
+    t.interior??=new Uint8Array(1600)
+    t.bank??=[]
+    for(let j=0;j<n;j++){
+      const x=t.x+word()*.01,z=t.z+word()*.01,w=byte()*.01,h=byte()*.01
+      t.bank.push(x,-.009,z,w,h+.009,byte()*Math.PI/128,byte()*.005,byte()*.005,0)
+    }
   }
 }
 export function blendStock(t,rgba,corner,stride){

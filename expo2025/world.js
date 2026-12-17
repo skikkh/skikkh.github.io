@@ -99,6 +99,7 @@ import {maltaDisplay} from './malta-front.js'
 import {pavilionDepth} from './pavilion-depth.js'
 import {pavilionNight} from './pavilion-night.js'
 import {southSlips} from './bamboo-front.js'
+import {bambooSigns} from './bamboo-court.js'
 import {classifyShell} from './globe-surfaces.js'
 import {skyFacilities} from './roof-rooms.js'
 import {siteFinish,siteFittings,siteShell} from './toilet-sites.js'
@@ -214,6 +215,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   luxRoof(ring,light)
   const nederland=await dutch(scene,light,low,ring)
   malaysiaName(ring,light)
+  bambooSigns(ring,light)
   rinnLight(ring,light,true)
   canadaName(ring,light)
   scene.add(...low,...ring)

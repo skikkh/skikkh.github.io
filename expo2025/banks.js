@@ -25,6 +25,12 @@ const irishCanopies=[
 ]
 export function joinStems(trees){
  for(const t of trees){
+   // 東ゲート広場の案内機器横。G-4633の幹に隣の張り出しを戻す。06OC95893E、公式130-3。
+   if(t[0]===472.885&&t[1]===-75.628){
+     t[0]=472.87;t[1]=-75.49;t[3]=0.427;t[4]=0.347
+     const spread=[1.767,2.0,2.455,2.166,1.243,1.951,1.981,2.22]
+     for(let j=0;j<8;j++)t[6+j]=spread[j]
+   }
    if(t[0]>263&&t[0]<273&&t[1]>-123&&t[1]<-115){
      for(const [x,z,a,b,...r] of irishCanopies)if(x===t[0]&&z===t[1]){
        t[3]=a;t[4]=b

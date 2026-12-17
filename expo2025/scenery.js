@@ -1,3 +1,4 @@
+import {bambooBeds} from './pavilion-bamboo.js'
 import {womenGarden} from './women-garden.js'
 import {womenSouthBase} from './women-ground.js'
 import {womenCourt as westPlants} from './women-west-plants.js'
@@ -214,6 +215,7 @@ export async function scenery(scene,light,nav,mobile,ring){
   const updateWA=womenCourt(scene,light,'wa',3.156)
   const updateSeats=seatRows(scene,light)
   const updatePots=philippinePots(scene,light,ring)
+  bambooBeds(scene,light,ring,nav.park.ground)
   const updateStreet=ringStreet(scene,light,nav,batch)
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
   const updatePlaza=plazaLamps(scene,light,nav,batch)

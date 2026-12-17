@@ -103,7 +103,7 @@ function spray(group,light,b,curve){
  const props=[],positions=[]
  for(let i=0;i<curve.length;i+=3){
   const [x,z]=curve[i]
-  if(z>15.&&x> -3.&&x<9.8||x< -7.&&x> -12.&&z>12.||i>15&&i<27)continue
+  if(z>15.&&x> -3.&&x<9.8||x< -7.&&x> -12.&&z>12.||i>15&&i<27||i>230&&i<315)continue
   let angle=Math.atan2(z,x)
   const d=1+.71/Math.hypot(x,z)
   positions.push(...point(b,x*d,z*d,.083).toArray())
@@ -142,7 +142,7 @@ function spray(group,light,b,curve){
      float density=edge*smoothstep(.237,.76,f)*(.336+.663*fade);
      float power=max(night,after);
      float wind=.5+.5*sin(time*.275+A.x*2.+1.7);
-     float pulse=.15+.78*smoothstep(.161,.79,wind);
+     float pulse=.93*smoothstep(.279,.902,wind);
      vec3 c=mix(vec3(.801,.854,.923),waterReading(A.x)*vec3(.68,.79,.995)*(.729+.27*f),power);
      gl_FragColor=vec4(c,min(.68,density)*pulse);
     }`}))
@@ -150,6 +150,43 @@ function spray(group,light,b,curve){
  group.add(mist)
 }
 
+// いのちの未来の水際。描画用の三角形を2m区画に振り分け、入口と渡りの空きも共有する。
+const shores=new WeakMap()
+const square=(i,j)=>i+64*j
+const bank=.06
+function indexShore(scene,geo){
+ const cells=new Map(),p=geo.attributes.position.array,t=geo.index.array
+ for(let k=0;k<t.length;k+=3){
+   const a=3*t[k],b=3*t[k+1],c=3*t[k+2]
+   const x0=Math.floor((Math.min(p[a],p[b],p[c])-bank)/2),x1=Math.floor((Math.max(p[a],p[b],p[c])+bank)/2)
+   const z0=Math.floor((Math.min(p[a+2],p[b+2],p[c+2])-bank)/2),z1=Math.floor((Math.max(p[a+2],p[b+2],p[c+2])+bank)/2)
+   for(let j=z0;j<=z1;j++)for(let i=x0;i<=x1;i++){
+     const key=square(i,j)
+     if(!cells.has(key))cells.set(key,[])
+     cells.get(key).push(k)
+   }
+ }
+ shores.set(scene,{cells,p,t})
+}
+function nearWaterEdge(x,z,u,v){
+ const s=Math.min(1,Math.max(0,(x*u+z*v)/(u*u+v*v||1)))
+ return (x-u*s)**2+(z-v*s)**2<=bank*bank
+}
+export function lifeWater(scene,x,z){
+ if(x< -2||x>47||z<32||z>78)return false
+ const shore=shores.get(scene)
+ if(!shore)return false
+ const {cells,p,t}=shore,list=cells.get(square(Math.floor(x/2),Math.floor(z/2)))
+ if(!list)return false
+ for(const k of list){
+   const a=3*t[k],b=3*t[k+1],c=3*t[k+2]
+   const ax=p[a]-x,az=p[a+2]-z,bx=p[b]-x,bz=p[b+2]-z,cx=p[c]-x,cz=p[c+2]-z
+   const u=ax*bz-az*bx,v=bx*cz-bz*cx,w=cx*az-cz*ax
+   if((u>=0&&v>=0&&w>=0)||(u<=0&&v<=0&&w<=0))return true
+   if(nearWaterEdge(-ax,-az,bx-ax,bz-az)||nearWaterEdge(-bx,-bz,cx-bx,cz-bz)||nearWaterEdge(-cx,-cz,ax-cx,az-cz))return true
+ }
+ return false
+}
 export async function basins(scene,light,shared){
  const plans=await readModel('model/basins.json')
  const layer=new T.Group(),water=new T.Group()
@@ -177,6 +214,7 @@ export async function basins(scene,light,shared){
      side:T.DoubleSide,vertexShader:vert,fragmentShader:poolShader,uniforms:{...shared,...light.uniforms,kind:wrap(kind)}
    }))
    water.add(mesh)
+   if(kind===0)indexShore(scene,geo)
    geo.computeBoundingSphere()
    zones.push({mesh,bounds:geo.boundingSphere})
  }
@@ -218,14 +256,16 @@ export async function basins(scene,light,shared){
      let side=x< -7.&&x> -12.5&&z>12.1
      if(entrance||side){path=null;continue}
      // 228-2。南面の小開口へ届く通路。水中灯の距離だけは元の輪郭で積算する。
-     const bridge=i>15&&i<27
+     const bridge=i>15&&i<27||i>230&&i<311
      if(bridge)path=null
      else if(!path){path=edge();paths.push(path)}
      const a=c[(i+c.length-1)%c.length],v=c[(i+1)%c.length]
      let dx=v[1]-a[1],dz=a[0]-v[0],d=Math.hypot(dx,dz)
      dx/=d;dz/=d
-     const reach=Math.min(4.48,Math.max(1.71,(22.65-Math.abs(x))/Math.max(.1,Math.abs(dx))),(22.93-Math.abs(z))/Math.max(.1,Math.abs(dz)))
-     let boundary=point(b,x+dx*reach,z+dz*reach,.038)
+     const oldReach=Math.min(4.48,Math.max(1.71,(22.65-Math.abs(x))/Math.max(.1,Math.abs(dx))),(22.93-Math.abs(z))/Math.max(.1,Math.abs(dz)))
+     let boundary=point(b,x+dx*oldReach,z+dz*oldReach,.038)
+     // 北の細い帯の外に従来の補助石が出ないよう、表示の幅と灯具の積算用外周を分ける。
+     const reach=i>110&&i<=230?.93:oldReach
      if(bridge){
        if(last)length+=last.distanceTo(boundary)
        if(length>=next)next=length+1.403
@@ -259,16 +299,46 @@ export async function basins(scene,light,shared){
          westEnd(path.outer[path.signEnd-8],rim)
        }
        path.outer.push(rim)
+     }else if(i>110&&i<=230){
+       // 06OC95980D/E。北の灰色の通路が膜際まで続き、東面の通路は水盤が途切れる。
+       let rim
+       if(i<116){
+         rim=V(6.426,.038,38.556).lerp(V(7.520452,.038,38.831287),(i-110)/6)
+       }else{
+         const band=i<170?.744+.004*(i-116)/54:i<191?.748+.184*(i-170)/21:
+           i<209?.932-.123*(i-191)/18:.809-.085*(i-209)/21
+         rim=point(b,x+dx*band,z+dz*band,.038)
+       }
+       if(i===230)westEnd(rim,seat)
+       path.outer.push(rim)
+     }else if(i>=311||i<15){
+       // 7-0/1/2・8-1。南の石と点群から復元した角で折り返す。0番と末尾の重複点は共通。
+       let rim
+       if(i>=311&&i<=324){
+         const a=V(36.325061,.038,68.446579),b1=V(36.168584,.038,69.162840)
+         const c1=V(35.602560,.038,71.155775),d1=V(33.654670,.038,76.773749)
+         rim=i<313?a.lerp(b1,(i-311)/2):i<318?b1.lerp(c1,(i-313)/5):c1.lerp(d1,(i-318)/6)
+         if(i===311)westEnd(rim,seat)
+       }else{
+         const east=((boundary.x-45)+.24*(boundary.z-80.25))/1.02839681
+         const u=i>=325&&i<330?-11.843318+(-16.0614353+11.843318)*(i-324)/6:east
+         const v=-.72250654+.00084965*u
+         rim=V(45+(u-.24*v)/1.02839681,.038,80.25+(v+.24*u)/1.02839681)
+       }
+       path.outer.push(rim)
      }else path.outer.push(boundary)
      path.along.push(theta)
      if(last)length+=last.distanceTo(boundary)
      if(length>=next){
       const p=point(b,x+dx*.57,z+dz*.57,.083)
-      led.push([p,theta,0])
-      curb(p.x,.052,p.z,.184,.074,.135,0x242729,theta)
+       if(i<311||i>=316){
+         led.push([p,theta,0])
+         curb(p.x,.052,p.z,.184,.074,.135,0x242729,theta)
+       }
       next=length+1.403
      }
-     if(i%25===0&&reach>2.12){
+     // 南東部は点群を照合した四つの石とする。7-0〜2に余分な規則配列を置かない。
+     if(i%25===0&&i!==0&&i!==325&&i!==350&&reach>2.12){
        let p=point(b,x+dx*(reach-.58),z+dz*(reach-.58),.092)
        stands(p.x,p.y,p.z,.846,.67,.652,0x161f29,i*.253,.35*Math.cos(i))
      }

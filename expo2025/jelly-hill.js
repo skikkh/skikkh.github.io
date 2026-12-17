@@ -90,6 +90,17 @@ function fabric(light){
         float close=1.-smoothstep(2.5,8.,distance(P,cameraPosition));
         float grain=fract(sin(dot(floor(P.xz*177.),vec2(9.74,5.59)))*1573.7);
         base*=.991+.013*rough+close*(.04*grain-.02);
+        // 227-3の通り口。06OC95981Dで2本の暗線を分け、撮影時の影と断定できない濃淡だけを残す。
+        if(P.x> -6.9&&P.x< -1.7&&P.z>85.8&&P.z<92.9&&P.y<.52&&N.y>.94){
+          vec2 loc=P.xz-vec2(-3.108,86.57);
+          vec2 j=vec2(dot(loc,vec2(-.244897,.969549)),dot(loc,vec2(-.245708,.969344)));
+          vec2 px=clamp(fwidth(j),vec2(.001),vec2(.55));
+          vec2 rim=vec2(.030,.0175)-abs(j-vec2(.925655,1.264084));
+          vec2 mask=clamp(rim/px+.5,0.,1.)-clamp((rim-vec2(.060,.035))/px+.5,0.,1.);
+          float slope=dot(loc,vec2(-.45009,.89298));
+          base*=mix(vec3(.856,.827,.849),vec3(1.),smoothstep(3.25,5.55,slope));
+          base*=1.-dot(mask,vec2(.113,.102));
+        }
       }
       vec3 day=base*(vec3(.94,.97,1.)*sideShade+vec3(.477,.422,.355)*direct)
         +vec3(1.,.96,.9)*glint*direct*.165;

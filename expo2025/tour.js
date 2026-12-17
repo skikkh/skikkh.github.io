@@ -1,3 +1,4 @@
+import {lifeWater} from './basins.js'
 import {lifeWay} from './life-entrance.js'
 import {shinePass} from './shine-porch.js'
 import {womenPoolBank} from './women-pool-crown.js'
@@ -170,7 +171,7 @@ export function controls(world,canvas,ui){
     return inside
   }
   function ground(x,z){
-    if(atUtilityGlass(x,z))return false
+    if(atUtilityGlass(x,z)||lifeWater(world.scene,x,z))return false
     if(x>7.16&&x<15.37&&z>64.66&&z<71.68&&(inWestPool(x,z,smallPoolWest)||inWestPool(x,z,smallPoolEast)))return false
     if(x> -1.10&&x<6.52&&z>38.46&&z<59.0){
       if(z<45.82&&inWestPool(x,z,westPoolNorth)||z>55.82&&inWestPool(x,z,westPoolSouth))return false

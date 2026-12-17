@@ -1,9 +1,11 @@
+import {pavilionBamboo} from './pavilion-bamboo.js'
 import {atMonaco} from './monaco-palms.js'
 import {bambooSeats} from './reed-positions.js'
 import {notStock} from './collar.js'
 // 地上植樹候補のうち、会場点群で支柱や面の輪郭を追える座標だけを除く。
 // grove.json の元の座標を使う。近くの樹木には距離判定を広げない。
 export function avenueNonTree(x,z){
+  if(pavilionBamboo(x,z))return true
   // X01。会場点群に直径約27cmの円柱が続き、同じ場所に骨組みがある。
   if((x===17.1&&z===-34.6) ||
     (x===21.0&&z===-48.1) ||

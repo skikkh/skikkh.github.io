@@ -35,7 +35,7 @@ export function measuredPlants(T,scene,mat){
  // 遠景も同じ節と枝の接続を使い、見えない細片だけをまとめる。
  function shape(n,code,far){
    const row=n>=trees.length?allStems[n-trees.length]:null,plot=row?row[7]:openPlots[n-2],id=row?row[3]:trees[n][3]
-   const north=row&&id>5300
+   const north=row&&(id>5300||id===5205)
    let seed=id||(n?5456:5395)
    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
    const data=atob(code),byte=i=>data.charCodeAt(i),pts=[],children=[]
@@ -144,7 +144,7 @@ export function measuredPlants(T,scene,mat){
        const count=far?3:row?3+Math.floor(rand()*2+light*5):(plot?3:n?2:5)+Math.floor((plot?3:5)*light+rand()*2)
        for(let u=0;u<count;u++){
          const joint=tip.clone().lerp(end,(u+1)/count)
-         const green=rand()<(north?id===5320?.82:id===5319?.73:.47:row?id===53||id===57?.89:id===5?.65:.42:id===5447?.16:id===5437?.33:plot?.89:n?.29:.82)
+         const green=rand()<(north?id===5205?.68:id===5320?.82:id===5319?.73:.47:row?id===53||id===57?.89:id===5?.65:.42:id===5447?.16:id===5437?.33:plot?.89:n?.29:.82)
          blade(joint,angle+u*2.396,(.042+.041*rand())*(far?1.59:n?1:1.15),(.015+.017*rand())*(far?1.85:n?1:1.14),.027-.066*rand(),green?[122,159,61]:[182,146,64],.64+.5*rand())
        }
      }
@@ -175,14 +175,16 @@ export function measuredPlants(T,scene,mat){
        }
        return false
      }
-     const amount=id===5317?353:id===5311?168:id===5437?10:id===5415?289:236
+     const amount=id===5205?182:id===5317?353:id===5311?168:id===5437?10:id===5415?289:236
      for(let i=0;i<(far?Math.ceil(amount*.36):amount);i++){
        seed=(i+401)*31337+id
-       const a=tau*rand(),r=R*(north?.114+.778*Math.sqrt(rand()):.129+.724*Math.sqrt(rand())),s=Math.sin(a),c=Math.cos(a)
-       const cover=id===5317?Math.min(1,1.055-.35*Math.max(0,c+.28*s)):id===5400?Math.max(.018,.35-.54*c-.29*s):id===5415?Math.max(.064,.52+.54*s):1
+       const a=tau*rand(),r=R*(id===5205?.149+.726*Math.sqrt(rand()):north?.114+.778*Math.sqrt(rand()):.129+.724*Math.sqrt(rand())),s=Math.sin(a),c=Math.cos(a)
+       const cover=id===5205?Math.min(1,.19+1.3*r/R+.18*c):id===5317?Math.min(1,1.055-.35*Math.max(0,c+.28*s)):id===5400?Math.max(.018,.35-.54*c-.29*s):id===5415?Math.max(.064,.52+.54*s):1
        if(rand()>cover)continue
+       // 218-3。中心に低い草をまばらに残し、外縁の草を補う。突起が見える北東部は開ける。
+       if(id===5205&&(dx+r*c-.54)**2+(dz+r*s+.68)**2<.167**2)continue
        const base=V(dx+r*c,.008,dz+r*s)
-       const h=(.47+.61*rand())*(id===5317?.376*(1.11-.59*r/R+.18*s):id===5311?.186:id===5400?.247:id===5415?.084:id===5447?.113:.061)
+       const h=(.47+.61*rand())*(id===5205?(.066+.089*(1-r/R))*(1+.36*c):id===5317?.376*(1.11-.59*r/R+.18*s):id===5311?.186:id===5400?.247:id===5415?.084:id===5447?.113:.061)
        for(let j=0;j<(far?3:8);j++){
          const t=a+2.391*j,k=north?Math.min(R-r-.033,.061+rand()*.102):.035+rand()*.058
          const q=base.clone().add(V(.047*(rand()-.5),0,.047*(rand()-.5)))
@@ -279,9 +281,9 @@ export function measuredPlants(T,scene,mat){
        }
      }
    }
-   if(id===5320||id===5315||id===5319){
+   if(id===5205||id===5320||id===5315||id===5319){
      // 225-2の左側、中央の幹脇と225-3の手前。細い立上りを座板の内側に収める。
-     const [x,z,h]=id===5320?[.26,.415,.604]:id===5315?[.34,-.23,.493]:[-.47,-.16,.62]
+     const [x,z,h]=id===5205?[.512,-.031,.437]:id===5320?[.26,.415,.604]:id===5315?[.34,-.23,.493]:[-.47,-.16,.62]
      for(let j=0;j<(far?3:6);j++){
        seed=id*677+j*73649
        const a=tau*rand(),p=V(x+.058*(rand()-.5),.008,z+.06*(rand()-.5))
