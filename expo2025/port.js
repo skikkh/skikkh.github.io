@@ -31,7 +31,9 @@ export function port(scene,light,mobile){
     [134,400,66,19,9,.653],[181,73,61,54,12,.662],
   ]
   buildings.forEach(([X,Z,b,d,h,a],i)=>{
-    const put=X===138&&Z===216&&b===23&&d===239?()=>{}:yard(x(X),z(Z),a)
+    // 南東の管理・供給処理棟と重なる仮の倉庫。後続の乱数は同じ順に消費する。
+    const covered=(X===162&&Z===559&&b===96&&d===61)||(X===121&&Z===540&&b===115&&d===55)||(X===80&&Z===510&&b===128&&d===66)
+    const put=covered||(X===138&&Z===216&&b===23&&d===239)?()=>{}:yard(x(X),z(Z),a)
     put(wall,0,0,h*.5,b,d,h,roofs[i%5])
     put(prop,0,0,h,b+1.6,d+1.6,.85,roofs[(i+3)%5])
     if(i===6){
@@ -52,7 +54,8 @@ export function port(scene,light,mobile){
   })
   // コンテナ列。東エントランスの外側にある護岸上に配置
   for(const [X,Z,n,m] of [[364,405,13,8],[302,507,7,3],[289,341,11,7],[393,254,8,5],[405,160,6,5],[237,416,7,4],[117,578,8,5]]){
-    const put=yard(x(X),z(Z),-.896)
+    // カーボンリサイクルファクトリーとその手前の構内道路・駐車場を覆う仮の列。
+    const put=X===117&&Z===578&&n===8&&m===5?()=>{}:yard(x(X),z(Z),-.896)
     for(let row=0;row<m;row++)for(let col=0;col<n;col++){
       if(rand()<(X===364?.12:.36))continue
       const length=(2.2+Math.floor(rand()*3))*2.6

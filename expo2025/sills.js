@@ -42,6 +42,7 @@ import {studio} from './studio.js'
 import {mountain,mountainGround} from './mountain.js'
 import {fronts} from './fronts.js'
 import {commonsFront} from './commons-front.js'
+import {travelRoomBlocked} from './travel-room.js'
 const V=(...p)=>new T.Vector3(...p)
 const black=0x282b31,seam=0x191d23,steel=0x666c76,edge=0x797f87,chrome=0xbec0c3,handle=0xb4babb
 const half=Math.PI/2
@@ -415,6 +416,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     for(const fn of tick)fn(t)
   }
   function blocked(x,z){
+    if(travelRoomBlocked(x,z))return true
     if(northBlocked(x,z))return true
     if(windBlocked(x,z))return true
     if(eastShelterBlocked(x,z))return true

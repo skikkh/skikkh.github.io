@@ -1,3 +1,4 @@
+import {surveyedUtilities} from './surveyed-utilities.js'
 import {megaCanvas} from './mega-canvas.js'
 import {gardenRestroom} from './garden-restroom.js'
 import {stonePergola} from './stone-pergola.js'
@@ -23,6 +24,7 @@ import {earthShelf} from './earth-shelf.js'
 import {bahrainFrame} from './bahrain-frame.js'
 import {facadeLamps} from './facade-lamps.js'
 import {gardenFrames} from './garden-frames.js'
+import {walletSash} from './wallet-sash.js'
 import {sailFront} from './sail-front.js'
 import {belgiumEdge} from './belgium-edge.js'
 import {kuwaitRim} from './kuwait-rim.js'
@@ -33,6 +35,7 @@ import {hungaryPosts} from './hungary-posts.js'
 import {motherRibs} from './mother-ribs.js'
 import {malaysiaLower} from './malaysia-lower.js'
 import {walletBays} from './wallet-bays.js'
+import {travelRoom} from './travel-room.js'
 import {koreaRail} from './korea-rail.js'
 import {luxAnnex} from './lux-annex.js'
 import {luxRail} from './lux-rail.js'
@@ -42,6 +45,7 @@ import {lifeBoxes} from './life-boxes.js'
 import {commonsTrim} from './commons-trim.js'
 import {kansaiBands} from './kansai-bands.js'
 import {monacoCourt} from './monaco-court.js'
+import {nuriFlags} from './nuri-flags.js'
 import {kansaiSides} from './kansai-sides.js'
 import {nordicExit} from './nordic-exit.js'
 import {powerSkin} from './power-skin.js'
@@ -98,6 +102,7 @@ import {america} from './america.js'
 import {swiss} from './swiss.js'
 import {terrace} from './terrace.js'
 import {sills} from './sills.js'
+import {commonsFDoor} from './commons-f-door.js'
 import {joinery} from './joinery.js'
 import {mirrorPavilion} from './membrane.js'
 import {illumination,webnet} from './fixtures.js'
@@ -170,6 +175,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   }))
   // rank は配列の順序だけを変える。6館の近景の有無は同じグループを直接参照する。
   const byGroup=Object.fromEntries(groups.map(g=>[g.key,g]))
+  const utilities=surveyedUtilities(scene,light,byGroup)
   for(const m of low){classifyShell(m,false);siteShell(m)}
   withoutOldGates(low)
   clearOuterStage(low)
@@ -225,6 +231,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const toiletSites=siteFittings(scene,light,terrainMap.ground)
   skyFacilities(scene,light,ring,toiletSites)
   const entries=await sills(scene,light,craft.letters,ring,low,mobile)
+  commonsFDoor(scene)
   const pair=await monuments(scene,light,craft.letters,terrainMap.ground)
   const korean=await seasons(scene,light,craft.letters,low,mobile)
   const spanish=await kuroshio(scene,light,low)
@@ -259,6 +266,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     lastShadow=-10
   }
   function install(g,meshes){
+    utilities.install(g.key,meshes)
     if(g.key==='31')spanish.split(meshes)
     if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
     if(g.key==='0'){clearOuterStage(meshes);eastNtt.split(meshes)}
@@ -307,6 +315,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='40')belgiumEdge(meshes,light)
     if(g.key==='31')sailFront(meshes,light)
     if(g.key==='36')gardenFrames(meshes,light)
+    if(g.key==='17')walletSash(meshes,light)
     if(g.key==='40'||g.key==='76')facadeLamps(g.key,meshes,light)
     if(g.key==='52')kuwaitRim(meshes,light)
     if(g.key==='31')australiaArch(meshes,light)
@@ -316,6 +325,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='46')motherRibs(meshes,light)
     if(g.key==='13')malaysiaLower(meshes,light)
     if(g.key==='4')walletBays(meshes,light)
+    if(g.key==='4')travelRoom(meshes,light)
     if(g.key==='4')koreaRail(meshes,light)
     if(g.key==='11')luxAnnex(meshes,light)
     if(g.key==='11')luxRail(meshes,light)
@@ -325,6 +335,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='19')commonsTrim(meshes,light)
     if(g.key==='1')kansaiSides(meshes,light)
     if(g.key==='5'||g.key==='6')monacoCourt(g.key,meshes,light)
+    if(g.key==='6')nuriFlags(meshes,light,terrainMap.ground)
     if(g.key==='1')kansaiBands(meshes,light)
     if(g.key==='59')nordicExit(meshes,light)
     if(g.key==='46')powerSkin(meshes,light)
@@ -402,6 +413,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   let firstView=!film,wasHigh=true
   function render(seconds,travelClock=seconds,initial=false){
     now=performance.now()*.001
+    utilities.update(camera.position)
     sumitomoHall.update(camera.position)
     eastInner.update(camera.position)
     parkMist.update(camera.position,seconds)

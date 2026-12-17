@@ -14,6 +14,64 @@ const units=[
  [503,526,27,2,3,3.05,[[0,21]]],[481.5,339,30.5,3,70,2.75,[[-13,25]]]
 ]
 export const courtyards={groups:[88],build,replaces(x,y,z){return x> -80&&x< -63.9&&z>151&&z<167.4&&y<12}}
+// トイレ8。設計者の平面図B1〜B12を既存14棟の扉位置に合わせた値。
+// B13とB14は今回扱わない。第31便の内張り用の照明は共有しない。
+const posts=[[-73.8869,154.4982],[-70.7565,154.952],[-69.51,156.6443],[-66.4457,158.1451],[-67.5116,159.0753],[-70.2288,158.0969],[-67.536,162.5584],[-68.9038,165.5002],[-71.5334,164.2245],[-70.9298,160.4758],[-71.8052,161.8014],[-74.115,159.4403]]
+function courtPosts(kit){
+  const N=12
+  for(const [x,z]of posts){
+    // 上下の金属と光を通す短い帯。隣接する輪同士は蓋を重ねない。
+    function tube(lo,hi,r,R,col){
+      const p=[],f=[]
+      for(let i=0;i<N;i++){
+        const a=i*Math.PI*2/N,u=Math.cos(a),v=Math.sin(a),j=i*2,k=(j+2)%(N*2)
+        p.push([x+r*u,lo,z+r*v],[x+R*u,hi,z+R*v])
+        f.push(j,j+1,k,k,j+1,k+1)
+      }
+      kit.surface(p,f,col,'鋼板')
+    }
+    tube(-.008,.495,.061,.061,0xa79d88)
+    tube(.495,.603,.061,.061,0xe4dfd0)
+    tube(.603,.620,.061,.061,0x81775e)
+    const pts=[],faces=[]
+    for(let i=0;i<N;i++){
+      const a=i*Math.PI*2/N
+      pts.push([x+.061*Math.cos(a),.620,z+.061*Math.sin(a)])
+      if(i>1)faces.push(0,i,i-1)
+    }
+    kit.surface(pts,faces,0x867d70,'鋼板')
+    kit.collide([x-.006,z],[x+.006,z],.122)
+  }
+}
+function courtLight(o){
+  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+  const steel=o.group.children.find(q=>q.name==='鋼板').material
+  if(!steel.fragmentShader?.includes(end))return
+  steel.fragmentShader=steel.fragmentShader.replace(end,`
+    if(P.y<.63){
+      float aaB=clamp(fwidth(P.y)*.6,.002,.05);
+      float bandB=smoothstep(.495-aaB,.495+aaB,P.y)*(1.-smoothstep(.603-aaB,.603+aaB,P.y));
+      result+=power*(vec3(.106,.069,.032)+vec3(2.9,2.16,.95)*bandB);
+    }
+    ${end}`)
+  const wall=o.group.children.find(q=>q.name==='普通').material
+  // 外壁とその巾木。閉じた戸の奥や塔の上部に同じ光を加えない。
+  const calls=posts.map(([x,z],i)=>`  levelB+=footWash(P,n,vec2(${x.toFixed(4)},${z.toFixed(4)}),${i===11?'.396':'1.22'});`).join('\n')
+  wall.fragmentShader=`
+float footWash(vec3 p,vec3 normalB,vec2 posB,float reachB){
+  vec3 l=vec3(posB.x,.55,posB.y)-p;
+  float d2=dot(l,l);
+  float mask=1.-smoothstep(reachB*reachB*.21,reachB*reachB,d2);
+  return mask*max(0.,dot(normalB,l))*inversesqrt(.002+d2)/(.049+d2);
+}
+`+wall.fragmentShader.replace(end,`
+    if(P.y<1.79 && power>.001 && dist<90.){
+      float levelB=0.;
+      ${calls}
+      result+=vec3(.094,.051,.017)*levelB*power*(1.-smoothstep(65.,90.,dist));
+    }
+    ${end}`)
+}
 function build(scene,light,ground){
   const O=at([347,408]),kit=workbench(scene,light,'トイレ8・半円の小棟と広場',...O,11,ground)
   const {strip,slab,pipe}=kit
@@ -29,7 +87,6 @@ function build(scene,light,ground){
     const line=R=>[[0,R],...ring(R,20),[0,-R]]
     const outline=line(r).map(v=>local(...v))
     slab(outline,0,.131,gray,open?'内張り':'普通')
-    slab(outline,h-.106,h,white)
     function shell(R,y,Y,col,inside=false,div=20,mat='普通'){
       const a=[[0,R],...ring(R,div),[0,-R]]
       const points=[],faces=[]
@@ -41,7 +98,21 @@ function build(scene,light,ground){
       kit.surface(points,faces,col,mat)
     }
     shell(r,.129,h,white)
-    slab(line(r+.114).map(v=>local(...v)),h,h+.039,0xbab9b6)
+    // 2棟の塔の屋根。空撮と塔の内側から両方確認できる縦長の天窓を切り欠く。
+    if(i===2||i===6){
+      const length=i===2?17:25,half=i===2?2.95:3.18,lip=1.32
+      const cap=(poly,y,Y,col)=>slab(poly.map(q=>local(...q)),y,Y,col)
+      const roof=line(r+.114)
+      roof.push([0,-half],[-length-lip,-half],[-length-lip,half],[0,half])
+      cap(roof,h-.106,h+.039,0xbab9b6)
+      cap([[0,-half],[-lip,-half],[-lip,half],[0,half]],h-.106,h+.039,0xbab9b6)
+      cap([[-lip,-half],[-length-lip,-half],[-length-lip,half],[-lip,half]],h-.019,h+.009,0x486c78)
+      for(const v of [-half,half])edge(-length-lip-.24,v,-lip+.24,v,h+.039,h+.065,.021,0x9a9e9f)
+      for(const u of [-lip,-length-lip])edge(u,-half+.28,u,half-.28,h+.039,h+.065,.021,0x9a9e9f)
+    }else{
+      slab(outline,h-.106,h,white)
+      slab(line(r+.114).map(v=>local(...v)),h,h+.039,0xbab9b6)
+    }
     for(let j=1,a=line(r-.74);j<a.length;j++)kit.collide(local(...a[j-1]),local(...a[j]),.102)
     if(open){
       const R=32
@@ -68,12 +139,23 @@ function build(scene,light,ground){
       edge(0,start,0,lo,0,.141,.156,gray)
       edge(0,lo,0,hi,2.26,h,.138,white)
       edge(-1.7,lo,-1.7,hi,.113,.136,.248,0xc8c2bc)
-      for(const v of [lo,hi])edge(-3,v,1.71,v,.136,2.26,.033,0xb4ada6)
+      for(const v of [lo,hi])edge(i===3||i===12?-5.15:-3,v,1.71,v,.136,2.26,.033,0xb4ada6)
       if(!open){
-        edge(-1.3,lo,-1.3,hi,.14,2.26,.047,reveal,true)
-        edge(-.58,lo+.24,-.58,hi-.24,.164,2.246,.039,porcelain)
-        pipe(pt(.7,.77,hi-2),pt(.7,1.14,hi-2),.012,0x6f6c65,'鋼板')
-        for(const y of [.788,1.122])pipe(pt(-.12,y,hi-2),pt(.7,y,hi-2),.01,0x77746c,'鋼板')
+        // 88-4と88-15は戸の表面が外壁から退いた位置にある。元の歩行境界は維持。
+        const recess=i===3?2.55:i===12?3.42:.58
+        const setback=recess-.58
+        edge(-1.3-setback,lo,-1.3-setback,hi,.14,2.26,.047,reveal)
+        kit.collide(local(-1.3,lo),local(-1.3,hi),.047)
+        edge(-recess,lo+.24,-recess,hi-.24,.164,2.246,.039,porcelain)
+        if(i===6||i===9){
+          // 女性側の塔と正面2室。縦棒ではなく、開口の端に丸いつまみが付く。
+          const v=i===6||m>0?lo+1.37:hi-1.37
+          pipe(pt(-.1,.79,v),pt(.84,.79,v),.016,0x615947,'鋼板')
+          pipe(pt(.84,.79,v),pt(1.33,.79,v),.026,0x726854,'鋼板')
+        }else{
+          pipe(pt(.7-setback,.77,hi-2),pt(.7-setback,1.14,hi-2),.012,0x6f6c65,'鋼板')
+          for(const y of [.788,1.122])pipe(pt(-.12-setback,y,hi-2),pt(.7-setback,y,hi-2),.01,0x77746c,'鋼板')
+        }
       }
       start=hi
     }
@@ -82,7 +164,9 @@ function build(scene,light,ground){
     edge(0,-r,0,r,h,h+.034,.16,0xbebdb9)
     if(doors.length===2)edge(0,0,-tail-r,0,.12,h-.11,.09,white,true)
   }
+  courtPosts(kit)
   const o=kit.end()
+  courtLight(o)
   // 実写で暖色灯が当たる小便器コーナー。照度と色温度の数値は未調査。
   const mat=o.group.children.find(v=>v.name==='内張り').material
   mat.fragmentShader=mat.fragmentShader.replace('if(kind==13){\n    // 曲面','if(P.y>.14||n.y>.87)result+=max(after,night)*vec3(.61,.423,.262)*base*(.45+.55*smoothstep(.1,2.38,P.y))*(.74+.26*max(n.y,0.)); $&')
