@@ -4,6 +4,7 @@ import {serviceFronts} from './gate-rear.js'
 import {eastShelterBlocked} from './east-shelter.js'
 import {earthBlocked} from './earth-service.js'
 import {cabinetBackBlocked} from './cabinet-back.js'
+import {luxAnnexBlocked} from './lux-annex.js'
 import {kansaiSidesBlocked} from './kansai-sides.js'
 import {kansaiAnnexBlocked} from './kansai-annex.js'
 import {serviceBayBlocked} from './service-bay.js'
@@ -11,6 +12,7 @@ import {curveUnitBlocked} from './curve-unit.js'
 import {westPairBlocked} from './west-bay-pair.js'
 import {screenYardBlocked} from './screen-yard.js'
 import {panelSeamBlocked} from './panel-seam.js'
+import {dialogueEntryBlocked} from './dialogue-entry.js'
 import {kuraBlocked} from './kura-front.js'
 import {maltaBlocked} from './malta-basin.js'
 import {bambooBlocked} from './bamboo-front.js'
@@ -414,6 +416,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(eastShelterBlocked(x,z))return true
     if(earthBlocked(x,z))return true
     if(cabinetBackBlocked(x,z))return true
+    if(luxAnnexBlocked(x,z))return true
     if(kansaiSidesBlocked(x,z))return true
     if(kansaiAnnexBlocked(x,z))return true
     if(serviceBayBlocked(x,z))return true
@@ -421,6 +424,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(westPairBlocked(x,z))return true
     if(screenYardBlocked(x,z))return true
     if(panelSeamBlocked(x,z))return true
+    if(dialogueEntryBlocked(x,z))return true
     if(kuraBlocked(x,z))return true
     if(maltaBlocked(x,z))return true
     if(bambooBlocked(x,z))return true
