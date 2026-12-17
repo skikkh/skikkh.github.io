@@ -1,3 +1,5 @@
+import {jellyHill} from './jelly-hill.js'
+import {jellyVerge} from './jelly-verge.js'
 import {surveyedUtilities} from './surveyed-utilities.js'
 import {megaCanvas} from './mega-canvas.js'
 import {gardenRestroom} from './garden-restroom.js'
@@ -220,8 +222,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   progress(84)
   const eastOuter=outerStage(scene,light,guide,mobile)
   const eastInner=await eastStage(scene,light,ring,mobile)
+  const hill=jellyHill(light)
   const originalGround=terrainMap.park.ground
-  terrainMap.ground=terrainMap.park.ground=(x,z)=>sumitomoHall.level(x,z)??eastInner.level(x,z)??originalGround(x,z)
+  terrainMap.ground=terrainMap.park.ground=(x,z)=>sumitomoHall.level(x,z)??eastInner.level(x,z)??hill.level(x,z)??originalGround(x,z)
   const crossings=ringCrossings(scene,light,terrainMap.ground)
   const tactiles=tactile(scene,light,terrainMap.ground,mobile,terrainMap)
   island(scene,light,terrainMap.park)
@@ -380,6 +383,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
     pavilionNight(g.key,meshes)
     pavilionDepth(g.key,meshes)
+    if(g.key==='53'){
+      hill.install(meshes)
+      meshes.push(jellyVerge(T,light))
+    }
     g.hi=meshes
     g.lo.forEach(m=>m.visible=false)
     scene.add(...meshes)
@@ -544,5 +551,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
 }

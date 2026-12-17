@@ -1127,6 +1127,23 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
     if(length(base)<.058)base=vec3(.16,.18,.2);
     base=pow(base,vec3(.93))*vec3(1.02,1.025,1.025);
     #ifdef FACADES
+    // クラゲ館西の芝。Inochi-25、26。区画53の西斜面の外壁番号は78。斜面の緑の部分だけ。日時計の台座を除く。
+    if(venueGroup==53&&building==78.&&P.x< -8.45&&P.x> -21.32&&P.z>93.06&&P.z<110.1&&P.y<1.98&&
+       base.g>base.b+.081&&base.g>base.r+.021&&distance(P.xz,vec2(-21.232,110.809))>1.18){
+      vec2 p=P.xz;
+      float boundary=min(min(p.x+21.32,-8.45-p.x),min(p.y-93.06,110.1-p.y));
+      float rim=smoothstep(.0,.59,boundary)*(1.-smoothstep(1.54,1.98,P.y));
+      vec2 tilt=vec2(1.04,.56)*P.y;
+      vec3 cut=texture2D(grass,p*.74+tilt*.47).rgb;
+      float strands=texture2D(grain,vec2(.86*p.x+.53*p.y,.86*p.y-.53*p.x)+tilt*.99).r;
+      float north=1.-smoothstep(104.7,106.3,p.y);
+      float lush=1.-smoothstep(.44,1.24,length((p-vec2(-19.84,108.28))*vec2(1.03,.62))+.31*(strands-.49));
+      float tuft=1.-smoothstep(.26,.86,length((p-vec2(-16.52,107.34))*vec2(1.14,.51)));
+      vec3 lawn=mix(vec3(.376,.39,.207),vec3(.203,.322,.068),max(lush,tuft));
+      lawn+=north*vec3(.011,.016,.008);
+      lawn*=clamp(.94+1.16*(cut.g-.365)+.93*(strands-.5)+.46*(sampleGrit.r-.5),.49,1.42);
+      base=mix(base,lawn,rim*.90);
+    }
     if(building==12.)base=ceramics(P,n,base,sampleGrit);
     if(building==4.){
       vec2 q=P.xz-vec2(160.42825,-244.49483);

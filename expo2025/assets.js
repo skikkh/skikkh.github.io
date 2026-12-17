@@ -299,7 +299,7 @@ const hashes={
   "model/signs.webp": "10d9e26879",
   "model/sills.json": "7a4a9c0fe2",
   "model/silver.dat": "30f3d0fffe",
-  "model/siteground.dat": "c906b8fca6",
+  "model/siteground.dat": "22f3235ae8",
   "model/sky-flux.dat": "a4bfad94e0",
   "model/sky1.webp": "8510a6e9c1",
   "model/sky2.webp": "3f921e362a",

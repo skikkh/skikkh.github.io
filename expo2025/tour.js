@@ -178,6 +178,8 @@ export function controls(world,canvas,ui){
     if(world.reborn.level(x,z)!==undefined)return true
     if(world.sumitomoHall.blocked(x,z))return false
     if(world.court.blocked(x,z)||seatBlocked(x,z)||ringStreetBlocked(x,z)||queueBlocked(world.scene,x,z))return false
+    if(world.hill.blocked(x,z))return false
+    if(world.hill.level(x,z)!==undefined)return true
     if(world.sumitomoHall.level(x,z)!==undefined)return true
     const outer=world.eastOuter.access(x,z)
     if(outer!==undefined)return outer!==false
@@ -348,7 +350,7 @@ export function controls(world,canvas,ui){
     if(Number.isFinite(outer))return outer
     const seat=terraceLevel(x,z)
     if(typeof seat==='number')return seat
-    return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.hill.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
@@ -523,7 +525,13 @@ export function controls(world,canvas,ui){
       a.x=clamp(a.x+dx,-970,800);a.z=clamp(a.z+dz,-819,600);return
     }
     if(!walking())return
-    const valid=passable
+    const valid=(x,z)=>{
+      if(!passable(x,z))return false
+      // 西の坂・四段で、通路の横から高い段差を越えて落ちないようにする。
+      if(aim.mode!=='walk'||x< -19.36||x>4.53||z<85.49||z>128.1)return true
+      if(world.hill.level(a.x,a.z)===undefined&&world.hill.level(x,z)===undefined)return true
+      return Math.abs(floorAt(x,z)-floorAt(a.x,a.z))<.166
+    }
     const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.21))
     for(let j=0;j<count;j++){
       let x=a.x+dx/count,z=a.z+dz/count
