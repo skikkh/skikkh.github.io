@@ -13,6 +13,7 @@ import {serviceBay} from './service-bay.js'
 import {curveUnit} from './curve-unit.js'
 import {screenYard} from './screen-yard.js'
 import {panel,wallKit} from './glazing.js'
+import {paintedFace} from './painted-north.js'
 import {muralWall} from './mural-wall.js'
 const records=[
 {"id":"008","group":"1","label":"3-1-0","pose":[285.24122643,-205.53857521,-0.7278481,0.6857384],"bounds":[-14.8273,7.3418,-0.024,5.4405],"count":2},
@@ -380,7 +381,8 @@ function assemble(light,r){
  }else if(id==='186'||id==='225'){
   const west=id==='186'
   for(const [a,c,e,f]of r.windows){
-   bay(a,e,c,f,west?.071:.086,west?-.071:-.244,west?0x606a71:0x39434b,west?0x646769:0x555c61)
+   if(west)bay(a,e,c,f,.071,-.071,0x606a71,0x646769)
+   else bay(a-.121,e+.122,c,f,.045,-.17,0x64676b,0x302f34)
   }
   if(!west)muralWall(bay,metal,pieces)
  }else if(id==='220'){
@@ -585,12 +587,12 @@ function openRun(r){
     center.translate(0,0,-.42)
     inset=new T.Mesh(center,m.material);root.add(inset)
    }
-   const rest=shape?new T.Mesh(shape,m.material):null
+   const rest=!shape?null:r.id==='225'?paintedFace(shape,light,root):new T.Mesh(shape,m.material)
    if(rest)root.add(rest)
    state={root,rest,inset,replace:holes.length>0}
    cache.set(light,state)
   }
-  if(state.rest)state.rest.material=m.material
+  if(state.rest&&r.id!=='225')state.rest.material=m.material
   if(state.inset)state.inset.material=m.material
   if(screens){
    for(const i of panels)index[i+1]=index[i+2]=index[i]

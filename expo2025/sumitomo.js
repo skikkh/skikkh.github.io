@@ -186,7 +186,30 @@ function material(light){
      wash*=1.-smoothstep(1.22,3.27,P.y);
      light+=vec3(.33,.30,.257)*wash*(.89+.48*sky);
    }
+   if(P.z< -27.6&&P.x> -4.4&&P.x<13.&&P.y<3.6){
+     float canopy=fall((P-vec3(1.59,1.09,-29.41))*vec3(.44,.53,.72));
+     float hall=smoothstep(3.,6.08,P.x)*(1.-smoothstep(1.93,3.2,abs(P.z+32.38)));
+     float arc=fall((P-vec3(1.82,1.92,-32.47))*vec3(.19,.46,.39));
+     light+=vec3(.89,.79,.59)*canopy+vec3(.49,.44,.38)*arc;
+     light=mix(light,vec3(.91,.895,.877)*(.86+soft*.25),hall);
+   }
+   if(P.x> -4.72&&P.x<.18&&P.z<2.5&&P.z> -33.7&&P.y<5.4){
+     float i=clamp(floor((-.326-P.z)/2.291+.5),0.,12.);
+     float along=-.326-i*2.291;
+     float towards=step(P.z,-28.56);
+     along=mix(along,P.z< -30.3?-31.29:-29.31,towards);
+     vec3 led=vec3(mix(-1.51,-.77,towards),5.006+.0995*along,along);
+     vec3 rel=P-led;
+     float plane=dot(rel,vec3(.324+.0098*along,.95+.0015*(-along),-.093));
+     float hot=fall(rel*vec3(3.7,3.,3.7));
+     float q=max(-plane,0.);
+     float above=1.-smoothstep(-.4,-.015,plane);
+     float beam=exp(-dot(rel.xz,rel.xz)/(.27+.23*q*q));
+     float fade=(1.-smoothstep(1.5,2.37,abs(P.z+15.775)-15.515));
+     light+=sky*fade*(vec3(.81,.724,.587)*hot+vec3(.378,.492,.544)*beam*above);
+   }
    vec3 rgb=paint*light;
+   if(k==13.)rgb=C*(.49+.64*sky);
    if(k==5.)rgb=C*S.y;
    if(k==11.){
      float d=(P.y-.123)*17.6;
@@ -425,8 +448,9 @@ function sideLane(B){
      B.quad(pt(x,a),pt(x,b),pt(u,b),pt(u,a),t,road)
    }
    if(a<=0){
-     B.quad(V(.026,h,a),V(.026,k,b),V(.026,.02,b),V(.026,.02,a),0x978c7f,road)
-     for(const [za,zb]of [[0,-9.88],[-10.93,-26.67],[-27.72,-30.12]]){
+     const end=Math.max(-28.37,b)
+     if(a>end)B.quad(V(.026,h,a),V(.026,sideLevel(end),end),V(.026,.02,end),V(.026,.02,a),0x978c7f,road)
+     for(const [za,zb]of [[0,-9.88],[-10.93,-26.67],[-27.72,-28.37]]){
        const hi=Math.min(za,a),lo=Math.max(zb,b)
        if(hi>lo){
          const x=za===-10.93?-.008:-.06
@@ -436,12 +460,46 @@ function sideLane(B){
    }
    if(!link)B.quad(V(-3.25,h+.01,a),V(-3.25,k+.01,b),V(-3.165,k+.01,b),V(-3.165,h+.01,a),0x45403a,steel)
  }
- for(const [z,x]of [[3.34,-.18],[-30.17,.026]]){
+ for(const [z,x]of [[3.34,-.18]]){
    B.quad(V(-4.687,0,z),V(-3.399,sideLevel(z),z),V(x,sideLevel(z),z),V(x,0,z),grey,road)
  }
  B.quad(V(-.18,0,3.34),V(-.18,floor,3.34),V(-.18,floor,2.75),V(-.18,0,2.75),grey,road)
 }
+// East-069/070の画面位置を、北東端から南端までの軒の母線へ逆投影。
+// 奥側は10月12日の3地点を同時に推定した列。店側手前で軸が変わる。
+const eastSpots=[...[-.26,-2.64,-4.95,-7.21].map(z=>[-1.47,z]),
+  ...Array.from({length:9},(_,i)=>[-1.53,-.326-(i+4)*2.291]),[-.77,-29.31],[-.77,-31.29]]
+function eaveLights(B){
+ const left=V(-2.26,5.662,3.61),right=V(-2.19,1.504,-34.77)
+ const head=V(0,4.463,0),tail=V(0,1.586,-34.77)
+ const at=(u,v)=>{
+   let t=(3.61-v)/38.38
+   for(let i=0;i<4;i++){
+     const s=u/(-2.26+.07*t)
+     t=(s*3.61-v)/(34.77+s*3.61)
+   }
+   // 取付軸は描画側と同じ42枚の軒板を2三角形ずつに割って決める。
+   const i=Math.floor(42*t),l=i/42,r=(i+.997)/42
+   const a=mix(left,right,l),b=mix(head,tail,l),c=mix(head,tail,r),d=mix(left,right,r)
+   const point=V(u,0,v)
+   const area=(p,q)=>(p.x-u)*(q.z-v)-(p.z-v)*(q.x-u)
+   const plane=area(c,a)*area(a,b)>=0?new T.Plane().setFromCoplanarPoints(a,b,c):new T.Plane().setFromCoplanarPoints(a,c,d)
+   if(plane.normal.y>0)plane.negate()
+   point.y=-plane.distanceToPoint(point)/plane.normal.y
+   return [point,plane.normal]
+ }
+ for(const [x,z]of eastSpots){
+   const [p,normal]=at(x,z)
+   const lens=h=>p.clone().addScaledVector(normal,h)
+   // 順に枠・凹んだ反射板・光源。軒天の下向きにそろえ、上面へ突き抜けない。
+   B.rod(lens(-.004),lens(.015),.066,0x564738,steel,14,.069)
+   B.rod(lens(.015),lens(.02),.06,0xc8c5bb,steel,14,.057)
+   B.rod(lens(.02),lens(.022),.044,0xfff7de,13,14)
+ }
+}
+
 function cladding(B,detail){
+ if(detail)eaveLights(B)
  const a=V(),e=V(6,0,-5.46)
  const n=V(.6737,0,.739).normalize(),w=e.length()
  wall(B,a,e,n,t=>t<3.99?4.463-.749*t/3.99:3.721,floor,detail)
@@ -455,7 +513,7 @@ function cladding(B,detail){
  eastWall(0,-9.88)
  eastWall(-10.93,-26.67)
  if(detail)planterBoards(B)
- eastWall(-27.72,-30.12)
+ eastWall(-27.72,-28.37)
  for(const z of [-10.405,-27.195]){
    const y0=sideLevel(z)
    B.box(.032,1.12+y0,z,.087,2.294,1.065,0x37302d,steel)
@@ -467,14 +525,303 @@ function cladding(B,detail){
      B.rod(V(-.037,y0+.99,z+.38),V(-.037,y0+.99,z+.236),.017,silver,steel)
    }
  }
- B.box(2.947,1.068,-30.16,6.0,2.464,.11,0x815339)
- B.box(5.964,1.443,-32.48,.1,3.12,4.79,0x665145)
- B.quad(V(-.05,1.97,-30.15),V(6,1.97,-30.15),V(6,6.57,-30.15),V(-.05,3.36,-30.15),0x8d6b50)
+ shopShell(B,detail)
+ B.quad(V(-.05,1.97,-30.15),V(4.24,1.97,-30.15),V(4.24,5.744,-30.15),V(-.05,3.36,-30.15),0x8d6b50)
  B.box(41.0,.39,-.678,.075,.844,.612,0x835b39)
 }
+// 店舗の角からギャラリー側へ。実際の地表の沈み込みは点群の下限で打切り。
+const shopFloor=sideLevel(-30.17)
+const passageEdge=[[-4.687,-34.82],[10.4,-34.82],[10.4,-29.55],[5.96,-29.55],[5.96,-28.37],[.026,-28.37]]
+function inPassage(x,z){
+ return z>=-34.82&&z<=-28.37&&x>=-4.687&&x<=(z> -29.55?5.96:10.4)
+}
+function passage(B){
+ const f=shopFloor
+ const strip=(a,b,c,d,y,t,k=road,g=1)=>B.quad(V(a,y,c),V(b,y,c),V(b,y,d),V(a,y,d),t,k,g)
+ B.quad(V(-4.687,0,-34.82),V(-3.399,f,-34.82),V(-3.399,f,-30.17),V(-4.687,0,-30.17),0x657036,road)
+ strip(-3.399,.026,-34.82,-30.17,f,grey)
+ strip(.026,5.96,-34.82,-28.37,f,grey)
+ for(let i=1;i<passageEdge.length;i++){
+   const [x,z]=passageEdge[i-1],[u,v]=passageEdge[i]
+   if(x===-4.687){
+     B.quad(V(x,0,z),V(-3.399,f,z),V(u,f,v),V(u,0,v),0x8d8278,road)
+   }else B.quad(V(x,0,z),V(u,0,v),V(u,f,v),V(x,f,z),0x8d8278,road)
+ }
+ // 白い側帯と灰色の通路。ショップから見て奥が＋u。
+ for(const [a,b,t]of [[-34.82,-33.5,0xf9f6f4],[-33.5,-30.94,0x9e9c99],[-30.94,-29.55,0xf9f6f4]])strip(5.96,10.4,a,b,f,t)
+ for(const x of [6.28,6.576,6.872])for(const sign of [-1,1]){
+   const p=(u,z)=>V(x+u,f+.004,-32.82+sign*z)
+   const back=(u,z)=>V(x-u,f+.004,-31.494+sign*z)
+   B.quad(back(0,0),back(-.166,.298),back(-.044,.298),back(.122,0),0xf7f6f5,road)
+   B.quad(p(0,0),p(-.166,.298),p(-.044,.298),p(.122,0),0xf7f6f5,road)
+ }
+ for(let i=0;i<14;i++){
+   const z=-30.293+i*.138
+   strip(.047,3.505,z,z+.137,f+.009,0xc5915e,hinoki,.91+(i*11%17)*.01)
+ }
+}
+function shopBarrier(x,z){
+ if(x< -2.97||z< -34.38||x>10.04)return true
+ if(Math.abs(x-.53)<.429&&Math.abs(z+33.12)<.423)return true
+ if(x<.29&&x>-.298&&z> -30.53)return true
+ if(z> -30.55&&x>.28&&x<1.036)return true
+ if(z> -29.01&&x>1.03&&x<2.92)return true
+ if(z> -30.548&&x>=2.765&&x<4.45||z> -29.32&&x>.1&&x<5.98)return true
+ if(x>4.02&&x<4.53&&z> -30.56||x>4.5&&x<5.92&&z> -29.909)return true
+ if(x>4.67&&x<6.26&&[-34.483,-32.244,-32.059,-29.86].some(t=>Math.abs(z-t)<.239))return true
+ if(x>5.68&&(z< -34.38||z> -30.15))return true
+ if(x>6.07&&x<7.99&&z> -32.315&&z< -31.774||x>7.017&&x<7.99&&z> -33.663&&z< -32.25)return true
+ return x>6.01&&(z> -30.283||z< -34.098)
+}
+// 小文字列は右寄せ2段。向かって右は南面で－u、東面で＋v。
+function shopName(B,o,right){
+ const glyph={
+   U:'090212506269',N:'00096069',K:'0009 690360',O:'190702105062675919',
+   W:'0910355069',F:'000969 0454',R:'00095967655404 2460',E:'69090060 0454',
+   S:'69190706156463615000',T:'0969 3930',H:'0009 6069 0464',P:'00095967655404'
+ }
+ function word(text,d,y,h){
+   const a=h/9
+   for(const g of text){
+     for(const stroke of glyph[g].split(' ')){
+       const at=i=>lift(o,y+a*Number(stroke[i+1])).addScaledVector(right,d+a*Number(stroke[i]))
+       for(let i=2;i<stroke.length;i+=2){
+         const p=at(i-2),q=at(i)
+         B.rod(p,q,.083*h,0xfffaff,lamp,6)
+       }
+     }
+     d+=a*8.65
+   }
+ }
+ word('UNKNOWN',-.932,.018,.111)
+ word('FOREST',-.825,-.132,.111)
+ word('SHOP',-.087,-.117,.243)
+}
+function shopShell(B,detail){
+ const f=shopFloor,ink=0x201e20,wood=0xb18359,chalk=0xf3efe9
+ const box=(x,y,z,w,h,d,t,k,g)=>B.box(x,f+y,z,w,h,d,t,k,g)
+ // 柱、庇の裏面、店内の壁と開口見込み
+ box(.53,1.43,-33.12,.445,2.86,.436,0x595452,steel)
+ const ceiling=(x,z)=>V(x,sideTop(z)+x*.163,z)
+ for(let j=0;j<7;j++){
+   const a=5.96*j/7,b=a+5.96/7
+   B.quad(ceiling(a,-34.82),ceiling(b,-34.82),ceiling(b,-29.55),ceiling(a,-29.55),0xe9c8a0,hinoki,1-.018*(j%4))
+ }
+ box(1.78,1.36,-28.343,3.57,2.72,.104,0x3b3028)
+ box(3.511,1.375,-29.31,.119,2.75,1.952,0x2b2321)
+ box(1.773,2.473,-29.281,3.56,.103,1.934,0x24482a)
+ box(1.627,2.674,-30.397,3.91,.518,.473,ink)
+ box(-.084,2.674,-29.299,.488, .518,1.724,ink)
+ box(.038,1.206,-30.249,.18,2.412,.157,ink)
+ for(const u of [.146,3.374])box(u,1.206,-30.208,.106,2.412,.143,chalk)
+ box(1.761,2.367,-30.245,3.183,.094,.116,chalk)
+ box(.046,2.368,-29.266,.118,.094,1.84,chalk)
+ box(.053,1.206,-28.421,.121,2.41,.096,chalk)
+ box(3.916,1.604,-30.225,.747,3.208,.136,wood,roof)
+ box(4.236,1.661,-29.957,.106,3.322,.646,wood,roof)
+ box(5.11,1.694,-29.578,1.74,3.388,.095,wood,roof)
+ box(4.76,1.052,-29.646,.921,2.106,.075,ink,steel)
+ box(2.776,.406,-34.803,6.539,.812,.041,0x68615a)
+ if(detail){
+   shopName(B,V(.967,f+2.676,-30.642),V(-1,0,0))
+   shopName(B,V(-.34,f+2.676,-29.457),Z)
+   for(let i=0;i<25;i++){
+     const y=.218+i*.121
+     box(3.914,y,-30.302,.714,.118,.032+(i%5)*.023,i%3===0?0xb37a50:0xd29e68,roof)
+   }
+   for(const z of [-31.638,-33.685])for(const x of [.96,3.21,5.03]){
+     const p=ceiling(x,z)
+     B.rod(lift(p,-.027),p,.055,ink,steel,12)
+     B.rod(lift(p,-.031),lift(p,-.027),.038,0xfffee3,lamp,12)
+   }
+ }
+ gallery(B,detail,box)
+}
+// 展示室はショップからの観測範囲。開いた建具の状態は10月12日。
+function gallery(B,detail,box){
+ const white=0xf9f6f0,edge=0x171719,metal=0xa3a3a6,f=shopFloor
+ const upper=3.28,head=2.18
+ box(5.96,upper+.09,-32.22,.15,.18,5.18,0xab875f,roof)
+ for(const z of [-34.52,-32.16,-29.8])box(5.956,1.098,z,.131,2.196,.146,edge,steel)
+ for(const z of [-34.69,-29.68])box(5.96,1.628,z,.153,3.256,.261,0x84684c,roof)
+ box(5.95,head,-32.16,.15,.142,4.88,edge)
+ box(5.95,upper,-32.16,.15,.123,4.88,edge)
+ for(let i=0;i<=4;i++){
+   const z=-34.52+i*1.18
+   box(5.96,2.73,z,.159,1.02,.122,edge,steel)
+   if(i<4)box(5.971,2.73,z+.59,.021,1.02,1.058,0xe6e9e8,lamp,.91)
+ }
+ for(const z of [-34.46,-32.244,-32.06,-29.86]){
+   for(const u of [4.925,5.904])box(u,1.051,z,.104,2.102,.068,edge)
+   for(const y of [.095,2.034])box(5.415,y,z,.878,y<1?.19:.136,.068,edge)
+   box(5.415,1.078,z,.881,1.777,.025,0xc6c7c2,steel)
+   box(5.717,2.099,z,.296,.065,.079,metal,steel)
+ }
+ for(const z of [-34.816,-29.552]){
+   box(8.2,1.575,z,4.4,3.15,.052,white)
+   for(const y of [.194,2.646])box(8.2,y,z+(z< -32?.04:-.04),4.4,.038,.048,0xfffce4,lamp,1.08)
+ }
+ box(8.2,3.194,-32.185,4.4,.112,5.248,white)
+ for(const z of [-34.08,-30.272]){
+   box(8.2,2.887,z,4.4,.316,1.477,white)
+   box(8.2,3.053,z+(z< -32?.724:-.724),4.4,.03,.104,0xfff9ed,lamp,1.17)
+ }
+ // 遠い壁の位置は特定できていない。区間の切断面は白色で閉じておく。
+ box(10.409,1.579,-32.185,.025,3.158,5.27,white)
+ if(!detail)return
+ for(const [x,z]of [[7.62,-33.31],[7.62,-32.07],[6.31,-32.07]]){
+   const p=V(x,f,z)
+   B.rod(p,lift(p,.026),.133,metal,steel,16)
+   B.rod(lift(p,.025),lift(p,.96),.026,metal,steel,10)
+   B.rod(lift(p,.86),lift(p,.98),.038,edge,steel,10)
+ }
+ box(7.62,.903,-32.69,.01,.062,1.243,edge)
+ box(6.965,.903,-32.07,1.31,.062,.01,edge)
+ box(7.431,.365,-32.384,.374,.703,.528,0xba884e,roof)
+ box(7.431,.043,-32.384,.409,.086,.554,0x443a30)
+ box(7.62,1.188,-33.31,.033,.437,.411,white)
+ for(let i=0;i<5;i++){
+   const p=V(6.359+.907*i,f+3.128,-32.21)
+   B.rod(p,lift(p,.014),.059,metal,steel,12)
+   B.rod(lift(p,-.004),p,.048,0xffffff,lamp,12)
+ }
+}
+
+function merchandise(root,mat,mobile){
+ const g=new T.Group()
+ g.name='住友館　ショップと展示室'
+ root.add(g)
+ const B=batch(),glass=batch(),f=shopFloor,edge=0x211e1c,wood=0xc79563,milk=0xf6f4ee
+ const pt=(x,y,z)=>V(x,f+y,z)
+ const box=(x,y,z,w,h,d,t,k,s)=>B.box(x,f+y,z,w,h,d,t,k,s)
+ // ガラスの棚、黒枠とロック、上下の冊子、上の立看板。
+ const x0=.18,x1=.676,z0=-29.661,z1=-28.595
+ for(const x of [x0,x1])for(const z of [z0,z1])box(x,.496,z,.02,.97,.02,edge,steel)
+ for(const y of [.158,.985]){
+   for(const x of [x0,x1])box(x,y,-29.128,.02,.023,1.08,edge,steel)
+   for(const z of [z0,z1])box(.428,y,z,.511,.023,.023,edge,steel)
+ }
+ for(const y of [.162,.583,.987])glass.quad(pt(x0,y,z0),pt(x1,y,z0),pt(x1,y,z1),pt(x0,y,z1),milk)
+ for(const x of [x0,x1])glass.quad(pt(x,.156,z0),pt(x,.98,z0),pt(x,.98,z1),pt(x,.156,z1),milk)
+ for(const z of [z0,z1])glass.quad(pt(x0,.156,z),pt(x1,.156,z),pt(x1,.98,z),pt(x0,.98,z),milk)
+ box(.428,.089,-29.128,.49,.148,1.051,milk)
+ box(.163,.918,-29.13,.028,.057,.076,edge,steel)
+ box(.177,.563,-29.13,.005,.761,.006,0x6c746e,steel)
+ for(const y of [.18,.599,1.004]){
+   box(.44,y,-29.134,.394,.014,.973,0x67983b)
+   if(y<1)for(let i=0;i<4;i++){
+     const z=-29.485+i*.237
+     box(.395,y+.023,z,.26,.029,.177,i%2?milk:0xc9dce4)
+   }
+ }
+ for(const z of [-29.341,-28.925]){
+   box(.456,1.044,z,.078,.065,.207,wood,roof)
+   B.block(pt(.457,1.181,z),V(.031,-.004,0),V(.056,.286,0),V(0,0,.21),z< -29?0x496f6d:0x5e8b51)
+   B.block(pt(.497,1.13,z),V(.024,.007,0),V(-.108,.236,0),V(0,0,.021),wood)
+ }
+ // 白色の引戸、L字棚、レジ。箱と冊子は写真から読めるまとまりだけを置く。
+ box(3.212,.329,-29.35,.44,.586,1.781,milk)
+ box(2.522,.329,-28.57,1.348,.586,.369,milk)
+ box(1.001,.498,-28.696,.768,.965,.481,milk)
+ box(1.002,.997,-28.706,.784,.04,.509,0xbcb6ac)
+ box(1.114,1.664,-28.412,.891,1.375,.058,0x272320)
+ box(1.763,1.187,-28.461,.318,2.296,.113,0xd1b89b)
+ for(let i=0;i<4;i++){
+   const z=-30.002+i*.426
+   box(2.985,.32,z,.018,.516,.421,milk)
+   box(2.967,.421,z-.133,.019,.108,.018,edge,steel)
+ }
+ for(const [i,h]of [.645,1.085,1.524].entries()){
+   box(3.216,h,-29.326,.5,.042,1.827,wood,roof)
+   box(2.486,h,-28.64,1.369,.042,.473,wood,roof)
+   for(let j=0;j<7;j++){
+     const t=i===2?0xcfaf7f:i===1?0x4c6551:0xebdfca
+     box(3.144,h+.146,-30.063+j*.243,.147,.249,.186,t)
+   }
+   for(let j=0;j<6;j++)box(2.013+.183*j,h+.128,-28.69,.142,.213,.128,i===1?0x654438:i?0xbb8a57:0xeee1cb)
+ }
+ box(3.359,1.995,-29.135,.055,.578,1.021,edge)
+ box(3.326,1.995,-29.135,.016,.523,.949,0x314962)
+ // 樹状の二股と天蓋の葉。輪郭を折って両面を作る。
+ B.rod(pt(3.034,.63,-28.817),pt(3.034,1.716,-28.817),.079,0x8e5634,roof,10,.046)
+ for(const [x,z]of [[2.532,-28.817],[3.035,-29.441]])B.rod(pt(3.034,1.656,-28.817),pt(x,2.336,z),.048,0xa66536,roof,9,.036)
+ let seed=178
+ const rand=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
+ const foliage=(p,r,h)=>{
+   const a=rand()*twopi,d=V(Math.sin(a),0,Math.cos(a)),l=V(d.z*r*.51,0,-d.x*r*.51)
+   const end=p.clone().addScaledVector(d,r).addScaledVector(Y,-h)
+   const mid=lift(mix(p,end,.5),r*.24),q=mix(p,end,.42)
+   for(const s of [-1,1]){
+     const t=q.clone().addScaledVector(l,s)
+     B.quad(p,t,end,mid,[0x496f27,0x8db236,0x639927,0x548328,0x9bbc38][Math.floor(rand()*5)])
+   }
+ }
+ for(let i=0;i<(mobile?719:1280);i++){
+   const x=.2+rand()*3.072,z=-30.11+rand()*1.604
+   foliage(pt(x,2.416-.12*rand(),z),.088+rand()*.102,.037+rand()*.175)
+ }
+ for(const [x,y,z]of [[.56,2.13,-30.052],[1.56,2.035,-29.954],[2.351,2.14,-30.033],[2.71,2.017,-29.487],[2.245,2.114,-28.91],[1.058,2.07,-28.811],[.496,2.098,-29.213]]){
+   const p=pt(x,y,z)
+   B.rod(lift(p,.055),lift(p,2.452-y),.011,0xa78549,steel)
+   B.rod(lift(p,.05),lift(p,.101),.022,0xd79a50,steel,9)
+   for(let i=0;i<6;i++){
+     const a=i*pi/6,b=a+pi/6
+     B.rod(lift(p,-.063*Math.cos(a)),lift(p,-.063*Math.cos(b)),.063*Math.sin(a),0xffefcf,lamp,10,.063*Math.sin(b),1.13)
+   }
+ }
+ for(const [x,h,z,r]of [[.53,.858,-29.961,.173],[.652,.696,-30.123,.142],[.376,.622,-30.119,.149]]){
+   B.rod(pt(x,.005,z),pt(x,h,z),r,wood,roof,18)
+   B.rod(pt(x,h,z),pt(x,h+.006,z),r,0xe5c18f,roof,18)
+ }
+ for(let i=0;i<123;i++){
+   const t=rand()*twopi,r=Math.sqrt(rand())*.147
+   foliage(pt(.53+r*Math.sin(t),.896,-29.961+r*Math.cos(t)),.046,.023)
+ }
+ const L=batch()
+ lantern(L,mobile)
+ const sample=L.finish(g,'住友館　ショップ見本と壁面灯',mat)
+ const lamps=new T.InstancedMesh(sample.geometry,mat,3)
+ lamps.name=sample.name
+ sample.removeFromParent()
+ for(const [j,[x,y,z,k,a]]of [[.53,.895,-29.961,.823,.73],[-.168,1.971,-28.22,.618,.788],[-.168,1.971,-27.893,.618,.788]].entries()){
+   lamps.setMatrixAt(j,new T.Matrix4().makeRotationY(a).scale(V(k,k,k)).setPosition(pt(x,y,z)))
+   if(j)B.rod(pt(-.171,2.206,z),pt(-.017,2.206,z),.008,edge,steel)
+ }
+ lamps.computeBoundingSphere()
+ g.add(lamps)
+ seedsExhibit(B)
+ B.finish(g,'住友館　陳列と展示の箱',mat)
+ glass.finish(g,'住友館　ショーケースのガラス',new T.MeshBasicMaterial({color:0xaecfd0,transparent:true,opacity:.115,side:T.DoubleSide,depthWrite:false,forceSinglePass:true}))
+ return g
+}
+// 10月12日に入口から見える千鳥配置の部分のみ。個別の図版・QRや文は作らない。
+function seedsExhibit(B){
+ const f=shopFloor,cream=0xf6e6cc
+ for(const s of [-1,1]){
+   const z=-32.184+s*2.298
+   for(let j=0;j<14;j++){
+     const x=6.25+j*.296,stem=z+s*.098
+     B.rod(V(x,f,stem),V(x,f+2.767,stem),.016,0xfffcf7,0,7)
+     for(let k=0;k<4;k++){
+       const y=f+.452+k*.544+(j%2)*.272
+       const t=s<0?[0xe7d4b7,0xf4a950,0xffb934,0xecc02c][Math.floor(j/4)]:[0xf2b1ae,0xffcd43,0xdde770,0xbadd55][Math.floor(j/4)]
+       B.box(x,y,z,.259,.253,.261,cream)
+       B.box(x,y,z-.133*s,.26,.253,.009,t)
+       B.box(x,y,z-.14*s,.239,.226,.007,0xfffcf5)
+       if(k===3||j%3===1){
+         const p=V(x,y+.128,z)
+         B.rod(p,lift(p,.062),.005,t)
+         for(const a of [-1,1])B.rod(lift(p,.051),add(p,.048*a,.084,0),.009,t,6,.022)
+       }
+     }
+   }
+ }
+}
+
 const ironColor=0x49413d
 // 点群の段差は0.15m格子で2段。北外周舗装を0mとする。
 function height(x,z){
+ if(inPassage(x,z))return shopFloor*slope(x)
  if(x< -4.687||x>16.27||z< -30.17||z>3.34)return
  if(x<-.18||x<.026&&z<0)return sideLevel(z)*slope(x)
  if(z< -14.7||z>2.75)return
@@ -488,6 +835,7 @@ function height(x,z){
 }
 function paving(B){
  sideLane(B)
+ passage(B)
  const slab=(x0,x1,z0,z1,y0,y1=y0)=>{
    B.quad(V(x0,y0,z0),V(x1,y1,z0),V(x1,y1,z1),V(x0,y0,z1),grey,road)
  }
@@ -1003,7 +1351,7 @@ function forest(B,mobile){
 }
 // 開口と地形は同じローカル座標を参照。施工図のない室内の接続距離は案内用。
 export function sumitomoOpening(shape){
- const rim=[[-4.687,-30.17],[.026,-30.17],[.026,-14.7],[16.27,-14.7],[16.27,2.75],[-.18,2.75],[-.18,3.34],[-4.687,3.34]]
+ const rim=[...passageEdge,[.026,-14.7],[16.27,-14.7],[16.27,2.75],[-.18,2.75],[-.18,3.34],[-4.687,3.34]]
  shape.holes.push(new T.Path(rim.map(([x,z])=>{const p=east(x,0,z);return new T.Vector2(p.x,-p.z)})))
 }
 function trim(list){
@@ -1047,7 +1395,7 @@ export function sumitomo(scene,light,low,mobile){
  make('住友館　HP屋根と折れ棟',b=>{shell(b);soffit(b);signs(b)})
  const coarse=make('住友館　遠景の外壁',b=>cladding(b,false))
  make('住友館　入口の段差',b=>{paving(b);entryDoor(b)})
- let boards,benches,rack,grove,lights,nursery
+ let boards,benches,rack,grove,lights,nursery,shop
  const receive=(camera,pointer)=>lights?.take(camera,pointer)??false
  const drop=o=>{o.removeFromParent();o.geometry.dispose()}
  function update(pos){
@@ -1056,6 +1404,17 @@ export function sumitomo(scene,light,low,mobile){
    const near=gap<(mobile?43:68)
    const booth=Math.hypot(x-7.52,z+3.65)<(mobile?23:38)&&pos.y<7
    const distance=Math.hypot(x+.12,Math.max(0,z+10.93,-26.67-z),Math.max(pos.y-3,0))
+   const toShop=Math.hypot(Math.max(-.5-x,0,x-6),Math.max(-34.8-z,0,z+28),Math.max(pos.y-3,0))
+   const browsing=toShop<(mobile?9:15)&&pos.y<6
+   if(browsing&&!shop)shop=merchandise(root,mat,mobile)
+   if(shop){
+     shop.visible=browsing
+     if(toShop>(mobile?14:21)||pos.y>9){
+       shop.removeFromParent()
+       shop.traverse(o=>{if(o.isMesh){o.geometry.dispose();if(o.isInstancedMesh)o.dispose();if(o.material!==mat)o.material.dispose()}})
+       shop=undefined
+     }
+   }
    const shelfVisible=x<.2&&pos.y<5&&distance<(mobile?8.5:14)
    if(shelfVisible&&!nursery)nursery=seedlings(root,mat,mobile)
    if(nursery){
@@ -1109,12 +1468,13 @@ export function sumitomo(scene,light,low,mobile){
      if(z<3.89&&z>2.876&&Math.abs(x+3.676)<.547)return true
      return parasols.some(([u,v])=>(x-u)**2+(z-v)**2<.079)
    }
+   if(inPassage(x,z)||x<-.216&&x>=-4.687&&z< -30.1&&z> -35.04)return shopBarrier(x,z)
    if(x<-.216){
      if(z< -30.17||x< -4.69)return false
      if(x< -2.97)return z< -10.88||z> -9.89
      if(x>-.557&&z< -10.94&&z> -26.63)return true
      if(Math.abs(x+1.6)<.239&&[-3.03,-5.72,-8.08,-9.39].some(q=>Math.abs(q-z)<.228))return true
-     return z< -29.96||z>2.73
+     return z>2.73
    }
    if(x>41.24||z< -45.76)return false
    if(z>2.008)return (x>5.925&&x<6.5||x>.849&&x<1.343)&&z<2.705

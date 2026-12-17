@@ -1,6 +1,7 @@
 // 第110回基準。棟ごとの測定は「設備・交通51棟」の部材.tsvを参照。
 // 座標は場内m。既存の高精細区画にだけ追従し、地形・衝突・共通照明には介入しない。
 import * as T from './lib/three.module.min.js'
+import {hallCounter,trimHallCounter} from './hall-counter.js'
 import {utilityParts} from './utility-parts.js'
 
 function build(parts,material,id) {
@@ -152,7 +153,7 @@ function removeHull(meshes) {
 
 export function surveyedUtilities(scene,light,byGroup){
   const items=new Map(),mat=light.material(5,null,[1,1,1],true)
-  let tower=false,south=false
+  let tower=false,south=false,hall=false
   return {
     install(key,meshes){
       const data=utilityParts[key]
@@ -161,10 +162,11 @@ export function surveyedUtilities(scene,light,byGroup){
       if(key==='46')south=southOpening(meshes)
       if(key==='68')cellLight(meshes)
       if(key==='64'){tower=removeHull(meshes);roundVessels(meshes)}
+      if(key==='55')hall=trimHallCounter(meshes)
       if(items.has(key))return
       const list=[]
       for(const [i,parts] of data){
-        const obj=build(parts,i===102?eastLowLight(light):i===101?northSteel(light):i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
+        const obj=i===224?hallCounter(light,mat):build(parts,i===102?eastLowLight(light):i===101?northSteel(light):i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
         if(i===99)obj.add(eastInformation(light))
         if(i===155)obj.add(foodName(light))
         scene.add(obj)
@@ -182,7 +184,7 @@ export function surveyedUtilities(scene,light,byGroup){
           if(obj.parent!==host)host.add(obj)
         }
         const s=obj.geometry.boundingSphere
-        obj.visible=!!byGroup[key].hi&&(id!==211||south)&&(id===232?tower:s.center.distanceToSquared(p)<(s.radius+110)**2)
+        obj.visible=!!byGroup[key].hi&&(id!==224||hall)&&(id!==211||south)&&(id===224|| (id===232?tower:s.center.distanceToSquared(p)<(s.radius+110)**2))
       }
     }
   }

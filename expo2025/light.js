@@ -234,7 +234,8 @@ void main(){
   vec3 view=normalize(cameraPosition-P);
   float dist=distance(P,cameraPosition);
   float r=length(P.xz);
-  float occ=1.;
+${paving&&!film?`  float eastTrack=0.,hallFinish=0.,hallSoffit=0.;
+`:''}  float occ=1.;
   float gloss=.025;
   float vitrified=.47;
   float chowa=0.,kaze=0.,workStone=0.,workPale=0.${paving?',forestPavers=0.':''};
@@ -296,7 +297,108 @@ void main(){
     float blend=inside*(1.-smoothstep(120.,760.,dist)*.47);
     blend=max(blend,ringway);
     base=mix(ortho*1.05,plaza,blend);
-    if(P.x< -291.&&P.x> -366.&&P.z< -184.&&P.z> -254.){
+${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3より北では61番の境を含め変更しない。
+    float eastDrain=0.;
+    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&r<406.&&abs(P.y)<.08){
+      float delta=r-340.55;
+      // 676-1・4。接線に直交する灰色の溝と白い境石が交わる位置。
+      float turn=dot(vec2(-.32045131,.94726499),P.xz);
+      // E11-01・RL-out06/07。窓口の先で白い縁が終わり、二色が直接接する。
+      float endStone=dot(vec2(-.5012129,.8653240),P.xz);
+      float support=smoothstep(16.3,18.89,P.z)*(1.-smoothstep(.0,8.7,endStone));
+      float hall=smoothstep(.0,.047,turn);
+      float aa=clamp(.48*fwidth(r),.00055,.06);
+      float inner=1.-smoothstep(-aa,aa,delta);
+      float track=smoothstep(333.7,337.72,r)*support;
+      float outer=step(31.56,P.z)*(1.-smoothstep(346.3,352.,r))*(1.-green);
+      // 87-2/3/4、675-0。壁画側の暗い通路と北側の淡色舗装の間。植樹床・建物内は含めない。
+      vec2 wall=P.xz-vec2(298.7117,177.9034);
+      float u=dot(wall,vec2(.95859533,.28477183));
+      float v=dot(wall,vec2(-.28477183,.95859533));
+      float acrossWall=clamp(.48*fwidth(v),.001,.12);
+      // 外側に延びた広場の北縁は円の半径方向と約2.1度ずれる。
+      float hallFront=smoothstep(-72.85-acrossWall,-72.85+acrossWall,v);
+      float crossingLimit=outer;
+      hallFront*=1.-smoothstep(-5.05-acrossWall,-5.05+acrossWall,v);
+      hallFront*=1.-smoothstep(51.8,52.5,u);
+      // E11-02・03・06。軒下の実測境。扉と袖壁の投影に沿い、建物内は外す。
+      float apronArc=length(P.xz-vec2(381.038,161.339))-37.856;
+      float arcAA=clamp(.5*fwidth(apronArc),.001,.085);
+      float apronZone=0.;
+      if(P.x>341.&&P.x<366.&&P.z>128.24&&P.z<179.4){
+        float north=362.4-P.x+.6*(P.z-128.53);
+        float south=178.86-P.z-.41*(P.x-347.57);
+        float gap=min(north,south);
+        float d=clamp(P.z-156.,0.,16.);
+        float returnX=343.781+d*(.035+d*(.0236+.000263*d));
+        float side=mix(1.,1.-smoothstep(returnX-.025,returnX+.055,P.x),smoothstep(156.23,156.46,P.z)*(1.-smoothstep(171.8,172.1,P.z)));
+        apronZone=smoothstep(-arcAA,arcAA,gap)*side*smoothstep(-6.16,-6.07,apronArc);
+      }
+      hallFront*=max(apronZone,smoothstep(33.15,33.64,length(P.xz-vec2(377.948,160.738))));
+      float sector=smoothstep(345.,347.,r);
+      hall=mix(hall,max(hall,hallFront),sector);
+      outer=mix(outer,hallFront,hall);
+      // 境石以南も広場は継続。リング側は元の敷材のまま。
+      track=mix(track,1.,hallFront*hall*step(340.55,r));
+      float route=track*mix(outer,1.,inner);
+      float crossAA=clamp(.48*fwidth(turn),.00055,.06);
+      float slit=(1.-smoothstep(.039-aa,.039+aa,abs(delta)))*(1.-smoothstep(-crossAA,crossAA,turn));
+      float across=(1.-smoothstep(.036-crossAA,.036+crossAA,abs(turn)))*step(.079,delta);
+      float stone=(1.-smoothstep(.065-aa,.065+aa,abs(delta-.033)))*smoothstep(-crossAA,crossAA,turn)*(1.-smoothstep(-crossAA,crossAA,endStone));
+      vec3 speck=texture2D(grain,road*.83).rgb;
+      float closeUp=1.-smoothstep(.002,.015,aa);
+      float chip=noise2(P.xz*128.7)+.49*noise2(P.xz*241.3);
+      float wave=.859+.328*speck.r+.162*(speck.g-.5)+.307*chip*closeUp;
+      vec3 grey=vec3(.855,.867,.925)*wave;
+      vec3 ochre=vec3(.867,.781,.747)*wave;
+      grey*=mix(vec3(1.),vec3(.602,.641,.654),hall);
+      vec3 coating=mix(grey,ochre,inner);
+      if(apronZone>0.){
+        // 境の細い明線。広場側の粒を軒下まで引き込まない。
+        float flatSide=1.-smoothstep(-arcAA,arcAA,apronArc);
+        float rim=1.-smoothstep(.032-arcAA,.032+arcAA,abs(apronArc));
+        float smoothGrain=1.+.155*(wave-1.14);
+        vec3 plain=vec3(.545,.585,.627)*smoothGrain;
+        vec3 join=mix(coating,plain,flatSide);
+        join=mix(join,vec3(.711,.745,.782)*smoothGrain,rim);
+        coating=mix(coating,join,apronZone);
+        // C扉からB扉の間。軒の先端は明線より約1m外。直射成分のみを弱める。
+        hallSoffit=apronZone*(1.-smoothstep(.13,2.73,apronArc))*(1.-smoothstep(154.9,157.45,P.z));
+      }
+      // 平行な暗い開口と細い縦桟。溝底の深さ、製品と横桟のピッチは未確認。
+      float edge=abs(fract((across>0.?turn:delta)*47.+.5)-.5);
+      float rail=(1.-smoothstep(0.,.105+aa*47.,edge))*(1.-smoothstep(.003,.014,aa));
+      vec3 band=mix(vec3(.177,.222,.273),vec3(.446,.521,.63),rail);
+      eastDrain=step(31.56,P.z)*max(slit,across*crossingLimit)*support;
+      // 674-2/4・675-1～4。既存の排水帯57、58の間で溝が視認できる範囲。
+      // 中央の機器形状は未特定。隠れた撮影点直下と既存の立体区間は触らない。
+      float channel=0.;
+      if((P.z>122.772&&P.z<133.54)||(P.z>136.325&&P.z<155.14)||(P.z>158.36&&P.z<160.985)){
+        float centre=337.856+.044*smoothstep(154.,158.36,P.z);
+        channel=1.-smoothstep(.047-aa,.047+aa,abs(r-centre));
+      }
+      hallFinish=route*hall*step(340.65,r);
+      eastTrack=route;
+      base=mix(base,coating,route);
+      base=mix(base,vec3(.944,.962,1.)*wave,stone*support);
+      base=mix(base,band,eastDrain*(1.-.53*smoothstep(.014,.053,across>0.?crossAA:aa)));
+      base=mix(base,vec3(.436,.533,.659)*wave,channel);
+      eastDrain=max(eastDrain,channel);
+      ringway=max(ringway,track*inner);
+      footpath=max(footpath,route*(1.-inner));
+      // 87-3と06OC95993C/D。通路と白い縁のみ。白帯より奥の緑地と二つの切れ目は触らない。
+      if(u>7.5&&u<52.&&v> -5.05-acrossWall&&v< -2.65+acrossWall){
+        float passage=smoothstep(-5.05-acrossWall,-5.05+acrossWall,v);
+        float pale=smoothstep(-3.15-acrossWall,-3.15+acrossWall,v);
+        passage*=1.-smoothstep(-2.65-acrossWall,-2.65+acrossWall,v);
+        vec3 face=mix(vec3(.327,.341,.386),vec3(.807,.822,.882),pale);
+        base=mix(base,face*wave,passage);
+        footpath=max(footpath,passage);
+        eastDrain=max(eastDrain,pale*passage);
+      }
+    }
+
+`:''}    if(P.x< -291.&&P.x> -366.&&P.z< -184.&&P.z> -254.){
       vec2 dd=P.xz-vec2(-320.,-255.);
       vec2 site=vec2(dot(dd,vec2(.832845,.553505)),dot(dd,vec2(-.553505,.832845)));
       float front=dot(site-vec2(-9.255,46.274),vec2(.46938,.882994));
@@ -780,7 +882,8 @@ ${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材
       }
       chip=mix(chip,.658,chowa+kaze);
       if(workStone>0.)chip=mix(chip,workStone,chowa);
-      chip*=1.-max(leafCover,green);
+${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
+`:''}      chip*=1.-max(leafCover,green);
       if(mapped)chip*=.37+.61*footpath;
       chip=max(chip,.654*quayWalk);
       if(P.y<.08||mapped)washAggregate(base,n,P.xz,chip,max(dp.x,dp.y),rain);
@@ -913,7 +1016,7 @@ ${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材
   light*=mix(vec3(.69,.621,.569),vec3(1.082,1.073,1.056),ambientLight);
   vec3 bounced=sqrt(max(vec3(.0),bounceLight.rgb))*mix(vec3(.332,.315,.271),vec3(.581,.356,.21),dusk);
   light+=bounced*(.78+.44*(1.-ambientLight))*(1.-after*.89);
-  if(kind==2||kind==1&&abs(r-323.)<18.)light+=mix(vec3(.316,.294,.297),vec3(.102,.073,.061),after)*(1.-ambientLight);
+  if(kind==2||kind==1&&abs(r-323.)<18.)light+=mix(vec3(.316,.294,.297),vec3(.102,.073,.061),after)*(1.-ambientLight)${paving&&!film?`*(1.-eastTrack*step(340.55,r))`:''};
   vec3 key=mix(vec3(.596,.507,.411),vec3(.98,.67,.307),dusk)*(1.-after*.96);
   float direct=vis*mix(lambert,sqrt(lambert),.492);
   light*=.789+.191*ambientLight;
@@ -943,7 +1046,19 @@ ${paving?`  // 368-4 と 368-0 の木陰。同じ敷材の受ける拡散光を�
     light+=vec3(.394,.354,.297)*scatter;
   }
 `:''}  float coat=(kind==0?1.25:kind==2?.64:kind==5?1.51:.26);
-  vec3 result=base*(light*occ+key*direct);
+${paving&&!film?`  if(eastTrack>0.){
+    vec3 bouncedWalk=mix(vec3(.254,.252,.307),vec3(.307,.267,.376),step(340.55,r));
+    // 674-1・87-4。案内所側は暖色側に比べ、直射光の反射が小さい。
+    bouncedWalk+=vec3(.102,.117,.063)*hallFinish;
+    // 明るいタイル向けの照り返しを細粒面から外す。木陰、夜間は対象外。
+    float matte=hallFinish*(1.-after)*(1.-dusk*.63);
+    // 直射に移る時に増える反射を、なくなる散乱光よりやや強く保つ。
+    key=mix(key,vec3(.444,.412,.47),matte);
+    key*=1.-.485*hallSoffit*matte;
+    coat*=1.-.71*matte;
+    light+=bouncedWalk*eastTrack*(1.-direct)*(1.-after)*(1.-dusk*.63);
+  }
+`:''}  vec3 result=base*(light*occ+key*direct);
   result+=key*direct*(gloss*pow(nh,36.)+min(1.13,spec*coat));
   if(kind==4)result=base;
   if(kind==7){
@@ -1116,7 +1231,7 @@ ${paving?`  // 368-4 と 368-0 の木陰。同じ敷材の受ける拡散光を�
     }
   }
   if(kind==1||(kind==2&&n.y>.72&&P.y>11.45&&r<316.)){
-    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified,${film?'1.':'chowa+kaze'});
+    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified,${film?'1.':paving?'max(eastTrack,chowa+kaze)':'chowa+kaze'});
   }
   #ifdef FACADES
   if(building==77.)result=wetWall(result,n,view,base,power,dist);

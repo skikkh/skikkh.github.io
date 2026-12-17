@@ -1,0 +1,284 @@
+// 検品224、55-0。公式674-1/2、87-4と06OC95992Cの高さ別断面。
+// 壁は十二角、円い庇は壁の中心より北へ約0.4m。手前にはE11案内柱がある。
+import * as T from './lib/three.module.min.js'
+
+const X=309.269,Z=168.798,radius=3.64,delta=Math.PI/6,yaw=.28845
+const roofX=309.372,roofZ=168.461
+const signX=301.558,signZ=159.671,sx=-.469,sz=.88319
+const half=radius*Math.tan(delta/2)
+
+const flagPoles=[
+  [322.461,176.728,322.430,176.712,9.99],
+  [324.871,177.432,324.809,177.439,9.99],
+  [327.267,178.146,327.256,178.157,10.01],
+  [329.656,178.861,329.659,178.817,10.0]
+]
+const obstacles=[
+  [-2,-1.055,.712,.219],[-1,-1.055,1.055,.316],[0,-1.055,1.055,.316],
+  [1,-.712,1.055,.219],[4,-.747,.748,.52],[-6,-.441,.68,.561]
+].map(([side,l,r,front])=>{
+  const a=yaw+(side+.5)*delta
+  return [Math.cos(a),Math.sin(a),l-.139,r+.139,radius+front+.139]
+})
+function poles(quad){
+  // 88-0、87-3。鋼管は実測下側で直径約11cm、白い根元は目地の内側。
+  const rows=[[0,.288],[.027,.288],[.044,.253],[.044,.109],[.077,.095],[.135,.074],[.152,.056],[9.84,.053],[9.88,.069],[9.954,.069],[10,.025],[10,0]]
+  for(const [x,z,X,Z,h] of flagPoles){
+    const ring=(j,i)=>{
+      const [y,r]=rows[j],s=y*.1,a=i*Math.PI/7
+      return [x+s*(X-x)+r*Math.cos(a),s*h,z+s*(Z-z)+r*Math.sin(a)]
+    }
+    for(let j=0;j<rows.length-1;j++)for(let i=0;i<14;i++){
+      quad(ring(j,i),ring(j+1,i),ring(j+1,i+1),ring(j,i+1),j===0||j===7?0x979498:0xe2e4ec)
+    }
+  }
+}
+
+// 庇の下の誘導帯も歩ける。隣棟と樹木・設備の判定は既存処理に残す。
+export function hallPass(x,z){
+  if(x>322&&x<330&&z>176.37&&z<179.25){
+    for(const p of flagPoles)if((x-p[0])**2+(z-p[1])**2<.219**2)return false
+  }
+  if(x>301.12&&x<302.02&&z>159.19&&z<160.08){
+    const dx=x-signX,dz=z-signZ
+    if(Math.abs(dx*sx+dz*sz)<.31&&Math.abs(-dx*sz+dz*sx)<.146)return false
+  }
+  const dx=x-X,dz=z-Z
+  if(Math.abs(dx)>5.77||Math.abs(dz)>6.14)return
+  const angle=Math.atan2(dx,-dz)-yaw
+  const bearing=angle< -Math.PI?angle+2*Math.PI:angle
+  const side=Math.floor(bearing/delta)
+  const d=Math.hypot(dx,dz)*Math.cos(bearing-(side+.5)*delta)
+  if(d<radius+.142)return false
+  // 角の先で隣の面に掛かるときも、先端と左右の小口に接触させる。
+  if(d<4.45){
+    for(const [c,s,left,right,front] of obstacles){
+      const u=-c*dx-s*dz
+      if(u>left&&u<right&&s*dx-c*dz>3.3&&s*dx-c*dz<front)return false
+    }
+  }
+  if((x-roofX)**2+(z-roofZ)**2<5.68**2)return true
+}
+
+// 建物の並びと面番号は保持し、同じ区画の55-1の窓・壁には触れない。
+export function trimHallCounter(meshes){
+  const changes=[]
+  for(const m of meshes){
+    const g=m.geometry
+    if(!g?.index||m.isInstancedMesh)continue
+    const a=g.index.array,p=g.attributes.position
+    const selected=[]
+    for(let j=0;j<a.length;j+=3){
+      let i=0
+      for(;i<3;i++){
+        const k=a[j+i]
+        if(p.getY(k)>2.11||(p.getX(k)-roofX)**2+(p.getZ(k)-roofZ)**2>24.01)break
+      }
+      if(i===3)selected.push(j)
+    }
+    if(selected.length)changes.push([g,selected])
+  }
+  if(changes.length!==2||!changes.some(([g,a])=>g.index.count===1182&&a.length===122)||
+    !changes.some(([g,a])=>g.index.count===78&&a.length===22))return false
+  for(const [g,ids] of changes){
+    const idx=g.index.array
+    for(const j of ids)idx[j+2]=idx[j+1]=idx[j]
+    g.index.needsUpdate=true
+  }
+  return true
+}
+
+// 一枚の表示面に英語、縦書きの日本語、窓と番号をまとめる。
+function lettering(){
+  const c=document.createElement('canvas')
+  c.width=512;c.height=1024
+  const g=c.getContext('2d')
+  g.fillStyle='#1f2025'
+  g.fillRect(0,0,512,1024)
+  g.textBaseline='middle'
+  g.textAlign='center'
+  g.fillStyle='#f2ebdf'
+  g.beginPath();g.roundRect(23,47,154,88,44);g.fill()
+  g.fillStyle='#bf081b'
+  g.beginPath();g.roundRect(26,50,148,82,41);g.fill()
+  g.fillStyle='#fbf8f4'
+  g.font='bold 46px Arial,sans-serif'
+  g.fillText('E 11',101,94,114)
+  const name='EXPOホール「シャインハット」'
+  g.fillStyle='#fff9ed'
+  for(let j=0;j<name.length;j++){
+    const ch=name[j]
+    g.save();g.translate(132,181+45.5*j)
+    g.font=j<4?'bold 44px Arial,sans-serif':'600 43px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif'
+    if(ch==='「'||ch==='」'||ch==='ー')g.rotate(Math.PI*.5)
+    g.fillText(ch,0,1)
+    g.restore()
+  }
+  g.save();g.translate(65,159);g.rotate(Math.PI*.5)
+  g.font='30px Arial,sans-serif';g.textAlign='left'
+  g.fillText('EXPO Hall “Shining Hat”',0,0,392);g.restore()
+  g.fillStyle='#eeeae4'
+  g.font='500 50px Arial,sans-serif'
+  g.fillText('EXPO Hall',328,44,213)
+  g.fillStyle='#ddd9d3'
+  g.fillRect(448,22,32,45)
+  g.fillStyle='#1f2025'
+  g.font='bold 38px Georgia,serif'
+  g.fillText('i',464,45)
+
+  // 垂れ幕の細いひだと窓越しの暗部。上下に余白を入れて縮小時の色移りを防ぐ。
+  const cloth=g.createImageData(290,444)
+  for(let y=0;y<444;y++)for(let x=0;x<290;x++){
+    const u=x+6*Math.sin(.012*x+.008*y)+.015*y
+    const f=Math.sin(u*.205)+.54*Math.sin(.39*u+1.1)+.72*Math.sin(.112*u-3.)
+    const t=(1.08-.31*Math.exp(-y/66)-.18*Math.exp((y-444)/50))*(1+.176*f+.07*Math.sin(4.77*u))
+    const i=(y*290+x)*4
+    const d=cloth.data
+    d[i]=76*t;d[i+1]=83*t;d[i+2]=101*t;d[i+3]=255
+  }
+  g.putImageData(cloth,216,96)
+  const tex=new T.CanvasTexture(c)
+  tex.anisotropy=4
+  return tex
+}
+
+function builder(){
+  const positions=[],colors=[],uv=[],indices=[]
+  function quad(a,b,c,d,color,st=[0,0,0,0]){
+    const i=positions.length/3
+    for(const p of [a,b,c,d]){
+      positions.push(...p)
+      colors.push(((color>>16)&255)/255,((color>>8)&255)/255,(color&255)/255)
+    }
+    uv.push(st[0],st[1],st[2],st[1],st[2],st[3],st[0],st[3])
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  function face(f,l,r,y,Y,d,col,uv){
+    quad(f(l,y,d),f(r,y,d),f(r,Y,d),f(l,Y,d),col,uv)
+  }
+  function block(f,l,r,y,Y,d,D,col){
+    face(f,l,r,y,Y,D,col)
+    face(f,r,l,y,Y,d,col)
+    for(const x of [l,r]){
+      const [a,b]=x===l?[d,D]:[D,d]
+      quad(f(x,y,a),f(x,y,b),f(x,Y,b),f(x,Y,a),col)
+    }
+    for(const t of [y,Y]){
+      const [a,b]=t===Y?[D,d]:[d,D]
+      quad(f(l,t,a),f(r,t,a),f(r,t,b),f(l,t,b),col)
+    }
+  }
+  function mesh(mat,name){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    g.setIndex(indices)
+    g.computeVertexNormals();g.computeBoundingSphere()
+    const m=new T.Mesh(g,mat)
+    m.name=name
+    return m
+  }
+  return {quad,face,block,mesh}
+}
+
+export function hallCounter(light,mat){
+  const body=builder(),print=builder()
+  const {face,block,quad}=body, trim=0x23242a,wall=0x544f52
+  poles(quad)
+  for(let i=-6;i<6;i++){
+    const angle=yaw+(i+.5)*delta,c=Math.cos(angle),s=Math.sin(angle)
+    const at=(u,y,d)=>[X+s*(radius+d)-c*u,y,Z-c*(radius+d)-s*u]
+    const l=-half,r=half
+    face(at,l,r,-.03,.143,0,0x605d5a)
+    face(at,l,r,.143,.165,0,0x211f21)
+    face(at,l,r,2.025,2.549,0,0x433e40)
+    if(i>=-2&&i<2){
+      face(at,l,r,.165,.641,0,wall)
+      const L=l+(i===1?.259:.012),R=r-(i===-2?.26:.012)
+      face(at,l,L,.641,2.025,0,wall)
+      face(at,R,r,.641,2.025,0,wall)
+      for(const x of [L,R]){
+        block(at,x-.031,x+.031,.665,2.026,-.237,.022,trim)
+      }
+      block(at,L,R,1.961,2.029,-.216,.025,0x191b21)
+      block(at,L,R,.665,.74,-.216,.027,trim)
+      const middle=L+(R-L)*(i===0?.491:.537)
+      block(at,middle-.034,middle+.034,.728,1.969,-.19,-.058,0x17181b)
+      for(const [a,b] of [[L+.021,middle-.023],[middle+.023,R-.021]]){
+        const left=i&1?.978:.438,right=i&1?.438:.978
+        print.face(at,a,b,.73,1.985,-.176,0xffffff,[left,.484,right,.89])
+        for(const x of [a,b])block(at,x-.015,x+.015,.73,1.976,-.172,-.112,0x24252b)
+        block(at,a,b,.738,.767,-.18,-.077,0x141622)
+      }
+      const front=i===-1||i===0?.316:.219
+      const a=L+.023-(L<-.88?.096:0),b=R-.023+(R>.88?.096:0)
+      block(at,a,b,.595,.65,-.219,front,0xc9c8ca)
+      block(at,a,b,.624,.636,front,front+.004,0x4f4f53)
+      block(at,L-.05,R+.05,.548,.607,-.002,front-.05,0x2a292d)
+      for(const u of [L+.144,R-.154])block(at,u-.02,u+.02,.444,.558,.001,front-.068,0x29282b)
+      if(i===-1)print.face(at,-.758,.758,2.068,2.451,.006,0xffffff,[.419,.919,.973,.996])
+    }else{
+      face(at,l,r,.165,2.025,0,wall)
+      // 背後の第3辺の扉と箱形設備の外形。ラベルと金物の形は未特定。
+      if(i===3){
+        block(at,-.657,.477,.008,2.132,-.02,.039,0x252529)
+        block(at,-.626,.447,.018,2.101,.038,.057,0x565458)
+        block(at,.384,.453,.818,.883,.057,.142,0x37363d)
+      }
+      if(i===4){
+        block(at,-.706,.706,.01,1.836,.002,.466,0x878388)
+        for(const k of [-.688,.018]){
+          block(at,k,k+.667,.036,1.807,.465,.488,0xa9a4a1)
+          block(at,k+.595,k+.634,.833,1.029,.488,.52,0x424042)
+        }
+        block(at,-.747,.748,1.828,1.871,-.013,.511,0x726d6b)
+      }
+      if(i===-6){
+        block(at,-.441,.68,.018,.672,-.01,.501,0x8c8888)
+        block(at,-.415,.656,.048,.654,.5,.528,0xaba9a3)
+        for(let k=0;k<2;k++){
+          const x=-.385+k*.52
+          block(at,x,x+.491,.074,.578,.528,.541,0x666364)
+          for(let j=0;j<10;j++)block(at,x,x+.49,.09+j*.049,.109+j*.049,.54,.561,0xa4a09e)
+        }
+      }
+    }
+    face(at,l,l+.011,.16,2.53,.0023,0x232128)
+  }
+  // 庇の先端と細い見切り。排煙用か照明用か特定できない下面の器具は外形のみ。
+  const polar=(a,r,y)=>[roofX+r*Math.cos(a),y,roofZ+r*Math.sin(a)]
+  const rim=[[0,2.493],[4.636,2.493],[4.735,2.54],[4.735,2.578],[4.757,2.58],[4.757,2.736],[4.739,2.754],[4.519,2.755],[4.497,2.863],[4.455,2.931],[0,2.994]]
+  const shades=[0xa9a9b4,0xb4b5bf,0x797a85,0x9a9aa2,0xd9d8dd,0xe5e6e7,0xbcbec6,0xb2b5be,0xc8cbd2,0xa6a9ad]
+  for(let j=0;j<72;j++){
+    const h=j*Math.PI/36,H=(j+1)*Math.PI/36
+    for(let k=0;k<rim.length-1;k++){
+      const [a,y]=rim[k],[b,Y]=rim[k+1]
+      quad(polar(h,a,y),polar(h,b,Y),polar(H,b,Y),polar(H,a,y),shades[k])
+    }
+  }
+  for(const off of [-.127,.131]){
+    const at=(u,y,d)=>[roofX+4.109+u,y,roofZ-.627+d]
+    block(at,off-.035,off+.035,2.38,2.494,-.032,.032,0x36343a)
+    block(at,off-.095,off+.095,2.23,2.384,-.142,.083,0xbbb9b6)
+    block(at,off-.067,off+.067,2.242,2.37,-.163,-.14,0x26282e)
+  }
+  const sign=(u,y,d)=>[signX+sx*u-sz*d,y,signZ+sz*u+sx*d]
+  block(sign,-.269,.269,0,.015,-.289,.289,0xe3e5eb)
+  block(sign,-.202,.202,.016,2.072,-.033,.033,0x5b5a60)
+  block(sign,-.199,.199,.019,2.068,-.039,.039,0x222329)
+  print.face(sign,-.199,.199,.019,2.068,.04,0xffffff,[.003,.003,.389,.997])
+  const main=body.mesh(mat,'E11 窓口・庇と案内柱')
+  const text=light.material(0,lettering(),[1,1,1])
+  text.fragmentShader=text.fragmentShader.replace('float power=duration();',`
+    // しつらえのガラスだけ空の反射と足元から戻る光を加える。
+    if(U.x>.4&&U.y<.907){
+      float a=1.-abs(dot(view,n));
+      float band=1.-smoothstep(.0,.215,abs(view.y-.093));
+      result+=(vec3(.132,.169,.221)*(.27+band*.34+a*.65)+.108*base)*(1.-after)*(1.-dusk*.64);
+    }
+    float power=duration();`)
+  main.add(print.mesh(text,'E11 表示面とカーテン'))
+  main.visible=false
+  return main
+}
