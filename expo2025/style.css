@@ -652,6 +652,7 @@ body[data-act=drone] #eventTitle,html[lang=en] #eventTitle{letter-spacing:-.014e
 .handset{display:none}
 .i-more{stroke-width:3.1}
 .handheld{
+ --walk-size:72px;--walk-bottom:66px;
  --edge:14px;--top:calc(12px + env(safe-area-inset-top));
  --bottom:calc(12px + env(safe-area-inset-bottom));
 }
@@ -692,14 +693,15 @@ body[data-act] #mediaShelf{display:none}
 .handheld .shows button[data-act=fire]{background-image:linear-gradient(transparent 28%,#021022ee),url(views/fire-297.webp)}
 .handheld .shows button[data-act=day]{background-image:linear-gradient(transparent 25%,#021925e3),url(views/day-105.webp)}
 .handheld .shows button[data-act=night]{background-image:linear-gradient(transparent 30%,#021022e8),url(views/night-1115.webp)}
-.handheld #moving{width:max-content;max-width:calc(100vw - 16px);left:50%;bottom:var(--bottom);transform:translateX(-50%);display:flex}
-.handheld #dock{padding:4px;min-width:0;gap:0;max-width:100%;background:#071d30b8}
-.handheld #dock button{font-size:12px;height:38px;gap:6px;letter-spacing:.01em;padding:0 clamp(9px,3vw,16px)}
+/* 矢印の実幅を含む操作欄を確保し、残りを各項目の左右に等分する。 */
+.handheld #moving{width:min(382px,100vw - 2 * var(--edge));left:50%;bottom:var(--bottom);transform:translateX(-50%);display:flex}
+.handheld #dock{padding:4px;width:100%;min-width:0;gap:0;background:#071d30b8}
+.handheld #dock button{flex:1 1 auto;min-width:0;font-size:12px;height:44px;gap:5px;letter-spacing:.01em;padding:0}
 .handheld #dock button svg{width:16px;height:16px}
 .handheld #dock button .i-play{padding:3.5px;width:17px;height:17px}
 .handheld :is(#movie,#map,#cameras) span,.handheld #dock .divider{display:none}
-.handheld #walking{left:calc(50% - 50vw + var(--edge));bottom:61px;gap:10px}
-.handheld #walking #stick{width:68px;height:68px;background:#061c2b63;box-shadow:0 2px 11px #00102b26;border:1px solid #e6f9ff60;backdrop-filter:blur(6px)}
+.handheld #walking{left:calc(50% - 50vw + var(--edge));bottom:var(--walk-bottom);gap:10px}
+.handheld #walking #stick{width:var(--walk-size);height:var(--walk-size);background:#061c2b63;box-shadow:0 2px 11px #00102b26;border:1px solid #e6f9ff60;backdrop-filter:blur(6px)}
 .handheld #walking #stick b{width:30%;height:30%}
 .handheld #walking #stick svg{opacity:.79}
 .handheld #walking #halt{height:32px;padding:0 10px;font-size:11px}
@@ -720,8 +722,8 @@ body:not(:is([data-mode=walk],[data-mode=roof])) #moveTools{display:none}
 #morePanel #onFoot svg{width:14px}
 #morePanel #onFoot #pace{min-width:35px}
 #morePanel #distance{font-size:10px;position:static;display:block;padding:0 1px;background:none}
-.handheld #navigator{bottom:calc(var(--bottom) + 61px);right:var(--edge)}
-.handheld #radar{display:flex;width:76px;height:76px;align-items:center;padding:3px}
+.handheld #navigator{bottom:calc(var(--bottom) + var(--walk-bottom));right:var(--edge)}
+.handheld #radar{display:flex;width:var(--walk-size);height:var(--walk-size);align-items:center;padding:3px}
 .handheld #radar span{font-size:9px;line-height:1;top:6px}
 #viewTools{justify-content:space-between}
 #morePanel .actions{display:flex;gap:4px;background:none;border:0;box-shadow:none;padding:0;flex-wrap:wrap}
@@ -748,7 +750,6 @@ body.uncluttered #viewer > :is(header,#showControls){visibility:hidden!important
 }
 @media(max-width:380px){
  .handheld{--edge:10px}
- .handheld #dock button{padding:0 9px}
  .handheld .tools{gap:4px}
  .handheld #eventsOpen{padding:0 9px}
  #morePanel #onFoot button{padding:0 6px;font-size:10px}
@@ -756,16 +757,16 @@ body.uncluttered #viewer > :is(header,#showControls){visibility:hidden!important
  #morePanel .actions button{width:32px}
 }
 @media(max-width:340px){
- .handheld #dock button{padding:0 8px;gap:4px;font-size:11px}
  .handheld #eventsOpen{font-size:11px;padding:0 7px}
  .handheld header{gap:6px}
  #morePanel #distance{display:none}
  #morePanel .actions button{width:30px}
- .handheld #navigator{bottom:calc(var(--bottom) + 57px)}
- .handheld #radar{width:66px;height:66px}
+ .handheld{--walk-size:66px;--walk-bottom:64px}
+}
+@media(max-height:545px) and (orientation:landscape) and (min-width:551px){
+ .handheld #walking{bottom:0}
 }
 @media(max-height:545px) and (orientation:landscape){
- .handheld #walking{bottom:0}
  .handheld[data-act] #walking{bottom:87px}
  .handheld #walking #stick{width:60px;height:60px}
  .handheld #walking #halt{position:absolute;bottom:68px}
@@ -1137,7 +1138,7 @@ body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
 #walk,#walkRate{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #walk:active,#walkRate:active,#pace:active,#speed:active{transform:none}
 #dock #walk{padding-right:5px;border-radius:30px 0 0 30px}
-#dock #walkRate{flex:0 0 36px;position:relative;margin-left:-1px;padding:0 5px 0 0;border-radius:0 30px 30px 0}
+#dock #walkRate{flex:0 0 36px;width:36px;position:relative;margin-left:-1px;padding:0 5px 0 0;border-radius:0 30px 30px 0}
 #dock #walkRate .i-up{width:15px;height:15px;stroke-width:2.2}
 #dock #walkRate[aria-expanded=true] svg{transform:rotate(180deg)}
 #dock #walk[aria-pressed=true]{box-shadow:none}
@@ -1168,19 +1169,17 @@ body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
 #moving:has(#speedMenu:not([hidden])) #hint,body[data-act] #speedMenu,.riding #walkRate{display:none}
 @media(hover:hover){#speedMenu button:hover{background:#84e4ff;color:#081f32}}
 @media(max-width:760px),(max-height:545px){
- .handheld #dock button{padding-inline:clamp(6px,2.25vw,13px);gap:5px}
  .transport #speed{flex-basis:46px;width:46px;min-width:46px;font-size:11px;padding:0;gap:1px}
- .handheld #dock #walkRate{flex-basis:31px;padding:0 4px 0 0}
+ .handheld #dock #walkRate{flex:0 0 34px;width:34px;padding:0 4px 0 0}
  .handheld #dock #walkRate svg{width:13px}
- #dock #walk{padding-right:4px}
- #dock #walk[aria-pressed=true]{padding-right:4px}
+ .handheld #dock #walk{padding:0 0 0 4px}
 }
 @media(max-width:354px){
- .handheld #dock button{padding-inline:5px;gap:3px;font-size:11px}
+ .handheld #dock button{gap:3px;font-size:11px}
  .transport{gap:5px;padding:5px}
 }
 @media(max-width:310px){
- .handheld #dock :is(#air,#cameras) svg{display:none}
+ .handheld #dock button:not(#walkRate) svg{display:none}
  .transport #length{display:none}
 }
 @media(max-height:318px){#speedMenu strong{display:none}#speedMenu button{height:34px}}
