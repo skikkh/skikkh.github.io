@@ -4,7 +4,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   const name='一般施設'+id
   if(meshes.some(m=>m.name===name))return
   const info={},smooth=[],pos=[],cols=[],color=new T.Color()
-  if(id==='210'||id==='192'||id==='030'||id==='223'||id==='230'||id==='122')info.count=()=>pos.length/3
+  if(id==='210'||id==='192'||id==='030'||id==='223'||id==='230'||id==='122'||id==='255')info.count=()=>pos.length/3
   function local(p,i){
     const x=p.getX(i)-X,z=p.getZ(i)-Z
     return [dx*x+dz*z,p.getY(i),dx*z-dz*x]
@@ -37,7 +37,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
     for(let i=from;i<to;i++)normal.setXYZ(i,...ns.get(id(i)).normalize())
   }
   let material
-  const street={'138':18,'122':4,'139':19,'135':17,'212':46,'192':35,'030':27,'223':52,'230':61,'276':88,'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
+  const street={'138':18,'122':4,'139':19,'135':17,'255':82,'212':46,'192':35,'030':27,'223':52,'230':61,'276':88,'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
   if(id==='210')material=finishGuest(g,light,info)
   else if(street[id]){
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
@@ -65,6 +65,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   if(id==='276')softenWest(g,material)
   if(id==='122')northFolds(g,material,info)
   if(id==='135')waterPrint(g,material,info)
+  if(id==='255')coolTimber(g,material,info)
   const mesh=new T.Mesh(g,material)
   mesh.name=name
   mesh.rotation.y=Math.atan2(-dz,dx)
@@ -2061,11 +2062,144 @@ function waterPrint(g,material,info){
     base=mix(base,vec3(U.y<.25?.927:.147),glyph);
   }`)
 }
+// 82-0 氷のクールスポット。Shinpo-12,13,16,17。屋根・軒先と既存の開口側板を維持。
+function coolSpot(ctx){
+  const {info,quad,face}=ctx
+  const entrance=facilitySection(ctx,82,t=>t.every(([x,y,z])=>x>2.66&&x<3.71&&z<-.16&&z> -1.70&&y<2.59)
+    &&t.some(p=>p[1]>2.57)&&t.some(p=>p[1]<0),2)
+  const shell=facilitySection(ctx,82,t=>t.every(([x,y,z])=>Math.hypot(x,z)>4.3&&y>.09)
+    &&t.some(q=>q[1]<2.58)&&t.some(q=>q[1]>2.57),28)
+  if(!entrance||!shell)return
+  entrance.remove()
+  // 既存投影の縦線と新規の格子が重なるのを防ぐ。開口両脇と上の傾斜を保持。
+  shell.remove()
+  const ranges=info.ice=[]
+  for(const [,t]of shell.rows){
+    const x=t[0][0]+t[1][0]+t[2][0],z=t[0][2]+t[1][2]+t[2][2]
+    const a=Math.round(Math.atan2(z,x)*6/Math.PI)*Math.PI/6
+    ranges.push([info.count(),info.count()+3,Math.cos(a),Math.sin(a),3])
+    face(...t,0xac8262)
+  }
+  // 12隅の高さは既存の屋根の取合い。内側は点群の帯、外側は既存外周との間に格子の見込みを取る。
+  const rim=[3.594,3.514,3.405,3.297,3.218,3.189,3.218,3.296,3.405,3.513,3.594,3.623]
+  const edge=Math.tan(Math.PI/12),outer=h=>4.343+.130*h
+  for(let k=0;k<12;k++){
+    const a=k*Math.PI/6,c=Math.cos(a),s=Math.sin(a)
+    const P=(x,h,z)=>[c*z-s*x,h,s*z+c*x]
+    const plate=(l,r,b,t,z,Z,tone)=>quad(P(l,b,z),P(r,b,z),P(r,t,Z),P(l,t,Z),tone)
+    const half=(h,d=0)=>(outer(h)+d)*edge
+    const top=t=>rim[(11+k)%12]*(1-t)+rim[k]*t
+    // 桟・束。各面の向きと見込みを渡す。
+    function bar(x,b,z,X,t,Z,w,d,tone,thin=0){
+      const from=info.count(),u=w/2
+      const v=(i,j,h)=>h?P(X+i*u,t,Z+j*d):P(x+i*u,b,z+j*d)
+      quad(v(-1,1,0),v(1,1,0),v(1,1,1),v(-1,1,1),tone)
+      for(const i of [-1,1])quad(v(i,0,0),v(i,1,0),v(i,1,1),v(i,0,1),tone)
+      for(const h of [0,1])quad(v(-1,0,h),v(1,0,h),v(1,1,h),v(-1,1,h),tone)
+      if(thin)ranges.push([from,info.count(),c,s,thin])
+    }
+    const atDoor=k===0||k===11
+    const b=atDoor?.115:.36,h=.971
+    if(!atDoor){
+      const w=half(b),W=half(h),first=info.count()
+      if(k===1||k===10){
+        // 入口の隣は旧下端が斜め。三角形のまま継ぐ。
+        face(P(-w,b,outer(b)),P(w,b,outer(b)),P(k===1?W:-W,h,outer(h)),0xac8262)
+      }else plate(-w,w,b,h,outer(b),outer(h),0xac8262)
+      ranges.push([first,info.count(),c,s,3])
+      quad(P(-w,b,outer(b)),P(w,b,outer(b)),P(4.228*edge,b,4.228),P(-4.228*edge,b,4.228),0x745140)
+    }
+    // 正面写真で約46周期を読み取れる範囲と全幅の比率。入口を遮らないよう上枠から始める。
+    for(let j=0;j<48;j++){
+      const t=(j+.5)/48,q=2*t-1,H=top(t)-.019
+      const lintel=(k===0&&j<20)||(k===11&&j>=28)
+      const y=lintel?2.582:atDoor?b+.245*Math.max(0,(Math.abs(q)-.18)/.82):b
+      const x=q*half(y),X=q*half(H)
+      bar(x,y,outer(y)-.013,X,H,outer(H)-.013,.024,.045,0xc09978,1)
+    }
+    // 入口から見える内側。木の柱、控え、格子と横胴縁。入口の二面をよける。
+    if(atDoor)continue
+    const side=3.472*edge
+    const height=top(.5)-.073
+    for(const [l,r,col]of [[.457,1.262,0xa98366],[1.262,1.967,0x707271],[1.967,2.534,0xa78062]]){
+      plate(-side,side,l,r,3.472,3.472,col)
+    }
+    for(const y of [.36,1.232,1.942,2.5,2.918]){
+      plate(-side,side,y,y+.058,3.43,3.43,0x986a4e)
+      quad(P(-side,y,3.43),P(side,y,3.43),P(side,y,3.475),P(-side,y,3.475),0x895c42)
+    }
+    for(let j=0;j<16;j++){
+      const x=side*((j+.5)/8-1)
+      bar(x,.24,3.47,x,top((j+.5)/16)-.05,3.47,.036,-.09,0xb48562,2)
+    }
+    const corners=k===10?[-1,1]:[-1]
+    for(const i of corners){
+      const x=i*3.29*edge
+      const crown=3.405+.0434*(c*3.29-s*x)
+      bar(x,0,3.389,x,crown,3.389,.133,-.149,0xa67653)
+      // 公式VRの柱頭と同じ方位に取る放射梁。既存屋根の傾きに従う。
+      const joist=(d,y,r)=>P(x*r/3.29+d,r*(c-s*x/3.29)*.0434+y,r)
+      for(const d of [-.058,.058])quad(joist(d,3.19,3.44),joist(d,3.19,.24),joist(d,3.407,.24),joist(d,3.407,3.44),0x9e714c)
+      quad(joist(-.058,3.19,3.44),joist(.058,3.19,3.44),joist(.058,3.19,.24),joist(-.058,3.19,.24),0xb17d57)
+      bar(x,height-.78,3.281,x*.753,3.26+.0434*(c*2.438-s*x*.753),2.438,.103,-.108,0xb48b68)
+    }
+  }
+  return true
+}
+// 桟の影の参照位置を同じ面の面外方向に合わせる。個々の桟は残し、投影間隔で材の明暗だけを抑える。
+function coolTimber(g,material,info){
+  const p=g.attributes.position,out=new Float32Array(p.count*4)
+  for(const [a,b,c,s,kind]of info.ice){
+    for(let j=a;j<b;j++){
+      const lateral=p.getZ(j)*c-p.getX(j)*s
+      const phase=lateral*24/Math.tan(Math.PI/12)
+      out.set([c,s,phase,kind===2?-1:kind===3?1:j<a+6?2:3],4*j)
+    }
+  }
+  g.setAttribute('coolBlade',new T.Float32BufferAttribute(out,4))
+  if(!material.vertexShader)return
+  const pass='varying vec4 coolPlane;\n'
+  material.vertexShader=pass+'attribute vec4 coolBlade;\n'+material.vertexShader.replace('  P=world.xyz;',`
+  P=world.xyz;
+  coolPlane=vec4(0.);
+  if(abs(coolBlade.w)>.5){
+    vec3 outDir=mat3(modelMatrix)*vec3(coolBlade.x,0.,coolBlade.y);
+    coolPlane=vec4(outDir.xz,coolBlade.z,coolBlade.w);
+    if(coolBlade.w>0.){
+      float depth=dot(position.xz,coolBlade.xy)-4.343-position.y*.13;
+      P+=outDir*(.038-depth);
+      if(coolBlade.w>1.5){
+        // 近くで表れた見込みを離れるにつれ壁内に納める。細い深度段差を接地影が拾うのを防ぐ。
+        float range=length(cameraPosition.xz-P.xz);
+        world.xyz-=outDir*.058*smoothstep(.52,1.48,range);
+      }
+    }
+  }`)
+  if(material.fragmentShader)material.fragmentShader=pass+material.fragmentShader.replace('  vec3 base=tint*col;',`
+  vec3 base=tint*col;
+  if(abs(coolPlane.w)>.5){
+    bool outside=coolPlane.w>0.;
+    vec3 panel=normalize(vec3(coolPlane.x,-.13,coolPlane.y));
+    if(dot(view,panel)<0.)panel=-panel;
+    float coolPitch=abs(dot(view,panel))/max(1.,dist);
+    if(outside){
+      // 画面上で重なる列では明暗を加算しない。木の奥行きは輪郭と入口に残る。
+      float phase=coolPlane.z/(4.343+.13*P.y);
+      float cycle=fwidth(phase);
+      float signal=(1.-smoothstep(.14,.46,cycle))*smoothstep(.019,.115,coolPitch);
+      float surface=coolPlane.w>2.5?-.036:coolPlane.w>1.5?.036:-.030;
+      float transition=.5-.5*cos(6.2831853*phase);
+      base=vec3(.647,.488,.370)*(1.+signal*(surface+.336*(transition-.5)));
+      n=normalize(mix(panel,n,.026*signal));
+    }else n=normalize(mix(panel,n,.19));
+  }`)
+}
 export function eventWalls(key,meshes,light){
   if(key==='18')build(meshes,light,'138',-32.331,-156.347,0.08318684,-0.99653397,farmCafe)
   if(key==='4')build(meshes,light,'122',66.342,-283.163,0.25883962,-0.96592031,northRoom)
   if(key==='19')build(meshes,light,'139',79.074,-56.111,0.34277202,-0.93941862,forestSide)
   if(key==='17')build(meshes,light,'135',67.717,-178.692,0.99750938,0.07053395,waterArrows)
+  if(key==='82')build(meshes,light,'255',-254.086,56.14,0.99577531,-0.09182335,coolSpot)
   if(key==='46')build(meshes,light,'212',463.044,29.692,-0.20456953,-0.97885204,japanMarket)
   if(key==='35')build(meshes,light,'192',-48.117,-156.751,0.99625432,0.08647161,manekiLanterns)
   if(key==='27')build(meshes,light,'030',-828.772,-396.1,0.55600577,-0.83117843,saunaBlock)
