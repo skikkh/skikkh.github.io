@@ -250,8 +250,27 @@ void main(){
     float green=smoothstep(.022,.056,ortho.g-ortho.r)*smoothstep(.0,.05,ortho.g-ortho.b*.96);
     float inside=1.-smoothstep(370.,545.,r);
     vec3 plaza=pave*vec3(1.29,1.37,1.5);
+    // 陸側の環状舗装。点群の色の境目を内外別に近似。海側と別の地形メッシュは従来の床。
     float ringway=smoothstep(304.,307.,r)*(1.-smoothstep(338.,340.,r));
-    if(ringway>.1){
+    float radialAA=clamp(.58*fwidth(r),.004,.38);
+    bool ringGround=!mapped&&abs(P.y)<.08&&r>301.&&r<342.&&P.z<195.+.292*P.x;
+    if(ringGround){
+      vec2 axis=P.xz/r;
+      // 61番柱の内側は06OC95894C・06OC95990Cの横断で約302.75m。
+      float east=smoothstep(292.,301.,P.x)*(1.-smoothstep(3.,12.,abs(P.z-1.23)));
+      float nearEdge=302.595+dot(axis,vec2(-.007,.099))+.16*east;
+      float farEdge=340.485+dot(axis,vec2(.030,.065))+.08*east;
+      float inset=min(r-nearEdge,farEdge-r);
+      ringway=smoothstep(-radialAA,radialAA,inset);
+    }
+    // Hikari-03・04から61番柱まで。柱の手前は白灰色で、大判の目地が続かない。
+    float paleWalk=0.;
+    if(!mapped&&P.x>246.&&P.x<304.&&abs(P.z-1.)<11.&&abs(P.y)<.08){
+      paleWalk=smoothstep(246.,264.,P.x)*(1.-smoothstep(6.,11.,abs(P.z-1.)));
+      vec3 pale=vec3(.69,.72,.764)*(.90+.22*sampleGrit.r);
+      plaza=mix(plaza,pale,paleWalk);
+    }
+    if(ringway>(ringGround?0.:.1)){
       // 細粒の舗装。大判タイルの見た目と法線はここで切り替える。
       vec2 deck=vec2(atan(P.z,P.x)*322.6,r);
       vec3 fines=texture2D(grain,road*.291).rgb;
@@ -261,6 +280,11 @@ void main(){
       vec3 warmGrey=vec3(.914,.815,.759)*(.91+.093*wear);
       float aggregate=clamp(pebble.r-.42,-.15,.244);
       vec3 strip=warmGrey*(.881+.45*aggregate+.16*fines.g+.25*sampleGrit.b);
+      if(ringGround){
+        // 写真の明暗差と点群の赤青差。個別の停留所の色は後段で指定。
+        float side=smoothstep(281.,300.,P.x)*(1.-smoothstep(8.,20.,abs(P.z-1.23)));
+        strip*=1.-.265*side*(1.-smoothstep(311.,323.,r));
+      }
       plaza=mix(plaza,strip*(.927+.073*smoothstep(.0,.0025,line)),ringway);
       green*=1.-ringway;
     }
@@ -268,9 +292,21 @@ void main(){
     green*=1.-smoothstep(0.,.23,max(0.,ortho.g-.28));
     plaza=mix(plaza,lawn,green);
     float border=abs(fract(road.x/4.)-.5);
-    plaza*=mix(.972+.028*smoothstep(.0,.012,border),1.,ringway);
+    plaza*=mix(.972+.028*smoothstep(.0,.012,border),1.,max(ringway,paleWalk));
     if(abs(P.z-.292*P.x-195.)<6. && !(P.x>200. && r>305. && r<344.)){
       plaza=mix(plaza,texture2D(wood,road*.13).rgb*vec3(1.32,1.37,1.4),.72);
+    }
+    // RL-mid36。灰色の平板側の誘導材の暗い両縁は細粒面に入る所で止める。
+    // 黄面そのものは tactile.js の300mm幅、起伏・経路を保つ。
+    if(!mapped&&P.x>244.6&&P.x<303.2&&P.z> -15.8&&P.z<2.&&abs(P.y)<.08){
+      // 169-3。折れ線の両側を角の二等分線でつなぐ。
+      vec2 at=P.xz-vec2(264.699,1.08);
+      vec2 leg=vec2(19.688,16.479);
+      float t=dot(at,normalize(leg));
+      float span=at.x+t>0.?abs(at.y-at.x*.003658):abs(dot(at,normalize(vec2(-leg.y,leg.x))));
+      float aa=clamp(.54*fwidth(span),.001,.18);
+      float rim=(1.-smoothstep(.188-aa,.188+aa,span))*min(1.,.038/aa);
+      plaza*=1.-.58*rim*(1.-ringway)*smoothstep(-length(leg),.18-length(leg),t);
     }
     float footpath=0.,leafCover=0.;
     if(mapped){
@@ -755,7 +791,7 @@ ${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材
       }
       if(workPale>0.&&col.b>col.r+.5&&abs(P.x)>320.&&abs(P.x)<445.)base.b*=1.31;
       gloss=.039;`:`    if(dist<95.){
-      float fine=max(max(darkApron,ringway),footpath);
+      float fine=max(max(darkApron,max(step(.5,paleWalk),ringGround?step(.5,ringway):ringway)),footpath);
       float apron=abs(P.x)>421.?gatePavement(P,P.x>0.):0.;
       fine=max(max(fine,quayWalk),apron);
       n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-chowa-kaze)*(1.-smoothstep(34.,95.,dist)));
