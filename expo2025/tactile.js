@@ -253,18 +253,28 @@ function batch(ground,upper=false){
       // 木床上の基板・突起。乗場と降り口まで同じ配合。地上の色は下で区別する。
       rgb.push(color[0]*.674,color[1]*.785,color[2]*.82+59)
     }
-    // 7-2/3、8-3/4、9-1、10-1/2、11-1/3、12-2/3/4。ブラジル前の横断を通る黄土色の線と横列。
-    else if(x>15.824&&x<136.94&&z>77.78&&z<121.44&&inochiTile.has(color)&&
+    // 7-2/3、8-3/4、9-1、10-1/2、11-1/3、12-2/3/4。13-0/3/4。オーストリア館前の折れを通る黄土色の線と横列。
+    else if(x>15.824&&x<144.4&&z>77.78&&z<130.25&&inochiTile.has(color)&&
       Math.abs(z-(x<94.362?81.19+(x-30.688)*(x<30.688?3.176/14.864:16.171/63.674):
         x<107.836?97.361+(x-94.362)*5.353/13.474:
-        x<126.397?102.714+(x-107.836)*10.441/18.561:113.155+(x-126.397)*8.569/11.573))<.531){
-      const w=Math.max(0,Math.min(1,(x-15.824)/3.61,(136.94-x)/6.16))
+        x<126.397?102.714+(x-107.836)*10.441/18.561:
+        x<137.97?113.155+(x-126.397)*8.569/11.573:121.724+(x-137.97)*12.359/10.288))<.531){
+      const w=Math.max(0,Math.min(1,(x-15.824)/3.61))
       const local=inochiTile.get(color)
       const cool=Math.max(0,Math.min(1,(x-45)/32))
       const east=Math.max(0,Math.min(1,(x-85)/6))
-      rgb.push(Math.round(color[0]+(local[0]-40-8*cool+10*east-color[0])*w),
-               Math.round(color[1]+(local[1]-26+11*east-color[1])*w),
-               Math.round(color[2]+(local[2]-11+5*cool-4*east-color[2])*w))
+      // 14-1・4。左折の先は下流の色に戻す。元の黄色へ戻すと強い黄が一度だけ挟まる。
+      if(x>140.36){
+        const q=Math.min(1,(x-140.36)/4.04)
+        const t=Math.min(1,(z-116)/17)
+        rgb.push(Math.round((local[0]-38)*(1-q)+color[0]*(1-.326*t)*q),
+                 Math.round((local[1]-15)*(1-q)+color[1]*(1-.21*t)*q),
+                 Math.round((local[2]-10)*(1-q)+(color[2]*(1-.2*t)+66*t)*q))
+      }else{
+        rgb.push(Math.round(color[0]+(local[0]-40-8*cool+10*east-color[0])*w),
+                 Math.round(color[1]+(local[1]-26+11*east-color[1])*w),
+                 Math.round(color[2]+(local[2]-11+5*cool-4*east-color[2])*w))
+      }
     }
     else if(inochiTile.has(color)&&((x>127&&x<176&&z> -101&&z< -91)||(x> -689&&x< -670&&z> -365&&z< -315))){
       // 250329_054・183。通路によって下地の照りと帯の青みが異なる。

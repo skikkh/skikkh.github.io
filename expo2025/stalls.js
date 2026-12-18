@@ -1,6 +1,7 @@
 // 現地で記録された3棟の外接形と軒の高さ。軒と腰の間接照明、店内の棚と機器を分離。
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
+import {restCorner,restCornerBlocked} from './rest-corner.js'
 import {contacts} from './contacts.js'
 import {channel,incandescent} from './fixtures.js'
 import {air,vert,varying} from './light.js'
@@ -12,6 +13,7 @@ const units=[
  [151.30,126.904,-50.43,3.408,2.402,2.189,3.667,3.285]
 ]
 export function boothBlock(x,z){
+ if(restCornerBlocked(x,z))return true
  if(x<140||x>154||z<109||z>130)return false
  return units.some(([u,v,theta,w,d])=>{
    const angle=theta*pi/180
@@ -138,11 +140,9 @@ function booth(parent,light,materials,letters,i){
  }
  if(i===2){
    const type=channel(near,letters,light)
-   type('AUSTRIA',V(0,h+.195,front+.227),V(0,0,1),1.297,.211,.037)
-   for(const side of [-1,1]){
-     pipe(side*.563,h+.246,front+.227,.019,.206,.019,dark)
-     box(side*.563,h+.368,front+.227,.147,.076,.114,dark)
-   }
+   // 14-3。カウンター幅より広い屋根の端に文字が載る。
+   type('AUSTRIA',V(0,h+.207,topD*.5+.234),V(0,0,1),1.489,.255,.034,materials.ink)
+   box(0,h+.201,topD*.5+.24,1.501,.017,.041,0x262837)
    box(.178,1.163,.423,.428,.236,.056,0x302f2b)
    box(.178,1.057,.398,.235,.022,.214,silver)
  }else{
@@ -210,7 +210,11 @@ function booth(parent,light,materials,letters,i){
  return near
 }
 export function stalls(parent,near,light,letters){
- const materials={body:light.material(10,null,[1,1,1]),plain:light.material(10,null,[.701,.689,.676]),shell:light.material(10,null,[.821,.812,.779]),floral:chips(light),skirt:light.material(10,null,[.167,.135,.115]),lit:light.material(11,null,[1.13,1.04,.922]),rim:incandescent(light,[1.,.777,.522],2.07,1.205),menu:sheets(light)}
+ const materials={body:light.material(10,null,[1,1,1]),plain:light.material(10,null,[.701,.689,.676]),shell:light.material(10,null,[.821,.812,.779]),floral:chips(light),skirt:light.material(10,null,[.167,.135,.115]),lit:light.material(11,null,[1.13,1.04,.922]),rim:incandescent(light,[1.,.777,.522],2.07,1.205),menu:sheets(light),ink:light.material(5,null,[.081,.096,.149])}
  const parts=units.map((_,i)=>booth(parent,light,materials,letters,i))
- return p=>{for(let i=0;i<parts.length;i++)parts[i].visible=Math.hypot(p.x-units[i][0],p.z-units[i][1],p.y-1.25)<34}
+ const corner=restCorner(parent,light)
+ return p=>{
+  corner(p)
+  for(let i=0;i<parts.length;i++)parts[i].visible=Math.hypot(p.x-units[i][0],p.z-units[i][1],p.y-1.25)<34
+ }
 }

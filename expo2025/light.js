@@ -1154,16 +1154,42 @@ ${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材
 ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
       if(earthWear>0.)n=normalize(mix(n,vec3(.0,1.,.0),earthWear*.967));
       // 10-0/4、11-0〜4、12-2〜4。クウェートの明るい縁からブラジルの前の横断へ。
-      if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x>78.&&P.x<137.&&P.z>87.&&P.z<130.){
+      if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x>78.&&P.x<157.&&P.z>87.&&P.z<151.5){
         float x=P.x,z=P.z,aa=clamp(.74*max(dp.x,dp.y),.0012,.103);
         float west=clamp((x-78.)/7.86,0.,1.);
         float lip=z-80.25-.24624*(x-45.)+.097;
         float north=x<94.34?lip:z-92.303-.338*(x-94.34)-.339*max(0.,x-113.52);
         float south=115.84+.283*(x-94.83)+.187*max(0.,x-99.95);
+        // 12-1・13-1/2。団体休憩所と黒い囲いの間から赤い席、売店の前へ。
+        // 14-1/2/3、逆向き15-2。広場から売店の見切り、折れから隣棟の手前まで。
+        float lip23=(144.73325+.842664*(z-122.)-x)*.764701-.219915*max(0.,z-131.28);
+        float along23=z-.644387*min(0.,lip23);
+        float seam23=smoothstep(118.15,119.89,along23)*(1.-smoothstep(132.43,133.24,along23));
+        // 手前の縁は連続。奥は低い点の明暗と欠測域から、入口と売店を別々に制限。
+        float extent23=mix(7.6,5.7,smoothstep(122.6,124.9,along23));
+        extent23=mix(extent23,2.84,smoothstep(124.9,126.22,along23));
+        extent23-=1.32*smoothstep(127.5,129.58,along23);
+        extent23+=1.77*smoothstep(129.98,131.32,along23);
+        float floor23=seam23*(1.-smoothstep(.624*extent23,extent23,-lip23));
+        float inside23=smoothstep(-.08,.04,-lip23);
+        if(x>126.){
+          float u=(x-108.367+.316*(z-97.464))*.953525;
+          float fence=max((132.64312-.400425*(z-105.)-x)*.92834,
+                          (z-104.95112-.760764*(x-132.5))*.79586);
+          float stall=142.-x+.18*clamp(118.-z,0.,5.)+.53*max(0.,z-118.);
+          float entry=min(fence,min(u-22.48,z-99.17));
+          stall=mix(stall,lip23,smoothstep(117.92,118.52,z));
+          north=min(stall,max(north,entry));
+          // 13-3。植樹帯の内側を除き、調査した誘導芯と周辺の見える範囲で止める。
+          float run=113.155+.74043*(x-126.397)+.46086*max(0.,x-137.97)+.4115*max(0.,x-148.258);
+          south=max(min(south,131.43),mix(south,run+5.94,smoothstep(130.78,138.,x)));
+        }
         // 入口側は実測できた切り替わり、奥は既存の植樹帯と建物手前まで。
         float field=smoothstep(-aa,aa,north)*(1.-max(green,leafCover));
         field*=1.-smoothstep(south-1.43,south+.24,z);
-        field*=smoothstep(0.,1.,west)*(1.-smoothstep(130.78,136.94,x));
+        if(z>=130.)field*=smoothstep(126.,129.9,x);
+        field*=smoothstep(0.,1.,west)*(1.-smoothstep(152.68,155.,x));
+        field=max(field,floor23*inside23*(1.-max(green,leafCover)));
         if(field>.0001){
           vec2 axis=vec2(x+.24*z,z-.24*x)*.9723873;
           float change=.86+.28*sampleGrit.b+.394*noise2(axis*119.)*(1.-smoothstep(.006,.025,aa));
@@ -1178,8 +1204,12 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           float side=min(max(westLine-.080,westEnd),max(eastLine-.076,eastEnd));
           float line=(1.-smoothstep(-aa,aa,side))*min(1.,.115/aa);
           stone=mix(stone,vec3(.529,.603,.788)*(.919+.158*sampleGrit.g),line);
+          float dark23=seam23*(1.-smoothstep(-aa,aa,lip23));
+          float band23=seam23*(1.-smoothstep(-aa,aa,abs(lip23)-.0715));
+          stone*=mix(vec3(1.),vec3(.362,.412,.448),dark23);
+          stone=mix(stone,vec3(.518,.547,.653)*(.93+.14*sampleGrit.b),band23);
           base=mix(base,stone,field);
-          chip=mix(chip,.388-.281*line,field);
+          chip=mix(chip,mix(.388-.281*line,.139,max(dark23,band23)),field);
           futureSmooth=max(futureSmooth,field);
         }
       }

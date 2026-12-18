@@ -19,6 +19,29 @@ function removeSwiss(meshes,near){
   if(removed!==(near?4754:1142))throw Error('P22 の元データと面数が合いません')
 }
 
+// signs にも旧小球が1個ある。専用の球と重なる202面だけをつぶし、他の面番号を保つ。
+// 共有頂点はなく、旧球の中心から半径1.394m、頂点残差は19mm以内。
+function removeOldBubble(scene){
+  const shell=scene.children.find(m=>m.userData.group===103&&m.userData.label==='signs')
+  const g=shell?.geometry
+  if(!g?.index||g.attributes.position.count<9535)return
+  const p=g.attributes.position, a=g.index.array
+  for(let i=9363;i<=9534;i++){
+    const r2=(p.getX(i)-156.04)**2+(p.getY(i)-.954)**2+(p.getZ(i)-134.495)**2
+    if(r2<1.87||r2>2.02)return
+  }
+  // 周囲の建物を取り替えると索引の長さが変わるので、面番号に依存しない。
+  let count=0
+  for(let i=0;i<a.length;i+=3){
+    if(a[i]<9363||a[i]>9534)continue
+    if(a[i+1]<9363||a[i+1]>9534||a[i+2]<9363||a[i+2]>9534)return
+    count++
+  }
+  if(count!==202)return
+  for(let i=0;i<a.length;i+=3)if(a[i]>=9363&&a[i]<=9534)a[i+1]=a[i+2]=a[i]
+  g.index.needsUpdate=true
+}
+
 const frag=varying+air+shade+`
 uniform float captureFloor;
 uniform sampler2D grain;
@@ -132,6 +155,24 @@ void main(){
     day=id==15?vec3(.208,.16,.115)*(.78+.29*fall(t)):vec3(.118,.117,.131)*folds;
     evening=id==15?vec3(.742,.509,.251)*(.543+.52*fall(t)+.201*y):
              vec3(.71,.763,.857)*(.29+.447*folds+.231*fall(y-1.14));
+  }else if(id>=33&&id<=37){
+    // 前庭の小球。白い丸い面は15-2・15-3と夜の実写で掲出。外膜と内部の環は別部材。
+    float facing=abs(dot(n,v));
+    float soft=(.78+.17*facing+.17*light)*(1.-.055*edge);
+    day=vec3(.739,.832,.951)*soft;
+    evening=vec3(.423,.581,.762)*(.71+.16*facing+.106*n.y);
+    float printMix=1.-smoothstep(7.,24.,d);
+    if(id==34||id==35){
+      vec3 ink=id==34?vec3(.273,.043,.056):vec3(.542,.042,.051);
+      day=mix(day,ink,printMix);
+      evening=mix(evening,vec3(.022,.021,.026),printMix);
+    }else if(id==36){
+      day+=vec3(.172,.131,.097)*printMix;
+      evening+=vec3(.018,.043,.067)*printMix;
+    }else if(id==37){
+      day*=1.-.11*printMix;
+      evening*=1.-.17*printMix;
+    }
   }else if(id==32){
     day=vec3(.893,.862,.818)*(.741+.18*abs(dot(n,v))+.11*light);
     evening=vec3(1.135,1.,.807)*(.732+.266*abs(dot(n,v)));
@@ -225,6 +266,7 @@ export async function swiss(scene,light,low){
   const small=section('締結具と植栽',foil)
   if(offset!==data.byteLength)throw Error('P22 区画長が異なります')
   removeSwiss(low,false)
+  removeOldBubble(scene)
   scene.add(group)
   small.visible=false
   function update(p){

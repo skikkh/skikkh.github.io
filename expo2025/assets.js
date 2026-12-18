@@ -313,7 +313,7 @@ const hashes={
   "model/stoneNormal.webp": "3d6c4f8d1b",
   "model/street.json": "7620a3147d",
   "model/sweep-runs.dat": "16bc077017",
-  "model/swiss.dat": "829c935574",
+  "model/swiss.dat": "b842ad4f89",
   "model/terrace.json": "7225cd7eb8",
   "model/tide.dat": "537255564a",
   "model/tides.json": "41032a4830",

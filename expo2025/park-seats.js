@@ -9,6 +9,7 @@ import {measuredPlants,localPlant,openPlots} from './park-plants.js'
 import {solidFootings} from './collar.js'
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
+import {austriaPots,austriaPotsBlocked} from './austria-pots.js'
 
 // いのちパーク両脇の植樹列。会場の10cm点群、座面中心X,Zと脚の方向（rad、六分の一周期）。
 // 先の19基の日傘のうち1、7、8、13は写真からの逆投影、2は台座の写る位置に合わせた。
@@ -292,6 +293,7 @@ const post218=[-46.56,61.399]
 register(...post218,.322)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
+ if(austriaPotsBlocked(x,z))return true
  if(westKiosksBlocked(x,z)||springBlocked(x,z)||canyonBlocked(x,z)||schoolBlocked(x,z)||westBed(x,z))return true
  const group=cells.get(cell(x,z))
  if(group)for(const [u,v,r,foot] of group){
@@ -675,6 +677,7 @@ export function parkSeats(scene,light){
  const updateGarden=springGarden(T,scene,light)
  const updatePlants=measuredPlants(T,scene,matte)
  const canyonGroup=canyonMesh(scene,light)
+ const austria=austriaPots(T,scene,matte)
  const plantersGroup=boxesOfSoil(scene,matte)
  function add(name,items,geo,mat){
    const m=new T.InstancedMesh(geo,mat,items.length),q=new T.Object3D()
@@ -734,6 +737,7 @@ export function parkSeats(scene,light){
    updateGarden(p)
    updatePlants(p)
    west(p)
+   austria(p)
    canyonGroup.visible=p.y<135&&Math.abs(p.x+235)<112&&Math.abs(p.z+252)<112
    plantersGroup.visible=p.y<130&&Math.abs(p.x+239)<100&&Math.abs(p.z-27)<100
    group.visible=p.y<175&&Math.abs(p.x+31)<165&&Math.abs(p.z-98)<187
