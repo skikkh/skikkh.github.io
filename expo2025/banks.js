@@ -25,6 +25,11 @@ const irishCanopies=[
 ]
 export function joinStems(trees){
  for(const t of trees){
+   // 光の広場の遊具西。06OC95894Bの幹から連続する層だけで樹頂と8方向の張りを再集計。
+   if(t[0]===259.402&&t[1]===-25.426&&t[2]===6.6&&t.length===16){
+     t[2]=4.387;t[3]=.323;t[4]=-.095
+     t.splice(6,8,.86,.814,.903,.997,.659,.711,.937,1.044)
+   }
    // 東ゲート広場の案内機器横。G-4633の幹に隣の張り出しを戻す。06OC95893E、公式130-3。
    if(t[0]===472.885&&t[1]===-75.628){
      t[0]=472.87;t[1]=-75.49;t[3]=0.427;t[4]=0.347
@@ -179,38 +184,132 @@ function irishGarden(T,scene,mat){
    [-122.04,268.72,273.77],
    [-121.7,268.68,273.75],
    [-120.9,268.49,273.63],
-   [-119.8,267.95,273.35],
-   [-118.4,266.98,272.98],
-   [-117,265.52,272.48],
-   [-116.53,264.25,272.22],
-   [-116,263.25,271.94],
-   [-115.7,263.09,271.8],
-   [-115.3,262.81,271.54],
-   [-114.9,262.56,271.22],
-   [-114.2,262.26,270.6],
-   [-113.5,261.82,269.87],
-   [-112.7,261.5,268.9],
-   [-112.0,261.1,267.68],
+   [-119.8,267.95,273.472],
+   [-118.4,266.98,273.183],
+   [-117,265.52,272.79],
+   [-116.53,264.25,272.542],
+   [-116,263.25,272.24],
+   [-115.7,263.09,272.048],
+   [-115.3,262.81,271.802],
+   [-114.9,262.56,271.604],
+   [-114.2,262.26,271.056],
+   [-113.5,261.82,270.417],
+   [-112.7,261.5,269.514],
+   [-112.0,261.1,268.09],
    [-111.35,260.65,266.33],
    [-110.7,260.32,264.91],
    [-110.3,260.21,263.62],
    [-110,260.15,262.4],
  ]
+ // 191-0・192-1。輪の軸で測った横断高（cm）。u=-5.5〜6.5、d=-2.5〜2.0を50cm刻み。
+ // 石・金属面と脚を除いた砂利。曲がる外縁の地盤へ収め、輪の裏や木の奥は従来高に戻す。
+ const field=[
+   [3,3,4,4,5,6,6,6,6,6,6,6,7,7,7,7,8,8,8,8,8,8,9,10,10],
+   [7,6,7,7,7,8,9,9,8,9,9,8,8,8,8,9,8,8,9,10,12,17,23,22,16],
+   [6,6,5,7,8,16,25,23,11,10,9,9,9,10,11,17,22,23,28,32,36,35,36,30,22],
+   [4,4,6,16,27,28,26,25,21,17,13,12,12,14,20,27,32,37,45,46,45,44,39,32,17],
+   [3,4,9,21,29,29,27,26,21,14,9,8,9,13,21,28,37,44,51,50,49,45,37,30,19],
+   [2,3,6,16,26,26,25,22,17,10,3,1,3,13,20,29,37,45,50,49,43,37,29,20,12],
+   [1,1,8,16,18,21,19,17,12,5,1,1,2,9,16,25,31,36,37,32,26,24,14,7,2],
+   [0,1,2,7,10,13,14,13,8,4,2,1,2,7,13,18,24,25,25,15,9,3,0,1,0],
+   [0,0,0,1,2,5,5,6,4,1,0,1,1,4,7,10,10,9,5,2,0,0,0,0,0],
+   [0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,0,0,0,0,0,0,0,0,0,0]
+ ]
+ const clip=x=>Math.max(0,Math.min(1,x))
+ function grade(u,d){
+   const a=Math.max(0,Math.min(23.999,11+u*2)),b=Math.max(0,Math.min(8.999,5+d*2))
+   const i=Math.floor(a),j=Math.floor(b)
+   const at=k=>field[k][i]*(i+1-a)+field[k][i+1]*(a-i)
+   return .01*((1+j-b)*at(j)+(b-j)*at(j+1))*clip((d+3.45)*1.06)*clip(7.5-u)*clip(u+5.5)
+ }
  const pos=[],color=[],uv=[],ix=[]
- const n=13
- for(let i=0;i<bands.length;i++){
-   const [z,l,r]=bands[i]
+ const rows=[]
+ for(let i=0;i<bands.length-1;i++){
+   const a=bands[i],b=bands[i+1]
+   const k=Math.ceil((b[0]-a[0])/(a[0]<-123?.78:.146))
+   for(let j=0;j<k;j++)rows.push(a.map((x,l)=>x+(b[l]-x)*j/k))
+ }
+ rows.push(bands[bands.length-1])
+ const n=46
+ for(let i=0;i<rows.length;i++){
+   const [z,l,r]=rows[i]
    for(let j=0;j<=n;j++){
      const x=l+(r-l)*j/n,p=pos.length/3
      const gap=Math.min(x-l,r-x,z-bands[0][0],bands[bands.length-1][0]-z)
-     let sun=1
-     for(const [a,b] of irishCanopies)sun=Math.min(sun,1-.68*Math.exp(-13*((x-a)**2+(z-b)**2)))
-     pos.push(x,.002+.007*Math.min(1,gap*5),z)
-     uv.push(Math.min(x-l,r-x),gap)
-     color.push(.669*sun,.601*sun,.535*sun)
+     const u=.623277*(x-269.12)-.782*(z+115.48),d=.782*(x-269.12)+.623277*(z+115.48)
+     const eg=clip(gap*4.5),h=grade(u,d)
+     const rise=.002+eg*(.007+Math.max(0,h-.009))
+     pos.push(x,rise,z)
+     uv.push(gap,d)
+     const weight=clip((d+3.43)*1.1)*clip(u+6.42)*clip(7.62-u)
+     color.push(.652+.072*weight,.597+.006*weight,.538+.049*weight)
      if(i&&j)ix.push(p-n-2,p-1,p,p-n-2,p,p-n-1)
    }
  }
+ // 輪に向かって左手の長い石と、右奥の短い石。下部は砂利の内側で閉じる。
+ function stone(contour,low,center,height){
+   const k=pos.length/3,m=contour.length
+   function point(u,d,y,shade){
+     pos.push(269.12+.623277*u+.782*d,y,-115.48+.623277*d-.782*u)
+     uv.push(-1,d)
+     color.push(.676*shade,.618*shade,.596*shade)
+   }
+   for(const [u,d,y,a,b]of contour)point(u,d,low,.68)
+   for(const [u,d,y,a,b]of contour)point(u,d,y*.69+low*.31,.91)
+   for(const [u,d,y,a,b]of contour)point(a,b,y,1)
+   point(center[0],center[1],height,1)
+   for(let i=0;i<m;i++){
+     const a=k+i,b=k+(i+1)%m
+     for(const s of [0,m])ix.push(a+s,b+s,b+s+m,a+s,b+s+m,a+s+m)
+     ix.push(a+2*m,b+2*m,k+3*m)
+     if(i&&i+1<m)ix.push(k,b,a)
+   }
+ }
+ // 06OC95893B。左石の中央は縁より約65mm窪む。右の天端は左上がり。
+ stone([[-5.169,-.312,.352,-5.031,-.291],[-5.024,-.587,.404,-4.966,-.494],[-4.715,-.796,.426,-4.696,-.634],[-4.405,-.714,.428,-4.409,-.561],[-4.037,-.623,.436,-4.128,-.491],[-3.924,-.362,.408,-4.02,-.32],[-3.927,.003,.383,-4.1,.01],[-4.167,.322,.415,-4.225,.226],[-4.501,.489,.436,-4.451,.313],[-4.744,.475,.448,-4.689,.282],[-5.071,.136,.458,-4.9,.048],[-5.169,-.064,.464,-4.95,-.101]],.001,[-4.481,-.179],.391)
+ stone([[2.612,-1.311,.483,2.743,-1.324],[2.7,-1.622,.503,2.827,-1.566],[2.882,-1.828,.485,2.957,-1.71],[3.208,-1.881,.487,3.151,-1.706],[3.51,-1.736,.441,3.43,-1.613],[3.706,-1.467,.418,3.61,-1.44],[3.633,-1.247,.419,3.47,-1.323],[3.25,-1.112,.493,3.17,-1.208],[2.936,-1.071,.504,2.925,-1.156],[2.669,-1.124,.493,2.799,-1.225]],.042,[3.095,-1.4],.517)
+ // 角のある砕石と庭石の割肌。色と粒度を距離に応じて平均化する。植樹床・ホール・UAEの分岐は変えない。
+ const start=mat.fragmentShader.indexOf('gloss=.042;')
+ const last=mat.fragmentShader.indexOf('}else{',start)
+ if(start>=0&&last>start)mat.fragmentShader=mat.fragmentShader.slice(0,start)+`
+   gloss=.041;
+   if(U.x<0.){
+     vec2 ab=vec2(P.x+.175*P.z,P.y-.683*P.z);
+     vec3 flake=texture2D(grain,ab*.586).rgb;
+     vec3 crystal=texture2D(grain,vec2(P.z+P.x*.23,P.y-P.x)*1.73).rgb;
+     base*=(.341+.657*flake.g+.647*crystal.r)*(.936+.117*sampleGrit.b);
+     n=normalize(n+(crystal-.5)*.148);
+   }else{
+     vec2 ab=P.xz*mat2(.865,.502,-.502,.865);
+     vec3 bits=texture2D(grain,ab*.827).rgb;
+     vec3 pebbles=texture2D(grain,ab*mat2(.832,-1.72,1.72,.832)).rgb;
+     vec2 delta=bits.rg+pebbles.gb-1.;
+     float widthPx=sqrt(length(dFdx(ab))*length(dFdy(ab)));
+     float fade=1.-smoothstep(.014,.062,widthPx);
+     base*=.644+.379*bits.r+.248*pebbles.b+.176*sampleGrit.g;
+     if(fade>.0){
+       vec2 wave=ab*vec2(31.1,39.7)+delta*.284;
+       vec2 key=floor(wave);
+       float nearest=9.,second=9.,tintRock=.5;
+       vec2 slope=vec2(0.);
+       for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+         vec2 cell=key+vec2(float(i),float(j));
+         vec3 s=fract(cell.xyx*vec3(.1031,.11369,.13787));
+         s+=dot(s,s.yzx+19.19);
+         s=fract((s.xxy+s.yzz)*s.zyx);
+         vec2 off=wave-cell-.5-.903*(s.xy-.5);
+         float d=dot(off,off)+.168*abs(off.x*off.y);
+         if(d<nearest){
+           second=nearest;nearest=d;slope=off;tintRock=s.z;
+         }else second=min(second,d);
+       }
+       float mark=smoothstep(.009,.119,second-nearest);
+       base*=mix(vec3(1.),vec3(.831,.822,.812)+(tintRock-.5)*vec3(.38,.402,.491)+.235*mark,fade);
+       delta+=slope*fade*.91;
+     }
+     n=normalize(n+vec3(delta.x,.0,delta.y)*(.115+.285*fade));
+   }
+ `+mat.fragmentShader.slice(last)
  const g=new T.BufferGeometry()
  for(const [name,data,stride]of[['position',pos,3],['uv',uv,2],['color',color,3]])g.setAttribute(name,new T.Float32BufferAttribute(data,stride))
  g.setIndex(ix)

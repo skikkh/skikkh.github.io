@@ -10,6 +10,7 @@ import {frame as gateFrame} from './arch-layout.js'
 import {linkLevel,linkBarrier} from './roof-links.js'
 import {stationLevel} from './yumeshima.js'
 import {monumentAt,photoLevel} from './monuments.js'
+import {rinnBlocked} from './rinn-form.js'
 import {portugalFrontBlocked} from './portugal-front.js'
 import {seatBlocked} from './seat-rows.js'
 import {queueBlocked} from './portalGlass.js'
@@ -190,7 +191,7 @@ export function controls(world,canvas,ui){
     }
     const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
     if(stair!==undefined)return stair!==false
-    if(world.crossings.blocked(x,z))return false
+    if((x>257.6&&x<276.82&&z>-129.9&&z<-107.6&&rinnBlocked(x,z))||world.crossings.blocked(x,z))return false
     const hall=elevatorAccess(x,z,false)
     if(hall!==undefined)return hall!==false
     if(boardingHeight(x,z,false)!==undefined)return true

@@ -1,3 +1,5 @@
+import {playGravel,playSoil} from './playground-gravel.js'
+import {playgroundBed} from './playground-bed.js'
 import {guideBed} from './east-guide-bed.js'
 import {monacoSoil} from './monaco-palms.js'
 import {schoolStones} from './school-border.js'
@@ -129,6 +131,7 @@ function embankments(scene,nav,field,material){
     uniforms:material.uniforms,vertexShader:material.vertexShader,fragmentShader:material.fragmentShader,
     defines:{...material.defines,RAISED_BED:1},side:T.DoubleSide
   })
+  playgroundBed(scene,field,nav.park.ground,raised)
   const banks=[]
   for(const [id,{xyz,indices}] of parts){
     if(!indices.length)continue
@@ -191,6 +194,28 @@ function surface(scene,field){
     }
   }
   if(!plaza||!mats.size)throw Error('植樹床は island の後に初期化してください')
+  // 光の広場の植栽2帯は専用面上。元が同じ舗装用のときだけ土と接地影を共用する。
+  const slope=scene.children.find(m=>m.name==='光の広場・舗装勾配')
+  const base=slope?.material
+  if(base&&base.uniforms?.kind?.value===1&&!base.uniforms.mapped.value&&
+     base.vertexShader===plaza.vertexShader&&base.fragmentShader===plaza.fragmentShader&&
+     base.uniforms.tint.value.equals(plaza.uniforms.tint.value)){
+    slope.material=plaza
+    playSoil(field.cells,key)
+    // 06OC95894B/C。白い舗装で終わる縁を近景と遠景で共用。20cm格子の X、Z 始端、終端。
+    const ends=[1350,-94,-93,1351,-95,-91,1352,-95,-90,1353,-94,-90,1354,-92,-89,1355,-90,-89,1360,-59,-57,1361,-59,-56,1362,-59,-56,1363,-58,-57,1366,-56,-56,1367,-57,-56,1368,-58,-56,1369,-58,-56,1370,-57,-56,1379,-61,-60,1380,-61,-60,1381,-61,-60,1382,-61,-60,1385,-63,-63,1386,-64,-62,1387,-64,-62,1388,-63,-63,1405,-59,-58,1406,-60,-58,1407,-61,-59,1408,-62,-60,1409,-63,-61,1410,-63,-62,1437,-68,-67,1438,-68,-67,1439,-68,-67,1440,-68,-67,1441,-67,-67,1442,-68,-67,1443,-68,-67,1461,-73,-71,1462,-73,-71,1463,-73,-71,1464,-73,-73,
+      // 光の広場。砂利の外にあるゴム舗装と板状座面下の旧土色を外す。
+      1336,-93,-91,1337,-94,-91,1338,-95,-92,1339,-96,-93,1340,-96,-93,1341,-97,-95,1342,-98,-96,1343,-99,-96,1344,-99,-97,1345,-99,-97,1346,-100,-97,1347,-99,-97,1348,-98,-97,1349,-98,-96,1350,-98,-95,1351,-97,-96,1355,-92,-91,1358,-60,-58,1359,-59,-58,1362,-55,-54,1363,-56,-54,1364,-58,-54,1365,-58,-55,1366,-57,-57]
+    for(let n=0;n<ends.length;n+=3){
+      const u=ends[n],a=Math.floor(u/N)
+      for(let v=ends[n+1];v<=ends[n+2];v++){
+        const b=Math.floor(v/N),t=field.cells.get(key(a,b))
+        if(!t)continue
+        t.interior??=new Uint8Array(N*N)
+        t.interior[u-a*N+(v-b*N)*N]=2
+      }
+    }
+  }
   mats.add(plaza)
   const anchor='float lambert=sat(dot(n,sun));'
   for(const mat of mats){
@@ -669,6 +694,17 @@ function specimens(t,ground){
     // 同じ起点から伸ばし、株の中心を支持面にわずかに埋め込む。
     rows.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,+bush)
   }
+  if(t.x===288&&t.z===-16){
+    // 4780。生成済みの群れのうち南端の一株を反射のある位置と上端に合わせる。
+    for(let j=0;j<rows.length;j+=9){
+      if(Math.abs(rows[j]-290.38974)>.002||Math.abs(rows[j+2]+9.23777)>.002)continue
+      rows[j]=290.48
+      rows[j+2]=-9.065
+      rows[j+1]=ground(rows[j],rows[j+2])-.009
+      rows[j+4]=1.095-rows[j+1]
+      break
+    }
+  }
   if(t.x===472&&t.z===-80)setEastTufts(rows,ground)
   return new Float32Array(t.bankLimit?t.bankLimit(rows):rows)
 }
@@ -812,8 +848,21 @@ export async function seedbed(scene,light,nav,trees,mobile){
   const surfaceMap=surface(scene,field)
   dateGravel(T,scene,light)
   schoolStones(T,scene,light)
+  const gravelAt=playGravel(T,scene,light)
   bankFinish(surfaceMap.plaza)
   embankments(scene,nav,field,surfaceMap.plaza)
+  // Hikari-34。06OC95894B/Cの低層のうち葉色と高さが連続する箇所。座標・幅・高さはcm。株姿は描画近似。
+  const band=atob('TwBOARI4DYsA/gAaKQl3ADABHDgNbQBOAR5HD4IAlAESOA6CAPgBCB4MggAgAhE7D3kAUgINLQ7GANYAHDgPqQD0AA4xD58AWAEbRwuzAIoBETwKoAD4AQgeC6AAFgIgVg6hAEgCHDgPqwCOAhI4Cb8AtgIKJAjuAOkAHDgN5QCUAQwsCtwAxgEeRA3wAOMBHkcP0wCYAhA4BdMAygIKJAsEAeIADzUMKwGJARU4ECIBuwEeRw0iAeMBHkcOLAELAhQ4CCMBvwIYOAtJAVcBGDUNSgG7AR5HDUAB7QEgVgpKARUCH00KVQFbAhdHDFUBlwIYOQhBAb8CHkcLTAHxAgsnC3sBiQEWNQ58AcUBHkcKfAHtASBWCnwBHwIXUQh9AUcCCygJcwGDAh1DCocBvwIcPgx0AfsCGTgLpAG6ARw3B64B7AEXRwqvAVoCCiQGuQG+AgkiDOABugEKIwbqAewBF0cG6wFQAgkiBOsByAIdRwvsAUADDy0QEgLEAQ81BRIC7AEcRwUIAh4CE0MFHQK+AiBWCR4C+gIgVggeAiwDHDgKCgJUAxw4DBcCaQMTGRJEAicCEDgLTwK9Ah5HCzwC+QIeRwpGAhcDHDgJPAJTAxMuBoECgQIXRwZtAr0CFUkFZAINAxI/CKkCTwILKQ+fAoECHkcKvQK9Ahw4B6oCZwMQOgXbApQCHkcJ5QK8Ah5HCO8C2gIcOAfSAlwDEykJ0wKEAxMpBhcDYgINLwsNA5QCHkcIFwO8Ah5HBvoCIAMgVwMOA1wDFTgHPwNiAhRHC0kDlAIWTwhKAyADF1EFVANcAw4xBoUDYQIMLBF7A4kCHkcLhQO7AgkiBHwDHwMaXgZ8A1EDDjIItgP9AQwsCK0DVwIXRw63A4kCH1MMrQO7AiFkCKQDKQMcYweuA1EDDjIK3gMlAhxHC9UDVwIeRwnVA5MCIFYJ6QO7AiBWCsIDTwMLKQoaBP0BEzgGBgQbAh5LBhEExQITRQoSBO0CF0cKEgQVAw4yC0wE8gETOAc4BC4CCSIFTQR+AgspB0MEzgISQAZEBOwCFEcJOgQUAxA4CXQEGgIcOAeJBH4CG1YHfwTEAhM4CaYELgIZRwinBLACDzUIzwRVAgwsC4UF0AMPLg+FBe4DDCsOwQWeAwokEa0FvAMQOBGjBe4DDCoQ1QW8Axs4EukF7gMbOBLfBSAEHDgPEAZNAw4xDxEGiQMUOwsRBsUDEDkKEQbjAwokCxEGHwQZOA1CBiUDCSAPQgZ/AxdHCU0GHwQaKQqABhUDESkOdAYlAxw4DmoGVwMcOA51BgEEHDgIawYfBBw4CbAGBgMMKxSmBiUDHDgSpgZDAxw4Dp0GAQQVKQbYBiQDGEcV4gZMAxw4EwoHJAMYRxYKB1YDDCoPHgeIAxIpBjwHJAMYRxg8B1YDE0MUUAd9Ax5HEXgHIwMYRxd4B1UDHkcXbgeHAxpHDnAHOwQKIwiqByMDHkcWqgdVAx5HGaoHfQMOMhLAB0UEFikF3AcjAxhHEeYHVQMeRxL6ByIDFzgMDghUAxk4Dg8IrgMTQxEPCOoDHkUMGggwBBw4DRoIWAQcOAhKCCwDHDgXQAhUAxA5FEEI6gMeRxA3CBIEGjgOTAiKBB5HBnIIIgMXOBlyCFQDFzgaaAiGAxpHEXMI6gMROxB+CE4EFUcNdAiUBBxHDYgIqAQLKQ6lCBADDjIZpAghAxw4GqQIhQMJIQ6lCPMDDCoMsAhXBBpHD9YIAwMOMRfWCCEDHDgc1ghTAxw4G8wIhQMbRw3XCKMDHDgMzQjpAwsmCQgJIQMdRxoICVMDHkca/wiPAx5HCv8ItwMNMAw6CVwDE0UURAmEAw4xD0UJtgMVOBJPCfwDCiUPPAlgBAsnCG0JwAMeRwttCfIDHkcPdwkkBCBWDW4JVgQeRw5kCYgEFTgOswnKAwwqCakJ8gMeRw6fCRoEGkcNoAlWBA0vDdkJxQIMLBfZCeMCGigRxgkgAxc4CuQJjQMUOAnRCfIDCykK3AlfBCBWC9wJfQQOMgwfCp0CDCoODArtAhw3DAwKKQMcOAgMCkcDHDgKDQqXAxM/CQMKtQMJIgsOClUECiMNBApzBBYpDT0KnQIMLAs9CrsCHDYQPQrZAhw3DCoKKQMRPQk/CpcDFj0ONQojBAkiCW8KuwIcNg55CuMCGT8McQq/AxZHEqEKiAILKQ+hCroCHDYRogr2AgokCpkKvgMdRw2jCvADHkcQrQoiBBc4D7gKowILKRbTCroCDCwT0wrsAhw3ENQKHgMSQBPVCrQDCiMP1Qr6Ax5HENUKIgQXOA8GCx4DHDgYBgtQAxw4ExALjAMOMhQHC/oDHDgS/QoiBBcpESgLPwMTOBI4C1kDCykVLguBAxM4FS8LFwQLKRM=')+atob('MwY8AxBFEOEFgwMROA0=')
+  for(let k=0;k<band.length;k+=7){
+    const x=267+(band.charCodeAt(k)+256*band.charCodeAt(k+1))*.01
+    const z=-21+(band.charCodeAt(k+2)+256*band.charCodeAt(k+3))*.01
+    const t=field.cells.get(key(tile(x),tile(z)))
+    if(!t)continue
+    t.shadowOnly=false
+    const w=band.charCodeAt(k+4)*.01,h=Math.max(.112,band.charCodeAt(k+5)*.01-field.rise(x,z)),g=band.charCodeAt(k+6)/36
+    const rows=t.bank??=[]
+    rows.push(x,nav.park.ground(x,z)-.006,z,w,h+.01,(k*2.399963+g)%tau,.76+.24*g,1.08-.18*g,+(h>.32))
+  }
   nav.park.shore.undergrowth(field,nav.park.ground,specimens)
   connect(nav.park.ground,specimens,lowCover)
   const material=leaves(light,nav.park)
@@ -844,6 +893,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
     if(previous.distanceToSquared(p)<.25)return
     previous.copy(p)
     surfaceMap.update(p)
+    gravelAt(p)
     for(const m of groups)m.count=0
     const active=new Set(),radius=ranges[2]
     // 俯瞰で草だけが先に消えないよう、縦方向の距離係数を表土と一致させる。

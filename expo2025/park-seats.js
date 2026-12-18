@@ -1,3 +1,4 @@
+import {playRise} from './playground-stems.js'
 import {clumpBed} from './woods-clump.js'
 import {tipAxis,tipY,tipTrees,tipSeed,tipBed,tipSoil,tipPost,tipBlocked} from './woods-tip.js'
 import {woodsAxis,woodsSeed,woodsPost,woodsSoil} from './woods-post.js'
@@ -173,6 +174,7 @@ export function prepareCanyon(cells,key){
  peruBed(cells,key)
  tipBed(cells,key)
  clumpBed(cells,key)
+ playRise(cells,key)
  springBed(cells,key)
  schoolBed(cells,key)
  // 既存の20cm格子表土が実測の開口からにじまないようにする。隣接床と高さは変えない。
@@ -226,6 +228,25 @@ export function plantLevels(park){
 export function alignParkTrees(trees){
  peruTrees(trees)
  tipTrees(trees)
+ // 元の順序と接触はそのまま使う。南の2地点は上層とつながらない低木。
+ for(const [i,x,z] of [[4759,271.37,-14.299],[4775,282.885,-11.069]]){
+   const row=trees[i]
+   if(row?.[0]===x&&row[1]===z)row.parkFork=true
+ }
+ // Hikari-34。4767と4770の上段は4771の横枝、下段は生垣。独立した木としては数えない。
+ for(const [i,x,z] of [[4767,282.876,-12.669],[4770,282.08,-11.964],[4771,283.981,-11.776]]){
+   const row=trees[i]
+   if(row?.[0]!==x||row[1]!==z)continue
+   if(i===4771)row.parkFork=true
+   else row.hallFork=true
+ }
+ // 4780の低木と4777の横枝。元の根元と植え込みの進入判定は両方保つ。
+ for(const [i,x,z] of [[4777,290.088,-10.613],[4780,290.498,-9.015]]){
+   const row=trees[i]
+   if(row?.[0]===x&&row[1]===z)row.parkFork=true
+ }
+ const play=trees[4763]
+ if(play?.[0]===277.762&&play[1]===-14.938)play.parkFork=true
  const sensor=trees[751]
  if(sensor?.[0]===78.1&&sensor[1]===-108.8)sensor.hallFork=true
  const pole=trees[3622]
@@ -313,6 +334,21 @@ register(...mast,.338)
 const post218=[-46.56,61.399]
 register(...post218,.322)
 register(...tipAxis,.32)
+// 単幹の判定の外へ傾く3方向。地際から目線までの断面に通行余裕を含める。
+register(277.552,-14.488,.39)
+register(277.537,-14.711,.28)
+register(278.034,-14.922,.395)
+// 4759・4775の低い枝の水平範囲。足元の円より外側の枝を植樹帯内で避ける。
+register(271.59,-14.479,.849,[1,0,.525,.345])
+register(282.725,-10.909,.694,[1,0,.325,.345])
+// 低い緑の測点とその上に伸びる葉。舗装側は旧幹中心からの判定より狭く取る。
+register(282.87,-12.748,.399)
+register(282.05,-12.01,.395)
+// 外縁の4777。歩行者の高さに張る低い枝の4区間。判定は植え込みの内側のみ。
+register(290.571,-10.116,.715,[1,0,.34,.318])
+register(289.69,-11.09,.756,[.70710678,.70710678,.471,.176])
+register(289.586,-10.4,.566,[.9486833,-.31622777,.302,.133])
+register(290.618,-11.008,.68,[.89442719,-.4472136,.373,.25])
 register(...woodsAxis,.278)
 register(...commonsAxis,.304)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])

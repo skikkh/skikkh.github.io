@@ -1,3 +1,4 @@
+import {playStock} from './playground-stems.js'
 import {clumpStems} from './woods-clump.js'
 import {rowStems} from './woods-row.js'
 import {innerStems} from './woods-copse.js'
@@ -8,7 +9,7 @@ import {stems} from './park-stems.js'
 import {northStems} from './park-north.js'
 import {peruStems} from './peru-verge.js'
 import {approachPlants} from './peru-grove.js'
-const allStems=stems.concat(northStems,peruStems,approachPlants,gardenStems,endStems,entryStems,innerStems,rowStems,clumpStems)
+const allStems=stems.concat(northStems,peruStems,approachPlants,gardenStems,endStems,entryStems,innerStems,rowStems,clumpStems,playStock)
 // いのちパーク南東・南西。地上の主幹と枝の広がりは会期測量、残る葉と株元は協会 Inochi-32 と35。
 // 各7バイトは接続先、X・Z (2cm)、Y (2.5cm)、半径 (mm)、枝先の葉の相対量。
 // 上部の接続、葉形・色と下草の密度は描画近似。撮影日と樹種は未同定。
@@ -54,7 +55,8 @@ export function measuredPlants(T,scene,mat){
    const data=atob(code),byte=i=>data.charCodeAt(i),pts=[],children=[]
    for(let j=0;j<data.length;j+=7){
      const parent=byte(j)+256*byte(j+1)
-     const p=V((byte(j+2)<<24>>24)*.02,byte(j+3)*(grove?1/24:id===5319||id===5282||peru?1/32:.025),(byte(j+4)<<24>>24)*.02)
+     const unit=(id===4771||id===4777)?.025:.02
+     const p=V((byte(j+2)<<24>>24)*unit,byte(j+3)*(grove?1/24:id===5319||id===5282||peru?1/32:.025),(byte(j+4)<<24>>24)*unit)
      children.push(0)
      if(parent!==65535)children[parent]++
      pts.push([parent,p,byte(j+5)*.001,byte(j+6)/255])
@@ -102,7 +104,7 @@ export function measuredPlants(T,scene,mat){
      ix.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3)
    }
    // 上下を追跡した幹を滑らかにつなぐ。分岐で親と同じ太さの子を複製しない。
-   const bark=id===747?[127,112,96]:id===774?[174,164,151]:id===803?[120,111,102]:id===785?[142,133,117]:id===771?[119,105,93]:id===760?[175,165,151]:id===739?[119,106,88]:id===769?[142,125,109]:entry?(id===874?[109,89,78]:id===3616?[140,124,110]:[130,115,96]):id===3635?[147,143,131]:id===3623?[111,99,89]:id===3631?[110,89,64]:jordan?(id===3633?[91,77,65]:id===3644?[142,130,119]:[133,121,103]):id===3637?[105,97,81]:id===3641?[175,161,139]:peru?[152,147,132]:stall?[165,151,137]:row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
+   const bark=id===4777?[137,135,114]:id===4771?[145,139,125]:id===4759||id===4775?[117,105,86]:id===4763?[134,131,117]:id===747?[127,112,96]:id===774?[174,164,151]:id===803?[120,111,102]:id===785?[142,133,117]:id===771?[119,105,93]:id===760?[175,165,151]:id===739?[119,106,88]:id===769?[142,125,109]:entry?(id===874?[109,89,78]:id===3616?[140,124,110]:[130,115,96]):id===3635?[147,143,131]:id===3623?[111,99,89]:id===3631?[110,89,64]:jordan?(id===3633?[91,77,65]:id===3644?[142,130,119]:[133,121,103]):id===3637?[105,97,81]:id===3641?[175,161,139]:peru?[152,147,132]:stall?[165,151,137]:row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
    const forks=pts.map(()=>[]),branchStart=new Map()
    for(const [j,[id]]of pts.entries())if(id!==65535)forks[id].push(j)
    function spine(k){
@@ -165,7 +167,7 @@ export function measuredPlants(T,scene,mat){
      for(let j=0;j<(far?2:peru&&!tuft?3:row?leaf?4:2:leaf?5:3);j++){
        const t=.24+j*(far?.55:peru&&!tuft?.345:row?.226:.176),angle=rand()*tau,tip=a.clone().lerp(b,t)
        const end=tip.clone().addScaledVector(d,.096+.095*rand()).addScaledVector(V(Math.sin(angle),.46,Math.cos(angle)),.067+.056*rand())
-       const lowTip=(id===739||id===769||id===740)&&b.y<2.18
+       const lowTip=(id===4777||id===4771||id===4759||id===4775||id===739||id===769||id===740)&&b.y<2.18
        if(lowTip)end.lerp(tip,.46)
        if(id===3632&&b.y<2.12&&b.z< -1.06&&b.x>.57){
          end.z=tip.z+Math.abs(end.z-tip.z)
@@ -392,7 +394,7 @@ export function measuredPlants(T,scene,mat){
    const entry=extra?.[6]===34
    const west=entry||jordan||id===3632||id===3637||id===3641
    m.scale.setScalar(west?11:extra?.[3]===5319||extra?.[3]===5282?9:7)
-   m.name=entry?'森東の株立ち・'+id:extra?.[6]===1&&jordan?'ヨルダン館西端・'+id:jordan?'ヨルダン館前の庭・'+id:west?'ペルー館前の西・'+id:id===4325?'ペルー館前の株立ち':id===4327?'ペルー館前の低木':extra?.[7]?'座面なしの株・'+extra[3]:n>=trees.length?'座面の植栽・'+extra[3]:n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
+   m.name=id===4777?'光の広場・縁の高木':id===4771?'光の広場・横枝のある高木':id===4759||id===4775?'光の広場・低い株'+id:id===4763?'光の広場・遊具南の株立ち':entry?'森東の株立ち・'+id:extra?.[6]===1&&jordan?'ヨルダン館西端・'+id:jordan?'ヨルダン館前の庭・'+id:west?'ペルー館前の西・'+id:id===4325?'ペルー館前の株立ち':id===4327?'ペルー館前の低木':extra?.[7]?'座面なしの株・'+extra[3]:n>=trees.length?'座面の植栽・'+extra[3]:n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
    m.position.set(ox,id===739?.65:id===769?.033:west?extra[4]:id===4325?.131:id===4327?.17:0,oz)
    scene.add(m)
    let fine=null,close=false,mid=null,level=2
