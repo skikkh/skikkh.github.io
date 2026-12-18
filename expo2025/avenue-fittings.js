@@ -119,6 +119,24 @@ function wayfinding(S,light){
 }
 
 // 灯柱3本の幕。高さ別の張り出し方向と色の傾向だけを反映。図柄は保留。
+// 191-4、192-0と通りを歩く映像の東内の一枚。表と裏を同じ布の座標で持つ。
+function eastCloth(u,v){
+  const oval=(a,b,w,h)=>((u-a)/w)**2+((v-b)/h)**2<1
+  if(oval(.59,.94,.303,.148)){
+    if(oval(.54,.825,.095,.048))return 0x1634a3
+    if(oval(.575,.869,.174,.085))return 0xf8faf9
+  }
+  if(oval(.32,.965,.554,.314))return 0x0296d4
+  if(oval(.08,.499,.339,.173)){
+    if(oval(.18,.437,.085,.044))return 0x184098
+    if(oval(.208,.398,.151,.076))return 0xf4faf8
+    return 0x0399d1
+  }
+  if(oval(.979,.406,.325,.204))return 0xf8d65e
+  if(oval(.48,.235,.279,.154))return 0x82d5a5
+  if(oval(.216,-.058,.219,.145))return 0x289daa
+  return v<.34?0xb5e2af:0xcbebf7
+}
 function lamp(S,light,x,z,angles,tones,back){
  const a=angles[0],{p,box,occlude,stop}=frame(S,x,z,a)
  function pole(y,d,h,col){S.post(x,y,z,d,h,d,col)}
@@ -142,14 +160,14 @@ function lamp(S,light,x,z,angles,tones,back){
    'wwwwwbbww','wwwwbbbwb','wwwbbwwbb','wwwbbbbbb','wwwwwwwww','bwwwwwwww',
    'bbwwbbwww','bbwbwbbww','bwwbbbbbb','wwwbbbbbb','wwwwbbbbw','rrwwwwwww'
  ]:null
- const pos=[],cols=[],idx=[],colsN=back?9:4,rows=back?warp.length:angles.length
+ const pos=[],cols=[],idx=[],colsN=tones===eastCloth?24:back?9:4,rows=tones===eastCloth?47:back?warp.length:angles.length
  for(let j=0;j<rows;j++){
    const k=j*(angles.length-1)/(rows-1),b=Math.min(Math.floor(k),angles.length-2)
    const y=4.372-k*.39,t=angles[b]+(k-b)*(angles[b+1]-angles[b])
    for(let i=0;i<colsN;i++){
      const r=.168+.72*i/(colsN-1)
      pos.push(r*Math.cos(t),y,r*Math.sin(t))
-     const hex=warp?palette[warp[j][i]]:tones[j][i]
+     const hex=tones===eastCloth?eastCloth(1-i/(colsN-1),j/(rows-1)):warp?palette[warp[j][i]]:tones[j][i]
      cols.push((hex>>16)/255,((hex>>8)&255)/255,(hex&255)/255)
      const n=colsN*j+i
      if(i&&j)idx.push(n-colsN-1,n-colsN,n,n-colsN-1,n,n-1)
@@ -301,10 +319,7 @@ export function avenueFittings(section,light){
  section('西交通東・乗場の端',S=>terminal(S,light))
  // 55番柱外側は crossed-bamboo.js の実測列で描画・接触を扱う。
  section('西門東・灯柱',S=>lamp(S,light,-492.96,-205.69,[1.59,1.47,1.34,1.27,1.24],null,true))
- section('東内・灯柱',S=>lamp(S,light,258.29,-100.94,[1.02,.96,.95,.96,.97],[
-   [0xbcc6cc,0xb1c9dc,0xc2cbd0,0xc8d0d3],[0xc3c384,0xb0bb87,0x99b395,0xa1b596],
-   [0xabbd83,0x9cb288,0x8eb198,0x9ac4ac],[0xb9d8c7,0xc0c7bd,0xbecfc2,0xa7c8bb],
-   [0xbde0e7,0xcce0de,0xd2e5d9,0xd0dedc]]))
+ section('東内・灯柱',S=>lamp(S,light,258.292,-100.954,[1.02,.96,.95,.96,.97],eastCloth))
  section('東門南・灯柱',S=>lamp(S,light,439.31,-82.29,[-.27,-.09,.01,.13,.19],[
    [0xbfc3d9,0xb4c0d5,0xb8baca,0xbecad0],[0x848ea9,0x9192b1,0x968ca2,0xaca7b8],
    [0xb6b8c2,0xc099a4,0xd8c4d0,0xd8c5d2],[0xb76f68,0xcb9cab,0xd2c1ca,0xc8c6c1],

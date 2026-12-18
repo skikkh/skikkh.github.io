@@ -154,9 +154,11 @@ export function directory(){
 }
 
 // 公園北側の案内。+v面の周辺案内の索引は右、-v面の広域案内の索引は下。
-function parkPlan(c,nav,full,south=false){
+function parkPlan(c,nav,full,south=false,hikari=false){
   const [left,top,w,h]=full?[5,6,886,612]:[5,5,563,1014]
-  const [tx,tz,scale]=south?(full?[424,363,.498]:[566,275,1.274]):full?[468,377,.481]:[297,585,1.274]
+  // 光の広場は体を地図に向けた方角を上とする。193-0の現在地と森・広場の並び、189-1の裏面。
+  const a=hikari?(full?-1.183201:Math.PI-1.183201):0,cs=Math.cos(a),sn=Math.sin(a)
+  const [tx,tz,scale]=hikari?(full?[435,322,.388]:[267,226,1.367]):south?(full?[424,363,.498]:[566,275,1.274]):full?[468,377,.481]:[297,585,1.274]
   c.save()
   c.beginPath()
   c.rect(left,top,w,h)
@@ -164,6 +166,7 @@ function parkPlan(c,nav,full,south=false){
   c.fillStyle='#e0e3e6'
   c.fillRect(left,top,w,h)
   c.translate(tx,tz)
+  if(hikari)c.rotate(a)
   c.scale(scale,scale)
   // 全体案内と同じ水辺の境界、建物外形を使用。
   c.beginPath()
@@ -188,11 +191,12 @@ function parkPlan(c,nav,full,south=false){
   c.fill()
   buildings(c)
   c.restore()
-  const px=tx-(south?58.939:13.13)*scale,pz=tz+(south?144.993:31.173)*scale
-  const points=catalog.map(([code,name,x,z])=>[code,name,tx+x*scale,tz+z*scale])
+  const project=(x,z)=>[tx+(x*cs-z*sn)*scale,tz+(x*sn+z*cs)*scale]
+  const [px,pz]=hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
+  const points=catalog.map(([code,name,x,z])=>[code,name,...project(x,z)])
     .filter(([, ,u,v])=>u>=left&&u<left+w&&v>=top&&v<top+h)
   if(full){
-    const mini=south?[356,516]:[174,472]
+    const mini=hikari?[234,151]:south?[356,516]:[174,472]
     line(c,px,pz,...mini,3,'#ca2140')
     labels(c,points,6,6,889,616,px,pz,8.3,[[mini[0],mini[1]+18,54,32]])
     here(c,...mini,88)
@@ -429,5 +433,118 @@ export function parkCover(){
       text(c,v,i*34-53,99+j*41,37,'center',j?blue:red)
     }
   }
+  return page
+}
+
+// 06OC95893B の二つの筐体。地図の細字・下段の細い案内は判読できた範囲に限定。
+export function hikariDirectory(nav){
+  const [page,c]=plate(1024,1024)
+  c.scale(.5,.5)
+  for(const [x,y,w,h,k] of [[0,0,896,1024,0],[896,0,448,1024,1],[0,1024,896,1024,2],[896,1024,448,1024,3]]){
+    c.save()
+    c.translate(x,y)
+    c.beginPath()
+    c.rect(0,0,w,h)
+    c.clip()
+    if(k%2)information(c,k===3)
+    else parkPlan(c,nav,k===0,false,true)
+    c.restore()
+  }
+  // 06OC95893B/C。光の広場側板に残る測量色を4.5cm間隔の代表点で保持。
+  // 会期写真は方向と色分類の照合に使用。写真・原画そのものは含めない。
+  c.save()
+  c.translate(1354,1490)
+  c.clearRect(-4,-8,688,548)
+  c.beginPath()
+  c.moveTo(0,410);c.lineTo(678,18);c.lineTo(678,311)
+  c.lineTo(473,428);c.lineTo(0,428);c.clip()
+  const tones=['','#d02137','#0758bc','#eeeff2','#161c2a']
+  const field=atob('Hx8fGAcoCCaDDEGDAYEEQgaKC4UdBC4FJkGCB0IBQwUjQweFEUIeBS0EKEEIQgFEBCMRQiIfDAUuAyoBYQVCAYIBQYQBIRUiHwsEMEIqA2IBQgWFEkMCIQwhAoEbBC8EKQMkBYQDIQkiAoIBQw8iAkMYBCxhBCEDKAImA4EFIgoiAYJDgRRBBSETBIErBSEEMQciCiUBJgNhCiEHJBEGKQUiAkEDMAUjCiwDYQhCCSUPBycKQQMwBCUJLQeCAUIKJg4KIYFCDycBJQUlCi0EQQOGCCaCDAqCQg8mAiYFJQktA0IEhwYngwoMgkQKJg8kCS8BQwWEByiECA9CCCEBJwtBBSEKMgIhYQ0oAYQHEEIHKQ9hASEKNWEDIQkpAoMGGCoLYQNiIQohgTNhJIIKJoECggYXKx44ggomggkXKwgoASEMNoEjCSWECRcrCCoMNYMkYgQjAYcIGCUBIguCKAyCMYItA4cDIQQaJQQhB4ECIQIlCYQnBiKELgGIAiMDHoEOIoEBJQmEASYJgjABhwMkAR2ECoEqCYQoCDIChUKBJQEfggMjBoYhDygHMwOEQwEiAWEBHwcjA4ciDSkFQQEzBIICgUEGHwgkAYgOKAZCATEKgQYfCSIBhwFCDCcIQoEvDIEGHwxBggVCCySDCjIEJYMGHwxBggODQQolggdhBIIpASYCJYQGHwxBgQSECSQBgw0iYS4DJIQGHwyCBkEKQQOECWICIgFiKgYhhgYfDoIEQQpBAkKCIQlkASECYgEmCIcGHxCBRQqCQoIKZROIBh8RgUUJgkGDC2EWhwcfE4FEB0GEDGIXhgcfFUMHQoJDBiEVYQiBAYIHHx8BRxhlCYMGHx9ChUMJIQKGEYQGHx9BAoVCCSOFIwqBBINBBh8fQQJDgUIKJIEhgiMJigYfHoFJCCFCLAeFA4IGHx+ECzMFhASCBh8fAoEoATkCIYIiCx8fBD8lgiMBRAUfHwU/JYIhgQFDBh8fBz8jhUMGHx8JPyKGQQYfHwssAzCHBWEfHwwlCiYCIQEmhQcfHxaCECKGBx8fFoYOhgcfHxaGB2ECYgKGBmEfHxeGA2EBYgFjAoYGYR8fGYQCZANhA4YHHx8bgQNkAWIDhwcfHx9jAWIDiAViHx8fYgFjA4kFYR8fHwFiAWIDiARhAh8fHwNjA4gEYx8fHwRiA4gHHx8fCYkDYx8fHwmJAmECYR8fHwqIA2IBHx8fC4YEYx8fHw2EBmEfHx8PggViHx8fEIEDYQJhHx8fE2QBHx8fFGQfHx8XYR8fHxdhHx8fGB8fHxg=')
+  const factor=678/5.34
+  // 黒い縦帯と交差する色の軌跡。側面写真の相対位置を局所座標に変換。
+  // 点群では潰れる細線・小円は帯の繰返しと代表色から近似する。
+  c.save()
+  c.translate(-4.45*factor,433+.36*factor)
+  c.scale(factor,-factor)
+  c.beginPath()
+  c.moveTo(4.56,.412)
+  c.lineTo(8.21,.412)
+  c.lineTo(9.795,1.33)
+  c.lineTo(9.795,3.72)
+  c.lineTo(4.56,.697)
+  c.clip()
+  for(let j=0;j<6;j++)rectBand(4.671+j*.87)
+  function rectBand(x){
+    c.fillStyle='#151c28'
+    c.fillRect(x,0,.435,4)
+  }
+  c.restore()
+  let pos=0
+  for(let i=0;i<field.length;i++){
+    const v=field.charCodeAt(i),count=v&31,t=v>>>5
+    if(t&&t!==4)for(let j=0;j<count;j++){
+      const u=(pos+j)%117,y=Math.floor((pos+j)/117)
+      mark(c,(.05+.045*u)*factor,433-(.05+.045*y)*factor,t===1?2.28:t===2?3.68:4.47,tones[t])
+    }
+    pos+=count
+  }
+  c.save()
+  c.translate((4.04-4.45)*factor,433+(.36-.413-521/152)*factor)
+  c.scale(factor/152,factor/152)
+  c.beginPath()
+  c.moveTo(91,521);c.lineTo(727,521);c.lineTo(872,437)
+  c.lineTo(872,11);c.lineTo(91,462);c.clip()
+  const red='#e22a40',blue='#057aba',ice='#ecefef',navy='#0e274c'
+  c.lineCap=c.lineJoin='round'
+  function flow(d,w,hue){
+    c.strokeStyle=hue
+    c.lineWidth=w
+    c.stroke(new Path2D('M'+d))
+  }
+  function ring(x,y,r,col){
+    mark(c,x,y,r+1,navy)
+    mark(c,x,y,r,col)
+    mark(c,x,y,r*.57,ice)
+    mark(c,x,y,r*.31,col===blue?navy:blue)
+  }
+  flow('96 498 Q154 460 157 527 M124 459 L184 512 M231 398 L269 501 M273 405 L234 523 M381 517 Q411 471 396 415 M489 312 Q575 365 491 450',9,red)
+  flow('222 458 Q275 505 285 465 M367 325 Q448 281 406 371 M499 465 Q586 561 666 449 M805 204 Q823 224 813 248',10,blue)
+  flow('111 474 Q210 508 269 431 T253 525 M292 501 C379 487 345 444 416 414 M350 480 Q383 456 424 482 M492 367 C536 319 570 424 506 429 M486 497 C569 524 607 416 689 427 M793 262 C694 357 889 363 784 427',4.6,ice)
+  // 上下の帯で色、太さ、間隔が変わる。
+  for(let j=0;j<25;j++){
+    const t=j/24,x=530+239*t,y=224-29*t-21*Math.sin(6.28*t+.53)
+    mark(c,x,y,10,'#932040')
+    mark(c,x+2,y-1,9,red)
+    mark(c,x+4,y-5,2.6,ice)
+  }
+  for(let j=0;j<16;j++){
+    const t=j/15,x=535+122*t,y=471-54*t-41*Math.sin(3*t)
+    mark(c,x,y,9,red)
+    mark(c,x+2,y-1,4.6,j%3===0?ice:'#a81b38')
+  }
+  for(let j=0;j<37;j++){
+    const t=j/36,x=245+491*t,y=369-67*t-59*Math.cos(t*12.6+1.46)
+    ring(x,y,5+4*Math.sin(6*t)**2,j%5===1?blue:ice)
+  }
+  for(let j=0;j<23;j++){
+    const t=j/22,x=738+105*t+12*Math.sin(16*t),y=494-104*t+18*Math.sin(12*t)
+    ring(x,y,7+3*Math.sin(13*t),j%2?blue:red)
+  }
+  for(const [x,y,r] of [[143,466,13],[184,434,14],[221,433,8],[263,398,16],[290,496,9],[340,470,15],[381,421,11],[407,392,13],[419,510,10],[455,477,10],[487,312,10],[535,291,21],[561,357,9],[580,268,15],[636,420,11],[661,463,20],[685,345,35],[708,395,11],[730,277,10],[767,372,9],[782,319,12],[788,262,9],[844,369,10]])
+    ring(x,y,r,x%3?red:blue)
+  c.restore()
+  c.restore()
+  c.save()
+  c.translate(1803,1092)
+  text(c,'ゆきかう',29,33,26,'left','#a62739')
+  text(c,'稲葉 秀樹',29,61,18,'left','#228196')
+  text(c,'Emerging around',29,134,20,'left','#a62739')
+  text(c,'Hideki Inaba',29,159,15,'left','#228196')
+  c.restore()
+  c.translate(1344,0)
+  for(const [i,ch] of Array.from('光の広場').entries())text(c,ch,256,119+90*i,78)
+  c.translate(156,86)
+  c.rotate(Math.PI/2)
+  text(c,'Light Plaza',0,0,49,'left')
   return page
 }

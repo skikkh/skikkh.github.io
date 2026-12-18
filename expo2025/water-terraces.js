@@ -257,7 +257,19 @@ export function waterTerraces(scene,light){
       rail(u-sign*.294,v,low,u,v,low,2)
       rail(t,v,high,t+sign*.39,v,high,2)
     }
-    for(const [p,y] of [[u-.49*sign,low],[t+.49*sign,high]])warning(p-.15,p+.15,l+.05,r-.05,y)
+    for(const [p,y] of [[u-.49*sign,low],[t+.49*sign,high]]){
+      // 240-1。階段下の5枚は坂前の横列とは別。上下の横列はつながらない。
+      if(m===-38.88&&y===low){
+        const mid=-37.755,start=shift(mid)-1.615
+        box(mid-.15,mid+.15,start,start+1.50,y+.004,.004,0xecab7f,2)
+        const edge=0x7d7982
+        box(mid-.225,mid-.15,start,start+1.5,y+.002,.002,edge,7)
+        box(mid+.15,mid+.225,start,start+1.5,y+.002,.002,edge,7)
+        // 陸側の端は既存の手すり下端の通行余白に合わせて切る。
+        box(mid-.225,mid+.225,start-.075,start,y+.002,.002,edge,7)
+        box(mid-.225,mid+.225,start+1.50,start+1.513,y+.002,.002,edge,7)
+      }else warning(p-.15,p+.15,l+.05,r-.05,y)
+    }
   }
   function top(a,b,y){
     const tag=y===low?3:0,color=y===low?0x99999c:0xc6c6c3
@@ -417,10 +429,23 @@ function terraceMaterial(light){
         base*=1.-.14*max(cutLine(u/.30,.007,span.x/.30),cutLine(v/.30,.007,span.y/.30));
         base*=1.+(.25*dot(stud,vec2(-35.,-42.))-.07)*(1.-smoothstep(.01,.014,d))*(1.-smoothstep(.007,.03,pixel));
       }else if(abs(face-3.)<.5){
-        float row=floor(v/.18),cell=(u+row*.25)/.507;
-        float hash=fract(sin(row*13.152+floor(cell)*41.623)*1379.176);
-        float grout=max(cutLine(v/.18,.012,span.y/.18),cutLine(cell,.005,span.x/.507));
-        base*=.95+(.25*(hash-.5)-.21*grout)*(1.-smoothstep(.06,.22,pixel));
+        if(u> -38.25&&u<33.3){
+          vec2 delta=P.xz-vec2(-61.,184.188);
+          vec2 st=vec2(delta.x+.292*delta.y,.292*delta.x-delta.y)*.95991394642;
+          vec2 cell=st/vec2(.0775,.30);
+          cell.y+=fract(sin(floor(cell.x)*13.152)*1379.176);
+          float hash=fract(sin(dot(floor(cell),vec2(13.152,41.623)))*1379.176);
+          vec2 gap=abs(fract(cell+.5)-.5)*vec2(.0775,.30);
+          vec2 spread=max(.52*fwidth(st),vec2(.0001));
+          vec2 seam=(1.-smoothstep(max(vec2(.0),.00135-spread),.0020+spread,gap))*min(vec2(1.),.0022/spread);
+          float paving=1.+.297*(hash-.5)*(1.-smoothstep(.012,.065,spread.x))-.247*max(seam.x,seam.y);
+          base=vec3(.715,.686,.682)*paving*(.97+.064*pat);
+        }else{
+          float row=floor(v/.18),cell=(u+row*.25)/.507;
+          float hash=fract(sin(row*13.152+floor(cell)*41.623)*1379.176);
+          float grout=max(cutLine(v/.18,.012,span.y/.18),cutLine(cell,.005,span.x/.507));
+          base*=.95+(.25*(hash-.5)-.21*grout)*(1.-smoothstep(.06,.22,pixel));
+        }
       }else if(abs(face-5.)<.5){
         float grain=v*120.+sin(u*24.+15.*P.y)+.47*sin(u*8.+P.y*62.);
         base*=1.+.054*close*(sin(grain*2.25)+cos(grain*.9));

@@ -55,20 +55,22 @@ export function measuredPlants(T,scene,mat){
    const data=atob(code),byte=i=>data.charCodeAt(i),pts=[],children=[]
    for(let j=0;j<data.length;j+=7){
      const parent=byte(j)+256*byte(j+1)
-     const unit=(id===4771||id===4777)?.025:.02
+     const unit=(id===4769||id===4772||id===4766||id===4760||id===4758||id===4771||id===4777)?.025:.02
      const p=V((byte(j+2)<<24>>24)*unit,byte(j+3)*(grove?1/24:id===5319||id===5282||peru?1/32:.025),(byte(j+4)<<24>>24)*unit)
      children.push(0)
      if(parent!==65535)children[parent]++
      pts.push([parent,p,byte(j+5)*.001,byte(j+6)/255])
    }
    const pos=[],rgb=[],ix=[]
+   // 末端の葉をつなぐ直径6.4mm以下の補助枝のみ。測った幹と枝、葉は全距離で残す。
+   const twigs=far&&row&&playStock.includes(row)?[]:null
    function point(p,c,f){
      pos.push(p.x,p.y,p.z)
      rgb.push(Math.min(255,c[0]*f),Math.min(255,c[1]*f),Math.min(255,c[2]*f))
      return pos.length/3-1
    }
    const axis=V(0,1,0),east=V(1,0,0)
-   function rod(a,b,ra,rb,c,sides){
+   function rod(a,b,ra,rb,c,sides,faces=ix){
      const d=b.clone().sub(a)
      if(d.lengthSq()<.000029)return
      d.normalize()
@@ -80,8 +82,8 @@ export function measuredPlants(T,scene,mat){
        const f=.83+.28*rand()
        point(a.clone().addScaledVector(u,ra).addScaledVector(d,-.3*ra),c,f*(a.y<.05?.54:.98))
        point(b.clone().addScaledVector(u,rb).addScaledVector(d,.32*rb),c,f)
-       ix.push(k,l,k+1,l+1,k+1,l)
-       if(far!==2&&j>=2)ix.push(start,start+2*j,start+2*j-2,start+1,start+2*j-1,start+2*j+1)
+       faces.push(k,l,k+1,l+1,k+1,l)
+       if(far!==2&&j>=2)faces.push(start,start+2*j,start+2*j-2,start+1,start+2*j-1,start+2*j+1)
      }
    }
    function blade(a,angle,len,w,up,c,f){
@@ -104,7 +106,7 @@ export function measuredPlants(T,scene,mat){
      ix.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3)
    }
    // 上下を追跡した幹を滑らかにつなぐ。分岐で親と同じ太さの子を複製しない。
-   const bark=id===4777?[137,135,114]:id===4771?[145,139,125]:id===4759||id===4775?[117,105,86]:id===4763?[134,131,117]:id===747?[127,112,96]:id===774?[174,164,151]:id===803?[120,111,102]:id===785?[142,133,117]:id===771?[119,105,93]:id===760?[175,165,151]:id===739?[119,106,88]:id===769?[142,125,109]:entry?(id===874?[109,89,78]:id===3616?[140,124,110]:[130,115,96]):id===3635?[147,143,131]:id===3623?[111,99,89]:id===3631?[110,89,64]:jordan?(id===3633?[91,77,65]:id===3644?[142,130,119]:[133,121,103]):id===3637?[105,97,81]:id===3641?[175,161,139]:peru?[152,147,132]:stall?[165,151,137]:row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
+   const bark=id===4746?[126,123,110]:id===4769?[125,118,104]:id===4772?[120,114,102]:id===4766?[119,111,97]:id===4773?[136,126,107]:id===4776?[118,111,92]:id===4764?[114,105,83]:id===4765?[109,101,81]:id===4760?[122,115,102]:id===4761?[132,115,86]:id===4757?[119,110,92]:id===4758?[119,115,101]:id===4756?[111,102,82]:id===4777?[137,135,114]:id===4771?[145,139,125]:id===4759||id===4775?[117,105,86]:id===4763?[134,131,117]:id===747?[127,112,96]:id===774?[174,164,151]:id===803?[120,111,102]:id===785?[142,133,117]:id===771?[119,105,93]:id===760?[175,165,151]:id===739?[119,106,88]:id===769?[142,125,109]:entry?(id===874?[109,89,78]:id===3616?[140,124,110]:[130,115,96]):id===3635?[147,143,131]:id===3623?[111,99,89]:id===3631?[110,89,64]:jordan?(id===3633?[91,77,65]:id===3644?[142,130,119]:[133,121,103]):id===3637?[105,97,81]:id===3641?[175,161,139]:peru?[152,147,132]:stall?[165,151,137]:row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
    const forks=pts.map(()=>[]),branchStart=new Map()
    for(const [j,[id]]of pts.entries())if(id!==65535)forks[id].push(j)
    function spine(k){
@@ -167,8 +169,9 @@ export function measuredPlants(T,scene,mat){
      for(let j=0;j<(far?2:peru&&!tuft?3:row?leaf?4:2:leaf?5:3);j++){
        const t=.24+j*(far?.55:peru&&!tuft?.345:row?.226:.176),angle=rand()*tau,tip=a.clone().lerp(b,t)
        const end=tip.clone().addScaledVector(d,.096+.095*rand()).addScaledVector(V(Math.sin(angle),.46,Math.cos(angle)),.067+.056*rand())
-       const lowTip=(id===4777||id===4771||id===4759||id===4775||id===739||id===769||id===740)&&b.y<2.18
-       if(lowTip)end.lerp(tip,.46)
+       const lowTip=(id===4769||id===4772||id===4766||id===4773||id===4776||id===4764||id===4765||id===4760||id===4761||id===4757||id===4758||id===4756||id===4777||id===4771||id===4759||id===4775||id===739||id===769||id===740)&&b.y<2.18
+       if(lowTip)end.lerp(tip,id===4758&&b.x<-.37&&b.z>.18?.76:.46)
+       if(id===4746)end.lerp(tip,.67)
        if(id===3632&&b.y<2.12&&b.z< -1.06&&b.x>.57){
          end.z=tip.z+Math.abs(end.z-tip.z)
        }
@@ -181,7 +184,7 @@ export function measuredPlants(T,scene,mat){
        const northTip=id===4325&&b.y<1.74&&b.z<-.4&&b.x>-.02
        if(westTip)end.x=tip.x+Math.abs(end.x-tip.x)
        if(northTip)end.z=tip.z+Math.abs(end.z-tip.z)
-       rod(tip,end,.0032,.00155,bark,3)
+       rod(tip,end,.0032,.00155,bark,3,twigs||ix)
        if(!leaf)continue
        const count=far?3:tuft?7:row?3+Math.floor(rand()*2+light*5):(plot?3:n?2:5)+Math.floor((plot?3:5)*light+rand()*2)
        for(let u=0;u<count;u++){
@@ -374,6 +377,10 @@ export function measuredPlants(T,scene,mat){
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
    g.setAttribute('color',new T.Uint8BufferAttribute(rgb,3,true))
+   if(twigs?.length){
+     g.userData.stemCount=ix.length
+     for(let j=0;j<twigs.length;j++)ix.push(twigs[j])
+   }
    g.setIndex(ix)
    g.computeVertexNormals()
    const normals=g.getAttribute('normal').array,packed=new Int8Array(normals.length)
@@ -394,12 +401,13 @@ export function measuredPlants(T,scene,mat){
    const entry=extra?.[6]===34
    const west=entry||jordan||id===3632||id===3637||id===3641
    m.scale.setScalar(west?11:extra?.[3]===5319||extra?.[3]===5282?9:7)
-   m.name=id===4777?'光の広場・縁の高木':id===4771?'光の広場・横枝のある高木':id===4759||id===4775?'光の広場・低い株'+id:id===4763?'光の広場・遊具南の株立ち':entry?'森東の株立ち・'+id:extra?.[6]===1&&jordan?'ヨルダン館西端・'+id:jordan?'ヨルダン館前の庭・'+id:west?'ペルー館前の西・'+id:id===4325?'ペルー館前の株立ち':id===4327?'ペルー館前の低木':extra?.[7]?'座面なしの株・'+extra[3]:n>=trees.length?'座面の植栽・'+extra[3]:n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
+   m.name=id===4746?'光の広場・西の細い幹':id===4769?'光の広場・高い枝が交わる株':id===4772?'光の広場・南に広がる五軸':id===4766?'光の広場・東端の二股':id===4773?'光の広場・東端の四軸':id===4776?'光の広場・東端の座面側':id===4764?'光の広場・芝際の小枝':id===4765?'光の広場・芝際の株立ち':id===4760?'光の広場・遊具と座面の間の幹':id===4761?'光の広場・座面の裏の植込み':id===4757?'光の広場・東の細い幹':id===4758?'光の広場・砂利奥の高木':id===4756?'光の広場・手前の株立ち':id===4777?'光の広場・縁の高木':id===4771?'光の広場・横枝のある高木':id===4759||id===4775?'光の広場・低い株'+id:id===4763?'光の広場・遊具南の株立ち':entry?'森東の株立ち・'+id:extra?.[6]===1&&jordan?'ヨルダン館西端・'+id:jordan?'ヨルダン館前の庭・'+id:west?'ペルー館前の西・'+id:id===4325?'ペルー館前の株立ち':id===4327?'ペルー館前の低木':extra?.[7]?'座面なしの株・'+extra[3]:n>=trees.length?'座面の植栽・'+extra[3]:n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
    m.position.set(ox,id===739?.65:id===769?.033:west?extra[4]:id===4325?.131:id===4327?.17:0,oz)
    scene.add(m)
    let fine=null,close=false,mid=null,level=2
    return p=>{
      const d=(p.x-ox)**2+(p.z-oz)**2+(p.y-2.5)**2
+     if(coarse.userData.stemCount)coarse.setDrawRange(0,d>54**2?coarse.userData.stemCount:Infinity)
      if((west||id===4325||id===4327)&&!close&&fine&&d>54**2){
        fine.dispose()
        fine=null

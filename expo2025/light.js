@@ -463,7 +463,7 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
     float bend227=smoothstep(81.52,83.42,P.z)*(1.-smoothstep(85.43,85.81,P.z));
     futureEdge-=.165*bend227;
     if(P.z<65.55)futureEdge=-1.532-.0195*(P.z-45.)+.39*max(41.79-P.z,.0)-.181275*clamp((P.z-57.22)/8.33,.0,1.);
-    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<65.55))&&P.z<184.&&(P.z>124.||(P.z>73.35&&P.x> -58.6)||(P.x> -25.&&P.z>36.12))){
+    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<65.55))&&P.z<184.&&(P.z>124.||(P.z>73.35&&P.x> -58.6)||(P.x> -25.&&P.z>36.12)||(P.x> -56.5&&P.x< -5.2&&P.z>26.8))){
       vec2 coord=(road-vec2(-36.,130.))/vec2(.07524,.3);
       int i=clamp(int(floor(coord.x)),-248,1094);
       vec2 pos=vec2(courseCode(i,0),courseCode(i+1,0));
@@ -484,7 +484,10 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
         // 222-1・4。西側は平場の排水蓋手前と斜路の裾で緩く折れる。
         float west=56.755+.039*clamp(P.z-109.51,0.,4.);
         west+=.268*clamp(.296*(P.z-113.51),0.,1.)+.956*clamp(.164*(P.z-116.89),0.,1.);
-        west=mix(56.3,west,smoothstep(106.,109.51,P.z));
+        // 207～210。西列の外の黄土面と小割の境。06OC95981Cの横断に合わせる。
+        float westExit=55.97+.026*clamp(P.z-76.,0.,22.);
+        westExit=mix(westExit,56.3,smoothstep(101.5,105.6,P.z));
+        west=mix(westExit,west,smoothstep(106.,109.51,P.z));
         // 225-4、226-1・4、227-1・4。北の折点からの距離と、東の斜面までの距離。
         vec2 off=P.xz-vec2(-7.952,84.776);
         float along=dot(off,vec2(-.52264961,.85254759));
@@ -518,8 +521,28 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
         // 229-2・3と228-0。広場は専用の楕円床、外の小割は楕円の外周まで連続。
         float westLimit=mix(-15.,-24.85,smoothstep(37.4,42.35,P.z));
         westLimit=mix(westLimit,-27.,smoothstep(85.,95.,P.z));
-        float area=max(smoothstep(96.,99.8,P.z),smoothstep(westLimit,westLimit+2.,P.x));
+        float area=max(smoothstep(73.36,76.58,P.z),smoothstep(westLimit,westLimit+2.,P.x));
+        // 既設の植樹面を保ち、空白の西側だけを延ばす。
+        area*=1.-leafCover*(1.-smoothstep(96.,99.8,P.z))*(1.-smoothstep(westLimit,westLimit+2.,P.x));
+        if(P.z<77.&&P.z>69.9){
+          float below=P.z-71.39-.245*(P.x+53.);
+          area=max(area,smoothstep(-aa,aa,below)*smoothstep(-55.68-aa,-55.68+aa,P.x));
+        }
         float stones=area*north*smoothstep(-aa,aa,edge)*(1.-green);
+        // 201～206。西の誘導列とEARTH MARTの軒下、側道の折れ。楕円の内側はinochi.jsの別材。
+        if(P.z<81.2&&P.x< -5.2&&P.x> -56.5){
+          float x=P.x,z=P.z;
+          float mart=.85258*(x+37.692)+.5226*(z-35.604);
+          float approach=z-35.604+.25933*(x+37.692);
+          float bend=z-30.85-.49*(x+19.36);
+          float northLimit=smoothstep(-6.53,-3.48,x< -19.36?approach:bend);
+          float westSide=z<52.231?mart+.807:z<54.42?x+48.83+.72*(z-52.231):
+            z<65.99?x+50.406+.302*(z-54.42):x+53.90+.078*clamp(z-65.99,0.,4.24);
+          float k=clamp(.51*fwidth(westSide),.001,.092);
+          float apron=smoothstep(-k,k,westSide)*northLimit;
+          float trace=(1.-smoothstep(76.6,81.2,z))*(1.-smoothstep(-9.1,-5.2,x));
+          stones=max(stones,apron*trace*(1.-max(green,leafCover)));
+        }
         // 距離21〜28mで黄帯の東1.0〜1.1mに暗い線。蓋本体は別担当。
         rimNorth=smoothstep(21.5,21.84,along)*(1.-smoothstep(27.28,28.,along))*(1.-smoothstep(.034-aa,.034+aa,abs(outwards-1.046)));
         // 芝や土の坂の下に露出する既存タイルの法線を切る。斜面自体と植え込みには入れない。
@@ -574,6 +597,9 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       seam*=1.-.53*apronWest-max(.31*apronPark,.335*paving226);
       float detail=1.-smoothstep(.011,.064,aa.x);
       float tone=1.+(level-5.)*.039*step(.5,level)*detail;
+      // 211-2～216-1で端部まで明暗差のある小割。採録した濃淡は後段で優先。
+      float parkEast=smoothstep(-22.65,-19.4,P.x)*(1.-smoothstep(-9.5,-5.45,P.x));
+      parkEast*=smoothstep(40.8,46.5,P.z)*(1.-smoothstep(88.4,94.0,P.z));
       // 1行に192枚×256段。各色成分に12枚ずつ、暗・中・明を実写の周囲差によって指定。
       if(P.z>42.&&P.z<101.&&P.x> -22.&&P.x< -1.&&detail>.0){
         int sx=j-512,sy=int(floor(coord.y))+304;
@@ -581,9 +607,21 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
           vec4 marks=texelFetch(lightList,ivec2(sy*4+sx/48,textureSize(lightList,0).y-1),0);
           int code=(int(marks[(sx/12)&3])>>((sx%12)*2))&3;
           tone+=float(code==3?-1:code)*.053*detail;
+          if(code!=0)parkEast=0.;
         }
       }
       float grit=texture2D(grain,road*1.14).r;
+
+      // 外側の小割にも目地に合わせて濃淡。各片の明度は未収録のため分布のみ。
+      float parkWalk=(1.-smoothstep(76.6,81.2,P.z))*(1.-smoothstep(-19.5,-14.7,P.x));
+      float southWalk=smoothstep(73.36,76.58,P.z)*(1.-smoothstep(95.4,100.8,P.z))*(1.-smoothstep(-26.4,-22.65,P.x));
+      parkWalk=max(parkWalk,southWalk);
+      // 201-2/3/4。北の案内の前は中段より青灰が深い。折れから遠ざかるところで戻す。
+      float mapNorth=smoothstep(-22.75,-17.7,P.x)*(1.-smoothstep(-10.2,-6.1,P.x))*(1.-smoothstep(39.25,42.1,P.z));
+      if(parkWalk+mapNorth+parkEast>.0){
+        float nTile=noise2(floor(coord)*.873);
+        tone+=detail*(parkWalk*.163*(nTile-.5)+(mapNorth*.206+parkEast*.197)*nTile);
+      }
       // 231-0・2・4、232-1。白棟の北と動的平衡館前は帯の外も明るく青みを帯びる。
       float plazaShade=smoothstep(.0,4.5,min(min(P.x+85.,-37.-P.x),min(P.z-125.,151.-P.z)));
       vec3 pale=vec3(.664,.676,.789)+vec3(.071,.071,.094)*(1.-smoothstep(-75.,-67.,P.x));
@@ -630,7 +668,10 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       float row227=smoothstep(-3.43,-1.89,s226)*(1.-smoothstep(1.49,2.81,s226));
       row227*=smoothstep(.13,.39,d226)*courseMix;
       base*=1.+row227*vec3(.101,.068,.052);
-      futureSmooth=max(turn,max(apronPark,max(paving226,row227))*courseMix);
+      float northPath=parkWalk*courseMix;
+      base*=1.+vec3(.077,.108,.211)*northPath;
+      base*=1.-vec3(.159,.139,.067)*mapNorth*courseMix;
+      futureSmooth=max(max(turn,northPath),max(apronPark,max(paving226,row227))*courseMix);
       vec3 soil=vec3(.429,.342,.292)*(.72+.34*grit+.23*sampleGrit.g);
       if(paleGap>0.){
         float scale=1.-smoothstep(.003,.026,max(aa.x,aa.y));
@@ -1085,11 +1126,20 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       base=mix(base,terrazzo,quayWalk);
     }
     // 240〜245 の水辺棟に挟まれた広場。敷石の割付は段床側の仕上げに続ける。
-    if(quayRun> -46.252&&quayRun<26.53&&quayDepth>1.4&&quayDepth<12.46&&green<.1&&leafCover<.1&&footpath<.1){
-      float row=floor((quayDepth+12.5)/.18),cell=(quayRun+7.+row*.25)/.507;
-      float hash=fract(sin(row*13.152+floor(cell)*41.623)*1379.176);
-      float fine=1.-smoothstep(19.,54.,dist);
-      base=vec3(.515,.519,.538)*(.89+.19*sampleGrit.r+fine*.23*(hash-.5));
+    if(quayRun> -46.252&&quayRun<26.53&&quayDepth>1.4&&quayDepth<18.83&&green<.1&&leafCover<.1&&footpath<.1){
+      vec2 delta=P.xz-vec2(-61.,184.188);
+      vec2 st=vec2(delta.x+.292*delta.y,.292*delta.x-delta.y)*.95991394642;
+      vec2 cell=st/vec2(.0775,.30);
+      cell.y+=fract(sin(floor(cell.x)*13.152)*1379.176);
+      float hash=fract(sin(dot(floor(cell),vec2(13.152,41.623)))*1379.176);
+      vec2 gap=abs(fract(cell+.5)-.5)*vec2(.0775,.30);
+      vec2 spread=max(.52*fwidth(st),vec2(.0001));
+      vec2 seam=(1.-smoothstep(max(vec2(.0),.00135-spread),.0020+spread,gap))*min(vec2(1.),.0022/spread);
+      float paving=1.+.297*(hash-.5)*(1.-smoothstep(.012,.065,spread.x))-.247*max(seam.x,seam.y);
+      float apron=max(1.-smoothstep(12.4,12.6,st.y),1.-smoothstep(14.69,15.04,abs(st.x+2.86)));
+      apron=max(apron,(1.-smoothstep(-35.,-31.2,st.x))*(1.-smoothstep(13.13,13.68,st.y)));
+      apron*=1.-smoothstep(18.1,18.8,st.y);
+      base=mix(base,vec3(.611,.628,.720)*(.917+.151*sampleGrit.r)*paving,apron);
     }
     vitrified=(1.-max(leafCover,green))*(1.-.46*footpath)*(1.-darkApron*.62);
     float o=texture2D(ambient,P.xz/1638.4+.5).r;
@@ -1208,6 +1258,13 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           a=max(a,x-273.88-.21*(z+122.8));
           garden=mix(garden,a,smoothstep(242.6,246.16,x));
           south=mix(south,-85.4+.152*(x-267.),smoothstep(251.53,266.39,x));
+          // 193-0、3、4の実写の境。地図の脇、手前の角、木の衝立前で向きが変わる。
+          if(x>248.3&&x<269.3){
+            float join=smoothstep(248.3,251.04,x)*(1.-smoothstep(266.13,269.3,x));
+            float edge=x<253.26?-88.55+.422*(x-253.26):x<255.47?-88.55+.286*(x-253.26):
+              x<257.4?-87.918:x<259.96?-87.918+.224*(x-257.4):-87.345-.034*(x-259.96);
+            south=mix(south,edge+1.02,join);
+          }
         }
         float hedge=smoothstep(245.,248.,x);
         float spread=smoothstep(-1.35,.78,south-z)*smoothstep(203.2,207.31,x);
@@ -1263,6 +1320,168 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           chip=mix(chip,.068,spread);
           vitrified=mix(vitrified,.159,spread);
           futureSmooth=max(futureSmooth,spread);
+        }
+      }
+      // 217-0・4、218-1。茅葺の外構。樽の列と入口を基準に長辺を通路側へ向ける。
+      if(P.x> -73.5&&P.x< -39.6&&P.z>37.1&&P.z<54.6&&abs(P.y)<.071){
+        vec2 q=P.xz-vec2(-53.232033,47.4823);
+        vec2 st=vec2(.526975*q.x-.849881*q.y,.849881*q.x+.526975*q.y);
+        float x=P.x,z=P.z,mart=.85258*(x+37.692)+.5226*(z-35.604);
+        float stop=z<52.231?mart+.807:x+48.83+.72*(z-52.231);
+        float side=min(-stop,54.42+.235*(x+50.406)-z);
+        float aa=clamp(.51*max(dp.x,dp.y),.001,.092);
+        float apron=smoothstep(-aa,aa,side)*max(smoothstep(-.093,.015,st.y),smoothstep(48.22,48.46,z-.235*(x+50.406)));
+        apron*=smoothstep(-73.45,-70.38,x)*smoothstep(37.12,38.77,z);
+        apron*=1.-smoothstep(.018,.18,max(green,leafCover));
+        if(apron>.0){
+          vec2 cell=(st-vec2(1.74,.08))/vec2(.15,.30);
+          float key=fract(sin(dot(floor(cell),vec2(13.152,41.623)))*1379.176);
+          vec2 gap=abs(fract(cell+.5)-.5)*vec2(.15,.30);
+          vec2 spread=max(.52*fwidth(st),vec2(.0001));
+          vec2 seam=(1.-smoothstep(max(vec2(0.),.00175-spread),.0024+spread,gap))*min(vec2(1.),.0025/spread);
+          float tone=.918+.154*sampleGrit.r+.117*(key-.5)*(1.-smoothstep(.025,.092,aa))-.43*max(seam.x,seam.y);
+          base=mix(base,vec3(.563,.524,.55)*tone,apron);
+          chip=mix(chip,.077,apron);
+          vitrified=mix(vitrified,.155,apron);
+          // 217-0・1。既存の散乱光を軒下にも。日向と夜間は加算しない。
+          workPale=max(workPale,.792*apron);
+          futureSmooth=max(futureSmooth,apron);
+        }
+      }
+      // 204-2・205-3・206-3。茅葺の南の細粒面と小割との見切り。06OC95980C・981C。
+      if(P.x< -49.8&&P.x> -75.3&&P.z>48.37&&P.z<72.0&&abs(P.y)<.071){
+        vec2 side=P.xz-vec2(-50.406,54.42);
+        float north=side.y-.235*side.x;
+        float east=-side.x-.302*min(11.57,side.y)-.078*max(.0,side.y-11.57);
+        float south=71.644+.245*(P.x+53.)-P.z;
+        float aa=clamp(.52*max(dp.x,dp.y),.001,.077);
+        float part=smoothstep(-aa,aa,min(east,min(north,south)))*smoothstep(-75.3,-72.43,P.x);
+        part*=1.-smoothstep(.018,.184,max(leafCover,green));
+        float grit=noise2(P.xz*132.)-.5;
+        vec3 gray=vec3(.498,.559,.691)*(.91+.205*sampleGrit.r+.232*grit*(1.-smoothstep(.004,.027,aa)));
+        base=mix(base,gray*(1.+rain*.078),part);
+        chip=mix(chip,.091,part);
+        vitrified=mix(vitrified,.129,part);
+        futureSmooth=max(futureSmooth,part);
+      }
+      // X06。219-0・220-1・221-0の真砂土。北端は二段折れ、東は通りに沿って南へ少し開く。
+      if(P.x> -78.1&&P.x< -55.16&&P.z>65.1&&P.z<103.67&&abs(P.y)<.071){
+        float x=P.x,z=P.z;
+        float halfW=.214;
+        float east=-55.742-.0265*(z-73.)-x;
+        float north=(z-69.821-.245*(x+60.57))*.9713;
+        float south=102.668+.021*(x+57.)-z;
+        float reach=x+60.57;
+        float kink=(z-69.821-1.82*reach)*.4815;
+        float inner=(z-71.642-.245*(x+59.57))*.9713;
+        float across=max(inner,min(kink,north));
+        float side=min(east,min(north,south));
+        float aa=clamp(.47*max(dp.x,dp.y),.001,.081);
+        float blend=smoothstep(-aa,aa,side+halfW)*smoothstep(-78.07,-75.3,x);
+        blend*=1.-smoothstep(.018,.18,max(leafCover,green));
+        if(blend>.0){
+          float grit=(noise2(P.xz*103.3)-.5)*(1.-smoothstep(.003,.038,aa));
+          float speck=(noise2(P.xz*17.9)-.5)*(1.-smoothstep(.019,.15,aa));
+          vec3 soil=vec3(.699,.647,.688)*(.885+.22*sampleGrit.r+.142*grit+.051*speck);
+          float channel=min(min(east,south),across);
+          float along=channel==east?z:channel==south?x:across==kink?.4815*(x+1.82*z):.9713*(x+.245*z);
+          float drain=abs(channel)-halfW;
+          // 北東の直交端。二枚組脇の切り欠き。蓋の模様や個別器具は別管理。
+          float branch=x+56.72+.245*(z-70.76);
+          float fin=max(abs(branch)-(north<.67?.339:.235),max(-north,inner));
+          if(fin<drain){
+            drain=fin;
+            channel=branch;
+            along=north;
+          }
+          float edge=1.-smoothstep(-aa,aa,drain);
+          float rim=smoothstep(-.028-aa,-.021+aa,drain);
+          float bar=1.-smoothstep(.004,.010+aa,abs(fract(channel/.104+.5)-.5)*.104);
+          float slit=1.-smoothstep(.002,.005+aa,abs(fract(along/.023)-.5)*.023);
+          float strip=.91+.23*bar*(1.-smoothstep(.005,.033,aa))+(.49-slit)*.32*(1.-smoothstep(.002,.013,aa));
+          vec3 border=vec3(.493,.553,.684)*(strip+.152*rim);
+          base=mix(base,mix(soil,border,edge)*(1.+rain*.084),blend);
+          chip=mix(chip,.062,blend);
+          vitrified=mix(vitrified,.032+.53*edge,blend);
+          workPale=max(workPale,.908*blend*(1.-.65*edge));
+          futureSmooth=max(futureSmooth,blend);
+        }
+      }
+      // 193-0/2/3/4 と194。小割から目地のない粒面へ。断続する暗線は2つの画角群で追える範囲。
+      // east-stage.jsの最初の路面は+260mmまで同じ舗装。客席、段鼻、木床、弾性舗装は別材質。
+      if(P.x>231.5&&P.x<303.&&P.z> -92.14&&P.z<1.1&&P.y<.263){
+        float x=P.x,z=P.z;
+        float px=clamp(.58*max(dp.x,dp.y),.0011,.063);
+        float edge=x<253.26?-88.55+.422*(x-253.26):x<255.47?-88.55+.286*(x-253.26):
+          x<257.4?-87.918:x<259.96?-87.918+.224*(x-257.4):-87.345-.034*(x-259.96);
+        float apron=smoothstep(-px,px,z-edge);
+        // 194-1/2/3・195-0/1/2。テント、丸い屋根、地図の前まで。画面の陰を地面に重ねない。
+        float reach=smoothstep(-87.28,-79.95,z);
+        float hold=smoothstep(mix(244.2,231.5,reach),mix(249.93,237.9,reach),x);
+        hold*=(1.-smoothstep(mix(267.45,277.1,reach),mix(273.1,283.6,reach),x));
+        // 195と196。客席横からテントの背面へ。同じ粒面の見える範囲を南へつなぐ。
+        float southEnd=smoothstep(236.2,246.18,x)*(1.-smoothstep(275.8,282.1,x));
+        hold*=(1.-smoothstep(-60.28+13.78*southEnd,-52.36+10.79*southEnd,z))*smoothstep(-92.14,-91.18,z);
+        // 197の柱間から198の青いコーン、199の案内、200の遊具の切り欠きまで。
+        float south=smoothstep(-52.38,-47.12,z);
+        float east=smoothstep(-68.6,-56.21,z)*smoothstep(272.2,279.8,x);
+        float walk=max(east,south*smoothstep(247.28,254.61,x));
+        // 199-0、1、4。誘導列に向かう通路は広場と同じ粒面が続く。
+        float southLimit=min(1.08,.83705*(x-264.699)+1.08);
+        float nearStreet=smoothstep(249.,255.,x)*(1.-smoothstep(267.,273.,x));
+        walk*=mix(1.-smoothstep(-16.8,-10.,z),1.-smoothstep(southLimit-1.36,southLimit,z),nearStreet);
+        walk*=1.-smoothstep(302.56-px,302.56+px,r);
+        hold=max(hold,walk);
+        if(x<252.||z< -76.)hold*=1.-smoothstep(.022,.078,P.y);
+        hold*=1.-smoothstep(.019,.197,max(leafCover,green));
+        if(hold>.0){
+          vec2 local=P.xz-vec2(262.7714,-89.3657);
+          float s=dot(local,vec2(-.25573,.96679));
+          float off=dot(local,vec2(.96679,.25573));
+          if(s>3.9762){
+            vec2 q=local-vec2(-1.01685,3.84415);
+            s=3.9762+dot(q,vec2(-.29160,.95655));
+            off=dot(q,vec2(.95655,.29160));
+          }
+          float line=0.;
+          // 195-1で13番、194-2で15番、195-4で16・17番。14番は各方向で表示に隠れ未確定。
+          if(s> -2.53&&s<34.39&&abs(s-27.8334)>.82&&abs(off)<px+.022){
+            float distanceAlong=abs(s-1.9881*floor(s/1.9881+.5))-.492;
+            line=(1.-smoothstep(-px,px,max(distanceAlong,abs(off)-.017)))*min(1.,.025/px);
+          }
+          if(apron+line>0.){
+            float pebble=noise2(P.xz*174.)-.5;
+            vec3 unit=vec3(.507,.574,.762)*(.896+.211*sampleGrit.r+.343*pebble*(1.-smoothstep(.004,.021,px)));
+            // 197-2/3/4の敷き分け。影の明暗とは分離し、既存の接地面の材質を変える。
+            float a=road.x,b=road.y;
+            float cut=263.012-.074*min(b+133.56,0.)+.126*clamp(b+133.56,0.,4.75)+.46*max(b+128.81,0.);
+            unit*=1.+walk*mix(.137,.051,smoothstep(-49.,-40.,P.z));
+            float pavers=smoothstep(-px,px,a-cut)*(1.-smoothstep(-124.,-119.3,b))*east;
+            if(pavers>.0){
+              vec2 tile=road/vec2(.07524,.300);
+              tile.y+=fract(floor(tile.x)*.5);
+              vec2 gap=abs(fract(tile+.5)-.5)*vec2(.07524,.300);
+              vec2 w=max(fwidth(road)*.53,vec2(.0003));
+              vec2 joint=(1.-smoothstep(max(vec2(0.),.0012-w),.0021+w,gap))*min(vec2(1.),.0022/w);
+              float tone=1.+.29*(noise2(floor(tile)*.857)-.5)*(1.-smoothstep(.013,.061,w.x));
+              vec3 block=vec3(.625,.662,.846)*tone*(.803+.39*sampleGrit.r)*(1.-.535*max(joint.x,joint.y));
+              unit=mix(unit,block,pavers);
+            }
+            // 197-4と200-2の断続溝。パラソル列の下で見えない区間は延長しない。
+            if(abs(a-262.69)<.28&&(b< -120.78||b> -110.22)){
+              float t=b< -120.78?b+129.635:b+109.447;
+              float dc=a-262.765+.00655*(b+129.635);
+              float ds=abs(t-1.986*floor(t/1.986+.5))-.49;
+              float clip=max(-.51-t,t-(b< -120.78?8.445:7.685));
+              line=max(line,(1.-smoothstep(-px,px,max(max(ds,clip),abs(dc)-.0175)))*min(1.,.025/px));
+            }
+            vec3 face=mix(base,unit*(1.+rain*.095),apron);
+            face*=1.-line*(.581+.132*sampleGrit.g);
+            base=mix(base,face,hold);
+            chip=mix(chip,.105,hold*apron);
+            vitrified=mix(vitrified,.101,hold*apron);
+            futureSmooth=max(futureSmooth,hold*apron);
+          }
         }
       }
       // 183-2/3/4、184-2。ヨルダン館向かいで折れる白い砂利の外端。樹床の高さは変えない。

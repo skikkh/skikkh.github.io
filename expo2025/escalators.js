@@ -208,6 +208,15 @@ function finish(light,glass){
       vec3 color=col*lit;
       float spec=pow(sat(dot(ray,sun)),56.)*sunlit*(1.-dark);
       vec3 white=vec3(1.,.94,.8);
+      // 画素幅は分岐の前で評価する。時間で動く手すりも各面で長手の座標差は不変。
+      float beltWidth=fwidth(U.y);
+      vec2 q=P.xz-vec2(265.157262,-78.182396);
+      vec2 axis=vec2(.957355,-.288912);
+      float s=dot(q,axis),d=dot(q,vec2(-axis.y,axis.x));
+      bool below=U.x<8.5;
+      float pitch=below?d:s-.397;
+      float joint=pitch/.435;
+      float fw=max(fwidth(joint),.001);
       if(U.x<.5){
         color+=env*(.042+.14*grazing)+spec*.38;
       }else if(U.x<1.5){
@@ -217,8 +226,26 @@ function finish(light,glass){
       }else if(U.x<4.5){
         float s=U.y-${speed.toFixed(2)}*time*(U.x<3.5?1.:-1.);
         // 移動手すりの表面の微細な粗さのみを長手方向に送る。
-        float grain=sin(176.*s)*cos(97.*s)*.014*(1.-smoothstep(.004,.028,fwidth(s)));
+        float grain=sin(176.*s)*cos(97.*s)*.014*(1.-smoothstep(.004,.028,beltWidth));
         color+=env*(.053+.25*grazing+grain)+spec*.24;
+      }else if(U.x>7.5){
+        // 東北東。側板の中を通る拡散光と底板の木架構からの反射。外側の面で遮蔽を保つ。
+        float seam=(1.-smoothstep(.008,.022+fw*.63,abs(fract(joint+.5)-.5)))*min(1.,.085/fw)*(1.-smoothstep(.55,1.55,fw));
+        float rib=sin(6.2831853*joint*24.)*(1.-smoothstep(.002,.023,fw));
+        float lane=clamp(.57827*(s-8.1),0.,9.9);
+        float f=below?abs(d)/2.16:clamp((P.y-lane)*.318,0.,1.);
+        float spread=exp(-34.*(f-.51)*(f-.51));
+        float tile=.978+.019*cos(joint*3.141593)*(1.-smoothstep(.58,1.6,fw))+.021*rib;
+        vec3 gauze=below?vec3(.72,.679,.65):vec3(.672,.694,.74);
+        vec3 sheet=gauze*(lit+.054)+env*(.12+.24*grazing)+vec3(.033,.03,.025);
+        float lift=smoothstep(3.,23.,s);
+        float rear=smoothstep(-.45,.45,d);
+        vec3 warm=vec3(.40,.307,.247);
+        vec3 bounce=mix(vec3(.32,.312,.38),vec3(.41,.45,.686),rear)*(.58+.43*lift);
+        vec3 glow=below?warm*(.69+.16*lift+.09*f):bounce+mix(vec3(.09,.082,.095),vec3(.123,.173,.31),rear)*spread;
+        float fleck=1.-smoothstep(.028,.131,abs(f-.352-.046*cos(.92*s)));
+        glow+=(below?0.:rear)*lift*fleck*vec3(.128,.104,.073);
+        color=mix(sheet,glow+env*.11,dark)*tile+seam*(.09+.038*dark)+spec*.26;
       }else if(U.x>6.5){
         float lightBand=exp(-21.*abs(U.y-.193));
         color+=env*(.096+.33*grazing)+white*(.22+.76*dark)*lightBand;
@@ -286,6 +313,88 @@ function batch(){
   return {face,solid,strip,pipe,geometry}
 }
 
+// 東北東の昇降路の下。座面・筐体・低い台は会期点群、可搬機材は191-3と192-3。
+// 見通しと通行に同じ外接寸法を使う。仮設機材は撮影時に合わせ、用途は特定しない。
+const seats=[
+  [12.29,14.09,-1.748,-1.292],[12.29,14.09,1.533,1.984],[14.09,14.555,-1.748,1.984]
+]
+const cabinets=[[15.954,16.238,-.253,.555,1.322],[16.396,16.686,-.492,.525,1.663]]
+const airspace=[...seats,...cabinets,[16.486,16.588,-.673,-.49],
+  [19.68,20.421,-.165,.18],
+  [17.197,18.115,-4.642,-3.967],[16.907,17.484,-4.369,-3.946],[17.013,18.563,-5.035,-4.741]]
+export function eastLiftBlocked(x,z){
+  if(x<266||x>291||z< -92||z> -75.5)return false
+  const b=sites[2],r=x-b.x,t=z-b.z,u=r*b.c+t*b.s,v=t*b.c-r*b.s
+  if(u<2.56||u>23.72||Math.abs(v)>5.32)return false
+  if(u<b.heel+(b.crown-b.heel)*1.91/b.base+.17&&Math.abs(v)<b.w+.184)return true
+  if((u-23.236)**2+(Math.abs(v-.022)-1)**2<.416**2)return true
+  for(const [x,X,z,Z] of airspace){
+    const s=Math.max(0,x-u,u-X),d=Math.max(0,z-v,v-Z)
+    if(s*s+d*d<.19*.19)return true
+  }
+  return false
+}
+
+function eastUnderside(body,detail){
+  const {solid,pipe,face}=body
+  for(const [x,X,z,Z] of seats){
+    const end=x>14
+    solid(x,.325,z,X,.419,Z,0x876a52)
+    for(let j=0;j<5;j++){
+      const g=(end?X-x:Z-z)/5,t=j*g
+      solid(end?x+t:x,.418,end?z:z+t,end?x+t+g-.004:X,.452,end?Z:z+t+g-.004,[0xb49270,0xb89777,0xb48f73,0xaf8a6e,0xb6916d][j])
+    }
+    if(end)for(const v of [z+.191,.073,Z-.191])solid(x+.05,0,v-.054,X-.05,.325,v+.054,0x80807f)
+    else for(const u of [x+.167,X-.201])solid(u-.057,0,z+.036,u+.057,.325,Z-.036,0x858381)
+  }
+  for(const [x,X,z,Z,y] of cabinets){
+    solid(x+.046,0,z+.053,X-.043,.286,Z-.054,0x48474a)
+    solid(x,.259,z,X,y-.031,Z,0x606268)
+    solid(x-.014,y-.032,z-.018,X+.017,y,Z+.017,0x4c4e55)
+    for(const t of [x-.007,X+.007]){
+      solid(t-.007,.309,z+.035,t+.007,y-.075,Z-.035,0x61646b)
+      detail.solid(t-.012,.797,z+.111,t+.012,.938,z+.145,0x393a3c)
+    }
+  }
+  solid(16.488,0,-.662,16.58,1.03,-.492,0x4c5054)
+  // 地上約0.75mの天板と片側の脚。
+  solid(19.703,0,-.128,19.964,.651,.146,0xb8b7b4)
+  solid(19.668,.607,-.164,20.421,.736,.18,0xc6c3bf)
+  solid(19.697,.736,-.139,20.395,.755,.155,0xd5d3cd)
+  solid(20.26,.755,-.121,20.314,.82,-.063,0xa6a6a5)
+  // 手前の二輪が見える機材。上部の暗い角箱と、下の箱にかかる青白の横棒。
+  const dark=0x22232a,mid=0x32333b
+  solid(17.197,.122,-4.637,18.113,.192,-3.967,dark)
+  solid(17.236,.18,-4.611,18.083,.916,-4.005,mid)
+  solid(17.211,.897,-4.642,18.115,.947,-3.988,dark)
+  for(const s of [17.28,18.025])for(const t of [-4.551,-4.07]){
+    solid(s-.039,.074,t-.03,s+.039,.161,t+.03,graphite)
+    const edge=(a,d)=>[s+.069*cos(a*PI/6),.069+.069*sin(a*PI/6),t+d]
+    for(let j=0;j<12;j++){
+      face(edge(j,-.034),edge(j,.034),edge(j+1,.034),edge(j+1,-.034),black)
+      for(const d of [-.034,.034]){
+        const cap=[s,.069,t+d]
+        face(edge(j,d),edge(j+1,d),cap,cap,dark)
+      }
+    }
+  }
+  pipe(17.214,-4.125,.033,.931,1.239,black)
+  solid(16.907,1.213,-4.351,17.484,1.796,-3.946,0x252630)
+  solid(16.928,1.249,-4.362,17.467,1.728,-4.35,0x1b1c24)
+  for(let i=0;i<4;i++)detail.solid(16.969,1.411+.042*i,-4.369,17.421,1.421+.042*i,-4.361,0x555559)
+  for(const s of [17.161,18.415]){
+    solid(s-.148,0,-5.035,s+.148,.027,-4.741,0xc3c5ce)
+    for(let i=0;i<12;i++){
+      const rim=(n,h)=>[s+(.126-h*.153)*cos(n*PI/6),h,-4.888+(.126-h*.153)*sin(n*PI/6)]
+      face(rim(i,.025),rim(i+1,.025),rim(i+1,.653),rim(i,.653),0xeaeaec)
+    }
+  }
+  for(let i=0;i<7;i++){
+    const a=17.153+1.27*i/7
+    solid(a,.573,-4.914,a+1.27/7,.605,-4.88,i%2?0x294391:0xf4f4f4)
+  }
+}
+
 function casing(b,rail,body,glass,detail){
   const {start,end,h,w,guard,span,post}=b
   const {face,solid,strip,pipe}=body
@@ -299,17 +408,34 @@ function casing(b,rail,body,glass,detail){
   }
   const {heel,crown}=b,soffit=u=>b.base*T.MathUtils.clamp((u-heel)/(crown-heel),0,1)
   const base=[[start,0],[heel,0],[crown,soffit(crown)],[end,soffit(end)]]
-  strip(base.slice(1),-w,w,0,0,edge)
+  const east=b===sites[2]
+  strip(base.slice(1),-w,w,0,0,edge,east?8:0)
   const joints=[start,heel,crown,end,...rail.profile.map(p=>p[0])].sort((a,b)=>a-b)
   const fields=Math.round((end-start)/.59)
   for(const sign of [-1,1]){
     const z=sign*w,v=sign*guard
     for(let j=1;j<joints.length;j++){
       const x=joints[j-1],X=joints[j]
-      face([x,soffit(x),z],[X,soffit(X),z],[X,level(X)+.46,z],[x,level(x)+.46,z],aluminum)
+      face([x,soffit(x),z],[X,soffit(X),z],[X,level(X)+.46,z],[x,level(x)+.46,z],aluminum,east?9:0)
     }
-    strip(base,z+.003*sign,z+.003*sign,0,.08,graphite)
-    for(let j=1;j<fields;j++){
+    if(!east)strip(base,z+.003*sign,z+.003*sign,0,.08,graphite)
+    if(east){
+      const corner=[9.88,soffit(9.88),z]
+      face([heel,0,z],[9.88,0,z],corner,corner,0x57585b)
+      const t0=z+sign*.009
+      face([start,0,t0],[9.88,0,t0],[9.88,.354,t0],[start,.354,t0],0x46454a)
+      strip([[start,.354],[8.62,.354],[9.9,soffit(9.9)]],t0,t0,0,.047,0x28292b)
+      // 191-2、192-3の鋼製見切り。狭い小口は別面で閉じる。
+      const t=z+sign*.007
+      strip(base,z,t,0,0,black)
+      strip(base,t,t,0,.071,black)
+      strip(path,t,t,.413,.462,graphite)
+      for(const x of [8.14,23.25,30.09]){
+        const r=x===23.25?.063:.029
+        face([x-r,soffit(x-r),t],[x+r,soffit(x+r),t],
+             [x+r,level(x+r)+.46,t],[x-r,level(x-r)+.46,t],graphite)
+      }
+    }else for(let j=1;j<fields;j++){
       const x=start+j*(end-start)/fields,t=z+sign*.002
       detail.face([x,soffit(x)+.08,t],[x+.012,soffit(x+.012)+.08,t],
                   [x+.012,level(x+.012)+.46,t],[x,level(x)+.46,t],0x979ea3)
@@ -336,13 +462,37 @@ function casing(b,rail,body,glass,detail){
     solid(start,0,sign*(guard-.08),start+.035,.46,z,aluminum)
     solid(end-.025,b.base,sign*(guard-.08),end,h+.46,z,aluminum)
     const c=sign*span
+    if(east){
+      const X=23.236,V=sign+.022
+      pipe(X,V,.226,0,soffit(X)-.36,0x353842)
+      for(const y of [4.04,4.42,7.98]){
+        pipe(X,V,.251,y,y+.043,0x22232a)
+        pipe(X,V,.24,y+.043,y+.127,0x4f5055)
+      }
+      for(const s of [-1,1]){
+        solid(X+.164*s-.016,4.09,V-.22,X+.164*s+.016,4.442,V+.22,0x464750)
+        solid(X-.136,4.042,V+s*.224-.02,X+.136,4.51,V+s*.224+.02,0x242832)
+      }
+      const top=soffit(X-.34)-.23
+      solid(X-.276,top-.077,V-.288,X+.276,top,V+.288,0x343539)
+      solid(X-.161,top-.145,V-.136,X+.161,top-.066,V+.136,0x343642)
+      for(const h of [4.047,4.414]){
+        if(sign>0)solid(X-.148,h,-.982,X+.148,h+.046,1.022,black)
+        for(const k of [-.096,.096])for(const j of [-.26,.26]){
+          detail.pipe(X+k,V+j,.019,h-.009,h+.057,aluminum)
+        }
+      }
+      continue
+    }
     pipe(post,c,.197,0,soffit(post)-.11,graphite)
     for(const y of [4,4.31,soffit(post)-.5]){
       pipe(post,c,.213,y,y+.03,black)
       pipe(post,c,.209,y+.03,y+.116,graphite)
     }
   }
-  solid(post-.123,4.05,-span,post+.123,4.37,span,graphite)
+  if(east){
+    solid(23.219,4.09,-.98,23.253,4.42,1.022,0x393b42)
+  }else solid(post-.123,4.05,-span,post+.123,4.37,span,graphite)
   const low=soffit(post-.34)
   solid(post-.34,low-.23,-span-.29,post+.34,low,span+.29,graphite)
   for(const sign of [-1,1]){
@@ -350,6 +500,13 @@ function casing(b,rail,body,glass,detail){
     face([post-.34,low,z],[post+.34,low,z],[post+.34,soffit(post+.34),z],[post-.34,low+.001,z],graphite)
   }
   face([post+.34,low,-span-.29],[post+.34,low,span+.29],[post+.34,soffit(post+.34),span+.29],[post+.34,soffit(post+.34),-span-.29],graphite)
+  if(east){
+    solid(9.818,0,-w,9.88,soffit(9.82),w,0x4b4a4c)
+    for(let j=0;j<3;j++){
+      const x=4.425+j*1.798
+      detail.solid(x,.018,w+.01,x+.009,.338,w+.013,0x252428)
+    }
+  }
   solid(end-.03,b.base,-guard,end,h,guard,edge)
   // 見切りと踏板。地面から降り口まで踏段以外の隙間を塞ぐ。
   // 地上左側の進入禁止表示と、点群で帯状の黄が読める入口だけ。
@@ -515,6 +672,7 @@ function bank(b,materials,treads,mobile){
   const rail=track(b),body=batch(),glass=batch(),detail=batch()
   const sides=b.lane?[-1,1]:[1]
   casing(b,rail,body,glass,detail)
+  if(b===sites[2])eastUnderside(body,detail)
   for(const dir of sides)handrails(b,rail,dir*b.lane,dir,body,glass,detail)
   const root=new T.Group()
   root.position.set(b.x,0,b.z)

@@ -139,8 +139,11 @@ function surface(group,light){
     vec3 wash=texture2D(grain,localPark*.213).rgb;
     float tintGrit=noise2(localPark*174.);
     float closeGrit=1.-smoothstep(.004,.021,length(fwidth(localPark)));
-    base=vec3(.529,.544,.565)*(.912+.049*fines.g+.083*wash.r+.05*sampleGrit.r);
-    base+=vec3((tintGrit-.5)*.382*closeGrit);
+    // 207～216。外周の小割との相対色を合わせる。噴霧・灯具と粒の座標は共通。
+    base=vec3(.568,.581,.701)*(.912+.049*fines.g+.083*wash.r+.05*sampleGrit.r);
+    // 207-1、208-1、214-0。近距離の粒が消える距離で、表面の明暗のまとまりを残す。
+    float clump=1.-smoothstep(.016,.049,length(fwidth(localPark)));
+    base+=vec3(tintGrit*.296*closeGrit+noise2(localPark*78.)*.208*clump);
     base*=mix(.66,1.,smoothstep(.19,.31+aa,edge));
     if(dist<48.)washAggregate(base,n,P.xz,.48,length(fwidth(P.xz)),rain);
     vitrified=.42;

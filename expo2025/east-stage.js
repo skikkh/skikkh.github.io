@@ -37,6 +37,14 @@ function surface(scene,light,raw){
       const c=read()
       color[3*i]=c>>16;color[3*i+1]=c>>8;color[3*i+2]=c
     }
+    // 光の広場の遊具下。実写198～200。客席の芝、遊具、木床の色は維持。
+    if(j===1){
+      const chips={0xc6c852:0x829498,0x68a040:0x528769,0xb9325e:0x803e72,0x479cbf:0x3683d8,0x285687:0x184d89,0xded795:0xa8aeac}
+      for(let i=0;i<count;i++){
+        const q=i*3,tone=chips[color[q]*65536+color[q+1]*256+color[q+2]]
+        if(tone){color[q]=tone>>16;color[q+1]=tone>>8;color[q+2]=tone}
+      }
+    }
     const ids=new Uint16Array(raw,pos,n)
     pos+=2*n
     const g=new T.BufferGeometry()
@@ -45,6 +53,34 @@ function surface(scene,light,raw){
     g.setIndex(new T.BufferAttribute(ids,1))
     if(j)g.computeVertexNormals()
     const material=j?light.material(9,null,[1,1,1],true):light.material(1)
+    if(j===1){
+      const start='vec3 base=tint*col;'
+      material.fragmentShader=material.fragmentShader.replace(start,start+`
+        if(P.z> -33.){
+          vec2 local=P.xz-vec2(277.5865,-19.968);
+          float aa=clamp(.55*length(fwidth(P.xz)),.001,.08);
+          // 200-3と06OC95894C。ピンクの丸、淡色の円弧と小円。既設の同一面に刻む。
+          float r=length(local);
+          if(abs(r-3.047)<.53){
+            // 200-3/4の境で長い弧が短い弧に変わる。撮影者の足元はつながない。
+            float a=atan(local.y,local.x);
+            a+=a<-.87?6.283185:0.;
+            float offset=abs(r-3.047);
+            vec4 arcs=abs(vec4(a)-vec4(-.544,1.994,2.51,3.178))-vec4(.115,.113,.118,.276);
+            float gap=min(min(arcs.x,arcs.y),min(arcs.z,arcs.w));
+            gap=min(gap,abs(a-3.823)-.065);
+            float band=length(vec2(offset,max(.0,gap)*3.047))-.143;
+            float dots=min(min(length(local-vec2(2.958,.493)),length(local-vec2(2.804,1.218))),
+              min(length(local-vec2(2.479,1.700)),min(length(local-vec2(2.081,2.257)),length(local-vec2(1.637,2.688)))))-.143;
+            base=mix(base,vec3(.518,.562,.781),1.-smoothstep(-aa,aa,min(band,dots)));
+            float d=length(local-vec2(2.885,-.464))-.283;
+            base=mix(base,vec3(.504,.234,.447),1.-smoothstep(-aa,aa,d));
+          }
+          float grainMix=(texture2D(grain,P.xz*2.78).r-.5)*.638;
+          base*=1.+grainMix*(1.-smoothstep(.002,.025,aa));
+        }
+      `)
+    }
     if(j===2||j===3){
       const start='vec3 base=tint*col;'
       const finish='if(any(isnan(result))'
