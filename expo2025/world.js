@@ -51,6 +51,7 @@ import {luxAnnex} from './lux-annex.js'
 import {luxRail} from './lux-rail.js'
 import {nuriSide} from './nuri-side.js'
 import {azFacade} from './az-facade.js'
+import {windStreet} from './wind-street.js'
 import {futureFeet} from './future-feet.js'
 import {valleyGate} from './valley-gate.js'
 import {lifeBoxes} from './life-boxes.js'
@@ -364,7 +365,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='11')luxRail(meshes,light)
     if(g.key==='6')nuriSide(meshes,light)
     if(g.key==='4')azFacade(meshes,light)
-    if(g.key==='25')futureFeet(meshes,light)
+    if(g.key==='25'){futureFeet(meshes,light);windStreet(meshes,light)}
     if(g.key==='11')valleyGate(meshes,light)
     if(g.key==='24')lifeBoxes(meshes,light)
     if(g.key==='24')villagePassage(meshes,light,terrainMap.ground)
@@ -460,7 +461,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     sumitomoHall.update(camera.position)
     eastInner.update(camera.position)
     parkMist.update(camera.position,seconds)
-    landscape.update(camera.position)
+    landscape.update(camera.position,camera.fov)
     westWall.update(camera,travelClock)
     tactiles.update(camera.position)
     crossings.update(camera.position,travelClock)

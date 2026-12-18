@@ -1,24 +1,58 @@
 // 台帳153、24-11。中庭南の通り抜け。外周の蛇籠は既存の膜の裾24辺に合わせ、内側にも見込みを取る。
 import * as T from './lib/three.module.min.js'
-const x0=-616.288,z0=-626.227,s=-.943285,c=-.332115
+const x0=-615.29812,z0=-626.68567,s=-.945444,c=-.325918
 const stock=new WeakMap()
 function local(x,z){
  return [(x-x0)*c-(z-z0)*s,(x-x0)*s+(z-z0)*c]
 }
 // 元の歩行輪郭に閉じられた開口内だけ床高を返す。壁面・端柱側は通さない。
 export function villagePassageLevel(x,z){
- if(x< -621.9||x> -610.7||z< -630.7||z> -621.7)return
+ if(x< -621.99||x> -609||z< -632.18||z> -621)return
  const [u,d]=local(x,z)
- // 元の通行セルは開口の+4.96mと-5.14mまで残る。外側の地面との23mmを両端でつなぐ。
- if(Math.abs(u)<1.39&&Math.abs(d)<5.23){
-  const t=Math.max(0,(Math.abs(d)-4.87)/.36)
-  return -.023*(1-t*t*(3-2*t))
- }
+ // 中庭床の実測木床の層と同じ高さ。左右は柱、奥は他の建物の判定を維持。
+ if(Math.abs(u)<1.51&&Math.abs(d)<5.9)return 0
 }
 export function villagePassageBlocked(x,z){
- if(x< -621.9||x> -610.7||z< -630.7||z> -621.7)return false
- const [u,d]=local(x,z),r=u*u/10.99+d*d/14.24
- return Math.abs(u)>=1.39&&r>.52&&r<1.21
+ if(x< -621.99||x> -609||z< -632.18||z> -621)return false
+ const [u,d]=local(x,z),r=u*u/12.194+d*d/12.733
+ return Math.abs(u)>=1.51&&r>.525&&r<1.199
+}
+// 竣工時の開放した写真と区別し、公式258-3の入口側だけに半透明の二つの垂れを置く。
+function entranceSheets(light){
+ const p=[],col=[],i=[]
+ for(const sign of [-1,1]){
+  const start=p.length/3
+  for(let j=0;j<=48;j++){
+   const t=j/48,u=1.864*t
+   const elevation=2.979-Math.max(0,u-.94)*1.064
+   const wave=.016*Math.sin(j*1.13)+.016*Math.cos(j*.53+sign)
+   const d=3.312-.224*u*u
+   for(let k=0;k<4;k++){
+    const q=k/3,w=u+(.054+.027*(1-q))*Math.pow(1-t,2)
+    const v=d+wave*(2-q)-.022+.06*Math.sin(q*3.14)
+    const h=.022+(elevation-.022)*q
+    p.push(x0+c*w*sign+s*v,h,z0+c*v-s*w*sign)
+    const shade=.25+.25*q+.103*Math.cos(j*.47+2*q)+.119*Math.sin(j*1.16+sign)
+      +.27*Math.pow(.5+.5*Math.cos(j*.926+q*2+sign),6)+(k===3?.32:0)
+      +(j%12===0?.12:0)
+    col.push(.831*shade,.906*shade,shade)
+    if(k&&j){
+     const a=start+j*4+k
+     i.push(a-5,a-4,a,a-5,a,a-1)
+    }
+   }
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(col,3))
+ g.setIndex(i);g.computeVertexNormals()
+ const mat=new T.MeshBasicMaterial({vertexColors:true,transparent:true,opacity:.474,depthWrite:false,side:T.DoubleSide})
+ mat.forceSinglePass=true
+ const m=new T.Mesh(g,mat)
+ m.name='中庭入口の透ける垂れ'
+ m.onBeforeRender=()=>mat.color.setScalar(.786-.627*light.uniforms.night.value)
+ return m
 }
 function wall(light,edge,ground){
  const pos=[],col=[],uv=[],ix=[]
@@ -30,7 +64,7 @@ function wall(light,edge,ground){
   }
   ix.push(j,j+1,j+2,j,j+2,j+3)
  }
- const steel=[.295,.294,.282],rim=[.565,.568,.561],rock=[.366,.397,.422]
+ const steel=[.295,.294,.282],rim=[.565,.568,.561],rock=[.305,.307,.346]
  function rail(a,b,t,k=steel){
   const v=new T.Vector3(...b).sub(new T.Vector3(...a))
   if(v.lengthSq()<.000001)return
@@ -41,9 +75,9 @@ function wall(light,edge,ground){
   for(let j=0;j<4;j++){const i=(j+1)%4;quad(A[j],A[i],B[i],B[j],k,-1,-1)}
   quad(...A,k,-1,-1);quad(...B,k,-1,-1)
  }
- const outside=(p,h,f=1)=>[p[0]*.942*f,h,p[2]*.898*f]
- const top=p=>Math.min(p[1]-.083,3.81+.086*p[2])
- const soffit=p=>Math.abs(p[0])<.99?2.97:Math.abs(p[0])<1.63?2.67:2.031
+ const outside=(p,h,f=1)=>[p[0]*1.005*f,h,p[2]*.822*f]
+ const top=p=>Math.min(p[1]-.083,3.81+.061*p[2])
+ const soffit=p=>Math.abs(p[0])<1.09?3.01:Math.abs(p[0])<1.66?2.68:2.023
  let z=0
  for(let i=0;i<edge.length;i++){
   const a=edge[i],b=edge[(i+1)%edge.length]
@@ -89,6 +123,15 @@ function wall(light,edge,ground){
    rail([x,y-.035,z],[x,y+.052,z],.102,steel)
    rail([x,y-.048,z],[x,y-.032,z],.086,[1,.93,.82])
  }
+ // 正面の縁の小さな下向き灯。数と点灯の様子はKOMPASの竣工夕景40を参照。
+ for(let i=13;i<=16;i++){
+   const a=edge[i],b=edge[i+1]
+   for(const f of [.2,.5,.8]){
+    const mix=k=>a[k]+(b[k]-a[k])*f
+    const v=outside([mix(0),0,mix(2)],soffit(a)+(soffit(b)-soffit(a))*f,.944)
+    rail([v[0],v[1]-.033,v[2]],[v[0],v[1]+.013,v[2]],.045,[.988,.882,.742])
+   }
+ }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(ix);g.computeVertexNormals()
@@ -114,12 +157,12 @@ function wall(light,edge,ground){
    }
    float face=smoothstep(.003,.173,second-first);
    float rough=mix((.54+face*.46)*(.71+.52*tone)*(1.091-.45*first),.88,smoothstep(.048,.27,max(fw.x,fw.y)));
-   result*=mix(rough*.674,1.,smoothstep(23.,33.,distance(P,cameraPosition)));
-   result=mix(result,vec3(.37,.39,.415)*mix(.91,.271,power),.58*max(wires.x,wires.y));
+   result*=mix(rough*.724,1.,smoothstep(23.,33.,distance(P,cameraPosition)));
+   result=mix(result,vec3(.37,.39,.415)*mix(.91,.271,power),.74*max(wires.x,wires.y));
   }
-  vec2 passage=P.xz-vec2(-616.288,-626.227);
-  float outside=dot(passage,vec2(-.943285,-.332115));
-  float sideways=dot(passage,vec2(-.332115,.943285));
+  vec2 passage=P.xz-vec2(-615.29812,-626.68567);
+  float outside=dot(passage,vec2(-.945444,-.325918));
+  float sideways=dot(passage,vec2(-.325918,.945444));
   float pool=exp(-.26*(outside-2.6)*(outside-2.6));
   float radial=length(vec2(sideways,outside*.91));
   float inner=1.-smoothstep(2.94,3.25,radial);
@@ -130,6 +173,7 @@ function wall(light,edge,ground){
   if(any(isnan(result))`)
  const mesh=new T.Mesh(g,mat);mesh.name='第17便153 中庭入口の二つの開口と蛇籠'
  // 開口内の反射だけを地表高に沿わせる。既設地形は参照のみ。
+ mesh.add(entranceSheets(light))
  const g2=new T.PlaneGeometry(6.7,9.7,12,18).rotateX(-Math.PI/2)
  const p=g2.attributes.position
  for(let i=0;i<p.count;i++){
@@ -175,10 +219,10 @@ export function villagePassage(meshes,light,ground){
  if(!mat.userData.passageRim){
    mat.userData.passageRim=true
    mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
-   if(P.y>3.37&&P.y<5.61&&abs(P.x+616.288)<4.5&&abs(P.z+626.227)<4.5){
-     vec2 edge=P.xz-vec2(-616.288,-626.227);
-     float aim=dot(edge,vec2(-.943285,-.332115));
-     float arc=length(vec2(dot(edge,vec2(-.332115,.943285)),.86*aim));
+   if(P.y>3.37&&P.y<5.61&&abs(P.x+615.29812)<4.5&&abs(P.z+626.68567)<4.5){
+     vec2 edge=P.xz-vec2(-615.29812,-626.68567);
+     float aim=dot(edge,vec2(-.945444,-.325918));
+     float arc=length(vec2(dot(edge,vec2(-.325918,.945444)),.86*aim));
      result+=power*(1.-smoothstep(.035,.57,n.y))*vec3(.46,.29,.114)*(1.-smoothstep(3.16,4.08,arc))*(.26+.66*smoothstep(1.,3.8,aim));
    }
    if(any(isnan(result))`)

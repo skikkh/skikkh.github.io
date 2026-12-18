@@ -240,12 +240,13 @@ export function waterTerraces(scene,light){
     }
   }
   // 陸側の通り。側壁の内側だけ横階段でつなぎ、階段の下を天端まで埋めない。
-  const cross=[[-147.65,1],[-61.65,-1],[-38.88,-1],[33.3,1],[56.4,1],[157.96,-1]]
-  for(const [m,sign] of cross){
+  const cross=[[-147.65,1],[-61.65,-1],[-38.88,-1],[33.85,1,5],[56.4,1],[157.96,-1]]
+  // 244-4。東は5段、最初の段鼻 u=33.10。下の横列が坂下の警告列と並ぶ。
+  for(const [m,sign,count=6] of cross){
     const l=9.47,r=12.42,step=.30
-    const u=m-sign*.9,t=m+sign*.9
-    for(let j=0;j<6;j++){
-      const p=u+(j+.5)*step*sign,y=low+(j+1)*(high-low)/6
+    const u=m-sign*step*count/2,t=m+sign*step*count/2
+    for(let j=0;j<count;j++){
+      const p=u+(j+.5)*step*sign,y=low+(j+1)*(high-low)/count
       floor(p-step/2,p+step/2,l,r,y)
       box(p-sign*.117-.019,p-sign*.117+.019,l+.08,r-.08,y+.004,.004,0x908e8d,1)
       for(const v of [l,r]){
@@ -259,25 +260,27 @@ export function waterTerraces(scene,light){
     }
     for(const [p,y] of [[u-.49*sign,low],[t+.49*sign,high]]){
       // 240-1。階段下の5枚は坂前の横列とは別。上下の横列はつながらない。
-      if(m===-38.88&&y===low){
-        const mid=-37.755,start=shift(mid)-1.615
+      if(count===5||m===-38.88&&y===low){
+        const mid=count===5?(y===low?32.61:34.80):-37.755
+        const start=shift(mid)-(count===5?1.81:1.615)
         box(mid-.15,mid+.15,start,start+1.50,y+.004,.004,0xecab7f,2)
         const edge=0x7d7982
         box(mid-.225,mid-.15,start,start+1.5,y+.002,.002,edge,7)
         box(mid+.15,mid+.225,start,start+1.5,y+.002,.002,edge,7)
         // 陸側の端は既存の手すり下端の通行余白に合わせて切る。
         box(mid-.225,mid+.225,start-.075,start,y+.002,.002,edge,7)
-        box(mid-.225,mid+.225,start+1.50,start+1.513,y+.002,.002,edge,7)
+        box(mid-.225,mid+.225,start+1.50,start+(count===5?1.575:1.513),y+.002,.002,edge,7)
       }else warning(p-.15,p+.15,l+.05,r-.05,y)
     }
   }
   function top(a,b,y){
     const tag=y===low?3:0,color=y===low?0x99999c:0xc6c6c3
     floor(a,b,8.4,9.47,y,0,0,color,tag)
-    for(const [m] of cross){
-      if(m+.9<=a||m-.9>=b)continue
-      floor(a,m-.9,9.47,12.42,y,0,0,color,tag)
-      a=m+.9
+    for(const [m,,count=6] of cross){
+      const half=count*.15
+      if(m+half<=a||m-half>=b)continue
+      floor(a,m-half,9.47,12.42,y,0,0,color,tag)
+      a=m+half
     }
     floor(a,b,9.47,12.42,y,0,0,color,tag)
   }

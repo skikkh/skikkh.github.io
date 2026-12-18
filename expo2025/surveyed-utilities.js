@@ -166,6 +166,7 @@ export function surveyedUtilities(scene,light,byGroup){
       if(items.has(key))return
       const list=[]
       for(const [i,parts] of data){
+        if(key==='24'&&(i===149||i===151))continue
         const obj=i===224?hallCounter(light,mat):build(parts,i===102?eastLowLight(light):i===101?northSteel(light):i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
         if(i===99)obj.add(eastInformation(light))
         if(i===155)obj.add(foodName(light))

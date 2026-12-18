@@ -1,3 +1,4 @@
+import {galleryHeight,galleryGround} from './gallery-grade.js'
 import {womenGround,womenHeight} from './women-ground.js'
 import {westHeight,westCourt} from './west-court.js'
 import * as T from './lib/three.module.min.js'
@@ -23,11 +24,12 @@ export async function heights(unpack){
       const a=y[k],b=y[k+1],c=y[k+t.sx+1],d=y[k+t.sx+2]
       return .001*(u+v<=1?a+(b-a)*u+(c-a)*v:d+(b-d)*(1-v)+(c-d)*(1-u))
     }
-    return womenHeight(x,z)??westHeight(x,z)
+    return galleryHeight(x,z)??womenHeight(x,z)??westHeight(x,z)
   }
   function add(scene,light,shape){
     westCourt(scene,light,shape,west)
     womenGround(scene,light,shape)
+    galleryGround(scene,light,shape)
     for(const {name,x0,x1,z0,z1,sx,sz,h,values} of tiles){
       const path=new T.Path([[x0,z0],[x1,z0],[x1,z1],[x0,z1]].map(([x,z])=>new T.Vector2(x,-z)))
       shape.holes.push(path)

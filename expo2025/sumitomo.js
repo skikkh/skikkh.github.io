@@ -12,7 +12,7 @@ const add=(p,x,y,z)=>p.clone().add(V(x,y,z))
 const lift=(p,h)=>p.clone().addScaledVector(Y,h)
 const mix=(a,b,t)=>a.clone().lerp(b,t)
 const pale=0xe7c9ac,dark=0x322625,silver=0xc2bdba,grey=0xa5a3a0,black=0x191719
-const hinoki=1,cedar=2,endgrain=3,steel=4,lamp=5,road=6,lobby=7,rock=8,leaf=9,roof=10,ember=11,casework=12
+const porchBoard=30,hinoki=1,cedar=2,endgrain=3,steel=4,lamp=5,road=6,lobby=7,rock=8,leaf=9,roof=10,ember=11,casework=12
 // 近景の小部材も部屋単位で一つの索引バッファへ格納する。
 function batch(){
  const pos=[],col=[],style=[],uv=[],idx=[]
@@ -110,13 +110,23 @@ function material(light){
    float wet=clamp(rain,0.,1.);
    vec3 light=mix(day*shade,evening,sky),paint=C;
    float range=length(cameraPosition-W);
-   if(k==1.||k==10.){
-     vec2 a=k==1.?st:vec2(P.y+P.z*(abs(N.y)>.68?1.:0.),abs(N.x)>.75?P.z:P.x);
+   if(k==1.||k==10.||k==30.){
+     vec2 a=k!=10.?st:vec2(P.y+P.z*(abs(N.y)>.68?1.:0.),abs(N.x)>.75?P.z:P.x);
      float streak=grainValue(vec2(a.x*1.07,a.y*19.));
      float grain=.073*streak+.038*grainValue(vec2(a.x*4.,a.y*92.));
      paint*=S.y*(.898+grain);
      if(k==10.)paint*=1.-.37*seam(a.y/.91,.006);
      light+=vec3(1.,.65,.36)*sky*(.045+.12*max(0.,N.y));
+     // 北東角の軒裏だけ。万博散歩 10.40 / 13.50秒。白い点と、壁際の広い反射は別。
+     if(k==30.&&sky>0.){
+       float area=smoothstep(-5.46,-2.6,P.z)*(1.-smoothstep(8.,16.,P.x));
+       float edge=fall((P-vec3(3.13,4.05,-.19))*vec3(.335,.59,.66));
+       float side=fall((P-vec3(-1.12,4.64,-1.05))*vec3(.52,.42,.49));
+       float face=fall((P-vec3(8.45,3.89,1.35))*vec3(.37,.63,.62));
+       float led=fall((P-vec3(.497,5.077,2.174))*vec3(4.5,4.,4.5));
+       light+=sky*(vec3(.427,.478,.495)*area+vec3(.352,.43,.55)*edge
+                    +vec3(.253,.317,.368)*side+vec3(.372,.403,.445)*face+vec3(.68,.91,1.27)*led);
+     }
    }else if(k==22.){
      // 日新の352秒、建14・44。5層は等厚で仮置き。遠方は平均色に戻す。
      float layer=st.y*5.;
@@ -137,6 +147,13 @@ function material(light){
      if(k==2.)paint*=.75+.25*smoothstep(0.,.006,v.y);
      light+=vec3(.146,.123,.095)*(1.-sky)+vec3(.29,.161,.083)*sky;
      light+=vec3(.33,.245,.16)*fall((P-vec3(2.28,2.154,-2.03))*vec3(.64,2.,.64));
+     // 出隅から奥の扉へ、夜に軒裏から回り込む光。東壁の別の列には広げない。
+     if(sky>0.&&P.x>-.3&&P.x<16.&&P.z> -6.&&P.z<.32){
+       float bay=(1.-smoothstep(7.58,16.,P.x))*smoothstep(-6.,-5.42,P.z);
+       float corner=fall((P-vec3(.02,2.56,-2.65))*vec3(1.2,.6,.68));
+       float base=fall((P-vec3(6.5,.53,-5.23))*vec3(.84,1.3,1.56));
+       light+=sky*(bay*vec3(-.057,.106,.23)+corner*vec3(.44,.72,.82)+base*vec3(.25,.51,.57));
+     }
    }else if(k==4.){
      light+=vec3(.51,.56,.61)*(.29*rim+.56*pow(max(0.,1.-abs(R.y-.38)),9.))*(1.-sky*.57);
    }else if(k==29.){
@@ -156,6 +173,11 @@ function material(light){
      paint*=1.+fleck*.17*(1.-smoothstep(2.,10.,range));
      light+=vec3(.25,.24,.22)*sky*(.4+smoothstep(-2.,2.,P.z));
      light+=wet*rim*vec3(.26,.27,.36);
+     // 扉前の舗装にだけ当たる光。黒い前室の反射・ランタンとは独立。
+     if(sky>0.&&P.x>3.&&P.x<7.54&&P.z<0.&&P.z> -5.46&&N.y>.8){
+       float entry=fall((P-vec3(6.78,-.29,-3.91))*vec3(.83,2.,.69));
+       light+=sky*vec3(.962,.975,.945)*entry;
+     }
    }else if(k==7.||k==12.){
      float spot=fall((P-vec3(10.76,-.24,-3.72))*vec3(.96,.63,1.46));
      float glow=fall((P-vec3(14.53,1.1,-3.54))*vec3(1.02,1.12,.51));
@@ -211,6 +233,11 @@ function material(light){
      float fade=(1.-smoothstep(1.5,2.37,abs(P.z+15.775)-15.515));
      fade*=1.-smoothstep(.02,mix(.18,1.26,towards),P.x);
      light+=sky*fade*(vec3(.81,.724,.587)*hot+vec3(.378,.492,.544)*beam*above);
+   }
+   if((k==0.||k==4.)&&sky>0.&&P.z>-.65&&P.z<4.7&&P.x> -4.4&&P.x<.01&&P.y<1.93){
+     // 待機列の黄色い帯と支柱。自発光にせず足元側の反射を弱く残す。
+     float returnLight=fall((P-vec3(-1.84,.78,1.74))*vec3(.53,.79,.49));
+     light+=sky*vec3(.31,.296,.225)*returnLight*smoothstep(-.65,.05,P.z);
    }
    vec3 rgb=paint*light;
    // 9/26の360度取材、34.67〜45.72秒。黒い両側壁の床の映り込みは視点の移動に追従。
@@ -620,13 +647,13 @@ function soffit(B){
          return m
        }
        const h=q(l).distanceTo(q(r-d)),span=p(l).distanceTo(q(l)),gain=.951+.036*(i%4)
-       B.quad(p(l),mid(l),mid(r-d),p(r-d),0xd4ac85,hinoki,gain,.57*span,h)
-       B.quad(mid(l),q(l),q(r-d),mid(r-d),0xd4ac85,hinoki,gain,.43*span,h,.57*span)
+       B.quad(p(l),mid(l),mid(r-d),p(r-d),0xd4ac85,porchBoard,gain,.57*span,h)
+       B.quad(mid(l),q(l),q(r-d),mid(r-d),0xd4ac85,porchBoard,gain,.43*span,h,.57*span)
        B.quad(p(r-d),mid(r-d),mid(r),p(r),0x58402f)
        B.quad(mid(r-d),q(r-d),q(r),mid(r),0x58402f)
        continue
      }
-     B.quad(p(l),q(l),q(r-d),p(r-d),0xd4ac85,hinoki,.951+.036*(i%4))
+     B.quad(p(l),q(l),q(r-d),p(r-d),0xd4ac85,porchBoard,.951+.036*(i%4))
      if(b===v&&i===n-1)B.idx.push(B.vertex(p(r-d),0x58402f),B.vertex(q(r-d),0x58402f),B.vertex(b,0x58402f))
      else B.quad(p(r-d),q(r-d),q(r),p(r),0x58402f)
    }
@@ -841,6 +868,13 @@ function sideLane(B){
 // 奥側は10月12日の3地点を同時に推定した列。店側手前で軸が変わる。
 const eastSpots=[...[-.26,-2.64,-4.95,-7.21].map(z=>[-1.47,z]),
   ...Array.from({length:9},(_,i)=>[-1.53,-.326-(i+4)*2.291]),[-.77,-29.31],[-.77,-31.29]]
+function eaveSpot(B,p,normal){
+ const lens=h=>p.clone().addScaledVector(normal,h)
+ // 順に枠・凹んだ反射板・光源。軒天の下向きにそろえ、上面へ突き抜けない。
+ B.rod(lens(-.004),lens(.015),.066,0x564738,steel,14,.069)
+ B.rod(lens(.015),lens(.02),.06,0xc8c5bb,steel,14,.057)
+ B.rod(lens(.02),lens(.022),.044,0xfff7de,13,14)
+}
 function eaveLights(B){
  const left=V(-2.26,5.662,3.61),right=V(-2.19,1.504,-34.77)
  const head=V(0,4.463,0),tail=V(0,1.586,-34.77)
@@ -860,14 +894,7 @@ function eaveLights(B){
    point.y=-plane.distanceToPoint(point)/plane.normal.y
    return [point,plane.normal]
  }
- for(const [x,z]of eastSpots){
-   const [p,normal]=at(x,z)
-   const lens=h=>p.clone().addScaledVector(normal,h)
-   // 順に枠・凹んだ反射板・光源。軒天の下向きにそろえ、上面へ突き抜けない。
-   B.rod(lens(-.004),lens(.015),.066,0x564738,steel,14,.069)
-   B.rod(lens(.015),lens(.02),.06,0xc8c5bb,steel,14,.057)
-   B.rod(lens(.02),lens(.022),.044,0xfff7de,13,14)
- }
+ for(const [x,z]of eastSpots)eaveSpot(B,...at(x,z))
 }
 
 function cladding(B,detail){
@@ -3881,10 +3908,18 @@ function paving(B){
  B.box(11.235,-.15,2.045,10.09,.329,.094,0xc6beb3,road)
 }
 function pavingDetail(B,mobile){
- // 排水グレーチング、段鼻と点状の注意喚起。
- B.box(3.66,floor+.004,1.871,5.04,.009,.15,ironColor,steel)
- for(let x=1.15;x<6.171;x+=.041)B.box(x,floor+.011,1.871,.016,.013,.162,silver,steel)
- for(const [x,z,w,d]of [[1.29,1.409,4.76,.321],[6.78,-5.083,.301,3.146]]){
+ // 北の二段の下。映像23.91秒で横切る5列と、溝に沿う別の5列の間は灰色の床。
+ B.box(3.66,floor+.004,1.957,5.04,.009,.15,ironColor,steel)
+ for(let x=1.15;x<6.171;x+=.041)B.box(x,floor+.011,1.957,.016,.013,.162,silver,steel)
+ const stud=(x,z)=>{
+   B.rod(V(x,floor,z),V(x,floor+.005,z),.012,0x514e49,steel,mobile?4:7,.009)
+ }
+ // 9月2日の朝の写真と斜め上からの動画に対応。扉前の既設列は別のまま。
+ for(let j=0;j<5;j++){
+   for(let i=0;i<29;i++)stud(5.625+.06*j,-.286+.06*i)
+   for(let i=0;i<80;i++)stud(1.29+.06*i,1.613+.06*j)
+ }
+ for(const [x,z,w,d]of [[6.78,-5.083,.301,3.146]]){
    for(let u=0;u<w;u+=.062)for(let v=0;v<d;v+=.062){
      const p=V(x+u,floor+.001,z+v)
      if(mobile){
@@ -3904,8 +3939,19 @@ const queuePosts=[
   ...[7.74,11.82,15.12,18.9,24.13,27.01,32.57,36.48].map(x=>[x,4.185]),
   ...[7.73,11,15.6,19.24,23.47,27.05,31.75,36.48].map(x=>[x,7.014]),
   ...[7.5,11.43,18.91,23.01,26.86,30.72,35.29,39.44].map(x=>[x,9.585]),
-  [-2.73,4.393],[-.543,4.247]
+  [-3.043,3.997],[-.543,4.247]
 ]
+// 東069・044で手前二本の間は空き。黄色帯は東通路側へ折れる。会期中の運用は可変。
+const beltLine=[queuePosts.at(-2),[-.411,1.821],[-.262,.073]]
+function nearBelt(x,z){
+ for(let i=1;i<beltLine.length;i++){
+   const [a,b]=beltLine[i-1],[u,v]=beltLine[i],du=u-a,dv=v-b
+   const t=clamp(((x-a)*du+(z-b)*dv)/(du*du+dv*dv),0,1)
+   if((x-a-du*t)**2+(z-b-dv*t)**2<.21**2)return true
+ }
+ return false
+}
+const entryRailU=6.184,entryRailPitch=.97,entryRailV=-.828,entryRailEnd=entryRailU+14*entryRailPitch
 const ramp=h=>floor*(1-clamp((h-frontLine)/10.08,0,1))
 // 東側壁面。公式植林記録の写真04。箱と植替え直後のポットを分離。
 // v始終点・前板上端は0.10×0.15mの点群格子に基づく近似。負側が南。
@@ -4091,6 +4137,9 @@ function exitFurniture(B,mobile){
  belt(-3.18,-34.22,-1.49,-34.22)
 }
 function court(B,mobile){
+ // 同じ接近条件の前庭に含め、背を向けた時にスギ外壁の描画範囲を広げない。
+ // 東069と10.40秒の同じ板上の交点の中点。斜めの下面に当てる。
+ eaveSpot(B,V(.49737,5.07683,2.17431),V(-.086476,-.970429,.225366).normalize())
  exitFurniture(B,mobile)
  // 会場の写真06・07と伊丹での正面・斜めを照合。位置と全長は既存の点群準拠。
  for(const [i,x] of desks.entries()){
@@ -4178,23 +4227,34 @@ function court(B,mobile){
      for(const h of [.657,.854])B.rod(point((j-1)/n,h),point(t,h),.024,0x938a83,steel,7)
    }
  }
- // ZpUcIeOhzq0 20.94秒。壁寄りの一段手すりは折返しで下に曲がる。
- // 上桟のvは u=7.44〜8.45 と15〜16の点列。支柱間隔・半径は近似。
- const inner=(x,h)=>V(x,ramp(x)+h,.163)
- const low=6.24,high=16.27
- for(let i=0;i<=8;i++){
-   const x=low+(high-low)*i/8
-   B.rod(inner(x,0),inner(x,.824),.018,ironColor,steel,8)
-   B.rod(inner(x,0),inner(x,.017),.05,ironColor,steel,10)
+ // 北の一段手すり。点群で約0.97mごとに高さ方向に続く壁際の列。
+ // 9月2日の写真で手前8本、20.87秒で下端の曲げ。地面は既設の傾斜から平場へ。
+ const inner=(x,h)=>V(x,ramp(x)+h,entryRailV)
+ const low=entryRailU,high=entryRailEnd
+ for(let i=0;i<=14;i++){
+   const x=low+entryRailPitch*i
+   // 斜面では支柱を鉛直に保ち、脚の下の円周だけを舗装高に合わせる。
+   const count=mobile?7:10,tone=0xa8a5a1
+   const centre=B.vertex(inner(x,.017),tone,steel)
+   for(let j=0;j<count;j++){
+     const a=twopi*j/count,dx=.05*Math.cos(a),dz=.05*Math.sin(a)
+     B.vertex(add(inner(x+dx,0),0,0,dz),0x555255,steel)
+     B.vertex(add(inner(x,.017),dx,0,dz),tone,steel)
+     const b=centre+1+2*j,k=centre+1+2*((j+1)%count)
+     B.face(b,b+1,k+1,k)
+     B.idx.push(centre,k+1,b+1)
+   }
+   B.rod(inner(x,.016),inner(x,.829),.018,tone,steel,8)
  }
- B.rod(inner(low,.848),inner(high,.848),.022,ironColor,steel,9)
+ B.rod(inner(low,.848),inner(16.27,.848),.022,0x757477,steel,9)
+ B.rod(inner(16.27,.848),inner(high,.848),.022,0x757477,steel,9)
  let bend=inner(low,.848)
  for(let i=1;i<=6;i++){
    const angle=i*pi/12,b=inner(low-.092*Math.sin(angle),.756+.092*Math.cos(angle))
-   B.rod(bend,b,.022,ironColor,steel,9)
+   B.rod(bend,b,.022,0x757477,steel,9)
    bend=b
  }
- B.rod(bend,inner(low-.092,.567),.022,ironColor,steel,9)
+ B.rod(bend,inner(low-.092,.567),.022,0x757477,steel,9)
  rail(V(6.28,0,1.833),V(16.25,0,1.833),ramp)
  rail(V(6.268,0,1.833),V(6.268,0,2.92),(_,z)=>clamp((z-1.833)/.83,0,1)*-floor+floor)
  rail(V(1.037,0,1.833),V(1.037,0,3.17),(_,z)=>z<2.05?floor:0)
@@ -4213,10 +4273,23 @@ function court(B,mobile){
  const a=-3.676,z=3.53
  B.box(a,.02,z,.673,.04,.34,0x5b524f,steel)
  B.box(a,.899,z,.648,1.753,.096,0xb69e86,steel)
- B.box(a,1.02,z+.05,.608,1.46,.016,0x2d2930)
- B.box(a,1.074,z+.067,.394,.486,.017,0x555559,steel)
- igeta(B,V(a-.162,1.604,z+.057),X,Z,.081,.018,0xffffff,steel,1)
- lettering(B,0,V(a+.048,1.604,z+.066),X,Z,.288,.096,.009,0xffffff,steel,1)
+ // 暗い正面の下縁は左下で折れて右上へ。実景162での縦横比から枠を割り付ける。
+ const sign=(u,y)=>V(a+u,y,z+.056)
+ const skin=[sign(-.305,1.749),sign(.305,1.749),sign(.305,.477),sign(-.133,.131),sign(-.305,.204)]
+ B.quad(skin[0],skin[1],skin[2],skin[3],0x2d2930)
+ B.idx.push(...[0,3,4].map(i=>B.vertex(skin[i],0x2d2930)))
+ for(let i=0;i<5;i++){
+   const p=skin[i],q=skin[(i+1)%5]
+   B.quad(p,q,add(q,0,0,-.008),add(p,0,0,-.008),0x433c3a)
+ }
+ for(const d of [-1,1]){
+   B.box(a+d*.168,1.315,z+.061,.006,.457,.01,0x928681,steel)
+   B.box(a,1.315+d*.226,z+.061,.33,.006,.01,0x928681,steel)
+ }
+ B.box(a,1.488,z+.063,.211,.035,.014,0x868387)
+ B.box(a,1.306,z+.064,.28,.27,.016,0x55565d,steel)
+ igeta(B,V(a-.084,1.665,z+.056),X,Z,.047,.008,0xffffff,steel,1)
+ lettering(B,0,V(a+.044,1.665,z+.056),X,Z,.154,.047,.008,0xffffff,steel,1)
  for(const x of [21.42,24.14]){
    B.box(x,1.105,-.911,.649,.382,.06,0x625448,steel)
    B.box(x,1.105,-.875,.617,.354,.015,0xe5ded9)
@@ -4230,14 +4303,32 @@ function court(B,mobile){
  // ベルトの有無は会期中に変わる。パノラマで台座が確認できる列だけを残す。
  const post=(x,z,y=0)=>{
    const p=V(x,y,z)
-   B.rod(p,lift(p,.057),.159,black,steel,10,.082)
+   if(z>0&&z<.159){
+     // 出隅の一脚だけは、平場と緩い下りの境界をまたぐ。底の扇を境界上で割る。
+     const a=Math.acos(z/.159),angles=[a,twopi-a,...Array.from({length:10},(_,i)=>twopi*i/10)].sort((a,b)=>a-b)
+     const start=B.vertex(V(x,floor,0),black,steel)
+     B.vertex(lift(p,.057),black,steel)
+     for(const [i,t]of angles.entries()){
+       const v=z-.159*Math.cos(t)
+       B.vertex(V(x+.159*Math.sin(t),sideLevel(v),v),black,steel)
+       B.vertex(add(p,.082*Math.sin(t),.057,-.082*Math.cos(t)),black,steel)
+       const j=start+2+i*2,k=start+2+(i+1)%angles.length*2
+       B.face(j,k,k+1,j+1)
+       B.idx.push(start,k,j,start+1,j+1,k+1)
+     }
+   }else B.rod(p,lift(p,.057),.159,black,steel,10,.082)
    B.rod(lift(p,.057),lift(p,.858),.023,silver,steel)
    B.rod(lift(p,.806),lift(p,.92),.052,black,steel,8)
  }
  for(const [x,z] of queuePosts)post(x,z)
  for(const z of [-3.03,-5.72,-8.08,-9.39])post(-1.6,z,sideLevel(z))
- const start=V(-2.73,.863,4.393),end=V(-.543,.863,4.247)
- B.block(mix(start,end,.5),end.clone().sub(start),V(0,.059,0),V(0,0,.008),0xe4af39)
+ const tip=([x,z])=>V(x,(z>3.34?0:sideLevel(z))+.863,z)
+ for(let i=1;i<beltLine.length;i++){
+   const [x,z]=beltLine[i]
+   post(x,z,sideLevel(z))
+   const start=tip(beltLine[i-1]),end=tip(beltLine[i]),d=end.clone().sub(start)
+   B.block(mix(start,end,.5),d,V(0,.055,0),V(-d.z,0,d.x).setLength(.007),0xe4af39)
+ }
 }
 // 2025/3/27発表 p.3 と会期中の棚（69.67秒）。四角錐台の裾、菱の二重枠、山形の吊り手。
 // 中心を原点とした一灯の形状だけを棚・手持ちで共有する。寸法は映像比による近似。
@@ -4403,8 +4494,11 @@ function entryDoor(B){
  for(const z of [-4.745,-2.587]){
    B.box(plane,1.013,z,.25,2.62,.063,0x312c2c,steel)
    B.box(7.056,.944,z,.986,2.441,.056,0x211e21,lobby)
-   B.rod(V(6.723,.626,z+.07),V(6.723,1.074,z+.07),.013,ironColor,steel)
-   for(const y of [.626,1.074])B.rod(V(6.723,y,z+.07),V(6.723,y,z),.012,ironColor,steel)
+   // 38.81〜39.62秒、右扉の通路側と外側。40.07秒の左扉は通路側のみ確認。
+   for(const offset of z> -3?[.07,-.07]:[.07]){
+     B.rod(V(6.723,.626,z+offset),V(6.723,1.074,z+offset),.013,ironColor,steel)
+     for(const y of [.626,1.074])B.rod(V(6.723,y,z+offset),V(6.723,y,z),.012,ironColor,steel)
+   }
  }
  B.box(plane,floor+.009,-3.666,.336,.017,2.146,silver,steel)
  // 前室が描画距離外でも奥は見通せない。
@@ -4526,10 +4620,15 @@ function groveMaterial(shared,shift,ridge){
      }else if(k==27.){
        float side=smoothstep(14.83,15.13,q.x);
        vec3 ref=reflect(ray,n);
-       float y=q.y+max(.0,-q.y-.211)*.27;
-       float glow=exp(-square((y+.21-.31*max(.0,-ref.y))*4.9));
-       float spot=exp(-square((q.z+9.279)*1.04))+.76*exp(-square((q.z+11.926)*1.28));
-       l+=side*vec3(1.18,.664,.47)*(.156+1.37*glow)*(.21+.79*spot);
+       // 1049c。右壁に照り返す路肩の二灯。視線を床面へ反射し、縦にぼかす。
+       if(side>0.&&ref.y<-.001&&q.y>-.278&&q.z< -7.){
+         vec2 h=q.xz+ref.xz*((q.y+.2775)/-ref.y);
+         vec2 a=h-vec2(14.909,-9.087),b=h-vec2(15.111,-12.061);
+         float warm=exp(-square(a.x*1.73)-square(a.y*2.319))+.937*exp(-square(b.x*.963)-square(b.y*1.402));
+         float spread=exp(-square(a.x*1.26)-square(a.y*.61))+.786*exp(-square(b.x*1.03)-square(b.y*.61));
+         float fade=(1.-smoothstep(.243,.921,q.y))*smoothstep(.06,.245,-ref.y);
+         l+=side*fade*vec3(1.,.783,.706)*(2.73*warm+1.429*spread)*(.86+.214*cloud);
+       }
        l+=vec3(.415,.396,.246)*leaflight;
      }else if(k==28.){
        vec2 p=q.xz+.117*vec2(g(uv*2.),g(uv*3.53));
@@ -4543,6 +4642,26 @@ function groveMaterial(shared,shift,ridge){
      }else if(k==29.){
        l=vec3(.426,.483,.448)*(.719+.241*cloud)*(1.-.813*smoothstep(1.34,2.84,q.y));
      }else if(k==31.||k==33.)l=vec3(.222);
+     if((k==29.||k==31.)&&q.x<12.14&&q.z< -6.4){
+       // 岩上の散乱光が暗幕と背面の境で途切れないよう両面の明度をそろえる。
+       float spill=peak((q-vec3(10.142,1.542,-8.955))*vec3(1.124,1.617,.873));
+       l+=vec3(.647,.742,.771)*spill*(1.-smoothstep(11.86,12.14,q.x));
+     }
+     if(q.x<12.803&&q.z< -6.14&&q.z> -9.76&&(k==8.||k==9.)){
+       // 1049c 左奥の青白い光は、路面から葉と岩の縁にも回る。
+       float bankLight=peak((q-vec3(11.367,.421,-7.833))*vec3(1.139,1.737,1.131));
+       float rimLight=peak((q-vec3(11.278,-.133,-7.59))*vec3(1.99,4.39,1.763));
+       l+=vec3(.641,.764,1.029)*(bankLight+1.27*rimLight)*(.48+.794*cloud+.11*pore);
+     }
+     if(q.z> -7.83&&q.z< -4.77&&(k==8.||k==9.||k==27.)){
+       float mouth=peak((q-vec3(14.69,1.13,-5.398))*vec3(1.6,.873,1.592));
+       float lintel=peak((q-vec3(13.88,2.069,-5.674))*vec3(.973,3.14,2.467));
+       float face=(1.-smoothstep(7.416,7.83,-q.z))*peak((q-vec3(14.658,.835,-7.07))*vec3(2.44,.778,1.521));
+       float grain=.798+.183*cloud+.139*pore;
+       l+=grain*(vec3(.795,.583,.483)*mouth+vec3(.779,.677,.472)*lintel);
+       l+=grain*vec3(.38,.371,.306)*peak((q-vec3(12.977,1.427,-5.304))*vec3(3.,1.57,2.16));
+       if(k==8.)l+=vec3(.684,.762,1.108)*face*(.91+.23*abs(n.x))*(.88+.236*cloud);
+     }
      if(q.z< -12.4){
        float bush=peak((q-vec3(13.89,.91,-15.11))*vec3(1.03,.637,1.366));
        float crest=peak((q-vec3(13.97,1.58,-18.452))*vec3(1.37,1.117,.685));
@@ -4554,8 +4673,15 @@ function groveMaterial(shared,shift,ridge){
           peak((q-vec3(10.521,.723,-14.069))*vec3(3.577,6.,3.)) );
        if(k==32.){
          float h=clamp((14.11-q.x)*.292,0.,1.);
-         float d=abs(.1652*(13.91-q.x)-.9862*(q.z+14.065));
-         l=vec3(.17,.152,.126)+vec3(1.121,.747,.512)*exp(-d*d*4.71)*h*abs(n.y)*(.263+.065*pore+.79*step(.99,data.y));
+         // 読売新聞121.29〜123.85秒。上から二本目が暗く、中ほどの明部は右へ寄る。
+         float along=.98625*(13.91-q.x)+.16524*(q.z+14.065);
+         float across=.16524*(13.91-q.x)-.98625*(q.z+14.065);
+         float d=across-.12*smoothstep(.72,2.46,along);
+         float band=.224+1.176*exp(-square((along-2.247)*1.58));
+         l=vec3(.157,.146,.129)+vec3(1.156,.697,.512)*exp(-d*d*5.81)*h*band*abs(n.y)*(.228+.054*pore+.881*step(.99,data.y));
+         // 灯の左下に見える暖色の帯。踏板と蹴上げで明るさを分ける。
+         float top=peak((q-vec3(10.493,.682,-13.82))*vec3(8.13,13.,4.57));
+         l+=vec3(2.038,1.182,.828)*top*(.17+.83*abs(n.y));
          l+=vec3(.67,.652,.501)*bush+vec3(.18,.177,.138)*(1.-h)*smoothstep(13.4,14.,q.x);
        }else if(k==28.){
          l*=1.-.628*smoothstep(12.4,13.7,-q.z);
@@ -4573,6 +4699,17 @@ function groveMaterial(shared,shift,ridge){
            l*=1.-.66*smoothstep(1.32,2.49,q.y);
          }
          if(k==9.)l*=.64;
+         if(q.z> -15.1&&q.x<14.5){
+           // 左側の暗い緑、岩の肩から続く上段右の側面。時系列の異なる霧は加えない。
+           float left=peak((q-vec3(13.623,1.09,-13.251))*vec3(1.014,.913,2.491));
+           float turn=peak((q-vec3(13.362,.416,-14.716))*vec3(1.858,.911,2.717));
+           l+=vec3(.236,.315,.189)*left*(.73+.384*cloud);
+           l+=vec3(.242,.286,.192)*turn*(.63+.583*pattern);
+           if(k==9.&&q.y>3.21){
+             float tip=peak((q-vec3(10.376,3.725,-14.022))*vec3(6.166,6.811,6.44));
+             l+=vec3(.19,.16,.11)+vec3(3.115,2.919,1.919)*tip*(.32+.91*abs(n.y))*(.32+.952*pattern);
+           }
+         }
          if(q.z< -17.241&&q.x<13.796){
            float litEdge=peak((q-vec3(13.493,1.492,-17.907))*vec3(3.7,2.331,2.47));
            float mottling=g(q.yz*11.7+q.xx*13.54);
@@ -4597,6 +4734,16 @@ function groveMaterial(shared,shift,ridge){
      }
      vec3 color=col*l*(.158+.842*arrival);
      if(k==30.)color=pig*(.14+arrival*.86);
+     // 上段右の発光面に向く視線だけ。岩や段が手前にあればそこで遮る。
+     if(eye.z< -11.6&&eye.z> -16.3&&eye.x>10.61&&q.x<10.64){
+       vec3 delta=vec3(10.5282,.76554,-14.0807)-eye;
+       float span=dot(ray,delta);
+       if(span>.01&&span<depth+.048){
+         vec3 off=ray*span-delta;
+         float bleed=exp(-dot(off,off)*135.3)+1.29*exp(-dot(off,off)*603.);
+         color+=vec3(.633,.338,.205)*bleed*(k==30.?.032:1.)*smoothstep(.24,1.38,span)*smoothstep(-.047,.006,depth-span)*arrival;
+       }
+     }
      float violet=smoothstep(823.48,825.47,t)*(1.-smoothstep(829.46,830.46,t));
      if(lift>.5)violet=lampCue.x;
      if(hand.w>.5){
@@ -4807,9 +4954,19 @@ function forest(B,mobile,ridge){
  box(13.831,3.361,-5.264,2.271,2.299,.88,0x282422,blackout)
  for(const x of [12.72,14.948]){
    box(x,1.027,-5.271,.112,2.636,.887,0x3d3937,rock)
-   const s=x<13?1:-1
-   box(x+.068*s,1.584,-5.031,.028,.281,.124,0x191716,wall)
-   box(x+.086*s,1.584,-5.031,.009,.236,.093,0x756552,wall)
+ }
+ // 1049b。暗い天井から岩へ下がる見付け。棚・通路の芯と壁の背面は維持。
+ let sillTop
+ for(const [z,left,right,low]of [[-4.851,12.761,14.914,2.213],[-5.117,12.786,14.861,2.182],[-5.464,12.89,14.748,2.112],[-5.728,12.996,14.603,2.066]]){
+   const row=[V(left,low-.087,z),V(left+.201,low-.012,z),V(13.758,low+.019,z),V(right-.241,low,z),V(right,low-.071,z)]
+   const top=p=>V(p.x,2.242,p.z)
+   for(let i=1;i<row.length;i++){
+     const a=row[i-1],b=row[i]
+     if(sillTop)quad(sillTop[i-1],sillTop[i],b,a,0x524d3e,rock,.85)
+     if(!sillTop||z===-5.728)quad(a,b,top(b),top(a),0x403a30,rock)
+   }
+   if(sillTop)for(const i of [0,4])quad(sillTop[i],row[i],top(row[i]),top(sillTop[i]),0x413d34,rock)
+   sillTop=row
  }
  for(const [a,b] of [[10.088,12.776],[14.903,16.034]])box((a+b)*.5,2.092,-5.871,b-a,4.821,.14,0x242326,blackout)
  // 内側の壁は一つの連続面。出口側の長さと材種は不明。
@@ -4884,6 +5041,30 @@ function forest(B,mobile,ridge){
  stone(14.977,-6.179,.342,.837,2.4,.11,0xa19a86)
  stone(14.971,-6.797,.371,.817,1.961,.004,0xa59a80)
  stone(14.968,-6.931,.356,.76,.877,.21,0xb9af99)
+ // 右手前の岩に縦に走る稜。裏端を既設の岩へ戻し、付け根の葉も同じ面から生やす。
+ let lastRib
+ for(const [y,z,d]of [[.213,-6.895,0],[.587,-6.922,.043],[.749,-7.02,.057],[.871,-7.028,.041],[.996,-6.954,.072],[1.24,-7.001,.046],[1.401,-7.036,.031],[1.632,-6.956,0]]){
+   const row=[[-.12,-.012],[-.047,.31],[-.012,.93],[.001,.04],[.032,1.08],[.103,.223],[.17,-.01]].map(([dz,r])=>{
+     const p=surface(V(14.19,y,z+dz),X,1.01)
+     return p.addScaledVector(X,d*r>0?-d*r:.007)
+   })
+   if(lastRib)for(let i=1;i<row.length;i++){
+     const a=lastRib[i-1],b=lastRib[i],c=row[i],h=row[i-1]
+     const shade=[0,.749,.641,.312,.703,.741,.737][i]
+     quad(a,b,c,h,0xa59a80,rock,shade)
+     relief.push([a,b,c],[a,c,h])
+   }
+   lastRib=row
+ }
+ // 左右に見える暗枠と淡色の面。岩の断面に埋め込む。用途と印字は未同定。
+ for(const [sign,z,slope]of [[-1,-5.18,.594],[1,-5.487,.341]]){
+   const o=surface(V(13.81,1.584,z),V(sign,0,0),1.41)
+   if(!o)continue
+   const n=V(-sign*Math.sqrt(1-slope*slope),0,slope),t=V(n.z,0,-n.x)
+   const plate=(w,h,d,off,color,f)=>B.block(o.clone().addScaledVector(n,off),t.clone().multiplyScalar(w),V(0,h,0),n.clone().multiplyScalar(d),color,wall,f)
+   plate(.143,.282,.099,.001,0x281f1b,.91)
+   plate(.107,.198,.007,.053,0x867c73,.83)
+ }
  for(const p of [[10.538,-7.078,.68,.583,.784,.01],[11.025,-8.041,.765,.562,.86,-.676],[11.766,-8.874,.794,.479,.853,-.7],[12.59,-9.68,.876,.548,.866,-.323],[13.257,-10.205,.776,.592,.787,-.899],[13.755,-10.776,.588,.527,.42,-.42],[14.01,-11.08,.432,.704,.836,-.159],[14.123,-11.827,.49,.633,.663,.192]])stone(...p)
  stone(13.662,-10.89,.592,.531,.81,-.22,0x9d9372,.24)
  stone(12.991,-9.957,.461,.57,.621,.01,0x807558)
@@ -4980,6 +5161,10 @@ function forest(B,mobile,ridge){
      const w=size*(.671+rand()*.417),h=w*(.471+.535*rand()),c=w*(.572+.39*rand())
      const at=v=>lift(p,h*(v-1.11*v*v+.099*Math.sin(v*pi))+(lobes?.208:.123)*v).addScaledVector(dir,c*v)
      const color=green[(j+Math.round(2*rand()))%5]
+     // 右の岩の葉を稜の内側へ貫通させず、通路側へ広げる。
+     if(lobes&&x>14.49&&z< -5.233&&z> -7.58&&dir.x>-.34)continue
+     // 右の岩に垂れる株。岩の奥へ伸びると葉の先端だけが表へ出るため、軸を外側に限る。
+     if(lobes&&z< -14.88&&z> -15.25&&y>.62&&y<.67&&dir.z<.04)continue
      if(!lobes){
        const r=size*.077
        let last
@@ -5039,6 +5224,13 @@ function forest(B,mobile,ridge){
    const p=surface(V(14.19,y,z),X,1.01)
    if(p)palm(p.x+.013,y,z,s*.839,true)
  }
+ // 右の岩の縁に沿う葉。後続の木立に同じ乱数列を渡す。
+ const beforeRim=seed
+ for(const [y,z,a,l]of [[.06,-5.304,-1.19,.14],[.398,-5.267,-1.52,.149],[.666,-5.356,-1.803,.174],[.933,-5.247,-1.44,.179],[1.107,-5.313,-1.611,.203],[.737,-7.156,-.941,.157]]){
+   const p=surface(V(14.19,y,z),X,1.01)
+   if(p)sprig(p.addScaledVector(X,.015),a,l,1)
+ }
+ seed=beforeRim
  const edge=[[10.713,-7.574],[11.614,-8.312],[12.157,-8.957],[13.118,-9.602],[13.65,-10.184],[14.227,-10.59],[14.354,-11.618]]
  for(let i=0;i<edge.length;i++){
    const [x,z]=edge[i],dir=V(-.681,0,-.732)
@@ -5127,10 +5319,21 @@ function forest(B,mobile,ridge){
    quad(step(d,-.76,y),step(d,.76,y),step(d+groveRun,.76,y),step(d+groveRun,-.76,y),0x877866,32,.82)
    quad(step(d,-.76,y+.0004),step(d,.76,y+.0004),step(d+.023,.76,y+.0004),step(d+.023,-.76,y+.0004),0xc1a581,32,1.06)
  }
+ // 124.80秒で下の光が隠れても、右上の葉はまだ見える。足元と側面下部の内法は変えない。
+ const shoulder=(d,y)=>fork(d,.758+.239*T.MathUtils.smoothstep(y,1.48,2.15)*(1-T.MathUtils.smoothstep(d,.78,2.886)),y)
  for(const side of [-1,1]){
    const w=.758*side
    const a=step(side>0?.544:-.01,w,0),b=step(3.65,w,0)
-   quad(a,b,lift(b,4.79),lift(a,4.79),0x433f32,rock)
+   if(side<0)quad(a,b,lift(b,4.79),lift(a,4.79),0x433f32,rock)
+   else{
+     const cuts=[.544,.813,1.41,2.076,2.886,3.65]
+     let prev
+     for(const y of [floor,1.48,1.775,2.15,2.993,floor+4.79]){
+       const row=cuts.map(d=>shoulder(d,y))
+       if(prev)for(let i=1;i<cuts.length;i++)quad(prev[i-1],prev[i],row[i],row[i-1],0x433f32,rock)
+       prev=row
+     }
+   }
    const e=step(3.65,w*1.73,0)
    quad(b,e,lift(e,4.79),lift(b,4.79),0x20201a,blackout)
  }
@@ -5152,9 +5355,19 @@ function forest(B,mobile,ridge){
    const row=bank.map((_,i)=>{
      const a=rim(i,m+.034*(rand()-.5),y+(j>5?.095:j>3?.034:.005)*(rand()-.5))
      if(i===2&&j>7)a.z-=j===9?.052:.022
+     if(i<2&&j>6&&j<12)a.z-=(i?.068:.092)*T.MathUtils.smoothstep(a.y,1.536,1.955)
      if(j>6&&i<4)a.y+=.061*Math.sin(j*3.5+i*.82)
      return a
    })
+   // 左へ向くと右肩の岩が折れて段の側面へ続く。上方に開いていた細い隙間を同じ稜で閉じる。
+   if(low&&j<=11){
+     const edge=p=>shoulder(.544,p.y)
+     quad(low[0],edge(low[0]),edge(row[0]),row[0],0x706951,rock,.821)
+     if(j>=5){
+       const inner=p=>add(edge(p),0,0,-.013)
+       quad(edge(low[0]),inner(low[0]),inner(row[0]),edge(row[0]),0x665c4a,rock,.713)
+     }
+   }
    if(low)for(let i=0;i<row.length;i++){
      const k=(i+1)%row.length
      quad(low[i],low[k],row[k],row[i],j===2?0x675639:0xb5a887,8,.841+.142*rand())
@@ -5277,6 +5490,22 @@ function forest(B,mobile,ridge){
    rod(a,p,.02,0x45382a,wall,6)
    rod(p,b,.031,0x42382c,wall,7,.028)
    rod(b,b.clone().addScaledVector(dir,.042),.026,0xffdb96,lens,8)
+ }
+ // 9月26日、頭上121.26〜124.80秒。位置を絞れた右上の一群だけを既設側面から出す。
+ // 左奥の二つの白点や低い葉は、推定位置が現在の検証範囲外。
+ const baseLeaf=fork(3.557,.782,3.806),leafNode=fork(3.493,.542,3.733)
+ rod(baseLeaf,leafNode,.012,0x463b29,leaf,5,.007)
+ for(const [i,dir]of [[-.164,-.178,-.042],[.055,-.152,.051],[-.079,.015,-.229],[.059,-.114,-.164],[-.131,.064,.087],[-.079,.038,-.147],[-.127,-.071,-.144]].entries()){
+   const a=V(...dir),ort=V(-a.z,0,a.x).normalize()
+   const at=t=>lift(leafNode.clone().addScaledVector(a,t),.054*Math.sin(t*pi))
+   let start=leafNode
+   for(let j=1;j<=4;j++){
+     const end=at(j*.25)
+     rod(start,end,.0041,0x697141,leaf,4,.0029)
+     const tip=lift(end,-.028-.011*j).addScaledVector(ort,(j%2?1:-1)*(.053+.013*Math.cos(i+j)))
+     blade(end,tip,.024+.003*Math.sin(i+j),green[(j+2*i)%5],a.clone().normalize(),.014,!mobile)
+     start=end
+   }
  }
  // 小さい白点は天井への仮の接続。器具の形状は未確定。
  const spot=V(12.481,4.419,-18.496),axis=V(1.608,-3.56,3.382).normalize()
@@ -5447,9 +5676,9 @@ export function sumitomo(scene,light,low,mobile){
  function blocked(px,pz){
    if(px<385||px>451||pz> -6||pz< -75)return false
    const x=U(px,pz),z=W(px,pz)
+   if(x<0&&x> -3.4&&z>-.18&&z<4.24&&nearBelt(x,z))return true
    if(z>2.75){
      if(z>3.8&&z<9.99&&queuePosts.some(([u,v])=>(x-u)**2+(z-v)**2<.12))return true
-     if(x>=-2.73&&x<=-.543&&Math.abs(z-(4.393-(x+2.73)*.146/2.187))<.21)return true
      if(z<3.55&&x> -4.72&&x<.08)return true
      if(z>4.6&&z<5.79&&desks.some((u,i)=>Math.abs(x-u)<1.16&&Math.abs(z-seatV[i])<.478))return true
      if(z<3.89&&z>2.876&&Math.abs(x+3.676)<.547)return true
@@ -5471,7 +5700,7 @@ export function sumitomo(scene,light,low,mobile){
    if(x>41.24||z< -45.76)return false
    if(z>2.008)return (x>5.925&&x<6.5||x>.849&&x<1.343)&&z<2.705
    if(x<=.247)return true
-   if(z> -1.773&&x>=5.934)return z<-.705||z>1.624&&x<16.5||x<16.47&&Math.abs(z-.163)<.226
+   if(z> -1.773&&x>=5.934)return z<-.705||z>1.624&&x<16.5||x<entryRailEnd+.226&&z<entryRailV+.226
    if(z>= -5.215&&x<=7.706){
      if(x<.3||x+z*1.096<.46)return true
      if(x>=5.946&&z> -1.98&&z<-.69)return true

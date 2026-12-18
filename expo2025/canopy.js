@@ -1,3 +1,4 @@
+import {britishEdge} from './uk-garden.js'
 import {overWomenPool,widenWomenPool} from './women-pool-crown.js'
 import {avenueNonTree} from './avenue-beds.js'
 import {restroomTree} from './restroom-trees.js'
@@ -532,7 +533,7 @@ export function canopy(scene,light,park,trees,mobile){
    let g=Math.floor(6*rand())
    if(row.hallFork||row.hallWest||row.parkFork)continue
    if(row.hallCrown){g=row.hallCrown[0];values[19]=row.hallCrown[1]}
-   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!overWomenPool(x,z))data.push({x,z,g,values})
+   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!overWomenPool(x,z)&&!britishEdge(scene,x,z))data.push({x,z,g,values})
  }
  let X=Infinity,Z=Infinity,Y=Infinity
  const all=groups.flat()

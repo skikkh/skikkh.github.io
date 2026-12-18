@@ -1,4 +1,6 @@
 // S22。正面の折板を実形状から取り出し、各面の傾きと背後の空間を保って9つずつ抜く。
+import {buildPart,along} from './wind-forms.js'
+import {inscription} from './front-letters.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 export function ukBlock(meshes,light){
@@ -97,5 +99,27 @@ export function ukBlock(meshes,light){
  mesh.name='S22 正面折板';mesh.userData.group=71
  for(const i of removed)a[i+1]=a[i+2]=a[i]
  m.geometry.index.needsUpdate=true
+ mesh.add(planterName(light))
  meshes.push(mesh)
+}
+
+// 公式889-2。木枠の上端から離した二段の白い文字。左から英字を上、和文を下に読む。
+// ポイントは外周の実測線。字厚と書体・夜の輝度は厳密な測定値ではない。
+const labels=new WeakMap()
+function planterName(light){
+ if(!labels.has(light)){
+  const part=buildPart()
+  const width=Math.hypot(2.372,.756)
+  const dx=2.372/width,dz=.756/width
+  for(const [i,s,y,w,h]of [[0,.464,.598,1.591,.257],[1,.46,.218,1.597,.236]]){
+   inscription(part,i,(u,v,relief)=>{
+    const t=s+w*u,depth=.003+.031*relief
+    const [a,b]=along(-176.251+t*dx-depth*dz,122.659+t*dz+depth*dx)
+    return [a,b,y+h*v]
+   },0xeceef4,0x8992a0)
+  }
+  const sign=part.mesh(light.material(5,null,[1,1,1],true),'英国館・植えますの二段の館名')
+  labels.set(light,sign)
+ }
+ return labels.get(light).clone(false)
 }

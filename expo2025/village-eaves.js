@@ -1,13 +1,13 @@
-// 148・150・152。各屋根の原寸端点に沿う。中庭通路24-11の更新とは独立。
-// 148は設計者の竣工写真41・42の木と暗い外装。150は低い接合部、152は歩道側の蛇籠。
+// 中庭側の低い軒。歩道側の入口と北の三棟は同じ材質を共有。
+import {alignCourt,courtFront,entranceEdges} from './village-court.js'
+import {galleryFront} from './gallery-front.js'
+import {northVillage} from './village-north.js'
 import * as T from './lib/three.module.min.js'
 const cache=new WeakMap()
-const walks=[
- [148,2187,2195],[148,2233,2249],[150,1853,1867],[152,528,538]
-]
+const walks=[[1853,1867]]
 function eaves(g,light){
  const p=g.attributes.position,I=g.index.array
- const pos=[],rgb=[],uv=[],index=[],remove=[]
+ const pos=[],rgb=[],uv=[],index=[]
  function quad(a,b,c,d,color,left=-1,right=-1){
   const i=pos.length/3
   for(const [v,u]of [[a,left],[b,right],[c,right],[d,left]]){
@@ -25,58 +25,20 @@ function eaves(g,light){
   for(let j=0;j<4;j++){const k=(j+1)%4;quad(A[j],A[k],B[k],B[j],rgb)}
   quad(...A,rgb);quad(...B,rgb)
  }
- const charcoal=[.221,.237,.253],wood=[.688,.531,.351],silver=[.592,.621,.638],edge=[.322,.347,.367],rock=[.294,.318,.346]
- for(const [id,start,stop]of walks){
-  let length=0
+ const silver=[.592,.621,.638],edge=[.322,.347,.367]
+ for(const [start,stop]of walks){
   for(let j=start;j<=stop;j+=2){
    const k=(j-1)*3
    const at=i=>new T.Vector3().fromBufferAttribute(p,I[k+i])
    const A=at(0),B=at(1)
    const normal=B.clone().sub(A).cross(at(2).sub(A)).normalize()
    if(A.y<2.2||B.y<2.2||Math.abs(normal.y)>.01||A.x> -584||A.x< -620||A.z> -590||A.z< -658)return
-   const w=Math.hypot(A.x-B.x,A.z-B.z)
    const point=(q,y,d=0)=>[q.x+normal.x*d,y,q.z+normal.z*d]
    const M=(u,t)=>point(A,A.y+u,t),N=(u,t)=>point(B,B.y+u,t)
-   if(id===150){
     // 周辺の幕材は既存のまま。低い付け屋根の下面と見切りの二段。
     beam(M(-.012,.036),N(-.012,.036),.115,.071,silver)
     beam(M(-.102,.008),N(-.102,.008),.07,.108,edge)
     if(j===start||j===stop)beam(M(-.16,.02),M(-.009,.02),.082,.04,edge)
-    continue
-   }
-   remove.push(k,k+3)
-   if(id===148){
-    const small=j>2200
-    const h=small?2.254:2.905
-    for(const depth of [0,-.079]){
-     quad(point(A,-.029,depth),point(B,-.029,depth),point(B,h,depth),point(A,h,depth),charcoal)
-    }
-    quad(point(A,h),point(B,h),point(B,h,-.079),point(A,h,-.079),edge)
-    beam(M(-.059,-.004),N(-.059,-.004),.139,.122,wood)
-    beam(M(.004,.032),N(.004,.032),.121,.036,silver)
-    beam(point(A,h,-.033),M(-.05,-.033),.113,.108,wood)
-    if(j===start)beam(point(B,h,-.033),N(-.05,-.033),.113,.108,wood)
-    // 既存模型の内部は未収録。上部の隙間の向こうに近似の暗い内面を置く。
-    quad(point(A,h,-.082),point(B,h,-.082),N(-.02,-.082),M(-.02,-.082),[.118,.132,.142])
-   }else{
-    // 歩道側で石と網が確認できる範囲だけ。棟の側面とガラスのある内側へ延長しない。
-    const h=a=>Math.min(a.y-.063,5.47)
-    const low=point(A,-.029),lowB=point(B,-.029),top=point(A,h(A)),topB=point(B,h(B))
-    const inner=point(A,h(A),-.215),innerB=point(B,h(B),-.215)
-    quad(low,lowB,topB,top,rock,length+w,length)
-    quad(top,topB,innerB,inner,rock,length+w,length)
-    if(j===start)quad(lowB,point(B,-.029,-.215),innerB,topB,rock,length,length+.215)
-    if(j===stop)quad(low,point(A,-.029,-.215),inner,top,rock,length,length+.215)
-    beam(top,topB,.041,.038,edge)
-    beam(low,top,.036,.038,edge)
-    if(j===start)beam(lowB,topB,.036,.038,edge)
-    if(A.y>h(A)+.1||B.y>h(B)+.1){
-     quad(inner,innerB,N(-.01,-.215),M(-.01,-.215),charcoal)
-     beam(top,A.toArray(),.04,.03,silver)
-    }
-    beam(A.toArray(),B.toArray(),.084,.057,silver)
-    length+=w
-   }
   }
  }
  const geo=new T.BufferGeometry()
@@ -88,7 +50,38 @@ function eaves(g,light){
   vec2 face=U*8.33,fw=max(fwidth(face),vec2(.0001));
   vec2 lattice=abs(fract(face+.5)-.5);
   vec2 ribs=mix(clamp((.035-lattice)/fw+.5,0.,1.)*min(vec2(1.),.07/fw),vec2(.07),smoothstep(.095,.32,fw));
-  if(U.x>=0.&&dist<34.){
+  if(U.x< -1.5){
+    if(U.y>29.5&&U.y<31.5){
+      float a=dot(P.xz,vec2(.83082827,.55652887)),b=dot(P.xz,vec2(-.55652887,.83082827));
+      float wood=U.y<30.5?b:a;
+      float grain=wood*230.+sin(P.y*2.71+wood*7.4)*.72;
+      float resolve=1.-smoothstep(.64,2.84,fwidth(grain));
+      result*=vec3(.981,.998,1.)*(.992+.067*sin(grain)*resolve);
+    }else if(abs(U.y-33.)<.1){
+      vec2 net=vec2(dot(P.xz,vec2(.83082827,.55652887)),P.y+dot(P.xz,vec2(-.55652887,.83082827)))*24.;
+      vec2 r=abs(fract(net)-.5),t=fwidth(net);
+      if(min(r.x,r.y)>.13+.39*smoothstep(.19,.69,max(t.x,t.y)))discard;
+    }else if(abs(U.y-1.)<.1){
+      float phase=U.x*27.,width=max(.002,27.*fw.x/8.33);
+      float stripe=(1.-smoothstep(.06,.35,width))*cos(6.283185*phase);
+      result*=.956+.116*stripe;
+    }else if(abs(U.y-3.)<.1)result+=vec3(.71,.51,.32)*power;
+    else if(abs(U.y-6.)<.1){
+      float stripe=.88+.19*clamp(dot(view,n),0.,1.);
+      vec3 look=reflect(-view,n);
+      float sky=smoothstep(-.12,.327,look.y);
+      float fade=1.-smoothstep(13.,27.,dist);
+      float sheen=smoothstep(.16,.65,abs(look.x-look.z*.23));
+      result*=stripe*(.704+.194*sky);
+      result+=(1.-power)*fade*mix(vec3(.026,.042,.088),vec3(.174,.212,.241),sky)*(.14+.42*sheen);
+      result+=power*vec3(.644,.572,.448)*(.76+.24*smoothstep(.1,1.91,P.y));
+    }else if(abs(U.y-4.)<.1&&dist<30.){
+      vec2 f=P.xz*vec2(17.,18.)+P.y*vec2(24.,-21.);
+      vec2 v=fract(f)-.5;
+      float r=fract(dot(fract(floor(f)*vec2(.233,.479)),vec2(18.1,14.6)));
+      result*=mix(1.,(.91+.39*r)*(.76+.35*smoothstep(.04,.24,dot(v,v))),1.-smoothstep(3.,13.,dist));
+    }
+  }else if(U.x>=0.&&dist<34.){
     vec2 v=face*vec2(1.06,1.26),cell=floor(v),sub=fract(v);
     float first=4.,second=4.,tone=.5;
     for(int x=-1;x<=1;x++)for(int y=-1;y<=1;y++){
@@ -108,27 +101,19 @@ function eaves(g,light){
   }
   if(any(isnan(result))`)
  const mesh=new T.Mesh(geo,mat)
- mesh.name='第17便148・150・152 二つの木造軒と低い取合い、歩道の蛇籠'
- return {mesh,remove}
+ mesh.name='中庭側の低い取合い'
+ return {mesh}
 }
 export function villageEaves(meshes,light){
  const src=meshes.find(o=>o.userData.label==='3-24-0')
- if(!src||src.getObjectByName('第17便148・150・152 二つの木造軒と低い取合い、歩道の蛇籠'))return
+ if(!src||src.getObjectByName('中庭側の低い取合い'))return
+ if(!alignCourt(meshes,src))return
  if(!cache.has(light))cache.set(light,eaves(src.geometry,light))
  const next=cache.get(light)
  if(!next)return
- const I=src.geometry.index.array
- for(const j of next.remove)I[j+1]=I[j+2]=I[j]
- src.geometry.index.needsUpdate=true;src.add(next.mesh)
+ src.add(next.mesh)
+ entranceEdges(src,light,next.mesh.material)
+ galleryFront(meshes,src,next.mesh.material)
+ northVillage(meshes,src,light,next.mesh.material)
 }
-// 24-10。入口脇で既存の誘導経路が外周壁を横切った箇所。開口の位置は未確定なので壁の帯に限定。
-const outer=[[-610.086,-643.119],[-611.4165,-642.3902],[-612.3165,-641.4861],[-613.28,-640.06],[-613.747,-638.6267],[-613.892,-637.089],[-613.481,-634.904],[-612.783,-633.423],[-612.039,-632.441],[-611.047,-631.534],[-610.119,-630.909]]
-export function villageEavesBlocked(x,z){
- if(x< -614.2||x> -609.78||z< -643.42||z> -630.6)return false
- for(let j=1;j<outer.length;j++){
-  const [a,b]=outer[j-1],[c,d]=outer[j],wx=c-a,wz=d-b
-  const t=Math.max(0,Math.min(1,((x-a)*wx+(z-b)*wz)/(wx*wx+wz*wz)))
-  if((x-a-t*wx)**2+(z-b-t*wz)**2<.236**2)return true
- }
- return false
-}
+export function villageEavesBlocked(x,z){return courtFront(x,z)===false}

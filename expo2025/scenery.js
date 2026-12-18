@@ -1,3 +1,5 @@
+import {britishGarden} from './uk-garden.js'
+import {seatBritishBed} from './uk-planting.js'
 import {bambooBeds} from './pavilion-bamboo.js'
 import {womenGarden} from './women-garden.js'
 import {womenSouthBase} from './women-ground.js'
@@ -193,6 +195,7 @@ export async function scenery(scene,light,nav,mobile,ring){
   // 進歩のトイレ標1基。元データの帯が地上1.806mに浮く。点群の上端と地際に戻す。
   const sign=ring.find(m=>m.userData.group===103&&m.userData.label==='signs')
   const p=sign?.geometry.attributes.position
+  seatBritishBed(p)
   if(p){
     const ids=[]
     for(let i=0;i<p.count;i++){
@@ -216,9 +219,10 @@ export async function scenery(scene,light,nav,mobile,ring){
   const updateSeats=seatRows(scene,light)
   const updatePots=philippinePots(scene,light,ring)
   bambooBeds(scene,light,ring,nav.park.ground)
+  const updateBritish=britishGarden(scene,light,ring)
   const updateStreet=ringStreet(scene,light,nav,batch)
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
   const updatePlaza=plazaLamps(scene,light,nav,batch)
   treeView(scene,light.cutouts)
-  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p){plants.update(p);feet(p);updateBamboo(p);updateSouth(p);updateWest(p);updateUpper(p);updateWA(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
+  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p,fov){plants.update(p);feet(p);updateBamboo(p);updateBritish?.(p,fov);updateSouth(p);updateWest(p);updateUpper(p);updateWA(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
 }

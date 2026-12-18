@@ -34,6 +34,25 @@ const 観覧折れ=junctions.push([-94.79684,172.60042])
 const 観覧坂下=junctions.push([-96.81546,172.0214])
 // 217-4の横一列。通りの誘導帯とは小割を挟んで独立し、のれんの開口まで続く。
 const 茅葺前=junctions.push([-47.4062,49.047])
+// 既設の番号98・99を先に確保する。
+const ブラジル西=junctions.push([101.082107,94.962713])
+const ブラジル東=junctions.push([108.367,97.464])
+// 244-3・245-2。鏡の南の既存の曲がりから東坂の下へ出る。
+const 観覧東角=junctions.push([-30.408,191.579])
+const 観覧東坂=junctions.push([-29.294,191.904])
+// 246-1・247-2。西交通北そのものの端部。柵前の3枚と手前の2×2枚。
+const 飛行門=junctions.push([-587.44,-678.635])
+const 飛行折れ=junctions.push([-590.21708,-680.50145])
+// 255-0と262-1。中央300mm換算で片側約75mm。既存の分岐番号を維持する。
+const 風の縁=-1
+// 254-1、255-0と点群。植込み手前の横列。既存の分岐番号を維持する。
+const 北の植込み前=junctions.push([-600.73413,-650.457])
+// 262-1・259-0。追加測量で主線から横列までを更新。33番以外は元の位置を保つ。
+junctions[32]=[-643.169412,-602.709810]
+const 木壁の前=junctions.push([-637.398348,-598.777873])
+// 266-4、267-3。34から戸前の折れへ。壁側の短い横列は壁との干渉で保留。元の番号は維持。
+const 黒棟曲り=junctions.push([-659.63087,-568.34925])
+const 黒棟戸前=junctions.push([-658.10313,-567.38126])
 const paths={
   茅葺:[[茅葺前,[-52.3151,46.0032]]],
   白棟横:[[白棟分岐,[-66.465,146.850],[-70.187,151.096],白棟前]],
@@ -79,10 +98,10 @@ const paths={
   西門西:[[30,[-532.523,-225.505],[-527.162,-228.354],[-523.369,-234.245]]],
   西交通:[[[-665.645,-565.873],[-667.705,-560.223],[-670.856,-555.709],[-672.671,-552.711],[-676.154,-548.059],[-678.814,-543.58],35,[-683.082,-537.047],[-686.436,-532.189],[-686.658,-531.479],[-678.839,-508.785],[-676.282,-502.154],[-675.483,-499.36],[-673.681,-494.691],[-668.916,-480.672],[-667.886,-474.964]]],
   西交通南:[[[-664.687,-456.985],[-661.091,-437.107],[-661.391,-432.418],[-662.096,-426.856],31,[-663.278,-410.396],[-663.562,-404.7],[-665.198,-384.469],[-677.534,-365.815],[-684.492,-317.013],[-688.917,-310.71],[-689.592,-310.072],[-707.259,-321.881],[-710.412,-324.181]]],
-  西交通北:[[[-665.645,-565.873],34,[-663.679,-571.843],[-658.594,-579.74],33,[-642.294,-604.095],[-636.708,-612.271],[-634.616,-614.467],[-618.758,-637.066],32,[-599.177,-665.705],[-597.857,-668.182],[-595.897,-671.086],[-594.98,-672.989],[-590.392,-680.253],[-590.008,-680.351],[-587.44,-678.635]]],
-  北端枝:[[32,[-602.12,-650.47]]],
-  未来枝:[[33,[-640.125,-600.703]]],
-  画廊枝:[[34,[-661.076,-565.907],[-659.894,-568.0]]],
+  西交通北:[[[-665.645,-565.873],34,[-663.679,-571.843],[-658.594,-579.74],33,[-642.294,-604.095],[-636.708,-612.271],[-634.616,-614.467],[-618.758,-637.066],32,[-599.2896,-665.7804],[-597.857,-668.182],[-595.897,-671.086],[-594.98,-672.989],飛行折れ,飛行門]],
+  北端枝:[[32,[-608.065,-650.461],北の植込み前]],
+  未来枝:[[33,[-639.704028,-600.388528],木壁の前]],
+  画廊枝:[[34,[-661.076,-565.907],黒棟曲り,黒棟戸前]],
   暮らし枝:[[35,[-669.4067,-537.5008]]],
   南西枝:[[36,[-228.395,72.809]]],
   南東枝:[[37,[144.602,171.505],[148.233,175.243]]],
@@ -93,7 +112,7 @@ const paths={
   東森枝:[[39,[77.0,-100.12]]],
   西環南:[[40,[-312.65,53.392],51,[-314.005,44.597],[-315.297,35.086],52,[-316.05,26.118],[-316.511,19.637],[-317.005,13.154],[-317.211,2.256],41,[-316.737,-17.635],[-316.029,-26.004]]],
   鏡横:[[38,[-39.529,161.227],[-43.283,161.957]]],
-  鏡南枝:[[鏡南分岐,[-26.307,177.42]]],
+  鏡南枝:[[鏡南分岐,[-26.307,177.42],観覧東角,観覧東坂]],
   環六外:[[41,[-320.952,-7.553],[-333.604,-8.012],[-339.691,-8.587]]],
   環十三:[[[-286.886,-135.152],42,[-282.024,-145.131]],[[-262.885,-132.422],[-276.573,-136.311],[-277.21,-136.634],42,[-289.586,-142.852],[-303.55,-150.026],[-305.207,-149.828]]],
   環十九:[[[-238.717,-208.765],43,[-232.707,-215.464]],[43,[-244.496,-219.994],65]],
@@ -116,8 +135,6 @@ const paths={
 }
 
 // 11-3/4と06OC95981E。ブラジル前の独立した2列。いずれも道路の誘導芯につながらない。
-const ブラジル西=junctions.push([101.082107,94.962713])
-const ブラジル東=junctions.push([108.367,97.464])
 paths.ブラジル前=[[ブラジル西,[104.598440,83.835076]],[ブラジル東,[111.967701,86.069376]]]
 
 // 路面と同じ世界座標。折れの両側では同じ二等分線までを各列の切り口とする。
@@ -133,7 +150,7 @@ const edged=new Set(['西交通北','未来枝','画廊枝','北端枝'])
 // 進行方向を横切る点状ブロックの枚数。踏切08・22・50・74の両側と、
 // 昇降機04・19・33・77・62・52の手前。62は降車時の片側の張り出しから幅を推定。
 const warningRows=new Map([[56,3],[57,3],[58,3],[59,3],[60,3],[61,3],[62,3],[63,3],
-                           [64,2],[65,2],[66,2],[67,3],[68,2],[69,2],[白棟前,4],[観覧坂下,5],[茅葺前,5],[日本館案内前,3],
+                           [64,2],[65,2],[66,2],[67,3],[68,2],[69,2],[白棟前,4],[観覧坂下,5],[観覧東坂,5],[飛行門,3],[北の植込み前,3],[木壁の前,3],[黒棟戸前,3],[茅葺前,5],[日本館案内前,3],
                            [ホール窓口,3],[調和西列,3],[調和東列,3],[東案内+6,3],[東案内+7,3],[東案内+8,3],[東案内+9,3],[東案内+10,3],[東案内+11,3]])
 function survey(){
   const links=new Map(),runs=[]
@@ -152,7 +169,7 @@ function survey(){
         const p=row[j-1],q=row[j]
         // 232-1の分岐からnull²西側まで。左右の暗色帯の谷の間は測線で約38cm。
         const framed=name==='観覧下'||name==='南辺'&&q===観覧合流||name==='白棟横'||(name==='南辺'&&(q===白棟分岐||q===23||q===24||q===38||p===38||p===鏡南分岐||j===row.length-1))||
-          (j===1&&(name==='鏡横'||name==='鏡南枝'))||
+          (j===1&&name==='鏡横')||name==='鏡南枝'||
           // 224-1・4と225-1。鏡の北西辺から分岐24まで続く線状列と両側の灰色。
           // 222-1・4と225～227。折れ点の前後とも黄の両脇に灰色の小割が続く。
           // 201-3/4、203-2/3、204-3と206-3。街路の誘導列は屋根下の横列と独立。
@@ -162,7 +179,8 @@ function survey(){
         // B03・E012・B21。中央300mm基準で、外縁の暗い目地を含む灰色の側帯。
         // 181-0・1・4。折れに接する両側の灰色を中央300mmに対する幅で採る。
         // 188-0/2 と 189-0/4 の灰縁。北側の折れから190-2/3/4は別幅。
-        const black=(name==='東内'&&(j===4||j===5)||name==='光'&&j===1)?9:name==='東内'&&(j===6||j===7)?10:name==='東内'&&(j===8||j===9)?11:(name==='森東'&&j===3||name==='東内'&&j===1)?8:name==='東内'&&j===2?6:name==='西交通南'&&j===9?7:name==='東門横'||name==='東案内西'?4:name==='東案内東'||(name==='東壁沿'&&q===東案内+2)?5:name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
+        const wind=name==='西交通'&&j<=3||name==='西交通北'&&j<=12||name==='北端枝'||name==='未来枝'
+        const black=name==='画廊枝'&&p!==34?0:name==='未来枝'&&q===木壁の前?0:wind?風の縁:name==='西交通北'&&(q===飛行折れ||q===飛行門)?4:(name==='東内'&&(j===4||j===5)||name==='光'&&j===1)?9:name==='東内'&&(j===6||j===7)?10:name==='東内'&&(j===8||j===9)?11:(name==='森東'&&j===3||name==='東内'&&j===1)?8:name==='東内'&&j===2?6:name==='西交通南'&&j===9?7:name==='東門横'||name==='東案内西'?4:name==='東案内東'||(name==='東壁沿'&&q===東案内+2)?5:name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
         runs.push({a:add(p,q,black),b:add(q,p,black),black:black||name==='暮らし枝'})
       }
     }
@@ -244,6 +262,12 @@ const inochiTile=new Map([
 ])
 // 広場側の横断蓋は既存の gate-approach.js の上端+12mm。両端を1枚でまたぐ。
 function crossingLip(x,z){
+  // 東坂手前のすり付け。架台の高さを敷材に合わせる。
+  if(x> -31.6&&x< -28.55&&z>189.15&&z<193.25){
+    const q=x+61,r=z-184.188
+    const v=(.292*q-r+.00384*(q+.292*r))*.95991394642+12.375
+    return .034-.029*Math.max(0,Math.min(1,(v-12.42)/2.82))-.005*Math.max(0,Math.min(1,(v-15.24)/.155))
+  }
   // 240-2。段床側の接地高を地上と同じ原点で返す。端の5mmは最終の切り物で落とす。
   if(x> -97.4&&x< -93.5&&z>169.8&&z<173.4){
     const q=x+61,r=z-184.188
@@ -399,6 +423,28 @@ function batch(ground,upper=false){
         const front=Math.max(0,Math.min(1,(z-36.25)/4,(63.4-z)/5))
         rgb.push(Math.round(old+(surface-old-[23,23,21][i]*bend-[40,27,19][i]*front-along*([21,8,14][i]-[14,15,18][i]*south))*fade))
       }
+    }else if(x> -674&&x< -590&&z> -672&&z< -550&&inochiTile.has(color)){
+      // 254-4、255-0、256-2、262-1。横断の点状列と木壁前の枝も同じ配合。格納庫前の既設色へつなぐ。
+      const d=-.55652887*(x+579.94689)+.83082827*(z+680.955632)
+      const w=Math.max(0,Math.min(1,(d-13.32)/4.5,(158.15-d)/4.5))
+      const ref=inochiTile.get(color)
+      // 254-1と254-4の両面。北側の淡い橙から分岐32の手前で既存色へ続ける。
+      const pale=Math.max(0,Math.min(1,(d-17.5)/5,(40.78-d)/5.4))
+      // 263-0/2、266-4、267-0/3の淡橙。影の濃さは昼夜の光源に従う。
+      const south=Math.max(0,Math.min(1,(d-101.7)/5))
+      for(let i=0;i<3;i++)rgb.push(Math.round(color[i]+w*(ref[i]-color[i]+[19,-8,-11][i]+pale*[-7,5,23][i]+south*[-26,-11,-11][i])))
+    }else if(x> -674&&x< -642&&z> -607&&z< -550&&color===blackEdge){
+      const d=-.55652887*(x+579.94689)+.83082827*(z+680.955632)
+      const w=Math.max(0,Math.min(1,(d-101.7)/5,(158.15-d)/4.5))
+      rgb.push(49+Math.round(w*14),47+Math.round(w*8),44+Math.round(w*19))
+    }else if(x> -595.5&&x< -585&&z> -682&&z< -672&&inochiTile.has(color)){
+      const ref=inochiTile.get(color),w=Math.min(1,(-z-672)/3.2)
+      for(let i=0;i<3;i++)rgb.push(Math.round(color[i]+w*(ref[i]-color[i]+[42,35,22][i])))
+    }else if(x> -32&&x< -25&&z>177.32&&z<193.54&&(inochiTile.has(color)||color===signatureEdge)){
+      // 244-3。黄土と灰縁を別に調整。鏡側の既設へは段階的につなぐ。
+      const w=Math.min(1,(z-177.32)/3)
+      const ref=inochiTile.get(color)||color
+      for(let i=0;i<3;i++)rgb.push(Math.round(ref[i]+w*(color===signatureEdge?[-42,-45,-51][i]:[-6,-18,-37][i])))
     }else if(x> -98&&x< -88&&z>151&&z<174&&(inochiTile.has(color)||color===signatureEdge)){
       // 240-2の折れと線。既設の南辺までに旧配合へ戻す。
       const a=Math.min(1,(z-151)/4)
@@ -520,14 +566,14 @@ function lineSurface(g,run,near){
     return baseFrame(s,w+Math.sign(w)*Math.min(1,(Math.abs(w)-.15)/.071)*.016*taper)
   }
   const edging=black>=9?islandEdge:black===8?commonsEdge:black===6?leafEdge:black===7?noteEdge:black===3?forestEdge:black===2?signatureEdge:blackEdge
-  const border=black===9?.101:black===10?.084:black===11?.058:black===8?.112:black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
+  const border=black===風の縁?.075:black===9?.101:black===10?.084:black===11?.058:black===8?.112:black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
   if(!near){
     const w=.15
     // 同じ高さが続く区間は端の切り口を保って面を統合。勾配があれば枚ごとに採る。
     const start=frame(0,0)
     const h=g.ground(...start)
     const southLine=Math.abs(start[0]+4.02468)<.01&&Math.abs(start[1]-73.504)<.01
-    let flat=!(start[0]> -98&&start[0]< -92&&start[1]>165&&start[1]<174)
+    let flat=!(start[0]> -31.5&&start[0]< -25.7&&start[1]>176.9&&start[1]<193)&&!(start[0]> -98&&start[0]< -92&&start[1]>165&&start[1]<174)
     for(let j=0;j<=count&&flat;j++){
       for(const v of [-w,0,w]){
         if(g.ground(...frame(j*step,v))!==h){flat=false;break}
@@ -567,12 +613,12 @@ function lineSurface(g,run,near){
   }
 }
 // 四隅を判別できる警告面。標識のコードは含めない。
-const marked=new Set([観覧折れ,1,2,7,13,40,41,42,44,45,46,48,49,50,東案内+2])
+const marked=new Set([観覧東角,観覧折れ,1,2,7,13,40,41,42,44,45,46,48,49,50,東案内+2])
 function alertSurface(g,pad,near){
   const {pos,along,lateral,cross,bend,index,black}=pad
   const edging=black===9?islandEdge:black===2?signatureEdge:blackEdge
-  const border=black===9?.101:black===2?.075:black===4?.071:black===5?.064:black?.052:0
-  const joint=(black===2||black===9||black===5&&!pad.tiles)&&!cross&&!bend
+  const border=black===風の縁?.075:black===9?.101:black===2?.075:black===4?.071:black===5?.064:black?.052:0
+  const joint=(black===2||black===9||black===5&&!pad.tiles||index===34&&black===風の縁)&&!cross&&!bend
   const frame=(u,v)=>{
     if(joint){
       // 分岐から最初に切られた1枚は斜めに出る。灰色の角を両側ともその実際の辺へ寄せる。
@@ -587,26 +633,41 @@ function alertSurface(g,pad,near){
     }
     return plus(plus(pos,along,u),lateral,v)
   }
+  if(index===黒棟戸前){
+    // 戸の方向へ2枚張り出す。接続する線は第一列の端に合わせる。
+    if(!near){g.plane(frame,-.75,.15,-.75,.15,.0016,ochre);return}
+    g.wall(frame,-.75,-.75,-.75,.15,edge)
+    g.wall(frame,-.75,-.75,.15,-.75,edge)
+    g.wall(frame,-.75,.15,.15,.15,edge)
+    g.wall(frame,.15,-.75,.15,-.15,edge)
+    for(let i=-2;i<=0;i++)for(let j=-2;j<=0;j++){
+      const u=.30*i,v=.30*j
+      g.bevel(frame,u-.149,u+.149,v-.149,v+.149,.0016,.003,.0014,edge,face)
+      for(let k=-2;k<=2;k++)for(let l=-2;l<=2;l++)g.dome(frame,u+k*.06,v+l*.06)
+    }
+    return
+  }
   if(pad.tiles){
     const w=.15*pad.tiles
     // 2号機の地上。横の2枚に表示域、その手前に点状1枚（gnSnvSkFMsg 2:09〜2:10）。
     const tail=index===69
     if(!near){
       g.plane(frame,-.15,.15,-w,w,.0016,ochre)
-      if(black===4||black===5||index===観覧坂下){
+      if(black===風の縁||black===4||black===5||index===観覧坂下||index===観覧東坂){
         g.plane(frame,-.15-border,-.15,-w-border,w+border,.0016,edging)
         for(const d of [-1,1]){
           g.plane(frame,-.15,.15,d*w+Math.min(0,d*border),d*w+Math.max(0,d*border),.0016,edging)
           g.plane(frame,.15,.15+border,Math.min(d*(.15+border),d*(w+border)),Math.max(d*(.15+border),d*(w+border)),.0016,edging)
         }
       }
+      if(pad.detached)g.plane(frame,.15,.15+border,-.15-border,.15+border,.0016,edging)
       if(tail)g.plane(frame,.15,.45,-.15,.15,.0016,ochre)
       return
     }
     for(const side of [-1,1]){
       const h=.15*side
       g.wall(frame,-.15,w*side,.15,w*side,edge)
-      if(side<0&&pad.arms.length===1)g.wall(frame,h,-w,h,w,edge)
+      if(pad.detached||side<0&&pad.arms.length===1)g.wall(frame,h,-w,h,w,edge)
       else{
         const slant=index===調和西列||index===調和東列
         const axis=slant?pad.arms[side<0?1:0].d:null
@@ -640,7 +701,7 @@ function alertSurface(g,pad,near){
       g.plane(frame,.45,half,w,.45,.0016,edging)
       g.plane(frame,-half,-w,.45,half,.0016,edging)
       g.plane(frame,w,half,.45,half,.0016,edging)
-    }else if(index===観覧折れ){
+    }else if(index===観覧折れ||index===観覧東角||index===飛行折れ){
       // 2×2枚の外側と内角だけを切り合わせる。接続する線側の縁は重ねない。
       const h=.45+border,w=.15+border
       g.plane(frame,-w,.45,-w,-.15,.0016,edging)
@@ -745,6 +806,7 @@ export function tactile(scene,light,ground,mobile=false,terrain){
   function surface(kind,offset){
     const m=light.material(kind,null,[1,1,1],true)
     delete m.defines.PAVING
+    if(kind===5)m.defines.KAZE_GUIDE=1
     if(kind===1&&offset)m.fragmentShader=m.fragmentShader.replace('vec3 tile=vec3(.214+sampleGrit.r*.719);',`
       vec3 tile=vec3(.214+sampleGrit.r*.719);
       if(col.b>col.r+.08&&P.y<3.&&((P.x> -93.&&P.x< -10.&&P.z>126.&&P.z<181.)||(P.x> -18.33&&P.x<38.35&&P.z> -167.5&&P.z< -146.2))){
@@ -860,6 +922,13 @@ export function tactile(scene,light,ground,mobile=false,terrain){
     if(!detail.has(id))detail.set(id,{x:10*i+5,z:10*j+5,items:[],mesh:null,material,slab})
     detail.get(id).items.push({draw,item})
   }
+  // 255-3・256-2。植え込みの切れ目に向き合う点状の二列。両面の縁を閉じ、線状列で結ばない。
+  for(const [c,s,d,tiles] of [[11.9501,-.0735,51.061,12],[15.0427,-.1125,51.493,15]]){
+    const u=c+s*(d-51),v=1/Math.hypot(1,s)
+    const pos=[-579.94689-.83082827*u-.55652887*d,-680.955632-.55652887*u+.83082827*d]
+    const along=[(.83082827-.55652887*s)*v,(.55652887+.83082827*s)*v]
+    add(...pos,alertSurface,{pos,along,lateral:turn(along),tiles,black:風の縁,detached:true})
+  }
   // 229-1。下板のない鋲。手前の柵に掛かる2点は未判読。
   add(-1.12,52.82,(g,_,near)=>{
     if(!near)return
@@ -875,7 +944,7 @@ export function tactile(scene,light,ground,mobile=false,terrain){
       g.lineStud(strip,end-(i?.275:.227),end+.009,v)
     }
   })
-  for(const pad of pads)if(pad.black!==2&&pad.black!==5&&pad.black!==9)add(...pad.pos,alertSurface,pad)
+  for(const pad of pads)if(pad.index!==34&&pad.black!==2&&pad.black!==5&&pad.black!==9)add(...pad.pos,alertSurface,pad)
   for(const {a,b,black} of runs){
     const [x,z]=a.pos,[dx,dz]=plus(b.pos,a.pos,-1)
     const length=Math.hypot(dx,dz)
@@ -901,7 +970,7 @@ export function tactile(scene,light,ground,mobile=false,terrain){
         black:branch&&i?0:black,slot:branch&&!i?.957-.45+cut:0,start:!i&&a.end,end:i+count===n&&b.end})
     }
   }
-  for(const pad of pads)if(pad.black===2||pad.black===5||pad.black===9)add(...pad.pos,alertSurface,pad)
+  for(const pad of pads)if(pad.index===34||pad.black===2||pad.black===5||pad.black===9)add(...pad.pos,alertSurface,pad)
   for(const {g,material} of wide.values())scene.add(g.finish(material[0]))
   wide.clear()
   let roofReady=false
@@ -1073,7 +1142,7 @@ function signBatch(){
     mesh.name=name
     return mesh
   }
-  return {shape,capsule,text,arrow,badge,finish}
+  return {shape,capsule,text,arrow,badge,finish,draw}
 }
 
 
@@ -1244,6 +1313,48 @@ function wayfinding(scene,light,ground,mobile,pads){
     if(!sectors.has(k))sectors.set(k,{x:16*Math.floor(x/16)+8,z:16*Math.floor(z/16)+8,draws:[],mesh:null})
     sectors.get(k).draws.push(draw)
   }
+  // 247〜249。手すり側から読める向きの路面文字。格納庫の標識と柵の立体文字とは別。
+  add(-603.51,-700.49,g=>{
+    const frame=(a,b,h)=>{
+      const u=38.55-(a-175)*.027,d=-3.13+(b-105)*.026
+      const x=-579.94689-.83082827*u-.55652887*d,z=-680.955632-.55652887*u+.83082827*d
+      return [x,ground(x,z)+h,z]
+    }
+    function stroke(x,y,w,h,outer,hole){
+      const shape=p=>p.map(([a,b])=>new T.Vector2(x+a*w,y+b*h))
+      const face=shape(outer),inside=hole?[shape(hole)]:[]
+      const triangles=T.ShapeUtils.triangulateShape(face,inside)
+      g.draw(frame,face.concat(...inside).map(v=>[v.x,v.y]),triangles.flat().reverse(),.0031,0xd7e4ff)
+    }
+    const round=(a,b,r,t,n=24)=>Array.from({length:n},(_,i)=>{
+      const q=i*2*Math.PI/n
+      return [a+r*Math.cos(q),b+t*Math.sin(q)]
+    })
+    const box=[[0,0],[1,0],[1,1],[0,1]]
+    const X=[[0,0],[.38,0],[.51,.28],[.68,0],[1,0],[.68,.48],[1,1],[.62,1],[.48,.7],[.31,1],[0,1],[.32,.48]]
+    const P=[[0,0],[.61,0],[.81,.028],[.945,.12],[1,.29],[.961,.45],[.844,.57],[.65,.646],[.365,.646],[.365,1],[0,1]]
+    const eye=[[.365,.216],[.52,.216],[.626,.234],[.673,.308],[.632,.397],[.54,.43],[.365,.43]]
+    const O=(x,y,w,h)=>stroke(x,y,w,h,round(.5,.5,.5,.5),round(.5,.5,.17,.26,16))
+    stroke(176,77,36,57,[[0,0],[1,0],[1,.235],[.389,.235],[.389,.375],[.92,.375],[.92,.607],[.389,.607],[.389,.765],[1,.765],[1,1],[0,1]])
+    stroke(213,77,42,57,X)
+    stroke(258,77,40,57,P,eye)
+    O(300,76,51,59)
+    stroke(368,77,48,57,[[0,0],[.362,0],[.51,.669],[.665,0],[1,0],[.691,1],[.322,1]])
+    stroke(418,92,34,43,[[.995,.58],[.35,.58],[.39,.69],[.57,.75],[.91,.685],[.91,.93],[.69,1],[.43,1],[.193,.92],[.055,.766],[0,.5],[.059,.253],[.216,.084],[.47,0],[.71,.028],[.9,.17],[1,.395]],[[.344,.392],[.662,.392],[.631,.285],[.513,.219],[.391,.256]])
+    for(const x of [456,610])stroke(x,92,23,42,[[0,0],[.50,0],[.50,.161],[.72,.024],[1,0],[1,.355],[.784,.337],[.571,.413],[.571,1],[0,1]])
+    for(const x of [481,635])stroke(x,81,24,53,[[.181,.066],[.72,0],[.72,.219],[1,.219],[1,.43],[.72,.43],[.72,.696],[.78,.762],[1,.762],[1,.99],[.622,1],[.34,.946],[.181,.794],[.181,.43],[0,.43],[0,.219],[.181,.219]])
+    stroke(510,92,13,42,box)
+    stroke(510,76,13,13,round(.5,.5,.5,.5,14))
+    stroke(528,92,37,57,[[0,0],[.34,0],[.34,.08],[.52,0],[.715,.011],[.88,.09],[.981,.22],[1,.39],[.951,.56],[.83,.681],[.651,.754],[.483,.747],[.34,.68],[.34,1],[0,1]],round(.505,.368,.151,.163,14))
+    O(568,92,38,43)
+    stroke(689,77,11,57,box)
+    // 右端は小さく、斜線の本数と字間は近似。
+    for(let i=0;i<6;i++)stroke(719,86+i*4.5,48,13,[[0,.822],[1,0],[1,.194],[0,1]])
+    O(719,120,13,14)
+    stroke(733,120,13,14,[[0,0],[.67,0],[.87,.057],[.964,.238],[.933,.47],[.744,.59],[1,1],[.64,1],[.403,.626],[.33,.626],[.33,1],[0,1]],eye)
+    stroke(748,120,4,14,box)
+    stroke(753,120,14,14,X)
+  })
   for(const [index,mode,side,codes] of bands){
     const pad=pads.find(p=>p.index===index)
     add(...pad.pos,g=>band(pad,mode,side,codes,g,ground))

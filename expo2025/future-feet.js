@@ -48,4 +48,46 @@ export function futureFeet(meshes,light){
  for(const j of remove)I[j+1]=I[j+2]=I[j]
  base.geometry.index.needsUpdate=true
  meshes.push(item)
+ futureKerb(meshes,light)
+}
+// 253-2〜261-4。白い折面に沿う砕石の床と、1段上がる戸口。外装や建物の当たりは変更しない。
+function futureKerb(meshes,light){
+ const pos=[],idx=[]
+ function edge(u,d,h){
+   pos.push(-579.94689-.83082827*u-.55652887*d,h,-680.955632-.55652887*u+.83082827*d)
+ }
+ function row(d,h){
+   const i=pos.length/3
+   // 264-0/3と265-1。白管の下を通る縁を歩道側の実測線に寄せる。
+   const toe=19.51-.065*Math.max(0,Math.min(1,(d-102.12)/5))
+   edge(toe,d,-.018)
+   edge(toe,d,h-.008)
+   edge(toe+.008,d,h)
+   // 白膜の戸前。縁から灰色の床まで約24mm上がる。砂利側の既設断面へ戻す。
+   const entry=Math.abs(d-90.56)<.916
+   // 実測の戸枠芯u22.34。厚さを引いた下枠の前縁u22.29まで。設備箱の手前で既設の奥行に戻す。
+   const reach=Math.max(0,Math.min(1,(d-88.32)/.25,(92.25-d)/.41))
+   const nose=.13*Math.max(0,Math.min(1,(d-87.23)/1.34,(94.21-d)/1.11))
+   const shoulder=entry?19.605:toe+.178
+   edge(shoulder-.008,d,h)
+   edge(shoulder,d,h-.008)
+   // d105以南の砂利は歩道と同高以下。既存地面を表にし、張り重ねない。
+   const height=entry?h-.002:d>=105?0:h-.033
+   edge(shoulder,d,height)
+   edge(20.858+nose,d,entry?.148:height)
+   const inside=d>=105?height:h+(.149-h)*reach
+   edge(20.87+nose,d,inside)
+   edge(21.72+.57*reach,d,inside)
+   if(i)for(let j=i;j<i+(d>105?5:8);j++)idx.push(j-9,j+1,j,j-9,j-8,j+1)
+ }
+ for(const [d,h] of [[14.63,.002],[15,.235],[34,.27],[51,.27],[62,.219],[76,.164],
+    [87.23,.148],[87.68,.1473],[88.32,.1463],[88.57,.1459],[89.28,.1448],[89.633,.125],[89.645,.125],[91.475,.125],[91.487,.125],
+    [91.84,.136],[92.25,.1366],[93.1,.1321],[94.21,.126],[98,.105],[102.12,.09],[105,.049],
+    [107,.052],[109,.064],[113,.074],[117,.070],[119,.053],[121,.032],[123,.040],[127,.036],[131,.040],[135,.045],[135.34,.009]])row(d,h)
+ const geometry=new T.BufferGeometry()
+ geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geometry.setIndex(idx);geometry.computeVertexNormals()
+ const rim=new T.Mesh(geometry,light.material(1))
+ rim.name='L05 歩道際の白い縁と戸口';rim.userData.group=25
+ meshes.push(rim)
 }
