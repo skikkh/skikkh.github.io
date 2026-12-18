@@ -13,7 +13,7 @@
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=dd9e59f431">
-  <link rel="modulepreload" href="./visit.min.js?v=0be81792f6">
+  <link rel="modulepreload" href="./visit.min.js?v=159e90f573">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -31,7 +31,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=0be81792f6')
+      const updated=classic.getAttribute('href').endsWith('?v=159e90f573')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -63,7 +63,7 @@
       const phoneGL=/iPhone|iPod/.test(navigator.userAgent)&&window.WebGL2RenderingContext&&params.get('gpu')!=='1'
       const enabled=!phoneGL&&!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       if(enabled){
-        classic.href='./tour-79ef36cccf5f41.js'
+        classic.href='./tour-47c4c5e4a78970.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -82,7 +82,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-c7f64e67d3996b.dat'
+        const pack='./scene-b55bf8212fc2fc.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -630,13 +630,13 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=0be81792f6"
+    const entry="./visit.min.js?v=159e90f573"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-79ef36cccf5f41.js'?'./tour-79ef36cccf5f41.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-47c4c5e4a78970.js'?'./tour-47c4c5e4a78970.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

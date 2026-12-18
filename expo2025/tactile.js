@@ -151,7 +151,8 @@ function survey(){
         // Mori-14・Mori-11。コップの脇の折れと森側の直線。縁の見かけ幅は両側とも約90mm。
         // 113-1・3と123-0・2。中央300mmとした両側比。西の黒縁71mm、東64mm。端の継目と影を含む概算。
         // B03・E012・B21。中央300mm基準で、外縁の暗い目地を含む灰色の側帯。
-        const black=name==='東内'&&j===2?6:name==='西交通南'&&j===9?7:name==='東門横'||name==='東案内西'?4:name==='東案内東'||(name==='東壁沿'&&q===東案内+2)?5:name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
+        // 181-0・1・4。折れに接する両側の灰色を中央300mmに対する幅で採る。
+        const black=(name==='森東'&&j===3||name==='東内'&&j===1)?8:name==='東内'&&j===2?6:name==='西交通南'&&j===9?7:name==='東門横'||name==='東案内西'?4:name==='東案内東'||(name==='東壁沿'&&q===東案内+2)?5:name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
         runs.push({a:add(p,q,black),b:add(q,p,black),black:black||name==='暮らし枝'})
       }
     }
@@ -285,6 +286,12 @@ function batch(ground,upper=false){
                  Math.round(color[1]+(local[1]-26+11*east-color[1])*w),
                  Math.round(color[2]+(local[2]-11+5*cool-4*east-color[2])*w))
       }
+    }
+    else if(inochiTile.has(color)&&x>89.96&&x<=127&&z> -101.1&&z< -88.29){
+      // 181-0・1・4。折れ前と直線で見える黄土。端と既存の東側へつなぐ。
+      const w=Math.max(0,Math.min(1,(x-89.96)/2.68,(127-x)/10.))
+      const k=Math.max(0,Math.min(1,(x-102.1)/4.))
+      rgb.push(Math.round(color[0]*(1-(.372+.087*k)*w)),Math.round(color[1]*(1-(.261+.072*k)*w)),Math.round(color[2]+(40-10*k)*w))
     }
     else if(inochiTile.has(color)&&((x>127&&x<176&&z> -101&&z< -91)||(x> -689&&x< -670&&z> -365&&z< -315))){
       // 250329_054・183。通路によって下地の照りと帯の青みが異なる。
@@ -432,7 +439,7 @@ function batch(ground,upper=false){
 const circle=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),-Math.sin(i*Math.PI/6)])
 // 231-0/2/4・232-1と06OC95982C/D。中央300mm、両側各75mmの灰色の縁。
 const signatureEdge=[148,150,175],signatureJoint=[77,79,96]
-const forestEdge=[98,106,132],leafEdge=[146,136,157],noteEdge=[147,141,162]
+const commonsEdge=[104,108,139],forestEdge=[98,106,132],leafEdge=[146,136,157],noteEdge=[147,141,162]
 function lineSurface(g,run,near){
   const {frame:baseFrame,step,count,black}=run
   // 229-1・4の両側。入口前だけ灰縁を91mmにし、折れの前と南の狭い縁へ戻す。
@@ -449,8 +456,8 @@ function lineSurface(g,run,near){
     const taper=Math.min(1,(p[1]-39.53)/2,(61.1-p[1])/3)
     return baseFrame(s,w+Math.sign(w)*Math.min(1,(Math.abs(w)-.15)/.071)*.016*taper)
   }
-  const edging=black===6?leafEdge:black===7?noteEdge:black===3?forestEdge:black===2?signatureEdge:blackEdge
-  const border=black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
+  const edging=black===8?commonsEdge:black===6?leafEdge:black===7?noteEdge:black===3?forestEdge:black===2?signatureEdge:blackEdge
+  const border=black===8?.112:black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
   if(!near){
     const w=.15
     // 同じ高さが続く区間は端の切り口を保って面を統合。勾配があれば枚ごとに採る。
@@ -468,7 +475,7 @@ function lineSurface(g,run,near){
       const a=step*i,b=step*next
       i=next
       g.plane(frame,a,b,-w,w,.0016,ochre)
-      if(black===2||black===3||black===6||black===7){
+      if(black===2||black===3||black===6||black===7||black===8){
         // 外側の目地も各縁幅に含める。地面側の面と同じメッシュにまとめる。
         const outer=w+border,join=outer-.004
         g.plane(frame,a,b,-outer,-join,.0016,signatureJoint)
@@ -742,6 +749,16 @@ export function tactile(scene,light,ground,mobile=false,terrain){
         float openAir=step(340.58,r);
         light+=mix(vec3(.646,.398,.54),vec3(1.031,.532,.56),openAir)*k;
         base.b*=1.+mix(.369,.272,openAir)*k;
+      }
+      // 18-2/3/4。エスカレーター下のベンチ付近で、陰に入った線状列の表面と路面の照り返し。
+      if(P.y<.04&&P.x>194.&&P.x<213.&&P.z>197.&&P.z<219.){
+        float edge=abs((P.z-182.367-(P.x-179.775)*(45.055/41.708))*.67932);
+        float reach=smoothstep(194.,196.8,P.x)*(1.-smoothstep(209.5,213.,P.x))*(1.-smoothstep(.153,.176,edge));
+        base*=mix(vec3(1.),vec3(.768,.798,1.36),reach*(1.-after)*(1.-dusk*.55));
+        // 18-4。開けた側から座板の下へ向かって、日中の反射光が弱くなる。
+        float openSide=1.-smoothstep(197.9,203.6,P.x);
+        float shade=1.-.22*smoothstep(205.5,209.6,P.x);
+        light+=(vec3(.626,.559,.464)*shade*(1.-vis)+vec3(.098,.202,.29)*openSide)*reach*(1.-after)*(1.-dusk*.61);
       }
       if(P.y<.08&&P.x>193.&&P.z>204.&&r>304.&&r<342.){
         float u=dot(P.xz-vec2(213.4,239.4),vec2(-.7604,.6495));

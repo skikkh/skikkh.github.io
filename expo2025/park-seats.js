@@ -1,3 +1,4 @@
+import {commonsAxis,commonsPost,commonsSeed} from './commons-post.js'
 import {guideTree,guideSlope} from './east-guide-bed.js'
 import {westKiosks,westKiosksBlocked} from './park-kiosks.js'
 import {westBed,sizeMonaco} from './monaco-palms.js'
@@ -163,6 +164,7 @@ function canyonMesh(scene,light){
 // 壁や座面を下草に誤認した地表を、立ち上がりの内側でだけ除外する。
 // t.data は展開後の当該区画用。shadowOnly の共有領域には書かない。
 export function prepareCanyon(cells,key){
+ commonsSeed(cells,key)
  peruBed(cells,key)
  springBed(cells,key)
  schoolBed(cells,key)
@@ -214,6 +216,8 @@ export function plantLevels(park){
 
 export function alignParkTrees(trees){
  peruTrees(trees)
+ const pole=trees[3622]
+ if(pole?.[0]===102.027&&pole[1]===-87.861)pole.hallFork=true
   guideTree(trees)
  alignSchool(trees)
  sizeMonaco(trees)
@@ -296,6 +300,7 @@ const mast=[-43.766,101.744]
 register(...mast,.338)
 const post218=[-46.56,61.399]
 register(...post218,.322)
+register(...commonsAxis,.304)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
  if(peruBlocked(x,z))return true
@@ -682,6 +687,10 @@ export function parkSeats(scene,light){
  const group=new T.Group(),shadow=contacts(group)
  group.name='いのちパーク・円形座面と日傘'
  const metal=light.material(10,null,[1,1,1],true),matte=light.material(5,null,[1,1,1],true)
+ const m=new T.Mesh(commonsPost(form()),metal)
+ m.name='コモンズ前・三方向の器具柱3622'
+ m.position.set(commonsAxis[0],0,commonsAxis[1])
+ scene.add(m)
  const updateGarden=springGarden(T,scene,light)
  const updatePlants=measuredPlants(T,scene,matte)
  const canyonGroup=canyonMesh(scene,light)

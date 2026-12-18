@@ -1,3 +1,5 @@
+import {entrySeed,entryTrees,entryBed,entryBlocked} from './woods-entry.js'
+import {endSeed,endTrees,endBed,endBlocked} from './jordan-end.js'
 import {gardenSeed,gardenTrees,gardenBed,gardenBlocked} from './jordan-verge.js'
 import {approachBed,approachTrees,approachBlocked} from './peru-grove.js'
 // 公式Hikari-18の2・3と06OC95893A。上部の接続、葉の向きと本数、低木の内部は描画近似。
@@ -10,6 +12,8 @@ const old=[[4325,117.447,-83.855,.203],[4326,118.849,-83.564,.198],[4327,116.052
 export function peruTrees(trees){
  approachTrees(trees)
  gardenTrees(trees)
+ endTrees(trees)
+ entryTrees(trees)
  if(!old.every(([i,x,z])=>trees[i]?.[0]===x&&trees[i][1]===z))return
  // 2本の偽の接地点のみ外し、幹群と低木は樹冠生成の順番と共通の接触判定を維持する。
  for(const [i]of old){
@@ -51,9 +55,13 @@ export function peruBed(cells,key){
   rows.length=n
   return rows
  }
+ entrySeed(cells,key)
+ endSeed(cells,key)
  gardenSeed(cells,key)
  approachBed(cells,key)
  gardenBed(cells,key)
+ endBed(cells,key)
+ entryBed(cells,key)
 }
 // 草の輪郭は184-3と184-2に合わせ、器具が見える側を空ける。元の植樹床と同じ地面で接地。
 export function peruGrass(rows,ground){
@@ -76,7 +84,7 @@ export function peruGrass(rows,ground){
 // 接触範囲は既存の植樹面に限定。舗装境界で5×5の同じ重みから判断する。
 const edge=new Uint8Array(26*16)
 export function peruBlocked(x,z){
- if(gardenBlocked(x,z)||approachBlocked(x,z))return true
+ if(entryBlocked(x,z)||endBlocked(x,z)||gardenBlocked(x,z)||approachBlocked(x,z))return true
  if(x<115.18||x>=119.58||z< -84.89||z>=-82.02)return false
  const u=x*5-575,v=z*5+425,a=Math.floor(u),b=Math.floor(v)
  const k=a+b*26,i=u-a,j=v-b

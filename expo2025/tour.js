@@ -10,6 +10,7 @@ import {frame as gateFrame} from './arch-layout.js'
 import {linkLevel,linkBarrier} from './roof-links.js'
 import {stationLevel} from './yumeshima.js'
 import {monumentAt,photoLevel} from './monuments.js'
+import {portugalFrontBlocked} from './portugal-front.js'
 import {seatBlocked} from './seat-rows.js'
 import {queueBlocked} from './portalGlass.js'
 import {ringStreetBlocked} from './ring-street.js'
@@ -196,7 +197,7 @@ export function controls(world,canvas,ui){
     if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z)||world.eastNtt.blocked(x,z)||world.reborn.blocked(x,z))return false
     if(world.reborn.level(x,z)!==undefined)return true
     if(world.sumitomoHall.blocked(x,z))return false
-    if(world.court.blocked(x,z)||seatBlocked(x,z)||ringStreetBlocked(x,z)||queueBlocked(world.scene,x,z))return false
+    if(portugalFrontBlocked(x,z)||world.court.blocked(x,z)||seatBlocked(x,z)||ringStreetBlocked(x,z)||queueBlocked(world.scene,x,z))return false
     const opening=lifeWay(x,z)
     if(opening!==undefined)return opening
     if(world.hill.blocked(x,z))return false

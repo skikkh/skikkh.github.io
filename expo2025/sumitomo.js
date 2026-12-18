@@ -302,11 +302,18 @@ function material(light){
    if(k==17.||k==18.){
      vec3 q=vec3(40.57-P.x,P.y+.859,P.z+32.16);
      // 床下灯、ガラスの縁、地図上の壁洗いと窪みの読書灯。照度は未測定。
-     float nearest=length(max(abs(q.xz-vec2(3.9275,1.685))-vec2(1.17,.57),vec2(0.)));
-     float glow=exp(-5.7*nearest-13.5*abs(q.y-.011));
+     // 台の蹴込みは周囲より一段暗く、灯りは下端と床だけに落ちる。
+     vec2 edge=abs(q.xz-vec2(3.93,1.6915))-vec2(1.197,.6005);
+     float nearest=length(max(edge,vec2(0.)))+min(max(edge.x,edge.y),0.);
+     float glow=0.;
+     if(q.y<.066){
+       float offset=nearest+.054;
+       glow=.79*exp(-abs(offset)*16.)+.23*exp(-abs(offset)*5.9);
+       glow*=smoothstep(-.107,-.059,nearest);
+     }
      float wash=.29*exp(-abs(q.z-4.28)*3.7-abs(q.y-3.72)*1.17)
           *(.51+.49*cos((q.x-.93)*6.83));
-     float task=.38*fall((q-vec3(-.31,2.,-.91))*vec3(3.2,1.5,2.58));
+     float task=.51*fall((q-vec3(-.31,1.769,-.669))*vec3(3.2,2.12,2.53));
      float strength=.771+.144*max(0.,N.y)-.183*smoothstep(3.,3.91,q.y)+wash+task;
      // 案内の上辺中央が明るい。形は静止画に合わせ、色温度・照度は未計測。
      if(q.x>7.62&&q.x<7.67&&q.z>1.56)
@@ -315,7 +322,8 @@ function material(light){
      strength-=.154*exp(-abs(q.y-.12)*2.);
      if(q.y<.027){
        strength+=.126-.115*smoothstep(1.85,3.1,abs(q.z));
-       strength+=.33*fall((q-vec3(.565,0.,-.21))*vec3(1.65,1.,1.01));
+       strength-=.17+.115*exp(-abs(nearest)*2.8);
+       strength+=.397*fall((q-vec3(.84,0.,.082))*vec3(1.58,1.,1.04));
      }
      if(q.z< -2.04&&q.x<1.922){
        strength*=.74+.69*fall((q-vec3(.971,.45,-2.776))*vec3(.91,.47,1.76));
@@ -338,7 +346,7 @@ function material(light){
        strength+=.36*exp(-pow(abs((t-.651)*92.),2.));
      }
      strength-=.115*smoothstep(1.56,3.69,abs(q.x-3.85));
-     rgb=C*strength*S.y+vec3(.54,.412,.238)*glow;
+     rgb=C*strength*S.y+vec3(.746,.544,.324)*glow;
    }
    if(k==19.||k==20.){
      // 9:38〜45の踊り場、下段の光と手すり。照度値や配光曲線は未特定。
@@ -763,6 +771,8 @@ function cladding(B,detail){
 // 店舗の角からギャラリー側へ。実際の地表の沈み込みは点群の下限で打切り。
 const shopFloor=sideLevel(-30.17)
 // 読売新聞の9月26日撮影に合わせた推定値。店扉 u=5.96 を基準にする。
+// 読売9/26の模型設置位置。白室から振り返った3点を含む再投影。単位m、実測寸法は未入手。
+const caseA=3.93,caseB=1.6915,caseTop=.764,caseU=2.394/1844,caseV=1.201/1079
 const centre=-32.16,roomEnd=32.913,half=4.55,rear=40.57
 // 9月26日 9:38〜45の段鼻を再投影。上側は映像から読める十本の先で切る。
 const first=2.334,rise=.159,tread=.303,landing=first+11*tread,upper=landing+2.053
@@ -825,7 +835,7 @@ function shopBarrier(x,z){
          return a<.33||a>1.592||d< -stairEnd+.28
        }
        if(a<.244||d>4.023)return true
-       if(a>2.473&&a<5.382&&d>.826&&d<2.544)return true
+       if(Math.abs(a-caseA)<1.456&&Math.abs(d-caseB)<.8595)return true
        if(a>6.87&&d>1.667&&d<2.761)return true
      }
      return false
@@ -1196,9 +1206,10 @@ function forestGallery(root,mat,mobile){
  block(7.219,.788,2.14,.143,.026,.573,nightWall)
  B.block(p(7.246,1.109,2.14),V(.03,-.0046,0),V(-.101,.655,0),V(0,0,.492),0x161417,17)
  // 模型の箱の底は床から引き、真下に光を落とす。内部の森と標本はさらに接近して生成。
- block(3.9275,.326,1.685,2.39,.49,1.199,0x4d3325,18)
- block(3.9275,.038,1.685,2.188,.076,.994,0x523523,18)
- block(3.9275,.078,1.685,2.31,.006,1.12,0xffdfa1,lamp)
+ const bed=caseTop-.0012*181
+ block(caseA,(bed+.066)/2,caseB,2.394,bed-.066,1.201,0x4d3325,18)
+ block(caseA,.03,caseB,2.192,.06,1.001,0x453122,18)
+ block(caseA,.063,caseB,2.31,.006,1.12,0xffdfa1,lamp)
 
  // 階段ともう一つの開口の間に雲形と小円。白縁と奥面には段差。
  // UNZU制作実績の写真5856。丸い下端から測った白縁の輪郭。遠近の差は残る。
@@ -1817,7 +1828,7 @@ function forestGuide(mobile,cards,plants,plantTop,names){
    const q=cards[no-1],start=verts.length/3
    for(const i of [-.5,.5])for(const t of [-.5,.5]){
      const [x,z]=scrapXY(q,u+w*i,v-d*t)
-     verts.push(rear-3.9275-x*2.391/1844,shopFloor+.771+.0012*(q[8]+.158-165),centre+1.685+(8-z)*1.2/1079)
+     verts.push(rear-caseA-x*caseU,shopFloor+caseTop+.0012*(q[8]+.158-165),centre+caseB+(8-z)*caseV)
      uv.push((tx+sw*i)/1843.2,1-(ty-sh*t)/768)
    }
    idx.push(start,start+2,start+3,start,start+3,start+1)
@@ -1830,7 +1841,7 @@ function forestGuide(mobile,cards,plants,plantTop,names){
  const flat=(x,z,y,width,depth,tx,ty,w,h)=>{
    const start=verts.length/3
    for(const i of [-.5,.5])for(const t of [-.5,.5]){
-     verts.push(rear-3.9275-(x+width*i)*2.391/1844,shopFloor+.771+.0012*(y-165),centre+1.685+(8-z+depth*t)*1.2/1079)
+     verts.push(rear-caseA-(x+width*i)*caseU,shopFloor+caseTop+.0012*(y-165),centre+caseB+(8-z+depth*t)*caseV)
      uv.push((tx+w*i)/1843.2,1-(ty-h*t)/768)
    }
    idx.push(start,start+2,start+3,start,start+3,start+1)
@@ -2166,7 +2177,7 @@ function forestGuide(mobile,cards,plants,plantTop,names){
      if(poly.length<3)continue
      const index=verts.length/3
      for(const [px,pz]of poly){
-       verts.push(rear-3.9275-px*2.391/1844,shopFloor+.771+.0012*(q[8]+.19-165),centre+1.685+(8-pz)*1.2/1079)
+       verts.push(rear-caseA-px*caseU,shopFloor+caseTop+.0012*(q[8]+.19-165),centre+caseB+(8-pz)*caseV)
        uv.push((1250+(px-x)/rx*31)/1843.2,1-(566+(pz-z)/rz*31)/768)
      }
      for(let j=1;j<poly.length-1;j++)idx.push(index,index+j+1,index+j)
@@ -2680,14 +2691,14 @@ function diorama(mobile=false,withCase=false){
  // 深さ・枠断面と色は推定。台の床より下の脚や収納は写っていない。
  if(withCase){
    trimGround=false
-   const wood=0x704733,shell=0x242225
+   const wood=0x452f21,shell=0x242225
    // 展15の手前の枠を基準に手前側の奥行きを64延長。
-   box(V(0,-8.45,8),1800,15.1,1030,0x343032)
+   box(V(0,-8.45,8),1796,15.1,1025,0x343032)
    for(const sign of [-1,1]){
-     box(V(0,76,8+sign*526),1844,178,27,wood)
-     box(V(sign*910,76,8),24,178,1025,wood)
-     box(V(0,77,8+sign*508),1794,173,9,shell)
-     box(V(sign*891,77,8),11,173,1007,shell)
+     box(V(0,74.5,8+sign*526),1844,181,27,wood)
+     box(V(sign*910,74.5,8),24,181,1025,wood)
+     box(V(0,81.3,8+sign*508),1796,164.4,9,shell)
+     box(V(sign*891.75,81.3,8),12.5,164.4,1007,shell)
      box(V(sign*723,3,-24),320,6,932,0x373337)
      box(V(sign*544,1.5,-24),38,3,932,0x100e12)
    }
@@ -3318,16 +3329,22 @@ function diorama(mobile=false,withCase=false){
    }
    seat(lizardStart,12,21,6)
    seed=savedSeed
-   const rail=new T.MeshBasicMaterial({color:0xffefd0})
-   const edge=(x,z,w,d)=>{
-     const m=new T.Mesh(new T.BoxGeometry(w,2.4,d),rail)
-     m.position.set(x,151,z);m.name='ケースの内周灯';group.add(m)
-   }
-   for(const r of [-1,1]){
-     edge(0,8+r*502,1766,2.6);edge(r*883,8,2.6,1006)
-   }
-   const pane=new T.Mesh(new T.BoxGeometry(1774,3,1008),new T.MeshBasicMaterial({color:0xb6cada,transparent:true,opacity:.047,depthWrite:false}))
-   pane.position.set(0,163,8);pane.name='透明カバー';group.add(pane)
+   // 内側の4本は内張りの面に直接発光を与える。薄い透明面の裏は模型の最高点より上。
+   const pane=new T.Mesh(new T.BoxGeometry(1770.8,1.5,1006.8),new T.ShaderMaterial({
+     transparent:true,depthWrite:false,
+     vertexShader:`varying vec3 eyeRay;
+       void main(){
+         vec4 w=modelMatrix*vec4(position,1.);
+         eyeRay=w.xyz-cameraPosition;
+         gl_Position=projectionMatrix*viewMatrix*w;
+       }`,
+     fragmentShader:`varying vec3 eyeRay;
+       void main(){
+         float grazing=1.-min(1.,abs(normalize(eyeRay).y));
+         gl_FragColor=vec4(.57,.59,.61,.027+.294*pow(grazing,3.8));
+       }`
+   }))
+   pane.position.set(0,164.2,8);pane.name='透明カバー';group.add(pane)
  }
  // 水の洞窟。写真と実写の双方で読める中央口の縁だけ。奥行きは近似。
  const brow=[[150,0,-11],[154,12,-9],[157,25,-13],[161,35,-15],[170,38,-16],[184,37,-16],[191,33,-16],[193,20,-14],[195,8,-8],[201,0,-5]].map(a=>V(...a))
@@ -3367,12 +3384,27 @@ function diorama(mobile=false,withCase=false){
  g.deleteAttribute('normal')
  const part=new T.Mesh(g,new T.ShaderMaterial({
    vertexColors:true,side:T.DoubleSide,
-   vertexShader:`varying vec3 pigment;
+   vertexShader:`varying vec3 pigment,localPoint;
      void main(){
+       localPoint=position;
        pigment=mix(color*12.92,1.055*pow(color,vec3(.41666667))-.055,step(vec3(.0031308),color));
        gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
      }`,
-   fragmentShader:`varying vec3 pigment;void main(){gl_FragColor=vec4(pigment,1.);}`
+   fragmentShader:`varying vec3 pigment,localPoint;
+     void main(){
+       vec3 c=pigment;
+       vec2 e=abs(localPoint.xz-vec2(0.,8.))-vec2(885.5,503.5);
+       // 白帯の明るさを画素内で平均し、斜めから見たときの途切れを抑える。
+       float h=localPoint.y-151.,pix=max(.1,fwidth(localPoint.y));
+       if(abs(max(e.x,e.y))<.14){
+         float band=clamp((min(5.6,h+.5*pix)-max(-5.6,h-.5*pix))/pix,0.,1.);
+         c+=vec3(1.,.984,.958)*(1.74*band+.37*exp(-abs(h)*.037));
+       }
+       // 枠の上面と外側に連続する木。台の腰と同じ落ち着いた色。
+       if(max(e.x-12.5,e.y-9.)>-.1&&localPoint.y>164.95)
+         c+=vec3(.137,.092,.052);
+       gl_FragColor=vec4(c,1.);
+     }`
  }))
  part.name='森・外周・樹冠・札'
  part.castShadow=part.receiveShadow=true
@@ -3383,9 +3415,9 @@ function diorama(mobile=false,withCase=false){
 
  const names=[]
  const m=diorama(mobile,true)
- m.scale.set(2.391/1844,.0012,1.2/1079)
+ m.scale.set(caseU,.0012,caseV)
  m.rotation.y=Math.PI
- m.position.set(rear-3.9275,shopFloor+.771-.0012*165,centre+1.685+8*m.scale.z)
+ m.position.set(rear-caseA,shopFloor+caseTop-.0012*165,centre+caseB+8*m.scale.z)
  const g=forestGuide(mobile,cards,plants,plantTop,names)
  if(g){
    const extra=new T.Group()
@@ -4823,7 +4855,7 @@ export function sumitomo(scene,light,low,mobile){
        exhibition=undefined
      }
    }
-   const toModel=Math.hypot(x-36.6425,z-centre-1.685)
+   const toModel=Math.hypot(x-rear+caseA,z-centre-caseB)
    // 階段から下り始めた時点で正面に木目の地図が見える。距離だけで消さない。
    const onStairs=x>rear-1.922&&x<rear&&z<=centre-first&&z>=centre-stairEnd
    if((onStairs||toModel<(mobile?8:11))&&pos.y<5&&!model){

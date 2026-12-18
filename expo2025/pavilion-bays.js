@@ -1,4 +1,5 @@
 // 第104回の近景面から外周・写真座標を引き継ぎ、建具ごとにガラスやシャッターを枠より奥へ納める。
+import {portugalFront} from './portugal-front.js'
 import * as T from './lib/three.module.min.js'
 
 export function pavilionBays(key,meshes,light){
@@ -21,6 +22,7 @@ export function pavilionBays(key,meshes,light){
    row(.128,h-.062,j?[.074,3.628,3.694,w-.085]:[.073,w-.076],j ? .058 : .027,j===1)
    row(h-.062,h)
   })
+  portugalFront(meshes,light)
  }
  if(key==='52'){
   const corners=[4,2,1,0]
