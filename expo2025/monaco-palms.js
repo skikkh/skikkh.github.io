@@ -62,7 +62,111 @@ const southElev=[
 ]
 // G-3075の低い枝のうち高さ2.1m以下を横切る3方向。遮蔽と土の外縁は変更しない。
 const lowArms=[[31.17,-242.04,.26,.19],[31.43,-241.85,.24,.18,.089],[31.05,-242.4,-.19,-.62],[31.16,-242.05,.54,-1.35],[31.7,-243.4,.24,-.20]]
+
+// リングから見える独立緑地。06OC95880Eの低い枝を囲む支持線。
+const eastEdge=[[-1.0,0.0061,-0.5509],[0.0061,1.0,-0.7977],[0.7028,-0.7114,-0.9555],[-0.9262,0.3771,-0.5292],[-0.9467,0.322,-0.5219],[0.4527,0.8917,-0.8696],[0.4527,0.8917,-0.8696],[-0.9716,-0.2366,-0.632],[-0.4527,-0.8917,-0.9191],[0.3104,-0.9506,-0.9979],[-0.0061,-1.0,-1.0022],[0.8917,-0.4527,-0.8498],[0.8917,-0.4527,-0.8498]]
+function eastBase(cells,key){
+ const t=cells.get(key(6,-33))
+ if(!t?.interior||t.monaco||t.local||t.school||t.shadowOnly||t.vergePlacement)return
+ const base={...t,data:t.data.slice(),vergePlacement:t.contact.slice()}
+ // 株元の影は新位置。下草の採否は元の順序を保つ。
+ for(const [i,v]of [[206,1],[207,3],[208,4],[209,2],[245,1],[246,9],[247,34],[248,45],[249,22],[250,4],[285,3],[286,35],[287,130],[288,175],[289,86],[290,15],[291,1],[325,5],[326,49],[327,182],[328,246],[329,120],[330,21],[331,1],[365,2],[366,25],[367,93],[368,125],[369,61],[370,11],[371,3],[372,4],[373,2],[406,5],[407,17],[408,23],[409,11],[410,7],[411,31],[412,43],[413,21],[414,3],[447,1],[448,2],[449,3],[450,30],[451,125],[452,176],[453,85],[454,14],[455,1],[487,0],[488,0],[489,4],[490,43],[491,175],[492,246],[493,119],[494,20],[495,1],[529,2],[530,21],[531,84],[532,118],[533,57],[534,10],[535,1],[570,3],[571,14],[572,20],[573,9],[574,2],[611,1],[612,1],[613,1]])base.vergePlacement[i]=v
+ // G-3152、3164の地面は高所実景2方向と色の境界が対応する画素だけを採用。
+ const soil=new Set([288,327,328,329,330,366,367,368,369,370,406,407,408,409,410,411,447,448,449,450,451,486,487,488,489,490,527,581,582,583,620,621,622,623,624,625,660,661,662,663,664,665,700,701,702,703,704,705,740,741,742,743,744,745,781,782,783,784,1091,1092,1093,1094,1131,1132,1133,1134,1135,1171,1172,1173,1174,1175,1211,1212,1213,1214,1215,1251,1252,1253,1254])
+ for(const i of soil)if(t.data[4*i]&&t.interior[i]!==2){
+  t.data[4*i]=4
+  t.data[4*i+1]=0
+ }
+ t.monaco=(fn,ground,low)=>{
+  const rows=fn(base,ground),kept=[]
+  for(let i=0;i<rows.length;i+=9){
+   const x=rows[i],z=rows[i+2],r=rows[i+3]
+   const d=Math.hypot(x-49.757,z+262.010)
+   if(d<r+.075||Math.hypot(x-52.469,z+260.75)<r+.078||Math.hypot(x-50.585,z+258.139)<r+.079||soil.has(Math.round((x-48)*5)+40*Math.round((z+264)*5)))continue
+   for(let j=i;j<i+9;j++)kept.push(rows[j])
+  }
+  return new Float32Array(kept)
+ }
+}
+// 高所実景72・施工9の独立した緑地。点群06OC95880Eの北端と両脇。南の装置の周囲は外す。
+// Z=-267.2から20cmごとの西端・東端（X=45を基準に20cm単位）。
+const lawnEnds=[30,34,28,38,27,40,24,42,23,43,21,44,20,44,20,45,18,46,17,46,17,47,16,47,15,47,15,47,14,48,14,48,13,48,13,47,13,47,12,47,12,47,12,48,11,47,10,48,10,47,10,47,9,47,9,46,9,46,8,46,8,46,8,46,8,45,8,45,7,45,7,45,7,44,7,44,7,44,7,44,6,43,6,43,7,43,7,42,6,42,6,42,7,42,6,41,6,41,6,41,6,41,7,40,7,40,7,40,7,41,7,40,7,40,7,40,7,39,7,39,7,38,7,38,7,38,7,37,7,37]
+const lawnEdge=new Uint8Array(49*73)
+function northLawn(cells,key){
+ let n0=0
+ const shades=atob('iJyYlKCQmJisoJjIrKCQhJignKSsoJzEtKiwqJiEgJCcoKCkqKigoMC0oKSsrJSYiICUoJyYoKSgoJywrKikpKiYmJiMgIykrKigpKSsrLSkpKicnKCMiICUrLC0sLi0tKSgpJyIkIyIlLC0tLi4tJygoJCMkIyIhJC0uLS0pJycnJCQlIyEgJSwvLykoKColJSYmIyQuLzArLi0oJikpJSEjKzAwJigtLSwpJyYmJiMiKi8xJigpJiMkKCYlLTEnKCorIyMjJiQiKy4xJycpKiciIyMiJC0vKCkoJSUlISgvMikqKCUkJCUiIyswJiUlJCcmJi40KCYoJCEqMTcnJSIlNzMmIisrJiAkLCYgJyooICEvKSUjMy8lICg0MiAiLTcsJTE1LCApNzw8LyIsNzw7JyMvNzw3ICYwPDQoLzw8MiA3Nzw8KyI3Nzw8ISM3Nzw8Jjc3PDonMDwwJy88ISApLzwhKTA8PCowNzw1KTA3PCAqNzc4ISo3NzwvKjA3PDAhKzc3PCAoNzc8ICguNzkhKC43MCguMicuMiMuMS0hLTc3NyAhLTc5OiUjLTE4NyEiLTE3OTciIi0yPDwnIi0zPDwkISwxPDYhLDc8PDAiKS4xPDwnIjcuMDo8ICcuMjk6A==')
+ for(let j=0;j<lawnEnds.length;j+=2){
+  const v=-1336+j/2
+  for(let u=225+lawnEnds[j];u<=225+lawnEnds[j+1];u++){
+   const id=key(Math.floor(u/40),Math.floor(v/40))
+   let t=cells.get(id)
+   if(!t&&id===key(5,-34)){
+    t={x:40,z:-272,data:new Uint8Array(6400),interior:new Uint8Array(1600),contact:new Uint8Array(1600)}
+    cells.set(id,t)
+   }
+   if(!t?.interior||t.shadowOnly||t.school||t.local)continue
+   const n=u-5*t.x+(v-5*t.z)*40
+   if(t.data[4*n]||t.interior[n]===2)continue
+   t.data[4*n]=shades.charCodeAt(n0++)||128
+  }
+ }
+ const kernel=[1,4,6,4,1]
+ for(let k=0;k<lawnEdge.length;k++){
+  const u=227+k%49,v=-1340+Math.floor(k/49)
+  let value=0
+  for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){
+   const x=u+a,z=v+b,t=cells.get(key(Math.floor(x/40),Math.floor(z/40)))
+   if(!t)continue
+   const n=x-t.x*5+(z-t.z*5)*40
+   if(t.data[4*n]&&t.interior?.[n]!==2)value+=kernel[a+2]*kernel[b+2]
+  }
+  lawnEdge[k]=(255*value+128)>>8
+ }
+}
+// 06OC95880E。低い層に加え標高8.475mにも反射のある草の範囲。草丈は描画近似。
+function westGrasses(cells,key){
+ const data=atob('PhQOOEEUDkAyRgtAMkkLWChYC1MrWgtQKFoLTiZaC0ooXQtYLV0LRytfC0goXwtRJl8LSS1fC00tYgtRKGQLWChnClgrZAtOLWQLVi1nC1MoaQpTLWkLSCtpC1HYbQ851XAPN9hwDzcrhwxGLocMMC6KDEMpjAtTKY8LTiuMDEUujwxGKZELSSuPDEsukQxFK5EMRC6UDEYrlAxILpYMQC6ZDEfLlQ45y5gOOM6YDjgpmQtHKZ4LWCuZDE0rmwxDLpsMQi6eDEgmngtYK54MUiugDEwuoAxILqMMTCujDE4upQxBLqgMPyuqDEEsvgxOLr4MSC7BDEfEwA4sx70OOcm9Dj3HwA47ycAONyzDDEouwwxFLsYMR7/FDj3Ewg0+wsINNsTFDUXCxQ1Jv8cNRL3HDTq/yg1MvcoNOcTHCljCxwpNwsoKVsTKCli6zA08us8NQL3MDEG/zAxLvc8MQ7/PDE7CzAZYxMwGWMLPBli40Q0lutENQ7rUDUe41A1AvdEJRb/RCVi/1AlYvdQJS7rWDEq41gxDutkMSrjZDEq92QdQv9YHWL3WB1C/2QdYuN4MQLjbDEO62wxOut4MQy7fCkMs4QpNLuEKTrPjDSe14w0/uOAMRbrgDEe44wxOuuUJWLjlCUe46AlDKekISynrCEk='),read=i=>data.charCodeAt(i)
+ for(let u=5;u<=6;u++)for(let v=-33;v<=-32;v++){
+   const t=cells.get(key(u,v))
+   if(!t?.interior||t.school||t.local||t.shadowOnly||t.lawnTufts)continue
+   const add=[]
+   for(let i=0;i<data.length;i+=4){
+     const x=45+read(i)*.04,z=-264+read(i+1)*.04,a=Math.round(x*5),b=Math.round(z*5)
+     if(Math.floor(a/40)!==u||Math.floor(b/40)!==v)continue
+     const k=a-40*u+40*(b-40*v)
+     if(t.interior[k]===2||!t.data[4*k]||t.data[4*k+1])continue
+     add.push(x,z,read(i+2)*.01,read(i+3)*.001)
+   }
+   if(!add.length)continue
+   t.lawnTufts=true
+   const source={...t}
+   t.monaco=(make,ground,low)=>{
+     const prev=make(source,ground)
+     if(!low)return prev
+     const rows=Array.from(prev)
+     for(let i=0;i<add.length;i+=4){
+       const x=add[i],z=add[i+1],h=add[i+2],r=add[i+3]
+       rows.push(x,ground(x,z)-.009,z,r,h+.009,(i*.59999+1.17)%6.283185,1.11+.07*Math.sin(11*x-14*z),1.097,2)
+     }
+     return new Float32Array(rows)
+   }
+ }
+}
+
+function lawnBlocked(x,z){
+ const u=x*5-227,v=z*5+1340,a=Math.floor(u),b=Math.floor(v)
+ if(a<0||a>=48||b<0||b>=72)return false
+ const i=u-a,j=v-b,k=a+b*49
+ return (1-j)*((1-i)*lawnEdge[k]+i*lawnEdge[k+1])+j*((1-i)*lawnEdge[k+49]+i*lawnEdge[k+50])>=148
+}
+
 export function westBed(x,z){
+ if(x>45.5&&x<55&&z> -267.8&&z< -253.8&&lawnBlocked(x,z))return true
+ // 低い枝の周囲に頭の余裕を残し、通路側へは広げない。
+ if(x>48.9&&x<51.21&&z> -263.3&&z< -260.92){
+  const u=x-49.757,v=z+262.010
+  if(eastEdge.every(([a,b,c])=>a*u+b*v+c<.218))return true
+ }
  // 06OC95881D。低木・標識の並ぶ細い植栽帯内。旧幹近傍の立上りは引き続き避ける。
  if(x>30.47&&x<32.83&&z> -239.56&&z< -237.31){
   // 地上約1.7〜2.0mで歩行者に当たる東の枝と案内側の枝に限る。
@@ -993,6 +1097,13 @@ function stoneLod(builder,vec,color){
 }
 
 export function sizeMonaco(trees){
+ // 東の独立した植栽帯。樹冠の二つの山から地上まで連続する幹は一つ。
+ const east=trees[3148],offshoot=trees[3149]
+ if(east?.[0]===49.559&&east[1]===-262.433&&offshoot?.[0]===50.364&&offshoot[1]===-261.637){
+  east.splice(0,14,49.757,-262.01,4.5,0.089,0.05,0.061,0.762,0.851,0.79,0.745,0.747,0.787,0.791,0.757)
+  // 旧枝の乱数消費は残し、単独の幹と接触判定は重ねない。
+  offshoot.hallFork=true
+ }
  // G-3224は旧位置が赤い板。隣で鉛直の幹が1.5mまで続く小木へ合わせる。
  const slim=trees[3224]
  if(slim?.[0]===31.307&&slim[1]===-239.024){
@@ -1062,6 +1173,9 @@ function supplement(base,patch,fn,ground,low){
  return new Float32Array(rows)
 }
 export function monacoSoil(cells,key){
+ northLawn(cells,key)
+ eastBase(cells,key)
+ westGrasses(cells,key)
  saplingBed(cells,key)
  underBranches(cells,key)
  const soil=cells.get(key(2,-31))

@@ -672,6 +672,12 @@ export function tactile(scene,light,ground,mobile=false,terrain){
         float footprint=max(length(dFdx(P)),length(dFdy(P)));
         // 228-3。地面へ投影した画素が突起幅27mmを超えたら通常の面の色に戻す。
         float rayWidth=length(dFdy(view));
+        // 21-0と21-4。斜めの筋が画素未満になる所で明暗が縞にならないようにする。
+        if(P.x>28.8&&P.x<50.2&&P.z>80.1&&P.z<86.71&&P.y<.04&&n.y>.04&&n.y<.99){
+          float span=dist*rayWidth/max(.08,abs(view.y));
+          float edge=smoothstep(28.8,33.4,P.x)*(1.-smoothstep(45.1,50.2,P.x));
+          n=normalize(mix(n,vec3(0.,1.,0.),.88*edge*smoothstep(.009,.032,span)));
+        }
         if(P.x> -1.65&&P.x<2.146&&abs(P.z-.22722*P.x-74.418)<.16&&n.y>.04&&n.y<.99){
           float shoulder=smoothstep(.002,.009,footprint)*min(1.,min((P.x+1.65)/1.4,(2.146-P.x)/.337));
           float span=dist*rayWidth/max(.08,abs(view.y));
@@ -694,6 +700,12 @@ export function tactile(scene,light,ground,mobile=false,terrain){
     }
     // 停留所の誘導帯。513-2/3/4・514-1/2・516-2/3の木陰で黄土色が沈まないよう周辺の反射光を足す。
     if(kind===1)m.fragmentShader=m.fragmentShader.replace('float nd=nh*nh',`
+      // 21-0・4。国際機関館の北側。中央の列が淡い赤に寄る分だけを調整し、近景と遠景で合わせる。
+      if(P.x>28.8&&P.x<50.2&&P.z>80.1&&P.z<86.71&&P.y<.04){
+        float off=P.z-81.19-(P.x-30.688)*(P.x<30.688?.213671:.253965);
+        float central=(1.-smoothstep(.155,.19,abs(off)))*smoothstep(28.8,33.4,P.x)*(1.-smoothstep(45.1,50.2,P.x));
+        base*=mix(vec3(1.),vec3(.857,.905,.878),central);
+      }
       // 677-1・2の案内前。横列と線状面の明度を、回廊の影で補う。
       if(P.y<.08&&P.x>320.&&P.x<328.&&P.z>94.&&P.z<98.2){
         float u=abs(dot(P.xz-vec2(327.18105,97.40681),vec2(-.28534,.95843)));

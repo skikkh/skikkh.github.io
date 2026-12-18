@@ -1153,6 +1153,76 @@ ${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材
       if(workStone>0.)chip=mix(chip,workStone,chowa);
 ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
       if(earthWear>0.)n=normalize(mix(n,vec3(.0,1.,.0),earthWear*.967));
+      // クラゲ館北の入口。19-4・19-0の白い点の列とゴム製のクラゲガイド、06OC95981Dの色境に接する園路。
+      if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x> -6.7&&P.x<8.2&&P.z>81.2&&P.z<90.5){
+        float x=P.x,z=P.z,aa=clamp(.74*max(dp.x,dp.y),.001,.083);
+        float across=(z-86.13539-.240696*(x+3.))*.97223;
+        float front=smoothstep(-aa,aa,across);
+        float field=smoothstep(-6.7,-5.1,x)*(1.-smoothstep(5.7,8.2,x));
+        field*=smoothstep(82.4,84.2,z)*(1.-smoothstep(89.3,90.5,z));
+        field*=(1.-smoothstep(1.48,1.83,across))*(1.-max(green,leafCover));
+        field*=max(1.-smoothstep(.16,.57,-across),smoothstep(-3.1,-1.7,x)*smoothstep(82.4,85.6,z));
+        if(field>.0001){
+          float ramp=smoothstep(-aa,aa,min(x+4.59+.263*(z-85.76),-x-.548-.946*(z-86.917)));
+          vec2 fromSign=P.xz-vec2(-.567,87.618);
+          float bed=(1.-smoothstep(.884-aa,.884+aa,length(fromSign*vec2(.944,1.042))))*(1.-ramp);
+          vec3 granular=vec3(.429,.482,.591)*(.913+.174*sampleGrit.b+.222*noise2(P.xz*128.)*(1.-smoothstep(.005,.03,aa)));
+          vec3 smoothPath=vec3(.488,.506,.606)*(.965+.07*sampleGrit.b);
+          vec3 guideBed=vec3(.427,.386,.388)*(.925+.154*sampleGrit.r+.251*noise2(P.xz*37.));
+          float wi=0.;
+          if(x> -1.67&&x<.49&&z>86.75&&z<88.6){
+            // 白い点は2方向から逆投影、10×5個。誘導マットは実写と点群で対応した10枚だけ個別に配置。
+            vec2 dc=P.xz-vec2(-1.096655,87.222991);
+            vec2 v=vec2(dot(dc,vec2(-0.715125,0.698997)),dot(dc,vec2(-0.698997,-0.715125)));
+            vec2 spacing=vec2(0.056078,0.058902);
+            vec2 cell=clamp(floor(v/spacing+vec2(5.,2.5))-vec2(4.5,2.),vec2(-4.5,-2.),vec2(4.5,2.));
+            vec2 delta=v-cell*spacing;
+            float dome=length(delta);
+            wi=(1.-smoothstep(.0115-aa,.0115+aa,dome))*min(1.,.012/aa);
+            if(wi>.001){
+              vec2 offset=vec2(-0.715125*delta.x-0.698997*delta.y,0.698997*delta.x-0.715125*delta.y);
+              n=normalize(n+vec3(offset.x,0.,offset.y)*wi*(45.*(1.-smoothstep(.004,.015,aa))));
+              smoothPath=mix(smoothPath,vec3(.614,.626,.697),wi);
+            }
+            if(bed>0.){
+              vec2 mark,lane;
+              float inset=1.;
+              mark=vec2(x-(0.0163),z-87.8224); lane=vec2(0.83381,-0.55205);
+              inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0413,0.0317),0.))-0.0517);
+              mark=vec2(x-(-0.0733),z-87.6367); lane=vec2(0.03870,-0.99925);
+              inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0608,0.0260),0.))-0.0425);
+              mark=vec2(x-(0.0682),z-87.4724); lane=vec2(0.44837,0.89385);
+              inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0550,0.0270),0.))-0.0441);
+              mark=vec2(x-(-0.1419),z-87.3749); lane=vec2(0.57950,0.81497);
+              inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0567,0.0255),0.))-0.0416);
+              mark=vec2(x-(-0.1151),z-87.1268); lane=vec2(0.75869,0.65145);
+              inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0564,0.0264),0.))-0.0431);
+              mark=vec2(x-(-0.3667),z-87.2185); lane=vec2(0.80520,0.59301);
+              inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0604,0.0318),0.))-0.0519);
+              mark=vec2(x-(-0.4608),z-87.0047); lane=vec2(0.99047,0.13775);
+              inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0579,0.0285),0.))-0.0464);
+              mark=vec2(x-(-0.6314),z-87.1940); lane=vec2(0.98721,-0.15943);
+              inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0547,0.0311),0.))-0.0508);
+              mark=vec2(x-(-0.9890),z-87.9088); lane=vec2(0.88769,0.46044);
+              inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0426,0.0277),0.))-0.0453);
+              mark=vec2(x-(-1.0716),z-87.6952); lane=vec2(0.83915,0.54390);
+              inset=min(inset,length(max(abs(vec2(dot(mark,lane),dot(mark,vec2(-lane.y,lane.x))))-vec2(0.0558,0.0245),0.))-0.0399);
+              float rim=1.-smoothstep(-aa,aa,inset);
+              guideBed=mix(guideBed,mix(vec3(.202,.243,.341),vec3(.133,.168,.247),smoothstep(.73,.96,-x))*(.903+.185*sampleGrit.g),rim);
+              guideBed*=1.-.256*(1.-smoothstep(.002-aa,.002+aa,abs(inset)))*min(1.,.004/aa);
+            }
+          }
+          float path=max(ramp,bed);
+          vec3 apron=mix(smoothPath,guideBed,bed);
+          vec3 gravel=vec3(.372,.382,.436)*(.692+.546*sampleGrit.g+.352*noise2(P.xz*55.));
+          vec3 finish=mix(granular,mix(gravel,apron,path),front);
+          base=mix(base,finish,field);
+          n=normalize(mix(n,vec3(0.,1.,0.),field*(1.-wi)*.858));
+          chip=mix(chip,mix(.314,mix(.481,.086,path),front)*(1.-wi),field);
+          futureSmooth=max(futureSmooth,field);
+          workPale=max(workPale,.303*field);
+        }
+      }
       // 10-0/4、11-0〜4、12-2〜4。クウェートの明るい縁からブラジルの前の横断へ。
       if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x>78.&&P.x<157.&&P.z>87.&&P.z<151.5){
         float x=P.x,z=P.z,aa=clamp(.74*max(dp.x,dp.y),.0012,.103);
@@ -1305,6 +1375,32 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           futureSmooth=max(futureSmooth,plaza);
         }
       }
+      // 国際機関前。21-0〜4、22-0〜4、23・24と25の機関棟手前は灰色の連続面。
+      // 3-60-0、3-60-2の壁の北側。西の斜面と植込みの中、P28前庭と誘導列を除く。
+      if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x>30.28&&P.x<87.12&&P.z>82.14&&P.z<123.1){
+        float x=P.x,z=P.z;
+        float north=(z-80.25-.24*(x-45.))*.972387;
+        float wall=105.689+.2952*(x-28.689)-.308*smoothstep(37.2,52.02,x);
+        float field=smoothstep(30.28,32.1,x)*(1.-smoothstep(84.42,87.12,x));
+        field*=smoothstep(6.44,8.18,north)*(1.-smoothstep(wall-.105,wall+.012,z))*(1.-max(green,leafCover));
+        if(field>.0001){
+          float aa=clamp(.71*max(dp.x,dp.y),.001,.09);
+          float grain=noise2(P.xz*124.)*(1.-smoothstep(.006,.027,aa));
+          vec3 surface=vec3(.382,.443,.579)*(.891+.218*sampleGrit.b+.267*grain);
+          // 21-0足元と22-0の丸蓋の奥。両方向に出る切れ目2本のみ。幅は濃淡の半値から近似。
+          if(x>40.21&&x<43.48&&z>89.31&&z<90.87){
+            float axis=.97018*(z-89.88902-.249851*(x-41.));
+            float px=clamp(.64*max(dp.x,dp.y),.001,.13);
+            float section=min(abs(x-40.902)-.468,abs(x-42.775)-.491);
+            float seam=(1.-smoothstep(-px,px,max(section,abs(axis)-.015)))*min(1.,.021/px);
+            surface*=1.-mix(.667,.263,smoothstep(41.51,42.12,x))*seam;
+          }
+          n=normalize(mix(n,vec3(0.,1.,0.),field*.887));
+          base=mix(base,surface,field);
+          chip=mix(chip,.331,field);
+          futureSmooth=max(futureSmooth,field);
+        }
+      }
       // 中国館 8-1/2・9-2/3。手前の白粒の列を基準に東西の異なる斜辺、開口下まで。
       if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x>12.75&&P.x<92.&&P.z>53.&&P.z<102.){
         vec2 q=P.xz-vec2(45.,80.25);
@@ -1359,6 +1455,13 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           }
           vec3 grey28=vec3(.343,.406,.533)*(.86+.28*sampleGrit.b+.394*noise2(uv28*119.)*(1.-smoothstep(.006,.025,aa)));
           vec3 mouth=mix(vec3(.124,.123,.129),vec3(.323,.332,.361),smoothstep(.042,.071,d));
+          // 21-0・4、機関館前から見た黄列両側の舗装。別の縁材は未同定。地色の青みだけを弱める。
+          if(P.x>28.8&&P.x<50.2){
+            float width=abs((P.z-81.19-(P.x-30.688)*(P.x<30.688?.213671:.253965))*.97);
+            float tint=smoothstep(28.8,33.4,P.x)*(1.-smoothstep(45.1,50.2,P.x));
+            tint*=1.-smoothstep(.32,1.86,width);
+            grey28+=vec3(.031,-.008,-.042)*tint;
+          }
           base=mix(base,grey28,front28);
           base=mix(base,panel,entry28);
           base=mix(base,mouth,lip);
@@ -1499,6 +1602,13 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
             float dark=(1.-smoothstep(.016-aa,.016+aa,cut))*min(1.,.028/aa);
             floor20*=1.-.773*dark;
           }
+          // 18-2・3。エスカレーターの下とリングの境。遮られた直射の代わりに明るい敷材の反射と散乱を受ける。
+          vec2 offset=P.xz-vec2(190.920773,199.733012);
+          float rise=dot(offset,vec2(.677,.736));
+          float side=dot(offset,vec2(-.736,.677));
+          float openSide=smoothstep(-17.,-11.,side)*(1.-smoothstep(2.8,8.6,side));
+          float under=smoothstep(4.,12.,rise)*(1.-smoothstep(26.,31.,rise));
+          workPale=max(workPale,reach*under*openSide*mix(.847,.525,ring));
           base=mix(base,floor20,reach);
           chip=mix(chip,mix(.322,.138,apron),reach);
           futureSmooth=max(futureSmooth,reach);

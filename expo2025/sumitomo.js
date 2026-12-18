@@ -3772,15 +3772,21 @@ function lantern(B,mobile){
  for(let i=0;i<4;i++){
    const at=(u,h,r=.084)=>mix(pt(i,r,h),pt(i+1,r,h),u)
    B.rod(at(0,.047),at(0,.2),.0064,frame,casework,4)
-   // 外枠は中央の支柱で交わる。内枠は四面とも残す。
-   for(const inset of [0,.024])for(const sign of [-1,1]){
-     const h=.123+sign*(.075-inset)
-     for(const side of [0,1]){
-       const a=at(side,.123-sign*inset),b=at(.5,h)
-       const along=b.clone().sub(a),out=at(.5,0,.092).sub(at(.5,0))
-       const across=along.clone().cross(out).normalize().multiplyScalar(.0072)
-       B.block(mix(a,b,.5),along,across,out,frame,casework)
+   // 上下の外桟は柱の中点を挟む。内桟が中点で合流し、頂点で縦桟につながる。
+   const out=at(.5,0,.092).sub(at(.5,0))
+   const span=at(1,0).sub(at(0,0))
+   const end=.005/span.length()
+   for(const sign of [-1,1]){
+     for(const inset of [0,.024]){
+       const h=.123+sign*(.0715-inset)
+       for(const side of [end,1-end]){
+         const a=at(side,.123+sign*(.024-inset)),b=at(.5,h)
+         const along=b.clone().sub(a)
+         const across=along.clone().cross(out).normalize().multiplyScalar(.0072)
+         B.block(mix(a,b,.5),along,across,out,frame,casework)
+       }
      }
+     B.block(at(.5,.123+sign*.06125),span.clone().setLength(.0066),V(0,.0285,0),out.clone().multiplyScalar(1.1),frame,casework)
    }
  }
  // 支軸は上部の対向二面、弧の中央は枝を掛けるため高い。写真による近似形状。
@@ -3834,7 +3840,7 @@ function shelfLamps(root,mat,mobile){
  function move(x,z){
    const camera=view
    if(taken<0)return
-   if(!camera||x<7.55||x>15.94||z> -2.5||z< -17.81||camera.position.y>3){
+   if(!camera||x<7.55||x>15.94||z> -2.5||z< -18.97||camera.position.y>3){
      put(taken,14.603,taken<lampCount?.796:1.359,-3.641+(taken%lampCount-4)*lampSpacing)
      stock.count=2*lampCount
      stock.instanceMatrix.needsUpdate=true
@@ -3852,7 +3858,7 @@ function shelfLamps(root,mat,mobile){
      u=x+(.42*dx-.21*dz)*stride
      v=z+(.42*dz+.21*dx)*stride
      if(v> -4.61&&v< -2.71&&u<14.24&&u>7.65)break
-     if(v<=-4.34&&v> -17.68&&inGrove(u,v))break
+     if(v<=-4.34&&v> -18.746&&inGrove(u,v))break
      stride*=.62
    }
    if(z< -10.38&&!inGrove(u,v)){u=x;v=z}
@@ -4034,7 +4040,7 @@ function groveMaterial(shared,shift){
      }else if(k==31.)l=vec3(.222);
      if(q.z< -12.4){
        float bush=peak((q-vec3(13.89,.91,-15.11))*vec3(1.03,.637,1.366));
-       float crest=peak((q-vec3(14.336,1.78,-17.32))*vec3(1.44,1.376,.882));
+       float crest=peak((q-vec3(13.97,1.58,-18.452))*vec3(1.37,1.117,.685));
        float crosslight=peak((q-vec3(14.88,-.28,-14.763))*vec3(1.,3.,.68));
        float pattern=smoothstep(.333,.645,g(q.xz*3.62+q.yy*3.38)+.227*cloud);
        vec3 spill=vec3(1.,.484,.235)*(
@@ -4062,6 +4068,24 @@ function groveMaterial(shared,shift){
            l*=1.-.66*smoothstep(1.32,2.49,q.y);
          }
          if(k==9.)l*=.64;
+         if(q.z< -17.241&&q.x<13.796){
+           float litEdge=peak((q-vec3(13.493,1.492,-17.907))*vec3(3.7,2.331,2.47));
+           float mottling=g(q.yz*11.7+q.xx*13.54);
+           if(k==8.){
+             float edgeGrain=g(q.yz*43.7+q.xx*39.66);
+             col*=.657+.431*mottling+.347*edgeGrain;
+             l*=.581+.229*pore;
+           }
+           if(k==9.)l+=vec3(2.43,2.637,2.35)*litEdge*(.172+smoothstep(.42,.759,mottling))*(.056+.944*abs(n.y));
+         }
+         if((k==9.||k==26.)&&q.z< -18.23){
+           float rear=peak((q-vec3(13.361,1.719,-19.611))*vec3(.997,1.117,1.317));
+           float side=peak((q-vec3(13.687,.817,-19.927))*vec3(2.41,1.77,1.16));
+           float flecks=smoothstep(.34,.673,g(uv*9.31)+.234*cloud);
+           if(k==26.)l*=1.-.787*rear;
+           else l+=vec3(1.31,1.297,1.261)*(.191+1.751*flecks)*(rear+side)*(.127+.841*abs(n.y));
+         }
+         l+=vec3(.819,.89,.673)*peak((q-vec3(14.15,.056,-19.652))*vec3(1.713,1.553,1.255));
          l+=vec3(.257,.425,.212)*peak((q-vec3(14.633,-.026,-18.591))*vec3(1.95,1.867,1.172));
        }
        l+=spill*(k==28.?2.3:.634);
@@ -4105,11 +4129,25 @@ function groveMaterial(shared,shift){
      // 分岐の岩の向こうに見える霧。濃度・輪郭のみで発生時刻は設定しない。
      if(min(eye.z,q.z)< -14.5){
        float haze=0.;
+       // 分岐の白い霧は視線方向に積算。奥の仮境界に模様や影を描かない。
+       float nearMask=smoothstep(16.45,17.975,-eye.z);
+       float density=0.;
        for(int i=0;i<6;i++){
          vec3 p=eye+ray*((float(i)+.5)*depth/6.);
-         haze+=peak((p-vec3(14.398,.64,-16.803))*vec3(1.74,1.11,.976))*(.128+1.12*g(p.xz*2.4+p.yy*2.51)+.34*g(p.xz*5.9+p.yy*8.1));
+         float loose=peak((p-vec3(14.398,.64,-16.803))*vec3(1.74,1.11,.976));
+         float texture1=g(p.xz*2.4+p.yy*2.51);
+         haze+=loose*(.128+1.12*texture1+.34*g(p.xz*5.9+p.yy*8.1));
+         float core=peak((p-vec3(12.793,.402,-19.381))*vec3(.981,.772,.769));
+         float spill=peak((p-vec3(13.634,.956,-18.739))*vec3(1.68,.923,1.25));
+         float halo=peak((p-vec3(13.63,1.623,-17.961))*vec3(1.848,1.429,2.338));
+         float wisp=g(p.xz*4.725+p.yy*2.629);
+         density+=(core+.459*spill+halo*1.279)*(.326+.517*texture1+.836*wisp);
        }
-       color=mix(color,vec3(.689,.71,.659),1.-exp(-haze*depth*.116));
+       float fogTip=plume(ray,depth,vec3(13.051,3.142,-19.636),normalize(vec3(.054,-1.,.061)));
+       float curtain=1.-exp(-haze*depth*.116-density*depth*.163-.094*fogTip);
+       vec3 scatter=mix(vec3(.391,.424,.404),vec3(.571,.599,.60),smoothstep(.31,1.46,ray.y+.5*nearMask+.28));
+       float shaft=plume(ray,depth,vec3(12.481,4.419,-18.496),normalize(vec3(1.608,-3.56,3.382)));
+       color=mix(color,scatter,curtain)+vec3(.712,.791,.816)*shaft*curtain*.312;
      }
      // 白い光線と霧。既存の二方向の光と左の葉から奥の岩へ落ちる筋。
      // 投影された雲と動物は含めず、視界にある物の手前だけを積分する。
@@ -4177,6 +4215,7 @@ function inGrove(x,z){
  if(d<15.68)return x>=14.578&&x<=15.39
  if(d<16.36)return x>=14.433&&x<=15.126
  if(d<17.68)return x>=14.41-(d-16.36)*.53&&x<=15.117-(d-16.36)*.481
+ if(d<18.746)return x>=13.711-(d-17.68)*.506&&x<=14.47-(d-17.68)*.533
  return false
 }
 function forest(B,mobile){
@@ -4321,8 +4360,12 @@ function forest(B,mobile){
  }
 
  // 葉の稜を折って根元、表裏、葉先の傾きを変える。
- function blade(a,b,w,t,e,h,fold=true){
+ function blade(a,b,w,t,e,h,fold=true,joint){
    const c=lift(mix(a,b,.45),h),l=c.clone().addScaledVector(e,-w),r=c.clone().addScaledVector(e,w)
+   if(joint!==undefined){
+     face(joint,vertex(l,t,leaf,.905),vertex(b,t,leaf,.905),vertex(r,t,leaf,.905))
+     return
+   }
    if(!fold){quad(a,l,b,r,t,leaf,.905);return}
    const d=lift(c,w*.49),A=vertex(a,t,leaf,.52),L=vertex(l,t,leaf,.73),R=vertex(r,t,leaf,.947),H=vertex(d,t,leaf,1.09),E=vertex(b,t,leaf,.914)
    face(A,L,E,H);face(A,H,E,R)
@@ -4354,15 +4397,22 @@ function forest(B,mobile){
        }
      }else{
        const parts=mobile?7:11
-       let a=at(0)
+       // 中軸の始終点と左右の小葉の付け根を共用。種類9にはUVを使わない。
+       let a=at(0),start=vertex(a,0x6e8a37,leaf,.847)
        for(let i=1;i<=parts;i++){
          const f=i/parts,b=at(f)
-         quad(a,a.clone().addScaledVector(e,.006),b.clone().addScaledVector(e,.004),b,0x6e8a37,leaf,.847)
-         if(i>1)for(const side of [-1,1]){
-           const L=w*(.2-.129*f)*Math.sin(pi*(f*.82+.12)),end=lift(at(f+.019),.021).addScaledVector(e,L*side)
-           blade(a,end,size*.027,color,dir,.014,false)
+         const u=vertex(a.clone().addScaledVector(e,.006),0x6e8a37,leaf,.847)
+         const v=vertex(b.clone().addScaledVector(e,.004),0x6e8a37,leaf,.847)
+         const stop=vertex(b,0x6e8a37,leaf,.847)
+         face(start,u,v,stop)
+         if(i>1){
+           const joint=vertex(a,color,leaf,.905)
+           for(const side of [-1,1]){
+             const L=w*(.2-.129*f)*Math.sin(pi*(f*.82+.12)),end=lift(at(f+.019),.021).addScaledVector(e,L*side)
+             blade(a,end,size*.027,color,dir,.014,false,joint)
+           }
          }
-         a=b
+         start=stop;a=b
        }
      }
    }
@@ -4454,7 +4504,7 @@ function forest(B,mobile){
  stone(13.39,-12.902,.454,.309,2.541,.122,0x574934)
  stone(13.154,-15.355,.725,.517,2.216,-.17,0x686348)
  stone(12.835,-16.02,.839,.711,3.351,.13,0x5d513a)
- stone(12.634,-17.453,.891,1.07,3.16,.224,0x524b37)
+ stone(12.475,-17.453,.869,1.07,3.16,.224,0x524b37)
  // 裾の目地、葉が乗る張出し、頭部の割れ。階段に面する鋭い角は保つ。
  const bank=[[13.12,-14.628],[13.63,-14.772],[13.956,-14.91],[14.109,-14.993],[14.166,-15.382],[14.108,-15.698],[13.89,-15.99],[13.196,-16.414],[12.698,-16.195],[12.667,-15.041]]
  const rim=(i,m,y)=>{let [x,z]=bank[i];return V(13.5+(x-13.5)*m,y,-15.562+(z+15.562)*m)}
@@ -4495,20 +4545,95 @@ function forest(B,mobile){
  palm(14.098,floor+.005,-15.229,.216,true)
  palm(14.087,1.44,-12.971,.545,true)
  // 蔓の弧を枝の断面と節ごとの葉で組む。位置は輪郭合わせ。右端は離れた植込み。
- const vine=[[13.441,2.375,-15.307,.029],[13.526,2.306,-15.786,.025],[13.688,2.052,-16.37,.023],[13.911,1.968,-16.799,.019],[14.368,2.003,-17.186,.021],[14.688,1.728,-17.425,.019],[14.948,1.314,-17.676,.023],[15.081,.746,-17.968,.03],[15.024,floor,-18.142,.049]]
- const twig=[[13.44,1.837,-16.021,.026],[13.728,1.692,-16.478,.021],[13.922,1.714,-16.869,.018],[14.114,1.814,-17.001,.016],[14.368,2.003,-17.186,.021]]
- for(const branch of [vine,twig]){
-   limb(branch,6,0x55613a)
-   for(let j=1;j<branch.length;j++){
-     const a=V(...branch[j-1]),b=V(...branch[j])
-     for(let k=0;k<(mobile?3:5);k++){
-       const p=mix(a,b,rand())
-       sprig(p,rand()*twopi,.087+.117*rand(),-.4)
+ // 灯の先で地面に入る右の枝。読売新聞128.27、128.87、129.47、129.98秒。
+ // 読売新聞 128.63〜130.11秒で見える枝。手前側の付け根と奥の下がる葉は区別。
+ const vine=[[13.441,2.375,-15.307,.029],[13.476,2.234,-16.12,.025],[13.487,2.017,-16.795,.023],[13.501,1.834,-17.68,.019],[13.888,1.848,-18.253,.021],[13.504,2.072,-18.806,.021],[13.086,2.126,-19.481,.018],[13.525,1.91,-19.826,.023],[13.803,1.508,-19.892,.024],[13.957,1.092,-19.934,.024],[13.795,.469,-19.972,.029],[13.964,floor,-19.978,.053]]
+ const twig=[[13.44,1.837,-16.021,.026],[13.347,1.631,-16.716,.021],[13.309,1.592,-17.339,.018],[13.541,1.705,-17.922,.016],vine[4]]
+ const forked=[vine[10],[13.528,.799,-19.925,.015],[13.282,.954,-19.881,.008]]
+ const hanging=[vine[6],[12.944,2.04,-19.39,.012],[12.868,1.84,-19.356,.009],[12.665,1.607,-19.383,.0048]]
+ const shortArm=[vine[9],[14.115,1.471,-20.025,.012],[14.225,1.661,-20.048,.006]]
+ // 局所乱数を枝ごとに分け、変更範囲外の株をずらさない。
+ const originalSeed=seed
+ function shoot(p,a,length,falloff){
+   const c=Math.cos(a),s=Math.sin(a)
+   const node=t=>add(p,length*(t*c+.073*s*Math.sin(t*3.13)),length*t*(falloff-.43*t),length*(s*t-.082*c*Math.sin(t*3.13)))
+   const middle=node(.54)
+   rod(p,middle,.0048,0x574629,leaf,3,.0031)
+   rod(middle,node(1),.0032,0x686226,leaf,3,.0012)
+   for(let i=0;i<(mobile?6:9);i++){
+     const t=.19+.81*i/(mobile?5:8),alpha=a+(i%2?1:-1)*(1.46-.801*t+.573*rand())
+     const w=.028+.023*rand(),l=w*(2.17+1.26*rand()),b=node(t),rise=.532-rand()*1.18
+     const e=V(Math.cos(alpha),rise,Math.sin(alpha)).normalize()
+     const n=V(-Math.sin(alpha),rand()-.46,Math.cos(alpha)).normalize()
+     const tip=b.clone().addScaledVector(e,l),m=lift(mix(b,tip,.372),.009)
+     const shade=[0x578037,0x4d773b,0x74a14d,0x698c42,0x405b32][i%5]
+     const cross=(q,w)=>q.clone().addScaledVector(n,w)
+     if(mobile)quad(b,cross(m,w),tip,cross(m,-w),shade,leaf,.97)
+     else{
+       const f=lift(mix(b,tip,.713),.007)
+       const A=vertex(b,shade,leaf,.464),L=vertex(cross(m,w),shade,leaf,.794),R=vertex(cross(m,-w),shade,leaf,.645)
+       const farL=vertex(cross(f,w*.773),shade,leaf,.943),r=vertex(cross(f,-w*.753),shade,leaf,.718)
+       const H=vertex(lift(m,.013),shade,leaf,1.16),E=vertex(tip,shade,leaf,.84)
+       face(A,L,farL,H);face(A,H,r,R);face(H,farL,E,r)
      }
    }
  }
+ for(const [idx,branch] of [vine,twig,forked,hanging,shortArm].entries()){
+   seed=idx<2?originalSeed:5831+31*idx
+   if(idx===1)for(let i=0;i<6+8*(mobile?3:5)*(3+(mobile?5:7));i++)rand()
+   limb(branch,6,0x695631)
+   for(let j=1;j<branch.length;j++){
+     const a=V(...branch[j-1]),b=V(...branch[j])
+     const n=j<=4&&idx<2?(mobile?3:5):Math.ceil(a.distanceTo(b)*(mobile?7:10))
+     for(let k=0;k<n;k++){
+       const p=mix(a,b,j<=4&&idx<2?rand():(k+.81)/n)
+       if(j<=4&&idx<2)sprig(p,rand()*twopi,.087+.117*rand(),-.4)
+       else shoot(p,k*2.4+rand()+j,.114+.165*rand(),.54-.89*rand())
+     }
+   }
+ }
+ blade(V(...hanging.at(-1)),V(12.601,1.517,-19.344),.038,0x92ba56,V(.85,-.44,.28),.008,true)
+ // 左へ向けた128.15秒と128.79秒。枝の先から逆に石の側面と交わる位置を求める。
+ seed=574
+ const leftShoot=[
+   [[13.465,1.111,-17.809],[13.473,1.258,-17.862],[13.512,1.466,-17.943]],
+   [[13.442,1.349,-17.898],[13.48,1.391,-17.826],[13.512,1.419,-17.666]],
+   [[13.443,1.218,-17.989],[13.44,1.307,-18.036],[13.434,1.352,-18.135]],
+   [[13.338,1.107,-18.163],[13.337,1.191,-18.232],[13.346,1.234,-18.273]]
+ ]
+ for(const [i,[a,b,c]] of leftShoot.entries()){
+   const anchor=surface(V(13.787,a[1],a[2]),V(-1,0,0),1.14)
+   if(!anchor)continue
+   const root=add(anchor,-.023,-.064,.03)
+   const segments=[[root.x,root.y,root.z,.014],[...a,.011],[...b,.007],[...c,.005]]
+   limb(segments,5,0x665232)
+   for(let j=1;j<=3;j++){
+     const e=V(...segments[j]),p=V(...segments[j-1])
+     for(let k=0;k<(mobile?1:2);k++){
+       shoot(mix(p,e,.39+.48*k),1.9+1.35*rand()+.315*i,.112+.027*rand(),.238+.552*rand())
+     }
+   }
+   const end=V(...c)
+   blade(mix(V(...b),end,.47),end,.033,0x98bf55,V(.049,.05,.99),.011,true)
+ }
+ // 路肩の存続部分では従前と同じ擬似乱数列を使う。
+ seed=originalSeed
+ for(let i=0;i<3*6+14*(mobile?3:5)*(3+(mobile?5:7));i++)rand()
  palm(14.702,floor+.006,-18.529,.65)
  palm(14.741,floor+.006,-18.808,.56,true)
+ palm(13.975,floor+.008,-19.897,.496,true)
+ palm(14.124,floor+.004,-19.873,.382)
+ palm(14.389,floor+.004,-19.791,.249,true)
+ const clump=V(14.398,floor+.005,-19.737)
+ for(const [dx,h,dz] of [[-.166,.436,-.116],[.08,.585,-.264],[.308,.408,-.102]]){
+   blade(clump,add(clump,dx,h,dz),.085,0x71933a,V(1,0,dx).normalize(),.092)
+ }
+ // 青紫の小さなまとまり。花種や花弁の数は決めず、見える明暗に分ける。
+ for(let j=0;j<9;j++){
+   const p=add(clump,.069*Math.sin(j*2.4),.071+.052*Math.sin(j*1.31)**2,.128+.047*Math.cos(j*2.4))
+   rod(clump,p,.0041,0x42672c,leaf,4,.0022)
+   blade(p,add(p,.032*Math.sin(j*3.6),.029,.022),.019,j%2?0x6153cf:0x8a89e5,X,.009)
+ }
  for(const [a,dir] of [[V(14.134,floor+.005,-13.298),V(.107,-.028,.015)],[V(14.712,floor+.005,-18.762),V(-.111,-.026,.007)],[step(3.388,.61,groveRise*10),V(.058,-.011,.025)]]){
    const p=lift(a,.096),b=p.clone().add(dir)
    rod(a,p,.02,0x45382a,wall,6)
@@ -4561,7 +4686,7 @@ const localViews=[
  ['東側',[-5.51,1.61,-7.74],[.4,1.74,-12.3],69]
 ]
 export const sumitomoViews=localViews.map(([name,a,b,fov])=>({name,p:east(...a).toArray(),t:east(...b).toArray(),fov}))
-const path=[[3.62,10.11],[3.62,6.68],[3.62,3.64],[3.62,1.45],[3.71,-.47],[4.57,-1.76],[5.94,-3.65],[7.44,-3.65],[10.6,-3.62],[12.83,-3.62],[13.74,-3.85],[13.862,-5.89],[13.994,-7.61],[14.525,-9.541],[14.819,-9.93],[14.876,-10.75],[14.923,-11.807],[14.855,-12.36],[14.983,-13.28],[14.929,-14.074],[14.966,-14.78],[14.88,-15.3],[14.665,-16.30],[14.153,-17.38]]
+const path=[[3.62,10.11],[3.62,6.68],[3.62,3.64],[3.62,1.45],[3.71,-.47],[4.57,-1.76],[5.94,-3.65],[7.44,-3.65],[10.6,-3.62],[12.83,-3.62],[13.74,-3.85],[13.862,-5.89],[13.994,-7.61],[14.525,-9.541],[14.819,-9.93],[14.876,-10.75],[14.923,-11.807],[14.855,-12.36],[14.983,-13.28],[14.929,-14.074],[14.966,-14.78],[14.88,-15.3],[14.665,-16.30],[14.153,-17.38],[14.035,-17.815],[13.692,-18.347],[13.493,-18.652]]
 export const sumitomoRoute=path.map(([x,z])=>east(x,height(x,z)??0,z).toArray())
 export function sumitomo(scene,light,low,mobile){
  const root=new T.Group()
@@ -4700,7 +4825,7 @@ export function sumitomo(scene,light,low,mobile){
      return false
    }
    if(x>=7.706&&x<14.184&&z> -4.56&&z< -2.747)return false
-   if(z< -4.31&&z> -17.68){
+   if(z< -4.31&&z> -18.746){
      return !inGrove(x,z)
    }
    return true

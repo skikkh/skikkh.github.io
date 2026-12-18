@@ -1,3 +1,4 @@
+import {guideBed} from './east-guide-bed.js'
 import {monacoSoil} from './monaco-palms.js'
 import {schoolStones} from './school-border.js'
 import {womenBedOverlap} from './women-garden.js'
@@ -86,6 +87,7 @@ function survey(raw,trees){
   fillStock(cells,key)
   fitGravel(cells,key)
   womenBedOverlap(cells,key)
+  guideBed(cells,key,trees)
   return {cells,level,rise}
 }
 
@@ -143,9 +145,9 @@ function embankments(scene,nav,field,material){
 
 // カメラ近傍の区画だけを転送。元の舗装・日照・濡れ・雲と水面の反射を共用する。
 function surface(scene,field){
-  const side=N*10,rgba=new Uint8Array(side*side*4)
-  const edge=new Uint16Array(side*side)
-  const texture=new T.DataTexture(rgba,side,side)
+  const side=N*9,trim=16,pixels=side*(side-trim*2),rows=side-trim*2+112,rgba=new Uint8Array(side*rows*4)
+  const edge=new Uint16Array(pixels),left=new Uint16Array(side),right=new Uint16Array(side)
+  const texture=new T.DataTexture(rgba,side,rows)
   texture.magFilter=texture.minFilter=T.LinearFilter
   const origin=new T.Vector2(Infinity,Infinity)
   const mats=new Set()
@@ -221,18 +223,65 @@ function surface(scene,field){
     #else
     const bool raisedBed=false;
     #endif
-    if(raisedBed||(bedDist<31.&&all(greaterThan(bedUv,vec2(.0)))&&all(lessThan(bedUv,vec2(1.))))){
-      vec4 soil=${outer?'textureLod(tex,bedUv,0.)':'factors'};
+    if(raisedBed||${outer?'bedDist<94.75':'(bedDist<31.&&all(greaterThan(bedUv,vec2(.0)))&&all(lessThan(bedUv,vec2(1.))))'}){
+      vec4 soil=${outer?'bedDist<28.?textureLod(tex,(P.xz-bedOrigin+vec2(.1,-3.1))/vec2(72.,88.),0.):vec4(0.)':'factors'};
       ${outer?'':'soil.a*=smoothstep(.4,.89,textureLod(tex,U,0.).r);'}
-      float strength=1.-smoothstep(24.,31.,bedDist);
+      float strength=1.-smoothstep(24.,${outer?'28.':'31.'},bedDist);
       float blend=raisedBed?1.:smoothstep(${outer?'.374,.57':'.19,.47'},soil.a+.054*(sampleGrit.r-.5))*strength;
+      ${outer?`
+      #ifndef RAISED_BED
+        if(bedDist>24.){
+          // 20cm格子で近景と同じ5段の平滑化を行う。補間する4中心の範囲は6×6点。
+          // 1mブロックの境界や負座標でも4区画から読み出せる。
+          vec2 cellXZ=P.xz*5.;
+          ivec2 firstCell=ivec2(floor(cellXZ))+99998;
+          ivec2 meter=firstCell/5%200;
+          ivec2 shiftBed=firstCell%5;
+          vec2 fraction=fract(cellXZ);
+          uvec4 blocks=uvec4(0u);
+          for(int packIndex=0;packIndex<4;packIndex++){
+            ivec2 qBed=(meter+ivec2(packIndex%2,packIndex/2))%200;
+            int address=qBed.y*200+qBed.x;
+            uvec4 packedBed=uvec4(texelFetch(tex,ivec2(address%360,328+address/360),0)*255.+.5);
+            blocks[packIndex]=packedBed.x|(packedBed.y<<8)|(packedBed.z<<16)|(packedBed.w<<24);
+            if(packIndex==0&&blocks.x==0u)break;
+          }
+          const uint cells25=33554431u;
+          float coverage=0.;
+          if(((blocks.x|blocks.y|blocks.z|blocks.w)&cells25)!=0u){
+            coverage=1.;
+            if(((blocks.x&blocks.y&blocks.z&blocks.w)&cells25)!=cells25){
+              uvec4 totals=uvec4(0u);
+              for(int rowBed=0;rowBed<6;rowBed++){
+                int hBed=shiftBed.y+rowBed;
+                uvec2 sliceBed=hBed<5?blocks.xy:blocks.zw;
+                sliceBed=(sliceBed>>(5*(hBed%5)))&31u;
+                uint lineBed=(sliceBed.x|(sliceBed.y<<5))>>shiftBed.x;
+                uvec2 pairBed=uvec2(lineBed,lineBed>>1);
+                // 左右2点の横方向の重みは1、4、6、4、1。縦方向にも同じ順で掛ける。
+                uvec2 weighted=(pairBed&1u)+((pairBed&2u)<<1)+((pairBed&4u)>>1)*3u+((pairBed&8u)>>1)+((pairBed&16u)>>4);
+                totals+=weighted.xyxy*((uvec4(0x14641u,0x14641u,0x146410u,0x146410u)>>(4*rowBed))&15u);
+              }
+              vec4 smoothBed=vec4((totals*255u+128u)>>8)/255.;
+              coverage=mix(mix(smoothBed.x,smoothBed.y,fraction.x),mix(smoothBed.z,smoothBed.w,fraction.x),fraction.y);
+            }
+            // 5格子の平均色は中心にある。既に読んだ4点から空のセルを除き、色だけを補間。
+            vec2 bw=(vec2(shiftBed)+fraction)*.2;
+            vec4 weights=vec4(1.-bw.x,bw.x,1.-bw.x,bw.x)*vec4(1.-bw.y,1.-bw.y,bw.y,bw.y);
+            weights*=vec4(notEqual(blocks&cells25,uvec4(0u)));
+            float density=dot(weights,vec4(blocks>>25))/max(1.e-6,dot(weights,vec4(127.)));
+            soil.r=mix(soil.r,density,1.-strength);
+            blend+=smoothstep(.374,.57,coverage+.054*(sampleGrit.r-.5))*(1.-strength)*(1.-smoothstep(91.,94.75,bedDist));
+          }
+        }
+      #endif`:''}
       occ*=1.-.32*soil.b*strength*(1.-blend);
       if(blend>.001){
         vec2 q=P.xz*mat2(.8,.6,-.6,.8);
         vec3 chips=textureLod(grain,q*1.31,clamp(log2(max(.5,dist*.46)),0.,5.)).rgb;
         vec3 humus=textureLod(grain,q*.517,clamp(log2(max(.5,dist*.18)),0.,4.)).rgb;
         float collar=soil.b*strength;
-        float cover=smoothstep(.25,1.,soil.r)*strength;
+        float cover=smoothstep(.25,1.,soil.r)*${outer?'(raisedBed?strength:1.)':'strength'};
         float leafy=smoothstep(.38,.73,humus.g+.19*chips.b)*cover*(1.-collar);
         // 低い緑の被覆。暗い芝と表土の境目に地際の細葉の陰影を残す。
         float matCover=smoothstep(.72,.94,soil.r)*(1.-smoothstep(.119,.241,soil.g));
@@ -261,34 +310,106 @@ function surface(scene,field){
     if(outer)mat.fragmentShader=avenueSoil(mat.fragmentShader)
     mat.needsUpdate=true
   }
+  // 遠くの平地にも植樹床の輪郭を残す。1m四方の実データ25点を25bit、
+  // 土と地被の比率を7bitで同じテクスチャの下端へ。別の面やサンプラは増やさない。
+  const bank=new Uint8Array(bytes)
+  function distantBeds(cx,cz){
+    const ox=origin.x/8+4,oz=origin.y/8+4
+    for(let j=cz-12;j<=cz+12;j++)for(let i=cx-12;i<=cx+12;i++){
+      if(Math.abs(i-ox)<=12&&Math.abs(j-oz)<=12)continue
+      // 8m区画ごとに循環。歩行で新たに入った行・列だけを差し替える。
+      const at=4*(pixels+8*((i+2500)%25)+1600*((j+2500)%25))
+      const t=field.cells.get(key(i,j))
+      if(!t||t.shadowOnly&&!t.banks){
+        // 空区画のうち、隣の区画にも土がない場合は最初の1回で読み終える。
+        // 空の25点に上位の印だけがあるときは、平滑化で隣を参照する。
+        const rightTile=field.cells.has(key(i+1,j)),down=field.cells.has(key(i,j+1))
+        for(let v=0;v<8;v++){
+          const k=at+800*v
+          rgba.fill(0,k,k+32)
+          if(rightTile)rgba[k+31]=2
+        }
+        if(down)for(let u=0;u<8;u++)rgba[at+5603+4*u]=2
+        if(field.cells.has(key(i+1,j+1)))rgba[at+5631]=2
+        continue
+      }
+      const inside=t.interior,b=t.banks?bank:null,d=b||t.data
+      if(b){
+        b.set(t.data)
+        blendStock(t,b,0,N)
+      }
+      for(let v=0;v<8;v++)for(let u=0;u<8;u++){
+        let bits=0,sum=0,n=0
+        for(let l=0;l<5;l++){
+          let k=(5*v+l)*N+5*u
+          for(let a=0;a<5;a++,k++){
+            const g=d[4*k]
+            if(!g||inside?.[k]===2)continue
+            bits|=1<<(5*l+a)
+            sum+=g
+            n++
+          }
+        }
+        const h=at+v*800+u*4
+        bits|=(n?Math.round(sum*127/(255*n)):1)<<25
+        rgba[h]=bits
+        rgba[h+1]=bits>>8
+        rgba[h+2]=bits>>16
+        rgba[h+3]=bits>>24
+      }
+    }
+  }
   function update(p){
     const x0=8*(tile(p.x)-4),z0=8*(tile(p.z)-4)
     if(origin.x===x0&&origin.y===z0)return
+    distantBeds(x0/8+4,z0/8+4)
     origin.set(x0,z0)
-    rgba.fill(0)
-    for(let j=0;j<10;j++)for(let i=0;i<10;i++){
+    rgba.fill(0,0,4*pixels)
+    edge.fill(0)
+    left.fill(side)
+    right.fill(0)
+    for(let j=0;j<9;j++)for(let i=0;i<9;i++){
       const t=field.cells.get(key(x0/8+i,z0/8+j))
       if(!t)continue
-      blendStock(t,rgba,4*(j*N*side+i*N),side)
-      for(let v=0;v<N;v++){
-        let k=4*((j*N+v)*side+i*N)
+      // 近景は真ん中の72×65.6m。最短辺まで28.8m、土の補間範囲は28m。
+      const b=t.banks?bank:null
+      if(b){b.fill(0);blendStock(t,b,0,N)}
+      for(let v=j===0?trim:0;v<(j===8?N-trim:N);v++){
+        const row=j*N+v-trim
+        let k=4*(row*side+i*N),any=false
         for(let u=0;u<N;u++,k+=4){
           const index=v*N+u
           rgba[k+2]=t.contact[index]
-          if(!t.data[index*4]||t.interior?.[index]===2)continue
-          rgba[k]=t.data[index*4]
-          rgba[k+1]=Math.min(255,2*t.data[index*4+1])
+          if(t.interior?.[index]===2)continue
+          const g=t.data[index*4]
+          if(g){
+            rgba[k]=g
+            rgba[k+1]=Math.min(255,2*t.data[index*4+1])
+          }else if(b&&b[4*index])rgba[k]=b[4*index]
+          else continue
           rgba[k+3]=255
+          any=true
+        }
+        if(any){
+          left[row]=Math.min(left[row],Math.max(2,i*N-2))
+          right[row]=Math.max(right[row],Math.min(side-2,i*N+N+2))
         }
       }
     }
     // 被覆の境界だけを平滑化。接地点・占有・草丈は元の格子から変えない。
-    for(let i=2;i<side*side-2;i++){
-      const k=4*i+3
-      edge[i]=rgba[k-8]+4*rgba[k-4]+6*rgba[k]+4*rgba[k+4]+rgba[k+8]
+    for(let r=0;r<side-2*trim;r++){
+      const end=r*side+right[r]
+      for(let i=r*side+left[r];i<end;i++){
+        const k=4*i+3
+        edge[i]=rgba[k-8]+4*rgba[k-4]+6*rgba[k]+4*rgba[k+4]+rgba[k+8]
+      }
     }
-    for(let i=2*side;i<side*(side-2);i++){
-      rgba[i*4+3]=(edge[i-2*side]+4*edge[i-side]+6*edge[i]+4*edge[i+side]+edge[i+2*side]+128)>>8
+    for(let r=2;r<side-2*trim-2;r++){
+      const start=r*side+Math.min(left[r-2],left[r-1],left[r],left[r+1],left[r+2])
+      const end=r*side+Math.max(right[r-2],right[r-1],right[r],right[r+1],right[r+2])
+      for(let i=start;i<end;i++){
+        rgba[i*4+3]=(edge[i-2*side]+4*edge[i-side]+6*edge[i]+4*edge[i+side]+edge[i+2*side]+128)>>8
+      }
     }
     texture.needsUpdate=true
   }
@@ -528,6 +649,7 @@ function setEastTufts(rows,ground){
   }
 }
 function specimens(t,ground){
+  if(t.guide)return t.guide(specimens,ground)
   if(t.monaco)return t.monaco(specimens,ground,false)
   if(t.school)return t.school(specimens,ground,false)
   if(t.local)return t.local[0]
@@ -552,6 +674,7 @@ function specimens(t,ground){
 }
 
 function lowCover(t,ground){
+  if(t.guide)return t.guide(lowCover,ground)
   if(t.monaco)return t.monaco(lowCover,ground,true)
   if(t.school)return t.school(lowCover,ground,true)
   if(t.local)return t.local[1]

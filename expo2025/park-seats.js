@@ -1,9 +1,11 @@
+import {guideTree,guideSlope} from './east-guide-bed.js'
 import {westKiosks,westKiosksBlocked} from './park-kiosks.js'
 import {westBed,sizeMonaco} from './monaco-palms.js'
 import {alignSchool,schoolBed,schoolBlocked} from './school-border.js'
 import {westEdges,westPlants} from './hall-west.js'
 import {springGarden,springBed,springTree,springBlocked} from './garden-spring.js'
 import {northStems,northOpen} from './park-north.js'
+import {peruBed,peruTrees,peruGrass,peruBlocked} from './peru-verge.js'
 import {stems} from './park-stems.js'
 import {measuredPlants,localPlant,openPlots} from './park-plants.js'
 import {solidFootings} from './collar.js'
@@ -161,6 +163,7 @@ function canyonMesh(scene,light){
 // 壁や座面を下草に誤認した地表を、立ち上がりの内側でだけ除外する。
 // t.data は展開後の当該区画用。shadowOnly の共有領域には書かない。
 export function prepareCanyon(cells,key){
+ peruBed(cells,key)
  springBed(cells,key)
  schoolBed(cells,key)
  // 既存の20cm格子表土が実測の開口からにじまないようにする。隣接床と高さは変えない。
@@ -210,6 +213,8 @@ export function plantLevels(park){
 }
 
 export function alignParkTrees(trees){
+ peruTrees(trees)
+  guideTree(trees)
  alignSchool(trees)
  sizeMonaco(trees)
  // 樹冠だけを置換。座席、通行判定、既存の接地影の座標を保つ。
@@ -293,6 +298,8 @@ const post218=[-46.56,61.399]
 register(...post218,.322)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
+ if(peruBlocked(x,z))return true
+ if(x>526.88&&x<532&&z> -85&&z< -82.18&&guideSlope(x,z))return true
  if(austriaPotsBlocked(x,z))return true
  if(westKiosksBlocked(x,z)||springBlocked(x,z)||canyonBlocked(x,z)||schoolBlocked(x,z)||westBed(x,z))return true
  const group=cells.get(cell(x,z))
@@ -310,6 +317,7 @@ export function parkSeatBlocked(x,z){
 // 8m区画の生成時のみ。座板の高さに届く株の水平な広がりを植樹穴に収める。
 // 既存の本数・草丈・色・向き・生成順を保持。根元の高さは移動先の地表から再取得。
 export function fitParkFoliage(t,rows,ground){
+ if(t.x===112&&t.z===-88)return peruGrass(rows,ground)
  if(t.x===-240&&t.z===-256)return canyonFoliage(t,rows)
  // 座面内で置換する7株。区画内で低木を二重生成しない。
  const north=t.x>=-40&&t.x<=-24&&t.z>=96&&t.z<=112||t.x>=-8&&t.x<=24&&t.z>=72&&t.z<=88

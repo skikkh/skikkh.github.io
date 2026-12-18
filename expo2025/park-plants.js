@@ -1,6 +1,7 @@
 import {stems} from './park-stems.js'
 import {northStems} from './park-north.js'
-const allStems=stems.concat(northStems)
+import {peruStems} from './peru-verge.js'
+const allStems=stems.concat(northStems,peruStems)
 // いのちパーク南東・南西。地上の主幹と枝の広がりは会期測量、残る葉と株元は協会 Inochi-32 と35。
 // 各7バイトは接続先、X・Z (2cm)、Y (2.5cm)、半径 (mm)、枝先の葉の相対量。
 // 上部の接続、葉形・色と下草の密度は描画近似。撮影日と樹種は未同定。
@@ -36,13 +37,14 @@ export function measuredPlants(T,scene,mat){
  function shape(n,code,far){
    const row=n>=trees.length?allStems[n-trees.length]:null,plot=row?row[7]:openPlots[n-2],id=row?row[3]:trees[n][3]
    const stall=row&&id>=5278&&id<=5298
+   const peru=id===4325||id===4327
    const north=row&&(id>5300||id===5205||stall)
    let seed=id||(n?5456:5395)
    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
    const data=atob(code),byte=i=>data.charCodeAt(i),pts=[],children=[]
    for(let j=0;j<data.length;j+=7){
      const parent=byte(j)+256*byte(j+1)
-     const p=V((byte(j+2)<<24>>24)*.02,byte(j+3)*(id===5319||id===5282?1/32:.025),(byte(j+4)<<24>>24)*.02)
+     const p=V((byte(j+2)<<24>>24)*.02,byte(j+3)*(id===5319||id===5282||peru?1/32:.025),(byte(j+4)<<24>>24)*.02)
      children.push(0)
      if(parent!==65535)children[parent]++
      pts.push([parent,p,byte(j+5)*.001,byte(j+6)/255])
@@ -76,7 +78,7 @@ export function measuredPlants(T,scene,mat){
      const side=V(-h.z,.38*rand()-.19,h.x).multiplyScalar(w)
      const m=a.clone().addScaledVector(d,.47).addScaledVector(axis,.25*w)
      const k=point(a,c,.56*f)
-     if(far===2){
+     if(far===2||peru&&far){
        point(m.clone().add(side),c,.83*f)
        point(m.clone().sub(side),c,.94*f)
        point(a.clone().add(d),c,(.88+rand()*.27)*f)
@@ -90,7 +92,7 @@ export function measuredPlants(T,scene,mat){
      ix.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3)
    }
    // 上下を追跡した幹を滑らかにつなぐ。分岐で親と同じ太さの子を複製しない。
-   const bark=stall?[165,151,137]:row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
+   const bark=peru?[152,147,132]:stall?[165,151,137]:row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
    const forks=pts.map(()=>[]),branchStart=new Map()
    for(const [j,[id]]of pts.entries())if(id!==65535)forks[id].push(j)
    function spine(k){
@@ -139,21 +141,22 @@ export function measuredPlants(T,scene,mat){
      if(parent===65535)continue
      const a=branchStart.get(i)
 
-     if(children[i]||b.y<1.57)continue
+     if(children[i]||b.y<(peru?.26:1.57))continue
      const d=b.clone().sub(a).normalize()
      seed=i+8191*(n+2)
      const leaf=stall?light>(id===5292?.085:id===5282?.008:id===5286?.013:.056):north?light>(id===5320?.051:id===5317?.063:.039):row?light>(id===53||id===57?.071:id===7?.068:.031):plot?light>(id===5447?.039:id===5437?.021:id===5415?.11:.062):n?light>.169:light>.018
      if(far&&!leaf)continue
-     for(let j=0;j<(far?2:row?leaf?4:2:leaf?5:3);j++){
-       const t=.24+j*(far?.55:row?.226:.176),angle=rand()*tau,tip=a.clone().lerp(b,t)
+     const tuft=id===4325&&b.y<1.94
+     for(let j=0;j<(far?2:peru&&!tuft?3:row?leaf?4:2:leaf?5:3);j++){
+       const t=.24+j*(far?.55:peru&&!tuft?.345:row?.226:.176),angle=rand()*tau,tip=a.clone().lerp(b,t)
        const end=tip.clone().addScaledVector(d,.096+.095*rand()).addScaledVector(V(Math.sin(angle),.46,Math.cos(angle)),.067+.056*rand())
        rod(tip,end,.0032,.00155,bark,3)
        if(!leaf)continue
-       const count=far?3:row?3+Math.floor(rand()*2+light*5):(plot?3:n?2:5)+Math.floor((plot?3:5)*light+rand()*2)
+       const count=far?3:tuft?7:row?3+Math.floor(rand()*2+light*5):(plot?3:n?2:5)+Math.floor((plot?3:5)*light+rand()*2)
        for(let u=0;u<count;u++){
          const joint=tip.clone().lerp(end,(u+1)/count)
-         const green=rand()<(stall?id===5292?.34:id===5278?.81:.68:north?id===5205?.68:id===5320?.82:id===5319?.73:.47:row?id===53||id===57?.89:id===5?.65:.42:id===5447?.16:id===5437?.33:plot?.89:n?.29:.82)
-         blade(joint,angle+u*2.396,(.042+.041*rand())*(far?1.59:n?1:1.15),(.015+.017*rand())*(far?1.85:n?1:1.14),.027-.066*rand(),green?[122,159,61]:[182,146,64],.64+.5*rand())
+         const green=rand()<(peru?(id===4327?.61:.91):stall?id===5292?.34:id===5278?.81:.68:north?id===5205?.68:id===5320?.82:id===5319?.73:.47:row?id===53||id===57?.89:id===5?.65:.42:id===5447?.16:id===5437?.33:plot?.89:n?.29:.82)
+         blade(joint,angle+u*2.396,(.042+.041*rand())*(tuft?(far?2.22:1.74):peru?(far?1.73:1.16):far?1.59:n?1:1.15),(.015+.017*rand())*(tuft?(far?2.58:1.83):peru?(far?1.92:1.14):far?1.85:n?1:1.14),.027-.066*rand(),green?(tuft?[108,149,51]:[122,159,61]):[182,146,64],.64+.5*rand())
        }
      }
    }
@@ -220,7 +223,7 @@ export function measuredPlants(T,scene,mat){
          ix.push(o,o+1,o+2,o+1,o+3,o+2)
        }
      }
-   }else for(let i=0;i<(row?far?37:109:far?72:168);i++){
+   }else if(!peru)for(let i=0;i<(row?far?37:109:far?72:168);i++){
      seed=(i+173)*107979+(n+1)*831713
      const a=tau*rand(),r=.25+.566*Math.sqrt(rand())
      const x=r*Math.cos(a)*(stall?.932:1),z=r*Math.sin(a)*(stall?.932:1)
@@ -252,7 +255,7 @@ export function measuredPlants(T,scene,mat){
        ix.push(base,base+1,base+2,base+1,base+3,base+2,base+2,base+3,base+4)
      }
    }
-   if(row&&id>50&&!north){
+   if(row&&id>50&&!north&&!peru){
      // 233-2・3 で幹から離れて見える低い枝葉。53 は細い立ち上がり。
      const [x,z,h]=id===53?[-.159,-.44,1.17]:id===57?[.36,.112,.818]:[-.285,-.353,.719]
      const fine=id===53
@@ -355,8 +358,8 @@ export function measuredPlants(T,scene,mat){
    const m=new T.Mesh(coarse,mat)
    const extra=allStems[n-trees.length]
    m.scale.setScalar(extra?.[3]===5319||extra?.[3]===5282?9:7)
-   m.name=extra?.[7]?'座面なしの株・'+extra[3]:n>=trees.length?'座面の植栽・'+extra[3]:n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
-   m.position.set(ox,0,oz)
+   m.name=id===4325?'ペルー館前の株立ち':id===4327?'ペルー館前の低木':extra?.[7]?'座面なしの株・'+extra[3]:n>=trees.length?'座面の植栽・'+extra[3]:n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
+   m.position.set(ox,id===4325?.131:id===4327?.17:0,oz)
    scene.add(m)
    let fine=null,close=false,mid=null,level=2
    return p=>{
