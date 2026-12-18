@@ -253,6 +253,16 @@ function batch(ground,upper=false){
       // 木床上の基板・突起。乗場と降り口まで同じ配合。地上の色は下で区別する。
       rgb.push(color[0]*.674,color[1]*.785,color[2]*.82+59)
     }
+    // 6-1〜3、7-3/4。南東の最初の折れで両側の配合がゼロになり、遠方も含め元の強い黄に戻るのを防ぐ。
+    else if(x>2.146&&x<19.434&&z>74&&z<79&&inochiTile.has(color)&&
+      Math.abs(z-78.014-(x-15.824)*(x<15.824?4.624/20.284:3.176/14.864))<.185){
+      const local=inochiTile.get(color)
+      const west=Math.max(0,Math.min(1,(4.37-x)/2.224))
+      const east=Math.max(0,Math.min(1,(x-12.84)/6.594))
+      rgb.push(Math.round(local[0]-44+4*east+50*west),
+               Math.round(local[1]-27+east+31*west),
+               Math.round(local[2]-13+2*east+18*west))
+    }
     // 7-2/3、8-3/4、9-1、10-1/2、11-1/3、12-2/3/4。13-0/3/4。オーストリア館前の折れを通る黄土色の線と横列。
     else if(x>15.824&&x<144.4&&z>77.78&&z<130.25&&inochiTile.has(color)&&
       Math.abs(z-(x<94.362?81.19+(x-30.688)*(x<30.688?3.176/14.864:16.171/63.674):
@@ -716,6 +726,15 @@ export function tactile(scene,light,ground,mobile=false,terrain){
         base.r*=1.+pale*mix(-.036,.044*smoothstep(.116,.275,u),smoothstep(326.82,327.13,P.x));
         base.g*=1.+.038*pale*smoothstep(326.8,327.12,P.x);
         base.b*=1.+.428*nearPad+mix(.164,.061,smoothstep(.139,.275,u))*pale;
+      }
+      // 6-1・2、7-3・4の販売車と植樹帯に面する部分。影の中で受ける周囲からの反射。
+      if(P.x>2.14&&P.x<30.2&&P.z>74.&&P.z<81.6&&P.y<.04){
+        float off=P.z-78.014-(P.x-15.824)*(P.x<15.824?.227963:.213671);
+        float span=smoothstep(2.146,4.37,P.x)*(1.-smoothstep(23.66,25.91,P.x))*(1.-smoothstep(.155,.185,abs(off)));
+        // 西の開放部から売店の幕が近い側へ。端に出る暖色を弱める。
+        float covered=smoothstep(14.66,19.61,P.x);
+        base.b*=1.-mix(.035,.092,covered)*span*smoothstep(.21,.54,abs(view.y));
+        light+=mix(vec3(.606,.519,.417),vec3(.271,.222,.168),covered)*span*(1.-vis)*(1.-after)*(1.-dusk*.66);
       }
       // ホール窓口。白い縁から外は橙が強く、縁の内側は薄い黄土色。
       if(P.y<.08&&P.x>291.&&P.x<311.4&&P.z>155.&&P.z<164.99){

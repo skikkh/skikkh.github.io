@@ -704,7 +704,7 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       float side=min(border,pool);
       float aa=clamp(.47*fwidth(side),.001,.08);
       float outer=smoothstep(-aa,aa,side)*(1.-max(green,leafCover));
-      outer*=1.-smoothstep(12.78,15.824,x);
+      outer*=1.-smoothstep(15.59,15.824,x); // 6-1/2。次の路面が十分に立ち上がるまで下地の目地を隠す。
       float bank=85.63+.289*(x+6.);
       outer*=1.-smoothstep(bank-.08,bank+.08,z);
       outer*=1.-smoothstep(80.54,81.59,z)*smoothstep(2.82,4.16,x);
@@ -1282,6 +1282,66 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           chip=mix(chip,mix(.388-.281*line,.139,max(dark23,band23)),field);
           futureSmooth=max(futureSmooth,field);
         }
+      }
+      // 20-0〜4。クラゲ館の北面を19と21の通路へ接続。外階段・植栽・敷居より内側は別。
+      if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x>4.65&&P.x<32.6&&P.z>80.5&&P.z<107.){
+        float x=P.x,z=P.z,px=clamp(.68*max(dp.x,dp.y),.001,.094);
+        float field=smoothstep(4.65,6.65,x)*(1.-smoothstep(32.1,32.6,x));
+        field*=smoothstep(80.65,83.52,z)*(1.-max(green,leafCover));
+        vec2 front=vec2(x-17.,z-96.95);
+        float stepOut=dot(front,vec2(.284,-.959));
+        float across=dot(front,vec2(.959,.284));
+        float edge=stepOut;
+        if(x<13.2){
+          // 西の斜面の丸みに従う。20-2、20-1で白い砂利が見える範囲。
+          float flank=12.992-.131*max(0.,94.04-z)-.153*pow(max(0.,93.59-z),2.);
+          float arc=min(90.37+.90*max(0.,x-11.),89.62+.235*(x-9.55)+.58*smoothstep(9.78,11.21,x));
+          edge=min(stepOut,max(arc-z,(x-flank)*.88));
+        }else if(x>19.62){
+          float bend=97.82-.194*clamp(x-20.55,0.,7.82);
+          // 20-0/4の階段裾。立体の奥で止め、側面に白い三角が出ないよう下地を通す。
+          float stair=bend;
+          edge=stair-z;
+          edge=max(edge,min(x-28.89,105.689+.2952*(x-28.689)-z));
+        }
+        field*=smoothstep(-.09-px,-.012+px,edge);
+        if(field>.0001){
+          float grit=noise2(P.xz*124.)*(1.-smoothstep(.006,.027,px));
+          float joint=(z-89.54898-.232287*(x-10.))*.9741;
+          float line=smoothstep(8.12,8.55,x)*(1.-smoothstep(15.38,15.86,x));
+          float fine=line*smoothstep(-px,px,joint);
+          vec3 court=mix(vec3(.429,.482,.591),vec3(.382,.443,.579),smoothstep(7.9,29.3,x));
+          vec3 finish=court*(.891+.218*sampleGrit.b+.267*grit);
+          finish=mix(finish,court*vec3(.926,.959,.981)*(.968+.064*sampleGrit.b+.134*grit),fine);
+          finish*=1.-.182*line*(1.-smoothstep(.009-px,.009+px,abs(joint)))*min(1.,.01/px);
+          float rim=(1.-smoothstep(.15-px,.15+px,edge))*smoothstep(8.72,10.23,x)*(1.-smoothstep(13.01,13.2,x));
+          finish=mix(finish,vec3(.461,.416,.384)*(.604+.792*sampleGrit.r+.417*noise2(P.xz*47.)),rim);
+          // 閉じた売店と両開口の前の二列。投影の間隔は0.560m、奥行と切れ端は近似。
+          if(x>13.03&&x<19.83&&stepOut<1.1){
+            float face=min(across+3.938,2.593-across);
+            float depth=.773-.031*across;
+            float curb=smoothstep(-px,px,min(face,depth-stepOut));
+            float course=depth-stepOut;
+            float sideCut=abs(fract((across-1.474)/.55954+.5)-.5)*.55954;
+            float seam=min(abs(course),min(abs(course-.328),sideCut));
+            vec3 stone=vec3(.394,.443,.541)*(.952+.092*sampleGrit.r+.084*grit);
+            stone*=1.-.396*(1.-smoothstep(.007-px,.007+px,seam))*min(1.,.009/px);
+            finish=mix(finish,stone,curb);
+          }
+          n=normalize(mix(n,vec3(0.,1.,0.),field*.887));
+          // 北面下で空と周囲の舗装から受ける散乱光。直射と夜間の照明には掛けない。
+          float northWall=smoothstep(9.97,13.12,x)*(1.-smoothstep(19.55,23.82,x));
+          workPale=max(workPale,field*northWall*(1.-smoothstep(2.84,6.21,stepOut))*1.055);
+          base=mix(base,finish,field);
+          chip=mix(chip,mix(.331,.554,rim),field);
+          futureSmooth=max(futureSmooth,field);
+        }
+      }
+      // 6-1/2/3、7-2/3/4の誘導帯の脇。樹木や販売車の直射の影を残して明るい周辺からの反射を加える。
+      if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x>2.14&&P.x<30.2&&P.z>72.4&&P.z<83.9){
+        float off=P.z-78.014-(P.x-15.824)*(P.x<15.824?.227963:.213671);
+        float span=smoothstep(2.146,4.37,P.x)*(1.-smoothstep(22.63,25.75,P.x))*(1.-smoothstep(.87,2.12,abs(off)));
+        workPale=max(workPale,.872*span*(1.-max(green,leafCover)));
       }
       // 15-2〜4。前庭の白い見切りから16-0〜4の粒状面と入口へ。
       if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x>149.&&P.x<189.&&P.z>132.4&&P.z<185.){
