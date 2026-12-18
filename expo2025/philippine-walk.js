@@ -1,3 +1,4 @@
+import {eastLantern} from './east-lantern.js'
 // フィリピン館の波形座面は既存の timber.dat 群102を保つ。布と籐を写真から転用しない。
 import * as T from './lib/three.module.min.js'
 import {incandescent} from './fixtures.js'
@@ -137,5 +138,6 @@ export function philippineWalk(scene,light,nav,batch,ring){
   const shade=contacts(group)
   shade(x,z,.22,.22,.371,0,y+.003,.272)
   banner(group,light,y)
+  eastLantern(group,light,nav,put,round,lit,shade)
   put.add();round.add();lit.add();shade.add()
 }

@@ -1,3 +1,4 @@
+import {coast} from './capulana.js'
 import {unitedFront,seatedQueue} from './un-counters.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
@@ -667,48 +668,35 @@ function peru(S,block){
 const inkSteel=0x384048
 function airMobility(S,block){
   const {box,metal,print,light}=S
+  // 点群の印刷面に重なる元の看板表面14面。袖や奥の壁は残す。
+  S.cut['3-19-0'].push(12927,12928,12929,12930,12932,12934,12940,12941,12942,12943,12944,12946,12948,12949)
   const white=incandescent(light,[.871,.941,.981],.994,1.081)
   metal(17.952,6.607,.807,37.72,.208,.188,0x333a3f)
-  frame(S,6.063,5.053,.985,12.114,2.961,.169,.022,0x413f3c)
-  frame(S,18.46,5.033,.985,11.509,2.925,.169,.028,0x424040)
-  rect(S,6.063,5.053,.99,12.114,2.961,surface(S,display+`
-    vec3 paint(){
-      vec3 c=mix(vec3(.033,.071,.224),vec3(.033,.246,.492),U.y);
-      float y=.141+.031*ridge(23.*U.x)+.153*smoothstep(.565,1.,U.x);
-      if(U.y<y){
-        float a=pow(U.y/y,4.);
-        c=mix(vec3(.012,.069,.135),vec3(.106,.459,.556),a);
-        c=mix(c,vec3(.726,.648,.515),smoothstep(.038,.043,U.y-y+.056));
-      }
-      if(U.x<.039||U.x>.959||U.y>.918&&U.x<.457){
-        vec2 p=U*vec2(21.,6.);
-        c=mix(vec3(.061,.144,.199),vec3(.728,.507,.119),smoothstep(.371,.406,fract(length(fract(p)-.5)*3.)));
-      }
-      return c*mix(1.,.54+.641*(1.-U.y),max(after,night));
-    }
-  `))
-  print('モザンビーク',V(2.751,5.163,.997),front,3.121,.486,.022,white)
-  print('どこまでも広がる水平線をその目で',V(3.055,4.714,.997),front,3.738,.213,.016,white)
-  print('MOZAMBIQUE',V(9.258,5.167,.997),front,3.858,.451,.02,white)
-  print('Expanding Horizons',V(9.821,4.758,.997),front,2.684,.259,.02,white)
-  rect(S,18.46,5.033,.991,11.509,2.925,surface(S,display+`
+  frame(S,6.063,5.053,.485,12.114,2.961,.169,.022,0x413f3c)
+  frame(S,18.46,5.033,.689,11.509,2.925,.169,.028,0x424040)
+  coast(S,block,queue,folded)
+  const coastName=incandescent(light,[.874,.979,1],1.956,1.32)
+  print('モザンビーク',V(2.751,5.163,.497),front,3.121,.486,.022,coastName)
+  print('どこまでも広がる水平線をその目で',V(3.055,4.714,.497),front,3.738,.213,.016,coastName)
+  print('MOZAMBIQUE',V(9.258,5.167,.497),front,3.858,.451,.02,coastName)
+  print('Expanding Horizons',V(9.821,4.758,.497),front,2.684,.259,.02,coastName)
+  rect(S,18.46,5.033,.695,11.509,2.925,surface(S,display+`
     vec3 paint(){
       float x=U.x,y=U.y;
       float d=.641*ridge(5.376*x+1.42*U.y)+.359*ridge(3.268*y+2.91*x);
       vec3 c=mix(vec3(.017,.248,.652),vec3(.52,.742,.813),d*.644);
       c=mix(c,vec3(.631,.544,.449),sat(x*x+(.338+d*.394)*(1.-y)));
       c=mix(c,vec3(.036,.083,.19),1.-smoothstep(.134,.235,y));
-      c*=.817-.335*max(after,night);
+      float lit=max(night,smoothstep(.35,1.,after));
+      c=mix(c*.817,(c*vec3(1.15,.88,.63)+vec3(.767,.521,.235))*(.96+.195*cos((x-.239)*20.06)),lit);
       return c;
     }
   `))
   const shadow=light.material(5,null,[.16,.219,.422])
   for(const [label,y,w,h]of [['Advanced Air Mobility Station',5.212,10.158,.649],['空飛ぶクルマステーション',4.364,7.117,.566]]){
-    print(label,V(18.497,y-.044,.996),front,w,h,.011,shadow)
-    print(label,V(18.459,y,1.012),front,w,h,.024,white)
+    print(label,V(18.497,y-.044,.700),front,w,h,.011,shadow)
+    print(label,V(18.459,y,.716),front,w,h,.024,white)
   }
-  for(const x of [14.429,17.47,20.114,23.16])folded(S,block,x,2.189)
-  queue(S,block,[[19.26,1.296],[19.26,3.529],[25.017,3.529,3],[25.017,4.818],[19.26,4.818,3],[19.26,6.047],[25.566,6.047,3]],0xb8243b)
 }
 
 function united(S,block,orbs){

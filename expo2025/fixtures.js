@@ -1,3 +1,4 @@
+import {eastLanternLight} from './east-lantern.js'
 import {readModel} from './resources.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
@@ -269,6 +270,7 @@ export async function illumination(scene,light,mobile,ground,sky){
   }
   // 東西の門は、屋根の断面、文字、通路各列の部材を gates.js でまとめて作る。
   torch.add();strut.add();prism.add();slab.add()
+  eastLanternLight(push,ground)
   const dots=beacons(group,light,points)
   group.add(metal);scene.add(group)
   function update(camera){

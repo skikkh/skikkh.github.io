@@ -152,7 +152,8 @@ function survey(){
         // 113-1・3と123-0・2。中央300mmとした両側比。西の黒縁71mm、東64mm。端の継目と影を含む概算。
         // B03・E012・B21。中央300mm基準で、外縁の暗い目地を含む灰色の側帯。
         // 181-0・1・4。折れに接する両側の灰色を中央300mmに対する幅で採る。
-        const black=(name==='森東'&&j===3||name==='東内'&&j===1)?8:name==='東内'&&j===2?6:name==='西交通南'&&j===9?7:name==='東門横'||name==='東案内西'?4:name==='東案内東'||(name==='東壁沿'&&q===東案内+2)?5:name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
+        // 188-0/2 と 189-0/4 の灰縁。北側の折れから190-2/3/4は別幅。
+        const black=(name==='東内'&&(j===4||j===5)||name==='光'&&j===1)?9:name==='東内'&&(j===6||j===7)?10:name==='東内'&&(j===8||j===9)?11:(name==='森東'&&j===3||name==='東内'&&j===1)?8:name==='東内'&&j===2?6:name==='西交通南'&&j===9?7:name==='東門横'||name==='東案内西'?4:name==='東案内東'||(name==='東壁沿'&&q===東案内+2)?5:name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
         runs.push({a:add(p,q,black),b:add(q,p,black),black:black||name==='暮らし枝'})
       }
     }
@@ -286,6 +287,11 @@ function batch(ground,upper=false){
                  Math.round(color[1]+(local[1]-26+11*east-color[1])*w),
                  Math.round(color[2]+(local[2]-11+5*cool-4*east-color[2])*w))
       }
+    }
+    else if(inochiTile.has(color)&&x>206.56&&x<292.245&&z> -105.2&&z< -85.42){
+      // 屋外の薄い黄土。撮影時の影と凹凸の色は分け、調査端で戻す。
+      const w=Math.max(0,Math.min(1,(x-206.67)/2.14,(292.14-x)/4.1,(-85.42-z)/2.03))
+      rgb.push(Math.round(color[0]*(1-.341*w)),Math.round(color[1]*(1-.211*w)),Math.round(color[2]+53*w))
     }
     else if(inochiTile.has(color)&&x>89.96&&x<=127&&z> -101.1&&z< -88.29){
       // 181-0・1・4。折れ前と直線で見える黄土。端と既存の東側へつなぐ。
@@ -439,11 +445,27 @@ function batch(ground,upper=false){
 const circle=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),-Math.sin(i*Math.PI/6)])
 // 231-0/2/4・232-1と06OC95982C/D。中央300mm、両側各75mmの灰色の縁。
 const signatureEdge=[148,150,175],signatureJoint=[77,79,96]
-const commonsEdge=[104,108,139],forestEdge=[98,106,132],leafEdge=[146,136,157],noteEdge=[147,141,162]
+const islandEdge=[108,112,137],commonsEdge=[104,108,139],forestEdge=[98,106,132],leafEdge=[146,136,157],noteEdge=[147,141,162]
 function lineSurface(g,run,near){
   const {frame:baseFrame,step,count,black}=run
+  // 188-0。分岐の南側で線状列が細い排水格子に突き当たる。面と突起を同じ位置で切る。
+  if(run.slot){
+    const a=run.slot-.019,b=run.slot+.019
+    lineSurface(g,{...run,slot:0,count:2,frame:(s,w)=>baseFrame(s<=step?s:step+(s-step)*(a-step)/step,w)},near)
+    lineSurface(g,{...run,slot:0,count:count-2,frame:(s,w)=>baseFrame(s<step?b+s*(3*step-b)/step:2*step+s,w)},near)
+    return
+  }
   // 229-1・4の両側。入口前だけ灰縁を91mmにし、折れの前と南の狭い縁へ戻す。
-  const frame=black!==2?baseFrame:(s,w)=>{
+  const frame=black>=9?(s,w)=>{
+    const p=baseFrame(s,w)
+    if(Math.abs(w)<=.15)return p
+    // 188-2から190-4への折れで両側を同じ幅に寄せ、端は既設の目地で止める。
+    const taper=Math.min(1,Math.max(0,(p[0]-239.)/3.65))
+    // 192-3/4の分岐の手前は各約60mm。端の両側で幅を合わせる。
+    const end=Math.min(1,Math.max(0,(p[0]-263.45)/2.07))
+    const width=.15+(Math.abs(w)-.15)*(black===9?1.-.017/.101*taper:black===10?1.-.026/.084*end:1.)
+    return baseFrame(s,Math.sign(w)*width)
+  }:black!==2?baseFrame:(s,w)=>{
     const p=baseFrame(s,w)
     if(Math.abs(w)<=.15)return p
     const span=chainAxis(p[0],p[1])
@@ -456,8 +478,8 @@ function lineSurface(g,run,near){
     const taper=Math.min(1,(p[1]-39.53)/2,(61.1-p[1])/3)
     return baseFrame(s,w+Math.sign(w)*Math.min(1,(Math.abs(w)-.15)/.071)*.016*taper)
   }
-  const edging=black===8?commonsEdge:black===6?leafEdge:black===7?noteEdge:black===3?forestEdge:black===2?signatureEdge:blackEdge
-  const border=black===8?.112:black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
+  const edging=black>=9?islandEdge:black===8?commonsEdge:black===6?leafEdge:black===7?noteEdge:black===3?forestEdge:black===2?signatureEdge:blackEdge
+  const border=black===9?.101:black===10?.084:black===11?.058:black===8?.112:black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
   if(!near){
     const w=.15
     // 同じ高さが続く区間は端の切り口を保って面を統合。勾配があれば枚ごとに採る。
@@ -471,11 +493,11 @@ function lineSurface(g,run,near){
       }
     }
     for(let i=0;i<count;){
-      const next=flat&&i>1&&i<count-2?(southLine?Math.min(i<8?8:i+3,count-2):black===2?Math.min(i+8,count-2):count-2):i+1
+      const next=flat&&i>1&&i<count-2?(black===9||black===10?Math.min(i+4,count-2):southLine?Math.min(i<8?8:i+3,count-2):black===2?Math.min(i+8,count-2):count-2):i+1
       const a=step*i,b=step*next
       i=next
       g.plane(frame,a,b,-w,w,.0016,ochre)
-      if(black===2||black===3||black===6||black===7||black===8){
+      if(black===2||black===3||black===6||black===7||black>=8){
         // 外側の目地も各縁幅に含める。地面側の面と同じメッシュにまとめる。
         const outer=w+border,join=outer-.004
         g.plane(frame,a,b,-outer,-join,.0016,signatureJoint)
@@ -504,12 +526,12 @@ function lineSurface(g,run,near){
   }
 }
 // 四隅を判別できる警告面。標識のコードは含めない。
-const marked=new Set([1,7,13,40,41,42,44,45,46,48,49,50,東案内+2])
+const marked=new Set([1,2,7,13,40,41,42,44,45,46,48,49,50,東案内+2])
 function alertSurface(g,pad,near){
   const {pos,along,lateral,cross,bend,index,black}=pad
-  const edging=black===2?signatureEdge:blackEdge
-  const border=black===2?.075:black===4?.071:black===5?.064:black?.052:0
-  const joint=(black===2||black===5&&!pad.tiles)&&!cross&&!bend
+  const edging=black===9?islandEdge:black===2?signatureEdge:blackEdge
+  const border=black===9?.101:black===2?.075:black===4?.071:black===5?.064:black?.052:0
+  const joint=(black===2||black===9||black===5&&!pad.tiles)&&!cross&&!bend
   const frame=(u,v)=>{
     if(joint){
       // 分岐から最初に切られた1枚は斜めに出る。灰色の角を両側ともその実際の辺へ寄せる。
@@ -805,7 +827,7 @@ export function tactile(scene,light,ground,mobile=false,terrain){
       g.lineStud(strip,end-(i?.275:.227),end+.009,v)
     }
   })
-  for(const pad of pads)if(pad.black!==2&&pad.black!==5)add(...pad.pos,alertSurface,pad)
+  for(const pad of pads)if(pad.black!==2&&pad.black!==5&&pad.black!==9)add(...pad.pos,alertSurface,pad)
   for(const {a,b,black} of runs){
     const [x,z]=a.pos,[dx,dz]=plus(b.pos,a.pos,-1)
     const length=Math.hypot(dx,dz)
@@ -825,10 +847,13 @@ export function tactile(scene,light,ground,mobile=false,terrain){
       }
       if(!i)a.edgeFrame=frame
       if(i+count===n)b.edgeFrame=(s,w)=>frame(count*step-s,-w)
-      add(...frame(count*step*.5,0),lineSurface,{frame,step,count,black,start:!i&&a.end,end:i+count===n&&b.end})
+      // 光の広場側へは撮影範囲内の最初の20枚まで。未確認の次区間は広げない。
+      const branch=black===9&&Math.abs(x-215.084)<.01&&Math.abs(z+93.674)<.01
+      add(...frame(count*step*.5,0),lineSurface,{frame,step,count,
+        black:branch&&i?0:black,slot:branch&&!i?.957-.45+cut:0,start:!i&&a.end,end:i+count===n&&b.end})
     }
   }
-  for(const pad of pads)if(pad.black===2||pad.black===5)add(...pad.pos,alertSurface,pad)
+  for(const pad of pads)if(pad.black===2||pad.black===5||pad.black===9)add(...pad.pos,alertSurface,pad)
   for(const {g,material} of wide.values())scene.add(g.finish(material[0]))
   wide.clear()
   let roofReady=false

@@ -1,3 +1,6 @@
+import {clumpBed} from './woods-clump.js'
+import {tipAxis,tipY,tipTrees,tipSeed,tipBed,tipSoil,tipPost,tipBlocked} from './woods-tip.js'
+import {woodsAxis,woodsSeed,woodsPost,woodsSoil} from './woods-post.js'
 import {commonsAxis,commonsPost,commonsSeed} from './commons-post.js'
 import {guideTree,guideSlope} from './east-guide-bed.js'
 import {westKiosks,westKiosksBlocked} from './park-kiosks.js'
@@ -164,8 +167,12 @@ function canyonMesh(scene,light){
 // 壁や座面を下草に誤認した地表を、立ち上がりの内側でだけ除外する。
 // t.data は展開後の当該区画用。shadowOnly の共有領域には書かない。
 export function prepareCanyon(cells,key){
+ tipSeed(cells,key)
+ woodsSeed(cells,key)
  commonsSeed(cells,key)
  peruBed(cells,key)
+ tipBed(cells,key)
+ clumpBed(cells,key)
  springBed(cells,key)
  schoolBed(cells,key)
  // 既存の20cm格子表土が実測の開口からにじまないようにする。隣接床と高さは変えない。
@@ -208,6 +215,8 @@ function canyonFoliage(t,rows){
 // 高さだけを描画の直前に折り返す。歩行と地形の基準面に段差は追加しない。
 const raisedRoots=[[2911,-233.276,-254.103,...canyonPoint(-.213,.64),1.066],[2912,-232.87,-253.106,...canyonPoint(.814,.964),.989]]
 export function plantLevels(park){
+ woodsSoil(park)
+ tipSoil(park)
  return {ground(x,z){
    if(x> -235&&x< -231&&z> -255&&z< -251)for(const [,,,u,v,h]of raisedRoots)if(x===u&&z===v)return h
    return park.ground(x,z)
@@ -216,6 +225,9 @@ export function plantLevels(park){
 
 export function alignParkTrees(trees){
  peruTrees(trees)
+ tipTrees(trees)
+ const sensor=trees[751]
+ if(sensor?.[0]===78.1&&sensor[1]===-108.8)sensor.hallFork=true
  const pole=trees[3622]
  if(pole?.[0]===102.027&&pole[1]===-87.861)pole.hallFork=true
   guideTree(trees)
@@ -300,10 +312,12 @@ const mast=[-43.766,101.744]
 register(...mast,.338)
 const post218=[-46.56,61.399]
 register(...post218,.322)
+register(...tipAxis,.32)
+register(...woodsAxis,.278)
 register(...commonsAxis,.304)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
- if(peruBlocked(x,z))return true
+ if(tipBlocked(x,z)||peruBlocked(x,z))return true
  if(x>526.88&&x<532&&z> -85&&z< -82.18&&guideSlope(x,z))return true
  if(austriaPotsBlocked(x,z))return true
  if(westKiosksBlocked(x,z)||springBlocked(x,z)||canyonBlocked(x,z)||schoolBlocked(x,z)||westBed(x,z))return true
@@ -687,6 +701,14 @@ export function parkSeats(scene,light){
  const group=new T.Group(),shadow=contacts(group)
  group.name='いのちパーク・円形座面と日傘'
  const metal=light.material(10,null,[1,1,1],true),matte=light.material(5,null,[1,1,1],true)
+ const tip=new T.Mesh(tipPost(form()),metal)
+ tip.name='静けさの森・西端の黒い器具柱726'
+ tip.position.set(tipAxis[0],tipY,tipAxis[1])
+ scene.add(tip)
+ const extra=new T.Mesh(woodsPost(form()),metal)
+ extra.name='静けさの森・二段の器具柱751'
+ extra.position.set(woodsAxis[0],0,woodsAxis[1])
+ scene.add(extra)
  const m=new T.Mesh(commonsPost(form()),metal)
  m.name='コモンズ前・三方向の器具柱3622'
  m.position.set(commonsAxis[0],0,commonsAxis[1])

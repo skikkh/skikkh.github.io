@@ -1,3 +1,4 @@
+import {eastLanternAt} from './east-lantern.js'
 // 協会 RL-mid24〜26 と会期点群 06OC95991C。X、Z、長手の方位、幅、奥行き。
 // 現地の外観だけを表現。用途や機構は断定しない。
 import {deckPosts} from './deck-posts.js'
@@ -34,7 +35,7 @@ function place([x,z,a],u,v){return [x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a
 const pipe=place(panel,.502,0)
 const fixed=[board,panel,box]
 export function ringStreetBlocked(x,z){
-  if(discAt(x,z))return true
+  if(discAt(x,z)||eastLanternAt(x,z))return true
   if(plazaLampBlocked(x,z)||waterBlocked(x,z)||chowaBlocked(x,z)||westGateBlocked(x,z)||southBlocked(x,z)||inochiFurnitureBlocked(x,z))return true
   if(x<297||x>312||z<75||z>85)return false
   for(const [u,v,a,w,d] of fixed){

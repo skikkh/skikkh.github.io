@@ -1,3 +1,5 @@
+import {clumpLevels} from './woods-clump.js'
+import {rampLevels} from './woods-ramp.js'
 import {readModel} from './resources.js'
 import {shores,finishShore} from './shore.js'
 import {heights} from './patches.js'
@@ -12,6 +14,8 @@ export async function relief(unpack){
  const values=hillFloor(new Uint16Array(raw,0,cells),x0,z0,nx,step),landscape=new Uint8Array(raw,cells*2)
  const width=w*scale+1,height=d*scale+1
  if(landscape.length!==4*width*height)throw Error('地形データのサイズが違います')
+ rampLevels(values,landscape,x0,z0,nx,step,width,scale)
+ clumpLevels(values,landscape,x0,z0,nx,step,width,scale)
  const inside=(x,z)=>x>=x0&&x<x0+w&&z>=z0&&z<z0+d
  const at=(x,z)=>4*(Math.round((x-x0)*scale)+width*Math.round((z-z0)*scale))
  function ground(x,z){

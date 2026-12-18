@@ -104,6 +104,22 @@ export async function commonsFront(scene,light,low,mobile){
   const length=new DataView(raw).getUint32(0,true)
   const entries=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,4,length)))
   const steel=light.material(10,null,[1,1,1],true),windows=glass(light)
+  // 夜間映像13分52秒。灰色の戸と国旗には軒からの照り返しが広く見える。
+  // 角の他面や外の什器には回さない。開口を覆うガラスの反射は別系統。
+  function bounce(mat){
+    mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
+      vec2 offsetA=P.xz-vec2(99.79714,-105.06486);
+      float uA=dot(offsetA,vec2(.995993,.0894308));
+      float vA=dot(offsetA,vec2(-.0894308,.995993));
+      float onA=max(night,smoothstep(.32,1.,after))*smoothstep(22.,32.,uA)*(1.-smoothstep(75.09,75.412,uA));
+      onA*=(1.-smoothstep(.839,1.13,abs(vA)))*smoothstep(-.04,.081,P.y)*(1.-smoothstep(6.51,6.63,P.y));
+      float fallA=1.-.135*smoothstep(.22,3.215,abs(P.y-3.119));
+      float stripeA=.978+.051*cos(1.745*(uA-49.801));
+      result+=onA*stripeA*fallA*base*mix(mix(vec3(2.208,1.292,.421),vec3(2.592,1.551,.655),smoothstep(.372,2.524,P.y)),vec3(1.636,.956,.251),smoothstep(3.122,3.336,P.y));
+      if(any(isnan(result))`)
+    return mat
+  }
+  const eastWall=bounce(light.material(10,null,[1,1,1],true))
   return function attach(s,block){
     const site=entries.find(e=>e.key===s.key&&e.group===s.group)
     if(!site)return
@@ -131,10 +147,14 @@ export async function commonsFront(scene,light,low,mobile){
       g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
       g.setIndex(new T.BufferAttribute(new Uint16Array(raw,start+n*16,count).slice(),1))
       g.computeBoundingSphere()
-      const node=new T.Mesh(g,type===2?windows:steel)
+      const node=new T.Mesh(g,type===2?windows:site.id==='A'?eastWall:steel)
       node.name=['鉄骨・立体文字・国旗','戸金物・案内文字','ガラス'][type]
       if(type===1)fine=node
       front.add(node)
+    }
+    if(site.id==='A'){
+      bounce(s.machined);bounce(s.solid)
+      commonsEast(s,front,block)
     }
     block(0,0,s.w,0)
     for(const x of site.poles)block(x,.262,x,.262,.215)
@@ -144,7 +164,10 @@ export async function commonsFront(scene,light,low,mobile){
       const existing=s.beam
       s.beam=(u,y,v,length,rgb,reach,soft,dir,day)=>{
         const gain=dir[1]>0?(site.id==='C'?2.48:2.72):1
-        existing(u,y,v,length,rgb.map(c=>c*gain),reach,soft,dir,day)
+        // 旗を照らす上向きと、軒下で灰色の戸を照らす下向き。六月の夜の南東面。
+        const east=site.id==='A'&&u>45.9
+        const warmth=dir[1]>0?[1.658,1.202,.764]:[3.84,2.481,1.274]
+        existing(u,y,v,length,rgb.map((c,i)=>c*gain*(east?warmth[i]:1)),reach,soft,dir,day)
       }
     }
     if(site.id==='F'||site.id==='E')upperLights(s,site.id==='F')
@@ -166,4 +189,88 @@ export async function commonsFront(scene,light,low,mobile){
       return d2<(mobile?43:76)**2
     }
   }
+}
+
+// 024 コモンズ-Aの南東。06OC95893Aの戸と掲示面、187-2・3の列の形。
+// P03の窓のない右7区画だけ、引手より奥で小窓の見付けを覆う。
+function commonsEast(s,front,block){
+  const {metal,box,pipe,disk}=s
+  const ink=0x14171e,alloy=0x989ba1
+  // 斜めからの夜景で灰色の戸の裾まで届く、上縁からの広い反射光。
+  for(const u of [47.924,51.545,55.165,58.784,62.404,66.026,69.646,73.258]){
+    s.beam(u,2.17,2.675,3.173,[4.526,3.338,1.82],5.513,1.486,[0,-.228,-.972])
+    s.beam(u,2.568,.832,3.434,[19.772,9.895,2.236],5.448,1.123,[0,-.933,.263])
+    s.beam(u,4.691,2.298,3.192,[2.14,1.553,.967],5.269,1.32,[0,.094,-.973])
+  }
+  const signs=[]
+  for(const [i,x]of [47.9245,50.6395,52.4495,54.2545,56.0645,57.8745,59.685].entries()){
+    const w=i===0?1.672:.781
+    for(const j of [-1,1]){
+      const mid=x+(w*.5+.01)*j
+      metal(mid,1.498,.015,w,2.968,.022,0x4b515c)
+      for(const y of [.884,1.184])metal(x+j*.093,y,.052,.021,.026,.066,0x525458)
+      metal(x+j*.093,1.035,.088,.023,.345,.027,alloy)
+    }
+    const u=x+(i?.402:.953)
+    metal(u,.734,.043,i?.346:.411,.306,.031,0x292c36)
+    for(let j=-3;j<=3;j++)metal(u,.734+.037*j,.062,i?.312:.376,.026,.012,ink,.0,-.477)
+    signs.push([u,1.593,i?.292:.375,.202])
+    if(i===0)signs.push([u+.443,1.613,.387,.227],[u+.443,1.367,.382,.211])
+  }
+  // 館名と短い掲示は位置を別々に保持する。小さな紙面の本文は判別できない。
+  const c=document.createElement('canvas');c.width=256;c.height=768
+  const ctx=c.getContext('2d')
+  ctx.fillStyle='#f2f4f6';ctx.fillRect(0,0,256,768)
+  ctx.beginPath();ctx.ellipse(85,53,61,37,0,0,2*Math.PI);ctx.fillStyle='#1a7770';ctx.fill()
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 42px sans-serif'
+  ctx.fillStyle='#fff';ctx.fillText('P03',85,56)
+  ctx.fillStyle='#162a36';ctx.font='bold 47px sans-serif'
+  for(const [i,glyph]of Array.from('コモンズ-A館').entries()){
+    ctx.save();ctx.translate(85,131+i*53)
+    if(i===2||i===4)ctx.rotate(Math.PI*.5)
+    ctx.fillText(glyph,0,0);ctx.restore()
+  }
+  ctx.strokeStyle='#929dac';ctx.lineWidth=2
+  ctx.beginPath();ctx.ellipse(211,76,34,22,0,0,Math.PI*2);ctx.stroke()
+  ctx.strokeStyle='#667687';ctx.beginPath()
+  for(const i of [0,1]){ctx.moveTo(185,74+5*i);ctx.lineTo(236,74+5*i)}
+  ctx.stroke()
+  const tex=new T.CanvasTexture(c);tex.flipY=false;tex.anisotropy=4
+  const xyz=[],uv=[],idx=[]
+  const card=(x,y,z,w,h,l,t,r,b)=>{
+    let k=xyz.length/3
+    for(const [i,j]of [[0,0],[0,1],[1,1],[1,0]]){
+      xyz.push(x+w*(i-.5),y+h*(.5-j),z)
+      uv.push((i?r:l)/256,(j?b:t)/768)
+    }
+    idx.push(k,k+1,k+2,k+2,k+3,k)
+  }
+  for(const [x,y,w,h] of signs)card(x,y,.031,w,h,174,50,250,103)
+  metal(61.276,1.548,.015,.588,2.249,.034,0xd3d5d5)
+  card(61.276,1.548,.036,.577,2.231,1,1,169,694)
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
+  const notice=new T.Mesh(g,s.light.material(10,tex,[.958,.966,.97]));notice.name='コモンズ-A　館名と掲示';front.add(notice)
+  // 三つの折れと黒帯。実測時とVR撮影時の備品の位置にずれがある。
+  const stops=[[49.558,.682],[49.808,1.89],[51.811,1.828],[53.416,1.825],[55.141,1.812],[57.008,1.541],[58.799,1.497],[60.693,1.58],[62.503,1.594],[64.308,1.57],[66.132,1.817],[67.944,1.858],[69.666,1.714],[71.361,1.699]]
+  for(const [i,[x,z]] of stops.entries()){
+    pipe(x,.018,z,.317,.036,.317,i?0x7c828b:ink)
+    pipe(x,.482,z,.049,.923,.049,i?alloy:ink)
+    pipe(x,.951,z,.076,.113,.076,ink)
+    if(i){
+      const [u,v]=stops[i-1],width=Math.hypot(x-u,z-v),a=-Math.atan2(z-v,x-u)
+      box((u+x)/2,.94,(v+z)/2,width-.061,.053,.009,ink,a)
+      block(x,z,u,v,.178)
+    }
+  }
+  // 壁際の白い車輪付き機材。用途・運転は未特定。
+  const x=72.25,z=1.675
+  box(x,.331,z,.547,.466,.437,0xdcdad6)
+  metal(x,.629,z,.038,.61,.034,0x68707c)
+  disk(x,1.176,z,.563,.262,.563,0xbebdb9,-.58,Math.PI/2)
+  pipe(x-.078,1.176,z+.116,.489,.022,.489,0x50535b,-.58,Math.PI/2)
+  for(let j=-3;j<=3;j++)metal(x-.085,1.176+.059*j,z+.132,Math.sqrt(.24**2-(.059*j)**2)*2,.013,.015,0xb4b7bc,-.58)
+  for(const a of [-1,1])for(const b of [-1,1])pipe(x+a*.211,.05,z+b*.181,.1,.061,.1,ink,0,0,Math.PI*.5)
+  block(x-.087,z,x+.087,z,.329)
 }

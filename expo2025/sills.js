@@ -1,3 +1,4 @@
+import {coastThreshold} from './capulana.js'
 import {villagePassageBlocked,villagePassageLevel} from './village-passage.js'
 import {northBlocked} from './market-north.js'
 import {windBlocked} from './wind-court.js'
@@ -82,6 +83,7 @@ function kit(data,scene,light,letters){
 }
 const brass=0xc39661,ink=0x25252a,alloy=0xc9c4b4,edgeSteel=0x666a71,front=V(0,0,1)
 function exhibit(S,start){
+  if(S.key==='P04'&&start<9)return start<5?'beira':'maputo'
   if(S.key==='P04'&&start>51)return start<54?'amman':'wadi'
   if(S.key==='P04'&&start>40)return 'lima'
   if(S.key==='P14'&&start>15&&start<19)return start<18?'poster':'hanoi'
@@ -93,6 +95,7 @@ function exhibit(S,start){
   if(S.key==='S02')return 'union'
 }
 function threshold(S,x,d,w,h,style){
+  if(style==='beira'||style==='maputo')return coastThreshold(S,x,d,w,h,style)
   // 外から見通せる部分。実写にない背面は暗部で終端とし、原点を開口中心に固定する。
   const {box,metal,beam,lens,pipe,print}=S
   const z=d-2.5
@@ -326,9 +329,10 @@ function awning(S){
     const before=joints[i-1],next=joints[i+1]
     const separate=key!=='S17'&&(before==null||x-before>1.65)&&!redCrossBay(S,x,z,true)&&!unFixture(S,x)
     const reach=key==='S02'&&x>24?.481:key==='P04'&&x>36&&x<48?.364:key==='P13'?.171:0
-    if(separate)bracket(S,x,reach)
+    const replaced=key==='P04'&&x<24
+    if(separate&&!replaced)bracket(S,x,reach)
     const f=key==='C20'||key==='P04'
-    if(separate){
+    if(separate&&!replaced){
       const bright=f?[1.836,1.452,.938]:[1.515,1.436,1.302]
       const warm=key==='P14'&&x>11&&x<24
       if(reach>.3){
