@@ -53,7 +53,7 @@ export const westFinish=`
     float detail=1.-smoothstep(.012,.063,aa.x);
     float tone=(level-3.5)*.068*step(.5,level)*detail;
     float grit=texture2D(grain,m*.93).r;
-    vec3 mixStone=vec3(.487,.508,.553)*(1.+tone)*(.79+.14*sampleGrit.r+.30*grit);
+    vec3 mixStone=walkBlock*(1.+tone)*(.79+.14*sampleGrit.r+.30*grit);
     float w=1.-smoothstep(37.7,38.4,d);
     w*=smoothstep(.0,.3,sx)*(1.-smoothstep(59.7,60.,sx))*smoothstep(20.49,20.53,d);
     // 上屋下や他区画に地表法線を伝えない。目地の斜面だけを近接で表現。

@@ -16,7 +16,7 @@ export const approachPaving=`
                       :min(min(depth-100.,126.-depth),min(lateral+137.,74.-lateral));
    if(!east)roadMask=max(roadMask,min(min(depth-125.,133.-depth),min(lateral+122.75,24.25-lateral)));
    float grit=texture2D(grain,p.xz*.83).g;
-   vec3 asphalt=vec3(.655,.65,.657)*(.809+.241*micro+.16*grit);
+   vec3 asphalt=walkFine*(1.+.241*(micro-.46555)+.16*(grit-.54802));
    vec3 darkWay=vec3(.233,.233,.244)*(.731+.346*micro+.225*grit);
    vec3 pavement=mix(original,stone,t);
    pavement=mix(pavement,asphalt,smoothstep(-edgeAA,edgeAA,pad));

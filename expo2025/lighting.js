@@ -54,6 +54,11 @@ vec3 fillLight(vec3 p,vec3 n,vec3 base){
  float oriented=mix(.33,1.,sat(n.y*.8+.2));
  return base*(energy.rgb*(.715-.115*n.y)+incandescent*energy.a*oriented);
 }
+// 会期中の同一敷材に共通の拡散色。日射、上屋、降雨、夜の照明は材質の後に評価。
+// 細粒と小割は共通の基色を使い、割付・粒・凹凸で区別する。
+const vec3 walkFine=vec3(.417,.457,.591);
+const vec3 walkBlock=walkFine;
+const vec3 ringFine=vec3(.663,.598,.558);
 vec2 gateUV(vec2 point,bool east){
  vec2 delta=point-(east?vec2(556.63,-147.41):vec2(-589.42,-286.1));
  vec2 across=east?vec2(.7759,.6308):vec2(.83236,.55424);
@@ -85,10 +90,10 @@ vec3 wavePaving(vec3 p,vec3 original,bool east,out float roadEntry){
  float grainValue=woodSeed(q),stock=woodSeed(q+14.2);
  float pale=smoothstep(.871,.956,grainValue)*smoothstep(.07,.78,wave);
  float color=mix(.894+.289*stock+.447*pale,1.058,smoothstep(.39,1.05,a.x));
- vec3 pavers=vec3(.569,.579,.608)*color*(.94+.104*luma(original));
+ vec3 pavers=walkBlock*(color/1.058);
  pavers*=1.-.46*max(joint.x,joint.y);
  float micro=texture2D(grain,p.xz*1.08).r;
- vec3 fine=vec3(.507,.509,.512)*(.922+.163*micro);
+ vec3 fine=walkFine*(1.+.163*(micro-.46555));
  float local=smoothstep(-.035,.035,uv.y+(east?14.51:16.))*(1.-smoothstep(16.21,16.31,uv.y));
  // 西門内側。上屋端から排水帯まで連続する細粒面。
  if(!east&&abs(uv.x)<73.&&uv.y< -15.9)local=1.-smoothstep(20.39,20.47,-uv.y-.0014*uv.x);
@@ -98,7 +103,7 @@ vec3 wavePaving(vec3 p,vec3 original,bool east,out float roadEntry){
    vec2 e=abs(fract(eastRows+.5)-.5);
    vec2 g=(1.-smoothstep(vec2(0.),eastWidth*.69+vec2(.022,.006),e))*min(vec2(1.),vec2(.037,.011)/eastWidth);
    float tintTile=mix(.894+.289*woodSeed(floor(eastRows)+14.2),1.058,smoothstep(.39,1.05,eastWidth.x));
-   vec3 rowStone=vec3(.528,.552,.594)*tintTile*(.835+.33*micro)*(1.-.42*max(g.x,g.y));
+   vec3 rowStone=walkBlock*(tintTile/1.058)*(1.+.33*(micro-.46555))*(1.-.42*max(g.x,g.y));
    stone=mix(stone,rowStone,insideEast);
    t=max(t,insideEast);
  }

@@ -393,9 +393,15 @@ function batch(ground,upper=false){
       const tone=color===signatureEdge?[111,116,142]:inochiTile.get(color)
       // 201-3の外半値と中央色。幅は既存の各75mmを維持し、明度の落ち方を合わせる。
       const map=Math.max(0,Math.min(1,(x+21)/3,(-5-x)/3,(39-z)/2))
+      // 201-4、216-2、229-4。東の折れまで同一の線状列。区画の切れ目で既定の黄を一度だけ挟まない。
+      const bend=x> -7.2&&z>36.13&&z<38.8
+      const ramp=bend?Math.max(0,Math.min(1,(z-36.25)/4)):0
       for(let k=0;k<3;k++){
         const bias=color===signatureEdge?-[5,7,6][k]*map:[35,28,38][k]+[22,10,-7][k]*map
-        rgb.push(Math.round(color[k]+(tone[k]-color[k]-bias)*level))
+        // 続く区間の板面と灰縁の配合を共有。別種の警告面と縁の幅は変えない。
+        const next=!bend?color[k]:color===signatureEdge?[142,145,170][k]-[32,32,38][k]*ramp:
+          tone[k]+[6,4,5][k]-[23,23,21][k]-[40,27,19][k]*ramp
+        rgb.push(Math.round(next+(tone[k]-bias-next)*level))
       }
     }else if(color===signatureJoint&&z>86&&z<103&&x> -20&&x< -8.4){
       // 226-4・1の縁。幅4mmの外側の継ぎ目は日中の濃い黒を抑える。

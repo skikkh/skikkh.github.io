@@ -1,3 +1,4 @@
+import {italianKiosksBlocked} from './italian-kiosks.js'
 import {waterReturnsBlocked} from './water-returns.js'
 import {myakuServiceBlocked} from './myaku-service.js'
 import {coEntryBlocked} from './co-cloud.js'
@@ -25,7 +26,7 @@ import {seatBlocked} from './seat-rows.js'
 import {queueBlocked} from './portalGlass.js'
 import {ringStreetBlocked} from './ring-street.js'
 import {plinthBlock} from './statues.js'
-import {hallPass} from './hall-counter.js'
+import {hallPass,hallStandBlocked} from './hall-counter.js'
 import {counterAccess} from './registration.js'
 import {boothBlock} from './stalls.js'
 import {courtFront} from './village-court.js'
@@ -184,7 +185,9 @@ export function controls(world,canvas,ui){
     return inside
   }
   function ground(x,z){
+    if(hallStandBlocked(x,z))return false
     if(waterReturnsBlocked(x,z))return false
+    if(italianKiosksBlocked(x,z))return false
     if(coEntryBlocked(x,z))return false
     if(myakuSideBlocked(x,z))return false
     if(myakuServiceBlocked(x,z))return false

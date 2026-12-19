@@ -1,3 +1,4 @@
+import {italianKiosks} from './italian-kiosks.js'
 import {waterReturns} from './water-returns.js'
 import {reflectPanes} from './reflecting-pane.js'
 import {myakuEave} from './myaku-eave.js'
@@ -392,6 +393,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     pavilionBays(g.key,meshes,light)
     if(g.key==='66')earthShelf(meshes,light)
     if(g.key==='40')belgiumEdge(meshes,light)
+    if(g.key==='40')italianKiosks(meshes,light)
     if(g.key==='31')sailFront(meshes,light)
     if(g.key==='36')gardenFrames(meshes,light)
     if(g.key==='17')walletSash(meshes,light)

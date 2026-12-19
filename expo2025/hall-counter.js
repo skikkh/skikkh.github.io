@@ -35,6 +35,18 @@ function poles(quad){
 }
 
 // 庇の下の誘導帯も歩ける。隣棟と樹木・設備の判定は既存処理に残す。
+const hallStands=[[307.29,154.86,.479,.707,1.159,.592],[314.572,141.112,.571,.637,1.165,.649]]
+export function hallStandBlocked(x,z){
+  if(x<306.5||x>315.4||z<140.3||z>155.7)return false
+  for(const [cx,cz,r,w,,b] of hallStands){
+    const c=Math.cos(r),s=Math.sin(r),dx=x-cx,dz=z-cz
+    const u=Math.max(0,Math.abs(s*dx-c*dz)-w/2)
+    const v=Math.max(0,Math.abs(c*dx+s*dz)-b/2)
+    if(u*u+v*v<.14*.14)return true
+  }
+  return false
+}
+
 export function hallPass(x,z){
   if(x>322&&x<330&&z>176.37&&z<179.25){
     for(const p of flagPoles)if((x-p[0])**2+(z-p[1])**2<.219**2)return false
@@ -279,6 +291,27 @@ export function hallCounter(light,mat){
     }
     float power=duration();`)
   main.add(print.mesh(text,'E11 表示面とカーテン'))
+  // E11-01 87-0・1。会期の可動看板。足・天端の投影から推定。本文と下部の図柄は判読保留。
+  const stands=builder()
+  for(const [x,z,r,w,h,b] of hallStands){
+    const c=Math.cos(r),s=Math.sin(r),a=w/2
+    for(const side of [-1,1]){
+      const at=(u,y,d)=>{
+        const v=side*(.5*b*(1-y/h)+d)
+        return [x+s*u*side+c*v,y,z-c*u*side+s*v]
+      }
+      for(const u of [-a+.017,a-.017])stands.block(at,u-.017,u+.017,0,h,-.018,.018,0xfbfbfc)
+      for(const y of [0,.22*h,h-.03])stands.block(at,-a+.034,a-.034,y,y+.03,-.016,.016,0xf7f8fa)
+      stands.block(at,-a+.034,a-.034,.22*h+.03,h-.03,-.012,.012,0xe7eaf0)
+      // 逐字確認できていない本文は保留。青い帯は撮影側だけ。低い横桟と側面の開き止め。
+      if(side>0)stands.face(at,-a+.035,a-.035,.72*h,.752*h,.013,0x89abc7)
+      for(const u of [-a+.016,a-.016]){
+        stands.block(at,u-.018,u+.018,0,.015,-.02,.02,0x898f94)
+        stands.block(at,u-.009,u+.009,.145,.163,-b*.452,.003,0xb6bec5)
+      }
+    }
+  }
+  main.add(stands.mesh(light.material(14,null,[1.23,1.22,1.21],true),'E11-01 立看板2基'))
   main.visible=false
   return main
 }

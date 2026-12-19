@@ -242,7 +242,7 @@ ${paving&&!film?`  float eastTrack=0.,hallFinish=0.,hallSoffit=0.,earthWear=0.,w
 `:''}  float occ=1.;
   float gloss=.025;
   float vitrified=.47;
-  float chowa=0.,kaze=0.,workStone=0.,workPale=0.${paving?',forestPavers=0.':''};
+  float chowa=0.,kaze=0.,workStone=0.,workPale=0.;
   vec3 base=tint*col;
   vec3 sampleGrit=texture2D(grain,P.xz*.39+P.yy*vec2(.2,.31)).rgb;
   vec3 tile=vec3(.214+sampleGrit.r*.719);
@@ -251,10 +251,20 @@ ${paving&&!film?`  float eastTrack=0.,hallFinish=0.,hallSoffit=0.,earthWear=0.,w
     vec2 uv=vec2((P.x+1923.77)/3437.86,(P.z+1033.64)/1848.9);
     vec3 ortho=texture2D(island,uv).rgb;
     vec2 road=mat2(.96,-.28,.28,.96)*P.xz;
-    vec3 pave=texture2D(stone,road*.204).rgb;
-    float green=smoothstep(.022,.056,ortho.g-ortho.r)*smoothstep(.0,.05,ortho.g-ortho.b*.96);
+    // 材質の照合に同じ解像度を使い、表示距離で撮影時の屋根・影を混ぜない。
+    vec3 parcel=textureLod(island,uv,0.).rgb;
+    float green=smoothstep(.022,.056,parcel.g-parcel.r)*smoothstep(.0,.05,parcel.g-parcel.b*.96);
     float inside=1.-smoothstep(370.,545.,r);
-    vec3 plaza=pave*vec3(1.29,1.37,1.5);
+    // 東口の内側は外周道路と上屋の区切りまで続く。広場内に個別の調査範囲の色を残さない。
+    if(P.x>325.&&P.z<57.&&P.z> -267.){
+      vec2 localGate=gateUV(P.xz,true);
+      float northEdge=max(-243.,-.811*(P.x-463.)-183.);
+      float southEdge=min(48.,-1.23*(P.x-540.)-27.);
+      if(P.z>northEdge&&P.z<southEdge&&localGate.y<0.)inside=1.;
+    }
+    // wear.webp 全画素の成分別平均を差し引く。同じ敷材の平均が使う成分で変わらないようにする。
+    vec3 gritDelta=sampleGrit-vec3(.46555,.54802,.71501);
+    vec3 plaza=walkFine*(1.+.158*gritDelta.g);
     float ringway=smoothstep(304.,307.,r)*(1.-smoothstep(338.,340.,r));
     // 光の広場。200-2/3の青い面からリングへ。植え込みと遊具の立体には触れない。
     // 197と200から169・170へ。誘導線の両側に連続した細粒面。見切りは半径方向の1画素で処理。
@@ -278,17 +288,16 @@ ${paving&&!film?`  float eastTrack=0.,hallFinish=0.,hallSoffit=0.,earthWear=0.,w
       vec3 pebble=texture2D(grain,road*.871).rgb;
       float line=abs(fract((r-307.02)/7.2+.5)-.5);
       float wear=smoothstep(.12,.98,fines.r+.225*pebble.r+.08*sin(deck.x*.27));
-      vec3 warmGrey=vec3(.914,.815,.759)*(.91+.093*wear);
+      vec3 warmGrey=ringFine*(.95+.073*wear);
       float aggregate=clamp(pebble.r-.42,-.15,.244);
-      vec3 strip=warmGrey*(.881+.45*aggregate+.16*fines.g+.25*sampleGrit.b);
+      vec3 strip=warmGrey*(.786+.45*aggregate+.16*fines.g+.25*sampleGrit.b);
       plaza=mix(plaza,strip*(.927+.073*smoothstep(.0,.0025,line)),ringway);
       green*=1.-ringway;
     }
     vec3 lawn=texture2D(grass,P.xz*.19).rgb*vec3(.78,1.26,.68);
-    green*=1.-smoothstep(0.,.23,max(0.,ortho.g-.28));
+    green*=1.-smoothstep(0.,.23,max(0.,parcel.g-.28));
     plaza=mix(plaza,lawn,green);
-    float border=abs(fract(road.x/4.)-.5);
-    plaza*=mix(.972+.028*smoothstep(.0,.012,border),1.,ringway);
+
     // 観覧席から竹屋根までの会場側は木デッキではない。
     if(abs(P.z-.292*P.x-195.)<6. && (P.x< -206.||P.x>94.) && !(P.x>200. && r>305. && r<344.)){
       plaza=mix(plaza,texture2D(wood,road*.13).rgb*vec3(1.32,1.37,1.4),.72);
@@ -313,7 +322,7 @@ ${paving&&!film?`  float eastTrack=0.,hallFinish=0.,hallSoffit=0.,earthWear=0.,w
       plaza=mix(plaza,mix(lining,track,footpath),survey.b);
       if(length(P.xz-vec2(10.61,-103.85))<9.46)plaza=vec3(.061,.090,.063);
     }
-    float blend=inside*(1.-smoothstep(120.,760.,dist)*.47);
+    float blend=inside;
     blend=max(blend,ringway);
     base=mix(ortho*1.05,plaza,blend);
 ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3より北では61番の境を含め変更しない。
@@ -377,18 +386,15 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       float closeUp=1.-smoothstep(.002,.015,aa);
       float chip=noise2(P.xz*128.7)+.49*noise2(P.xz*241.3);
       float wave=.859+.328*speck.r+.162*(speck.g-.5)+.307*chip*closeUp;
-      vec3 grey=vec3(.855,.867,.925)*wave;
-      vec3 ochre=vec3(.867,.781,.747)*wave;
-      grey*=mix(vec3(1.),vec3(.964,.968,.921),japan);
-      ochre*=mix(vec3(1.),vec3(.941,.946,.997),japan*(1.-smoothstep(34.,57.,P.z)+smoothstep(76.,94.,P.z)*.53));
-      grey*=mix(vec3(1.),vec3(.602,.641,.654),hall);
+      vec3 grey=walkFine*wave;
+      vec3 ochre=ringFine*wave;
       vec3 coating=mix(grey,ochre,inner);
       if(apronZone>0.){
         // 境の細い明線。広場側の粒を軒下まで引き込まない。
         float flatSide=1.-smoothstep(-arcAA,arcAA,apronArc);
         float rim=1.-smoothstep(.032-arcAA,.032+arcAA,abs(apronArc));
         float smoothGrain=1.+.155*(wave-1.14);
-        vec3 plain=vec3(.545,.585,.627)*smoothGrain;
+        vec3 plain=walkFine*smoothGrain;
         vec3 join=mix(coating,plain,flatSide);
         join=mix(join,vec3(.711,.745,.782)*smoothGrain,rim);
         coating=mix(coating,join,apronZone);
@@ -495,7 +501,7 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       // 222-4、224-1・4、225-0～2、226-1。日時計の前と植穴の間へ同一列の目地をつなぐ。
       // 旧表の北端より先に各タイルの濃淡は未収録。列の端の明度を帯状に引き延ばさない。
       if(P.z<=124.)courseMix=0.;
-      float rimNorth=0.,soilNorth=0.,northShade=0.,slot=1.,dialFace=0.,paleGap=0.;
+      float rimNorth=0.,soilNorth=0.,slot=1.,dialFace=0.,paleGap=0.;
       if(P.z<132.&&P.x> -58.6){
         // 222-1・4。西側は平場の排水蓋手前と斜路の裾で緩く折れる。
         float west=56.755+.039*clamp(P.z-109.51,0.,4.);
@@ -562,7 +568,7 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
         // 距離21〜28mで黄帯の東1.0〜1.1mに暗い線。蓋本体は別担当。
         rimNorth=smoothstep(21.5,21.84,along)*(1.-smoothstep(27.28,28.,along))*(1.-smoothstep(.034-aa,.034+aa,abs(outwards-1.046)));
         // 芝や土の坂の下に露出する既存タイルの法線を切る。斜面自体と植え込みには入れない。
-        float mid=smoothstep(81.,90.,P.z)*(1.-smoothstep(117.,127.,P.z))*smoothstep(-47.,-33.,P.x);
+
         float northShoulder=smoothstep(2.82,3.75,along)*(1.-smoothstep(29.9,30.56,along));
         float aroundDial=smoothstep(109.,110.42,P.z)*smoothstep(-23.14,-22.98,P.x)*(1.-smoothstep(-19.71,-19.13,P.x))*(1.-smoothstep(.38,1.89,-returnEdge));
         soilNorth=max(northShoulder,aroundDial)*(1.-smoothstep(.63,1.45,-shoulder))*(1.-smoothstep(-aa,aa,shoulder));
@@ -570,7 +576,6 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
         float bendBed=smoothstep(-.075,.06,along)*(1.-smoothstep(2.29,3.24,along))*(1.-smoothstep(.36,.65,-shoulder));
         paleGap=max(paleGap,bendBed);
         soilNorth=max(soilNorth,bendBed*(1.-smoothstep(-aa,aa,shoulder)));
-        northShade=mid*stones;
         float returnSlit=smoothstep(-23.06,-22.89,P.x)*(1.-smoothstep(-20.2,-19.95,P.x));
         rimNorth=max(rimNorth,returnSlit*(1.-smoothstep(.034-aa,.034+aa,abs(returnEdge))));
         // 225-0・4。06OC95981Dの外縁。器の下も同じ舗装の角に合わせ、台座際の土から外縁の疎な芝までを連続させる。
@@ -632,16 +637,14 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       float parkWalk=(1.-smoothstep(76.6,81.2,P.z))*(1.-smoothstep(-19.5,-14.7,P.x));
       float southWalk=smoothstep(73.36,76.58,P.z)*(1.-smoothstep(95.4,100.8,P.z))*(1.-smoothstep(-26.4,-22.65,P.x));
       parkWalk=max(parkWalk,southWalk);
-      // 201-2/3/4。北の案内の前は中段より青灰が深い。折れから遠ざかるところで戻す。
+      // 201-2/3/4。個々の小割の差だけを残す。
       float mapNorth=smoothstep(-22.75,-17.7,P.x)*(1.-smoothstep(-10.2,-6.1,P.x))*(1.-smoothstep(39.25,42.1,P.z));
       if(parkWalk+mapNorth+parkEast>.0){
         float nTile=noise2(floor(coord)*.873);
-        tone+=detail*(parkWalk*.163*(nTile-.5)+(mapNorth*.206+parkEast*.197)*nTile);
+        tone+=detail*.171*max(parkWalk,max(mapNorth,parkEast))*nTile;
       }
-      // 231-0・2・4、232-1。白棟の北と動的平衡館前は帯の外も明るく青みを帯びる。
-      float plazaShade=smoothstep(.0,4.5,min(min(P.x+85.,-37.-P.x),min(P.z-125.,151.-P.z)));
-      vec3 pale=vec3(.664,.676,.789)+vec3(.071,.071,.094)*(1.-smoothstep(-75.,-67.,P.x));
-      vec3 finish=mix(vec3(.626,.638,.711),pale,plazaShade)*tone*(.784+.146*sampleGrit.r+.322*grit);
+      // 231・232を含め同じ割付の目地と点群で採った明暗のみ使用。
+      vec3 finish=walkBlock*tone*(.784+.146*sampleGrit.r+.322*grit);
       // あゆみ。公式236-0と237-2/3。年号の列は東から南西へ明度と色味が変わる。
       if(P.x> -61.&&P.x< -50.&&P.z>148.&&P.z<164.&&abs(P.y)<.012){
         vec2 loc=road-vec2(-9.8056,165.1308);
@@ -666,27 +669,11 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       }
       vec2 bevel=sign(gap)*seam*(1.-seam)*.66*detail*courseMix;
       n=normalize(n-vec3(.96*bevel.x-.28*bevel.y,0.,.28*bevel.x+.96*bevel.y));
-      base=mix(base,finish*(1.-(.49+.13*plazaShade)*max(seam.x,seam.y)),courseMix);
-      base*=mix(vec3(1.),vec3(.944,.951,1.035),northShade);
+      base=mix(base,finish*(1.-.49*max(seam.x,seam.y)),courseMix);
       float turn=(1.-smoothstep(73.4,78.85,P.z))*courseMix;
-      base*=mix(vec3(1.),vec3(.911,.906,.938),turn);
-      float westEntry=turn*(1.-smoothstep(55.24,62.85,P.z))*smoothstep(36.85,40.,P.z)*(1.-smoothstep(8.,15.4,-P.x));
-      float walkway=smoothstep(47.96,52.5,P.z);
-      vec3 greyWest=mix(vec3(-.010,-.026,-.083),vec3(.086,.072,.012),walkway);
-      vec3 greyPark=vec3(.181,.177,.123);
-      base*=mix(vec3(1.),vec3(.721,.76,.838)+apronWest*mix(greyWest,greyPark,smoothstep(4.22,5.92,-P.x)),westEntry);
-      base*=1.+vec3(.047,.041,.049)*smoothstep(63.,69.,P.z)*apronWest*courseMix;
-      base*=1.+vec3(.018,.017,.019)*apronPark*courseMix;
-      float hill226=smoothstep(-1.57,.94,d226);
-      vec3 z226=mix(vec3(-.034,-.027,-.030),vec3(-.033,-.019,-.011),hill226);
-      vec3 w226=mix(vec3(-.009,-.005,-.017),vec3(.024,.03,.016),hill226);
-      base*=1.+mix(z226,w226,smoothstep(9.28,13.7,s226))*paving226*courseMix;
       float row227=smoothstep(-3.43,-1.89,s226)*(1.-smoothstep(1.49,2.81,s226));
       row227*=smoothstep(.13,.39,d226)*courseMix;
-      base*=1.+row227*vec3(.101,.068,.052);
       float northPath=parkWalk*courseMix;
-      base*=1.+vec3(.077,.108,.211)*northPath;
-      base*=1.-vec3(.159,.139,.067)*mapNorth*courseMix;
       futureSmooth=max(max(turn,northPath),max(apronPark,max(paving226,row227))*courseMix);
       vec3 soil=vec3(.429,.342,.292)*(.72+.34*grit+.23*sampleGrit.g);
       if(paleGap>0.){
@@ -766,14 +753,13 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       outer*=1.-smoothstep(bank-.08,bank+.08,z);
       outer*=1.-smoothstep(80.54,81.59,z)*smoothstep(2.82,4.16,x);
       float pebbles=clamp(noise2(road*158.)+.37*noise2(road*284.),-.61,.75);
-      vec3 finish=vec3(.467,.499,.613)*(.87+.215*sampleGrit.r+.376*pebbles*(1.-smoothstep(.007,.036,length(fwidth(road)))));
+      vec3 finish=walkFine*(1.+.215*gritDelta.r+.376*pebbles*(1.-smoothstep(.007,.036,length(fwidth(road)))));
       // 228-1・2で見える水際の細い暗灰色。水盤本体は変更しない。
       // 228-1・2。新しい水面の外周まで灰色の縁石。水面の下まで余白をとり、裸のタイルを残さない。
       float rim=min(border,max(1.51+pool,1.35-border));
       float curb=smoothstep(-aa,aa,rim)*(1.-smoothstep(-aa,aa,pool))*(1.-smoothstep(12.78,15.824,x));
       base=mix(base,vec3(.275,.284,.316)*(.78+.39*sampleGrit.r+.132*pebbles),curb);
       float nearBend=bend227*(1.-smoothstep(.23,.93,border));
-      finish*=1.+nearBend*vec3(.265,.211,.153);
       finish+=nearBend*vec3(.075*pebbles);
       base=mix(base,finish,outer);
       // 228-2。渡りは水盤に向かう斜めの縁で止まり、開口の前で暗くなる。
@@ -782,7 +768,7 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       float end=min(v+.86,5.71-v);
       float stepEdge=min(u+.075-.21922*v,3.551+.12924*v-u);
       float entry=smoothstep(-aa,aa,min(end,stepEdge));
-      vec3 walkStone=vec3(.482,.503,.599)*(.815+.37*sampleGrit.r+.11*pebbles);
+      vec3 walkStone=walkFine*(1.+.37*gritDelta.r+.11*pebbles);
       base=mix(base,walkStone*(1.-.41*smoothstep(2.14,2.59,v)),entry);
       futureSmooth=max(futureSmooth,max(entry,max(curb,outer)));
       footpath=max(footpath,outer);
@@ -834,12 +820,8 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
       float detail=1.-smoothstep(.012,.061,aa.x);
       float tone=1.+(woodSeed(floor(q))-.5)*.213*detail;
       float grit=texture2D(grain,road*1.14).r;
-      // 森際は観測された内縁からの距離に応じて彩度と明度を抑える。
-      vec3 cool=mix(vec3(.459,.491,.606),vec3(.481,.505,.624),smoothstep(6.,11.,x));
-      float verge=(1.-smoothstep(1.67,3.56,inner-P.z))*(1.-smoothstep(8.,13.,x));
-${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),min(P.z+168.2,-153.4-P.z)));
-      cool*=1.-.078*forestPavers*smoothstep(-162.,-158.5,P.z);
-`:''}      vec3 block=mix(cool,vec3(.405,.447,.563),verge)*tone*(.784+.146*sampleGrit.r+.322*grit);
+      vec3 cool=walkBlock;
+      vec3 block=cool*tone*(.784+.146*sampleGrit.r+.322*grit);
       vec2 bevel=sign(gap)*seam*(1.-seam)*.58*detail*courseMix;
       n=normalize(n-vec3(.96*bevel.x-.28*bevel.y,0.,.28*bevel.x+.96*bevel.y));
       base=mix(base,block*(1.-.49*max(seam.x,seam.y)),courseMix);
@@ -895,12 +877,12 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       float opening=max(P.x-127.8,max(129.4+.93*(P.x-116.)-P.z,P.z-167.6+(P.x-128.)));
       float side=min(P.x-102.,181.-P.x);
       float gap=min(min(P.z-north,south-P.z),opening);
-      // 視野端は敷材の切替位置が不明。広場の中に直線の境界を作らない。
+      // 調査範囲は近接したときの粒の解像度にだけ使う。
       chowa=smoothstep(-.3,2.1,gap)*smoothstep(.0,9.,side)*(1.-green);
       float pixel=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
       float grit=noise2(P.xz*129.3)+.52*noise2(P.xz*269.7);
       float grainAmount=1.-smoothstep(.006,.027,pixel);
-      vec3 mineral=vec3(.453,.497,.588)*(.946+.082*sampleGrit.b+.39*grit*grainAmount);
+      vec3 mineral=walkFine*(1.+.082*gritDelta.b+.39*grit*grainAmount);
       base=mix(base,mineral,chowa);
     }
     // 35-0〜4、45-2/3。みずべの舗装は調和の広場から連続。06OC95983E・06OC95993A、スタジオ前の切替で止める。
@@ -915,10 +897,7 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       float apron=smoothstep(.0,6.1,edge)*smoothstep(-2.75,.24,north)*smoothstep(-.08,.24,outside)*(1.-green);
       float pix=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
       float grit=noise2(P.xz*129.3)+.52*noise2(P.xz*269.7);
-      // 35-0・1では北西の壁に向かって明るい。35-2から34への日陰へ徐々に戻す。
-      float bounceWall=smoothstep(-.58,2.74,north)*(1.-smoothstep(108.7,112.7,P.x))*(1.-smoothstep(194.31,198.86,P.z));
-      float wall=smoothstep(183.,194.,P.z);
-      vec3 stoneInk=(mix(vec3(.453,.497,.588),vec3(.48,.507,.642),wall)+vec3(.092,.087,.067)*bounceWall)*(.946+.082*sampleGrit.b+.536*grit*(1.-smoothstep(.006,.027,pix)));
+      vec3 stoneInk=walkFine*(1.+.082*gritDelta.b+.536*grit*(1.-smoothstep(.006,.027,pix)));
       // 帯南側の黒線は35-4と35-0の実測5本だけ。溝の構造・深さは未同定。
       vec2 line=mat2(-.963,-.270,.270,-.963)*(P.xz-vec2(112.961,200.283));
       float u=line.x;
@@ -943,7 +922,7 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       kaze=smoothstep(-1.95,1.95,end)*smoothstep(.91,1.15,bed)*(1.-green);
       float pix=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
       float grit=noise2(P.xz*143.7)+.37*noise2(P.xz*65.9);
-      vec3 ash=vec3(.617,.647,.777)*(.923+.136*sampleGrit.r+.239*grit*(1.-smoothstep(.008,.029,pix)));
+      vec3 ash=walkFine*(1.+.136*gritDelta.r+.239*grit*(1.-smoothstep(.008,.029,pix)));
       base=mix(base,ash,kaze);
     }
     float roadEntry=0.;
@@ -980,15 +959,10 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       gateRows=apron*(1.-rock)*step(.0,51.-gate.x);
       float pix=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
       float grit=noise2(P.xz*143.)*(1.-smoothstep(.006,.03,pix));
-      vec3 grainMat=vec3(.405,.467,.676)*(.942+.105*sampleGrit.b+.26*grit);
-      grainMat*=mix(vec3(1.),vec3(1.38,1.229,.976),smoothstep(-11.,9.,x)*(1.-.965*smoothstep(14.4,18.2,x)));
-      float southLight=smoothstep(-4.,4.,y);
-      grainMat=mix(grainMat,vec3(.566,.579,.648)*(.977+.192*grit),southLight);
-      grainMat=mix(grainMat,vec3(.681,.708,.929)*(.992+.264*grit),smoothstep(9.,18.,y));
-      grainMat*=vec3(1.)+vec3(.205,.082,.035)*(1.-smoothstep(-24.,-18.,x))*(1.-southLight);
+      vec3 grainMat=walkFine*(1.+.105*gritDelta.b+.26*grit);
       // 118-2・120-1/2/3。北の短冊は案内所の小割と同じ向き。植込みから離れる2か所で折れる。
       float branch=0.;
-      float gritEdge=0.,blockTint=0.;
+      float gritEdge=0.;
       float stonePitch=sqrt(max(.000001,length(dFdx(P.xz))*length(dFdy(P.xz))));
       if(x< -22.18&&P.z> -124.&&P.z< -55.){
         float eastX=P.x,eastZ=P.z;
@@ -1009,9 +983,8 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
         branch=smoothstep(-aEdge,aEdge,scope);
         rock=mix(rock,isFine,branch);
         apron=max(apron,branch*(1.-green));
-        vec3 pathBase=vec3(.429,.475,.711)*(.96+.098*sampleGrit.g+.417*grit);
+        vec3 pathBase=walkFine*(1.+.098*gritDelta.g+.417*grit);
         // 118-2・120-3。日陰は既存の照明に任せ、灰色の通路と小割は同じ光源で比較。
-        blockTint=branch*(1.-isFine);
         grainMat=mix(grainMat,pathBase,branch);
         // 119-4・119-0。縦型脇の白い小石の外周は双方から読める折れを優先。
         if(eastX>455.&&eastX<474.&&eastZ> -88.&&eastZ< -72.){
@@ -1081,15 +1054,11 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       vec2 line=(1.-smoothstep(max(vec2(.0),.0015-spread),.0024+spread,abs(distToJoint)))*min(vec2(1.),.00235/spread);
       float varFade=1.-smoothstep(.018,.079,spread.x);
       float varStone=(woodSeed(floor(cell))-.5)*.225*varFade;
-      vec3 block=vec3(.492,.514,.655)*(1.+varStone+.156*(sampleGrit.g-.5))*(1.-.295*max(line.x,line.y));
+      vec3 block=walkBlock*(1.+varStone+.156*gritDelta.g)*(1.-.295*max(line.x,line.y));
       // 106-0/2・108-4。溝両側の粒は細かく、東の長目地が揃う。
       float slotAA=clamp(.5*fwidth(edgeDist),.00065,.14);
-      vec3 eastTone=mix(vec3(.452,.482,.602),vec3(.483,.499,.643),smoothstep(-slotAA,slotAA,edgeDist));
-      block=mix(block,eastTone*(1.+1.02*varStone+.114*(sampleGrit.g-.5)+.106*grit)*(1.-.373*max(line.x,line.y)),gateRows);
-      // 94-1・94-2。東の通路では幅の大きな列へ切り替わる。入口側の明灰の列を残す。
-      float wc=min(min(gate.x-51.,93.-gate.x),min(gate.y-8.,26.-gate.y));
-      base=mix(base,base*vec3(.698,.78,1.045),smoothstep(.0,2.4,wc)*(1.-green));
-      block*=mix(vec3(1.),vec3(.946,1.027,1.132),blockTint);
+      vec3 eastTone=walkBlock;
+      block=mix(block,eastTone*(1.+1.02*varStone+.114*gritDelta.g+.106*grit)*(1.-.373*max(line.x,line.y)),gateRows);
       base=mix(base,mix(block,grainMat,rock)*(1.-.86*ink),apron);
       chowa=max(chowa,apron);
       // 06OC96802A・03Aの横断、106-0/2、107-4、108-4、109-1。金属の細い縁と平行な暗部。
@@ -1167,10 +1136,9 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
           vec2 mark=(1.-smoothstep(max(vec2(0.),.00145-width),.00235+width,seam))*min(vec2(1.),.00242/width);
           float detail=1.-smoothstep(.019,.061,width.x);
           float seed=woodSeed(floor(q));
-          float ripple=texture2D(grain,P.xz*1.36).r-.5;
-          vec3 tint=music?vec3(.609,.674,.82):vec3(.684,.705,.805);
+          float ripple=texture2D(grain,P.xz*1.36).r-.46555;
+          vec3 tint=walkBlock;
           if(statue){
-            tint=eastStatue?vec3(.585,.637,.823):vec3(.612,.639,.743);
             tint+=detail*(eastStatue?.391:.574)*(seed<.19?vec3(.13,.125,.096):seed<.58?vec3(.015,.009,-.007):vec3(-.112,-.101,-.086));
           }else if(music)tint+=detail*(seed<.24?vec3(.118,.154,.14):seed<.58?vec3(.037,.039,.038):vec3(-.053,-.071,-.092));
           else tint*=(1.+(seed-.5)*.284*detail);
@@ -1179,12 +1147,12 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
             // 丸蓋の反対、ベンチ側で小割が終わる。弧の手前3区間が制作写真に写る。
             float band=1.04+.618*(x+4.)+.135*max(x+4.,0.)*max(x+4.,0.);
             float edge=smoothstep(-px-.006,px+.006,z-band);
-            fresh=mix(fresh,vec3(.677,.692,.758)*(.982+.183*ripple),edge);
+            fresh=mix(fresh,walkFine*(1.+.183*ripple),edge);
           }
         }else{
           // 883-2/3と885-0/4の青灰粒面。西の青い矢印の下は、250329_087の明るい粒面。
           float grit=noise2(P.xz*151.7)+.52*noise2(P.xz*239.4);
-          vec3 hue=blue?vec3(.804,.871,.986):vec3(.428,.49,.664);
+          vec3 hue=walkFine;
           fresh=hue*(.97+.063*sampleGrit.r+(blue?.145:.48)*grit*grainReady);
           if(rock){
             vec2 u=P.xz-vec2(-229.572,97.90);
@@ -1204,7 +1172,7 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
     if(measuredWest){
     `+westFinish+`
     }
-    // 東の内側は101-0/102-0で青灰色、西970-3は少し淡い。下地と同じ割を文字にも使用。
+    // 101-0/102-0、970-3。下地と同じ割を文字にも使用。
     bool wordEast=P.x>527.&&P.x<554.&&P.z> -139.&&P.z< -110.;
     bool wordWest=P.x< -588.&&P.x> -618.&&P.z> -281.&&P.z< -249.;
     float wordTone=0.;
@@ -1212,7 +1180,7 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       vec2 q=gateUV(P.xz,wordEast)*vec2(1.,-1.)-(wordEast?vec2(2.,28.3):vec2(.21,25.04));
       float reach=1.-smoothstep(6.,12.,abs(q.x));
       wordTone=reach*(1.-smoothstep(2.4,7.,abs(q.y)));
-      base*=mix(vec3(1.),wordEast?vec3(.818,.877,1.088):vec3(1.018,1.026,1.105),wordTone*(1.-gateRows));
+
     }
     // 主催12-01/02。柵際の明るい粒面。横断路と駅舎側の別材はそのまま。
     if(!mapped&&abs(P.y)<.08&&roadEntry>.01&&P.z< -148.&&abs(P.x)>478.){
@@ -1224,15 +1192,15 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       if(fade>0.){
         float px=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
         float stone=noise2(P.xz*165.)+.61*noise2(P.xz*286.);
-        vec3 hue=east?vec3(.594,.626,.698):vec3(.688,.727,.833);
-        vec3 coat=hue*(.953+.091*sampleGrit.g+(east?.769:1.146)*stone*(1.-smoothstep(.006,.026,px)));
+        vec3 hue=walkFine;
+        vec3 coat=hue*(1.+.091*gritDelta.g+(east?.769:1.146)*stone*(1.-smoothstep(.006,.026,px)));
         base=mix(base,coat,fade);
         chowa=max(chowa,fade);
         workStone=east?.67:.789;
         workPale=.72*fade;
       }
     }
-    // 513〜516・635・659・661。停留所とマーケットの淡褐色の床。柱列の方位に沿って色が変わる。
+    // 513〜516・635・659・661。停留所とマーケットの淡褐色の床。共通色に近接の粒を加える。
     if(ringway>0.&&!mapped&&abs(P.y)<.08&&(P.z< -258.||P.x>188.&&P.z>204.)){
       vec2 d=P.xz;
       bool station=d.y>0.,east=d.x>80.;
@@ -1242,16 +1210,15 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       float span=(station?21.:18.)-abs(lateral);
       if(span>0.){
         float w=smoothstep(0.,7.25,span)*ringway*(1.-green);
-        float side=station?smoothstep(319.,332.,r):smoothstep(328.,338.,r);
+
         float px=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
         float detail=1.-smoothstep(.004,.034,px);
-        float ripple=texture2D(grain,P.xz*1.36).r-.5;
+        float ripple=texture2D(grain,P.xz*1.36).r-.46555;
         float sand=noise2(P.xz*139.)+.57*noise2(P.xz*285.);
-        vec3 tone=station?mix(vec3(.773,.648,.63),vec3(.814,.731,.769),side)
-                         :east?vec3(.648,.574,.573):mix(vec3(.783,.669,.652),vec3(.778,.737,.81),side);
+        vec3 tone=ringFine;
         // 44番柱。637-2・3と5月23日の往路。手前の黄赤の増幅を外し、際の影は照明に従う。
         float path=east&&!station?1.-smoothstep(-2.,5.,lateral):0.;
-        tone=mix(tone,vec3(.605,.568,.574),path);
+
         vec3 mixStone=tone*(1.+.16*ripple+(station?.49:mix(.347,.533,path))*detail*sand);
         base=mix(base,mixStone,w);
         chowa=max(chowa,w);
@@ -1266,7 +1233,7 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       *smoothstep(.0,.46,max(min(quayRun+154.3,-56.45-quayRun),min(quayRun-39.1,148.2-quayRun)))
       *(1.-max(green,leafCover))*(1.-footpath);
     if(quayWalk>.0){
-      vec3 terrazzo=vec3(.569,.585,.603)*(.784+.19*sampleGrit.r+.206*texture2D(grain,P.xz*.87).r);
+      vec3 terrazzo=walkFine*(1.+.19*gritDelta.r+.206*(texture2D(grain,P.xz*.87).r-.46555));
       base=mix(base,terrazzo,quayWalk);
     }
     // 240〜245 の水辺棟に挟まれた広場。敷石の割付は段床側の仕上げに続ける。
@@ -1283,8 +1250,8 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       float apron=max(1.-smoothstep(12.4,12.6,st.y),1.-smoothstep(14.69,15.04,abs(st.x+2.86)));
       apron=max(apron,(1.-smoothstep(-35.,-31.2,st.x))*(1.-smoothstep(13.13,13.68,st.y)));
       apron*=1.-smoothstep(18.1,18.8,st.y);
-      // 242-2、243-2、244-3の陸側の小割。段床と交わる縁の青みを抑える。
-      vec3 shoreStone=vec3(.611,.628,.720)-vec3(.006,.045,.066)*smoothstep(-8.9,-2.6,st.x);
+      // 242-2、243-2、244-3の陸側の小割。
+      vec3 shoreStone=walkBlock;
       base=mix(base,shoreStone*(.917+.151*sampleGrit.r)*paving,apron);
     }
     vitrified=(1.-max(leafCover,green))*(1.-.46*footpath)*(1.-darkApron*.62);
@@ -1329,11 +1296,12 @@ ${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材
         base=mix(base,vec3(.804,.831,1.),.418*edge*(1.-after));
       }
       if(workPale>0.&&col.b>col.r+.5&&abs(P.x)>320.&&abs(P.x)<445.)base.b*=1.31;
-      gloss=.039;`:`    if(dist<95.){
-      float fine=max(max(darkApron,ringway),footpath);
+      gloss=.039;`:`    // 広場奥の敷き分けはカメラ距離で切らない。既存の各区画条件を含む外枠で早期に分岐。
+    bool westDistrict=P.x> -677.&&P.x< -562.&&P.z> -749.&&P.z< -547.;
+    bool innerDistrict=P.x> -78.1&&P.x<303.&&P.z> -125.4&&P.z<225.;
+    if(dist<95.||innerDistrict||westDistrict){
       float apron=abs(P.x)>421.?gatePavement(P,P.x>0.):0.;
-      fine=max(max(fine,quayWalk),apron);
-      n=surfaceNormal(stoneNormal,road*(.204+fine*1.16),n,cameraPosition-P,(.56-.28*fine-.191*ringway)*(1.-playReach)*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-chowa-kaze)*(1.-smoothstep(34.,95.,dist)));
+      n=surfaceNormal(stoneNormal,road*1.364,n,cameraPosition-P,(.28-.191*ringway)*(1.-playReach)*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-chowa-kaze)*(1.-smoothstep(34.,95.,dist)));
       float chip=.148+.193*footpath+.066*ringway;
       if(apron>.01){
         vec2 face=gateUV(P.xz,P.x>0.);
@@ -1380,7 +1348,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           cut*=1.-smoothstep(56.93,57.14,u);
           float seam=abs(fract((u-8.1)/.5+.5)-.5)*.5;
           float joint=(1.-smoothstep(.0,.009+px,seam))*min(1.,.008/px);
-          vec3 mass=vec3(.609,.647,.816)*(dust+.214*grit*fine);
+          vec3 mass=walkFine*(dust+.214*grit*fine);
           vec3 slab=vec3(.795,.863,1.118)*(dust+.096*grit*fine);
           float pitch=u>54.46?d-14.46:u-32.28;
           float s=abs(fract(pitch/2.+.5)-.5)*2.;
@@ -1449,7 +1417,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           float fine=1.-smoothstep(.004,.028,px);
           float grit=noise2(loc*153.)+.37*noise2(loc*54.7);
           float dust=.897+.124*sampleGrit.r+.056*sampleGrit.b;
-          vec3 mass=vec3(.608,.651,.815)*(dust+.337*grit*fine);
+          vec3 mass=walkFine*(dust+.337*grit*fine);
           // 259-0/4、262-1。木の壁側の薄茶の歩道は灰色との見切りから。
           float endSand=4.81+.046*smoothstep(101.49,102.55,d)+.215*smoothstep(116.,127.,d);
           float canvas=1.-smoothstep(-px,px,max(u-endSand,max(87.70-d,d-136.67)));
@@ -1582,11 +1550,11 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           vec2 seam=abs(fract(uv+.5)-.5)*vec2(.078,.311);
           float div=(1.-smoothstep(.0016-px,.0016+px,min(seam.x,seam.y)))*min(1.,.005/px);
           float key=fract(39.871*fract(dot(floor(uv),vec2(.081941,.033784))));
-          vec3 unit=vec3(.452,.492,.677)*(.885+.111*key+.114*sampleGrit.r+.137*grain)*(1.-.30*div);
+          vec3 unit=walkBlock*(.885+.111*key+.114*sampleGrit.r+.137*grain)*(1.-.30*div);
           float path=x<100.699?-88.791-.694*(x-98.605):x<104.951?-90.244-.379*(x-100.699):x<107.183?-91.855-.0932*(x-104.951):-92.063-.446*(x-107.183);
           float coarse=smoothstep(path-px,path+px,z)*smoothstep(98.41,98.65,x)*(1.-smoothstep(110.42,111.95,x));
           coarse*=1.-smoothstep(-89.22,-88.48,z);
-          vec3 stone=vec3(.427,.48,.639)*(.869+.187*sampleGrit.r+.097*sampleGrit.b+.468*grain);
+          vec3 stone=walkFine*(1.+.187*gritDelta.r+.097*gritDelta.b+.468*grain);
           vec3 finish=mix(unit,stone,coarse);
           base=mix(base,finish*(1.+rain*.12),useRoad);
           chip=mix(chip,mix(.067,.37,coarse),useRoad);
@@ -1642,7 +1610,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           float grain=noise2(P.xz*127.)*(1.-smoothstep(.003,.018,px));
           vec2 id=floor(uv);
           float key=fract(47.34*fract(dot(id,vec2(.06711,.005837))+.0237*mod(id.x*id.y,19.)));
-          vec3 unit=vec3(.469,.534,.725)*(.81+.256*key+(.5-key)*.048*smoothstep(255.,267.,x)+.134*sampleGrit.r+.153*grain)*(1.-.371*joint);
+          vec3 unit=walkBlock*(.81+.256*key+(.5-key)*.048*smoothstep(255.,267.,x)+.134*sampleGrit.r+.153*grain)*(1.-.371*joint);
           // 分岐直下と灯柱前で読める格子の割込み。遮蔽で追えない中間は足さない。
           float gap=2.,crossing=2.;
           if(s> -7.2&&s<16.14){
@@ -1715,7 +1683,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
         float part=smoothstep(-aa,aa,min(east,min(north,south)))*smoothstep(-75.3,-72.43,P.x);
         part*=1.-smoothstep(.018,.184,max(leafCover,green));
         float grit=noise2(P.xz*132.)-.5;
-        vec3 gray=vec3(.498,.559,.691)*(.91+.205*sampleGrit.r+.232*grit*(1.-smoothstep(.004,.027,aa)));
+        vec3 gray=walkFine*(1.+.205*gritDelta.r+.232*grit*(1.-smoothstep(.004,.027,aa)));
         base=mix(base,gray*(1.+rain*.078),part);
         chip=mix(chip,.091,part);
         vitrified=mix(vitrified,.129,part);
@@ -1802,7 +1770,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           }
           if(apron+line>0.){
             float pebble=noise2(P.xz*174.)-.5;
-            vec3 unit=vec3(.507,.574,.762)*(.896+.211*sampleGrit.r+.343*pebble*(1.-smoothstep(.004,.021,px)));
+            vec3 unit=walkFine*(1.+.211*gritDelta.r+.343*pebble*(1.-smoothstep(.004,.021,px)));
             // 197-2/3/4の敷き分け。影の明暗とは分離し、既存の接地面の材質を変える。
             float a=road.x,b=road.y;
             float cut=263.012-.074*min(b+133.56,0.)+.126*clamp(b+133.56,0.,4.75)+.46*max(b+128.81,0.);
@@ -1824,7 +1792,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
               vec2 w=max(fwidth(road)*.53,vec2(.0003));
               vec2 joint=(1.-smoothstep(max(vec2(0.),.0012-w),.0021+w,gap))*min(vec2(1.),.0022/w);
               float tone=1.+.29*(noise2(floor(tile)*.857)-.5)*(1.-smoothstep(.013,.061,w.x));
-              vec3 block=vec3(.625,.662,.846)*tone*(.803+.39*sampleGrit.r)*(1.-.535*max(joint.x,joint.y));
+              vec3 block=walkBlock*tone*(.803+.39*sampleGrit.r)*(1.-.535*max(joint.x,joint.y));
               unit=mix(unit,block,pavers);
             }
             // 197-4と200-2の断続溝。パラソル列の下で見えない区間は延長しない。
@@ -1943,14 +1911,14 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           vec2 seam=abs(fract(cm+.5)-.5)*vec2(.078,.311);
           float div=(1.-smoothstep(.0016-px,.0016+px,min(seam.x,seam.y)))*min(1.,.005/px);
           float key=fract(57.38*fract(dot(floor(cm),vec2(.06711,.005837))));
-          vec3 unit=vec3(.471,.532,.715)*(.804+.173*key+.19*sampleGrit.r+.18*grain)*(1.-.49*div);
+          vec3 unit=walkBlock*(.804+.173*key+.19*sampleGrit.r+.18*grain)*(1.-.49*div);
           // 183-4。粒状の歩道と小割の間。反対側の続きは画面外。
           float stop=x<109.47?-77.14+.403*(x-107.49):-76.34-.148*(x-109.47);
           float grey=smoothstep(105.5,106.07,x)*max(step(116.,x),1.-smoothstep(stop-px,stop+px,z));
           float nearGate=(1.-smoothstep(109.4,111.1,x));
           float lane=1.-smoothstep(mix(1.78,3.98,nearGate),mix(3.19,5.90,nearGate),side);
           float onPath=fade*max(lane,through);
-          vec3 course=vec3(.419,.468,.616)*(.876+.193*sampleGrit.r+.086*sampleGrit.b+.46*grain);
+          vec3 course=walkFine*(1.+.193*gritDelta.r+.086*gritDelta.b+.46*grain);
           if(atPeru){
             float arc=x<129.258?-79.031-.223*(x-129.258):
               x<130.981?-79.031-.351*(x-129.258):
@@ -2034,7 +2002,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           float ramp=smoothstep(-aa,aa,min(x+4.59+.263*(z-85.76),-x-.548-.946*(z-86.917)));
           vec2 fromSign=P.xz-vec2(-.567,87.618);
           float bed=(1.-smoothstep(.884-aa,.884+aa,length(fromSign*vec2(.944,1.042))))*(1.-ramp);
-          vec3 granular=vec3(.429,.482,.591)*(.913+.174*sampleGrit.b+.222*noise2(P.xz*128.)*(1.-smoothstep(.005,.03,aa)));
+          vec3 granular=walkFine*(1.+.174*gritDelta.b+.222*noise2(P.xz*128.)*(1.-smoothstep(.005,.03,aa)));
           vec3 smoothPath=vec3(.488,.506,.606)*(.965+.07*sampleGrit.b);
           vec3 guideBed=vec3(.427,.386,.388)*(.925+.154*sampleGrit.r+.251*noise2(P.xz*37.));
           float wi=0.;
@@ -2130,9 +2098,9 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
         field=max(field,floor23*inside23*(1.-max(green,leafCover)));
         if(field>.0001){
           vec2 axis=vec2(x+.24*z,z-.24*x)*.9723873;
-          float change=.86+.28*sampleGrit.b+.394*noise2(axis*119.)*(1.-smoothstep(.006,.025,aa));
+          float change=1.+.28*gritDelta.b+.394*noise2(axis*119.)*(1.-smoothstep(.006,.025,aa));
           // 11-0と反対側、12-2〜4を共通の配合で合わせる。西の通路に連続させる。
-          vec3 mixStone=mix(vec3(.343,.406,.533),vec3(.422,.485,.632),smoothstep(85.,91.,x));
+          vec3 mixStone=walkFine;
           vec3 stone=mixStone*change;
           // 白線は横断の両端。点群の反射点を別々に近似。中央の黄土の誘導帯は実形状。
           float westLine=abs(x-105.6713+1.15156*(z-106.))*.65566;
@@ -2178,8 +2146,8 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           float joint=(z-89.54898-.232287*(x-10.))*.9741;
           float line=smoothstep(8.12,8.55,x)*(1.-smoothstep(15.38,15.86,x));
           float fine=line*smoothstep(-px,px,joint);
-          vec3 court=mix(vec3(.429,.482,.591),vec3(.382,.443,.579),smoothstep(7.9,29.3,x));
-          vec3 finish=court*(.891+.218*sampleGrit.b+.267*grit);
+          vec3 court=walkFine;
+          vec3 finish=court*(1.+.218*gritDelta.b+.267*grit);
           finish=mix(finish,court*vec3(.926,.959,.981)*(.968+.064*sampleGrit.b+.134*grit),fine);
           finish*=1.-.182*line*(1.-smoothstep(.009-px,.009+px,abs(joint)))*min(1.,.01/px);
           float rim=(1.-smoothstep(.15-px,.15+px,edge))*smoothstep(8.72,10.23,x)*(1.-smoothstep(13.01,13.2,x));
@@ -2242,8 +2210,8 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
         float outside=1.-max(green,leafCover);
         float path=span*local*outside;
         if(path>.0001){
-          float grainy=.86+.28*sampleGrit.b+.37*noise2(P.xz*119.)*(1.-smoothstep(.006,.025,px));
-          vec3 mineral=mix(vec3(.365,.428,.581),vec3(.362,.426,.568),smoothstep(153.,163.,x))*grainy;
+          float grainy=1.+.28*gritDelta.b+.37*noise2(P.xz*119.)*(1.-smoothstep(.006,.025,px));
+          vec3 mineral=walkFine*grainy;
           if(infill>0.&&border<0.){
             // 小球脇の板間だけ。既存の材番22に達したところで終了。
             float key=dot(P.xz-vec2(155.208,135.65),vec2(.772,.635));
@@ -2314,7 +2282,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
         if(field>.0001){
           float aa=clamp(.71*max(dp.x,dp.y),.001,.09);
           float grain=noise2(P.xz*124.)*(1.-smoothstep(.006,.027,aa));
-          vec3 surface=vec3(.382,.443,.579)*(.891+.218*sampleGrit.b+.267*grain);
+          vec3 surface=walkFine*(1.+.218*gritDelta.b+.267*grain);
           // 21-0足元と22-0の丸蓋の奥。両方向に出る切れ目2本のみ。幅は濃淡の半値から近似。
           if(x>40.21&&x<43.48&&z>89.31&&z<90.87){
             float axis=.97018*(z-89.88902-.249851*(x-41.));
@@ -2381,7 +2349,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
             float chip28=.179+(.432+.27*granule.y)*smoothstep(-.048,.048,granule.w);
             pebble=mix(chip28,.528,smoothstep(.003,.025,aa));
           }
-          vec3 grey28=vec3(.343,.406,.533)*(.86+.28*sampleGrit.b+.394*noise2(uv28*119.)*(1.-smoothstep(.006,.025,aa)));
+          vec3 grey28=walkFine*(1.+.28*gritDelta.b+.394*noise2(uv28*119.)*(1.-smoothstep(.006,.025,aa)));
           vec3 mouth=mix(vec3(.124,.123,.129),vec3(.323,.332,.361),smoothstep(.042,.071,d));
           // 21-0・4、機関館前から見た黄列両側の舗装。別の縁材は未同定。地色の青みだけを弱める。
           if(P.x>28.8&&P.x<50.2){
@@ -2507,9 +2475,9 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
         if(reach>.0001){
           float apron=smoothstep(-aa,aa,edge);
           float ring=smoothstep(-aa,aa,r-302.57);
-          float fleck=.86+.28*sampleGrit.b+.35*noise2(P.xz*119.)*(1.-smoothstep(.006,.025,aa));
-          vec3 floor20=mix(vec3(.402,.481,.651),vec3(.552,.648,.867),apron);
-          floor20=mix(floor20,vec3(.667,.592,.563),ring);
+          float fleck=1.+.28*gritDelta.b+.35*noise2(P.xz*119.)*(1.-smoothstep(.006,.025,aa));
+          vec3 floor20=mix(walkFine,walkBlock,apron);
+          floor20=mix(floor20,ringFine,ring);
           floor20*=mix(fleck,.43*fleck+.57,apron);
           // 実景で始終点を読めた区間のみ。隠れている中間部はつながない。
           if(d>1.82&&d<2.85){
@@ -2558,8 +2526,8 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
         if(u>5.87&&u<12.58)field*=smoothstep(-11.,-8.91,v);
         field*=1.-max(green,leafCover);
         if(field>.0001){
-          vec3 mat26=mix(vec3(.331,.388,.527),vec3(.395,.457,.614),smoothstep(6.05,8.28,u));
-          vec3 floor26=mat26*(.866+.268*sampleGrit.b+.344*noise2(uv26*133.)*(1.-smoothstep(.004,.019,aa)));
+          vec3 mat26=walkFine;
+          vec3 floor26=mat26*(1.+.268*gritDelta.b+.344*noise2(uv26*133.)*(1.-smoothstep(.004,.019,aa)));
           float paint=0.;
           if(u>.47&&u<5.8&&v<-.27){
             bool left=u<2.201,mid=!left&&u<4.115;
@@ -2767,13 +2735,8 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
     light+=mix(vec3(.326,.319,.297),vec3(.221,.159,.108),dusk)*scatter*(kind==1?.922:.53);
     if(kind==1)occ=mix(occ,.913,apron*.87);
   }
-${paving?`  // 368-4 と 368-0 の木陰。同じ敷材の受ける拡散光を補う。日向では弱め、夜は加算しない。
-  // 葉と五線の周りの明るい路面。木陰での暗い色かぶりを抑える。日没で漸減。
+${film?`  // 路面印刷に限る。通常の敷材に作品調査域の明暗を重ねない。
   if(workPale>0.)light+=vec3(.631,.546,.43)*workPale*(1.-vis)*(1.-after)*(1.-dusk*.59);
-  if(forestPavers>0.){
-    float scatter=forestPavers*(1.-direct)*(1.-after)*(1.-dusk*.63);
-    light+=vec3(.394,.354,.297)*scatter;
-  }
 `:''}  float coat=(kind==0?1.25:kind==2?.64:kind==5?1.51:.26);
 ${paving&&!film?`  // 白い膜からの拡散反射を受ける足元。夜と直射下では照り返しを加えない。
   light+=vec3(.287,.29,.291)*windBed*(1.-direct)*(1.-after)*(1.-dusk*.7);
