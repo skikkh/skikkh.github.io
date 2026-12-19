@@ -1,3 +1,5 @@
+import {addGuideCases,guideCasesBlocked} from './guide-cases.js'
+import {guideDisplay} from './guide-display.js'
 // 大屋根リング 76〜77番柱間。77番柱脇が原点、x は外周方向。単位は m。
 // 行は各ベンチの座面中心、長手の角度、全長。現地点群の最小二乗線から取る。
 import {crossedAt} from './crossed-bamboo.js'
@@ -22,7 +24,7 @@ const width=.40,top=.44,depth=.09,gap=.006
 const boards=(width-2*gap)/3
 const inset=.08,leg=.046,stock=.011
 export function seatBlocked(x,z){
-  if(crossedAt(x,z)||chowaBlocked(x,z)||ringBenchBlocked(x,z)||parkSeatBlocked(x,z))return true
+  if(guideCasesBlocked(x,z)||crossedAt(x,z)||chowaBlocked(x,z)||ringBenchBlocked(x,z)||parkSeatBlocked(x,z))return true
   if(x<220||x>251||z<214||z>240)return false
   const a=u*(x-along)+v*(z-cross),b=-v*(x-along)+u*(z-cross)
   for(const [i,j,t,w] of seats){
@@ -50,7 +52,7 @@ function stockMesh(group,geo,material,items,name){
   m.name=name
   group.add(m)
 }
-export function seatRows(scene,light){
+export function seatRows(scene,light,mobile){
   const g=new T.Group()
   g.name='大屋根リング・76〜77番柱の木製ベンチ'
   g.position.set(along,0,cross)
@@ -88,6 +90,7 @@ export function seatRows(scene,light){
   stockMesh(g,new T.BoxGeometry(),light.material(5,null,[.117,.114,.119]),steel,'黒い角形の脚')
   occlude.add()
   scene.add(g)
+  addGuideCases(scene,light,guideDisplay,mobile)
   const updateRingBenches=ringBenchRows(scene,light)
   const updateParkSeats=parkSeats(scene,light)
   const updateChowa=chowaSeats(scene,light,wood)

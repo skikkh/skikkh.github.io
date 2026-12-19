@@ -2,7 +2,8 @@
 import * as T from './lib/three.module.min.js'
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js'
 import {contacts} from './contacts.js'
-import {fixedPrint} from './static-memory.js'
+import {addCase,caseHit} from './guide-cases.js'
+import {guideDisplay} from './guide-display.js'
 import {measuredSeats} from './ring-bench-positions.js'
 
 // 南東側。エスカレーター下は計測日と協会の撮影日で腰掛けの並びが異なる。
@@ -42,97 +43,10 @@ for(const [x,z,a] of measuredSeats.concat(underLift)){
   }
 }
 // 37番柱・公式RL-out28とRL-mid82、会期点群06OC95784E。表示は確認した正面のみ。
-const info37=[58.5835,-330.5633,-.15866,.98733]
-function terminal37(root,light){
-  const [x,z,c,s]=info37
-  const pos=[],col=[],norm=[],idx=[]
-  function box(u,h,v,w,height,d,color){
-    const g=new T.BoxGeometry(w,height,d)
-    const p=g.attributes.position,n=g.attributes.normal,start=pos.length/3
-    for(let i=0;i<p.count;i++){
-      pos.push(u+p.getX(i),h+p.getY(i),v+p.getZ(i))
-      norm.push(n.getX(i),n.getY(i),n.getZ(i))
-      col.push(color>>16,color>>8&255,color&255)
-    }
-    for(const i of g.index.array)idx.push(i+start)
-    g.dispose()
-  }
-  box(0,.009,0,.872,.018,.222,0x83858b)
-  box(0,1.174,0,.87,2.312,.218,0xe9ecf4)
-  box(0,1.615,-.116,.868,1.447,.016,0x10121b)
-  box(-.437,1.645,0,.005,.247,.035,0xb9bdc2)
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
-  g.setAttribute('color',new T.Uint8BufferAttribute(col,3,true))
-  g.setIndex(idx)
-  const mesh=new T.Mesh(g,light.material(0,null,[1.73,1.72,1.76],true))
-  mesh.name='37番柱・縦型案内'
-  mesh.position.set(x,0,z)
-  mesh.rotation.y=-Math.atan2(s,c)
-  root.add(mesh)
-  // 実写651-1で確認した縦配分。上の小さな明部、中央の青紫の光と下の暗い帯。
-  // 696-3の別の番組との時間関係が不明。映像を転載せず、未読の文字・二次元コードを生成しない。
-  const page=document.createElement('canvas')
-  page.width=288;page.height=512
-  const b=page.getContext('2d')
-  const fill=(c,y,h)=>{b.fillStyle=c;b.fillRect(0,y,288,h)}
-  const lightbox=(x,y,r,center,edge)=>{
-    const a=b.createRadialGradient(x,y,0,x,y,r)
-    a.addColorStop(0,center);a.addColorStop(1,edge)
-    return a
-  }
-  fill('#111324',0,512)
-  fill(lightbox(202,138,193,'#5f6752','#152039'),0,165)
-  fill(lightbox(110,102,103,'#473c56','rgba(12,16,48,0)'),0,165)
-  for(const [a,y,r] of [[84,45,6],[56,100,4],[165,133,5]]){
-    b.fillStyle='#817fcc';b.beginPath();b.arc(a,y,r,0,Math.PI*2);b.fill()
-  }
-  fill('#191823',165,5)
-  fill(lightbox(136,248,186,'#6165ff','#2822d6'),170,172)
-  fill(lightbox(42,318,114,'#3837ef','rgba(26,30,168,0)'),170,172)
-  fill('#161927',342,170)
-  fill('#32364b',346,5)
-  fill('#5a6072',379,7)
-  fill('#363c4c',393,4)
-  fill('#393c4e',421,2)
-  fill('#282f40',432,54)
-  fill('#131423',487,25)
-  const panel=new T.CanvasTexture(page)
-  panel.anisotropy=innerWidth<800?4:8
-  fixedPrint(panel)
-  const face=light.material(11,panel,[1.06,1.03,1.03])
-  const screen=new T.Mesh(new T.PlaneGeometry(.781,1.325),face)
-  screen.position.set(0,1.616,-.125)
-  screen.rotation.y=Math.PI
-  mesh.add(screen)
-  const stamp=document.createElement('canvas')
-  stamp.width=248;stamp.height=216
-  const ctx=stamp.getContext('2d')
-  ctx.fillStyle='#263444';ctx.font='italic 900 38px sans-serif'
-  ctx.fillText('KEIRIN',38,39,180)
-  ctx.strokeStyle='#216cb3';ctx.lineWidth=9
-  for(const [u,v,a,b] of [[82,132,49,82],[183,100,34,53]]){
-    ctx.beginPath();ctx.ellipse(u,v,a,b,.48,0,Math.PI*2);ctx.stroke()
-  }
-  const mark=new T.CanvasTexture(stamp)
-  mark.anisotropy=4;fixedPrint(mark)
-  const logo=new T.Mesh(new T.PlaneGeometry(.286,.256),light.material(10,mark,[1.61,1.58,1.79]))
-  logo.position.set(-.165,.255,-.111)
-  logo.rotation.y=Math.PI
-  mesh.add(logo)
-  const shade=contacts(mesh)
-  shade(0,0,.87,.22,.48,0,.004,.12)
-  shade.add()
-}
+const info37=[15,58.588284,-330.580646,-.170784,.985308,'37番柱']
 
 export function ringBenchBlocked(x,z){
-  const [tx,tz,c37,s37]=info37,dx37=x-tx,dz37=z-tz
-  if(Math.abs(dx37)<.8&&Math.abs(dz37)<.8){
-    const u=Math.max(0,Math.abs(dx37*c37+dz37*s37)-.435)
-    const v=Math.max(0,Math.abs(dz37*c37-dx37*s37)-.118)
-    if(u*u+v*v<.19*.19)return true
-  }
+  if(caseHit(x,z,...info37))return true
   const r=x*x+z*z
   if(r<306*306||r>339*339){
     if(x<194||x>206||z<205||z>216)return false
@@ -152,7 +66,7 @@ export function ringBenchRows(scene,light){
   const root=new T.Group()
   root.name='大屋根リング下・点群によるベンチ増設'
   scene.add(root)
-  terminal37(root,light)
+  addCase(root,light,info37,guideDisplay)
   const wood=light.material(5,null,[1,.854,.705])
   wood.vertexShader=wood.vertexShader.replace('  U=uv;',`  U=vec2(position.x*.44,position.z*.52+.45+position.y*.46);
     #ifdef USE_INSTANCING

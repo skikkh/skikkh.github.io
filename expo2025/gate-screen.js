@@ -1,3 +1,4 @@
+import {eastPlazaPosts,plazaPostBlocked} from './east-plaza-posts.js'
 import {fixedPrint} from './static-memory.js'
 // 東119-4から120-2。方位と寸法は06OC95893E。机上の混雑情報等は掲出しない。
 import * as T from './lib/three.module.min.js'
@@ -19,6 +20,7 @@ const seats=[
 const items=[device,white,bollard,aed,...seats]
 const shapes=items.map(([x,z,a,w=1.8,d=.397])=>[x,z,Math.cos(a),Math.sin(a),w/2,d/2])
 export function terminalBlocked(x,z){
+  if(plazaPostBlocked(x,z))return true
   if(x<459.9||x>483||z< -93||z> -74)return false
   for(const [px,pz,c,s,w,d] of shapes){
     const i=x-px,j=z-pz
@@ -73,6 +75,7 @@ function lettering(width){
   return canvas
 }
 export function terminal(scene,light,batch,mobile){
+  eastPlazaPosts(scene,light)
   const g=new T.Group()
   g.name='東ゲート広場・案内所の植込み沿い'
   g.visible=false

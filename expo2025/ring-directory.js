@@ -671,3 +671,39 @@ export function entryPage(nav,width){
   c.restore()
   return page
 }
+
+// RL-mid04・03の77番柱。判読できない原版の細字は転記せず、同じ棟台帳を索引に使う。
+export function mapAt77(face){
+  if(face===0){
+    const [page,c]=plate(448,1024)
+    line(c,330,184,398,184,5,ink)
+    for(const dz of [-15,15])line(c,398,184,379,184+dz,5,ink)
+    for(const [i,k] of ['#bb766c','#b0a550','#716283','#92ae6b','#4b7191'].entries()){
+      mark(c,232+i%3*63+(i>2?63:0),244+Math.floor(i/3)*62,24,k)
+    }
+    pill(c,333,366,117,47,'#368d72')
+    for(const x of [308,366])mark(c,x,423,20,ink)
+    return page
+  }
+  const [page,c]=plate(512,1024)
+  const a=-Math.PI/2-.817,co=face*Math.cos(a)*1.19,si=face*Math.sin(a)*1.19
+  const x=face===1?143:369,y=face===1?160:646
+  const tx=x-221.095*co+232.498*si,tz=y-221.095*si-232.498*co
+  c.save()
+  c.beginPath();c.rect(6,6,500,792);c.clip()
+  c.transform(co,si,-si,co,tx,tz)
+  c.fillStyle='#c3ddee';c.fillRect(-1500,-1400,3000,2800)
+  mark(c,0,0,328,'#f4f0e4')
+  buildings(c,true)
+  c.restore()
+  const points=catalog.map(([code,name,u,v])=>[code,name,tx+co*u-si*v,tz+si*u+co*v])
+    .filter(([, ,u,v])=>u>9&&u<502&&v>9&&v<795)
+  labels(c,points,8,8,504,797,x,y,13,[])
+  here(c,x,y,108)
+  line(c,6,800,506,800,2,'#999995')
+  table(c,points,15,812,355,197,2)
+  c.save();c.beginPath();c.rect(376,817,129,189);c.clip()
+  c.translate(452,919);c.scale(.136,.136);buildings(c)
+  mark(c,221,232.52,28,'#bf1941');c.restore()
+  return page
+}

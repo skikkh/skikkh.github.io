@@ -18,7 +18,8 @@ import {chowaFittings,chowaBlocked} from './chowa-fittings.js'
 import {ringDrains} from './ring-drain.js'
 import {southStreet,southBlocked} from './south-street.js'
 import {discAt} from './philippine-walk.js'
-import {directory} from './ring-directory.js'
+import {fixedPrint} from './static-memory.js'
+import {directory,mapAt77} from './ring-directory.js'
 
 const board=[310.269,81.231,.2389,.916,.916]
 const panel=[298.846,83.790,.264,.854,.264]
@@ -37,11 +38,12 @@ const lids=[
 ]
 function place([x,z,a],u,v){return [x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)]}
 const pipe=place(panel,.502,0)
-const fixed=[board,panel,box]
+const board77=[221.095,232.498,.817,.916,.916]
+const fixed=[board,panel,box,board77]
 export function ringStreetBlocked(x,z){
   if(discAt(x,z)||eastLanternAt(x,z)||entrySignsBlocked(x,z)||terminalBlocked(x,z))return true
   if(plazaLampBlocked(x,z)||waterBlocked(x,z)||chowaBlocked(x,z)||westGateBlocked(x,z)||southBlocked(x,z)||inochiFurnitureBlocked(x,z)||eastSignsBlocked(x,z)||eastLiftBlocked(x,z))return true
-  if(x<297||x>312||z<75||z>85)return false
+  if((x<297||x>312||z<75||z>85)&&(x<219||x>223||z<230||z>235))return false
   for(const [u,v,a,w,d] of fixed){
     const c=Math.cos(a),s=Math.sin(a),p=x-u,q=z-v
     const l=Math.max(0,Math.abs(p*c+q*s)-w*.5)
@@ -112,6 +114,34 @@ export function ringStreet(scene,light,nav,batch,mobile){
   sheet.position.set(board[0],0,board[1]);sheet.rotation.y=-board[2]
   sheet.name='周辺地図と誘導面'
   group.add(sheet)
+
+  // 77番柱の反対側も地図。色丸のある短辺だけ印刷を確認。
+  const group77=new T.Group()
+  group77.name='77番柱横の案内地図'
+  scene.add(group77)
+  const bar77=batch(group77,surface)
+  const shade77=contacts(group77)
+  shade77(board77[0],board77[1],.916,.916,.42,-board77[2],.0015,.23)
+  const at77=(u,y,v,w,h,d,t)=>{
+    const [x,z]=place(board77,u,v)
+    bar77(x,y,z,w,h,d,t,-board77[2],0)
+  }
+  at77(0,.148,0,.822,.296,.822,0x252b38)
+  at77(0,.303,0,.913,.014,.912,edge)
+  at77(0,1.33,0,.916,2.04,.916,edge)
+  at77(0,2.362,0,.928,.024,.926,edge)
+  bar77.add();shade77.add()
+  for(const [side,u,v,yaw,w] of [[1,-.46,0,-Math.PI/2,.89],[-1,.46,0,Math.PI/2,.89],[0,0,-.46,Math.PI,.89]]){
+    const print77=new T.CanvasTexture(mapAt77(side))
+    print77.anisotropy=4
+    fixedPrint(print77)
+    const face77=new T.Mesh(new T.PlaneGeometry(w,2.012),light.material(10,print77,[1,1,1]))
+    const [x,z]=place(board77,u,v)
+    face77.position.set(x,1.33,z)
+    face77.rotation.y=yaw-board77[2]
+    face77.name='77番柱・地図と側面'
+    group77.add(face77)
+  }
 
   // 67番の側管付筐体。扉、金属の端、赤い丸窓、上と下の通気口。
   const grey=0x73797d,metal=0xa6a6a2
@@ -191,5 +221,6 @@ export function ringStreet(scene,light,nav,batch,mobile){
     const d=(p.x-305)**2+(p.z-80)**2
     group.visible=d<148**2&&p.y<65
     sheet.visible=d<88**2
+    group77.visible=(p.x-board77[0])**2+(p.z-board77[1])**2<148**2&&p.y<65
   }
 }

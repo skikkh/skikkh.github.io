@@ -429,6 +429,47 @@ export function pavementSigns(scene,light,nav){
     sites.push({mesh,x,z,d2:36*36})
   }
 
+  // 公式117-3。東口の像から案内へ向かう1mの三列と、離れた四角い縁。
+  // 目地は内部も透かす。実写で追えない先には延長しない。
+  {
+    const x=428.5096,z=-96.9568
+    const positions=[],colors=[],faces=[]
+    function part(u0,u1,v0,v1,h,tone){
+      const c=new T.Color(tone).convertLinearToSRGB(),i=positions.length/3
+      for(const [u,v] of [[u0,v0],[u0,v1],[u1,v0],[u1,v1]]){
+        const a=x+.96*u-.28*v,b=z+.28*u+.96*v
+        positions.push(a,nav.ground(a,b)+h,b)
+        colors.push(c.r,c.g,c.b)
+      }
+      faces.push(i,i+1,i+2,i+2,i+1,i+3)
+    }
+    const gap=0x202434,rib=0x92979f,edge=0xcacbd0
+    const widths=[-.024,-.0077,-.0018,.0028,.0087,.0133,.0192,.025]
+    for(let i=0;i<7;i++){
+      part(0,.997,widths[i],widths[i+1],i%2?.0005:.0019,i%2?gap:rib)
+    }
+    // 近い側から約0.58mの敷石を挟む。中も敷石が残り、縁と中央だけが異なる。
+    const lo=1.577,hi=1.982
+    for(const a of [lo,hi-.012]){
+      part(a,a+.012,-.201,.201,.0018,edge)
+    }
+    for(const b of [-.201,.189]){
+      part(lo+.012,hi-.012,b,b+.012,.0018,edge)
+    }
+    part(lo+.012,hi-.012,-.018,.018,.0009,0x424857)
+    part(lo+.012,hi-.012,-.003,.003,.0021,rib)
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    geo.setIndex(faces)
+    geo.computeVertexNormals()
+    const mesh=new T.Mesh(geo,paint)
+    mesh.name='東口の像の東側の三列と枠'
+    mesh.visible=false
+    group.add(mesh)
+    sites.push({mesh,x,z,d2:36*36})
+  }
+
   return p=>{
     group.visible=p.y<58
     if(group.visible)for(const {mesh,x,z,d2} of sites)mesh.visible=(x-p.x)**2+(z-p.z)**2<d2

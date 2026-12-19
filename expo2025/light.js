@@ -660,8 +660,9 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
         float s=loc.y;
         float d=loc.x-1.039884+.007208*s;
         vec2 limits=s< -5.35?vec2(-6.85,-5.86):s< -3.43?vec2(-4.82,-3.87):
-                    s< -2.2?vec2(-2.88,-2.63):s<.0?vec2(-1.83,-.845):
-                    s<2.1?vec2(.649,1.61):s<4.?vec2(2.59,3.57):vec2(4.64,5.);
+                    s< -2.2?vec2(-2.88,-2.63):s<-.56?vec2(-1.83,-.845):
+                    // 1985の脇。236-0、237-3とも長さ384mm。敷石と中央の暗線の接触だけを復元。
+                    s<.38?vec2(-.2785,.1055):s<2.1?vec2(.649,1.61):s<4.?vec2(2.59,3.57):vec2(4.64,5.);
         float w=clamp(aa.x+.007208*aa.y,.0008,.12);
         float dark=(1.-smoothstep(max(.0,.019-w),.019+w,abs(d)))*min(1.,.019/w);
         float cap=1.-smoothstep(-aa.y,aa.y,max(limits.x-s,s-limits.y));
@@ -930,7 +931,7 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
     if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false,roadEntry);
     float gateSlot=0.,gateRows=0.;
     // 東案内所。113-0〜3・123-0〜4の円周側は細粒。門側は106-2/4の短冊。
-    if(!mapped&&abs(P.y)<.08&&P.x>448.&&P.x<624.&&P.z> -186.&&P.z< -46.){
+    if(!mapped&&abs(P.y)<.08&&P.x>389.&&P.x<624.&&P.z> -186.&&P.z< -46.){
       vec2 q=mat2(.96,-.28,.28,.96)*(P.xz-vec2(500.,-85.6));
       float x=q.x,y=q.y;
       float arc=x< -26.99?-1.89-.498*(x+26.99):
@@ -1046,6 +1047,18 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
       float aa=clamp(.5*fwidth(side),.001,.14);
       float ink=(1.-smoothstep(max(.0,.017-aa),.017+aa,abs(side)))*min(1.,.017/aa);
       ink*=smoothstep(-.023,.023,min(lit,.511-dash));
+      // 144-2〜4、117-0〜4、116-3/4、118-1。案内所の同じ列を像の前まで通す。
+      // 従来の像の範囲と誘導線40・75・76の内側。線の外の材料境は未特定。
+      float monument=min(min(P.x-389.,433.-P.x),min(P.z+134.,-79.-P.z));
+      float north=P.z+117.788+.037875*(P.x-348.31);
+      float linkSouth=min(-74.731-.158904*(P.x-383.176),-81.95-.173973*(P.x-428.606))-P.z;
+      float between=min(min(P.x-409.8,449.-P.x),min(north,linkSouth));
+      float edgeAA=clamp(.5*fwidth(between),.0006,.07);
+      float link=max(smoothstep(.0,4.14,monument),smoothstep(-edgeAA,edgeAA,between))*(1.-green);
+      apron=max(apron,link);
+      rock*=1.-link;
+      // 細粒の表面が至近距離で小割の上まで出ないよう、案内所側と像の反射を共用。
+      gateRows=max(gateRows,max(link,branch*(1.-rock)*(1.-green)));
       vec2 span=vec2(.0753,.30);
       vec2 cell=q/span;
       cell.y+=mod(floor(cell.x),4.)*.25;
@@ -1101,17 +1114,15 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
       bool leaves=P.x>123.&&P.x<184.&&P.z> -111.&&P.z< -68.;
       bool blue=P.x> -142.&&P.x< -98.&&P.z> -136.&&P.z< -100.;
       bool rock=P.x> -255.&&P.x< -206.&&P.z>71.&&P.z<120.;
-      // 公式144-3/4、939-0/4、制作017/014/012/103。両像の前は細長い小割。
-      bool eastStatue=P.x>382.&&P.x<440.&&P.z> -140.&&P.z< -73.;
+      // 公式939-0/4。西の像の前の小割は東口と軸が違う。
       bool westStatue=P.x> -385.&&P.x< -326.&&P.z> -200.&&P.z< -126.;
-      bool statue=eastStatue||westStatue;
+      bool statue=westStatue;
       if(music||leaves||blue||rock||statue){
-        vec2 delta=P.xz-(eastStatue?vec2(413.,-105.):westStatue?vec2(-352.,-165.):music?vec2(-684.23,-340.44):leaves?vec2(151.55,-93.8):blue?vec2(-117.5,-123.56):vec2(-227.,96.));
+        vec2 delta=P.xz-(westStatue?vec2(-352.,-165.):music?vec2(-684.23,-340.44):leaves?vec2(151.55,-93.8):blue?vec2(-117.5,-123.56):vec2(-227.,96.));
         float x=delta.x,z=delta.y;
         float weight=0.;
         if(statue){
-          weight=eastStatue?min(min(x+24.,20.-x),min(z+29.,26.-z))
-                            :min(min(x+28.,25.-x),min(z+30.,32.-z));
+          weight=min(min(x+28.,25.-x),min(z+30.,32.-z));
         }else if(music){
           float crossAxis=x+.143*z;
           weight=min(min(crossAxis+9.45,12.84-crossAxis),min(z+24.7,24.5-z));
@@ -1126,7 +1137,7 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
         float grainReady=1.-smoothstep(.007,.024,px);
         vec3 fresh;
         if(leaves||music||statue){
-          vec2 axis=eastStatue?vec2(.9579,.2871):westStatue?vec2(.8463,.5327):music?vec2(.8341,.5516):vec2(.9537,.3007);
+          vec2 axis=westStatue?vec2(.8463,.5327):music?vec2(.8341,.5516):vec2(.9537,.3007);
           vec2 coord=vec2(dot(delta,axis),dot(delta,vec2(-axis.y,axis.x)));
           vec2 unit=vec2(.07525,.30);
           vec2 q=coord/unit;
@@ -1139,10 +1150,10 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
           float ripple=texture2D(grain,P.xz*1.36).r-.46555;
           vec3 tint=walkBlock;
           if(statue){
-            tint+=detail*(eastStatue?.391:.574)*(seed<.19?vec3(.13,.125,.096):seed<.58?vec3(.015,.009,-.007):vec3(-.112,-.101,-.086));
+            tint+=detail*.574*(seed<.19?vec3(.13,.125,.096):seed<.58?vec3(.015,.009,-.007):vec3(-.112,-.101,-.086));
           }else if(music)tint+=detail*(seed<.24?vec3(.118,.154,.14):seed<.58?vec3(.037,.039,.038):vec3(-.053,-.071,-.092));
           else tint*=(1.+(seed-.5)*.284*detail);
-          fresh=tint*(1.+.267*ripple)*(1.-(eastStatue?.357:.436)*max(mark.x,mark.y));
+          fresh=tint*(1.+.267*ripple)*(1.-.436*max(mark.x,mark.y));
           if(leaves){
             // 丸蓋の反対、ベンチ側で小割が終わる。弧の手前3区間が制作写真に写る。
             float band=1.04+.618*(x+4.)+.135*max(x+4.,0.)*max(x+4.,0.);
@@ -1774,12 +1785,10 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
             // 197-2/3/4の敷き分け。影の明暗とは分離し、既存の接地面の材質を変える。
             float a=road.x,b=road.y;
             float cut=263.012-.074*min(b+133.56,0.)+.126*clamp(b+133.56,0.,4.75)+.46*max(b+128.81,0.);
-            unit*=1.+walk*mix(.137,.051,smoothstep(-49.,-40.,P.z));
             // 影と夕方の色は照明から得る。青い弾性舗装とは別の細粒面。
             if(playReach>0.){
               float south=playReach*smoothstep(-33.,-12.,z);
-              unit*=1.+south*vec3(.033,.026,.009);
-              unit*=1.+south*.103*(texture2D(grain,P.xz*.93).g-.5)*(1.-smoothstep(.017,.051,px));
+              unit*=1.+south*.103*(texture2D(grain,P.xz*.93).g-.54802)*(1.-smoothstep(.017,.051,px));
             }
             float corner=clamp((a-267.)*.125,0.,1.);
             float finish=-119.169+2.219*corner*corner;
@@ -1792,7 +1801,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
               vec2 w=max(fwidth(road)*.53,vec2(.0003));
               vec2 joint=(1.-smoothstep(max(vec2(0.),.0012-w),.0021+w,gap))*min(vec2(1.),.0022/w);
               float tone=1.+.29*(noise2(floor(tile)*.857)-.5)*(1.-smoothstep(.013,.061,w.x));
-              vec3 block=walkBlock*tone*(.803+.39*sampleGrit.r)*(1.-.535*max(joint.x,joint.y));
+              vec3 block=walkBlock*tone*(1.+.39*gritDelta.r)*(1.-.535*max(joint.x,joint.y));
               unit=mix(unit,block,pavers);
             }
             // 197-4と200-2の断続溝。パラソル列の下で見えない区間は延長しない。
@@ -1928,17 +1937,13 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
             grey=1.-smoothstep(-px,px,jointLine);
             float tent=clamp(.214*(x-144.),0.,2.91);
             onPath=fade*(1.-smoothstep(-76.91-tent,-74.65-tent,z))*(1.-smoothstep(.052,.31,max(leafCover,green)));
-            float shade=smoothstep(128.51,135.73,x);
             vec2 cell=floor(cm);
             float tile=fract(47.341*fract(dot(cell,vec2(.057913,.072719))+.0339*mod(cell.x*cell.y,17.)));
-            unit=vec3(.365,.426,.577)*(.775+.267*tile+.172*sampleGrit.r+.16*grain)*(1.-.38*div);
-            course=mix(vec3(.418,.468,.605),vec3(.37,.398,.521),shade)*(.913+.146*sampleGrit.r+.067*sampleGrit.b+.421*grain);
+            unit=walkBlock*(1.+.267*(tile-.5)+.172*gritDelta.r+.16*grain)*(1.-.38*div);
+            course=walkFine*(1.+.146*gritDelta.r+.067*gritDelta.b+.421*grain);
             unit*=1.-.226*(1.-smoothstep(.002,.002+px,abs(jointLine)))*min(1.,.006/px);
-            // 186-4。幕と建物を離れる側の小割。日向では陰用の青い補正を戻す。
+            // 186-4。幕の下から日向へ同じ小割が続く。照明と影は敷材を決めた後に計算。
             if(x>145.4&&z< -81.63){
-              float plaza=smoothstep(145.4,150.76,x)*(1.-smoothstep(-85.15,-81.63,z));
-              float sunlit=(1.-after)*max(.0,dot(n,sun))*lightAt(P,n);
-              unit*=1.+plaza*sunlit*vec3(.559,.246,.008);
               // 187-3・4。細い暗線と反射。太い柱の影を路面に固定しない。蓋と路面サインは別描画。
               if(x>153.06&&x<163.92){
                 float gap=x<154.034?abs(x-153.404)-.266:x<155.903?abs(x-154.928)-.499:
