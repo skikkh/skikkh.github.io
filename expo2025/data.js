@@ -1,3 +1,4 @@
+import {releaseChildren} from './detail-assets.js'
 import {iceBlock} from './cool-spot-interior.js'
 import {discardBuffer} from './static-memory.js'
 import {volumeTexture} from './volume-layers.js'
@@ -30,6 +31,7 @@ export async function voxel(name,w,h,d){
   return t
 }
 // 画像は区画ごとに取得。携帯では長辺1024の外壁を選び、展開を直列化する。
+const fixedSurfaces=new Set(['stoneNormal','woodNormal','hinoki_planks','concrete_pavement_02','grass_ground','wear'])
 let decodeQueue=Promise.resolve()
 function check(signal){
   if(signal?.aborted)throw new DOMException('表示範囲の外です','AbortError')
@@ -60,8 +62,8 @@ async function decode(blob,name,signal){
       }
       t.image=c
     }
-    if(device==='mobile'&&/^[23]-/.test(name)&&!t.onUpdate){
-      // 静的な外壁はGPU転送が完了した時点でデコーダーの画像を解放する。
+    if(device==='mobile'&&(/^[23]-/.test(name)||fixedSurfaces.has(name))&&!t.onUpdate){
+      // 固定の外壁・舗装・木目などはGPU転送が完了した時点でデコーダーの画像を解放する。
       t.onUpdate=()=>{
         t.onUpdate=null
         t.image.removeAttribute('src')
@@ -70,24 +72,38 @@ async function decode(blob,name,signal){
     return t
   }finally{URL.revokeObjectURL(url)}
 }
-async function loadTexture(name,signal){
+function releaseImage(t){
+  if(t.image instanceof HTMLCanvasElement)t.image.width=t.image.height=1
+  else t.image?.removeAttribute?.('src')
+  t.onUpdate=null
+  t.dispose()
+}
+async function loadTexture(name,repeat,signal,upload){
   const file=modelTexture(name+'.webp',device==='mobile')
   const blob=await readModel(file,'blob',signal)
   check(signal)
-  if(device!=='mobile')return decode(blob,name,signal)
-  const run=decodeQueue.then(()=>decode(blob,name,signal))
+  const prepare=async()=>{
+    check(signal)
+    const t=await decode(blob,name,signal)
+    try{
+      t.flipY=false
+      t.anisotropy=repeat?8:4
+      if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping
+      // 取得は並列。携帯の近景は1枚を原寸のまま転送し、展開元を手放してから次へ。
+      if(upload)await upload(t,signal)
+      check(signal)
+      return t
+    }catch(error){releaseImage(t);throw error}
+  }
+  if(device!=='mobile')return prepare()
+  const run=decodeQueue.then(prepare)
   decodeQueue=run.then(()=>{},()=>{})
   return run
 }
 const cache=new Map()
-export function texture(name,repeat=false,signal){
+export function texture(name,repeat=false,signal,upload){
   if(!cache.has(name)){
-    const request=loadTexture(name,signal).then(t=>{
-      t.flipY=false
-      t.anisotropy=repeat?8:4
-      if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping
-      return t
-    })
+    const request=loadTexture(name,repeat,signal,upload)
     request.catch(()=>{if(cache.get(name)===request)cache.delete(name)})
     cache.set(name,request)
   }
@@ -99,7 +115,7 @@ async function facades(){
   const data=await unpack('facades'),n=new DataView(data).getUint32(0,true)
   return {data,start:n+4,parts:JSON.parse(text.decode(new Uint8Array(data,4,n)))}
 }
-export async function loadMeshes(name,material,signal){
+export async function loadMeshes(name,material,signal,upload){
   const [raw,info]=await Promise.all([unpack(name,signal),name==='timber'?null:(facadeTable??=facades())]),data=new DataView(raw)
   let i=0
   const uint=()=>{i+=4;return data.getUint32(i-4,true)}
@@ -146,7 +162,7 @@ export async function loadMeshes(name,material,signal){
     const jobs=parts.map(({label})=>{
       if(!label)return null
       const shared=cache.has(label)
-      const job=texture(label,false,signal)
+      const job=texture(label,false,signal,upload)
       if(!shared)owned.set(label,job)
       return job
     })
@@ -168,10 +184,11 @@ export async function loadMeshes(name,material,signal){
 function releaseTexture(label,job=cache.get(label)){
   if(!job||cache.get(label)!==job)return
   cache.delete(label)
-  job.then(t=>{t.image?.removeAttribute?.('src');t.dispose()},()=>{})
+  job.then(releaseImage,()=>{})
 }
-export function freeMeshes(meshes){
+export function freeMeshes(meshes,renderer){
   for(const m of meshes){
+    releaseChildren(m,renderer)
     m.removeFromParent()
     m.geometry.dispose()
     if(Array.isArray(m.material))m.material[0].dispose()

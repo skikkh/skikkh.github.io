@@ -1,3 +1,4 @@
+import {attachDetail} from './detail-assets.js'
 // イタリア館 入口の二段のアーチと館名。原版の面とUVを一度だけ使い、既存の投光と重ねない。
 import * as T from './lib/three.module.min.js'
 const spans=[[0,2358],[2382,3204],[3312,3361],[3388,3488],[4484,4496],[4528,4540],[4560,4700],[4760,4816],[4836,4856],[10200,10202]]
@@ -46,7 +47,7 @@ export function italyFoyer(meshes,light){
  mat.fragmentShader=mat.fragmentShader.replace(end,coating+end)
  const m=new T.Mesh(g,mat);m.name=label
  for(const [a,b] of spans)for(let j=a*3;j<b*3;j+=3)I[j+1]=I[j+2]=I[j]
- index.needsUpdate=true;src.add(m);fibre(src,light);italyPlanting(src,light)
+ index.needsUpdate=true;attachDetail(src,m);fibre(src,light);italyPlanting(src,light)
 }
 
 // 側面だけに i-Mesh の透けを持たせる。頂部の見切り、脚、厚さ30cmの前縁は原版。
@@ -89,7 +90,7 @@ function fibre(src,light){
  const m=new T.Mesh(g,mat)
  m.name='第18便047 鉱物繊維の両側面'
  for(const [a,b] of cloth)for(let j=a*3;j<b*3;j+=3)I[j+1]=I[j+2]=I[j]
- index.needsUpdate=true;src.add(m)
+ index.needsUpdate=true;attachDetail(src,m)
 }
 
 // MCA写真8、i-Mesh俯瞰9、リングからの夜景。軒からの距離と奥行きは屋根の立上りを原点とする。

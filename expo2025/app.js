@@ -238,7 +238,7 @@ const adaptive=applePhone&&!lightweight
 if(adaptive)scale=.73
 // canvas.width/height を変更すると直前のフレームは消える。イベントや描画後は
 // 予約だけを行い、次に実際に描画するフレーム内で寸法を反映する。
-let needsResize=true,fastWindows=0
+let needsResize=true,settling=false,fastWindows=0
 let lastActive=-1,lastDraw=-1,nextStill=-1
 const pose=new Float64Array(32)
 function resize(){needsResize=true;lastActive=-1}
@@ -258,7 +258,7 @@ function stillView(t){
   return t-lastActive>900
 }
 function fitScene(){
-  if(!needsResize||!world||stop||!innerWidth||!innerHeight)return
+  if(!needsResize||!world||stop||!innerWidth||!innerHeight||settling)return
   needsResize=false
   const cap=lightweight?520000:adaptive?940000:small?1160000:2640000
   const fixed=body.dataset.mode==='camera'
@@ -303,6 +303,10 @@ function drawFrame(t,initial=false){
   lastDraw=t
   world.post.walkLight.value=!show.active&&!gallery.active&&(nav.focus.mode==='walk'||nav.focus.mode==='roof')?1:0
   const ready=world.render(elapsed,mainClock,initial)
+  if(initial&&ready&&!stop){
+    $('#loading').value=98
+    startup?.progress?.(98,'建物の光と質感を仕上げています')
+  }
   if(ready)return ready.then(()=>{if(!stop)endFrame(last=lastDraw=performance.now(),false)})
   endFrame(t,still)
 }
@@ -337,10 +341,16 @@ async function start(){
     resize()
     // 縦横切替やアドレスバーのアニメーション途中のサイズで描画先を作り直さない。
     let resizeTimer
-    addEventListener('resize',()=>{
+    function viewportChanged(){
       clearTimeout(resizeTimer)
-      resizeTimer=setTimeout(resize,120)
-    },{signal:modelSignal})
+      // 同一の寸法変更をアドレスバーと画面回転の両方から受けることがある。
+      // 変更中の自動調整も最後の実寸で一度だけ適用する。
+      settling=small&&canvas.width>1&&!loading&&body.dataset.mode!=='camera'
+      if(settling)world.changingSize(140)
+      resizeTimer=setTimeout(()=>{settling=false;resize()},120)
+    }
+    addEventListener('resize',viewportChanged,{signal:modelSignal})
+    addEventListener('pageshow',e=>{if(e.persisted)viewportChanged()},{signal:modelSignal})
     modelSignal.addEventListener('abort',()=>clearTimeout(resizeTimer),{once:true})
     const ui={spot,engaged,knob:$('#stick b'),message}
     field.attach(world,musicPoint,musicTime)
@@ -367,6 +377,11 @@ async function start(){
       if(stop)return
       if(cameras[+params.get('cam')-1])cams.choose(+params.get('cam')-1)
     }
+    // 視点と時刻が確定した。地点固有のデータ待ちを組立時間から分ける。
+    if(pending||nav.focus.mode==='walk'||nav.focus.mode==='roof'){
+      $('#loading').value=93
+      startup?.progress?.(93,pending?'演目を読み込んでいます':nav.focus.mode==='roof'?'屋上を読み込んでいます':'周囲の建物を読み込んでいます')
+    }
     if(pending)await show.start(pending,params.has('at')?Number(params.get('at')):undefined,params.get('view'))
     else if(nav.focus.mode==='roof'){
       await world.landscape.loadRoof().catch(e=>console.warn('屋上の草地の取得を延期',e))
@@ -378,10 +393,13 @@ async function start(){
     if(stop)return
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden&&!stop)resume.save(nav,clock,show.active||gallery.active,true)
+      if(!document.hidden&&!stop)viewportChanged()
     },{signal:modelSignal})
+    $('#loading').value=94
     startup?.progress?.(94,'光と影を準備しています')
     await new Promise(requestAnimationFrame)
     if(stop)return
+    $('#loading').value=97
     startup?.progress?.(97,'最初の景色を描いています')
     await drawFrame(performance.now(),true)
     $('#loading').value=100

@@ -1,3 +1,12 @@
+import {reflectPanes} from './reflecting-pane.js'
+import {myakuEave} from './myaku-eave.js'
+import {myakuService} from './myaku-service.js'
+import {coCloud} from './co-cloud.js'
+import {coCloudDistant} from './co-cloud.js'
+import {myakuEntry} from './myaku-entry.js'
+import {commonsCOpen} from './commons-c-open.js'
+import {commonsCorners} from './commons-corners.js'
+import {nomoFan} from './nomo-fan.js'
 import {lifeEntrance,lifePlinth} from './life-entrance.js'
 import {jellyHill} from './jelly-hill.js'
 import {jellyVerge} from './jelly-verge.js'
@@ -111,6 +120,9 @@ import {kuroshio} from './kuroshio.js'
 import {seasons} from './korea.js'
 import {infiniteGarden} from './infinite.js'
 import {parvis} from './statues.js'
+import {sideMarbles,sideVeil} from './side-marbles.js'
+import {eastGable} from './east-gable.js'
+import {nomoSteps} from './nomo-steps.js'
 import {france,gateSigns} from './france.js'
 import {registration} from './registration.js'
 import {staff} from './score.js'
@@ -221,6 +233,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   canadaName(ring,light)
   scene.add(...low,...ring)
   await parvis(scene,light,ring)
+  await sideMarbles(scene,light,ring)
   italyLeft(scene,ring,light)
   const austria=await staff(scene,light,ring,gateSigns)
   const gateways=await portals(scene,light)
@@ -256,7 +269,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const toiletSites=siteFittings(scene,light,terrainMap.ground)
   skyFacilities(scene,light,ring,toiletSites)
   const entries=await sills(scene,light,craft.letters,ring,low,mobile)
+  coCloudDistant(byGroup['49'].lo,light,scene)
+  commonsCorners(byGroup['37'].lo,light,scene)
   commonsFDoor(scene)
+  commonsCOpen(scene,light)
   const pair=await monuments(scene,light,craft.letters,terrainMap.ground)
   const korean=await seasons(scene,light,craft.letters,low,mobile)
   const spanish=await kuroshio(scene,light,low)
@@ -276,6 +292,36 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
 
   let now=0,last=-10,lastShadow=-10,pending=null,loading=null
   let selected=[]
+  // ブラウザの寸法変更と近景の画像転送を同じ描画周期に集中させない。
+  let resizingUntil=0,lastTransfer=-Infinity
+  function changingSize(ms){
+    if(mobile)resizingUntil=performance.now()+ms
+  }
+  function transfer(t,signal){
+    return new Promise((resolve,reject)=>{
+      let frame=0
+      const cancel=()=>{
+        cancelAnimationFrame(frame)
+        reject(new DOMException('近景の読み込み中止','AbortError'))
+      }
+      function next(stamp){
+        if(signal.aborted){cancel();return}
+        if(document.hidden||stamp<=resizingUntil||stamp<=lastTransfer){
+          frame=requestAnimationFrame(next)
+          return
+        }
+        signal.removeEventListener('abort',cancel)
+        try{
+          renderer.initTexture(t)
+          lastTransfer=stamp
+          resolve()
+        }catch(error){reject(error)}
+      }
+      if(signal.aborted){cancel();return}
+      signal.addEventListener('abort',cancel,{once:true})
+      frame=requestAnimationFrame(next)
+    })
+  }
   function rank(pos){
     for(const g of groups){
       g.d=Infinity
@@ -288,7 +334,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='5')turkiye.group.visible=false
     if(g.key==='60')refund.group.visible=false
     if(g.key==='4')craft.active=false
-    freeMeshes(g.hi);g.hi=null;g.lo.forEach(m=>m.visible=true)
+    freeMeshes(g.hi,renderer);g.hi=null;g.lo.forEach(m=>m.visible=true)
     lastShadow=-10
   }
   function install(g,meshes){
@@ -379,6 +425,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='46')powerSkin(meshes,light)
     if(g.key==='46')womenTrellis(meshes,light)
     if(g.key==='46'){nomoShell(meshes,light);applyNomo(meshes)}
+    if(g.key==='46')nomoSteps(meshes,light)
     if(g.key==='13')cornerSlats(meshes,light)
     if(g.key==='13')rinnLight(meshes,light)
     if(g.key==='70')romaniaEntries(meshes,light)
@@ -388,6 +435,14 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
     pavilionNight(g.key,meshes)
     pavilionDepth(g.key,meshes)
+    if(g.key==='47')sideVeil(meshes)
+    if(g.key==='0')eastGable(meshes,light)
+    if(g.key==='49')coCloud(meshes,light)
+    if(g.key==='47')myakuEntry(meshes,light)
+    if(g.key==='47')myakuService(meshes,light)
+    if(g.key==='47')myakuEave(meshes,light)
+    if(g.key==='37')commonsCorners(meshes,light)
+    if(g.key==='46')nomoFan(meshes,light)
     if(g.key==='53'){
       lifeEntrance(meshes,light,hill)
       meshes.push(jellyVerge(T,light))
@@ -410,12 +465,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         // 60区画へ入るまで鏡膜の高精細な面は不要。音の位置・遠景・待機列は常駐。
         if(g.key==='60')await pavilion.prepare(signal)
         if(signal.aborted)continue
-        meshes=await loadMeshes('b'+g.key,buildingMat,signal)
-        if(signal.aborted||!selected.includes(g)){freeMeshes(meshes);continue}
+        meshes=await loadMeshes('b'+g.key,buildingMat,signal,mobile?transfer:null)
+        if(signal.aborted||!selected.includes(g)){freeMeshes(meshes,renderer);continue}
         install(g,meshes)
         g.retries=0;g.retryAt=0
       }catch(error){
-        if(meshes)freeMeshes(meshes)
+        if(meshes)freeMeshes(meshes,renderer)
         if(signal.aborted)continue
         if(film||g.frVisit)throw error
         g.retries=(g.retries||0)+1
@@ -449,8 +504,11 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     return pending
   }
   function size(width,height){
+    changingSize(38)
+    // 旧寸法のオフスクリーン描画先を解放してから画面を拡張。
+    post.resize(width,height)
     renderer.setSize(width,height,false)
-    post.resize(width,height);jets.material.uniforms.pixelHeight.value=height
+    jets.material.uniforms.pixelHeight.value=height
     camera.aspect=width/height;camera.updateProjectionMatrix()
   }
   // 最初に見える物体だけをまとめてリンクする。描画・画質の選択は既存のまま。
@@ -481,7 +539,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     tm.update(camera,seconds)
     austria.update(camera.position,!!byGroup['52']?.hi)
     gateways.update(camera.position,seconds)
-    if(!film && now-last>.42){
+    // 携帯の最初の一枚は選んだ入口の原寸近景で描く。次の区画は初回コンパイル後に選ぶ。
+    if(!film && !(initial&&mobile) && now-last>.42){
       last=now
       detail(camera.position).catch(e=>console.warn('近景の読み込み',e))
     }
@@ -508,7 +567,11 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       renderer.setRenderTarget(post.rt)
       try{
         if(initial&&renderer.extensions.has('KHR_parallel_shader_compile')){
-          return renderer.compileAsync(batch,camera,scene).then(()=>{
+          if(mobile&&renderer.isWebGLRenderer)draw.firstSurfaces(batch,frustum,camera.position)
+          const ready=mobile&&renderer.isWebGLRenderer?
+            post.prepare(batch,scene,!lightweight&&!active&&jets.material.uniforms.mode.value===0&&post.lens.value<.001):
+            renderer.compileAsync(batch,camera,scene)
+          return ready.then(()=>{
             if(!modelSignal.aborted)paint(seconds,travelClock,active)
           })
         }
@@ -534,6 +597,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     const newReflection=pavilion.update(camera,travelClock,byGroup['60'])
     waReflection?.(camera,!!byGroup['17']?.hi)
     infinity.update(camera,seconds)
+    reflectPanes(renderer,scene,camera)
     post.begin(active||jets.material.uniforms.mode.value!==0,lightweight,newReflection)
     try{
       draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
@@ -556,5 +620,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,detail,db,groups,guide,fittings}
+  return {hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,detail,db,groups,guide,fittings}
 }

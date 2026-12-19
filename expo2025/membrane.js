@@ -228,6 +228,27 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     for(const m of pending.lo)m.visible=!on
     for(const m of pending.hi)m.visible=on
   }
+  // 初めて鏡面に入る背後の材質を、6方向のうち次に使う分だけ先にリンクする。
+  // 入力と表示を止めず、完成した6面の切り替え・寸法・反射時刻は従来と同じ。
+  const parallel=mobile&&renderer.isWebGLRenderer&&renderer.extensions.has('KHR_parallel_shader_compile')
+  const warm=new Uint8Array(6)
+  function preparedFace(view){
+    if(!parallel||front||warm[face]===2)return true
+    if(warm[face]===1)return false
+    const slot=face
+    const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse))
+    const batch=new T.Group()
+    scene.traverseVisible(m=>{
+      if(m.material&&m.layers.test(view.layers)&&(m.isMesh||m.isLine||m.isPoints)&&
+        (!m.frustumCulled||frustum.intersectsObject(m)))batch.children.push(m)
+    })
+    warm[slot]=1
+    renderer.compileAsync(batch,view,scene).then(()=>{warm[slot]=2},e=>{
+      warm[slot]=2
+      if(!modelSignal.aborted)console.warn('鏡面の先行準備',e)
+    })
+    return false
+  }
   function captureFace(){
     if(!back)back=makeTarget()
     const target=renderer.getRenderTarget(),index=renderer.getActiveCubeFace()
@@ -242,6 +263,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
       renderer.xr.enabled=false
       texture.mipmapsAutoUpdate=face===5&&mips
       renderer.setRenderTarget(back,face)
+      if(!preparedFace(camera.children[face]))return false
       renderer.render(scene,camera.children[face])
     }finally{
       texture.mipmapsAutoUpdate=mips

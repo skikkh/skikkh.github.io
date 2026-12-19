@@ -1,3 +1,4 @@
+import {attachDetail} from './detail-assets.js'
 // いのちめぐる冒険 北側の積層セル。原版の面とUVを一度だけ使い、既存の投光と重ねない。
 import * as T from './lib/three.module.min.js'
 const spans=[[1408,1480],[1620,4538],[5146,5650]]
@@ -53,5 +54,5 @@ export function cellCourt(meshes,light){
  mat.fragmentShader=mat.fragmentShader.replace(end,coating+end)
  const m=new T.Mesh(g,mat);m.name=label
  for(const [a,b] of spans)for(let j=a*3;j<b*3;j+=3)I[j+1]=I[j+2]=I[j]
- index.needsUpdate=true;src.add(m)
+ index.needsUpdate=true;attachDetail(src,m)
 }

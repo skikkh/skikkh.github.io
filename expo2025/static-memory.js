@@ -65,3 +65,14 @@ export function releaseRing(ring){
     for(const a of [g.attributes.position,g.attributes.uv,g.index])a.onUpload(releaseArray)
   }
 }
+
+// 以後描き換えない印刷面専用。転送済みの全ミップはGPU側に保ち、作画用領域だけを返す。
+// 動画・地図UI・時刻で変わる面には使わない。再作成する表示板は次の入場時に原寸で描き直す。
+export function fixedPrint(texture){
+  if(innerWidth>=800&&navigator.maxTouchPoints<=1)return
+  texture.onUpdate=t=>{
+    t.onUpdate=null
+    const canvas=t.image
+    if(canvas instanceof HTMLCanvasElement)canvas.width=canvas.height=1
+  }
+}

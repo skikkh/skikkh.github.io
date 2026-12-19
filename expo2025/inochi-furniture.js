@@ -1,3 +1,4 @@
+import {fixedPrint} from './static-memory.js'
 // Inochi-01、会期点群 06OC95980D。地図・名称標・幟と六灯の柱。
 // 旗と照明は会期記録にあるこの位置だけ。樹木側の除外処理は植栽に集約。
 import * as T from './lib/three.module.min.js'
@@ -128,6 +129,7 @@ export function inochiFurniture(scene,light,nav,batch){
 
   const texture=new T.CanvasTexture(parkDirectory(nav))
   texture.anisotropy=4
+  fixedPrint(texture)
   const paper=light.material(5,texture,[1,1,1])
   paper.side=T.DoubleSide
   paper.fragmentShader=paper.fragmentShader.replace('vec3 base=tint*col;','vec3 base=texture2D(tex,U).rgb;')

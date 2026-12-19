@@ -1,3 +1,11 @@
+import {myakuServiceBlocked} from './myaku-service.js'
+import {coEntryBlocked} from './co-cloud.js'
+import {myakuSideBlocked} from './myaku-entry.js'
+import {commonsCLeaf} from './commons-c-open.js'
+import {commonsSideBlocked} from './commons-corners.js'
+import {nomoFanBlocked} from './nomo-fan.js'
+import {marbleLampBlock} from './side-marbles.js'
+import {eastGableBlocked} from './east-gable.js'
 import {lifeWater} from './basins.js'
 import {lifeWay} from './life-entrance.js'
 import {shinePass} from './shine-porch.js'
@@ -175,6 +183,14 @@ export function controls(world,canvas,ui){
     return inside
   }
   function ground(x,z){
+    if(coEntryBlocked(x,z))return false
+    if(myakuSideBlocked(x,z))return false
+    if(myakuServiceBlocked(x,z))return false
+    if(commonsSideBlocked(x,z))return false
+    if(commonsCLeaf(x,z))return false
+    if(nomoFanBlocked(x,z))return false
+    if(marbleLampBlock(x,z))return false
+    if(eastGableBlocked(x,z))return false
     if(atUtilityGlass(x,z)||lifeWater(world.scene,x,z))return false
     if(x>7.16&&x<15.37&&z>64.66&&z<71.68&&(inWestPool(x,z,smallPoolWest)||inWestPool(x,z,smallPoolEast)))return false
     if(x> -1.10&&x<6.52&&z>38.46&&z<59.0){

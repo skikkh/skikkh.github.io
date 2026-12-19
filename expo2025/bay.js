@@ -207,7 +207,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     mat.reflection=wrap(sheet.target.texture)
     mat.mirrored=wrap(sheet.projection)
   }
-  return (camera,render=true,targetBuffer)=>{
+  const draw=(camera,render=true,targetBuffer)=>{
     const p=camera.position,u=light.uniforms
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const poolView=pools.update(p,frustum),grove=park.update(p)
@@ -281,4 +281,15 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     park.water.visible=false
     pools.layer.visible=false
   }
+  // 水面は鏡像に入り込まないよう、画面を描く間だけ表示している。
+  // 入口の視野に入る分は通常の地形と同時に準備できるようにする。
+  draw.firstSurfaces=(batch,view,p)=>{
+    if(view.intersectsObject(surface))batch.children.push(surface)
+    for(const m of pools.water.children){
+      const sphere=m.geometry?.boundingSphere
+      if(sphere&&sphere.distanceToPoint(p)<136&&view.intersectsSphere(sphere))batch.children.push(m)
+    }
+    for(const {bounds,mesh} of park.patches)if(view.intersectsBox(bounds))batch.children.push(mesh)
+  }
+  return draw
 }

@@ -153,6 +153,7 @@ const hashes={
   "model/cloud.dat": "c696106156",
   "model/commons-front.dat": "6b13c588ff",
   "model/concrete_pavement_02.webp": "eff91dcbbd",
+  "model/cour-marble.dat": "a8b2d8a13a",
   "model/cross-beams.dat": "02736a1d98",
   "model/crown.webp": "d6db33af5b",
   "model/curtain.webp": "a0dfbfd067",

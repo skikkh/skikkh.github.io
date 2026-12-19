@@ -1,3 +1,4 @@
+import {fixedPrint} from './static-memory.js'
 // 東は2列と曲線、西は4列と横断路2本。旗順と数値の根拠・未確定区間は統合.mdを参照。
 import * as T from './lib/three.module.min.js'
 import {flagPlayback} from './flag-weave.js'
@@ -87,6 +88,7 @@ function clothMaterial(light){
  })
  const tex=new T.CanvasTexture(canvas)
  tex.anisotropy=4
+ fixedPrint(tex)
  const mat=light.material(16,tex)
  // 旗は両面共用の薄い布。裏は透けた向きで、両面の法線に稜線が出ないようにする。
  mat.fragmentShader=mat.fragmentShader

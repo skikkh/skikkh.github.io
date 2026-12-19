@@ -220,7 +220,7 @@ export async function scenery(scene,light,nav,mobile,ring){
   const updatePots=philippinePots(scene,light,ring)
   bambooBeds(scene,light,ring,nav.park.ground)
   const updateBritish=britishGarden(scene,light,ring)
-  const updateStreet=ringStreet(scene,light,nav,batch)
+  const updateStreet=ringStreet(scene,light,nav,batch,mobile)
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
   const updatePlaza=plazaLamps(scene,light,nav,batch)
   treeView(scene,light.cutouts)

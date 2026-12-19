@@ -484,7 +484,8 @@ export function addShinePorch(meshes,light){
   shell(body);doors(body,letter);rig(body,letter)
   const m=body.mesh(shade(light),'一般施設058')
   dotMap(m)
-  const t=light.material(0,notice(),[1,1,1])
+  const page=notice(),t=light.material(0,page,[1,1,1])
+  t.addEventListener('dispose',()=>page.dispose())
   t.fragmentShader=t.fragmentShader.replace('if(any(isnan(result))',`
     if(U.y<.38)result=mix(result,base*(.78-max(after,night)*.45),.73);
     else result=mix(result,base*vec3(.64,.49,.416),.58*(1.-max(after,night)));

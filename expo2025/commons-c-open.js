@@ -1,0 +1,143 @@
+// コモンズCの来場者側。VR Daichi-18、会期撮影の2913〜2921秒と夜690・692秒。
+// S01の既存両扉から左の二枚と右側の一枚を小窓、握りごと外へ回す。
+import * as T from './lib/three.module.min.js'
+const hinges=[18.544,21.812,36.197]
+export function commonsCLeaf(x,z){
+ if(x< -140||x> -120||z< -107||z> -100)return false
+ const u=-(x+102.8622)*.9966841-(z+100.67944)*.0813677
+ const d=(x+102.8622)*.0813677-(z+100.67944)*.9966841
+ if(d<-.08||d>1.858)return false
+ for(const h of hinges)if((u-h-(h<19?.043:-.043))**2+Math.max(0,d-1.63)**2<.226**2)return true
+ return false
+}
+export function commonsCOpen(scene,light){
+ const group=scene.getObjectByName('コモンズ-C　正面')
+ if(!group||group.getObjectByName('添付11 正面の開口と見込み'))return
+ const changes=[],back=[]
+ for(const [kind,name,count,limit] of [[0,'鉄骨・立体文字・国旗',7387,108],[1,'戸金物・案内文字',3082,72],[2,'ガラス',104,12]]){
+  const g=group.children.find(m=>m.name===name)?.geometry
+  if(!g||g.attributes.position.count!==count)return
+  const p=g.attributes.position,c=g.attributes.color.array
+  const ids=new Set()
+  for(let i=0;i<count;i++){
+   const u=p.getX(i),d=p.getZ(i),y=p.getY(i)
+   if(y>3.28||!(u>18.545&&u<21.811||u>34.565&&u<36.18))continue
+   const tint=(c[3*i]<<16)|(c[3*i+1]<<8)|c[3*i+2]
+   if(kind===0&&!(tint===0x151c24||tint===0x4b515c||tint===0x363c44&&(u>18.59&&u<21.76||u>34.6&&u<36.15)))continue
+   if(kind===1&&!(u>20.05&&u<20.31||u>34.62&&u<34.71))continue
+   const h=hinges[u<20.178?0:u<30?1:2],sign=h<19?1:-1
+   changes.push([p,i,h-sign*d,y,sign*(u-h)+.013])
+   ids.add(i)
+  }
+  if(ids.size!==limit)return
+  const I=g.index.array
+  for(let i=0;i<I.length;i+=3){
+   const a=ids.has(I[i])
+   if(a!==ids.has(I[i+1])||a!==ids.has(I[i+2]))return
+  }
+  if(kind===0){
+   for(const i of [1860,1864,2600,2605,5027,5031,5563,5567]){
+    if(Math.abs(p.getZ(i)+.132)>.001)return
+    back.push([p,i,-5.97])
+   }
+   for(const i of [2838,2846,4838,4846]){
+    if(Math.abs(p.getZ(i)+.355)>.001)return
+    back.push([p,i,-5.97])
+   }
+  }
+ }
+ for(const [p,i,x,y,z]of changes)p.setXYZ(i,x,y,z)
+ for(const [p,i,z]of back)p.setZ(i,z)
+ for(const m of group.children){
+  if(!m.geometry)continue
+  m.geometry.attributes.position.needsUpdate=true
+  m.geometry.computeBoundingSphere()
+ }
+ const P=[],C=[],U=[],I=[]
+ function face(q,c,k=0){
+  const s=P.length/3
+  for(let i=0;i<4;i++){
+   P.push(...q[i]);C.push((c>>16)/255,((c>>8)&255)/255,(c&255)/255)
+   U.push(k+(i===1||i===2?.75:0),i<2?0:1)
+  }
+  I.push(s,s+1,s+2,s,s+2,s+3)
+ }
+ function box(x,y,z,w,h,t,c,k=0){
+  const a=[],b=[]
+  for(const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
+   a.push([x+i*w*.5,y+j*h*.5,z+t*.5]);b.push([x+i*w*.5,y+j*h*.5,z-t*.5])
+  }
+  face(a,c,k);face(b,c,k)
+  for(let i=0;i<4;i++)face([a[i],a[(i+1)%4],b[(i+1)%4],b[i]],c,k)
+ }
+ // 入口に立って見える天井、吊り照明、奥のモンテネグロ表示。右側は映像の原画を使用しない。
+ // 初回の見込みが扉幅で行き止まるため、実際に覗ける左右の視野をひと続きにする。
+ // 散策で見える長方形の照明、天井、吸込口付近。上部の暗い範囲と昼夜の明るさを分離する。
+ for(const end of [15.86,38.85])box(end,1.91,-3.22,.047,3.836,6.29,0x767778,2)
+ box(27.355,.013,-3.051,22.97,.022,6.13,0x88888a,2)
+ box(27.355,3.854,-3.22,22.97,.035,6.36,0x282a2f,2)
+ box(27.355,1.892,-5.818,22.97,3.816,.036,0x424349,2)
+ box(27.355,3.519,-.19,22.97,.68,.054,0x333439,2)
+ for(const x of [20.178,34.563]){
+  box(x,3.145,-.098,3.268,.07,.139,0x56585e)
+ }
+ for(const x of [20.76,27.01,33.12]){
+  box(x,3.587,-3.013,.428,.257,5.46,0x747369,2)
+  for(const z of [-1.81,-3.9]){
+   box(x,3.453,z,.329,.028,.48,0x48494a,2)
+   box(x-.48,3.26,z+.38,.916,.056,.085,0x383b40,2)
+   box(x-.48,3.22,z+.38,.914,.024,.067,0xf9f3de,4)
+  }
+ }
+ // 入口周辺の開口を横切る展示の壁。図柄や映像内容を描かない。
+ for(const x of [24.12,28.74,33.54]){
+  box(x,1.553,-5.503,4.57,3.10,.084,0xd4d5cc,2)
+  box(x,1.481,-5.421,3.74,2.75,.051,0xbbbbb3,2)
+ }
+ for(const x of [24.48,26.73,29.29,32.62]){
+  box(x,1.61,-5.36,.69,2.63,.065,x<26?0x79a7af:0xbab099,2)
+ }
+ for(let i=0;i<9;i++){
+  const t=i*.58,dx=.43*Math.cos(t),dz=.43*Math.sin(t),x=18.56+.416*i,z=-3.43+.14*Math.cos(i*1.32),y=2.684+.041*(i%4)
+  const a=x-dx,b=z-dz,c=x+dx,e=z+dz
+  face([[a,y,b],[c,y,e],[c,y+.024,e],[a,y+.024,b]],0xfff1d2,4)
+  box(x,(3.8+y)*.5,z,.006,3.8-y,.006,0x292b32,2)
+ }
+ for(const x of hinges){
+  const s=x<19?1:-1
+  box(x+s*.05,3.099,.18,.071,.065,.231,0x868889)
+  box(x+s*.091,3.14,.08,.153,.019,.029,0x8e9399)
+ }
+ box(19.874,1.436,-4.213,4.622,2.81,.073,0x999a97,8)
+ box(20.46,1.376,-4.156,1.172,1.09,.042,0x393a3d,2)
+ box(20.46,1.376,-4.128,1.107,1.042,.02,0x84989a,2)
+ box(35.834,1.45,-4.98,2.982,2.87,.07,0xb4b6b6,2)
+ box(35.74,1.628,-4.935,.806,2.34,.067,0x8da9ac,2)
+ // 夜の右扉上の白い小掲示は字を確定できない。
+ box(33.801,1.812,.002,.337,.224,.008,0xc3c1b7)
+ const canvas=document.createElement('canvas');canvas.width=768;canvas.height=72
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='#fff';ctx.textBaseline='middle';ctx.textAlign='center'
+ ctx.font='600 47px "Hiragino Sans",sans-serif'
+ ctx.fillText('モンテネグロ',122,36,225)
+ ctx.font='600 42px Arial,sans-serif'
+ ctx.fillText('MONTENEGRO',636,36,247)
+ face([[18.749,2.047,-4.164],[21.583,2.047,-4.164],[21.583,2.313,-4.164],[18.749,2.313,-4.164]],0xffffff,6)
+ const g=new T.BufferGeometry()
+ for(const [tag,pts,count]of [['position',P,3],['color',C,3],['uv',U,2]])g.setAttribute(tag,new T.Float32BufferAttribute(pts,count))
+ g.setIndex(I)
+ const m=light.material(0,null,[1,1,1],true),tex=new T.CanvasTexture(canvas)
+ tex.anisotropy=4;m.uniforms.cDoorSign={value:tex};m.addEventListener('dispose',()=>tex.dispose())
+ const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+ m.fragmentShader='uniform sampler2D cDoorSign;\n'+m.fragmentShader.replace(end,`
+   if(U.x>7.5)result=base*mix(.56,.72,max(night,after));
+   else if(U.x>5.5){
+    if(texture2D(cDoorSign,vec2((U.x-6.)/.75,U.y)).a<.34)discard;
+    result=vec3(1.91,1.39,.64);
+   }else if(U.x>3.5)result=vec3(1.37,1.18,.89);
+   else if(U.x>1.5)result=base*mix(.65,1.04,max(night,after));
+ `+end)
+ const aperture=new T.Mesh(g,m)
+ aperture.name='添付11 正面の開口と見込み'
+ group.add(aperture)
+}

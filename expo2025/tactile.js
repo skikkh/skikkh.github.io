@@ -181,7 +181,9 @@ function survey(){
         // 188-0/2 と 189-0/4 の灰縁。北側の折れから190-2/3/4は別幅。
         const wind=name==='西交通'&&j<=3||name==='西交通北'&&j<=12||name==='北端枝'||name==='未来枝'
         const black=name==='画廊枝'&&p!==34?0:name==='未来枝'&&q===木壁の前?0:wind?風の縁:name==='西交通北'&&(q===飛行折れ||q===飛行門)?4:(name==='東内'&&(j===4||j===5)||name==='光'&&j===1)?9:name==='東内'&&(j===6||j===7)?10:name==='東内'&&(j===8||j===9)?11:(name==='森東'&&j===3||name==='東内'&&j===1)?8:name==='東内'&&j===2?6:name==='西交通南'&&j===9?7:name==='東門横'||name==='東案内西'?4:name==='東案内東'||(name==='東壁沿'&&q===東案内+2)?5:name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
-        runs.push({a:add(p,q,black),b:add(q,p,black),black:black||name==='暮らし枝'})
+        // 170-4/0 と169-3。両側の暗い見切りは主列の300mmとは別幅。折れの切り口は共通。
+        const trim=name==='光'&&j>=6&&j<=8?-2:black
+        runs.push({a:add(p,q,trim),b:add(q,p,trim),black:trim||name==='暮らし枝'})
       }
     }
   }
@@ -260,6 +262,9 @@ const inochiTile=new Map([
   [ochre,[187,160,157]],[face,[193,165,163]],[rib,[203,174,172]],
   [foot,[156,128,125]],[edge,[141,115,113]]
 ])
+const playEdge=[54,56,74]
+// 直射の強さを残し、突条・面・面取りを別に調整。
+const playTone=new Map([[ochre,[176,149,149]],[face,[181,156,155]],[rib,[187,161,160]],[foot,[138,111,115]],[edge,[127,103,108]]])
 // 広場側の横断蓋は既存の gate-approach.js の上端+12mm。両端を1枚でまたぐ。
 function crossingLip(x,z){
   // 東坂手前のすり付け。架台の高さを敷材に合わせる。
@@ -293,6 +298,9 @@ function batch(ground,upper=false){
     if(upper){
       // 木床上の基板・突起。乗場と降り口まで同じ配合。地上の色は下で区別する。
       rgb.push(color[0]*.674,color[1]*.785,color[2]*.82+59)
+    }
+    else if(x>233.65&&x<311.08&&z> -36.5&&z<1.5&&playTone.has(color)){
+      rgb.push(...playTone.get(color))
     }
     // 6-1〜3、7-3/4。南東の最初の折れで両側の配合がゼロになり、遠方も含め元の強い黄に戻るのを防ぐ。
     else if(x>2.146&&x<19.434&&z>74&&z<79&&inochiTile.has(color)&&
@@ -565,8 +573,8 @@ function lineSurface(g,run,near){
     const taper=Math.min(1,(p[1]-39.53)/2,(61.1-p[1])/3)
     return baseFrame(s,w+Math.sign(w)*Math.min(1,(Math.abs(w)-.15)/.071)*.016*taper)
   }
-  const edging=black>=9?islandEdge:black===8?commonsEdge:black===6?leafEdge:black===7?noteEdge:black===3?forestEdge:black===2?signatureEdge:blackEdge
-  const border=black===風の縁?.075:black===9?.101:black===10?.084:black===11?.058:black===8?.112:black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
+  const edging=black===-2?playEdge:black>=9?islandEdge:black===8?commonsEdge:black===6?leafEdge:black===7?noteEdge:black===3?forestEdge:black===2?signatureEdge:blackEdge
+  const border=black===-2?.060:black===風の縁?.075:black===9?.101:black===10?.084:black===11?.058:black===8?.112:black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
   if(!near){
     const w=.15
     // 同じ高さが続く区間は端の切り口を保って面を統合。勾配があれば枚ごとに採る。

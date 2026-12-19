@@ -54,7 +54,25 @@ function table(c,items,left,top,w,h,cols){
     text(c,name,x+width+size*.32,z,size,'left',ink,w/cols-width-size)
   }
 }
-function buildings(c){
+function buildings(c,east=false){
+  if(east){
+    // 印刷図の色面。実際の棟の外形に従い、道路やリングの白い区切りは残す。
+    c.save()
+    c.lineJoin='round'
+    c.lineWidth=12
+    for(const [zone,...parts] of outlines){
+      if(!light[zone])continue
+      c.strokeStyle=light[zone]+'96'
+      c.beginPath()
+      for(const path of parts){
+        c.moveTo(path[0]*.5,path[1]*.5)
+        for(let j=2;j<path.length;j+=2)c.lineTo(path[j]*.5,path[j+1]*.5)
+        c.closePath()
+      }
+      c.stroke()
+    }
+    c.restore()
+  }
   c.lineJoin='round'
   c.lineWidth=1
   c.strokeStyle='#62677599'
@@ -154,11 +172,46 @@ export function directory(){
 }
 
 // 公園北側の案内。+v面の周辺案内の索引は右、-v面の広域案内の索引は下。
-function parkPlan(c,nav,full,south=false,hikari=false){
+// 108-3、108-4と東口の4K実写。色丸の横に索引を組み、全体図で太い縞にならないようにする。
+// 読み取れない原版の本文は転記せず、会場の施設台帳にある番号と名称を使う。
+function eastIndex(c,items,left,top,w,h,cols){
+  const rows=Math.ceil(items.length/cols)
+  if(rows===0)return
+  const step=Math.min(23.5,h/rows),cell=w/cols,size=Math.min(12.75,step*.695,cell*.147)
+  for(const [i,[code,name]]of items.entries()){
+    const x=left+cell*Math.floor(i/rows),y=top+(i%rows+.5)*step
+    mark(c,x+size*.34,y,size*.37,tones[code[0]])
+    text(c,code,x+size*.93,y,size*.83,'left','#4f4a4d',size*1.61)
+    text(c,name,x+size*2.88,y,size,'left','#353238',cell-size*3.38)
+  }
+}
+function eastScale(c,x,z,a,r){
+  c.save();c.translate(x,z)
+  mark(c,0,0,r,'#fcfbf7')
+  c.strokeStyle=ink;c.lineWidth=1.6;c.beginPath();c.arc(0,0,r,0,Math.PI*2);c.stroke()
+  c.rotate(a)
+  c.beginPath();c.moveTo(0,-r*.89);c.lineTo(.38*r,.62*r);c.lineTo(0,r*.35);c.lineTo(-r*.38,.62*r);c.closePath()
+  c.fillStyle=ink;c.fill()
+  c.restore()
+}
+function eastDirectory(c,points,a){
+  const near=points.filter(([code])=>code[0]!=='E'),gate=points.filter(([code])=>code[0]==='E')
+  // 索引は上下で配置が異なる。右下に全体図のうちの位置を示す小図。
+  eastIndex(c,near,582,178,305,409,2)
+  eastScale(c,747,695,a,15)
+  eastIndex(c,gate,582,767,196,229,1)
+  c.save()
+  c.beginPath();c.rect(780,757,108,235);c.clip()
+  c.translate(818,829);c.rotate(a);c.scale(.128,.128)
+  buildings(c)
+  c.strokeStyle='#b43646';c.lineWidth=11;c.strokeRect(64,-271,518,330)
+  c.restore()
+}
+function parkPlan(c,nav,full,south=false,hikari=false,east=false){
   const [left,top,w,h]=full?[5,6,886,612]:[5,5,563,1014]
   // 光の広場は体を地図に向けた方角を上とする。193-0の現在地と森・広場の並び、189-1の裏面。
-  const a=hikari?(full?-1.183201:Math.PI-1.183201):0,cs=Math.cos(a),sn=Math.sin(a)
-  const [tx,tz,scale]=hikari?(full?[435,322,.388]:[267,226,1.367]):south?(full?[424,363,.498]:[566,275,1.274]):full?[468,377,.481]:[297,585,1.274]
+  const a=east?(full ? .588:1.332):hikari?(full?-1.183201:Math.PI-1.183201):0,cs=Math.cos(a),sn=Math.sin(a)
+  const [tx,tz,scale]=east?(full?[457,326,.584]:[320-(506.32*cs+129.79*sn)*1.778,784-(506.32*sn-129.79*cs)*1.778,1.778]):hikari?(full?[435,322,.388]:[267,226,1.367]):south?(full?[424,363,.498]:[566,275,1.274]):full?[468,377,.481]:[297,585,1.274]
   c.save()
   c.beginPath()
   c.rect(left,top,w,h)
@@ -166,7 +219,7 @@ function parkPlan(c,nav,full,south=false,hikari=false){
   c.fillStyle='#e0e3e6'
   c.fillRect(left,top,w,h)
   c.translate(tx,tz)
-  if(hikari)c.rotate(a)
+  if(hikari||east)c.rotate(a)
   c.scale(scale,scale)
   // 全体案内と同じ水辺の境界、建物外形を使用。
   c.beginPath()
@@ -189,29 +242,33 @@ function parkPlan(c,nav,full,south=false,hikari=false){
   c.ellipse(-28.54,68.55,14.35,30.2,.3062,0,Math.PI*2)
   c.fillStyle='#dfd2e1'
   c.fill()
-  buildings(c)
+  buildings(c,east)
   c.restore()
   const project=(x,z)=>[tx+(x*cs-z*sn)*scale,tz+(x*sn+z*cs)*scale]
-  const [px,pz]=hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
+  const [px,pz]=east?project(506.32,-129.79):hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
   const points=catalog.map(([code,name,x,z])=>[code,name,...project(x,z)])
     .filter(([, ,u,v])=>u>=left&&u<left+w&&v>=top&&v<top+h)
   if(full){
-    const mini=hikari?[234,151]:south?[356,516]:[174,472]
+    const mini=east?[759,397]:hikari?[234,151]:south?[356,516]:[174,472]
     line(c,px,pz,...mini,3,'#ca2140')
     labels(c,points,6,6,889,616,px,pz,8.3,[[mini[0],mini[1]+18,54,32]])
     here(c,...mini,88)
     mark(c,px,pz,5,'#ca2140')
     line(c,8,620,888,620,2,'#b3b1ac')
-    table(c,catalog,14,632,870,378,5)
+    if(east){
+      eastScale(c,716,57,a,17)
+      eastIndex(c,catalog,17,636,865,371,7)
+    }else table(c,catalog,14,632,870,378,5)
   }else{
     labels(c,points,6,6,560,1010,px,pz,12,[])
     here(c,px,pz,south?76:78)
     line(c,568,5,568,1018,2,'#b3b1ac')
-    table(c,points,578,18,312,929,2)
+    if(east)eastDirectory(c,points,a)
+    else table(c,points,578,18,312,929,2)
   }
 }
 // 支給の正面写真と会期の両側面の点色に基づく、下段の図記号。細字は含めない。
-function information(c,other){
+function information(c,other,atGate=false){
   mark(c,224,175,94,ink)
   mark(c,224,175,84,paper)
   mark(c,224,128,14,ink)
@@ -221,7 +278,8 @@ function information(c,other){
   c.fillRect(200,222,48,8)
   c.save()
   c.translate(224,682)
-  if(other)c.rotate(-.18)
+  if(atGate){c.translate(0,other?-18:-21);c.scale(other?1.04:.87,1.03)}
+  else if(other)c.rotate(-.18)
   c.strokeStyle='#0557b2'
   c.lineCap='round'
   function arc(x,y,a,b,u,v,width){
@@ -232,7 +290,20 @@ function information(c,other){
     c.stroke()
   }
   arc(0,68,28,111,0,157,73)
-  if(other){
+  if(atGate){
+    // xDMGTCfOWek 132.55秒。2基の左面で手と足の形が違う。
+    if(other){
+      arc(0,142,-15,171,-87,168,38)
+      arc(6,143,50,178,87,163,37)
+      arc(-19,78,-75,63,-96,96,24)
+      arc(20,79,76,78,93,99,24)
+    }else{
+      arc(-8,152,-32,165,-40,227,39)
+      arc(12,150,34,174,33,228,38)
+      arc(-22,78,-73,83,-59,147,25)
+      arc(15,78,71,74,61,144,25)
+    }
+  }else if(other){
     arc(-2,152,-40,184,-92,172,36)
     arc(0,157,64,179,75,146,35)
     arc(9,83,42,115,98,84,24)
@@ -241,7 +312,7 @@ function information(c,other){
     arc(16,156,38,187,32,216,35)
     arc(24,85,59,118,93,92,24)
   }
-  arc(-27,82,-70,107,-95,76,24)
+  if(!atGate)arc(-27,82,-70,107,-95,76,24)
   mark(c,25,128,13,'#c72b40')
   mark(c,25,128,8,'#fff')
   mark(c,23,128,4,'#1459ac')
@@ -546,5 +617,57 @@ export function hikariDirectory(nav){
   c.translate(156,86)
   c.rotate(Math.PI/2)
   text(c,'Light Plaza',0,0,49,'left')
+  return page
+}
+
+// 東ゲート内・公式108-3、108-4。全体図と東側拡大図で別の縮尺、両面とも現在地は東ゲート内。
+// 地図は施設外形から再作図。小さい掲示類の読めない本文は枠と行の位置だけを残す。
+export function entryPage(nav,width){
+  const [page,c]=plate(width,Math.round(width/2))
+  c.scale(width/2560,width/2560)
+  for(const [x,y,f] of [[0,0,0],[900,0,1],[1800,0,2],[2180,0,3]]){
+    c.save()
+    c.translate(x,y)
+    if(f>=2){c.scale(376/448,1);information(c,f===3,true)}
+    else parkPlan(c,nav,f===0,false,false,true)
+    c.restore()
+  }
+  const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
+  // 左の脚付き白板。実測図に含まれない時期があるため、文字・名称は推定で足さない。
+  const rules=(x,y,w,h,step,color)=>{
+    for(let i=0;i<h;i+=step)box(x,y+i,w*(i%5===0?.78:.97),step*.29,color)
+  }
+  c.save()
+  c.translate(1272,1030);c.rotate(Math.PI/2);c.scale(246/300,1);c.translate(-2252,0)
+  box(2252,0,300,481,'#f9f9f7')
+  box(2268,18,264,4,'#747575')
+  box(2332,31,136,8,'#3d4448')
+  rules(2270,59,265,116,12,'#9b9195')
+  box(2266,197,273,4,'#85898a')
+  rules(2270,221,265,214,10,'#9b9999')
+  // 移動式の縦看板2枚、左の3枚の掲示と右の赤い下帯。
+  c.restore()
+  c.save()
+  c.translate(1880,1030);c.rotate(Math.PI/2);c.scale(246/287,1);c.translate(-2254,-491)
+  box(2254,491,287,600,'#41454e')
+  for(const [x,y,w,h] of [[52,23,187,107],[76,148,137,163],[76,327,137,164]]){
+    box(2247+x,484+y,w+14,h+14,'#23252c')
+    box(2254+x,491+y,w,h,'#f5f4f2')
+    rules(2267+x,503+y,w-24,h-25,9,'#b0abad')
+  }
+  c.restore()
+  box(0,1030,780,248,'#54505b')
+  c.save()
+  c.translate(780,1030)
+  c.rotate(Math.PI/2)
+  box(22,17,204,11,'#c5c3cb')
+  for(let i=0;i<24;i++){
+    const y=52+i*24.5
+    for(const [x,w] of [[14,59],[92,88],[200,32]])box(x,y,w,6,'#d0cace')
+    box(8,y+14,229,1.8,'#95959d')
+  }
+  box(0,653,248,127,'#be3336')
+  rules(27,675,207,85,17,'#eee3d9')
+  c.restore()
   return page
 }

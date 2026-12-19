@@ -1,3 +1,4 @@
+import {fixedPrint} from './static-memory.js'
 // 会期中の Inochi-32、Inochi-35、06OC95982C、82D、83D。
 // 幅、奥行は外周。分別箱の長手軸は建物の北西側壁面に合わせている。
 import * as T from './lib/three.module.min.js'
@@ -237,6 +238,7 @@ export function southStreet(scene,light,nav,batch){
   shade.add()
   const texture=new T.CanvasTexture(southDirectory(nav))
   texture.anisotropy=4
+  fixedPrint(texture)
   const paper=coating(light.material(5,texture,[1,1,1]))
   paper.fragmentShader=paper.fragmentShader.replace('vec3 base=tint*col;','vec3 base=texture2D(tex,U).rgb;')
     .replace('gl_FragColor=vec4(clamp(haze(result,P)',`

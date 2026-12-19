@@ -337,6 +337,7 @@ export function finish(renderer,camera,light,mobile,film){
   const cam=new T.OrthographicCamera(-1,1,1,-1,.1,2)
   shadow.frustumCulled=grade.frustumCulled=false
   function resize(w,h){
+    if(rt.width===w&&rt.height===h&&uniforms.size.value.x===w&&uniforms.size.value.y===h)return
     weight=0
     for(const target of history)target.setSize(w,h)
     rt.setSize(w,h)
@@ -378,5 +379,20 @@ export function finish(renderer,camera,light,mobile,film){
       weight=Math.min(weight+1,8)
     }
   }
-  return {begin,end,resize,rt,composite,hdr,landing,walkLight:uniforms.walkLight,lens:uniforms.lens,focus:uniforms.focus.value}
+  // 最初の実描画の途中で色・深度・露出のプログラムを順に待たない。
+  function prepare(batch,scene,temporalView){
+    const target=renderer.getRenderTarget()
+    try{
+      const pending=[]
+      if(temporalView){
+        renderer.setRenderTarget(null)
+        pending.push(renderer.compileAsync(present,cam,scene))
+      }
+      renderer.setRenderTarget(rt)
+      batch.children.push(adapt,...bloomPass,shadow,volume,grade)
+      pending.push(renderer.compileAsync(batch,camera,scene))
+      return Promise.all(pending)
+    }finally{renderer.setRenderTarget(target)}
+  }
+  return {begin,end,resize,rt,composite,prepare,hdr,landing,walkLight:uniforms.walkLight,lens:uniforms.lens,focus:uniforms.focus.value}
 }

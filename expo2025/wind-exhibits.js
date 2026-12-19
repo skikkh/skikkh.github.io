@@ -262,7 +262,9 @@ function cooler(part){
 }
 
 export function exhibits(mat,light){
- mat.uniforms.tex.value=details()
+ const atlas=details()
+ mat.uniforms.tex.value=atlas
+ mat.addEventListener('dispose',()=>atlas.dispose())
  const part=buildPart()
  rockBed(part)
  fixture(part)

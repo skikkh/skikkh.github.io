@@ -13,7 +13,7 @@
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=dd9e59f431">
-  <link rel="modulepreload" href="./visit.min.js?v=c8db51e8a4">
+  <link rel="modulepreload" href="./visit.min.js?v=57c5956222">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -31,28 +31,31 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=c8db51e8a4')
+      const updated=classic.getAttribute('href').endsWith('?v=57c5956222')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
       try{
-        const last=JSON.parse(sessionStorage.getItem(key))
-        const age=Date.now()-last?.time
+        let stored,canRead=false,closed
+        try{
+          closed=sessionStorage.getItem(key+'.closed')
+          canRead=true
+          stored=JSON.parse(sessionStorage.getItem(key))
+        }catch{}
         const type=performance.getEntriesByType('navigation')[0]?.type
-        if(last?.href===location.href&&Number.isFinite(last.time)&&age>=0&&age<300000&&typeof last.lite==='boolean'&&
-           type!=='back_forward'&&(document.wasDiscarded||type==='reload'||(!type&&performance.navigation?.type===1)||
-             (last.tab&&last.tab===history.state?.expoTab&&type==='navigate'&&!window.opener)))previous=last
-      }catch{}
-      // 3Dを準備中に描画プロセスが停止した場合、同じ履歴項目に残した印も利用する。
-      // sessionStorage が引き継がれないときだけ参照する。通常の再読込や履歴の前後移動は除く。
-      if(!previous)try{
-        const state=history.state,b=state?.expoBoot
-        const type=performance.getEntriesByType('navigation')[0]?.type
-        const age=Date.now()-b?.time
-        if(b?.tab&&sessionStorage.getItem(key)===null&&b.tab===state.expoTab&&b.href===location.href&&typeof b.lite==='boolean'&&
-           Number.isFinite(b.time)&&age>=0&&age<300000&&type!=='back_forward'&&
-           (document.wasDiscarded||type==='reload'||(!type&&performance.navigation?.type===1)||
-            (type==='navigate'&&!window.opener)))previous=b
+        const state=history.state
+        // 通常の再読込で履歴が pagehide より前の状態に戻る場合がある。
+        // 正常に閉じた印があるときと、保存禁止で理由の分からない再読込では復帰させない。
+        const fromHistory=state?.expoTab&&state.expoTab!==closed&&(canRead||document.wasDiscarded||type==='navigate')
+        for(const last of [stored,fromHistory&&state.expoBoot]){
+          const age=Date.now()-last?.time
+          if(last?.href!==location.href||!Number.isFinite(last.time)||age<0||age>=300000||typeof last.lite!=='boolean')continue
+          if(last.tab&&state?.expoTab&&last.tab!==state.expoTab)continue
+          if(type!=='back_forward'&&(document.wasDiscarded||type==='reload'||(!type&&performance.navigation?.type===1)||
+            (last.tab&&last.tab===state?.expoTab&&type==='navigate'&&!window.opener))){
+            if(!previous||previous.time<last.time)previous=last
+          }
+        }
       }catch{}
       if(previous){
         document.getElementById('tourLinks').dataset.recovery=previous.lite?'paused':'lite'
@@ -63,7 +66,7 @@
       const phoneGL=/iPhone|iPod/.test(navigator.userAgent)&&window.WebGL2RenderingContext&&params.get('gpu')!=='1'
       const enabled=!phoneGL&&!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       if(enabled){
-        classic.href='./tour-153595c1d34dbe.js'
+        classic.href='./tour-01dedae57c131a.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -82,7 +85,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-90b74eccd890a4.dat'
+        const pack='./scene-0c5575e1c7b5b5.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -471,50 +474,54 @@
     if(lite)document.querySelector('#loadText').textContent=previous?'前の表示が中断されたため、軽量3Dで再開します':'軽量3Dを読み込んでいます'
     // 一部のブラウザではレンダリングプロセス再起動時も navigate となる。
     // 同じ履歴項目の復旧だけを識別し、別タブの新規訪問とは分ける。
-    let timer,tab=history.state?.expoTab
+    let timer,leaving=false,tab=history.state?.expoTab
     try{
       if(!tab&&(!history.state||typeof history.state==='object')){
         tab=crypto.randomUUID()
         history.replaceState({...history.state,expoTab:tab},'')
       }
     }catch{tab=null}
-    // 履歴の印は初回表示中だけ。操作できた後は従来の中断検知に戻す。
-    function bootMark(active){
+    function mark(){
+      const marker={href:location.href,time:Date.now(),lite,tab}
+      let kept=false
       try{
-        const state=history.state
-        if(!tab||state?.expoTab!==tab)return
-        if(active&&!paused){
-          history.replaceState({...state,expoBoot:{tab,href:location.href,time:Date.now(),lite}},'')
-        }else if(state?.expoBoot){
-          const {expoBoot,...rest}=state
-          history.replaceState(rest,'')
+        sessionStorage.setItem(key,JSON.stringify(marker))
+        sessionStorage.removeItem(key+'.closed')
+        kept=true
+      }catch{}
+      // タブのセッション領域が使えない場合にも、今の履歴項目の内側だけで復旧を判定する。
+      try{
+        if(tab&&history.state?.expoTab===tab){
+          history.replaceState({...history.state,expoBoot:marker},'')
+          kept=true
         }
       }catch{}
-    }
-    function mark(){
-      try{
-        sessionStorage.setItem(key,JSON.stringify({href:location.href,time:Date.now(),lite,tab}))
-        return true
-      }catch{return false}
+      return kept
     }
     function clear(){
-      bootMark(false)
       clearInterval(timer)
-      // Chrome は pagehide より前に履歴を複製する。通常離脱時は復旧の印を無効にする。
       try{
-        if(document.body.classList.contains('loading'))sessionStorage.setItem(key,'null')
-        else sessionStorage.removeItem(key)
+        sessionStorage.removeItem(key)
+        if(tab)sessionStorage.setItem(key+'.closed',tab)
+      }catch{}
+      try{
+        if(history.state?.expoBoot){
+          const state={...history.state}
+          delete state.expoBoot
+          history.replaceState(state,'')
+        }
       }catch{}
     }
     function arm(){
       if(!paused&&document.body.classList.contains('failed'))return
       clearInterval(timer)
-      const marked=mark()
-      bootMark(marked&&document.body.classList.contains('loading'))
-      if(marked)timer=setInterval(()=>{if(!document.hidden&&!mark())clearInterval(timer)},30000)
+      if(mark())timer=setInterval(()=>{if(!document.hidden&&!mark())clearInterval(timer)},30000)
     }
-    addEventListener('pagehide',clear)
-    addEventListener('pageshow',e=>{if(e.persisted)arm()})
+    addEventListener('pagehide',()=>{leaving=true;clear()})
+    addEventListener('pageshow',e=>{leaving=false;if(e.persisted)arm()})
+    document.addEventListener('visibilitychange',()=>{
+      if(!leaving&&!paused&&!document.body.classList.contains('failed'))mark()
+    })
     arm()
     if(paused){
       const panel=document.querySelector('#fallback')
@@ -536,6 +543,14 @@
           const item=JSON.parse(sessionStorage.getItem(walk))
           if(retrying&&item)sessionStorage.setItem(walk,JSON.stringify({...item,retry:true}))
           else sessionStorage.removeItem(walk)
+        }catch{}
+        try{
+          if(history.state?.expoWalk){
+            const state={...history.state}
+            if(retrying)state.expoWalk={...state.expoWalk,retry:true}
+            else delete state.expoWalk
+            history.replaceState(state,'')
+          }
         }catch{}
         retrying=false
       })
@@ -578,7 +593,9 @@
         active+=delta
         stuck+=delta
         then=t
-        if(stuck<25000&&active<70000){
+        // 初回のGPU処理は通信完了後にも続く。初めの描画だけ待ち時間を別に扱う。
+        const limit=stage>=97?45000:25000
+        if(stuck<limit&&active<70000){
           workTimer=setTimeout(checkBoot,650)
           return
         }
@@ -621,22 +638,18 @@
       addEventListener('pageshow',visibility)
       visibility()
       // 処理できたエラーの場合は既存の復帰操作に任せる。
-      let starting=true
-      new MutationObserver(()=>{
-        if(document.body.classList.contains('failed'))clear()
-        else if(starting&&!document.body.classList.contains('loading')){starting=false;bootMark(false)}
-      })
+      new MutationObserver(()=>{if(document.body.classList.contains('failed'))clear()})
         .observe(document.body,{attributes:true,attributeFilter:['class']})
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=c8db51e8a4"
+    const entry="./visit.min.js?v=57c5956222"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-153595c1d34dbe.js'?'./tour-153595c1d34dbe.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-01dedae57c131a.js'?'./tour-01dedae57c131a.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

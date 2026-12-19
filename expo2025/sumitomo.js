@@ -4732,6 +4732,14 @@ function groveMaterial(shared,shift,ridge){
        }
        l+=spill*(k==28.?2.3:.634);
      }
+     if(q.x<9.611&&q.y>1.86&&q.z< -11.671&&(k==9.||k==26.)){
+       // 同じ緑でも、上は黄緑、低い細枝は白寄り。霧の出入りや点滅は決めない。
+       float high=peak((q-vec3(8.114,3.41,-12.349))*vec3(3.61,5.437,4.471));
+       float low=peak((q-vec3(8.709,2.54,-12.974))*vec3(3.44,4.142,3.508));
+       float stem=peak((q-vec3(8.5,2.79,-12.987))*vec3(3.,2.638,8.));
+       l=vec3(.023)+(.474+.686*abs(n.y)+.291*pore)*(vec3(1.211,1.232,.883)*high+vec3(1.534,1.481,1.441)*low);
+       if(k==26.)l=.34*l+vec3(.743,.748,.702)*stem;
+     }
      vec3 color=col*l*(.158+.842*arrival);
      if(k==30.)color=pig*(.14+arrival*.86);
      // 上段右の発光面に向く視線だけ。岩や段が手前にあればそこで遮る。
@@ -4931,7 +4939,8 @@ function inGrove(x,z){
  if(d<9.95)return x>=14.146&&x<=14.824
  if(d<10.23)return x>=14.562&&x<=14.948
  if(d<11.41)return x>=14.749&&x<=15.09
- if(d<12.42)return x>=14.832&&x<=14.933
+ // 二灯目の手前から右端を通りの向きに沿わせ、分岐から戻る際の横滑りを避ける。
+ if(d<12.42)return x>=14.832&&x<=14.933+Math.max(0,d-11.875)*.05
  if(d<15&&Math.abs(groveW(x,z))<.428&&groveD(x,z)>-1.18&&groveD(x,z)<3.387)return true
  if(d<13.61)return x>=14.684&&x<=15.362
  if(d<15.68)return x>=14.578&&x<=15.39
@@ -5311,7 +5320,12 @@ function forest(B,mobile,ridge){
  }
  for(let i=1;i<10;i++)section(14.733-i*(14.733-11.816)/10,cap[1],-1,0)
  bend([11.816,cap[1]],rear,[rear[0],-18.421],mobile?12:16)
- for(const z of [-18.151,-17.782,-17.33,-12.355])section(rear[0],z,0,1)
+ for(const z of [-18.151,-17.782,-17.33,-15.048])section(rear[0],z,0,1)
+ // 上端の不透明な描画境界を奥に移す分だけ、裏で重複する遮光面を回り込ませる。
+ section(6.936,-15.048,0,1)
+ section(6.936,-11.674,0,1)
+ section(rear[0],-11.674,0,1)
+ section(rear[0],-12.355,0,1)
  const step=(d,w,h)=>fork(d,w,floor+h)
  for(let i=0;i<10;i++){
    const d=i*groveRun,y=groveRise*(i+1)
@@ -5337,8 +5351,22 @@ function forest(B,mobile,ridge){
    const e=step(3.65,w*1.73,0)
    quad(b,e,lift(e,4.79),lift(b,4.79),0x20201a,blackout)
  }
- const l=step(3.632,-.77,0),r=step(3.632,.77,0)
- quad(l,r,lift(r,4.79),lift(l,4.79),0x16130e,blackout)
+ // 9月26日 121.75〜125.17秒。足元と上端の外周は固定。歩ける床、開口を増やさない。
+ // 同一の閉じた暗部を奥の二群の後ろへ回す。これは視野の終端で、実物の壁面ではない。
+ {
+   let last
+   const stop=3.632
+   for(const [y,d]of [[floor,stop],[.836,stop],[1.144,4.382],[1.862,6.321],[2.288,6.683],[3.774,6.683],[4.137,5.423],[4.471,stop],[floor+4.79,stop]]){
+     const w=.77+.107*(d-stop)
+     const row=[fork(stop-.002,-.77,y),fork(d,-w,y),fork(d,w,y),fork(stop-.002,.77,y)]
+     if(last){
+       for(let j=0;j<3;j++){
+         quad(last[j],last[j+1],row[j+1],row[j],0x110f12,blackout)
+       }
+     }
+     last=row
+   }
+ }
  // 両側の岩は縁と接続。左の曲面は投影面の終端に突き付ける。
  stone(13.818,-12.765,.473,.537,2.667,.31,0x655c49)
  stone(13.865,-13.063,.399,.314,1.639,.29,0x756851)
@@ -5505,6 +5533,38 @@ function forest(B,mobile,ridge){
      const tip=lift(end,-.028-.011*j).addScaledVector(ort,(j%2?1:-1)*(.053+.013*Math.cos(i+j)))
      blade(end,tip,.024+.003*Math.sin(i+j),green[(j+2*i)%5],a.clone().normalize(),.014,!mobile)
      start=end
+   }
+ }
+ // 読売360度の二つの画角に共通する奥の小葉。支点は暗部内の推定。葉先は左上と右下に分かれる。
+ {
+   const upper=fork(6.,-.735,3.41),lower=fork(5.31,-.217,2.54)
+   const joint=fork(5.573,-.187,3.196),elbow=fork(5.454,-.162,2.841)
+   const limb=(a,b,r,t)=>rod(a,b,r,0x453d2e,bark,5,t)
+   limb(fork(6.708,-.37,3.573),joint,.032,.021)
+   limb(joint,elbow,.021,.015)
+   limb(elbow,lower,.015,.009)
+   limb(joint,upper,.019,.012)
+   for(const [p,i]of [[upper,0],[lower,1]]){
+     // 122.61〜124.37秒に下のまとまりは斜め右下、左上のまとまりは左へ散る。
+     const tail=fork(i?5.113:6.041,i?.051:-.972,i?2.288:3.564)
+     limb(p,tail,.009,.003)
+     for(let n=0;n<8;n++){
+       const a=mix(p,tail,(n+1)/8),j=n%2?1:-1
+       const tip=add(a,.076*Math.cos(n),.082*j-.044,-.08*j)
+       blade(a,tip,.027,i?0x92b276:0x729742,Z,.021,!mobile)
+     }
+     for(let j=0;j<(mobile?7:9);j++){
+       const a=j*2.398+i*.864,dir=V(Math.cos(a),0,Math.sin(a)),side=V(-dir.z,0,dir.x)
+       const reach=.131+.097*Math.cos(a*.519)**2
+       const end=lift(p,.139*Math.sin(a)-.032*i).addScaledVector(dir,reach)
+       limb(p,end,.005,.0022)
+       for(let k=0;k<4;k++){
+         const t=.185+k*.242,start=mix(p,end,t)
+         const tip=lift(start,-.051+.119*Math.cos(k*1.57+a)).addScaledVector(dir,.081).addScaledVector(side,(k%2?1:-1)*.093)
+         const tone=(i?[0x679448,0x97b964,0xa6b087]:[0x75a139,0xb4ca64,0x648d33])[(k+j)%3]
+         blade(start,tip,.038,tone,dir,.021,!mobile)
+       }
+     }
    }
  }
  // 小さい白点は天井への仮の接続。器具の形状は未確定。

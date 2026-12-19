@@ -5,12 +5,44 @@ export function returnView(){
   const u=new URL(location.href)
   u.searchParams.delete('lite')
   let prior=null,last='',updated=-Infinity,stamp=-Infinity,leaving=false,retry=false
-  const forget=()=>{try{sessionStorage.removeItem(key)}catch{}}
-  try{
-    const item=JSON.parse(sessionStorage.getItem(key))
+  let tab=null,backup=-Infinity
+  try{tab=history.state?.expoTab}catch{}
+  function forget(){
+    try{sessionStorage.removeItem(key)}catch{}
+    try{
+      if(history.state?.expoWalk){
+        const state={...history.state}
+        delete state.expoWalk
+        history.replaceState(state,'')
+      }
+    }catch{}
+    backup=-Infinity
+  }
+  // セッション用の保存とは独立して、同じ履歴項目に小さな控えを置く。
+  // URLは変えない。操作中の履歴の更新は2秒に1回以下にまとめる。
+  function write(item,force){
+    try{sessionStorage.setItem(key,JSON.stringify(item))}catch{}
+    try{
+      const now=performance.now()
+      if(!tab||history.state?.expoTab!==tab||(!force&&now-backup<2000))return
+      history.replaceState({...history.state,expoWalk:item},'')
+      backup=now
+    }catch{}
+  }
+  function consider(item){
     const age=Date.now()-item?.time
-    if(item?.url===u.href&&Number.isFinite(item.time)&&age>=0&&age<300000&&
-       (item.retry||document.body.dataset.recovery==='lite'||document.wasDiscarded||performance.getEntriesByType('navigation')[0]?.type==='reload'))prior=item
+    if(item?.url!==u.href||!Number.isFinite(item.time)||age<0||age>=300000)return
+    if(!item.retry&&item.tab&&tab&&item.tab!==tab)return
+    const type=performance.getEntriesByType('navigation')[0]?.type
+    if(type==='back_forward')return
+    if(item.retry||document.body.dataset.recovery==='lite'||document.wasDiscarded||type==='reload'){
+      if(!prior||prior.time<item.time)prior=item
+    }
+  }
+  try{consider(JSON.parse(sessionStorage.getItem(key)))}catch{}
+  try{
+    const h=history.state?.expoWalk
+    if(tab&&h?.tab===tab&&(h.retry||document.wasDiscarded||document.body.dataset.recovery==='lite'))consider(h)
   }catch{}
   // 通常の再試行でも、再開準備中の強制終了に備えて最初の保存まで元の期限で保持。
   if(prior)last='pending'
@@ -33,16 +65,14 @@ export function returnView(){
     const signature=[rate,...pose.map(n=>n.toFixed(4)),spot.index,spot.code,v.mode,clock.hour,clock.wet,clock.magic].join()
     if(signature===last&&!force&&now-updated<30000)return
     last=signature;updated=now
-    try{
-      sessionStorage.setItem(key,JSON.stringify({time:Date.now(),url:u.href,mode:v.mode,pose,travel,rate,index:spot.index,code:spot.code,
-        hour:clock.hour,wet:clock.wet,magic:clock.magic,retry}))
-    }catch{}
+    write({time:Date.now(),url:u.href,tab,mode:v.mode,pose,travel,rate,index:spot.index,code:spot.code,
+      hour:clock.hour,wet:clock.wet,magic:clock.magic,retry},force)
   }
   function interrupted(nav,clock,skip){
     retry=true
     // 再読込中の連続失敗では、直前の散策記録と元の有効期限を保つ。
     if(prior&&!skip){
-      try{sessionStorage.setItem(key,JSON.stringify({...prior,retry:true}))}catch{}
+      write({...prior,retry:true},true)
       return
     }
     save(nav,clock,skip,true)

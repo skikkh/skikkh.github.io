@@ -26,6 +26,13 @@ function clearOld(ring){
 }
 function surface(scene,light,raw){
   const cells=new Array(49*66),view=new DataView(raw)
+  // 200-2/3、06OC95894C。弾性舗装の東端と隣の通路の共用頂点、隣接三角形に同じ調整。
+  // Xは295mからのmm、Zはmm、最後の値はXの移動mm。遊具と円の頂点は固定。
+  const rim=new Map()
+  for(const [x,z,dx]of [[1060,-26207,271],[1500,-25881,265],[1700,-25733,262],[1955,-25500,249],[2266,-25215,228],[2718,-24633,100],[2993,-24000,65],[3000,-23984,65],[3011,-23959,65],[3100,-23167,190],[3005,-22500,251],[3000,-22467,251],[2968,-22243,258],[2700,-21244,276],[2629,-21000,275],[2407,-20239,255],[2244,-19500,250],[2200,-19300,250],[2155,-18480,247],[2190,-18000,242],[2208,-17763,237],[2256,-17114,175],[2200,-16500,176],[1964,-15903,230],[1577,-15372,239],[1500,-15308,238],[1128,-15000,233],[1093,-14972,233],[2264,-20718,269],[2480,-21000,280],[2633,-21200,280],[2780,-23565,125],[2839,-21964,280],[2868,-22500,250],[2885,-22830,225],[3000,-21000,280],[3000,-22500,250],[3000,-24000,61]])rim.set(x*65536+z,dx*.001)
+  // 南の裾は別方向の実測。旧XとZに対応するZと高さの変化量、単位はmm。
+  const toe=new Map()
+  for(const [x,z,dz,dy]of [[0,-14802,350,10],[42,-14790,360,11],[567,-14767,360,12],[1093,-14972,53,9],[1128,-15000,52,9],[0,-15000,0,10],[1500,-15000,0,8]])toe.set(x*65536+z,[dz*.001,dy*.001])
   let pos=0
   const read=()=>{const n=view.getUint32(pos,true);pos+=4;return n}
   const index=(x,z)=>Math.min(Math.floor(x-252),48)+49*Math.min(Math.floor(z+76),65)
@@ -34,15 +41,24 @@ function surface(scene,light,raw){
     const count=read(),n=read(),xyz=new Float32Array(3*count),color=new Uint8Array(3*count)
     for(let i=0;i<count;i++){
       for(let d=0;d<3;d++){xyz[3*i+d]=view.getFloat32(pos,true);pos+=4}
+      if(j<2&&xyz[3*i]>294.99&&xyz[3*i]<298.2&&xyz[3*i+2]<-14.74&&xyz[3*i+2]>-26.3){
+        const key=Math.round((xyz[3*i]-295)*1000)*65536+Math.round(xyz[3*i+2]*1000)
+        if(rim.has(key))xyz[3*i]+=rim.get(key)
+        const t=toe.get(key)
+        if(t){xyz[3*i+2]+=t[0];xyz[3*i+1]+=t[1]}
+      }
       const c=read()
       color[3*i]=c>>16;color[3*i+1]=c>>8;color[3*i+2]=c
     }
     // 光の広場の遊具下。実写198～200。客席の芝、遊具、木床の色は維持。
     if(j===1){
-      const chips={0xc6c852:0x829498,0x68a040:0x528769,0xb9325e:0x803e72,0x479cbf:0x3683d8,0x285687:0x184d89,0xded795:0xa8aeac}
+      const chips={0xc6c852:0x829498,0x68a040:0x528769,0xb9325e:0x803e72,0x479cbf:0x117be4,0x285687:0x0c4796,0xded795:0xa8aeac}
       for(let i=0;i<count;i++){
         const q=i*3,tone=chips[color[q]*65536+color[q+1]*256+color[q+2]]
-        if(tone){color[q]=tone>>16;color[q+1]=tone>>8;color[q+2]=tone}
+        // 200-2手前の赤紫の丸の下は独立した緑。東側の弾性面、他の赤と黄には触れない。
+        if(tone===0x117be4&&xyz[q]<280.89&&xyz[q+2]<-24.92){
+          color[q]=82;color[q+1]=135;color[q+2]=105
+        }else if(tone){color[q]=tone>>16;color[q+1]=tone>>8;color[q+2]=tone}
       }
     }
     const ids=new Uint16Array(raw,pos,n)
@@ -59,6 +75,15 @@ function surface(scene,light,raw){
         if(P.z> -33.){
           vec2 local=P.xz-vec2(277.5865,-19.968);
           float aa=clamp(.55*length(fwidth(P.xz)),.001,.08);
+          // 200-2と06OC95894C。既存の青い三角形内で濃淡を区切る。西端の狭い縁と丸い張り出し。
+          if(P.x>280.89&&P.x<285.54&&P.z< -22.68&&col.b-col.g>.235&&col.r<.095){
+            float u=P.x-282.,v=-P.z-23.5;
+            float bend=max(v-3.5,0.);
+            float rim=u+.5162-.1582*v-.1001*v*v-.5563*bend*bend;
+            float cap=.974*(length((vec2(u,v)-vec2(1.1808,2.8349))/vec2(1.1121,1.1775))-1.);
+            float cut=max(-v,min(rim,cap));
+            base=mix(vec3(12.,71.,150.),vec3(17.,123.,228.),smoothstep(-aa,aa,cut))/255.;
+          }
           // 200-3と06OC95894C。ピンクの丸、淡色の円弧と小円。既設の同一面に刻む。
           float r=length(local);
           if(abs(r-3.047)<.53){

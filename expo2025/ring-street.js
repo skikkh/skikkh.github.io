@@ -7,6 +7,8 @@ import {waterShade,waterBlocked} from './shore-bamboo.js'
 import {contacts} from './contacts.js'
 import {eastLiftBlocked} from './escalators.js'
 import {eastSigns,eastSignsBlocked} from './east-signs.js'
+import {entrySigns,entrySignsBlocked} from './entry-information.js'
+import {terminal,terminalBlocked} from './gate-screen.js'
 import {inochiFurniture,inochiFurnitureBlocked} from './inochi-furniture.js'
 import {plazaLampBlocked} from './plaza-lamps.js'
 import {westGatePost,westGateBlocked} from './west-gate-post.js'
@@ -37,7 +39,7 @@ function place([x,z,a],u,v){return [x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a
 const pipe=place(panel,.502,0)
 const fixed=[board,panel,box]
 export function ringStreetBlocked(x,z){
-  if(discAt(x,z)||eastLanternAt(x,z))return true
+  if(discAt(x,z)||eastLanternAt(x,z)||entrySignsBlocked(x,z)||terminalBlocked(x,z))return true
   if(plazaLampBlocked(x,z)||waterBlocked(x,z)||chowaBlocked(x,z)||westGateBlocked(x,z)||southBlocked(x,z)||inochiFurnitureBlocked(x,z)||eastSignsBlocked(x,z)||eastLiftBlocked(x,z))return true
   if(x<297||x>312||z<75||z>85)return false
   for(const [u,v,a,w,d] of fixed){
@@ -49,7 +51,7 @@ export function ringStreetBlocked(x,z){
   return (x-pipe[0])**2+(z-pipe[1])**2<.236**2
 }
 
-export function ringStreet(scene,light,nav,batch){
+export function ringStreet(scene,light,nav,batch,mobile){
   const markers=deckPosts(scene,light,nav.sky,batch)
   const waterside=waterShade(scene,light,nav,batch)
   const western=westGatePost(scene,light,nav,batch)
@@ -59,6 +61,8 @@ export function ringStreet(scene,light,nav,batch){
   const drain=ringDrains(scene,light)
   const southern=southStreet(scene,light,nav,batch)
   const eastPlaza=eastSigns(scene,light,nav,batch)
+  const entrance=entrySigns(scene,light,nav,batch,mobile)
+  const screen=terminal(scene,light,batch,mobile)
   const park=inochiFurniture(scene,light,nav,batch)
   const group=new T.Group()
   group.name='大屋根リング・66番の地図と67番の設備'
@@ -174,6 +178,8 @@ export function ringStreet(scene,light,nav,batch){
   return p=>{
     park(p)
     eastPlaza(p)
+    entrance(p)
+    screen(p)
     markers(p)
     drain(p)
     waterside(p)
