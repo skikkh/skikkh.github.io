@@ -26,7 +26,9 @@ export function batch(scene,material,geo=new T.BoxGeometry()){
   // 行列の成分は転送先と同じ単精度で記録。各部材にMatrix4と配列を複製しない。
   // 色は登録完了まで書き換わる場合があるため、元の参照を持つ。
   const pages=[],palette=[]
-  const o=new T.Object3D(),up=V(0,1,0),dir=V(),tone=new T.Color()
+  // 棒の向きを求めたあと、表示に使わないオイラー角に再変換しない。
+  const position=V(),scale=V(),rotation=new T.Euler(),turn=new T.Quaternion()
+  const matrix=new T.Matrix4(),up=V(0,1,0),dir=V(),tone=new T.Color()
   let page,offset=0,next=16*8
   function save(k){
     if(!page||offset===page.length){
@@ -35,18 +37,17 @@ export function batch(scene,material,geo=new T.BoxGeometry()){
       offset=0
       next=Math.min(16*512,next*2)
     }
-    o.updateMatrix()
-    o.matrix.toArray(page,offset)
+    matrix.compose(position,turn,scale).toArray(page,offset)
     offset+=16
     palette.push(k)
   }
   function put(x,y,z,w,h,d,k,a=0,pitch=0,roll=0){
-    o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(pitch,a,roll,'YXZ')
+    position.set(x,y,z);scale.set(w,h,d);turn.setFromEuler(rotation.set(pitch,a,roll,'YXZ'))
     save(k)
   }
   put.bar=(a,b,w,k,d=w)=>{
-    o.position.copy(a).lerp(b,.5);o.scale.set(w,a.distanceTo(b)+.008,d)
-    o.quaternion.setFromUnitVectors(up,dir.copy(b).sub(a).normalize())
+    position.copy(a).lerp(b,.5);scale.set(w,a.distanceTo(b)+.008,d)
+    turn.setFromUnitVectors(up,dir.copy(b).sub(a).normalize())
     save(k)
   }
   put.add=()=>{
@@ -57,9 +58,22 @@ export function batch(scene,material,geo=new T.BoxGeometry()){
       m.instanceMatrix.array.set(values,written)
       written+=values.length
     }
+    // 同じ数値色が繰り返される列柱、桟、柵は最初の変換結果を使い回す。
+    // 材料調整で書き換わるColorは登録が終わった時点の値を従来どおり読む。
+    const colors=palette.length>16?new Map():null
     for(let i=0;i<palette.length;i++){
       const k=palette[i]
-      m.setColorAt(i,typeof k==='number'?tone.set(k).convertLinearToSRGB():k)
+      if(typeof k!=='number')m.setColorAt(i,k)
+      else{
+        const index=colors?.get(k)
+        if(index===undefined){
+          m.setColorAt(i,tone.set(k).convertLinearToSRGB())
+          if(colors&&colors.size<512)colors.set(k,i*3)
+        }else{
+          const rgb=m.instanceColor.array,p=i*3
+          rgb[p]=rgb[index];rgb[p+1]=rgb[index+1];rgb[p+2]=rgb[index+2]
+        }
+      }
     }
     m.computeBoundingSphere();scene.add(m)
     return m

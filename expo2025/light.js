@@ -287,13 +287,13 @@ ${paving&&!film?'  float marketSky=0.;':''}  float chowa=0.,kaze=0.,workStone=0.
       playEdge+=.045*smoothstep(-38.,-29.,P.z)+.16*smoothstep(-9.,-.5,P.z)-.07*smoothstep(8.,14.,P.z)-.14*smoothstep(42.,46.,P.z);
       ringway=max(ringway,playReach*smoothstep(-playAA,playAA,r-playEdge));
     }
-    // 466〜471と内周断面。広場側の小割を柱と同心の細粒面で止める。東の内縁だけ。
+    // 466〜471から475〜512へ。柱と同心の細粒面で小割を止め、西は既存デッキまで。
     float eastRim=0.;
     // 光の広場の地表は昇降路前だけ起伏あり。既存の広場と同じ高さ制限を使う。
     bool eastApron=P.x>276.&&P.z> -65.&&P.z< -30.&&abs(P.y)<.263;
-    if(!mapped&&!measuredWest&&(abs(P.y)<.068||eastApron)&&P.x>207.&&r>302.2&&r<310.){
-      float transverse=min(P.z+195.6,213.4+.28*(r-302.6)-P.z);
-      float rim=P.z< -64.8?302.57:P.z<52.?playEdge:302.555+
+    if(!mapped&&!measuredWest&&(abs(P.y)<.068||eastApron)&&P.z<216.&&r>302.2&&r<310.){
+      float transverse=(P.x<0.?189.+.292*P.x-playAA:213.4+.28*(r-302.6))-P.z;
+      float rim=(P.x<0.||P.z< -64.8)?302.57:P.z<52.?playEdge:302.555+
         .116*smoothstep(52.,68.,P.z)-.095*smoothstep(82.,92.,P.z);
       eastRim=smoothstep(-playAA,playAA,min(r-rim,transverse));
       ringway=max(ringway,eastRim);
@@ -424,7 +424,26 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
       vec3 grey=walkFine*wave;
       vec3 ochre=ringFine*wave;
       vec3 coating=mix(grey,ochre,inner);
-      if(P.z>58.05&&P.z<100.89&&frontArc> -.126&&frontArc<1.27){
+      bool stoneBand=P.z>58.05&&P.z<100.89&&frontArc> -.126&&frontArc<1.27;
+      float stoneEdge=frontArc;
+      // 日本館優先入口。散策18.50、23.12、25.55秒。端柱2本の間は舗装のまま通す。
+      if(P.x>343.&&P.x<355.4&&P.z>44.&&P.z<60.8){
+        float gateSide=dot(P.xz-vec2(348.55,53.55),vec2(.882,.47));
+        float timberBed=min(min(frontArc+.05,P.x-347.82),min(2.10-frontArc,-.14-gateSide));
+        timberBed=min(timberBed,min(P.z-44.92,53.58-P.z));
+        // 銀の受付の長辺と平行な見切り。曲がり角から既存の円弧に戻す。
+        vec2 desk=mat2(.91672,-.39953,.39953,.91672)*(P.xz-vec2(346.82,56.76));
+        float deskBed=max(desk.y+.18,min(gateSide-2.04,desk.y+3.54));
+        deskBed=min(deskBed,min(2.47-desk.y,3.03-desk.x));
+        deskBed=min(deskBed,mix(desk.x+2.40,frontArc,smoothstep(56.,58.,P.z)));
+        float entryBed=max(timberBed,deskBed);
+        if(entryBed> -.126){
+          stoneEdge=stoneBand?max(stoneEdge,entryBed):entryBed;
+          route=max(route,smoothstep(-ashWidth,ashWidth,entryBed));
+          stoneBand=true;
+        }
+      }
+      if(stoneBand){
         // 06OC95990C・91C。石の粒径は678-0の見かけ、見切りは208断面の輝度変化を使用。
         // 678-0。斜めの画素では奥行きが一石分になっても、横にはまだ数画素ある。
         // 既存の石の軸・大きさと木壁際の位置を維持し、画素の長い方向を積分する。
@@ -433,8 +452,8 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
         float major=max(.0001,length(span));
         float minor=abs(vx.x*vy.y-vx.y*vy.x)/major;
         float gritStep=(1.-smoothstep(.026,.084,minor))*(1.-smoothstep(.112,.43,major));
-        float edgeAA=clamp(.53*fwidth(frontArc),.0007,.074);
-        float gravelSide=smoothstep(-edgeAA,edgeAA,frontArc+.041*noise2(P.xz*22.)*gritStep);
+        float edgeAA=clamp(.53*fwidth(stoneEdge),.0007,.074);
+        float gravelSide=smoothstep(-edgeAA,edgeAA,stoneEdge+.041*noise2(P.xz*22.)*gritStep);
         float bright=1.;
         if(gritStep>.0){
           float elongated=smoothstep(.024,.083,major);

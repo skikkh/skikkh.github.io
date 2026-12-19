@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 
@@ -307,7 +308,7 @@ function batch(){
     for(const [name,data,n] of [['position',xyz,3],['color',rgb,3],['uv',uv,2]])
       g.setAttribute(name,new T.Float32BufferAttribute(data,n))
     g.setIndex(indices)
-    g.computeVertexNormals()
+    buildVenueNormals(g)
     return g
   }
   return {face,solid,strip,pipe,geometry}

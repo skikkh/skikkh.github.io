@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 import {readModel} from './resources.js'
 // ウォータープラザ側トイレ7。構成は竣工時の配置図、幅は建物形状と点群から。
 // 切り取る三角形番号を保持し、隣棟・null²と共有のファイルも同じ順で読めるようにする。
@@ -293,7 +294,7 @@ function cladding(root,light,arr){
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setIndex(idx)
-  geo.computeVertexNormals()
+  buildVenueNormals(geo)
   const wall=new T.Mesh(geo,sheet)
   wall.name='トイレ7　湾曲樹脂壁'
   root.add(wall)

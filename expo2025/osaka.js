@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 // 大阪ヘルスケアパビリオン E02。座標・照明の照合条件は作業側の統合.md。
 import * as T from './lib/three.module.min.js'
 import {osakaEntry} from './osaka-entry.js'
@@ -38,7 +39,7 @@ function batch(){
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
     g.setAttribute('color',new T.Uint8BufferAttribute(rgb,3,true))
     g.setIndex(ids)
-    if(mat.userData.tubes)g.computeVertexNormals()
+    if(mat.userData.tubes)buildVenueNormals(g)
     g.computeBoundingSphere()
     const m=new T.Mesh(g,mat);m.name=name
     group.add(m)
@@ -141,7 +142,7 @@ function rebornBorder(layer,material){
   geo.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geo.setIndex(faces)
-  geo.computeVertexNormals()
+  buildVenueNormals(geo)
   const edge=new T.InstancedMesh(geo,material,1)
   edge.setColorAt(0,new T.Color(0xf0eeea).convertLinearToSRGB())
   edge.name='共創広場の白い水際'

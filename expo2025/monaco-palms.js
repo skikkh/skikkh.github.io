@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 // C10 モナコ館西。06OC95880Dの反射と会期の外観1、2。座標はm、葉の分岐はcm。
 // 支柱・ヤシ・植え込みを分離。羽片の数、葉痕と陰影は描画近似。
 import * as T from './lib/three.module.min.js'
@@ -226,7 +227,7 @@ export function monacoPalms(scene,light,trees){
    geo.setAttribute('position',new T.Float32BufferAttribute(P,3))
    geo.setAttribute('color',new T.Uint8BufferAttribute(C,3,true))
    geo.setIndex(I)
-   geo.computeVertexNormals()
+   buildVenueNormals(geo)
    const n=geo.getAttribute('normal')
    geo.setAttribute('normal',new T.Int8BufferAttribute(Int8Array.from(n.array,v=>Math.round(127*v)),3,true))
    geo.computeBoundingSphere()

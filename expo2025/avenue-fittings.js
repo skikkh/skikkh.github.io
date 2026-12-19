@@ -1,3 +1,4 @@
+import {seatWood,stockMesh} from './seat-rows.js'
 import {westGatePage} from './ring-directory.js'
 import {fixedPrint} from './static-memory.js'
 import {moverRoute} from './east-plaza-posts.js'
@@ -617,7 +618,196 @@ function westShopWindow(S,light){
  },true)
 }
 
+// 西門のマーケット前。公式949〜953、964と現地の10cm点群。
+// 門内の店の直線を基準にする。写真で見える座板の湾曲と脚、傘の骨の断面は推定。
+function terraceGeometry(type){
+ const xyz=[],uv=[],idx=[]
+ const quad=(a,b,c,d)=>{
+  let i=xyz.length/3
+  for(const p of [a,b,c,d]){xyz.push(...p);uv.push(p[0],p[2])}
+  idx.push(i,i+1,i+2,i,i+2,i+3)
+ }
+ function band(a,b){
+  for(let i=0;i<a.length;i++){
+    const j=(i+1)%a.length
+    quad(a[i],a[j],b[j],b[i])
+  }
+ }
+ function cover(loop,centre){
+  for(let i=0;i<loop.length;i++){
+    const j=xyz.length/3
+    for(const p of [centre,loop[i],loop[(i+1)%loop.length]]){xyz.push(...p);uv.push(p[0],p[2])}
+    idx.push(j,j+1,j+2)
+  }
+ }
+ function rect(x,y,z,w,d){
+   return [[x-w,y,z-d],[x-w,y,z+d],[x+w,y,z+d],[x+w,y,z-d]]
+ }
+ function beam(x,y,z,w,h,d){
+   const a=rect(x,y-h/2,z,w/2,d/2),b=rect(x,y+h/2,z,w/2,d/2)
+   band(a,b);quad(...b);quad(...a.reverse())
+ }
+ if(type===0){
+   // 各傘は独立した四角い膜が四枚。縫い目の中央は骨に沿い、辺の間にたわみを残す。
+   const edge=r=>{
+    const pts=[]
+    for(let j=0;j<4;j++){
+     const a=-j*Math.PI/2
+     for(let i=-2;i<2;i++){
+      const x=i*.5*r,z=r-(Math.abs(i)===1?.025:0)
+      pts.push([Math.cos(a)*x-Math.sin(a)*z,2.895-.372*r-(i===0?0:Math.abs(i)===1?.068:.085),Math.cos(a)*z+Math.sin(a)*x])
+     }
+    }
+    return pts
+   }
+   const edge1=edge(1.495),edge2=edge(.856)
+   cover(edge2,[0,2.9,0]);band(edge1,edge2)
+   band(edge1.map(([x,y,z])=>[x*.999,y-.027,z*.999]),edge1)
+ }else if(type===1){
+   // 木の卓。共通の木目を天板・幕板・脚に使う。
+   beam(0,.724,0,.88,.042,1.26)
+   for(const i of [-1,1]){
+    beam(i*.379,.668,0,.036,.074,1.096)
+    beam(0,.668,i*.563,.711,.074,.034)
+    for(const j of [-1,1]){
+     const a=rect(i*.389,0,j*.575,.018,.018),b=rect(i*.38,.706,j*.563,.029,.029)
+     band(a,b)
+    }
+   }
+ }else{
+   // 鞍形の座面。外周の曲線から、裏側へ回る四本脚を起こす。
+   const rim=(h,f)=>Array.from({length:16},(_,i)=>{
+    const a=-i*Math.PI/8,s=Math.sin(a),c=Math.cos(a)
+    return [.292*f*c*(1.05-.15*s),h+.03*c*c+.008*s,.228*f*s*(1-.21*c)]
+   })
+   const a=rim(.397,.925),b=rim(.415,1),d=rim(.438,.964)
+   cover([...a].reverse(),[0,.391,0]);band(a,b);band(b,d);cover(d,[0,.422,0])
+   for(const i of [-1,1])for(const j of [-1,1]){
+    let last
+    for(const [x,y,z,w]of [[.254,.002,.17,.017],[.245,.22,.166,.02],[.206,.35,.129,.026],[.135,.406,.104,.033]]){
+      const curr=rect(i*x,y,j*z,w,w*.94)
+      if(last)band(last,curr)
+      last=curr
+    }
+   }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals()
+ return g
+}
+function westTerrace(section,light){
+ const angle=Math.atan2(-.667,-1),rad=Math.PI/180
+ const covers=[
+  [-32.1,11.43,1],[-25.12,11.44,0.5],[-18.09,11.46,1.7],[-11.1,11.52,0.8],[-4.13,11.51,2],
+  [2.75,11.52,-0.9],[47.3,11.55,1.5],[54.34,11.6,0.5],[61.85,8.9,2.1]
+ ]
+ const tables=[
+  [-33.56,9.94,-2],[-33.42,12.57,2.8],[-30.86,10.11,-0.4],[-30.82,12.83,2.8],[-26.62,12.96,-0.4],
+  [-26.34,10.06,2.8],[-23.73,10.2,-0.4],[-23.47,12.89,1.5],[-19.84,12.6,-0.4],[-19.75,10.22,-0.4],
+  [-17.48,13.28,2.8],[-16.52,10.36,-0.4],[-12.48,10.35,-0.4],[-12.45,13.58,1.5],[-10.01,13.68,-0.4],
+  [-9.78,10.26,-0.4],[-6.09,9.91,-2.4],[-6.03,11.21,-2.4],[-5.89,13.15,-2],[-2.85,13.42,-4.3],
+  [-2.68,9.69,-0.4],[-2.59,11.38,-0.4],[-0.265,9.57,0.8],[-0.28,10.86,0.8],[-0.3,12.15,0.8],
+  [-0.32,13.44,0.8],[2.75,13.48,-3.1]
+ ]
+ const seats=[
+  [-34.36,9.72,-7],[-34.34,10.28,0],[-32.82,9.63,-4],[-32.78,10.22,3],[-34.25,12.24,0.8],
+  [-34.27,12.8,7.8],[-32.49,12.29,3.8],[-32.55,12.88,-0.2],[-31.65,9.79,0.6],[-31.7,10.43,-3.4],
+  [-30.07,9.81,3.6],[-30.06,10.39,-0.4],[-31.56,12.53,6.8],[-31.6,13.23,2.8],[-30.03,12.55,-1.2],
+  [-30.08,13.17,5.8],[-27.44,12.68,-4.4],[-27.41,13.26,2.6],[-25.78,12.67,-1.4],[-25.82,13.21,-5.4],
+  [-27.07,9.72,1.8],[-27.13,10.34,-2.2],[-25.53,9.86,4.8],[-25.6,10.47,0.8],[-24.6,9.91,1.6],
+  [-24.57,10.5,-2.4],[-22.91,9.87,4.6],[-22.94,10.48,0.6],[-24.31,12.6,6.5],[-24.25,13.16,2.5],
+  [-22.69,12.6,-1.5],[-22.72,13.2,5.5],[-20.73,12.44,-3.4],[-20.7,12.98,3.6],[-18.99,12.35,-0.4],
+  [-19.08,12.97,-4.4],[-20.51,9.9,-0.4],[-20.59,10.48,-4.4],[-18.95,9.93,2.6],[-18.83,10.47,-1.4],
+  [-18.43,13.01,5.8],[-18.49,13.59,1.8],[-16.65,13.08,-2.2],[-16.64,13.7,4.8],[-17.36,10.04,-5.4],
+  [-17.31,10.64,1.6],[-15.7,10.02,-2.4],[-15.7,10.63,4.6],[-13.26,10.09,-2.4],[-13.31,10.65,4.6],
+  [-11.71,10,0.6],[-11.65,10.61,-3.4],[-13.27,13.28,2.5],[-13.26,13.84,-1.5],[-11.66,13.32,5.5],
+  [-11.65,13.88,1.5],[-10.76,13.4,3.6],[-10.77,13.99,-0.4],[-9.23,14.14,2.6],[-10.65,9.88,-4.4],
+  [-10.66,10.46,2.6],[-8.96,9.95,-1.4],[-8.96,10.53,-5.4],[-6.9,9.61,-3.4],[-6.85,10.19,-7.4],
+  [-5.26,9.57,-0.4],[-5.24,10.15,-4.4],[-6.82,10.91,-0.4],[-6.79,11.49,-4.4],[-5.29,10.93,2.6],
+  [-5.27,11.54,-1.4],[-6.72,12.88,3],[-6.61,13.43,-1],[-5.09,12.9,-5],[-5.09,13.5,2],
+  [-3.64,13.19,-7.3],[-3.63,13.76,-0.3],[-2.09,13.07,-4.3],[-2.03,13.71,-8.3],[-3.5,9.41,-0.4],
+  [-3.51,9.95,-4.4],[-1.89,9.38,2.6],[-1.89,9.99,-1.4],[-1.82,11.06,-5.4],[-1.79,11.68,1.6],
+  [-1.12,9.27,-4.2],[-1.06,9.79,2.8],[0.52,9.34,-1.2],[0.55,9.89,5.8],[-1.08,10.57,-1.2],
+  [-1.11,11.18,5.8],[0.6,10.62,1.8],[0.53,11.18,-2.2],[-1.1,11.9,1.8],[-1.12,12.48,-2.2],
+  [0.56,11.84,4.8],[0.48,12.44,0.8],[-1.09,13.12,4.8],[-1.1,13.79,0.8],[0.52,13.19,-3.2],
+  [0.48,13.77,3.8],[1.93,13.24,-7.1],[1.99,13.88,-0.1],[3.5,13.22,-4.1],[3.52,13.77,-8.1]
+ ]
+ const benches=[
+  [45.75,11.63,-88.5],[47.09,12.94,-0.4],[47.83,10.01,2.2],[48.73,11.6,88.4],[52.87,12.17,88],
+  [54.33,10.26,-1.6],[54.34,13.07,1.5],[55.7,11.79,-89.1],[60.43,8.93,-87.2],[61.8,10.18,3.5],
+  [61.85,7.89,-2.4],[63.18,8.94,-88.5]
+ ]
+ const panel=terraceGeometry(0),cloth=light.material(5,null,[.964,.953,.921])
+ const honey=seatWood(light,[.665,.49,.393]),nut=seatWood(light,[.55,.36,.305])
+ for(const storeSide of [true,false])section(storeSide?'西門・店舗前の木の卓と四連傘':'西門・広場側の四連傘と長椅子',S=>{
+   const {p}=frame(S,-619.862,-213.754,angle)
+   const coversHere=storeSide?covers.slice(0,6):covers.slice(6)
+   const items=[]
+   for(const [u,v,t] of coversHere){
+     const c=p(u,v),a=angle+t*rad
+     const {p:place,box,occlude,stop:edge}=frame(S,c.x,c.z,a)
+     box(0,.146,0,1.159,.275,1.159,0x242329)
+     occlude(0,0,1.16,1.16,.45)
+     edge(-.12,0,.12,0,.55)
+     S.post(c.x,1.344,c.z,.128,2.192,.128,0x19191e)
+     box(0,2.391,0,.23,.142,.23,0x1b191c)
+     for(const i of [-1,1])for(const j of [-1,1]){
+       const x=1.53*i,z=1.53*j
+       box(.285*i,.215,.285*j,.552,.278,.552,0x26262a)
+       box(.285*i,.366,.285*j,.22,.048,.089,0x393a40,0,S.wire)
+       const f=place(x,z)
+       items.push([f.x,0,f.z,a,1,1,1])
+       S.bar.bar(place(0,0,2.354),place(x,z,2.556),.058,0x211e21,.075)
+       S.wire.bar(place(.04*i,.04*j,2.025),place(.64*x,.64*z,2.479),.035,0x252328)
+       S.wire.bar(place(x,z,2.522),place(x,z,2.94),.047,0x232126)
+       box(x,2.551,z,.145,.062,.145,0x1c1b21,0,S.wire)
+       for(let k=0;k<8;k++){
+         const dx=Math.round(Math.cos(k*Math.PI/4)),dz=Math.round(Math.sin(k*Math.PI/4))
+         const y=k%2?2.241:2.323
+         S.wire.bar(place(x,z,2.872),place(x+1.502*dx,z+1.502*dz,y),.021,0x221f20,.026)
+         S.wire.bar(place(x,z,2.544),place(x+.427*dx,z+.427*dz,2.87+(y-2.87)*.285),.014,0x302e31)
+       }
+     }
+   }
+   stockMesh(S.plot,panel,cloth,items,'独立した四枚の白い膜')
+   if(storeSide){
+     const block=(rows,type,w,d,name,wood)=>{
+       const poses=[]
+       for(const [u,v,t] of rows){
+         const loc=p(u,v),a=angle+t*rad
+         poses.push([loc.x,0,loc.z,a,1,1,1])
+         S.contact(loc.x,loc.z,w*.87,d*.85,type===1?.194:.251,-a,.004,type===1?.34:.193)
+         const spread=(d-w)/2
+         const dx=spread>=0?spread*Math.sin(a):spread*Math.cos(a),dz=spread>=0?spread*Math.cos(a):-spread*Math.sin(a)
+         S.stop(new T.Vector3(loc.x+dx,0,loc.z-dz),new T.Vector3(loc.x-dx,0,loc.z+dz),Math.min(w,d)/2)
+       }
+       stockMesh(S.plot,terraceGeometry(type),wood,poses,name)
+     }
+     block(tables,1,.88,1.26,'店舗前・天板と細い四本脚',honey)
+     block(seats,2,.552,.458,'店舗前・曲木の丸い腰掛け',nut)
+   }else{
+     const slats=[]
+     for(const [u,v,t] of benches){
+       const c=p(u,v),a=angle+t*rad
+       const {p:place,box,occlude,stop:edge}=frame(S,c.x,c.z,a)
+       for(let i=-1;i<=1;i++){
+         const f=place(0,i*.152)
+         slats.push([f.x,.423,f.z,a,1.86,.067,.146])
+       }
+       for(const s of [-.71,.71]){
+         for(const t of [-.178,.178])box(s,.202,t,.059,.396,.041,0x424041)
+         box(s,.03,0,.059,.04,.406,0x37363a)
+       }
+       occlude(0,0,1.82,.45,.234);edge(-.75,0,.75,0,.223)
+     }
+     stockMesh(S.plot,new T.BoxGeometry(),honey,slats,'広場側・木の長椅子')
+   }
+ })
+}
+
 export function avenueFittings(section,light){
+ westTerrace(section,light)
  section('西門・店舗の窓の表示',S=>westShopWindow(S,light))
  section('西門・二つの地図と誘導柱と立札',S=>{westGateSigns(S,light);westGuide(S,light,true)})
  section('西通路・球体前の案内',S=>westGuide(S,light,false))

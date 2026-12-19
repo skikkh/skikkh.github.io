@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 import {printedPanel} from './panel-print.js'
 // 東は2列と曲線、西は4列と横断路2本。旗順と数値の根拠・未確定区間は統合.mdを参照。
 import * as T from './lib/three.module.min.js'
@@ -153,7 +154,7 @@ function surface(parent,mat,name){
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-   g.setIndex(tri);g.computeVertexNormals()
+   g.setIndex(tri);buildVenueNormals(g)
    const m=new T.Mesh(g,mat)
    m.name=name;parent.add(m)
    return g

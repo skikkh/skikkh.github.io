@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 // 東内の客席・広場。地面の上面を歩行判定にも使う。
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
@@ -69,7 +70,7 @@ function surface(scene,light,raw){
     g.setIndex(new T.BufferAttribute(ids,1))
     // 光の広場の勾配面も、共有先の「夢洲の地面」と同じ頂点属性で描く。
     // 同じ舗装を法線の有無だけで2本リンクすることを防ぐ。盛土用の法線は従来どおり別管理。
-    g.computeVertexNormals()
+    buildVenueNormals(g)
     const material=j?light.material(9,null,[1,1,1],true):light.material(1)
     if(j===1){
       const start='vec3 base=tint*col;'
@@ -201,7 +202,7 @@ function parts(){
     geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
     geo.setAttribute('color',new T.Uint8BufferAttribute(rgb,3,true))
     geo.setAttribute('uv',new T.Float32BufferAttribute(tags,2))
-    geo.setIndex(ids);geo.computeVertexNormals()
+    geo.setIndex(ids);buildVenueNormals(geo)
     const m=new T.Mesh(geo,material)
     m.name=name;group.add(m)
     return m

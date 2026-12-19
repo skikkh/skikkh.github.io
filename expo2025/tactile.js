@@ -272,6 +272,22 @@ function survey(){
     }
     pads.push({pos,arms,along,lateral,cross:arms.length===4,bend,index,black})
   }
+  // 482-4、484-3、500-0、510-1。警告面と隣接列を確定してから、交わる4列だけを既存格子の両縁で分ける。
+  // 元の終端、入口、出口、実装済みの格子の長手方向。斜交部も切り口を長辺と平行にする。
+  for(const [end,into,out,tangent] of [
+    [[96.461,-291.338],[96.618610,-291.801695],[96.588036,-291.711745],[.94968,.31323]],
+    [[56.6,-302.31],[56.444599,-302.097678],[56.506760,-302.182608],[.98259,.18579]],
+    [[-276.573,-136.311],[-275.585561,-136.030451],[-275.678503,-136.056858],[.44415,-.89595]],
+    [[-294.593,61.262],[-300.960230,62.529014],[-300.867055,62.510473],[-.20160,-.97947]]
+  ]){
+    const i=runs.findIndex(({b})=>b.pos[0]===end[0]&&b.pos[1]===end[1])
+    if(i<0)continue
+    const line=runs[i],axis=direction(line.a.pos,line.b.pos)
+    const scale=dot(turn(axis),tangent)
+    const side=[tangent[0]/scale,tangent[1]/scale]
+    runs.splice(i,1,{...line,b:{pos:into,side:[-side[0],-side[1]],end:true}},
+      {...line,a:{pos:out,side,end:true}})
+  }
   return {pads,runs}
 }
 

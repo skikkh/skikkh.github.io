@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 import {innerGrove} from './wind-inner.js'
 import {southGrove} from './wind-south.js'
 import {windGrove} from './wind-bed.js'
@@ -487,7 +488,7 @@ export function measuredPlants(T,scene,mat){
    const view=buffer.subarray(0,ix.length)
    g.setIndex(new T.BufferAttribute(maxIndex>=65535?view.slice():new Uint16Array(view),1))
    if(far&&scratch!==null)indexSpace=buffer
-   g.computeVertexNormals()
+   buildVenueNormals(g)
    const normals=g.getAttribute('normal').array,packed=new Int8Array(normals.length)
    for(let i=0;i<packed.length;i++)packed[i]=Math.round(127*normals[i])
    g.setAttribute('normal',new T.BufferAttribute(packed,3,true))

@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 import * as T from './lib/three.module.min.js'
 
 // 舗装からの比高と低い植生の位置は2区画の点群から。葉姿、粒状感と個体数は描画近似。
@@ -156,7 +157,7 @@ export function rootbed(raw,field){
     geo.setAttribute('rootTint',new T.BufferAttribute(color,3,true))
     geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
     geo.setIndex(fine)
-    if(extra.size)geo.computeVertexNormals()
+    if(extra.size)buildVenueNormals(geo)
   }
   // 既存の区画内乱数を変えず、置換対象に限って旧株を除く。
   return function connect(ground,specimens,lowCover){

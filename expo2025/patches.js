@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 import {galleryHeight,galleryGround} from './gallery-grade.js'
 import {womenGround,womenHeight} from './women-ground.js'
 import {westHeight,westCourt} from './west-court.js'
@@ -47,7 +48,7 @@ export async function heights(unpack){
       const g=new T.PlaneGeometry(x1-x0,z1-z0,sx,sz)
       const attr=g.attributes.position
       for(let j=0,k=0;j<=sz;j++)for(let i=0;i<=sx;i++,k++)attr.setXYZ(k,x0+i*h,values[k]*.001,z0+j*h)
-      g.computeVertexNormals()
+      buildVenueNormals(g)
       const surface=new T.Mesh(g,light.material(1))
       surface.name=name
       scene.add(surface)

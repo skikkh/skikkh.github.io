@@ -556,7 +556,7 @@ export function ringStreet(scene,light,nav,batch,mobile){
   at77(0,2.362,0,1.712,.024,.91,edge)
   bar77.add();shade77.add()
   for(const [side,u,v,yaw,w] of [[1,-.852,0,-Math.PI/2,.875],[-1,.852,0,Math.PI/2,.875],[0,0,-.452,Math.PI,1.675]]){
-    const face77=new T.Mesh(new T.PlaneGeometry(w,2.012),printedPanel(light,10,()=>mapAt77(side)))
+    const face77=new T.Mesh(new T.PlaneGeometry(w,2.012),printedPanel(light,10,()=>mapAt77(side,nav.park)))
     const [x,z]=place(board77,u,v)
     face77.position.set(x,1.33,z)
     face77.rotation.y=yaw-board77[2]

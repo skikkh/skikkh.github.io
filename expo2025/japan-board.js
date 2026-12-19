@@ -712,7 +712,52 @@ for(let i=1;i<rails.length;i++){
  restrict([x,z,angle],i<3?.126:.031,.339)
  if(i===rails.length-1)restrict([a,b,angle],.031,.339)
 }
+// 受付の座標は列と足元の判定からも参照。台の前面を基準に奥へ折り返す。
+const jpDesk=[346.82,56.76,-.411],jpTent=[346.32,55.47,-.26],jpPost=[344.69,54.84,-2.68],jpBoard=[349.06,56.063,-2.383]
+const jpPot=[345.68,56.64,-.42]
+const jpBelts=[
+ [[343.88,55.64],[343.65,57.02],[343.1,58.4],[342.37,59.2],[341.74,60.84]],
+ [[342.03,54.85],[341.46,56.28],[341,57.34],[340.67,58.72],[340.34,60.66]]
+]
+const jpEnds=[[348.55,53.55],[350.03,54.34]]
+// 置き物の半径に、ここで使う18cmの余白だけを加える。入口の二本はつながない。
+function receptionStops(){
+ const segments=[]
+ function bar([x,z],[X,Z],r){
+  const u=X-x,v=Z-z
+  segments.push({x,z,u,v,k:1/(u*u+v*v||1),rr:(r+.18)**2})
+ }
+ const dot=(p,r)=>bar(p,p,r)
+ function local([x,z,a],u,d){return [x+u*Math.cos(a)+d*Math.sin(a),z-u*Math.sin(a)+d*Math.cos(a)]}
+ function side(o,u,v,b,c,r){bar(local(o,u,v),local(o,b,c),r)}
+ side(jpDesk,.084,.084,1.916,.084,.084)
+ side(jpDesk,.385,.48,.385,.56,.216)
+ for(const u of [.077,1.923]){
+   side(jpDesk,u,.165,u,.487,.077)
+   dot(local(jpDesk,u,.947),.051)
+ }
+ dot(jpTent,.28);dot(jpPost,.187);dot(jpPot,.264)
+ side(jpBoard,-.29,0,.29,0,.02)
+ for(const u of [-.215,.215])side(jpBoard,u,-.165,u,.165,.019)
+ for(const row of jpBelts)for(let i=0;i<row.length;i++){
+   dot(row[i],.162)
+   if(i)bar(row[i-1],row[i],.021)
+ }
+ for(const p of jpEnds)dot(p,.162)
+ bar([348.95,52.62],[348.95,53.57],.026)
+ return segments
+}
+const jpStops=receptionStops()
+function japanDeskBlocked(x,z){
+ for(const seg of jpStops){
+  const dx=x-seg.x,dz=z-seg.z
+  const t=Math.max(0,Math.min(1,(dx*seg.u+dz*seg.v)*seg.k))
+  if((dx-t*seg.u)**2+(dz-t*seg.v)**2<seg.rr)return true
+ }
+ return false
+}
 export function japanWestBlocked(x,z){
+ if(x>339.9&&x<350.5&&z>52.3&&z<61.3&&japanDeskBlocked(x,z))return true
  // 追加の躯体と旗竿だけに西の仮設物と同じ18cmの余白を取る。両端は円弧状に抜ける。
  if(x>348&&x<357.5&&z>35.8&&z<45.7){
   const u=(x-z-304)*Math.SQRT1_2,w=(x+z-393.4)*Math.SQRT1_2
@@ -730,13 +775,62 @@ export function japanWestBlocked(x,z){
  }
  return false
 }
+// 23.12秒で案内の奥の角鉢と開いた小枝、25.55秒で送風管の後ろの下枝を確認。
+// 画面外の根元は重ねて鉢を増やさず、石帯に低い葉を添える。樹種と枝ぶりは近似。
+function entranceGreen(local,loft,face,tube,corners){
+ const pot=local(...jpPot),soil=[.082,.062,.045],coal=[.087,.088,.081]
+ const rim=(r,y)=>corners.map(([a,b])=>pot(a*r,y,b*r))
+ loft([rim(.187,.009),rim(.216,.371),rim(.218,.396),rim(.199,.397),rim(.197,.362)],coal,false)
+ face(rim(.197,.362),soil)
+ let seed=5618
+ const random=()=>((seed=Math.imul(1664525,seed)+1013904223|0)>>>0)/4294967296
+ const wood=[.178,.137,.086],twig=[.228,.18,.082]
+ const trunk=(u,y,d)=>pot(u,y,d)
+ tube(trunk(0,.36,0),trunk(-.018,1.46,.016),.035,wood)
+ tube(trunk(-.018,1.46,.016),trunk(.032,2.99,.105),.021,wood,5)
+ // 葉を互い違いに生やし、上部に向かって透けるよう枝間を広げる。
+ function spray(o,az,len,dy,size,c,k){
+  const co=Math.cos(az),si=Math.sin(az)
+  const tip=[o[0]+len*co,o[1]+dy,o[2]+len*si]
+  tube(o,tip,.006,twig,3)
+  for(let i=0;i<k;i++){
+   const v=(i+.15)/k,a=az+(i%2?-1:1)*(.45+random()*.98)
+   const x=o[0]+co*v*len,y=o[1]+dy*v,z=o[2]+si*v*len
+   const l=(.065+.052*random())*size,w=l*(.19+.104*random()),b=(.55*random()-.13)*l
+   const u=Math.cos(a),t=Math.sin(a),q=.55*l
+   const bright=(.62+.67*random())*c
+   face([[x,y,z],[x+q*u-w*t,y+b*.51+.012,z+q*t+w*u],
+    [x+l*u,y+b,z+l*t],[x+q*u+w*t,y+b*.56-.006,z+q*t-w*u]],
+    [(.144+random()*.086)*bright,(.267+random()*.116)*bright,(.042+random()*.033)*bright])
+  }
+ }
+ for(let i=0;i<30;i++){
+  const h=.48+2.48*(i/30),a=i*2.4,r=(h<2.03?.16:.26)+random()*(h<2.03?.104:.136)
+  const o=trunk(.02*(h-1.5),h,.049*(h-.43)),p=trunk(Math.cos(a)*r,h+.21,.049*(h-.43)+Math.sin(a)*r)
+  tube(o,p,h<2.1?.011:.008,wood,4)
+  for(let j=-2;j<=2;j++){
+   const f=j===0?1:.55+random()*.41
+   spray(o.map((v,k)=>v+(p[k]-v)*f),a+.68*j,.139+random()*.149,.05+random()*.16,h<2.1?1.32:1,h<1.98?.66:1.12,9)
+  }
+ }
+ for(const [x,z,height]of [[346.08,57.61,1.41],[346.52,58.03,1.49],[347.11,58.39,1.2]]){
+  const base=[x,.012,z]
+  for(let j=0;j<7;j++){
+   const a=j*2.39,r=.18+random()*.156
+   const p=[x+r*Math.cos(a),height*(.56+.39*random()),z+r*Math.sin(a)]
+   tube(base,p,.01,wood,3)
+   for(let n=0;n<6;n++)spray(base.map((v,k)=>v+(p[k]-v)*(.32+.135*n)),a+(n%2?.71:-.86),.234+random()*.091,.173+random()*.13,1.28,.73+random()*.59,9)
+  }
+ }
+}
 function japanWest(meshes,light){
+ const deskMetal=[.419,.423,.469],deskRim=[.515,.515,.548]
  const tarp=[.49,.495,.542]
  const pos=[],rgb=[],idx=[],kinds=[],silver=[.645,.712,.804],foot=[.135,.147,.183],black=[.038,.039,.05]
  const white=[.907,.88,.915],steel=[.391,.418,.497],wood=[.274,.13,.074]
  function face(points,color){
   const j=pos.length/3
-  for(const p of points){pos.push(...p);rgb.push(...color);kinds.push(color===tarp?3:color===silver?1:color===white||color===tie?2:0,0)}
+  for(const p of points){pos.push(...p);rgb.push(...color);kinds.push(color===deskMetal||color===deskRim?4:color===tarp?3:color===silver?1:color===white||color===tie?2:0,0)}
   for(let i=2;i<points.length;i++)idx.push(j,j+i-1,j+i)
  }
  function loft(rows,color,caps=true){
@@ -932,6 +1026,153 @@ function japanWest(meshes,light){
   sleeve(p,l,0,[[y-h-.85*r,r*.34],[y-h-.45*r,r*.84],[y-h+.06*r,r],[y-h+.42*r,r*.89]],black,7)
   sleeve(p,l,0,[[y-h+.4*r,r],[y-h+.56*r,r*.92]],steel,7)
  }
+ // 日本館の優先入口脇。XTX2CHgS_SQ 13.86～30.22秒（券面6月30日）と西面の測点。
+ // 受付と傘だけを既存の頂点色にまとめる。列の台座とベルトは同じ座標で判定する。
+ {
+  const ink=[.014,.013,.019],trim=[.055,.049,.046],cap=[.108,.102,.108]
+  // 同じ輪の頂点は共有する。列のポールと曲がり管は既存の色の属性内に収める。
+  function rings(rows,col,caps=false){
+   const n=rows[0].length,start=pos.length/3
+   for(const row of rows)for(const p of row){
+    pos.push(...p);rgb.push(...col);kinds.push(0,0)
+   }
+   const end=start+(rows.length-1)*n
+   for(let j=start;j<end;j+=n)for(let i=0;i<n;i++){
+    const a=j+i,b=j+(i+1)%n
+    idx.push(a,b,b+n,a,b+n,a+n)
+   }
+   if(caps)for(let i=2;i<n;i++)idx.push(start,start+i,start+i-1,end,end+i-1,end+i)
+  }
+  function round(p,levels,col,n=8){
+   rings(levels.map(([y,r])=>Array.from({length:n},(_,i)=>arc(p,-2*Math.PI*i/n,r,y))),col,true)
+  }
+  // 灰色の台の正面は (346.82,56.76) から南東へ。両端の短い返しと奥の庇柱を分離。
+  const desk=local(...jpDesk)
+  const zinc=deskMetal,top=deskRim
+  box(desk,1,.084,2,.168,-.015,1.021,zinc)
+  box(desk,1,.084,2.006,.174,1.021,1.047,top)
+  for(const x of [.077,1.923]){
+   box(desk,x,.353,.154,.37,-.015,1.02,zinc)
+   box(desk,x,.354,.156,.366,1.02,1.047,top)
+   box(desk,x,.947,.089,.092,-.02,2.193,cap)
+   box(desk,x,.355,.079,1.316,2.193,2.244,trim)
+  }
+  for(const d of [-.402,1.014])box(desk,1,d,2.278,.058,2.244,2.305,trim)
+  for(const x of [-.11,.445,1,1.555,2.11])box(desk,x,.306,.058,1.358,2.244,2.296,trim)
+  box(desk,1,.306,2.282,1.486,2.305,2.32,[.147,.138,.136])
+  // 開口側で突き出す庇端。測点のY2.10～2.25、X348.84～349.34付近と写真の白い小口。
+  for(const x of [1.879,2.183])box(desk,x,-.567,.054,.736,2.145,2.205,trim)
+  box(desk,2.031,-.699,.36,.52,2.205,2.226,cap)
+  box(desk,2.031,-.947,.36,.028,2.153,2.205,rim)
+  // 25.55秒で右に見える送風口。口の内側に暗い奥行、背後の曲がり管は別輪郭。
+  const orange=[.882,.211,.02],duct=[.599,.569,.529]
+  box(desk,.385,.522,.437,.416,-.006,.957,cap)
+  box(desk,.385,.522,.45,.427,.957,1.003,orange)
+  function elbow(path,inner,tip=duct){
+   const O=path.map(([x,y,z])=>new T.Vector3(...desk(x,y,z)))
+   const axis=new T.Vector3(...desk(1,0,0)).sub(new T.Vector3(...desk(0,0,0))).normalize()
+   const out=O.map((o,j)=>{
+    const range=O[Math.min(j+1,O.length-1)].clone().sub(O[Math.max(0,j-1)]).normalize()
+    const v=range.clone().cross(axis).normalize(),u=v.clone().cross(range)
+    return Array.from({length:9},(_,i)=>{
+     const t=i*Math.PI*2/9,r=path[j][3]
+     return o.clone().addScaledVector(u,r*Math.cos(t)).addScaledVector(v,r*Math.sin(t)).toArray()
+    })
+   })
+   rings(out.slice(0,-1),duct)
+   rings(out.slice(-2),tip)
+   if(inner){
+    const ring=out.at(-1),lip=ring.map((p,i)=>p.map((t,k)=>t*.88+.12*O.at(-1).getComponent(k)))
+    rings([ring,lip],duct)
+    const throat=lip.map(p=>p.map((t,k)=>t*.75+.25*O.at(-1).getComponent(k)+.78*(O.at(-2).getComponent(k)-O.at(-1).getComponent(k))))
+    rings([lip,throat],inner)
+    face(throat,inner.map(t=>t*.58))
+   }
+  }
+  sleeve(desk,.402,.447,[[1.001,.107],[1.03,.106],[1.088,.085]],orange,9)
+  elbow([[.402,1.063,.447,.085],[.402,1.119,.447,.085],[.395,1.179,.412,.085],[.359,1.22,.333,.09]],[.657,.257,.089])
+  const returnDuct=Array.from({length:13},(_,i)=>{
+   const a=Math.PI*i/24
+   return [.277,.997+.31*Math.sin(a),.651+.31*(1-Math.cos(a)),i%2?.109:.104]
+  })
+  returnDuct.push([.277,1.307,1.045,.109])
+  elbow(returnDuct,[.438,.116,.023],orange)
+
+  // 23.12秒。米色の八角の傘は開いた状態。天蓋の抜き、骨、裾と木の心棒。
+  const sunshade=local(...jpTent),shaft=[.206,.081,.043]
+  round(sunshade,[[-.007,.278],[.035,.28],[.064,.142],[.15,.065]],ink,10)
+  round(sunshade,[[.145,.033],[2.504,.033]],shaft)
+  round(sunshade,[[2.151,.053],[2.22,.053]],trim)
+  const cloth=[.875,.657,.484],seam=[.62,.372,.21]
+  const ribs=(h,r)=>Array.from({length:8},(_,i)=>arc(sunshade,i*Math.PI/4,r,h))
+  const crown=ribs(2.495,.047),flap=ribs(2.411,.317),inner=ribs(2.394,.239)
+  const knot=ribs(2.249,.7),edge=ribs(2.055,1.188)
+  rings([crown,flap],cloth)
+  rings([inner,knot,edge],cloth)
+  rings([edge,ribs(2.025,1.187)],seam)
+  for(let i=0;i<8;i++){
+   const rod=arc(sunshade,i*Math.PI/4,1.18,2.028)
+   tube(sunshade(0,2.475,0),rod,.014,shaft,5)
+   tube(sunshade(0,2.164,0),arc(sunshade,i*Math.PI/4,.605,2.243),.012,shaft,5)
+  }
+  round(sunshade,[[2.488,.053],[2.521,.053],[2.558,.023]],trim)
+
+  // 正面から「Reception / for Officials / 関係者受付」。丸い台座と黒い板を支える細い支柱。
+  const reception=local(...jpPost)
+  round(reception,[[-.008,.187],[.019,.187],[.027,.102],[.106,.04]],ink,10)
+  round(reception,[[.1,.014],[1.707,.014]],trim)
+  box(reception,0,.025,.465,.028,1.492,1.81,ink)
+  // 行ごとに制御点数、三角形数、面内座標、局所索引。文字の裏写りを避けて片面だけに置く。
+  function printLine(data,w,y,h){
+   const packed=atob(data)
+   let i=0
+   const read=()=>packed.charCodeAt(i++)
+   while(i<packed.length){
+    const n=read(),t=read(),start=pos.length/3
+    for(let j=0;j<n;j++){
+     pos.push(...reception(w*(read()/254-.5),y-h*read()/128,.0415))
+     rgb.push(.835,.842,.874)
+     kinds.push(0,0)
+    }
+    for(let j=0;j<t*3;j++)idx.push(start+read())
+   }
+  }
+  printLine('BAK3HbdmvWa9HQABAgIDABEP8ifyHO0h6inqHeUd6jvlZupm+TH5Zv5m9yn+LPwj+B3uLAABAgACAwMEBQYHCAkKCwwNDgEADwcGBQ0JCwMFBg0MCQMGEAAMDgMQAA8ADhkZjieTHI4chieGHYEdhlyBgIaAiliGSJFci2WSZ5tXl1GYPJ1JnTuUKpsqlyGOXIczmV8AAQIDBAUGBwgJCgYLDA0LDg8QERITFBUAAgMKBwYWCQYPDhEHCgUMFgYXBQoMCxYFFwMYCw0DFwAOCxgBABUREA8VABMUEBIQFBMbG8sqySHFKsg7wznDSspUxVnISdNoz13NZ9Nd2WPaSd1Z30rZMd853SrRJdoj1RzPG8lj1SfXWQABAgMEBQYFBwUIAwkKCwwJDQ4PEBESExQVFhQXAQAEAwUGCAsKGA4QEgQAAgoGBxQBABgKBxcUFgkMChkVFBoMDRUZEw8aDRMZERoPDhIRDhsbYjFpKmYiZjdnVGFPZFxsXWxoc2d3YnNbelR2UHUfcih4J24lcBtmO2dkdS9qHHoyZkV2OXtEAAECAQADBAUGBwgJBwkKCwwNDg8QEQ4SEQIBEwMACAcUDAsKFRAPERYCBRMACgsHFhESFAcGDhEPBgcEEBUXBQQYGRcVBRgTFxkaGRMYGBoZGBZJLkcjRCxEWUhNQkpNXEdhUmhTXFZXWWFcUldPVChXNFwwTiZXH1IbThtCO0xnSDYAAQIDBAUGAwcGCAkKCwwMDQoODxAREhMRFAEFBBUJCwoSDhALCQgSEQ4IBhYUERMWBgcBABEDBgQXAAIXFQQVFwIbGyUxLCopIik3KlQkTydcL10vaDZnOmI2Wz1UOVA4HzUoOycxJTMbKTsqZDgvLRw9MilFOTk+RAABAgEAAwQFBgcICQcJCgsMDQ4PEBEOEhECARMDAAgHFAwLChUQDxEWAgUTAAoLBxYREhQHBg4RDwYHBBAVFwUEGBkXFQUYExcZGhkTGBgaGRAOphygHKAorVynYatns2WyWasdsiiyHKsKpgqmKaspq1UAAQIDBAUDBgcICQoACwwAAg0GAwUJCA4LAAgEDw0EAw8NCAAODQ8IDQ4EArcBtw69Dr0BAAECAgMAFxcGLgAAAGYFDQZmBjkWSxlmIGYRPBg+FTUXJRkwHCUVDx0WGwsRDBQBFxcYBBMuAAECAQADAgQFBgcICQoLDA0ODxAREhMDEwEDAAIFCgYIFA4QExIVFgAFBgoJFRIRCwUJERIPBQsWEA8UDRYLDhQMDQwW',.265,1.749,.047)
+  printLine('BAK8Jbx9wX3BJQABAgIDAAQCmCWYfZ19nSUAAQICAwAbGe876zbrRvpO+Fr9V+tv7mPqZPBv7Xnzc/J/9n/4cP5m+mbvUvFG9jH5Pf06/DD2JPIw7yb7eAABAgMEBQYHCAkGCgsMDQ4PEBEDEhMUFRMWFwcGCQQDERYTFQsJChgTFwwLChgXGRoLDQEYGQsaDhgBAA8OGhIAAgQQDxESAgUEDwsJOjI5JTUwNSUwJTVGMH01fT81QCU2OwABAgIDBAUGBwAICQYFBAEACQoEBQoAAgQKAh4ezjHHOss901LJT81XxmLLYstsx3TNc8x/0n3WdNd9233WNdo52S7NJNgo1CLTLskszknQc9dT10XTbtZiAAECAwQFBgUEBQYHCAYJCgsMDQ4PEBESExQVFhMXAQAXBAMYBggHGQwNGg8RExYUFwAWGAMbCggJFBYSGwMaCwoJEhYQCgwZERAbHBkNERsaHRwNHQ8aDx0NGBasMKYsozekbqdfolurcaZ3tXeqf6+Asmu4ZrNisTKzQbc7qyKzKK8iokmwcag5p0MAAQIDBAUGAwcICQoLCAwMDQsODxAREhMSEQEFBBQVCAsSDhAHCBUSAA4IBwkSAQAHFQYAAhYDBgQXFgIXFAQUFwIbGxs1GSkWNRhJFEcUWxpnFm4YWiZ5GXkcfyKAJ1opbitbJj0rRyk1IC4nLCMkHiIecyJzIzEkbgABAgMEBQYFBwUIAwkKCwsMCQ0ODxAREhMUFQEVFgAEAwUGCBcKCQ0PEQQAAhcGBxMBAAoXBwETFRgXCRkUEw4YCRQZEhgOGhIZEBoODREQDQQC4APgfeV95QMAAQICAwAEArwDvBLBEsEDAAECAgMABAKYA5gSnRKdAwABAgIDABEPlQOOAIsFjRKJEIkkgyWDMokziX2NfY0klDKUJI8NlBCNMwABAgMEBQUGBwgJCgsMDQ4PAAUHCAgKEAwLEA4AAgsFCAgQCwQOAgMFCw4EAxEPggN8AHgFeiR2JHYzcSVxMnozdn17fYEygSR8DYEQexJ3EAABAgMEBQQGBwgJCgMLDA0OAAQHBQkIBQsDCA0AAg8EAwUIAxANAgQPEA0QDx8fWhRTGlceUTNVM1FNWmtSYFZ0YXFbf2GAZmpneGtoakZuT24wZhZtHmgLWAdkAV0AVU1dD1dfYQ9dcWkxaFsAAQIDAgECAwQEAwUGBwgJCgsMDQ4PEBESExQVFhcBABUEBRgZFQAaGAUbFRkHGgUVGxYaBwYWGxQcBggUGxIKHAgdExIcCgkTHRENCQsRHQ8JDQweEA8eDA4QHg4RDxIDCwAIBQoSBhAGJAAlADIGMwZ9Cn0KJBAyECQMDREQCjMAAQIDBAUFBgcICQoLDA0ODwAFBwgIChAMCxAOAAILBQgIEAsEDgIDBQsOBAM=',.308,1.69,.041)
+  printLine('BQNDYT5yQXlJWEVTAAECAAMEAwACBAJiclZZXnlZUgABAgEAAxQUoz6jSaZJq0urSal4nHOef6ZvsmuuZMpzunfIf8Bvu0rCR78+s1+3ZAABAgMEAgUGBwgJCgsMDQwLDg8QEQQAAgoDAgYFCAwOCQAEEQMKEgkIBQkOExEEDxMKCRAPEwoTEhITDwUD7FXhPuld5jvjNwABAgEAAwEDBDI0Gx4YBRguHBYbDhxxImsdaBhcI1wjUhw+IkciPx40GzITPw8yDTQPPgk/CUcTUghSCFsQcgdxCXoOahViIXMgdiZzIn4pfScVLAUnDSYdHCYXUhhHGD8TRxJcJy8icyclK3cncAABAgMEAAEABAUGBwgJCgsMDQsODxAREhMUFRYXGBkaGxwZHR4FHyAhIiMkJSUBBCYDACcAAggKKAwLKQsPKhASExMVKxYYLBoZHAYFHgElJAMmIy0nAikLKhATKywcHSEuHi8kIyMmLyctLyspKioQKwgsHS0kLykrKCwIFiQtMBYoKzEwLSgWCCAwMQcIHTAgIgUHHSEgLgYeLg4QBC8ABQB/BX8FJgQeDw0EDg8lEwUFFhMuDxUPHQABAgIDAAQFAAYBBwEABQgEAAEGCQoBBQgACwwJBgEKBw0ICw0JDA0KBQkNCwoNDBAO9x/yAvIg3h/eLPJx6XDqe/R793P+K/4f9wLzLPcs828AAQICAwQFBgcFCAkACgsBAAwCBA0IBQcKAA4OAg0PBQkCDgAODwkPDg0eHEsXQA1CF0ckQx9AJ0dDPkM/Tk1NTYBRgFxKXlNiTlk9Wi9WNE4zWxxXF1AKXw1dAkorSztSTE5CURRZQgABAgMEBQYHCAkKCwwNDg8QERITFBUWFwEAFRgFGQYICQkLGhAPDhMSGxYVHBsJGh0ODxkSGBUAHAkbBg4dDAMcABoMHRwDGBodGwUYAwYbGRIZGysvehFsG3obeihnKmg1clJmUWlbdmJyf3dYdkt3eXZ/d3CKeYt/j398NYMqfiiJKJU1lSqJHJMNjwaIHIgQfxF/AXoBbBBvSYQ0fT+KYX8bi1aLb49BikoAAQIDBAUGBwgJBgoGCwwNCg4KDwkQERITFBUWFxgZGhscHR4eHyABACEDBRMHBiIiBgwGCQsKDQ8TIxQXFiMaGRYeIAAVAxMkIgwlCwkQDw0WFCMcFhkmHgADFQILJScPECgWHBQnJSgoEBIdHBknKBIcHiYpJxICJgAnKSomAhUkKikjEyQqJAwiJBMJB9Y1zznSRNZ/23/XG+AF3ADbIAABAgADBAUGBwAFAQAECAYFCAUACBscxgrDALcIpxaeDJ8WoximJqonoTKcRKBExDLERMlEvhbDFb4Qvg+uFJwmySe/JrsmsxSxJrYnAAECAwQFBgcDCAMHCQoLDA0ODxAREhEAEwQDBQYDCQcUCgkUDA4VEA8WAhIABBMCBwkIFgwVFg8XGAITGQgJFwwWDBcaAhgSDBoJGRgTGQkaGBkaCQc3NjE3M0M3gDyAOyNAAjwANiYAAQIAAwQFBgcACAEABAUIBQcIAAU=',.244,1.606,.045)
+
+  // 23.12秒と30.22秒の白い注意書きと裏側の木製脚。被写体に隠れた本文は書かない。
+  const notice=local(...jpBoard),birch=[.55,.32,.16]
+  box(notice,0,0,.592,.032,.009,1.715,birch)
+  for(const u of [-.215,.215]){
+   box(notice,u,0,.037,.374,-.006,.039,birch)
+   box(notice,u,-.036,.037,.04,.039,.523,birch)
+   tube(notice(u,.04,-.167),notice(u,.359,-.041),.017,birch,4)
+  }
+  box(notice,0,0,.542,.042,.67,1.684,[.647,.642,.607])
+
+  // 二列のベルトと入口の端柱。布は列に沿う方向だけ。優先入口の間を塞がない。
+  function post(x,z){
+   const p=local(x,z)
+   round(p,[[-.007,.162],[.018,.162],[.03,.066]],ink,8)
+   round(p,[[.03,.027],[.847,.027],[.852,.038],[.951,.038]],ink,6)
+  }
+  for(const row of jpBelts){
+   for(const [i,[x,z]] of row.entries()){
+    post(x,z)
+    if(!i)continue
+    const [a,b]=row[i-1]
+    const belt=(u,y)=>[x+(a-x)*u,y-.086*u*(1-u),z+(b-z)*u]
+    for(let k=0;k<2;k++)face([belt(k/2,.849),belt((k+1)/2,.849),belt((k+1)/2,.902),belt(k/2,.902)],ink)
+   }
+  }
+  for(const [x,z]of jpEnds)post(x,z)
+  entranceGreen(local,loft,face,tube,corners)
+  // 回廊の手前の短い金属手すりと支持金具。外皮端から開口の手前まで。
+  tube([348.95,.842,52.62],[348.95,.842,53.57],.024,rim,7)
+  box(local(348.95,53.54),0,0,.052,.05,-.007,.842,steel)
+  box(local(348.95,52.65),0,0,.094,.066,.778,.857,steel)
+ }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
@@ -946,7 +1187,15 @@ function japanWest(meshes,light){
   float lit=sat(dot(n,sun)),edge=pow(1.-sat(dot(n,v)),5.);
   vec3 shade=mix(vec3(.74,.75,.79),vec3(.26,.224,.188),late);
   vec3 base=col*(shade+vec3(.68,.636,.598)*(1.-late)*lit);
-  if(U.x>2.5){
+  if(U.x>3.5){
+   // 会期映像25.55秒。台の面はつや消しの銀色。傘下で暗い足元と上向きの縁を分ける。
+   vec3 r=reflect(-v,n);
+   float upward=smoothstep(-.49,.44,r.y);
+   vec3 sky=mix(vec3(.378,.348,.343),vec3(.758,.771,.795),upward);
+   float highlight=pow(sat(dot(normalize(v+sun),n)),16.)*lit;
+   float foot=.638+.362*smoothstep(.0,.213,P.y);
+   base=foot*(base*.61+sky*mix(.35,.067,late)+(.072+.108*edge+.143*highlight)*(1.-late));
+  }else if(U.x>2.5){
    float s=(P.y-.156)/1.721;
    float z=dot(P.xz-vec2(330.53,91.061),vec2(-.08390,.99647));
    float ridge=z*.42-.98*P.y;

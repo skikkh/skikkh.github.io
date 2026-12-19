@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 // EXPO WORLDs Co-MYAKU Sign。会期点群に合わせた塗膜の三角形。写真・画像の読込なし。
 import * as T from './lib/three.module.min.js'
 import {linkLevel} from './roof-links.js'
@@ -227,7 +228,7 @@ export function pavementSigns(scene,light,nav){
     geo.setAttribute('position',new T.BufferAttribute(xyz,3))
     geo.setAttribute('color',new T.BufferAttribute(rgb,3))
     geo.setIndex(new T.BufferAttribute(ind,1))
-    geo.computeVertexNormals()
+    buildVenueNormals(geo)
     geo.computeBoundingSphere()
     const mesh=new T.Mesh(geo,film)
     mesh.name=name
@@ -275,7 +276,7 @@ export function pavementSigns(scene,light,nav){
     geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     geo.setIndex(faces)
-    geo.computeVertexNormals()
+    buildVenueNormals(geo)
     const mesh=new T.Mesh(geo,paint)
     mesh.name='鏡の北の丸蓋と受枠'
     mesh.visible=false
@@ -327,7 +328,7 @@ export function pavementSigns(scene,light,nav){
     geo.setAttribute('position',new T.Float32BufferAttribute(meshPoints,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(meshColors,3))
     geo.setIndex(faces)
-    geo.computeVertexNormals()
+    buildVenueNormals(geo)
     const mesh=new T.Mesh(geo,paint)
     mesh.name='コモンズA前の丸蓋'
     mesh.visible=false
@@ -410,7 +411,7 @@ export function pavementSigns(scene,light,nav){
     geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     geo.setIndex(faces)
-    geo.computeVertexNormals()
+    buildVenueNormals(geo)
     const metal=light.material(10,null,[1,1,1],true)
     // リング屋根下。浅い視線で強まる反射を拡散分と分離し、夜は共通の灯りに従う。
     const key='vec3 result=base*(light*occ+key*direct);'
@@ -462,7 +463,7 @@ export function pavementSigns(scene,light,nav){
     geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     geo.setIndex(faces)
-    geo.computeVertexNormals()
+    buildVenueNormals(geo)
     const mesh=new T.Mesh(geo,paint)
     mesh.name='東口の像の東側の三列と枠'
     mesh.visible=false

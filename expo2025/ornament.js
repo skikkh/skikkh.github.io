@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 // 複数の連続断面・錐面・曲管を素材別の連結メッシュにまとめる。
 import * as T from './lib/three.module.min.js'
 import {V,attach} from './join.js'
@@ -28,7 +29,7 @@ export function ornament(S,name,mat){
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
     g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     g.setIndex(indices)
-    g.computeVertexNormals()
+    buildVenueNormals(g)
     return attach(S,name,g,mat||S.light.material(10,null,[1,1,1],true))
   }
   function bead(x,y,z,rx,ry,rz,tint,turn=0,n=16,tilt=0,roll=0){

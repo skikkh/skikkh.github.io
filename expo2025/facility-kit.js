@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 // 案内・トイレ用の形状を材質ごとにまとめる。座標は会場内の m。
 import * as T from './lib/three.module.min.js'
 const C=new T.Color()
@@ -78,7 +79,7 @@ export function workbench(scene,light,name,X,Z,radius,ground){
       geom.setAttribute('position',new T.Float32BufferAttribute(layer.p,3))
       geom.setAttribute('color',new T.Float32BufferAttribute(layer.col,3))
       geom.setAttribute('uv',new T.Float32BufferAttribute(layer.uv,2))
-      geom.setIndex(layer.faces);geom.computeVertexNormals()
+      geom.setIndex(layer.faces);buildVenueNormals(geom)
       const metal=kind==='鋼板'
       const mat=light.material(metal?9:5,null,[1,1,1],true)
       if(metal)mat.fragmentShader=mat.fragmentShader.replace('gloss=.168;',`

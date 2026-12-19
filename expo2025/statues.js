@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
 import {batch} from './scenery.js'
@@ -10,7 +11,7 @@ export async function surface(name){
   buffer.setAttribute('position',new T.BufferAttribute(Float32Array.from(new Int16Array(data,12,vertices*3),v=>v/2048),3))
   buffer.setIndex(new T.BufferAttribute(new Uint16Array(data,12+vertices*6,faces*3),1))
   if(color)buffer.setAttribute('color',new T.BufferAttribute(new Uint8Array(data,12+(vertices+faces)*6,vertices*3),3,true))
-  buffer.computeVertexNormals()
+  buildVenueNormals(buffer)
   return buffer
 }
 export async function parvis(scene,light,ring){

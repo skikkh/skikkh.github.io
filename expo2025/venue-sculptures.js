@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 // 会期後半の静的な会場資料。座標は会場のX、Z、座標角（度）、外周の通行判定。
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
@@ -50,7 +51,7 @@ export async function venueSculptures(scene,light,ground){
     offset+=6*nf
     geom.setAttribute('color',new T.BufferAttribute(new Uint8Array(buf,offset,nv*3).slice(),3,true))
     offset+=nv*3+(nv&1)
-    geom.computeVertexNormals()
+    buildVenueNormals(geom)
     if(!materials.has(finish))materials.set(finish,light.material(finish,null,[1,1,1],true))
     geom.computeBoundingSphere()
     const mesh=new T.Mesh(geom,materials.get(finish))

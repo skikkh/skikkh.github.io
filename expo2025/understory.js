@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 // 園内の格子越しに見える小葉、暗色の広葉、斑入りの葉、細い赤葉、直立した茎。
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
@@ -46,7 +47,7 @@ function stone(){
     let f=1+.112*Math.sin(8*x-5*z+y)+.064*Math.cos(16*y+9*z-25*x)+.038*Math.sin(27*x+33*z)
     p.setXYZ(i,(x+y*.094)*f,y*f,(z+.056*x)*f)
   }
-  g.computeVertexNormals()
+  buildVenueNormals(g)
   return g
 }
 
@@ -259,7 +260,7 @@ export function planting(group,light,mobile,scene,origin,yaw){
     shape.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
     shape.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
     shape.setIndex(idx)
-    shape.computeVertexNormals()
+    buildVenueNormals(shape)
     const mesh=new T.Mesh(shape,leaves)
     mesh.name=inner?'植栽の四区画':'円形広場の林縁'
     parent.add(mesh)

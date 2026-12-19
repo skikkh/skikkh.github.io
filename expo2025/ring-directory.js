@@ -739,7 +739,7 @@ export function entryPage(nav,width){
 }
 
 // RL-mid03・04の両端、会期散策1085.093秒の広い面。向きを変えても文字は正立。
-export function mapAt77(face){
+export function mapAt77(face,park){
   const wide=face===0
   const [page,c]=plate(wide?860:448,1024)
   const angle=wide?Math.PI-.817:-Math.PI/2-.817+(face<0?Math.PI:0)
@@ -756,6 +756,26 @@ export function mapAt77(face){
   for(const [u,v] of [[-652,12],[359,307],[129,639],[-393,598]])c.lineTo(u,v)
   c.closePath();c.fillStyle='#accce3';c.fill()
   mark(c,0,0,321,'#c3e0d6')
+  // 516-3の左下、515-3の右上。地図の方位に合わせて森の園路と池も反転する。
+  if(!wide&&park?.texture?.image?.data){
+    const {origin:[ox,oz],span:[sw,sd],scale:k,pools}=park.plan
+    const {data,width}=park.texture.image
+    // ほかの会場地図と同じ地表区分。地図に入る部分だけを印刷する。
+    for(let v=0;v<sd;v+=2)for(let u=0;u<sw;u+=2){
+      const gx=ox+u,gz=oz+v,px=tx+co*gx-si*gz,py=tz+si*gx+co*gz
+      if(px<l-6||px>r+6||py<t-6||py>b+6)continue
+      const i=4*(Math.round(u*k)+Math.round(v*k)*width)
+      if(data[i+2]<79)continue
+      c.fillStyle=data[i+1]>113?'#f4f1de':data[i]>67?'#9fc182':'#d5e5bc'
+      c.fillRect(gx,gz,2.4,2.4)
+    }
+    c.fillStyle='#9fc8da'
+    for(const [,edge] of pools){
+      c.beginPath()
+      for(const [u,v] of edge)c.lineTo(u,v)
+      c.closePath();c.fill()
+    }
+  }
   // 東側の円形施設と通り。周辺棟の外形は会場台帳を使用。
   buildings(c,true)
   c.strokeStyle='#96aabd';c.lineWidth=1.4

@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 // 岸の断面を既存の築山に縫い合わせる。独立した平面は重ねない。
 import * as T from './lib/three.module.min.js'
 
@@ -135,7 +136,7 @@ export function shores(raw,plan,landscape){
       }
     }
     if(cursor*3!==pos.length||index!==indices.length)throw Error('岸の面数が不一致です')
-    geo.computeVertexNormals()
+    buildVenueNormals(geo)
   }
   function adjust(trees){
     const row=trees.find(([x,z])=>x===11.592&&z===-28.711)

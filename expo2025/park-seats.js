@@ -790,12 +790,12 @@ function guide(){
  return f.finish()
 }
 // いのちパークの2本を正面化した印刷面。各面の区画・矢印と現在地を別々に扱う。
-function parkDirectionPage(id){
+function parkDirectionPage(id,scale){
  const west=id<2,rev=id===0||id===3
  const page=document.createElement('canvas')
- page.width=800;page.height=2000
+ page.width=800*scale;page.height=2000*scale
  const c=page.getContext('2d',{alpha:false}),ink='#30323d',paper='#f5f5f6'
- c.scale(2,2)
+ c.scale(2*scale,2*scale)
  c.fillStyle=paper;c.fillRect(0,0,400,1000)
  function type(t,x,y,h,w,color=ink,align='left',weight=550){
   c.font=weight+' '+h+'px "Hiragino Sans",sans-serif'
@@ -934,25 +934,37 @@ function parkDirectionFaces(group,light){
  const panels=[]
  for(const [id,index,back]of [[0,0,true],[1,0,false],[2,1,false],[3,1,true]]){
   const [x,z,yaw]=guides[index],a=yaw+(back?Math.PI:0)
-  let face,tex
+  let face,tex,scale=0,next=0
+  function release(){
+   if(!scale)return
+   tex.dispose();tex.image=null;scale=0
+  }
   panels.push(p=>{
    const dx=p.x-x,dz=p.z-z,d=dx*dx+dz*dz
-   const visible=d<55*55&&p.y<36&&dz*cs(a)-dx*sn(a)>.236
+   const visible=group.visible&&dz*cs(a)-dx*sn(a)>.236
    if(!visible){
     if(face)face.visible=false
-    if(tex?.image&&(d>70*70||p.y>40)){tex.dispose();tex.image=null}
+    if(!group.visible||d>70*70||p.y>40)release()
     return
    }
    if(!face){
     tex=new T.Texture();tex.anisotropy=4
     const mat=light.material(10,tex,[1,1,1])
-    mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-1
+    mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-3
     face=new T.Mesh(new T.PlaneGeometry(1.185,2.954),mat)
     face.name='いのちパーク案内・'+['206-3','219-2','213-2','228-0'][id]
     face.position.set(x-sn(a)*.243,1.832,z+cs(a)*.243)
     face.rotation.y=-a;group.add(face)
+    // 筐体と同じ表示範囲で、視野に入った面だけを同じ原稿から描く。
+    face.onBeforeRender=(_renderer,_scene,_camera,_geometry,material)=>{
+     if(material!==mat||scale===next)return
+     release()
+     tex.image=parkDirectionPage(id,next)
+     scale=next;tex.needsUpdate=true
+    }
    }
-   if(!tex.image){tex.image=parkDirectionPage(id);tex.needsUpdate=true}
+   next=(d<55*55&&p.y<36)||(scale===1&&d<70*70&&p.y<40)?1:.125
+   if(scale===1&&next!==1)release()
    face.visible=true
   })
  }

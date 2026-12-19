@@ -37,7 +37,21 @@ export function seatBlocked(x,z){
   }
   return false
 }
-function stockMesh(group,geo,material,items,name){
+export function seatWood(light,tint){
+  const wood=light.material(5,null,tint)
+  // 長手を木目に揃える。板ごとの切り出し位置だけを変え、木口は別の面。
+  wood.vertexShader=wood.vertexShader.replace('  U=uv;',`  U=vec2(position.x*.44,position.z*.52+.45+position.y*.46);
+    #ifdef USE_INSTANCING
+      U+=fract(vec2(float(gl_InstanceID)*.263,float(gl_InstanceID)*.176));
+    #endif`)
+  wood.fragmentShader=wood.fragmentShader.replace('if(U.x>8.){',`
+    vec3 board=texture2D(wood,U).rgb;
+    float grainTone=dot(board,vec3(.27,.62,.11));
+    base*=.71+grainTone*.83;
+    if(U.x>8.){`)
+  return wood
+}
+export function stockMesh(group,geo,material,items,name){
   const m=new T.InstancedMesh(geo,material,items.length)
   const ob=new T.Object3D()
   for(const [j,a] of items.entries()){
@@ -60,17 +74,7 @@ export function seatRows(scene,light,mobile){
   const occlude=contacts(g)
   const timber=[],steel=[]
   const edge=.003
-  const wood=light.material(5,null,[1.,.854,.705])
-  // 長手を木目に揃える。板ごとの切り出し位置だけを変え、木口は別の面。
-  wood.vertexShader=wood.vertexShader.replace('  U=uv;',`  U=vec2(position.x*.44,position.z*.52+.45+position.y*.46);
-    #ifdef USE_INSTANCING
-      U+=fract(vec2(float(gl_InstanceID)*.263,float(gl_InstanceID)*.176));
-    #endif`)
-  wood.fragmentShader=wood.fragmentShader.replace('if(U.x>8.){',`
-    vec3 board=texture2D(wood,U).rgb;
-    float grainTone=dot(board,vec3(.27,.62,.11));
-    base*=.71+grainTone*.83;
-    if(U.x>8.){`)
+  const wood=seatWood(light,[1.,.854,.705])
   for(const [x,z,t,w] of seats){
     const c=Math.cos(t),s=Math.sin(t)
     const at=(a,y,b,l,h,d)=>[x+c*a-s*b,y,z+s*a+c*b,t,l,h,d]

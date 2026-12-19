@@ -1,3 +1,4 @@
+import {buildVenueNormals} from './normal-fast.js'
 // P28 中国館。協会 Chowa-02〜05と06OC95981E。4基の上縁にある細い竹の列。
 // 表示用の軸は地際と上層の点群を局所的に集約したもの。稈の実数・品種・葉の枚数は未確定。
 // 植栽ます番号、103の開始面、中心、輪郭、中心からの X,Z・上層の偏り・高さ・幅（cm）。
@@ -182,7 +183,7 @@ function block(side,material,ground){
  g.setAttribute('position',new T.BufferAttribute(xyz.subarray(0,used*3),3,true))
  g.setAttribute('color',new T.BufferAttribute(rgb.subarray(0,used*3),3,true))
  g.setIndex(new T.BufferAttribute(I,1))
- g.computeVertexNormals()
+ buildVenueNormals(g)
  g.setAttribute('normal',new T.BufferAttribute(Int8Array.from(g.attributes.normal.array,x=>Math.round(x*127)),3,true))
  g.computeBoundingSphere()
  const m=new T.Mesh(g,material)
