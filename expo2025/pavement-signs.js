@@ -334,6 +334,101 @@ export function pavementSigns(scene,light,nav){
     group.add(mesh)
     sites.push({mesh,x,z,d2:36*36})
   }
+  // 44番柱。協会637-2、主催者14-03、5月23日1544.600秒。
+  // 銀縁と桟の見かけ高だけを変え、歩行面を変えない。中央の文字と用途は未確認。
+  {
+    const x=165.541,z=-285.374,r=.316,inner=.296
+    const positions=[],colors=[],faces=[],palette=new Map()
+    function point(q,t,h,tone){
+      if(!palette.has(tone))palette.set(tone,new T.Color(tone).convertLinearToSRGB())
+      const a=x+.842896*q+.538077*t,b=z-.538077*q+.842896*t,c=palette.get(tone)
+      positions.push(a,nav.ground(a,b)+h,b)
+      colors.push(c.r,c.g,c.b)
+    }
+    // 同じ縁に桟を止める。法線方向の間隔37.46mm、明部の半値幅7.68mm。
+    const cuts=[-inner,inner,-.059,-.041,.041,.059]
+    for(let k=-7;k<=7;k++)for(const d of [-.00385,.00385])cuts.push(k*.03746-.0116+d)
+    for(let j=1;j<64;j++){
+      const q=inner*Math.cos(Math.PI*j/64)
+      if(cuts.every(d=>Math.abs(q-d)>.00012))cuts.push(q)
+    }
+    cuts.sort((a,b)=>a-b)
+    const rim=[]
+    function strip(a,b,u,v,w,y,tone){
+      const n=positions.length/3
+      point(a,u,.0017,tone)
+      point(a,v,.0017,tone)
+      point(b,w,.0017,tone)
+      point(b,y,.0017,tone)
+      if(u<v)faces.push(n,n+1,n+2)
+      if(w<y)faces.push(n+2,n+1,n+3)
+    }
+    for(let j=0;j<cuts.length;j++){
+      const q=cuts[j],t=Math.sqrt(Math.max(0,inner*inner-q*q))
+      rim.push([q,t])
+      if(!j)continue
+      const [prev,p]=rim[j-1],m=(prev+q)*.5
+      const bright=Math.abs(m+.0116-Math.round((m+.0116)/.03746)*.03746)<.00385
+      const color=bright?0xf2f1ec:0x999593
+      if(Math.abs(m)<.059){
+        strip(prev,q,-p,-.067,-t,-.067,color)
+        strip(prev,q,.067,p,.067,t,color)
+        strip(prev,q,-.067,-.046,-.067,-.046,0x565958)
+        strip(prev,q,-.046,.046,-.046,.046,Math.abs(m)<.041?0xa9aaa5:0x565958)
+        strip(prev,q,.046,.067,.046,.067,0x565958)
+      }else if(q===-.059||prev===.059){
+        // 中央の角板の両端では、共有する5辺を同じ位置で分割する。
+        const n=positions.length/3
+        if(q===-.059){
+          point(prev,-p,.0017,color)
+          point(prev,p,.0017,color)
+          for(const h of [-t,-.067,-.046,.046,.067,t])point(q,h,.0017,color)
+          faces.push(n,n+1,n+2)
+          for(let i=2;i<7;i++)faces.push(n+i,n+1,n+i+1)
+        }else{
+          for(const h of [-p,-.067,-.046,.046,.067,p])point(prev,h,.0017,color)
+          point(q,-t,.0017,color)
+          point(q,t,.0017,color)
+          for(let i=0;i<5;i++)faces.push(n+i,n+i+1,n+6)
+          faces.push(n+6,n+5,n+7)
+        }
+      }else strip(prev,q,-p,p,-t,t,color)
+    }
+    const edge=rim.concat(rim.slice(1,-1).reverse().map(([q,t])=>[q,-t]))
+    for(const [lo,hi,h0,h1,col] of [[inner,.301,.0017,.0009,0x3b414a],[.301,.314,.0009,.0023,0xf5f4ef],[.314,r,.0023,0,0x5e6066]]){
+      const first=positions.length/3
+      for(const [q,t] of edge){
+        point(q*lo/inner,t*lo/inner,h0,col)
+        point(q*hi/inner,t*hi/inner,h1,col)
+      }
+      for(let i=0;i<edge.length;i++){
+        const a=first+2*i,b=first+2*((i+1)%edge.length)
+        faces.push(a,a+1,b,b,a+1,b+1)
+      }
+    }
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
+    geo.setIndex(faces)
+    geo.computeVertexNormals()
+    const metal=light.material(10,null,[1,1,1],true)
+    // リング屋根下。浅い視線で強まる反射を拡散分と分離し、夜は共通の灯りに従う。
+    const key='vec3 result=base*(light*occ+key*direct);'
+    metal.fragmentShader=metal.fragmentShader.replace(key,key+`
+      float glancing=1.-.84*clamp(dot(n,view),0.,1.);
+      vec3 reflectedSky=vec3(.44,.432,.418)*glancing*glancing*(1.-after)*(1.-dusk*.7);
+      result+=reflectedSky*base*(1.-.69*direct);
+    `)
+    metal.polygonOffset=true
+    metal.polygonOffsetFactor=-1
+    metal.polygonOffsetUnits=-2
+    const mesh=new T.Mesh(geo,metal)
+    mesh.name='44番柱の円形の格子蓋'
+    mesh.visible=false
+    group.add(mesh)
+    sites.push({mesh,x,z,d2:36*36})
+  }
+
   return p=>{
     group.visible=p.y<58
     if(group.visible)for(const {mesh,x,z,d2} of sites)mesh.visible=(x-p.x)**2+(z-p.z)**2<d2

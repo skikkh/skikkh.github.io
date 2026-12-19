@@ -218,9 +218,14 @@ export function nomoFan(meshes,light){
  const mat=light.material(0,null,[1,1,1],true)
  mat.uniforms.northRGB=cue;mat.uniforms.northSign={value:letters}
  const hook='vec3 base=tint*col;',end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
- mat.fragmentShader='uniform sampler2D northSign;uniform vec3 northRGB;\n'+mat.fragmentShader.replace(hook,hook+`
+ // Panasonic 建築設計REPORT 54 p.11 の点灯例。閉場表示は会期動画35秒の暗い例。切替時刻は未特定。
+ mat.uniforms.northEntry={get value(){return light.closing?0:1}}
+ mat.fragmentShader='uniform float northEntry;uniform sampler2D northSign;uniform vec3 northRGB;\n'+mat.fragmentShader.replace(hook,hook+`
+   float northWord=0.;
    if(U.x>8.5){
     base=texture2D(northSign,vec2(U.x-9.,1.-U.y)).rgb;
+    float line=smoothstep(.263,.318,U.y)*(1.-smoothstep(.672,.744,U.y));
+    northWord=line*clamp((.97647-base.r)*1.932,0.,1.);
    }else if(U.x>4.5){
     base=vec3(.813);
    }else if(U.x>2.5&&U.x<3.5){
@@ -254,15 +259,23 @@ export function nomoFan(meshes,light){
     gloss=.117;
    }`).replace(end,`
    float on=max(night,after);
+   float entryOn=northEntry*on;
    float fixture=1.-smoothstep(.03,1.75,P.y);
    if(U.x>4.5&&U.x<5.5)result+=northRGB*on*3.12;\n   float incidence=.35+.65*abs(dot(n,normalize(vec3(.39,-.81,.45))));
-   if(U.x>.5&&U.x<2.5){
+   if(U.x>8.5){
+    result+=entryOn*northWord*vec3(.98,2.38,2.66);
+   }else if(U.x>.5&&U.x<2.5){
     float film=step(1.5,U.x);
     float fold=.45+.55*abs(dot(n,view));
     float gain=mix(.47,.62,film)*(.6+.4*fold)*(.78+.22*U.y);
     result+=northRGB*on*(gain+.35*fixture)*incidence;
    }else if(U.x>2.5&&U.x<3.5){
     result+=northRGB*on*(.048+.092*fixture)*base;
+    vec2 wall=P.xz-vec2(504.,-8.69);
+    float along=dot(wall,vec2(-.851,.525));
+    float reach=smoothstep(6.3,7.4,along)*(1.-smoothstep(13.4,14.6,along));
+    float toe=1.-smoothstep(.107,.224,P.y);
+    result+=entryOn*reach*(toe*vec3(2.17,1.09,.332)+base*vec3(.39,.188,.059)*fixture);
    }
   `+end)
  const part=new T.Mesh(geo,mat)

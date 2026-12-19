@@ -1,3 +1,4 @@
+import {waterReturns} from './water-returns.js'
 import {reflectPanes} from './reflecting-pane.js'
 import {myakuEave} from './myaku-eave.js'
 import {myakuService} from './myaku-service.js'
@@ -443,6 +444,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='47')myakuEave(meshes,light)
     if(g.key==='37')commonsCorners(meshes,light)
     if(g.key==='46')nomoFan(meshes,light)
+    if(g.key==='88')waterReturns(meshes,light)
     if(g.key==='53'){
       lifeEntrance(meshes,light,hill)
       meshes.push(jellyVerge(T,light))

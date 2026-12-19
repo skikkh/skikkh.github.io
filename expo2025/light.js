@@ -1094,13 +1094,29 @@ ${paving?`      forestPavers=courseMix*smoothstep(.0,2.7,min(min(x-20.,38.-x),mi
       chowa=max(chowa,apron);
       // 06OC96802A・03Aの横断、106-0/2、107-4、108-4、109-1。金属の細い縁と平行な暗部。
       float widthAA=slotAA;
+      float alongAA=clamp(.5*fwidth(gate.x),.00065,.060);
       float crossDist=abs(edgeDist);
       gateSlot=(1.-smoothstep(.032-widthAA,.032+widthAA,crossDist))*min(1.,.032/widthAA)*field;
       if(gateSlot>0.){
-        float sideBar=abs(crossDist-.011);
-        float core=(1.-smoothstep(.007-widthAA,.007+widthAA,sideBar))*min(1.,.007/widthAA);
-        float face=1.-smoothstep(.0275-widthAA,.0295+widthAA,crossDist);
-        float shade=mix(.457,.256,face)-.148*core;
+        float shade;
+        if(gate.x>= -10.437&&gate.x<= -2.416){
+          // 東口内側。5月23日 131.76～135.22秒。外幅は既存の64mm。暗部と並行する3列を分離。
+          float detail=1.-smoothstep(.0032,.009,widthAA);
+          float edgeInset=.0011*detail;
+          float face=1.-smoothstep(.0275-widthAA,.0295+widthAA,crossDist+edgeInset);
+          float sideBar=min(crossDist,abs(crossDist-.0144));
+          float opening=1.-smoothstep(max(.0,.0027-widthAA),.0027+widthAA,sideBar);
+          float phase=abs(fract(gate.x/.084+.5)-.5)*.084;
+          float rib=smoothstep(max(.0,.010-alongAA),.010+alongAA,phase);
+          float hole=opening*min(1.,.0027/widthAA)*rib;
+          float core=mix(.22*face,hole,detail);
+          shade=mix(.515,.224,face)-.169*core;
+        }else{
+          float sideBar=abs(crossDist-.011);
+          float core=(1.-smoothstep(.007-widthAA,.007+widthAA,sideBar))*min(1.,.007/widthAA);
+          float face=1.-smoothstep(.0275-widthAA,.0295+widthAA,crossDist);
+          shade=mix(.457,.256,face)-.148*core;
+        }
         float reflectEast=smoothstep(.29,.91,dot(-view.xz,vec2(.77591,.63085)));
         shade+=.182*reflectEast*(1.-after);
         vec3 rim=vec3(.342,.351,.386)*(.884+.243*sampleGrit.r);
