@@ -11,7 +11,14 @@ export function malaysiaLower(meshes,light){
   const axis=end.clone().sub(start).normalize()
   const a=new T.Vector3(0,0,1).cross(axis).normalize(),b=axis.clone().cross(a)
   const first=P.length/3
-  function point(t,v){P.push(t.x,t.y,t.z);N.push(v.x,v.y,v.z);C.push(...col)}
+  // 竹だけに長手の明暗差を与える。周方向は連続、横材・壁のテクスチャは維持。
+  const bamboo=r===.029
+  const phase=start.x*5.2+start.z*1.3
+  function point(t,v){P.push(t.x,t.y,t.z);N.push(v.x,v.y,v.z)
+   if(bamboo){
+    const factor=.982+.048*Math.sin(phase)+.051*(v.x*v.x-v.z*v.z)
+    C.push(col[0]*factor,col[1]*factor,col[2]*factor)
+   }else C.push(...col)}
   for(let k=0;k<n;k++){
    const t=k*2*Math.PI/n,v=a.clone().multiplyScalar(Math.cos(t)).addScaledVector(b,Math.sin(t))
    point(start.clone().addScaledVector(v,r),v)
@@ -84,7 +91,7 @@ export function malaysiaLower(meshes,light){
  // 既存の壁のテクスチャを同じ有効期間だけ借りる。竹と横材は頂点色。
  mat.uniforms.tex={value:wall}
  mat.fragmentShader=mat.fragmentShader
-  .replace('if(mapped)base=texture2D(tex,U).rgb;','if(mapped||col.r<.001)base=texture2D(tex,U).rgb;')
+  .replace('if(mapped)base=texture2D(tex,U).rgb;','if(mapped||col.r<.001)base=texture2D(tex,U).rgb;else if(col.r>.4){float grain02=texture2D(grain,vec2((P.x+.63*P.z)*6.2,P.y*.16)).g;base*=.924+.152*grain02;}')
   .replace('fixtures=facadeLight(P,n,view,base,sampleGrit);','fixtures=facadeLight(P,n,view,base,sampleGrit);if(col.r<.001)fixtures*=mix(1.,.205,smoothstep(.0,.96,P.y)*smoothstep(233.565,234.62,P.x)*(1.-smoothstep(236.72,238.367,P.x)));')
  const m=new T.Mesh(g,mat)
  m.name=name;m.userData.group=13

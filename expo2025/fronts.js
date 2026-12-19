@@ -683,7 +683,11 @@ function airMobility(S,block){
   frame(S,6.063,5.053,.485,12.114,2.961,.169,.022,0x413f3c)
   frame(S,18.46,5.033,.689,11.509,2.925,.169,.028,0x424040)
   // 57.96秒。帯の奥へ戻る対の金物。観測できた中央と英字側。
-  for(const x of [5.733,9.377]){
+  // 51.09秒、53.31秒。日本語側の対も追加し、左端の上枠は空が透けるように返す。
+  metal(-.872,6.607,.355,.072,.143,.716,0x333a3f)
+  metal(-.451,6.607,.031,.77,.143,.068,0x333a3f)
+  metal(-.030,6.607,.355,.072,.143,.716,0x333a3f)
+  for(const x of [2.0965,5.733,9.377]){
     for(const dx of [-.06,.06])metal(x+dx,6.519,.604,.046,.084,.424,0x30333b)
   }
   coast(S,block,queue,folded)
@@ -783,6 +787,17 @@ function cambodia(S,block){
   frame(S,mid,5.126,z,11.021,3.423,.167,.032,0x553322)
   box(mid,5.128,z,11.018,3.419,.028,0xe9dbbf)
   const brow=light.material(5,null,[.511,.116,.16])
+  // 柬1。円形館名の直下、梁上の小型照明2台。三行の表記は保持。
+  for(const side of [-1,1]){
+    const u=mid+.89*side
+    metal(u,3.592,1.857,.343,.072,.245,0x302627)
+    metal(u,3.652,1.909,.309,.084,.109,0x242022,0,-.28)
+  }
+  brow.fragmentShader=brow.fragmentShader.replace('if(any(isnan(result))',`
+    float offK=dot(P.xz-vec2(-167.85186,-89.5786),vec2(-.9586442,-.2846072))-30.269;
+    vec2 fallK=vec2((abs(offK)-.89)*1.86,(P.y-3.648)*1.64);
+    result+=vec3(1.12,.439,.095)*exp(-dot(fallK,fallK))*max(night,after);
+    if(any(isnan(result))`)
   // 五弁の小さな花と中央の破風。赤い外周と内側の白い帯を異なる見込みに載せる。
   const k=batch(g,light.material(10,null,[.841,.713,.451]),new T.SphereGeometry(.5,7,5))
   for(let i=0;i<44;i++)for(let j=0;j<13;j++){
@@ -818,12 +833,25 @@ function cambodia(S,block){
     const mesh=new T.Mesh(new T.ExtrudeGeometry(shape,{depth:.042,bevelEnabled:false,curveSegments:20}),col)
     mesh.position.set(mid,3.417,z+.014+t);g.add(mesh)
   }
-  print('CAMBODIA',V(mid,4.224,z+.153),front,1.633,.217,.026)
-  print('LAND OF WONDERS',V(mid,4.083,z+.153),front,1.236,.085,.024)
-  print('カンボジア',V(mid,3.932,z+.153),front,.941,.122,.018)
-  for(let i=0;i<16;i++){
-    const c=pi*i/8
-    metal(mid+.212*Math.cos(c),4.811+.212*Math.sin(c),z+.175,.242,.026,.032,0xe9d9b3,0,0,c)
+  // 柬0・1の下段にある三行。読める文字のみ。装飾の代用になっていた放射状の棒は外す。
+  const cream=incandescent(light,[1,.905,.717],1.17,1.05)
+  print('CAMBODIA',V(mid,4.612,z+.153),front,1.396,.178,.026,cream)
+  print('PAVILION',V(mid-.362,4.414,z+.153),front,.718,.107,.019,cream)
+  print('カンボジア',V(mid+.293,4.414,z+.153),front,.542,.104,.019,cream)
+  print('EXPO 2025',V(mid,4.175,z+.153),front,.596,.084,.017,cream)
+  // 既存の「国際機関館」末尾の一字を、元輪郭の穴ごと再利用。
+  const paths=[[532,118,528,111,516,99,508,94,512,80,516,83,517,82,517,19,515,17,509,17,512,4,536,10,549,15,551,13,553,6,564,11,554,32,549,39,540,35,545,25,530,20,529,21,529,41,530,42,556,42,558,41,558,85,545,84,543,86,544,95,533,95,532,84,520,84,519,85,539,106,546,97,556,88,561,97,562,96,562,82,567,81,567,2,579,2,580,8,606,8,607,2,620,2,619,6,619,42,620,44,580,44,579,53,580,54,615,54,615,81,623,82,623,108,622,107,598,107,597,108,598,118,584,118,585,116,584,107,562,107,561,100,549,111,544,118],[579,32,580,33,606,33,607,32,607,20,606,19,580,19,579,20],[529,58,530,59,545,59,546,52,545,51,530,51],[529,74,530,75,545,75,546,69,545,68,530,68],[579,75,580,76,602,76,603,65,602,64,580,64],[574,95,575,96,610,96,611,87,610,86,575,86]].map(path=>{
+    const pts=[]
+    for(let i=0;i<path.length;i+=2)pts.push(new T.Vector2((path[i]-508)*.00091,path[i+1]*.00086))
+    return pts
+  })
+  const letter=new T.Shape(paths[0])
+  letter.holes=paths.slice(1).map(p=>new T.Path(p))
+  const glyph=new T.Mesh(new T.ExtrudeGeometry(letter,{depth:.019,bevelEnabled:false}),cream)
+  glyph.position.set(mid+.582,4.414,z+.153);g.add(glyph)
+  for(const [r,w]of [[.873,.026],[.917,.011]]){
+    const rim=new T.Mesh(new T.RingGeometry(r-w,r,96,1,.742,2*pi-.98),cream)
+    rim.position.set(mid,4.761,z+.158);g.add(rim)
   }
   for(let a of [-1,1])metal(mid+a*3.46,3.682,z+.026,3.396,.048,.038,0x8d2f34)
 }
@@ -919,29 +947,51 @@ function algeria(S,block){
       return mix(photo,dark*(.533+.591*crossed),max(night,after))/max(col,vec3(.019));
     }
   `))
+  // 爾2・3、爾0。下段は白い連続板の中央の交差形と、隣の区画と共有する菱形を抜く。
+  const edge=new T.Shape()
+  edge.moveTo(-.5,-.5)
+  const cross=new T.Path()
+  cross.moveTo(-.142,-.32)
+  for(let i=0;i<4;i++){
+    const c=[1,0,-1,0][i],s=[0,1,0,-1][i]
+    for(const [a,b]of [[-.19,-.5],[0,-.334],[.19,-.5],[.5,-.5]])edge.lineTo(a*c-b*s,a*s+b*c)
+    for(const [a,b]of [[0,-.178],[.142,-.32],[.32,-.32],[.32,-.142]])cross.lineTo(a*c-b*s,a*s+b*c)
+  }
+  cross.closePath();edge.closePath();edge.holes.push(cross)
+  const screen=new T.ExtrudeGeometry(edge,{depth:.037,bevelEnabled:false})
+  screen.clearGroups()
+  const fret=batch(g,surface(S,`
+    vec3 paint(){
+      vec3 n=normalize(toolNormal);
+      float sky=.51+.17*n.y+.32*max(0.,dot(n,sun));
+      vec3 day=vec3(.96,.974,.98)*sky;
+      vec3 lit=vec3(.58,.537,.46)*(.65+.35*abs(n.z));
+      return mix(day,lit,max(night,after));
+    }
+  `),screen)
+  // 爾0・2・3。上段にも下段と同じ白い連続板。弧に触れる区画のみ元の部分格子を残す。
   function panel(x,y,z,w,h,n,m,arch){
     const dx=w/n,dy=h/m
+    const full=(a,b)=>Math.hypot(Math.max(a-center,center-a-dx,0),b-bottom)>r+.055
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
       const a=x+i*dx,b=y+j*dy
       const c=0xf7f9f5
       if(arch){
         // 格子の中心線を半円の縁材まで延ばす。左右と上で交点を別々に取る。
         const cut=Math.sqrt(Math.max(0,r*r-(b-bottom)**2))
-        if(i<n){
+        if(i<n&&!full(a,b)){
           const l=Math.min(a+dx,center-cut),right=Math.max(a,center+cut)
           if(l>a+.0001)metal((a+l)/2,b,z,l-a,.018,.044,c)
           if(right<a+dx-.0001)metal((right+a+dx)/2,b,z,a+dx-right,.018,.044,c)
         }
         const low=Math.max(b,bottom+Math.sqrt(Math.max(0,r*r-(a-center)**2)))
-        if(j<m&&low<b+dy-.0001)metal(a,(low+b+dy)/2,z,.02,b+dy-low,.044,c)
-      }else{
-        if(i<n)metal(a+dx*.5,b,z,dx,.018,.044,c)
-        if(j<m)metal(a,b+dy*.5,z,.02,dy,.044,c)
+        if(j<m&&!full(a,b)&&!full(a-dx,b)&&low<b+dy-.0001)metal(a,(low+b+dy)/2,z,.02,b+dy-low,.044,c)
       }
       if(i>=n||j>=m)continue
       const u=a+dx*.5,t=b+dy*.5
       if(arch&&Math.hypot(u-center,t-bottom)<r+.051)continue
-      for(let s of [-1,1])for(let k of [-1,1]){
+      if(!arch||full(a,b))fret(u,t,z-.0185,dx,dy,1,c)
+      else for(let s of [-1,1])for(let k of [-1,1]){
         const l=dx*.103
         metal(u+l*s,t+l*k,z,.024,dx*.292,.041,c,0,0,s*k*pi*.25)
         metal(u+l*3.974*s,t+l*3.974*k,z,.017,dx*.253,.037,c,0,0,s*k*pi*.25)
@@ -964,6 +1014,7 @@ function algeria(S,block){
   panel(36.375,3.591,1.744,11.782,3.143,28,8,true)
   panel(36.711,.086,.373,4.142,3.147,10,8,false)
   panel(46.19,.089,.378,1.938,3.144,5,8,false)
+  fret.add()
   film.add()
   // 弧は上半分のみ。角度のついた袖と開口を一体化する。
   const shape=new T.Shape()
@@ -993,6 +1044,7 @@ function algeria(S,block){
   queue(S,block,[[37.026,1.556],[39.954,1.556,2],[39.954,3.086],[37.026,3.086,2]],0x6f6760)
 }
 function egypt(S){
+  bangladeshPanel(S)
   const {g,metal,print,light,beam,box}=S
   // 紙面の印刷領域は原図のUVを保つ。活字の部分にだけ上下の地色を延ばし、別部材の文字を載せる。
   const support=light.material(10,null,[.958,.947,.913])
@@ -1048,4 +1100,94 @@ export function fronts(S,block,tick,flowers,orbs){
   if(S.key==='P04'){jordan(S,block);peru(S,block);airMobility(S,block)}
   if(S.key==='C20')egypt(S)
   if(S.key==='P14'){vietnam(S,block,tick);station(S,block)}
+}
+
+// 公式会場記録57。C20右の3-36-0面7016〜7018。既設の海岸、森、動物の写真を残す。
+function bangladeshPanel({g,light,metal}){
+ const c=document.createElement('canvas')
+ c.width=1024;c.height=512
+ const ctx=c.getContext('2d')
+ const text=(value,x,y,w,h,color='#182635',font='Arial')=>{
+   ctx.save()
+   ctx.translate(x,y)
+   ctx.fillStyle=color
+   ctx.font='bold '+h+'px '+font+',sans-serif'
+   ctx.textBaseline='middle'
+   ctx.scale(w/ctx.measureText(value).width,1)
+   ctx.fillText(value,0,0)
+   ctx.restore()
+ }
+ ctx.fillStyle='#ebedf2';ctx.fillRect(4,4,132,496)
+ ctx.fillStyle='#008cd4';ctx.beginPath();ctx.roundRect(24,37,91,44,22);ctx.fill()
+ text('C 20',35,60,69,30,'#ffffff')
+ ctx.save();ctx.translate(51,99);ctx.rotate(Math.PI/2)
+ text('BANGLADESH',0,0,151,23)
+ ctx.restore()
+ Array.from('バングラデシュ').forEach((a,i)=>text(a,71,116+i*32,31,31,'#172331','"Hiragino Sans"'))
+ ctx.fillStyle='#ebedf2';ctx.fillRect(148,4,870,171)
+ text('EXPLORE THE',186,40,236,39)
+ text("WORLD'S LONGEST UNBROKEN SEA BEACH AND",186,89,805,39)
+ text("WORLD'S LARGEST MANGROVE FOREST",186,139,676,39)
+ // 地名は既存の文字だけを覆う。森の右下の微細な印章と小字には触れない。
+ ctx.fillStyle='#686150';ctx.fillRect(150,194,208,36)
+ text("COX'S BAZAR",155,213,197,32,'#fff')
+ ctx.fillStyle='#19232c';ctx.fillRect(150,242,242,42)
+ text('SUNDARBANS',155,264,232,36,'#fff')
+ // 隣接するC21。59で位置と二言語、58で右端の既設印刷色、正面写真で割合を確認。
+ ctx.fillStyle='#b6bed0';ctx.fillRect(400,188,608,316)
+ ctx.fillStyle='#dce0ea';ctx.fillRect(400,219,608,71)
+ ctx.fillStyle='#008ac9';ctx.beginPath();ctx.roundRect(441,238,94,38,19);ctx.fill()
+ text('C 21',454,258,68,26,'#fff')
+ text('セネガル館',550,248,154,29,'#252534','"Hiragino Sans"')
+ text('Senegal Pavilion',551,273,151,19,'#353640')
+ const palette=atob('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M4kziTuJQ6lLiVOJY+t8bJStpM6kroPLjLWMtYy1jLWU1ZTVlNWU1pTVlNWU1ZTVlNWU1ZTVlNaU1ZTWlNaU9pT2lPaU9pT2lPac9pz2nPadFp0XnRedF50XnRedF50XnTedN503nTedN503nTedN503nTedN6VXpXilWKVXpXeld6V3pXedd51XfJNbr0MsQ0s7izurM4ozijupQ6pLylvKbAuEbJStnKykrKRti6qU1ZTVnPac9pT2lPaU9pT2lPaU9pT2lPaU9pT2nPaU9pT2nPac9p0WnRadFp0WnRadF50WnRedF503nTedN503nRedN503nTedN6VXpVelWKU4pVilOKU4pVilOKVXpVelV6V4pXileKV3pXilmKV4pVedFnQyU21DTEOLO6s7qjuqO6lLyVPKbAqEbJzNpM2krKyMpGyTy5z2nPac9pz2nPaU9pT2lPac9pz2nRac9pz2nRadFp0WnRadFp0XnRedF50WnRedF50XnRedF503nTedN503nTelOKU4pTilOKVYpVilWKVYpVilWKVYpVilWKVYpVilWJ1YpXileKV4pXileJ14pVelOKV4jLRbr0uNQ6w7qzvLO8pDykvJW+l8S5SspMysrKyMrGysbJPLnRedF50XnRedF50XnRedF50XnRedF50XnRedF50XnRedF50XnRedF50XnRelN6U3pTedN503nTelN6U3pTilOKVYpVilWKVYpTilOKU4pTilOKVYpXileKV4pXileKV4pXileKV4pXileKV4pXileKV4pXiVNmwxS21DjDusO8s7ykPKS8lb6XyLnMyszKyMtGy0bKxsm+qdF50XnRedF50XnRedF50XnTelN6U3nTedN503nTedN50XnRelOKU4pTilOKU4pTilOKVXpVilWKVYpVilWKVYpVilWKVYpVilWKVYpVilWKV4rXmlea15rXmtea15rXmlmaWZpZmlmaWZpZmlmaWZpXmlmZ13hNRTz0ONO6w7y0PLQ8pLyVwKhKylDazNrIy0jLRsrGyb6qVYpVilWKVYpVilWKVYpTelOKU4pTilOKU4pTilOKU4pVilWKVYpVilWKVYpVilWKVYpVilWKVYpVilWKV4pXilWKVYpXileKV4pXileaV5rXmtea15rZmtma2ZpZmlma2ZrZmlmaWZpZmlmaWZpZmlmaW5pbiVVmQwQ2xDjEPLQ8tD6kupXAqMraUurM20jLSMtGysbJvqpVilWKVYpVilWKVYpVilWKVYpVilWKVYpVilWKV4pXitea15rXmtea15rXmtea15pXmleaV5pXileKV4pXileaV5pXmleaWZpZmlma2ZrZmtma2ZrZmtma2ZrZmtma2ZpZmtmaWZpZmlmaWZpZmlmaWZpbmluJ2XdJJLbEOLS6tD60vqS8lb6oytpQ60zbSMvGy8i7Rsm+qleKV4pXileKV4pXileKV4pXileKV4pXitea15rXmtea15rXmtea15rXmtea15pXmlmaWZpZmlmaWZpZmlmaWZpZmlmaWZrZmtma2ZrZmtma2ZrZmtua25rbmtua25rbmtua25rbmtua25rbmtuaW5pbqluaW5pZiNFFONS4xDi0PrTApLyVvpjMytDrTNvK28jLyMtIycC615rXmleKV4pXileKV4pXitea15rXmtea15rXmtea15rZmtma2ZrZmtma2ZrZmtmaWZpZmlmaWZpZmlmaWZrZmtma2ZrZmtma25rbmtua25rbqtuq26rbqtuq25rbmtua26rbqtuq26rbqtuq26rbql2qW5pdmluJ12ZA9La0OKQ+tMCkvpXAmMzK0OtM28rLyMvIy8rKQrrZmtma15pXmleaV5rZmtma2ZrZmtma2ZrZmtma2ZrZmtma2ZrZmtma2ZrZmtma2ZrZmtma2ZrZmtma2ZrZmtma2ZrZmtuq26rbqtuq26rbqtuq26rbqtuq26rbqtuq26rbqtuq26rbqtuq26rdqt2qW6pdqluaXZpbd8kUuMS8tD60wqS+lcCYzsrS20zLysxIzErLyspCutma2ZrZmtma25rbmtua25rZmtma2ZrZmtma2ZrZmtma2ZrZmtma2ZrZmtma2ZrZmtuq25rbmtua25rbmtuq26rbqtuq26rbqtuq26rdqt2q3ardqtuq26rdqt2q3ardqt2q3ardqt2q3ardqt2q3apdut+6W5rdmlt5VVU61Di0PqRApDyGQpjMytDb0NvKvEi8SsvMysTK2ZrZmtua25rbmtma2ZrZmtma2ZrZmtma2Zrbqtuq26rbqtuq26rbqtuq26rbqtuq3ardqtuq26rbqtuq26rbqtuq3ardqt2q3ardqt2q3ardqt2q3ardqt2q3ardqt263ardqt2q3ardqt2q3ardut263brbqt2a3YpddcDkurQ8pMCkOoXAiU7K0NvMzEq8SsxMy8zKRMrbqtuq26rbqtuq26rbqtuq26rbqtuq26rbqtuq26rbqtuq26rbqtuq26rbqtuq26rbqtuq26rbqt2q3ardqt2q3ardqt2q3ardqt2q3ardqt263brdut263brdut27Xbrdut263brdut263brdut263brdu1263arbil2GxwU+1L60wLQ4hb6JTtrS20zLzLxKzErLyspEutuq26rbqtuq26rbqtuq26rbqtuq26rbqtuq26rbqtuq3ardqt2q3ardqtuq26rdqtuq3ardqt263brdut2637rdut263brdut263brdut263brdut263brdut2637rfut+637rfut+637rfut+637rfyt27Xbtfu1+a3YfLJb7lPsU8tDR1NnjIutDbTsvMzEzLysvM2kK7Xbtdu127Xbrdqt2q3ardqt2q3ardqt2q3ardqt2q3brdut263brdut263ardqt2q3brfut+637rfut+637rfut+637rfut+7X7rfut+637tfut+637rfut+7X7tfu1+637rfut+637rfut+637rfu1/K3brdq1+rX6tdmVFWvvU2xLCUKnQqZrSJRLtO287bzMvMy8zaRLtdu127Xbtdu127Xbtdu1263brdut263brdut27Xbtdu127Xbtdu127Xbtfu1+7X7rfut+637rfu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1/LX8rfut+637tfy1/LX8rfut+637rfu1+7X7tfu1+637tjy1+rXavhq+GqU2c89S60JoOkY6JUpEe6ms7b0uvOy8zL0NpEy127Xbtdu127Xbtdu127Xbtdu127Xbtdu127Xbtdu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1+7Ycthy2HLYcthy2HLYcthy2HLYcthy2HLX8tfy1/LYcrfu2O748vfu92rWYlHRzb1rLQihKSEpGSkVzaaSttS687bztxQ6kTLX7tfu1+7X7tdu127Xbtdu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfu1+7X7tfy2HLYcthy2HLX8thy2HLYcthy2HLYcthy2HLYcthy2HLYcthy2HLYcthy2O63atdqlN5S1jDNzT3NPaw1SSVKJWohaqHuKnI2s7r0OvO29DqRMtfu1+7X7tfu1+7X7tfu1+7X7tfu1+7Ycthy2HLYcthy2HLYcthy2HLYcthy2HLYcthy2HLYcthy2HLX7tfu1+7X7thy2HLYcthy2HLYcthy2HLYcthy2HLYcthy2HLYcthy2HLYcthy2HLYcthy1+625lPZ8E2tQYu5arVJLUipaSlpJWkhaiGKoawmL7KTPvO69D70PpG62G7Ybtfu1+7X7tfu2G7Ybthu2G7Ybthu2G7Ybthu2G7Ycthy2HLYcthy2HLYcthy2G7Y8thy2HLY8tjy2HLYcthy2HLYcthy2HLYcthy2HLYctj22PbYcthy2PbY9tjy2HLY8thy2HL48vhy1uq15hFRzsWMPWs1arVqtWoxaa1pKWklaaVppWmhaiHNKi+20z70PtRCcbrYbthu2G7Ybthu2G7Ybthu2G7Ybthu2G7Ybthu2G7Ybthy2HLYcthy2HLYcthy2HLY8tjy2HLYctjy2PLYctjy+HL4cvhy+PLYcthy2HK38thy2HLY9tj22PbY9tj2+Pb49thy1+74brZqU14Q0fBN78nPRc5FzsXuxe5BzT3MOasxqq2KKWklSB1InYolzCpPsrK+1EZxvthu2G7Ybthy2HLYcthy2HL4cvhy+HL4cvhy+PLY8tjy+PL48tjy2PLY8tjy2PL48vhy2HLYctjy2PLY8thy+PL4bvhu+G74bvhy+PL48vj22HLX7tfu1+7X7tfu1+7X7thuU1oyVhDRz0muQc7GEM4QyhBKD8YPxg/GL8Yvxi9GDb3tuey1y7GrLYopaiVpocumUDbUSpLG+HL4cvjy+PL48vjy+PL48thu2HLYcthy+HL4ctjy2PLYbthu2HLYcthy2HLYcthy+PL4ctjy+PL48tjy+PL48xly+O74bvfu12q26pXmlWJ0YnPec95z3nPeU95TXWs5azlLNUq1SjFJsUoxarVrNYw1rLnNPe5CDsIOwg7CD0IvRi9CDsIOPg257TWrsYopiaHMLnFCcka3ardqt2q3brdut263brdu1+7X7tfu1+7Ybthu2G7Ybthy2HLYcthy2HLYctjy+PL4cthy2HLYctfu2HL4cvhu+G73arXilFpS1hBNrkWMvWs5SrVKNUq1SjFKsWq1arVqtUoxSa0oqSipKKkoqSipSS1JKUipSSlprYqxrDXtPe4+DsIOwg7CDr4OPe457TnMMasuDrpQxnVmdWZ1ZpVmlWaVZpVmlWaVZpVmlWaV5pXmleaV5pXmlmaWZpZmlmaWapZqlmqWarbqtmq26rbqtmq26tbqteZz2jFR7sWsvYu5arVKNUoxarWLNYq1arFqsWqxarFqMUmtSS0oqSgpKCkoqUkpSSlIqUilSKlIqUipSSlprWoxirGrtcy57b3uPg6+Dr4OPg697bnuvg/CdWJ1YnVidWZ1ZnVmdWJ1YnVidWJ1ZnVmlWaVZnXmdeZ1ZnVmdWZ1ZnVmdWZ1ZnVmleZ05pVmlWZ1ZnTiU1nwTay9azUpLSgpKClprWmtaa1JLUktSSlIqUipKKkoKQelByTmoOYg5iDmoQclByEHIQahBqEGoQchByEHJQelKCUoJSipSSlqLYsxrDXNOe297b3uwe5Bzj51ZnVmdWZ1ZnVmdWZ1ZnVmdWJ1YnVmdWZ1ZnVmdeZ15nXmdeZ15nXmdeZ15nVmdWaV5nVmleaV5nTiU1nPSUq1KS1qsYqxizGLMYqtaa1JKSglJ6UnJQclByUHIOag5hzmHOYc5iDmoOahByUHoQehBqEGoOYg5iDmHOYcxhzGHMWcxhznIQelB6UoqWqxrDWsOay5rT2MunVidWJ1YnVidWJ1YnVidWJ1YnVidWJ1YnVidWJ15nXmdeZ15nXmdeZ15nXmdeZ15pXmdOJ1ZnTidOHvzQkxCClJrYu1rDWrsYqtaalJKUilByEHIQchByEHJQcg5qDlnMWc5qEHJQelKCUoJSglB6UnpQcg5iDmIOYg5qDGIMWcxhylnMYcxqDGoOag5yEHpSmtSjFrMWs2dWJ1YnVilWKVYpVilWJ1YpVilWKVYpVilWKVYnXmdeZ15nXmdeZ15nXmdeZ15nXmdWJ15nVidOKU4fBNKTEIKWoxq7WrsYsxii1pqUklJ6UGoQahBqEHIQclByUGoOWcxZzmoQelB6UHpQelB6UHpQelB6UHJOag5iDGHMYcxZzGHKWcpZzGHMYcxhzGHMag5qDnpQkpKi6VYpVilWKVYpXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleZ1YnXmdWZ1YpViEVFKtQgpazGrtYsxirGKLWmpaSknoSchJyEGoQahByEHIQag5iDFnOchB6UIKQgpKKkoqSkpCCkIKSgpB6TnJOag5qDGIMYcpZylnKWcpRilGKWcphymHMYg5yUJKpXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmdWJ15pXmlWJTWa5BKbFqsYu1q7WrsYqtaalJKSehBqEGoQahBqEGoQahBqDmoQclKKlJrUotSa0prSktKS0oqQgpCCUIKSipKSkIKOagxhylnKWcphylnKWcpZyFnKWchZymIOemleaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmleZ1YnXideKVYpVeMtXOQWsxizGKsYsxiy2KLWmpKCUGoQYdBiEGoQag5hzmIQclSS1JrWqxSjFKLSmtKS0pKSktKSkoqSkpSa1qsUoxKKjmoMWcpZylnKYcphymIKWchZyFGIUcxyaV5pXmleaV5pXmleaV5pXmleaV5pXmleaV5pXmlmaWZpXmleaV5pXmleaV5pXmleaV5nVidWJ14pVileKVXlNV70GsuWqtaq2KrYqxirFpqUglJyEmoQahBiDlnOYhKCVqMWoxarFKMUoxSrFqsWqxSi1KLUoxSi1qMYs1azVKLQek5qDFoMWgpZylnKWgpZymHIUYhRzGopXmleaV5pXmleaV5pXmleaV5pZmleaV5pXmleaWZpZmlmaWZpZmlmaWZpZmlmaWZpZmlmaV5pXilWKVYpVelV6UVjDFrLVqrWmpaamLMaqtqq1oqUehJyEGHOUZBqFIqWsxazFrNWsxarFqsUoxSi1KLUmtSa1JrUotarFKLQgo5qDmoOck5yTGoKYgxqTHJKaghRyFHKamleaV5pXmlmaWZpZmlmaWZpXmlmKV5pXmleaWZpZmlmaWZpZmlmaWZpZmlmaV5pXmleaVZpXmleaVZpVilV6VXrXelNZSyhA9rLFppWklianLLcqtyq2KKScc5ZkGnUipazGMtay5i7VrNWs1arVKsUqxazFrMUotKa0IqOekxyTGIOgpCS0IKOek5yTnpOgoxqSloIScpiKV5pXmleaV5pZmlmaWZpZmlmaWYpZilmKV5pXmlmaWZpZmlmaWZpZmlmaWZpZmlmaV5pXmleaV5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pbqluqW6pbqluqW5rbmtuK3XtdW9ssWQ1Y7Vbd1s1W3NbsWQvZK1lK2WrZelVpU3jRiFOYU5fTl9OnUZdPp0+nT6fNiE2ITYhLeEloR1hFSEdYzXlPh0VVuTU5Nb9WQWZDZkV2x3ZFZkNmx2fNiE+IT3jNeEtnQTpbqluqWapZqlmqWapZqlmqW6pbmluq26rZqtmq26rbqtuqW6pbqluq26rbqtuq24rda11L2yxZDNj9WO1W7Nb8WRtZOllZ13lXiVWY05hRl9Gn06fTt9W3VbdVt1O307dPp9G4UahNmM2ISYhFZ8NYSWfJZ8lnRWZDZsd2y4ZJhceFx4XHdcV2R3bPl9Gn0ZhPiM+ITXdBSluqW6pbqluqW6pbqluqW6pbmlua26rZqtm62brbutuqW6pbqluqW6pbqtuq25rbi1tr3UvbLFsc2wzZDFsb2StbWdlp24jXiFeX05fRp9Gn0afVt9W31bfVx9fHVcdRt02oU7jXuNOoS4hHeEd4R3bBVbs1vUZFZkV1w3VFhUeFyZVFhMN1RXZLltGnUafRp82IS3hJZr9KW6pbqluqW6pbqluqW6pbqluqW6pbqtm62brZutu626pbqluqW6pbqluq26rbmtuLW2vdW9s8WyxbLFkr20tZadd5V4jbqFen1afTt9G30bfTt9W31cfVx9XH1cdTx0+3z7jXyVnI1ahNh8t3x2Y7Q6sDKwS3RcV1Q4VFlcmlR6VJpUeUw4TFhk2nUbfPt8+ny4hLd8lnQUpbqluqW6pbqluqW6pbqluqW6pbqluqW7pbqtuq26rbqt2q3arbqtuq26rbmtuLW3tba1tb20vbS1c600rTalN5UZjRqNe4VbfTt9G308hTyFXH1bfVx9XH1cdTx0+2zadNqFG407hRqEuHy3fJdj9DqQGe0y8lQXVDlUWlR6VJtUm0xZRDhUeGz6fRt823y5fJiEl3x2c/SluqW6pbqluqW6pbqluqW6pbqluqW6pbqluqW5rdmt2a3arbqtu626rbqtua3Ytde11r3VtbW1ta11pRWc95T5hLmE2o1chTx9PH0chTyFXIVchVx9XH08dTxs+2zbbNt9G4U7hRqE+YTZhLiEmHQ2QvEZzTLyVDhUWUxaTDpUm1SbTFlMeVzadRt9G3zbfJl8mHyXfHZz9KW6pbqluqW6pbqluqW6pbqluqW6pbql2qXZpdml2a3Zrdqtuq27rbqtua24rde11rXVtdW11bXWpXeVF5T5jPp8enybhRx9HH0bfRuFPIU8hVyFXH08fTxs+2S6bLps2308hVyFGoT6hNmE2YzZhLhsNiIvOxNUF0w4RBlEOUx7TJpMWVS6ZTt1O3T7fNp8mXyYfJd8d3P0pbqluqW6pbqluqW6pbqluqW6pbqluqW6pdml2aXZpdml2q26rbqtuq24rde11rXVtbW11a21rbadd40YhPmE2nR6dJqFHHz7hRuFO41chVyFXIU8fTx9G2zaZJpkunT7fRuFO4T6hNmE2YS5jPqNGnRXMtE7NFQ4TFlEGVSbVLxEWkRZVLptPHUbdPp8unyZfJh8mHx3dBSluqW6pbqluqW6pbqluqW6rbqtuq26pbql2qXZpdql2qXardmt2a24tbe11rXVtbW1lbW2rZelt514jTiFGXz6dLl8uoUbhRqFO4VbjVyFXIU8hTx9HHT7bNtsumzadPt9O4U7hPqE2YTahNmM2Y0abFcy0Tt1TBhMWTwZVJxUvEQ5TFlUmmUbdRt0+ny6fHl8mHyYfHd0FaW6pbqluqW6pbqluqXarbqtuq26rbqluqW6pdql2qXZrdmt2K3Xtba1tr21vbS9tb22tZetmKWahTmFWYU6fPp02XzZhRuFGoU7jVyNXIU8hTx9HH0cdPt022zadPt9G307hRp8uXzZjRqM+oz6jPpj9jKyS9ZMOExaRFpUvFScRBlMmlz7bRt1G3T6dLl8eXx4fHh8d3Q1pbqluqW6pbqluqXapdqt2q27rbutu63bpbul2qXardmt2K3WtbW91L20xbPFk8WUvZe1maWZnXp8uWyZdRt9Gnz6fPqE+oUbjTyNXYVdhT2FHH0bdPt02nTadPt1G31cfRt82Xy5hPmE+Yz6jRqM+lOVMrJMGFRZRDlMm1TcTHs7+VS7bTxtG3T6dLl0mXyZdFh8eHyYdDal26Xbpdql2qXapdqt2q3brdut263brdut263ardmt17XWtdS908XSxbLNss2TxZS1d7W6nVqNGmQXS5VkeXUchVyFG4UbhTyFPIU8hT2FPIU8fRt0umR5bLp9G307hVyFO3zZfLiE2YTZjPqNGoT6S1Qy81RZVHpMWkybXN1Me0xaXLtlHG0bdPp0uXSZdHl8mXR4fLh8VqXbpdulu6W7pbulu63ardul26Xbrdut2q3ardm1t7XWvdTF0sXRzdDNsc2yzZPFda13pXmVWoT6ZBdLlmR5fTyFXH08hTyFPIU8hRx9HH08fRx9G2yaZHl02oVchVuFW4U6fNl0mHzZhPmM+o0afLpDEztUXJpMWURaTHtUvEw6VJtc220cdRt02nS5dJl0eXR4dHh8mHxWpdul26W7pbulu6W7rdqt2qXardqt2q3Ztdi11721vbTFss2wza/Nr82wzbLFk711rXiVWY06fPpsmlw4ZJl9XIVcfTt9G30bhTx9HH0cfTx9G30bbJlkWHT7hVyFW4UbhPp82XyYfNmE+oUahRt0uTrzQ3ZcmkQ5RDlEOkxaTFpcu2TbbRt0+3TadJl0mXR4dHh8mHyYfFal26Xbpdul26W7pbut263ardqt2bXYtda1tr21xbPNsc2w1a/Vrs2vzdHNs710rVWdWI05fPlseWy6bLpkun1chXx9O30bfTx9PH0cdRt1G3UbdPtkeWRZdPuFXIU7hRt82Xy5fLl82YT6hRuFO3TaMvM7dlyaRDlEOTwZQ/hUWmTcbPt0+3T7dLp0mXR5dHh0eHyYfHd8VqXbpdul26Xbpdqt2q3ardqtubW4tba9tMWSzZDNsdWP1Y7VrdWtza/N0cXUrVWdFoT4hTpseEu2ZJps+3U7hXx9fH1cfTyFPX09dRx0+3UbdRx0+2y6bNt9HIVchTuFG3zZfNl8uXy5fNmFGoU7dNoy9DMUTFlEOTwZO9hEGVR6bPxs22zbdNpsuWyZdHl0eXR4dFd8d3xWpdul253apdql2qXardmtuLW3vbbFtM2S1XDdbt1t3UzVbdWN1Y3Nr8XStbSlNYS2fNiFfFw4MxRL+GSadRx9PH1cfVyFXIVdfT10/HT8dRx1PGzbbNt9HIVdhVyFG3zafLmEuXy5fLl82oT7fRtsmjL0GpJD2EQ5O/gzt0w5bPxs/GzbbLpsuXS5bJl0eXR5dHh8d4SXfFal253bpdul2q3Zrdit2LW2vbXFs82R1Y/dbeVs5UzlS91s1Y3NjsWwvdStlZT1fHZsmH08VBgiszNVXJp1PX09fT19PH1dhX19PHUbdPt0+2y6bNtsun0cfTyFHIT7fLp8uXy5fLl82nzafPt8+2RZKrMJ8DuXTFk7+DO3TDls/HUcdNtsuWyZbJlsmXR5dHl8eISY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')
+ const stamp=document.createElement('canvas')
+ stamp.width=76;stamp.height=102
+ const brush=stamp.getContext('2d'),ink=brush.createImageData(76,102)
+ for(let j=0;j<76*102;j++){
+   const n=(palette.charCodeAt(j*2)<<8)|palette.charCodeAt(j*2+1)
+   ink.data.set([((n>>11)*255/31),((n>>5&63)*255/63),((n&31)*255/31),255],4*j)
+ }
+ brush.putImageData(ink,0,0)
+ ctx.save()
+ ctx.beginPath()
+ // 58の上端の緑、帽子のつば、黄帯の輪郭から地色を切り分ける。
+ const border=[[54,0],[55,6],[59,13],[63,29],[51,34],[39,35],[31,38],[29,42],[31,46],[38,49],[33,51],[27,58],[24,67],[17,72],[4,79],[0,85],[0,102],[76,102],[76,0]]
+ for(const [x,y] of border)ctx.lineTo(757+x*251/76,188+y*316/102)
+ ctx.closePath();ctx.clip()
+ ctx.drawImage(stamp,757,188,251,316)
+ ctx.restore()
+ const tex=new T.CanvasTexture(c);tex.flipY=false;tex.anisotropy=4
+ const xyz=[],uv=[],ix=[]
+ function card(a,b,r,t,l,y,w,h){
+   const k=xyz.length/3
+   for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+     xyz.push(8.603+3.071*(a+(r-a)*u)/430,.097+2.851*(1-(t+(b-t)*v)/400),.005)
+     uv.push((l+w*u)/1024,(y+h*(1-v))/512)
+   }
+   ix.push(k,k+1,k+2,k,k+2,k+3)
+ }
+ card(12,65,99,397,5,5,130,494)
+ card(99,165,430,232,149,5,868,169)
+ card(355,146,424,162,151,195,206,34)
+ card(322,365,411,381,151,243,240,40)
+ for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
+   xyz.push(21.13+2.92*u,.143+2.403*v,.016)
+   uv.push((401+606*u)/1024,(189+314*(1-v))/512)
+ }
+ ix.push(16,17,18,16,18,19)
+ for(const x of [21.13,24.05])metal(x,1.3445,.007,.016,2.42,.024,0x494a50)
+ for(const y of [.143,2.546])metal(22.59,y,.007,2.92,.016,.024,0x47484d)
+ const material=light.material(10,tex,[.954,.959,.964])
+ // 入口の両側は距離があるので、見えている側だけを描く。印刷用の画像は共用。
+ for(const [a,b,name] of [[0,16,'C20 海岸とマングローブの案内'],[16,20,'C21 セネガル館の案内']]){
+   const geom=new T.BufferGeometry()
+   geom.setAttribute('position',new T.Float32BufferAttribute(xyz.slice(3*a,3*b),3))
+   geom.setAttribute('uv',new T.Float32BufferAttribute(uv.slice(2*a,2*b),2))
+   geom.setIndex(ix.slice(3*a/2,3*b/2).map(i=>i-a))
+   geom.computeVertexNormals()
+   const m=new T.Mesh(geom,material)
+   m.name=name;g.add(m)
+ }
+ for(const x of [8.603,11.674])metal(x,1.522,.002,.012,2.85,.018,0x36373b)
 }

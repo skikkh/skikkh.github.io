@@ -56,7 +56,11 @@ export function deckFinish(light,point){
 export function risers(frame,rim){
  for(const {p,q,length,y} of rises(rim)){
    const angle=Math.atan2(p[2]-q[2],q[0]-p[0])
-   frame((p[0]+q[0])/2,(p[1]+y)/2-.001,(p[2]+q[2])/2,length,p[1]-y-.002,.012,brown,angle)
+   const x=(p[0]+q[0])/2,z=(p[2]+q[2])/2
+   // 735.05・742.44秒。踏面端の明るい折返しは上端に限定。細い既設の丸縁とは高さを分ける。
+   const lip=.010
+   frame(x,(p[1]+y-lip)/2-.001,z,length,p[1]-y-.002-lip,.012,brown,angle)
+   frame(x,p[1]-.002-lip/2,z,length,lip,.014,0xc5b5a4,angle)
  }
 }
 // PLATEAUの円断面16頂点。下から斜材、踊り場、折返しの丸柱、上の床梁まで。

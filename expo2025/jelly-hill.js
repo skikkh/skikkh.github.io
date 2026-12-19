@@ -13,10 +13,11 @@ function words(data){
 }
 
 // 53の詳細外皮のうち、西側の二つの通路だけを分割。切断点で既存のUV、外壁区分を保つ。
-function splitPaving(mesh){
+function splitPaving(mesh,parts){
   const g=mesh.geometry,i=g.index.array
   if(i.length!==13703*3||g.attributes.position.count!==14532)throw Error('クラゲ館の測量基準が変わりました')
   const removed=new Set([...words(drop),...words(substitute)]),rem=words(split),count=rem.length/7
+  parts.windows(g,removed)
   const n=g.attributes.position.count,m=n+count*3
   const index=new Uint16Array(i.length+3*(count-removed.size))
   let at=0
@@ -108,6 +109,7 @@ function fabric(light){
       float warm=exp(-.125*dot(P.xz-vec2(-5.6,89.9),P.xz-vec2(-5.6,89.9)));
       float spill=smoothstep(-14.,-5.,P.x);
       dim+=vec3(.99,.53,.239)*base*(.37*warm+.185*spill*smoothstep(1.,4.,P.y));
+      if(U.x<-.5)dim+=base*vec3(.67,.55,.29)*(.78+.34*sky);
       if(U.x>1.5&&U.x<2.5)dim+=base*vec3(.71,.327,.105)*.87;
       if(U.x>2.5&&U.x<3.5){
         day*=.67;
@@ -192,7 +194,67 @@ function loom(){
     m.name=title
     return m
   }
-  return {face,quad,beam,tube,mesh}
+  // 227-3・228-3。06OC95981D西斜路の高さ別の半径。上面の傾きは奥ほど高い。
+  function vessel(x,z,profile){
+    const n=24,k=pos.length/3
+    for(let j=0;j<profile.length;j++){
+      const [r,h,tilt,color]=profile[j]
+      const [ra,ha]=profile[Math.max(0,j-1)],[rb,hb]=profile[Math.min(profile.length-1,j+1)]
+      for(let i=0;i<n;i++){
+        const a=i*Math.PI*2/n,c=Math.cos(a),s=Math.sin(a)
+        point(d.set(x+r*c,h+tilt*s,z+r*s),e.set((hb-ha)*c,ra-rb,(hb-ha)*s-(ra-rb)*tilt/r).normalize(),color)
+        if(j){
+          const l=k+(j-1)*n+i,t=k+(j-1)*n+(i+1)%n
+          idx.push(l,l+n,t,t,l+n,t+n)
+        }
+      }
+    }
+    const end=k+(profile.length-1)*n
+    for(let i=1;i<n-1;i++)idx.push(k,k+i,k+i+1,end,end+i+1,end+i)
+  }
+  // 北折り返し。46.32秒と48.77秒。既存の口縁と奥側の輪郭は保ち、見込みの角だけを内へ丸める。
+  function windows(g,removed){
+    const attr=g.attributes.position,index=g.index.array
+    const near=v=>(v.x+.36)**2+(v.z-93.51)**2<6.6564
+    const ids=words('Gw0cDR0NHg0gDSENIg0vDTANMQ00DTUNNg08Hz0fPh8/H0AfQR9CH0MfRB9FH0kfSh9LH0wfUx9UH1UfVh9XH1gfWR9aH1sfXB9dH14fXx9gH2EfYh9lH2YfZx9oH2kfbB9tH24fbx9wH3Efch9zH3QfeR96HxMNQxNEE0UTRhNHE0wTTRNOE08TUBNRE1QTVRNWE1sTXBNhE2MTZBOfHaAdoR2iHaMdpB2lHaYdpx2oHakdqh2uHa8dGA1+E38TgBOEE4UThhOKE4sTjBOOE48TkBORE5MTlBOVE50TnhOfE6AToROiE4AdgR2GHYcdiB2JHY4djx2SHZMdlB2VHZYdlx11H3Yfdx94Hw==')
+    for(let j=0;j<ids.length;j++){
+      const id=ids[j]
+      removed.add(id)
+      const [x,y,z,dx,dz,r]=j<59?[.908,2.707,91.582,.698,-.716,.033]:
+        j<93?[-.04,2.384,91.131,.073,-.997,.014]:[-.714,2.264,91.036,-.21,-.978,.014]
+      const v=[0,1,2].map(k=>V().fromBufferAttribute(attr,index[id*3+k]))
+      const sign=v.map(near)
+      const k=sign.findIndex((s,i)=>s!==sign[(i+1)%3]&&s!==sign[(i+2)%3])
+      const a=v[k],b=v[(k+1)%3],c=v[(k+2)%3],front=sign[k]
+      const emit=(p,q,h,depth,tilt)=>{
+        const t=front?h:1-h
+        const u=(front?p:q).clone().lerp(front?q:p,t)
+        const w=(x-u.x)*(-dz)+(z-u.z)*dx
+        const n=V(-dz*w,y-u.y,dx*w).normalize()
+        u.addScaledVector(n,r*depth)
+        n.multiplyScalar(1-Math.abs(tilt)).addScaledVector(V(dx,0,dz),front?tilt:-tilt).normalize()
+        point(u,n,0xf4f2ed,-1)
+      }
+      const start=pos.length/3
+      for(const [h,d,t] of [[0,0,-1],[.019,.7,-.48],[.065,1,0],[.935,1,0],[.981,.7,.48],[1,0,1]]){
+        emit(a,b,h,d,t)
+        if(h)emit(a,c,h,d,t)
+      }
+      idx.push(start,start+1,start+2)
+      for(let i=start+1;i<start+9;i+=2)idx.push(i,i+2,i+3,i,i+3,i+1)
+    }
+    // 黄三角の注意表示。判読できない文字と絵は省く。
+    const label=(u,v,d=0)=>V(.468+.909*u-.416*d,3.101+v,91.305+.416*u+.909*d)
+    quad(label(-.073,-.063),label(.073,-.063),label(.073,.063),label(-.073,.063),W,-1)
+    const triangle=(r,d,m)=>face(label(-r,-.72*r+.008,d),label(r,-.72*r+.008,d),label(0,.99*r+.008,d),m,-1)
+    triangle(.045,.002,0x392e22)
+    triangle(.034,.003,0xe4ac38)
+    beam(V(.17,3.587,91.192),V(.278,2.807,91.22),.008,0x908d88,undefined,-1)
+    beam(V(.278,2.807,91.22),V(.35,1.979,91.254),.008,0x908d88,undefined,-1)
+    beam(V(1.785,2.785,93.781),V(1.804,2.45,93.599),.009,0x908d88,undefined,-1)
+    beam(V(1.804,2.45,93.599),V(1.781,1.982,93.425),.009,0x908d88,undefined,-1)
+  }
+  return {face,quad,beam,tube,mesh,vessel,windows}
 }
 
 // 高さは頂部の外側、向きは +X から +Z。先端で垂下する点を確認できた軸に絞る。
@@ -240,20 +302,27 @@ const outer=(a,b,y)=>V(-18.992+.819152*a-.573576*b,y,112.593+.573576*a+.819152*b
 
 function installPipes(parts,line){
   const {tube,beam}=parts
-  for(const [,x,z,base,high,bearing,width]of bends){
+  for(const [id,x,z,base,high,bearing,width]of bends){
     const rad=width/2,a=bearing*Math.PI/180
     const at=(u,y)=>V(x+u*Math.cos(a),y,z+u*Math.sin(a))
     const r=high-base>1.5?.023:.019
+    // 06OC95981D の下向き先端まで残る10本。Iv_siMPuyEM 58.04秒では曲がりの先に首がある。
+    const pear=[6,22,31,44,47,53,77,86,90,91].includes(id)
     const path=[at(0,base-.048),at(0,high-rad-.055)]
     for(let i=0;i<=9;i++){
       const f=Math.PI*i/9
       path.push(at(rad*(1-Math.cos(f)),high-rad*(1-Math.sin(f))))
     }
-    const low=high-.157
-    path.push(at(width,low+.009))
+    const low=high-(pear?.221:.157)
+    path.push(at(width,low+(pear?.047:.009)))
     tube(path,r,W,8)
-    const bulb=[.062,.052,.039,.013,-.015,-.023].map(k=>at(width,low+k))
-    tube(bulb,r,ivory,9,0,[.021,.033,.044,.043,.029,.009])
+    if(pear){
+      const bulb=[.055,.037,.011,-.014,-.036,-.052,-.056].map(k=>at(width,low+k))
+      tube(bulb,r,ivory,12,0,[.019,.033,.047,.049,.041,.024,.007])
+    }else{
+      const bulb=[.062,.052,.039,.013,-.015,-.023].map(k=>at(width,low+k))
+      tube(bulb,r,ivory,9,0,[.021,.033,.044,.043,.029,.009])
+    }
     tube([at(0,base-.017),at(0,base+.043)],r*1.43,steel,8)
     if(high>.45)line(path[0],path[0],.108)
   }
@@ -288,6 +357,9 @@ function installPipes(parts,line){
   line(rail[0],hang(.959,1.334),.147)
   for(let i=0;i<4;i++){
     const a=-.174+.3*i,y=[.947,1.096,1.244,1.394][i]-.017
+    // 226-1。既存の踏み面の前後端をつなぐ蹴上げ。歩行面は変更しない。
+    const bottom=[.802,.947,1.096,1.244][i],top=y+.017
+    parts.quad(step(a,-.55,bottom),step(a,1.188,bottom),step(a,1.188,top),step(a,-.55,top),0xa28f86,1)
     beam(step(a-.002,-.546,y),step(a-.002,1.184,y),.011,0xc6bbad,.023)
   }
   // 踊り場に面する外壁の笠木と斜路の内側の手すり。
@@ -343,7 +415,26 @@ function gatePanel(parts,line){
     for(const h of heights[i-1])beam(pin(i-1,h),pin(i,h),.006,dark,.006)
   }
   line(gate(4.26,-.203,0),gate(15.54,-.203,0),.12)
-  tube([gate(4.26,-2.095,.149),gate(4.26,-2.095,1.322)],.048,dark,9)
+  // 225-0・1。門の右半分。門奥の格子の測点はU4.27付近に集中し、左の開口は空ける。
+  const sideNet=(v,y)=>gate(4.271,v,y)
+  tube([sideNet(-2.095,.014),sideNet(-2.095,1.322)],.048,dark,9)
+  tube([sideNet(-.636,.017),sideNet(-.636,1.286)],.029,0x202224,8)
+  for(const y of [.23,.445,.565,.655,.76,.885,.995,1.12,1.235,1.29]){
+    const r=y===1.29||y===.23?.014:.003
+    quad(sideNet(-2.095,y-r),sideNet(-.243,y-r),sideNet(-.243,y+r),sideNet(-2.095,y+r),0x27282a)
+  }
+  for(let j=1;j<37;j++){
+    const v=-2.095+j*1.852/37
+    if(Math.abs(v+.636)<.03)continue
+    quad(sideNet(v-.002,.23),sideNet(v+.002,.23),sideNet(v+.002,1.29),sideNet(v-.002,1.29),0x27282a)
+  }
+  // 公式写真の白い紐。表示や通行の条件は加えない。
+  const cord=[]
+  for(let j=0;j<=12;j++){
+    const a=j/12
+    cord.push(gate(4.21,-2.095+a*1.459,1.01+.105*a-.176*4*a*(1-a)))
+  }
+  tube(cord,.008,ivory,6)
   line(gate(4.26,-2.095,0),gate(4.26,-2.095,0),.144)
   function sign(t,u,delta=0){
     const a=4.26+.913*t,b=-4.02-.298*t
@@ -637,12 +728,39 @@ const sideCaps=[
   [-1.848,1.483,90.066,.203,.169,ivory,-.4,-.17,1.14],
   [-1.367,1.683,89.902,.208,.186,W,-.42,-.25,1.28]
 ]
+// 公式建築写真01、Iv_siMPuyEM 11.63・13.84秒。斜面の白い4個と上の色文字は同じ順。
+const jellyLetters=[
+  [[2,5,4,2,8,2,7,5,4,9]],
+  [[3,2,7,2],[2,4,8,4,7,7,4,9]],
+  [[1.5,5.5,3.5,1.5],[2.8,3.5,8,3.5],[6,3.5,5.6,6.6,4,9],[7,1,7.5,2],[8.7,.7,9.2,1.7]],
+  [[.5,3,2.5,.6,4.4,2.4],[2.5,2.5,2.5,3.5],[1.4,9,1.4,3.5,4,3.5,4,6.7,1.4,6.7],[1.4,5,4,5],[1.4,9,3.6,8],[3,7.2,4.6,9.3],[7,.6,7,1.8],[4.9,3,4.9,1.8,9.5,1.8,9.5,3],[5.6,9.2,5.6,3.4,8.6,3.4,8.6,5.3,5.6,5.3],[5.6,6.6,9,6.6,9,9.1,5.6,9.1]]
+]
+function jellyLetter(a,id,c,n,size,color){
+  const right=V(0,1,0).cross(n).normalize(),up=n.clone().cross(right)
+  const half=id===3?.36:.79
+  const point=(x,y)=>c.clone().addScaledVector(right,(x-5)*size).addScaledVector(up,(5-y)*size)
+  for(const path of jellyLetters[id])for(let j=2;j<path.length;j+=2){
+    const x=path[j-2],y=path[j-1],u=path[j],v=path[j+1],r=half/Math.hypot(u-x,v-y)
+    const dx=(u-x)*r,dy=(v-y)*r
+    a.quad(point(x-dx*.43-dy,y-dy*.43+dx),point(u+dx*.43-dy,v+dy*.43+dx),
+      point(u+dx*.43+dy,v+dy*.43-dx),point(x-dx*.43+dy,y-dy*.43-dx),color)
+  }
+}
 function sidePieces(a,line){
+  let id=3
   for(const [x,y,z,r,h,m,dx,dz,foot]of sideCaps){
     const c=V(x,y,z),axis=V(dx,1,dz).normalize(),end=c.clone().addScaledVector(axis,-h*.68)
     const bot=V(end.x,foot,end.z)
     line(bot,c,r)
     if(!a)continue
+    if(m===W||m===ivory){
+      const n=V(-.42,.47,-.88).normalize()
+      const at=t=>c.clone().addScaledVector(n,h*t)
+      a.tube([bot,at(-.56)],r*.39,m,8)
+      a.tube([at(-.86),at(-.48),at(.08),at(.50),at(.69),at(.725)],r,m,16,0,[r*.39,r*.84,r,r*.91,r*.78,r*.71])
+      jellyLetter(a,id--,at(.75),n,r*.119,0x292933)
+      continue
+    }
     a.tube([bot,end],r*.39,m,8)
     const path=[],radii=[]
     for(let j=-4;j<=4;j++){
@@ -679,8 +797,8 @@ export function jellyHill(light){
   function install(meshes){
     const old=meshes.find(m=>m.userData.label==='3-53-0')
     if(!old)throw Error('クラゲ館の床がありません')
-    splitPaving(old)
     const a=loom(),noop=()=>{}
+    splitPaving(old,a)
     for(const {p,q,r,step}of tile)a.face(p,q,r,step>2&&step<7?0xb7a898:stone,1)
     for(let i=0;i<s.length;i+=4){
       const p=points[s[i]],q=points[s[i+1]],r=points[s[i+2]],t=points[s[i+3]]
@@ -694,6 +812,38 @@ export function jellyHill(light){
     canopy(a)
     creationTree(a)
     sidePieces(a,noop)
+    // 227-3左の階段。3-53-0 の踏面10178〜10096と踊り場。既存の階段と通行は変更しない。
+    const edgeRail=[
+      [8.474,.378,90.236],[8.337,.533,90.454],[8.221,.678,90.696],[8.156,.838,90.964],
+      [8.146,.998,91.23],[8.18,1.128,91.513],[8.233,1.128,91.752],[8.302,1.128,91.986],
+      [8.389,1.128,92.213],[8.502,1.128,92.432],[8.629,1.128,92.639],
+      [8.823,1.275,92.869],[9.016,1.421,93.098],[9.21,1.568,93.328],[9.403,1.714,93.557],
+      [9.597,1.861,93.787],[9.79,2.008,94.016],[9.983,2.154,94.245],[10.177,2.301,94.475]]
+    const topRail=[],midRail=[]
+    for(const [x,y,z] of edgeRail){
+      const top=V(x,y+.878,z)
+      topRail.push(top)
+      midRail.push(V(x,y+.536,z))
+      a.tube([V(x,y-.029,z),top],.014,W,6)
+    }
+    // 227-3と建築写真01の細い縦格子。段鼻の左右で踏面の高い側が変わる。
+    for(let j=0;j<topRail.length-1;j++){
+      for(const t of [1/3,2/3]){
+        const top=topRail[j].clone().lerp(topRail[j+1],t)
+        const foot=top.clone().setY(edgeRail[j<10?j:j+1][1])
+        a.tube([foot,top],.009,W,5)
+      }
+    }
+    a.tube(topRail,.021,W,8)
+    a.tube(midRail,.015,W,6)
+    // 3-53-0、面5047・5054・5059・5071。未判読の小さい文は追加しない。
+    const title=[[-1.6267,2.581,90.9447,-.421,.359,-.833,0x3495c2],[-1.8696,2.53,91.0686,-.495,.341,-.799,0xd08b39],[-2.1027,2.4815,91.2262,-.583,.351,-.733,0x30975b],[-2.3286,2.4347,91.4182,-.661,.329,-.675,0xb5353a]]
+    title.forEach(([x,y,z,i,j,k,m],id)=>{
+      const n=V(i,j,k).normalize()
+      jellyLetter(a,id,V(x,y,z).addScaledVector(n,.004),n,.019,m)
+    })
+    a.vessel(1.18,88.09,[[.367,-.008,0,side],[.426,.054,0,ivory],[.481,.154,.006,W],[.503,.254,.023,W],[.494,.343,.058,W],[.428,.373,.066,ivory],[.286,.446,.053,ivory],[.122,.523,.027,W],[.032,.542,.006,W]])
+    a.vessel(-.566,87.62,[[.291,-.008,0,side],[.309,.061,0,ivory],[.365,.511,0,W],[.369,.546,0,W],[.342,.548,0,ivory],[.322,.533,0,side],[.285,.56,.008,stone],[.164,.611,.019,stone],[.042,.622,.005,stone]])
     meshes.push(net(light,a))
     meshes.push(a.mesh(light,'クラゲ館西・斜路と階段・曲管・門'))
   }

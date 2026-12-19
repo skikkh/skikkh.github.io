@@ -21,10 +21,11 @@ export function canadaName(ring,light){
   shape.holes=holes.map(r=>new T.Path(points(r)))
   return shape
  })
- const geo=new T.ExtrudeGeometry(contours,{depth:.192,bevelEnabled:false})
+ const geo=new T.ExtrudeGeometry(contours,{depth:.186,bevelEnabled:true,bevelSize:.0025,bevelThickness:.003,bevelSegments:2})
+ geo.translate(0,0,.003)
  geo.clearGroups()
  const uv=geo.attributes.uv,n=geo.attributes.normal
- for(let i=0;i<uv.count;i++)uv.setXY(i,n.getZ(i)>.95?1:0,geo.attributes.position.getZ(i)/.192)
+ for(let i=0;i<uv.count;i++)uv.setXY(i,n.getZ(i)>.999?1:0,geo.attributes.position.getZ(i)/.192)
  const mat=light.material(9)
  const shader=mat.fragmentShader
  mat.fragmentShader=shader.slice(0,shader.lastIndexOf('void main(){'))+`
@@ -40,6 +41,9 @@ export function canadaName(ring,light){
    vec3 edge=vec3(.44,.276,.21)*(.46+.52*max(0.,dot(n,sun))-.21*on);
    // 文字の表面に近い小口だけに暖色の反射。背面は発光しない。
    edge+=vec3(.21,.123,.044)*on*pow(clamp(U.y,0.,1.),4.)*(1.-abs(dot(n,v)));
+   // 明るい面と小口の境の細い見切り。発光面を側面に広げない。
+   float lip19=smoothstep(.984,.995,U.y)*(1.-U.x);
+   edge+=lip19*vec3(.16,.136,.105)*(.63+.37*max(0.,dot(n,sun)));
    vec3 front=mix(vec3(.775,.76,.72)*(.82+.22*abs(dot(v,n))),vec3(1.48,1.23,.84)*flux,on);
    gl_FragColor=vec4(haze(mix(edge,front,U.x),P),1.);
  }`

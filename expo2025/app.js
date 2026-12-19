@@ -238,7 +238,7 @@ const adaptive=applePhone&&!lightweight
 if(adaptive)scale=.73
 // canvas.width/height を変更すると直前のフレームは消える。イベントや描画後は
 // 予約だけを行い、次に実際に描画するフレーム内で寸法を反映する。
-let needsResize=true,settling=false,fastWindows=0
+let needsResize=true,settling=false,fastWindows=0,raiseBy=0,raiseBefore=0
 let lastActive=-1,lastDraw=-1,nextStill=-1
 const pose=new Float64Array(32)
 function resize(){needsResize=true;lastActive=-1}
@@ -258,6 +258,12 @@ function stillView(t){
   return t-lastActive>900
 }
 function fitScene(){
+  // 回転や寸法の縮小を妨げない。引上げだけを転送後へ移し、通信待ちが長い場合も上限を設ける。
+  if(raiseBy&&world&&!stop&&!settling&&(!world.detailBusy()||performance.now()>=raiseBefore)){
+    scale=Math.min(1,scale+raiseBy)
+    raiseBy=0
+    resize()
+  }
   if(!needsResize||!world||stop||!innerWidth||!innerHeight||settling)return
   needsResize=false
   const cap=lightweight?520000:adaptive?940000:small?1160000:2640000
@@ -307,6 +313,13 @@ function drawFrame(t,initial=false){
     $('#loading').value=98
     startup?.progress?.(98,'建物の光と質感を仕上げています')
   }
+  if(initial&&!stop&&world.renderer.isWebGLRenderer){
+    return Promise.resolve(ready).then(()=>{
+      if(stop)return
+      startup?.progress?.(99,'最初の景色を表示しています')
+      return firstSubmission(world.renderer.getContext(),modelSignal)
+    }).then(()=>{if(!stop)endFrame(last=lastDraw=performance.now(),false)})
+  }
   if(ready)return ready.then(()=>{if(!stop)endFrame(last=lastDraw=performance.now(),false)})
   endFrame(t,still)
 }
@@ -322,9 +335,40 @@ function endFrame(t,still){
     const lower=adaptive?.53:.63
     const change=fps<21&&scale>lower?-.12:fastWindows>=(adaptive?3:2)?.08:0
     frameCounter=0;frameStart=t
-    if(change){fastWindows=0;scale=Math.min(1,Math.max(lower,scale+change));resize()}
+    if(change>0&&adaptive&&world.detailBusy()){
+      fastWindows=0
+      raiseBy=change
+      raiseBefore=performance.now()+620
+    }else if(change){
+      fastWindows=0;raiseBy=0
+      scale=Math.min(1,Math.max(lower,scale+change))
+      resize()
+    }
   }
   requestAnimationFrame(frame)
+}
+// 最初の描画の完了を別フレームで受け取る。同期型のエラー取得はその直後に行う。
+function firstSubmission(gl,signal){
+  if(!gl?.fenceSync||!gl.clientWaitSync||gl.isContextLost()||signal.aborted)return
+  const sync=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)
+  if(!sync)return
+  gl.flush()
+  return new Promise(resolve=>{
+    let ticket=0,checks=0
+    function finish(){
+      signal.removeEventListener('abort',finish)
+      cancelAnimationFrame(ticket)
+      gl.deleteSync(sync)
+      resolve()
+    }
+    function poll(){
+      if(!gl.isContextLost()&&++checks<300&&gl.clientWaitSync(sync,0,0)===gl.TIMEOUT_EXPIRED){
+        ticket=requestAnimationFrame(poll)
+      }else finish()
+    }
+    signal.addEventListener('abort',finish,{once:true})
+    ticket=requestAnimationFrame(poll)
+  })
 }
 async function start(){
   try{
@@ -414,7 +458,7 @@ async function start(){
       fail('3D表示に必要なメモリが足りません。表示方法を切り替えてお試しください。')
       return
     }
-    requestAnimationFrame(()=>{if(!stop){body.classList.remove('loading');loading=false}})
+    requestAnimationFrame(()=>{if(!stop){resume.displayed();body.classList.remove('loading');loading=false}})
   }catch(e){
     if(stop)return
     console.error(e)

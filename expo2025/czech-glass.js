@@ -16,6 +16,22 @@ export function czechGlass(meshes,light){
   // 縦方立の見付を回廊の各区間に沿わせる。
   const across=tangent?tangent.clone().addScaledVector(axis,-axis.dot(tangent)).normalize():new T.Vector3(-axis.z,0,axis.x).normalize()
   const up=new T.Vector3().crossVectors(axis,across).normalize()
+  // 回廊の方立は角に細い小口を設け、光るバーの断面は維持。
+  if(id===1&&tangent){
+   const sx=w/2,sy=h/2,t=.003
+   const rim=[[-sx+t,-sy],[sx-t,-sy],[sx,-sy+t],[sx,sy-t],[sx-t,sy],[-sx+t,sy],[-sx,sy-t],[-sx,-sy+t]]
+   const first=pos.length/3
+   for(const center of [l,r])for(const [x,y] of rim){
+    pos.push(...center.clone().addScaledVector(across,x).addScaledVector(up,y).toArray())
+    uv.push(id,0)
+   }
+   for(let i=0;i<8;i++){
+    const j=first+i,k=first+(i+1)%8
+    idx.push(j,k,k+8,j,k+8,j+8)
+   }
+   for(let i=1;i<7;i++)idx.push(first,first+i+1,first+i,first+8,first+8+i,first+9+i)
+   return
+  }
   const off=pos.length/3
   for(const center of [l,r])for(const [x,y]of [[-1,-1],[1,-1],[1,1],[-1,1]]){
    pos.push(...center.clone().addScaledVector(across,x*w/2).addScaledVector(up,y*h/2).toArray())
@@ -42,7 +58,7 @@ export function czechGlass(meshes,light){
   for(const [i,j,k,h]of [[l,m,M,L],[m,r,R,M]]){
    const n=pos.length/3
    pos.push(...i.toArray(),...j.toArray(),...k.toArray(),...h.toArray())
-   uv.push(0,0,0,0,0,1,0,1);idx.push(n,n+1,n+2,n,n+2,n+3)
+   uv.push(0,0,.4,0,.4,1,0,1);idx.push(n,n+1,n+2,n,n+2,n+3)
   }
   const tangent=r.clone().sub(l)
   bar(l,L,.058,.058,1,tangent);bar(m,M,.048,.048,1,tangent)
@@ -92,7 +108,14 @@ export function czechGlass(meshes,light){
    vec3 refl=atmosphere(reflect(-v,n));
    vec3 day=mix(vec3(.38,.51,.50),vec3(.627,.725,.673),sunlit)*(.82+.12*grad);
    vec3 lit=mix(vec3(.415,.505,.464),vec3(.914,.866,.747),smoothstep(4.,10.,P.y))*(.84+.18*grad);
-   c=mix(mix(day,lit,on),refl,.16+.28*edge);
+   // 正射窓134の両端と下枠、チェコ夜の軒裏の線灯の反射。窓端の暗さは画面解像度で減衰。
+   float side38=min(U.x,.4-U.x)*2.5;
+   float seam38=1.-smoothstep(.005,.026+fwidth(U.x)*2.5,side38);
+   float lintel38=smoothstep(.78,.99,U.y);
+   float sill38=1.-smoothstep(.01,.063,U.y);
+   vec3 pane38=mix(day,lit,on)*(1.-.14*seam38-.17*lintel38-.09*sill38);
+   vec3 glow38=vec3(.31,.257,.189)*on*exp(-U.x*17.)*smoothstep(.36,.97,U.y);
+   c=mix(pane38,refl,.16+.28*edge)+glow38;
   }
   gl_FragColor=vec4(haze(c,P),1.);
  }`})

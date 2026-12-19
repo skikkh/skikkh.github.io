@@ -261,6 +261,78 @@ function cooler(part){
  }
 }
 
+// Kaze-14と17。植樹帯に沿って各席の軸が少しずつ違う。座標は06OC95674A・3A等。
+function edgeAxes(u,d,angle){
+ const c=Math.cos(rad(angle)),s=Math.sin(rad(angle))
+ return (x,y)=>[-u-c*x+s*y,d+s*x+c*y]
+}
+const seats=[edgeAxes(12.072,81.896,-8.5),edgeAxes(12.167,103.208,-4.5)]
+const service=edgeAxes(12.317,99.559,-21.25)
+const column=[-12.258,98.769],lamp=[-12.621,98.571]
+function walkFittings({bar,wall,polygon,round,pole}){
+ for(const f of seats){
+  // 淡い板と黒い扁平な脚。板のつなぎは彩度差で示し、細い黒線を並べない。
+  const span=.208
+  bar(f(0,-.9),f(0,.9),.342,.418,2*span,0xcdb89e)
+  for(let j=0;j<4;j++)wall(f(-span+j*.104,-.901),f(-span+(j+1)*.104,-.901),.342,.418,[0xad9882,0xcbb69a,0xb9a184,0xcbb69a][j])
+  for(const d of [-.813,.813]){
+   for(const h of [0,.311])bar(f(-.19,d),f(.19,d),h,h+(h?.031:.009),.048,0x343135)
+   for(const v of [-.178,.178])bar(f(v-.012,d),f(v+.012,d),.009,.311,.048,0x29272a)
+  }
+ }
+ const f=service
+ // 用途未特定の筐体。台、扉の周囲、庇の下の黒いすき間。表示は足さない。
+ const slab=(w,t,l,h,k)=>bar(f(0,-t/2),f(0,t/2),l,h,w,k)
+ slab(.93,1.012,-.003,.145,0xcac6bc)
+ slab(.672,.668,.145,.242,0xb2b4b5)
+ slab(.699,.69,.242,.842,0x8b9097)
+ slab(.71,.706,.842,.878,0x424650)
+ slab(.719,.723,.878,.935,0xb8bdc6)
+ for(const k of [-1,1]){
+  bar(f(k*.351,-.327),f(k*.351,.327),.263,.841,.026,0xb2b6ba)
+  bar(f(-.335,k*.35),f(.335,k*.35),.255,.841,.025,0xb0b5bf)
+ }
+ pole(column,-.003,.783,.176,0x232328,rad(-26.5))
+ // 投光器は262-1・2に写る背後側。既設の90m側とは反対。発光強度は未同定。
+ const aim=side(lamp,[-14.109,93.318])
+ round(lamp,-.004,.028,.126,.122,0x292932,10)
+ for(const v of [-.098,.098])bar(aim(-.025,v),aim(.015,v),.025,.187,.016,0x262733)
+ const ring=(u,r,i)=>[...aim(.841*u-.541*r*Math.cos(i),r*Math.sin(i)),.176+.541*u+.841*r*Math.cos(i)]
+ const center=ring(.106,0,0)
+ for(let j=0;j<12;j++){
+  const a=j*Math.PI/6,b=(j+1)*Math.PI/6
+  polygon([ring(-.102,.085,a),ring(-.102,.085,b),ring(.111,.128,b),ring(.111,.128,a)],0x1d1e25)
+  polygon([ring(.111,.128,a),ring(.111,.128,b),ring(.106,.099,b),ring(.106,.099,a)],0x17181d)
+  polygon([ring(.106,.099,a),ring(.106,.099,b),center],j%2?0x80828b:0x999ca6)
+  polygon([ring(-.102,.085,b),ring(-.102,.085,a),ring(-.102,0,0)],0x24232a)
+ }
+}
+
+// Kaze-25・26。通路側の座3台。植樹帯の折れで向きが変わる。柱の内側は抜く。
+const walkSeats=[
+ edgeAxes(16.3005,147.3576,21.7651),
+ edgeAxes(15.9803,149.9479,-17.2688),
+ edgeAxes(16.6204,152.5372,-15.1735)
+]
+function outerSeats({bar,wall}){
+ const pale=[0xd9c6b8,0xd2bfb0,0xdbcabc,0xd5c4b2]
+ for(const f of walkSeats){
+  // 270-0の上面は4枚、片側の小口では4本が接する。微小な黒の筋を増やさず色と高さを分ける。
+  const edge=.166,half=.873,h=.424
+  for(let j=0;j<4;j++){
+   const x=-edge+.083*(j+.5)
+   bar(f(x,-half),f(x,half),.344,h-(j===2?.0015:0),.083,pale[j])
+  }
+  for(const d of [-.793,.793]){
+   bar(f(-.161,d),f(.161,d),-.002,.009,.042,0x343339)
+   bar(f(-.161,d),f(.161,d),.32,.344,.047,0x27272b)
+   for(const s of [-1,1]){
+    const x=.154*s
+    bar(f(x-.007,d),f(x+.007,d),.009,.32,.044,0x2d2b32)
+   }
+  }
+ }
+}
 export function exhibits(mat,light){
  const atlas=details()
  mat.uniforms.tex.value=atlas
@@ -269,12 +341,25 @@ export function exhibits(mat,light){
  rockBed(part)
  fixture(part)
  cooler(part)
+ walkFittings(part)
  const base=part.mesh(mat,'風の広場の機器・解説板と石')
  base.userData.group=25
- return [sculpture(mat),base]
+ const small=buildPart()
+ outerSeats(small)
+ const seat=small.mesh(mat,'風の広場の機器・白膜側の座3台')
+ seat.userData.group=25
+ return [sculpture(mat),base,seat]
 }
 export function exhibitsBlock(a,b){
+ if(b>146.2&&b<153.73&&a< -15.29&&a> -17.24){
+  for(const f of walkSeats)if(within(a,b,f(0,-.797),f(0,.797),.286))return true
+ }
  if(b>54.51&&b<56.66&&a> -11.966&&a< -10.046)return inside(a,b,cordon,.31)
+ if(a< -11.47&&a> -13.14&&b>80.74&&b<104.34){
+  for(const f of seats)if(within(a,b,f(0,-.811),f(0,.811),.327))return true
+  if(b>98.14&&b<100.34&&(within(a,b,column,lamp,.241)||
+   inside(a,b,[service(-.465,-.506),service(.465,-.506),service(.465,.506),service(-.465,.506)],.106)))return true
+ }
  if(b<85.41||b>95.68||a< -16.36||a> -9.72)return false
  if(Math.abs(a+12.287)<.781&&Math.abs(b-86.08)<.43)return true
  if((a+10.213)**2+(b-91.091)**2<.316**2||Math.abs(a+10.426)<.26&&Math.abs(b-91.093)<.298)return true

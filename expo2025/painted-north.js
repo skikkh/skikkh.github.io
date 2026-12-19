@@ -1,3 +1,4 @@
+import {fixedPrint} from './static-memory.js'
 // 55-1 北面。会場点群06OC95992C・06OC95993Cの壁面に限って読み取った彩色の境界。
 // COOK《WORLD EXPO 2025》。x は東から西、y は高さ5mから下へ、ともに10cm単位。
 // 実物に倣い絵の面だけを描く。窓・出入口・庇とフードは立体のまま残す。
@@ -50,7 +51,7 @@ function northWall(g){
   bowl(318.6,4.6,19.8,40,6.3,2.25,5.35)
   word(374.8,digit2)
   bowl(404,4.6,19.3,40,6.1,2.15,5.1)
-  word(435.4,digit2)
+  word(434.48,digit2)
   word(463.7,'M3.9 4.6H17Q20 4.6 20 7.4T17.3 10H6.1V20.2H12.8Q20 20.2 20 27V37.7Q20 44.6 12.9 44.6H5.6Q0 44.6 0 39V35.4Q0 30.4 5.3 32.5L5.5 37Q5.5 39.2 8.6 39.2H11.8Q14.5 39.2 14.5 36.6V28.7Q14.5 25.8 11.4 25.8H3.8Q.4 25.8 .4 22.6V8Q.4 4.6 3.9 4.6Z')
   // 目とハイライト、小さな花、蝶は各位置で外形、向きと重なりを変える。
   function eye(x,y,k,a,open=true){
@@ -276,14 +277,17 @@ function northWall(g){
 export function paintedFace(shape,light,group){
   const pos=shape.attributes.position,uv=shape.attributes.uv
   for(let i=0;i<pos.count;i++)uv.setXY(i,(26.5+pos.getX(i))/52.5,(pos.getY(i)+.1)/8.6)
-  const c=document.createElement('canvas')
-  const small=light.uniforms.shadow.value.image.width<=2048
-  c.width=small?2048:3968
-  c.height=small?336:650
-  const g=c.getContext('2d',{alpha:false})
-  g.scale(c.width/525,c.height/86);g.translate(0,35)
-  northWall(g)
-  const tex=new T.CanvasTexture(c)
+  const tex=new T.Texture()
+  function prepare(){
+    const c=document.createElement('canvas')
+    const small=light.uniforms.shadow.value.image.width<=2048
+    c.width=small?2048:3968
+    c.height=small?336:650
+    const g=c.getContext('2d',{alpha:false})
+    g.scale(c.width/525,c.height/86);g.translate(0,35)
+    northWall(g)
+    tex.image=c;fixedPrint(tex);tex.needsUpdate=true
+  }
   tex.anisotropy=4
   const paint=light.material(0,tex,[1,1,1])
   const marker='float power=duration();'
@@ -317,5 +321,8 @@ export function paintedFace(shape,light,group){
   }
   const m=new T.Mesh(shape,paint)
   m.name='E52 北面の彩色・窓まわり'
+  m.onBeforeRender=(_renderer,_scene,_camera,_geometry,mat)=>{
+    if(mat===paint&&!tex.image)prepare()
+  }
   return m
 }

@@ -29,6 +29,9 @@ void main(){
  float back=membrane*(.11+.235*max(0.,-lambert));
  vec3 white=vec3(.939,.922,.883)*col;
  vec3 day=white*(vec3(.52,.584,.65)*(.86+.14*n.y)+vec3(.875,.815,.746)*diff+back);
+ // 設計者写真07、08。逆光で空と重なる白い管の下面を、表と裏からの拡散光で分ける。
+ vec3 lower=white*vec3(.79,.779,.751)*(.93+.07*n.y);
+ day=mix(day,max(day,lower),(.85-.56*membrane)*(1.-smoothstep(.14,.51,diff)));
  day+=vec3(.68,.66,.62)*(1.-.7*membrane)*facing*direct;
  vec2 local=P.xz-vec2(382.98,30.13);
  float phase=local.x-1.16*min(0.,local.y+3.);
@@ -51,9 +54,13 @@ void main(){
   float fine=1.-smoothstep(.16,.43,max(px.x,px.y));
   vec2 wave=cos(6.2831853*tex);
   float pore=smoothstep(.02,.62,wave.x)*smoothstep(.02,.62,wave.y);
-  float mesh=mix(.775,1.,pow(1.-see,2.));
+  // 面を重ねた所の透けを残す。浅い角度で糸の投影が重なる場合は不透明側へ寄せる。
+  float mesh=mix(.727,.986,(1.-see)*(1.-see));
   opacity=mix(1.,mix(mesh,1.-pore*see,fine),membrane*(1.-seam));
-  color*=1.+membrane*(.105*seam+.035*fine*(wave.x+wave.y))-.23*lug;
+  float fold=step(2.5,U.y);
+  color*=1.+membrane*(.077*seam+.035*fine*(wave.x+wave.y))-.18*lug+.067*fold;
+  // 曲げ戻した端面。フレームから遠い側へ移ると画素単位で縁に合流する。
+  opacity*=1.-fold*smoothstep(6.5,14.,distance(cameraPosition,P));
  #endif
  gl_FragColor=vec4(haze(color,P),opacity);
 }`
@@ -73,6 +80,15 @@ function cloth(){
   p.push(x,y,0,...arm(5),...c,...arm(1))
   st.push(0,2,0,2,0,2,0,2)
   idx.push(v,v+1,v+2,v,v+2,v+3)
+ }
+ // 写真07の三辺の折返し。透かしの外側は広げず、表面の縁から裏へ戻す。
+ // 各隅の吊元は既設の小片を残す。連続する上側と裏側で座標を共有する。
+ const v=p.length/3
+ for(let i=0;i<6;i++){
+  const [x,y,z]=points[i],j=v+2*i,k=v+2*((i+1)%6)
+  p.push(x,y,z,x+(.333-x)*.015,y+(.333-y)*.015,z-.009)
+  st.push(0,3,0,3)
+  idx.push(j,j+1,k,k,j+1,k+1)
  }
  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(st,2))
@@ -209,6 +225,11 @@ function frame(meshes,light){
   const m=new T.InstancedMesh(geometry,mat,matrices.length)
   for(let i=0;i<matrices.length;i++)m.setMatrixAt(i,matrices[i])
   m.name='E09 '+label;m.userData.group=46
+  if(soft)m.onBeforeRender=(renderer,scene,camera)=>{
+   // 相対距離の判定は架構の外接直方体まで。反射や影は微細な折返しを省く。
+   const p=camera.position,dx=Math.max(350-p.x,p.x-445,0),dz=Math.max(12-p.z,p.z-32,0)
+   geometry.setDrawRange(0,!camera.isOrthographicCamera&&dx*dx+dz*dz<225?72:36)
+  }
   geometry.addEventListener('dispose',()=>m.dispose())
   meshes.push(m)
  }

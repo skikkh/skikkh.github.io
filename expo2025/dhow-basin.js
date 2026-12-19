@@ -62,13 +62,13 @@ function basin(light){
   idx.push(i,i+1,i+2,i,i+2,i+3)
  }
  const rim=[.174,.175,.171],iron=[.089,.096,.098],liquid=[.012,.021,.024]
- function edge(A,B,w,y,shade){
+ function edge(A,B,w,y,shade,baseY=-.02){
   const [a,b]=A,[c,d]=B,t=w*.5/Math.hypot(c-a,d-b),p=t*(d-b),q=t*(a-c)
   const top=[[a-p,b-q,y],[a+p,b+q,y],[c+p,d+q,y],[c-p,d-q,y]]
   quad(...top,shade)
   for(let j=0;j<4;j++){
    const h=top[j],r=top[(j+1)%4]
-   quad(h,r,[r[0],r[1],-.02],[h[0],h[1],-.02],shade)
+   quad(h,r,[r[0],r[1],baseY],[h[0],h[1],baseY],shade)
   }
  }
  const at=(d,f)=>[d,f?11.14+.067*d:8.66+.0487*d]
@@ -79,6 +79,8 @@ function basin(light){
  for(let j=-5;j<=5;j++){
   const d=1.555+3.641*j,u=9.68+.0487*d
   edge([d-.284,u],[d+.284,u],.507,.069,iron)
+  // 隈研吾建築都市設計事務所 図4・5・7。白い脚の正面にある黒い立ち上がり。
+  edge([d-.073,u+.226],[d+.073,u+.226],.043,.171,iron,.069)
  }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -98,10 +100,12 @@ function basin(light){
    float depth=d-t*dv;
    float foot=abs(fract((depth-1.555)/3.641+.5)-.5)*3.641;
    float blob=texture2D(grain,U*vec2(.81,2.68)).r-.5;
-   float low=foot+.065*blob-height*.18;
-   float reflected=(1.-smoothstep(.11,.24,low))*smoothstep(-.03,.12,t)*(1.-smoothstep(18.46,19.2,abs(depth-1.555)));
+   // 脚元は細く光が集まり、水面から遠いアーチほど輪郭が崩れる。
+   float spread17=smoothstep(.02,1.62,height);
+   float low=foot+(.018+.079*spread17)*blob-height*.18;
+   float reflected=(1.-smoothstep(.135-.05*spread17,.177+.106*spread17,low))*smoothstep(-.03,.12,t)*(1.-smoothstep(18.46,19.2,abs(depth-1.555)));
    vec3 surface=mix(vec3(.048,.084,.102),vec3(.019,.023,.024),power);
-   vec3 glow=mix(vec3(.266,.276,.269),vec3(.638,.496,.346)*exp(-height*.68),power);
+   vec3 glow=mix(vec3(.266,.276,.269),(vec3(.638,.496,.346)+vec3(.39,.317,.226)*exp(-height*5.))*exp(-height*.68),power);
    // 背面の発光面5枚。3-47-0のu=6.04、下端0.19、上端2.52。映像は載せない。
    float tPanel=(U.y-6.04)/max(.08,du);
    float dp=d-tPanel*dv+.08*blob;

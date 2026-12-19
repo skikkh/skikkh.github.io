@@ -19,7 +19,166 @@ const seats=[
 ]
 const items=[device,white,bollard,aed,...seats]
 const shapes=items.map(([x,z,a,w=1.8,d=.397])=>[x,z,Math.cos(a),Math.sin(a),w/2,d/2])
+// East-005〜007。資料90・91の移動式サイン。北の一対は会期写真の配置を採用。
+const northCarts=[[503.254,-172.122],[503.519,-173.027],[522.54,-158.347]]
+const northCartAngle=.682645
+function northCartBlocked(x,z){
+ if(x<502||x>524||z< -175||z> -157)return false
+ const c=Math.cos(northCartAngle),s=Math.sin(northCartAngle)
+ for(const [X,Z] of northCarts){
+  const i=x-X,j=z-Z
+  if(Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.36),Math.max(0,Math.abs(j*c-i*s)-.43))<.19)return true
+ }
+ return false
+}
+function makeNorthCarts(scene,light,batch){
+ const g=new T.Group()
+ g.name='東ゲート北・柱際の移動式掲示'
+ const mat=light.material(5,null,[1,1,1]),make=batch(g,mat),shade=contacts(g)
+ const wheels=new T.InstancedMesh(new T.CylinderGeometry(.045,.045,.046,12),mat,12)
+ const bags=new T.InstancedMesh(new T.SphereGeometry(1,14,8),mat,6)
+ const a=northCartAngle,c=Math.cos(a),s=Math.sin(a),pose=new T.Object3D()
+ const steel=0x565966,frame=0x828693
+ let wi=0,bi=0
+ for(const [index,[x,z]] of northCarts.entries()){
+  const point=(u,y,v)=>[x+c*u-s*v,y,z+s*u+c*v]
+  const box=(u,y,v,w,h,d,k)=>make(...point(u,y,v),w,h,d,k,-a)
+  for(const u of [-.295,.295])for(const v of [-.354,.354]){
+   pose.position.set(...point(u,.045,v));pose.rotation.set(0,-a,Math.PI/2,'YXZ')
+   pose.scale.setScalar(1);pose.updateMatrix()
+   wheels.setMatrixAt(wi,pose.matrix);wheels.setColorAt(wi++,new T.Color(0x171822))
+   box(u,.096,v,.05,.048,.05,frame)
+   const [X,,Z]=point(u,0,v);shade(X,Z,.072,.09,.53,-a,.003,.052)
+  }
+  box(0,.125,0,.72,.06,.86,steel)
+  box(0,1.055,0,.06,1.8,.06,frame)
+  for(const k of [-1,1])box(0,1.127,.048*k,.6,1.8,.032,frame)
+  for(const y of [.32,.65,.99,1.30,1.61,1.92])box(0,y,0,.574,.027,.065,steel)
+  for(const v of [-.232,.232]){
+   pose.position.set(...point(0,.227,v));pose.rotation.set(0,-a,0,'YXZ')
+   pose.scale.set(.289,.072,.165);pose.updateMatrix()
+   bags.setMatrixAt(bi,pose.matrix);bags.setColorAt(bi++,new T.Color(index===2?0xcd5736:0xb61e35))
+  }
+  box(0,1.127,.065,.55,1.75,.004,steel)
+  // 一対の奥は裏面。文字や図記号を推測しない。
+  if(index===0){
+   box(0,1.665,.069,.282,.468,.004,0xe6e6eb)
+   box(0,1.662,.073,.075,.248,.004,0x995663)
+   box(0,1.333,.069,.328,.131,.004,0xc9cbd3)
+   box(0,.906,.069,.435,.491,.004,0x767d8d)
+  }else if(index===2){
+   box(0,1.45,.069,.501,1.027,.004,0xdee6eb)
+   box(0,1.676,.073,.501,.045,.004,0x566373)
+   box(0,1.299,.073,.501,.321,.004,0x64afdb)
+   box(0,1.005,.073,.501,.132,.004,0xc35a64)
+   box(0,.591,.069,.505,.196,.004,0x93979f)
+  }
+ }
+ make.add();shade.add();g.add(wheels,bags);scene.add(g)
+ return g
+}
+// RL-out43、06OC95881A。独立したガラス面。画面の内容と点灯時刻は未確認。
+const oceanPanel=[-265.668,-214.146,-.868]
+function oceanPanelBlocked(x,z){
+ const [X,Z,a]=oceanPanel,i=x-X,j=z-Z
+ if(Math.abs(i)>1||Math.abs(j)>1)return false
+ const c=Math.cos(a),s=Math.sin(a)
+ return Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.663),Math.max(0,Math.abs(j*c-i*s)-.155))<.19
+}
+function makeOceanPanel(scene,light,batch,mobile){
+ const [x,z,a]=oceanPanel,c=Math.cos(a),s=Math.sin(a)
+ const g=new T.Group()
+ g.name='青いドーム入口橋の脇・白い縦型表示器'
+ const make=batch(g,light.material(5,null,[1.08,1.08,1.08]))
+ const p=(u,y,v)=>[x+c*u-s*v,y,z+s*u+c*v]
+ const box=(u,y,v,w,h,d,k)=>make(...p(u,y,v),w,h,d,k,-a)
+ box(0,.048,0,1.326,.096,.31,0xb3b4b3)
+ box(0,.148,0,1.294,.104,.205,0xd9dcdf)
+ box(0,.201,0,1.297,.006,.207,0x77787e)
+ box(0,1.345,0,1.306,2.28,.206,0xe7e7e9)
+ box(0,1.435,.106,1.035,1.784,.009,0x39363b)
+ box(.653,1.329,0,.006,.156,.049,0xa3a5aa)
+ box(.655,1.329,.012,.006,.135,.016,0x747680)
+ box(0,2.405,.105,.035,.023,.006,0x474853)
+ for(const i of [-1,1])box(i*.46,.365,.105,.055,.021,.006,0xb4b4bc)
+ make.add()
+ pane(scene,g,light,p(0,1.435,.112),a,1.012,1.76,mobile)
+ g.children[g.children.length-1].name='橋脇の縦型・保護ガラス'
+ scene.add(g)
+ return g
+}
+// East-052、会期点群06OC95892C。淡青色の一場面のみ。時刻や番組は不明。
+const east052=[[327.904,-164.939,-.69257],[314.762,-156.817,-.2042]]
+function screen052Blocked(x,z){
+ if(x<313||x>329||z< -166||z> -155)return false
+ for(const [X,Z,a] of east052){
+  const i=x-X,j=z-Z
+  if(Math.abs(i)>1||Math.abs(j)>1)continue
+  const c=Math.cos(a),s=Math.sin(a)
+  if(Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.426),Math.max(0,Math.abs(j*c-i*s)-.306))<.19)return true
+ }
+ return false
+}
+function create052(scene,light,batch){
+ const group=new T.Group()
+ group.name='大阪館入口脇・自立縦型表示器'
+ const make=batch(group,light.material(5,null,[1.56,1.38,1.21]))
+ const shadow=contacts(group)
+ for(const [x,z,a] of east052){
+  const c=Math.cos(a),s=Math.sin(a)
+  const box=(u,y,v,w,h,d,color)=>make(x+c*u-s*v,y,z+s*u+c*v,w,h,d,color,-a)
+  const edge=0x1d1e27
+  box(0,1.064,0,.832,1.808,.226,edge)
+  box(0,1.237,.115,.72,1.32,.006,0x0d1521)
+  box(0,1.237,.119,.69,1.279,.004,0xa0d2fb)
+  box(0,.379,.115,.783,.353,.008,0x171822)
+  box(0,.123,0,.852,.074,.612,0x25262d)
+  for(const i of [-1,1])for(const j of [-1,1])box(.349*i,.043,.237*j,.08,.086,.105,edge)
+  shadow(x,z,.85,.61,.52,-a,.003,.118)
+ }
+ make.add()
+ shadow.add()
+ scene.add(group)
+ return group
+}
+// East-050。06OC95893D・候補1の東面。色帯だけが読み取れる。
+const east050=[366.261,-111.143,-1.598722]
+function east050Blocked(x,z){
+ const [X,Z,a]=east050,i=x-X,j=z-Z
+ if(Math.abs(i)>1||Math.abs(j)>1)return false
+ const c=Math.cos(a),s=Math.sin(a)
+ return Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.5745),Math.max(0,Math.abs(j*c-i*s)-.222))<.19
+}
+function create050(scene,light,batch){
+ const [x,z,a]=east050,c=Math.cos(a),s=Math.sin(a)
+ const group=new T.Group()
+ group.name='東口・植込み脇の三段誘導柱'
+ const make=batch(group,light.material(5,null,[1,1,1]))
+ const box=(u,y,v,w,h,d,color)=>make(x+c*u-s*v,y,z+s*u+c*v,w,h,d,color,-a)
+ const white=0xf3f3f4,red=0xcd5266,green=0x79b894
+ box(0,.1575,0,1.038,.315,.384,0x535561)
+ box(0,2.106,0,1.149,3.594,.444,0x303542)
+ for(const k of [-1,1]){
+  box(k*.576,2.106,0,.005,3.55,.415,white)
+  box(0,2.106,k*.224,1.121,3.55,.004,white)
+ }
+ box(-.097,3.312,.228,.361,.136,.003,green)
+ box(-.268,2.196,.228,.332,.147,.003,red)
+ box(.143,2.196,.228,.343,.147,.003,green)
+ box(-.118,1.039,.228,.322,.15,.003,green)
+ box(.285,1.039,.228,.344,.15,.003,red)
+ make.add()
+ const shadow=contacts(group)
+ shadow(x,z,1.038,.384,.48,-a,.003,.19)
+ shadow.add()
+ scene.add(group)
+ return group
+}
 export function terminalBlocked(x,z){
+  if(east050Blocked(x,z)||screen052Blocked(x,z))return true
+  if(oceanPanelBlocked(x,z))return true
+  if(northCartBlocked(x,z))return true
+
   if(plazaPostBlocked(x,z))return true
   if(x<459.9||x>483||z< -93||z> -74)return false
   for(const [px,pz,c,s,w,d] of shapes){
@@ -75,7 +234,8 @@ function lettering(width){
   return canvas
 }
 export function terminal(scene,light,batch,mobile){
-  eastPlazaPosts(scene,light)
+  let carts,oceanSign,sign052,post050
+  const updateEastPosts=eastPlazaPosts(scene,light)
   const g=new T.Group()
   g.name='東ゲート広場・案内所の植込み沿い'
   g.visible=false
@@ -128,6 +288,11 @@ export function terminal(scene,light,batch,mobile){
     }
     b(.342,.713,.164,.154,.133,.002,0x8297af)
     b(.342,.713,.165,.138,.119,.002,0x546982)
+    // East-071の0・1。反射面の反対側。白い細字は未判読。
+    b(0,2.164,-.155,1.132,.918,.005,0x15253e)
+    b(0,2.612,-.159,1.118,.019,.004,0x101c31)
+    b(0,1.716,-.159,1.118,.022,.004,0x111e32)
+    b(0,1.116,-.155,.849,.057,.005,0x101c30)
     ao(0,0,1.21,.292,.56,.234)
   }
   {
@@ -186,6 +351,19 @@ export function terminal(scene,light,batch,mobile){
   g.add(page)
   scene.add(g)
   return p=>{
+    updateEastPosts(p)
+    const near050=(p.x-east050[0])**2+(p.z-east050[1])**2<98*98
+    if(near050&&!post050)post050=create050(scene,light,batch)
+    if(post050)post050.visible=near050
+    const near052=(p.x-321.333)**2+(p.z+160.878)**2<92*92
+    if(near052&&!sign052)sign052=create052(scene,light,batch)
+    if(sign052)sign052.visible=near052
+    const nearOcean=(p.x-oceanPanel[0])**2+(p.z-oceanPanel[1])**2<74*74
+    if(nearOcean&&!oceanSign)oceanSign=makeOceanPanel(scene,light,batch,mobile)
+    if(oceanSign)oceanSign.visible=nearOcean
+    const nearCarts=(p.x-513)**2+(p.z+166)**2<75*75
+    if(nearCarts&&!carts)carts=makeNorthCarts(scene,light,batch)
+    if(carts)carts.visible=nearCarts
     const d=(p.x-470)**2+(p.z+84)**2+p.y*p.y
     g.visible=d<132*132
     if(!tex.image&&d<71*71){

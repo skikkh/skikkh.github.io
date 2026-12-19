@@ -37,7 +37,16 @@ export function philippineEdge(meshes,light){
  if(mat.fragmentShader.includes(end)){
   mat.fragmentShader=mat.fragmentShader.replace(end,`
    float path09=1./max(.42,abs(dot(n,view)));
-   gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.-pow(.68,path09));`)
+   // 見上げ写真の縦横の束。既存の各曲面のUVをたどり、遠方で平均透過率へ戻す。
+   vec2 weave09=(U-vec2(.68047,.22848))*vec2(2780.,3080.);
+   vec2 size09=max(vec2(.0001),fwidth(weave09));
+   vec2 phase09=abs(fract(weave09)-.5);
+   vec2 band09=1.-smoothstep(vec2(.071)-size09*.5,vec2(.071)+size09*.5,phase09);
+   vec2 fiber09=(band09-.142)*(1.-smoothstep(vec2(.21),vec2(.78),size09));
+   float cross09=fiber09.x+fiber09.y;
+   float weight09=1.+cross09*.42;
+   vec3 tint09=result*(1.-.086*cross09);
+   gl_FragColor=vec4(clamp(haze(tint09,P),0.,16.),1.-pow(.68,path09*weight09));`)
   mat.blendSrc=T.SrcAlphaFactor;mat.blendDst=T.OneMinusSrcAlphaFactor
  }else mat.blendAlpha=.32
  const m=new T.Mesh(g,mat)

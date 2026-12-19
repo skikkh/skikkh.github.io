@@ -20,7 +20,7 @@ import {chowaFittings,chowaBlocked} from './chowa-fittings.js'
 import {ringDrains} from './ring-drain.js'
 import {southStreet,southBlocked} from './south-street.js'
 import {discAt} from './philippine-walk.js'
-import {directory,mapAt77} from './ring-directory.js'
+import {directory,mapAt77,ringMap02} from './ring-directory.js'
 
 const board=[310.269,81.231,.2389,.916,.916]
 const panel=[298.846,83.790,.264,.854,.264]
@@ -41,7 +41,245 @@ function place([x,z,a],u,v){return [x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a
 const pipe=place(panel,.502,0)
 const board77=[221.095,232.498,.817,.916,.916]
 const fixed=[board,panel,box,board77]
+// 06OC95874E。RL-mid143の07番の色丸と、RL-mid142の入口前の白面。既存の壁掛け2面から離す。
+// 06OC95971E、断面の中心と長辺方位。580-4と581-2で同じ長辺を別の短辺から見る。
+const pillar02=[-312.7177,71.6324,-.197615,1.752,.887]
+function map02At(scene,light,nav,batch,surface){
+  const [x,z,a,w,d]=pillar02,g=new T.Group()
+  g.name='02番柱の全体図と両短辺の周辺図'
+  g.position.set(x,0,z);g.rotation.y=-a
+  const box=batch(g,surface),ao=contacts(g)
+  box(0,.151,0,w-.09,.302,d-.079,0x52535b,0,0)
+  box(0,.017,0,w-.086,.034,d-.074,0x303037,0,0)
+  box(0,1.354,0,w,2.105,d,0x323037,0,0)
+  box(0,2.408,0,w+.009,.019,d+.012,0x37333a,0,0)
+  box.add();ao(0,0,w-.09,d-.079,.52,0,.002,.24);ao.add()
+  for(const face of [0,-1,1]){
+    const mesh=new T.Mesh(new T.PlaneGeometry((face?d:w)-.035,2.065),printedPanel(light,10,()=>ringMap02(nav,face)))
+    mesh.rotation.y=face?face*Math.PI/2:Math.PI
+    mesh.position.set(face*(w/2+.002),1.354,face?0:-d/2-.002)
+    mesh.name=face===0?'02全体図':face<0?'02西の周辺図':'02東の周辺図'
+    g.add(mesh)
+  }
+  scene.add(g)
+  return g
+}
+const westBoards=[[-322.61,-34.057,.122,.917,.917,0],[-351.16,-38.864,-1.2816,1.316,.334,.024]]
+const westFootprints=[...westBoards,pillar02]
+function westBoardsBlocked(x,z){
+  if(x< -353||x> -311||z< -40||z>73)return false
+  for(const [a,b,t,w,d] of westFootprints){
+    const i=x-a,j=z-b,c=Math.cos(t),s=Math.sin(t)
+    if(Math.hypot(Math.max(0,Math.abs(i*c+j*s)-w/2),Math.max(0,Math.abs(j*c-i*s)-d/2))<.19)return true
+  }
+  return false
+}
+function westBoardsAt(scene,light,batch,surface){
+  const group=new T.Group()
+  group.name='07番柱の誘導とWASSE入口の掲示'
+  const put=batch(group,surface),ao=contacts(group)
+  for(const [i,item] of westBoards.entries()){
+    const [x,z,a,w,d,h]=item
+    const box=(u,y,v,l,e,b,t)=>{
+      const [qx,qz]=place(item,u,v)
+      put(qx,y+h,qz,l,e,b,t,-a,0)
+    }
+    ao(x,z,w,d,.42,-a,h+.0015,.22)
+    if(i){
+      // 開いた背面。映像の運用は未確認。白い面と下の暗色部分だけを再現。
+      box(0,.137,.112,w,.274,.11,0x282830)
+      box(0,1.047,.114,w,1.546,.102,0x33343a)
+      for(const s of [-1,1])box(s*(w/2-.017),.909,0,.034,1.818,d,0x39383b)
+      box(0,1.812,0,w,.02,d,0x414044)
+      const pane=new T.Mesh(new T.PlaneGeometry(1.265,1.487),light.material(10,null,[1,.992,.938]))
+      pane.rotation.y=-a
+      const [px,pz]=place(item,0,.168)
+      pane.position.set(px,h+1.042,pz);pane.name='WASSE入口・白い掲示面'
+      group.add(pane)
+      continue
+    }
+    box(0,.148,0,.824,.296,.824,0x53535a)
+    box(0,1.33,0,w,2.068,d,0x343847)
+    for(const s of [-1,1])box(0,1.33,s*.46,.894,2.021,.005,0xe4e6e6)
+    for(const side of [-1,1]){
+      const draw=()=>{
+      const page=document.createElement('canvas')
+      page.width=360;page.height=816
+      const c=page.getContext('2d')
+      c.fillStyle='#f6f6f3';c.fillRect(0,0,360,816)
+      const mark=(x,y,r,k,l=0)=>{
+        c.fillStyle=k;c.beginPath();c.roundRect(x-r-l/2,y-r,2*r+l,2*r,r);c.fill()
+      }
+      const ink='#253443',blue='#298ec8',green='#91b950',red='#c94256'
+      function code(x,y,s){
+        c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle'
+        c.font='bold 21px sans-serif';c.fillText(s,x,y)
+      }
+      function symbols(x,y,n){
+        for(let j=0;j<n;j++){
+          mark(x+j*33,y,14,ink);mark(x+j*33,y,7,'#f6f6f3')
+        }
+      }
+      const arrow=(x,y,s)=>{
+        c.strokeStyle=ink;c.lineWidth=4;c.beginPath();c.moveTo(x-26*s,y);c.lineTo(x,y)
+        for(const k of [-1,1]){c.moveTo(x-10*s,y+9*k);c.lineTo(x,y)}
+        c.stroke()
+      }
+      if(side>0){
+        mark(167,106,19,'#2a927d');mark(211,106,19,red)
+        code(167,106,'P');code(211,106,'E')
+        mark(151,154,18,'#3973a7',35);mark(228,154,18,'#df8a6a',35)
+        code(134,154,'W');code(211,154,'S')
+        symbols(148,202,3)
+        c.fillStyle='#adb5be';c.fillRect(14,327,332,2)
+        arrow(335,356,1)
+        for(const [j,k] of [green,'#c3c556',blue].entries())mark(230+j*43,402,18,k)
+        mark(226,451,18,'#df8a6a',33);mark(303,451,18,'#3973a7',33)
+        code(230,402,'L');code(316,402,'C');code(209,451,'S');code(286,451,'W')
+        symbols(284,502,2)
+      }else{
+        arrow(21,55,-1)
+        mark(43,104,18,blue);mark(87,104,18,green);mark(131,104,18,'#b5c569')
+        code(43,104,'C');code(87,104,'L')
+        mark(58,151,18,'#3973a7',35);mark(136,151,18,'#df8a6a',35)
+        code(41,151,'W');code(119,151,'S');symbols(41,208,2)
+        c.fillStyle='#adb5be';c.fillRect(14,296,332,2)
+      }
+      return page
+      }
+      const mesh=new T.Mesh(new T.PlaneGeometry(.891,2.023),printedPanel(light,10,draw))
+      const [px,pz]=place(item,.461*side,0)
+      mesh.rotation.y=side*Math.PI/2-a
+      mesh.position.set(px,1.33,pz)
+      mesh.name='07番柱の誘導・'+(side>0?'570-3':'569-4')
+      group.add(mesh)
+    }
+  }
+  put.add();ao.add();scene.add(group)
+  return p=>{group.visible=(p.x+337)**2+(p.z+36)**2<128**2&&p.y<65}
+}
+// 06OC95874EとRL-mid143。会期散策2468秒の正面と2478秒の右側を作図。
+// 横縞は撮影時の走査の可能性があるので描き込まない。背面の絵・時間変化は保留。
+const lawnPanel=[-297.956,-35.083,.09707155]
+function lawnHit(x,z){
+  const [cx,cz,a]=lawnPanel,i=x-cx,j=z-cz
+  if(Math.abs(i)>2.3||Math.abs(j)>2.3)return false
+  const c=Math.cos(a),s=Math.sin(a)
+  return Math.hypot(Math.max(0,Math.abs(i*c+j*s)-1.85),Math.max(0,Math.abs(j*c-i*s)-1.85))<.19
+}
+function lawnPage(front){
+  const page=document.createElement('canvas')
+  page.width=page.height=768
+  const c=page.getContext('2d')
+  const grad=(g,colors)=>{
+    colors.forEach((k,i)=>g.addColorStop(i/(colors.length-1),k))
+    return g
+  }
+  function text(str,x,y,size,color){
+    c.textAlign='center';c.fillStyle=color
+    c.font='500 '+size+'px "Hiragino Sans",sans-serif'
+    c.fillText(str,x,y)
+  }
+  function title(x,y,r){
+    for(const [i,k] of ['#bf2847','#394bb4'].entries()){
+      c.strokeStyle=k;c.lineWidth=r*.083;c.beginPath()
+      c.arc(x,y+i*1.42*r,r,0,2*Math.PI);c.stroke()
+      c.textAlign='left';c.font='bold '+r*.74+'px sans-serif'
+      c.fillStyle=k;c.fillText(i?'ne Planet.':'ne World,',x+r*1.04,y+i*1.42*r+r*.28)
+    }
+  }
+  c.fillStyle=grad(c.createLinearGradient(0,0,0,768),front?['#101526','#191c49','#514687','#aea9c5']:['#391633','#67244a','#180f24','#090b16'])
+  c.fillRect(0,0,768,768)
+  if(front){
+    title(301,72,29)
+    c.save()
+    c.beginPath()
+    c.moveTo(25,264);c.bezierCurveTo(34,109,151,220,275,166)
+    c.bezierCurveTo(395,109,434,180,559,183)
+    c.bezierCurveTo(811,188,788,339,638,375)
+    c.bezierCurveTo(469,426,396,386,253,417)
+    c.bezierCurveTo(87,419,-14,342,25,264)
+    c.closePath();c.clip()
+    c.fillStyle=grad(c.createLinearGradient(0,145,0,419),['#3593be','#534583','#29285b','#593b83','#3191b6'])
+    c.fillRect(0,136,768,290)
+    c.restore()
+    text('どんな願いを届けますか。',384,295,40,'#d3cee5')
+    const sea=grad(c.createLinearGradient(0,535,0,716),['#877cae','#c5b9d7','#818cc0'])
+    c.fillStyle=sea;c.fillRect(0,535,768,186)
+    c.fillStyle='#443a67';c.beginPath();c.moveTo(0,428);c.lineTo(101,501)
+    c.bezierCurveTo(156,411,245,421,288,506)
+    c.bezierCurveTo(378,420,488,426,540,501)
+    c.bezierCurveTo(636,380,713,410,768,471)
+    c.lineTo(768,539);c.lineTo(0,539);c.fill()
+    c.save();c.translate(195,617)
+    c.strokeStyle='#622238';c.lineWidth=11
+    for(const k of [-1,1]){
+      c.beginPath();c.moveTo(k*8,11);c.lineTo(k*9,56);c.stroke()
+      c.beginPath();c.moveTo(k*15,-29);c.lineTo(k*33,-1);c.stroke()
+    }
+    c.fillStyle='#993646';c.beginPath();c.moveTo(-14,-35);c.lineTo(14,-35);c.lineTo(26,18);c.lineTo(-26,18);c.fill()
+    c.fillStyle='#413442';c.beginPath();c.arc(0,-45,16,0,Math.PI*2);c.fill()
+    c.fillStyle='#d6cedd';c.beginPath();c.arc(0,-50,17,Math.PI,2*Math.PI);c.fill()
+    c.restore()
+  }else{
+    c.fillStyle=grad(c.createRadialGradient(401,352,5,401,352,438),['#ffd77a','#ce3c41','#ad3057','#157e9d','#31204b'])
+    c.beginPath();c.moveTo(383,478);c.bezierCurveTo(98,433,-69,591,43,133)
+    c.bezierCurveTo(89,-4,304,21,447,64);c.bezierCurveTo(809,-25,825,467,383,478);c.fill()
+    for(const [x,y,r] of [[109,302,70],[520,81,58],[602,367,47],[718,224,42]]){
+      c.fillStyle=grad(c.createRadialGradient(x+16,y-15,1,x,y,r),['#456183','#171f3e','#313868','#7bb8d4'])
+      c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()
+    }
+    text('世界中の願いをつないで、ひとつに。',384,155,23,'#ffffff')
+    text("Connecting the world's wishes, united as one.",384,182,16,'#ffffff')
+    c.fillStyle='#f2ecf1';c.fillRect(299,203,170,28)
+    text('#OWOP_EXPO',384,225,21,'#36142b')
+    title(236,516,63)
+  }
+  c.fillStyle=grad(c.createLinearGradient(0,0,768,0),['#932039','#281638','#234b88'])
+  c.fillRect(0,714,768,54)
+  if(front){
+    c.fillStyle='#f4eff8';c.textAlign='left'
+    c.font='500 15px "Hiragino Sans",sans-serif'
+    c.fillText('EXPO 2025 バーチャル万博～空飛ぶ夢洲～アプリから願いを投稿し、One World, One Planet.にご参加ください。',14,735,577)
+    c.font='500 14px sans-serif'
+    c.fillText('Post your wishes through the “VIRTUAL EXPO - YUMESHIMA ISLANDS IN THE SKY -” app and join One World, One Planet.',14,755,577)
+    c.fillStyle='#173959';c.fillRect(607,689,72,72)
+    text('VIRTUAL',643,704,14,'#e6eff9')
+    text('EXPO',643,720,15,'#e6eff9')
+  }else{
+    text('毎日20:57〜 開催',157,749,25,'#fff')
+    text('Starts daily at PM8:57',439,749,23,'#fff')
+    c.strokeStyle='#b5c6de';c.lineWidth=1.4;c.beginPath();c.roundRect(592,719,156,44,22);c.stroke()
+    text('予約不要',670,739,18,'#fff')
+    text('No reservation required',670,754,12,'#fff')
+  }
+  return page
+}
+function lawnDisplay(scene,light,nav,batch,surface){
+  const [x,z,a]=lawnPanel,g=new T.Group()
+  g.name='芝上の大型表示・One World, One Planet.'
+  g.position.set(x,nav.ground(x,z),z);g.rotation.y=-a
+  const box=batch(g,surface),shade=contacts(g)
+  box(0,.438,0,3.697,.876,3.697,0x18191e,0,0)
+  for(const k of [-1,1])for(const n of [-1,0,1]){
+    box(n*.925,.437,k*1.851,.014,.874,.009,0x434146,0,0)
+    box(k*1.851,.437,n*.925,.009,.874,.014,0x434146,0,0)
+  }
+  box(0,.89,0,3.706,.028,3.706,0x282634,0,0)
+  box(0,2.413,0,3.012,3.018,3.002,0x191921,0,0)
+  box.add();shade(0,0,3.71,3.71,.57,0,.002,.35);shade.add()
+  for(const front of [true,false]){
+    const board=new T.Mesh(new T.PlaneGeometry(2.996,3.006),printedPanel(light,11,()=>lawnPage(front)))
+    board.position.set(front?0:-1.51,2.413,front?-1.505:0)
+    board.rotation.y=front?Math.PI:-Math.PI/2
+    board.name=front?'芝上・問いかけ':'芝上・告知'
+    g.add(board)
+  }
+  scene.add(g)
+  return p=>{g.visible=(p.x-x)**2+(p.z-z)**2<162**2&&p.y<68}
+}
 export function ringStreetBlocked(x,z){
+  if(westBoardsBlocked(x,z)||lawnHit(x,z))return true
   if(japanMapBlocked(x,z))return true
   if(discAt(x,z)||eastLanternAt(x,z)||entrySignsBlocked(x,z)||terminalBlocked(x,z))return true
   if(plazaLampBlocked(x,z)||waterBlocked(x,z)||chowaBlocked(x,z)||westGateBlocked(x,z)||southBlocked(x,z)||inochiFurnitureBlocked(x,z)||eastSignsBlocked(x,z)||eastLiftBlocked(x,z))return true
@@ -73,6 +311,7 @@ export function ringStreet(scene,light,nav,batch,mobile){
   group.name='大屋根リング・66番の地図と67番の設備'
   scene.add(group)
   const surface=light.material(5,null,[1,1,1])
+  let showWest,showLawn,sign02
   const bar=batch(group,surface),round=batch(group,surface,new T.CylinderGeometry(.5,.5,1,36))
   const shade=contacts(group)
   function frame(base){
@@ -260,6 +499,13 @@ export function ringStreet(scene,light,nav,batch,mobile){
   parts.name='丸蓋・丸窓・側管'
   shade.add()
   return p=>{
+    if(!showWest&&(p.x+337)**2+(p.z+36)**2<128**2&&p.y<65)showWest=westBoardsAt(scene,light,batch,surface)
+    if(!showLawn&&(p.x+297.956)**2+(p.z+35.083)**2<162**2&&p.y<68)showLawn=lawnDisplay(scene,light,nav,batch,surface)
+    const near02=(p.x-pillar02[0])**2+(p.z-pillar02[1])**2<134**2&&p.y<65
+    if(!sign02&&near02)sign02=map02At(scene,light,nav,batch,surface)
+    if(sign02)sign02.visible=near02
+    showWest?.(p)
+    showLawn?.(p)
     japaneseGuide(p)
     park(p)
     eastPlaza(p)

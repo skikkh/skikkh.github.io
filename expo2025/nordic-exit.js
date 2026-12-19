@@ -82,7 +82,15 @@ export function nordicExit(meshes,light){
    if(P.y>8.829&&P.y<11.84&&u>6.321&&u<16.674){
     base=vec3(.185,.167,.153)*(upper*(255./128.));
    }else if(dot(pt,vec2(.28526384,-.95844903))<.002){
-    base*=mix(plank.r,plank.g,smoothstep(4.,17.,u))*(255./128.);
+    // 立面1。板の明暗は既存の高さ標本から取り、境界に近いところだけ微細な凹凸を反映。
+    float f36=smoothstep(4.,17.,u);
+    float grain36=mix(plank.r,plank.g,f36);
+    float step36=.5/128.;
+    vec2 left36=texture2D(tex,vec2(P.y/8.829-step36,.5)).rg;
+    vec2 right36=texture2D(tex,vec2(P.y/8.829+step36,.5)).rg;
+    float edge36=mix(right36.r-left36.r,right36.g-left36.g,f36);
+    base*=grain36*(255./128.)*clamp(1.+edge36*1.26,.84,1.12);
+    gloss=clamp(.025-.08*abs(edge36),.01,.025);
    }
    float b=base.b-base.r;`)
  const m=new T.Mesh(g,mat);m.name=name;m.userData.group=59

@@ -34,6 +34,10 @@ const local=/* glsl */`
               float pane=smoothstep(-w,w,edge);
               vec3 warm=vec3(1.,.701,.467)*(.093+.49*base);
               warm+=vec3(1.,.771,.594)*pane*(.569+.247*smoothstep(1.445,2.98,h));
+              // 入口の奥の光をガラス面に限定し、枠際の光量を落とす。
+              float reveal21=1.-smoothstep(w,w+.088,edge);
+              float glass21=pow(1.-clamp(abs(dot(n,view)),0.,1.),4.);
+              warm=warm*(1.-.32*reveal21*pane)+ice*.091*glass21*pane;
               fixtures=mix(fixtures,warm,.97);
             }
           }

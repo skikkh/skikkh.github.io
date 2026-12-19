@@ -34,7 +34,9 @@ void main(){
   float mask=seam(cells.x,.105)+seam(cells.y,.105);
   float lines=seam(pitch.x*2.,.003)+seam(pitch.y*2.,.003);
   vec3 display=pow(texel,vec3(1.27,1.17,1.06))*(1.-.33*mask-.15*lines);
-  vec3 result=display*vec3(.942,.976,1.047)*mix(1.18,1.,max(after,night))+vec3(.012,.016,.022)*(1.-max(after,night));
+  // 屋外盤を斜めから見たときの黒面反射。収録色と画素の間隔は保持。
+  float grazing=1.-sat(abs(dot(normalize(cameraPosition-P),normalize(cross(dFdx(P),dFdy(P))))));
+  vec3 result=display*vec3(.942,.976,1.047)*mix(1.18,1.,max(after,night))+vec3(.012,.016,.022)*(1.-max(after,night))*(1.+2.8*grazing*grazing);
   gl_FragColor=vec4(haze(result,P),1.);
 }`
 const gauze=`
@@ -48,9 +50,12 @@ void main(){
   vec2 weave=p*vec2(155.,207.);
   float yarn=seam(weave.x,.146)+seam(weave.y,.15);
   float hem=seam((p.x-1.055)/2.02,.004);
-  float exposure=exp(-.32*h)+.48*exp(-2.8*h);
+  // 長辺の織地は天端直下の白い帯から下方へ減光。上端より上で増幅しない。
+  h=max(h,0.);
+  float exposure=.86*exp(-.32*h)+.67*exp(-2.8*h);
+  float border=1.-smoothstep(.035,.19,h);
   vec3 day=vec3(.81,.804,.765)*(.84+.34*sat(dot(n,sun)));
-  vec3 warm=vec3(1.,.956,.883)*(.325+.89*exposure);
+  vec3 warm=vec3(1.,.956,.883)*(.325+.89*exposure+.13*border);
   vec3 result=mix(day,warm,max(after,night))*(.97+.13*yarn+.14*hem+.04*side);
   float alpha=.45+.23*side+.108*hem+.056*yarn+.16*sat(exposure);
   alpha+=.235*smoothstep(9.,24.,p.x);
@@ -176,11 +181,10 @@ export async function seasons(scene,light,letters,low,mobile){
     uv.push(face.attributes.position.getX(i)>13?1:0,face.attributes.position.getY(i)>6?1:0)
   }
   face.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  const picture=embroidery(mobile),texture=new T.CanvasTexture(picture.canvas)
-  texture.minFilter=T.LinearFilter
-  texture.generateMipmaps=false
-  texture.anisotropy=2
-  const panel=add('正面の発光盤',face,media,{side:T.FrontSide},{textile:wrap(texture)})
+  // 初めて画面が見えたときに一度だけ原寸で確保する。周囲への光は毎回更新。
+  let picture,texture
+  const textile=wrap(null)
+  const panel=add('正面の発光盤',face,media,{side:T.FrontSide},{textile})
   add('白い織地',cloth,gauze,{transparent:true,depthWrite:false,side:T.FrontSide})
   add('架構・内壁・屋上',shell,body)
   add('庇下の床',new T.PlaneGeometry(width,14.108).rotateX(-Math.PI/2).translate(width*.5,.017,-7.054),paving)
@@ -217,6 +221,14 @@ export async function seasons(scene,light,letters,low,mobile){
     if(lastFPS===fps&&frame===last)return
     lastFPS=fps
     last=frame
+    if(!picture){
+      picture=embroidery(mobile)
+      texture=new T.CanvasTexture(picture.canvas)
+      texture.minFilter=T.LinearFilter
+      texture.generateMipmaps=false
+      texture.anisotropy=2
+      textile.value=texture
+    }
     picture.draw(t)
     texture.needsUpdate=true
   }

@@ -14,55 +14,83 @@ export function messeGround(x,z){
   if(v>=0||leaves.some(c=>Math.abs(u-c)<2.784))return v>2.8?floor*(4.14-v)/1.34:floor
 }
 
-function signage(S){
+function makePrint(){
   // 納入事例で撮影された日の案内を、文字と曲線から組む。面全体の複写は行わない。
-  function makePrint(){
-    const c=document.createElement('canvas')
-    c.width=1440;c.height=1080
-    const ctx=c.getContext('2d')
-    ctx.fillStyle='#f1f6fb';ctx.fillRect(0,0,1440,1080)
-    function tide(color,a,b,c,d,e,f,g,h){
-      ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(a,b);ctx.bezierCurveTo(c,d,e,f,g,h);ctx.closePath();ctx.fill()
-    }
-    tide('#cedbfc',0,1080,379,664,582,1360,1440,1080)
-    tide('#ed443b',44,0,377,354,610,10,1151,0)
-    tide('#ee3a33',0,472,85,241,110,268,0,53)
-    tide('#acc8fd',1440,74,1250,492,1335,663,1440,954)
-    ctx.fillStyle='#255adc';ctx.beginPath()
-    ctx.moveTo(233,1080);ctx.bezierCurveTo(855,770,1214,1271,1440,798);ctx.lineTo(1440,1080);ctx.fill()
-    ctx.beginPath();ctx.roundRect(107,179,1164,92,45);ctx.fill()
-    ctx.fillRect(106,292,1172,3)
-    ctx.font='bold 63px "Hiragino Sans",sans-serif'
-    ctx.fillStyle='#fff'
-    ctx.fillText("本日のイベント  Today’s Events",155,245,1060)
-    ctx.fillStyle='#151929'
-    ctx.font='500 65px "Hiragino Sans",sans-serif'
-    ctx.fillText('マイナビ TGC in 大阪・関西万博 2025',125,509,1138)
-    ctx.fillText('Mynavi TGC in EXPO 2025',125,589)
-    ctx.font='61px Arial,sans-serif'
-    ctx.fillText('OPEN   12:00',649,738)
-    ctx.fillText('START  13:00–16:30',649,816)
-    return c
+  const c=document.createElement('canvas')
+  c.width=1440;c.height=1080
+  const ctx=c.getContext('2d')
+  ctx.save()
+  ctx.scale(1,8/9)
+  ctx.fillStyle='#f1f6fb';ctx.fillRect(0,0,1440,1098)
+  function tide(color,a,b,c,d,e,f,g,h){
+    ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(a,b);ctx.bezierCurveTo(c,d,e,f,g,h);ctx.closePath();ctx.fill()
   }
+  tide('#cedbfc',0,1080,379,664,582,1360,1440,1080)
+  tide('#ed443b',44,0,377,354,610,10,1151,0)
+  tide('#ee3a33',0,472,85,241,110,268,0,53)
+  tide('#acc8fd',1440,74,1250,492,1335,663,1440,954)
+  ctx.fillStyle='#255adc';ctx.beginPath()
+  ctx.moveTo(233,1080);ctx.bezierCurveTo(855,770,1214,1271,1440,798);ctx.lineTo(1440,1080);ctx.fill()
+  ctx.beginPath();ctx.roundRect(107,179,1164,92,45);ctx.fill()
+  ctx.fillRect(106,292,1172,3)
+  ctx.font='bold 63px "Hiragino Sans",sans-serif'
+  ctx.fillStyle='#fff'
+  ctx.fillText("本日のイベント  Today’s Events",155,245,1060)
+  ctx.fillStyle='#151929'
+  ctx.font='500 65px "Hiragino Sans",sans-serif'
+  ctx.fillText('マイナビ TGC in 大阪・関西万博 2025',125,509,1138)
+  ctx.fillText('Mynavi TGC in EXPO 2025',125,589)
+  ctx.font='61px Arial,sans-serif'
+  ctx.fillText('OPEN   12:00',649,738)
+  ctx.fillText('START  13:00〜16:30',649,816)
+  // c244-5。下枠の社名は表示器と同じ画像の余白を使い、発光させない。
+  ctx.restore()
+  ctx.fillStyle='#18171a';ctx.fillRect(0,978,1440,102)
+  ctx.font='bold 49px "Hiragino Sans",sans-serif'
+  ctx.fillStyle='#eeeae6';ctx.textAlign='center'
+  ctx.fillText('インターコスモス',720,1046,403)
+  return c
+}
+function signage(S){
   const tex=new T.CanvasTexture(null)
   tex.anisotropy=8
   const face=new T.ShaderMaterial({uniforms:{...S.light.uniforms,notice:wrap(tex)},vertexShader:vert,fragmentShader:varying+air+`
   uniform sampler2D notice;
   void main(){
     vec3 pix=pow(texture2D(notice,U).rgb,vec3(2.12));
-    vec2 cell=U*vec2(396.,264.);
-    float res=1.-smoothstep(.22,.98,length(fwidth(cell)));
+    vec2 cell=vec2(U.x,(U.y-.1111111)*1.125)*vec2(396.,264.);
+    // 近くても1粒が4画素を切る場合に格子が折り返す。文字や地色の解像度は変えない。
+    vec2 footprint=fwidth(cell);
+    float res=1.-smoothstep(.09,.235,max(footprint.x,footprint.y));
     vec2 m=abs(fract(cell)-.5);
     float gap=1.-.697*smoothstep(.365,.496,max(m.x,m.y));
-    vec3 col=(.003+pix)*mix(1.,gap*1.23,res)*(.93+.284*night);
+    // 1002.83〜1006.80秒。白地の飽和を抑え、遠い夜景ほど表示面内の明暗差を和らげる。
+    float spread=smoothstep(.007,.027,fwidth(U.x)+fwidth(U.y));
+    vec3 lamp=mix((.003+pix)*.93,.026+pix*vec3(.852,.848,.825),night);
+    lamp=mix(lamp,vec3(.798,.795,.802),night*.50*spread);
+    vec3 col=lamp*mix(1.,gap*1.23,res);
+    if(U.y<.09)col=pix*mix(.69,.083,night);
     gl_FragColor=vec4(haze(col,P),1.);
   }`})
+  // W11。2台で形状・材質・告知面を共用。初めてどちらかが見えたときだけ作る。
+  const screen=new T.BufferGeometry()
+  // 納入写真の正対方向。表示面1500×1000、下の印字は筐体前端。単一の描画で2つの面を作る。
+  screen.setAttribute('position',new T.Float32BufferAttribute([
+    -.75,-.5,0,.75,-.5,0,.75,.5,0,-.75,.5,0,
+    -.139,-.559,-.001,.139,-.559,-.001,.139,-.511,-.001,-.139,-.511,-.001
+  ],3))
+  screen.setAttribute('uv',new T.Float32BufferAttribute([
+    0,1/9,1,1/9,1,1,0,1,
+    .344,.012,.656,.012,.656,.082,.344,.082
+  ],2))
+  screen.setIndex([0,1,2,0,2,3,4,5,6,4,6,7])
   firstPrint(face,tex,makePrint)
   for(const x of [-49.95,-22.78]){
     // W11、壁掛け2面。筐体の外形は測点の上端と幅を保ち、発光する内側は納入寸法に合わせる。
     S.metal(x,2.56,.106,1.827,1.20,.205,black)
     S.metal(x,2.56,.211,1.768,1.142,.021,0x151417)
-    attach(S,'WASSE 壁掛け式LED案内板',new T.PlaneGeometry(1.5,1),face).position.set(x,2.56,.224)
+    const panel=attach(S,'WASSE 壁掛け式LED案内板',screen,face)
+    panel.position.set(x,2.56,.224)
     const sign=x<-40?1:-1
     const u=x+sign*1.071
     S.metal(u,1.017,.065,.266,1.823,.127,iron)

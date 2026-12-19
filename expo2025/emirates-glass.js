@@ -79,6 +79,23 @@ function create(light,source){
   const bark=light.material(14,null,[.58,.418,.285],false,true)
   bark.fragmentShader=bark.fragmentShader.replace('vec3 fixtures=vec3(0.);',
     'vec3 fixtures=facadeLight(P,n,view,base,sampleGrit);')
+  // 資料/灯り/首0・首2。ガラス横桟の間に見える帯は約14列。
+  // 後で加わる15本も同じ材質。幹の法線から周方向を作り、閉じ目で周期を保つ。
+  bark.fragmentShader=bark.fragmentShader.replace('vec3 alb=tint*col;',`
+    vec3 alb=tint*col;
+    float band18=P.y*5.;
+    float angle18=atan(toolNormal.z,toolNormal.x+.000001);
+    float angular18=length(fwidth(toolNormal.xz))*7.64;
+    float wrap18=angle18*7.639437;
+    float axis18=max(.001,fwidth(band18));
+    float joint18=1.-smoothstep(.043,.092+.42*axis18,abs(fract(band18+.5)-.5));
+    float near18=1.-smoothstep(.26,.91,axis18);
+    float rib18=sin(wrap18*6.2831853+.72*sin(band18*3.141593))*(1.-smoothstep(.2,.77,angular18));
+    float shape18=1.-.36*near18*joint18+.054*rib18;
+    float foot18=1.-smoothstep(.1,3.15,P.y);
+    float highlight18=pow(max(0.,dot(n.xz,normalize(vec2(.45,-.81)))),3.);
+    result=(result+alb*power*vec3(.44,.319,.202)*(.19+foot18+.29*highlight18))*shape18;
+    alb*=shape18;`)
   root.add(new T.Mesh(trunks,bark))
   root.updateMatrix()
   const inv=root.matrix.clone().invert()

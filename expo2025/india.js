@@ -4,7 +4,7 @@ import {batch} from './scenery.js'
 import {levels,spots} from './india-light.js'
 
 const X=-161.69934845,Z=-216.758606,cos=.8825245,sin=.47026643
-const values=levels.map(([tick,code])=>{
+const decodeLevels=()=>levels.map(([tick,code])=>{
  const light=Float32Array.from(code.match(/../g),v=>(parseInt(v,16)/255)**2)
  return [tick*.01,light]
 })
@@ -88,9 +88,11 @@ export function indiaRoof(scene,light){
   }
   vec2 node=abs(fract(pitch)-.5);
   float disk=length(node);
-  float diode=1.-smoothstep(.12,.29,disk);
-  float wire=1.-smoothstep(.032,.078,min(node.x,node.y));
-  float housing=1.-smoothstep(.25,.31,disk);
+  // 細い配線と素子の輪郭を投影幅で積分し、斜視の明滅を抑える。
+  float aaC17=min(.12,.5*max(coverage.x,coverage.y));
+  float diode=1.-smoothstep(.12-aaC17,.29+aaC17,disk);
+  float wire=1.-smoothstep(.032-aaC17,.078+aaC17,min(node.x,node.y));
+  float housing=1.-smoothstep(.25-aaC17,.31+aaC17,disk);
   float frameC17=max(housing,wire);
   result=mix(result,result*(.57+.26*wire+.94*housing),closeUp);
   float mesh=1.-line*.48*cos(6.2831853*pitch.x);
@@ -121,7 +123,8 @@ export function indiaRoof(scene,light){
  group.add(panel)
  group.updateMatrixWorld(true)
  // 近い領域間だけ対応付ける。十分に離れた明部を横切る軌跡は作らない。
- const matches=spots.map((frame,i)=>{
+ let values,matches
+ const pairSpots=()=>spots.map((frame,i)=>{
   const next=spots[i+1]||[]
   const pairs=[]
   for(const [j,a] of frame.entries())for(const [k,b] of next.entries()){
@@ -148,6 +151,9 @@ export function indiaRoof(scene,light){
    camera.updateMatrixWorld()
    frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
    if(!frustum.intersectsObject(panel))return
+   // 初回に屋上が夜の視野に入った時点でだけ、全標本と対応を一度展開する。
+   values??=decodeLevels()
+   matches??=pairSpots()
    start=seconds
   }
   const elapsed=Math.min(values.at(-1)[0],Math.max(0,seconds-start))

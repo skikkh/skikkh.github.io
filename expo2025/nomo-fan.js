@@ -291,7 +291,10 @@ export function nomoFan(meshes,light){
    }else if(U.x>4.5){
     base=vec3(.813);
    }else if(U.x>2.5&&U.x<3.5){
-    vec2 q=vec2(dot(P.xz,vec2(-.851,.525))/.479,(P.y+.022)/.619);
+    // 三和施工写真9の西面折返し、6KWVFwTohpw 8〜12秒。縦継ぎと上下のゆがみを分ける。
+    bool westReturn=P.x<486.16 && P.z>=2.19 && P.z<=13.03;
+    float span=westReturn?dot(P.xz-vec2(486.15,2.2),vec2(-.02864,.99959)):dot(P.xz,vec2(-.851,.525));
+    vec2 q=vec2(span/.479,(P.y+.022)/.619);
     q.y+=.119*sin(1.19*q.x+.56*sin(.65*q.y));
     vec2 pix=fwidth(q);
     float fade=1.-smoothstep(.15,.49,max(pix.x,pix.y));
@@ -308,7 +311,7 @@ export function nomoFan(meshes,light){
     vec3 silver=mix(vec3(.56,.524,.47),vec3(.978,.932,.913),smoothstep(-.145,.167,ray.y));
     vec2 edge=abs(fract(q+.5)-.5);
     vec2 seam=1.-smoothstep(vec2(.002),.008+pix,edge);
-    base=mix(vec3(.703,.665,.646),(silver*(.55+.45*rim)+.11*glow)*(1.-.27*max(seam.x,seam.y)),fade);
+    base=mix(vec3(.703,.665,.646),(silver*(.55+.45*rim)+.11*glow)*(1.-.27*max(seam.x,westReturn?.0:seam.y)),fade);
     base=base*.73+vec3(.242,.206,.184);
     gloss=.123;
    }else if(U.x>3.5){
@@ -347,6 +350,18 @@ export function nomoFan(meshes,light){
     float sky=smoothstep(-.14,.36,ray.y+.13*sin(ray.x*18.36)+.053*sin(14.*ray.z));
     vec3 reflected=mix(vec3(.194,.161,.133),vec3(.249,.327,.416),sky);
     result+=base*reflected*(1.-on);
+    if(P.x<486.16 && P.z>=2.19 && P.z<=13.03){
+     // 西の上には管と半透明の二列の幕。鏡面で、開けた空より幕とその陰が強く映る。
+     vec2 gap=P.xz-vec2(486.15,2.2);
+     float f=dot(gap,vec2(-.02864,.99959))/.479;
+     float px=max(fwidth(f),.0001);
+     float edge=1.-smoothstep(.014,.042+px,abs(fract(f+.5)-.5));
+     float line=edge*(1.-smoothstep(.08,.44,px));
+     vec3 wallLight=vec3(.159,.147,.165)+vec3(.097,.113,.153)*sky;
+     float gleam=smoothstep(.48,.89,sky)*smoothstep(.34,.86,abs(ray.z));
+     vec3 behind=mix(result*.219,wallLight,.533)*(1.-.55*line)+base*(.086*gleam);
+     result=mix(result,behind,1.-on);
+    }
     result+=northRGB*on*(.048+.092*fixture)*base;
     vec2 wall=P.xz-vec2(504.,-8.69);
     float along=dot(wall,vec2(-.851,.525));

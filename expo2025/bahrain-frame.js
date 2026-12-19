@@ -97,8 +97,14 @@ export function bahrainFrame(meshes,light){
   for(let i=2;i<back.length;i++)J.push(back[0],back[i],back[i-1])
   for(let i=0;i<panel.length;i++){
    const a=panel[i],b=panel[(i+1)%panel.length]
+   // 木枠の見込みを面の長手と奥行きで割り付ける。膜のUVを側面へ伸ばさない。
    const j=point(a)
    point(a,depth);point(b,depth);point(b)
+   const length=a.distanceTo(b)
+   for(const [i,u,v] of [[0,0,0],[1,0,depth],[2,length,depth],[3,length,0]]){
+    U[(j+i)*2]=u
+    U[(j+i)*2+1]=v
+   }
    reveal.push(j)
    J.push(j,j+1,j+2,j,j+2,j+3)
   }
@@ -118,10 +124,16 @@ export function bahrainFrame(meshes,light){
  const m=new T.Mesh(g,light.material(0,base.material.uniforms.tex.value,undefined,false,true,59))
  // 木枠の見込みは膜に接する側だけ暗くする。膜自体の明度は保つ。
  const tint=new Float32Array(P.length).fill(1)
- for(const j of reveal)tint.fill(.72,3*(j+1),3*(j+3))
+ for(const j of reveal)tint.fill(.72,3*j,3*(j+4))
  g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
  m.material.vertexColors=true
- m.material.fragmentShader=m.material.fragmentShader.replace('if(mapped)base=texture2D(tex,U).rgb;','if(mapped)base=texture2D(tex,U).rgb*col;')
+ m.material.fragmentShader=m.material.fragmentShader.replace('if(mapped)base=texture2D(tex,U).rgb;',`if(mapped){
+  vec3 face34=texture2D(tex,U).rgb;
+  vec2 fiber34=texture2D(grain,vec2(U.x*.206,U.y*9.3)).rg;
+  float wood34=.855+.17*fiber34.r+.11*fiber34.g;
+  float depth34=smoothstep(.0,.12,U.y);
+  base=col.r<.85?vec3(.687,.498,.348)*wood34*(1.-.39*depth34):face34;
+ }`)
  const eye=new T.Vector3()
  m.name=name;m.userData.group=59;g.setDrawRange(0,close)
  m.onBeforeRender=(_renderer,_scene,camera)=>{

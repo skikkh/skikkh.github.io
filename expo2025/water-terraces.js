@@ -81,6 +81,7 @@ export function terraceClear(p,q){
 export function waterTerraces(scene,light){
   zones=[]
   const obstructions=[],matrices=[],tints=[],tags=[]
+  const paving=[],corners=[],slabIndex=[]
   const transform=new T.Matrix4(),q=new T.Quaternion(),axis=new T.Vector3(0,1,0)
   function record(color,tag){
     const e=transform.elements
@@ -97,9 +98,25 @@ export function waterTerraces(scene,light){
       box(t,b,l,r,y+rise,h,color,tag,dy-rise,dv)
       return
     }
+    // 240-0、241-0、244-0。手すりから陸側へ約145mmまでは客席と同じ平滑な床。
+    // 登録する高さと踏み面は一枚のまま。描画の箱だけを縁で分ける。
+    if(tag===3&&a>=-38.25&&b<=33.3&&l===8.4&&r===9.47){
+      box(a,b,l,8.815,y,h,0xcccac7,0)
+      l=8.815
+    }
     const w=b-a,d=r-l,e=shift(b)-shift(a)
     const p=xyz((a+b)*.5,(l+r)*.5,y+(dy+dv-h)*.5)
     transform.set(c*w-s*e,0,-s*d,p.x,dy,h,-dv,p.y,s*w+c*e,0,c*d,p.z,0,0,0,1)
+    // 240～244。陸側と小割が続く低い通路だけを同じ地面の材質へ渡す。
+    // 位置、踏み面、傾斜は元の変換を使い、観覧席の箱群からは除く。
+    if(tag===3&&a>=-38.25&&b<=33.3){
+      const slab=new T.BoxGeometry().applyMatrix4(transform)
+      const first=paving.length/3
+      paving.push(...slab.attributes.position.array)
+      corners.push(...slab.attributes.normal.array)
+      for(const k of slab.index.array)slabIndex.push(k+first)
+      return
+    }
     record(color,tag)
   }
   function pole(u,v,y,t,w=.034,color=hedge){
@@ -387,6 +404,13 @@ export function waterTerraces(scene,light){
   mesh.computeBoundingSphere()
   mesh.name='ウォータープラザの観覧席'
   scene.add(mesh)
+  const apron=new T.BufferGeometry()
+  apron.setAttribute('position',new T.Float32BufferAttribute(paving,3))
+  apron.setAttribute('normal',new T.Float32BufferAttribute(corners,3))
+  apron.setIndex(slabIndex)
+  const path=new T.Mesh(apron,light.material(1))
+  path.name='ウォータープラザ・広場に続く敷石'
+  scene.add(path)
 }
 
 function terraceMaterial(light){
@@ -432,23 +456,10 @@ function terraceMaterial(light){
         base*=1.-.14*max(cutLine(u/.30,.007,span.x/.30),cutLine(v/.30,.007,span.y/.30));
         base*=1.+(.25*dot(stud,vec2(-35.,-42.))-.07)*(1.-smoothstep(.01,.014,d))*(1.-smoothstep(.007,.03,pixel));
       }else if(abs(face-3.)<.5){
-        if(u> -38.25&&u<33.3){
-          vec2 delta=P.xz-vec2(-61.,184.188);
-          vec2 st=vec2(delta.x+.292*delta.y,.292*delta.x-delta.y)*.95991394642;
-          vec2 cell=st/vec2(.0775,.30);
-          cell.y+=fract(sin(floor(cell.x)*13.152)*1379.176);
-          float hash=fract(sin(dot(floor(cell),vec2(13.152,41.623)))*1379.176);
-          vec2 gap=abs(fract(cell+.5)-.5)*vec2(.0775,.30);
-          vec2 spread=max(.52*fwidth(st),vec2(.0001));
-          vec2 seam=(1.-smoothstep(max(vec2(.0),.00135-spread),.0020+spread,gap))*min(vec2(1.),.0022/spread);
-          float paving=1.+.297*(hash-.5)*(1.-smoothstep(.012,.065,spread.x))-.247*max(seam.x,seam.y);
-          base=vec3(.715,.686,.682)*paving*(.97+.064*pat);
-        }else{
-          float row=floor(v/.18),cell=(u+row*.25)/.507;
-          float hash=fract(sin(row*13.152+floor(cell)*41.623)*1379.176);
-          float grout=max(cutLine(v/.18,.012,span.y/.18),cutLine(cell,.005,span.x/.507));
-          base*=.95+(.25*(hash-.5)-.21*grout)*(1.-smoothstep(.06,.22,pixel));
-        }
+        float row=floor(v/.18),cell=(u+row*.25)/.507;
+        float hash=fract(sin(row*13.152+floor(cell)*41.623)*1379.176);
+        float grout=max(cutLine(v/.18,.012,span.y/.18),cutLine(cell,.005,span.x/.507));
+        base*=.95+(.25*(hash-.5)-.21*grout)*(1.-smoothstep(.06,.22,pixel));
       }else if(abs(face-5.)<.5){
         float grain=v*120.+sin(u*24.+15.*P.y)+.47*sin(u*8.+P.y*62.);
         base*=1.+.054*close*(sin(grain*2.25)+cos(grain*.9));

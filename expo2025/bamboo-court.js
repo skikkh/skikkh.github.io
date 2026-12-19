@@ -409,6 +409,18 @@ export function bambooCourt(light,src){
   lathe(x,z,[[1.65,.101,0x887d75],[1.704,.101,0xa49c92]],12,0)
   lathe(x,z,[[2.416,.027,0xc4bfb9],[2.448,.022,0xdddad0]],8,0)
  }
+ // 8-2・9-2の中央開口。両視点で読める外周と下部の淡色面に限る。
+ {
+  const x=55.26,z=62.059,a=.901
+  const place=(u,h,f,w,y,t,color,kind=4)=>box(x+u*Math.cos(a)+f*Math.sin(a),h,z-u*Math.sin(a)+f*Math.cos(a),w,y,t,a,color,kind)
+  for(const u of [-.243,.243]){
+   place(u,.037,0,.129,.074,.322,0x8a8989,2)
+   place(u,.114,0,.046,.08,.057,0x686562,2)
+  }
+  place(0,1.028,0,.674,1.748,.069,0x57544f,2)
+  place(0,1.166,.036,.646,1.435,.005,0xf2efed)
+  place(0,.309,.036,.646,.279,.005,0xc1d6cb)
+ }
  // 西の立て札は8-1と9-2。東の同形は9-3の支柱と列の向きからの推定。
  for(const [x,z,a]of maps){
   const X=(u,h,f)=>V(x+u*Math.cos(a)+f*Math.sin(a),h,z-u*Math.sin(a)+f*Math.cos(a))
@@ -528,11 +540,13 @@ function courtMaterial(light){
    vec3 day=base*lit,evening=base*(vec3(.068,.077,.117)+lamp*(.291-.20*smoothstep(1.,15.,d)));
    if(U.x>18.5){
     day=base*(.79+.25*lit);
-    evening=base*vec3(.54,.42,.39);
+    // 台座の下端は暗く、上面には英字近くの赤がわずかに戻る。
+    float top28=abs(n.y);
+    evening=base*vec3(.29,.211,.208)+vec3(.057,.004,.007)*top28;
    }else if(U.x>17.5){
     float edge28=pow(1.-sat(abs(dot(n,view))),2.);
     day=base*(.74+.22*lit)+.124*edge28;
-    evening=vec3(.242,.085,.073)+.073*edge28;
+    evening=vec3(.124,.041,.045)+.039*edge28;
    }else if(U.x>16.5){
     // 黒い石の上向きの面にだけ空が返る。カメラの移動で反射の位置も変わる。
     vec3 ray=reflect(-view,n);
@@ -602,7 +616,11 @@ function courtMaterial(light){
     }
    }else if(U.x>6.5){
     day=base*vec3(.98,1.,1.);
-    evening=vec3(1.49,.124,.119);
+    // expocn-b18。英字の赤と篆書の橙寄りの光。縁と厚みは発光させない。
+    float seal28=smoothstep(55.72,55.93,P.x);
+    float warmth28=seal28*(.67+.33*smoothstep(.37,1.66,P.y));
+    float facing28=.89+.11*sat(dot(n,view));
+    evening=mix(vec3(1.46,.164,.184),vec3(1.56,.382,.259),warmth28)*facing28;
    }else if(U.x>5.5){
     vec2 q=vec2(abs(U.y),P.y);
     vec2 eye=q-vec2(.157,1.667);

@@ -1,3 +1,4 @@
+import {fixedPrint} from './static-memory.js'
 // 検品224、55-0。公式674-1/2、87-4と06OC95992Cの高さ別断面。
 // 壁は十二角、円い庇は壁の中心より北へ約0.4m。手前にはE11案内柱がある。
 import * as T from './lib/three.module.min.js'
@@ -103,7 +104,7 @@ export function trimHallCounter(meshes){
 }
 
 // 一枚の表示面に英語、縦書きの日本語、窓と番号をまとめる。
-function lettering(){
+function lettering(tex){
   const c=document.createElement('canvas')
   c.width=512;c.height=1024
   const g=c.getContext('2d')
@@ -135,25 +136,24 @@ function lettering(){
   g.font='500 50px Arial,sans-serif'
   g.fillText('EXPO Hall',328,44,213)
   g.fillStyle='#ddd9d3'
-  g.fillRect(448,22,32,45)
+  g.fillRect(462,24,12,39)
   g.fillStyle='#1f2025'
-  g.font='bold 38px Georgia,serif'
-  g.fillText('i',464,45)
+  g.font='bold 32px Georgia,serif'
+  g.fillText('i',468,44,10)
 
   // 垂れ幕の細いひだと窓越しの暗部。上下に余白を入れて縮小時の色移りを防ぐ。
   const cloth=g.createImageData(290,444)
+  const rows=Array.from({length:444},(_,y)=>1.08-.31*Math.exp(-y/66)-.18*Math.exp((y-444)/50))
   for(let y=0;y<444;y++)for(let x=0;x<290;x++){
     const u=x+6*Math.sin(.012*x+.008*y)+.015*y
     const f=Math.sin(u*.205)+.54*Math.sin(.39*u+1.1)+.72*Math.sin(.112*u-3.)
-    const t=(1.08-.31*Math.exp(-y/66)-.18*Math.exp((y-444)/50))*(1+.042*f+.013*Math.sin(4.77*u))
+    const t=rows[y]*(1+.042*f+.013*Math.sin(4.77*u))
     const i=(y*290+x)*4
     const d=cloth.data
     d[i]=76*t;d[i+1]=83*t;d[i+2]=101*t;d[i+3]=255
   }
   g.putImageData(cloth,216,96)
-  const tex=new T.CanvasTexture(c)
-  tex.anisotropy=4
-  return tex
+  tex.image=c;fixedPrint(tex);tex.needsUpdate=true
 }
 
 function builder(){
@@ -233,7 +233,7 @@ export function hallCounter(light,mat){
       block(counter,a,b,.676,.689,front,front+.004,0x4f4f53)
       block(at,a+.016,b-.016,.599,.655,-.002,front-.05,0x2a292d)
       for(const u of [L+.144,R-.154])block(at,u-.02,u+.02,.492,.612,.001,front-.068,0x29282b)
-      if(i===-1)print.face(at,-.758,.758,2.068,2.451,.006,0xffffff,[.419,.919,.973,.996])
+      if(i===-1)print.face(at,-.952,.915,2.145,2.501,.016,0xffffff,[.419,.919,.973,.996])
     }else{
       face(at,l,r,.165,2.025,0,wall)
       // 背後の第3辺の扉と箱形設備の外形。ラベルと金物の形は未特定。
@@ -285,7 +285,9 @@ export function hallCounter(light,mat){
   block(sign,-.199,.199,.019,2.068,-.039,.039,0x222329)
   print.face(sign,-.199,.199,.019,2.068,.04,0xffffff,[.003,.003,.389,.997])
   const main=body.mesh(mat,'E11 窓口・庇と案内柱')
-  const text=light.material(0,lettering(),[1,1,1])
+  const atlas=new T.Texture()
+  atlas.anisotropy=4
+  const text=light.material(0,atlas,[1,1,1])
   // 幕の法線にはガラスの光沢を付けない。窓の平面の方向は十二角の辺ごとに復元する。
   text.fragmentShader=text.fragmentShader.replace('float glass=smoothstep(.015,.115,b)*(1.-abs(n.y));','float glass=0.;').replace('float power=duration();',`
     // しつらえのガラスだけ空の反射と足元から戻る光を加える。
@@ -300,7 +302,12 @@ export function hallCounter(light,mat){
       result+=(vec3(.138,.178,.224)*(.32+band*.41+a*.65)+.113*base)*(1.-after)*(1.-dusk*.64);
     }
     float power=duration();`)
-  main.add(print.mesh(text,'E11 表示面とカーテン'))
+  const panel=print.mesh(text,'E11 表示面とカーテン')
+  // 文字と幕は同じ1枚を使う。影・深度だけのときは生成を待つ。
+  panel.onBeforeRender=(_renderer,_scene,_camera,_geometry,mat)=>{
+    if(mat===text&&!atlas.image)lettering(atlas)
+  }
+  main.add(panel)
   // E11-01 87-0・1。会期の可動看板。足・天端の投影から推定。本文と下部の図柄は判読保留。
   const stands=builder()
   for(const [x,z,r,w,h,b] of hallStands){

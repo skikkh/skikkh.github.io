@@ -148,6 +148,15 @@ export function jellyClock(scene,light){
       vec3 tint=vec3(.46,.5,.59)*(.65+.35*sky)+vec3(.611,.56,.485)*direct;
       vec3 day=base*tint+vec3(.051,.073,.121)*edge;
       day+=vec3(.13,.125,.106)*pow(max(0.,dot(reflect(-sun,n),v)),28.)*direct;
+      // 225-0。白い受けの回り込みと盤面の淡い目盛り。内照の基準色は変えない。
+      if(U.x<.5){
+        float scale=clamp((base.r-.435)/.565,0.,1.);
+        vec3 porcelain=mix(vec3(.742,.767,.842),vec3(.911,.932,.978),scale);
+        day=porcelain*(.962+.038*sky+.051*direct)+vec3(.026,.029,.036)*edge;
+      }else if(U.x>1.5){
+        vec3 bounce=vec3(.786,.783,.816)*(.87+.13*sky);
+        day=max(day,bounce*base+vec3(.114,.105,.107)*edge);
+      }
       vec3 nightColor=vec3(.189,.199,.272)*base+led*glow*base;
       gl_FragColor=vec4(haze(mix(day,nightColor,on),P),1.);
     }`

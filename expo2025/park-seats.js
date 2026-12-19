@@ -1,3 +1,5 @@
+import {outlines as inochiOutlines,catalog as inochiCatalog} from './venue-outlines.js'
+import {innerAxes} from './wind-inner.js'
 import {playRise} from './playground-stems.js'
 import {clumpBed} from './woods-clump.js'
 import {tipAxis,tipY,tipTrees,tipSeed,tipBed,tipSoil,tipPost,tipBlocked} from './woods-tip.js'
@@ -59,6 +61,8 @@ const bare=[[-36.56,43.14],[-50.376,123.06],...openPlots,[-50.634,109.187],...no
 const tau=Math.PI*2,cs=Math.cos,sn=Math.sin
 // 傘と座板を拾った座標及び一つの株の重複だけを除く。元の樹冠の乱数列は維持。
 export function parkNonTree(x,z){
+ // 234-2。G-5449は座面のない株の西に張る枝。高さ15〜105cmでは舗装上に独立した幹がない。
+ if(x===-28.289&&z===170.826)return true
  // 独立した実測株を下で描く。共通の幹と樹冠を二重に生成しない。
  if(springTree(x,z)||localPlant(x,z))return true
  // G-5202。公式217-3と218-3、06OC95980C・981Cの設備柱。隣の株は残す。
@@ -168,6 +172,42 @@ function canyonMesh(scene,light){
 // 壁や座面を下草に誤認した地表を、立ち上がりの内側でだけ除外する。
 // t.data は展開後の当該区画用。shadowOnly の共有領域には書かない。
 export function prepareCanyon(cells,key){
+ // 146-2。接触陰影だけを幹の新位置へ。従来の下草の抽選に使う陰影は元のまま。
+ // 新しい幹の直近 X383.8 Z−135.4 が補正済みのときだけ。セルの159番は4行目の末尾。
+ const eastIsland=cells.get(key(47,-17))
+ if(eastIsland?.contact[159]===232){
+   for(let i=47;i<=48;i++)for(let j=-18;j<=-17;j++){
+     const cell=cells.get(key(i,j))
+     if(!cell||cell.shadowOnly)continue
+     for(let v=-684;v<=-673;v++)for(let u=1907;u<=1923;u++){
+       if(Math.floor(u/40)!==i||Math.floor(v/40)!==j)continue
+       const n=u-40*i+(v-40*j)*40
+       const old2=(u/5-382.15)**2+(v/5+136.23)**2
+       const new2=(u/5-383.732)**2+(v/5+135.463)**2
+       if(Math.min(old2,new2)>.64)continue
+       const current=Math.round(255*Math.exp(-new2/(.047+.78*.234**2)))
+       if(cell.contact[n]!==current)continue
+       const prev=Math.round(255*Math.exp(-old2/(.047+.78*.1296**2)))
+       if(prev===current)continue
+       cell.vergePlacement??=cell.contact.slice()
+       cell.vergePlacement[n]=prev
+     }
+     if(cell!==eastIsland)continue
+     const filter=cell.bankLimit
+     cell.bankLimit=all=>{
+       const rows=filter?filter(all):all
+       // 無風時の4段階の株元の断面と外側3mmに入る配置起点7つを避ける。
+       let count=0
+       for(let n=0;n<rows.length;n+=9){
+         if((rows[n]-383.732)**2+(rows[n+2]+135.463)**2<.179**2)continue
+         if(n!==count)rows.copyWithin(count,n,n+9)
+         count+=9
+       }
+       return rows.slice(0,count)
+     }
+   }
+ }
+
  tipSeed(cells,key)
  woodsSeed(cells,key)
  commonsSeed(cells,key)
@@ -177,6 +217,13 @@ export function prepareCanyon(cells,key){
  playRise(cells,key)
  springBed(cells,key)
  schoolBed(cells,key)
+ // 西側に張り出した20cm格子の補足土を既存の開口処理で抑える。共有のdataには書かない。
+ const south=cells.get(key(-4,21))
+ if(south?.shadowOnly){
+   south.interior??=new Uint8Array(1600)
+   // X−27.8・−27.6、Z170.0。元の土のうち穴から離れ、舗装反射だけが続く2点。
+   south.interior[421]=south.interior[422]=2
+ }
  // 既存の20cm格子表土が実測の開口からにじまないようにする。隣接床と高さは変えない。
  for(const [x,z,,r] of openPlots.concat(northOpen)){
    for(let v=Math.floor(z*5)-8;v<=Math.ceil(z*5)+8;v++)
@@ -226,6 +273,17 @@ export function plantLevels(park){
 }
 
 export function alignParkTrees(trees){
+ // いのちパーク南。円座61・62と、その間の開口。接触のため元の幹の座標は保つ。
+ for(const [i,x,z] of [[5448,-26.301,168.914],[5450,-27.287,171.12],[5451,-24.177,172.701]]){
+   const row=trees[i]
+   if(row?.[0]===x&&row[1]===z)row.parkFork=true
+ }
+ // 146-2 天幕脇。前の低い植生と第20〜28層で続く幹を区別し、樹冠輪郭用の乱数は元のまま。
+ const eastStrip=trees[6380]
+ if(eastStrip?.length===3&&eastStrip[0]===382.15&&eastStrip[1]===-136.23&&eastStrip[2]===4.8){
+   eastStrip.hallCrown=[0,3.3161255787892263]
+   eastStrip.splice(0,3,383.732,-135.463,9.6,-0.324,-0.086,0.234)
+ }
  peruTrees(trees)
  tipTrees(trees)
  // 元の順序と接触はそのまま使う。南の2地点は上層とつながらない低木。
@@ -343,6 +401,11 @@ function register(x,z,r,foot=null){
    cells.get(k).push(p)
  }
 }
+// 東の植込みの中央2株。両端はG-6157、6337の既存判定を移動。
+register(404.71,-146.92,.48)
+register(406.4,-147.56,.48)
+// 既存の株の判定から張り出す低い分岐の範囲。
+for(const edge of [[402.687,-146.566,0.328,[0.06802,-0.99768,0.0881,0.044]],[402.69,-146.66,0.328,[0.0,-1.0,0.09,0.04]],[402.69,-146.7476,0.309,[0.0,-1.0,0.0726,0.035]],[402.4335,-146.313,0.339,[-0.99854,0.05398,0.0996,0.044]],[402.293,-146.31,0.363,[-1.0,0.0,0.125,0.04]],[402.1553,-146.31,0.324,[-1.0,0.0,0.0877,0.035]],[402.75,-146.1525,0.349,[0.58984,0.80752,0.1112,0.04]],[402.8053,-146.0264,0.341,[0.19002,0.98178,0.1049,0.035]],[402.591,-146.5715,0.344,[0.02409,-0.99971,0.0985,0.057]],[402.5585,-146.6615,0.343,[-0.56833,-0.8228,0.1029,0.044]],[402.5175,-146.76,0.329,[-0.14834,-0.98894,0.0906,0.04]],[402.502,-146.8609,0.323,[-0.15464,-0.98797,0.0865,0.035]],[404.61,-146.75,0.316,[-0.39392,0.91915,0.0781,0.04]],[404.5639,-146.695,0.308,[-0.84118,0.54076,0.0719,0.035]],[404.9125,-146.953,0.325,[0.6232,-0.78206,0.0849,0.044]],[405.0725,-147.0,0.413,[0.99384,-0.11084,0.1753,0.04]],[405.3215,-147.0594,0.394,[0.93241,-0.3614,0.1579,0.035]],[404.542,-146.891,0.331,[-0.99195,0.12663,0.0914,0.044]],[404.41,-146.85,0.37,[-0.92468,0.38075,0.1319,0.04]],[404.2673,-146.8017,0.33,[-0.97439,0.22486,0.0942,0.035]],[404.5559,-147.1377,0.325,[-0.71926,-0.69474,0.0893,0.035]],[404.825,-147.059,0.327,[0.34358,-0.93912,0.0877,0.044]],[404.9175,-147.15,0.37,[0.8403,-0.54213,0.1322,0.04]],[405.0327,-147.2444,0.329,[0.64765,-0.76194,0.0933,0.035]],[406.568,-147.65,0.342,[0.80204,-0.59727,0.1026,0.044]],[406.6925,-147.685,0.356,[1.0,0.0,0.1175,0.04]],[406.8097,-147.6673,0.315,[0.91381,0.40614,0.0785,0.035]],[406.2425,-147.4425,0.338,[-0.70711,0.70711,0.1001,0.04]],[406.1558,-147.3558,0.333,[-0.70711,0.70711,0.0975,0.035]],[406.665,-147.4575,0.401,[0.97473,0.22338,0.1631,0.04]],[406.8733,-147.441,0.36,[0.99228,-0.12403,0.124,0.035]],[408.7035,-146.677,0.331,[0.81022,-0.58612,0.086,0.057]],[408.806,-146.6895,0.363,[0.99838,0.05687,0.1231,0.044]],[408.95,-146.6425,0.356,[0.83697,0.54725,0.1177,0.04]],[409.0906,-146.5622,0.356,[0.89443,0.44721,0.1195,0.035]],[408.4075,-146.8575,0.321,[-0.17379,-0.98478,0.0832,0.04]],[408.3933,-146.9378,0.309,[-0.17379,-0.98478,0.0734,0.035]],[408.447,-146.5425,0.337,[-0.6015,0.79887,0.0972,0.044]],[408.4075,-146.45,0.329,[-0.14834,0.98894,0.0906,0.04]],[408.4,-146.3555,0.315,[0.0,1.0,0.0795,0.035]],[408.6575,-146.535,0.344,[0.64765,0.76194,0.1056,0.04]],[408.7378,-146.4094,0.356,[0.44721,0.89443,0.1195,0.035]]])register(...edge)
 for(const [x,z] of solidFootings){
  // 休憩所3の南、G-1736。樹幹候補の中心でなく、複数の高さで測った柱に合わせる。
  if(x===60.1&&z===-41.9)register(60.03,-41.717,.372)
@@ -530,6 +593,11 @@ register(289.586,-10.4,.566,[.9486833,-.31622777,.302,.133])
 register(290.618,-11.008,.68,[.89442719,-.4472136,.373,.25])
 register(...woodsAxis,.278)
 register(...commonsAxis,.304)
+for(const [x,z,r] of innerAxes)register(x,z,r+.22)
+// 白膜の向かい。土の上の軸だけを保護。
+for(const [x,z,r] of [[-671.0554,-569.9644,0.2653],[-671.0554,-569.7844,0.2653],[-670.7954,-569.7244,0.2653],[-670.6154,-569.8844,0.2653],[-670.6154,-570.1444,0.2653],[-670.8754,-570.3844,0.2653],[-673.0038,-568.2746,0.3068],[-672.765,-566.0736,0.2722],[-672.585,-565.9936,0.2722],[-672.345,-566.0536,0.2722],[-672.405,-566.2736,0.2722],[-672.625,-566.2736,0.2722],[-675.1204,-563.9053,0.2936],[-676.6208,-560.0853,0.3068],[-674.0678,-560.0072,0.2936],[-679.0296,-556.2302,0.3212],[-677.7003,-553.4952,0.2982],[-681.4943,-553.3387,0.331],[-682.3296,-550.4285,0.2709],[-682.4296,-550.1685,0.2709],[-682.2496,-550.1685,0.2709],[-682.0096,-550.1085,0.2709],[-682.0496,-550.3885,0.2709],[-682.0896,-550.6085,0.2709]])register(x,z,r)
+// 262-1・261-2・263-4。土の外で歩行を止めない。実測幹の中心だけ。
+for(const [x,z,r] of [[-646.859,-607.2669,0.26],[-647.059,-607.3469,0.2565],[-647.099,-607.2469,0.2615],[-646.879,-607.0269,0.254],[-646.859,-607.0069,0.2565],[-647.139,-607.0669,0.273],[-647.219,-607.1069,0.2635],[-649.3913,-604.7038,0.317],[-650.8347,-601.7709,0.304],[-651.7202,-599.4782,0.267],[-651.7802,-599.4382,0.259],[-651.8002,-599.4782,0.265],[-651.8402,-599.5382,0.2695],[-651.7202,-599.5982,0.258],[-651.6402,-599.5182,0.2565],[-651.7402,-599.5182,0.26]])register(x,z,r)
 for(const [x,z,a,r] of planters)register(x,z,1.13,[cs(a),sn(a),r,r])
 export function parkSeatBlocked(x,z){
  if(tipBlocked(x,z)||peruBlocked(x,z))return true
@@ -721,104 +789,174 @@ function guide(){
  for(const u of [-.604,.604])for(const v of [-.24,.24])post(u,v,.353,3.31,.025,.024,dark)
  return f.finish()
 }
-function lettering(group,light){
- const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
- mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-1
- const pos=[],uv=[],ix=[]
- const [ex,ez,ea]=guides[1]
- ;[...guides,[ex,ez,ea+Math.PI]].forEach(([x,z,a],i)=>{
-   for(const [u,v] of [[0,0],[1,0],[1,1],[0,1]]){
-     const h=(u-.5)*1.185
-     pos.push(x+cs(a)*h-sn(a)*.243,.355+v*2.954,z+sn(a)*h+cs(a)*.243)
-     uv.push((u+i)/3,v)
-   }
-   ix.push(...[0,1,2,0,2,3].map(j=>j+i*4))
- })
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- geo.setIndex(ix);geo.computeVertexNormals()
- const m=new T.Mesh(geo,mat)
- m.name='広場案内・確認済みの文字'
- m.onBeforeRender=(_r,_s,_c,_g,material)=>{
-   if(material!==mat||tex.image)return
-   const page=document.createElement('canvas')
-   page.width=528;page.height=440
-   const c=page.getContext('2d',{alpha:false}),dark='#191b20'
-   c.fillStyle='#c5c6c9';c.fillRect(0,0,528,440)
-   function text(t,x,y,w,h,color=dark,align='left'){
-     c.fillStyle=color;c.textAlign=align;c.textBaseline='middle'
-     c.font='bold '+h+'px "Hiragino Sans",sans-serif';c.fillText(t,x,y,w)
-   }
-   function mark(x,y,w,color,t){
-     c.fillStyle=color;c.beginPath();c.roundRect(x,y,w,30,15);c.fill()
-     text(t,x+w/2,y+16,w-9,w>32?13:20,'white','center')
-   }
-   function arrow(x,y,a){
-     c.save();c.translate(x,y);c.rotate(a)
-     c.strokeStyle=dark;c.lineWidth=2.5;c.beginPath()
-     c.moveTo(-13,0);c.lineTo(12,0)
-     c.moveTo(1,-10);c.lineTo(12,0);c.lineTo(1,10);c.stroke();c.restore()
-   }
-   for(const east of [false,true]){
-     c.fillStyle='#737477'
-     for(const y of east?[111,179]:[94,164])c.fillRect(10,y,155,1)
-     arrow(26,22,-Math.PI/2)
-     mark(11,42,30,'#ad171e','E')
-     mark(47,42,east?77:30,'#007854',east?'P 01-32':'P')
-     if(east)text('トイレ',14,83,38,9)
-     const h=east?128:111
-     arrow(25,h,Math.PI)
-     text('休憩所',31,h+18,62,9)
-     c.fillStyle='#88a72e';c.beginPath();c.arc(18,h+34,6,0,tau);c.fill()
-     text('静けさの森',31,h+34,70,9)
-     arrow(148,east?199:183,0)
-     if(east)mark(91,221,74,'#007854','P 34-38')
-     const v=east?270:212
-     text('トイレ',156,v,48,9,dark,'right')
-     text('ウォータープラザ',156,v+21,93,9,dark,'right')
-     text('Water Plaza',156,v+31,79,6,dark,'right')
-     c.translate(176,0)
-   }
-   // 228-0の四隅に合わせて座標を正規化。小さい文字列は長さと行位置だけを表す。
-   c.fillStyle='#d9d9da';c.fillRect(0,0,176,440)
-   arrow(27,23,-Math.PI/2)
-   mark(12,46,32,'#db7947','S');mark(50,46,32,'#1185bb','W')
-   mark(88,46,32,'#13acda','C');mark(12,82,32,'#8bb749','L')
-   arrow(26,157,Math.PI);arrow(148,228,0)
-   c.fillStyle='#99999c'
-   for(const y of [141,213])c.fillRect(12,y,151,1)
-   for(const [x,y,w] of [[13,123,39],[55,123,28],[86,123,14],[13,129,52],[34,177,41],[34,183,27],
-      [13,195,57],[73,195,17],[13,201,61],[85,246,46],[92,252,35],[89,265,42],[87,271,44]]){
-     c.fillStyle=y===129||y%6===3?'#909198':'#4d5058';c.fillRect(x,y,w,2.5)
-   }
-   for(const [x,y,k]of [[20,180,'#74747a'],[154,249,'#77787e'],[154,267,'#e6c737']]){
-     c.fillStyle=k;c.beginPath();c.arc(x,y,6.7,0,tau);c.fill()
-     c.fillStyle='#fff';c.fillRect(x-3.5,y-1,7,2);c.fillRect(x-1,y-3.5,2,7)
-   }
-   // 下段の図の色域と園路。案内先や細部を推定で書き足さない。
-   c.save();c.translate(13,289)
-   c.fillStyle='#e4d9d7';c.fillRect(0,0,150,72)
-   c.fillStyle='#b0c5d2';c.fillRect(0,0,13,72)
-   c.fillStyle='#b9ca98';c.fillRect(99,2,50,66)
-   for(let i=0;i<7;i++)for(let j=0;j<4;j++){
-     const x=22+i*17,y=3+j*16
-     c.fillStyle=i>4?'#99b680':j%2?'#ceb3ac':'#cfbbb5'
-     c.fillRect(x,y,10+((i+j)%3),11)
-   }
-   c.strokeStyle='#f6f4f2';c.lineWidth=5
-   c.beginPath();c.ellipse(79,33,45,27,-.18,0,tau);c.stroke()
-   c.beginPath();c.moveTo(18,50);c.lineTo(100,12);c.lineTo(146,53);c.stroke()
-   c.strokeStyle='#858788';c.lineWidth=1.3
-   c.beginPath();c.ellipse(64,36,37,18,-.22,0,tau);c.stroke()
-   c.fillStyle='#e45b66';c.fillRect(83,27,20,13);c.fillRect(88,33,10,14)
-   c.fillStyle='#805050';c.beginPath();c.arc(84,41,2.5,0,tau);c.fill()
-   c.restore()
-   for(let j=0;j<6;j++){c.fillStyle='#9b9b9b';c.fillRect(15+24*j,366,16,2)}
-   tex.image=page;tex.anisotropy=2;tex.needsUpdate=true
+// いのちパークの2本を正面化した印刷面。各面の区画・矢印と現在地を別々に扱う。
+function parkDirectionPage(id){
+ const west=id<2,rev=id===0||id===3
+ const page=document.createElement('canvas')
+ page.width=800;page.height=2000
+ const c=page.getContext('2d',{alpha:false}),ink='#30323d',paper='#f5f5f6'
+ c.scale(2,2)
+ c.fillStyle=paper;c.fillRect(0,0,400,1000)
+ function type(t,x,y,h,w,color=ink,align='left',weight=550){
+  c.font=weight+' '+h+'px "Hiragino Sans",sans-serif'
+  c.fillStyle=color;c.textBaseline='middle';c.textAlign=align;c.fillText(t,x,y,w)
  }
- group.add(m)
- return m
+ function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+ function dot(x,y,r,col){c.beginPath();c.arc(x,y,r,0,tau);c.fillStyle=col;c.fill()}
+ function path(points,color,size=0){
+  c.beginPath()
+  for(const [x,y]of points)c.lineTo(x,y)
+  if(size){c.lineWidth=size;c.strokeStyle=color;c.stroke()}
+  else{c.closePath();c.fillStyle=color;c.fill()}
+ }
+ function arrow(x,y,a){
+  c.save();c.translate(x,y);c.rotate(a)
+  path([[-31,-3],[20,-3],[3,-22],[11,-22],[33,0],[11,22],[3,22],[20,3],[-31,3]],ink)
+  c.restore()
+ }
+ const colors={E:'#c63c51',P:'#229674',S:'#ec8964',W:'#127fc5',C:'#0ca8e0',L:'#96bd5b'}
+ function zone(x,y,k,label){
+  const w=label?160:72
+  c.fillStyle=colors[k];c.beginPath();c.roundRect(x-36,y-35,w,70,35);c.fill()
+  type(k,x,y+3,41,51,'#fff','center',650)
+  if(label)type(label,x+25,y+6,23,88,'#fff','left',600)
+ }
+ function wc(x,y,r=16){
+  c.save();c.translate(x,y);c.scale(r/16,r/16);dot(0,0,16,ink)
+  for(const u of [-5.4,5.4]){
+   dot(u,-9,2.2,paper);rect(u-2.7,-6,5.4,10,paper)
+   for(const s of [-1,1]){rect(u+s*1.45-.85,3,1.7,8,paper);rect(u+s*3.8-.7,-5,1.4,7,paper)}
+  }
+  path([[3,-4],[.8,5],[10,5],[8,-4]],paper)
+  c.restore()
+ }
+ function pair(x,y,ja,en,w,align='left'){
+  type(ja,x,y,15,w,ink,align)
+  type(en,x,y+15,9.1,w,ink,align,500)
+ }
+ function toilet(y,right=false){
+  wc(right?354:48,y)
+  pair(right?330:74,y-5,'トイレ','Toilets',49,right?'right':'left')
+ }
+ function water(y,right=false){pair(right?370:29,y,'ウォータープラザ','Water Plaza',141,right?'right':'left')}
+ function plaza(y){
+  const jp=rev?'進歩の広場':'調和の広場',en=rev?'Progress Plaza':'Harmony Plaza'
+  pair(29,y,jp,en,87)
+  type(rev?'しんぽのひろば':'ちょうわのひろば',120,y+2,10.6,104)
+ }
+ function rest(y,right){
+  const x=right?351:48,t=right?218:137
+  dot(x,y,16,ink)
+  path([[x-11,y+5],[x-6,y-3],[x-1,y-8],[x+4,y-5],[x+10,y+5]],paper)
+  rect(x-2,y-2,4,8,ink)
+  // 休憩所脇の4つの小円。中の施設種別は判読保留。
+  for(const dx of [0,16])for(const dy of [-8,8]){
+   dot((right?301:80)+dx,y+dy,7.2,ink)
+   dot((right?301:80)+dx,y+dy,4.6,paper)
+  }
+  pair(t,y-6,'休憩所','Rest Area',63)
+  dot(x,y+43,16,'#b5be51')
+  path([[x,y+33],[x-7,y+45],[x+7,y+45]],paper)
+  rect(x-1.4,y+44,2.8,7,paper)
+  pair(right?326:73,y+37,'静けさの森','Forest of Tranquility',104,right?'right':'left')
+ }
+ function rule(y){rect(28,y,344,1.1,'#abadb3')}
+ arrow(65,56,-Math.PI/2)
+ if(id===0){
+  zone(65,132,'W');zone(155,132,'C');zone(245,132,'L')
+  zone(65,215,'S','01-21');toilet(290);plaza(325);rule(357)
+  arrow(65,397,Math.PI);zone(65,468,'S','22-23')
+  toilet(545);water(582);rule(614);arrow(335,651,0);rest(706,true)
+ }else if(id===1){
+  zone(65,132,'E');zone(155,132,'P');plaza(199);rule(237)
+  arrow(65,271,Math.PI);rest(327,false);rule(398)
+  arrow(335,434,0);toilet(488,true);water(527,true)
+ }else if(id===2){
+  zone(65,132,'E');zone(155,132,'P','01-32');toilet(208);plaza(246);rule(283)
+  arrow(65,316,Math.PI);rest(371,false);rule(445)
+  arrow(335,482,0);zone(251,557,'P','34-38');toilet(633,true);water(670,true)
+ }else{
+  zone(65,132,'S');zone(155,132,'W');zone(245,132,'C');zone(65,215,'L')
+  plaza(285);rule(322);arrow(65,357,Math.PI);toilet(410);water(449);rule(481)
+  arrow(335,520,0);rest(577,true)
+ }
+ // 掲出図上の水辺、園路と棟の向き。X棟は会場の投影外形を用いる。
+ const top=[793,574,713,662][id],sign=rev?1:-1
+ c.save();c.translate(28,top)
+ const project=(x,z)=>[172+sign*(.277*(x+29)-.961*(z-70))*1.16,81+sign*(.961*(x+29)+.277*(z-70))*1.16]
+ c.save();c.beginPath();c.rect(0,0,344,161);c.clip()
+ rect(0,0,344,161,'#eeeef0')
+ c.save()
+ if(!rev){c.translate(344,161);c.rotate(Math.PI)}
+ rect(0,0,36,161,'#bfd9ec');rect(32,0,2,161,'#96b4cc')
+ rect(37,0,7,161,'#e2dde1')
+ path([[44,0],[344,0],[344,18],[106,20],[70,39],[44,34]],'#e5d4cb')
+ path([[225,67],[263,37],[301,37],[343,12],[344,161],[230,161],[201,137],[248,113]],'#c9dcae')
+ path([[253,53],[299,40],[289,67],[272,76],[262,93],[227,106],[229,88]],'#8eba87')
+ path([[242,115],[271,86],[301,97],[329,74],[344,91],[344,122],[292,127]],'#9ec493')
+ path([[326,7],[299,37],[307,73],[321,112],[289,158]],paper,6)
+ path([[324,110],[272,88],[254,68],[231,65],[188,79],[137,81],[94,92],[45,87]],paper,10)
+ path([[45,93],[93,109],[132,112],[163,103],[178,83],[170,36],[140,0]],paper,7)
+ c.restore()
+ c.lineJoin='round'
+ for(const [zone,...parts]of inochiOutlines){
+  const u=parts[0],p=project(u[0]/2,u[1]/2)
+  if(p[0]<-90||p[0]>434||p[1]<-82||p[1]>243)continue
+  c.beginPath()
+  for(const part of parts){
+   c.moveTo(...project(part[0]/2,part[1]/2))
+   for(let j=2;j<part.length;j+=2)c.lineTo(...project(part[j]/2,part[j+1]/2))
+   c.closePath()
+  }
+  c.fillStyle=zone==='X'?'#d8c7df':zone==='P'?'#c0dcd5':zone==='S'?'#ecd1c3':'#d5d6d8'
+  c.fill('evenodd');c.strokeStyle=zone==='X'?'#786187':'#a7a2a9';c.lineWidth=.9;c.stroke()
+ }
+ for(const [code,,x,z] of inochiCatalog){
+  if(!code.startsWith('X'))continue
+  const [u,v]=project(x,z)
+  dot(u,v,5.9,'#86618d');type(code,u,v+.25,5.3,10,'#fff','center')
+ }
+ for(const x of [-86.125,-29.421]){
+  const [u,v]=project(x,x< -50?156.533:173.312)
+  wc(u,v,5.8)
+ }
+ const [x,z]=guides[west?0:1],[u,v]=project(x,z)
+ const red='#cf3344',cx=Math.min(307,u+61),cy=west===rev?v+9:v-19
+ path([[u,v],[cx-27,cy]],red,1.8);dot(u,v,4.2,red);dot(u,v,1.7,paper)
+ rect(cx-27,cy-11,54,22,red);type('現在地',cx,cy-4,9,47,paper,'center')
+ type('You are here',cx,cy+5,6,47,paper,'center')
+ c.restore()
+ c.strokeStyle='#cac9cc';c.lineWidth=.6;c.strokeRect(0,0,344,161)
+ c.restore()
+ return page
+}
+function parkDirectionFaces(group,light){
+ const panels=[]
+ for(const [id,index,back]of [[0,0,true],[1,0,false],[2,1,false],[3,1,true]]){
+  const [x,z,yaw]=guides[index],a=yaw+(back?Math.PI:0)
+  let face,tex
+  panels.push(p=>{
+   const dx=p.x-x,dz=p.z-z,d=dx*dx+dz*dz
+   const visible=d<55*55&&p.y<36&&dz*cs(a)-dx*sn(a)>.236
+   if(!visible){
+    if(face)face.visible=false
+    if(tex?.image&&(d>70*70||p.y>40)){tex.dispose();tex.image=null}
+    return
+   }
+   if(!face){
+    tex=new T.Texture();tex.anisotropy=4
+    const mat=light.material(10,tex,[1,1,1])
+    mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-1
+    face=new T.Mesh(new T.PlaneGeometry(1.185,2.954),mat)
+    face.name='いのちパーク案内・'+['206-3','219-2','213-2','228-0'][id]
+    face.position.set(x-sn(a)*.243,1.832,z+cs(a)*.243)
+    face.rotation.y=-a;group.add(face)
+   }
+   if(!tex.image){tex.image=parkDirectionPage(id);tex.needsUpdate=true}
+   face.visible=true
+  })
+ }
+ return p=>{for(const update of panels)update(p)}
 }
 function bed(){
  const f=form()
@@ -955,7 +1093,7 @@ export function parkSeats(scene,light){
  add('緑の日傘',umbrellas,shade(),matte)
  add('広場案内・筐体',guides,guide(),metal)
  const kiosks=westKiosks(group,light,metal,shadow)
- const faces=lettering(group,light)
+ const updateParkSigns=parkDirectionFaces(group,light)
  for(const [x,z,a] of guides)shadow(x,z,1.14,.42,.47,-a,.004,.23)
  add('中央左・設備柱',[mast],fixture(),metal)
  shadow(...mast,.18,.18,.48,0,.003,.15)
@@ -996,6 +1134,6 @@ export function parkSeats(scene,light){
    plantersGroup.visible=p.y<130&&Math.abs(p.x+239)<100&&Math.abs(p.z-27)<100
    group.visible=p.y<175&&Math.abs(p.x+31)<165&&Math.abs(p.z-98)<187
    glow.visible=group.visible&&(light.uniforms.night.value>0||light.uniforms.after.value>.023)
-   faces.visible=group.visible&&p.y<36&&Math.abs(p.x+29)<63&&Math.abs(p.z-71)<47
+   updateParkSigns(p)
  }
 }

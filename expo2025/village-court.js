@@ -66,6 +66,14 @@ const rightHull=[...frontRight,
   [0.3133,87.3753],[-1.0384,87.4971],[-2.605,87.2891],[-3.5666,86.4909],[-4.3646,85.2729],
   [-4.7157,83.9973],[-4.836,82.6473],[-4.6501,81.0562],[-4.1106,79.4931]]
 export function courtFront(x,z){
+ // Kaze-01〜05。見学通路側だけを止め、柵内の地面や屋根の高さを変更しない。
+ if(x< -581&&x> -640&&z< -668&&z> -720){
+  const [a,d]=along(x,z),u=-a
+  if(u>2.388&&u<68.36&&Math.abs(d-1.956-.00096*u)<.245)return false
+  if(Math.abs(u-2.618)<.237&&d>1.76&&d<15.29)return false
+  if(u>5.494&&u<9.699&&d>2.08&&d<2.572)return false
+  if(u>29.1&&u<29.93&&d>2.059&&d<2.51)return false
+ }
  if(wallOnWalk(x,z))return false
  const path=galleryPassage(x,z)
  if(path!==undefined)return path

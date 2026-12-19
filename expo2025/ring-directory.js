@@ -174,15 +174,23 @@ export function directory(){
 // 公園北側の案内。+v面の周辺案内の索引は右、-v面の広域案内の索引は下。
 // 108-3、108-4と東口の4K実写。色丸の横に索引を組み、全体図で太い縞にならないようにする。
 // 読み取れない原版の本文は転記せず、会場の施設台帳にある番号と名称を使う。
-function eastIndex(c,items,left,top,w,h,cols){
+// 108-3の左端は独立欄。108-4の右上と右下は各3列。欄内の施設名は会場台帳由来。
+function eastIndex(c,items,left,top,w,h,cols,entry=false){
   const rows=Math.ceil(items.length/cols)
   if(rows===0)return
-  const step=Math.min(23.5,h/rows),cell=w/cols,size=Math.min(12.75,step*.695,cell*.147)
+  const step=entry?h/rows:Math.min(23.5,h/rows),cell=w/cols,size=entry?Math.min(12,step*.59,cell*.115):Math.min(12.75,step*.695,cell*.147)
+  if(entry)for(let j=1;j<cols;j++)line(c,left+j*cell-3,top,left+j*cell-3,top+h,.8,'#c7c4c5')
   for(const [i,[code,name]]of items.entries()){
     const x=left+cell*Math.floor(i/rows),y=top+(i%rows+.5)*step
     mark(c,x+size*.34,y,size*.37,tones[code[0]])
     text(c,code,x+size*.93,y,size*.83,'left','#4f4a4d',size*1.61)
-    text(c,name,x+size*2.88,y,size,'left','#353238',cell-size*3.38)
+    const max=cell-size*3.38
+    const letters=Array.from(name)
+    if(entry&&letters.length>Math.floor(max/size)&&step>=size*1.68){
+      const mid=Math.ceil(letters.length/2)
+      text(c,letters.slice(0,mid).join(''),x+size*2.88,y-size*.42,size*.79,'left','#353238',max)
+      text(c,letters.slice(mid).join(''),x+size*2.88,y+size*.42,size*.79,'left','#353238',max)
+    }else text(c,name,x+size*2.88,y,size,'left','#353238',max)
   }
 }
 function eastScale(c,x,z,a,r){
@@ -207,11 +215,24 @@ function eastDirectory(c,points,a){
   c.strokeStyle='#b43646';c.lineWidth=11;c.strokeRect(64,-271,518,330)
   c.restore()
 }
-function parkPlan(c,nav,full,south=false,hikari=false,east=false){
+function entryDirectory(c,points,a){
+  const near=points.filter(([code])=>code[0]!=='E'),gate=points.filter(([code])=>code[0]==='E')
+  // 索引は上下で配置が異なる。右下に全体図のうちの位置を示す小図。
+  eastIndex(c,near,601,175,275,364,3,true)
+  eastScale(c,766,685,a,15)
+  eastIndex(c,gate,600,760,209,187,3,true)
+  c.save()
+  c.beginPath();c.rect(811,760,78,184);c.clip()
+  c.translate(847,853);c.rotate(a);c.scale(.105,.105)
+  buildings(c)
+  c.strokeStyle='#b43646';c.lineWidth=11;c.strokeRect(64,-271,518,330)
+  c.restore()
+}
+function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,pole02=false){
   const [left,top,w,h]=full?[5,6,886,612]:[5,5,563,1014]
   // 光の広場は体を地図に向けた方角を上とする。193-0の現在地と森・広場の並び、189-1の裏面。
-  const a=east?(full ? .588:1.332):hikari?(full?-1.183201:Math.PI-1.183201):0,cs=Math.cos(a),sn=Math.sin(a)
-  const [tx,tz,scale]=east?(full?[457,326,.584]:[320-(506.32*cs+129.79*sn)*1.778,784-(506.32*sn-129.79*cs)*1.778,1.778]):hikari?(full?[435,322,.388]:[267,226,1.367]):south?(full?[424,363,.498]:[566,275,1.274]):full?[468,377,.481]:[297,585,1.274]
+  const a=statue?(full?-.19:1.38):east?(full ? .25:1.332):hikari?(full?-1.183201:Math.PI-1.183201):0,cs=Math.cos(a),sn=Math.sin(a)
+  const [tx,tz,scale]=statue?(full?[493,346,.548]:[279-(399.186*cs+105.081*sn)*1.68,703-(399.186*sn-105.081*cs)*1.68,1.68]):east?(full?[432,379,.44]:[320-(506.32*cs+129.79*sn)*1.778,784-(506.32*sn-129.79*cs)*1.778,1.778]):hikari?(full?[435,322,.388]:[267,226,1.367]):south?(full?[424,363,.498]:[566,275,1.274]):full?[468,377,.481]:[297,585,1.274]
   c.save()
   c.beginPath()
   c.rect(left,top,w,h)
@@ -245,11 +266,11 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false){
   buildings(c,east)
   c.restore()
   const project=(x,z)=>[tx+(x*cs-z*sn)*scale,tz+(x*sn+z*cs)*scale]
-  const [px,pz]=east?project(506.32,-129.79):hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
+  const [px,pz]=pole02?project(-312.7177,71.6324):statue?project(399.186,-105.081):east?project(506.32,-129.79):hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
   const points=catalog.map(([code,name,x,z])=>[code,name,...project(x,z)])
     .filter(([, ,u,v])=>u>=left&&u<left+w&&v>=top&&v<top+h)
   if(full){
-    const mini=east?[759,397]:hikari?[234,151]:south?[356,516]:[174,472]
+    const mini=pole02?[216,342]:statue?[759,397]:east?[750,388]:hikari?[234,151]:south?[356,516]:[174,472]
     line(c,px,pz,...mini,3,'#ca2140')
     labels(c,points,6,6,889,616,px,pz,8.3,[[mini[0],mini[1]+18,54,32]])
     here(c,...mini,88)
@@ -257,13 +278,19 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false){
     line(c,8,620,888,620,2,'#b3b1ac')
     if(east){
       eastScale(c,716,57,a,17)
-      eastIndex(c,catalog,17,636,865,371,7)
+      if(statue)eastIndex(c,catalog,17,636,865,371,7)
+      else{
+      // 実写の下段左欄と8本の索引列。左欄本文は未判読。
+      line(c,107,636,107,991,1.1,'#b3b1ac')
+      eastIndex(c,catalog,119,634,767,365,8,true)
+      }
     }else table(c,catalog,14,632,870,378,5)
   }else{
     labels(c,points,6,6,560,1010,px,pz,12,[])
     here(c,px,pz,south?76:78)
     line(c,568,5,568,1018,2,'#b3b1ac')
-    if(east)eastDirectory(c,points,a)
+    if(statue)eastDirectory(c,points,a)
+    else if(east)entryDirectory(c,points,a)
     else table(c,points,578,18,312,929,2)
   }
 }
@@ -402,7 +429,12 @@ export function southDirectory(nav){
   c.lineTo(238,190)
   c.fill()
   for(const [j,v] of Array.from('トイレ').entries())text(c,v,250,333+90*j,78)
-  // 欧文は判読できず保留。
+  // 4K散策 xDMGTCfOWek 3141.3秒。西の同型標に見える英字。
+  c.save()
+  c.translate(154,291)
+  c.rotate(Math.PI/2)
+  text(c,'Toilets',0,0,49,'left',ink,203)
+  c.restore()
   c.restore()
   // 白い分別箱のうち、判読した図記号だけを描く。表示のない箇所にラベルを推定しない。
   const dark='#282c35'
@@ -622,6 +654,13 @@ export function hikariDirectory(nav){
 
 // 東ゲート内・公式108-3、108-4。全体図と東側拡大図で別の縮尺、両面とも現在地は東ゲート内。
 // 地図は施設外形から再作図。小さい掲示類の読めない本文は枠と行の位置だけを残す。
+export function statuePage(nav,kind){
+  const side=kind==='案内記号'
+  const [page,c]=plate(side?448:896,1024)
+  if(side)information(c,false,true)
+  else parkPlan(c,nav,kind==='全体',false,false,true,true)
+  return page
+}
 export function entryPage(nav,width){
   const [page,c]=plate(width,Math.round(width/2))
   c.scale(width/2560,width/2560)
@@ -705,5 +744,34 @@ export function mapAt77(face){
   c.save();c.beginPath();c.rect(376,817,129,189);c.clip()
   c.translate(452,919);c.scale(.136,.136);buildings(c)
   mark(c,221,232.52,28,'#bf1941');c.restore()
+  return page
+}
+
+// RL-mid152・153。長辺は同じ会場索引を用い、現在地は02番柱。短辺はそれぞれの立つ向きから作図。
+export function ringMap02(nav,face){
+  if(face===0){
+    const [page,c]=plate(896,1024)
+    parkPlan(c,nav,true,false,false,true,false,true)
+    return page
+  }
+  const [page,c]=plate(448,1024)
+  const a=-Math.PI/2+.197615,co=-face*Math.cos(a)*1.42,si=-face*Math.sin(a)*1.42
+  const x=face<0?241:132,y=face<0?652:170
+  const tx=x+312.7177*co+71.6324*si,tz=y+312.7177*si-71.6324*co
+  c.save();c.beginPath();c.rect(5,5,438,803);c.clip()
+  c.transform(co,si,-si,co,tx,tz)
+  c.fillStyle='#bdd9e7';c.fillRect(-1500,-1400,3000,2800)
+  mark(c,0,0,328,'#f4f0e4')
+  mark(c,0,0,83,'#c7dbb7')
+  buildings(c,true);c.restore()
+  const points=catalog.map(([code,name,u,v])=>[code,name,tx+co*u-si*v,tz+si*u+co*v])
+    .filter(([, ,u,v])=>u>9&&u<439&&v>9&&v<805)
+  labels(c,points,7,7,441,806,x,y,12,[])
+  here(c,x,y,83)
+  line(c,5,810,443,810,1.7,'#a6a7a9')
+  eastIndex(c,points,14,828,301,179,3,true)
+  c.save();c.beginPath();c.rect(322,821,118,182);c.clip()
+  c.translate(382,925);c.rotate(a);c.scale(.119,.119);buildings(c)
+  mark(c,-312.7177,71.6324,32,'#bf1941');c.restore()
   return page
 }

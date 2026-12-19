@@ -1,3 +1,4 @@
+import {cityEntrance} from './city-entrance.js'
 import {exhibits,exhibitsBlock} from './wind-exhibits.js'
 // 未来の都市。歩道側のメッシュ膜とガラス面。高さ別の実測から折れごとに直線を当てた。
 // [地面近くの奥行、通り方向の位置、1m上がる間の奥行差、列方向差]。基準標高は9.315m。
@@ -398,6 +399,11 @@ function surface(light){
    result=printColor*(.786-.558*power);
   }
   if(U.x< -1.5&&abs(U.y-22.)<.1)result=vec3(.53,.574,.597)+power*vec3(.65,.55,.48);
+  // 奥の戸。既存の配光を受け、斜めで白い反射が増す。新たな内照は置かない。
+  if(U.x< -1.5&&abs(U.y-24.)<.1){
+    float grazing=1.-abs(dot(n,view));
+    result=mix(result,vec3(.56,.65,.72)*(1.-.85*power),.165+.54*grazing*grazing);
+  }
   if(U.x< -1.5&&abs(U.y-23.)<.1)result=vec3(.368,.383,.419)+power*vec3(.813,.725,.635);
   if(any(isnan(result))`)
  return mat
@@ -415,7 +421,7 @@ export function windStreet(meshes,light){
   const mat=surface(light)
   const mesh=part.mesh(mat,'膜の前のガラス戸と管・歩道側の白い折れ')
   mesh.userData.group=25
-  cache.set(g,[mesh,...exhibits(mat,light)]);adjusted.add(g)
+  cache.set(g,[mesh,...exhibits(mat,light),...cityEntrance(base,mat)]);adjusted.add(g)
  }
  for(const mesh of cache.get(g))if(!meshes.includes(mesh))meshes.push(mesh)
 }
@@ -425,6 +431,20 @@ const hems=[measured.slice(0,69).reverse().concat([a0]),[a1,...measured.slice(69
   .map(set=>set.map(s=>ridge(s,height(s[1]))))
 const cabinet=[[-22.168,91.948],[-21.465,92.354],[-21.609,92.668],[-22.334,92.232]]
 export function wallOnWalk(x,z){
+ // 270〜273。白管・戸・立札とロープの実体だけ。従来の遮断を解除しない。
+ if(x< -664&&x> -722&&z> -582&&z< -553){
+   const [a,b]=along(x,z)
+   if(within(a,b,[-19.229,135.34],[-19.4931,157.5796],.111))return true
+   const s=(-a-19.445+.18*(b-157.7))*.98418332,t=(b-157.7+.18*(a+19.445))*.98418332
+   if(within(s,t,[.026,-.127],[26.044,-.127],.111)||within(s,t,[26.044,-.127],[26.044,-1.80],.111))return true
+   if(s>25.39&&s<35&&t> -4.77&&t<.08){
+     if(within(s,t,[25.58,-4.50],[34.82,-4.50],.17)||within(s,t,[26.36,-.62],[25.58,-4.57],.106)||within(s,t,[34.67,-.58],[34.82,-4.57],.106))return true
+     if(s>29.035&&s<29.77&&t> -2.93&&t< -2.39)return true
+     const posts=[[26.62,-1.23],[28.71,-1.52],[30.25,-1.37],[31.75,-1.34],[32.98,-1.87]]
+     for(let j=1;j<posts.length;j++)if(within(s,t,posts[j-1],posts[j],.152))return true
+   }
+ }
+ if(z> -569&&z< -562&&x> -681&&x< -674)return exhibitsBlock(...along(x,z))
  if(x< -674||x> -596||z< -683||z> -584)return false
  const [a,b]=along(x,z)
  if(exhibitsBlock(a,b))return true

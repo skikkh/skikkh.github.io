@@ -140,6 +140,12 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
           }
         #endif
         #ifndef ACTUATOR
+          // 224-0・224-4。60-2の庇底（40・41）だけを奥行方向の二枚に分ける。
+          if(!vertical&&abs(P.y-4.468)<.006&&uv.x> -23.01&&uv.x< -19.02&&uv.y>12.10&&uv.y<14.13){
+            local=wide*(uv-vec2(-22.999,12.106))/vec2(3.972,1.007);
+          }
+        #endif
+        #ifndef ACTUATOR
           // 60-2 西北西の下段。張り出しの下で中央区画だけに反射の座標を合わせる。
           if(vertical&&!faceU&&abs(uv.y-12.106)<.018&&uv.x> -25.05&&uv.x< -15.03&&P.y<4.47){
             vec2 target=vec2((uv.x+23.)/3.97-6.,(P.y-.25)/4.218)*wide;
@@ -221,6 +227,15 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   let last='',frame=-1
   function split(items){
     for(const m of items){
+      // 60-4。224-0・1で床から離れる西北西の鏡下端。下面と側面の共有位置を一緒に上げる。
+      const pos=m.geometry.attributes.position
+      const rim=m.userData.label==='3-60-0'?[30930,31153,31155,31228]:
+        !m.userData.label&&m.geometry.index.count===489?[62,69]:null
+      if(rim&&rim.every(i=>Math.abs(pos.getY(i)+.026)<.003&&
+        Math.abs((pos.getX(i)+16.434)*.93+(pos.getZ(i)-150.559)*.367+16.184)<.012)){
+        for(const i of rim)pos.setY(i,.405)
+        pos.needsUpdate=true
+      }
       const mapping=table.get(m.userData.label)
       if(!mapping)continue
       const g=m.geometry,index=g.index.array

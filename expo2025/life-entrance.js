@@ -75,6 +75,12 @@ export function lifeEntrance(meshes,light,hill){
   float wash=clamp(.075+.024*(sheet-.5)+.042*line+.023*(mesh-1.),.036,.16);
   vec3 low=mix(vec3(.84,.92,1.24)*wash,vec3(.075,.074,.104)+reading*(.086+.29*foot+.27*focus),power);
   float border=min(1.-smoothstep(3.52,3.76,h),smoothstep(3.41,3.67,h));
+  // 南面の外膜。水筋の動きは保ち、斜めから見るほど膜の表で空が明るく返る。
+  float south=smoothstep(62.,65.,P.z)*gradient*outdoor*(1.-power);
+  float grazing=1.-smoothstep(.28,.82,abs(dot(view,n)));
+  float gloss=(.055+.39*grazing)*(.84+.22*rivulet+.14*line);
+  wetGlass=mix(wetGlass,wetGlass*.59+vec3(1.,.981,.94)*gloss,south);
+  low+=south*vec3(.86,.81,.79)*gloss*.48;
   wetGlass=mix(wetGlass,low,band*.65+border*.076);
   wetGlass=mix(wetGlass,mix(vec3(.111,.122,.169),vec3(.086,.083,.113)+reading*.098,power),.28*(1.-smoothstep(4.,11.,h)));
  `+skin.fragmentShader.slice(b)
@@ -183,6 +189,22 @@ export function lifeEntrance(meshes,light,hill){
     const [a,b]=slice.slice(i,i+2).sort((a,b)=>radius(a)-radius(b))
     if(a.distanceTo(b)>.09)return false
     inner.push(a);outer.push(b)
+   }
+   // 06OC95980D 西2口の断面。測点の入口床は約0.35m、受付床は0.019m。
+   // 高さは各断面の床から測る。南口と足元は保ち、元の頂点配列に書き戻さない。
+   if(!south){
+    const big=start===11440
+    const dx=j===0?(big?.108:.062):0
+    const dy=j===0?(big?-.556:-.280):(big?-.278:-.301)
+    for(const q of slice){
+     const a=Math.min(1,Math.max(0,(q.y-1.32)/(j===0?(big?4.16:2.50):1.70)))
+     const w=a*a*(3-2*a)
+     q.x+=dx*w
+     q.y+=dy*w
+    }
+   }else if(!j){
+    // 南の前縁。測点の頂部2.886、渡り床0.292。壁側の取り合いを維持。
+    for(const q of slice)q.y-=.103*Math.max(0,(q.y-1.35)/1.364)
    }
    rows.push([inner,outer])
   }
@@ -303,6 +325,16 @@ export function lifeEntrance(meshes,light,hill){
   for(const u of [-.424,.424])bar(at(u,1.049,-.027),at(u,2.417,-.027),.061,.036,belt)
   bar(at(-.458,2.45),at(.458,2.45),.056,.104,belt)
  }
+ // 228-2。南の支柱は渡りの面から立てる。横ベルトは常設しない。
+ for(const [s,d] of [[-.441,.409],[.373,.448]]){
+  const {x,z}=side(s,d,0)
+  post(x,z,.124,.017,.018,0x666972,3,14)
+  post(x,z,.023,.035,.823,0xb7b5b5,3)
+  post(x,z,.034,.858,.019,belt)
+  post(x,z,.029,.877,.060,pale,3)
+  post(x,z,.034,.937,.022,belt)
+  post(x,z,.028,.959,.009,pale,3)
+ }
  const made=new Set()
  for(const [x,z,u,v]of rails){
   for(const [a,b]of [[x,z],[u,v]])if(!made.has(a+':'+b)){
@@ -328,17 +360,31 @@ export function lifeEntrance(meshes,light,hill){
   quad(top,next,next.clone().add(V(.052,0,0)),top.clone().add(V(.052,0,0)),0x373842)
  }
  // 229-0 右奥。青線の縦長表示と台足。鋲の列の側へ張り出さない。
- const postSign=(u,y,d=0)=>V(6.096-.16*u+d,y,52.593+u)
+ const postSign=(u,y,d=0)=>V(6.096-.16*u+d,y,52.54+u)
  for(const u of [-.144,.144]){
   bar(postSign(u,.023),postSign(u,.298),.014,.018,steel)
   bar(postSign(u,.027,-.108),postSign(u,.027,.108),.02,.028,steel)
  }
  for(const [a,b,c]of [[-.243,-.08,0xd6dfed],[-.08,.08,0x1964af],[.08,.243,0xd6dfed]]){
-  quad(postSign(a,.204),postSign(b,.204),postSign(b,1.48),postSign(a,1.48),c,9)
+  quad(postSign(a,.119),postSign(b,.119),postSign(b,1.529),postSign(a,1.529),c,9)
  }
  // 229-0の白い掲示。
- const poster=(u,y)=>V(8.97-.264*(u-48),y,u)
- for(const u of [46.57,49.59])bar(poster(u,.01),poster(u,2.51),.063,.055,steel)
+ // 229-0、06OC95980D西面の門。掲示の背後は高さ3.04mまで測点が続く。
+ const backing=(z,y)=>{
+  const u=z-48
+  return V(8.946-.27648*u+.04874*u*u,y,z)
+ }
+ for(let j=0;j<16;j++){
+  const z=46.456+j*.213,u=z+.213
+  quad(backing(z,.039),backing(u,.039),backing(u,3.04),backing(z,3.04),0x241c24)
+ }
+ const poster=(u,y)=>V(8.914-.264*(u-48),y,u)
+ for(const u of [46.57,49.59])bar(poster(u,.01),poster(u,.709),.063,.055,steel)
+ const sheet=(z,y,d)=>poster(z,y).add(V(d,0,0))
+ for(const z of [46.47,49.66])
+  quad(sheet(z,.709,0),sheet(z,.709,.025),sheet(z,2.576,.025),sheet(z,2.576,0),steel)
+ for(const y of [.709,2.576])
+  quad(sheet(46.47,y,0),sheet(49.66,y,0),sheet(49.66,y,.025),sheet(46.47,y,.025),steel)
  quad(poster(46.47, .709),poster(49.66,.709),poster(49.66,2.576),poster(46.47,2.576),0xfff9df,5)
  for(let j=0;j<7;j++){
   const z=46.76+j*.396
@@ -350,7 +396,7 @@ export function lifeEntrance(meshes,light,hill){
  }
  fill.mesh(material(light,false),'X02 西の膜と待機空間・南の渡り口')
  veil.mesh(material(light,true),'X02 外周の二重膜')
- displays(meshes,light,board)
+ displays(meshes,light,board,g.attributes.position,orig)
 }
 
 
@@ -410,6 +456,7 @@ function material(light,thin){
     float damp=.915+weave+.045*water;
     day=vec3(.104,.105,.154)*damp*(.61+sky*.35)+vec3(.09,.127,.158)*sheen;
     day+=vec3(.34,.394,.456)*(.16*water+.12*rib)*(.14+.86*sheen);
+    day+=(1.-west)*vec3(.152,.147,.138)*(.28+1.96*sheen)*damp;
     float d=abs(fract(u/1.403+.41)-.5);
     float fan=exp(-d*d/(.0027+.037*lower*lower));
     float glimmer=.565+.31*sin(u*.38+time*.714)+.125*cos(time*.38-u*.635);
@@ -453,6 +500,15 @@ function material(light,thin){
     day=vec3(.099,.084,.125)*(.75+.78*eye)+vec3(.084,.087,.102)*seam;
     evening=vec3(.042,.038,.055)+west*(lamp*pale+vec3(.92,.158,.04)*ruby)*(.117+sheen*.24)+seam*.04;
    }
+   // 229-0。西の開口枠、白い掲示、ベルト支柱を別々に照合。入口へ近づくと内観の露出へ戻す。
+   float outside=west*(1.-eye);
+   if(U.x>.5&&U.x<1.5){
+    day*=1.-outside*.58*(1.-.57*sheen);
+   }else if(U.x>4.5&&U.x<5.5){
+    day+=outside*base*vec3(.118,.072,.061);
+   }else if(U.x>2.5&&U.x<3.5){
+    day+=outside*inside*base*vec3(.21,.204,.206);
+   }
    gl_FragColor=vec4(haze(mix(day,evening,e),P),alpha);
   }`})
  m.forceSinglePass=true
@@ -473,7 +529,7 @@ export function lifePlinth(ring){
  for(const j of ids)p.setY(j,.169)
  if(ids.length)p.needsUpdate=true
 }
-function displays(meshes,light,board){
+function displays(meshes,light,board,wall,tri){
  const tex=new T.Texture()
  const mat=new T.ShaderMaterial({uniforms:{...light.uniforms,ink:{value:tex}},
   vertexShader:vert,side:T.FrontSide,fragmentShader:varying+air+`
@@ -488,7 +544,8 @@ function displays(meshes,light,board){
    vec3 day=b*.883;
    vec3 dark=b*vec3(1.88,1.60,1.16);
    if(U.y<.49)dark=b*(U.x>.48?.67:.28);
-   if(P.z<51.)day*=.578;
+   // 229-0 西の説明板の白い貼紙に合わせる。
+   if(P.z<51.)day*=U.y<.64&&U.x<.36?1.08:.578;
    gl_FragColor=vec4(haze(mix(day,dark,e),P),1.);
   }`})
  const size=1024,p=[],uv=[],index=[]
@@ -505,6 +562,17 @@ function displays(meshes,light,board){
  face(front(-.482,0),front(.482,0),front(.482,.235),front(-.482,.235),510,580,500,117)
  const b=(u,y)=>board(u,y).add(V(-.009,0,0))
  face(b(-.49,.087),b(.49,.087),b(.49,1.813),b(-.49,1.813),8,375,360,639)
+ // X03。正面の館名は3-53-0の面に沿わせる。既存の案内用画像の右下だけを使う。
+ for(const id of [5018,5019,5020,3350,5038,5040,5047,5054,5056,5059,5071]){
+  const k=p.length/3
+  for(let j=0;j<3;j++){
+   const v=V().fromBufferAttribute(wall,tri[id*3+j])
+   const x=-.893*(v.x+1.6267)+.45*(v.z-90.9447)
+   p.push(v.x-.002,v.y+.0015,v.z-.004)
+   uv.push((651+x*310)/size,1-(875-(v.y-2.581+.171*x)*239)/size)
+  }
+  index.push(k,k+1,k+2)
+ }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
@@ -559,18 +627,34 @@ function displays(meshes,light,board){
   c.save();c.translate(8,375)
   c.fillStyle='#2e303c';c.beginPath();c.ellipse(180,640,180,639,0,Math.PI,Math.PI*2);c.fill()
   const note=(str,y,w,h,ink=white)=>text(str,180,y,w,h,ink,'center')
-  c.fillStyle='#656d83';c.fillRect(159,22,42,19)
-  note('X02',32,35,14);note('シグネチャーパビリオン',55,107,11)
-  note('「いのちの未来」',73,141,14);note('Future of Life',89,130,11)
+  c.fillStyle='#656d83';c.fillRect(159,19,42,19)
+  note('X02',29,35,14);note('シグネチャーパビリオン',46,107,11)
+  note('「いのちの未来」',61,141,14)
+  note('Signature Pavilion',75,112,9);note('Future of Life',84,110,10)
+  // 公式229-0。時計と左右で確認できる数字。小さい説明・単位は省く。
+  c.strokeStyle=white;c.lineWidth=1.7;c.beginPath()
+  c.arc(146,101,7,0,Math.PI*2);c.stroke()
+  line([[146,96],[146,101],[150,103]],white,1.5)
+  for(const x of [171,205])text('60',x,101,16,12,white,'center')
+  c.fillStyle='#b4b2b6';c.fillRect(187,95,1,12)
+  // 229-0。横長の白い貼紙とカードの図。細字は描かない。
+  c.save();c.translate(9,-21)
   c.fillStyle='#e4e5ed';c.fillRect(102,139,156,108)
   c.fillStyle='#b5979e';c.fillRect(125,166,110,3);c.fillRect(114,176,132,3)
-  c.fillStyle='#ecd29b';c.fillRect(143,187,74,39)
-  note('当 日 登 録',291,118,14);note('Same Day Registration',308,146,9)
+  c.fillStyle='#ecd29b';c.fillRect(151,187,58,45)
+  // 白い貼紙の中のカード。貼紙の文面は判読できない。
+  c.save();c.translate(176,202);c.rotate(-.42);c.fillStyle='#697a8d'
+  c.fillRect(-12,-6,24,12)
+  c.fillStyle='#9da4ad';c.fillRect(-12,-4,24,2);c.restore()
+  c.restore()
+  c.strokeStyle=white;c.beginPath();c.arc(127,291,6,0,Math.PI*2);c.stroke()
+  line([[126,288],[129,291],[126,294]],white,1.5)
+  note('当 日 登 録',291,86,14);note('Same Day Registration',308,114,9)
   note('30',412,34,15,'#fbef87');note('30',439,34,15,'#fbef87')
   // 公式229-0では登録用の四角い図が見える。実際のコードの代用にはせず外形までとする。
   c.fillStyle='#d1d3d5';c.fillRect(225,381,64,64)
   c.fillStyle='#787b84';c.fillRect(230,386,54,54)
-  for(const y of [115,123,256,266,325,339,372,457,465]){
+  for(const y of [237,245,256,266,325,339,372,457,465]){
    c.fillStyle='#b4b2b6';const r=57+(y%21);c.fillRect(180-r,y,2*r,2)
   }
   note('QRコードをお手元にご準備ください',510,268,15)
@@ -583,6 +667,14 @@ function displays(meshes,light,board){
   text('水に入らないでください',110,31,372,33,'#fff')
   text('Please stay out of the water.',110,68,372,24,'#fff')
   c.restore()
+  // 建築写真01、Iv_siMPuyEM 11.63・13.84秒。ロゴと下の細字は省略。
+  for(const [j,t] of [...'EXPO2025'].entries()){
+   c.save();c.translate(428+13*j,848-3.7*j+.27*j*j);c.rotate(-.31+.053*j)
+   text(t,0,0,13,15,black,'center','Arial,sans-serif');c.restore()
+  }
+  for(const [j,t] of [...'いのちの遊び場'].entries())
+   text(t,435+26*j,894-3*j,25,24,black,'center')
+  text('Playground of Life : Jellyfish Pavilion',646,925,478,21,black,'center','Arial,sans-serif')
   tex.image=page;tex.anisotropy=2;tex.needsUpdate=true
  }
  meshes.push(m)

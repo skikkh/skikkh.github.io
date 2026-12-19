@@ -72,6 +72,14 @@ function survey(raw,trees){
     for(let i=0;i<interior.length;i++){
       if(!t.data[4*i])continue
       const a=i%N,b=Math.floor(i/N)
+      // 内側は同じ配列を参照できる。中央は既に被覆ありなので、周囲8点のうち7点で足りる。
+      if(a>0&&a<N-1&&b>0&&b<N-1){
+        const v=t.data,j=4*i,up=j-4*N,down=j+4*N
+        const count=+(v[up-4]>0)+(v[up]>0)+(v[up+4]>0)+
+          (v[j-4]>0)+(v[j+4]>0)+(v[down-4]>0)+(v[down]>0)+(v[down+4]>0)
+        interior[i]=+(count>=7)
+        continue
+      }
       let count=0
       for(let dz=-1;dz<=1;dz++)for(let dx=-1;dx<=1;dx++){
         const x=a+dx,z=b+dz

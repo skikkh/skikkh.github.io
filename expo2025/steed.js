@@ -176,8 +176,12 @@ void main(){
      lit=vec3(.113,.117,.12)+neon*(.059+.217*exp(-square((y-(u<2150.?14.16:13.56))*3.02)));
      seam=0.;
    }else if(kind==8){
-     day=vec3(.105,.082,.065)*light;
-     lit=vec3(.075,.082,.096);
+     // 白馬昼1、8。浮き文字の前面は金属。背面の細い白色縁の発光とは分ける。
+     vec3 ray35=reflect(-eye,n);
+     float edge35=pow(1.-sat(dot(eye,n)),3.);
+     vec3 reflection35=atmosphere(ray35);
+     day=vec3(.273,.206,.121)*light+reflection35*(.16+.32*edge35)+gold*gloss*.38;
+     lit=vec3(.067,.072,.079)+vec3(.191,.217,.232)*edge35+reflection35*.081;
    }else if(kind==9){
      lit=vec3(.103,.082,.079)+.025*n.y;
      seam=0.;

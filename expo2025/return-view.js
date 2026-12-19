@@ -4,7 +4,7 @@ export function returnView(){
   const key='expo2025.walk.v1'
   const u=new URL(location.href)
   u.searchParams.delete('lite')
-  let prior=null,last='',updated=-Infinity,stamp=-Infinity,leaving=false,retry=false
+  let prior=null,restoring=null,last='',updated=-Infinity,stamp=-Infinity,leaving=false,retry=false
   let tab=null,backup=-Infinity
   try{tab=history.state?.expoTab}catch{}
   function forget(){
@@ -50,7 +50,7 @@ export function returnView(){
   addEventListener('pagehide',()=>{leaving=true;if(!retry)forget()})
   addEventListener('pageshow',e=>{leaving=false;if(e.persisted)last=''})
   function save(nav,clock,skip,force=false){
-    if(!nav||!clock||leaving)return
+    if(restoring||!nav||!clock||leaving)return
     const now=performance.now()
     if(!force&&now-stamp<300)return
     stamp=now
@@ -71,8 +71,9 @@ export function returnView(){
   function interrupted(nav,clock,skip){
     retry=true
     // 再読込中の連続失敗では、直前の散策記録と元の有効期限を保つ。
-    if(prior&&!skip){
-      write({...prior,retry:true},true)
+    const saved=prior||restoring
+    if(saved&&!skip){
+      write({...saved,retry:true},true)
       return
     }
     save(nav,clock,skip,true)
@@ -91,6 +92,8 @@ export function returnView(){
     const root=spot||(index===-1&&['walk','air','roof'].includes(mode)?
       {name:'会場散策',zone:'会場マップ',mode,index:-1,mark:[x,y,z]}:null)
     if(!root)return false
+    // navと時刻の途中状態で復元記録を上書きしない。最初の描画・GLの確認後に解除。
+    restoring=item
     const a=Math.cos(pitch),dx=Math.sin(yaw)*a*range,dy=Math.sin(pitch)*range,dz=-Math.cos(yaw)*a*range
     const base=[x,y,z],p=mode==='air'?[x-dx,y-dy,z-dz]:base,t=mode==='air'?base:[x+dx,y+dy,z+dz]
     nav.resume({...root,mode,p,t,fov,rise:0},root.p?root:{...root,p,t,fov},item)
@@ -98,5 +101,6 @@ export function returnView(){
       await clock.change(hour,!!wet,!!magic)
     return true
   }
-  return {save,interrupted,restore}
+  function displayed(){restoring=null}
+  return {save,interrupted,restore,displayed}
 }

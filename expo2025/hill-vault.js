@@ -40,8 +40,34 @@ export function bars(scene,light,ground){
  group.name='休憩所4・鉄筋シェル'
  group.userData.removed=removed
  group.userData.contacts=[]
- function build(diagonal){
-   const coords=[],idx=[]
+ // 脚元の取合いと通行を起動時に確定。接点は縦筋と同じ順で記録する。
+ for(const [i,j]of contacts.slice().sort(([a,b],[u,v])=>a-u||b-v)){
+   const q=at(i,j)
+   if(!q)continue
+   const [x,,z]=q,base=ground(x,z)
+   group.userData.contacts.push([x,z,base+.038-.0315-.0065-base])
+ }
+ function build(diagonal,geo){
+   // 会場の実データで計測した長さを先に確保。地表の変更で超過した場合は伸ばす。
+   const P=diagonal?39428:77544,F=diagonal?222720:449136
+   let coords=new Float32Array(3*P),idx=diagonal?new Uint16Array(F):new Uint32Array(F)
+   let atPos=0,atIndex=0
+   function reserve(){
+     if(atPos+12>coords.length){
+       const larger=new Float32Array(coords.length+12288)
+       larger.set(coords);coords=larger
+     }
+     const full=atIndex+24>idx.length
+     const wide=idx.BYTES_PER_ELEMENT===4||atPos/3+3>=65535
+     if(full||wide&&idx.BYTES_PER_ELEMENT===2){
+       const Index=wide?Uint32Array:Uint16Array
+       const larger=new Index(idx.length+(full?24576:0))
+       larger.set(idx);idx=larger
+     }
+   }
+   function vertex(x,y,z){
+     coords[atPos++]=x;coords[atPos++]=y;coords[atPos++]=z
+   }
    function run(i,j,di,dj,down,r,extra=false){
      const l=Math.hypot(di,dj),ax=(c*di-s*dj)/l,az=(s*di+c*dj)/l
      let last=-1,phase=0
@@ -57,15 +83,16 @@ export function bars(scene,light,ground){
        const contact=anchors.has(i+j*N)&&!extra
        const y=contact?base+.038:Math.max(q[1],base+.038)
        if(last>=0&&phase++%2===0&&at(i+di,j+dj)&&!extra&&!contact&&y-base>.692)continue
-       const k=coords.length/3
-       if(contact&&di===0)group.userData.contacts.push([x,z,y-down-r-base])
-       coords.push(x-78,y-down+r,z+125,
-         x-78-az*r,y-down,z+125+ax*r,
-         x-78,y-down-r,z+125,
-         x-78+az*r,y-down,z+125-ax*r)
+       reserve()
+       const k=atPos/3
+       vertex(x-78,y-down+r,z+125)
+       vertex(x-78-az*r,y-down,z+125+ax*r)
+       vertex(x-78,y-down-r,z+125)
+       vertex(x-78+az*r,y-down,z+125-ax*r)
        if(last>=0)for(let a=0;a<4;a++){
          const b=(a+1)%4
-         idx.push(last+a,last+b,k+a,k+a,last+b,k+b)
+         idx[atIndex++]=last+a;idx[atIndex++]=last+b;idx[atIndex++]=k+a
+         idx[atIndex++]=k+a;idx[atIndex++]=last+b;idx[atIndex++]=k+b
        }
        last=k
      }
@@ -87,10 +114,15 @@ export function bars(scene,light,ground){
        run(0,i,1,0,.0185,.0065,true)
      }
    }
-   const geo=new T.BufferGeometry()
-   geo.setAttribute('position',new T.Float32BufferAttribute(coords,3))
+   if(coords.length!==atPos)coords=coords.slice(0,atPos)
+   if(idx.length!==atIndex)idx=idx.slice(0,atIndex)
+   if(idx.BYTES_PER_ELEMENT===4&&atPos/3<65535)idx=new Uint16Array(idx)
+   geo.setAttribute('position',new T.BufferAttribute(coords,3))
    geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(coords.length/3*2),2))
-   geo.setIndex(idx);geo.computeVertexNormals();geo.computeBoundingSphere()
+   geo.setIndex(new T.BufferAttribute(idx,1));geo.computeVertexNormals();geo.computeBoundingSphere()
+ }
+ function shell(diagonal){
+   const geo=new T.BufferGeometry()
    const mat=light.material(9,null,[.377,.43,.46])
    mat.fragmentShader=mat.fragmentShader.replace('gloss=.168;',`
       vec3 skySteel=atmosphere(reflect(-view,normalize(n)));
@@ -98,15 +130,21 @@ export function bars(scene,light,ground){
       gloss=.316;`)
    const o=new T.Mesh(geo,mat)
    o.name=diagonal?'丸鋼 6mm':'異形鉄筋 D13'
+   o.visible=false
    group.add(o)
    return o
  }
- build(false)
- const crossed=build(true)
+ const bars=shell(false),crossed=shell(true)
+ group.visible=false
  scene.add(group)
  return {group,update(x,z,y){
    const r=Math.hypot(x-78,z+125,y-3)
+   // 遠方の格子を含めて起動時に全頂点を並べない。表示域に入る少し前に用意。
+   // 地図の移動と復帰で至近に着地したときも、描画より先に両方をそろえる。
+   if(r<216&&!bars.geometry.index)build(false,bars.geometry)
+   if(r<88&&!crossed.geometry.index)build(true,crossed.geometry)
    group.visible=r<186
+   bars.visible=group.visible
    crossed.visible=r<64
  },low(x,z){return x>62&&x<95&&z> -142&&z< -109&&clearance(x,z,ground)<1.956}}
 }

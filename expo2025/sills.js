@@ -409,7 +409,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
       const [x,,z]=s.world(a,0,b),[u,,v]=s.world(c,0,d)
       colliders.push([x,z,u-x,v-z,r*r])
     }
-    attachCommons(s,block)
+    attachCommons(s,block,letters)
     if(info.profile){
       for(const row of info.doors)if(!redCrossBay(s,row[0],row[2],false)&&!unFixture(s,row[0],true))door(s,row)
       awning(s)

@@ -178,7 +178,7 @@ function brazil(light){
      float low=1.-smoothstep(2.49,3.96,P.y);
      float high=smoothstep(3.64,4.59,P.y)*(1.-smoothstep(5.33,6.23,P.y));
      float level=max(night,after);
-     vec3 incident=vec3(.635,.795,.941)*(.91+.082*smoothstep(.0,5.27,P.y));
+     vec3 incident=vec3(.589,.784,1.035)*(.91+.082*smoothstep(.0,5.27,P.y));
      result=mix(result,incident,.937*(1.-level)*(1.-.87*door));
      result+=level*mix(vec3(1.05,.210,.266),vec3(.272,.239,.324),door)
                  *(.225+.775*mainPane)*(.064+.77*low+.59*high);
@@ -224,7 +224,7 @@ export function install(meshes,light){
   const text=light.material(11,null,[1.,.74,.412])
   const mark='if(any(isnan(result))'
   text.fragmentShader=text.fragmentShader.replace(mark,
-    'result+=max(night,after)*vec3(1.68,.958,.436);'+mark)
+    'result+=max(night,after)*vec3(1.796,1.163,.54);'+mark)
   const m=new T.Mesh(g,text)
   m.name='P26 庇の館名'
   for(const i of ids)I[i+2]=I[i+1]=I[i]
@@ -280,11 +280,18 @@ function whiteBay(mesh,light){
   float outwards=clamp(dot(r,vec2(-.29804293,.95455247))*.41,0.,1.);
   vec3 n=normalize(cross(dFdx(P),dFdy(P)));
   float top=step(.53,abs(n.y));
-  vec3 paper=vec3(.894,.905,.933)*(.891+.081*outwards-.085*top+.034*abs(dot(n,sun)));
-  vec3 lit=vec3(.226,.231,.262)*(.76+.18*outwards)+vec3(.174,.049,.056)*(1.-outwards);
+  vec3 paper=vec3(.738,.825,.962)*(.865+.057*outwards-.084*top+.025*abs(dot(n,sun)));
+  vec3 lit=mix(vec3(.329,.317,.463),vec3(.236,.198,.285),top)*(.826+.285*outwards)+vec3(.124,.032,.069)*(1.-outwards);
+  // NUSSLI 3・会期夜景1/2。投影の色が異なる時にも暖かい館名が隣の白い袖まで届く。
+  // 右袖と天井の面だけに限定。元の幕の時刻・色と建具の発光は変えない。
+  float u=dot(r,vec2(.95455247,.29804293));
+  vec3 rd=vec3(u-5.753,(P.y-7.13)*1.6,(outwards-0.46)*2.4);
+  float shine=exp(-1.29*length(rd*vec3(.59,1.,1.)));
+  float right=exp(-.905*length(vec3(u-7.69,P.y-6.78,(outwards-.56)*2.)));
+  lit+=vec3(.244,.181,.121)*(.47*shine+.827*right);
   float fold=mix(.742,1.,U.y);
-  vec3 cloth=vec3(.85,.869,.927)*fold*(.94+.06*smoothstep(.31,2.88,P.y));
-  vec3 reverse=vec3(.443,.337,.384)*fold;
+  vec3 cloth=vec3(.795,.912,1.066)*fold*(.94+.06*smoothstep(.31,2.88,P.y));
+  vec3 reverse=vec3(.428,.428,.545)*fold;
   gl_FragColor=vec4(haze(mix(mix(paper,lit,on),mix(cloth,reverse,on),U.x),P),1.);
  }`})
  const m=new T.Mesh(geo,mat)

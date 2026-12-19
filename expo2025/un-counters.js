@@ -181,7 +181,11 @@ function doors(k){
    // 閉扉写真5の小窓。下端だけ暖色が戻り、左側の一組のほうが明るい。
    const sill=l<30?.127:.073
    metal(u,.13+sill/2,face-.018,.14,sill,.009,l<30?0x926d53:0x52443f)
-   metal(u,.485+sill/2,face-.018,.14,.71-sill,.009,0x495361)
+   // 写真5の上の暗部とその下の反射。左の一組は窓によって異なる。
+   const stop=l<30&&s<0?.524:.505
+   const paneLow=.13+sill
+   metal(u,(paneLow+stop)/2,face-.018,.14,stop-paneLow,.009,l<30?(s<0?0x62534c:0x434f59):0x363c44)
+   metal(u,(stop+.84)/2,face-.018,.14,.84-stop,.009,l<30?(s<0?0x594d47:0x3b444e):0x2c3440)
    metal(side-s*.023,1.57,face+.026,.046,3.114,.128,0x393f4a)
    // 見込みと奥の縦枠。左右は扉の端まで続く。
    paint(side+s*.015,1.584,-.822,.03,3.168,1.637,0x126c9c)

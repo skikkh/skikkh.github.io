@@ -91,6 +91,8 @@ export function brazilTransom(meshes,light){
     float a=texture2D(ink,U).a;
     if(a<.006)discard;
     float v=.69+.20*lightAt(P,normalize(toolNormal))-.16*night;
+    // 11-4で昼の文字はガラスより明るい白。日没後は従前の投影時の透過感を保つ。
+    v=mix(.938+.055*lightAt(P,normalize(toolNormal)),v,max(night,after));
     gl_FragColor=vec4(haze(vec3(.98,1.,1.)*v,P),a);
    }`
  })

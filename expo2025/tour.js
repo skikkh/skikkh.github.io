@@ -1,7 +1,9 @@
+import {belgiumBarrier} from './belgium-heart.js'
 import {brazilCourtBlocked} from './brazil-edge.js'
 import {apronBlocks} from './arena-apron.js'
 import {italianKiosksBlocked} from './italian-kiosks.js'
 import {waterReturnsBlocked} from './water-returns.js'
+import {tablesBlocked} from './waterside-tables.js'
 import {myakuServiceBlocked} from './myaku-service.js'
 import {coEntryBlocked} from './co-cloud.js'
 import {myakuSideBlocked} from './myaku-entry.js'
@@ -192,8 +194,9 @@ export function controls(world,canvas,ui){
       const level=rayLevel(x,z)
       if(level!==undefined)return level!==false
     }
+    if(belgiumBarrier(x,z))return false
     if(hallStandBlocked(x,z))return false
-    if(waterReturnsBlocked(x,z))return false
+    if(waterReturnsBlocked(x,z)||tablesBlocked(x,z))return false
     if(italianKiosksBlocked(x,z))return false
     if(coEntryBlocked(x,z))return false
     if(myakuSideBlocked(x,z))return false
@@ -684,6 +687,11 @@ export function controls(world,canvas,ui){
     if(aim.mode==='walk'&&world.sumitomoHall.receive(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){
       drive('')
       ui.message('ランタンを受け取りました。左の通路から森へ進めます。')
+      return
+    }
+    if(aim.mode==='walk'&&world.sumitomoHall.plant?.(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){
+      drive('')
+      ui.message('ヒノキの苗を東側の棚に置きました。')
       return
     }
     if(walking()){destination(e);return}

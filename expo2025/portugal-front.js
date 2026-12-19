@@ -87,7 +87,25 @@ export function portugalFront(meshes,light){
  }
  function lip(back,face,y,h,col,f){
   const a=trim(back),b=trim(face)
-  for(let i=1;i<a.length;i++)prism([a[i-1],a[i],b[i],b[i-1]],y,h,col,f)
+  // 天板の奥側は深い法線オフセットが小さな内角で折り返していた。
+  // 外周は動かさず、内側だけ端点間をつなぐ。隣接区間の見えない二重の面を作らない。
+  if(back<-.2){
+   const [x,z]=a[0],[X,Z]=a[5],r=z-Z
+   for(let k=1;k<5;k++){
+    const u=k*.2
+    a[k]=[x+(X-x)*u,z-r*u*u*u]
+   }
+  }
+  const at=([x,z],v)=>[x,v,z]
+  for(let i=1;i<a.length;i++){
+   const l=a[i-1],r=a[i],L=b[i-1],R=b[i]
+   panel(at(l,y),at(r,y),at(R,y),at(L,y),col,f)
+   panel(at(L,h),at(R,h),at(r,h),at(l,h),col,f)
+   panel(at(L,y),at(R,y),at(R,h),at(L,h),col,f)
+   panel(at(r,y),at(l,y),at(l,h),at(r,h),col,f)
+   if(i===1)panel(at(l,y),at(L,y),at(L,h),at(l,h),col,f)
+   if(i===a.length-1)panel(at(R,y),at(r,y),at(r,h),at(R,h),col,f)
+  }
  }
  lip(-.296,-.066,.032,1.097,oak,2)
  lip(-.345,.04,1.089,1.139,oak,2)
@@ -115,6 +133,19 @@ export function portugalFront(meshes,light){
  for(const h of [.262,.816,1.371,1.922,2.476,3.031]){
   bar([2.386,24.39],[2.386,25.565],.201,h,h+.026,[.348,.297,.263],5)
  }
+ // Chowa-12 17-0、18-0。既存窓台の外周に出る金属の水切りと右端の短い帯。
+ // 既存右窓361・362の前面は d+.075u=31.385、上端y=.329。元の縦枠・透過面は保持。
+ const edge20=(u,o)=>[u,31.385-.075*u+o]
+ bar(edge20(4.822,.009),edge20(10.301,.009),.009,.304,.332,[.474,.535,.616],5)
+ bar(edge20(4.822,.007),edge20(10.301,.007),.007,.202,.227,[.326,.359,.402],5)
+ bar(edge20(8.867,.006),edge20(9.851,.006),.006,.237,.304,[.532,.477,.421],5.25)
+ // 入口奥の銀色の棚。正面小口の金物、手前の上端・下端。棚上の物品は読取不能。
+ for(const h of [.262,.816,1.371,1.922,2.476,3.031]){
+  bar([2.182,25.573],[2.59,25.573],.008,h-.013,h+.028,[.58,.596,.595],5)
+ }
+ for(const z of [24.41,24.98,25.55])for(const x of [2.204,2.578]){
+  round(x,z,.027,.031,.067,7,[.322,.354,.38],5)
+ }
  // 外ガラスから見た発光中心。右窓の建具と段で奥行きを分ける。
  for(const m of [base,...meshes.filter(m=>m.name.startsWith('P20 吊り綱'))]){
   const mat=m.material
@@ -130,11 +161,18 @@ export function portugalFront(meshes,light){
        float w=clamp(dist*.0013,.003,.05);
        float bulb=1.-smoothstep(.069-w,.081+w,m);
        float up=smoothstep(.54,2.,P.y);
-       float frame=abs(fract(.82*u20)-.5);
+       float frame=abs(u20-8.47);
        vec3 reflectT=vec3(.092,.126,.151)*(.41+.63*(1.-up)+.32*abs(n.x));
        result=mix(result,reflectT,.44*(1.-power));
-       result*=.69+.31*smoothstep(.018,.035,frame);
+       // 隣接する17-0と18-0で強さの異なる窓の下側の反射。物体や文字は焼き込まない。
+       float band=(1.-smoothstep(.59,1.94,P.y))*(1.-smoothstep(.17,.58,power));
+       result=mix(result,vec3(.125,.157,.183),.42*band);
+       result*=.69+.31*smoothstep(.04,.093,frame);
        result+=vec3(1.,.472,.113)*(1.33*bulb+.487*exp(-7.6*m));
+     }
+     if(u20>4.82&&u20<10.3&&abs(s20-31.385)<.013&&P.y>.031&&P.y<.329){
+       float s=smoothstep(.03,.21,P.y);
+       result=result*.31+vec3(.24,.263,.307)*(.72+.5*s)*mix(1.,.204,power);
      }
      if(abs(u20-1.49)<2.83&&d20>18.1&&d20<27.27&&P.y<4.39){
        result*=.111+.889*power;
@@ -293,13 +331,20 @@ export function portugalFront(meshes,light){
      float down=clamp(strip-P.y,0.,.31);
      float inset=smoothstep(.47,.54,col.g);
      float bounced=(.32+.222*halo)+inset*(.20+.33*exp(-8.4*down));
-     result+=col*vec3(1.30,.986,.933)*bounced*(1.+.112*power);
+     result=result*.74+col*vec3(1.12,.821,.647)*bounced*(1.+.042*power);
    }else if(U.x<3.5){
-     result+=vec3(1.215,.877,.598)*(1.+.115*power);
+     result=result*.348+vec3(1.039,.689,.412)*(1.+.026*power);
    }else if(U.x<4.5){
      result+=col*vec3(.456,.479,.504)*(.84+.18*max(n.z,0.));
    }else if(U.x<5.5){
      result+=col*(.42+.39*pow(1.-min(1.,abs(dot(view,n))),2.));
+     if(U.x>5.15){
+       // 右端下枠の淡い帯。17-0の画素606〜629から明暗を確認できる距離だけ。
+       float u=dot(P.xz-vec2(221.682404,157.840469),vec2(.666623,.745395));
+       float lam=(u-8.867)*11.18,aa=fwidth(lam);
+       float bar=1.-smoothstep(.126,.242+.41*aa,abs(fract(lam)-.5));
+       result*=1.-.72*bar*(1.-smoothstep(.22,.64,aa));
+     }
    }else{
      // 会期後半。18-4の昼と9月の夜景。鏡面の映りは視線に応じて移す。
      vec3 halfRay=reflect(-view,n);

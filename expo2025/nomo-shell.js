@@ -198,8 +198,11 @@ function clothMaterial(light,cue){
   float eddy=.5+.5*cos(3.52*t+3.08+.25*offset);
   // 西面の銀の下縁は持ち上がる直前にいったん戻る。強い吹き返しの範囲を連続的に絞る。
   float localReturn=1.-smoothstep(.42,3.24,length(delta+vec3(-.072,0.,2.8)));
-  float recoil=.20*localReturn*wake*eddy*eddy*eddy;
-  float lift=mix(.24,strength*breeze*(1.-.94*wake*eddy*eddy)+.011*flick-.041*sin(5.76*t+seed)-recoil,nearWind);
+  // 6KWVFwTohpw 7.52〜9.36秒。銀276は8.4秒で戻り、9.36秒まで持ち上がる。
+  // 同じ風の近傍だけ短周期の応答を遅らせる。遠景と固定側は従来のまま。
+  float response=localReturn*wake;
+  float recoil=response*(.18*eddy*eddy*eddy+.065*breeze);
+  float lift=mix(.24,strength*breeze*(1.-.94*wake*eddy*eddy)+.011*flick-.041*sin(5.76*(t-.12*response)+seed)-recoil,nearWind);
   // 縦の5区間を円弧に沿わせる。実寸空間で積分し、軸に平行な長さは維持。
   vec3 axis=normalize(frame[0]+frame[2]);
   vec3 freeRay=frame*(position-fixedEnd);

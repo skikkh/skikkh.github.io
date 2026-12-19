@@ -1,5 +1,6 @@
 // 092 ブルガリア館。入口の扉と外側の白い格子の奥にある窓。既存の格子や文字には触れない。
 import * as T from './lib/three.module.min.js'
+import {air,vert,varying} from './light.js'
 export function bulgariaSash(meshes,light){
  const name='S12 白い格子の奥の窓と扉'
  const base=meshes.find(m=>m.userData.label==='3-77-0')
@@ -19,7 +20,7 @@ export function bulgariaSash(meshes,light){
    if(Math.abs(d+(id<8108?.0054:.308))>.002||x< -7.026||x>7.132||y<.268||y>6.645)return
   }
  }
- const P=[],U=[],J=[]
+ const P=[],U=[],J=[],panes=[]
  // 元面の矩形を窓ごとに区切る。外周は元の合わせ位置とUVを保持。
  const mix=(a,b,t)=>a.map((v,i)=>v+t*(b[i]-v))
  function grid(A,B,D,xCuts,yCuts,recess){
@@ -43,7 +44,8 @@ export function bulgariaSash(meshes,light){
     const l=xs[i-1],r=xs[i],edge=[[l,a],[r,a],[r,b],[l,b]],face=edge.map(t=>at(...t))
     if(i%2){quad(...face);continue}
     const inset=edge.map(([u,y])=>at(u,y,recess))
-    quad(...inset)
+    if(recess===.027)panes.push(inset.map(q=>q.slice(0,3)))
+    else quad(...inset)
     for(let k=0;k<4;k++){const m=(k+1)%4;quad(face[k],face[m],inset[m],inset[k])}
    }
   }
@@ -59,13 +61,14 @@ export function bulgariaSash(meshes,light){
  grid(point(8052,0),b,f,right,low,.032)
  grid(l,r,point(8054,1),[...left,.174,1.717,1.967,3.509,...right],[3.096,3.837,3.967,4.712,4.865,5.615,5.775,6.503],.032)
  // 扉は正面より約30cm奥。左右で元のUVが別の区画にある。
+ const doors=J.length
  for(const j of [8108,8126]){
   const L=point(j+1,2),R=point(j,0)
   grid(L,R,point(j,2),j===8108?[L[0]+.185,R[0]-.119]:[L[0]+.076,R[0]-.202],[.435,1.326,1.48,2.355],.027)
  }
- // 遠くでは幅3cmの見込みが細い縞になりやすい。窓面からの離れが増したら既存10面の表示に戻す。
+ // 遠くでは幅3cmの見込みが細い縞になりやすい。窓面からの離れが増したら扉を除く既存6面の表示に戻す。
  const close=J.length
- for(const i of ids)for(let j=0;j<3;j++){
+ for(const i of ids.slice(0,6))for(let j=0;j<3;j++){
   const k=I[i*3+j]
   J.push(P.length/3)
   P.push(p.getX(k),p.getY(k)+base.position.y,p.getZ(k));U.push(uv.getX(k),uv.getY(k))
@@ -81,9 +84,102 @@ export function bulgariaSash(meshes,light){
   const eye=camera.matrixWorld.elements,x=eye[12]-origin,t=eye[14]-z
   const near=Math.hypot(Math.max(0,Math.abs(c*x-s*t)-7.13),s*x+c*t,Math.max(0,eye[13]-6.64))<7.5
   if(near)g.setDrawRange(0,close)
-  else g.setDrawRange(close,ids.length*3)
+  else g.setDrawRange(doors,J.length-doors)
  }
  m.name=name;m.userData.group=77
  for(const i of ids)I[i*3+1]=I[i*3+2]=I[i*3]
  index.needsUpdate=true;meshes.push(m)
+ entranceBeads(meshes,light,panes,base,origin,z,c,s,k)
+}
+
+// S12 外観0・6・7・10。戸の四つのガラスと押縁を区別。
+// 左右で框幅が異なるため、既存gridの実頂点から建具を組み立てる。
+function entranceBeads(meshes,light,panes,base,origin,z,c,s,k){
+ if(panes.length!==4)return
+ const xyz=[],uv=[],ix=[]
+ function add(pts,kind){
+  const offset=xyz.length/3
+  for(const pt of pts){xyz.push(...pt);uv.push(kind,0)}
+  ix.push(offset,offset+1,offset+2,offset,offset+2,offset+3)
+ }
+ for(const pane of panes){
+  const [a,b,,d]=pane.map(q=>new T.Vector3(...q))
+  const du=b.clone().sub(a),dv=d.clone().sub(a)
+  const w=du.length(),h=dv.length()
+  if(w<1.3||w>1.4||h<.85||h>.91)return
+  du.normalize();dv.normalize()
+  const normal=new T.Vector3().crossVectors(du,dv).normalize()
+  if(normal.x>-.99)return
+  // 前縁は既存框を越えずに納める。幅は会期正面写真の比率から近似。
+  const rim=(inset,out)=>[[inset,inset],[w-inset,inset],[w-inset,h-inset],[inset,h-inset]].map(
+    ([x,y])=>a.clone().addScaledVector(du,x).addScaledVector(dv,y).addScaledVector(normal,out).toArray())
+  const edge=rim(0,.024),bevel=rim(.019,.012),seal=rim(.026,.009)
+  for(let j=0;j<4;j++){
+   const k=(j+1)%4
+   add([edge[j],edge[k],bevel[k],bevel[j]],0)
+   add([bevel[j],bevel[k],seal[k],seal[j]],1)
+  }
+  add(seal,2)
+ }
+ // S12外観0・10。入口脇の太い見付けと横材を、奥の窓や前列の細材から分ける。
+ // b77の区画境界で分割。奥行き・見付けは写真比率からの近似。
+ const pt=(u,y,d)=>[origin+(c*u+s*d)/k,y+base.position.y,z+(-s*u+c*d)/k]
+ function rail(l,r,a,b,front){
+  const ring=d=>[pt(l,a,d),pt(r,a,d),pt(r,b,d),pt(l,b,d)]
+  const face=ring(front),back=ring(-.007)
+  add(face,3)
+  for(let i=0;i<4;i++){
+   const j=(i+1)%4
+   add([back[i],back[j],face[j],face[i]],3)
+  }
+ }
+ for(const u of [-5.335,-3.54,-1.75,.052,1.842,3.65,5.423]){
+  const bottom=u>0&&u<3.7?3.086:.27
+  rail(u-.054,u+.054,bottom,6.64,.103)
+ }
+ for(const y of [.344,1.242,2.124,3.021,3.902,4.789,5.695,6.572]){
+  const min=y<3.09
+  for(const [a,b] of (min?[[-7.024,-.038],[3.77,7.13]]:[[-7.024,7.13]]))
+   rail(a,b,y-.043,y+.043,.064)
+ }
+ // 庇下の左右は二枚戸の外枠。開口を狭めず既存縦框内に収める。
+ for(const u of [.052,3.678])rail(u-.062,u+.062,.27,2.795,.108)
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geo.setIndex(ix);geo.computeVertexNormals()
+ const mat=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,fragmentShader:varying+air+`
+ uniform float captureFloor;
+ void main(){
+  if(P.y<captureFloor)discard;
+  vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+  vec3 v=normalize(cameraPosition-P);
+  vec3 r=reflect(-v,n);
+  float grazing=pow(1.-clamp(dot(v,n),0.,1.),5.);
+  float on=max(night,smoothstep(.13,.89,after));
+  vec3 c;
+  if(U.x>2.5){
+   float shade=.68+.18*n.y+.14*max(dot(n,sun),0.);
+   // 既設の投光帯と同じ境界にそろえる。上側ほど照度が下がる。
+   float u=dot(P.xz-vec2(-286.45,15.12),vec2(.07565,.997132));
+   vec3 band=mix(vec3(.878,.968,1.),vec3(.066,.94,.243),smoothstep(-3.17,-1.89,u));
+   band=mix(band,vec3(1.,.022,.026),smoothstep(1.96,3.13,u));
+   float up=.56+.62*(1.-smoothstep(.24,7.88,P.y));
+   c=mix(vec3(.82,.823,.804)*shade,band*up*(.49+.25*shade),on);
+  }else if(U.x>1.5){
+   // 50.97〜58.05秒、開口越しに白い光。円形映像の位置・内容は復元しない。
+   vec3 inner=mix(vec3(.085,.117,.138),vec3(1.05,.984,.87),on);
+   vec3 reflected=mix(vec3(.21,.208,.199)*(1.-.81*on),atmosphere(r),smoothstep(.0,.33,r.y));
+   // S12外観0の明るい路面。扉の下窓は視線の俯角に従って反射が増す。
+   float ground=smoothstep(.025,.23,-r.y)*(1.-on);
+   reflected=mix(reflected,vec3(.515,.528,.536),ground);
+   c=mix(inner,reflected,mix(.085,.56,ground)+(.78-.39*ground)*grazing);
+  }else if(U.x>.5)c=vec3(.033,.036,.038)*(.97-.53*on);
+  else c=vec3(.53,.55,.56)*(.62+.28*n.y+.22*max(0.,dot(n,sun)))*(1.-.72*on);
+  gl_FragColor=vec4(haze(c,P),1.);
+ }`})
+ const obj=new T.Mesh(geo,mat)
+ obj.name='S12 入口二枚戸の押縁とガラス'
+ obj.userData.group=77
+ meshes.push(obj)
 }

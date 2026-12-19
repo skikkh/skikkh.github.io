@@ -124,6 +124,9 @@ void main(){
      lit+=vec3(.148,.132,.195)*(1.-smoothstep(4.,6.,abs(x)))*(1.-smoothstep(.7,4.3,y));
      lit*=1.-.239*rail;
      lit+=tint*front*(.098+.12*tip)*(1.-smoothstep(4.,6.3,abs(x)));
+     // 正面中央の波の小口に球からの青い反射。両端の店舗はそのまま。
+     float throat=front*(1.-smoothstep(4.4,6.23,abs(x)));
+     lit+=throat*vec3(.087,.138,.29)*(.26+.74*face)*smoothstep(1.,6.,y);
      value=mix(day,lit,power);
    }else if(style<1.5){
      // 陰の外壁、中央アトリウムの側壁・床、店舗上部。奥の壁に直接光を投影しない。
@@ -207,6 +210,12 @@ void main(){
    }else if(style<7.5){
      // 乳白の正面板
      value=mix(vec3(.879,.892,.935)*(.574+.662*daylight),mix(vec3(1.78,1.72,1.65),vec3(1.739,1.524,1.223),step(8.,x)),power);
+   }else if(style<8.5&&length(Q.xz)<1.08&&y<.63){
+     // 990a の台側面には、上面と床の反射で明暗の差が残る。
+     float turn=abs(dot(normalize(n.xz+vec2(.0001)),vec2(.6,.8)));
+     vec3 metal=vec3(.264,.246,.219)*(.55+.27*turn+.33*nv);
+     float foot=.61+.39*smoothstep(.022,.162,y);
+     value=foot*mix(metal*.86,metal*vec3(.84,.76,1.03)+.086*tint,power);
    }else if(style<8.5){
      value=mix(vec3(.128,.126,.109)*daylight,tint*.083,power);
    }else if(style<9.5){
@@ -215,6 +224,20 @@ void main(){
      float front=smoothstep(8.3,9.64,z);
      vec3 bed=mix(tint,vec3(.939,.838,.689),.79*front);
      value=mix(rock*daylight,rock*(bed+.126)*(.49+.669*front)*(.884+.203*n.y),power);
+   }else if(style>14.5){
+     // 990a・51.89秒。傾斜路の奥は手前より暗く、床際は開口側からの光を受ける。
+     float openSide=smoothstep(-8.22,-4.04,z);
+     float bounce=(1.-smoothstep(.1,1.93,y))*.14;
+     vec3 rear=vec3(.34,.312,.29)*(.79+.34*daylight);
+     value=mix(rear,tint*.51+vec3(.094,.062,.032),power)*(.63+.59*openSide+bounce);
+   }else if(style>13.5){
+     value=mix(vec3(.548,.553,.569)*(.65+.31*daylight),vec3(.341,.369,.44)+tint*.228,power);
+   }else if(style>12.5){
+     value=vec3(.012,.011,.014);
+   }else if(style>11.95){
+     // 円台の上面に球の光が回り込む。鏡面度は990aからの近似。
+     float crown=smoothstep(.82,.98,abs(n.y));
+     value=mix(silver*.49,tint*.51,power)+tint*(.128+.36*crown)*(.59+.41*nv);
    }else{
      vec3 plant=mix(vec3(.133,.216,.097),vec3(.628,.513,.272),smoothstep(10.,11.5,style));
      value=mix(plant*(daylight+.066),plant*(tint+warm*.37),power)*(.39+.66*smoothstep(.02,.71,y));
@@ -424,7 +447,37 @@ function rooms(solid,glass){
  box(0,4.26,6.58,12.36,.211,.21,3)
  box(0,4.131,6.617,12.36,.034,.06,8)
  // VRの奥に見える傾斜路の白い腰壁、両脇の間接光と中央の円形台。
- box(0,2.242,-3.534,12.348,1.095,.126,4,.094)
+ // 06OC95970E・06OC95980A。実測される手前の斜めの腰壁と奥の壁を分離。
+ // 点群の高さは15cm刻み。勾配は幅1mごとの下端から推定。
+ const rise=.061
+ box(0,2.579,-4.098,12.35,1.51,.133,4,rise)
+ box(0,1.88,-5.147,12.35,.11,1.954,15,rise)
+ box(0,1.116,-6.246,12.35,2.185,.108,15)
+ box(0,5.929,-4.105,12.35,3.30,.084,4)
+ box(0,3.37,-8.22,12.35,2.95,.098,15)
+ box(0,4.292,-6.124,12.35,.088,3.94,15)
+ box(0,.016,-5.168,12.35,.029,2.215,4)
+ for(const x of [-6.175,6.175])box(x,2.144,-6.154,.042,4.286,4.157,15)
+ // 990a及びz-11jam9vI4の51.89秒。二組の自立した黒枠の仕切り。
+ // 配置と折れ角は画像上の近似。紙面・展示物や通行制限は追加しない。
+ for(const x0 of [-6.007,-2.862]){
+  let a=x0,z=-3.614
+  for(let j=0;j<3;j++){
+   const b=a+.756,k=z+(j%2?.123:-.123)
+   const at=(t,y,off=0)=>[a+(b-a)*t,y,z+(k-z)*t+off]
+   function band(l,r,lo,hi,depth,kind){
+    quad(at(l,lo,depth),at(r,lo,depth),at(r,hi,depth),at(l,hi,depth),kind)
+    quad(at(l,lo,-depth),at(l,hi,-depth),at(r,hi,-depth),at(r,lo,-depth),kind)
+    for(const t of [l,r])quad(at(t,lo,-depth),at(t,lo,depth),at(t,hi,depth),at(t,hi,-depth),kind)
+    for(const y of [lo,hi])quad(at(l,y,-depth),at(r,y,-depth),at(r,y,depth),at(l,y,depth),kind)
+   }
+   band(.028,.972,.127,1.98,.011,14)
+   for(const t of [0,.964])band(t,t+.036,.023,2.003,.027,13)
+   for(const y of [.083,.426,1.043,1.669,1.978])band(.036,.964,y,y+(y===.083?.07:.025),.026,13)
+   for(const [t,lo,hi]of [[.682,.15,.426],[.304,.451,1.043],[.682,1.068,1.669],[.304,1.694,1.978]])band(t,t+.023,lo,hi,.023,13)
+   a=b;z=k
+  }
+ }
  for(const sign of [-1,1]){
    box(sign*6.136,1.90,4.96,.045,1.473,.114,5)
    box(sign*6.098,.841,2.18,.115,.069,5.675,4)
@@ -437,7 +490,36 @@ function rooms(solid,glass){
      solid.ids.push(solid.point(...at(j,y+h),k),solid.point(...at(j+1,y+h),k),solid.point(0,y+h,0,k))
    }
  }
- cylinder(1.034,.024,.599,8);cylinder(1.152,.623,.052,3)
+ // 990a 正面の左右に見える三段の通気口。背面への反復はしない。
+ const at=(i,y,r=1.034)=>[r*Math.cos(i*Math.PI/24),y,r*Math.sin(i*Math.PI/24)]
+ for(let i=0;i<48;i++){
+   const vent=(i>=5&&i<8)||(i>=16&&i<19)
+   const strip=(lo,hi,r,k)=>quad(at(i,lo,r),at(i+1,lo,r),at(i+1,hi,r),at(i,hi,r),k)
+   if(!vent){strip(.024,.623,1.034,8);continue}
+   let last=.024
+   for(const h of [.249,.345,.441]){
+     const top=h+.035
+     strip(last,h,1.034,8)
+     strip(h,top,.987,13)
+     for(const y of [h,top])quad(at(i,y),at(i+1,y),at(i+1,y,.987),at(i,y,.987),8)
+     for(const j of [i,i+1])if([5,8,16,19].includes(j)){
+       quad(at(j,h),at(j,top),at(j,top,.987),at(j,h,.987),8)
+     }
+     last=top
+   }
+   strip(last,.623,1.034,8)
+ }
+ cylinder(1.152,.623,.052,12)
+ // 手前の小さな掲示台。本文を補わない。
+ box(0,.453,1.31,.021,.896,.021,3)
+ box(0,.891,1.31,.432,.306,.023,3)
+ box(0,.891,1.324,.394,.268,.011,4)
+ for(let j=0;j<24;j++){
+   const a=at(j*2,.004,.119),b=at((j+1)*2,.004,.119)
+   a[2]+=1.31;b[2]+=1.31
+   quad(a,b,[b[0],.025,b[2]],[a[0],.025,a[2]],3)
+   solid.ids.push(solid.point(a[0],.025,a[2],3),solid.point(b[0],.025,b[2],3),solid.point(0,.025,1.31,3))
+ }
  // 開放入口の下端で見える細い支柱と黒帯。
  for(const x of [-3.2,-1.23,.74,2.71])box(x,.455,6.56,.043,.91,.043,3)
  box(-.245,.861,6.56,5.94,.061,.018,8)
@@ -529,7 +611,7 @@ function split(source,group,light){
  // b81.dat の実測索引。960面は親が抽出した球、続く76,844面は左右と正面の波型。
  // 2層の窓と右店舗の旧ガラス面、天井・球に食い込む矩形だけを除く。
  for(let i=960;i<idx.length/3;i++){
-   if(i===77816||i===77817||i===77858||i===77859||(i>=77876&&i<=77879)||
+   if(i===77938||i===77939||i===77816||i===77817||i===77858||i===77859||(i>=77876&&i<=77879)||
       i===77882||i===77883||i===77890||i===77891||(i>=77894&&i<=77899)||
       (i>=77914&&i<=77915)||(i>=77918&&i<=77919)||(i>=77926&&i<=77929))continue
    const metal=i>=77806&&i<=77815||i===77824||i===77825||i===77850||i===77851||
@@ -546,6 +628,18 @@ function split(source,group,light){
  geo.setIndex(new T.BufferAttribute(idx.slice(0,960*3),1))
  source.geometry=refineSun(T,geo)
  source.material.uniforms.shellMode.value=2
+ // 990aの吹抜け側の拡散光。既存の継目と粒状の陰影を通す。
+ const seam='if(emitter>1.5){'
+ source.material.fragmentShader=source.material.fragmentShader.replace(seam,seam+`
+   vec3 shellN=normalize(P-vec3(-275.33687,8.27499,33.21515));
+   vec3 shellView=normalize(cameraPosition-P);
+   float lower=1.-smoothstep(-.66,.04,shellN.y);
+   float edgeLight=1.-abs(dot(shellN,shellView));
+   float shellOn=max(night,smoothstep(.04,.93,after));
+   vec3 pearlReturn=mix(vec3(.481,.448,.638),vec3(.245,.228,.408),shellOn);
+   result+=pearlReturn*lower*(.75+.25*edgeLight);
+   result+=vec3(.041,.083,.265)*shellOn*(.65+.35*shellN.y);
+ `)
  source.name='蘭　太陽'
  group.add(source)
 }

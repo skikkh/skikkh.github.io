@@ -5,6 +5,38 @@ const spans=[[1408,1480],[1620,4538],[5146,5650]]
 const label='第18便087 いのちめぐる冒険 北側の積層セル'
 const coating=`
 
+  // 設計者の写真1・23・24。北側の開いた鋼枠の隅金具と柱際の折返し。
+  // 3-68-0 の面1700・1703・3181・3182を基準に正面からの距離をとる。
+  vec2 cf=P.xz-vec2(-86.,84.);
+  vec2 cell=vec2(dot(cf,vec2(-.98078,-.19510)),dot(cf,vec2(.19510,-.98078)));
+  vec2 post=cell-vec2(1.324,15.173);
+  vec2 axis=normalize(vec2(2.073,-1.539));
+  float along=dot(post,axis);
+  float front=dot(post,vec2(-axis.y,axis.x));
+  float aa=max(.0006,.46*(fwidth(along)+fwidth(P.y)));
+  if(abs(front)<.0045&&P.y>.062&&P.y<2.486&&along>-.001&&along<2.585){
+   float edge=min(along,2.582-along);
+   float slot=length(vec2(max(0.,abs(edge-.106)-.023),P.y-2.412));
+   float plate=max(edge-.209,2.334-P.y);
+   float cut=1.-smoothstep(.022-aa,.022+aa,slot);
+   float joint=1.-smoothstep(.003,.003+aa,abs(plate));
+   float lip=1.-smoothstep(.006,.006+aa,abs(edge-.213));
+   float returnLine=1.-smoothstep(.004,.004+aa,abs(P.y-2.226));
+   result*=1.-.46*joint-.21*lip-.15*returnLine;
+   result=mix(result,vec3(.036,.034,.037),cut*.93);
+  }
+
+  // 設計者の写真1・12・23。開口左の面3743〜3746の菱形折板。
+  vec2 panelAt=cell-vec2(-3.2512,13.1745);
+  float widthAt=dot(panelAt,vec2(.99394,-.10998));
+  float depthAt=dot(panelAt,vec2(.10998,.99394));
+  vec2 unit=vec2(widthAt+P.y,widthAt-P.y)*4.13;
+  float pixel=max(fwidth(unit.x),fwidth(unit.y));
+  float folds=0.;
+  if(abs(depthAt)<.004&&widthAt>=-.002&&widthAt<2.427&&P.y<2.486){
+   vec2 slope=sin(6.2831853*unit);
+   folds=(slope.x*.65+slope.y*.35)*(1.-smoothstep(.18,.56,pixel));
+  }
   // 設計者の竣工写真 北側の夜景。下部の冷色と、白い鋼枠の内側からの暖色。
   if(power>.0001){
    vec2 q=P.xz-vec2(-86.,84.);
@@ -32,6 +64,7 @@ const coating=`
    lit+=vec3(.95,.684,.431)*.82*groundHot;
    result=mix(result,lit,power*edge*.90);
   }
+  result*=1.+.34*folds;
 
 `
 export function cellCourt(meshes,light){

@@ -441,7 +441,7 @@ outline([...crossbar,.235])
 for(const [x,z]of turns)outline([x,z,0,.268,.268])
 for(const [a,b]of queueSegments)outline([...between(turns[a],turns[b]),.017])
 
-function crowdLine(buf,shadow){
+function crowdLine(buf,shadow,group,material){
  const {tube,box,poly}=buf
  const black=0x15151b,band=0x9c142d
  const f=frame(...darkShade)
@@ -458,15 +458,18 @@ function crowdLine(buf,shadow){
   poly([edge(i-1,j),edge(i-1,j+1),edge(i,j+1),edge(i,j)],j%2?0x191b25:0x23232b)
  tube(f(0,2.421,0),f(0,2.467,0),.056,0x16141b,.034,9)
  shadow(darkShade[0],darkShade[1],.816,.81,.49,-darkShade[2]*rad,.005,.203)
- for(const [i,[x,z,base=0]]of turns.entries()){
-  const up=h=>[x,h+base,z]
+ // Chowa-10 15-4。入口側の列は仮設。通行判定に加えない。
+ function belts(rows,spans,short,parts,contact){
+ const {tube,box,poly}=parts
+ for(const [i,[x,z,base=0]]of rows.entries()){
+  const up=h=>[x,(short?.964:1)*h+base,z]
   tube(up(0),up(.022),.134,black,.133,12)
   tube(up(.022),up(.046),.133,black,.029,12)
   tube(up(.045),up(.889),.022,0x15151c,.024,9)
   tube(up(.809),up(.918),.036,black,.036,10)
   tube(up(.918),up(.925),.032,0x797985,.033,9)
-  shadow(x,z,.263,.263,.42,0,base+.005,.093)
-  if(i<2){
+  contact(x,z,.263,.263,.42,0,base+.005,.093)
+  if(!short&&i<2){
    const m=frame(x,z,50.43)
    box(m,0,.973,0,.014,.117,.026,black)
    box(m,0,1.101,0,.197,.213,.022,0xb8c1d2)
@@ -476,15 +479,25 @@ function crowdLine(buf,shadow){
    }
   }
  }
- for(const [a,b]of queueSegments){
-  const u=turns[a],v=turns[b]
+ for(const [a,b]of spans){
+  const u=rows[a],v=rows[b]
   const r=between(u,v),m=frame(...r),l=r[3]
-  const line=(t,d,h)=>m((t-.5)*l,.829+h-.012*4*t*(1-t)+(u[2]||0)*(1-t)+(v[2]||0)*t,d)
+  const line=(t,d,h)=>m((t-.5)*l,(short?.798:.829)+h-.012*4*t*(1-t)+(u[2]||0)*(1-t)+(v[2]||0)*t,d)
   for(let i=0;i<7;i++){
    const j=i/7,k=(i+1)/7
    for(const s of [-.004,.004])poly([line(j,s,0),line(k,s,0),line(k,s,.049),line(j,s,.049)],band)
    poly([line(j,-.004,.049),line(k,-.004,.049),line(k,.004,.049),line(j,.004,.049)],0xbc243d)
   }
+ }
+ }
+ belts(turns,queueSegments,false,buf,shadow)
+ function nearLine(){
+ const local=new T.Group(),parts=body(),contact=contacts(local)
+ belts([[157.547,138.26],[157.262,138.472],[156.707,138.181],[156.378,138.341],[156.549,138.611],[156.931,138.523],[157.298,139.272],[157.584,139.955]],[[0,1],[1,2],[2,3],[3,4],[5,6],[6,7]],true,parts,contact)
+ local.add(parts.mesh(material,'スイス館入口の列'))
+ contact.add()
+ group.add(local)
+ return local
  }
  const [x,z,a,l]=crossbar,m=frame(...crossbar)
  box(m,0,.446,0,l,.073,.215,0x463e3d)
@@ -494,6 +507,7 @@ function crowdLine(buf,shadow){
   box(m,s*(l/2-.228),.014,0,.15,.028,.196,0x171519)
  }
  shadow(x,z,l,.238,.48,-a*rad,.006,.21)
+ return nearLine
 }
 
 function folded({poly,tube,box},shadow,[x,z,a],height=2.54){
@@ -535,11 +549,16 @@ export function restCorner(parent,light){
  folded(buf,shadow,cafeShade)
  umbrella(buf,shadow)
  counterLine(buf,shadow,group,light)
- crowdLine(buf,shadow)
- const curtain=counterRoof(buf,group,light)
  const material=light.material(10,null,[1,1,1],true)
+ const makeLine=crowdLine(buf,shadow,group,material)
+ let line
+ const curtain=counterRoof(buf,group,light)
  group.add(buf.mesh(material,'休憩所の東・中空の椅子と表示柱、囲い、傘'))
  shadow.add()
  parent.add(group)
- return p=>{curtain(p);group.visible=(p.x-137)**2+(p.z-109)**2<142**2&&p.y<92}
+ return p=>{
+  const close=(p.x-157)**2+(p.z-139)**2+p.y*p.y<(line?.visible?47:43)**2
+  if(close&&!line)line=makeLine()
+  if(line)line.visible=close
+  curtain(p);group.visible=(p.x-137)**2+(p.z-109)**2<142**2&&p.y<92}
 }

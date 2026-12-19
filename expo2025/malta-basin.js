@@ -55,6 +55,16 @@ export function maltaBasin(m,near,vertex,idx){
   }
   glazing(-9.418,-3.19,-.99,-.026,3.384,.085,true)
   glazing(6.02,-3.188,-.987,-.026,3.384,.11,true)
+ }else{
+  // 2-2-0の入口を塞いでいた前板2面。外周を残し、奥の戸まで折り返す。
+  const I=m.geometry.index.array
+  for(const j of [1970,1971])I[3*j+1]=I[3*j+2]=I[3*j]
+  const front=[[-3.074,-.09,.897],[-.763,-.09,.909],[-.763,4.855,.909],[-3.074,4.855,.897]]
+  const rim=[[-2.874,.068,.898],[-.963,.068,.908],[-.963,4.621,.908],[-2.874,4.621,.898]]
+  const rear=[[-2.639,.068,-.77],[-.639,.068,-.77],[-.639,3.362,-.77],[-2.639,3.362,-.77]]
+  join(front,rim,3);join(rim,rear,8)
+ }
+ {
   // 正面戸の閉じた状態。奥の面は元の戸当たりを基準にする。
   const rect=(x1,x2,y1,y2,z)=>[[x1,y1,z],[x2,y1,z],[x2,y2,z],[x1,y2,z]]
   const outline=rect(-2.639,-.639,.068,3.362,-.77)
@@ -63,7 +73,20 @@ export function maltaBasin(m,near,vertex,idx){
    edge([outline[i],outline[(i+1)%4]],[inner[i],inner[(i+1)%4]],3)
    edge([inner[i],inner[(i+1)%4]],[inner[i],inner[(i+1)%4]].map(([x,y])=>[x,y,-.869]),8)
   }
-  face(6,...rect(-2.515,-.763,.068,3.19,-.869))
+  // 実写1・4・5。奥の戸当たり、上枠と中央の召し合わせ。
+  const lip=rect(-2.515,-.763,.068,3.19,-.842)
+  const reveal=rect(-2.469,-.809,.068,3.138,-.842)
+  for(let i=1;i<=3;i++){
+   const j=(i+1)%4
+   edge([lip[i],lip[j]],[reveal[i],reveal[j]],7)
+   edge([reveal[i],reveal[j]],[reveal[i],reveal[j]].map(([x,y])=>[x,y,-.869]),8)
+  }
+  for(const [a,b] of [[-2.469,cx-.009],[cx+.009,-.809]]){
+   face(6,...rect(a,b,.068,3.138,-.869))
+   const u=a<cx?b:a
+   face(8,[u,.068,-.869],[u,3.138,-.869],[u,3.138,-.891],[u,.068,-.891])
+  }
+  face(8,...rect(cx-.009,cx+.009,.068,3.138,-.891))
   const cap=rect(-1.87,-1.408,3.224,3.311,-.732)
   join(cap,rect(-1.87,-1.408,3.224,3.311,-.77),8);face(7,...cap)
  }
@@ -117,13 +140,17 @@ vec3 maltaSurface(float kind,vec3 normal,vec3 view,float evening){
  }
  if(kind>8.5)return vec3(1.0,.89,.698)*mix(.44,2.8,evening);
  if(kind>7.5)return metal*.72;
+ // 実写1・4・5。奥側の内枠だけに室内からの暖色を残す。
+ if(kind>6.5&&st.x<.92&&local.y<-.831)return vec3(.313,.249,.181)*(.48+.36*evening)+glancing*.041;
  if(kind>6.5)return vec3(.34,.328,.302)*(.25+day*exposure)+glancing*.081;
  if(kind>5.5){
    vec3 ray=reflect(-view,normal);
    float front=step(st.x,1.2);
    vec3 skyColour=atmosphere(normalize(vec3(ray.x,abs(ray.y),ray.z)));
    vec3 glass=mix(vec3(.107,.121,.123),vec3(.044,.041,.046),front);
-   return glass*(.44+day*.79)+skyColour*(.088+.27*glancing)+vec3(.052,.046,.041)*smoothstep(.1,.55,-ray.y);
+   // 前面の建具。内側に光が残る状態。側面の戸は対象外。
+   float bounce=front*(.037+.227*evening)*(.86+.14*smoothstep(.05,2.8,P.y));
+   return vec3(1.,.752,.521)*bounce+glass*(.44+day*.79)+skyColour*(.088+.27*glancing)+vec3(.052,.046,.041)*smoothstep(.1,.55,-ray.y);
  }
  if(kind>4.5){
    // 水面から反射した光線と実測の円筒の交点。手前の扉・腰壁で表示を切る。
@@ -152,7 +179,16 @@ vec3 maltaSurface(float kind,vec3 normal,vec3 view,float evening){
    float fall=grainMd(vec2(st.x*78.,P.y*1.7+time*1.3));
    float band=smoothstep(.746,.755,P.y)*(1.-smoothstep(.776,.788,P.y));
    metal*=1.-band*.65;
-   metal+=vec3(.06,.071,.09)*(.19+day)*(.2+.52*fall)*(1.-smoothstep(.009,.054,fwidth(st.x)));
+   // 実写3、4。傾斜面を流れる水の明るい筋と、さざ波に映る空を分離。
+   float aa37=1.-smoothstep(.009,.054,fwidth(st.x));
+   float crest37=grainMd(vec2(local.x*13.,P.y*1.7+time*1.3));
+   float noise37=grainMd(vec2(local.x*78.,P.y*64.+time*48.94))-.5;
+   vec3 nw37=normalize(normal+vec3(.958,.0,.2867)*((fall-.5)*.36+(crest37-.5)*.19)*aa37+vec3(.0,.26*noise37,.0)*aa37);
+   vec3 r37=reflect(-view,nw37);
+   vec3 env37=atmosphere(normalize(vec3(r37.x,max(.019,r37.y),r37.z)));
+   float fres37=.115+.54*pow(1.-sat(abs(dot(nw37,view))),3.);
+   metal+=env37*(.26+.74*day)*fres37*(.79+.42*crest37)*(1.-band);
+   metal+=vec3(.84,.795,.716)*day*pow(sat(dot(sun,r37)),38.)*aa37;
  }
  return metal;
 }

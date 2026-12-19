@@ -1,3 +1,4 @@
+import {tableRow} from './waterside-tables.js'
 import {addShinePorch} from './shine-porch.js'
 import {coolSeats} from './cool-spot-interior.js'
 // 案内用の建物番号と実測した座標の両方で照合する。対象外の壁・後ろの入口・演出は既存のまま。
@@ -926,6 +927,7 @@ function watersideWest({meshes,local,quad,face,info}){
     rail(c-.135,c+.135,2.803,2.97,0,.397,frame)
     rail(c-.113,c+.113,2.819,2.941,.397,.412,0xc4c2b6)
   }
+  tableRow(face,quad,rail)
   // 会場写真で読める右側の二段の表示。右隣の献立と価格は読めない。
   rail(15.061,15.854,1.508,2.18,0,.024,0xe1dfdb)
   const glyphs={

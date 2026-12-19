@@ -48,12 +48,55 @@ export function earthShelf(meshes,light){
   ;[...word].forEach((ch,i)=>letter(1,ch,start+.073*i,y,.056,.009,depth+.004))
  }
  ;[...'EARTH MART'].forEach((ch,i)=>{if(ch!==' ')letter(2,ch,4.921+i*.152,1.431,.149,.026,.008)})
+ // 217-0・4。下・中・上段の軒裏の測点をつなぎ、木口と下面を別の面にする。
+ for(const [l,r,y,d,h,w] of [[-.891,10.319,2.449,5.241,.219,.31],[-.386,9.813,3.353,4.74,.181,.183],[.26,9.163,4.104,4.095,.208,.221]]){
+  const at=(u,a,v)=>[u,y+a,d-.00234*(u-l)+v]
+  const point=(j,n)=>{
+   const u=l+(r-l)*j/n
+   const base=-h+.012*Math.sin(17.7*u)+.009*Math.cos(39.2*u)
+   const tip=.021+.011*Math.sin(u*29.)
+   return [at(u,0,0),at(u,base,tip),at(u,base+.041,-w),at(u,0,-w)]
+  }
+  const n=Math.ceil((r-l)/.087)
+  let past=point(0,n)
+  quad(4,...past)
+  for(let j=1;j<=n;j++){
+   const next=point(j,n)
+   for(let k=0;k<3;k++)quad(k===0?3:4,past[k],next[k],next[k+1],past[k+1])
+   past=next
+  }
+  quad(4,...past)
+ }
+ // 公式217-0・4。入口両側の列と左側の折返し。誘導帯の横断と通行判定の追加はしない。
+ const posts=[[3.931,5.442],[4.045,4.176],[3.985,2.838],[3.997,1.043],[6.259,4.404],[6.261,2.955],[6.187,1.125],[2.575,5.64],[2.354,4.323],[.586,4.289],[.363,5.524]]
+ for(const [u,d]of posts){
+  const start=P.length/3
+  let h=0
+  for(const [rad,y]of [[.159,-.008],[.159,.021],[.026,.041],[.026,.87],[.048,.87],[.048,.964],[.002,.964]]){
+   for(let j=0;j<10;j++){
+    const a=j*Math.PI/5,r=u+rad*Math.cos(a),w=d+rad*Math.sin(a)
+    P.push(x+c*r+s*w,y,z+c*w-s*r)
+    U.push(5,0)
+    if(h){
+     const l=start+(h-1)*10+j,t=start+(h-1)*10+(j+1)%10
+     I.push(l,l+10,t,t,l+10,t+10)
+    }
+   }
+   h++
+  }
+  for(let j=1;j<9;j++)I.push(start+60,start+61+j,start+60+j)
+ }
+ for(const [a,b]of [[0,1],[1,2],[2,3],[4,5],[5,6],[7,8],[9,10]]){
+  const [u,d]=posts[a],[r,w]=posts[b]
+  quad(6,[u,.886,d],[r,.886,w],[r,.94,w],[u,.94,d])
+ }
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(P,3))
  geo.setAttribute('uv',new T.Float32BufferAttribute(U,2));geo.setIndex(I)
  const mat=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:vert,uniforms:{...light.uniforms},fragmentShader:varying+air+`
  uniform float captureFloor;
  void main(){
+  float fibreWidth=fwidth(dot(P.xz,vec2(.526975,-.849881))*226.+P.y*27.);
   if(P.y<captureFloor)discard;
   float dusk=max(after,night);
   float dist=length(cameraPosition-P);
@@ -72,6 +115,15 @@ export function earthShelf(meshes,light){
    float left=smoothstep(.178,.49,u);
    float shade=(.52+.48*eave)*(.39+.61*left);
    col*=mix(.23+.55*shade,shade,dusk);
+  }
+  if(U.x>4.5){col=(U.x<5.5?vec3(.078,.074,.088):vec3(.047,.04,.058))*mix(1.,.46,dusk);}else if(U.x>2.5){
+   float u=dot(P.xz-vec2(-53.232033,47.4823),vec2(.526975,-.849881));
+   float freq=u*226.+P.y*27.;
+   float grain=sin(freq)*.064+sin(freq*1.933)*.045;
+   float tuft=sin(37.*u+P.y*2.)*.086+sin(91.*u)*.048;
+   float cut=1.-smoothstep(.65,3.1,fibreWidth);
+   float edge=U.x<3.5?1.:.67;
+   col=vec3(.353,.249,.178)*edge*(1.+tuft+grain*cut)*mix(1.,.37,dusk);
   }
   gl_FragColor=vec4(haze(col,P),1.);
  }`})

@@ -117,10 +117,10 @@ function lettering(){
   })
   for(const tile of [coffee,ice])area(tile,'#dd82b3',(w,h)=>{
     ctx.scale(w/203,h/236)
-    for(const [j,s] of ['Sorbetto Mango','Olio di Oliva & Sale','Tiramisù','Lemon Sorbet','Sorbetto Arancia Rossa','Fragola','Pistacchio','Amarena'].entries()){
+    for(const [j,s] of ['Sorbetto Tarocco Orange','Olio di Oliva & Sale','Tiramisù','Lemon Sorbet','Sorbetto Mango','Fragola','Pistacchio','Amarena'].entries()){
       const x=2+100*(j>>2),y=2+58*(j%4)
       rect(x,y,98,56,'#fffff9');text(s,x+49,y+17,12,91,dark,'Georgia,serif')
-      const col=['#e3970f','#8eaa37','#653f28','#ecd122','#d86a24','#e82827','#aabd62','#79201c'][j]
+      const col=['#d86a24','#8eaa37','#653f28','#ecd122','#e3970f','#e82827','#aabd62','#79201c'][j]
       ctx.fillStyle=col;ctx.beginPath();ctx.arc(x+23,y+37,8,0,2*Math.PI);ctx.fill()
     }
   })
@@ -350,11 +350,27 @@ export function italianKiosks(meshes,light){
     }
     box(seam,18.165,18.192,.859,1.234,b+.03,b+.074)
     if(gelato){
-      end(white,b+.038,17.246,19.00,1.704,2.234,plate)
+      end(white,b+.038,17.258,18.988,1.709,2.219,plate)
       end(white,b+.087,16.984,19.363,2.511,2.901,title)
-      for(const h of [2.14,2.36])box(lip,16.508,L+.022,h,h+.027,b-.282,b-.246)
-      end(white,b-.234,16.474,16.97,2.047,2.553,sign)
-      end(white,b-.293,16.97,16.474,2.047,2.553,sign)
+      // 左の袖は一枚の切り抜き。裏から見た時はスプーンが右。文のある面は反転しない。
+      const back=b-.272,face=b-.255
+      box(lip,16.845,L+.012,2.213,2.373,back+.003,face-.003)
+      end(white,face,16.474,16.97,2.047,2.553,sign)
+      end(white,back,16.97,16.474,2.047,2.553,[sign[0]+sign[2],sign[1],-sign[2],sign[3]])
+      // 図柄と同じ座標で小口を閉じる。点群に板厚はなく、斜めからの実写に合わせた近似。
+      const line=[[4,80],[9,80],[12,62],[18,51],[25,46],[13,25],[14,16],[22,9],[31,8],[38,13],
+        [49,40],[53,40],[61,26],[73,19],[88,16],[101,18],[113,24],[121,35],[125,51],
+        [140,56],[150,64],[157,80],[167,80],[167,109],[155,109],[141,167],[33,167],[16,109],[4,109]]
+      const edge=([x,y],d)=>[16.474+.496*x/172,2.553-.506*y/180,d]
+      for(let i=0;i<line.length;i++){
+        const p=line[i],q=line[(i+1)%line.length]
+        quad(black,edge(p,back),edge(p,face),edge(q,face),edge(q,back))
+      }
+      // 正面の白い案内板を囲む銀色の枠と上の返し。既存の窓縦枠と離す。
+      for(const u of [17.246,19])box(rail,u-.012,u+.012,1.689,2.244,b+.01,b+.062)
+      box(rail,17.234,19.012,2.244,2.267,b+.01,b+.084)
+      box(lip,17.258,18.988,2.219,2.244,b+.018,b+.054)
+      box(rail,17.258,18.988,1.689,1.709,b+.01,b+.062)
       box(lip,19.24,19.692,1.813,2.285,b-.371,b-.251)
       end(white,b-.247,19.254,19.678,1.831,2.265,illy,true)
       end(white,b-.376,19.678,19.254,1.831,2.265,illy,true)

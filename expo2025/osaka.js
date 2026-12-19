@@ -1,7 +1,7 @@
 // 大阪ヘルスケアパビリオン E02。座標・照明の照合条件は作業側の統合.md。
 import * as T from './lib/three.module.min.js'
 import {osakaEntry} from './osaka-entry.js'
-import {unpack} from './data.js'
+import {unpack,texture,releaseTexture} from './data.js'
 import {air,shade,vert,varying,wrap} from './light.js'
 
 const V=(...p)=>new T.Vector3(...p),tau=Math.PI*2
@@ -204,7 +204,14 @@ function solid(light,signal,frame){
       result=mix(result,result*.46+base*mix(pool,lit,spread),power);
     }
   `:`
-    if(U.x>4.5){
+    if(U.x>12.5){
+      vec3 ref=atmosphere(reflect(-view,n));
+      float edge=pow(1.-sat(abs(dot(view,n))),5.);
+      result=result*.66+ref*base*(.241+.54*edge);
+    }else if(U.x>11.5){
+      float fibre=texture2D(grain,vec2(.178*P.z,2.24*P.x+.716*P.z+3.51*P.y)).r;
+      result=(result+.098*base*(1.-power))*(.879+.25*fibre);
+    }else if(U.x>4.5){
       float top=1.-smoothstep(.005,.22,abs(P.y-1.17));
       float shine=pow(1.-sat(abs(dot(view,n))),3.);
       vec3 purple=vec3(.179,.054,.94);
@@ -441,14 +448,175 @@ function lid(at,batch,i){
   }
 }
 
-// 槽上の小札と白い掲示板。カメラ近くでだけ案内用の画像を生成し、遠くへ離れたらGPUから外す。
+// 2025年8月の印刷と映像。主板・上段のモニターと水槽札を近くでのみ読み込む。
+// 4K散策 35・39・47秒。壁からの離れは舗装の境と掲示の脚を照合。背面の記載は不明。
+// 車体の後面と通路脇の支柱を別々に採寸。上屋の下にある白い掲示には鎖を掛けない。
+const aleCos=.902407467,aleSin=.4308837,aleScale=.775
+const aleVan=(w,h,t)=>westAt(-4.505+aleCos*w*aleScale-aleSin*t,h,-.019-aleSin*w*aleScale-aleCos*t)
+const aleBars=[[-1.9258,1.1892],[-.9442,1.2158],[-.4142,1.1724],[-1.8468,.2352],[-2.747,-.304]]
+function aleHit(x,z){
+  if(x<301.2||x>310.2||z< -194.6||z> -186.65)return false
+  if(x>=305.734&&x<307.966&&z>=-188.386&&z< -186.774)return true
+  const u=westU(x,z),d=westD(x,z)
+  if(u> -6.02&&u< -3.82&&d>.12&&d<1.486)return true
+  if(aleBars.some(([a,b])=>Math.hypot(u-a,d-b)<.39))return true
+  if(u>aleBars[0][0]&&u<aleBars[2][0]&&Math.abs(d-1.194)<.22)return true
+  const w=(u+4.505)*aleCos-(d+.019)*aleSin,t=-(u+4.505)*aleSin-(d+.019)*aleCos
+  return w>-.22&&w<2.6*aleScale+.22&&t>-.22&&t<4.05||w>.569&&w<1.633&&t>-.99&&t<=0
+}
+function aleStand(group,light,walls,mobile){
+  const atlas=batch(),metal=batch()
+  function paper(at,x,y,w,h,flip=false){
+    const p=(u,v)=>atlas.pt(at(u,v),0xffffff,(x+w*(flip?v:u))/2048,(y+h*(flip?u:v))/1536)
+    atlas.face(p(0,1),p(1,1),p(1,0),p(0,0))
+  }
+  function box(pos,x,y,z,w,h,d,c,key=0){
+    const a=pos(x,y,z),b=pos(x+w,y,z),e=pos(x,y+h,z),f=pos(x+w,y+h,z)
+    const i=pos(x,y,z+d),j=pos(x+w,y,z+d),k=pos(x,y+h,z+d),l=pos(x+w,y+h,z+d)
+    metal.quad(i,j,l,k,c,key)
+    metal.quad(b,a,e,f,c,key)
+    metal.quad(a,i,k,e,c,key)
+    metal.quad(j,b,f,l,c,key)
+    metal.quad(e,k,l,f,c,key)
+    metal.quad(a,b,j,i,c,key)
+  }
+  const silver=0xbebebc,enamel=0xe7e7e0,blue=0x183976
+  // 映像で白い面が途中まで見える筐体。短辺には別の印刷が回る。
+  const front=(u,h,d)=>V(307.75-u,h,-188.17-d)
+  box(front,0,.017,-1.18,1.8,2.552,1.18,0xcad2d6)
+  box(front,.032,0,-1.14,1.736,.019,1.118,0x454447)
+  paper((u,v)=>front(u*1.8,2.569-2.552*v,.005),1194,8,836,1205)
+  paper((u,v)=>front(-.004,2.569-2.552*v,(u-1)*1.18),8,1222,696,302,true)
+  for(const y of [.075,1.816])box(front,.048,y,.007,1.703,.004,.004,0x747571,13)
+  for(const x of [.048,1.747])box(front,x,.075,.007,.004,1.741,.004,0x747571,13)
+  metal.bar(front(.122,1.002,.005),front(.122,1.002,.033),.027,0x8b8e96,12,13)
+  box(front,.108,.999,.033,.021,.006,.004,0x232323)
+  for(const [center,w,H] of [[-4.47,.86,1.604],[-5.48,.656,1.079]]){
+    const white=w>.8
+    const pos=(x,h,d=0)=>westAt(center+x,h,1.278-.236*(h-.06)+d)
+    const plate=(u,v)=>pos((u-.5)*w,.06+H*(1-v),.004)
+    const foot=(x,h)=>westAt(center+x,h,.411+(white?.319:.537)*(h-.027))
+    box(pos,-w/2,.06,-.019,w,H,.019,white?enamel:0x976132)
+    if(white)paper(plate,8,8,632,1200)
+    else paper(plate,664,12,475,811)
+    for(const edge of [-1,1]){
+      const x=edge*(w/2-.039)
+      const top=pos(x,H+.023,-.036)
+      metal.bar(pos(x,.02,-.033),top,.016,silver,5,13)
+      metal.bar(foot(x,.017),top,.016,silver,5,13)
+      metal.bar(pos(x,.26,-.043),foot(x,.26),.009,silver,5,13)
+      box(westAt,center+x-.026,0,.378,.052,.03,.112,0x29292b)
+      box(westAt,center+x-.026,0,1.193,.052,.03,.104,0x29292b)
+    }
+    for(const h of [.044,.244])metal.bar(foot(.5*w-.04,h),foot(.04-.5*w,h),.016,silver,6,13)
+    box(westAt,center-.266,.034,.602,.532,.21,.454,0xe4e3de)
+    box(westAt,center-.093,.146,.595,.186,.063,.011,0x918d7e)
+    if(white)continue
+    const at=(u,v,t=.038)=>pos((u-.5)*.796,1.613-.574*v,t)
+    const badge=[[.007,.508],[.044,.333],[.144,.166],[.311,.045],[.522,.006],[.708,.045],[.864,.161],[.959,.297],[.996,.5],[.984,.655],[.922,.78],[.833,.819],[.735,.811],[.612,.751],[.505,.735],[.413,.75],[.272,.812],[.159,.825],[.062,.749],[.023,.674]]
+    const corner=(u,v)=>atlas.pt(at(u,v),0xffffff,(659+u*509)/2048,(842+v*342)/1536)
+    const mid=corner(.5,.477)
+    const stem=metal.pt(at(.5,.477,.005),0xd2b17b)
+    const f=badge.map(p=>corner(...p))
+    for(let j=0;j<f.length;j++){
+      const k=(j+1)%f.length
+      const a=at(...badge[j],.005),b=at(...badge[k],.005)
+      atlas.ids.push(mid,f[k],f[j])
+      metal.quad(at(...badge[j]),at(...badge[k]),b,a,0x886640,12)
+      metal.ids.push(stem,metal.pt(a,0xdabb86),metal.pt(b,0xdabb86))
+    }
+  }
+  // 側を開いた青い車体、薄い庇、後ろの扉、梯子と移動式の送風機。
+  const van=aleVan
+  const part=(x,y,z,w,h,d,c,key=0)=>box((a,b,k)=>van(a,b,-k),x,y,-z-d,w,h,d,c,key)
+  part(0,.438,0,2.596,.111,3.8,blue)
+  part(0,2.258,0,2.596,.247,3.8,blue)
+  part(2.551,.54,0,.048,1.718,3.801,0xd2d0c7)
+  part(0,.54,3.74,2.558,1.718,.072,blue)
+  for(const w of [0,.436,2.521])part(w,.496,.002,.07,1.78,.098,blue)
+  part(0,.54,.02,.42,1.718,.04,blue)
+  part(.48,.545,.88,1.87,.847,2.846,0xa3a4a3)
+  part(.42,1.301,.547,1.91,.105,2.971,0xd4d3cc,13)
+  for(let i=0;i<2;i++){
+    const q=1.579+i*.5
+    part(q,.55,-.066,.493,1.778,.065,0xd2d0c7,13)
+    part(q,2.306,-.074,.5,.024,.064,silver,13)
+    part(q+.434,1.48,-.086,.053,.1,.029,0xa09c91,13)
+    part(q+.434,1.513,-.115,.144,.034,.061,silver,13)
+    part(.028+.374*i,.448,-.155,.034,1.959,.036,silver,13)
+    part(.264+1.853*i,.314,-.03,.215,.106,.066,0x972f20)
+    part(.182+1.85*i,2.382,-.028,.162,.059,.019,0x993c31)
+    part(.4+1.362*i,2.51,1.61,.66,.216,.941,0x929496)
+    for(const t of [.876,3.034]){
+      const x=.13+i*2.332
+      metal.bar(van(x-.123,.316,t),van(x+.123,.316,t),.311,0x202127,14)
+      metal.bar(van(x-.141,.316,t),van(x+.141,.316,t),.163,0x696963,12,13)
+    }
+  }
+  for(let j=0;j<6;j++)part(.036,.55+j*.319,-.154,.382,.024,.038,steel,13)
+  part(.996,2.401,-.052,.173,.056,.062,enamel)
+  const canopy=(s,h,t)=>van(-s,h-.123*s,t)
+  box(canopy,0,2.291,.032,1.767,.046,3.611,0x8d9297,13)
+  for(const z of [.134,3.55])metal.bar(van(.016,1.025,z),canopy(1.734,2.309,z),.022,silver,6,13)
+  part(1.095,.091,-.755,.575,.859,.649,0xc3bfae)
+  part(1.108,.941,-.74,.547,.039,.63,0xd3d2c9,13)
+  part(1.665,.417,-.657,.02,.534,.46,0x414646)
+  for(const w of [1.173,1.592])for(const t of [-.692,-.173])metal.bar(van(w-.021,.048,t),van(w+.018,.048,t),.047,0x353333)
+  for(const side of [-1,1]){
+    const hose=t=>van(1.38+side*(.085+.32*t),.978+.413*t+.029*Math.sin(t*3),-.435+.164*t*t)
+    for(let i=0;i<7;i++)metal.bar(hose(i/7),hose((i+1)/7),i%2===0?.097:.094,i===0||i===6?0x43a8a1:enamel,10)
+  }
+  for(let idx=0;idx<aleBars.length;idx++){
+    const [u,d]=aleBars[idx]
+    const stand=[[.166,0],[.165,.025],[.126,.065],[.067,.084],[.022,.087],[.022,.716],[.046,.746],[.04,.775],[.018,.795],[0,.797]]
+    for(let k=1;k<stand.length;k++){
+      const at=(j,r)=>westAt(u+stand[r][0]*Math.sin(j*tau/12),stand[r][1],d+stand[r][0]*Math.cos(j*tau/12))
+      for(let j=0;j<12;j++)metal.quad(at(j,k-1),at(j+1,k-1),at(j+1,k),at(j,k),k<5?0x403d3b:0xf5f3ec)
+    }
+    if(idx>=2)continue
+    const [a,b]=aleBars[idx+1]
+    const chain=t=>westAt(u*(1-t)+a*t,.727-(idx?.919:.48)*t*(1-t),d*(1-t)+b*t)
+    for(let j=0;j<26;j++)metal.bar(chain(j/26),chain((j+1)/26),j%2?.011:.009,enamel,4)
+  }
+  const postLabel=(w,h,d)=>westAt(aleBars[3][0]+.92388*w+.38268*d,h,aleBars[3][1]-.38268*w+.92388*d)
+  box(postLabel,-.165,.675,.031,.33,.21,.018,0x868889)
+  box(postLabel,-.162,.678,.049,.324,.204,.004,0xf0ede8)
+  metal.bar(postLabel(0,.697,.031),postLabel(0,.781,-.009),.039,0xdddcd8,8)
+  // 仕切りの小札と関西館通用口のコーン。正面の印刷面だけを使用。
+  paper((u,v)=>postLabel(-.16+.32*u,.877-.194*v,.054),756,1232,406,246)
+  paper((u,v)=>{
+    const h=(.5-v)*.149
+    return westAt(12.728+(u-.5)*.108,.638+.9901*h+.00121,.317-.14053*h+.0087)
+  },1196,1232,154,266)
+  const physical=metal.finish(group,walls,'共創の売り場と白い仕切り')
+  physical.visible=false
+  const uniform=wrap(null)
+  const m=new T.ShaderMaterial({
+    uniforms:{...light.uniforms,plaque:uniform},vertexShader:vert,vertexColors:true,
+    side:T.FrontSide,allowOverride:false,fragmentShader:varying+air+`
+    uniform sampler2D plaque;
+    void main(){
+      vec3 ink=texture2D(plaque,U).rgb;
+      float d=max(night,smoothstep(.08,.91,after));
+      vec3 paper=ink*ink*mix(vec3(.937,.941,.986),vec3(.127,.117,.207),d);
+      gl_FragColor=vec4(haze(paper,P),1.);
+    }`
+  })
+  const label=atlas.finish(group,m,'アサヒグループと大阪府との共創')
+  label.visible=false
+  const visible=mobile?69:96,show=postAt(label,uniform,mobile,'osaka-ale-guide',visible)
+  return d=>{
+    physical.visible=d<visible
+    show(d)
+  }
+}
 function cradleInfo(group,light,trim,mobile){
   const atlas=batch()
   function face(at,x,y,w,h,k=0){
-    const p=(u,v)=>atlas.pt(at(u,v),k,(x+w*u)/1536,1-(y+h*v)/1280)
+    const p=(u,v)=>atlas.pt(at(u,v),k,(x+w*u)/2048,(y+h*v)/1728)
     atlas.face(p(0,1),p(1,1),p(1,0),p(0,0))
   }
-  face((u,v)=>cradleAt(2.282*u-1.141,2.222-1.379*v,.006),2,1,1532,922,0xffffff)
+  face((u,v)=>cradleAt(2.282*u-1.141,2.222-1.379*v,.006),1,1,2046,1234,0xffffff)
   // 左の枠は映像用。3秒と5秒の間で同じ図を確認。画面の切替周期は不明。
   const card=(i,off,k)=>{
     const a=taAngle+i*tau/6,c=Math.cos(a),s=Math.sin(a)
@@ -458,11 +626,38 @@ function cradleInfo(group,light,trim,mobile){
     }
     trim.quad(pos(0,1),pos(1,1),pos(1,0),pos(0,0),0xeeeeeb,5)
     trim.quad(pos(0,0),pos(1,0),pos(1,1,-.228),pos(0,1,-.228),0xd7d9d5,5)
-    face((u,v)=>pos(u,v,.003),k*512+11,940,490,288,0x15151a)
+    face((u,v)=>pos(u,v,.003),k*680+8,1248,672,392,0x000000)
   }
   card(3,.26,0)
   card(4,-.61,1)
   card(2,.04,2)
+  // 水面の縁にある白枠の注意板。3.070秒の金具と縁を投影。黒い台座の裏は見えない。
+  {
+    const at=(x,y,z=.0)=>V(352.846+.7738*x+.6335*z,y+.028,-157.320-.6335*x+.7738*z)
+    const pole=(x,y)=>at(x-.044*y,y)
+    const arch=(i,r=.147)=>[r*Math.cos(Math.PI*i/16),.444+r*Math.sin(Math.PI*i/16)]
+    const edge=(i)=>pole(...arch(i))
+    trim.bar(pole(-.147,-.014),edge(16),.021,ivory,10,5)
+    trim.bar(pole(.147,-.014),edge(0),.021,ivory,10,5)
+    for(let j=0;j<16;j++){
+      const f=trim.pt(pole(0,.442),0xd5d7d5,5)
+      trim.ids.push(f,trim.pt(edge(j),0xd5d7d5,5),trim.pt(edge(j+1),0xd5d7d5,5))
+      trim.bar(edge(j),edge(j+1),.021,ivory,8,5)
+    }
+    trim.quad(pole(-.138,.146),pole(.138,.146),pole(.138,.444),pole(-.138,.444),0xd6d8d8,5)
+    trim.bar(pole(-.144,.146),pole(.144,.146),.008,ivory,6,5)
+    const point=(u,v)=>{
+      const h=.166+.349*(1-v)
+      return atlas.pt(at((u-.5)*.194-.044*h,h,.004),0, (8+230*v)/2048,(1658+60*u)/1728)
+    }
+    atlas.face(point(0,1),point(1,1),point(1,0),point(0,0))
+    const base=[[.199,-.015],[.196,.031],[.158,.071],[.102,.111],[.046,.116],[.023,.149]]
+    for(let j=1;j<base.length;j++)for(let i=0;i<18;i++){
+      const p=(k,a)=>at(.594*base[k][0]*Math.cos(tau*a/18),base[k][1],base[k][0]*Math.sin(tau*a/18))
+      trim.quad(p(j-1,i),p(j,i),p(j,i+1),p(j-1,i+1),0x242322,13)
+    }
+  }
+
   const uniform=wrap(null)
   const m=new T.ShaderMaterial({
     uniforms:{...light.uniforms,plaque:uniform},vertexShader:vert,vertexColors:true,
@@ -470,136 +665,56 @@ function cradleInfo(group,light,trim,mobile){
     fragmentShader:varying+air+`
     uniform sampler2D plaque;
     void main(){
-      vec2 mm=(U*vec2(1536.,-1280.)+vec2(0.,1280.));
+      vec2 mm=U*vec2(2048.,1728.);
       vec3 ink=texture2D(plaque,U).rgb;
       float d=max(night,smoothstep(.08,.91,after));
-      float glow=col.r*step(95.,mm.x)*step(mm.x,902.)*step(178.,mm.y)*step(mm.y,642.);
+      vec2 q=abs(mm-vec2(676.,567.))-vec2(503.,264.);
+      float glow=col.r*(1.-smoothstep(55.,58.,length(max(q,vec2(0.)))));
       vec3 direction=normalize(cameraPosition-P);
       float edge=pow(1.-sat(dot(normalize(vec3(-.056,0.,.9984)),direction)),4.);
-      vec3 panel=ink*ink*mix(vec3(1.03),vec3(.193,.18,.568),d);
-      vec3 monitor=pow(ink,vec3(1.8))*mix(1.,1.9,d)+vec3(.018,.026,.039)*(.27+edge);
+      // 映像と右の印刷図は会期写真の表示階調。二重に暗部を圧縮せず、片側だけ自発光させる。
+      float art=col.r*step(101.,mm.x)*step(mm.x,1949.)*step(238.,mm.y)*step(mm.y,899.);
+      vec3 tone=ink*(vec3(1.021,1.046,1.078)+ink*(.224*ink-.286));
+      vec3 pigment=ink*ink*vec3(1.022,1.069,1.106);
+      vec3 printDay=mix(pigment,tone,art);
+      vec3 panel=mix(printDay,mix(ink*ink,ink,.38*art)*vec3(.213,.192,.552),d);
+      vec3 monitor=mix(tone,ink*vec3(1.04,1.13,1.21)+vec3(.025,.039,.064),d)+vec3(.011,.016,.022)*edge;
       gl_FragColor=vec4(haze(mix(panel,monitor,glow),P),1.);
     }`
   })
   const mesh=atlas.finish(group,m,'いのちの湧水の解説と水槽札')
   mesh.visible=false
-  mesh.onBeforeRender=()=>{if(!uniform.value)uniform.value=cradlePrint()}
-  return d=>{
-    mesh.visible=d<(mobile?77:118)
-    if(d>(mobile?137:202)&&uniform.value){uniform.value.dispose();uniform.value=null}
-  }
+  return postAt(mesh,uniform,mobile,'osaka-water-guide',mobile?77:118)
 }
-// 展示解説の見付けを会期8月の映像の図版から構成。本文は要点、細かな電飾の切替とコード印刷は未確定。
-function cradlePrint(){
-  const el=document.createElement('canvas')
-  el.width=1536;el.height=1280
-  const ctx=el.getContext('2d',{alpha:false})
-  function text(t,x,y,sz,c='#23272b',weight=500,max=1400){
-    ctx.fillStyle=c
-    ctx.font=weight+' '+sz+'px "Hiragino Sans","Noto Sans JP",sans-serif'
-    ctx.fillText(t,x,y,max)
-  }
-  function rect(x,y,w,h,c,r=0){
-    ctx.fillStyle=c
-    if(!r){ctx.fillRect(x,y,w,h);return}
-    ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()
-  }
-  function disc(x,y,r,c){
-    ctx.fillStyle=c;ctx.beginPath();ctx.arc(x,y,r,0,tau);ctx.fill()
-  }
-  function bowl(x,y,r){
-    ctx.save()
-    ctx.translate(x,y);ctx.scale(r/130,r/130)
-    disc(0,-55,130,'#b5cbd8');disc(0,-55,124,'#7695ad')
-    ctx.strokeStyle='#ccdae1';ctx.lineWidth=1.7
-    for(let i=0;i<6;i++){
-      ctx.beginPath()
-      ctx.ellipse(0,-55,125,125*Math.sin(.52*i),Math.PI*.5,0,tau)
-      ctx.stroke()
+function postAt(mesh,uniform,mobile,label,visible){
+  let task=null,stop,next=0,near=false
+  return d=>{
+    near=d<visible
+    if(task&&d>(mobile?137:202)){
+      stop.abort()
+      uniform.value=null
+      releaseTexture(label,task)
+      task=null
     }
-    for(let i=0;i<3;i++){
-      const y=-127+62*i
-      rect(-93,y,186,17,'#76d5ec',3);rect(-93,y+14,186,7,'#2d6179')
-      for(let j=-2;j<=2;j++){
-        const x=j*32
-        rect(x,y-17,3,17,'#3c743f')
-        for(const s of [-1,1]){
-          disc(x+s*6,y-11,6,i?'#567c32':'#7b8427')
-          disc(x+s*3,y-18,6,i?'#3e842d':'#4d7620')
-        }
-        if(i===0)disc(x+3,y-6,4,'#ed645a')
-      }
+    if(!task&&d<visible+16&&performance.now()>next){
+      stop=new AbortController()
+      const work=task=texture(label,false,stop.signal)
+      work.then(t=>{
+        if(task!==work)return
+        t.name=label
+        t.anisotropy=8
+        t.minFilter=T.LinearMipmapLinearFilter
+        if(mobile)t.onUpdate=()=>{t.onUpdate=null;t.image.removeAttribute?.('src')}
+        uniform.value=t
+        mesh.visible=near
+      },()=>{
+        if(task!==work)return
+        task=null
+        next=performance.now()+4000
+      })
     }
-    rect(-122,55,244,41,'#274f77',5)
-    for(const s of [-2,-1,0,1,2]){
-      rect(s*47-20,61,41,28,'#78b7e1',2)
-      ctx.fillStyle='#51505a';ctx.beginPath();ctx.ellipse(s*47,74,12,6,.18,0,tau);ctx.fill()
-    }
-    ctx.restore()
+    mesh.visible=near&&!!uniform.value
   }
-  rect(0,0,1536,1280,'#edeee8')
-  text('いのちの湧水',65,97,58,'#111417',800)
-  text('（いのちのいずみ）',436,95,34,'#111417',700)
-  text('Cradle of Life',70,143,38,'#0f1013',650)
-  rect(1394,42,82,82,'#1b222a')
-  for(const [x,y,w,h,c]of [[0,0,1,4,'#81c6d5'],[1,0,2,1,'#e1b352'],[1,2,1,2,'#c7c4d4'],[2,1,2,1,'#da6088'],[3,2,2,1,'#e3b355'],[4,3,1,2,'#83bec0'],[2,4,2,1,'#e86c66']]){
-    rect(1403+13*x,51+13*y,13*w,13*h,c)
-  }
-  rect(66,164,1406,496,'#393d48',35)
-  rect(90,178,817,468,'#171e2c',26)
-  rect(103,191,791,442,'#9a9db3',18)
-  text('3段目の栽培棚　汽水と準耐塩性植物',130,230,25,'#1c2132',700,554)
-  text('3rd shelf    Brackish water and semi-salt-tolerant plants',544,229,13,'#1c2132',600,309)
-  rect(149,262,315,221,'#537390',19)
-  for(let i=0;i<2;i++){
-    rect(170,300+99*i,274,49,'#9cd9ed')
-    rect(174,331+99*i,267,21,'#356eab')
-    for(let z=0;z<6;z++){
-      disc(216+34*z,305+99*i,10,i?'#7f7b25':'#48581a')
-      disc(224+34*z,305+99*i,9,'#34644e')
-    }
-  }
-  text('3段目',242,293,18,'#e5e6ed',600)
-  text('汽水',259,384,19,'#e5e6ed',600)
-  for(const [s,i]of ['フグ','コイ','野菜'].map((s,i)=>[s,i])){
-    rect(146+110*i,508,95,90,'#c2c7d2',4);text(s,161+110*i,562,22)
-  }
-  bowl(674,455,132)
-  rect(780,251,84,41,'#efdc59',3);text('3段目',789,279,21,'#323025',700)
-  bowl(1098,473,165)
-  for(const [i,t]of ['植物の育成','栽培棚','水の循環','魚の飼育'].entries()){
-    rect(1181,259+84*i,258,1,'#d7dde1')
-    text(t,1293,249+84*i,18,'#fff',640,144)
-  }
-  text('いのちの湧水（いのちのいずみ）　～地球儀型アクアポニックス～',80,710,23,'#181d21',720,813)
-  text('魚が育つ水を微生物がきれいにし、その水に含まれる養分で植物が育ちます。',80,752,21,'#181d21',640,800)
-  text('植物を育てた水は、また魚たちの水槽に戻ります。',80,787,21,'#181d21',640)
-  text('Cradle of Life',80,834,19,'#252d30',700)
-  text('Water circulates between the fish tanks and the growing plants.',81,860,18)
-  for(const [i,t]of ['淡水','汽水','海水'].entries()){
-    rect(951+166*i,690,6,59,'#464849')
-    text(t,975+166*i,717,22,'#292f36',680)
-    text(['Freshwater','Brackish water','Seawater'][i],975+166*i,744,15,'#3d474a')
-  }
-  // 水槽の小札。種名と見える解説の要点のみを描く。
-  const notes=[
-    ['ニジマスはサケの仲間です。','川で育つ魚ですが、','海へ下るニジマスもいます。','海で育つと、体の色や','大きさが変わります。'],
-    ['フグ（海にすむ魚）とコイ（川や池','にすむ魚）が一緒に泳いでいます。','海水と淡水の中間にある汽水を','利用して、この水で上の棚の','トマトを育てます。'],
-    ['チョウザメ','サメの仲間とはちがう魚です。','横に並んだ硬いうろこと、','上下で形のちがう尾びれが','特徴です。']
-  ]
-  for(const [i,rows]of notes.entries()){
-    const x=i*512
-    rect(x+9,939,494,292,'#f6f7f7')
-    const bg=ctx.createLinearGradient(0,941,0,1226)
-    bg.addColorStop(0,'#1461ac');bg.addColorStop(1,'#217cc4')
-    rect(x+20,950,472,270,bg,2)
-    for(const [j,t]of rows.entries())text(t,x+42,993+49*j,28,'#fff',500,425)
-  }
-  const tex=new T.CanvasTexture(el)
-  tex.minFilter=T.LinearMipmapLinearFilter
-  tex.magFilter=T.LinearFilter
-  tex.anisotropy=8
-  return tex
 }
 // 8月の水槽窓。見えたシルエットに基づく回遊の近似。個体の数・全時刻での位置は未確定。
 // フグとコイ、ニジマス、チョウザメなどの体高、背びれの位置、尾びれの形を別々に作る。
@@ -819,7 +934,10 @@ function aquaPlants(part){
  }
  for(let level=0;level<4;level++){
   for(let i=0;i<aqSites[level][0];i++){
-   const [x,y,z,a]=aquaSpot(level,i),root=V(x,y,z)
+   const [x,y,z,a]=aquaSpot(level,i)
+   // トレー上面は円弧の両端を直線で結ぶ。接点の高さで弦の中央へ合わせる。
+   const [n,r]=aqSites[level]
+   const root=extend(V(x,y,z),a,level===3?0:r*(Math.cos(.481*Math.PI*2/n)-1),0)
    const phase=a+rand()*2.6,vigor=.71+.275*rand()
    if(level===2){
     // 上の棚は主茎と左右に小葉を持つ葉柄。
@@ -827,7 +945,7 @@ function aquaPlants(part){
     stalk(root,stem,phase,.011)
     for(let n=0;n<5;n++){
      const t=phase+n*2.39996
-     const foot=root.clone().lerp(stem,.21+.161*n)
+     const foot=root.clone().lerp(stem,.266+.147*n)
      const end=extend(foot,t,(.122-.009*n)*vigor,.041-.027*rand())
      stalk(foot,end,t+.97,.0041)
      for(let k=0;k<5;k++){
@@ -844,18 +962,52 @@ function aquaPlants(part){
      for(let n=0;n<13;n++){
       const f=n/12,t=phase+sign*(.68+n*2.39996)
       const h=(.087+.179*f+.018*rand())*vigor
-      blade(base,t,(.154-.091*f)*(.83+.163*rand()),h,.055-.017*f,.038,
+      const length=(.154-.091*f)*(.83+.163*rand())
+      const rise=Math.max(h,-.59*Math.cos(t-a)*length+.017)
+      blade(base,t,length,rise,.055-.017*f,.038,
        dark?0x382529:0x364f12,dark?0x5c3534:n%3?0x659b19:0x47861c,dark?0x815343:n%2?0x91bb2d:0x74ad27)
      }
     }
+   }else if(level===0){
+    // 8月の見上げ映像29.429秒。棚上の弦に沿う細葉と、手前に折り返す先端。
+    // 7組の基部と分岐は描画近似。次段に渡す乱数の位置は維持する。
+    const params=Array.from({length:48},rand)
+    for(let k=0;k<7;k++){
+     const m=k*6,f=k-3,skew=params[m]-.5
+     const p=extend(root,a+1.570796,f*.046+.012*skew,0)
+     const l=point(extend(p,a+1.570796,-.015,0),0x24371a)
+     const r=point(extend(p,a+1.570796, .015,0),0x324824)
+     const scale=(.92+.08*vigor)*(1-.034*Math.abs(f))
+     for(let u=0;u<4;u++){
+      const fall=u===3,d=params[m+u],turn=params[(m+u+20)%48]
+      const q=fall?a+.57*skew-.087*f:phase+u*2.214+k*2.39996+.48*d
+      const length=fall?.148-.013*Math.abs(f):(.117-.025*Math.abs(f))*(.53+.44*turn)
+      const h=scale*(fall?.118+.105*turn:.149+.155*d)
+      const dir=a+1.57+1.51*(turn-.5),w=.007+.007*params[(m+u+33)%48]
+      const b=extend(p,q+.3*skew,length*(fall?.39:.52),h*(fall?.81:.77))
+      const i0=point(extend(b,dir,-w,-.013),u%2?0x3b572e:0x526735)
+      const i1=point(extend(b,dir,w,.004),u%2?0x577237:0x435c28)
+      part.ids.push(l,r,i0,i0,r,i1)
+      if(fall){
+       const curl=extend(p,q,length*.75,h)
+       const u0=point(extend(curl,dir+.24,-.008,-.003),0x46602e)
+       const u1=point(extend(curl,dir+.24,.008,.002),0x708846)
+       const tip=point(extend(p,q+.24*skew,length,.014+.079*d),0x596f36)
+       part.ids.push(i0,i1,u0,u0,i1,u1,u0,u1,tip)
+      }else{
+       const tip=point(extend(p,q+.49*skew,length,h*(.84+.16*turn)),u===1?0x738945:0x577135)
+       part.ids.push(i0,i1,tip)
+      }
+     }
+    }
    }else{
-    const pot=level===3
+    // 最上段は吊線をよける。
     for(let n=0;n<16;n++){
      const f=n/15,t=phase+n*2.39996
-     const reach=(pot?.116:.196)*(.96-.51*f)*(.83+.17*rand())
-     const h=(pot?.181:.287)*(.35+.634*f)*vigor
-     blade(root,t,reach,h,(pot?.026:.047)*(.62+.35*rand()),pot?.017:.026,
-      0x263d14,pot?0x49732a:0x3f6d28,n%3?0x649839:0x78a74a)
+     const reach=.116*(.96-.51*f)*(.83+.17*rand())
+     const h=.181*(.35+.634*f)*vigor
+     const len=Math.abs(Math.cos(t-a))<.28?Math.min(.076,reach):reach
+     blade(root,t,len,h,.026*(.62+.35*rand()),.017,0x263d14,0x49732a,n%3?0x649839:0x78a74a)
     }
    }
   }
@@ -1017,6 +1169,101 @@ function canopy(group,light,signal,model,main,web,lattice,body,trim){
   return rim.finish(group,membrane(light,signal),'ETFE 外周とアトリウム')
 }
 
+
+// 35・39秒の木壁。測点は舗装の方向をu軸、通りを渡る向きをd軸として集計。
+const laneCos=.28670537,laneSin=-.95801880
+const westAt=(u,h,d)=>V(308.64+laneCos*u-laneSin*d,h,-194.499+laneSin*u+laneCos*d)
+const westU=(x,z)=>laneCos*(x-308.64)+laneSin*(z+194.499)
+const westD=(x,z)=>-laneSin*(x-308.64)+laneCos*(z+194.499)
+const westFace=[
+  [-5.18,10.04],[-4.275,9.67],[-3.55,9.27],[-2.819,8.994],[-2.08,8.733],[-1.4,8.485],[-.715,8.328],
+  [0,8.16],[.78,7.993],[1.5,7.865],[2.19,7.747],[2.95,7.668],[3.617,7.622],[4.391,7.571],
+  [5.09,7.542],[5.826,7.522],[6.53,7.532],[7.21,7.576],[7.98,7.66],[8.67,7.717],
+  [9.403,7.788],[10.12,7.878],[10.805,7.988],[11.59,8.092],[12.273,8.23],[13.017,8.45],
+  [13.68,8.63],[14.42,8.93],[15.215,9.11],[15.865,9.364],[16.582,9.643],[17.3,9.937],[18.,10.31],[19.71,11.84]
+]
+function westLine(u){
+  let k=1
+  while(k<westFace.length-1&&westFace[k][0]<u)k++
+  const [x,z]=westFace[k-1],[a,b]=westFace[k]
+  return z+(b-z)*((u-x)/(a-x))
+}
+const seatSpans=[[-.84,.958],[3.375,5.201],[5.914,7.727],[8.416,10.231],[11.09,12.911],[13.912,15.736]]
+const eastSeats=seatSpans.map(([a,b])=>{
+  const width=b-a,s=(a+b)*.5
+  const u=s<1?s:5.1033+35.31362*Math.sin((s-5.1033)/35.00362)
+  const d=westLine(u),t=Math.atan2(westLine(u+.81)-westLine(u-.81),1.62)
+  const c=Math.cos(t),n=Math.sin(t)
+  return {u,d,c,n,w:width*.5}
+})
+function seatHit(x,z){
+  if(x<314.75||x>322.8||z< -208.6||z> -190.3)return false
+  const a=westU(x,z),b=westD(x,z)
+  for(const {u,d,c,n,w}of eastSeats){
+    const t=a-u,v=b-d
+    const dx=Math.max(0,Math.abs(c*t+n*v)-w)
+    const dz=Math.max(0,Math.abs(c*v-n*t+.308)-.244)
+    if(dx*dx+dz*dz<.23*.23)return true
+  }
+  return false
+}
+function westWood(casing,body,trim,edgeWalls){
+  // 外壁の旧10面だけを除く。屋根・入口・東面は元の頂点を保持。
+  const bank=new Set([0,1,5,6,11,12,20,21,22,25,30,31])
+  const f=casing[1]
+  const filter=f.filter(([k,a,b,c])=>k!==1||!bank.has(a)||!bank.has(b)||!bank.has(c))
+  if(f.length-filter.length!==10||casing[0][20][0]!==32285)throw Error('E02西の壁面割を確認してください')
+  casing[1]=filter
+  const positions=i=>cm(casing[0][i])
+  let span=0
+  function wood(pt,s,h){
+    return body.pt(pt,0xb88053,1,s*6.9)
+  }
+  for(const [A,B] of [[1,6],[6,12],[12,21],[21,22],[22,25],[25,31]]){
+    const a=positions(A),b=positions(B)
+    const l=westU(a.x,a.z),r=westU(b.x,b.z)
+    const cuts=[l,...westFace.map(q=>q[0]).filter(u=>u>l+.006&&u<r-.006),r]
+    const point=(u,h)=>westAt(u,h,westLine(u))
+    function piece(u){
+      const back=a.clone().lerp(b,(u-l)/(r-l))
+      const p=point(u,back.y)
+      if(Math.abs(u-l)<1e-6&&A===1||Math.abs(u-r)<1e-6&&B===31)p.copy(back)
+      return [p.clone().setY(-.02),p,back]
+    }
+    for(let i=1;i<cuts.length;i++){
+      const [lo,hi,lip]=piece(cuts[i-1]),[end,top,rev]=piece(cuts[i])
+      const len=lo.distanceTo(end)
+      const s=span
+      span+=len
+      body.face(wood(lo,s),wood(hi,s),wood(top,span),wood(end,span))
+      if(hi.distanceToSquared(lip)<1e-9)body.ids.push(body.pt(hi,0x827468),body.pt(rev,0x827468),body.pt(top,0x827468))
+      else if(top.distanceToSquared(rev)<1e-9)body.ids.push(body.pt(hi,0x827468),body.pt(lip,0x827468),body.pt(top,0x827468))
+      else body.quad(hi,lip,rev,top,0x827468)
+      edgeWalls.push([lo.x,lo.z,end.x-lo.x,end.z-lo.z])
+    }
+  }
+  // 木の座面を前後に4本に分け、幅の狭い角形の金属脚を両端へ通す。
+  for(const {u,d,c,n,w}of eastSeats){
+    const at=(t,y,v)=>westAt(u+c*t+n*v,y,d+n*t-c*v)
+    function beam(a,b,y,h,e,f,color,k){
+      const l=at(a,y,e),r=at(b,y,e),q=at(b,y,f),p=at(a,y,f)
+      const L=at(a,h,e),R=at(b,h,e),Q=at(b,h,f),P=at(a,h,f)
+      for(const corners of [[l,L,R,r],[r,R,Q,q],[p,q,Q,P],[l,p,P,L],[L,P,Q,R],[l,r,q,p]]){
+        trim.quad(...corners,color,k)
+      }
+    }
+    for(let i=0;i<4;i++)beam(-w+.032,w-.032,.326,.444,.066+.122*i,.184+.122*i,[0xbb8f69,0xca9870,0xbb875e,0xc89871][i],12)
+    for(const side of [-1,1]){
+      const x=side*(w-.021),l=x-.02,r=x+.02,tone=0xb9b6b2
+      beam(l,r,-.006,.026,.064,.552,tone,13)
+      beam(l,r,.422,.447,.064,.552,tone,13)
+      beam(l,r,.026,.422,.064,.094,tone,13)
+      beam(l,r,.026,.422,.522,.552,tone,13)
+      beam(x-.049,x+.049,.297,.326,.096,.52,0x6e665d,13)
+    }
+  }
+}
+
 function building(data,body,light){
   const [coords,faces]=data
   const points=coords.map(cm)
@@ -1137,6 +1384,7 @@ export async function osaka(scene,light,low,mobile){
     return false
   })
   if(upperFaces.length!==41)throw Error('E02吹抜の外殻を再照合してください')
+  westWood(casing,body,trim,edgeWalls)
   building(casing,body,light)
   letters(trim,words)
   const steelwork=solid(light,signal,true),walls=solid(light,signal,false)
@@ -1147,6 +1395,7 @@ export async function osaka(scene,light,low,mobile){
   const under=lattice.finish(group,steelwork,'下弦材と斜材')
   const screens=cradleInfo(group,light,trim,mobile)
   const swarm=aquaShoal(group,light,mobile)
+  const stalls=aleStand(group,light,walls,mobile)
   const sign=trim.finish(group,walls,'入口とOSAKAサイン')
   under.visible=upper.visible=sign.visible=false
   const entry=osakaEntry(group,light,mobile,words,upperFaces)
@@ -1157,6 +1406,7 @@ export async function osaka(scene,light,low,mobile){
     entry.update(position)
     const nearAqua=Math.hypot(position.x-taX,position.z-taZ,position.y-1.18)
     screens(nearAqua)
+    stalls(Math.hypot(position.x-307,position.z+190,position.y-1.3))
     swarm(nearAqua,seconds)
     const dist=skin.geometry.boundingSphere.center.distanceTo(position)
     upper.visible=dist<(mobile?133:210)
@@ -1179,8 +1429,9 @@ export async function osaka(scene,light,low,mobile){
     for(let i=0;i<A.length;i++)signal.value[i].lerpVectors(A[i],B[i],t).lerp(frames[0][1][i],fade)
   }
   function blocked(x,z){
+    if(aleHit(x,z))return true
     if(x<308||x>392||z< -263||z> -148.55)return false
-    if(aquaHit(x,z)||cradleHit(x,z))return true
+    if(aquaHit(x,z)||cradleHit(x,z)||seatHit(x,z))return true
     if(z> -152)return false
     if(z> -191&&outlines.some(path=>inside(path,x,z)))return true
     const decision=entry.access(x,z)

@@ -83,7 +83,20 @@ function futureKerb(meshes,light){
  for(const [d,h] of [[14.63,.002],[15,.235],[34,.27],[51,.27],[62,.219],[76,.164],
     [87.23,.148],[87.68,.1473],[88.32,.1463],[88.57,.1459],[89.28,.1448],[89.633,.125],[89.645,.125],[91.475,.125],[91.487,.125],
     [91.84,.136],[92.25,.1366],[93.1,.1321],[94.21,.126],[98,.105],[102.12,.09],[105,.049],
-    [107,.052],[109,.064],[113,.074],[117,.070],[119,.053],[121,.032],[123,.040],[127,.036],[131,.040],[135,.045],[135.34,.009]])row(d,h)
+    [107,.052],[109,.064],[113,.074],[117,.070],[119,.053],[121,.032],[123,.040],[127,.036],[131,.040],[135,.045],[143,.052],[151,.063]])row(d,h)
+ // 270-2、271-4、273-2。折れの内外は斜めに接ぎ、断面を共有。砂利は既存の地表。
+ const slope=.18,scale=Math.hypot(1,slope)
+ let prev=pos.length/3-9
+ for(const [at,h] of [[19.445,.071],[45.17,.067],[45.78,.067]]){
+   const i=pos.length/3
+   for(const [offset,y] of [[0,-.018],[0,h-.008],[.008,h],[.17,h],[.178,h-.008],[.178,0]]){
+     const u=at===19.445?at+offset:at===45.78?at-1.069*offset:at-.684*offset
+     const d=at===45.78?160.71:157.7+slope*(u-19.445)-offset*scale
+     edge(u,d,y)
+   }
+   for(let j=0;j<5;j++)idx.push(prev+j,i+j+1,i+j,prev+j,prev+j+1,i+j+1)
+   prev=i
+ }
  const geometry=new T.BufferGeometry()
  geometry.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  geometry.setIndex(idx);geometry.computeVertexNormals()

@@ -293,10 +293,34 @@ export function scanCourt(scene,light,ring,ground,reflect){
   belt([[-24.8,117.91],[-25.48,120.16],[-26.765,120.081]])
   belt([[-14.684,121.742],[-16.086,122.937],[-14.891,124.86]])
   belt([[-34.067,131.996],[-35.203,133.82],[-36.349,135.648],[-37.487,137.467]])
+  // 225-0・1。門前の円錐の白帯は二段。奥の一本は従来の一段を保つ。
+  const shell=new T.CylinderGeometry(.026,.169,.627,18,5)
+  const cone=shell.toNonIndexed(),pos=cone.attributes.position
+  shell.dispose()
+  const colors=new Float32Array(pos.count*3)
+  const levels=[.674,.537,.451,.373,.284,.047]
+  for(let j=0;j<pos.count;j++){
+    const h=pos.getY(j)+.3135
+    const y=levels[Math.round((.627-h)*5/.627)]
+    const f=(.026+.143*(.674-y)/.627)/(.026+.143*(.627-h)/.627)
+    pos.setXYZ(j,pos.getX(j)*f,y,pos.getZ(j)*f)
+  }
+  for(let j=0;j<pos.count;j+=3){
+    const h=(pos.getY(j)+pos.getY(j+1)+pos.getY(j+2))/3
+    const white=h>.451&&h<.537||h>.284&&h<.373
+    for(let i=j;i<j+3;i++)colors.set(white?[.935,.934,.91]:[.91,.205,.139],3*i)
+  }
+  cone.setAttribute('color',new T.BufferAttribute(colors,3))
+  const plastic=light.material(5,null,[1,1,1],true)
   for(const [x,z] of [[-15.164,123.877],[-14.56,128.024]]){
     const y=ground(x,z)
     flat(x,y+.025,z,.426,.045,.426,0xb73d34)
-    for(let j=0;j<3;j++){
+    if(x===-15.164){
+      const marker=new T.Mesh(cone,plastic)
+      marker.name='北西門前の二段白帯'
+      marker.position.set(x,y,z)
+      yard.add(marker)
+    }else for(let j=0;j<3;j++){
       const w=.302-.081*j
       tube(x,y+.151+j*.209,z,w,.209,w,j===1?0xe8e9e6:0xd7382a)
     }

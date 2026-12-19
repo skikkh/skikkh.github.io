@@ -29,6 +29,9 @@ function create(light){
     vec3 above=atmosphere(ray)*mix(.67,.14,power);
     vec3 env=mix(below,above,smoothstep(-.04,.29,ray.y));
     result=mix(result,env,(.27-.14*power)+.56*pow(1.-sat(dot(view,n)),5.));
+    // 会期映像29.52秒で縦枠の間から白く見える食堂側。室内映像は置かない。
+    float facingWindow=clamp(abs(dot(n,view)),0.,1.);
+    result=mix(result,vec3(1.18,1.2,1.124)*(.88+.12*smoothstep(.1,2.8,P.y)),power*(.59+.35*facingWindow));
     if(any(isnan(result))`)
   return root
 }

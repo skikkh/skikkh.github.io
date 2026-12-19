@@ -42,13 +42,56 @@ export function equilibriumCrown(meshes,light){
   }
   J.push(ids.get(i))
  }
+ // 竣工写真12・14。青い外皮が軒裏に接する曲線に沿う上枠。元の上端2点を使う。
+ const rail=[11329,11330,11734,12242,11593,11852,12337,12341,11770,11270,11278,11377,12046,11628,11540,11561]
+ for(let j=0;j<rail.length;j++){
+  const i=rail[j],a=rail[Math.max(0,j-1)],b=rail[Math.min(rail.length-1,j+1)]
+  const x=p.getX(b)-p.getX(a),z=p.getZ(b)-p.getZ(a),f=.047/Math.hypot(x,z)
+  const k=pos.length/3-4
+  for(const [s,h] of [[0,-.077],[1,-.077],[1,-.005],[0,-.005]]){
+   pos.push(p.getX(i)+s*z*f,p.getY(i)+h,p.getZ(i)-s*x*f)
+   U.push(-2,0)
+  }
+  if(j)for(let l=0;l<3;l++)J.push(k+l,k+l+1,k+l+4,k+l+4,k+l+1,k+l+5)
+ }
+ // 231-3、232-1。奥の黒い戸と左右の見込みだけ。外皮と頂点を共有しない8面。
+ for(const i of [11761,11762,11763,11764,12035,12036,12037,12038,12039,12040,12278,12279])U[2*ids.get(i)]=-5
+ // 公式231-2・231-3。南面の縦継ぎと黒い開口の見付。元の曲面の各上辺から下ろす。
+ function reveal(a,b,t,w,d,h,kind){
+  const dx=p.getX(b)-p.getX(a),dz=p.getZ(b)-p.getZ(a),L=Math.hypot(dx,dz)
+  const first=pos.length/3
+  for(const [u,v] of [[0,0],[0,1],[1,1],[1,0]]){
+   const f=t+(u-.5)*w/L
+   pos.push(p.getX(a)+dx*f-dz*d/L,v?p.getY(a)*(1-f)+p.getY(b)*f-h:.01,p.getZ(a)+dz*f+dx*d/L)
+   U.push(kind,0)
+  }
+  J.push(first,first+3,first+1,first+1,first+3,first+2)
+ }
+ for(const [a,b,t] of [[11558,11559,.202],[12271,12273,.058],[11743,11744,.297],[12239,12240,.202],[11546,11547,.023],[11546,11547,.833]]){
+  reveal(a,b,t,.058,.007,.028,-3)
+  reveal(a,b,t,.009,.009,.028,-2)
+ }
+ reveal(11803,11802,.932,.046,.012,.013,-2)
+ reveal(11803,11802,.979,.046,.015,.013,-4)
+ reveal(12062,12061,.026,.064,.011,.015,-2)
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(J)
+ // 膜の三角面の共有辺で法線を連続させる。裾の縁や開口の急な折れは片側の向きで残す。
+ g.computeVertexNormals()
  const mat=light.material(0,tex)
+ const normalKey='vec3 n=normalize(cross(dFdx(P),dFdy(P)));'
+ mat.fragmentShader=mat.fragmentShader.replace(normalKey,normalKey+`
+  if(P.y>2.36&&abs(n.y)>.19){
+   float balance=dot(toolNormal,n);
+   if(abs(balance)>.88){
+    vec3 soft=normalize(toolNormal)*sign(balance);
+    n=normalize(mix(n,soft,.95*smoothstep(.88,.97,abs(balance))));
+   }
+  }`)
  const end='if(any(isnan(result))'
  if(!mat.fragmentShader.includes(end))return
- mat.fragmentShader=mat.fragmentShader.replace(end,coating+end)
+ mat.fragmentShader=mat.fragmentShader.replace(end,coating+'if(U.x< -4.5)result=vec3(.018,.019,.026)*(.62+.61*abs(n.x))*(1.-.74*power);else if(U.x< -2.5)result=(U.x< -3.5?vec3(.56,.6,.65):vec3(.34,.54,.65))*(1.-.82*power);else if(U.x< -1.)result=vec3(.041,.045,.052)*(1.-.75*power);'+end)
  const m=new T.Mesh(g,mat);m.name=label
  for(const [a,b] of spans)for(let j=a*3;j<b*3;j+=3)I[j+1]=I[j+2]=I[j]
  index.needsUpdate=true;attachDetail(src,m)

@@ -28,9 +28,39 @@ export function waEave(meshes,light){
         gloss=.048;
       }
     }`)
+  // テラスの低層だけ。柱の奥の七つの窓は測量の折れ面の法線で空を反射する。
+  mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
+    if(P.y>.018&&P.y<2.85&&P.x>170.80&&P.x<175.42&&P.z> -237.12&&P.z< -229.15){
+      vec2 offsetPane=P.xz-vec2(167.30325,-229.79810);
+      float rPane=length(offsetPane);
+      if(rPane>8.068&&rPane<8.138&&abs(dot(n.xz,offsetPane))>8.){
+        float fresnelPane=pow(1.-sat(abs(dot(n,view))),4.);
+        vec3 rayPane=reflect(-view,n);
+        vec3 skyPane=atmosphere(rayPane)*mix(.52,.085,power);
+        vec3 floorPane=vec3(.179,.146,.106)*mix(.7,.13,power);
+        vec3 envPane=mix(floorPane,skyPane,smoothstep(-.18,.29,rayPane.y));
+        result=mix(result,envPane,.16+.39*fresnelPane);
+        result*=1.-.24*smoothstep(2.49,2.85,P.y);
+      }
+    }
+    if(any(isnan(result))`)
   mat.needsUpdate=true
  }
  const box=batch(m,light.material(10,null,[1,1,1]))
+ // テラス下の木柱の間の細い黒枠。掲示のある35448面に延ばさない。
+ for(const face of [32231,32050,35474,33065,35318,33697,34090]){
+  const i=index.getX(face*3+2),j=index.getX(face*3)
+  const x=p.getX(i),z=p.getZ(i),u=p.getX(j),v=p.getZ(j),top=p.getY(i)
+  const w=Math.hypot(u-x,v-z),a=Math.atan2(u-x,v-z)
+  if(w<1.19||w>1.30||Math.abs(top-2.85)>.01)continue
+  const dx=Math.cos(a)*.015,dz=-Math.sin(a)*.015
+  for(const q of [.021,w-.021]){
+   box(x+dx+(u-x)*q/w,(top+.01)*.5,z+dz+(v-z)*q/w,.039,top-.01,.042,0x302d29,a)
+  }
+  for(const y of [.041,top-.031]){
+   box((x+u)*.5+dx,y,(z+v)*.5+dz,.039,.062,w-.084,0x38332c,a)
+  }
+ }
  function end(i){
   const v=[0,1,2].map(j=>index.getX(i*3+j))
   const dist=(a,b)=>Math.hypot(p.getX(a)-p.getX(b),p.getZ(a)-p.getZ(b))

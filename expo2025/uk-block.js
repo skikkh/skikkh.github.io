@@ -18,6 +18,7 @@ export function ukBlock(meshes,light){
   path.closePath();shape.holes.push(path)
  }
  const plate=new T.ShapeGeometry(shape),s=plate.attributes.position
+ const q0=new T.Vector3(),q1=new T.Vector3()
  for(let face=15892;face<=26857;face++){
   const first=face*3
   const v=point(first)
@@ -39,7 +40,7 @@ export function ukBlock(meshes,light){
   const off=pts.length/3
   for(let j=0;j<s.count;j++){
    const X=s.getX(j),Y=s.getY(j)
-   const q=l.clone().lerp(r,X).lerp(L.clone().lerp(R,X),Y)
+   const q=q0.copy(l).lerp(r,X).lerp(q1.copy(L).lerp(R,X),Y)
    pts.push(q.x,q.y,q.z);uv.push(0,d(q)-155.39)
   }
   for(const j of plate.index.array)idx.push(j+off)
@@ -74,6 +75,7 @@ export function ukBlock(meshes,light){
   }
   removed.push(f*3)
  }
+ foyer(pts,uv,idx)
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(idx)
@@ -84,6 +86,14 @@ export function ukBlock(meshes,light){
   float on=max(night,smoothstep(.15,.8,after));
   // 粉体塗装の穿孔板。測量面の法線を使い、正反射を広い範囲に分散させる。
   vec3 panelNormal=normalize(cross(dFdx(P),dFdy(P)));
+  if(U.x>1.5){
+   float rim=abs(panelNormal.y);
+   vec3 paint=mix(vec3(.349,.365,.404),vec3(.234,.251,.29),step(2.5,U.x));
+   vec3 blue=mix(vec3(.045,.24,.73),vec3(.021,.123,.454),step(2.5,U.x));
+   vec3 finish=U.x>3.5?vec3(.048,.061,.077):mix(paint,blue,on)*(.46+.54*rim);
+   gl_FragColor=vec4(haze(finish,P),1.);
+   return;
+  }
   vec3 look=normalize(cameraPosition-P);
   float incidence=clamp(dot(sun,panelNormal),0.,1.);
   float grazing=1.-clamp(dot(look,panelNormal),0.,1.);
@@ -119,7 +129,56 @@ export function ukBlock(meshes,light){
  for(const i of removed)a[i+1]=a[i+2]=a[i]
  m.geometry.index.needsUpdate=true
  mesh.add(planterName(light))
+ ukGlazing(meshes,m,light)
  meshes.push(mesh)
+}
+
+function foyer(A,U,J){
+ // 英2の軒裏。中央の通りを挟む二面の段差。局所座標は28085・28091・28093・28094。
+ const c=.95863,s=.2847,k=c*c+s*s
+ const corner=(x,y,d)=>[(c*x-s*d)/k,y,(s*x+c*d)/k]
+ function face(kind,...points){
+  const j=A.length/3
+  for(const v of points){A.push(...corner(...v));U.push(kind,v[1])}
+  J.push(j,j+1,j+2,j,j+2,j+3)
+ }
+ function tile(l,r,f,b,y,kind){
+  const bottom=[[l,y,b],[r,y,b],[r,y,f],[l,y,f]]
+  face(kind,...bottom)
+  if(y>3.11)return
+  for(let i=0;i<4;i++){
+   const a=bottom[i],q=bottom[(i+1)%4]
+   face(kind,a,q,[q[0],3.143,q[2]],[a[0],3.143,a[2]])
+  }
+ }
+ // 深さと色は静止画の比率。表示物と点灯タイミングは設定しない。
+ for(const [x0,x1]of [[-133.48,-129.26],[-128.61,-124.33]]){
+  const w=(x1-x0)/5
+  for(let i=0;i<5;i++)for(let j=0;j<4;j++){
+   const a=x0+i*w,b=149.978+j*1.26
+   tile(a+.012,a+w-.012,b,b+1.237,3.117,3)
+  }
+ }
+ tile(-129.255,-128.615,149.974,155.02,3.048,2)
+ for(const [x,j]of [[-133.48,0],[-128.61,1]]){
+  const pitch=j?.856:.844
+  for(const [u,v]of (j?[[0,1],[1,2],[2,2],[2,3],[3,1],[4,0]]:[[0,2],[1,1],[1,2],[2,2],[3,0],[4,1]])){
+   const a=x+u*pitch,b=149.978+v*1.26
+   tile(a+.016,a+pitch-.016,b+.012,b+1.226,3.06,2)
+  }
+ }
+ function quad(a,b,y,h,d,f){
+  face(4,[a,y,d],[b,y,f],[b,h,f],[a,h,d])
+ }
+ // 27829・27830は二枚戸。文字をなぞらず、三方枠と召合せを手前に出す。
+ for(const [a,b]of [[-130.079,-130.006],[-128.97,-128.907],[-127.873,-127.80]]){
+  quad(a,b,.391,2.666,150.034,150.034)
+  for(const x of [a,b])quad(x,x,.391,2.666,149.961,150.034)
+ }
+ // 英2。中央の二枚戸上の深い見付けと袖の見込み。
+ quad(-130.079,-127.8,2.666,3.036,150.036,150.036)
+ for(const x of [-130.079,-127.8])quad(x,x,2.666,3.036,149.961,150.036)
+ for(const y of [2.666,3.036])face(4,[-130.079,y,149.961],[-127.8,y,149.961],[-127.8,y,150.036],[-130.079,y,150.036])
 }
 
 // 公式889-2。木枠の上端から離した二段の白い文字。左から英字を上、和文を下に読む。
@@ -141,4 +200,76 @@ function planterName(light){
   labels.set(light,sign)
  }
  return labels.get(light).clone(false)
+}
+
+// 英0・1の折板直下の右端。暖色のガラス面と框。別の青い展示面は対象外。
+function ukGlazing(meshes,m,light){
+ const {index,attributes:{position:p}}=m.geometry,I=index.array
+ const A=[],U=[],J=[],faces=[27792,27793,27794,27795,27796,27797,27825,27826]
+ const c=.95863,s=.2847,k=c*c+s*s
+ for(const j of faces)for(let i=j*3;i<j*3+3;i++){
+  const x=p.getX(I[i]),z=p.getZ(I[i]),y=p.getY(I[i])
+  if(Math.abs(c*z-s*x-155.036)>.004||c*x+s*z< -123.46||c*x+s*z> -113.97||y<.38||y>3.15)return
+ }
+ function quad(a,b,h,y,d,t,type){
+  const start=A.length/3
+  for(const [x,w,q] of [[a,h,d],[b,h,t],[b,y,t],[a,y,d]]){
+   A.push((c*x-s*q)/k,w+m.position.y,(s*x+c*q)/k)
+   U.push(type,w)
+  }
+  J.push(start,start+1,start+2,start,start+2,start+3)
+ }
+ const X=[-123.455,-120.105,-118.965,-117.825,-113.975]
+ for(let j=0;j<X.length;j++){
+  const u=X[j],w=j===2?.022:.041
+  const a=u-(j===0?0:w),b=u+(j===4?0:w),top=j===2?2.669:3.149
+  quad(a,b,.389,top,155.052,155.052,0)
+  for(const x of [a,b])quad(x,x,.389,top,155.041,155.052,0)
+ }
+ for(const [a,b] of [[.389,.456],[2.63,2.708],[3.07,3.149]]){
+  quad(X[0],X[4],a,b,155.057,155.057,0)
+  for(const y of [a,b]){
+   const j=A.length/3
+   for(const x of [X[0],X[4]])for(const d of [155.041,155.057]){
+    A.push((c*x-s*d)/k,y+m.position.y,(s*x+c*d)/k);U.push(0,y)
+   }
+   J.push(j,j+1,j+2,j+1,j+3,j+2)
+  }
+ }
+ quad(X[0],X[4],.389,3.149,155.041,155.041,1)
+ // 入口脇と中央戸。反射層の奥に元の壁・建具を保持する。
+ quad(-134.252,-130.081,.392,3.036,149.969,149.969,2)
+ quad(-127.795,-124.31,.392,3.036,149.969,149.969,2)
+ quad(-130.006,-127.873,.392,2.666,149.969,149.969,3)
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(A,3))
+ geo.setAttribute('uv',new T.Float32BufferAttribute(U,2))
+ geo.setIndex(J);geo.computeVertexNormals()
+ const mat=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,transparent:true,depthWrite:false,side:T.DoubleSide,fragmentShader:varying+air+`
+ uniform float captureFloor;
+ void main(){
+  if(P.y<captureFloor)discard;
+  vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+  vec3 view=normalize(cameraPosition-P),r=reflect(-view,n);
+  float on=max(night,smoothstep(.15,.8,after));
+  vec3 metal=vec3(.058,.061,.064)*(.67+.36*n.y+.27*abs(dot(sun,n)))*(1.-on*.45);
+  vec3 lightbox=mix(vec3(.086,.093,.107),vec3(.993,.767,.554)*(.65+.42*smoothstep(.48,2.5,U.y)),on);
+  vec3 env=mix(vec3(.28,.271,.252)*(1.-on*.86),atmosphere(r),smoothstep(-.07,.21,r.y));
+  vec3 glass=mix(lightbox,env,.22+.68*pow(1.-clamp(abs(dot(n,view)),0.,1.),4.));
+  if(U.x>1.5){
+   float door=step(2.5,U.x);
+   float top=smoothstep(.45,2.79,U.y);
+   vec3 bounce=mix(vec3(.076,.131,.618),vec3(.041,.183,.829),top);
+   vec3 spill=mix(bounce,bounce*.42,door);
+   gl_FragColor=vec4(haze(mix(env,spill,on),P),mix(.057+.082*door,.37+.19*top-.12*door,on));
+  }else gl_FragColor=vec4(haze(mix(metal,glass,U.x),P),mix(1.,.17+.21*on,U.x));
+ }`})
+ // 透明部の先に元の店内面を保持し、枠だけは独立して深度を書き込む。
+ const frame=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,fragmentShader:mat.fragmentShader,side:T.DoubleSide})
+ frame.transparent=false;frame.depthWrite=true
+ frame.addEventListener('dispose',()=>mat.dispose())
+ geo.addGroup(0,J.length-24,0);geo.addGroup(J.length-24,24,1)
+ const win=new T.Mesh(geo,[frame,mat])
+ win.name='S22 右端のガラスと框';win.userData.group=71
+ mat.forceSinglePass=true;meshes.push(win)
 }

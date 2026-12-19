@@ -48,7 +48,21 @@ export function commonsTrim(meshes,light){
   const a=m+.141,e=a+.31
   face(m+.005,a);face(e,r)
   face(a,e,.012,.558);face(a,e,.868,h)
-  bar(a,e,.558,.868,-.011,-.005,plate,shadow)
+  // 東妻の黒い方形。側扉写真で両組とも下側にかけて明るい。縁と奥の面を分ける。
+  const b0=.558,t0=.868,lip=.019
+  bar(a,a+lip,b0,t0,-.011,-.005,plate,shadow,13)
+  bar(e-lip,e,b0,t0,-.011,-.005,plate,shadow,14)
+  bar(a+lip,e-lip,b0,b0+lip,-.011,-.005,plate,shadow,4)
+  bar(a+lip,e-lip,t0-lip,t0,-.011,-.005,plate,shadow,8)
+  const front=[[a+lip,b0+lip],[e-lip,b0+lip],[e-lip,t0-lip],[a+lip,t0-lip]]
+  const rear=front.map(([x,y])=>[x+(x<a+.155?.011:-.011),y+(y<.713?.011:-.011)])
+  for(let j=0;j<4;j++){
+   const k=(j+1)%4
+   quad(j===0?[.266,.277,.302]:shadow,[...front[j],-.005],[...front[k],-.005],[...rear[k],-.018],[...rear[j],-.018])
+  }
+  const start=P.length/3
+  quad(plate,...rear.map(v=>[...v,-.018]))
+  for(let k=0;k<2;k++)C.splice((start+k)*3,3,.234,.243,.269)
   for(const u of [m-.094,m+.094]){
    for(const y of [.816,1.247])bar(u-.015,u+.015,y,y+.032,-.011,.049,metal,frame)
    bar(u-.016,u+.016,.802,1.293,.049,.081,metal,frame)

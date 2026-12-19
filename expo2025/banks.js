@@ -1,3 +1,6 @@
+import {windPlot as innerBed} from './wind-inner.js'
+import {southBed} from './wind-south.js'
+import {windPlot} from './wind-bed.js'
 // UAE 館の正面。協会 RL-in05・06、測量 06OC95992B・06OC95991C、SLA の施工資料。
 // 中心 X,Z、短辺方向・長辺方向の両端（会場の+Xから+Zへ24.5°回した座標）。
 // 中央は案内面の下の敷き材。樹木は南北のみ。縁は床と同じ高さ。
@@ -52,8 +55,39 @@ export function joinStems(trees){
 
 // 既存の20cm格子で推定した斑状の土が、直線の外に滲まないようにする。
 // 元の高さ、草丈、乱数列には手を加えない。
+// East-026の119-0。ベンチ奥で緑の反射が残る南角だけ。外の砂利は地面側で扱う。
+function eastCorner(t){
+ const samples=[1122,3,1123,0,1162,5,1163,0,1203,5,1243,9,1244,3,1245,0,1283,10,1284,4,1285,0,1286,0,1323,10,1324,7,1325,0,1326,0,1363,10,1364,7,1365,0,1366,0,1403,10,1404,7,1405,0,1406,0,1443,10,1444,5,1445,0,1483,8,1484,2,1485,0,1523,4,1524,0]
+ const bank=Array.from(t.banks||[])
+ for(let k=0;k<samples.length;k+=2){
+   const id=samples[k],rise=samples[k+1]
+   if(t.interior[id]===2)continue
+   if(!t.data[id*4]&&!bank.some(v=>(v&2047)<=id&&id<=(v&2047)+((v>>11)&15)))bank.push(32768|id)
+   if(rise&&!t.data[id*4+2])t.data[id*4+2]=rise
+ }
+ t.banks=new Uint16Array(bank)
+ const row=[979,61,49,62,828,61,57,89,1079,62,46,62,928,62,50,89,777,62,73,81,1079,63,45,62,928,63,55,89,777,63,68,81,1079,64,46,62,928,64,55,89,777,64,74,81,1116,65,47,62,965,65,67,89,814,65,75,81,1121,66,50,62,970,66,61,89,819,66,66,81,1126,67,49,62,975,67,64,89,824,67,74,81,1131,68,50,62,980,68,68,89,829,68,72,81,1079,69,61,62,928,69,75,89,777,69,69,81,1140,70,53,62,989,70,65,89,838,70,83,81,1079,71,61,62,928,71,72,89,777,71,72,81,1079,72,54,62,928,72,66,89,777,72,69,81,1079,73,47,62,928,73,56,89,777,73,74,81,1052,74,47,62,901,74,56,89,750,74,63,81,967,75,45,62,816,75,57,89,879,76,55,62,728,76,64,89]
+ // 06OC95893E。南端より内側に残る長い葉。外側2点は地被だけ。背後の腰掛けに重ならない。
+ row.push(291,54,486,154,490,56,588,188,360,58,423,212,615,59,598,174)
+ t.bank??=[]
+ const y=id=>t.data[id*4+2]*.01||-.023
+ for(let j=0;j<row.length;j+=4){
+   const u=row[j]*.005,v=row[j+1]*.5
+   const i=Math.floor(u),n=Math.floor(v),k=i+n*40
+   const a=u-i,b=v-n,s=y(k),e=y(k+1),f=y(k+40),h=y(k+41)
+   const rise=Math.max(0,a+b<=1?s+(e-s)*a+(f-s)*b:h+(f-h)*(1-a)+(e-h)*(1-b))
+   t.bank.push(464+u/5,rise-.009,-80+v/5,row[j+3]*.001,.009+row[j+2]*.001,
+     ((j+7)*2.399963)%(Math.PI*2),1.14+.27*(j%23)/22,1.18,0)
+ }
+}
+
 export function fitGravel(cells,key){
+ const eastTip=cells.get(key(58,-10))
+ if(eastTip?.interior&&!eastTip.shadowOnly)eastCorner(eastTip)
  hallSurface(cells,key)
+ southBed(cells,key)
+ innerBed(cells,key)
+ windPlot(cells,key)
  for(const [x,z,left,right,top,bottom] of beds){
    for(let v=Math.floor(z*5)-28;v<=Math.ceil(z*5)+28;v++)
    for(let u=Math.floor(x*5)-28;u<=Math.ceil(x*5)+28;u++){

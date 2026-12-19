@@ -42,17 +42,22 @@ import {brazilTransom} from './brazil-transom.js'
 import {pavilionBays} from './pavilion-bays.js'
 import {earthShelf} from './earth-shelf.js'
 import {bahrainFrame} from './bahrain-frame.js'
-import {facadeLamps} from './facade-lamps.js'
+import {facadeLamps,singaporeName} from './facade-lamps.js'
 import {gardenFrames} from './garden-frames.js'
 import {walletSash} from './wallet-sash.js'
 import {sailFront} from './sail-front.js'
 import {belgiumEdge} from './belgium-edge.js'
+import {belgiumHeart} from './belgium-heart.js'
+import {belgiumFloor} from './belgium-floor.js'
+import {kuwaitQueue} from './kuwait-queue.js'
+import {kuwaitName} from './kuwait-name.js'
+import {kuwaitWing} from './kuwait-wing.js'
 import {kuwaitRim} from './kuwait-rim.js'
 import {australiaArch} from './australia-arch.js'
 import {saudiLight} from './saudi-light.js'
 import {courtStone} from './court-stone.js'
-import {omanEnds} from './oman-ends.js'
-import {hungaryPosts} from './hungary-posts.js'
+import {omanEnds,omanName} from './oman-ends.js'
+import {hungaryPosts,hungarySign} from './hungary-posts.js'
 import {motherRibs} from './mother-ribs.js'
 import {malaysiaLower} from './malaysia-lower.js'
 import {walletBays} from './wallet-bays.js'
@@ -70,6 +75,7 @@ import {lifeBoxes} from './life-boxes.js'
 import {villagePassage} from './village-passage.js'
 import {commonsTrim} from './commons-trim.js'
 import {kansaiBands} from './kansai-bands.js'
+import {prepareKansai} from './kansai-ink.js'
 import {monacoCourt} from './monaco-court.js'
 import {nuriFlags} from './nuri-flags.js'
 import {kansaiSides} from './kansai-sides.js'
@@ -81,7 +87,7 @@ import {womenTrellis} from './women-trellis.js'
 import {nomoShell} from './nomo-shell.js'
 import {nomoCues} from './nomo-cues.js'
 import {romaniaEntries} from './romania-entries.js'
-import {thaiEnds} from './thai-ends.js'
+import {thaiEnds,thaiCourt} from './thai-ends.js'
 import {equilibriumCrown} from './equilibrium-crown.js'
 import {emiratesPalms} from './emirates-palms.js'
 import {measuredBays} from './measured-bays.js'
@@ -156,6 +162,29 @@ import {outerStage,clearOuterStage} from './outer-stage.js'
 import {eastStage} from './east-stage.js'
 import {island,water} from './bay.js'
 
+// 画面に映るプログラムの有効な画像だけを、深度と反射を描き始める前に転送する。
+function primeImages(renderer,batch){
+  const seen=new Set()
+  function queue(mat){
+    if(!mat?.visible||seen.has(mat))return
+    seen.add(mat)
+    const uniforms=renderer.properties.get(mat).currentProgram?.getUniforms().seq
+    if(!uniforms)return
+    for(const info of uniforms){
+      const t=mat.uniforms?.[info.id]?.value??mat[info.id]
+      if(!t?.isTexture||seen.has(t)||t.isRenderTargetTexture||t.isVideoTexture||t.isCubeTexture||t.isDepthTexture)continue
+      seen.add(t)
+      const image=t.image
+      if(!t.version||!image||image.complete===false||image.width*image.height<120000||renderer.properties.get(t).__version===t.version)continue
+      if(t.isCanvasTexture||image instanceof ImageBitmap||image instanceof HTMLImageElement)renderer.initTexture(t)
+    }
+  }
+  for(const o of batch.children){
+    if(!o.visible||!o.material)continue
+    if(Array.isArray(o.material)){for(const m of o.material)queue(m)}
+    else queue(o.material)
+  }
+}
 export async function createWorld(canvas,progress,film=false,lightweight=false){
   const mobile=!film&&(lightweight||innerWidth<800||navigator.maxTouchPoints>1)
   resolution(film?'film':mobile?'mobile':'desktop')
@@ -228,12 +257,18 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const e03=guide.find(o=>o.code==='E03')
   if(e03)e03.rise=.134
   const tm=await steed(renderer,scene,light,low,mobile)
+  thaiCourt(scene,ring,light)
   luxRoof(ring,light)
   const nederland=await dutch(scene,light,low,ring)
   malaysiaName(ring,light)
   bambooSigns(ring,light)
+  kuwaitName(ring,light)
+  kuwaitQueue(ring,light)
   rinnLight(ring,light,true)
+  hungarySign(ring,light)
+  omanName(ring,light)
   canadaName(ring,light)
+  singaporeName(ring,light)
   scene.add(...low,...ring)
   await parvis(scene,light,ring)
   await sideMarbles(scene,light,ring)
@@ -297,6 +332,11 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   let selected=[]
   // ブラウザの寸法変更と近景の画像転送を同じ描画周期に集中させない。
   let resizingUntil=0,lastTransfer=-Infinity
+  // 近景の取付直後に色と深度の描画先をまとめて確保し直さない。
+  let lastDetail=-Infinity
+  function detailBusy(){
+    return !!loading||performance.now()-Math.max(lastDetail,lastTransfer)<60
+  }
   function changingSize(ms){
     if(mobile)resizingUntil=performance.now()+ms
   }
@@ -395,12 +435,15 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     pavilionBays(g.key,meshes,light)
     if(g.key==='66')earthShelf(meshes,light)
     if(g.key==='40')belgiumEdge(meshes,light)
+    if(g.key==='40')belgiumHeart(meshes,light)
+    if(g.key==='40')belgiumFloor(meshes,light)
     if(g.key==='40')italianKiosks(meshes,light)
     if(g.key==='31')sailFront(meshes,light)
     if(g.key==='36')gardenFrames(meshes,light)
     if(g.key==='17')walletSash(meshes,light)
     if(g.key==='40'||g.key==='76')facadeLamps(g.key,meshes,light)
     if(g.key==='52')kuwaitRim(meshes,light)
+    if(g.key==='52')kuwaitWing(meshes,light)
     if(g.key==='31')australiaArch(meshes,light)
     if(g.key==='31')saudiLight(meshes,light)
     if(g.key==='31')courtStone(meshes,light)
@@ -473,10 +516,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         if(g.key==='60')await pavilion.prepare(signal)
         if(signal.aborted)continue
         meshes=await loadMeshes('b'+g.key,buildingMat,signal,mobile?transfer:null)
+        if(g.key==='1'&&!signal.aborted&&selected.includes(g))await prepareKansai(meshes,signal,mobile?transfer:null)
         if(!signal.aborted&&selected.includes(g)&&entries.cloth.has(g.key))
           await entries.cloth.get(g.key).prepareCloth(signal,mobile?transfer:null)
         if(signal.aborted||!selected.includes(g)){freeMeshes(meshes,renderer);continue}
         install(g,meshes)
+        lastDetail=performance.now()
         g.retries=0;g.retryAt=0
       }catch(error){
         if(meshes)freeMeshes(meshes,renderer)
@@ -595,6 +640,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
             if(mobile&&renderer.isWebGLRenderer)for(const program of renderer.info.programs){
               if(program.isReady())program.getUniforms()
             }
+            if(prepareMobile)primeImages(renderer,batch)
             paint(seconds,travelClock,active)
           })
         }
@@ -643,5 +689,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,detail,db,groups,guide,fittings}
+  return {hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,detailBusy,detail,db,groups,guide,fittings}
 }

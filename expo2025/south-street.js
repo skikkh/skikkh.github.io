@@ -10,6 +10,8 @@ import {southDirectory,parkCover} from './ring-directory.js'
 
 const map=[-58.939,144.993,-1.2677,1.752,.911]
 const wc=[-29.421,173.312,-1.2852,.900,.418]
+// 241-2・06OC95982C。東の243-3は既設のwc。西棟のみ追加。
+const westWC=[-86.125,156.533,-1.34565,.900,.418]
 const terminal=[-22.243,178.625,.4505,.709,.243]
 const wall=[-18,182,.494]
 function point([x,z,a],u,v){
@@ -20,10 +22,11 @@ function suite(lo,hi,start,end){
 }
 const clusters=[suite(1.114,3.006,-.405,.079),suite(-2.68,.556,-.405,.079),
   suite(-3.16,-2.7,-.484,.027),suite(-4.01,-3.43,-.684,.04)]
-const fixed=[map,wc,terminal,...clusters]
+const fixed=[map,wc,westWC,terminal,...clusters]
 export function southBlocked(x,z){
-  if(x< -60.4||x> -13.6||z<143.4||z>184.6)return false
-  if(southLampBlocked(x,z))return true
+  const original=x>=-60.4&&x<=-13.6&&z>=143.4&&z<=184.6
+  if(!original&&(Math.abs(x-westWC[0])>1||Math.abs(z-westWC[1])>1))return false
+  if(original&&southLampBlocked(x,z))return true
   for(const [u,v,a,w,d] of fixed){
     const p=x-u,q=z-v,c=Math.cos(a),s=Math.sin(a)
     const i=Math.max(0,Math.abs(p*c+q*s)-w*.5)
@@ -68,7 +71,7 @@ export function southStreet(scene,light,nav,batch){
   }
   for(const [x,z,a,w,d]of fixed)shade(x,z,w,d,.39,-a,.0015,.24)
 
-  for(const base of [map,wc]){
+  for(const base of [map,wc,westWC]){
     const [x,z,a,w,d]=base,isMap=base===map
     const plinth=isMap ? .284 : .242,top=isMap?2.369:3.253
     block(base,0,plinth*.5,0,w-.096,plinth,d-.078,0x4a4c55)

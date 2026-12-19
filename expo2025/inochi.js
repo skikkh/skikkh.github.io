@@ -93,15 +93,35 @@ function batch(group,geometry,material,name){
   return add
 }
 function surface(group,light){
+  // 201～216。目地が止まる輪郭は傾斜の端と異なる。段差は加えず、両面の頂点を共有する。
+  const seam=[],outer=[],c=Math.cos(.3053),s=Math.sin(.3053)
+  for(let i=0;i<N;i++){
+    const t=tau*i/N,u=13.38*Math.cos(t),v=30.62*Math.sin(t)
+    const x=-28.56+c*u-s*v,z=68.61+s*u+c*v
+    seam.push(V(x,level(x,z)??0,z))
+    outer.push(toWorld(1.03*A*Math.cos(t),0,1.03*B*Math.sin(t)))
+  }
   const surround=new T.Shape(windowCorners)
-  surround.holes.push(new T.Path(Array.from({length:N},(_,i)=>{
-    const p=rim(i);return new T.Vector2(p.x,-p.z)
-  })))
-  const apron=new T.ShapeGeometry(surround)
-  apron.rotateX(-Math.PI/2)
+  surround.holes.push(new T.Path(outer.map(p=>new T.Vector2(p.x,-p.z))))
+  const flat=new T.ShapeGeometry(surround)
+  flat.rotateX(-Math.PI/2)
+  // 外周の小割を同じ勾配に沿って延ばす。外側の水平面と一括描画。
+  const xyz=Array.from(flat.attributes.position.array),faces=Array.from(flat.index.array)
+  const start=xyz.length/3
+  for(let j=0;j<=4;j++)for(let i=0;i<N;i++){
+    const p=seam[i],q=outer[i],x=p.x+(q.x-p.x)*j/4,z=p.z+(q.z-p.z)*j/4
+    xyz.push(x,level(x,z)??0,z)
+    if(j){
+      const a=start+j*N+i,b=start+j*N+(i+1)%N
+      faces.push(a-N,b,a,b,a-N,b-N)
+    }
+  }
+  const apron=new T.BufferGeometry()
+  apron.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  apron.setIndex(faces);apron.computeVertexNormals()
   mesh(group,apron,light.material(1),'いのちパーク・外周舗装')
   const pos=[],index=[],illum=[]
-  const steps=64
+  const steps=60
   function vertex(p){
     pos.push(p.x,p.y,p.z)
     let pool=0
@@ -113,11 +133,16 @@ function surface(group,light){
   }
   vertex(V(X,height(0),Z))
   for(let j=1;j<=steps;j++)for(let i=0;i<N;i++){
-    const p=rim(i),r=j/steps
-    vertex(V(X+(p.x-X)*r,j===steps?0:height(r),Z+(p.z-Z)*r))
+    const p=rim(i),r=j/64
+    if(j<=55)vertex(V(X+(p.x-X)*r,height(r),Z+(p.z-Z)*r))
+    else{
+      const q=seam[i],x0=X+(p.x-X)*55/64,z0=Z+(p.z-Z)*55/64
+      const x=x0+(q.x-x0)*(j-55)/(steps-55),z=z0+(q.z-z0)*(j-55)/(steps-55)
+      vertex(V(x,level(x,z)??0,z))
+    }
     const a=1+(j-1)*N+i,b=1+(j-1)*N+(i+1)%N
     if(j===1)index.push(0,b,a)
-    else index.push(a-N,b,a,b,b-N,a-N)
+    else index.push(a-N,b,a,b,a-N,b-N)
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -140,7 +165,8 @@ function surface(group,light){
     float tintGrit=noise2(localPark*174.);
     float closeGrit=1.-smoothstep(.004,.021,length(fwidth(localPark)));
     // 207～216。外周の小割との相対色を合わせる。噴霧・灯具と粒の座標は共通。
-    base=vec3(.568,.581,.701)*(.912+.049*fines.g+.083*wash.r+.05*sampleGrit.r);
+    // 柱際の両面。公式201～216と点群の内外で粒側がやや暗い。陰影と霧は従来の計算を使う。
+    base=walkFine*.96*(.912+.049*fines.g+.083*wash.r+.05*sampleGrit.r);
     // 207-1、208-1、214-0。近距離の粒が消える距離で、表面の明暗のまとまりを残す。
     float clump=1.-smoothstep(.016,.049,length(fwidth(localPark)));
     base+=vec3(tintGrit*.296*closeGrit+noise2(localPark*78.)*.208*clump);

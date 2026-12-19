@@ -33,7 +33,7 @@ export function rinnLight(meshes,light,art=false){
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(J)
  const mat=light.material(0,tex)
- mat.fragmentShader=mat.fragmentShader.replace(end,('result+=mix(vec3(.578,.549,.52),vec3(1.85,1.73,1.34),power)*(.56+.44*abs(dot(n,view)))*mix(.12,1.,smoothstep(.3,.9,abs(dot(n.xz,vec2(.882652,.470027)))));')+end)
+ mat.fragmentShader=mat.fragmentShader.replace(end,('float dir01=dot(n.xz,vec2(.882652,.470027))*(gl_FrontFacing?1.:-1.);result+=mix(vec3(.578,.549,.52),vec3(1.85,1.73,1.34),power)*(.56+.44*abs(dot(n,view)))*(1.-smoothstep(.3,.9,-dir01))*mix(.12,1.,smoothstep(.3,.9,dir01));')+end)
  const m=new T.Mesh(g,mat);m.name=name
  for(const j of skip)I[j+1]=I[j+2]=I[j]
  index.needsUpdate=true

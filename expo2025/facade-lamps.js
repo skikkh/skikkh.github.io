@@ -66,8 +66,9 @@ function shellEdges(meshes,light){
  // 写真で重なりの確認できる弧の端のみ。奥側は元の殻に入れて開放端を作らない。
  for(let j=0;j<=6;j++){
   const x=(j-3)*.0385,y=.134-Math.sqrt(.134*.134-x*x)
-  for(const [dy,d,t]of [[.046,-.014,0],[0,.014,1],[-.009,-.014,2]]){
-   p.push(x,y+dy,d);uv.push(j/6,t)
+  for(const [dy,d,t]of [[.102,-.009,0],[0,.018,1],[-.006,-.008,2]]){
+   // sg14-2-6。円盤の下端から上の重なりまでを張り、外縁は折り返す。
+   p.push(x,y+dy,d-.009*(x/.1155)**2);uv.push(j/6,t)
   }
   if(j)for(let a=3*j-3;a<3*j-1;a++)idx.push(a,a+1,a+3,a+1,a+4,a+3)
  }
@@ -76,26 +77,38 @@ function shellEdges(meshes,light){
  geo.setIndex(idx);geo.computeVertexNormals()
  const mat=new T.ShaderMaterial({uniforms:{...light.uniforms},side:T.DoubleSide,
   vertexShader:vert.replace('world=instanceMatrix*world;',`
-    world.z-=.04*smoothstep(7.,15.,distance(cameraPosition,instanceMatrix[3].xyz));
+    world.z-=.04*smoothstep(15.5,22.,distance(cameraPosition,instanceMatrix[3].xyz));
     world=instanceMatrix*world;`),
   fragmentShader:varying+air+`
   uniform float captureFloor;
   void main(){
    if(P.y<captureFloor)discard;
    float sky=.45+.55*sat(dot(normalize(toolNormal),sun));
-   float line=smoothstep(.66,1.,U.y);
-   vec3 day=mix(vec3(.459,.068,.083)*sky,vec3(.188,.032,.038),line);
+   // sg14-2-6、FWaerFvVFNw 27.90秒。正面の赤と折返しの金属光沢を分ける。
+   vec3 eye=normalize(cameraPosition-P);
+   vec3 nf=normalize(cross(dFdx(P),dFdy(P)));
+   float rim=1.-abs(dot(nf,eye));
+   float line=smoothstep(.78,1.,U.y);
+   float arc=1.-abs(U.x*2.-1.);
+   float sheen=arc*arc*smoothstep(.08,.93,U.y);
+   vec3 day=mix(vec3(.529,.047,.029)*(sky+.19*sheen),vec3(.188,.032,.038),line);
    float cap=smoothstep(7.8,13.4,P.y);
    vec3 glint=mix(vec3(.72,.055,.018),vec3(1.7,1.03,.55),cap);
-   vec3 lit=mix(vec3(.144,.006,.004),glint,line);
+   vec3 lit=mix(vec3(.46,.019,.009)*(.86+.64*sheen),glint,line);
+   float roll=smoothstep(.55,.99,U.y)*(1.-smoothstep(1.,1.48,U.y));
+   float spec=pow(max(0.,dot(reflect(-eye,nf),sun)),24.);
+   day+=vec3(.446,.182,.099)*(.38*spec+.31*roll*rim);
+   lit+=mix(vec3(.78,.202,.064),vec3(1.48,.81,.352),cap)*roll*(.35+.65*arc)*(.67+cap)*(.72+.28*rim);
    gl_FragColor=vec4(haze(mix(day,lit,max(night,after)),P),1.);
   }`})
  const data=atob(rims),u=i=>data.charCodeAt(i)+256*data.charCodeAt(i+1)
  const strips=new T.InstancedMesh(geo,mat,data.length/5)
- const matrix=new T.Matrix4(),tilt=new T.Matrix4()
+ const matrix=new T.Matrix4()
  for(let i=0;i<data.length;i+=5){
   const a=u(i)*.0001-3.1,b=u(i+2)*.0001-.8,r=9.18+data.charCodeAt(i+4)*.001
-  matrix.makeRotationY(a).multiply(tilt.makeRotationX(-b))
+  // Y軸回転とX軸回転の積を直接設定する。
+  const sa=Math.sin(a),ca=Math.cos(a),sb=Math.sin(b),cb=Math.cos(b)
+  matrix.set(ca,-sa*sb,sa*cb,0, 0,cb,sb,0, -sa,-ca*sb,ca*cb,0, 0,0,0,1)
   const v=matrix.elements
   matrix.setPosition(-288.131+v[8]*r,7.705+v[9]*r,-5.126+v[10]*r)
   strips.setMatrixAt(i/5,matrix)
@@ -157,4 +170,103 @@ export function facadeLamps(key,meshes,light){
   shellEdges(meshes,light)
  }
  mat.needsUpdate=true
+}
+
+
+// S11。timber 206 の既設二段看板。側面の外縁43本から英字9文字と和文の中抜きを再建する。
+// 会期夜景 FWaerFvVFNw 4.18・6.93・9.20秒。英字は面、和文は縁が明るい。
+export function singaporeName(ring,light){
+ const src=ring.find(m=>m.userData.group===206)
+ if(!src||src.geometry.index.count!==10714*3)return
+ const {index,attributes:{position:p}}=src.geometry
+ const ids=index.array,drop=[],graph=new Map()
+ const link=(a,b)=>{
+  if(!graph.has(a))graph.set(a,[])
+  if(!graph.get(a).includes(b))graph.get(a).push(b)
+ }
+ const depth=j=>p.getX(j)+300.596-.0217*(p.getZ(j)-3.616)
+ for(let i=2444*3;i<7484*3;i+=3){
+  const a=ids[i],b=ids[i+1],c=ids[i+2]
+  const x=depth(a),y=depth(b),z=depth(c)
+  const lo=Math.min(x,y,z),hi=Math.max(x,y,z)
+  if(lo<-.01||hi>.26)return
+  if(hi<=.127||lo<.025)drop.push(i)
+  if(lo>=.025||hi<.025)continue
+  const u=x<.025?a:b,v=z<.025?c:b
+  if(u!==v&&(x<.025)+(y<.025)+(z<.025)===2){link(u,v);link(v,u)}
+ }
+ if(drop.length!==4623||graph.size!==1149||[...graph.values()].some(q=>q.length!==2))return
+ const loops=[]
+ while(graph.size){
+  const start=graph.keys().next().value,pts=[]
+  let cur=start,prev=-1
+  do{
+   const adj=graph.get(cur)
+   if(!adj)return
+   graph.delete(cur)
+   pts.push(new T.Vector2(p.getZ(cur)-3.616,p.getY(cur)))
+   const next=adj[0]===prev?adj[1]:adj[0]
+   prev=cur;cur=next
+  }while(cur!==start)
+  loops.push(pts)
+ }
+ const inside=(pt,poly)=>{
+  let hit=false
+  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
+   const a=poly[i],b=poly[j]
+   if((a.y>pt.y)!==(b.y>pt.y)&&pt.x<(b.x-a.x)*(pt.y-a.y)/(b.y-a.y)+a.x)hit=!hit
+  }
+  return hit
+ }
+ // 前後の面と側面のうち、位置と発光区分が等しい頂点を共有する。
+ // 断面は43輪郭。中抜きの親判定は各組一度だけ行う。
+ const groups=[]
+ for(const path of loops){
+  const parent=loops.find(q=>q!==path&&inside(path[0],q))
+  if(!parent)groups.push(path)
+  else (parent.holes??=[]).push(path)
+ }
+ if(loops.length!==43||groups.length!==24)return
+ const g=new T.BufferGeometry(),P=[],U=[],I=[]
+ for(const path of groups){
+  const holes=path.holes||[]
+  if(!T.ShapeUtils.isClockWise(path)){path.reverse()
+  for(const h of holes)if(T.ShapeUtils.isClockWise(h))h.reverse()}
+  const faces=T.ShapeUtils.triangulateShape(path,holes)
+  const rings=[path,...holes],n=rings.reduce((s,q)=>s+q.length,0),start=P.length/3
+  for(let k=0;k<3;k++)for(const q of rings)for(const pt of q){
+   const x=Math.fround(pt.x),y=pt.y,z=(k===0?0:Math.fround(.119))-.119
+   P.push(-300.596+.0217*x-z,y,3.616+x+.0217*z)
+   U.push(k===1?1:0,y>2.14?1:0)
+  }
+  for(const [a,b,c]of faces)I.push(start+c,start+b,start+a)
+  for(const [a,b,c]of faces)I.push(start+n+a,start+n+b,start+n+c)
+  let offset=start
+  for(const q of rings){
+   for(let j=q.length-1;j>=0;j--){
+    const a=offset+j,b=offset+(j||q.length)-1
+    I.push(a,b,a+2*n,b,b+2*n,a+2*n)
+   }
+   offset+=q.length
+  }
+ }
+ g.setAttribute('position',new T.Float32BufferAttribute(P,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(U,2))
+ g.setIndex(I)
+ const mat=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,fragmentShader:varying+air+`
+ uniform float captureFloor;
+ void main(){
+  if(P.y<captureFloor)discard;
+  vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+  float facing=abs(dot(normalize(cameraPosition-P),n));
+  vec3 body=vec3(.73,.715,.68)*(.55+.19*n.y+.52*max(0.,dot(n,sun)));
+  vec3 day=body*mix(.74,1.,U.x)+.035*(1.-facing);
+  vec3 lit=mix(vec3(.27,.19,.118),mix(vec3(1.48,1.16,.73),vec3(1.03,.76,.47),U.y),U.x);
+  gl_FragColor=vec4(haze(mix(day,lit,max(night,smoothstep(.15,.8,after))),P),1.);
+ }`})
+ const sign=new T.Mesh(g,mat)
+ sign.name='S11 シンガポール館の二段の館名'
+ for(const j of drop)ids[j+1]=ids[j+2]=ids[j]
+ index.needsUpdate=true
+ ring.push(sign)
 }

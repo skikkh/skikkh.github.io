@@ -74,7 +74,8 @@ void main(){
     vec3 tint=mix(vec3(.303,.534,.61),vec3(.188,.567,.968),on);
     // 透明小球から反射方向に見える左右の膜。採寸した球面で輪郭を切る。
     vec3 ray=reflect(-v,n);
-    vec3 rayLocal=vec3(dot(ray.xz,vec2(.667,.745)),ray.y,dot(ray.xz,vec2(-.745,.667)));
+    vec3 rayLocal=normalize(vec3(dot(ray.xz,vec2(.667,.745)),ray.y,dot(ray.xz,vec2(-.745,.667))));
+    float closest22=1.e5;
     for(int j=0;j<2;j++){
       vec3 delta=(j==0?vec3(-5.561,2.838,5.856):vec3(5.218,1.089,12.727))-k;
       float r=j==0?4.888:3.334;
@@ -83,7 +84,12 @@ void main(){
       float entry=hit-sqrt(max(0.,r*r-offset*offset));
       float mask=(1.-smoothstep(r-.15,r+.15,offset))*step(0.,entry)*smoothstep(0.,.08,k.y+entry*rayLocal.y);
       vec3 color=j==0?vec3(1.017,.926,.714):vec3(1.052,.756,.364);
-      sky=mix(sky,mix(vec3(.77,.775,.78),color,on),mask);
+      // 重なった輪郭の手前を優先し、球の下部は接地陰、上部は空を返す。
+      vec3 sphere22=(entry*rayLocal-delta)/r;
+      float contact22=.63+.37*smoothstep(.015,1.12,k.y+entry*rayLocal.y);
+      vec3 membrane22=mix(vec3(.77,.775,.78)*(.87+.13*sphere22.y),color,on)*contact22;
+      sky=mix(sky,membrane22,mask*step(entry,closest22));
+      if(mask>.5)closest22=min(entry,closest22);
     }
     vec3 ref=mix(tint,sky,.32+.44*edge)+vec3(.23,.28,.39)*edge;
     gl_FragColor=vec4(haze(ref,P),(.102+.49*edge+.057*fleck)*(.72+.42*on));

@@ -89,22 +89,31 @@ export function shores(raw,plan,landscape){
     return value(p+5+step)*(s+r-1)+value(p+step)*(1-s)+value(p+5)*(1-r)
   }
 
-  function detail(geo,i,j,sx,sz){
-    const fine=geo.attributes.position,st=geo.attributes.uv
+  // 岸の細分化で追加する頂点と面を先に数える。元の格子も最終配列に直接書く。
+  function grid(i,j,sx,sz,step){
     let extra=0,total=0
     for(let v=0;v<sz;v++)for(let u=0;u<sx;u++){
       const cell=cells.get(id(i+u,j+v))
       if(cell)extra+=(cell.n+1)**2
       total+=cell?cell.n**2:1
     }
+    const vertices=(sx+1)*(sz+1)+extra
+    const geo=extra?new T.BufferGeometry():new T.PlaneGeometry(sx*step,sz*step,sx,sz)
     geo.userData.fine=extra>0
-    const ink=new Uint8Array((fine.count+extra)*3)
-    geo.setAttribute('bankInk',new T.BufferAttribute(ink,3,true))
-    if(!extra)return
-    const pos=new Float32Array((fine.count+extra)*3),uv=new Float32Array((fine.count+extra)*2)
-    pos.set(fine.array);uv.set(st.array)
-    const indices=fine.count+extra>65535?new Uint32Array(6*total):new Uint16Array(6*total)
-    let cursor=fine.count,index=0
+    if(extra){
+      geo.setAttribute('position',new T.BufferAttribute(new Float32Array(vertices*3),3))
+      geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(vertices*2),2))
+      const Index=vertices>65535?Uint32Array:Uint16Array
+      geo.setIndex(new T.BufferAttribute(new Index(total*6),1))
+    }
+    geo.setAttribute('bankInk',new T.BufferAttribute(new Uint8Array(vertices*3),3,true))
+    return geo
+  }
+  function detail(geo,i,j,sx,sz){
+    if(!geo.userData.fine)return
+    const fine=geo.attributes.position,pos=fine.array,uv=geo.attributes.uv.array
+    const ink=geo.attributes.bankInk.array,indices=geo.index.array
+    let cursor=(sx+1)*(sz+1),index=0
     function quad(k,row){
       indices[index++]=k;indices[index++]=k+row;indices[index++]=k+1
       indices[index++]=k+row;indices[index++]=k+row+1;indices[index++]=k+1
@@ -126,10 +135,6 @@ export function shores(raw,plan,landscape){
       }
     }
     if(cursor*3!==pos.length||index!==indices.length)throw Error('岸の面数が不一致です')
-    geo.setAttribute('position',new T.BufferAttribute(pos,3))
-    geo.setAttribute('uv',new T.BufferAttribute(uv,2))
-    geo.setIndex(new T.BufferAttribute(indices,1))
-    geo.deleteAttribute('normal')
     geo.computeVertexNormals()
   }
   function adjust(trees){
@@ -205,7 +210,7 @@ export function shores(raw,plan,landscape){
     }
     return false
   }
-  return {sample,detail,adjust,undergrowth,measured}
+  return {sample,grid,detail,adjust,undergrowth,measured}
 }
 
 export function finishShore(mat){

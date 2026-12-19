@@ -300,6 +300,7 @@ function chainAxis(x,z){
   return (z-84.776)*.85254759-(x+7.952)*.52264961
 }
 function chainWeight(s){return Math.max(0,Math.min(1,(s-2.18)/1.62,(20.68-s)/1.62))}
+const xdPad=[[-31,9],[-38,1],[-39,-11],[-37,-23],[-32,-27],[-19,-30],[-8,-36],[6,-36],[20,-30],[34,-19],[40,-10],[41,-2],[38,10],[34,16],[28,17],[21,21],[9,25],[-4,25],[-14,22],[-21,20],[-25,16]],xdToes=[[-28,29,7,9],[-9,39,9,12],[11,38,9,11],[29,31,6,12]]
 function batch(ground,upper=false){
   const xyz=[],rgb=[],indices=[]
   function point(p,h,color){
@@ -376,7 +377,15 @@ function batch(ground,upper=false){
     }
     else if(((x>301.62&&x<331.05&&z> -158.89&&z< -131.69)||(x>298.96&&x<333.5&&z<= -158.89&&z> -239.4))&&(inochiTile.has(color)||color===signatureEdge)){
       // 145-0・3・4。75mmの灰色を既存の目地込みで合わせる。
-      rgb.push(...(color===signatureEdge?[123,131,154]:inochiTile.get(color)))
+      const tone=color===signatureEdge?[123,131,154]:inochiTile.get(color)
+      // 木館と共創前の4K散策35・39・46秒。同じ敷材の上を通る直線。濃淡と突条の差を残す。
+      const s=.28497956*(x-304.537257)-.95853359*(z+173.419919)
+      const t=.95853359*(x-304.537257)+.28497956*(z+173.419919)
+      if(Math.abs(t)<.228&&s>0&&s<42.83){
+        const a=Math.min(1,s/4,(42.83-s)/5)
+        const c=color===signatureEdge
+        rgb.push(tone[0]+Math.round(a*(c?15:6)),tone[1]+Math.round(a*(c?17:28)),tone[2]+Math.round(a*(c?12:21)))
+      }else rgb.push(...tone)
     }
     else if(x>454&&x<620&&z> -129&&z< -35&&(inochiTile.has(color)||color===blackEdge)){
       const w=Math.max(0,Math.min(1,(x-454)/14,(620-x)/15,(z+129)/19,(-35-z)/12))
@@ -591,6 +600,23 @@ function batch(ground,upper=false){
       }
     }
   }
+  // 通りを歩いた映像の35秒と39秒。指の向きを読める位置だけ。黒い印の上は歩ける。
+  function xdPrint([x,z,c,s],near){
+    if(near)return
+    const color=[49,52,66]
+    const dot=(i,j)=>point([x+(c*j-s*i)*.001,z+(s*j+c*i)*.001],.0016,color)
+    const center=dot(0,-6),n=xdPad.length
+    for(const [i,j] of xdPad)dot(i,j)
+    for(let k=0;k<n;k++)indices.push(center,center+1+k,center+1+(k+1)%n)
+    for(const [i,j,r,t] of xdToes){
+      const hub=dot(i,j)
+      for(let k=0;k<10;k++){
+        const angle=k*Math.PI/5
+        dot(i+r*Math.cos(angle),j+t*Math.sin(angle))
+        indices.push(hub,hub+1+k,hub+1+(k+1)%10)
+      }
+    }
+  }
   function xdSocket([x,z,length,width],near){
     const r=.5*width,h=(length-width)*.5
     const frame=(s,t)=>[x+.28497956*s+.95853359*t,z-.95853359*s+.28497956*t]
@@ -679,7 +705,7 @@ function batch(ground,upper=false){
     m.name='視覚障害者誘導用ブロック'
     return m
   }
-  return {plane,bevel,dome,lineStud,wall,finish,ground,offset,notch,socket,xdSocket}
+  return {plane,bevel,dome,lineStud,wall,finish,ground,offset,notch,socket,xdSocket,xdPrint}
 }
 const circle=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),-Math.sin(i*Math.PI/6)])
 // 231-0/2/4・232-1と06OC95982C/D。中央300mm、両側各75mmの灰色の縁。
@@ -1169,6 +1195,62 @@ export function tactile(scene,light,ground,mobile=false,terrain){
   for(const d of [[316.41142,-207.40460,.193,.193],[316.16294,-207.53605,.4616,.2693],[315.89006,-207.65224,.4046,.2696]]){
     add(d[0],d[1],(g,d,near)=>g.xdSocket(d,near),d)
   }
+  for(const d of [
+    [316.25303,-208.72688,0.478042,-0.878337],
+    [316.39263,-208.16186,0.217421,-0.976078],
+    [316.43294,-207.0383,-0.332859,-0.942977],
+    [316.13833,-206.94785,-0.266269,-0.963899],
+    [316.59616,-206.41138,-0.332859,-0.942977],
+    [316.36428,-205.73649,0.079462,-0.996838],
+    [314.85953,-203.08574,0.478042,-0.878337],
+    [314.3576,-202.81801,0.749622,-0.661866],
+    [314.19381,-202.24641,0.749622,-0.661866],
+    [313.61095,-202.14885,0.749622,-0.661866],
+    [313.56844,-201.60701,0.217421,-0.976078],
+    [313.30408,-201.10704,0.009732,-0.999953]
+  ])add(d[0],d[1],(g,d,near)=>g.xdPrint(d,near),d)
+  // 57秒。指と向きの残る10点の実測。後ろ2数は進行方向の単位ベクトルに印の倍率を掛けた値。
+  for(const d of [
+    [308.90899,-182.77444,0.011289,-1.159945],
+    [308.47901,-182.15908,0.535407,-0.983737],
+    [308.79195,-182.0609,0.243512,-1.093207],
+    [308.56751,-181.53915,0.088997,-1.116459],
+    [308.80544,-181.12008,0.011094,-1.139946],
+    [308.48798,-180.76856,0.24786,-1.112729],
+    [308.67897,-180.34426,0.085819,-1.076585],
+    [308.36806,-179.90374,0.379241,-1.011225],
+    [308.41046,-179.23168,0.302079,-1.016046],
+    [308.06665,-178.59944,0.676222,-0.790142]
+  ])add(d[0],d[1],(g,d,near)=>g.xdPrint(d,near),d)
+  // 35秒と39秒。石の受枠は内側へも小割の目地が通る。両長辺の黒い3本と金属の端。
+  // 57秒の受枠にも二辺の溝。内側は細粒のまま通す。
+  for(const [x,z,l,w] of [[314.176304,-203.363647,1,1],[307.776387,-180.115648,0.914427,1.063989]])add(x,z,(g,_,near)=>{
+    if(near)return
+    const f=(a,b)=>[x+.28497956*a*l+.95853359*b*w,z-.95853359*a*l+.28497956*b*w]
+    const dark=[31,35,46],edge=[111,119,141],joint=[78,81,93]
+    for(const sign of [-1,1]){
+      const cut=(a,b,c,d,color)=>g.plane(f,a,b,sign>0?c:-d,sign>0?d:-c,.00155,color)
+      cut(-.371,.371,.326,.333,edge)
+      cut(-.371,.371,.333,.338,dark)
+      cut(-.371,.371,.338,.3435,edge)
+      cut(-.371,.371,.3435,.3485,dark)
+      cut(-.371,.371,.3485,.3535,edge)
+      cut(-.371,.371,.3535,.3605,dark)
+      cut(-.371,.371,.3605,.365,edge)
+      g.plane(f,sign>0?.371:-.377,sign>0?.377:-.371,-.365,.365,.00155,joint)
+      g.plane(f,sign>0?.377:-.382,sign>0?.382:-.377,-.365,.365,.00155,edge)
+    }
+  })
+  // ベンチ前の暗い外縁。35秒の四隅、39秒の二隅。枠内の細粒は今の床面を通す。
+  add(315.38601,-198.12972,(g,_,near)=>{
+    if(near)return
+    const f=(a,b)=>[315.38601+.28497956*a+.95853359*b,-198.12972-.95853359*a+.28497956*b]
+    const side=[48,46,49],end=[66,63,68]
+    g.plane(f,-.317,.317,-.336,-.309,.00155,side)
+    g.plane(f,-.317,.317,.307,.338,.00155,side)
+    g.plane(f,-.317,-.297,-.309,.307,.00155,end)
+    g.plane(f,.297,.317,-.309,.307,.00155,end)
+  })
   for(const disk of eastRims)add(disk[0],disk[1],(g,d,near)=>g.socket(d,near),disk)
   for(const pad of pads)if(pad.index===34||pad.black===2||pad.black===5||pad.black===9)add(...pad.pos,alertSurface,pad)
   for(const {g,material} of wide.values())scene.add(g.finish(material[0]))

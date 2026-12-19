@@ -134,9 +134,9 @@ export function womenHouse(meshes,light){
   const ring=(a,i)=>a.clone().add(n.clone().applyAxisAngle(dir,2*Math.PI*i/sides)).toArray()
   for(let i=0;i<sides;i++)face([ring(start,i),ring(end,i),ring(end,i+1),ring(start,i+1)],t,k)
  }
- function screen(a,b,nb,y,Y,rail=.043){
+ function screen(a,b,nb,y,Y,rail=.043,first=0){
   panel(a,b,y,Y,glass,4)
-  for(let i=0;i<=nb;i++){
+  for(let i=first;i<=nb;i++){
    const u=a[0]+(b[0]-a[0])*i/nb,d=a[1]+(b[1]-a[1])*i/nb
    box(u-rail,u+rail,y,Y,d-rail,d+rail,metal,1)
   }
@@ -195,7 +195,7 @@ export function womenHouse(meshes,light){
  box(-3.19,10.02,7.946,8.465,b,lip,eaves)
  box(-3.13,9.89,upper,upper+.025,-15.73,-2.86,stone)
  screen([-3.15,-11.79],[-3.15,-2.77],6,upper,7.944)
- screen([-3.15,-2.77],[9.977,-2.77],9,4.265,7.944)
+ screen([-3.15,-2.77],[9.977,-2.77],9,4.265,7.944,.043,1) // 共通隅は隣の全高柱を使用
  screen([9.95,-2.77],[9.95,-15.84],9,upper,7.944)
  for(const x of [-2.81,9.45])for(const d of [-14.81,-4.78])
   box(x-.159,x+.159,upper,7.95,d-.16,d+.16,eaves)
@@ -268,8 +268,8 @@ export function womenHouse(meshes,light){
  for(const x of [r+.111,east-.09]){
   for(const d of [-5.465,-3.933])tube([x,-1.02,d],[x,2.027,d],.079,zinc,1,6)
  }
- function rail(x,z,X,Z,y,Y,n){
-  for(let i=0;i<=n;i++){
+ function rail(x,z,X,Z,y,Y,n,first=0,last=n){
+  for(let i=first;i<=last;i++){
    const a=i/n,p=x+a*(X-x),d=z+a*(Z-z),h=y+a*(Y-y)
    tube([p,h-.09,d],[p,h+1.025,d],.022,zinc)
   }
@@ -290,12 +290,24 @@ export function womenHouse(meshes,light){
   }
  }
  rail(r+.12,-3.922,east-.119,-3.922,2.,2.,8)
- rail(east-.119,-3.922,east-.119,-5.55,2.,2.,4)
+ rail(east-.119,-3.922,east-.119,-5.55,2.,2.,4,1,3) // 端支柱は続く手すりと同じ
  rail(center-.102,-8.713,center-.102,-10.493,upper,upper,4)
- rail(center-.102,-10.493,r+.105,-10.493,upper,upper,4)
+ rail(center-.102,-10.493,r+.105,-10.493,upper,upper,4,1)
  // 679-1、西口の銀柱と白鎖は別々の列。独立した案内板はここでは扱わない。
  {
   const at=(x,z,y)=>[(x-382.98)*c-(z-30.13)*s,y-floor,(x-382.98)*s+(z-30.13)*c]
+  // 679-0と設計者写真00。既設の透明な館名板は保持し、下枠の表裏の金属縁のみ。
+  // 側の溝は x=340.426, z=27.755 から反対端に合わせ、板の16mmとは離す。
+  const L=Math.hypot(.212,2.56)
+  const lip=(u,h,t)=>at(340.426+(-.212*u+2.56*t)/L,27.755+(2.56*u+.212*t)/L,h)
+  for(const [edge,inside] of [[-.044,-.003],[.058,.019]]){
+   const bent=[[edge,.082],[edge,.09],[inside,.09],[inside,.082]]
+   for(let i=0;i<3;i++){
+    const a=bent[i],b=bent[i+1]
+    face([lip(0,...a),lip(L,...a),lip(L,...b),lip(0,...b)],metal,1)
+   }
+   for(const u of [0,L])face(bent.map(q=>lip(u,...q)),metal,1)
+  }
   const dark=[.031,.035,.041],cloth=[.785,.651,.534]
   function column(x,z,y,h,r,color,kind=1,count=7){
    const lo=at(x,z,y),hi=at(x,z,h)
@@ -312,6 +324,22 @@ export function womenHouse(meshes,light){
    column(x,z,y+.028,y+.064,.028,metal)
    column(x,z,y-.013,y+.009,.026,shadow)
    if(i)cord(row[i-1],row[i],.131,.0078,[.453,.469,.486])
+  }
+  // 679-0/4、西庭の通路沿い。下の細い軸と折り重なる上下二段。06OC95990C、D。
+  const parasols=[[344.42,18.68,-.1854],[343.18,21.37,-.2708],[345.70,20.50,-.2924],
+                  [346.85,22.80,-.4169],[347.929,25.20,-.5414],[349.20,27.66,-.612]]
+  for(const [x,z,y] of parasols){
+   column(x,z,y-.014,y+.034,.18,dark,0,8)
+   column(x,z,y+.026,y+2.625,.022,[.34,.114,.081],1,6)
+   const pleat=(i,h,r)=>at(x+Math.sin(i*Math.PI/6)*r,z+Math.cos(i*Math.PI/6)*r,y+h)
+   for(let i=0;i<12;i++){
+    const j=i+1
+    for(const [a,b,r,t] of [[1.121,2.486,.316,.07],[2.327,2.592,.128,.031]]){
+     const low=k=>pleat(k,a+.035*(k%2),r*(1-.287*(k%2)))
+     const high=k=>pleat(k,b,t*(1-.19*(k%2)))
+     face([low(i),low(j),high(j),high(i)],cloth)
+    }
+   }
   }
   const X=340.506,Z=32.888
   const deck=[[X-.298,Z-.291],[X+.298,Z-.291],[X+.298,Z+.291],[X-.298,Z+.291]].map(([x,z])=>{

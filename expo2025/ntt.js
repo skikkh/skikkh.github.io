@@ -310,11 +310,15 @@ const spans=[
   [1,1,-13.26,.32,3.75],
   [2,0,-9,-6.3,2.59],[2,0,-6.3,9,.285],[2,1,-9,8.82,.285]
 ]
-function skin(o,span,sheet,far,frame,detail,dynamic,clips,rig){
+function sheetGrid(o,span){
   const [j,f,start,end,low]=span,{edge,profile,high,pos}=o.panel(f)
   const wide=end-start,n=Math.round(wide/.15),du=wide/n
   const rows=Math.round((high(0)-low)/.18)
   const at=(w,i,d=0)=>pos(w,low+(high(w)-low)*i/rows,profile(w)+d)
+  return {j,f,start,end,low,edge,profile,pos,wide,n,du,rows,at}
+}
+function skin(o,span,far,frame,detail,rig){
+  const {start,end,low,edge,profile,pos,wide,rows,at}=sheetGrid(o,span)
   const major=Math.round(wide/.90)
   if(low<1)for(const w of start<0&&end>0?[start,0]:[start]){
     const a=w,b=w<0&&end>0?0:end
@@ -336,21 +340,24 @@ function skin(o,span,sheet,far,frame,detail,dynamic,clips,rig){
       far.quad(at(l,0),at(x,0),at(x,rows),at(l,rows),0xbbbabc,3)
     }
   }
+}
+function fill(grid,pt,indices,dynamic,clips,first,last){
+  const {j,f,start,du,rows,at}=grid
   // 一辺をワイヤーにとめた銀色の小片。下辺の頂点だけに追跡した差分を加える。
-  for(let i=0;i<n;i++){
+  for(let i=first;i<last;i++){
     const w=start+i*du,r=w+du
     for(let k=0;k<rows;k++){
       const mid=(w+r)/2
       const y=at(mid,k+.5).y
-      const a=sheet.pt(at(w,k+1),0xc0bfbc,.0,0)
-      const b=sheet.pt(at(r,k+1),0xc0bfbc,1,0)
+      const a=pt(at(w,k+1),0xc0bfbc,.0,0)
+      const b=pt(at(r,k+1),0xc0bfbc,1,0)
       // 一律の法線による帯状の反射を抑える。撮影時の折れは未詳。縁のずれは追跡した変位の規模内。
       const phase=13*i+17.3*k+22*f+2.3*j
       const curl=.008*Math.sin(phase*1.7),fall=.017+.008*Math.cos(phase*3.27)
-      const c=sheet.pt(at(r,k+.033,fall+curl),0xb7b5b3,1,1)
-      const d=sheet.pt(at(w,k+.033,fall-curl),0xb7b5b3,0,1)
-      const e=sheet.pt(at(mid,k+.42,.012+fall*.54+curl*.6),0xbab8b5,.5,.52)
-      sheet.ids.push(a,b,e,b,c,e,c,d,e,d,a,e)
+      const c=pt(at(r,k+.033,fall+curl),0xb7b5b3,1,1)
+      const d=pt(at(w,k+.033,fall-curl),0xb7b5b3,0,1)
+      const e=pt(at(mid,k+.42,.012+fall*.54+curl*.6),0xbab8b5,.5,.52)
+      indices(a,b,c,d,e)
       if(j||f)continue
       const sources=[]
       for(let q=0;q<clips.length;q++){
@@ -362,6 +369,50 @@ function skin(o,span,sheet,far,frame,detail,dynamic,clips,rig){
       }
       if(sources.length)dynamic.push([c,d,e,sources])
     }
+  }
+}
+
+// 5頂点・12索引の小片を元の面・列・高さ順に直接格納する。
+// 表示域の外で数列ずつ準備し、地図から近景へ跳んだ場合は初描画に間に合わせる。
+function tiles(pavilions,clips,mesh,origin){
+  const plan=spans.map(s=>sheetGrid(pavilions[s[0]],s))
+  const count=plan.reduce((sum,row)=>sum+row.n*row.rows,0)
+  const positions=new Float32Array(15*count),uv=new Float32Array(10*count),rgb=new Uint8Array(15*count)
+  const Index=5*count>65535?Uint32Array:Uint16Array
+  const ids=new Index(12*count),dynamic=[]
+  let vertex=0,off=0,wall=0,col=0
+  function pt(p,c,u,v){
+    const i=vertex++
+    positions[3*i]=p.x;positions[3*i+1]=p.y;positions[3*i+2]=p.z
+    rgb[3*i]=c>>16&255;rgb[3*i+1]=c>>8&255;rgb[3*i+2]=c&255
+    uv[2*i]=u;uv[2*i+1]=v
+    return i
+  }
+  function indices(a,b,c,d,e){
+    ids[off++]=a;ids[off++]=b;ids[off++]=e
+    ids[off++]=b;ids[off++]=c;ids[off++]=e
+    ids[off++]=c;ids[off++]=d;ids[off++]=e
+    ids[off++]=d;ids[off++]=a;ids[off++]=e
+  }
+  return function prepare(close){
+    const until=performance.now()+2.4
+    while(wall<plan.length){
+      const grid=plan[wall]
+      const end=Math.min(grid.n,col+(close?grid.n:6))
+      fill(grid,pt,indices,dynamic,clips,col,end)
+      col=end
+      if(col===grid.n){wall++;col=0}
+      if(!close&&wall<plan.length&&performance.now()>=until)return null
+    }
+    if(vertex!==5*count||off!==ids.length)throw Error('NTTの銀幕の面数が一致しません')
+    const g=mesh.geometry
+    g.setAttribute('position',new T.BufferAttribute(positions,3))
+    g.setAttribute('uv',new T.BufferAttribute(uv,2))
+    g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
+    g.setIndex(new T.BufferAttribute(ids,1))
+    if(mesh.material.userData.tubes)g.computeVertexNormals()
+    g.computeBoundingSphere()
+    return animation(clips,mesh,dynamic,origin)
   }
 }
 function animation(clips,mesh,dynamic,origin){
@@ -591,10 +642,10 @@ export async function ntt(renderer,scene,light,low,mobile){
   const pavilions=spec.map(wing),group=new T.Group()
   group.name='NTTパビリオン　3棟と幕'
   const reduced=[]
-  const body=batch(),ornaments=batch(),lining=batch(),sheet=batch(),far=batch(),moving=[]
+  const body=batch(),ornaments=batch(),lining=batch(),far=batch()
   for(const o of pavilions)structure(o,body,ornaments,letters,light.rig)
   for(const layer of layers)fibres(pavilions[layer[0]],layer,lining,body,light.rig,reduced)
-  for(const span of spans)skin(pavilions[span[0]],span,sheet,far,body,ornaments,moving,clips,light.rig)
+  for(const span of spans)skin(pavilions[span[0]],span,far,body,ornaments,light.rig)
   for(const bed of beds)border(pavilions[0],bed,ornaments)
   const metal=light.material(9,null,[1,1,1],true)
   metal.userData.tubes=true
@@ -645,9 +696,11 @@ export async function ntt(renderer,scene,light,low,mobile){
   cube.position.copy(pavilions[0].space(-8.2,3.9,13.78))
   const entrance=pavilions[0].panel(0).edge(-6,2)
   const local=wrap(capture.texture)
-  const near=sheet.finish(group,textile(light,local,true),'銀幕の小片')
+  const near=new T.Mesh(new T.BufferGeometry(),textile(light,local,true))
+  near.name='銀幕の小片'
+  group.add(near)
   const distant=far.finish(group,textile(light,local,false),'銀幕遠景')
-  const animate=animation(clips,near,moving,spec[0])
+  let animate=null,prepareTiles=null
   split(low);scene.add(group)
   near.visible=false;liner.setIndex(simple);lettersAndDetail.visible=false
   let start=null,last=''
@@ -655,7 +708,12 @@ export async function ntt(renderer,scene,light,low,mobile){
     const p=camera.position
     signage(p)
     const dist=p.distanceTo(primary.geometry.boundingSphere.center)
-    const close=dist<(mobile?79:132)
+    const radius=mobile?79:132,close=dist<radius
+    if(!animate&&dist<radius+34){
+      if(!prepareTiles)prepareTiles=tiles(pavilions,clips,near,spec[0])
+      animate=prepareTiles(close)
+      if(animate)prepareTiles=null
+    }
     near.visible=close;distant.visible=!close
     if(close&&!textileColor.uniforms.tex.value)textileColor.uniforms.tex.value=ribbonSurface()
     liner.setIndex(close?full:simple)

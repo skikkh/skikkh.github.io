@@ -18,10 +18,13 @@ export function gardenFrames(meshes,light){
  let b=n,c=0,rel=0
  const bars=[]
  const at=v=>new T.Vector3().fromBufferAttribute(position,v)
+ // living-wall.jsの面番号は昇順。各面で15区画を探索し直さない。
+ let cursor=0
  for(let k=0;k<index.length;k+=3){
-  if(!panels.includes(k/3)){
+  if(panels[cursor]!==k/3){
    inds[c++]=index[k];inds[c++]=index[k+1];inds[c++]=index[k+2];continue
   }
+  cursor++
   const ids=Array.from(index.subarray(k,k+6))
   if(ids.some(q=>venue.array[q]!==18))return
   const byX=(i,j)=>position.getZ(i)-position.getZ(j)
@@ -99,7 +102,11 @@ export function gardenFrames(meshes,light){
         }`).replace(wash,wash+local+`
         if(building==18.){
           if(emitter>.5){
-            float washUp=.202+.568*exp(-.285*max(0.,P.y-3.46));
+            // 両端に向かって高くなっている横照明の取付高を15区画の下辺から近似。
+            float along=dot(P.xz-vec2(-226.49,-162.245),vec2(.657609,.753357));
+            float sill=3.26+max(0.,max((along-7.75)*.0905,(-along-6.56)*.061));
+            float washUp=.202+.568*exp(-.285*max(0.,P.y-sill-.237));
+            washUp*=.80+.20*abs(dot(n.xz,vec2(-.753357,.657609)));
             float leaf=smoothstep(.036,.316,base.g+.136*base.r);
             float blur=smoothstep(8.,31.,dist);
             leaf=mix(leaf,.183+.291*leaf,blur*.86);

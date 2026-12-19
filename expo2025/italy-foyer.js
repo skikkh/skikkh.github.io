@@ -503,10 +503,65 @@ function posts(src,light){
       }
    }
  }
+ // MCA竣工写真と入口から見上げた会期写真。外柱内面から奥の見通せる二間まで。
+ // 既設の木柱と同じ描画に含める。背面の天井躯体は残し、梁の上下は重ねない。
+ const mid=[.564,.302,.135],pale=[.617,.351,.167],dark=[.338,.148,.063]
+ function joist(l,r,b,t,z,w,col,ends=false){
+   const a=[l,b,z],c=[r,b,z],e=[r,b,w],g=[l,b,w]
+   const h=[l,t,z],j=[r,t,z],k=[r,t,w],m=[l,t,w]
+   quad(a,c,e,g,col);quad(a,g,m,h,col);quad(c,j,k,e,col)
+   quad(e,k,m,g,col);quad(a,h,j,c,col)
+   if(ends)quad(j,h,m,k,col)
+ }
+ for(let j=-4;j<=4;j++){
+   const x=j*2.4
+   joist(x-.126,x+.126,7.624,8.482,32.32,37.12,mid)
+   if(j===4)continue
+   const l=x+.126,r=x+2.274
+   for(let k=0;k<2;k++){
+     const w=37.12-2.4*k,z=w-2.4
+     joist(l,r,8.151,8.482,z,z+.104,pale)
+     joist(l,r,8.31,8.482,z+1.2,z+1.281,mid)
+     for(const u of [z+.104,z+1.281])joist(x+1.151,x+1.249,8.24,8.482,u,u<z+1?z+1.2:w,pale)
+   }
+ }
+ for(let k=0;k<8;k++){
+   const z=32.32+k*.6
+   joist(-9.726,9.726,8.482,8.594,z,z+.066,pale)
+   const c=k%2?dark:[.381,.191,.087]
+   quad([-9.726,8.594,z],[9.726,8.594,z],[9.726,8.594,z+.6],[-9.726,8.594,z+.6],c)
+ }
+ // 正面横梁裏に見える箱形灯具。金物抱きと発光部を分け、白い発光は下面だけ。
+ const housing=[.026,.022,.019]
+ for(let j=-3;j<=3;j++){
+   const x=j*2.4
+   joist(x-.04,x+.04,7.282,7.624,36.864,36.961,housing,true)
+   joist(x-.149,x+.149,7.124,7.282,36.766,37.044,housing,true)
+   for(const side of [-1,1]){
+     const u=x+side*.064
+     quad([u-.055,7.121,36.819],[u+.055,7.121,36.819],[u+.055,7.121,36.984],[u-.055,7.121,36.984],[1.,.97,.929])
+   }
+ }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(color,3))
  g.setIndex(idx);g.computeVertexNormals()
  const mat=light.material(10,null,[1,1,1],true)
+ mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
+  if(P.y>7.11){
+   vec2 rel=P.xz-vec2(-244.877,-55.3731);
+   float depth=dot(rel,vec2(-.9586059,-.2847362));
+   if(depth<37.119){
+    float run=dot(rel,vec2(-.2847362,.9586059));
+    float woodgrain=(texture2D(grain,vec2(run*.23+P.y,depth*1.35)).r-.5)*(1.-smoothstep(7.,16.,dist));
+    if(col.r>.96)result=vec3(.815,.781,.716)*(.53+2.1*power);
+    else if(col.r>.1){
+     float pool=exp(-1.62*length(vec2(abs(fract(run/2.4+.5)-.5)*2.4,depth-36.87)));
+     vec3 house=mix(vec3(.262,.241,.218),vec3(.563,.363,.263),power);
+     result=result*.258+col*(house*(.884+.15*abs(n.y)+.158*woodgrain)+vec3(.53,.374,.22)*pool*(.34+.72*power));
+    }
+   }
+  }
+  if(any(isnan(result))`)
  const m=new T.Mesh(g,mat)
  m.name='047 入口の木柱と取付板';attachDetail(src,m)
 }

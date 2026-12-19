@@ -106,7 +106,10 @@ void main(){
  float sideGloss=pow(abs(clamp(sideView,-1.,1.)),4.)*(1.-smoothstep(9.21,18.42,abs(sign(sideView)*9.21-p.x)));
  float sparkle=pow(sat(sin(.84*p.x+2.43*p.z-time*.548)),8.);
  float joints=stroke((p.y-.19)/.86,.006);
+ // 昼、吊り材の反射に上下方向を反映。分節の小口では反射を抑える。
  vec3 glass=(.61+.21*axial+.23*fres)*vec3(.89,.889,.91);
+ glass+=mix(vec3(.067,.05,.041),vec3(.097,.129,.17),smoothstep(-.42,.42,sideRay.y))*(.31+.69*fres)*(1.-joints);
+ sideGloss*=1.-.88*joints;
  color=mix(glass,tint*(.245+.51*axial+beat*(.45+.924*sparkle))+.037+.185*fres+.34*wallTint*sideGloss,on)*(1.-joints*.49);
  #elif LAYER == 5 || LAYER == 9 || LAYER == 10
  // FRANCE とフランスのチャンネル文字。支持材・小口は反射光のみ。

@@ -1,21 +1,106 @@
+import {pane} from './reflecting-pane.js'
 import {fixedPrint} from './static-memory.js'
 // 東ゲートを入って最初の植込み。公式108-3・4、109-2、06OC95892E。
 // 長手方向を u、東を向く板面を +v とする。カメラ方向には追従させない。
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
-import {entryPage} from './ring-directory.js'
+import {entryPage,statuePage} from './ring-directory.js'
 
 const wide=[506.65438,-127.63898,-1.806508,1.75548,.90350]
 const local=[505.98560,-131.94241,-1.824001,1.75682,.90310]
 const white=[507.212,-125.981,-1.817,.796,.65]
 const movable=[504.947,-133.58,-2.26,1.369,.782]
-const fixed=[wide,local,white,movable]
+// East-050・051。06OC95893D。筐体中心と立札2脚を独立に取得。
+const plazaMap=[399.186,-105.081,1.38,1.756,.906]
+const plazaSheet=[398.851,-107.045,1.375,.798,.646]
+function statueMap(scene,light,nav,batch,mobile){
+  const root=new T.Group()
+  root.name='東口の像の北西・周辺案内と白い立札'
+  scene.add(root)
+  const bar=batch(root,light.material(5,null,[1,1,1])),shade=contacts(root)
+  const [x,z,a,w,d]=plazaMap
+  const floor=nav.ground(x,z)
+  const white=0xe6e6e6,trim=0x303238
+  const box=(u,y,v,W,H,D,color)=>bar(...point(plazaMap,u,floor+y,v),W,H,D,color,-a,0)
+  box(0,.15,0,w-.09,.30,d-.08,0x55545b)
+  box(0,.306,0,w+.014,.026,d+.014,trim)
+  box(0,1.347,0,w,2.075,d,white)
+  box(0,2.39,0,w+.022,.028,d+.021,trim)
+  shade(x,z,w-.09,d-.08,.48,-a,floor+.003,.23)
+  const prints=[]
+  for(const sign of [-1,1]){
+    for(const side of [-1,1])box(sign*(w/2-.008),1.35,side*(d/2-.008),.022,2.08,.022,trim)
+    // 東側の面は周辺地図と右に索引。西側は上に全体図、下に索引。
+    const add=(kind,u,v,yaw,width)=>{
+      const tex=new T.Texture()
+      tex.anisotropy=mobile?4:8
+      const face=new T.Mesh(new T.PlaneGeometry(width,2.045),light.material(10,tex,[1,1,1]))
+      face.position.set(...point(plazaMap,u,floor+1.346,v))
+      face.rotation.y=yaw-a
+      face.name='東口の像の北西・'+kind
+      root.add(face);prints.push([tex,kind,face])
+    }
+    add(sign<0?'周辺':'全体',0,sign*(d/2+.003),sign<0?Math.PI:0,w-.038)
+    if(sign<0)add('案内記号',-w/2-.003,0,-Math.PI/2,d-.038)
+  }
+  // 143-2と144-4。読めない掲示本文は加えない。
+  const [sx,sz,sa]=plazaSheet,H=1.31,B=.306
+  const foot=nav.ground(sx,sz)
+  const at=(u,y,v)=>point(plazaSheet,u,foot+y,v)
+  for(const side of [-1,1]){
+    for(const u of [-.378,.378]){
+      const start=at(u,.014,B*side),end=at(u,H,0)
+      bar.bar(new T.Vector3(...start),new T.Vector3(...end),.032,0xeeeeed,.031)
+      shade(start[0],start[2],.04,.04,.49,0,foot+.003,.095)
+    }
+    bar(...at(0,.758,side*B*(1-.758/H)),.733,1.077,.018,0xe9e9ef,-sa,-side*Math.atan(B/H))
+    bar(...at(0,.944,side*(B*(1-.944/H)+.013)),.705,.012,.006,0x888892,-sa,-side*Math.atan(B/H))
+  }
+  bar(...at(0,.081,0),.448,.16,.231,0xabaaa8,-sa,0)
+  bar(...at(0,H,0),.796,.03,.056,trim,-sa,0)
+  shade(sx,sz,.45,.24,.42,-sa,foot+.003,.14)
+  bar.add();shade.add()
+  return p=>{
+    const r=(p.x-x)**2+(p.z-z)**2+p.y*p.y
+    root.visible=r<145*145
+    for(const [tex,kind,face] of prints){
+      if(!tex.image&&r<86*86){
+        tex.image=statuePage(nav,kind)
+        fixedPrint(tex);tex.needsUpdate=true
+      }else if(tex.image&&r>136*136){
+        tex.dispose();tex.image=null
+      }
+      face.visible=!!tex.image
+    }
+  }
+}
+
+// Kaze-14、06OC95674A の134。上部の反射面のみ。映像や消灯の断定はしない。
+const villagePanel=[-632.304,-614.608,2.159,1.66,.76]
+function makeVillagePanel(scene,light,nav,batch,mobile){
+  const [x,z,a,w,d]=villagePanel,y=nav.ground(x,z)
+  const g=new T.Group()
+  g.name='ヴィレッジ・角の黒い独立表示器'
+  const bar=batch(g,light.material(5,null,[1,1,1])),shadow=contacts(g)
+  const box=(h,v,width,height,depth,color)=>bar(...point(villagePanel,0,y+h,v),width,height,depth,color,-a,0)
+  box(.034,0,w,.068,d,0xbab9b8)
+  box(.082,0,1.57,.028,.69,0x20202a)
+  box(.976,0,1.49,1.76,.243,0x201e28)
+  box(1.463,.124,1.286,.568,.009,0x0e1115)
+  box(1.144,.124,1.32,.012,.009,0x101019)
+  shadow(x,z,w,d,.51,-a,y+.002,.115)
+  bar.add();shadow.add()
+  pane(scene,g,light,point(villagePanel,0,y+1.463,.131),a,1.268,.55,mobile)
+  scene.add(g)
+  return g
+}
+const fixed=[villagePanel,wide,local,white,movable,plazaMap,plazaSheet]
 function point([x,z,a],u,y,v){
   const c=Math.cos(a),s=Math.sin(a)
   return [x+c*u-s*v,y,z+s*u+c*v]
 }
 export function entrySignsBlocked(x,z){
-  if(x<503.5||x>508.4||z< -135||z> -124.8)return false
+  if((x<503.5||x>508.4||z< -135||z> -124.8)&&(x<397||x>401||z< -109||z> -103)&&(x< -634||x> -631||z< -616||z> -613))return false
   for(const [px,pz,a,w,d] of fixed){
     const c=Math.cos(a),s=Math.sin(a),i=x-px,j=z-pz
     const u=Math.max(0,Math.abs(i*c+j*s)-w/2),v=Math.max(0,Math.abs(j*c-i*s)-d/2)
@@ -25,6 +110,7 @@ export function entrySignsBlocked(x,z){
 }
 
 export function entrySigns(scene,light,nav,batch,mobile){
+  let nearStatue,village
   const g=new T.Group()
   g.name='東ゲート内・会場全体図、周辺図と掲示'
   g.visible=false
@@ -122,6 +208,11 @@ export function entrySigns(scene,light,nav,batch,mobile){
   g.add(maps)
   scene.add(g)
   return p=>{
+    const close=(p.x-villagePanel[0])**2+(p.z-villagePanel[1])**2+p.y*p.y<74*74
+    if(close&&!village)village=makeVillagePanel(scene,light,nav,batch,mobile)
+    if(village)village.visible=close
+    if(!nearStatue&&(p.x-plazaMap[0])**2+(p.z-plazaMap[1])**2+p.y*p.y<145*145)nearStatue=statueMap(scene,light,nav,batch,mobile)
+    if(nearStatue)nearStatue(p)
     const dist=(p.x-506.2)**2+(p.z+129.8)**2+p.y*p.y
     g.visible=dist<154*154
     if(!tex.image&&dist<90*90){

@@ -4,6 +4,7 @@ import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
 import {pane} from './reflecting-pane.js'
 export const guideCases=[
+  [1,510.53834,-86.56363,.08416,.99645,'東案内所'],
   [3,294.56240,182.04510,.30287,-.95303,'南東ギャラリー'],
   [5,-102.03453,-118.32228,.95450,-.29820,'森西コモンズ'],
   [6,-245.33318,59.26429,-.71059,.70360,'木壁と自販機'],
@@ -89,8 +90,8 @@ export function addCase(root,light,[id,x,z,c,s,name],attachScreen,mobile){
   root.add(mesh)
   // 公式記録521頁の55型。筐体と表示有効域を分け、正面をローカルの−Zに揃える。
   const w=.6849,h=1.2176,mid=(height+.810)/2,d=depth/2+.002
-  if(id===8||id===10){
-    // 925・304は暗い保護ガラス。映り込みを視線に追従させ、電源状態を推定しない。
+  if(id===1||id===8||id===10){
+    // 123・925・304は暗い保護ガラス。映り込みを視線に追従させ、電源状態を推定しない。
     pane(root,root,light,[x+s*d,mid,z-c*d],Math.atan2(s,c)+Math.PI,w,h,mobile)
   }else attachScreen(mesh,id,light,w,h,mid,d)
   const logo=new T.Mesh(parts.plate,parts.logo)

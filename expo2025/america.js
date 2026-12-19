@@ -189,6 +189,10 @@ void main(){
     else if(k==7||k==15){
       color=mix(vec3(.085,.092,.117),vec3(.139,.135,.139),float(k==15))*illumination;
       color+=vec3(.04,.04,.05)*pow(1.-sat(dot(eye,n)),3.);
+      if(k==15){
+       float base11=1.-smoothstep(.051,.072,Q.y-.016+.0295*Q.z);
+       color+=vec3(.077,.073,.07)*base11*max(0.,n.y)*(.87-.47*power);
+      }
     }else if(k==5){
       color=vec3(.70,.746,.764)*illumination*(1.-.20*line(Q.z*.591,.009));
     }else if(k==16){
@@ -268,15 +272,19 @@ function fixtures(parent,material,geometry){
 }
 function lineOfQueue(parent,material){
   const tube=fixtures(parent,material,new T.CylinderGeometry(.5,.5,1,12)),belt=fixtures(parent,material)
+  // 7.02秒、9.22秒。底の黒い縁と上面の小さな丸み。元の占有半径と床勾配は変えない。
+  const sole=fixtures(parent,material,new T.LatheGeometry([
+    [0,0],[.1705,0],[.1705,.034],[.164,.045],[.145,.050],[.0285,.066],[0,.066]
+  ].map(([r,y])=>new T.Vector2(r,y)),16))
   for(const [x,locations] of columns){
     for(const [i,z] of locations.entries()){
-      tube(15,x,.033,z,.341,.066,.341)
+      sole(15,x,0,z,1,1,1)
       tube(15,x,.492,z,.057,.937,.057)
       tube(15,x,.927,z,.082,.111,.082)
       if(i>0)belt(15,x,.931,(z+locations[i-1])*.5,.009,.05,locations[i-1]-z)
     }
   }
-  tube.add();belt.add()
+  sole.add();tube.add();belt.add()
 }
 function wings(root,detail,material,light,mobile){
   const box=fixtures(root,material)

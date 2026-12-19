@@ -58,6 +58,7 @@ function type(){
  return map
 }
 export function angolaSide(meshes,light){
+ angolaEntry(meshes,light)
  const name='S23 側面の館名幕'
  const base=meshes.find(m=>m.userData.label==='3-88-0')
  if(!base||meshes.some(m=>m.name===name))return
@@ -113,4 +114,93 @@ export function angolaSide(meshes,light){
  m.material.addEventListener('dispose',()=>tex.dispose())
  for(const j of drop)I[j+1]=I[j+2]=I[j]
  index.needsUpdate=true;meshes.push(m)
+}
+
+// S23外観1・4。横架材の下、向かって左の黄土色の扉と額縁。既設壁の通行設定を維持。
+function angolaEntry(meshes,light){
+ const m=meshes.find(o=>o.userData.label==='3-88-0')
+ if(!m||m.geometry.index.count!==60369||meshes.some(o=>o.name==='S23 玄関'))return
+ const s=.95810244,c=.28642576,p=[],col=[],ix=[],gold=[.72,.412,.069],ink=[.022,.024,.028]
+ function bar(a,b,y,h,k,l,rgb){
+  const j=p.length/3
+  for(const z of [k,l])for(const t of [y,h])for(const x of [a,b]){
+   const d=-13.405+x,u=-18.16+.0022*(d+1.75)-z
+   p.push(-104.126226+c*u+s*d,t+m.position.y,117.674836-s*u+c*d)
+   col.push(...rgb)
+  }
+  for(const [r,w,v,f] of [[4,5,7,6],[0,4,6,2],[1,3,7,5],[2,6,7,3],[0,1,5,4]])
+   ix.push(j+r,j+w,j+v,j+r,j+v,j+f)
+ }
+ bar(-1.34,-1.24,.005,2.86,0,.15,ink)
+ bar(1.24,1.34,.005,2.86,0,.15,ink)
+ bar(-1.24,1.24,2.76,2.86,0,.15,ink)
+ bar(-1.24,-.02,.016,2.755,0,.082,gold)
+ bar(-.02,.014,.016,2.755,0,.088,ink)
+ bar(-.4,-.09,2.68,2.727,.082,.119,ink)
+ for(const y of [.2,1.4,2.55])bar(-1.246,-1.208,y,y+.095,.082,.109,[.22,.215,.195])
+ // S23外観4の戸左の額。掲示の中身は補わない。
+ bar(-2.028,-1.58,1.164,1.706,.006,.041,[.22,.222,.224])
+ bar(-2.007,-1.601,1.185,1.685,.041,.045,[.49,.487,.461])
+ // S23外観4、横架材の下面の折板。既存の面540・543の間に収める。
+ for(let i=0;i<27;i++){
+  const j=p.length/3,x=-2.615+5.23*i/27
+  for(let side=0;side<2;side++){
+   const z=side?2.518:.042
+   for(let r=0;r<3;r++){
+    const d=-13.405+x+.09685*r,u=-18.16+.0022*(d+1.75)-z
+    p.push(-104.126226+c*u+s*d,(r===1?3.512:3.605)+m.position.y,117.674836-s*u+c*d)
+    if(side)col.push(.417,.422,.429)
+    else col.push(.027,.031,.036)
+   }
+  }
+  ix.push(j+3,j+4,j+5,j,j+1,j+4,j,j+4,j+3,j+1,j+2,j+5,j+1,j+5,j+4)
+ }
+ // 既存壁303・304から右戸の開口を抜き、壁全体の元の写真座標を残す。
+ const {index,attributes:{position:p0,uv:uv0,venue}}=m.geometry,I=index.array
+ const x0=-104.126226,z0=117.674836
+ const ends=[I[909],I[910],I[911],I[914]]
+ const source=ends.map(i=>[p0.getX(i),p0.getY(i),p0.getZ(i),uv0.getX(i),uv0.getY(i)])
+ const d0=source.map(([x,,z])=>(x-x0)*s+(z-z0)*c)
+ if(Math.abs(d0[0]+43.379)>.003||Math.abs(d0[2]+1.753)>.003)return
+ const W=[],A=[],J=[]
+ function wall(l,r,a,b){
+  const j=W.length/3
+  for(const [u,v] of [[l,a],[r,a],[r,b],[l,b]]){
+   const k=(u-d0[0])/(d0[2]-d0[0]),h=v<0?0:v>8?1:(v-source[1][1]-k*(source[2][1]-source[1][1]))/(source[0][1]-source[1][1])
+   const [x,y,z,tx,ty]=source[1].map((e,i)=>e+(source[2][i]-e)*k+(source[0][i]-e)*h)
+   W.push(x,y+m.position.y,z);A.push(tx,ty)
+  }
+  J.push(j,j+1,j+2,j,j+2,j+3)
+ }
+ wall(d0[0],-13.391,-.024,8.148)
+ wall(-12.165,d0[2],-.024,8.148)
+ wall(-13.391,-12.165,2.76,8.148)
+ const backing=new T.BufferGeometry()
+ backing.setAttribute('position',new T.Float32BufferAttribute(W,3))
+ backing.setAttribute('uv',new T.Float32BufferAttribute(A,2))
+ backing.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(W.length/3).fill(venue.getX(I[909])),1))
+ backing.setIndex(J);backing.computeVertexNormals()
+ const rest=new T.Mesh(backing,m.material)
+ rest.name='S23 戸まわりの既存壁';rest.userData.group=88
+ // 見える暗い見込みだけ。館内と奥の展示・閉鎖設備は作らない。
+ bar(.014,1.24,-.02,2.76,-.29,-.28,[.004,.004,.005])
+ bar(.011,.014,-.02,2.76,-.29,.001,ink)
+ bar(1.24,1.245,-.02,2.76,-.29,.001,ink)
+ bar(.014,1.24,2.76,2.77,-.29,.001,ink)
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(col,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(p.length/3*2),2))
+ const src=m.geometry.attributes.venue
+ g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(p.length/3).fill(src.getX(m.geometry.index.array[909])),1))
+ g.setIndex(ix);g.computeVertexNormals()
+ const door=new T.Mesh(g,light.material(0,null,[1,1,1],true,true,88))
+ door.name='S23 玄関';door.userData.group=88
+ door.material.fragmentShader=door.material.fragmentShader.replace('if(any(isnan(result))',`
+   if(col.r>.5)result+=col*mix(.63,.26,power);
+   if(max(col.r,col.g)<.009)result=vec3(.009,.008,.011);
+   if(any(isnan(result))`)
+ for(const j of [909,912])I[j+1]=I[j+2]=I[j]
+ index.needsUpdate=true
+ meshes.push(door,rest)
 }

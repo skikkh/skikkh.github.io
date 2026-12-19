@@ -51,7 +51,7 @@ export async function relief(unpack){
    // 遠くからの一望と近接時の描画範囲を分け、区画の境界では高さを共有
    for(let j=0;j<ny-1;j+=96)for(let i=0;i<nx-1;i+=96){
      const sx=Math.min(nx-1-i,96),sy=Math.min(ny-1-j,96)
-     const geo=new T.PlaneGeometry(sx*step,sy*step,sx,sy)
+     const geo=shore.grid(i,j,sx,sy,step)
      const p=geo.attributes.position,uv=geo.attributes.uv
      let k=0
      for(let v=0;v<=sy;v++)for(let u=0;u<=sx;u++,k++){

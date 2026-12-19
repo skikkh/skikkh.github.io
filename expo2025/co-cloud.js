@@ -66,6 +66,16 @@ function lattice(light,far){
     vec3 white=vec3(.235,.218,.206)+vec3(.487,.466,.546)*drop+vec3(.161,.14,.114)*signLight;
     white+=vec3(.48,.067,.046)*red;
     white*=mix(1.14,.85,d)+.105*abs(n.y);
+    // pmVLKQvKWt8 3.43〜9.95秒。天蓋の白銀の反射は格子の向きと視点に従う。
+    // 吊り物の発光や独立した点滅は作らない。
+    vec3 eye=normalize(cameraPosition-p);
+    vec3 bounce=reflect(-eye,n);
+    vec3 under=normalize(vec3(17.,.4,-30.)-p);
+    float lobe=pow(max(0.,dot(bounce,under)),18.);
+    float side=pow(1.-clamp(abs(dot(eye,n)),0.,1.),3.);
+    white+=drop*(vec3(.36,.311,.443)*lobe+vec3(.081,.076,.103)*side);
+    white*=1.-.115*drop*(1.-side)*(1.-lobe);
+
     vec3 light=mix(day,vec3(.456,.374,.316),dusk*.64);
     light=mix(light,white,max(night,after));
     float alpha=weight;
@@ -301,6 +311,21 @@ export function coCloud(meshes,light){
    if(i%2===0||i===rail.length-1)pipe(n.clone().add(V(0,-.86,0)),n,.018,0xbfc4c4,6)
    if(i)pipe(rail[i-1],n,.024,0xc2c8c9)
   }
+ }
+ // dQMD55REkkk 15秒・24秒。下端の折返しを元の庇の輪郭から内側へ取る。
+ // 3-49-0 面455305〜455768 の下端を一周する頂点番号差＋1。
+ const rim=[747431]
+ for(const n of '333332333333333335333333533333335333333533333333333333333333533333334253333340733333333425333334332333334073334253333333343332333333333333333342333340733353333333433263332623333343332632333333333333433333333233333333335333353333333')rim.push(rim[rim.length-1]+1-Number(n))
+ const first=P.length/3
+ for(let j=0;j<rim.length;j++){
+  const i=rim[j],l=rim[(j+231)%232],r=rim[(j+1)%232]
+  const x=a.getX(i),z=a.getZ(i),dx=a.getX(r)-a.getX(l),dz=a.getZ(r)-a.getZ(l)
+  const f=.046/Math.hypot(dx,dz)
+  P.push(x,2.505,z,x-dz*f,2.505,z+dx*f,x-dz*f,2.51,z+dx*f)
+  C.push(.184,.18,.175,.15,.148,.142,.098,.096,.092)
+  U.push(-1,0,-1,0,-1,0)
+  const k=first+j*3,t=first+((j+1)%232)*3
+  J.push(k,t,t+1,k,t+1,k+1,k+1,t+1,t+2,k+1,t+2,k+2)
  }
  const g=new T.BufferGeometry()
  for(const [name,list,n]of [['position',P,3],['color',C,3],['uv',U,2]])g.setAttribute(name,new T.Float32BufferAttribute(list,n))

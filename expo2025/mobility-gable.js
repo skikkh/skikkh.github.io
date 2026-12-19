@@ -1,3 +1,4 @@
+import {portEdge} from './vertiport-edge.js'
 // L04、24-9。切妻両面と両側面の測量済みの窓に合わせる。
 import * as T from './lib/three.module.min.js'
 import {wallKit,facade} from './glazing.js'
@@ -124,4 +125,5 @@ export function install(meshes,light){
     original.set(light,tri)
   }
   build(meshes,light)
+  portEdge(meshes,light)
 }
