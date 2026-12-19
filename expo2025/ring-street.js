@@ -403,6 +403,196 @@ function groundPlazaAt(scene,light,nav,batch,surface){
     }
   }
 }
+// 大屋根リング13番「表裏一体」。公式500-4/0の両列と制作紹介4枚から図案の位置を推定。
+// 印刷のない部分では実在の柱の木目と陰影を残す。花・手・動物の細かな輪郭は近似。
+function columnPrint13(){
+  const leaf=document.createElement('canvas')
+  leaf.width=1296;leaf.height=1792
+  const c=leaf.getContext('2d')
+  c.fillStyle=c.strokeStyle='rgb(68,55,48)'
+  const ink=d=>c.fill(new Path2D(d),'evenodd')
+  const dot=(x,y,a,b=a)=>{c.beginPath();c.ellipse(x,y,a,b,0,0,2*Math.PI);c.fill()}
+  const place=(x,y,w,h,a,draw)=>{
+    c.save();c.translate(x,y);c.rotate(a);c.scale(w,h);draw();c.restore()
+  }
+  const cut=fn=>{c.save();c.globalCompositeOperation='destination-out';fn();c.restore()}
+  const line=(d,w)=>{c.lineWidth=w;c.lineCap='round';c.stroke(new Path2D(d))}
+  // 印刷面内の粒の集まりを輪郭に沿わせ、全面の木目に点を被せない。
+  let seed=13534
+  const random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+  function grain(x,y,w,h,n){
+    cut(()=>{
+      c.beginPath()
+      for(let i=0;i<n;i++){
+        const u=random()*w-w*.5,v=(1-random()**2)*h
+        const d=.45+random()*1.4
+        c.moveTo(x+u+d,y+v)
+        c.arc(x+u,y+v,d,0,2*Math.PI)
+      }
+      c.fill()
+    })
+  }
+  function curl(x,y,r,a=0,k=1){
+    place(x,y,r/36,r/36*k,a,()=>{
+      ink('M34 -6C39 17 17 39 -3 35C-28 31 -42 7 -31 -16C-19 -39 10 -42 26 -22C34 -13 27 1 16 3C8 5 1 0 1 -8C-4 10 16 20 29 5Q35 1 34 -6Z')
+      grain(0,-4,70,33,106)
+    })
+  }
+  function rose(x,y,scale){
+    place(x,y,scale,scale,0,()=>{
+      for(let j=-2;j<=2;j++){
+        place(0,0,1,1,j*.866,()=>{
+          ink('M-33 -52 Q-26 -73 0 -85 Q25 -73 31 -51 Q18 -56 0 -46 Q-16 -58 -33 -52Z')
+          grain(0,-75,67,25,55)
+        })
+      }
+      for(let j=-2;j<=2;j++){
+        place(0,0,1,1,j*.966,()=>{
+          ink('M-36 -14 Q-52 -40 -30 -50 Q0 -67 36 -42 C39 -24 32 -12 17 -5 Q-9 -21 -36 -14Z')
+          grain(0,-44,70,30,63)
+        })
+      }
+      curl(0,-19,36,.95)
+      ink('M-41 24 C-64 13 -82 15 -91 51 Q-57 50 -26 64 Q-43 45 -41 24Z M41 24 C64 13 82 15 91 51 Q57 50 26 64 Q43 45 41 24Z')
+      ink('M0 82 C-11 67 -50 65 -38 30 C-30 5 -7 17 0 17 C9 17 30 5 38 30 C50 65 11 67 0 82Z')
+      grain(0,22,182,49,390)
+    })
+  }
+  function blossom(x,y,scale){
+    place(x,y,scale,scale*.736,0,()=>{
+      for(let i=0;i<14;i++){
+        place(0,0,1,1,(i+.2)*Math.PI/7,()=>{
+          ink('M-1 -29 C-21 -48 -25 -98 -1 -99 C25 -99 18 -48 -1 -29Z')
+          grain(0,-77,37,47,84)
+        })
+      }
+      curl(0,0,25,.2)
+    })
+  }
+  function sphere(x,y,r){
+    place(x,y,r/100,r/122,-.04,()=>{
+      for(const [u,v,d,a]of [[-73,-19,31,-1],[-34,-54,30,-.6],[13,-54,35,.3],[64,-34,35,.6],[-68,32,34,3.5],[71,25,35,-2],[0,6,47,.1],[-21,57,41,3.22],[36,60,24,1.8]])curl(u,v,d*.86,a)
+      grain(1,-88,190,160,395)
+    })
+  }
+  function comet(x,y,r){
+    place(x,y,r/22,r/22,0,()=>{
+      dot(0,0,21)
+      cut(()=>{dot(-4,5,8)})
+      dot(-8,9,6);grain(0,5,37,20,40)
+    })
+  }
+  function flower(left){
+    line('M-164 305 C-119 91 27 244 179 207 Q356 168 263 37',10)
+    ink('M-124 232 C-70 92 173 268 299 101 C233 234 77 209 -15 191 Q-91 187 -124 232Z')
+    ink('M-88 206 C-33 100 144 227 233 150 Q231 177 185 187 Q7 152 -88 206Z')
+    rose(105,92,1.073)
+    sphere(108,293,1.12*100)
+    ink('M-110 166 C-249 326 -39 408 124 375 C225 354 194 374 255 407 Q219 420 146 419 C-69 391 -192 363 -176 257 Q-159 183 -110 166Z')
+    ink('M-16 352 C105 449 282 296 246 242 Q354 314 222 371 Q69 419 -16 352Z')
+    curl(188,357,31,2)
+    blossom(107,495,1.025)
+    ink('M-67 635 C17 531 83 570 169 584 Q260 610 293 534 Q276 661 137 606 C41 557 4 619 -67 635Z')
+    ink('M-73 663 Q15 528 227 628 Q124 597 73 630 Q-28 597 -73 663Z')
+    grain(106,580,248,38,189)
+    sphere(118,701,95)
+    ink('M-137 593 C-125 824 108 824 238 744 Q227 780 152 814 C56 868 -124 815 -137 593Z')
+    if(left){
+      comet(-89,100,20);comet(288,486,10)
+      ink('M-98 215 C-118 160 -33 137 15 229 C-78 159 -79 224 -64 244 Q-93 236 -98 215Z')
+      ink('M-176 501 Q-200 427 -162 365 Q-96 401 -132 470 Q-87 454 -60 410 C-72 463 -64 528 -180 580 Q-122 518 -116 478 Q-152 480 -176 501Z')
+      ink('M-103 748 C-242 552 -14 520 -28 409 C45 519 -123 548 -103 748Z')
+      ink('M-126 716 C-106 803 0 823 86 811 C32 799 17 759 -1 748 Q-23 728 -42 719 Q-75 683 -83 699 L-38 758 L-70 751 Q-126 680 -126 716Z')
+      for(let i=0;i<3;i++)line('M'+(-116+10*i)+' '+(688-12*i)+' Q-58 785 4 793',6)
+      ink('M-120 400 C-107 368 -83 350 -39 352 Q-53 373 -74 392 Q-101 387 -120 400Z')
+    }else{
+      comet(264,213,21);comet(338,331,11)
+      sphere(358,355,82)
+      ink('M349 695 Q235 622 235 423 Q306 439 328 504 Q330 428 408 409 Q392 498 336 532 Q266 606 349 695Z')
+      ink('M171 112 Q323 89 346 232 C343 92 288 21 199 36 Q285 34 294 129 C298 176 233 152 171 112Z')
+      line('M160 799 Q180 840 245 805',9)
+      for(let i=0;i<8;i++)place(247,804,1,1,i*Math.PI/4,()=>ink('M-5 0 L0 -27 L6 0Z'))
+    }
+  }
+  function animals(left){
+    // 群れの外側を回る尾、鳥、跳ぶ獣、下側の顔の位置は両面で異なる。
+    if(!left)c.transform(-1,0,0,1,216,0)
+    ink('M-42 24 C48 136 85 11 163 45 Q242 47 205 93 Q173 74 165 89 Q160 147 46 140 C-16 129 -41 77 -42 24Z')
+    dot(185,64,6);cut(()=>dot(178,73,3))
+    ink('M190 75 L249 87 L193 90Z M24 132 C7 154 27 185 78 177 L167 113Z')
+    comet(-82,155,23);comet(294,248,15);comet(-133,460,34);comet(-59,623,21)
+    ink('M-24 256 C-59 277 -74 248 -48 227 L-78 184 L-26 220 Q14 186 84 198 L36 219 Q78 288 149 235 Q193 190 230 199 Q238 250 209 294 L276 315 L297 355 Q240 358 180 314 Q115 388 -31 332 L20 302 Q-4 294 -24 256Z')
+    cut(()=>dot(-18,237,4))
+    ink('M-5 282 Q-93 310 -83 411 Q-53 356 39 332Z M190 218 C285 132 313 168 383 91 Q346 198 186 238Z')
+    ink('M-91 346 Q-52 532 65 400 Q148 300 231 410 Q294 481 365 386 Q284 575 172 487 Q140 468 132 464 Q112 554 0 546 Q-90 538 -91 346Z')
+    ink('M-85 400 Q-68 612 57 480 Q89 437 103 439 C63 604 -156 542 -85 400Z')
+    curl(-13,428,38,-1);curl(264,388,27,-.2)
+    ink('M15 723 Q-15 637 44 572 Q70 541 103 565 L142 531 Q160 565 147 584 C161 605 109 640 148 660 Q225 562 318 655 Q285 646 264 693 Q265 773 164 783 L199 709 Q166 761 75 709Z')
+    cut(()=>{dot(91,596,4);dot(113,588,3)})
+    ink('M-57 739 C-121 537 69 582 12 606 C-69 623 -90 778 107 814 Q95 844 66 849 C-7 859 -56 793 -57 739Z')
+    ink('M-25 743 Q24 771 56 791 Q55 747 195 780 Q252 783 295 737 Q263 861 54 856 L-23 818 Q34 829 -25 743Z')
+    cut(()=>line('M13 772 Q53 858 195 812',3.3))
+    grain(87,94,213,62,238);grain(114,299,209,40,180)
+    grain(82,465,374,62,224);grain(79,791,240,66,405)
+    if(!left){
+      curl(189,152,41,1);comet(341,571,15)
+      ink('M212 63 C268 32 377 67 306 224 Q258 269 199 306 C330 271 366 234 363 142 Q335 30 212 63Z')
+      ink('M172 702 Q321 576 370 733 Q353 631 201 766Z')
+      comet(308,801,10)
+    }
+  }
+  for(let i=0;i<4;i++){
+    c.save()
+    c.translate(i%2*648+216,Math.floor(i/2)*896+10)
+    c.beginPath();c.rect(-212,0,640,870);c.clip()
+    if(i<2)flower(!i);else animals(i===2)
+    c.restore()
+  }
+  return leaf
+}
+function installColumnPrint(scene,light){
+  const pts=[],uv=[],index=[]
+  // 木の実断面から立面を作る。手前から花、動物、横断帯の先の動物、花。
+  for(const [x,z,w,d,theta,side,pattern]of [[-281.578,-133.7765,0.42079,0.41989,-2.70935,1,0],[-278.896,-139.282,0.42041,0.42042,-2.66732,-1,1],[-284.84732,-135.28391,0.4197,0.42059,-2.70887,1,3],[-282.09801,-140.92751,0.42064,0.41975,-2.66676,-1,2],[-291.38689,-138.29795,0.42058,0.42083,-2.7104,1,2],[-288.50249,-144.2185,0.41953,0.41952,-2.66621,-1,3],[-294.65649,-139.8055,0.41971,0.4197,-2.70885,1,1],[-291.70451,-145.864,0.41974,0.42065,-2.66677,-1,0]]){
+    const c=Math.cos(theta)*side,s=Math.sin(theta)*side
+    const offset=.003
+    const a=w/2+offset,b=d/2+offset
+    const edges=[[-a,-b],[-a,b],[a,b],[a,-b]]
+    for(let i=0;i<3;i++){
+      const start=pts.length/3
+      for(const [f,v]of [[0,0],[1,0],[1,1],[0,1]]){
+        const [u,j]=edges[i+f]
+        pts.push(x+u*c-j*s,v?(pattern>1?2.022:2.209):.273,z+u*s+j*c)
+        uv.push((pattern%2*648+(i+f)*216+(i===0&&!f?2:i===2&&f?-2:0))/1296,
+                1-(Math.floor(pattern/2)*896+(v?2:894))/1792)
+      }
+      index.push(start,start+1,start+2,start,start+2,start+3)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setIndex(index);geo.computeVertexNormals();geo.computeBoundingSphere()
+  const ink=new T.Texture()
+  ink.anisotropy=4
+  const print=new T.Mesh(geo,light.material(11,ink,[1,1,1]))
+  print.name='13番柱・表裏一体の花と動物'
+  print.castShadow=false
+  print.visible=false
+  scene.add(print)
+  return r=>{
+    if(r<85**2&&!ink.image){
+      ink.image=columnPrint13()
+      fixedPrint(ink)
+      ink.needsUpdate=true
+    }else if(r>120**2&&ink.image){
+      ink.dispose()
+      ink.image=null
+    }
+    print.visible=!!ink.image&&r<85**2
+  }
+}
+
 export function ringStreetBlocked(x,z){
   if(groundPlazaHit(x,z))return true
   if(atPlayBoard(x,z))return true
@@ -439,7 +629,7 @@ export function ringStreet(scene,light,nav,batch,mobile){
   group.name='大屋根リング・66番の地図と67番の設備'
   scene.add(group)
   const surface=light.material(5,null,[1,1,1])
-  let showWest,showLawn,sign02,groundSigns
+  let showWest,showLawn,sign02,groundSigns,painting13
   const bar=batch(group,surface),round=batch(group,surface,new T.CylinderGeometry(.5,.5,1,36))
   const shade=contacts(group)
   function frame(base){
@@ -627,6 +817,9 @@ export function ringStreet(scene,light,nav,batch,mobile){
   parts.name='丸蓋・丸窓・側管'
   shade.add()
   return p=>{
+    const dist13=(p.x+286.5)**2+(p.z+139)**2+p.y*p.y
+    if(!painting13&&dist13<85**2)painting13=installColumnPrint(scene,light)
+    painting13?.(dist13)
     if(!showWest&&(p.x+337)**2+(p.z+36)**2<128**2&&p.y<65)showWest=westBoardsAt(scene,light,batch,surface)
     if(!showLawn&&(p.x+297.956)**2+(p.z+35.083)**2<162**2&&p.y<68)showLawn=lawnDisplay(scene,light,nav,batch,surface)
     const near02=(p.x-pillar02[0])**2+(p.z-pillar02[1])**2<134**2&&p.y<65

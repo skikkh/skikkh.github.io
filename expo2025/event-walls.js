@@ -80,6 +80,10 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   meshes.push(mesh)
   if(id==='075')rayTerraces(light.rig,X,Z,dx,dz)
   if(id==='219')forestPanes(meshes,light,mesh,info)
+  if(id==="120"){
+    westRingShopPrint(meshes,light,mesh,info.venue)
+    ringMarketGlazing(meshes,light,mesh,info.venue)
+  }
 }
 // 052の東側。西の小扉は別の開口。No.16 図1・8、Kaze-46、48、06OC95764E・95860E。
 import {entranceArc,shellFan,inset,domeSurface,rightFittings} from './dome-shell.js'
@@ -630,7 +634,441 @@ function westShop({meshes,local,quad,face,info}){
   }
   return true
 }
+// 120。公式RL-out29の入口右と、RL-out33の階段横。立体店名と店舗の躯体は既設。
+function westRingShopPrint(meshes,light,frame,venue){
+  const xyz=[],uv=[]
+  function sheet(left,right,bottom,top,z,x,y,w,h){
+    for(const i of [0,1,2,2,3,0]){
+      const s=i===1||i===2?1:0,t=i>1?1:0,u=s?right:left
+      xyz.push(u,t?top:bottom,z(u))
+      uv.push((x+1+s*(w-2))/1024,1-(y+1+(1-t)*(h-2))/960)
+    }
+  }
+  // 左から右に局所Xが減る。既存の前面より外に置く。
+  const glass=x=>10.846+.00633*x-.043
+  const wall=x=>-16.008+.00633*(x-25.112)-.064
+  sheet(27.18,22.94,.38,2.39,wall,0,0,1024,480)
+  sheet(-69.22,-69.84,1.09,1.91,glass,0,480,152,196)
+  sheet(-69.15,-69.97,.73,1.03,glass,0,680,190,68)
+  sheet(-69.44,-69.95,.38,.7,glass,0,752,130,80)
+  sheet(-70.15,-71.03,.19,1.43,glass,192,480,224,316)
+  sheet(-70.31,-70.88,1.53,1.83,glass,192,800,148,76)
+  sheet(-71.18,-72.06,.2,2.29,glass,424,480,200,480)
+  sheet(-72.26,-73.01,1.26,1.95,glass,632,480,264,240)
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(xyz.length/3).fill(venue),1))
+  geo.computeVertexNormals()
+  const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
+  tex.anisotropy=4
+  const m=new T.Mesh(geo,mat)
+  m.name='リング西店舗・階段横の料理と入口の掲示'
+  m.position.copy(frame.position);m.rotation.copy(frame.rotation)
+  m.onBeforeRender=(_r,_s,_c,_g,material)=>{
+    if(material!==mat||tex.image)return
+    const canvas=document.createElement('canvas')
+    canvas.width=1024;canvas.height=960
+    const c=canvas.getContext('2d',{alpha:false})
+    function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+    function oval(x,y,w,h,color,a=0){
+      c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,a,0,Math.PI*2);c.fill()
+    }
+    const brown='#593026',gold='#d58c38',ivory='#fff9df',red='#ad2735'
+    box(0,0,1024,960,'#26242a')
+    // 褐色枠、白い縦5区画。写真の皿と揚げ物の並びだけを作図する。
+    box(6,7,1012,465,'#602820')
+    for(let j=0;j<5;j++)box(19+198*j,26,191,432,j===2?'#fbf7ef':'#fffdf4')
+    function dish(x,y,color,kind){
+      oval(x,y+9,85,49,'#d5c1a9')
+      oval(x,y,85,48,ivory)
+      oval(x,y,74,40,color)
+      for(let j=0;j<8;j++){
+        const a=j*2.4+x*.011+y*.03,r=18+j*5,u=x+r*Math.cos(a),v=y+(.35+.09*kind)*r*Math.sin(a)
+        oval(u,v,17,11,kind===0?(j%2?'#d2a34c':'#87502a'):kind===1?(j%2?'#edcb78':'#e5a654'):(j%2?'#c38540':'#80442d'),a)
+        oval(u-4,v-4,7,3,'#ffdf9f91',a)
+      }
+      for(let j=0;j<4;j++)oval(x+36+j*5,y-20+j*7,9,4,'#73903a',j)
+    }
+    dish(114,105,'#bf6735',1);box(34,199,160,104,'#513429')
+    for(let j=0;j<7;j++){
+      oval(53+20*j,249+6*Math.sin(j),14,37,j%2?'#c9813c':'#9d4a26',.25)
+      oval(48+20*j,228,9,6,'#e5bb6a')
+    };dish(114,396,'#d4aa66',1)
+    for(let j=0;j<3;j++){
+      const x=310,y=101+j*139
+      oval(x,y+22,74,27,'#ead6b6')
+      for(let k=0;k<3;k++){
+        const u=x+(k-1)*27,v=y-8+(k%2)*16
+        oval(u,v,23,47,j===2?brown:gold,.83)
+        oval(u-4,v-6,13,38,j===2?'#986137':'#f6b34e',.83)
+      }
+    }
+    dish(511,276,'#8d4b29',2)
+    for(let j=0;j<4;j++){
+      box(438+j*39,356,27,78,j%2?'#e7ad5c':'#94a559')
+      box(436+j*39,351,31,9,'#ebdebc')
+    }
+    dish(709,108,'#562c27',2);box(626,199,161,109,'#362024')
+    for(let j=0;j<4;j++)oval(649+j*38,251,18,47,'#89502b',.25)
+    for(let j=0;j<5;j++)oval(657+23*j,216+14*(j%2),14,6,'#a77238',.42);dish(709,394,'#9e4f24',2)
+    dish(906,95,'#aa753c',1);dish(906,240,'#d3bb86',1);dish(906,393,'#8e4926',0)
+    // 入口の赤い見出し、白い小掲示、隣の赤と青の大判。本文と人物の細部は判読保留。
+    box(0,480,152,196,'#e7e4e0');box(0,480,152,52,red)
+    box(0,680,190,68,'#eae9e5');box(95,680,3,68,'#6a6765')
+    box(0,752,130,80,'#e3e6e8')
+    box(192,480,224,316,'#928988');box(192,603,224,193,'#602b39')
+    oval(273,682,75,112,'#ac1835',.51);oval(308,558,52,65,'#572f41',.48)
+    box(192,800,148,76,'#e4be62');oval(249,835,30,33,'#a63139')
+    box(424,480,200,480,'#303553')
+    for(const [y,h,col] of [[492,43,'#897f9c'],[641,65,'#687693'],[757,41,'#aeb7d4'],[872,75,'#d7dee1']])box(430,y,188,h,col)
+    for(let i=0;i<6;i++){
+      for(let j=0;j<5;j++){
+        const x=444+31*j,y=523+i*76+7*Math.sin(j+i)
+        oval(x,y,11,16,['#d1a997','#9dbbcc','#675a79','#b98095'][(j+i*2)%4])
+        oval(x,y-9,13,8,j%2?'#302438':'#655466')
+      }
+    }
+    for(let i=0;i<5;i++)oval(16+i*28,565+(i%2)*28,13,19,i%2?'#473756':'#b58073')
+    box(632,480,264,240,'#edf2fb');box(639,487,250,226,'#155bdd')
+    oval(764,560,59,43,'white');oval(764,564,44,30,'#155bdd')
+    c.font='bold 54px sans-serif';c.textAlign='center';c.fillStyle='#fff';c.fillText('animate',764,677,219)
+    tex.image=canvas;tex.needsUpdate=true
+  }
+  meshes.push(m)
+}
+// 120号棟のリング側。階段、外の客席、上部の折板は既存のまま。
+function ringMarketGlazing(meshes,light,frame,venue){
+  const xyz=[],uv=[]
+  const fronts=[
+    // 左端、右端、左端の壁面Z、窓割、入口の左枠
+    [-26.34,-36.55,5.256,10,6],
+    [-8.49,-26.22,.001,18,5],
+    [9.50,-8.36,-5.326,18,11],
+    [18.59,9.64,-10.467,9,6]
+  ]
+  function strip(row,x0,y0,w,h,point,lo,hi){
+    for(const i of [0,1,2,2,3,0]){
+      const s=i===1||i===2?1:0,t=i>1?1:0
+      const [x,z]=point(s)
+      xyz.push(x,t?hi:lo,z)
+      uv.push((x0+1+(w-2)*s)/1536,1-(row*384+y0+1+(h-2)*(1-t))/1536)
+    }
+  }
+  function elevation(row,x,w,point){
+    strip(row,x,0,w,199,point,.14,3.34)
+    strip(row,x,201,w,182,point,5.39,8.36)
+  }
+  for(const [j,[a,b,z,n]] of fronts.entries()){
+    elevation(j,0,n*62,s=>[a+(b-a)*s,z+(b-a)*s*.00633-.041])
+  }
+  // 698-0 赤い暖簾の下がる折返し。右へ向かって局所Zが増す。
+  elevation(0,1152,326,s=>[-26.32-.034*s,-.02+5.23*s])
+  // 698-1 階下の右は黒い壁。上階の窓と回廊だけ延ばす。
+  strip(1,1152,0,365,180,s=>[-36.55-6.69*s,5.15-.042*s],5.39,8.36)
+  // 697-0 印刷と既存の戸枠の後ろに、ガラスの反射と店内の棚。
+  strip(3,640,0,890,192,s=>[-64.82-15.69*s,10.824-.00633*(64.82+15.69*s)],.17,3.3)
+  strip(3,640,199,890,180,s=>[-53.23-27.28*s,10.824-.00633*(53.23+27.28*s)],5.36,8.71)
+  function gallery(a,b,z,end){
+    const len=Math.hypot(a-b,end-z),n=Math.round(len/.137),bays=Math.ceil(len/7)
+    const at=(u,v)=>[a+(b-a)*u/len+(z-end)*v/len,z+(end-z)*u/len+(b-a)*v/len]
+    function post(u,w,h,H,v){
+      strip(2,1200,10,44,60,s=>at(u+w*s,v),h,H)
+    }
+    post(0,len,5.34,5.405,.18)
+    post(0,len,6.43,6.49,.18)
+    for(let i=1;i<n;i++)post(i*len/n,.019,5.4,6.44,.165)
+    for(let i=0;i<=bays;i++){
+      const u=(len-.23)*i/bays
+      post(u,.23,5.36,8.63,.16)
+      strip(2,1260,10,44,60,s=>at(u,.16*s),5.36,8.63)
+      strip(2,1260,10,44,60,s=>at(u+.23,.16*(1-s)),5.36,8.63)
+    }
+  }
+  for(const [i,[a,b,z]] of fronts.entries()){
+    const end=i?b:-43.24
+    gallery(a,end,z-.062,z-.062+(end-a)*.00633)
+  }
+  gallery(-26.32,-26.354,-.02,5.21)
+  strip(1,1152,189,365,189,s=>[-36.55-6.69*s,5.15-.042*s],.14,3.34)
+  // 699-0 ガラス端の細い緑帯。折返しの外側。
+  strip(2,1320,2,176,190,s=>[-8.41-.01*s,-5.34+.7*s],.14,3.34)
+  gallery(-8.41,-8.45,-5.34,-.02)
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geo.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(xyz.length/3).fill(venue),1))
+  geo.computeVertexNormals()
+  const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
+  tex.anisotropy=4
+  const shop=new T.Mesh(geo,mat)
+  shop.name='リング側の店舗・うどんからビール醸造所まで'
+  shop.rotation.copy(frame.rotation);shop.position.copy(frame.position)
+  shop.onBeforeRender=(_renderer,_scene,_camera,_geometry,m)=>{
+    if(m!==mat||tex.image)return
+    const sheet=document.createElement('canvas')
+    sheet.width=sheet.height=1536
+    const c=sheet.getContext('2d',{alpha:false})
+    const cream='#fff4db',steel='#777579',red='#9c2331',navy='#29385c'
+    function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+    function oval(x,y,w,h,col){
+      c.beginPath();c.ellipse(x,y,w,h,0,0,Math.PI*2);c.fillStyle=col;c.fill()
+    }
+    function word(s,x,y,h,w){
+      c.font='bold '+h+'px sans-serif';c.fillStyle=cream
+      c.textAlign='center';c.textBaseline='middle';c.fillText(s,x,y,w)
+    }
+    // 料理の輪郭・色のみ。価格や品名は判読保留。
+    function menu(x,y,w,h,k){
+      c.save();c.translate(x,y);c.scale(w/60,h/90)
+      rect(0,0,60,90,['#d7cfc1','#b8ad9c','#dfd3bf','#d6cbb5','#b5a495'][k%5])
+      rect(0,0,60,6,k%3===0?red:'#665245')
+      if(k<6){
+        // 699-0 階段下に並ぶピザ。各面の具と焼き色を変える。
+        oval(30,51,29,26,'#7b4934');oval(30,48,28,25,'#d69b52')
+        oval(30,48,24,21,['#aa4530','#e3bc79','#c48b47','#d6893c','#c25632','#d7ac71'][k])
+        for(let i=0;i<18;i++){
+          const a=i*2.39+k,r=4*Math.sqrt(i)
+          oval(30+Math.cos(a)*r,48+Math.sin(a)*r,2+i%4,2+k%3,
+            ['#993c20','#f3cf88','#627139','#a45e32','#f8d79d'][(i*(k+1)+k)%5])
+        }
+      }else if(k===6||k===7){
+        oval(30,56,27,25,k===6?'#664034':'#322723')
+        oval(30,49,27,21,k===6?'#cea85f':'#ffe4a9')
+        if(k===6){
+          c.strokeStyle='#ffe2a1';c.lineWidth=3
+          for(let j=0;j<6;j++){c.beginPath();c.ellipse(28,46+j,17,7,.28*j,0,6);c.stroke()}
+          for(let j=0;j<6;j++)oval(30+j*3,33+j%3*4,3,3,'#688035')
+        }else for(let j=0;j<5;j++){
+          rect(10+j*8,37+j%2*4,7,21,'#964c21');rect(11+j*8,40+j%2*4,5,15,'#db8f32')
+        }
+      }else if(k===8){
+        rect(11,24,30,53,'#cd7926');rect(15,27,5,46,'#ffca63')
+        oval(26,24,18,7,cream);oval(44,58,12,17,'#ae5b2a')
+      }else{
+        for(let j=0;j<3;j++){
+          const u=18+24*((j+k)%2),v=20+26*j
+          oval(u,v,17,12,'#eee2ce')
+          for(let i=0;i<6;i++)oval(u+9*Math.cos(i*k),v+5*Math.sin(i*2),6-i%3,3+i%3,
+            ['#76442b','#b65e30','#e2b04f','#596539','#9c693e'][(i+j+k)%5])
+        }
+      }
+      c.restore()
+    }
+    function interior(n,seed){
+      for(let j=0;j<n;j++){
+        const x=62*j+5
+        rect(x,51,53,131,j%3===0?'#302123':'#1e1d21')
+        for(let i=0;i<4;i++){
+          const y=80+i*27
+          for(let k=0;k<6;k++){
+            const h=4+(j*29+k*13+i*7+seed)%17
+            rect(x+8*k+2,y-h,4+h%4,h,['#6b4c3c','#483732','#776559','#453a40','#35333b'][h%5])
+          }
+          rect(x,y,53,3,'#241c1d')
+        }
+        rect(x,51,53,28,'#12151b99')
+        if((j+seed)%3===0)rect(x+10,55,19,3,'#e5aa61')
+        rect(x,82,53,14,'#a5c5d424')
+        rect(x+4,51,6,127,'#beccda20')
+      }
+    }
+    function glass(n,door){
+      const w=n*62
+      rect(0,0,w,199,'#282630');rect(0,201,w,182,'#25262b')
+      for(const top of [0,201]){
+        const h=top?182:199
+        const glaze=c.createLinearGradient(0,top,0,top+h)
+        glaze.addColorStop(0,'#181922');glaze.addColorStop(.36,'#3d3938')
+        glaze.addColorStop(.44,'#25242b');glaze.addColorStop(1,'#463834')
+        rect(0,top,w,h,glaze)
+        for(let j=0;j<n;j++){
+          const x=j*62
+          rect(x+3,top+6,55,32,'#22212c')
+          rect(x+3,top+43,55,31,'#7695a02d')
+          rect(x+4,top+43,5,h-48,'#bcd1df16')
+          rect(x,top,4,h,steel)
+        }
+        rect(w-4,top,4,h,steel)
+        for(const y of [top,top+38,top+h-5])rect(0,y,w,5,steel)
+      }
+      const x=door*62
+      rect(x,43,125,151,'#292427')
+      for(const u of [x,x+62,x+121])rect(u,42,6,153,'#8f8680')
+      for(const u of [x+53,x+73])rect(u,105,3,32,'#cbc1aa')
+      rect(x,179,126,15,'#827977')
+      rect(x,43,126,9,'#847d76')
+    }
+    function banner(x,s,col){
+      Array.from(s).forEach((t,i)=>{
+        if(t===' ')return
+        rect(x+i*51,207,46,32,typeof col==='string'?col:col[i%2])
+        word(t,x+i*51+23,224,26,40)
+      })
+    }
+    function flag(x,german){
+      for(let j=0;j<3;j++)if(german)rect(x,207+j*11,44,11,['#19171b','#ad2631','#d09b33'][j])
+      else rect(x+j*15,207,15,33,['#276345',cream,red][j])
+    }
+    rect(0,0,1536,1536,'#29282b')
+    for(const [i,[,,,n,door]]of fronts.entries()){
+      c.save();c.translate(0,384*i);glass(n,door)
+      interior(n,i)
+      const dx=door*62
+      rect(dx+6,59,116,117,'#291e23ba')
+      rect(dx+59,51,6,127,steel)
+      for(const u of [dx+51,dx+72])rect(u,103,3,33,'#a59b90')
+      rect(dx+8,85,26,13,'#67889788')
+      if(i===0){
+        banner(44,'EN冷えて',navy);banner(335,'RAMEN',red)
+        for(let j=0;j<3;j++)for(let k=0;k<4;k++){
+          const x=130+48*k,y=58+42*j
+          rect(x,y,44,39,'#574d47')
+          oval(x+23,y+25,17,6,'#aaa39d')
+          oval(x+22,y+20,13,6,['#8f4631','#d3b777','#b38f60','#8b7247'][(j+k)%4])
+        }
+        for(const x of [258,566]){
+          const y=x===258?67:115
+          rect(x,y,47,72,'#c79b72');oval(x+23,y+43,19,22,'#263859')
+          oval(x+22,y+22,10,13,'#d7a787');oval(x+22,y+13,11,6,'#272330')
+        }
+        rect(320,103,38,25,'#958f85');rect(320,104,38,6,red)
+        menu(11,71,41,98,11)
+      }else if(i===1){
+        flag(132,false);banner(186,'SLICE PIZZA',['#235844','#842236']);flag(755,false)
+        for(let j=0;j<6;j++)menu(46+j*62,113,60,73,j)
+        menu(789,60,50,123,12);menu(849,80,54,98,8)
+      }else if(i===2){
+        // 701-2の赤い灯りと699-0右端の明るい戸枠
+        for(const x of [86,154,199]){
+          rect(x,24,40,10,'#982532');rect(x+7,27,21,3,'#f26d56')
+          rect(x,49,40,9,'#83242c')
+        }
+        for(const j of [6,7,8,9])menu(j*62+5,61+(j%3)*9,50,110-(j%2)*22,9+j)
+        rect(618,63,54,119,'#917055');menu(621,71,49,95,13)
+        rect(752,55,45,115,'#a3744755')
+        menu(815,53,50,91,14);menu(949,48,45,132,18)
+        rect(1092,48,23,144,'#808e34')
+      }else{
+        flag(8,true);banner(48,'世界最古',navy);banner(249,'ビール醸造所',navy)
+        menu(316,63,54,66,19);rect(316,62,54,23,red)
+        menu(499,55,50,130,21)
+      }
+      c.restore()
+    }
+    c.save();c.translate(1152,0);glass(5,3);interior(5,5)
+    banner(44,'ITAL',['#255b48','#842236'])
+    rect(4,42,55,145,'#e7b747')
+    menu(7,52,49,125,10)
+    menu(66,115,55,70,6);menu(128,114,56,71,7)
+    menu(190,113,55,72,20);menu(251,61,53,122,22)
+    for(const [x,s]of [[121,'うどん'],[183,'かつ丼']]){
+      rect(x,55,61,36,red);word(s,x+30,73,19,58)
+    }
+    for(let j=0;j<3;j++)oval(122+j*30,38,10,11,j===1?'#f6be69':'#f8e4c3')
+    c.restore()
+    // 上階に続くガラス、銀色の支柱と手摺。余白を同じ画像内で使用。
+    rect(1152,384,365,180,'#231f26')
+    for(let j=0;j<7;j++)rect(1152+j*56,384,4,180,steel)
+    rect(1200,778,44,60,'#a8a8a9');rect(1260,778,44,60,'#73747c')
+    c.save();c.translate(640,1152);c.scale(890/930,.96);interior(15,4)
+    for(const j of [2,10]){
+      rect(j*62,51,122,119,'#291f2499')
+      rect(j*62+6,79,113,19,'#b0c4d22b')
+      for(const x of [53,70])rect(j*62+x,98,3,29,'#ab9883')
+    }
+    c.restore()
+    rect(640,1351,890,180,'#242128')
+    for(let j=0;j<37;j++){
+      const x=655+j*24
+      rect(x,1352,2,23+j%5*6,steel)
+      oval(x,1381+j%5*6,6+j%4,8+j%3,['#836049','#915657','#325775','#ceb37b','#947f79'][j%5])
+      rect(x-8,1426,17,6,j%3===0?'#ffe2a7':'#504744')
+      rect(x-10,1445,21,61,'#ae9e8a23')
+    }
+    rect(1152,573,365,189,'#25242b')
+    for(let j=0;j<54;j++)rect(1152+j*6.7,573,1.5,189,'#33313a')
+    rect(1427,592,70,169,'#16151b')
+    rect(1431,596,52,163,'#493d38')
+    rect(1320,770,176,190,'#80913d')
+    for(let j=0;j<3;j++){
+      rect(1327+j*56,773,44,181,['#b4af48','#7d9737','#dea446'][j])
+      oval(1350+j*56,861+j*13,16,38,j===0?'#ddaf44':'#b96c3d')
+    }
+    tex.image=sheet;tex.needsUpdate=true
+  }
+  meshes.push(shop)
+}
 // 120。RL-out28〜30 実写のAFRICAN FOOD&GOODS。北面のmarketNorth、階段と庇は既設。
+// RL-out29〜33。元の斜面の下面を残し、上面と板状の柵を段と縦格子に置き換える。
+// 西端の一本は06OC95784C/Dの外縁と中間踊り場から復元。段数・格子の本数は推定。
+function ringMarketStairs(g,local,quad){
+  const ix=g.index.array,p=g.attributes.position
+  if(ix.length!==566*3)return
+  const spans=[
+    [-64.81,-60.16,-58.58,-53.74,8.14,10.34,.44,2.91,5.54,48],
+    [-19.69,-15.14,-13.56,-8.44,-2.64,-.44,.24,2.72,5.34,49],
+    [24.87,30.06,31.59,36.87,-18.93,-16.73,.15,2.72,5.35,0]
+  ]
+  const sides=spans.map(()=>[])
+  for(let j=0;j<ix.length;j+=3){
+    const q=[0,1,2].map(k=>local(p,ix[j+k]))
+    for(let i=0;i<2;i++){
+      const [a,,,b,d,e,,,h]=spans[i]
+      if(q.every(([x,y,z])=>x>a-.045&&x<b+.045&&y<h+.96&&z-.00633*x>d-.055&&z-.00633*x<e+.055)&&
+        q.some(([x])=>x<b-.08))sides[i].push(j)
+    }
+  }
+  if(spans.some((s,i)=>s[9]!==sides[i].length))return
+  for(const line of sides)for(const j of line)ix[j+1]=ix[j+2]=ix[j]
+  g.index.needsUpdate=true
+  const at=(x,y,z)=>[x,y,z+.00633*x]
+  for(const [a,b,c,d,i,o,low,mid,high,count]of spans){
+    // 防滑材の縁、蹴上、ささら桁とその上の二段の笠木。
+    function slope(l,r,y,Y,h,H,w,W,col){
+      quad(at(l,y,w),at(r,Y,w),at(r,H,w),at(l,h,w),col)
+      if(w===W)return
+      quad(at(l,h,w),at(r,H,w),at(r,H,W),at(l,h,W),col+0x0c0c0c)
+      quad(at(r,Y,W),at(l,y,W),at(l,h,W),at(r,H,W),col)
+    }
+    function span(l,r,h,H,n){
+      if(!count)quad(at(l,h-.16,i),at(r,H-.16,i),at(r,H-.16,o),at(l,h-.16,o),0x565b62)
+      for(let j=0;j<n;j++){
+        const u=l+(r-l)*j/n,v=l+(r-l)*(j+1)/n
+        const y=h+(H-h)*j/n,Y=h+(H-h)*(j+1)/n
+        if(Y!==y)quad(at(u,y,i+.06),at(u,Y,i+.06),at(u,Y,o-.06),at(u,y,o-.06),0x7b8187)
+        for(const [x,X,t]of [[u,u+.045,0xc9cbcc],[u+.045,v,0xa2a4a5]])
+          quad(at(x,Y,i+.06),at(x,Y,o-.06),at(X,Y,o-.06),at(X,Y,i+.06),t)
+      }
+      const bars=Math.round((r-l)/.126)
+      for(const z of [i+.052,o-.052]){
+        slope(l,r,h-.17,H-.17,h+.19,H+.19,z-.058,z+.058,0x838993)
+        for(const [offset,breadth] of [[.22,.029],[.737,.032],[1.036,.046]]){
+          slope(l,r,h+offset,H+offset,h+offset+breadth,H+offset+breadth,z-.023,z+.023,0xb9c0c4)
+        }
+        for(let j=0;j<=bars;j++){
+          if(j===bars&&r<d)continue
+          const x=l+(r-l)*j/bars,y=h+(H-h)*j/bars
+          const post=j%9===0||j===bars,w=post?.022:.009
+          // 細い縦桟は斜め方向でも消えないよう二面にする。
+          slope(x-w,x+w,y+.16,y+.16,y+1.05,y+1.05,z-w,z-w,post?0x8b959f:0x9fa7ae)
+          quad(at(x+w,y+.16,z-w),at(x+w,y+.16,z+w),at(x+w,y+1.05,z+w),at(x+w,y+1.05,z-w),0x88919b)
+        }
+      }
+    }
+    span(a,b,low,mid,Math.round((b-a)/.299))
+    span(b,c,mid,mid,1)
+    span(c,d,mid,high,Math.round((d-c)/.299))
+    // 最初の蹴上は現地の広場側に取り付ける。
+    const n=Math.max(1,Math.round(low/.16))
+    for(let j=0;j<n;j++){
+      const x=a-(n-j)*.28,y=low*j/n,Y=low*(j+1)/n
+      quad(at(x,y,i),at(x,Y,i),at(x,Y,o),at(x,y,o),0x858995)
+      quad(at(x,Y,i),at(x,Y,o),at(x+.28,Y,o),at(x+.28,Y,i),0xadb2b5)
+      for(const z of [i,o])quad(at(x,0,z),at(x,Y,z),at(x+.28,Y,z),at(x+.28,0,z),0x898f94)
+    }
+  }
+}
 function westRingShop({meshes,local,quad,face,info}){
   const g=meshes.find(m=>m.userData.label==='3-3-0')?.geometry
   if(!g?.index)return
@@ -643,6 +1081,7 @@ function westRingShop({meshes,local,quad,face,info}){
   info.venue=g.attributes.venue.getX(ix[cut[0]])
   for(const j of cut)ix[j+1]=ix[j+2]=ix[j]
   g.index.needsUpdate=true
+  ringMarketStairs(g,local,quad)
   const P=(u,y,d=0)=>[-u,y,10.846-.00633*u-d]
   function panel(a,b,h,H,z,col){quad(P(a,h,z),P(b,h,z),P(b,H,z),P(a,H,z),col)}
   function bar(a,b,h,H,z,Z,col){

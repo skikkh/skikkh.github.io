@@ -85,7 +85,7 @@ export function woofer(c,output=c.destination){
 }
 export function soundfield(player){
   let world,listener=()=>world.camera.position,time=()=>12
-  let stopped=false,lastTick=0,clock=0,hasRun=false
+  let drawing=false,stopped=false,lastTick=0,clock=0,hasRun=false
   const film=el('film')
   const muter=el('volume')
   const audio=el('audio'),amb=el('ambientToggle'),slider=el('scoreLevel')
@@ -134,7 +134,7 @@ export function soundfield(player){
     muter.setAttribute('aria-pressed',String(!!on))
   }
   function allow(explicit=false){
-    if(stopped||muted||document.hidden)return
+    if(stopped||muted||document.hidden||(!explicit&&!drawing&&!ctx))return
     const Audio=window.AudioContext||window.webkitAudioContext
     if(!Audio)return
     try{
@@ -162,8 +162,7 @@ export function soundfield(player){
   }
   label()
   // 許可済みなら入場時から。初訪問では通常のドラッグ、タップ、キー入力でも再開できる。
-  // 会場の最初の取得と音声機器の準備を重ねる。利用者の入力からの再開は同期のまま。
-  queueMicrotask(()=>{if(!ctx)allow()})
+  // 自動再生用の音声機器は描画を発行してから準備。操作での有効化はその場で行う。
   for(const k of ['pointerdown','pointerup','keydown','click','touchstart','touchend'])document.addEventListener(k,intent,true)
   function change(value){
     muted=value
@@ -244,6 +243,7 @@ export function soundfield(player){
   return {
     attach(w,point=listener,hour=time){world=w;listener=point;time=hour;resume()},
     update(t){clock=t;tick()},
+    prepare(){drawing=true;if(!ctx)allow()},
     enable:()=>allow(true),
     halt(){
       stopped=true;clearInterval(timer)

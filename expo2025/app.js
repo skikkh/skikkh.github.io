@@ -309,6 +309,7 @@ function drawFrame(t,initial=false){
   lastDraw=t
   world.post.walkLight.value=!show.active&&!gallery.active&&(nav.focus.mode==='walk'||nav.focus.mode==='roof')?1:0
   const ready=world.render(elapsed,mainClock,initial)
+  if(initial&&!stop)field.prepare()
   if(initial&&ready&&!stop){
     $('#loading').value=98
     startup?.progress?.(98,'建物の光と質感を仕上げています')

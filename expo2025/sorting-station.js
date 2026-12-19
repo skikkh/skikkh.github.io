@@ -162,17 +162,22 @@ export function sortingStation(scene,light){
   }
   ao.add()
   scene.add(g)
-  let white44=null
+  let white44=null,northBins=null,inkTexture=null
+  // 柱44と北店で共用。イラストの原寸を二度展開しない。
+  const paper=()=>inkTexture||(inkTexture=whiteBinInk())
   return {
     update(p){
       g.visible=Math.hypot(p.x-229,p.z-225,p.y)<104
       const dx=p.x-162,dz=p.z+279
       const near=dx*dx+dz*dz+p.y*p.y<104*104
-      if(near&&!white44)white44=makeWhiteBins(scene,light)
+      if(near&&!white44)white44=makeWhiteBins(scene,light,paper())
+      const north=(p.x+29.86)**2+(p.z+333.1)**2+p.y*p.y<95*95
+      if(north&&!northBins)northBins=makeWhiteBins(scene,light,paper(),true)
+      if(northBins)northBins.visible=north
       if(white44)white44.visible=near
     },
     block(x,z){
-      if(deck44Blocked(x,z))return true
+      if(deck44Blocked(x,z)||northBinsBlocked(x,z))return true
       if(Math.abs(x-229)>7||Math.abs(z-225)>7)return false
       const u=Math.cos(turn),v=Math.sin(turn)
       const l=(x-X)*u+(z-Z)*v,r=(z-Z)*u-(x-X)*v
@@ -287,11 +292,22 @@ function deck44Blocked(x,z){
   const a=Math.max(-u,u-deck44Length,0),b=Math.max(v,-.471-v,0)
   return a*a+b*b<.19*.19
 }
-function makeWhiteBins(scene,light){
+// RL-out32。700-3と700-4の右端は同じ2台。中央の柱に隠れる分別順は同型から推定。
+const northAxis=[-.1023,-.99475],northOrigin=[-29.40,-330.53]
+const northSet=[[-1,.35],[9,.419],[8,.593],[7,.295],[5,.598],[4,.598],[3,.598],[2,.598],[1,.61],[1,.61]]
+const northLength=northSet.reduce((n,t)=>n+t[1],0)
+function northBinsBlocked(x,z){
+  const dx=x-northOrigin[0],dz=z-northOrigin[1]
+  if(Math.abs(dx)>2||Math.abs(dz)>6)return false
+  const [c,s]=northAxis,u=c*dx+s*dz,v=c*dz-s*dx
+  return Math.max(0,-u,u-northLength)**2+Math.max(0,v,-.469-v)**2<.20**2
+}
+function makeWhiteBins(scene,light,ink,north=false){
+  const axis=north?northAxis:deck44Axis,origin=north?northOrigin:deck44Origin,len=north?northLength:deck44Length
   const group=new T.Group()
-  group.name='44番柱・白い九分別と端の金属箱'
-  group.position.set(deck44Origin[0],0,deck44Origin[1])
-  group.rotation.y=-Math.atan2(deck44Axis[1],deck44Axis[0])
+  group.name=north?'北の飲食店前・木格子脇の分別箱':'44番柱・白い九分別と端の金属箱'
+  group.position.set(origin[0],0,origin[1])
+  group.rotation.y=-Math.atan2(axis[1],axis[0])
   const pos=[],col=[],ix=[],art=[],uv=[],tri=[]
   const white=0xe8ebed,steel=0x8f9495,frame=0xb6bec1,shadow=0x555d63,deep=0x31363a
   function polygon(points,color){
@@ -353,9 +369,15 @@ function makeWhiteBins(scene,light){
     polygon(rectangle(x-.002,x+.002,y-.009,y+.009).map(p=>[p.x,p.y,.018]),0x14161b)
   }
   let at=0
-  for(const [i,w] of deck44Widths.entries()){
-    const a=at+.0019,b=at+w-.0019,x=at+w*.5
+  for(const [i,w] of north?northSet:deck44Widths.entries()){
+    const gap=north?.009:.0019,a=at+gap,b=at+w-gap,x=at+w*.5
     at+=w
+    if(i<0){
+      shell(a,b,.01,.824,-.42,-.011,0x343643)
+      shell(a-.007,b+.007,.826,.88,-.429,0,0x171821)
+      shell(a+.04,b-.04,.658,.765,-.014,0,0x10121d)
+      continue
+    }
     if(i===9){
       shell(a,b,.016,1.05,-.457,-.055,steel)
       shell(a,b,.016,1.035,-.075,-.044,0x45494c)
@@ -373,7 +395,8 @@ function makeWhiteBins(scene,light){
       continue
     }
     shell(a,b,.003,.042,-.452,-.024,0x8b9091)
-    shell(a,b,.042,.886,-.469,0,white)
+    if(north)shell(a-.009,b+.009,.015,1.121,-.433,-.141,0x212831)
+    shell(a,b,.042,.886,-.469,0,north?0xa2a6b9:white)
     shell(a+.001,b-.001,.886,.894,-.458,-.008,0x545960)
     shell(a,b,.894,1.162,-.469,-.229,white)
     const lower=.894,upper=1.162
@@ -383,10 +406,11 @@ function makeWhiteBins(scene,light){
     }
     polygon([[a,upper,-.03808],[b,upper,-.03808],[b,upper,-.231],[a,upper,-.231]],white)
     const outline=rectangle(a,b,lower,upper)
+    const cover=north?0x41404d:white
     if(i===6){
       // 飲み残し用は受け皿まで開き、底に円形の排水口がある。
       const inlet=rectangle(a+.025,b-.025,.911,1.14)
-      perforated(outline,[inlet],white)
+      perforated(outline,[inlet],cover)
       recess(inlet,0,.193,0xd2d6d6,0x959c9e)
       polygon([[a+.026,.915,-.002],[b-.026,.915,-.002],[b-.026,.919,-.192],[a+.026,.919,-.192]],0xb6bcbb)
       polygon(circle(x,-.105,.072).map(p=>[p.x,.923,p.y]).reverse(),0x5e6463)
@@ -394,15 +418,19 @@ function makeWhiteBins(scene,light){
       const wide=i===5
       const inlet=roundRect(x,1.021,wide?.325:.256,wide?.187:.104,wide?.021:.008)
       const mouths=wide?[-.075,.075].map(dx=>circle(x+dx,1.021,.05)):[-.08,0,.08].map(dx=>circle(x+dx,1.021,.029))
-      perforated(outline,[inlet],white)
+      perforated(outline,[inlet],cover)
       perforated(inlet,mouths,wide?frame:0x767c7f)
       for(const r of mouths)recess(r,0,.092,shadow,0x202226)
     }else{
       const inner=roundRect(x,1.025,.262,.145,.021),border=roundRect(x,1.025,.301,.18,.036)
-      perforated(outline,[border],white)
-      perforated(border,[inner],frame)
-      recess(inner,0,.086,0x7b8184,0x45484b)
-      if([0,2,4,8].includes(i)){
+      if(north){
+        const rim=roundRect(x,1.027,w-.053,.248,.046)
+        perforated(outline,[rim],0xb9bdc8)
+        perforated(rim,[border],cover)
+      }else perforated(outline,[border],cover)
+      perforated(border,[inner],north?0x222430:frame)
+      recess(inner,0,.086,north?0x272737:0x7b8184,north&&i===1?0x9d6c5c:north?0x171523:0x45484b)
+      if(!north&&[0,2,4,8].includes(i)){
         const j=art.length/3
         for(const p of rectangle(x+.162,x+.249,.945,1.111))art.push(...lid(p,.002))
         for(const [u,v]of [[0,1],[1,1],[1,0],[0,0]])uv.push((320.5+39*u)/1536,1-(906.5+67*v)/984)
@@ -410,8 +438,13 @@ function makeWhiteBins(scene,light){
       }
     }
     roundLock(a+.046,.467)
+    if(north&&i===5)shell(a+.012,a+.095,.584,.78,-.002,.0012,0xe4bf56)
+    if(north&&at===len){
+      shell(x+.144,x+.242,.578,.746,-.002,.0018,0xfbf9ef)
+      shell(x+.157,x+.225,.678,.697,.002,.0022,0x6b6660)
+    }
     if(i===5){panel(x-.125,.622,.0016,.175,.216,5);panel(x+.125,.622,.0016,.175,.216,6)}
-    else panel(x,.622,.0016,.258,.216,i+(i>5?1:0))
+    else panel(x,.622,.0016,north?.228:.258,north?.242:.216,i+(i>5?1:0))
     if(i===0){
       for(const y of [.256,.752])for(const v of [-.094,-.376]){
         polygon(circle(v,y,.009,8).map(p=>[a-.001,p.y,p.x]),0x93999e)
@@ -430,12 +463,13 @@ function makeWhiteBins(scene,light){
   geom.setAttribute('uv',new T.BufferAttribute(st,2))
   geom.setIndex(ix.concat(tri.map(k=>k+n)))
   geom.computeVertexNormals()
-  const material=light.material(10,whiteBinInk(),[1.22,1.177,1.143],true)
+  const material=light.material(10,ink,[1.22,1.177,1.143],true)
   const body=new T.Mesh(geom,material)
-  body.name='白い九分別・傾斜した投入口、鍵と表示'
+  body.name=north?'北店・分別箱の投入口、鍵と表示':'白い九分別・傾斜した投入口、鍵と表示'
+  if(north)body.scale.y=.933
   group.add(body)
   const ao=contacts(group)
-  ao(deck44Length*.5,-.231,deck44Length,.46,.46,0,.003,.225)
+  ao(len*.5,-.231,len,.46,.46,0,.003,.225)
   ao.add()
   scene.add(group)
   return group

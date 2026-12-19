@@ -248,7 +248,7 @@ ${paving&&!film?`  float eastTrack=0.,hallFinish=0.,hallSoffit=0.,earthWear=0.,w
 `:''}  float occ=1.;
   float gloss=.025;
   float vitrified=.47;
-${paving&&!film?'  float marketSky=0.;':''}  float chowa=0.,kaze=0.,workStone=0.,workPale=0.;
+${paving&&!film?'  float marketSky=0.,northDining=0.,northApron=0.;':''}  float chowa=0.,kaze=0.,workStone=0.,workPale=0.;
   vec3 base=tint*col;
   vec3 sampleGrit=texture2D(grain,P.xz*.39+P.yy*vec2(.2,.31)).rgb;
   vec3 tile=vec3(.214+sampleGrit.r*.719);
@@ -300,7 +300,26 @@ ${paving&&!film?'  float marketSky=0.;':''}  float chowa=0.,kaze=0.,workStone=0.
       // 細粒面と道路用の破断線が重ならないようにする。点字帯と側溝は別の形状。
       futureSmooth=max(futureSmooth,eastRim);
     }
-    if(ringway>.1){
+${paving&&!film&&!forest?`    // RL-out22〜34。店舗前の外縁と売店前の狭い帯。柱際の既設側溝は別にある。
+    float marketRim=0.,marketWidth=0.;
+    // 店舗側は白い庇とコンクリートからの拡散光が続く。格子から外へ13cmで光を切らない。
+    if(P.z< -187.&&r>329.&&r<359.&&abs(P.y)<.08&&!mapped&&!measuredWest){
+      float along=340.4*P.x/r;
+      float rim=along>65.&&along<108.?340.66:340.40;
+      northDining=smoothstep(-67.,-48.,along)*(1.-smoothstep(254.,275.,along))
+           *smoothstep(329.,338.,r)*(1.-smoothstep(349.,359.,r))*(1.-green);
+      northApron=smoothstep(rim-.036,rim+.035,r);
+    }
+    if(P.z< -202.&&r>338.&&r<341.06&&abs(P.y)<.08&&!mapped&&!measuredWest){
+      float along=340.4*P.x/r;
+      if(along> -54.8&&along<270.5){
+        bool stall=along>65.&&along<108.;
+        marketRim=stall?340.66:340.40;
+        marketWidth=along<255.?(stall?.21:.47):0.;
+        ringway=max(ringway,1.-smoothstep(-playAA,playAA,r-marketRim));
+      }
+    }
+`:''}    if(ringway>.1){
       // 細粒の舗装。大判タイルの見た目と法線はここで切り替える。
       vec2 deck=vec2(atan(P.z,P.x)*322.6,r);
       vec3 fines=texture2D(grain,road*.291).rgb;
@@ -437,9 +456,11 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
         deskBed=min(deskBed,min(2.47-desk.y,3.03-desk.x));
         deskBed=min(deskBed,mix(desk.x+2.40,frontArc,smoothstep(56.,58.,P.z)));
         float entryBed=max(timberBed,deskBed);
+        // 受付前の細粒面を長辺まで延長。従来のZ56.52で地の舗装が途切れないようにする。
+        float deskApron=min(min(desk.x+1.,2.46-desk.x),min(desk.y+1.91,.04-desk.y));
+        route=max(route,smoothstep(-ashWidth,ashWidth,max(entryBed,deskApron)));
         if(entryBed> -.126){
           stoneEdge=stoneBand?max(stoneEdge,entryBed):entryBed;
-          route=max(route,smoothstep(-ashWidth,ashWidth,entryBed));
           stoneBand=true;
         }
       }
@@ -1712,7 +1733,37 @@ ${paving&&!film&&!forest?`    // 西門内側。944〜959、965〜970。上屋�
 ${paving&&!film?`    // 内周に接する細粒面のみ。床の材料・印刷・上階・別の敷材は変えない。
     if(!mapped&&abs(P.y)<.08)underRing=ringway*(1.-max(max(green,leafCover),max(earthWear,eastTrack)));
 `:''}    vec2 dp=max(abs(dFdx(P.xz)),abs(dFdy(P.xz)));
-${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材や亀裂を描かず、目地だけを弱く残す。
+${paving&&!film&&!forest?`    // 692-2、695-0、698-0、701-2。灰の客席と茶の通路の間の両縁と桟。細線は遠くで平均化。
+    if(northDining>0.){
+      // RL-out22〜33。実写と集計点群どちらでも、客席の灰色は通路の茶よりわずかに暗い。
+      float grey=northApron*northDining*(1.-max(leafCover,footpath));
+      base*=mix(vec3(1.),vec3(1.156,1.104,.944),grey);
+      futureSmooth=max(futureSmooth,grey);
+    }
+    if(marketWidth>0.){
+      float u=r-marketRim;
+      float edge=min(u,marketWidth-u);
+      if(edge> -playAA){
+        float mask=smoothstep(-playAA,playAA,edge);
+        float lip=1.-smoothstep(.036-playAA,.036+playAA,edge);
+        float bars=abs(fract((u-.036)/.021+.5)-.5);
+        float grid=(.5-smoothstep(.12,.38,bars))*(1.-smoothstep(.003,.011,playAA));
+        float ribs=abs(fract((u-.5*marketWidth)/.096+.5)-.5);
+        float joint=(1.-smoothstep(.021,.064+playAA/.096,ribs))*(1.-smoothstep(.008,.04,playAA));
+        float crossBar=0.;
+        float cell=max(dp.x,dp.y);
+        if(cell<.026){
+          float arc=340.6*atan(P.x,-P.z);
+          float wire=abs(fract(arc/.046+.5)-.5);
+          crossBar=(1.-smoothstep(.04,.19,wire)-.23)*(1.-smoothstep(.006,.026,cell));
+        }
+        vec3 metal=vec3(.295,.359,.469)*(1.+grid*.77+joint*.34+crossBar*.24);
+        base=mix(base,mix(metal,vec3(.678,.722,.793),lip),mask);
+        eastDrain=max(eastDrain,mask);
+        futureSmooth=max(futureSmooth,mask);
+      }
+    }
+`:''}${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材や亀裂を描かず、目地だけを弱く残す。
       float pixel=max(dp.x,dp.y);
       float close=1.-smoothstep(.0015,.0075,pixel);
       float cloud=noise2(P.xz*14.2)*.042+(sampleGrit.r-.5)*.065;
@@ -3342,7 +3393,7 @@ ${paving&&!film&&!forest?`    // イタリア館。503-4、504-0・4、盛夏04�
   light*=mix(vec3(.69,.621,.569),vec3(1.082,1.073,1.056),ambientLight);
   vec3 bounced=sqrt(max(vec3(.0),bounceLight.rgb))*mix(vec3(.332,.315,.271),vec3(.581,.356,.21),dusk);
   light+=bounced*(.78+.44*(1.-ambientLight))*(1.-after*.89);
-  if(kind==2||kind==1&&abs(r-323.)<18.)light+=mix(vec3(.316,.294,.297),vec3(.102,.073,.061),after)*(1.-ambientLight)${paving&&!film?`*(1.-max(earthWear,eastTrack*step(340.55,r)))`:''};
+  if(kind==2||kind==1&&abs(r-323.)<18.)light+=mix(vec3(.316,.294,.297),vec3(.102,.073,.061),after)*(1.-ambientLight)${paving&&!film?`*(1.-max(earthWear,eastTrack*step(340.55,r)))*(1.-northDining*(1.-after)*(1.-dusk))`:''};
   vec3 key=mix(vec3(.596,.507,.411),vec3(.98,.67,.307),dusk)*(1.-after*.96);
   float direct=vis*mix(lambert,sqrt(lambert),.492);
   light*=.789+.191*ambientLight;
@@ -3397,6 +3448,11 @@ ${paving&&!film?`  // 白い膜からの拡散反射を受ける足元。夜と�
     light*=1.+skyGain*returnLight;
   }
   light+=earthWear*vec3(.079,.072,.067)*(1.-ambientLight)*(1.-after);
+  if(northDining>0.){
+    float spread=northDining*(1.-dusk)*(1.-after)*(1.-rain*.74);
+    vec3 diffuse=mix(vec3(.775,.731,.71),vec3(.776,.765,.707),northApron);
+    light+=diffuse*spread*(1.-.79*direct)*(.69+.31*ambientLight);
+  }
   light+=vec3(1.074,.99,.631)*marketSky*(1.-dusk)*(1.-after)*(1.-night)*(1.-rain*.68);
 `:''}  vec3 result=base*(light*occ+key*direct);
   result+=key*direct*(gloss*pow(nh,36.)+min(1.13,spec*coat));

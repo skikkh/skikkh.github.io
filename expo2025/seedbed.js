@@ -43,15 +43,24 @@ function survey(raw,trees){
   const empty=new Uint8Array(bytes)
   for(const row of trees){
     const [x,z,h,,,d=h*.027]=row
-    for(let v=Math.floor(z*5)-4;v<=Math.ceil(z*5)+4;v++){
-      for(let u=Math.floor(x*5)-4;u<=Math.ceil(x*5)+4;u++){
-        const a=Math.floor(u/N),b=Math.floor(v/N),id=key(a,b)
-        if(!cells.has(id))cells.set(id,{x:a*8,z:b*8,data:empty,contact:new Uint8Array(N*N),shadowOnly:true})
-        const t=cells.get(id)
-        const i=u-t.x*5+(v-t.z*5)*N
-        const r2=(u/5-x)**2+(v/5-z)**2
-        const ao=Math.exp(-r2/(.047+.78*d*d))
-        t.contact[i]=Math.max(t.contact[i],Math.round(255*ao))
+    const xmin=Math.floor(x*5)-4,xmax=Math.ceil(x*5)+4,zmax=Math.ceil(z*5)+4
+    const depth=.047+.78*d*d
+    for(let v=Math.floor(z*5)-4;v<=zmax;v++){
+      const b=Math.floor(v/N),dz=(v/5-z)**2
+      // 一行ずつ、同じ区画に属する幹の接触範囲を一度に読む。
+      for(let u=xmin;u<=xmax;){
+        const a=Math.floor(u/N),id=key(a,b)
+        let t=cells.get(id)
+        if(t===undefined){
+          t={x:a*8,z:b*8,data:empty,contact:new Uint8Array(N*N),shadowOnly:true}
+          cells.set(id,t)
+        }
+        const end=Math.min(xmax,(a+1)*N-1)
+        let i=u-t.x*5+(v-t.z*5)*N
+        for(;u<=end;u++,i++){
+          const r2=(u/5-x)**2+dz
+          t.contact[i]=Math.max(t.contact[i],Math.round(255*Math.exp(-r2/depth)))
+        }
       }
     }
   }
@@ -107,31 +116,43 @@ function embankments(scene,nav,field,material){
   const {cells,level,rise}=field,parts=new Map()
   const original=nav.park.ground
   nav.ground=nav.park.ground=(x,z)=>original(x,z)+rise(x,z)
+  const stride=N+2, cache=new Int32Array(stride*stride)
   for(const t of cells.values()){
     if(t.shadowOnly)continue
-    // 盛土は遠方の幹も支持する。視距離で消さず、256m単位で視錐台判定を行う。
     const id=t.local?(t.z< -80?"コモンズB脇":"園路脇"):key(Math.floor(t.x/256),Math.floor(t.z/256))
     if(!parts.has(id))parts.set(id,{xyz:[],indices:[],seen:new Map()})
     const {xyz,indices,seen}=parts.get(id)
-    function point(u,v){
-      const n=v*16384+u
-      if(seen.has(n))return seen.get(n)
+    // 区画内部は配列で参照。境の両側1列だけ隣接区画と同じ頂点を使う。
+    cache.fill(-1)
+    const U=t.x*5,V=t.z*5,src=t.data
+    function point(x,z){
+      const slot=(z+1)*stride+x+1
+      if(cache[slot]!==-1)return cache[slot]
+      const u=U+x,v=V+z,n=v*16384+u
+      const edge=x<=0||z<=0||x>=N-1||z>=N-1
+      if(edge){
+        const found=seen.get(n)
+        if(found!==undefined)return cache[slot]=found
+      }
       const index=xyz.length/3
       xyz.push(u/5,level(u,v),v/5)
-      seen.set(n,index)
-      return index
+      if(edge)seen.set(n,index)
+      return cache[slot]=index
     }
-    const cycle=[[0,-1],[-1,0],[-1,1],[0,1],[1,0],[1,-1]]
-    // 正の比高を持つ各頂点からの接続面を一度だけ追加。区画端では隣接区画の値も参照する。
     for(let i=0;i<N*N;i++){
-      if(!t.data[4*i+2])continue
-      const u=t.x*5+i%N,v=t.z*5+Math.floor(i/N)
-
-      for(let j=0;j<6;j++){
-        const [a,b]=cycle[j],[c,d]=cycle[(j+1)%6]
-        if((a+16384*b<0&&level(u+a,v+b)>0)||(c+16384*d<0&&level(u+c,v+d)>0))continue
-        indices.push(point(u,v),point(u+a,v+b),point(u+c,v+d))
-      }
+      if(!src[4*i+2])continue
+      const x=i%N,z=Math.floor(i/N),j=4*i+2
+      // 北、西、北東の既存の頂点があるときだけ、隣で作成済みの三角形を省く。
+      const north=z?src[j-4*N]>0:level(U+x,V+z-1)>0
+      const west=x?src[j-4]>0:level(U+x-1,V+z)>0
+      const ne=z&&x<N-1?src[j-4*N+4]>0:level(U+x+1,V+z-1)>0
+      const k=point(x,z)
+      if(!north&&!west)indices.push(k,point(x,z-1),point(x-1,z))
+      if(!west)indices.push(k,point(x-1,z),point(x-1,z+1))
+      indices.push(k,point(x-1,z+1),point(x,z+1))
+      indices.push(k,point(x,z+1),point(x+1,z))
+      if(!ne)indices.push(k,point(x+1,z),point(x+1,z-1))
+      if(!ne&&!north)indices.push(k,point(x+1,z-1),point(x,z-1))
     }
   }
   // ShapeGeometry の uv には負の会場座標もある。面種はマテリアルで明示する。

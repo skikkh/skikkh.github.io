@@ -153,6 +153,12 @@ export function ringBenchRows(scene,light){
       const tones=[new T.Color(.972,.777,.688),new T.Color(.996,.875,.84),new T.Color(.984,.943,1)]
       for(let j=0;j<ib;j++)boards.setColorAt(j,tones[rows[Math.floor(j/3)][3]])
     }
+    // 13番柱の向かい合う列は赤みのある板。別の柱間は共通材を維持。
+    const near13=([x,z])=>x>-288&&x<-271&&z>-150&&z<-124
+    if(!stop&&!local&&rows.some(near13)){
+      const cedar=new T.Color(1.09,.777,.65),plain=new T.Color(1,1,1)
+      for(let j=0;j<ib;j++)boards.setColorAt(j,near13(rows[Math.floor(j/3)])?cedar:plain)
+    }
     boards.computeBoundingSphere();legs.computeBoundingSphere()
     g.add(boards,legs)
     if(stop){

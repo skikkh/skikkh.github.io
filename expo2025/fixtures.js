@@ -135,7 +135,63 @@ export function channel(scene,letters,light){
     return m
   }
 }
+// RL-out32/33。地上の木格子は屋上の金網と同じ群に収録。旧面の位置・割付をそのまま使用。
+function northTimberScreens(scene,light){
+  const src=scene.children.find(m=>m.userData.group===200&&m.geometry?.index?.count===199076*3)?.geometry
+  if(!src)return
+  const begin=166456*3,end=195376*3,base=68782,count=11296
+  const attr=src.attributes.position,old=src.index.array
+  if(attr.itemSize!==3||attr.count<base+count||old[begin]===old[begin+1])return
+  const indices=new Uint16Array(end-begin+18)
+  for(let i=begin;i<end;i++){
+    const j=old[i]-base
+    if(j<0||j>=count)return
+    indices[i-begin]=j
+  }
+  const pos=new Float32Array((count+12)*3),rgb=new Uint8Array(pos.length)
+  pos.set(attr.array.subarray(base*3,(base+count)*3))
+  for(let j=0;j<count;j++){
+    const i=j*3,x=pos[i]+35.818,y=pos[i+1],z=pos[i+2]+331.39
+    if(Math.abs(x)>5.64||Math.abs(z)>4.02||y<-.2||y>2.8)return
+    const u=.99475*x-.1023*z,v=.1023*x+.99475*z
+    // 既存の奥行約12cm。正面の木口と側面、奥の下地で明暗を分ける。
+    const depth=Math.max(Math.abs(u)-5.17,Math.abs(v)-3.374)
+    const along=Math.abs(u)>5.16?v:u
+    const factor=(.95+.05*Math.sin(along*37))*(.74+.26*Math.min(1,Math.max(0,depth*8)))
+    if(depth<-.015){
+      rgb[i]=88;rgb[i+1]=54;rgb[i+2]=36
+    }else{
+      rgb[i]=161*factor;rgb[i+1]=70*factor;rgb[i+2]=33*factor
+    }
+  }
+  // 700-3/4 柱の端の小掲示。白地、上の暗色部、下帯だけ。文字・記号は読めない。
+  function plate(k,w,h,y,offset,color){
+    const j=count+4*k
+    for(let i=0;i<4;i++){
+      const u=(i===0||i===3?-1:1)*w*.5
+      pos.set([-30.844+.99475*u-.1023*offset,y+(i<2?-1:1)*h*.5,-335.736-.1023*u-.99475*offset],(j+i)*3)
+      rgb.set(color,(j+i)*3)
+    }
+    indices.set([j,j+2,j+1,j,j+3,j+2],end-begin+6*k)
+  }
+  plate(0,.171,.221,1.43,.008,[206,204,197])
+  plate(1,.046,.101,1.45,.01,[42,48,57])
+  plate(2,.143,.037,1.354,.01,[70,79,88])
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.BufferAttribute(pos,3))
+  g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
+  g.setIndex(new T.BufferAttribute(indices,1))
+  g.computeBoundingSphere()
+  const m=new T.Mesh(g,light.material(5,null,[1.79,1.87,1.82],true))
+  m.name='リング北側の柱間の木格子と小掲示'
+  // 既設柵の面番号は保ち、この区画だけ金網の描画から外す。
+  old.fill(old[begin],begin,end)
+  src.index.needsUpdate=true
+  scene.add(m)
+}
+
 export async function illumination(scene,light,mobile,ground,sky){
+  northTimberScreens(scene,light)
   const [data,letters]=await Promise.all(['fixtures','letters'].map(f=>readModel('model/'+f+'.json')))
   const group=new T.Group(),metal=new T.Group()
   group.name='照明と入口';metal.name='天井灯・手すり灯の器具'
