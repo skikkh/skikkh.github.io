@@ -10,9 +10,27 @@ const at=(u,y,d)=>[ox+ux*u-uz*d,y,oz+uz*u+ux*d]
 const booths=[[28.798,35.98],[19.183,26.38]]
 const deck=[15.23,18.166,41.197,47.253]
 const panel=[18.164,19.324,41.983,46.479]
+// 公式の地形には含まれない仮設。2本の列の間には通り抜けを残す。
+const railsLeft=[[14.003,42.354,.88],[14.437,40.713,.88],[14.968,39.009,.88],[15.35,37.45,.88]]
+const railsRight=[[15.055,42.145,.827],[15.054,43.582,.827],[15.052,45.435,.827]]
+const pots=[[16.633,31.971],[16.633,32.745]]
+const italySign=[13.925,43.25]
+function queue(u,d){
+  if((u-italySign[0])**2+(d-italySign[1])**2<.294**2)return true
+  for(const pts of [railsLeft,railsRight])for(let i=1;i<pts.length;i++){
+    const [x,z]=pts[i-1],a=pts[i][0]-x,b=pts[i][1]-z
+    const q=Math.max(0,Math.min(1,((u-x)*a+(d-z)*b)/(a*a+b*b)))
+    if((u-x-q*a)**2+(d-z-q*b)**2<.211**2)return true
+  }
+  return false
+}
 export function italianKiosksBlocked(x,z){
-  if(x< -296||x> -265||z< -54.72||z> -40.46)return false
+  if(x< -296||x> -265||z< -55.35||z> -40.46)return false
   const u=(x-ox)*ux+(z-oz)*uz,d=-(x-ox)*uz+(z-oz)*ux
+  if(u>13.57&&u<15.75&&d>36.8&&d<45.82&&queue(u,d))return true
+  if(d>31.55&&d<33.16&&u>16.264&&u<17.01){
+    for(const [x,z]of pots)if(Math.abs(u-x)<.365&&Math.abs(d-z)<.365)return true
+  }
   if(u<15.04||u>20.52)return false
   if(d>deck[2]-.14&&d<deck[3]+.14&&u>deck[0]-.14&&u<deck[1]+.14)return true
   if(d>32.44&&d<35.94&&u>19.22&&u<20.51)return true
@@ -25,7 +43,8 @@ const menu=[12,464,358,512],meal=[392,464,269,438],processSheet=[670,464,84,372]
 const illy=[783,479,225,227],groove=[1830,594,200,122]
 const coffee=[779,734,203,236],panini=[1830,734,208,88]
 const ice=[837,389,54,80],granita=[901,389,53,80],orange=[963,389,49,80]
-const skyCard=[1034,590,385,206],circleCard=[1438,590,385,206],globeCard=[1034,808,385,206]
+const skyCard=[1034,590,385,206],circleCard=[1438,590,174,206],globeCard=[1640,590,174,206]
+const directions=[1034,808,385,206]
 const wordCard=[1438,808,385,206],breakCard=[1860,848,128,32],glassTile=[2028,924,8,8],whiteCard=[1870,938,42,36]
 function lettering(){
   const page=document.createElement('canvas')
@@ -232,14 +251,55 @@ function lettering(){
     if(label){rect(-r,-.146*r,2*r,.29*r,'#fff');text(label,0,0,.207*r,r*1.91,'#132d56')}
     ctx.restore()
   }
-  area(circleCard,'#fbfbf9',()=>globe(189,103,55,'EXPO 2025 OSAKA',false))
-  area(globeCard,'#fbfbf9',()=>globe(192,109,58,'EXPO 2025 OSAKA',true))
+  area(circleCard,'#fbfbf9',()=>globe(85,103,55,'EXPO 2025 OSAKA',false))
+  area(globeCard,'#fbfbf9',()=>globe(87,109,58,'EXPO 2025 OSAKA',true))
   area(wordCard,'#fafafa',(w,h)=>{
     for(const [i,s] of ['ART REGENERATES LIFE','ITALY PAVILION','EXPO 2025 OSAKA'].entries())
       text(s,w*.62,44+17*i,15,w*.46,'#142f55')
     text('EXPO 2025',w*.547,116,10,w*.18,red)
     text('I T A L I A',w*.728,116,11,w*.181,green)
     globe(w*.523,h*.984,52,'',true)
+  })
+  // 盛夏05の三方向。実写で目印になる太い矢印・二言語の行と国旗色の折返しを同じ位置に。
+  // 小さいマークは印刷の配色で示す。判読できない下部の小字は記さない。
+  area(directions,'#fafbff',(w,h)=>{
+    ctx.scale(w/450,h/300)
+    rect(149,5,1.5,282,'#a8a9b2');rect(299,5,1.5,282,'#a8a9b2')
+    for(const x of [0,150,300]){
+      const cafe=x>0,base=x+75
+      if(cafe){
+        ctx.strokeStyle='#6e504a';ctx.lineWidth=1.3
+        ctx.beginPath();ctx.ellipse(x+25,24,14,4,-.24,0,Math.PI*2);ctx.stroke()
+        rect(x+14,28,22,1.7,'#ae6d4b')
+        text('CAFFÈ',x+26,38,7,33,'#534843','Georgia,serif')
+      }else text('EATALY',x+39,32,11,61,'#756d66','Georgia,serif')
+      const a=x+(cafe?63:91)
+      rect(a-19,13,.8,29,'#b5b0ab')
+      ctx.save();ctx.translate(a,14)
+      path('M-14 25L-12 5L0 0V4Q-9 5 -7 22Z',green)
+      path('M0 0L11 5L14 24L6 22Q6 5 0 4Z',red)
+      ctx.restore()
+      text('ITALIA',a+(cafe?42:31),27,11,cafe?55:41,ink,'Georgia,serif',750)
+      text('EXPO 2025 OSAKA',a+(cafe?42:31),37,5.1,cafe?52:42,ink)
+      rect(x+10,52,130,1.5,'#a9adb7')
+      const lines=x===0?['Restaurant','レストラン','3F']:x===150?['Food','ピンサ(Healthy','Pizza) ライスコ','ロッケ ドーナツ']:['Caffe’ &','Gelato','カフェ＆ジェ','ラート']
+      for(const [i,str] of lines.entries())
+        text(str,base,78+i*26,i===0||str==='Gelato'?24:i===3||x===150?17.5:20.5,137,'#1f2031',undefined,750)
+    }
+    path('M26 190L50 168V180H122V200H50V213Z M226 170L200 192H214V240H238V192H252Z M332 187H401V174L426 198L401 221V208H332Z','#142037')
+    path('M0 230L46 243L14 281L102 300H0Z','#177d61')
+    path('M0 270L83 288L88 300H0Z','#0c5246')
+    path('M450 260L391 281L434 279L362 300H450Z','#c3343b')
+    path('M450 284L423 293L389 300H450Z','#973039')
+    for(const x of [108,273,397]){
+      ctx.save();ctx.translate(x,x===108?255:x===273?237:245)
+      path('M-10 0Q-14 -14 -2 -16Q11 -17 10 -4L5 5H-5Z','#433441')
+      path('M-6 -6L0 -9L6 -6L4 1L0 4L-6 1Z','#eabfa1')
+      path('M-4 4H4L10 19L2 25L-7 24L-9 9Z',x===397?'#b4313f':'#39557a')
+      path('M-3 5L1 13L4 5Z','#eaedeb')
+      ctx.restore()
+    }
+    rect(188,278,10,7,green);rect(207,278,10,7,red)
   })
   area(whiteCard,'#f9f9f8',()=>{})
   area(breakCard,'#101216',()=>{})
@@ -655,6 +715,82 @@ export function italianKiosks(meshes,light){
   }
   booth(...booths[0],true)
   booth(...booths[1],false)
+  // 8月の盛夏04・05。列と赤いベルトはこの日の設営。支柱の足は実写の接地点から復元。
+  function stanchion(u,d,h,tube,foot,rad){
+    function facet(i,n,r,y){return [u+r*Math.cos(i*2*Math.PI/n),y,d-r*Math.sin(i*2*Math.PI/n)]}
+    function lathe(n,c,steps){
+      for(let j=0;j<steps.length-1;j++)for(let i=0;i<n;i++){
+        const a=steps[j],b=steps[j+1]
+        quad(c,facet(i,n,...a),facet(i+1,n,...a),facet(i+1,n,...b),facet(i,n,...b))
+      }
+    }
+    lathe(12,foot,[[rad,.002],[rad,.016],[rad*.72,.031],[.026,.035]])
+    lathe(8,tube,[[.024,.034],[.024,h-.134],[.033,h-.131],[.033,h-.014],[.023,h],[0,h]])
+    contact(u-rad,u+rad,d-rad,d+rad,.53,.42)
+  }
+  const silver=[.497,.49,.475]
+  function belt(pts,face,chrome){
+    for(const [i,[u,d,y]]of pts.entries()){
+      const col=chrome?silver:black
+      stanchion(u,d,y,col,col,chrome?.129:.149)
+      if(i===0)continue
+      const [x,z,h]=pts[i-1],a=[x,h-.065,z],m=[(x+u)*.5,(h+y)*.5-.094,(d+z)*.5],b=[u,y-.065,d]
+      bar(face,a,m,.009,.051);bar(face,m,b,.009,.051)
+    }
+  }
+  belt(railsLeft,[.047,.046,.056],false)
+  belt(railsRight,[.349,.009,.028],true)
+  const [q,s]=italySign
+  // 黒いクリップと背面の折り返し、細い脚。紙の白さを発光で補わない。
+  contact(q-.136,q+.136,s-.12,s+.12,.34,.3)
+  for(let i=0;i<3;i++){
+    const a=i*Math.PI*2/3
+    bar(black,[q+.159*Math.sin(a),.015,s+.159*Math.cos(a)],[q,.435,s],.018,.018)
+  }
+  box(shade,q-.019,q+.019,.214,.581,s-.029,s+.009)
+  box(black,q-.032,q+.032,.445,.524,s-.039,s+.018)
+  box(shade,q-.206,q+.206,.616,.9,s-.014,s-.005)
+  end(white,s,q-.202,q+.202,.62,.896,directions)
+  box(black,q-.115,q+.115,.598,.632,s-.025,s+.014)
+  for(const t of [-.094,.094])box(lip,q+t-.005,q+t+.005,.608,.62,s+.014,s+.016)
+  // 盛夏08の黒い鉢台。窓と縦長の面の境の両側、支柱の足回りを避ける。
+  for(const [i,[u,d]] of pots.entries()){
+    const pot=[.132,.076,.057],clay=[.266,.179,.131],soil=[.054,.031,.026]
+    contact(u-.218,u+.218,d-.218,d+.218,.65,.35)
+    box(black,u-.207,u+.207,0,.043,d-.209,d+.209)
+    box([.049,.044,.043],u-.224,u+.224,.043,.296,d-.224,d+.224)
+    const w=.15
+    box(lip,u-.227,u-.225,.155,.241,d-.043,d+.043)
+    side([.147,.133,.126],u-.228,d-.039,d+.039,.16,.237)
+    const square=(i,r,h)=>[u+(i===0||i===3?-r:r),h,d+(i<2?r:-r)]
+    for(let j=0;j<4;j++){
+      const k=(j+1)%4
+      quad(pot,square(j,w,.296),square(k,w,.296),square(k,.182,.420),square(j,.182,.420))
+      quad(clay,square(j,.182,.420),square(k,.182,.420),square(k,.182,.444),square(j,.182,.444))
+      quad(clay,square(j,.182,.444),square(k,.182,.444),square(k,.155,.444),square(j,.155,.444))
+      quad(pot,square(j,.155,.444),square(k,.155,.444),square(k,.155,.426),square(j,.155,.426))
+    }
+    top(soil,.426,u-.155,u+.155,d-.155,d+.155)
+    // 窓の手前にだけ見える低い枝葉。鉢の中から外へ垂れる。
+    for(let j=0;j<11;j++){
+      const a=j*2.399+i*1.37,co=Math.cos(a),si=Math.sin(a),len=.116+.039*(j%4)
+      const q=(t,Y,v=0)=>[u+co*t-si*v,Y,d+si*t+co*v]
+      const tip=.516+(j%3)*.031,low=tip-.235*(j%5===0?1:.19)
+      const m=q(len*.53,tip),end=q(len,low)
+      const stem=[.175,.153,.043]
+      bar(stem,q(len*.21,.425),m,.005)
+      bar(stem,m,end,.004)
+      for(let k=1;k<=3;k++){
+        const t=k/4,leaf=m.map((x,l)=>x*(1-t)+end[l]*t)
+        for(const sign of [-1,1]){
+          const tip=(r,v,h)=>[leaf[0]+co*r-si*v*sign,leaf[1]+h,leaf[2]+si*r+co*v*sign]
+          const green=[.074+.017*k,.157+.024*(j%4),.041]
+          const A=tip(.002,.023,.025),B=tip(.041,.039,.037),C=tip(.022,.006,.012)
+          quad(green,leaf,A,B,C)
+        }
+      }
+    }
+  }
   // 画面の足元には独立した張り出し。短辺の両端は降段、長辺は平らな白い小口。
   const [l,r,a,b]=panel
   const [front,edge,short,long]=deck
@@ -710,8 +846,20 @@ export function italianKiosks(meshes,light){
   // 反対側も点灯するが同時の番組は不明。実写の静止案内と短い動画観測を別面で扱う。
   side(white,r+.021,b-.078,a+.078,1.564,4.068,panelDay,true)
   const fixed=lit.length
-  for(const sheet of [panelDay,skyCard,circleCard,globeCard,wordCard,breakCard,whiteCard])
-    side(white,l-.021,a+.078,b-.078,1.564,4.068,sheet,true)
+  // 円の左右の単色部分だけを分け、画面の解像度と描画回数を保ったまま案内用の区画を空ける。
+  const frames=[]
+  for(const sheet of [panelDay,skyCard,circleCard,globeCard,wordCard,breakCard,whiteCard]){
+    const start=lit.length-fixed
+    const s=a+.078,t=b-.078
+    const paint=(d,D,cell)=>side(white,l-.021,d,D,1.564,4.068,cell,true)
+    if(sheet===circleCard||sheet===globeCard){
+      const left=sheet===circleCard?104:105
+      const x=s+(t-s)*left/385,y=s+(t-s)*(left+sheet[2])/385
+      const fill=[sheet[0]+5,sheet[1]+11,6,6]
+      paint(s,x,fill);paint(x,y,sheet);paint(y,t,fill)
+    }else paint(s,t,sheet)
+    frames.push([start,lit.length-fixed-start])
+  }
   // 画面と赤い袖看板に発光材を使い、金属・印刷材には既存の環境光を使う。
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
@@ -796,7 +944,7 @@ export function italianKiosks(meshes,light){
     if(approach===null&&x*ux+z*uz<-.2&&x*x+z*z<27*27&&cam.position.y<9)approach=s
     const t=approach===null?-1:s-approach
     const frame=t<0||t>=12.5?0:t<3.25?1:t<4.51?6:t<6.055?2:t<7.81?3:t<11.825?4:5
-    state.start=startIndex+frame*6
+    state.start=startIndex+frames[frame][0];state.count=frames[frame][1]
   }
   meshes.push(obj)
   panes()

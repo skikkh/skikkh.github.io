@@ -54,9 +54,21 @@ function statueMap(scene,light,nav,batch,mobile){
       shade(start[0],start[2],.04,.04,.49,0,foot+.003,.095)
     }
     bar(...at(0,.758,side*B*(1-.758/H)),.733,1.077,.018,0xe9e9ef,-sa,-side*Math.atan(B/H))
-    bar(...at(0,.944,side*(B*(1-.944/H)+.013)),.705,.012,.006,0x888892,-sa,-side*Math.atan(B/H))
+    // 143-2、144-4。下端の連結材と掲示枠。紙面の文字や符号は判別できない。
+    const strip=(u,y,w,h,c,offset=.015)=>bar(...at(u,y,side*(B*(1-y/H)+offset)),w,h,.004,c,-sa,-side*Math.atan(B/H))
+    strip(0,.023,.752,.014,0xc0c2c3,0)
+    strip(0,.232,.749,.028,0xf0eeee)
+    strip(0,1.282,.747,.021,0xf2f1f0)
+    strip(0,.913,.707,.014,0x777784)
+    strip(0,1.156,.213,.023,0xb0919b)
+    strip(-.075,1.096,.061,.045,0x817f8c)
+    strip(.087,.59,.464,.496,0xdee0e8)
+    strip(.087,.81,.464,.064,0xc6c7d2,.021)
   }
-  bar(...at(0,.081,0),.448,.16,.231,0xabaaa8,-sa,0)
+  // 板の後ろから見える低い重り。上端の取っ手は中央に隙間を残す。
+  bar(...at(0,.063,0),.452,.126,.234,0xaba7a2,-sa,0)
+  for(const u of [-.131,.131])bar(...at(u,.149,0),.04,.046,.049,0x95918e,-sa,0)
+  bar(...at(0,.178,0),.298,.023,.052,0xaba7a2,-sa,0)
   bar(...at(0,H,0),.796,.03,.056,trim,-sa,0)
   shade(sx,sz,.45,.24,.42,-sa,foot+.003,.14)
   bar.add();shade.add()
@@ -191,7 +203,12 @@ export function entrySigns(scene,light,nav,batch,mobile){
       }
     }
     box(0,H,0,.799,.042,.054,0xc5c5c6)
-    box(0,.104,.001,.411,.205,.263,0x989592)
+    // 108-3。白い下枠と地際の横桟。紙面は既存の表面を使用。
+    box(0,.027,B*(1-.027/H),.747,.014,.018,0xc5c6c6)
+    box(0,.237,B*(1-.237/H),.749,.029,.033,0xf5f2ee)
+    box(0,.061,.001,.444,.122,.252,0xada7a0)
+    for(const u of [-.129,.129])box(u,.147,0,.043,.05,.053,0x928d88)
+    box(0,.181,0,.297,.026,.053,0xaaa59e)
     shadow(0,.003,0,.405,.255,.51,.14)
     const a=-Math.atan(B/H)
     box(0,.765,B*(1-.765/H),.747,1.086,.021,0xc1c4c8,a)

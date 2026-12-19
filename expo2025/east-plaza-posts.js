@@ -37,6 +37,53 @@ export function plazaPostBlocked(x,z){
  }
  return false
 }
+// 134-1の6停留所と略図。強調列は各設置地点の表示に合わせる。
+// 西側の距離値、経路の色線の延長、各駅の英文は未判読。
+export function moverRoute(p,stopIndex,accent){
+   p.save()
+   const ink='#30333f'
+   p.textBaseline='alphabetic'
+   p.scale(p.canvas.width/448,p.canvas.height/1456)
+   p.fillStyle='#a6a8ab';p.fillRect(41,982,366,3)
+   p.lineWidth=13;p.lineJoin='round';p.strokeStyle='#a7a9ae'
+   p.beginPath();p.moveTo(391,1033);p.lineTo(55,1033);p.lineTo(55,1012);p.lineTo(391,1012);p.lineTo(391,1033);p.stroke()
+   p.strokeStyle=accent
+   if(stopIndex===3||stopIndex===4){
+     p.beginPath()
+     if(stopIndex===3){p.moveTo(254,1042);p.lineTo(254,1015);p.lineTo(122,1015)}
+     else{p.moveTo(319,1042);p.lineTo(319,1031);p.lineTo(385,1031)}
+     p.stroke()
+   }
+   const stops=['西ゲート北ターミナル','西ゲート南停留所','リング東停留所','東ゲート南停留所','東ゲート北停留所','リング西ターミナル']
+   for(const [i,name] of stops.entries()){
+    const x=[56,122,188,254,319,389][i],selected=i===stopIndex
+    if(selected){
+     p.fillStyle=accent;p.beginPath();p.roundRect(x-20,1014,40,219,20);p.fill()
+    }
+    p.fillStyle='#fff';p.beginPath();p.arc(x,1033,5,0,Math.PI*2);p.fill()
+    p.lineWidth=2;p.beginPath();p.arc(x,1066,16,0,Math.PI*2);p.fill();p.strokeStyle=selected?'#fff':ink;p.stroke()
+    p.fillStyle=selected?accent:ink;p.font='bold 23px sans-serif';p.textAlign='center';p.fillText(String(i+1),x,1074)
+    p.fillStyle=selected?'#fff':ink;p.font='bold 13px sans-serif'
+    for(const [j,ch] of Array.from(name).entries()){
+     if(ch==='ー')p.fillRect(x+3,1088+14*j,1.4,12)
+     else p.fillText(ch,x+4,1100+14*j)
+    }
+   }
+   // 134-1下端の外周と色点。駅番号は帯と同じ順に左上から反時計回り。
+   p.lineWidth=2.5;p.strokeStyle='#696e77';p.fillStyle='#e2e4e5';p.beginPath()
+   for(const [x,y] of [[108,1303],[165,1246],[175,1257],[159,1277],[195,1302],[216,1281],[299,1311],[312,1302],[334,1323],[289,1359],[281,1383],[258,1399]])p.lineTo(x,y)
+   p.bezierCurveTo(218,1410,193,1398,178,1370)
+   p.lineTo(150,1361);p.lineTo(164,1339);p.closePath();p.fill();p.stroke()
+   for(const [x,y,color] of [[137,1294,'#8b936a'],[168,1321,'#7c898d'],[193,1355,'#c16f79'],[232,1324,'#75a5cc'],[232,1343,'#cebf70'],[222,1369,'#82688b'],[253,1363,'#81a785'],[290,1346,'#c74557']]){
+     p.beginPath();p.arc(x,y,7,0,Math.PI*2);p.fillStyle=color;p.fill()
+   }
+   for(const [i,[x,y]] of [[161,1281],[161,1345],[254,1396],[288,1371],[287,1311],[195,1301]].entries()){
+     p.beginPath();p.arc(x,y,12,0,Math.PI*2);p.fillStyle='#fff';p.fill();p.strokeStyle=i===stopIndex?accent:'#7c8088';p.stroke()
+     p.fillStyle=i===stopIndex?accent:ink;p.font='bold 16px sans-serif';p.fillText(String(i+1),x,y+6)
+   }
+   p.restore()
+}
+
 function printFace(k,back=false){
  const a=document.createElement('canvas')
  a.width=448;a.height=1456
@@ -171,38 +218,7 @@ function printFace(k,back=false){
    // 116-2・118-1は4列目に赤帯。距離値が潰れるため90mを転用しない。
    const stopIndex=k===2?3:4
    if(k===3)label('90m',224,892,52)
-   p.fillStyle='#a6a8ab';p.fillRect(41,982,366,3)
-   p.lineWidth=13;p.lineJoin='round';p.strokeStyle='#a7a9ae'
-   p.beginPath();p.moveTo(361,1033);p.lineTo(55,1033);p.lineTo(55,1012);p.lineTo(396,1012);p.lineTo(396,1033);p.stroke()
-   const red='#cd3855'
-   p.strokeStyle=red;p.beginPath();if(k===2){p.moveTo(254,1042);p.lineTo(254,1015);p.lineTo(122,1015)}
-   else{p.moveTo(319,1042);p.lineTo(319,1031);p.lineTo(385,1031)}
-   p.stroke()
-   const stops=['西ゲート北ターミナル','西ゲート南停留所','リング東停留所','東ゲート南停留所','東ゲート北停留所','リング西ターミナル']
-   for(const [i,name] of stops.entries()){
-    const x=[56,122,188,254,319,389][i],selected=i===stopIndex
-    if(selected){
-     p.fillStyle=red;p.beginPath();p.roundRect(x-20,1014,40,192,20);p.fill()
-    }
-    p.fillStyle='#fff';p.beginPath();p.arc(x,1033,5,0,Math.PI*2);p.fill()
-    p.lineWidth=2;p.beginPath();p.arc(x,1066,16,0,Math.PI*2);p.fill();p.strokeStyle=selected?'#fff':ink;p.stroke()
-    p.fillStyle=selected?red:ink;p.font='bold 23px sans-serif';p.textAlign='center';p.fillText(String(i+1),x,1074)
-    p.fillStyle=selected?'#fff':ink;p.font='bold 13px sans-serif'
-    for(const [j,ch] of Array.from(name).entries()){
-     if(ch==='ー')p.fillRect(x+3,1088+14*j,1.4,12)
-     else p.fillText(ch,x+4,1100+14*j)
-    }
-   }
-   // 図中の小文字と各駅の英文は未判読。
-   p.lineWidth=2;p.strokeStyle='#696e77';p.fillStyle='#e2e4e5';p.beginPath()
-   for(const [x,y] of [[125,1280],[170,1232],[181,1244],[163,1260],[202,1293],[224,1283],[291,1310],[309,1303],[333,1322],[297,1356],[297,1373],[260,1398],[213,1396],[189,1384],[181,1366],[157,1356],[163,1320]])p.lineTo(x,y)
-   p.closePath();p.fill();p.stroke()
-   for(const [x,y,color] of [[154,1276,'#8b936a'],[180,1316,'#7c898d'],[206,1356,'#c16f79'],[225,1320,'#75a5cc'],[228,1342,'#cebf70'],[242,1363,'#81a785'],[288,1346,red]]){
-    p.beginPath();p.arc(x,y,6,0,Math.PI*2);p.fillStyle=color;p.fill()
-   }
-   for(const [i,[x,y]] of [[172,1264],[203,1296],[291,1313],[290,1372],[262,1395],[166,1341]].entries()){
-    p.beginPath();p.arc(x,y,10,0,Math.PI*2);p.fillStyle='#fff';p.fill();p.strokeStyle=i===stopIndex?red:'#7c8088';p.stroke()
-   }
+   moverRoute(p,stopIndex,'#cd3855')
   }
  }
  return a

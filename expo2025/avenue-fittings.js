@@ -1,3 +1,4 @@
+import {moverRoute} from './east-plaza-posts.js'
 import {observedTerminal} from './guide-display.js'
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
@@ -117,18 +118,8 @@ function moverWest(S,light){
    ctx.save();ctx.translate(192,480);ctx.rotate(Math.PI/2)
    ctx.fillStyle='#31343b';ctx.textAlign='center';ctx.textBaseline='middle'
    ctx.font='500 77px sans-serif';ctx.fillText('e Mover',0,0,266);ctx.restore()
-   // 下部の横線と縦の区分。距離・行先の細字、図中の注記は未判読。
-   ctx.strokeStyle='#71777b';ctx.lineWidth=4
-   ctx.beginPath();ctx.moveTo(58,829);ctx.lineTo(324,829)
-   ctx.moveTo(58,849);ctx.lineTo(324,849);ctx.stroke()
-   ctx.lineWidth=3
-   for(const x of [62,116,169,222,275,322]){
-     ctx.beginPath();ctx.moveTo(x,851);ctx.lineTo(x,x===62?998:941)
-     ctx.strokeStyle=x===62?'#599770':'#acb4ba';ctx.stroke()
-   }
-   ctx.save();ctx.translate(197,1045);ctx.rotate(.57)
-   ctx.fillStyle='#d9dfe2';ctx.fillRect(-77,-39,154,78)
-   ctx.strokeStyle='#acb6bc';ctx.strokeRect(-77,-39,154,78);ctx.restore()
+   // 298-0・298-4は第1列の緑。
+   moverRoute(ctx,0,'#518469')
  })
  panel.position.copy(p(-.242,0,1.84));panel.rotation.y=-Math.PI/2-a
  // 298-4の短辺の掲示。文字・コードは載せない。
@@ -369,7 +360,85 @@ function terminal(S,light){
  grey.stop(-.414,0,.414,0,.244);grey.occlude(0,0,.98,.445)
 }
 
+// West-15、隣接933、940。短辺の図中の細字と距離の数字は未確定。
+function westPassage(S,light){
+ const a=1.85179,{p,box,occlude,stop}=frame(S,-406.775,-173.82,a)
+ box(0,.157,0,.86,.314,.4,iron)
+ box(0,1.82,0,1,3.016,.48,white)
+ for(const y of [.318,3.32])box(0,y,0,1.016,.022,.49,iron)
+ for(const i of [-1,1]){
+   for(const j of [-1,1])box(.493*i,1.82,.235*j,.017,3,.017,iron)
+   const panel=face(S,light,'西通路・乗場誘導'+i,new T.PlaneGeometry(.972,2.974),320,960,c=>{
+     c.fillStyle='#f2f4f6';c.fillRect(0,0,320,960)
+     c.save();c.translate(160,72);c.scale(i,1)
+     c.strokeStyle='#242931';c.lineWidth=10;c.beginPath();c.moveTo(-54,0);c.lineTo(54,0)
+     c.moveTo(15,-36);c.lineTo(54,0);c.lineTo(15,36);c.stroke();c.restore()
+     bus(c,160,210,64)
+     c.save();c.translate(160,421);c.rotate(Math.PI/2)
+     c.fillStyle='#202631';c.font='500 64px sans-serif';c.textAlign='center';c.textBaseline='middle'
+     c.fillText('e Mover',0,0,243);c.restore()
+     // 932-0・933-2と940-0は第2列の青。
+     moverRoute(c,1,'#386bad')
+   })
+   panel.position.copy(p(0,.243*i,1.82));panel.rotation.y=(i<0?Math.PI:0)-a
+ }
+ const side=face(S,light,'西通路・短辺の掲示',new T.PlaneGeometry(.43,.51),180,212,c=>{
+   c.fillStyle='#eef0f2';c.fillRect(0,0,180,212)
+   c.fillStyle='#59616e';c.fillRect(0,0,180,5);c.fillRect(0,99,180,2)
+   for(const [y,col] of [[110,'#cf4256'],[192,'#235a9f']]){
+     c.fillStyle=col;c.beginPath();c.moveTo(0,y);c.lineTo(180,y-9);c.lineTo(180,y+12);c.fill()
+   }
+   c.fillStyle='#589acd';c.beginPath();c.moveTo(0,142);c.lineTo(92,175);c.lineTo(0,206);c.fill()
+ })
+ side.position.copy(p(.503,0,1.365));side.rotation.y=Math.PI/2-a
+ occlude(0,0,.9,.43);stop(-.26,0,.26,0,.24)
+}
+
+// 932-0の格子面と933-0の赤い面は同じ車輪付き設備。発光・再生は確認なし。
+function westPanel(S,light){
+ const a=2.0281,{p,box,occlude,stop}=frame(S,-412.736,-169.399,a)
+ const dark=0x17191e,cream=0xe9dac9,red=0xb21b44
+ box(0,1,.0,1.53,1.49,.1,dark)
+ box(0,.309,-.41,1.53,.14,.78,dark)
+ box(0,.418,-.41,1.4,.041,.71,cream)
+ box(0,.442,-.402,1.4,.013,.674,red)
+ box(0,.958,-.064,1.4,1.06,.035,cream)
+ box(0,.958,-.089,1.4,1,.017,red)
+ box(.54,1.26,-.1,.225,.3,.006,0x5cacca)
+ box(-.463,1.365,-.1,.362,.144,.006,white)
+ box(0,1.83,-.09,.55,.2,.25,dark)
+ box(0,1.969,-.5,1.55,.07,1.085,dark,.231)
+ box(0,2.012,-.5,1.45,.024,1.04,0xb6bdc0,.231)
+ S.post.bar(p(0,-.21,1.765),p(-.08,-.32,1.505),.117,white)
+ S.post.bar(p(-.08,-.32,1.505),p(-.124,-.38,1.363),.203,0xd3d5d4)
+ for(const i of [-1,1]){
+   const u=i*.742
+   S.post.bar(p(u,0,.18),p(u,0,1.84),.062,dark)
+   S.post.bar(p(u,-.704,.16),p(u,-1,2.092),.06,dark)
+   S.post.bar(p(u,-.78,.73),p(u,-.06,.73),.038,dark)
+   box(u,.416,-.42,.055,.096,.81,dark)
+   box(.656*i,1.68,.054,.145,.056,.008,0x4687a8)
+ }
+ for(const v of [0,-.668]){
+   box(-.745,.138,v,.054,.276,.054,dark)
+   box(.691,.113,v,.226,.092,.226,dark,Math.PI/2,S.post)
+   box(.691,.113,v,.117,.096,.117,foot,Math.PI/2,S.post)
+ }
+ const panel=face(S,light,'西通路・黒い格子面',new T.PlaneGeometry(1.345,1.075),512,408,c=>{
+   c.fillStyle='#c0c5cc';c.fillRect(0,0,512,408)
+   c.fillStyle='#797e84';c.fillRect(9,8,494,392)
+   for(let i=0;i<8;i++)for(let j=0;j<6;j++){
+     const x=10+i*61.6,y=9+j*65.2
+     c.fillStyle='#101219';c.fillRect(x,y,60,63.8)
+     c.fillStyle='#373c42';for(let k=1;k<3;k++)c.fillRect(x+20*k,y,1,63)
+   }
+ })
+ panel.position.copy(p(0,.056,1.052));panel.rotation.y=-a
+ occlude(0,-.36,1.5,.85);stop(-.361,-.36,.361,-.36,.425)
+}
+
 export function avenueFittings(section,light){
+ section('西通路・乗場と可搬設備',S=>{westPassage(S,light);westPanel(S,light)})
  section('西の店舗前・乗場への誘導',S=>moverWest(S,light))
  section('西交通南・案内2基',S=>wayfinding(S,light))
  section('西交通東・乗場の端',S=>terminal(S,light))
