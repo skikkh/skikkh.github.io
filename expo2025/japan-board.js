@@ -180,19 +180,62 @@ export function japanBoard(meshes,light){
    remove.push(j*3)
   }
  }
- // 手前の見通せる三間。678-0のu850・920前後と678-1の横材を両側の実面に合わせる。
- for(const [x,y,z,X,Y,Z]of [[341.031803,1.287,73.171989,340.447316,1.287,73.391601],[340.789188,1.287,75.07133,340.248701,1.287,75.293751],[340.650414,1.287,76.939588,340.068715,1.287,77.206816]]){
-  const a=new T.Vector3(x,y,z),b=new T.Vector3(X,Y,Z),n=b.clone().sub(a).normalize()
-  const across=new T.Vector3(-n.z,0,n.x),k=pos.length/3
+ // 678-1と散策23.12・34.73・46.33秒。前に細い網、明るい通路の反対側に手すり。
+ const film=[],map=[],elem=[]
+ const V=(x,y,z)=>new T.Vector3(x,y,z)
+ const wire=(p,q,r,k,cut=null,cap=0)=>{
+  const v=q.clone().sub(p).normalize()
+  const a=Math.abs(v.y)>.999?V(1,0,0):V(-v.z,0,v.x).normalize(),b=v.clone().cross(a),start=pos.length/3
   for(let j=0;j<6;j++){
    const t=j*Math.PI/3
-   for(let i=0;i<2;i++){
-    const v=(i?b:a).clone().addScaledVector(n,i?-.001:.001).addScaledVector(across,.006*Math.cos(t))
-    pos.push(v.x,y+.006*Math.sin(t),v.z);uv.push(0,7);board.push(0,0,0)
+   for(const x of [p,q]){
+    const m=x.clone().addScaledVector(a,r*Math.cos(t)).addScaledVector(b,r*Math.sin(t))
+    // 留め具が板の隅を貫かないよう、端の輪郭を取付面そのものに合わせる。
+    if(cut&&x===q)m.addScaledVector(v,(q.dot(cut)-m.dot(cut))/v.dot(cut))
+    pos.push(m.x,m.y,m.z);uv.push(0,k);board.push(0,0,0)
    }
-   const h=k+2*j,r=k+2*((j+1)%6)
-   idx.push(h,h+1,r+1,h,r+1,r)
+   const h=start+2*j,l=start+2*((j+1)%6)
+   idx.push(h,l+1,h+1,h,l,l+1)
+   if(j>0&&j<5){
+    if(cap&1)idx.push(start,l,h)
+    if(cap&2)idx.push(start+1,h+1,l+1)
+   }
   }
+ }
+ // 木板に直接留める上下の線。芯間の実距離を網の座標にする。
+ for(const [x,z,X,Z,h,l,topStop,lowStop]of [[340.889573,72.826126,340.308151,73.074104,1.621,0.641566,[0.0001085,-0.9245198,0.0002265,0.381134,0.0003222,0.9147466,-0.001009,-0.4040268],[0.0002636,-0.9245726,0.0,0.3810058,0.0013105,0.9147466,-0.001009,-0.4040268]],[340.634305,74.72051,340.092414,74.973622,1.561,0.585729,[0.0002748,-0.9140599,0.0005095,0.4055789,0.0003064,0.8982561,0.0,-0.4394724],[0.0006033,-0.9141893,0.0,0.4052874,0.0003064,0.8982561,0.0,-0.4394724]],[340.482336,76.600506,339.906958,76.889525,1.512,0.530316,[-0.0006363,-0.8976819,-0.0010823,0.4406428,0.0004524,0.8903199,0.0,-0.4553356],[-0.0014123,-0.8973504,0.0,0.4413187,0.0004524,0.8903199,0.0,-0.4553356]]]){
+  const w=Math.hypot(X-x,Z-z),i=film.length/3
+  for(const y of [l,h]){
+   const p=V(x,y,z),q=V(X,y,Z),v=q.clone().sub(p).normalize()
+   const a=p.clone().addScaledVector(v,.012),b=q.clone().addScaledVector(v,-.012)
+   wire(a,b,.003,7)
+   const [f,ax,ay,az,g,bx,by,bz]=y===h?topStop:lowStop
+   wire(a,p.addScaledVector(v,f),.009,7,V(ax,ay,az),1)
+   wire(b,q.addScaledVector(v,g),.009,7,V(bx,by,bz),1)
+   const line=y===h?y-.003:y+.003
+   film.push(a.x,line,a.z,b.x,line,b.z); map.push(.012,line-l,w-.012,line-l)
+  }
+  elem.push(i,i+1,i+3,i,i+3,i+2)
+ }
+ // 46.33秒。木口の間から出る暗い平板と短い支柱。通路の奥側は既存の鋼製芯に垂直に取る。
+ const anchors=[[346.519943,75.985535,345.997943,76.580574,1.229886],[346.390121,77.690224,345.868121,78.346834,1.186789],[346.353424,79.353035,345.831424,80.067424,1.144807],[346.358063,80.989223,345.836063,81.703653,1.104883],[346.41713,82.683868,345.89513,83.463151,1.061951],[346.51741,84.332588,345.99541,85.158634,1.020581],[346.676849,86.050934,346.154849,86.972294,0.976328]]
+ let lastRail
+ for(const [x,z,X,Z,y]of anchors){
+  const p=V(X,y,Z),q=V(x,y,z),dir=q.clone().sub(p).normalize()
+  if(lastRail)wire(lastRail,p,.019,7,null,z===anchors[1][1]?1:z===anchors[anchors.length-1][1]?2:0)
+  const side=V(-dir.z,0,dir.x),base=pos.length/3
+  for(const u of [q,p.clone().addScaledVector(dir,-.021)]){
+   for(const t of [-.007,.007])for(const h of [-.119,-.066]){
+    const c=u.clone().addScaledVector(side,t)
+    pos.push(c.x,c.y+h,c.z);uv.push(0,13);board.push(0,0,0)
+   }
+  }
+  // 壁に密着する面を作らず、平鋼の五面だけ残す。
+  for(const [a,b,c,d]of [[0,2,6,4],[1,5,7,3],[0,4,5,1],[2,3,7,6],[4,6,7,5]]){
+   idx.push(base+a,base+b,base+c,base+a,base+c,base+d)
+  }
+  wire(V(X,y-.066,Z),V(X,y-.016,Z),.006,7)
+  lastRail=p
  }
  // 677-0右端と677-1中央の奥。板間の5区画を同じ原面でガラスと屋根裏に分離する。
  for(let j=21121;j<=21170;j++){
@@ -210,7 +253,7 @@ export function japanBoard(meshes,light){
   }
   remove.push(j*3)
  }
- for(const j of [9403,9404,9405]){
+ for(const j of [9403,9404,9405,9408,9409,9410]){
   for(let i=0;i<3;i++){
    const pt=at(j*3+i)
    idx.push(pos.length/3);pos.push(pt.x,pt.y,pt.z);uv.push(0,5);board.push(0,0,0)
@@ -233,11 +276,11 @@ export function japanBoard(meshes,light){
   }
   remove.push(j*3)
  }
- // 左上の板間。既設のガラス面だけを同じ頂点で受け直す。背後の屋根は残す。
+ // 左上の13間。板と奥の壁を残し、既存の26面だけを透過用に移す。
  for(let j=6805;j<=6830;j++){
   for(let i=0;i<3;i++){
    const v=at(3*j+i)
-   idx.push(pos.length/3);pos.push(v.x,v.y,v.z);uv.push(0,6);board.push(0,0,11.584-v.y)
+   elem.push(film.length/3);film.push(v.x,v.y,v.z);map.push(0,v.y-12.584)
   }
   remove.push(j*3)
  }
@@ -248,7 +291,7 @@ export function japanBoard(meshes,light){
  const mat=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:'attribute vec3 jpBoard; varying vec3 boardLocal;\n'+vert.replace('U=uv;','U=uv;boardLocal=jpBoard;'),side:T.DoubleSide,fragmentShader:varying+air+`
  varying vec3 boardLocal;
  uniform float captureFloor;
- uniform sampler2D wood;
+ uniform sampler2D wood,grain;
  void main(){
   if(P.y<captureFloor)discard;
   vec3 n=normalize(cross(dFdx(P),dFdy(P)));
@@ -265,9 +308,9 @@ export function japanBoard(meshes,light){
   float u=U.x/.122;
   float pixel=max(.0003,fwidth(u));
   float seam=1.-smoothstep(.003,.011+pixel,abs(fract(u+.5)-.5));
-  float grain=1.-smoothstep(.035,.22,pixel);
+  float seamFade=1.-smoothstep(.035,.22,pixel);
   if(U.y>1.5)tone*=.804;
-  if(U.y<.5)tone*=1.-.24*seam*grain;
+  if(U.y<.5)tone*=1.-.24*seam*seamFade;
   tone*=.935+.11*seed;
   vec3 day=vec3(.761,.679,.567)*tone*(.667+.39*max(0.,dot(n,sun)));
   // 677-1、679-0。上段の木は日中の空からの光を受け、芯材は暗いまま。
@@ -349,7 +392,7 @@ export function japanBoard(meshes,light){
     patina=mix(1.,patina,1.-.266*south);
     if(abs(seed-.54627540)<.0001)recess=.096*shade;
     float gain=mix(1.316,1.22,high);
-    gain=mix(gain,1.039,south);
+    gain=mix(gain,1.042+.033*smoothstep(7.56,9.42,P.y),south);
     if(abs(seed-.54627540)<.0001){gain=1.012;patina=mix(1.,patina,.35);}
     crown*=patina*(1.-recess)*gain*base;
    }
@@ -372,7 +415,18 @@ export function japanBoard(meshes,light){
    if(U.y<2.5)panel=mix(panel,endWood*(.986+.075*seed)*(U.y>1.5?.924:1.),.82*(1.-on));
    else panel*=1.+.47*top*(1.-on);
   }
-  if(U.y>4.5)panel=mix(vec3(.683,.642,.622),vec3(.17,.125,.097),on);
+  if(U.y>4.5&&U.y<5.5){
+   // 日本館の腰壁天端9403〜9405と同一面の続き9408〜9410に限る。奥側は点群でも明るい。道路面には掛けない。
+   float back=P.x-341.409+.11476*(P.z-70.02)-.23185*max(0.,P.z-81.252);
+   // 網のすぐ奥にある腰壁。会場の既存の粒状素材を使い、ヒノキの木目を回り込ませない。
+   float slope=smoothstep(.29,1.15,back);
+   vec3 grit=texture2D(grain,P.xz*.684).rgb;
+   float rough=dot(grit-vec3(.5),vec3(.21,.67,-.27));
+   float lip=1.-smoothstep(.038,.086+fwidth(back),back);
+   vec3 top=mix(vec3(.548,.526,.575)+rough,vec3(.905,.883,.941)+rough*.13,slope);
+   top*=1.-.41*lip;
+   panel=mix(top,mix(vec3(.098,.077,.064),vec3(.219,.173,.126),slope),on);
+  }
   // 678-0手前の奥に回り込む七間。前縁まわりと背後で側板への入射に差がある。
   if(tier>3.5)panel=mix(day*(.825+.282*smoothstep(.9,2.3,U.x))*(.946+.085*smoothstep(2.4,4.27,P.y)),lit,on);
   if(tier>1.5&&tier<3.5){
@@ -388,7 +442,7 @@ export function japanBoard(meshes,light){
     natural+=vec3(-.037,.038,.102)*around;
     natural-=mix(vec3(.061,.032,.013),vec3(.128,.119,.087),heightRatio)*(1.-around);
     natural*=.96+.08*seed+clamp(weather,-.139,.126);
-    natural*=lipShadow*(1.-.118*heel)*(1.-.041*seam*grain);
+    natural*=lipShadow*(1.-.118*heel)*(1.-.041*seam*seamFade);
     if(U.y>.125)natural*=1.-.476*smoothstep(.0,.092,U.x);
     if(groundRow>.5){
      // 傘、帯付きの銀覆いと箱の近くで、低い部分へ届く光を抑える。足元の影は建物側だけ。
@@ -430,24 +484,67 @@ export function japanBoard(meshes,light){
     panel=mix(core*(U.y>3.5?.713:1.),panel,on);
    }
   }
-  if(U.y>5.5&&U.y<6.5){
-   // 678-0 左上。ガラス上端から下へ約1mは空、以下は奥の梁と影。
-   float d=boardLocal.z;
-   float soft=clamp(fwidth(d),.025,.25);
-   float through=1.-smoothstep(.985-soft,1.025+soft,d);
-   vec3 ray=normalize(P-cameraPosition);
-   vec3 skyLight=atmosphere(ray)*vec3(.82,.923,.945);
-   vec3 reflected=atmosphere(reflect(ray,n));
-   vec3 dark=mix(vec3(.108,.107,.121),vec3(.04,.031,.021),on);
-   dark+=reflected*(.085+.065*(1.-graze));
-   panel=mix(dark,mix(skyLight,reflected,.14),through);
-   panel*=.62+.38*smoothstep(.015,.059+soft,d);
+  // 西側の上の木口、灰色が映る板奥、三間の艶を抑えた金属を区別。
+  if(splitTip>.5&&U.y<4.5&&P.y>4.6){
+   float tip=smoothstep(5.16,10.26,P.y);
+   float south=smoothstep(78.,88.,P.z);
+   float head=smoothstep(.6,1.,tip);
+   float sideDark=1.-smoothstep(.164,.618,panel.g);
+   float inset=step(2.5,U.y);
+   vec3 sky=vec3(.863,.827,.897);
+   float fade=(.064+.101*head+.176*sideDark)*mix(1.,1.23,south);
+   if(U.y<.5){
+    // 677と678で板先よりも奥の側面に灰色が回り込む。
+    float sideW=smoothstep(.14,1.1,U.x);
+    float across=smoothstep(.03,.92,graze);
+    fade*=mix(.31,.89,sideW)*(.861+.25*across);
+    if(abs(seed-.54627540)<.0001){sky=vec3(.904,.821,.827);fade=.396;}
+   }else if(inset>.5)fade*=mix(.534,.821,south);
+   else fade*=.64;
+   panel=mix(panel,sky,(1.-on)*fade*tip);
   }
-  if(U.y>6.5&&U.y<7.5)panel=mix(vec3(.859,.786,.713),vec3(.206,.137,.078),on)*(.748+.282*max(n.y,0.));
+  if(tier>1.5&&tier<2.5&&U.y>2.5&&P.z>71.&&P.z<81.){
+   float soft=smoothstep(.16,.77,height);
+   panel=mix(panel,vec3(.379,.341,.409),soft*(1.-on)*(.46+.155*(1.-graze)));
+  }
+  // 会期夜景「日1」の三段。板の中央から広がる琥珀色と端の陰。見えない光源は追加しない。
+  if(on>.0&&U.y<2.5&&tier<4.5&&P.x<373.&&P.z>41.&&P.z<105.){
+   // 678-0左の開口下で二段目が折れ返る。既存の板側面だけを拾い、奥の建物へ回さない。
+   float turn=step(350.,P.x)*(1.-step(365.,P.x))*(1.-step(67.3,P.z))*step(.5,abs(boardLocal.z));
+   float wall=mix(turn,1.,step(.5,tier));
+   float edgeRow=1.-step(.5,abs(tier-2.));
+   float isBoard=1.-step(.5,U.y);
+   float inWest=smoothstep(41.,51.,P.z)*(1.-smoothstep(98.,105.,P.z));
+   float axis=mix(mix(1.142,1.28,step(.5,tier)),1.019,edgeRow);
+   axis=mix(axis,.867,splitTip);
+   float center=abs(U.x-axis);
+   float width=.342+mix(.126,.049,splitTip)*min(5.,height);
+   float spread=center/width;
+   float arc=1./(1.+spread*spread*1.728);
+   float southTip=splitTip*smoothstep(72.,80.,P.z);
+   float base=exp(-height*mix(mix(.436,.324,southTip),.716,edgeRow));
+   float rise=mix(.52+.48*smoothstep(.0,.47,height),.763+.237*smoothstep(.0,.294,height),splitTip);
+   float t=mix(.686,.96,splitTip);
+   float glow=arc*base*rise*t;
+   vec3 ambient=vec3(.221,.14,.079)+southTip*vec3(.042,.032,.014)+vec3(.377,.221,.048)*base;
+   vec3 shaft=vec3(1.23,.924,.287)*glow;
+   shaft+=vec3(.044,.11,.114)*smoothstep(.286,.512,glow);
+   vec3 wash=(ambient+shaft)*tone;
+   // 端部の積層材は側板と異なる角度を向く。金属の芯と暗い開口には加えない。
+   float heel=1.-.145*(1.-smoothstep(0.,.106,U.x));
+   wash=mix(ambient*.737*tone,wash*heel,isBoard);
+   float eastReturn=1.-smoothstep(368.,373.,P.x);
+   panel=mix(panel,wash,on*inWest*eastReturn*wall);
+  }
+  if(U.y>6.5&&U.y<7.5){
+   // 手すりの上面の白い反射と、下の暗い支持金具を区別。
+   float crest=smoothstep(-.05,.72,n.y);
+   panel=mix(mix(vec3(.539,.467,.444),vec3(.964,.929,.913),crest),vec3(.153,.095,.064)+crest*vec3(.147,.096,.043),on);
+  }
   if(U.y>7.5&&U.y<8.5){
    float top=.782867-.0294752*(P.z-70.);
    float edge=1.-smoothstep(.0,.038+fwidth(P.y),abs(top-P.y));
-   panel=mix(vec3(.146,.131,.142)+edge*vec3(.122,.107,.113),vec3(.043,.036,.029),on);
+   panel=mix(vec3(.173,.172,.204)+edge*vec3(.157,.158,.164),vec3(.043,.036,.029),on);
   }
   if(U.y>8.5&&U.y<9.5){
    vec3 ray=normalize(P-cameraPosition);
@@ -462,7 +559,8 @@ export function japanBoard(meshes,light){
    vec3 contact=mix(vec3(.103,.101,.119),vec3(.523,.389,.361)*(.784+.209*smoothstep(.03,.31,P.y)),nearEnd);
    panel=mix(contact,mix(vec3(.061,.046,.034),vec3(.836,.476,.219)*(.79+.19*foot),nearEnd),on);
   }
-  if(U.y>11.5)panel=mix(vec3(.769,.728,.757)*(.78+.22*smoothstep(4.58,7.51,P.y)),vec3(.222,.137,.075),on);
+  if(U.y>12.5)panel=mix(vec3(.196,.174,.163),vec3(.07,.052,.041),on);
+  else if(U.y>11.5)panel=mix(vec3(.769,.728,.757)*(.78+.22*smoothstep(4.58,7.51,P.y)),vec3(.222,.137,.075),on);
   if(U.y>10.5&&U.y<11.5){
    // 678-1の木の奥の垂直面。前縁とは別に反射光が届く。
    float wall=smoothstep(80.82,81.41,P.z)*(1.-smoothstep(86.32,88.49,P.z));
@@ -475,6 +573,45 @@ export function japanBoard(meshes,light){
  for(const i of remove)a[i+1]=a[i+2]=a[i]
  g.index.needsUpdate=true
  meshes.push(result)
+ // 細い網と上部のガラスだけを同一の透過描画にする。背後の原面が視差に従って見える。
+ const clear=new T.BufferGeometry()
+ clear.setAttribute('position',new T.Float32BufferAttribute(film,3))
+ clear.setAttribute('uv',new T.Float32BufferAttribute(map,2))
+ clear.setIndex(elem)
+ const thin=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,transparent:true,
+  side:T.DoubleSide,depthWrite:false,fragmentShader:varying+air+`
+ uniform float captureFloor;
+ float strand(float x){
+  float p=max(.0001,fwidth(x)),d=abs(fract(x+.5)-.5);
+  float line=clamp((.026+.5*p-d)/p,0.,min(1.,.052/p));
+  return mix(line,.052,smoothstep(.294,.76,p));
+ }
+ void main(){
+  if(P.y<captureFloor)discard;
+  float on=max(night,smoothstep(.15,.8,after));
+  if(U.y<-.5){
+   float d=-1.-U.y;
+   vec3 ray=normalize(P-cameraPosition);
+   vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+   float angle=1.-abs(dot(n,ray));
+   float sky=1.-smoothstep(.972,1.066,d);
+   vec3 ref=atmosphere(reflect(ray,n));
+   vec3 glaze=mix(vec3(.113,.117,.145),vec3(.698,.826,.921),sky);
+   glaze=mix(glaze,mix(vec3(.062,.047,.033),vec3(.125,.154,.193),sky),on);
+   glaze+=ref*(.085+.136*angle);
+   glaze*=.55+.45*smoothstep(.0,.034+fwidth(d),d);
+   gl_FragColor=vec4(haze(glaze,P),mix(mix(.57,.878,on),.84,sky));
+  }else{
+   vec2 cells=U/vec2(.0215,.038);
+   float a=strand(cells.x+cells.y),b=strand(cells.x-cells.y);
+   vec3 tint=mix(vec3(.554,.514,.474),vec3(.392,.282,.177),on);
+   gl_FragColor=vec4(haze(tint,P),.65*(a+b-a*b));
+  }
+ }`})
+ thin.forceSinglePass=true
+ const screen=new T.Mesh(clear,thin)
+ screen.name='E10 西の板間と上段のガラス';screen.userData.group=46
+ meshes.push(screen)
  japanWest(meshes,light)
 }
 

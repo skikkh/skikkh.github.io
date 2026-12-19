@@ -37,7 +37,7 @@ export async function relief(unpack){
    channel.minFilter=T.LinearMipmapLinearFilter;channel.magFilter=T.LinearFilter
    channel.generateMipmaps=true;channel.anisotropy=4;channel.needsUpdate=true
    api.texture=channel
-   const tile=light.material(1,channel)
+   const tile=light.forestFloor?light.forestFloor(channel):light.material(1,channel)
    finishShore(tile)
    // 高低差を復元した休憩所4の地表は、明るい土の仕上げ。
    tile.fragmentShader=tile.fragmentShader.replace('if(any(isnan(result))',`

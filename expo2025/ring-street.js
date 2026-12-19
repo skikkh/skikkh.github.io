@@ -39,7 +39,7 @@ const lids=[
 ]
 function place([x,z,a],u,v){return [x+u*Math.cos(a)-v*Math.sin(a),z+u*Math.sin(a)+v*Math.cos(a)]}
 const pipe=place(panel,.502,0)
-const board77=[221.095,232.498,.817,.916,.916]
+const board77=[221.04,232.47,.817,1.70,.90]
 const fixed=[board,panel,box,board77]
 // 06OC95874E。RL-mid143の07番の色丸と、RL-mid142の入口前の白面。既存の壁掛け2面から離す。
 // 06OC95971E、断面の中心と長辺方位。580-4と581-2で同じ長辺を別の短辺から見る。
@@ -278,7 +278,79 @@ function lawnDisplay(scene,light,nav,batch,surface){
   scene.add(g)
   return p=>{g.visible=(p.x-x)**2+(p.z-z)**2<162**2&&p.y<68}
 }
+// Hikari-33、34。別の位置から測った2基。印刷の裏面、細字、注意記号は不明。
+const playBoards=[[264.4743,-21.0072,1.18226],[280.2014,-23.6682,.86869]]
+function atPlayBoard(x,z){
+  if(x<263||x>282||z< -25||z> -20)return false
+  for(const [X,Z,a] of playBoards){
+    const u=x-X,v=z-Z,c=Math.cos(a),s=Math.sin(a)
+    if(Math.hypot(Math.max(0,Math.abs(c*u+s*v)-.319),Math.max(0,Math.abs(c*v-s*u)-.29))<.19)return true
+  }
+  return false
+}
+function guardianPage(){
+  const page=document.createElement('canvas')
+  page.width=576;page.height=810
+  const c=page.getContext('2d',{alpha:false})
+  c.scale(1.5,1.5)
+  c.fillStyle='#124777';c.fillRect(0,0,384,540)
+  c.fillStyle='#b4c6d7';c.fillRect(13,14,358,512)
+  c.fillStyle='#1066a0';c.beginPath();c.roundRect(41,49,302,29,14);c.fill()
+  c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle'
+  c.font='bold 20px "Hiragino Sans",sans-serif'
+  c.fillText('保護者の方へ',192,64)
+  c.lineJoin='round';c.lineCap='round'
+  const line=(path,w=2.7,col='#354455')=>{
+    c.lineWidth=w;c.strokeStyle=col;c.stroke(new Path2D(path))
+  }
+  // 左の親子の手と髪、胴の輪郭。右欄と下段に仮の文章を置かない。
+  line('M133 162 Q127 153 133 143 Q141 132 157 139 Q168 143 166 155 L157 154 L151 148 Q148 156 134 156 M164 145 Q177 140 177 153 L185 157 Q172 162 166 154')
+  line('M136 157 Q137 173 151 172 Q160 172 162 158 M142 173 Q129 177 127 192 L129 224 M155 173 Q168 178 169 195 L166 225 M130 183 L115 201 L99 212 L103 217 L125 205 L133 195')
+  line('M74 202 Q68 191 78 186 L82 181 L85 186 Q101 187 95 203 M75 198 L85 193 L95 198 Q94 210 85 210 Q77 210 75 201 M68 228 Q69 211 81 211 L90 211 L100 206 L105 214 L94 221 L95 229 M76 222 L74 229')
+  line('M43 250 H339',1.7,'#687b91')
+  return page
+}
+function makePlayBoards(scene,light,nav){
+  const root=new T.Group()
+  root.name='光の広場・遊具前の保護者向け立札'
+  const frame=light.material(5,null,[.088,.104,.134])
+  const tank=light.material(5,null,[.79,.81,.84])
+  const rear=light.material(5,null,[.17,.18,.21])
+  const print=printedPanel(light,10,guardianPage)
+  const cube=new T.BoxGeometry(),weight=new T.CapsuleGeometry(.071,.313,5,12)
+  const face=new T.PlaneGeometry(.583,.814)
+  const d=.276,h=1.042,angle=Math.atan2(d,h)
+  for(const [x,z,a] of playBoards){
+    const g=new T.Group()
+    g.position.set(x,nav.ground(x,z),z);g.rotation.y=-a;root.add(g)
+    const shade=contacts(g)
+    function box(u,y,v,w,H,D,mat,tilt=0){
+      const m=new T.Mesh(cube,mat)
+      m.position.set(u,y,v);m.scale.set(w,H,D);m.rotation.x=tilt;g.add(m)
+    }
+    for(const sign of [-1,1]){
+      for(const u of [-.3045,.3045]){
+        box(u,h/2,sign*d/2,.027,Math.hypot(h,d),.026,frame,-sign*angle)
+        shade(u,sign*d,.035,.035,.5,0,.003,.06)
+      }
+      for(const y of [.036,.215,h-.01])box(0,y,sign*d*(1-y/h),.609,.023,.026,frame)
+      box(0,.625,sign*d*(1-.625/h),.583,.814,.006,rear,-sign*angle)
+      const base=new T.Mesh(weight,tank)
+      base.rotation.z=Math.PI/2;base.position.set(0,.071,sign*.124);g.add(base)
+      box(0,.151,sign*.124,.13,.018,.028,tank)
+      for(const u of [-.058,.058])box(u,.138,sign*.124,.016,.04,.028,tank)
+      shade(0,sign*.124,.4,.13,.42,0,.003,.06)
+    }
+    const panel=new T.Mesh(face,print)
+    panel.rotation.x=-angle
+    panel.position.set(0,.625,d*(1-.625/h)+.0045);g.add(panel)
+    shade.add()
+  }
+  scene.add(root)
+  return root
+}
 export function ringStreetBlocked(x,z){
+  if(atPlayBoard(x,z))return true
   if(westBoardsBlocked(x,z)||lawnHit(x,z))return true
   if(japanMapBlocked(x,z))return true
   if(discAt(x,z)||eastLanternAt(x,z)||entrySignsBlocked(x,z)||terminalBlocked(x,z))return true
@@ -294,6 +366,7 @@ export function ringStreetBlocked(x,z){
 }
 
 export function ringStreet(scene,light,nav,batch,mobile){
+  let play
   const japaneseGuide=japanMap(scene,light)
   const markers=deckPosts(scene,light,nav.sky,batch)
   const waterside=waterShade(scene,light,nav,batch)
@@ -355,7 +428,7 @@ export function ringStreet(scene,light,nav,batch,mobile){
   sheet.name='周辺地図と誘導面'
   group.add(sheet)
 
-  // 77番柱の反対側も地図。色丸のある短辺だけ印刷を確認。
+  // 77番柱。両端に地図、長辺の片面に縦長地図と左右の案内。
   const group77=new T.Group()
   group77.name='77番柱横の案内地図'
   scene.add(group77)
@@ -417,17 +490,17 @@ export function ringStreet(scene,light,nav,batch,mobile){
   }
   const bar77=batch(group77,surface)
   const shade77=contacts(group77)
-  shade77(board77[0],board77[1],.916,.916,.42,-board77[2],.0015,.23)
+  shade77(board77[0],board77[1],board77[3],board77[4],.42,-board77[2],.0015,.23)
   const at77=(u,y,v,w,h,d,t)=>{
     const [x,z]=place(board77,u,v)
     bar77(x,y,z,w,h,d,t,-board77[2],0)
   }
-  at77(0,.148,0,.822,.296,.822,0x252b38)
-  at77(0,.303,0,.913,.014,.912,edge)
-  at77(0,1.33,0,.916,2.04,.916,edge)
-  at77(0,2.362,0,.928,.024,.926,edge)
+  at77(0,.148,0,1.606,.296,.806,0x35394e)
+  at77(0,.303,0,1.699,.014,.899,edge)
+  at77(0,1.33,0,1.70,2.04,.90,edge)
+  at77(0,2.362,0,1.712,.024,.91,edge)
   bar77.add();shade77.add()
-  for(const [side,u,v,yaw,w] of [[1,-.46,0,-Math.PI/2,.89],[-1,.46,0,Math.PI/2,.89],[0,0,-.46,Math.PI,.89]]){
+  for(const [side,u,v,yaw,w] of [[1,-.852,0,-Math.PI/2,.875],[-1,.852,0,Math.PI/2,.875],[0,0,-.452,Math.PI,1.675]]){
     const face77=new T.Mesh(new T.PlaneGeometry(w,2.012),printedPanel(light,10,()=>mapAt77(side)))
     const [x,z]=place(board77,u,v)
     face77.position.set(x,1.33,z)
@@ -506,6 +579,9 @@ export function ringStreet(scene,light,nav,batch,mobile){
     if(sign02)sign02.visible=near02
     showWest?.(p)
     showLawn?.(p)
+    const closePlay=(p.x-272.34)**2+(p.z+22.34)**2<68**2&&p.y<32
+    if(!play&&closePlay)play=makePlayBoards(scene,light,nav)
+    if(play)play.visible=closePlay
     japaneseGuide(p)
     park(p)
     eastPlaza(p)

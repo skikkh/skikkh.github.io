@@ -153,7 +153,7 @@ float lightAt(vec3 p,vec3 n){
   if(max(abs(v.x-.5),abs(v.y-.5))>.498)return 1.;
   return visibility(shadow,v,.00012,.46);
 }`
-const surfaceFragment=(paving,film=false,street=paving)=>varying+air+shade+`
+const surfaceFragment=(paving,film=false,street=paving,forest=false)=>varying+air+shade+`
 uniform sampler2D tex,stone,grass,wood,island,ambient,grain,woodNormal,stoneNormal;
 uniform highp sampler3D beamVolume,skyVolume,bounce;
 uniform sampler2D wetMirror;
@@ -333,7 +333,7 @@ ${paving&&!film?'  float marketSky=0.;':''}  float chowa=0.,kaze=0.,workStone=0.
     base=mix(ortho*1.05,plaza,blend);
 ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3より北では61番の境を含め変更しない。
     float eastDrain=0.;
-    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs(P.y)<.08||japanSlope)){
+${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs(P.y)<.08||japanSlope)){
       float delta=r-340.55;
       // 676-1・4。接線に直交する灰色の溝と白い境石が交わる位置。
       float turn=dot(vec2(-.32045131,.94726499),P.xz);
@@ -513,7 +513,7 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
         footpath=max(footpath,passage);
         eastDrain=max(eastDrain,pale*passage);
       }
-    }
+    }`}
 
 `:''}    if(P.x< -291.&&P.x> -366.&&P.z< -184.&&P.z> -254.){
       vec2 dd=P.xz-vec2(-320.,-255.);
@@ -553,7 +553,7 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
     float bend227=smoothstep(81.52,83.42,P.z)*(1.-smoothstep(85.43,85.81,P.z));
     futureEdge-=.165*bend227;
     if(P.z<65.55)futureEdge=-1.532-.0195*(P.z-45.)+.39*max(41.79-P.z,.0)-.181275*clamp((P.z-57.22)/8.33,.0,1.);
-    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<65.55))&&P.z<184.&&(P.z>124.||(P.z>73.35&&P.x> -58.6)||(P.x> -25.&&P.z>36.12)||(P.x> -56.5&&P.x< -5.2&&P.z>26.8))){
+${forest?'':`    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<65.55))&&P.z<184.&&(P.z>124.||(P.z>73.35&&P.x> -58.6)||(P.x> -25.&&P.z>36.12)||(P.x> -56.5&&P.x< -5.2&&P.z>26.8))){
       vec2 coord=(road-vec2(-36.,130.))/vec2(.07524,.3);
       int i=clamp(int(floor(coord.x)),-248,1094);
       vec2 pos=vec2(courseCode(i,0),courseCode(i+1,0));
@@ -843,7 +843,7 @@ ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3よ�
       futureSmooth=max(futureSmooth,max(entry,max(curb,outer)));
       footpath=max(footpath,outer);
       courseMix=max(courseMix,futureSmooth);
-    }
+    }`}
     // 森北。370-0・370-2のコップ列、362-1へ抜ける舗装。植込みの内側と南の土道は除く。
     if(!measuredWest&&P.y<.075&&P.x> -18.&&P.x<38.&&P.z> -175.&&P.z< -141.){
       float x=P.x;
@@ -941,7 +941,7 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
       }
     }
     // 調和の広場・トイレ1の前。30-0〜4と31-1の粒状面、06OC95992Aの通路の抜けに沿う。
-    if(!mapped&&!measuredWest&&P.y<.08&&P.x>102.&&P.x<181.&&P.z>90.&&P.z<202.){
+${forest?'':`    if(!mapped&&!measuredWest&&P.y<.08&&P.x>102.&&P.x<181.&&P.z>90.&&P.z<202.){
       float north=max(101.7+.72*(P.x-116.),129.+1.18*(P.x-152.));
       float south=min(201.,196.-.25*(P.x-128.));
       float opening=max(P.x-127.8,max(129.4+.93*(P.x-116.)-P.z,P.z-167.6+(P.x-128.)));
@@ -994,14 +994,14 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
       float grit=noise2(P.xz*143.7)+.37*noise2(P.xz*65.9);
       vec3 ash=walkFine*(1.+.136*gritDelta.r+.239*grit*(1.-smoothstep(.008,.029,pix)));
       base=mix(base,ash,kaze);
-    }
+    }`}
     float roadEntry=0.;
     if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true,roadEntry);
     if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false,roadEntry);
     float gateSlot=0.,gateRows=0.;
     // 東案内所。113-0〜3・123-0〜4の円周側は細粒。門側は106-2/4の短冊。
     // X298 でテラスを切らず、奥の曲線と斜めの通路に届く範囲も判定する。
-    if(!mapped&&abs(P.y)<.08&&P.x<624.&&P.z> -245.&&P.z< -46.&&
+${forest?'':`    if(!mapped&&abs(P.y)<.08&&P.x<624.&&P.z> -245.&&P.z< -46.&&
        (P.x>298.||P.x>285.8&&P.z> -194.&&P.z< -168.)){
       vec2 q=mat2(.96,-.28,.28,.96)*(P.xz-vec2(500.,-85.6));
       float x=q.x,y=q.y;
@@ -1457,7 +1457,7 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
         workStone=statue?.221:blue?.083:rock?.637:.21;
         workPale=fade*(statue?.7:rock?.21:music?1.22:1.04);
       }
-    }
+    }`}
     if(measuredWest){
     `+westFinish+`
     }
@@ -1654,7 +1654,7 @@ ${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材
 ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
       if(earthWear>0.)n=normalize(mix(n,vec3(.0,1.,.0),earthWear*.967));
       // 270-0/1/2/4、271-0/1/2。植込みの外側の砕石と、膜の縁まで続く細粒面。
-      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
+${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
         vec2 point=P.xz+vec2(579.94689,680.955632);
         float u=dot(point,vec2(-.83082827,-.55652887)),d=dot(point,vec2(-.55652887,.83082827));
         if(d>134.96&&d<180.02&&u>9.46&&u<57.3){
@@ -2000,7 +2000,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           vitrified=mix(vitrified,mix(.105,.295,deck),field);
           futureSmooth=max(futureSmooth,field);
         }
-      }
+      }`}
       // 181-0〜4、182-0〜4。コモンズ側の小割と案内台前で折れる粒状舗装。端は俯瞰の測線。
       if(P.x>85.5&&P.x<122.5&&P.z> -105.&&P.z< -70.8&&P.y<.093){
         float x=P.x,z=P.z;
@@ -2036,7 +2036,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
         }
       }
       // 188-0/2、189-0/4、190-2/3。分岐から木格子前へ。実測範囲の端は周囲に戻す。
-      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
+${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
         vec2 p=P.xz-vec2(214.94,-94.1);
         float x=P.x,z=P.z;
         float s=dot(p,vec2(.947588,-.319496)),d=dot(p,vec2(.319496,.947588));
@@ -3029,7 +3029,7 @@ ${paving&&!film?`      chip=mix(chip,.485,eastTrack)*(1.-eastDrain);
           chip=mix(chip,.212-.126*paint,field);
           futureSmooth=max(futureSmooth,field);
         }
-      }
+      }`}
 `:''}      chip*=1.-max(leafCover,green);
       if(mapped)chip*=.37+.61*footpath;
       chip=max(chip,.654*quayWalk);
@@ -3526,11 +3526,43 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   dome.renderOrder=-100
   scene.add(dome)
   const depth=new T.MeshDepthMaterial({side:T.DoubleSide})
+  // 初回広域影のリンクだけを先行。実シーンの親、材質、表示状態は変えない。
+  function prepareShadow(){
+    const batch={children:[]},seen=new Set()
+    const add=(m,material)=>{
+      const proxy=Object.create(m)
+      proxy.material=material
+      batch.children.push(proxy)
+    }
+    batch.traverse=batch.traverseVisible=visit=>{for(const m of batch.children)visit(m)}
+    const masks=new Map(cutouts.map(item=>[item.m,item.cutout]))
+    scene.traverseVisible(m=>{
+      if(!m.isMesh||m===dome)return
+      const mat=masks.get(m)||m.material
+      if(!mat?.visible)return
+      if(mat.allowOverride===false){
+        if(mat.defines?.SPRAYS||m.name==='銀幕遠景'||m.name==='ETFE 外周とアトリウム'){
+          if(!seen.has(mat)){seen.add(mat);add(m,mat)}
+        }
+        return
+      }
+      const a=m.geometry.attributes
+      const key=(m.isInstancedMesh?1:0)+(m.instanceColor?2:0)+(a.normal?4:0)
+      if(!seen.has(key)){seen.add(key);add(m,depth)}
+    })
+    const target=renderer.getRenderTarget()
+    try{
+      renderer.setRenderTarget(wideTarget)
+      renderer.compile(batch,wideCamera,scene)
+    }finally{renderer.setRenderTarget(target)}
+  }
+  let wideTarget,wideCamera
   const maps=[mobile?2048:4096,mobile?1024:2048].map((size,i)=>{
     // 参照するのは深度だけ。付随する未使用の色面は1成分で足りる。
     const fb=new T.WebGLRenderTarget(size,size,{format:T.RedFormat,depthTexture:new T.DepthTexture(size,size)})
     fb.depthTexture.type=T.UnsignedIntType
     const half=i?38:621,cam=new T.OrthographicCamera(-half,half,half,-half,.1,i?270:2100)
+    if(!i){wideTarget=fb;wideCamera=cam}
     const transform=new T.Matrix4()
     uniforms[i?'closeShadow':'shadow']=wrap(fb.depthTexture)
     uniforms[i?'nearTransform':'shadowTransform']=wrap(transform)
@@ -3654,7 +3686,14 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
       uniforms[names[i]].value=t
     })
   }
-  return {uniforms,rig,material,update,uploadSurfaces,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
+  // 静けさの森の16区画専用。区分図を常用。範囲はX−66〜86、Z−166〜−34。重なる85.5mからの東端の式は残す。
+  function forestFloor(channel){
+    const tile=material(1,channel)
+    if(tile.uniforms.mapped.value)tile.fragmentShader=layered(surfaceFragment(true,false,true,true))
+      .replace('uniform bool mapped,measuredWest;', 'const bool mapped=true,measuredWest=false;')
+    return tile
+  }
+  return {prepareShadow,uniforms,rig,material,forestFloor,update,uploadSurfaces,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
     get sceneHour(){return hour},
     nearChanged(){near.set(999,0,0)},
     get closing(){return hour>=20.999&&!currentShow&&!uniforms.dream.value},

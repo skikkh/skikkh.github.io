@@ -261,40 +261,57 @@ function terminalPrint(S,light,grey,blue){
  }
  for(const s of [1,-1])quad(grey,s,.246,1.868,.977,3.04,2,2,174,548)
  quad(blue,1,.149,1.313,.946,1.882,180,2,350,338)
+ // 1167.68秒・1170.75秒。背面名札と直下の通気部は区別する。
  quad(blue,-1,.149,2.043,.756,.163,194,361,336,392)
+ quad(blue,-1,.149,1.832,.756,.157,194,404,336,435)
  const mesh=new T.BufferGeometry()
  mesh.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  mesh.setAttribute('uv',new T.Float32BufferAttribute(uv,2));mesh.setIndex(indices)
- face(S,light,'西ゲート北・乗場案内',mesh,352,552,ctx=>{
+ face(S,light,'西ゲート北・乗場案内',mesh,528,828,ctx=>{
+   ctx.scale(1.5,1.5)
    const ink='#282c32',text=(t,x,y,size,max,col=ink)=>{
      ctx.font='bold '+size+'px "Hiragino Sans",sans-serif'
      ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y,max)
    }
    ctx.fillStyle='#eeeeef';ctx.fillRect(0,0,352,552)
-   bus(ctx,88,60,35)
-   ctx.save();ctx.translate(88,162);ctx.rotate(Math.PI/2)
-   text('e Mover',0,0,32,151);ctx.restore()
-   ctx.fillStyle='#b1b3b6';ctx.fillRect(51,263,74,1)
-   ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.beginPath();ctx.arc(88,305,20,0,Math.PI*2);ctx.stroke()
-   text('1',88,306,23,28)
+   bus(ctx,88,57,34)
+   ctx.save();ctx.translate(88,164);ctx.rotate(Math.PI/2)
+   text('e Mover',0,0,34,148);ctx.restore()
+   ctx.fillStyle='#b1b3b6';ctx.fillRect(49,258,78,1.5)
+   ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.beginPath();ctx.arc(88,301,20,0,Math.PI*2);ctx.stroke()
+   text('1',88,302,25,28)
    const label='西ゲート北ターミナル',en='West Gate North Terminal'
-   Array.from(label).forEach((letter,j)=>text(letter==='ー'?'｜':letter,97,341+17.7*j,16,17))
-   ctx.save();ctx.translate(76,423);ctx.rotate(Math.PI/2)
-   text(en,0,0,12,178);ctx.restore()
+   for(const [j,letter] of Array.from(label).entries()){
+     const y=337+j*19.4
+     if(letter==='ー'){ctx.fillStyle=ink;ctx.fillRect(97,y-7,1.8,14)}
+     else text(letter,98,y,17,18)
+   }
+   ctx.save();ctx.translate(75,411);ctx.rotate(Math.PI/2)
+   text(en,0,0,11,164);ctx.restore()
    ctx.fillStyle='#1262a7';ctx.fillRect(178,0,174,341)
    text('e Mover',265,16,13,109,'#edf6ff')
    for(const y of [43,376]){
      ctx.fillStyle='#f1f2f1';ctx.fillRect(194,y-15,142,31)
-     text(label,265,y-6,11,135);text(en,265,y+7,8,135)
+     ctx.strokeStyle='#7e94a7';ctx.lineWidth=.75;ctx.strokeRect(197,y-12,22,24)
+     text('1',208,y-5,12,16,'#577446')
+     bus(ctx,208,y+7,5)
+     text(label,277,y-6,10,109);text(en,277,y+6,8,109)
    }
-   // 周囲320-0で読める枠と路線の外形。時刻・運賃・停留所の小字は載せない。
+   ctx.fillStyle='#142f59'
+   for(let x=198;x<334;x+=12)for(let y=406;y<434;y+=4)ctx.fillRect(x,y,8,1.6)
+   // 320-0、320-4。青面の表、路線図、下欄。読めない時刻・運賃・コードは保留。
    ctx.fillStyle='#b3dfef'
-   for(const [y,h] of [[82,68],[160,74],[243,67]])ctx.fillRect(196,y,138,h)
-   ctx.strokeStyle='#478aaf';ctx.lineWidth=2.7;ctx.beginPath()
-   ctx.moveTo(247,164)
-   for(const [u,v] of [[237,174],[224,192],[243,201],[249,211],[267,222],[293,222],
-     [299,218],[303,227],[311,222],[300,211],[313,195],[305,189],[292,187],[275,179],[261,180],[253,186]])ctx.lineTo(u,v)
+   for(const [y,h] of [[82,68],[161,76],[247,65]])ctx.fillRect(197,y,137,h)
+   ctx.fillStyle='#244f71';ctx.fillRect(197,151,137,9)
+   ctx.fillStyle='#579fc5';ctx.fillRect(197,238,137,7)
+   ctx.strokeStyle='#87bfd6';ctx.lineWidth=1
+   for(const y of [102,121,136]){ctx.beginPath();ctx.moveTo(198,y);ctx.lineTo(333,y);ctx.stroke()}
+   ctx.strokeStyle='#478aaf';ctx.lineWidth=2.6;ctx.lineJoin='round';ctx.beginPath()
+   ctx.moveTo(237,167)
+   for(const [u,v] of [[220,190],[243,203],[239,207],[257,221],[274,231],[296,228],[304,223],[298,216],[317,197],[311,191],[285,181],[276,186],[258,180],[251,187]])ctx.lineTo(u,v)
    ctx.stroke()
+   ctx.strokeStyle='#94c9da';ctx.lineWidth=1.5
+   ctx.beginPath();ctx.ellipse(271,204,18,13,.35,0,2*Math.PI);ctx.stroke()
  })
 }
 

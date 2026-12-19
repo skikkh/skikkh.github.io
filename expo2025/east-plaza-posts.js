@@ -140,7 +140,6 @@ function printFace(k,back=false){
   else arrow(224,136,k===3&&!back?-1:1)
   p.lineWidth=8;p.strokeStyle=ink
   p.beginPath();p.arc(224,327,89,0,Math.PI*2);p.stroke()
-  if(k===3){
    p.fillStyle=ink;p.beginPath();p.roundRect(159,296,130,55,9);p.fill()
    p.fillStyle='#f8f8f6'
    for(const x of [165,197,229,261])p.fillRect(x,302,23,31)
@@ -149,38 +148,34 @@ function printFace(k,back=false){
     p.fillStyle=ink;p.beginPath();p.arc(x,350,9,0,Math.PI*2);p.fill()
     p.fillStyle='#f8f8f6'
    }
-  }else{
-  p.beginPath();p.roundRect(174,270,100,102,14);p.stroke()
-  p.fillStyle=ink;p.fillRect(182,282,84,43)
-  for(const x of [193,255]){
-   p.beginPath();p.arc(x,350,8,0,Math.PI*2);p.fill()
-   p.fillRect(x-9,374,18,15)
-  }
-  }
   vertical('e Mover',204,638,76)
   if(k>=4){
    p.restore()
-   // 北端は下段の円形の印のみ。細字と印の中の図は読めない。
-   p.beginPath();p.lineWidth=8;p.strokeStyle=ink;p.arc(224,788,59,0,Math.PI*2);p.stroke()
-   if(k===5){
-    label('4',224,813,68)
-    for(const [j,ch] of Array.from('東ゲート南停留所').entries()){
-     if(ch==='ー')p.fillRect(252,912+j*59-44,4,44)
-     else label(ch,254,912+j*59,51)
-    }
+   // 134-1の④⑤と東ゲートの両乗場を照合。英語の細字は保留。
+   p.fillStyle='#b7b9bf';p.fillRect(113,689,222,3)
+   p.beginPath();p.lineWidth=7;p.strokeStyle=ink;p.arc(224,788,52,0,Math.PI*2);p.stroke()
+   label(k===5?'4':'5',224,813,68)
+   const stopName=k===5?'東ゲート南停留所':'東ゲート北停留所'
+   for(const [j,ch] of Array.from(stopName).entries()){
+    if(ch==='ー')p.fillRect(252,912+j*59-44,4,44)
+    else label(ch,254,912+j*59,51)
    }
   }
-  if(k===3){
+  if(k===2||k===3){
    // East-041の接写とEast-065。赤い縦帯は5、経路の上段は右へ曲がる。
-   label('90m',224,892,52)
+   // 116-2・118-1は4列目に赤帯。距離値が潰れるため90mを転用しない。
+   const stopIndex=k===2?3:4
+   if(k===3)label('90m',224,892,52)
    p.fillStyle='#a6a8ab';p.fillRect(41,982,366,3)
    p.lineWidth=13;p.lineJoin='round';p.strokeStyle='#a7a9ae'
    p.beginPath();p.moveTo(361,1033);p.lineTo(55,1033);p.lineTo(55,1012);p.lineTo(396,1012);p.lineTo(396,1033);p.stroke()
    const red='#cd3855'
-   p.strokeStyle=red;p.beginPath();p.moveTo(319,1042);p.lineTo(319,1031);p.lineTo(385,1031);p.stroke()
+   p.strokeStyle=red;p.beginPath();if(k===2){p.moveTo(254,1042);p.lineTo(254,1015);p.lineTo(122,1015)}
+   else{p.moveTo(319,1042);p.lineTo(319,1031);p.lineTo(385,1031)}
+   p.stroke()
    const stops=['西ゲート北ターミナル','西ゲート南停留所','リング東停留所','東ゲート南停留所','東ゲート北停留所','リング西ターミナル']
    for(const [i,name] of stops.entries()){
-    const x=[56,122,188,254,319,389][i],selected=i===4
+    const x=[56,122,188,254,319,389][i],selected=i===stopIndex
     if(selected){
      p.fillStyle=red;p.beginPath();p.roundRect(x-20,1014,40,192,20);p.fill()
     }
@@ -201,7 +196,7 @@ function printFace(k,back=false){
     p.beginPath();p.arc(x,y,6,0,Math.PI*2);p.fillStyle=color;p.fill()
    }
    for(const [i,[x,y]] of [[172,1264],[203,1296],[291,1313],[290,1372],[262,1395],[166,1341]].entries()){
-    p.beginPath();p.arc(x,y,10,0,Math.PI*2);p.fillStyle='#fff';p.fill();p.strokeStyle=i===4?red:'#7c8088';p.stroke()
+    p.beginPath();p.arc(x,y,10,0,Math.PI*2);p.fillStyle='#fff';p.fill();p.strokeStyle=i===stopIndex?red:'#7c8088';p.stroke()
    }
   }
  }
@@ -280,13 +275,21 @@ function makePosts(scene,light,rows){
   box(.919,2.955,.418,0,1.813,0,edge)
   if(k!==1&&k!==3&&k!==5&&k!==7)box(.894,2.921,.006,0,1.815,-.211,paper)
   for(const sign of [-1,1])box(.005,2.918,.396,.46*sign,1.818,0,paper)
-  // 158-2 左短辺。本文は判読不能、掲示面の区分のみ。
-  if(k===3){
-   for(const [y,h,col]of [[1.30,.53,[.68,.73,.82]],[1.47,.02,[.29,.32,.39]],[1.28,.04,[.59,.17,.22]],[1.11,.14,[.24,.35,.57]]]){
-    box(.003,h,.361,y===1.30?-.465:-.469,y,0,light.material(5,null,col))
+  // 116-2・118-1。案117丁の両短辺にある白い掲示の上下分割。
+  if(k===2){
+   const bands=[[1.335,.502,[.71,.76,.86]],[1.54,.016,[.22,.26,.34]],[1.355,.033,[.57,.17,.23]],[1.17,.12,[.24,.36,.59]]]
+   for(const [y,h,color]of bands){
+    const mat=light.material(5,null,color)
+    for(const sign of [-1,1])box(.003,h,.358,sign*(h>.5?.465:.469),y,0,mat)
    }
   }
-  const texture=k===2?new T.CanvasTexture(printFace(k)):new T.Texture();texture.anisotropy=4
+  // 158-2 と149-4の左短辺。本文は判読不能、掲示面の区分のみ。
+  if(k===3||k===5){
+   for(const [y,h,col]of [[1.30,.53,[.68,.73,.82]],[1.47,.02,[.29,.32,.39]],[1.28,.04,[.59,.17,.22]],[1.11,.14,[.24,.35,.57]]]){
+    box(.003,h,.361,y===1.30?-.465:-.469,y+(k===5?.29:0),0,light.material(5,null,col))
+   }
+  }
+  const texture=new T.Texture();texture.anisotropy=4
   const side=new T.Mesh(new T.PlaneGeometry(.889,2.911),light.material(10,texture,[1,1,1]))
   side.position.set(0,1.814,.212);post.add(side);faces.push([texture,side,()=>printFace(k)])
   if(k===1||k===3||k===5||k===7){

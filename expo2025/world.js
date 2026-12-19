@@ -176,7 +176,7 @@ function primeImages(renderer,batch){
       seen.add(t)
       const image=t.image
       if(!t.version||!image||image.complete===false||image.width*image.height<120000||renderer.properties.get(t).__version===t.version)continue
-      if(t.isCanvasTexture||image instanceof ImageBitmap||image instanceof HTMLImageElement)renderer.initTexture(t)
+      if(t.isCanvasTexture||(!t.isCanvasTexture&&t.onUpdate&&image instanceof HTMLCanvasElement)||image instanceof ImageBitmap||image instanceof HTMLImageElement)renderer.initTexture(t)
     }
   }
   for(const o of batch.children){
@@ -539,6 +539,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   }
   // 取得と画像展開は1区画ずつ。移動後は新しい候補を優先し、旧位置の応答を取り付けない。
   function detail(pos,range=film?225:mobile?88:150,count=film?17:mobile?(lightweight?2:3):7){
+    // 入口と地点の切替時は、正面の印刷面も形状の取得と同時に開始。
+    const sign=reborn.prepareSigns(pos)
+    const request=loadDetail(pos,range,count)
+    return sign?Promise.all([request,sign]).then(()=>{}):request
+  }
+  function loadDetail(pos,range,count){
     rank(pos)
     const margin=film?0:4
     const priority=g=>g.d-(g.hi||g===loading?.g?Math.min(g.d,margin):0)
@@ -625,6 +631,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       renderer.setRenderTarget(post.rt)
       try{
         if(initial&&renderer.extensions.has('KHR_parallel_shader_compile')){
+          if(mobile&&renderer.isWebGLRenderer&&!modelSignal.aborted)light.prepareShadow()
           if(mobile&&renderer.isWebGLRenderer){
             // 柵は影の生成後に戻るので、モデルの表示状態には触れず準備対象に含める。
             if(!meshFence.frustumCulled||frustum.intersectsObject(meshFence)||reflected?.intersectsObject(meshFence))batch.children.push(meshFence)

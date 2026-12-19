@@ -18,7 +18,7 @@ const vert=`
  }
 `
 const poolShader=air+waterLight+seaColour+`
- uniform sampler2D reflection;
+ uniform sampler2D reflection,wood;
  uniform mat4 mirrored;
  uniform float kind;
  varying vec3 P;
@@ -38,6 +38,8 @@ const poolShader=air+waterLight+seaColour+`
    float v=Q.y;
    vec2 q=Q;
    float amp=kind==0.?(.452+.634*exp(-v*2.)):kind==1.?.391:kind==2.?.264:kind==4.?.182:.077;
+   bool timberFloor=kind==1.&&q.x<-.5;
+   if(timberFloor)amp=.209;
    float fall=smoothstep(.67,1.,sin(v*82.-time*18.1));
    float h=wave(p);
    vec2 gradient=(vec2(wave(p+vec2(.004,.0)),wave(p+vec2(.0,.004)))-h)*250.;
@@ -78,6 +80,30 @@ const poolShader=air+waterLight+seaColour+`
    if(kind==2.)c+=power*vec3(1.,.628,.345)*(.058+.094*edge);
    if(kind==3.)c*=.29;
    float f=mix(.29,.58,power)+.64*reflectance;
+   if(timberFloor){
+     // 共創前の浅い水。反射と屈折を別々に計算し、木目を水面の揺れとともに見せる。
+     // 白縁と木目の実測範囲に円弧を合わせ、水中に見える繊維を長手と直交方向に割り付ける。
+     vec2 loc=p-vec2(304.537257,-173.419919);
+     vec2 d=vec2(dot(loc,vec2(.28497956,-.95853359))-7.475,
+                 12.326-dot(loc,vec2(.95853359,.28497956)));
+     vec3 refraction=refract(-view,n,.7502);
+     d+=.036*vec2(dot(refraction.xz,vec2(.28497956,-.95853359)),
+                   -dot(refraction.xz,vec2(.95853359,.28497956)));
+     vec2 rings=vec2(atan(d.x,d.y)*9.91,length(d)-9.905);
+     // 材の繰返しをずらし、斜めに見るほど細線だけを画素幅に応じてならす。
+     float strip=floor(rings.y*9.3);
+     float shift=fract(.295*strip+.137*strip*strip);
+     vec2 boardUV=rings*vec2(.306,.637);
+     vec3 board=texture2D(wood,boardUV).rgb;
+     vec2 fibre=rings*vec2(.58,3.46);
+     vec3 thread=textureGrad(wood,fibre+vec2(.36+shift,.23),dFdx(fibre),dFdy(fibre)).rgb;
+     float seam=abs(fract(rings.y*9.3+.5)-.5);
+     float fw=max(fwidth(rings.y)*9.3,.003);
+     float joint=(1.-smoothstep(.002,.009+fw*.56,seam))*min(1.,.013/fw);
+     vec3 wet=clamp((board*.581+thread*.419-vec3(.605,.466,.333))*2.04+vec3(.682,.512,.398),.045,.94);
+     c=wet*(1.-.34*joint)*mix(1.,.164,power)+vec3(.105,.052,.026)*power;
+     f=clamp(.019+.971*reflectance,.02,.977);
+   }
    if(kind==4.){
      vec2 uo=Q-vec2(.842,-.67);
      float along=atan(uo.x,-uo.y)*21.;
@@ -191,7 +217,9 @@ export async function basins(scene,light,shared){
  const plans=await readModel('model/basins.json')
  const layer=new T.Group(),water=new T.Group()
  scene.add(layer,water)
- const curb=batch(layer,light.material(5,null,[.88,.92,.98]))
+ const rimFinish=light.material(5,null,[.88,.92,.98])
+ const curb=batch(layer,rimFinish)
+ let rebornEdge
  const stands=batch(layer,light.material(5,null,[.82,.87,.99]),new T.SphereGeometry(.5,20,15))
  const led=[],zones=[]
  function apron(kind,paths,{pos=[],idx=[],uv=[]}={}){
@@ -349,7 +377,9 @@ export async function basins(scene,light,shared){
  }
  {
    // E02 の入口側の水盤。水中灯・反射・水面の揺らぎを既存処理に渡す。
-   apron(1,[],osakaPools(curb,led))
+   const {border,...shape}=osakaPools(curb,led,layer,rimFinish)
+   rebornEdge=border
+   apron(1,[],shape)
  }
  {
    const {b}=plans.P34
@@ -404,6 +434,7 @@ export async function basins(scene,light,shared){
     mesh.visible=bounds.distanceToPoint(p)<136&&frustum.intersectsSphere(bounds)
     on||=mesh.visible
    }
+   rebornEdge.visible=on&&rebornEdge.boundingSphere.distanceToPoint(p)<124
    layer.visible=on
    return on
  }}

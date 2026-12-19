@@ -216,9 +216,41 @@ export function shores(raw,plan,landscape){
 export function finishShore(mat){
   const anchor='float lambert=sat(dot(n,sun));'
   if(!mat.fragmentShader.includes(anchor))throw Error('地表照明の挿入位置が不一致です')
+  // 385の同じ道を両側へたどり、384・386の横断線で材を切り替える。色は境界の1画素だけで分ける。
+  const edge='      vec3 lining=mix(terrazzo,loam,smoothstep(.03,.71,leafCover));'
+  const head='  vec3 base=tint*col;'
+  if(!mat.fragmentShader.includes(edge)||!mat.fragmentShader.includes(head))throw Error('森の外縁の挿入位置が不一致です')
+  mat.fragmentShader=mat.fragmentShader.replace(head,head+' float westWalk=0.,westEnd=10.,westOuter=10.;').replace(edge,`
+      if(P.x<10.&&P.z< -86.&&P.x> -28.&&P.z> -139.){
+        // 横筋の暗部中心は10cm集計で北9本、西11本。路面を横切る線を両端の見切りとする。
+        westEnd=max(.98756*(P.x-4.26875-.159233*(P.z+134.1)),.90276*(P.z+92.64503+.476462*(P.x+19.5)));
+        float arc=length(P.xz-vec2(2.81538,-106.64112))-27.38370;
+        if(P.x> -4.&&P.z< -126.)arc=-P.z-134.122-.203*P.x+.0094*P.x*P.x;
+        if(westEnd<4.6&&arc<2.45&&arc> -3.6){
+          float side=max(arc,-arc-2.06);
+          float aa=max(.0005,.5*fwidth(side));
+          westOuter=arc;
+          westWalk=1.-smoothstep(-aa,aa,side);
+          // 見切りより先の細道と内岸で、外縁の距離を既存の林床と園路の区分値へ連続に戻す。
+          float endJoin=smoothstep(1.26,4.6,westEnd);
+          float lipJoin=smoothstep(.84,1.48,side);
+          float bed=smoothstep(-1.95,-.84,arc);
+          float dry=max(smoothstep(-3.3,-1.62,westEnd),bed);
+          float join=max(max(endJoin,lipJoin),1.-dry);
+          if(join<1.){
+            float contour=mix(side,leafCover-.37,join);
+            float landAA=mix(aa,.34,join);
+            leafCover=clamp(.37+.34*contour/landAA,0.,1.);
+            float strip=mix(-side,footpath-.5,join);
+            footpath=clamp(.5+.5*strip/mix(aa,.5,join),0.,1.);
+          }
+        }
+      }
+`+edge)
   mat.vertexShader='attribute vec3 bankInk; varying vec3 shoreData;\n'+mat.vertexShader.replace('void main(){','void main(){shoreData=bankInk;')
   mat.fragmentShader='varying vec3 shoreData;\n'+mat.fragmentShader.replace(anchor,`
-    if(max(shoreData.r,shoreData.b)>.003){
+    bool onWest=P.x<5.&&P.z< -91.&&(P.z< -116.||P.x< -15.);
+    if(max(shoreData.r,shoreData.b)>.003||(westWalk>0.&&westEnd<.35)){
       vec2 uv=P.xz+vec2(.39,.53)*P.y;
       vec3 grit=texture2D(grain,uv*1.729).rgb;
       vec3 fleck=texture2D(grain,uv*5.442).rgb;
@@ -231,7 +263,32 @@ export function finishShore(mat){
       contrast*=mix(1.,facet,shoreData.r);
       vec3 stoneFace=mix(vec3(.148,.136,.118),vec3(.725,.68,.632),shoreData.g)*contrast;
       vec3 wash=mix(vec3(.44,.42,.40),vec3(.725,.685,.646),shoreData.g)*contrast;
-      base=mix(base,wash*(1.-.27*damp),shoreData.b);
+      float washArea=shoreData.b;
+      // 385-1・4。西水盤のうち、岸の実測で浅い水から園路まで続く粒状面だけ。
+      if(onWest&&shoreData.r<.04&&(westWalk>0.||shoreData.b>.003)){
+        float span=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
+        float chips=noise2(P.xz*58.4)*(1.-smoothstep(.014,.056,span));
+        chips+=.66*noise2(P.xz*117.2)*(1.-smoothstep(.006,.026,span));
+        float tone=mix(.69,shoreData.g,smoothstep(.02,.72,shoreData.b));
+        wash=vec3(1.024,1.,1.091)*(.446+.215*tone)*contrast*(1.+.585*chips);
+        if(westOuter<2.){
+          float aa=max(.0005,.5*fwidth(westEnd));
+          float pavingLimit=1.-smoothstep(-aa,aa,westEnd);
+          washArea=max(westWalk,shoreData.b*(1.-smoothstep(-.6,-.25,westOuter)))*pavingLimit;
+          float joint=clamp((min(westEnd+aa,.026)-max(westEnd-aa,-.026))/(aa*2.),0.,1.);
+          wash*=1.-.34*joint;
+          base*=1.-westWalk*.34*joint;
+        }
+        // 385-4の手前を斜めに横切る濃い筋。植込みにも水面にも延長しない。
+        float s=P.x+18.572;
+        float d=P.z+122.202+.091*min(s,0.)-1.2553*clamp(s,0.,.116)-.5570*max(s-.116,0.);
+        float band=.022+.005*grit.g;
+        float aa=max(.0005,.5*fwidth(d)),aaX=max(.0005,.5*fwidth(s));
+        float dark=max(0.,min(d+aa,band)-max(d-aa,-band))/(2.*aa);
+        dark*=smoothstep(-.274-aaX,-.274+aaX,s)*(1.-smoothstep(1.484-aaX,1.484+aaX,s));
+        wash*=1.-.29*dark;
+      }
+      base=mix(base,wash*(1.-.27*damp),washArea);
       base=mix(base,stoneFace*(1.-.23*damp),shoreData.r);
       occ*=1.-shoreData.r*(.068+.134*damp);
       gloss=mix(gloss,.094+.146*damp,max(shoreData.b,shoreData.r));

@@ -732,39 +732,63 @@ export function entryPage(nav,width){
   return page
 }
 
-// RL-mid04・03の77番柱。判読できない原版の細字は転記せず、同じ棟台帳を索引に使う。
+// RL-mid03・04の両端、会期散策1085.093秒の広い面。向きを変えても文字は正立。
 export function mapAt77(face){
-  if(face===0){
-    const [page,c]=plate(448,1024)
-    line(c,330,184,398,184,5,ink)
-    for(const dz of [-15,15])line(c,398,184,379,184+dz,5,ink)
-    for(const [i,k] of ['#bb766c','#b0a550','#716283','#92ae6b','#4b7191'].entries()){
-      mark(c,232+i%3*63+(i>2?63:0),244+Math.floor(i/3)*62,24,k)
-    }
-    pill(c,333,366,117,47,'#368d72')
-    for(const x of [308,366])mark(c,x,423,20,ink)
-    return page
-  }
-  const [page,c]=plate(512,1024)
-  const a=-Math.PI/2-.817,co=face*Math.cos(a)*1.19,si=face*Math.sin(a)*1.19
-  const x=face===1?143:369,y=face===1?160:646
-  const tx=x-221.095*co+232.498*si,tz=y-221.095*si-232.498*co
+  const wide=face===0
+  const [page,c]=plate(wide?860:448,1024)
+  const angle=wide?Math.PI-.817:-Math.PI/2-.817+(face<0?Math.PI:0)
+  const scale=wide?1.57:1.55,co=Math.cos(angle)*scale,si=Math.sin(angle)*scale
+  const x=wide?395:face===1?127:321,y=wide?310:face===1?153:624
+  const tx=x-221.04*co+232.47*si,tz=y-221.04*si-232.47*co
+  const l=wide?215:6,t=6,r=wide?651:442,b=wide?1018:805
   c.save()
-  c.beginPath();c.rect(6,6,500,792);c.clip()
+  c.beginPath();c.rect(l,t,r-l,b-t);c.clip()
   c.transform(co,si,-si,co,tx,tz)
-  c.fillStyle='#c3ddee';c.fillRect(-1500,-1400,3000,2800)
-  mark(c,0,0,328,'#f4f0e4')
+  c.fillStyle='#f0d7dc';c.fillRect(-900,-900,1800,1800)
+  // 会場全体図と同一の水際。東側の岸とリング内側の区分を分離。
+  c.beginPath()
+  for(const [u,v] of [[-652,12],[359,307],[129,639],[-393,598]])c.lineTo(u,v)
+  c.closePath();c.fillStyle='#accce3';c.fill()
+  mark(c,0,0,321,'#c3e0d6')
+  // 東側の円形施設と通り。周辺棟の外形は会場台帳を使用。
   buildings(c,true)
+  c.strokeStyle='#96aabd';c.lineWidth=1.4
+  c.beginPath();c.arc(0,0,322,0,Math.PI*2);c.stroke()
   c.restore()
   const points=catalog.map(([code,name,u,v])=>[code,name,tx+co*u-si*v,tz+si*u+co*v])
-    .filter(([, ,u,v])=>u>9&&u<502&&v>9&&v<795)
-  labels(c,points,8,8,504,797,x,y,13,[])
-  here(c,x,y,108)
-  line(c,6,800,506,800,2,'#999995')
-  table(c,points,15,812,355,197,2)
-  c.save();c.beginPath();c.rect(376,817,129,189);c.clip()
-  c.translate(452,919);c.scale(.136,.136);buildings(c)
-  mark(c,221,232.52,28,'#bf1941');c.restore()
+    .filter(([, ,u,v])=>u>l+2&&u<r-2&&v>t+2&&v<b-2)
+  labels(c,points,l+2,t+2,r-2,b-2,x,y,12,[])
+  here(c,x,y,wide?84:76)
+  // 下部の小さい全体図も大きい図と同じ向き。赤い点だけは77番柱の測点。
+  function inset(i,j,w,h){
+    c.save();c.beginPath();c.rect(i,j,w,h);c.clip()
+    c.translate(i+w/2,j+h/2);c.rotate(angle)
+    const k=Math.min(w,h)/1160
+    c.scale(k,k)
+    buildings(c)
+    mark(c,221.04,232.47,39,'#fff');mark(c,221.04,232.47,28,'#bd1942')
+    c.restore()
+  }
+  if(wide){
+    // 右上の行先。黄系の文字、緑の番号、黒丸内部は潰れているので空ける。
+    line(c,791,236,833,236,5,ink)
+    for(const dz of [-14,14])line(c,833,236,816,236+dz,5,ink)
+    for(const [u,v,key] of [[690,294,'S'],[750,294,''],[810,294,'X'],[750,356,'L'],[810,356,'W']]){
+      mark(c,u,v,25,key?tones[key]:'#b9ac56')
+      if(key)text(c,key,u,v+1,29,'center','#fff',38)
+    }
+    pill(c,780,420,113,48,tones.P)
+    text(c,'P',750,421,28,'center','#fff',34)
+    for(const u of [768,815])mark(c,u,483,19,ink)
+    line(c,680,630,833,630,1.5,'#b8b9bd')
+    // 左下の二列。細字は同範囲の施設名から作図。
+    table(c,points,14,747,192,249,2)
+    inset(666,865,181,135)
+  }else{
+    line(c,6,807,442,807,1.6,'#a2a3a5')
+    table(c,points,10,820,305,184,3)
+    inset(317,833,128,164)
+  }
   return page
 }
 

@@ -414,7 +414,27 @@ async function start(){
     }else{
       if(params.has('inside')&&!params.has('venue')&&params.get('inside')==='P12')go(spots[4])
       if(params.has('spot')&&spots[+params.get('spot')-1])go(spots[+params.get('spot')-1])
-      if(params.has('venue'))go(chart.all.find(s=>s.code===params.get('venue').toUpperCase()||s.code===params.get('venue')))
+      if(params.has('venue')){
+        const code=params.get('venue'),s=chart.all.find(s=>s.code===code.toUpperCase()||s.code===code)
+        const observed={"cradle":["E02",[349.62551,1.61492,-152.7686],[349.60948,1.49827,-154.42194],52],"west":["E10",[332.52372,1.56425,66.52642],[336.43187,1.56196,67.37866],77.56],"mural":["E01",[317.39779,1.14988,-209.64238],[316.80366,0.97703,-208.85681],60.07],"basin":["E02",[310.26685,1.23051,-184.14647],[310.0444,0.98445,-183.20309],59.79],"stage-june":["E02",[306.618,1.46,-173.058],[306.135,1.34,-171.738],42]}
+        const key=params.get('view'),camera=Object.hasOwn(observed,key)&&observed[key]
+        if(camera&&camera[0]===s?.code){
+          let [,p,t,fov]=camera
+          const aspect=innerWidth/Math.max(1,innerHeight)
+          if(key==='cradle'){
+            // 板を正面から見て、縦持ちでも左右の縁が入る位置から散策を開始する。
+            const scale=Math.max(1,(1.28/aspect)**.58)
+            const span=aspect*Math.min(Math.tan(48*Math.PI/180),Math.tan(fov*Math.PI/360)*scale)
+            const d=Math.min(4.1,Math.max(1.72,1.304/span))
+            p=[349.496-.056*d,1.67,-154.436+.99843*d]
+            t=[349.496,1.53,-154.436]
+          }else if(key==='mural'&&aspect<.8){
+            // 縦長の画面では壁画と扉の境に視線を向ける。
+            t=[316.646,1.044,-209.006]
+          }
+          go({...s,mode:'walk',p,t,street:[p,t],rise:0,fov})
+        }else go(s)
+      }
       if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
       if(stop)return
       if((params.has('hour')||params.has('sun'))&&(params.has('spot')||params.has('venue')))await clock.init(params)

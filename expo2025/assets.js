@@ -1,5 +1,6 @@
 // 変換/版指定.mjs で生成
 const hashes={
+  "model/osaka-stage-guide.webp": "0df0c3130c",
   "model/osaka-ale-guide.webp": "f05bf5fe01",
   "model/osaka-water-guide.webp": "b660de7ac8",
   "model/kansai-lines.dat": "7dd44f1257",
