@@ -84,10 +84,34 @@ export function moverRoute(p,stopIndex,accent){
    p.restore()
 }
 
-function printFace(k,back=false){
+// 筐体と印刷の表示を揃える。遠景でも同じ原稿を縮小作図し、近景の解像度は維持。
+// 画面外・深度パスでは作図しない。携帯の転送後は画像寸法を判定に使わない。
+export function rangePrint(tex,face,paint,near,keep){
+ let detail=0,next=0
+ function release(){
+   if(!detail)return
+   tex.dispose();tex.image=null;tex.onUpdate=null;detail=0
+ }
+ face.onBeforeRender=(_renderer,_scene,_camera,_geometry,material)=>{
+   if(material!==face.material||!next||detail===next)return
+   release()
+   tex.image=paint(next)
+   detail=next
+   fixedPrint(tex)
+   tex.needsUpdate=true
+ }
+ return (distance2,visible)=>{
+   face.visible=visible
+   next=visible?(distance2<near*near||(detail===1&&distance2<keep*keep)?1:.125):0
+   if(!visible||(detail===1&&next!==1))release()
+ }
+}
+
+function printFace(k,back=false,ratio=1){
  const a=document.createElement('canvas')
- a.width=448;a.height=1456
+ a.width=448*ratio;a.height=1456*ratio
  const p=a.getContext('2d'),ink='#30333f'
+ p.scale(ratio,ratio)
  p.fillStyle='#f8f8f6';p.fillRect(0,0,448,1456)
  function label(s,x,y,font){
   p.fillStyle=ink;p.font='500 '+font+'px sans-serif';p.textAlign='center';p.fillText(s,x,y)
@@ -218,6 +242,7 @@ function printFace(k,back=false){
    // 116-2・118-1は4列目に赤帯。距離値が潰れるため90mを転用しない。
    const stopIndex=k===2?3:4
    if(k===3)label('90m',224,892,52)
+   p.resetTransform()
    moverRoute(p,stopIndex,'#cd3855')
   }
  }
@@ -312,11 +337,11 @@ function makePosts(scene,light,rows){
   }
   const texture=new T.Texture();texture.anisotropy=4
   const side=new T.Mesh(new T.PlaneGeometry(.889,2.911),light.material(10,texture,[1,1,1]))
-  side.position.set(0,1.814,.212);post.add(side);faces.push([texture,side,()=>printFace(k)])
+  side.position.set(0,1.814,.212);post.add(side);faces.push([texture,side,ratio=>printFace(k,false,ratio)])
   if(k===1||k===3||k===5||k===7){
    const reverse=k===7?texture:new T.Texture();reverse.anisotropy=4
    const rear=new T.Mesh(side.geometry,light.material(10,reverse,[1,1,1]))
-   rear.position.set(0,1.814,-.212);rear.rotation.y=Math.PI;post.add(rear);faces.push([reverse,rear,()=>printFace(k,true)])
+   rear.position.set(0,1.814,-.212);rear.rotation.y=Math.PI;post.add(rear);faces.push([reverse,rear,ratio=>printFace(k,true,ratio)])
   }
   shade(x,z,.916,.417,.53,-t,.004,.186)
  }
@@ -385,24 +410,17 @@ function crossingPost(scene,light){
 export function eastPlazaPosts(scene,light){
  let crossing
  const original=makePosts(scene,light,bases.slice(0,3))
- const pending=original.faces.filter(([tex])=>!tex.image)
- for(const [tex,face]of original.faces){
-  if(tex.image)fixedPrint(tex)
-  else face.visible=false
- }
+ const pending=original.faces.map(([tex,face,draw])=>[face.parent,rangePrint(tex,face,draw,100,125)])
  const extra=[...bases.slice(3),eastRest,villageName],cache=[]
  return p=>{
   const near=(p.x-370.426)**2+(p.z+79.258)**2+p.y*p.y<110**2
   if(near&&!crossing)crossing=crossingPost(scene,light)
   if(crossing)crossing.visible=near
-  for(const [tex,face,draw]of pending){
-   const q=face.parent.position
-   const r=(p.x-q.x)**2+(p.z-q.z)**2
-   if(r<100*100)loadFace(tex,face,draw)
-   else if(r>125*125){
-    if(tex.image){tex.dispose();tex.image=null}
-    face.visible=false
-   }
+  for(const [post,update]of pending){
+   const q=post.position
+   const r=(p.x-q.x)**2+(p.z-q.z)**2+p.y*p.y
+   post.visible=r<220*220
+   update(r,post.visible)
   }
   for(let i=0;i<extra.length;i++){
    const row=extra[i],r=(p.x-row[0])**2+(p.z-row[1])**2+p.y*p.y

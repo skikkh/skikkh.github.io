@@ -23,23 +23,52 @@ function rng(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)|0;retur
 const rand=rng(4601)
 function color(hex){return new T.Color(hex).convertLinearToSRGB()}
 export function batch(scene,material,geo=new T.BoxGeometry()){
-  const items=[]
-  const o=new T.Object3D()
+  // 行列の成分は転送先と同じ単精度で記録。各部材にMatrix4と配列を複製しない。
+  // 色は登録完了まで書き換わる場合があるため、元の参照を持つ。
+  const pages=[],palette=[]
+  const o=new T.Object3D(),up=V(0,1,0),dir=V(),tone=new T.Color()
+  let page,offset=0,next=16*8
+  function save(k){
+    if(!page||offset===page.length){
+      page=new Float32Array(next)
+      pages.push(page)
+      offset=0
+      next=Math.min(16*512,next*2)
+    }
+    o.updateMatrix()
+    o.matrix.toArray(page,offset)
+    offset+=16
+    palette.push(k)
+  }
   function put(x,y,z,w,h,d,k,a=0,pitch=0,roll=0){
     o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.set(pitch,a,roll,'YXZ')
-    o.updateMatrix();items.push([o.matrix.clone(),k])
+    save(k)
   }
   put.bar=(a,b,w,k,d=w)=>{
-    const mid=a.clone().lerp(b,.5)
-    o.position.copy(mid);o.scale.set(w,a.distanceTo(b)+.008,d)
-    o.quaternion.setFromUnitVectors(V(0,1,0),b.clone().sub(a).normalize())
-    o.updateMatrix();items.push([o.matrix.clone(),k])
+    o.position.copy(a).lerp(b,.5);o.scale.set(w,a.distanceTo(b)+.008,d)
+    o.quaternion.setFromUnitVectors(up,dir.copy(b).sub(a).normalize())
+    save(k)
   }
   put.add=()=>{
-    let m=new T.InstancedMesh(geo,material,items.length)
-    items.forEach(([a,k],i)=>{m.setMatrixAt(i,a);m.setColorAt(i,typeof k==='number'?color(k):k)})
+    const m=new T.InstancedMesh(geo,material,palette.length)
+    let written=0
+    for(const p of pages){
+      const values=p===page?p.subarray(0,offset):p
+      m.instanceMatrix.array.set(values,written)
+      written+=values.length
+    }
+    for(let i=0;i<palette.length;i++){
+      const k=palette[i]
+      m.setColorAt(i,typeof k==='number'?tone.set(k).convertLinearToSRGB():k)
+    }
     m.computeBoundingSphere();scene.add(m)
     return m
+  }
+  // 完成した配列を保持する入口専用。複数回addする組立には使わない。
+  put.close=()=>{
+    pages.length=palette.length=offset=0
+    page=undefined
+    next=16*8
   }
   return put
 }

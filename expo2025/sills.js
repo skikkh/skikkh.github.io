@@ -75,6 +75,7 @@ function kit(data,scene,light,letters){
   function add(){
     for(const fn of [box,metal,pipe,disk,lens,unit]){
       const mesh=fn.add()
+      fn.close()
       if(!mesh.count){g.remove(mesh)}
       else mesh.computeBoundingBox()
     }

@@ -1,5 +1,5 @@
 import {pane} from './reflecting-pane.js'
-import {fixedPrint} from './static-memory.js'
+import {rangePrint} from './east-plaza-posts.js'
 // 東ゲートを入って最初の植込み。公式108-3・4、109-2、06OC95892E。
 // 長手方向を u、東を向く板面を +v とする。カメラ方向には追従させない。
 import * as T from './lib/three.module.min.js'
@@ -38,7 +38,7 @@ function statueMap(scene,light,nav,batch,mobile){
       face.position.set(...point(plazaMap,u,floor+1.346,v))
       face.rotation.y=yaw-a
       face.name='東口の像の北西・'+kind
-      root.add(face);prints.push([tex,kind,face])
+      root.add(face);prints.push(rangePrint(tex,face,ratio=>statuePage(nav,kind,ratio),86,136))
     }
     add(sign<0?'周辺':'全体',0,sign*(d/2+.003),sign<0?Math.PI:0,w-.038)
     if(sign<0)add('案内記号',-w/2-.003,0,-Math.PI/2,d-.038)
@@ -74,16 +74,9 @@ function statueMap(scene,light,nav,batch,mobile){
   bar.add();shade.add()
   return p=>{
     const r=(p.x-x)**2+(p.z-z)**2+p.y*p.y
-    root.visible=r<145*145
-    for(const [tex,kind,face] of prints){
-      if(!tex.image&&r<86*86){
-        tex.image=statuePage(nav,kind)
-        fixedPrint(tex);tex.needsUpdate=true
-      }else if(tex.image&&r>136*136){
-        tex.dispose();tex.image=null
-      }
-      face.visible=!!tex.image
-    }
+    root.visible=r<220*220
+    for(const update of prints)update(r,root.visible)
+
   }
 }
 
@@ -248,6 +241,7 @@ export function entrySigns(scene,light,nav,batch,mobile){
   const maps=new T.Mesh(geo,light.material(10,tex,[1,1,1]))
   maps.name='東ゲートの全体図、周辺図と東西の案内印刷'
   maps.visible=false
+  const updateMaps=rangePrint(tex,maps,ratio=>entryPage(nav,(mobile?1792:2560)*ratio),90,140)
   g.add(maps)
   scene.add(g)
   return p=>{
@@ -256,18 +250,10 @@ export function entrySigns(scene,light,nav,batch,mobile){
     if(village)village.visible=close
     if(!display&&(p.x-eastWideCase[0])**2+(p.z-eastWideCase[1])**2<145**2&&p.y<68)display=eastWideDisplay(scene,light,nav,batch,mobile)
     if(display)display(p)
-    if(!nearStatue&&(p.x-plazaMap[0])**2+(p.z-plazaMap[1])**2+p.y*p.y<145*145)nearStatue=statueMap(scene,light,nav,batch,mobile)
+    if(!nearStatue&&(p.x-plazaMap[0])**2+(p.z-plazaMap[1])**2+p.y*p.y<220*220)nearStatue=statueMap(scene,light,nav,batch,mobile)
     if(nearStatue)nearStatue(p)
     const dist=(p.x-506.2)**2+(p.z+129.8)**2+p.y*p.y
-    g.visible=dist<154*154
-    if(!tex.image&&dist<90*90){
-      tex.image=entryPage(nav,mobile?1792:2560)
-      fixedPrint(tex)
-      tex.needsUpdate=true
-    }else if(tex.image&&dist>140*140){
-      tex.dispose()
-      tex.image=null
-    }
-    maps.visible=!!tex.image
+    g.visible=dist<220*220
+    updateMaps(dist,g.visible)
   }
 }

@@ -676,9 +676,10 @@ export function hikariDirectory(nav){
 
 // 東ゲート内・公式108-3、108-4。全体図と東側拡大図で別の縮尺、両面とも現在地は東ゲート内。
 // 地図は施設外形から再作図。小さい掲示類の読めない本文は枠と行の位置だけを残す。
-export function statuePage(nav,kind){
+export function statuePage(nav,kind,ratio=1){
   const side=kind==='案内記号'
-  const [page,c]=plate(side?448:896,1024)
+  const [page,c]=plate((side?448:896)*ratio,1024*ratio)
+  c.scale(ratio,ratio)
   if(side)information(c,false,true)
   else parkPlan(c,nav,kind==='全体',false,false,true,true)
   return page
@@ -859,4 +860,45 @@ function daichiIndex(c,points,a){
   buildings(c,true)
   c.strokeStyle='#b43646';c.lineWidth=9;c.strokeRect(-505,-283,570,318)
   c.restore()
+}
+
+// West-40。建物は既存の会場外形・施設一覧から再作図。端の細字やコードは補わない。
+export function westGatePage(c,kind){
+  const full=kind==='奥',side=kind==='短辺'
+  c.fillStyle=paper;c.fillRect(0,0,c.canvas.width,c.canvas.height)
+  if(side){
+    c.scale(c.canvas.width/448,c.canvas.height/1024)
+    information(c,false,true)
+    return
+  }
+  c.scale(c.canvas.width/896,c.canvas.height/1024)
+  const x=full?-600.791:-592.432,z=full?-240.955:-234.784,a=full?.581:2.231
+  const scale=full?.532:1.83,co=-Math.cos(a)*scale,si=Math.sin(a)*scale
+  const tx=full?459:94,tz=full?336:471
+  const u=full?0:x,v=full?0:z
+  const project=(i,j)=>[tx+co*(i-u)-si*(j-v),tz+si*(i-u)+co*(j-v)]
+  const w=full?896:497,h=full?653:1024
+  c.save();c.beginPath();c.rect(0,0,w,h);c.clip()
+  c.fillStyle='#e6ebf0';c.fillRect(0,0,w,h)
+  c.save();c.translate(tx,tz);c.rotate(Math.PI-a);c.scale(scale,scale);c.translate(-u,-v)
+  buildings(c,true)
+  c.restore()
+  const [cx,cz]=project(x,z)
+  const points=catalog.map(([code,name,i,j])=>[code,name,...project(i,j)])
+  labels(c,points,4,4,w-4,h-4,cx,cz,full?8:13,[])
+  here(c,cx,cz,full?59:78)
+  c.restore()
+  if(full){
+    eastIndex(c,catalog,16,663,862,346,7,true)
+  }else{
+    const local=points.filter(([code,,i,j])=>code[0]==='W'||(i>0&&i<w&&j>0&&j<h))
+    eastIndex(c,local,512,179,367,177,2,true)
+    line(c,511,367,875,367,1,'#8c939a')
+    eastIndex(c,points.filter(([code,,i,j])=>code[0]!=='W'&&j<1050&&j>0&&i>w&&i<895),512,383,364,184,2,true)
+    eastIndex(c,points.filter(([k])=>k[0]==='L'),516,781,227,199,2,true)
+    c.save();c.beginPath();c.rect(750,765,134,227);c.clip()
+    c.translate(813,876);c.rotate(Math.PI-a);c.scale(.135,.135)
+    buildings(c);mark(c,x,z,36,'#fff');mark(c,x,z,24,'#c42546')
+    c.restore()
+  }
 }

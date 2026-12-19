@@ -1,3 +1,5 @@
+import {westGatePage} from './ring-directory.js'
+import {fixedPrint} from './static-memory.js'
 import {moverRoute} from './east-plaza-posts.js'
 import {observedTerminal} from './guide-display.js'
 import * as T from './lib/three.module.min.js'
@@ -85,7 +87,7 @@ function directions(ctx){
 }
 
 // 平面の印刷だけを初回の近景表示時に作図する。深度パスでは生成しない。
-function face(S,light,name,geometry,width,height,draw){
+function face(S,light,name,geometry,width,height,draw,fixed=false){
  const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
  mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2
  const panel=new T.Mesh(geometry,mat)
@@ -95,7 +97,7 @@ function face(S,light,name,geometry,width,height,draw){
    const paper=document.createElement('canvas')
    paper.width=width;paper.height=height
    draw(paper.getContext('2d',{alpha:false}))
-   tex.image=paper;tex.anisotropy=2;tex.needsUpdate=true
+   tex.image=paper;if(fixed)fixedPrint(tex);tex.anisotropy=2;tex.needsUpdate=true
  }
  S.near.add(panel)
  return panel
@@ -437,7 +439,188 @@ function westPanel(S,light){
  occlude(0,-.36,1.5,.85);stop(-.361,-.36,.361,-.36,.425)
 }
 
+// 06OC95870B・871BとWest-40。2基の地図は互いに別で、見えた面だけ作図。
+function westGateSigns(S,light){
+ for(const [x,z,a,k,sign] of [[-600.791,-240.955,.581,'奥',1],[-592.432,-234.784,2.231,'手前',-1]]){
+   const {box,p,occlude,stop}=frame(S,x,z,a)
+   box(0,.15,0,1.62,.3,.815,0x414351)
+   box(0,1.347,0,1.756,2.08,.904,white)
+   for(const y of [.309,2.389])box(0,y,0,1.766,.024,.914,iron)
+   for(const i of [-1,1])for(const j of [-1,1])box(.871*i,1.347,.445*j,.02,2.06,.021,iron)
+   const front=face(S,light,'西門・地図'+k,new T.PlaneGeometry(1.717,2.044),896,1024,c=>westGatePage(c,k),true)
+   front.position.copy(p(0,-.455,1.347));front.rotation.y=Math.PI-a
+   const info=face(S,light,'西門・案内記号'+k,new T.PlaneGeometry(.865,2.044),352,816,c=>westGatePage(c,'短辺'),true)
+   info.position.copy(p(.881*sign,0,1.347));info.rotation.y=sign*Math.PI/2-a
+   stop(-.426,0,.426,0,.452);occlude(0,0,1.64,.83)
+ }
+ // 同日の測量には残らない手前の仮設札。957-0の四隅と反対の脚で推定。
+ const a=-1.024,{box,p,occlude,stop}=frame(S,-596.731,-240.34,a)
+ const b=.312,h=1.318,tilt=Math.atan(b/h)
+ for(const side of [-1,1]){
+   for(const i of [-1,1]){
+     S.bar.bar(p(i*.382,side*b,.014),p(i*.382,0,h),.032,white)
+     occlude(i*.382,side*b,.053,.053)
+   }
+   box(0,.024,b*side,.761,.014,.016,white)
+   box(0,.758,side*b*(1-.758/h),.738,1.085,.019,white,-side*tilt)
+   box(0,.226,side*b*(1-.226/h),.775,.033,.032,white,-side*tilt)
+ }
+ box(0,h,0,.795,.036,.06,foot)
+ box(0,.064,0,.448,.128,.24,0x767777)
+ box(0,.15,0,.301,.044,.11,foot)
+ const f=face(S,light,'西門・脚付掲示',new T.PlaneGeometry(.72,1.048),240,352,c=>{
+   c.fillStyle='#f5f3f4';c.fillRect(0,0,240,352)
+   c.fillStyle='#9e6c7c';c.fillRect(7,43,83,6)
+   c.fillStyle='#504d5a';c.fillRect(55,56,18,13)
+   c.fillStyle='#32749e';c.fillRect(5,139,230,16)
+   c.fillStyle='#e5e7ec';c.fillRect(83,174,145,142)
+   c.fillStyle='#d0d5df';c.fillRect(83,174,145,17)
+ },true)
+ f.position.copy(p(0,b*(1-.758/h)+.013,.758));f.rotation.set(-tilt,-a,0,'YXZ')
+ stop(-.092,0,.092,0,.313);occlude(0,0,.45,.25)
+}
+
+// West-40とWest-21。上下の行先の詳細は写真で潰れている。色帯の数字は未確定。
+function westGuide(S,light,gate){
+ const [x,z,a,h]=gate?[-598.58,-239.8,.583,3.34]:[-334.008,-154.141,2.028,3.85]
+ const {box,p,occlude,stop}=frame(S,x,z,a),y=(h+.328)/2
+ box(0,.164,0,1.092,.328,.405,0x444650)
+ box(0,y,0,1.2,h-.328,.48,white)
+ for(const t of [.329,h])box(0,t,0,1.208,.023,.497,iron)
+ for(const u of [-.593,.593])for(const v of [-.233,.233])box(u,y,v,.019,h-.33,.019,iron)
+ occlude(0,0,1.12,.436);stop(-.36,0,.36,0,.24)
+ const f=face(S,light,gate?'西門・誘導':'球体前・誘導',new T.PlaneGeometry(1.163,h-.356),448,gate?1140:1328,c=>{
+   c.fillStyle='#f5f5f5';c.fillRect(0,0,448,c.canvas.height)
+   function arrow(x,y,t){
+     c.save();c.translate(x,y);c.rotate(t);c.lineWidth=7;c.lineJoin='round'
+     c.strokeStyle='#2a2c39';c.beginPath();c.moveTo(-32,0);c.lineTo(32,0);c.lineTo(6,-24);c.moveTo(32,0);c.lineTo(6,24);c.stroke();c.restore()
+   }
+   function badge(x,y,w,col,letter){
+     c.fillStyle=col;c.beginPath();c.roundRect(x-42,y-42,w,84,42);c.fill()
+     if(letter){c.fillStyle='#fff';c.font='bold 48px sans-serif';c.textAlign='center';c.textBaseline='middle';c.fillText(letter,x,y+2)}
+   }
+   const green='#89bc5e',blue='#36618d'
+   function rule(y){c.fillStyle='#b7bac1';c.fillRect(24,y,400,2)}
+   if(gate){
+     arrow(60,55,Math.PI)
+     for(const [i,[col,letter]] of [[blue,'W'],['#de8851','S'],['#50a9d3','C'],['#b1c966',''],['#84618e','X'],['#2e9b85','P'],['#ce455c','E']].entries())
+       badge(63+i%4*105,145+Math.floor(i/4)*99,84,col,letter)
+     rule(636);arrow(385,691,0);badge(383,778,84,green,'L')
+   }else{
+     arrow(59,62,-Math.PI/2);badge(64,159,84,green,'L')
+     rule(538);arrow(63,613,Math.PI);badge(65,700,181,blue,'W')
+     rule(840);arrow(383,893,0);badge(288,977,137,blue,'W')
+   }
+ },true)
+ f.position.copy(p(0,-.243,y));f.rotation.y=Math.PI-a
+}
+
+
+// 951-0の正面と951-1の斜め。一般施設207のガラス面の位置に合わせる。
+// 入口、窓、厨房、店内の什器は変更しない。8枚を一つの近景メッシュにまとめる。
+function westShopWindow(S,light){
+ const angle=Math.atan2(-.667,-1),{p}=frame(S,-619.862,-213.754,angle)
+ const xyz=[],uv=[],indices=[]
+ const centers=[-9.15,-8.09,-6.984,-5.805,-4.647,-3.488,2.167,3.355]
+ for(const [i,u]of centers.entries()){
+   const w=[.93,.957,.913,1.005,1.034,1.012,.982,.996][i]
+   const b=.117,h=i<3?1.236:i===7?1.826:2.148
+   const start=xyz.length/3
+   for(const [x,y] of [[0,0],[1,0],[1,1],[0,1]]){
+     xyz.push(...p(u+(x-.5)*w,.013,b+y*h).toArray())
+     uv.push((i*208+1+x*206)/1664,(1+y*(i<3?212:i===7?322:382))/384)
+   }
+   indices.push(start,start+1,start+2,start,start+2,start+3)
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2));geo.setIndex(indices)
+ face(S,light,'西門・店頭のメニュー',geo,1664,384,c=>{
+   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+   const oval=(x,y,w,h,color)=>{c.beginPath();c.ellipse(x,y,w,h,0,0,2*Math.PI);c.fillStyle=color;c.fill()}
+   const red='#bd2542',dark='#302b3b',cream='#fff6d7',green='#8db550',blue='#194f84'
+   function title(s,x,y,size,col=dark,max=193){
+     c.font='bold '+size+'px sans-serif';c.textAlign='center';c.textBaseline='middle'
+     c.lineWidth=size*.07;c.strokeStyle=col===cream?dark:'#f2f2eb';c.strokeText(s,x,y,max)
+     c.fillStyle=col;c.fillText(s,x,y,max)
+   }
+   function vertical(s,x,y,size,col){
+     Array.from(s).forEach((k,i)=>title(k,x,y+i*size,size,col))
+   }
+   function bowl(x,y,r,fruit,base){
+     oval(x,y+24*r,68*r,23*r,'#d1d9df')
+     oval(x,y+14*r,60*r,29*r,base)
+     oval(x,y,61*r,19*r,'#fcf3eb')
+     oval(x,y-9*r,53*r,28*r,fruit)
+     oval(x+4*r,y-26*r,41*r,18*r,fruit)
+     oval(x-5*r,y-39*r,24*r,15*r,fruit)
+     for(const [i,j]of [[-23,-29],[21,-19],[3,-42],[-5,-8]])oval(x+i*r,y+j*r,10*r,5*r,'#fffef374')
+   }
+   function cone(x,y,r,color){
+     c.beginPath();c.moveTo(x-r*.62,y);c.lineTo(x+r*.62,y);c.lineTo(x,y+r*1.55);c.fillStyle='#ab7540';c.fill()
+     for(let i=0;i<4;i++)oval(x,y-i*r*.34,r*(.72-i*.13),r*.35,color)
+   }
+   for(let i=0;i<8;i++){
+     c.save();c.translate(i*208,0);c.beginPath();c.rect(0,0,208,384);c.clip()
+     rect(0,0,208,384,'#b4dbe9')
+     for(let x=0;x<208;x+=48)for(let y=0;y<384;y+=48){
+       rect(x,y,24,24,'#f9f9f983');rect(x+24,y+24,24,24,'#f9f9f983')
+     }
+     rect(0,338,208,46,'#47883d')
+     for(let x=0;x<208;x+=13){rect(x,338,7,46,'#87bc52');rect(x+1,338,2,46,'#acd476')}
+     if(i===0){
+       rect(42,222,114,104,'#eec354');rect(42,213,114,26,cream)
+       for(let x=55;x<156;x+=26)oval(x,214,16,10,'#fff7eb')
+       title('生',99,265,40,blue);vertical('生ビール',181,195,27,dark);title('Draft Beer',97,308,23)
+     }else if(i===1){
+       bowl(92,278,1.2,'#e7c376','#4b2730')
+       for(const [x,y,col]of [[51,235,'#cf4b26'],[98,242,'#64332c'],[121,218,'#f4ad4a'],[69,253,'#f9d9aa']])oval(x,y,21,21,col)
+       vertical('あんみつ',174,192,32,dark);title('Anmitsu',83,320,24,cream)
+     }else if(i===2){
+       bowl(97,277,1.18,'#fa8da6','#ae4854');oval(48,274,23,29,'#eede97')
+       title('氷',164,198,37,red);vertical('かき氷',167,238,31,red);title('Shaved Ice',87,316,22,cream)
+     }else if(i===3){
+       rect(0,0,208,158,'#f4e7de')
+       oval(85,62,75,40,cream);oval(101,62,55,33,'#945c38')
+       vertical('カレーライス',176,18,17,dark);title('Curry rice',67,103,19)
+       title('食事',50,138,40,red);title('メニュー',151,127,17);title('Meal',145,150,18)
+       bowl(93,272,1.23,'#ebd578','#cdddd2');oval(82,239,24,11,red)
+       vertical('冷やし中華',174,195,28,dark);title('Cold noodle',81,321,19)
+     }else if(i===4){
+       rect(0,0,208,337,'#e8cadd')
+       for(let j=0;j<3;j++){
+         rect(15,41+j*25,167,4,'#9b6a39')
+         for(let k=0;k<4;k++)oval(35+k*30,43+j*25,15,14,j===0?'#c98d4e':'#a26634')
+       }
+       title('DANGO',74,106,22);vertical('だんご',179,40,22,dark)
+       bowl(89,214,1.13,'#a79d63','#4d4850')
+       for(const [x,y]of [[43,209],[75,175],[108,189]])rect(x,y,28,31,'#718346')
+       vertical('わらびもち',173,154,26,dark);title('わらびもち',104,292,25);title('WARABI-MOCHI',102,320,19)
+     }else if(i===5){
+       rect(0,0,208,338,'#523c39');rect(0,0,208,76,'#322a3b')
+       title('芭蕉堂',111,48,35,cream)
+       oval(81,226,77,65,'#b88260');oval(66,253,58,20,'#7c5440')
+       bowl(68,294,.79,'#899360','#533931');vertical('わらびもち',169,184,25,cream)
+     }else if(i===6){
+       title('氷',83,71,78,red);vertical('かき氷',175,28,28,red)
+       rect(8,117,122,42,blue);title('TAKE OUT',69,141,19,cream,116)
+       for(const [j,col]of ['#edb138','#99b660','#904936','#e2a53e','#cb454b','#98b95d'].entries())
+         bowl(34+j%3*67,211+Math.floor(j/3)*76,.49,col,'#f7f4ed')
+       bowl(167,142,.48,'#eed967',dark)
+     }else{
+       rect(0,61,208,79,blue);title('Souvenirs',111,109,29,cream)
+       bowl(52,201,.68,'#af4747',cream);bowl(149,210,.55,'#e6b257',cream)
+       cone(42,300,22,'#d8726e');cone(97,300,22,'#fcf2e7');cone(159,288,31,green)
+     }
+     c.restore()
+   }
+ },true)
+}
+
 export function avenueFittings(section,light){
+ section('西門・店舗の窓の表示',S=>westShopWindow(S,light))
+ section('西門・二つの地図と誘導柱と立札',S=>{westGateSigns(S,light);westGuide(S,light,true)})
+ section('西通路・球体前の案内',S=>westGuide(S,light,false))
  section('西通路・乗場と可搬設備',S=>{westPassage(S,light);westPanel(S,light)})
  section('西の店舗前・乗場への誘導',S=>moverWest(S,light))
  section('西交通南・案内2基',S=>wayfinding(S,light))

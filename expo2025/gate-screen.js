@@ -1,4 +1,4 @@
-import {eastPlazaPosts,plazaPostBlocked} from './east-plaza-posts.js'
+import {eastPlazaPosts,plazaPostBlocked,rangePrint} from './east-plaza-posts.js'
 import {fixedPrint} from './static-memory.js'
 // 東119-4から120-2。方位と寸法は06OC95893E。机上の混雑情報等は掲出しない。
 import * as T from './lib/three.module.min.js'
@@ -307,6 +307,16 @@ function lettering(width){
   c.beginPath()
   for(const [x,y] of [[848,731],[765,856],[812,844],[794,942],[872,811],[827,819]])c.lineTo(x,y)
   c.fillStyle='#d02c3c';c.fill()
+  // East-026の下部銘板。上と下の色の差、区切り、四隅の留め具、右下の白枠。
+  // 原文とコードの内容は確認できていない。
+  const metal=c.createLinearGradient(601,1080,1016,1250)
+  metal.addColorStop(0,'#405c82');metal.addColorStop(.62,'#42597a');metal.addColorStop(1,'#344969')
+  square(600,1080,420,172,metal)
+  square(612,1153,394,2,'#889eb7')
+  c.strokeStyle='#c7d4e3';c.lineWidth=4;c.strokeRect(932,1171,65,63)
+  for(const x of [608,1011])for(const y of [1088,1243]){
+    c.fillStyle='#d5dce5';c.beginPath();c.arc(x,y,4,0,Math.PI*2);c.fill()
+  }
   return canvas
 }
 export function terminal(scene,light,batch,mobile){
@@ -336,7 +346,7 @@ export function terminal(scene,light,batch,mobile){
     return {p,b,ao,sign}
   }
   {
-    const {p,b,ao}=place(device)
+    const {p,b,ao,sign}=place(device)
     // 丸い角、下部の薄いステンレス座とガラス周縁の黒い目地を分離。
     const outline=new T.Shape()
     outline.moveTo(-.615,.041)
@@ -355,15 +365,11 @@ export function terminal(scene,light,batch,mobile){
     b(0,.038,0,1.215,.007,.298,0x303a43)
     b(0,1.8925,.153,.947,1.668,.009,0x060912)
     pane(scene,g,light,p(0,1.8925,.159),device[2],.914,1.631,mobile)
-    b(0,.790,.157,.958,.392,.009,0x8e9db2)
-    b(0,.790,.1615,.948,.383,.004,0x3e5673)
-    for(const u of [-.448,.448])for(const y of [.633,.944])b(u,y,.166,.013,.009,.007,0xe2e6ee)
-    // 写真で確認できた段組み。架空のQRや案内文、推定の放映内容は加えない。
-    for(const [y,w] of [[.911,.47],[.867,.67],[.815,.80],[.785,.58],[.754,.624],[.727,.56],[.695,.54],[.664,.61]]){
-      b(y>.85?0:-.41+w/2,y,.164,w,y>.9?.022:.006,.001,0x9caec6)
-    }
-    b(.342,.713,.164,.154,.133,.002,0x8297af)
-    b(.342,.713,.165,.138,.119,.002,0x546982)
+    // 119-4。青い下地から離した縁と薄い前板。ガラスの反射は従来どおり。
+    b(0,.790,.157,.958,.392,.009,0xadbcd2)
+    b(0,.790,.162,.944,.38,.004,0x41587b)
+    sign([[-.47,.601,.165],[.47,.601,.165],[.47,.979,.165],[-.47,.979,.165]],600,1080,420,172)
+    for(const u of [-.457,.457])for(const y of [.615,.965])b(u,y,.168,.014,.013,.007,0xd3deee)
     // East-071の0・1。反射面の反対側。白い細字は未判読。
     b(0,2.164,-.155,1.132,.918,.005,0x15253e)
     b(0,2.612,-.159,1.118,.019,.004,0x101c31)
@@ -423,7 +429,11 @@ export function terminal(scene,light,batch,mobile){
   tex.anisotropy=mobile?4:8
   const page=new T.Mesh(geo,light.material(10,tex,[1,1,1]))
   page.name='東ゲート広場案内所とAEDの表示面'
+  page.material.polygonOffset=true
+  page.material.polygonOffsetFactor=-1
+  page.material.polygonOffsetUnits=-3
   page.visible=false
+  const updatePage=rangePrint(tex,page,ratio=>lettering((mobile?768:1024)*ratio),71,115)
   g.add(page)
   scene.add(g)
   return p=>{
@@ -441,15 +451,7 @@ export function terminal(scene,light,batch,mobile){
     if(nearCarts&&!carts)carts=makeNorthCarts(scene,light,batch)
     if(carts)carts.visible=nearCarts
     const d=(p.x-470)**2+(p.z+84)**2+p.y*p.y
-    g.visible=d<132*132
-    if(!tex.image&&d<71*71){
-      tex.image=lettering(mobile?768:1024)
-      fixedPrint(tex)
-      tex.needsUpdate=true
-    }else if(tex.image&&d>115*115){
-      tex.dispose()
-      tex.image=null
-    }
-    page.visible=!!tex.image
+    g.visible=d<220*220
+    updatePage(d,g.visible)
   }
 }
