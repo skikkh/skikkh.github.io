@@ -66,6 +66,8 @@ export function courtRibbon(meshes,light){
  function piece(l,r,y,t,d,k,back=-.075){
    const a=[l,y,d],b=[r,y,d],c=[r,t,d],e=[l,t,d]
    const A=[l,y,back],B=[r,y,back],C=[r,t,back],E=[l,t,back]
+   // 下飾りの上の張出し材。窓のガラス側から見える裏面を閉じる。
+   if(back>-.01)quad(E,C,B,A,k)
    quad(a,b,c,e,k);quad(A,a,e,E,k);quad(b,B,C,c,k);quad(e,c,C,E,k);quad(A,B,b,a,k)
  }
  quad([lo,b,-.072],[hi,b,-.072],[hi,h,-.072],[lo,h,-.072],glass,1)
@@ -78,12 +80,13 @@ export function courtRibbon(meshes,light){
    piece(x-.034,x+.034,b+.074,h-.08,.022,wood)
  }
  piece(lo-.015,hi+.015,b-.045,b+.011,.106,dark,-.004)
- // 縦の細かい襞は描かず、軒下の緩い弛みを実形状で作る。
+ // 図4。緩い弛みは保持。上端を張出し材に固定し、裾の奥行だけを折る。
  const drop=x=>b-.207-.017*Math.sin(x*3.1)-.008*Math.cos(x*5.9)
- for(let i=0;i<48;i++){
-   const l=lo+i*(hi-lo)/48,r=lo+(i+1)*(hi-lo)/48
-   quad([l,drop(l),.128],[r,drop(r),.128],[r,b-.018,.11],[l,b-.018,.11],red)
-   quad([l,drop(l)-.016,.128],[r,drop(r)-.016,.128],[r,drop(r),.128],[l,drop(l),.128],gold)
+ const fold=i=>.116+.021*(i%2)+.004*Math.sin(i*.73)
+ for(let i=0;i<256;i++){
+   const l=lo+i*(hi-lo)/256,r=lo+(i+1)*(hi-lo)/256
+   quad([l,drop(l),fold(i)],[r,drop(r),fold(i+1)],[r,b-.018,.104],[l,b-.018,.104],red)
+   quad([l,drop(l)-.016,fold(i)],[r,drop(r)-.016,fold(i+1)],[r,drop(r),fold(i+1)],[l,drop(l),fold(i)],gold)
  }
  const geo=new T.BufferGeometry()
  for(const [id,list,stride]of [['position',pos,3],['uv',uv,2],['color',col,3]])geo.setAttribute(id,new T.Float32BufferAttribute(list,stride))

@@ -5,7 +5,7 @@ import {measure as primary} from './bands.js'
 import {bands} from './null2-records.js'
 const edges=[30,46,62,85,109,133,168,215,285]
 const gains=Float32Array.from({length:256},(_,k)=>10**((k*.25-58)/20))
-const loop=t=>Math.round((t-204.1*Math.floor(t/204.1))*1e8)/1e8%204.1
+const loop=t=>Math.round((t-217.3*Math.floor(t/217.3))*1e8)/1e8%217.3
 export function reading(t,night=false){
   if(night)return original(t,true)
   const sec=loop(t)
@@ -18,6 +18,8 @@ export function reading(t,night=false){
     state.sec=sec
     return state
   }
+  // 既存4区間と別の昼の記録。4.15〜17.35秒の間だけ。打音の同期を仮定しない。
+  if(sec>=204.1)return {sec,scene:5,second:sec-204.1+4.15,pitch:54,force:0,hit:0}
   const scene=sec<164.9?3:4
   const second=scene===3?sec-144.8+1.08:sec-164.9+1.74
   // 追加区間には音からの打撃判定を行わない。
@@ -27,6 +29,13 @@ export function reading(t,night=false){
 }
 export function measure(state,tones){
   const {scene,second}=state
+  if(scene===5){
+    for(let k=0;k<8;k++){
+      tones[k].power=0
+      tones[k].pitch=(edges[k]+edges[k+1])*.5
+    }
+    return
+  }
   if(scene<3){
     if(scene===1&&second>100.7)return primary({scene,second:100.7},tones)
     if(scene===0&&second>43.9)return primary({scene,second:43.9},tones)

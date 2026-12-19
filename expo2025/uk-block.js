@@ -82,17 +82,36 @@ export function ukBlock(meshes,light){
  void main(){
   if(P.y<captureFloor)discard;
   float on=max(night,smoothstep(.15,.8,after));
-  float incidence=clamp(dot(sun,vec3(-.285,0.,.959)),0.,1.);
+  // 粉体塗装の穿孔板。測量面の法線を使い、正反射を広い範囲に分散させる。
+  vec3 panelNormal=normalize(cross(dFdx(P),dFdy(P)));
+  vec3 look=normalize(cameraPosition-P);
+  float incidence=clamp(dot(sun,panelNormal),0.,1.);
+  float grazing=1.-clamp(dot(look,panelNormal),0.,1.);
+  float coat=.04+.96*pow(grazing,5.);
+  float highlight=pow(max(0.,dot(reflect(-sun,panelNormal),look)),8.);
   float raised=smoothstep(.015,.098,U.y);
   vec3 day=vec3(.85,.847,.806)*(.69+.36*incidence)*mix(.8,1.,raised);
+  day=mix(day,atmosphere(reflect(-look,panelNormal)),coat*.25);
+  day+=vec3(.04)*incidence*highlight;
   vec3 nightPlate=mix(vec3(.616,.553,.502),vec3(.33,.316,.352),raised);
-  // 当日写真の静止時点。下から白・赤・白に移る範囲だけを奥壁に残す。
+  // 英2・英4の静止時点。上段左の縦帯と斜めに上がる帯は奥壁に限定。
   vec3 back=mix(vec3(1.9,1.7,1.46),vec3(1.61,.23,.17),smoothstep(5.2,7.,P.y));
   back=mix(back,vec3(1.25,1.20,1.10),smoothstep(8.5,10.1,P.y));
-  float distant=smoothstep(32.,87.,distance(P,cameraPosition));
+  vec2 cell=vec2((dot(P.xz,vec2(.95863,.2847))+143.927)/.62,(13.939-P.y)/.63);
+  float topArea=smoothstep(.0,.85,cell.y)*(1.-smoothstep(6.6,8.1,cell.y));
+  float stripe=abs(cell.y+.50*cell.x-10.);
+  float diagonal=(1.-smoothstep(.56,1.34,stripe))*smoothstep(5.5,7.,cell.x);
+  float upright=smoothstep(.64,1.32,cell.x)*(1.-smoothstep(3.42,4.05,cell.x));
+  float darkBlue=smoothstep(1.67,3.12,stripe)*smoothstep(5.,6.,cell.x)*(1.-smoothstep(17.,20.,cell.x));
+  back=mix(back,vec3(.21,.28,.54),topArea*darkBlue);
+  back=mix(back,vec3(1.61,.23,.17),topArea*max(diagonal,upright));
+  // 孔幅が1画素を割る手前から、板と奥壁を同じ面積平均に寄せる。
+  vec3 dx=dFdx(P),dy=dFdy(P);
+  vec2 span=vec2(length(vec2(dot(dx,vec3(.95863,0.,.2847)),dot(dy,vec3(.95863,0.,.2847)))),length(vec2(dx.y,dy.y)));
+  float distant=smoothstep(.5,1.5,max(span.x/.08184,span.y/.08316));
   vec3 panel=mix(day,nightPlate,on);
   vec3 inner=mix(vec3(.23,.212,.21),back,on);
-  vec3 col=mix(panel,inner,mix(U.x,.157,distant));
+  vec3 col=mix(panel,inner,mix(U.x,.156816,distant));
   gl_FragColor=vec4(haze(col,P),1.);
  }`})
  const mesh=new T.Mesh(geo,mat)

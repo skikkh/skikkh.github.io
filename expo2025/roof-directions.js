@@ -1,3 +1,4 @@
+import {firstPrint} from './panel-print.js'
 // 協会VR RU-in02・61・17・30・50。通路の両方向は矢印の先から順に記す。
 // e エスカレーター、s 階段、l エレベーター、t お手洗い。数字は床の表記（m）。
 import * as T from './lib/three.module.min.js'
@@ -14,11 +15,8 @@ const navy='#293449',paper='#e1ebee',ink='#142938',colors={S:'#cf4a48',C:'#008cc
 
 // 各方向を一枚にまとめた原版を共有する。写真とVRの操作表示は使わない。
 function print(light){
-  const page=document.createElement('canvas')
-  page.width=1024;page.height=1152
-  const c=page.getContext('2d')
-  c.fillStyle=navy;c.fillRect(0,0,page.width,page.height)
-  c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round'
+  let c
+  const pages=[]
   const glyph=(str,size,x,y,max=990,weight=600)=>{
     c.font=weight+' '+size+'px "Hiragino Sans","Noto Sans JP",sans-serif'
     c.fillText(str,x,y,max)
@@ -80,8 +78,8 @@ function print(light){
     c.restore()
   }
   function cell(x,y,w,h,mm,draw){
-    c.save();c.translate(x,y);c.scale(w/mm,h/100);draw(mm);c.restore()
-    return [(x+.5)/page.width,1-(y+.5)/page.height,(w-1)/page.width,(h-1)/page.height]
+    pages.push(()=>{c.save();c.translate(x,y);c.scale(w/mm,h/100);draw(mm);c.restore()})
+    return [(x+.5)/1024,1-(y+.5)/1152,(w-1)/1024,(h-1)/1152]
   }
   function way(i,s,order,metres){
     return cell(512*s+8,112*i+6,496,100,467,mm=>{
@@ -105,7 +103,7 @@ function print(light){
     })
     return {sides,face,length:mm*.003}
   })
-  const tex=new T.CanvasTexture(page)
+  const tex=new T.CanvasTexture(null)
   tex.anisotropy=4
   // 案内帯は平らな印刷。降り口の板面と同じ昼夜の陰影にする。
   const mat=new T.ShaderMaterial({
@@ -124,6 +122,16 @@ function print(light){
       }`
   })
   mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2
+  firstPrint(mat,tex,()=>{
+    const page=document.createElement('canvas')
+    page.width=1024;page.height=1152
+    c=page.getContext('2d')
+    c.fillStyle=navy;c.fillRect(0,0,page.width,page.height)
+    c.textAlign='center';c.textBaseline='middle';c.lineJoin='round';c.lineCap='round'
+    for(const draw of pages)draw()
+    c=null
+    return page
+  })
   return {mat,atlas}
 }
 

@@ -1,6 +1,8 @@
+import {xdHall} from './xd-hall.js'
 // 008　本体の正面右に連なる高さの低い壁。既存の4分割戸と別棟1-3は対象外。
 import * as T from './lib/three.module.min.js'
 export function kansaiSides(meshes,light){
+ xdHall(meshes,light)
  const base=meshes.find(m=>m.userData.label==='3-1-0'),name='E01 脇の二面と上端'
  if(!base||meshes.some(m=>m.name===name))return
  const {index,attributes:{position:p,venue}}=base.geometry,I=index.array,remove=[]

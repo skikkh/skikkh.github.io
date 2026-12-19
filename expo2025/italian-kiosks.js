@@ -23,6 +23,7 @@ const title=[10,8,1000,164],plate=[8,196,812,246],sign=[842,201,172,180]
 const menu=[12,464,358,512],meal=[392,464,358,512],panelDay=[1036,12,996,563]
 const illy=[783,479,225,227],groove=[1830,594,200,122]
 const coffee=[779,734,203,236],panini=[1830,734,208,88]
+const ice=[837,389,54,80],granita=[901,389,53,80],orange=[963,389,49,80]
 const skyCard=[1034,590,385,206],circleCard=[1438,590,385,206],globeCard=[1034,808,385,206]
 const wordCard=[1438,808,385,206],breakCard=[1860,848,128,32],glassTile=[2028,924,8,8],whiteCard=[1870,938,42,36]
 function lettering(){
@@ -88,16 +89,51 @@ function lettering(){
       }
     })
   }
-  card(menu,'CAFFÈ & GELATO ITALIA',[['GELATO','ジェラート'],['GRANITA','グラニータ'],['CAFFETTERIA','カフェ'],['APERITIVI','アペリティーヴォ']],dark,cream)
+  // 盛夏に確認した価格欄と品目。日ごとに貼り替える品切れ札、人物柄は収録しない。
+  area(menu,'#332f30',(w,h)=>{
+    const serif='Georgia,serif',hot='#ee3329'
+    text('CAFFÈ & GELATO ITALIA',179,17,19,302,cream,serif)
+    text('by IIAC J',179,37,13,90,cream,serif)
+    for(const [y,label,jp,col] of [[74,'GELATO','ジェラート',cream],[208,'GRANITA','グラニータ',cream],[308,'CAFFETTERIA','カフェテリア',cream],[422,'APERITIVI','イタリアの食前酒',hot]]){
+      text(label,78,y,17,108,col,serif);text(jp,185,y,11,90,col);rect(19,y+12,321,1,col)
+    }
+    for(const [x,y,name,price] of [[0,103,'DOPPIO','880'],[0,132,'TRIPLA','1,100'],[0,161,'AFFOGATO','800'],[0,244,'FRUIT','900'],[0,269,'ALCOHOL','1,450'],[0,337,'CAFFÈ','450'],[0,355,'MACCHIATO','550'],[0,373,'CAPPUCCINO','880'],[0,392,'Cold Brew','800'],[167,337,'CAFFÈ DOPPIO','600'],[167,355,'SOY MACCHIATO','630'],[167,373,'CAPPUCCINO DOPPIO','950'],[167,392,'WATER','380'],[0,454,'APERITIVO SET','1,980'],[0,479,'APERITIVI','1,450']]){
+      text(name,x+69,y,12,94,cream,serif)
+      text(price+'yen',x+144,y,12,51,cream,serif)
+    }
+    for(const [j,label] of ['ブラッドオレンジ＆トマト','メローネ','シチリアレモン','オリーブオイル＆塩','いちご','アマレーナ','チョコレート','ピスタチオ'].entries()){
+      const x=177+55*(j%3),y=94+31*Math.floor(j/3)
+      rect(x,y,54,30,cream);rect(x+5,y+5,13,6,['#e76126','#dd9740','#eabc14','#91b541','#d33941','#911c37','#5c4438','#a9b656'][j])
+      text(label,x+27,y+20,9,49)
+    }
+    for(const [j,label] of ['ピーチマンゴー','カンパリオレンジ'].entries()){
+      const x=182+j*77
+      rect(x,234,73,42,cream);rect(x+2,236,69,16,j?'#df471f':'#ef8823');text(label,x+36,265,10,68)
+    }
+  })
   card(meal,'CAFFÈ ITALIA',[['PINSA','ピンサ'],['ANTIPASTI','前菜'],['PANINI TOSTATI','パニーニ'],['FOCACCIA','フォカッチャ']],cream,'#16243a')
   area(groove,'#fcfbf7',(w,h)=>{
     for(let x=0;x<w;x+=8){rect(x,0,2,h,'#cbc9c3');rect(x+2,0,1,h,'#dedad4');rect(x+3,0,2,h,'#ffffff')}
   })
-  area(coffee,'#f9f8f3',(w,h)=>{
-    text('GELATO',w/2,31,29,w-20,dark,'Georgia,serif')
-    for(const [j,s] of ['Sorbetto Mango','Olio di Oliva & Sale','Pesca Yogurt','Tiramisù','Pistacchio'].entries()){
-      rect(9,55+34*j,w-18,1,red);text(s,w/2,72+34*j,21,w-34,dark,'Georgia,serif')
+  for(const tile of [coffee,ice])area(tile,'#dd82b3',(w,h)=>{
+    ctx.scale(w/203,h/236)
+    for(const [j,s] of ['Sorbetto Mango','Olio di Oliva & Sale','Tiramisù','Lemon Sorbet','Sorbetto Arancia Rossa','Fragola','Pistacchio','Amarena'].entries()){
+      const x=2+100*(j>>2),y=2+58*(j%4)
+      rect(x,y,98,56,'#fffff9');text(s,x+49,y+17,12,91,dark,'Georgia,serif')
+      const col=['#e3970f','#8eaa37','#653f28','#ecd122','#d86a24','#e82827','#aabd62','#79201c'][j]
+      ctx.fillStyle=col;ctx.beginPath();ctx.arc(x+23,y+37,8,0,2*Math.PI);ctx.fill()
     }
+  })
+  area(granita,cream,(w,h)=>{
+    rect(1,1,51,29,'#d96411')
+    text('GRANITA',26,16,10,49,cream)
+    text('グラニータ',26,38,9,47)
+    rect(24,46,24,28,'#e8931e')
+  })
+  area(orange,'#194474',()=>{
+    text('APEROL',19,11,9,33,cream)
+    text('SPRITZ',19,21,9,33,cream)
+    for(const [x,y] of [[16,40],[24,47]])path('M'+x+' '+y+'h18l-3 20h-12Z','#bc4120')
   })
   area(panini,'#f9f8f3',(w,h)=>{text('CAFFÈ ITALIA',w/2,33,29,w-12,ink,'Georgia,serif');text('by IIAC',w/2,66,23,w-28)})
   area(panelDay,'#fffcf9',(w,h)=>{
@@ -195,8 +231,15 @@ export function italianKiosks(meshes,light){
     for(let i=0;i<4;i++){
       const d=a+i*span,inner=i===1||i===2
       if(!inner){
-        side([.068,.081,.092],edge,d,d+span,lo,hi,glassTile)
-        quad([.159,.18,.18],[outer,1.44,d],[outer,1.71,d+span],[outer,2.105,d+span],[outer,2.105,d],glassTile)
+        if(gelato&&sg<0&&i===0){
+          side([.145,.154,.151],L+.338,d,d+span,lo,hi,glassTile)
+          quad([.31,.334,.325],[L+.331,1.46,d],[L+.331,1.64,d+span],[L+.331,hi,d+span],[L+.331,hi,d],glassTile)
+          box(lip,u-.031,u+.05,lo,hi,d+.44,d+.463)
+          side(rail,u-.032,d+.442,d+.46,lo,hi)
+        }else{
+          side([.068,.081,.092],edge,d,d+span,lo,hi,glassTile)
+          quad([.159,.18,.18],[outer,1.44,d],[outer,1.71,d+span],[outer,2.105,d+span],[outer,2.105,d],glassTile)
+        }
         for(const t of [d+.018,d+span-.018])box(rail,u-.038,u+.038,lo,hi,t-.014,t+.014)
         box(lip,u-.036,u+.036,1,1.053,d,d+span)
       }
@@ -206,14 +249,50 @@ export function italianKiosks(meshes,light){
     box(bone,L-.157,L+.313,.977,.989,a-.07,b+.07)
     box(seam,L+.07,L+.59,.114,.919,a,b)
     box(shade,L+.11,L+.46,1.003,1.10,a+.06,b-.09)
-    for(let i=0;i<7;i++){
+    if(!gelato)for(let i=0;i<7;i++){
       const d=a+.107+i*(b-a-.04)/7
       box(lip,L+.132,L+.45,1.064,1.119,d,d+.265)
-      top(gelato?[[.622,.372,.302],[.642,.701,.431],[.792,.651,.337],[.697,.643,.57]][i%4]:grey,1.122,L+.148,L+.413,d+.018,d+.251)
+      top(grey,1.122,L+.148,L+.413,d+.018,d+.251)
     }
     box(white,L+.005,L+.08,hi-.008,hi+.015,a+span,b-span)
     side([1.17,1.026,.883],L+.002,a+.035,b-.038,hi-.024,hi+.009,null,true)
-    if(gelato)side(white,L-.047,a+.049,a+span-.027,1.081,1.846,coffee)
+    if(!gelato)return
+    // 窓口左の段積み、アルミの二重レール、天井の線灯、奥の飲料機。
+    for(const y of [1.011,2.074]){
+      box(rail,L-.032,L+.062,y,y+.013,a,b)
+      box(lip,L+.004,L+.02,y+.013,y+.021,a,b)
+    }
+    box(rail,L-.159,L-.135,.912,.943,a-.069,b+.069)
+    box(milk,L+.145,L+.284,2.338,2.408,a+.047,b-.044)
+    quad([1.18,1.1,.998],[L+.164,2.336,a+.084],[L+.271,2.336,a+.084],[L+.271,2.336,b-.083],[L+.164,2.336,b-.083],null,true)
+    const roll=(u,d,y,r,h,c)=>{
+      function rim(i,t){
+        const angle=i*Math.PI/4
+        return [u+r*Math.cos(angle),y+h*t,d+r*Math.sin(angle)]
+      }
+      for(let i=0;i<8;i++)quad(c,rim(i+1,0),rim(i,0),rim(i,1),rim(i+1,1))
+    }
+    for(let i=0;i<5;i++)for(let j=0;j<2;j++){
+      const d=a+.102+.116*i,y=1.101+j*.126
+      roll(L+.137,d,y,.054,.111,[.628,.064,.011])
+      roll(L+.137,d,y+.111,.057,.015,[.913,.226,.025])
+      if(j)top([.673,.128,.009],y+.126,L+.098,L+.176,d-.039,d+.039)
+    }
+    side(white,L+.034,a+.064,a+.193,1.094,1.213,illy)
+    for(let i=0;i<3;i++){
+      const d=a+.829+i*.322
+      box(seam,R-.615,R-.165,1.071,1.362,d,d+.299)
+      box(milk,R-.56,R-.209,1.362,1.841,d+.01,d+.288)
+      box([[.79,.207,.058],[.736,.491,.207],[.799,.42,.031]][i],R-.572,R-.559,1.38,1.657-i*.038,d+.02,d+.277)
+      box(black,R-.69,R-.613,1.23,1.39,d+.117,d+.175)
+      const pt=k=>[R-.574,1.762+.067*Math.sin(k*Math.PI/6),d+.149+.067*Math.cos(k*Math.PI/6)]
+      for(let j=0;j<5;j++){
+        quad(black,pt(0),pt(1+2*j),pt(2+2*j),pt(3+2*j))
+      }
+    }
+    side(white,L-.047,b-span+.043,b-.061,1.146,1.796,coffee)
+    side(white,L-.048,b-span+.075,b-.102,1.822,2.024,menu)
+
   }
   function booth(a,b,gelato){
     const mid=(a+b)/2
@@ -281,9 +360,19 @@ export function italianKiosks(meshes,light){
       end(white,b-.376,19.678,19.254,1.831,2.265,illy,true)
       side(white,L-.007,b-.631,b-.094,1.179,1.95,menu)
       end(white,b+.039,17.266,17.535,1.269,1.659,menu)
-      end(white,b+.039,17.56,17.842,1.316,1.648,coffee)
+      end(white,b+.041,17.555,17.848,1.312,1.665,ice)
+      end(white,b+.041,17.867,18.053,1.375,1.664,granita)
+      end(milk,b+.042,18.241,18.542,1.273,1.66)
+      end([.78,.447,.066],b+.044,18.269,18.38,1.379,1.492)
+      end([.902,.689,.186],b+.044,18.392,18.515,1.379,1.492)
+      end(white,b+.041,18.56,18.968,.992,1.674,orange)
+      for(const u of [17.214,19.011])box(rail,u-.013,u+.013,.264,2.323,b+.019,b+.034)
       const d1=mid+.069,d2=b-.19
       quad([.884,.866,.828],[20.358,1.189,d2],[20.358,1.189,d1],[R+.042,2.37,d1],[R+.042,2.37,d2])
+      for(const d of [d1+.032,d2-.032]){
+        box(rail,R+.01,R+.064,1.164,2.382,d-.016,d+.016)
+        box(rail,R+.061,20.339,1.145,1.169,d-.015,d+.015)
+      }
       box(lip,20.329,20.383,1.151,1.197,d1,d2)
       for(const d of [d1+.008,d2-.008])quad(rail,[R+.042,2.37,d],[20.358,1.189,d],[20.35,1.142,d],[R+.042,2.314,d])
     }else{

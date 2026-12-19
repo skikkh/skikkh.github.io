@@ -1,3 +1,4 @@
+import {waEave} from './wa-eave.js'
 import {italianKiosks} from './italian-kiosks.js'
 import {waterReturns} from './water-returns.js'
 import {reflectPanes} from './reflecting-pane.js'
@@ -332,6 +333,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     groups.sort((a,b)=>a.d-b.d)
   }
   function unload(g){
+    entries.cloth.get(g.key)?.releaseCloth()
     if(g.key==='32')india.group.visible=false
     if(g.key==='5')turkiye.group.visible=false
     if(g.key==='60')refund.group.visible=false
@@ -420,6 +422,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='24')villagePassage(meshes,light,terrainMap.ground)
     if(g.key==='19')commonsTrim(meshes,light)
     if(g.key==='1')kansaiSides(meshes,light)
+    if(g.key==='17')waEave(meshes,light)
     if(g.key==='1')waInfo(meshes,light)
     if(g.key==='5'||g.key==='6')monacoCourt(g.key,meshes,light)
     if(g.key==='6')nuriFlags(meshes,light,terrainMap.ground)
@@ -470,6 +473,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         if(g.key==='60')await pavilion.prepare(signal)
         if(signal.aborted)continue
         meshes=await loadMeshes('b'+g.key,buildingMat,signal,mobile?transfer:null)
+        if(!signal.aborted&&selected.includes(g)&&entries.cloth.has(g.key))
+          await entries.cloth.get(g.key).prepareCloth(signal,mobile?transfer:null)
         if(signal.aborted||!selected.includes(g)){freeMeshes(meshes,renderer);continue}
         install(g,meshes)
         g.retries=0;g.retryAt=0
@@ -481,7 +486,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         g.retryAt=performance.now()+Math.min(30000,1500*2**(g.retries-1))
         console.warn('近景の読み込みを延期',g.key,error)
       }finally{
-        if(!g.hi)controller.abort()
+        if(!g.hi){controller.abort();entries.cloth.get(g.key)?.releaseCloth()}
         modelSignal.removeEventListener('abort',cancel)
         loading=null
       }
@@ -565,18 +570,32 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       scene.updateMatrixWorld()
       const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       const batch=new T.Group()
+      const prepareMobile=initial&&mobile&&renderer.isWebGLRenderer&&renderer.extensions.has('KHR_parallel_shader_compile')
+      const reflected=prepareMobile?draw.firstMirror(camera,film||camera.position.y>18||camera.position.z>80):null
+      // 親の形状だけが画角内のとき、その子の全てを再帰的に準備しない。
+      if(prepareMobile)batch.traverse=batch.traverseVisible=visit=>{for(const m of batch.children)visit(m)}
       scene.traverseVisible(m=>{
-        if(m.isMesh&&!m.children.length&&(!m.frustumCulled||frustum.intersectsObject(m)))batch.children.push(m)
+        if(m.isMesh&&(prepareMobile||!m.children.length)&&(!m.frustumCulled||frustum.intersectsObject(m)||reflected?.intersectsObject(m)))batch.children.push(m)
       })
       renderer.setRenderTarget(post.rt)
       try{
         if(initial&&renderer.extensions.has('KHR_parallel_shader_compile')){
-          if(mobile&&renderer.isWebGLRenderer)draw.firstSurfaces(batch,frustum,camera.position)
+          if(mobile&&renderer.isWebGLRenderer){
+            // 柵は影の生成後に戻るので、モデルの表示状態には触れず準備対象に含める。
+            if(!meshFence.frustumCulled||frustum.intersectsObject(meshFence)||reflected?.intersectsObject(meshFence))batch.children.push(meshFence)
+            draw.firstSurfaces(batch,frustum,camera.position)
+          }
           const ready=mobile&&renderer.isWebGLRenderer?
             post.prepare(batch,scene,!lightweight&&!active&&jets.material.uniforms.mode.value===0&&post.lens.value<.001):
             renderer.compileAsync(batch,camera,scene)
           return ready.then(()=>{
-            if(!modelSignal.aborted)paint(seconds,travelClock,active)
+            if(modelSignal.aborted)return
+            // 影や鏡の描画を発行する前に初回だけ必要な状態照会を終える。
+            // リンク時の検査と uniform / attribute の取得は Three.js の既存処理を使う。
+            if(mobile&&renderer.isWebGLRenderer)for(const program of renderer.info.programs){
+              if(program.isReady())program.getUniforms()
+            }
+            paint(seconds,travelClock,active)
           })
         }
         renderer.compile(batch,camera,scene)

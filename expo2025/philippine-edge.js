@@ -32,7 +32,14 @@ export function philippineEdge(meshes,light){
  mat.blending=T.CustomBlending
  mat.blendSrc=T.ConstantAlphaFactor;mat.blendDst=T.OneMinusConstantAlphaFactor
  mat.blendSrcAlpha=T.OneFactor;mat.blendDstAlpha=T.ZeroFactor
- mat.blendAlpha=.32
+ // 斜視では繊維の重なる距離が長くなる。正面透過率は従来の68%。
+ const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+ if(mat.fragmentShader.includes(end)){
+  mat.fragmentShader=mat.fragmentShader.replace(end,`
+   float path09=1./max(.42,abs(dot(n,view)));
+   gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.-pow(.68,path09));`)
+  mat.blendSrc=T.SrcAlphaFactor;mat.blendDst=T.OneMinusSrcAlphaFactor
+ }else mat.blendAlpha=.32
  const m=new T.Mesh(g,mat)
  m.name=name;m.userData.group=14;m.position.copy(original.position)
  base.setIndex(new T.BufferAttribute(rest,1))

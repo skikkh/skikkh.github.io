@@ -117,6 +117,16 @@ function material(light){
      paint*=S.y*(.898+grain);
      if(k==10.)paint*=1.-.37*seam(a.y/.91,.006);
      light+=vec3(1.,.65,.36)*sky*(.045+.12*max(0.,N.y));
+     // 入口の合板下面。P1211127と写真25の天井から斜壁へ落ちる明暗と細かな色むら。
+     if(k==30.){
+       float bay=(1.-smoothstep(8.3,14.,P.x))*smoothstep(-7.,-4.5,P.z);
+       vec2 knots=vec2(P.x+P.z*.33,P.z+P.y*.48)*4.;
+       vec2 id=floor(knots);
+       vec2 offset=vec2(hash(id),hash(id+8.07));
+       float d=length((fract(knots)-.17-.66*offset)*vec2(.75,1.));
+       paint*=1.-.47*bay*(1.-smoothstep(.014,.039,d))*(1.-smoothstep(.015,.07,fwidth(d)));
+       light+=vec3(.426,.416,.346)*bay*(1.-sky)*(.65+.35*smoothstep(-4.7,-1.27,P.z));
+     }
      // 北東角の軒裏だけ。万博散歩 10.40 / 13.50秒。白い点と、壁際の広い反射は別。
      if(k==30.&&sky>0.){
        float area=smoothstep(-5.46,-2.6,P.z)*(1.-smoothstep(8.,16.,P.x));
@@ -134,7 +144,11 @@ function material(light){
      float band=mod(floor(layer),2.);
      float vein=grainValue(st*vec2(49.,19.));
      paint*=S.y*(.92+aa*(.12-.28*band+.081*(vein-.5)));
-   }else if(k==2.||k==3.){
+   }else if(k==2.||k==3.||k==34.||k==35.){
+     bool entry=k>=34.;
+     if(entry)k-=32.;
+     float transition=entry?smoothstep(10.35,15.9,P.x):0.;
+     if(entry)paint*=mix(vec3(1.),vec3(.916,.787,.728),transition);
      vec2 v=P.z>4.&&k==2.?vec2(P.x,P.z+P.y):st;
      float on=1.-smoothstep(8.,27.,range);
      float root=grainValue(v*vec2(1.3,13.)+S.y*44.);
@@ -143,7 +157,41 @@ function material(light){
      float stria=sin(1120.*ring+root*2.)*(1.-smoothstep(.002,.006,fwidth(ring)));
      float grain=(.048*stria+.063*grainValue(vec2(v.x*11.,w*145.))-.03)*on;
      paint*=S.y*(.915+.17*root+grain);
-     if(k==3.)paint*=.76;
+     if(k==3.&&!entry)paint*=.76;
+     // 25、P1211125、P1211127。節の位置は固定の疑似乱数。木口は材ごとに年輪の中心をずらす。
+     if(entry){
+       float seed=floor((P.y-v.y)*250.+.517);
+       float cell=floor(v.x*3.4);
+       vec2 r=vec2(hash(vec2(cell,seed)),hash(vec2(seed+13.,cell)));
+       float dx=v.x-(cell+.165+.67*r.x)/3.4;
+       vec2 p=vec2(dx,v.y-(.008+.064*r.y));
+       float width=max(fwidth(v.x),fwidth(v.y));
+       float detail=1.-smoothstep(.005,.023,width);
+       if(k==3.){
+         vec2 delta=v-(vec2(.011,.009)+r*vec2(.059,.056));
+         float radius=length(delta*vec2(.83+.24*r.y,1.))+.0014*root;
+         float a=sin(1310.*radius+2.3*root);
+         float bevel=min(min(v.x,v.y),.006);
+         paint*=vec3(.989,1.013,1.058)*(.981+.046*a*(1.-smoothstep(.0015,.005,fwidth(radius)))+.042*smoothstep(.0,.002,bevel));
+       }else{
+         float d=length(p*vec2(.76,1.)) / (.004+.009*r.x);
+         float knot=1.-smoothstep(.49,1.22,d);
+         float pore=exp(-d*.65)*sin(12.*d)*(1.-smoothstep(.27,1.,fwidth(d)));
+         paint*=1.-detail*(vec3(.461,.57,.583)*knot+.197*pore);
+       }
+       float edgeLight=pow(max(0.,dot(R,normalize(vec3(.21,.64,-.75)))),11.);
+       light+=vec3(.063,.056,.052)*edgeLight*(.67+.47*root);
+       float bayLight=1.-smoothstep(5.83,10.47,max(P.x,-P.z));
+       light+=(1.-sky)*vec3(.197,.208,.237)*(.49+.51*bayLight)*(1.-transition);
+       // 10月12日の8.88〜14.08秒。開口の袖だけに明るい縦の返り。器具と時刻は決めない。
+       float reveal=(1.-smoothstep(.11,.31,abs(P.x-6.19)))*smoothstep(-2.02,-1.797,P.z)*(1.-smoothstep(-.937,-.807,P.z));
+       float slope=1.-smoothstep(.25,.65,abs(P.z+.91*P.x));
+       float front=smoothstep(6.265,6.6,P.x)*smoothstep(-1.41,-1.098,P.z)*(1.-transition);
+       float alcove=smoothstep(-5.36,-.57,P.z);
+       light+=(1.-sky)*(vec3(.192,.21,.246)*front+vec3(.095,.097,.123)*slope*alcove);
+       light*=mix(vec3(1.),vec3(.795,.699,.672),(1.-sky)*reveal);
+       light+=vec3(.317,.274,.234)*reveal*sky;
+     }
      if(k==2.)paint*=.75+.25*smoothstep(0.,.006,v.y);
      light+=vec3(.146,.123,.095)*(1.-sky)+vec3(.29,.161,.083)*sky;
      light+=vec3(.33,.245,.16)*fall((P-vec3(2.28,2.154,-2.03))*vec3(.64,2.,.64));
@@ -673,7 +721,18 @@ function soffit(B){
  strip(shift,B1,front,finish,37)
  // つなぎ面を壁の内側へ落とす。
  for(const [a,b] of [[corner,nose],[nose,rear],[rear,left],[left,front],[tip,finish],[corner,V(0,1.586,-34.77)]]){
-   B.quad(a,b,lift(b,-.33),lift(a,-.33),0x70472e)
+   // 下がりの端を下地の裏へ。板の谷より手前へ出すと軒際に帯状の影が残る。
+   if(a===tip||b===nose||b===rear||a===rear){
+     const back=a===tip||a===rear?V(0,0,-.114):V(-.07677,0,-.08428)
+     // 下がりの端まで下地に隠す。P1211127 の左端と折れ位置に暗線を出さない。
+     const l=a.clone().add(back),r=b.clone().add(back)
+     B.quad(a,b,r,l,0xd4ac85,porchBoard)
+     if(a===tip)l.lerp(r,.112/(finish.x-tip.x))
+     B.quad(l,r,lift(r,-.33),lift(l,-.33),0x70472e)
+   }else if(a===left){
+     const inner=mix(b,a,.114/(front.z-left.z))
+     B.quad(a,inner,lift(inner,-.33),lift(a,-.33),0x70472e)
+   }else B.quad(a,b,lift(b,-.33),lift(a,-.33),0x70472e)
  }
 }
 function lettering(B,id,o,u,n,w,h,depth,col,k,f){
@@ -729,7 +788,8 @@ function igeta(B,o,u,n,width,depth,col,k,gain){
 }
 function signs(B){
  const u=V(.739,0,-.6737).normalize(),n=V(-u.z,0,u.x)
- const a=V(0,2.167,0),p=t=>a.clone().addScaledVector(u,t).addScaledVector(n,.016)
+ // 英字と井桁を取付材ごと移す。写真25とP1211127の共通補正。
+ const a=V(0,2.02,0),p=t=>a.clone().addScaledVector(u,t+.08).addScaledVector(n,.016)
  for(const t of [1.227,1.445])B.block(p(t).addScaledVector(n,-.062),u.clone().multiplyScalar(.029),V(0,.032,0),n.clone().multiplyScalar(.127),0x583826)
  igeta(B,p(1.336),u,n,.501,.077,0xdffffa,lamp,1.42)
  lettering(B,1,p(3.165),u,n,2.846,.235,.071,0xe6fff7,lamp,1.25)
@@ -744,31 +804,64 @@ function signs(B){
 const sizes=[[.045,.045],[.045,.090],[.105,.105]]
 const courses=[2,2,1,0,2,1,2,2,0,1,2,0,2,2,2,0,1,0,2,1,2,2,0,2,1,0,2,2,1,2,0,1,2,2,2]
 const frontLine=6.19
-function wall(B,A,E,dir,top,foot,detail){
+// E07 黒扉の右。P1211127の上からの見付。0は谷、1は45角、2は平、3は105角、4は縦。
+// 上端の軒と下端の手すりで隠れた範囲は木口を突出させない。接合寸法は写真からの近似。
+const endStack='4010401301020130010401301020103010301301020104010401030101'
+const revealSections=[[.045,.045,.044],[.045,.045,-.034],[.045,.090,-.069],[.105,.105,-.092],[.090,.045,-.034]]
+function revealCourse(i){
+ const j=endStack.length+1-i
+ if(j<0||j>=endStack.length)return i===0?[.090,.045,.044]:revealSections[0]
+ return revealSections[+endStack[j]]
+}
+// 写真25の左端。上半分は軒に隠れるため、先端が読める所だけを外へ出す。
+// P1211127の右側に現れた一連の切り口が、ここでは薄い材一段分下がる。
+const upperEnds=[0,1,0,0,2,0,1,0,3,0,1,0,3]
+function slopingCourse(row){
+ const j=row-endStack.length-1
+ const [h,w,p]=j>=0?revealSections[upperEnds[j]??0]:row?revealCourse(row+1):[.090,.045,.044]
+ return [h,w,p>0?.249:w===.045?.124:w===.090?.031:.001]
+}
+function wall(B,A,E,dir,top,foot,detail,band=0){
  const d=E.clone().sub(A),len=d.length()
  d.normalize()
  const pt=(x,y,depth)=>A.clone().addScaledVector(d,x).addScaledVector(dir,depth).addScaledVector(Y,y)
- const shellD=detail?-.109:-.006
+ // band 1 は道に面する4枚、2は黒扉側の短い面、3はその裏、4は残る長辺。
+ const reveal=band>0&&band<4,side=band===2
+ const acute=detail&&A.x===0&&A.z===0
+ // 奥の二枚は同じ交点に止める。斜壁を先に通し、東壁の材を背面より内側に止める。
+ // 東側の倍率は、斜壁の長手 (6,-5.46) と外向き (.6737,.739) から得た交点。
+ const retreat=acute?(E.x===0?2.26207194:(1+dir.x)/d.x):0
+ const shellD=reveal?-.098:detail?-.109:-.006
+ const shellStart=acute?.109*retreat:band===4?3.6:!reveal?0:.098,shellEnd=side?len-.098:len
  for(let j=0;j<16;j++){
-   const a=j*len/16,b=(j+1)*len/16
+   const a=shellStart+(shellEnd-shellStart)*j/16,b=shellStart+(shellEnd-shellStart)*(j+1)/16
    B.quad(pt(a,foot-.14,shellD),pt(b,foot-.14,shellD),pt(b,top(b),shellD),pt(a,top(a),shellD),detail?0x57311e:0xba7951,detail?0:cedar,1)
  }
  if(!detail)return
  const y0=foot+.157
  // 25.56、27.90秒の基礎。角材の下で面が奥へ戻り、地表まで連続する。
- B.quad(pt(0,foot-.14,-.043),pt(len,foot-.14,-.043),pt(len,y0,-.043),pt(0,y0,-.043),0xc9c6be,road)
- B.quad(pt(0,y0,-.043),pt(len,y0,-.043),pt(len,y0,-.111),pt(0,y0,-.111),0xbfb8ad,road)
+ const baseL=acute?.043*retreat:band===4?3.6:reveal?.043:0,baseR=side?len-.043:len
+ B.quad(pt(baseL,foot-.14,-.043),pt(baseR,foot-.14,-.043),pt(baseR,y0,-.043),pt(baseL,y0,-.043),0xc9c6be,road)
+ B.quad(pt(baseL,y0,-.043),pt(baseR,y0,-.043),pt(shellEnd,y0,reveal?shellD:-.111),pt(shellStart,y0,reveal||acute?shellD:-.111),0xbfb8ad,road)
  // 英字看板の斜壁は奥の隅まで縦の継ぎが8本。90cm角のパネルと写真の割付を照合。
  const entrance=A.x===0&&A.z===0&&E.x===6&&E.z===-5.46
+ // 切り終わりの縦辺が一点に縮む所だけ、実面積のある三角形で閉じる。
+ const face=(a,b,c,d,col,k,f,w,h,off)=>{
+   const l=a.distanceToSquared(d)<1e-12,r=b.distanceToSquared(c)<1e-12
+   if(l||r){
+     if(l&&r)return
+     B.idx.push(B.vertex(a,col,k,f,off,0),B.vertex(b,col,k,f,off+w,0),B.vertex(l?c:d,col,k,f,l?off+w:off,h))
+   }else B.quad(a,b,c,d,col,k,f,w,h,off)
+ }
  const max=Math.max(top(0),top(len))
  for(let row=0,y=y0;y<max;row++){
-   const [h,thick]=sizes[courses[row%courses.length]]
+   const [h,thick,projection]=entrance?slopingCourse(row):reveal?revealCourse(row):sizes[courses[row%courses.length]]
    const offset=thick-.098
    // 27.90・30.08秒、斜壁下部に段をまたいで縦に並ぶ継ぎ目。位置と上部は概算。
    const phase=A.x===0&&E.x===6&&y<1.22?0:[0,.34,.62,.12,.77,.45,.18][row%7]
    let a=0
    for(let j=0;a<len;j++){
-     let b=entrance?(j===8?len:len*(j+1)/9):Math.min(len,a+(j===0?3.62*(1-phase):3.62))
+     let b=band===1?len*(j+1)/4:reveal?len:entrance?(j===8?len:len*(j+1)/9):Math.min(len,a+(j===0?3.62*(1-phase):3.62))
      if(A.x===0&&A.z===-10.93){
        // スギを棚の後ろへ通さない。点群上で箱の高さは二層刻み。
        const cuts=tiers.filter(([lo,hi,level])=>y+h>level-.14&&y<level+.198)
@@ -785,38 +878,52 @@ function wall(B,A,E,dir,top,foot,detail){
      const turn=returnU*len/6
      const bend=entrance&&a<turn&&b>turn&&y+h>top(b)
      if(bend)b=turn
-     const l=entrance&&a===turn?a:a+.001,r=bend?b:b-.001
+     const l=acute&&a===0?(entrance?projection:.252):entrance&&a===turn?a:a+.001,r=bend?b:b-.001
      if(r<=l)break
+     if(band===4&&r<=3.625){a=b;continue}
      const t=top(l),u=top(r)
      if(t<=y&&u<=y){a=b;if(bend)j--;continue}
      let left=l,right=r
      if(t<y)left=l+(r-l)*(y-t)/(u-t)
      if(u<y)right=l+(r-l)*(t-y)/(t-u)
-     const fade=.93+.154*((row*7+j*11)%17)/16
-     // 正面の材の木口を出し、側面の材をその背後までで止める。角で二枚を貫通させない。
-     const edge=A.x===frontLine
-     const start=edge&&left<.002?(d.x>.9?-.021*phase: .111):left<.002?-.021*phase:left
-     const stop=edge&&right>len-.002&&d.z>.9?len-.111:right>len-.002?right+.013*phase:right
+     const paleWood=entrance||reveal||band===4&&left<9.71||A.x===6&&A.z===-5.46
+     const colour=side&&thick>.1?0xd69562:paleWood?0xe2b788:0xcf9063
+     const grain=paleWood?34:cedar,cap=paleWood?35:endgrain
+     const fade=paleWood?.87+.232*((row*7+j*11+row*j*3)%23)/22:.93+.154*((row*7+j*11)%17)/16
+     // 入口右の角は短い面の材を通し、正面の長い材をその木口の横までで止める。
+     const start=acute?left:band===4&&left<3.625?3.601:left>=.002?left:side?projection:reveal?.102:-.021*phase
+     const stop=right<=len-.002?right:side?len+offset:band===1?right:right+.013*phase
      if(stop<=start) {a=b;if(bend)j--;continue}
      const A0=pt(start,y,offset),D0=pt(stop,y,offset)
      const A1=pt(start,Math.min(top(left),y+h-.0016),offset),D1=pt(stop,Math.min(top(right),y+h-.0016),offset)
-     const back=p=>p.clone().addScaledVector(dir,-thick-.012)
+     const back=p=>p.clone().addScaledVector(dir,reveal?-thick:-thick-.012)
      // 軒に達する最後の材だけを勾配に沿って切る。長い角材を長さ方向に潰さない。
      const limit=y+h-.0016,cut=t===u?-1:l+(r-l)*(limit-t)/(u-t)
      const off=j*.51+(entrance&&a===turn?a-len/9-.001:0)
      if(cut>left&&cut<right){
        const m=pt(cut,y,offset),n=pt(cut,limit,offset)
-       B.quad(A0,m,n,A1,0xcf9063,cedar,fade,cut-start,h,off)
-       B.quad(m,D0,D1,n,0xcf9063,cedar,fade,stop-cut,h,off+cut-start)
+       face(A0,m,n,A1,colour,grain,fade,cut-start,h,off)
+       face(m,D0,D1,n,colour,grain,fade,stop-cut,h,off+cut-start)
        B.quad(A1,n,back(n),back(A1),0xb87548,cedar,fade)
        B.quad(n,D1,back(D1),back(n),0xb87548,cedar,fade)
      }else{
-       B.quad(A0,D0,D1,A1,0xcf9063,cedar,fade,right-left,h,off)
+       face(A0,D0,D1,A1,colour,grain,fade,paleWood?stop-start:right-left,paleWood?h-.0016:h,off)
        B.quad(A1,D1,back(D1),back(A1),0xb87548,cedar,fade)
      }
      B.quad(back(A0),back(D0),D0,A0,0x99603e,cedar,fade)
-     if(!(entrance&&a===turn))B.quad(back(A0),A0,A1,back(A1),0xc78a5a,endgrain,fade)
-     if(!bend)B.quad(D0,back(D0),back(D1),D1,0xc6895a,endgrain,fade)
+     if(entrance&&a===0&&start<.249){
+       const x=Math.min(stop,.249)
+       const low=pt(x,y,-.11),high=pt(x,Math.min(top(x),limit),-.11)
+       B.quad(back(A0),low,high,back(A1),0xc78f60,cedar,fade)
+     }
+     if(side){
+       // 袖の背面は出た範囲だけ閉じる。芯側の面と重ならないよう内側は既存の下地を使う。
+       const rear=back(A0),front=back(D0)
+       B.quad(rear,back(A1),pt(.098,A1.y,-.098),pt(.098,y,-.098),0xa97854,cedar,fade)
+       B.quad(pt(len-.098,y,-.098),pt(len-.098,D1.y,-.098),back(D1),front,0xa97854,cedar,fade)
+     }
+     if(!(entrance&&a===turn)&&A1.y>y+1e-7)B.quad(back(A0),A0,A1,back(A1),paleWood?0xd7a779:0xc78a5a,cap,fade)
+     if(!bend&&D1.y>y+1e-7)B.quad(D0,back(D0),back(D1),D1,paleWood?0xd9ac7d:0xc6895a,cap,fade)
      a=b
      if(bend)j--
    }
@@ -904,9 +1011,13 @@ function cladding(B,detail){
  wall(B,a,e,n,t=>returnH(6*t/w),floor,detail)
  B.box(5.988,1.714,-5.579,.182,4.01,.098,0x593421)
  wall(B,e,V(7.58,0,-5.47),Z,t=>returnH(6+t*1.58/Math.hypot(1.58,.01)),floor,detail)
- wall(B,V(frontLine,0,-.947),V(41.02,0,-.947),Z,t=>frontTop(t+frontLine),floor,detail)
- wall(B,V(frontLine,0,-1.766),V(frontLine,0,-.947),V(-1,0,0),()=>3.61,floor,detail)
- wall(B,V(frontLine,0,-1.766),V(7.58,0,-1.766),V(0,0,-1),()=>3.61,floor,detail)
+ const joint=frontLine+3.6
+ if(detail){
+   wall(B,V(frontLine,0,-.947),V(joint,0,-.947),Z,t=>frontTop(t+frontLine),floor,true,1)
+   wall(B,V(frontLine,0,-.947),V(41.02,0,-.947),Z,t=>frontTop(t+frontLine),floor,true,4)
+ }else wall(B,V(frontLine,0,-.947),V(41.02,0,-.947),Z,t=>frontTop(t+frontLine),floor,false)
+ wall(B,V(frontLine,0,-1.766),V(frontLine,0,-.947),V(-1,0,0),()=>3.61,floor,detail,detail?2:0)
+ wall(B,V(frontLine,0,-1.766),V(7.58,0,-1.766),V(0,0,-1),()=>3.61,floor,detail,detail?3:0)
  // 東の長辺にはPLATEAUの開口2か所（幅約1.05m）。
  const eastWall=(a,b)=>wall(B,V(0,0,a),V(0,0,b),V(-1,0,0),t=>sideTop(a-t),floor,detail)
  eastWall(0,-9.88)
@@ -4484,7 +4595,7 @@ function entryDoor(B){
    const high=(u,z)=>Math.min(y+h,cap(u,z))
    const l=V(x,y,z0),r=V(x,y,z1),p=V(x,high(x,z0),z0),q=V(x,high(x,z1),z1)
    const inner=a=>V(back,a===l||a===r?y:high(back,a.z),a.z)
-   B.quad(l,r,q,p,0xcf9063,cedar,1,z1-z0,h)
+   B.quad(l,r,q,p,0xe2b788,34,1,z1-z0,h)
    B.quad(p,q,inner(q),inner(p),0xb87548,cedar)
    B.quad(inner(l),inner(r),r,l,0x99603e,cedar)
    B.quad(inner(l),l,p,inner(p),0xc78a5a,endgrain)

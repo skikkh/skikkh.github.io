@@ -79,7 +79,15 @@ export function maltaBasin(m,near,vertex,idx){
    const mid=(q,w,f)=>[q[0]+f*(w[0]-q[0]),.045,q[2]+f*(w[2]-q[2])]
    const a1=mid(l,u,.12),a2=mid(l,u,.56),b1=mid(r,v,.12),b2=mid(r,v,.56)
    face(3,l,r,lift(r),lift(l));face(3,lift(l),lift(r),b1,a1)
-   face(9,a1,b1,b2,a2);face(3,a2,b2,v,u)
+   face(9,a1,b1,b2,a2)
+   if(near){
+    // 前縁と通路側。発光帯の外に一段下げた黒い格子を入れる。
+    const recess=q=>[q[0],.041,q[2]]
+    const l1=mid(l,u,.93),r1=mid(r,v,.93)
+    face(8,a2,b2,recess(b2),recess(a2))
+    face(d===r?10:11,recess(a2),recess(b2),recess(r1),recess(l1))
+    face(8,recess(l1),recess(r1),r1,l1);face(3,l1,r1,v,u)
+   }else face(3,a2,b2,v,u)
    face(3,u,v,base(v),base(u))
 
   }
@@ -99,6 +107,14 @@ vec3 maltaSurface(float kind,vec3 normal,vec3 view,float evening){
  float glancing=pow(1.-abs(dot(normal,view)),3.);
  float exposure=.29+.42*max(dot(sun,normal),0.)+.19*max(0.,normal.y);
  vec3 metal=vec3(.087,.102,.133)*(.18+day*exposure)+vec3(.06,.067,.079)*glancing;
+ if(kind>9.5){
+   float along=kind>10.5?st.x:st.y*1.032;
+   float across=kind>10.5?st.y:st.x-.257*st.y;
+   vec2 grid=vec2(along,across)*vec2(90.,55.);
+   vec2 w=max(fwidth(grid),vec2(.001));
+   vec2 bars=mix(1.-smoothstep(.10-w*.5,.10+w*.5,abs(fract(grid)-.5)),vec2(.2),smoothstep(.25,.85,w));
+   return metal*(.34+.95*max(bars.x,bars.y));
+ }
  if(kind>8.5)return vec3(1.0,.89,.698)*mix(.44,2.8,evening);
  if(kind>7.5)return metal*.72;
  if(kind>6.5)return vec3(.34,.328,.302)*(.25+day*exposure)+glancing*.081;

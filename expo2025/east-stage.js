@@ -67,7 +67,9 @@ function surface(scene,light,raw){
     g.setAttribute('position',new T.BufferAttribute(xyz,3))
     if(j)g.setAttribute('color',new T.BufferAttribute(color,3,true))
     g.setIndex(new T.BufferAttribute(ids,1))
-    if(j)g.computeVertexNormals()
+    // 光の広場の勾配面も、共有先の「夢洲の地面」と同じ頂点属性で描く。
+    // 同じ舗装を法線の有無だけで2本リンクすることを防ぐ。盛土用の法線は従来どおり別管理。
+    g.computeVertexNormals()
     const material=j?light.material(9,null,[1,1,1],true):light.material(1)
     if(j===1){
       const start='vec3 base=tint*col;'

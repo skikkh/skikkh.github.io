@@ -74,6 +74,10 @@ export function scoreLights(observed){
       const small=second<16.6?sample(lower,second):large
       values=[large,small,small,small]
       word=clamp((second-11.04)/1.09)*clamp((16.60-second)/.7)
+    }else if(scene===5){
+      // 画角外の円板は直前の最終標本を保持。
+      const value=sample(west,40.94)
+      values=[value,value,value,value]
     }else if(scene===4){
       // UacG。1.74–5.09秒の複数面の文字と5.51秒以後の中央。
       word=clamp((5.51-second)/.42)

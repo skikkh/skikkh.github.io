@@ -40,7 +40,8 @@ export function omanEnds(meshes,light){
  strip(-.251,0,0,8.369);strip(2.088,2.382,6.036,8.369)
  strip(0,2.088,-1.932,.194);strip(0,2.088,5.974,6.092);strip(0,2.088,8.101,8.369)
  for(const [a,b]of [[.194,5.974],[6.092,8.101]]){
-  for(const d of [a,b])quad(rim,[0,bottom,d],[2.088,bottom,d],[2.088,top,d],[0,top,d])
+  quad(rim,[0,bottom,a],[2.088,bottom,a],[2.088,top,a],[0,top,a])
+  quad(rim,[0,bottom,b],[0,top,b],[2.088,top,b],[2.088,bottom,b])
   quad(under,[0,bottom,a],[0,top,a],[0,top,b],[0,bottom,b])
   quad(under,[2.088,bottom,b],[2.088,top,b],[2.088,top,a],[2.088,bottom,a])
  }

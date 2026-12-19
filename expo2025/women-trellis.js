@@ -16,13 +16,15 @@ void main(){
  vec3 eye=normalize(cameraPosition-P);
  vec3 n=normalize(toolNormal);
  if(dot(n,eye)<0.)n=-n;
- float membrane=step(.5,U.y);
+ float lug=step(1.5,U.y);
+ float membrane=step(.5,U.y)-lug;
  float direct=lightAt(P,n);
  float power=max(night,dusk*.71);
  float lambert=dot(sun,n);
  float diff=direct*max(0.,lambert);
  float see=abs(dot(n,eye));
- float seam=1.-smoothstep(.018,.105+fwidth(U.x),U.x);
+ float edge=max(.003,fwidth(U.x));
+ float seam=1.-smoothstep(.048-edge,.048+edge,U.x);
  float facing=pow(max(0.,dot(n,normalize(eye+sun))),42.);
  float back=membrane*(.11+.235*max(0.,-lambert));
  vec3 white=vec3(.939,.922,.883)*col;
@@ -33,14 +35,27 @@ void main(){
  float wash=.5+.5*cos(1.336*phase+.43*P.y);
  float foot=exp(-.44*max(0.,P.y));
  float openSky=smoothstep(6.8,9.2,P.y);
- float light=(.46+.47*wash+.27*max(n.y,0.)+.23*see)*(.84+.44*membrane);
- vec3 neutral=vec3(.77,.837,.985);
+ float light=(.306+.264*wash+.16*max(n.y,0.)+.17*see)*(.94+.25*membrane);
+ vec3 neutral=vec3(.996,.908,.87);
  vec3 warm=vec3(1.,.675,.36);
  vec3 lit=white*(mix(neutral,warm,.076+.216*foot+.11*wash)*light);
  lit+=warm*foot*wash*.18;
- lit*=1.-openSky*.22;
- vec3 color=mix(day,lit,power)*(1.-.19*seam*membrane);
- gl_FragColor=vec4(haze(color,P),1.);
+ lit*=1.-openSky*.12;
+ lit*=vec3(1.192,1.303,1.404);
+ vec3 color=mix(day,lit,power);
+ float opacity=1.;
+ #ifdef WOVEN
+  // 縁は二重。網は解像する距離だけ見せ、斜めからは面積平均へ戻す。
+  vec2 tex=warp/.0053;
+  vec2 px=fwidth(tex);
+  float fine=1.-smoothstep(.16,.43,max(px.x,px.y));
+  vec2 wave=cos(6.2831853*tex);
+  float pore=smoothstep(.02,.62,wave.x)*smoothstep(.02,.62,wave.y);
+  float mesh=mix(.775,1.,pow(1.-see,2.));
+  opacity=mix(1.,mix(mesh,1.-pore*see,fine),membrane*(1.-seam));
+  color*=1.+membrane*(.105*seam+.035*fine*(wave.x+wave.y))-.23*lug;
+ #endif
+ gl_FragColor=vec4(haze(color,P),opacity);
 }`
 function cloth(){
  // 辺から中心へわずかに張り出す膜。三隅を接合球に寄せ、辺のケーブルとの隙間を残す。
@@ -50,6 +65,14 @@ function cloth(){
  for(let i=0;i<points.length;i++){
   p.push(...points[i]);st.push(i===6?1:0,1)
   if(i<6)idx.push(i,(i+1)%6,6)
+ }
+ // 三隅の引き金具。膜の縁をまたがず球の中心まで差し込む。
+ for(const [i,x,y] of [[0,0,0],[2,1,0],[4,0,1]]){
+  const v=p.length/3,c=points[i]
+  const arm=j=>c.map((q,k)=>q+.035*(points[(i+j)%6][k]-q))
+  p.push(x,y,0,...arm(5),...c,...arm(1))
+  st.push(0,2,0,2,0,2,0,2)
+  idx.push(v,v+1,v+2,v,v+2,v+3)
  }
  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
  g.setAttribute('uv',new T.Float32BufferAttribute(st,2))
@@ -167,7 +190,22 @@ function frame(meshes,light){
  const fragmentShader=surface()
  function emit(label,geometry,matrices,soft){
   if(!soft)geometry.setAttribute('uv',new T.BufferAttribute(new Float32Array(2*geometry.attributes.position.count),2))
+  if(matrices===balls)geometry.setAttribute('normal',geometry.attributes.position)
   const mat=new T.ShaderMaterial({vertexShader:vert,fragmentShader,uniforms:{...light.uniforms},side:soft?T.DoubleSide:T.FrontSide})
+  if(soft){
+   // 斜交する三角形の2辺から実長に直した糸の座標と余因子行列を得る。
+   mat.defines.WOVEN=1
+   mat.vertexShader='varying vec2 warp;\n'+vert.replace(/normalL=frame\*[^;]+;/,`
+    normalL=mat3(cross(frame[1],frame[2]),cross(frame[2],frame[0]),cross(frame[0],frame[1]))*normal;
+    vec3 along=normalize(frame[0]);
+    vec3 q=frame*position;
+    warp=vec2(dot(q,along),dot(q,cross(frame[2],along)));
+   `)
+   mat.fragmentShader='varying vec2 warp;\n'+fragmentShader
+   mat.transparent=true
+   mat.forceSinglePass=true
+   mat.depthWrite=false
+  }
   const m=new T.InstancedMesh(geometry,mat,matrices.length)
   for(let i=0;i<matrices.length;i++)m.setMatrixAt(i,matrices[i])
   m.name='E09 '+label;m.userData.group=46

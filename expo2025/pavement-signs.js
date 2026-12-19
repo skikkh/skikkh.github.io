@@ -233,7 +233,7 @@ export function pavementSigns(scene,light,nav){
     mesh.name=name
     mesh.visible=false
     group.add(mesh)
-    return {mesh,x,z,d2:(r+70)**2}
+    return {mesh,x,z,r,d2:(r+70)**2}
   }).filter(Boolean)
   // 225-1。手前は舗装の中の丸蓋、奥は黒い敷地へ突出する受枠と小径の蓋。
   // 06OC95981Dの径と外枠。断面高さは暫定、中心の刻印・用途は判別できない。
@@ -471,7 +471,14 @@ export function pavementSigns(scene,light,nav){
   }
 
   return p=>{
-    group.visible=p.y<58
-    if(group.visible)for(const {mesh,x,z,d2} of sites)mesh.visible=(x-p.x)**2+(z-p.z)**2<d2
+    // 印刷は上空からも地面に残す。歩行時の距離と、蓋や枠の表示範囲は従来通り。
+    const ground=p.y<58,reach=ground?70:70+1.14*(p.y-58)
+    let visible=false
+    for(const {mesh,x,z,d2,r} of sites){
+      const limit=ground?d2:r===undefined?0:(reach+r)**2
+      mesh.visible=(x-p.x)**2+(z-p.z)**2<limit
+      if(mesh.visible)visible=true
+    }
+    group.visible=visible
   }
 }

@@ -91,13 +91,15 @@ function basin(light){
    float d=U.x;
    float du=dot(view.xz,vec2(.3614221,-.9324023));
    float dv=dot(view.xz,vec2(.9324023,.3614221));
-   float t=(U.y-9.68-.0487*d)/max(.15,du-.0487*dv);
+   // 水面の両側から見た反射。柱列より奥へ投影される延長上の虚像を除く。
+   float denom=du-.0487*dv;
+   float t=(U.y-9.68-.0487*d)/(denom<0.?min(-.001,denom):max(.001,denom));
    float height=max(.0,t*abs(view.y));
    float depth=d-t*dv;
    float foot=abs(fract((depth-1.555)/3.641+.5)-.5)*3.641;
    float blob=texture2D(grain,U*vec2(.81,2.68)).r-.5;
    float low=foot+.065*blob-height*.18;
-   float reflected=(1.-smoothstep(.11,.24,low))*smoothstep(-.03,.12,t);
+   float reflected=(1.-smoothstep(.11,.24,low))*smoothstep(-.03,.12,t)*(1.-smoothstep(18.46,19.2,abs(depth-1.555)));
    vec3 surface=mix(vec3(.048,.084,.102),vec3(.019,.023,.024),power);
    vec3 glow=mix(vec3(.266,.276,.269),vec3(.638,.496,.346)*exp(-height*.68),power);
    // 背面の発光面5枚。3-47-0のu=6.04、下端0.19、上端2.52。映像は載せない。

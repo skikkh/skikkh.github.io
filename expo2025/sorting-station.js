@@ -1,3 +1,4 @@
+import {printedPanel} from './panel-print.js'
 // 大屋根リング76番柱付近の資源回収箱。原点は77番柱。配列は時計回りと逆の順。
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
@@ -71,9 +72,7 @@ function painting(){
     else if(j===5){for(let i=0;i<3;i++)rect(16+i*77,393-i*24,75,131,ink[i][3])}
     a.restore()
   }
-  const texture=new T.CanvasTexture(c)
-  texture.anisotropy=4
-  return texture
+  return c
 }
 function cutouts(j){
   const hole=(x,y,r)=>{const p=new T.Path();p.absarc(x,y,r,0,Math.PI*2);return p}
@@ -143,7 +142,7 @@ export function sortingStation(scene,light){
     geo.setAttribute('position',new T.InterleavedBufferAttribute(buf,3,0))
     geo.setAttribute('uv',new T.InterleavedBufferAttribute(buf,2,3))
     geo.computeVertexNormals()
-    const m=i===0?light.material(10,painting(),[1,1,1]):light.material(5,null,i===1?[.74,.747,.729]:[.072,.083,.087])
+    const m=i===0?printedPanel(light,10,painting):light.material(5,null,i===1?[.74,.747,.729]:[.072,.083,.087])
     if(i===0)m.fragmentShader=m.fragmentShader.replace('base*=printLayer.rgb;',`
       base*=printLayer.rgb;
       if(U.y>.5&&(U.y>.76||U.y<.635)){

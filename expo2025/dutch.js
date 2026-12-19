@@ -41,7 +41,7 @@ float edge(float x,float w){
 }
 vec3 room(vec3 q){
  // 正面から左の二層、中央の吹抜け、右の店で光源の色と高さが異なる。
- float d=length(q-vec3(0.,8.275,0.))-5.6;
+ float d=length(q-vec3(0.,8.275,0.))-5.3;
  vec3 warm=vec3(1.,.809,.536);
  vec3 blue=vec3(.661,.639,1.052);
  float gate=1.-smoothstep(5.93,6.55,abs(q.x));
@@ -147,7 +147,7 @@ void main(){
      lit*=.841+.257*grit.g;
      value=mix(day,lit,power)*(1.-.217*min(panel,1.)*(1.-paving))*(1.-.16*floorLine*(1.-paving));
    }else if(style<2.5){
-     // 鏡面ステンレス。屋根に限り、反射方向が実際に上半球に当たるか調べる。
+     // 鏡面ステンレス。施工記録の直径10.6m。屋根と吹抜け天井の反射を同じ球で求める。
      bool roof=y>9.30&&n.y>.91;
      bool lip=n.y<-.76;
      float seam=edge(fract((u+.001)/1.616+.5)-.5,.0028);
@@ -155,14 +155,16 @@ void main(){
      float strip=pow(1.-sat(nv),3.);
      value=reflected*(.692+.253*strip)+silver*mix(.172,.063,power);
      value+=vec3(1.,.671,.325)*exp(-sq(ray.y*8.))*(.061+.128*power);
-     if(roof){
+     bool soffit=lip&&abs(y-7.58)<.008&&abs(x)<6.18;
+     if(roof||soffit){
        vec3 delta=P-vec3(-275.33687,8.27499,33.21515);
        float along=-dot(ray,delta);
        float m2=dot(delta,delta)-along*along;
-       float hit=step(0.,along)*(1.-smoothstep(30.48,32.26,m2));
-       hit*=step(0.,ray.y);
+       float hit=step(0.,along)*(1.-smoothstep(27.25,28.93,m2));
+       hit*=step(0.,roof?ray.y:-ray.y);
        vec3 shell=mix(vec3(.908,.916,.924),vec3(.529,.481,.843),power);
-       float spread=.58+.24*smoothstep(.1,.59,ray.y)+.19*grit.g;
+       float spread=.58+.24*smoothstep(.1,.59,abs(ray.y))+.19*grit.g;
+       if(soffit)value=mix(value,tint*(.48+.29*max(.0,-ray.y)),.62);
        value=mix(value,shell*.77,hit*spread);
        value*=.898+.21*grit.g;
        seam=max(seam,edge(fract(z/1.6+.5)-.5,.0026));
@@ -481,6 +483,46 @@ function planting(solid){
  }
 }
 
+// 81の球だけを細分化。UV境界では元の頂点の区別を維持する。
+function refineSun(T,geo){
+ const center=new T.Vector3(-275.33687,8.27499,33.21515)
+ const {position,uv,venue}=geo.attributes
+ const points=[],coords=[],ids=[],faces=[],cache=new Map()
+ function add(q,u,v,id){
+  q.sub(center).setLength(5.3).add(center)
+  points.push(q.x,q.y,q.z)
+  coords.push(u,v)
+  return ids.push(id)-1
+ }
+ function original(i){
+  if(!cache.has(i))cache.set(i,add(new T.Vector3().fromBufferAttribute(position,i),uv.getX(i),uv.getY(i),venue.getX(i)))
+  return cache.get(i)
+ }
+ function mid(i,j){
+  const key=Math.min(i,j)+':'+Math.max(i,j)
+  if(!cache.has(key)){
+   const q=new T.Vector3().fromArray(points,3*i).lerp(new T.Vector3().fromArray(points,3*j),.5)
+
+   cache.set(key,add(q,(coords[2*i]+coords[2*j])/2,(coords[2*i+1]+coords[2*j+1])/2,ids[i]))
+  }
+  return cache.get(key)
+ }
+ const index=geo.index.array
+ for(let k=0;k<2880;k+=3){
+  const a=original(index[k]),b=original(index[k+1]),c=original(index[k+2])
+  if(ids[a]!==ids[b]||ids[b]!==ids[c])return geo
+  const x=mid(a,b),y=mid(b,c),z=mid(c,a)
+  faces.push(a,x,z,x,b,y,z,y,c,x,y,z)
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(points,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
+ g.setAttribute('venue',new T.Uint8BufferAttribute(ids,1))
+ g.setAttribute('onShell',new T.Uint8BufferAttribute(new Uint8Array(ids.length).fill(1),1))
+ g.setIndex(faces)
+ return g
+}
+
 function split(source,group,light){
  const geo=source.geometry
  const idx=geo.index.array,faces=[[],[],[]]
@@ -502,6 +544,7 @@ function split(source,group,light){
    draw(group,['三面の波型FRP','外壁とアトリウム','屋根と見切り'][i],g,material(light,i))
  }
  geo.setIndex(new T.BufferAttribute(idx.slice(0,960*3),1))
+ source.geometry=refineSun(T,geo)
  source.material.uniforms.shellMode.value=2
  source.name='蘭　太陽'
  group.add(source)

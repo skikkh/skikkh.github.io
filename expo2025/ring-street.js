@@ -1,3 +1,5 @@
+import {printedPanel} from './panel-print.js'
+import {japanMap,japanMapBlocked} from './map-at-japan.js'
 import {eastLanternAt} from './east-lantern.js'
 // 協会 RL-mid24〜26 と会期点群 06OC95991C。X、Z、長手の方位、幅、奥行き。
 // 現地の外観だけを表現。用途や機構は断定しない。
@@ -18,7 +20,6 @@ import {chowaFittings,chowaBlocked} from './chowa-fittings.js'
 import {ringDrains} from './ring-drain.js'
 import {southStreet,southBlocked} from './south-street.js'
 import {discAt} from './philippine-walk.js'
-import {fixedPrint} from './static-memory.js'
 import {directory,mapAt77} from './ring-directory.js'
 
 const board=[310.269,81.231,.2389,.916,.916]
@@ -41,6 +42,7 @@ const pipe=place(panel,.502,0)
 const board77=[221.095,232.498,.817,.916,.916]
 const fixed=[board,panel,box,board77]
 export function ringStreetBlocked(x,z){
+  if(japanMapBlocked(x,z))return true
   if(discAt(x,z)||eastLanternAt(x,z)||entrySignsBlocked(x,z)||terminalBlocked(x,z))return true
   if(plazaLampBlocked(x,z)||waterBlocked(x,z)||chowaBlocked(x,z)||westGateBlocked(x,z)||southBlocked(x,z)||inochiFurnitureBlocked(x,z)||eastSignsBlocked(x,z)||eastLiftBlocked(x,z))return true
   if((x<297||x>312||z<75||z>85)&&(x<219||x>223||z<230||z>235))return false
@@ -54,6 +56,7 @@ export function ringStreetBlocked(x,z){
 }
 
 export function ringStreet(scene,light,nav,batch,mobile){
+  const japaneseGuide=japanMap(scene,light)
   const markers=deckPosts(scene,light,nav.sky,batch)
   const waterside=waterShade(scene,light,nav,batch)
   const western=westGatePost(scene,light,nav,batch)
@@ -89,9 +92,7 @@ export function ringStreet(scene,light,nav,batch,mobile){
   sign(0,.303,0,.913,.014,.913,0x191a22)
   sign(0,1.33,0,.916,2.04,.916,edge)
   sign(0,2.362,0,.928,.024,.928,0x2a2a2e)
-  const print=new T.CanvasTexture(directory())
-  print.anisotropy=4
-  const paper=light.material(5,print,[1,1,1])
+  const paper=printedPanel(light,5,()=>directory())
   paper.fragmentShader=paper.fragmentShader.replace('vec3 base=tint*col;','vec3 base=texture2D(tex,U).rgb;')
   paper.fragmentShader=paper.fragmentShader.replace('gl_FragColor=vec4(clamp(haze(result,P)',`
     result=mix(result,max(result,base*.718),.61*(1.-power));
@@ -119,6 +120,62 @@ export function ringStreet(scene,light,nav,batch,mobile){
   const group77=new T.Group()
   group77.name='77番柱横の案内地図'
   scene.add(group77)
+  // 515-3/4と516-2。柱側の小さい2枚と線状面沿いの丸い2枚は同じ舗装高さ。
+  {
+    const pts=[],normals=[],colors=[],indices=[]
+    function vertex(x,z,hex){
+      pts.push(x,0,z)
+      normals.push(0,1,0)
+      colors.push(hex>>16,(hex>>8)&255,hex&255)
+      return pts.length/3-1
+    }
+    function cover(x,z,r,rim,tone,n){
+      const mid=vertex(x,z,tone)
+      for(let j=0;j<n;j++){
+        const t=j*(2*Math.PI/n),c=Math.cos(t),s=-Math.sin(t)
+        const k=vertex(x+c*(r-rim),z+s*(r-rim),tone)
+        vertex(x+c*(r-rim),z+s*(r-rim),0x212329)
+        vertex(x+c*r,z+s*r,0x54535b)
+        const l=mid+1+3*((j+1)%n)
+        indices.push(mid,k,l,k+1,k+2,l+1,l+1,k+2,l+2)
+      }
+    }
+    cover(224.865,228.675,.319,.012,0x817b83,72)
+    cover(226.308,231.658,.320,.014,0x635860,72)
+    cover(227.453,228.987,.093,.009,0x86868c,32)
+    const i=pts.length/3
+    for(const [a,b] of [[-.114,-.143],[-.114,.143],[.114,.143],[.114,-.143]]){
+      vertex(227.763+.716*a+.698*b,228.738-.698*a+.716*b,0x77696b)
+    }
+    indices.push(i,i+1,i+2,i,i+2,i+3)
+    const geo=new T.BufferGeometry()
+    geo.setAttribute('position',new T.Float32BufferAttribute(pts,3))
+    geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+    geo.setAttribute('color',new T.Uint8BufferAttribute(colors,3,true))
+    geo.setIndex(indices)
+    geo.computeBoundingSphere()
+    const mat=light.material(5,null,[1,1,1],true)
+    mat.polygonOffset=true
+    mat.polygonOffsetFactor=-1
+    mat.polygonOffsetUnits=-1
+    mat.fragmentShader=mat.fragmentShader.replace('if((kind==9||kind==10)&&dist<31.){',`
+  // 515から見ると内周側の空が映る。昇降機側へ戻る反射と屋根で隠れる方向を除く。
+  vec2 here=P.xz-vec2(226.308,231.658);
+  float q=dot(here,vec2(.087,.9962))/.0248;
+  float ridge=cos(6.2831853*q)*(1.-smoothstep(.24,.65,fwidth(q)));
+  if(length(here)<.306)result*=1.+.138*ridge;
+  if(P.x<226.7){
+    vec3 reflected=reflect(-view,n);
+    float span=12./max(.14,reflected.y);
+    float openRing=1.-smoothstep(300.,309.,length(P.xz+reflected.xz*span));
+    float fresnel=.091+.89*pow(1.-clamp(reflected.y,0.,1.),2.);
+    result=mix(result,atmosphere(reflected),openRing*fresnel*(1.-after));
+  }
+  if((kind==9||kind==10)&&dist<31.){`)
+    const lids77=new T.Mesh(geo,mat)
+    lids77.name='77番柱・昇降機前の地面の4枚'
+    group77.add(lids77)
+  }
   const bar77=batch(group77,surface)
   const shade77=contacts(group77)
   shade77(board77[0],board77[1],.916,.916,.42,-board77[2],.0015,.23)
@@ -132,10 +189,7 @@ export function ringStreet(scene,light,nav,batch,mobile){
   at77(0,2.362,0,.928,.024,.926,edge)
   bar77.add();shade77.add()
   for(const [side,u,v,yaw,w] of [[1,-.46,0,-Math.PI/2,.89],[-1,.46,0,Math.PI/2,.89],[0,0,-.46,Math.PI,.89]]){
-    const print77=new T.CanvasTexture(mapAt77(side))
-    print77.anisotropy=4
-    fixedPrint(print77)
-    const face77=new T.Mesh(new T.PlaneGeometry(w,2.012),light.material(10,print77,[1,1,1]))
+    const face77=new T.Mesh(new T.PlaneGeometry(w,2.012),printedPanel(light,10,()=>mapAt77(side)))
     const [x,z]=place(board77,u,v)
     face77.position.set(x,1.33,z)
     face77.rotation.y=yaw-board77[2]
@@ -206,6 +260,7 @@ export function ringStreet(scene,light,nav,batch,mobile){
   parts.name='丸蓋・丸窓・側管'
   shade.add()
   return p=>{
+    japaneseGuide(p)
     park(p)
     eastPlaza(p)
     entrance(p)

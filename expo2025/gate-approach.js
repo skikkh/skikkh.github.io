@@ -1,3 +1,4 @@
+import {firstPrint} from './panel-print.js'
 // gates.js と同じ座標系。+z は広場側、+x は門に向かって右。
 // 可動柵は協会団体向け資料75・77頁を基準にした一状態。原図の読めない区間を補わない。
 import * as T from './lib/three.module.min.js'
@@ -81,18 +82,22 @@ function queues(S,east){
 
 // 印刷面のみを文字と線で作図する。原写真と映像は読み込まない。
 function printFace(S,name,x,y,z,w,h,turn,draw){
- const paper=document.createElement('canvas')
- paper.width=768;paper.height=Math.round(768*h/w)
- const ctx=paper.getContext('2d')
- ctx.scale(paper.width/768,paper.height/(768*h/w))
- const text=(str,u,v,size,limit,align='center')=>{
-   ctx.font='bold '+size+'px "Hiragino Sans",sans-serif'
-   ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(str,u,v,limit)
+ function makePrint(){
+   const paper=document.createElement('canvas')
+   paper.width=768;paper.height=Math.round(768*h/w)
+   const ctx=paper.getContext('2d')
+   ctx.scale(paper.width/768,paper.height/(768*h/w))
+   const text=(str,u,v,size,limit,align='center')=>{
+     ctx.font='bold '+size+'px "Hiragino Sans",sans-serif'
+     ctx.textAlign=align;ctx.textBaseline='middle';ctx.fillText(str,u,v,limit)
+   }
+   draw(ctx,text)
+   return paper
  }
- draw(ctx,text)
- const tex=new T.CanvasTexture(paper)
+ const tex=new T.CanvasTexture(null)
  tex.anisotropy=4
  const mat=S.light.material(10,tex,[1,1,1])
+ firstPrint(mat,tex,makePrint)
  mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2
  const panel=new T.Mesh(new T.PlaneGeometry(w,h),mat)
  panel.name=name

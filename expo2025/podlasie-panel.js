@@ -11,6 +11,7 @@ function front(pos,light){
  g.font='bold 33px "Hiragino Sans","Yu Gothic",sans-serif'
  g.fillText('ポドラシェ県ウィーク',82,147,342)
  const tex=new T.CanvasTexture(canvas)
+ tex.anisotropy=4
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  const uv=[]

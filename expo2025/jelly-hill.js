@@ -281,10 +281,11 @@ function installPipes(parts,line){
     const j=1.108*a/6
     rail.push(hang(-.102-.404*Math.cos(j),1.287+.404*Math.sin(j)))
   }
-  rail.push(hang(.774,2.152),hang(.845,2.167),hang(.928,2.116),hang(.959,2.045),hang(.959,1.334))
+  // 上端は踊り場の支柱へ横に曲がる。高さ1.55〜2.02mの支柱点群の中央値へ接続。
+  rail.push(hang(.774,2.152),V(-8.874,2.171,100.747),step(.912,-.783,2.182),step(.923,-.828,2.191),step(0.925000011920929,-0.8920000195503235,2.191))
   tube(rail,.024,W,9)
   tube([hang(.2,1.041),hang(.2,1.887)],.022,ivory)
-  line(rail[0],rail[rail.length-1],.147)
+  line(rail[0],hang(.959,1.334),.147)
   for(let i=0;i<4;i++){
     const a=-.174+.3*i,y=[.947,1.096,1.244,1.394][i]-.017
     beam(step(a-.002,-.546,y),step(a-.002,1.184,y),.011,0xc6bbad,.023)
@@ -327,7 +328,21 @@ function gatePanel(parts,line){
   fence(4.26,-6.08,4.26,-4.02,.232,1.081,dark,true)
   fence(4.26,-4.02,5.173,-4.318,.233,1.082,0x181a1f,true,true)
   // 奥の低い柵は敷居の隅から機器の手前まで。前の既設コーンを維持。
-  fence(4.26,-.203,15.54,-.203,.36,.89,0x222424,false)
+  // 225-0、門奥の格子と06OC95981D門前。既存の衝突線を維持し、測点に沿って柱と横線を配置。
+  const axes=[[4.28, -0.243], [5.66, -0.227], [7.03, -0.237], [9.02, -0.255], [11.01, -0.264], [13.02, -0.283], [14.21, -0.295], [15.41, -0.29]]
+  const heights=[[0.282, 0.405, 0.528, 0.644, 0.772, 0.889, 1.008, 1.122], [0.29, 0.402, 0.533, 0.655, 0.776, 0.89, 1.006, 1.124], [0.273, 0.409, 0.527, 0.642, 0.769, 0.89, 1.006, 1.125], [0.274, 0.401, 0.52, 0.635, 0.763, 0.879, 0.998, 1.114], [0.279, 0.399, 0.511, 0.633, 0.758, 0.88, 0.996, 1.114], [0.271, 0.394, 0.531, 0.641, 0.761, 0.886, 0.999, 1.118], [0.274, 0.393, 0.517, 0.628, 0.751, 0.863, 0.998, 1.11]]
+  const pin=(i,y)=>gate(...axes[i],y)
+  for(let i=0;i<axes.length;i++){
+    const top=i===7?1.28:1.333
+    tube([pin(i,.077),pin(i,top)],.031,0x222424,8)
+    beam(pin(i,.12),pin(i,.212),.105,dark,.114)
+    if(!i)continue
+    const edge=i===7?1.239:1.285
+    beam(pin(i-1,1.285),pin(i,edge),.035,0x222424,.083)
+    beam(pin(i-1,.216),pin(i,.216),.026,0x222424,.031)
+    for(const h of heights[i-1])beam(pin(i-1,h),pin(i,h),.006,dark,.006)
+  }
+  line(gate(4.26,-.203,0),gate(15.54,-.203,0),.12)
   tube([gate(4.26,-2.095,.149),gate(4.26,-2.095,1.322)],.048,dark,9)
   line(gate(4.26,-2.095,0),gate(4.26,-2.095,0),.144)
   function sign(t,u,delta=0){
@@ -371,6 +386,17 @@ function canopy(parts){
     const outer=p.x< -4||p.z<96||p.z>130
     parts.tube([p,q],outer?.031:.029,outer?0xe8e4e0:0xc5a68d,5,4)
   }
+  // 設計者03。独立した3方向の測線の端が中心から42mm以内に集まる12点のみ。
+  for(const [x,y,z] of [[13710, 6426, 15696], [24544, 7754, 28060], [11509, 7235, 31709], [23043, 9531, 27022], [14916, 7034, 32923], [8396, 5463, 15975], [15632, 6812, 36883], [7669, 5462, 12058], [11348, 5584, 14241], [12068, 6440, 32056], [19399, 6822, 36381], [26199, 7737, 31105]]){
+    const c=V(x*.001-14,y*.001,z*.001+90)
+    const rings=[],radii=[]
+    for(let i=0;i<=8;i++){
+      const a=Math.PI*(i/8-.5)
+      rings.push(c.clone().add(V(0,.078*Math.sin(a),0)))
+      radii.push(.078*Math.cos(a))
+    }
+    parts.tube(rings,.078,0x926c55,12,4,radii)
+  }
   for(const [x,y,z,u,h,w]of pillars){
     const down=V(x,y,z),up=V(u,h,w)
     const along=up.clone().sub(down).normalize()
@@ -387,7 +413,44 @@ const posts226=[
   [-8.781,91.619,.886,.159],[-9.937,93.895,.897,.126],[-10.892,95.25,.9,.126],
   [-12.827,97.172,.888,.176],[-15.85,100.043,.835,.118]
 ]
-function lowFence(parts,line,level){
+// 226-0・1。白い鎖の輪と重りが見える西側の4区間のみ。
+// 1枚の輪の形状を共有し、接線に沿って一つおきに縦横を入れ替える。
+function chain226(light,meshes){
+  const ring=loom(),path=[],frames=[]
+  for(let j=0;j<=12;j++){
+    const a=j*Math.PI/6
+    path.push(V(.016*Math.cos(a),.009*Math.sin(a),0))
+  }
+  ring.tube(path,.0033,W,5)
+  function strand(p,q,sag){
+    const delta=q.clone().sub(p)
+    const sideways=V(delta.z,0,-delta.x)
+    if(sideways.lengthSq()<1e-8)sideways.set(1,0,0)
+    sideways.normalize()
+    const pt=t=>p.clone().lerp(q,t).addScaledVector(V(0,1,0),-4*sag*t*(1-t))
+    const lengths=[0]
+    for(let j=1;j<=64;j++)lengths.push(lengths[j-1]+pt(j/64).distanceTo(pt((j-1)/64)))
+    const count=Math.max(1,Math.round(lengths[64]/.025))
+    let j=1
+    for(let k=0;k<count;k++){
+      const dist=lengths[64]*(k+.5)/count
+      while(j<64&&lengths[j]<dist)j++
+      const t=(j-1+(dist-lengths[j-1])/(lengths[j]-lengths[j-1]))/64
+      const x=delta.clone().addScaledVector(V(0,1,0),4*sag*(2*t-1)).normalize()
+      const y=k%2?sideways:V(0,0,0).crossVectors(sideways,x)
+      frames.push(new T.Matrix4().makeBasis(x,y,V(0,0,0).crossVectors(x,y)).setPosition(pt(t)))
+    }
+  }
+  return {strand,finish(){
+    const ringMesh=ring.mesh(light,'白い鎖の一輪')
+    const chain=new T.InstancedMesh(ringMesh.geometry,ringMesh.material,frames.length)
+    frames.forEach((m,i)=>chain.setMatrixAt(i,m))
+    chain.computeBoundingSphere()
+    chain.name='クラゲ館西・低い白鎖4区間と垂れ端'
+    meshes.push(chain)
+  }}
+}
+function lowFence(parts,line,level,chain){
   const {tube}=parts
   let old
   for(const [x,z,h,sag,r=.183]of posts226){
@@ -400,6 +463,15 @@ function lowFence(parts,line,level){
     tube([pin(.022),pin(.028)],r-.024,ivory,18,0,null,seat)
     tube([pin(.027),pin(.048),pin(.056),pin(h-.031),pin(h-.019),at,pin(h+.029)],.021,W,8,0,
       [.039,.039,.021,.021,.031,.032,.018])
+    // 226-0の画像横座標約50、495と226-1の585。間の2本は薄い台座だけ。
+    if(chain&&[-8.781,-10.892,-15.85].includes(x)){
+      tube([pin(.027),pin(.037),pin(.111),pin(.124)],.145,0x999da9,20,0,[.124,.143,.143,.127])
+      tube([pin(.124),pin(.128)],.126,steel,20)
+    }
+    if(chain&&x===-9.937){
+      const end=pin(h-.022).add(V(-.034,0,-.018))
+      chain.strand(end,end.clone().add(V(0,-.143,0)),0)
+    }
     if(old&&x!==-8.781){
       const path=[]
       for(let i=0;i<=16;i++){
@@ -407,7 +479,8 @@ function lowFence(parts,line,level){
         p.y-=4*sag*t*(1-t)
         path.push(p)
       }
-      tube(path,.009,W,5)
+      if(chain&&r===.183)chain.strand(old,at,sag)
+      else tube(path,.009,W,5)
       line(old,at,.093)
     }
     old=at
@@ -428,7 +501,10 @@ function guards(parts,line,screen){
     for(let j=0;j<row.length;j++){
       const [x,z,h,y]=row[j]
       if(j===0||j===row.length-1||j%4===0&&j<row.length-2){
-        if(parts)parts.tube([V(x,y-.039,z),path[j]],.022,W,7)
+        if(parts){
+          if(id===0&&j===0)parts.tube([step(0.925000011920929,-0.8920000195503235,1.334),step(0.925000011920929,-0.8920000195503235,2.191)],.022,W,7)
+          else parts.tube([V(x,y-.039,z),path[j]],.022,W,7)
+        }
       }
       if(!j)continue
       const a=path[j-1],b=path[j],s=d
@@ -438,6 +514,7 @@ function guards(parts,line,screen){
     }
     if(parts){
       parts.tube(path,.023,W,8)
+      if(id===0)lower.unshift(step(0.925000011920929,-0.8920000195503235,lower[0].y))
       parts.tube(lower,.014,ivory,6)
     }
   }
@@ -611,7 +688,9 @@ export function jellyHill(light){
     }
     installPipes(a,noop)
     gatePanel(a,noop)
-    lowFence(a,noop,level)
+    const chain=chain226(light,meshes)
+    lowFence(a,noop,level,chain)
+    chain.finish()
     canopy(a)
     creationTree(a)
     sidePieces(a,noop)

@@ -50,7 +50,7 @@ export function luxFrame(meshes,light){
     segment(0,l,r,lo,hi,f,.016)
     for(const [k,u]of [[3,l+.2],[4,l+.57]]){
      if(u+.025>=r||j===1)continue
-     segment(k,u-.024,u+.024,lo+.045,hi-.044,f+.003,0)
+     segment(k,u-.024,u+.024,lo+.045,hi-.044,f+.003,.003)
     }
    }
    segment(1,0,w,hi-.043,hi+.006,.048,.05)
@@ -97,17 +97,64 @@ export function luxRoof(ring,light){
   idx.push(a[j],a[j+1],a[j+2]);removed.push(j)
  }
  if(removed.length<8700||removed.length>8750)return
+ // ナイトウハウス竣工写真。膜の11頂部の基部は各24頂点の二重輪。
+ // 元の山形に合わせ外側12点に沿って暗い縁と小口を設ける。
+ const crowns=[[188.067,-176.187,10.794],[179.931,-176.415,10.744],[191.422,-170.273,10.591],
+ [184.743,-183.484,10.294],[196.524,-178.745,9.851],[202.712,-195.732,9.584],
+ [195.511,-187.748,9.588],[204.002,-186.808,9.476],[196.592,-204.066,9.304],
+ [191.196,-194.343,9.179],[209.106,-197.206,9.109]]
+ const bands=[],tri=[]
+ const points=new Set(a.subarray(26219*3,37903*3))
+ for(const [x,z,h] of crowns){
+  const outer=new Map()
+  for(const i of points){
+   if(Math.abs(p.getY(i)-h)>.045)continue
+   const X=p.getX(i)-x,Z=p.getZ(i)-z,r=Math.hypot(X,Z)
+   if(r<.525||r>.56)continue
+   outer.set(X+','+Z,[X,Z,Math.atan2(Z,X)])
+  }
+  const loop=[...outer.values()].sort((a,b)=>a[2]-b[2])
+  if(loop.length!==12)continue
+  const start=bands.length/3
+  for(const [X,Z] of loop){
+   for(const [k,y] of [[1.075,-.063],[1.075,.061],[.879,.061]])
+    bands.push(x+X*k,h+y,z+Z*k)
+  }
+  for(let i=0;i<12;i++)for(let k=0;k<2;k++){
+   const l=start+i*3+k,r=start+((i+1)%12)*3+k
+   tri.push(l,l+1,r,r,l+1,r+1)
+  }
+ }
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',p);geo.setAttribute('uv',g.attributes.uv);geo.setIndex(idx)
+ const weight=new Uint8Array(p.count)
+ for(const i of new Set(idx)){
+  for(const [x,z,h] of crowns){
+   const r=Math.hypot(p.getX(i)-x,p.getZ(i)-z),height=p.getY(i)-h
+   if(r<.55&&height>-.06)weight[i]=Math.max(weight[i],height>.7?52:221)
+  }
+ }
+ geo.setAttribute('crownWash',new T.Uint8BufferAttribute(weight,1,true))
  const mat=light.material(0,src.material.uniforms.tex.value)
+ mat.vertexShader='attribute float crownWash; varying float vCrown;\n'+mat.vertexShader.replace('U=uv;', 'U=uv; vCrown=crownWash;')
+ mat.fragmentShader='varying float vCrown;\n'+mat.fragmentShader
  const marker='gl_FragColor=vec4(clamp(haze(result,P)'
  if(!mat.fragmentShader.includes(marker))return
  mat.fragmentShader=mat.fragmentShader.replace(marker,`
   vec3 tilt=normalize(cross(dFdx(P),dFdy(P)));
   float spread=.57+.29*abs(tilt.y)+.12*smoothstep(7.,11.6,P.y);
   result=mix(result,vec3(.094,.182,.815)*spread+result*.17,max(night,smoothstep(.15,.8,after)));
+  result+=vec3(.16,.225,.48)*vCrown*vCrown*max(night,smoothstep(.15,.8,after));
   `+marker)
  const m=new T.Mesh(geo,mat);m.name='C02 屋根膜'
  for(const j of removed)a[j+1]=a[j+2]=a[j]
+ if(tri.length){
+  const frame=new T.BufferGeometry()
+  frame.setAttribute('position',new T.Float32BufferAttribute(bands,3));frame.setIndex(tri)
+  frame.computeVertexNormals()
+  const edge=new T.Mesh(frame,light.material(10,null,[.127,.137,.162]))
+  edge.name='C02 屋根膜の頂部の輪';edge.userData.group=101
+  m.add(edge)
+ }
  g.index.needsUpdate=true;ring.push(m)
 }

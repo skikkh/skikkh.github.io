@@ -6,6 +6,7 @@ import {incandescent} from './fixtures.js'
 
 const pi=Math.PI,half=pi/2,V=(...args)=>new T.Vector3(...args)
 const iron=0x323940,steel=0xa9b5be,silver=0xbfc9d0,body=0xb4bfc9,grey=0x708190
+import {stationRim,stationStep,stationStairs,stationRail} from './festival-steps.js'
 function fascia(S,side){
   const {print,g,box,metal,light}=S
   const orientation=side?V(1,0,0):V(0,0,1)
@@ -47,12 +48,13 @@ function fascia(S,side){
       metal(...pt(t,5.246,.019).toArray(),.017,2.827,.012,warm?0x993240:0x2f4271,angle)
     }
   }
+  if(side)stationRim(S,pt,angle)
   const white=incandescent(light,[.944,.913,.861],side?2.249:.813,.923)
   for(let s of [-1,1]){
     const left=s<0
-    print(left?'Festival':'Station',pt(2.448*s,5.124,.028),orientation,left?4.26:3.738,.792,.037,white)
-    print(left?'フェスティバル・':'ステーション',pt(1.672*s,4.459,.029),orientation,left?3.412:2.913,.312,.032,white)
-    box(...pt(s*3.925,4.617,.035).toArray(),.901,.013,.011,silver,angle)
+    print(left?'Festival':'Station',pt(side?(left?-2.52:2.386):2.448*s,5.124,.028),orientation,side?(left?4.014:3.802):(left?4.26:3.738),.792,.037,white)
+    print(left?'フェスティバル・':'ステーション',pt(side?(left?-1.922:1.667):1.672*s,4.459,.029),orientation,side?(left?3.231:2.651):(left?3.412:2.913),.312,.032,white)
+    box(...pt(side?(left?-4.104:3.69):s*3.925,4.617,.035).toArray(),.901,side?.024:.013,.011,silver,angle)
     for(let y of [3.939,6.487])metal(...pt(s*5.067,y,.022).toArray(),.038,.038,.033,grey,angle)
   }
   for(let u of [-5.55,-.001,5.555]){
@@ -73,8 +75,32 @@ function portable(S,block,x,z,a){
     const q=t*2.721
     return [q,3.254-.52*Math.pow(t,6)-.209*t*t,v]
   }
-  // アルミ枠二重、屋根の曲げと薄い縁
-  for(let i=-12;i<12;i++){
+  const entry=x===59.612
+  if(entry){
+    // Hikari-05。正面中央は水平、端の曲げは角だけ。前後の高さは06OC95990B。
+    strut(0,3.226,-.36,5.282,.085,1.866,body)
+    const a=Math.atan(.14/.834)
+    strut(0,3.152,.92,5.283,.081,.852,body,0,a)
+    for(const [y,z,h,d,tint] of [[3.028,1.374,.163,.063,silver],[3.138,1.351,.047,.101,0xd7dce0],[2.949,1.385,.026,.034,grey]])
+      strut(0,y,z,5.252,h,d,tint)
+    // 正面側の柱頭の丸み。側面の稜線は低くして手前の笠木に納める。
+    for(const sg of [-1,1]){
+      const edge=t=>V(sg*(2.603+.512*Math.sin(t)),2.537+.512*Math.cos(t),1.344)
+      for(let i=0;i<10;i++){
+        const A=edge(i*pi/20),B=edge((i+1)*pi/20),C=A.clone().lerp(B,.5)
+        const r=Math.atan2(B.y-A.y,B.x-A.x)
+        strut(C.x,C.y,1.341,A.distanceTo(B)+.009,.173,.106,silver,0,0,r)
+        strut(C.x,C.y,1.401,A.distanceTo(B)+.004,.038,.017,0xdce0e3,0,0,r)
+      }
+      strut(sg*3.115,1.542,1.34,.167,2.023,.106,silver)
+      strut(sg*3.115,1.542,1.398,.041,2.028,.018,0xd6dadc)
+      // 171-3。両端の縦枠下は正面の台輪に接続し、奥の円弧壁まで返す。
+      strut(sg*2.877,.562,1.338,.634,.084,.128,grey)
+      strut(sg*3.114,.562,1.019,.128,.084,.625,grey)
+    }
+  }
+  // その他の仮設棟は従来のまま。
+  if(!entry)for(let i=-12;i<12;i++){
     const point=t=>V(...wallPoint(t/12,0))
     const a=point(i),b=point(i+1),m=a.clone().lerp(b,.5)
     const slope=Math.atan2(b.y-a.y,b.x-a.x)
@@ -82,7 +108,8 @@ function portable(S,block,x,z,a){
     strut(m.x,m.y+.347,0,d+.023,.078,2.702,body,0,0,slope)
     for(let sign of [-1,1])strut(m.x,m.y+.28,1.329*sign,d+.014,.12,.064,silver,0,0,slope)
   }
-  panel(0,1.592,0,5.346,3.183,2.622,body)
+  if(entry)panel(0,1.533,0,5.296,3.066,2.622,body)
+  else panel(0,1.592,0,5.346,3.183,2.622,body)
   for(let sg of [-1,1]){
     const dir=sg>0?1:-1
     // 短辺は張り出し約530 mm。平面では見えない縦溝を外周に設ける。
@@ -90,32 +117,62 @@ function portable(S,block,x,z,a){
       const fc=k=>new T.Vector2(sg*(2.654+.593*Math.cos(k*pi/18)),1.306*Math.sin(k*pi/18))
       const a=fc(j),b=fc(j+1),m=a.clone().lerp(b,.5)
       const angle=-Math.atan2(b.y-a.y,b.x-a.x)
-      const h=3.051+.345*Math.cos((j+.5)*pi/18)
+      const h=entry?2.756+.186*Math.abs(Math.sin((j+.5)*pi/18)):3.051+.345*Math.cos((j+.5)*pi/18)
       strut(m.x,h*.5,m.y,a.distanceTo(b)+.008,h,.08,body,angle)
       strut(m.x,h-.189,m.y,a.distanceTo(b)+.008,.143,.095,silver,angle)
       if(j%2===0)strut(a.x+.061*dir,a.y*.011+h*.51,a.y,.036,h*.881,.043,grey,angle)
     }
+    if(entry){
+      // 端の曲げを屋根の見込みへ返す。側面の曲がりに合わせて外端を絞る。
+      for(let i=0;i<8;i++){
+        const x=2.629+i*.077
+        const depth=1.28*Math.sqrt(Math.max(.052,1-((x-2.65)/.61)**2))
+        const ht=3.263-.495*((x-2.626)/.61)**1.46
+        panel(sg*x,(ht+2.708)/2,0,.079,ht-2.708,2*depth,body)
+      }
+    }
     for(const t of [-1,1]){
-      bar(2.586*sg,1.747,t*1.289,.112,3.195,.112,silver)
+      bar(2.586*sg,entry?1.645:1.747,t*1.289,.112,entry?2.989:3.195,.112,silver)
       bar(2.586*sg,.134,t*1.289,.182,.266,.182,grey)
-      strut(sg*2.116,1.642,t*1.326,.993,3.091,.023,0xa9b3bc)
+      strut(sg*2.116,entry?1.578:1.642,t*1.326,.993,entry?2.963:3.091,.023,0xa9b3bc)
       for(const v of [1.373,1.852,2.363]){
-        strut(sg*v,1.665,t*1.358,.032,3.212,.054,silver)
-        strut(sg*(v-.029),1.665,t*1.346,.014,3.166,.024,grey)
+        strut(sg*v,entry?1.549:1.665,t*1.358,.032,entry?2.98:3.212,.054,silver)
+        strut(sg*(v-.029),entry?1.549:1.665,t*1.346,.014,entry?2.952:3.166,.024,grey)
       }
     }
     strut(sg*.816,1.811,1.347,1.564,2.423,.069,0xaab9c4)
     strut(sg*1.594,1.815,1.402,.079,2.53,.138,grey)
     strut(sg*.025,1.794,1.403,.044,2.427,.069,steel)
     strut(sg*.111,1.507,1.408,.036,.457,.057,grey)
-    strut(sg*2.474,1.753,1.391,.13,3.008,.117,steel)
+    strut(sg*2.474,entry?1.689:1.753,1.391,.13,entry?2.88:3.008,.117,steel)
     for(let y of [.739,1.772,2.664])bar(sg*1.55,y,1.446,.024,.143,.024,steel)
     strut(sg*.81,3.075,1.363,1.628,.078,.143,silver)
   }
   strut(0,.293,1.318,5.274,.58,.093,grey)
-  for(let t of [.611,.693,2.956,3.174])strut(0,t,1.386,5.264,.033,.081,steel)
-  strut(0,2.882,1.481,2.819,.061,.254,steel)
-  panel(0,2.842,1.483,2.771,.018,.227,0x616a73)
+  for(let t of [.611,.693,2.956,entry?3.131:3.174])strut(0,t,1.386,5.264,.033,.081,steel)
+  if(x===59.612){
+    // 171-3、06OC95990B。上段の左右で固定面との境界が見える。入口の柱や可動部の制限は従来のまま。
+    for(const side of [-1,1]){
+      strut(side*1.053,1.593,1.389,.035,1.784,.016,0x424f5b)
+      strut(side*1.082,1.593,1.391,.023,1.784,.023,0x95a1b0)
+      strut(side*1.391,2.881,1.405,.049,.52,.058,silver)
+      strut(side*2.096,1.757,1.369,.042,2.863,.034,0x434c5c)
+      strut(side*2.594,1.807,1.402,.077,2.687,.058,0xd7d7d5)
+    }
+    // 戸の上を横断する部材の前縁は高さ2.55と2.70の点に集中。正面の縁と下面の暗部を分離する。
+    panel(0,2.633,1.499,2.594,.248,.267,0xbac4cb)
+    strut(0,2.74,1.639,2.625,.042,.033,silver)
+    strut(0,2.539,1.634,2.633,.051,.039,0xc5c9cc)
+    strut(0,2.635,1.634,2.411,.123,.019,0x89969d)
+    panel(0,2.503,1.525,2.49,.017,.135,0x505963)
+    for(const sg of [-1,1]){
+      strut(sg*1.277,2.633,1.644,.066,.194,.016,0xb9babb)
+      strut(sg*.664,2.629,1.646,.052,.129,.012,0xa5abb1)
+    }
+  }else{
+    strut(0,2.882,1.481,2.819,.061,.254,steel)
+    panel(0,2.842,1.483,2.771,.018,.227,0x616a73)
+  }
   for(let t of [-1,1]){
     const A=p(-2.56,0,t*1.366),B=p(2.56,0,t*1.366)
     block(A.x,A.z,B.x,B.z,.248)
@@ -166,11 +223,17 @@ export function festival(S,block){
     const t=start+.053+(end-start-.1)*i/45
     metal(t,y(t)+.002,1.291,.017,.007,1.644,0x939594,0,0,-slope)
   }
+  stationStairs(S)
   for(const [u,z,w,short] of [[start,1.29,1.624,false],[63.049,-9.104,1.689,true]]){
     const right=short?69.129:end
     const d=s=>short?.55-.35*(s-u)/(right-u):y(s)
     for(const a of [-1,1]){
       const v=z+a*w*.5
+      if(short){
+        stationRail(pipe,x=>d(Math.max(x,u)),v,iron)
+        block(u,v,right,v,.172)
+        continue
+      }
       for(let i=0;i<=4;i++){
         const x=u+(right-u)*i/4
         pipe(x,d(x)+.383,v,.047,.771,.047,iron)
@@ -183,7 +246,7 @@ export function festival(S,block){
     box(right-.224,d(right-.224)+.015,z,.295,.014,w-.113,0xe5b43a,0,0,short?-.056:-slope)
     for(let i=-10;i<=10;i++)for(let j=-1;j<=1;j++)S.disk(right-.224+.083*j,d(right-.224+.083*j)+.024,z+.069*i,.025,.011,.025,0xfde46d)
   }
-  for(const q of [[61.184,.414,67.679,.414],[61.02,-12.498,62.68,-12.498],[62.707,-12.51,62.707,-10.02],[60.974,-8.23,63.052,-8.23]]){
+  for(const q of [[61.184,.414,67.679,.414],[61.02,-12.498,62.68,-12.498],[60.974,-8.23,63.052,-8.23]]){
     const [x,z,r,t]=q
     const y=z<0?.555:.536
     for(let k=0;k<=Math.ceil(Math.hypot(r-x,t-z)/1.525);k++){
@@ -201,6 +264,8 @@ export function rampLevel(x,z){
   if(x<227||x>253||z<1||z>28)return
   const u=.84179*(x-187.00488)-.5398052*(z-53.12753)
   const v=.5398052*(x-187.00488)+.84179*(z-53.12753)
+  const step=stationStep(u,v)
+  if(step!==undefined)return step
   if(u>=61.067&&u<63.05&&v> -12.49&&v< -8.22)return .55
   if(u>=63.05&&u<69.83&&v> -9.938&&v< -8.22){
     return u<69.18?.55-.35*(u-63.05)/6.13:.20*(69.83-u)/.65

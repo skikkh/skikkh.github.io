@@ -88,6 +88,13 @@ export function valleyGate(meshes,light){
  mat.uniforms.courtTitle={value:new T.CanvasTexture(canvas)}
  mat.fragmentShader='uniform sampler2D courtTitle;\n'+mat.fragmentShader.replace('if(any(isnan(result))',`
   vec2 ct=vec2(dot(P.xz-vec2(242.881176,-170.930697),vec2(-.588698529,-.808352672)),P.y);
+  // 図3。上部の窓は枠内に埋めた板ポリゴン。ガラス表面だけに反射を付ける。
+  float paneDepth=dot(P.xz-vec2(242.881176,-170.930697),vec2(.808352672,-.588698529));
+  if(P.y>4.569&&P.y<5.921&&abs(paneDepth+.0829)<.003&&abs(n.y)<.12){
+   vec3 ray=reflect(-view,n);
+   vec3 env=mix(vec3(.136,.109,.093),atmosphere(ray),smoothstep(-.13,.27,ray.y));
+   result=mix(result,env*mix(.72,.154,power),.15+.41*pow(1.-sat(abs(dot(view,n))),4.));
+  }
   if(U.x<.5&&ct.x>.18&&ct.x<3.505&&P.y>2.49&&P.y<2.78){
     float printed=texture2D(courtTitle,(ct-vec2(.178,2.485))/vec2(3.327,.297)).a;
     result=mix(result,vec3(.693,.601,.382)*mix(1.,.265,power),printed*(1.-smoothstep(12.,24.,distance(P,cameraPosition))));

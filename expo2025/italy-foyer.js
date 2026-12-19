@@ -4,6 +4,34 @@ import * as T from './lib/three.module.min.js'
 const spans=[[0,2358],[2382,3204],[3312,3361],[3388,3488],[4484,4496],[4528,4540],[4560,4700],[4760,4816],[4836,4856],[10200,10202]]
 const label='第18便047 イタリア館 入口の二段のアーチと館名'
 const coating=`
+  // 二層の白い扇形と奥の赤褐色の面は半径が異なる。MCA写真0・3、IEC写真1・3。
+  vec2 stage=P.xz-vec2(-244.877,-55.3731);
+  vec2 sector=vec2(dot(stage,vec2(-.2847362,.9586059)),dot(stage,vec2(-.9586059,-.2847362))-24.226);
+  if(sector.y>=-.002&&P.y>.169&&P.y<6.446&&abs(n.y)<.985){
+    float radius=length(sector);
+    float angle=atan(sector.x,max(sector.y,.001));
+    float joint=abs(fract(angle/0.19634954+.5)-.5);
+    float fade=1.-smoothstep(23.,60.,dist);
+    if(radius>8.147&&radius<8.209){
+      // 奥壁16面。垂直の継ぎ目と上方からの光だまり。展示棚、期間展示は含めない。
+      float cut=1.-smoothstep(.003,.011+fwidth(joint),joint);
+      float height=P.y<3.862?3.86:6.445;
+      float glow=exp(-.682*abs(P.y-height))*(.42+.97*smoothstep(.04,.43,joint));
+      vec3 chestnut=vec3(.462,.143,.057);
+      result=chestnut*(.346+.37*glow+.38*power+.186*base.r)*(1.-.53*fade*cut);
+    }
+    if(radius>9.51&&radius<9.81){
+      float cornice=exp(-42.*abs(P.y-3.86));
+      float edge=abs(fract(angle/0.19634954+.5)-.5)*1.872;
+      float high=P.y>3.861?6.445:3.861;
+      float seam=abs(edge-(high-P.y)*1.39);
+      float width=fwidth(seam);
+      float cut=(1.-smoothstep(.001,.006+width,seam))*(1.-smoothstep(.01,.053,width));
+      float inner=smoothstep(9.56,9.74,radius);
+      vec3 warm=mix(vec3(.178,.115,.086),vec3(.369,.302,.257),inner);
+      result=mix(result,warm,.48+.26*power)*(1.-.31*cut-.29*cornice);
+    }
+  }
 
   // Enelの入口劇場。通常の暖色の竣工写真の状態。イベントごとの調光・切替には固定周期を与えない。
   if(power>.0001){
@@ -47,7 +75,7 @@ export function italyFoyer(meshes,light){
  mat.fragmentShader=mat.fragmentShader.replace(end,coating+end)
  const m=new T.Mesh(g,mat);m.name=label
  for(const [a,b] of spans)for(let j=a*3;j<b*3;j+=3)I[j+1]=I[j+2]=I[j]
- index.needsUpdate=true;attachDetail(src,m);fibre(src,light);italyPlanting(src,light)
+ index.needsUpdate=true;attachDetail(src,m);fibre(src,light);posts(src,light);italyPlanting(src,light)
 }
 
 // 側面だけに i-Mesh の透けを持たせる。頂部の見切り、脚、厚さ30cmの前縁は原版。
@@ -70,6 +98,8 @@ function fibre(src,light){
  const finish='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
  if(!mat.fragmentShader.includes(end)||!mat.fragmentShader.includes(finish))return
  mat.fragmentShader=mat.fragmentShader.replace(end,`
+   // d=37.12〜37.399は木柱。鉱物繊維の側面と重ならない。
+   if(U.x<.279)discard;
    vec2 point=U*vec2(23.1,28.3);
    vec2 widthPx=max(fwidth(point),vec2(.00001));
    vec2 masks=abs(fract(point+.5)-.5);
@@ -80,7 +110,7 @@ function fibre(src,light){
    float sumThread=1.-(1.-coverage.x)*(1.-coverage.y);
    float slope=1.-abs(dot(n,view));
    float alpha=.381+.121*dense+.142*sumThread+.18*slope*slope;
-   vec2 margin=min(U,vec2(2.354,8.585)-U);
+   vec2 margin=min(U-vec2(.279,0.),vec2(2.354,8.585)-U);
    float edge=1.-smoothstep(.037,.065,min(margin.x,margin.y));
    alpha=mix(alpha,.97,edge);
    float glow=exp(-1.05*U.y);
@@ -433,4 +463,50 @@ export function italyLeftBlocked(x,z){
  if(Math.abs(a)>1.78||Math.abs(b)>1.78)return false
  const u=Math.abs(-.2847362*a+.9586059*b),d=Math.abs(-.9586059*a-.2847362*b)
  return Math.max(u-1.182,0)**2+Math.max(d-1.182,0)**2<.024025
+}
+
+// 幅300mm、側面の折れまで278mm。正面と背面の端部は元の面を維持。
+function posts(src,light){
+ const pos=[],idx=[],color=[]
+ const xyz=(u,y,d)=>[-244.877-.28473619*u-.95860592*d,y,-55.3731+.95860592*u-.28473619*d]
+ function quad(a,b,c,d,t){
+   const i=pos.length/3
+   for(const v of [a,b,c,d]){pos.push(...xyz(...v));color.push(...t)}
+   idx.push(i,i+1,i+2,i,i+2,i+3)
+ }
+ function plate(u,y,d,w,h,k,t){
+   const a=[u-w/2,y-h/2,d],b=[u+w/2,y-h/2,d],c=[u+w/2,y+h/2,d],l=[u-w/2,y+h/2,d]
+   const move=([x,r,z])=>[x,r,z+k]
+   quad(l,c,b,a,t)
+   for(const [p,q]of [[a,b],[b,c],[c,l],[l,a]])quad(p,q,move(q),move(p),t)
+ }
+ for(let j=-4;j<=4;j++){
+   const x=j*2.4
+   for(const dir of [-1,1]){
+     const a=x+.15*dir
+     for(let i=0;i<3;i++){
+       const l=37.12+.093*i,r=l+.093
+       quad([a,.17,l],[a,.17,r],[a,8.755,r],[a,8.755,l],[[.807,.616,.411],[.765,.562,.361],[.786,.599,.398]][i])
+     }
+   }
+   // MCAの写真3。柱内面の四点留めの角板。高さと頭部の出は写真の比率。
+   plate(x,1.288,37.105,.281,.273,.016,[.203,.205,.207])
+   for(const dir of [-1,1])for(const up of [-1,1]){
+      const u=x+dir*.089,y=1.288+.09*up
+      for(let k=0;k<3;k++){
+        const point=t=>[u+.018*Math.cos(Math.PI*t/3),y+.018*Math.sin(Math.PI*t/3),37.092]
+        quad([u,y,37.092],point(2*k+2),point(2*k+1),point(2*k),[.118,.117,.107])
+        for(let m=2*k;m<=2*k+1;m++){
+          const a=point(m),b=point(m+1)
+          quad(a,b,[b[0],b[1],37.105],[a[0],a[1],37.105],[.195,.193,.189])
+        }
+      }
+   }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('color',new T.Float32BufferAttribute(color,3))
+ g.setIndex(idx);g.computeVertexNormals()
+ const mat=light.material(10,null,[1,1,1],true)
+ const m=new T.Mesh(g,mat)
+ m.name='047 入口の木柱と取付板';attachDetail(src,m)
 }

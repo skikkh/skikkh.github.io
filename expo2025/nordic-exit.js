@@ -37,7 +37,7 @@ export function nordicExit(meshes,light){
   }
  }
  if(remove.length!==79||count!==25||Math.abs(contact-5.6563)>.008||Math.abs(area-202.896)>.03||doorCount.some(n=>n!==2))return
- function panel(l,r,a,b,depth,col){
+ function panel(l,r,a,b,depth,col,sides=[0,1,2,3],inside=-1){
   const corners=[[l,a],[r,a],[r,b],[l,b]]
   function quad(vs){
    const k=P.length/3
@@ -45,17 +45,18 @@ export function nordicExit(meshes,light){
    J.push(k,k+1,k+2,k,k+2,k+3)
   }
   quad(corners.map(v=>[...v,depth]))
-  for(let j=0;j<4;j++){
+  for(const j of sides){
    const v=corners[j],w=corners[(j+1)%4]
-   quad([[...v,depth],[...v,-.001],[...w,-.001],[...w,depth]])
+   const back=j===inside?.017:-.001
+   quad([[...v,depth],[...v,back],[...w,back],[...w,depth]])
   }
  }
  const edge=[.066,.069,.076],leaf=[.115,.12,.134]
  for(const [l,r,y,h]of doors){
   const w=.044
-  panel(l,l+w,y,h,.04,edge);panel(r-w,r,y,h,.04,edge)
-  panel(l+w,r-w,h-w,h,.04,edge)
-  panel(l+w,r-w,y,h-w,.017,leaf)
+  panel(l,l+w,y,h,.04,edge,[0,1,2,3],1);panel(r-w,r,y,h,.04,edge,[0,1,2,3],3)
+  panel(l+w,r-w,h-w,h,.04,edge,[0,2],0)
+  panel(l+w,r-w,y,h-w,.017,leaf,[0])
  }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(P,3))

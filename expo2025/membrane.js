@@ -6,6 +6,7 @@ import {instrument,lettering} from './throat.js'
 import {scoreLights} from './null2-display.js'
 import {gallery} from './portalGlass.js'
 import {drive,panelTag} from './null2-motion.js'
+import {annexReading} from './null2-annex.js'
 import {reading} from './null2-clock.js'
 import {adaptiveSkin} from './knock.js'
 import {sheetVertex} from './null2-sheet.js'
@@ -32,7 +33,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   camera.position.copy(probe)
   const group=new T.Group()
   group.name='null²　固定のホルン・鏡面と駆動膜'
-  const uniforms={...light.uniforms,silverField:wrap(silver),secondaryLED:light.uniforms.hornSignal,logotype:wrap(lettering()),letter:wrap(0),twists:wrap(new T.Vector4()),strokes:wrap(Array.from({length:4},()=>new T.Vector4())),flexion:wrap(Array.from({length:4},()=>new T.Vector4())),localScene:wrap(cube.texture),origin:wrap(probe)}
+  const uniforms={...light.uniforms,annexAmount:wrap(0),silverField:wrap(silver),secondaryLED:light.uniforms.hornSignal,logotype:wrap(lettering()),letter:wrap(0),twists:wrap(new T.Vector4()),strokes:wrap(Array.from({length:4},()=>new T.Vector4())),flexion:wrap(Array.from({length:4},()=>new T.Vector4())),localScene:wrap(cube.texture),origin:wrap(probe)}
   scene.add(group);group.visible=false
   // 近景の切替時は待っている区画だけを離脱させる。通信は一度だけで、全体の停止時には中断。
   // 別の館へ移ったままなら展開済みのバイト列だけを短時間で手放し、立体は作らない。
@@ -138,11 +139,27 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
             local=(vec2(uv.x,P.y)-vec2(-5.04,4.33))*wide/vec2(4.05,3.94);
           }
         #endif
+        #ifndef ACTUATOR
+          // 60-2 西北西の下段。張り出しの下で中央区画だけに反射の座標を合わせる。
+          if(vertical&&!faceU&&abs(uv.y-12.106)<.018&&uv.x> -25.05&&uv.x< -15.03&&P.y<4.47){
+            vec2 target=vec2((uv.x+23.)/3.97-6.,(P.y-.25)/4.218)*wide;
+            float region=smoothstep(-25.036,-23.,uv.x)*(1.-smoothstep(-19.03,-15.048,uv.x));
+            local=mix(local,target,region);
+          }
+        #endif
         vec2 coord=fract(local/wide)*2.-1.;
         vec2 d=abs(coord);
         float sideDist=max(d.x,d.y);
         float w=max(.00012,.64*fwidth(sideDist));
         float edge=1.-smoothstep(.996-w,.996+w,sideDist);
+        #ifdef ACTUATOR
+          // 折り返す前の膜座標で画素幅を測り、継ぎ目と重なる長さを両軸で積算。
+          vec2 halfPixel=max(fwidth(local)/wide,vec2(.00006));
+          vec2 offset=1.-d;
+          vec2 overlap=max(vec2(0.),min(offset+halfPixel,vec2(.004))-max(offset-halfPixel,vec2(-.004)));
+          vec2 clearPart=1.-clamp(overlap/(2.*halfPixel),0.,1.);
+          edge=clearPart.x*clearPart.y;
+        #endif
         vec2 cell=floor(local/wide);
         float phase=dot(cell,vec2(3.7,5.2));
         // 未観測の平面には周期的な擬似変形を与えない。
@@ -153,6 +170,10 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
           twist*=.25;
         #endif
         vec3 normal=normalize(normal0+vec3(twist.x*dir.x,twist.y,twist.x*dir.y)*(vertical?1.:.19));
+        if(annexAmount>0.&&abs(uv.y-12.106)<.018&&abs(dot(normal0.xz,V0))>.99){
+          vec2 slope=annexSlope(vec3(uv.x,P.y,uv.y))*sign(dot(normal0.xz,V0));
+          normal=normalize(normal+vec3(slope.x*U0.x,slope.y,slope.x*U0.y));
+        }
         vec3 col=reflectCity(P,normal,.26+.45*pow(sideDist,8.));
         vec3 silver=vec3(.489,.519,.56);
         col=mix(silver*.12,col,edge);
@@ -282,6 +303,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     const state=reading(sec,light.uniforms.night.value>.5)
     uniforms.letter.value=applyLight(light.uniforms.hornSignal.value,state)
     drive(state,uniforms)
+    uniforms.annexAmount.value=state.scene===5?annexReading(state.second):0
     group.visible=!!tile?.hi
     if(!group.visible){
       face=0;pending=null

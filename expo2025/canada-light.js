@@ -24,7 +24,7 @@ export function canadaName(ring,light){
  const geo=new T.ExtrudeGeometry(contours,{depth:.192,bevelEnabled:false})
  geo.clearGroups()
  const uv=geo.attributes.uv,n=geo.attributes.normal
- for(let i=0;i<uv.count;i++)uv.setXY(i,n.getZ(i)>.95?1:0,n.getZ(i))
+ for(let i=0;i<uv.count;i++)uv.setXY(i,n.getZ(i)>.95?1:0,geo.attributes.position.getZ(i)/.192)
  const mat=light.material(9)
  const shader=mat.fragmentShader
  mat.fragmentShader=shader.slice(0,shader.lastIndexOf('void main(){'))+`
@@ -38,6 +38,8 @@ export function canadaName(ring,light){
    float dotLight=1.-smoothstep(.36-w,.36+w,length(fract(p)-.5));
    float flux=mix(.28+1.02*dotLight,.70,smoothstep(.16,.67,w));
    vec3 edge=vec3(.44,.276,.21)*(.46+.52*max(0.,dot(n,sun))-.21*on);
+   // 文字の表面に近い小口だけに暖色の反射。背面は発光しない。
+   edge+=vec3(.21,.123,.044)*on*pow(clamp(U.y,0.,1.),4.)*(1.-abs(dot(n,v)));
    vec3 front=mix(vec3(.775,.76,.72)*(.82+.22*abs(dot(v,n))),vec3(1.48,1.23,.84)*flux,on);
    gl_FragColor=vec4(haze(mix(edge,front,U.x),P),1.);
  }`

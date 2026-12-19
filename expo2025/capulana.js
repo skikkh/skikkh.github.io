@@ -1,3 +1,4 @@
+import {firstPrint} from './panel-print.js'
 // 公式186-4と187-0・1・4。モザンビーク館左端を原点に、+xを正面右、+zを通り側とする。
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
@@ -8,9 +9,8 @@ const dark=0x272931,frameBlack=0x181923,iron=0x676b76
 const cream='#ffeac0',line='#381d23',red='#ba262e',lime='#65a64c',ocean='#147d88',ochre='#e59338'
 // 布、木目、海岸、展示写真の輪郭を一枚の版にまとめる。撮影画像やVRの案内UIは含めない。
 function pictures(S){
- const canvas=document.createElement('canvas')
- canvas.width=1536;canvas.height=1280
- const c=canvas.getContext('2d')
+ const pages=[]
+ let c
  const parts={},p=[],uv=[],index=[]
  let seed=613
  const r=()=>{seed=Math.imul(1664525,seed)+1013904223|0;return (seed>>>0)/4294967296}
@@ -39,21 +39,31 @@ function pictures(S){
  }
  function plate(name,l,t,w,h,paint){
    parts[name]=[l+1,t+1,w-2,h-2]
-   c.save();c.translate(l,t);c.beginPath();c.rect(0,0,w,h);c.clip()
-   paint(w,h);c.restore()
+   pages.push(()=>{
+     c.save();c.translate(l,t);c.beginPath();c.rect(0,0,w,h);c.clip()
+     paint(w,h);c.restore()
+   })
  }
  function face(name,x,y,z,w,h,angle=0,roll=0){
    const [l,t,u,v]=parts[name],id=p.length/3
    for(const [s,b]of [[0,0],[0,1],[1,1],[1,0]]){
      const j=(s-.5)*w,k=(.5-b)*h,a=j*Math.cos(roll)-k*Math.sin(roll)
      p.push(x+Math.cos(angle)*a,y+k*Math.cos(roll)+j*Math.sin(roll),z-Math.sin(angle)*a)
-     uv.push((l+u*s)/canvas.width,(t+v*b)/canvas.height)
+     uv.push((l+u*s)/1536,(t+v*b)/1280)
    }
    index.push(id,id+1,id+2,id+2,id+3,id)
  }
  function print(){
-   const tex=new T.CanvasTexture(canvas);tex.flipY=false;tex.anisotropy=4
+   const tex=new T.CanvasTexture(null);tex.flipY=false;tex.anisotropy=4
    const mat=S.light.material(11,tex,[1,1,1])
+   firstPrint(mat,tex,()=>{
+     const canvas=document.createElement('canvas')
+     canvas.width=1536;canvas.height=1280
+     c=canvas.getContext('2d')
+     for(const next of pages)next()
+     c=null
+     return canvas
+   })
    // 庇下の電球色と、上の看板を照らす白色灯を別に扱う。車体や机は印刷面を発光させない。
    mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
      float on=max(night,smoothstep(.44,1.,after));

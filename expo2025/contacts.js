@@ -1,6 +1,6 @@
 // 床に寄った道具の接点。床の彩度を保ったまま、矩形の脚・筐体の下で天光を弱める。
 import * as T from './lib/three.module.min.js'
-export function contacts(parent){
+export function contacts(parent,unitShape=null){
  const shapes=[]
  const push=(x,z,w,d,opacity=.35,angle=0,height=.004,spread=.377)=>{
    shapes.push([x,z,w,d,opacity,angle,height,spread])
@@ -30,7 +30,7 @@ export function contacts(parent){
         gl_FragColor=vec4(.013,.012,.025,bounds.z*ambient*(1.-smoothstep(32.,80.,range)));
       }`})
    mat.forceSinglePass=true
-   const geom=new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
+   const geom=(unitShape??new T.PlaneGeometry(1,1)).rotateX(-Math.PI/2)
    const mesh=new T.InstancedMesh(geom,mat,shapes.length)
    const reach=[],o=new T.Object3D()
    shapes.forEach(([x,z,w,d,opacity,a,y,r],i)=>{

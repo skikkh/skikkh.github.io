@@ -207,6 +207,18 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     mat.reflection=wrap(sheet.target.texture)
     mat.mirrored=wrap(sheet.projection)
   }
+  function reflectView(camera,level,overScan){
+      cam.copy(camera,false)
+      cam.zoom/=overScan
+      cam.updateProjectionMatrix()
+      cam.position.y=2*level-camera.position.y
+      camera.getWorldDirection(target);target.y*=-1
+      up.set(0,1,0).applyQuaternion(camera.quaternion);up.y*=-1
+      cam.up.copy(up)
+      cam.lookAt(target.add(cam.position));cam.updateMatrixWorld()
+  }
+  // 最初の鏡に入る物も一緒に準備。実描画と同じ水位、向き、画角。
+  function seaVisible(render,p,r=Math.hypot(p.x-10.61,p.z+103.85)){return render&&!(r<96&&p.y<48)}
   const draw=(camera,render=true,targetBuffer)=>{
     const p=camera.position,u=light.uniforms
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -217,14 +229,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     function mirrorPass(level,buffer,transform,scale,overScan){
       const w=Math.max(2,Math.ceil(targetBuffer.width*scale)),h=Math.max(2,Math.ceil(targetBuffer.height*scale))
       if(buffer.width!==w||buffer.height!==h)buffer.setSize(w,h)
-      cam.copy(camera,false)
-      cam.zoom/=overScan
-      cam.updateProjectionMatrix()
-      cam.position.y=2*level-camera.position.y
-      camera.getWorldDirection(target);target.y*=-1
-      up.set(0,1,0).applyQuaternion(camera.quaternion);up.y*=-1
-      cam.up.copy(up)
-      cam.lookAt(target.add(cam.position));cam.updateMatrixWorld()
+      reflectView(camera,level,overScan)
       transform.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
       uniforms.nearFar.value.set(cam.near,cam.far)
       u.captureFloor.value=level+.002
@@ -234,7 +239,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       u.captureFloor.value=-200
     }
     const rForest=Math.hypot(p.x-10.61,p.z+103.85)
-    if(render&&!(rForest<96&&p.y<48)){
+    if(seaVisible(render,p,rForest)){
       mirrorPass(sea,fb,reflected,film?.96:mobile?.64:.835,1.12)
     }
     // カスケードの鏡にも水盤が映り得る。水中灯・噴霧の可視判定は変更しない。
@@ -290,6 +295,11 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       if(sphere&&sphere.distanceToPoint(p)<136&&view.intersectsSphere(sphere))batch.children.push(m)
     }
     for(const {bounds,mesh} of park.patches)if(view.intersectsBox(bounds))batch.children.push(mesh)
+  }
+  draw.firstMirror=(camera,render)=>{
+    if(!seaVisible(render,camera.position))return null
+    reflectView(camera,sea,1.12)
+    return new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   }
   return draw
 }

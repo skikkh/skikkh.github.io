@@ -1,3 +1,5 @@
+import {brazilCourtBlocked} from './brazil-edge.js'
+import {apronBlocks} from './arena-apron.js'
 import {italianKiosksBlocked} from './italian-kiosks.js'
 import {waterReturnsBlocked} from './water-returns.js'
 import {myakuServiceBlocked} from './myaku-service.js'
@@ -10,6 +12,7 @@ import {marbleLampBlock} from './side-marbles.js'
 import {eastGableBlocked} from './east-gable.js'
 import {lifeWater} from './basins.js'
 import {lifeWay} from './life-entrance.js'
+import {rayLevel} from './ray-steps.js'
 import {shinePass} from './shine-porch.js'
 import {womenPoolBank} from './women-pool-crown.js'
 import {womenWay} from './women-house.js'
@@ -185,6 +188,10 @@ export function controls(world,canvas,ui){
     return inside
   }
   function ground(x,z){
+    if(aim.mode==='walk'&&x>=258&&x<=274&&z>=233&&z<=246){
+      const level=rayLevel(x,z)
+      if(level!==undefined)return level!==false
+    }
     if(hallStandBlocked(x,z))return false
     if(waterReturnsBlocked(x,z))return false
     if(italianKiosksBlocked(x,z))return false
@@ -192,6 +199,7 @@ export function controls(world,canvas,ui){
     if(myakuSideBlocked(x,z))return false
     if(myakuServiceBlocked(x,z))return false
     if(commonsSideBlocked(x,z))return false
+    if(apronBlocks(x,z))return false
     if(commonsCLeaf(x,z))return false
     if(nomoFanBlocked(x,z))return false
     if(marbleLampBlock(x,z))return false
@@ -214,6 +222,7 @@ export function controls(world,canvas,ui){
     }
     const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
     if(stair!==undefined)return stair!==false
+    if(brazilCourtBlocked(x,z))return false
     if((x>257.6&&x<276.82&&z>-129.9&&z<-107.6&&rinnBlocked(x,z))||world.crossings.blocked(x,z))return false
     const hall=elevatorAccess(x,z,false)
     if(hall!==undefined)return hall!==false
@@ -385,6 +394,10 @@ export function controls(world,canvas,ui){
   const landing=world.post.landing
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
+    if(aim.mode==='walk'&&x>=258&&x<=274&&z>=233&&z<=246){
+      const level=rayLevel(x,z)
+      if(typeof level==='number')return level
+    }
     if(aim.mode==='walk'&&lifeWay(x,z)===true)return 0
     const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
     if(typeof stair==='number')return stair

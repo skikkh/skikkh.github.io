@@ -175,9 +175,18 @@ function illuminate(mesh){
   float trOn=max(night,smoothstep(.06,.82,after));
   float trHeight=P.y-abs(trEnd);
   float trSoft=clamp(fwidth(trHeight)*.5,.001,.04);
+  // 既設六角管だけに細い反射。端の発光の長さと時刻は維持。
+  if(abs(trEnd)>.1&&trHeight>.115&&abs(n.y)<.15){
+   float rim=pow(1.-sat(abs(dot(n,view))),4.);
+   result+=rim*vec3(.071,.025,.018)*mix(1.,.45,trOn);
+  }
   if(abs(trEnd)>.1&&trHeight>-.002&&trHeight<.115+trSoft){
    float trLid=1.-smoothstep(.115-trSoft,.115+trSoft,trHeight);
    float trRim=smoothstep(.033-trSoft,.052+trSoft,abs(trHeight-.0575));
+   // 会期動画11.52秒。昼は赤い管と乳白の下端の境が見える。既存の夜間の色分けは保持。
+   float diffuser=(1.-trOn)*trLid*(1.-trRim*.28);
+   float endShade=.38+.43*sat(dot(n,sun))+.09*abs(dot(n,view));
+   result=mix(result,vec3(.611,.587,.562)*endShade,.76*diffuser);
    result+=trOn*trLid*(.69+.55*trRim)*(trEnd>0. ? vec3(.83,.97,1.17) : vec3(.73,.068,.034));
   }
   vec2 trD=P.xz-vec2(13.76433969,-295.21321106);

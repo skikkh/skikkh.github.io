@@ -1,3 +1,4 @@
+import {waCaps} from './wa-caps.js'
 // 1-0 ドイツ館の案内所。中央の窓・赤黄の柱・腰板・円屋根は実測モデルを残す。
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
@@ -15,6 +16,7 @@ function counter(light){
  const box=batch(group,trim)
  // 各面は等分円でなく張り出し端の折点。裏側の未確認区間に延長しない。
  const points=[[188.734,-218.002],[189.816,-218.518],[189.931,-218.552],[191.437,-218.611],[191.549,-218.577],[192.735,-217.993],[192.832,-217.929],[193.657,-216.397],[193.681,-216.276],[193.608,-214.886],[193.57,-214.755],[192.846,-213.438]]
+ waCaps(box,points)
  for(let j=0;j<points.length-1;j++){
   const [x,z]=points[j],[u,v]=points[j+1]
   const a=Math.atan2(u-x,v-z),r=Math.hypot(u-x,v-z)

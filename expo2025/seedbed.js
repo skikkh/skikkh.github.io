@@ -131,6 +131,9 @@ function embankments(scene,nav,field,material){
     uniforms:material.uniforms,vertexShader:material.vertexShader,fragmentShader:material.fragmentShader,
     defines:{...material.defines,RAISED_BED:1},side:T.DoubleSide
   })
+  // 植樹床は舗装と条件が違うので、確定済みの専用材質で条件を評価する。
+  raised.onBeforeCompile=material.onBeforeCompile
+  raised.customProgramCacheKey=material.customProgramCacheKey
   playgroundBed(scene,field,nav.park.ground,raised)
   const banks=[]
   for(const [id,{xyz,indices}] of parts){

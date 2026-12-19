@@ -18,8 +18,11 @@ const coating=`
    float uplight=white*(.58+.39*sat(abs(n.y)))*(.25+.75*cheek);
    vec3 rim=vec3(.991,.798,.632)*uplight;
    vec3 wash=vec3(1.,.98,.925)*(1.69*white+.12);
-   vec3 sky=vec3(.028,.309,1.24)*blue;
-   vec3 accent=mix(1.14*rim,wash,crown)+sky*(.04+1.55*crown);
+   // 095-13原 図12。青膜は頂部の白い照り返しと分け、折返しの奥側まで残す。
+   float fold=smoothstep(2.8,7.1,P.y)*(1.-smoothstep(3.1,7.8,abs(u)));
+   vec3 sky=vec3(.012,.219,1.04)*blue;
+   wash*=1.-.92*blue;
+   vec3 accent=mix(1.14*rim,wash,crown)+sky*(.04+.31*fold+.84*crown);
    result=mix(result,result*(.93-.54*white)+accent,mask*power);
   }
 

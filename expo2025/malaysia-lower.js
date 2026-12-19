@@ -49,6 +49,10 @@ export function malaysiaLower(meshes,light){
     const y=l+(r-l)*t,v=at(t,y)
     const inward=at(t+.001,y).sub(v).cross(at(t,y-.01).sub(v)).normalize()
     v.addScaledVector(inward,.046)
+    // 竹と横材の重なりに沿う留め輪。中間の竹だけに限定。
+    if(t>0&&t<1){
+     pipe(at(t,y-.011),at(t,y+.011),.031,12,[.24,.184,.119])
+    }
     if(previous)pipe(previous,v,.019,8,[.065,.047,.035])
     previous=v
    }

@@ -47,6 +47,12 @@ function type(){
  ctx.save();ctx.translate(265,45);ctx.scale(1.08,1.17)
  for(const path of jp){ctx.fill(new Path2D(path));ctx.translate(0,109)}
  ctx.restore()
+ // 幕の端を余白にも延ばし、縮小時の黒い筋を防ぐ。最後の暗色部は小口用。
+ for(let i=0;i<3;i++){
+  const x=i*208+8
+  ctx.drawImage(cv,x,0,1,800,x-8,0,8,800)
+  ctx.drawImage(cv,x+191,0,1,800,x+192,0,8,800)
+ }
  const map=new T.CanvasTexture(cv)
  map.flipY=false;map.anisotropy=4
  return map

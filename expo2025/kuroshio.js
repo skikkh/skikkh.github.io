@@ -197,6 +197,24 @@ export async function kuroshio(scene,light,low){
   }
   for(const [a,b,z,y,h] of fins){
     const m=(a+b)*.5,l=b-a
+    // 階段側から見える分割庇の木口。上の青い見切りと下の押縁を残す。
+    if(a*b>0){
+      const side=a>0?1:-1,x=side>0?b:a
+      // 西拡大5・6。階段中央側の切断面は外周と異なり両端の横座標が等しい。
+      const inner=side>0?a:b,span=(h-y-.046)/3
+      for(let j=0;j<3;j++){
+        detail(inner-side*.006,y+.021+(j+.5)*span,z-1,.014,span-.005,1.997,
+          [0xbd8358,0xd9a679,0xc28760][j])
+      }
+      detail(inner-side*.009,h-.012,z-1,.022,.024,1.998,0x535458)
+      detail(inner-side*.006,y+.01,z-1,.018,.019,1.998,0x946544)
+      const dx=side>0?.1615:-.1574
+      const lo=y+.029,step=(h-.088-lo)/3
+      for(let k=0;k<3;k++){
+        detail(x-dx/2+side*.005,lo+(k+.5)*step,z-1,.012,step-.004,Math.hypot(2,dx)-.004,
+          [0xb97b54,0xd29a6e,0xbf865f][k],Math.atan2(dx,2))
+      }
+    }
     support(m,h-.044,z+.012,l-.023,.087,.025,0x183446)
     line(a+.018,b-.018,h-.047,z+.029,blue,.035)
     support(m,y+.015,z+.012,l-.033,.028,.024,0x244150)

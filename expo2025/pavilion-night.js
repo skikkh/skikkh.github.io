@@ -11,6 +11,18 @@ const local=/* glsl */`
             float rise=.46+.51*(1.-smoothstep(.4,8.73,P.y));
             fixtures=mix(fixtures,ice*(base+.109)*rise,.93);
             if(P.y>8.88&&abs(d-1.193)<.021)fixtures+=1.75*vec3(.86,.936,1.)*base;
+            // 99.37秒と107.27秒。向きの異なる面で透過光を変え、上の白い光を下へ落とす。
+            if(P.y<8.88&&d>.04){
+              float facing=abs(dot(n.xz,vec2(-.744715,.667382)));
+              float panel=.63+.43*facing;
+              float glint=pow(1.-clamp(abs(dot(view,n)),0.,1.),3.);
+              // 3-56-0 各層の水平縁。膜面で隠れる位置と遠方で線を弱める。
+              float joinDistance=abs(fract((P.y-.243)/.95+.5)-.5)*.95;
+              float footprint21=max(.002,dist*.0013);
+              float shade21=(1.-smoothstep(.004,.014+footprint21,joinDistance))*min(1.,.018/footprint21);
+              fixtures=(fixtures*panel+ice*.064*glint)*(1.-.54*shade21);
+              fixtures+=vec3(.20,.24,.33)*base*smoothstep(7.42,8.88,P.y)*facing;
+            }
             float gate=min(abs(u+1.823),abs(u-5.463));
             if(gate<1.827&&P.y>.076&&P.y<3.68&&d<.04){
               // 9m以遠で一枚の面へ戻っても開口の位置を変えない。仕切りの幅は実体側と同じ。

@@ -71,10 +71,61 @@ function transfer(source,slots,p,c,uv,idx,t,rgb){
 }
 // 7-0〜2。南の4個は共通の近景に元から存在する。点群から得た中心と角度別の半径で置き換える。
 const southPebbles=[[45869,45998,[24.077,0.308,70.974,0.572,0.481,0.478],"eYKAfXt4dXJwbm1tbW5wcnV4e32AgYOEhISEhISEg46KhX94cmxmYV5dXV9jaG51fYWLjpCRkJCPkJGRkJaQh392bmVcUktHR0lNVF5se4qVnJ6enJqampucmpGIfnVvaWFURDYuLC8zO0hddouao6anpqShoJ+dmYF1a2VkZWBSPCUYFhoeJjZScoyaoaSoq6uopJ6WjG5iWlZaYWNXPB8NCg4TGy9RdY6Ymp6mrrGvp5yNfWNXUU5TXmZfRSQOCAwRGjFXfZOYl5uns7i1rJ2JdGBWUE1RXGlnUTEXDg4THzhegpeamqGvur67sqKLc2RaVFFTXmttXD4kFhQZJ0Bjg5adoqy4wcK+taaQd2tgWlhbY25wYkgvIB0jMkllf5CbpbC7wL+8taiUfnVqZGNla3FwY086LSoxP1FmeIaRnKiwtba0sKiYhYB3cW9wcnJtYlJEOzpASldkb3iBipOboaWnp6OZjYeAfHh2dHBpYFVMR0ZKUFddY2hudHuDipCVmJiUjoN/fHh0cGtlXlhTT05PUVNWWVxfZGlvdXuBhYeHhnNycG5raGVhXltYVlVUVFRVV1lbXWBkZ2tucHJzdGA="],[49871,50024,[28.351,0.261,74.176,0.53,0.347,0.497],"Qzc6PT9CREZISkxPUVJTU1NRT0tIQz86NjMxMDAxNDE5P0JERUZITFFWXGBjZWRiXlhSSkI4LiUeGxwhKDM/RklIR0dKT1dfZ21yc3NwbGdhWU9BMiEUDQ4XJD5LUVFPTU5SWmNsc3h7fHt5d3VxbGNUQSsZDxAbLU9XWlhWVllganN6fn9/fn19fn+AfXVmUj0rIyYyQWFhX1xbXmNsd4CGhoN/fHp8gIaKiH9wXk1CQEZRW2xlX11dX2RseIKJiYV+eXZ4f4mPjoR0ZFlXXGVtcG9lX1xaWVlfaXeBhYN8dnFyeoeQkol6bGVocHl8eG1kXlpUTEZHUWBueHp3cWxsc4GNk4+Fe3Z4foF/d2xkXlZLPDAtNERVY2psaWZmbHiHkZSSjYqKioeAdm9mXE8+KxwWGyk6S1deYWBhZnB+i5Sam5uZlY6EeXBjVUQxHQ4HChUlNkVRV1teYmp1go6XnaCfmpKHfGpbSzooFwsFBw8cKjlFTlVaX2ZueIKLkpaWkouCd1xQQzUoHRUREhcfKDM9Rk1TWV9lbHJ4fX+AfXhxaE5HQDkzLispKSotMjc8QUZLT1RYW15hYmNjYV5ZVEU="],[34319,34460,[32.088,0.26,72.913,0.448,0.347,0.554],"cnNzc3JycXBwb25ubm5ub29wcXJycnNzc3JycnJyc3Fyc3NycG5raWhmZmZnaWtucHJ0dHRzc3JycXBwcG5ydXVzb2tnZGBdXFxdYWZrcXV4eHZ1c3NycG1ra2tzeHh0b2tmX1hST09SWF9ocXl9fXp3dHRzb2llZWl0e3t3cm5mW05DP0BGTlhkcHqBg396dXNxbGVfYGp2fHx6eHRpVUAxLC84RFJgbnqChoV/d3BrZl9cYG52ent/gn5rTjEgHCEsOkxebniBiIyIfXFmX1xdZHJ1d3yGjYZsRycWFBkjMkheb3mAipOUiXdnX19kbHZ1d4COlYpqQyQXFRkfLkZgc3uBi5edloNxZmdudHh3eoWRlIVkQCccHB0hL0ZhdX2CipafnI59c3J2eXp5fISLiHZZPCkhISInNEpidH2Bh5CYmZGGfXt7fHp5en18dGNMNyolJSgvPE5hcHl9gYeMjoyGgX59fHh2dHFrYlRFNy4rLDE5RFJga3N4e3+Cg4OCf318enJva2ZgWE9HPzs5Oz9FTVZfZm1xdXd5ent7enl3dWtoZWFeWlZSUE5OT1FUV1tfY2dqbG5wcXFxcXBvbWI="],[31880,32001,[16.278,0.261,69.548,0.418,0.356,0.554],"WmJjY2RkZGNiYF5bWVZUUlFRUVFSVFVXWFpbXV5fYWdpamxub3BvbGdgWVNNSUdGRkhLTlJWWVtdX2FjZWhpa25ydnp8eXJoW09GQD08PD5CR09WXF9gYWNlZ2VjY2ZsdH2CgnpsW0o/OTY2Njc7Qk5aZGhoZmZmZl1YVllganV+gXlpVEI3MzQ4Ozw+RVJkcXZzbmpoZFdOS05VXmlzeHFfSjgwLzVAS1BRU11vgIaCeHFrYldMSUxQVl9qb2dVQDAqLDdLYG1va258jZSQhHpwZF1ST1BSVl5obGRRPC4nKTdScomOhYCHlp+ckYR4a2ZdWFZWWmJtcGdUPzAoKTdWfJqjnJKTnqemnI+BdG9mYFxbX2hxc2pXRDQrLDlWfZ2sqaGfpqyso5aIe3VsZmFgZGtxcWdXRjgwMT5YeZeorKmoqq2ro5iLgHdwa2dlZ2praF9SRTs2OUVac4ucpKanp6eknZOJgHdybmtpZ2ZkX1dORkA/Q01bbX6LlJmbm5mWkYqDfXRxbmtoZmJfWlVQTEpLTlRdZ3F6gIWIiIiGg397eG5samhmZGFfXVpZWFdYWl1gZGhscHJ0dXZ1dHNycGY="]]
+// 228-2の西側。区画205のうち閉じた4個だけを同じ水盤の石の組に移す。
+// 観測頂点を動かさず各稜線を二分。端の接平面への投影を使い、中点のふくらみを12mm以内にする。
+function westernStones(I,v,vertices,rgb,uv,tri){
+ const groups=[[1143,1272],[1997,2094],[33137,33272],[41577,41716]]
+ const faces=[],pos=[],normal=[],ids=new Map()
+ function id(i){
+  if(!ids.has(i)){
+   ids.set(i,pos.length)
+   pos.push(new T.Vector3().fromBufferAttribute(v,i))
+   normal.push(new T.Vector3())
+  }
+  return ids.get(i)
+ }
+ const ab=new T.Vector3(),ac=new T.Vector3()
+ for(const [lo,hi] of groups){
+  for(let k=3*lo;k<3*hi+3;k+=3){
+   const a=id(I[k]),b=id(I[k+1]),c=id(I[k+2])
+   const n=ab.subVectors(pos[b],pos[a]).cross(ac.subVectors(pos[c],pos[a]))
+   normal[a].add(n);normal[b].add(n);normal[c].add(n)
+   faces.push(a,b,c)
+  }
+ }
+ if(pos.length!==260||pos.some(p=>p.x<-.76||p.x>8.49||p.y<-.094||p.y>.709||p.z<65.49||p.z>69.55))return
+ const begin=vertices.length/3,edges=new Map()
+ function vertex(p){
+  const i=vertices.length/3
+  vertices.push(p.x,p.y,p.z);rgb.push(.03,.033,.046);uv.push(17,1)
+  return i
+ }
+ pos.forEach((p,i)=>{normal[i].normalize();vertex(p)})
+ const edge=new T.Vector3(),center=new T.Vector3(),shift=new T.Vector3()
+ function mid(a,b){
+  const key=Math.min(a,b)*260+Math.max(a,b)
+  if(!edges.has(key)){
+   edge.subVectors(pos[b],pos[a])
+   center.lerpVectors(pos[a],pos[b],.5)
+   shift.copy(normal[b]).multiplyScalar(edge.dot(normal[b])*.125)
+    .addScaledVector(normal[a],-edge.dot(normal[a])*.125)
+    .clampLength(0,Math.min(.012,edge.length()*.085))
+   edges.set(key,vertex(center.add(shift)))
+  }
+  return edges.get(key)
+ }
+ for(let i=0;i<faces.length;i+=3){
+  const a=faces[i],b=faces[i+1],c=faces[i+2],d=mid(a,b),e=mid(b,c),f=mid(c,a)
+  tri.push(begin+a,d,f,d,begin+b,e,f,e,begin+c,d,e,f)
+ }
+ for(const [lo,hi] of groups)
+  for(let j=3*lo;j<3*hi+3;j+=3)I[j+1]=I[j+2]=I[j]
+}
 function wetStones(signs,vertices,rgb,uv,tri){
  const rock=signs.find(m=>m.userData.group===205&&m.geometry.index?.count===304467)
  if(!rock)return
  const {index,attributes:{position:v}}=rock.geometry,I=index.array
+ westernStones(I,v,vertices,rgb,uv,tri)
  for(const [first,last,axis,bytes]of southPebbles){
   const [x,y,z,a,b,d]=axis,str=atob(bytes)
   if(str.length!==452)throw Error('いのちの未来の石の断面')
@@ -113,8 +164,73 @@ export function bambooSigns(signs,light){
  }
  take(signs.find(m=>m.userData.group===103&&m.userData.label==='signs'),607,
   (x,y,z)=>x>52.99&&x<56.65&&y>.043&&y<1.95&&z>79.49&&z<80.82&&z-.334*x>61.845,7,[.715,.049,.052])
+ // 公式9-3。文字の正面を囲む明色の縁。接点は位置で統合し、内側の抜きも同じ扱い。
+ if(tri.length===607*3){
+  const ids=new Map(),edges=new Map(),points=[],offsets=[]
+  const join=i=>{
+   const q=vertices.slice(i*3,i*3+3),key=q.join(',')
+   if(!ids.has(key)){
+    ids.set(key,points.length)
+    points.push(new T.Vector3(...q));offsets.push([])
+   }
+   return ids.get(key)
+  }
+  for(let i=0;i<tri.length;i+=3){
+   const t=tri.slice(i,i+3).map(join)
+   for(let j=0;j<3;j++){
+    const a=t[j],b=t[(j+1)%3],c=t[(j+2)%3]
+    const key=Math.min(a,b)+","+Math.max(a,b)
+    if(edges.has(key))edges.delete(key)
+    else edges.set(key,[a,b,c])
+   }
+  }
+  const up=new T.Vector3(-.334,0,1).normalize()
+  for(const [a,b,c] of edges.values()){
+   const normal=points[b].clone().sub(points[a]).cross(up).normalize()
+   if(normal.dot(points[c].clone().sub(points[a]))<0)normal.negate()
+   offsets[a].push(normal);offsets[b].push(normal)
+  }
+  if(edges.size===597&&offsets.every(o=>!o.length||o.length===2)){
+   const pair=offsets.map((o,i)=>{
+    if(!o.length)return
+    const dir=o[0].clone().add(o[1]).multiplyScalar(1/Math.max(.76,1+o[0].dot(o[1])))
+    const start=vertices.length/3
+    for(const [w,h] of [[0,.0002],[.008,.0028]]){
+     vertices.push(...points[i].clone().addScaledVector(dir,w).addScaledVector(up,h).toArray())
+     rgb.push(.726,.703,.711);uv.push(18,0)
+    }
+    return start
+   })
+   for(const [a,b] of edges.values()){
+    const l=pair[a],r=pair[b]
+    tri.push(l,r,r+1,l,r+1,l+1)
+   }
+  }
+ }
  take(signs.find(m=>m.userData.group===207&&m.geometry.index?.count===15078),240,
   (x,y,z)=>x>51.83&&x<68.05&&y<12.05&&z>78.18&&z<82.05,2,[.83,.851,.89])
+ // 公式9-2、9-3。英字直下の湾曲した台の上面と側面だけ。下面はそのまま。
+ const plinth=signs.find(m=>m.userData.group===103&&m.userData.label==='signs')
+ if(plinth){
+  const {attributes:{position:p},index:{array:I}}=plinth.geometry
+  const deck=[],skirt=[]
+  for(let j=9502*3;j<9586*3;j+=3){
+   let upper=0,lower=0
+   for(let k=j;k<j+3;k++){
+    const i=I[k],x=p.getX(i),y=p.getY(i),z=p.getZ(i)
+    if(x>52.7&&x<56.9&&z>79.2&&z<81){
+     if(Math.abs(y-.04769)<.0002)upper++
+     if(Math.abs(y+.00695)<.0002)lower++
+    }
+   }
+   if(upper===3)deck.push(j)
+   if(upper&&lower&&upper+lower===3)skirt.push(j)
+  }
+  if(deck.length===40&&skirt.length===44){
+   transfer(plinth,deck,vertices,rgb,uv,tri,19,[.319,.221,.173])
+   transfer(plinth,skirt,vertices,rgb,uv,tri,19,[.112,.094,.093])
+  }
+ }
  wetStones(signs,vertices,rgb,uv,tri)
  if(tri.length)signs.push(finish('中国館・英字と篆書の赤い文字面と旗竿・南東の黒石',light,vertices,rgb,uv,tri))
 }
@@ -201,6 +317,25 @@ export function bambooCourt(light,src){
   }
  }
  moveRoof(src,p,c,uv,idx)
+ // 天井の既存割付と同じ中心線を下面の各三角形で切り、勾配に追従させる。
+ const end=idx.length
+ for(let i=0;i<end;i+=3){
+  if(uv[2*idx[i]]!==8)continue
+  const q=idx.slice(i,i+3).map(k=>V(...p.slice(k*3,k*3+3)))
+  const u=q.map(({x,z})=>(x-68.39)*(.9526+.012*.3043)+(z-67.02)*(.3043-.012*.9526)+26.54)
+  for(let j=Math.ceil(Math.min(...u)/2.396);j*2.396<=Math.max(...u);j++){
+   const r=[]
+   for(let k=0;k<3;k++){
+    const l=(k+1)%3,t=j*2.396
+    if((u[k]<t)!==(u[l]<t))r.push(q[k].clone().lerp(q[l],(t-u[k])/(u[l]-u[k])))
+   }
+   if(r.length!==2||r[0].distanceToSquared(r[1])<1e-8)continue
+   const [a,b]=r
+   const pt=(v,s,h)=>V(v.x+s*.0277,v.y-h,v.z+s*.0085)
+   for(const s of [-1,1])quad(pt(a,s,0),pt(b,s,0),pt(b,s,.058),pt(a,s,.058),0x604635,9)
+   quad(pt(a,-1,.058),pt(b,-1,.058),pt(b,1,.058),pt(a,1,.058),0x604635,9)
+  }
+ }
  // 西側の梁端。8-1と西側の正面夜景で二つ並ぶ光点を確認。奥の個数と取付高さは梁割りで補間。
  const nodes=[[-26.619,16.339,-1.071],[-26.63,15.969,-2.26],[-26.64,15.603,-3.467],[-26.67,15.283,-4.685],[-26.681,14.903,-5.872],[-26.696,14.569,-7.072],[-26.711,14.244,-8.273],[-26.726,13.929,-9.473],[-26.738,13.628,-10.662],[-26.72,13.341,-11.845],[-26.736,13.046,-13.087],[-26.752,12.762,-14.329],[-26.766,12.505,-15.488],[-26.782,12.24,-16.73],[-26.798,11.99,-17.952],[-26.813,11.757,-19.131],[-26.829,11.529,-20.331],[-26.843,11.307,-21.553],[-26.859,11.098,-22.753],[-26.874,10.899,-23.953],[-26.889,10.724,-25.05],[-26.904,10.542,-26.25]]
  for(const [a,b,d]of nodes){
@@ -391,7 +526,14 @@ function courtMaterial(light){
    vec3 sky=vec3(.145,.184,.27);
    vec3 base=col;
    vec3 day=base*lit,evening=base*(vec3(.068,.077,.117)+lamp*(.291-.20*smoothstep(1.,15.,d)));
-   if(U.x>16.5){
+   if(U.x>18.5){
+    day=base*(.79+.25*lit);
+    evening=base*vec3(.54,.42,.39);
+   }else if(U.x>17.5){
+    float edge28=pow(1.-sat(abs(dot(n,view))),2.);
+    day=base*(.74+.22*lit)+.124*edge28;
+    evening=vec3(.242,.085,.073)+.073*edge28;
+   }else if(U.x>16.5){
     // 黒い石の上向きの面にだけ空が返る。カメラの移動で反射の位置も変わる。
     vec3 ray=reflect(-view,n);
     float sheen=pow(1.-sat(dot(view,n)),3.6);

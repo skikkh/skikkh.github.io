@@ -1,6 +1,9 @@
+import {plinth,wallFinish,jointCages,racks} from './shine-apron.js'
+import {entrance,jambLight,glassLight} from './shine-entries.js'
 import {phase,marks} from './shine-dots.js'
 // 検品058、EXPOホール。座標は会場のX,Z。西を0°、南向きを正とする。
 import * as T from './lib/three.module.min.js'
+import {plazaShop,plazaMaterial,atPlazaShop} from './japan-plaza-shop.js'
 const X=380.78,Z=161.35,rad=Math.PI/180
 const polar=(a,r,y)=>[X-r*Math.cos(a*rad),y,Z+r*Math.sin(a*rad)]
 const wall=y=>31.493-.319*y
@@ -185,7 +188,8 @@ function outside({quad},row,closed=false){
   }
   for(let k=1;k<row.length;k++){
     const i=k-1
-    for(const [y,Y,t,c] of [[-.027,.131,0xd3d0ce,1],[.131,.155,0x584f52,0],[.155,4,0xf4f1ed,1]]){
+    if(row===edgeB)plinth(quad,p,i,k)
+    else for(const [y,Y,t,c] of [[-.027,.131,0xd3d0ce,1],[.131,.155,0x584f52,0],[.155,4,0xf4f1ed,1]]){
       quad(p(i,y),p(k,y),p(k,Y),p(i,Y),t,c)
     }
     if(closed)quad(p(i,0,.405),p(k,0,.405),p(k,4,.405),p(i,4,.405),0xdfdddb,1)
@@ -198,39 +202,7 @@ function doors(main,letter){
   outside(main,edgeA,true)
   for(const [j,[key,x,z,th,w,sign,h]] of gates.entries()){
     const f=axis(x,z,th),p=(u,y,v=0)=>f(u,y,v*sign)
-    const g=(u,y,v)=>p(sign>0?u:w-u,y,v)
-    const front=j===0||j===1
-    const dark=0x262429
-    const lower=(u,U,y,Y,z,color,type=0)=>face(p,u,U,y,Y,z,color,type,front?1:0)
-    // 風除室側の二重枠を奥に入れる。配置は06OC95992Cの方立中心で検算。
-    lower(.13,w+.885,-.024,h+.229,-1.12,0x14161c)
-    for(const u of [.126,w+.18]){
-      quad(p(u,-.02,-1.13),p(u,-.02,.045),p(u,h+.24,.045),p(u,h+.24,-1.13),0x514d4a)
-    }
-    const at=x=>[0,.613,1.577,1.759,2.568,3.608,3.81,4.61,w][x]
-    const doors=[0,1,3,4,6,7]
-    for(const i of doors){
-      const x=at(i),X=at(i+1)
-      lower(x+.016,X-.016,.112,2.394,-.072,0x252732,4)
-      lower(x+.019,X-.019,.102,2.41,-.311,0x41464b)
-      lower(x,X,2.51,h-.06,-.05,0x242327,4)
-      if(i===0||i===3||i===6)continue
-      const c=x+.125
-      block(p,c-.013,c+.013,.777,1.541,.055,.084,0xbeb8ad)
-      for(const y of [.818,1.497])block(p,c-.013,c+.013,y-.016,y+.016,-.072,.082,0x797267)
-    }
-    for(let i=0;i<=8;i++){
-      const u=at(i),width=(i===0||i===2||i===5||i===8)?.055:.024
-      block(p,u-width,u+width,.015,h,-.155,.038,0x615e5d)
-      if(i===2||i===5)block(p,u,u+.19,.019,h,-.036,.012,0x484546)
-    }
-    block(p,-.339,.003,-.02,h+.154,-.038,.05,0x605855)
-    block(p,-.04,w+.33,.006,.119,-.095,.045,0x6d6863)
-    block(p,-.035,w+.033,2.396,2.511,-.11,.045,0x514d4e)
-    block(p,-.025,w+.82,h-.069,h+.184,-.176,.045,dark)
-    block(p,w,w+.663,-.023,h+.119,-.47,.091,0x363335)
-    const s=.015+j*.319
-    letter.face(g,w*.5-.276,w*.5+.276,2.56,3.112,.061,0xffffff,[s,.022,s+.288,.31])
+    entrance(main,letter,p,key,j,w,sign,h)
     const q=j===0?jambB:j===1?jambC:edgeA[0]
     const s1=[q[0],0,q[1]],s2=[q[0],h+.166,q[1]]
     quad(s1,p(-.345,0,.045),p(-.345,h+.165,.045),s2,0xe0d8d1,1)
@@ -250,16 +222,17 @@ function notice(){
   rect(0,0,1024,490,'#faf6ef')
   line('ここに私が、（そして）あなたは…',22,39,23,432)
   line('障害者の文化芸術国際フェスティバル',22,89,42,705)
-  line('2025年10月8日～11日',22,123,21,390)
-  line('大阪・関西万博',786,49,24,220)
-  line('EXPO 2025',786,95,29,220)
-  rect(20,141,985,3,'#403a40')
+  line('EXPO Hall “Shining Hat”',22,123,21,425)
+  line('Gallery WEST',782,123,21,215)
+  line('大阪・関西万博',785,56,19,192)
+  rect(20,141,736,3,'#403a40')
+  rect(780,141,214,3,'#403a40')
   // 文字は主催者の発表と写真で読める分。4欄の写真は色の分布のみで、出演者や読めない細字は描き起こさない。
   const cols=[
     ['10月8日　18時','石見神楽','#40202a','#bd524b'],
     ['10月9日　17時','ハンドルズ × コンドルズ','#402b2b','#856b67'],
     ['10月10日　15時30分','インクルーシブ・ディスコ','#602027','#ba3f3e'],
-    ['10月8日　東外','じゆう劇場','#e4c9b7','#bd4348']
+    ['10月9日～11日','アヴァンギャルドですが、なにか','#e4c9b7','#bd4348']
   ]
   for(const [j,[date,title,b,t]] of cols.entries()){
     const x=21+249*j
@@ -272,10 +245,10 @@ function notice(){
       rect(x+101+u*97,272+v*51,12+12*v,13-8*u,k%5?t:'#f6d194')
     }
     g.globalAlpha=1
-    line(j===3?'ポップアップステージ東外':'EXPOホール',x,376,16,229)
+    line(j===3?'ギャラリーWEST':'EXPOホール',x,376,16,229)
   }
   rect(20,399,978,2,red)
-  line('世界よ、心を踊らせろ！',21,439,24,488,red)
+  line('世界よ、心を踊らせろ！',21,439,21,460,red)
   line('障害者の文化芸術国際フェスティバル',21,469,17,468)
   g.textAlign='center';g.textBaseline='middle'
   for(const [i,l] of [...'BCA'].entries())line(l,162.8+i*326.65,867,233,245,'#f6f2e8')
@@ -283,12 +256,11 @@ function notice(){
   tex.anisotropy=4
   return tex
 }
-function rig({strut,block,face},letter){
+function rig(body,letter){
+  const {strut,block,face}=body
   const f=sign,metal=0xb4b3b3
   for(const s of [-1,1]){
     const x=s*2.35
-    for(const y of [0,2.444])for(const u of [-.119,.119])
-      block(f,x+u-.026,x+u+.026,y,y+.293,-.271,.045,metal)
     for(const v of [.055,-.23]){
       for(const u of [-.121,.121])
         block(f,x+u-.019,x+u+.019,.057,2.722,v-.018,v+.018,metal)
@@ -296,19 +268,21 @@ function rig({strut,block,face},letter){
         block(f,x-.138,x+.138,y-.023,y+.023,v-.024,v+.024,metal)
       for(let i=0;i<5;i++)strut(f(x+(i%2?-.122:.122),.35+i*.418,v),f(x+(i%2?.122:-.122),.35+(i+1)*.418,v),.016,metal)
     }
-    for(const y of [.087,.333,2.435,2.704]){
+    if(s===1)for(const y of [.087,.333,2.435,2.704]){
       block(f,-2.27,2.27,y-.018,y+.018,-.012,.024,metal)
       block(f,-2.27,2.27,y-.018,y+.018,-.232,-.194,metal)
     }
-    block(f,x-.19,x+.19,.001,.047,-.658,.162,0x868588)
+    block(f,x-.178,x+.178,.001,.023,-.652,.163,0x868588)
     for(let i=0;i<8;i++){
       const u=s*.28*i,v=s*.28*(i+1)
       strut(f(u,i%2?.333:.087,.008),f(v,i%2?.087:.333,.008),.016,metal)
       strut(f(u,i%2?2.435:2.704,.008),f(v,i%2?2.704:2.435,.008),.016,metal)
     }
   }
-  face(f,2.194,-2.194,.436,2.398,-.047,0xe7ddd4)
-  letter.face(f,-2.187,2.187,.441,2.395,.043,0xffffff,[.004,.526,.996,.999])
+  jointCages(body,f)
+  face(f,2.194,-2.194,.402,2.398,-.047,0xe7ddd4)
+  for(const u of [-2.19,2.19])block(f,u-.01,u+.01,.397,2.401,-.047,.046,0xbfb6af)
+  letter.face(f,-2.187,2.187,.406,2.395,.043,0xffffff,[.004,.526,.996,.999])
   const navy=0x182742
   function rail(a,b){
     const x=b[0]-a[0],z=b[1]-a[1],l=Math.hypot(x,z),p=axis(...a,Math.atan2(z,x))
@@ -332,15 +306,7 @@ function rig({strut,block,face},letter){
     }
   }
   const p=axis(357.07,138.91,2.2213)
-  for(let i=0;i<5;i++){
-    const u=-.16+.11*i
-    for(let j=0;j<12;j++){
-      const point=k=>p(u+(k*.38-.22)*u,.28+.155*k,.024*Math.sin(3*i))
-      strut(point(j),point(j+1),.046,j%2?0xd4d0c9:navy)
-    }
-  }
-  for(const y of [.34,1.41])block(p,-.605,.46,y,y+.041,-.279,.241,0x25242b)
-  for(const u of [-.571,-.028,.426])block(p,u-.019,u+.019,.089,1.43,.202,.242,navy)
+  racks(body,p,navy)
 }
 
 // 庇の投影範囲のうち、外壁と3枚の風除室より外だけを開く。
@@ -382,6 +348,7 @@ function device(x,z){
   return false
 }
 export function shinePass(x,z){
+  if(atPlazaShop(x,z))return false
   if(x<341.5||x>382.0||z<126.6||z>187.46)return
   const [a,r]=coords(x,z)
   if(a< -92.12||a>56.9||r>39.07)return
@@ -399,7 +366,7 @@ function shade(light){
     float e11A=atan(e11Local.y,-e11Local.x);
     float e11R=length(e11Local);
     vec3 e11Ray=reflect(-view,n);
-    if(U.x>.5&&U.x<1.5){
+    ${plazaMaterial}if(U.x>.5&&U.x<1.5){
       float rim=U.y;
       float up=smoothstep(.14,3.64,P.y);
       float wallDust=dot(sampleGrit-.5,vec3(.063,.056,.046));
@@ -422,17 +389,7 @@ function shade(light){
       wall11+=show11*vec3(.829,.807,.792);
       result=mix(result,wall11,e11Night);
     }else if(U.x>3.5&&U.x<4.5){
-      float reflectivity=1.-abs(dot(view,n));
-      float sweep=smoothstep(.06,.12,e11Ray.y);
-      float high=1.-smoothstep(.134,.22,e11Ray.y);
-      vec3 pane=mix(vec3(.089,.091,.101),vec3(.34,.38,.438),reflectivity*reflectivity+.17*sweep+.18*high);
-      float outside=smoothstep(-.07,.025,e11Ray.y)*(1.-smoothstep(.061,.185,e11Ray.y));
-      float thinBar=abs(fract(e11Ray.x*8.8+e11Ray.z*4.35)-.5);
-      float crossBar=abs(fract(e11Ray.y*15.1+.3)-.5);
-      float rt=.26+.43*(1.-smoothstep(.036,.079+fwidth(thinBar),thinBar))+.28*(1.-smoothstep(.025,.088+fwidth(crossBar),crossBar));
-      pane=pane*.42+vec3(.427,.393,.371)*rt*outside;
-      pane*=.68+.31*smoothstep(.01,.167,P.y);
-      result=mix(pane,mix(vec3(.693,.822,.956),vec3(.634,.784,.94),U.y)*(.72+.38*high)*(.76+.41*rt),e11Night);
+      ${glassLight}
     }else if(U.x>4.5&&U.x<5.5){
       result=mix(result,vec3(1.05,.947,.811),e11Night);
     }else if(U.x>5.5&&U.x<6.5){
@@ -464,11 +421,13 @@ function shade(light){
       result=mix(mix(result,gilded,.84),bronze,e11Night)*(1.-.235*gap+.045*(sampleGrit.x-.5));
     }else if(U.x>6.5&&U.x<7.5){
       float alpha=e11A/.004354596;
-      float avg=smoothstep(.31,.92,fwidth(alpha));
-      float lightLevel=mix(.035+.239*U.y,.062,avg);
+      float avg=smoothstep(.197,.643,fwidth(alpha));
+      float lightLevel=mix(.029+.234*U.y,.064,avg);
       result=vec3(.973,.94,1.04)*lightLevel*(1.-.62*e11Night);
     }else if(U.x>7.5&&U.x<8.5){
       result=mix(result,vec3(1.09,1.024,.965)*(.92+1.25*U.y),e11Night);
+    ${wallFinish}
+    ${jambLight}
     }else if(U.x>8.5){
       result=mix(result,vec3(.836,.888,.968),.648*e11Sun);
       result+=vec3(.214,.137,.089)*e11Night;
@@ -484,10 +443,17 @@ export function addShinePorch(meshes,light){
   shell(body);doors(body,letter);rig(body,letter)
   const m=body.mesh(shade(light),'一般施設058')
   dotMap(m)
+  const booth=parts()
+  plazaShop(booth)
+  m.add(booth.mesh(m.material,'日本館前の館外物販'))
   const page=notice(),t=light.material(0,page,[1,1,1])
   t.addEventListener('dispose',()=>page.dispose())
   t.fragmentShader=t.fragmentShader.replace('if(any(isnan(result))',`
-    if(U.y<.38)result=mix(result,base*(.78-max(after,night)*.45),.73);
+    if(U.y<.38){
+      float ink=smoothstep(.21,.83,base.r);
+      if(ink<.06)discard;
+      result=mix(vec3(.117,.097,.136),vec3(.594,.542,.547),ink)*mix(1.,.52,max(after,night));
+    }
     else result=mix(result,base*vec3(.64,.49,.416),.58*(1.-max(after,night)));
     if(any(isnan(result))`)
   const plate=letter.mesh(t,'E11 入口三面・催事掲示')

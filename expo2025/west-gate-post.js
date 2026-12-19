@@ -1,3 +1,4 @@
+import {printedPanel} from './panel-print.js'
 // 協会 West-48、会期測量06OC95774A。柱軸下端、台座中心、台座長手の方位。
 import * as T from './lib/three.module.min.js'
 import {incandescent} from './fixtures.js'
@@ -180,49 +181,52 @@ function restroomSign(group,light,nav,box,shade){
   shade(tx,tz,.813,.298,.47,-ta,y+.0018,.219)
   box(tx,y+.146,tz,.813,.292,.298,0x494952,-ta)
   box(tx,y+1.781,tz,.919,2.978,.4095,0x252631,-ta)
-  const panel=document.createElement('canvas')
-  panel.width=1024
-  panel.height=1536
-  const m=panel.getContext('2d',{alpha:false})
-  const white='#f4f5f7',ink='#303139'
-  m.fillStyle=white
-  m.fillRect(0,0,1024,1536)
-  for(const i of [0,1]){
-    m.save()
-    m.translate(233+466*i,0)
-    m.fillStyle=ink
-    m.save()
-    m.translate(0,137)
-    m.scale(i?1:-1,1)
-    m.beginPath()
-    m.moveTo(-71,-11)
-    for(const [u,v]of [[29,-11],[-3,-47],[26,-47],[72,0],[26,47],[-3,47],[29,11],[-71,11]])m.lineTo(u,v)
-    m.closePath()
-    m.fill()
-    m.restore()
-    const dot=(x,y,r)=>{m.beginPath();m.arc(x,y,r,0,Math.PI*2);m.fill()}
-    dot(0,352,92)
+  function westSign(){
+    const panel=document.createElement('canvas')
+    panel.width=1024
+    panel.height=1536
+    const m=panel.getContext('2d',{alpha:false})
+    const white='#f4f5f7',ink='#303139'
     m.fillStyle=white
-    for(const x of [-36,36]){
-      dot(x,308,10)
-      m.fillRect(x-12,324,24,44)
-      m.fillRect(x-21,326,6,38)
-      m.fillRect(x+15,326,6,38)
-      m.fillRect(x-11,368,8,39)
-      m.fillRect(x+3,368,8,39)
+    m.fillRect(0,0,1024,1536)
+    for(const i of [0,1]){
+      m.save()
+      m.translate(233+466*i,0)
+      m.fillStyle=ink
+      m.save()
+      m.translate(0,137)
+      m.scale(i?1:-1,1)
+      m.beginPath()
+      m.moveTo(-71,-11)
+      for(const [u,v]of [[29,-11],[-3,-47],[26,-47],[72,0],[26,47],[-3,47],[29,11],[-71,11]])m.lineTo(u,v)
+      m.closePath()
+      m.fill()
+      m.restore()
+      const dot=(x,y,r)=>{m.beginPath();m.arc(x,y,r,0,Math.PI*2);m.fill()}
+      dot(0,352,92)
+      m.fillStyle=white
+      for(const x of [-36,36]){
+        dot(x,308,10)
+        m.fillRect(x-12,324,24,44)
+        m.fillRect(x-21,326,6,38)
+        m.fillRect(x+15,326,6,38)
+        m.fillRect(x-11,368,8,39)
+        m.fillRect(x+3,368,8,39)
+      }
+      m.beginPath()
+      m.moveTo(36,325)
+      m.lineTo(58,378)
+      m.lineTo(14,378)
+      m.fill()
+      m.font='500 80px "Hiragino Sans",sans-serif'
+      m.textAlign='center'
+      m.textBaseline='middle'
+      m.fillStyle=ink
+      for(const [k,ch]of Array.from('トイレ').entries())m.fillText(ch,28,530+k*87)
+      // 両面とも小さい縦書きと下の距離値は未判読。
+      m.restore()
     }
-    m.beginPath()
-    m.moveTo(36,325)
-    m.lineTo(58,378)
-    m.lineTo(14,378)
-    m.fill()
-    m.font='500 80px "Hiragino Sans",sans-serif'
-    m.textAlign='center'
-    m.textBaseline='middle'
-    m.fillStyle=ink
-    for(const [k,ch]of Array.from('トイレ').entries())m.fillText(ch,28,530+k*87)
-    // 両面とも小さい縦書きと下の距離値は未判読。
-    m.restore()
+    return panel
   }
   const xyz=[],uv=[],index=[]
   for(let k=0;k<4;k++){
@@ -241,9 +245,7 @@ function restroomSign(group,light,nav,box,shade){
   geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geom.setIndex(index)
   geom.computeVertexNormals()
-  const tex=new T.CanvasTexture(panel)
-  tex.anisotropy=4
-  const skin=light.material(5,tex,[1,1,1])
+  const skin=printedPanel(light,5,westSign)
   skin.fragmentShader=skin.fragmentShader.replace('vec3 base=tint*col;','vec3 base=texture2D(tex,U).rgb;')
     .replace('base=weathered(base,n,P,dist,sampleGrit);','base=base;')
   const map=new T.Mesh(geom,skin)

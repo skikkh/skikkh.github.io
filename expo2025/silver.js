@@ -14,6 +14,14 @@ export async function field(){
   return t
 }
 export const optics=deformation+`
+uniform float annexAmount;
+// 別棟の張出し下。集中する像の外側へ向かうほど、反射方向の補正をゼロにする。
+vec2 annexSlope(vec3 q){
+  vec2 v=(q.xy-vec2(-21.02,2.30))/vec2(1.985,2.109);
+  float r=dot(v,v);
+  float falloff=exp(-6.*r)*(1.-smoothstep(.50,.91,r));
+  return v*(.49*annexAmount*falloff);
+}
 uniform highp samplerCube localScene;
 uniform highp sampler2D silverField;
 uniform vec4 secondaryLED[6];
@@ -134,6 +142,9 @@ vec3 cityRay(vec3 place,vec3 ray,float rough){
         // 隣の鏡に映った膜の法線も同じ時刻で変える。交点は加速構造の静止面による近似。
         float panel=-slot-1.;
         n=sheetNormal(vec2(panel<1.5?pos.z:pos.x,pos.y),panel);
+      }
+      if(annexAmount>0.&&abs(pos.z-12.106)<.018&&abs(n.z)>.99){
+        n=normalize(n+vec3(annexSlope(pos)*sign(n.z),0.));
       }
       if(slot>.5){
         vec4 color=secondaryLED[int(slot)-1];

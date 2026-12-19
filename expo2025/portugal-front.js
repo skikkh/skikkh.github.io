@@ -208,23 +208,37 @@ export function portugalFront(meshes,light){
    const z=cz+Math.cos(a)*bulge,x=cx+Math.sin(a)*bulge
    const b=1-.06*Math.cos(6*a)*r*r
    vertex([x,cy+1.2906*h,z],[.986*b,(.433-.406*w)*b,(.023+.207*w)*b],6,h)
-   if(i>0){const p=k+j,q=k+(j+1)%32;J.push(p-32,q-32,p,p,q-32,q)}
+   if(i>0){const p=k+j,q=k+(j+1)%32;if(i>1)J.push(p-32,q-32,p);if(i<18)J.push(p,q-32,q)}
   }
  }
  // 円筒の半径方向に法線を合わせ、斜めからは細い綱どうしが重なって見える。
- const hardware=P.length/3
- function strand(x,z,y,h,r){
+ // 入口側だけ、点群の下部断面に残った軸の差と半径をmmで記録。
+ const tips={"3":[-4,-12,36],"4":[-9,-16,38],"10":[6,-15,40],"13":[3,-17,37],"16":[16,-25,32],"17":[9,-6,31],"20":[9,-15,35],"24":[2,-13,35],"26":[10,-23,28],"27":[11,8,27],"31":[-13,25,25],"35":[12,-5,36],"37":[-15,26,32],"39":[5,14,27],"42":[-3,20,27],"43":[7,-16,27],"47":[-17,-23,41],"48":[16,-6,58],"50":[16,4,29],"55":[5,11,29],"64":[14,-9,42],"69":[-15,-9,31],"87":[2,-14,31],"88":[5,20,34],"89":[-3,-29,26],"93":[-7,-15,28],"101":[16,0,37],"108":[12,-7,41],"116":[12,-2,39],"131":[-22,-6,30],"160":[-15,22,42],"196":[-5,27,39],"216":[5,-21,49],"218":[19,17,44],"225":[12,-9,36],"241":[20,-8,31],"249":[-12,-8,30],"250":[-11,-16,35],"257":[4,10,32],"261":[3,20,31],"289":[-10,-14,33],"301":[-14,-4,41],"306":[-25,-1,32]}
+ const rings=[],ends=[]
+ function strand(x,z,y,h,r,tip){
   const value=.493+.083*Math.cos(32*x+16*z)
-  const col=[value*.926,value,value*1.087],k=P.length/3
-  for(let i=0;i<=6;i++){
-   const a=i*Math.PI/3,X=x+r*Math.cos(a),Z=z+r*Math.sin(a)
-   vertex([X,h+.027,Z],col,i/6,0)
-   vertex([X,y,Z],col,i/6,1)
-   if(i){const l=k+2*i;J.push(l-2,l,l-1,l-1,l,l+1)}
+  const col=[value*.926,value,value*1.087]
+  const u=x+(tip?tip[0]*.001:0),v=z+(tip?tip[1]*.001:0),radius=tip?tip[2]*.001:r
+  const steps=tip?[[x,z,h+.027,r,0],[x,z,3.24,r,(h-3.24)/(h-y)],[u,v,y,radius,1]]:[[x,z,h+.027,r,0],[x,z,y,r,1]]
+  for(let j=0;j<steps.length;j++){
+   const [a,b,k,w,f]=steps[j],o=P.length/3
+   rings.push(o)
+   for(let i=0;i<=6;i++){
+    const t=i*Math.PI/3
+    vertex([a+w*Math.cos(t),k,b+w*Math.sin(t)],col,i/6,f)
+    if(i&&j){const l=o+i;J.push(l-8,l-7,l-1,l-1,l-7,l)}
+   }
   }
-  for(let i=1;i<5;i++)J.push(k+1,k+1+i*2,k+3+i*2)
+  // 下端の切り口は独立した下向き法線。周面のハイライトが底を横切らない。
+  const k=P.length/3
+  ends.push(k)
+  for(let i=0;i<6;i++){
+   const t=i*Math.PI/3
+   vertex([u+radius*Math.cos(t),y,v+radius*Math.sin(t)],col,1.25,1)
+  }
+  for(let i=1;i<5;i++)J.push(k,k+i,k+i+1)
  }
- for(let j=0;j<lines.length;j+=5)strand(lines[j]*.001,30+lines[j+1]*.001,lines[j+2]*.001,lines[j+3]*.001,radii[lines[j+4]])
+ for(let j=0;j<lines.length;j+=5)strand(lines[j]*.001,30+lines[j+1]*.001,lines[j+2]*.001,lines[j+3]*.001,radii[lines[j+4]],tips[j/5])
  // テラス上の点はcm単位、各行のU,D,裾高,径を11,10,9,2ビットに収納。
  const packed=atob(upperCord)
  for(let j=0;j<packed.length;j+=4){
@@ -237,10 +251,11 @@ export function portugalFront(meshes,light){
  g.setAttribute('uv',new T.Float32BufferAttribute(U,2))
  g.setIndex(J);g.computeVertexNormals();g.computeBoundingBox()
  const normal=g.attributes.normal
- for(let k=hardware;k<P.length/3;k+=14)for(let i=0;i<14;i++){
-  const a=Math.floor(i/2)*Math.PI/3
+ for(const k of rings)for(let i=0;i<7;i++){
+  const a=i*Math.PI/3
   normal.setXYZ(k+i,c*Math.cos(a)-s*Math.sin(a),0,s*Math.cos(a)+c*Math.sin(a))
  }
+ for(const k of ends)for(let i=0;i<6;i++)normal.setXYZ(k+i,0,-1,0)
  const mat=light.material(5,null,[1,1,1],true)
  mat.vertexShader='uniform float time;\n'+mat.vertexShader.replace('world=modelMatrix*world;',`
     if(uv.x<1.5){
@@ -254,7 +269,7 @@ export function portugalFront(meshes,light){
    if(U.x<1.5){
      float strand=P.y*20.5+U.x*3.;
      float freq=max(fwidth(strand),.0001);
-     float rib=1.+.235*sin(strand*6.2831853)*(1.-smoothstep(.14,.59,freq));
+     float rib=U.x>1.1?.87:1.+.213*sin(strand*6.2831853)*(1.-smoothstep(.12,.44,freq));
      vec3 cold=vec3(.915,.97,1.018);
      float high=smoothstep(1.,3.8,P.y);
      float rim=pow(1.-min(1.,abs(dot(n,view))),2.);
@@ -267,19 +282,35 @@ export function portugalFront(meshes,light){
      float top=smoothstep(5.76,7.72,P.y);
      vec3 upper=vec3(.975,.911,.738)*col*(.45+.26*rim+.735*(1.-smoothstep(6.4,11.35,P.y)));
      duskLight=mix(duskLight,upper,top);
+     float rosiness=1.-smoothstep(1.36,2.52,distance(P,vec3(205.159,6.577,182.512)));
+     duskLight+=vec3(.135,.011,.037)*rosiness;
      result=rib*(result*cold*.48+mix(midday,duskLight,power));
    }else if(U.x<2.5){
-     float g=fract((P.y-.106)*3.26);
-     float warm=.463+.54*pow(g,1.55);
-     result+=col*vec3(1.33,.956,.835)*warm;
+     // 17-0。三段それぞれの上端から下へ落ちる光。天板と足元は同じ明るさにしない。
+     float dy=min(abs(P.y-.42),min(abs(P.y-.714),abs(P.y-.956)));
+     float halo=exp(-14.7*dy);
+     float strip=P.y>.752?.956:(P.y>.46?.714:.42);
+     float down=clamp(strip-P.y,0.,.31);
+     float inset=smoothstep(.47,.54,col.g);
+     float bounced=(.32+.222*halo)+inset*(.20+.33*exp(-8.4*down));
+     result+=col*vec3(1.30,.986,.933)*bounced*(1.+.112*power);
    }else if(U.x<3.5){
-     result+=vec3(2.6,1.58,.83);
+     result+=vec3(1.215,.877,.598)*(1.+.115*power);
    }else if(U.x<4.5){
      result+=col*vec3(.456,.479,.504)*(.84+.18*max(n.z,0.));
    }else if(U.x<5.5){
      result+=col*(.42+.39*pow(1.-min(1.,abs(dot(view,n))),2.));
    }else{
-     result=mix(mix(vec3(.986,.405,.067),vec3(.835,.172,.474),smoothstep(-.69,.08,U.y))*(.744+.426*max(dot(view,n),0.)),mix(vec3(1.3,.629,.163),vec3(.888,.18,.373),smoothstep(-.55,.12,U.y)),power)+result*.111;
+     // 会期後半。18-4の昼と9月の夜景。鏡面の映りは視線に応じて移す。
+     vec3 halfRay=reflect(-view,n);
+     float grazing=1.-abs(dot(n,view));
+     float hilight=pow(max(0.,dot(halfRay,normalize(vec3(-.822,.519,.231)))),62.);
+     float spot=pow(max(0.,dot(halfRay,normalize(vec3(-.237,.947,-.208)))),146.);
+     vec3 rose=mix(vec3(.956,.221,.043),vec3(.912,.101,.337),smoothstep(-.78,-.08,U.y));
+     vec3 lampRose=mix(vec3(.945,.483,.264),vec3(.984,.431,.508),smoothstep(-.667,-.154,U.y));
+     lampRose=mix(lampRose,vec3(.988,.460,.552),smoothstep(-.187,.491,U.y));
+     result=mix(rose*(1.13-.48*grazing),lampRose*(1.-.217*grazing),power)
+         +vec3(.936,.85,.802)*(hilight*.953+spot*1.1)+result*.066;
    }
    if(any(isnan(result))`)
  const m=new T.Mesh(g,mat)

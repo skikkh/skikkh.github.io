@@ -1,6 +1,6 @@
 import * as T from './lib/three.module.min.js'
 import {V,axis,brushed,parts,sheet,meshBatch,panes,attach} from './join.js'
-import {texture} from './data.js'
+import {texture,releaseTexture} from './data.js'
 import {incandescent} from './fixtures.js'
 import {thicket} from './thicket.js'
 
@@ -294,9 +294,18 @@ function gateway(S,block){
   glass.add()
 }
 export async function brocade(S,block){
-  const tex=await texture('brocade',true)
-  const mat=textile(S,tex)
-  const fan=textile(S,tex,true)
+  // W04の入口の衝突・床・曲面は常設。両方の織物に使う原寸画像は近景の表示前に転送する。
+  const mat=textile(S,null),fan=textile(S,null,true)
+  S.prepareCloth=async(signal,upload)=>{
+    if(mat.uniforms.tex.value)return
+    const tex=await texture('brocade',true,signal,upload)
+    mat.uniforms.tex.value=fan.uniforms.tex.value=tex
+  }
+  S.releaseCloth=()=>{
+    S.g.visible=false
+    mat.uniforms.tex.value=fan.uniforms.tex.value=null
+    releaseTexture('brocade')
+  }
   const liner=brushed(S,[.51,.076,.123],'','result+=power*vec3(.177,.019,.033);')
   const shell=brushed(S,[.243,.216,.218],`
     vec3 him=localP;

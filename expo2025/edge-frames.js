@@ -31,9 +31,26 @@ export function edgeFrames(meshes,light,label,name,group,faces){
     for(const [u,H,d] of corners)add(x+c*u+s*d,H,z+c*d-s*u,color,0)
     ix.push(k,k+1,k+2,k,k+2,k+3)
    }
-   quad([...a,front],[...b,front],[...f,front],[...e,front])
+   // 015・022・123・126・130。見付けとガラス奥行は変えず、枠の前縁だけを面取り。
+   const selected=['C12 両妻のガラス枠','第16便022 側面の窓3組','C06 別棟の連窓',
+     '第16便126 二階の10窓と両開口','第16便130 中庭の対の窓と金門'].includes(name)
+   if(!selected||Math.min(r-l,e[1]-a[1],f[1]-b[1])>.15){
+    quad([...a,front],[...b,front],[...f,front],[...e,front])
+    quad([...e,back],[...f,back],[...b,back],[...a,back])
+    for(const [m,n] of [[a,b],[b,f],[f,e],[e,a]])quad([...m,back],[...n,back],[...n,front],[...m,front])
+    return
+   }
+   const bevel=Math.max(0,Math.min(.003,(r-l)*.12,(front-back)*.2,(e[1]-a[1])*.12,(f[1]-b[1])*.12))
+   const corners=[a,b,f,e],k=bevel/(r-l)
+   const face=corners.map(([u,v],i)=>[u+(i===0||i===3?bevel:-bevel),
+     v+(corners[i^1][1]-v)*k+(i<2?bevel:-bevel),front])
+   quad(...face)
    quad([...e,back],[...f,back],[...b,back],[...a,back])
-   for(const [m,n] of [[a,b],[b,f],[f,e],[e,a]])quad([...m,back],[...n,back],[...n,front],[...m,front])
+   for(let i=0;i<4;i++){
+    const j=(i+1)%4,m=corners[i],n=corners[j],M=[...m,front-bevel],N=[...n,front-bevel]
+    quad([...m,back],[...n,back],N,M)
+    if(bevel)quad(M,N,face[j],face[i])
+   }
   }
   ribs(strip)
  }

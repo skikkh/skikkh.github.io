@@ -96,6 +96,7 @@ export function nomoFan(meshes,light){
  const frame=nomoCloth(m,b,light,cue)
  if(!frame)return
  const {arch,ties}=frame
+ shadeBetween(frame.veil)
  for(const [a,b,r]of ties)tube([a,b],r,metal,0,6)
  // 西の三本は06OC95894E等の分岐採寸。枝先は点群の支持位置に最も近い鋼管へ。
  const heads=[[[483.839,7.368,3.934],[488.316,8.547,3.762]],
@@ -371,4 +372,58 @@ export function nomoFan(meshes,light){
  for(const [a,j]of cuts)a[j+1]=a[j+2]=a[j]
  b.geometry.index.needsUpdate=m.geometry.index.needsUpdate=true
  meshes.push(frame.mist,part,frame.pipes,frame.veil)
+}
+
+// 055の膜だけ。取付順ではなく実在するインスタンス中心から上下の近接面を選ぶ。
+// 空き枠を遮光に使わず、頂点が風で動いた分だけ受け側の影が変化する。
+function shadeBetween(veil){
+ const geo=veil.geometry,mat=veil.material,M=veil.instanceMatrix.array
+ const mark='P=world.xyz;',band='result=result*.67+(1.-on)*(.185+.25*beam)*sheen*base;'
+ if(!mat.vertexShader.includes(mark)||!mat.fragmentShader.includes(band))return
+ const n=veil.count
+ const upper=new Float32Array(4*n),lower=new Float32Array(4*n)
+ const centres=[]
+ for(let i=0;i<n;i++){
+   const k=16*i,h=Math.hypot(M[k],M[k+1],M[k+2])
+   const v=Math.hypot(M[k+4],M[k+5],M[k+6])
+   centres.push([M[k+12],M[k+13],M[k+14],.469*Math.sqrt(h*v)])
+ }
+ for(let i=0;i<n;i++){
+   const [x,y,z,r]=centres[i]
+   let up=4.21*r,down=up
+   for(let k=0;k<n;k++){
+     const centre=centres[k],dy=centre[1]-y
+     if(Math.abs(dy)<.41*r||Math.abs(dy)>3.4*r)continue
+     const dx=centre[0]-x,dz=centre[2]-z
+     const distance=(dx*dx+dz*dz)*1.4+dy*dy
+     if(distance>3.51*(r+centre[3])**2)continue
+     const score=distance/(r+centre[3])
+     if(dy>0&&score<up){upper.set(centre,4*i);up=score}
+     if(dy<0&&score<down){lower.set(centre,4*i);down=score}
+   }
+ }
+ geo.setAttribute('nomoAbove',new T.InstancedBufferAttribute(upper,4))
+ geo.setAttribute('nomoBelow',new T.InstancedBufferAttribute(lower,4))
+ mat.vertexShader=`
+   attribute vec4 nomoAbove,nomoBelow;
+   uniform vec3 sun;
+   varying vec2 nomoShade;
+   float nomoFilter(vec3 p,vec4 other,vec3 lightDir){
+     if(other.w<=.02)return 0.;
+     vec3 ray=other.xyz-p;
+     float along=dot(ray,lightDir);
+     float miss=length(ray-lightDir*along);
+     float r=other.w;
+     return (1.-smoothstep(.36*r,1.25*r,miss))*smoothstep(.02,r,along)
+       *(1.-smoothstep(1.7*r,4.4*r,along));
+   }
+ `+mat.vertexShader.replace(mark,mark+`
+   vec3 lamp=normalize(vec3(.31,-.843,.471));
+   float local=1.-smoothstep(24.,55.,length(cameraPosition-P));
+   nomoShade=local*vec2(nomoFilter(P,nomoAbove,sun),nomoFilter(P,nomoBelow,lamp));
+ `)
+ mat.fragmentShader='varying vec2 nomoShade;\n'+mat.fragmentShader.replace(band,
+   band+'\n   result*=1.-.236*nomoShade.x*(1.-on);')
+   .replace('result+=nomoLight*on*(.329+.526*beam+.402*toe+.214*led)',
+            'result+=nomoLight*on*(.329+(.526*beam+.402*toe+.214*led)*(1.-.274*nomoShade.y))')
 }

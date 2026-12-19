@@ -2,6 +2,8 @@
 // 壁は十二角、円い庇は壁の中心より北へ約0.4m。手前にはE11案内柱がある。
 import * as T from './lib/three.module.min.js'
 
+import {hangingCloth} from './counter-drape.js'
+
 const X=309.269,Z=168.798,radius=3.64,delta=Math.PI/6,yaw=.28845
 const roofX=309.372,roofZ=168.461
 const signX=301.558,signZ=159.671,sx=-.469,sz=.88319
@@ -143,7 +145,7 @@ function lettering(){
   for(let y=0;y<444;y++)for(let x=0;x<290;x++){
     const u=x+6*Math.sin(.012*x+.008*y)+.015*y
     const f=Math.sin(u*.205)+.54*Math.sin(.39*u+1.1)+.72*Math.sin(.112*u-3.)
-    const t=(1.08-.31*Math.exp(-y/66)-.18*Math.exp((y-444)/50))*(1+.176*f+.07*Math.sin(4.77*u))
+    const t=(1.08-.31*Math.exp(-y/66)-.18*Math.exp((y-444)/50))*(1+.042*f+.013*Math.sin(4.77*u))
     const i=(y*290+x)*4
     const d=cloth.data
     d[i]=76*t;d[i+1]=83*t;d[i+2]=101*t;d[i+3]=255
@@ -207,28 +209,30 @@ export function hallCounter(light,mat){
     face(at,l,r,2.025,2.549,0,0x433e40)
     if(i>=-2&&i<2){
       face(at,l,r,.165,.641,0,wall)
-      const L=l+(i===1?.259:.012),R=r-(i===-2?.26:.012)
+      // 高さ0.88〜1.91mで見付けの連続する位置。外の2面は中央桟なし。
+      const [L,R]=[[-.925,.681],[-.919,.891],[-.911,.891],[-.691,.911]][i+2]
       face(at,l,L,.641,2.025,0,wall)
       face(at,R,r,.641,2.025,0,wall)
-      for(const x of [L,R]){
-        block(at,x-.031,x+.031,.665,2.026,-.237,.022,trim)
+      for(const x of [L,R])block(at,x-.031,x+.031,.658,2.026,-.28,.022,trim)
+      block(at,L,R,1.961,2.029,-.28,.025,0x191b21)
+      block(at,L,R,.698,.76,-.28,.027,trim)
+      const paired=i===-1||i===0
+      if(paired)block(at,-.05,.04,.738,1.969,-.278,.015,0x17181b)
+      const panes=paired?[[L+.024,-.042],[.032,R-.024]]:[[L+.024,R-.024]]
+      for(const [a,b] of panes){
+        hangingCloth(print,at,i,a,b)
+        for(const x of [a,b])block(at,x-.014,x+.014,.749,1.976,-.263,-.072,0x24252b)
+        block(at,a,b,.759,.784,-.278,-.072,0x141622)
       }
-      block(at,L,R,1.961,2.029,-.216,.025,0x191b21)
-      block(at,L,R,.665,.74,-.216,.027,trim)
-      const middle=L+(R-L)*(i===0?.491:.537)
-      block(at,middle-.034,middle+.034,.728,1.969,-.19,-.058,0x17181b)
-      for(const [a,b] of [[L+.021,middle-.023],[middle+.023,R-.021]]){
-        const left=i&1?.978:.438,right=i&1?.438:.978
-        print.face(at,a,b,.73,1.985,-.176,0xffffff,[left,.484,right,.89])
-        for(const x of [a,b])block(at,x-.015,x+.015,.73,1.976,-.172,-.112,0x24252b)
-        block(at,a,b,.738,.767,-.18,-.077,0x141622)
-      }
-      const front=i===-1||i===0?.316:.219
-      const a=L+.023-(L<-.88?.096:0),b=R-.023+(R>.88?.096:0)
-      block(at,a,b,.595,.65,-.219,front,0xc9c8ca)
-      block(at,a,b,.624,.636,front,front+.004,0x4f4f53)
-      block(at,L-.05,R+.05,.548,.607,-.002,front-.05,0x2a292d)
-      for(const u of [L+.144,R-.154])block(at,u-.02,u+.02,.444,.558,.001,front-.068,0x29282b)
+      // 674-1・87-4。天板上端は一番外の2面を含め約0.70m。
+      // 天板3継手は壁の二等分線に留める。奥行の差は小口で納める。
+      const front=paired?.316:.219
+      const counter=(u,y,d)=>at(u+((u===l||u===r)?Math.sign(u)*d*Math.tan(delta*.5):0),y,d)
+      const a=i===1?l+.257:l,b=i===-2?r-.258:r
+      block(counter,a,b,.648,.701,-.219,front,0xc9c8ca)
+      block(counter,a,b,.676,.689,front,front+.004,0x4f4f53)
+      block(at,a+.016,b-.016,.599,.655,-.002,front-.05,0x2a292d)
+      for(const u of [L+.144,R-.154])block(at,u-.02,u+.02,.492,.612,.001,front-.068,0x29282b)
       if(i===-1)print.face(at,-.758,.758,2.068,2.451,.006,0xffffff,[.419,.919,.973,.996])
     }else{
       face(at,l,r,.165,2.025,0,wall)
@@ -282,12 +286,18 @@ export function hallCounter(light,mat){
   print.face(sign,-.199,.199,.019,2.068,.04,0xffffff,[.003,.003,.389,.997])
   const main=body.mesh(mat,'E11 窓口・庇と案内柱')
   const text=light.material(0,lettering(),[1,1,1])
-  text.fragmentShader=text.fragmentShader.replace('float power=duration();',`
+  // 幕の法線にはガラスの光沢を付けない。窓の平面の方向は十二角の辺ごとに復元する。
+  text.fragmentShader=text.fragmentShader.replace('float glass=smoothstep(.015,.115,b)*(1.-abs(n.y));','float glass=0.;').replace('float power=duration();',`
     // しつらえのガラスだけ空の反射と足元から戻る光を加える。
     if(U.x>.4&&U.y<.907){
-      float a=1.-abs(dot(view,n));
+      vec2 delta=P.xz-vec2(309.269,168.798);
+      float phi=.28845+.523598776*(.5+floor((atan(delta.x,-delta.y)-.28845)/.523598776));
+      vec3 normal=vec3(sin(phi),0.,-cos(phi));
+      float a=1.-abs(dot(view,normal));
       float band=1.-smoothstep(.0,.215,abs(view.y-.093));
-      result+=(vec3(.132,.169,.221)*(.27+band*.34+a*.65)+.108*base)*(1.-after)*(1.-dusk*.64);
+      float edge=clamp((abs(dot(n,normal))-.35)*1.2,0.,1.);
+      result*=.89+.13*edge;
+      result+=(vec3(.138,.178,.224)*(.32+band*.41+a*.65)+.113*base)*(1.-after)*(1.-dusk*.64);
     }
     float power=duration();`)
   main.add(print.mesh(text,'E11 表示面とカーテン'))

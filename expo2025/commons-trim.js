@@ -52,7 +52,10 @@ export function commonsTrim(meshes,light){
   for(const u of [m-.094,m+.094]){
    for(const y of [.816,1.247])bar(u-.015,u+.015,y,y+.032,-.011,.049,metal,frame)
    bar(u-.016,u+.016,.802,1.293,.049,.081,metal,frame)
-   quad(frame,[u-.016,.848,.049],[u-.016,1.247,.049],[u+.016,1.247,.049],[u+.016,.848,.049])
+   // 把手の裏の取付材のない部分を上下端まで閉じる。
+   for(const [low,high] of [[.802,.816],[.848,1.247],[1.279,1.293]]){
+    quad(frame,[u-.016,low,.049],[u-.016,high,.049],[u+.016,high,.049],[u+.016,low,.049])
+   }
   }
   for(const u of [L+.021,R-.021])bar(u-.012,u+.012,2.68,2.89,.022,.041,metal,frame)
  }

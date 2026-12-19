@@ -34,6 +34,8 @@ export function hungaryPosts(meshes,light){
    const [a,e]=[low,high].map(row=>[at(row,l,b),at(row,r,b),at(row,r,h),at(row,l,h)])
    for(let j=0;j<4;j++){
     const k=(j+1)%4
+    // 受け板とクッションの同じ幅の接触面。木側の面は部分接触なので残す。
+    if((j===2&&(b===35||b===158))||(j===0&&(b===37||b===163)))continue
     quad(color,a[j],e[j],e[k],a[k])
    }
    quad(color,...a);quad(color,...e.reverse())

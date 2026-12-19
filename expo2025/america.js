@@ -88,7 +88,9 @@ vec3 cube(vec3 eye,vec3 n,float power,float direct){
   float sideFace=step(.85,abs(n.x*.30403+n.z*.95266));
   vec2 xy=sideFace>.5?vec2(-Q.z-22.653,Q.y-3.518):vec2(Q.x+6.6,Q.y-3.518);
   vec2 panel=xy/vec2(sideFace>.5?1.489:1.467,1.5);
-  vec2 frame=panel-.119*vec2(eye.x,eye.y)/max(.42,abs(eye.z));
+  // 側面では横方向が -Z、奥行きが X。格子の視差も面ごとに回す。
+  vec3 paneEye=sideFace>.5?vec3(-eye.z,eye.y,eye.x):eye;
+  vec2 frame=panel-.119*paneEye.xy/max(.42,abs(paneEye.z));
   float grid=max(line(frame.x,.036),line(frame.y,.039));
   float edge=max(line(panel.x*3.,.019),line(panel.y,.012));
   float ribs=cos(xy.x*513.)*(1.-smoothstep(.002,.014,fwidth(xy.x)));

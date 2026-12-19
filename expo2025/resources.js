@@ -11,13 +11,13 @@ export function modelTexture(file,mobile){
 const early=[
   'timber.dat','low.dat','facades.dat','hanging.dat',
   '2-0-0.webp','2-1-0.webp','2-2-0.webp','2-3-0.webp','ring.webp','signs.webp',
-  'osaka.dat','ntt.dat','steed.dat','b81.dat','3-81-0.webp','mercury.dat',
+  'osaka.dat','ntt.dat','steed.dat','b81.dat','3-81-0.webp','mercury.dat','cour-marble.dat',
   'score.json','letters.json','east-plaza.dat','grove.json','bases.json',
   'seedbed.dat','rootbed.dat','greenwall.dat','america.dat',
   'swiss.dat','commons-front.dat','sills.json','jasmine.json','orbs.json',
-  'detail.json','brocade.webp','welcome.dat','joy.dat','korea.dat','tides.json',
+  'detail.json','welcome.dat','joy.dat','korea.dat','tides.json',
   'b31.dat','3-31-1.webp','terrace.json','escalier.json','iris.json',
-  'silver.dat','fixtures.json','radiosity.dat','basins.json'
+  'silver.dat','fixtures.json','radiosity.dat','basins.json','venue-sculptures.dat'
 ]
 // 復帰は別ページで行う。同一ページでの通常の先読み終了と、致命的な停止を区別する。
 // 携帯幅で再入場したとき、ブラウザに残らず再転送された大きな3本だけを短時間保持。
@@ -28,6 +28,7 @@ function expire(){
   clearTimeout(timeout)
   repeats.clear()
 }
+const startGL=typeof document==='undefined'?null:document.getElementById('tourLinks')
 const session=new AbortController()
 export const modelSignal=session.signal
 export function stopModels(){
@@ -40,6 +41,10 @@ export function beginModels(mobile=false){
   if(modelSignal.aborted||queue)return
   const unclaimed=new Map()
   const pending=new Set(early.map(f=>modelTexture(f,mobile))),ready=new Map()
+  // 複数回参照する letters だけは従来どおり生のバイト列を共有する。
+  if(startGL?.packedGL)for(const k of pending){
+    if(k!=='model/letters.json'&&startGL.packedGL(asset(k)))pending.delete(k)
+  }
   let running=0,demanded=false
   const pump=(consume=false)=>{
     if(consume)demanded=true
@@ -65,6 +70,7 @@ export function beginModels(mobile=false){
   pump()
 }
 export function endModels(){
+  startGL?.finishGL?.()
   if(!queue)return
   queue.pending.clear()
   // 正常終了では既に読取側へ渡した要求を残し、未使用の先読みだけを止める。
@@ -99,16 +105,68 @@ export async function readModel(path,type='json',signal=modelSignal){
   return type==='blob'?saved.blob:download(path,type,saved,signal)
 }
 
+const lossless={"model/bounce.dat?v=237cff6ae0":["model/bounce-4e1592d67ca25d.dat",8404992,4,1],"model/lamplight.dat?v=b6714d5239":["model/lamplight-3dfe7a5243b02e.dat",4202496,4,1],"model/skyLight.dat?v=2c0f7a4a9d":["model/skyLight-976a72f5d77119.dat",11821056,1,1],"model/nav-blocks.dat?v=6df3b0c5cf":["model/nav-blocks-fdf4ff1353b1e8.dat",6201160,1,1],"model/woods.dat?v=2022350d96":["model/woods-18d55a68bd9866.dat",8289186,4,2],"model/seedbed.dat?v=3091f8efc5":["model/seedbed-8186e357b6e747.dat",11463164,0,4],"model/vapor.dat?v=e770b357ec":["model/vapor-7c57fdce06f5f9.dat",884736,1,1],"model/timber.dat?v=68ead418f9":["model/timber-d50f2129d80fc3.dat",18613634,0,0]}
+function restoreBytes(buffer,[,size,lag,width]){
+  if(buffer.byteLength!==size)throw new Error('起動データの寸法を確認してください')
+  const bytes=new Uint8Array(buffer)
+  if(!width){
+    // 木組みで1バイトに収まらない索引だけ列ごとに送る。1部品分の一時領域を使う。
+    const view=new DataView(buffer)
+    let offset=0
+    while(offset<size){
+      const part=view.getUint32(offset,true),n=view.getUint32(offset+4,true)
+      const count=view.getUint32(offset+8,true),label=view.getUint32(offset+12,true)
+      offset+=56+label+10*n
+      if(offset+count>size)throw new Error('木組みの頂点または面の長さ')
+      let total=0
+      for(let i=offset,end=offset+count;i<end;i++)if(bytes[i]===255)total++
+      offset+=count
+      if(offset+4*total>size)throw new Error('木組みの索引数')
+      const axis=bytes.slice(offset,offset+4*total)
+      const step=part===200?3:1
+      for(let i=0;i<total;i++){
+        const code=axis[i]|axis[i+total]<<8|axis[i+2*total]<<16|axis[i+3*total]<<24
+        const prev=i<step?0:view.getUint32(offset-4*step,true)
+        view.setUint32(offset,prev+((code>>>1)^-(code&1)),true)
+        offset+=4
+      }
+    }
+    return buffer
+  }
+  if(width>1){
+    const span=128*1024,temp=new Uint8Array(span)
+    for(let i=0;i<size;i+=span){
+      const stop=Math.min(i+span,size),length=(stop-i)/width
+      temp.set(bytes.subarray(i,stop))
+      for(let j=0;j<width;j++){
+        let d=i+j
+        for(let k=j*length,end=k+length;k<end;k++,d+=width)bytes[d]=temp[k]
+      }
+    }
+  }
+  if(lag)for(let i=lag;i<size;i++)bytes[i]+=bytes[i-lag]
+  return buffer
+}
+// 従来の版と一致する起動データだけが対象。取得・展開の失敗時は残りの試行で元ファイルを使う。
 async function download(path,type='json',saved,signal=modelSignal){
   const url=asset(path)
   const reusable=type==='gzip'&&large.has(path)
   if(reusable&&!saved&&repeats.has(url))saved={blob:repeats.get(url),attempt:0}
   for(let attempt=saved?.attempt??0;;attempt++){
     if(signal.aborted)throw new DOMException('取得を中断しました','AbortError')
+    const wire=attempt===0&&(type==="prepared"||type==="gzip")?lossless[url]:null
     const retry=attempt<2
     let r
     try{
-      r=attempt===saved?.attempt?new Response(saved.blob):await fetch(url,{signal,cache:attempt?'reload':url!==path?'force-cache':'default'})
+      if(attempt===saved?.attempt)r=new Response(saved.blob)
+      else if(!attempt&&startGL?.takeGL){
+        const fromGroup=startGL.takeGL(url)
+        if(fromGroup){
+          r=await fromGroup
+          if(signal.aborted||modelSignal.aborted)throw new DOMException('取得を中断しました','AbortError')
+        }
+      }
+      if(!r)r=await fetch(wire?wire[0]:url,{signal,cache:attempt?'reload':url!==path?'force-cache':'default'})
       if(r.ok){
         if(type==='prepared')return {blob:await r.blob(),attempt}
         if(type==='gzip'){
@@ -123,7 +181,7 @@ async function download(path,type='json',saved,signal=modelSignal){
             timeout=setTimeout(expire,180000)
             timeout.unref?.()
           }
-          return data
+          return wire?restoreBytes(data,wire):data
         }
         if(type==='arrayBuffer')return await r.arrayBuffer()
         if(type==='blob')return await r.blob()
@@ -131,12 +189,13 @@ async function download(path,type='json',saved,signal=modelSignal){
       }
     }catch(error){
       if(reusable&&repeats.get(url)===saved?.blob)repeats.delete(url)
-      if(signal.aborted||!retry||!(error instanceof TypeError))throw error
+      if(signal.aborted||modelSignal.aborted||!retry||(!wire&&!(error instanceof TypeError)))throw error
     }
     if(r&&!r.ok){
-      if(!retry||!transient.has(r.status))throw Error(path+' '+r.status)
+      if(!retry||(!wire&&!transient.has(r.status)))throw Error(path+' '+r.status)
       await r.body?.cancel().catch(()=>{})
     }
+    if(wire)continue
     await new Promise(done=>{
       const end=()=>{signal.removeEventListener('abort',end);clearTimeout(id);done()}
       const id=setTimeout(end,attempt===0?320:1050)

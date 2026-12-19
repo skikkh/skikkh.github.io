@@ -18,7 +18,15 @@ function pendants(light){
  for(const a of [-2.330,-1.939,-1.548,-1.156,-.768,-.375,.014,.405,.802]){
   mullions(-9.01886+3.044*Math.sin(a),1.853,-10.53789+3.044*Math.cos(a),.034,3.766,.024,0x87888a,a)
  }
- mullions.add().name='第13便 012 上階の縦枠と124の硝子の継ぎ'
+ // 物販棟。既存ガラスの折点を保って押縁をつなぐ。写真78・88。
+ const corners=[-2.33002, -2.13666, -1.93863, -1.74484, -1.54771, -1.35474, -1.1559, -0.97827, -0.76795, -0.56993, -0.3747, -0.19264, 0.01431, 0.21299, 0.40512, 0.61397, 0.80219]
+ for(let j=1;j<corners.length;j++){
+  const a=(corners[j-1]+corners[j])*.5,h=(corners[j]-corners[j-1])*.5
+  const radius=3.043*Math.cos(h)+.009
+  mullions(-9.01886+radius*Math.sin(a),3.704,-10.53789+radius*Math.cos(a),
+    6.086*Math.sin(h)-.002,.05,.027,0x99999b,a)
+ }
+
  const wire=light.material(10,null,[1,1,1])
  wire.fragmentShader=wire.fragmentShader.replace('haze(result,P),0.,16.),1.)','haze(result,P),0.,16.),.52*(1.-smoothstep(5.,19.,dist)))')
  wire.transparent=true;wire.depthWrite=false
@@ -38,6 +46,8 @@ function pendants(light){
   for(const r of [[5.63,4.91],[5.45,5.05],[5.26],[5.45,5.05]][i%4]){
    const u=-.75181+r*Math.sin(a),d=-4.45134+r*Math.cos(a)
    const bottom=5.751,top=12.712+.202*(r-4.51)
+   // 82のワイヤー下端。照明器具の数や角度は別途確認。
+   mullions(u,5.772,d,.031,.038,.032,0x545457,a)
    line(u,(top+bottom)*.5,d,.008,top-bottom,.008,0x646267)
    for(let j=0;j<11;j++){
     const p=profiles.charCodeAt(index++)-49
@@ -49,6 +59,7 @@ function pendants(light){
    }
   }
  }
+ mullions.add().name='第13便 012 上階の縦枠と124の硝子の継ぎ'
  const red=item.add(),cables=line.add()
  red.name='第13便 012 赤い樹脂飾り'
  cables.name='第13便 012 吊りワイヤー'
@@ -101,10 +112,47 @@ function treat(m){
  mat.fragmentShader=mat.fragmentShader.replace(marker,marker+glazing).replace(tag,tag+`
         if(building==9.){
           float core=length(P.xz-vec2(32.8491,-266.9098));
+          // 主棟の上窓と物販の円弧はガラス。庭奥の曲面は金属。横継ぎは面一のまま。
+          float shopRadius=length(P.xz-vec2(32.4638,-256.651));
+          float rearRadius=length(P.xz-vec2(23.51,-239.85));
+          bool windowArc=(abs(core-4.51)<.065&&P.y>9.161&&P.y<12.67)
+            ||(abs(shopRadius-3.043)<.082&&P.y>.12&&P.y<3.73);
+          if(abs(n.y)<.16&&(windowArc||rearRadius<5.02)){
+            vec3 ray=reflect(-view,n);
+            float edge=pow(1.-sat(abs(dot(view,n))),5.);
+            float sky=smoothstep(.015,.38,ray.y);
+            float coat=windowArc?.035+.19*edge:.018+.075*edge;
+            base=mix(base,atmosphere(ray),sky*coat*(1.-.8*max(night,after)));
+            if(windowArc)gloss=.17;
+            if(abs(shopRadius-3.043)<.082&&P.y>3.03&&P.y<3.705){
+              vec2 localShop=P.xz-vec2(32.4638,-256.651);
+              float thetaShop=atan(dot(localShop,vec2(-.56228849,-.82694114)),dot(localShop,vec2(.82694114,-.56228849)));
+              if(thetaShop> -2.33&&thetaShop<.802){
+                // 物販ガラス上部の白い網点。遠景で縞が生じないように平均被覆率へ移す。
+                vec2 gridShop=vec2(thetaShop*3.043,P.y)/.021;
+                float fwShop=max(fwidth(gridShop.x),fwidth(gridShop.y));
+                gridShop.x+=.5*mod(floor(gridShop.y),2.);
+                float radShop=.427*smoothstep(3.03,3.65,P.y);
+                float distShop=length(fract(gridShop)-.5);
+                float aaShop=clamp(.55*fwShop,.008,.34);
+                float dotShop=1.-smoothstep(radShop-aaShop,radShop+aaShop,distShop);
+                float coverShop=mix(dotShop,3.14159*radShop*radShop,smoothstep(.33,.92,fwShop));
+                base=mix(base,vec3(.76,.778,.77),.65*coverShop*smoothstep(3.03,3.14,P.y));
+              }
+            }
+            if(rearRadius<5.02&&P.y>1.&&P.y<10.44){
+              // 庭側の銀色外板は円筒の法線でも反射を拾い、面の折れは残す。
+              vec2 axisRear=normalize(P.xz-vec2(23.51,-239.85));
+              vec3 curved=normalize(mix(n,vec3(axisRear.x,0.,axisRear.y),.56));
+              float highlight=pow(max(0.,dot(curved,view)),21.);
+              base*=1.+.19*highlight;
+              gloss=.225;
+            }
+          }
           if(core>4.4&&core<4.53&&P.y>5.75&&P.y<9.161)base*=1.61;
           if((core<6.07&&core>4.6)||length(P.xz-vec2(23.51,-239.85))<5.02||
              (length(P.xz-vec2(32.4638,-256.651))<4.18&&P.y>3.74)){
-            gloss=.191;
+            if(rearRadius>=5.02)gloss=.191;
             base*=vec3(.91,.907,.902)+.35*pow(abs(dot(n,view)),7.);
           }
         }`)

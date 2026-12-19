@@ -2,7 +2,14 @@
 // Foster + Partnersの竣工写真、安藤ハザマの施工資料。目地の線形は写真の多角形の寸法帯による近似。
 import * as T from './lib/three.module.min.js'
 const cache=new WeakMap()
-const layouts=[[9675,9691],[9618,9609],[3678,3680]]
+const layouts=[[9675,9691,9684],[9618,9609,9632],[3678,3680,3687],[1184]]
+// 各長方形の下端二点から上端へ、元の面の巻き順を維持。
+function corners(I,j){
+ const [a,b,c]=I.subarray(j*3,j*3+3)
+ if(j===1184)return [c,a,b]
+ if(j===9632||j===3687)return [b,c,a]
+ return [a,b,c]
+}
 function clip(poly,x,z,k){
  let a=poly.at(-1),da=x*a[0]+z*a[1]-k
  const out=[]
@@ -21,7 +28,7 @@ function build(source,light){
  const {attributes:{position:p,venue},index:{array:I}}=source.geometry
  const xyz=[],rgb=[],uv=[],idx=[],tag=[]
  for(const [cell,faces] of layouts.entries())for(const j of faces){
-  const [a,b,c]=I.subarray(j*3,j*3+3)
+  const [a,b,c]=corners(I,j)
   const x=p.getX(a),z=p.getZ(a),h=p.getY(c)
   const w=Math.hypot(p.getX(b)-x,p.getZ(b)-z)
   const co=(p.getX(b)-x)/w,si=(z-p.getZ(b))/w
@@ -77,6 +84,11 @@ function build(source,light){
    float nearSeam=1.-smoothstep(4.,13.,dist);
    result*=1.-.51*nearSeam*(1.-smoothstep(.12,1.,U.x));
    result*=mix(vec3(1.),vec3(.961,1.031,1.13),power);
+   // 前庭三棟の照射は足元側で明るく、天端に向かって弱まる。路地面は範囲外。
+   if(U.y<2.5){
+     float upWash=exp(-.22*max(.0,P.y));
+     result*=mix(vec3(1.),vec3(.86,.84,.83)+vec3(.34,.302,.255)*upWash,power);
+   }
    result*=.97+.06*texture2D(grain,vec2(P.x-P.z,P.y)*1.18).r;
    if(any(isnan(result))`)
  const m=new T.Mesh(g,mat)
@@ -88,8 +100,19 @@ export function courtStone(meshes,light){
  if(!src||src.getObjectByName('第17便180・181・182 前庭の石張りと小口'))return
  const g=src.geometry,p=g.attributes.position,I=g.index.array
  for(const faces of layouts)for(const f of faces){
-  const i=I[3*f]
-  if(!(p.getX(i)> -106&&p.getX(i)< -76&&p.getZ(i)> -277&&p.getZ(i)< -272&&p.getY(i)<0&&p.getY(I[3*f+2])>4.6))return
+  const [i,j,k]=corners(I,f)
+  const x=p.getX(i),z=p.getZ(i),h=p.getY(k)
+  if(!(x> -106&&x< -76&&z> -277&&z< -264&&p.getY(i)<0&&p.getY(j)<0&&h>4.6))return
+  // 開口・段差がある場合は置換しない。
+  const ends=new Set()
+  for(const v of I.subarray(3*f,3*f+6)){
+   const l=Math.hypot(p.getX(v)-x,p.getZ(v)-z)<.005
+   if(!l&&Math.hypot(p.getX(v)-p.getX(j),p.getZ(v)-p.getZ(j))>.005)return
+   const y=p.getY(v)
+   if(Math.min(Math.abs(y+.025),Math.abs(y-h))>.005)return
+   ends.add(2*Number(l)+Number(y>0))
+  }
+  if(ends.size!==4)return
  }
  if(!cache.has(light))cache.set(light,build(src,light))
  for(const faces of layouts)for(const f of faces)for(let i=3*f;i<3*f+6;i+=3)I[i+1]=I[i+2]=I[i]

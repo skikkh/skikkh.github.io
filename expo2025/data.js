@@ -31,7 +31,7 @@ export async function voxel(name,w,h,d){
   return t
 }
 // 画像は区画ごとに取得。携帯では長辺1024の外壁を選び、展開を直列化する。
-const fixedSurfaces=new Set(['stoneNormal','woodNormal','hinoki_planks','concrete_pavement_02','grass_ground','wear'])
+const fixedSurfaces=new Set(['stoneNormal','woodNormal','hinoki_planks','concrete_pavement_02','grass_ground','wear','brocade'])
 let decodeQueue=Promise.resolve()
 function check(signal){
   if(signal?.aborted)throw new DOMException('表示範囲の外です','AbortError')
@@ -181,7 +181,7 @@ export async function loadMeshes(name,material,signal,upload){
     throw error
   }
 }
-function releaseTexture(label,job=cache.get(label)){
+export function releaseTexture(label,job=cache.get(label)){
   if(!job||cache.get(label)!==job)return
   cache.delete(label)
   job.then(releaseImage,()=>{})
@@ -216,6 +216,10 @@ export async function terrain(){
       const ice=iceBlock(x,z)
       if(ice!==undefined)return ice
     }
+    // 514-2、リング東停留所の案内面。柱2270の側面から235mmは残す。
+    // 40cm格子を膨張した際に路面の矢印を塞いだ外側だけ、柱の向きで区切る。
+    if(x>=205.4&&x<206.6&&z>=242.6&&z<243.8&&
+       (x-205.833)*.770548-(z-243.628)*.637382>.446)return false
     const i=index(x,z)
     return blocks.blocked(i)
   }

@@ -64,7 +64,11 @@ export function saudiLight(meshes,light){
    vec3 stone=texture2D(tex,uv).rgb;
    vec3 day=stone*vec3(.66,.693,.731)*(.92+.28*max(0.,dot(sun,vec3(-.047,0.,-.999))));
    vec3 evening=stone*(vec3(.245,.176,.128)+wash*vec3(.871,.512,.104));
-   color=mix(day,evening,a);
+   // 6.29〜8.64mの奥まった開口の見付けと、張出しの取合い。
+   vec2 jamb=abs(vec2(u-3.38,P.y-7.465))-vec2(.85,1.175);
+   float contact=1.-smoothstep(.0,.095,length(max(jamb,vec2(0.))));
+   float crownShadow=exp(-4.2*abs(P.y-6.29))*(1.-smoothstep(1.11,1.21,abs(u-3.38)));
+   color=mix(day,evening,a)*(1.-.17*contact-.16*crownShadow);
   }
   gl_FragColor=vec4(haze(color,P),1.);
  }`})

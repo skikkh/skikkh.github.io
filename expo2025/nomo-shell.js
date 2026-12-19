@@ -139,13 +139,20 @@ function unit(path){
 }
 // 見付の固定側は半周。中央から自由端へ行くにつれ弛みが増える。
 function organza(path){
- const p=[],u=[],j=[]
+ const p=[],u=[],j=[],fixed=[],roll=[]
+ const bend=[[0,0],[.548,1.049],[.559,1.088],[.547,1.098],[.54,1.1],[.55,1.101],[.577,1.093],[.496,1.15],[0,0]]
  for(let k=0;k<=8;k++){
   const f=path[(k+12)%16],b=path[(12-k+16)%16]
   const root=p.length/3
   for(let i=0;i<=(k===0||k===8?0:5);i++){
    const v=i/5,a=f.clone().lerp(b,v)
-   p.push(a.x*(.957-.054*v),a.y*(.956-.172*v),a.z*(.96-.4*v))
+   // 外側の裁ち幅と曲がり方を両側で変え、反転した隣の鋼管への張り出しを抑える。
+   const d=Math.min(k,8-k)
+   a.x-=b.x*v*[0,.177,.223,.13,0][d]
+   a.z-=b.z*v*[0,.12,.25,0,0][d]
+   roll.push(...bend[k],...bend[8-k])
+   fixed.push(.957*f.x,.956*f.y,.96*f.z)
+   p.push(.957*a.x,.956*a.y,.96*a.z)
    u.push(k/8,v)
    if(k===0||k===8)break
    if(i){
@@ -158,6 +165,8 @@ function organza(path){
  }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+ g.setAttribute('fixedEnd',new T.Float32BufferAttribute(fixed,3))
+ g.setAttribute('turn',new T.Float32BufferAttribute(roll,4))
  g.setAttribute('uv',new T.Float32BufferAttribute(u,2))
  g.setIndex(j)
  return g
@@ -166,32 +175,53 @@ function clothMaterial(light,cue){
  const mat=light.material(0,null,[1,1,1])
  mat.uniforms.nomoLight=cue
  mat.transparent=true;mat.depthWrite=false;mat.forceSinglePass=true
- mat.vertexShader='uniform float time;\nvarying float silkTone;\n'+mat.vertexShader.replace('vec4 world=vec4(position,1.);',`
-  vec4 world=vec4(position,1.);
+ // 鋼管で支える半周を固定。風は隣の膜に時間差で伝わり、下端が持ち上がって戻る。
+ // 6KWVFwTohpw 6.88～9.36秒の下縁の動き。連続する風と細かな反射は近似。
+ mat.vertexShader='uniform float time;attribute vec3 fixedEnd;attribute vec4 turn;varying float silkTone;varying vec2 ripple;\n'+mat.vertexShader.replace('mat3 frame=mat3(instanceMatrix);',`
+  mat3 frame=mat3(instanceMatrix);
   silkTone=instanceColor.g;
-  float u=uv.x,v=uv.y;
   vec3 c=instanceMatrix[3].xyz;
-  float seed=6.283185*instanceColor.r;
-  float phase=dot(c-vec3(490.,0.,0.),vec3(.514,.682,.391));
+  float u=uv.x,v=uv.y;
   float nearWind=1.-smoothstep(32.,85.,length(cameraPosition-c));
-  float gust=.55+.245*sin(1.71*time-phase)+.18*sin(2.17*time-.81*phase+.85*seed);
-  float t=seed+(5.65+1.42*instanceColor.r)*time-phase-3.06*v;
-  float curl=sin(t+3.13*u)+.38*sin(1.87*t-6.22*u)+.17*sin(3.41*t+12.7*u);
-  float edge=sin(3.141593*u)*v;
-  float fold=.044*sin(12.566*u+.85*sin(t)+seed);
-  float bias=dot(instanceMatrix[2].xyz,vec3(.616,.037,.3));
-  float bend=.23*gust*nearWind*curl;
-  world.z+=edge*(.128*bias+fold+bend)*(.37+.63*v);
-  world.y+=edge*(.023+.27*abs(bend)+.049*sin(t+u*1.71)*nearWind);
-  world.x+=edge*(.024*sin(t+v*1.3)*nearWind);
+  float seed=6.283185*instanceColor.r;
+  float side=sin(3.141593*u);
+  vec3 delta=c-vec3(479.05,2.23,2.51);
+  float t=time-8.91-dot(delta,vec3(-.141,.102,-.09));
+  float strength=.83+.136*sin(seed+dot(delta,vec3(.48,.32,.688)));
+  float offset=sin(seed+2.);
+  t+=.29*offset+.11*(u-.5);
+  float gust=.5+.5*cos(1.46*t+.27*sin(1.27*t+offset));
+  float breeze=(.75+.25*cos(.96*t+.71*offset))*sqrt(.045+.955*gust);
+  float flick=sin(t*5.42+seed+u*3.5)+.37*sin(t*8.74-seed-u*6.);
+  // 強くあおられる場所では、縁が一度戻ってから大きくめくれる。
+  float wake=smoothstep(.76,.935,strength);
+  float eddy=.5+.5*cos(3.52*t+3.08+.25*offset);
+  // 西面の銀の下縁は持ち上がる直前にいったん戻る。強い吹き返しの範囲を連続的に絞る。
+  float localReturn=1.-smoothstep(.42,3.24,length(delta+vec3(-.072,0.,2.8)));
+  float recoil=.20*localReturn*wake*eddy*eddy*eddy;
+  float lift=mix(.24,strength*breeze*(1.-.94*wake*eddy*eddy)+.011*flick-.041*sin(5.76*t+seed)-recoil,nearWind);
+  // 縦の5区間を円弧に沿わせる。実寸空間で積分し、軸に平行な長さは維持。
+  vec3 axis=normalize(frame[0]+frame[2]);
+  vec3 freeRay=frame*(position-fixedEnd);
+  vec3 radial=freeRay-axis*dot(axis,freeRay);
+  vec2 bend=dot(cross(frame[0],frame[1]),frame[2])>0.?turn.xy:turn.zw;
+  float angle=bend.y*lift;
+  float arc=angle*v;
+  float halfAngle=bend.x*lift-arc+.013*side*flick*nearWind;
+  float a2=arc*arc;
+  float sinc=1.-a2*(.16666667-a2*(.00833333-.00019841*a2));
+  sinc*=1.+.00666667*angle*angle;
+  world.xyz+=radial*(sinc*cos(halfAngle)-1.)+cross(axis,radial)*(sinc*sin(halfAngle));
+  ripple=vec2(sin(3.6*t-3.*v+seed+5.*u),flick)*nearWind;
  `)
  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
- mat.fragmentShader='uniform vec3 nomoLight;varying float silkTone;\n'+mat.fragmentShader
+ mat.fragmentShader='uniform vec3 nomoLight;varying float silkTone;varying vec2 ripple;\n'+mat.fragmentShader
   .replace('vec3 base=tint*col;',`
    vec3 base=mix(vec3(.748,.746,.798),vec3(.905,.553,.624),silkTone);
    float across=sin(3.141593*U.x);
    float fade=1.-smoothstep(.035,.125,length(fwidth(U)));
-   float crease=30.*U.x+1.48*sin(5.*U.y+4.7*U.x)+1.7*silkTone;
+   float crease=30.*U.x+1.48*sin(5.*U.y+4.7*U.x+ripple.x)+1.7*silkTone;
+   crease+=fade*across*(.74*ripple.y+1.16*sin(10.*U.y+4.*U.x+ripple.x));
    float ribbon=cos(crease)*.118+.063*sin(2.52*crease);
    vec3 tangent=normalize(cross(n,vec3(.19,1.,.08))+vec3(.000001));
    n=normalize(n+tangent*ribbon*across*fade);
@@ -202,13 +232,23 @@ function clothMaterial(light,cue){
    float acrossView=abs(dot(n,view));
    float edge=max(.0,1.-smoothstep(.004,.016+fwidth(U.y),min(U.y,1.-U.y)))*fade;
    float lightBand=.67+.33*cos(crease+1.15)*fade;
+   // 位置と向きで折り目の反射が移る。細い部分は画素幅でなだらかに消す。
+   float detail=1.-smoothstep(.006,.031,length(fwidth(U)));
+   vec2 wrinkleUV=vec2(U.x,U.y+.065*sin(4.7*U.x+1.2*ripple.x)+.036*ripple.y);
+   wrinkleUV=wrinkleUV*vec2(5.4,14.)+ripple*vec2(.31,.24)+silkTone*12.;
+   float wave=noise2(wrinkleUV)+.21*noise2(wrinkleUV*3.97)+.12*sin(crease+2.*ripple.y);
+   float slope=abs(wave+.093*dot(view,vec3(.7,-1.1,1.3)));
+   float glitter=(1.-smoothstep(.004,.071+fwidth(slope)*.58,slope))*across*detail;
+   glitter*=1.-smoothstep(.08,.24,fwidth(wave));
+   lightBand+=glitter*.28;
    vec3 sheen=mix(vec3(1.,.905,.838),vec3(.827,.887,1.),.5+.5*n.y);
    float toe=1.-smoothstep(.65,2.36,P.y);
    float led=1.-smoothstep(.3,2.11,abs(P.y-5.15));
    result=result*.67+(1.-on)*(.185+.25*beam)*sheen*base;
    result+=nomoLight*on*(.329+.526*beam+.402*toe+.214*led)*(.66+.34*lightBand);
    result+=mix(sheen,nomoLight,on)*(.112+.39*edge)*lightBand;
-   float alpha=.182+.068*silkTone+.224*(1.-acrossView)+.275*edge+.093*lightBand;
+   result+=mix(sheen,nomoLight,on)*glitter*(.44-.32*on);
+   float alpha=.182+detail*(.104+.245*glitter)*(1.-.72*on)+.068*silkTone+.224*(1.-acrossView)+.275*edge+.093*lightBand;
    gl_FragColor=vec4(clamp(haze(result,P),0.,16.),clamp(alpha,.2,.78));`)
  return mat
 }

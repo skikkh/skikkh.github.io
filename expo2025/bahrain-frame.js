@@ -63,7 +63,7 @@ export function bahrainFrame(meshes,light){
  if(I.length!==43133*3&&I.length!==47712*3)return
  const start=(20186-(I.length===43133*3?4579:0))*3
  const x=110.2301178,z=178.87380981,s=.66705858,c=.74500527
- const outline=[],P=[],U=[],J=[]
+ const outline=[],P=[],U=[],J=[],reveal=[]
  for(let j=start;j<start+18;j++){
   const i=I[j],X=p.getX(i)-x,Z=p.getZ(i)-z
   if(Math.abs(X*s+Z*c)>.002||X*c-Z*s<-.002||X*c-Z*s>12.619||I[j-j%3]===I[j-j%3+1])return
@@ -99,6 +99,7 @@ export function bahrainFrame(meshes,light){
    const a=panel[i],b=panel[(i+1)%panel.length]
    const j=point(a)
    point(a,depth);point(b,depth);point(b)
+   reveal.push(j)
    J.push(j,j+1,j+2,j,j+2,j+3)
   }
  }
@@ -115,6 +116,12 @@ export function bahrainFrame(meshes,light){
  g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(P.length/3).fill(venue.getX(I[start])),1))
  g.setIndex(J);g.computeVertexNormals();g.computeBoundingBox()
  const m=new T.Mesh(g,light.material(0,base.material.uniforms.tex.value,undefined,false,true,59))
+ // 木枠の見込みは膜に接する側だけ暗くする。膜自体の明度は保つ。
+ const tint=new Float32Array(P.length).fill(1)
+ for(const j of reveal)tint.fill(.72,3*(j+1),3*(j+3))
+ g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+ m.material.vertexColors=true
+ m.material.fragmentShader=m.material.fragmentShader.replace('if(mapped)base=texture2D(tex,U).rgb;','if(mapped)base=texture2D(tex,U).rgb*col;')
  const eye=new T.Vector3()
  m.name=name;m.userData.group=59;g.setDrawRange(0,close)
  m.onBeforeRender=(_renderer,_scene,camera)=>{

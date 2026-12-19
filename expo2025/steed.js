@@ -116,6 +116,11 @@ void main(){
    if(kind==15)col=loom(vec2((u-1051.)/1073.,(y-7.16)/3.63));
    else col=texture2D(display,vec2((u-1894.)/533.,(y-.066)/5.908)).rgb*1.087;
    col=leds(col,meter,power);
+   // 下段の曲面表示。低い角度からは発光面の間の暗い基材が目立つ。
+   if(kind==14){
+     float facing=clamp(abs(dot(n,eye)),0.,1.);
+     col*=1.-.24*pow(1.-facing,2.);
+   }
  }else{
    vec2 uv=kind==0?vec2(Q.x+.35*Q.z,y+.4*Q.z):vec2(u/35.2,y);
    vec3 grainy=texture2D(grain,uv*.273).rgb;

@@ -13,7 +13,7 @@
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=dd9e59f431">
-  <link rel="modulepreload" href="./visit.min.js?v=fe75512001">
+  <link rel="modulepreload" href="./visit.min.js?v=f342b61f06">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -31,7 +31,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=fe75512001')
+      const updated=classic.getAttribute('href').endsWith('?v=f342b61f06')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -65,8 +65,9 @@
       // 先読みの前に通常のWebGLを選ぶ。軽量表示と明示的な描画指定は維持する。
       const phoneGL=/iPhone|iPod/.test(navigator.userAgent)&&window.WebGL2RenderingContext&&params.get('gpu')!=='1'
       const enabled=!phoneGL&&!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
+      const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=528f5b7ece":[90099,132957],"model/optics.bin?v=5fa9ffdc37":[132957,149341],"model/signature-course.dat?v=6d14f57da1":[149341,198834],"model/facades.dat?v=4307963e1e":[198834,205319],"model/osaka.dat?v=1977714a32":[205319,254503],"model/ntt.dat?v=3d496edc58":[254503,307511],"model/mercury.dat?v=8949883979":[307511,567203],"model/score.json?v=18e1bafff3":[567203,609747],"model/east-plaza.dat?v=4202f6a4f1":[609747,751761],"model/bases.json?v=16541756b6":[751761,767323],"model/rootbed.dat?v=a93d77fd5f":[767323,912695],"model/greenwall.dat?v=122c349f20":[912695,926594],"model/america.dat?v=b94c4d592d":[926594,934758],"model/sills.json?v=7a4a9c0fe2":[934758,943128],"model/jasmine.json?v=eb3742b37b":[943128,949644],"model/orbs.json?v=3c6d9a9bee":[949644,954126],"model/korea.dat?v=2c14d439d0":[954126,1113044],"model/tides.json?v=41032a4830":[1113044,1115395],"model/terrace.json?v=7225cd7eb8":[1115395,1118285],"model/escalier.json?v=1d64a8a999":[1118285,1143231],"model/iris.json?v=c3f16c9911":[1143231,1159888],"model/silver.dat?v=30f3d0fffe":[1159888,1240777],"model/fixtures.json?v=8aa1272c30":[1240777,1366516],"model/radiosity.dat?v=fec70154a3":[1366516,1428147],"model/basins.json?v=65846e2dca":[1428147,1434706],"model/letters.json?v=60009af2a3":[1434706,1808153],"model/grove.json?v=844e95bde7":[1808153,2412759],"model/detail.json?v=f5ca9cd095":[2412759,2679830]}
       if(enabled){
-        classic.href='./tour-a096442ebe35cd.js'
+        classic.href='./tour-2dcecc035158cb.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -85,7 +86,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-90956969843960.dat'
+        const pack='./scene-d6ddc9617a98cc.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -96,7 +97,6 @@
         document.head.append(links)
         request(pack,'high')
         // 一度にまとめて取得。展開・照合に失敗した場合は個別の元ファイルから読み直す。
-        const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=528f5b7ece":[90099,132957],"model/optics.bin?v=5fa9ffdc37":[132957,149341],"model/signature-course.dat?v=6d14f57da1":[149341,198834],"model/facades.dat?v=4307963e1e":[198834,205319],"model/osaka.dat?v=1977714a32":[205319,254503],"model/ntt.dat?v=3d496edc58":[254503,307511],"model/mercury.dat?v=8949883979":[307511,567203],"model/score.json?v=18e1bafff3":[567203,609747],"model/east-plaza.dat?v=4202f6a4f1":[609747,751761],"model/bases.json?v=16541756b6":[751761,767323],"model/rootbed.dat?v=a93d77fd5f":[767323,912695],"model/greenwall.dat?v=122c349f20":[912695,926594],"model/america.dat?v=b94c4d592d":[926594,934758],"model/sills.json?v=7a4a9c0fe2":[934758,943128],"model/jasmine.json?v=eb3742b37b":[943128,949644],"model/orbs.json?v=3c6d9a9bee":[949644,954126],"model/korea.dat?v=2c14d439d0":[954126,1113044],"model/tides.json?v=41032a4830":[1113044,1115395],"model/terrace.json?v=7225cd7eb8":[1115395,1118285],"model/escalier.json?v=1d64a8a999":[1118285,1143231],"model/iris.json?v=c3f16c9911":[1143231,1159888],"model/silver.dat?v=30f3d0fffe":[1159888,1240777],"model/fixtures.json?v=8aa1272c30":[1240777,1366516],"model/radiosity.dat?v=fec70154a3":[1366516,1428147],"model/basins.json?v=65846e2dca":[1428147,1434706],"model/letters.json?v=60009af2a3":[1434706,1808153],"model/grove.json?v=844e95bde7":[1808153,2412759],"model/detail.json?v=f5ca9cd095":[2412759,2679830]}
         const group=fetch('./start-6ef37d8964853c.dat',{signal:control.signal,cache:'force-cache'}).then(async r=>{
           if(!r.ok||!r.body)throw Error()
           const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
@@ -114,6 +114,36 @@
         return
       }
       document.head.append(links)
+      // 通常 WebGL。軽量復帰、節約設定、停止時は追加取得しない。
+      if(previous||!updated||params.get('lite')==='1'||navigator.connection?.saveData||!window.DecompressionStream)return
+      const gate=document.getElementById('tourLinks'),controller=new AbortController()
+      const remaining=new Map(Object.entries(ranges))
+      // 既存の開始データはファイル単位の版とバイト範囲を持つ。先に通信し、展開は使用時に一度だけ。
+      const source=fetch('./start-6ef37d8964853c.dat',{signal:controller.signal,cache:'force-cache',priority:'low'}).catch(()=>null)
+      let data
+      gate.packedGL=url=>remaining.has(url)
+      gate.takeGL=url=>{
+        const range=remaining.get(url)
+        if(!range)return
+        remaining.delete(url)
+        data??=source.then(async r=>{
+          if(!r?.ok||!r.body)return null
+          const bytes=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
+          return bytes.byteLength===2679830?bytes:null
+        }).catch(()=>null)
+        const [a,b]=range
+        return data.then(bytes=>bytes&&!controller.signal.aborted?new Response(new Uint8Array(bytes,a,b-a)):null)
+      }
+      gate.finishGL=()=>{
+        remaining.clear()
+        controller.abort()
+        data=null
+        delete gate.packedGL
+        delete gate.takeGL
+        delete gate.finishGL
+        delete gate.finish
+      }
+      gate.finish=gate.finishGL
     })()
   </script>
 </head>
@@ -643,13 +673,13 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=fe75512001"
+    const entry="./visit.min.js?v=f342b61f06"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-a096442ebe35cd.js'?'./tour-a096442ebe35cd.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-2dcecc035158cb.js'?'./tour-2dcecc035158cb.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

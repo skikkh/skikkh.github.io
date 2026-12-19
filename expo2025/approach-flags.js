@@ -1,4 +1,4 @@
-import {fixedPrint} from './static-memory.js'
+import {printedPanel} from './panel-print.js'
 // 東は2列と曲線、西は4列と横断路2本。旗順と数値の根拠・未確定区間は統合.mdを参照。
 import * as T from './lib/three.module.min.js'
 import {flagPlayback} from './flag-weave.js'
@@ -64,7 +64,7 @@ function draw(c,code,x,y,w,h){
  }
  c.restore()
 }
-function clothMaterial(light){
+function flagPrint(){
  const canvas=document.createElement('canvas')
  canvas.width=width;canvas.height=height
  const c=canvas.getContext('2d')
@@ -86,10 +86,10 @@ function clothMaterial(light){
    draw(c,code,15,64,76,51)
    c.restore()
  })
- const tex=new T.CanvasTexture(canvas)
- tex.anisotropy=4
- fixedPrint(tex)
- const mat=light.material(16,tex)
+ return canvas
+}
+function clothMaterial(light){
+ const mat=printedPanel(light,16,flagPrint,[.78,.75,.7])
  // 旗は両面共用の薄い布。裏は透けた向きで、両面の法線に稜線が出ないようにする。
  mat.fragmentShader=mat.fragmentShader
    .replace('vec3 base=tint*col;',`vec3 base=texture2D(tex,U).rgb;

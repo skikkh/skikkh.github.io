@@ -70,6 +70,25 @@ export function gardenFrames(meshes,light){
         float uzD=dot(uz,vec2(-.7075223,-.706691));
         float uzX=dot(uz,vec2(-.706691,.7075223));`
  mat.fragmentShader=mat.fragmentShader.replace(ink,ink+local+`
+        // 前列の杉丸柱9本。下端と梁の取合いに接触陰、柱の木口方向に沿う反射。
+        if(building==17.&&P.y>=4.736&&P.y<=11.18&&uzD>-.33&&uzD<.01&&uzX> -12.59&&uzX<3.01){
+          float i=floor((uzX+13.38)/1.91);
+          vec2 ctr=i<.5?vec2(-12.43,-.171):i<1.5?vec2(-10.55,-.160):
+            i<2.5?vec2(-8.599,-.158):i<3.5?vec2(-6.712,-.153):
+            i<4.5?vec2(-4.788,-.161):i<5.5?vec2(-2.888,-.145):
+            i<6.5?vec2(-.984,-.145):i<7.5?vec2(.933,-.145):vec2(2.847,-.144);
+          vec2 localPost=vec2(uzX,uzD)-ctr;
+          if(abs(length(localPost)-.1455)<.006&&abs(n.y)<.2){
+            float endGap=min(P.y-4.737,11.179-P.y);
+            float glancing=pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
+            // ルフトの柱近景。まっすぐな木目は柱の長手に、隣り合う丸柱で位相をずらす。
+            vec2 tangentPost=normalize(localPost);
+            vec2 fibre=vec2(dot(tangentPost,vec2(.142,.063))*5.7+i*.33,P.y*.177+i*.71);
+            float streak=texture2D(grain,fibre).r-.5;
+            base*=vec3(1.027,1.,.956)*(1.+.19*streak);
+            base*=1.-.19*(1.-smoothstep(.0,.136,endGap))+.037*glancing;
+          }
+        }
         if(building==17.&&abs(uzD)<.008&&P.y<4.74&&P.y>.15&&uzX> -13.43&&uzX<3.63){
           vec2 unit=vec2(uzX/.205,(P.y-.15)/.04);
           float width=max(.008,dist*.00188/max(.19,abs(dot(n,view))));
@@ -112,7 +131,8 @@ export function gardenFrames(meshes,light){
   part(mid.clone().addScaledVector(normal,.131),normal,1.43,.055,.071,.29,.32,.34)
   part(mid.clone().addScaledVector(normal,.097),normal,1.34,.037,.011,1.16,.843,.326)
   mid.y-=.044
-  part(mid.clone().addScaledVector(normal,.107),normal,.049,.108,.11,.252,.264,.248)
+  // 中央受けは旧位置の外端162mmを保ち、52mm空いていた奥を測量面まで延長。
+  part(mid.clone().addScaledVector(normal,.080),normal,.049,.108,.164,.252,.264,.248)
  }
  const s=new T.Vector3(.657609,0,.753357),d=new T.Vector3(-.753357,0,.657609)
  for(let j=0;j<16;j++){

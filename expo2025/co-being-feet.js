@@ -38,6 +38,21 @@ export function coBeingFeet(meshes){
  if(points.some(v=>v.length!==36))return
  for(const ids of points)for(const j of ids)p[j]=-.009-base.position.y
  pos.needsUpdate=true
+ const mat=base.material
+ const key='vec3 n=normalize(cross(dFdx(P),dFdy(P)));'
+ if(!mat?.fragmentShader?.includes(key)||mat.fragmentShader.includes('forestRadius'))return
+ // 地際を検算した20本だけ、各実測中心を使う。
+ const checks=feet.map(([x,z])=>`if(abs(P.x-${x})<.14&&abs(P.z-(${z}))<.14)forestRadius=P.xz-vec2(${x},${z});`).join('\n')
+ mat.fragmentShader=mat.fragmentShader.replace(key,key+`
+  if(P.x>4.9&&P.x<33.3&&P.z< -10.2&&P.z> -48.3&&P.y<7.77&&abs(n.y)<.01){
+   vec2 forestRadius=vec2(0.);
+   ${checks}
+   float distanceToAxis=length(forestRadius);
+   if(distanceToAxis>.130&&distanceToAxis<.137&&abs(dot(n.xz,forestRadius))>.126){
+    n=vec3(forestRadius.x,0.,forestRadius.y)*sign(dot(n.xz,forestRadius))/distanceToAxis;
+   }
+  }`)
+ mat.needsUpdate=true
 }
 
 // 歩行時に森の支柱を横切るのを防ぐ。柱の間はそのまま通行可能。

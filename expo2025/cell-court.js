@@ -23,6 +23,10 @@ const coating=`
    vec3 cold=mix(vec3(.083,.584,.732),vec3(.369,.39,.722),smoothstep(-13.,-.9,u));
    vec3 lightTone=cold*(.43+.57*low)+vec3(.831,.758,.714)*low*panel*.31;
    vec3 glow=vec3(1.39,.727,.315)*inside*warmCore*(.67+.78*back);
+   // 087-B-4原 図22。上部の外壁は暗く、箱の内側と下面に暖色が回る。
+   float face=smoothstep(.35,.86,dot(n.xz,vec2(.1951,-.98078)));
+   float recess=back*(1.-face);
+   glow*=1.-.62*face+.23*recess;
    vec3 lit=mix(lightTone,glow,amber)*shade;
    float groundHot=exp(-1.1*height)*(.23+.77*panel);
    lit+=vec3(.95,.684,.431)*.82*groundHot;

@@ -113,7 +113,7 @@ function build(light,ground){
      const fold=.032*Math.sin(2*Math.PI*a+u)+.019*Math.sin(4*Math.PI*a-2*b)
      const depth=tilt+.09*edge
      const deflect=b*(.7+.3*b)
-     const point=shift=>[u+edge*width+shift*deflect,y-b*Math.sqrt(h*h-shift*shift-depth*depth),-37.155-deflect*depth+fold]
+     const point=shift=>[u+edge*width+shift*deflect,y+(b===0?.009:0)-b*Math.sqrt(h*h-shift*shift-depth*depth),-37.155-deflect*depth+fold*Math.min(1,b*6)]
      pos.push(...point(shift0));later.push(...point(shift1));uv.push((variant+.018+a*.964)*.5,1-b)
      if(i<6&&j<9){
        const k=base+7*j+i
@@ -121,6 +121,7 @@ function build(light,ground){
      }
    }
  }
+ // 上端を横材の中へ9mm寄せて折れを固定。下段2時点の裾の位置は変えない。
  // 奥行方向の風量は計測できないため、上2段は撮影時の折れを保持。
  const above=[15.41,4.72,3.45,2.2,.95]
  for(const [row,y]of [[0,7.036],[1,5.103]]){
@@ -161,13 +162,15 @@ function build(light,ground){
  const lamp=light.material(10,null,[1,1,1])
  lamp.fragmentShader=lamp.fragmentShader.replace(check,'if(col.r>.68)result+=vec3(3.26,3.6,4.05)*power;\n  '+check)
  const box=batch(root,lamp)
+ // 看板の上下端。実測した枠の内周と面板の段差。
+ for(const y of [3.684,7.039])box(9.969,y,-37.098,8.876,.022,.032,0x44434a)
  for(const u of [12.575,9.99,7.525]){
    box(u,7.27,-37.068,.047,.245,.063,0x282936)
    box(u,7.393,-37.447,.051,.054,.81,0x24252c)
    box(u,7.397,-37.851,.307,.13,.203,0x404044,0,-.38)
    box(u,7.328,-37.822,.261,.021,.167,0xe8e8da,0,-.38)
  }
- for(const y of [3.235,5.138]){
+ for(const y of [3.235,5.138,7.071]){
    for(const [x,width]of y<4?[[8.174,16.29]]:[[15.37,1.81],[2.737,5.31]])box(x,y,-37.134,width,.071,.074,0x24242a)
  }
  box.add().name='第16便014 看板上の白灯と幕の横材'

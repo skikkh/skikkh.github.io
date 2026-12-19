@@ -1,4 +1,5 @@
-import {fixedPrint} from './static-memory.js'
+import {mapPrint} from './panel-print.js'
+import {printedPanel} from './panel-print.js'
 // Inochi-01、会期点群 06OC95980D。地図・名称標・幟と六灯の柱。
 // 旗と照明は会期記録にあるこの位置だけ。樹木側の除外処理は植栽に集約。
 import * as T from './lib/three.module.min.js'
@@ -127,10 +128,7 @@ export function inochiFurniture(scene,light,nav,batch){
   lens.add().name='下向きの六つの発光面'
   shade.add()
 
-  const texture=new T.CanvasTexture(parkDirectory(nav))
-  texture.anisotropy=4
-  fixedPrint(texture)
-  const paper=light.material(5,texture,[1,1,1])
+  const paper=printedPanel(light,5,mapPrint(nav,parkDirectory))
   paper.side=T.DoubleSide
   paper.fragmentShader=paper.fragmentShader.replace('vec3 base=tint*col;','vec3 base=texture2D(tex,U).rgb;')
     .replace('gl_FragColor=vec4(clamp(haze(result,P)',`

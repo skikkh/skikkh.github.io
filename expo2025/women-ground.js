@@ -179,13 +179,13 @@ export function womenGround(scene,light,shape){
   add([xyz(a,y),xyz(b,y),xyz(b,Y),xyz(a,Y)],tint,kind)
  }
  // 06OC95990D。回廊と庭が同じ8.175m層。南口から8.025、7.875m層へ下る。
- const grey=[.639,.635,.632],subgrade=[.236,.211,.18]
- // 679-0/1、678-4。北西の坂から日本館前まで同じ骨材面。靴底と共有する三角形を移す。
+ const subgrade=[.236,.211,.18]
+ // 679-0/1、設計写真02、06OC95990C・D。日本館前の坂から東の車路まで51面を一度だけ描く。
  const common=[]
  for(let i=0;i<J.length;i+=3){
   const face=[V[J[i]],V[J[i+1]],V[J[i+2]]]
-  if(i>=streetStart&&i<underStart&&face.every(v=>v[0]<=361.02))common.push(...face)
-  else add(face,i>=underStart?subgrade:i>=streetStart?grey:sand,i>=underStart?2:0)
+  if(i>=streetStart&&i<underStart)common.push(...face)
+  else add(face,i>=underStart?subgrade:sand,i>=underStart?2:0)
  }
  const apron=new T.BufferGeometry()
  apron.setAttribute('position',new T.Float32BufferAttribute(common.flat(),3))

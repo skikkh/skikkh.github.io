@@ -71,8 +71,22 @@ export function nepalCourt(meshes,light){
   for(let j=0;j<3;j++){
    const a=l+(r-l)*j/3,b=l+(r-l)*(j+1)/3
    front(1,a+(j?.028:.046),b-(j===2?.046:.028),t+.049,h-.049,-.049)
+   // NAMASTE ねぱーる 図8。大枠の中央にも細い縦桟、上窓に横桟。
+   const mid=(a+b)*.5
+   bead(2,mid-.018,mid+.018,t+.049,h-.049,-.048,.005)
+   bead(0,a+(j?.028:.046),b-(j===2?.046:.028),5.405,5.433,-.047,.004)
    if(j>0)bead(2,a-.028,a+.028,t+.049,h-.049,-.052,.009)
   }
+ }
+ // 連続する赤い垂れ幕。窓の範囲内だけに留め、店舗表示や下の出入口には触れない。
+ const l0=ranges[0][0],l1=ranges.at(-1)[1]
+ bead(0,l0,l1,4.335,4.374,-.003,.103)
+ for(let i=0;i<280;i++){
+  const u=l0+(l1-l0)*i/280,v=l0+(l1-l0)*(i+1)/280
+  const fold=j=>.118+.019*(j%2)+.006*Math.sin(.43*j)
+  const drop=j=>4.147+.012*Math.sin(j*.47)+.008*(j%2)
+  quad(5,[u,drop(i),fold(i)],[v,drop(i+1),fold(i+1)],[v,4.345,.101],[u,4.345,.101])
+  quad(6,[u,drop(i)-.011,fold(i)],[v,drop(i+1)-.011,fold(i+1)],[v,drop(i+1),fold(i+1)],[u,drop(i),fold(i)])
  }
  basis=door
  for(const l of [0,3.857]){
@@ -95,11 +109,17 @@ export function nepalCourt(meshes,light){
   if(P.y<captureFloor)discard;
   vec3 n=normalize(cross(dFdx(P),dFdy(P))),v=normalize(cameraPosition-P);
   vec3 color=U.x<.5?vec3(.219,.156,.112):U.x<2.5?vec3(.617,.502,.375):vec3(.17,.108,.077);
+  if(U.x>4.5)color=U.x>5.5?vec3(.68,.416,.157):vec3(.716,.039,.063);
   float dusk=max(after,night);
   color*=mix(.725+.34*max(dot(n,sun),0.),.34+.53*exp(-.26*P.y),dusk);
   if(U.x==1.||U.x==4.){
    float edge=pow(1.-abs(dot(n,v)),3.);
    color=mix(vec3(.205,.178,.16)*(U.x==4.?.62:1.)*(1.-.41*dusk),atmosphere(reflect(-v,n)),.09+.37*edge);
+  }
+  // 上部4組の窓のうち、庇の下と下枠に沿うガラス面だけ接触陰。
+  if(U.x==1.&&P.y>4.374&&P.y<6.219){
+   float d=min(P.y-4.423,6.17-P.y);
+   color*=.78+.22*smoothstep(0.,.084,d);
   }
   gl_FragColor=vec4(haze(color,P),1.);
  }`})

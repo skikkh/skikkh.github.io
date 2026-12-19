@@ -78,6 +78,11 @@ void main(){
  color+=max(0.,dot(n,sun))*.123*copper*(1.-on);
  color+=pow(sat(dot(r,sun)),1238.)*vec3(3.2,2.3,1.97)*(1.-on);
  color+=colors(p)*on*(.062+.107*pow(sat(abs(r.y)),10.));
+ // 入口の向かい合う金属板に両側の線灯が映る。上階・奥には回さない。
+ float ends=smoothstep(-.6,.6,p.z)*(1.-smoothstep(10.62,11.42,p.z));
+ float spill=on*ends*smoothstep(6.1,9.21,abs(p.x))*abs(z)*(1.-h);
+ vec3 wallLight=mix(vec3(.009,.073,1.04),vec3(.86,.011,.057),smoothstep(-6.,6.,p.x));
+ color+=wallLight*spill*(.52+.39*glancing+.36*exp(-p.y*.29));
  color*=1.-(.42*seam+.16*plates);
  #if LAYER == 7
  color*=.63;
@@ -93,11 +98,16 @@ void main(){
  #elif LAYER == 4
  vec3 tint=colors(p);
  float beat=pow(sat(sin(1.86*p.y+.714*p.x+1.674*p.z+time*2.68)),14.);
+ // 吊り材の左右に既設の壁灯を映す。時系列は既存のまま。
  float axial=pow(sat(dot(n,eye)),6.);
+ vec3 sideRay=reflect(-eye,n);
+ float sideView=dot(sideRay.xz,U0);
+ vec3 wallTint=mix(vec3(.108,.255,1.14),vec3(1.27,.122,.161),smoothstep(-.45,.45,sideView));
+ float sideGloss=pow(abs(clamp(sideView,-1.,1.)),4.)*(1.-smoothstep(9.21,18.42,abs(sign(sideView)*9.21-p.x)));
  float sparkle=pow(sat(sin(.84*p.x+2.43*p.z-time*.548)),8.);
  float joints=stroke((p.y-.19)/.86,.006);
  vec3 glass=(.61+.21*axial+.23*fres)*vec3(.89,.889,.91);
- color=mix(glass,tint*(.245+.51*axial+beat*(.45+.924*sparkle))+.065+.315*fres,on)*(1.-joints*.49);
+ color=mix(glass,tint*(.245+.51*axial+beat*(.45+.924*sparkle))+.037+.185*fres+.34*wallTint*sideGloss,on)*(1.-joints*.49);
  #elif LAYER == 5 || LAYER == 9 || LAYER == 10
  // FRANCE とフランスのチャンネル文字。支持材・小口は反射光のみ。
  // 旧版の面分類がキャッシュされていても吊り材に白色を流さない。

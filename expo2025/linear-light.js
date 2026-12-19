@@ -40,11 +40,12 @@ export function areaRig(mobile,course,tones){
       }
     }
     const base=start+Math.ceil(links/4)
-    const h=Math.ceil((base+4*all.length)/wide)+(tones?1:0),data=new Float32Array(wide*h*4)
-    // いのちの未来前の敷材は照明と既存の舗装から独立した末尾の1行だけを使う。
+    const pavingRows=tones?tones.length/(wide*12):0
+    if(tones&&pavingRows!==1&&pavingRows!==2)throw Error('敷材の位置の記録に誤りがあります')
+    const h=Math.ceil((base+4*all.length)/wide)+pavingRows,data=new Float32Array(wide*h*4)
+    // 最終行はいのちの未来、直前はNTT。照明索引と始端位置は変えない。
     if(tones){
-      if(tones.length!==wide*4*3)throw Error('いのちの未来前の敷材数が違います')
-      for(let i=0,j=(h-1)*wide*4;i<tones.length;i+=3,j++)data[j]=tones[i]+256*tones[i+1]+65536*tones[i+2]
+      for(let i=0,j=(h-pavingRows)*wide*4;i<tones.length;i+=3,j++)data[j]=tones[i]+256*tones[i+1]+65536*tones[i+2]
     }
     // 舗装用。索引の先頭320×240件の未使用の第4成分に3バイトずつ置く。
     // 24ビットの整数はFloat32に正確に収まる。照明索引のxyzと後続の参照配列は保つ。

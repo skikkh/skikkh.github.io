@@ -7,6 +7,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   if(meshes.some(m=>m.name===name))return
   const info={},smooth=[],pos=[],cols=[],color=new T.Color()
   if(id==='210'||id==='192'||id==='030'||id==='223'||id==='230'||id==='122'||id==='255'||id==='219')info.count=()=>pos.length/3
+  if(id==='075')info.count=()=>pos.length/3
   function local(p,i){
     const x=p.getX(i)-X,z=p.getZ(i)-Z
     return [dx*x+dz*z,p.getY(i),dx*z-dz*x]
@@ -60,7 +61,9 @@ function build(meshes,light,id,X,Z,dx,dz,make){
       material.fragmentShader=material.fragmentShader.replace('if((kind==9||kind==10||kind==11||kind==12||kind==13||kind==14)&&abs(dot(toolNormal,n))>.62)', 'if(abs(dot(toolNormal,n))>.62)')
       material.fragmentShader=material.fragmentShader.replace('if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);','')
     }
+    domeSurface(g,material,info)
   }else material=light.material(9,null,[1,1,1],true)
+  if(id==='075')rayFinish(g,material,info)
   if(id==='030')saunaFold(g,material,info)
   if(id==='223')softenHall(g,material,info)
   if(id==='230')studioFinish(g,material,info)
@@ -78,6 +81,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   if(id==='219')forestPanes(meshes,light,mesh,info)
 }
 // 052の東側。西の小扉は別の開口。No.16 図1・8、Kaze-46、48、06OC95764E・95860E。
+import {entranceArc,shellFan,inset,domeSurface,rightFittings} from './dome-shell.js'
 function camp({meshes,local,face,quad,front,block,smooth,info}){
   const geom=meshes.find(m=>m.userData.label==='3-44-0')?.geometry
   if(!geom?.index)return
@@ -95,21 +99,22 @@ function camp({meshes,local,face,quad,front,block,smooth,info}){
   info.venue=geom.attributes.venue.getX(ix[cut[0]])
   // GMLの東入口からの相対順で原屋根256面を選択し、既存座標のまま白い躯体に戻す。
   // 殻の頂部にある設備と開口は対象外。三角形の並び・法線・範囲が変われば適用しない。
+  info.shell=0
   for(let k=58;k<=313;k++){
     const j=cut[0]+3*k
     if(j+2>=ix.length)return
     const a=[0,1,2].map(i=>local(p,ix[j+i]))
     const n=new T.Triangle(...a.map(q=>new T.Vector3(...q))).getNormal(new T.Vector3())
     if(n.y<.31||!a.every(([x,y,z])=>Math.abs(x+2.09)<11.7&&z<.081&&z> -18.86&&y>.04&&y<5.65))return
-    face(...a,0xf1efeb)
+    info.shell+=shellFan(a,edge,face)
     cut.push(j)
   }
-  smooth.push([0,768])
+  smooth.push([0,info.shell])
   for(const j of cut)ix[j+1]=ix[j+2]=ix[j]
   geom.index.needsUpdate=true
   // 原形状の開口縁は全点使用。上の殻は切らず、曲がった小口から奥の壁まで連続させる。
   const lip=x=>[x,2.526-.242*x*x,.07-.104*(10.56-x*x)]
-  const wall=x=>-2.937-.041*(x-.14)**2
+  const wall=inset
   const chain=[[-3.437,-.024,-.009],...arr,[3.441,-.024,.017]]
   const cream=0xebe7df,grey=0xdad5ca
   let u,v,r
@@ -117,7 +122,7 @@ function camp({meshes,local,face,quad,front,block,smooth,info}){
     const a=chain[j],b=chain[j+1],steps=Math.max(1,Math.ceil((b[0]-a[0])/.13))
     for(let k=0;k<=steps;k++){
       if(j&&k===0)continue
-      const f=k/steps,q=a.map((x,i)=>x+(b[i]-x)*f)
+      const f=k/steps,q=entranceArc(a,b,f)
       const x=(j===0?-3.25+.025*f:j===chain.length-2?3.225+.025*f:-3.225+6.45*(q[0]-arr[0][0])/(arr.at(-1)[0]-arr[0][0]))
       const s=lip(x),e=[x,s[1]+.63,wall(x)]
       if(u){
@@ -148,6 +153,7 @@ function camp({meshes,local,face,quad,front,block,smooth,info}){
     const pt=(u,v,k)=>[-.354+i*.096+.0092*(u+k*(y-b)*scale),1.574-.0098*(v+k*(a-x)*scale),-2.889-j*.00003]
     quad(pt(x,y,-1),pt(a,b,-1),pt(a,b,1),pt(x,y,1),0x292724)
   }
+  rightFittings(quad)
   return true
 }
 // 028 南棟。Kaze-21 の長辺、Kaze-18 の内側。1文字目が上端の高さの10倍、次が色番号。
@@ -221,8 +227,10 @@ function rayTerraces(rig,X,Z,c,s){
   edge(26.56,16.82,16.73,54.48,18.88,18.61)
   rayHallRigs.add(rig)
 }
+import {rayFront,rayFinish} from './ray-front.js'
 // 075 レイガーデン。RL-out02・03、06OC95993B/C。ガラス戸の並ぶ部分を実測位置まで下げる。
-function rayHall({meshes,local,quad,face,info}){
+import {rayStairs,oldPost,opening} from './ray-steps.js'
+function rayHall({meshes,local,quad,face,info,smooth}){
   const g=meshes.find(m=>m.userData.label==='3-57-0')?.geometry
   if(!g?.index)return
   const ix=g.index.array,p=g.attributes.position,cut=[],slope=.06235
@@ -245,17 +253,27 @@ function rayHall({meshes,local,quad,face,info}){
   function fill(poly,color){
     for(let j=2;j<poly.length;j++)face(poly[0],poly[j-1],poly[j],color)
   }
+  const under=meshes.find(m=>!m.userData.label&&m.geometry?.index?.count===708*3)?.geometry
+  if(!under)return
+  const leftPost=oldPost(g),nearPost=oldPost(under)
+  if(leftPost.length!==8||nearPost.length!==11)return
   let frontCount=0,sideCount=0,woodCount=0
   for(let j=0;j<ix.length;j+=3){
     const tri=[0,1,2].map(k=>local(p,ix[j+k]))
-    if(!tri.some(q=>q[0]>x0))continue
     const wall=tri.every(q=>Math.abs(v(q)-18.79)<.045)
+    if(!tri.some(q=>q[0]>x0)){
+      if(wall&&tri.some(q=>q[0]>7)&&tri.some(q=>q[1]>2.6)&&tri.some(q=>q[1]<5.57)){
+        opening(tri,clip,fill,0x717478);cut.push(j)
+      }
+      continue
+    }
     const end=tri.every(q=>q[0]>23.42&&q[0]<23.74&&v(q)>14.43&&v(q)<18.86)
     if((wall||end)&&tri.some(q=>q[1]<H)&&tri.some(q=>q[1]>0)){
       if(wall)frontCount++;else sideCount++
       const [lo,hi]=clip(tri,q=>H-q[1])
       const [,left]=clip(lo,q=>q[0]-x0)
-      fill(hi,0xa7a7a3);fill(left,0x717478)
+      if(wall){opening(hi,clip,fill,0xa7a7a3);opening(left,clip,fill,0x717478)}
+      else {fill(hi,0xa7a7a3);fill(left,0x717478)}
       cut.push(j)
       continue
     }
@@ -275,6 +293,8 @@ function rayHall({meshes,local,quad,face,info}){
     top.push(j);face(...tri,0xa17856)
   }
   if(frontCount!==31||sideCount!==3||woodCount!==7)return
+  cut.push(...leftPost)
+  top.push(...nearPost)
   for(const j of top)ri[j+1]=ri[j+2]=ri[j]
   roof.index.needsUpdate=true
   info.venue=g.attributes.venue.getX(ix[cut[0]])
@@ -286,12 +306,8 @@ function rayHall({meshes,local,quad,face,info}){
     for(const a of [u,U])quad(P(a,b,t),P(a,h,t),P(a,h,T),P(a,b,T),c)
     for(const y of [b,h])quad(P(u,y,t),P(U,y,t),P(U,y,T),P(u,y,T),c)
   }
-  // 方立の間の見通せない部分は暗い反射色のみ。建具背後の内装は作らない。
-  const spans=[12.58,13.69,15.2,16.72,18.2,19.7,21.22,22.7,24.2,25.68,27.18,28.68,30.18,31.88]
-  pane(x0,x1,B,H,z,glass)
-  for(const x of spans)bar(x-.036,x+.036,.12,H,z,z+.117,steel)
-  for(const [y,Y]of [[.02,.12],[2.245,2.335],[4.015,4.095]])bar(x0,x1,y,Y,z+.117,z+.149,steel)
-  for(const x of [16.72,21.22,25.68,31.68])bar(x-.125,x+.125,B,H,z+.148,z+.407,pale)
+  rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth})
+  rayStairs({quad,info,smooth})
   quad(P(x0,B,z),P(x0,H,z),P(x0,H,18.795),P(x0,B,18.795),0x929394)
   quad(P(x1,B,z),P(x1,H,z),P(x1,H,9.93),P(x1,B,9.93),glass)
   for(const t of [10.01,11.48,12.96])bar(x1-.012,x1+.075,B,H,t-.036,t+.036,steel)
@@ -1479,6 +1495,7 @@ function manekiLanterns(ctx){
   return true
 }
 // 太陽のつぼみの長棟だけ。別の建物番号の二つの膜、敷地の柵、共通の誘導面はそのまま。
+import {westPorch} from './porch-030.js'
 function saunaBlock(ctx){
   const {front,face,block,quad,info}=ctx
   const part=facilitySection(ctx,27,t=>t.every(([x,y])=>Math.abs(x)<24.26&&y<5.7)
@@ -1526,6 +1543,7 @@ function saunaBlock(ctx){
   stretch(18.488,18.807,1.342,1.637,-5.331,-5.36,0xbdbec5)
   for(const a of [18.052,18.248])stretch(a,a+.059,.945,1.087,-5.335,-5.37,satin)
   // 西の軒鼻。Kaze-43の縦筋を折った断面で作る。投影した間隔が狭い時は段差を減らす。
+  westPorch(ctx,facilitySection)
   info.pleats=info.count()
   const n=404,pitch=(hi-lo)/n,z=-6.029
   for(let j=0;j<n;j++){

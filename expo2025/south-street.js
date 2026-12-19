@@ -1,4 +1,5 @@
-import {fixedPrint} from './static-memory.js'
+import {mapPrint} from './panel-print.js'
+import {printedPanel} from './panel-print.js'
 // 会期中の Inochi-32、Inochi-35、06OC95982C、82D、83D。
 // 幅、奥行は外周。分別箱の長手軸は建物の北西側壁面に合わせている。
 import * as T from './lib/three.module.min.js'
@@ -236,10 +237,7 @@ export function southStreet(scene,light,nav,batch){
   bar.add().name='案内の筐体・白い分別箱・隣接する容器'
   round.add().name='車輪と丸い金具'
   shade.add()
-  const texture=new T.CanvasTexture(southDirectory(nav))
-  texture.anisotropy=4
-  fixedPrint(texture)
-  const paper=coating(light.material(5,texture,[1,1,1]))
+  const paper=coating(printedPanel(light,5,mapPrint(nav,southDirectory)))
   paper.fragmentShader=paper.fragmentShader.replace('vec3 base=tint*col;','vec3 base=texture2D(tex,U).rgb;')
     .replace('gl_FragColor=vec4(clamp(haze(result,P)',`
       // 入口の案内と同系の白い面。分別箱と端末の発光は加えない。

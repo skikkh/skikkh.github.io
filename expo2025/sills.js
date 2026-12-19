@@ -220,8 +220,21 @@ function door(S,row){
   const jamb=.073,lintel=top-.079
   const leaf=(w-2*jamb-.009)/2
   const finish=key==='P04'?0x646871:key==='P14'?0x4d535d:0x515764
-  const opening=exhibit(S,start)
-  if(!opening)panel(w*.5,top*.5,-.211,w,top,.051,0x131722)
+  // 47-4のP15。公式168-1の開いた二つの入口。中央の角柱と周りの見付けは残す。
+  const mobileBay=key==='P14'&&(Math.abs(start-28.4172)<.001||Math.abs(start-31.0094)<.001)
+  const opening=mobileBay?'mobility':exhibit(S,start)
+  if(mobileBay){
+    panel(w*.5,top*.5,-1.218,w,top,.046,0x151823)
+    panel(w*.5,top-.093,-.576,w-.148,.034,1.218,0x282b32)
+    panel(w*.5,.012,-.584,w-.148,.022,1.235,0x4f5360)
+    for(const dir of [-1,1]){
+      const u=w*.5+dir*(w*.5-.107)
+      brushed(u,lintel*.5,-.566,.064,lintel-.088,1.124,finish)
+      panel(u-dir*.037,lintel*.5,-.586,.012,lintel-.158,1.016,0x242932)
+      brushed(u-dir*.073,1.024,-.917,.039,.376,.031,alloy)
+      for(const y of [.87,1.179])brushed(u-dir*.055,y,-.917,.059,.019,.022,alloy)
+    }
+  }else if(!opening)panel(w*.5,top*.5,-.211,w,top,.051,0x131722)
   else threshold(S,cx,d,w,top,opening)
   brushed(w*.5,.009,.009,w,.018,.245,0x979995)
   for(const off of [.092,.104,.116])panel(w*.5,.0185,off,w,.001,.005,steel)
@@ -295,6 +308,14 @@ function bracket(S,x,reach){
   metal(x,lo-.009,z,.112,.018,.148,steel)
   metal(x,(lo+hi)*.5,face+.061,.096,hi-lo,.021,steel)
   if(reach>.01)metal(x,y,z+reach*.5,.078,.057,reach+.039,steel)
+  // 168-0、q4Lo-j-nnrk 14秒。ベトナム正面で見える二対。梁上の台と裏に下がる中央の金具。
+  const vn=key==='P14'&&(Math.abs(x-18.284)<.001||Math.abs(x-20.989)<.001)
+  if(vn){
+    metal(x,hi+.043,z+.014,.468,.028,.102,0x282b32)
+    metal(x,lo-.011,face+.049,.142,.025,.117,0x303338)
+    metal(x,lo+.055,face+.108,.047,.224,.037,0x24272d,0,-.548)
+    metal(x,lo-.046,face+.164,.061,.026,.039,0x45474b)
+  }
   for(const s of [-1,1]){
     const a=s*.227
     const up=x+s*.164,base=key==='S02'?under-.009:Math.min(under+.08,lo-.128)
@@ -304,6 +325,16 @@ function bracket(S,x,reach){
     // +z 側の背面に放熱フィン。-z 側の光は上向きに看板へ。
     const cy=y+.134,cz=z+reach+.058
     box(up,cy,cz,.249,.211,.079,0x30343a,a,pitch)
+    if(vn){
+      // 背面の浅い張出しと折れ返しの縁。光軸・レンズ・点灯時刻は維持。
+      const edge=(dx,dy,dz,w,h,d,color)=>{
+        const r=dy*Math.sin(pitch)+dz*Math.cos(pitch)
+        metal(up+dx*Math.cos(a)+r*Math.sin(a),cy+dy*Math.cos(pitch)-dz*Math.sin(pitch),cz-dx*Math.sin(a)+r*Math.cos(a),w,h,d,color,a,pitch)
+      }
+      edge(0,0,.047,.249,.21,.012,0x202328)
+      edge(0,.073,.056,.202,.026,.01,0x4b4f55)
+      for(const k of [-1,1])edge(k*.123,0,.002,.011,.205,.113,0x1f2228)
+    }
     for(let i=-2;i<=2;i++){
       const du=i*.0386
       metal(up+du*Math.cos(a)+.024*Math.sin(a),cy-.041,cz-du*Math.sin(a)+.024*Math.cos(a),.013,.171,.022,0x44464b,a,pitch)
@@ -479,5 +510,10 @@ export async function sills(scene,light,letters,ring,low,mobile){
     }
     return false
   }
-  return {split,update,blocked,rampLevel:(x,z)=>villagePassageLevel(x,z)??messeGround(x,z)??conchGround(x,z)??stageGround(x,z)??laughterGround(x,z)??bridgeLevel(x,z)??brocadeGround(x,z)??flameGround(x,z)??feastGround(x,z)??mountainGround(x,z)??rampLevel(x,z)}
+  const cloth=new Map()
+  for(const [id,items] of store)for(const part of items)if(part.prepareCloth){
+    if(part.commonsNear||cloth.has(id))throw Error('入口の描画条件が重複しています '+id)
+    cloth.set(id,part)
+  }
+  return {cloth,split,update,blocked,rampLevel:(x,z)=>villagePassageLevel(x,z)??messeGround(x,z)??conchGround(x,z)??stageGround(x,z)??laughterGround(x,z)??bridgeLevel(x,z)??brocadeGround(x,z)??flameGround(x,z)??feastGround(x,z)??mountainGround(x,z)??rampLevel(x,z)}
 }

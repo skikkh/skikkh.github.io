@@ -82,6 +82,14 @@ void main(){
  float spot=.5+.5*cos((P.x-.61)*1.338);
  float nearFloor=smoothstep(-.77,-.09,P.y);
  vec3 nightColor=tone*(vec3(.189,.167,.151)+vec3(.527,.349,.163)*(.43+.41*spot+.16*nearFloor)*(.81+.32*alcove));
+ // 各灯の直下からの距離に応じ、壁の照り返しを弱める。
+ vec2 local=P.xz-vec2(382.98,30.13);
+ float u=.999988*local.x-.004955*local.y;
+ float d=.004955*local.x+.999988*local.y;
+ float dist=mod(u+15.22+1.893,3.786)-1.893;
+ float h=2.53-P.y;
+ float pool=smoothstep(0.,.78,h)/(1.+dist*dist*2.3+1.46*(d+3.402)*(d+3.402)+h*h*.56);
+ nightColor+=tone*vec3(.66,.49,.31)*pool*step(-16.,u)*step(u,39.)*step(-6.,d);
  float fresnel=pow(1.-clamp(dot(n,eye),0.,1.),4.);
  if(kind>.5&&kind<1.5){
   vec3 ref=atmosphere(reflect(-eye,n));
@@ -151,6 +159,9 @@ export function womenHouse(meshes,light){
  panel([wallU(b)+.094,b],[wallU(lip)+.094,lip],upper,4.924,sand)
  panel([wallU(lip)-.056,lip],[wallU(lip)+.099,lip],upper,4.924,metal)
  tube([wallU(b)+.024,4.923,b],[wallU(lip)+.024,4.923,lip],.098,white,1,4)
+ // 鏡の端面と開口上端の見込み。外面から庇裏までを閉じる。
+ panel([wallU(stop)-.056,stop],[wallU(stop),stop+.05],-.032,3.245,metal,1)
+ face([[wallU(stop)-.056,3.226,stop],[wallU(lip)-.056,3.226,lip],[wallU(lip),3.245,lip],[wallU(stop),3.245,stop]],zinc,1)
  panel([wallU(stop),stop+.05],[jamb(stop)+.1,stop+.05],-.032,3.245,sand)
  panel([jamb(stop)-.14,stop],[jamb(a)-.14,a+.035],-.152,3.245,eaves)
  const terrace=[[wallU(lip),lip],[wallU(b),b],[last,b],[last,lip]]
@@ -159,8 +170,15 @@ export function womenHouse(meshes,light){
  box(jamb(a),last,-.165,.089,a+.035,a+.048,earth)
  for(let j=0;j<15;j++){
   const x=-15.22+j*3.786
-  box(x-.058,x+.058,3.226,3.24,-3.46,-3.344,brass)
-  box(x-.034,x+.034,3.221,3.227,-3.434,-3.37,lamp,3)
+  // 通り庭の埋込灯。庇と外環を接続し、発光面を環より奥へ納める。
+  const rim=(i,r,h)=>[x+r*Math.cos(i*Math.PI/6),h,-3.402+r*Math.sin(i*Math.PI/6)]
+  for(let i=0;i<12;i++){
+   const band=(r,h,R,H,t,k)=>face([rim(i,r,h),rim(i+1,r,h),rim(i+1,R,H),rim(i,R,H)],t,k)
+   band(.071,3.246,.068,3.236,eaves,1)
+   band(.068,3.236,.053,3.235,zinc,1)
+   band(.053,3.235,.036,3.243,shadow,0)
+   face([rim(i,.036,3.243),rim(i+1,.036,3.243),[x,3.243,-3.402]],lamp,3)
+  }
  }
  // 外装のつなぎ目を刻み、南端の低い立ち上がりを回す。格子の控えは別部材。
  box(west+.09,last,upper,4.325,lip-.177,lip-.027,stone)
@@ -275,6 +293,46 @@ export function womenHouse(meshes,light){
  rail(east-.119,-3.922,east-.119,-5.55,2.,2.,4)
  rail(center-.102,-8.713,center-.102,-10.493,upper,upper,4)
  rail(center-.102,-10.493,r+.105,-10.493,upper,upper,4)
+ // 679-1、西口の銀柱と白鎖は別々の列。独立した案内板はここでは扱わない。
+ {
+  const at=(x,z,y)=>[(x-382.98)*c-(z-30.13)*s,y-floor,(x-382.98)*s+(z-30.13)*c]
+  const dark=[.031,.035,.041],cloth=[.785,.651,.534]
+  function column(x,z,y,h,r,color,kind=1,count=7){
+   const lo=at(x,z,y),hi=at(x,z,h)
+   tube(lo,hi,r,color,kind,count)
+   face(Array.from({length:count},(_,i)=>[hi[0]+Math.sin(i*2*Math.PI/count)*r,hi[1],hi[2]+Math.cos(i*2*Math.PI/count)*r]),color,kind)
+  }
+  function cord([x,z,y],[X,Z,Y],depth,width,tint){
+   const pt=t=>at(x+(X-x)*t,z+(Z-z)*t,y+(Y-y)*t-depth*4*t*(1-t))
+   for(let i=0;i<10;i++)tube(pt(i/10),pt((i+1)/10),width,tint,0,4)
+  }
+  const row=[[339.66,33.454,.777],[341.52,33.474,.777],[343.162,32.908,.772],[344.681,32.755,.719],[346.904,32.855,0.6426],[348.7041,32.8241,0.5814],[350.2781,32.7284,0.5334],[352.1359,32.7427,0.4942]]
+  for(const [i,[x,z,y]]of row.entries()){
+   column(x,z,y-.793,y+.03,.022,zinc)
+   column(x,z,y+.028,y+.064,.028,metal)
+   column(x,z,y-.013,y+.009,.026,shadow)
+   if(i)cord(row[i-1],row[i],.131,.0078,[.453,.469,.486])
+  }
+  const X=340.506,Z=32.888
+  const deck=[[X-.298,Z-.291],[X+.298,Z-.291],[X+.298,Z+.291],[X-.298,Z+.291]].map(([x,z])=>{
+   const [u,,d]=at(x,z,0);return [u,d]
+  })
+  slab(deck,-floor-.005,-floor+.035,dark)
+  column(X,Z,.032,.311,.035,dark)
+  column(X,Z,.309,2.57,.023,[.34,.114,.081])
+  const ring=(i,y,r,fold=0)=>at(X+Math.sin(i*Math.PI/8)*(r-(i%2)*fold),Z+Math.cos(i*Math.PI/8)*(r-(i%2)*fold),y)
+  for(let i=0;i<16;i++){
+   for(const [h,H,r,R,a,b]of [[1.158,2.421,.367,.074,.102,.018],[2.292,2.523,.136,.039,.037,.011]]){
+    face([ring(i,h+.037*(i%2),r,a),ring(i+1,h+.037*((i+1)%2),r,a),ring(i+1,H,R,b),ring(i,H,R,b)],cloth)
+   }
+  }
+  for(const [x,z]of [[339.223,32.01],[339.384,33.102]]){
+   column(x,z,-.004,.062,.121,dark,0,10)
+   column(x,z,.061,.652,.023,white,0)
+   column(x,z,.651,.696,.033,white,0)
+  }
+  cord([339.223,32.01,.611],[339.384,33.102,.611],.217,.012,white)
+ }
  const image=reflection()
  function emit({xyz,color,uv,idx},name,glass){
   const g=new T.BufferGeometry()

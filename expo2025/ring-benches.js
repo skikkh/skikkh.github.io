@@ -4,7 +4,7 @@ import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js'
 import {contacts} from './contacts.js'
 import {addCase,caseHit} from './guide-cases.js'
 import {guideDisplay} from './guide-display.js'
-import {measuredSeats} from './ring-bench-positions.js'
+import {measuredSeats,stopSeats} from './ring-bench-positions.js'
 
 // 南東側。エスカレーター下は計測日と協会の撮影日で腰掛けの並びが異なる。
 // 協会18-3の8台を使う。18-2でも左端を確認。常設の給水台は点群の断面。
@@ -32,7 +32,7 @@ function fittingsBlocked(x,z){
 // 各座面の周囲1.1mを含む4m格子。通り抜けの半径は既設の18台と共通。
 const cells=new Map()
 const cell=(x,z)=>Math.floor(x/4)+Math.floor(z/4)*512
-for(const [x,z,a] of measuredSeats.concat(underLift)){
+for(const [x,z,a] of measuredSeats.concat(underLift,stopSeats)){
   const row=[x,z,Math.cos(a),Math.sin(a)]
   for(let i=Math.floor((x-1.12)/4);i<=Math.floor((x+1.12)/4);i++){
     for(let j=Math.floor((z-1.12)/4);j<=Math.floor((z+1.12)/4);j++){
@@ -88,27 +88,33 @@ export function ringBenchRows(scene,light){
     bands.get(key).push(row)
   }
   bands.set(null,underLift)
+  bands.set('stop',stopSeats)
   for(const [key,rows] of bands){
     const g=new T.Group()
-    const a=(key+.5)*Math.PI/24
-    const local=rows===underLift
+    const local=rows===underLift,stop=rows===stopSeats
     if(local)g.position.set(200.95,0,210.63)
-    else g.position.set(322.5*Math.cos(a),0,322.5*Math.sin(a))
+    else if(stop)g.position.set(206,0,245)
+    else{
+      const a=(key+.5)*Math.PI/24
+      g.position.set(322.5*Math.cos(a),0,322.5*Math.sin(a))
+    }
     root.add(g)
     const shade=contacts(g)
     let plank=wood
-    if(local){
-      plank=light.material(5,null,[.932,.814,.876])
+    if(local||stop){
+      plank=light.material(5,null,stop?[.99,.959,.952]:[.932,.814,.876])
       plank.vertexShader=wood.vertexShader
-      // 上り口の下。直射を遮り、明るい路面からの散乱光を座板に返す。
+      // 上り口と停留所の下。直射を遮り、明るい路面からの散乱光を座板に返す。
+      // 海側は柱の間から入る空の光が強い。昼の影にだけ加え、夜の光源を増やさない。
+      const sky=stop?'mix(vec3(.157,.148,.186),vec3(.241,.201,.289),smoothstep(323.,329.,r))':'vec3(.106,.13,.145)'
       plank.fragmentShader=wood.fragmentShader.replace('vec3 result=base*(light*occ+key*direct);',`
         float cover=(1.-after)*(.86+.14*max(n.y,0.));
         key*=1.-.814*cover;
-        light+=vec3(.106,.13,.145)*(1.-direct)*cover;
+        light+=${sky}*(1.-direct)*cover;
         vec3 result=base*(light*occ+key*direct);`)
     }
     const boards=new T.InstancedMesh(rounded,plank,rows.length*3)
-    const legs=new T.InstancedMesh(box,iron,rows.length*8)
+    const legs=new T.InstancedMesh(box,stop?light.material(5,null,[.209,.2,.188]):iron,rows.length*8)
     boards.name='座板';legs.name='角形の脚'
     let ib=0,il=0
     for(const [x,z,t] of rows){
@@ -142,8 +148,22 @@ export function ringBenchRows(scene,light){
       const brown=new T.Color(.857,.671,.515),russet=new T.Color(.906,.838,.782),neutral=new T.Color(1,1,1)
       for(let j=0;j<ib;j++)boards.setColorAt(j,j>=15&&j<18?brown:j>=12&&j<15?russet:neutral)
     }
+    if(stop){
+      // 513-2・514-3は明るい木肌。513-3・514-2と514-1で柱の内側の色を分ける。
+      const tones=[new T.Color(.972,.777,.688),new T.Color(.996,.875,.84),new T.Color(.984,.943,1)]
+      for(let j=0;j<ib;j++)boards.setColorAt(j,tones[rows[Math.floor(j/3)][3]])
+    }
     boards.computeBoundingSphere();legs.computeBoundingSphere()
     g.add(boards,legs)
+    if(stop){
+      // 協会514-2。用途の分からない円は、元の舗装の粒と脚の影を残して明暗だけを再現する。
+      const r=.3403,edge=.0001,side=2*(r-edge)
+      const patch=contacts(g,new T.CircleGeometry(.5,72))
+      patch(203.8045-g.position.x,245.649-g.position.z,side,side,.458,0,0,edge)
+      const disk=patch.add()
+      disk.name='リング東停留所・長椅子下の円'
+      disk.renderOrder=-8
+    }
     if(local)fittings(g,light,shade)
     active.push([g,shade.add(),local?92:156])
   }

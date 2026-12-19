@@ -1,5 +1,6 @@
 // 点群の奥行きと対応する測量立面だけを使い、確認できない壁部分は残す。
 import * as T from './lib/three.module.min.js'
+import {arenaOpening,arenaStage} from './arena-stage.js'
 import {arenaWings,arenaFaces,arenaBody} from './arena-wings.js'
 import {windYard} from './wind-court.js'
 import {marketNorth} from './market-north.js'
@@ -105,9 +106,9 @@ function outside(g,ids,pose,holes,roof=null){
  geo.computeVertexNormals()
  return geo
 }
-function assemble(light,r){
+function assemble(light,r,opening){
  const {id,pose,bounds}=r,[l,h,b,t]=bounds
- const {glass,metal,pieces,finish}=wallKit(light,id,...pose)
+ const {root:stageRoot,glass,metal,pieces,finish}=wallKit(light,id,...pose)
  const holes=[]
  const box=(a,e,c,f,z,d,color,draw=glass)=>{
   if(e>a&&f>c&&d>z)draw((a+e)/2,(c+f)/2,(z+d)/2,e-a,f-c,d-z,color)
@@ -254,6 +255,7 @@ function assemble(light,r){
   for(const x of [3.324,3.516])box(x-.065,x+.065,2.051,2.266,.05,.056,0x302c2c,matte)
  }else if(id==='051'){
   arenaWings(box,metal,pieces)
+  if(opening)arenaStage({root:stageRoot,light,box,metal})
  }else if(id==='107'){
   // 実測された白い張り出し。正面から上方へ奥に引いていく輪郭。
   rebuild(-1.57,1.29,b,2.88,0x646a70)
@@ -423,6 +425,63 @@ function assemble(light,r){
   }
   // 壁との接合部5か所。立面36px/mで位置と幅を採寸。
   for(const x of [180,262,511,594,840])box(x/36-11,(x+39)/36-11,5.98,6.56,-.007,.092,0x929395,metal)
+  // 220。右下の機器。点群06OC95980E・06OC95990Aを壁から7mまで再切断した。
+  // 既存の上下2本の横材に合わせる。奥行き2.67mの本体と手前の短い管は別部材。
+  // 元立面の機器の投影が斜めから二重になる領域のみ外す。壁の前面は同じ奥行き。
+  // 220.jpgの横700〜907px、36px/m。右の小管群と高いダクトは残す。
+  holes.push([8.44,14.23,b-.003,2.861])
+  box(8.44,14.23,b,2.861,-.042,.002,0x343842)
+  const skin=0x94969a,edge=0x66696c,face=0xa5a6a7
+  box(11.18,13.918,b,2.674,.76,2.666,skin,metal)
+  box(11.092,14.004,2.667,2.749,.696,2.739,face,metal)
+  box(11.18,13.918,b,.099,2.661,2.704,edge,metal)
+  // 手前の小箱、左隣の縦長の機器。上の曲管には届かない。
+  box(10.354,11.166,b,2.584,1.104,2.51,0x777c7e,metal)
+  box(9.84,10.37,b,1.31,1.16,2.582,skin,metal)
+  box(9.103,9.862,b,1.31,1.21,2.251,skin,metal)
+  box(8.602,9.115,.17,1.481,1.226,2.016,edge,metal)
+  box(9.808,11.168,1.313,1.36,1.096,2.594,face,metal)
+  box(10.166,11.23,1.569,1.709,1.71,2.01,edge,metal)
+  // 測量立面上の段差。右列の下側は配管に隠れるので小文字や計器の表示を加えない。
+  for(const [u,y,w,h]of [[11.493,2.02,.436,.808],[13.27,1.99,.456,.674],[11.509,.506,.449,.861],[13.27,.511,.48,.831]]){
+   box(u-w/2,u+w/2,y-h/2,y+h/2,2.659,2.691,edge,metal)
+   box(u-w/2+.026,u+w/2-.026,y-h/2+.027,y+h/2-.026,2.687,2.715,skin,metal)
+   for(const v of [y-.28*h,y+.28*h])box(u-w/2-.017,u-w/2+.025,v-.045,v+.045,2.676,2.729,edge,metal)
+  }
+  const tube=pieces(10,new T.CylinderGeometry(.5,.5,1,9))
+  tube(11.516,.526,2.719,.245,.021,.245,0x3a4145,0,Math.PI/2)
+  tube(11.516,.526,2.729,.194,.024,.194,0x282c31,0,Math.PI/2)
+  // 写真の丸口の右で下がる黒い弧。円弧の端は元立面の横840pxと866px。
+  const arc=new T.QuadraticBezierCurve3(new T.Vector3(12.34,1.241,2.731),new T.Vector3(12.4,.013,2.833),new T.Vector3(13.04,.862,2.742))
+  const cable=arc.getPoints(8)
+  for(let i=1;i<cable.length;i++)tube.bar(cable[i-1],cable[i],.026,0x272930)
+  // 前方へ折れる管と壁際の低い列。端が余る箇所で延長を推測しない。
+  const line=(a,e,r)=>tube.bar(new T.Vector3(...a),new T.Vector3(...e),r,face)
+  line([12.127,1.401,2.646],[12.127,1.401,3.066],.138)
+  line([12.127,1.401,3.066],[16.776,1.401,3.066],.138)
+  line([16.776,1.401,3.066],[16.776,1.401,1.097],.142)
+  line([16.776,1.401,1.097],[18.558,1.401,1.097],.14)
+  for(const u of [12.142,14.297,15.52,16.759]){
+   tube(u,1.401,3.066,.19,.054,.19,edge,0,0,Math.PI/2)
+   box(u-.037,u+.037,b,1.349,3.003,3.105,edge,metal)
+  }
+  // 220の右端。高い縦材と下の折返し。写真に残る二重像を対応範囲だけ外す。
+  holes.push([14.23,18.603,b-.003,2.363])
+  box(14.23,18.603,b,2.363,-.042,.002,0x343842)
+  box(17.171,17.816,b,2.19,1.941,2.753,0x72716c,metal)
+  box(17.092,17.869,2.158,2.228,1.91,2.806,0x888784,metal)
+  for(const x of [17.28,17.707])box(x-.025,x+.025,2.221,2.262,2.565,2.678,edge,metal)
+  box(16.249,16.639,.237,1.304,1.744,2.514,0x737373,metal)
+  box(16.298,16.595,b,.247,1.848,2.42,edge,metal)
+  // 横材下のU形と左右の継ぎ。点の裏側は延長しない。
+  line([14.263,1.391,3.188],[14.263,.944,3.188],.119)
+  line([14.263,.944,3.188],[15.517,.944,3.188],.119)
+  line([15.517,.944,3.188],[15.517,1.391,3.188],.119)
+  for(const x of [14.263,15.517]){
+   line([x,1.381,3.055],[x,1.381,3.201],.146)
+   tube(x,1.215,3.188,.166,.057,.166,edge)
+  }
+  box(14.747,15.566,1.424,1.628,2.93,3.214,edge,metal)
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   geo.setAttribute('normal',new T.Float32BufferAttribute(norm,3))
   pieces(10,geo)(0,0,0,1,1,1,0x8a8b91)
@@ -563,16 +622,18 @@ function openRun(r){
     if(panels.length-start!==10||screens.length-front!==2)return
    }
   }
+  const opening=screens?arenaOpening(g,r.pose):null
+  if(opening)panels.push(...opening)
   let state=cache.get(light)
   if(!state){
-   const {root,holes}=assemble(light,r)
+   const {root,holes}=assemble(light,r,opening)
    if(g.attributes.venue)for(const child of root.children){
     if(!child.material.defines.FACADES)continue
     const id=g.attributes.venue.getX(index[ids[0]])
     child.geometry.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(child.geometry.attributes.position.count).fill(id),1))
    }
-   const shape=roof?outside(g,roof,r.pose,[[10.14,11.24,-.64,.04]],roof):holes.length?outside(g,ids,r.pose,holes):null
-   if(roof&&!shape)return
+   const shape=opening?outside(g,opening,r.pose,[[-27.9,-10.505,1.94,11.703]]):roof?outside(g,roof,r.pose,[[10.14,11.24,-.64,.04]],roof):holes.length?outside(g,ids,r.pose,holes):null
+   if((roof||opening)&&!shape)return
    let inset=null
    if(screens){
     const face=outside(g,screens,r.pose,[])

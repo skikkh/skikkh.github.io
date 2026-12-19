@@ -152,8 +152,21 @@ export function scanCourt(scene,light,ring,ground,reflect){
     box(.854,2.61,0,.075,.171,.314,0x7e8285)
     box(.8,2.61,0,.054,.113,.115,black)
     box(.854,2.899,0,.213,.039,.442,silver)
-    box(.789,2.968,0,.211,.054,.242,iron,0,0,.384)
-    box(.767,2.933,0,.167,.036,.21,black,0,0,.384)
+    // TASKO 屋外2。下面を台の中心へ傾け、縁の内側に受光面を収める。
+    const tilt=-.384,c=Math.cos(tilt),s=Math.sin(tilt)
+    const head=(u,v,w,l,h,d,color)=>box(.789+c*u-s*v,2.986+s*u+c*v,w,l,h,d,color,0,0,tilt)
+    head(0,0,0,.211,.054,.242,silver)
+    head(0,-.034,0,.171,.014,.202,black)
+    head(0,-.043,0,.138,.005,.169,0x353637)
+    for(const side of [-1,1]){
+      head(side*.096,-.038,0,.019,.022,.242,edge)
+      head(0,-.038,side*.111,.173,.022,.02,edge)
+      box(.832,2.655,side*.136,.041,.344,.014,black)
+      box(.858,1.44,side*.136,.032,2.044,.014,black)
+      box(.78,2.61,side*.069,.027,.143,.021,silver)
+    }
+    // 中段の白い表示板。図柄や文字は判定できない。
+    box(.828,1.904,0,.012,.221,.166,0xe6e3dc)
     box.add()
     stands.push({arm})
   }
@@ -219,6 +232,10 @@ export function scanCourt(scene,light,ring,ground,reflect){
       }
       const toe=point(u,.047,-.318),heel=point(u,.047,.383)
       tube.bar(toe,heel,.05,silver)
+      // 224-4、224-1。脚先の黒い口金は既設の支持管の両端にかぶせる。
+      for(const [v,q] of [[-.318,1],[.383,-1]]){
+        tube.bar(point(u,.047,v),point(u,.047,v+.042*q),.055,black)
+      }
       line(toe.x,toe.z,heel.x,heel.z,.156)
       for(const v of [-.277,.342]){
         const {x,z}=point(u,0,v)
@@ -233,6 +250,12 @@ export function scanCourt(scene,light,ring,ground,reflect){
         flat(x,h,z,w,b,.004,k,t,0,rot)
       }
       sheet(0,i===3?.999:.863,.003,.56,i===3?.254:.45,0xede9ec)
+      // 224-0。上桟の両端寄りで紙を保持する細い黒い輪。
+      if(i===3)for(const offset of [-.17,.272]){
+        const u=l+offset
+        tube.bar(point(u-.003,top),point(u+.003,top),.047,black)
+        tube.bar(point(u,top-.016,-.016),point(u,1.10,-.003),.005,black)
+      }
       for(const v of [-.008,.008]){
         const ink=v>0?0xb42331:0xdc959d
         sheet(.044,.994,v,.241,.025,ink)

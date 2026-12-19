@@ -378,31 +378,39 @@ function vietnam(S,block,tick){
     const a=i*pi/12
     metal(13.022+.228*Math.sin(a),2.201+.228*Math.cos(a),.467,.019,.331,.019,0xedce89,0,0,-a)
   }
-  const lantern=batch(g,surface(S,`
+  // Hikari-01と02。外縁には上辺で吊った赤い四角、暗い軒内に一段低い列。
+  const cloth=new T.PlaneGeometry(1,1,4,3)
+  const pos=cloth.attributes.position
+  for(let i=0;i<pos.count;i++){
+    const u=pos.getX(i),t=.5-pos.getY(i)
+    pos.setZ(i,t*(.107*Math.sin(5.73*u)+.067*t))
+  }
+  cloth.computeVertexNormals()
+  const flags=batch(g,surface(S,`
     vec3 paint(){
-      float rib=pow(abs(cos(U.x*3.14159265*14.)),24.);
-      float bright=sin(U.y*3.14159);
-      float star=1.-smoothstep(.01,.056,length((vec2(fract(U.x*2.)-.5,U.y-.5))*vec2(.78,.51)));
-      vec3 red=mix(vec3(.571,.013,.019),vec3(1.376,.053,.025),max(night,after));
-      vec3 value=red*(.135+.776*bright*bright)*(1.-rib*.289);
-      return mix(value,vec3(1.64,.888,.196),star*bright);
+      vec2 q=U-.5;
+      float a=abs(mod(atan(q.x,q.y+.00001)+.62831853,1.25663706)-.62831853);
+      float edge=length(q)*cos(1.25663706-a)-.089;
+      float aa=max(.004,.65*fwidth(edge));
+      float star=1.-smoothstep(-aa,aa,edge);
+      float face=.61+.39*abs(dot(normalize(toolNormal),normalize(vec3(.31,.44,.93))));
+      vec3 c=mix(vec3(.759,.012,.029),vec3(1.,.749,.163),star);
+      return c*face*mix(.89,.55,max(night,after));
     }
-  `),new T.SphereGeometry(.5,20,12))
+  `),cloth)
   for(let j=0;j<3;j++){
-    const z=1.592-j*.497
-    for(let i=0;i<8;i++)metal(12.691+i*1.557,3.024,z,.02,.158,.022,ink)
-    metal(18.197,2.951,z,11.594,.031,.032,ink)
+    const z=j===0?1.799:j===1?1.11:.61
+    const y=j===0?3.284:2.948
+    if(j)for(let i=0;i<8;i++)metal(12.691+i*1.557,3.025,z,.02,.174,.022,ink)
+    metal(18.197,y,z,11.594,.018,.016,ink)
     for(let i=0;i<28;i++){
       const x=12.619+i*.413
-      const y=2.745-.016*Math.cos(i*1.315)
-      disk(x,2.915,z,.036,.105,.036,black)
-      lantern(x,y,z,.272,.246,.272,0xffffff)
-      for(let a of [-1,1])disk(x,y+a*.116,z,.108,.046,.108,0x383129)
-      disk(x,y-.176,z,.034,.076,.034,0xad3125)
-      lens(x,y-.142,z,.042,.013,.042,0xed8433)
+      const pitch=.16*Math.sin(i*1.38+j*.98)-.045,roll=.085*Math.cos(i*1.11+.63*j)
+      const h=j===0?.228:.319,r=h*.5
+      flags(x+r*Math.sin(roll),y-r*Math.cos(pitch)*Math.cos(roll),z-r*Math.sin(pitch)*Math.cos(roll),.232,h,h,j===0?0xffffff:0xbdacac,0,pitch,roll)
     }
   }
-  lantern.add()
+  flags.add()
   for(const x of [12.606,15.143,18.037,21.46,23.897])beam(x,2.693,1.242,2.313,[2.423,.969,.456],5.85,.84,[0,-.906,-.219])
   const blue=0x19559a
   queue(S,block,[[12.533,1.55],[15.477,1.55,2],[15.477,3.05],[12.533,3.05,2],[12.533,4.53],[17.744,4.53,3]],blue,true)
@@ -674,6 +682,10 @@ function airMobility(S,block){
   metal(17.952,6.607,.807,37.72,.208,.188,0x333a3f)
   frame(S,6.063,5.053,.485,12.114,2.961,.169,.022,0x413f3c)
   frame(S,18.46,5.033,.689,11.509,2.925,.169,.028,0x424040)
+  // 57.96秒。帯の奥へ戻る対の金物。観測できた中央と英字側。
+  for(const x of [5.733,9.377]){
+    for(const dx of [-.06,.06])metal(x+dx,6.519,.604,.046,.084,.424,0x30333b)
+  }
   coast(S,block,queue,folded)
   const coastName=incandescent(light,[.874,.979,1],1.956,1.32)
   print('モザンビーク',V(2.751,5.163,.497),front,3.121,.486,.022,coastName)
@@ -911,11 +923,21 @@ function algeria(S,block){
     const dx=w/n,dy=h/m
     for(let i=0;i<=n;i++)for(let j=0;j<=m;j++){
       const a=x+i*dx,b=y+j*dy
-      if(arch&&Math.hypot(a-center,b-bottom)<r+.019)continue
       const c=0xf7f9f5
-      // 四隅の菱形と交差した二筋の平鋼。中央の十字にだけ色を置く。
-      if(i<n&&(!arch||Math.hypot(a+dx*.5-center,b-bottom)>r+.011))metal(a+dx*.5,b,z,dx,.018,.044,c)
-      if(j<m&&(!arch||Math.hypot(a-center,b+dy*.5-bottom)>r+.011))metal(a,b+dy*.5,z,.02,dy,.044,c)
+      if(arch){
+        // 格子の中心線を半円の縁材まで延ばす。左右と上で交点を別々に取る。
+        const cut=Math.sqrt(Math.max(0,r*r-(b-bottom)**2))
+        if(i<n){
+          const l=Math.min(a+dx,center-cut),right=Math.max(a,center+cut)
+          if(l>a+.0001)metal((a+l)/2,b,z,l-a,.018,.044,c)
+          if(right<a+dx-.0001)metal((right+a+dx)/2,b,z,a+dx-right,.018,.044,c)
+        }
+        const low=Math.max(b,bottom+Math.sqrt(Math.max(0,r*r-(a-center)**2)))
+        if(j<m&&low<b+dy-.0001)metal(a,(low+b+dy)/2,z,.02,b+dy-low,.044,c)
+      }else{
+        if(i<n)metal(a+dx*.5,b,z,dx,.018,.044,c)
+        if(j<m)metal(a,b+dy*.5,z,.02,dy,.044,c)
+      }
       if(i>=n||j>=m)continue
       const u=a+dx*.5,t=b+dy*.5
       if(arch&&Math.hypot(u-center,t-bottom)<r+.051)continue
@@ -971,7 +993,7 @@ function algeria(S,block){
   queue(S,block,[[37.026,1.556],[39.954,1.556,2],[39.954,3.086],[37.026,3.086,2]],0x6f6760)
 }
 function egypt(S){
-  const {g,metal,print,light,beam}=S
+  const {g,metal,print,light,beam,box}=S
   // 紙面の印刷領域は原図のUVを保つ。活字の部分にだけ上下の地色を延ばし、別部材の文字を載せる。
   const support=light.material(10,null,[.958,.947,.913])
   support.fragmentShader=support.fragmentShader.replace('vec4 printLayer=texture2D(tex,U);',`
@@ -998,6 +1020,17 @@ function egypt(S){
     const x=position.getX(i)+30.852,y=position.getY(i)+5.052
     uv.setXY(i,.02036098*x+.00000062*y-.48943488,.00000115*x-.02036238*y+.47273307)
   }
+  // セネガル館。下端の折返しと両端。既存の歓迎文は国旗中央の星と時期が異なる可能性があり保持。
+  const clothEnds=[12.718,16.485,20.252,24.019]
+  const clothColors=[0x298159,0xeabf33,0xb73542]
+  for(let i=0;i<3;i++){
+    const a=clothEnds[i],b=clothEnds[i+1]
+    box((a+b)*.5,2.631,1.475,b-a,.014,.019,clothColors[i])
+    box((a+b)*.5,3.319,1.475,b-a,.014,.019,clothColors[i])
+  }
+  for(const i of [0,3])box(clothEnds[i],2.975,1.474,.012,.675,.018,clothColors[i?2:0])
+  // エジプト区画だけ。既存の上下枠の奥行内で印刷面の両端を背面へ折り返す。
+  for(const x of [25.0015,36.7025])metal(x,5.052,.896,.014,3.111,.028,0x817264)
   const mural=new T.Mesh(geom,support)
   mural.position.set(30.852,5.052,.91);g.add(mural)
   const warm=incandescent(light,[.987,.905,.792],.814,1.142)

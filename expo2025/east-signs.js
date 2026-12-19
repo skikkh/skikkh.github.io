@@ -1,3 +1,5 @@
+import {mapPrint} from './panel-print.js'
+import {printedPanel} from './panel-print.js'
 // 光の広場の全体図、周辺図と名称標。会期の案内筐体は歩行判定にも共用する。
 import * as T from './lib/three.module.min.js'
 import {contacts} from './contacts.js'
@@ -64,9 +66,7 @@ export function eastSigns(scene,light,nav,batch){
   block.add().name='案内設備の角枠と台座'
   shade.add()
 
-  const texture=new T.CanvasTexture(hikariDirectory(nav))
-  texture.anisotropy=4
-  const paper=light.material(5,texture,[1,1,1])
+  const paper=printedPanel(light,5,mapPrint(nav,hikariDirectory))
   paper.side=T.DoubleSide
   paper.fragmentShader=paper.fragmentShader.replace('vec3 base=tint*col;','vec4 printed=texture2D(tex,U); if(printed.a<.53)discard; vec3 base=printed.rgb;')
     .replace('gl_FragColor=vec4(clamp(haze(result,P)',`

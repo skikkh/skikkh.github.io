@@ -67,6 +67,13 @@ export function luxRail(meshes,light){
   level=mix(.666,level,ink);
   vec3 day=level*vec3(.942,.975,1.)*(.704+.289*sat(dot(n,sun)));
   vec3 shade=level*mix(vec3(.391,.127,.452),vec3(.159,.116,.281),smoothstep(1.,4.,P.y));
+  // 手すりの押縁だけに視線方向で変わる鈍い反射。腰板の光沢は増やさない。
+  vec3 eye=normalize(cameraPosition-P);
+  float rim=pow(1.-clamp(abs(dot(eye,n)),0.,1.),4.);
+  float glint=pow(max(0.,dot(reflect(-eye,n),sun)),18.);
+  float metal=step(.5,U.x)*ink;
+  day+=metal*vec3(.91,.94,1.)*(.062*rim+.087*glint);
+  shade+=metal*rim*vec3(.029,.021,.045);
   gl_FragColor=vec4(haze(mix(day,shade,max(night,after)),P),1.);
  }`})
  const item=new T.Mesh(geo,mat);item.name='C02 小棟の階段手すり';item.userData.group=11

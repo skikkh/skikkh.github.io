@@ -108,6 +108,43 @@ export function commonsCOpen(scene,light){
   box(x+s*.05,3.099,.18,.071,.065,.231,0x868889)
   box(x+s*.091,3.14,.08,.153,.019,.029,0x8e9399)
  }
+ // 4K散策2917秒。庇下の取付片から投光器の背面に戻る配線。既設の器具と光は維持。
+ function link(a,b,r,color){
+  const start=new T.Vector3(...a),end=new T.Vector3(...b),axis=end.clone().sub(start).normalize()
+  const x=axis.clone().cross(new T.Vector3(Math.abs(axis.x)<.83?1:0,Math.abs(axis.x)<.83?0:1,0)).normalize()
+  const at=(p,i)=>x.clone().applyAxisAngle(axis,i*Math.PI*.4).multiplyScalar(r).add(p).toArray()
+  for(let i=0;i<5;i++)face([at(start,i),at(start,i+1),at(end,i+1),at(end,i)],color)
+ }
+ for(const u of [18.391,21.972,32.776,36.364]){
+  for(const s of [-1,1]){
+   const pts=[[u,3.473,1.862],[u+.021*s,3.407,1.857],[u+.06*s,3.32,1.829],[u+.101*s,3.28,1.771],[u+.146*s,3.264,1.728]]
+   for(let j=1;j<pts.length;j++)link(pts[j-1],pts[j],.009,0x25262a)
+   box(u+s*.146,3.261,1.732,.034,.029,.039,0x353739)
+  }
+ }
+ // 戸先の受け、上枠と開いた扉をつなぐ薄い金具。3枚の既存の開き角を固定。
+ for(const x of hinges){
+  const s=x<19?1:-1
+  link([x+s*.146,3.14,.081],[x+s*.05,3.106,.274],.012,0x6d7076)
+  box(x+s*.05,3.105,.275,.079,.024,.055,0xb1b2b0)
+  box(x+s*.052,3.118,.276,.025,.011,.026,0x4b4d51)
+  // 扉端はD=1.641。4K散策2917秒の縦長の戸先板を表へ出し、穴と下の受けを分ける。
+  const u=x+s*.044
+  box(u,2.919,1.643,.039,.122,.009,0x9b9d9f)
+  box(u,2.921,1.649,.014,.049,.005,0x545961)
+  if(x<22){
+   box(u,1.08,1.644,.042,.167,.009,0x9ca0a1)
+   box(u,1.08,1.65,.021,.086,.004,0x46484b)
+   box(x+s*.045,.286,.037,.063,.156,.036,0x9a9ea1)
+   box(x+s*.045,2.876,.037,.063,.168,.036,0xa1a4a5)
+   for(const y of [.286,2.876])link([x+s*.073,y-.071,.046],[x+s*.073,y+.071,.046],.015,0xc0c1c0)
+  }
+ }
+ for(const u of [20.178,34.563]){
+  box(u,3.151,.012,.077,.066,.038,0x68696c)
+  box(u,3.152,.036,.033,.039,.013,0x22252b)
+  box(u,3.176,.017,.154,.014,.034,0xa6a7a6)
+ }
  box(19.874,1.436,-4.213,4.622,2.81,.073,0x999a97,8)
  box(20.46,1.376,-4.156,1.172,1.09,.042,0x393a3d,2)
  box(20.46,1.376,-4.128,1.107,1.042,.02,0x84989a,2)

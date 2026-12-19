@@ -49,10 +49,15 @@ function create(light,r){
   const offset=id==='129'?-1:-7
   const lines=(id==='129'?[12,44,76,108,141]:[9,42,74,106]).map(x=>(id==='129'?4:3)-x/36)
   box(l,h,b,t,-.071,-.04,0x8091a3)
-  for(const y of lines)box(l,h,Math.max(b,y-.041),Math.min(t,y+.041),-.04,.027,0x384050,metal)
+  // 129・131。既存の横継ぎの上端と下端を控え、縦材端だけに押さえを付ける。
+  for(const y of lines){
+    box(l,h,Math.max(b,y-.041),Math.min(t,y+.041),-.04,.017,0x384050,metal)
+    box(l,h,Math.max(b,y-.032),Math.min(t,y+.032),.017,.027,0x384050,metal)
+  }
   r.strips.forEach((row,i)=>row.forEach((xs,k)=>{
    for(const u of xs){
     const x=offset+u/36
+    if(i>0)box(Math.max(l,x-.034),Math.min(h,x+.034),lines[i]-.048,lines[i]+.048,.027,.051,0x353b45,metal)
     box(Math.max(l,x-.031),Math.min(h,x+.031),lines[i+1]+.041,lines[i]-.041,-.04,-.035,k?0x91acc3:0xb09ca7)
    }
   }))

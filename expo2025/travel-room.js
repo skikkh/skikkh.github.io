@@ -73,7 +73,6 @@ function build(light){
    rib(width-.15,height-.11,start-.155,.164,0,trim)
    rib(entry+.119,lintel+.135,start-.2,.125,0,inner)
    rib(entry+.119,lintel+.135,depth-.461,.083,0,inner)
-   rib(entry,lintel,depth-.42,.065,.025,inner)
  }
  tent(.201,2.727,3.094,9.214,5.18,2.119,2.618)
  tent(-3.973,1.46,2.145,8.776,5.38,.868,1.711)
@@ -91,6 +90,8 @@ function build(light){
  // 4月と岬町の斜め画像で画面右手前上の白い四角と中央の暗部のみ判別。
  for(const [lo,hi,y0,y1,dx,color] of [[7.69,8.105,2.094,2.499,.036,[.255,.255,.267]],[7.75,8.045,2.148,2.445,.04,[.045,.042,.041]]]){
    plane([r-dx,y0,lo],[r-dx,y0,hi],[r-dx,y1,lo],[r-dx,y1,hi],color)
+   // 上下の小口も側面と同じ奥行で閉じる。
+   if(dx<.04)for(const h of [y0,y1])plane([r-dx,h,lo],[r,h,lo],[r-dx,h,hi],[r,h,hi],color)
    if(dx<.04)for(const d of [lo,hi])plane([r-dx,y0,d],[r,y0,d],[r-dx,y1,d],[r,y1,d],color)
  }
  plane([l,-.018,5.08],[r,-.018,5.08],[l,2.79,5.08],[r,2.79,5.08],black)

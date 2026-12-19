@@ -9,11 +9,12 @@ export function czechGlass(meshes,light){
  const point=i=>new T.Vector3().fromBufferAttribute(p,a[i])
  const pos=[],uv=[],idx=[],removed=[]
  const middle=(l,r)=>l.clone().lerp(r,.5)
- function bar(l,r,w,h,id){
+ function bar(l,r,w,h,id,tangent){
   const length=l.distanceTo(r)
   if(length<.05)return
   const axis=r.clone().sub(l).normalize()
-  const across=Math.abs(axis.y)>.9?new T.Vector3(1,0,0):new T.Vector3(-axis.z,0,axis.x).normalize()
+  // 縦方立の見付を回廊の各区間に沿わせる。
+  const across=tangent?tangent.clone().addScaledVector(axis,-axis.dot(tangent)).normalize():new T.Vector3(-axis.z,0,axis.x).normalize()
   const up=new T.Vector3().crossVectors(axis,across).normalize()
   const off=pos.length/3
   for(const center of [l,r])for(const [x,y]of [[-1,-1],[1,-1],[1,1],[-1,1]]){
@@ -43,8 +44,9 @@ export function czechGlass(meshes,light){
    pos.push(...i.toArray(),...j.toArray(),...k.toArray(),...h.toArray())
    uv.push(0,0,0,0,0,1,0,1);idx.push(n,n+1,n+2,n,n+2,n+3)
   }
-  bar(l,L,.058,.058,1);bar(m,M,.048,.048,1)
-  if(face===band.at(-1))bar(r,R,.058,.058,1)
+  const tangent=r.clone().sub(l)
+  bar(l,L,.058,.058,1,tangent);bar(m,M,.048,.048,1,tangent)
+  if(face===band.at(-1))bar(r,R,.058,.058,1,tangent)
   bar(l,r,.046,.042,1);bar(L,R,.046,.042,1)
   removed.push(face*3,face*3+3)
  }

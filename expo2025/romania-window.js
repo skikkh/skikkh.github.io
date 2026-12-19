@@ -17,7 +17,8 @@ function create(light){
     }
     for(let j=0;j<y.length;j++){
       const h=j===0 ? .13 : j===3 ? .33 : .078
-      metal(u,j===3?6.526:y[j],-.081,a-b-.068,h,.16,frame)
+      const left=b+(i===1?.162:.074)*.5,right=a-w*.5
+      metal((left+right)*.5,j===3?6.526:y[j],-.081,right-left,h,.16,frame)
     }
   }
   const root=finish(),mat=root.children[1].material

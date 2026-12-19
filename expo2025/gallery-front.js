@@ -2,6 +2,7 @@
 // 方向は wind-forms と同じ。gallery-grade だけは奥行き u = -a を正とする。
 import {along,site,side,inside,within,mix,length,buildPart} from './wind-forms.js'
 import {inscription} from './front-letters.js'
+import {galleryHeads} from './gallery-heads.js'
 import {galleryHeight} from './gallery-grade.js'
 import {faceBoards,endBoards,southBoards} from './gallery-boards.js'
 
@@ -103,17 +104,23 @@ function cedar(part){
  rect(99.93,1.793,.182,.015,0x736966,.004)
  rect(99.972,1.511,.387,.009,0x807777,.004)
  for(let j=0;j<5;j++)rect(99.94,1.721+j*.014,.113-.013*(j%2),.005,0x998d80,.006)
- // 259-0 左の丸い換気口。
- for(const a of [-.03,1.481,3.032]){
-  const round=r=>Array.from({length:16},(_,i)=>[a+r*Math.cos(i*Math.PI/8),94.032,3.973+r*Math.sin(i*Math.PI/8)])
-  polygon(round(.107),iron)
-  polygon(round(.087).map(([x,d,h])=>[x,d-.005,h]),dark)
-  for(let j=-2;j<=2;j++)wall([a-.071,94.019],[a+.071,94.019],3.967+j*.025,3.977+j*.025,shade)
+ // Kaze-14。北壁の4か所。点群の上下はこの壁の上端を基準にした。
+ for(const a of [1.006,4.621,8.956,11.992]){
+  const at=(i,d,r)=>[a+r*Math.cos(i*Math.PI/8),d,4.037+r*Math.sin(i*Math.PI/8)]
+  for(let j=0;j<16;j++){
+   const ring=(d,r,e,t,color)=>polygon([at(j,d,r),at(j+1,d,r),at(j+1,e,t),at(j,e,t)],color)
+   ring(94.051,.102,93.949,.102,0x635758)
+   ring(93.949,.102,93.94,.113,0x847c7a)
+   ring(93.94,.113,93.922,.113,0x9c9a9b)
+   ring(93.922,.113,93.918,.098,0xbcb9bb)
+  }
+  // 遠景でも一本ずつの細線が立たないように、判別できる淡灰の面までを作る。
+  polygon(Array.from({length:16},(_,i)=>at(i,93.918,.098)),0xada9af)
  }
 }
 
 // 点群で柱を通る断面を取得。d=105 の棟木から両側へ垂れ、外端の高さは同じではない。
-const slope=[[94.17,5.42],[95.63,5.61],[97.17,5.86],[98.49,6.23],[99.84,6.62],[101.13,7.03],[102.49,7.57],[103.78,8.22],[105.005,8.874],[106.24,8.37],[107.61,7.99],[109.03,7.63],[110.34,7.34],[111.62,7.14],[113.06,7.0],[114.44,7.0],[115.7,7.06]]
+const slope=[[94.17,5.42],[95.63,5.61],[97.17,5.86],[98.49,6.23],[99.84,6.62],[101.13,7.03],[102.49,7.57],[103.78,8.22],[105.005,8.874],[106.24,8.37],[107.61,7.99],[109.03,7.63],[110.34,7.34],[111.62,7.14],[113.06,7.0],[114.44,7.0],[115.7,6.97]]
 function roof(part){
  const {bar,round,lid,wall,polygon}=part
  const hi=(a,y)=>y-.039*(a-3)
@@ -154,13 +161,12 @@ function roof(part){
     if(d!==105.005)shaft([left,d],[right,d],m-.358,m-.098,.116,iron)
    }
   }
-  if(wing)shaft([left,115.7],[right,115.7],hi(left,6.648),hi(left,6.96),.127,iron)
  }
 }
 // 南棟の天井上。点群の南北断面を、棟ごとに異なる幅と横断勾配でつなぐ。
 function southEaves(part){
  const {bar,lid,wall}=part
- const levels=[[115.72,6.98],[117.5,6.791],[119,6.63],[120.5,6.566],[122,6.515],[123.5,6.523],[125,6.566],[126.5,6.633],[128,6.725],[129.5,6.852],[130.44,6.85],[131.34,6.197],[132.29,5.51],[133.37,4.79]]
+ const levels=[[115.72,6.775],[117.5,6.67],[119,6.63],[120.5,6.566],[122,6.515],[123.5,6.523],[125,6.566],[126.5,6.633],[128,6.725],[129.5,6.765],[130.44,6.79],[131.34,6.197],[132.29,5.51],[133.37,4.79]]
  for(let j=1;j<levels.length;j++){
   const [d,y]=levels[j-1],[e,h]=levels[j],start=j<4?-1.19:3.55
   const left=j<4&&d>115.8?3.55:start,right=20.36
@@ -172,7 +178,7 @@ function southEaves(part){
    lid([a,d],[a,e],.05,u-.1,0x9a8f88,0,v-.1,true)
    lid([a,d],[a,e],.05,u,iron,0,v)
   }
-  if(j===1||j===6||j===10||j===13){
+  if(j===6||j===13){
    bar([left,d],[right,d],m(left,y)-.386,m(left,y)-.106,.13,iron,0,-.044*(right-left))
   }
   const count=Math.round((e-d)/.23)
@@ -307,6 +313,7 @@ export function galleryFront(meshes,parent,mat){
   roof(part)
   guide(part)
   southEaves(part)
+  galleryHeads(part)
   shades(part)
   barriers(part)
   cache.set(mat,part.mesh(mat,name))

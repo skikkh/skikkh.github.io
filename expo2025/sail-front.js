@@ -25,7 +25,11 @@ export function sailFront(meshes,light){
  if(!mat?.defines?.FACADES||m.geometry.index.count!==12271*3||!mat.fragmentShader.includes(wash)||!mat.fragmentShader.includes(ink))return
  mat.fragmentShader=mat.fragmentShader.replace(ink,ink+axes+`
         if(nameFace)base=vec3(.824,.849,.861);
-        if(panes)base=mix(base,vec3(.24,.326,.377),.55);
+        if(panes){
+          float grazingPane=pow(1.-clamp(abs(dot(view,n)),0.,1.),4.);
+          base=mix(base,vec3(.24,.326,.377),.55);
+          base=mix(base,atmosphere(reflect(-view,n)),.046+.21*grazingPane);
+        }
       `).replace(wash,wash+axes+`
         if(nameFace)fixtures=vec3(1.48,1.57,1.71);
         if(panes)fixtures=vec3(.105,.089,.066)+base*vec3(.61,.471,.295)*(.43+.45*smoothstep(5.,7.8,P.y));
@@ -33,7 +37,13 @@ export function sailFront(meshes,light){
           fixtures=base*vec3(.855,.674,.419);
       `)
  mat.needsUpdate=true
- const profile=new T.BoxGeometry(.052,3.5,.094)
+ // 断面の外寸と中心は保持。外側の角だけ3mm落として斜光を受ける。
+ const outline=new T.Shape()
+ outline.moveTo(-.026,-.047)
+ for(const [x,z] of [[.026,-.047],[.026,.044],[.023,.047],[-.023,.047],[-.026,.044]])outline.lineTo(x,z)
+ outline.closePath()
+ const profile=new T.ExtrudeGeometry(outline,{depth:3.5,bevelEnabled:false})
+ profile.rotateX(Math.PI/2);profile.translate(0,1.75,0)
  const frame=new T.ShaderMaterial({uniforms:{...light.uniforms},vertexShader:vert,fragmentShader:varying+air+`
  uniform float captureFloor;
  void main(){
@@ -44,13 +54,24 @@ export function sailFront(meshes,light){
   vec3 lit=vec3(.096,.084,.072)*(.86+.26*abs(n.x));
   gl_FragColor=vec4(haze(mix(day,lit,max(night,after)),P),1.);
  }`})
- const strips=new T.InstancedMesh(profile,frame,19)
+ const strips=new T.InstancedMesh(profile,frame,24)
  const M=new T.Matrix4()
  let i=0
  for(const [x,z,a,b,columns]of plane){
   M.makeRotationY(Math.atan2(a,b))
   for(const u of columns)strips.setMatrixAt(i++,M.setPosition(x+b*u+a*.033,6.0245,z-a*u+b*.033))
  }
+ // 角の上下枠と二面の合せ柱。張り出しは既設の縦材内、既存ガラスはそのまま。
+ const clampFrame=(x,h,z,yaw,w,r,d)=>{
+  M.makeRotationY(yaw).scale(new T.Vector3(w/.052,r/3.5,d/.094))
+  strips.setMatrixAt(i++,M.setPosition(x,h,z))
+ }
+ for(const [j,[x,z,a,b]]of plane.entries()){
+  const left=j===0?-5.285:-5.228,right=j===0?2.772:2.433,u=(left+right)*.5
+  for(const h of [4.306,7.743])clampFrame(x+b*u+a*.023,h,z-a*u+b*.023,Math.atan2(a,b),right-left,.061,.048)
+ }
+ const axis=Math.atan2(-.998733+.532881,-.0503224-.84619)
+ clampFrame(-152.349,6.0245,-250.253,axis,.296,3.5,.134)
  strips.name='第14便 035 角ガラスの縦材';strips.userData.group=31
  meshes.push(strips)
 }

@@ -28,7 +28,9 @@ export function deckFinish(light,point){
       vec2 cell=fract(q+.5)-.5;
       float edge=length(cell);
       float rim=exp(-1600.*(edge-.418)*(edge-.418))*visibility;
-      n=normalize(n+vec3(cell.x,0.,cell.y)*rim*.54);
+      // 粒の縁の傾斜を階段座標から会場座標へ戻す。
+      vec2 radial=mat2(.674,.739,-.739,.674)*cell;
+      n=normalize(n+vec3(radial.x,0.,radial.y)*rim*.54);
       finish*=1.-.34*rim;
       vec3 r=reflect(-v,n);
       float glancing=pow(1.-sat(dot(v,n)),3.);

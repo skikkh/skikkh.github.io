@@ -1,0 +1,165 @@
+// 075 E12 57-0。1階の窓際。正面を見て右向きがu。奥行tは z−.06235*u。
+import * as T from './lib/three.module.min.js'
+export function rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth}){
+  const marks=info.rayFront=[]
+  const mark=id=>marks.push([info.count(),id])
+  const uprights=[x0,12.89,13.69,15.17,16.72,18.22,19.72,21.26,22.72,24.21,25.67,27.15,28.71,30.21,x1]
+  // ガラス背面の色。建具の奥が透けて見えるところだけ別の反射率とする。
+  mark(1)
+  pane(x0,x1,B,H,z,0x394352)
+  mark(2)
+  for(const u of uprights)bar(u-.028,u+.028,.048,H,z,z+.07,steel)
+  for(const [y,Y] of [[.002,.072],[2.089,2.142],[3.93,4.006]])bar(x0,x1,y,Y,z+.069,z+.091,steel)
+  // 階段右の扉は横桟から下だけ縦枠が増える。VR RL-out03と点群の山を照合。
+  for(const u of [13.44,14.42,15.85])bar(u-.032,u+.032,.008,2.057,z,z+.078,0xb3b6bc)
+  for(const u of [12.89,13.69,15.17,16.72])bar(u-.052,u+.052,.01,2.06,z+.061,z+.098,0xbdc0c4)
+  for(const [y,Y] of [[.002,.117],[2.006,2.102]])bar(x0,16.72,y,Y,z+.091,z+.109,0xb6b9bd)
+
+  // 5本の円弧を別々に当てはめた。両端は壁小口の手前。円柱と見切りを同一平面に置かない。
+  mark(3)
+  for(const [u,v,r] of [[12.553,14.618,.196],[16.953,14.646,.196],[21.458,14.659,.196],[25.409,14.672,.206],[31.722,14.672,.206]]){
+    const start=info.count()
+    function point(i,y){
+      const a=(i%20)*Math.PI*.1
+      return [u+Math.sin(a)*r,y,v+u*.06235+Math.cos(a)*r]
+    }
+    for(let j=0;j<20;j++)quad(point(j,B),point(j+1,B),point(j+1,H),point(j,H),0xb8b8ba)
+    smooth.push([start,info.count()])
+  }
+  // インターコスモス納入例c244の窓際1台。表示領域1.5m×1m。画面の内容と時刻は記録が不足。
+  mark(4)
+  function box(a,b,y,Y,v,V,c){
+    bar(a,b,y,Y,v,V,c)
+    pane(b,a,y,Y,v,c)
+  }
+  box(17.52,19.17,-.018,.063,14.876,15.212,0x242327)
+  box(17.542,19.148,.061,1.966,14.932,15.147,0x202126)
+  for(const [a,b]of [[17.542,17.596],[19.094,19.148]])box(a,b,.061,1.966,15.146,15.178,0x17181a)
+  for(const [y,Y]of [[.06,.915],[1.915,1.966]])box(17.596,19.094,y,Y,15.146,15.178,0x222226)
+  mark(5)
+  pane(17.595,19.095,.915,1.915,15.153,0x47464c)
+  mark(6)
+  pane(17.84,18.85,.623,.813,15.1805,0x232427)
+  mark(0)
+}
+
+export function rayFinish(g,m,info){
+  const a=new Float32Array(g.attributes.position.count*2)
+  const spans=info.rayFront
+  for(let j=0;j<spans.length-1;j++)for(let i=spans[j][0];i<spans[j+1][0];i++)a[2*i]=spans[j][1]
+  g.setAttribute('uv',new T.BufferAttribute(a,2))
+  if(!m.fragmentShader||typeof document==='undefined')return
+  // 納入写真の胴の社名・年。図案や細かい行の代作なし。
+  const cv=document.createElement('canvas')
+  cv.width=512;cv.height=320
+  const ctx=cv.getContext('2d')
+  ctx.fillStyle='#000';ctx.fillRect(0,0,512,320)
+  ctx.fillStyle='#fff';ctx.textAlign='center'
+  ctx.font='italic 900 56px Arial,sans-serif'
+  ctx.fillText('INTER COSMOS',256,56,482)
+  ctx.font='bold 23px Arial,sans-serif';ctx.fillText('since 1983',256,86)
+  // 欄間の2行だけ。掲示物の細字や時期ごとの価格表示は加えない。
+  ctx.font='600 79px Georgia,serif'
+  ctx.fillText('LOUNGE',256,194,422)
+  ctx.fillText('& DINING',256,285,448)
+  const label=new T.CanvasTexture(cv)
+  m.uniforms.rayCase={value:label}
+  const tag='if(any(isnan(result))'
+  m.fragmentShader='uniform sampler2D rayCase;\n'+m.fragmentShader.replace(tag,`
+  if(U.x>6.5&&U.x<9.5){
+    float y75=max(night,after);
+    float side75=.47+.19*abs(n.y)+.081*dot(n.xz,vec2(.91,.414));
+    vec3 material75=mix(vec3(.728,.561,.431),vec3(.482,.354,.235),y75);
+    float bright75=U.x<7.5?.79:(U.x<8.5?.91:.78);
+    float rise75=smoothstep(.0,4.27,P.y);
+    vec3 bounce75=base*material75*(side75+.13*rise75)*bright75;
+    result=mix(result,bounce75,.684);
+    // 上段の手すり・扉枠は階段側からの反射が届く。取手まで白く潰さない。
+    if(U.x>7.5&&U.x<8.5){
+      float pale75=smoothstep(.19,.72,base.g);
+      result+=base*vec3(.44,.417,.405)*night*pale75*(.63+.37*smoothstep(.01,2.85,P.y));
+    }
+  }
+  if((U.x>6.5&&U.x<7.5)||U.x>9.5){
+    vec2 dp75=P.xz-vec2(263.810711,238.695974);
+    float a75=.88448605*.88448605-.46656664*.46656664;
+    vec2 u75=vec2(a75,2.*.88448605*.46656664);
+    vec2 axes75=mat2(cos(.179),sin(.179),-sin(.179),cos(.179))*u75;
+    float s75=dot(dp75,vec2(-axes75.x,axes75.y));
+    float t75=-dot(dp75,axes75.yx);
+    if(U.x>10.5){
+      float h75=P.y-6.89;
+      float edge75=pow(max(.0,1.-abs(dot(n,view))),3.);
+      float sky75=smoothstep(-.7,1.5,h75+.6*reflect(-view,n).y);
+      vec3 glass75=mix(vec3(.155,.174,.204),vec3(.52,.506,.496),.27+.68*sky75);
+      result=mix(result,glass75+.116*edge75,.73-.22*night)*(1.-.44*night);
+      // 上階の欄間と扉の奥の暖色。鏡面反射は残し室内の掲示は描かない。
+      float upper75=smoothstep(5.3,7.54,P.y+.35*reflect(-view,n).y);
+      result+=vec3(.372,.294,.243)*night*(.299+.701*upper75);
+      vec2 sign75=vec2((s75-.079)/1.176,(P.y-6.755)/.528);
+      if(min(sign75.x,sign75.y)>=0.&&max(sign75.x,sign75.y)<=1.){
+        float letter=texture2D(rayCase,vec2(sign75.x,.034+.574*sign75.y)).r;
+        result=mix(result,vec3(.065,.060,.055),letter*(1.-smoothstep(14.,25.,dist)));
+      }
+    }else if(U.x>9.5){
+      result=mix(result,vec3(1.,.946,.855),night*(1.-smoothstep(12.,24.,dist)));
+    }else if(t75<=3.13&&t75>=-8.105){
+      // 上下の踏面と水平になる踊り場の端で強く、中央には戻り光だけ。
+      float left75=-1.48+clamp((-t75-4.5)*.205,0.,.72);
+      float right75=1.45+.18*max(0.,-t75-5.5);
+      if(t75>-4.5){
+        left75=-1.48-.115*clamp(t75+4.5,0.,1.5)+.062*max(t75+.6,0.)+.069*max(t75-1.67,0.);
+        right75=1.50+.089*max(t75+4.5,0.)+.195*max(t75+1.5,0.)+.07*max(t75-1.,0.);
+      }
+      float gap75=max(0.,min(s75-left75,right75-s75));
+      float fall75=.34*exp(-gap75*7.8)+.263*exp(-gap75*1.47);
+      float rim75=.352+.098*smoothstep(.1,4.35,-t75);
+      float pathH=t75>-2.978?2.811*(3.13-t75)/6.108:2.811+.575325*max(0.,-t75-5.021);
+      result+=vec3(1.,.921,.861)*(fall75+rim75)*night*(.819+.181*abs(n.y))
+          *smoothstep(-.045,.006,P.y-pathH)*(.47+.53*base.g);
+    }
+  }
+  if(U.x>.5&&U.x<6.5){
+    vec2 rel75=P.xz-vec2(286.008,253.556);
+    float x75=dot(rel75,vec2(-.88448605,.46656664));
+    float dark75=max(night,after);
+    vec3 ray75=reflect(-view,n);
+    float angle75=1.-clamp(abs(dot(view,n)),0.,1.);
+    if(U.x<1.5){
+      float ox75=dot(ray75.xz,vec2(-.88448605,.46656664));
+      float oz75=dot(ray75.xz,vec2(-.46656664,-.88448605));
+      float s75=P.y+(10.8*ray75.y/max(.03,oz75));
+      float opening75=smoothstep(-.4,.68,s75)*(1.-smoothstep(4.3,6.1,s75));
+      float base75=.53+.24*angle75+.25*opening75;
+      vec3 interior75=vec3(.092,.097,.113)*base75;
+      // 窓の奥の淡色のひだは見える部分だけに限定。視差を浅く付ける。
+      float u75=x75-.33*ox75/max(.23,oz75);
+      float fade75=1.-smoothstep(.028,.115,fwidth(u75));
+      float fold75=.535+.11*fade75*sin(u75*23.4+1.3*sin(3.1*u75));
+      float mask75=smoothstep(12.75,13.05,u75)*(1.-smoothstep(17.75,18.44,u75));
+      vec3 drape75=mix(vec3(.46,.45,.463),vec3(.54,.405,.30),dark75)*fold75;
+      vec3 glass75=mix(interior75,drape75,mask75);
+      vec3 glare75=mix(vec3(.32,.364,.42),vec3(.427,.306,.17),dark75);
+      glass75+=glare75*(.46*opening75+.38*angle75*angle75)*mix(1.,.24,dark75);
+      result=mix(result,glass75,.9);
+    }else if(U.x<2.5){
+      result=mix(result,vec3(.43,.439,.47)*(.76+.24*angle75+.2*max(0.,ray75.y))*mix(1.,.38,dark75),.59);
+    }else if(U.x<3.5){
+      vec3 cn75=normalize(toolNormal);
+      float diffuse75=.54+.26*dot(cn75.xz,vec2(-.78,-.62));
+      float highlight75=pow(max(0.,dot(reflect(-view,cn75).xz,vec2(-.72,-.693))),9.);
+      result=mix(result,(vec3(.61,.613,.637)*diffuse75+.081*highlight75)*mix(vec3(1.),vec3(.57,.47,.38),dark75),.61);
+    }else if(U.x<4.5){
+      result=base*(.58+.31*angle75)*mix(1.,.55,dark75);
+    }else if(U.x<5.5){
+      result=base*(.72+.17*angle75+.105*smoothstep(-.15,.43,ray75.y))*mix(1.,.27,dark75);
+      // 右側の表示面は会期夜の1.86、2.09秒で白飛び。筐体、文字の面とは分ける。
+      result=mix(result,vec3(.93,.951,.998),.93*night);
+    }else{
+      vec2 at75=(vec2(x75,P.y)-vec2(17.84,.623))/vec2(1.01,.19);
+      float ink75=texture2D(rayCase,vec2(at75.x,.7+.3*at75.y)).r*(1.-smoothstep(18.,38.,dist));
+      result=mix(vec3(.077,.077,.086),vec3(.78,.77,.762),ink75)*mix(1.,.45,dark75);
+    }
+  }
+  `+tag)
+}

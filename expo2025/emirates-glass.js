@@ -35,7 +35,10 @@ function create(light,source){
     for(const y of row){
       if(y>k-.57)continue
       const end=y<=h-.57?a:b+(a-b)*(k-y-.57)/(k-h)
-      if(end>b)bar((b+end)/2,y,(w+depth(end))*.5+.042,end-b,.113,.17)
+      if(end>b){
+        const dz=depth(end)-w
+        glass((b+end)/2,y,w+dz*.5+.042,Math.hypot(end-b,dz),.113,.17,color,-Math.atan2(dz,end-b))
+      }
     }
   }
   for(const [a,b,h] of [[25.073,29.720,2.32],[36.502,38.62,2.414]]){
@@ -44,7 +47,7 @@ function create(light,source){
   }
   const sx=z=>-8.46-.00146*z
   for(const z of side.slice(0,-1))bar(sx(z),7.74,z,.236,15.48,.169)
-  for(const y of row)bar(-8.48,y,-20.51,.133,.109,41.02)
+  for(const y of row)glass(sx(-20.51),y,-20.51,.133,.109,Math.hypot(41.02,41.02*.00146),color,-Math.atan(.00146))
   bar(-8.43,15.73,-20.53,.214,.602,41)
   for(const [a,b,w] of [[-35,-27.7,.98],[-13.3,-6.1,1.03],[-2.5,-.1,1.07]]){
     const z=(a+b)/2

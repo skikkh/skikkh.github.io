@@ -1,3 +1,4 @@
+import {firstPrint} from './panel-print.js'
 import * as T from './lib/three.module.min.js'
 import {ornament} from './ornament.js'
 import {parts,axis,V,forward,attach,brushed,panes,sheet,meshBatch,studs,guiding} from './join.js'
@@ -136,52 +137,56 @@ function waves(O){
 }
 function mural(S){
   // 壁面印刷部分の色だけをパスで描く。魚・船・波・帆はこの面に含めない。
-  const canvas=document.createElement('canvas')
-  canvas.width=2048;canvas.height=720
-  const ctx=canvas.getContext('2d')
-  ctx.scale(2048/1900,720/665)
-  const grad=(y0,y1,...colors)=>{
-    const g=ctx.createLinearGradient(0,y0,0,y1)
-    colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));return g
-  }
-  const paint=(color,d)=>{ctx.fillStyle=color;ctx.fill(new Path2D(d))}
-  ctx.fillStyle=grad(0,656,'#086ea1','#85dfed','#e9f9fb','#4fbad0','#83cfcf','#f1de9c')
-  ctx.fillRect(0,0,1900,666)
-  paint(grad(0,493,'#d3371d','#af1127','#801234'),'M0 0H418 Q230 160 215 329 L364 111L493 0 H755Q530 83 427 395L278 422L0 352Z M1121 0 L1900 0V326L1583 405Q1452 324 1340 196L1442 293L1346 57 L1564 293L1398 0Z')
-  ctx.save()
-  ctx.clip(new Path2D('M0 0H418 Q230 160 215 329L455 0H755L432 410H0Z M1121 0H1900V320L1573 400L1376 211Z'))
-  ctx.strokeStyle='rgba(250,202,109,.37)'
-  ctx.lineWidth=1.76
-  for(let j=0;j<6;j++)for(let i=0;i<22;i++){
-    const x=(i+j%2*.5)*93.53,y=80.99*j
-    ctx.beginPath()
-    for(let k=0;k<6;k++){
-      const f=pi*(k/3+1/6)
-      const a=x+54*cos(f),b=y+54*sin(f)
-      ctx.moveTo(x,y);ctx.lineTo(a,b)
-      ctx.lineTo(x+54*cos(f+pi/3),y+54*sin(f+pi/3));ctx.lineTo(x,y)
-      ctx.lineTo(x+26.9*cos(f+.5236),y+26.9*sin(f+.5236));ctx.lineTo(a,b)
+  function makePrint(){
+    const canvas=document.createElement('canvas')
+    canvas.width=2048;canvas.height=720
+    const ctx=canvas.getContext('2d')
+    ctx.scale(2048/1900,720/665)
+    const grad=(y0,y1,...colors)=>{
+      const g=ctx.createLinearGradient(0,y0,0,y1)
+      colors.forEach((c,i)=>g.addColorStop(i/(colors.length-1),c));return g
     }
-    ctx.stroke()
-  }
-  ctx.restore()
-  paint('#bae8ea','M0 308 Q170 328 223 367Q183 299 350 372 T734 366 L1324 370 Q1437 281 1571 318 Q1608 383 1714 369 L1900 317 V502H0Z')
-  paint('#388cc0','M0 356Q137 441 309 388T810 413Q1086 298 1449 419 Q1627 411 1900 335 L1900 383 Q1660 500 1422 427Q1216 412 1107 509L501 500Q222 387 86 424L0 403Z')
-  paint('#154279','M0 406Q220 483 453 447L730 512 L948 477Q1165 387 1345 424T1702 450Q1592 511 1331 478Q1202 506 1043 481L838 551Q608 533 453 472Q149 564 0 449Z')
-  paint('#92dff0','M0 475 Q286 540 361 488Q474 428 581 530L839 574 Q672 539 425 516Q246 563 0 491Z')
-  for(const [x,y,r,s]of [[70,411,.91,1],[296,439,.56,-1],[1388,469,1.22,1],[1603,458,.81,1],[1787,405,.466,-1],[704,488,.86,1]]){
-    ctx.save();ctx.translate(x,y);ctx.scale(r*s,r)
-    paint(grad(-112,85,'#f4ffff','#58b4df','#123970'),'M-118 47 Q45 96 52 -25 C59 -121 -41 -109 -24 -44 Q-18 -24 7 -37 Q-15 -41 -3 -56 Q22 -73 27 -37 Q47 67 -118 47Z')
+    const paint=(color,d)=>{ctx.fillStyle=color;ctx.fill(new Path2D(d))}
+    ctx.fillStyle=grad(0,656,'#086ea1','#85dfed','#e9f9fb','#4fbad0','#83cfcf','#f1de9c')
+    ctx.fillRect(0,0,1900,666)
+    paint(grad(0,493,'#d3371d','#af1127','#801234'),'M0 0H418 Q230 160 215 329 L364 111L493 0 H755Q530 83 427 395L278 422L0 352Z M1121 0 L1900 0V326L1583 405Q1452 324 1340 196L1442 293L1346 57 L1564 293L1398 0Z')
+    ctx.save()
+    ctx.clip(new Path2D('M0 0H418 Q230 160 215 329L455 0H755L432 410H0Z M1121 0H1900V320L1573 400L1376 211Z'))
+    ctx.strokeStyle='rgba(250,202,109,.37)'
+    ctx.lineWidth=1.76
+    for(let j=0;j<6;j++)for(let i=0;i<22;i++){
+      const x=(i+j%2*.5)*93.53,y=80.99*j
+      ctx.beginPath()
+      for(let k=0;k<6;k++){
+        const f=pi*(k/3+1/6)
+        const a=x+54*cos(f),b=y+54*sin(f)
+        ctx.moveTo(x,y);ctx.lineTo(a,b)
+        ctx.lineTo(x+54*cos(f+pi/3),y+54*sin(f+pi/3));ctx.lineTo(x,y)
+        ctx.lineTo(x+26.9*cos(f+.5236),y+26.9*sin(f+.5236));ctx.lineTo(a,b)
+      }
+      ctx.stroke()
+    }
     ctx.restore()
+    paint('#bae8ea','M0 308 Q170 328 223 367Q183 299 350 372 T734 366 L1324 370 Q1437 281 1571 318 Q1608 383 1714 369 L1900 317 V502H0Z')
+    paint('#388cc0','M0 356Q137 441 309 388T810 413Q1086 298 1449 419 Q1627 411 1900 335 L1900 383 Q1660 500 1422 427Q1216 412 1107 509L501 500Q222 387 86 424L0 403Z')
+    paint('#154279','M0 406Q220 483 453 447L730 512 L948 477Q1165 387 1345 424T1702 450Q1592 511 1331 478Q1202 506 1043 481L838 551Q608 533 453 472Q149 564 0 449Z')
+    paint('#92dff0','M0 475 Q286 540 361 488Q474 428 581 530L839 574 Q672 539 425 516Q246 563 0 491Z')
+    for(const [x,y,r,s]of [[70,411,.91,1],[296,439,.56,-1],[1388,469,1.22,1],[1603,458,.81,1],[1787,405,.466,-1],[704,488,.86,1]]){
+      ctx.save();ctx.translate(x,y);ctx.scale(r*s,r)
+      paint(grad(-112,85,'#f4ffff','#58b4df','#123970'),'M-118 47 Q45 96 52 -25 C59 -121 -41 -109 -24 -44 Q-18 -24 7 -37 Q-15 -41 -3 -56 Q22 -73 27 -37 Q47 67 -118 47Z')
+      ctx.restore()
+    }
+    for(let i=0;i<84;i++){
+      const x=i*789.424%1890,y=534+i*45.333%109
+      ctx.fillStyle=i%2?'#eee0b3':'#f5fff6'
+      ctx.fillRect(x,y,3.2,3.2)
+    }
+    return canvas
   }
-  for(let i=0;i<84;i++){
-    const x=i*789.424%1890,y=534+i*45.333%109
-    ctx.fillStyle=i%2?'#eee0b3':'#f5fff6'
-    ctx.fillRect(x,y,3.2,3.2)
-  }
-  const tex=new T.CanvasTexture(canvas)
+  const tex=new T.CanvasTexture(null)
   tex.anisotropy=8
   const mat=S.light.material(10,tex,[1,1,1])
+  firstPrint(mat,tex,makePrint)
   const m=attach(S,'大漁旗・布地の地紋',new T.PlaneGeometry(18.956,6.683),mat)
   m.position.set(9.478,7.2795,.018)
   const o=ornament(S,'大漁船・立体造形',brushed(S,[1,1,1],'gloss=.423;','result+=base*vec3(.245,.193,.166)*power;',10,true))

@@ -149,10 +149,68 @@ export function lifeEntrance(meshes,light,hill){
    const obj=new T.Mesh(geom,mat);obj.name='いのちの未来・'+label
    meshes.push(obj);return obj
   }
-  return {quad,bar,post,existing,mesh}
+  function skin(rows,type){
+   const w=rows[0].length
+   for(let j=0;j<rows.length;j++)for(let i=0;i<w;i++){
+    const v=p.length/3
+    node(rows[j][i],0x111219,type)
+    if(i&&j)ix.push(v-w-1,v-w,v,v-w-1,v,v-1)
+   }
+  }
+  return {quad,bar,post,existing,mesh,skin}
  }
  const fill=make(),veil=make()
- fill.existing(frames,1);veil.existing(surface,7)
+ // 3つの閉じた殻の厚みを保つ。各断面の内外25点ずつを、測量面と同じ並びで取得。
+ function arch(start,last,south){
+  const unique=new Map()
+  for(let j=3*start;j<3*(last+1);j++){
+   const v=orig[j],point=V().fromBufferAttribute(pos,v)
+   unique.set(point.toArray().join(','),point)
+  }
+  const deep=q=>south?.2324*q.x-.9726*q.z:.999664*q.x+.02592*q.z
+  const list=[...unique.values()].sort((a,b)=>deep(a)-deep(b))
+  if(list.length!==((last-start+5)/4)*2||list.length%50)return false
+  const rows=[]
+  for(let j=0;j<list.length;j+=50){
+   const slice=list.slice(j,j+50)
+   const u=q=>south?q.x:q.z
+   const mid=slice.reduce((a,q)=>a+u(q),0)/50
+   const angle=q=>Math.atan2(q.y+.03,u(q)-mid)
+   const radius=q=>Math.hypot(q.y+.03,u(q)-mid)
+   slice.sort((a,b)=>angle(a)-angle(b))
+   const inner=[],outer=[]
+   for(let i=0;i<50;i+=2){
+    const [a,b]=slice.slice(i,i+2).sort((a,b)=>radius(a)-radius(b))
+    if(a.distanceTo(b)>.09)return false
+    inner.push(a);outer.push(b)
+   }
+   rows.push([inner,outer])
+  }
+  return rows
+ }
+ const arches=[arch(11440,11935,false),arch(12338,12533,true),arch(12534,12929,false)]
+ if(arches.every(Boolean)){
+  for(const rows of arches){
+   const smooth=curve=>{
+    const line=[]
+    for(let j=0;j<24;j++){
+     const a=curve[j],b=curve[j+1]
+     const m=b.clone().sub(curve[Math.max(0,j-1)]).multiplyScalar(j?.5:1)
+     const n=curve[Math.min(24,j+2)].clone().sub(a).multiplyScalar(j===23?1:.5)
+     for(const t of [0,.25,.5,.75]){
+      line.push(a.clone().lerp(b,t*t*(3-2*t)).addScaledVector(m,t*(1-t)*(1-t)).addScaledVector(n,t*t*(t-1)))
+     }
+    }
+    return line.concat(curve[24])
+   }
+   const rings=rows.map(row=>row.map(smooth))
+   for(const k of [0,1])fill.skin(rings.map(pair=>pair[k]),1)
+   // 小口は面を切り分けて黒い外面との境で光が回り込まないようにする。
+   for(const rim of [rings[0],rings[rings.length-1]])fill.skin(rim,1)
+   for(const end of [0,96])fill.skin(rings.map(row=>row.map(curve=>curve[end])),1)
+  }
+ }else fill.existing(frames,1)
+ veil.existing(surface,7)
  const {bar,quad,post}=fill
 
  // 竣工時の天井折板と二方向の梁。入口写真の内側にある暖色灯は点列とし全面を光らせない。
@@ -221,14 +279,22 @@ export function lifeEntrance(meshes,light,hill){
  }
  // 6.96〜9.33秒で確認できる赤い受付と奥の縦置き2面。
  const counter=(z,h,d=0)=>V(8.736+.0384*(z-51.025)**2+d,h,z)
+ // 西受付点群の高さ別中央値と EaQ2sVwx62U 6.96・9.33秒。巾木は既存高さ。
+ const profile=[[.012,.052],[.17,.052],[.17,.003],[.59,.003],[.70,-.038],[.84,-.109],[1.03,-.109]]
+ const lip=profile.length-1
  for(let i=0;i<18;i++){
   const z=49.86+.272*i,u=z+.272
-  quad(counter(z,.012),counter(u,.012),counter(u,.17),counter(z,.17),belt)
-  quad(counter(z,.16),counter(u,.16),counter(u,1.03),counter(z,1.03),0xaa1b31,2)
-  quad(counter(z,1.03,-.027),counter(u,1.03,-.027),counter(u,1.03,.736),counter(z,1.03,.736),0xc03945,2)
-  bar(counter(z,1.01),counter(u,1.01),.056,.095,0xd8474b,2)
+  for(let j=1;j<=lip;j++){
+   const A=profile[j-1],B=profile[j]
+   quad(counter(z,...A),counter(u,...A),counter(u,...B),counter(z,...B),j===1?belt:j===lip?0xc03945:0xaa1b31,j===1?0:2)
+  }
+  quad(counter(z,...profile[lip]),counter(u,...profile[lip]),counter(u,1.03,.736),counter(z,1.03,.736),0xc03945,2)
  }
- for(const z of [49.86,54.756])quad(counter(z,.012),counter(z,1.03),counter(z,1.03,.743),counter(z,.012,.743),0xb82c37,2)
+ for(const z of [49.86,54.756])for(let j=1;j<=lip;j++){
+  const A=profile[j-1],B=profile[j]
+  if(A[0]===B[0])continue
+  quad(counter(z,...A),counter(z,...B),counter(z,B[0],.736),counter(z,A[0],.736),j===1?belt:0xb82c37,j===1?0:2)
+ }
  // 6.96秒の表示筐体。内容の時系列を確定できるまでは赤色の背景と縁に限る。
  for(const [cx,z,slope] of [[9.524,51.591,.031],[9.703,53.42,.139]]){
   const at=(u,h,d=0)=>V(cx+slope*u+d,h,z+u)
@@ -304,7 +370,8 @@ function material(light,thin){
    float wave=(lower+time*3.48);
    vec2 h=vec2(P.x+P.z,P.x-P.z)*8.66;
    vec2 width=fwidth(h);
-   float stripeWidth=fwidth(stripe),motionWidth=fwidth(u*5.9)+fwidth(wave*1.33);
+   float waterPhase=wave*8.42+sin(u*33.23)*2.9+u*36.5;
+   float stripeWidth=fwidth(stripe),motionWidth=fwidth(waterPhase)/6.283185;
    if(P.y<captureFloor)discard;
    vec3 view=normalize(cameraPosition-P);
    vec3 N=normalize(toolNormal);
@@ -338,7 +405,7 @@ function material(light,thin){
     float weave=dot(mesh*cos(freq*6.283185),vec2(.09,.10));
     float seam=abs(fract(stripe-.79)-.5);
     float rib=1.-smoothstep(.009,.029+min(stripeWidth*.67,.07),seam);
-    float water=smoothstep(.54,1.,sin(wave*8.42+sin(u*33.23)*2.9+u*36.5));
+    float water=smoothstep(.54,1.,sin(waterPhase));
     water*=1.-smoothstep(.18,.69,motionWidth);
     float damp=.915+weave+.045*water;
     day=vec3(.104,.105,.154)*damp*(.61+sky*.35)+vec3(.09,.127,.158)*sheen;

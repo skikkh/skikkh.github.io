@@ -65,6 +65,14 @@ export function earthShelf(meshes,light){
    col=mix(ink,cloth,fade);
   }
   if(U.x==2.)col=mix(vec3(.78,.76,.70),vec3(.49,.392,.267),dusk);
+  // 217-0・4。深い軒下の上端と左の折込み。文字面と布を一緒に陰に入れる。
+  if(U.x<1.5){
+   float u=dot(P.xz-vec2(-53.232033,47.4823),vec2(.52697502,-.84988076));
+   float eave=1.-smoothstep(3.23,3.83,P.y);
+   float left=smoothstep(.178,.49,u);
+   float shade=(.52+.48*eave)*(.39+.61*left);
+   col*=mix(.23+.55*shade,shade,dusk);
+  }
   gl_FragColor=vec4(haze(col,P),1.);
  }`})
  const item=new T.Mesh(geo,mat);item.name='X07 入口のれん';item.userData.group=66

@@ -53,4 +53,95 @@ export function belgiumEdge(meshes,light){
  base.geometry.index.needsUpdate=true
  const item=new T.Mesh(geo,mat);item.name='S08 屋上球体';item.userData.group=40
  meshes.push(item)
+ fascia(meshes,light,base,p,index)
+}
+
+// 正面の実在の切文字から、背後の光が当たる部分だけを求める。書体の代替や文字面の重複なし。
+function fascia(meshes,light,base,p,index){
+ const mat=base.material
+ const anchor='if(mapped)base=texture2D(tex,U).rgb;'
+ const finish='if(any(isnan(result))'
+ if(!mat?.defines?.FACADES||!mat.fragmentShader.includes(anchor)||!mat.fragmentShader.includes(finish))return
+ const x=-269.65168,z=-109.10539,s=-.95809329,c=-.28645636
+ const canvas=document.createElement('canvas')
+ canvas.width=1024;canvas.height=256
+ const ctx=canvas.getContext('2d')
+ ctx.fillStyle='#000';ctx.fillRect(0,0,1024,256)
+ ctx.fillStyle='#fff';ctx.beginPath()
+ let count=0
+ const depth=i=>s*(p.getX(i)-x)+c*(p.getZ(i)-z)
+ for(let j=0;j<index.length;j+=3){
+   const a=index[j]
+   if(p.getY(a)<8.43||p.getY(a)>9.58||depth(a)<.048||depth(a)>.052)continue
+   const u=c*(p.getX(a)-x)-s*(p.getZ(a)-z)
+   if(u<13.42||u>18.78)continue
+   const b=index[j+1],d=index[j+2]
+   if(depth(b)<.048||depth(d)<.048||depth(b)>.052||depth(d)>.052)continue
+   for(let k=0;k<3;k++){
+     const i=index[j+k]
+     const h=180*(c*(p.getX(i)-x)-s*(p.getZ(i)-z)-16.096)+512
+     const v=128-180*(p.getY(i)-9)
+     if(k===0)ctx.moveTo(h,v);else ctx.lineTo(h,v)
+   }
+   ctx.closePath()
+   count++
+ }
+ if(count!==1164)return
+ ctx.fill()
+ const mask=new T.CanvasTexture(canvas)
+ mask.minFilter=T.LinearMipmapLinearFilter
+ mat.uniforms.belgianType={value:mask}
+ mat.addEventListener('dispose',()=>mask.dispose())
+ mat.fragmentShader='uniform sampler2D belgianType;\n'+mat.fragmentShader.replace(anchor,anchor+`
+    if(building==30.&&P.y>3.19&&P.y<11.24){
+      vec2 r=P.xz-vec2(-269.65168,-109.10539);
+      float u=dot(r,vec2(-.28645636,.95809329));
+      float d=dot(r,vec2(-.95809329,-.28645636));
+      if(abs(d)<.003&&u>= -8.369&&u<19.614){
+        // 実施設計者写真4と10。目地間隔は館名の横幅から。遠方と斜めは線を弱める。
+        float gap=abs(fract((u-16.739)/.628+.5)-.5)*.628;
+        float aa=max(.002,fwidth(u)*.54);
+        float line=(1.-smoothstep(.003,.005+aa,gap))*.008/(.008+aa);
+        float y=9.994+clamp(u+8.369,0.,25.108)*.04886;
+        base*=1.-.22*line;
+        base*=.79+.21*smoothstep(.02,.131,y-P.y);
+      }
+    }
+ `).replace(finish,`
+  if(building==30.&&P.y>8.29&&P.y<9.71){
+    vec2 r=P.xz-vec2(-269.65168,-109.10539);
+    float u=dot(r,vec2(-.28645636,.95809329));
+    float d=dot(r,vec2(-.95809329,-.28645636));
+    if(u>13.26&&u<18.93){
+      if(d>.003&&d<.052){
+        // 黒い正面と、壁に向けて白く光る小口。既設の投影色は壁で保つ。
+        float front=abs(dot(n.xz,vec2(-.958093,-.286456)));
+        result=mix(vec3(.074,.078,.091),vec3(.016,.019,.027),front);
+        result+=night*vec3(.412,.44,.474)*(1.-front)*smoothstep(0.,.045,.05-d);
+      }else if(abs(d)<.003){
+        vec2 st=(vec2(u,P.y)-vec2(16.096,9.))*vec2(.17578125,.703125)+.5;
+        float a=textureLod(belgianType,st,2.9).r;
+        float b=textureLod(belgianType,st,3.9).r;
+        float fade=1.-smoothstep(35.,89.,dist);
+        result*=1.-.34*a*fade;
+        result+=vec3(.949,1.,1.078)*(2.27*a+1.245*b)*max(night,after)*fade;
+      }
+    }
+  }
+  `+finish)
+ // 斜めの笠木の後方から立ち上がる上端材。湾曲部は終点が写らないため直線の範囲に限定。
+ const geo=new T.BoxGeometry(),bars=[]
+ const rail=(a,b)=>{for(let u=a;u<b-.1;u+=1.005)bars.push([u,0,.032,.251,.032]);bars.push([(a+b)/2,.141,b-a,.036,.044])}
+ rail(-8.36,16.739);rail(16.739,19.59)
+ const m=new T.InstancedMesh(geo,light.material(10,null,[.791,.799,.818]),bars.length)
+ const o=new T.Object3D()
+ bars.forEach(([u,y,l,h,w],i)=>{
+   const t=u<16.739&&l>1?.04886:0
+   const roof=9.994+Math.max(0,Math.min(25.108,u+8.369))*.04886
+   o.position.set(x+c*u-s*.145,roof+y+.121,z-s*u-c*.145)
+   o.rotation.set(0,Math.atan2(s,c),Math.atan(t),'YXZ')
+   o.scale.set(l*Math.hypot(t,1),h,w);o.updateMatrix();m.setMatrixAt(i,o.matrix)
+ })
+ m.name='S08 外壁上端の細い手すり';m.userData.group=40
+ m.computeBoundingSphere();meshes.push(m)
 }

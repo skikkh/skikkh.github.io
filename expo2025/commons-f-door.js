@@ -34,6 +34,10 @@ export function commonsFDoor(scene){
  }
  const plate=[.79,.789,.758],metal=[.61,.607,.565],grey=[.34,.361,.39],ink=[.114,.126,.157]
  for(const [dir,u]of [[-1,11.577],[1,13.835]]){
+   // 開いた扉の裏面 d=.050 と既存の蝶番（前端 .034）の間をつなぐ。
+   for(const h of [.221,2.36,3.052]){
+     box(u+dir*.018,h,.043,.054,.141,.022,metal)
+   }
    box(u+dir*.156,3.174,.143,.258,.063,.088,metal)
    box(u+dir*.143,3.212,.157,.028,.043,.031,grey)
    box(u+dir*.055,3.229,.155,.19,.015,.02,metal)
@@ -46,6 +50,9 @@ export function commonsFDoor(scene){
  box(10.908,2.168,.108,.012,.117,.004,ink,.52)
  for(const x of [10.974,11.062])box(x,2.165,.108,.012,.103,.004,ink)
  for(const y of [2.212,2.12])box(11.018,y,.108,.094,.012,.004,ink)
+ // 短辺の入口拡大。右の下帯と左の下隅。細字は省く。
+ box(11.31,2.024,.107,.292,.036,.002,[.115,.34,.54])
+ for(const x of [10.817,11.079])box(x,2.035,.107,.039,.042,.002,[.73,.36,.23])
  const geom=new T.BufferGeometry()
  geom.setAttribute('position',new T.Float32BufferAttribute(pts,3))
  geom.setAttribute('color',new T.Float32BufferAttribute(cl,3))

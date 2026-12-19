@@ -39,7 +39,14 @@ export function indiaRoof(scene,light){
  // 点群の横断方向の部材と、消灯場面でも見える外周の枠。
  const y=8.8,near=-19.20,far=16.80
  // 17339〜17344の両側の傾いた面に合わせて横材の端も斜めにする。
- const beam=new T.BoxGeometry()
+ // 横材は斜めの両端を保ち、長辺の稜線に3mmの面取り。元の縦横寸法は維持。
+ const section=new T.Shape()
+ const dy=.003/.205,dz=.003/.159
+ section.moveTo(-.5+dz,-.5)
+ for(const [z,h] of [[.5-dz,-.5],[.5,-.5+dy],[.5,.5-dy],[.5-dz,.5],[-.5+dz,.5],[-.5,.5-dy],[-.5,-.5+dy]])section.lineTo(z,h)
+ section.closePath()
+ const beam=new T.ExtrudeGeometry(section,{depth:1,bevelEnabled:false})
+ beam.translate(0,0,-.5);beam.rotateY(Math.PI/2)
  const corners=beam.getAttribute('position')
  for(let j=0;j<corners.count;j++){
   const h=y-.135+corners.getY(j)*.205

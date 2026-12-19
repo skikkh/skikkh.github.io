@@ -120,6 +120,21 @@ export async function commonsFront(scene,light,low,mobile){
     return mat
   }
   const eastWall=bounce(light.material(10,null,[1,1,1],true))
+  // 共4、会期映像 k8ZdfuPFPtY 607.46秒。Dの旗と灰色の扉で見える軒下の反射光。
+  // Dの独立メッシュだけに割り当て、ガラス自体や他の館には適用しない。
+  const southWall=light.material(10,null,[1,1,1],true)
+  southWall.fragmentShader=southWall.fragmentShader.replace('if(any(isnan(result))',`
+    vec2 deltaD=P.xz-vec2(-231.47655,37.49115);
+    float depthD=dot(deltaD,vec2(.0349979,.9993874));
+    float duskD=max(night,smoothstep(.32,1.,after));
+    float lowerD=1.-smoothstep(3.30,3.55,P.y);
+    float returnD=mix(.42,.82,smoothstep(.02,3.1,P.y));
+    float upperD=.47*(1.-smoothstep(4.,7.55,P.y));
+    float backD=1.-smoothstep(-.35,-.31,depthD);
+    vec3 indirectD=base*vec3(1.18,1.03,.84)*mix(upperD,returnD,lowerD);
+    indirectD+=lowerD*backD*vec3(.55,.62,.68);
+    result+=indirectD*duskD;
+    if(any(isnan(result))`)
   return function attach(s,block){
     const site=entries.find(e=>e.key===s.key&&e.group===s.group)
     if(!site)return
@@ -142,12 +157,27 @@ export async function commonsFront(scene,light,low,mobile){
           rgb[i*3+j]=src[i*4+3]>>((2-j)*8)
         }
       }
+      // Bの十区画だけ。浮いていた筋交い下端を下桟上面、上端を上桟下面まで延長。
+      if(site.id==='B'&&type===0){
+        const ends=[]
+        for(let i=0;i<n;i++){
+          if(rgb[3*i]!==180||rgb[3*i+1]!==187||rgb[3*i+2]!==193)continue
+          const y=xyz[3*i+1],z=xyz[3*i+2]
+          if(z<-.185||z>-.149||Math.min(Math.abs(y-.083),Math.abs(y-2.978))>.005)continue
+          ends.push(i*3)
+        }
+        if(ends.length===160)for(const k of ends){
+          const dy=xyz[k+1]<1?-.027:.013
+          xyz[k]+=dy*(xyz[k+2]<-.167?1:-1)*1.651/2.895
+          xyz[k+1]+=dy
+        }
+      }
       const g=new T.BufferGeometry()
       g.setAttribute('position',new T.BufferAttribute(xyz,3))
       g.setAttribute('color',new T.BufferAttribute(rgb,3,true))
       g.setIndex(new T.BufferAttribute(new Uint16Array(raw,start+n*16,count).slice(),1))
       g.computeBoundingSphere()
-      const node=new T.Mesh(g,type===2?windows:site.id==='A'?eastWall:steel)
+      const node=new T.Mesh(g,type===2?windows:site.id==='A'?eastWall:site.id==='D'?southWall:steel)
       node.name=['鉄骨・立体文字・国旗','戸金物・案内文字','ガラス'][type]
       if(type===1)fine=node
       front.add(node)
@@ -185,7 +215,7 @@ export async function commonsFront(scene,light,low,mobile){
       const u=dx*s.n[1]-dz*s.n[0],v=dx*s.n[0]+dz*s.n[1]
       const x=Math.max(0,-u,u-s.w),z=Math.max(0,(site.id==='F'?-16:0)-v,v-3)
       const d2=x*x+z*z+Math.max(0,pos.y-8)**2
-      fine.visible=d2<(mobile?34:56)**2
+      fine.visible=['D','E'].includes(site.id)?d2<(mobile?43:76)**2:d2<(mobile?34:56)**2
       return d2<(mobile?43:76)**2
     }
   }
