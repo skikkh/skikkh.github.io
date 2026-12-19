@@ -1,3 +1,4 @@
+import {observedTerminal} from './guide-display.js'
 import {mapPrint} from './panel-print.js'
 import {printedPanel} from './panel-print.js'
 // 会期中の Inochi-32、Inochi-35、06OC95982C、82D、83D。
@@ -87,12 +88,12 @@ export function southStreet(scene,light,nav,batch){
     }
   }
 
-  // 案内端末の枠と両面のガラス。放映内容が読めないので画面画像を作らない。
+  // 235-3。正面は局所−Z。裏の既設ガラスから電源状態は判断しない。
   block(terminal,0,1.046,0,.709,2.092,.243,0xd7dade)
-  for(const s of [-1,1]){
-    block(terminal,0,1.399,s*.124,.672,1.277,.006,0x232737)
-    block(terminal,0,1.399,s*.1275,.620,1.232,.002,0x34445b)
-  }
+  block(terminal,0,1.399,.124,.672,1.277,.006,0x232737)
+  block(terminal,0,1.399,.1275,.620,1.232,.002,0x34445b)
+  block(terminal,0,1.425,-.124,.706,1.325,.006,0x171b26)
+  observedTerminal(group,light,4,terminal[0],terminal[1],Math.PI-terminal[2],1.425,.129,.123)
 
   // 白い箱のふたは後傾し、投入口の奥は前面から引っ込んでいる。
   const rear=.076,face=-.404

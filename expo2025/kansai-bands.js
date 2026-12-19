@@ -44,11 +44,35 @@ function mark(mat){
             if(xy.x>=117.&&xy.x<512.)st=vec2(4.,4.)+3.*(xy-vec2(117.,482.));
             if(xy.x>=749.&&xy.x<1144.)st=vec2(4.,356.)+3.*(xy-vec2(749.,482.));
           }else if(xy.x>=499.&&xy.x<763.&&xy.y>=383.&&xy.y<463.)st=vec2(1226.,5.)+3.*(xy-vec2(499.,383.));
-          float paint=texture2D(tex,st/vec2(2048.,1024.)).r;
+          // 正面と東通路は同じ十府県の図。版面の下端で日英の文字を共用する。
+          vec2 gx=dFdx(vec2(ku,-P.y))*vec2(144.255,143.37),gy=dFdy(vec2(ku,-P.y))*vec2(144.255,143.37);
+          if(st.x>=4.&&st.x<=236.&&st.y>=34.&&st.y<293.){
+            gx=gx.yx*vec2(2.17,1.72);gy=gy.yx*vec2(2.17,1.72);
+            st=vec2(1440.+(st.y-43.)*2.17,618.+(st.x-10.)*1.72);
+          }
+          vec2 px=vec2(1./2048.,1./1024.);
+          float paint=textureGrad(tex,st*px,gx*px,gy*px).r;
           base=mix(vec3(.709,.676,.639),vec3(.013,.01,.014),paint);
         }else if(mural.x>0.&&mural.x<11.28&&abs(mural.y-.014)<.002){
           vec2 mt=vec2(5.,707.)+vec2(mural.x,2.85-P.y)*122.;
-          float paint=texture2D(tex,mt/vec2(2048.,1024.)).r;
+          // 版の切り替えを跨ぐ2×2画素でも、縮小段を面の実寸から選ぶ。
+          vec2 gx=dFdx(vec2(mural.x,-P.y)),gy=dFdy(vec2(mural.x,-P.y));
+          vec2 sx=gx*122.,sy=gy*122.;
+          if(mural.x<2.366){
+            sx=gx.yx*vec2(288.,240.);sy=gy.yx*vec2(288.,240.);
+            vec2 q=vec2(mural.x+.08,2.96-P.y)*240.;
+            mt=vec2(1369.2+clamp(q.y,39.,510.)*1.2,424.+clamp(q.x,178.,583.));
+          }else if(P.y>2.074){
+            float band=mural.x<3.895?0.:mural.x<5.733?1.:mural.x<8.82?2.:3.;
+            vec2 loc=band==0.?vec2(3.172,2.178):band==1.?vec2(4.371,2.281):band==2.?vec2(7.228,2.421):vec2(10.353,2.279);
+            vec2 q=vec2(mural.x,P.y)-loc;
+            if(abs(q.x)<.212&&abs(q.y)<.075){
+              sx=gx*vec2(540.,445.);sy=gy*vec2(540.,445.);
+              mt=vec2(1895.6,285.+70.*band)+vec2(q.x,-q.y)*vec2(540.,445.);
+            }
+          }
+          vec2 px=vec2(1./2048.,1./1024.);
+          float paint=textureGrad(tex,mt*px,sx*px,sy*px).r;
           base=mix(vec3(.738,.72,.698),vec3(.014,.013,.015),paint);
         }else if(abs(mural.x-13.403)<.171&&abs(mural.y-.078)<.002){
           vec2 q=vec2((mural.x-13.403)/.33,(1.645-P.y)/.28);

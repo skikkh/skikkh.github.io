@@ -122,7 +122,8 @@ function labels(c,points,l,t,r,b,x,y,sz,keep){
 }
 function ringPlan(c,reverse){
   // 東側の部分図は反対側に回ると現在地・会場東・海側も反転する。文字は正立。
-  const [x,y,a]=reverse?[213,168,-1.89]:[270,529,1.89]
+  // 66番柱。RL-mid24と25で赤い現在地の高さが異なる。文字の中心ではなく点を基準にする。
+  const [x,y,a]=reverse?[195,221,-1.89]:[274,541,1.89]
   const angle=-.255,co=Math.cos(angle)*a,si=Math.sin(angle)*a
   const tx=x-310.27*co+81.23*si,tz=y-310.27*si-81.23*co
   const points=catalog.map(([code,name,u,v])=>[code,name,tx+co*u-si*v,tz+si*u+co*v])
@@ -140,21 +141,41 @@ function ringPlan(c,reverse){
   labels(c,points,8,8,504,781,x,y,12,[])
   here(c,x,y)
   line(c,6,784,506,784,1.8,'#8f8d87')
-  table(c,points,14,793,484,222,2)
+  // 両面の下部右にある位置図。周辺図と同じ方位で、索引と重ならないように区切る。
+  table(c,points,13,799,323,213,2)
+  line(c,337,800,337,1011,1,'#c7c6c1')
+  c.save()
+  c.beginPath();c.rect(345,829,157,149);c.clip()
+  c.translate(420,903)
+  c.rotate(angle+(reverse?Math.PI:0))
+  c.scale(.139,.139)
+  buildings(c)
+  mark(c,310.269,81.231,40,'#fff')
+  mark(c,310.269,81.231,29,'#bc1b41')
+  c.restore()
 }
 function directions(c,outside){
-  // 異なる2地点の画角での透視補正と色付き点群から、左右の色順と段差を別々に計測。
-  function row(left,z,discs,bands){
-    const x=left?45:467,step=left?1:-1
-    line(c,x,z,x+step*53,z,6,ink)
-    line(c,x,z,x+step*19,z-16,6,ink)
-    line(c,x,z,x+step*19,z+16,6,ink)
-    const x0=left?72:315
-    for(let i=0;i<3;i++)mark(c,x0+i*61,z+57,26,discs[i])
-    for(let i=0;i<2;i++)pill(c,x0+20+i*119,z+125,111,50,bands[i])
+  // 66番の外周は593-3と散策948秒、内周は592-1と06OC95991C。
+  // 黄緑の丸の記号、帯の番号範囲、下段の細字は読み取れていない。
+  function row(left,y,discs,bands){
+    const x=left?43:469,step=left?1:-1
+    line(c,x,y,x+step*54,y,6,ink)
+    for(const dy of [-18,18])line(c,x,y,x+step*20,y+dy,6,ink)
+    for(const [i,code] of discs.entries()){
+      const u=(left?69:317)+i*62
+      mark(c,u,y+61,26,code?tones[code]:'#b7bd64')
+      if(code)text(c,code,u,y+63,32,'center','#fff',40)
+    }
+    for(const [i,code] of bands.entries()){
+      const u=(left?97:287)+i*120
+      pill(c,u,y+126,110,50,tones[code])
+      text(c,code,u-29,y+128,31,'center','#fff',37)
+    }
   }
-  row(true,54,outside?['#d58479','#82627c','#b5bf66']:['#7eb3cf','#736589','#a4bd70'],[tones.E,tones.P])
-  row(false,outside?470:365,outside?['#88b669','#467197','#5aaacd']:['#b0bf66','#7b5e8b','#c87a72'],[tones.P,tones.E])
+  const second=outside?480:383
+  row(true,outside?76:54,outside?['S','X',null]:['C','W','L'],['E','P'])
+  line(c,35,second-37,477,second-37,1.6,'#bdbdb9')
+  row(false,second,outside?['L','W','C']:[null,'X','S'],['P','E'])
 }
 export function directory(){
   const [page,c]=plate(2048,1024)

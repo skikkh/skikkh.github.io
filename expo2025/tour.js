@@ -1,3 +1,4 @@
+import {japanWestBlocked} from './japan-board.js'
 import {belgiumBarrier} from './belgium-heart.js'
 import {brazilCourtBlocked} from './brazil-edge.js'
 import {apronBlocks} from './arena-apron.js'
@@ -194,7 +195,7 @@ export function controls(world,canvas,ui){
       const level=rayLevel(x,z)
       if(level!==undefined)return level!==false
     }
-    if(belgiumBarrier(x,z))return false
+    if(japanWestBlocked(x,z)||belgiumBarrier(x,z))return false
     if(hallStandBlocked(x,z))return false
     if(waterReturnsBlocked(x,z)||tablesBlocked(x,z))return false
     if(italianKiosksBlocked(x,z))return false

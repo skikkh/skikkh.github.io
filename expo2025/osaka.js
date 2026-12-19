@@ -380,7 +380,7 @@ function aquaStructure(solid,panes,small){
       }
       lid(at,small,i)
       const inner=1.26,deep=-.923
-      strip(-inner,l,inner,h,deep,[0,0x63908e,0x548883,0x638e7f,0x87a779][i],7)
+      strip(-inner,l,inner,h,deep,[0,0x63908e,0x548883,0x87a779,0x638e7f][i],7)
       for(let j=0;j<4;j++){
         const A=corners[j],B=corners[(j+1)%4]
         const back=([u,y])=>at(u*inner/w,y,deep)
@@ -613,24 +613,84 @@ function aleStand(group,light,walls,mobile){
 function cradleInfo(group,light,trim,mobile){
   const atlas=batch()
   function face(at,x,y,w,h,k=0){
-    const p=(u,v)=>atlas.pt(at(u,v),k,(x+w*u)/2048,(y+h*v)/1728)
+    const p=(u,v)=>atlas.pt(at(u,v),k,(x+w*u)/2048,(y+h*v)/2048)
     atlas.face(p(0,1),p(1,1),p(1,0),p(0,0))
   }
-  face((u,v)=>cradleAt(2.282*u-1.141,2.222-1.379*v,.006),1,1,2046,1234,0xffffff)
-  // 左の枠は映像用。3秒と5秒の間で同じ図を確認。画面の切替周期は不明。
-  const card=(i,off,k)=>{
-    const a=taAngle+i*tau/6,c=Math.cos(a),s=Math.sin(a)
-    function pos(u,v,r=0){
-      const x=off+(.5-u)*.317,d=3.084-.124*(1-v)+r
-      return V(taX+c*d-s*x,1.219+.144*(1-v),taZ+s*d+c*x)
+  // 注記と符号は元の1枚の余白に2倍・1セル5画素で配置。背面・発光部や負荷を増やさず、印刷位置で面を分割する。
+  const print=(l,t,r,b,x,y,w,h)=>face((u,v)=>cradleAt(2.282*((l-1)+(r-l)*u)/2046-1.141,2.222-1.379*((t-1)+(b-t)*v)/1234,.006),x,y,w,h,0xffffff)
+  const paper=(l,t,r,b)=>{if(r>l&&b>t)print(l,t,r,b,1964,926,48,56)}
+  print(1,1,2047,913,1,1,2046,912)
+  print(1,913,1214,1235,1,913,1213,322)
+  let right=1214
+  for(const [l,w,lines] of [
+    [1233.2,50.6,[[931,51.5,1231,1040,145,145]]],
+    [1292,141,[[925,67,1757,1041,282,134]]],
+    [1441.5,51.6,[[932.3,52.3,1397,1034,165,165]]],
+    [1501,168,[[925,35,251,1652,336,70],[960,34,604,1652,336,68],[994,15,952,1652,336,30]]],
+    [1674.8,51.5,[[933,52.45,1581,1034,165,165]]],
+    [1735,177,[[928,33,1298,1652,354,66],[964,28,1666,1652,354,56]]]
+  ]){
+    paper(right,913,l,1235)
+    let bottom=913
+    for(const [y,h,px,py,pw,ph]of lines){
+      paper(l,bottom,l+w,y)
+      print(l,y,l+w,y+h,px,py,pw,ph)
+      bottom=y+h
     }
-    trim.quad(pos(0,1),pos(1,1),pos(1,0),pos(0,0),0xeeeeeb,5)
-    trim.quad(pos(0,0),pos(1,0),pos(1,1,-.228),pos(0,1,-.228),0xd7d9d5,5)
-    face((u,v)=>pos(u,v,.003),k*680+8,1248,672,392,0x000000)
+    paper(l,bottom,l+w,1235)
+    right=l+w
   }
-  card(3,.26,0)
-  card(4,-.61,1)
+  paper(right,913,2047,1235)
+  // 左の枠は映像用。3秒と5秒の間で同じ図を確認。画面の切替周期は不明。
+  // 会期8月7.975秒は手前の接点を挟み左が槽4、右が槽3。窓の右柱に循環・各段・魚種の別々の札が並ぶ。
+  function mount(i){
+    const a=taAngle+i*tau/6,c=Math.cos(a),s=Math.sin(a)
+    return (x,y,d)=>V(taX+c*(3.19+d)-s*x,y,taZ+s*(3.19+d)+c*x)
+  }
+  function legend(i,idx){
+    const local=mount(i)
+    const at=(x,y,d=.0035)=>local(-1.657+x,y,d)
+    const panel=(x,y,w,h,px,py,pw,ph)=>{
+      trim.quad(at(x+w/2,y-h,.002),at(x-w/2,y-h,.002),at(x-w/2,y,.002),at(x+w/2,y,.002),0x363738,5)
+      face((u,v)=>at(x+(.5-u)*w,y-v*h),px,py,pw,ph)
+    }
+    panel(0,1.056,.316,.118,5,1736,655,302)
+    panel(0,.926,.316,.309,670+317*(i-2),1734,308,308)
+    idx.forEach((n,j)=>panel(j%2?-.085:.085,.602-Math.floor(j/2)*.118,.145,.104,1624+n%3*139,1735+(n>2?105:0),130,97))
+  }
+  legend(4,[0,1,2])
+  legend(3,[3,4])
+  legend(2,[5])
+  // 青い傾斜札は蓋の前、別紙は蓋の奥。側面、背、左右の薄い折り返しと底を同じ筐体バッチで作る。
+  function card(i,off,k,back=false){
+    const local=mount(i),w=back?.305:.312,h=back?.196:.145,b=back?1.175:1.216,depth=back?-.675:-.077
+    const pos=(u,v,r=0)=>local(off+(.5-u)*w,b+h*(1-v),depth-(back?.055:.091)*(1-v)+.071*v*(1-v)+r)
+    const [x,y,p,q]=back?[[1623,1947,127,91],[1762,1947,130,91],[1902,1947,135,91]][k]:
+      k===3?[1262,1210,53,28]:k===4?[1340,1210,53,28]:[8+680*k,1248,672,392]
+    let left,right
+    for(let j=0;j<=8;j++){
+      const v=j/8
+      const a=atlas.pt(pos(0,v,.0015),0,x/2048,(y+q*v)/2048)
+      const b=atlas.pt(pos(1,v,.0015),0,(x+p)/2048,(y+q*v)/2048)
+      if(j){
+        const t=(j-1)/8
+        atlas.face(a,b,right,left)
+        trim.quad(pos(0,t),pos(1,t),pos(1,v),pos(0,v),0xd8dcd9,5)
+        for(const side of [0,1])trim.quad(pos(side,t),pos(side,t,.0015),pos(side,v,.0015),pos(side,v),0xdcdedc,13)
+      }
+      left=a;right=b
+    }
+    trim.quad(pos(0,0),pos(1,0),pos(1,1,-.165),pos(0,1,-.165),0xd7d9d5,5)
+    trim.quad(pos(0,1),pos(1,1),pos(1,1,-.165),pos(0,1,-.165),0xe2e3e0,5)
+  }
+  card(4,.614,3)
+  card(4,-.451,0)
+  card(3,.42,1)
+  card(3,-.753,4)
   card(2,.04,2)
+  card(4,-.046,0,true)
+  card(3,.167,1,true)
+  card(2,.05,2,true)
   // 水面の縁にある白枠の注意板。3.070秒の金具と縁を投影。黒い台座の裏は見えない。
   {
     const at=(x,y,z=.0)=>V(352.846+.7738*x+.6335*z,y+.028,-157.320-.6335*x+.7738*z)
@@ -648,7 +708,7 @@ function cradleInfo(group,light,trim,mobile){
     trim.bar(pole(-.144,.146),pole(.144,.146),.008,ivory,6,5)
     const point=(u,v)=>{
       const h=.166+.349*(1-v)
-      return atlas.pt(at((u-.5)*.194-.044*h,h,.004),0, (8+230*v)/2048,(1658+60*u)/1728)
+      return atlas.pt(at((u-.5)*.194-.044*h,h,.004),0, (8+230*v)/2048,(1658+60*u)/2048)
     }
     atlas.face(point(0,1),point(1,1),point(1,0),point(0,0))
     const base=[[.199,-.015],[.196,.031],[.158,.071],[.102,.111],[.046,.116],[.023,.149]]
@@ -665,7 +725,7 @@ function cradleInfo(group,light,trim,mobile){
     fragmentShader:varying+air+`
     uniform sampler2D plaque;
     void main(){
-      vec2 mm=U*vec2(2048.,1728.);
+      vec2 mm=U*vec2(2048.,2048.);
       vec3 ink=texture2D(plaque,U).rgb;
       float d=max(night,smoothstep(.08,.91,after));
       vec2 q=abs(mm-vec2(676.,567.))-vec2(503.,264.);
@@ -676,7 +736,9 @@ function cradleInfo(group,light,trim,mobile){
       float art=col.r*step(101.,mm.x)*step(mm.x,1949.)*step(238.,mm.y)*step(mm.y,899.);
       vec3 tone=ink*(vec3(1.021,1.046,1.078)+ink*(.224*ink-.286));
       vec3 pigment=ink*ink*vec3(1.022,1.069,1.106);
-      vec3 printDay=mix(pigment,tone,art);
+      // 背後の札と図は水槽脇の反射光。発光面は主板の左だけ。
+      float aqua=step(1730.,mm.y)+step(1244.,mm.y)*step(mm.y,1643.);
+      vec3 printDay=mix(mix(pigment,tone,art),mix(pigment,tone,.78),aqua);
       vec3 panel=mix(printDay,mix(ink*ink,ink,.38*art)*vec3(.213,.192,.552),d);
       vec3 monitor=mix(tone,ink*vec3(1.04,1.13,1.21)+vec3(.025,.039,.064),d)+vec3(.011,.016,.022)*edge;
       gl_FragColor=vec4(haze(mix(panel,monitor,glow),P),1.);
@@ -784,8 +846,8 @@ function aquaShoal(group,light,mobile){
   // 各面の割当は撮影順と三角ガラスの位置から推定。端の点検扉側には窓を増設しない。
   fish(1,0,.372,.552,2.4);fish(1,4,.329,.793,1.1);fish(1,4,.286,.340,4.6)
   fish(2,3,.512,.395,1.6);fish(2,3,.451,.603,4.26);fish(2,3,.471,.812,6.17)
-  fish(3,0,.378,.354,1.51);fish(3,4,.313,.572,4.78);fish(3,4,.284,.820,2.16)
-  fish(4,2,.286,.352,.68);fish(4,1,.336,.587,4.15,2);fish(4,1,.359,.818,4.05,1)
+  fish(4,0,.378,.354,1.51);fish(4,4,.313,.572,4.78);fish(4,4,.284,.820,2.16)
+  fish(3,2,.286,.352,.68);fish(3,1,.336,.587,4.15,2);fish(3,1,.359,.818,4.05,1)
   const clock=wrap(0)
   const material=new T.ShaderMaterial({uniforms:{...light.uniforms,swim:clock},vertexColors:true,allowOverride:false,side:T.DoubleSide,
     vertexShader:varying+`

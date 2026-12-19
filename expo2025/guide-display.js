@@ -2,7 +2,7 @@ import {fixedPrint} from './static-memory.js'
 import * as T from './lib/three.module.min.js'
 // 正面の実写から判読できた形と色のみを作図。映像の順序は未確認。
 // 資料86の固定帯は1080×391。判読できないコードや実行可能なリンクは作らない。
-function appFooter(ctx){
+function appFooter(ctx,omitCode=false){
   ctx.fillStyle='#10141f';ctx.fillRect(0,1529,1080,391)
   ctx.textAlign='center';ctx.fillStyle='#f5f7fc';ctx.font='bold 32px sans-serif'
   ctx.fillText('EXPO 2025 大阪・関西万博公式アプリのダウンロードはこちら',540,1593,1020)
@@ -12,7 +12,7 @@ function appFooter(ctx){
   ctx.textAlign='left'
   for(const [x,name] of [[48,'EXPO 2025 Visitors'],[603,'NaviLens']]){
     ctx.strokeStyle='#c1def2';ctx.lineWidth=5
-    ctx.strokeRect(x,1722,115,115)
+    if(!omitCode)ctx.strokeRect(x,1722,115,115)
     ctx.fillStyle='#f4f7ff';ctx.font='bold 27px sans-serif'
     ctx.fillText(name,x+142,1772,264)
   }
@@ -230,4 +230,96 @@ export function guideDisplay(mesh,id,light,w,h,mid,d){
   screen.position.set(0,mid,-d)
   screen.rotation.y=Math.PI
   mesh.add(screen)
+}
+
+// Inochi-35・Kaze-49 の正面各一場面。表示文・コード・切替時刻は補間しない。
+// 資料86の上608・中央2枠297・下608、固定帯391。露出差は保護ガラス側に分離。
+function observedNotice(id){
+  const source=document.createElement('canvas')
+  source.width=540;source.height=1088
+  const c=source.getContext('2d')
+  c.scale(.5,.5)
+  function block(x,y,w,h,fill){
+    c.fillStyle=fill;c.fillRect(x,y,w,h)
+  }
+  function wash(x,y,w,h,colors){
+    const g=c.createLinearGradient(x,y,x+w*.18,y+h)
+    colors.forEach((col,i)=>g.addColorStop(i/(colors.length-1),col))
+    block(x,y,w,h,g)
+  }
+  function shape(fill,points){
+    c.beginPath()
+    for(const [x,y] of points)c.lineTo(x,y)
+    c.closePath();c.fillStyle=fill;c.fill()
+  }
+  block(0,0,1080,1920,'#182233')
+  if(id===4){
+    // 緑傘脇。上部は濃紺、中央右は淡い灰紫、下部左に赤紫の区画。
+    wash(0,0,1080,608,['#1d3048','#384969','#182438'])
+    shape('#53688a',[[0,304],[309,318],[407,552],[0,550]])
+    wash(0,616,528,297,['#7684a5','#465a7b','#9baacd'])
+    wash(552,616,528,297,['#a0a1bf','#868fac','#728ca1'])
+    wash(0,921,1080,608,['#6586ac','#14457b','#4d79a5'])
+    block(0,921,496,205,'#95a5c5')
+    block(0,1126,496,100,'#532747')
+    shape('#26476b',[[499,921],[845,921],[1004,1081],[710,1190],[499,1158]])
+    shape('#89a7c1',[[0,1297],[221,1225],[475,1268],[565,1332],[1080,1394],[1080,1529],[0,1529]])
+    block(489,1401,506,62,'#375888')
+  }else{
+    // L07横。上段右端の赤と青の図形、中央右上の青帯。下段コードの模様は未確認。
+    wash(0,0,1080,608,['#ecf0fa','#f9fbff','#e4f2ff'])
+    shape('#eaacb3',[[676,608],[733,475],[821,389],[907,337],[857,445],[795,522],[815,608]])
+    shape('#9c465c',[[738,526],[770,518],[809,574],[790,608],[746,582]])
+    shape('#83434e',[[813,436],[837,421],[862,460],[853,483]])
+    shape('#567683',[[874,355],[910,330],[924,355],[903,395],[871,391]])
+    shape('#4d89b4',[[934,419],[990,466],[1061,526],[1034,591],[956,543]])
+    block(0,616,528,297,'#f1f5fb')
+    block(552,616,528,297,'#daeff9')
+    wash(552,616,528,76,['#82c4ee','#448fc2'])
+    wash(0,921,1080,608,['#223249','#394658','#edf6ff','#e8f1fc'])
+    block(0,995,1080,534,'#eff6fe')
+  }
+  appFooter(c,true)
+  // 写真の傘や樹木の像は固定せず、色面を横切る明暗だけを近似。
+  const glass=c.createLinearGradient(0,0,1080,id===4?240:35)
+  const stops=id===4?[[0,'#a4bde220'],[.31,'#e2edff20'],[.58,'#141e352b'],[1,'#17253660']]:
+    [[0,'#182534b8'],[.14,'#29456085'],[.4,'#a1b7e925'],[.7,'#e0f4ff12'],[1,'#448a9929']]
+  for(const [x,col] of stops)glass.addColorStop(x,col)
+  block(0,0,1080,1920,glass)
+  // 同一テクスチャの余白に脚の印刷を格納。発光面とは別の材質で使用。
+  c.clearRect(0,1920,1080,256)
+  c.translate(25,1940)
+  c.fillStyle='#263444';c.font='italic 900 38px sans-serif';c.textAlign='left'
+  c.fillText('KEIRIN',48,38,164)
+  c.strokeStyle='#216cb3';c.lineWidth=9
+  for(const [u,v,a,b] of [[82,132,49,82],[183,100,34,53]]){
+    c.beginPath();c.ellipse(u,v,a,b,.48,0,Math.PI*2);c.stroke()
+  }
+  return source
+}
+
+export function observedTerminal(root,light,id,x,z,yaw,mid,offset,foot){
+  const tex=new T.Texture()
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  function add(name,w,h,u,y,d,kind,left,top,right,bottom){
+    const g=new T.PlaneGeometry(w,h),uv=g.attributes.uv
+    for(let i=0;i<uv.count;i++){
+      uv.setXY(i,(left+uv.getX(i)*(right-left))/1080,1-(bottom-uv.getY(i)*(bottom-top))/2176)
+    }
+    const m=light.material(kind,tex,kind===11?[1.06,1.03,1.03]:[1.55,1.54,1.62])
+    const p=new T.Mesh(g,m)
+    p.name='縦型案内'+id+'・'+name
+    p.position.set(x+s*d+c*u,y,z+c*d-s*u)
+    p.rotation.y=yaw
+    p.onBeforeRender=(_r,_s,_c,_g,material)=>{
+      if(material!==m||tex.image)return
+      tex.image=observedNotice(id)
+      tex.anisotropy=innerWidth<800?4:8
+      fixedPrint(tex)
+      tex.needsUpdate=true
+    }
+    root.add(p)
+  }
+  add('正面',.6849,1.2176,0,mid,offset,11,1,1,1079,1919)
+  add('脚',.244,.209,.176,id===9?.287:.226,foot,10,25,1940,273,2156)
 }

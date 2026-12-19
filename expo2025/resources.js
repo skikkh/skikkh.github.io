@@ -138,13 +138,35 @@ function restoreBytes(buffer,[,size,lag,width]){
     for(let i=0;i<size;i+=span){
       const stop=Math.min(i+span,size),length=(stop-i)/width
       temp.set(bytes.subarray(i,stop))
-      for(let j=0;j<width;j++){
-        let d=i+j
-        for(let k=j*length,end=k+length;k<end;k++,d+=width)bytes[d]=temp[k]
+      if(width===4){
+        for(let j=0,d=i;j<length;j++,d+=4){
+          bytes[d]=temp[j];bytes[d+1]=temp[length+j]
+          bytes[d+2]=temp[length*2+j];bytes[d+3]=temp[length*3+j]
+        }
+      }else if(width===2){
+        for(let j=0,d=i;j<length;j++,d+=2){bytes[d]=temp[j];bytes[d+1]=temp[length+j]}
+      }else{
+        for(let j=0;j<width;j++){
+          let d=i+j
+          for(let k=j*length,end=k+length;k<end;k++,d+=width)bytes[d]=temp[k]
+        }
       }
     }
   }
-  if(lag)for(let i=lag;i<size;i++)bytes[i]+=bytes[i-lag]
+  // 4成分の差分は独立に復元し、各8ビットを越える桁上がりを隣に漏らさない。
+  if(lag===4&&!(size%4)){
+    const data=new Uint32Array(buffer)
+    let lo=0,hi=0
+    for(let i=0;i<data.length;i++){
+      const x=data[i]
+      lo=(lo+(x&0xff00ff))&0xff00ff
+      hi=(hi+((x>>>8)&0xff00ff))&0xff00ff
+      data[i]=lo|(hi<<8)
+    }
+  }else if(lag===1){
+    let sum=0
+    for(let i=0;i<size;i++)bytes[i]=sum=(sum+bytes[i])&255
+  }else if(lag)for(let i=lag;i<size;i++)bytes[i]+=bytes[i-lag]
   return buffer
 }
 // 従来の版と一致する起動データだけが対象。取得・展開の失敗時は残りの試行で元ファイルを使う。

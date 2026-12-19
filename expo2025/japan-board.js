@@ -35,44 +35,126 @@ export function japanBoard(meshes,light){
   if(shape.boundingSphere)shape.boundingSphere.radius+=1.973
  }
  m.userData.japanLevel=true
+ // 678-0/1、677-0/1。最前列の天端だけを点群の断面中央値に合わせる。
+ const fence=new Set([21621,7750,14887,21431,21487,25157,7694,21635,14971,21519,17405,21533,6915,15042,14901,21459,17291,4832,11237,21473,17339,14831,15056,15027])
+ for(const id of fence){
+  const cap=3*(id+2),high=at(cap).y
+  const pts=[0,1,2,3,4,5].map(i=>at(cap+i))
+  for(let i=3*(id-12);i<cap+6;i++){
+   const v=a[i]
+   if(Math.abs(p.getY(v)-high)<.001&&pts.some(u=>u.x===p.getX(v)&&u.z===p.getZ(v)))p.setY(v,2.1)
+  }
+ }
  const pos=[],uv=[],idx=[],remove=[],board=[]
  let offset,baseY,width,capY
  const put=(p,u,v)=>{pos.push(p.x,p.y,p.z);uv.push(u,v);board.push(offset,p.y-baseY,v===0&&width>0?1+capY-p.y:width)}
  // 分割された板の側面を、同一直線の木口部材に限ってまとめる。
  const ends=new Map([[30390,[15180,15181,15183,15186,15187,15188,15190]],[30391,[15198,15200,15204,15206,15207,15208]],[30970,[15510,15512,15515,15516,15517,15519,15522,15523,15524]],[30971,[15488,15489,15490,15493,15495,15496,15498,15500]],[48266,[24118,24119,24120,24124,24125,24126,24128]],[48267,[24136,24138,24141,24145,24146]],[49138,[24554,24557,24558,24559,24560,24565,24566,24567]],[49139,[24581,24582,24583,24586,24587,24588]],[49238,[24604,24606,24608,24610,24611,24614,24616]],[49239,[24622,24626,24627,24632,24633]]])
- for(const [id,left,right]of units){
+ // 678-0。左右の上段と中央の二段目、既存の水平面2枚を取り替える。
+ const tops=new Map([[5939,5945],[5953,5959],[5967,5975],[5981,5989],[5995,6003],[6009,6017],[6023,6031],[6037,6045],[6051,6059],[6065,6073],[6079,6087],[6093,6099],[6107,6113],[6121,6127],[6135,6143],[6149,6157],[6163,6173],[6179,6187],[6193,6201],[6207,6217],[6225,6237],[6243,6251],[6257,6265],[6271,6279],[6386,6394],[6400,6408],[6414,6422],[6428,6436],[6442,6450],[6581,6587],[6595,6601],[6609,6615],[6623,6629],[6639,6645],[6653,6659],[6665,6669],[6683,6689],[6701,6709],[6715,6723],[6729,6737],[6743,6751],[6757,6765],[6771,6779],[6893,6901]])
+ // 奥の既存面が途中で分かれている木口も、同じ位置の面だけをひとつにまとめる。
+ const seams=new Map([[4791,[4791,4792]],[17358,[17358,17359]],[15635,[15635,15636,15637,15638]],[15585,[15585,15586,15587,15588]],[15535,[15535,15536,15537,15538]],[15485,[15484,15485,15486,15487]],[15434,[15434,15435,15436,15437]],[15159,[15159,15160,15161]],[15195,[15194,15195,15196,15197]],[15256,[15256,15257,15258,15259]],[17499,[17499,17500,17501,17502]],[17443,[17443,17444,17445,17446]],[17581,[17581,17582,17583,17584]],[19573,[19573,19574,19575,19576]],[19503,[19503,19504,19505,19506]],[19448,[19448,19449,19450,19451]],[20964,[20964,20965,20966,20967]],[20893,[20893,20894,20895]],[20805,[20805,20806,20807]],[20863,[20863,20864,20865]],[20735,[20735,20736,20737]],[19730,[19730,19731,19732]],[21499,[21499,21500]],[8481,[8481,8482,8483]],[8534,[8534,8535,8536,8537]],[8584,[8584,8585,8586,8587]],[8634,[8634,8635,8636,8637]],[8684,[8684,8685,8686]],[8727,[8727,8728,8729,8730]],[8370,[8370,8371,8372]]])
+ const extra=[[4791,[4798,4800,4801,4802],[4793,4794,4795]],[17358,[17353,17355],[17343,17344,17345,17346,17360,17361,17362]],[15635,[],[]],[15585,[],[]],[15535,[],[]],[15434,[],[]],[15159,[],[]],[15256,[],[]],[17499,[17526,17527,17528,17529,17535,17536,17537],[17503,17505,17509,17511,17514]],[17443,[17469,17470,17471,17472,17473,17474,17475,17476,17477,17478,17479,17480,17481,17482,17483],[17447,17448,17449,17450,17451,17452,17453,17454,17455,17456,17457,17458,17459]],[17581,[17566,17567,17568,17569,17570,17571,17572,17573,17574,17575,17576,17577,17578,17579,17580],[17585,17586,17587,17588,17589,17590,17591,17592,17593,17594,17595,17596]],[19503,[19528,19531,19532,19534,19538,19541,19542],[19512,19517]],[19448,[19473,19474,19475,19476,19477,19478,19479,19480,19481,19482,19483,19484,19485,19486,19487],[19452,19453,19454,19455,19456,19457,19458,19459,19460,19461,19462,19463]],[20964,[20996,20997,20998,20999,21000,21001,21002,21003,21004,21005,21006,21007,21008,21009,21010,21011,21012,21013,21014,21015,21016,21017,21018,21019,21021,21022,21023,21024],[20976,20977,20978,20979,20980,20981,20982,20983,20984,20985,20986,20987,20988,20989,20990,20991,20992,20993]],[20893,[20889,20890,20892],[20900,20901,20902,20903,20904,20905,20906,20907,20908,20910,20911,20912,20915]],[20805,[20801,20802,20804],[20816,20820,20823,20824]],[20863,[20859,20860,20862],[20879,20880,20886,20887]],[20735,[20730,20731,20732],[20742,20743,20744,20745,20746,20747,20748,20749,20750,20751,20752,20753,20754,20755,20757,20758]],[19730,[19726,19727,19729],[19740,19742,19750,19751]],[21499,[21493,21494,21495,21496,21497,21498],[21501,21502,21503,21504,21505,21506]],[8481,[],[]],[8534,[],[]],[8584,[],[]],[8634,[],[]],[8684,[],[]],[8727,[],[]],[8370,[],[]]]
+ for(const [id,left,right]of units.concat(extra)){
   const f=3*id,q=at(f),r=at(f+1),s=at(f+2)
   const n=r.clone().sub(q).cross(s.clone().sub(q)).normalize()
   const axis=new T.Vector3(n.z,0,-n.x).normalize()
-  const points=[0,1,2,3,4,5].map(i=>at(f+i))
+  const source=seams.get(id)
+  const low=fence.has(id)
+  const points=source?source.flatMap(k=>[at(3*k),at(3*k+1),at(3*k+2)]):[0,1,2,3,4,5].map(i=>at(f+i))
   const base=points.slice().sort((a,b)=>a.dot(axis)-b.dot(axis))
   const origin=base[0].clone()
-  const w=base[5].clone().sub(origin).dot(axis)
+  const w=base.at(-1).clone().sub(origin).dot(axis)
   const lo=Math.min(...points.map(v=>v.y)),hi=Math.max(...points.map(v=>v.y))
-  if(w<.298||w>.537||Math.abs(n.y)>.006||hi-lo<2.26)return
+  if(w<.298||w>.537||Math.abs(n.y)>.006||hi-lo<(id===4791?.82:2.26))return
   const span=end=>points.filter(v=>Math.abs(v.clone().sub(origin).dot(axis)-end)<.012).sort((a,b)=>a.y-b.y)
   const L=span(0),R=span(w)
   if(L.length<2||R.length<2)return
-  offset=(id*137%443)/443
+  const cap=low?id+2:tops.get(id)
+  offset=(id*137%443)/443+(low?4:source?6:cap?2:0)
   baseY=Math.max(lo,0)
   width=w;capY=hi
   const corner=(u,top,z)=>L.at(top?-1:0).clone().lerp(R.at(top?-1:0),u/w).addScaledVector(n,-z)
+  // 4K 23.12秒の板先。板の天端はそのまま、アルミの見付の上だけを下げる。
+  const drop=low?.067:cap?.08:0
+  const reach=low?.092:source?.147:.2,inner=reach+.012
+  const sill=id===17358?.31:id===15535?2.061:lo
+  if(sill>lo+.001){
+   const i=pos.length/3
+   for(const [a,h]of [[0,0],[w,0],[w,1],[0,1]]){
+    const v=corner(a,0,0)
+    if(h)v.y=sill
+    put(v,a,1)
+   }
+   idx.push(i,i+1,i+2,i,i+2,i+3)
+  }
   const rect=(a,b,u,z,channel)=>{
    const i=pos.length/3
-   for(const [x,d,y]of [[a,u,0],[b,z,0],[b,z,1],[a,u,1]])put(corner(x,y,d),channel===0?d:x,channel)
+   for(const [x,d,y]of [[a,u,0],[b,z,0],[b,z,1],[a,u,1]]){
+    const v=corner(x,y,d)
+    if(channel>=3&&y)v.y-=drop
+    // 既存の天端20810だけ、奥へごくわずかな下り勾配がある。
+    if(id===20805&&y)v.y-=.00046*d/inner
+    // 七間の下端は奥に入るほど既存の斜面が高い。板間の奥も同じ勾配に合わせる。
+    if(!y&&source&&id>=8370&&id<=8727)v.y=.782867-.0294752*(v.z-70)+.000005
+    if(!y&&sill>lo+.001)v.y=sill
+    put(v,channel===0?d:x,low&&channel===0?.25:channel)
+   }
    idx.push(i,i+1,i+2,i,i+2,i+3)
   }
   // 先端の積層部。板間に見えるアルミ面を下げる。
   const firstWide=axis.x*(origin.x-397)+axis.z*(origin.z-82)<0
-  const x=firstWide?.12:.09,y=w-(firstWide?.09:.12)
+  // 幅36cm前後の低い板の金属には幅約25cmが見える。設計図の上階の板厚と分ける。
+  const lip=low?.06:source?Math.max(.054,(w-.25)/2):0
+  const x=lip||(firstWide?.12:.09),y=w-(lip||(firstWide?.09:.12))
   for(const [l,r] of [[0,x],[y,w]]){
    const count=Math.round((r-l)/.03)
-   for(let j=0;j<count;j++)rect(l+j*.03,l+(j+1)*.03,0,0,j===0||j===count-1?1:2)
+   const layer=lip?(r-l)/count:.03
+   for(let j=0;j<count;j++)rect(l+j*layer,l+(j+1)*layer,0,0,j===0||j===count-1?1:2)
   }
-  rect(x,x,0,.2,0);rect(y,y,.2,0,0)
+  rect(x,x,0,reach,0);rect(y,y,reach,0,0)
   // 両縁を返し中央はわずかに奥へ。両板間の金属と木目を分離する。
-  rect(x,x+.009,.2,.212,4);rect(x+.009,y-.009,.212,.212,3);rect(y-.009,y,.212,.2,4)
-  remove.push(f,f+3)
+  rect(x,x+.009,reach,inner,4);rect(x+.009,y-.009,inner,inner,3);rect(y-.009,y,inner,reach,4)
+  if(cap){
+   // 原面の後端は板ごとに方位・幅が異なる。既設の側面を動かさず、四隅を共有。
+   const back=[]
+   for(let i=0;i<6;i++){
+    const b=at(3*cap+i)
+    if(q.clone().sub(b).dot(n)>2&&!back.some(c=>c.equals(b)))back.push(b)
+   }
+   back.sort((a,b)=>a.dot(axis)-b.dot(axis))
+   const far=u=>back[0].clone().lerp(back[1],u/w)
+   const down=v=>{v.y-=drop;return v}
+   const front=(u,d=0)=>corner(u,1,d)
+   const face=(a,b,c,d,k)=>{
+    const i=pos.length/3
+    for(const v of [a,b,c,d])put(v,v.clone().sub(origin).dot(axis),k)
+    idx.push(i,i+1,i+2,i,i+2,i+3)
+   }
+   const triangle=(a,b,c,k)=>{
+    const i=pos.length/3
+    for(const v of [a,b,c])put(v,v.clone().sub(origin).dot(axis),k)
+    idx.push(i,i+1,i+2)
+   }
+   for(const [u,outer]of [[x,0],[y,w]]){
+    triangle(front(outer),front(u),front(u,reach),1)
+    face(front(outer),front(u,reach),far(u),far(outer),1)
+    triangle(front(u,reach),far(u),down(front(u,reach)),2)
+   }
+   // 中央の金属を縁の折りに接続。後端は既設側の高さに戻す。
+   for(const [l,r,z0,z1]of [[x,x+.009,reach,inner],[x+.009,y-.009,inner,inner],[y-.009,y,inner,reach]])
+    face(down(front(l,z0)),down(front(r,z1)),far(r),far(l),3)
+   remove.push(3*cap,3*cap+3)
+  }
+  if(source)for(const j of source)remove.push(3*j)
+  else remove.push(f,f+3)
+  if(sill>lo+.001){
+   const i=pos.length/3
+   for(const [a,d]of [[x,0],[x,reach],[x+.009,inner],[y-.009,inner],[y,reach],[y,0]]){
+    const v=corner(a,0,d);v.y=sill;put(v,a,3)
+   }
+   for(let j=1;j<5;j++)idx.push(i,i+j,i+j+1)
+  }
   const pair=[left,right].map((side,i)=>ends.has(2*id+i)?side.concat(ends.get(2*id+i)):side)
   for(const side of pair)for(const j of side){
    for(let i=0;i<3;i++){
@@ -87,7 +169,7 @@ export function japanBoard(meshes,light){
  for(const list of [[8367,8366,8368,8369],[8379,8373,8374,8375,8376,8377,8378,8380,8381],[8577,8572,8573,8574,8575,8576,8578,8579,8580,8581,8582,8583],[8720,8715,8716,8717,8718,8719,8721,8722,8723,8724,8725,8726],[8550,8538,8539,8540,8541,8542,8543,8544,8545,8546,8547,8548,8549,8551,8552],[8652,8638,8639,8640,8641,8642,8643,8644,8645,8646,8647,8648,8649,8650,8651],[8741,8731,8732,8733,8734,8735,8736,8737,8738,8739,8740,8742,8743,8744,8745],[8628,8622,8623,8624,8625,8626,8627,8629,8630,8631,8632,8633],[8532,8522,8523,8524,8525,8526,8527,8528,8529,8530,8531,8533],[8602,8588,8589,8590,8591,8592,8593,8594,8595,8596,8597,8598,8599,8600,8601],[8497,8484,8485,8486,8487,8488,8489,8490,8491,8492,8493,8494,8495,8496],[8480,8478,8479],[8689,8687,8688,8690,8691,8692,8693,8694,8695],[8677,8672,8673,8674,8675,8676,8678,8679,8680,8681,8682,8683],[24285,24284],[24278,24268,24269,24270,24271,24272,24273,24274,24275,24276,24277,24279,24280],[24201,24191,24192,24193,24194,24195,24196,24197,24198,24199,24200,24202,24203,24204,24205],[24221,24210,24211,24212,24213,24214,24215,24216,24217,24218,24219,24220],[24258,24249,24250,24251,24252,24253,24254,24255,24256,24257],[24244,24231,24232,24233,24234,24235,24236,24237,24238,24239,24240,24241,24242,24243],[24099,24085,24086,24087,24088,24089,24090,24091,24092,24093,24094,24095,24096,24097,24098],[24110,24105,24106,24107,24108,24109,24111,24112],[24054,24045,24046,24047,24048,24049,24050,24051,24052,24053,24055,24056,24057,24058,24059],[24069,24064,24065,24066,24067,24068,24070,24071,24072,24073,24074,24075],[24510,24499,24500,24501,24502,24503,24504,24505,24506,24507,24508,24509],[24482,24471,24472,24473,24474,24475,24476,24477,24478,24479,24480,24481,24483,24484,24485],[24664,24653,24654,24655,24656,24657,24658,24659,24660,24661,24662,24663,24665,24666,24667],[24678,24673,24674,24675,24676,24677,24679,24680],[24547,24541,24542,24543,24544,24545,24546,24548],[24535,24521,24522,24523,24524,24525,24526,24527,24528,24529,24530,24531,24532,24533,24534],[24419,24409,24410,24411,24412,24413,24414,24415,24416,24417,24418,24420,24421,24422,24423],[24442,24428,24429,24430,24431,24432,24433,24434,24435,24436,24437,24438,24439,24440,24441],[24172,24157,24158,24159,24160,24161,24162,24163,24164,24165,24166,24167,24168,24169,24170,24171],[24184,24178,24179,24180,24181,24182,24183,24185,24186],[24381,24376,24377,24378,24379,24380,24382,24383],[24365,24356,24357,24358,24359,24360,24361,24362,24363,24364,24366,24367,24368,24369,24370],[24399,24388,24389,24390,24391,24392,24393,24394,24395,24396,24397,24398,24400,24401,24402],[24451,24448,24449,24450,24452,24453,24454,24455],[24305,24294,24295,24296,24297,24298,24299,24300,24301,24302,24303,24304,24306,24307,24308],[24324,24314,24315,24316,24317,24318,24319,24320,24321,24322,24323,24325,24326],[15265,15260,15261,15262,15263,15264,15266,15267,15268,15269,15270,15271],[15254,15241,15242,15243,15244,15245,15246,15247,15248,15249,15250,15251,15252,15253,15255],[15154,15147,15148,15149,15150,15151,15152,15153,15155,15156,15157,15158],[15168,15162,15163,15164,15165,15166,15167,15169],[15573,15560,15561,15562,15563,15564,15565,15566,15567,15568,15569,15570,15571,15572,15574],[15624,15610,15611,15612,15613,15614,15615,15616,15617,15618,15619,15620,15621,15622,15623],[15473,15459,15460,15461,15462,15463,15464,15465,15466,15467,15468,15469,15470,15471,15472],[15445,15438,15439,15440,15441,15442,15443,15444,15446,15447,15448,15449],[15597,15589,15590,15591,15592,15593,15594,15595,15596,15598,15599,15600],[15544,15539,15540,15541,15542,15543,15545,15546,15547,15548,15549,15550],[15774,15760,15761,15762,15763,15764,15765,15766,15767,15768,15769,15770,15771,15772,15773],[15650,15639,15640,15641,15642,15643,15644,15645,15646,15647,15648,15649],[15748,15739,15740,15741,15742,15743,15744,15745,15746,15747,15749,15750],[15673,15660,15661,15662,15663,15664,15665,15666,15667,15668,15669,15670,15671,15672,15674],[15694,15689,15690,15691,15692,15693,15695,15696,15697,15698,15699,15700],[15719,15710,15711,15712,15713,15714,15715,15716,15717,15718,15720,15721,15722,15723,15724],[15790,15785,15786,15787,15788,15789,15791,15792,15793,15794,15795,15796],[15806,15803,15804,15805,15807,15808],[17048,17046,17047,17049],[17025,17022,17023,17024,17026,17027,17028,17035,17036,17037,17038,17039,17040,17041,17042]]){
   const q=at(3*list[0]),r=at(3*list[0]+1),s=at(3*list[0]+2)
   const N=r.sub(q).cross(s.sub(q)),axis=new T.Vector3(N.z,0,-N.x).normalize()
-  offset=(list[0]*137%443)/443; width=-1; baseY=2.06
+  offset=(list[0]*137%443)/443+([8480,8532,8577,8628,8720,8677,8367].includes(list[0])?8:0); width=-1; baseY=2.06
   let low=Infinity
   for(const j of list)for(let i=0;i<3;i++)low=Math.min(low,at(j*3+i).dot(axis))
   for(const j of list){
@@ -98,11 +180,64 @@ export function japanBoard(meshes,light){
    remove.push(j*3)
   }
  }
- // 暗い立上がり（9401/9402）を変色させず、天端の三面だけを別の受光にする。
+ // 手前の見通せる三間。678-0のu850・920前後と678-1の横材を両側の実面に合わせる。
+ for(const [x,y,z,X,Y,Z]of [[341.031803,1.287,73.171989,340.447316,1.287,73.391601],[340.789188,1.287,75.07133,340.248701,1.287,75.293751],[340.650414,1.287,76.939588,340.068715,1.287,77.206816]]){
+  const a=new T.Vector3(x,y,z),b=new T.Vector3(X,Y,Z),n=b.clone().sub(a).normalize()
+  const across=new T.Vector3(-n.z,0,n.x),k=pos.length/3
+  for(let j=0;j<6;j++){
+   const t=j*Math.PI/3
+   for(let i=0;i<2;i++){
+    const v=(i?b:a).clone().addScaledVector(n,i?-.001:.001).addScaledVector(across,.006*Math.cos(t))
+    pos.push(v.x,y+.006*Math.sin(t),v.z);uv.push(0,7);board.push(0,0,0)
+   }
+   const h=k+2*j,r=k+2*((j+1)%6)
+   idx.push(h,h+1,r+1,h,r+1,r)
+  }
+ }
+ // 677-0右端と677-1中央の奥。板間の5区画を同じ原面でガラスと屋根裏に分離する。
+ for(let j=21121;j<=21170;j++){
+  for(let i=0;i<3;i++){
+   const v=at(j*3+i)
+   idx.push(pos.length/3);pos.push(v.x,v.y,v.z);uv.push(0,9);board.push(0,0,6.805-v.y)
+  }
+  remove.push(j*3)
+ }
+ // 678-1で実際に黒い腰壁が見える。上端と奥の面から分ける。
+ for(const j of [9401,9402]){
+  for(let i=0;i<3;i++){
+   const v=at(j*3+i)
+   idx.push(pos.length/3);pos.push(v.x,v.y,v.z);uv.push(0,8);board.push(0,0,0)
+  }
+  remove.push(j*3)
+ }
  for(const j of [9403,9404,9405]){
   for(let i=0;i<3;i++){
    const pt=at(j*3+i)
    idx.push(pos.length/3);pos.push(pt.x,pt.y,pt.z);uv.push(0,5);board.push(0,0,0)
+  }
+  remove.push(j*3)
+ }
+ // 677-1の南奥。木の側面のみを受け直す。奥の開口・ガラス・金属は現状のまま。
+ for(const j of [20317,20318,20319,20320,20321,20093,20094,20095,20096,20097,20098,19757,19758,19759,19760,19771,19772,19773,19774]){
+  for(let i=0;i<3;i++){
+   const v=at(j*3+i)
+   idx.push(pos.length/3);pos.push(v.x,v.y,v.z);uv.push(0,12);board.push(0,0,0)
+  }
+  remove.push(j*3)
+ }
+ // 外周の脚元。677-0、677-1の板の脇に露出する部分と678-1の奥の立上がり。
+ for(const j of [9406,9407,9397,9398,9399,9400]){
+  for(let i=0;i<3;i++){
+   const v=at(j*3+i)
+   idx.push(pos.length/3);pos.push(v.x,v.y,v.z);uv.push(0,j>=9406?10:11);board.push(0,0,0)
+  }
+  remove.push(j*3)
+ }
+ // 左上の板間。既設のガラス面だけを同じ頂点で受け直す。背後の屋根は残す。
+ for(let j=6805;j<=6830;j++){
+  for(let i=0;i<3;i++){
+   const v=at(3*j+i)
+   idx.push(pos.length/3);pos.push(v.x,v.y,v.z);uv.push(0,6);board.push(0,0,11.584-v.y)
   }
   remove.push(j*3)
  }
@@ -119,9 +254,12 @@ export function japanBoard(meshes,light){
   vec3 n=normalize(cross(dFdx(P),dFdy(P)));
   float graze=abs(dot(n,normalize(cameraPosition-P)));
   float on=max(night,smoothstep(.15,.8,after));
+  float tier=floor(.5*boardLocal.x);
+  float splitTip=1.-step(.5,abs(tier-1.));
+  float seed=boardLocal.x-2.*tier;
   vec2 face=vec2(P.y,U.x);
   if(U.y>1.5)face=face.yx;
-  vec3 fibre=texture2D(wood,face*vec2(.161,.51)+vec2(boardLocal.x,.79*boardLocal.x)).rgb;
+  vec3 fibre=texture2D(wood,face*vec2(.161,.51)+vec2(seed,.79*seed)).rgb;
   float tone=clamp(.7+.56*dot(fibre,vec3(.44,.42,.14)),.58,1.27);
   // 側板の縦のラミナの境。解像しない距離では細い筋を省く。
   float u=U.x/.122;
@@ -130,7 +268,7 @@ export function japanBoard(meshes,light){
   float grain=1.-smoothstep(.035,.22,pixel);
   if(U.y>1.5)tone*=.804;
   if(U.y<.5)tone*=1.-.24*seam*grain;
-  tone*=.935+.11*boardLocal.x;
+  tone*=.935+.11*seed;
   vec3 day=vec3(.761,.679,.567)*tone*(.667+.39*max(0.,dot(n,sun)));
   // 677-1、679-0。上段の木は日中の空からの光を受け、芯材は暗いまま。
   float upper=step(2.0,P.y-boardLocal.y);
@@ -159,7 +297,7 @@ export function japanBoard(meshes,light){
    vec3 outside=day;
    float depth=abs(U.x);
    float rise=smoothstep(.035,1.73,depth);
-   float age=texture2D(wood,vec2(P.y*.104,U.x*.416)+vec2(boardLocal.x)).g;
+   float age=texture2D(wood,vec2(P.y*.104,U.x*.416)+vec2(seed)).g;
    float upperEdge=1.-smoothstep(38.97,40.3,radius);
    float baseEdge=smoothstep(50.0,52.4,radius);
    float footShadow=smoothstep(.0,2.14,height);
@@ -172,10 +310,11 @@ export function japanBoard(meshes,light){
    middle+=vec3(.073,.089,.114)*smoothstep(12.,20.,-radial.y)*(1.-smoothstep(25.,34.,-radial.y));
    middle*=mix(vec3(1.),vec3(.884,.882,.942),smoothstep(27.,36.,-radial.y));
    // 高い板の面は平面で、木の縦目と灰茶の風化。上縁と奥の接触陰を狭く分ける。
-   float woodVar=texture2D(wood,vec2(P.y*.045,U.x*.452)+vec2(.43,1.)*boardLocal.x).r;
+   float woodVar=texture2D(wood,vec2(P.y*.045,U.x*.452)+vec2(.43,1.)*seed).r;
    float weather=(age-.31)*.318+(woodVar-.32)*.498;
+   weather-=splitTip*.174; // 元画像の平均分。望遠・近接でも白く飽和させない。
    float lam=floor(depth/.122);
-   float toneStep=fract(lam*.61803+boardLocal.x*9.2);
+   float toneStep=fract(lam*.61803+seed*9.2);
    float edgeAO=.67+.33*smoothstep(.005,.074,depth);
    float cornerShadow=1.-.187*smoothstep(1.37,1.94,depth);
    float grainTone=1.+(.249*(toneStep-.5)+weather*1.42)*(1.-smoothstep(.106,.474,pixel));
@@ -186,9 +325,34 @@ export function japanBoard(meshes,light){
    // 677-1の南寄りの木、679-0の北側の木。頂部ほど白っぽく、板奥ほど濃く見える。
    crown*=mix(vec3(1.),vec3(.944,.934,.939),smoothstep(1.,12.,radial.y));
    // 軒の角を向いた一枚のみ色の残る板。678-0の中央から右寄りで見える。
-   if(abs(boardLocal.x-0.54627540)<.0001)crown=vec3(.955,.848,.825);
+   if(abs(seed-0.54627540)<.0001)crown=vec3(.955,.848,.825);
    crown*=tone*edgeAO*cornerShadow*grainTone*capShade;
    crown*=.943+.114*abs(n.x);
+   if(splitTip>.5){
+    // 板奥に沿って陰を深く。ラミナの細い境が読めない距離も、木の広い濃淡は残す。
+    float band=depth*(4.35+.84*seed)+seed*3.;
+    float g=fract(band);
+    float vari=mix(fract(floor(band)*.618+seed*17.),fract((floor(band)+1.)*.618+seed*17.),smoothstep(.24,.76,g));
+    float fade=1.-smoothstep(.66,1.92,pixel);
+    float shade=smoothstep(.16,1.36,depth);
+    float base=mix(.79,.99,smoothstep(.98,4.81,height));
+    // 既存のヒノキ材のR平均.599、G平均.465。明部で濃淡を飽和させない。
+    float marks=(vari-.5)*.328+(woodVar-.599)*1.16+(age-.465)*.73;
+    float patina=1.+clamp(marks,-.255,.18)*fade*(.44+.56*smoothstep(.11,.46,pixel));
+    float high=smoothstep(7.71,8.2,P.y+topDistance);
+    // 二段目の側面は奥の暗部から縁の明部に戻る。中央の角の一枚は木の色を残す。
+    float recess=mix(.52,.18,high)*shade;
+    // 左のガラス越しに見える木の縁と右の板列では、側面から見える木の奥行が異なる。
+    float south=high*smoothstep(78.,81.,P.z);
+    float pocket=smoothstep(.73,1.06,depth);
+    recess+=south*.072*pocket;
+    patina=mix(1.,patina,1.-.266*south);
+    if(abs(seed-.54627540)<.0001)recess=.096*shade;
+    float gain=mix(1.316,1.22,high);
+    gain=mix(gain,1.039,south);
+    if(abs(seed-.54627540)<.0001){gain=1.012;patina=mix(1.,patina,.35);}
+    crown*=patina*(1.-recess)*gain*base;
+   }
    day=mix(mix(middle,baseWood,baseEdge),crown,upperEdge);
    day=mix(day,outside,smoothstep(373.,380.,P.x));
   }
@@ -201,7 +365,109 @@ export function japanBoard(meshes,light){
    panel*=mix(.54,1.,smoothstep(.095,.17,edge))*(U.y>3.5?.74:1.);
    panel+=vec3(.11,.118,.124)*spec*(1.-on*.82);
   }
+  if(splitTip>.5&&U.y>.5){
+   // 上段の明るい木口と引っ込んだ芯。夜の光源と色温度は既定のまま。
+   float top=smoothstep(5.4,10.1,P.y);
+   vec3 endWood=mix(vec3(.882,.798,.724),vec3(.827,.796,.816),top);
+   if(U.y<2.5)panel=mix(panel,endWood*(.986+.075*seed)*(U.y>1.5?.924:1.),.82*(1.-on));
+   else panel*=1.+.47*top*(1.-on);
+  }
   if(U.y>4.5)panel=mix(vec3(.683,.642,.622),vec3(.17,.125,.097),on);
+  // 678-0手前の奥に回り込む七間。前縁まわりと背後で側板への入射に差がある。
+  if(tier>3.5)panel=mix(day*(.825+.282*smoothstep(.9,2.3,U.x))*(.946+.085*smoothstep(2.4,4.27,P.y)),lit,on);
+  if(tier>1.5&&tier<3.5){
+   float groundRow=1.-step(2.5,tier);
+   float heightRatio=smoothstep(.08,2.38,height);
+   if(U.y<.5){
+    // 678-0の手前は単板の表面を広く見せる。距離で痩せる縦目と端の陰を分離。
+    float weather=(fibre.r-.599)*.48+(fibre.g-.465)*.135;
+    float lipShadow=1.-.144*smoothstep(1.64,2.17,U.x);
+    float heel=1.-smoothstep(.0,.57,height);
+    vec3 natural=mix(vec3(.667,.514,.475),vec3(.879,.779,.744),heightRatio);
+    float around=smoothstep(68.8,77.3,P.z);
+    natural+=vec3(-.037,.038,.102)*around;
+    natural-=mix(vec3(.061,.032,.013),vec3(.128,.119,.087),heightRatio)*(1.-around);
+    natural*=.96+.08*seed+clamp(weather,-.139,.126);
+    natural*=lipShadow*(1.-.118*heel)*(1.-.041*seam*grain);
+    if(U.y>.125)natural*=1.-.476*smoothstep(.0,.092,U.x);
+    if(groundRow>.5){
+     // 傘、帯付きの銀覆いと箱の近くで、低い部分へ届く光を抑える。足元の影は建物側だけ。
+     vec2 u=P.z<71.?vec2(339.79,70.27):P.z<77.?vec2(338.64,71.89):P.z<94.?vec2(340.254,92.94):vec2(340.04,95.11);
+     vec2 b=P.z<69.?vec2(338.095,66.422):P.z<77.?vec2(337.03,74.05):P.z<85.?vec2(337.11,80.57):P.z<93.?vec2(337.78,89.21):vec2(339.71,97.46);
+     vec2 nearBox=P.xz-u,nearPole=P.xz-b;
+     float cloth=1.-smoothstep(.28,2.58,dot(nearBox,nearBox));
+     float parasol=1.-smoothstep(1.21,9.,dot(nearPole,nearPole));
+     // 678-0の傘と銀覆いの左右。板先側の陰と奥の反射光が重なる。
+     natural*=1.-.12*cloth*(1.-smoothstep(.63,1.58,height))-.075*parasol;
+     natural*=.965+.085*smoothstep(65.1,66.99,P.z)-.05*smoothstep(73.6,78.4,P.z);
+     float root=1.-smoothstep(.006,.144,height);
+     natural*=1.-.083*root;
+     // 正面に回り込む陰と、細い金属が近接する側の暗部。
+     float over=smoothstep(1.25,1.88,U.x);
+     float borrow=smoothstep(68.4,70.25,P.z)*(1.-smoothstep(74.,77.36,P.z));
+     natural*=1.-(.126-.078*borrow)*over*(1.-smoothstep(1.24,2.16,height));
+    }else{
+     natural=mix(vec3(.672,.566,.533),vec3(.842,.77,.772),heightRatio)
+             *(.986+.065*seed+clamp(weather,-.12,.101))*(1.-.214*smoothstep(.78,2.5,U.x));
+     natural+=vec3(.015,.054,.103)*smoothstep(92.,98.,P.z);
+    }
+    panel=mix(natural,lit,on);
+   }else if(U.y<2.5){
+    vec3 stripe=vec3(.812,.704,.647)*(.902+.12*heightRatio+.065*seed);
+    if(groundRow>.5){
+     float back=1.-smoothstep(.045,.112,U.x);
+     stripe*=1.-.33*back*(.64+.36*heightRatio);
+    }else stripe+=vec3(-.012,.039,.088)*smoothstep(91.,99.,P.z);
+    panel=mix(stripe,lit,on);
+   }else{
+    // 678-1 三連の金属。奥の接触陰から外側へ反射が広がる。677-1は掠めた見え方。
+    float across=sat((U.x-.061)/max(.142,boardLocal.z-.122));
+    float slim=1.-smoothstep(.26,.74,graze);
+    vec3 core=mix(vec3(.143,.128,.138),vec3(.368,.388,.438),sqrt(across));
+    core*=.76+.33*smoothstep(.0,1.84,height);
+    core=mix(core,vec3(.364,.286,.263)*(.866+.286*heightRatio),.85*slim);
+    if(groundRow<.5)core=mix(vec3(.202,.196,.244),vec3(.48,.487,.519),across)*(.842+.158*heightRatio);
+    panel=mix(core*(U.y>3.5?.713:1.),panel,on);
+   }
+  }
+  if(U.y>5.5&&U.y<6.5){
+   // 678-0 左上。ガラス上端から下へ約1mは空、以下は奥の梁と影。
+   float d=boardLocal.z;
+   float soft=clamp(fwidth(d),.025,.25);
+   float through=1.-smoothstep(.985-soft,1.025+soft,d);
+   vec3 ray=normalize(P-cameraPosition);
+   vec3 skyLight=atmosphere(ray)*vec3(.82,.923,.945);
+   vec3 reflected=atmosphere(reflect(ray,n));
+   vec3 dark=mix(vec3(.108,.107,.121),vec3(.04,.031,.021),on);
+   dark+=reflected*(.085+.065*(1.-graze));
+   panel=mix(dark,mix(skyLight,reflected,.14),through);
+   panel*=.62+.38*smoothstep(.015,.059+soft,d);
+  }
+  if(U.y>6.5&&U.y<7.5)panel=mix(vec3(.859,.786,.713),vec3(.206,.137,.078),on)*(.748+.282*max(n.y,0.));
+  if(U.y>7.5&&U.y<8.5){
+   float top=.782867-.0294752*(P.z-70.);
+   float edge=1.-smoothstep(.0,.038+fwidth(P.y),abs(top-P.y));
+   panel=mix(vec3(.146,.131,.142)+edge*vec3(.122,.107,.113),vec3(.043,.036,.029),on);
+  }
+  if(U.y>8.5&&U.y<9.5){
+   vec3 ray=normalize(P-cameraPosition);
+   float soft=clamp(fwidth(P.y),.03,.18);
+   float band=smoothstep(4.7-soft,4.81+soft,P.y);
+   vec3 glass=vec3(.502,.617,.662)+.263*atmosphere(reflect(ray,n));
+   panel=mix(mix(vec3(.197,.184,.178),glass,band),vec3(.066,.052,.046),on);
+  }
+  if(U.y>9.5&&U.y<10.5){
+   // X341.13 Z89.84。木板下端の影は周囲の点群でも茶色を残している。
+   float nearEnd=smoothstep(89.46,89.79,P.z);
+   vec3 contact=mix(vec3(.103,.101,.119),vec3(.523,.389,.361)*(.784+.209*smoothstep(.03,.31,P.y)),nearEnd);
+   panel=mix(contact,mix(vec3(.061,.046,.034),vec3(.836,.476,.219)*(.79+.19*foot),nearEnd),on);
+  }
+  if(U.y>11.5)panel=mix(vec3(.769,.728,.757)*(.78+.22*smoothstep(4.58,7.51,P.y)),vec3(.222,.137,.075),on);
+  if(U.y>10.5&&U.y<11.5){
+   // 678-1の木の奥の垂直面。前縁とは別に反射光が届く。
+   float wall=smoothstep(80.82,81.41,P.z)*(1.-smoothstep(86.32,88.49,P.z));
+   panel=mix(mix(vec3(.159,.148,.145),vec3(.677,.598,.579),wall)*(.756+.288*smoothstep(.24,.69,P.y)),vec3(.068,.047,.029),on);
+  }
   gl_FragColor=vec4(haze(panel,P),1.);
  }`})
  const result=new T.Mesh(geo,mat)
@@ -213,12 +479,44 @@ export function japanBoard(meshes,light){
 }
 
 // 677-0/1、678-0/1、西の外周。器具の中身は見えないため布の外形と帯、脚だけ。
+// 677・678で確認した仮設。描画と同じ座標と向きを歩行にも使う。
+const parasols=[[338.095,66.422,-.23],[337.03,74.05,-.13],[337.11,80.57,0],[337.78,89.21,.16],[339.71,97.46,.31]]
+const tied=[[339.79,70.27,-.2],[340.254,92.94,.21]]
+const crates=[[342.64,58.06,-.417],[338.64,71.89,-.16],[340.04,95.11,.31]]
+const stillage=[330.53,91.061,-.084]
+const rails=[[331.226,98.808],[333.185,99.287],[335.04,100.464],[336.954,101.431],[338.94,102.379],[340.721,103.409],[342.595,104.511]]
+const stops=[]
+function restrict([x,z,a],u,d){
+ stops.push([x,z,Math.cos(a),Math.sin(a),u,d])
+}
+for(const p of parasols)restrict(p,.536,.527)
+for(const p of tied)restrict(p,.359,.359)
+for(const p of crates)restrict(p,.355,p[1]<60?.622:.548)
+restrict(stillage,.373,.941)
+for(let i=1;i<rails.length;i++){
+ const [x,z]=rails[i-1],[a,b]=rails[i],angle=Math.atan2(z-b,a-x)
+ restrict([.5*(x+a),.5*(z+b),angle],.5*Math.hypot(a-x,b-z),.024)
+ restrict([x,z,angle],i<3?.126:.031,.339)
+ if(i===rails.length-1)restrict([a,b,angle],.031,.339)
+}
+export function japanWestBlocked(x,z){
+ if(x<329||x>344||z<57||z>106)return false
+ for(let i=0;i<stops.length;i++){
+  const box=stops[i],u=x-box[0],d=z-box[1]
+  if(Math.abs(u)>1.76||Math.abs(d)>1.76)continue
+  const a=Math.max(0,Math.abs(u*box[2]-d*box[3])-box[4])
+  const b=Math.max(0,Math.abs(d*box[2]+u*box[3])-box[5])
+  if(a*a+b*b<.18*.18)return true
+ }
+ return false
+}
 function japanWest(meshes,light){
+ const tarp=[.49,.495,.542]
  const pos=[],rgb=[],idx=[],kinds=[],silver=[.645,.712,.804],foot=[.135,.147,.183],black=[.038,.039,.05]
- const white=[.899,.888,.937],steel=[.391,.418,.497],wood=[.274,.13,.074]
+ const white=[.907,.88,.915],steel=[.391,.418,.497],wood=[.274,.13,.074]
  function face(points,color){
   const j=pos.length/3
-  for(const p of points){pos.push(...p);rgb.push(...color);kinds.push(color===silver?1:color===white||color===tie?2:0,0)}
+  for(const p of points){pos.push(...p);rgb.push(...color);kinds.push(color===tarp?3:color===silver?1:color===white||color===tie?2:0,0)}
   for(let i=2;i<points.length;i++)idx.push(j,j+i-1,j+i)
  }
  function loft(rows,color,caps=true){
@@ -244,7 +542,7 @@ function japanWest(meshes,light){
   })),col)
  }
  // 678-0の台には四隅のブロック、中央の支柱受け、前面の引手がある。布の折山と裾は別の層。
- const dark=[.064,.065,.079],tie=[.587,.568,.59],rim=[.512,.541,.59]
+ const dark=[.134,.143,.168],tie=[.587,.568,.59],rim=[.512,.541,.59]
  function tube(a,b,r,c,n=6){
   const p=new T.Vector3().fromArray(a),z=new T.Vector3().fromArray(b).sub(p).normalize()
   const axis=(Math.abs(z.y)>.95?new T.Vector3(1,0,0):new T.Vector3(0,1,0)).cross(z).normalize(),v=z.clone().cross(axis)
@@ -258,37 +556,47 @@ function japanWest(meshes,light){
  }
  const arc=(p,t,R,h)=>p(R*Math.cos(t),h,R*Math.sin(t))
  // 斜めから見える前後のひだ。短い上覆いは支柱に開いた長い生地の上を回る。
- function hem(p,ph,levels,period,steps){
+ function hem(p,ph,levels,period,steps,top=false){
   const n=period*steps
-  loft(levels.map(([h,r,flute,ruffle,shift])=>Array.from({length:n},(_,i)=>{
+  loft(levels.map(([h,r,flute,ruffle,shift],row)=>Array.from({length:n},(_,i)=>{
    const a=i*2*Math.PI/n
-   const k=Math.cos(a*period+.49*Math.sin(a*3+ph)),s=.5-.5*k
-   const sag= .48*Math.cos(a*3+ph)+.36*Math.sin(a*5-ph)+.16*Math.cos(a*7.)
-   const v=r-flute*s+.026*Math.sin(a*3+ph)*r/.4
-   return arc(p,ph-a+shift*s+.014*Math.cos(2*a),v,h+ruffle*(.49*sag+1.18*s-.54))
+   const fold=a*period+.71*Math.sin(a*3+ph)+.23*Math.cos(5*a-.61*ph)
+   const k=Math.cos(fold),s=.5-.5*k
+   const sag=.48*Math.cos(a*3+ph)+.36*Math.sin(a*5-ph)+.16*Math.cos(a*7.)
+   const hLow=Math.max(0,Math.min(1,(1.74-h)*1.55))
+   const tilt=.101*Math.sin(2*a+ph)*Math.min(1,Math.abs(h-1.74)*1.6)
+   const v=r-flute*s+.014*Math.sin(a*3+ph)*r/.4+.025*hLow*Math.sin(a*4+ph)
+   const height=h+ruffle*(.56*sag+1.08*s-.56)
+   const angle=ph-a+shift*s+.014*Math.cos(2*a)+tilt
+   const q=arc(p,angle,v,height)
+   if(!top)return q
+   // 両側に山、前後に折り込み。裾の高さはひだごとに異なる。
+   const f=Math.max(0,Math.min(1,(h-2.59)*2.54))
+   const u=Math.cos(angle),z=Math.sin(angle)
+   return p(u*v*(1.-.31*f),height+f*(.106*Math.abs(z)-.131*Math.abs(u)),z*v+f*.084*Math.tanh(4*z))
   })),white,false)
  }
- for(const [x,z,a] of [[338.095,66.422,-.23],[337.03,74.05,-.13],[337.11,80.57,0],[337.78,89.21,.16],[339.71,97.46,.31]]){
+ for(const [x,z,a] of parasols){
   const p=local(x,z,a),ph=(z*12.43)%6
   box(p,0,0,1.016,1.025,-.004,.049,black)
-  box(p,0,0,1.01,1.02,.224,.237,foot)
+  box(p,0,0,1.01,1.02,.187,.211,foot)
   for(const t of [-1,1]){
    box(p,t*.504,0,.027,1.045,.04,.224,dark)
    box(p,0,t*.507,.984,.03,.04,.224,dark)
    box(p,t*.504,0,.027,1.045,.221,.227,rim)
    for(const k of [-1,1]){
     const u=t*.242,d=k*.242
-    box(p,u,d,.446,.443,.044,.202,foot)
-    sleeve(p,u,d,[[.236,.133],[.247,.132],[.268,.102]],rim,10)
-    sleeve(p,u,d,[[.251,.079],[.27,.08]],dark,10)
+    box(p,u,d,.446,.443,.044,.245,foot)
+    sleeve(p,u,d,[[.237,.133],[.246,.132],[.251,.102]],steel,10)
+    sleeve(p,u,d,[[.251,.089],[.26,.089]],foot,10)
     tube(p(u-.084,.219,d),p(u-.079,.267,d),.013,rim)
     tube(p(u+.084,.219,d),p(u+.079,.267,d),.013,rim)
     tube(p(u-.079,.267,d),p(u+.079,.267,d),.013,rim)
    }
-   for(const d of [-.252,.252]){
-    box(p,t*.521,d,.018,.083,.108,.203,rim)
-    for(const k of [-1,1])tube(p(t*.536,.14,d+k*.049),p(t*.559,.079,d+k*.047),.009,steel)
-    tube(p(t*.559,.079,d-.047),p(t*.559,.079,d+.047),.009,steel)
+   for(const d of [.165]){
+    box(p,t*.521,d,.018,.083,.115,.213,dark)
+    for(const k of [-1,1])tube(p(t*.536,.167,d+k*.049),p(t*.559,.087,d+k*.047),.009,steel)
+    tube(p(t*.559,.087,d-.047),p(t*.559,.087,d+.047),.009,steel)
    }
   }
   sleeve(p,0,0,[[.039,.1],[.275,.098],[.339,.069],[1.526,.061]],black,10)
@@ -296,68 +604,83 @@ function japanWest(meshes,light){
   for(let j=0;j<8;j++){
    const t=j*Math.PI/4+ph
    const pt=(u,y,d)=>arc(p,t+u,d,y)
-   tube(pt(0,.747,.286),pt(0,1.423,.237),.047,black)
-   tube(pt(.14,.76,.294),pt(.14,1.386,.27),.021,dark)
+   tube(pt(0,.747,.265),pt(0,1.423,.229),.055,black)
+   tube(pt(.19,.757,.278),pt(.214,1.353,.277),.033,dark)
    tube(pt(0,.758,.286),pt(0,.897,.061),.016,steel)
   }
   // 上の小さな山は二つ、下の房は谷と交互に出る。
-  hem(p,ph,[[1.085,.505,.174,.145,.196],[1.205,.493,.202,.091,.167],[1.765,.362,.076,.008,.011],[2.024,.402,.144,.02,-.107],[2.654,.375,.161,.053,-.189],[2.925,.248,.093,.067,.012]],11,4)
-  band(p,1.748,.039,.373,tie,26)
-  for(let i=0;i<6;i++)band(p,1.745+.012*i,.005,.376,i===0||i===4?rim:tie,18)
-  hem(p,ph+.128,[[2.54,.458,.16,.099,.18],[2.646,.426,.142,.073,.107],[2.945,.299,.115,.049,.021],[2.988,.205,.093,.046,0],[2.922,.048,.008,.027,0]],8,4)
+  hem(p,ph,[[1.148,.501,.173,.187,.128],[1.238,.485,.164,.142,.123],[1.559,.409,.126,.067,.099],[1.749,.349,.051,.006,.021],[1.84,.382,.123,.017,-.029],[2.204,.415,.170,.031,-.119],[2.662,.352,.143,.049,-.206],[2.893,.201,.093,.082,.059]],13,5)
+  band(p,1.741,.024,.351,tie,32)
+  band(p,1.748,.004,.353,rim,32)
+  hem(p,ph+.128,[[2.543,.462,.152,.175,.131],[2.67,.418,.134,.119,.095],[2.928,.31,.091,.072,.045],[2.974,.227,.068,.053,0],[2.918,.038,.008,.027,0]],10,5,true)
   sleeve(p,0,0,[[2.806,.098],[2.962,.077]],white,8)
  }
  // 銀色の覆いは上が丸く、細い首を帯で絞っている。覆いの下の黒い脚を残す。
- for(const [x,z,a] of [[339.79,70.27,-.2],[340.254,92.94,.21]]){
+ for(const [x,z,a] of tied){
   const p=local(x,z,a)
   box(p,0,0,.386,.52,-.005,.082,black)
   for(const j of [-1,1])box(p,0,j*.165,.13,.099,.077,.254,foot)
   const rows=[[.087,.313,.087],[.199,.384,.099],[.391,.357,.103],[.636,.295,.098],[.813,.134,.028],[.863,.114,.028],[1.048,.244,.074],[1.325,.283,.075],[1.426,.222,.053],[1.478,.167,.03],[1.49,.046,.017]]
   loft(rows.map(([h,r,w],k)=>Array.from({length:24},(_,i)=>{
    const t=-i*Math.PI/12
-   return arc(p,t-.472*Math.cos(2.32*h)+.045*Math.sin(i*17+k),r-w*(.55+.45*Math.cos(10*t+.53*k))+.016*Math.cos(k*5+i),h+.037*Math.sin(2*t+k)*Math.sin(2.2*h))
+   return arc(p,t-.632*Math.cos(2.32*h)+.088*Math.sin(i*17+k),r-w*(.415+.457*Math.cos(10*t+.53*k))+.023*Math.cos(k*5+i),h+.044*Math.sin(2*t+k)*Math.sin(2.2*h))
   })),silver,true)
   band(p,.801,.055,.149,tie,14)
  }
- // 上端が少し丸い覆いを横と縦に締めている。下端には皺がたまる。
- function wrapping(p,w,l,y,h,pallet=false){
-  const rows=[[0,.542,.072],[.087,.522,.051],[.228,.508,.049],[.453,.49,.027],[.521,.461,.002],[.572,.49,.02],[.824,.505,.045],[.966,.505,.032],[1,.463,.027]]
-  const cloth=pallet?[.319,.312,.342]:silver
-  const corner=(j,t,s,q,k)=>{
+ // 677-0。手前の布は帯で絞られ、右に折りたたんだ余りが出る。帯も同じ断面で縫い合わせる。
+ function covered(p,w,l,y,h,pallet=false){
+  const rows=[[0,.542,.056],[.061,.523,.042],[.173,.511,.047],[.315,.509,.045],[.437,.483,.025],[.486,.465,.009],[.491,.455,.002],[.513,.455,.002],[.518,.465,.007],[.61,.495,.018],[.814,.501,.03],[.963,.504,.023],[1,.47,.017]]
+  const cloth=pallet?tarp:silver
+  const corner=(j,t,s,r,k)=>{
    const a=corners[j],b=corners[(j+1)%4]
-   const u=(1.-t)*a[0]+t*b[0],z=(1.-t)*a[1]+t*b[1]
-   const ripple=Math.sin(t*23.+j*1.584+s*7.45)*.53+Math.sin(t*59.+2.76*s)*.47
-   const radius=q+k*ripple*Math.min(1.,t*10.,(1.-t)*10.)
-   const pinch=pallet?.43+.14*s:radius
-   const dy=.046*(Math.cos(2*u+z)*.52+Math.sin(5*z+u)*.48)
-   return p(u*w*pinch,y+(h-y)*s+dy,z*l*radius)
-  }
-  const pp=rows.map(([s,r,b])=>corners.flatMap((_,j)=>Array.from({length:10},(_,k)=>corner(j,k*.1,s,r,b))))
-  loft(pp,cloth,false)
-  for(let j=0;j<40;j++)face([pp[8][j],pp[8][(j+1)%40],p(0,h+.023,0)],cloth)
-  const shape=(s,r)=>corners.flatMap((_,j)=>Array.from({length:6},(_,k)=>corner(j,k/6,s,r,.001)))
-  loft([shape(.482,.501),shape(.534,.5)],black,false)
-  if(!pallet){
-   for(const i of [-1,1]){
-    const side=rows.map(([s,r])=>[p(i*(w*r+.009),y+(h-y)*s,-.011-.053*s),p(i*(w*r+.009),y+(h-y)*s,.016-.053*s)])
-    for(let j=1;j<side.length;j++)face([...side[j-1],side[j][1],side[j][0]],dark)
+   const u=(1-t)*a[0]+t*b[0],z=(1-t)*a[1]+t*b[1]
+   const taper=Math.max(0,Math.min(1,t*9,(1-t)*9))
+   const ripple=(.62*Math.cos(t*26.5+j*1.584+s*7.45)+.38*Math.sin(t*58.7+2.76*s))*taper
+   const radius=r+k*ripple,cap=Math.max(0,(s-.516)/.484)
+   const slack=Math.sin(Math.min(1,s/.485)*Math.PI)
+   if(pallet){
+    // 帯の上は薄く立てた一枚。下半分は右の角へ寄り、余りを折り込んでいる。
+    const fan=Math.max(0,z),head=Math.min(1,cap*2)
+    const crease=.013*Math.sin(10*z-3*s)*slack-.006*Math.cos(7*z+7*s)*cap
+    const broad=.352-.276*head-.054*slack
+    const X=u*(broad+crease-.024*Math.sin(10*s-1.54*z)*slack)-.027-.029*head+.045*fan*slack
+    const Z=z*(.938-.134*cap)+.057+.038*cap+slack*fan**4*(.153-.109*u)
+    const Y=y+(h-y)*s+.011*cap*z+.006*ripple*slack+.013*(1-s)*z
+    return p(X,Y,Z)
    }
-   box(p,0,-.045,.99*w,.031,h+.018,h+.025,foot)
+   const hem=(1-s)*Math.max(0,1-3*s)
+   const dy=(.018+.024*slack)*(.58*Math.cos(2*u+z)+.42*Math.sin(5*z+u))+.017*ripple*hem
+   return p(u*w*radius,y+(h-y)*s+dy,z*l*radius)
   }
+  // 受け面と同じ頂点を使い、締め帯の中央で布との交差を起こさない。
+  const n=12,pp=rows.map(row=>corners.flatMap((_,j)=>Array.from({length:n},(_,k)=>corner(j,k/n,...row))))
+  for(let j=1;j<pp.length;j++)for(let i=0;i<n*4;i++){
+    const k=(i+1)%(n*4),a=pp[j-1],b=pp[j]
+    const line=!pallet&&(i===6||i===30)
+    face([a[i],a[k],b[k],b[i]],j===7?black:cloth)
+    if(!line)continue
+    const side=i<12? -1:1
+    const edge=(q,offset)=>[q[0]+.008*side,q[1],q[2]+offset]
+    face([edge(a[i],-.012),edge(a[i],.012),edge(b[i],.012),edge(b[i],-.012)],dark)
+  }
+  const top=pp.at(-1)
+  for(let j=0;j<top.length;j++)face([top[j],top[(j+1)%top.length],p(pallet?-.068:0,h+.016,0)],cloth)
+  if(!pallet)box(p,0,0,.97*w,.024,h+.015,h+.022,foot)
  }
- for(const [x,z,a]of [[342.64,58.06,-.417],[338.64,71.89,-.16],[340.04,95.11,.31]]){
+ for(const [x,z,a]of crates){
   const p=local(x,z,a)
   const l=z<60?1.16:.998
   box(p,0,0,.607,l-.08,-.004,.114,foot)
-  wrapping(p,.661,l,.064,1.039)
+  covered(p,.661,l,.057,1.039)
  }
- const pallet=local(330.53,91.061,-.084)
+ const pallet=local(...stillage)
  for(let i=-2;i<=2;i++)box(pallet,0,i*.404,.705,.103,-.003,.13,wood)
+ for(const d of [-1,1])box(pallet,d*.277,0,.095,1.794,.009,.029,wood)
  box(pallet,0,0,.732,1.812,.127,.159,wood)
- wrapping(pallet,.741,1.796,.157,1.512,true)
+ covered(pallet,.741,1.796,.156,1.877,true)
  // 斜めに並ぶ可搬柵。画面奥で間隔を読めなくなる手前まで。
  const rimMetal=[.074,.087,.099]
- const post=[[331.226,98.808],[333.185,99.287],[335.04,100.464],[336.954,101.431],[338.94,102.379],[340.721,103.409],[342.595,104.511]]
+ const post=rails
  for(const [j,[x,z]] of post.entries()){
   const [X,Z]=post[j+1]||post[j-1]
   const p=local(x,z,Math.atan2(z-Z,X-x))
@@ -403,19 +726,50 @@ function japanWest(meshes,light){
   float lit=sat(dot(n,sun)),edge=pow(1.-sat(dot(n,v)),5.);
   vec3 shade=mix(vec3(.74,.75,.79),vec3(.26,.224,.188),late);
   vec3 base=col*(shade+vec3(.68,.636,.598)*(1.-late)*lit);
-  if(U.x>1.5){
+  if(U.x>2.5){
+   float s=(P.y-.156)/1.721;
+   float z=dot(P.xz-vec2(330.53,91.061),vec2(-.08390,.99647));
+   float ridge=z*.42-.98*P.y;
+   float lower=1.-smoothstep(.49,.51,s);
+   float drape=s-.475+.253*pow(max(0.,.625-z),1.74);
+   float ridgeWidth=fwidth(drape);
+   float pull=1.-smoothstep(.004,.039+ridgeWidth,abs(drape));
+   float contact=1.-smoothstep(.009,.046+ridgeWidth,abs(drape+.033));
+   float pinch=(1.-smoothstep(.004,.045+ridgeWidth,abs(drape-.13)))*smoothstep(-.16,.21,drape+.19);
+   float uneven=.04*sin(z*24.+2.76*P.y)*sin(13.*s+1.8*z);
+   float gloss=max(dot(n,vec3(.23,.59,.68)),0.);
+   float top=(.69+.045*sin(ridge*7.)+.098*exp(-56.*abs(ridge+1.21)));
+   float hem=.77+.22*pull+.12*pinch-.18*contact+uneven;
+   float lightCut=mix(top,hem,lower)+.46*gloss+.158*lit;
+   float fan=atan(.5-s,max(.01,.885-z));
+   float fold=fan*35.+1.4*cos(fan*11.+z*.77);
+   float width=fwidth(fold);
+   float flaps=(1.-smoothstep(.73,2.97,width))*lower;
+   lightCut+=flaps*(.066*sin(fold)+.092*pow(.5+.5*sin(fold*.56),6.));
+   float gather=(z-.744*s)*26.;
+   lightCut+=(1.-lower)*(.08*pow(.5+.5*sin(gather),12.)-.029*sin(gather+1.))*(1.-smoothstep(1.2,3.3,fwidth(gather)));
+   lightCut+=.135-.165*smoothstep(.87,.995,s);
+   lightCut+=.086*(1.-smoothstep(.012,.044+fwidth(P.y),abs(P.y-1.753)));
+   vec3 textile=mix(vec3(.925,.966,1.03),vec3(.992,.947,.94),n.z*.5+.5);
+   base=col*textile*lightCut*mix(vec3(1.),vec3(.223,.18,.149),late);
+  }else if(U.x>1.5){
    // 乳白の傘。透過した光で裏側の裾も明るい。
-   float folds=.805+.209*dot(n,vec3(.21,.039,.93))+.093*max(n.y,0.)+.075*sat(dot(n,v));
+   float folds=.886+.163*dot(n,vec3(.21,.039,.93))+.093*max(n.y,0.)+.075*sat(dot(n,v));
    float fine=1.-smoothstep(.001,.006,length(fwidth(P)));
-   float weave=(sin(P.y*921.)+sin((P.x-P.z)*1093.))*.011*fine;
+   float weave=(sin(P.y*921.)+sin((P.x-P.z)*1093.))*.008*fine;
+   float seam=(P.x+.786*P.z)*66.+2.3*sin(3.6*P.y+2.*P.z)+4.*P.y;
+   float shine=(1.-smoothstep(.92,4.,fwidth(seam)))*.061;
+   weave+=shine*(sin(seam)+.55*cos(seam*1.34));
    base=col*mix(vec3(1.055,1.022,1.008)*(folds+.131*lit+weave),vec3(.243,.188,.126)*(.786+.28*lit),late);
   }else if(U.x>.5){
    // 薄い銀色シート。細い折れ筋は主軸に沿わせ、画素より狭いときに減衰させる。
-   vec3 dir=vec3(.396,.092,.976);
+   vec3 dir=normalize(vec3(.47,.153,.981));
    float pleat=dot(P,dir)*126.+2.73*sin(8.26*P.y+P.x*2.)+sin(P.z*16.-P.y*14.77);
    float wrinkle=dot(P,vec3(-.12,.76,.39))*218.+sin(pleat*.4);
-   vec3 wrinkleN=.248*cos(pleat)*(1.-smoothstep(1.3,4.1,fwidth(pleat)))*dir;
-   wrinkleN+=.116*sin(wrinkle)*(1.-smoothstep(.92,3.65,fwidth(wrinkle)))*vec3(0.,.76,.39);
+   float wide=dot(P,vec3(.757,.317,.491))*67.+3.85*sin(5.1*P.y+3.39*P.z)+3.2*cos(3.23*P.x);
+   vec3 wrinkleN=.325*sin(wide)*(1.-smoothstep(1.15,4.18,fwidth(wide)))*vec3(.38,.32,.91);
+   wrinkleN+=.178*cos(pleat)*(1.-smoothstep(1.3,4.1,fwidth(pleat)))*dir;
+   wrinkleN+=.083*sin(wrinkle)*(1.-smoothstep(.92,3.65,fwidth(wrinkle)))*vec3(0.,.76,.39);
    n=normalize(n+wrinkleN-n*dot(n,wrinkleN));
    vec3 r=reflect(-v,n);
    vec3 zenith=atmosphere(normalize(vec3(r.x,max(.032,r.y),r.z)));
@@ -424,13 +778,16 @@ function japanWest(meshes,light){
    vec3 upperProbe=mix(.47*zenith+.847*shade,theatre,east);
    vec3 ground=mix(vec3(.593,.612,.698),vec3(.074,.065,.089),late);
    vec3 probe=mix(ground,upperProbe,smoothstep(-.117,.123,r.y));
-   float a=.25*.25;
+   float a=.296*.296;
    float h=sat(dot(n,normalize(v+sun)));
    float ggx=a*a/max(.00001,pow(1.+h*h*(a*a-1.),2.));
    float shine=lit*(1.-late)*min(.638,.021*ggx);
-   float ao=.779+.221*smoothstep(.0,.152,P.y);
+   // 低い高度角で布と足元、木板の間の暗い帯が映り込む。
+   float screen=(1.-smoothstep(.048,.198,abs(r.y-.074)))*smoothstep(.06,.48,abs(r.x));
+   probe=mix(probe,vec3(.061,.064,.071),screen*.54);
+   float ao=.602+.398*smoothstep(.012,.223,P.y);
    float facing=pow(1.-sat(dot(n,v)),5.);
-   base=(.286*base+(.767+.21*facing)*probe+vec3(.932,.943,1.)*shine)*ao;
+   base=(.348*base+(.682+.21*facing)*probe+vec3(.932,.943,1.)*shine)*ao;
   }else{
    base+=(1.-.72*late)*(.034+.084*edge)*(.63+.37*sat(n.y+.62));
   }

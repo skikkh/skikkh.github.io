@@ -140,11 +140,22 @@ function printFace(k,back=false){
   else arrow(224,136,k===3&&!back?-1:1)
   p.lineWidth=8;p.strokeStyle=ink
   p.beginPath();p.arc(224,327,89,0,Math.PI*2);p.stroke()
+  if(k===3){
+   p.fillStyle=ink;p.beginPath();p.roundRect(159,296,130,55,9);p.fill()
+   p.fillStyle='#f8f8f6'
+   for(const x of [165,197,229,261])p.fillRect(x,302,23,31)
+   for(const x of [181,267]){
+    p.beginPath();p.arc(x,350,13,0,Math.PI*2);p.fill()
+    p.fillStyle=ink;p.beginPath();p.arc(x,350,9,0,Math.PI*2);p.fill()
+    p.fillStyle='#f8f8f6'
+   }
+  }else{
   p.beginPath();p.roundRect(174,270,100,102,14);p.stroke()
   p.fillStyle=ink;p.fillRect(182,282,84,43)
   for(const x of [193,255]){
    p.beginPath();p.arc(x,350,8,0,Math.PI*2);p.fill()
    p.fillRect(x-9,374,18,15)
+  }
   }
   vertical('e Mover',204,638,76)
   if(k>=4){
@@ -160,26 +171,37 @@ function printFace(k,back=false){
    }
   }
   if(k===3){
-   // 134-1の右矢印と158-2の左矢印。文字の読めない停留所名は保留。
-   label('90m',224,889,40)
-   p.fillStyle='#a6a8ab';p.fillRect(42,981,364,3)
-   p.fillStyle='#b1b2b6';p.fillRect(46,1009,356,24)
-   for(let i=0;i<6;i++){
-    const x=70+i*62,red=i===4
-    if(red){
-     p.fillStyle='#cc3a54';p.beginPath();p.roundRect(x-21,1007,42,233,20);p.fill()
+   // East-041の接写とEast-065。赤い縦帯は5、経路の上段は右へ曲がる。
+   label('90m',224,892,52)
+   p.fillStyle='#a6a8ab';p.fillRect(41,982,366,3)
+   p.lineWidth=13;p.lineJoin='round';p.strokeStyle='#a7a9ae'
+   p.beginPath();p.moveTo(361,1033);p.lineTo(55,1033);p.lineTo(55,1012);p.lineTo(396,1012);p.lineTo(396,1033);p.stroke()
+   const red='#cd3855'
+   p.strokeStyle=red;p.beginPath();p.moveTo(319,1042);p.lineTo(319,1031);p.lineTo(385,1031);p.stroke()
+   const stops=['西ゲート北ターミナル','西ゲート南停留所','リング東停留所','東ゲート南停留所','東ゲート北停留所','リング西ターミナル']
+   for(const [i,name] of stops.entries()){
+    const x=[56,122,188,254,319,389][i],selected=i===4
+    if(selected){
+     p.fillStyle=red;p.beginPath();p.roundRect(x-20,1014,40,192,20);p.fill()
     }
-    p.strokeStyle=red?'#ffffff':ink;p.lineWidth=2
-    p.beginPath();p.arc(x,1067,15,0,Math.PI*2);p.stroke()
-    p.fillStyle=red?'#ffffff':ink;p.font='bold 20px sans-serif';p.textAlign='center'
-    p.fillText(String(i+1),x,1074)
+    p.fillStyle='#fff';p.beginPath();p.arc(x,1033,5,0,Math.PI*2);p.fill()
+    p.lineWidth=2;p.beginPath();p.arc(x,1066,16,0,Math.PI*2);p.fill();p.strokeStyle=selected?'#fff':ink;p.stroke()
+    p.fillStyle=selected?red:ink;p.font='bold 23px sans-serif';p.textAlign='center';p.fillText(String(i+1),x,1074)
+    p.fillStyle=selected?'#fff':ink;p.font='bold 13px sans-serif'
+    for(const [j,ch] of Array.from(name).entries()){
+     if(ch==='ー')p.fillRect(x+3,1088+14*j,1.4,12)
+     else p.fillText(ch,x+4,1100+14*j)
+    }
    }
-   // 下段の外形と色点。実写で潰れる細い経路線は描かない。
-   p.lineWidth=3;p.strokeStyle='#7e8085';p.beginPath()
-   for(const [x,y] of [[124,1314],[167,1272],[203,1307],[256,1301],[308,1328],[327,1344],[301,1363],[298,1391],[258,1418],[198,1401],[166,1382],[179,1349]])p.lineTo(x,y)
-   p.closePath();p.stroke()
-   for(const [x,y,color] of [[162,1301,'#727977'],[185,1339,'#818a87'],[212,1370,'#7c9572'],[253,1377,'#73a3c3'],[284,1342,'#cf4355'],[271,1395,'#859099']]){
-    p.beginPath();p.arc(x,y,8,0,Math.PI*2);p.strokeStyle=color;p.stroke()
+   // 図中の小文字と各駅の英文は未判読。
+   p.lineWidth=2;p.strokeStyle='#696e77';p.fillStyle='#e2e4e5';p.beginPath()
+   for(const [x,y] of [[125,1280],[170,1232],[181,1244],[163,1260],[202,1293],[224,1283],[291,1310],[309,1303],[333,1322],[297,1356],[297,1373],[260,1398],[213,1396],[189,1384],[181,1366],[157,1356],[163,1320]])p.lineTo(x,y)
+   p.closePath();p.fill();p.stroke()
+   for(const [x,y,color] of [[154,1276,'#8b936a'],[180,1316,'#7c898d'],[206,1356,'#c16f79'],[225,1320,'#75a5cc'],[228,1342,'#cebf70'],[242,1363,'#81a785'],[288,1346,red]]){
+    p.beginPath();p.arc(x,y,6,0,Math.PI*2);p.fillStyle=color;p.fill()
+   }
+   for(const [i,[x,y]] of [[172,1264],[203,1296],[291,1313],[290,1372],[262,1395],[166,1341]].entries()){
+    p.beginPath();p.arc(x,y,10,0,Math.PI*2);p.fillStyle='#fff';p.fill();p.strokeStyle=i===4?red:'#7c8088';p.stroke()
    }
   }
  }
@@ -258,6 +280,12 @@ function makePosts(scene,light,rows){
   box(.919,2.955,.418,0,1.813,0,edge)
   if(k!==1&&k!==3&&k!==5&&k!==7)box(.894,2.921,.006,0,1.815,-.211,paper)
   for(const sign of [-1,1])box(.005,2.918,.396,.46*sign,1.818,0,paper)
+  // 158-2 左短辺。本文は判読不能、掲示面の区分のみ。
+  if(k===3){
+   for(const [y,h,col]of [[1.30,.53,[.68,.73,.82]],[1.47,.02,[.29,.32,.39]],[1.28,.04,[.59,.17,.22]],[1.11,.14,[.24,.35,.57]]]){
+    box(.003,h,.361,y===1.30?-.465:-.469,y,0,light.material(5,null,col))
+   }
+  }
   const texture=k===2?new T.CanvasTexture(printFace(k)):new T.Texture();texture.anisotropy=4
   const side=new T.Mesh(new T.PlaneGeometry(.889,2.911),light.material(10,texture,[1,1,1]))
   side.position.set(0,1.814,.212);post.add(side);faces.push([texture,side,()=>printFace(k)])

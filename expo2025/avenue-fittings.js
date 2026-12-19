@@ -1,3 +1,4 @@
+import {observedTerminal} from './guide-display.js'
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 
@@ -20,7 +21,7 @@ function frame(S,x,z,a){
  return {p,box,occlude,stop}
 }
 
-// 協会周囲293の正面。距離値、掲示端末の画面、反対面の情報は未同定。
+// 協会周囲293の正面。距離値と反対面の細字は未同定。
 function bus(ctx,x,y,r){
  ctx.save();ctx.translate(x,y);ctx.scale(r/20,r/20)
  ctx.beginPath();ctx.arc(0,0,18.5,0,Math.PI*2);ctx.lineWidth=2
@@ -74,9 +75,9 @@ function directions(ctx){
  }
  arrow(270,38,0);label(127,86,170,'01-06, 08')
  text('トイレ',261,172,13,61);text('Toilets',261,184,8,58);toilets(282,175,13)
- text('e Mover 西ゲート北ターミナル',261,217,12,212);bus(ctx,282,221,14)
- text('e Mover West Gate North Terminal',261,229,8,201)
- text('風の広場',295,258,13,115);text('Wind Plaza',295,271,9,90)
+ text('e Mover ❶西ゲート北ターミナル',261,217,12,214);bus(ctx,282,221,14)
+ text('e Mover West Gate North Terminal',261,229,8,157)
+ text('かぜのひろば',221,258,9,65);text('風の広場',295,258,13,68);text('Wind Plaza',295,271,9,90)
  ctx.fillStyle='#787c80';ctx.fillRect(21,313,276,1)
  arrow(48,355,Math.PI);label(22,398,100,'07')
  arrow(160,449,-Math.PI/2,1.23);toilets(160,606,121)
@@ -99,6 +100,42 @@ function face(S,light,name,geometry,width,height,draw){
  return panel
 }
 
+// Kaze-53、54。06OC95773Aの6。正面は局所−U、貼紙は+V側。
+function moverWest(S,light){
+ const a=.617,{p,box,occlude,stop}=frame(S,-651.105,-407.545,a)
+ box(0,.165,0,.423,.33,.91,foot)
+ box(0,1.84,0,.48,3.02,1.01,white)
+ for(const y of [.341,3.339])box(0,y,0,.498,.022,1.029,iron)
+ for(const v of [-.498,.498])box(-.238,1.84,v,.022,3,.018,iron)
+ occlude(0,0,.423,.91);stop(0,-.335,0,.335,.242)
+ const panel=face(S,light,'西の店舗前・e Mover',new T.PlaneGeometry(.978,2.973),384,1152,ctx=>{
+   ctx.fillStyle="#f3f4f6";ctx.fillRect(0,0,384,1152)
+   ctx.strokeStyle='#363b42';ctx.lineWidth=10
+   ctx.beginPath();ctx.moveTo(257,98);ctx.lineTo(129,98)
+   ctx.moveTo(174,53);ctx.lineTo(129,98);ctx.lineTo(174,143);ctx.stroke()
+   bus(ctx,192,254,77)
+   ctx.save();ctx.translate(192,480);ctx.rotate(Math.PI/2)
+   ctx.fillStyle='#31343b';ctx.textAlign='center';ctx.textBaseline='middle'
+   ctx.font='500 77px sans-serif';ctx.fillText('e Mover',0,0,266);ctx.restore()
+   // 下部の横線と縦の区分。距離・行先の細字、図中の注記は未判読。
+   ctx.strokeStyle='#71777b';ctx.lineWidth=4
+   ctx.beginPath();ctx.moveTo(58,829);ctx.lineTo(324,829)
+   ctx.moveTo(58,849);ctx.lineTo(324,849);ctx.stroke()
+   ctx.lineWidth=3
+   for(const x of [62,116,169,222,275,322]){
+     ctx.beginPath();ctx.moveTo(x,851);ctx.lineTo(x,x===62?998:941)
+     ctx.strokeStyle=x===62?'#599770':'#acb4ba';ctx.stroke()
+   }
+   ctx.save();ctx.translate(197,1045);ctx.rotate(.57)
+   ctx.fillStyle='#d9dfe2';ctx.fillRect(-77,-39,154,78)
+   ctx.strokeStyle='#acb6bc';ctx.strokeRect(-77,-39,154,78);ctx.restore()
+ })
+ panel.position.copy(p(-.242,0,1.84));panel.rotation.y=-Math.PI/2-a
+ // 298-4の短辺の掲示。文字・コードは載せない。
+ box(0,1.798,.507,.441,.526,.005,0xd6dce4)
+ for(const [y,h,t]of [[1.949,.014,0x858997],[1.78,.029,0xa7565c],[1.616,.15,0x859ab3]])box(0,y,.511,.437,h,.004,t)
+}
+
 function wayfinding(S,light){
  const a=.588
  const {p,box,occlude,stop}=frame(S,-694.002,-319.074,a)
@@ -108,12 +145,13 @@ function wayfinding(S,light){
  box(0,.395,0,.54,.032,1.246,iron)
  for(const v of [-.608,.608])box(.249,1.82,v,.035,2.82,.023,iron)
  occlude(0,0,.46,1.16);stop(0,-.47,0,.47,.264)
- const panel=face(S,light,'西交通南・L07案内',new T.PlaneGeometry(1.19,2.806),320,736,directions)
+ const panel=face(S,light,'西交通南・L07案内',new T.PlaneGeometry(1.19,2.806),640,1472,ctx=>{ctx.scale(2,2);directions(ctx)})
  panel.position.copy(p(.261,0,1.82));panel.rotation.y=Math.PI/2-a
  const display=frame(S,-692.914,-320.68,a)
  display.box(0,1.105,0,.276,2.21,.814,white)
- display.box(.148,1.42,0,.022,1.442,.803,0x1b2027)
- display.box(.161,1.42,0,.007,1.36,.742,0x455362)
+ display.box(.148,1.506,0,.022,1.400,.803,0x1b2027)
+ // 294-0。同じ筐体の局所+Xだけ。293-1は別場面で切替順不明。
+ observedTerminal(S.near,light,9,-692.914,-320.68,Math.PI/2-a,1.506,.162,.14)
  display.box(0,.017,0,.301,.034,.85,0xc9c9c9)
  display.occlude(0,0,.28,.82);display.stop(0,-.327,0,.327,.154)
 }
@@ -315,6 +353,7 @@ function terminal(S,light){
 }
 
 export function avenueFittings(section,light){
+ section('西の店舗前・乗場への誘導',S=>moverWest(S,light))
  section('西交通南・案内2基',S=>wayfinding(S,light))
  section('西交通東・乗場の端',S=>terminal(S,light))
  // 55番柱外側は crossed-bamboo.js の実測列で描画・接触を扱う。

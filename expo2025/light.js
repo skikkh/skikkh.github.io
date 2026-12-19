@@ -1212,10 +1212,11 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
         float turning=min(min(76.43-s,s-66.7),min(t+4.14,11.93-t));
         float patchXD=max(regular,turning);
         // 壁手前の左右で素材を切り替える。300mmの帯の両側は各75mmの灰。
-        // 散策57秒。水盤側の白い細粒と長手舗装が弧で接する。39秒のベンチ側は直線へ戻る。
+        // 57秒の水盤側の弧は保持。43～46秒に見える細粒の端を、40・41秒の直線につなぐ。
         float startPool=min(s-8.40438,0.);
-        float endPool=max(25.2-s,0.);
-        float bend=s<21.7?.303*max(s-15.6,0.):2.39136-0.0443314*endPool*endPool;
+        float endPool=max(26.185643-s,0.);
+        float bend=s<21.31396?.37605683*max(s-18.26994,0.):
+          2.39136-.043*max(31.438645-s,0.)-.034182906*endPool*endPool;
         float turnLine=9.73829-sqrt(max(.01,88.5415131-startPool*startPool))+bend;
         float over=min(min(s+.42,42.83-s),min(t-turnLine,6.45-t));
         float reach=clamp(.52*fwidth(patchXD),.00065,.12);
@@ -1235,12 +1236,12 @@ ${paving&&!film?'        marketSky=corridor*(1.-smoothstep(4.1,6.7,abs(t-.29)))*
         vec3 fill=vec3(.453,.294,.222)*(1.+.21*gritDelta.r+.58*grit);
         // 同じ露出の隣り合う小割と白い粒状面。日陰の境を除いた5窓の比は1.13〜1.20。
         // HDfB-tkHlHw 44.845〜47.180。角の手前に粗い茶、仕切りから先は平滑な茶。
-        float smoothEnd=20.461-s+.86532*max(t+1.,-1.33);
+        float smoothEnd=22.21145-s+.85659*max(t+1.,-1.33);
         float afMarket=clamp(.5*fwidth(smoothEnd),.0005,.10);
         float smoothFloor=smoothstep(-afMarket,afMarket,smoothEnd);
         // 同じ明るさにある粗い部分と平滑部の色を分け、目地と粒の見え方を保つ。
-        fill*=1.+vec3(-.073,.30,.77)*corridor;
-        fill=mix(fill,vec3(.396,.371,.407)*(1.+.045*gritDelta.r+.094*grit),smoothFloor);
+        fill*=1.+vec3(-.084,.33,1.045)*corridor;
+        fill=mix(fill,vec3(.402,.388,.456)*(1.+.045*gritDelta.r+.094*grit),smoothFloor);
         grainMat=mix(grainMat*(1.+.14*fine),fill,brown);
         float aa=clamp(.50*fwidth(roll),.0005,.10);
         float alongXD=min(s-.18,66.54-s);
@@ -1263,7 +1264,34 @@ ${paving&&!film?'        marketSky=corridor*(1.-smoothstep(4.1,6.7,abs(t-.29)))*
           float cover=max(0.,min(offset+af,.0044)-max(offset-af,-.0044))/(2.*af);
           grainMat*=1.-.445*cover*smoothstep(-at,at,limit)*fine;
         }
-        float litXD=smoothstep(-af,af,alongXD)*(1.-green);
+${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の各交点から木館まで。細粒の内側で止める。
+        if(s>22.2&&s<28.5&&t>1.6&&t<5.1){
+          vec3 d=s-(vec3(22.4101,25.3186,28.2685)+vec3(-.0007,.0141,.0166)*(t-3.25)
+            -vec3(0.,.025*max(t-3.7,0.),.024*max(3.1-t,0.)));
+          vec3 cut=max(vec3(0.),min(d+af,.0044)-max(d-af,-.0044))/(2.*af);
+          vec3 ends=smoothstep(vec3(-at),vec3(at),vec3(4.53,4.96,4.51)-t);
+          grainMat*=1.-dot(cut*ends,vec3(.30,.465,.49))*fine;
+        }else if(s>16.1&&s<20.1&&t>.15&&t<5.3){
+          // 47.180～50.017秒。木館の角へ向かう線と水盤側に残る斜めの横目地。
+          float b=t-2.;
+          vec2 d=s-(vec2(19.617248,16.709165)+b*(vec2(.062488,.150797)-b*vec2(.003835,.004493)));
+          vec2 cut=max(vec2(0.),min(d+af,.0044)-max(d-af,-.0044))/(2.*af);
+          vec2 ends=smoothstep(vec2(-at),vec2(at),vec2(4.702,5.13)-t);
+          grainMat*=1.-dot(cut*ends,vec2(.392,.425))*fine;
+        }else if(s>10.6&&s<14.2&&t>.25&&t<4.9){
+          // 53.120～55.989秒。白い枠と水盤の間を横切る線。もう一方は誘導の縁から水際へ。
+          bool fromFrame=s>12.;
+          float r=s-(fromFrame?13.96805+.00871*(t-2.):10.81399+.00990*(t-2.)-.049*max(t-2.34,0.));
+          float edge=fromFrame?min(t-1.282,4.77-t):3.019-t;
+          float strip=max(0.,min(r+af,.0044)-max(r-af,-.0044))/(2.*af);
+          grainMat*=1.-.346*strip*smoothstep(-at,at,edge)*fine;
+        }else if(s>4.35&&s<4.76&&t>1.02&&t<3.1){
+          // 58.225・59.459秒、曲線から水際へ伸びる一本。
+          float d=s-(4.552+.008*(t-2.));
+          float cut=max(0.,min(d+af,.0044)-max(d-af,-.0044))/(2.*af);
+          grainMat*=1.-.36*cut*smoothstep(-at,at,2.963-t)*fine;
+        }
+`:''}        float litXD=smoothstep(-af,af,alongXD)*(1.-green);
         float distXD=abs(roll-.334);
         float seamXD=abs(mod(s-.457+.30,.60)-.30);
         slotXD=(1.-smoothstep(.010-aa,.010+aa,distXD))*min(1.,.010/aa)*litXD;
