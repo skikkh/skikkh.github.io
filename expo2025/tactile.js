@@ -146,6 +146,12 @@ const paths={
 // 11-3/4と06OC95981E。ブラジル前の独立した2列。いずれも道路の誘導芯につながらない。
 paths.ブラジル前=[[ブラジル西,[104.598440,83.835076]],[ブラジル東,[111.967701,86.069376]]]
 
+// 西店舗前。06OC95871C/D、95872C/Dと航空写真。黄色が消える測量の遮蔽区間も両端の芯は連続。
+const 西店舗の分岐=junctions.push([-445.618,-195.572])
+// 938-2/3と06OC95872E。直線の両端を既設の中心で接続。
+paths.球体北=[[[-357.563,-155.127],[-341.87,-150.34],[-318.95,-149.08],[-305.207,-149.828]]]
+paths.西店舗=[[[-470.536,-199.365],西店舗の分岐,[-413.102,-190.623]],[西店舗の分岐,[-432.049,-216.16]]]
+
 // 路面と同じ世界座標。折れの両側では同じ二等分線までを各列の切り口とする。
 const plus=([x,z],[u,v],k=1)=>[x+k*u,z+k*v]
 const turn=([x,z])=>[-z,x]
@@ -191,7 +197,9 @@ function survey(){
         const wind=name==='西交通'&&j<=3||name==='西交通北'&&j<=12||name==='北端枝'||name==='未来枝'
         const black=name==='画廊枝'&&p!==34?0:name==='未来枝'&&q===木壁の前?0:wind?風の縁:name==='西交通北'&&(q===飛行折れ||q===飛行門)?4:(name==='東内'&&(j===4||j===5)||name==='光'&&j===1)?9:name==='東内'&&(j===6||j===7)?10:name==='東内'&&(j===8||j===9)?11:(name==='森東'&&j===3||name==='東内'&&j===1)?8:name==='東内'&&j===2?6:name==='西交通南'&&j===9?7:name==='東門横'||name==='東案内西'?4:name==='東案内東'||(name==='東壁沿'&&q===東案内+2)?5:name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
         // 170-4/0 と169-3。両側の暗い見切りは主列の300mmとは別幅。折れの切り口は共通。
-        const trim=(name==='東門北'&&(p===8||q===8))||name==='東門北西'?2:name==='東門北東'?(j<3?2:-2):name==='東環口'&&j>=6?2:name==='光'&&j>=6&&j<=8?-2:black
+        const westBorder=name==='球体北'||name==='西店舗'||name==='西門東'||name==='西路'&&(
+          row[0][0]===-555.061&&j>=4||row[0][0]===-413.102&&j<=2)
+        const trim=westBorder?2:(name==='東門北'&&(p===8||q===8))||name==='東門北西'?2:name==='東門北東'?(j<3?2:-2):name==='東環口'&&j>=6?2:name==='光'&&j>=6&&j<=8?-2:black
         runs.push({a:add(p,q,trim),b:add(q,p,trim),black:trim||name==='暮らし枝'})
       }
     }
@@ -1665,6 +1673,23 @@ function elevator(g,frame,x,y){
 export function replacedPlate(x,z){
   return signPosts.some(row=>Math.hypot(x-row[1],z-row[2])<.015)
 }
+// 560-0、561-2、666-3、657-3、658-2。柱の色丸の下へ黒地の案内を配置。
+// 記号内部や横書きの字を判読できない箇所は地色だけ。
+function postKey(g,f,left,top,rows,count,white,lines,dot){
+  const side=left?-1:1
+  const level=top-.116*rows-.112
+  const disk=(x,y,color)=>g.capsule(f,x,y,.068,.068,.0035,color)
+  for(let j=0;j<count;j++){
+    const x=side*(.127-j*.082)
+    disk(x,level,white===j?paper:ink)
+  }
+  if(white===count)disk(side*.127,level-.086,paper)
+  const y=level-(white===count?.204:.143)
+  for(let j=0;j<lines;j++){
+    g.capsule(f,0,y-.077*j,.316,.057,.0035,ink)
+    if(j===0&&dot)g.capsule(f,side*.129,y,.043,.043,.004,dot)
+  }
+}
 function onPost(g,post){
   const [number,x,z,w,d,t,numberFace,directionFace,lines,extra]=post
   function face(key){
@@ -1702,7 +1727,16 @@ function onPost(g,post){
   lines.split(';').forEach((entry,i)=>{
     const arrow=entry[0]
     const dir=arrow==='↑'?0:arrow==='←'?-1:1
-    const h0=dir===0?2.07:i?1.189:2.107
+    const h0=number===11||number===30?(i?1.245:2.22):number===34?(i?1.37:2.23):dir===0?2.07:i?1.189:2.107
+    if(number===11){
+      const short=directionFace==='i'?i===1:i===0
+      postKey(g,f,!i,h0,3,4,short?4:-1,short?2:3,short?0xcdd456:0x885787)
+    }else if(number===30){
+      postKey(g,f,!i,h0,3,3,i?-1:2,i?2:3,i?0xcdd456:0x885787)
+    }else if(number===34){
+      const short=directionFace==='i'?i===1:i===0
+      postKey(g,f,!i,h0,2,2,short?-1:1,short?2:3,short?0xcdd456:0x885787)
+    }
     g.arrow(f,dir===1?.127:-.127,h0,.086,.002,ink,dir)
     entry.slice(1).split('/').forEach((line,j)=>{
       const names=line.split(' ')
@@ -1894,7 +1928,7 @@ function wayfinding(scene,light,ground,mobile,pads){
 const signPosts=[
   [2,-304.293494,67.722498,0.210071,0.210059,2.91107,"p","o","↑X F P/E S?","","581"],
   [2,-311.302505,69.3675,0.210062,0.210063,2.911072,"p","","","案内pi","581"],
-  [11,-301.056992,-105.482498,0.210374,0.209899,-2.826989,"p","i","←X P/W11/S09-23","","561"],
+  [11,-301.056992,-105.482498,0.210374,0.209899,-2.826989,"p","i","←X P/W11/S09-23;→E F C/W? L/S?","","561"],
   [11,-307.904782,-107.709429,0.210294,0.209905,-2.827771,"p","o","←C F E/L W?/S?;→P X/W11/S09-23","","560"],
   [13,-282.098007,-140.927505,0.21032,0.209875,-2.666757,"m","o","↑森印 C?/S?","","557-4"],
   [13,-288.502494,-144.218504,0.209765,0.209762,-2.666209,"m","","","案内im","557-3"],

@@ -1,6 +1,7 @@
 // 047 イタリア館の右手。軸は italy-foyer.js と共通。点群 06OC95884A、会期の実写、夜景 vPWY753z1mw。
 // 手前はカフェ、奥が軽食。屋外の画面は日付と催事名を突合した9月24日の案内一場面、別の散策時の切替。
 import * as T from './lib/three.module.min.js'
+import {air,vert,varying} from './light.js'
 import {fixedPrint} from './static-memory.js'
 import {contacts} from './contacts.js'
 
@@ -20,7 +21,7 @@ export function italianKiosksBlocked(x,z){
   return false
 }
 const title=[10,8,1000,164],plate=[8,196,812,246],sign=[842,201,172,180]
-const menu=[12,464,358,512],meal=[392,464,358,512],panelDay=[1036,12,996,563]
+const menu=[12,464,358,512],meal=[392,464,269,438],processSheet=[670,464,84,372],panelDay=[1036,12,996,563]
 const illy=[783,479,225,227],groove=[1830,594,200,122]
 const coffee=[779,734,203,236],panini=[1830,734,208,88]
 const ice=[837,389,54,80],granita=[901,389,53,80],orange=[963,389,49,80]
@@ -47,12 +48,10 @@ function lettering(){
   }
   const path=(d,c,l=0)=>{const p=new Path2D(d);ctx.fillStyle=c;ctx.fill(p)
     if(l){ctx.strokeStyle='#1c202b';ctx.lineWidth=l;ctx.lineJoin='round';ctx.stroke(p)}}
-  area(title,null,()=>{
-    for(const [s,x,max,c] of [['CAFFÈ',221,406,red],['&',479,91,'#242227'],['GELATO',763,440,green]]){
-      ctx.font='bold 146px Georgia, "Times New Roman", serif';ctx.textAlign='center';ctx.textBaseline='middle'
-      ctx.lineJoin='round';ctx.strokeStyle='#fbf8f0';ctx.lineWidth=15
-      ctx.strokeText(s,x,97,max);ctx.fillStyle=c;ctx.fillText(s,x,97,max)
-    }
+  area(title,'#fffdf6',()=>{
+    ctx.fillStyle=red;ctx.fill(new Path2D('M85 43L85 72L80 72L77 59L70 48L62 43L53 42L45 45L38 54L35 69L34 90L35 111L39 126L46 135L56 138L67 136L77 128L83 118L88 121L83 132L76 140L66 144L52 146L37 143L26 136L17 125L12 113L9 92L11 72L17 57L25 45L38 37L51 35L62 36L76 42L80 39L82 36L85 36ZM93 145L93 140L99 137L132 35L138 35L169 137L176 140L176 145L138 145L138 140L146 137L138 111L116 111L109 136L121 140L121 145ZM118 103L137 103L127 71ZM181 35L249 35L250 66L245 66L241 52L237 45L225 42L214 42L214 83L221 83L227 80L230 66L235 66L235 110L230 110L227 96L222 90L214 90L214 136L225 140L225 145L181 145L181 140L192 136L192 44L181 40ZM255 35L323 35L324 66L319 66L315 52L311 45L299 42L288 42L288 83L295 83L301 80L304 66L309 66L309 110L304 110L301 96L296 90L288 90L288 136L299 140L299 145L255 145L255 140L266 136L266 44L255 40ZM329 35L397 35L398 66L393 66L388 52L383 45L372 42L361 42L361 83L368 83L374 80L377 67L382 67L382 109L377 109L374 96L368 90L361 90L361 137L372 137L383 134L391 125L396 112L400 112L398 145L329 145L329 140L340 136L340 44L329 40ZM359 28L366 5L383 9L366 28Z'),'evenodd')
+    ctx.fillStyle='#191d27';ctx.fill(new Path2D('M433 56L443 57L448 61L451 68L450 77L446 83L439 89L452 112L457 98L452 96L452 91L472 91L472 96L466 99L457 119L465 131L471 130L473 125L476 127L473 137L468 144L460 145L455 144L446 137L437 144L424 146L416 143L411 138L407 131L406 122L408 111L414 102L422 96L415 81L416 70L421 61L427 57ZM435 82L441 78L443 71L442 66L439 62L434 62L430 67L431 74ZM426 102L422 110L423 124L428 133L433 136L443 132Z'),'evenodd')
+    ctx.fillStyle=green;ctx.fill(new Path2D('M556 36L556 70L551 70L546 55L538 46L526 42L516 45L509 55L506 70L505 91L506 112L510 127L516 136L527 140L538 136L538 100L527 97L527 91L570 91L570 97L561 100L561 135L547 142L526 146L509 143L498 136L488 125L483 110L481 92L483 72L488 57L498 45L510 37L522 35L535 36L547 42L551 40L553 36ZM575 35L643 35L644 66L639 66L634 52L629 45L618 42L607 42L607 83L614 83L620 80L623 67L628 67L628 109L623 109L620 96L614 90L607 90L607 137L618 137L629 134L637 125L642 112L646 112L644 145L575 145L575 140L586 136L586 44L575 40ZM652 35L697 35L697 40L685 44L685 137L695 137L705 134L713 124L718 109L723 109L720 145L652 145L652 140L662 136L662 44L652 40ZM729 145L729 140L735 137L768 35L774 35L806 137L812 140L812 145L774 145L774 140L782 137L775 111L752 111L745 136L757 140L757 145ZM754 103L773 103L763 71ZM818 35L897 35L898 69L893 69L889 52L882 44L869 42L869 136L880 140L880 145L835 145L835 140L846 136L846 42L833 44L826 52L821 69L818 69ZM987 90L986 104L981 118L975 129L965 138L956 143L945 145L934 143L924 138L915 129L908 118L904 104L903 90L904 76L908 62L915 51L924 42L934 37L945 35L956 37L965 42L975 51L981 62L986 76ZM964 90L963 105L960 119L956 130L951 137L945 139L939 137L934 130L930 119L927 105L926 90L927 75L930 61L934 50L939 43L945 41L951 43L956 50L960 61L963 75Z'),'evenodd')
   })
   area(sign,null,()=>{
     path('M48 85 Q43 19 88 19 Q122 19 123 68 L122 101Z','#efc928',6)
@@ -63,32 +62,26 @@ function lettering(){
     path('M7 83H164V106H7Z','#dc1731',7)
   })
   area(plate,'#fffefc',()=>{
-    path('M72 93Q174 129 211 64Q184 134 104 128Q80 120 72 93 M85 128Q166 152 195 113Q173 164 111 154Z',dark)
-    ctx.strokeStyle=dark;ctx.lineWidth=4;ctx.beginPath();ctx.ellipse(130,81,57,27,-.1,0,Math.PI*2);ctx.stroke()
-    path('M78 93Q109 57 179 84Q150 107 78 93','#cd761e')
-    text('I I A C',136,183,34,153,dark,'Georgia,serif')
-    rect(288,32,2,174,'#9d9b95')
+    ctx.strokeStyle=dark;ctx.lineWidth=5;ctx.beginPath();ctx.ellipse(135,72,62,27,-.07,0,2*Math.PI);ctx.stroke()
+    path('M83 78Q93 47 138 49Q184 51 190 71Q158 103 83 78','#c56b17')
+    path('M73 81Q121 108 196 76Q169 118 102 100Q77 95 73 81 M92 104Q147 124 187 96Q150 141 92 104 M107 119Q160 142 187 112Q191 132 166 135Q134 136 107 119',dark)
+    text('I I A C',135,162,29,141,dark,'Georgia,serif')
+    rect(107,183,57,2,'#bf8b36')
+    text('INTERNATIONAL INSTITUTE',135,202,12,189,dark,'Georgia,serif',450)
+    text('OF COFFEE TASTERS',135,220,12,164,dark,'Georgia,serif',450)
+    rect(278,34,1.5,174,'#938d84')
     for(let i=0;i<2;i++){
-      ctx.save();ctx.translate(413,39);ctx.scale(i?-1:1,1)
-      path('M-72 20L-55 2L-21 21V0L0 0V31Q-57 52 -27 97L-42 104L-39 147H-68V106L-79 101L-79 73L-67 86L-66 44L-80 39Z',i?red:green)
+      ctx.save();ctx.translate(412,26);ctx.scale(i?-1:1,1)
+      const c=i?red:green
+      path('M0 22V51Q-37 50-45 90L-73 81L-85 48L-73 44L-58 58L-63 19L-46 11L-36 30Q-21 20 0 22 M-45 96L-79 83L-79 103L-50 117L-50 130L-73 121L-73 143L-61 149L-61 174L-42 187L-45 128Z',c)
+      if(i)path('M0 0L19 6L18 30L0 23L0 54Q-30 55-41 86L-54 65Q-50 46-28 33L-31 10Z',red)
       ctx.restore()
     }
     text('I T A L I A',646,80,50,243)
-    text('2025 年大阪・関西万博',646,135,20,255)
+    text('2025年大阪・関西万博',646,135,20,255)
     text('EXPO 2025 OSAKA',646,172,23,255)
   })
   area(illy,'#d80b20',(w,h)=>text('illy',w/2,h/2+5,151,168,'white','Georgia, serif','italic bold'))
-  function card(sheet,head,words,bg,fg){
-    area(sheet,bg,(w,h)=>{
-      text(head,w/2,41,29,w-26,fg,'Georgia,serif')
-      text('by IIAC',w/2,72,16,w-30,fg,'Georgia,serif')
-      for(let j=0;j<words.length;j++){
-        const y=105+j*383/words.length
-        rect(16,y,w-32,1.75,fg);text(words[j][0],w/2,y+25,24,w-42,fg,'Georgia,serif')
-        text(words[j][1],w/2,y+53,16,w-35,fg)
-      }
-    })
-  }
   // 盛夏に確認した価格欄と品目。日ごとに貼り替える品切れ札、人物柄は収録しない。
   area(menu,'#332f30',(w,h)=>{
     const serif='Georgia,serif',hot='#ee3329'
@@ -111,31 +104,98 @@ function lettering(){
       rect(x,234,73,42,cream);rect(x+2,236,69,16,j?'#df471f':'#ef8823');text(label,x+36,265,10,68)
     }
   })
-  card(meal,'CAFFÈ ITALIA',[['PINSA','ピンサ'],['ANTIPASTI','前菜'],['PANINI TOSTATI','パニーニ'],['FOCACCIA','フォカッチャ']],cream,'#16243a')
+  // 八月03の現地メニュー。可搬板を通路に増設せず、既存の店際の紙面に読めた品名を組む。
+  area(meal,'#f0ebdf',(w,h)=>{
+    const blue='#1b284a',serif='Georgia,serif'
+    ctx.strokeStyle=blue;ctx.lineWidth=3;ctx.strokeRect(3,3,w-6,h-6)
+    text('CAFFÈ ITALIA',118,26,19,191,blue,serif,'italic bold')
+    text('by IIAC J',95,48,12,112,blue,serif,'italic bold')
+    text('PERONI',167,48,8,49,ink,serif)
+    text('ITALIA',209,48,8,30)
+    text('I I A C',230,26,9,36,ink,serif)
+    rect(11,63,w-22,1,blue)
+    const group=(x,y,s,jp,foods,gap,round)=>{
+      rect(x,y,118,13,blue);text(s,x+42,y+6,10,80,cream,serif);text(jp,x+99,y+7,7,34,cream)
+      for(const [i,[name,price]]of foods.entries()){
+        const v=y+14+i*gap
+        rect(x,v+4,36,gap-7,'#453127')
+        ctx.fillStyle=round?'#ae6026':'#c49055'
+        ctx.beginPath();ctx.ellipse(x+18,v+gap*.5,16,(gap-10)*.45,-.25,0,2*Math.PI);ctx.fill()
+        for(let j=0;j<11;j++)rect(x+6+(j*7)%23,v+gap*.5+(j*5%13-6),5,3,['#4e621e','#e2bf8f','#a72215','#492919'][(i+j*3)%4])
+        text(name,x+77,v+gap*.32,8,76,blue,serif)
+        if(price)text(price+'yen',x+92,v+gap*.78,8,50,ink,serif)
+      }
+    }
+    group(12,72,'PINSA','ピンサ',[['REGINA','1,600'],['TONNO','1,600'],['SAPORITA','1,700'],['VEGANA','1,700']],40,true)
+    group(12,251,'PUCCIA','プッチャ',[['PARMIGIANA','1,700'],['','1,700'],['PORCHETTA','1,900']],39,false)
+    group(138,72,'ANTIPASTI','前菜',[['Caprese','1,600'],['Arancino al ragù di manzo Giapponese','1,200']],42,true)
+    group(138,175,'PANINI TOSTATI','ホットサンド',[['Uova al tartufo Italiano','1,500'],['Pomodoro e Mozzarella','1,600']],41,false)
+    group(138,275,'BOMBOLONI','ボンボローニ',[['Crema Pasticcera','700'],['Caramello e Mandorle','800'],['Pistacchio Siciliano','900']],31,true)
+    text('WATER',41,400,10,45,blue,serif);text('ALL 450yen',109,400,10,60,blue,serif)
+    text('PERONI',41,419,10,45,blue,serif);text('1,450yen',109,419,10,60,blue,serif)
+  })
+  // 盛夏00・12の右端。工程の絵は器具だけを簡略化。隠れた文末は推定しない。
+  area(processSheet,'#ecd4be',(w,h)=>{
+    rect(0,0,w,106,'#efeadc')
+    for(const [i,s]of ['ゴミ箱','大屋根リング','','Trash can','go left around','the ring'].entries())text(s,w*.5,11+i*15,10,w-8,ink,'serif',450)
+    text('PINSA!',w*.61,125,16,50,red,'Georgia,serif','italic bold')
+    ctx.strokeStyle='#735544';ctx.lineWidth=1.2
+    const rim=(x,y,a,b)=>{ctx.beginPath();ctx.ellipse(x,y,a,b,0,0,2*Math.PI);ctx.stroke()}
+    for(const x of [10,31,52,73]){ctx.strokeRect(x-5,147,10,12);rim(x,147,5,2)}
+    ctx.strokeRect(10,188,28,28);rim(24,188,14,5);rim(24,210,9,3)
+    for(const x of [25,58])rim(x,243,13,8)
+    for(let i=0;i<3;i++)ctx.strokeRect(8,269+10*i,30,9)
+    for(let i=0;i<5;i++)rim(61,284,16-i*3,13-2*i)
+    rim(34,335,26,11);rim(34,335,22,8)
+    text('PINSA!',58,358,11,43,red,'Georgia,serif','italic bold')
+  })
   area(groove,'#fcfbf7',(w,h)=>{
     for(let x=0;x<w;x+=8){rect(x,0,2,h,'#cbc9c3');rect(x+2,0,1,h,'#dedad4');rect(x+3,0,2,h,'#ffffff')}
   })
-  for(const tile of [coffee,ice])area(tile,'#dd82b3',(w,h)=>{
+  area(coffee,'#dd82b3',(w,h)=>{
     ctx.scale(w/203,h/236)
     for(const [j,s] of ['Sorbetto Tarocco Orange','Olio di Oliva & Sale','Tiramisù','Lemon Sorbet','Sorbetto Mango','Fragola','Pistacchio','Amarena'].entries()){
       const x=2+100*(j>>2),y=2+58*(j%4)
-      rect(x,y,98,56,'#fffff9');text(s,x+49,y+17,12,91,dark,'Georgia,serif')
+      rect(x,y,98,56,'#fffff9');text(s,x+59,y+14,11,74,dark,'Georgia,serif')
       const col=['#d86a24','#8eaa37','#653f28','#ecd122','#e3970f','#e82827','#aabd62','#79201c'][j]
-      ctx.fillStyle=col;ctx.beginPath();ctx.arc(x+23,y+37,8,0,2*Math.PI);ctx.fill()
+      ctx.fillStyle=col;ctx.beginPath();ctx.ellipse(x+13,y+15,9,6,-.44,0,2*Math.PI);ctx.fill()
+      const jp=['タロッコオレンジシャーベット','オリーブオイル塩','ティラミス','レモンシャーベット','マンゴーシャーベット','いちご','ピスタチオ・シチリア','アマレーナ'][j]
+      text(jp,x+50,y+31,9,93,dark)
+
     }
   })
-  area(granita,cream,(w,h)=>{
-    rect(1,1,51,29,'#d96411')
-    text('GRANITA',26,16,10,49,cream)
-    text('グラニータ',26,38,9,47)
-    rect(24,46,24,28,'#e8931e')
+  // 取材34。カフェの正面は左から白地の8枠、オレンジのグラニータ、白い2列、青いポスター。
+  area(ice,'#f6f0e3',(w,h)=>{
+    rect(2,2,50,14,'#b89359');rect(4,7,46,8,'#efe5c8')
+    for(const [i,c]of ['#d38829','#f2bd53','#c64833','#593629'].entries()){
+      const x=14+(i%2)*25,y=i>1?63:37
+      ctx.beginPath();ctx.ellipse(x,y,10,12,0,0,2*Math.PI);ctx.strokeStyle='#5e5b55';ctx.stroke()
+      ctx.beginPath();ctx.arc(x,y+2,7.2,0,2*Math.PI);ctx.fillStyle=c;ctx.fill()
+    }
   })
-  area(orange,'#194474',()=>{
-    text('APEROL',19,11,9,33,cream)
-    text('SPRITZ',19,21,9,33,cream)
-    for(const [x,y] of [[16,40],[24,47]])path('M'+x+' '+y+'h18l-3 20h-12Z','#bc4120')
+  area(granita,'#faf7eb',(w,h)=>{
+    rect(2,2,49,33,'#d6691b')
+    text('グラニータ',26,14,5,43,cream)
+    text('GRANITA',26,24,9,44,cream)
+    rect(3,44,22,22,'#c06128');rect(4,46,20,18,cream)
+    text('¥1,450-',15,72,7,26,ink,'serif')
+    rect(26,36,25,42,'#1e4857')
+    path('M29 52H47L43 73H32Z','#ed8424');path('M29 52Q38 39 47 52Z','#f6cb60')
+    rect(38,40,1,12,cream)
   })
-  area(panini,'#f9f8f3',(w,h)=>{text('CAFFÈ ITALIA',w/2,33,29,w-12,ink,'Georgia,serif');text('by IIAC',w/2,66,23,w-28)})
+  area(orange,'#274e77',()=>{
+    text('APEROL',17,9,9,29,cream)
+    text('SPRITZ',17,17,8,30,cream)
+    text('JOIN',15,24,6,17,cream)
+    text('THE JOY',16,30,6,21,cream)
+    for(const [x,y]of [[27,35],[39,42]]){
+      ctx.save();ctx.translate(x,y);ctx.rotate(.17)
+      path('M-7 0H7V13Q7 23 1 24V36H7V37H-7V36H-1V24Q-7 23-7 13Z','#eae4cf')
+      path('M-6 3H6V13Q5 23 0 23Q-6 22-6 13Z','#e64a15');rect(-4,6,1,8,'#f8b35e');ctx.restore()
+    }
+    rect(7,44,4,18,'#552222');rect(4,55,10,23,'#bc341b');rect(5,62,8,10,'#eee5b3')
+  })
+  area(panini,'#f9f8f3',(w,h)=>{text('CAFFÈ ITALIA',w/2,33,29,w-12,ink,'Georgia,serif');text('by IIAC J',w/2,66,23,w-28)})
   area(panelDay,'#fffcf9',(w,h)=>{
     for(let i=0;i<2;i++){
       ctx.save();if(i){ctx.translate(w,h);ctx.rotate(Math.PI)}
@@ -216,6 +276,164 @@ export function italianKiosks(meshes,light){
     feet(x,z,r-l,b-a,alpha,Math.atan2(-uz,ux),.0033,spread)
   }
   const L=16.995,R=19.239
+  // 正面ガラスを黒い不透明面から分離。ピンサの展示箱と同じ透過描画で処理する。
+  const pane=[],shadeIndex=[],paneUV=[]
+  function transparent(a,b,c,d,k){
+    const i=pane.length/3
+    for(const v of [a,b,c,d])pane.push(...at(...v))
+    paneUV.push(0,k,1,k,1,k+1,0,k+1)
+    shadeIndex.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  function panes(){
+    const frame=new T.BufferGeometry()
+    frame.setAttribute('position',new T.Float32BufferAttribute(pane,3))
+    frame.setAttribute('uv',new T.Float32BufferAttribute(paneUV,2))
+    frame.setIndex(shadeIndex)
+    const clear=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,transparent:true,depthWrite:false,side:T.DoubleSide,fragmentShader:varying+air+`
+     uniform float captureFloor;
+     void main(){
+       if(P.y<captureFloor)discard;
+       vec3 ray=normalize(P-cameraPosition),n=normalize(cross(dFdx(P),dFdy(P)));
+       vec3 bounce=reflect(ray,n);
+       float viewEdge=pow(1.-abs(dot(ray,n)),4.);
+       float sash=step(3.5,U.y),display=step(1.5,U.y)-sash;
+       float dark=max(night,smoothstep(.14,.79,after));
+       vec3 env=mix(vec3(.248,.258,.251)*(1.-dark*.86),atmosphere(bounce),smoothstep(-.24,.21,bounce.y));
+       vec2 f=vec2(U.x,U.y-2.*display-4.*sash);
+       vec2 edge=min(f,vec2(1.)-f);
+       vec2 feather=smoothstep(vec2(.0),vec2(.006)+fwidth(f),edge);
+       float rim=1.-min(feather.x,feather.y);
+       vec3 tint=mix(vec3(.065,.095,.121),vec3(.034,.031,.03),dark);
+       vec3 col=mix(tint,env,.353+.456*viewEdge+.102*display);
+       col+=mix(vec3(.451,.46,.431),vec3(.278,.184,.083),dark)*rim*display;
+       float alpha=mix(.535,.155,display)-.211*sash+viewEdge*.293+rim*display*.306;
+       col+=vec3(.073,.069,.052)*(1.-dark)*(1.-display)*smoothstep(-.3,.21,bounce.y);
+       gl_FragColor=vec4(haze(col,P),min(alpha,.91));
+     }`})
+    clear.forceSinglePass=true
+    const obj=new T.Mesh(frame,clear)
+    obj.name='イタリア館右手・カフェの引戸と軽食の陳列ケース'
+    obj.userData.group=40;meshes.push(obj)
+  }
+  // 盛夏04、08と夜の7.208秒、25.777秒。壁際の金具から持ち出す二列。通路に中心柱を立てない。
+  function bar(k,p,q,width,height=width){
+    const P=new T.Vector3(...p),Q=new T.Vector3(...q),axis=Q.clone().sub(P).normalize()
+    const up=Math.abs(axis.y)>.99?new T.Vector3(1,0,0):new T.Vector3(0,1,0)
+    const v=axis.clone().cross(up).normalize(),w=axis.clone().cross(v)
+    v.multiplyScalar(width*.5);w.multiplyScalar(height*.5)
+    const pts=x=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>x.clone().addScaledVector(v,a).addScaledVector(w,b).toArray())
+    const A=pts(P),B=pts(Q)
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4
+      quad(k,A[i],A[j],B[j],B[i])
+    }
+    quad(k,...A.reverse());quad(k,...B)
+  }
+  function shadePair(mid){
+    const frame=[.062,.058,.059],strut=[.16,.143,.136]
+    const x=15.367,mast=16.85,edge=2.59
+    box(frame,mast-.039,mast+.039,.008,2.947,mid-.039,mid+.039)
+    box(lip,mast-.058,mast+.058,.003,.065,mid-.07,mid+.07)
+    box(strut,mast-.052,mast+.052,2.811,2.977,mid-.086,mid+.086)
+    box(frame,mast-.054,mast+.054,1.65,1.767,mid-.081,mid+.081)
+    for(const s of [-1,1]){
+      const d=mid+s*1.476,half=1.414,deep=1.427
+      // 先端の骨と張った布。四辺の中央で撓ませ、峰を通る縫い目と縁を閉じる。
+      const pole=[x,2.947,d],center=[x,2.286,d]
+      const corner=(a,b,h)=>[x+half*a,h,d+deep*b]
+      const points=[[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1],[-1,0]]
+      const cloth=[[.601,.499,.421],[.557,.454,.377],[.636,.534,.451],[.57,.463,.386]]
+      const ring=(j,t)=>{
+        const [a,b]=points[j]
+        return corner(t*a,t*b,edge+(.329*(1-t))-.048*(1-a*a*b*b)*t)
+      }
+      const down=(p,k)=>[p[0],p[1]-k,p[2]]
+      for(let i=0;i<8;i++){
+        const j=(i+1)%8,k=cloth[i>>1],u=ring(i,1),v=ring(j,1)
+        quad(k,u,ring(i,.068),ring(j,.068),v)
+        quad([.373,.314,.275],u,v,down(v,.032),down(u,.032))
+        const hub=down(pole,.085),tip=down(u,.026)
+        bar(frame,hub,tip,.022,.025)
+        const brace=hub.map((a,i)=>a*.507+tip[i]*.493)
+        bar(strut,center,brace,.017,.021)
+      }
+      box(cloth[0],x-.098,x+.098,2.89,2.924,d-.099,d+.099)
+      box(frame,x-.027,x+.027,2.242,2.993,d-.027,d+.027)
+      box(strut,x-.041,x+.041,2.256,2.324,d-.041,d+.041)
+      box(strut,x-.054,x+.054,2.846,2.901,d-.054,d+.054)
+      bar(frame,[mast,2.92,mid],[mast,2.935,d],.062,.062)
+      bar(frame,[mast,2.935,d],[x,2.967,d],.042,.05)
+      bar(strut,[mast,2.423,mid],[mast,2.91,mid+s*.98],.037,.044)
+      contact(x-half+.07,x+half-.06,d-deep+.05,d+deep-.05,.236,.77)
+    }
+  }
+  for(const [a,b]of booths)shadePair((a+b)*.5)
+  // 盛夏00、盛夏12。前の窓には木の棚、二枚の透明戸と継ぎ、奥の窓にはステンレスの調理台。
+  function pinsa(a,b){
+    const silver=[.614,.602,.547],brass=[.821,.72,.582],bread=[.731,.404,.146]
+    const point=(x,y,z,t,w,h)=>[x+w*Math.cos(t),y,z+h*Math.sin(t)]
+    function oval(x,y,z,w,h,height,k,edge,count){
+      const p=(j,v)=>point(x,y+v,z,j*Math.PI*2/count,w,h)
+      for(let i=0;i<count;i++)quad(edge,p(i,0),p(i,height),p(i+1,height),p(i+1,0))
+      for(let i=1;i<count-1;i+=2)quad(k,p(0,height),p(i+2,height),p(i+1,height),p(i,height))
+    }
+    if(a<22){
+      box(rail,L+.084,L+.603,.989,1.105,a+.062,b-.071)
+      return
+    }
+    const span=(b-a)/4,d0=a+span+.044,d1=b-span-.045,m=(d0+d1)/2
+    const front=L+.089,far=L+.697,h=1.133,H=1.57
+    box(brass,front+.005,far,1.095,h,d0,d1)
+    box([.515,.382,.24],front+.018,front+.085,.989,1.095,d0+.023,d1-.023)
+    box([.454,.318,.208],far-.073,far,.994,1.095,d0+.023,d1-.023)
+    for(const x of [front,far])box(silver,x-.008,x+.008,H,H+.012,d0-.012,d1+.012)
+    box(rail,L+.312,far,.928,.994,d0-.014,d1+.014)
+    for(const z of [d0,m,d1]){
+      box(silver,front-.008,front+.011,h,H,z-.006,z+.006)
+      box(lip,front-.013,far,H-.006,H+.014,z-.008,z+.008)
+      for(const y of [h+.043,H-.042])box(brass,front-.026,front+.018,y-.018,y+.018,z-.021,z+.021)
+    }
+    for(const [l,r]of [[d0+.006,m-.006],[m+.006,d1-.006]]){
+      transparent([front,h,l],[front,h,r],[front,H,r],[front,H,l],2)
+      transparent([front,H+.013,l],[far,H+.013,l],[far,H+.013,r],[front,H+.013,r],2)
+    }
+    for(const z of [d0,d1])transparent([front,h,z],[far,h,z],[far,H,z],[front,H,z],2)
+    // 四角い仮トレーを置換。独立した生地、焼き縁と具。日替わりの個数・順番は近似。
+    const garnish=[[.164,.3,.075],[.75,.091,.028],[.819,.647,.325],[.206,.089,.034],[.48,.231,.084]]
+    for(let i=0;i<6;i++){
+      const row=i%2,j=i>>1,x=front+.151+row*.294,z=d0+.199+j*(d1-d0)/3
+      const fill=[[.766,.487,.166],[.584,.252,.069],[.909,.706,.394],[.49,.17,.043],[.827,.585,.216],[.752,.151,.042]][i]
+      oval(x,h,z,.122,.181,.031,bread,[.496,.213,.064],12)
+      oval(x,h+.03,z,.104,.158,.012,fill,fill,10)
+      for(let a=0;a<8;a++){
+        const t=2.398*a+i,r=Math.sqrt((a+1)/8),u=x+.076*r*Math.cos(t),v=z+.115*r*Math.sin(t)
+        const color=garnish[(a*3+i+(i===4?2:0))%garnish.length]
+        oval(u,h+.04,v,.024,.024+(a%3)*.006,.008+.003*(a%2),color,color,4)
+      }
+    }
+    // 鉄板のオーブン、横に見える換気口と白いワイヤー棚。
+    const z0=a+.238,z1=a+1.144
+    box(lip,R-.984,R-.414,.23,1.014,z0-.024,z1+.024)
+    box(rail,R-1.072,R-.401,1.014,1.067,z0-.028,z1+.028)
+    box(grey,R-1.052,R-.505,1.067,1.767,z0,z1)
+    for(let i=0;i<3;i++){
+      const y=1.121+i*.19
+      box(shade,R-1.072,R-1.052,y,y+.142,z0+.037,z1-.038)
+      box(silver,R-1.118,R-1.072,y+.072,y+.098,z0+.075,z1-.138)
+      box(black,R-1.077,R-1.073,y+.043,y+.09,z1-.099,z1-.056)
+    }
+    box(silver,R-1.083,R-.48,1.767,1.807,z0-.028,z1+.028)
+    for(const x of [R-1.003,R-.674])box(white,x-.006,x+.006,1.806,1.891,z0+.078,z1-.08)
+    for(let i=0;i<=6;i++){
+      const d=z0+.078+i*(z1-z0-.16)/6
+      box(white,R-1.011,R-.668,1.873,1.886,d-.006,d+.006)
+    }
+    box(rail,R-.139,R-.054,1.732,2.014,a+1.213,a+1.516)
+    for(const [r,x,c]of [[.117,R-.149,lip],[.073,R-.155,shade]]){
+      const point=i=>[x,1.874+r*Math.cos(i*Math.PI/6),a+1.36+r*Math.sin(i*Math.PI/6)]
+      for(let i=1;i<11;i+=2)quad(c,point(0),point(i),point(i+1),point(i+2))
+    }
+  }
   function shutters(u,sg,a,b,gelato){
     const edge=u+.013*sg,outer=u+.033*sg
     const lo=1.018,hi=2.122,span=(b-a)/4
@@ -231,7 +449,14 @@ export function italianKiosks(meshes,light){
     for(let i=0;i<4;i++){
       const d=a+i*span,inner=i===1||i===2
       if(!inner){
-        if(gelato&&sg<0&&i===0){
+        if(!gelato&&sg<0){
+          const x=u+.019
+          transparent([x,lo,d],[x,lo,d+span],[x,hi,d+span],[x,hi,d],4)
+          if(a>22&&i===3){
+            side(milk,u-.009,d+.038,d+.28,1.065,2.038,processSheet)
+            side(bone,u-.006,d+.28,d+.038,1.065,2.038)
+          }
+        }else if(gelato&&sg<0&&i===0){
           side([.145,.154,.151],L+.338,d,d+span,lo,hi,glassTile)
           quad([.31,.334,.325],[L+.331,1.46,d],[L+.331,1.64,d+span],[L+.331,hi,d+span],[L+.331,hi,d],glassTile)
           box(lip,u-.031,u+.05,lo,hi,d+.44,d+.463)
@@ -248,12 +473,8 @@ export function italianKiosks(meshes,light){
     box(rail,L-.154,L+.312,.927,.977,a-.068,b+.068)
     box(bone,L-.157,L+.313,.977,.989,a-.07,b+.07)
     box(seam,L+.07,L+.59,.114,.919,a,b)
-    box(shade,L+.11,L+.46,1.003,1.10,a+.06,b-.09)
-    if(!gelato)for(let i=0;i<7;i++){
-      const d=a+.107+i*(b-a-.04)/7
-      box(lip,L+.132,L+.45,1.064,1.119,d,d+.265)
-      top(grey,1.122,L+.148,L+.413,d+.018,d+.251)
-    }
+    if(gelato)box(shade,L+.11,L+.46,1.003,1.10,a+.06,b-.09)
+    else pinsa(a,b)
     box(white,L+.005,L+.08,hi-.008,hi+.015,a+span,b-span)
     side([1.17,1.026,.883],L+.002,a+.035,b-.038,hi-.024,hi+.009,null,true)
     if(!gelato)return
@@ -343,15 +564,45 @@ export function italianKiosks(meshes,light){
     for(const h of [.18,2.33])box(rail,L+.168,R-.166,h,h+.065,b-.066,b+.029)
     const glass=[.073,.097,.106]
     for(const [l,r] of [[L+.205,18.075],[18.13,R-.204]]){
-      if(gelato||r>18.12){
+      if(gelato){
+        const z=b-.035
+        transparent([l,.241,z],[r,.241,z],[r,2.34,z],[l,2.34,z],0)
+      }else if(r>18.12){
         end(glass,b-.036,l,r,.241,2.34,glassTile)
         quad([.105,.138,.144],[l,1.09,b-.034],[r,1.26,b-.034],[r,2.313,b-.034],[l,2.313,b-.034],glassTile)
       }
     }
     box(seam,18.165,18.192,.859,1.234,b+.03,b+.074)
     if(gelato){
-      end(white,b+.038,17.258,18.988,1.709,2.219,plate)
-      end(white,b+.087,16.984,19.363,2.511,2.901,title)
+      const paper=[.753,.745,.726]
+      end(paper,b+.038,17.258,18.988,1.709,2.219,plate)
+      // 引戸越しに文字が反転して見えないよう、紙面と銘板に裏を付ける。
+      box(bone,17.258,18.988,1.709,2.219,b+.032,b+.037)
+
+      // CAFFÉ & GELATO の切文字。手前と奥の輪郭と小口は同じ頂点を使う。文字の下の笠木に接続。
+      const mark=[[388,9],[384,4],[363,1],[354,27],[355,30],[181,30],[178,31],[177,43],[187,47],[187,133],[178,136],[173,133],[142,34],[138,30],[129,31],[95,133],[91,135],[88,140],[89,149],[93,150],[124,149],[125,137],[115,133],[120,116],[135,116],[140,134],[133,137],[133,145],[134,149],[138,150],[225,150],[229,149],[230,137],[219,132],[219,95],[223,98],[227,114],[238,114],[240,66],[238,62],[235,61],[227,62],[223,77],[219,78],[219,47],[234,49],[242,70],[250,71],[253,69],[255,66],[254,45],[261,47],[261,133],[254,135],[250,140],[252,149],[255,150],[303,149],[303,137],[293,132],[293,95],[297,98],[301,114],[312,114],[314,66],[312,62],[309,61],[301,62],[297,77],[293,78],[293,47],[307,49],[316,70],[324,71],[327,69],[329,66],[328,45],[335,47],[335,133],[328,135],[324,140],[326,149],[329,150],[398,150],[403,145],[403,135],[413,147],[422,151],[438,149],[446,143],[454,149],[468,149],[477,140],[481,125],[476,121],[472,120],[467,126],[462,118],[470,103],[476,98],[478,112],[485,128],[494,139],[506,147],[527,151],[548,147],[564,139],[566,135],[566,104],[574,100],[573,87],[570,86],[523,87],[523,100],[533,104],[533,132],[527,135],[520,132],[514,125],[511,111],[511,71],[514,57],[519,49],[526,47],[535,50],[542,58],[548,74],[559,74],[561,36],[559,32],[556,31],[553,31],[547,36],[536,31],[521,30],[507,33],[495,41],[484,55],[478,72],[476,88],[472,86],[449,87],[455,78],[456,69],[453,59],[443,52],[432,51],[424,53],[417,59],[411,70],[411,83],[416,94],[409,99],[404,108],[393,108],[387,122],[380,130],[366,132],[366,95],[370,99],[374,113],[382,114],[385,113],[387,109],[387,67],[385,63],[382,62],[374,63],[370,76],[366,78],[366,47],[380,49],[384,54],[390,70],[398,71],[401,69],[403,66],[400,31],[371,30],[127,89],[130,98],[125,98],[445,90],[448,88],[447,93],[437,74],[436,68],[436,67],[437,71],[431,129],[428,123],[427,115],[435,130],[82,31],[75,36],[62,31],[50,30],[38,32],[23,41],[12,55],[6,72],[4,92],[7,114],[13,128],[22,139],[35,147],[51,151],[68,149],[79,143],[88,134],[93,123],[91,117],[82,113],[65,131],[56,133],[49,131],[44,124],[40,110],[40,70],[43,56],[48,49],[54,47],[60,48],[67,52],[77,76],[89,76],[90,36],[89,32],[581,47],[581,133],[571,137],[572,149],[575,150],[644,150],[648,147],[652,150],[720,150],[725,147],[729,150],[757,150],[760,149],[762,145],[761,137],[751,133],[756,116],[771,116],[776,134],[770,137],[770,149],[774,150],[816,149],[817,140],[814,135],[810,133],[777,31],[768,30],[763,33],[731,133],[726,136],[728,109],[727,106],[723,104],[716,105],[708,122],[702,130],[690,132],[690,48],[701,43],[701,31],[652,30],[647,34],[643,30],[575,30],[572,31],[571,43],[642,107],[637,110],[633,122],[626,130],[612,132],[612,95],[616,99],[620,113],[628,114],[631,113],[633,109],[633,67],[631,63],[628,62],[620,63],[616,76],[612,78],[612,47],[626,49],[630,54],[634,68],[639,71],[647,69],[649,66],[648,43],[657,47],[657,133],[649,136],[651,112],[650,109],[763,89],[766,98],[761,98],[821,74],[826,70],[831,54],[835,49],[841,48],[841,132],[833,135],[830,140],[831,149],[835,150],[880,150],[884,149],[885,145],[884,137],[874,132],[874,48],[880,49],[884,54],[890,73],[899,74],[899,104],[904,121],[911,133],[921,142],[931,147],[946,150],[957,148],[968,142],[979,132],[986,120],[991,104],[991,76],[986,59],[978,47],[969,38],[957,32],[944,30],[933,32],[922,38],[911,48],[903,63],[902,35],[901,31],[897,30],[818,30],[814,31],[813,35],[813,69],[814,73],[948,133],[942,133],[938,128],[932,104],[931,90],[935,62],[938,52],[945,46],[952,52],[955,62],[959,90],[955,118],[952,128]],ends=[179,182,185,189,193,228,275,305,308,357,370],caps=[150,182,184,183,182,150,183,150,149,187,149,148,187,148,147,187,147,146,187,146,145,187,145,144,187,144,143,187,143,142,187,142,141,141,140,139,139,138,137,139,137,136,139,136,135,139,135,134,139,134,133,132,131,130,132,130,129,132,129,128,132,128,127,132,127,126,132,126,125,132,125,124,132,124,123,132,123,122,114,113,112,114,112,111,114,111,110,114,110,109,114,109,108,114,108,107,114,107,106,114,106,105,105,104,103,105,103,102,105,102,101,105,101,100,96,95,94,96,94,93,96,93,92,96,92,91,96,91,90,96,90,89,96,89,88,96,88,87,96,87,86,96,86,85,85,84,83,85,83,82,85,82,81,85,81,80,85,80,79,85,79,78,76,75,74,76,74,73,76,73,72,76,72,71,76,71,70,68,67,66,68,66,65,68,65,64,68,64,63,68,63,62,68,62,61,68,61,60,59,58,57,59,57,56,59,56,55,59,55,54,59,54,53,59,53,52,59,52,51,50,49,48,50,48,47,50,47,46,50,46,45,50,45,44,42,41,40,42,40,39,42,39,38,42,38,37,42,37,36,42,36,35,42,35,34,33,32,31,33,31,30,33,30,29,33,29,28,33,28,27,27,26,25,22,21,20,22,20,19,22,19,18,22,18,17,22,17,16,22,16,15,22,15,181,179,181,15,179,15,14,179,14,13,179,13,12,179,12,11,8,7,6,8,6,5,8,5,4,4,3,2,4,2,1,4,1,0,4,0,178,4,178,177,4,177,176,176,175,174,176,174,173,176,173,172,176,172,171,168,167,166,168,166,165,168,165,164,168,164,163,168,163,162,168,162,161,168,161,160,168,160,159,168,159,158,191,155,154,191,154,153,191,153,152,191,152,151,191,151,150,191,150,184,149,187,186,149,186,185,188,187,141,133,132,122,115,114,105,69,68,60,60,59,51,43,42,34,23,22,181,23,181,180,180,179,11,4,176,171,4,171,170,4,170,169,169,168,158,156,155,191,156,191,190,156,190,189,156,189,192,192,191,184,183,149,185,183,185,188,183,188,141,183,141,139,139,133,122,139,122,121,139,121,120,139,120,119,139,119,118,139,118,117,116,115,105,69,60,51,24,23,180,24,180,11,24,11,10,4,169,158,4,158,157,157,156,192,184,183,139,117,116,105,117,105,100,117,100,99,70,69,51,70,51,50,25,24,10,192,184,139,139,117,99,139,99,98,139,98,97,76,70,50,27,25,10,192,139,97,192,97,96,192,96,85,192,85,78,33,27,10,33,10,9,33,9,8,157,192,78,157,78,77,34,33,8,4,157,77,4,77,76,4,76,50,4,50,44,43,34,8,8,4,44,8,44,43,194,193,227,194,227,226,194,226,225,194,225,224,194,224,223,194,223,222,194,222,221,194,221,220,213,212,211,213,211,210,213,210,209,213,209,208,213,208,207,213,207,206,213,206,205,205,204,203,205,203,202,205,202,201,205,201,200,205,200,199,205,199,198,205,198,197,197,196,195,197,195,194,197,194,220,197,220,219,197,219,218,197,218,217,214,213,205,205,197,217,205,217,216,205,216,215,205,215,214,257,307,306,257,256,255,257,255,254,253,252,251,253,251,250,253,250,249,253,249,248,253,248,247,253,247,246,253,246,245,243,242,241,243,241,240,243,240,239,243,239,238,243,238,237,237,236,235,237,235,234,234,233,232,234,232,231,234,231,230,234,230,229,290,289,288,290,288,287,290,287,286,290,286,285,290,285,284,290,284,283,290,283,282,290,282,281,290,281,280,277,276,275,277,275,304,277,304,303,277,303,302,299,298,297,299,297,296,299,296,295,299,295,294,299,294,293,299,293,292,299,292,228,299,228,274,299,274,273,299,273,272,299,272,271,299,271,270,299,270,269,299,269,268,299,268,267,299,267,266,263,262,261,263,261,260,263,260,259,263,259,258,254,253,245,244,243,237,237,234,229,229,228,292,229,292,291,229,291,290,229,290,280,229,280,279,278,277,302,300,299,266,300,266,265,264,263,258,237,229,279,279,278,302,301,300,265,265,264,258,237,279,302,237,302,301,237,301,265,237,265,258,237,258,257,237,257,306,305,307,257,305,257,254,244,237,306,306,305,254,306,254,245,306,245,244,327,361,360,327,360,359,362,361,327,362,327,326,322,321,320,322,320,319,322,319,318,322,318,317,322,317,316,322,316,315,322,315,314,322,314,313,322,313,312,310,309,308,310,308,356,310,356,355,310,355,354,310,354,353,310,353,352,352,351,350,352,350,349,348,347,346,348,346,345,348,345,344,348,344,343,343,342,341,343,341,340,343,340,339,343,339,338,343,338,337,343,337,336,343,336,335,335,334,333,335,333,332,335,332,331,335,331,330,335,330,329,329,328,327,329,327,359,329,359,358,363,362,326,323,322,312,311,310,352,311,352,349,335,329,358,335,358,357,335,357,369,335,369,368,335,368,367,335,367,366,364,363,326,312,311,349,343,335,366,343,366,365,343,365,364,343,364,326,323,312,349,348,343,326,348,326,325,348,325,324,324,323,349,324,349,348]
+      for(const x of [17.157,17.953,18.47,19.219])
+        box(lip,x-.032,x+.032,2.592,2.681,b+.067,b+.078)
+      const first=pos.length/3
+      const cutEdge=(i,dist)=>[16.984+2.379*mark[i][0]/1000,2.901-.39*mark[i][1]/164,b+dist]
+      for(const [x,y]of mark){
+        const u=16.984+2.379*x/1000,h=2.901-.39*y/164
+        pos.push(...at(u,h,b+.113),...at(u,h,b+.078))
+        rgb.push(...white,...lip)
+        uv.push((10+x)/2048,1-(8+y)/1024,1933/2048,1-930/1024)
+      }
+      for(let i=0;i<caps.length;i+=3){
+        const a=first+caps[i]*2,c=first+caps[i+1]*2,e=first+caps[i+2]*2
+        indices.push(a,e,c,a+1,c+1,e+1)
+      }
+      let from=0
+      for(const stop of ends){
+        for(let i=from;i<stop;i++){
+          const j=i+1<stop?i+1:from
+          quad(rail,cutEdge(i,.113),cutEdge(i,.078),cutEdge(j,.078),cutEdge(j,.113))
+        }
+        from=stop
+      }
       // 左の袖は一枚の切り抜き。裏から見た時はスプーンが右。文のある面は反転しない。
       const back=b-.272,face=b-.255
       box(lip,16.845,L+.012,2.213,2.373,back+.003,face-.003)
@@ -371,19 +622,25 @@ export function italianKiosks(meshes,light){
       box(rail,17.234,19.012,2.244,2.267,b+.01,b+.084)
       box(lip,17.258,18.988,2.219,2.244,b+.018,b+.054)
       box(rail,17.258,18.988,1.689,1.709,b+.01,b+.062)
-      box(lip,19.24,19.692,1.813,2.285,b-.371,b-.251)
-      end(white,b-.247,19.254,19.678,1.831,2.265,illy,true)
-      end(white,b-.376,19.678,19.254,1.831,2.265,illy,true)
+      const rim=[.714,.027,.035]
+      box(lip,R,R+.036,1.794,2.31,b-.24,b-.078)
+      box(rim,R+.036,19.735,1.81,2.297,b-.21,b-.123)
+      end(white,b-.118,R+.04,19.728,1.814,2.293,illy,true)
+      end(white,b-.215,19.728,R+.04,1.814,2.293,illy,true)
       side(white,L-.007,b-.631,b-.094,1.179,1.95,menu)
-      end(white,b+.039,17.266,17.535,1.269,1.659,menu)
-      end(white,b+.041,17.555,17.848,1.312,1.665,ice)
-      end(white,b+.041,17.867,18.053,1.375,1.664,granita)
-      end(milk,b+.042,18.241,18.542,1.273,1.66)
-      end([.78,.447,.066],b+.044,18.269,18.38,1.379,1.492)
-      end([.902,.689,.186],b+.044,18.392,18.515,1.379,1.492)
-      end(white,b+.041,18.56,18.968,.992,1.674,orange)
+      // 7月の8品。四枚の位置は取材34（閉幕後10月14日）を参考にした近似。同一営業日の構成は不明。
+      end(paper,b+.039,17.27,17.715,1.068,1.673,coffee)
+      end(paper,b+.039,17.734,18.049,1.188,1.664,granita)
+      end(paper,b+.038,18.215,18.521,1.064,1.668,ice)
+      end(paper,b+.039,18.535,18.976,.913,1.676,orange)
+      for(const [x0,x1,h,H] of [[17.27,17.715,1.068,1.673],[17.734,18.049,1.188,1.664],[18.215,18.521,1.064,1.668],[18.535,18.976,.913,1.676]]){
+        end(milk,b+.035,x1,x0,h,H)
+        for(const x of [x0+.03,x1-.042])end([.73,.735,.687],b+.040,x,x+.026,1.646,1.692)
+      }
+      box(rail,17.179,19.058,.185,.24,b-.074,b+.041)
+      for(const u of [17.193,18.092,19.042])box(lip,u-.012,u+.012,.232,2.337,b-.078,b-.043)
       for(const u of [17.214,19.011])box(rail,u-.013,u+.013,.264,2.323,b+.019,b+.034)
-      const d1=mid+.069,d2=b-.19
+      const d1=mid+.069,d2=b-.598
       quad([.884,.866,.828],[20.358,1.189,d2],[20.358,1.189,d1],[R+.042,2.37,d1],[R+.042,2.37,d2])
       for(const d of [d1+.032,d2-.032]){
         box(rail,R+.01,R+.064,1.164,2.382,d-.016,d+.016)
@@ -481,7 +738,39 @@ export function italianKiosks(meshes,light){
       result=mix(result,env,fresnel);
       result+=vec3(.127,.077,.048)*power*smoothstep(.42,1.33,P.y)*(.23+.76*sat(1.-abs(ray.x)));
     }
+    // 日除けの下の側面。既設の天井照明を上から覆わない。
+    if(across>16.78&&across<17.28&&P.y<2.55){
+      float distanceK=min(abs(depthK-32.389),abs(depthK-22.7815));
+      result*=1.-.285*(1.-power)*(1.-smoothstep(2.46,3.17,distanceK))*smoothstep(.15,1.21,P.y);
+    }
+    // 直射を受けない屋台の奥は、近い窓と調理台からの入射だけを足す。
+    if(across>17.021&&across<19.205&&depthK>22.89&&depthK<26.34){
+      float lightK=smoothstep(.83,1.146,P.y)*(1.-smoothstep(1.88,2.42,P.y));
+      float lamp=lightK*(1.-smoothstep(.64,1.49,abs(depthK-24.29)));
+      result+=base*vec3(.49,.341,.19)*(.88-.37*power)*lamp;
+    }
     if(power>.001){
+      // 会期夜景。窓際の布の裏、正面上と赤い袖の近くだけを拾う。
+      if(depthK>18.9&&depthK<36.14){
+        // リングからの夜景7.208秒と25.777秒。客列側の暖色を天端・日除けの表へ、
+        // 広場からの返りを正面と傾斜庇へ。室内、発光文字、隣棟には足さない。
+        float topK=smoothstep(2.46,2.79,P.y)*smoothstep(.38,.91,n.y);
+        float roofK=topK*(1.-.36*smoothstep(16.8,19.3,across));
+        float frontK=smoothstep(35.61,36.,depthK)*smoothstep(.73,1.66,P.y)
+                    *max(.0,dot(n,vec3(-.9586059,0.,-.2847362)));
+        float awningK=smoothstep(19.24,19.48,across)*smoothstep(.34,.61,n.y)
+                    *(1.-smoothstep(2.18,2.44,P.y))*smoothstep(31.92,32.6,depthK);
+        result+=power*base*(vec3(.089,.024,.006)*roofK+vec3(.115,.052,.031)*frontK
+                          +vec3(.093,.052,.031)*awningK);
+        float fromSide=max(0.,16.99-across);
+        float stripe=min(abs(depthK-33.98),min(abs(depthK-21.271),abs(depthK-24.33)));
+        float bounceK=smoothstep(2.18,2.58,P.y)*(1.-smoothstep(2.73,2.96,P.y));
+        float nearSide=1.-smoothstep(16.85,17.02,across);
+        result+=base*vec3(.26,.15,.097)*power*bounceK*nearSide/(1.+fromSide*fromSide+stripe*stripe);
+        float offset=abs(depthK-35.89);
+        float signK=exp(-1.5*offset)*smoothstep(1.2,2.,P.y);
+        result+=base*(vec3(.125,.085,.066)+vec3(.31,.009,.005)*smoothstep(18.63,19.39,across))*power*signK;
+      }
       float edgeDistance=max(abs(depthK-44.231)-2.03,.0);
       float frontDistance=18.164-across;
       float spill=power*max(n.y,.0)*smoothstep(-.24,.51,frontDistance)/(1.+.49*frontDistance*frontDistance+1.01*edgeDistance*edgeDistance);
@@ -510,6 +799,7 @@ export function italianKiosks(meshes,light){
     state.start=startIndex+frame*6
   }
   meshes.push(obj)
+  panes()
   const contactMesh=feet.add()
   contactMesh.removeFromParent()
   contactMesh.name=obj.name+'の接地影'

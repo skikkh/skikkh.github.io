@@ -109,7 +109,86 @@ function makeOceanPanel(scene,light,batch,mobile){
 }
 // East-052、会期点群06OC95892C。淡青色の一場面のみ。時刻や番組は不明。
 const east052=[[327.904,-164.939,-.69257],[314.762,-156.817,-.2042]]
+// East-052。両端の表示器と柱を基準に145-4の接地位置を逆投影。前脚から奥へ0.32m。
+const tentBoard=[321.815,-159.974,-.8561]
+function eastFace(root,light,w,h,at,a,tilt,name,paint){
+ const tex=new T.Texture(),screen=paint===blue052
+ const mat=light.material(screen?11:10,tex,screen?[1.06,1.03,1.03]:[1.55,1.54,1.62])
+ const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat)
+ mesh.name=name
+ mesh.position.set(...at)
+ mesh.rotation.set(tilt,-a,0,'YXZ')
+ mesh.onBeforeRender=(_r,_s,_c,_g,m)=>{
+  if(m!==mat||tex.image)return
+  const page=document.createElement('canvas')
+  page.width=screen?64:160
+  page.height=screen?120:Math.round(160*h/w)
+  const pen=page.getContext('2d')
+  paint(pen,page.width,page.height,a)
+  tex.image=page;tex.anisotropy=4
+  fixedPrint(tex);tex.needsUpdate=true
+ }
+ root.add(mesh)
+}
+// 145-0と145-4、画像中の明度分布のみ。映像の切替と点灯時刻は不明。
+function blue052(c,w,h,a){
+ const front=a<-.5
+ const band=c.createLinearGradient(0,0,0,h)
+ for(const [t,color] of (front?[[0,'#84cefe'],[.5,'#89d1fe'],[1,'#99d9fe']]:
+  [[0,'#90a6d5'],[.42,'#699dd7'],[.62,'#71a3df'],[1,'#6e98cc']]))band.addColorStop(t,color)
+ c.fillStyle=band;c.fillRect(0,0,w,h)
+ if(front){
+  c.save();c.scale(1,2.8)
+  const g=c.createRadialGradient(34,30,0,34,30,21)
+  g.addColorStop(0,'#65baf689');g.addColorStop(1,'#65baf600')
+  c.fillStyle=g;c.fillRect(0,0,w,h);c.restore()
+ }
+}
+function tentNotice(group,light,make,shadow){
+ const [x,z,a]=tentBoard,c=Math.cos(a),s=Math.sin(a)
+ const pos=(u,y,v)=>[x+c*u-s*v,y,z+s*u+c*v]
+ const frame=0xededef
+ for(const k of [-1,1]){
+  for(const side of [-1,1]){
+   const start=pos(k*.448,.014,side*.32)
+   make.bar(new T.Vector3(...start),new T.Vector3(...pos(k*.448,1.55,0)),.029,frame,.033)
+   shadow(start[0],start[2],.065,.052,.44,-a,.002,.085)
+  }
+  make(...pos(0,.299,k*.258),.91,.035,.036,frame,-a)
+ }
+ make(...pos(0,1.552,0),.93,.034,.042,frame,-a)
+ make(...pos(0,.073,.23),.525,.146,.336,0x1c1c22,-a)
+ shadow(x,z,.914,.69,.4,-a,.003,.125)
+ const tilt=-Math.atan(.32/1.536)
+ make(...pos(0,.928,.13),.871,1.256,.021,0xe2e3ec,-a,tilt)
+ eastFace(group,light,.866,1.251,pos(0,.931,.144),a,tilt,'テント横の立札',(c,w,h)=>{
+  c.scale(w/110,h/156)
+  c.fillStyle='#f6f6fc';c.fillRect(0,0,110,156)
+  // 文字は読めない。二組の見出しの下地と横帯に限定。
+  for(const [x,y,b,l] of [[7,56,67,33],[6,122,67,26]]){
+   c.fillStyle='#d2e3fc';c.fillRect(x,y,b,l)
+   c.fillStyle='#687cb3';c.fillRect(x,y,b,5)
+  }
+  c.fillStyle='#ce667e';c.fillRect(32,46,48,6);c.fillRect(40,90,63,6)
+ })
+}
+function plazaDirections(c,w,h){
+ // East-050 143-4の縦柱。判読できない数字と矢印は保留。
+ c.scale(w/114,h/355)
+ c.fillStyle='#f6f4f1';c.fillRect(0,0,114,355)
+ const red='#c54154',green='#75ad68',yellow='#d4bb59'
+ for(const [x,y,col] of [[16,37,yellow],[16,135,red],[34,135,red],[49,253,yellow],[67,253,'#388f8d']]){
+  c.fillStyle=col;c.beginPath();c.arc(x,y,7.6,0,2*Math.PI);c.fill()
+ }
+ for(const [x,y,b,col] of [[26,29,41,green],[8,149,39,red],[50,149,39,green],[36,266,37,green],[76,266,32,red]]){
+  c.fillStyle=col;c.beginPath();c.roundRect(x,y,b,16,8);c.fill()
+ }
+}
 function screen052Blocked(x,z){
+ if(Math.abs(x-tentBoard[0])<1&&Math.abs(z-tentBoard[1])<1){
+  const [X,Z,a]=tentBoard,i=x-X,j=z-Z,c=Math.cos(a),s=Math.sin(a)
+  if(Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.465),Math.max(0,Math.abs(j*c-i*s-.032)-.367))<.19)return true
+ }
  if(x<313||x>329||z< -166||z> -155)return false
  for(const [X,Z,a] of east052){
   const i=x-X,j=z-Z
@@ -130,12 +209,13 @@ function create052(scene,light,batch){
   const edge=0x1d1e27
   box(0,1.064,0,.832,1.808,.226,edge)
   box(0,1.237,.115,.72,1.32,.006,0x0d1521)
-  box(0,1.237,.119,.69,1.279,.004,0xa0d2fb)
+  eastFace(group,light,.69,1.279,[x-s*.121,1.237,z+c*.121],a,0,'独立表示器・淡青の表示',blue052)
   box(0,.379,.115,.783,.353,.008,0x171822)
   box(0,.123,0,.852,.074,.612,0x25262d)
   for(const i of [-1,1])for(const j of [-1,1])box(.349*i,.043,.237*j,.08,.086,.105,edge)
   shadow(x,z,.85,.61,.52,-a,.003,.118)
  }
+ tentNotice(group,light,make,shadow)
  make.add()
  shadow.add()
  scene.add(group)
@@ -155,18 +235,14 @@ function create050(scene,light,batch){
  group.name='東口・植込み脇の三段誘導柱'
  const make=batch(group,light.material(5,null,[1,1,1]))
  const box=(u,y,v,w,h,d,color)=>make(x+c*u-s*v,y,z+s*u+c*v,w,h,d,color,-a)
- const white=0xf3f3f4,red=0xcd5266,green=0x79b894
+ const white=0xf3f3f4
  box(0,.1575,0,1.038,.315,.384,0x535561)
  box(0,2.106,0,1.149,3.594,.444,0x303542)
  for(const k of [-1,1]){
   box(k*.576,2.106,0,.005,3.55,.415,white)
   box(0,2.106,k*.224,1.121,3.55,.004,white)
  }
- box(-.097,3.312,.228,.361,.136,.003,green)
- box(-.268,2.196,.228,.332,.147,.003,red)
- box(.143,2.196,.228,.343,.147,.003,green)
- box(-.118,1.039,.228,.322,.15,.003,green)
- box(.285,1.039,.228,.344,.15,.003,red)
+ eastFace(group,light,1.121,3.55,[x-s*.229,2.106,z+c*.229],a,0,'三段誘導柱の東面',plazaDirections)
  make.add()
  const shadow=contacts(group)
  shadow(x,z,1.038,.384,.48,-a,.003,.19)

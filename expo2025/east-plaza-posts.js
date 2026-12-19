@@ -17,6 +17,11 @@ const bases=[
  [174.452,186.035,2.364921,7]
 ]
 export function plazaPostBlocked(x,z){
+ if(Math.abs(x-370.426)<1.1&&Math.abs(z+79.258)<1.1){
+  const i=x-370.426,j=z+79.258,c=Math.cos(1.33518),s=Math.sin(1.33518)
+  return Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.5745),Math.max(0,Math.abs(j*c-i*s)-.222))<.19
+ }
+
  if(Math.abs(x-eastRest[0])<.62&&Math.abs(z-eastRest[1])<.62){
   const [X,Z,a]=eastRest,c=Math.cos(a),s=Math.sin(a),i=x-X,j=z-Z
   if(Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.203),Math.max(0,Math.abs(j*c-i*s)-.079))<.19)return true
@@ -311,7 +316,58 @@ function loadFace(tex,face,draw){
  }
  face.visible=true
 }
+// East-049。06OC95893Dの高さ2.70・1.65・1.05mにある赤帯を正面と照合。
+function crossingPost(scene,light){
+ const root=new T.Group()
+ root.name='東口・大屋根からの誘導柱'
+ root.position.set(370.426,0,-79.258);root.rotation.y=-1.33518
+ const edge=light.material(5,null,[.17,.18,.22]),white=light.material(5,null,[1.07,1.07,1.11])
+ function box(w,h,d,y,mat,x=0,z=0){
+  const part=new T.Mesh(new T.BoxGeometry(w,h,d),mat)
+  part.position.set(x,y,z);root.add(part)
+ }
+ box(1.038,.315,.384,.1575,edge)
+ box(1.149,3.594,.444,2.106,edge)
+ for(const k of [-1,1])box(.005,3.55,.415,2.106,white,k*.576)
+ box(1.121,3.55,.004,2.106,white,0,-.224)
+ const sheet=document.createElement('canvas')
+ sheet.width=336;sheet.height=1065
+ const ctx=sheet.getContext('2d');ctx.scale(.6,.6)
+ ctx.fillStyle='#f7f7fa';ctx.fillRect(0,0,560,1775)
+ ctx.strokeStyle='#303845';ctx.lineWidth=9;ctx.lineJoin='round'
+ function arrow(x,y,a,turn=false){
+  ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.beginPath()
+  if(turn){ctx.moveTo(-41,54);ctx.lineTo(-41,0)}else ctx.moveTo(-35,0)
+  ctx.lineTo(38,0);ctx.moveTo(7,-30);ctx.lineTo(38,0);ctx.lineTo(7,30);ctx.stroke();ctx.restore()
+ }
+ function route(x,y,w,code){
+  ctx.fillStyle='#c6324e';ctx.beginPath();ctx.roundRect(x,y,w,89,44);ctx.fill()
+  ctx.fillStyle='white';ctx.font='bold 50px sans-serif';ctx.textAlign='center'
+  ctx.fillText(code,x+w/2,y+62,w-24)
+ }
+ arrow(88,76,-Math.PI/2)
+ // 142-1の上段の案内印。小さな行先の語は未確定。
+ ctx.fillStyle='#36414c';ctx.beginPath();ctx.arc(71,148,24,0,2*Math.PI);ctx.fill()
+ ctx.fillStyle='white';ctx.font='bold 41px sans-serif';ctx.textAlign='center';ctx.fillText('i',71,163)
+ ctx.fillStyle='#bd4960';ctx.beginPath();ctx.arc(71,230,24,0,2*Math.PI);ctx.fill()
+ arrow(89,440,Math.PI)
+ route(40,503,152,'E 03')
+ ctx.save();ctx.translate(177,0);ctx.scale(-1,1);arrow(88,700,0,true);ctx.restore()
+ arrow(465,1032,0)
+ route(328,1082,198,'E 04,07')
+ arrow(467,1292,0,true)
+ // 最下段の数字は読めないため、識別できるEだけ。
+ route(328,1355,198,'E')
+ ctx.lineWidth=2;ctx.strokeStyle='#d7d9dc'
+ for(const y of [376,636,966,1239]){ctx.beginPath();ctx.moveTo(16,y);ctx.lineTo(544,y);ctx.stroke()}
+ const tex=new T.CanvasTexture(sheet);tex.anisotropy=4;fixedPrint(tex)
+ const front=new T.Mesh(new T.PlaneGeometry(1.121,3.55),light.material(10,tex,[1,1,1]))
+ front.position.set(0,2.106,.225);root.add(front)
+ const shade=contacts(root);shade(0,0,1.038,.384,.48,0,.003,.19);shade.add()
+ scene.add(root);return root
+}
 export function eastPlazaPosts(scene,light){
+ let crossing
  const original=makePosts(scene,light,bases.slice(0,3))
  const pending=original.faces.filter(([tex])=>!tex.image)
  for(const [tex,face]of original.faces){
@@ -320,6 +376,9 @@ export function eastPlazaPosts(scene,light){
  }
  const extra=[...bases.slice(3),eastRest,villageName],cache=[]
  return p=>{
+  const near=(p.x-370.426)**2+(p.z+79.258)**2+p.y*p.y<110**2
+  if(near&&!crossing)crossing=crossingPost(scene,light)
+  if(crossing)crossing.visible=near
   for(const [tex,face,draw]of pending){
    const q=face.parent.position
    const r=(p.x-q.x)**2+(p.z-q.z)**2

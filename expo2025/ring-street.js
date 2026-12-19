@@ -1,3 +1,4 @@
+import {fixedPrint} from './static-memory.js'
 import {printedPanel} from './panel-print.js'
 import {japanMap,japanMapBlocked} from './map-at-japan.js'
 import {eastLanternAt} from './east-lantern.js'
@@ -20,7 +21,7 @@ import {chowaFittings,chowaBlocked} from './chowa-fittings.js'
 import {ringDrains} from './ring-drain.js'
 import {southStreet,southBlocked} from './south-street.js'
 import {discAt} from './philippine-walk.js'
-import {directory,mapAt77,ringMap02} from './ring-directory.js'
+import {directory,mapAt77,ringMap02,groundPlazaPage} from './ring-directory.js'
 
 const board=[310.269,81.231,.2389,.916,.916]
 const panel=[298.846,83.790,.264,.854,.264]
@@ -349,7 +350,61 @@ function makePlayBoards(scene,light,nav){
   scene.add(root)
   return root
 }
+// 公式84-1/2。06OC95882Aで照合。奥の灯柱とは分離。
+const groundPlazaSigns=[
+  [-230.3653,-137.2803,1.86076,1.777,.911,2.374,.306],
+  [-240.0205,-144.4096,2.08478,.959,.413,3.256,.278]
+]
+function groundPlazaHit(x,z){
+  if(x< -242||x> -228||z< -146||z> -135)return false
+  for(const [a,b,t,w,d] of groundPlazaSigns){
+    const i=x-a,j=z-b,c=Math.cos(t),s=Math.sin(t)
+    if(Math.hypot(Math.max(0,Math.abs(c*i+s*j)-w/2),Math.max(0,Math.abs(c*j-s*i)-d/2))<.19)return true
+  }
+  return false
+}
+function groundPlazaAt(scene,light,nav,batch,surface){
+  const g=new T.Group()
+  g.name='大地の広場・地図と名称標'
+  const put=batch(g,surface),ao=contacts(g),prints=[]
+  for(const [index,item] of groundPlazaSigns.entries()){
+    const [x,z,a,w,d,h,base]=item,y=nav.ground(x,z)
+    function box(height,u,v,b,t,l,color){
+      const [X,Z]=place(item,u,v)
+      put(X,y+height,Z,b,t,l,color,-a,0)
+    }
+    box(base/2,0,0,w-.094,base,d-.077,0x41434a)
+    box((h+base)/2,0,0,w,h-base,d,0x32343b)
+    box(h-.009,0,0,w+.008,.018,d+.006,0x262933)
+    ao(x,z,w,d,.42,-a,y+.0015,.23)
+    for(const k of [0,1,2,3]){
+      const turn=k*Math.PI/2,len=(k%2?d:w)-.036,offset=(k%2?w:d)/2+.003
+      const u=-Math.sin(turn)*offset,v=Math.cos(turn)*offset
+      const id=index?(k===2?2:-1):(k===0?0:k===3?1:-1)
+      const tex=id>=0?new T.Texture():null
+      const face=new T.Mesh(new T.PlaneGeometry(len,h-base-.051),light.material(10,tex,tex?[.78,.81,.88]:[.76,.78,.83]))
+      const [X,Z]=place(item,u,v)
+      face.position.set(X,y+(base+h)/2,Z);face.rotation.y=-turn-a
+      if(tex){tex.anisotropy=4;prints.push([tex,id,face])}
+      g.add(face)
+    }
+  }
+  put.add();ao.add();scene.add(g)
+  return p=>{
+    const r=(p.x+235)**2+(p.z+141)**2+p.y*p.y
+    g.visible=r<126**2
+    for(const [tex,id,face] of prints){
+      if(r<126**2&&!tex.image){
+        tex.image=groundPlazaPage(nav,id);fixedPrint(tex);tex.needsUpdate=true
+      }else if(r>157**2&&tex.image){
+        tex.dispose();tex.image=null
+      }
+      face.visible=!!tex.image
+    }
+  }
+}
 export function ringStreetBlocked(x,z){
+  if(groundPlazaHit(x,z))return true
   if(atPlayBoard(x,z))return true
   if(westBoardsBlocked(x,z)||lawnHit(x,z))return true
   if(japanMapBlocked(x,z))return true
@@ -384,7 +439,7 @@ export function ringStreet(scene,light,nav,batch,mobile){
   group.name='大屋根リング・66番の地図と67番の設備'
   scene.add(group)
   const surface=light.material(5,null,[1,1,1])
-  let showWest,showLawn,sign02
+  let showWest,showLawn,sign02,groundSigns
   const bar=batch(group,surface),round=batch(group,surface,new T.CylinderGeometry(.5,.5,1,36))
   const shade=contacts(group)
   function frame(base){
@@ -577,6 +632,8 @@ export function ringStreet(scene,light,nav,batch,mobile){
     const near02=(p.x-pillar02[0])**2+(p.z-pillar02[1])**2<134**2&&p.y<65
     if(!sign02&&near02)sign02=map02At(scene,light,nav,batch,surface)
     if(sign02)sign02.visible=near02
+    if(!groundSigns&&(p.x+235)**2+(p.z+141)**2+p.y*p.y<126**2)groundSigns=groundPlazaAt(scene,light,nav,batch,surface)
+    if(groundSigns)groundSigns(p)
     showWest?.(p)
     showLawn?.(p)
     const closePlay=(p.x-272.34)**2+(p.z+22.34)**2<68**2&&p.y<32

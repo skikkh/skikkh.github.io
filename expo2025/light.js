@@ -1392,15 +1392,25 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
       bool leaves=P.x>123.&&P.x<184.&&P.z> -111.&&P.z< -68.;
       bool blue=P.x> -142.&&P.x< -98.&&P.z> -136.&&P.z< -100.;
       bool rock=P.x> -255.&&P.x< -206.&&P.z>71.&&P.z<120.;
-      // 公式939-0/4。西の像の前の小割は東口と軸が違う。
-      bool westStatue=P.x> -385.&&P.x< -326.&&P.z> -200.&&P.z< -126.;
+      // 公式928〜943。店舗、樹間、PASONA前、球体前は像の前と連続する長手約122度の小割。
+      bool westStatue=!measuredWest&&P.x> -558.&&P.x< -265.&&P.z> -246.&&P.z< -136.&&r>338.;
       bool statue=westStatue;
       if(music||leaves||blue||rock||statue){
         vec2 delta=P.xz-(westStatue?vec2(-352.,-165.):music?vec2(-684.23,-340.44):leaves?vec2(151.55,-93.8):blue?vec2(-117.5,-123.56):vec2(-227.,96.));
         float x=delta.x,z=delta.y;
         float weight=0.;
         if(statue){
-          weight=min(min(x+28.,25.-x),min(z+30.,32.-z));
+          // 北辺は店舗の折れ、芝の弧、木床の順。南辺は業務路、館の張出しと縞の手前で切る。
+          float h=P.x+400.;
+          float north=h< -97.?-221.+.61*(h+97.):h< -92.?-221.-1.35*(h+97.):
+                      h< -74.?-227.75+.61*(h+92.):h< -57.?-216.77+.09*(h+74.):
+                      h< -52.?-215.24-1.17*(h+57.):h< -26.?-221.09:h<1.?-221.09+.617*(h+26.):
+                      h<7.?-204.431+.449*(h-1.):h<24.?-201.737+.067*(h-7.):
+                      h<29.?-200.598-.201*(h-24.):h<37.45?-201.603-1.305*(h-29.):h<88.3?-212.63+.09839*(h-37.45):
+                      h<102.?-207.627+.148*(h-88.3):-205.6+.253*(h-102.);
+          float south=h< -20.?-170.+.154*(h+20.):h< -4.?-170.+1.388*(h+20.):
+                      h<17.?-147.792-.342*(h+4.):h<38.?-154.974+.278*(h-17.):h<54.?-149.136+.477*(h-38.):-141.504;
+          weight=min(min(gateUV(P.xz,false).x-86.,r-339.),min(P.z-north,south-P.z));
         }else if(music){
           float crossAxis=x+.143*z;
           weight=min(min(crossAxis+9.45,12.84-crossAxis),min(z+24.7,24.5-z));
@@ -1409,8 +1419,9 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
           weight=min(min(x+24.6,24.-x),min(north+10.03,17.5-north));
         }else if(blue)weight=min(min(x+18.,17.-x),min(z+6.9,15.64-z));
         else weight=min(min(21.+x,16.-x),min(z+12.32,18.5-z));
-        weight*=1.-max(green,leafCover);
-        float fade=smoothstep(.0,4.14,weight);
+        float stay=1.-max(green,leafCover);
+        float edgePixel=clamp(.5*fwidth(weight),.001,.25);
+        float fade=statue?smoothstep(-edgePixel,edgePixel,weight)*stay:smoothstep(.0,4.14,weight*stay);
         float px=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
         float grainReady=1.-smoothstep(.007,.024,px);
         vec3 fresh;
@@ -1432,6 +1443,20 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
           }else if(music)tint+=detail*(seed<.24?vec3(.118,.154,.14):seed<.58?vec3(.037,.039,.038):vec3(-.053,-.071,-.092));
           else tint*=(1.+(seed-.5)*.284*detail);
           fresh=tint*(1.+.267*ripple)*(1.-.436*max(mark.x,mark.y));
+          if(statue){
+            // 深い黒線と斜行する線。0.1m点群の暗部中心と932-0/933-1。黄帯や車道へ延長しない。
+            float slotA=P.z-.094522*P.x+163.4663;
+            float slotB=(P.x+.644047*P.z+522.5541)*.8408;
+            float run=max(abs(slotA)-.056,abs(P.x+437.4)-65.6);
+            float diagonal=max(abs(slotB)-.045,abs(P.z+185.56)-15.07);
+            float gap=min(run,diagonal);
+            // 964-2/3、963-2。傘の足元は見切りの奥だけ細粒になる。東西の細い黒線が下端。
+            float apronWest=min(min(P.x+467.5,-408.3-P.x),-slotA);
+            float lip=max(.001,.5*fwidth(apronWest));
+            fresh=mix(fresh,walkFine*(1.+.172*ripple),smoothstep(-lip,lip,apronWest));
+            float aa=max(.001,.5*(run<diagonal?fwidth(slotA):fwidth(slotB)));
+            fresh*=1.-.894*(1.-smoothstep(-aa,aa,gap))*min(1.,.067/aa);
+          }
           if(leaves){
             // 丸蓋の反対、ベンチ側で小割が終わる。弧の手前3区間が制作写真に写る。
             float band=1.04+.618*(x+4.)+.135*max(x+4.,0.)*max(x+4.,0.);
@@ -1454,7 +1479,7 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
         }
         base=mix(base,fresh,fade);
         chowa=max(chowa,fade);
-        workStone=statue?.221:blue?.083:rock?.637:.21;
+        workStone=statue?.221*step(.001,fade):blue?.083:rock?.637:.21;
         workPale=fade*(statue?.7:rock?.21:music?1.22:1.04);
       }
     }`}
@@ -1635,7 +1660,9 @@ ${film?`      // 370-0/2・制作写真22,29,34,47。印刷面に舗装の骨材
     bool westDistrict=P.x> -677.&&P.x< -562.&&P.z> -749.&&P.z< -547.;
     bool innerDistrict=P.x> -78.1&&P.x<303.&&P.z> -125.4&&P.z<225.;
     bool windSouth=P.x> -730.&&P.x< -662.&&P.z> -589.&&P.z< -536.;
-    if(dist<95.||innerDistrict||westDistrict||windSouth){
+    // 西門〜球体前は視点を上げても路面の処理をカメラからの球面で切らない。
+    bool westStreet=P.x> -566.&&P.x< -260.&&P.z> -256.&&P.z< -112.;
+    if(dist<95.||innerDistrict||westDistrict||windSouth||westStreet){
       float apron=abs(P.x)>421.?gatePavement(P,P.x>0.):0.;
       n=surfaceNormal(stoneNormal,road*1.364,n,cameraPosition-P,(.28-.191*ringway)*(1.-playReach)*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-chowa-kaze)*(1.-smoothstep(34.,95.,dist)));
       float chip=.148+.193*footpath+.066*ringway;

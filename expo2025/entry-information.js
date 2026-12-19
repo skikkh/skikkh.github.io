@@ -94,13 +94,39 @@ function makeVillagePanel(scene,light,nav,batch,mobile){
   scene.add(g)
   return g
 }
-const fixed=[villagePanel,wide,local,white,movable,plazaMap,plazaSheet]
+// 06OC95892E、東口植え込み北の横長黒面。108-4・109-3・110-3。
+// 観測時の前面は暗く、点灯や映像の種類を特定しない。
+const eastWideCase=[471.253,-151.849,-1.289585,3.09,.846]
+function eastWideDisplay(scene,light,nav,batch,mobile){
+  const g=new T.Group()
+  g.name='東口北・横長の白枠と黒面'
+  const bar=batch(g,light.material(5,null,[1,1,1])),shade=contacts(g)
+  const base=eastWideCase,[x,z,a,w,d]=base,y=nav.ground(x,z)
+  function box(u,h,v,b,l,e,t){
+    const [X,Y,Z]=point(base,u,h+y,v)
+    bar(X,Y,Z,b,l,e,t,-a,0)
+  }
+  box(0,1.218,-.031,w,2.436,d-.062,0xdededa)
+  box(0,.481,.392,w,.962,.062,0xf2f1ec)
+  box(0,2.262,.392,w,.348,.062,0xf2f1ec)
+  for(const s of [-1,1]){
+    box(s*1.385,1.525,.392,.32,1.126,.062,0xecebe7)
+    box(s*1.224,1.525,.382,.018,1.126,.053,0x343335)
+  }
+  box(0,1.525,.367,2.45,1.126,.013,0x1b191c)
+  pane(scene,g,light,point(base,0,y+1.525,.376),a,2.427,1.096,mobile)
+  g.children[g.children.length-1].name='109-3 白枠内の暗い反射面'
+  shade(x,z,w,d,.4,-a,y+.0015,.2)
+  bar.add();shade.add();scene.add(g)
+  return p=>{g.visible=(p.x-x)**2+(p.z-z)**2<145**2&&p.y<68}
+}
+const fixed=[eastWideCase,villagePanel,wide,local,white,movable,plazaMap,plazaSheet]
 function point([x,z,a],u,y,v){
   const c=Math.cos(a),s=Math.sin(a)
   return [x+c*u-s*v,y,z+s*u+c*v]
 }
 export function entrySignsBlocked(x,z){
-  if((x<503.5||x>508.4||z< -135||z> -124.8)&&(x<397||x>401||z< -109||z> -103)&&(x< -634||x> -631||z< -616||z> -613))return false
+  if((x<503.5||x>508.4||z< -135||z> -124.8)&&(x<397||x>401||z< -109||z> -103)&&(x<469||x>473||z< -154||z> -149)&&(x< -634||x> -631||z< -616||z> -613))return false
   for(const [px,pz,a,w,d] of fixed){
     const c=Math.cos(a),s=Math.sin(a),i=x-px,j=z-pz
     const u=Math.max(0,Math.abs(i*c+j*s)-w/2),v=Math.max(0,Math.abs(j*c-i*s)-d/2)
@@ -110,7 +136,7 @@ export function entrySignsBlocked(x,z){
 }
 
 export function entrySigns(scene,light,nav,batch,mobile){
-  let nearStatue,village
+  let nearStatue,village,display
   const g=new T.Group()
   g.name='東ゲート内・会場全体図、周辺図と掲示'
   g.visible=false
@@ -211,6 +237,8 @@ export function entrySigns(scene,light,nav,batch,mobile){
     const close=(p.x-villagePanel[0])**2+(p.z-villagePanel[1])**2+p.y*p.y<74*74
     if(close&&!village)village=makeVillagePanel(scene,light,nav,batch,mobile)
     if(village)village.visible=close
+    if(!display&&(p.x-eastWideCase[0])**2+(p.z-eastWideCase[1])**2<145**2&&p.y<68)display=eastWideDisplay(scene,light,nav,batch,mobile)
+    if(display)display(p)
     if(!nearStatue&&(p.x-plazaMap[0])**2+(p.z-plazaMap[1])**2+p.y*p.y<145*145)nearStatue=statueMap(scene,light,nav,batch,mobile)
     if(nearStatue)nearStatue(p)
     const dist=(p.x-506.2)**2+(p.z+129.8)**2+p.y*p.y

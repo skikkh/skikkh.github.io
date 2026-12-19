@@ -249,11 +249,11 @@ function entryDirectory(c,points,a){
   c.strokeStyle='#b43646';c.lineWidth=11;c.strokeRect(64,-271,518,330)
   c.restore()
 }
-function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,pole02=false){
+function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,pole02=false,groundPlaza=false){
   const [left,top,w,h]=full?[5,6,886,612]:[5,5,563,1014]
   // 光の広場は体を地図に向けた方角を上とする。193-0の現在地と森・広場の並び、189-1の裏面。
-  const a=statue?(full?-.19:1.38):east?(full ? .25:1.332):hikari?(full?-1.183201:Math.PI-1.183201):0,cs=Math.cos(a),sn=Math.sin(a)
-  const [tx,tz,scale]=statue?(full?[493,346,.548]:[279-(399.186*cs+105.081*sn)*1.68,703-(399.186*sn-105.081*cs)*1.68,1.68]):east?(full?[432,379,.44]:[320-(506.32*cs+129.79*sn)*1.778,784-(506.32*sn-129.79*cs)*1.778,1.778]):hikari?(full?[435,322,.388]:[267,226,1.367]):south?(full?[424,363,.498]:[566,275,1.274]):full?[468,377,.481]:[297,585,1.274]
+  const a=groundPlaza?-1.86076:statue?(full?-.19:1.38):east?(full ? .25:1.332):hikari?(full?-1.183201:Math.PI-1.183201):0,cs=Math.cos(a),sn=Math.sin(a)
+  const [tx,tz,scale]=groundPlaza?[250+(230.3653*cs-137.2803*sn)*1.64,559+(230.3653*sn+137.2803*cs)*1.64,1.64]:statue?(full?[493,346,.548]:[279-(399.186*cs+105.081*sn)*1.68,703-(399.186*sn-105.081*cs)*1.68,1.68]):east?(full?[432,379,.44]:[320-(506.32*cs+129.79*sn)*1.778,784-(506.32*sn-129.79*cs)*1.778,1.778]):hikari?(full?[435,322,.388]:[267,226,1.367]):south?(full?[424,363,.498]:[566,275,1.274]):full?[468,377,.481]:[297,585,1.274]
   c.save()
   c.beginPath()
   c.rect(left,top,w,h)
@@ -261,7 +261,7 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,po
   c.fillStyle='#e0e3e6'
   c.fillRect(left,top,w,h)
   c.translate(tx,tz)
-  if(hikari||east)c.rotate(a)
+  if(hikari||east||groundPlaza)c.rotate(a)
   c.scale(scale,scale)
   // 全体案内と同じ水辺の境界、建物外形を使用。
   c.beginPath()
@@ -284,10 +284,10 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,po
   c.ellipse(-28.54,68.55,14.35,30.2,.3062,0,Math.PI*2)
   c.fillStyle='#dfd2e1'
   c.fill()
-  buildings(c,east)
+  buildings(c,east||groundPlaza)
   c.restore()
   const project=(x,z)=>[tx+(x*cs-z*sn)*scale,tz+(x*sn+z*cs)*scale]
-  const [px,pz]=pole02?project(-312.7177,71.6324):statue?project(399.186,-105.081):east?project(506.32,-129.79):hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
+  const [px,pz]=groundPlaza?project(-230.3653,-137.2803):pole02?project(-312.7177,71.6324):statue?project(399.186,-105.081):east?project(506.32,-129.79):hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
   const points=catalog.map(([code,name,x,z])=>[code,name,...project(x,z)])
     .filter(([, ,u,v])=>u>=left&&u<left+w&&v>=top&&v<top+h)
   if(full){
@@ -310,7 +310,8 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,po
     labels(c,points,6,6,560,1010,px,pz,12,[])
     here(c,px,pz,south?76:78)
     line(c,568,5,568,1018,2,'#b3b1ac')
-    if(statue)eastDirectory(c,points,a)
+    if(groundPlaza)daichiIndex(c,points,a)
+    else if(statue)eastDirectory(c,points,a)
     else if(east)entryDirectory(c,points,a)
     else table(c,points,578,18,312,929,2)
   }
@@ -819,4 +820,39 @@ export function ringMap02(nav,face){
   c.translate(382,925);c.rotate(a);c.scale(.119,.119);buildings(c)
   mark(c,-312.7177,71.6324,32,'#bf1941');c.restore()
   return page
+}
+
+// Daichi32。名称標は右縦列の和文、左の英文、下部のかなを分ける。
+export function groundPlazaPage(nav,kind){
+  if(kind===0){
+    const [p,c]=plate(896,1024)
+    parkPlan(c,nav,false,false,false,false,false,false,true)
+    return p
+  }
+  if(kind===1){
+    const [p,c]=plate(448,1024)
+    information(c,false)
+    return p
+  }
+  const [p,c]=plate(448,1420)
+  for(const [i,ch] of Array.from('大地の広場').entries())text(c,ch,269,104+93*i,84)
+  c.save();c.translate(167,75);c.rotate(Math.PI/2)
+  text(c,'Ground Plaza',0,0,54,'left')
+  c.restore()
+  line(c,148,922,296,922,2,'#9ea3a6')
+  for(const [i,ch] of Array.from('だいちのひろば').entries())text(c,ch,224,974+50*i,44)
+  return p
+}
+
+// 84-2右端の索引三列、下欄と右下の小図。細字の順序は未確認で会場台帳を使用。
+function daichiIndex(c,points,a){
+  const near=points.filter(([key])=>key[0]!=='W'),west=points.filter(([key])=>key[0]==='W')
+  eastIndex(c,near,580,30,308,708,3,true)
+  eastIndex(c,west,580,809,219,182,3,true)
+  c.save()
+  c.beginPath();c.rect(801,814,87,178);c.clip()
+  c.translate(850,887);c.rotate(a);c.scale(.116,.116)
+  buildings(c,true)
+  c.strokeStyle='#b43646';c.lineWidth=9;c.strokeRect(-505,-283,570,318)
+  c.restore()
 }

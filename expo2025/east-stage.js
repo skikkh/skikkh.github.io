@@ -374,15 +374,37 @@ function playground(scene,light,level,stops){
       for(const d of [-.63,0,.63])block(p(a+d,0,0),.42)
     }
   }
-  for(const [x,z,d] of [[271.41,-30.27,.43],[289.09,-27.23,.43]]){
+  // Hikari-32・34、06OC95894B/C。白板を両側の脚の内側に納める。
+  for(const [x,z,d] of [[271.355,-30.321,.43],[289.07,-27.26,.43]]){
     const p=frame(x,z,d)
-    for(const a of [-.475,.475]){
-      const end=p(a,1.57,0)
-      m.tube(foot(end),end,.027,0x868583)
-      block(end,.205)
+    for(const a of [-.481,.481]){
+      const end=p(a,1.618,0)
+      m.tube(foot(end),end,.049,0x606363,12)
+      block(end,.233)
+      for(const y of [.568,1.455])m.box(p(a*.89,y,0),.052,.059,.055,0x434749,d)
     }
-    m.box(p(0,1.147,0),1.105,.809,.068,0xe2e1d9,d)
-    block(p(0,0,0),.35)
+    m.box(p(0,1.008,0),.839,1.022,.048,0xecebe8,d)
+    for(const u of [-.356,.356])for(const y of [.555,1.463]){
+      m.tube(p(u,y,-.029),p(u,y,.029),.013,0x6b7172)
+    }
+    if(x<275){
+      // 200-1の青い上下二領域。文字、コードは未解読。
+      m.box(p(0,1.265,.026),.201,.185,.003,0x2487bf,d)
+      m.box(p(0,1.051,.026),.201,.17,.003,0x2973aa,d)
+    }
+  }
+  // 198-3と200-1で独立した白い表示体。印刷の色域だけに留める。
+  {
+    const d=.43,p=frame(273.024,-29.552,d)
+    m.box(p(0,.239,0),.55,.478,.48,0xf3f2ec,d)
+    m.box(p(0,.903,0),.55,.85,.48,0xd4e0d1,d)
+    m.box(p(0,1.321,0),.558,.026,.487,0xf1f1ed,d)
+    for(const s of [-1,1]){
+      m.box(p(0,.229,s*.241),.252,.206,.003,0xc4c6c3,d)
+      for(let j=0;j<9;j++)m.box(p(0,.146+j*.02,s*.244),.236,.006,.003,0x959b97,d)
+      m.quad(p(-.274,.48,s*.242),p(.274,.48,s*.242),p(.274,.94,s*.242),p(-.274,.78,s*.242),s>0?0x749975:0x87928e)
+      m.box(p(0,1.204,s*.243),.546,.134,.003,0xe8eae1,d)
+    }
   }
   // 西側の２台の塔、渡り廊下と滑り台。
   const p=frame(267.35,-25.53)
@@ -540,6 +562,18 @@ export async function eastStage(scene,light,ring,mobile){
     if(x<252||x>301||z< -76||z> -10)return false
     const dx=x-X,dz=z-Z,u=dx*cs+dz*sn,v=dz*cs-dx*sn
     if(z< -50)return blocks.some(([a,b,r])=>(a-u)**2+(b-v)**2<r*r)
+    // 二本脚の間では既存の半径35cmの円を掲示面の細い矩形に合わせる。
+    if(z> -31&&z< -26){
+      const i=x-(x<280?271.355:289.07),j=z+(x<280?30.321:27.26)
+      if(Math.abs(i)<.8&&Math.abs(j)<.6){
+        const c=Math.cos(.43),s=Math.sin(.43)
+        if(Math.hypot(Math.max(0,Math.abs(c*i+s*j)-.42),Math.max(0,Math.abs(c*j-s*i)-.024))<.19)return true
+      }
+    }
+    if(Math.abs(x-273.024)<.7&&Math.abs(z+29.552)<.7){
+      const i=x-273.024,j=z+29.552,c=Math.cos(.43),s=Math.sin(.43)
+      if(Math.hypot(Math.max(0,Math.abs(c*i+s*j)-.275),Math.max(0,Math.abs(c*j-s*i)-.24))<.19)return true
+    }
     return stops.some(([a,b,r])=>(a-x)**2+(b-z)**2<r*r)
   }
   const deck=(x,z)=>(x-X-.70*sn)**2+(z-Z+.70*cs)**2<6.6**2
