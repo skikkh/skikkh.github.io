@@ -310,14 +310,29 @@ ${paving&&!film&&!forest?`    // RL-out22〜34。店舗前の外縁と売店前�
            *smoothstep(329.,338.,r)*(1.-smoothstep(349.,359.,r))*(1.-green);
       northApron=smoothstep(rim-.036,rim+.035,r);
     }
-    if(P.z< -202.&&r>338.&&r<341.06&&abs(P.y)<.08&&!mapped&&!measuredWest){
+    if(P.z< -141.504&&r>338.&&r<341.06&&abs(P.y)<.08&&!mapped&&!measuredWest){
       float along=340.4*P.x/r;
       if(along> -54.8&&along<270.5){
         bool stall=along>65.&&along<108.;
         marketRim=stall?340.66:340.40;
         marketWidth=along<255.?(stall?.21:.47):0.;
         ringway=max(ringway,1.-smoothstep(-playAA,playAA,r-marketRim));
+      }else if(along<= -54.8){
+        // 702～714。北の客席端から西広場の小割まで。格子は既設の柱側だけ。
+        float promenade=1.-smoothstep(-playAA,playAA,r-340.4);
+        ringway=max(ringway,promenade);
+        futureSmooth=max(futureSmooth,promenade);
       }
+    }
+    // 705-1・4、706-0・1・4、707-2。待機列の灰色面は隣の両階段と、青い坂・花壇の手前まで。
+    if(P.z< -280.&&P.x< -125.&&P.x> -188.&&r>340.3&&r<350.&&abs(P.y)<.08&&!mapped&&!measuredWest){
+      float ends=min(dot(P.xz,vec2(.8474,-.530955)),dot(P.xz,vec2(-.927641,.373474)));
+      vec2 q=P.xz+vec2(162.26,333.41);
+      float u=dot(q,vec2(.873544,-.486746));
+      float back=dot(q,vec2(.486746,.873544))-21.955-max(.0155*(u+6.96),.0611*(u+6.96));
+      float court=smoothstep(-playAA,playAA,min(ends,back))*(1.-green);
+      plaza=mix(plaza,vec3(plaza.g),.85*court);
+      futureSmooth=max(futureSmooth,court);
     }
 `:''}    if(ringway>.1){
       // 細粒の舗装。大判タイルの見た目と法線はここで切り替える。
@@ -605,7 +620,13 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
     }
     // 230-2〜235-3付近。目地法線は会場X軸から16.26度。各列の目地補正と端部を個別に読む。
     float courseMix=0.;
-    // 228-1・4、227-1。図上20測点の折れ。水盤の西辺から斜面の裾まで。
+${paving&&!film&&!forest?`    // 224-4、225-1。植込み前の小割と黒い敷材の北角。柵の辺を受枠脇の斜辺まで延ばす。
+    float mirrorCorner=-1.;
+    if(abs(P.x+23.)<6.&&abs(P.z-119.)<3.&&!mapped&&!measuredWest&&abs(P.y)<.01){
+      float fence=dot(P.xz-vec2(-39.565776,140.81401),vec2(.849144,.528161));
+      mirrorCorner=min(fence,dot(P.xz-vec2(-24.44564,116.5048),vec2(-.577798,.81618)));
+    }
+`:''}    // 228-1・4、227-1。図上20測点の折れ。水盤の西辺から斜面の裾まで。
     float futureEdge=-2.114-.02159*clamp(P.z-65.55,0.,3.6984)-.29055*max(0.,P.z-69.2484);
     // 229-4→0→1。通り庭の際を北西の水盤から入口前へ。
     // 227-4。折れの手前は左の細粒面と小割で同じ縁を使う。白い鎖の脚の所で折り返す。
@@ -797,7 +818,8 @@ ${forest?'':`    if(!mapped&&!measuredWest&&P.x> -96.&&(P.x< -2.||(P.x<.14&&P.z<
         finish*=1.-.525*cap*dark;
       }
       vec2 bevel=sign(gap)*seam*(1.-seam)*.66*detail*courseMix;
-      n=normalize(n-vec3(.96*bevel.x-.28*bevel.y,0.,.28*bevel.x+.96*bevel.y));
+${paving&&!film&&!forest?`      bevel*=1.-smoothstep(-aa.x,aa.x,mirrorCorner);
+`:''}      n=normalize(n-vec3(.96*bevel.x-.28*bevel.y,0.,.28*bevel.x+.96*bevel.y));
       base=mix(base,finish*(1.-.49*max(seam.x,seam.y)),courseMix);
       float turn=(1.-smoothstep(73.4,78.85,P.z))*courseMix;
       float row227=smoothstep(-3.43,-1.89,s226)*(1.-smoothstep(1.49,2.81,s226));
@@ -956,8 +978,9 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
       base=mix(base,block*(1.-.49*max(seam.x,seam.y)),courseMix);
     }
     float darkApron=0.;
-    if(abs(P.x+15.)<29.&&abs(P.z-149.)<30.){
-      float edge=mirrorSite(P.xz);
+${paving&&!film&&!forest?`    if(abs(P.x+15.)<29.&&abs(P.z-147.5)<31.5){
+      float edge=max(mirrorSite(P.xz),mirrorCorner);`:`    if(abs(P.x+15.)<29.&&abs(P.z-149.)<30.){
+      float edge=mirrorSite(P.xz);`}
       float aa=clamp(fwidth(edge),.001,.14);
       darkApron=smoothstep(-aa,aa,edge);
       float rim=1.-smoothstep(.025,.034+aa,abs(edge+.06));
@@ -965,7 +988,7 @@ ${paving?`      vec2 q=road/vec2(.07524,.3);
       vec3 fines=texture2D(grain,road*1.923).rgb;
       vec3 basalt=vec3(.178,.181,.192)*(.53+noise.r*.71+fines.b*.33);
       // 柵越しの黒い粒状舗装で見える明るい砕石。目地のない区間のみ。
-      float gritFace=smoothstep(120.93,121.05,P.z)*(1.-smoothstep(126.7,137.53,P.z))*smoothstep(-37.1,-34.6,P.x)*(1.-smoothstep(-26.43,-18.74,P.x));
+      float gritFace=${paving&&!film&&!forest?'':'smoothstep(120.93,121.05,P.z)*'}(1.-smoothstep(126.7,137.53,P.z))*smoothstep(-37.1,-34.6,P.x)*(1.-smoothstep(-26.43,-18.74,P.x));
       float pixelSize=length(fwidth(P.xz));
       float pebbles=noise2(P.xz*151.)+.48*noise2(P.xz*281.);
       float tiny=gritFace*(1.-smoothstep(.006,.026,pixelSize));
@@ -1469,7 +1492,7 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
                       h<102.?-207.627+.148*(h-88.3):-205.6+.253*(h-102.);
           float south=h< -20.?-170.+.154*(h+20.):h< -4.?-170.+1.388*(h+20.):
                       h<17.?-147.792-.342*(h+4.):h<38.?-154.974+.278*(h-17.):h<54.?-149.136+.477*(h-38.):-141.504;
-          weight=min(min(gateUV(P.xz,false).x-86.,r-339.),min(P.z-north,south-P.z));
+          weight=min(min(gateUV(P.xz,false).x-86.,r-${paving&&!film&&!forest?'340.4':'339.'}),min(P.z-north,south-P.z));
         }else if(music){
           float crossAxis=x+.143*z;
           weight=min(min(crossAxis+9.45,12.84-crossAxis),min(z+24.7,24.5-z));

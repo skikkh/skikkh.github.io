@@ -3,14 +3,36 @@ import {buildVenueNormals} from './normal-fast.js'
 import * as T from './lib/three.module.min.js'
 const C=new T.Color()
 const toColor=v=>C.setHex(v).convertLinearToSRGB()
+// 同じ分割数では頂点順・UV・面を共用。半径を掛ける前の円周だけ倍精度で持つ。
+let cube
+const tubes=new Map()
+function tube(n){
+  let shape=tubes.get(n)
+  if(shape)return shape
+  const unit=new T.CylinderGeometry(1,1,1,n)
+  const coords=new Float64Array(unit.attributes.position.array)
+  for(const start of [0,n+1,3*n+2,5*n+3]){
+    for(let j=0;j<=n;j++){
+      const a=j/n*(Math.PI*2),i=3*(start+j)
+      coords[i]=Math.sin(a);coords[i+2]=Math.cos(a)
+    }
+  }
+  shape={coords,uv:unit.attributes.uv.array,indices:unit.index.array}
+  tubes.set(n,shape)
+  return shape
+}
 export function workbench(scene,light,name,X,Z,radius,ground){
   const g=new T.Group()
   g.name=name;g.position.set(X,0,Z)
   const sets=new Map(),spans=[]
   const local=(x,z)=>[x-X,z-Z]
-  function mesh(geo,kind,color){
+  function getLayer(kind){
     let layer=sets.get(kind)
     if(!layer){layer={p:[],col:[],uv:[],faces:[]};sets.set(kind,layer)}
+    return layer
+  }
+  function mesh(geo,kind,color){
+    const layer=getLayer(kind)
     const offset=layer.p.length/3
     const p=geo.getAttribute('position'),uv=geo.getAttribute('uv')
     const col=toColor(color)
@@ -41,11 +63,32 @@ export function workbench(scene,light,name,X,Z,radius,ground){
     }
     return false
   }
+  // 旧来の寸法設定、回転、平行移動の各段階と同じ精度で丸める。
+  const matrix=new T.Matrix4(),q=new T.Quaternion(),up=new T.Vector3(0,1,0)
+  const u=new T.Vector3(),v=new T.Vector3(),mid=new T.Vector3()
+  function solid(shape,w,h,d,x,y,z,color,kind){
+    const layer=getLayer(kind),p=layer.p,uv=layer.uv,colors=layer.col,faces=layer.faces
+    const off=p.length/3,c=toColor(color),m=matrix.elements,f=Math.fround
+    const a=shape.coords,b=shape.uv,ix=shape.indices
+    for(let i=0,j=0;i<a.length;i+=3,j+=2){
+      const A=f(a[i]*w),B=f(a[i+1]*h),D=f(a[i+2]*d)
+      const rx=f(m[0]*A+m[4]*B+m[8]*D+0)
+      const ry=f(m[1]*A+m[5]*B+m[9]*D+0)
+      const rz=f(m[2]*A+m[6]*B+m[10]*D+0)
+      p.push(f(rx+x)-X,f(ry+y),f(rz+z)-Z)
+      colors.push(c.r,c.g,c.b)
+      uv.push(b[j]||0,b[j+1]||0)
+    }
+    for(let i=0;i<ix.length;i++)faces.push(ix[i]+off)
+  }
   function box(x,y,z,w,h,d,angle,color,kind='普通'){
     if(!(Math.min(w,h,d)>0))throw Error(name+' 寸法')
-    const geo=new T.BoxGeometry(w,h,d)
-    geo.rotateY(-angle).translate(x,y,z)
-    mesh(geo,kind,color)
+    if(!cube){
+      const unit=new T.BoxGeometry()
+      cube={coords:unit.attributes.position.array,uv:unit.attributes.uv.array,indices:unit.index.array}
+    }
+    matrix.makeRotationY(-angle)
+    solid(cube,w,h,d,x,y,z,color,kind)
   }
   function strip(a,b,y1,y2,w,color,kind='普通',stop=false){
     const [x,z]=a,[u,v]=b
@@ -55,11 +98,15 @@ export function workbench(scene,light,name,X,Z,radius,ground){
     if(stop)collide(a,b,w)
   }
   function pipe(a,b,r,color,kind='普通',n=10){
-    const u=new T.Vector3(...a),v=new T.Vector3(...b)
-    const geo=new T.CylinderGeometry(r,r,u.distanceTo(v),n)
-    const p=u.clone().lerp(v,.5)
-    geo.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),v.sub(u).normalize())).translate(p.x,p.y,p.z)
-    mesh(geo,kind,color)
+    u.fromArray(a);v.fromArray(b)
+    const h=u.distanceTo(v)
+    mid.copy(u).lerp(v,.5)
+    matrix.makeRotationFromQuaternion(q.setFromUnitVectors(up,v.sub(u).normalize()))
+    if(r>0&&Number.isInteger(n)&&n>=3&&n<=128){
+      solid(tube(n),r,h,r,mid.x,mid.y,mid.z,color,kind)
+    }else{
+      mesh(new T.CylinderGeometry(r,r,h,n).applyMatrix4(matrix).translate(mid.x,mid.y,mid.z),kind,color)
+    }
   }
   function surface(points,faces,color,kind='普通'){
     const geom=new T.BufferGeometry()

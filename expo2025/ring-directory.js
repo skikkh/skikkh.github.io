@@ -236,17 +236,48 @@ function eastDirectory(c,points,a){
   c.strokeStyle='#b43646';c.lineWidth=11;c.strokeRect(64,-271,518,330)
   c.restore()
 }
-function entryDirectory(c,points,a){
-  const near=points.filter(([code])=>code[0]!=='E'),gate=points.filter(([code])=>code[0]==='E')
-  // 索引は上下で配置が異なる。右下に全体図のうちの位置を示す小図。
-  eastIndex(c,near,601,175,275,364,3,true)
-  eastScale(c,766,685,a,15)
-  eastIndex(c,gate,600,760,209,187,3,true)
+// East-015。緑・緑・青の右端に番号、左端に黒い頭のある三欄。
+// 各行の字面は読めない。施設名と採番は会場台帳、同色内の順は番号順での復元。
+function entryDirectory(c,a){
+  const byZone=k=>catalog.filter(([code])=>code[0]===k)
+  const p=byZone('P'),middle=Math.ceil(p.length/2)
+  function column(items,x,y,w,h,tiny=false){
+    const step=h/items.length
+    const size=tiny?8.8:Math.min(9.2,step*.52)
+    for(const [j,[code,name]] of items.entries()){
+      const v=y+step*(j+.5),t=tones[code[0]]
+      mark(c,x+2.4,v,2.45,'#434249')
+      const right=x+w-11
+      pill(c,right,v,20,9.8,t)
+      text(c,code,right,v+.25,7.6,'center','#fff',18)
+      const chars=Array.from(name),room=w-31
+      // 行間に余裕のある長い館名だけを折り返す。
+      if(chars.length*size>room&&step>=15){
+        const cut=Math.ceil(chars.length/2)
+        text(c,chars.slice(0,cut).join(''),x+7,v-3.85,7.6,'left',ink,room)
+        text(c,chars.slice(cut).join(''),x+7,v+3.85,7.6,'left',ink,room)
+      }else text(c,name,x+7,v,size,'left',ink,room)
+    }
+  }
+  const groups=[p.slice(0,middle),p.slice(middle),byZone('C')]
+  for(const [j,items] of groups.entries()){
+    const left=594+j*98
+    column(items,left,194,92,370)
+    if(j)line(c,left-3,193,left-3,564,.75,'#c8c3bf')
+  }
+  eastScale(c,757,690,a,16)
+  const gate=byZone('E')
+  for(let j=0;j<3;j++)column(gate.slice(j*4,j*4+4),593+j*73,777,71,184,true)
+  // 右下の位置図。枠は左の地図の実際の切り取り範囲を同一の向きで縮小。
   c.save()
-  c.beginPath();c.rect(811,760,78,184);c.clip()
-  c.translate(847,853);c.rotate(a);c.scale(.105,.105)
-  buildings(c)
-  c.strokeStyle='#b43646';c.lineWidth=11;c.strokeRect(64,-271,518,330)
+  c.beginPath();c.rect(811,749,78,212);c.clip()
+  const k=.078,ox=836,oy=887
+  c.translate(ox,oy);c.scale(k,k)
+  c.save();c.rotate(a);buildings(c,true);c.restore()
+  const f=Math.cos(a),s=Math.sin(a)
+  const px=506.32*f+129.79*s,py=506.32*s-129.79*f
+  c.strokeStyle='#b43646';c.lineWidth=12
+  c.strokeRect(px+(5-320)/1.778,py+(5-784)/1.778,563/1.778,1014/1.778)
   c.restore()
 }
 function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,pole02=false,groundPlaza=false){
@@ -263,13 +294,32 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,po
   c.translate(tx,tz)
   if(hikari||east||groundPlaza)c.rotate(a)
   c.scale(scale,scale)
+  const atEntry=east&&!statue
   // 全体案内と同じ水辺の境界、建物外形を使用。
   c.beginPath()
   for(const [x,z] of [[-652,12],[359,307],[129,639],[-393,598]])c.lineTo(x,z)
   c.closePath()
   c.fillStyle='#c1dbea'
   c.fill()
-  mark(c,0,0,320,'#f4efe4')
+  if(atEntry){
+    // 色の広がりは会場の実測外形から作る。架空の区画境界を引かない。
+    mark(c,0,0,320,'#f4efe4')
+    c.save()
+    c.lineJoin='round'
+    for(const [zone,...parts] of outlines){
+      if(!light[zone])continue
+      c.beginPath()
+      for(const path of parts){
+        c.moveTo(path[0]/2,path[1]/2)
+        for(let j=2;j<path.length;j+=2)c.lineTo(path[j]/2,path[j+1]/2)
+        c.closePath()
+      }
+      c.strokeStyle=light[zone]+'65'
+      c.lineWidth=zone==='E'?28:19
+      c.stroke()
+    }
+    c.restore()
+  }else mark(c,0,0,320,'#f4efe4')
   const {plan,texture}=nav.park
   const [ox,oz]=plan.origin,[sw,sd]=plan.span
   const pixels=texture.image.data
@@ -284,7 +334,21 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,po
   c.ellipse(-28.54,68.55,14.35,30.2,.3062,0,Math.PI*2)
   c.fillStyle='#dfd2e1'
   c.fill()
+  if(atEntry){
+    // 森の池。地表データの輪郭があるときだけ描く。
+    for(const [,edge] of plan.pools||[]){
+      c.beginPath()
+      for(const [u,v] of edge)c.lineTo(u,v)
+      c.closePath();c.fillStyle='#92bdd9';c.fill()
+    }
+  }
   buildings(c,east||groundPlaza)
+  if(atEntry){
+    c.strokeStyle='#8c8387';c.lineWidth=full?3.2:1.45
+    for(const radius of [307,338]){
+      c.beginPath();c.arc(0,0,radius,0,Math.PI*2);c.stroke()
+    }
+  }
   c.restore()
   const project=(x,z)=>[tx+(x*cs-z*sn)*scale,tz+(x*sn+z*cs)*scale]
   const [px,pz]=groundPlaza?project(-230.3653,-137.2803):pole02?project(-312.7177,71.6324):statue?project(399.186,-105.081):east?project(506.32,-129.79):hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
@@ -298,7 +362,13 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,po
     mark(c,px,pz,5,'#ca2140')
     line(c,8,620,888,620,2,'#b3b1ac')
     if(east){
-      eastScale(c,716,57,a,17)
+      if(statue)eastScale(c,716,57,a,17)
+      else{
+        // 全体図右上の赤い方位環。右端の識別符号の内容は保留。
+        eastScale(c,711,63,a,20)
+        c.strokeStyle='#b63b53';c.lineWidth=5
+        c.beginPath();c.arc(711,63,23,0,Math.PI*2);c.stroke()
+      }
       if(statue)eastIndex(c,catalog,17,636,865,371,7)
       else{
       // 実写の下段左欄と8本の索引列。左欄本文は未判読。
@@ -312,7 +382,7 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,po
     line(c,568,5,568,1018,2,'#b3b1ac')
     if(groundPlaza)daichiIndex(c,points,a)
     else if(statue)eastDirectory(c,points,a)
-    else if(east)entryDirectory(c,points,a)
+    else if(east)entryDirectory(c,a)
     else table(c,points,578,18,312,929,2)
   }
 }

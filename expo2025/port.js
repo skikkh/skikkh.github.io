@@ -79,7 +79,10 @@ export function port(scene,light,mobile){
       const mid=p.clone().lerp(q,.5),a=Math.atan2(q.z-p.z,q.x-p.x),l=p.distanceTo(q)
       // 外周道路の北端がリング内の歩道に入り込む区間。車等の乱数列は維持。
       const entersRing=i===0&&Math.min(Math.hypot(p.x,p.z),Math.hypot(q.x,q.z))-width*.5<337.2
-      const put=entersRing||atCulvert(i,p,q)||outerRoad(i,p,q)?()=>{}:yard(mid.x,mid.z,a)
+      // 691〜693の売場と客席、関西館の敷地まで続く旧外周線。1-1〜1-4の範囲で
+      // 仮の路面、車両、照明柱が店舗に重なる。乱数は消費して港側の並びを維持する。
+      const inMarket=i===0&&mid.x>=117.87&&mid.x<=345.85&&mid.z>=-338.98&&mid.z<=-241.37
+      const put=entersRing||inMarket||atCulvert(i,p,q)||outerRoad(i,p,q)?()=>{}:yard(mid.x,mid.z,a)
       put(prop,0,0,.025,l+.55,width,.117,0x545c63)
       put(prop,0,0,.108,l+.37,.32,.062,0xe5e2ce)
       for(let g of [-1,1]){

@@ -198,6 +198,28 @@ function restoreBytes(buffer,[,size,lag,width,segments]){
   return buffer
 }
 // 従来の版と一致する起動データだけが対象。取得・展開の失敗時は残りの試行で元ファイルを使う。
+// 展開後の長さが分かる版では、最終配列に直接受け取る。
+// 中途切れ、長さ超過、CRC不一致は従来と同じ未加工ファイルへの切替対象。
+async function fillModel(stream,length,signal){
+  const reader=stream.getReader()
+  let offset=0
+  try{
+    const bytes=new Uint8Array(length)
+    while(true){
+      const {value,done}=await reader.read()
+      if(signal.aborted||modelSignal.aborted)throw new DOMException('展開を中断しました','AbortError')
+      if(done)break
+      if(offset+value.byteLength>length)throw Error('起動データが指定寸法を超えました')
+      bytes.set(value,offset)
+      offset+=value.byteLength
+    }
+    if(offset!==length)throw Error('起動データの寸法を確認してください')
+    return bytes.buffer
+  }catch(e){
+    await reader.cancel().catch(()=>{})
+    throw e
+  }finally{reader.releaseLock()}
+}
 async function download(path,type='json',saved,signal=modelSignal){
   const url=asset(path)
   const reusable=type==='gzip'&&large.has(path)
@@ -223,7 +245,8 @@ async function download(path,type='json',saved,signal=modelSignal){
           // 先読みした Blob の Response は fetch の中断に連動しない。
           const blob=reusable?(attempt===saved?.attempt?saved.blob:await r.blob()):null
           const stream=blob?blob.stream():r.body
-          const data=await new Response(stream.pipeThrough(new DecompressionStream('gzip'),{signal})).arrayBuffer()
+          const unpack=stream.pipeThrough(new DecompressionStream('gzip'),{signal})
+          const data=wire?await fillModel(unpack,wire[1],signal):await new Response(unpack).arrayBuffer()
           if(signal.aborted||modelSignal.aborted)throw new DOMException('展開を中断しました','AbortError')
           if(blob&&blob.size<=10*1024*1024){
             repeats.set(url,blob)

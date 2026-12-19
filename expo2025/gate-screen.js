@@ -278,35 +278,48 @@ function lettering(width){
     c.font=b+' '+h+'px "Hiragino Sans","Yu Gothic",sans-serif'
     c.fillText(s,x,y,max)
   }
+  // East-027の白面。矢印の角、台のあるi、和英の上下端と15mの間隔。
   square(0,0,584,1904,paper)
-  c.fillStyle=ink;c.beginPath();c.arc(291,416,106,0,2*Math.PI);c.fill()
-  c.textAlign='center'
-  text('i',291,485,188,paper,800)
-  c.lineWidth=14;c.lineJoin='round';c.lineCap='round'
-  c.beginPath();c.moveTo(381,188);c.lineTo(194,188);c.lineTo(274,114);c.moveTo(194,188);c.lineTo(274,262);c.strokeStyle=ink;c.stroke()
+  c.fillStyle=ink;c.textAlign='center'
+  c.beginPath()
+  for(const [x,y] of [[194,169],[251,98],[278,98],[229,156],[385,156],[385,181],[229,181],[278,241],[251,241]])c.lineTo(x,y)
+  c.closePath();c.fill()
+  c.beginPath();c.arc(290,424,110,0,2*Math.PI);c.fill()
+  c.fillStyle=paper;c.beginPath();c.arc(290,364,21,0,2*Math.PI);c.fill()
+  square(268,398,44,89,paper)
+  square(251,394,61,12,paper)
+  square(251,483,79,12,paper)
   for(const [i,s] of Array.from('東ゲート広場案内所').entries()){
-    const y=634+i*105
-    if(s==='ー')square(345,y-76,7,83,ink)
-    else text(s,348,y,92,ink,600)
+    const y=693+i*114
+    if(s==='ー')square(326,y-83,8,80,ink)
+    else text(s,330,y,99,ink,600,111)
   }
-  c.save();c.translate(204,1050);c.rotate(Math.PI*.5)
-  text('East Gate Plaza Information Center',0,0,60,ink,500,966)
+  c.save();c.translate(206,1118);c.rotate(Math.PI*.5)
+  text('East Gate Plaza Information Center',0,0,60,ink,500,1033)
   c.restore()
-  text('15m',292,1722,59,ink,500)
-  // AEDの二面。注意ラベルの小さな文言は未判読。
-  square(600,0,420,576,'#e9e7e7');text('AED',810,120,116,'#d31d32',800)
-  square(637,155,346,164,'#393542')
-  square(703,162,188,144,'#191921')
-  square(906,166,48,141,'#ac2231')
-  square(661,389,299,16,'#bf1d26')
-  square(736,418,147,21,'#bf1d26')
+  text('15m',290,1773,58,ink,500)
+  // 119-2と119-3は同じ筐体の2方向。正面は赤い表示、窓、心臓の図。注意書きは未読。
+  square(600,0,420,576,'#e9e7e7')
+  square(707,28,211,96,'#bd243b')
+  text('AED',813,102,72,paper,800,192)
+  square(702,143,224,110,'#827e86')
+  square(708,149,212,98,'#28252e')
+  square(854,150,5,96,'#82818a')
+  square(859,150,24,96,'#676972')
+  square(891,150,23,96,'#191a23')
+  function heart(cx,y,k,fill,bolt){
+    c.save();c.translate(cx,y);c.scale(k,k);c.translate(-808,-771)
+    c.fillStyle=fill;c.beginPath();c.moveTo(808,976)
+    c.bezierCurveTo(651,856,631,655,808,771)
+    c.bezierCurveTo(994,655,966,862,808,976);c.fill()
+    c.beginPath()
+    for(const [x,y] of [[848,731],[765,856],[812,844],[794,942],[872,811],[827,819]])c.lineTo(x,y)
+    c.fillStyle=bolt;c.fill();c.restore()
+  }
+  heart(805,314,.46,'#c44b59',paper)
   square(600,595,419,444,'#ad1e31')
   text('AED',809,688,93,'white',800)
-  c.beginPath();c.moveTo(808,976);c.bezierCurveTo(651,856,631,655,808,771)
-  c.bezierCurveTo(994,655,966,862,808,976);c.fill()
-  c.beginPath()
-  for(const [x,y] of [[848,731],[765,856],[812,844],[794,942],[872,811],[827,819]])c.lineTo(x,y)
-  c.fillStyle='#d02c3c';c.fill()
+  heart(808,771,1,'#fff','#d02c3c')
   // East-026の下部銘板。上と下の色の差、区切り、四隅の留め具、右下の白枠。
   // 原文とコードの内容は確認できていない。
   const metal=c.createLinearGradient(601,1080,1016,1250)
@@ -349,20 +362,31 @@ export function terminal(scene,light,batch,mobile){
     const {p,b,ao,sign}=place(device)
     // 丸い角、下部の薄いステンレス座とガラス周縁の黒い目地を分離。
     const outline=new T.Shape()
-    outline.moveTo(-.615,.041)
-    outline.lineTo(.615,.041);outline.lineTo(.615,2.952)
+    outline.moveTo(-.553,.041)
+    outline.lineTo(.553,.041)
+    outline.quadraticCurveTo(.615,.041,.615,.103)
+    outline.lineTo(.615,2.952)
     outline.quadraticCurveTo(.615,3.014,.553,3.014)
     outline.lineTo(-.553,3.014);outline.quadraticCurveTo(-.615,3.014,-.615,2.952)
+    outline.lineTo(-.615,.103)
+    outline.quadraticCurveTo(-.615,.041,-.553,.041)
     outline.closePath()
     const panel=new T.ExtrudeGeometry(outline,{depth:.294,bevelEnabled:true,bevelSegments:2,bevelThickness:.005,bevelSize:.004,curveSegments:6})
     panel.clearGroups()
     panel.translate(0,0,-.147)
-    const body=new T.Mesh(panel,light.material(5,null,[.105,.186,.336]))
+    // 120-3の左側面は明るい青、119-4の右側面は紺。反射ガラスは従前の面。
+    const normals=panel.attributes.normal,colors=new Uint8Array(normals.count*3)
+    for(let i=0;i<normals.count;i++){
+      const side=normals.getX(i)
+      colors.set(side<-.68?[27,77,152]:side>.68?[18,30,65]:[27,47,86],i*3)
+    }
+    panel.setAttribute('color',new T.BufferAttribute(colors,3,true))
+    const body=new T.Mesh(panel,light.material(5,null,[1,1,1],true))
     body.position.set(...p(0,0,0));body.rotation.y=-device[2]
     body.name='反射する縦型表示器の筐体'
     g.add(body)
-    b(0,.018,0,1.206,.036,.291,0x878f95)
-    b(0,.038,0,1.215,.007,.298,0x303a43)
+    b(0,.018,0,1.108,.036,.291,0x878f95)
+    b(0,.038,0,1.113,.007,.298,0x303a43)
     b(0,1.8925,.153,.947,1.668,.009,0x060912)
     pane(scene,g,light,p(0,1.8925,.159),device[2],.914,1.631,mobile)
     // 119-4。青い下地から離した縁と薄い前板。ガラスの反射は従来どおり。
@@ -400,9 +424,14 @@ export function terminal(scene,light,batch,mobile){
     b(0,.643,0,.412,1.286,.268,0xccc9c8)
     b(0,.037,0,.396,.074,.278,0x525154)
     b(0,1.301,0,.425,.03,.279,0xe8e5e4)
-    for(const u of [-.19,.19])b(u,.978,.136,.009,.56,.012,0x848286)
+    // 上扉を仕切る目地と左の黒い引手。格納箱本体と足元は既設。
+    b(0,.746,0,.415,.011,.271,0x5a575f)
+    b(0,1.28,0,.415,.012,.271,0x5a575f)
+    for(const u of [-.19,.19])b(u,1.013,.136,.009,.53,.012,0x848286)
+    b(-.138,1.005,.15,.019,.206,.012,0x2a2831)
+    b(-.138,1.005,.159,.012,.169,.007,0x484650)
     sign([[-.185,.755,.143],[.185,.755,.143],[.185,1.275,.143],[-.185,1.275,.143]],600,0,420,576)
-    for(const s of [1,-1])sign([[.207*s,.971,.103*s],[.207*s,.971,-.103*s],[.207*s,1.194,-.103*s],[.207*s,1.194,.103*s]],600,595,419,444)
+    for(const s of [1,-1])sign([[.208*s,1.107,.059*s],[.208*s,1.107,-.059*s],[.208*s,1.234,-.059*s],[.208*s,1.234,.059*s]],600,595,419,444)
     ao(0,0,.399,.258,.47,.169)
   }
   for(const t of seats){
