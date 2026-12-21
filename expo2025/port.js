@@ -101,23 +101,26 @@ export function port(scene,light,mobile){
       }
     }
   }
-  // 夢洲北側の造成地と、臨時駐車場のバス、照明塔
-  const parking=yard(-351,-609,.573)
-  for(let k=0;k<18;k++)for(let i=0;i<6;i++){
-    if(rand()<.36)continue
-    const x0=(k-9)*4.7,z0=(i-3)*22
-    parking(prop,x0,z0,1.54,2.69,11.2,2.92,roofs[k%5])
-    parking(prop,x0,z0,2.41,2.76,11.35,1.28,0x354452)
-    parking(prop,x0,z0,3.22,2.84,11.34,.31,0xd0d2d1)
+  // 西の連絡歩道と第2交通ターミナル。51357380では旧仮バス列は
+  // 太陽光パネルと団体乗降場をまたぐ。乱数の順序を保ち仮車両だけ除外。
+  for(let k=0;k<18*6;k++)rand()
+  function atSecond(X,Z,r){
+    const x=-.83236*(X+589.42)-.55424*(Z+286.1)
+    const q=.55424*(X+589.42)-.83236*(Z+286.1)
+    return x> -197.63-r&&x< -18+r&&q>430.32-r&&q<819.04+r
   }
   for(let j=0;j<90;j++){
     const X=365*rand()-142,Z=-878+rand()*235
     const deep=rand()*18+8
-    prop(X,rand()*1.2,Z,6+rand()*16,2+rand()*4,deep,[0x9a8e78,0xbbb49f,0xb3a893][j%3],-.2)
+    const y=rand()*1.2,w=6+rand()*16,h=2+rand()*4
+    if(atSecond(X,Z,Math.hypot(w,deep)*.5))continue
+    prop(X,y,Z,w,h,deep,[0x9a8e78,0xbbb49f,0xb3a893][j%3],-.2)
   }
   for(let j=0;j<21;j++){
     const X=rand()*386-141,Z=-863+rand()*207
-    const put=yard(X,Z,rand()*6)
+    const turn=rand()*6
+    if(atSecond(X,Z,3.6))continue
+    const put=yard(X,Z,turn)
     put(prop,0,0,1.4,6.2,3,2.8,0xc78532)
     put(prop,.83,0,3.5,2.5,2.46,1.78,0x676966)
     put(prop,-2.6,0,6.4,1.13,.65,12,0xe7b23a)

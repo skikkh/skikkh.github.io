@@ -15,6 +15,13 @@ const digit=n=>('0'+n).slice(-2)
 const tau=Math.PI*2
 export function atlas(w,nav,go,ui){
   const all=catalogue(w.db,w.guide).concat(liftStops,elevatorStops,crossingStops,taxiStop)
+  for(const [code,name,p,t,base,alias] of [["BUS1","第1交通ターミナル",[-476.883,1.67,-507.1079],[-475.3253,1.63,-498.9463],55,"バス乗り場 高速バス 駅シャトルバス A B C D 西ゲート"],["BUS2","第2交通ターミナル",[-209.0403,1.67,-547.0201],[-206.8414,3,-582.7995],52,"団体バス 横断歩道 西ゲート 連絡通路"]]){
+    all.push({index:-1,code,name,zone:'会場散策',alias,mode:'walk',p,t,street:[p,t],mark:[t[0],3,t[2]],fov:innerWidth<innerHeight?Math.min(86,base+18):base})
+  }
+  all.push({index:-1,code:'WESTPLAY',name:'西ゲートの遊び場',zone:'西ゲートゾーン',alias:'西口 芝生 シャボンタワー シャボン玉 ライト ハント すべり台 ミスト ベンチ',
+    mode:'walk',p:[-378.92,1.67,-210.76],t:[-373.347,1.97,-206.393],fov:innerWidth<innerHeight?76:53,mark:[-373.347,4.12,-206.393]})
+  all.push({index:-1,code:'GROUPREST',name:'団体休憩所',zone:'会場散策',alias:'学校 団体 A棟 B棟 C棟 D棟 芝生 ベンチ',
+    mode:'walk',p:[-97.37,1.67,46.38],t:[-100.63,1.46,36.92],fov:innerWidth<innerHeight?76:62,mark:[-100.63,3.5,32]})
   restroomStops(all)
   all.push(megaStop(innerWidth<800))
   all.push({index:-1,code:'DRAIN',name:'柱沿いの側溝と集水ます',zone:'大屋根リング下',alias:'集水桝 排水溝 グレーチング 格子 みぞ',

@@ -320,9 +320,201 @@ export function inspectionNotices(S){
   const w=.216*(1-(j+.5)/14)
   detail(x+.108-(j+.5)*.0155,.579,z+.067,.016,w,.004,0xf5f4eb)
  }
+ // 夢洲駅前の別の3台。4月の撮影。黒い柱を挟み、左から禁止3種、入場口、学校団体・優先入場口。
+ // 2枚の写真からの位置推定。左は正面を見て左。列柵の一部にはしない。
+ const ox=71.978,oz=64.81,turn=-.105,cs=Math.cos(turn),sn=Math.sin(turn)
+ const local=(u,v)=>[ox+u*cs+v*sn,oz-u*sn+v*cs]
+ const more=[],bases=[]
+ const tagHeight=2.156-.304,ratioY=tagHeight/h
+ const move=(u,y,v,w,h,d,k)=>{
+  const [x,z]=local(u,v);detail(x,y,z,w,h,d,k,turn)
+ }
+ for(const [i,[u,label]] of [[-.591,'禁煙、火気厳禁、危険物持込厳禁'],[.473,'入場口'],[1.17,'学校団体・優先入場口']].entries()){
+  const [a,b]=local(u,.005)
+  const plate=new T.Mesh(frame,body)
+  plate.position.set(a,.304,b);plate.rotation.y=turn;plate.scale.y=ratioY;near.add(plate)
+  const tex=new T.Texture();tex.anisotropy=mobile?4:8
+  const face=new T.Mesh(panel,light.material(10,tex,[1,1,1]))
+  const [xx,v]=local(u,.056)
+  face.position.set(xx,.304,v);face.rotation.y=turn;face.scale.y=ratioY
+  face.name='駅前の可動板・'+label;near.add(face)
+  more.push(rangePrint(tex,face,r=>print(c=>gateEntry(c,i),mobile,r),5.5,8))
+  move(u,.083,.055,.699,.041,.54,0x53545a)
+  const steel=new T.Texture();steel.anisotropy=mobile?4:8
+  const top=new T.Mesh(new T.PlaneGeometry(.699,.54),light.material(10,steel,[1,1,1]))
+  top.name='台車の警告・'+label
+  const [ux,vz]=local(u,.055)
+  top.position.set(ux,.1047,vz);top.rotation.set(-Math.PI/2,turn,0,'YXZ');near.add(top)
+  bases.push(rangePrint(steel,top,r=>steelBase(mobile,r),3.8,5.5))
+  for(const j of [-1,1]){
+   const w=u+.148*j
+   move(w,.048,.055,.042,.068,.394,0x393c42)
+   const [x,z]=local(w,.055)
+   for(const k of [-1,1]){
+    const [ax,bz]=local(w,.055+.178*k)
+    pipe(ax,.034,bz,.064,.064,.064,0x232627)
+   }
+   pipe(x,.175,z,.236,.136,.236,0xacaeaa)
+   pipe(x,.243,z,.205,.014,.205,0xc4c8c4)
+   pipe(x,.243,z,.052,.153,.052,0x696d73)
+  }
+  stop(ux,vz,.739,.601)
+  occlude(ux,vz,.746,.57,.53,turn,.005,.25)
+ }
+ // 同じ写真上の柱脚と2本ずつの黒帯、上から垂れる接続線。灯具の上端は近接写真外。
+ pipe(ox,3.22,oz,.284,6.44,.284,0x292831)
+ pipe(ox,.021,oz,.474,.042,.474,0x49494b)
+ stop(ox,oz,.358,.372)
+ for(const y of [.36,.42,1.874,1.95]){
+  pipe(ox,y,oz,.301,.014,.301,0x151519)
+  for(const [a,b]of [[-.277,.172],[.778,.865]])move((a+b)/2,y,.00,b-a,.008,.009,0x18171c)
+ }
+ const badge=new T.Texture();badge.anisotropy=4
+ const patch=new T.Mesh(new T.PlaneGeometry(.094,.069),light.material(10,badge,[1,1,1]))
+ const [bx,bz]=local(0,.145)
+ patch.position.set(bx,1.634,bz);patch.rotation.y=turn;near.add(patch)
+ bases.push(rangePrint(badge,patch,()=>{
+  const a=document.createElement('canvas');a.width=99;a.height=72
+  const c=a.getContext('2d');c.fillStyle='#fafaf7';c.fillRect(0,0,99,72)
+  marks(c,0,0,99,72,33,24,entranceMarks[3],'#202a42')
+  return a
+ },4,5))
  return (u,v,y)=>{
+  const distance=(u-ox)**2+(v-oz)**2+y*y
+  for(const update of more)update(distance,distance<77**2)
+  for(const update of bases)update(distance,distance<12**2)
   const d=(u-x)**2+(v-z)**2+y*y
   for(const update of pages)update(d,d<77**2)
   for(const update of labels)update(d,d<12**2)
+ }
+}
+
+const entranceMarks=['.GGGGGGGGGV000000000V000000000V1l1kl5llgF2HqBGGmGAF6HlCqSGvAF6Hm.lXWqAF3HGuFWCGAF0lolCCBg0F1qWFqFCVgV3CXWmFGrgF3RGGlBKrgF6Hq.op__gF2VB_Apr_wV3FxHRlJF0V3HGppqWx0V3mkG6SmnwV2B6WGSFqgV2hrWCXLmgV7BvCVnGpgV1WGrBmWGgV2GKFqVrWgV1lvZuKBugV6HKp5lBvAV2XrRGGr_gV6XrWVqGCgV3HnGB4lHwV1l10100lgF000000000Vg1lllllll','6BlvGU66RkbGU66VplmE66.GFmA66WXGlka7W_.lk61H_VKF61nGB_F65mqmWAa6pqGVE6a6GGXQ65mBHTQ65lhWXA6mVBWXF6aWVGGF65pFElka0000006llllllqGGGGGGGGGGGGGGGGGGGGG','01_LH.X_qmBqCopvHXW_LllFmtuGLVFBFLmH_.FGHFk01_H.KGKqmmBCpFKvHW_.qhGBtuW.VFGCLqr..BFqql01GqFpFllpqmCCpGGBG.GmBBBaqBVqU0garHW.aGrmh05l5kk000000000040g5g0h0g1500000010g0g100000000000000000g0000000000000000000000000000001Fk00400ggl1glAhl5l7k04000k1g000500000000001.LGGFqFyBKGhG.mqHGrVBGGGEbDRGGmKlFmmw000001V__HUvWSRGLBH.rH._q.RLrWZbCWW._LHWrXQ000001llllklllklmhKBmGFq5FhlmBp6llkAqlmkllg00000000545g0040006000500g00000gg00gl45g000500001BlqlBlmxlmBqCiBpqBlVhllulVFhqmKlqlmlhqFg001WSKr.HnCHXC_riR.KLXXy.H_LW_C.nLLrrCWyKGA001XCGm_GnSGCCGqhhFqqGChBCGGGGhGmGGmGGGiFHB000g1k01165l0gk000050hggg000000000410l11gh00000000000010000000000000000000000000000000000000000000000g000000000000000000000000000001llllllllllllqGGGGG.GGGGGGBBllllllllklhlll','w0000000107w0001l00002w005Blqk003w06g000ag02w0E00000J03w7w000007w2wu0000002U2wZ0000000.2yUpyappFEvizUqCqpqaEfyDUqCqqmaEbSDQ4kll5BobSDQ0000000bTzU0g01l10bSyU6U0bZLMfOxY1IGmZ.MvywK2Y07ZvwL2wbm906pvxZ2w2Q000007w2w0q00000t02w01F0006w02w005lllk002w0000000002Rk0400l5002']
+
+// 4月29日の会場記録の3台。文字の大きさと位置は各台を個別に射影した360×1098の版に合わせる。
+function gateEntry(c,id){
+ const {text,rect,circle,path,ban}=lettering(c)
+ const off='#eceef0',ink='#363637',tile='#57585b',mid='#76777b'
+ rect(0,0,360,1098,0,'#47464a')
+ function vertical(s,x,y,w,h){
+  for(let i=0;i<s.length;i++)text(s[i],x,y+i*h,w,h*.88,700)
+ }
+ function rotate(s,x,y,w,h){
+  c.save();c.translate(x,y);c.rotate(Math.PI*.5);text(s,0,0,h,w,700);c.restore()
+ }
+ function squareTurn(x,y,w,fn){
+  c.save();c.translate(x,y);c.scale(w/88,w/88);fn();c.restore()
+ }
+ function left(x,y,w){
+  squareTurn(x,y,w,()=>{
+   rect(0,2,88,88,5,'#363638');rect(0,0,88,88,5,'#4c4b4e')
+   path('M4 44L31 12H45L22 38H82V50H22L45 76H31Z',off)
+  })
+ }
+ function panel(x,y,student){
+  squareTurn(x,y,85,()=>{
+   rect(0,0,88,88,4)
+   if(student){
+    path('M13 75V32H31V17H57V32H75V75H53V62H35V75Z',ink)
+    circle(44,25,6);path('M44 21V25H48',ink,1.8)
+    for(let u=18;u<72;u+=9)for(let z=36;z<58;z+=8)rect(u,z,5.3,5.5,.4)
+   }else{
+    circle(36,17,6,ink)
+    path('M30 22L34 48H54L67 69L75 65M32 38H48M27 41A21 21 0 1 0 53 65',ink,4.7)
+   }
+  })
+ }
+ function broadcast(y){
+  rect(16,y,328,166,0,tile)
+  rect(47,y+18,57,57,3)
+  circle(62,y+47,7,ink);rect(56,y+54,13,21,2,ink)
+  c.save();c.translate(0,y);path('M68 71L79 58',ink,5.4);c.restore()
+  rect(77,y+40,9,14,.6,ink)
+  c.save();c.translate(82,y+24);path('M0 1L12 12L15 0Z',ink)
+  path('M-3 5Q-3 13 7 15M-6 8Q-5 16 4 18M-9 11Q-8 17 1 20',ink,1.6);c.restore()
+  text('会場内放送の',117,y+17,98,14.4,620)
+  text('多言語化サービス',117,y+35,132,14,620)
+  text('Multilingualization Service',117,y+53,142,9.1)
+  text('for On-site Broadcasts',117,y+65,122,9.1)
+  text('SoundUD',281,y+18,35,5)
+  text('Webサイト',281,y+24,35,5.2)
+  text('SoundUD Website',281,y+32,35,4)
+  rect(281,y+40,36,36,0)
+  marks(c,283,y+42,32,32,30,30,entranceMarks[0],ink)
+  rect(47,y+84,271,.8)
+  text('上記のQRコードからWebサイトにアクセスすると、翻訳された',47,y+91,270,7.88)
+  text('会場内の放送をテキストと音声で確認することができます。',47,y+102,251,7.85)
+  text('Scan the QR code above to access text and audio translations of on-site broadcasts.',47,y+114,269,6.1)
+  rect(47,y+127,271,.75)
+  text('※「QRコード」は株式会社デンソーウェーブの登録商標です。',47,y+134,174,5.6)
+  text('※ “QR Code” is a registered trademark of DENSO WAVE INCORPORATED.',47,y+143,206,5)
+ }
+ function cash(y){
+  rect(16,y,328,150,0,mid)
+  circle(77,y+45,30,'#21549a')
+  text('CASH',58,y+25,38,11.6)
+  text('LESS',58,y+40,36,11.9)
+  text('ONLY',62,y+55,27,8.3)
+  text('現金は使えません',117,y+31,132,15.5)
+  text('Cash Not Accepted',117,y+51,134,12.6)
+  rect(46,y+83,271,.9);rect(46,y+133,271,.9)
+  marks(c,46,y+91,234,36,129,17,entranceMarks[2],off)
+  rect(282,y+91,36,36,.4)
+  marks(c,284,y+93,32,32,21,21,entranceMarks[1],ink)
+ }
+ function steps(){
+  rect(16,568,328,171,0,tile)
+  text('入場までの流れ',47,581,88,10.8)
+  text('Flow of Admission',47,595,87,7.2)
+  for(let j=0;j<3;j++){
+   c.save();c.translate(47+91*j,610)
+   rect(0,0,87,55,3)
+   path(j<2?'M0 58H85L92 70L85 82H0Z':'M0 58H87V82H0Z',off)
+   if(j===0){
+    circle(18,16,5,ink);circle(68,16,5,ink)
+    rect(13,22,10,29,1,ink);rect(63,22,10,29,1,ink)
+    rect(5,30,75,3,0,ink);rect(38,18,21,33,1,ink)
+    path('M62 11L68 8L74 11L73 14H62ZM10 26L18 21L28 28',ink,2.2)
+   }else if(j===1){
+    rect(37,11,22,38,3,ink);rect(39,14,18,31,2)
+    path('M23 17Q27 3 40 2M27 19Q31 10 39 9M35 49L26 37L35 37L34 31L29 31L36 38L38 47',ink,2)
+    marks(c,40,21,16,16,21,21,entranceMarks[1],ink)
+   }else{
+    circle(17,15,5,ink)
+    path('M6 32L16 22L26 29L30 27M16 22L12 42L5 48M17 30L24 44',ink,4)
+    rect(35,30,41,18,1,ink);marks(c,36,5,19,19,21,21,entranceMarks[1],ink)
+   }
+   text(['手荷物検査をする','QRコードをかざす','QRコードで入場'][j],9,61,67,7.5,700,ink)
+   text(['Baggage screening','Display your QR code','Scan your QR code and enter'][j],8,71,70,5,650,ink)
+   c.restore()
+  }
+  text('QRコードで入場できない場合は個別認証改札へ移動してください。',47,700,271,7.8)
+  text('If you cannot enter with the QR code, please move to the Ticket Resolution Station.',47,713,272,5.8)
+ }
+ if(!id){
+  rect(16,15,328,554,0,'#ce401a')
+  text('大阪・関西万博会場内は',47,61,270,28)
+  text('In the Expo 2025 Osaka, Kansai, Japan',47,102,271,19)
+  for(const [j,[jp,en,w,t]]of [['禁煙','No Smoking',77,'煙'],['火気厳禁','No Open Flame',160,'火'],['危険物持込厳禁','No Hazardous Materials',160,'危']].entries()){
+   const y=206+135*j
+   ban(94,y,42,t);text(jp,147,y-33,w,35,690)
+   text(en,147,y+14,j?160:141,19.4,590)
+  }
+  steps();broadcast(740)
+ }else{
+  if(id===1){
+   left(108,38,141)
+   vertical('入場口',171,206,82,97)
+   rotate('Entrance',107,206,47,271)
+  }else{
+   for(const i of [0,1]){
+    const x=63+i*144
+    left(x-6,42,99);panel(x,155,!i)
+    vertical(i?'優先入場口':'学校団体',x+39,258,50,56)
+    rotate(i?'Priority':'School Group',x,258,30,i?151:264)
+   }
+  }
+  const shift=id===2?7:0
+  broadcast(571+shift);cash(738+shift)
  }
 }

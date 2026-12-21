@@ -4,7 +4,7 @@ import {mapPanelFocus} from './map-panel-focus.js'
 import {seatWood,stockMesh} from './seat-rows.js'
 import {westGatePage} from './ring-directory.js'
 import {fixedPrint} from './static-memory.js'
-import {moverRoute} from './east-plaza-posts.js'
+import {moverRoute,moverSideSheet,rangePrint} from './east-plaza-posts.js'
 import {observedTerminal} from './guide-display.js'
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
@@ -28,66 +28,71 @@ function frame(S,x,z,a){
  return {p,box,occlude,stop}
 }
 
-// 協会周囲293の正面。距離値と反対面の細字は未同定。
-function bus(ctx,x,y,r){
- ctx.save();ctx.translate(x,y);ctx.scale(r/20,r/20)
- ctx.beginPath();ctx.arc(0,0,18.5,0,Math.PI*2);ctx.lineWidth=2
- ctx.strokeStyle=ctx.fillStyle='#24262a';ctx.stroke()
- ctx.fillRect(-13,-7,26,12)
- for(const u of [-8,8]){
-   ctx.beginPath();ctx.arc(u,6,2.5,0,Math.PI*2);ctx.fill()
+// 協会のKaze-48・49。L07とサステナドームに向かう角の東面。
+// 行ごとの始端、ピクトと英字のベースラインを白い面の四隅に合わせて組む。
+function windPlazaDirections(ratio,mobile){
+ const a=document.createElement('canvas')
+ a.width=ratio===1?(mobile?976:1464):240
+ a.height=Math.round(a.width*2.3)
+ const p=a.getContext('2d'),ink='#24262c',paper='#f5f5f5',lime='#98c856'
+ p.scale(a.width/320,a.height/736)
+ p.fillStyle=paper;p.fillRect(0,0,320,736)
+ function word(s,x,y,w,h,b=620,c=ink){
+  p.save()
+  p.font=b+' 72px "A P-OTF UD Shin Go Pr6N","Clarimo UD PE","Hiragino Sans",Arial,"Noto Sans JP",sans-serif'
+  p.fillStyle=c;p.textBaseline='alphabetic';p.textAlign='left'
+  const t=p.measureText(s)
+  p.translate(x,y);p.scale(w/(t.actualBoundingBoxLeft+t.actualBoundingBoxRight),h/(t.actualBoundingBoxAscent+t.actualBoundingBoxDescent))
+  p.fillText(s,t.actualBoundingBoxLeft,t.actualBoundingBoxAscent);p.restore()
  }
- ctx.fillStyle='#fff'
- for(const u of [-11,-3,5])ctx.fillRect(u,-5,6,6)
- ctx.restore()
-}
-function directions(ctx){
- ctx.fillStyle='#f2f3f1';ctx.fillRect(0,0,320,736)
- const dark='#1e2023'
- function text(t,x,y,s,w,align='right',col=dark){
-   ctx.fillStyle=col;ctx.font='bold '+s+'px "Hiragino Sans",sans-serif'
-   ctx.textBaseline='middle';ctx.textAlign=align;ctx.fillText(t,x,y,w)
+ const disk=(x,y,r,c)=>{p.fillStyle=c;p.beginPath();p.arc(x,y,r,0,Math.PI*2);p.fill()}
+ const inkPath=(d,c)=>{p.fillStyle=c;p.fill(new Path2D(d))}
+ function toilets(x,y,w,h){
+  p.save();p.translate(x,y);p.scale(w/200,h/200)
+  disk(0,0,100,ink)
+  for(const x of [-27,32])disk(x,-56,9.7,paper)
+  inkPath('M-55 14V-24Q-54 -42 -41 -42H-16Q-1 -42 0 -25V14H-10V-22H-11V70H-24L-27 13L-30 70H-44V-22H-45V14Z',paper)
+  inkPath('M8 2L14 -33Q16 -42 27 -42H39Q49 -42 51 -33L58 1L51 2L43 -23L52 23H39L37 69H26L24 23H12L21 -23L14 3Z',paper)
+  p.restore()
  }
- function label(x,y,w,t){
-   ctx.fillStyle='#9bcb50';ctx.beginPath();ctx.roundRect(x,y,w,56,28);ctx.fill()
-   text('L',x+27,y+31,33,27,'center','#fff')
-   text(t,x+w/2+17,y+31,t==='07'?31:22,w-53,'center','#fff')
+ function bus(x,y){
+  disk(x,y,13.5,ink);disk(x,y,12.1,paper)
+  p.save();p.translate(x,y)
+  p.fillStyle=ink;p.beginPath();p.roundRect(-10,-5.6,20,9.8,1.1);p.fill()
+  for(const [u,w]of [[-9,3.4],[-4.6,2.5],[1.6,3.1],[5.6,3.3]]){p.fillStyle=paper;p.fillRect(u,-4.3,w,4.9)}
+  for(const t of [-6.3,6.3]){disk(t,4.2,2.4,paper);disk(t,4.2,1.9,ink)}
+  p.restore()
  }
- function arrow(x,y,a,scale=1){
-   ctx.save();ctx.translate(x,y);ctx.rotate(a);ctx.scale(scale,scale)
-   ctx.fillStyle=dark;ctx.beginPath()
-   ctx.moveTo(-25,-3)
-   for(const [u,v] of [[14,-3],[1,-17],[9,-17],[26,0],[9,17],[1,17],[14,3],[-25,3]])ctx.lineTo(u,v)
-   ctx.fill();ctx.restore()
+ function code(x,y,w,num){
+  p.fillStyle=lime;p.beginPath();p.roundRect(x,y,w,54,27);p.fill()
+  word('L',x+20,y+14,15,25,620,paper)
+  if(w>120)word(num,x+48,y+18.5,w-64,20.6,600,paper)
+  else word(num,x+47,y+15,w-63,23,620,paper)
  }
- function toilets(x,y,r){
-   ctx.save();ctx.translate(x,y);ctx.scale(r/121,r/121)
-   const circle=(u,v,r)=>{ctx.beginPath();ctx.arc(u,v,r,0,Math.PI*2);ctx.fill()}
-   ctx.fillStyle=dark;circle(0,0,121)
-   ctx.fillStyle='#fff'
-   for(const u of [-38,38]){
-     circle(u,-64,11)
-     ctx.beginPath();ctx.roundRect(u-15,-47,30,70,7);ctx.fill()
-     if(u>0){
-       ctx.beginPath();ctx.moveTo(u,-41);ctx.lineTo(u-25,25);ctx.lineTo(u+25,25);ctx.fill()
-     }
-     for(const side of [-1,1]){
-       ctx.fillRect(u+8*side-6,20,12,56)
-       ctx.beginPath();ctx.moveTo(u+12*side,-41)
-       ctx.lineTo(u+20*side,-40);ctx.lineTo(u+side*(u>0?30:24),5)
-       ctx.lineTo(u+side*(u>0?22:16),5);ctx.fill()
-     }
-   }
-   ctx.restore()
+ function arrow(x,y,turn){
+  p.save();p.translate(x,y);p.scale(turn,1)
+  inkPath('M-26 -3H14L1 -17H9L26 0L9 17H1L14 3H-26Z',ink)
+  p.restore()
  }
- arrow(270,38,0);label(127,86,170,'01-06, 08')
- text('トイレ',261,172,13,61);text('Toilets',261,184,8,58);toilets(282,175,13)
- text('e Mover ❶西ゲート北ターミナル',261,217,12,214);bus(ctx,282,221,14)
- text('e Mover West Gate North Terminal',261,229,8,157)
- text('かぜのひろば',221,258,9,65);text('風の広場',295,258,13,68);text('Wind Plaza',295,271,9,90)
- ctx.fillStyle='#787c80';ctx.fillRect(21,313,276,1)
- arrow(48,355,Math.PI);label(22,398,100,'07')
- arrow(160,449,-Math.PI/2,1.23);toilets(160,606,121)
+ arrow(270,40,1);code(131,79,169,'01-06, 08')
+ word('40m',196,159,17.8,5.7)
+ word('トイレ',218,155,45,10.2);word('Toilets',238,168.8,25,5.1,560)
+ toilets(285,165.4,27.1,24.4)
+ word('230m',25,196.4,22.6,5.7)
+ word('e Mover',59.2,192.9,57,9.8,600)
+ disk(126.1,197.8,6.1,ink);word('1',124.6,194.4,2.7,6.7,690,paper)
+ word('西ゲート北ターミナル',134,192.4,129.1,10.8)
+ word('e Mover West Gate North Terminal',117.4,207.3,145.8,5.5,580)
+ bus(285,204.3)
+ word('170m',142.5,236,21.6,5.7)
+ word('かぜのひろば',176,234.7,59.7,7.2)
+ word('風の広場',241,231.7,56.9,10.8)
+ word('Wind Plaza',251,246.7,46.9,5.5,580)
+ p.fillStyle='#9d9da0';p.fillRect(25,281.7,273,.94)
+ arrow(53,320,-1);code(23,360.5,102.5,'07')
+ inkPath('M155 490V448L130 465V449L162 424L193 449V465L168 448V490Z',ink)
+ toilets(161,615.5,268,226)
+ return a
 }
 
 // 平面の印刷だけを初回の近景表示時に作図する。深度パスでは生成しない。
@@ -107,6 +112,55 @@ function face(S,light,name,geometry,width,height,draw,fixed=false){
  return panel
 }
 
+// ウォータープラザ側とは別の西の2本。白い誘導面と短辺の紙を、実際に映る時に作図。
+function moverBoardWest(ratio,mobile,which,turn){
+ const a=document.createElement('canvas')
+ const k=ratio===1?(mobile?1.625:2.5):.4375
+ a.width=Math.round(448*k);a.height=Math.round(1456*k)
+ const p=a.getContext('2d'),ink='#292e35'
+ p.scale(a.width/448,a.height/1456)
+ p.fillStyle='#f6f6f7';p.fillRect(0,0,448,1456)
+ p.save();p.translate(224,126);p.scale(turn,1);p.fillStyle=ink
+ p.beginPath()
+ for(const [x,y] of [[-76,-10],[41,-10],[0,-57],[24,-57],[78,0],[24,57],[0,57],[41,10],[-76,10]])p.lineTo(x,y)
+ p.fill();p.restore()
+ const circle=(x,y,r,col)=>{p.fillStyle=col;p.beginPath();p.arc(x,y,r,0,Math.PI*2);p.fill()}
+ circle(224,322,87,ink);circle(224,322,77,'#f6f6f7')
+ p.fillStyle=ink;p.beginPath();p.roundRect(162,288,124,57,7);p.fill()
+ p.fillStyle='#f6f6f7'
+ for(const [x,w]of [[168,22],[195,16],[234,19],[258,22]])p.fillRect(x,295,w,29)
+ for(const x of [183,265]){circle(x,344,13,'#f6f6f7');circle(x,344,9,ink)}
+ const word=(s,x,y,w,h)=>{
+  p.font='620 64px "Clarimo UD PE",Arial,"Hiragino Sans",sans-serif';p.textBaseline='alphabetic';p.textAlign='left';p.fillStyle=ink
+  const t=p.measureText(s)
+  p.save();p.translate(x,y);p.scale(w/(t.actualBoundingBoxRight+t.actualBoundingBoxLeft),h/(t.actualBoundingBoxAscent+t.actualBoundingBoxDescent))
+  p.fillText(s,t.actualBoundingBoxLeft,t.actualBoundingBoxAscent);p.restore()
+ }
+ p.save();p.translate(224,441);p.rotate(Math.PI/2);word('e Mover',0,-34,354,68);p.restore()
+ // West-15・16・23の両面は60m。別の店舗前はKaze-54正面、Kaze-53の2方向で100m。
+ if(which===1)word('60m',161,849,126,42)
+ else word('100m',142,849,164,42)
+ moverRoute(p,which,which?'#286ca9':'#77a847')
+ return a
+}
+function printMoverWest(S,light,name,w,h,position,yaw,draw){
+ const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
+ const mobile=innerWidth<800||navigator.maxTouchPoints>1
+ tex.anisotropy=mobile?4:8
+ mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2
+ const panel=new T.Mesh(new T.PlaneGeometry(w,h),mat)
+ panel.name=name;panel.position.copy(position);panel.rotation.y=yaw
+ const set=rangePrint(tex,panel,k=>draw(k,mobile),9,14),paint=panel.onBeforeRender
+ const here=new T.Vector3(),eye=new T.Vector3()
+ panel.onBeforeRender=function(r,s,c,g,m){
+  if(m!==mat)return
+  const distance=here.setFromMatrixPosition(this.matrixWorld).distanceToSquared(eye.setFromMatrixPosition(c.matrixWorld))
+  set(distance,true);paint(r,s,c,g,m)
+ }
+ S.near.add(panel)
+ return panel
+}
+
 // Kaze-53、54。06OC95773Aの6。正面は局所−U、貼紙は+V側。
 function moverWest(S,light){
  const a=.617,{p,box,occlude,stop}=frame(S,-651.105,-407.545,a)
@@ -115,22 +169,8 @@ function moverWest(S,light){
  for(const y of [.341,3.339])box(0,y,0,.498,.022,1.029,iron)
  for(const v of [-.498,.498])box(-.238,1.84,v,.022,3,.018,iron)
  occlude(0,0,.423,.91);stop(0,-.335,0,.335,.242)
- const panel=face(S,light,'西の店舗前・e Mover',new T.PlaneGeometry(.978,2.973),384,1152,ctx=>{
-   ctx.fillStyle="#f3f4f6";ctx.fillRect(0,0,384,1152)
-   ctx.strokeStyle='#363b42';ctx.lineWidth=10
-   ctx.beginPath();ctx.moveTo(257,98);ctx.lineTo(129,98)
-   ctx.moveTo(174,53);ctx.lineTo(129,98);ctx.lineTo(174,143);ctx.stroke()
-   bus(ctx,192,254,77)
-   ctx.save();ctx.translate(192,480);ctx.rotate(Math.PI/2)
-   ctx.fillStyle='#31343b';ctx.textAlign='center';ctx.textBaseline='middle'
-   ctx.font='500 77px sans-serif';ctx.fillText('e Mover',0,0,266);ctx.restore()
-   // 298-0・298-4は第1列の緑。
-   moverRoute(ctx,0,'#518469')
- })
- panel.position.copy(p(-.242,0,1.84));panel.rotation.y=-Math.PI/2-a
- // 298-4の短辺の掲示。文字・コードは載せない。
- box(0,1.798,.507,.441,.526,.005,0xd6dce4)
- for(const [y,h,t]of [[1.949,.014,0x858997],[1.78,.029,0xa7565c],[1.616,.15,0x859ab3]])box(0,y,.511,.437,h,.004,t)
+ printMoverWest(S,light,'西の店舗前・e Mover',.978,2.973,p(-.242,0,1.84),-Math.PI/2-a,(k,m)=>moverBoardWest(k,m,0,-1))
+ printMoverWest(S,light,'西の店舗前・乗場への貼紙',.396,.539,p(0,.509,1.798),-a,moverSideSheet)
 }
 
 function wayfinding(S,light){
@@ -142,8 +182,7 @@ function wayfinding(S,light){
  box(0,.395,0,.54,.032,1.246,iron)
  for(const v of [-.608,.608])box(.249,1.82,v,.035,2.82,.023,iron)
  occlude(0,0,.46,1.16);stop(0,-.47,0,.47,.264)
- const panel=face(S,light,'西交通南・L07案内',new T.PlaneGeometry(1.19,2.806),640,1472,ctx=>{ctx.scale(2,2);directions(ctx)})
- panel.position.copy(p(.261,0,1.82));panel.rotation.y=Math.PI/2-a
+ printMoverWest(S,light,'西交通南・L07案内',1.19,2.806,p(.261,0,1.82),Math.PI/2-a,windPlazaDirections)
  const display=frame(S,-692.914,-320.68,a)
  display.box(0,1.105,0,.276,2.21,.814,white)
  display.box(.148,1.506,0,.022,1.400,.803,0x1b2027)
@@ -246,70 +285,334 @@ function shade(S,light){
 }
 
 // 西ゲート北ターミナル。白標の両面、青い案内面、裏の小さな名札を1枚の作図面に収める。
+// 西ゲート北ターミナル。8月の乗車記と現地の④②の接写から、通常運行時の英語のコマを再作図。
+// 7月以降の運行。運賃・区間表示は会期中のもの。現在時刻と連動させない。
+function northTerminalSheet(ratio,mobile){
+ const k=ratio===1?(mobile?4.125:6.75):1.5
+ const a=document.createElement('canvas');a.width=Math.round(352*k);a.height=Math.round(552*k)
+ const p=a.getContext('2d')
+ p.scale(a.width/352,a.height/552)
+ const ink='#213046',blue='#1f4199',violet='#434397',deep='#34358d',paper='#f8f8f8',pink='#c72b78',teal='#168c9a'
+ function rect(x,y,w,h,color,r=0){
+  p.fillStyle=color
+  if(!r)p.fillRect(x,y,w,h)
+  else{p.beginPath();p.roundRect(x,y,w,h,r);p.fill()}
+ }
+ function disk(x,y,r,color){
+  p.fillStyle=color;p.beginPath();p.arc(x,y,r,0,Math.PI*2);p.fill()
+ }
+ function path(cmd,color,stroke=0){
+  const q=new Path2D(cmd)
+  if(stroke){p.strokeStyle=color;p.lineWidth=stroke;p.stroke(q)}
+  else{p.fillStyle=color;p.fill(q)}
+ }
+ function text(s,x,y,w,h,c=ink,b=620,align=0){
+  p.save()
+  p.font=b+' 72px "A P-OTF UD Shin Go Pr6N","Clarimo UD PE","Hiragino Sans",Arial,"Noto Sans JP",sans-serif'
+  p.fillStyle=c;p.textAlign='left';p.textBaseline='alphabetic'
+  const t=p.measureText(s),h0=t.actualBoundingBoxDescent+t.actualBoundingBoxAscent,w0=t.actualBoundingBoxRight+t.actualBoundingBoxLeft
+  const width=align?Math.min(w,h*w0/h0):w
+  p.translate(x+(align===1?(w-width)/2:0),y)
+  p.scale(width/w0,h/h0);p.fillText(s,t.actualBoundingBoxLeft,t.actualBoundingBoxAscent)
+  p.restore()
+ }
+ const ja='西ゲート北ターミナル',en='West Gate North Terminal'
+ rect(0,0,352,552,'#f4f5f5')
+ disk(88,59,35,ink);disk(88,59,31,paper)
+ rect(64,46,48,22,ink,2)
+ for(const [x,w]of [[66,9],[77,6],[92,7],[101,9]])rect(x,49,w,11,paper)
+ for(const x of [72,104]){disk(x,68,5,paper);disk(x,68,3.6,ink)}
+ p.save();p.translate(88,0);p.rotate(Math.PI/2);text('e Mover',104,-13,134,26);p.restore()
+ rect(49,260,78,1,'#acb0b7')
+ disk(88,300,20,ink);disk(88,300,17,paper);text('1',83,289,9.8,22,ink,740)
+ for(const [j,ch] of Array.from(ja).entries()){
+  const y=329+j*19.4
+  if(ch==='ー')rect(97,y+1,1.9,14,ink)
+  else text(ch,89.5,y,16.5,17.25)
+ }
+ p.save();p.translate(82,329);p.rotate(Math.PI/2);text(en,0,0,154,10.6);p.restore()
+ rect(192,399,149,42,'#1c54a7')
+ rect(178,0,174,341,'#1c54a7')
+ function logo(x,y,w){
+  p.save();p.translate(x,y);p.scale(w/74,w/74)
+  path('M0 9Q5 15 13 11Q19 7 16 2Q12 -1 9 6Q6 16 16 16Q20 16 23 13',paper,1.9)
+  text('- Mover',21,3,52,11,paper,710)
+  p.restore()
+ }
+ logo(231,9,68)
+ for(const y of [43,376]){
+  rect(194,y-15,142,31,paper)
+  disk(208,y-6,7.2,'#486295');disk(208,y-6,6.3,paper)
+  text('1',206.5,y-10,3,8,blue)
+  rect(198,y+3,20,8,deep,1.4)
+  for(let i=0;i<5;i++)rect(199.3+3.6*i,y+4,2.7,4,paper)
+  for(const x of [202,214])disk(x,y+11,1.8,deep)
+  text(ja,222,y-12.5,108,11.6,'#31518a',675)
+  text(en,222,y+1.5,108,9.2,'#31518a',660)
+ }
+ disk(265,69,1.7,'#102341')
+ rect(193,80,144,235,'#162948')
+ for(let x=198;x<334;x+=12)for(let y=406;y<434;y+=4)rect(x,y,8,1.6,'#142f59')
+ // ①の青い表示器。表示領域の横1080に合わせ、縮小前に全ての文字を配置。
+ p.save();p.translate(195,82);p.scale(140/1080,231/1800)
+ rect(0,0,1080,1800,'#eaf4ff')
+ const stops=[['①西ゲート北','ターミナル','West Gate North','Terminal'],['②西ゲート南','停留所','West Gate South','Stop'],['③リング東','停留所','Grand Ring East','Stop'],['④東ゲート南','停留所','East Gate South','Stop'],['⑤東ゲート北','停留所','East Gate North','Stop'],['⑥リング西','ターミナル','Grand Ring West','Terminal']]
+ const centers=[121,308,476,648,818,989]
+ for(const [i,[a,b,c,d]] of stops.entries()){
+  const x=centers[i],col=i===0?pink:ink
+  text(a,x-81,17,162,21,col,690,1);text(b,x-78,43,156,19,col,680,1)
+  text(c,x-71,65,142,15,col,610,1);text(d,x-63,84,126,14,col,610,1)
+  rect(x-1.1,113,2.2,99,'#72829d');disk(x,113,4,'#72829d')
+ }
+ rect(10,163,106,58,violet,5);logo(19,174,85)
+ rect(121,145,868,27,'#879399',8);rect(121,220,868,29,pink,7)
+ for(const x of [216,735]){
+  disk(x,110,29,'#e8bf52');path('M'+(x-17)+' 90l-5 -12 22 10Z','#e8bf52')
+ }
+ for(const [j,y]of [156,233].entries()){
+  for(let x=169;x<982;x+=59){
+   p.save();p.translate(x,y);p.scale(j?1:-1,1)
+   path('M-4 -12L5 0L-4 12','#e3eafa',4);p.restore()
+  }
+ }
+ for(const [j,s]of ['6min','6min','3min','4min','4min'].entries()){
+  const x=(centers[j]+centers[j+1])/2
+  rect(x-27,221,54,26,pink)
+  text(s,x-24,227,48,14,paper)
+ }
+ for(const x of [394,830]){
+  rect(x-29,146,58,25,'#879399')
+  text(x===394?'15min':'7min',x-22,151,44,14,paper,580,1)
+ }
+ for(const [i,x]of centers.entries()){
+  const full=[0,3,5].includes(i),y=full?132:201,h=full?135:67
+  rect(x-35,y,70,h,i?ink:pink,34)
+  rect(x-28,y+7,56,h-14,i?'#e8f4fa':'#ffdfef',29)
+ }
+ const sides=[[13,413,'西側  West side'],[431,474,'東側  East side'],[908,164,'西側  West side']]
+ for(const [x,w,title]of sides){
+  rect(x,279,w,22,'#d3e3f1',9);text(title,x,282,w,16,violet,600,1)
+ }
+ const blocks=[
+ [18,309,167,94,'#fff2c7',['EXPO Arena “Matsuri”','Wind Plaza Marketplace','Future City','Future Life Village','Mobility Experience']],
+ [189,309,203,94,'#c5e9ff',['PASONA NATUREVERSE','YOSHIMOTO Pavilion','  waraii myraii','EXPO Exhibition Center','  “WASSE”','West Gate Marketplace']],
+ [396,309,181,43,'#f1e6f0',['National Day Hall','EXPO Hall – JPN Pavilion']],
+ [396,356,181,47,'#c0ebe4',['Water Plaza East','  Marketplace','MYAKU-MYAKU’s HOUSE']],
+ [581,309,150,94,'#f3dfd6',['Japan Marché','Panasonic Group','Sumitomo  ·  Mitsubishi','Electric Power','Women’s Pavilion']],
+ [735,309,169,94,'#f1deda',['Osaka Healthcare','NTT Pavilion','KANSAI PAVILION','East Gate Marketplace','Lost and Found Center']],
+ [908,309,164,94,'#d4ebe2',['','BLUE OCEAN DOME','GUNDAM NEXT FUTURE','Iida Group × Osaka','  Metropolitan Univ.','GAS PAVILION']]
+ ]
+ for(const [x,y,w,h,col,items]of blocks){
+  rect(x,y,w,h,col,8)
+  const step=Math.min(17,(h-4)/items.length)
+  for(const [i,s]of items.entries()){
+   if(!s)continue
+   if(!s.startsWith(' '))disk(x+6,y+8+i*step,1.7,ink)
+   text(s,x+(s.startsWith(' ')?17:10),y+4+i*step,w-18,Math.min(12,step-3),ink,550,2)
+  }
+ }
+ for(const [x,direction,dist]of [[219,'To West Gate','250m (4min.)'],[592,'To East Gate','250m (4min.)'],[763,'To East Gate','150m (2min.)']]){
+  text(direction,x,411,107,12,ink,660,2);text(dist,x,427,107,12,ink,580,2)
+ }
+ for(const x of [32,104,417,488,926,985]){
+  rect(x,413,53,23,ink,4);rect(x+3,416,47,9,'#99cbe1')
+  path('M'+(x+11)+' 414l12 21h7l-12 -21Z',teal)
+  disk(x+11,436,4,ink);disk(x+43,436,4,ink)
+ }
+ text('1回利用 400円',99,462,188,26,ink,700);text('1 ride 400 yen',115,496,155,18)
+ text('1日乗り放題 1,000円',343,462,274,26,ink,700);text('1-day pass 1,000 yen',368,496,219,18)
+ for(const [x,label,time,col]of [[684,'e-Mover','9:00〜21:15',violet],[873,'自動運転 Autonomous','11:30〜17:30',teal]]){
+  rect(x,465,182,21,col,5);text(label,x,468,182,14,paper,600,1)
+  text(time,x+9,493,162,19,ink,670,1)
+ }
+ rect(0,530,1080,88,'#242834')
+ const traces=[[913,311,false,["M29 7 32 5 35 6 34 9 30 9ZM11 7 12 9 13 6 15 9 22 8 17 5 12 5 13 6ZM61 10 62 11 63 10 69 11 72 9 75 10 78 9 79 10 96 10 97 9 113 10 115 8 118 9 123 6 125 8 124 10 141 9 142 11 148 10 147 9 148 8 152 10 152 6 142 6 140 4 138 4 137 6 122 6 115 4 114 8 111 9 110 8 112 6 111 7 110 6 100 6 99 5 100 4 96 6 94 5 86 6 85 4 75 7 68 6 69 8 68 9 65 9 64 7ZM63 4 60 3 57 9 58 10 60 8 59 6ZM26 6 27 9 29 10 54 9 51 4 45 5 31 3Z","M96 7 97 6 99 8 97 9ZM126 7 126 9 138 10 136 9 137 7 143 9 142 10 145 10 147 7 152 9 152 7 144 8 143 7 144 6 136 6 133 8 131 6ZM15 7 16 9 21 8 19 6ZM115 5 115 8 119 8 118 6 119 5ZM41 5 43 4 45 6 42 7ZM62 10 70 10 77 7 83 7 84 8 83 9 79 9 84 10 95 6 96 7 94 10 91 10 99 8 103 9 104 7 106 8 107 6 100 7 99 4 96 6 94 5 84 6 83 4 81 6 76 7 69 6 71 8 70 9ZM27 7 31 5 36 6 35 9 33 10 29 9 30 10 43 9 44 7 46 7 47 9 53 9 53 6 51 5 45 6 43 4 36 5 33 3 29 4Z","M126 7 132 9 130 7ZM99 7 100 9 102 9 101 7ZM34 9 43 8 37 7 36 9ZM16 8 18 9 20 7 16 7ZM48 5 52 7 48 8 49 9 53 9 52 6Z"]],[191,89,true,["M33 43 34 44 46 44 46 43 37 44 36 42ZM25 43 25 44 31 44 30 42ZM27 35 31 36 33 34ZM24 31 20 33 22 37 25 35ZM14 31 11 38 17 39 18 36 17 31ZM5 31 3 33 6 36 4 39 6 38 7 39 8 36 10 35 8 31ZM46 30 43 33 45 35 44 38 46 37 48 33ZM38 30 36 34 38 38 39 37ZM50 18 49 23 47 16 45 21 41 18 42 20 40 24 44 24 45 21 48 25 50 23ZM33 16 32 22 34 25 38 24 37 21 35 23 34 22 34 19 36 16ZM4 16 4 20 7 25 13 22 16 25 17 24 16 22 19 20 22 21 21 24 22 25 25 23 26 25 28 24 27 23 28 18 25 18 26 21 24 22 22 18 20 20 16 18 13 21 11 18 10 19 9 17ZM32 6 33 7 39 6 38 5ZM13 3 17 5 18 9 16 11 12 11 10 9ZM28 3 24 2 22 4 22 6 23 5 26 6 23 11 26 10ZM45 1 43 3 44 12 45 9 49 6 44 3ZM11 0 8 3 9 11 18 12 19 4 14 2 15 0ZM3 0 0 0 0 5 0 3Z","M27 44 30 44 30 42 28 42ZM46 31 44 33 45 36 47 34ZM37 31 38 32 37 37 39 32ZM22 31 21 33 24 36 24 32ZM16 31 12 35 13 36 12 39 17 38ZM4 32 5 34 8 33 7 31ZM43 20 40 23 43 24ZM17 19 15 20 15 24 18 20ZM6 20 7 21 6 23 8 22 10 24 11 23 9 19 7 21ZM26 18 25 19 27 20ZM36 16 33 17 32 19 33 22 32 20ZM32 6 33 7 39 6 37 5ZM44 4 44 7 48 7ZM23 3 23 5 28 4ZM10 3 10 4 12 3 18 4 15 3 14 1ZM2 0 0 0 0 3Z","M15 31 12 38 16 38 17 36 16 37 15 36 16 34ZM45 4 44 6 46 7 47 6ZM23 4 26 5 28 4 27 3ZM2 0 0 0 0 3Z"]],[713,89,true,["M35 36 36 35 38 36 37 37ZM0 34 0 40 3 40ZM19 33 16 35 17 37 20 36ZM8 32 6 36 9 38 10 33ZM41 34 37 31 33 32 31 36 40 38ZM27 31 23 32 24 39 27 35ZM38 18 35 19 31 23 37 22ZM14 18 12 22 15 20ZM21 17 21 21 23 22 22 17ZM28 16 25 19 27 23ZM8 14 6 15 7 21 6 22 8 22 7 20ZM29 5 29 7 32 6ZM36 3 37 6 36 8 40 7 38 3ZM19 2 20 4 24 5 22 2ZM12 1 10 8 16 9 15 2ZM2 0 0 0 0 4Z","M0 36 0 40 2 40ZM24 33 25 32 26 34 25 35ZM19 33 17 35 18 37 20 35ZM8 33 7 35 9 37 9 33ZM27 31 24 32 24 38 25 38ZM2 0 0 0 0 3Z",""]],[903,515,false,["M143 6 143 2 138 4 136 3 139 6ZM86 5 88 6 93 5 128 6 131 4 126 2 124 3 119 2 92 3 88 1ZM49 2 50 6 61 4 82 6 84 4 79 2 66 3 60 1 55 3 52 3 50 1ZM20 3 27 4 33 3 34 4 33 5 41 4 40 1 37 0 30 1 21 0ZM6 1 5 6 11 5 17 6 18 3 17 1 14 1 13 3 9 0Z","M118 5 127 6 130 4 122 3ZM143 6 143 2 139 4ZM87 5 96 4 98 6 110 4 115 6 115 5 111 5 106 2 104 3 88 2ZM50 5 53 6 63 3 68 5 80 6 83 4 76 2 72 4 68 4 64 2 52 3ZM5 5 6 6 11 4 15 6 17 5 13 5 10 1 7 1ZM20 2 21 3 32 2 35 4 34 5 40 4 40 1 33 0 25 2 22 0Z","M143 3 141 5 143 5ZM121 5 129 4 124 3 126 4ZM87 4 88 5 97 4 100 6 104 4 109 4 108 3 100 4 89 3ZM51 5 58 5 62 3 81 5 81 4 79 3 67 4 58 2ZM21 3 34 2 35 5 40 4 39 1 29 2 22 1ZM7 1 8 3 6 5 10 5 11 4 10 1Z"]]]
+ for(const [x,y,rev,paths]of traces){
+  p.save();p.translate(x,y);p.fillStyle=rev?paper:ink
+  for(const [i,s]of paths.entries()){
+   p.globalAlpha=[.23,.32,.4][i];p.fill(new Path2D(s),'evenodd')
+  }
+  p.restore()
+ }
+ // 電光帯は①と②で同じ英字が確認できる。先頭に残る前文の送りだけ左で切る。
+ p.save();p.beginPath();p.rect(0,530,1080,88);p.clip()
+ text('す',-22,551,33,39,paper,590)
+ text('Autonomous service every 20 minutes',65,551,779,38,paper,570)
+ p.restore()
+ // 5月4日掲載の来場記。地図は1000×586の英語併記。①の表示に従い番号1を桃にする。
+ p.save();p.translate(0,618);p.scale(1.08,578/586)
+ rect(0,0,1000,586,'#e4e0de')
+ path('M215 345L278 367L292 398L369 391L472 586H450L346 415L278 419Z','#f2f3ee')
+ path('M155 214L282 31L333 61L292 137L378 201L416 159L781 272L814 215L886 277L838 330L753 471L785 516L753 546L701 500L625 487Q463 574 348 440L324 415L261 389L296 316L260 297Z','#e2f0fa')
+ path('M166 212L285 39L314 62L275 145L315 161L252 261Z','#b6de9c')
+ path('M210 174L238 156L279 166L259 212L219 218Z','#f7fcfa')
+ path('M736 239L779 257L810 228L877 274L771 397L752 377L692 432L740 478L722 502L679 450L607 472L634 315Z','#f7b1b9')
+ disk(558,369,144,'#e4e2ca')
+ path('M441 288Q550 170 675 297L636 337L563 307L501 336Z','#81cee8')
+ path('M461 412L521 397L612 446L555 475L478 454Z','#f3c5db')
+ path('M438 300L525 315L526 367L456 406L422 373Z','#f2ac75')
+ path('M492 306L552 303L568 341L501 359Z','#f7da8c')
+ path('M530 301L601 304L603 347L548 363Z','#c7db6c')
+ path('M594 312L660 320L687 365L644 462L604 481L576 386Z','#71c199')
+ path('M483 442L549 391L591 388L617 464Z','#a6e0cf')
+ disk(553,369,22,'#58a98b')
+ for(const [x,y,w,h,r]of [[270,111,22,17,.56],[230,137,43,7,.49],[201,163,39,12,.53],[286,266,35,10,.55],[312,285,38,9,.49],[318,380,37,25,-.5],[699,403,22,20,.19],[741,328,23,18,.25],[809,283,55,7,-.72],[828,319,51,13,-.71],[744,360,37,14,-.86]]){
+  p.save();p.translate(x,y);p.rotate(r);rect(-w/2,-h/2,w,h,paper,2);p.restore()
+ }
+ for(const [r,col,width] of [[141,'#9e6d42',14],[141,'#fcd194',8],[141,'#fbf3d4',4],[129,'#f9f6e1',2],[155,'#f8faf6',4]]){
+  p.strokeStyle=col;p.lineWidth=width;p.beginPath();p.arc(558,369,r,0,Math.PI*2);p.stroke()
+ }
+ path('M602 467 606 470 607 476 600 480 596 471ZM631 471 624 464 617 468 615 475 624 477ZM645 439 641 445 648 452 654 446ZM640 433 634 439 637 442 643 437ZM612 427 621 436 619 440 612 434 610 430ZM469 424 472 432 469 436 464 437 460 434 460 428ZM458 421 465 421 466 424 460 426ZM646 461 617 428 597 419 597 426 605 430 613 439 613 444 616 443 616 446 613 447 613 450 604 461 592 464 554 453 544 453 542 455 536 453 502 453 607 487 612 485 608 481 614 466 623 462 618 462 615 459 621 451 618 450 620 447 625 445 632 453 627 456 632 458 629 461 627 460 634 471 641 466 634 461 638 455ZM654 413 667 423 672 415 670 413ZM756 411 754 418 759 443 752 463 760 443 754 415ZM700 410 694 432 677 463 692 439 699 420ZM459 407 463 409 463 414 465 415 462 419 456 417 455 410ZM690 407 673 444 661 463 676 442 686 422ZM462 399 470 397 473 401 469 404 469 400 465 403ZM444 403 450 397 459 400 450 406ZM488 397 498 395 500 397 503 396 505 400 491 400ZM433 400 434 403 443 401 446 407 436 410 437 415 445 410 455 416 457 421 456 433 454 436 448 436 485 447 485 431 474 426 467 407 472 402 498 400 539 409 522 397 499 393 437 397ZM796 379 789 390 794 422 805 431 806 428 797 422 792 389 799 381 806 382 805 378ZM761 377 763 375 774 375 776 378 773 381 764 381ZM756 375 761 374 760 378 762 379 760 381 757 380ZM737 376 742 374 743 377 749 374 754 375 755 379 741 381ZM720 375 724 374 724 378 726 375 734 374 736 379 722 381ZM779 368 773 373 770 372 777 366ZM760 364 760 369 754 373 757 365ZM746 364 752 369 748 370 747 373 745 372ZM734 364 734 368 728 373 729 369 726 370 726 367 729 364 730 366ZM716 366 724 364 726 372 717 373ZM654 361 658 370 670 370 671 368 682 370 682 361 662 361 669 367 667 369 660 365 658 361ZM768 359 773 353 784 356 782 360 775 357ZM792 351 793 354 785 361 784 355ZM783 341 785 344 782 348 773 353 772 349 779 347 778 345ZM790 336 796 343 792 349 785 342 787 340 792 343 788 340ZM622 335 623 344 628 343 628 340 643 339 650 347 647 352 650 352 650 338ZM767 321 770 322 770 326 777 329 775 332 770 330 768 337 766 335ZM769 317 770 320 766 321 764 325 763 321ZM459 319 462 317 467 322 461 322ZM754 317 756 312 762 313 758 318ZM622 313 622 327 630 329 631 313ZM756 300 754 307 751 304 752 310 749 313 749 324 760 326 762 329 754 331 754 337 756 338 754 340 757 340 758 335 763 330 766 331 766 336 770 339 772 334 774 336 772 339 774 336 770 332 775 332 780 340 768 354 768 350 765 353 759 353 758 350 765 349 769 344 773 344 774 341 770 344 768 341 760 339 768 342 766 348 758 348 757 343 757 347 754 348 755 353 762 354 762 357 757 359 754 357 753 361 746 362 718 361 714 370 709 366 709 374 713 371 720 386 726 386 727 383 730 385 733 383 734 386 742 383 743 386 747 386 749 382 752 382 754 386 755 382 758 387 760 406 762 400 759 383 771 382 777 390 775 385 779 388 777 382 780 378 782 379 779 377 779 373 786 370 789 371 782 368 780 364 790 359 804 338 772 313 770 309 765 313 756 309 754 304ZM433 346 442 322 486 331 489 330 483 326 485 324 489 326 493 324 500 325 501 327 498 329 517 325 518 327 514 333 518 333 518 324 477 320 481 323 480 326 469 325 467 318 460 314 452 305 456 298 449 308 452 309 450 311 456 317 452 321 446 320 446 316 444 316 436 333ZM778 293 776 296 783 302 782 304 784 306 783 302 789 307 782 298 783 296 795 308 792 308 795 312 797 308ZM773 282 777 287 764 301 760 296ZM775 283 772 282 760 296 764 301 778 287ZM643 259 643 264 654 272 671 291 662 277ZM606 260 603 263 601 258 595 256 593 268 595 265 604 264ZM806 252 780 277 788 282 784 285 788 282 794 288 806 275ZM568 249 568 255 576 260 574 268 580 268 581 260 578 260 579 254 574 250 575 257 572 258ZM564 249 562 249 561 261 563 262ZM727 247 738 247 745 257 739 268 727 268 723 263 721 256ZM209 224 207 228 223 238 225 234ZM259 222 257 224 258 227 247 241 250 239 256 241 259 235ZM254 218 243 233 245 234 253 224ZM731 212 732 244 724 246 718 259 726 271 740 271 748 257 740 245 734 244 734 212ZM300 197 290 213 300 200ZM292 177 293 179 286 193 285 188 288 180ZM254 162 260 157 265 159 263 163ZM269 146 282 158 283 168 277 164 279 158 270 152 272 159 276 163 272 164 265 153ZM272 131 270 139 267 140 267 136ZM300 92 294 96 289 104 291 117 300 124 294 119 290 111 293 100 300 95ZM275 87 255 116 256 118 275 90ZM287 81 254 127 222 96 249 125 231 151 233 151 250 126 264 140 259 147 245 138 227 165 232 165 230 162 247 139 256 146 257 149 254 153 258 156 252 160 250 159 245 165 251 163 262 165 266 163 267 165 274 165 280 170 277 173 275 170 275 175 281 176 280 178 275 178 275 182 278 185 275 188 280 184 282 185 275 191 275 194 284 194 285 198 275 199 275 211 272 213 278 213 276 211 277 206 285 213 288 209 281 202 283 201 287 204 285 202 289 201 298 188 296 184 300 182 300 178 288 170 286 161 291 155 300 155 300 150 286 152 283 156 279 151 285 142 276 136 274 142 270 143 273 133 285 116 284 111 279 118 281 116 283 118 275 128 273 127 266 138 255 128 262 129 292 85ZM185 54 215 55 222 62 222 85 214 93 185 94 216 94 224 86 224 60 217 54Z','#f7f5ec')
+ for(const line of ['M427 287L519 300L566 304L618 319L671 321','M438 404L510 394L548 364L596 343','M213 178L281 123L304 85','M790 264L748 321L692 348L700 385L667 423','M465 460L500 433L577 426L610 461L646 416']){
+  path(line,paper,3.5)
+ }
+ const route='M305 110L350 66Q357 51 340 42L313 24Q300 17 289 30L171 200Q152 219 181 235L304 311L368 327L324 384Q311 403 335 410L410 429Q483 600 662 501L710 522L746 554Q759 568 769 559L806 519Q815 508 800 493L761 455L772 428L769 416L802 410L798 382L886 311Q904 295 875 269L818 226Q807 210 792 230L771 252L486 166Q472 163 463 175L426 228'
+ for(const [col,w]of [['#222661',32],['#4d56bd',26],['#747cdc',11]])path(route,col,w)
+ p.setLineDash([8,20]);path(route,'#b5bfed',1.7);p.setLineDash([])
+ for(const [x,y,a]of [[206,135,-.96],[244,278,.59],[334,350,2.03],[541,540,.03],[755,556,-.94],[785,413,-.21],[850,342,-.86],[871,265,-2.43],[666,221,-2.86],[458,182,2]]){
+  p.save();p.translate(x,y);p.rotate(a);path('M-4 -6L5 0L-4 6','#e5edff',2);p.restore()
+ }
+ for(const [s,x,y,w,h,c] of [
+  ['フューチャー',226,176,50,9,'#42ad55'],['ライフゾーン',226,188,50,9,'#42ad55'],['Future Life Zone',225,201,55,7,'#42ad55'],
+  ['交通',356,112,32,13,ink],['ターミナル',356,129,74,13,ink],['方面',356,146,32,13,ink],['Toward',356,164,39,9,ink],['Transportation',356,176,74,9,ink],['Terminal',356,188,43,9,ink],
+  ['西ゲート',316,218,58,13,ink],['West Gate',316,234,55,10,ink],['西ゲートゾーン',351,258,82,11,'#48abce'],['West Gate Zone',351,272,72,8,'#48abce'],
+  ['夢洲駅',813,285,45,13,ink],['Yumeshima',813,301,58,9,ink],['Station',813,313,38,9,ink],
+  ['東ゲート',713,322,54,13,ink],['East Gate',713,339,52,10,ink],['東ゲートゾーン',715,364,79,11,'#e3486b'],['East Gate Zone',715,378,77,8,'#e3486b'],
+  ['コネクティングゾーン',516,276,93,11,'#1c93b6'],['Connecting Zone',524,290,72,8,'#1c93b6'],
+  ['静けさの森ゾーン',521,324,78,10,'#75a140'],['Silent Forest Zone',521,336,78,8,'#75a140'],
+  ['セービングゾーン',448,357,75,11,'#dc8e45'],['Saving Zone',455,371,64,9,'#dc8e45'],
+  ['エンパワーリングゾーン',566,378,102,11,'#419e78'],['Empowering Zone',577,392,85,8,'#419e78'],
+  ['シグネチャーゾーン',489,417,81,11,'#bb5988'],['Signature Zone',495,430,70,8,'#bb5988']
+ ]){
+  rect(x-3,y-1,w+6,h+3,'#f9fcf5',2)
+  text(s,x,y,w,h,c,670)
+ }
+ for(const [i,[u,v,x,y,w]]of [[305,110,28,54,195],[363,336,97,357,172],[665,501,825,526,166],[802,403,825,439,166],[733,258,691,136,169],[426,229,483,53,195]].entries()){
+  const col=i?violet:pink
+  const tail='M'+u+' '+v+'L'+Math.max(x+7,Math.min(x+w-7,u))+' '+(y+20)
+  path(tail,paper,5);path(tail,col,2)
+  p.save();p.translate(u,v);p.rotate(i===3?1.48:i===5?.55:0)
+  if(i===3||i===5){rect(-24,-10,48,20,paper,10);rect(-21,-7,42,14,col,7)}
+  else{
+   path('M-8 -12L8 -12L15 0L8 12H-8L-15 0Z',paper)
+   path('M-6 -9H6L11 0L6 9H-6L-11 0Z',col)
+  }
+  p.restore()
+  rect(x-2,y-2,w+4,44,paper,8);rect(x,y,w,40,col,7)
+  disk(x+14,y+11,9,paper);disk(x+14,y+11,7.3,col)
+  text(String(i+1),x+11,y+6,6,10,paper)
+  rect(x+9,y+24,10,8,paper,2);rect(x+12,y+30,4,7,paper)
+  text(stops[i][0].slice(1)+stops[i][1],x+26,y+5,w-33,14,paper,650,2)
+  text(stops[i][2]+' '+stops[i][3],x+26,y+23,w-33,11,paper,640,2)
+ }
+ rect(880,14,103,128,'#f7f9fb',5)
+ for(const [i,row] of [['時計回り','Clockwise'],['反時計回り','Counterclockwise']].entries()){
+  const y=23+i*57
+  rect(896,y,69,10,i?'#7896d7':deep,2)
+  text(row[0],883,y+15,96,12,deep,615,1);text(row[1],883,y+31,96,9,deep,560,1)
+ }
+ p.restore()
+ rect(0,1196,1080,40,'#e4e0df')
+ text('運行中のバス位置情報',22,1197,212,17,ink,620)
+ text('Real-time Bus Location Information',22,1217,252,13,ink,570)
+ rect(0,1236,1080,564,paper)
+ path('M0 1236H1080V1274H386Q342 1274 324 1300L298 1322H0Z',violet)
+ text('Fares and Payment Methods',713,1244,334,22,paper,600)
+ text('料金・お支払い方法',28,1269,260,31,paper,665)
+ for(const [i,[s,u]]of [['料金','（大人・子ども共通）'],['お支払い','方法']].entries()){
+  const y=1432+205*i
+  disk(121,y,77,'#ddebf7')
+  text(s,54,y-30,134,26,ink,650,1);text(u,64,y+9,114,i?26:12,ink,590,1)
+ }
+ for(const [i,[s,t,z,e]]of [['1回利用','1 ride','400円','400 yen'],['1日乗り放題','1 day pass','1,000円','1,000 yen']].entries()){
+  const x=223+269*i
+  rect(x,1351,260,161,'#6782a6',12);rect(x+2,1353,256,157,paper,10)
+  text(s,x,1364,260,29,ink,690,1);text(t,x,1400,260,19,ink,600,1)
+  text(z,x,1431,260,36,ink,680,1);text(e,x,1477,260,19,ink,580,1)
+ }
+ rect(779,1354,248,34,violet,12);text('お求めは係員まで',789,1361,228,19,paper,630,1)
+ path('M814 1430Q844 1399 982 1417L976 1472L837 1487Z','#aaca44')
+ path('M814 1430Q856 1445 935 1436L918 1500Q847 1510 816 1489Z','#e8f3f4')
+ text('e-Mover',828,1461,75,16,blue)
+ for(const [i,[s,e]]of [['交通系IC','IC Cards'],['タッチ決済','Tap-to-Pay']].entries()){
+  const x=209+i*426
+  rect(x,1584,195,151,'#603987',12)
+  text(s,x+8,1621,179,29,paper,665,1);text(e,x+8,1669,179,21,paper,620,1)
+ }
+ const notes=[[227,1522,"#293343","M259 15 268 15 268 13 260 13ZM212 14 232 15 228 13ZM200 15 209 14 202 13ZM191 15 189 13 176 15ZM129 14 134 15 132 13ZM109 14 124 15 112 15 110 13ZM96 13 95 15 97 15ZM69 13 70 15 72 15 71 13ZM311 13 312 15 325 13 326 14 326 12 316 12 313 14ZM283 13 278 12 275 14 272 13 271 15 273 13 274 15 282 15ZM256 14 253 14 251 12 249 14 244 13 239 15ZM368 14 366 11 361 11 358 13 356 11 352 14 350 13 350 11 342 13 329 12 329 15 334 13 337 14 339 12 340 14 347 12 351 14 362 14 365 12ZM297 11 297 14 299 15 301 13 303 15 308 14 307 12 299 13ZM286 12 287 15 293 15 294 13 289 14 287 11ZM43 6 45 5 46 7 44 9ZM19 6 23 6 21 8ZM271 5 273 4 274 6 273 7ZM235 5 239 5 237 7ZM149 4 151 7 151 5ZM235 3 235 8 241 7 240 3ZM209 3 209 6 211 9 213 9 215 7 213 4 214 3ZM191 3 192 5 190 8 196 9 197 4ZM183 3 183 8 187 9 187 4ZM93 4 93 9 101 9 100 3ZM85 3 83 9 89 9 89 3ZM73 4 76 5 77 8 72 8 74 10 78 10 79 4ZM51 4 52 6 50 9 58 9 59 4ZM38 7 39 9 45 10 48 8 48 5 46 3 42 3ZM31 10 34 7 36 7 34 5 37 3 28 3 31 5ZM17 4 18 6 16 9 26 10 26 3ZM6 4 5 10 14 10 13 3ZM1 3 0 10 3 8ZM346 2 344 5 342 3 342 6 347 6ZM326 3 327 6 332 5 331 2ZM300 3 301 7 314 7 315 5 317 8 316 5 313 4 313 2 308 2 307 7 305 2ZM293 2 292 3 297 8 295 5 297 3 298 4 297 2ZM285 3 285 7 291 7 290 2ZM268 5 272 8 275 6 277 8 282 8 282 2 277 2 275 5 271 2ZM260 2 260 6 265 8 266 3ZM251 4 252 7 258 8 257 2ZM244 2 243 6 247 8 249 4 248 2ZM226 3 228 5 226 8 228 7 231 9 232 5 230 4 233 3ZM224 4 221 2 217 5 217 7 223 8ZM206 3 199 3 200 9 201 7 206 9ZM163 4 165 10 170 6 173 9 179 9 178 2 172 3 171 6 167 2ZM154 3 154 9 160 9 160 3ZM147 7 145 6 145 4 143 5 141 2 139 4 134 4 134 9 138 9 142 5 144 9 147 9ZM131 3 123 3 123 9 130 9ZM103 4 104 9 116 9 115 7 113 8 111 6 111 2ZM68 2 62 3 64 4 63 6 61 6 64 8 63 10 70 6 68 5ZM371 2 371 6 382 6 378 1 377 6 375 5 376 3 374 1ZM364 1 364 6 368 6 368 1ZM357 1 357 5 361 6 361 2ZM352 1 349 4 349 6 354 7 354 2ZM336 1 334 5 336 7 339 7 339 2ZM318 2 319 7 325 7 324 2Z"],[220,1743,"#293343","M372 10 374 14 379 14ZM367 10 367 13 371 14ZM105 10 107 12 113 11ZM358 10 363 14 363 9ZM347 14 351 14 355 9 349 9ZM341 9 339 13 343 14 341 12 343 9ZM335 10 334 9 328 11 330 14 334 14ZM320 10 319 12 321 14 322 11 324 13 323 14 325 14 323 9ZM308 10 310 14 316 14 316 9ZM301 9 299 14 302 14 303 12 305 14 305 10ZM290 9 290 14 295 14 293 14ZM281 9 281 14 286 14 286 9ZM270 10 271 14 277 13 276 9ZM261 9 261 14 267 14 267 9 264 10 264 13 261 12ZM253 9 252 14 256 14 257 9ZM169 9 170 12 172 12 171 9ZM164 9 165 14 168 13ZM2 9 4 8 5 11 3 12ZM242 10 245 11 247 14 248 10 246 8ZM233 8 232 13 238 14 237 11 239 9ZM224 8 222 14 224 14 226 11 228 12 228 14 229 10ZM213 10 213 13 215 13 217 10 219 14 219 10 217 8ZM202 9 204 11 204 14 209 14 210 8ZM194 8 193 12 199 14 199 8ZM191 8 184 9 189 10ZM175 8 175 13 179 14 178 13 180 10 178 8ZM154 8 155 14 162 14 159 8 158 10ZM145 8 146 14 151 14 151 9ZM136 8 135 13 140 14 141 9ZM127 8 125 10 125 13 128 13 127 12 130 10 132 12 130 13 131 14 131 8ZM116 8 115 9 120 14 119 11 122 10 122 8ZM86 8 87 12 90 14 93 10 93 8ZM56 8 56 13 63 12 62 8 60 8 59 12ZM96 9 96 12 98 13 103 12 102 8 100 7ZM82 7 77 7 76 11 78 12 78 14 81 11 83 11ZM66 7 66 12 72 14 73 8ZM47 7 46 13 48 12 51 14 52 13 50 11 52 10 49 7ZM38 7 37 13 40 13 42 11 42 8ZM26 7 28 9 26 12 33 11 33 7ZM0 10 5 14 7 9 8 11 12 12 14 9 12 7 9 7 8 9 2 7ZM23 8 20 6 16 7 19 8 16 12 23 13ZM241 0 247 2 335 2 339 0Z"],[411,1651,"#b94b48","M80 30 79 32 82 34 83 32Z"],[411,1651,"#b9a65c","M28 29 22 31 28 32ZM66 7 64 13 68 17 75 17 79 12 75 6 70 5Z"],[411,1651,"#428f66","M35 5 33 11 34 16 46 17 47 16 43 7 41 5Z"],[411,1651,"#246095","M64 23 61 26 61 31 64 34 72 35 77 31 77 28 73 23ZM33 24 33 33 52 35 55 32 53 22 51 24 43 24 38 22 35 22ZM1 20 0 31 5 31 6 21ZM87 14 87 18 90 20 105 20 105 14 97 10 89 11ZM61 6 62 12 60 17 62 15 64 17 62 14 64 6ZM0 5 0 17 6 16 8 13 8 6Z"],[411,1651,"#ae3e65","M13 7 14 10 12 12 12 15 19 15 19 11 14 10 18 9 19 7Z"],[841,1642,"#b94b48","M66 31 69 37 72 37 71 32ZM62 13 63 24 67 26 71 24 72 18 70 14ZM77 6 75 5 69 8 65 8 76 8ZM26 3 26 7 29 6 30 8 62 8 57 8 53 4 51 7 46 3 46 7 39 5 30 6Z"],[841,1642,"#b9a65c","M47 3 51 6 53 3 55 6 61 6 63 8 65 6 69 7 71 5 76 4 68 5 65 3 62 5 55 5 52 3 49 5ZM28 3 30 5 39 4 46 6 45 3Z"],[841,1642,"#246095","M84 33 83 37 90 37 90 32ZM36 33 36 37 42 37 40 32ZM12 31 12 37 25 37 25 33 23 31ZM25 15 29 23 49 23 46 15 44 15 44 18 42 20 40 18 40 15 31 15 29 17ZM10 17 11 21 16 24 19 24 19 17 17 14ZM80 12 77 14 79 26 82 25 82 14ZM60 0 61 3 64 1 67 3 75 1ZM47 0 48 3 52 1 57 3 57 0ZM45 0 36 2 37 3 40 1 43 3ZM28 0 30 3 33 1Z"],[841,1642,"#ae3e65","M79 32 78 37 82 37 83 32ZM83 13 83 24 84 26 87 26 87 14ZM58 13 54 16 54 22 57 25 61 26 63 25 61 22 61 13Z"]]
+ for(const [x,y,col,s]of notes){
+  p.save();p.translate(x,y);p.scale(2,2);p.globalAlpha=.7;p.fillStyle=col;p.fill(new Path2D(s),'evenodd');p.restore()
+ }
+ text('1-Day',931,1439,32,13,paper)
+ text('i',464,1595,18,46,'#8b6946',750)
+ text('C',489,1607,52,36,'#b8293d',780)
+ disk(504,1641,5,'#b8293d');disk(531,1641,5,'#b8293d')
+ rect(849,1584,166,49,'#1d4d88',4)
+ text('タッチ決済',863,1596,73,16,paper,660)
+ p.restore()
+ return a
+}
+function applyNorthTerminalSheet(S,light,mesh,grey,blue,sx,sy){
+ const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
+ const mobile=innerWidth<800||navigator.maxTouchPoints>1
+ tex.anisotropy=mobile?4:8
+ mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2
+ const panel=new T.Mesh(mesh,mat)
+ panel.name='西ゲート北・乗場案内'
+ const set=rangePrint(tex,panel,k=>northTerminalSheet(k,mobile),9,14),paint=panel.onBeforeRender
+ const here=grey.p(0,0,1.6),eye=new T.Vector3()
+ panel.onBeforeRender=function(r,s,c,g,m){
+  if(m!==mat)return
+  const distance=here.distanceToSquared(eye.setFromMatrixPosition(c.matrixWorld))
+  set(distance,true);paint(r,s,c,g,m)
+ }
+ const front=new T.PlaneGeometry(140*sx,231*sy)
+ const texCoord=front.attributes.uv
+ for(let i=0;i<4;i++){
+  const u=texCoord.getX(i),v=texCoord.getY(i)
+  texCoord.setXY(i,(195+140*u)/352,1-(313-231*v)/552)
+ }
+ const lit=light.material(11,tex,[1,1,1])
+ lit.side=T.FrontSide
+ const display=new T.Mesh(front,lit)
+ display.position.copy(blue.p(0,.149,1.313+(170-197.5)*sy))
+ display.rotation.y=-.588
+ display.name='西ゲート北・運行表示の液晶'
+ display.onBeforeRender=function(r,s,c,g,m){
+  if(m!==lit)return
+  // 夜は発光部の白飛びを抑え、路線とゾーンの塗りを残す。
+  const n=Math.min(1,light.uniforms.night.value+.67*light.uniforms.after.value)
+  lit.uniforms.tint.value.set(1-.27*n,1-.295*n,1-.32*n)
+  panel.onBeforeRender(r,s,c,g,mat)
+ }
+ S.near.add(display)
+ S.near.add(panel)
+}
 function terminalPrint(S,light,grey,blue){
  const xyz=[],uv=[],indices=[]
- function quad(f,side,offset,y,w,h,x1,y1,x2,y2){
+ function quad(f,side,offset,y,w,h,x1,y1,x2,y2,shift=0){
    const k=xyz.length/3
    for(const j of [-1,1])for(const i of [-1,1]){
-     const q=f.p(side*i*w*.5,side*offset,y+j*h*.5)
+     const q=f.p(shift+side*i*w*.5,side*offset,y+j*h*.5)
      xyz.push(q.x,q.y,q.z);uv.push((i<0?x1:x2)/352,1-(j<0?y2:y1)/552)
    }
    indices.push(k,k+1,k+2,k+2,k+1,k+3)
  }
  for(const s of [1,-1])quad(grey,s,.246,1.868,.977,3.04,2,2,174,548)
- quad(blue,1,.149,1.313,.946,1.882,180,2,350,338)
+ // 液晶だけ材質11。名札・青い金属・通風口は同じ光らない材質10。
+ // 液晶域を前板から切り抜く。文字面を重ねない。
+ const sx=.946/170,sy=1.882/336
+ for(const [l,t,r,b]of [[180,2,350,82],[180,313,350,338],[180,82,195,313],[335,82,350,313]]){
+  quad(blue,1,.149,1.313+(170-(t+b)/2)*sy,(r-l)*sx,(b-t)*sy,l,t,r,b,((l+r)/2-265)*sx)
+ }
  // 1167.68秒・1170.75秒。背面名札と直下の通気部は区別する。
  quad(blue,-1,.149,2.043,.756,.163,194,361,336,392)
  quad(blue,-1,.149,1.832,.756,.157,194,404,336,435)
  const mesh=new T.BufferGeometry()
  mesh.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  mesh.setAttribute('uv',new T.Float32BufferAttribute(uv,2));mesh.setIndex(indices)
- face(S,light,'西ゲート北・乗場案内',mesh,528,828,ctx=>{
-   ctx.scale(1.5,1.5)
-   const ink='#282c32',text=(t,x,y,size,max,col=ink)=>{
-     ctx.font='bold '+size+'px "Hiragino Sans",sans-serif'
-     ctx.fillStyle=col;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(t,x,y,max)
-   }
-   ctx.fillStyle='#eeeeef';ctx.fillRect(0,0,352,552)
-   bus(ctx,88,57,34)
-   ctx.save();ctx.translate(88,164);ctx.rotate(Math.PI/2)
-   text('e Mover',0,0,34,148);ctx.restore()
-   ctx.fillStyle='#b1b3b6';ctx.fillRect(49,258,78,1.5)
-   ctx.strokeStyle=ink;ctx.lineWidth=3;ctx.beginPath();ctx.arc(88,301,20,0,Math.PI*2);ctx.stroke()
-   text('1',88,302,25,28)
-   const label='西ゲート北ターミナル',en='West Gate North Terminal'
-   for(const [j,letter] of Array.from(label).entries()){
-     const y=337+j*19.4
-     if(letter==='ー'){ctx.fillStyle=ink;ctx.fillRect(97,y-7,1.8,14)}
-     else text(letter,98,y,17,18)
-   }
-   ctx.save();ctx.translate(75,411);ctx.rotate(Math.PI/2)
-   text(en,0,0,11,164);ctx.restore()
-   ctx.fillStyle='#1262a7';ctx.fillRect(178,0,174,341)
-   text('e Mover',265,16,13,109,'#edf6ff')
-   for(const y of [43,376]){
-     ctx.fillStyle='#f1f2f1';ctx.fillRect(194,y-15,142,31)
-     ctx.strokeStyle='#7e94a7';ctx.lineWidth=.75;ctx.strokeRect(197,y-12,22,24)
-     text('1',208,y-5,12,16,'#577446')
-     bus(ctx,208,y+7,5)
-     text(label,277,y-6,10,109);text(en,277,y+6,8,109)
-   }
-   ctx.fillStyle='#142f59'
-   for(let x=198;x<334;x+=12)for(let y=406;y<434;y+=4)ctx.fillRect(x,y,8,1.6)
-   // 320-0、320-4。青面の表、路線図、下欄。読めない時刻・運賃・コードは保留。
-   ctx.fillStyle='#b3dfef'
-   for(const [y,h] of [[82,68],[161,76],[247,65]])ctx.fillRect(197,y,137,h)
-   ctx.fillStyle='#244f71';ctx.fillRect(197,151,137,9)
-   ctx.fillStyle='#579fc5';ctx.fillRect(197,238,137,7)
-   ctx.strokeStyle='#87bfd6';ctx.lineWidth=1
-   for(const y of [102,121,136]){ctx.beginPath();ctx.moveTo(198,y);ctx.lineTo(333,y);ctx.stroke()}
-   ctx.strokeStyle='#478aaf';ctx.lineWidth=2.6;ctx.lineJoin='round';ctx.beginPath()
-   ctx.moveTo(237,167)
-   for(const [u,v] of [[220,190],[243,203],[239,207],[257,221],[274,231],[296,228],[304,223],[298,216],[317,197],[311,191],[285,181],[276,186],[258,180],[251,187]])ctx.lineTo(u,v)
-   ctx.stroke()
-   ctx.strokeStyle='#94c9da';ctx.lineWidth=1.5
-   ctx.beginPath();ctx.ellipse(271,204,18,13,.35,0,2*Math.PI);ctx.stroke()
- })
+ applyNorthTerminalSheet(S,light,mesh,grey,blue,sx,sy)
+ printMoverWest(S,light,'西ゲート北・短辺の運行区分',.41,.586,grey.p(-.514,0,1.43),-Math.PI/2-.588,moverSideSheet)
 }
 
 function terminal(S,light){
@@ -366,7 +669,7 @@ function terminal(S,light){
  grey.stop(-.414,0,.414,0,.244);grey.occlude(0,0,.98,.445)
 }
 
-// West-15、隣接933、940。短辺の図中の細字と距離の数字は未確定。
+// West-15、隣接933、940。West-15の拡大で60m。短辺の図は他の柱も参照し英訳と時刻は元の画線。
 function westPassage(S,light){
  const a=1.85179,{p,box,occlude,stop}=frame(S,-406.775,-173.82,a)
  box(0,.157,0,.86,.314,.4,iron)
@@ -374,29 +677,9 @@ function westPassage(S,light){
  for(const y of [.318,3.32])box(0,y,0,1.016,.022,.49,iron)
  for(const i of [-1,1]){
    for(const j of [-1,1])box(.493*i,1.82,.235*j,.017,3,.017,iron)
-   const panel=face(S,light,'西通路・乗場誘導'+i,new T.PlaneGeometry(.972,2.974),320,960,c=>{
-     c.fillStyle='#f2f4f6';c.fillRect(0,0,320,960)
-     c.save();c.translate(160,72);c.scale(i,1)
-     c.strokeStyle='#242931';c.lineWidth=10;c.beginPath();c.moveTo(-54,0);c.lineTo(54,0)
-     c.moveTo(15,-36);c.lineTo(54,0);c.lineTo(15,36);c.stroke();c.restore()
-     bus(c,160,210,64)
-     c.save();c.translate(160,421);c.rotate(Math.PI/2)
-     c.fillStyle='#202631';c.font='500 64px sans-serif';c.textAlign='center';c.textBaseline='middle'
-     c.fillText('e Mover',0,0,243);c.restore()
-     // 932-0・933-2と940-0は第2列の青。
-     moverRoute(c,1,'#386bad')
-   })
-   panel.position.copy(p(0,.243*i,1.82));panel.rotation.y=(i<0?Math.PI:0)-a
+   printMoverWest(S,light,'西通路・乗場誘導'+i,.972,2.974,p(0,.243*i,1.82),(i<0?Math.PI:0)-a,(k,m)=>moverBoardWest(k,m,1,i))
  }
- const side=face(S,light,'西通路・短辺の掲示',new T.PlaneGeometry(.43,.51),180,212,c=>{
-   c.fillStyle='#eef0f2';c.fillRect(0,0,180,212)
-   c.fillStyle='#59616e';c.fillRect(0,0,180,5);c.fillRect(0,99,180,2)
-   for(const [y,col] of [[110,'#cf4256'],[192,'#235a9f']]){
-     c.fillStyle=col;c.beginPath();c.moveTo(0,y);c.lineTo(180,y-9);c.lineTo(180,y+12);c.fill()
-   }
-   c.fillStyle='#589acd';c.beginPath();c.moveTo(0,142);c.lineTo(92,175);c.lineTo(0,206);c.fill()
- })
- side.position.copy(p(.503,0,1.365));side.rotation.y=Math.PI/2-a
+ printMoverWest(S,light,'西通路・短辺の掲示',.43,.51,p(.503,0,1.365),Math.PI/2-a,moverSideSheet)
  occlude(0,0,.9,.43);stop(-.26,0,.26,0,.24)
 }
 

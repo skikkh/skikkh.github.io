@@ -1,3 +1,4 @@
+import {busStops} from './bus-stops.js'
 import {avenueFittings} from './avenue-fittings.js'
 import {taxiAccess} from './taxi-access.js'
 import {measuredRails} from './outer-detail.js'
@@ -393,6 +394,7 @@ export function outerWalk(scene,light){
  pavementOpenings(group,light,T,batch)
  section('外周・道路照明柱',streetPosts)
  avenueFittings(section,light)
+ busStops(section,light)
  section('東広場臨時動線',S=>{
    portable(S,east(71.7,86),east(71.7,155.4))
    portable(S,east(71.7,155.4),east(-64.9,155.4))

@@ -246,6 +246,8 @@ function material(light){
          float z=i==0?-36.95:(i==1?-40.3:-43.3);
          vec2 q=P.xz-vec2(-2.9,z);
          paint*=1.-.46*fall(vec3(q.x,0.,q.y)*1.81);
+         paint*=1.-.43*fall(vec3(q.x-1.974,0.,q.y)*1.94);
+         paint*=1.-(.24-.18*sky)*(1.-smoothstep(1.11,1.41,max(abs(q.x-1.624),abs(q.y))));
        }
      }
    }else if(k==6.){
@@ -355,6 +357,21 @@ function material(light){
        rgb+=vec3(.016,.136,.28)*b;
      }
    }
+   // 会期の受取棚。上の青い反射と、ランタン二列が棚の内側と立上がりへ落とす光。
+   if(P.x>13.21&&P.x<15.2&&P.z> -4.88&&P.z< -2.44&&P.y<2.27&&(k==7.||k==12.||k==21.)){
+     float z=abs(P.z+3.641),x=abs(P.x-14.637);
+     float dz=abs(mod(P.z+3.753,.224)-.112);
+     float y=min(abs(P.y-.919),abs(P.y-1.482));
+     float cool=fall((P-vec3(14.76,2.14,-4.12))*vec3(1.55,2.8,2.16));
+     float spill=(1.-smoothstep(.88,1.24,z))*exp(-4.5*x*x);
+     float hot=spill*exp(-19.3*y*y)*(.65+.36*exp(-114.*dz*dz));
+     if(vacancy>=0.){
+       vec2 gap=P.yz-vec2(vacancy<9.?.919:1.482,-3.641+(mod(vacancy,9.)-4.)*.224);
+       hot*=smoothstep(.032,.216,length(gap));
+     }
+     rgb+=vec3(.021,.247,.51)*cool+vec3(.754,.234,.048)*hot;
+     rgb+=vec3(.54,.416,.318)*spill*exp(-5.1*abs(P.y+.1));
+   }
    if(k==13.)rgb=C*(.49+.64*sky);
    // 模型室の帯の支柱は屋内。実写の丸い脚にある筋と筒の暗い側。光量は近似。
    if(k==23.){
@@ -381,7 +398,7 @@ function material(light){
      ambient-=.063*exp(-abs(side-2.4)*3.8);
      if(h<.025)ambient-=.081*smoothstep(3.3,4.25,side);
      float daylight=(1.-sky)*.062*exp(-abs(P.x-6.)*.48);
-     rgb=C*(ambient+daylight)+vec3(1.,.943,.871)*(.226*cove+.116*wash)*C;
+     rgb=C*(ambient+daylight)+vec3(1.,.943,.871)*(.291*cove+.23*wash)*C;
      // 608.28秒の案内板の影。横からと611.97秒の逆方向でも中央の丸脚と四角い台が分かれる。
      if(abs(h)<.002&&P.x>31.67&&P.x<32.89&&side<.615){
        vec2 pos=P.xz-vec2(32.28,-32.124);
@@ -395,10 +412,10 @@ function material(light){
      if(h>2.5&&side<2.32&&P.x>6.08&&P.x<32.91){
        float hi=smoothstep(2.86,4.14,h);
        float edge=smoothstep(.63,2.18,side);
-       rgb*=mix(vec3(1.),vec3(.769,.742,.707)+edge*.135,hi);
+       rgb*=mix(vec3(1.),vec3(.613,.64,.681)+edge*.13,hi);
        // 632.46秒の格子両側と643.48秒の扉側。列の両端で範囲を打ち切る。
        float rimTop=length(vec2(side-2.207,h-4.148));
-       rgb+=vec3(1.,.941,.882)*(.23*cove+.104*edge*hi+.29*exp(-rimTop*19.));
+       rgb+=vec3(.76,.933,1.17)*(.39*cove+.183*edge*hi+.58*exp(-rimTop*9.6));
        if(h>4.115&&side<.7){
          float dx=P.x-7.49;
          float r=length(vec2(dx-2.648*clamp(floor(dx/2.648+.5),0.,9.),side));
@@ -434,11 +451,12 @@ function material(light){
      rgb=mirror*.902;
    }
    if(k==16.){
-     // 箱面の葉の抜き。記載内容・展示図版は含めない。
+     // くり抜いた葉の地色。接近時の印刷は遅延読込の面に分ける。
      vec2 p=st/.263-.5;
      float a=length(vec2((p.x+p.y+.37)*1.81,(p.x-p.y)*4.1));
      float b=length(vec2((p.x-p.y-.24)*2.24,(p.x+p.y-.466)*5.6));
-     rgb=mix(C,vec3(.988,.968,.939),.76*(1.-smoothstep(.93,1.,min(a,b))))*.972;
+     float edge=smoothstep(.427,.503,max(abs(p.x),abs(p.y)));
+     rgb=mix(C*vec3(.88,.91,.89),vec3(.992,.968,.941),.53*(1.-smoothstep(.93,1.,min(a,b))))*(.92-.12*edge);
    }
    if(k==17.||k==18.){
      vec3 q=vec3(40.57-P.x,P.y+.859,P.z+32.16);
@@ -2029,7 +2047,7 @@ function forestGallery(root,mat,mobile){
      const q=panelsAttach(xp)
      box(.5*(xp+q),y,4.302,Math.abs(q-xp)+.024,.031,.024,wood)
    }
-   if(j>3){
+   if(j>4){
      box(x,y-.133,4.094,w*.71,.026,.282,wood)
      if(j===5){
        box(x+.107,y+.021,4.147,.169,.281,.025,0xbcd6d3)
@@ -2043,12 +2061,7 @@ function forestGallery(root,mat,mobile){
        for(const h of [0,.089])box(x+.047,y-.061+h,4.095,.049,.015,.023)
        box(x+.022,y-.017,4.095,.013,.096,.022)
      }
-     if(j===4){
-       box(x-.091,y+.005,4.063,.113,.25,.105,0x72291d)
-       box(x-.091,y+.018,4.005,.084,.158,.016,0x453432)
-       for(const a of [-1,1])post(x-.091+a*.052,4.067,y+.117,.061,.005,ink)
-       box(x-.091,y+.18,4.067,.114,.01,.01,ink)
-     }
+
    }
  }
  label(9.257,2.02,4.223,.613,.076,2,'さあ、森へ出かけてみよう')
@@ -4305,17 +4318,21 @@ function court(B,mobile){
      }
    }
  }
- // 傘は公式VRの撮影時の閉じた状態。時刻による開閉は指定しない。
+ // 11.53秒と18.60秒の開いた象牙色の傘。支柱の10位置は公式VRと同じ。
  for(const [x,z]of parasols){
    const p=(y,r=0,t=0)=>V(x+r*Math.cos(t),y,z+r*Math.sin(t))
    B.rod(p(0),p(.066),.124,black,steel,10,.095)
    B.rod(p(.031),p(2.928),.022,0x925b3d,steel,9)
-   const cuts=[[.95,.113],[1.08,.151],[1.21,.077],[2.48,.128],[2.58,.167],[2.818,.052]]
-   for(let i=0;i<16;i++){
-     const q=(j,id)=>p(cuts[id][0],cuts[id][1]*(j%2?.74:1),j*pi/8)
-     for(let j=1;j<cuts.length;j++)B.quad(q(i,j-1),q(i+1,j-1),q(i+1,j),q(i,j),0xe7e3de)
+   const hub=p(2.807),rim=i=>p(2.234,1.533,pi*i/4)
+   for(let i=0;i<8;i++){
+     const a=rim(i),b=rim(i+1),m=add(mix(a,b,.5),0,-.038,0)
+     B.quad(hub,a,m,b,i%2?0xf3e7cb:0xeaddc0)
+     B.rod(p(2.791),add(a,0,-.018,0),.014,0x56361d,steel,5)
+     B.rod(p(2.098),mix(hub,a,.54),.013,0x54381d,steel,5)
+     B.rod(a,b,.006,0xc1ac8e,0,4)
    }
-   B.rod(p(1.195),p(1.25),.081,0xbfb5ae,0,8)
+   B.rod(p(2.062),p(2.144),.047,0x654326,steel,9)
+   B.rod(p(2.773),p(2.813),.147,0xeee3d2,0,8,.045)
    B.rod(p(2.818),p(2.895),.033,0xa05a35,steel,8,.022)
  }
  // 低い仕切りの笠木と手すり。入口正面は塞がない。
@@ -5839,13 +5856,15 @@ export function sumitomo(scene,light,low,mobile){
    // 受渡しと森からは退場側の室内が見えない。白室・店舗からも棚を展開しない。
    const leaving=z< -27.5&&!crossing&&inPassage(x,z)
    const toBooth=leaving?Infinity:Math.hypot(x-7.52,z+3.65)
-   const booth=carrying||!crossing&&toBooth<(mobile?23:38)&&pos.y<7
+   // 森へ直行した最初の読込中だけ、見えない受渡し口と灯りを先に組み立てない。
+   const booth=carrying||!crossing&&(visit||z> -18.97)&&toBooth<(mobile?23:38)&&pos.y<7
    const distance=Math.hypot(x+.12,Math.max(0,z+10.93,-26.67-z),Math.max(pos.y-3,0))
    const toShop=inside||crossing?Infinity:Math.hypot(Math.max(-.5-x,0,x-6),Math.max(-34.8-z,0,z+28),Math.max(pos.y-3,0))
    const toGallery=inside||crossing&&(x<35||z> -40)?Infinity:Math.hypot(Math.max(5.96-x,0,x-rear),Math.max(0,Math.abs(z-centre)-half))
    const visiting=toGallery<(mobile?13:19)&&pos.y<6
    if(visiting&&!exhibition)exhibition=forestGallery(root,mat,mobile)
    if(exhibition){
+     if(visiting&&visit&&!exhibition.art){visit.galleryDetail(exhibition.group);exhibition.art=true}
      exhibition.group.visible=visiting
      if(toGallery>(mobile?18:25)||pos.y>9){
        exhibition.dispose()
@@ -5858,6 +5877,9 @@ export function sumitomo(scene,light,low,mobile){
    if((onStairs||toModel<(mobile?8:11))&&pos.y<5&&!model){
      model=buildExitModel(mobile)
      root.add(model)
+   }
+   if(model&&visit&&!model.userData.ink){
+     visit.guideInk(model,mobile);model.userData.ink=true
    }
    if(model&&((!onStairs&&toModel>(mobile?12:16))||pos.y>7)){
      model.removeFromParent()
@@ -5958,7 +5980,7 @@ export function sumitomo(scene,light,low,mobile){
    if(z< -34.82&&z> -45.26&&x>=-5.74&&x<.026){
      if(x< -5.53)return false
      if(x< -2.01||x>-.32||z< -44.92)return true
-     return plotPosts.some(([u,v])=>Math.abs(x-u)<.72&&Math.abs(z-v)<.72)
+     return plotPosts.some(([u,v])=>Math.abs(z-v)<.72&&(Math.abs(x-u)<.72||x> -1.706))
    }
    if(x< -4.687&&x> -5.985){
      if(Math.abs(x+5.329)<.622&&Math.abs(z+32.214+.19*(x+5.329))<.326)return true

@@ -127,7 +127,8 @@ function sumitomoStairApproach(mobile){
  }
  for(const j of [-1,1]){
    const wall=(d,u)=>V(j*x,u+d*h/b,-d)
-   B.quad(wall(E,-.19),wall(last,-.19),wall(last,3.33),wall(E,3.33),black,2)
+   const cap=j===1?23.55-first:last
+   B.quad(wall(E,-.19),wall(cap,-.19),wall(cap,3.33),wall(E,3.33),black,2)
    if(j===-1)B.quad(wall(E,-.19),V(-x,-1.5,2.2),V(-x,H,2.2),V(-x,H,-E),black,2)
    const rail=(d)=>V(j*w,h+g+d*h/b,-d)
    // 右の握りは画面手前まで映る。左の同じ箇所は人物の陰。
@@ -169,6 +170,7 @@ function sumitomoReturnTree(mobile){
  const main=batch(),fixture=batch(),wood=0xd8b39a
  const illumination=lamps.map(([q])=>V(...q).add(V(0,.123,0)))
  const uniforms={lights:{value:illumination},tint:{value:new T.Vector3(1,.77,.72)},strength:{value:0}}
+ let returnedAt
  const shader=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexColors:true,
  vertexShader:`
  attribute vec2 style;
@@ -213,6 +215,7 @@ function sumitomoReturnTree(mobile){
    if(k==11.){
      float rib=.5+.5*cos(605.*(p.x+p.z)+noise(p.xy*37.)*.63);
      vec3 glow=mix(vec3(.943,.847,.92),mix(tint,vec3(1.),.39)*mix(.97,.65,tint.r),strength);
+     glow=mix(glow,tint*vec3(1.98,2.49,3.04),strength*smoothstep(.79,1.18,tint.r));
      paint=(glow+vec3(.16,.128,.061))*(.96+.18*key+.16*noise(p.xy*20.))+vec3(.087,.096,.095)*rib;
    }else if(k==12.){
      float glint=pow(max(0.,dot(reflect(normalize(w-eye),N),normalize(vec3(.16,.5,.81)))),15.);
@@ -254,10 +257,17 @@ function sumitomoReturnTree(mobile){
      paint+=vec3(.095,.061,.053)*(1.-dark)*(.5+.5*key)*(1.-strength*.71);
      paint*=mix(1.,.48+.52*dark,strength);
      paint=paint/(1.+.24*paint)*(.91+.31*exp(-1.44*abs(p.y+.27)));
-     paint*=1.-.55*smoothstep(.52,1.76,p.y);
+     float twigs=smoothstep(.55,1.67,p.y);
+     paint*=1.-.42*twigs;
+     paint*=.58+.49*key+.18*noise(vec2(17.*p.x+4.*p.z,2.6*p.y));
+     paint+=tint*(.065+.14*key)*strength*exp(-18.*abs(p.y+.36))*(.66+.34*noise(p.xz*3.));
      if(k==4.)paint*=.29;
    }
-   gl_FragColor=vec4(paint+irradiation*(.33+.54*strength),1.);
+   float haze=exp(-1.9*dot((w.xy-vec2(.11,-.36))*vec2(.58,.89),(w.xy-vec2(.11,-.36))*vec2(.58,.89)));
+   if(k==1.)paint=paint*.285+tint*.18*strength*haze;
+   if(k==3.)paint+=tint*(.046+.17*strength)*smoothstep(.13,.77,key)*(.67+.33*noise(13.*w.xy));
+   if(k==2.)paint+=vec3(.121,.112,.127)*strength*pow(hash(floor(p.xz*186.)),2.4)*abs(N.y);
+   gl_FragColor=vec4(paint+irradiation*(.33+.54*strength)+tint*haze*.063*strength,1.);
  }`})
  // 木の断面を連続させ、曲がりの外側で穴を開けない。端面は側面と別色。
  function limb(points,start,end,t,gain=1,n=mobile?6:9){
@@ -335,6 +345,34 @@ function sumitomoReturnTree(mobile){
    const a=p(i),b=p(i+1)
    main.quad(a,b,b.clone().setY(top+.68),a.clone().setY(top+.68),0x191524,1)
  }
+ // 6月3日訪問の横からの写真と、演出05の上部に見える細い分岐。既知の受け枝と掛け位置は動かさない。
+ let twigSeed=41331
+ const random=()=>((twigSeed=(Math.imul(twigSeed,1664525)+1013904223)>>>0)/4294967296)
+ function tuft(line,i,far){
+   for(let j=0;j<3;j++){
+     const left=(i+j)%2?1:-1
+     const a=mix(line[3+j],line[4+j],.13+.39*random())
+     if(a.y>1.56)continue
+     const height=Math.min(1.725-a.y,.33+.38*random())
+     const e=V(clamp(a.x+left*(.11+.28*random()),-2.09,1.45),a.y+height,clamp(a.z-.19+.38*random(),-3.33,-1.78))
+     const b=mix(a,e,.43);b.x+=.059*left;b.z+=.05*random()
+     limb([a,b,e],.009+.007*random(),.0035,wood,far?.52:.84,mobile?4:6)
+     const fork=add(e,-left*.24,.045*random(),-.092*random())
+     limb([b,mix(b,fork,.58).add(V(.04,-.057,.01)),fork],.006,.002,wood,far?.52:.71,4)
+   }
+ }
+ stems.forEach((line,i)=>tuft(line,i,false))
+ for(let i=0;i<32;i++){
+   const x=-1.88+3.22*i/31,z=-3.319+(.05+.18*random())*(1.62-Math.abs(x)*.29)
+   const line=[]
+   for(let j=0;j<=6;j++){
+     const t=j/6,y=sill-.008+3.054*t
+     const px=clamp(x+.17*Math.sin(1.07*j+i)+.079*t*random(),-2.08,1.42)
+     line.push(V(px,y,z+.088*Math.sin(2*i+j)))
+   }
+   limb(line,.028+.014*random(),.011,wood,.41+.29*random(),mobile?5:7)
+   tuft(line,i,true)
+ }
  const backing=main.finish(root,'白い枝・暗幕・台の縁',shader)
  lantern(fixture,mobile)
  const spare=fixture.finish(root,'返却する器具',shader)
@@ -385,10 +423,11 @@ function sumitomoReturnTree(mobile){
    if(hit&&hit.distance+.055<ray.ray.origin.distanceTo(pointOnRay)&&
       !(hit.faceIndex*3>=pin.range[0]&&hit.faceIndex*3<pin.range[1]))return false
    if(ray.intersectObject(rack,false).some(t=>t.instanceId!==gap&&t.distance+.035<ray.ray.origin.distanceTo(pointOnRay)))return false
+   returnedAt=performance.now();light(3)
    return restore()
  }
  function light(mode){
-   const t=[[1,.77,.72],[.024,.98,.46],[.84,.456,1]][mode]
+   const t=[[1,.77,.72],[.024,.98,.46],[.48,.133,.82],[1.19,.095,.018],[.96,.694,.77]][mode]
    if(!t)return false
    uniforms.tint.value.set(...t);uniforms.strength.value=mode?1:0;return true
  }
@@ -397,7 +436,17 @@ function sumitomoReturnTree(mobile){
    rack.dispose()
    spare.geometry.dispose();backing.geometry.dispose();shader.dispose()
  }
- return {root,backing,rack,spare,lamps,pins,light,photo,present,hang,restore,dispose,get pending(){return gap}}
+ function tick(){
+   // 公開映像の紫→赤→白。返却を契機に赤から再生するのは見学用の操作。
+   if(returnedAt!=null){
+     const sec=(performance.now()-returnedAt)*.001
+     const t=T.MathUtils.smoothstep(sec,3.6,5.7)
+     uniforms.tint.value.set(1.19-.23*t,.095+.599*t,.018+.752*t)
+     uniforms.strength.value=1-.96*T.MathUtils.smoothstep(sec,8,11.3)
+   }
+   return uniforms.tint.value
+ }
+ return {root,backing,rack,spare,lamps,pins,light,photo,present,hang,restore,dispose,tick,level:()=>uniforms.strength.value,get pending(){return gap}}
 }
 // 各列は動画内の秒、ランタン、台の輪、台面の色、森の色、目立つ軸の位置番号。
 // 色は画面の見え方に寄せた表現値。点灯命令、色度、発生時刻の実測ではない。
@@ -574,6 +623,26 @@ function landscape(mobile){
      body(p,q,r*.61,i+1,k,true)
    }
  })
+ // 6月3日の低い段の写り。台の周囲の測点より奥の土留めと、丸い傘・釣鐘型の群れ。
+ // 奥行き・間隔は補間し、台や既存の発光順を変更しない。
+ const logAt=(x,t)=>V(x,.208+.036*sin(4.1*x)+.142*cos(t),-1.47+.207*sin(t)+.025*sin(5*x))
+ let prev
+ for(let j=0;j<=36;j++){
+   const x=-1.14+2.24*j/36,ring=[]
+   for(let i=0;i<14;i++){
+     const t=i*tau/14,p=logAt(x,t)
+     p.y+=.016*(rand()-.5)
+     ring.push(vert(p,10,j,t,x))
+   }
+   if(prev)stitch(prev,ring)
+   if(j===0||j===36)for(let i=2;i<14;i++)ids.push(ring[0],ring[i-1],ring[i])
+   prev=ring
+ }
+ for(const [x,r,h,k]of [[-.983,.044,.049,'R'],[-.8,.051,.082,'R'],[-.702,.073,.094,'R'],[-.61,.039,.071,'R'],[-.454,.054,.079,'B'],[-.287,.051,.127,'T'],[-.18,.041,.11,'T'],[-.067,.049,.132,'T'],[.19,.038,.049,'R'],[.314,.075,.096,'R'],[.426,.046,.058,'R'],[.584,.036,.045,'R'],[.688,.052,.079,'R'],[.866,.038,.087,'T'],[.96,.039,.104,'T']]){
+   const base=logAt(x,rand()*.66-.33)
+   base.y-=.014
+   body(base,add(base,.016*(rand()-.5),h,.009),r,30+(k==='T'?1:k==='B'?2:0),k)
+ }
  function leaf(p,q,w,k,id,sections){
    const along=q.clone().sub(p),right=along.clone().cross(Y).normalize()
    let prev
@@ -719,6 +788,11 @@ void main(){
      col*=.52+.45*smoothstep(.22,.74,moss);
      col+=albedo*textureLight*directional*(.27+.23*moss)+vec3(.079,.047,.016)*peak(radius,2.3);
      col+=vec3(.005,.014,.002)*whiten;
+     col*=vec3(.97,.64,.72)*(.41+.51*rough(point*6.));
+     col+=.23*mood*groundLight.y;
+     col+=vec3(.53,.195,.61)*groundLight.y*groundLight.x;
+     float crevice=rough(vec2(p.x*5.8,p.z*63.)+moss);
+     col+=vec3(.186,.084,.091)*textureLight*(.28+.53*crevice)*directional;
    }else if(k==1||k==2){
      float lum=1.-smoothstep(.13,.62,rad);
      vec3 body=wood*lum+vec3(.008,.014,.016);
@@ -727,7 +801,9 @@ void main(){
      col=body*(1.-shadow)*textureLight*directional;
      col+=ring*.26*peak(rad-.103,1900.);
      col*=1.-min(.83,id*1.14);
-     if(k==2)col*=.057+.14*rough(vec2(ray*31.,p.y*13.));
+     float annual=sin(rad*515.+3.61*rough(point*21.)+sin(ray*7.6));
+     col*=.84+.18*annual;
+     if(k==2)col*=.18+.34*rough(vec2(ray*31.,p.y*13.));
    }else{
      float a=atan(p.x,p.z);
      float v=rad*354.-a+3.16*(rough(p.xz*55.)-.5);
@@ -762,6 +838,23 @@ void main(){
       col+=vec3(.39,.64,.42)*whiten*u*hit;
    }else col=under*(.63+.39*directional+.26*rim);
    col+=wood*.07;
+   if(id>=29.){
+     vec3 lo=id<30.5?vec3(.96,.139,.861):id<31.5?vec3(1.,.813,.285):vec3(.083,.91,.99);
+     if(k==4)lo=mix(lo,vec3(1.,.81,1.),.72);
+     col=(lo*(1.25+.67*directional)+.08*shine+.23*level)*(.16+smoothstep(.083,.46,level));
+   }else col+=vec3(.42,.127,.46)*hit*u;
+ }else if(k==10){
+   float bark=rough(vec2(p.x*5.4,p.y*62.+p.z*37.));
+   float split=rough(vec2(p.x*4.,p.y*121.+p.z*64.)+bark);
+   float pile=rough(p.xy*163.);
+   vec3 rim=vec3(.47,.082,.31)*smoothstep(.12,.31,p.y)*(.12+1.35*level);
+   col=(vec3(.067,.03,.018)+rim)*(.39+.59*bark+.35*split+.46*pile)*directional;
+   float rug=rough(vec2(p.x*4.87,p.y*78.+bark*1.17));
+   col*=.53+split*.47+pile*.25;
+   col+=vec3(.069,.045,.024)*rug;
+   float cell=abs(fract((p.x+.022)*6.7)-.5);
+   col+=mood*vec3(.58,.217,.64)*smoothstep(.226,.345,p.y)*bark;
+   col+=level*vec3(.814,.427,.898)*pow(max(0.,.96-cell*cell*4.),6.)*exp(-55.*abs(p.y-.336-.036*sin(p.x*4.1)));
  }else{
    float veins=.84+.16*sin(61.*(s.y-abs(s.x)*.104));
    float vein=1.-smoothstep(.00,.06,abs(s.x));
@@ -771,7 +864,7 @@ void main(){
  }
  vec2 dir=mat2(.963,.27,-.27,.963)*p.xz;
  if(k>=4)col+=vec3(.056,.052,.045)*directional;
- col*=1.-.66*smoothstep(.79,1.38,length(dir*vec2(1.,.60)));
+ if(id<29.&&k!=10)col*=1.-.58*smoothstep(.79,1.38,length(dir*vec2(1.,.60)));
  if(k>3)col*=1.-.13*smoothstep(.26,.93,length(dir));
  #endif
  gl_FragColor=vec4(col,1.);
@@ -819,7 +912,7 @@ function scatter(parent,materials){
      gl_Position=projectionMatrix*cp;
      if(param.z< -1.5)power=ring*.22;
      else if(param.z<0.)power=globe*on*vec3(.154,.175,.331);
-     else power=vec3(.065,.13,.16)*lit[int(param.z)];
+     else power=vec3(.25,.224,.381)*lit[int(param.z)];
    }`,fragmentShader:`varying vec2 q;
    varying vec3 power;
    void main(){
@@ -1150,7 +1243,7 @@ void main(){
  float mist=ellipse(vec2(.228*P.x,.742*(P.y-.13)));
  float fleck=.61+.46*valueNoise(P.xy*1.6);
  float floorSpot=bell((P.y-.29)*17.)*bell((fract((P.x-.19)/4.51+.5)-.5)*9.);
- float a=clamp(.015+.042*mesh+.124*center*beam+mist*(.36*haze+.18*beam)*fleck+floorSpot*(beam*.64+led*.51),0.,.78);
+ float a=clamp(.015+.042*mesh+.15*center*beam+mist*(.43*haze+.24*beam)*fleck+floorSpot*(beam*.64+led*.51),0.,.78);
  gl_FragColor=vec4(vec3(.68,.759,.83)*(.8*led+.69*beam+.16),a);
 }`
 const rayVert=`
@@ -1186,8 +1279,10 @@ void main(){
  float body=1.-smoothstep(.48,1.,d);
  float m=(.54*core+.13*body)*pow(max(.0,1.-u),1.1);
  m+=.15*(1.-smoothstep(.0,.55,d))*(1.-smoothstep(.0,.55,u));
- float a=m*state.x+state.z*.053*body;
- gl_FragColor=vec4(mix(vec3(.786,.904,.988),vec3(.65,.87,.95),opening),a*value*1.66);
+ float drift=.84+.16*sin(24.*axis+3.74*ray.x+sin(ray.y*8.9));
+ float a=(m*state.x+state.z*.094*body)*drift;
+ a+=.167*core*opening*state.z*(1.-smoothstep(.31,.97,u));
+ gl_FragColor=vec4(mix(vec3(.786,.904,.988),vec3(.65,.87,.95),opening),a*value*2.34);
 }`
 function writer(){
  const pos=[],norm=[],id=[],indices=[]
@@ -1370,7 +1465,7 @@ function makeTheater(scene,mobile=false){
    if(early){
      const {intensity,led,mist,peak}=openingLight(t)
      focus.value.set(X(peak[0]*571/758,-3.664),Y(peak[1]*321/426,-3.664),t)
-     state.value.set(.53*Math.max(...intensity),led,mist,0)
+     state.value.set(.71*Math.max(...intensity),led,mist,0)
      root.visible=led>0
      rays.visible=intensity.some(v=>v>0)
      for(let j=shafts.length;j<13;j++){origin.value[j].set(0,4,-2);target.value[j].set(0,0,-2)}
@@ -1455,19 +1550,21 @@ function walk(x,d,eye){
  }
 }
 function matte(lamp){
- return new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:{hand:lamp},
+ return new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,uniforms:{hand:lamp,moment:{value:0},returnGlow:{value:V(.48,.133,.82)}},
  vertexShader:`
  attribute vec2 style;
  varying vec3 p,base,eye;
- varying float kind;
+ varying float kind,detail;
+ varying vec2 local;
  void main(){
-   p=position;kind=style.x;base=color;
+   p=position;kind=style.x*.25;base=color;local=uv;detail=style.y/127.;
    eye=(inverse(modelMatrix)*vec4(cameraPosition,1.)).xyz;
    gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
  }`,
  fragmentShader:`
  varying vec3 p,base,eye;
- varying float kind;
+ varying float kind,detail;
+ varying vec2 local;
  uniform vec4 hand;
  float h(vec2 u){
    vec3 a=fract(u.xyx*vec3(.1031,.1030,.0973));
@@ -1479,6 +1576,37 @@ function matte(lamp){
    return mix(mix(h(i),h(i+vec2(1.,0.)),t.x),mix(h(i+vec2(0.,1.)),h(i+1.),t.x),t.y);
  }
  float pool(vec3 d){return exp(-dot(d,d));}
+ uniform float moment;
+ uniform vec3 returnGlow;
+ // 森の斜光を横断する視線。最初に当たった枝・壁までの区間にだけ散乱光を加える。
+ float fan(vec3 ray,vec3 source,vec2 slope,vec2 width){
+   vec2 delta=(eye.xy-source.xy-(eye.z-source.z)*slope)/width;
+   vec2 route=(ray.xy-ray.z*slope)/width;
+   float len=max(.001,dot(route,route));
+   float s=clamp(-dot(delta,route)/len,0.,1.);
+   vec2 offset=delta+s*route;
+   float z=eye.z+s*ray.z;
+   float fade=smoothstep(-24.3,-22.67,z)*(1.-smoothstep(-19.47,-18.91,z));
+   float veil=noise(vec2(offset.y*.67+offset.x*.33,z*.73+moment*.075));
+   float light=exp(-dot(offset,offset));
+   float span=smoothstep(.02,.75,s*length(ray));
+   float wisps=noise(vec2((offset.y*.38-offset.x*.77+z*.21)*3.48,veil*2.+moment*.024));
+   return fade*light*span*(.35+.65*veil)*(.29+.91*wisps);
+ }
+ vec3 scatter(vec3 ray,float air){
+   vec3 source=vec3(18.82,4.44,-19.91);
+   vec2 slope=vec2(.49,.765);
+   float d=fan(ray,source,slope,vec2(1.15,.62))*.36;
+   d+=fan(ray,source,slope,vec2(.79,.124))*.78;
+   d+=fan(ray,source-vec3(.12,.085,0.),slope+vec2(.044,-.127),vec2(.51,.067))*.55;
+   d+=fan(ray,source-vec3(.04,.17,0.),slope+vec2(-.069,.043),vec2(.9,.116))*.72;
+   d+=fan(ray,source+vec3(.13,.13,0.),slope+vec2(.064,-.273),vec2(.41,.135))*.52;
+   d+=fan(ray,vec3(17.24,3.43,-19.73),vec2(.29,.33),vec2(.88,.37))*.34;
+   d+=fan(ray,vec3(17.24,3.48,-19.73),vec2(.29,.26),vec2(.59,.082))*.5;
+   d+=fan(ray,vec3(17.24,3.39,-19.73),vec2(.36,.34),vec2(.8,.084))*.34;
+   return vec3(.87,.948,1.)*(.965-.965*exp(-.51*d))+vec3(.77,.83,.88)*air;
+ }
+
  void main(){
    vec3 n=normalize(cross(dFdx(p),dFdy(p)));
    vec2 q=p.xz+p.y*vec2(.73,.46);
@@ -1500,19 +1628,51 @@ function matte(lamp){
      vec3 ray=p-eye;
      float f=clamp(dot(vec3(15.61,2.3,-21.53)-eye,ray)/max(dot(ray,ray),.01),0.,1.);
      vec3 a=eye+f*ray;
-     float haze=pool((a-vec3(15.61,2.3,-21.53))*vec3(.46,.57,.98))*smoothstep(.6,4.4,length(ray));
-     vec2 beam=vec2(a.x-a.y*.96,a.z+a.y*.36);
-     float beamLight=.5*noise(beam*2.45)+.3*noise(beam*6.3)+.2*noise(beam*13.5);
      float bend=noise(vec2(q.x*7.5,q.y)*1.52);
-     if(kind==1.)col*=.52+u*.3+.26*bend+.25*grain;
-     if(kind==2.)col*=.43+.32*u+.53*noise(vec2((p.x+p.z)*54.+u*2.,p.y*1.6));
-     if(kind==3.)col*=vec3(.73,1.,.71)*(.72+.59*u);
-     float vein=.65+.46*u+.13*grain;
-     vec3 light=vec3(.093,.12,.132)+(.22+streak)*(.18+.87*edge)*(damp+.22);
-     light+=blue+amber+vec3(.19,.153,.44)*pool((p-vec3(25.5,2.,-18.7))*.48);
+     float terrain=noise(q*28.+u)+.39*noise(q*71.+bend);
+     if(kind>=.99&&kind<1.5){
+       // 岩肌の層、割れ目と地被の斑。通路は粒の粗い樹脂仕上げ。
+       float ridge=abs(noise(q*vec2(3.6,5.)+terrain*.32)-.465);
+       float fissure=.31+.69*smoothstep(.017,.11,ridge);
+       float lichen=smoothstep(.68,1.16,terrain)*smoothstep(.41,1.,u);
+       float paint=step(.96,abs(n.y))*step(kind,1.04);
+       float factor=(.32+.32*u+.23*grain+.39*terrain)*fissure;
+       col=mix(col*factor,col*(.39+.24*u+.21*bend+.3*terrain+.33*grain),paint);
+       col*=mix(vec3(1.),vec3(.44,.75,.31),lichen*.84*(1.-paint));
+       if(kind>1.1)col*=detail+.11;
+       if(p.x>12.11&&paint>.5)col*=.33+.67*smoothstep(.08,1.03,min(abs(p.z+20.16),abs(p.z+23.62))+.14*terrain);
+     }
+     if(kind==2.){
+       vec2 bark=vec2((p.x+p.z)*47.+u*2.,p.y*1.6);
+       float line=noise(bark)+.53*noise(bark*vec2(2.67,1.36)+terrain*.56);
+       col*=.145+.29*u+.7*pow(line,1.42)+.23*grain;
+     }
+     if(kind>=2.95&&kind<3.5){
+       col*=vec3(.69,.89,.69)*(.58+.53*u);
+       if(kind>3.1){
+         float rib=abs(local.x),vein=abs(fract((local.y-rib*.114)*9.)-.5);
+         col*=detail*(1.27-.32*rib+.14*smoothstep(.398,.5,vein));
+         col+=vec3(.18,.223,.056)*(1.-smoothstep(.0,.048,rib));
+       }
+     }
+     float vein=.46+.46*u+.16*grain;
+     float crown=noise((p.xy-vec2(.54,.93)*p.z)*3.17);
+     float filtered=.14+smoothstep(.43,.78,.61*crown+.39*terrain);
+     float spot=pool((p-vec3(16.48,1.86,-21.64))*vec3(.55,.27,.46));
+     float spot2=pool((p-vec3(19.92,1.86,-22.49))*vec3(.57,.45,.83));
+     vec3 light=vec3(.044,.053,.056)+(.102+streak*.64)*(.14+.72*edge)*(.31+damp*.6);
+     light+=vec3(.95,1.,.822)*filtered*(.77*spot+.56*spot2+valley*.66+logLight*.27)*(.58+edge*.77);
+     light+=blue*.83+amber*.68+vec3(.19,.153,.44)*pool((p-vec3(25.5,2.,-18.7))*.48);
      if(hand.w>.5)light+=vec3(1.,.57,.28)*pool((p-hand.xyz)*.86);
      col=col*light*vein;
-     col+=base*(vec3(.359,.474,.376)*valley+vec3(.77,.325,.074)*logLight+vec3(.16,.34,.91)*water)*(.51+.52*u+.34*edge);
+     col+=base*(vec3(.18,.26,.196)*valley+vec3(.51,.226,.073)*logLight+vec3(.058,.148,.48)*water)*(.14+.47*u+.34*edge);
+     if(kind>2.95&&kind<3.5){
+       vec3 v=normalize(eye-p);
+       float rim=pow(1.-abs(dot(v,n)),2.);
+       float gloss=pow(abs(dot(n,normalize(sun+v))),19.);
+       col+=base*(.11+rim*.32+filtered*.23);
+       col+=vec3(.57,.78,.33)*(gloss+.23*rim)*(spot+spot2+valley)*filtered;
+     }
      // 住友ゴム工業 2025/4/14「虫たちの小径」。主パイルの向きと副パイルの捲縮は照りで分ける。
      if(kind==1.&&p.x>3.77&&p.x<8.72&&p.z> -11.76&&p.z< -8.22&&abs(n.y)>.96){
        vec2 lawn=p.xz-vec2(6.45,-9.91);
@@ -1525,6 +1685,25 @@ function matte(lamp){
        vec3 turf=vec3(.199,.169,.036)+rim*vec3(.89,.285,.046);
        if(hand.w>.5)turf+=vec3(.58,.127,.039)*pool((p-hand.xyz)*1.32);
        col=mix(col,turf*(.19+.65*pile+.46*curl+.22*grain),1.-smoothstep(.87,1.094,path));
+       // みーちゃん 2.50～24.50 秒。花と縞のある虫の色と像。芝での見え方、動きの軌道は補間。
+       vec2 petals=p.xz-vec2(6.277,-10.14);
+       float theta=atan(petals.y,petals.x);
+       float petal=cos(theta*5.+.33*sin(moment*.56));
+       float there=length(petals);
+       float pet=1.-smoothstep(.187,.212,there-.067*petal);
+       vec3 halo=mix(vec3(.81,.13,.35),vec3(.01,.52,.88),.5+.5*sin(.74*moment));
+       col+=halo*(.33*exp(-11.*there*there)+.43*pet)*(.36+pile);
+       col+=vec3(1.,.48,.057)*(1.-smoothstep(.062,.08,there));
+       vec2 bug=p.xz-vec2(6.559+.144*cos(moment*.69),-9.783+.172*sin(moment*.615));
+       float rot=1.83+.75*sin(.693*moment);
+       bug=mat2(cos(rot),-sin(rot),sin(rot),cos(rot))*bug;
+       float mask=1.-smoothstep(.91,1.,length(bug*vec2(15.,8.93)));
+       float band=smoothstep(-.1,.01,sin(bug.y*112.));
+       vec2 wing=vec2(abs(bug.x),bug.y)-vec2(.091+.014*sin(19.*moment),.021);
+       wing.y-=.39*wing.x;
+       float veil=1.-smoothstep(.83,1.,length(wing*vec2(12.3,23.1)));
+       col+=vec3(.27,.81,1.)*veil*(.56+pile);
+       col=mix(col,mix(vec3(.072,.032,.068),vec3(1.61,.56,.088),band)*(.49+pile),mask*.96);
      }
      if(kind==.5){
        float depth=clamp(p.z+20.916,0.,1.14);
@@ -1536,24 +1715,90 @@ function matte(lamp){
      }
      if(kind==4.)col=base*(.79+.45*grain);
      if(kind==5.){
-       vec2 uv=vec2(p.y*11.,p.z*8.5)+noise(p.yz*7.);
-       float glint=pow(noise(uv),9.);
-       col=vec3(.053,.314,.934)+vec3(.022,.32,.48)*(.23+.58*u)+vec3(.22,1.,1.)*glint;
+       vec2 uv=vec2(p.y*9.4,p.z*7.9);
+       float ripple=sin(36.*length(p.yz-vec2(1.42,-18.65))-moment*2.1)+sin(27.*length(p.yz-vec2(1.75,-19.99))-moment*2.74);
+       float glow=noise(uv+vec2(ripple*.19,moment*.25))+.56*noise(uv*1.28-vec2(moment*.28,.21*ripple));
+       float rim=smoothstep(.9,1.31,glow);
+       col=vec3(.004,.109,.813)+vec3(.013,.18,.32)*glow+vec3(.05,.45,.82)*rim*rim;
+       col*=.79+.21*smoothstep(1.27,1.85,p.y)+.06*ripple;
      }
-     col+=blue*.073+.27*damp*vec3(.75,.81,1.)*(.63+.76*streak);
-     if(kind==3.)col+=base*(.13+.62*damp)*(.65+.4*u);
-     // 木立の逆光は、葉の輪郭を越えて同じ方向に抜ける複数の筋として重ねる。
-     float beamAir=pool((a-vec3(16.58,2.62,-21.59))*vec3(.44,.38,.65))*smoothstep(1.08,5.1,length(ray));
-     vec2 lightPlane=vec2(a.x+.42*a.z,a.y+.62*a.z);
-     float streaks=noise(lightPlane*vec2(1.05,4.91))*.71+noise(lightPlane*vec2(2.,12.7))*.29;
-     col+=vec3(.798,.866,.94)*(haze*(.09+.45*smoothstep(.31,.73,beamLight))+beamAir*(.093+.57*pow(streaks,2.46)));
+     col+=blue*.017;
+     if(p.x<7.25&&p.x>4.44&&p.z< -17.81&&p.z> -20.77&&kind<4.9){
+       col*=vec3(.21,.32,.73)*(.43+.51*u);
+     }
+     if(p.x>11.42&&eye.x>11.42&&eye.x<23.5&&eye.z< -17.64&&p.z< -16.43){
+       float mist=pool((a-vec3(16.5,2.67,-21.96))*vec3(.37,.51,.59))*smoothstep(.71,4.46,length(ray));
+       float fog=.103+.21*noise(a.xz*1.08+vec2(moment*.046,a.y*.86));
+       col+=scatter(ray,mist*fog);
+     }
+     if(p.x<4.83&&p.z< -8.46&&p.z> -16.64){
+       float d=-p.z;
+       float height=p.y-.681-(9.54-p.x)*.114;
+       vec4 t=d-vec4(9.68,11.73,13.27,15.23);
+       float floorLight=(1.-smoothstep(.01,.07,height))*exp(-3.2*pow(abs(p.x-2.57),2.));
+       vec4 flares=exp(-t*t*(1.71+2.7*floorLight));
+       float spill=exp(-1.76*pow(abs(p.x-1.84),2.))*(.33+.71*smoothstep(1.32,2.8,height));
+       vec3 wash=vec3(.033,1.424,.52)*flares.x+vec3(.21,.285,1.88)*flares.y+vec3(1.56,.181,.068)*flares.z+vec3(.796,.137,1.61)*flares.w;
+       float grainLight=.43+.43*u+.19*grain;
+       col*=1.-.24*spill;
+       if(kind!=4.)col+=wash*spill*grainLight*(base*.52+vec3(.064))*((.47+edge*1.19)*2.41);
+       col+=wash*.72*floorLight*(.31+.52*u);
+       col+=vec3(.83,.235,.021)*flares.z*.74*floorLight;
+       if(kind==2.25){
+         vec2 wood=vec2(local.x*18.26+local.y*4.,local.y*15.8);
+         float vein=noise(wood)+.61*noise(wood*vec2(3.72,.29))+.19*grain;
+         float fade=.66+.54*smoothstep(1.69,2.193,p.x);
+         float roughness=.44+.42*vein+.206*u;
+         float white=pow(abs(dot(n,normalize(vec3(.31,-.847,.421)))),2.16);
+         col=(.051+wash*.72+.17*sqrt(wash))*roughness*detail*fade;
+         col+=vec3(.96,.41,.25)*flares.z*roughness*white*.83;
+         col+=vec3(.49,.49,.88)*white*(flares.y+flares.w);
+         col*=.75+.32*noise(p.zy*1.61);
+       }
+       if(kind==3.&&height>2.16){
+         float spot=exp(-.68*pow(abs(p.x-1.99),2.));
+         col+=wash*spot*(.27+.71*edge);
+         col+=vec3(.71,.37,.19)*flares.z*spot*edge;
+       }
+       col+=vec3(.7,.651,.38)*flares.z*floorLight;
+       if(p.x<1.296&&height>.01&&kind!=4.)col*=.32;
+       if(p.x<2.53&&height>2.341){
+         float fog=exp(-.71*pow(abs(p.x-1.715),2.))*.21;
+         col+=wash*fog*smoothstep(2.341,3.58,height);
+       }
+     }
+     if(kind==1.&&p.x>2.88&&p.x<3.97&&p.z< -15.65&&p.z> -18.04&&abs(n.y)>.98){
+       // 来場記44-19の五本の指と二又の短い足跡。置き場所と点滅周期は未計測。
+       vec2 q=p.xz-vec2(3.355,-16.87);
+       float print=0.;
+       for(int i=0;i<4;i++){
+         vec2 at=i==0?vec2(-.156,-.372):i==1?vec2(.214,-.184):i==2?vec2(.18,.156):vec2(-.078,.376);
+         vec2 v=q-at;
+         float angle=i==0?-.38:i==3?.56:.18;
+         v=mat2(cos(angle),-sin(angle),sin(angle),cos(angle))*v;
+         vec2 palm=(v+vec2(0.,.023))*vec2(14.9,i<2?9.53:15.16);
+         float mask=1.-smoothstep(.844,1.03,length(palm));
+         float j=clamp(floor(v.x/.029+.5),-2.,2.);
+         vec2 tip=v-vec2(.029*j,(i<2?.103:.068)-.005*j*j);
+         mask+=1.-smoothstep(.71,1.,length(tip*vec2(74.,53.)));
+         mask+=1.-smoothstep(.57,1.,length((tip-vec2(0.,.029))*vec2(162.,111.)));
+         print=max(print,mask);
+       }
+       float u=mod(q.y+.83,.22);
+       float index=floor((q.y+.83)/.22);
+       vec2 hoof=vec2(q.x-(-.36+.066*mod(index,2.)+.018*index),u-.112);
+       hoof.x=abs(hoof.x)-.017;
+       float split=1.-smoothstep(.79,1.,length(hoof*vec2(79.,24.)));
+       col+=vec3(.011,.051,.647)*split*(1.-smoothstep(.55,.84,abs(q.y)))*(.71+.39*grain);
+       col+=vec3(1.,.813,.081)*print*(.53+.34*terrain+.22*grain);
+     }
      float rootLight=pool((p-vec3(19.9,2.84,-18.8))*vec3(2.4,.78,.75));
      if(kind<3.&&p.y>1.)col+=vec3(.59,.77,1.)*rootLight*1.95*smoothstep(.996,1.,h(floor(p.zy*189.)));
    }else{
      if(kind>=8.){
        vec3 v=reflect(normalize(p-eye),n);
        bool roof=v.y>0.;
-       float plane=roof?3.15:.0715;
+       float plane=roof?2.604:.0715;
        float t=clamp((plane-p.y)/(abs(v.y)<.0001?.0001:v.y),0.,39.);
        vec2 hit=kind==8.?p.xz+v.xz*t:p.xz;
        vec2 mirrored=abs(mod(hit-vec2(12.21,-27.25),vec2(5.94,6.94))-vec2(2.97,3.47));
@@ -1562,36 +1807,310 @@ function matte(lamp){
        float seam=1.-smoothstep(.0,.014,min(mirrored.x,mirrored.y));
        col=vec3(.893,.871,.822)*(sun-.18*seam);
        if(kind==8.){
-         col*=mix(vec3(.85,.93,.891),vec3(.17,.39,.312),smoothstep(2.3,17.,t));
-         float door=(1.-smoothstep(.17,.25,abs(mirrored.y-1.57)))*(1.-smoothstep(.017,.063,abs(mirrored.x)));
-         col*=1.-.76*door;
+         // 壁面をそれぞれの室幅で折り返す。反射先が開口なら以後の壁や床を隠す。
+         vec2 room=vec2(2.97,3.47);
+         vec2 xz=hit-vec2(12.21,-27.25);
+         float panel=abs(n.x)>.8?(p.z+27.25)*1.096:(p.x-12.21)*1.013;
+         float margin=abs(fract(panel+.5)-.5);
+         float strip=(1.-smoothstep(.0004,max(.0025,fwidth(panel)),margin))*.71;
+         float line=min(abs(fract(xz.x/room.x+.5)-.5),abs(fract(xz.y/room.y+.5)-.5));
+         float distant=smoothstep(3.7,17.2,t);
+         float grid=(1.-smoothstep(.003,.011+.00041*t,line))*(1.-distant);
+         float pearl=noise(hit*5.2)+.61*noise(hit*14.2);
+         float glimmer=smoothstep(.56,1.26,pearl);
+         col=vec3(.811,.787,.728)*(.53+.173*tint+.276*glimmer-.15*seam);
+
+         vec2 plank=abs(fract(xz*vec2(1.0101,1.15274))-.5);
+         float seamFloor=smoothstep(.489,.499,max(plank.x,plank.y));
+         float nearDoor=length(vec2(abs(mod(xz.x,5.94)-2.97),max(0.,abs(abs(mod(xz.y,6.94)-3.47)-1.925)-.74)));
+         float shadow=exp(-3.77*nearDoor);
+         col*=vec3(.404,.537,.496)*(.87+.17*tint-.45*seamFloor-.42*grid)*(1.-.75*shadow);
+         col+=vec3(.103,.124,.13)*pow(glimmer,3.)*(1.-shadow);
+         if(roof){
+           float shade=.51+.37*noise(hit*2.3)+.31*noise(hit*3.7);
+           float cut=0.;
+           // 闇に落ちる前に薄い吊り葉が何段も反射する。
+           for(int j=0;j<3;j++){
+             float layer=float(j);
+             vec2 q=(hit-.126*v.xz*layer/max(.23,v.y))*(6.74+layer);
+             vec2 id=floor(q),l=fract(q)-.5;
+             float axis=(h(id)-.5)*5.1;
+             l=mat2(cos(axis),sin(axis),-sin(axis),cos(axis))*l;
+             float shape=abs(l.y)+.78*l.x*l.x+.14*abs(l.x);
+             float leaf=(1.-smoothstep(.126,.197,shape))*(.49+.48*h(id.yx));
+             cut=mix(cut,.12+.49*abs(l.x)-.47*h(id+4.),leaf);
+           }
+           col=vec3(.918,.873,.837)*shade*(.84+.28*glimmer+cut);
+           col+=vec3(.112,.143,.135)*smoothstep(.2,.74,noise(hit*1.074));
+           col*=.83+.216*glimmer;
+           col+=.076*pow(1.-abs(.5-fract(hit.y*9.3+noise(hit*3.))),7.);
+         }
+         vec3 horizon=vec3(.09,.161,.139)*(.65+.35*noise(hit*.76));
+         if(roof) horizon+=vec3(.16,.193,.169)*smoothstep(.31,.74,noise(hit*2.75));
+         col=mix(col,horizon,distant*.93);
+         vec2 unit=vec2(15.18,-25.395);
+         float dx=v.x>0.?unit.x:unit.x-2.*room.x;
+         float stepX=v.x>0.?2.*room.x:-2.*room.x;
+         for(int i=0;i<6;i++){
+           float b=(dx+stepX*float(i)-p.x)/(abs(v.x)<.0001?.0001:v.x);
+           vec3 wp=p+b*v;
+           float s=abs(abs(mod(wp.z+27.25,6.94)-3.47)-1.925);
+           if(b>.025&&b<t&&wp.y<2.38&&wp.y>.072&&s<.772){
+             float lip=smoothstep(.691,.771,s)+smoothstep(2.33,2.38,wp.y);
+             float glow=exp(-2.84*abs(wp.y-.07))*(.36+.49*noise(wp.yz*3.74));
+             float jamb=smoothstep(.482,.72,s);
+             float middle=1.-smoothstep(.54,.7,s);
+             float clear=exp(-10.*(s-.39)*(s-.39));
+             float fall=smoothstep(1.6,18.,b);
+             col=vec3(.035,.041,.048)+vec3(.24,.258,.232)*glow*(.9-.71*jamb)+.12*lip+vec3(.038,.062,.05)*fall;
+             col+=vec3(.05,.054,.047)*(.48+.41*noise(wp.yz*3.74))*middle*clear;
+             col*=.83+.17*step(.139,wp.y);
+             break;
+           }
+         }
+         col*=1.-strip;
        }
-       if(kind==11.)col=base*(.54+.38*abs(n.y)+.18*tint);
+       if(kind==9.){
+         vec2 line=abs(fract((p.xz-vec2(12.21,-27.25))*1.087)-.5);
+         float seam=smoothstep(.494,.5,max(line.x,line.y));
+         float glint=smoothstep(.38,.8,noise(hit*8.5)+.16*noise(hit*23.));
+         col*=vec3(.407,.535,.498)*(.71+.334*glint-.47*seam);
+         col+=vec3(.092,.114,.109)*pow(glint,3.)*noise(hit*4.13);
+       }
+       if(kind==11.){
+         float gloss=pow(abs(dot(n,normalize(vec3(.1,.95,-.39)))),3.);
+         float shadow=noise(p.xz*6.+.61*p.y)+.38*noise(p.xz*12.5);
+         float edge=abs(local.x);
+         col=base*(.27+.45*shadow+.29*gloss+.175*edge);
+         col+=.22*vec3(.94,.925,.84)*exp(-3.4*dot(p.xz-vec2(13.69,-25.5),p.xz-vec2(13.69,-25.5)));
+         col+=.15*pow(1.-edge,7.);
+       }
+       if(kind==12.)col=vec3(.943,.912,.891)*(.749+.26*grain);
+       if(kind==13.)col=base*.35;
        if(kind==10.){
-         float disk=1.-smoothstep(.534,.552,length(p.xz-vec2(13.69,-25.5)));
-         vec3 hue=mix(vec3(.052,.47,.92),vec3(.97,.81,.176),smoothstep(-26.05,-24.92,p.z));
-         col=mix(col,hue+vec3(.27,.082,.074)*tint,disk);
+         vec2 uv=(p.xz-vec2(13.69,-25.5))/.55;
+         float disk=1.-smoothstep(.977,.996,length(uv));
+         vec3 hue=mix(vec3(.093,.313,.717),vec3(.688,.815,.545),smoothstep(-.77,.81,uv.y));
+         hue+=vec3(.24,.132,.092)*tint;
+         // 天井の丸い色面に広がる葉と木の実。原画・映像は使わない。
+         float angle=atan(uv.y,uv.x);
+         for(int k=0;k<3;k++){
+           float level=float(k);
+           vec2 cell=vec2(angle*4.77465+level*1.357+moment*.142,length(uv)*5.+level*.67);
+           vec2 id=floor(cell);
+           float t=h(id+level*2.);
+           vec2 v=fract(cell)-.5;
+           v=mat2(cos(8.*t),sin(8.*t),-sin(8.*t),cos(8.*t))*v;
+           float leaf=abs(v.y)+.24*abs(v.x)+.73*v.x*v.x;
+           float mask=(1.-smoothstep(.161,.19,leaf))*step(.31,t)*smoothstep(.19,.57,length(uv));
+           vec3 ink=mix(vec3(.39,.142,.031),vec3(.095,.417,.062),smoothstep(.61,.65,t));
+           hue=mix(hue,ink*(1.3-.27*sign(v.y)+.21*grain),mask);
+         }
+         // 中央に丸まる小動物の輪郭、葉脈と実。色の変化は目視した範囲で近似。
+         vec2 a=mat2(.932,.361,-.361,.932)*uv;
+         float body=1.-smoothstep(.215,.231,length((a-vec2(-.053,-.035))*vec2(.947,1.428)));
+         float head=1.-smoothstep(.088,.102,length((a-vec2(-.236,.052))*vec2(.93,1.21)));
+         float ear=1.-smoothstep(.028,.048,length((a-vec2(-.25,-.025))*vec2(1.79,.612)));
+         float ring=length((a-vec2(.008,.067))*vec2(.881,1.05));
+         float tail=(1.-smoothstep(.03,.049,abs(ring-.156)))*step(.025,a.y);
+         float shape=max(body,max(tail,max(head,ear)));
+         float fur=.52+.41*noise(uv*66.)+.41*noise(uv*126.);
+         vec2 spot=a-vec2(-.27,.036);
+         hue=mix(hue,vec3(.39,.162,.054)*fur,shape);
+         hue*=.29+.71*smoothstep(.007,.011,length(spot));
+         hue*=.832+.237*noise(uv*21.);
+         col=mix(col,hue,disk);
        }
        gl_FragColor=vec4(col,1.);
        return;
      }
+     // 木漏れ日の園の開口に残る黒い見付。森側からの斜光は奥で減衰する。
+     if(abs(p.x-16.94)<.008&&p.z< -23.6&&p.z> -26.19&&eye.z> -24.4){
+       float shade=.39+.17*grain+.37*noise(p.yz*6.)+.31*noise(p.yz*18.);
+       col+=scatter(p-eye,.081)*shade*exp(-1.03*abs(p.z+23.62));
+     }
      float path=pool(vec3((p.x-36.8)*1.02,0.,0.));
-     float tree=pool((p-vec3(26.5,5.35,-26.62))*vec3(.61,.57,1.1));
+     float tree=pool((p-vec3(27.57,5.32,-25.96))*vec3(.47,.62,.53));
      float side=pool((p-vec3(39.58,3.57,-43.3))*vec3(.64,.44,.61));
      col*=vec3(.16,.16,.19)*(.54+.58*abs(n.y))*(.83+.17*grain);
-     col+=vec3(.12,.072,.14)*tree+vec3(.063,.066,.092)*path*(.49+.51*abs(n.y));
+     col+=returnGlow*.144*tree+vec3(.063,.066,.092)*path*(.49+.51*abs(n.y));
      col+=vec3(.14,.11,.085)*side+vec3(.047,.043,.061)*(.46+abs(n.y));
-     col+=vec3(.146,.084,.124)*tree*(.55+.44*abs(n.y));
+     col+=returnGlow*.093*tree*(.55+.44*abs(n.y));
+     if(tree>.005&&abs(n.y)<.3){
+       float branch=noise(vec2((p.x-p.z-.147*p.y)*9.3,1.18*p.y));
+       float indirect=.69+.26*noise(p.xy*15.)+.34*branch;
+       col+=returnGlow*tree*indirect*(.21+.48*branch);
+     }
+     if(tree>.001&&abs(n.y)>.8){
+       vec3 ray=reflect(normalize(p-eye),n);
+       float depth=clamp((27.67-p.x)/max(.001,ray.x),0.,9.);
+       vec3 hit=p+depth*ray;
+       float blur=noise(vec2(hit.z*21.,hit.y*1.27)+.68*grain);
+       col+=returnGlow*tree*(.098+.39*pow(blur,2.68))*smoothstep(.06,.88,ray.x);
+     }
      if(kind==7.)col+=vec3(.06,.052,.047)*(.22+abs(n.y));
    }
    gl_FragColor=vec4(col,1.);
  }`})
 }
 // 演出会社の写真02、04の暗い根と逆光の造葉。屋外の苗木の台帳には含めない。
+// 演出04の逆光に重なるつる、根際のシダ、谷の石と造葉。斜面の地盤をそのまま使う。
+function thicket(B,mobile,gully,bed){
+ let seed=gully?1138:1729
+ const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+ const {rod,vertex,idx}=B,stem=0x4f3f26
+ const greens=[0x1c4120,0x40591f,0x5b782d,0x29502b,0x274529,0x536729,0x768e39,0x244422]
+ const green=()=>greens[Math.floor(8*rnd())]
+ // 拡がる側葉を二面で折り、中肋からの距離と葉先方向で葉脈を描く。
+ function leaf(a,t,l,s,w,c){
+   const x=Math.cos(t),z=Math.sin(t),b=add(a,x*l,s,z*l)
+   const m=add(mix(a,b,.474),0,l*.18,0)
+   const lv=vertex(a,c,3.25,.63,0,0),rv=vertex(b,c,3.25,1,0,1),v=vertex(m,c,3.25,.87,0,.47)
+   const slope=rnd()-.5
+   for(const j of [-1,1]){
+     const e=add(m,-z*w*j,w*(slope*j-.34),x*w*j)
+     const k=vertex(e,c,3.25,.88,j,.47)
+     idx.push(lv,k,v,k,rv,v)
+   }
+ }
+ function crown(a,r,down,n=mobile?6:10){
+   const t=rnd()*twopi
+   for(let i=0;i<n;i++){
+     const k=r*(.46+.51*rnd())
+     leaf(a,t+2.4*i,k,(rnd()*.91+(down?-.88:-.28))*r,k*(.17+.2*rnd()),green())
+   }
+ }
+ function fern(o,r){
+   const start=rnd()*6
+   for(let j=0;j<(mobile?4:6);j++){
+     const t=start+j*2.4,len=r*(.5+.5*rnd()),x=Math.cos(t),z=Math.sin(t)
+     const at=u=>add(o,x*len*u,len*u*(1.85-.97*u),z*len*u)
+     const c=green(),n=mobile?5:8
+     rod(o,at(.43),.0053,0x687333,3,3,.003)
+     rod(at(.43),at(1),.003,0x687333,3,3,.0011)
+     for(let i=1;i<=n;i++){
+       const u=(i-.18)/n,p=at(u)
+       for(const sign of [-1,1]){
+         const w=sign*len*(.03+.153*Math.sin(2.96*u))
+         const end=add(at(u+.14),-z*w,.02*len,x*w)
+         const m=mix(p,end,.45),l=len*.041
+         B.quad(p,add(m,l*x,.52*l,l*z),end,add(m,-l*x,-l,-l*z),c,3)
+       }
+     }
+   }
+ }
+ function stone(o,r,h,w,moss=true){
+   const n=mobile?7:10,angle=rnd(),twist=rnd()*.32
+   const ribs=Array.from({length:n},()=>.84+rnd()*.21)
+   let prev
+   for(const [s,d] of [[-.17,.76],[.17,1],[.63,.94],[.91,.66],[1.02,.24],[1,0]]){
+     const ring=[]
+     for(let i=0;i<n;i++){
+       const a=angle+i*twopi/n+twist*s,k=d*(ribs[i]+.14*rnd())
+       ring.push(vertex(add(o,r*(k*Math.cos(a)+twist*s*.35),h*(s+k*.146*Math.sin(3*a)),w*k*Math.sin(a)),moss&&s>.83?0x415027:0x534e40,1.25,clamp(.27+s*.91,.2,1)))
+     }
+     if(prev)for(let i=0;i<n;i++){const j=(i+1)%n;B.face(prev[i],prev[j],ring[j],ring[i])}
+     prev=ring
+   }
+ }
+ // 各樹幹で抱き根を下ろし、地面に潜った先に株を置く。通路と小室の開口へは拡げない。
+ function grips(x,d,r,dir){
+   const start=bed(x,d,-.01)
+   for(let i=-2;i<=2;i++){
+     const a=i*.68,l=r*(2.16+.86*rnd()),x0=Math.sin(a)*l,z0=Math.cos(a)*l*dir
+     const end=bed(x+x0,d-z0,-.061)
+     const b=add(start,x0*.24,.24+r*.56,z0*.24)
+     const q=mix(end,b,.34);q.y-=.027
+     rod(add(start,0,.78,0),b,r*.51,stem,2,6,r*.71)
+     rod(b,q,r*.71,stem,2,6,r*.29)
+     rod(q,end,r*.29,stem,2,5,.013)
+   }
+   fern(bed(x-.235,d-dir*r,-.01),.49)
+   crown(bed(x+.283,d-dir*.234,-.02),.47,false)
+   for(let i=0;i<3;i++){
+     const h=.08+1.22*i,dz=dir*(r*.75-.042*i)
+     let a=bed(x,d-dz,h)
+     for(let j=0;j<6;j++){
+       const y=h+.23*(j+1),w=Math.cos(i+j*.87)
+       const p=bed(x+.16*w+.06*y,d-dz,y)
+       rod(a,p,.015,0x35401f,2,4,.011)
+       crown(mix(a,p,.4),.16+.113*rnd(),j%3===0,mobile?3:6)
+       a=p
+     }
+   }
+ }
+ function canopy(x,d,r,y){
+   const p=bed(x,d,y)
+   for(let i=0;i<(mobile?4:7);i++){
+     const t=i*2.4+1.17,l=r*(.58+.42*rnd()),e=add(p,Math.cos(t)*l,.21+.46*rnd(),Math.sin(t)*l)
+     rod(p,e,.049,stem,2,5,.009)
+     for(let k=1;k<=3;k++)crown(mix(p,e,k/3),.29+rnd()*.23,k%2)
+     if(i%3===0){
+       let a=e
+       const n=4+Math.floor(6*rnd())
+       for(let j=0;j<n;j++){
+         const b=add(a,.075*Math.sin(j+i),-.143,.077*Math.cos(j*.91))
+         rod(a,b,.0048,0x566a32,2,3,.003)
+         crown(b,.142,true,mobile?2:4);a=b
+       }
+     }
+   }
+ }
+ // 立ち上がる低木は枝を段ごとに分岐し、手前に暗い葉、上の枝に透過光を受ける葉を重ねる。
+ function brush(x,d,r,h){
+   const p=bed(x,d,-.029)
+   let a=p
+   for(let i=0;i<6;i++){
+     const t=2.39*i,q=add(p,.063*Math.cos(t),h*(i+1)/6,.058*Math.sin(t))
+     rod(a,q,.033-.004*i,stem,2,5,.027-.004*i)
+     for(let j=0;j<(mobile?2:3);j++){
+       const k=t+j*2.1,b=add(q,r*Math.cos(k),.09+.15*rnd(),r*Math.sin(k))
+       rod(q,b,.012,stem,2,4,.004)
+       crown(b,r*.79,j%2)
+       if(!mobile)crown(mix(q,b,.56),r*.71,i%2,6)
+     }
+     a=q
+   }
+ }
+ if(!gully){
+   for(const [x,d,w,h,r]of [[12.43,23.46,.53,.47,.48],[13.41,23.52,.72,.43,.49],[14.56,23.51,.95,.73,.53],[17.74,23.46,.73,.58,.49],[18.99,23.45,.8,.89,.45],[20.44,23.53,.91,.54,.52],[21.72,23.49,.76,.95,.56],[22.49,22.68,.51,1.46,.86],[22.54,21.56,.56,1.02,.74],[22.51,20.67,.42,.76,.47],[22.56,19.73,.52,1.14,.77],[15.26,20.21,.53,1.26,.25],[16.29,20.23,.87,.76,.46],[17.51,20.26,.74,.66,.53],[18.75,20.22,.84,.81,.46],[19.59,20.28,.47,.49,.59],[22.61,15.88,.92,.59,.44],[24.07,15.86,.89,.82,.39]]){
+     const o=bed(x,d)
+     stone(o,w,h,r)
+     crown(add(o,.02,h*.96,.02),.28+.23*rnd(),false)
+     if(!mobile||h>.7)fern(add(o,.02,h*.88,.02),.27+.24*rnd())
+   }
+   for(const a of [[12.43,23.24,.195,1],[14.91,23.29,.175,1],[16.77,20.46,.162,-1],[19.87,20.29,.131,-1],[17.27,23.3,.122,1],[17.82,23.38,.089,1],[18.47,20.24,.106,-1],[21.96,23.42,.14,1]])grips(...a)
+   for(const [x,d,r,dx]of [[17.23,23.37,.147,.29],[17.84,23.4,.088,-.167],[18.47,20.24,.106,.23],[21.96,23.42,.14,-.32],[15.28,23.42,.089,-.036]]){
+     let a=bed(x,d,-.037)
+     for(let i=1;i<=9;i++){
+       const b=bed(x+dx*i/9+.041*Math.sin(i*1.36),d+.047*Math.sin(i),i*.667)
+       rod(a,b,r*(1.18-.073*i),stem,2,8,r*(1.14-.073*i))
+       for(let j=0;j<(mobile?2:5);j++){
+         const t=2.4*j+.57*i
+         crown(add(mix(a,b,rnd()),Math.cos(t)*r*.79,0,Math.sin(t)*r*.79),.088+.152*rnd(),i%2===0,mobile?3:5)
+       }
+       a=b
+     }
+   }
+   for(const [x,d,y]of [[15.35,23.44,3.66],[16.76,23.48,3.77],[17.18,23.46,2.86],[19.47,23.39,3.51],[21.77,20.96,4.77],[17.35,20.41,4.89],[18.55,21.83,4.97]])canopy(x,d,.98,y)
+   for(const [x,d]of [[13.03,23.05],[14.54,23.06],[16.83,20.57],[18.19,20.46],[17.42,23.2],[19.41,20.31],[22.15,20.22],[21.72,23.12],[22.01,21.91],[23.36,16.12]])canopy(x,d,1.26,3.54+.54*rnd())
+   for(const a of [[13.68,23.23,.41,1.49],[15.17,20.59,.316,1.83],[16.03,20.52,.34,2.31],[18.02,20.44,.39,1.52],[17.73,23.19,.36,1.33],[20.5,23.19,.42,2.25],[21.98,23.07,.46,1.74],[22.28,21.94,.41,1.97],[22.21,20.91,.39,2.18],[22.42,19.17,.344,1.91],[23.79,15.96,.33,1.35]])brush(...a)
+ }else{
+   for(const [x,d,h]of [[2.12,8.86,3.03],[4.24,11.49,3.46],[7.72,11.48,3.23],[8.44,6.43,3.19],[9.08,16.29,3.32],[5.15,18.47,3.1],[7.22,22.92,3.41],[10.13,23.1,3.45],[1.83,13.71,2.91],[2.06,16.12,3.13]]){
+     canopy(x,d,1.31,h)
+   }
+   for(const a of [[2.43,6.92,.42,1.97],[7.61,11.83,.39,1.98],[6.145,11.87,.33,1.94],[9.23,10.86,.53,1.78],[8.13,7.24,.38,1.73],[2.73,10.901,.35,1.34],[1.71,16.49,.49,2.36],[1.92,19.32,.44,1.73],[4.6,20.34,.32,1.84],[7.12,23.23,.49,2.22],[10.59,23.17,.36,1.58],[9.15,15.51,.44,2.2],[8.01,15.63,.4,1.95],[9.51,19.17,.42,2]])brush(...a)
+   for(const [x,d,r] of [[8.78,12.52,.52],[5.91,12.14,.43],[4.03,11.83,.52],[6.91,15.6,.56],[5.7,7.92,.59],[8.92,8.07,.58],[2.33,8.89,.45],[2.74,10.98,.37],[2.24,15.91,.38],[2.07,17.26,.45],[2.36,20.82,.48],[3.32,23.21,.5],[4.52,23.12,.61],[6.52,23.37,.61],[8.26,23.14,.54],[9.22,22.98,.52],[9.47,18.28,.64],[9.29,16.47,.51],[8.61,15.21,.49]]){
+     const o=bed(x,d)
+     stone(o,r,r*.9,r*.79);fern(add(o,.01,r*.87,0),r); crown(add(o,r*.51,r*.65,r*.43),r*.65,true)
+   }
+ }
+}
 function ravine(B,mobile){
  let seed=1049
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const f=(x,d,y=0)=>V(x,forestY(x)+y,-d)
+ thicket(B,mobile,false,f)
  const {quad,rod}=B
  function floor(a,b,c,d){
    const cuts=[a,...[14.65,24.26].filter(x=>x>a&&x<b),b]
@@ -1722,7 +2241,13 @@ function circulation(B,mobile){
  }
  // 上りの見通し。実写の暗部の外に天井との隙間を残さない。
  slab(24.266,26.734,first,arrival,low+3.21,upstairs+3.21,6,voidCol)
- for(const x of [24.266,26.734])wall(x,18.52,x,arrival,low-.02,upstairs+3.24)
+ wall(24.266,18.52,24.266,arrival,low-.02,upstairs+3.24)
+ wall(26.734,18.52,26.734,23.55,low-.02,upstairs+3.24)
+ // 返却台に接する最後の区間の腰壁。段と木の台を隔て、乗り越えや床の直通は不可。上端は推定。
+ wall(26.734,23.55,26.734,arrival,low-.02,upstairs+1.03)
+ slab(26.722,26.772,23.55,arrival,upstairs+1.031)
+ wall(26.722,arrival,26.772,arrival,upstairs,upstairs+1.031)
+ wall(26.734,23.55,26.734,arrival,upstairs+2.12,upstairs+3.24)
  slab(20.18,29,arrival,backEdge,upstairs)
  slab(20.18,29,arrival,backEdge,upstairs+3.21,upstairs+3.21,6,voidCol)
  wall(20.18,arrival,20.18,backEdge,upstairs,7.75)
@@ -1780,7 +2305,21 @@ export function visit(root,mat,mobile,batch,lantern,params){
    const b=batch()
    fn(b,mobile)
    lighting??=matte(mat.uniforms.handLight)
-   return b.finish(root,name,lighting)
+   const obj=b.finish(root,name,lighting)
+   // 森の材質番号は1/4刻み、葉脈座標は−1～1。位置を丸めず近づいたときの保持量を抑える。
+   const g=obj.geometry,style=g.attributes.style.array,uv=g.attributes.uv.array
+   const kinds=new Uint8Array(style.length),coords=new Int8Array(uv.length)
+   for(let i=0;i<style.length;i+=2){
+     kinds[i]=Math.round(style[i]*4)
+     kinds[i+1]=Math.round(clamp(style[i+1]*127,0,255))
+     if(kinds[i]===9||kinds[i]===13||kinds[i]===44){
+       coords[i]=Math.round(clamp(uv[i],-1,1)*127)
+       coords[i+1]=Math.round(clamp(uv[i+1],-1,1)*127)
+     }
+   }
+   g.setAttribute('style',new T.BufferAttribute(kinds,2))
+   g.setAttribute('uv',new T.BufferAttribute(coords,2,true))
+   return obj
  }
  const drop=m=>{m.removeFromParent();m.geometry.dispose()}
  function leaveHill(){
@@ -1804,6 +2343,7 @@ export function visit(root,mat,mobile,batch,lantern,params){
  function update(x,y,d,lights){
    const near=x>1&&x<41.4&&(d>10||x<10&&d>4)&&d<45.8&&y<8.6&&(d<27.5||y>2.64||d>39.28||x>38.65&&d>31)
    if(!near){release();return}
+   if(lighting)lighting.uniforms.moment.value=performance.now()*.001
    const inWood=d<27.39&&x<29&&x>7.92
    const loop=d<25.17&&x<15.56&&y<4.03&&(x<11.12||d>12)
    const toOwl=Math.hypot(x-7.16,d-6.33)
@@ -1864,6 +2404,7 @@ export function visit(root,mat,mobile,batch,lantern,params){
      if(!atTree){tree.dispose();tree=undefined}
      else if(lights?.held()&&tree.pending<0)tree.present(5)
      else if(!lights?.held()&&tree.pending>=0)tree.restore()
+     if(tree)lighting.uniforms.returnGlow.value.copy(tree.tick()).multiplyScalar(tree.level())
    }
    const atStage=d>23.76&&d<36.1&&x>9&&x<38.1&&y>4.25
    if(atStage){
@@ -1951,6 +2492,7 @@ function sideWalk(x,d){
  if(x>=12.15)return
  if(d>21.21&&d<22.47&&x>2.73&&x<=12.5)return returnBed(x)
  if(x>9.55)return
+ if(d>12.951&&d<13.56&&x>1.91&&x<=2.74)return forestBed(x)
  if(d>12.92&&d<14.38&&x>2.74)return forestBed(x)
  if(x>3.83&&x<6.53&&d>=14.38&&d<15.77)return forestBed(x)
  if(x>2.74&&x<3.95&&d>=14.38&&d<=21.21)return forestBed(x)
@@ -1965,6 +2507,7 @@ function sideForest(B,mobile){
  const rnd=()=>((state=(Math.imul(state,1664525)+1013904223)>>>0)/4294967296)
  const {quad,rod}=B
  const base=(x,d,y=0)=>V(x,(d<20.17?forestBed(x):returnBed(x))+y,-d)
+ thicket(B,mobile,true,base)
  const panel=(l,r,a,b,y)=>{
    const p=(x,d)=>V(x,y==null?a>=20.17?returnBed(x):forestBed(x):y,-d)
    quad(p(l,a),p(r,a),p(r,b),p(l,b),y==null?0x968a71:0x121118,y==null?1:2)
@@ -2049,7 +2592,7 @@ function sideForest(B,mobile){
    }
  }
  // 水の洞窟の二つの青い面。左右の岩は手前へ、照らされた奥は一段下げる。
- for(const [x,d,r,h,z]of [[5.14,18.48,1.23,2.24,1.04],[4.96,20.08,.534,2.35,.733],[6.13,17.78,.55,1.81,.54],[6.14,19.31,.48,1.86,.25],[6.294,20.67,.282,2.13,.38]]){
+ for(const [x,d,r,h,z]of [[5.19,19.355,1.086,2.24,.684],[4.96,20.08,.534,2.35,.733],[6.104,18.896,.427,1.81,.411],[6.14,19.31,.48,1.86,.25],[6.294,20.67,.282,2.13,.38]]){
    bank(x,d,r,h,z)
  }
  for(const [d,w,top]of [[18.6,.566,.95],[19.925,.486,.835]]){
@@ -2071,25 +2614,106 @@ function sideForest(B,mobile){
  }
  den(B,mobile,rnd)
  // 谷側の両岸、奥の岩、倒木、模型に見える4つの洞口。
- for(const params of [[8.82,12.09,.69,1.58,.62],[8.31,15.91,.86,2.41,1.26],[6.65,11.88,.63,1.66,.65],[6.78,16.17,.52,1.56,.84],[3.04,11.77,.93,1.88,.75],[4.08,7.22,1.74,2.29,1.09],[5.78,7.59,.47,2.23,1.25],[4.6,20.46,.397,1.64,.49],[8.89,23.09,1.19,1.24,.54],[9.68,17.73,.46,2.33,1.07]])bank(...params)
+ for(const params of [[8.82,12.09,.69,1.58,.62],[8.31,15.91,.86,2.41,1.26],[6.65,11.88,.63,1.66,.65],[6.78,16.17,.52,1.56,.84],[3.19,10.78,.45,.87,.406],[4.08,7.22,1.74,2.29,1.09],[5.78,7.59,.47,2.23,1.25],[4.6,20.46,.397,1.64,.49],[8.89,23.09,1.19,1.24,.54],[9.68,17.73,.46,2.33,1.07]])bank(...params)
  const log=[base(1.39,17.29,1.2),base(1.92,18.86,.59),base(1.78,21.24,.21),base(2.52,22.96,.57)]
  for(let i=1;i<log.length;i++)rod(log[i-1],log[i],.323,0x594032,2,11,.236)
- for(const d of [9.68,11.73,13.27,15.23]){
-   let prev
-   for(let i=0;i<=16;i++){
-     const a=i*Math.PI/16
-     const p=base(1.76+.117*Math.sin(2*a),d+.758*Math.cos(a),1.97*Math.sin(a)**.72-.07)
-     if(prev){
-       rod(prev,p,.203,0x694f37,2,8,.193)
-       quad(prev,p,add(p,-.42,0,0),add(prev,-.42,0,0),0x342921,2)
-       quad(p,prev,base(prev.x-.27,-prev.z),base(p.x-.27,-p.z),0x121111,2)
-     }
-     if(i%2===0){
-       frond(p,.65,true)
-       rod(add(p,0,.03,0),add(p,.198,-.46,.08),.047,0x523c26,2,5,.009)
-     }
-     prev=p
+ // 45-9、46-10の正面と44-25の斜め。木の根が左右を巻き、上からも細根が下がる。
+ // ここから返却部までの壁裏と経路は不明。開口の位置は展示された模型に合わせ、通り抜けを仮定しない。
+ for(const [gate,d] of [9.68,11.73,13.27,15.23].entries()){
+   const hue=[0x3ab962,0x3c55e4,0xff4421,0xb43bd9][gate]
+   const at=(v,h,x=1.81)=>base(x,d+v,h)
+   const arc=(t,i=0)=>{
+     const theta=t*pi,r=Math.sin(theta)
+     const w=.706+.11*i+.065*Math.sin(6*theta+i)*r
+     return at(w*Math.cos(theta)+.044*Math.sin(8*theta),(.085*i+2.371)*Math.pow(Math.abs(r),.597)-.062,1.88+.12*Math.sin(theta*3+i*1.6)-i*.064)
    }
+   for(let i=0;i<3;i++){
+     let a
+     for(let j=0;j<=21;j++){
+       const p=arc(j/21,i)
+       if(a){
+         const r=(i===0?.124:i===1?.103:.069)*(.94+.179*rnd())
+         rod(a,p,r,0x9d794a,2,mobile?6:9,r*.95)
+         if(!i){
+           const back=q=>V(1.214,q.y,-d+(-d-q.z)*-.87)
+           quad(a,p,back(p),back(a),0x30221d,2)
+           quad(back(a),back(p),base(1.214,d+(-p.z-d)*.87),base(1.214,d+(-a.z-d)*.87),0x080709,1)
+         }
+       }
+       if(i===2&&j%2===0)frond(p,.26+.35*rnd(),j%4===0)
+       a=p
+     }
+   }
+   // 根の左右を同じ半円にせず、頂部で一度折れ戻る根と奥へ潜る根を連続断面でつなぐ。
+   function cable(coords,r0,r1,k){
+     const curve=new T.CatmullRomCurve3(coords.map(([v,h,x])=>at(v,h,x)),false,'centripetal')
+     const rows=(coords.length-1)*(mobile?2:4),n=mobile?7:10
+     const axes=curve.computeFrenetFrames(rows,false)
+     let prev
+     for(let i=0;i<=rows;i++){
+       const t=i/rows,a=curve.getPointAt(t),ring=[]
+       for(let j=0;j<n;j++){
+         const q=twopi*j/n,r=(r0+(r1-r0)*t)*(1+.106*Math.sin(5*t+k)+.072*Math.sin(37*t+2*q)+.052*Math.cos(3*q+13*t))
+         const p=a.clone().addScaledVector(axes.normals[i],Math.cos(q)*r).addScaledVector(axes.binormals[i],Math.sin(q)*r)
+         ring.push(B.vertex(p,0xc79155,2.25,.81+.11*Math.cos(3*q+3*t),Math.cos(q),t))
+       }
+       if(prev)for(let j=0;j<n;j++){
+         const j1=(j+1)%n; B.face(prev[j],prev[j1],ring[j1],ring[j])
+       }
+       if(i===0||i===rows)for(let j=2;j<n;j++)B.idx.push(ring[0],ring[j-1],ring[j])
+       prev=ring
+     }
+   }
+   const bias=Math.cos(4.69*gate+.56)
+   for(const side of [-1,1]){
+     const u=side===1?.13:.78
+     const warp=.079*Math.sin(gate*5.64+u)
+     cable([[side*.762,-.096,2.04],[side*.737,.24,2.015],[side*.813,.521,1.951],[side*(.688+warp),.941,2.017],[side*.742,1.17,2.08],[side*.659,1.56,2.17],[side*(.514+warp),1.831,2.12],[side*.47,2.076,2.01],[side*.32,2.247,1.953],[side*.125,2.59,1.898],[side*.271,2.775,1.738]],.144,.091,u+gate)
+     cable([[side*.914,.093,1.929],[side*.848,.395,1.89],[side*.803,.927,1.853],[side*.894,1.384,1.931],[side*(.782+warp),1.732,2.044],[side*.727,2.124,2.014],[side*(.492+warp),2.307,2.16],[side*.094,2.5,2.123],[side*-.25,2.326,1.947]],.087,.129,u)
+     cable([[side*.614,1.736,2.039],[side*.65,1.962,2.143],[side*.589,2.202,2.124],[side*.417,2.353,2.02],[side*.401,2.516,1.914]],.034,.082,u)
+   }
+   if(gate===2){
+     cable([[-.652,1.692,2.09],[-.446,2.042,2.108],[-.228,2.076,2.091],[-.094,2.118,2.099],[-.16,2.279,2.063],[-.086,2.518,2.019],[.128,2.659,1.919]],.083,.111,3)
+     cable([[.837,.145,2.151],[.55,.64,2.112],[.67,1.106,2.159],[.739,1.449,2.192],[.562,1.785,2.173],[.332,2.073,2.129],[.222,2.31,2.175],[-.009,2.594,2.074]],.064,.082,2)
+   }
+   // 細く分かれる高い枝と小葉。左右の根の上は低く、本体の上で明るい房になる。
+   for(let i=0;i<7;i++){
+     const t=.18+.62*i/6
+     const p=arc(t,2),end=add(p,.121+.18*Math.sin(i),(.56+.45*Math.sin(t*pi)+.148*Math.sin(5*i+gate))*(1+bias*.14),.48*Math.cos(t*pi))
+     const mid=mix(p,end,.62);mid.x+=.14
+     rod(p,mid,.033,0x966340,2,5,.018);rod(mid,end,.019,0x9e6739,2,5,.005)
+     for(let j=0;j<(mobile?5:9);j++){
+       const a=mix(mid,end,j/9),theta=j*2.4+gate,b=add(a,.255*Math.cos(theta),.15,.27*Math.sin(theta))
+       rod(a,b,.008,0xa98c47,2,4,.002)
+       for(let l=0;l<6;l++){
+         const q=mix(a,b,l/6),t=theta+(l%2?1:-1)*.86,s=.025+.061*Math.abs(Math.cos(71*i+47*l+7*j))
+         const w=add(q,s*Math.cos(t),s*.79,s*Math.sin(t)),m=mix(q,w,.55),x=.29*s*Math.sin(t),z=-.29*s*Math.cos(t)
+         quad(q,add(m,x,.014,z),w,add(m,-x,.008,-z),0xb3ad68,3)
+       }
+     }
+   }
+   for(let j=0;j<(mobile?6:10);j++){
+     const t=.27+.46*rnd(),a=arc(t,2),b=add(a,.09+.267*rnd(),.35+.576*rnd(),rnd()-.52)
+     rod(a,b,.025,0x68472a,2,5,.01)
+     for(let k=0;k<(mobile?5:8);k++)frond(mix(a,b,.29+.71*rnd()),.236+.323*rnd(),k%3===0)
+   }
+   for(const k of [-1,1]){
+     const x=2.05,v=k*.775
+     for(let j=0;j<6;j++)frond(at(v+.113*(rnd()-.5),-.007,x+.24*rnd()),.242+.354*rnd())
+     const y=k<0?1.179:1.686
+     const q=base(1.227,d+k*.286,y)
+     B.box(q.x,q.y,q.z,.018,.065,.064,0x18151a,2)
+     B.box(q.x+.012,q.y,q.z,.007,.057,.05,hue,4)
+     for(const s of [-1,1])for(const r of [-1,1])rod(add(q,.017,0,r*.026),add(q,.017,s*.027,0),.005,0x362822,2,4)
+   }
+ }
+ // 赤と紫の枝の上。写真の白地の右矢印。避難経路・表示の機能には読み替えない。
+ {
+   const q=base(1.982,14.31,2.86)
+   B.box(q.x,q.y,q.z,.046,.204,.207,0x353136)
+   B.box(q.x+.024,q.y,q.z,.009,.176,.181,0xfaf9f6,4)
+   B.box(q.x+.032,q.y,q.z,.005,.024,.135,0x511736,2)
+   for(const j of [-1,1])rod(add(q,.034,.064*j,-.007),add(q,.034,0,-.069),.014,0x511736,2,4)
  }
  for(const [x,d,w,dx]of [[2.12,8.86,.189,.27],[4.24,11.49,.13,-.23],[7.72,11.48,.159,.26],[8.44,6.43,.185,-.195],[9.08,16.29,.19,-.38],[5.15,18.47,.215,-.29],[7.22,22.92,.193,-.47],[10.13,23.1,.187,.12]]){
    let a=base(x,d,-.085)
@@ -2107,7 +2731,15 @@ function sideForest(B,mobile){
  }
  for(const [x,d,l,e]of [[2.19,7.5,2.3,19],[2.3,22.97,11.45,23.35],[4.04,17.54,4.38,20.24],[7.94,5.15,8.01,9.01],[7.22,12.33,9.61,12.44],[8.89,20.59,11.6,20.58]]){
    const n=Math.ceil(Math.hypot(l-x,e-d)*(mobile?6:10))
-   for(let k=0;k<n;k++)frond(base(x+(l-x)*k/n,d+(e-d)*k/n,-.018),.17+.465*rnd())
+   for(let k=0;k<n;k++){
+     const depth=d+(e-d)*k/n
+     // 森の古い植込みが根の洞口を横断しないよう、間の株だけを残す。
+     if(x===2.19&&[9.68,11.73,13.27,15.23].some(v=>Math.abs(v-depth)<.78)){
+       for(let j=0;j<(mobile?12:18);j++)rnd()
+       continue
+     }
+     frond(base(x+(l-x)*k/n,depth,-.018),.17+(x===2.19?.267:.465)*rnd())
+   }
  }
 }
 // 写真の入口に向かって左折し、同じ開口へ戻る白い小室。演出の映像は色の反射まで。
@@ -2141,18 +2773,51 @@ function reflectionGarden(B,mobile){
  // 白い葉の層。反射は鏡の法線と視点から、天井と床への仮想交点で決める。
  let seed=481
  const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
- for(let i=0;i<(mobile?197:345);i++){
-   const x=12.34+2.71*rnd(),d=23.95+3.13*rnd()
-   if(Math.hypot(x-13.69,d-25.5)<.625)continue
-   const h=top-.081-.458*rnd(),a=p(x,d,top),b=p(x,d,h)
-   rod(a,b,.0036,0xa19b96,11,3,.002)
-   for(let j=0;j<(mobile?4:7);j++){
-     const t=j*2.4+seed*.375,u=mix(a,b,rnd())
-     const v=add(u,.136*Math.cos(t),-.045-.117*rnd(),.136*Math.sin(t))
-     const mid=mix(u,v,.61),w=V(-Math.sin(t)*.052,.014,Math.cos(t)*.052)
-     quad(u,mid.clone().add(w),v,mid.sub(w),0xe8e1d7,11)
+ // 細長い垂れ葉と幅広い葉が同じ吊り糸に付く。円の中央と歩行者の頭上を開ける。
+ const leaf=(a,b,t,w)=>{
+   const x=V(Math.cos(t),0,Math.sin(t)),side=V(-x.z,0,x.x),n=mobile?3:5
+   let prev
+   for(let j=0;j<=n;j++){
+     const h=j/n,f=Math.sin(pi*h)**.82,p=mix(a,b,h).addScaledVector(x,.023*f)
+     const q=w*f*(1.31-.65*h)
+     const ids=[-1,0,1].map(i=>{
+       const v=p.clone().addScaledVector(side,i*q)
+       v.y+=.47*q*Math.abs(i);v.x+=.11*i*q
+       return B.vertex(v,0xf1f2fa,11,1,i,h)
+     })
+     if(j)for(let k=0;k<2;k++)B.face(prev[k],prev[k+1],ids[k+1],ids[k])
+     prev=ids
    }
  }
+ for(let i=0;i<(mobile?221:363);i++){
+   const x=12.34+2.71*rnd(),d=23.95+3.13*rnd(),r=Math.hypot(x-13.69,d-25.5)
+   if(r<.636)continue
+   const h=top-.339-.516*rnd(),a=p(x,d,top),b=p(x,d,h)
+   rod(a,b,.0024,0xd7d2d3,11,3,.001)
+   const n=mobile?4:6
+   for(let j=0;j<n;j++){
+     const t=j*2.4+x*51+d*15,u=mix(a,b,(j+rnd()*.49+.32)/n)
+     const l=.051+.117*rnd(),v=add(u,l*Math.cos(t),-.092-.130*rnd(),l*Math.sin(t))
+     leaf(u,v,t,.033+rnd()*.031)
+   }
+ }
+ // 来場者の接写に残る白い切り絵。枝とつながる小さな動物、抜きのある尾と目。
+ {
+   const a=p(13.201,24.26,top),b=add(a,.035,-.874,.019)
+   rod(a,b,.003,0xd4d2cd,11,4)
+   leaf(add(b,-.012,.012,0),add(b,-.173,-.075,.013),pi,.047)
+   leaf(b,add(b,.097,-.092,-.013),.18,.054)
+   const trace=(o,k=12)=>{
+     const pts=o.map(([x,y])=>B.vertex(add(b,x*.001,-.001*y,.005),0xfffefa,k))
+     const tris=T.ShapeUtils.triangulateShape(o.map(([x,y])=>new T.Vector2(x,y)),[])
+     for(const t of tris)B.idx.push(...t.map(i=>pts[i]))
+   }
+   trace([[-2,0],[4,3],[4,11],[15,20],[10,24],[6,25],[8,30],[16,28],[14,34],[8,34],[9,42],[16,50],[25,47],[28,40],[21,37],[19,41],[23,44],[20,46],[15,42],[17,34],[26,34],[34,43],[29,52],[19,58],[3,58],[-10,54],[-18,47],[-20,34],[-15,24],[-7,19],[-7,8]])
+   trace([[-3,43],[6,46],[10,55],[17,57],[8,61],[-4,58],[-8,51]])
+   const q=add(b,.005,-.018,.0057)
+   rod(add(q,0,0,-.0019),add(q,0,0,.0014),.0027,0x232320,13,7)
+ }
+
 }
 
 // 土の回廊。撮影Aの待機時と、撮影Bの枝にランタンを掛ける操作。独立計測の相対座標。
@@ -2701,7 +3366,364 @@ function createBurrow(anchor,{mobile=false}={}){
 }
 
 // 運営者DNPの店先・箱・衣類の各写真。実写画像は貼らず、読める印刷だけを1枚にまとめる。
-function goods(shop,mat,batch,mobile,f){
+// 大日本印刷の販売用見本。体験機と共通の輪郭に、銅色の塗装、黒い菱の桟と反射を重ねる。
+// 掲示パネルの見本は消灯。吊り手の上の穴は正面写真で拾える分に限定する。
+function sampleLantern(parent,batch,lantern,mobile,point,k,lit){
+ const b=batch()
+ lantern(b,mobile)
+ for(const s of [-1,1]){
+   for(const [z,y]of [[.012,.38],[.023,.375],[.033,.375],[.043,.374],[.053,.373]]){
+     b.rod(V(.0062,y,s*z),V(.0081,y,s*z),.00243,0x100908,12,6)
+   }
+ }
+ const mat=new T.ShaderMaterial({vertexColors:true,side:T.DoubleSide,uniforms:{lit:{value:Number(lit)}},vertexShader:`
+  attribute vec2 style;
+  varying vec3 p,c,w;
+  varying float kind;
+  void main(){
+    p=position;c=color;kind=style.x;
+    w=(modelMatrix*vec4(position,1.)).xyz;
+    gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);
+  }`,fragmentShader:`
+  varying vec3 p,c,w;
+  varying float kind;
+  uniform float lit;
+  void main(){
+    vec3 n=normalize(cross(dFdx(w),dFdy(w))),v=normalize(cameraPosition-w);
+    vec3 ref=reflect(-v,n);
+    float glass=exp(-41.*pow(abs(ref.y-.56),2.))+.35*exp(-53.*pow(abs(ref.y+.15),2.));
+    float fur=abs(n.y)*.31+.81*abs(n.z)*.47+.42*max(0.,dot(n,normalize(vec3(.52,1.,-.6))));
+    float edge=pow(1.-abs(dot(n,v)),3.);
+    float line=exp(-144.*pow(abs(ref.x+.47),2.));
+    vec3 col;
+    if(kind<11.5){
+      vec2 t=abs(p.x)>abs(p.z)?vec2(p.z,p.y):vec2(p.x,p.y);
+      float slit=.52+.36*cos((t.x+.017*sin(t.y*24.))*530.)+.11*sin(641.*t.x);
+      float bulb=exp(-3297.*pow(abs(t.x+.005*sin(t.y*23.)),2.)-133.*pow(abs(t.y-.111),2.));
+      float fold=exp(-65.*abs(t.x+.021))+.75*exp(-74.*abs(t.x-.035));
+      col=vec3(.023,.028,.027)+vec3(.14,.15,.22)*(slit*.33+glass*.21+edge);
+      col+=lit*(vec3(.151,.041,.017)*(1.+slit)+vec3(1.63,.764,.254)*bulb*(slit+.52)+vec3(.54,.25,.051)*fold);
+    }else{
+      bool dark=(p.y>.046&&p.y<.199&&min(abs(p.z),abs(p.x))<.057)||c.r<.327;
+      float grain=.016*sin(2400.*p.y+sin(p.x*45.));
+      if(dark)col=vec3(.109,.101,.126)*(.64+fur)+vec3(.285,.31,.388)*(glass+.91*edge+.72*line)+grain;
+      else col=vec3(.635,.106,.037)*(.43+fur)+vec3(.76,.36,.165)*glass+vec3(.64,.37,.23)*line+.21*edge+grain;
+      if(c.r<.12)col*=.72;
+      float front=abs(n.z);
+      float strip=exp(-423.*pow(abs(p.y-.199),2.));
+      if(dark||c.r<.21)col+=vec3(.123,.143,.176)*(.38+.61*abs(n.y))*front;
+      else col+=vec3(.74,.319,.145)*(exp(-3942.*p.z*p.z)+.42*line+.56*strip)*front;
+    }
+    gl_FragColor=vec4(col*(.66+.34*lit),1.);
+  }`})
+ const o=b.finish(parent,lit?'住友館　棚の販売用ランタン':'住友館　出口案内の消灯した見本',mat)
+ o.scale.setScalar(k);o.rotation.y=pi*.5;o.position.copy(point)
+}
+// 画像を貼らず、共通の版から掲示を描く。面のたわみを避け、水平右・鉛直上の順に張る。
+function printedMatter(parent,batch,mobile,W,H,name){
+ const b=batch(),canvas=document.createElement('canvas'),s=mobile?.75:1
+ canvas.width=W*s;canvas.height=H*s
+ const c=canvas.getContext('2d')
+ c.scale(s,s)
+ let seed=723
+ const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+ const rect=(x,y,w,h,t)=>{c.fillStyle=t;c.fillRect(x,y,w,h)}
+ const text=(msg,x,y,h,m,t='#211d1b')=>{
+   c.fillStyle=t;c.font='700 '+h+'px sans-serif';c.textAlign='center';c.fillText(msg,x,y,m)
+ }
+ const leaf=(x,y,w,h,r,t)=>{
+   c.save();c.translate(x,y);c.rotate(r);c.fillStyle=t
+   c.beginPath();c.moveTo(-w,0);c.quadraticCurveTo(-.21*w,-2*h,w,0);c.quadraticCurveTo(.15*w,2*h,-w,0);c.fill()
+   c.restore()
+ }
+ const rows=(x,y,w,n,k,t)=>{
+   for(let i=0;i<n;i++){
+     let j=0
+     while(j<w*(i===n-1?.63:1)){
+       const l=(.31+.43*random())*k
+       rect(x+j,y+i*k,l,k*(.25+.32*random()),t);j+=l+.94
+     }
+   }
+ }
+ const panel=(o,u,v,x,y,w,h)=>{
+   const a=(r,t)=>b.vertex(o.clone().addScaledVector(u,r-.5).addScaledVector(v,.5-t),0xffffff,0,1,(x+r*w)/W,1-(y+t*h)/H)
+   b.face(a(0,1),a(1,1),a(1,0),a(0,0))
+ }
+ const finish=()=>{
+   const map=new T.CanvasTexture(canvas)
+   map.colorSpace=T.SRGBColorSpace;map.anisotropy=mobile?2:4
+   b.finish(parent,name,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,alphaTest:.09,side:T.DoubleSide,toneMapped:false,forceSinglePass:true}))
+ }
+ return {c,random,rect,text,leaf,rows,panel,finish}
+}
+function samplePrice(parent,batch,lantern,mobile,f,B,print){
+ const {c,random,rect,text,leaf,rows,panel,finish}=printedMatter(parent,batch,mobile,512,576,'住友館　緑の葉をあしらった棚札')
+ const x=2.35,y=f+1.545,z=-28.751
+ const p=(a,h,r)=>V(x+a,y+h,z+r)
+ // みこ旅の接写。木の棚と網、値札を入れたクリアスタンドと別の黄色の見本シール。
+ B.box(x,y+.0014,-28.727,.672,.0028,.285,0x6b3922)
+ for(let i=0;i<(mobile?46:85);i++){
+   const u=x+(i/(mobile?45:84)-.5)*.666
+   B.rod(V(u,y+.003,-28.869),V(u,y+.003,-28.578),.00161,0x522719,0,3)
+ }
+ for(let i=0;i<36;i++)B.rod(p(-.333,.0036,-.101+i*.008),p(.333,.0036,-.101+i*.008),.00128,0xb48353,0,3)
+ sampleLantern(parent,batch,lantern,mobile,p(0,.005,.096),.781,true)
+ // 冊子を支える三脚と平積みの奥の部数は補間。
+ for(const i of [-1,1])B.rod(p(.176+.047*i,.004,-.033),p(.176+.028*i,.19,.008),.0052,0xd4af7d,10,5)
+ B.box(x+.176,y+.049,z-.037,.17,.011,.027,0xedca93,10)
+ B.box(x+.176,y+.134,z-.017,.153,.166,.014,0x326441,0)
+ print(p(.176,.134,-.025),V(-.153,0,0),.166,2)
+ const edge='#69a84c'
+ rect(0,0,510,302,'#fcfbf0');rect(6,6,498,290,edge);rect(10,10,490,282,'#f8f8f3')
+ for(const a of [0,1])for(let i=0;i<13;i++){
+   const u=i*9+33,h=(i%2?1:-1)*12
+   leaf(a?473-u:u,a?285+h:15+h,14,5,i%2?.84:-.67,i%3?edge:'#abcf80')
+   if(i<6)leaf(a?495:16,a?265-15*i:29+15*i,12,5,1.21,edge)
+ }
+ text('UNKNOWN FOREST',256,91,31,405)
+ text('ランタン',256,129,34,356)
+ text('UNKNOWN FOREST Lantern',256,172,26,413)
+ text('¥8,800',155,241,44,166)
+ text('(税込/tax in)',350,239,28,178)
+ rect(0,314,489,68,'#ffdf1c');text('Sample',244,365,48,355,'#352b20')
+ B.box(x,y+.0031,z-.098,.048,.0048,.028,0xb3aaa1,4)
+ B.block(p(0,.0171,-.11),V(.046,0,0),V(0,.0248,.005),V(0,0,.0036),0xb7b2a8,4)
+ panel(p(0,.0171,-.1124),V(-.044,0,0),V(0,.0233,.005),2,2,506,298)
+ panel(p(0,.0136,.04538),V(-.062,0,0),V(0,.0094,.00124),2,316,485,63)
+ for(let i=0;i<2;i++){
+   const a=256*i
+   rect(a+1,393,251,176,'#f9f6ee')
+   rect(a+6,398,241,165,'#77a351');rect(a+9,401,235,159,'#fcfaf9')
+   for(let j=0;j<8;j++){
+     leaf(a+14+11*j,409,9,3,(j%2?.8:-.82),'#72ae4a')
+     leaf(a+235-11*j,553,9,3,(j%2?.82:-.83),'#72ae4a')
+   }
+   rows(a+41,431,174,2,12,'#413b31')
+   rows(a+31,477,185,1,10,'#4e4c42')
+   rows(a+46,515,89,1,18,'#342a19');rows(a+139,521,58,1,9,'#463426')
+ }
+ for(let i=0;i<3;i++){
+   const h=f+[.666,1.106,1.545][i]+.028
+   for(const u of (i===2?[2.088,2.873]:[2.088,2.532,2.873]))
+     panel(V(u,h,-28.8516),V(-.07,0,0),V(0,.05,0),4+256*(i%2),396,245,170)
+   for(const t of [-29.136,-29.612,-29.967])
+     panel(V(2.9698,h,t),V(0,0,.073),V(0,.05,0),4+256*((i+1)%2),396,245,170)
+ }
+ finish()
+}
+// しまんちゅの接写、来場記の反対面、9月26日の360度。技術面とアイデア面は同じ箱の隣り合う面。
+// 見出しは一枚で上下左右を追える黄・桃の境だけ。小さい字と二次元コードは濃淡・幅の記録。
+// 白い図のうち大木の枝、樹冠のまとまり、崖に斜めに走る筋。既存の文字と黄のA～Jを塗らない。
+// 退場側の地図とガラスの模型を近くで見るときだけ、同じ版に重ねる。
+function guideInk(model,mobile){
+ const map=model.getObjectByName('住友館　地図と劇場案内の略図')?.material.map
+ if(!map)return
+ const g=map.image.getContext('2d')
+ g.save();g.setTransform(map.image.width/1843.2,0,0,map.image.height/816,0,0)
+ g.lineCap='round';g.lineJoin='round'
+ let seed=1878
+ const r=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+ g.beginPath();g.rect(3,3,1445,497)
+ for(const [x,y] of [[472,321],[577,264],[502,219],[366,230],[768,148],[646,190],[653,245],[722,247],[829,383],[791,315]]){
+   g.moveTo(x+13,y);g.arc(x,y,13,0,twopi)
+ }
+ g.clip('evenodd')
+ function stroke(a,k=1.11,opacity=.83){
+   g.beginPath()
+   for(const p of a)g.lineTo(...p)
+   g.strokeStyle='#fff3da';g.lineWidth=k;g.globalAlpha=opacity;g.stroke()
+ }
+ function foliage(x,y,w,h,n,k){
+   for(let i=0;i<n;i++){
+     const t=i*2.399,a=Math.sqrt(r()),x0=x+Math.cos(t)*w*a,y0=y+Math.sin(t)*h*a
+     const v=4+6*r(),u=7*r()-2
+     stroke([[x0-u,y0+v],[x0,y0],[x0+u+.16*v,y0-v*.61]],k,.29+.57*r())
+     stroke([[x0-v,y0],[x0-v*.4,y0-.49*v],[x0,y0],[x0+v*.38,y0-v*.45],[x0+.79*v,y0-.22*v]],k*.73,.18+.48*r())
+   }
+ }
+ for(let i=0;i<26;i++){
+   const dir=i%2?-1:1,d=dir*(46+103*r()),x=558+36*r()-18,y=136-29*r()
+   stroke([[x-43*dir,175+r()*19],[x+10*r(),151],[x,y],[x+d*.26,y-16],[x+d*.53,73-11*r()],[x+d*.94,58-13*r()],[x+d,24+23*r()]],1.61,.86)
+   const a=x+d*.5
+   stroke([[x+d*.28,y-20],[a,79],[a+23*dir,72],[a+40*dir,67],[a+54*dir,49]],.87,.9)
+ }
+ foliage(554,43,160,29,mobile?121:226,1.28)
+ for(const [x,y,w,h]of [[314,171,62,32],[403,151,48,26],[493,170,71,22],[686,160,71,24],[768,216,54,54],[292,264,39,43],[338,312,44,29],[459,242,74,22],[546,296,45,32],[583,250,47,41],[689,303,34,45],[779,315,61,18],[894,305,33,47],[347,398,75,34],[423,371,55,38],[541,428,98,29],[624,383,58,34],[737,409,36,46]]){
+   foliage(x,y,w,h,Math.floor((mobile?.012:.021)*w*h+13),1.27)
+   for(let i=0;i<9;i++){
+     const dx=2*w*r()-w,dy=23*r()
+     stroke([[x+dx,y+dy],[x+dx+3,y+h*.77],[x+dx-9*r(),y+h+8],[x+dx+13*r()-7,y+h+13]],.95,.55)
+   }
+ }
+ for(const [x,y,w]of [[332,229,174],[420,287,201],[573,208,242],[676,352,109],[250,335,115],[314,465,298],[726,482,211]]){
+   for(let i=0;i<12;i++){
+     const j=i*.92
+     stroke([[x+3*j,y+j],[x+36,y+j+6],[x+.23*w,y+j*.46],[x+.41*w,y-12+j],[x+.53*w-6,y-9+j],[x+.6*w,y-15+j*1.43],[x+.77*w,y+j],[x+w-3*j,y+j+3]],.89,.62)
+   }
+ }
+ for(const [x,y]of [[308,339],[354,265],[517,368],[731,214],[797,342],[936,375],[116,323],[164,400],[991,200]]){
+   for(let i=0;i<9;i++){
+     const dx=i*2.2
+     stroke([[x+dx,y-27],[x+dx-5,y-19],[x+dx-4,y+11],[x+dx-13,y+30],[x+dx-12,y+16],[x+dx-22,y+36]],.83,.72)
+   }
+ }
+ g.restore()
+ map.needsUpdate=true
+}
+// みこ旅46-13の画面、木漏れ日と光るランタンの位置。「きのこの丘」以外の本文は濃淡と行だけ。
+function hillMonitor(paint,f){
+ const {c,rect,random,leaf,text,rows,panel}=paint
+ const y=1152
+ c.save();c.translate(0,y);c.beginPath();c.rect(0,0,424,234);c.clip()
+ const sky=c.createRadialGradient(208,34,2,182,57,255)
+ for(const [u,t]of [[0,'#c8f4ff'],[.13,'#2979bc'],[.49,'#0b3567'],[1,'#07152a']])sky.addColorStop(u,t)
+ c.fillStyle=sky;c.fillRect(0,0,424,234)
+ const floor=c.createLinearGradient(0,156,0,233)
+ floor.addColorStop(0,'#122542');floor.addColorStop(1,'#7b9e40')
+ c.fillStyle=floor;c.beginPath();c.moveTo(0,204);c.lineTo(272,138);c.lineTo(424,215);c.lineTo(424,234);c.lineTo(0,234);c.fill()
+ for(let j=0;j<800;j++){
+   const right=j%2,u=random(),x=right?424-164*u:80*u,h=random()*236
+   const tint=['#062144','#081732','#0e3550','#3f902f','#669f5a','#1b6164','#93b421']
+   leaf(x,h,2+12*random(),1+4*random(),random()*pi,tint[Math.floor((h<100?3:7)*random())])
+ }
+ for(let i=0;i<22;i++){
+   const x=random()*227+104,z=186+random()*33
+   leaf(x,z,1+3*random(),1.4,.3,'#91b7fa')
+ }
+ const warm=c.createRadialGradient(218,227,1,218,227,45)
+ warm.addColorStop(0,'#fffed9');warm.addColorStop(.41,'#d9d08d');warm.addColorStop(1,'#d6b67500')
+ c.fillStyle=warm;c.fillRect(166,177,110,60)
+ rect(203,206,30,31,'#704331');rect(205,209,26,25,'#fff6db')
+ c.beginPath();c.moveTo(205,221);c.lineTo(218,209);c.lineTo(230,221);c.lineTo(218,233);c.closePath();c.lineWidth=1.85;c.strokeStyle='#66594a';c.stroke()
+ text('きのこの丘',147,76,18,132,'#e5f4ff')
+ rows(112,89,65,1,8,'#e7f2ff')
+ for(let i=0;i<5;i++)rows(70,114+i*6,203-i%3*21,1,4.9,'#e0e5e8')
+ for(let i=0;i<3;i++)rows(49,151+i*4,240-i%3*15,1,3.5,'#e7e4f6')
+ c.restore()
+ panel(V(34.573,f+2.056,-27.9843),V(-1.454,0,0),V(0,.813,0),1,y+1,421,231)
+}
+function galleryDetail(parent,mat,batch,mobile,lantern,f){
+ const B=batch(),U=192,W=6*U,H=6*U+236
+ const inkLayer=printedMatter(parent,batch,mobile,W,H,'住友館　ミライのタネの両面と商品案内')
+ const {c,random,rect,text,leaf,rows,panel,finish}=inkLayer
+ const light='#fffbf3',ink='#251b18'
+ const names=['共生ネットワーク','海上エネルギーサンクチュアリ','未来創造ラボ','森のヒーローズクラブ','自分の車が資源となる社会','グリーンエネルギーリンク','エアフォレストビジョン','Vitalityで楽しく続ける','カーボンサイクルタウン','クラウドビジョンモビリティ','ウェルビーイング・クロニクル','ワンダータウンアドベンチャー','超電動未来ネットワーク']
+ const heading=new Map([[94,4],[94,2],[93,5],[93,3],[93,1],[92,4],[92,2],[91,3],[91,1],[90,4],[90,2],[89,5],[89,3]].map(([j,n],i)=>[j*10+n,i]))
+ function vignette(k){
+   // 写真の代わりに面積と色域、建物の明暗、線の走る方向を抽出。記事の図像は表示しない。
+   c.save();c.beginPath()
+   c.moveTo(98,189);c.bezierCurveTo(67,172,110,92,193,96);c.lineTo(193,192);c.closePath();c.clip()
+   const gradient=c.createLinearGradient(119,112,134,190)
+   const blue=k%3===0?'#bd776d':k%3===1?'#4f778f':'#8398ae'
+   gradient.addColorStop(0,blue);gradient.addColorStop(.74,'#182531');gradient.addColorStop(1,'#141622')
+   c.fillStyle=gradient;c.fillRect(68,90,140,110)
+   for(let i=0;i<16;i++){
+     const x=85+i*8,y=125+random()*39
+     rect(x,y,7,61,i%2?'#2c2e38':'#171923')
+     for(let j=0;j<8;j++)if(random()>.39)rect(x+1,y+3+4*j,3,1.45,i%2?'#ffd798':'#74c4cf')
+   }
+   const a=k%4
+   c.lineWidth=2.8
+   for(let i=0;i<5;i++){
+     c.beginPath();c.moveTo(87,192-4*i);c.quadraticCurveTo(143,113+15*a+6*i,197,150+6*i)
+     c.strokeStyle=['#674f46','#eab18e','#342f24','#3f88a3','#11151b'][i];c.stroke()
+   }
+   if(k===1){
+     c.translate(121,131);c.rotate(.26);rect(0,0,69,42,'#1d3553')
+     for(let i=0;i<6;i++)rect(12*i,0,.94,42,'#9fb2cc')
+     for(let i=0;i<4;i++)rect(0,i*11,69,.94,'#9fb2cc')
+   }
+   if(k===3)for(let j=0;j<33;j++)leaf(94+104*random(),136+54*random(),9,5,random()*pi,['#83a962','#30463a','#688b47'][j%3])
+   c.restore()
+ }
+ for(let i=0;i<30;i++){
+   c.save();c.translate(i%6*U,Math.floor(i/6)*U)
+   if(i<23){
+     c.save();c.beginPath();c.rect(1,1,190,190);c.clip()
+     for(const [x,y,w,h,t]of [[118,31,92,47,.41],[29,97,67,46,.73],[138,158,118,41,-.67],[37,201,69,42,-.58]])leaf(x,y,w,h,t,'#fffaf3ca')
+     if(names[i]){
+       rows(65,21,62,1,3.27,ink)
+       text(names[i],96,46,15,169,ink)
+       if(i===7)text('健康増進活動',96,61,14,160,ink)
+     }else{
+       rows(63,21,64,1,3.1,ink)
+       rows(35+4*(i%4),36,118-8*(i%4),1,11,ink)
+     }
+     rows(66,i===7?67:51,59,2,3.35,'#493b30')
+     rows(14,88,56,3,4.83,ink);rows(14,109,56,5,3.91,'#3d3529')
+     rect(64,164,16,16,light)
+     for(let j=0;j<36;j++)rect(65+2.36*(j%6),165+2.36*Math.floor(j/6),2,2,random()>.5?'#52483d':'#bfb6af')
+     vignette(i)
+     c.restore()
+   }else{
+     rows(36,18,119,2,6.8,ink)
+     if(i%2===0){
+       rect(38,42,116,58,i%3?'#716456':'#304152')
+       for(let j=0;j<12;j++)rect(40+j*9,45+random()*29,8,22,j%3?'#303845':'#799c8f')
+     }else{
+       rect(30,42,132,34,'#345376')
+       for(let j=0;j<5;j++)leaf(43+j*26,59,9,8,.8,'#e1ddc1')
+     }
+     rows(23,112,144,6,4.8,ink);rows(23,149,144,3,4.2,ink)
+     rows(122,176,42,1,6.65,'#335465')
+   }
+   c.restore()
+ }
+ for(const s of [-1,1]){
+   const from=s>0?10.77:6.888
+   for(let j=0;from+.222*j<32.123;j++){
+     const x=from+.222*j
+     for(let k=0;k<3;k++){
+       const n=2*k+j%2,y=f+.603+.277*n,z=-32.16+4.097*s
+       const order=s>0?heading.get(j*10+n):undefined
+       for(const a of [-1,1]){
+         if(a<0&&s<0&&(j===3&&n===3||j===6&&n===2))continue
+         const i=a>0?order??13+(j*7+k*3)%10:23+(j+k*5)%7
+         const q=a>0?.0962:.09757,size=a>0?.184:.167
+         panel(V(x+a*q,y,z-s*q),V(-s*size,0,-a*size),V(0,a>0?.256:.232,0),i%6*U+2,Math.floor(i/6)*U+2,U-4,U-4)
+       }
+     }
+     if(j%4===1){
+       const y=f+.603+.277*(4+j%2),z=-32.16+4.097*s
+       const t=s>0&&x>25.95&&x<29.12?0x85ae35:0xe0b540
+       for(let i=0;i<5;i++){
+         const angle=i*twopi/5
+         const p=V(x,y+.241,z),v=V(.022*Math.cos(angle),.022*Math.sin(angle),0)
+         const w=V(v.y*.44,-v.x*.44,0)
+         B.quad(p,p.clone().add(v).add(w),p.clone().addScaledVector(v,1.41),p.clone().add(v).sub(w),t,14)
+       }
+     }
+   }
+ }
+ // 出口に向いた壁の木製パネル。冊子、見本の吊り手と木口。つり下げた器具は非操作。
+ const x=8.96,y=f+.864,z=-32.16+4.259
+ const origin=(u,h,a)=>V(x+u,y+h,z+a)
+ const px=origin(-.123,.082,-.167)
+ B.rod(origin(-.123,.082,-.029),origin(-.123,.082,-.211),.0181,0xc69c6c,10,12)
+ B.rod(origin(-.123,.082,-.206),origin(-.123,.082,-.21),.0188,0xe7b97a,3,12)
+ sampleLantern(parent,batch,lantern,mobile,add(px,0,.0176-.376*.777,0),.777,false)
+ B.box(x+.113,y-.126,z-.099,.229,.019,.13,0xc99865,10)
+ B.box(x+.115,y-.012,z-.058,.171,.209,.026,0x244035,14)
+ c.save();c.translate(0,5*U)
+ const bg=c.createLinearGradient(0,0,20,U)
+ bg.addColorStop(0,'#bcdae1');bg.addColorStop(1,'#344646')
+ c.fillStyle=bg;c.fillRect(0,0,184,U)
+ for(let j=0;j<6;j++)for(let i=0;i<49;i++){
+   const top=54+21*j+14*Math.sin(j*5+.19*i)+9*random()
+   rect(4*i,top,4,191-top,['#829b9b','#698888','#3f605d','#344d47','#314939','#1e312a'][j])
+ }
+ text('UNKNOWN',92,84,22,158,'#131d16');text('FOREST',74,111,23,138,'#18281a')
+ rect(94,5,81,15,'#f7cd34');text('サンプル',133,16,10,75)
+ text('冒険の思い出を宝物に',600,67,53,710,'#362319')
+ text('Take home precious memories of the adventure',600,119,29,730,'#362319')
+ c.restore()
+ panel(origin(.115,-.012,-.072),V(-.169,0,0),V(0,.208,0),1,5*U+1,182,U-2)
+ panel(origin(.007,.183,-.033),V(-.351,0,0),V(0,.067,0),230,5*U,749,137)
+ hillMonitor(inkLayer,f)
+ B.finish(parent,'住友館　木の支えと箱の芽',mat)
+ finish()
+}
+function goods(shop,mat,batch,mobile,f,lantern){
  const B=batch(),paper=batch(),pt=(x,y,z)=>V(x,y+f,z)
  const cuboid=(x,y,z,w,h,d,color,kind=0)=>B.box(x,y+f,z,w,h,d,color,kind)
  const canvas=document.createElement('canvas')
@@ -2716,8 +3738,8 @@ function goods(shop,mat,batch,mobile,f){
    c.textAlign='center';c.font='bold '+h+'px sans-serif';c.fillStyle=color;c.fillText(text,x,y)
  }
  // 箱の緑地、銅色の線画、取っ手と窓。小さな日本語の幅は保持し、読めない字は書かない。
- c.fillStyle='#c19670';c.fillRect(0,0,256,512)
- c.fillStyle='#648146';c.fillRect(0,0,256,125);c.beginPath();c.ellipse(128,124,130,54,0,0,twopi);c.fill()
+ c.fillStyle='#dbb58c';c.fillRect(0,0,256,512)
+ c.fillStyle='#80b05e';c.fillRect(0,0,256,125);c.beginPath();c.ellipse(128,124,130,54,0,0,twopi);c.fill()
  writing('UNKNOWN FOREST',128,43,21,'#d99e6c')
  for(let j=0;j<18;j++)line(64+j*7,56,68+j*7,56,'#d7ae72',5)
  c.beginPath();c.ellipse(128,140,51,56,0,0,twopi);c.strokeStyle='#583523';c.lineWidth=8;c.stroke()
@@ -2731,17 +3753,27 @@ function goods(shop,mat,batch,mobile,f){
    }
    for(let j=-2;j<=2;j++)line(128+68*k,282+j*11,128+96*k,282+j*18,'#63311c',2)
  }
- writing('LANTERN',128,449,28,'#211615')
- line(77,466,179,466,'#281813',14)
+ writing('LANTERN',128,449,28,'#311c2b')
+ for(let j=0;j<18;j++)line(88+j*4.6,466,90+j*4.6,466,'#e7b681',4)
+
  // Tシャツは白と霜降りの二色。淡い反復と一行の濃い印刷。
  for(let j=0;j<11;j++)writing('UNKNOWN',379,48+41*j,32,j===6?'#252628':'#eff0ed')
  // 棚の冊子に見える山と白抜きタイトル。
- c.fillStyle='#a1bace';c.fillRect(512,0,256,512)
+ c.fillStyle='#aacade';c.fillRect(512,0,256,512)
  for(let i=0;i<6;i++){
    c.fillStyle=['#829caa','#668590','#536f78','#3d635f','#314f49','#213a2d'][i]
    for(let j=0;j<64;j++){
      const y=122+i*62+Math.sin(j*.12+i*1.34)*45+Math.sin(j*2.18)*9
      c.fillRect(512+j*4,y,4,512-y)
+   }
+ }
+ let bookSeed=7561
+ const r=()=>((bookSeed=(Math.imul(1664525,bookSeed)+1013904223)>>>0)/4294967296)
+ for(let j=0;j<5800;j++){
+   const x=512+r()*253,y=r()*504
+   if(y>179+87*Math.cos(x*.026)||x<563||x>730||y<31){
+     c.fillStyle=['#1a322bae','#37784c95','#95bc6d78','#d4ca6563','#45838190','#0d282798'][j%6]
+     c.beginPath();c.ellipse(x,y,1+r()*7,.8+2.77*r(),j*1.96,0,twopi);c.fill()
    }
  }
  writing('UNKNOWN',640,265,40,'#fafafa');writing('FOREST',617,313,40,'#fafafa')
@@ -2757,15 +3789,17 @@ function goods(shop,mat,batch,mobile,f){
    }
    for(let i=0;i<n;i++)for(let j=0;j<m;j++)B.quad(v(i,j),v(i+1,j),v(i+1,j+1),v(i,j+1),col)
  }
+ samplePrice(shop,batch,lantern,mobile,f,B,print)
  const shelf=[.666,1.106,1.545]
  for(let i=0;i<8;i++){
+   if(i>=3&&i<=5)continue
    const x=1.989+i*.122
    cuboid(x,shelf[2]+.123,-28.716,.113,.246,.114,0xbd8c60)
    print(pt(x,shelf[2]+.123,-28.774),V(-.113,0,0),.246,0)
  }
  for(let i=0;i<3;i++){
    const y=shelf[i]+.028
-   for(const x of [2.088,2.532,2.873])cuboid(x,y,-28.847,.072,.054,.008,0xeee9de)
+   for(const x of (i===2?[2.088,2.873]:[2.088,2.532,2.873]))cuboid(x,y,-28.847,.072,.054,.008,0xeee9de)
    for(const z of [-29.136,-29.612,-29.967])cuboid(2.976,y,z,.011,.053,.075,0xfff7e8)
  }
  for(let i=0;i<6;i++){
@@ -3025,26 +4059,166 @@ function plotDetails(B,mobile,rnd){
    const b=B.vertex(add(p,0,0,.006),color,29)
    B.idx.push(a,b,B.vertex(add(p,.01,h,.024*(rnd()-.5)),color,29))
  }
- // 点群の濃色輪郭。約0.9m角の基部、偏心した細い部分と濃い縦の塊の幅。用途は未確認。
+ // 開いた片持ち傘・苗のトレーと布を掛けた三つの台。柱位置は点群、布と小物は体験記の写真。
+ const dark=0x27272b,al=0xaba9a3,beige=0xefe4c5
  for(const [i,[x,z,h]]of plotPosts.entries()){
-   const y=plotLevel(x,z),dx=i===0?.14:.19
-   const ring=(u,r,a,b)=>V(x+u+Math.cos(a)*r,y+b,z+Math.sin(a)*r*.73)
-   B.box(x,y+.06,z,.89,.154,.89,0x595654,steel)
-   B.box(x,y+.148,z,.59,.039,.56,0x5d5753,steel)
-   B.rod(V(x,y+.137,z),V(x,y+h,z),.047,0x493b30,steel,8,.04)
-   const rows=[[.02,.064,.38],[dx*.68,.17,.65],[dx,.244,1.02],[dx,.243,h-.18],[dx,.221,h-.04],[dx,.19,h]]
-   for(let m=1;m<rows.length;m++){
-     const pt=(j,k)=>{
-       const [u,r,b]=rows[k]
-       return ring(u,r*(j%2?.89:1),j*pi/8,b)
+   const y=plotLevel(x,z),cx=x+1.624,top=y+h
+   const pole=(a,b=0)=>V(x+b,y+a,z)
+   // 接地面だけ地盤の勾配に合わせ、上側を水平にする。重石の上の四隅は張り出した柔らかい輪郭。
+   const rimAt=(i,l,h)=>{
+     const t=i*pi/8,c=Math.cos(t),s=Math.sin(t)
+     const point=V(x+l*Math.sign(c)*Math.pow(Math.abs(c),.434),y+h,z+l*Math.sign(s)*Math.pow(Math.abs(s),.434))
+     if(!h)point.y=plotLevel(point.x,point.z)-.0018
+     return point
+   }
+   for(let j=0;j<16;j++){
+     const a=rimAt(j,.424,0),b=rimAt(j+1,.424,0),c=rimAt(j,.421,.089),d=rimAt(j+1,.421,.089)
+     const e=rimAt(j,.394,.118),g=rimAt(j+1,.394,.118)
+     B.quad(a,b,d,c,0x36333b); B.quad(c,d,g,e,0x504f54);B.idx.push(B.vertex(e,0x2a2a32),B.vertex(g,0x2a2a32),B.vertex(pole(.118),0x2a2a32))
+   }
+   for(const a of [-1,1])for(const v of [-1,1]){
+     const q=V(x+a*.201,y+.136,z+v*.201)
+     B.box(q.x,q.y-.004,q.z,.341,.036,.339,0x332f36)
+     const pressure=(u,w)=>add(q,.169*u,.011+.032*(1.-u*u)*(1.-w*w)+.002*Math.sin(w*8+u*3),.164*w)
+     for(let k=0;k<5;k++)for(let j=0;j<5;j++){
+       const u=k*.4-1,w=j*.4-1
+       B.quad(pressure(u,w),pressure(u+.4,w),pressure(u+.4,w+.4),pressure(u,w+.4),0x39383f)
      }
-     for(let j=0;j<16;j++){
-       const c=j%2?0x544433:0x3a332d
-       B.quad(pt(j,m-1),pt(j,m),pt(j+1,m),pt(j+1,m-1),c)
-       if(m===rows.length-1)B.idx.push(B.vertex(pt(j,m),c),B.vertex(pt(j+1,m),c),B.vertex(V(x+dx,y+h,z),c))
+     for(const j of [-1,1])B.rod(pressure(j,-1),pressure(j,1),.005,0x15151a,0,4)
+     B.quad(pressure(-1,-.07),pressure(0,-.07),pressure(0,.07),pressure(-1,.07),dark)
+     B.quad(pressure(0,-.07),pressure(1,-.07),pressure(1,.07),pressure(0,.07),dark)
+   }
+   B.rod(pole(.118),pole(.194),.098,dark,steel,12,.087)
+   B.rod(pole(.194),pole(h-.22),.039,al,steel,10)
+   B.rod(pole(h-.34),V(cx,top,z),.031,al,steel,7,.024)
+   B.rod(pole(h-.83),pole(h-.219,.562),.018,al,steel,6)
+   B.box(x,y+h-.537,z,.12,.198,.117,dark,steel)
+   B.rod(pole(h-.55,-.048),pole(h-.675,-.134),.014,dark,steel,7)
+   B.rod(pole(h-.675,-.134),pole(h-.741,-.074),.018,dark,steel,7)
+   const centre=V(cx,top-.007,z)
+   // 方形の縁、角の縫いと親骨。路側へ張出さず、見上げた時に中棒のない形式。
+   const edge=[[-1,0],[-1,-1],[0,-1],[1,-1],[1,0],[1,1],[0,1],[-1,1]].map(([a,b])=>add(centre,a*1.304,-.424-.06*Math.abs(a*b),b*1.29))
+   const foot=add(centre,0,-.336,0)
+   B.rod(centre,foot,.034,dark,steel,9,.033)
+   for(let j=0;j<8;j++){
+     const a=edge[j],b=edge[(j+1)%8],m=add(mix(a,b,.5),0,-.032,0),q=mix(centre,a,.491),r=mix(centre,b,.491)
+     const pigment=j%2?beige:0xf7edcd
+     B.idx.push(B.vertex(q,pigment),B.vertex(centre,pigment),B.vertex(r,pigment))
+     B.quad(q,r,b,m,pigment);B.idx.push(B.vertex(m,pigment),B.vertex(q,pigment),B.vertex(a,pigment))
+     B.rod(a,b,.0068,0xb7a781,0,4)
+     B.rod(add(centre,0,-.016,0),add(a,0,-.021,0),.012,0x725f44,steel,5)
+     B.rod(foot,add(q,0,-.016,0),.0092,0x715a43,steel,5)
+   }
+   const tx=-.932,ty=plotLevel(tx,z)+.397
+   const at=(u,v,a=0)=>V(tx+u,ty+a,z+v)
+   for(const sx of [-1,1])for(const sz of [-1,1]){
+     const a=at(sx*.458,sz*.413,-.025)
+     const b=V(a.x,plotLevel(a.x,a.z)-.003,a.z)
+     B.rod(a,b,.017,al,steel,7)
+     B.rod(a,add(b,-sx*.211,.103,0),.008,al,steel,5)
+     B.rod(b,add(b,0,.036,0),.022,dark,steel,6)
+   }
+   B.box(tx,ty-.018,z,1.107,.038,.956,0x5e7046)
+   const cloth=(u,v)=>at(u*.511,v*.443,.009+.00176*Math.sin(15*u+21*v)+.0028*Math.cos(7*u-9*v)+.002*Math.sin(13*u*v))
+   for(let j=0;j<14;j++)for(let k=0;k<14;k++){
+     const u=j/7-1,v=k/7-1
+     B.quad(cloth(u,v),cloth(u+1/7,v),cloth(u+1/7,v+1/7),cloth(u,v+1/7),0xbfc3aa)
+   }
+   const corners=[[-.571,-.491],[-.571,.491],[.571,.491],[.571,-.491]]
+   for(let j=0;j<4;j++){
+     const a=corners[j],b=corners[(j+1)%4]
+     let prev
+     for(let k=0;k<=14;k++){
+       const t=k/14,u=a[0]+(b[0]-a[0])*t,v=a[1]+(b[1]-a[1])*t
+       const drape=.067+.137*Math.pow(Math.abs(2*t-1),3)+.039*rnd()
+       const strip=[cloth(u/.571,v/.491),at(u,v,.003+.009*rnd()),at(u*1.028,v*1.028,-.04-.011*rnd()),at(u*1.046,v*1.046,-.087),at(u*1.064,v*1.064,-drape-.034)]
+       if(prev)for(let r=1;r<5;r++)B.quad(prev[r-1],prev[r],strip[r],strip[r-1],r===4?0x555138:r===3?0x676445:0xc4c9aa)
+       prev=strip
      }
    }
+   const tray=(p,w,l,h,c)=>{
+     // 下の箱は地盤勾配に沿う底、作業台上の受け皿は水平。
+     if(p.y<ty-.22){
+       const base=[[-1,-1],[-1,1],[1,1],[1,-1]].map(([u,v])=>{
+         const a=add(p,u*w*.5,.012,v*l*.5)
+         return [a,V(a.x,plotLevel(a.x,a.z)-.0015,a.z)]
+       })
+       for(let j=0;j<4;j++){
+         const [a,b]=base[j],[d,e]=base[(j+1)%4]
+         B.quad(a,b,e,d,c)
+       }
+       B.quad(...base.map(pair=>pair[0]),c)
+       B.quad(...base.map(pair=>pair[1]),c)
+     }else B.box(p.x,p.y+.006,p.z,w,.012,l,c)
+     for(const j of [-1,1]){
+       const low=p.y<ty-.22?.011:0
+       B.box(p.x+j*(w-.01)*.5,p.y+(h+low)*.5,p.z,.011,h-low,l,c)
+       B.box(p.x,p.y+(h+low)*.5,p.z+j*(l-.011)*.5,w,h-low,.011,c)
+     }
+   }
+   tray(at(.022,.041,.012),.44,.297,.043,dark)
+   tray(at(.031,.035,.057),.418,.277,.065,0x302e31)
+   for(let j=0;j<3;j++){
+     const a=at(-.069+j*.096,.101,.101),b=add(a,0,.056,-.132)
+     B.rod(a,b,.031,0x866745,0,9,.046)
+     B.rod(b,add(b,0,.002,-.006),.037,0x4c3622,0,9)
+   }
+   // 手前の台で鉢の左に重ねた黒い移植ごて。握りと薄い先端を区別。
+   if(i===0){
+     B.rod(at(-.174,.131,.238),at(-.133,.043,.173),.017,dark,steel,7)
+     const socket=at(-.118,.022,.156),spade=at(-.108,-.078,.138)
+     B.quad(socket,add(socket,.013,.004,.009),add(spade,.039,.018,.033),spade,0x474749)
+     B.quad(socket,spade,add(spade,-.039,.018,.033),add(socket,-.013,.004,.009),0x383738)
+   }
+   // 軒の側に並ぶ黒い運搬箱。取手と横桟。正確な数と中のものは未確認。
+   if(i<2)for(const j of (i===0?[-1,0,1]:[0])){
+     const a=-.176,v=z+.412*j,p=V(a,plotLevel(a,v)-.006,v)
+     tray(p,.261,.371,.219,0x242228)
+     for(const h of [.065,.107,.153,.219]){
+       B.box(a-.132,p.y+h,v,.01,.009,.382,0x393842)
+       B.box(a,p.y+h,v+.188,.274,.009,.01,0x393842)
+     }
+     for(const sign of [-1,1]){
+       const x=a+.105*sign
+       B.rod(V(x,p.y+.215,v-.147),V(x,p.y+.215,v+.147),.014,0x48434a,0,6)
+     }
+   }
+   if(i===1){
+     const p=V(-2.219,plotLevel(-2.219,z+.038)-.005,z+.038)
+     tray(p,.365,.428,.103,0x1e1d24)
+     for(let u=0;u<5;u++)for(let j=0;j<6;j++){
+       const a=add(p,(u-2)*.063,.012,(j-2.5)*.065)
+       B.rod(a,add(a,0,.079,0),.018,dark,0,6,.031)
+       B.rod(add(a,0,.079,0),add(a,0,.082,0),.025,0x584438,0,5)
+       if((u+j)%3===1){
+         const b=add(a,.006,.181,.003)
+         B.rod(add(a,0,.08,0),b,.003,0x5b7640,0,3,.001)
+         for(let k=0;k<5;k++){
+           const t=2.4*k,v=add(b,.029*Math.cos(t),-.017*k,.029*Math.sin(t))
+           B.quad(add(b,0,-.018*k,0),v,add(v,0,.017,-.012),add(b,.003,.021-.019*k,0),0x416434)
+         }
+       }
+     }
+   }
+   const basket=at(0,.231);basket.y=plotLevel(basket.x,basket.z)-.002
+   tray(basket,.41,.31,.153,i===1?0xc3b9a4:dark)
+   for(let j=0;j<5;j++)B.box(tx,basket.y+.019+.026*j,z+.391,.412,.01,.004,i===1?0xf1e4cc:0x43414a)
  }
+ // 体験写真の一番手前の重り脇。地面に接した育苗箱と葉。壁面の苗の在庫・植林数には加えない。
+ const x=-2.933,z=-37.763,y=plotLevel(x,z)
+ B.box(x,y+.053,z,.641,.136,.39,0x282629)
+ for(let j=0;j<6;j++)for(let l=0;l<3;l++){
+   const p=V(x-.257+.103*j,y+.107,z-.123+.119*l)
+   B.rod(p,add(p,0,.026,0),.047,dark,0,7)
+   const q=add(p,.026*rnd()-.013,.193+.11*rnd(),.013)
+   B.rod(p,q,.0048,0x746535,0,4,.002)
+   for(let k=0;k<(mobile?14:31);k++){
+     const t=twopi*.381966*k,h=rnd(),r=.065*(1.17-h*.74),a=mix(p,q,h)
+     const b=add(a,r*Math.cos(t),.039,r*Math.sin(t)),m=mix(a,b,.56)
+     B.quad(a,add(m,-.016*Math.sin(t),.016,.016*Math.cos(t)),b,add(m,.016*Math.sin(t),-.009,-.016*Math.cos(t)),[0x29431f,0x638339,0x486e25,0x456b24][k%4])
+   }
+ }
+
 }
 // 9月26日の斜めの見下ろし。近景のみ。鋲や溝の割付は映像からの推定。
 function exitFurniture(B,mobile){
@@ -3155,8 +4329,8 @@ function verge(B,mobile){
 
  function store(){
    const g=merchandise(root,mat,mobile)
-   goods(g,mat,batch,mobile,shopFloor)
+   goods(g,mat,batch,mobile,shopFloor,lantern)
    return g
  }
- return {store,verge}
+ return {store,verge,guideInk,galleryDetail:group=>galleryDetail(group,mat,batch,mobile,lantern,shopFloor)}
 }

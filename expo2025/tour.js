@@ -7,6 +7,7 @@ import {belgiumBarrier} from './belgium-heart.js'
 import {philippinesLevel} from './philippines-visit.js'
 import {exhibitLevel,approachHeight} from './exhibit-route.js'
 import {retailWay} from './australia-retail.js'
+import {manekiBlocked} from './maneki-menus.js'
 import {brazilCourtBlocked} from './brazil-edge.js'
 import {apronBlocks} from './arena-apron.js'
 import {italianKiosksBlocked} from './italian-kiosks.js'
@@ -83,8 +84,16 @@ export const spots=[
 ].map(([name,zone,mode,p,t,fov,mark],index)=>({name,zone,mode,p,t,fov,mark,index,dusk:index===11}))
 export function catalogue(db,guide){
   const direct=new Map([['P12',4],['S20',5],['S13',6]])
+  // 会期の乗り場標と、乗り場へ向かう通路の視点を分ける。
+  const busStops={"A11":["①","西ゲート北ターミナル",[-601.7,1.67,-493.1147],[-599.0569,1.85,-498.9723],52,[-598.778,-498.185]],"A12":["②","西ゲート南停留所",[-421.3266,1.67,-118.3291],[-418.7787,1.32,-110.4442],57,[-417.419,-109.073]],"A13":["③","リング東停留所",[278.2314,1.67,267.6072],[270.9005,1.98,269.0698],56,[271.93,268.99]],"B46-5":["④","東ゲート南停留所",[483.3421,1.67,57.787],[488.8866,1.69,52.5647],64,[489.45,52.397]],"B0-4":["⑤","東ゲート北停留所",[457.5102,1.67,-233.929],[462.7237,1.61,-236.5895],59,[462.529,-235.727]],"A15":["⑥","リング西ターミナル",[-243.5183,1.67,-316.4854],[-243.8151,1.64,-310.3615],61,[-240.741,-300.465]]}
+  const portrait=globalThis.innerWidth<globalThis.innerHeight
   return guide.map(info=>{
     const {name,id,at,code}=info
+    if(busStops[code]){
+      const [number,title,p,t,base,at]=busStops[code]
+      const fov=portrait?Math.min(87,base+19):base
+      return {...info,name:'e Mover '+title,alias:'バス停 バス乗り場 場内バス イームーバー '+number+' '+info.name,at,p,t,street:[p,t],mark:[at[0],3.1,at[1]],mode:'walk',index:-1,fov}
+    }
     if(info.spot!=null)return {...spots[info.spot],...info}
     if(code==='C07'){
       const p=[78.87834,1.67,-245.27982],t=[76.94248,5.27,-233.437]
@@ -333,6 +342,7 @@ export function controls(world,canvas,ui){
     }
     const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
     if(stair!==undefined)return stair!==false
+    if(manekiBlocked(x,z))return false
     if(brazilCourtBlocked(x,z))return false
     const azCourtyard=azFloor(x,z,aim.base.y)
     if(azCourtyard!==undefined&&(azCourtyard===false||az?.hi?.azView))return azCourtyard!==false
@@ -369,6 +379,8 @@ export function controls(world,canvas,ui){
     if(world.parkMist.level(x,z)!==undefined)return !world.parkMist.blocked(x,z)
     if(world.entries.rampLevel(x,z)!==undefined)return !world.entries.blocked(x,z)
     if(world.pergola.block(x,z))return false
+    if(world.westPlay.block(x,z))return false
+    if(world.schoolTents.block(x,z))return false
     if(world.gardenToilet.block(x,z))return false
     const siteAccess=world.toiletSites.access(x,z,aim.base.y)
     if(siteAccess!==undefined)return siteAccess

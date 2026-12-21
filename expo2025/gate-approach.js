@@ -1,4 +1,5 @@
 import {inspectionNotices} from './gate-notices.js'
+import {terminalBays} from './bus-terminal.js'
 import {firstPrint} from './panel-print.js'
 // gates.js と同じ座標系。+z は広場側、+x は門に向かって右。
 // 可動柵は協会団体向け資料75・77頁を基準にした一状態。原図の読めない区間を補わない。
@@ -478,7 +479,7 @@ function district(scene,light,east,flags,openWest=false){
  }
  function block(x,z){
    const a=x-cx,b=z-cz
-   if(Math.abs(a)>260||Math.abs(b)>260)return false
+   if(Math.abs(a)>(east?260:446)||Math.abs(b)>(east?260:355))return false
    const t=cos*a-sin*b,q=sin*a+cos*b
    return blocks.get(Math.floor(t/4)+128*Math.floor(q/4))?.some(r=>t>=r[0]&&t<=r[1]&&q>=r[2]&&q<=r[3])||false
  }
@@ -503,12 +504,14 @@ function district(scene,light,east,flags,openWest=false){
    })
    culvert(S,openWest)
  }else terminal(S)
+ const bays=east?null:terminalBays(S)
  for(const [put,name] of parts){const m=put.add();m.name=name}
  S.occlude.add()
  function update(p,seconds){
    const a=p.x-cx,b=p.z-cz,x=cos*a-sin*b,z=sin*a+cos*b
    const range=Math.hypot(Math.max(0,x-104,-143-x),Math.max(0,15-z,z-(east?181:126)),p.y)
    group.visible=range<540
+   bays?.(x,z,p.y)
    if(group.visible)playFlags(seconds)
    near.visible=range<96
    if(notices)notices(x,z,p.y)

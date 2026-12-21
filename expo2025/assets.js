@@ -1,6 +1,8 @@
 // 変換/版指定.mjs で生成
 const hashes={
-  "model/grove-8_m2.dat": "46b7ef1d10",
+  "model/grove-6_m5.dat": "db4c03555a",
+  "model/grove-5_m5.dat": "48fb519e0d",
+  "model/grove-8_m2.dat": "c7381b4e9a",
   "model/grove-8_m1.dat": "8ca65d7917",
   "model/grove-7_m3.dat": "d58850ec66",
   "model/grove-7_m2.dat": "026eb98472",
@@ -28,7 +30,7 @@ const hashes={
   "model/grove-2_m2.dat": "b33c696773",
   "model/grove-1_2.dat": "33c04d1b90",
   "model/grove-1_1.dat": "324b39d720",
-  "model/grove-1_m6.dat": "66bac40e31",
+  "model/grove-1_m6.dat": "c7f2690c9a",
   "model/grove-1_m5.dat": "9238c65bce",
   "model/grove-1_m3.dat": "38b461add3",
   "model/grove-1_m2.dat": "17ef31b0c2",

@@ -16,6 +16,8 @@ import {jellyHill} from './jelly-hill.js'
 import {jellyVerge} from './jelly-verge.js'
 import {surveyedUtilities} from './surveyed-utilities.js'
 import {megaCanvas} from './mega-canvas.js'
+import {westGarden} from './west-shabon.js'
+import {groupShelters} from './rest-tents.js'
 import {gardenRestroom} from './garden-restroom.js'
 import {stonePergola} from './stone-pergola.js'
 import {cornerSlats} from './corner-slats.js'
@@ -149,6 +151,8 @@ import {registration} from './registration.js'
 import {staff} from './score.js'
 import {osaka} from './osaka.js'
 import {ntt} from './ntt.js'
+import {shopColumns} from './shop-columns.js'
+import {manekiMenus} from './maneki-menus.js'
 import {portals,withoutOldGates} from './gates.js'
 import {america} from './america.js'
 import {swiss} from './swiss.js'
@@ -288,6 +292,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   await sideMarbles(scene,light,ring)
   italyLeft(scene,ring,light)
   const austria=await staff(scene,light,ring,gateSigns)
+  const updateShopColumns=shopColumns(scene,light,mobile,ring)
+  const updateManeki=manekiMenus(scene,light,mobile,ring)
   const gateways=await portals(scene,light)
   progress(84)
   const eastOuter=outerStage(scene,light,guide,mobile)
@@ -319,6 +325,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const craft=await joinery(scene,light)
   const turkiye=turkiyeFront(scene,light)
   const pergola=stonePergola(scene,light,terrainMap.ground,stoneData)
+  const westPlay=westGarden(scene,light,terrainMap.ground,mobile)
+  const schoolTents=groupShelters(scene,light,terrainMap.ground,mobile)
   const gardenToilet=gardenRestroom(scene,light,terrainMap.ground)
   const toiletSites=siteFittings(scene,light,terrainMap.ground)
   skyFacilities(scene,light,ring,toiletSites)
@@ -664,6 +672,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     drinks.update(camera.position)
     byGroup['11']?.hi?.luxShops?.(camera.position)
     pergola.update(camera.position)
+    westPlay.update(camera.position,seconds)
+    schoolTents.update(camera.position)
     gardenToilet.update(camera.position)
     toiletSites.update(camera.position)
     helvetia.update(camera.position)
@@ -688,6 +698,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     byGroup['77']?.hi?.exhibitView?.(camera.position)
     byGroup['4']?.hi?.azView?.(camera.position,seconds)
     austria.update(camera.position,!!byGroup['52']?.hi)
+    updateShopColumns(camera.position)
+    updateManeki(camera.position)
     gateways.update(camera.position,seconds)
     // 携帯の最初の一枚は選んだ入口の原寸近景で描く。次の区画は初回コンパイル後に選ぶ。
     if(!film && !(initial&&mobile) && now-last>.42){
@@ -786,5 +798,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,detailBusy,detail,db,groups,guide,fittings}
+  return {netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,westPlay,schoolTents,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,detailBusy,detail,db,groups,guide,fittings}
 }
