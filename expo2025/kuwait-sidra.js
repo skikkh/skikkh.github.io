@@ -8,6 +8,14 @@ const finishShell=`
  float sun27=.745+.157*diffuse+.101*N.y;
  vec3 spot27=mix(vec3(.38,.288,.22),vec3(.884,.728,.502),smoothstep(.02,2.,y));
  rgb=col*sun27*mix(vec3(1.),spot27,late);
+ if(y>.018&&y<.034&&z>32.19&&z<56.01&&N.y>.8){
+  float edge27=12.535-.952*exp(-.085*(z-45.45)*(z-45.45));
+  float glow27=exp(-8.*abs(edge27-x))*smoothstep(40.5,42.75,z);
+  float apron27=smoothstep(53.4,56.,z);
+  vec3 tone27=mix(vec3(.294,.27,.299),vec3(.277,.233,.236),apron27);
+  rgb=mix(vec3(.814,.743,.655),tone27+vec3(.46,.287,.13)*glow27,late);
+  rgb+=vec3(.044*grain27(floor(vec2(x,z)*167.)));
+ }
  if(k>.5)rgb+=vec3(.24*glint+.32*gleam27);
  if(k>1.5)rgb=col*(1.13+.58*late);
  if(k>2.5){

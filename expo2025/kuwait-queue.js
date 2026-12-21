@@ -1,8 +1,94 @@
-// 公式10-3に見える仮設だけ。通行判定に使わない。
 import * as T from './lib/three.module.min.js'
+import {parts27,location27} from './kuwait-parts.js'
+
+// 205の下端を側面の稜線順にたどる。左の行列の奥と右のカフェ脇だけ。
+// 右端は設計写真 RH3219_0002 の段差、0093 の光と影を基準にした近似。
+function planterFeet(ring,light){
+ const src=ring.find(m=>m.userData.group===205&&m.geometry.attributes.position.count===51185)
+ if(!src)return
+ const p=src.geometry.attributes.position
+ const footprints=[
+  [8542,8543,8773,8774,8775,8776,8777,8778,8735,8736,8737,8738,8739,8740,8741,8742,
+   8743,8744,8745,8746,8747,8748,8749,8750,8751,8752,8753,8754,8755,8756,8757,8758,
+   8759,8779,8760,8761,8762,8763,8780,8764,8765,8766,8767,8768,8781,8769,8770,8771,
+   8772,8545,8546,8723,8725,8727,8729,8731,8733,8552,8551,8555,8557,8559,8561,8563,
+   8565,8567,8569,8571,8573,8575,8577,8579,8581,8583,8585,8587,8589,8591,8593,8595,
+   8597,8599,8601,8603,8605,8607,8610,8611,8613,8615,8617,8619,8621,8623,8625,8627,
+   8629,8631,8633,8635,8637,8640,8641,8644,8645,8648,8649,8651,8654],
+  [16084,16085,16103,16100,16088,16089,16104,16105,16106,16107,16108,16109,16110,16111,16112,16113,
+   16114,16115,16116,16117,16118,16119,16120,16121,16122,16123,16124,16125,16126,16127,16128,16129,
+   16130,16131,16132,16133,16134,16135,16136,16137,16138,16101,16102]
+ ]
+ const {face,box,finish}=parts27(ring,light,src)
+ for(const ids of footprints){
+  const pts=ids.map(i=>location27(p.getX(i),p.getZ(i)))
+  const right=pts[0][0]>0
+  if(ids.some((i,j)=>{
+   const [x,z]=pts[j]
+   return Math.abs(p.getY(i)-.26742)>.001||(right?x<11.56||x>13.67||z<34.78||z>58.77:x< -14.1||x> -10.97||z<21.4||z>46.65)
+  }))continue
+  const n=ids.length
+  const index=src.geometry.index
+  if(right){
+   if(!index||index.count<3*32310||index.getX(32002*3)!==16084)continue
+   if(index.array.subarray(32002*3,32310*3).some(i=>i<16084||i>16239))continue
+  }
+  // 各辺から内側へ平行移動。出隅と入隅で隣接辺を同一点に結ぶ。
+  const normals=pts.map(([x,z],i)=>{
+   const [a,b]=pts[(i+1)%n],r=Math.hypot(a-x,b-z)
+   return [(z-b)/r,(a-x)/r]
+  })
+  const foot=pts.map(([x,z],i)=>{
+   const [a,b]=normals[(i+n-1)%n],[u,v]=normals[i]
+   const w=(right?.043:.028)/(1+a*u+b*v)
+   return [x+w*(a+u),Math.min(58.626,z+w*(b+v))]
+  })
+  const plinth=[.786,.78,.751,right?1:0]
+  const point=(j,h)=>[foot[j][0],h,foot[j][1]]
+  for(let i=0;i<n;i++){
+   p.setY(ids[i],.134)
+   const j=(i+1)%n
+   face(plinth,point(i,-.022),point(j,-.022),point(j,.135),point(i,.135))
+  }
+  if(right){
+   // 外壁をこの一周に限り台座と同じ局所照明へ移す。端面は両側だけが手前に出る。
+   const stone=[.954,.948,.906,2]
+   const outer=i=>{
+    const [x,z]=location27(p.getX(i),p.getZ(i))
+    return [x,p.getY(i),Math.min(58.669,z)]
+   }
+   for(let j=32002*3;j<32310*3;j+=3){
+    const a=index.getX(j),b=index.getX(j+1),c=index.getX(j+2)
+    face(stone,outer(a),outer(b),outer(c))
+    index.setX(j+1,a);index.setX(j+2,a)
+   }
+   index.needsUpdate=true
+   for(const x of [13.266,13.595]){
+    box(stone,x,.485,58.707,.125,.702,.098)
+    box(plinth,x,.056,58.67,.053,.158,.1)
+   }
+  }
+ }
+ p.needsUpdate=true
+ finish('花壇左右の台座',190,`
+  float foot27=smoothstep(.004,.05,y)*(1.-.39*smoothstep(.085,.135,y));
+  rgb=col*(.59+.26*diffuse)*(.65+.35*foot27)*mix(vec3(1.),vec3(.366,.348,.366),late);
+  float strip27=exp(-abs(y-.119)*27.);
+  if(k>.5&&k<1.5)rgb+=vec3(1.,.757,.461)*late*(.417+strip27*1.33);
+  if(k>1.5){
+   float occlusion27=.86+.14*smoothstep(.124,.359,y);
+   vec3 wall27=col*(.77+.183*diffuse+.054*N.y);
+   vec3 spill27=vec3(.263,.256,.309)+vec3(.23,.116,.042)*exp(-abs(y-.13)*8.);
+   rgb=mix(wall27,spill27,late)*occlusion27;
+  }
+ `)
+}
+
+// 公式10-3に見える仮設だけ。通行判定に使わない。
 export function kuwaitQueue(ring,light){
  const name='P27 前庭・10-3の案内列'
  if(ring.some(m=>m.name===name))return
+ planterFeet(ring,light)
  const P=[],C=[],I=[],v=(x,y,z)=>new T.Vector3(x,y,z)
  const r=2.652454*Math.PI/180,f=324/Math.tan(77.5575*Math.PI/360)
  function ground(u,y){

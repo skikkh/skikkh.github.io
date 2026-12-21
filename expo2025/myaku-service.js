@@ -80,7 +80,6 @@ export function myakuService(meshes,light){
   box(u,1.573,1.302,.096,.114,.031,edge)
  }
  // 角の白い箱の外側。側板の上端の掛け金、掲示の台紙と下の点検蓋。
- // 写真の文字と図面そのものは再現しない。
  box(.031,2.387,.843,.019,.085,.126,edge)
  box(.032,1.479,.843,.013,.653,.474,0xe8e7e2)
  box(.031,.188,.84,.015,.187,.772,trim)
@@ -109,9 +108,81 @@ export function myakuService(meshes,light){
    J.push(k,k+1,k+2,k,k+2,k+3)
   }
  }
+ const body=J.length
+ // 5月23日 5208秒、東側から見た掲示。上の二段と下の図を別枠とし、本文は行別に濃淡を保つ。
+ function notice(){
+  const quad=(depth,color,x0,y0,x1,y1,x2,y2,x3,y3)=>{
+   const k=P.length/3
+   for(const [x,t]of [[x0,y0],[x1,y1],[x2,y2],[x3,y3]])point(.024-depth*.00065,1.801-t*.00461,1.073-x*.00460,color)
+   J.push(k,k+2,k+1,k,k+3,k+2)
+  }
+  const draw=(z,col,x,y,w,h)=>quad(z,col,x,y,x+w,y,x+w,y+h,x,y+h)
+  draw(0,0xf2eee8,0,0,100,70)
+  draw(0,0xf2efeb,0,72,100,68)
+  const ink=[0,0xb0aca9,0x716e6c,0x39363a]
+  const levels='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._'
+  for(const [x,y,w,seq] of [
+   [7,5,80,'05554lpkEk0k0kkkF4004FkAkgkkkk4ppl44kkkkkkll0klGq'],
+   [7,11,84,'005lll5lllpFFGFl50ll5l5lp4lkll4l1lllllkklllllFFFlll'],
+   [7,17,56,'gklllll000kllFFFFFFFpFpllllllllBl0'],
+   [7,23,83,'AkgkkEAkkgkVkEkkEkkkg00AAgEkkkkEkkkkkkkkEUEEEEUUEEk'],
+   [7,28,15,'FllFkl000'],
+   [7,40,83,'FFkAk000kk1l0AAkEkkk0kkAAg00gBgAAkgggg0gkkkkgglGFgg'],
+   [7,46,84,'lllFk00000lBkFBklkkkAZVFVFFFZZFl00AEEkkFVVVEEZZVAkk'],
+   [7,52,26,'kkkFAkkgFkgAAAg0'],
+   [12,57,38,'FFFFFFkkp0kkA.ZEkEEZZZF'],
+   [12,63,69,'FFVZFZ.VZVFVk00kFkkkkFBkkkFFAEZZZVFVZZVBkk']
+  ]){
+   for(let row=0;row<3;row++){
+    const tone=i=>levels.indexOf(seq[i])>>(4-2*row)&3
+    for(let i=0;i<seq.length;){
+     let j=i+1
+     while(j<seq.length&&tone(j)===tone(i))j++
+     if(tone(i))draw(1,ink[tone(i)],x+w*i/seq.length,y-1.84+row*1.22,w*(j-i)/seq.length-.07,1.21)
+     i=j
+    }
+   }
+  }
+  // 図の外周と色分け。縮尺と凡例の語句は断定しない。
+  draw(1,0x334846,3,74,20,7)
+  draw(2,0xbdc2b5,4,76,16,3)
+  draw(1,0x215449,23,75,23,2.2)
+  const green=0x325b51
+  quad(1,green,3,90,32,86,44,110,3,117)
+  quad(2,0x79a595,4,91,16,89,17,94,4,96)
+  quad(2,0x649789,19,89,30,87,32,93,21,95)
+  quad(2,0xbac4b6,5,98,27,94,30,101,8,109)
+  quad(2,0x679484,29,95,36,97,38,104,32,100)
+  quad(2,green,4,112,42,108,45,130,4,129)
+  quad(3,0x7fb0a0,8,113,35,103,41,110,18,123)
+  quad(3,0x4d8474,4,113,11,116,17,129,6,127)
+  quad(5,0x781328,19,122,38,110,44,118,23,130)
+  quad(3,green,43,109,63,119,60,130,34,129)
+  quad(4,0x85a596,44,116,57,120,55,126,42,123)
+  quad(4,0x560e1b,58,120,63,119,61,129,56,129)
+  quad(4,0x6b9d8a,39,125,48,127,46,129,35,128)
+  // 右上の青空と建物の帯、下の小図2枚、最下行。
+  draw(1,0x1d2e4c,46,74,51,22)
+  quad(2,0x426499,47,76,94,75,96,82,48,81)
+  quad(3,0x9facc1,76,81,84,76,90,78,86,81)
+  draw(2,0x26272b,47,84,50,12)
+  draw(3,0x4f4348,72,86,23,2)
+  draw(3,0x52474a,77,89,3,6)
+  draw(3,0x61494d,93,89,2,6)
+  draw(1,0x969590,46,96,51,6)
+  draw(1,0xd4adb0,76,102,21,11)
+  draw(2,0x83555c,76,102,2,10)
+  draw(2,0x6b454b,94,102,2,10)
+  draw(1,0xbba5a2,62,112,12,1.6)
+  draw(1,0xb77b84,76,117,21,13)
+  quad(2,0x743538,76,117,93,118,95,123,84,121)
+  quad(2,0x863d47,76,127,91,124,95,127,76,130)
+  draw(1,0xd0b6b6,12,132,61,6)
+ }
+ notice()
+ const printed=J.length
  const g=new T.BufferGeometry()
  for(const [nm,c,n]of [['position',P,3],['color',C,3],['uv',U,2]])g.setAttribute(nm,new T.Float32BufferAttribute(c,n))
- const body=J.length
  J.push(...guards)
  g.setIndex(J)
  const m=light.material(0,null,[1,1,1],true)
@@ -136,7 +207,9 @@ export function myakuService(meshes,light){
   const eye=camera.matrixWorld.elements,x=eye[12]-281.9,z=eye[14]-48.91
   const u=Math.max(0,Math.abs(a*x+b*z)-2.34),v=a*z-b*x
   const near=material===m&&camera.isPerspectiveCamera&&v>0&&3.48*camera.projectionMatrix.elements[5]*v>u*u+v*v
-  g.setDrawRange(0,near?J.length:body)
+  const dx=eye[12]-289.10,dz=eye[14]-51.02
+  const show=material===m&&dx*a+dz*b>0&&dx*dx+dz*dz+(eye[13]-1.48)**2<100
+  g.setDrawRange(0,near?J.length:show?printed:body)
  }
  shell.userData.group=47;shell.name='添付7 背面の角形装置と配管'
  meshes.push(shell)

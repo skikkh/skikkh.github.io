@@ -1,3 +1,5 @@
+import {inRoom,courtBlocked,deck,edge} from './usa-path.js'
+import {arcade,openings} from './usa-court.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade} from './light.js'
 import {unpack} from './data.js'
@@ -110,7 +112,8 @@ vec3 courtyardLight(vec3 eye,float power,float direct){
   float d=-Q.z;
   float width=12.267-.13824*d;
   float left=width+Q.x-.373,right=width-Q.x-2.118;
-  float planks=Q.x/.144;
+  float rear=smoothstep(35.,36.,d);
+  float planks=mix(Q.x,d,rear)/.144;
   float grain=texture2D(wood,vec2(d*.258,Q.x*1.758)).r;
   float joint=line(planks,.021)*.66+line((d+.827*floor(planks))/3.74,.00043)*.44;
   float variation=sin(floor(planks)*13.2+floor((d+.827*floor(planks))/3.74)*7.);
@@ -123,13 +126,17 @@ vec3 courtyardLight(vec3 eye,float power,float direct){
   vec3 light=vec3(.099,.094,.112)+indirect*vec3(.128,.102,.128)*(1.-smoothstep(20.,32.,d));
   light+=vec3(1.,.641,.286)*foot*.588*(1.-smoothstep(31.,34.,d));
   light+=vec3(.44,.431,.53)*exp(-d*1.82)*sat(3.68-abs(Q.x));
-  float glow=max(exp(-length(vec2(d-42.,left))*.39),exp(-length(vec2(d-42.,right))*.39));
+  float glow=max(exp(-length(vec2(d-43.5,width+Q.x))*.69),exp(-length(vec2(max(0.,abs(d-48.7)-5.3),width-Q.x))*.82));
+  float aisle=smoothstep(55.,57.,d)*(1.-smoothstep(78.,81.,d));
+  light+=vec3(.149,.081,.035)*aisle;
+  light+=vec3(.08,.054,.19)*exp(-abs(d-50.)*.37)*exp(-abs(width+Q.x)*.38);
   light+=vec3(.638,.478,.318)*glow;
   light+=vec3(.183,.126,.079)*shade;
   vec3 cBack=vec3(.24,.164,.106)*power*exp(-abs(d-40.)*.17);
   light+=cBack;
-  float occ=smoothstep(.008,.541,min(left,abs(right)));
+  float occ=smoothstep(.008,.541,mix(min(left,abs(right)),width-abs(Q.x),rear));
   c=mix(c,light*v,power);
+  c*=1.-.21*rear*(1.-smoothstep(.3,2.5,width-abs(Q.x)));
   return c*(.741+.259*occ);
 }
 vec3 soffit(vec3 eye,float power){
@@ -221,6 +228,7 @@ void main(){
         slots=mix(slots,.617,smoothstep(.266,.798,fwidth(t/pitch)));
         if(k==4&&d<27.29&&Q.z> -27.06)slots=.063;
         albedo*=.421+.579*slots;
+        if(k==4)albedo=mix(albedo,vec3(.239,.243,.260)*lamella*(.31+.69*slots),smoothstep(27.,36.,d));
         if(t>9.94&&t<10.35&&k==0)albedo=vec3(.381,.411,.479);
       }else if(k==11)albedo=vec3(.43,.318,.251)*(.827+.43*stain)*(.65+.35*top);
       else if(k==12)albedo=vec3(.096,.092,.112);
@@ -234,6 +242,12 @@ void main(){
       vec3 spill=wall(-side,d/27.3,.362,6.)*exp(-abs(t-3.98)*.47)*(1.-outer)*(.31+.29*power);
       color=albedo*(illumination+spill+warm*bright*.873);
       float behind=smoothstep(32.,39.,d)*(1.-smoothstep(43.,56.,d));
+      if(k==4&&d>36.){
+        float slot11=fract(t/pitch);
+        float edge11=exp(-abs(slot11-.72)*13.)*(1.-smoothstep(.44,1.14,fwidth(t/pitch)));
+        color+=(vec3(.077,.092,.131)*edge11+vec3(.034,.034,.038)*stain)*(1.-power);
+        if(d>56.)color+=warm*power*.44*exp(-abs(Q.y-1.05)*1.45)*(.35+.28*lamella+.57*edge11);
+      }
       if(k==4)color+=behind*warm*power*(.056+.183*exp(-abs(Q.y-2.35)*.58))*lamella;
       if(k==17)color+=vec3(1.16,.96,.322)*(.19+.131*sin(Q.y*9.+Q.z*12.))*power+vec3(.306,.224,.106)*bright;
     }
@@ -304,14 +318,6 @@ function wings(root,detail,material,light,mobile){
     for(let i=0;i<33;i++)add(11,13.66,.066+.1188*i,.051,27.31,.071,.101)
     for(let i=0;i<56;i++)add(11,.71,3.986+.1188*i,.051,1.419,.071,.101)
     for(let i=0;i<17;i++)trim(12,(i+.5)*1.602,1.96,.014,.041,3.919,.025)
-    // キューブを抜けた位置。写真のガラスと上枠の見える範囲で止める。
-    const mid=42.33
-    add(20,mid,2.475,.032,5.36,2.7,.052)
-    add(12,mid,3.887,.103,5.52,.164,.209)
-    add(12,mid,1.141,.06,5.41,.042,.104)
-    for(const a of [-2.66,-1.335,0,1.335,2.66])add(12,mid+a,2.473,.083,.064,2.69,.105)
-    for(const a of [-1.925,-.64,.64,1.925])trim(14,mid+a,3.794,.146,.091,.021,.093)
-    light.rig.line(world(...point(39.69,3.715,.18)),world(...point(44.97,3.715,.18)),[2.386,1.469,.575],5.54,.38,1.)
     const y=side>0?1.378:.035
     const start=side>0?2.945:.536,end=side>0?34.5:35.12
     const wide=side>0?1.126:.312
@@ -364,7 +370,13 @@ export async function america(renderer,scene,light,low,ring,mobile){
     vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide
   })
   const shell=[]
-  for(let i=0;i<packed.length;i+=4)shell.push(packed[i]*.001,packed[i+1]*.001,packed[i+2]/320,packed[i+3])
+  for(let i=0;i<packed.length;i+=4){
+    // P11 の内側の六面だけを差し替える。共用47番タイルと外周の三角形は保持。
+    const face=Math.floor(i/12)
+    if(face===1215||face===1217||face===1218||face===1222||face===1224||face===1225)continue
+    shell.push(packed[i]*.001,packed[i+1]*.001,packed[i+2]/320,packed[i+3])
+  }
+  openings(shell)
   for(const side of [-1,1]){
     const q=(d,y)=>[side*(12.267-.13694*d-.99058*.118),y,-.99058*d+.13694*.118,6]
     const a=q(1.445,3.977),b=q(27.309,3.977),f=q(1.445,10.622),g=q(27.309,10.622)
@@ -377,6 +389,7 @@ export async function america(renderer,scene,light,low,ring,mobile){
   wings(root,detail,material,light,mobile)
   lineOfQueue(detail,material)
   removeShell(low,false)
+  const showCourt=arcade(root,light,mobile,rise)
   scene.add(root)
   const center=new T.Vector3(...world(0,6,-14.6))
   const options={auto:-1,space:0,blue:1,flag:2}
@@ -386,6 +399,7 @@ export async function america(renderer,scene,light,low,ring,mobile){
     split(key,meshes){if(key==='47')removeShell(meshes,true)},
     setMode(name){if(Object.hasOwn(options,name))mode=options[name]},
     update(camera,seconds){
+      showCourt(camera)
       const distance=center.distanceTo(camera.position)
       detail.visible=distance<(mobile?66:93)
       panels.draw(seconds,mode<0?(light.uniforms.night.value>.5?1:0):mode,distance)
@@ -402,7 +416,7 @@ const columns=[
   [.45,[-10.68,-12.93,-14.79,-17.13,-19.39,-21.67,-24.12,-26.59,-28.82,-31.13]]
 ]
 // 実測ボクセルの地表層19→27。中庭の木デッキのみ。広場 (z >= 0) は含めない。
-const section=[[0,.016],[36,1.078],[44,1.126],[56,1.202],[78,.38],[88.25,.23]]
+const section=[[0,.016],[36,1.078],[42,deck],[56,deck],[78,.38],[88.25,.23]]
 function rise(d){
   for(let i=1;i<section.length;i++)if(d<=section[i][0]){
     const [x,a]=section[i-1],[y,b]=section[i]
@@ -412,7 +426,7 @@ function rise(d){
 function courtyard(x,z){
   const u=x-x0,v=z-z0
   const d=-s*u-c*v,a=c*u-s*v
-  if(d>=0&&d<=88.25&&Math.abs(a)<=12.267-.13824*d)return [a,d]
+  if(d>=0&&d<=88.25&&(Math.abs(a)<=edge(d)||inRoom(a,d)))return [a,d]
 }
 export function usaLevel(x,z){
   const q=courtyard(x,z)
@@ -422,7 +436,8 @@ export function usaBlocked(x,z){
   const q=courtyard(x,z)
   if(!q)return false
   const [a,d]=q
-  const width=12.267-.13824*d
+  if(d>=36)return courtBlocked(a,d)
+  const width=edge(d)
   if(width-Math.abs(a)<.34)return true
   if(a>width-2.38&&d>1.89&&d<33.93)return true
   if(a<.79-width&&d<34.7)return true

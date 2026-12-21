@@ -1,5 +1,3 @@
-// クウェート館小庇の外側一列と内側の5灯。正面実写の中心を下面に戻した取付位置と、その三角形の勾配。
-// 配線・点灯演出は含めない。
 import {court27,finish27} from './kuwait-court.js'
 import {service27} from './kuwait-service.js'
 import {display27} from './kuwait-display.js'
@@ -8,102 +6,212 @@ import {dining27} from './kuwait-sidra.js'
 import {sand27} from './kuwait-hall.js'
 import {pearl27} from './kuwait-pearl.js'
 import * as T from './lib/three.module.min.js'
-const row=[[1.0921,3.9532,52.7724,0,0.157,0.6587],
- [1.6528,4.3531,53.2906,0,0.1307,0.56],
- [1.9433,4.4801,53.4965,0,0.0653,0.4795],
- [2.2263,4.5798,53.672,0,0.0359,0.4115],
- [2.7566,4.7022,53.9421,1,0.007,0.3641],
- [3.4478,4.8011,54.2327,0,-0.0217,0.4028],
- [4.1999,4.8574,54.4465,0,-0.0473,0.3723],
- [4.8743,4.8586,54.5566,1,-0.0713,0.3685],
- [5.4792,4.8219,54.5924,0,-0.0922,0.3777],
- [5.9686,4.7656,54.576,0,-0.1053,0.3892],
- [6.5388,4.6865,54.5229,0,-0.1215,0.3442],
- [7.157,4.5462,54.421,0,-0.2112,0.4339],
- [8.024,4.1873,54.1239,1,-0.3556,0.5774]]
-// 公式10-3と別0軒の内列。奥縁から115mm控えた位置の下面勾配。
-const innerRow=[[3.24499,3.87752,49.25322,0.0,0.13175,-0.0568],[4.51045,3.98301,49.11477,0.0,0.03669,-0.06462],[5.60885,3.99911,49.23805,0.0,0.00291,-0.06068],[6.97866,3.93125,49.66072,0.0,-0.04365,-0.12225],[7.97138,3.77247,50.26395,0.0,-0.13016,-0.14066]]
+// 演奏26・27・28の下面、RH3219_0002の正面と0093の夜景。
+// 位置は前後の縁の三角形へ戻した値。吊り長、姿勢、配線の曲げは画像からの近似。
+import {parts27,turn} from './kuwait-parts.js'
+const front27=[[.66,'筐体'],[1.0921,'首振'],[1.6528,'丸'],[1.9433,'首振'],[2.2263,'丸'],[2.7566,'筐体'],[3.4478,'丸'],[4.1999,'丸'],[4.8743,'筐体'],[5.4792,'丸'],[5.9686,'首振'],[6.5388,'丸'],[7.157,'首振'],[8.024,'筐体']]
+const back27=[[3.245,'首振'],[4.51,'丸'],[5.609,'首振'],[6.979,'丸'],[7.971,'首振']]
+const backEdge27=[[.4562,3.0367,51.0938],[.6451,3.0929,50.6611],[.7804,3.16,50.4766],[1.1445,3.3212,50.1334],[1.547,3.4772,49.8356],[1.978,3.6214,49.5844],[2.436,3.7404,49.3803],[2.9097,3.8352,49.2202],[3.395,3.9059,49.1015],[3.8887,3.9529,49.025],[4.3883,3.9863,48.9937],[4.887,4.0031,49.0184],[5.4257,4.0077,49.088],[5.9576,4.0031,49.1898],[6.4397,3.9863,49.3224],[6.9046,3.9532,49.5077],[7.3491,3.9059,49.7358],[7.7744,3.8352,50.0001],[8.1744,3.7406,50.3024],[8.5426,3.6214,50.6384],[8.8749,3.4774,51.0115],[9.1655,3.3214,51.4194],[9.4016,3.16,51.8597],[9.4733,3.0932,52.0786],[9.5177,3.0367,52.5481]]
+const equipment27=`
+ float sheen27=pow(sat(dot(reflect(-V,N),sun)),22.);
+ rgb=col*(.782+.196*diffuse+.058*N.y)*mix(vec3(1.),vec3(.739,.596,.508),late);
+ if(k>.5&&k<1.5)rgb+=vec3(.144*glint+.245*sheen27)*(1.-.56*late);
+ vec2 rate27=vec2(dFdx(U.y),dFdy(U.y));
+ vec2 step27=vec2(dFdx(y),dFdy(y))*192.;
+ if(k>1.5&&k<2.5){
+  // 白いパンチング面。画素より細かくなる距離では穴の面積率に移す。
+  vec2 holes27=vec2(U.y,y*192.);
+  holes27.x+=.5*mod(floor(holes27.y),2.);
+  float area27=max(length(rate27),length(step27));
+  float mask27=smoothstep(.237,.397,length(fract(holes27)-.5));
+  rgb*=mix(.43+.57*mask27,.769,smoothstep(.3,1.,area27));
+ }
+ if(k>2.5&&k<3.5){
+  float lines27=smoothstep(.136,.235,abs(fract(U.y)-.5));
+  rgb*=mix(.29+.71*lines27,.731,smoothstep(.29,.92,length(rate27)));
+ }
+ if(k>3.5){
+  rgb+=vec3(.08,.104,.135)*(.13+glint)+vec3(.053)*sheen27;
+  if(k>4.5&&k<5.5)rgb=mix(rgb,vec3(3.16,2.58,1.93),late);
+  if(k>5.5)rgb=mix(rgb,vec3(.795,.69,.54),late);
+ }
+`
+function rig27(meshes,light,base,lip,name){
+ const {beam,face,grid,finish}=parts27(meshes,light,base)
+ const white=[.937,.944,.945],edge=[.73,.743,.749,1],rail=[.805,.816,.821,1],shadow=[.305,.31,.33],cable=[.062,.065,.07],grille=[.889,.898,.906,2],vent=[.912,.923,.926,3]
+ const vector=(...q)=>new T.Vector3(...q)
+ const add=(p,a,r)=>p.clone().addScaledVector(a,r)
+ const dir=(a,b)=>b.clone().sub(a).normalize()
+ const rod=(col,a,b,r,n=6)=>beam(col,a.toArray(),b.toArray(),r,n)
+ // 同じ支持枠の局所基底で、曲がった庇に合わせて全体を傾ける。
+ function basis(origin,X,Y,Z){
+  return (a,b,h)=>origin.clone().addScaledVector(X,a).addScaledVector(Y,b).addScaledVector(Z,h)
+ }
+ function slab(mat,at,u,y,z,w,h,d){
+  const corners=[[-1,-1],[-1,1],[1,1],[1,-1]]
+  const plate=l=>corners.map(([i,j])=>at(u+w*i*.5,y+h*l*.5,z+d*j*.5).toArray())
+  const a=plate(-1),b=plate(1)
+  face(mat,...a);face(mat,...b)
+  for(let i=0;i<4;i++){const j=(i+1)%4;face(mat,a[i],a[j],b[j],b[i])}
+ }
+ function wire(a,mid,b){
+  let p=a
+  for(let i=1;i<=5;i++){
+   const t=i/5,q=a.clone().lerp(mid,t).lerp(mid.clone().lerp(b,t),t)
+   rod(cable,p,q,.005,4);p=q
+  }
+ }
+ function row(devices,edgePoints,inner){
+  const railPts=edgePoints.map(([u,y,z])=>vector(u,y+.009,z+(inner?.042:-.041)))
+  // 横架管、上側の細い縁と結束。幕側の支持部材に重なる位置まで通す。
+  const tube=inner?.052:.064,up=vector(0,1,0)
+  for(let i=1;i<railPts.length;i++){
+   const a=railPts[i-1],b=railPts[i],axis=dir(a,b)
+   const out=vector(-axis.z,0,axis.x).normalize().multiplyScalar(inner?-1:1)
+   const top=t=>add(add(t,out,tube+.023),up,.124)
+   rod(white,add(a,axis,-.013),add(b,axis,.013),tube,10)
+   rod(edge,top(a),top(b),.012)
+   for(const k of [0,.5]){
+    const p=a.clone().lerp(b,k)
+    rod(rail,add(p,axis,-.011),add(p,axis,.011),tube+.004,10)
+    rod(rail,add(p,out,tube*.84),top(p),.009,5)
+   }
+  }
+  for(const [u,kind]of devices){
+   const j=railPts.findIndex(p=>p.x>u),a=railPts[j-1],b=railPts[j]
+   const origin=a.clone().lerp(b,(u-a.x)/(b.x-a.x))
+   const X=dir(a,b),Z=vector(-X.z,0,X.x).normalize(),D=Z.clone().cross(X).negate()
+   const wide=kind==='筐体',moving=kind==='首振'
+   const pivot=wide?.384:moving?.36:.283
+   const width=wide?.282:moving?.137:.127
+   const at=basis(origin,X,D,Z)
+   const root=at(0,pivot,0)
+   const steel=wide?edge:white
+   const yoke=wide?.11:moving?.202:.114
+   // 吊り金具と首振り灯の上部に見える黒い制御面。
+   slab(shadow,at,0,.074,0,wide?.143:.097,.067,.082)
+   if(moving){
+    slab(white,at,0,.128,0,.225,.079,.153)
+    slab(cable,at,0,.128,.079,.18,.052,.006)
+    slab(shadow,at,0,.128,.083,.054,.029,.004)
+    for(const x of [-.068,.054,.07])slab(rail,at,x,.128,.084,.008,.009,.005)
+    rod(edge,at(0,.162,0),at(0,.199,0),.045,10)
+   }
+   const thick=moving?.036:.013,depth=moving?.071:wide?.066:.042
+   slab(steel,at,0,yoke,0,width*2+thick,thick,depth)
+   for(const sign of [-1,1]){
+    const x=sign*width
+    slab(steel,at,x,(yoke+pivot)*.5,0,thick,pivot-yoke+.034,depth)
+    rod(edge,at(x-sign*.031,pivot,0),at(x+sign*.009,pivot,0),.026,10)
+    rod(shadow,at(x+sign*.008,pivot,0),at(x+sign*.021,pivot,0),.009,6)
+    const center=at(x+sign*.021,pivot,0)
+    face(shadow,...Array.from({length:6},(_,k)=>add(add(center,D,.009*Math.cos(k*turn/6)),Z,.009*Math.sin(k*turn/6)).toArray()))
+   }
+   // 正面から見える傾き。奥列と左右で照射方向が異なる。
+   const tilt=wide?1.08:inner?.534:moving?(u<3?.415:-.61):-1.018
+   const F=D.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(Z,Math.sin(tilt))
+   const Y=F.clone().cross(X)
+   const head=basis(root,X,Y,F)
+   if(wide){
+    // 横長の筐体は背面が絞られ、白い網は前へ回り込む。
+    const profile=[[-.126,.114],[-.126,-.046],[-.081,-.139],[.081,-.139],[.126,-.046],[.126,.114],[.113,.137],[-.113,.137]]
+    const side=x=>profile.map(([h,z])=>head(x,h,z).toArray())
+    const left=side(-.269),right=side(.269)
+    face(white,...left);face(white,...right)
+    for(let n=0;n<8;n++){
+     const k=(n+1)%8
+     if(n!==6)face(n<5?white:edge,left[n],left[k],right[k],right[n])
+     else face(grille,[...left[n],0],[...left[k],0],[...right[k],104],[...right[n],104])
+    }
+    slab(cable,head,-.25,0,.14,.019,.047,.005)
+    slab(edge,at,0,.129,0,.46,.019,.047)
+    for(const x of [-.188,.188])rod(rail,at(x,.001,0),at(x,.112,0),.012)
+    wire(head(-.105,0,-.134),at(-.208,.047,-.173),at(-.169,.041,0))
+    continue
+   }
+   // 放熱溝の帯、段付き鏡胴と奥まった発光面。
+   function ring(r,z,a){return head(r*Math.cos(a*turn),r*Math.sin(a*turn),z).toArray()}
+   function band(mat,r,z,s,h,lines=0){
+    grid(mat,20,1,(a,t)=>[...ring(t?s:r,t?h:z,a),a*lines])
+   }
+   function disk(mat,x,y,z,r,n){
+    face(mat,...Array.from({length:n},(_,l)=>head(x+r*Math.cos(turn*l/n),y+r*Math.sin(turn*l/n),z).toArray()))
+   }
+   const lit=moving&&(inner||u<3)
+   disk(edge,0,0,-.125,.099,20)
+   band(white,.099,-.125,.11,-.103)
+   band(vent,.11,-.103,.11,-.037,moving?24:64)
+   band(white,.111,-.037,.111,.057)
+   band(edge,.111,.057,.113,.062)
+   band(white,.113,.062,.113,.112)
+   band(rail,.113,.112,.103,.122)
+   band(cable,.103,.122,.099,.106)
+   disk(lit?[.806,.808,.792,5]:moving?edge:cable,0,0,.106,.1,20)
+   const lens=lit?[.094,.107,.139,5]:[.079,.089,.111,4]
+   for(const n of [3,9])for(let l=0;l<n;l++){
+    const a=turn*l/n-Math.PI/2,r=n===3?.028:.072
+    disk(lens,r*Math.cos(a),r*Math.sin(a),.108,.021,9)
+   }
+   for(const x of [-.036,.036]){
+    rod(cable,head(x,.025,-.125),head(x,.025,-.148),.008)
+    wire(head(x,.025,-.148),at(x*1.9,.033,.076),at(x,.041,-.012))
+   }
+  }
+ }
+ row(front27,lip,false)
+ row(back27,backEdge27,true)
+ // RH3219_0002 と BeWunder 64で共通に見える舞台床の機器。
+ // 写真間で入れ替わるマイク・調整卓や映像モニターは置かない。
+ const black=[.068,.074,.086],panel=[.81,.84,.885,6]
+ const floor=(x,z,a)=>basis(vector(x,.332,z),vector(Math.cos(a),0,Math.sin(a)),vector(0,1,0),vector(-Math.sin(a),0,Math.cos(a)))
+ // 背の曲面に沿う4本。黒い枠の下部に箱と背面の配線。
+ for(const [x,z,a]of [[1.873,51.153,-.426],[3.292,50.721,-.19],[6.84,50.963,.49],[7.953,52.196,.884]]){
+  const at=floor(x,z,a)
+  slab(black,at,0,.024,0,.235,.048,.231)
+  slab(black,at,0,.484,0,.088,.896,.068)
+  slab(black,at,0,.269,-.066,.079,.432,.068)
+  slab(panel,at,0,.489,.035,.049,.843,.008)
+  wire(at(.029,.612,-.031),at(.083,.531,-.103),at(.025,.421,-.074))
+ }
+ // 横置きの灯具は舞台の見切りから少し内側に置く。
+ for(const [x,z,a]of [[3.14,55.193,.434],[7.111,55.441,-.468]]){
+  const at=floor(x,z,a)
+  slab(black,at,0,.075,0,.934,.092,.095)
+  for(const j of [-.39,.39])slab(shadow,at,j,.017,0,.053,.034,.145)
+  for(let i=0;i<18;i++){
+   const x=(i-8.5)*.051
+   face(rail,...Array.from({length:8},(_,j)=>at(x+.017*Math.cos(j*turn/8),.078+.017*Math.sin(j*turn/8),.049).toArray()))
+  }
+ }
+ // 側面の白い筐体と二段の手掛かり。音響機種・出力は不明。
+ for(const [x,z,a]of [[1.736,52.527,-.26],[8.122,53.453,.193]]){
+  const at=floor(x,z,a)
+  slab(white,at,0,.269,0,.382,.538,.549)
+  slab(edge,at,0,.272,-.276,.363,.512,.006)
+  for(const y of [.118,.419]){
+   const slot=[]
+   for(const sign of [-1,1])for(let k=0;k<=6;k++){
+    const t=Math.PI*(k/6-.5)
+    slot.push(at(-sign*(.054+.045*Math.cos(t)),y-.045*sign*Math.sin(t),.276).toArray())
+   }
+   face(cable,...slot)
+  }
+ }
+ finish(name,56,equipment27)
+}
+
 export function kuwaitRim(meshes,light){
- const name='P27 小庇前縁の吊下げ器具'
+ const name='小庇前縁の吊下げ器具'
  const base=meshes.find(m=>m.userData.label==='3-52-0')
- if(!base||meshes.some(m=>m.name===name))return
+ if(!base||meshes.some(m=>m.name==='P27 '+name))return
  const x=99.24571991,z=26.77737045,s=-.30447328,c=.95252088
  const {index,attributes:{position,venue}}=base.geometry,k=index.array[8436*3]
  if(k==null)return
  const X=position.getX(k)-x,Z=position.getZ(k)-z
  if(Math.hypot(X*c-Z*s-6.204,position.getY(k)-4.781,X*s+Z*c-54.679)>.003)return
- const P=[],C=[],J=[],body=[.71,.708,.687],stem=[.23,.245,.254],rim=[.53,.54,.53],lens=[.065,.068,.072]
- for(const [u,y,d,wide,sx,sz]of [...row,...innerRow]){
-  function face(rgb,...corners){
-   const i=P.length/3
-   for(const [a,b,h]of corners){
-    P.push(x+c*(a+u)+s*(h+d),y+b+base.position.y,z-s*(a+u)+c*(h+d))
-    C.push(...rgb)
-   }
-   for(let j=2;j<corners.length;j++)J.push(i,i+j-1,i+j)
-  }
-  function box(w,h,top,bottom,color,cap,offset=0){
-   const ends=[[-w,-h],[-w,h],[w,h],[w,-h]]
-   for(const p of ends)p[0]+=offset
-   const upper=ends.map(([a,b])=>[a,cap?top:top+a*sx+b*sz,b])
-   const lower=ends.map(([a,b])=>[a,bottom,b])
-   for(let i=0;i<4;i++){
-    const j=(i+1)%4
-    face(color,upper[i],lower[i],lower[j],upper[j])
-   }
-   if(cap){face(color,...upper);face(rim,...lower.reverse())}
-  }
-  const top=wide?-.247:-.164
-  // 別0軒・写真2軒。上部の横金物から両脇へ回り込む支持材。
-  const width=wide?.298:.119
-  box(.038,.037,.008,top+.067,stem,false)
-  box(width+.021,.034,top+.078,top+.055,rim,true)
-  for(const sign of [-1,1]){
-   box(.011,.034,top+.055,top-.114,rim,true,sign*(width+.010))
-  }
-  if(wide){
-   box(.298,.148,top,top-.262,body,true)
-  }else{
-   const ring=(r,h)=>Array.from({length:10},(_,i)=>[r*Math.sin(Math.PI*i/5),h,r*Math.cos(Math.PI*i/5)])
-   const A=ring(.119,top),B=ring(.119,top-.234),D=ring(.088,top-.216)
-   face(body,...A)
-   for(let i=0;i<10;i++){
-    const j=(i+1)%10
-    face(body,A[i],B[i],B[j],A[j]);face(rim,B[i],D[i],D[j],B[j])
-   }
-   face(lens,...D.reverse())
-  }
- }
  // 実写庇と別0軒。厚さ150mmの軒先の上縁と下縁を別の見切りにする。
  const lip=[[0.3753,3.1533,51.6354],[0.3994,3.2716,51.8867],[0.4841,3.4078,52.125],[0.5957,3.5723,52.3461],[0.8983,3.9038,52.7437],[1.2492,4.1938,53.1003],[1.6294,4.4259,53.426],[2.043,4.5875,53.7068],[2.4822,4.7014,53.9452],[2.9363,4.7811,54.1553],[3.3996,4.8458,54.3411],[3.8756,4.8916,54.4971],[4.5346,4.9134,54.6395],[5.2048,4.8916,54.7099],[5.7044,4.8458,54.7107],[6.204,4.7811,54.6795],[6.7008,4.7014,54.6234],[7.1939,4.5875,54.5343],[7.6745,4.4259,54.3956],[8.1368,4.194,54.205],[8.5821,3.9041,53.9771],[8.9926,3.5723,53.6939],[9.1688,3.4081,53.5199],[9.3242,3.2716,53.3183],[9.4258,3.1536,53.0868],[9.4871,3.0888,52.8468]]
- for(const height of [.009,.141]){
-  let last
-  for(const [i,[u,y,v]]of lip.entries()){
-   const a=lip[Math.max(i-1,0)],b=lip[Math.min(i+1,lip.length-1)]
-   const du=b[0]-a[0],dv=b[2]-a[2],len=Math.hypot(du,dv)
-   const start=P.length/3
-   for(const [out,h]of [[-.003,-.009],[.014,-.009],[.014,.009],[-.003,.009]]){
-    const A=u-out*dv/len,B=v+out*du/len
-    P.push(x+c*A+s*B,y+height+h+base.position.y,z-s*A+c*B)
-    C.push(...rim)
-   }
-   if(last!==undefined)for(let k=0;k<3;k++)J.push(last+k,start+k,start+k+1,last+k,start+k+1,last+k+1)
-   last=start
-  }
- }
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(P,3))
- g.setAttribute('color',new T.Float32BufferAttribute(C,3))
- g.setAttribute('uv',new T.Float32BufferAttribute(new Float32Array(P.length/3*2),2))
- g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(P.length/3).fill(venue.getX(k)),1))
- g.setIndex(J);g.computeVertexNormals();g.computeBoundingBox()
- const m=new T.Mesh(g,light.material(0,null,[1,1,1],true,true,52)),eye=new T.Vector3()
- m.name=name;m.userData.group=52
- m.onBeforeRender=(_renderer,_scene,camera)=>{
-  eye.setFromMatrixPosition(camera.matrixWorld)
-  g.setDrawRange(0,g.boundingBox.distanceToPoint(eye)<32?J.length:0)
- }
- meshes.push(m)
+ rig27(meshes,light,base,lip,name)
  // 別0軒と夜の14.63秒。26点の下端から隣接する下面96面だけを選び、外側の白い膜と器具を分ける。
  const roofFaces=[7862,7863,8180,8181,8182,8183,8184,8185,8186,8187,8188,8189,8190,8194,8196,8198,8200,8202,8206,8207,8208,8210,8213,8214,8217,8218,8219,8223,8224,8225,8226,8227,8228,8229,8230,8231,8233,8239,8240,8241,8248,8250,8252,8254,8256,8264,8265,8266,8269,8270,8272,8273,8274,8275,8277,8280,8282,8287,8288,8289,8290,8291,8293,8299,8301,8302,8303,8309,8314,8315,8316,8317,8318,8328,8329,8330,8331,8332,8333,8334,8335,8346,8347,8348,8349,8375,8376,8389,8390,8417,8418,8419,9847,9848,9849,9850]
  if(index.count<3*(roofFaces.at(-1)+1)||!base.material.uniforms.tex?.value)return
@@ -125,7 +233,7 @@ export function kuwaitRim(meshes,light){
  const mat=light.material(0,base.material.uniforms.tex.value,undefined,false,true,52)
  const tag='fixtures=facadeLight(P,n,view,base,sampleGrit);'
  if(!mat.fragmentShader.includes(tag))return
- mat.fragmentShader=mat.fragmentShader.replace(tag,tag+' fixtures=mix(fixtures,vec3(.92,.79,.59)*(.12+.52*base),.73);')
+ mat.fragmentShader=mat.fragmentShader.replace(tag,tag+' fixtures=mix(fixtures,vec3(1.02,.92,.765)*(.31+.69*base),.83);')
  const canopy=new T.Mesh(soffit,mat)
  canopy.position.copy(base.position);canopy.userData.group=52;canopy.name='P27 小庇下面'
  for(const j of roofFaces)index.array[3*j+1]=index.array[3*j+2]=index.array[3*j]

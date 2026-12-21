@@ -199,8 +199,59 @@ export function commonsCOpen(scene,light){
  box(20.46,1.376,-4.128,1.107,1.042,.02,0x84989a,2)
  box(35.834,1.45,-4.98,2.982,2.87,.07,0xb4b6b6,2)
  box(35.74,1.628,-4.935,.806,2.34,.067,0x437572,2)
- // 夜の右扉上の白い小掲示は字を確定できない。
- box(33.801,1.812,.002,.337,.224,.008,0xc3c1b7)
+ // 右の開口は夜690・692秒の一枚開き。「出口」は6月20日の二枚開きの左扉で判読。
+ // 2917秒の別の入口では、左隣の小窓と蝶番の間に小字の紙。前面は扉Z=-.022。
+ const exitLetters={"出":[126,116,[[[16,106,16,63,54,63,55,62,55,22,54,21,25,21,24,22,25,52,11,52,11,1,24,1,25,8,99,8,101,1,114,1,113,9,114,52,100,52,100,22,99,21,69,21,68,22,68,62,69,63,110,63,109,64,109,103,110,106,96,106,96,76,95,75,69,75,68,76,69,116,55,116,54,115,55,114,55,76,54,75,30,75,29,76,29,105,30,106]]]],"口":[126,104,[[[14,104,14,4,13,2,28,2,29,11,96,11,97,2,112,2,111,6,111,100,112,103,111,104,110,103,15,103],[28,89,29,90,96,90,97,89,97,25,96,24,29,24,28,25]]]],"EXIT":[319,103,[[[233,103,233,85,263,85,264,84,264,1,285,1,285,84,286,85,316,85,316,103]],[[199,103,199,1,221,1,221,103]],[[95,103,128,54,93,1,117,1,140,36,163,1,189,1,153,54,186,103,162,103,141,71,136,77,121,103]],[[10,103,10,1,87,1,87,19,33,19,32,20,32,44,33,45,81,45,81,62,33,62,32,63,32,84,33,85,86,85,86,103]]]]}
+ function notice(x,y,z,w,h,side=false){
+  function poly(color,rings,layer=1){
+   const pts=rings.map(src=>{
+    const line=[]
+    for(let i=0;i<src.length;i+=2)line.push(new T.Vector2(Math.fround(w*(src[i]/1000-.5)),Math.fround(h*(.5-src[i+1]/1000))))
+    return line
+   })
+   const start=P.length/3,tris=T.ShapeUtils.triangulateShape(pts[0],pts.slice(1))
+   for(const line of pts)for(const p of line){
+    const offset=.0015*layer
+    P.push(side?x-offset:x+p.x,y+p.y,side?z+p.x:z+offset)
+    C.push((color>>16)/255,((color>>8)&255)/255,(color&255)/255)
+    U.push(0,0)
+   }
+   for(const tri of tris)I.push(start+tri[0],start+tri[1],start+tri[2])
+  }
+  function rect(c,u,v,b,q,level=1){poly(c,[[u,v,u+b,v,u+b,v+q,u,v+q]],level)}
+  function mask(u,v,b,q,n,m,bits){
+   const tones=[0,0xbcbbb1,0x9c9d9d,0x666871],chars='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._'
+   for(let j=0;j<m;j++){
+    const tone=i=>{
+     const s=i+j*n
+     return chars.indexOf(bits[(s/3)|0])>>((2-s%3)*2)&3
+    }
+    for(let i=0,k;i<n;i=k){
+     const a=tone(i)
+     k=i+1
+     while(k<n&&tone(k)===a)k++
+     if(a)rect(tones[a],u+b*i/n,v+q*j/m,b*(k-i)/n,q/m)
+    }
+   }
+  }
+  function glyph(t,u,v,b,q){
+   const [l,h,loops]=exitLetters[t]
+   for(const rings of loops)poly(0x242d3a,rings.map(line=>line.map((e,i)=>i%2?v+(h-e)*q/h:u+e*b/l)))
+  }
+  rect(0xd4d2c9,0,0,1000,1000,0)
+  if(side)return {mask}
+  poly(0x294f73,[[43,55,81,99,113,196,126,300,103,425,55,497]])
+  poly(0x20466e,[[895,40,943,40,941,319,912,266,895,171]])
+  poly(0xb62038,[[773,948,792,848,825,780,870,724,932,675,931,948]])
+  return {glyph,mask,rect}
+ }
+ const exit=notice(33.725,1.842,-.017,.432,.307)
+ exit.glyph('出',220,232,209,274);exit.glyph('口',545,223,202,282);exit.glyph('EXIT',374,653,235,104)
+ const sheet=notice(18.058,1.463,-.017,.404,.326)
+ for(const row of [[320,277,344,110,22,5,"000000000000000lllg000qGGFlg06G.GFll0"],[315,444,370,67,25,3,"00000000000000000lllllll0"],[125,609,675,67,42,3,"00000000000000k5llllllllllll0001g000004000"],[317,713,326,55,23,3,"000000005llllll01g00000"]])sheet.mask(...row)
+ for(const y of [-65,974])sheet.rect(0xbabbb7,259,y,556,95)
+ // 開いた右扉の内側。690秒で上半分を確認。下は手前の人に隠れる。
+ notice(36.125,1.839,.8,.421,.30,true).mask(50,66,900,607,10,12,"g1lQ01p006w05FglulhjqkgShpdlBngk4Q01u00n")
  // 夜690・692秒。ガラスの奥の青白い上帯と横長の照明。右の縦長面は既設の位置で色のみ調整。
  for(const [x,w,h,col] of [[24.12,3.72,.77,0x318ac1],[28.74,3.72,.68,0xc6dbe7],[33.54,3.72,.71,0x74acbf]]){
   box(x,2.872-h*.5,-5.304,w,h,.031,col,9)

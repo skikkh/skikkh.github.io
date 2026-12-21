@@ -563,7 +563,10 @@ export function controls(world,canvas,ui){
     setRide(null)
     stop();point=spot;moved=false
     travel=0;distance.textContent='0 m'
-    aim=pose(spot)
+    // クウェート館の正面は、縦画面では両翼が入る前庭から始める。館内からの移動先はそのまま。
+    const front=spot.code==='P27'&&spot.mode==='walk'&&spot.p===spot.street?.[0]&&spot.p[0]===90.42&&innerWidth<innerHeight*1.1
+    aim=pose(front?{...spot,p:[84,1.69,112.8],t:[87,1.69,70],fov:55}:spot)
+    if(front)aim.fit={side:.467,base:55,maxFov:104}
     optical=normal=0
     // 東西の像を選んだ最初の歩行視点。画面の横幅に収まる位置までだけ後退する。
     if((spot.code==='MY-E'||spot.code==='MY-W')&&spot.mode==='walk'&&spot.p===spot.street?.[0]){

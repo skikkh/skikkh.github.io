@@ -125,7 +125,7 @@ function lettering(){
 }
 
 // 橋本組の施工担当者取材。テント生地4色、7通りの長さ。色値と寸法比・順序は施工写真に基づく推定。
-const ash=[[.88,.821,.733],[.73,.513,.318],[.459,.237,.152],[.237,.134,.103]]
+const ash=[[.86,.835,.795],[.733,.588,.468],[.505,.351,.289],[.283,.189,.164]]
 const bladeLength=[.39,.52,.64,.76,.90,1.05,1.23]
 const iron=[.037,.044,.05],oak=[.68,.387,.19]
 function rng(n){
@@ -176,7 +176,7 @@ export function hungarySign(ring,light){
   const i=I[j],x=p.getX(i),y=p.getY(i),z=p.getZ(i)
   if(x< -152.02||x> -150.04||y<-.02||y>8.16||z<26.74||z>27.52)return
  }
- const {quad,box,finish}=parts(),rnd=rng(116)
+ const {quad,box,finish}=parts(),rnd=rng(116),fabric=parts(),lens=[]
  const at=(u,h,w=0)=>[-151.952+.9563*u+.292*w,h,27.503-.292*u+.9563*w]
  const side=(u,h,w)=>at(u+1.478+.03946*h,h,w)
  const d=(l,r,h0,h1,c=iron)=>box(at,l,r,h0,h1,-.172,-.008,c)
@@ -203,12 +203,14 @@ export function hungarySign(ring,light){
  for(const [l,r0,r1,b,t,rows,cols]of [[.18,.95,.95,3.146,5.293,8,8],[1.034,1.707,1.797,5.785,8.102,9,8]]){
   for(let i=0;i<rows;i++){
    const right=r1+(r0-r1)*i/rows,h=t-(t-b)*i/rows-.022
-   quad(at(l,h,-.09),at(right,h,-.09),at(right,h+.007,-.09),at(l,h+.007,-.09),iron)
+   fabric.quad(at(l,h,-.09),at(right,h,-.09),at(right,h+.007,-.09),at(l,h+.007,-.09),iron)
+   lens.push(right-l,.007)
    for(let j=0;j<cols;j++){
     const w=(right-l)/cols,x=l+w*(j+.5),half=w*(.27+rnd()*.17)
     const y=h-((t-b)/rows)*bladeLength[Math.floor(rnd()*bladeLength.length)],z=-.083+.046*(rnd()-.5),dx=(rnd()-.5)*.04
     const color=ash[Math.floor(rnd()*ash.length)]
-    quad(at(x-half+dx,y,z+.011),at(x+half+dx,y,z-.01),at(x+half,h,-.09),at(x-half,h,-.09),color,-3)
+    lens.push(half*2,h-y)
+    fabric.quad(at(x-half+dx,y,z+.011),at(x+half+dx,y,z-.01),at(x+half,h,-.09),at(x-half,h,-.09),color,((i*8+j)*.618034)%1)
    }
   }
  }
@@ -225,7 +227,18 @@ export function hungarySign(ring,light){
  const sign=finish(mat,name)
  for(let j=44244*3;j<44326*3;j+=3)I[j+1]=I[j+2]=I[j]
  index.needsUpdate=true
- ring.push(sign)
+ // 館名板の二つの開口も、横線材から下げた同色の短冊。文字の面にはかけない。
+ const fabricSign=fabric.finish(clothSurface(light),'S16 館名の隣の短冊')
+ const g=fabricSign.geometry,ends=new Int16Array(lens.length*4)
+ for(let k=0;k<lens.length;k+=2)for(let j=0;j<4;j++){
+  const a=2*k+j
+  ends[2*a]=(j===0||j===3?-1:1)*Math.round(lens[k]*2048)
+  ends[2*a+1]=(j<2?-1:1)*Math.round(lens[k+1]*2048)
+  g.attributes.normal.setXYZ(a,-.292,0,-.9563)
+ }
+ g.setAttribute('clothEnd',new T.BufferAttribute(ends,2))
+ fabricSign.renderOrder=4
+ ring.push(sign,fabricSign)
 }
 
 // UENOA・丸八テントの取付写真。横ワイヤーに異なる長さのテント片を掛ける。
@@ -233,7 +246,7 @@ export function hungarySign(ring,light){
 function lamellae(point,drop,lift,light){
  const spans=[5591,5595,5641,5671,5697,5721,5773,5797,5833,5855,5977,5993,8175,8206,8280,8294,8308,8399,8435]
  const cells=[]
- let area=0,sum=0
+ let area=0,sum=0,frontCount=0
  for(const id of spans){
   const row=[]
   for(let f=id;f<id+2;f++)for(let j=0;j<3;j++){
@@ -247,21 +260,28 @@ function lamellae(point,drop,lift,light){
   if(a.distanceToSquared(c)+b.distanceToSquared(d)>a.distanceToSquared(d)+b.distanceToSquared(c))[c,d]=[d,c]
   const width=(Math.hypot(a.x-b.x,a.z-b.z)+Math.hypot(c.x-d.x,c.z-d.z))*.5
   const h=(c.y+d.y-b.y-a.y)*.5,rows=Math.round(h/.345)
-  cells.push({a,b,c,d,width,h,rows})
-  area+=width*h;sum+=rows
+  // 2cUHe1rqIiI 32.966秒の正面を補正。1列の周期数は上部で約92、下部で約85。
+  const front=id===5797
+  if(front)for(let j=0;j<rows;j++)frontCount+=Math.round(92-7*j/(rows-1))
+  else area+=width*h
+  cells.push({a,b,c,d,width,h,rows,front})
+  sum+=rows
   const back=id===5591?5877:id===5773?5763:id===5641?5644:id+2
   for(const k of [id,id+1,back,id===5641?5646:back+1])drop.push(3*k)
  }
  const total=35500,N=total+sum,xyz=new Float32Array(12*N),uv=new Float32Array(8*N),colors=new Uint8Array(12*N),ix=new Uint32Array(6*N)
  const rand=rng(8702)
- const axis=new Int8Array(12*N)
+ const axis=new Int8Array(12*N),ends=new Int16Array(8*N)
  let nx=0,nz=0
  let count=0,spent=0,taken=0
  function make(r,s,t,u,color,factor,kind){
   const k=count*4
+  const hw=Math.abs((t.x-u.x)*nz-(t.z-u.z)*nx)/254
   for(let j=0;j<4;j++){
    const p=j===0?r:j===1?s:j===2?t:u,id=k+j
    xyz[id*3]=p.x;xyz[id*3+1]=p.y+lift;xyz[id*3+2]=p.z
+   ends[id*2]=(j===0||j===3?-1:1)*Math.min(32760,Math.round(hw*4096))
+   ends[id*2+1]=(j<2?-1:1)*Math.round(Math.abs(u.y-r.y)*2048)
    axis[id*3]=nx;axis[id*3+2]=nz
    uv[id*2]=kind;uv[id*2+1]=j>1?1:0
    const brightness=kind<0?1:factor*(j<2?1:.88)
@@ -272,7 +292,7 @@ function lamellae(point,drop,lift,light){
  }
  // 不規則な長さと折れ癖を個々の四角形に持たせる。上下の列を板で閉じない。
  const r=new T.Vector3(),s=r.clone(),t=r.clone(),u=r.clone()
- for(const {a,b,c,d,width,h,rows}of cells){
+ for(const {a,b,c,d,width,h,rows,front}of cells){
   const rowArea=width*h/rows,normal=new T.Vector3(d.z-c.z,0,c.x-d.x).normalize()
   nx=Math.round(normal.x*127);nz=Math.round(normal.z*127)
   const L=a.clone(),R=b.clone(),L2=a.clone(),R2=b.clone()
@@ -282,10 +302,10 @@ function lamellae(point,drop,lift,light){
    L2.lerpVectors(c,a,top+1/rows);R2.lerpVectors(d,b,top+1/rows)
    r.copy(L);s.copy(R);r.y+=.006;s.y+=.006
    make(L,R,s,r,iron,1,-1)
-   const num=Math.round((spent+=rowArea)*total/area)-taken
-   taken+=num
+   const num=front?Math.round(92-7*j/(rows-1)):Math.round((spent+=rowArea)*(total-frontCount)/area)-taken
+   if(!front)taken+=num
    for(let i=0;i<num;i++){
-    const mid=(i+.43+rand()*.14)/num,half=(.329+.049*rand())/num,slip=(rand()-.5)*.42/num
+    const mid=(i+.43+rand()*.14)/num,half=(.316+.066*rand())/num,slip=(rand()-.5)*.285/num
     const lean=.076*(rand()-.5),tip=.038*(rand()-.5),length=bladeLength[Math.floor(rand()*bladeLength.length)]
     t.lerpVectors(L,R,mid+half);u.lerpVectors(L,R,mid-half)
     r.lerpVectors(L2,R2,mid-half+slip).lerp(u,1-length).addScaledVector(normal,lean+tip)
@@ -299,19 +319,52 @@ function lamellae(point,drop,lift,light){
  g.setAttribute('position',new T.BufferAttribute(xyz,3));g.setAttribute('uv',new T.BufferAttribute(uv,2))
  g.setAttribute('color',new T.BufferAttribute(colors,3,true));g.setIndex(new T.BufferAttribute(ix,1))
  g.setAttribute('normal',new T.BufferAttribute(axis,3,true))
- g.computeBoundingSphere();g.boundingSphere.radius+=.08
+ g.setAttribute('clothEnd',new T.BufferAttribute(ends,2))
+ g.computeBoundingSphere();g.boundingSphere.radius+=.16
+ const m=new T.Mesh(g,clothSurface(light))
+ m.renderOrder=4
+ m.name='S16 西・正面・東・中庭の短冊とワイヤー';m.userData.group=67
+ return m
+}
+
+function clothSurface(light){
  const mat=light.material(0,null,[1,1,1],true)
- // 支持ワイヤーと上辺を固定。風の位相は列の座標で共有し、自由端の長さと向きで揺れを変える。
- mat.vertexShader='uniform float time;\n'+mat.vertexShader.replace('  P=world.xyz;',`
+ // ワイヤーと上辺は固定。幕の先を列に沿った弱い風でたわませる。
+ // 各辺を画面で約1.7画素広げ、その画素内で生地が覆う面積だけを合成。
+ // 真横から細く見える時にも、奥の窓や空を隠さない。
+ mat.transparent=true;mat.depthWrite=false;mat.forceSinglePass=true
+ mat.uniforms.clothPixels={value:new T.Vector2(1,1)}
+ const frame=new T.Vector4()
+ mat.onBeforeRender=renderer=>{
+  renderer.getCurrentViewport(frame)
+  mat.uniforms.clothPixels.value.set(frame.z*.5,frame.w*.5)
+ }
+ mat.vertexShader='uniform float time;uniform vec2 clothPixels;attribute vec2 clothEnd;varying vec4 coverageBox;\n'+mat.vertexShader.replace('  P=world.xyz;',`
   if(uv.y<.5&&uv.x>=0.){
-    float phase=dot(world.xz,vec2(.71,-1.08))+world.y*.57;
-    float gust=sin(phase-time*1.82)*.58+sin(8.2*uv.x+phase*1.5+time*3.86)*.38;
-    float fall=.013+.033*uv.x;
-    world.xz+=normal.xz*gust*fall;
-    world.y+=gust*gust*fall*.12;
+    float phase=dot(world.xz,vec2(.84,-.97))+world.y*.88;
+    float gust=.6*sin(phase-time*1.87)+.34*sin(8.2*uv.x+phase*1.5+time*(3.61+uv.x));
+    float bend=gust*(.0038+.025*pow(uv.x,3.));
+    world.xz+=normal.xz*bend;
+    world.y+=bend*bend*2.6;
   }
-  P=world.xyz;`)
- mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
+  P=world.xyz;`).replace('gl_Position=projectionMatrix*viewMatrix*world;',`
+  mat4 viewClip=projectionMatrix*viewMatrix;
+  vec4 clip=viewClip*world;
+  vec4 ds=viewClip*vec4(-toolNormal.z,0.,toolNormal.x,0.);
+  vec4 dt=viewClip[1];
+  vec2 ndc=clip.xy/max(.018,clip.w);
+  vec2 hs=(ds.xy-ndc*ds.w)*clothPixels;
+  vec2 ht=(dt.xy-ndc*dt.w)*clothPixels;
+  float jac=abs(hs.x*ht.y-hs.y*ht.x);
+  vec2 dim=max(vec2(.0001),vec2(length(hs),length(ht)));
+  vec2 extent=abs(clothEnd)*(jac/(4096.*max(.018,clip.w)))/dim.yx;
+  vec2 side=sign(clothEnd);
+  float sq=jac/(dim.x*dim.y);
+  float spread=1.66/max(.33,sq);
+  vec2 delta=(hs*(side.x/dim.x)+ht*(side.y/dim.y))*spread;
+  gl_Position=vec4(clip.xy+clip.w*delta/clothPixels,clip.zw);
+  coverageBox=vec4(side*(extent+spread*sq),extent);`)
+ mat.fragmentShader='varying vec4 coverageBox;\n'+mat.fragmentShader.replace('if(any(isnan(result))',`
    if(U.x>=0.){
     float seam=1.-smoothstep(.028,.045+min(.15,fwidth(U.y)),abs(U.y-.945));
     float side=abs(dot(n,view)),back=abs(dot(n,sun));
@@ -319,14 +372,17 @@ function lamellae(point,drop,lift,light){
     float floorLamp=exp(-abs(P.y-5.)*.52);
     float tables=smoothstep(7.1,7.6,P.y)*(1.-smoothstep(14.3,14.96,P.y));
     vec3 inner=vec3(.15,.16,.22)+vec3(1.,.61,.316)*(.102*west*floorLamp+.14*tables*west);
-    vec3 leaf=.65*result+col*(.53+.39*back+.147*(1.-side));
-    result=mix(leaf,col*inner*(.38+.54*U.x)+result*.55,power);
-    result*=.87+.13*side-.16*seam;
+    vec3 leaf=.51*result+col*(.748+.325*back+.147*(1.-side));
+    float litRoom=smoothstep(5.92,6.14,P.y)*(1.-smoothstep(14.92,15.13,P.y))*smoothstep(20.87,21.5,P.z);
+    inner+=litRoom*vec3(.269,.177,.076);
+    float footing=exp(-.43*max(.0,P.y-4.9));
+    inner+=vec3(.54,.379,.157)*footing*west;
+    result=mix(leaf,col*inner*(.64+.52*U.x)+result*.57,power);
+    result*=.904+.096*side-.13*seam;
    }
-   if(any(isnan(result))`)
- const m=new T.Mesh(g,mat)
- m.name='S16 西・正面・東・中庭の短冊とワイヤー';m.userData.group=67
- return m
+   if(any(isnan(result))`).replace(/gl_FragColor=vec4\(clamp\(haze\(result,P\),0\.,16\.\),1\.\);/,`\n   vec2 tip=coverageBox.zw,at=abs(coverageBox.xy);\n   vec2 windowPx=mix(vec2(1.65),vec2(.99),smoothstep(vec2(1.45),vec2(4.1),tip));
+   vec2 area=smoothstep(-windowPx,windowPx,tip-at)-smoothstep(-windowPx,windowPx,-tip-at);\n   gl_FragColor=vec4(clamp(haze(result,P),0.,16.),area.x*area.y);`)
+ return mat
 }
 
 // スクリーンの裏の二層。前面と西面を一つの室に開き、窓の奥に光源を置く。

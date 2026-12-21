@@ -194,10 +194,11 @@ function outlets(scene,b,c){
 // 各噴霧の外接形で視線を切り、立体内の通過長と乱れから減衰を求める。
 function spray(scene,group,light,b,curve,curb){
  const row=outlets(scene,b,curve)
+ shores.get(scene).outlets=row
  for(const [x,y,z,nx,nz] of row)curb(x,y-.006,z,.027,.042,.027,0x94939a,Math.atan2(nx,nz))
  const geo=new T.InstancedBufferGeometry()
  const cube=new T.BoxGeometry(2,2,2),positions=[],layers=[],idx=[]
- for(let i=0;i<3;i++){
+ for(let i=0;i<4;i++){
    const start=positions.length/3
    for(const j of cube.index.array)idx.push(start+j)
    positions.push(...cube.attributes.position.array)
@@ -223,28 +224,43 @@ function spray(scene,group,light,b,curve,curb){
    void main(){
      float a=jet.z,id=jet.w;
      float puff=step(.5,cloud),loose=step(1.5,cloud);
-     float sway=sin(.396*time+3.*a)+.188*cos(.577*time-.427*id);
-     float wind=.135+.192*sway+.113*sin(.567*time+1.3*a);
+     // 先に勢いのある噴流が立ち、縁でまとまる霧と風で離れる霧へ移る。
+     // 同じ風を受ける範囲を数メートルに。噴き出しごとに散り方を変える。
      vec2 side=vec2(-jet.y,jet.x);
+     float seed=fract(2.371*id+.37);
      float grain=fract(id*.618034);
-     float variation=sin(2.87*time+id*2.17);
-     float age=fract(time*(.318+.105*grain)+grain+.42*loose);
-     float wisp=1.-abs(age*2.-1.);
-     float alt=.477+.055*variation+.072*grain;
-     alt=mix(alt,.19+.646*age+(.359+.683*age)*loose+.096*sway+.048*variation,puff);
-     // 立ち上がり、風で千切れる時間、止めたあとの余韻は近似。
-     float s=mod(time+.647*sin(a*4.)-alt*(.426+1.23*puff)-.09*grain,36.);
-     float run=smoothstep(.0,1.16+1.44*puff,s)*(1.-smoothstep(16.9,19.55+3.2*puff,s));
-     float open=smoothstep(.0,.293,wisp);
-     float head=.828+.17*sin(2.27*a+time*.704);
-     float strength=run*head*mix(.91+.09*variation,open*(.64+.36*wisp),puff);
-     vec2 gust=jet.xy*(.239+.115*sway)+side*wind;
-     slip=(gust*.51+.019*side*variation)*(1.-puff);
-     float spread=.392+.287*age+.079*variation;
-     float cap=spread*(1.+loose*.742);
-     radii=mix(vec3(.169,alt,.169),vec3(cap,spread*1.392+.186*loose,cap),puff);
+     float gustTime=time-.134*base.x+.053*base.z;
+     float variation=sin(3.93*time+id*2.17)+.58*cos(7.73*time+id*.83);
+     float gale=.57*sin(.638*gustTime+.87*sin(.426*gustTime))+.262*cos(1.349*gustTime);
+     float gust=.41+.49*gale+.08*sin(2.141*time+1.72*a);
+     float drift=clamp(.394+.364*sin(.483*gustTime+.19*base.x)+gale*.34,.0,1.);
+     float lift=1.-drift;
+     float waver=step(2.5,cloud);
+     float dur=mix(1.46+.481*grain,3.14+.744*grain-1.01*waver,loose);
+     float age=fract(time/dur+.162*seed+grain+.44*loose+.432*waver);
+     float dt=age*dur;
+     float open=smoothstep(.0,.261,age)*(1.-smoothstep(.526,1.,age));
+     float openBasin=smoothstep(1.,4.,base.z-57.);
+     float pocket=clamp(.531+gale*.752+.222*sin(.573*gustTime-2.2*a)+.156*variation,.0,1.);
+     float rising=(.87+.052*variation+.127*seed)*(1.-.423*drift)*(.827+.261*openBasin);
+     float alt=mix(.559*rising,.164+.363*lift*age+.156*seed+
+       loose*(.19+(.182+.347*lift)*dt*(.74+.67*seed))+.046*variation+
+       openBasin*(.161+.266*age+.222*waver)-.151*waver,puff);
+     alt*=mix(1.,mix(.70,.993,openBasin)+(.348-.337*openBasin)*pocket,puff);
+     float s=mod(time+.647*sin(a*4.)-.13-.093*grain-puff*dt,36.);
+     float run=smoothstep(.0,1.16,s)*(1.-smoothstep(16.9,19.55,s));
+     float head=.806+.146*sin(1.91*a+gustTime*.962)+.09*cos(.627*id+.862*time);
+     float strength=run*head*mix(.89+.061*variation,open*(.84+.31*seed)*mix(1.153,.501,openBasin)*(.78+.348*pocket),puff);
+     vec2 outward=jet.xy*(.148+.071*variation+.173*drift);
+     vec2 airFlow=vec2(-.22-.334*gust,.109+.416*gale)+side*(.11+.054*sin(.46*gustTime));
+     slip=(outward+.382*airFlow+.034*side*variation)*(1.-puff);
+     float spread=.357+.268*age+.024*variation+.056*seed;
+     float cap=spread*(1.+loose*(.872+.57*drift));
+     float high=spread*(.713+.152*lift+(.292+.288*lift)*loose+.166*openBasin);
+     radii=mix(vec3(.131,alt,.131),vec3(cap,high,cap),puff);
      centre=base+vec3(.0,alt,.0);
-     centre.xz+=gust*alt*(.78+.592*alt+.206*variation)*puff+slip*alt;
+     centre.xz+=mix(slip*alt,
+        (airFlow*(.634+.681*loose)+outward*(.72+.95*waver))*dt+side*.104*(seed-.5),puff);
      shell=position*radii;
      shell.xz+=slip*shell.y;
      stream=vec4(a,id,cloud,strength);
@@ -286,27 +302,31 @@ function spray(scene,group,light,b,curve,curb){
        density+=.134*exp(-2.47*r2)*v;
        white=.81+.11*v;
      }else{
-       float loose=stream.z-1.;
+       float loose=step(1.5,stream.z);
        // 三方向の渦。風下へ移るほど粒が散り、霧の密な所だけ背景が乳白色に霞む。
-       vec3 airPos=source-vec3(.176,.38,.061)*time;
-       float rolling=turbulence(airPos.xy*1.69+.736*airPos.z);
-       float mixing=turbulence(airPos.zy*2.42+vec2(rolling*1.93,.103*time));
-       float eddy=turbulence(airPos.xy*6.84-airPos.zy*4.96+mixing*2.35);
-       float dots=turbulence(airPos.yz*15.1+airPos.x*19.7+eddy*3.11);
-       float fog=smoothstep(.093,.844,.45*rolling+.256*mixing+.19*eddy+.104*dots);
-       float variation=.82+.225*cos(.759*seed+.457*time)+.11*sin(time*2.4+.51*seed);
+       // 流れを揃えた三段階の渦で、粒子ごとの境界を残さない。
+       float gustTime=time-.134*source.x+.053*source.z;
+       vec3 airPos=source-vec3(-.275,.285,.095)*time;
+       float rolling=turbulence(airPos.xy*2.8+vec2(airPos.z*.95,airPos.z*1.05)+.213*gustTime);
+       float mixing=turbulence(airPos.yz*5.12+vec2(2.44,-1.68)*airPos.x+vec2(rolling*1.57,.263*gustTime));
+       float eddy=turbulence(airPos.xy*9.87-airPos.zy*6.66+mixing*1.65);
+       float dots=turbulence(airPos.yz*20.1+airPos.x*32.7+eddy*2.9);
+       float fog=smoothstep(.173,.759,.355*rolling+.264*mixing+.216*eddy+.165*dots);
+       float variation=.948+.216*cos(.733*seed+.484*time)+.114*sin(time*2.4+.51*seed);
        float chord=sqrt(max(1.-r2,0.)/l2);
-       float thickness0=(1.23-.486*loose)*(.791+.25*cos(3.4*stream.x+.553*time));
-       density=(.142+1.08*fog)*exp(-2.05*r2)*chord*thickness0*variation;
-       density*=smoothstep(.041,.256,source.y);
-       white=.864+.109*fog;
+       float thickness0=mix(1.47,.538,loose)*(.866+.18*cos(3.4*stream.x+.673*time));
+       density=(.136+1.778*fog)*exp(-2.31*r2)*chord*thickness0*variation;
+       density*=smoothstep(.041,.186,source.y);
+       white=.773+.126*fog+.092*eddy;
      }
      vec3 led=waterReading(stream.x);
      float blue=smoothstep(.16,.63,led.b-led.r+.183);
      vec3 t=mix(vec3(1.,.766,.626),vec3(.496,.657,1.),blue);
      vec3 lightNight=(led*.398+t*(.618+.22*led.g))*exp(-.397*source.y)+vec3(.078,.094,.149);
      vec3 lightDay=mix(vec3(.747,.766,.801),vec3(.954,.98,1.),sat(dot(-direction,sun)*.45+.55));
-     float opacity=1.-exp(-stream.w*density*1.163);
+     float amber=smoothstep(.01,.36,sun.y)*(1.-smoothstep(.36,.73,sun.y));
+     lightDay*=mix(vec3(1.),vec3(1.083,.962,.783),amber);
+     float opacity=1.-exp(-stream.w*density*1.17);
      gl_FragColor=vec4(haze(mix(lightDay,lightNight,nightMix)*white,source),opacity);
    }`
  }))
@@ -318,6 +338,7 @@ function spray(scene,group,light,b,curve,curb){
 
 // いのちの未来の水際。描画用の三角形を2m区画に振り分け、入口と渡りの空きも共有する。
 const shores=new WeakMap()
+export const lifeSources=scene=>shores.get(scene)?.outlets
 const square=(i,j)=>i+64*j
 const bank=.06
 function indexShore(scene,geo){

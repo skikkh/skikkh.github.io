@@ -13,6 +13,65 @@ const movable=[504.947,-133.58,-2.26,1.369,.782]
 // East-050・051。06OC95893D。筐体中心と立札2脚を独立に取得。
 const plazaMap=[399.186,-105.081,1.38,1.756,.906]
 const plazaSheet=[398.851,-107.045,1.375,.798,.646]
+// 案内欄ごとの文字と細い印の濃淡。用紙・外枠・色帯と分けて描く。
+function statueBoardInk(c,x,y,w,h,n,m,source,col,opacity){
+ const code='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._'
+ c.fillStyle=col
+ for(let j=0;j<m;j++)for(let i=0;i<n;i++){
+  const k=i+n*j
+  const a=code.indexOf(source[Math.floor(k/3)])>>(4-2*(k%3))&3
+  if(a){
+   c.globalAlpha=a*opacity/3
+   c.fillRect(x+i*w/n,y+j*h/m,w/n+.08,h/m+.06)
+  }
+ }
+ c.globalAlpha=1
+}
+function statueBoardPage(ratio){
+ const page=document.createElement('canvas')
+ page.width=312*ratio;page.height=928*ratio
+ const c=page.getContext('2d')
+ c.scale(page.width/104,page.height/308)
+ c.fillStyle='#f4f5f9';c.fillRect(0,0,104,308)
+ c.translate(2,2)
+ function fields(y){
+  c.fillStyle='#e7eaf2';c.fillRect(32,y+4,63,53)
+  c.fillStyle='#d9dce8';c.fillRect(32,y+4,63,8)
+  c.fillStyle='#565977';c.fillRect(2,y,96,2.65)
+ }
+ fields(62)
+ statueBoardInk(c,21,9,51,8,34,5,'05mlllllk0005H__.GFlglk1qGL_GFlg0005llFlk0000054000000000','#3b425b',0.86)
+ statueBoardInk(c,3,9,11,8,8,5,'5lhmB5qk5lg000','#3b425b',0.58)
+ statueBoardInk(c,84,9,10,7,9,5,'05G05L05L01m00l','#3b425b',0.58)
+ statueBoardInk(c,4,20,31,4,20,4,'mFmGW_YqlqGGHNllllmH00000lI','#a33c53',0.86)
+ statueBoardInk(c,29,23,10,9,9,8,'lqG1qG1H_1L_1H_1GG1qG0ll','#a33c53',0.86)
+ statueBoardInk(c,43,19,47,9,29,5,'0000llllk00001llmFg000klGGBlgg1qGGGGll11lGGGGlll0','#3b425b',0.58)
+ statueBoardInk(c,5,34,85,9,40,6,'40k400lk1LGGGxGBhllmBhv__GUrFllBllk6GGBq6Fglll001l0001Fklllg0000000ll4lpk001g000','#3b425b',0.58)
+ statueBoardInk(c,7,45,41,9,29,5,'1llllllll000l5lllllg000llllll000llllllk001llllllg','#3b425b',0.58)
+ statueBoardInk(c,3,72,24,16,12,8,'g000g000g000g040g1k0g5k0g1lkg0ll','#3b425b',0.58)
+ statueBoardInk(c,4,108,22,12,12,7,'g000g000g000g000g000g000g000','#3b425b',0.58)
+ statueBoardInk(c,33,67,59,7,37,5,'G_____.GBlllhlllmGGBk000kllllqGFk00055lllmGGl00001llllGGBg0000','#3b425b',0.58)
+ statueBoardInk(c,33,75,58,20,32,10,'5lllGGlk000lGGGGFll401GGGFlllll0qL__FGGGGGBG__.FlqllllGGFll0ll00mGBllk04005qFlllk0001mGBlllg0005qGllllg0004','#3b425b',0.58)
+ statueBoardInk(c,34,97,58,18,34,9,'qGGllllk000mGGllllk0015qGBllg0000hqGGllk00001mGGFllg0000mGGGGllg0005qGGGBll0001lGGGGBllg00lGGGGllmB005','#3b425b',0.58)
+ statueBoardInk(c,5,139,25,6,19,5,'00005lg0lllmA1mGGGF1q___.w5qGG_E','#a33c53',0.86)
+ c.translate(0,154)
+ fields(58)
+ statueBoardInk(c,21,9,51,8,34,5,'0000000000005lll00llllhqGGGGGlGGGFr_W__.GGGGGH__GGGllllqA','#3b425b',0.86)
+ statueBoardInk(c,3,9,11,8,8,5,'l02GkfV0.k2Glg','#3b425b',0.58)
+ statueBoardInk(c,84,9,10,7,9,5,'0001ql5LB6Kk5Fg','#3b425b',0.58)
+ statueBoardInk(c,4,16,31,4,20,4,'0001llilk5qBlv.GGGGG__WGG_U','#a33c53',0.86)
+ statueBoardInk(c,29,19,10,9,9,8,'GGgWGg_Fg_Vg_Vg_Vg.FgGlg','#a33c53',0.86)
+ statueBoardInk(c,43,15,47,9,29,5,'_WL___B00lmBmqGBk001lBmGGll105llGGllg01llmFllk000','#3b425b',0.58)
+ statueBoardInk(c,5,30,85,9,40,6,'0005g104000005lllllllllglk2__H___.GGGG.gH_WL___WGGGGA5GlmGGGFllhlk2LWGGHWll00000','#3b425b',0.58)
+ statueBoardInk(c,7,41,41,9,29,5,'GGGGGG_.GlBGl5lqGBllll001qGGGllg005lmGFllk005qGGw','#3b425b',0.58)
+ statueBoardInk(c,3,68,24,16,12,8,'GFllBlglFlg0Bk00Bg00Wk00.A00lgmF','#3b425b',0.58)
+ statueBoardInk(c,4,104,22,12,12,7,'Bk01Blg5Glg5GlglBl0lBk0l.Fg5','#3b425b',0.58)
+ statueBoardInk(c,33,63,59,7,37,5,'G____WBkl05lllGFGBg00001glGFplk0000005qGlll0000001llllk0005k00','#3b425b',0.58)
+ statueBoardInk(c,33,71,58,20,32,10,'5mBll1l1l00llllllk0001lBllllg000qGGGGGBllllL.GGHGGllBq_GGGB000llmGGGlg0005llqFll0000lhlGllllg05l5mGGGGGlg5k','#3b425b',0.58)
+ statueBoardInk(c,34,93,58,18,34,9,'lqGlllll005hmGlg0000000mGBl00000005GBg00000001llg0000001kqGB05GlllllmGGBGGFlll01lll5lllk000lg000000000','#3b425b',0.58)
+ statueBoardInk(c,2,139,25,6,19,5,'0000004000001lllllgGGGGGFv____.k','#a33c53',0.86)
+ return page
+}
 function statueMap(scene,light,nav,batch,mobile){
   const root=new T.Group()
   root.name='東口の像の北西・周辺案内と白い立札'
@@ -43,10 +102,12 @@ function statueMap(scene,light,nav,batch,mobile){
     add(sign<0?'周辺':'全体',0,sign*(d/2+.003),sign<0?Math.PI:0,w-.038)
     if(sign<0)add('案内記号',-w/2-.003,0,-Math.PI/2,d-.038)
   }
-  // 143-2と144-4。読めない掲示本文は加えない。
+  // 143-2と144-4。文字の意味が未確定の欄も面ごとの画線を残す。
   const [sx,sz,sa]=plazaSheet,H=1.31,B=.306
   const foot=nav.ground(sx,sz)
   const at=(u,y,v)=>point(plazaSheet,u,foot+y,v)
+  // 143-2は西面、144-4は東面。上の短い列、横の境、下の2欄は各面を別々に採寸。
+  const paper=[],uv=[],faces=[]
   for(const side of [-1,1]){
     for(const u of [-.378,.378]){
       const start=at(u,.014,B*side),end=at(u,H,0)
@@ -54,17 +115,27 @@ function statueMap(scene,light,nav,batch,mobile){
       shade(start[0],start[2],.04,.04,.49,0,foot+.003,.095)
     }
     bar(...at(0,.758,side*B*(1-.758/H)),.733,1.077,.018,0xe9e9ef,-sa,-side*Math.atan(B/H))
-    // 143-2、144-4。下端の連結材と掲示枠。紙面の文字や符号は判別できない。
     const strip=(u,y,w,h,c,offset=.015)=>bar(...at(u,y,side*(B*(1-y/H)+offset)),w,h,.004,c,-sa,-side*Math.atan(B/H))
     strip(0,.023,.752,.014,0xc0c2c3,0)
     strip(0,.232,.749,.028,0xf0eeee)
     strip(0,1.282,.747,.021,0xf2f1f0)
-    strip(0,.913,.707,.014,0x777784)
-    strip(0,1.156,.213,.023,0xb0919b)
-    strip(-.075,1.096,.061,.045,0x817f8c)
-    strip(.087,.59,.464,.496,0xdee0e8)
-    strip(.087,.81,.464,.064,0xc6c7d2,.021)
+    const n=paper.length/3
+    for(const [i,j] of [[0,0],[1,0],[1,1],[0,1]]){
+      const y=.758+1.009*(j-.5)
+      paper.push(...at((i-.5)*.699*side,y,side*(B*(1-y/H)+.0125)))
+      uv.push((i?102:2)/104,1-((side===1?154:0)+(j?2:152))/308)
+    }
+    faces.push(n,n+1,n+2,n,n+2,n+3)
   }
+  const leaf=new T.BufferGeometry(),print=new T.Texture()
+  leaf.setAttribute('position',new T.Float32BufferAttribute(paper,3))
+  leaf.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  leaf.setIndex(faces);leaf.computeVertexNormals();leaf.computeBoundingSphere()
+  print.anisotropy=4
+  const notice=new T.Mesh(leaf,light.material(10,print,[1,1,1]))
+  notice.name='東ゲート・像脇の立て札の両面'
+  root.add(notice)
+  prints.push(rangePrint(print,notice,statueBoardPage,25,36))
   // 板の後ろから見える低い重り。上端の取っ手は中央に隙間を残す。
   bar(...at(0,.063,0),.452,.126,.234,0xaba7a2,-sa,0)
   for(const u of [-.131,.131])bar(...at(u,.149,0),.04,.046,.049,0x95918e,-sa,0)

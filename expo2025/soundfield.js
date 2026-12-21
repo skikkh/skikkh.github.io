@@ -1,4 +1,6 @@
 // null² のウーファー群。現地で収録された映像から低音域の起伏を計測し、共鳴音を合成する。
+import {lifeSources} from './basins.js'
+import {fallingWater,waterPosition} from './life-water-sound.js'
 import {shoreMusic} from './surroundings.js?audio=15'
 import {reading,measure} from './null2-clock.js'
 import {impact,membraneKnocks} from './null2-impacts.js'
@@ -125,7 +127,7 @@ export function soundfield(player){
     volume();label()
   }
   volume()
-  let ctx,out,voices,scenery,nextStop=0,live=false,muted=false,active=false
+  let ctx,out,voices,falls,scenery,nextStop=0,live=false,muted=false,active=false
   try{muted=localStorage.getItem('expo.quiet')==='1'}catch{}
   function label(){
     const audible=+fx.value>0||+slider.value>0
@@ -202,11 +204,13 @@ export function soundfield(player){
   })
   function hush(){
     scenery?.mute()
-    voices?.mute();if((scenery||voices)&&!nextStop)nextStop=performance.now()+2100
+    falls?.mute()
+    voices?.mute();if((scenery||voices||falls)&&!nextStop)nextStop=performance.now()+2100
   }
   function release(){
     if(scenery){scenery.end();scenery=null}
     if(voices){voices.end();voices=null}
+    if(falls){falls.end();falls=null}
     nextStop=0
   }
   new MutationObserver(()=>{
@@ -251,6 +255,11 @@ export function soundfield(player){
         if(!voices)voices=woofer(ctx,effects)
         voices.update(acoustic,clock,uniform.night.value>.5,ctx.currentTime)
       }else if(voices){voices.end();voices=null}
+      const water=+fx.value>0&&waterPosition(world.camera,lifeSources(world.scene))
+      if(water?.level>.001){
+        if(!falls)falls=fallingWater(ctx,effects)
+        falls.update(water,uniform.time.value)
+      }else if(falls){falls.end();falls=null}
   }
   // ダイアログ表示や描画負荷でフレームが落ちても音符の先読みを維持
   const timer=setInterval(()=>{if(!document.hidden&&performance.now()-lastTick>112)tick()},102)

@@ -121,8 +121,8 @@ function eastFace(root,light,w,h,at,a,tilt,name,paint){
  mesh.onBeforeRender=(_r,_s,_c,_g,m)=>{
   if(m!==mat||tex.image)return
   const page=document.createElement('canvas')
-  page.width=screen?64:160
-  page.height=screen?120:Math.round(160*h/w)
+  page.width=screen?64:paint===plazaDirections?368:432
+  page.height=screen?120:Math.round(page.width*h/w)
   const pen=page.getContext('2d')
   paint(pen,page.width,page.height,a)
   tex.image=page;tex.anisotropy=4
@@ -162,27 +162,109 @@ function tentNotice(group,light,make,shadow){
  const tilt=-Math.atan(.32/1.536)
  make(...pos(0,.928,.13),.871,1.256,.021,0xe2e3ec,-a,tilt)
  eastFace(group,light,.866,1.251,pos(0,.931,.144),a,tilt,'テント横の立札',(c,w,h)=>{
-  c.scale(w/110,h/156)
-  c.fillStyle='#f6f6fc';c.fillRect(0,0,110,156)
-  // 文字は読めない。二組の見出しの下地と横帯に限定。
-  for(const [x,y,b,l] of [[7,56,67,33],[6,122,67,26]]){
-   c.fillStyle='#d2e3fc';c.fillRect(x,y,b,l)
-   c.fillStyle='#687cb3';c.fillRect(x,y,b,5)
+  // East-052 145-4。赤い題字2群と下の見出し、色枠3段と左右の小図。
+  c.scale(w/144,h/204)
+  c.fillStyle='#fcfbfa';c.fillRect(0,0,144,204)
+  c.strokeStyle='#bcbfc9';c.lineWidth=.85;c.strokeRect(1.1,1.1,141.8,201.8)
+  const red='#c74763',blue='#3767a9'
+  function panel(x,y,b,l,col,bg){
+   c.fillStyle=bg;c.fillRect(x,y,b,l)
+   c.fillStyle=col;c.fillRect(x,y,b,7.9)
   }
-  c.fillStyle='#ce667e';c.fillRect(32,46,48,6);c.fillRect(40,90,63,6)
+  c.fillStyle=red;c.beginPath();c.roundRect(43,58,61,8.7,3.8);c.fill()
+  panel(13,70,87,39,blue,'#d7eafc')
+  panel(55,112,81,40,red,'#f5e3e9')
+  panel(11,153,87,40,blue,'#d7eafc')
+  c.fillStyle='#fafcff';c.fillRect(77,134,36,14)
+  c.fillStyle='#505570';c.fillRect(77,133.5,36,1.5)
+  c.strokeStyle='#506895';c.lineWidth=.95;c.strokeRect(109,50,14,17)
+  eastStrokes(c,14,10,23,4,18,3,'0000lg1llmGF0llllk','#303f66',0.77)
+  eastStrokes(c,22,19,19,14,15,11,'004005lFg06_.g0m_.g0m_.llq_.mGq_WlGmLWlq6LWgl5LWg01GF00','#bb305f',0.77)
+  eastStrokes(c,42,14,32,14,26,11,'000005lk00000mGGA05lGlGL.A1GGWmL_WgmGLVqL_FhqG_BG_.B5GH.lH_.AmGLVl__.xqG_BnWHGlGH.BGllhlGGFlk000','#bb305f',0.77)
+  eastStrokes(c,84,9,35,13,28,10,'000000005g000001llk0000llGGF0001qGGGlg15qH_GBlk5GL_WFllG1H_.GllGLwmGllmG__U5llmG_.GF005G__Vll0','#303f66',0.58)
+  eastStrokes(c,36,30,71,15,58,12,'0lk0000000000000000000000000000l00000000000000000lmk000000000015lllllqF0001llg0lllGGGmKBm.A5llGGEllFlGGGFHVm_.lFm__W5mGlllGGmGlL_BGGL_WwmGB00qGBqlL_WqGGGGE5GFg06GFmBr_.BGmGGG1qGk06GKCFlL_FlllllgmGB1lKHBFlmGFl000005GBglGBBl01lg000000','#303f66',0.58)
+  eastStrokes(c,107,25,18,17,14,13,'0rV000LA001LA006.g007V5g0vBq11.mGBnVqGBvBqGlKlGFmFmGBmkllgl00','#bb305f',0.77)
+  eastStrokes(c,30,49,10,8,8,6,'0000005l1HY6_ML_','#bb305f',0.77)
+  eastStrokes(c,41,47,63,9,51,7,'llll00000000000001lk00000005001gg10000000000100000000000000000000000Vlk00000000000000Zllg05001k00405l0.llg10000500lg5lg','#303f66',0.58)
+  eastStrokes(c,110,51,13,15,10,12,'00005lkqGGb.Gy_GEL_Xa_HxGGEl1lag4iBlkGCl','#303f66',0.77)
+  eastStrokes(c,16,80,78,10,63,8,'lGGGGGGGGGGGGL_______01llllllllllllllllllG0000000000000000000000000000000000000000000000000000k1ll0001lg001llll0005llllg001lg005llll000ll5llg000l000lllllg00000000000000','#303f66',0.58)
+  eastStrokes(c,17,91,78,14,63,11,'llqGFlg00000000000000llqGFlg00000000000000llqGFlg000000000000l05lqGGlg0k0005lg0lqGGk5lqGGlk1lllllllllGGGAllqGGBl1k5lllllllGGGB5lqGGBg005lllllllllqk5lqGGFg0055llkllllllk5lGGGFg00005k0001lllk5lGGGFg000000001llllk5lqGGFg000000h1lllllk','#303f66',0.58)
+  eastStrokes(c,103,76,28,16,22,12,'000000g000000k000005lk00005mB00005lGA0000lrV000006.g00001LA0lg00rV1HWg0m.hL_V05mlr__k040','#303f66',0.77)
+  eastStrokes(c,104,93,26,14,21,11,'plqA000k01k000g0000ll00001ll000000l1ll0000mH.g005r__A01lL__V05mGGGF005mGGk000','#303f66',0.77)
+  eastStrokes(c,17,115,28,20,22,16,'00001lg000005k00000ll00001lGk0001GGB0001qGFg0005lll00lhlllk1mBhlml0q.BllBgr_Vlllk6_.llll1GGllllglllmBmElllmFmLllklGmLM','#303f66',0.77)
+  eastStrokes(c,17,136,30,14,24,11,'lmGG.G_F5m__WCGl0m_WBlll0lGBg05l0lpg005l0ll0051l0lk00lgl0lg01qgq0lkg1GhK0llk1KhL0llk1.hK','#303f66',0.77)
+  eastStrokes(c,61,122,67,8,54,6,'GGGGGGFlqGGH_H_X_X0000140000llhl005g0001llk0000000000000lmGGll00llllll0000lmGGBlllllllllg00005llllllllllllg0','#303f66',0.58)
+  eastStrokes(c,73,136,8,9,6,7,'0b0706060q1q1r','#303f66',0.77)
+  eastStrokes(c,110,136,8,9,6,7,'_AKwlg001k5k6k','#303f66',0.77)
+  eastStrokes(c,15,164,77,9,63,7,'Bq______GGGGGGL____.L00lg0llllllllllllllll00000g5lllg1k00000000000lllllllllllg000000001llllllllllllg1k000000lllllllll50lk5k000000000000000000000000','#303f66',0.58)
+  eastStrokes(c,18,176,74,12,60,9,'00000006____Vg00000000000006____V000000000000001GlmFk000000001ll0000lllk0000000001ll000005lg0000000005lll00055lll000000005lllk005llll040000005lllk005lk5lllllg0005llhllllllllllk0000','#303f66',0.58)
+  eastStrokes(c,99,162,14,28,11,22,'g001000400001mk0rWg1LF06Fg0lg00g00000lll5qHBq_.BLL.nWHFrWKBLWGm_WGqLWFlHWBlqGl1Gk','#303f66',0.77)
+  eastStrokes(c,120,159,14,33,11,26,'000000001pg0q.g1rV05qk0ll005g05lk1llk6GGxr__5L_YmL_MmL.06LE0r.g5LF1qGkmGGxHGG6.LUrC_xJrZ6ArQqgGg','#303f66',0.77)
+  eastStrokes(c,45,59,55,6,36,5,'______WL____.GGGGGGGGGGGVl5lg05l05llw05k00000000w0lk00000000','#fff',0.79)
+  eastStrokes(c,15,71,80,6,53,5,'________GGX____WGHGGGGGGGGGGGGGGGGGKlllllllllllllllllBk00001lllllg00002l000000llllk000000','#fff',0.79)
+  eastStrokes(c,57,113,76,6,50,5,'_GWGGL___________BlllllqGGGGGGGGGF000001mFlGGBllllw000001lllqFg000l0000005lllll00000','#fff',0.79)
+  eastStrokes(c,13,154,80,6,53,5,'______.H__GGGGGGGHWGGGGGBGGGGGGGGGGGllll5llllllllllllBk00005llllll00002l00000lmGlllg00000','#fff',0.79)
  })
 }
+// 案内欄ごとの文字と細い印の濃淡。用紙・外枠・色帯と分けて描く。
+function eastStrokes(c,x,y,w,h,n,m,source,col,opacity){
+ const code='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._'
+ c.fillStyle=col
+ for(let j=0;j<m;j++)for(let i=0;i<n;i++){
+  const k=i+n*j
+  const a=code.indexOf(source[Math.floor(k/3)])>>(4-2*(k%3))&3
+  if(a){
+   c.globalAlpha=a*opacity/3
+   c.fillRect(x+i*w/n,y+j*h/m,w/n+.08,h/m+.06)
+  }
+ }
+ c.globalAlpha=1
+}
 function plazaDirections(c,w,h){
- // East-050 143-4の縦柱。判読できない数字と矢印は保留。
- c.scale(w/114,h/355)
- c.fillStyle='#f6f4f1';c.fillRect(0,0,114,355)
- const red='#c54154',green='#75ad68',yellow='#d4bb59'
- for(const [x,y,col] of [[16,37,yellow],[16,135,red],[34,135,red],[49,253,yellow],[67,253,'#388f8d']]){
-  c.fillStyle=col;c.beginPath();c.arc(x,y,7.6,0,2*Math.PI);c.fill()
+ // East-050 143-4。直進、左折、右折の3段。丸・帯は会場の色別、番号は原画線。
+ c.scale(w/92,h/297)
+ c.fillStyle='#faf9f6';c.fillRect(0,0,92,297)
+ c.strokeStyle='#dbdbdc';c.lineWidth=.21
+ for(const y of [82.8,182.6]){
+  c.beginPath();c.moveTo(4.8,y);c.lineTo(87.2,y);c.stroke()
  }
- for(const [x,y,b,col] of [[26,29,41,green],[8,149,39,red],[50,149,39,green],[36,266,37,green],[76,266,32,red]]){
-  c.fillStyle=col;c.beginPath();c.roundRect(x,y,b,16,8);c.fill()
+ const inks={F:'#d6b73c',X:'#995487',S:'#de775a',W:'#36689b',C:'#259ad2',E:'#d34057',P:'#349364'}
+ function badge(x,y,k,b=14.4){
+  c.fillStyle=inks[k];c.beginPath();c.roundRect(x,y,b,14.4,7.2);c.fill()
+  c.fillStyle='#fff';c.font='bold 9px Arial,sans-serif';c.textAlign='center'
+  c.fillText(k,x+(b>15?6.6:7.2),y+10.48)
  }
+ function bend(x,y,dx){
+  c.beginPath()
+  if(dx===0){
+   c.moveTo(x,y+12);c.lineTo(x,y);c.moveTo(x-4.5,y+4.5);c.lineTo(x,y);c.lineTo(x+4.5,y+4.5)
+  }else{
+   c.moveTo(x-10.5*dx,y+9);c.lineTo(x-10.5*dx,y);c.lineTo(x,y)
+   c.moveTo(x-4.6*dx,y-4.6);c.lineTo(x,y);c.lineTo(x-4.6*dx,y+4.6)
+  }
+  c.strokeStyle='#353841';c.lineWidth=1.8;c.lineJoin='round';c.stroke()
+ }
+ bend(14.7,8.9,0);bend(8.6,94.9,-1);bend(83.2,193.6,1)
+ badge(7.7,25.6,'F');badge(25.1,25.6,'P',30.8)
+ badge(7.7,107.6,'X');badge(25.1,107.6,'S')
+ badge(7.7,125.6,'E',30.8);badge(42,125.6,'P',30.8)
+ badge(34.7,207.4,'F');badge(52.2,207.4,'W');badge(69.7,207.4,'C')
+ badge(23.8,224.8,'P',23.5);badge(50.5,224.8,'E',33.6)
+ eastStrokes(c,35,29,19,8,19,8,'000000lkg0013hlg5llRGFlGFpG.FGLBGLWG_.lr_GH_B5GFqLY','#fff',0.92)
+ eastStrokes(c,18,129,18,7,18,7,'k00001ll0000lFllllmGGBlln_.GGGn_.GGGn_WGGG','#fff',0.92)
+ eastStrokes(c,52,129,19,7,19,7,'g00000k0005lmkllllBBmllq_pmGBmLVqGBlLZlqllr.g','#fff',0.92)
+ eastStrokes(c,34,228,11,7,11,7,'0002lqCGG_LGH_ZlL_Nm_X1rWE','#fff',0.92)
+ eastStrokes(c,61,228,20,7,20,7,'g00000mg00001ulg00llVllGFGHBmGGL_.mG_LX_Vm_WGHY','#fff',0.92)
+ eastStrokes(c,8,47,35,8,35,8,'1l0000000000qB0000000006.B01ll00000L_A0lll00002_Kg1hk000006_Vgll000000q_A0ll000000qV0000000000','#33364a',0.65)
+ eastStrokes(c,8,57,42,8,42,8,'1k000000lg00005qAmlghlqB0000qGBr.llCGVg400r.BH.lmGH.klg0r.BmFlqBlllllgL.Bllllllllkg0qGAlllllllllg06qgllllllllk00','#33364a',0.65)
+ eastStrokes(c,8,68,44,9,44,9,'5k1klg000000000lmFqll01lllhk05lqBlllllllllll5lGlmlBlllllllklGGFllllllllglhlGGA000llll00l5llp00000000000lllk00000000000l0000000000000','#33364a',0.65)
+ eastStrokes(c,23,94,40,10,40,10,'w00000000000090g0lg5lk00002g505llllk0000A1llllGGFg000d1llllGGGk0003lllllmGGB0000VlllllmGFhlllulllllllqkllpnlllllllllmGFlllk1lllllllllg','#33364a',0.65)
+ eastStrokes(c,8,145,36,9,36,9,'0g00000000005l00000g00005Fg000000000v_A0lg045l00L_Vglg045l00L_Vglg5lll00L_Fllg000000L_Fllk000000qGB1lg000000','#33364a',0.65)
+ eastStrokes(c,8,156,36,9,36,9,'0000000000005l0000000000qGk005lhk000r_B01lllg000v_F50lll0000v_F00llk0000v_B0lllk0000r.k1lllk00006Fg11hl00000','#33364a',0.65)
+ eastStrokes(c,8,167,42,10,42,10,'00000001llllg00005k01lmGlllk5lllFlmGG.Bklk5llqFlqGGGBllk5llllllllGlllk5llllllllllllk5lllllg00lk5lkllllllg0000000llllll000000005k01l400000000','#33364a',0.65)
+ eastStrokes(c,33,193,32,10,32,10,'0000000000000000000000000000lllg000001llllk001llllmGGw00kllllqGG001hllllGGE01lllllmGGlllllllllllllllllllllk','#33364a',0.65)
+ eastStrokes(c,44,245,41,9,41,9,'00000000000000000000000005k0005lll00005LB000lllk5g00r_A0001ll1gk01__w0000gk0k006_.00000000g00r_U00000000g00rGw00000000001Gl','#33364a',0.65)
+ eastStrokes(c,36,255,49,10,49,10,'000000001llll0ll0000005lllBllg5Fk000005lllGGGB1HG000005FllqGGFlr_w00001qlllGGGBr_U000006BllmGGFm_.000005llk1qGGBL.w00001lkl01GGBr_A0000000000mBl1qB00000000001ll01l0','#33364a',0.65)
 }
 function screen052Blocked(x,z){
  if(Math.abs(x-tentBoard[0])<1&&Math.abs(z-tentBoard[1])<1){
@@ -221,7 +303,7 @@ function create052(scene,light,batch){
  scene.add(group)
  return group
 }
-// East-050。06OC95893D・候補1の東面。色帯だけが読み取れる。
+// East-050。06OC95893D・候補1の東面。正面の分岐3方向。
 const east050=[366.261,-111.143,-1.598722]
 function east050Blocked(x,z){
  const [X,Z,a]=east050,i=x-X,j=z-Z
