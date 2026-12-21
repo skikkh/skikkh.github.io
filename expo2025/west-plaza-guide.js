@@ -1,12 +1,12 @@
 // West-40 の西ゲート広場、06OC95870B 112。9月16日の来場記録の白い紙面を1120×3072に正規化。
 const ink='#282930',white='#fafafa'
-export function westPlazaGuide(c){
+export function westPlazaGuide(c,ring){
  const {width:w,height:h}=c.canvas
  c.fillStyle=white;c.fillRect(0,0,w,h)
  c.save()
  // 紙の左右の余白を残し、物理面で行先の色丸を真円にする。
  const k=(2.984/1.099)*(1120/3072)
- c.translate(w*(1-k)/2,0);c.scale(k*w/1120,h/3072)
+ if(!ring){c.translate(w*(1-k)/2,0);c.scale(k*w/1120,h/3072)}
  function rect(x,y,a,b,color){c.fillStyle=color;c.fillRect(x,y,a,b)}
  function circle(x,y,r,color){c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
  function draw(d,color,b=0){
@@ -86,6 +86,7 @@ export function westPlazaGuide(c){
    }
    c.restore()
  }
+ if(ring){ring(c,w,h,symbol);c.restore();return}
  const labels=[
    ['W',181,412,164,'#0563ac'],['S',432,414,112,'#e36a36'],['C',683,415,111,'#12a8dd'],['F',935,417,95,'#adbd30'],
    ['X',183,672,115,'#714673'],['P',434,673,100,'#008469'],['E',684,673,98,'#c9223b'],['L',936,2094,94,'#81b334']

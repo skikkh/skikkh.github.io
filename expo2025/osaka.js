@@ -1,6 +1,7 @@
 import {buildVenueNormals} from './normal-fast.js'
 // 大阪ヘルスケアパビリオン E02。座標・照明の照合条件は作業側の統合.md。
 import * as T from './lib/three.module.min.js'
+import {rebornInterior,northGlazing} from './osaka-reborn.js'
 import {osakaEntry} from './osaka-entry.js'
 import {unpack,texture,releaseTexture} from './data.js'
 import {air,shade,vert,varying,wrap} from './light.js'
@@ -173,8 +174,8 @@ export function osakaPools(curb,led,layer,material){
     for(let j=0;j<path.length;j++){
       const p=path[j],q=path[(j+1)%path.length]
       pos.push(...p.toArray())
-      uv.push(i===1?-1:along,j<n?0:1)
-      if(i!==1&&j>=n-1)curb.bar(p,q,.068,0x67635b,.12)
+      uv.push(i<2?-1:along,j<n?0:1)
+      if(i>1&&j>=n-1)curb.bar(p,q,.068,0x67635b,.12)
       if(i===0&&j<n-1){
         const d=q.clone().sub(p),extent=d.length()
         lines.push({a:p,d,extent,start:along})
@@ -1370,6 +1371,17 @@ function canopy(group,light,signal,model,main,web,lattice,body,trim){
     const tip=foot.clone().addScaledVector(aim,dot?.098:.252)
     web.bar(base,foot,.019,0x97989a,4)
     web.bar(foot,tip,dot?.05:.076,0xd2d2cd,6)
+    // 納入写真の投光器のコの字金物・側方の回転軸・前縁。近くで見える節点だけ。
+    if(!dot&&base.y<13.7){
+      const axis=aim.clone().cross(side).normalize()
+      const at=(t,w)=>foot.clone().addScaledVector(aim,t).addScaledVector(axis,w)
+      lattice.bar(at(-.021,-.101),at(-.021,.101),.014,0xbcc1c1,4)
+      for(const s of [-1,1]){
+        lattice.bar(at(-.021,s*.101),at(.122,s*.101),.013,0xc3c3c2,4)
+        lattice.bar(at(.121,s*.073),at(.121,s*.116),.022,0x737676,6)
+      }
+      lattice.bar(at(.23,0),at(.253,0),.082,0x98999c,8)
+    }
     web.bar(tip,tip.clone().addScaledVector(aim,.027),dot?.049:.064,0xe7e8df,6,dot?5+i/2048:6)
   }
   for(const i of dots)fixture(i,true)
@@ -1521,7 +1533,7 @@ function westWood(casing,body,trim,edgeWalls){
 function building(data,body,light){
   const [coords,faces]=data
   const points=coords.map(cm)
-  const colors=[0xc8c6bf,0xb76e3c,0x33454a]
+  const colors=[0xc8c6bf,0xb38462,0x33454a]
   for(const [type,a,b,c]of faces){
     const A=points[a],B=points[b],C=points[c]
     const n=B.clone().sub(A).cross(C.clone().sub(A))
@@ -1536,7 +1548,7 @@ function building(data,body,light){
   for(let i=1;i<edge.length;i++){
     const a=edge[i-1],b=edge[i],d=b.clone().sub(a).normalize(),front=V(-d.z,0,d.x)
     const lamp=v=>v.clone().addScaledVector(front,.46).setY(.115).toArray()
-    light.rig.line(lamp(a),lamp(b),[3,1.78,.955],5.2,.61,0,[0,1,0])
+    light.rig.line(lamp(a),lamp(b),[1.47,1.187,.906],5.2,.61,0,[0,1,0])
   }
 }
 
@@ -1673,8 +1685,8 @@ function stageSetting(group,walls,festival){
   slab(truss,0,.033,0,.623,.05,.622,0xb8bab9,13)
   for(let j=0;j<4;j++){
     const side=(k,y)=>truss(.266*Math.cos((j+k+.5)*tau/4),y,.266*Math.sin((j+k+.5)*tau/4))
-    line(side(0,.073),side(0,4.48),.027,0xe0e1de,13,7)
-    for(let i=0;i<11;i++){
+    line(side(0,.073),side(0,5.29),.027,0xe0e1de,13,7)
+    for(let i=0;i<13;i++){
       const y=.082+.399*i
       line(side(0,y),side(1,y),.016,0xd3d4d1,13)
       line(side(i%2,y),side((i+1)%2,y+.399),.016,0xe0e1da,13)
@@ -1834,6 +1846,13 @@ export async function osaka(scene,light,low,mobile){
   })))throw Error('E02入口の基準面を再照合してください')
   // 内覧会12.01・18.00秒と点群38～50層。低い白壁の上と背後は木の外壁。
   for(let j=11;j<=20;j++)casing[1][j][0]=1
+  const panes=casing[1].slice(936,1310)
+  if(panes.length!==374||panes.some(f=>f[0]!==2))throw Error('E02スロープのガラスを再照合してください')
+  const northPanes=panes.map(f=>f.slice(1).map(i=>cm(casing[0][i])))
+  casing[1].splice(936,374)
+  // 図2の物販側。頂点番号は第157回の外殻に対して検査してから2面を扉に置換。
+  if(JSON.stringify(casing[1].slice(165,167))!=='[[0,3,1,2],[0,1,0,2]]')throw Error('E02物販側の開口を再照合してください')
+  casing[1].splice(165,2)
   casing[1].splice(21,4)
   // 元の歩行マスクで通行可になっている壁際だけを補う。外装の地際の辺を再利用。
   const edgeWalls=[]
@@ -1858,6 +1877,9 @@ export async function osaka(scene,light,low,mobile){
     return false
   })
   if(upperFaces.length!==41)throw Error('E02吹抜の外殻を再照合してください')
+  const northGlass=northGlazing(group,light,northPanes)
+  const [ep,eq]=[1,3].map(i=>cm(casing[0][i]))
+  body.quad(ep,eq,eq.clone().setY(3.39),ep.clone().setY(3.39),0xd8d7ce)
   westWood(casing,body,trim,edgeWalls)
   building(casing,body,light)
   letters(trim,words)
@@ -1877,6 +1899,7 @@ export async function osaka(scene,light,low,mobile){
   const sign=trim.finish(group,walls,'入口とOSAKAサイン')
   under.visible=upper.visible=sign.visible=false
   const entry=osakaEntry(group,light,mobile,words,upperFaces)
+  const visit=rebornInterior(group,entry,light,mobile,postAt,eventPaper,outlines[0],outlines[1])
   split(low)
   scene.add(group)
   let start=null,last=-1
@@ -1886,7 +1909,8 @@ export async function osaka(scene,light,low,mobile){
     const aquarium=Math.hypot(x-taX,z-taZ,y-1.18),shop=Math.hypot(x-307,z+190,y-1.3)
     let job=aquarium<28?screens(aquarium):shop<28?stalls(shop):null
     if(june&&Math.hypot(x-306.135,z+171.738)<28)job=june(0)||job
-    if(!job)return
+    const insideReady=visit.prepare({x,y,z})
+    if(!job)return insideReady
     if(job!==activePrint){
       activePrint=job
       readyPrint=new Promise(resolve=>{
@@ -1899,10 +1923,12 @@ export async function osaka(scene,light,low,mobile){
         job.then(done,done)
       })
     }
-    return readyPrint
+    return insideReady?Promise.all([readyPrint,insideReady]):readyPrint
   }
   function update(position,seconds){
     entry.update(position)
+    northGlass.visible=position.distanceToSquared(northGlass.geometry.boundingSphere.center)<(mobile?192:275)**2
+    visit.update(position,seconds)
     const close=Math.hypot(position.x-307,position.z+175,position.y-1.5)<(mobile?75:112)
     if(!terrace&&close)terrace=stageSetting(group,walls,festival)
     if(terrace)terrace.visible=close
@@ -1931,13 +1957,15 @@ export async function osaka(scene,light,low,mobile){
     const t=(Math.min(b,now)-a)/(b-a),fade=T.MathUtils.smoothstep(now,end,end+3)
     for(let i=0;i<A.length;i++)signal.value[i].lerpVectors(A[i],B[i],t).lerp(frames[0][1][i],fade)
   }
-  function blocked(x,z){
+  function blocked(x,z,eye=1.67){
     if(aleHit(x,z)||onRebornBorder(x,z)||terraceBlocks(x,z,festival))return true
     if((x-mistStand[0])**2+(z-mistStand[1])**2<.499**2)return true
-    if(x<308||x>392||z< -263||z> -148.55)return false
+    if(x<300||x>405||z< -273||z> -148.55)return false
     if(aquaHit(x,z)||cradleHit(x,z)||seatHit(x,z))return true
     if(z> -152)return false
     if(z> -191&&outlines.some(path=>inside(path,x,z)))return true
+    const level=visit.access(x,z,eye)
+    if(level!==undefined)return level===false
     const decision=entry.access(x,z)
     if(decision!==undefined)return !decision
     for(const [a,b,u,v]of edgeWalls){
@@ -1948,5 +1976,9 @@ export async function osaka(scene,light,low,mobile){
     if(Math.abs(a*.955-b*.296)<2.16&&Math.abs(a*.296+b*.955)<.32)return true
     return roof[4].some(([,X,,Z])=>(x-X*.01)**2+(z-Z*.01)**2<.47)
   }
-  return {group,split,prepareSigns,update,blocked,entry,level:entry.level}
+  function level(x,z,eye=1.67){
+    const h=visit.access(x,z,eye)
+    return h===false?undefined:h??entry.level(x,z)
+  }
+  return {group,split,prepareSigns,update,blocked,entry,visit,level}
 }

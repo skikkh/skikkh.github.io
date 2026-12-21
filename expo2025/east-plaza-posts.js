@@ -31,9 +31,9 @@ export function plazaPostBlocked(x,z){
   if(Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.215),Math.max(0,Math.abs(j*c-i*s)-.095))<.19)return true
  }
  if((x<443||x>491||z< -241||z>54||(z> -87&&z<51))&&(Math.abs(x+766.791)>1||Math.abs(z+493.218)>1)&&(Math.abs(x-174.452)>1||Math.abs(z-186.035)>1))return false
- for(const [a,b,t] of bases){
+ for(const [a,b,t,k] of bases){
   const i=x-a,j=z-b,c=Math.cos(t),s=Math.sin(t)
-  if(Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.46),Math.max(0,Math.abs(j*c-i*s)-.21))<.19)return true
+  if(Math.hypot(Math.max(0,Math.abs(i*c+j*s)-(k===1?.577:.46)),Math.max(0,Math.abs(j*c-i*s)-(k===1?.224:.21)))<.19)return true
  }
  return false
 }
@@ -107,6 +107,159 @@ export function rangePrint(tex,face,paint,near,keep){
  }
 }
 
+// 121-2と入場時の写真（4月5日）。長辺の東面、背後に大屋根を見て直進する側。
+// 8つの区分と左の赤帯は中央の文字を含め個別に描く。読めない距離を他の柱から転記しない。
+function eastArrival(c){
+ const ink='#292d36',white='#fff'
+ const colors={P:'#00876c',C:'#199bd1',F:'#b4bc3c',X:'#754c80',S:'#de7239',W:'#08629e',L:'#82ab3d',E:'#cb334d'}
+ function text(str,x,y,w,h,weight=600,color=ink){
+  c.font=weight+' 56px "Clarimo UD PE","A P-OTF UD Shin Go Pr6N",Arial,"Hiragino Sans","Noto Sans JP",sans-serif'
+  c.textAlign='left';c.textBaseline='alphabetic'
+  const q=c.measureText(str)
+  c.save();c.fillStyle=color;c.translate(x,y)
+  c.scale(w/(q.actualBoundingBoxRight+q.actualBoundingBoxLeft),h/(q.actualBoundingBoxAscent+q.actualBoundingBoxDescent))
+  c.fillText(str,q.actualBoundingBoxLeft,q.actualBoundingBoxAscent);c.restore()
+ }
+ function stroke(points){
+  c.beginPath()
+  for(const [x,y]of points)c.lineTo(x,y)
+  c.lineWidth=3.15;c.strokeStyle=ink;c.lineJoin='miter';c.stroke()
+ }
+ function zone(x,y,k,code,w=33.6){
+  const size={C:15,F:11.5,L:11.6,W:20,S:13.2}[k]||14.6
+  c.fillStyle=colors[k];c.beginPath();c.roundRect(x,y,w,33.6,16.8);c.fill()
+  text(k,x+16.8-size/2,y+9,size,15.3,700,white)
+  if(code)text(code,x+28.4,y+13.5,w-37.5,9.5,700,white)
+ }
+ function item(k,x,y,j,w,e,b){
+  if(k){
+   c.fillStyle=colors[k]||ink;c.beginPath();c.arc(x-13.3,y+5.3,8,0,Math.PI*2);c.fill()
+   const a=k==='i'?3.3:7.1
+   text(k,x-13.3-a/2,y+(k==='i'?.1:1.3),a,k==='i'?10.6:8.1,800,white)
+  }
+  text(j,x,y,w,7.6);text(e,x,y+9.55,b,4.55,550)
+ }
+ for(const y of [228.7,337.5,411.5]){
+  c.fillStyle='#aeb0b8';c.fillRect(15,y,156,.55)
+ }
+ stroke([[31,37],[31,11]])
+ stroke([[21,21],[31,11],[41,21]])
+ zone(15,45,'P');zone(56.2,45,'C');zone(97.4,45,'F')
+ zone(15,85.5,'X');zone(56.2,85.5,'S');zone(97.4,85.5,'W')
+ zone(15,125.5,'L');zone(56.2,125.5,'E','01-04, 07-15',115)
+ item('F',36.5,171.4,'静けさの森',41.1,'Forest of Tranquility',48)
+ item('X',36.5,191.4,'いのちパーク',48.6,'Inochi Park',26)
+ item('',15,211.1,'ウォータープラザ',64.9,'Water Plaza',29)
+ stroke([[45,253],[18,253]]);stroke([[28,243],[18,253],[28,263]])
+ zone(15,271.5,'E','05-06',73.2)
+ item('i',36.5,318.5,'東ゲート広場案内所',73.9,'East Gate Plaza Information Center',83)
+ stroke([[45,377],[45,359],[18,359]]);stroke([[28,349],[18,359],[28,369]])
+ stroke([[141,445],[141,426],[168,426]]);stroke([[158,416],[168,426],[158,436]])
+ crossingInk(c,84,173,10,6,8,5,'001k0bGqLWFGGw',ink,.84)
+ text('m',94.2,174.6,4,3.36)
+ crossingInk(c,91,193,10,6,8,5,'0000llmGGHWH_M',ink,.84)
+ text('m',101.2,194.6,4,3.36)
+ crossingInk(c,87,213,10,6,8,5,'000005llGGGH_M',ink,.84)
+ text('m',97.2,214.6,4,3.36)
+ crossingInk(c,117,320,10,6,8,5,'Bg400g461lo50g',ink,.84)
+ text('m',127.2,321.6,4,3.36)
+ // East-028拡大、East-049の両乗場と英語版会場図。停留所の丸数字は公式の順番。
+ function bus(x,y,code,title,en,start){
+  const tone='#5d6070'
+  c.fillStyle=tone;c.beginPath();c.arc(x,y,8.2,0,Math.PI*2);c.fill()
+  c.fillStyle=white;c.beginPath();c.arc(x,y,7.45,0,Math.PI*2);c.fill()
+  c.fillStyle=tone;c.beginPath();c.roundRect(x-5.6,y-3.3,11.2,5.5,1);c.fill()
+  c.fillStyle=white
+  for(let i=0;i<4;i++)c.fillRect(x-4.6+2.4*i,y-2.3,1.8,2.35)
+  c.fillStyle=tone
+  for(const k of [-3.25,3.25]){c.beginPath();c.arc(x+k,y+2.8,1.32,0,Math.PI*2);c.fill()}
+  text('e Mover',start,y-5.9,30,7)
+  c.fillStyle=ink;c.beginPath();c.arc(start+36.7,y-2.35,4.4,0,Math.PI*2);c.fill()
+  text(code,start+34.4,y-5.35,4.55,5.92,700,white)
+  text(title,start+43.5,y-6.4,62,7.75)
+  text(en,start,y+3.34,80.2,4.42,550)
+ }
+ bus(23,390.2,'4','東ゲート南停留所','e Mover East Gate South Stop',36.5)
+ bus(162,457.6,'5','東ゲート北停留所','e Mover East Gate North Stop',43.2)
+ crossingInk(c,146,386,10,6,8,5,'0000mw6L0qZ05w',ink,.84)
+ text('m',156.2,387.6,4,3.36)
+ crossingInk(c,21,454,10,6,8,5,'0000qw6_0rY0qw',ink,.84)
+ text('m',31.2,455.6,4,3.36)
+}
+
+// East-019・020。木の向こう側。Eと東ゲート、右折、近傍の図、下部の横長索引。
+// 植栽がかかる上段の数値は別角度を使い、無理に補わない。
+function westDeparture(c){
+ const ink='#272d36',red='#cb334d'
+ function fit(s,x,y,w,h,col=ink){
+  c.font='600 54px "Clarimo UD PE","A P-OTF UD Shin Go Pr6N",Arial,"Hiragino Sans","Noto Sans JP",sans-serif'
+  c.textAlign='left';c.textBaseline='alphabetic'
+  const q=c.measureText(s)
+  c.save();c.fillStyle=col;c.translate(x,y)
+  c.scale(w/(q.actualBoundingBoxRight+q.actualBoundingBoxLeft),h/(q.actualBoundingBoxAscent+q.actualBoundingBoxDescent))
+  c.fillText(s,q.actualBoundingBoxLeft,q.actualBoundingBoxAscent);c.restore()
+ }
+ function arrow(x,y,a){
+  c.save();c.translate(x,y);c.rotate(a)
+  c.lineWidth=3.5;c.strokeStyle=ink;c.beginPath();c.moveTo(0,14);c.lineTo(0,-13)
+  c.moveTo(-10,-3);c.lineTo(0,-13);c.lineTo(10,-3);c.stroke();c.restore()
+ }
+ function strip(x,y,w){
+  c.fillStyle=red;c.beginPath();c.roundRect(x,y,w,33.5,16.75);c.fill()
+  fit('E',x+10.7,y+9.3,12.3,15.4,'#fff')
+ }
+ arrow(31.6,25,0);strip(15,52,33.6)
+ fit('東ゲート',79,55,33,7.7)
+ fit('East Gate',58,76.5,50,6.8)
+ c.fillStyle='#b0b1b6';c.fillRect(15,106.5,155,.57)
+ arrow(155,131,Math.PI/2);strip(98,154,73.3)
+ fit('05-06',126.5,167,35.8,9.8,'#fff')
+ crossingInk(c,55,53,24,16,11,8,'00001k00qg02.lkrVlhHB01F005g00',ink,0.83)
+ crossingInk(c,112,54,45,19,18,8,'000000g00000k00000g00000000000000000000000000000',ink,0.83)
+ // 原位置から東の入口を上にして投影。中央の赤札は写真の中心に合わせる。
+ c.save();c.beginPath();c.rect(13,201,158,146);c.clip()
+ c.fillStyle='#eee8eb';c.fillRect(13,201,158,146)
+ const x=489.704,z=-107.267,co=Math.cos(1.31023),si=Math.sin(1.31023)
+ const project=(u,v)=>[97+.495*((u-x)*co+(v-z)*si),294+.495*(-(u-x)*si+(v-z)*co)]
+ for(const [zone,...parts]of eastPostOutlines){
+  const uv=project(parts[0][0]/2,parts[0][1]/2)
+  if(uv[0]<-85||uv[0]>270||uv[1]<90||uv[1]>453)continue
+  c.beginPath()
+  for(const pts of parts){
+   c.moveTo(...project(pts[0]/2,pts[1]/2))
+   for(let i=2;i<pts.length;i+=2)c.lineTo(...project(pts[i]/2,pts[i+1]/2))
+   c.closePath()
+  }
+  c.fillStyle=zone==='E'?'#ecb1b4':zone==='P'?'#b8d6c5':zone==='C'?'#c7deea':'#dad7d1'
+  c.fill('evenodd');c.strokeStyle='#a89fa7';c.lineWidth=.39;c.stroke()
+ }
+ for(const [code,,u,v]of eastPostCatalog){
+  const [i,j]=project(u,v)
+  if(i<18||i>165||j<221||j>343)continue
+  c.fillStyle=code[0]==='E'?red:'#31776a';c.beginPath();c.roundRect(i-5.7,j-2.72,11.4,5.44,2.7);c.fill()
+  fit(code,i-3.3,j-1.6,6.6,3.3,'#fff')
+ }
+ c.fillStyle=red;c.beginPath();c.roundRect(85,289,24,10.7,1.7);c.fill()
+ fit('現在地',90.6,290.2,12.8,4.2,'#fff');fit('You Are Here',88.3,295.8,17.4,2.86,'#fff')
+ c.restore()
+ c.fillStyle='#ededf1';c.fillRect(13,202,84,17)
+ c.fillStyle=ink;c.fillRect(13,348,158,.4)
+ crossingInk(c,17,206,78,13,54,10,'0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000005k000000lg1lg00000qFg1llg1LBmGk00001L.g00401_FmBk0000lLWk00001KA5lg0000q_Vg00001qg00000',ink,0.62)
+ crossingInk(c,16,350,149,29,115,24,'0006GGlll1llqG_WFlBlGL_GGlmFL____Vlklpw000llll0000lllGBll00lll000lhHWK_Fg505k000010000000005l0000000000005Fllg00001000000000000000000000005Bg000qg000000005l0000mBg001l0000000005GB0005k1lg5l0041lg001rWg000mk000000000qBg001lllk0lk050lk000mGk0005B0000000006Fk000lllg00001w5l0005Gk0000lg000000000lk0005k0000000o1lk005ql0000mB0lg000000000000lg0000l060llg01llk001r.Bmk0000000000005k0001lg1w5lg000llll0mGlll0g00000000001l0000lg1o1lg0001l0l00lg5l0lk0000k00000p00005k0m0lg0001lg1k0lg0k06Fg001llllllqg0001lg5Mlg0000qg0llll0001LA001qFlllmGA0000lk1I5l0000qk05lll0000qFg005llllllF00001l0r1l00006k01k0000000lk0000000005g0005lg6M500001l0000100g005lg000000006Flhg5qB1Y0g05g0lll005Gllk1qGAll1lk000r_.GBlGGgL0lllk01lll06LFlplH_VlllGFg006___FlH.FrM5lk001qllg1qBkllqKFg00mBg000r_GBglGBlI1lg000qA0005k0005llg000000000lk000000r0Fk000mF0001g0001g00000000000000000006Malg006Kg00000000000000000000000000001I2Bg000qFg001ll00000000000000000000000r',ink,0.68)
+}
+
+function arrivalFace(back,ratio,mobile){
+ const a=document.createElement('canvas')
+ const factor=ratio===1?(mobile?4:6):1.25
+ a.width=Math.round(184*factor);a.height=Math.round(478*factor)
+ const c=a.getContext('2d')
+ c.scale(a.width/184,a.height/478)
+ c.fillStyle='#f9f9f8';c.fillRect(0,0,184,478)
+ if(back)eastArrival(c)
+ else westDeparture(c)
+ return a
+}
+
 function printFace(k,back=false,ratio=1){
  const a=document.createElement('canvas')
  a.width=448*ratio;a.height=1456*ratio
@@ -160,57 +313,6 @@ function printFace(k,back=false,ratio=1){
   ja('東ゲート広場',284,171,91)
   vertical('East Gate Plaza',176,330,49)
   ja('ひがしゲートひろば',239,1043,39)
- }else if(k===1){
-  function zone(x,y,w,s,color){
-   p.fillStyle=color;p.beginPath();p.roundRect(x-47,y-47,w,94,47);p.fill()
-   if(s){
-    p.fillStyle='#fff';p.textAlign='center';p.font='bold 56px sans-serif';p.fillText(s,x,y+20)
-   }
-  }
-  function turn(x,y,r){
-   p.strokeStyle=ink;p.lineWidth=10;p.lineJoin='round'
-   p.beginPath();p.moveTo(x-35*r,y+45);p.lineTo(x-35*r,y-17);p.lineTo(x+35*r,y-17)
-   p.lineTo(x+9*r,y-43);p.moveTo(x+35*r,y-17);p.lineTo(x+9*r,y+9);p.stroke()
-  }
-  if(back){
-   // East-028。短辺を右に見る面。帯の数字と黄色区画の字は保留。
-   p.save();p.translate(74,83);p.rotate(-Math.PI/2);p.scale(.6,.6);arrow(0,0,1);p.restore()
-   for(const [x,y,s,color] of [[76,204,'P','#289b82'],[179,204,'C','#52a9d5'],[282,204,'','#dec75e'],
-    [76,325,'X','#86618d'],[179,325,'S','#df8d51'],[282,325,'W','#41608c'],[76,446,'L','#8cbc61']])zone(x,y,94,s,color)
-   zone(179,446,281,'E','#cd465e')
-   zone(76,894,169,'E','#cd465e')
-   p.save();p.translate(78,786);p.scale(.56,.56);arrow(0,0,-1);p.restore()
-   turn(75,1119,-1);turn(366,1331,1)
-   for(const y of [722,1053,1253]){
-    p.fillStyle='#bfc0c2';p.fillRect(27,y,394,2)
-   }
-  }else{
-   // East-019/020。上の表示とは別に、下段は東ゲート付近の地図。
-   zone(74,185,94,'E','#cd465e')
-   zone(331,509,155,'E','#cd465e')
-   p.save();p.beginPath();p.rect(16,610,416,569);p.clip()
-   p.fillStyle='#f1e5e7';p.fillRect(16,610,416,569)
-   const x=489.704,z=-107.267,a=1.31023,c=Math.cos(a),s=Math.sin(a)
-   const project=(u,v)=>[231+1.55*((u-x)*c+(v-z)*s),895+1.55*(-(u-x)*s+(v-z)*c)]
-   for(const [zone,...parts]of eastPostOutlines){
-    p.beginPath()
-    for(const part of parts){
-     p.moveTo(...project(part[0]/2,part[1]/2))
-     for(let j=2;j<part.length;j+=2)p.lineTo(...project(part[j]/2,part[j+1]/2))
-     p.closePath()
-    }
-    p.fillStyle=zone==='E'?'#efb0b0':zone==='P'?'#bad9ca':zone==='C'?'#c7deea':'#dbd7cf'
-    p.fill('evenodd');p.strokeStyle='#9e929d';p.lineWidth=1.5;p.stroke()
-   }
-   for(const [code,,u,v]of eastPostCatalog){
-    const [i,j]=project(u,v)
-    if(i<34||i>412||j<630||j>1159)continue
-    label(code,i,j,15)
-   }
-   p.fillStyle='#b63242';p.fillRect(197,883,68,24)
-   p.fillStyle='#fff';p.font='bold 15px sans-serif';p.fillText('現在地',231,901)
-   p.restore()
-  }
  }else{
   if(k>=4){p.save();p.translate(0,-157)}
   else arrow(224,136,k===3&&!back?-1:1)
@@ -306,7 +408,7 @@ function restMarker(scene,light,row){
  scene.add(root)
  return {root,faces:[[tex,face,draw]]}
 }
-function makePosts(scene,light,rows){
+function makePosts(scene,light,rows,mobile){
  const faces=[]
  const root=new T.Group();root.name='東ゲート広場・案内柱'
  const dark=light.material(5,null,[.27,.26,.29]),edge=light.material(5,null,[.16,.17,.21]),paper=light.material(5,null,[1.1,1.1,1.12])
@@ -317,10 +419,12 @@ function makePosts(scene,light,rows){
   function box(w,h,d,u,y,v,mat){
    const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(u,y,v);post.add(m)
   }
-  box(.909,.342,.416,0,.171,0,dark)
-  box(.919,2.955,.418,0,1.813,0,edge)
+  // 06OC95893E の2番。長辺の印刷幅と白い短辺は東西の写真と点群の両端で合わせた。
+  const entry=k===1,w=entry?1.149:.919,depth=entry?.444:.418
+  box(entry?1.038:.909,.342,entry?.384:.416,0,.171,0,dark)
+  box(w,2.955,depth,0,1.813,0,edge)
   if(k!==1&&k!==3&&k!==5&&k!==7)box(.894,2.921,.006,0,1.815,-.211,paper)
-  for(const sign of [-1,1])box(.005,2.918,.396,.46*sign,1.818,0,paper)
+  for(const sign of [-1,1])box(.005,2.918,entry?.415:.396,(entry?.576:.46)*sign,1.818,0,paper)
   // 116-2・118-1。案117丁の両短辺にある白い掲示の上下分割。
   if(k===2){
    const bands=[[1.335,.502,[.71,.76,.86]],[1.54,.016,[.22,.26,.34]],[1.355,.033,[.57,.17,.23]],[1.17,.12,[.24,.36,.59]]]
@@ -335,13 +439,16 @@ function makePosts(scene,light,rows){
     box(.003,h,.361,y===1.30?-.465:-.469,y+(k===5?.29:0),0,light.material(5,null,col))
    }
   }
-  const texture=new T.Texture();texture.anisotropy=4
-  const side=new T.Mesh(new T.PlaneGeometry(.889,2.911),light.material(10,texture,[1,1,1]))
-  side.position.set(0,1.814,.212);post.add(side);faces.push([texture,side,ratio=>printFace(k,false,ratio)])
+  const draw=(back,ratio)=>entry?arrivalFace(back,ratio,mobile):printFace(k,back,ratio)
+  const texture=new T.Texture();texture.anisotropy=entry&&!mobile?8:4
+  const side=new T.Mesh(new T.PlaneGeometry(entry?1.121:.889,2.911),light.material(10,texture,[1,1,1]))
+  if(entry)side.name='東ゲート・場内側の周辺図'
+  side.position.set(0,1.814,depth/2+.003);post.add(side);faces.push([texture,side,ratio=>draw(false,ratio),entry])
   if(k===1||k===3||k===5||k===7){
-   const reverse=k===7?texture:new T.Texture();reverse.anisotropy=4
+   const reverse=k===7?texture:new T.Texture();reverse.anisotropy=texture.anisotropy
    const rear=new T.Mesh(side.geometry,light.material(10,reverse,[1,1,1]))
-   rear.position.set(0,1.814,-.212);rear.rotation.y=Math.PI;post.add(rear);faces.push([reverse,rear,ratio=>printFace(k,true,ratio)])
+   if(entry)rear.name='東ゲート・入場側の四方向'
+   rear.position.set(0,1.814,-depth/2-.003);rear.rotation.y=Math.PI;post.add(rear);faces.push([reverse,rear,ratio=>draw(true,ratio),entry])
   }
   shade(x,z,.916,.417,.53,-t,.004,.186)
  }
@@ -358,7 +465,7 @@ function loadFace(tex,face,draw){
  face.visible=true
 }
 // East-049。06OC95893Dの高さ2.70・1.65・1.05mにある赤帯を正面と照合。
-function crossingPost(scene,light){
+function crossingPost(scene,light,mobile,plazaDirections){
  const root=new T.Group()
  root.name='東口・大屋根からの誘導柱'
  root.position.set(370.426,0,-79.258);root.rotation.y=-1.33518
@@ -370,14 +477,36 @@ function crossingPost(scene,light){
  box(1.038,.315,.384,.1575,edge)
  box(1.149,3.594,.444,2.106,edge)
  for(const k of [-1,1])box(.005,3.55,.415,2.106,white,k*.576)
- box(1.121,3.55,.004,2.106,white,0,-.224)
+ // 小さな数値と右下の施設印は別柱の数字を流用せず、551秒の濃淡のみを描く。
+ function unconfirmed(c,ink){
+  crossingInk(c,96,91,14,7,14,7,'5llllmGGFmL_WFq_.GlqGGB1lll000000',ink,.72)
+  crossingInk(c,82,112,14,7,14,7,'1mFk0qLWB5H_.A6H_WglGGB05ll000000',ink,.72)
+  crossingInk(c,95,133,14,7,14,7,'0llk06HWB5H_.BmH_.BlGLFg5llg00000',ink,.72)
+  crossingInk(c,89,290,14,7,14,7,'0llg1qKGk5L_Gkm__Gkq_Wl0mGBg05l00',ink,.72)
+  crossingInk(c,89,311,14,7,14,7,'05lg05GGl1L_WB6__GkqLWBglGFk00lk0',ink,.72)
+  crossingInk(c,83,332,14,7,14,7,'000005qGl5G_.FmL_.FmGGGwklll00000',ink,.72)
+  crossingInk(c,82,490,14,7,14,7,'05lk05G.Fhq__F5H_.AlGGBglll000000',ink,.72)
+  crossingInk(c,54,510,14,7,14,7,'5GGk0mLWA1q_.A5r_Wg5qGl00l0000000',ink,.72)
+  crossingInk(c,126,503,28,21,28,21,'0000000000000000001llllllll0qGGGGGGGlq__GL__.Fm_______WBH______WBqL___GGGFlqGGGGGGBl5lllmllllg5lllllllk005qGllll001qGGGFlg00mL_GGFk00mL__.Gl005L___WBg05q__GGFk01lGGGGFl005lllllk0005lk0000000000000',ink,.85)
+ }
+ const reverse=new T.Texture();reverse.anisotropy=mobile?4:8
+ const rear=new T.Mesh(new T.PlaneGeometry(1.121,3.55),light.material(10,reverse,[1,1,1]))
+ rear.position.set(0,2.106,-.225);rear.rotation.y=Math.PI;rear.name='第二柱の三段誘導'
+ root.add(rear)
+ const other=rangePrint(reverse,rear,ratio=>{
+  const canvas=document.createElement('canvas')
+  const factor=ratio===1?(mobile?4:6):1.25
+  canvas.width=184*factor;canvas.height=584*factor
+  plazaDirections(canvas.getContext('2d'),canvas.width,canvas.height,unconfirmed)
+  return canvas
+ },9,14)
  const tex=new T.Texture();tex.anisotropy=4
  const front=new T.Mesh(new T.PlaneGeometry(1.121,3.55),light.material(10,tex,[1,1,1]))
  front.position.set(0,2.106,.225);root.add(front)
  const shade=contacts(root);shade(0,0,1.038,.384,.48,0,.003,.19);shade.add()
  scene.add(root)
  const load=rangePrint(tex,front,crossingArt,28,38)
- return (r,show)=>{root.visible=show;load(r,show)}
+ return (r,show)=>{root.visible=show;load(r,show);other(r,show)}
 }
 // 案内欄ごとの文字と細い印の濃淡。用紙・外枠・色帯と分けて描く。
 function crossingInk(c,x,y,w,h,n,m,source,col,opacity){
@@ -477,14 +606,14 @@ function crossingArt(ratio){
  crossingInk(ctx,25,525,18,7,18,7,'000000000000llll00qG_GlkqH__FkqGGGGglplllg',dark,.79)
  return sheet
 }
-export function eastPlazaPosts(scene,light){
+export function eastPlazaPosts(scene,light,mobile,plazaDirections){
  let crossing
- const original=makePosts(scene,light,bases.slice(0,3))
- const pending=original.faces.map(([tex,face,draw])=>[face.parent,rangePrint(tex,face,draw,100,125)])
+ const original=makePosts(scene,light,bases.slice(0,3),mobile)
+ const pending=original.faces.map(([tex,face,draw,entry])=>[face.parent,rangePrint(tex,face,draw,entry?9:100,entry?14:125)])
  const extra=[...bases.slice(3),eastRest,villageName],cache=[]
  return p=>{
   const distance2=(p.x-370.426)**2+(p.z+79.258)**2+p.y*p.y,near=distance2<110**2
-  if(near&&!crossing)crossing=crossingPost(scene,light)
+  if(near&&!crossing)crossing=crossingPost(scene,light,mobile,plazaDirections)
   if(crossing)crossing(distance2,near)
   for(const [post,update]of pending){
    const q=post.position

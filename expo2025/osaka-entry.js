@@ -1,4 +1,5 @@
 // E02　GBRC No-008 図2の座標と南口点群の局所座標。単位 m。
+import {deckRise} from './osaka-visit.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade} from './light.js'
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),Y=V(0,1,0)
@@ -98,11 +99,13 @@ export function surface(light,glass=false){
  return m
 }
 export function batch(){
+ let raise
+ function elevation(fn){raise=fn}
  const pos=[],colors=[],uv=[],index=[]
  function pt(p,c,k=0,s=0){
    colors.push(c>>16&255,c>>8&255,c&255)
    uv.push(k,s)
-   return pos.push(p.x,p.y,p.z)/3-1
+   return pos.push(p.x,raise?p.y+raise(p):p.y,p.z)/3-1
  }
  function face(a,b,c,d){index.push(a,b,c,a,c,d)}
  function quad(a,b,c,d,color,k=0,u=0,v=u){
@@ -140,7 +143,7 @@ export function batch(){
    g.setIndex(index);g.computeBoundingSphere()
    const o=new T.Mesh(g,m);o.name=name;parent.add(o);return o
  }
- return {pt,face,quad,sheet,cube,beam,rod,index,build}
+ return {pt,face,quad,sheet,cube,beam,rod,index,build,elevation}
 }
 // 切り文字。読めた行の輪郭だけを三角形化し、側面と裏面を閉じる。
 export function lettering(B,row,project,size,thickness,color,k=metal,spacing=5){
@@ -240,7 +243,7 @@ function exterior(B,G,words){
  for(const y of [6.09,7.024,7.411,11.71])beam(2.914,y,.066,6.09,.049,.113,0x494745)
  B.sheet(E(5.99,0,0),E(7.189,0,0),0,11.77,cypress,wood,5.99,7.189)
  // 水盤側。奥の低い透過帯・縦方立・上のガラスを分ける。
- B.sheet(E(7.189,0,-.314),E(17.276,0,-.314),0,11.76,0x32322c,metal)
+ B.sheet(E(7.189,0,-.314),E(17.276,0,-.314),4.214,11.76,0x32322c,metal)
  B.sheet(E(17.276,0,-.314),E(17.276,0,0),0,11.77,cypress)
  B.sheet(E(7.189,0,-.314),E(7.189,0,0),0,11.77,cypress)
  B.quad(E(7.189,11.76,-.314),E(17.276,11.76,-.314),E(17.276,11.77,0),E(7.189,11.77,0),0x999084)
@@ -398,12 +401,14 @@ function upperBand(B,arc,upperFaces){
    B.index.push(vert(u),vert(v),vert(w))
  }
 }
-function atrium(B,G,mobile,upperFaces){
+function atrium(B,G,mobile,upperFaces,partitions){
+ const bias=p=>p.y>=4.38&&p.y<=9.321?deckRise(p.x,p.z):0
+ B.elevation(bias);G.elevation(bias)
  const arc=[...outline]
  const dist=[0]
  for(let i=1;i<arc.length;i++)dist.push(dist.at(-1)+arc[i].distanceTo(arc[i-1]))
  // 開口は図2で通り抜けを確認できる外周側の箇所だけを奥に引き込む。
- const doors=[[256,304,4.05,3.38],[314,183,3.44,3.18],[325,344,3.44,3.34]]
+ const doors=[[251,300,4.05,3.38],[314,183,3.44,3.18],[325,344,3.44,3.34]]
  // 写真3の開口中心 x=447,529,600,910 (中央を 930x523 に切り出し) から壁へ投影。
  const upperDoors=[[246,300,4.47,3.58],[348,206,2.55,3.36],[370,245,1.78,2.96],[373,278,1.58,2.96],[331,341,3.4,3.34]]
  const bays=doors.concat(upperDoors).map(([x,z,w,h])=>{
@@ -418,10 +423,12 @@ function atrium(B,G,mobile,upperFaces){
    const gate=bays.slice(0,doors.length).find(([x,w])=>Math.abs((u+v)/2-x)<w/2)
    const axis=dir(a,b),inward=V(-axis.z,0,axis.x)
    const balcony=bays.slice(doors.length).find(([x,w])=>Math.abs((u+v)/2-x)<w/2)
+   if(!gate)partitions[0].push([a,b])
+   if(balcony!==bays[3]&&balcony!==bays[4])partitions[1].push([a,b])
    if(balcony){
      B.sheet(a,b,gate?.[2]??.008,5.08,lightWood,wood,u,v)
      const ra=a.clone().addScaledVector(inward,-.802).addScaledVector(axis,-.11),rb=b.clone().addScaledVector(inward,-.802).addScaledVector(axis,.11)
-     B.sheet(ra,rb,5.08,5.08+balcony[2],0x32281e)
+     if(balcony!==bays[3]&&balcony!==bays[4])B.sheet(ra,rb,5.08,5.08+balcony[2],0x32281e)
      for(const h of [5.08,5.08+balcony[2]])B.quad(set(a,h),set(b,h),set(rb,h),set(ra,h),0xb7804c)
      if(u<balcony[0]-balcony[1]/2+Math.abs(u-v)*.5)B.sheet(a,ra,5.08,5.08+balcony[2],0x926139)
      if(v>balcony[0]+balcony[1]/2-Math.abs(u-v)*.5)B.sheet(b,rb,5.08,5.08+balcony[2],0x926139)
@@ -429,7 +436,6 @@ function atrium(B,G,mobile,upperFaces){
    }else B.sheet(a,b,gate?.[2]??.008,9.32,lightWood,wood,u,v)
    if(gate){
      const ra=a.clone().addScaledVector(inward,-.657).addScaledVector(axis,-.112),rb=b.clone().addScaledVector(inward,-.657).addScaledVector(axis,.112)
-     B.sheet(ra,rb,.005,gate[2]+.08,0x241d17)
      B.quad(set(a,gate[2]),set(b,gate[2]),set(rb,gate[2]),set(ra,gate[2]),cypress)
      B.quad(set(a,.016),set(b,.016),set(rb,.016),set(ra,.016),0x77726c)
      recesses.push([a,b,ra,rb,gate])
@@ -475,6 +481,7 @@ function atrium(B,G,mobile,upperFaces){
    const t=dir(a,b),inside=V(-t.z,0,t.x)
    B.sheet(a,b,4.393,deckY,lightWood,wood,j*.82,(j+1)*.82)
    B.beam(set(a,4.446),set(b,4.446),.018,.031,0xffe5b3,lit)
+   partitions[1].push([a,b])
    if(!guard(mix(a,b,.5)))continue
    G.sheet(a,b,deckY,deckY+1.22,0x8ca49a,0,.212)
    B.beam(set(a,deckY+.027),set(b,deckY+.027),.063,.059,grey)
@@ -485,6 +492,7 @@ function atrium(B,G,mobile,upperFaces){
    }
    B.rod(set(a,deckY),set(a,deckY+1.22),.008,0x516359,metal,4)
  }
+ B.elevation(null);G.elevation(null)
  for(let i=0;i<3;i++)spiral(B,i,mobile)
 }
 
@@ -516,7 +524,7 @@ block(Array.from({length:18},(_,j)=>side(j*8.14/17,0)))
 block(stroke([[5.93,0],[7.36,2.066],[7.891,1.761],[6.736,-.118],[17.276,0]]))
 function routeToHall(){
  const outside=[[3.12,20.7],[3.12,17.43],[5.034,15.42],[4.48,13.432],[3.121,8.522],[2.431,5.723],[2.409,4.431],[3.923,2.45],[4.151,1.77],[4.15,.64],[3.81,-.67],[3.44,-2.87],[3.14,-7.88],[3.061,-10.944],[2.745,-14.43]]
- return [...stroke(outside),room(303,0,346),room(310,0,318),room(309,0,298),room(293,0,273),room(277,0,252)]
+ return [...stroke(outside),room(303,0,346),room(305,0,327),room(305,0,313),room(310,0,301),room(313,0,282),room(311,0,260),room(313,0,240),room(291,0,233),room(282,0,240)]
 }
 const cam=(name,p,t,fov=63)=>({name,p:p.toArray(),t:t.toArray(),fov})
 export const osakaViews=[
@@ -530,8 +538,8 @@ export const osakaViews=[
  cam('入場',room(302,1.67,342),room(296,5.47,282),69),
  cam('吹抜',room(324,1.67,297),room(277,5.83,222),75),
  cam('らせん',room(313,1.67,296),room(290,4.91,311),72),
- cam('ガラス手摺',room(254,6.68,298),room(348,6.31,229),92),
- cam('天井',room(291,1.67,261),room(304,15.18,240),85)
+ cam('ガラス手摺',room(249,7.835,294),room(348,6.31,229),92),
+ cam('天井',room(282.1,1.683,240.1),room(304,15.18,240),85)
 ]
 export function osakaEntry(group,light,mobile,words,upperFaces){
  const solid=surface(light),glass=surface(light,true)
@@ -556,6 +564,22 @@ export function osakaEntry(group,light,mobile,words,upperFaces){
      for(const p of face)b.index.push(b.pt(p,lightWood,wood,(p.x-350)*n.z-(p.z+210)*n.x))
    }
  })
+ const partitions=[[],[]]
+ function makeAtrium(){
+   if(atriumParts)return
+   atriumParts=build('E02 アトリウムとらせん柱',(b,g)=>atrium(b,g,mobile,upperFaces,partitions))
+   for(const m of atriumParts)m.visible=false
+ }
+ function interiorWall(x,z,height){
+   if(x<331||x>378||z< -239||z> -190)return false
+   if(height<.67||height>4.413){
+     makeAtrium()
+     const level=height<.67?0:1
+     if(partitions[level].some(([a,b])=>close(x,z,a,b,.208)))return true
+     if(stairCenters.some(p=>(x-p.x)**2+(z-p.z)**2<2.202**2))return true
+   }
+   return false
+ }
  let q,passage,atriumParts
  const belt=beltLines.map(stroke)
  const center=room(293,0,258)
@@ -563,10 +587,10 @@ export function osakaEntry(group,light,mobile,words,upperFaces){
    const dist=p.distanceTo(O),d=p.distanceTo(center)
    const near=dist<(mobile?37:57)
    const walk=dist<(mobile?29:42)||d<(mobile?27:43)
-   const inner=d<(mobile?27:42)||dist<(mobile?29:42)
+   const inner=d<(mobile?50:66)||dist<(mobile?29:42)
    if(near&&!q)q=build('E02 待機列',queue)
    if(walk&&!passage)passage=build('E02 エントランスホール',entrance)
-   if(inner&&!atriumParts)atriumParts=build('E02 アトリウムとらせん柱',(b,g)=>atrium(b,g,mobile,upperFaces))
+   if(inner)makeAtrium()
    if(q)for(const m of q)m.visible=near
    if(passage)for(const m of passage)m.visible=walk
    if(atriumParts)for(const m of atriumParts)m.visible=inner
@@ -587,5 +611,5 @@ export function osakaEntry(group,light,mobile,words,upperFaces){
    return true
  }
  const level=(x,z)=>access(x,z)===true ? .013 : undefined
- return {update,access,level,views:osakaViews,route:routeToHall().map(p=>p.toArray())}
+ return {update,access,level,interiorWall,views:osakaViews,route:routeToHall().map(p=>p.toArray())}
 }

@@ -32,6 +32,8 @@ import {brocadeRear} from './brocade-rear.js'
 import {bulgariaFins} from './bulgaria-fins.js'
 import {ukBlock} from './uk-block.js'
 import {monacoGlazing} from './monaco-glazing.js'
+import {prepareJapan,japanShell,japanHall} from './japan-hall.js'
+import {closeJapan} from './japan-path.js'
 import {japanBoard} from './japan-board.js'
 import {luxVisit} from './lux-visit.js'
 import {luxFrame,luxRoof} from './lux-frame.js'
@@ -388,6 +390,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   }
   function unload(g){
     g.hi.indonesia?.release()
+    if(g.key==='46')closeJapan()
     if(g.key==='59')g.bahrainVisit=null
     if(g.key==='53'){g.lifeVisit=null;releaseTexture('gate-gloss')}
     entries.cloth.get(g.key)?.releaseCloth()
@@ -407,7 +410,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     tm.split(g.key,meshes)
     usa.split(g.key,meshes)
     if(g.key==='5')monacoGlazing(meshes,light)
-    if(g.key==='46')japanBoard(meshes,light)
+    if(g.key==='46'){
+      japanBoard(meshes,light)
+      japanShell(meshes)
+    }
     if(g.key==='46')sumitomoHall.split(meshes)
     entries.split(g.key,meshes)
     if(g.key==='56')helvetia.split(meshes)
@@ -513,7 +519,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='47')myakuService(meshes,light)
     if(g.key==='47')myakuEave(meshes,light)
     if(g.key==='37')commonsCorners(meshes,light)
-    if(g.key==='46')nomoFan(meshes,light)
+    if(g.key==='46'){
+      nomoFan(meshes,light)
+      japanHall(meshes,light)
+    }
     if(g.key==='88')waterReturns(meshes,light)
     if(g.key==='53'){
       g.lifeVisit=lifeEntrance(meshes,light,hill,gateLight)
@@ -553,16 +562,21 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         }
         // 各ゲート直前の六方向の輝度を昼夜で分けた小さな反射用画像。近景と共に用意する。
         if(g.key==='53'&&!signal.aborted&&selected.includes(g))gateLight=await texture('gate-gloss',false,signal,mobile?transfer:null)
+        if(g.key==='46'&&!signal.aborted&&selected.includes(g))await prepareJapan(meshes,signal,mobile?transfer:null)
         if(g.key==='1'&&!signal.aborted&&selected.includes(g))await prepareKansai(meshes,signal,mobile?transfer:null)
         if(!signal.aborted&&selected.includes(g)&&entries.cloth.has(g.key))
           await entries.cloth.get(g.key).prepareCloth(signal,mobile?transfer:null)
-        if(signal.aborted||!selected.includes(g)){freeMeshes(meshes,renderer);continue}
+        if(signal.aborted||!selected.includes(g)){
+          if(meshes.jpModel)releaseTexture('japan-letter')
+          freeMeshes(meshes,renderer);continue
+        }
         const singaporeVisit=g.key==='76'?(await import('./singapore-visit.js')).singaporeVisit:null
         if(singaporeVisit&&(signal.aborted||!selected.includes(g))){freeMeshes(meshes,renderer);continue}
         install(g,meshes,gateLight,italia,singaporeVisit)
         lastDetail=performance.now()
         g.retries=0;g.retryAt=0
       }catch(error){
+        if(meshes?.jpModel)releaseTexture('japan-letter')
         if(meshes)freeMeshes(meshes,renderer)
         if(signal.aborted)continue
         if(film||g.frVisit)throw error
@@ -666,12 +680,13 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     byGroup['31']?.hi?.saudiRetail?.(camera.position)
     byGroup['14']?.hi?.philippinesView?.(camera.position)
     byGroup['76']?.hi?.singaporeView?.(camera.position)
+    byGroup['46']?.hi?.japanVisibility?.(camera.position,seconds)
     byGroup['46']?.hi?.electricityView?.(camera.position)
     byGroup['67']?.hi?.hungaryVisit?.(camera.position)
     byGroup['11']?.hi?.luxUpdate?.(camera.position)
     byGroup['52']?.hi?.exhibitView?.(camera.position)
     byGroup['77']?.hi?.exhibitView?.(camera.position)
-    byGroup['4']?.hi?.azView?.(camera.position)
+    byGroup['4']?.hi?.azView?.(camera.position,seconds)
     austria.update(camera.position,!!byGroup['52']?.hi)
     gateways.update(camera.position,seconds)
     // 携帯の最初の一枚は選んだ入口の原寸近景で描く。次の区画は初回コンパイル後に選ぶ。

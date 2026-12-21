@@ -2,6 +2,7 @@
 import * as T from './lib/three.module.min.js'
 import {attachDetail,releaseChildren} from './detail-assets.js'
 import {court,sculpture} from './az-court.js'
+import {texture,releaseTexture} from './data.js'
 import {cafe} from './az-cafe.js'
 import {hall,glazing,lathe} from './az-hall.js'
 import {air,vert,varying} from './light.js'
@@ -307,7 +308,14 @@ export function azFacade(meshes,light,ring,renderer,ground){
  meshes.push(m,court(context,pools),glass)
  screens(light,meshes,panels)
  const faces=meshes.filter(m=>/^C07 透かし (東|西)$/.test(m.name))
- let prev,request,reflection,interior,upper
+ let prev,request,reflection,interior,upper,teaJob,tea
+ function dropTea(){
+  if(!tea)return
+  tea.abort();tea=null
+  releaseTexture('az-tea',teaJob)
+  interior.material.uniforms.teaPrint.value=null
+  teaJob=meshes.azTea=undefined
+ }
  function dropUpper(){
   if(!upper)return
   releaseChildren(interior,renderer)
@@ -316,12 +324,12 @@ export function azFacade(meshes,light,ring,renderer,ground){
  function drop(){
   if(!request)return
   request.abort();request=null;reflection=null
-  dropUpper();interior=null
+  dropUpper();dropTea();interior=null
   releaseChildren(m,renderer)
-  meshes.azReady=undefined
+  meshes.azReady=meshes.azFine=undefined
  }
  m.geometry.addEventListener('dispose',drop)
- meshes.azView=pos=>{
+ meshes.azView=(pos,seconds=0)=>{
   const v=(pos.x-X)*s+(pos.z-Z)*b
   const u=(pos.x-X)*b-(pos.z-Z)*s
   const d=Math.hypot(Math.max(-u,u-37.83,0),Math.max(0,v,-13.79-v),Math.max(0,pos.y-12))
@@ -334,18 +342,32 @@ export function azFacade(meshes,light,ring,renderer,ground){
    const statues=sculpture({...context,signal}).then(part=>{
     if(!part)return
     if(signal.aborted){part.geometry.dispose();part.material.dispose();return}
-    reflection=part.children[0]
+    reflection=part
     attachDetail(m,part)
     light.refresh()
+    return meshes.azFine=part.azView(pos,seconds,d<13&&pos.y<8&&u<29)
    }).catch(e=>{if(!signal.aborted)console.warn('C07 七像',e)})
    meshes.azReady=Promise.all([statues,inside.ready])
   }else if(request&&d>40)drop()
   if(request){
    const range=Math.hypot(Math.max(25.55-u,u-37.42,0),Math.max(v+.42,-7.79-v,0),Math.max(7.23-pos.y,pos.y-10.16,0))
-   if(range<12&&!upper){upper=cafe(context,lathe);attachDetail(interior,upper)}
-   if(range>18)dropUpper()
+   const canSee=pos.y>5.25||v>-.36||u>37.2
+   const menu=Math.hypot(u-31.245,v+1.364,pos.y-1.11)
+   if(range<12&&canSee&&!upper){
+    upper=cafe(context,lathe,interior.material.uniforms.teaPrint)
+    attachDetail(interior,upper)
+   }
+   if(range>18||!canSee)dropUpper()
+   if(!tea&&(upper||menu<7.1)){
+    const token=(tea=new AbortController()).signal
+    teaJob=texture('az-tea',false,token)
+    meshes.azTea=teaJob.then(t=>{
+     if(!token.aborted)interior.material.uniforms.teaPrint.value=t
+    }).catch(e=>{if(!token.aborted)console.warn('C07 喫茶の文字',e)})
+   }
+   if(!upper&&menu>10.1)dropTea()
   }
-  if(reflection)reflection.visible=d<13&&pos.y<8&&u<29
+  if(reflection)meshes.azFine=reflection.azView(pos,seconds,d<13&&pos.y<8&&u<29)
   const side=v>0?1:v< -13.79?-1:0
   if(side!==prev){
    for(const m of faces)m.renderOrder=m.name.endsWith('西')?side:-side

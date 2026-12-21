@@ -1,3 +1,4 @@
+import {inspectionNotices} from './gate-notices.js'
 import {firstPrint} from './panel-print.js'
 // gates.js と同じ座標系。+z は広場側、+x は門に向かって右。
 // 可動柵は協会団体向け資料75・77頁を基準にした一状態。原図の読めない区間を補わない。
@@ -492,6 +493,7 @@ function district(scene,light,east,flags,openWest=false){
    detail:part(near,'可動柵の縦桟'),mesh:east?part(close,'金網と壁の目地'):null,
    led:part(group,'器具',undefined,incandescent(light,[1.,.976,.916],1.29,.89))}
  queues(S,east)
+ const notices=east?inspectionNotices(S):null
  const playFlags=flags(S,east)
  if(east){
    S.cone=part(near,'コーン',new T.CylinderGeometry(.05,.5,1,14))
@@ -509,6 +511,7 @@ function district(scene,light,east,flags,openWest=false){
    group.visible=range<540
    if(group.visible)playFlags(seconds)
    near.visible=range<96
+   if(notices)notices(x,z,p.y)
    close.visible=east&&Math.hypot(Math.max(0,Math.abs(x+58)-41),z-174,p.y)<72
  }
  return {block,update}

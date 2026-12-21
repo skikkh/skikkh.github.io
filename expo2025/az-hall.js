@@ -1,5 +1,6 @@
 import {lawn,grassColors} from './az-turf.js'
-import {cafeDoor} from './az-cafe.js'
+import {cafeDoor,cafeMenu} from './az-cafe.js'
+import {texture,releaseTexture} from './data.js'
 import {prints} from './az-prints.js'
 import {room,opening,azFigures,stands,pathHeight} from './az-way.js'
 const pane=`
@@ -50,7 +51,7 @@ export function glazing({Parts,material,light},frame){
 
 // c は部材の色指定。表示面以外は同じシェーダで照度、視線、床の写りを評価する。
 const surfaces=`
-uniform sampler2D drawings;
+uniform sampler2D drawings,waterLabels,teaPrint;
 uniform float printed;
 void main(){
  if(P.y<captureFloor)discard;
@@ -85,7 +86,28 @@ void main(){
  if(abs(part-17.)<.4)c=vec3(1.7,1.19,.58);
  if(abs(part-18.)<.4)c=mix(vec3(.47,.466,.469),vec3(.181,.151,.128),power);
  if(abs(part-19.)<.4)c=mix(vec3(.917,.908,.898),vec3(.353,.306,.251),power);
- ${grassColors} if(part>27.5){
+ if(part>69.5)c=texture2D(teaPrint,U).rgb*(.942+.058*light);
+ else if(part>43.5){
+  vec3 R=reflect(-V,n);
+  float gloss=pow(sat(.5+.5*cos(13.*R.x+3.*R.z)),4.);
+  c=texture2D(waterLabels,vec2(U.x,1.-U.y)).rgb;
+  c*=mix(vec3(.709,.695,.686)+.238*gloss,vec3(.596,.384,.18)*(.351+gloss),power);
+ }
+ else if(part>38.5){
+  // 黒い面に見える格子、空と印字。上の題字、両側の小板と画面の明るさは別。
+  vec3 R=reflect(-V,n);
+  vec2 q=(P.xz+R.xz*2.13/max(.23,R.y))*3.81;
+  vec2 uv=vec2(q.x-q.y,q.x+q.y);
+  vec2 g=clamp(.5+(.061-abs(fract(uv+.5)-.5))/max(fwidth(uv),vec2(.012)),0.,1.);
+  float gloss=.058+.093*max(g.x,g.y)+.169*rim;
+  c=vec3(.021,.018,.032)+vec3(.69,.78,1.)*gloss*(.73-.5*power);
+  if(part<39.5)c*=.69;
+  else if(part<42.5){
+   vec3 art=texture2D(waterLabels,vec2(U.x,1.-U.y)).rgb;
+   if(part>41.5)c=art*mix(1.179,1.01,power)+.034*rim;
+   else c+=art*(.91+.19*power);
+  }else c=vec3(.29,.283,.296)+.31*rim+.246*max(R.y,0.);
+ }else ${grassColors} if(part>27.5){
   vec3 R=reflect(-V,n);
   float gloss=pow(sat(.5+.5*cos(13.*R.x+3.*R.z)),4.);
   c=mix(vec3(.648,.638,.625)+.238*gloss,vec3(.515,.356,.168)*(.29+gloss),power);
@@ -151,11 +173,26 @@ function exhibits(g,art){
  for(const [i,[x,z]]of azFigures.entries()){
   const dir=i%2?-1:1
   const edge=[-4.626,-9.764,-4.626,-10.364,-5.176,-9.506,-5.95][i]
-  const at=(l,v,h=.225)=>[x+l*dir,h,edge+v*dir]
-  const group=[art.rug,art.forest,art.woods,art.deer,art.rug,art.forest,art.rug]
-  g.box(0,x,.113,edge+.46*dir,1.92,.108,.764)
-  picture(g,24,group[i],[at(.454,.102),at(-.454,.102),at(-.454,.612),at(.454,.612)])
-  if(art.labels[i])picture(g,20,art.labels[i],[at(.311,.623),at(-.311,.623),at(-.311,.812),at(.311,.812)])
+  const at=(l,v,h=.137)=>[x+l*dir,h,edge+v*dir]
+  const a=i%2*1024+2,b=Math.floor(i/2)*256+2
+  const mark=(k,rect,l,r,p,q,h)=>{
+   const [u,v,w,d]=rect
+   picture(g,k,[a+u,b+v,w,d],[at(l,p,h),at(r,p,h),at(r,q,h),at(l,q,h)])
+  }
+  g.box(39,x,.104,edge+.567*dir,1.977,.025,1.008)
+  g.box(0,x,.129,edge+.399*dir,1.109,.01,.628)
+  mark(42,[5,13,390,218],.546,-.546,.091,.703,.140)
+  for(const [l,r,start]of [[.954,.571,407],[-.571,-.954,714]]){
+   g.box(39,x+dir*(l+r)/2,.129,edge+.453*dir,.386,.007,.431)
+   mark(41,[start,97,300,148],l-.015,r+.015,.321,.542,.137)
+   for(const i of [l-.014,r+.014])for(const v of [.254,.647])lathe(g,43,x+i*dir,.136,edge+v*dir,[[0,.008],[.005,.006],[.005,0]],1,8)
+  }
+  for(let j=0;j<2;j++){
+   const u=.742+.14*j
+   g.box(39,x,.129,edge+(u+.065)*dir,1.104,.007,.126)
+   mark(40,[406,j?4:45,609,39],.493,-.493,u+.019,u+.104,.137)
+   for(const i of [-.532,.532])for(const v of [.017,.111])lathe(g,43,x+i*dir,.136,edge+(v+u)*dir,[[0,.008],[.005,.006],[.005,0]],1,8)
+  }
  }
  // 列の左右に各1枚。会期映像45秒と点群で確認できた範囲。
  for(const v of [-5.90,-6.99,-8.13,-9.49]){
@@ -174,8 +211,8 @@ function exhibits(g,art){
   g.box(28,(l+r)*.5,1.152,v,r-l,.267,.033)
   g.face(27,[[l,.644,v],[r,.644,v],[r,1.155,v],[l,1.155,v]],[[0,0],[32,0],[32,8],[0,8]])
   const x=(l+r)/2,z=v+s*.019
-  print(g,26,art.sign,[x-s*.948,z],[x-s*.177,z],1.189,1.384)
-  print(g,26,art.signEN,[x+s*.197,z],[x+s*.944,z],1.237,1.383)
+  print(g,44,[1030,774,757,244],[x-s*.948,z],[x-s*.184,z],1.164,1.401)
+  print(g,44,[1796,778,244,156],[x+s*.326,z],[x+s*.952,z],1.192,1.389)
  }
 }
 // 客席は置かず、縦幕の開いた状態で往復できる。壁面の文字は入口側に向ける。
@@ -405,12 +442,15 @@ export function hall({Parts,material,light,curve,signal,xyz,ground}){
  display(g,art)
  retail(g,art)
  cafeDoor(g,30.992,.116,-2.653)
+ cafeMenu(g)
  mural(g,curve)
- const mat=material(light,surfaces,{uniforms:{...light.uniforms,drawings:{value:null},printed:{value:0}}})
- const ready=art.job.then(tex=>{
+ const mat=material(light,surfaces,{uniforms:{...light.uniforms,drawings:{value:null},printed:{value:0},waterLabels:{value:null},teaPrint:{value:null}}})
+ const labels=texture('az-water',false,signal)
+ signal.addEventListener('abort',()=>releaseTexture('az-water',labels),{once:true})
+ const ready=Promise.all([art.job.then(tex=>{
   if(signal.aborted)return
   mat.uniforms.drawings.value=tex;mat.uniforms.printed.value=1
- }).catch(error=>{if(!signal.aborted)console.warn('C07 表示面',error)})
+ }),labels.then(tex=>{if(!signal.aborted)mat.uniforms.waterLabels.value=tex})]).catch(error=>{if(!signal.aborted)console.warn('C07 表示面',error)})
  return {mesh:g.mesh('映像台・劇場・展示室・店舗',mat),ready}
 }
 // 店の上の建築線画。会期の正対写真を両端の建具で較正。

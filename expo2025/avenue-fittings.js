@@ -1,3 +1,4 @@
+import {westRingGuide} from './west-ring-guide.js'
 import {westPlazaGuide} from './west-plaza-guide.js'
 import {mapPanelFocus} from './map-panel-focus.js'
 import {seatWood,stockMesh} from './seat-rows.js'
@@ -531,6 +532,29 @@ function westGuide(S,light,gate){
 }
 
 
+// W07南の独立柱。West-44、06OC95871E。西口広場・よしもと前とは異なる柱。
+function westRingPost(S,light){
+ const a=1.575,x=-317.976,z=-187.918
+ const {box,p,occlude,stop}=frame(S,x,z,a)
+ const wide=1.164,depth=.476,h=3.862,base=.291,y=(h+base)*.5
+ box(0,base*.5,0,1.061,base,.398,0x434551)
+ box(0,y,0,wide,h-base,depth,white)
+ for(const level of [base,h])box(0,level,0,wide+.016,.024,depth+.018,iron)
+ for(const u of [-1,1])for(const v of [-1,1])box(.572*u,y,.231*v,.023,h-base,.023,iron)
+ occlude(0,0,wide,depth);stop(-.346,0,.346,0,.238)
+ const draw=c=>westPlazaGuide(c,westRingGuide)
+ const f=face(S,light,'西・大屋根外の三段案内',new T.PlaneGeometry(1.12,3.55),184,584,draw,true)
+ f.position.copy(p(0,.240,y));f.rotation.y=-a
+ const focus=mapPanelFocus(globalThis.matchMedia?.('(max-width: 800px), (pointer: coarse)')?.matches)
+ S.near.userData.westGuideFocus=focus
+ focus.add(f,scale=>{
+   const canvas=document.createElement('canvas')
+   canvas.width=Math.round(968*scale);canvas.height=Math.round(3072*scale)
+   draw(canvas.getContext('2d',{alpha:false}))
+   return canvas
+ },3072)
+}
+
 // 951-0の正面と951-1の斜め。一般施設207のガラス面の位置に合わせる。
 // 入口、窓、厨房、店内の什器は変更しない。8枚を一つの近景メッシュにまとめる。
 function westShopWindow(S,light){
@@ -1028,6 +1052,7 @@ export function avenueFittings(section,light){
  westTerrace(section,light)
  section('西門・店舗の窓の表示',S=>westShopWindow(S,light))
  section('西門・二つの地図と誘導柱と立札',S=>{westGateSigns(S,light);westGuide(S,light,true)})
+ section('西通路・W07南の三段',S=>westRingPost(S,light))
  section('西通路・球体前の案内',S=>westGuide(S,light,false))
  section('西通路・乗場と可搬設備',S=>{westPassage(S,light);westPanel(S,light)})
  section('西の店舗前・乗場への誘導',S=>moverWest(S,light))

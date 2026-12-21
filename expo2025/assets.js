@@ -1,5 +1,12 @@
 // 変換/版指定.mjs で生成
 const hashes={
+  "model/osaka-reborn-print.webp": "6943c152f9",
+  "model/osaka-court.dat": "bd3d653763",
+  "model/japan-letter.webp": "2472a28997",
+  "model/japan-hall.json": "3405d229ae",
+  "model/az-water.webp": "ea6284f1e9",
+  "model/az-tea.webp": "88ccc6c0fa",
+  "model/az-gowns.dat": "60f80809bb",
   "model/italia-deposizione.webp": "66755fc6cc",
   "model/italia-codice-63.webp": "00e67b64c3",
   "model/italia-codice-62.webp": "25b240b279",
@@ -7,7 +14,7 @@ const hashes={
   "model/m-lux-visit.webp": "32330273e9",
   "model/lux-visit.webp": "12c34a234e",
   "model/az-panels.webp": "ff2239d2c9",
-  "model/az-figures.dat": "6dd6ed91c6",
+  "model/az-figures.dat": "36c9616d14",
   "model/gate-gloss.webp": "757ba6fc17",
   "model/osaka-stage-guide.webp": "0df0c3130c",
   "model/osaka-ale-guide.webp": "f05bf5fe01",

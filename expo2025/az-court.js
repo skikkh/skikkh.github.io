@@ -21,23 +21,77 @@ function hideProxies(ring,local){
   g.index.needsUpdate=true
  }
 }
-const copper=`
+const patina=`
+uniform sampler2D carving;
+float reliefAt(vec2 uv,float cloth,float num){
+ // 右肩のヴェール、胴着、裾で糸目と縁の図柄を変える。
+ vec2 q=uv;
+ float amplitude=0.,rows=1.;
+ if(cloth==1.){
+  float count=num==0.?7.:num==1.?13.:num==4.?8.:num==6.?6.:9.;
+  float repeatY=num==4.?1.2:num==1.?3.12:num==2.?2.41:1.79;
+  q=vec2(q.x*count,(q.y-.051)*repeatY);
+  amplitude=(num==1.||num==6.)?1.-smoothstep(.28,.395,uv.y):1.;
+  rows=num==2.||num==3.?1.:0.;
+ }else if(cloth==2.){
+  q*=vec2(5.,1.7);
+  amplitude=1.-smoothstep(.355,.46,abs(uv.x-.5));
+  rows=num==0.||num==4.?0.:1.;
+ }else if(cloth==3.){
+  q*=vec2(6.,2.);
+  amplitude=1.-smoothstep(.035,.17,min(uv.y,min(uv.x,1.-uv.x)));
+ }
+ vec2 tile=.012+.474*fract(q*vec2(1.,-1.))+vec2(.5*rows,0.);
+ vec2 freq=fwidth(q);
+ if(uv.y<.052&&cloth>0.&&cloth<4.){
+  tile=vec2(.494*fract(q.x),.506+uv.y*4.68);
+  amplitude=1.;
+ }
+ if(cloth==2.&&abs(uv.y-.266)<.026){
+  tile=vec2(.494*fract(q.x),.77+(uv.y-.24)*4.17);
+  amplitude=1.;
+ }
+ float relief=texture2D(carving,tile).r-.525;
+ // 遠くでは微細な溝だけを弱める。
+ return relief*amplitude*(1.-smoothstep(.065,.25,max(freq.x,freq.y)));
+}
 void main(){
  if(P.y<captureFloor)discard;
  vec3 V=normalize(cameraPosition-P),N=normalize(toolNormal);
  if(dot(N,V)<0.)N=-N;
- float r=pow(1.-sat(dot(V,N)),3.);
- float spot=sat(dot(N,normalize(vec3(.32,.85,-.48))));
+ float k=floor(part+.5),id=floor(k*.125),cloth=k-id*8.;
+ float cut=reliefAt(U,cloth,id);
+ vec3 dx=dFdx(P),dy=dFdy(P);
+ vec3 tx=cross(dy,N),ty=cross(N,dx);
+ float area=dot(dx,tx);
+ vec3 offset=tx*dFdx(cut)+ty*dFdy(cut);
+ N=normalize(N-.0075*sign(area)*offset/max(.00000012,abs(area)));
  vec3 R=reflect(-V,N);
- float edge=pow(sat(abs(R.x)),10.)+.75*pow(sat(abs(R.z)),13.);
- vec3 c=vec3(.638,.341,.212)*(.312+.525*spot+.179*N.y)+vec3(.69,.45,.249)*(.64*edge+.3*r);
- float hem=1.-smoothstep(.86,2.4,P.y);
- float sheen=pow(sat(dot(R,normalize(vec3(-.17,.27,.95)))),32.);
- vec3 gold=vec3(.717,.331,.128)*(.31+.74*spot+edge)+vec3(.79,.497,.141)*sheen;
- gold+=hem*vec3(.251,.027,.164)*pow(max(0.,-N.y),2.);
- c=mix(c,gold,max(after,night));
+ float edge=pow(1.-sat(dot(V,N)),3.);
+ float sky=sat(dot(normalize(vec3(.12,.79,.6)),N));
+ float wash=.68+.16*N.y+.13*sky;
+ float portal=pow(sat(abs(R.x*.9869+.1613*R.z)),13.);
+ float rim=pow(sat(abs(R.x*.1613-.9869*R.z)),17.);
+ float sparkle=pow(sat(dot(normalize(vec3(.34,.81,-.53)),R)),55.);
+ float fill=pow(sat(dot(normalize(vec3(-.26,.48,.84)),R)),40.);
+ float contact=mix(.5,1.,smoothstep(.25,.42,P.y));
+ float shade=col.r*contact*(1.+.35*cut);
+ float comb=cloth==4.?1.21:cloth==5.?.87:1.;
+ float shine=(.42*portal+.32*rim+.19*edge+.58*sparkle+.42*fill)*comb;
+ vec3 body=vec3(.724,.407,.242)*wash;
+ vec3 c=body+vec3(.91,.754,.61)*shine*.76;
+ float skirt=1.-smoothstep(.78,2.48,P.y);
+ vec3 uplight=id==0.?vec3(.262,.196,.954):id==1.?vec3(.391,.154,.772):
+  id==2.?vec3(.562,.122,.468):id==3.?vec3(.373,.069,.283):
+  id==4.?vec3(.368,.108,.724):id==5.?vec3(.944,.073,.216):vec3(.675,.098,.274);
+ vec3 gold=vec3(.734,.368,.206)*(wash-.042)+vec3(1.07,.933,.73)*shine*1.14;
+ gold+=skirt*(.49+.735*sat(-N.y)+.342*edge)*uplight;
+ gold+=uplight*.175*sat(-N.y+.41*portal+.16*rim);
+ gold+=pow(sat(dot(normalize(vec3(-.48,.759,.45)),R)),58.)*vec3(1.39,1.2,.711);
+ c=mix(c,gold,max(after,night))*shade;
  gl_FragColor=vec4(haze(c,P),1.);
-}`
+}
+`
 // 水鏡は七像の形状を共有する。水面と視線の交点に投影して水盤内だけに制限。
 // 地面より低い仮想像を通常の深度で描くと舗装に隠れるため、実際の反射面に置く。
 const reflected=`
@@ -53,9 +107,80 @@ void main(){
  vec3 c=mix(vec3(.303,.164,.106),vec3(.38,.175,.069),max(after,night));
  gl_FragColor=vec4(haze(c*(.37+.45*f)+.068*pow(1.-f,3.),P),1.);
 }`
-function mirror(g,material,light){
+// 変わらない支点に対して像と水鏡だけを回す。3体目は格子で手ぶれを除き、手の振幅から周期を約36秒と推定。
+// 5と7は背面から右プロフィールを経て正面へ。2は横顔からの短い範囲での推定。
+// 個々の位相は固定資料がなく、同一時点で衣装と姿勢を見比べられる向きとした。
+const phase=[.11,-.17,.075,.21,-.12,.164,-.113].map((a,j)=>a+(j%2?Math.PI:0)+1.40877)
+const direction=[1,1,1,1,-1,1,-1]
+function shapeData(buf,detail){
+ const items=[]
+ let at=0
+ for(let id=0;id<7;id++){
+  const view=new DataView(buf,at),n=view.getUint32(0,true),f=view.getUint32(4,true)
+  if(!n||!f||n>32000||f>60000||at+8+10*n+6*f>buf.byteLength)throw Error('C07 七像の形状データ')
+  at+=8
+  const v=new Int16Array(buf,at,n*3),b=new Uint8Array(buf,at+n*6,n*4)
+  const pos=new Float32Array(n*3),uv=new Uint8Array(n*2),kind=new Uint8Array(n)
+  for(let k=0;k<3;k++){
+   let x=0
+   for(let i=0;i<n;i++)pos[3*i+k]=(x+=v[k*n+i])/7500
+  }
+  for(let i=0;i<n;i++){kind[i]=8*id+b[i];uv[2*i]=b[2*n+i];uv[2*i+1]=b[3*n+i]}
+  at+=10*n
+  const idx=new Uint16Array(buf,at,3*f)
+  for(let i=1;i<idx.length;i++)idx[i]+=idx[i-1]
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.BufferAttribute(pos,3))
+  g.setAttribute('uv',new T.BufferAttribute(uv,2,true))
+  g.setAttribute('kind',new T.BufferAttribute(kind,1))
+  g.setAttribute('tone',new T.BufferAttribute(b.slice(n,2*n),1))
+  g.setIndex(new T.BufferAttribute(idx,1))
+  buildVenueNormals(g)
+  items.push(g)
+  at+=6*f
+ }
+ if(at+(detail?512*512:0)!==buf.byteLength)throw Error('C07 彫りの寸法')
+ if(detail){
+  const texture=new T.DataTexture(new Uint8Array(buf,at).slice(),512,512,T.RedFormat)
+  texture.magFilter=T.LinearFilter
+  texture.minFilter=T.LinearMipmapLinearFilter
+  texture.generateMipmaps=true
+  texture.needsUpdate=true
+  items.relief=texture
+ }
+ return items
+}
+function mirror(parts,pivots,material,light){
+ let vertexCount=0,count=0
+ for(const g of parts){vertexCount+=g.attributes.position.count;count+=g.index.count}
+ const positions=new Float32Array(vertexCount*3),centers=new Float32Array(vertexCount*2)
+ const kind=new Uint8Array(vertexCount),idx=new Uint16Array(count)
+ let k=0,t=0
+ for(let j=0;j<7;j++){
+  const g=parts[j],v=g.attributes.position.array,p=pivots[j]
+  const c=Math.cos(phase[j]),s=Math.sin(phase[j])
+  for(const i of g.index.array)idx[t++]=k+i
+  for(let i=0;i<v.length;i+=3){
+   positions[3*k]=c*v[i]+s*v[i+2]+p.x
+   positions[3*k+1]=v[i+1]+p.y
+   positions[3*k+2]=c*v[i+2]-s*v[i]+p.z
+   centers[2*k]=p.x;centers[2*k+1]=p.z
+   kind[k++]=direction[j]<0?1:0
+  }
+ }
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.BufferAttribute(positions,3))
+ g.setAttribute('uv',new T.BufferAttribute(centers,2))
+ g.setAttribute('kind',new T.BufferAttribute(kind,1))
+ g.setIndex(new T.BufferAttribute(idx,1))
+ buildVenueNormals(g)
  const mat=material(light,reflected,{allowOverride:false})
- mat.vertexShader=mat.vertexShader.replace('P=world.xyz;',`
+ mat.uniforms.spin={value:new T.Vector2(1,0)}
+ mat.vertexShader='uniform vec2 spin;\n'+mat.vertexShader.replace('P=world.xyz;',`
+  vec2 cs=vec2(spin.x,spin.y*(1.-kind*2.));
+  mat2 turn=mat2(cs.x,-cs.y,cs.y,cs.x);
+  world.xz=uv+turn*(world.xz-uv);
+  toolNormal.xz=turn*toolNormal.xz;
   float h=.1165+.0032/(1.+world.y);
   vec3 target=vec3(world.x,.227-world.y,world.z);
   world.xyz=mix(cameraPosition,target,(cameraPosition.y-h)/max(.01,cameraPosition.y-target.y));
@@ -68,22 +193,64 @@ function mirror(g,material,light){
 export async function sculpture({xyz,material,light,local,ring,signal}){
  const buf=await unpack('az-figures',signal)
  if(signal.aborted)return
- const [n,f]=new Uint32Array(buf,0,2)
- if(n>65535||buf.byteLength!==8+6*(n+f))throw Error('C07 七像の形状データ')
- const raw=new Int16Array(buf,8,n*3),pos=new Float32Array(n*3)
- for(let j=0;j<raw.length;j+=3)pos.set(xyz([raw[j]/1500,raw[j+1]/1500,raw[j+2]/1500]),j)
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.BufferAttribute(pos,3))
- g.setIndex(new T.BufferAttribute(new Uint16Array(buf,8+n*6,f*3),1))
- buildVenueNormals(g)
- const m=new T.Mesh(g,material(light,copper))
  const restore=hideProxies(ring,local)
- if(!restore){g.dispose();m.material.dispose();return}
- m.geometry.addEventListener('dispose',restore)
- m.userData.group=4;m.name='C07 水盤の七像'
- const image=mirror(g,material,light)
- m.add(image)
- m.material.addEventListener('dispose',()=>image.material.dispose())
+ if(!restore)return
+ let low
+ try{low=shapeData(buf,false)}catch(err){restore();throw err}
+ const pivots=azFigures.map(([x,z])=>new T.Vector3(...xyz([x,.243,z])))
+ const m=mirror(low,pivots,material,light)
+ const finish=material(light,patina)
+ finish.vertexShader='attribute float tone;\n'+finish.vertexShader.replace('col=vec3(1.);','col=vec3(tone/183.);')
+ finish.uniforms.carving={value:null}
+ const figures=low.map((g,j)=>{
+  const q=new T.Mesh(g,finish)
+  q.name='C07 水盤の七像 '+(j+1);q.userData.group=4
+  q.position.copy(pivots[j]);m.add(q)
+  return q
+ })
+ let high,req,ready,distances=[]
+ function release(){
+  req?.abort();req=ready=undefined
+  if(!high)return
+  for(let j=0;j<7;j++){figures[j].geometry=low[j];high[j].dispose()}
+  high.relief.dispose();finish.uniforms.carving.value=null
+  high=undefined
+ }
+ function choose(){
+  if(high)for(let j=0;j<7;j++){
+   const q=figures[j],close=distances[j]<(q.geometry===high[j]?7.1:6.25)
+   q.geometry=close?high[j]:low[j]
+  }
+ }
+ m.geometry.addEventListener('dispose',()=>{
+  release();restore();finish.dispose()
+  for(const g of low)g.dispose()
+ })
+ m.azView=(pos,seconds,visible)=>{
+  const spin=m.material.uniforms.spin.value
+  const angle=((seconds-73)%36)*Math.PI/18
+  spin.set(Math.cos(angle),Math.sin(angle))
+  let nearest=Infinity
+  for(let j=0;j<7;j++){
+   const p=pivots[j],a=direction[j]*angle+phase[j]
+   figures[j].rotation.y=a
+   distances[j]=Math.hypot(pos.x-p.x,pos.z-p.z,Math.max(0,pos.y-3.6))
+   nearest=Math.min(nearest,distances[j])
+  }
+  m.material.visible=visible
+  if(nearest<7.3&&!req&&!signal.aborted){
+   const token=(req=new AbortController()).signal
+   ready=unpack('az-gowns',token).then(data=>{
+    if(token.aborted||signal.aborted)return
+    high=shapeData(data,true);finish.uniforms.carving.value=high.relief
+    choose()
+    light.refresh()
+   }).catch(err=>{if(!token.aborted&&!signal.aborted)console.warn('C07 衣紋',err)})
+  }
+  if(nearest>11&&req)release()
+  choose()
+  return ready
+ }
  return m
 }
 const paving=`
@@ -177,8 +344,15 @@ export function court({Parts,material,light},pools){
  }
  for(let i=0;i<7;i++){
   const [a,c]=azFigures[i]
-  g.box(2,a,.114,c,1.07,.094,1.02)
-  g.box(6,a,.207,c,1.025,.023,.996)
+  g.box(2,a,.111,c,1.004,.089,1.004)
+  g.box(6,a,.2,c,.988,.014,.988)
+  g.box(2,a,.214,c,.998,.009,.998)
+  // 固定の黒い角台と裾の境。回転部の機構は見える円弧だけにとどめる。
+  for(let j=0;j<32;j++){
+   const at=(n,y,r)=>[a+r*Math.cos(Math.PI*n/16),y,c+r*Math.sin(Math.PI*n/16)]
+   g.face(6,[at(j,.223,.455),at(j+1,.223,.455),at(j+1,.243,.436),at(j,.243,.436)])
+   g.face(2,[at(j,.243,.436),at(j+1,.243,.436),[a,.243,c]])
+  }
  }
  floor(g,30.96,37.64,-.42,.48,.114,.114)
  g.face(0,[[30.96,.114,.48],[37.64,.114,.48],[37.64,.018,1.49],[30.96,.018,1.49]],[[30.96,.48],[37.64,.48],[37.64,1.49],[30.96,1.49]])
