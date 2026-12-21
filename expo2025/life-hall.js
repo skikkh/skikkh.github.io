@@ -261,27 +261,52 @@ function cloth(light,open){
    // 幅1mの一柄ごとに中央が少し深い。寄った水は細い筋になり、流れの境は留め具に近付く。
    float channel=turbulence(vec2(8.56*u,.342*depart+panel));
    float bend=(fract(u)-.5+.074*(channel-.5))*(1.+.162*(delay-.5));
-   float sag=max(0.,1.-pow(abs(bend)*1.987,1.45))*(.08+.131*delay+.042*local);
    float drain=turbulence(vec2(u*2.73-.234*depart,h*1.45+panel));
    float stone=turbulence(vec2(u*1.24,h*2.18+panel));
+   // 会期4Kで確認した南西の四つの帯。値は中央と縁を通過する同じ波の時間差の近似。
+   // 角の立ち上がりでは浅く、下で流れを分ける。画面座標・カメラの向きには依存しない。
+   float panelDepth=.121+.144*local;
+   float full=smoothstep(.361,.959,h*.015+.51*local+.461*delay);
+   float wetShoulder=.328+.672*full;
+   if(panel>=116.)wetShoulder=.653+.332*full;
+   if(panel==111.){panelDepth=.366;wetShoulder=1.;}
+   else if(panel==110.){panelDepth=.127;wetShoulder=.791;}
+   else if(panel==112.){panelDepth=.224;wetShoulder=.679;}
+   else if(panel==113.){panelDepth=.167;wetShoulder=.937;}
+   float settling=smoothstep(.015,.96,11.92-h);
+   float flare=smoothstep(6.43,10.75,h);
+   float warpSag=mix(.846+.353*stone,1.,flare);
+   if(panel==111.)warpSag*=1.18-.581*smoothstep(9.74,11.378,h);
+   if(panel==110.)warpSag*=.299+.981*smoothstep(9.59,10.855,h);
+   float tip=1.-pow(min(1.,abs(bend)*2.02),1.19+.291*(delay-.5));
+   float sag=tip*warpSag*panelDepth*(.491+.558*settling)*(.667+.608*delay);
+   float grate=smoothstep(.027,.224,1.-side);
+   float margin=.034+.966*grate;
+   float gutter=turbulence(vec2(u*32.5+drain,h*.489+depart*1.272));
+   float splitFlow=clamp(.65+(stone-.5)*1.17+(gutter-.5)*.92+(channel-.5)*.52,.08,1.14);
    float thin=smoothstep(.038,.752,.47*channel+.27*delay+.26*stone);
-   float trace=depart+sag+.032*(channel-.5)+(.048*drain-.019)*side;
+   float feedSpread=turbulence(vec2(u*1.83+5.,.392*depart+.28*panel));
+   float trace=depart+sag+.032*(channel-.5)+(.072*drain-.034)*side+.015*(gutter-.5)*side;
    float flux=turbulence(vec2(u*1.12,trace*1.26));
    float shake=turbulence(vec2(u*5.1,trace*4.87));
    float pinch=turbulence(vec2(u*11.85+shake*.574,trace*16.98));
-   float cadence=3.53+1.341*local;
+   float cadence=3.04+1.685*local;
+   if(panel==110.)cadence=3.06;
+   if(panel==111.)cadence=3.81;
    float streamEdge=turbulence(vec2(u*4.86,trace*2.89));
    float perturb=turbulence(vec2(panel+120.5,trace*1.909));
    float bubbles=turbulence(vec2(u*12.5-.187*h,trace*9.8+.812*h));
-   float phase=trace*cadence+.143*shake+.069*pinch+.62*perturb+.13*flux+.091*bubbles+.17*streamEdge;
+   float phase=trace*cadence+.214*shake+.119*pinch+.62*perturb+.13*flux+.151*bubbles+.256*streamEdge;
    float curl=6.28318*phase;
    float crest=.5+.5*cos(curl);
    float limit=1.-smoothstep(.177,.792,min(1.,fwidth(phase)));
    float nerve=turbulence(vec2(u*1.65+6.1,trace*.511));
    float currentFlow=mix(.348,.982,smoothstep(.008,.742,.467*nerve+.28*flux+.173*thin+.08*local));
-   float jet=opening*currentFlow;
+   float jet=opening*currentFlow*(.82+.266*splitFlow);
 
-   float ripple=limit*(.062+.938*smoothstep(.276,.811,.15*pinch+.31*thin+.211*flux+.233*streamEdge+.096*delay));
+   float rivetFlow=turbulence(vec2(4.31*u+.117*stone,depart*.457+panel));
+   float pulseWidth=.172+.921*smoothstep(.137,.801,.317*splitFlow+.285*feedSpread+.253*flux+.145*rivetFlow);
+   float ripple=limit*margin*(.096+.822*splitFlow)*pulseWidth*wetShoulder*(.062+.938*smoothstep(.276,.811,.15*pinch+.31*thin+.211*flux+.233*streamEdge+.096*delay));
    float pulseLine=pow(crest,4.85)*ripple*jet;
    float presence=smoothstep(.031,.58,jet);
    float water=mix(.492,turbulence(vec2(u*19.8+.74*shake,trace*7.83)),presence);
@@ -294,7 +319,7 @@ function cloth(light,open){
    float cut=abs(h-3.5);
    float knot=comb(h-3.5,.032,heightScale)*step(cut,.46);
    if(P.y<captureFloor)discard;
-   float slip=sin(curl+.187*drop)*jet*(.41*ripple+.154*limit);
+   float slip=sin(curl+.261*drop)*jet*(.396*ripple+.092*limit*margin*wetShoulder);
    float tension=(water-.5)*.033+slip*(fract(u)-.5)*.137;
    vec3 slope=normalize(N+vec3(N.z*tension,.046*slip+.028*(drop-.5)*presence,-N.x*tension));
    vec3 ray=reflect(-V,slope);
@@ -357,7 +382,7 @@ function cloth(light,open){
      daylight+=fire*(dropLight*.635+spec*(.135+wash*.45))*.91;
      daylight+=mix(vec3(.087,.112,.149),vec3(.32,.354,.368),grazing)*(pulseLine*.163+.061*fall+.055*horizon);
      float specular=pow(sat(dot(ray,sun)),41.);
-     float dip=slip*(.536+.633*water);
+     float dip=slip*(.512+.775*water);
      float trough=pulseLine*(.642+.673*drop);
      float glimmer=sat(.5+.35*mix(.5,flux,presence)-abs(sun.y-ray.y)*1.84);
      float splash=.37+.63*smoothstep(.12,.58,flux);
@@ -417,6 +442,44 @@ function cloth(light,open){
      daylight+=vec3(.847,.895,.958)*wire*isOuter*opening*.068;
      daylight*=1.-.052*side*side*(.64+.41*smoothstep(-.13,.73,skyWrap))*opening;
 
+     // 端で細く分かれた波が、裾でまた一つに寄る。濡れた押さえは光の向きによって細く反射する。
+     float warpLine=comb(u*18.+.031*water,.236,18.*scale);
+     float basin=smoothstep(.0,.38,1.-side);
+     float chipped=smoothstep(.31,.84,.35*water+.28*drop+.37*gutter)*grate;
+     float knife=pow(crest,13.)*limit*chipped*jet*wetShoulder;
+     float rimLight=(.019+.186*span+.378*wetSky+.136*solar)*isOuter*activeWater;
+     float bead=(.13+.87*warpLine)*(.39+.61*basin);
+     daylight+=vec3(.835,.894,.975)*rimLight*(knife*bead*1.634+wire*(.276+.676*gutter)*(.179+.311*flare)+.063*warpLine*drop*jet);
+     daylight*=1.-.143*knife*(1.-bead)*isOuter;
+     // 乾いた縦糸、薄く覆う水、筋ごとに光を返す波頭。直射が当たる列だけ明るく返る。
+     float foil=comb(u*15.+.014*channel+.021*water,.273,scale*15.);
+     float darkLine=comb(u+.023,.031,scale);
+     float shear=smoothstep(.931,.999,crest);
+     float broken=(.109+.809*feedSpread+.329*rivetFlow)*(.231+.828*splitFlow);
+     float fringe=(.748-.561*shear)*(.72+.28*drain);
+     float spine=comb(u+.004*channel,.014,scale);
+     float reflectionBand=pow(sat(skyWrap),8.);
+     float sunFacing=smoothstep(.08,.74,solar+.181*bright);
+     float silvery=(.24+.69*opening)*(.22+.69*reflectionBand+.42*span);
+     float glass=margin*jet*wetShoulder*broken*limit*isOuter;
+     float blade=smoothstep(.21,.953,water*.281+gutter*.26+drop*.465);
+     float slit=comb(u*14.87+.18*blade,.433,scale*14.87);
+     float row=(1.-smoothstep(.162,.994,wetShoulder))*.069;
+     daylight*=1.-isOuter*(.526*darkLine+.119*wire+row)*(.49+.51*opening);
+     daylight*=1.-.271*foil*fringe*isOuter*opening;
+     daylight+=vec3(.647,.735,.888)*isOuter*silvery*(.419*spine*(.73+.624*blade)+.036*foil*(.12+.82*blade));
+     daylight+=vec3(.835,.89,.964)*glass*shear*(.002+.029*slit+.093*blade)*(.32+.091*sunFacing+.184*reflectionBand);
+     float hollow=pow(1.-crest,4.36)*smoothstep(.14,.724,drop+.139*water);
+     daylight*=1.-min(.59,glass*hollow*(.047+.239*foil));
+     daylight+=vec3(.204,.246,.306)*horizon*.102*isOuter;
+
+     daylight+=vec3(.751,.823,.924)*isOuter*opening*(.047*(1.-span)*(.66+.56*channel)+.017*wetShoulder*slit);
+     daylight*=1.-.13*span*span*isOuter*opening;
+     float glossy=pow(sat(1.-abs(dot(reflection,sun)-.686)*1.2),3.);
+     float strip=smoothstep(.0,.731,jet)*(.28+.72*wetShoulder);
+     float trickle=smoothstep(.0,.25,side)*(.42+.58*drop)*(.25+.75*warpLine);
+     daylight+=vec3(.7,.83,.969)*isOuter*strip*(.018+.085*glossy)*trickle;
+
      daylight=mix(daylight,min(daylight,daylight*.738+vec3(.085)),.143*topCurve);
      daylight=mix(daylight,vec3(dot(daylight,vec3(.285,.56,.155))),.371);
      daylight=max(daylight,coat*.466);
@@ -430,6 +493,8 @@ function cloth(light,open){
      nightfall*=.578+.124*activeWater;
      colour=mix(daylight,nightfall,e)*(.83+.19*glaze)*(.95-.42*wire-.196*knot-.13*dense);
      colour+=sky*(.021*onGate)*grazing;
+     // 不透明な黒い外膜の描画先の空き成分に、落水が見分けられる面だけ目印を置く。
+     opacity=1.-.875*smoothstep(.0,.173,jet)*(1.-smoothstep(.065,.221,heightScale));
    }else if(U.x<3.5){
      // 内網は水を流さず、実際に奥行きを置いて手前の網と干渉させる。
      float outer=1.-step(2.5,U.x);

@@ -188,7 +188,7 @@ export function finish(renderer,camera,light,mobile,film){
     uniform vec2 subpixel;
     uniform float cycle;
     // 前の視点に投影し、手前に現れた建物や大きな視点移動には履歴を持ち越さない。
-    vec3 stabilize(vec3 c,float depth,float contrast){
+    vec3 stabilize(vec3 c,float depth,float contrast,float alive){
       if(cycle<=0.)return c;
       vec3 ray=point(v-subpixel/size,depth);
       vec4 clip=viewChange*vec4(ray,1.);
@@ -219,7 +219,7 @@ export function finish(renderer,camera,light,mobile,film){
       // 視点固定時は格子の明暗を十分に平均するが、点灯・消灯など面全体の変化は追う。
       float admit=smoothstep(.78,.93,cycle)*(1.-smoothstep(.12,.74,shift))*smoothstep(.09,.26,contrast);
       float w=min(cycle+.031*smoothstep(.05,.17,shift),scale)*(1.-occlusion)*mix(.56*(1.-smoothstep(.55,3.1,shift)),1.,max(keep,admit));
-      return mix(c,prev.rgb,w);
+      return mix(c,prev.rgb,min(w,1.-(1.-.235)*alive));
     }
 
     ${inochiGlare}
@@ -261,7 +261,8 @@ export function finish(renderer,camera,light,mobile,film){
       vec2 screen=v-.5;
       float r2=dot(screen,screen);
       vec2 uv=.5+screen*(1.-lens*.067*(.51-r2));
-      vec3 c=texture2D(image,uv).rgb;
+      vec4 frame=texture2D(image,uv);
+      vec3 c=frame.rgb;
       ripple=0.;
       if(cycle!=-1.)c=screenLines(uv,c);
       if(lens>.01){
@@ -331,7 +332,15 @@ export function finish(renderer,camera,light,mobile,film){
       c+=(hash(gl_FragCoord.xy+floor(mod(time,23.)*22.))-.5)*(.0085+.009*lens);
       if(landing.w!=0.)c=groundMark(c,uv,d);
       float encodedDepth=cycle<0.?1.:log2(1.+d)/13.;
-      gl_FragColor=vec4(stabilize(c,d,ripple),encodedDepth);
+      // X02の落水は毎コマ移動する。水の通る不透明な膜だけ、保存した履歴の重みを抑える。
+      float moving=0.;
+      if(frame.a<.985&&cycle>.0){
+        vec3 world=(eye*vec4(point(uv,d),1.)).xyz;
+        vec2 local=abs(world.xz-vec2(19.184,51.502));
+        if(world.y>.02&&world.y<12.34&&local.x<27.8&&local.y<23.8)
+          moving=1.-smoothstep(.28,.985,frame.a);
+      }
+      gl_FragColor=vec4(stabilize(c,d,ripple,moving),encodedDepth);
     }`)
   grade.material.defines={CINEMA:1}
   const cam=new T.OrthographicCamera(-1,1,1,-1,.1,2)

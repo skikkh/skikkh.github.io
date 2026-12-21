@@ -3815,6 +3815,11 @@ ${paving&&!film?`    fixtures+=windGlow*base*max(.0,n.y);
 `+shellJoints+`
   #endif
   gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);
+  #ifdef FACADES
+  // X02の簡略面。流下が読み取れる間だけ、黒い外壁に近景と同じ履歴用の印を付ける。
+  if(building==77.&&P.y>.1&&P.y<11.94&&abs(n.y)<.54&&dist<96.)
+    gl_FragColor.a=.125;
+  #endif
 }`
 const frag=surfaceFragment(false)
 export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=false,finish=''){
