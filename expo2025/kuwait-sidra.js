@@ -21,13 +21,17 @@ const finishShell=`
  if(k>2.5&&k<3.5){
   // 実物の円卓は金色の幾何模様と2枚の赤茶の敷物。卓ごとの原点で模様を割り付ける。
   vec2 table27=vec2(k-3.,U.y);
-  vec2 p27=table27*14.;
+  vec2 p27=table27*23.;
   vec2 mesh27=abs(fract(vec2(.5*p27.x+.866*p27.y,.5*p27.x-.866*p27.y)+.5)-.5);
   float line27=min(min(mesh27.x,mesh27.y),abs(fract(p27.x+.5)-.5));
-  float cut27=smoothstep(.029,.072,line27);
-  vec3 metal27=mix(vec3(.956,.803,.461),vec3(.584,.449,.277),cut27);
+  // 8月末の窓側の卓。模様は金色の反射で明暗が反転し、遠くでは細線がなじむ。
+  float etched27=(1.-smoothstep(.032,.088,line27))*(1.-smoothstep(1.6,5.,length(cameraPosition-P)));
+  float panel27=dot(V,vec3(.727,.05,-.683));
+  float gloss27=pow(sat(1.-abs(panel27-.187)),6.);
+  float band27=pow(sat(1.-abs(panel27+.124)),10.);
+  vec3 metal27=vec3(.653,.568,.391)+vec3(.886,.743,.489)*(.115*gloss27+etched27*(.516*gloss27-.364*band27+.046));
   float patch27=length(vec2((abs(table27.x)-.233)*1.29,table27.y));
-  rgb=mix(vec3(.653,.318,.143),metal27+vec3(.132*glint+.228*gleam27),smoothstep(.216,.219,patch27))*(1.-.22*late);
+  rgb=mix(vec3(.667,.364,.196),metal27+vec3(.106*glint+.176*gleam27),smoothstep(.216,.219,patch27))*(1.-.22*late);
  }
  if(k>3.5&&k<4.5){
   // 光沢を抑えた張地の継ぎ目と真鍮の間接光。
@@ -38,7 +42,7 @@ const finishShell=`
   // 真鍮は窓方向の反射に追従。水平な天板と台座でも方位角を求めずに済む。
   float ray27=dot(reflect(-V,N),vec3(.126,.32,.939));
   float shimmer27=pow(abs(ray27),8.);
-  rgb=col*(.726+.344*shimmer27+.168*glint+.16*diffuse)*mix(vec3(1.),vec3(.875,.778,.655),late);
+  rgb=(col*(.62+.176*glint+.18*diffuse)+vec3(.65,.571,.49)*shimmer27)*mix(vec3(1.),vec3(.875,.778,.655),late);
  }
  if(k>5.5&&k<6.5){
   // すりガラスの点状の濃淡と縦桟の間の光。
@@ -346,8 +350,8 @@ export function dining27(meshes,light,base){
    // 照明の傾いた半球、内側の白い反射板と口金。
    const point=(r,h,a)=>[prev[0]+s*(.915*r*Math.cos(a)-.403*h),prev[1]+.403*r*Math.cos(a)+.915*h,d+r*Math.sin(a)]
    beam(brass,prev,point(0,-.075,0),.021)
-   grid(brass,14,4,(t,f)=>point(.172*Math.sin(f*Math.PI*.5),-.217+.165*Math.cos(f*Math.PI*.5),t*turn))
-   grid(luminous,14,1,(t,f)=>point(f*.17,-.159-.056*f,t*turn))
+   grid(brass,20,5,(t,f)=>point(.172*Math.sin(f*Math.PI*.5),-.217+.165*Math.cos(f*Math.PI*.5),t*turn))
+   grid(luminous,20,1,(t,f)=>point(f*.17,-.129-.086*f,t*turn))
    ball(luminous,...point(0,-.199,0),.055,.052,.055,8,4)
   }
  }
@@ -355,12 +359,15 @@ export function dining27(meshes,light,base){
   const u=center(d)
   beam([.329,.267,.169],[u,7.378,d],[u-.134,8.965,d+.021],.026,6,.012)
   for(let j=0;j<17;j++){
-   const h=7.97+j*.058,w=.315+.168*Math.sin(j*5.11),a=j*2.396
-   const at=(l,f,b)=>[u-.064-(h-8)*.084+l*w*Math.cos(a)+f*Math.sin(a),h+.243*l+b,d+l*w*Math.sin(a)-f*Math.cos(a)]
+   const h=7.978+j*.055,w=.373+.127*Math.sin(j*5.11),a=j*2.396
+   const at=(l,f,b)=>[u-.064-(h-8)*.084+l*w*Math.cos(a)+f*Math.sin(a),h+(.225+.107*Math.cos(j))*l+b,d+l*w*Math.sin(a)-f*Math.cos(a)]
    beam(wood,at(0,0,0),at(1,0,0),.009,3,.003)
-   for(let k=1;k<15;k++){
-    const f=(k%2?1:-1)*.074,l=k*.064
-    face([.185+.068*Math.cos(k),.376+.095*Math.sin(a*k),.194],at(l,0,0),at(l+.091,f,.036),at(l+.06,1.33*f,-.036),at(l-.032,.634*f,-.027))
+   // GKの細かい樹冠。互いに重なる板状の列を避け、枝ごとに葉先の向きを変える。
+   for(let k=1;k<=19;k++){
+    const phase=2.398*k+j,l=.249+.0378*k
+    const f=.054*Math.cos(phase),b=.05*Math.sin(phase),o=at(l,0,0)
+    const c=[.263+.087*Math.cos(k),.395+.093*Math.sin(a*k),.226+.055*Math.sin(phase)]
+    face(c,o,at(l+.015,f*.5-.012,b*.48+.009),at(l+.061,f,b),at(l+.051,f*.53+.01,b*.49-.012))
    }
   }
  }

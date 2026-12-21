@@ -772,19 +772,36 @@ export function italianKiosks(meshes,light){
     }
     top(soil,.426,u-.155,u+.155,d-.155,d+.155)
     // 窓の手前にだけ見える低い枝葉。鉢の中から外へ垂れる。
-    for(let j=0;j<11;j++){
+    // 黒い台の取っ手と、鉢の縁を越えて垂れる細枝。二鉢を移動したり増やしたりしない。
+    for(const j of [-1,1]){
+      bar(rail,[u-.229,.213,d+.032*j],[u-.25,.167,d+.033*j],.005)
+      bar(lip,[u-.25,.167,d+.033*j],[u-.248,.153,d],.004)
+    }
+    for(let j=0;j<17;j++){
       const a=j*2.399+i*1.37,co=Math.cos(a),si=Math.sin(a),len=.116+.039*(j%4)
       const q=(t,Y,v=0)=>[u+co*t-si*v,Y,d+si*t+co*v]
-      const tip=.516+(j%3)*.031,low=tip-.235*(j%5===0?1:.19)
+      const tip=.513+(j%3)*.033,low=tip-.056*(j%2)
       const m=q(len*.53,tip),end=q(len,low)
       const stem=[.175,.153,.043]
       bar(stem,q(len*.21,.425),m,.005)
       bar(stem,m,end,.004)
+      if(j%4===0&&co<.35){
+        const bend=q(.253,.477)
+        bar(stem,end,bend,.003)
+        let last=bend
+        for(let k=0;k<7;k++){
+          const x=.254+.026*Math.sin(k*3),y=.439-.037*k
+          const a=q(x,y,.014*Math.cos(k+i))
+          bar(stem,last,a,.002)
+          quad(k<3?[.278,.298,.123]:[.372,.295,.128],a,q(x+.017,y-.008,.038),q(x+.03,y-.027,.049),q(x+.01,y-.017,.012))
+          last=a
+        }
+      }
       for(let k=1;k<=3;k++){
         const t=k/4,leaf=m.map((x,l)=>x*(1-t)+end[l]*t)
         for(const sign of [-1,1]){
           const tip=(r,v,h)=>[leaf[0]+co*r-si*v*sign,leaf[1]+h,leaf[2]+si*r+co*v*sign]
-          const green=[.074+.017*k,.157+.024*(j%4),.041]
+          const green=[.145+.029*k,.211+.024*(j%4),.08]
           const A=tip(.002,.023,.025),B=tip(.041,.039,.037),C=tip(.022,.006,.012)
           quad(green,leaf,A,B,C)
         }
@@ -886,6 +903,10 @@ export function italianKiosks(meshes,light){
       result=mix(result,env,fresnel);
       result+=vec3(.127,.077,.048)*power*smoothstep(.42,1.33,P.y)*(.23+.76*sat(1.-abs(ray.x)));
     }
+    // 軒の下でも鉢と土と縁がつぶれないよう窓際の反射光を足す。
+    if(P.y<.69&&across>16.27&&across<16.966&&depthK>31.59&&depthK<33.12){
+      result+=base*mix(vec3(.51,.478,.391),vec3(.352,.243,.147),power);
+    }
     // 日除けの下の側面。既設の天井照明を上から覆わない。
     if(across>16.78&&across<17.28&&P.y<2.55){
       float distanceK=min(abs(depthK-32.389),abs(depthK-22.7815));
@@ -908,16 +929,19 @@ export function italianKiosks(meshes,light){
                     *max(.0,dot(n,vec3(-.9586059,0.,-.2847362)));
         float awningK=smoothstep(19.24,19.48,across)*smoothstep(.34,.61,n.y)
                     *(1.-smoothstep(2.18,2.44,P.y))*smoothstep(31.92,32.6,depthK);
-        result+=power*base*(vec3(.089,.024,.006)*roofK+vec3(.115,.052,.031)*frontK
-                          +vec3(.093,.052,.031)*awningK);
+        result+=power*base*(vec3(.141,.072,.035)*roofK+vec3(.226,.107,.074)*frontK
+                          +vec3(.147,.087,.053)*awningK);
         float fromSide=max(0.,16.99-across);
         float stripe=min(abs(depthK-33.98),min(abs(depthK-21.271),abs(depthK-24.33)));
         float bounceK=smoothstep(2.18,2.58,P.y)*(1.-smoothstep(2.73,2.96,P.y));
         float nearSide=1.-smoothstep(16.85,17.02,across);
-        result+=base*vec3(.26,.15,.097)*power*bounceK*nearSide/(1.+fromSide*fromSide+stripe*stripe);
+        result+=base*vec3(.39,.251,.183)*power*bounceK*nearSide/(1.+fromSide*fromSide+stripe*stripe);
         float offset=abs(depthK-35.89);
         float signK=exp(-1.5*offset)*smoothstep(1.2,2.,P.y);
-        result+=base*(vec3(.125,.085,.066)+vec3(.31,.009,.005)*smoothstep(18.63,19.39,across))*power*signK;
+        result+=base*(vec3(.277,.203,.163)+vec3(.34,.027,.018)*smoothstep(18.63,19.39,across))*power*signK;
+        // カフェと軽食店の窓の下端から鉢、手前の庇の裏まで。右側通路の照り返し。
+        float counterK=(1.-smoothstep(.41,1.86,stripe))*(1.-smoothstep(1.19,2.51,P.y));
+        result+=power*base*vec3(.505,.329,.19)*counterK*(1.-smoothstep(16.92,17.42,across));
       }
       float edgeDistance=max(abs(depthK-44.231)-2.03,.0);
       float frontDistance=18.164-across;

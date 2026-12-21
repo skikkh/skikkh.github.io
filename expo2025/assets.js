@@ -1,5 +1,8 @@
 // 変換/版指定.mjs で生成
 const hashes={
+  "model/italia-deposizione.webp": "66755fc6cc",
+  "model/italia-codice-63.webp": "00e67b64c3",
+  "model/italia-codice-62.webp": "25b240b279",
   "model/psyche-158.dat": "0b3f44c5fc",
   "model/m-lux-visit.webp": "32330273e9",
   "model/lux-visit.webp": "12c34a234e",

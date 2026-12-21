@@ -149,8 +149,24 @@ void main(){
      lit+=warm*shop*exp(-sq((y-4.13)*.526))*(.123+.149*sq(cos((x-11.56)*.891)));
      lit*=.841+.257*grit.g;
      value=mix(day,lit,power)*(1.-.217*min(panel,1.)*(1.-paving))*(1.-.16*floorLine*(1.-paving));
+     if(inside>.5&&abs(n.x)>.96&&abs(x)>6.09){
+       // 990a と淺沼組 Mission 03。上部は南半球が映り、下部はレール灯が解説板を照らす。
+       if(y>3.69){
+         vec3 dp=P-vec3(-275.33687,8.275,33.21515);
+         float travel=-dot(dp,ray);
+         float sphere=step(.0,travel)*(1.-smoothstep(26.6,29.6,dot(dp,dp)-travel*travel));
+         vec3 reflection=mix(vec3(.81,.789,.839),vec3(.56,.506,1.08),power);
+         value=mix(value*.73,reflection*(.874+.19*grit.r),sphere*.89);
+       }else{
+         float beam=exp(-sq((y-1.84)*1.16))*(.61+.39*sq(cos((z+3.04)*3.57)));
+         value+=warm*beam*(.36+.29*power);
+         if(x>0.)value+=warm*.46*exp(-sq((y-.85)*2.61))*exp(-sq((z-1.69)*.49));
+       }
+     }
    }else if(style<2.5){
      // 鏡面ステンレス。施工記録の直径10.6m。屋根と吹抜け天井の反射を同じ球で求める。
+     // 球内を貫いていた屋根及び軒天の水平面。
+     if(abs(n.y)>.9&&length(Q-vec3(0.,8.275,0.))<5.25)discard;
      bool roof=y>9.30&&n.y>.91;
      bool lip=n.y<-.76;
      float seam=edge(fract((u+.001)/1.616+.5)-.5,.0028);
@@ -167,6 +183,7 @@ void main(){
        hit*=step(0.,roof?ray.y:-ray.y);
        vec3 shell=mix(vec3(.908,.916,.924),vec3(.529,.481,.843),power);
        float spread=.58+.24*smoothstep(.1,.59,abs(ray.y))+.19*grit.g;
+       if(roof)value=mix(value,silver*(.939+.077*grit.g),.367*(1.-power));
        if(soffit)value=mix(value,tint*(.48+.29*max(.0,-ray.y)),.62);
        value=mix(value,shell*.77,hit*spread);
        value*=.898+.21*grit.g;
@@ -366,6 +383,7 @@ function letters(ring,solid){
 }
 
 function rooms(solid,glass){
+ const close=[]
  const {box,quad}=solid
  // 現況の窓境界。左二層と右一層、中央は通り抜けの開口。
  function panes(a,b,lo,hi,z,count,side=false){
@@ -385,16 +403,20 @@ function rooms(solid,glass){
  panes(-1.315,-.705,.02,3.105,-19.54,1,true)
  panes(8.8,19.292,.019,3.14,6.694,7)
  panes(6.48,7.29,.019,3.14,6.694,1)
- panes(7.29,8.8,.02,3.14,6.201,2)
+ close.push(()=>{
+   panes(7.29,8.8,.02,3.14,6.201,2)
+   box(8.01,1.23,6.304,.032,.633,.052,3)
+   box(8.089,1.23,6.304,.032,.633,.052,3)
+ })
  panes(-.705,.575,.02,3.10,-18.96,1,true)
- box(8.01,1.23,6.304,.032,.633,.052,3)
- box(8.089,1.23,6.304,.032,.633,.052,3)
  // 楼床の鼻先・ガラス背後の天井と室内側の柱
  box(-12.925,4.24,6.644,12.934,.191,.17)
  box(-19.468,4.24,2.58,.18,.191,7.83)
+ close.push(()=>{
  box(-12.86,4.213,2.548,13.222,.201,7.962,4)
+ })
  box(-12.86,7.566,2.548,13.222,.077,7.962,4)
- box(12.91,3.145,1.899,13.214,.081,8.754,4)
+ close.push(()=>box(12.91,3.145,1.899,13.214,.081,8.754,4))
  for(const x of [-16.52,-9.814])box(x,3.791,5.79,.254,7.55,.25,4)
  for(const x of [10.4,13.4,16.37])box(x,1.565,5.89,.181,3.10,.18,4)
  // 室内の線照明。写真に見えるガラス直後の範囲に限定。
@@ -402,6 +424,7 @@ function rooms(solid,glass){
    for(let j=0;j<6;j++)box(x,h,.585+1.052*j,.118,.046,.941,5)
  }
  for(const x of [9.49,12.67,15.81,18.64])box(x,3.071,3.3,.074,.027,6.25,5)
+ close.push(()=>{
  for(const h of [.047,.48,.96,1.4,1.81,2.25,2.66]){
    box(14.011,h,3.009,9.58,.046,.385,4)
  }
@@ -441,6 +464,7 @@ function rooms(solid,glass){
    for(const h of [4.026,4.402,4.706])box(6.16*d,h,0,.04,.039,3.15,3)
    for(const z of [-1.544,0,1.544])box(6.16*d,4.19,z,.042,1.018,.042,3)
  }
+ })
  // 球体は不透明。天井との交線より内側は球の中に隠れる。
  quad([-6.18,7.58,-4.08],[-6.18,7.58,6.74],[6.18,7.58,6.74],[6.18,7.58,-4.08],2)
  // 中央の渡り材。球の下を塞いでいた旧直方体は残さない。
@@ -449,6 +473,7 @@ function rooms(solid,glass){
  // VRの奥に見える傾斜路の白い腰壁、両脇の間接光と中央の円形台。
  // 06OC95970E・06OC95980A。実測される手前の斜めの腰壁と奥の壁を分離。
  // 点群の高さは15cm刻み。勾配は幅1mごとの下端から推定。
+ close.push(()=>{
  const rise=.061
  box(0,2.579,-4.098,12.35,1.51,.133,4,rise)
  box(0,1.88,-5.147,12.35,.11,1.954,15,rise)
@@ -458,6 +483,7 @@ function rooms(solid,glass){
  box(0,4.292,-6.124,12.35,.088,3.94,15)
  box(0,.016,-5.168,12.35,.029,2.215,4)
  for(const x of [-6.175,6.175])box(x,2.144,-6.154,.042,4.286,4.157,15)
+ })
  // 990a及びz-11jam9vI4の51.89秒。二組の自立した黒枠の仕切り。
  // 配置と折れ角は画像上の近似。紙面・展示物や通行制限は追加しない。
  for(const x0 of [-6.007,-2.862]){
@@ -478,10 +504,12 @@ function rooms(solid,glass){
    a=b;z=k
   }
  }
+ close.push(()=>{
  for(const sign of [-1,1]){
    box(sign*6.136,1.90,4.96,.045,1.473,.114,5)
    box(sign*6.098,.841,2.18,.115,.069,5.675,4)
  }
+ })
  function cylinder(r,y,h,k){
    const n=48
    for(let j=0;j<n;j++){
@@ -520,9 +548,12 @@ function rooms(solid,glass){
    quad(a,b,[b[0],.025,b[2]],[a[0],.025,a[2]],3)
    solid.ids.push(solid.point(a[0],.025,a[2],3),solid.point(b[0],.025,b[2],3),solid.point(0,.025,1.31,3))
  }
+ close.push(()=>{
  // 開放入口の下端で見える細い支柱と黒帯。
  for(const x of [-3.2,-1.23,.74,2.71])box(x,.455,6.56,.043,.91,.043,3)
  box(-.245,.861,6.56,5.94,.061,.018,8)
+ })
+ return ()=>close.forEach(add=>add())
 }
 
 // 入口脇の割石と株。位置の帯と高さの分布は点群、石一つずつの形は近似。
@@ -547,7 +578,7 @@ function planting(solid){
  }
  for(const [a,b,end] of [[-20,-12,8.19],[-12,-4,8.62],[2.67,6.964,9.658],[9.33,20.812,9.65]]){
    const l=end-7.18
-   box((a+b)/2,.005,end-l*.5,b-a-.082,.011,l-.07,8)
+   box((a+b)/2,.005,end-l*.5,b-a-.082,.011,l-.07,9)
    for(let z=end-.06;z>7.2;z-=.118){
      for(let x=a+.08;x<b-.033;x+=.099+.046*rand())stone(x+.071*(rand()-.5),z+.097*(rand()-.5))
    }
@@ -632,6 +663,9 @@ function split(source,group,light){
  const seam='if(emitter>1.5){'
  source.material.fragmentShader=source.material.fragmentShader.replace(seam,seam+`
    vec3 shellN=normalize(P-vec3(-275.33687,8.27499,33.21515));
+   // S13 専用。東西の渡り廊下の内法のみを切る。
+   vec2 gate=P.xz-vec2(-275.33687,33.21515);
+   if(P.y>4.25&&P.y<6.71&&abs(dot(gate,vec2(.07594,.997112)))<1.205)discard;
    vec3 shellView=normalize(cameraPosition-P);
    float lower=1.-smoothstep(-.66,.04,shellN.y);
    float edgeLight=1.-abs(dot(shellN,shellView));
@@ -666,10 +700,12 @@ export async function dutch(scene,light,low,ring){
  front.position.set(x0,0,z0);front.rotation.y=Math.atan2(s,c)
  const solid=pieces(),glass=pieces()
  const hideOld=letters(ring,solid)
- rooms(solid,glass)
+ const distant=rooms(solid,glass)
  planting(solid)
- draw(front,'サッシ・文字・石・植栽',solid.finish(),material(light,'solid'))
- draw(front,'ガラス',glass.finish(),material(light,'glass'))
+ const stop=[solid.ids.length,glass.ids.length]
+ distant()
+ const fixed=draw(front,'サッシ・文字・石・植栽',solid.finish(),material(light,'solid'))
+ const glazing=draw(front,'ガラス',glass.finish(),material(light,'glass'))
  group.userData.sign=!!hideOld
  group.add(front)
  // 文字から舗装への反射光。建物側への光の漏れを制限する。
@@ -680,5 +716,46 @@ export async function dutch(scene,light,low,ring){
  if(hideOld)hideOld()
  for(const m of low)if(m.userData.group===81)m.visible=false
  scene.add(group)
- return true
+ // 建物の外皮は従来のまま常駐。館内の生成と解放は距離に余裕を持たせる。
+ let visit=null,pending=null,near=false,failed=false
+ function range(inside){
+   fixed.geometry.setDrawRange(0,inside?stop[0]:Infinity)
+   glazing.geometry.setDrawRange(0,inside?stop[1]:Infinity)
+ }
+ function update(camera){
+   const p=camera.position
+   const d2=(p.x-x0)**2+(p.z-z0)**2+p.y*p.y
+   // シンガポール館側へ抜けたら展示用の確保を止める。
+   const rear=s*(p.x-x0)+c*(p.z-z0)
+   near=d2<(visit?58*58:49*49)&&rear>(visit?-31:-27)
+   if(!near){
+     if(visit){visit.dispose();visit=null;range(false)}
+     return
+   }
+   if(!visit&&!pending&&!failed){
+     // 版指定.mjs の単一ファイル化でも近景の本体を遅延読込にする。
+     const url=new URL('./netherlands-visit.js',import.meta.url)
+     url.search='?v=50824dcea3'
+     pending=import(url.href).then(m=>{
+       if(!near)return
+       visit=m.netherlandsVisit(front,light,{
+         Vector3:T.Vector3,Color:T.Color,Mesh:T.Mesh,DoubleSide:T.DoubleSide,
+         CanvasTexture:T.CanvasTexture,Float32BufferAttribute:T.Float32BufferAttribute,
+         MeshBasicMaterial:T.MeshBasicMaterial,ShaderMaterial:T.ShaderMaterial,
+         SphereGeometry:T.SphereGeometry,BufferGeometry:T.BufferGeometry
+       })
+       range(true)
+       visit.update(camera)
+     }).catch(error=>{
+       failed=true
+       console.warn('オランダ館の展示を読み込めません',error)
+     }).finally(()=>{pending=null})
+   }
+   visit?.update(camera)
+ }
+ return {update,get pending(){return pending},get interiorReady(){return !!visit},level(x,z,y){
+   if(!visit||x< -301||x> -253||z<22||z>46)return
+   const u=x-x0,v=z-z0
+   return visit.level(c*u-s*v,s*u+c*v,y)
+ }}
 }

@@ -23,7 +23,7 @@ const hubs=[
 export function display27(meshes,light,base){
  const {beam,face,ball,box,finish}=parts27(meshes,light,base)
  const canvas=document.createElement('canvas')
- canvas.width=1280;canvas.height=1024
+ canvas.width=1632;canvas.height=1024
  const ctx=canvas.getContext('2d'),P=[],U=[],J=[]
  const text=(str,x,y,sz,w,bold=false)=>{
   ctx.font=(bold?'bold ':'')+sz+'px sans-serif'
@@ -149,11 +149,12 @@ export function display27(meshes,light,base){
    vec4 decal27=texture2D(queue27,U);
    vec3 ink27=decal27.rgb;
    float night27=max(after,night);
-   if(U.y>.26&&U.x>.6&&U.x<.8)ink27*=.83-night27*.16;
-   if(U.x>.6&&U.x<.8&&U.y>.6&&U.y<.705&&decal27.a<.326)discard;
-   if(U.x>.8){
+   float strip27=U.x*1.275;
+   if(U.y>.26&&strip27>.6&&strip27<.8)ink27*=.83-night27*.16;
+   if(strip27>.6&&strip27<.8&&U.y>.6&&U.y<.705&&decal27.a<.326)discard;
+   if(strip27>.8){
     if(decal27.a<.08)discard;
-    ink27*=.88-night27*.154;
+    ink27*=.88-night27*(strip27>1. ? .432 : .154);
     if(U.y>.516&&U.y<.658&&decal27.a<.948){
      vec3 stone27=mix(vec3(.805,.787,.751),vec3(.414,.34,.296),night27);
      ink27=stone27+vec3(1.,.809,.49)*decal27.a*(.658+.584*night27);
@@ -226,19 +227,28 @@ function notices27(ctx,text,print,panel,box,beam,face){
  const line=(c,x,y,u,v,w=1)=>{
   ctx.strokeStyle=c;ctx.lineWidth=w;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(u,v);ctx.stroke()
  }
+ // 卓上メニューとカフェ正面のシドラの木。広い枝先と根元、樹冠の空きを別々に描く。
  function tree(x,y,r,c){
-  line(c,x,y-r*.68,x,y+.6*r,2)
-  for(let j=0;j<18;j++){
-   const a=j*.27-.91
-   const u=x+r*Math.sin(a)*.62,v=y-r*.18-r*Math.cos(a)*.62
-   line(c,x,y+.09*r,u,v)
-   ctx.beginPath();ctx.arc(u,v,r*.16,0,turn);ctx.fillStyle=c;ctx.fill()
+  const branch=(a,b,d,e,w)=>line(c,x+r*a,y+r*b,x+r*d,y+r*e,r*w)
+  branch(-.186,.622,.186,.622,.045)
+  branch(0,.596,.013,-.41,.094)
+  for(const sign of [-1,1]){
+   branch(0,.365,.116*sign,.614,.058)
+   for(const [u,v,h] of [[.706,.19,.307],[.53,-.16,.225],[.638,-.373,.074],[.33,-.543,-.13],[.107,-.579,-.341]]){
+    branch(0,h,sign*u,v,.042)
+    for(let j=0;j<8;j++){
+     const a=j*2.4+v,b=(u-.12)+.127*Math.cos(a),t=v+.117*Math.sin(a)
+     const cx=x+r*b*sign,cy=y+r*t
+     branch(sign*u,v,sign*b,t,.021)
+     ctx.beginPath();ctx.arc(cx,cy,r*(.052+.024*(j%3)),0,turn);ctx.fillStyle=c;ctx.fill()
+    }
+   }
   }
  }
  function logo(x,y,w,h){
   for(let j=0;j<5;j++){
    ctx.strokeStyle=['#44a59f','#508183','#afc1ae','#d2be93','#9f7953'][j]
-   ctx.lineWidth=h*.073;ctx.beginPath()
+   ctx.lineWidth=h*.052;ctx.beginPath()
    ctx.moveTo(x,y+j*h*.102)
    ctx.bezierCurveTo(x+w*.29,y+j*h*.102,x+.33*w,y+h*(.65+.099*j),x+.501*w,y+h*(.65+.099*j))
    ctx.bezierCurveTo(x+w*.67,y+h*(.65+.099*j),x+w*.71,y+j*h*.102,x+w,y+j*h*.102)
@@ -260,20 +270,22 @@ function notices27(ctx,text,print,panel,box,beam,face){
  ctx.shadowBlur=0;letters27('#556e79',2,0);letters27('#203c4b',0,-2)
  panel(1027,361,250,141,(u,v)=>[10.177+1.647*u,8.658-.923*v,9.716])
  ctx.fillStyle='#13374b';ctx.font='52px serif';ctx.fillText('SIDRA',87,851,159)
- text('سدرة',213,851,44,77,true)
+ text('سدرة',216,851,42,64,true)
  panel(1029,800,248,65,(u,v)=>[8.181+2.815*u,8.906-.716*v,-14.516])
  // 8月の受付。V字、縦の日本語と横組み二段。
  logo(15,527,106,62)
- print('ク|ウ|ェ|ー|ト',230,521,16,19,20,true)
+ print('ク|ウ|ェ||ト',230,521,16,19,20,true)
+ line('#382a1c',230,565,230,578,2.3)
  panel(1027,503,250,125,(u,v)=>desk27(1.642*(u-.5),.824-.611*v,.006),26)
  // 9月の卓上写真。説明の小さい行は字幅と濃さを保ち、料理名を推定して埋めない。
- rect('#173958',0,0,256,346)
+ rect('#23435b',0,0,256,346)
  for(let j=0;j<2;j++){
   ctx.save()
   if(j){ctx.translate(256,346);ctx.rotate(Math.PI)}
   for(let i=0;i<8;i++){
    ctx.beginPath();ctx.strokeStyle=i%2?'#e89b33':'#c28236';ctx.lineWidth=1.6
-   ctx.moveTo(9*i+5,0);ctx.bezierCurveTo(i*7+4,21,11,11+i*4,0,22+i*9);ctx.stroke()
+   ctx.moveTo(9*i+5,0);ctx.bezierCurveTo(i*7+4,21,18,13+i*4,12,37+i*6)
+   ctx.bezierCurveTo(9,41+i*6,11,49+i*6,0,52+i*6);ctx.stroke()
   }
   ctx.restore()
  }
@@ -325,6 +337,119 @@ function notices27(ctx,text,print,panel,box,beam,face){
  // カフェ。正面の縦札は上端の濃い印字と罫線、反対側は小さい横の札。
  ctx.save()
  ctx.translate(256,-179)
+ // 7月22日掲載のカフェ正面。左から菓子、飲物。木口の下、SIDRAのSの左側に並ぶ。
+ // 天板外周の実際の折れ点に合わせて紙を曲げ、印刷の行は付け根の高さを共通にする。
+ const curve=[[9.43467,41.56673],[9.67002,41.88826],[9.9201,42.19664],[10.2021,42.48637]]
+ const sheets=[
+  [
+   [0,112,'PASTRIES','ペイストリー',21,[
+    ['Pain Aux Raisins','パン・オ・レザン',850],['Chocolate Muffin','チョコレートマフィン',850],
+    ['Plain Muffin','プレーンマフィン',700],['Berry Muffin','ベリーマフィン',850],
+    ['Madeleine Cake','マドレーヌケーキ',850],['Cookies','クッキー',850]]],
+   [0,276,'SWEETS','スイーツ',21,[
+    ['Chocolate Cake','チョコレートケーキ',850],['Strawberry Cake','ストロベリーケーキ',850],
+    ['Cheesecake','チーズケーキ',850],['Matcha Cake','抹茶ケーキ',1050],
+    ['Tiramisu','ティラミス',850],['Fig Tart','いちじくのタルト',950],
+    ['Berry Donut','ベリードーナツ',600],['Chocolate Donut','チョコレートドーナツ',600]]],
+   [1,112,'ICE CREAM','ソフトクリーム',27,[
+    ['Vanilla Cone','バニラアイスクリーム',950],['Crunchy Date Cup','クランチーデーツカップ',1150],
+    ['Crunchy Choco Cup','クランチーチョコカップ',1150]]],
+   [1,256,'NUTS','ナッツ',26,[
+    ['Raw Cashew Nuts','生カシューナッツ',1050],['Cashew with Kampot Pepper','カンポットペッパー入りカシューナッツ',1350]]],
+   [1,363,'DRIED FRUITS','ドライフルーツ',24,[
+    ['Dried Mango','ドライマンゴー',950],['Dried Pineapple','ドライパイナップル',950],['Dried Banana','ドライバナナ',950]]]
+  ],[
+   [0,116,'MOCKTAILS','ノンアルコールカクテル',30,[
+    ['Hibiscus Breeze','ハイビスカスブリーズ',1150],['Kuwaiti Lemonade','クエートレモネード',1150],['Golden Souk','ゴールデン スーク',1150]]],
+   [0,254,'COFFEE & TEA|SELECTION','コーヒー＆ティーセレクション',27,[
+    ['Americano','アメリカーノ',700],['Espresso','エスプレッソ',700],['Cafe Latte','カフェラテ',850],
+    ['Cappuccino','カプチーノ',850],['Dates Freddo Cappuccino','デーツフレッドカプチーノ',950],
+    ['Saffron Matcha Latte|Hot or Iced','サフラン抹茶ラテ（ホットまたはアイス）',1250]]],
+   [1,116,'JUICES & SOFT DRINKS','ジュース＆ソフトドリンク',28,[
+    ['Orange Juice','オレンジジュース',650],['Apple Juice','アップルジュース',650],
+    ['Grapefruit Juice','グレープフルーツジュース',650],['Cranberry Juice','クランベリージュース',650],
+    ['Pineapple Juice','パイナップルジュース',650],['Mango Juice','マンゴージュース',650],
+    ['Coke','コーラ',550],['Coke Zero','コークゼロ',550],['Fanta','ファンタ',550],
+    ['Sprite','スプライト',550],['Ginger Ale','ジンジャーエール',550]]]
+  ]
+ ]
+ const navy='#142949'
+ for(const [j,groups]of sheets.entries()){
+  ctx.save();ctx.translate(260,5+510*j)
+  rect('#f5f3ef',0,0,344,500)
+  for(let end=0;end<2;end++){
+   ctx.save()
+   if(end){ctx.translate(344,500);ctx.rotate(Math.PI)}
+   line(navy,95,14,329,14,.64)
+   line(navy,329,14,329,385,.64)
+   for(let i=0;i<11;i++){
+    ctx.lineWidth=i%3===0?4.1:2;ctx.strokeStyle=navy;ctx.beginPath()
+    ctx.moveTo(21+i*5.44,0)
+    ctx.bezierCurveTo(11+i*5.24,28,4+i*3.52,29+i*5,7+i*2.51,45+i*4.5)
+    ctx.bezierCurveTo(5+i*2.46,62+i*4,3+i*2.52,74+i*4.27,0,78+i*5.5)
+    ctx.stroke()
+   }
+   ctx.restore()
+  }
+  tree(149,34,14,navy);ctx.fillStyle=navy;text('سدرة',187,39,15,49,true)
+  ctx.font='22px serif';ctx.fillText('SIDRA',172,62)
+  for(const y of [66,80])line(navy,156,y,188,y,.59)
+  ctx.font='12px serif';ctx.fillText('CAFÉ',172,77)
+  for(const [c,top,en,ja,dy,items]of groups){
+   const x=38+c*139
+   let h=top
+   ctx.textAlign='center';ctx.font='11px serif'
+   for(const header of en.split('|')){ctx.fillText(header,x+64,h,123);h+=14}
+   text(ja,x+64,h,10,124,true)
+   for(const [i,[label,jp,amount]]of items.entries()){
+    let y=h+18+i*dy
+    ctx.textAlign='left';ctx.font='8.4px serif'
+    for(const row of label.split('|')){ctx.fillText(row,x,y,95);y+=8.9}
+    text(jp,x,y,8.2,101,true)
+    ctx.textAlign='right'
+    text('¥'+amount,x+124,y-6,8.8,22)
+   }
+  }
+  ctx.restore()
+  panel(1286,7+510*j,340,496,(u,v)=>{
+   const q=j*1.125+u*26/24,k=Math.floor(q),a=curve[k],b=curve[k+1]
+   return [a[0]+(b[0]-a[0])*(q-k)-.003,.969-.609*v,a[1]+(b[1]-a[1])*(q-k)+.0024]
+  },26)
+ }
+ // 5月31日のケース越し。判読できる右の掲示と、菓子や反射で隠れた3枚を分ける。
+ const density27=[
+   '881003113311228000888200000180000685000000810000200000000101000000000002468000315000104887008880001388236331120000143288150001017875201101011000165824640132073131500000140152123001003861888250000110368888800000000000000006110000000000000100000000000520000000000000000000000000022200000000002108000000000088880000000000318800000000004210',
+   '378100002888882800085500125828000125000000880000200000038000033311220120000488310031101400021002321538035643000114466768780100123460000003401545000000000010000000000000100004170001001000000200030005110004850100030101021301020641010664003402001310010622155400086661000402010000020808101400000288145004000000830000000120058522010101020861',
+   '888888000000007888880000000048288800000000780008000000008000080000000000040800000000000848000000000002080000000001650800000000000018000000001010280000000000012800000000055508000000000022180000000005400800000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000'
+ ]
+ const rear27=(i,u,v)=>[11.457+i*.272+.245*u,1.583-.397*v,41.404]
+ for(const [j,ink]of density27.entries()){
+  const x=104+j*18
+  rect('#cfcac1',x,886,16,26)
+  ctx.fillStyle='#41404a'
+  for(let i=0;i<ink.length;i++){
+   ctx.globalAlpha=Number(ink[i])*.052
+   ctx.fillRect(x+1+i%14,887+Math.floor(i/14),1,.77)
+  }
+  ctx.globalAlpha=1
+  panel(1024+x+.5,886.5,15,25,(u,v)=>rear27(j,u,v))
+ }
+ rect('#e1dbd1',163,884,89,131)
+ ctx.strokeStyle='#9f9e9c';ctx.lineWidth=.45;ctx.strokeRect(166,887,83,125)
+ tree(197,894,4.7,navy);ctx.fillStyle=navy;text('سدرة',213,895,5,15,true)
+ ctx.font='6px serif';ctx.fillText('SIDRA',207,902)
+ for(const [title,ja,h]of [['MOCKTAILS','ノンアルコールカクテル',911],['SOFT DRINKS','ソフトドリンク',947]]){
+  text(title,207,h,4.7,50);text(ja,207,h+5,5.4,59,true)
+ }
+ ctx.save()
+ ctx.textAlign='right';ctx.fillStyle=navy
+ for(let i=0;i<3;i++)text('¥1150',242,921+7*i,4.3,14)
+ for(const [j,[en,ja,price]]of sheets[1][2][5].slice(6).entries()){
+  text(en,212,957+j*10,4.3,32);text(ja,214,962+j*10,5.2,38,true)
+  text('¥'+price,242,961+j*10,4.3,14)
+ }
+ ctx.restore()
+ panel(1188,885,87,129,(u,v)=>rear27(3,u,v))
  rect('#ebe5d3',0,640,93,147)
  const faceRows=['16762246546600355530','3646765565555556674','2566334565576565444','2544444333344445775','1555455555577643443','3654444444555545675','5777766555555446533','3433211124454458644','5666665555534557666','5555655566667777544','8244333332355444456','8565554555544555444']
  for(const [i,row]of faceRows.entries()){

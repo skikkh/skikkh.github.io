@@ -466,6 +466,7 @@ export function outerWalk(scene,light){
      const r=bounds.distanceToPoint(p)
      plot.visible=r<440
      near.visible=r<75
+     near.userData.westGuideFocus?.update(p,near.visible)
    }
  }}
 }

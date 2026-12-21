@@ -1,5 +1,6 @@
 // 103 signsの売店。地上・台・軒・屋根の536面を分け、既存の49頂点の外周に沿わせる。
 import {location27,parts27} from './kuwait-parts.js'
+import {glass27} from './kuwait-service.js'
 export function kiosk27(ring,light,src){
  const {index,attributes:{position:p}}=src.geometry
  const start=24898,end=25434
@@ -119,6 +120,64 @@ export function kiosk27(ring,light,src){
  box(wood,10.953,1.258,42.622,.237,.386,.033)
  box(black,10.739,1.186,42.294,.298,.242,.156)
  box(glass,10.739,1.241,42.411,.296,.226,.075)
+ // 5月31日、背後に階段が見える売り場。向かって左の小袋、右のクッキーと上の焼き菓子。
+ const cases=[[11.225,1.065,42.765],[11.52,1.065,42.765],[11.52,1.236,42.765]]
+ const chocolate=[.215,.113,.076]
+ const pearl=[.94,.954,.986,2],paper=[.89,.862,.782],biscuit=[.824,.522,.32,5]
+ for(const [x,y,z]of cases){
+  for(const h of [y+.003,y+.168]){
+   for(const d of [z,z-.209])beam(nickel,[x-.137,h,d],[x+.137,h,d],.0032,4)
+   for(const s of [-.137,.137])beam(pearl,[x+s,h,z-.209],[x+s,h,z],.0028,4)
+  }
+  for(const s of [-.137,.137])for(const d of [z,z-.209])beam(nickel,[x+s,y,d],[x+s,y+.17,d],.0031,4)
+  box(paper,x,y+.005,z-.106,.264,.004,.199)
+ }
+ for(let i=0;i<7;i++){
+  const pink=i>=4
+  for(let j=0;j<(i===0||i===3?1:2);j++){
+   const x=11.11+.038*i,z=42.732-.014*(i%2)-.005*j
+   const h=1.086+.025*j
+   ball(pink?[.972,.484,.532]:[.992,.807,.521],x,h,z,.019,.0144,.023,7,4)
+   face(pearl,[x-.009,h+.008,z],[x-.013,h+.028,z-.003],[x+.004,h+.019,z])
+  }
+ }
+ for(let i=0;i<3;i++){
+  const z=42.714-.019*i
+  for(let j=0;j<(i?8:7);j++){
+   const x=11.432+.085*i+.0013*j*(i===1?2:-1),y=1.077+.012*j
+   const c=j%2?biscuit:[.74,.48,.286,5]
+   beam(c,[x,y-.006,z],[x,y+.006,z],.034,10)
+   grid(c,10,1,(t,r)=>[x+.034*r*Math.cos(t*6.283),y+.006,z+.034*r*Math.sin(t*6.283)])
+   if(!j)continue
+   for(const k of [-.019,.014]){
+    const u=x+k+.004*Math.sin(j*3+i+k*85),v=z+Math.sqrt(.034**2-(u-x)**2)
+    face(chocolate,[u-.004,y-.003,v-.002],[u+.004,y-.002,v-.002],[u,y+.004,v+.003])
+   }
+  }
+ }
+ ball([.91,.671,.369],11.426,1.268,42.711,.038,.027,.028,9,5)
+ ball([.933,.731,.413],11.472,1.259,42.669,.026,.017,.022,8,4)
+ // 右のかご。中の袋は明るい折り返しと紙のラベル。小札の中の点と下の淡い一行を残す。
+ const weave=[.292,.162,.12,5]
+ box(weave,11.839,1.071,42.52,.302,.012,.262)
+ for(const s of [-1,1]){
+  box(weave,11.839+.15*s,1.095,42.52,.01,.059,.27)
+  box(weave,11.839,1.095,42.52+.13*s,.292,.059,.01)
+ }
+ for(let i=0;i<5;i++){
+  const x=11.733+.052*i,z=42.598-.099*(i%2),y=1.131+.055*(i%2)
+  const bag=(d,h,offset=0)=>[x+d+.006*Math.sin(3*i)*h,1.077+(y-1.039)*h,z-.051*h+offset]
+  face(i%2?nickel:paper,bag(-.041,0),bag(.041,0),bag(.045,1),bag(-.045,1))
+  face(ivory,bag(-.041,.87,.001),bag(.041,.87,.001),bag(.045,1.01),bag(-.045,1.01))
+  face(paper,bag(-.016,.34,.001),bag(.016,.34,.001),bag(.016,.66,.001),bag(-.016,.66,.001))
+  if(i===3){
+   face(steel,bag(-.001,.498,.002),bag(.001,.498,.002),bag(0,.532,.002))
+   for(let j=0;j<6;j++){
+    const u=-.007+.0023*j
+    face(nickel,bag(u,.38,.002),bag(u+.0018,.38,.002),bag(u,.401,.002))
+   }
+  }
+ }
  finish('カフェの曲面と受け渡し口',140,`
   vec3 fill27=mix(vec3(.846,.819,.802),vec3(.461,.392,.298),late);
   rgb=col*fill27*(.906+.19*diffuse+.084*N.y);
@@ -132,6 +191,10 @@ export function kiosk27(ring,light,src){
   if(k>2.5&&k<3.5)rgb=vec3(1.,.946,.836)*(.932+.341*late);
   if(k>3.5)rgb*=.735+.391*grain27(floor(vec2(x,z)*85.))+.122*grain27(floor(vec2(x,z)*19.));
  `)
+ ring[ring.length-1].userData.group=103
+ // 透明面だけを近距離用に分け、上階の扉と同じ反射材を使う。
+ for(const [x,y,z]of cases)box([.716,.75,.793],x,y+.0855,z-.1045,.274,.171,.209)
+ finish('カフェの菓子ケース',24,glass27,true)
  ring[ring.length-1].userData.group=103
  for(let j=start;j<end;j++)index.array[j*3+1]=index.array[j*3+2]=index.array[j*3]
  index.needsUpdate=true

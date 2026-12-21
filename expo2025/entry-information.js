@@ -1,3 +1,7 @@
+import {forestNorth,forestNorthBlocked} from './forest-map-north.js'
+import {mapDetail} from './map-detail.js'
+import {forestWest,forestWestBlocked} from './forest-map-west.js'
+import {forestMap,forestMapBlocked,forestSouthBlocked} from './forest-map-east.js'
 import {pane} from './reflecting-pane.js'
 import {rangePrint} from './east-plaza-posts.js'
 // 東ゲートを入って最初の植込み。公式108-3・4、109-2、06OC95892E。
@@ -97,7 +101,14 @@ function statueMap(scene,light,nav,batch,mobile){
       face.position.set(...point(plazaMap,u,floor+1.346,v))
       face.rotation.y=yaw-a
       face.name='東口の像の北西・'+kind
-      root.add(face);prints.push(rangePrint(tex,face,ratio=>statuePage(nav,kind,ratio),86,136))
+      const direction=face.getWorldDirection(new T.Vector3())
+      const off=new T.Vector3()
+      const update=rangePrint(tex,face,ratio=>statuePage(nav,kind,ratio*(mobile?2:3)),5.8,7)
+      root.add(face)
+      prints.push((d,show,p)=>{
+        off.subVectors(p,face.position)
+        update(off.lengthSq(),show&&off.dot(direction)>.04)
+      })
     }
     add(sign<0?'周辺':'全体',0,sign*(d/2+.003),sign<0?Math.PI:0,w-.038)
     if(sign<0)add('案内記号',-w/2-.003,0,-Math.PI/2,d-.038)
@@ -146,7 +157,7 @@ function statueMap(scene,light,nav,batch,mobile){
   return p=>{
     const r=(p.x-x)**2+(p.z-z)**2+p.y*p.y
     root.visible=r<220*220
-    for(const update of prints)update(r,root.visible)
+    for(const update of prints)update(r,root.visible,p)
 
   }
 }
@@ -202,6 +213,7 @@ function point([x,z,a],u,y,v){
   return [x+c*u-s*v,y,z+s*u+c*v]
 }
 export function entrySignsBlocked(x,z){
+  if(forestMapBlocked(x,z)||forestWestBlocked(x,z)||forestSouthBlocked(x,z)||forestNorthBlocked(x,z))return true
   if((x<503.5||x>508.4||z< -135||z> -124.8)&&(x<397||x>401||z< -109||z> -103)&&(x<469||x>473||z< -154||z> -149)&&(x< -634||x> -631||z< -616||z> -613))return false
   for(const [px,pz,a,w,d] of fixed){
     const c=Math.cos(a),s=Math.sin(a),i=x-px,j=z-pz
@@ -212,7 +224,7 @@ export function entrySignsBlocked(x,z){
 }
 
 export function entrySigns(scene,light,nav,batch,mobile){
-  let nearStatue,village,display
+  let nearStatue,village,display,forest,westForest,southForest,northForest
   const g=new T.Group()
   g.name='東ゲート内・会場全体図、周辺図と掲示'
   g.visible=false
@@ -312,10 +324,22 @@ export function entrySigns(scene,light,nav,batch,mobile){
   const maps=new T.Mesh(geo,light.material(10,tex,[1,1,1]))
   maps.name='東ゲートの全体図、周辺図と東西の案内印刷'
   maps.visible=false
-  const updateMaps=rangePrint(tex,maps,ratio=>entryPage(nav,(mobile?1792:2560)*ratio),90,140)
+  // 6面だけを切り替える。近景で材質が配列に替わっても通常面の画材を共有。
+  const base={material:maps.material,set visible(value){maps.visible=value}}
+  const updateMaps=rangePrint(tex,base,ratio=>entryPage(nav,(mobile?1792:2560)*ratio),90,140)
+  maps.onBeforeRender=base.onBeforeRender
+  const detail=mapDetail(maps,light,frame=>entryPage(nav,2560,frame),6,2560,1280)
   g.add(maps)
   scene.add(g)
   return p=>{
+    if(!forest&&(p.x-71.519)**2+(p.z+95.337)**2+p.y*p.y<74*74)forest=forestMap(scene,light,nav,mobile)
+    if(forest)forest(p)
+    if(!westForest&&(p.x+47.795)**2+(p.z+99.779)**2+p.y*p.y<74*74)westForest=forestWest(scene,light,nav,mobile)
+    if(westForest)westForest(p)
+    if(!southForest&&(p.x+9.196)**2+(p.z+47.776)**2+p.y*p.y<74*74)southForest=forestMap(scene,light,nav,mobile,true)
+    if(southForest)southForest(p)
+    if(!northForest&&(p.x-38.352)**2+(p.z+161.213)**2+p.y*p.y<74*74)northForest=forestNorth(scene,light,nav,mobile)
+    if(northForest)northForest(p)
     const close=(p.x-villagePanel[0])**2+(p.z-villagePanel[1])**2+p.y*p.y<74*74
     if(close&&!village)village=makeVillagePanel(scene,light,nav,batch,mobile)
     if(village)village.visible=close
@@ -326,5 +350,6 @@ export function entrySigns(scene,light,nav,batch,mobile){
     const dist=(p.x-506.2)**2+(p.z+129.8)**2+p.y*p.y
     g.visible=dist<220*220
     updateMaps(dist,g.visible)
+    detail(p)
   }
 }

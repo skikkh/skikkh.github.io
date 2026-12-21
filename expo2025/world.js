@@ -47,6 +47,7 @@ import {philippineEdge} from './philippine-edge.js'
 import {brazilTransom} from './brazil-transom.js'
 import {pavilionBays} from './pavilion-bays.js'
 import {earthShelf} from './earth-shelf.js'
+import {bahrainLetters,bahrainVisit} from './bahrain-visit.js'
 import {bahrainFrame} from './bahrain-frame.js'
 import {facadeLamps,singaporeName} from './facade-lamps.js'
 import {gardenFrames} from './garden-frames.js'
@@ -165,7 +166,7 @@ import {tactile} from './tactile.js'
 import {scenery} from "./scenery.js"
 import * as T from './lib/three.module.min.js'
 import {loadMeshes,freeMeshes,terrain,resolution,texture,releaseTexture} from './data.js'
-import {sunlight} from './light.js'
+import {sunlight,air as indonesiaAir} from './light.js'
 import {finish} from './post.js'
 import {outerStage,clearOuterStage} from './outer-stage.js'
 import {eastStage} from './east-stage.js'
@@ -234,6 +235,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip'),
     !film&&Promise.resolve().then(()=>light.uploadSurfaces())
   ])
+  const bahrainLettering=bahrainLetters(ring)
   lifePlinth(ring,low,light)
   const lifts=escalators(scene,light,ring,mobile)
   const elevators=ringElevators(scene,light,ring)
@@ -385,6 +387,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     groups.sort((a,b)=>a.d-b.d)
   }
   function unload(g){
+    g.hi.indonesia?.release()
+    if(g.key==='59')g.bahrainVisit=null
     if(g.key==='53'){g.lifeVisit=null;releaseTexture('gate-gloss')}
     entries.cloth.get(g.key)?.releaseCloth()
     if(g.key==='32')india.group.visible=false
@@ -394,7 +398,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     freeMeshes(g.hi,renderer);g.hi=null;g.lo.forEach(m=>m.visible=true)
     lastShadow=-10
   }
-  function install(g,meshes,gateLight){
+  function install(g,meshes,gateLight,italia,singaporeVisit){
     utilities.install(g.key,meshes)
     if(g.key==='31')spanish.split(meshes)
     if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
@@ -450,11 +454,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='40')belgiumEdge(meshes,light)
     if(g.key==='40')belgiumHeart(meshes,light)
     if(g.key==='40')belgiumFloor(meshes,light)
-    if(g.key==='40')italianKiosks(meshes,light)
+    if(g.key==='40'){italianKiosks(meshes,light);meshes.italia=italia(meshes,light)}
     if(g.key==='31')sailFront(meshes,light)
     if(g.key==='36')gardenFrames(meshes,light)
     if(g.key==='17')walletSash(meshes,light)
     if(g.key==='40'||g.key==='76')facadeLamps(g.key,meshes,light)
+    if(g.key==='76')singaporeVisit(meshes,light,mobile)
     if(g.key==='52')kuwaitRim(meshes,light)
     if(g.key==='52')kuwaitWing(meshes,light)
     if(g.key==='31')australiaArch(meshes,light)
@@ -487,7 +492,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='6')nuriFlags(meshes,light,terrainMap.ground)
     if(g.key==='1')kansaiBands(meshes,light)
     if(g.key==='59')nordicExit(meshes,light)
-    if(g.key==='46')powerSkin(meshes,light)
+    if(g.key==='46')powerSkin(meshes,light,renderer)
     if(g.key==='46')womenTrellis(meshes,light)
     if(g.key==='46'){nomoShell(meshes,light);applyNomo(meshes)}
     if(g.key==='46')nomoSteps(meshes,light)
@@ -500,6 +505,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
     pavilionNight(g.key,meshes)
     pavilionDepth(g.key,meshes)
+    if(g.key==='59')g.bahrainVisit=bahrainVisit(meshes,light,renderer,bahrainLettering)
     if(g.key==='47')sideVeil(meshes)
     if(g.key==='0')eastGable(meshes,light)
     if(g.key==='49')coCloud(meshes,light)
@@ -540,14 +546,20 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
           const {saudiRetail}=await import('./saudi-retail.js')
           if(!signal.aborted&&selected.includes(g))saudiRetail(meshes,light,renderer)
         }
-        let gateLight
+        let gateLight,italia
+        if(g.key==='40'&&!signal.aborted&&selected.includes(g)){
+          const {prepareItalia}=await import('./italia-visit.js')
+          italia=await prepareItalia(meshes,signal,mobile?transfer:null)
+        }
         // 各ゲート直前の六方向の輝度を昼夜で分けた小さな反射用画像。近景と共に用意する。
         if(g.key==='53'&&!signal.aborted&&selected.includes(g))gateLight=await texture('gate-gloss',false,signal,mobile?transfer:null)
         if(g.key==='1'&&!signal.aborted&&selected.includes(g))await prepareKansai(meshes,signal,mobile?transfer:null)
         if(!signal.aborted&&selected.includes(g)&&entries.cloth.has(g.key))
           await entries.cloth.get(g.key).prepareCloth(signal,mobile?transfer:null)
         if(signal.aborted||!selected.includes(g)){freeMeshes(meshes,renderer);continue}
-        install(g,meshes,gateLight)
+        const singaporeVisit=g.key==='76'?(await import('./singapore-visit.js')).singaporeVisit:null
+        if(singaporeVisit&&(signal.aborted||!selected.includes(g))){freeMeshes(meshes,renderer);continue}
+        install(g,meshes,gateLight,italia,singaporeVisit)
         lastDetail=performance.now()
         g.retries=0;g.retryAt=0
       }catch(error){
@@ -568,7 +580,26 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   function detail(pos,range=film?225:mobile?88:150,count=film?17:mobile?(lightweight?2:3):7){
     // 入口と地点の切替時は、正面の印刷面も形状の取得と同時に開始。
     const sign=reborn.prepareSigns(pos)
-    const request=loadDetail(pos,range,count)
+    const indonesia=byGroup['31'],indonesiaX=pos.x+140,indonesiaZ=pos.z+225
+    const indonesiaSide=Math.abs(.88621*indonesiaX-.46329*indonesiaZ)
+    const indonesiaAlong=Math.abs(.46329*indonesiaX+.88621*indonesiaZ)
+    const indonesiaNear=Math.max(indonesiaSide-14,indonesiaAlong-37,pos.y-29)
+    indonesia.indonesiaWanted=indonesiaNear<(indonesia.hi?.indonesia?28:24)
+    let request=loadDetail(pos,range,count)
+    if(indonesia.indonesiaWanted&&selected.includes(indonesia)&&!indonesia.hi?.indonesia){
+      // この館に近づくまで館内のコード・植栽・文字を読み込まない。離脱時は外壁の元の面を戻す。
+      const indonesiaURL=new URL('./indonesia-visit.js?v=160c16c',import.meta.url)
+      request=Promise.all([request,import(indonesiaURL.href)]).then(([,room])=>{
+        const meshes=indonesia.hi
+        if(indonesia.indonesiaWanted&&meshes&&!meshes.indonesia&&selected.includes(indonesia)){
+          const base=meshes.find(m=>m.userData.label==='3-31-2')
+          meshes.indonesia=room.indonesiaVisit(scene,light,mobile,base,renderer,T,indonesiaAir)
+        }
+      })
+    }else if(!indonesia.indonesiaWanted&&indonesia.hi?.indonesia){
+      indonesia.hi.indonesia.release()
+      indonesia.hi.indonesia=null
+    }
     return sign?Promise.all([request,sign]).then(()=>{}):request
   }
   function loadDetail(pos,range,count){
@@ -602,8 +633,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   let firstView=!film,wasHigh=true
   function render(seconds,travelClock=seconds,initial=false){
     now=performance.now()*.001
+    byGroup['59']?.bahrainVisit?.(camera.position)
     byGroup['53']?.lifeVisit?.(camera.position)
     retail(camera.position)
+    if(nederland)nederland.update(camera)
     utilities.update(camera.position)
     sumitomoHall.update(camera.position)
     eastInner.update(camera.position)
@@ -632,6 +665,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     byGroup['31']?.hi?.saudiVisit?.(camera.position)
     byGroup['31']?.hi?.saudiRetail?.(camera.position)
     byGroup['14']?.hi?.philippinesView?.(camera.position)
+    byGroup['76']?.hi?.singaporeView?.(camera.position)
+    byGroup['46']?.hi?.electricityView?.(camera.position)
     byGroup['67']?.hi?.hungaryVisit?.(camera.position)
     byGroup['11']?.hi?.luxUpdate?.(camera.position)
     byGroup['52']?.hi?.exhibitView?.(camera.position)
@@ -736,5 +771,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,detailBusy,detail,db,groups,guide,fittings}
+  return {netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,detailBusy,detail,db,groups,guide,fittings}
 }

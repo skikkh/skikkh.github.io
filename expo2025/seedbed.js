@@ -1,3 +1,4 @@
+import {electricityTurf} from './electricity-visit.js'
 import {playGravel,playSoil} from './playground-gravel.js'
 import {playgroundBed} from './playground-bed.js'
 import {guideBed} from './east-guide-bed.js'
@@ -106,6 +107,7 @@ function survey(raw,trees){
   fillStock(cells,key)
   fitGravel(cells,key)
   womenBedOverlap(cells,key)
+  electricityTurf(cells,key)
   guideBed(cells,key,trees)
   return {cells,level,rise}
 }

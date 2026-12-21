@@ -29,7 +29,7 @@ const coating=`
       float cut=(1.-smoothstep(.001,.006+width,seam))*(1.-smoothstep(.01,.053,width));
       float inner=smoothstep(9.56,9.74,radius);
       vec3 warm=mix(vec3(.178,.115,.086),vec3(.369,.302,.257),inner);
-      result=mix(result,warm,.48+.26*power)*(1.-.31*cut-.29*cornice);
+      result=mix(result,warm+vec3(.26,.22,.174)*(1.-power),.69+.14*power)*(1.-.31*cut-.29*cornice);
     }
   }
 
@@ -114,7 +114,7 @@ function fibre(src,light){
    float edge=1.-smoothstep(.037,.065,min(margin.x,margin.y));
    alpha=mix(alpha,.97,edge);
    float glow=exp(-1.05*U.y);
-   vec3 nightMesh=vec3(1.,.739,.457)*(.368+glow*1.19+.24*sumThread);
+   vec3 nightMesh=vec3(1.,.704,.43)*(.493+glow*1.33+.26*sumThread);
    result=mix(result*(.941+.12*sumThread),nightMesh,power)*(1.-.697*edge);
    if(any(isnan(result))`).replace(finish,'gl_FragColor=vec4(clamp(haze(result,P),0.,16.),alpha);')
  const m=new T.Mesh(g,mat)
@@ -125,7 +125,7 @@ function fibre(src,light){
 
 // MCA写真8、i-Mesh俯瞰9、リングからの夜景。軒からの距離と奥行きは屋根の立上りを原点とする。
 // 図面にない内周は見えている生垣の芯線から近似。写真や上演中の映像は使用しない。
-const gardens=new WeakMap()
+
 function italyPlanting(src,light){
  const {index,attributes:{position:p}}=src.geometry,ids=[29963,29971,29972,29973]
  if(index.count<89922)return
@@ -138,10 +138,11 @@ function italyPlanting(src,light){
  const m=italyGarden(light,floor)
  for(const i of ids)index.array[i*3+1]=index.array[i*3+2]=index.array[i*3]
  index.needsUpdate=true
- src.add(m)
+ attachDetail(src,m)
+ src.userData.italiaGarden=m.userData.line
 }
 function italyGarden(light,floor=[]){
- if(gardens.has(light))return gardens.get(light)
+ const boundary=[]
  const pos=[],clr=[],uv=[],index=[]
  function at(a,b,h){
   const u=b-13.3,d=37.56-a
@@ -149,11 +150,15 @@ function italyGarden(light,floor=[]){
  }
  function quad(a,b,c,d,tone,type){
   const i=pos.length/3
-  for(const v of [a,b,c,d]){pos.push(...v);clr.push(...tone);uv.push(type,v[1])}
+  for(const v of [a,b,c,d]){
+   pos.push(...v);clr.push(...tone)
+   if(type===5)uv.push(v===c||v===d?6:5,v===b||v===c?1:0)
+   else uv.push(type,v[1])
+  }
   if(!b.every((n,k)=>n===c[k]))index.push(i,i+1,i+2)
   if(!a.every((n,k)=>n===d[k]))index.push(i,i+2,i+3)
  }
- const steel=[.507,.278,.159],leaf=[.202,.302,.126],wood=[.326,.23,.154],fence=[.71,.673,.57],olive=[.228,.353,.155]
+ const steel=[.51,.261,.129],leaf=[.214,.265,.122],wood=[.326,.23,.154],fence=[.71,.673,.57],olive=[.228,.353,.155]
  // 同じ実測区画で複数回接近しても葉の外縁は動かない。
  let seed=47019
  function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
@@ -176,20 +181,27 @@ function italyGarden(light,floor=[]){
   let prev,first
   for(let j=0;j<points.length;j++){
    const p=points[j],t=line.getTangentAt(j/(points.length-1)),side=(w,h)=>at(p.x-t.z*w,p.z+t.x*w,h)
+   boundary.push([p.z-13.3,37.56-p.x,rail?.325:.65])
    if(!rail){
     mark(p.x,p.z)
     if(j)mark((p.x+points[j-1].x)/2,(p.z+points[j-1].z)/2)
    }
    const y=1.151+rnd()*.236,half=.339+rnd()*.101
    let a=rail?[side(-.02,-.008),side(-.02,.994),side(.02,.994),side(.02,-.008)]
-    :[side(-.357,-.009),side(-.357,.57),side(-half,.56),side(-half*1.04,y-.177),side(-.185,y),side(.168,y-.02),side(half,y-.18),side(half,.56),side(.357,.57),side(.357,-.009)]
+    :[side(-.357,-.009),side(-.357,.386),side(-half,.378),side(-half*1.04,y-.177),side(-.185,y),side(.168,y-.02),side(half,y-.18),side(half,.378),side(.357,.386),side(.357,-.009)]
    if(!j)first=a
    if(closed&&j===points.length-1)a=first
    if(prev){
     if(rail){
      quad(prev[1],prev[2],a[2],a[1],fence,3)
      quad(prev[1],a[1],side(-.02,.956),[prev[1][0],prev[1][1]-.038,prev[1][2]],fence,0)
-     if(j%3===0)quad(...a,fence,0)
+     // 施工写真8。連続した笠木の下に細い縦格子。透明な面の代わりに隙間を残す。
+     for(let k=0;k<4;k++){
+      const f=k/4,post=(axis,h)=>[prev[axis][0]*(1-f)+a[axis][0]*f,9.21+h,prev[axis][2]*(1-f)+a[axis][2]*f]
+      quad(post(0,0),post(0,.965),post(3,.965),post(3,0),fence,0)
+      const r=post(0,0),s=post(0,.965),off=[t.x*.015*(-.958606)+t.z*.015*.284736,0,t.x*.015*(-.284736)-t.z*.015*.958606]
+      quad(r,s,s.map((x,l)=>x+off[l]),r.map((x,l)=>x+off[l]),fence,0)
+     }
     }else for(let i=0;i<9;i++){
      const foliage=i>0&&i<8
      quad(prev[i],prev[i+1],a[i+1],a[i],foliage?leaf:steel,foliage?1:2)
@@ -197,6 +209,26 @@ function italyGarden(light,floor=[]){
    }
    if(!closed&&!rail&&(j===0||j===points.length-1)){
     quad(a[0],a[1],a[8],a[9],steel,2);quad(a[2],a[4],a[5],a[7],leaf,1)
+   }
+   if(!rail){
+    // 同じ生垣の表層だけを分ける。食事席から見える葉先・鋼板の縁・根元の陰。
+    for(const sign of [-1,1]){
+     const atEdge=(w,h,k=0)=>{const v=side(w*sign,h);v[0]+=(t.x*.958606-t.z*.284736)*k;v[2]+=(t.x*.284736+t.z*.958606)*k;return v}
+     if(prev){
+      const b=sign<0?1:8
+      const lip=atEdge(.311,.39)
+      quad(prev[b],a[b],lip,lip.map((v,i)=>v+prev[b][i]-a[b][i]),steel,2)
+     }
+     for(let k=0;k<10;k++){
+      const az=Math.sin(j*471+k*173+sign*27),v=.244*az,r=.019+.012*Math.cos(j*31+k*73)
+      const h=k<6?.467+(y-.669)*(k+1)/6:y-.058+az*.033,w=k<6?half*.966:.202+az*.061
+      const c=[.195+.059*az,.26+.084*az,.107+.044*az]
+      quad(atEdge(w-.042,h-.042,v-r),atEdge(w+.019,h+.034,v-r),atEdge(w+.022,h+.063,v+.009),atEdge(w-.024,h+.011,v+.036),c,5)
+      if(k>6){
+       quad(atEdge(w-.09,h-.033,v-.094),atEdge(w-.054,h+.014,v-.044),atEdge(w-.118,h+.079,v-.023),atEdge(w-.112,h+.011,v-.077),c,5)
+      }
+     }
+    }
    }
    prev=a
   }
@@ -207,8 +239,10 @@ function italyGarden(light,floor=[]){
  [[7.42,1.14],[6.2,4.5],[6.68,7.05],[8.76,10.15],[8.4,14.7],[6.85,18.33],[6.45,22.1],[8.5,23.13],[10.02,21.17]],
  [[1.44,12.6],[4.1,10.15],[6.05,10.17],[6.33,12.6],[5.04,15.85],[3.58,17.39],[2.13,17.19],[1.48,15.21]],
  [[1.39,18.7],[4.27,18.57],[6.1,19.53],[5.14,22.14],[3.02,22.37],[1.24,20.13]],
- [[13,1.13],[12.8,3.5],[14.86,5.61],[17.8,5.33],[20.62,5.48],[22.03,8.32],[21.75,12.49],[20.06,16.04],[19.36,19],[16.48,22],[15.18,20.35],[16.82,17.92],[20.26,15.63]],
- [[13.48,7.09],[16.11,7.73],[16.35,10.1],[14.72,12.45],[12.72,15.27],[11.73,19.59]],
+ [[13,1.13],[12.8,3.5],[13.5,4.92]],
+ // L02 と竣工写真にある蛇行園路の曲がり口。以前は中央の花壇と外側の生垣がつながっていた。
+ [[16.58,5.61],[17.8,5.33],[20.62,5.48],[22.03,8.32],[21.75,12.49],[20.06,16.04],[19.36,19],[16.48,22],[15.18,20.35],[16.82,17.92],[20.26,15.63]],
+ [[13.92,7.6],[16.11,8.27],[16.35,10.1],[14.72,12.45],[12.72,15.27],[11.73,19.59]],
  [[22.24,6.69],[24.11,3.7],[27.87,4.54],[28.6,7.81],[26.47,11.91],[25.12,14.93],[24.45,17.57],[22.48,17.62],[20.26,15.63]],
  [[24.42,17.56],[25.85,19.58],[28.46,18.83],[31.09,18.03],[34.71,18.38],[37,17.72],[39.27,16.34],[38.85,13.38],[36.37,11.25],[33.58,10.09],[30.08,10.79],[27.27,11.94],[25.1,15.16]],
  [[30.31,18.19],[32.7,15.4],[34.88,12.81],[36.1,10.94],[37.95,8.97],[37.48,6.19],[35,4.52],[32.38,4.35],[29.9,5.37],[28.01,7.16]],
@@ -217,26 +251,54 @@ function italyGarden(light,floor=[]){
  ]
  for(const path of paths)strip(path)
  strip([[38.94,20],[34,20.6],[30.42,20.48],[25,22.15],[21.61,20.67],[17.7,22.49],[14.39,22.22],[13.11,19.87],[14.55,16.38],[18.72,13.27],[19.53,11.58],[18.4,10.64]],false,true)
- strip([[38.11,3.31],[33,2.48],[30.78,3.86],[27.83,3.51],[25.62,2.12],[22.28,2.64],[19.65,3.38],[16.39,2.48],[14.5,2.72],[13.54,4.55]],false,true)
+ strip([[38.11,3.31],[33,3.06],[30.78,4.07],[27.83,3.22],[25.62,2.7],[22.28,3.22],[19.65,3.78],[17.76,3.55],[16.62,4.49],[16.79,5.21]],false,true)
  // 屋上庭園の小高木。幹と枝葉は別の面。
  function tree(a,b,height,radius,color){
-  const seg=10
+  boundary.push([b-13.3,37.56-a,.34])
+  const seg=11
   const branch=(f,h,ang)=>at(a+f*Math.cos(ang),b+f*Math.sin(ang),h)
   for(let j=0;j<seg;j++){
    const v=2*Math.PI*j/seg,w=2*Math.PI*(j+1)/seg
-   quad(branch(.053,-.008,v),branch(.053,-.008,w),branch(.034,height*.69,w),branch(.034,height*.69,v),wood,0)
-   const profile=[[0,.405],[.69,.51],[.97,.65],[.85,.76],[.73,.85],[.44,.93],[0,1.]]
+   quad(branch(.053,.371,v),branch(.053,.371,w),branch(.034,height*.69,w),branch(.034,height*.69,v),wood,0)
+   // 同じ七本の幹から出る枝と大小の葉群。実写で確認できない新品種・追加樹は置かない。
+   const dy=.062*Math.cos(23*j+a),spread=radius*(.52+.27*Math.sin(32*j+b))
+   const limb=(i,w,h)=>branch(i*spread,height*h,v+w)
+   const y=.53+dy
+   quad(limb(.04,-.31,.37),limb(.04,.31,.37),limb(1,.026,y+.117),limb(1,-.026,y+.117),wood,0)
+   quad(limb(.04,0,.36),limb(.04,0,.38),limb(1,0,y+.124),limb(1,0,y+.11),wood,0)
+   for(let p=0;p<5;p++){
+    const ca=v+p*.146+Math.cos(a+j*103+p*23)*.135,l=height*(.587+p*.092+dy)
+    const s=radius*(.83-.113*p+.172*Math.cos(73*j+21*p))
+    const f=(w,h,dr)=>branch(s+dr,l+h,ca+w)
+    const shade=color.map(x=>x*(.75+p*.104+.173*Math.sin(j*13)))
+    const start=limb(.73,0,y+.089)
+    const end=f(0,.01,.017),edge=f(.021,.021,.021)
+    quad(start,[start[0],start[1]+.021,start[2]],edge,end,wood,0)
+    // 片側に密な房と隙間。7本の幹とは別に小枝の先と葉群を残す。
+    for(let k=0;k<6;k++){
+     const angle=k*2.4+j*13+p*1.7,up=.178*Math.sin(angle),u=.21*Math.cos(angle)
+     const r=.112+.057*Math.sin(17*k+j*23)
+     const point=(w,h,x)=>f(u+w,up+h,x+.061*Math.sin(angle))
+     quad(point(-.215,-r,-.123),point(-.196,r,-.092),point(.156,r*.47,.054),point(.174,-r*.74,.078),shade,5)
+     quad(point(-.128,.02,.121),point(.139,.082,.072),point(.181,-.16,-.034),point(-.22,-.094,-.067),shade,5)
+    }
+   }
+   const profile=[[0,.48],[.49,.568],[.86,.65],[.71,.76],[.6,.85],[.33,.9],[0,.94]]
    for(let i=0;i<6;i++){
     const point=(k,j)=>branch(radius*profile[k][0]*(1+.21*Math.sin(24*k+92*(j%seg)+a)),height*(profile[k][1]+.048*profile[k][0]*Math.cos(21*k+2*(j%seg)+b)),j*2*Math.PI/seg)
     quad(point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1),color,1)
    }
   }
  }
- for(const [a,b,h,r,red]of [[10.2,10,3.59,.99,1],[4.86,16.3,2.12,.76],[14.7,10.1,2.5,1.03],[30.5,14.53,3.28,1.12,1],[25.66,8.4,3.27,1.07],[34.73,3.2,3.14,.95,1],[18.01,13.14,2.7,.87]])tree(a,b,h,r,red?[.259,.123,.103]:olive)
+ for(const [a,b,h,r,red]of [
+   [8.84,10.55,3.59,.99,1],[4.86,16.3,2.12,.76],[12.34,10.816,2.5,1.03],
+   [32.07,16.14,3.28,1.12,1],[24.46,7.79,3.27,1.07],[34.73,4.42,3.14,.95,1],[15.81,11.09,2.7,.87]
+ ])tree(a,b,h,r,red?[.259,.123,.103]:olive)
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
- g.setAttribute('color',new T.Float32BufferAttribute(clr,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ g.setAttribute('color',new T.BufferAttribute(Uint8Array.from(clr,c=>Math.round(c*255)),3,true));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  g.setIndex(index);g.computeVertexNormals()
+ g.setAttribute('normal',new T.BufferAttribute(Int8Array.from(g.attributes.normal.array,v=>Math.round(v*127)),3,true))
  const mat=light.material(10,null,[1,1,1],true)
  const proximity=new T.DataTexture(shade,240,160,T.RedFormat)
  proximity.magFilter=T.LinearFilter;proximity.minFilter=T.LinearMipmapLinearFilter
@@ -245,29 +307,58 @@ function italyGarden(light,floor=[]){
  mat.fragmentShader='uniform highp sampler2D hedgeDistance;\n'+mat.fragmentShader
  const end='if(any(isnan(result))'
  mat.fragmentShader=mat.fragmentShader.replace(end,`
-  if(U.x>.9&&U.x<1.1){
-   vec2 leafCoord=P.xz+P.y*vec2(.351,.827);
-   float flick=texture2D(grain,leafCoord*.39).r;
-   float crown=texture2D(grain,leafCoord*.067).g;
-   float detail=1.-smoothstep(24.,77.,dist);
-   float mottled=(.74+.51*crown)*(1.+detail*1.26*(flick-.5));
-   result*=mottled*(.75+.32*abs(n.y));
-   float edgeBright=smoothstep(9.7,10.28,P.y);
-   result+=power*vec3(.144,.106,.031)*edgeBright*mottled;
-   result+=power*col*vec3(1.77,1.24,.62)*mottled*(.61+.26*abs(n.y));
-  }else if(U.x>1.9&&U.x<2.1)result+=power*vec3(.317,.176,.066)*smoothstep(9.21,9.7,P.y);
+  if((U.x>.9&&U.x<1.1)||U.x>4.9){
+   // 面の向きで2軸を選ぶ。斜面で葉が筋になるのを防ぎ、粗密は二つの粒度を混ぜて変える。
+   vec3 axis=abs(n);
+   vec2 leafCoord=axis.y>max(axis.x,axis.z)?P.xz:(axis.x>axis.z?P.zy:P.xy);
+   vec2 q=leafCoord*mat2(.816,.577,-.577,.816);
+   float cloud=texture2D(grain,leafCoord*.14).r;
+   float flick=texture2D(grain,q*.53).g;
+   float detail=1.-smoothstep(17.,65.,dist);
+   float speck=texture2D(grain,leafCoord*1.47).g;
+   // 枝の先は板の四隅を残さず、中心脈から先へ細くなる形。輪郭の変化は座標で固定。
+   vec2 petal=U-vec2(5.5,.5);
+   float edge=abs(petal.y+.25*petal.x);
+   if(U.x>4.9&&abs(petal.x)+1.54*edge*edge>.36+.19*speck)discard;
+   float textureGain=clamp(.76+.43*cloud+detail*((flick-.5)*.72+(speck-.5)*.31),.4,1.45);
+   // 同じ間隔の点が列にならないよう葉ごとに中心、幅、向きと反射量を変える。
+   vec2 twig=q*vec2(23.3,29.6)+vec2(1.74*flick,1.15*speck);
+   vec3 stem=fract(floor(twig.xyx)*vec3(.1153,.1099,.0937));
+   stem+=dot(stem,stem.yzx+33.33);
+   vec3 scatter=fract((stem.xxy+stem.yxx)*stem.zyx);
+   vec2 center=fract(twig)-.5-.71*(scatter.xy-.5);
+   center.x+=1.29*(scatter.z-.5)*center.y;
+   float relief=1.-smoothstep(.015,.049,max(fwidth(q.x),fwidth(q.y)));
+   float leafDisc=1.-smoothstep(.1,.46,length(center*vec2(1.36,.86))*(.81+.36*flick));
+   float edgeLight=smoothstep(9.66,10.55,P.y);
+   float spot=leafDisc*relief*(.16+.84*scatter.z);
+   float lit=(.76+.21*axis.y)*(.72+.27*edgeLight)*textureGain;
+   result*=lit*(.962+.52*spot);
+   result+=col*vec3(.624,.579,.391)*(.26+.74*edgeLight)*textureGain*(1.-power);
+   result+=vec3(.201,.191,.085)*spot*(.36+.64*edgeLight)*(1.-power);
+   // 施工12とリング夜景の葉裏の連続光。色と取付高は設置位置の測定値ではない。
+   float foliageLight=.4+.6*exp(-1.74*abs(P.y-9.788));
+   result+=power*col*vec3(3.54,2.89,1.29)*textureGain*foliageLight*(.72+.41*axis.y+.38*spot);
+  }else if(U.x>1.9&&U.x<2.1){
+   float rim=exp(-10.*abs(P.y-9.583));
+   result+=power*vec3(1.59,1.175,.467)*(.082+1.18*rim);
+  }
   else if(U.x>3.9){
    vec2 q=P.xz-vec2(-244.877,-55.3731);
    vec2 ab=vec2(37.56-dot(q,vec2(-.9586059,-.2847362)),13.30+dot(q,vec2(-.2847362,.9586059)));
    float nearLeaf=texture2D(hedgeDistance,ab*vec2(.025,.0375)).r;
-   float textureGain=.944+.113*texture2D(grain,ab*.118).r;
-   result*=textureGain*(1.-smoothstep(.085,1.,nearLeaf)*.58);
-   result+=power*vec3(.355,.275,.146)*(.18+nearLeaf)*textureGain;
+   float textureGain=.84+.24*texture2D(grain,ab*.118).r;
+   textureGain*=.81+.36*texture2D(grain,ab*.84).g;
+   float fine=texture2D(grain,ab*2.71).r;
+   result*=textureGain*vec3(.92,.87,.803)*(.76+.46*fine)*(1.-smoothstep(.085,1.,nearLeaf)*.58);
+   float indirect=exp(-25.*abs(nearLeaf-.862));
+   result+=power*vec3(.73,.547,.256)*(.23+.74*nearLeaf+1.46*indirect)*textureGain;
   }else if(U.x>2.9)result+=power*vec3(.923,.794,.431);
   if(any(isnan(result))`)
  const mesh=new T.Mesh(g,mat)
  mesh.name='第18便047 屋上の生垣と小庭'
- gardens.set(light,mesh)
+ mesh.userData.line=boundary
+ mat.addEventListener('dispose',()=>proximity.dispose())
  return mesh
 }
 

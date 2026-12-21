@@ -28,11 +28,19 @@ const equipment27=`
  }
  if(k>2.5&&k<3.5){
   float lines27=smoothstep(.136,.235,abs(fract(U.y)-.5));
-  rgb*=mix(.29+.71*lines27,.731,smoothstep(.29,.92,length(rate27)));
+  float slat27=mix(.29+.71*lines27,.731,smoothstep(.29,.92,length(rate27)));
+  rgb*=k>3.1 ? .74+.26*slat27 : slat27;
  }
  if(k>3.5){
   rgb+=vec3(.08,.104,.135)*(.13+glint)+vec3(.053)*sheen27;
-  if(k>4.5&&k<5.5)rgb=mix(rgb,vec3(3.16,2.58,1.93),late);
+  if(k<5.5){
+   // 6月の演奏写真。消灯時はレンズに外の白い縁が弧状に映る。
+   vec2 glass27=vec2((k-floor(k+.5))*5.,U.y);
+   float shine27=1.-smoothstep(.029,.14,abs(length(glass27)-.76));
+   float ring27=shine27*sat(.36-.7*glass27.y+.37*glass27.x);
+   rgb+=vec3(.214,.243,.253)*ring27;
+   if(k>4.5)rgb=mix(rgb,vec3(3.16,2.58,1.93),late);
+  }
   if(k>5.5&&k<6.5)rgb=mix(rgb,vec3(.795,.69,.54),late);
   if(k>6.5)rgb+=vec3(.39,.299,.196)*late;
  }
@@ -104,6 +112,15 @@ function rig27(meshes,light,base,lip,name){
     const x=sign*width
     slab(steel,at,x,(yoke+pivot)*.5,0,thick,pivot-yoke+(wide?0:.034),depth)
     rod(edge,at(x-sign*.031,pivot,0),at(x+sign*.009,pivot,0),wide?.033:.026,10)
+    if(moving){
+     // 可動灯の支持枠の内隅と、表に並ぶ固定孔。
+     const corner=z=>[[x-sign*.017,yoke+.017],[x-sign*.048,yoke+.017],[x-sign*.017,yoke+.048]].map(([u,y])=>at(u,y,z).toArray())
+     const a=corner(.032),b=corner(-.032)
+     face(white,...a);face(white,...b);face(rail,a[1],a[2],b[2],b[1])
+     for(const y of [yoke,yoke+.078,pivot]){
+      face(shadow,...Array.from({length:6},(_,i)=>at(x+.003*Math.cos(i*turn/6),y+.003*Math.sin(i*turn/6),.036).toArray()))
+     }
+    }
     if(wide){
      // 6月演奏写真の側板の丸い耳。貫通ボルト、ワッシャと上の小孔。
      const disc=(p,r,mat)=>face(mat,...Array.from({length:12},(_,j)=>add(add(p,D,r*Math.cos(turn*j/12)),Z,r*Math.sin(turn*j/12)).toArray()))
@@ -167,7 +184,7 @@ function rig27(meshes,light,base,lip,name){
    const lit=moving&&(inner||u<3)
    disk(edge,0,0,-.125,.099,20)
    band(white,.099,-.125,.11,-.103)
-   band(vent,.11,-.103,.11,-.037,moving?24:64)
+   band(moving?[.92,.929,.935,3.2]:vent,.11,-.103,.11,-.037,moving?24:64)
    band(white,.111,-.037,.111,.057)
    band(edge,.111,.057,.113,.062)
    band(white,.113,.062,.113,.112)
@@ -185,8 +202,11 @@ function rig27(meshes,light,base,lip,name){
      const w=h?.017:.021
      return head(x+w*Math.cos(turn*t),y+w*Math.sin(turn*t),.107+h*.005).toArray()
     })
-    disk(lens,x,y,.111,.0179,8)
-    if(moving)disk(lit?lens:edge,x-.006,y+.008,.112,.003,5)
+    face(lens,...Array.from({length:8},(_,i)=>{
+     const u=Math.cos(i*turn/8),v=Math.sin(i*turn/8)
+     return [...head(x+.0179*u,y+.0179*v,.111).toArray(),v,lens[3]+.2*u]
+    }))
+    if(moving&&n===3)disk(cable,-x,-y,.1068,.002,6)
    }
    for(let j=0;j<6;j++){
     const a=j*turn/6

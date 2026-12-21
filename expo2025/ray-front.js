@@ -57,6 +57,38 @@ export function rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth}){
    const p=(a,b)=>P(x+.0365,y+.127+b,v-a)
    quad(p(-.03,-.012),p(.03,-.012),p(.03,.012),p(-.03,.012),0xeff1de)
   }
+  // 来場記3-02。上り切ったドアの左右で大きさの異なる２枚。小紙の未読行は濃淡のみ。
+  // ray-steps の s,t を用い、開いた建具のガラス面と金物、紙の位置を揃える。
+  mark(8)
+  const ca=.88448605*Math.cos(.179)-.46656664*Math.sin(.179)
+  const sa=.46656664*Math.cos(.179)+.88448605*Math.sin(.179)
+  const door=(s,y,t)=>[12.7+ca*s+sa*t,y,23.5-sa*s+ca*t]
+  const glass=info.rayDoor75=[]
+  for(const s of [-.029,1.363]){
+   const left=s<0,side=left?1:-1
+   const p=(y,t,d=0)=>door(s+d*side,y,-9.08+t)
+   const A=p(4.638,-.686),B=p(4.638,-.099),C=p(6.604,-.099),D=p(6.604,-.686)
+   glass.push(A,B,C,C,D,A)
+   const note=(y,Y,t,T,d,c)=>quad(p(y,t,d),p(y,T,d),p(Y,T,d),p(Y,t,d),c)
+   for(const d of [.004,-.004]){
+    const y=left?5.858:5.972,w=left?.328:.159,mid=-.405
+    note(y,y+(left?.139:.102),mid-w*.5,mid+w*.5,d,0xeeeae0)
+    if(left){
+     for(let j=0;j<10;j++){
+      const dot=i=>p(y+.072+.043*Math.sin(i*.62832),mid+.093+.043*Math.cos(i*.62832),d*1.7)
+      const centre=p(y+.072,mid+.093,d*1.7)
+      quad(centre,dot(j),dot(j+1),centre,0x66817e)
+     }
+     for(let i=0;i<3;i++)note(y+.04+i*.025,y+.046+i*.025,mid-.124+i*.013,mid+.024,d*1.7,0x969590)
+    }else{
+     note(y+.081,y+.098,mid-.078,mid+.078,d*1.7,0x6492ac)
+     for(let i=0;i<2;i++)note(y+.033+i*.018,y+.038+i*.018,mid-.047+i*.014,mid+.054,d*1.7,0x7a8488)
+    }
+   }
+   // 上寄りの白い機器とドアクローザー。ラベルの印刷は写真でも未判読。
+   note(6.093,6.249,-.175,-.1,.034,0xe5e2d8)
+   note(6.595,6.628,-.48,-.107,.044,0x665e55)
+  }
   mark(0)
 }
 
@@ -72,8 +104,8 @@ export function rayFinish(g,m,info){
   const cv=document.createElement('canvas')
   cv.width=640;cv.height=320
   const ctx=cv.getContext('2d')
-  ctx.fillStyle='#000';ctx.fillRect(0,0,512,320)
-  ctx.fillStyle='#fff';ctx.textAlign='center'
+  ctx.fillStyle='#000';ctx.fillRect(0,0,640,320)
+  ctx.fillStyle='#f00';ctx.textAlign='center'
   ctx.font='italic 900 56px Arial,sans-serif'
   ctx.fillText('INTER COSMOS',256,56,482)
   ctx.font='bold 23px Arial,sans-serif';ctx.fillText('since 1983',256,86)
@@ -85,6 +117,21 @@ export function rayFinish(g,m,info){
   for(const [i,name] of [...'鮓晴日'].entries())ctx.fillText(name,576,76+i*93,100)
   ctx.font='italic 700 25px Georgia,serif'
   ctx.fillText('Coca-Cola',576,307,119)
+  // 階段脇の固定案内は、来場記２件で行と文言を突き合わせた。既存文字の赤と同じ領域の緑を使う。
+  ctx.globalCompositeOperation='lighter'
+  ctx.fillStyle='#0f0'
+  ctx.font='500 34px "Hiragino Kaku Gothic ProN",sans-serif'
+  ctx.fillText('ラウンジ＆ダイニング',320,39,366)
+  ctx.textAlign='left'
+  ctx.font='500 43px "Hiragino Kaku Gothic ProN",sans-serif'
+  ctx.fillText('2F ラウンジ＆ダイニング',93,103,499)
+  ctx.fillText('専用エレベーター',93,154,450)
+  ctx.font='43px Arial,sans-serif'
+  ctx.fillText('2F LOUNGE&DINING',93,206,476)
+  ctx.font='500 28px "Hiragino Kaku Gothic ProN",sans-serif'
+  ctx.fillText('エレベーターをお使いいただき',93,265,423)
+  ctx.fillText('2F へお越しください',93,300,364)
+  ctx.globalCompositeOperation='source-over'
   const label=new T.CanvasTexture(cv)
   m.addEventListener('dispose',()=>{label.dispose();cv.width=cv.height=1})
   m.uniforms.rayCase={value:label}
@@ -129,15 +176,22 @@ export function rayFinish(g,m,info){
       result=mix(vec3(.75,.669,.55),vec3(.068,.052,.042),ink75)*mix(.89,.47,night);
     }else if(U.x>11.5){
       vec2 q75=vec2((s75+2.449)/.688,(P.y-.04)/1.735);
-      vec2 title75=vec2(q75.x,(q75.y-.766)*6.5);
+      vec2 title75=vec2(q75.x,(q75.y-.724)*5.92);
       float glyph75=0.;
       if(min(title75.x,title75.y)>=0.&&max(title75.x,title75.y)<=1.)
        glyph75=texture2D(rayCase,vec2(title75.x*.80,.034+.574*title75.y)).r;
-      vec3 green75=vec3(.036,.385,.395);
-      float seam75=abs(q75.y-.708+.017*cos(q75.x*5.31));
-      if(seam75<.004)green75=vec3(.81,.87,.77);
-      if(q75.x>.156&&q75.x<.844&&q75.y>.122&&q75.y<.46){
-       vec2 dish75=(q75-vec2(.5,.292))*vec2(1.,2.43);
+      // 幅のある白い曲線と２行の英字の上の和文、エレベーター案内３行と下の２行。
+      float label75=-1.;
+      if(q75.y>.884&&q75.y<.938)label75=(q75.y-.938)*(-1020.);
+      if(q75.y>.487&&q75.y<.619)label75=60.+(.619-q75.y)*1230.;
+      if(q75.y>.416&&q75.y<.482)label75=232.+(.482-q75.y)*1250.;
+      if(label75>=0.)glyph75=max(glyph75,texture2D(rayCase,vec2(q75.x,1.-label75/320.)).g);
+      vec3 green75=mix(vec3(.075,.307,.349),vec3(.234,.424,.398),smoothstep(.02,.68,q75.y));
+      float seam75=.679-.030*sin(q75.x*4.608+.285);
+      float swash75=.006+.022*abs(cos(q75.x*2.35));
+      green75=mix(green75,vec3(.93,.937,.901),1.-smoothstep(swash75,swash75+.002,abs(q75.y-seam75)));
+      if(q75.x>.156&&q75.x<.844&&q75.y>.092&&q75.y<.412){
+       vec2 dish75=(q75-vec2(.5,.252))*vec2(1.,2.43);
        green75=vec3(.082,.075,.069);
        for(int j75=0;j75<2;j75++){
         vec2 bowl75=dish75-(j75==0?vec2(-.054,.187):vec2(.059,-.195));
@@ -148,15 +202,6 @@ export function rayFinish(g,m,info){
         green75+=vec3(.64,.378,.182)*marbling75*(1.-smoothstep(.142,.179,radius75));
        }
        green75+=vec3(.32,.27,.12)*(1.-smoothstep(.005,.023,abs(dish75.x+.286)));
-      }
-      // 三行の位置と明暗のみ。未確認の表題・値段・告知は作らない。
-      if(q75.y>.509&&q75.y<.626&&q75.x>.123){
-       float line75=(q75.y-.509)*25.6;
-       float length75=line75>2.?.791:(line75>1.?.628:.473);
-       vec2 parts75=vec2(q75.x*28.,line75);
-       float symbol75=fract(sin(dot(floor(parts75),vec2(23.63,12.65)))*173.7);
-       float strokes75=step(.108,fract(parts75.x))*step(.169,fract(.221+parts75.x*2.69));
-       if(q75.x<length75&&fract(line75)<.18+.204*symbol75)green75+=.46*strokes75;
       }
       result=mix(green75,vec3(.92,.91,.84),glyph75)*mix(.87,.47,night);
     }else if(U.x>10.5){
@@ -244,8 +289,9 @@ export function rayGlass(info,light){
   const points=info.rayGlass
   if(!points)return null
   const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute([points[0],points[1],points[2],points[2],points[3],points[0]].flat(),3))
-  g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(6).fill(info.venue),1))
+  const panes=[points[0],points[1],points[2],points[2],points[3],points[0],...(info.rayDoor75||[])]
+  g.setAttribute('position',new T.Float32BufferAttribute(panes.flat(),3))
+  g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(panes.length).fill(info.venue),1))
   g.computeVertexNormals()
   const m=light.material(0,null,[.66,.72,.75],false,true,57)
   m.transparent=true;m.depthWrite=false;m.side=T.DoubleSide

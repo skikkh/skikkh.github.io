@@ -3,7 +3,7 @@
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 
-export function mapDetail(art,light,paint,count){
+export function mapDetail(art,light,paint,count,sw=2048,sh=2048){
   const g=art.geometry,normal=art.material,n=g.index.count
   const {position,uv}=g.attributes
   const mobile=innerWidth<800||navigator.maxTouchPoints>1
@@ -18,8 +18,8 @@ export function mapDetail(art,light,paint,count){
     const w=right.length(),center=lo.lerp(hi,.5)
     const face=new T.Vector3().crossVectors(right,up).normalize()
     // 各面とも裁ち落とし2pxを除いた領域がUV。
-    const x=Math.round(uv.getX(at)*2048)-2,y=Math.round((1-uv.getY(at+2))*2048)-2
-    const a1=Math.round(uv.getX(at+2)*2048)+2-x,b1=Math.round((1-uv.getY(at))*2048)+2-y
+    const x=Math.round(uv.getX(at)*sw)-2,y=Math.round((1-uv.getY(at+2))*sh)-2
+    const a1=Math.round(uv.getX(at+2)*sw)+2-x,b1=Math.round((1-uv.getY(at))*sh)+2-y
     const scale=Math.min(mobile?2:3,(mobile?2048:3072)/Math.max(a1,b1))
     faces.push({start:6*i,center,face,right:right.normalize(),w,frame:[x,y,a1,b1,scale]})
   }
@@ -57,7 +57,7 @@ export function mapDetail(art,light,paint,count){
     active=next
     if(!next){art.material=normal;return}
     const {start,frame:[x,y,w,h]}=next
-    region.set(x/2048,1-(y+h)/2048,2048/w,2048/h)
+    region.set(x/sw,1-(y+h)/sh,sw/w,sh/h)
     // 直前の面を二重描画しない。近づかなければ従来の描画1回と縮小印刷のみ。
     if(start)g.addGroup(0,start,0)
     g.addGroup(start,6,1)

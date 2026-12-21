@@ -273,6 +273,16 @@ export function plantLevels(park){
 }
 
 export function alignParkTrees(trees){
+ // 06OC95883E。森東の傾斜案内板を誤認した幹を、裏の連続する幹の測点に戻す。
+ const eastMap=trees[949]
+ // 森北の両脚と重なった2本。06OC95882Eで天板より上まで連続する裏の2本の軸からの近似。
+ for(const [i,x,z,h,u,v]of [[82,37.6,-161.3,8.195,37.53,-160.64],[91,38.8,-160.8,6.04,38.13,-160.85]]){
+   const stem=trees[i]
+   if(stem?.[0]===x&&stem[1]===z&&stem[2]===h){stem[0]=u;stem[1]=v}
+ }
+ if(eastMap?.[0]===71.5&&eastMap[1]===-95.5&&eastMap[2]===9.6){
+   eastMap[0]=69.32;eastMap[1]=-96.24
+ }
  // いのちパーク南。円座61・62と、その間の開口。接触のため元の幹の座標は保つ。
  for(const [i,x,z] of [[5448,-26.301,168.914],[5450,-27.287,171.12],[5451,-24.177,172.701]]){
    const row=trees[i]

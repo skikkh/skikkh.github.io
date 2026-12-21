@@ -1,3 +1,5 @@
+import {electricityFloor} from './electricity-visit.js'
+import {bahrainFloor} from './bahrain-route.js'
 import {azFloor,cafeLift,changeFloor} from './az-way.js'
 import {kuwaitWay,kuwaitFloor,kuwaitLanding} from './kuwait-path.js'
 import {japanWestBlocked} from './japan-board.js'
@@ -54,6 +56,7 @@ import {journey,onLanding,boardingHeight} from './escalators.js'
 import {route} from './path.js'
 import {breadBlocked} from './france-line.js'
 import {franceAccess,francePick} from './france-walk.js'
+import {turkmenLevel} from './turkmen-visit.js'
 import {walkPace} from './walk-pace.js'
 import * as T from './lib/three.module.min.js'
 const V=(...p)=>new T.Vector3(...p)
@@ -186,6 +189,9 @@ export function controls(world,canvas,ui){
   const az=world.groups.find(g=>g.key==='4')
   const saudi=world.groups.find(g=>g.key==='31')
   const lux=world.groups.find(g=>g.key==='11')
+  const italiaGroup=world.groups.find(g=>g.key==='40')
+  const italiaFloor=(x,z)=>aim.mode==='walk'&&x> -290&&x< -218&&z> -83&&z< -34?italiaGroup?.hi?.italia?.level(x,z,aim.base.y,point.italiaReceipt===true,aim.base):undefined
+  const electricityGroup=world.groups.find(g=>g.key==='46')
   const austria=world.austria.walk
   // 25-2と68-0の閉じたガラス面に沿って、通行セルの隙間だけを塞ぐ。
   function atUtilityGlass(x,z){
@@ -218,9 +224,26 @@ export function controls(world,canvas,ui){
   // 読み込み中だけ選択した地点の高さを保ち、床が届くまで壁の内外へ踏み出させない。
   function awaitingRoom(){
     if(!point.roomFloor||aim.mode!=='walk')return false
+   // 上階の読み込み待ちは、選んだ地点で最初の床を取得するまでに限る。
+   if(Math.hypot(aim.base.x-point.p[0],aim.base.z-point.p[2])>.03)return false
+   if(point.code==='C16')return !indonesiaGroup?.hi?.indonesia
+   if(point.code==='E07')return !world.sumitomoHall.interiorReady
+   if(point.code==='S09')return !italiaGroup?.hi?.italia
+   if(point.code==='S11')return !singaporeGroup?.hi?.singaporeFloor
+   if(point.code==='S13')return !world.netherlands?.interiorReady
+   if(point.code==='P35')return turkmenLevel(world.scene,point.p[0],point.p[2],point.p[1])===undefined
     if(point.code==='C01')return !nepalGroup?.hi?.nepalAccess
     if(point.code==='C07')return !az?.hi?.azView
     return point.code==='C14'&&saudi?.hi?.saudiRetailLevel?.(point.p[0],point.p[2],point.p[1])===undefined
+  }
+  const indonesiaGroup=world.groups.find(g=>g.key==='31')
+  const indonesiaLevel=(x,z)=>aim.mode==='walk'?indonesiaGroup?.hi?.indonesia?.level(x,z,aim.base.y):undefined
+  const singaporeGroup=world.groups.find(g=>g.key==='76')
+  function singaporeLevel(x,z){
+    if(aim.mode==='walk'&&x> -304&&x< -256&&z> -18.4&&z<8.4)return singaporeGroup?.hi?.singaporeFloor?.(x,z,aim.base.y)
+  }
+  function netherlandsLevel(x,z){
+    if(aim.mode==='walk'&&x> -301&&x< -253&&z>22&&z<46)return world.netherlands?.level(x,z,aim.base.y)
   }
   function ground(x,z){
     if(awaitingRoom())return Math.hypot(x-point.p[0],z-point.p[2])<.001
@@ -230,6 +253,24 @@ export function controls(world,canvas,ui){
     if(luxRoom!=null)return luxRoom!==false
     const nepalPath=nepalFloor(x,z)
     if(nepalPath!==undefined)return nepalPath!==false
+    const indonesia=indonesiaLevel(x,z)
+    if(indonesia!==undefined)return indonesia!==false
+    const singapore=singaporeLevel(x,z)
+    if(singapore!==undefined)return singapore!==false
+    const netherlands=netherlandsLevel(x,z)
+    if(netherlands!==undefined)return netherlands!==false
+    if(aim.mode==='walk'){
+      const electricity=electricityFloor(x,z,aim.base.y)
+      if(electricity!==undefined)return electricity!==false
+    }
+    if(aim.mode==='walk'){
+      const turkmen=turkmenLevel(world.scene,x,z,aim.base.y)
+      if(turkmen!==undefined)return turkmen!==false
+    }
+    if(aim.mode==='walk'){
+      const bahrainLevel=bahrainFloor(x,z,aim.base.y)
+      if(bahrainLevel!==undefined)return bahrainLevel!==false
+    }
     if(emiratesInteriorBlocked(x,z))return false
     if(emiratesCourtBlocked(x,z))return false
     const australia=australiaFloor(x,z)
@@ -254,6 +295,8 @@ export function controls(world,canvas,ui){
     if(italianKiosksBlocked(x,z))return false
     const luxShop=luxRetailWay(x,z)
     if(luxShop!==undefined)return luxShop
+    const italia=italiaFloor(x,z)
+    if(italia!==undefined)return italia!==false
     if(coEntryBlocked(x,z))return false
     if(myakuSideBlocked(x,z))return false
     if(myakuServiceBlocked(x,z))return false
@@ -299,7 +342,7 @@ export function controls(world,canvas,ui){
     if(boardingHeight(x,z,false)!==undefined)return true
     if(world.drinks.blocked(x,z)||world.helvetia.blocked(x,z)||world.eastNtt.blocked(x,z)||world.reborn.blocked(x,z))return false
     if(world.reborn.level(x,z)!==undefined)return true
-    if(world.sumitomoHall.blocked(x,z))return false
+    if(world.sumitomoHall.blocked(x,z,aim.base.y))return false
     if(portugalFrontBlocked(x,z)||world.court.blocked(x,z)||seatBlocked(x,z)||ringStreetBlocked(x,z)||queueBlocked(world.scene,x,z))return false
     if(x< -131.53&&x> -154&&z> -33.96&&z<33){
       const path=hungaryWay(x,z)
@@ -311,7 +354,7 @@ export function controls(world,canvas,ui){
     if(philippinesFloor!==undefined&&(philippinesFloor===false||philippinesGroup?.hi?.philippinesReady))return philippinesFloor!==false
     if(world.hill.blocked(x,z))return false
     if(world.hill.level(x,z)!==undefined)return true
-    if(world.sumitomoHall.level(x,z)!==undefined)return true
+    if(world.sumitomoHall.level(x,z,aim.base.y)!==undefined)return true
     const outer=world.eastOuter.access(x,z)??world.portable.access(x,z)
     if(outer!==undefined)return outer!==false
     if(world.eastInner.blocked(x,z))return false
@@ -344,7 +387,7 @@ export function controls(world,canvas,ui){
   }
   function near(x,z,limit=90){
     if(Number.isFinite(lux?.hi?.luxLevel?.(x,z)))return [x,z]
-    const clear=(u,v)=>ground(u,v)&&(luxRetailWay(u,v)===true||Number.isFinite(world.portable.access(u,v))||Number.isFinite(australiaFloor(u,v))||az?.hi?.azView&&Number.isFinite(azFloor(u,v,aim.base.y))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(Number.isFinite(indonesiaLevel(u,v))||Number.isFinite(italiaFloor(u,v))||Number.isFinite(electricityFloor(u,v,aim.base.y))||luxRetailWay(u,v)===true||Number.isFinite(world.portable.access(u,v))||Number.isFinite(australiaFloor(u,v))||az?.hi?.azView&&Number.isFinite(azFloor(u,v,aim.base.y))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v,aim.base.y)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(philippinesGroup?.hi?.philippinesReady&&Number.isFinite(philippinesLevel(x,z))&&ground(x,z))return [x,z]
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
@@ -410,6 +453,10 @@ export function controls(world,canvas,ui){
       const stop=cafeLift(state.base)
       if(stop)return stop
     }
+    if(state.mode==='walk'&&!assist){
+      const italia=italiaGroup?.hi?.italia?.lift(state.base)
+      if(italia)return italia
+    }
     return atElevator(state)??onLanding(state)??(state.mode==='walk'&&!assist?austria.prompt(state.base,point.code==='P23'):null)
   }
   function promptLift(){
@@ -430,6 +477,7 @@ export function controls(world,canvas,ui){
     if(!choice||choice!==available)return
     stop()
     if(choice.az){changeFloor(aim,view,choice);promptLift();return}
+    if(choice.italia){place(choice.italia);ui.engaged();return}
     if(choice.stairs){flyTo(choice);return}
     const trip=choice.elevator?world.elevators.start(choice,view.base,rideNow):journey(choice,view.base.clone(),rideNow)
     const delta=trip.yaw-view.yaw
@@ -494,6 +542,24 @@ export function controls(world,canvas,ui){
     if(typeof luxRoom==='number')return luxRoom
     const nepalHeight=nepalFloor(x,z)
     if(typeof nepalHeight==='number')return nepalHeight
+    const indonesia=indonesiaLevel(x,z)
+    if(Number.isFinite(indonesia))return indonesia
+    const italia=italiaFloor(x,z)
+    if(Number.isFinite(italia))return italia
+    const singapore=singaporeLevel(x,z)
+    if(Number.isFinite(singapore))return singapore
+    const netherlands=netherlandsLevel(x,z)
+    if(typeof netherlands==='number')return netherlands
+    const electricity=aim.mode==='walk'?electricityFloor(x,z,aim.base.y):undefined
+    if(Number.isFinite(electricity))return electricity
+    if(aim.mode==='walk'){
+      const turkmen=turkmenLevel(world.scene,x,z,aim.base.y)
+      if(Number.isFinite(turkmen))return turkmen
+    }
+    if(aim.mode==='walk'){
+      const bahrainLevel=bahrainFloor(x,z,aim.base.y)
+      if(Number.isFinite(bahrainLevel))return bahrainLevel
+    }
     const kuwait=aim.mode==='walk'?kuwaitFloor(x,z):undefined
     const luxCounter=aim.mode==='walk'?luxRetailHeight(x,z):undefined
     if(luxCounter!==undefined)return luxCounter
@@ -532,7 +598,7 @@ export function controls(world,canvas,ui){
     if(Number.isFinite(outer))return outer
     const seat=terraceLevel(x,z)
     if(typeof seat==='number')return seat
-    return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.hill.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z,aim.base.y)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z,aim.base.y)??world.hill.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z,aim.base.y)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
@@ -715,6 +781,10 @@ export function controls(world,canvas,ui){
       if(aim.mode==='walk'&&x>=242&&x<=332&&z>=211&&z<=281&&
         (rayAccess(x,z,a.y)!==undefined||rayAccess(a.x,a.z,a.y)!==undefined)&&
         Math.abs(floorAt(x,z)+1.67-a.y)>.185)return false
+      if(aim.mode==='walk'&&x> -304&&x< -256&&z> -18.4&&z<8.4&&singaporeLevel(a.x,a.z)!==undefined&&Math.abs(floorAt(x,z)+1.67-a.y)>.223)return false
+      if(aim.mode==='walk'&&x>=347&&x<=391&&z>=-57&&z<=9&&
+        (Number.isFinite(electricityFloor(x,z,a.y))||Number.isFinite(electricityFloor(a.x,a.z,a.y))))
+        return Math.abs(floorAt(x,z)+1.67-a.y)<.166
       if(aim.mode==='walk'&&((x>1.58&&x<45.96&&z>34.1&&z<72.9)||(x> -154.3&&x< -133.7&&z>3.7&&z<33.3))){
         return Math.abs(floorAt(x,z)+1.67-a.y)<.166
       }
@@ -810,9 +880,16 @@ export function controls(world,canvas,ui){
     const now=performance.now()
     if(!v||v.turn||v.dist>=7||now-v.start>450||pan)return
     if(document.body.classList.contains('uncluttered'))return
+    const sumitomoAction=aim.mode==='walk'&&world.sumitomoHall.touch?.(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})
+    if(sumitomoAction){drive('');ui.message(sumitomoAction);return}
+    if(aim.mode==='walk'&&electricityGroup?.hi?.electricityTake?.(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){
+      drive('')
+      ui.message('タマゴを受け取りました。',1500)
+      return
+    }
     if(aim.mode==='walk'&&world.sumitomoHall.receive(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){
       drive('')
-      ui.message('ランタンを受け取りました。左の通路から森へ進めます。')
+      ui.message('左の通路から森へ進み、切り株の輪にランタンを置けます。上階では空いた枝に返せます。')
       return
     }
     if(aim.mode==='walk'&&world.sumitomoHall.plant?.(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){

@@ -1,6 +1,7 @@
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
 import {air,shade} from './light.js'
+import {turkmenVisit} from './turkmen-visit.js'
 import {steppe} from './steppe.js'
 
 // PLATEAU の59番タイルには北欧館とバーレーン館も含まれる。P35の範囲だけ退ける。
@@ -33,7 +34,7 @@ void main(){
  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
 }`
 const frag=air+shade+`
-uniform float captureFloor;
+uniform float captureFloor,visit35;
 uniform sampler2D grain,display;
 uniform vec2 wipe;
 varying vec3 P,Q;
@@ -88,9 +89,9 @@ vec3 loom(vec2 u){
    if(q.x+q.y<.074)pattern=white;
  }
  if(mod(j,2.)<.5){
-   edge=1.34*(q.x+q.y)-.077*spoke;
+   edge=1.124*(q.x+q.y)-.067*spoke;
    pattern=mix(wine,red,step(.027,bead));
-   if(edge>.394)pattern=green;
+   if(edge>.433)pattern=green;
    if(length(q)<.201&&bead<.209)pattern=white;
    if(length(q)<.103)pattern=wine;
  }
@@ -107,6 +108,8 @@ vec3 leds(vec3 col,vec2 meter,float power){
 void main(){
  if(P.y<captureFloor)discard;
  float y=Q.y,u=U.x;
+ // P35 の戸と可動部を近景で退避。P34やP36の面はこの材質を使わない。
+ if(visit35>.5&&(kind==10||(kind==17&&(y<3.75||y>10.7))||(kind==18&&y>10.7)))discard;
  vec3 n=normalize(cross(dFdx(P),dFdy(P)));
  vec3 eye=normalize(cameraPosition-P);
  float power=max(night,smoothstep(.069,.93,after));
@@ -115,6 +118,8 @@ void main(){
    vec2 meter=vec2(u/35.2,y);
    if(kind==15)col=loom(vec2((u-1051.)/1073.,(y-7.16)/3.63));
    else col=texture2D(display,vec2((u-1894.)/533.,(y-.066)/5.908)).rgb*1.087;
+   // 白馬昼2と土庫2の昼夜。上段の地は日中は暗めの生成り、夜は赤い透過光。
+   if(kind==15)col*=mix(vec3(.694,.591,.509),vec3(1.08,.659,.631),power);
    col=leds(col,meter,power);
    // 下段の曲面表示。低い角度からは発光面の間の暗い基材が目立つ。
    if(kind==14){
@@ -135,7 +140,40 @@ void main(){
    vec3 day=light*ivory+vec3(.145)+gloss*.131;
    vec3 lit=vec3(.164,.151,.152)+.054*n.y;
    float seam=max(bar(pitch((uv.x+.08)/1.24),.002),bar(pitch(y/1.22),.002));
-   if(kind==1||kind==2||kind==19){
+   // 017_Turkmenistan・会期の航空写真。屋根の中央の半球と、生成りに金の交差弧。
+   vec2 rear35=vec2(-Q.x-Q.z,Q.x-Q.z)*.70710678;
+   vec2 cap35=rear35+vec2(5.456,.091);
+   if(kind==0&&y>16.787&&length(cap35)<1.079){
+     vec3 sphere=normalize(vec3(Q.x-3.793,y-16.446,Q.z-3.922));
+     vec3 ns=vec3(.9545*sphere.x-.29822*sphere.z,sphere.y,.29822*sphere.x+.9545*sphere.z);
+     day=vec3(.817,.221,.161)*(.69+.45*max(.0,dot(ns,sun)))+vec3(.45)*pow(sat(dot(reflect(-eye,ns),sun)),23.);
+     lit=vec3(.195,.042,.028);
+     seam=0.;
+   }else if(kind==0&&y>15.94&&y<16.81&&n.y>.948&&n.y<.996){
+     // 屋根の81枚の傾斜面は法線Yが.977〜.993で、赤い中心の基部まで0.836 m上る。
+     // 高さだけで切ると中央が白く抜けるため、軒と平場とを傾斜で分ける。
+     float r=length(cap35);
+     float a=atan(cap35.y,cap35.x)*4.774648;
+     float b=r*(.164+.042*r);
+     float weave35=sat(bar(pitch(a+b),.026)+bar(pitch(a-b),.026));
+     vec3 print35=mix(vec3(.982,.876,.712),vec3(.48,.302,.157),weave35*.489);
+     print35*=.846+.089*grainy.r+.112*smoothstep(1.12,1.74,r);
+     day=print35*(light*.708+.125);
+     lit=print35*.153;
+     seam*=.186;
+   }else if(kind==0&&rear35.y>7.572&&rear35.x> -11.91&&abs(n.y)<.24){
+     // 3-59-0の裏壁。点群に残る三角の白い立ち上がりと上の緑地。
+     float x=rear35.x;
+     float pane=step(7.17,y)*step(y,10.76);
+     float green=pane*smoothstep(-8.55,-8.32,x-(10.7-y)*1.061)*(1.-smoothstep(12.93,13.17,x+(10.71-y)*.734));
+     float cloth=max(pitch(x*.73+y*1.19),pitch(x*.73-y*1.19));
+     vec3 brocade=mix(vec3(.538,.562,.263),vec3(.147,.336,.187),smoothstep(.31,.39,cloth));
+     float sweep=5.739-abs(x-.53)*.412-.017*square(x-.53);
+     float wood=step(sweep,y)*(1.-step(5.98,y))+step(7.18,y)*step(y,10.75)+step(12.19,y)*step(y,14.766);
+     vec3 film=mix(ivory,vec3(.512,.377,.265)+vec3(.39,.4,.427)*bar(pitch(y/.389),.112),wood);
+     film=mix(film,brocade,green);
+     day=film*(light*.873+.107);lit=film*.149;
+   }else if(kind==1||kind==2||kind==19){
      float horses=1.-smoothstep(2125.,2180.,u);
      float bottom=step(1879.,u)*(1.-smoothstep(6.,7.22,y))*smoothstep(5.83,6.04,y);
      float ornament=kind==1?step(1124.,u)*step(u,1688.)*exp(-square((y-11.39)*3.61))+
@@ -146,31 +184,41 @@ void main(){
      lit+=vec3(.19,.201,.209)*bottom;
      if((kind==2&&y<14.917)||kind==19){
        day=light*vec3(.589,.385,.164)+.056;
-       lit=warm*(.636+.189*cos(19.82*(y-12.07)));
+       lit=vec3(.877,.719,.497)*(.619+.189*cos(19.82*(y-12.07)));
        if(y<10.84&&u>1940.)lit*=.773;
      }
      if(kind==1&&u<1093.){
        float f=step(7.18,y)*step(y,10.69)*smoothstep(122.,351.,u)*(1.-smoothstep(789.,951.,u))+
           step(y,5.93)*smoothstep(833.,976.,u);
-       float weave=step(.252,pitch(u/51.+y/.96)+pitch(u/51.-y/.96));
-       vec3 brocade=mix(gold,vec3(.161,.348,.157),weave);
-       day=mix(mix(day,vec3(.417,.376,.333)*light,step(y,10.64)),brocade*light,f);
+       float weave=smoothstep(.316,.378,max(pitch(u/50.7+y/.776),pitch(u/50.7-y/.776)));
+       vec3 brocade=mix(vec3(.664,.65,.36),vec3(.167,.364,.176),weave);
+       float rails35=bar(pitch(y/.389),.112);
+       float low35=step(y,5.979)+step(7.17,y)*step(y,10.76);
+       day=mix(mix(day,(vec3(.494,.372,.296)+.362*rails35)*light,low35),brocade*light,f);
        lit=mix(lit*.481,brocade*.335,f);
      }
    }else if(kind==3){
-     vec2 p=vec2(u/45.,y/.957);
+     vec2 p=vec2(u/50.7,y/.776);
      float d=max(pitch(p.x+p.y),pitch(p.x-p.y));
-     vec3 tile=mix(gold,vec3(.091,.442,.144),smoothstep(.304,.327,d));
-     tile*=1.-.276*bar(d-.342,.014)-.156*bar(d-.488,.014);
+     vec3 tile=mix(gold,vec3(.074,.557,.148),smoothstep(.351,.372,d));
+     tile*=1.-.301*bar(d-.386,.011)-.172*bar(d-.479,.011);
+     // 馬面と胸元の厚みに沿う影。下側は白い輪郭の照り返し。
+     float muzzle=length(vec2((u-1593.)/49.5,(y-4.12)/1.351));
+     float rim=exp(-square((muzzle-1.)*4.4));
+     float neck=exp(-square((u-1431.+9.*(y-4.52))/29.1));
+     tile*=1.-.277*rim-.188*neck;
      day=tile*(light+.195)+.082*gloss;
-     lit=tile*(.315+.177*exp(-square((u-1552.)/121.)))+.011;
+     lit=tile*(.151+.08*exp(-square((u-1552.)/121.))+.162*rim+.145*neck)+.01;
      seam=0.;
    }else if(kind==4){
-     lit=vec3(.163,.148,.144)+.041*n.y;
+     // 白いひだの谷側だけを落とす。縁の別材質5には適用しない。
+     day*=1.-.161*smoothstep(.16,.91,-n.y);
+     if(y>3.1&&u>1473.&&u<1644.)seam*=.46;
+     lit=vec3(.144,.132,.138)+.041*n.y;
      lit+=vec3(.075,.068,.061)*exp(-square((y-2.79)*.716));
    }else if(kind==5||kind==6||kind==16){
      day=(kind==16?gold:ivory)*.974+.105*vis;
-     lit=kind==16?warm*1.348:kind==6?neon*1.661:vec3(1.386,1.448,1.363);
+     lit=kind==16?warm*1.348:kind==6?neon*1.661:vec3(1.089,1.122,1.047);
      seam=0.;
    }else if(kind==7){
      lit=vec3(.113,.117,.12)+neon*(.059+.217*exp(-square((y-(u<2150.?14.16:13.56))*3.02)));
@@ -240,8 +288,9 @@ export async function steed(renderer,scene,light,low,mobile){
  geo.setAttribute('finish',new T.BufferAttribute(finish,1))
  if(!replace(low,false))return inactive
  const show=steppe(renderer,mobile),wipe=new T.Vector2(-.12,-.12)
+ const visit35={value:0},turkmen=turkmenVisit(scene,light,mobile,visit35)
  const mat=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:frag,side:T.DoubleSide,
-   uniforms:{...light.uniforms,wipe:{value:wipe},display:{value:show.texture}}})
+   uniforms:{...light.uniforms,visit35,wipe:{value:wipe},display:{value:show.texture}}})
  const outer=new T.Mesh(geo,mat)
  outer.name='P35　トルクメニスタン館'
  outer.position.set(89.41,0,174.56)
@@ -256,6 +305,7 @@ export async function steed(renderer,scene,light,low,mobile){
  let previous=-1,last=-1
  function update(camera,seconds){
    const t=1.74+((seconds%102.56)+102.56)%102.56
+   turkmen(camera,seconds)
    wipeAt(t,wipe)
    const dist=camera.position.distanceTo(region.center)
    if(!outer.visible)return

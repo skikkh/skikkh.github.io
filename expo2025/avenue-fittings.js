@@ -1,3 +1,5 @@
+import {westPlazaGuide} from './west-plaza-guide.js'
+import {mapPanelFocus} from './map-panel-focus.js'
 import {seatWood,stockMesh} from './seat-rows.js'
 import {westGatePage} from './ring-directory.js'
 import {fixedPrint} from './static-memory.js'
@@ -442,6 +444,16 @@ function westPanel(S,light){
 
 // 06OC95870B・871BとWest-40。2基の地図は互いに別で、見えた面だけ作図。
 function westGateSigns(S,light){
+ const focus=mapPanelFocus(globalThis.matchMedia?.('(max-width: 800px), (pointer: coarse)')?.matches)
+ S.near.userData.westGuideFocus=focus
+ function focusMap(panel,w,h,draw){
+   focus.add(panel,scale=>{
+     const canvas=document.createElement('canvas')
+     canvas.width=Math.round(scale*w);canvas.height=Math.round(scale*h)
+     draw(canvas.getContext('2d',{alpha:false}))
+     return canvas
+   })
+ }
  for(const [x,z,a,k,sign] of [[-600.791,-240.955,.581,'奥',1],[-592.432,-234.784,2.231,'手前',-1]]){
    const {box,p,occlude,stop}=frame(S,x,z,a)
    box(0,.15,0,1.62,.3,.815,0x414351)
@@ -452,6 +464,8 @@ function westGateSigns(S,light){
    front.position.copy(p(0,-.455,1.347));front.rotation.y=Math.PI-a
    const info=face(S,light,'西門・案内記号'+k,new T.PlaneGeometry(.865,2.044),352,816,c=>westGatePage(c,'短辺'),true)
    info.position.copy(p(.881*sign,0,1.347));info.rotation.y=sign*Math.PI/2-a
+   focusMap(front,896,1024,c=>westGatePage(c,k))
+   focusMap(info,448,1024,c=>westGatePage(c,'短辺'))
    stop(-.426,0,.426,0,.452);occlude(0,0,1.64,.83)
  }
  // 同日の測量には残らない手前の仮設札。957-0の四隅と反対の脚で推定。
@@ -481,16 +495,17 @@ function westGateSigns(S,light){
  stop(-.092,0,.092,0,.313);occlude(0,0,.45,.25)
 }
 
-// West-40とWest-21。上下の行先の詳細は写真で潰れている。色帯の数字は未確定。
+// West-40は会期9月16日来場の記録から両方向の行先を作図。West-21は青帯の数字を継続照合。
 function westGuide(S,light,gate){
  const [x,z,a,h]=gate?[-598.58,-239.8,.583,3.34]:[-334.008,-154.141,2.028,3.85]
  const {box,p,occlude,stop}=frame(S,x,z,a),y=(h+.328)/2
  box(0,.164,0,1.092,.328,.405,0x444650)
- box(0,y,0,1.2,h-.328,.48,white)
- for(const t of [.329,h])box(0,t,0,1.208,.023,.497,iron)
- for(const u of [-.593,.593])for(const v of [-.233,.233])box(u,y,v,.019,h-.33,.019,iron)
+ const width=gate?1.159:1.2
+ box(0,y,0,width,h-.328,.48,white)
+ for(const t of [.329,h])box(0,t,0,width+.008,gate?.03:.023,.497,iron)
+ for(const u of [-1,1])for(const v of [-.233,.233])box(u*(gate?.565:.593),y,v,gate?.032:.019,h-.33,.019,iron)
  occlude(0,0,1.12,.436);stop(-.36,0,.36,0,.24)
- const f=face(S,light,gate?'西門・誘導':'球体前・誘導',new T.PlaneGeometry(1.163,h-.356),448,gate?1140:1328,c=>{
+ const f=face(S,light,gate?'西門・誘導':'球体前・誘導',new T.PlaneGeometry(gate?1.099:1.163,h-.356),448,gate?1140:1328,gate?westPlazaGuide:c=>{
    c.fillStyle='#f5f5f5';c.fillRect(0,0,448,c.canvas.height)
    function arrow(x,y,t){
      c.save();c.translate(x,y);c.rotate(t);c.lineWidth=7;c.lineJoin='round'
@@ -502,18 +517,17 @@ function westGuide(S,light,gate){
    }
    const green='#89bc5e',blue='#36618d'
    function rule(y){c.fillStyle='#b7bac1';c.fillRect(24,y,400,2)}
-   if(gate){
-     arrow(60,55,Math.PI)
-     for(const [i,[col,letter]] of [[blue,'W'],['#de8851','S'],['#50a9d3','C'],['#b1c966',''],['#84618e','X'],['#2e9b85','P'],['#ce455c','E']].entries())
-       badge(63+i%4*105,145+Math.floor(i/4)*99,84,col,letter)
-     rule(636);arrow(385,691,0);badge(383,778,84,green,'L')
-   }else{
      arrow(59,62,-Math.PI/2);badge(64,159,84,green,'L')
      rule(538);arrow(63,613,Math.PI);badge(65,700,181,blue,'W')
      rule(840);arrow(383,893,0);badge(288,977,137,blue,'W')
-   }
  },true)
  f.position.copy(p(0,-.243,y));f.rotation.y=Math.PI-a
+ if(gate)S.near.userData.westGuideFocus.add(f,scale=>{
+   const canvas=document.createElement('canvas')
+   canvas.width=Math.round(1120*scale);canvas.height=Math.round(3072*scale)
+   westPlazaGuide(canvas.getContext('2d',{alpha:false}))
+   return canvas
+ },3072)
 }
 
 

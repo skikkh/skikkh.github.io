@@ -1,3 +1,4 @@
+import {mapBadges} from './map-badges.js'
 // 協会の会場記録 RL-mid24〜26、Inochi-01・31・32・35 と会期点群の四面を照合。
 // 各面を独立に作図。施設コードと名称は協会の9月版一覧・公式マップを照合。
 import {outlines,catalog} from './venue-outlines.js'
@@ -450,6 +451,7 @@ function fullMapWords(c){
     mark(c,x,y,11.2,'#fff');mark(c,x,y,10.57,tones[z]);text(c,z,x,y+.5,13.9,'center','#fff')
   }
   legend(c)
+  mapBadges(c)
   c.restore()
 }
 function present(c,px,py,x,y){
@@ -464,10 +466,11 @@ function present(c,px,py,x,y){
   mark(c,px,py-3.3,4.52,'#fff');mark(c,px+.52,py-4,2.49,'#0b459c')
 }
 
-function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,pole02=false,groundPlaza=false){
+function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,pole02=false,groundPlaza=false,westFull=false){
   const [left,top,w,h]=full?[5,6,886,612]:[5,5,563,1014]
   // 全体図と周辺図は方位が違う。光の広場の周辺図のみ、広場と森の並びを Hikari-27 に合わせる。
-  const wide=full&&!east
+  const gateFull=full&&east&&!statue&&!pole02
+  const wide=full&&(!east||gateFull)
   const a=wide?0:groundPlaza?-1.86076:statue?(full?-.19:1.38):east?(full ? .25:1.332):hikari?Math.PI-1.183201:0,cs=Math.cos(a),sn=Math.sin(a)
   const [tx,tz,scale]=wide?[453,401,.505]:groundPlaza?[250+(230.3653*cs-137.2803*sn)*1.64,559+(230.3653*sn+137.2803*cs)*1.64,1.64]:statue?(full?[493,346,.548]:[279-(399.186*cs+105.081*sn)*1.68,703-(399.186*sn-105.081*cs)*1.68,1.68]):east?(full?[432,379,.44]:[320-(506.32*cs+129.79*sn)*1.778,784-(506.32*sn-129.79*cs)*1.778,1.778]):hikari?[267,226,1.367]:south?[566,275,1.274]:[297,585,1.274]
   c.save()
@@ -539,21 +542,21 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,po
   }
   c.restore()
   const project=(x,z)=>[tx+(x*cs-z*sn)*scale,tz+(x*sn+z*cs)*scale]
-  const [px,pz]=groundPlaza?project(-230.3653,-137.2803):pole02?project(-312.7177,71.6324):statue?project(399.186,-105.081):east?project(506.32,-129.79):hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
-  const points=(east||groundPlaza?catalog:guide).map(([code,name,x,z])=>[code,name,...project(x,z)])
+  const [px,pz]=westFull?project(-600.791,-240.955):groundPlaza?project(-230.3653,-137.2803):pole02?project(-312.7177,71.6324):statue?project(399.186,-105.081):east?project(506.32,-129.79):hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
+  const points=((east&&!gateFull)||groundPlaza?catalog:guide).map(([code,name,x,z])=>[code,name,...project(x,z)])
     .filter(([, ,u,v])=>u>=left&&u<left+w&&v>=top&&v<top+h)
   if(wide){
     fullMapWords(c)
-    const [mx,my]=hikari?[649,213]:south?[608,556]:[327,513]
+    const [mx,my]=westFull?[150,345]:gateFull?[766,351]:hikari?[649,213]:south?[608,556]:[327,513]
     const keep=[[mx,my,42,24],[153,534,143,72],[746,314,42,20],[193,256,42,20],
-      [450,251,51,7],[423,517,33,11],[814,519,57,67],[768,61,91,40],[352,90,42,13],[252,210,56,14],
+      [450,251,51,7],[423,517,33,11],[824,521,46,72],[681,571,49,22],[768,61,91,40],[352,90,42,13],[252,210,56,14],
       ...[[119,181],[261,296],[441,294],[673,356],[529,414],[450,353],[425,484],[370,386]].map(([x,y])=>[x,y,12,12])]
     for(let n=1;n<15;n++)keep.push([px+(mx-px)*n/15,pz+(my+20-pz)*n/15,2.5,5.4])
     labels(c,points,7,9,889,612,px,pz,6.92,keep)
     present(c,px,pz,mx,my)
     zoneIndex(c,tones,text,pill,mark,line)
   }else if(full){
-    const mini=pole02?[216,342]:statue?[759,397]:[750,388]
+    const mini=pole02?[216,342]:[759,397]
     line(c,px,pz,...mini,3,'#ca2140')
     labels(c,points,6,6,889,616,px,pz,8.3,[[mini[0],mini[1]+18,54,32]])
     here(c,...mini,88)
@@ -569,7 +572,7 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,po
       }
       if(statue)eastIndex(c,catalog,17,636,865,371,7)
       else{
-      // 実写の下段左欄と8本の索引列。左欄本文は未判読。
+      // RL-mid143。2番柱の8列と独立した左欄。東口の2基の全体図は9列。
       line(c,107,636,107,991,1.1,'#b3b1ac')
       eastIndex(c,catalog,119,634,767,365,8,true)
       }
@@ -956,16 +959,18 @@ export function statuePage(nav,kind,ratio=1){
   else parkPlan(c,nav,kind==='全体',false,false,true,true)
   return page
 }
-export function entryPage(nav,width){
-  const [page,c]=plate(width,Math.round(width/2))
-  c.scale(width/2560,width/2560)
+export function entryPage(nav,width,frame){
+  const [page,c]=plate(width,Math.round(width/2),frame)
+  if(!frame)c.scale(width/2560,width/2560)
   for(const [x,y,f] of [[0,0,0],[900,0,1],[1800,0,2],[2180,0,3]]){
+    if(frame&&x!==frame[0])continue
     c.save()
     c.translate(x,y)
     if(f>=2){c.scale(376/448,1);information(c,f===3,true)}
     else parkPlan(c,nav,f===0,false,false,true)
     c.restore()
   }
+  if(frame)return page
   const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
   // 左の脚付き白板。実測図に含まれない時期があるため、文字・名称は推定で足さない。
   const rules=(x,y,w,h,step,color)=>{
@@ -1011,9 +1016,9 @@ export function entryPage(nav,width){
 }
 
 // RL-mid03・04の両端、会期散策1085.093秒の広い面。向きを変えても文字は正立。
-export function mapAt77(face,park){
+export function mapAt77(face,park,ratio=1){
   const wide=face===0
-  const [page,c]=plate(wide?860:448,1024)
+  const [page,c]=plate(wide?860:448,1024,[0,0,wide?860:448,1024,ratio])
   const angle=wide?Math.PI-.817:-Math.PI/2-.817+(face<0?Math.PI:0)
   const scale=wide?1.57:1.55,co=Math.cos(angle)*scale,si=Math.sin(angle)*scale
   const x=wide?395:face===1?127:321,y=wide?310:face===1?153:624
@@ -1091,13 +1096,13 @@ export function mapAt77(face,park){
 }
 
 // RL-mid152・153。長辺は同じ会場索引を用い、現在地は02番柱。短辺はそれぞれの立つ向きから作図。
-export function ringMap02(nav,face){
+export function ringMap02(nav,face,ratio=1){
   if(face===0){
-    const [page,c]=plate(896,1024)
+    const [page,c]=plate(896,1024,[0,0,896,1024,ratio])
     parkPlan(c,nav,true,false,false,true,false,true)
     return page
   }
-  const [page,c]=plate(448,1024)
+  const [page,c]=plate(448,1024,[0,0,448,1024,ratio])
   const a=-Math.PI/2+.197615,co=-face*Math.cos(a)*1.42,si=-face*Math.sin(a)*1.42
   const x=face<0?241:132,y=face<0?652:170
   const tx=x+312.7177*co+71.6324*si,tz=y+312.7177*si-71.6324*co
@@ -1120,18 +1125,18 @@ export function ringMap02(nav,face){
 }
 
 // Daichi32。名称標は右縦列の和文、左の英文、下部のかなを分ける。
-export function groundPlazaPage(nav,kind){
+export function groundPlazaPage(nav,kind,ratio=1){
   if(kind===0){
-    const [p,c]=plate(896,1024)
+    const [p,c]=plate(896,1024,[0,0,896,1024,ratio])
     parkPlan(c,nav,false,false,false,false,false,false,true)
     return p
   }
   if(kind===1){
-    const [p,c]=plate(448,1024)
+    const [p,c]=plate(448,1024,[0,0,448,1024,ratio])
     information(c,false)
     return p
   }
-  const [p,c]=plate(448,1420)
+  const [p,c]=plate(448,1420,[0,0,448,1420,ratio])
   for(const [i,ch] of Array.from('大地の広場').entries())text(c,ch,269,104+93*i,84)
   c.save();c.translate(167,75);c.rotate(Math.PI/2)
   text(c,'Ground Plaza',0,0,54,'left')
@@ -1164,12 +1169,17 @@ export function westGatePage(c,kind){
     return
   }
   c.scale(c.canvas.width/896,c.canvas.height/1024)
-  const x=full?-600.791:-592.432,z=full?-240.955:-234.784,a=full?.581:2.231
-  const scale=full?.532:1.83,co=-Math.cos(a)*scale,si=Math.sin(a)*scale
-  const tx=full?459:94,tz=full?336:471
-  const u=full?0:x,v=full?0:z
+  // 957-0の誘導柱の隣。西側の交通広場と現在地は左上、赤い説明枠はその真下。
+  if(full){
+    parkPlan(c,null,true,false,false,false,false,false,false,true)
+    return
+  }
+  const x=-592.432,z=-234.784,a=2.231
+  const scale=1.83,co=-Math.cos(a)*scale,si=Math.sin(a)*scale
+  const tx=94,tz=471
+  const u=x,v=z
   const project=(i,j)=>[tx+co*(i-u)-si*(j-v),tz+si*(i-u)+co*(j-v)]
-  const w=full?896:497,h=full?653:1024
+  const w=497,h=1024
   c.save();c.beginPath();c.rect(0,0,w,h);c.clip()
   c.fillStyle='#e6ebf0';c.fillRect(0,0,w,h)
   c.save();c.translate(tx,tz);c.rotate(Math.PI-a);c.scale(scale,scale);c.translate(-u,-v)
@@ -1177,12 +1187,10 @@ export function westGatePage(c,kind){
   c.restore()
   const [cx,cz]=project(x,z)
   const points=catalog.map(([code,name,i,j])=>[code,name,...project(i,j)])
-  labels(c,points,4,4,w-4,h-4,cx,cz,full?8:13,[])
-  here(c,cx,cz,full?59:78)
+  labels(c,points,4,4,w-4,h-4,cx,cz,13,[])
+  here(c,cx,cz,78)
   c.restore()
-  if(full){
-    eastIndex(c,catalog,16,663,862,346,7,true)
-  }else{
+  {
     const local=points.filter(([code,,i,j])=>code[0]==='W'||(i>0&&i<w&&j>0&&j<h))
     eastIndex(c,local,512,179,367,177,2,true)
     line(c,511,367,875,367,1,'#8c939a')

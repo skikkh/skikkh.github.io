@@ -1,3 +1,4 @@
+import {mapPanelFocus} from './map-panel-focus.js'
 import {fixedPrint} from './static-memory.js'
 import {printedPanel} from './panel-print.js'
 import {japanMap,japanMapBlocked} from './map-at-japan.js'
@@ -45,7 +46,8 @@ const fixed=[board,panel,box,board77]
 // 06OC95874E。RL-mid143の07番の色丸と、RL-mid142の入口前の白面。既存の壁掛け2面から離す。
 // 06OC95971E、断面の中心と長辺方位。580-4と581-2で同じ長辺を別の短辺から見る。
 const pillar02=[-312.7177,71.6324,-.197615,1.752,.887]
-function map02At(scene,light,nav,batch,surface){
+function map02At(scene,light,nav,batch,surface,mobile){
+  const panels=mapPanelFocus(mobile)
   const [x,z,a,w,d]=pillar02,g=new T.Group()
   g.name='02番柱の全体図と両短辺の周辺図'
   g.position.set(x,0,z);g.rotation.y=-a
@@ -56,14 +58,18 @@ function map02At(scene,light,nav,batch,surface){
   box(0,2.408,0,w+.009,.019,d+.012,0x37333a,0,0)
   box.add();ao(0,0,w-.09,d-.079,.52,0,.002,.24);ao.add()
   for(const face of [0,-1,1]){
-    const mesh=new T.Mesh(new T.PlaneGeometry((face?d:w)-.035,2.065),printedPanel(light,10,()=>ringMap02(nav,face)))
+    const mesh=new T.Mesh(new T.PlaneGeometry((face?d:w)-.035,2.065),light.material(10,new T.Texture(),[1,1,1]))
     mesh.rotation.y=face?face*Math.PI/2:Math.PI
     mesh.position.set(face*(w/2+.002),1.354,face?0:-d/2-.002)
     mesh.name=face===0?'02全体図':face<0?'02西の周辺図':'02東の周辺図'
     g.add(mesh)
+    panels.add(mesh,scale=>ringMap02(nav,face,scale))
   }
   scene.add(g)
-  return g
+  return (p,visible)=>{
+    g.visible=visible
+    panels.update(p,visible)
+  }
 }
 const westBoards=[[-322.61,-34.057,.122,.917,.917,0],[-351.16,-38.864,-1.2816,1.316,.334,.024]]
 const westFootprints=[...westBoards,pillar02]
@@ -363,10 +369,11 @@ function groundPlazaHit(x,z){
   }
   return false
 }
-function groundPlazaAt(scene,light,nav,batch,surface){
+function groundPlazaAt(scene,light,nav,batch,surface,mobile){
+  const panels=mapPanelFocus(mobile)
   const g=new T.Group()
   g.name='大地の広場・地図と名称標'
-  const put=batch(g,surface),ao=contacts(g),prints=[]
+  const put=batch(g,surface),ao=contacts(g)
   for(const [index,item] of groundPlazaSigns.entries()){
     const [x,z,a,w,d,h,base]=item,y=nav.ground(x,z)
     function box(height,u,v,b,t,l,color){
@@ -385,22 +392,15 @@ function groundPlazaAt(scene,light,nav,batch,surface){
       const face=new T.Mesh(new T.PlaneGeometry(len,h-base-.051),light.material(10,tex,tex?[.78,.81,.88]:[.76,.78,.83]))
       const [X,Z]=place(item,u,v)
       face.position.set(X,y+(base+h)/2,Z);face.rotation.y=-turn-a
-      if(tex){tex.anisotropy=4;prints.push([tex,id,face])}
       g.add(face)
+      if(tex)panels.add(face,scale=>groundPlazaPage(nav,id,scale),id===2?1420:1024)
     }
   }
   put.add();ao.add();scene.add(g)
   return p=>{
     const r=(p.x+235)**2+(p.z+141)**2+p.y*p.y
     g.visible=r<126**2
-    for(const [tex,id,face] of prints){
-      if(r<126**2&&!tex.image){
-        tex.image=groundPlazaPage(nav,id);fixedPrint(tex);tex.needsUpdate=true
-      }else if(r>157**2&&tex.image){
-        tex.dispose();tex.image=null
-      }
-      face.visible=!!tex.image
-    }
+    panels.update(p,g.visible)
   }
 }
 // 大屋根リング13番「表裏一体」。公式500-4/0の両列と制作紹介4枚から図案の位置を推定。
@@ -674,6 +674,7 @@ export function ringStreet(scene,light,nav,batch,mobile){
   group.add(sheet)
 
   // 77番柱。両端に地図、長辺の片面に縦長地図と左右の案内。
+  const panels77=mapPanelFocus(mobile)
   const group77=new T.Group()
   group77.name='77番柱横の案内地図'
   scene.add(group77)
@@ -746,12 +747,13 @@ export function ringStreet(scene,light,nav,batch,mobile){
   at77(0,2.362,0,1.712,.024,.91,edge)
   bar77.add();shade77.add()
   for(const [side,u,v,yaw,w] of [[1,-.852,0,-Math.PI/2,.875],[-1,.852,0,Math.PI/2,.875],[0,0,-.452,Math.PI,1.675]]){
-    const face77=new T.Mesh(new T.PlaneGeometry(w,2.012),printedPanel(light,10,()=>mapAt77(side,nav.park)))
+    const face77=new T.Mesh(new T.PlaneGeometry(w,2.012),light.material(10,new T.Texture(),[1,1,1]))
     const [x,z]=place(board77,u,v)
     face77.position.set(x,1.33,z)
     face77.rotation.y=yaw-board77[2]
     face77.name='77番柱・地図と側面'
     group77.add(face77)
+    panels77.add(face77,scale=>mapAt77(side,nav.park,scale))
   }
 
   // 67番の側管付筐体。扉、金属の端、赤い丸窓、上と下の通気口。
@@ -823,9 +825,9 @@ export function ringStreet(scene,light,nav,batch,mobile){
     if(!showWest&&(p.x+337)**2+(p.z+36)**2<128**2&&p.y<65)showWest=westBoardsAt(scene,light,batch,surface)
     if(!showLawn&&(p.x+297.956)**2+(p.z+35.083)**2<162**2&&p.y<68)showLawn=lawnDisplay(scene,light,nav,batch,surface)
     const near02=(p.x-pillar02[0])**2+(p.z-pillar02[1])**2<134**2&&p.y<65
-    if(!sign02&&near02)sign02=map02At(scene,light,nav,batch,surface)
-    if(sign02)sign02.visible=near02
-    if(!groundSigns&&(p.x+235)**2+(p.z+141)**2+p.y*p.y<126**2)groundSigns=groundPlazaAt(scene,light,nav,batch,surface)
+    if(!sign02&&near02)sign02=map02At(scene,light,nav,batch,surface,mobile)
+    if(sign02)sign02(p,near02)
+    if(!groundSigns&&(p.x+235)**2+(p.z+141)**2+p.y*p.y<126**2)groundSigns=groundPlazaAt(scene,light,nav,batch,surface,mobile)
     if(groundSigns)groundSigns(p)
     showWest?.(p)
     showLawn?.(p)
@@ -849,5 +851,6 @@ export function ringStreet(scene,light,nav,batch,mobile){
     group.visible=d<148**2&&p.y<65
     sheet.visible=d<88**2
     group77.visible=(p.x-board77[0])**2+(p.z-board77[1])**2<148**2&&p.y<65
+    panels77.update(p,group77.visible)
   }
 }
