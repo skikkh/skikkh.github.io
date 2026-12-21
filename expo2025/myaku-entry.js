@@ -12,50 +12,61 @@ export function myakuSideBlocked(x,z){
  }
  return false
 }
-// Hikari-01の3枚。上段は別角の開館時間、下の札は来場者の写真で確認できる箇所。
+// Hikari-01の3枚。8月13日投稿の正面写真で読めた共通の2段、開館時刻、青枠の札。
 function houseNotes(){
  const page=document.createElement('canvas')
  page.width=480;page.height=1024
- const c=page.getContext('2d')
- c.fillStyle='#fbfaf8';c.fillRect(0,0,480,1024)
- function type(s,x,y,w,h,weight=600){
-  c.fillStyle='#262834';c.font=weight+' 64px "Hiragino Sans","Noto Sans JP",sans-serif'
-  c.textBaseline='alphabetic'
+ const c=page.getContext('2d'),ink='#171b1c',body='#45494c'
+ function rect(x,y,w,h,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+ function type(s,x,y,w,h,weight=600,col=ink,latin=false){
+  c.fillStyle=col
+  c.font=weight+(latin?' 96px Arial,sans-serif':' 96px "Hiragino Sans","Noto Sans JP",sans-serif')
+  c.textBaseline='alphabetic';c.textAlign='left'
   const a=c.measureText(s)
   c.save();c.translate(x,y)
   c.scale(w/(a.actualBoundingBoxRight+a.actualBoundingBoxLeft),h/(a.actualBoundingBoxAscent+a.actualBoundingBoxDescent))
   c.fillText(s,a.actualBoundingBoxLeft,a.actualBoundingBoxAscent);c.restore()
  }
- function nib(x,y,w,h,p,alpha){
-  const unit=w/p.length,step=h/8,keys='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_'
-  c.save();c.fillStyle='#252837'
-  for(let j=0;j<p.length;j++){
-   const n=keys.indexOf(p[j])
-   if(!n)continue
-   const top=n>>4,end=5+((n>>2)&3)
-   c.globalAlpha=alpha*[.22,.4,.68,.95][n&3]
-   c.fillRect(x+j*unit,y+top*step,unit*.96,(end-top)*step)
-  }
-  c.restore()
- }
- type('ミャクミャクハウス',44,77,392,42,700)
- type('10:00～21:00',46,176,388,50,700)
- type('スタンプは',23,405,199,33)
- type('ありません',253,405,195,33)
- type('グッズ販売は',30,563,204,32)
- type('していません',251,563,196,32)
- c.fillStyle='#898b94'
- for(const y of [721,977])c.fillRect(12,y,456,3)
- type('ミャクミャク',53,790,212,34,650)
- type('写真撮影',54,863,152,35,650)
- nib(295,258,152,18,'3SSWXXWWhV3qXWP2SWDzDXTX',0.7)
- nib(136,446,216,14,'00hijjjmmnnmCCCCCCCBB4kgghhxxyyyyyinCCCCmmCCCBBB',0.34)
- nib(132,608,262,17,'11ijzzzzyzzzyyyyyyyih11gxyzzzzzyzzzyyyyzzzzzPPzzPyyyOTSR00',0.62)
- nib(35,916,410,14,'0000MxxyyyyiiiiCmBlBCCCC515lSTTTS5UUVZZZYVZVVWWVVVVVVVUU',0.34)
- nib(274,789,81,33,'y0RTS0OTH',0.93)
- nib(355,789,67,33,'UYU00',0.34)
- nib(216,863,143,35,'xCx0RPyYMTTRRPT',0.93)
- nib(359,881,49,17,'322226222331',0.7)
+ rect(0,0,480,1024,'#fafaf8')
+ // 上の紙。赤い枠の左下で青に切り替わり、右下の家の前で切れる。
+ const red='#874f59',blue='#275676'
+ rect(18,48,444,2,red);rect(18,50,2,222,red);rect(460,50,2,205,red)
+ rect(18,272,2,18,blue);rect(18,289,333,2,blue)
+ type('ミャクミャクハウス',51,82,379,48,700,'#515659')
+ type('【OPEN】',47,164,56,14,700,body)
+ type('【CLOSE】',265,164,63,14,700,body)
+ type('10:00～21:00',52,189,377,42,700,'#575d60')
+ // 入口の館名板と共通の二軒の家。小印の外形を44×17に合わせる。
+ c.save();c.translate(378,260)
+ c.fillStyle='#5e6569'
+ c.fill(new Path2D('M4 7L8 5V17H4ZM20 5L12 0H14L22 4ZM15 9L26 0H28L20 6V17H16V9ZM32 8H33V16H40V8L46 4H48L41 9V17H32Z'))
+ c.fillStyle=blue;c.fill(new Path2D('M0 9L10 0H14L4 9Z'))
+ c.fillStyle=red;c.fill(new Path2D('M28 0H31L42 9H39Z'))
+ for(const x of [11,25,27])rect(x,9,1.6,1.6,body)
+ for(const x of [25,27])rect(x,11,1.6,1.6,body)
+ c.restore()
+ type('ミャクミャク',360,281,54,10,800,blue)
+ type('HOUSE',416,280,39,11,700,body,true)
+ type('MYAKU-MYAKU',375,293,23,3,700,body,true)
+ // 中央は左右を合わせた上下2段。貼り合わせの位置も段で異なる。
+ rect(0,346,480,332,'#f7f7f4')
+ rect(249,346,1,165,'#dededb');rect(239,512,1.3,166,'#d3d4cf')
+ rect(0,511,480,1.2,'#dbdcd8')
+ type('スタンプは',27,413,201,38)
+ type('ありません',258,413,194,38)
+ type('There are',157,465,78,14,400,'#282c2d',true)
+ type('NO STAMPS.',258,465,105,14,400,'#282c2d',true)
+ type('グッズ販売は',37,581,201,30)
+ type('していません',259,581,189,30)
+ type('We do not',150,628,85,15,700,ink,true)
+ type('sell merchandise.',252,628,147,15,700,ink,true)
+ // 下札は青い長方形の内側に3行。
+ const line='#2b6a90'
+ rect(6,729,467,5,line);rect(6,980,467,5,line)
+ for(const x of [6,468])rect(x,734,5,246,line)
+ type('ミャクミャクハウスは、',139,767,217,17)
+ type('ミャクミャクと会って、',39,818,395,34)
+ type('写真撮影できる場所です',32,886,424,34)
  return page
 }
 function nameplate(){

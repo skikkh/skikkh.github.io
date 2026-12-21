@@ -1,3 +1,4 @@
+import {azFloor,cafeLift,changeFloor} from './az-way.js'
 import {kuwaitWay,kuwaitFloor,kuwaitLanding} from './kuwait-path.js'
 import {japanWestBlocked} from './japan-board.js'
 import {belgiumBarrier} from './belgium-heart.js'
@@ -78,6 +79,10 @@ export function catalogue(db,guide){
   return guide.map(info=>{
     const {name,id,at,code}=info
     if(info.spot!=null)return {...spots[info.spot],...info}
+    if(code==='C07'){
+      const p=[78.87834,1.67,-245.27982],t=[76.94248,5.27,-233.437]
+      return {...info,p,t,street:[p,t],mark:[73.93,12,-216.6],mode:'walk',index:-1,fov:globalThis.innerWidth<globalThis.innerHeight?69:58,rise:.049}
+    }
     if(code==='X04'){
       const p=[-42.0454,1.67,158.7693],t=[-22.97668,1.67,147.78828]
       return {...info,p,t,street:[p,t],mark:[-19.09,12.8,149.35],mode:'walk',index:-1,fov:48.5,rise:.258}
@@ -172,6 +177,8 @@ export function controls(world,canvas,ui){
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
   const brazil=world.groups.find(g=>g.key==='52'),bulgaria=world.groups.find(g=>g.key==='77')
+  const az=world.groups.find(g=>g.key==='4')
+  const saudi=world.groups.find(g=>g.key==='31')
   const austria=world.austria.walk
   // 25-2と68-0の閉じたガラス面に沿って、通行セルの隙間だけを塞ぐ。
   function atUtilityGlass(x,z){
@@ -200,7 +207,15 @@ export function controls(world,canvas,ui){
     }
     return inside
   }
+  // 上階を直接選ぶと、最初のフレームではまだ館内の床と調度品が届いていない。
+  // 読み込み中だけ選択した地点の高さを保ち、床が届くまで壁の内外へ踏み出させない。
+  function awaitingRoom(){
+    if(!point.roomFloor||aim.mode!=='walk')return false
+    if(point.code==='C07')return !az?.hi?.azView
+    return point.code==='C14'&&saudi?.hi?.saudiRetailLevel?.(point.p[0],point.p[2],point.p[1])===undefined
+  }
   function ground(x,z){
+    if(awaitingRoom())return Math.hypot(x-point.p[0],z-point.p[2])<.001
     const storefront=retailWay(x,z)
     if(storefront!==undefined)return storefront
     if(emiratesInteriorBlocked(x,z))return false
@@ -208,6 +223,10 @@ export function controls(world,canvas,ui){
     const australia=australiaFloor(x,z)
     if(australia!==undefined)return australia!==false
     if(emiratesInteriorEntrance(x,z))return true
+    const retail=aim.mode==='walk'?saudi?.hi?.saudiRetailLevel?.(x,z,aim.base.y):undefined
+    if(retail!==undefined)return retail!==false
+    const saudiRoom=aim.mode==='walk'?saudi?.hi?.saudiLevel?.(x,z):undefined
+    if(saudiRoom!==undefined)return saudiRoom!==false
     const kuwait=kuwaitWay(x,z)
     if(kuwait!==undefined)return kuwait
     if(aim.mode==='walk'&&x>=258&&x<=274&&z>=233&&z<=246){
@@ -252,6 +271,8 @@ export function controls(world,canvas,ui){
     const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
     if(stair!==undefined)return stair!==false
     if(brazilCourtBlocked(x,z))return false
+    const azCourtyard=azFloor(x,z,aim.base.y)
+    if(azCourtyard!==undefined&&(azCourtyard===false||az?.hi?.azView))return azCourtyard!==false
     const exhibit=exhibitLevel(x,z)
     if(exhibit!==undefined){
       if(exhibit===false)return false
@@ -305,7 +326,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(Number.isFinite(australiaFloor(u,v))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(Number.isFinite(australiaFloor(u,v))||az?.hi?.azView&&Number.isFinite(azFloor(u,v,aim.base.y))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -366,6 +387,10 @@ export function controls(world,canvas,ui){
     document.body.classList.toggle('riding',!!ride)
   }
   function nearbyLift(state){
+    if(az?.hi?.azView&&state.mode==='walk'&&!assist){
+      const stop=cafeLift(state.base)
+      if(stop)return stop
+    }
     return atElevator(state)??onLanding(state)??(state.mode==='walk'&&!assist?austria.prompt(state.base,point.code==='P23'):null)
   }
   function promptLift(){
@@ -385,6 +410,7 @@ export function controls(world,canvas,ui){
     const choice=nearbyLift(view)
     if(!choice||choice!==available)return
     stop()
+    if(choice.az){changeFloor(aim,view,choice);promptLift();return}
     if(choice.stairs){flyTo(choice);return}
     const trip=choice.elevator?world.elevators.start(choice,view.base,rideNow):journey(choice,view.base.clone(),rideNow)
     const delta=trip.yaw-view.yaw
@@ -432,10 +458,19 @@ export function controls(world,canvas,ui){
   const landing=world.post.landing
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
+    if(awaitingRoom())return point.roomFloor
     const australia=aim.mode==='walk'?australiaFloor(x,z):undefined
     if(Number.isFinite(australia))return australia
     const france=aim.mode==='walk'?franceAccess(x,z,aim.base.y):undefined
     if(typeof france==='number')return france
+    if(aim.mode==='walk'&&az?.hi?.azView){
+      const level=azFloor(x,z,aim.base.y)
+      if(Number.isFinite(level))return level
+    }
+    const retail=aim.mode==='walk'?saudi?.hi?.saudiRetailLevel?.(x,z,aim.base.y):undefined
+    if(typeof retail==='number')return retail
+    const saudiRoom=aim.mode==='walk'?saudi?.hi?.saudiLevel?.(x,z):undefined
+    if(typeof saudiRoom==='number')return saudiRoom
     const kuwait=aim.mode==='walk'?kuwaitFloor(x,z):undefined
     if(kuwait!==undefined)return kuwait
     if(aim.mode==='walk'&&x>=258&&x<=274&&z>=233&&z<=246){

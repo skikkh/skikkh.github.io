@@ -465,7 +465,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='11')luxAnnex(meshes,light)
     if(g.key==='11')luxRail(meshes,light)
     if(g.key==='6')nuriSide(meshes,light)
-    if(g.key==='4')azFacade(meshes,light)
+    if(g.key==='4')azFacade(meshes,light,ring,renderer,terrainMap.ground)
     if(g.key==='25'){futureFeet(meshes,light);windStreet(meshes,light)}
     if(g.key==='11')valleyGate(meshes,light)
     if(g.key==='24')lifeBoxes(meshes,light)
@@ -523,6 +523,14 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         if(g.key==='60')await pavilion.prepare(signal)
         if(signal.aborted)continue
         meshes=await loadMeshes('b'+g.key,buildingMat,signal,mobile?transfer:null)
+        if(g.key==='31'&&!signal.aborted&&selected.includes(g)){
+          const {saudiVisit}=await import('./saudi-visit.js')
+          if(!signal.aborted&&selected.includes(g))saudiVisit(meshes,light,renderer)
+        }
+        if(g.key==='31'&&!signal.aborted&&selected.includes(g)){
+          const {saudiRetail}=await import('./saudi-retail.js')
+          if(!signal.aborted&&selected.includes(g))saudiRetail(meshes,light,renderer)
+        }
         let gateLight
         // 各ゲート直前の六方向の輝度を昼夜で分けた小さな反射用画像。近景と共に用意する。
         if(g.key==='53'&&!signal.aborted&&selected.includes(g))gateLight=await texture('gate-gloss',false,signal,mobile?transfer:null)
@@ -610,9 +618,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     usa.update(camera,seconds)
     tm.update(camera,seconds)
     byGroup['31']?.hi?.australiaView?.(camera.position)
+    byGroup['31']?.hi?.saudiVisit?.(camera.position)
+    byGroup['31']?.hi?.saudiRetail?.(camera.position)
     byGroup['67']?.hi?.hungaryVisit?.(camera.position)
     byGroup['52']?.hi?.exhibitView?.(camera.position)
     byGroup['77']?.hi?.exhibitView?.(camera.position)
+    byGroup['4']?.hi?.azView?.(camera.position)
     austria.update(camera.position,!!byGroup['52']?.hi)
     gateways.update(camera.position,seconds)
     // 携帯の最初の一枚は選んだ入口の原寸近景で描く。次の区画は初回コンパイル後に選ぶ。

@@ -1,113 +1,355 @@
-// アゼルバイジャン館。正面の等幅6列のみ。既設の立体館名と弧、左右の異形端を残す。
+// C07。u は北の角から展示棟へ、v は西側の街路へ向かう。単位 m。
 import * as T from './lib/three.module.min.js'
+import {attachDetail,releaseChildren} from './detail-assets.js'
+import {court,sculpture} from './az-court.js'
+import {cafe} from './az-cafe.js'
+import {hall,glazing,lathe} from './az-hall.js'
 import {air,vert,varying} from './light.js'
-export function azFacade(meshes,light){
- const base=meshes.find(m=>m.userData.label==='3-4-1')
- if(!base||meshes.some(m=>m.name==='C07 正面の透かし'))return
- const {position:p}=base.geometry.attributes,I=base.geometry.index.array
- const X=69.757835,Z=-234.61142,s=-.98690190,b=-.16132155
- // 同区画で先に韓国館の面が分離されるため、番号ではなく端点座標を使う。
- const ranges=Array.from({length:6},()=>[])
- for(let i=0;i<I.length;i+=3){
-  let col=-1,mask=0
-  for(let k=i;k<i+3;k++){
-   const j=I[k],x=p.getX(j)-X,z=p.getZ(j)-Z,y=p.getY(j),u=x*b-z*s-3.101
-   const n=Math.round(u/2.8),du=u-2.8*n,edge=du>.35?1:0,high=y>5?1:0
-   if(n<0||n>=6||col!==-1&&col!==n||Math.abs(du-.7*edge)>.004||Math.abs(y-(high?10.106:.392))>.004||Math.abs(x*s+z*b)>.003)break
-   col=n;mask|=1<<(edge+2*high)
-  }
-  if(mask===7||mask===11||mask===13||mask===14)ranges[col].push(i/3)
- }
- if(ranges.some(r=>r.length!==2))return
- const P=[],U=[],J=[]
- function quad(k,...corners){
-  const a=P.length/3
-  for(const [u,h,v]of corners){P.push(X+b*u+s*v,h,Z+b*v-s*u);U.push(k,u)}
-  J.push(a,a+1,a+2,a,a+2,a+3)
- }
- function slat(ring,back,front,k){
-  quad(k,...ring.map(q=>[...q,front]))
-  // 正面と逆の巻き順で透かし材の裏を閉じる。穴の輪郭は変えない。
-  quad(k===3?3:2,...ring.slice().reverse().map(q=>[...q,back]))
-  for(let i=0;i<4;i++){
-   const a=ring[i],c=ring[(i+1)%4]
-   quad(k===3?3:2,[...a,back],[...a,front],[...c,front],[...c,back])
-  }
- }
- const bar=(x,y,r,h,k)=>slat([[x,y],[r,y],[r,h],[x,h]],-.019,.004,k)
- for(let j=0;j<ranges.length;j++){
-  const coords=[]
-  for(const id of ranges[j])for(let q=0;q<3;q++){
-   const i=I[id*3+q],x=p.getX(i)-X,z=p.getZ(i)-Z
-   if(Math.abs(x*s+z*b)>.003)return
-   coords.push([x*b-z*s,p.getY(i)])
-  }
-  const l=Math.min(...coords.map(q=>q[0])),r=Math.max(...coords.map(q=>q[0]))
-  const bot=Math.min(...coords.map(q=>q[1])),top=Math.max(...coords.map(q=>q[1]))
-  if(Math.abs(r-l-.70)>.003||Math.abs(top-bot-9.713)>.004||Math.abs(l-3.1-j*2.8)>.004)return
-  const w=(r-l)/4,h=(top-bot)/56,t=.011
-  // 細い斜材は角から接続。正方形4枚の中心に放射状の交点がくる。
-  for(let i=0;i<=4;i++)bar(Math.max(l,l+i*w-t),bot,Math.min(r,l+i*w+t),top,0)
-  for(let i=0;i<4;i++){
-   const a=l+i*w+t,c=l+(i+1)*w-t
-   for(let k=0;k<=56;k++){
-    const y=bot+k*h,q=k%8===0?.015:t
-    bar(a,Math.max(bot,y-q),c,Math.min(top,y+q),0)
-    if(!k)continue
-    const f=y-h+((k-1)%8===0?.015:t),g=y-q,e=.012
-    const pts=(i+k)%2?[[a,f],[a+e,f],[c,g],[c-e,g]]:[[a,g],[a+e,g],[c,f],[c-e,f]]
-    slat(pts,-.011,.004,1)
-   }
-  }
- }
- // 弧の奥の既存3面。立面上の境界だけを拾い、通路・開閉・表示内容は変えない。
- // 入口から格子が見えない時は3万面を描かないように境界球を別にする。
- const first=P.length/3,j0=J.length
- const rail=(a,c,f,g)=>slat([[a,f],[c,f],[c,g],[a,g]],-.418,-.376,3)
- for(const u of [31.148,32.841,35.080,36.787])rail(u-.022,u+.022,.113,2.837)
- rail(31.126,36.809,2.837,2.887)
- const portal=new T.BufferGeometry()
- portal.setAttribute('position',new T.Float32BufferAttribute(P.splice(first*3),3))
- portal.setAttribute('uv',new T.Float32BufferAttribute(U.splice(first*2),2))
- portal.setIndex(J.splice(j0).map(j=>j-first))
- const skin=base.material
- const marker='if(any(isnan(result))'
- if(skin?.defines?.FACADES&&skin.fragmentShader.includes(marker)&&!skin.fragmentShader.includes('azPortal')){
-  skin.fragmentShader=skin.fragmentShader.replace(marker,`
-   vec2 azPortal=P.xz-vec2(69.757835,-234.61142);
-   float azDoor=dot(azPortal,vec2(-.16132155,.98690190));
-   if(azDoor>31.148&&azDoor<36.787&&P.y>.113&&P.y<2.861&&abs(dot(azPortal,vec2(-.98690190,-.16132155))+.419)<.003){
-     float azRim=pow(1.-clamp(abs(dot(n,view)),0.,1.),3.);
-     result+=vec3(.088,.092,.103)*azRim;
-     result+=power*vec3(.80,.495,.223)*(.32+.68*base)*(.79+.21*smoothstep(.4,2.7,P.y));
-   }
-   `+marker)
-  skin.needsUpdate=true
- }
- const geo=new T.BufferGeometry()
- geo.setAttribute('position',new T.Float32BufferAttribute(P,3))
- geo.setAttribute('uv',new T.Float32BufferAttribute(U,2));geo.setIndex(J)
- const mat=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:vert,uniforms:{...light.uniforms},fragmentShader:varying+air+`
+const X=69.757835,Z=-234.61142,s=-.98690190,b=-.16132155
+const xyz=([u,y,v])=>[X+b*u+s*v,y,Z-s*u+b*v]
+const local=([x,y,z])=>[(x-X)*b-(z-Z)*s,y,(x-X)*s+(z-Z)*b]
+const screenOrigin=`
+ vec2 point=P.xz-vec2(69.757835,-234.61142);
+ float u=dot(point,vec2(-.16132155,.98690190)),v=dot(point,vec2(-.98690190,-.16132155));
+`
+const header=varying+air+`
  uniform float captureFloor;
- void main(){
-  if(P.y<captureFloor)discard;
-  vec3 n=normalize(cross(dFdx(P),dFdy(P)));
-  float fine=1.-smoothstep(.032,.123,max(fwidth(U.y),fwidth(P.y)));
-  float face=U.x>1.5?.69:1.;
-  vec3 silver=vec3(.751,.747,.732)*(.69+.295*sat(dot(sun,n)));
-  vec3 warm=vec3(.954,.686,.373)*(.35+.58*exp(-.21*P.y));
-  vec3 color=mix(silver,warm,max(after,night))*mix(.73,face,fine);
-  vec3 eye=normalize(cameraPosition-P);
-  float grazing=pow(1.-sat(abs(dot(eye,n))),4.);
-  color+=fine*face*grazing*mix(vec3(.071,.073,.076),vec3(.041,.028,.015),max(after,night));
-  if(U.x>2.5)color=mix(vec3(.149,.149,.143),vec3(.215,.146,.081),max(after,night))+.068*grazing;
-  gl_FragColor=vec4(haze(color,P),1.);
- }`})
- for(const pair of ranges)for(const j of pair)I[j*3+1]=I[j*3+2]=I[j*3]
- base.geometry.index.needsUpdate=true
- const item=new T.Mesh(geo,mat);item.name='C07 正面の透かし';item.userData.group=4
- const frame=new T.Mesh(portal,mat)
- frame.name='C07 弧の奥の入口枠';frame.userData.group=4
- item.add(frame)
- meshes.push(item)
+ varying float part;
+`
+const vertexShader='attribute float kind; varying float part;\n'+vert.replace('U=uv;','U=uv;part=kind;')
+class Parts{
+ constructor(){this.p=[];this.uv=[];this.k=[];this.i=[]}
+ face(k,pts,uvs){
+  const a=this.p.length/3
+  for(let i=0;i<pts.length;i++){
+   this.p.push(...xyz(pts[i]));this.uv.push(...(uvs?.[i]||[0,0]));this.k.push(k)
+  }
+  this.i.push(a,a+1,a+2)
+  if(pts.length===4)this.i.push(a,a+2,a+3)
+ }
+ box(k,x,y,z,w,h,d){
+  const l=x-w/2,r=x+w/2,a=z-d/2,c=z+d/2,H=y+h
+  const A=[l,y,a],B=[r,y,a],C=[r,y,c],D=[l,y,c],E=[l,H,a],F=[r,H,a],G=[r,H,c],H1=[l,H,c]
+  for(const q of [[A,B,F,E],[B,C,G,F],[C,D,H1,G],[D,A,E,H1],[E,F,G,H1],[D,C,B,A]])this.face(k,q)
+ }
+ // 三角形データにない開口の見切縁や方立。部材の軸は局所座標のまま。
+ beam(k,a,c,w,h=w){
+  const x=new T.Vector3(...a),y=new T.Vector3(...c),f=y.clone().sub(x).normalize()
+  const r=new T.Vector3(0,1,0)
+  if(Math.abs(f.y)>.98)r.set(1,0,0)
+  r.cross(f).normalize()
+  const t=f.clone().cross(r)
+  const ring=o=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>o.clone().addScaledVector(r,w*.5*i).addScaledVector(t,h*.5*j).toArray())
+  const p=ring(x),q=ring(y)
+  for(let i=0;i<4;i++){let j=(i+1)%4;this.face(k,[p[i],p[j],q[j],q[i]])}
+  this.face(k,p);this.face(k,q)
+ }
+ mesh(name,mat){
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(this.p,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
+  g.setAttribute('kind',new T.Float32BufferAttribute(this.k,1))
+  g.setIndex(this.i)
+  const m=new T.Mesh(g,mat)
+  m.name='C07 '+name;m.userData.group=4
+  return m
+ }
+}
+const material=(light,frag,more={})=>new T.ShaderMaterial({vertexShader,side:T.DoubleSide,uniforms:{...light.uniforms},fragmentShader:header+frag,...more})
+// 実写の直交格子と45度格子を独立に刻む。厚さ方向に光線が横切る
+// 各帯の幅を求める。反対側の格子は別の実座標にあり、穴越しに見える。
+const weave=`
+vec4 strips(vec2 p){return vec4(p,(p.x+p.y)*.70710678,(p.x-p.y)*.70710678);}
+vec4 band(vec4 q,vec4 halfSpan,vec4 blur){
+ vec4 d=abs(fract(q+.5)-.5);
+ vec4 coverage=clamp(.5+(halfSpan-d)/blur,0.,1.);
+ return mix(coverage,min(vec4(1.),halfSpan*2.),smoothstep(vec4(.26),vec4(.84),blur));
+}
+float unionBars(vec4 mask){
+ vec4 gap=1.-mask;
+ return 1.-gap.x*gap.y*gap.z*gap.w;
+}
+float coverage(vec3 V,vec3 n,out float edge,out float joint){
+ // 正面点群を左右2枚で重ねたときの線の中心。単位は m。
+ // 隣り合う板と中央の横線を境に、斜交材の位置が異なる。
+ vec2 f=mod(U,vec2(4.,8.))*vec2(.22625,.225);
+ float alt=mod(floor(U.x*.25),2.);
+ f.x=mix(f.x,.905-f.x,alt);
+ vec2 lines=(f-vec2(.243,-.004))/vec2(.235,.229);
+ float x=f.x+step(.912,f.y)*.074;
+ vec4 q=vec4(lines,vec2(x+f.y-mix(.187,.043,alt),x-f.y+mix(.073,.080,alt))/.325);
+ vec2 distToEdge=min(f,vec2(.905,1.8)-f)/.229;
+ vec2 gradient=vec2(1.-alt*2.,1.);
+ vec4 blur=max(fwidth(strips(U))* .74,vec4(.0002));
+ vec2 ux=dFdx(U)*gradient,uy=dFdy(U)*gradient;
+ blur.zw=max((abs(strips(ux).zw)+abs(strips(uy).zw))*.74,vec2(.0002));
+ vec3 dx=dFdx(P),dy=dFdy(P);
+ vec3 along=cross(dy,n),up=cross(n,dx);
+ vec2 slope=(ux*dot(V,along)+uy*dot(V,up))/max(1.e-10,dot(dx,along));
+ // 正面からの約3cmの帯幅。裁断面は同じ板の表裏を結ぶ。
+ vec4 halfSpan=vec4(.073,.073,.071,.071);
+ vec4 depth=min(vec4(.4),abs(strips(slope))*(.0026/max(.014,abs(dot(n,V)))));
+ vec4 m=band(q,halfSpan+depth,blur);
+ float a=unionBars(m);
+ edge=clamp(a-unionBars(band(q,halfSpan-depth,blur)),0.,1.);
+ vec2 seam=distToEdge;
+ float flange=1.-smoothstep(.079,.096,min(seam.x,seam.y));
+ a=max(a,flange*(1.-smoothstep(.035,.32,max(blur.x,blur.y))));
+ edge*=1.-flange;
+ joint=(1.-smoothstep(.009,.021,min(seam.x,seam.y)))*(1.-smoothstep(.02,.086,max(blur.x,blur.y)));
+ return a;
+}
+`
+const lattice=weave+`
+void main(){
+ if(P.y<captureFloor)discard;
+ vec3 n=normalize(cross(dFdx(P),dFdy(P))),eye=normalize(cameraPosition-P);
+ float edge,joint,a=coverage(eye,n,edge,joint);
+ if(part>1.5){gl_FragColor=vec4(haze(mix(vec3(.29,.36,.43),vec3(.018,.023,.032),night),P),.32);return;}
+ if(a<.007)discard;
+ `+screenOrigin+`
+ float side=abs(dot(n.xz,vec2(-.16132155,.98690190)));
+ float shade=mix(1.,.835,smoothstep(.3,2.7,min(-v,13.79+v))*smoothstep(.04,1.,u)*(1.-smoothstep(18.,20.,u)));
+ float bounce=.885+.115*smoothstep(0.,7.,P.y);
+ vec3 day=vec3(.739,.747,.76)*shade*bounce+vec3(.355,.32,.264)*sat(dot(sun,n))*shade;
+ // 夜景の照り返し。弧の天端と脚元で色が変わる。
+ float glow=exp(-.42*abs(P.y-.7))+.31*exp(-.64*abs(P.y-10.2));
+ float index=clamp(floor((u+1.)/2.8),0.,6.);
+ vec3 tint=index<.5?vec3(.85,.73,.99):index<1.5?vec3(.8,.98,.46):index<2.5?vec3(.73,.73,1.):index<3.5?vec3(.35,.63,1.):index<4.5?vec3(1.,.66,.51):index<5.5?vec3(.84,.49,.92):vec3(.83,.87,.54);
+ vec3 opposite=index<.5?vec3(.57,.85,.94):index<1.5?vec3(.94,.71,.98):index<2.5?vec3(.61,.83,.96):index<3.5?vec3(1.,.67,.65):index<4.5?vec3(.92,.69,.93):index<5.5?vec3(.88,.89,.64):vec3(.81,.85,.96);
+ float spillA=exp(-.28*pow(abs(v+2.17),2.)-.26*pow(abs(P.y-6.32),2.));
+ float spillB=exp(-.19*pow(abs(v+10.63),2.)-.097*pow(abs(P.y-3.84),2.));
+ float high=exp(-.13*pow(abs(v+4.42),2.)-.23*pow(abs(P.y-9.37),2.));
+ vec3 lamps=vec3(.151,.139,.164)+vec3(.98,.72,.41)*(.094+.94*glow);
+ float arch=(1.-smoothstep(18.,20.,u))*smoothstep(.64,2.8,min(-v,13.79+v));
+ float weight=smoothstep(.75,2.58,min(-v,13.79+v));
+ vec3 spots=vec3(.169,.15,.162)+(.19+.34*glow+.15*side)*tint;
+ spots+=vec3(.47,.51,.087)*(spillA+.53*spillB)+vec3(.457,.27,.122)*high;
+ vec3 evening=mix(lamps,spots,arch);
+ if(part>.5)evening=mix(lamps,mix(tint,opposite,smoothstep(-8.,-4.,v))*(.89+.167*glow+.25*spillA+.18*high)+.124,weight);
+ vec3 color=mix(day,evening,max(after,night));
+ float rim=pow(1.-abs(dot(n,eye)),4.);
+ color=(color+.07*rim)*(1.-.25*joint-.27*edge);
+ gl_FragColor=vec4(haze(color,P),a);
+}`
+const cast=weave+`
+void main(){
+ float edge,joint;
+ vec3 n=normalize(cross(dFdx(P),dFdy(P)));
+ float a=coverage(sun,n,edge,joint);
+ if(part>1.5||a<.5)discard;
+ gl_FragColor=vec4(1.);
+}`
+// 近影でも同じ穴を使う。4区画が外れた時に影の参照も外す。
+function screens(light,meshes,panels){
+ const mat=material(light,lattice,{transparent:true,depthWrite:false,forceSinglePass:true})
+ const cutout=material(light,cast,{allowOverride:false})
+ const shadow=[]
+ for(const [key,g] of panels){
+  const m=g.mesh('透かし '+key,mat)
+  meshes.push(m)
+  const item={m,mat,cutout}
+  light.cutouts.push(item);shadow.push(item)
+ }
+ mat.addEventListener('dispose',function cleanup(){
+  mat.removeEventListener('dispose',cleanup)
+  for(const item of shadow){
+   const i=light.cutouts.indexOf(item)
+   if(i!==-1)light.cutouts.splice(i,1)
+  }
+  cutout.dispose()
+ })
+}
+const frameShader=`
+void main(){
+ if(P.y<captureFloor)discard;
+ vec3 n=normalize(cross(dFdx(P),dFdy(P))),V=normalize(cameraPosition-P);
+ float power=max(after,night),spec=pow(sat(dot(reflect(-V,n),sun)),32.);
+ vec3 day=vec3(.575,.594,.622)*(.81+.39*sat(dot(sun,n)));
+ vec3 dark=vec3(.23,.174,.125);
+ if(part<.5){day*=.53;dark*=.5;}
+ else if(part<1.5){day*=1.18;dark=vec3(.59,.547,.565);}
+ else if(part<2.5){day=vec3(.105,.113,.128);dark=vec3(.061,.058,.054);}
+ else if(part<3.5){day=vec3(.262,.283,.321);dark=vec3(.053,.066,.093);}
+ else if(part<4.5){day=vec3(.885,.89,.91);dark=vec3(1.44,1.54,1.76);}
+ else if(part<5.5){day=vec3(.89,.86,.76);dark=vec3(2.,1.57,.87);}
+ else if(part<6.5){day=vec3(.345,.36,.39);dark=vec3(.125,.109,.099);}
+ else if(part<7.5){day=vec3(.2,.244,.295);dark=vec3(.027,.042,.068);}
+ else {day=vec3(.76,.052,.054);dark=vec3(.38,.018,.009);}
+ gl_FragColor=vec4(haze(mix(day,dark,power)+(.14*spec+.064*pow(1.-sat(dot(V,n)),4.))*(1.-.6*power),P),1.);
+}`
+const left=[0,3.1,5.9,8.7,11.5,14.3,17.1,19.733,37.413]
+const right=[1.1,3.8,6.6,9.4,12.2,15,17.8,20.183,37.834]
+function structure(frame){
+ for(let i=0;i<7;i++){
+  const l=left[i],r=right[i],cx=(r+l)/2,x=i?cx:.75
+  // 脚は3-4-1の座標を踏襲。柱芯から外板まで空間を残す。
+  for(const z of [-.725,-12.995]){
+   const center=i||z> -2?x:.81
+   frame.box(1,center,.39,z,.273,10.98,.273)
+   frame.box(2,center,.112,z,.39,.038,.39)
+   frame.box(1,center,.369,z,.372,.026,.372)
+   for(const a of [l+.043,r-.043])for(const b of [z-.13,z+.13])frame.box(0,a,.393,b,.043,11.64,.041)
+  }
+  for(const z of [-.028,-13.762])for(const a of [l+.024,r-.024])frame.box(1,a,.39,z,.039,11.66,.039)
+  for(const y of [10.9,11.89])frame.box(1,cx,y,-6.895,.107,.095,13.58)
+  const end=left[i+1],mid=(end+r)*.5,w=end-r
+  for(let j=0;j<=11;j++)frame.box(1,mid,11.277,-3.6-6.59*j/11,w,.05,.043)
+  for(const z of [-2.12,-11.67]){
+   frame.box(2,mid,10.536,z,.184,.015,.184)
+   frame.box(5,mid,10.528,z,.121,.011,.121)
+  }
+  for(const z of [-.66,-13.13]){
+   for(const h of [6.896,7.19])frame.box(1,mid,h,z,w,.035,.189)
+   for(const a of [r+.17,end-.17])frame.box(1,a,6.935,z,.043,.252,.203)
+  }
+  for(const dir of [-1,1])frame.beam(0,[mid-dir*w*.49,11.26,-3.6],[mid+dir*w*.49,11.26,-10.19],.012)
+ }
+}
+
+// 3-4-1 の三角形から曲線を拾い、見込みは鉛直投影せず弧長で展開する。
+function splitShell(base,panels,frame,pools,curve){
+ const g=base.geometry,idx=g.index.array,p=g.attributes.position
+ if(idx.length!==8680*3||p.count!==10608)return
+ const pts=Array.from({length:p.count},(_,j)=>local([p.getX(j),p.getY(j),p.getZ(j)]))
+ const keep=[],runs=Array.from({length:10},()=>[])
+ function panel(k){
+  if(!panels.has(k))panels.set(k,new Parts())
+  return panels.get(k)
+ }
+ for(let j=0;j<idx.length;j+=3){
+  const t=j/3,tri=[idx[j],idx[j+1],idx[j+2]],a=tri.map(k=>pts[k])
+  // 低い二つの水盤、建屋、館名の立体文字はスクリーンから区別。
+  if(t<134||t>=4694&&t<4724){
+   if(![0,1,4,5,6,7,8,9,12,13,14,15,68,69,124,125,126,127,130,131,132,133].includes(t))keep.push(...tri)
+   continue
+  }
+  if(t<294||t>=4530&&t<4694){pools.push(a);continue}
+  const [x,y,z]=[0,1,2].map(i=>Math.min(a[0][i],a[1][i],a[2][i]))
+  const [r,h,v]=[0,1,2].map(i=>Math.max(a[0][i],a[1][i],a[2][i]))
+  if(y>9.8&&(x<-.01||v>.01||r>37.84)){
+   frame.face(x<-.046&&r<-.046||z>.046||x>37.877?4:2,a)
+   continue
+  }
+  const dx=r-x,dy=h-y,dz=v-z
+  if(h<.4){
+   if(y>.385)panel('脚の底').face(0,a,a.map(([U,,V])=>[U/.22,-V/.22]))
+   else frame.face(1,a)
+   continue
+  }
+  const end=left.findIndex((u,i)=>dx>.006&&x>=u-.004&&r<=right[i]+.004)
+  const across=x>25&&Math.abs(z+.419)<.003&&Math.abs(v)<.003
+  if(dy>.001&&((end>=0&&dz>.001&&h<9.9)||(across&&dx>.001&&h<7.1))){
+   runs[across?9:end].push(a);continue
+  }
+  // 建屋の外装下地と、幕板内の横架材を格子と混同しない。
+  if((dx<.003&&x<19.74)||(dx<.003&&x>37.82)||(dz<.003&&(z< -13.78||z>-.01))||
+      (dy<.003&&(y>12||Math.abs(y-10.106)<.004))||x>37.84){
+   if(dx<.003){
+    panel('横断'+(Math.round(x*10)/10)).face(0,a,a.map(([,H,V])=>[(-V-.078)*4/.905,(11.93-H)*8/1.8]))
+   }else if(dz<.003){
+    const l=left.findIndex((u,i)=>x>=u-.004&&r<=right[i]+.004&&i<7)
+    const baseU=l<0?20.25:l===0?.13:left[l]-.094
+    panel(z< -1?'東':'西').face(0,a,a.map(([U,H])=>[(U-baseU)*4/.905,(11.964-H)*8/1.8]))
+   }else panel('水平').face(0,a,a.map(([U,,V])=>[U/.22,-V/.22]))
+   continue
+  }
+  // 二重になっていた外壁面は建屋の輪郭だけを使用する。
+  if((Math.abs(x-20.183)<.003&&dx<.003||Math.abs(x-37.413)<.003&&dx<.003||
+      (Math.abs(z+.42)<.003||Math.abs(z+13.37)<.003)&&dz<.003))continue
+  if(dy<.003&&y>11.32&&y<11.38&&z> -10.31&&v< -3.47){
+   if(y>11.35)panel('天窓').face(2,a)
+   continue
+  }
+  frame.face(y>6.4&&h<7.52?1:6,a)
+ }
+ for(let k=0;k<runs.length;k++){
+  const line=runs[k],axis=k===9?0:2
+  const seq=line.flat().map(p=>[p[axis],p[1]]).sort((a,b)=>a[0]-b[0])
+  const path=[]
+  for(const [a,y] of seq){
+   const last=path.at(-1),delta=last?Math.hypot(a-last[0],y-last[1]):0
+   if(last&&delta<.003)continue
+   path.push([a,y,(last?.[2]||0)+delta])
+  }
+  if(k===9)curve.push(...path)
+  const L=k===9?-.419:left[k],R=k===9?0:right[k]
+  const at=(d,y,a)=>k===9?[d,y,a]:[a,y,d]
+  const cols=Math.round((R-L)/.221)
+  for(let j=1;j<path.length;j++){
+   const [a,h,t]=path[j-1],[c,g,f]=path[j]
+   const P=[at(a,h,L),at(c,g,L),at(c,g,R),at(a,h,R)]
+   panel('弧'+k).face(1,P,[[0,t/.22],[0,f/.22],[cols,f/.22],[cols,t/.22]])
+   for(const pos of [L+.012,R-.012])frame.beam(1,at(a,h,pos),at(c,g,pos),.036,.044)
+   const nx=(h-g)/(f-t),ny=(c-a)/(f-t)
+   for(const pos of [L+.095,R-.095]){
+    frame.beam(0,at(a+nx*.115,h+ny*.115,pos),at(c+nx*.115,g+ny*.115,pos),.061,.073)
+   }
+  }
+ }
+ g.setIndex(keep)
+ return runs.map(line=>line.length)
+}
+export function azFacade(meshes,light,ring,renderer,ground){
+ const base=meshes.find(m=>m.userData.label==='3-4-1')
+ if(!base||meshes.some(m=>m.name==='C07 骨組・館名'))return
+ const frame=new Parts(),panels=new Map()
+ const pools=[],curve=[],arcs=splitShell(base,panels,frame,pools,curve)
+ if(!arcs)return
+ structure(frame)
+ // 上階の窓と同じ面に屋根まで延びていた旧外板は、窓上の帯だけを残す。
+ for(const x of [20.183,37.413])frame.box(1,x,11.07,-6.896,.023,.994,12.96)
+ for(const z of [-.42,-13.37])frame.box(1,28.798,11.07,z,17.23,.994,.023)
+ const context={Parts,material,light,xyz,local,ring,curve,ground}
+ const glass=glazing(context,frame)
+ const m=frame.mesh('骨組・館名',material(light,frameShader))
+ m.userData.arcs=arcs
+ meshes.push(m,court(context,pools),glass)
+ screens(light,meshes,panels)
+ const faces=meshes.filter(m=>/^C07 透かし (東|西)$/.test(m.name))
+ let prev,request,reflection,interior,upper
+ function dropUpper(){
+  if(!upper)return
+  releaseChildren(interior,renderer)
+  upper=null
+ }
+ function drop(){
+  if(!request)return
+  request.abort();request=null;reflection=null
+  dropUpper();interior=null
+  releaseChildren(m,renderer)
+  meshes.azReady=undefined
+ }
+ m.geometry.addEventListener('dispose',drop)
+ meshes.azView=pos=>{
+  const v=(pos.x-X)*s+(pos.z-Z)*b
+  const u=(pos.x-X)*b-(pos.z-Z)*s
+  const d=Math.hypot(Math.max(-u,u-37.83,0),Math.max(0,v,-13.79-v),Math.max(0,pos.y-12))
+  if(!request&&d<32){
+   request=new AbortController()
+   const signal=request.signal
+   const inside=hall({...context,signal})
+   interior=inside.mesh
+   attachDetail(m,interior)
+   const statues=sculpture({...context,signal}).then(part=>{
+    if(!part)return
+    if(signal.aborted){part.geometry.dispose();part.material.dispose();return}
+    reflection=part.children[0]
+    attachDetail(m,part)
+    light.refresh()
+   }).catch(e=>{if(!signal.aborted)console.warn('C07 七像',e)})
+   meshes.azReady=Promise.all([statues,inside.ready])
+  }else if(request&&d>40)drop()
+  if(request){
+   const range=Math.hypot(Math.max(25.55-u,u-37.42,0),Math.max(v+.42,-7.79-v,0),Math.max(7.23-pos.y,pos.y-10.16,0))
+   if(range<12&&!upper){upper=cafe(context,lathe);attachDetail(interior,upper)}
+   if(range>18)dropUpper()
+  }
+  if(reflection)reflection.visible=d<13&&pos.y<8&&u<29
+  const side=v>0?1:v< -13.79?-1:0
+  if(side!==prev){
+   for(const m of faces)m.renderOrder=m.name.endsWith('西')?side:-side
+   prev=side
+  }
+ }
 }

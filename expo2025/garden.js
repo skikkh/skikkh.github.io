@@ -35,6 +35,12 @@ export async function garden(scene,light,nav,mobile){
   }
   parkStock(trees)
   hallStems(trees)
+  // C14 前庭。点群では高さ3〜8mの空隙を挟んで中央のヤシの葉が重なる。
+  // 同じ低木の座標と登録順を保ち、上にあるヤシは saudi-visit の近景で立てる。
+  for(const t of [allTrees[2956],allTrees[2958]])if(t?.length===16&&((t[0]===-88.256&&t[1]===-282.39&&t[2]===10.495)||(t[0]===-88.85&&t[1]===-281.487&&t[2]===10.5))){
+    t[2]=t[0]===-88.256?2.62:2.26
+    for(let i=3;i<14;i++)t[i]*=i===5?.36:.32
+  }
   const selected=trees.filter(([x,z],i)=>!trees[i].hallFork&&!britishEdge(scene,x,z)&&!overWomenPool(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z,true)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z))
   palmCorner(scene,light,nav,selected)
   monacoPalms(scene,light,selected)
