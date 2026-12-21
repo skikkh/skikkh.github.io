@@ -1,3 +1,4 @@
+import {mapDetail} from './map-detail.js'
 import {observedTerminal} from './guide-display.js'
 import {mapPrint} from './panel-print.js'
 import {printedPanel} from './panel-print.js'
@@ -241,7 +242,8 @@ export function southStreet(scene,light,nav,batch){
   bar.add().name='案内の筐体・白い分別箱・隣接する容器'
   round.add().name='車輪と丸い金具'
   shade.add()
-  const paper=coating(printedPanel(light,5,mapPrint(nav,southDirectory)))
+  const print=mapPrint(nav,sample=>frame=>southDirectory(sample,frame))()
+  const paper=coating(printedPanel(light,5,print))
   paper.fragmentShader=paper.fragmentShader.replace('vec3 base=tint*col;','vec3 base=texture2D(tex,U).rgb;')
     .replace('gl_FragColor=vec4(clamp(haze(result,P)',`
       // 入口の案内と同系の白い面。分別箱と端末の発光は加えない。
@@ -257,7 +259,9 @@ export function southStreet(scene,light,nav,batch){
   const art=new T.Mesh(panels,paper)
   art.name='案内四面とトイレ表示、分別図記号'
   group.add(art)
+  const readMap=mapDetail(art,light,print,4)
   return eye=>{
+    readMap(eye)
     lamp(eye)
     const d=(eye.x+38)**2+(eye.z-164)**2
     group.visible=d<151**2&&eye.y<67

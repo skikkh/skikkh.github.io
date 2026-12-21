@@ -1,5 +1,8 @@
 // 変換/版指定.mjs で生成
 const hashes={
+  "model/psyche-158.dat": "0b3f44c5fc",
+  "model/m-lux-visit.webp": "32330273e9",
+  "model/lux-visit.webp": "12c34a234e",
   "model/az-panels.webp": "ff2239d2c9",
   "model/az-figures.dat": "6dd6ed91c6",
   "model/gate-gloss.webp": "757ba6fc17",

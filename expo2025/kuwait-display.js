@@ -3,6 +3,7 @@
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {x0,z0,parts27,turn} from './kuwait-parts.js'
+import {booth27,desk27} from './kuwait-sidra.js'
 import {sandEdge27} from './kuwait-hall.js'
 const welcome=[
  ['#55afe3','クウェート|パビリオンへ|ようこそ！','私たちの文化遺産や美しい|自然をぜひご覧ください。|他にも、伝統的な衣装をお試しして|いただくのはいかがですか？|どうぞこちらへ|お進みください。'],
@@ -22,7 +23,7 @@ const hubs=[
 export function display27(meshes,light,base){
  const {beam,face,ball,box,finish}=parts27(meshes,light,base)
  const canvas=document.createElement('canvas')
- canvas.width=canvas.height=1024
+ canvas.width=1280;canvas.height=1024
  const ctx=canvas.getContext('2d'),P=[],U=[],J=[]
  const text=(str,x,y,sz,w,bold=false)=>{
   ctx.font=(bold?'bold ':'')+sz+'px sans-serif'
@@ -35,7 +36,7 @@ export function display27(meshes,light,base){
  const vtx=(p,u,v)=>{
   const [x,y,z]=p
   P.push(x0+.95252088*x-.30447328*z,y,z0+.30447328*x+.95252088*z)
-  U.push(u/1024,1-v/1024)
+  U.push(u/canvas.width,1-v/canvas.height)
   return P.length/3-1
  }
  function panel(x,y,w,h,f,n=1){
@@ -145,8 +146,19 @@ export function display27(meshes,light,base){
   uniform float captureFloor;
   void main(){
    if(P.y<captureFloor)discard;
-   vec3 ink27=texture2D(queue27,U).rgb;
-   if(U.y>.26&&U.x>.75)ink27*=.83-max(after,night)*.16;
+   vec4 decal27=texture2D(queue27,U);
+   vec3 ink27=decal27.rgb;
+   float night27=max(after,night);
+   if(U.y>.26&&U.x>.6&&U.x<.8)ink27*=.83-night27*.16;
+   if(U.x>.6&&U.x<.8&&U.y>.6&&U.y<.705&&decal27.a<.326)discard;
+   if(U.x>.8){
+    if(decal27.a<.08)discard;
+    ink27*=.88-night27*.154;
+    if(U.y>.516&&U.y<.658&&decal27.a<.948){
+     vec3 stone27=mix(vec3(.805,.787,.751),vec3(.414,.34,.296),night27);
+     ink27=stone27+vec3(1.,.809,.49)*decal27.a*(.658+.584*night27);
+    }
+   }
    gl_FragColor=vec4(haze(ink27,P),1.);
   }`})
  mat.addEventListener('dispose',()=>map.dispose())
@@ -237,12 +249,58 @@ function notices27(ctx,text,print,panel,box,beam,face){
  ctx.save()
  ctx.translate(768,179)
  ctx.textAlign='center'
- rect('#d7cec7',0,0,256,124)
- ctx.fillStyle='#f5d6a3';ctx.font='53px serif';ctx.fillText('SIDRA',130,54,222)
- ctx.fillStyle='#1e465c';ctx.fillText('SIDRA',127,52,222)
- text('سدرة',128,106,55,190,true)
- panel(770,181,252,120,(u,v)=>[10.21+1.56*u,8.589-.741*v,9.692])
- rect('#ebebe7',0,124,256,108);tree(54,155,31,blue)
+ // 階段上は背面発光、客席奥は横組み。どちらも文字の周囲を切り抜く。
+ ctx.save()
+ ctx.translate(256,-179)
+ const letters27=(color,dx,dy)=>{
+  ctx.fillStyle=color;ctx.font='63px serif';ctx.fillText('SIDRA',128+dx,423+dy,225)
+  text('سدرة',128+dx,477+dy,56,189,true)
+ }
+ ctx.shadowColor='#ffdf93';ctx.shadowBlur=8;letters27('#426074',3,0)
+ ctx.shadowBlur=0;letters27('#556e79',2,0);letters27('#203c4b',0,-2)
+ panel(1027,361,250,141,(u,v)=>[10.177+1.647*u,8.658-.923*v,9.716])
+ ctx.fillStyle='#13374b';ctx.font='52px serif';ctx.fillText('SIDRA',87,851,159)
+ text('سدرة',213,851,44,77,true)
+ panel(1029,800,248,65,(u,v)=>[8.181+2.815*u,8.906-.716*v,-14.516])
+ // 8月の受付。V字、縦の日本語と横組み二段。
+ logo(15,527,106,62)
+ print('ク|ウ|ェ|ー|ト',230,521,16,19,20,true)
+ panel(1027,503,250,125,(u,v)=>desk27(1.642*(u-.5),.824-.611*v,.006),26)
+ // 9月の卓上写真。説明の小さい行は字幅と濃さを保ち、料理名を推定して埋めない。
+ rect('#173958',0,0,256,346)
+ for(let j=0;j<2;j++){
+  ctx.save()
+  if(j){ctx.translate(256,346);ctx.rotate(Math.PI)}
+  for(let i=0;i<8;i++){
+   ctx.beginPath();ctx.strokeStyle=i%2?'#e89b33':'#c28236';ctx.lineWidth=1.6
+   ctx.moveTo(9*i+5,0);ctx.bezierCurveTo(i*7+4,21,11,11+i*4,0,22+i*9);ctx.stroke()
+  }
+  ctx.restore()
+ }
+ tree(111,44,11,gold);ctx.fillStyle=gold;text('سدرة',142,48,12,41,true)
+ ctx.font='18px serif';ctx.fillText('SIDRA',128,68)
+ const column=(x,y,en,ja)=>{
+  ctx.fillStyle='#ffe1a3';text(en+' | '+ja,x,y,10,104,true)
+ }
+ column(66,97,'SOUP','スープ');column(66,158,'SALADS','サラダ')
+ column(66,220,'APPETIZERS','前菜');column(188,97,'MAINS','メイン')
+ column(188,238,'DESSERTS','デザート')
+ for(const [x,y,en,ja,price,ar]of [[66,112,'Lentil Soup','レンティルスープ','1,750','شوربة العدس'],[66,174,'Jarjeer Salad','ジャルジールサラダ','1,950','سلطة الجرجير'],[66,236,'Khube Eroug','クベ・エルグ','2,500','خبز العروق'],[188,111,'Chicken Machboos','チキンマクブース','3,850','مجبوس الدجاج'],[188,151,'Lamb Machboos','ラムマクブース','3,850','مجبوس اللحم'],[188,190,'Marag Bamia','マラク・バミア','3,850','مرق بامية'],[188,254,'Elba','エルバ','1,500','البا']]){
+  ctx.fillStyle='#e6d6ad';text(en,x-17,y,7.4,68);text('¥'+price,x+36,y,7,25)
+  text(ja,x-23,y+8,7,60,true)
+  text(ar,x+27,y+9,8,42,true)
+  const density=['5355665476455666655656564567655555457555','6566645466567566556664465564477356654','564775556756456455666566666366454666675454','455555546455556556746545745655553764465565','4566365655537655664566565546655655554763','456656764665565546555556765665','26665664665554566576567645666656645666775']
+  stamp(density[[112,174,236,111,151,190,254].indexOf(y)],x-50,y+18,2.37,'#ccc7b8')
+  if(y===112||y===151)stamp(y===112?'36654445655555536755576654565':'55755663',x-50,y+25,2.37,'#ccc7b8')
+ }
+ for(let i=0;i<6;i++){
+  const z=-2.23-i*1.981
+  for(const x of [11.78,...(i<5?[booth27(z)-1.008]:[])]){
+   panel(1026,2,252,342,(u,v)=>[x+.291*(.5-v),7.516,z+.216*(u-.5)])
+  }
+ }
+ ctx.restore()
+ ctx.clearRect(0,124,256,108);tree(54,155,31,blue)
  ctx.fillStyle=blue;text('سدرة',153,170,44,112)
  ctx.font='53px serif';ctx.fillText('SIDRA',128,220,200)
  panel(773,307,246,97,(u,v)=>{
@@ -251,17 +309,43 @@ function notices27(ctx,text,print,panel,box,beam,face){
   return [a+(c-a)*t-.006,.847-.561*v,b+(d-b)*t+.009]
  },15)
  rect('#ecedeb',0,232,140,166);rect(blue,7,240,126,151)
+ for(let j=0;j<5;j++){
+  ctx.strokeStyle='#b58d58';ctx.lineWidth=.71;ctx.beginPath()
+  ctx.moveTo(17+j*2.44,240);ctx.bezierCurveTo(8+j*2.1,284,5+j*2.18,325,17+j*2.44,389);ctx.stroke()
+ }
  tree(43,264,19,gold);ctx.fillStyle=gold;text('سدرة',87,269,20,55)
  print('SIDRA|Restaurant',70,292,18,22,100,true)
  line(gold,33,328,111,326);line(gold,111,326,107,322);line(gold,111,326,107,330)
  print('Opening hours|11:00~20:00',70,351,14,19,101)
  box([.81,.822,.841],10.016,1.318,53.891,.539,.637,.045)
+ for(const x of [9.755,10.274])beam([.712,.721,.754],[x,1.008,53.92],[x,1.629,53.92],.014,6)
+ for(const y of [1.009,1.623])beam([.752,.757,.776],[9.743,y,53.92],[10.283,y,53.92],.014,6)
  beam([.48,.502,.502],[10.01,0,53.891],[10.01,1.24,53.891],.025)
  panel(770,413,136,162,(u,v)=>[9.763+.503*u,1.612-.599*v,53.92])
- rect('#bb9153',140,232,116,76)
- logo(149,256,46,26)
- print('ク|ウ|ェ|ー|ト',242,246,9,9,12,true)
- panel(911,413,109,70,(u,v)=>[9.194+.758*Math.sin(1.49*(u-.5)),7.564-.52*v,.885+.565*Math.cos(1.49*(u-.5))],8)
+ // カフェ。正面の縦札は上端の濃い印字と罫線、反対側は小さい横の札。
+ ctx.save()
+ ctx.translate(256,-179)
+ rect('#ebe5d3',0,640,93,147)
+ const faceRows=['16762246546600355530','3646765565555556674','2566334565576565444','2544444333344445775','1555455555577643443','3654444444555545675','5777766555555446533','3433211124454458644','5666665555534557666','5555655566667777544','8244333332355444456','8565554555544555444']
+ for(const [i,row]of faceRows.entries()){
+  const y=656+[0,12,24,34,43,54,64,75,84,94,104,115][i]
+  stamp(row,7,y,4.08,i?'#736e5e':'#302928')
+ }
+ panel(1025,641,91,145,(u,v)=>[10.841+.224*u,1.443-.371*v,42.642])
+ rect('#413934',105,641,145,93)
+ rect('#e4daca',119,658,117,56)
+ const backRows=['4654553468521111000100','3441004775555431000245','2477644446564000000132','1345777656325751000364']
+ for(const [i,row]of backRows.entries())stamp(row,128,670+i*11,4.16,'#736b5b')
+ panel(1130,642,143,91,(u,v)=>[11.098-.269*u,1.258-.189*v,36.111])
+ // 階段見下ろしと機器の横面。上の斜めの色と中央の褐色の輪郭、下部の薄い4行。
+ rect('#ebddce',0,883,94,134)
+ ctx.fillStyle='#798998';ctx.fill(new Path2D('M1 884 H21 Q12 913 2 926 Z'))
+ ctx.fillStyle='#967051';ctx.fill(new Path2D('M33 923 Q48 911 60 925 L54 949 Q41 958 40 936 L34 934 Z'))
+ ctx.fillStyle='#705441';ctx.beginPath();ctx.ellipse(48,923,12,5,0,0,turn);ctx.fill()
+ const sideRows=['0047765654200','4677665331000000011','45567755310000000','0443467734']
+ for(const [i,row]of sideRows.entries())stamp(row,i?14:26,965+11*i,3.021,'#896f62')
+ panel(1026,885,90,130,(u,v)=>[9.682,1.935-.464*v,37.352-.342*u])
+ ctx.restore()
  // 10-3。禁止図の左右の小札と文字。解像限界部分は行ごとの墨の濃淡を残す。
  function stamp(s,x,y,scale,ink){
   ctx.fillStyle=ink

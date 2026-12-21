@@ -17,51 +17,120 @@ export function kiosk27(ring,light,src){
  }
  if(rim.size!==49)return
  const ivory=[.93,.929,.893],wood=[.591,.412,.294],steel=[.58,.59,.628],dark=[.134,.161,.189]
- const {face,ball,box,beam,finish}=parts27(ring,light,src)
+ const {face,ball,box,beam,grid,finish}=parts27(ring,light,src)
  // 軒と奥側の柱・壁は元の平面形を維持。カウンターは8月写真の腰高にする。
  for(const tri of panels){
   const min=Math.min(...tri.map(p=>p[1])),max=Math.max(...tri.map(p=>p[1]))
-  if(min>2.68)face(min>2.8?wood:max>2.8?steel:ivory,...tri)
-  else if(min>1&&max>2)face(dark,...tri)
+  if(min>2.68)face(min>2.8?[.475,.341,.243,4]:max>2.8?[.462,.473,.494]:[.516,.501,.484],...tri)
+  else if(min>1&&max>2)face(tri[0][0]>11.5?[.892,.902,.908,1]:dark,...tri)
  }
  const angle=([x,z])=>Math.atan2(x-11.14,z-39.3)
  const edges=Array.from(rim.values()).sort((a,b)=>angle(a)-angle(b))
  for(let j=0;j<edges.length;j++){
   const a=edges[j],b=edges[(j+1)%edges.length]
-  if(a[0]>9.68&&a[0]<10.49&&a[1]<36.5)continue
   const at=([x,z],h,r)=>[x+(11.14-x)*r,h,z+(39.3-z)*r]
-  for(const r of [0,.206])face(ivory,at(a,.012,r),at(b,.012,r),at(b,1.013,r),at(a,1.013,r))
+  // 階段上の写真。金属縁はカウンターの開口の上も一周する。
+  face(steel,at(a,2.965,0),at(b,2.965,0),at(b,2.966,.022),at(a,2.966,.022))
+  for(const r of [0,.022])face(steel,at(a,2.895,r),at(b,2.895,r),at(b,2.966,r),at(a,2.966,r))
+  if(a[0]>9.91&&a[0]<10.49&&a[1]<36.5)continue
+  for(const r of [0,.206]){
+   face(ivory,at(a,.012,r),at(b,.012,r),at(b,1.013,r),at(a,1.013,r))
+   face(steel,at(a,.019,r-.001),at(b,.019,r-.001),at(b,.081,r-.001),at(a,.081,r-.001))
+  }
   face(wood,at(a,1.013,0),at(b,1.013,0),at(b,1.065,0),at(a,1.065,0))
   face(wood,at(a,1.065,0),at(b,1.065,0),at(b,1.065,.206),at(a,1.065,.206))
-  for(const v of [a,b])if(v[1]<36.5&&v[0]>9.68&&v[0]<10.78)face(ivory,at(v,.012,0),at(v,.012,.206),at(v,1.065,.206),at(v,1.065,0))
+  face(wood,at(a,1.013,.206),at(b,1.013,.206),at(b,1.065,.206),at(a,1.065,.206))
+  for(const v of [a,b])if(v[1]<36.5&&v[0]>9.91&&v[0]<10.78)face(ivory,at(v,.012,0),at(v,.012,.206),at(v,1.065,.206),at(v,1.065,0))
  }
- // 開口から見える棚、機器と受け渡し側の鉢。
- box(dark,11.89,1.36,39.68,1.31,2.68,3.44)
- for(const [x,z]of [[10.07,41.77],[11.58,42.31]]){
-  beam(dark,[x,1.061,z],[x,2.73,z],.045,6)
+ // 植栽土の起伏と疎らな草。後方に見える高木の根元は判別できず既存の路面の木を残す。
+ grid([.415,.291,.214,4],16,4,(t,r)=>[
+  11.059+.651*r*Math.cos(6.283185*t),2.904+.172*(1-r*r),39.48+1.221*r*Math.sin(6.283185*t)
+ ])
+ for(let i=0;i<58;i++){
+  const a=2.4*i,t=.28+.51*Math.abs(Math.sin(i*2.671))
+  const x=11.06+2.43*t*Math.cos(a),z=39.39+3.38*t*Math.sin(a)
+  const h=2.908+.172*Math.max(0,1-((x-11.059)/.651)**2-((z-39.48)/1.221)**2)
+  for(let j=0;j<4;j++){
+   const u=.11*Math.cos(a+j*1.58),d=.09*Math.sin(a+j*1.58)
+   face([.294,.348,.138],[x-.019,h-.022,z],[x+.021,h-.022,z],[x+u,h+.057,z+d])
+  }
  }
- for(const [x,z]of [[10.52,42.07],[11.153,42.251],[9.386,37.29],[11.657,36.16]]){
-  const s=z<39?-1:1
-  box(steel,x,1.523,z,.508,.886,.416)
-  box(dark,x,1.488,z+s*.214,.415,.411,.027)
-  box(steel,x,1.565,z+s*.268,.093,.083,.092)
-  for(const h of [1.206,1.799])box(steel,x,h,z+s*.227,.454,.022,.061)
+ // みよかの正面と8月末の反対面。階段が見通せる中央をあけ、右柱は白い折戸の陰。
+ const nickel=[.657,.679,.694,2],glass=[.173,.203,.217,2],black=[.083,.092,.101],lamp=[1,.9,.69,3]
+ box(dark,11.988,1.36,39.68,1.12,2.68,3.44)
+ for(const [x,z]of [[10.07,41.77],[11.58,42.31],[10.728,37.424]]){
+  beam(dark,[x,1.061,z],[x,2.725,z],.065,10)
  }
- for(let i=0;i<6;i++){
-  const x=11.303+i*.135
-  beam(steel,[x,1.067,35.886],[x,1.224,35.886],.037,6,.043)
+ for(let i=0;i<10;i++){
+  const x=9.43+.266*i,z=i<5?37.12:41.815
+  beam(dark,[x,2.654,z],[x,2.707,z],.062,8)
+  grid(lamp,8,1,(t,f)=>[x+.046*f*Math.cos(6.283*t),2.653,z+.046*f*Math.sin(6.283*t)])
  }
- for(const x of [8.925,9.204])for(const z of [39.08,39.98])beam(steel,[x,.041,z],[x,1.95,z],.024,5)
- for(let i=0;i<3;i++)box(steel,9.044,1.29+.323*i,39.53,.417,.028,1.138)
- for(const [x,z]of [[9.54,41.23],[9.755,41.57],[11.871,42.193],[10.951,36.094],[11.206,36.002]]){
-  box(dark,x,1.161,z,.164,.195,.175)
-  ball([.172,.321,.107],x,1.375,z,.162,.203,.162,8,4)
+ // 台の内側。奥の棚、カップと下の保冷機器。
+ box(steel,11.162,.534,39.68,.506,1.066,3.168)
+ for(let j=0;j<3;j++){
+  const z=38.677+1.021*j
+  box(nickel,10.899,.507,z,.029,.917,.991)
+  box(dark,10.883,.907,z,.021,.043,.35)
+  box(steel,11.17,1.105+.556*j,39.68,.588,.072,3.218)
+  for(let m=0;m<5;m++){
+   const d=z-.267+.128*m,h=1.14+.556*j
+   beam(m%3?ivory:nickel,[11.103,h,d],[11.103,h+.173,d],.039,8,.053)
+   beam(ivory,[11.103,h+.158,d],[11.103,h+.179,d],.055,8)
+  }
  }
+ // 反対側の角の機械。ガラス面・2段の枠・奥まった受け皿を個別に作る。
+ box(nickel,9.352,1.557,37.194,.634,.983,.472)
+ for(const s of [-1,1])box(steel,9.352+s*.291,1.561,36.906,.038,.974,.169)
+ for(const h of [1.095,1.514,2.003])box(steel,9.352,h,36.911,.596,.055,.168)
+ box(glass,9.352,1.733,36.949,.535,.36,.031)
+ box(black,9.352,1.319,36.942,.535,.325,.036)
+ for(const h of [1.721,1.863])box(nickel,9.352,h,36.922,.521,.01,.027)
+ for(let j=0;j<6;j++)box(steel,9.146+j*.082,1.729,36.915,.009,.342,.013)
+ for(let j=0;j<10;j++)box(nickel,9.12+j*.05,1.137,36.878,.021,.021,.114)
+ // 給仕側の横板に見えるクリーム色の掲示と上の容器。
+ box(ivory,9.673,1.702,37.18,.015,.487,.356)
+ for(let j=0;j<5;j++){
+  const x=9.146+j*.103
+  beam(j%2?nickel:ivory,[x,2.045,37.199],[x,2.243,37.199],.043,8,.046)
+  beam(dark,[x,2.218,37.199],[x,2.253,37.199],.047,8,.001)
+ }
+ // 階段側に並ぶ金属鉢と小旗。
+ function pot(x,z,flag){
+  beam(nickel,[x,1.065,z],[x,1.199,z],.062,10,.083)
+  ball([.128,.268,.126],x,1.267,z,.129,.124,.127,9,5)
+  for(let j=0;j<21;j++){
+   const a=j*2.399,r=.119+.035*Math.sin(a*7),u=x+Math.cos(a)*r,d=z+Math.sin(a)*r
+   const y=1.243+.14*(j/21)
+   face([.134,.304+.073*Math.sin(a*9),.123],[x,1.183,z],[u-.032,y,d+.014],[u+.019,y+.055,d+.012],[u+.028,y,d-.014])
+  }
+  if(!flag)return
+  const at=(t,h)=>[x+.071-.156*t-.044*h,1.324-.119*h-.057*t,z-.131-.036*t+.019*Math.sin(3*t)]
+  beam(steel,[x,1.066,z-.131],at(0,-.072),.005,4)
+  for(const [j,color]of [[0,[.044,.406,.234]],[1,ivory],[2,[.783,.073,.094]]]){
+   grid(color,3,1,(t,h)=>at(t,(j+h)/3))
+  }
+  face(black,...[[0,0],[.329,.333],[.329,.666],[0,1]].map(([u,v])=>{
+   const p=at(u,v);p[2]-=.003;return p
+  }))
+ }
+ for(const [x,z]of [[11.226,35.96],[11.499,35.872],[11.784,35.83],[12.062,35.841],[9.689,36.81]])pot(x,z,true)
+ box(wood,10.963,1.163,36.132,.278,.196,.032)
+ box(wood,10.953,1.258,42.622,.237,.386,.033)
+ box(black,10.739,1.186,42.294,.298,.242,.156)
+ box(glass,10.739,1.241,42.411,.296,.226,.075)
  finish('カフェの曲面と受け渡し口',140,`
   vec3 fill27=mix(vec3(.846,.819,.802),vec3(.461,.392,.298),late);
   rgb=col*fill27*(.906+.19*diffuse+.084*N.y);
   if(y>1.08&&y<2.69)rgb*=.737+.188*glint;
   if(y<1.)rgb+=vec3(.056,.048,.036)*exp(-2.*abs(y-.71));
+  if(k>.5&&k<1.5){
+   float fold27=abs(fract((z+.735*x)*9.61)-.5);
+   rgb=col*fill27*(.795+.182*glint+.088*smoothstep(.02,.128,fold27));
+  }
+  if(k>1.5&&k<2.5)rgb+=vec3(.16,.179,.192)*(.233+.772*glint+.29*sin(5.3*x+2.34*z));
+  if(k>2.5&&k<3.5)rgb=vec3(1.,.946,.836)*(.932+.341*late);
+  if(k>3.5)rgb*=.735+.391*grain27(floor(vec2(x,z)*85.))+.122*grain27(floor(vec2(x,z)*19.));
  `)
  ring[ring.length-1].userData.group=103
  for(let j=start;j<end;j++)index.array[j*3+1]=index.array[j*3+2]=index.array[j*3]

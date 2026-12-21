@@ -1,3 +1,4 @@
+import {displayRow} from './ray-plan.js'
 // 075 E12 57-0。1階の窓際。正面を見て右向きがu。奥行tは z−.06235*u。
 import * as T from './lib/three.module.min.js'
 export function rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth}){
@@ -47,6 +48,15 @@ export function rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth}){
   pane(17.595,19.095,.915,1.915,15.153,0x47464c)
   mark(6)
   pane(17.84,18.85,.623,.813,15.1805,0x232427)
+  // 「鮓 晴日」の縦書き。ロイヤルHDの店名と出店者の内観を照合。
+  mark(13)
+  pane(15.354,15.681,5.839,6.67,-4.863,0xcebb9d)
+  // 受付の小瓶の白い英字。読める銘柄を既存の文字領域にまとめる。
+  mark(14)
+  for(const [x,y,v] of displayRow()){
+   const p=(a,b)=>P(x+.0365,y+.127+b,v-a)
+   quad(p(-.03,-.012),p(.03,-.012),p(.03,.012),p(-.03,.012),0xeff1de)
+  }
   mark(0)
 }
 
@@ -60,7 +70,7 @@ export function rayFinish(g,m,info){
   if(!m.fragmentShader||typeof document==='undefined')return
   // 納入写真の胴の社名・年。図案や細かい行の代作なし。
   const cv=document.createElement('canvas')
-  cv.width=512;cv.height=320
+  cv.width=640;cv.height=320
   const ctx=cv.getContext('2d')
   ctx.fillStyle='#000';ctx.fillRect(0,0,512,320)
   ctx.fillStyle='#fff';ctx.textAlign='center'
@@ -71,6 +81,10 @@ export function rayFinish(g,m,info){
   ctx.font='600 79px Georgia,serif'
   ctx.fillText('LOUNGE',256,194,422)
   ctx.fillText('& DINING',256,285,448)
+  ctx.font='600 76px "Hiragino Mincho ProN",serif'
+  for(const [i,name] of [...'鮓晴日'].entries())ctx.fillText(name,576,76+i*93,100)
+  ctx.font='italic 700 25px Georgia,serif'
+  ctx.fillText('Coca-Cola',576,307,119)
   const label=new T.CanvasTexture(cv)
   m.addEventListener('dispose',()=>{label.dispose();cv.width=cv.height=1})
   m.uniforms.rayCase={value:label}
@@ -98,7 +112,54 @@ export function rayFinish(g,m,info){
     vec2 axes75=mat2(cos(.179),sin(.179),-sin(.179),cos(.179))*u75;
     float s75=dot(dp75,vec2(-axes75.x,axes75.y));
     float t75=-dot(dp75,axes75.yx);
-    if(U.x>10.5){
+    if(U.x>13.5){
+      vec2 local75=P.xz-vec2(286.008,253.556);
+      float vz75=dot(local75,vec2(-.46656664,-.88448605))-.06235*dot(local75,vec2(-.88448605,.46656664));
+      float i75=floor((5.886-vz75)*30./3.65);
+      float k75=(i75+.5)/30.;
+      float y75=4.586+.298+.137*(2.*k75-1.)*(2.*k75-1.)+.124*k75;
+      vec2 at75=vec2((5.886-k75*3.65-vz75)/.06+.5,(P.y-y75-.115)/.024);
+      float logo75=texture2D(rayCase,vec2(.802+.196*at75.x,.01+.109*at75.y)).r;
+      if(logo75<.28||dist>3.74)discard;
+      result=mix(vec3(.128,.224,.179),vec3(.988,.994,.919),logo75);
+    }else if(U.x>12.5){
+      vec2 room75=P.xz-vec2(286.008,253.556);
+      vec2 dir75=vec2((dot(room75,vec2(-.88448605,.46656664))-15.354)/.327,(P.y-5.839)/.831);
+      float ink75=texture2D(rayCase,vec2(.804+.192*dir75.x,max(.127,dir75.y))).r;
+      result=mix(vec3(.75,.669,.55),vec3(.068,.052,.042),ink75)*mix(.89,.47,night);
+    }else if(U.x>11.5){
+      vec2 q75=vec2((s75+2.449)/.688,(P.y-.04)/1.735);
+      vec2 title75=vec2(q75.x,(q75.y-.766)*6.5);
+      float glyph75=0.;
+      if(min(title75.x,title75.y)>=0.&&max(title75.x,title75.y)<=1.)
+       glyph75=texture2D(rayCase,vec2(title75.x*.80,.034+.574*title75.y)).r;
+      vec3 green75=vec3(.036,.385,.395);
+      float seam75=abs(q75.y-.708+.017*cos(q75.x*5.31));
+      if(seam75<.004)green75=vec3(.81,.87,.77);
+      if(q75.x>.156&&q75.x<.844&&q75.y>.122&&q75.y<.46){
+       vec2 dish75=(q75-vec2(.5,.292))*vec2(1.,2.43);
+       green75=vec3(.082,.075,.069);
+       for(int j75=0;j75<2;j75++){
+        vec2 bowl75=dish75-(j75==0?vec2(-.054,.187):vec2(.059,-.195));
+        float radius75=length(bowl75*vec2(1.,1.19));
+        float arc75=abs(radius75-.192);
+        green75+=vec3(.72,.568,.346)*(1.-smoothstep(.004,.023,arc75));
+        float marbling75=.46+.31*sin(48.*bowl75.x+6.*sin(22.*bowl75.y))+.22*cos(37.*bowl75.y+29.*bowl75.x);
+        green75+=vec3(.64,.378,.182)*marbling75*(1.-smoothstep(.142,.179,radius75));
+       }
+       green75+=vec3(.32,.27,.12)*(1.-smoothstep(.005,.023,abs(dish75.x+.286)));
+      }
+      // 三行の位置と明暗のみ。未確認の表題・値段・告知は作らない。
+      if(q75.y>.509&&q75.y<.626&&q75.x>.123){
+       float line75=(q75.y-.509)*25.6;
+       float length75=line75>2.?.791:(line75>1.?.628:.473);
+       vec2 parts75=vec2(q75.x*28.,line75);
+       float symbol75=fract(sin(dot(floor(parts75),vec2(23.63,12.65)))*173.7);
+       float strokes75=step(.108,fract(parts75.x))*step(.169,fract(.221+parts75.x*2.69));
+       if(q75.x<length75&&fract(line75)<.18+.204*symbol75)green75+=.46*strokes75;
+      }
+      result=mix(green75,vec3(.92,.91,.84),glyph75)*mix(.87,.47,night);
+    }else if(U.x>10.5){
       float h75=P.y-6.89;
       float edge75=pow(max(.0,1.-abs(dot(n,view))),3.);
       float sky75=smoothstep(-.7,1.5,h75+.6*reflect(-view,n).y);
@@ -109,7 +170,7 @@ export function rayFinish(g,m,info){
       result+=vec3(.372,.294,.243)*night*(.299+.701*upper75);
       vec2 sign75=vec2((s75-.079)/1.176,(P.y-6.755)/.528);
       if(min(sign75.x,sign75.y)>=0.&&max(sign75.x,sign75.y)<=1.){
-        float letter=texture2D(rayCase,vec2(sign75.x,.034+.574*sign75.y)).r;
+        float letter=texture2D(rayCase,vec2(sign75.x*.80,.034+.574*sign75.y)).r;
         result=mix(result,vec3(.065,.060,.055),letter*(1.-smoothstep(14.,25.,dist)));
       }
     }else if(U.x>9.5){
@@ -171,7 +232,7 @@ export function rayFinish(g,m,info){
       result=mix(result,vec3(.93,.951,.998),.93*night);
     }else{
       vec2 at75=(vec2(x75,P.y)-vec2(17.84,.623))/vec2(1.01,.19);
-      float ink75=texture2D(rayCase,vec2(at75.x,.7+.3*at75.y)).r*(1.-smoothstep(18.,38.,dist));
+      float ink75=texture2D(rayCase,vec2(at75.x*.80,.7+.3*at75.y)).r*(1.-smoothstep(18.,38.,dist));
       result=mix(vec3(.077,.077,.086),vec3(.78,.77,.762),ink75)*mix(1.,.45,dark75);
     }
   }

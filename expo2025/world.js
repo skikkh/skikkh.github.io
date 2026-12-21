@@ -1,3 +1,4 @@
+import {portableStages} from './portable-stages.js'
 import {waEave} from './wa-eave.js'
 import {italianKiosks} from './italian-kiosks.js'
 import {waterReturns} from './water-returns.js'
@@ -32,13 +33,16 @@ import {bulgariaFins} from './bulgaria-fins.js'
 import {ukBlock} from './uk-block.js'
 import {monacoGlazing} from './monaco-glazing.js'
 import {japanBoard} from './japan-board.js'
+import {luxVisit} from './lux-visit.js'
 import {luxFrame,luxRoof} from './lux-frame.js'
 import {angolaSide} from './angola-side.js'
 import {cellCourt} from './cell-court.js'
 import {kuraFront} from './kura-front.js'
+import {nepalVisit} from './nepal-visit.js'
 import {nepalCourt} from './nepal-court.js'
 import {courtRibbon} from './court-ribbon.js'
 import {dialogueEntry} from './dialogue-entry.js'
+import {philippinesVisit} from './philippines-visit.js'
 import {philippineEdge} from './philippine-edge.js'
 import {brazilTransom} from './brazil-transom.js'
 import {pavilionBays} from './pavilion-bays.js'
@@ -69,6 +73,7 @@ import {podlasiePanel} from './podlasie-panel.js'
 import {koreaRail} from './korea-rail.js'
 import {luxAnnex} from './lux-annex.js'
 import {luxRail} from './lux-rail.js'
+import {luxRetail,luxAperture} from './lux-retail.js'
 import {nuriSide} from './nuri-side.js'
 import {azFacade} from './az-facade.js'
 import {windStreet} from './wind-street.js'
@@ -263,6 +268,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const tm=await steed(renderer,scene,light,low,mobile)
   thaiCourt(scene,ring,light)
   luxRoof(ring,light)
+  luxAperture(ring)
   const nederland=await dutch(scene,light,low,ring)
   malaysiaName(ring,light)
   bambooSigns(ring,light)
@@ -281,6 +287,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const gateways=await portals(scene,light)
   progress(84)
   const eastOuter=outerStage(scene,light,guide,mobile)
+  const portable=portableStages(scene,light,guide,mobile)
   const eastInner=await eastStage(scene,light,ring,mobile)
   const hill=jellyHill(light)
   const originalGround=terrainMap.park.ground
@@ -436,7 +443,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='11')nepalCourt(meshes,light)
     if(g.key==='11')courtRibbon(meshes,light)
     if(g.key==='66')dialogueEntry(meshes,light)
-    if(g.key==='14')philippineEdge(meshes,light)
+    if(g.key==='14'){philippineEdge(meshes,light);philippinesVisit(meshes,light,mobile)}
     if(g.key==='52'){brazilTransom(meshes,light);brazilInterior(meshes,light)}
     pavilionBays(g.key,meshes,light)
     if(g.key==='66')earthShelf(meshes,light)
@@ -464,10 +471,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='4')koreaRail(meshes,light)
     if(g.key==='11')luxAnnex(meshes,light)
     if(g.key==='11')luxRail(meshes,light)
+    if(g.key==='11')luxVisit(meshes,scene,renderer,light,mobile,landscape.trees,ring)
     if(g.key==='6')nuriSide(meshes,light)
     if(g.key==='4')azFacade(meshes,light,ring,renderer,terrainMap.ground)
     if(g.key==='25'){futureFeet(meshes,light);windStreet(meshes,light)}
-    if(g.key==='11')valleyGate(meshes,light)
+    if(g.key==='11'){valleyGate(meshes,light);nepalVisit(meshes,light,mobile,ring)}
+    if(g.key==='11')luxRetail(meshes,light,mobile,renderer)
     if(g.key==='24')lifeBoxes(meshes,light)
     if(g.key==='24')villagePassage(meshes,light,terrainMap.ground)
     if(g.key==='19')commonsTrim(meshes,light)
@@ -606,6 +615,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     lifts.update(camera.position,travelClock)
     elevators.update(camera.position,travelClock)
     drinks.update(camera.position)
+    byGroup['11']?.hi?.luxShops?.(camera.position)
     pergola.update(camera.position)
     gardenToilet.update(camera.position)
     toiletSites.update(camera.position)
@@ -614,13 +624,16 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     shore.update(groups)
     entries.update(groups,seconds,camera.position)
     eastOuter.update(camera,seconds)
+    portable.update(camera.position)
     india.update(camera,seconds)
     usa.update(camera,seconds)
     tm.update(camera,seconds)
     byGroup['31']?.hi?.australiaView?.(camera.position)
     byGroup['31']?.hi?.saudiVisit?.(camera.position)
     byGroup['31']?.hi?.saudiRetail?.(camera.position)
+    byGroup['14']?.hi?.philippinesView?.(camera.position)
     byGroup['67']?.hi?.hungaryVisit?.(camera.position)
+    byGroup['11']?.hi?.luxUpdate?.(camera.position)
     byGroup['52']?.hi?.exhibitView?.(camera.position)
     byGroup['77']?.hi?.exhibitView?.(camera.position)
     byGroup['4']?.hi?.azView?.(camera.position)
@@ -723,5 +736,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,detailBusy,detail,db,groups,guide,fittings}
+  return {hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,detailBusy,detail,db,groups,guide,fittings}
 }

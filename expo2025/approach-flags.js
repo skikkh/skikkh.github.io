@@ -28,7 +28,7 @@ function transform(ctx,str){
  }
 }
 // 布とポールの国名票の小さな図柄で同じ作図命令を使う。
-function draw(c,code,x,y,w,h){
+export function draw(c,code,x,y,w,h){
  c.save()
  c.translate(x,y)
  c.beginPath();c.rect(0,0,w,h);c.clip()

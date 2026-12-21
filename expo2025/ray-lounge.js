@@ -19,8 +19,28 @@ export function rayLoungeFloor(info,light){
   float patch75=fract(sin(dot(tile75,vec2(127.1,311.7)))*43758.5453);
   float grain75=sin(plank75*9.4+sin(mix(q75.y,q75.x,turn75)*4.)*.4)*(1.-smoothstep(.2,.8,px75));
   if(cameraPosition.y>=P.y){
-   result*=1.-.17*seam75;result*=.94+.12*patch75+.025*grain75;
-   result=mix(result,base*mix(vec3(1.18,1.08,.94),vec3(.47,.35,.25),night),.35);
+   // 店内２。直交する寄木の小片単位で木目の向き、濃さ、反射の幅を変える。
+   vec2 axis75=mix(q75.yx,q75,turn75);
+   float board75=fract(sin(dot(floor(axis75*vec2(1.4,7.)),vec2(11.07,42.48)))*1627.3);
+   vec2 rayuv75=axis75*vec2(.56,1.14)+vec2(board75*.54,patch75*.91);
+   vec3 oak75=texture2D(wood,rayuv75).rgb;
+   float knot75=.74+.24*patch75+.31*board75+.27*(oak75.r-.5);
+   float join75=fract(axis75.x*1.4+.5)-.5;
+   float end75=1.-smoothstep(.004,.012+.26*fwidth(axis75.x),abs(join75));
+   result=mix(result,base*mix(vec3(1.09,.94,.79),vec3(.59,.43,.31),night),.43);
+   result*=vec3(.96,.87,.82)*(.94+.025*grain75-.204*seam75-.118*end75)*knot75;
+   // 地板の鏡像方向を実際の斜め連窓へ戻す。窓の外れで連続的に薄れ、視点に応じて移動する。
+   vec3 refl75=reflect(-view,vec3(0.,1.,0.));
+   vec2 slope75=vec2(dot(refl75.xz,vec2(-.88448605,.46656664)),dot(refl75.xz,vec2(-.46656664,-.88448605)));
+   float d75=dot(q75,vec2(-.893,1.))+27.;
+   float t75=d75/max(.045,.893*slope75.x-slope75.y);
+   vec2 spot75=vec2(q75.x,P.y)+vec2(slope75.x,refl75.y)*t75;
+   float entry75=smoothstep(20.23,21.07,spot75.x)*(1.-smoothstep(31.98,32.72,spot75.x));
+   entry75*=smoothstep(5.15,6.18,spot75.y)*(1.-smoothstep(12.38,13.02,spot75.y));
+   entry75*=1.-smoothstep(.0,9.,d75);
+   float blur75=abs(fract((spot75.x-20.646)/1.215+.5)-.5);
+   entry75*=.62+.38*smoothstep(.008,.21,blur75);
+   result+=vec3(.172,.181,.198)*entry75*(1.-night*.91)*(.74+.44*oak75.g+.32*board75);
   }else{
    // 下面は寄木ではなく、実写に見える平行の木板。板幅は写真からの近似。
    float board75=q75.x*6.;float width75=max(.001,fwidth(board75));

@@ -1,3 +1,4 @@
+import {mapDetail} from './map-detail.js'
 import {mapPrint} from './panel-print.js'
 import {printedPanel} from './panel-print.js'
 // Inochi-01、会期点群 06OC95980D。地図・名称標・幟と六灯の柱。
@@ -128,7 +129,8 @@ export function inochiFurniture(scene,light,nav,batch){
   lens.add().name='下向きの六つの発光面'
   shade.add()
 
-  const paper=printedPanel(light,5,mapPrint(nav,parkDirectory))
+  const print=mapPrint(nav,sample=>frame=>parkDirectory(sample,frame))()
+  const paper=printedPanel(light,5,print)
   paper.side=T.DoubleSide
   paper.fragmentShader=paper.fragmentShader.replace('vec3 base=tint*col;','vec3 base=texture2D(tex,U).rgb;')
     .replace('gl_FragColor=vec4(clamp(haze(result,P)',`
@@ -142,7 +144,9 @@ export function inochiFurniture(scene,light,nav,batch){
   const art=new T.Mesh(panels,paper)
   art.name='周辺図と全体図・左右の案内マーク・名称標・幟'
   group.add(art)
+  const readMap=mapDetail(art,light,print,4)
   return eye=>{
+    readMap(eye)
     const d=(x-eye.x)**2+(z-eye.z)**2
     group.visible=d<148**2&&eye.y<65
     art.visible=d<93**2

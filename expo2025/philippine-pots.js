@@ -137,13 +137,14 @@ function stalk(seed){
   for(let side=0;side<1+(i===5||i===7);side++){
    const a=2.4*i+side*2.96+rand()*.92
    const f=(.79+.22*rand())*(1-.13*t*t)
-   const q=[p[0]+.109*f*cos(a),p[1]+.014+.073*rand(),p[2]+.109*f*sin(a)]
+   // 既存の株高まで短い枝先が連なる。外周の稈を追加しない。
+   const q=[p[0]+.115*f*cos(a),p[1]+(i===8?.066:.014)+.036*rand(),p[2]+.115*f*sin(a)]
    branch(p,q,.0041,a,.67+.33*t)
    for(let j=0;j<5;j++){
     const t0=.25+.18*j
     const x=p[0]+(q[0]-p[0])*t0,y=p[1]+(q[1]-p[1])*t0,z=p[2]+(q[2]-p[2])*t0
     const h=a+(j%2?1:-1)*(.34+rand()*.84),u=cos(h),v=sin(h)
-    const l=f*(.084+.067*rand()),w=.008+.007*rand(),rise=.006+.026*rand()
+    const l=f*(.094+.082*rand()),w=.011+.008*rand(),rise=.006+.026*rand()
     const k=(.72+.41*rand())*(.78+.22*t)
     const color=[.54+rand()*.11,.593+rand()*.136,.247+rand()*.091]
     const b=put(x,y,z,...color,k*.68)
@@ -236,7 +237,15 @@ function gravel(light,rand){
  const geo=mesh()
  geo.deleteAttribute('color')
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- return new T.Mesh(geo,light.material(0,texture))
+ const mat=light.material(0,texture)
+ // 砂利帯の端と、80cmピッチの鉢の足元。鉢の外は砂利と舗装の境を見せる。
+ mat.fragmentShader=mat.fragmentShader.replace('if(any(isnan(result))',`
+   vec2 bed09=U/1.3;
+   vec2 feet09=abs(fract(bed09/vec2(.805,.801)+.5)-.5)*.802;
+   result+=col*vec3(.22,.207,.189)*(1.-power);
+   result*=.53+.47*smoothstep(.165,.318,length(feet09));
+   if(any(isnan(result))`)
+ return new T.Mesh(geo,mat)
 }
 export function philippinePots(scene,light,ring){
  const g=ring.find(m=>m.userData.group===205)?.geometry
@@ -269,6 +278,37 @@ export function philippinePots(scene,light,ring){
  let n=7921
  const rand=()=>((n=Math.imul(n,1664525)+1013904223|0)>>>0)/4294967296
  const material=light.material(5,null,[1,1,1],true)
+ // 会期の夜映像 56.51〜66.02 秒。下からの光を受ける細い稈と葉、鉢の脚の接触陰。
+ material.fragmentShader=material.fragmentShader.replace('if(any(isnan(result))',`
+   if(P.y>.69){
+     float line09=dot(P.xz-vec2(202.49118,-55.851433),vec2(-.210205354,-.977657256));
+     float spot09=.56+.44*pow(abs(cos(1.96*line09)),3.);
+     float fall09=pow(max(.0,1.-(P.y-.69)*.33),1.68);
+     // 85.07秒の葉の透過光と暗い節。地際まで光る棒にならないよう根元を遮光。
+     float culm09=smoothstep(.008,.043,col.r-col.g);
+     float light09=(.77+.23*abs(dot(n,normalize(vec3(.22,.31,.71)))))*
+       smoothstep(.63,1.06,P.y)*spot09*(1.13*fall09+.173);
+     result+=col*vec3(1.39,1.21,.735)*light09*power*mix(1.,.235,culm09);
+     result+=col*vec3(.166,.195,.131)*(1.-power);
+     float node09=abs(fract((P.y-.64)*4.3+line09*.52)-.5);
+     result*=1.-culm09*.31*(1.-smoothstep(.015,.044,node09));
+   }else{
+     result*=.56+.44*smoothstep(.014,.145,P.y);
+     vec2 to09=P.xz-vec2(202.49118,-55.851433);
+     float front09=smoothstep(6.43,6.89,dot(to09,vec2(.977657256,-.210205354)));
+     float u09=dot(to09,vec2(-.210205354,-.977657256));
+     float spill09=.19+.81*pow(abs(cos(1.96*u09)),3.);
+     result+=(vec3(.184,.089,.048)+vec3(1.,.878,.813)*front09*spill09)*power*col;
+     // 協会3秒の手前列。石と石の間にも細かい砕石が見える。
+     vec2 pq09=P.xz-vec2(204.612806,-76.893374);
+     float depth09=dot(pq09,vec2(.97822,-.20758));
+     float run09=dot(pq09,vec2(.20758,.97822));
+     if(abs(depth09)<.258&&run09>.545&&run09<5.875&&P.y>.6405&&P.y<.648&&n.y>.95){
+       result+=vec3(.318,.294,.263)*(.55+grainRough)*(.92-.53*power);
+     }
+     if(col.r>1.54*col.g)result+=col*.18*(1.-power);
+   }
+   if(any(isnan(result))`)
  const tiers=[]
  const create=(m,name)=>{
   m.name='フィリピン・'+name

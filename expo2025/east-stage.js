@@ -1,3 +1,4 @@
+import {ledPar,sx300,cabinetFinish} from './stage-rig.js'
 import {buildVenueNormals} from './normal-fast.js'
 // 東内の客席・広場。地面の上面を歩行判定にも使う。
 import * as T from './lib/three.module.min.js'
@@ -152,8 +153,8 @@ function surface(scene,light,raw){
 // 断面が異なる部品を一つの描画にまとめる。
 function parts(){
   const xyz=[],rgb=[],ids=[],tags=[]
-  function point(p,c){
-    rgb.push(c>>16&255,c>>8&255,c&255);tags.push(c>>>24,0)
+  function point(p,c,du=0,v=0){
+    rgb.push(c>>16&255,c>>8&255,c&255);tags.push((c>>>24)+du,v)
     return xyz.push(p.x,p.y,p.z)/3-1
   }
   function quad(a,b,c,d,col){
@@ -217,25 +218,68 @@ function stage(scene,light,level,blocks,mobile){
   const bar=(a,b,r=.027,c=white,s=8)=>base.tube(local(...a),local(...b),r,c,s)
   const wire=(a,b,r=.011,c=metal)=>near.tube(local(...a),local(...b),r,c,5)
   const box=(x,h,z,w,d,t,c)=>base.box(local(x,h,z),w,d,t,c,angle)
-  // 白い膜の放物断面。縁の芯と床は同心ではなく、床だけ舞台奥へ約70cm。
-  const N=mobile?64:96
-  const bowl=(r,t,dy=0)=>local(r*Math.sin(t),4.55+.1055*r*r+dy,r*Math.cos(t))
-  const rings=18
-  for(let j=0;j<=rings;j++)for(let i=0;i<N;i++){
-    const a=base.point(bowl(j*5.10/rings,tau*i/N),0x1e6e5e0),b=i+1===N?a-N+1:a+1
-    if(j){
-      base.ids.push(a-N,a,b)
-      if(j>1)base.ids.push(a-N,b,b-N)
-    }
+  // 防風メッシュ。平行な割付を曲面に落として中央で縫い合わせる。
+  const N=mobile?72:112,rings=mobile?19:27,basin=parts()
+  const height=(u,v)=>{
+    const q=u*u+v*v
+    return 4.546+q*(.10572-.00009145*q)-.002*u-.0052*v-.00071*(u*u-v*v)+.00069*u*v
   }
-  const circle=(r,h)=>Array.from({length:N},(_,i)=>bowl(r,tau*i/N,h))
-  base.pipe(circle(5.10,.033),.116,0x1ebeae6,V(0,1,0),true,14)
-  for(const r of [1.9,2.76,3.5,4.09,4.63,5.03])
-    near.pipe(circle(r,-.013),.012,0x5bebeb8,V(0,1,0),true,4)
-  for(let i=0;i<16;i++){
-    const t=tau*i/16
-    for(let j=1;j<=rings;j++)
-      near.tube(bowl((j-1)*5.1/rings,t,-.012),bowl(j*5.1/rings,t,-.012),.013,0x5cecdc7,4)
+  const bowl=(u,v,h=0)=>local(u,height(u,v)+h,v)
+  const ring=(r,y)=>Array.from({length:N},(_,i)=>local(r*Math.sin(tau*i/N),y,r*Math.cos(tau*i/N)))
+  basin.point(bowl(0,0),0xf0eeea)
+  for(let j=1;j<=rings;j++)for(let i=0;i<N;i++){
+    const r=j*5.055/rings,t=tau*i/N,u=r*Math.sin(t),v=r*Math.cos(t)
+    const a=basin.point(j===rings?local(u,7.346,v):bowl(u,v),0xf0eeea),b=i+1===N?a-N+1:a+1
+    if(j===1)basin.ids.push(0,a,b)
+    else basin.ids.push(a-N,a,b,a-N,b,b-N)
+  }
+  const sky=light.material(9,null,[1,1,1],true)
+  // 真下からはわずかに上端が透け、浅い入射角では濃くなる。地表や背景を網の上に重ねない。
+  sky.transparent=true;sky.depthWrite=false;sky.forceSinglePass=true
+  sky.fragmentShader=sky.fragmentShader.replace('if(any(isnan(result))',`
+    vec2 stageUV=mat2(${cs},${-sn},${sn},${cs})*(P.xz-vec2(${X},${Z}));
+    float facingMesh=clamp(abs(dot(n,view)),.0,1.);
+    vec2 grid=stageUV*vec2(162.,143.);
+    vec2 fibres=cos(grid*6.283185)*(1.-smoothstep(vec2(.16),vec2(.67),fwidth(grid)));
+    float woven=1.-.028*(fibres.x+fibres.y);
+    float radius=length(stageUV);
+    float topEdge=smoothstep(4.51,5.13,radius);
+    vec2 toward=stageUV*vec2(.29,.235)+vec2(.05,.26);
+    float soft=exp(-dot(toward,toward));
+    vec3 dayMesh=result*.54+vec3(.336,.302,.249)*(.72+.28*abs(n.y))*(1.-.74*after);
+    vec3 moonMesh=vec3(.873,.825,.668)*(.70+.64*soft-.21*topEdge)+result*.08;
+    float through=clamp(.752+.209*(1.-facingMesh)+.051*power+.085*topEdge,.73,.983);
+    result=mix(dayMesh,moonMesh,power)*woven;
+    if(any(isnan(result))`).replace('haze(result,P),0.,16.),1.);','haze(result,P),0.,16.),through);')
+  basin.mesh(scene,sky,'東内・雲の器の防風メッシュ')
+  const up=V(0,1,0)
+  base.pipe(ring(5.10,7.398),.100,0x1e7e6de,up,true,14)
+  near.pipe(ring(5.095,7.295),.017,0x5aeaaa1,up,true,7)
+  near.pipe(ring(5.012,7.362),.016,0x5c7c5bc,up,true,6)
+  for(let j=0;j<112;j++){
+    const a=tau*j/112,x=Math.sin(a),z=Math.cos(a)
+    wire([5.005*x,7.353,5.005*z],[5.092*x,7.294,5.092*z],.007,0xb5b1a8)
+  }
+  for(let i=-4;i<=4;i++){
+    const v=i*1.044,limit=Math.sqrt(5.055**2-v*v),line=[]
+    for(let j=0;j<=32;j++){
+      const u=(j/16-1)*limit
+      line.push(j===0||j===32?local(u,7.346,v):bowl(u,v,-.009))
+    }
+    near.pipe(line,.012,0x585807c,V(-sn,0,cs),false,5)
+  }
+  const spine=Array.from({length:41},(_,i)=>i&&i<40?bowl(0,(i-20)*.25275,-.011):local(0,7.346,(i-20)*.25275))
+  near.pipe(spine,.009,0x5b6b4ac,V(cs,0,sn),false,5)
+  // 張力材の弛みを付けた下弦と四隅の受け。
+  for(const s of [-1,1]){
+    for(const rear of [false,true]){
+      const q=[]
+      for(let k=0;k<=22;k++){
+        const f=k/22,u=3.847*(f*2-1),v=3.847*s
+        q.push(local(rear?v:u,5.544-1.21*f*(1-f),rear?u:v))
+      }
+      near.pipe(q,.007,0xaaa9a2,up,false,4)
+    }
   }
   const ground=(u,v)=>{
     const p=local(u,0,v)
@@ -243,9 +287,15 @@ function stage(scene,light,level,blocks,mobile){
   }
   for(const a of [-1,1])for(const b of [-1,1]){
     const x=a*4.055,z=b*4.055,y=ground(x,z)
-    bar([x,y,z],[a*3.735,8.52,b*3.735],.087,white,14)
+    bar([x,y,z],[a*3.74,8.5,b*3.74],.087,white,14)
     bar([x,y,z],[x,y+.043,z],.134,metal,14)
-    bar([a*3.78,7.29,b*3.78],[a*3.59,7.29,b*3.59],.06)
+    const post=(y)=>4.055-(4.055-3.74)*(y-ground(x,z))/(8.50-ground(x,z))
+    const attach=post(7.4),anchor=post(5.544)
+    bar([a*attach,7.398,b*attach],[a*3.58,7.398,b*3.58],.059)
+    wire([a*post(7.22),7.22,b*post(7.22)],[a*3.63,7.375,b*3.63],.023,white)
+    wire([a*anchor,5.51,b*anchor],[a*anchor,5.58,b*anchor],.096,0xbcbab2)
+    wire([a*post(6.51),6.51,b*post(6.51)],[a*post(6.64),6.64,b*post(6.64)],.094,0xd6d4ce)
+    wire([a*post(6.579),6.579,b*post(6.579)],[a*3.887,6.48,b*3.887],.026,metal)
     blocks.push([x,z,.325])
     for(const k of [0,1]){
       const u=k?7.25*a:4.055*a,v=k?4.055*b:7.25*b
@@ -285,19 +335,38 @@ function stage(scene,light,level,blocks,mobile){
     bar([a*3.9,3.57,-3.93],[a*3.9,3.98,-3.93],.06)
     wire([a*3.81,6.23,-3.81],[a*3.6,4.06,-6.55],.016)
     wire([a*3.81,6.23,-3.81],[a*3.6,4.06,-.93],.016)
-    for(const v of [-.9,-2.52]){
-      box(a*3.64,3.108,v,.545,.39,.396,slate)
-      box(a*3.64,3.108,v+.205,.49,.32,.028,0x171719)
-      bar([a*3.64,3.29,v],[a*3.64,3.485,v+.071],.024,slate)
+    // 西日側の写真（P1188289、P1188290）で波板より上に見える白い投光器。
+    for(const v of [-6.542,-5.136]){
+      const h=local(a*3.944,4.231,v),aim=V(-a*cs*.63-sn,.756,cs-a*sn*.63).normalize()
+      wire([a*3.944,3.98,v],[a*3.944,4.132,v],.026,0xbcbab3)
+      const aimAt=t=>h.clone().addScaledVector(aim,t)
+      near.tube(aimAt(-.11),aimAt(.12),.065,white,12)
+      near.tube(aimAt(.121),aimAt(.127),.057,0x6929089,10)
+      for(const w of [-1,1])near.tube(local(a*3.944,4.092,v),local(a*3.944+.071*w,4.231,v),.011,metal,6)
     }
-    for(const [v,us]of [[-.91,[1.65,2.23,2.86]],[-2.32,[1.52,2.88]],[-3.73,[1.82,2.92]]]){
-      for(const x of us){
-        const u=x*a,body=local(u,3.15,v)
-        const dir=V(-a*.63,-.63,v< -3?.5:-.28).normalize()
-        const aim=d=>body.clone().addScaledVector(dir,d)
-        base.tube(aim(-.145),aim(.161),.143,slate,12)
-        base.tube(aim(.162),aim(.174),.12,0x494a4c,12)
-        wire([u,3.45,v],[u,3.15,v],.023,slate)
+    const barAxis=V(cs,0,sn)
+    const axis=(x,y,z)=>V(x*cs-z*sn,y,x*sn+z*cs).normalize()
+    // 計画はサイドモニター床置き。会期は左右とも内向きの塊が床から3mの高さにある。
+    const def=a<0?[3.69,3.121,-.875,.241]:[3.643,3.104,-.851,.417]
+    sx300(base,near,local(a*def[0],def[1],def[2]),axis(-a*def[3],-.33,1),a,
+      {pos:local(a*def[0],3.455,-.91),bar:barAxis})
+    sx300(base,near,local(a*(a<0?3.62:3.64),a<0?3.164:3.12,a<0?-2.631:-2.59),axis(-a,-.43,-.1),-a,
+      {pos:local(a*3.64,3.455,-2.32),bar:barAxis})
+    for(const [u,h,v,rail,tx,tz] of [
+      [1.68,3.219,-1.178,-.91,-.52,-2.73],[2.28,3.218,-1.19,-.91,.75,-2.80],
+      [2.88,3.202,-1.181,-.91,-1.5,-2.66],[1.5,3.217,-2.625,-2.32,-.65,-2.78],
+      [2.89,3.194,-2.641,-2.32,-1.13,-2.915],
+      [1.77,3.09,a<0?-3.52:-3.89,-3.73,-.86,-1.1],
+      [a<0?2.82:2.98,3.067,a<0?-3.61:-3.75,-3.73,.55,-1.95]
+    ]){
+      const p=local(a*u,h,v),direction=local(a*tx,1.24,tz).sub(p)
+      ledPar(base,near,p,direction,local(a*u,3.455,rail),barAxis,0x732302b)
+    }
+    for(const z of [-.91,-2.32,-3.73]){
+      wire([a*3.74,3.493,z],[a*1.43,3.493,z],.009,slate)
+      for(const u of [1.24,3.64]){
+        wire([a*(u-.027),3.455,z],[a*(u+.027),3.455,z],.041,0xb8b5ad)
+        wire([a*u,3.90,z-.041],[a*u,3.9,z+.041],.055,0xc5c2ba)
       }
     }
   }
@@ -321,16 +390,23 @@ function stage(scene,light,level,blocks,mobile){
   const mat=light.material(9,null,[1,1,1],true)
   const insert='if(any(isnan(result))'
   mat.fragmentShader=mat.fragmentShader.replace(insert,`
-    if(U.x>.5){
-      if(U.x<1.5)result+=power*vec3(.834,.777,.633)*(.801+.139*abs(n.y));
-      else if(U.x<2.5)result+=power*vec3(.328,.312,.277)*(.57+.43*abs(n.y));
-      else if(U.x<3.5)result+=power*vec3(7.6,3.27,.77);
+    if(U.x>9.5){
+      ${cabinetFinish}
+    }else if(U.x>.5){
+      if(U.x<1.5)result+=power*vec3(.226,.205,.162)*(.60+.40*abs(n.y));
+      else if(U.x<2.5){
+        vec2 roofPos=mat2(${cs},${-sn},${sn},${cs})*(P.xz-vec2(${X},${Z}));
+        float spill=exp(-.38*dot(roofPos-vec2(2.92,-4.35),roofPos-vec2(2.92,-4.35)));
+        result+=power*vec3(.329,.307,.255)*(.54+.41*abs(n.y)+1.17*spill);
+      }else if(U.x<3.5)result+=power*vec3(7.6,3.27,.77);
       else if(U.x<4.5)result+=power*vec3(5.5,5.81,6.0);
-      else result+=power*vec3(.476,.445,.372);
+      else if(U.x<5.5)result+=power*vec3(.272,.249,.202);
+      else if(U.x<6.5)result+=power*vec3(5.2,4.95,4.06);
+      else result=result*.48+base*.036;
     }
   `+insert)
-  base.mesh(scene,mat,'東内・膜屋根、波板と吊り照明')
-  return near.mesh(scene,mat,'東内・膜の縫い目と支持金物')
+  base.mesh(scene,mat,'東内・波板、吊りスピーカーと照明')
+  return near.mesh(scene,mat,'東内・防風メッシュのはぎ目、支持金物と機器細部')
 }
 
 function playground(scene,light,level,stops){

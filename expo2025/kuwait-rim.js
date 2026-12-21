@@ -17,14 +17,14 @@ const equipment27=`
  rgb=col*(.782+.196*diffuse+.058*N.y)*mix(vec3(1.),vec3(.739,.596,.508),late);
  if(k>.5&&k<1.5)rgb+=vec3(.144*glint+.245*sheen27)*(1.-.56*late);
  vec2 rate27=vec2(dFdx(U.y),dFdy(U.y));
- vec2 step27=vec2(dFdx(y),dFdy(y))*192.;
+ // 網を折り曲げた展開面の座標。吊り角度で縞の間隔が変わらないようにする。
+ vec2 step27=vec2(dFdx(U.x),dFdy(U.x))*96.;
  if(k>1.5&&k<2.5){
-  // 白いパンチング面。画素より細かくなる距離では穴の面積率に移す。
-  vec2 holes27=vec2(U.y,y*192.);
+  vec2 holes27=vec2(U.y,(k-2.)*96.);
   holes27.x+=.5*mod(floor(holes27.y),2.);
   float area27=max(length(rate27),length(step27));
-  float mask27=smoothstep(.237,.397,length(fract(holes27)-.5));
-  rgb*=mix(.43+.57*mask27,.769,smoothstep(.3,1.,area27));
+  float mask27=smoothstep(.225,.393,length(fract(holes27)-.5));
+  rgb*=mix(.364+.636*mask27,.798,smoothstep(.23,.69,area27));
  }
  if(k>2.5&&k<3.5){
   float lines27=smoothstep(.136,.235,abs(fract(U.y)-.5));
@@ -33,7 +33,8 @@ const equipment27=`
  if(k>3.5){
   rgb+=vec3(.08,.104,.135)*(.13+glint)+vec3(.053)*sheen27;
   if(k>4.5&&k<5.5)rgb=mix(rgb,vec3(3.16,2.58,1.93),late);
-  if(k>5.5)rgb=mix(rgb,vec3(.795,.69,.54),late);
+  if(k>5.5&&k<6.5)rgb=mix(rgb,vec3(.795,.69,.54),late);
+  if(k>6.5)rgb+=vec3(.39,.299,.196)*late;
  }
 `
 function rig27(meshes,light,base,lip,name){
@@ -101,8 +102,16 @@ function rig27(meshes,light,base,lip,name){
    slab(steel,at,0,yoke,0,width*2+thick,thick,depth)
    for(const sign of [-1,1]){
     const x=sign*width
-    slab(steel,at,x,(yoke+pivot)*.5,0,thick,pivot-yoke+.034,depth)
-    rod(edge,at(x-sign*.031,pivot,0),at(x+sign*.009,pivot,0),.026,10)
+    slab(steel,at,x,(yoke+pivot)*.5,0,thick,pivot-yoke+(wide?0:.034),depth)
+    rod(edge,at(x-sign*.031,pivot,0),at(x+sign*.009,pivot,0),wide?.033:.026,10)
+    if(wide){
+     // 6月演奏写真の側板の丸い耳。貫通ボルト、ワッシャと上の小孔。
+     const disc=(p,r,mat)=>face(mat,...Array.from({length:12},(_,j)=>add(add(p,D,r*Math.cos(turn*j/12)),Z,r*Math.sin(turn*j/12)).toArray()))
+     disc(at(x+sign*.009,pivot,0),.033,rail)
+     disc(at(x+sign*.01,pivot,0),.012,edge)
+     disc(at(x+sign*.007,pivot-.056,0),.003,shadow)
+     disc(at(x+sign*.007,pivot-.17,0),.003,shadow)
+    }
     rod(shadow,at(x+sign*.008,pivot,0),at(x+sign*.021,pivot,0),.009,6)
     const center=at(x+sign*.021,pivot,0)
     face(shadow,...Array.from({length:6},(_,k)=>add(add(center,D,.009*Math.cos(k*turn/6)),Z,.009*Math.sin(k*turn/6)).toArray()))
@@ -113,20 +122,38 @@ function rig27(meshes,light,base,lip,name){
    const Y=F.clone().cross(X)
    const head=basis(root,X,Y,F)
    if(wide){
-    // 横長の筐体は背面が絞られ、白い網は前へ回り込む。
-    const profile=[[-.126,.114],[-.126,-.046],[-.081,-.139],[.081,-.139],[.126,-.046],[.126,.114],[.113,.137],[-.113,.137]]
-    const side=x=>profile.map(([h,z])=>head(x,h,z).toArray())
-    const left=side(-.269),right=side(.269)
-    face(white,...left);face(white,...right)
-    for(let n=0;n<8;n++){
-     const k=(n+1)%8
-     if(n!==6)face(n<5?white:edge,left[n],left[k],right[k],right[n])
-     else face(grille,[...left[n],0],[...left[k],0],[...right[k],104],[...right[n],104])
+    // BeWunderの設営写真と演奏26〜28。白い折り曲げ網・細い端枠・側板固定点。
+    const shape=[[-.126,.096],[-.126,-.041],[-.122,-.058],[-.086,-.133],[-.074,-.139],[.074,-.139],[.086,-.133],[.122,-.058],[.126,-.041],[.126,.096],[.123,.114],[.114,.129],[.101,.136],[-.101,.136],[-.114,.129],[-.123,.114]]
+    const corner=(i,x)=>head(x,...shape[i]).toArray()
+    for(const sign of [-1,1]){
+     const x=.269*sign
+     face(white,...shape.map((_,i)=>corner(i,x)))
+     for(let j=9;j<16;j++){
+      const k=(j+1)%16,b=x-sign*.012
+      face(white,corner(j,x),corner(k,x),corner(k,b),corner(j,b))
+     }
+     for(const y of [-.093,0,.093]){
+      face(shadow,...Array.from({length:6},(_,i)=>head(sign*.263+.0026*Math.cos(i*turn/6),y+.0026*Math.sin(i*turn/6),.137).toArray()))
+     }
     }
-    slab(cable,head,-.25,0,.14,.019,.047,.005)
+    for(let j=0;j<9;j++)face(white,corner(j,-.269),corner(j+1,-.269),corner(j+1,.269),corner(j,.269))
+    let span=-.153
+    for(let j=9;j<16;j++){
+     const k=(j+1)%16,h=span+Math.hypot(shape[k][0]-shape[j][0],shape[k][1]-shape[j][1])
+     const mesh=(i,x,t)=>[...corner(i,x),x*192,2+2*t]
+     face(grille,mesh(j,-.257,span),mesh(k,-.257,h),mesh(k,.257,h),mesh(j,.257,span))
+     span=h
+    }
+    slab(cable,head,-.246,0,.139,.023,.052,.006)
     slab(edge,at,0,.129,0,.46,.019,.047)
     for(const x of [-.188,.188])rod(rail,at(x,.001,0),at(x,.112,0),.012)
-    wire(head(-.105,0,-.134),at(-.208,.047,-.173),at(-.169,.041,0))
+    for(let j=-3;j<=3;j++){
+     const x=j*.042
+     slab(shadow,at,x,.115,.034,.016,.006,.002)
+    }
+    slab(shadow,head,-.105,0,-.14,.068,.044,.005)
+    rod(cable,head(-.105,0,-.142),head(-.105,0,-.174),.012)
+    wire(head(-.105,0,-.174),at(-.208,.047,-.173),at(-.169,.041,0))
     continue
    }
    // 放熱溝の帯、段付き鏡胴と奥まった発光面。
@@ -146,11 +173,24 @@ function rig27(meshes,light,base,lip,name){
    band(white,.113,.062,.113,.112)
    band(rail,.113,.112,.103,.122)
    band(cable,.103,.122,.099,.106)
-   disk(lit?[.806,.808,.792,5]:moving?edge:cable,0,0,.106,.1,20)
-   const lens=lit?[.094,.107,.139,5]:[.079,.089,.111,4]
+   // 面板、凹んだレンズ枠、受光方向で表情の変わるガラスを分離。
+   disk(moving?[.662,.671,.693,1]:cable,0,0,.106,.1,20)
+   const rim=lit?[.214,.217,.222,7]:[.147,.16,.177,1]
+   const lens=lit?[.082,.092,.118,5]:[.045,.051,.074,4]
    for(const n of [3,9])for(let l=0;l<n;l++){
-    const a=turn*l/n-Math.PI/2,r=n===3?.028:.072
-    disk(lens,r*Math.cos(a),r*Math.sin(a),.108,.021,9)
+    const a=turn*l/n+(n===3?-1:1)*Math.PI/2,r=n===3?.028:.072
+    const x=r*Math.cos(a),y=r*Math.sin(a)
+    disk(cable,x,y,.107,.022,8)
+    grid(rim,8,1,(t,h)=>{
+     const w=h?.017:.021
+     return head(x+w*Math.cos(turn*t),y+w*Math.sin(turn*t),.107+h*.005).toArray()
+    })
+    disk(lens,x,y,.111,.0179,8)
+    if(moving)disk(lit?lens:edge,x-.006,y+.008,.112,.003,5)
+   }
+   for(let j=0;j<6;j++){
+    const a=j*turn/6
+    disk(shadow,.108*Math.cos(a),.108*Math.sin(a),.119,.0027,5)
    }
    for(const x of [-.036,.036]){
     rod(cable,head(x,.025,-.125),head(x,.025,-.148),.008)
@@ -186,15 +226,22 @@ function rig27(meshes,light,base,lip,name){
  // 側面の白い筐体と二段の手掛かり。音響機種・出力は不明。
  for(const [x,z,a]of [[1.736,52.527,-.26],[8.122,53.453,.193]]){
   const at=floor(x,z,a)
-  slab(white,at,0,.269,0,.382,.538,.549)
+  // 側面写真にある2本の暗い手掛け。白い化粧面に開口をあけ奥板まで折り返す。
+  slab(white,at,0,.269,-.016,.382,.538,.517)
   slab(edge,at,0,.272,-.276,.363,.512,.006)
+  for(const sign of [-1,1])slab(white,at,.145*sign,.269,.258,.092,.538,.033)
+  for(const [a,b]of [[0,.073],[.163,.374],[.464,.538]])slab(white,at,0,(a+b)/2,.258,.198,b-a,.033)
   for(const y of [.118,.419]){
-   const slot=[]
-   for(const sign of [-1,1])for(let k=0;k<=6;k++){
-    const t=Math.PI*(k/6-.5)
-    slot.push(at(-sign*(.054+.045*Math.cos(t)),y-.045*sign*Math.sin(t),.276).toArray())
+   slab(cable,at,0,y,.244,.198,.09,.002)
+   for(const sign of [-1,1]){
+    const pt=(i,h)=>at(sign*(.054+.045*Math.cos(i)),y+.045*Math.sin(i),h).toArray()
+    for(let i=-3;i<3;i++){
+     const a=pt(i*Math.PI/6,.2745),b=pt((i+1)*Math.PI/6,.2745)
+     face(white,a,b,at(.099*sign,y+(i<0?-.045:.045),.2745).toArray())
+     face(shadow,a,b,pt((i+1)*Math.PI/6,.245),pt(i*Math.PI/6,.245))
+    }
+    face(shadow,at(-.054,y+sign*.045,.245).toArray(),at(.054,y+sign*.045,.245).toArray(),at(.054,y+sign*.045,.2745).toArray(),at(-.054,y+sign*.045,.2745).toArray())
    }
-   face(cable,...slot)
   }
  }
  finish(name,56,equipment27)

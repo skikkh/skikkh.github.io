@@ -334,7 +334,9 @@ export function alignParkTrees(trees){
    if(row?.[0]!==x||row[1]!==z)continue
    row.parkFork=true
  }
- // 198-4。旧軸の接触と低木を保持。白い箱と灯柱4742は別。
+ // 198-4。遊具西、低木を維持したまま多灯柱1683と重なる軸だけを交換。
+ const westPole=trees[4742]
+ if(westPole?.[0]===256.692&&westPole[1]===-27.109)westPole.hallFork=true
  const westTree=trees[4746]
  if(westTree?.[0]===259.402&&westTree[1]===-25.426)westTree.parkFork=true
  const play=trees[4763]

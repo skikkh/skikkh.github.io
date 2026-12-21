@@ -7,10 +7,11 @@ export const location27=(x,z)=>[(x-x0)*c-(z-z0)*s,(x-x0)*s+(z-z0)*c]
 export const turn=Math.PI*2
 export function parts27(meshes,light,base){
  let P=[],C=[],U=[],J=[]
- function vertex(paint,[x,y,z,v=0]){
+ // 細工の局所座標に2軸必要な面だけ第5成分で材質内の位置も渡す。
+ function vertex(paint,[x,y,z,v=0,kind=paint[3]||0]){
   P.push(x0+x*c+z*s,y,z0-x*s+z*c)
   C.push(paint[0],paint[1],paint[2])
-  U.push(paint[3]||0,v)
+  U.push(kind,v)
  }
  function face(paint,...points){
   const i=P.length/3

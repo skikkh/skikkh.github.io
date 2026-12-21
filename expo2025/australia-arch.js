@@ -42,6 +42,7 @@ export function australiaArch(meshes,light){
   unit(l,7.734,.304,.142,d,false)
   unit(r,7.783,.286,.19,e,true)
  }
+ const coarseEnd=J.length
  // 膜とアーチの境にある細い明色の縁。両脚の地際は伸ばさない。
  const line=[]
  for(let f=5113;f<=5145;f+=2){
@@ -102,5 +103,6 @@ export function australiaArch(meshes,light){
    }`
  })
  const m=new T.Mesh(geometry,mat)
+ m.userData.coarseEnd=coarseEnd
  m.name=name;m.userData.group=31;meshes.push(m)
 }

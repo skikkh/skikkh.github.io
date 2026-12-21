@@ -1,3 +1,4 @@
+import {ledPar,sx300,cabinetFinish} from './stage-rig.js'
 // ポップアップステージ 東外。設計図・会期中の点群による軸の復元は分担/東外ステージを参照。
 // u は客席から右、v は客席側。高さは舞台床から。世界座標への変換は親で一度だけ行う。
 import * as T from './lib/three.module.min.js'
@@ -144,53 +145,65 @@ function ribs(base,mobile){
   }
 }
 
-function fixtures(m){
-  // 協会利用ガイドの半円バトン・14灯。床への配光は会期中の夜景に合わせる。
-  const arc=Array.from({length:85},(_,i)=>circle((i-42)*Math.PI/84,4.27,4.30))
-  m.pipe(arc,.024,steel,V(0,1,0))
-  // バトンの吊り元は通過する内側の管に合わせる。
+// 06OC95893Dの暗部12群（舞台を正面から見て左から）。支持管はその上を通る。
+// 納入予定14灯のうち、床際の2灯は会期写真を優先。照準は姿勢からの推定。
+const positions=[
+ [-3.547,1.405,4.218,.47,-.19],[-3.182,2.056,4.19,.14,-.86],
+ [-2.633,2.70,4.214,.48,-.35],[-2.138,3.208,4.178,.13,-.88],
+ [-1.487,3.58,4.202,.24,-.42],[-.797,3.766,4.18,-.14,-.61],
+ [.153,3.819,4.194,-.06,-.57],[.996,3.726,4.203,-.57,-.47],
+ [1.985,3.285,4.185,.05,-.76],[2.647,2.73,4.191,-.61,-.33],
+ [3.232,2.036,4.213,-.64,-.55],[3.589,1.221,4.216,-.77,-.29]
+]
+const edgeLight=[3.69,2.58],monitor=[3.37,1.87]
+function fixtures(m,near){
+  const elevation=4.468,extent=76.8*rad,R=3.891
+  const bar=(t,dh=0)=>circle(t,elevation+dh,R)
+  const arc=Array.from({length:85},(_,i)=>bar((i/42-1)*extent))
+  const up=V(0,1,0)
+  m.pipe(arc,.024,steel,up)
+  near.pipe(arc.map(q=>q.clone().add(V(0,.027,0))),.006,0x656360,up,false,4)
+  // 吊り元は外皮に穴を開けず内側の鋼管で止める。
   for(let j=0;j<16;j++){
     const [u,v]=frame(phase+j*step,-1)
-    const y=(4.27-centre.y)/4.977
-    if(Math.hypot(u.y,v.y)<y)continue
+    const h=(elevation-centre.y)/4.977
+    if(Math.hypot(u.y,v.y)<h)continue
     for(const sign of [-1,1]){
-      const t=Math.atan2(v.y,u.y)+sign*Math.acos(y/Math.hypot(u.y,v.y))
+      const t=Math.atan2(v.y,u.y)+sign*Math.acos(h/Math.hypot(u.y,v.y))
       if(c(t)<0)continue
       const p=centre.clone().addScaledVector(u,4.977*c(t)).addScaledVector(v,4.977*s(t))
-      if(p.z<0)continue
-      const end=circle(Math.atan2(p.x,p.z),4.27,4.3)
-      m.tube(p,end,.018,steel)
-      m.tube(end.clone().add(V(0,-.039,0)),end.clone().add(V(0,.039,0)),.036,steel)
+      const a=Math.atan2(p.x,p.z)
+      if(Math.abs(a)>extent+.025||limits.some(([axis,b])=>p.clone().sub(centre).dot(axis)>4.977*b))continue
+      const end=bar(T.MathUtils.clamp(a,-extent,extent))
+      m.tube(p,end,.015,steel)
+      const tangent=v.clone().multiplyScalar(c(t)).addScaledVector(u,-s(t))
+      near.tube(p.clone().addScaledVector(tangent,-.038),p.clone().addScaledVector(tangent,.038),.045,steel)
+      near.tube(end.clone().add(V(0,-.039,0)),end.clone().add(V(0,.039,0)),.032,steel)
+      near.tube(end.clone().add(V(0,-.046,0)),end.clone().add(V(0,-.039,0)),.016,black,6)
     }
   }
-  for(let i=0;i<14;i++){
-    const a=(i-6.5)*Math.PI/15,p=circle(a,4.27,4.3),q=circle(a,4.08,4.26)
-    const dir=circle(a,-4.08,-3.85).normalize(),bar=V(c(a),0,-s(a))
-    const top=q.clone().add(V(0,.132,0))
-    m.tube(p,top,.015,steel)
-    m.tube(p.clone().addScaledVector(bar,-.023),p.clone().addScaledVector(bar,.023),.033,black)
-    m.tube(top.clone().addScaledVector(bar,-.115),top.clone().addScaledVector(bar,.115),.012,steel)
-    for(const d of [-.108,.108])m.tube(top.clone().addScaledVector(bar,d),q.clone().addScaledVector(bar,d),.011,steel)
-    m.tube(q.clone().addScaledVector(bar,-.115),q.clone().addScaledVector(bar,.115),.014,black)
-    const tip=q.clone().addScaledVector(dir,.195)
-    m.tube(q.clone().addScaledVector(dir,-.12),tip,.093,black,12)
-    m.tube(tip,tip.clone().addScaledVector(dir,.016),.098,0x44454b,12)
-    m.tube(tip.clone().addScaledVector(dir,.016),tip.clone().addScaledVector(dir,.02),.075,lens,12)
+  for(const [x,z,y,dx,dz] of positions){
+    const a=Math.atan2(x,z),barAxis=V(c(a),0,-s(a))
+    const aim=V(dx,-1,dz).normalize()
+    ledPar(m,near,V(x,y,z),aim,bar(a),barAxis,lens,true)
   }
   for(const sign of [-1,1]){
     const x=sign*5.18,z=3.84
-    m.tube(V(x,-.71,z),V(x,1.09,z),.033,steel)
-    m.box(V(x,1.38,z),.39,.674,.34,black)
-    m.box(V(x,1.38,z+.173),.351,.61,.015,0x17181b)
+    m.tube(V(x,-.71,z),V(x,1.118,z),.031,0x636365)
     m.box(V(x,-.686,z),.42,.032,.42,steel)
-    m.box(V(x,1.16,z+.184),.045,.037,.003,0xa8a7a2)
-    const p=V(sign*3.05,.17,2.60),q=V(sign*2.96,.36,2.73)
-    m.box(V(sign*2.92,.155,2.25),.50,.31,.39,black,sign*.56)
-    const foot=V(p.x,.025,p.z)
-    m.tube(foot,p,.02,steel)
-    m.box(foot,.236,.04,.216,black)
-    m.tube(p,q,.121,black,12)
-    m.tube(q,q.clone().lerp(p,-.033),.096,0x575557,12)
+    sx300(m,near,V(x,1.385,z),V(-.09*sign,-.063,1),0)
+    for(const [h,w]of [[.036,.052],[.8,.043],[1.097,.055]])
+      near.tube(V(x,h-.05,z),V(x,h+.05,z),w,black,9)
+    near.pipe([V(x,.04,z-.035),V(x,.876,z-.035),V(x,1.103,z-.057),V(x,1.186,z-.16),V(x,1.348,z-.152)],.008,black,V(1,0,0),false,5)
+    const [mx,mz]=monitor,[ex,ez]=edgeLight
+    // 側面の返しは床のくさび形の台。通路側へ照明をはみ出させない。
+    m.box(V(sign*mx,.03,mz),.285,.058,.49,black,sign*.41)
+    sx300(m,near,V(sign*mx,.191,mz),V(-.88*sign,.69,-.44),sign)
+    const footing=V(sign*ex,.029,ez)
+    m.box(footing,.285,.055,.247,black,sign*.46)
+    ledPar(m,near,V(sign*ex,.216,ez),V(-sign*.87,.79,-.37),V(sign*ex,.065,ez),V(0,0,1),lens,true)
+    const cord=[[ex,ez],[ex+.129,ez-.043],[ex+.259,ez-.17],[ex+.318,ez-.39],[mx+.27,mz+.105],[mx,mz]]
+    near.pipe(cord.map(([u,v])=>V(u*sign,.013,v)),.009,black,up,false,6)
   }
 }
 
@@ -392,10 +405,15 @@ function finish(light){
       vec3 skySide=vec3(.402,.425,.488)+white*(.12*shell.y+.292*sunSide+.105*swell)+.18*result;
       vec3 lining=white*(.60+.24*glow)+result*.165;
       vec3 fabric=mix(lining,skySide,facing);
-      float bars=exp(-abs(P.y-4.99)*14.)*smoothstep(.0,.9,uvStage.y);
-      float spot=exp(-abs(P.y-4.80)*7.)*smoothstep(.0,.96,uvStage.y);
-      float pitch=atan(uvStage.x,uvStage.y)*15./3.141593;
-      float lamps=spot*(1.-smoothstep(.05,.25,abs(fract(pitch)-.5)));
+      // 使用中の12灯を実測と同じ角度で投影し、照明のない位置に影を増やさない。
+      float bars=exp(-abs(P.y-5.168)*14.)*smoothstep(.55,1.12,uvStage.y);
+      float spot=exp(-abs(P.y-4.89)*7.)*smoothstep(.55,1.12,uvStage.y);
+      float axisAngle=atan(uvStage.x,uvStage.y);
+      vec4 distLamp=abs(vec4(axisAngle)-vec4(${positions.slice(0,4).map(([x,z])=>Math.atan2(x,z).toFixed(5)).join(',')}));
+      distLamp=min(distLamp,abs(vec4(axisAngle)-vec4(${positions.slice(4,8).map(([x,z])=>Math.atan2(x,z).toFixed(5)).join(',')})));
+      distLamp=min(distLamp,abs(vec4(axisAngle)-vec4(${positions.slice(8).map(([x,z])=>Math.atan2(x,z).toFixed(5)).join(',')})));
+      float pitch=min(min(distLamp.x,distLamp.y),min(distLamp.z,distLamp.w))*3.83;
+      float lamps=spot*(1.-smoothstep(.035,.147+aa,pitch));
       float shadow=.087*bars+.103*lamps;
       float sunlit=smoothstep(.59,.96,sunSide);
       fabric*=1.-.113*inner-.14*seam+outer*(.045+.15*sunlit)-shadow*facing*.69;
@@ -442,7 +460,7 @@ function finish(light){
         vec3 lightSheet=mix(first,message,running);
         lightSheet*=1.-.74*outer-.48*inner*(1.-outer)-.13*seam;
         float support=1.-smoothstep(.008,.026+aa,abs(P.y-5.21));
-        float fixture=1.-smoothstep(.085,.123+aa,length(vec2(4.3*.20944*(fract(pitch)-.5),P.y-5.045)));
+        float fixture=1.-smoothstep(.085,.138+aa,length(vec2(pitch,P.y-4.89)));
         lightSheet*=1.-.68*max(support,fixture)*smoothstep(.10,.80,way.z);
         result=mix(result,lightSheet+result*.03,cover*glowTime);
       }
@@ -462,10 +480,12 @@ function finish(light){
         float core=exp(-abs(uvStage.x+.35)*(18./(1.+.45*abs(fore)))-1.64*abs(fore));
         result=result*vec3(.26,.221,.211)+max(n.y,0.)*smoothstep(.0,.18,fore)*core*vec3(.78,.83,.92);
       }
+    }else if(U.x>9.5){
+      ${cabinetFinish}
     }else if(U.x>7.5&&U.x<8.5){
       result=vec3(4.1,4.3,4.5)*(.06+.94*smoothstep(.38,.8,dot(n,view)));
     }else if(U.x>2.5&&U.x<3.5){
-      if(farewell<0.)result+=vec3(3.5,2.94,2.39)*power;
+      if(farewell<0.)result+=vec3(3.5,3.08,2.72)*power*(.19+.81*pow(sat(dot(n,view)),3.));
     }else if(U.x>3.5&&U.x<4.5){
       float lawn=smoothstep(2.,5.,-uvStage.y);
       result*=mix(vec3(.89,.91,.95),vec3(.48,.86,.34),lawn)*(.35+1.12*sampleGrit.g);
@@ -522,7 +542,7 @@ function access(heights,x,z,closing){
   if(width<.345&&run>=6.2&&run<6.63)return 0
   if(closing&&atGear(u,v))return false
   if(r<4.49){
-    if(treeBed(u,v)<1.32||Math.hypot(Math.abs(u)-3,v-2.43)<.59)return false
+    if(treeBed(u,v)<1.32||Math.hypot(Math.abs(u)-monitor[0],v-monitor[1])<.526||Math.hypot(Math.abs(u)-edgeLight[0],v-edgeLight[1])<.429)return false
     return floor
   }
   if(width<.345&&run>4.4&&run<5)return floor
@@ -562,15 +582,18 @@ export function outerStage(scene,light,guide,mobile){
   ribs(base,mobile)
   platform(base)
   const heights=slope(base)
-  fixtures(base)
+  const trim=stageParts()
+  fixtures(base,trim)
   base.mesh(group,material,'東外・リングと外皮膜、杉板、階段、照明と音響')
   greenery(plants,mobile)
   plants.mesh(group,material,'東外・中庭と前面の植栽')
+  const detail=trim.mesh(group,material,'東外・半円の継手、吊具と舞台機器の背面')
   scene.add(group)
   const gear=closingGear(group,material)
   let started=-1
   function update(camera,seconds){
     const p=camera.position,dist=(p.x-X)**2+(p.z-Z)**2+(p.y-3.1)**2
+    detail.visible=dist<(mobile?24:44)**2
     const cue=material.uniforms.farewell
     // 閉場案内は時刻バー最終枠の観察例。通常夜景と水上ショーの時間は分離する。
     if(!light.closing||dist>90**2){

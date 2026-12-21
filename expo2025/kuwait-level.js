@@ -44,7 +44,11 @@ export function sidra27(u,d){
   const [z,west,east]=treads27[i]
   const [end,x]=treads27[i+1]
   const rail=west+Math.max(0,x-west)*(z-d)/(z-end)
-  return u>rail+.521&&u<Math.min(east,west+(d>26?3.015:2.514))-.453?rise27(i):false
+  if(u<=rail+.521||u>=Math.min(east,west+(d>26?3.015:2.514))-.453)return false
+  // 通行域の右端で段鼻が手前へ曲がる24・32段目。3-52-0の面2257・1457の上辺を辿る。
+  if(i===22&&u>9.68166&&d<=20.94678+(u-9.68166)*.04112/.31992)return rise27(23)
+  if(i===30&&u>9.31382&&d<=14.69338+(u-9.31382)*.03571/.33013)return rise27(31)
+  return rise27(i)
  }
  if(d>5.52)return u>6.03&&u<8.72?6.73:false
  if(d>1.716)return u>6.91&&u<11.273?6.73:false

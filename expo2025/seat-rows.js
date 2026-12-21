@@ -1,3 +1,4 @@
+import {hikariSeats,hikariBlocked} from './hikari-benches.js'
 import {addGuideCases,guideCasesBlocked} from './guide-cases.js'
 import {guideDisplay} from './guide-display.js'
 // 大屋根リング 76〜77番柱間。77番柱脇が原点、x は外周方向。単位は m。
@@ -24,7 +25,7 @@ const width=.40,top=.44,depth=.09,gap=.006
 const boards=(width-2*gap)/3
 const inset=.08,leg=.046,stock=.011
 export function seatBlocked(x,z){
-  if(guideCasesBlocked(x,z)||crossedAt(x,z)||chowaBlocked(x,z)||ringBenchBlocked(x,z)||parkSeatBlocked(x,z))return true
+  if(hikariBlocked(x,z)||guideCasesBlocked(x,z)||crossedAt(x,z)||chowaBlocked(x,z)||ringBenchBlocked(x,z)||parkSeatBlocked(x,z))return true
   if(x<220||x>251||z<214||z>240)return false
   const a=u*(x-along)+v*(z-cross),b=-v*(x-along)+u*(z-cross)
   for(const [i,j,t,w] of seats){
@@ -66,7 +67,7 @@ export function stockMesh(group,geo,material,items,name){
   m.name=name
   group.add(m)
 }
-export function seatRows(scene,light,mobile){
+export function seatRows(scene,light,mobile,ground){
   const g=new T.Group()
   g.name='大屋根リング・76〜77番柱の木製ベンチ'
   g.position.set(along,0,cross)
@@ -98,5 +99,6 @@ export function seatRows(scene,light,mobile){
   const updateRingBenches=ringBenchRows(scene,light)
   const updateParkSeats=parkSeats(scene,light)
   const updateChowa=chowaSeats(scene,light,wood)
-  return p=>{updateChowa(p);updateRingBenches(p);updateParkSeats(p);g.visible=Math.hypot(p.x-243,p.z-228,p.y)<125}
+  const updateHikari=hikariSeats(scene,light,ground,wood)
+  return p=>{updateHikari(p);updateChowa(p);updateRingBenches(p);updateParkSeats(p);g.visible=Math.hypot(p.x-243,p.z-228,p.y)<125}
 }

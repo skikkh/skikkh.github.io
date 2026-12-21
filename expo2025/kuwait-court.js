@@ -257,12 +257,16 @@ export function finish27(base){
     float rim27=smoothstep(12.22,12.36,u27)*(1.-smoothstep(12.72,12.88,u27));
     float board27=1.-smoothstep(.004,.014+.0004*dist,abs(fract(d27*.398+.5)-.5));
     float front27=abs(dot(n.xz,vec2(-.304473,.952521)));
-    float steps27=step(P.y,6.734)*step(5.38,u27)*step(9.442,d27)*step(.68,max(front27,abs(n.y)));
+    float steps27=step(P.y,6.734)*step(5.38,u27)*step(9.442,d27)*step(.68,max(max(front27,abs(n.y)),step(8.4,u27)*step(u27,13.3)*step(.09,front27)));
     vec3 side27=mix(vec3(.905,.895,.87),vec3(.855,.761,.639),steps27);
     vec3 late27=mix(vec3(.538,.459,.403),vec3(.437,.514,.874),smoothstep(17.,31.,d27));
     float color27=.876+.092*n.y+.059*dot(n,sun)-.076*board27*step(8.4,P.y);
     result=mix(side27*color27,late27*(.68+.22*n.y),fade27);
-    if(rim27>.6&&abs(n.y)<.38&&front27<.68)result=mix(result,vec3(.607,.63,.652)*(.731+.237*gloss27),.83);
+    // 斜めの蹴込みも同じ砂色。柱だけを円形の断面で抜き、横の段床に金属色を落とさない。
+    float axis27=mod(d27-12.478+2.804,5.608)-2.804;
+    if(rim27>.6&&length(vec2(u27-12.515,axis27))<.202&&abs(n.y)<.38){
+     result=vec3(.607,.63,.652)*(.68+.237*gloss27+.116*dot(n,sun))*(1.-.48*fade27);
+    }
    }
    if(abs(d27-2.955)<.013&&u27> -8.99&&u27< -3.35&&P.y<5.65){
     vec2 tile27=abs(fract(vec2(u27+.3,P.y*.5)+.5)-.5);

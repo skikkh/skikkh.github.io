@@ -66,12 +66,23 @@ export function luxFrame(meshes,light){
   if(P.y<captureFloor)discard;
   float on=max(night,smoothstep(.15,.8,after));
   vec3 n=normalize(cross(dFdx(P),dFdy(P))),v=normalize(cameraPosition-P);
-  vec3 color=vec3(.415,.481,.55);
+  vec3 color=vec3(.172,.218,.253);
   if(U.x>.5)color=vec3(.178,.193,.221);
-  if(U.x>2.5)color=U.x<3.5?vec3(.589,.317,.329):vec3(.317,.457,.603);
+  if(U.x>2.5)color=U.x<3.5?vec3(.635,.178,.25):vec3(.131,.397,.689);
 
   color*=.72+.36*max(0.,dot(n,sun))+.09*pow(1.-abs(dot(n,v)),3.);
-  color=mix(color,color*vec3(.195,.197,.284)+vec3(.093,.064,.021)*exp(-3.3*P.y),on);
+  // 濃色の型枠に映る空、膜下からの返り、基礎に沿う電球色。
+  vec3 R=reflect(-v,n);
+  float face=pow(1.-abs(dot(n,v)),3.);
+  vec3 env=atmosphere(R);
+  if(U.x<.5){
+    color+=env*(.092+.217*face)*(.35+.65*smoothstep(-.25,.17,R.y));
+    color+=vec3(.056,.061,.069)*pow(max(0.,R.y),8.);
+  }
+  float court=1.-smoothstep(3.5,10.,dot(P.xz-vec2(192.891,-201.804),vec2(.86015,.51004)));
+  vec3 bounce=mix(vec3(.021,.05,.212),vec3(.19,.025,.12),court);
+  color=mix(color,color*vec3(.245,.239,.331)+vec3(.143,.084,.036)*exp(-3.3*P.y)
+     +bounce*(.26+.48*face)*smoothstep(.35,5.2,P.y),on);
   if(U.x>1.5&&U.x<2.5)color=mix(vec3(.48,.45,.39),vec3(2.7,2.26,1.52),on);
   gl_FragColor=vec4(haze(color,P),1.);
  }`})
@@ -81,7 +92,7 @@ export function luxFrame(meshes,light){
  g.index.needsUpdate=true;meshes.push(m)
 }
 
-// 既存の膜だけを分離。WyuyGVx_cTA の20.76秒に見える青い状態を固定して使う。
+// 既存の膜だけを分離。青く見える正面と中庭側の赤い照り返し。STDM 夜景と WyuyGVx_cTA 20.76秒。
 export function luxRoof(ring,light){
  const src=ring.find(m=>m.userData.group===101&&m.userData.label==='signs')
  if(!src||src.geometry.index.count!==46251*3)return
@@ -143,8 +154,16 @@ export function luxRoof(ring,light){
  mat.fragmentShader=mat.fragmentShader.replace(marker,`
   vec3 tilt=normalize(cross(dFdx(P),dFdy(P)));
   float spread=.57+.29*abs(tilt.y)+.12*smoothstep(7.,11.6,P.y);
-  result=mix(result,vec3(.094,.182,.815)*spread+result*.17,max(night,smoothstep(.15,.8,after)));
-  result+=vec3(.16,.225,.48)*vCrown*vCrown*max(night,smoothstep(.15,.8,after));
+  vec2 luxP=P.xz-vec2(192.891,-201.804);
+  vec2 luxUV=vec2(dot(luxP,vec2(.86015,.51004)),dot(luxP,vec2(-.51004,.86015)));
+  float below=1.-smoothstep(-.2,.15,tilt.y);
+  float warm=(1.-smoothstep(1.7,11.,luxUV.x))*(1.-smoothstep(4.,12.,luxUV.y));
+  float rim=1.-smoothstep(4.,11.,luxUV.y);
+  vec3 lower=mix(vec3(.074,.201,.91),vec3(1.,.023,.256),warm);
+  vec3 upper=mix(vec3(.186,.316,.47),vec3(.43,.37,.662),rim*.6);
+  vec3 tint=mix(upper,lower,below);
+  result=mix(result,tint*spread+result*.21,max(night,smoothstep(.15,.8,after)));
+  result+=vec3(.29,.294,.47)*vCrown*vCrown*max(night,smoothstep(.15,.8,after));
   `+marker)
  const m=new T.Mesh(geo,mat);m.name='C02 屋根膜'
  for(const j of removed)a[j+1]=a[j+2]=a[j]

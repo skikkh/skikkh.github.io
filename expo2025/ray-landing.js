@@ -39,25 +39,29 @@ export function rayLanding({quad,point,mark,width75,height,last,top,landing,end,
      box(x-.044,x+.044,h-.017,h+.007,t-.013,t+.013,0xb7b8b7)
    }
  }
- // 上階の枠と欄間。ガラスの暗部は室内へ通さず奥へ下げる。
+ // 運営資料7頁。階段脇の案内板の正面、側面と台座。写真の下段の写真・細字は文言を補わない。
+ mark(8)
+ box(-2.45,-1.76,.009,1.784,3.341,3.499,0x0f5c60)
+ box(-2.46,-1.75,-.006,.05,3.29,3.55,0x334947)
+ mark(12)
+ face(-2.449,-1.761,.04,1.775,3.506,0x0a6d70)
+ // 上階の枠と欄間。開放時の両扉は縦枠側へ回し、踊り場からの通路を空ける。
  const l=-.074,r=1.408,mid=.667,sill=4.583,lintel=6.677
  mark(11)
  face(-.66,l,sill,7.648,top-.084,0x53555b)
  face(r,1.94,sill,7.648,top-.084,0x53555b)
- face(l,r,sill,lintel,top-.071,0x505056)
  face(l,r,lintel,7.648,top-.074,0x616068)
  mark(8)
  for(const s of [-.639,l,r,1.919])box(s-.036,s+.036,sill,7.65,top-.096,top+.046,0xc4c2bd)
  box(-.66,1.94,lintel-.016,lintel+.062,top-.088,top+.021,0xc5c3be)
  box(-.66,1.94,7.61,7.676,top-.091,top+.024,0xb9b6b2)
- for(const [a,b]of [[l+.036,mid-.005],[mid+.005,r-.036]]){
-   for(const s of [a+.024,b-.024])box(s-.024,s+.024,sill+.014,lintel-.013,top-.079,top+.011,0xd9d6d0)
-   for(const y of [sill+.031,lintel-.049])box(a+.048,b-.048,y-.024,y+.024,top-.074,top+.009,0xd0cfc9)
+ for(const s of [l+.045,r-.045]){
+   for(const t of [top-.075,top-.71])box(s-.022,s+.022,sill+.014,lintel-.013,t-.024,t+.024,0xd9d6d0)
+   for(const y of [sill+.031,lintel-.049])box(s-.022,s+.022,y-.024,y+.024,top-.69,top-.1,0xd0cfc9)
+   const dir=s<mid?1:-1,k=s+dir*.06
+   box(k-.016,k+.016,5.4,5.54,top-.66,top-.63,0x514f4e)
+   box(k-.018,k+.018,5.46,5.49,top-.65,top-.48,0xa19d95)
+   for(const y of [5.665,6.385])box(s-.012,s+.012,y,y+.114,top+.04,top+.057,0x857e77)
  }
  box(l,r,sill,sill+.016,top-.086,top+.053,0x858584)
- // 写真で判別できる縦の金物は左右の外枠、把手状の金物は中央寄りの一か所。
- for(const s of [l+.022,r-.022])for(const y of [5.665,6.385])
-   box(s-.012,s+.012,y,y+.114,top+.04,top+.057,0x857e77)
- box(mid-.084,mid-.056,5.401,5.494,top+.005,top+.043,0x45423e)
- box(mid-.074,mid+.012,5.458,5.486,top+.041,top+.083,0x8b8378)
 }

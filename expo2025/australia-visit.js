@@ -4,6 +4,7 @@
 import * as T from './lib/three.module.min.js'
 import {attachDetail,releaseChildren} from './detail-assets.js'
 import {vert,varying,air} from './light.js'
+import {australiaStage,stageLight} from './australia-stage.js'
 
 const X=-102.96172333,Z=-254.71366882,C=-.99433920747,S=.10625133529
 const {sin,cos,hypot,PI}=Math, A=cos(.52),B=sin(.52),tau=2*PI,F=.082
@@ -88,6 +89,9 @@ export function australiaFloor(x,z){
   return F
  }
  if(distance(q,r,frontA,frontB)<.3)return distance(q,r,leftDoor,rightDoor)<.31&&q>leftDoor[0]+.13&&q<rightDoor[0]-.13?F:false
+ // 舞台左のPA、床置きの箱と階段。台座の張り出しを含め、出口からの通路は残す。
+ if(hypot(u-8.762,d+3.509)<.67||hypot(u-17.239,d+3.673)<.67)return false
+ if(u>7.264&&u<8.725&&d> -5.511&&d< -4.168||u>7.9&&u<9.1&&d> -4.383&&d< -3.406)return false
  if(inside(u,d,apron)){
   if(nearEdge(u,d,apron,4,16,.24)||nearEdge(u,d,apron,0,2)||nearEdge(u,d,apron,17,22))return false
   return .034+Math.max(0,1-distance(q,r,outA,outB)/1.2)*(F-.034)
@@ -597,14 +601,29 @@ if(k.y< -2.+(22.-k.x)*1.53)p.x=k.x+ray.x*depth;
     c+=vec3(.01,.08,.19)*pow(1.-abs(n.y*eye.y),3.);
    }
    ${kind==='stage'?`
+   ${stageLight}
    if(id==21.){
     // 軒裏と舞台を囲む曲壁。縁に近いほど庭からの光を強くし、夜は膜の照り返しを含める。
     float ambient=smoothstep(-9.,.5,f.y);
     float spot=exp(-.17*pow(abs(mod(f.x-.45,2.)-1.),2.)-abs(h-6.35));
     vec3 soft=col*(.64+.18*ambient+.053*spot);
-    vec3 pink=vec3(.29,.072,.115)+vec3(.33,.063,.088)*ambient;
+    // 夜間公演の写真。投光の当たる左右と奥、画面中央の冷色の返りを分ける。
+    float pool=1.-smoothstep(1.98,8.22,abs(f.x-12.96));
+    float fromScreen=pool*(1.-smoothstep(-5.41,-.52,f.y));
+    vec3 pink=vec3(.638,.116,.318)+vec3(.124,.052,.126)*ambient;
+    pink=mix(pink,vec3(.641,.548,.785),fromScreen*.92);
+    pink+=vec3(.123,.066,.144)*pool*smoothstep(5.13,7.42,h);
     c=mix(soft,pink+vec3(.12,.031,.063)*spot,nightfall);
     c*=.75+.25*smoothstep(0.,.65,h);
+    if(h>7.42&&abs(n.y)>.98){
+     // 平天井の細い板目地。幕・トラスと接するところは光を落とす。
+     vec2 grid=abs(fract((f+vec2(.57,.02))/vec2(1.211,2.42))-.5);
+     vec2 aa=max(fwidth(f),vec2(.0001));
+     vec2 line=vec2(1.)-smoothstep(vec2(.0005),vec2(.0018)+aa,grid);
+     c*=1.-.167*max(line.x,line.y)/(1.+57.*max(aa.x,aa.y));
+     c*=1.-.11*exp(-abs(f.y+1.14)*4.)-.092*exp(-abs(f.y)*7.);
+     c+=vec3(.092,.066,.044)*(1.-nightfall)*smoothstep(-7.,-1.,f.y);
+    }
    }
    if(id==22.){
     // アーチ右の水玉。Buchan高所と地上2方向で照合した縦長面を切り抜く。
@@ -1073,10 +1092,9 @@ function canopy(b){
  b.wall([29.32,.016],[32.04,.016],.036,7.5,0xffffff,22)
  b.face(0xffffff,[[32.04,.036,.016],[33.49,.036,-.248],[33.49,9.43,-.248],[32.04,9.43,.016]],22)
  b.wall([29.95,.016],[32.04,.016],7.492,9.44,0xffffff,22)
- for(const [u,d]of [[8.3,-1.12],[19.6,-1.12],[7.2,-2.73],[21.3,-2.73]])b.rod([u,7.21,d],[u,7.498,d],.016,.016,0x88837a,2)
 }
 function stage(b){
- const {wall,face,beam,rod}=b
+ const {face,beam}=b
  // 曲面の鉛直断面。元の舞台、スロープと手すりは残す。
  const arc=[[7.56,-6.25,4.59],[8.13,-6.6,5.21],[8.75,-6.93,5.54],[9.4,-7.2,5.62],[10.08,-7.44,5.68],[10.78,-7.61,5.76],[11.5,-7.74,5.85],[12.24,-7.82,5.86],[12.98,-7.83,5.9],[13.72,-7.78,5.89],[14.45,-7.68,5.85],[15.16,-7.52,5.82],[15.86,-7.3,5.76],[16.52,-7.05,5.68],[17.16,-6.74,5.56],[17.76,-6.4,5.26],[18.33,-6.01,4.59]]
  for(let i=1;i<arc.length;i++){
@@ -1101,44 +1119,6 @@ function stage(b){
   }
  }
  for(const [u,d]of [[7.55,-6.04],[18.38,-5.79]])beam([u,d-.23],[u,d+.05],.082,.06,4.54,0xffdf90,2)
- for(const x of [7.8,17.62]){
-  const z=x<9?-3.78:-4.39
-  rod([x,.05,z],[x,1.82,z],.022,.019,0x24232a)
-  for(let i=0;i<3;i++)rod([x,.43,z],[x+.37*cos(i*tau/3),.046,z+.37*sin(i*tau/3)],.024,.023,0x27252a)
-  beam([x-.21,z],[x+.21,z],.34,1.79,.66,0x16161b)
-  for(const y of [1.95,2.21])rod([x,y,z+.171],[x,y,z+.19],.13,.102,0x363537)
- }
- for(let j=0;j<3;j++)beam([7.87,-4.85-j*.26],[8.97,-4.85-j*.26],.27,.03,.155*(j+1),0x1a191f)
- // 二列の照明と円形舞台前縁の小口径灯。
- for(const z of [-1.12,-2.73]){
-  const start=z< -2?6.55:4.8,end=z< -2?22.6:24.2
-  beam([start,z],[end,z],.118,7.09,.13,0xaaa698,2)
-  for(let i=0;i<13;i++){
-   const x=start+.32+(end-start-.64)*i/12
-   rod([x,7.13,z],[x,6.87,z-.02],.034,.045,0x3a3431)
-   rod([x,6.99,z],[x,6.68,z-.143],.088,.14,0x272326)
-   b.disc([x,6.667,z-.143],.112,i%3?0x3c3635:0xeea250,i%3?0:1)
-  }
- }
- for(let i=1;i<9;i++){
-  const a=i*PI/10
-  b.disc([12.84+4.07*cos(a),.671,-6.15+4.07*sin(a)],.065,0xffcb93,1)
- }
- // アーチの内側の補剛材と2台の大径ファン。ES Globalの舞台から見上げた写真。
- const rib=[[4.72,3.94,1.86],[5.76,5.05,2.41],[6.96,6.01,2.94],[8.28,6.82,3.43],[9.69,7.46,3.88],[11.15,7.91,4.27],[12.66,8.17,4.6],[14.14,8.25,4.86],[15.63,8.17,5.07],[17.15,7.9,5.22],[18.67,7.46,5.3],[20.16,6.82,5.32],[21.57,6.01,5.26],[22.87,5.04,5.13],[24.03,3.94,4.93],[25.03,2.73,4.66]]
- for(const [x,y,z]of rib){
-  const d=z-.34,r=[x,y+.04,d],h=[x,Math.min(12.2,y+4.63),Math.max(.41,d*.31)]
-  rod(r,h,.068,.053,0xdccfbc,2,5)
-  rod(mix(r,h,.36),[x,7.67,-.019],.042,.042,0xdbc9ac,2)
- }
- for(const [u,d,y]of [[10.65,1.91,7.56],[18.17,2.6,7.62]]){
-  rod([u,y,d],[u,y+.79,d],.065,.058,0xc6b49a,2)
-  b.disc([u,y-.021,d],.164,0x9a9684,2)
-  for(let i=0;i<8;i++){
-   const a=tau*i/8
-   beam([u,d],[u+1.49*cos(a),d+1.49*sin(a)],.103,y,.027,0xece4c8,2)
-  }
- }
 }
 // 前庭はa4203の2体の面をそのまま基準にする。見た目の細部は施工写真に合わせる。
 // 位置・接地を保持しながら隣接する三角形の稜線を丸め、近景の間だけ元の面を休止。
@@ -1304,7 +1284,18 @@ export function australiaVisit(meshes,light,renderer,mobile,ring){
     }
     if(faces.length===328)for(const t of faces)b.face(0xffffff,t,32)
    }
-   shell=make(arch,'舞台と軒裏・前庭',true,'stage',stage,court,canopy,outsideQueue,letters,...(animals?[animals.draw]:[]))
+   // 既存の曲面は局所座標で読み出す。3-31-0 が有効な近景に限り二連灯を入れ替える。
+   function equipment(b){
+    australiaStage(b,mobile,k=>[0,1,2].map(j=>{
+     const i=I[3*k+j],x=P.getX(i)-X,z=P.getZ(i)-Z
+     return [C*x-S*z,P.getY(i),S*x+C*z]
+    }))
+   }
+   shell=make(arch,'舞台と軒裏・前庭',true,'stage',stage,equipment,court,canopy,outsideQueue,letters,...(animals?[animals.draw]:[]))
+   if(arch.userData.coarseEnd){
+    arch.geometry.setDrawRange(arch.userData.coarseEnd,Infinity)
+    shell.material.addEventListener('dispose',()=>arch.geometry.setDrawRange(0,Infinity))
+   }
    if(animals){
     animals.toggle(true)
     shell.material.addEventListener('dispose',()=>animals.toggle(false))

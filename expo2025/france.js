@@ -5,6 +5,8 @@ import {readModel} from './resources.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying,wrap} from './light.js'
 import {channel,incandescent} from './fixtures.js'
+import {bakery} from './france-bakery.js'
+import {pennants} from './france-signs.js'
 import {batch} from './scenery.js'
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const origin=V(212.86933,0,-12.182596)
@@ -242,41 +244,9 @@ function ribbons(light,group,data,letters){
  })
  const word=channel(root,{BOULANGERIE:[advance,162,glyphs]},light)
  word('BOULANGERIE',V(-1.055,2.44,.033),V(0,0,1),2.72,.452,.051)
- tile(1.155,2.191,-.456,7.25,.287,.043,0x252637)
- tile(1.155,.446,-.361,7.23,.765,.549,0x242129)
- tile(1.155,.854,-.331,7.25,.052,.627,0x725e58)
- for(let j=0;j<4;j++){
-   const x=-2.47+(j+.5)*7.25/4
-   tile(x,1.423,-.665,1.79,1.14,.04,0x876f55)
-   for(const sign of [-1,1]){
-     tile(x+sign*.884,1.43,-.144,.031,1.12,.031,0x262630)
-     tile(x+sign*.858,1.14,-.075,.028,.513,.023,0x24232b)
-   }
-   for(const y of [.91,1.14,1.395]){
-     tile(x,y,-.277,1.73,.032,.39,0x353031)
-     tile(x,y+.017,-.275,1.683,.014,.357,0xffe6b7)
-   }
-   tile(x,2.012,-.385,1.79,.037,.56,0xffefda)
- }
- // 会期の39.06、43.74秒。対面販売のケース内を棚板ごとに照らす。
  const lit=incandescent(light,[1.12,.938,.772],1.98,.945)
  const strip=batch(root,lit)
  const ball=batch(root,lit,new T.SphereGeometry(.5,12,8))
- for(let j=0;j<4;j++){
-   const x=-2.47+(j+.5)*7.25/4
-   strip(x,1.962,-.276,1.698,.04,.44,0xfef3e2)
-   strip(x,1.845,-.639,1.719,.31,.021,0xd6c5b1)
-   for(const y of [.91,1.14,1.395]){
-     strip(x,y+.02,-.277,1.703,.008,.377,0xe8d4bb)
-     strip(x,y+.067,-.49,1.674,.103,.013,0x968476)
-     strip(x,y+.011,-.083,1.675,.015,.013,0xc6bfb7)
-     for(let k=-3;k<=3;k++){
-       const u=x+k*.226
-       ball(u,y+.074,-.214,.19,.103,.121,k%2?0x985026:0xb5773c)
-       ball(u,y+.074,-.373,.19,.103,.121,k%2?0xab612e:0x945124)
-     }
-   }
- }
  // 3-47-0 の連窓2面。会期映像73.65〜78.13秒に写る方立、球灯、輪状照明。
  // 窓越しに見える範囲を作る。展示室の右壁（u=-3.866）を越えない。
  const mid=-.012,w=7.713
@@ -310,15 +280,21 @@ function ribbons(light,group,data,letters){
 }
 
 // 入口の標識。布は2cm幅の波を縫い合わせた形状で、支柱と別に揺れる。
-export const gateSigns=[[31454,31749],[30350,30645],[39402,39697],[46582,46863]]
+export const gateSigns=[[31454,31749],[30350,30645],[39402,39697],[42592,42873],[46582,46863]]
 function directions(group,light,letters){
  const dark=0x36373b,ink=0x26272f
  const frame=light.material(10,null,[1,1,1])
  const white=incandescent(light,[.892,.887,.872],.862,1.27)
+ const signs=pennants(group,light,origin,angle,frame)
  const flag=new T.ShaderMaterial({
   uniforms:light.uniforms,side:T.DoubleSide,
   vertexShader:vert.replace('world=modelMatrix*world;',`
-    world.z+=sin(position.x*42.+position.y*2.3)*.014+.012*cos(position.x*32.-time*1.8)*pow(1.-uv.y,2.);
+    float drop=pow(1.-uv.y,2.);
+    float middle=1.-smoothstep(.11,.64,abs(position.x));
+    float fold=cos(position.x*13.-time*1.8+2.3*uv.y);
+    world.z+=sin(position.x*42.+position.y*2.3)*.004+(.036*fold+.145*middle)*drop;
+    world.y+=(.136*middle+.022*fold)*drop;
+    world.x+=.017*sin(13.*position.x+time)*drop;
     world=modelMatrix*world;`).replace('void main(){','uniform float time;\nvoid main(){'),
   fragmentShader:varying+air+`
   uniform float captureFloor;
@@ -328,10 +304,13 @@ function directions(group,light,letters){
     float sky=.698+.23*dot(n,normalize(vec3(.73,.23,-.561)));
     float panel=fract(U.x*3.);
     float seam=abs(fract(panel*5.)-.5);
+    float outside=pow(abs(2.*U.x-1.),1.7);
+    float from=.205-.071*outside,to=.694+.2*outside;
     if(abs(panel-.5)>.492-.047*pow(1.-U.y,1.81))discard;
-    float line=smoothstep(.43,.496,seam);
+    float line=1.-smoothstep(.067,.129,seam);
     float slit=1.-smoothstep(.001,.126,U.y);
-    if(seam>.461&&U.y<.788&&U.y>.141&&abs(panel-.5)<.452)discard;
+    float cut=smoothstep(from-.014,from+.029,U.y)*(1.-smoothstep(to-.02,to+.008,U.y));
+    if(seam<.071*cut)discard;
     float value=sky*(1.-.273*line+.031*slit-.18*pow(U.y,6.));
     vec3 cloth=mix(vec3(.893,.909,.933)*value,vec3(.381,.356,.477)*value,night);
     gl_FragColor=vec4(haze(cloth,P),1.);
@@ -341,20 +320,18 @@ function directions(group,light,letters){
   ['レストラン','RESTAURANT','BISTRO'],
   ['ファストパス','FRANCE FAST PASS']
  ]
- for(const [i,x,z] of [[0,...exhibitionGate],[1,232.4934,-19.8078],[2,233.2549,-18.4219],[3,219.1284,-26.9202]]){
+ for(const [i,x,z] of [[0,...exhibitionGate],[1,232.4934,-19.8078],[2,233.2549,-18.4219]]){
    const root=new T.Group()
    root.position.set(x,0,z)
-   root.rotation.y=i===3?Math.atan2(.90342,-.42876):Math.atan2(.8768,-.48086)
+   root.rotation.y=Math.atan2(.8768,-.48086)
    group.add(root)
    const box=batch(root,frame)
    const round=batch(root,frame,new T.CylinderGeometry(.5,.5,1,12))
-   const glyph=batch(root,white,new T.CylinderGeometry(.5,.5,1,8))
    const text=channel(root,letters,light)
-   const flagpole=i===3
-   const h=flagpole?3.747:3.654,w=flagpole?.827:1.479
+   const h=3.654,w=1.479
    const tube=.071
    const leg=(x,y)=>V(x,y,0)
-   for(const sign of flagpole?[1]:[-1,1]){
+   for(const sign of [-1,1]){
      const px=w*.5*sign
      round(px,(h-.086)*.5,0,tube,h-.086,tube,dark)
      round(px,.036,0,.114,.072,.114,0x565657)
@@ -364,68 +341,25 @@ function directions(group,light,letters){
        round.bar(arc(j),arc(j+1),tube,dark)
      }
    }
-   round.bar(leg(-w*.5+(flagpole?0:.086),h),leg(w*.5-.086,h),tube,dark)
-   const size=flagpole?1.591:.861
-   if(flagpole){
-     const cloth=new T.Mesh(new T.PlaneGeometry(.674,size,68,22),incandescent(light,[.74,.77,.81],.421,1.073))
-     cloth.position.set(-.023,2.882,0);root.add(cloth)
-     for(const sign of [-1,1]){
-       const pos=(a,b)=>V(a-.023,b,.006*sign)
-       const section=t=>pos(.21*Math.cos(t)-.101*Math.sin(t),.078*Math.cos(t)+.48*Math.sin(t)+2.888)
-       for(let j=0;j<48;j++)round.bar(section(2*pi*j/48),section(2*pi*(j+1)/48),.009,dark)
-       for(let j=0;j<4;j++)round.bar(pos(-.093-j*.035+(j===0?.081:.088),2.527+j*.202),pos(.153-j*.035,2.66+j*.202),.008,dark)
-       for(const y of [2.302,3.47])for(const s of [-1,1]){
-         round.bar(pos(-.163,y+.087*s),pos(.163,y+.018*s),.009,dark)
-         round.bar(pos(.163,y+.018*s),pos(.09,y+.084*s),.009,dark)
-       }
-     }
-   }else{
-     const W=1.398
-     const panel=new T.Mesh(new T.PlaneGeometry(W,size,144,16),flag)
-     panel.position.y=3.071-size*.5;root.add(panel)
-     box(0,3.346,0,1.414,.541,.049,ink)
-     round.bar(leg(-.69,3.068),leg(.69,3.068),.032,0x737579)
-     for(const face of [1,-1]){
-       const f=V(0,0,face),p=(x,y,z=.031)=>V(x*face,y,z*face)
-       function stroke(a,b){glyph.bar(p(...a),p(...b),.0085,0xf6f8fa)}
-       glyphs[i].forEach((label,row)=>{
-         const wi= [[.422,.534,.562],[.555,.574,.321],[.636,.738]][i][row]
-         text(label,p(wi*.5-.542,(i===2?3.341:3.384)-row*.117,.025),f,wi,row?.068:.096,.0019,white)
-       })
-       if(i===2){
-         for(let s of [-1,1]){
-           stroke([s*.132+.415,3.393],[s*.132+.415,3.239])
-           stroke([s*.132+.415,3.393],[.415,3.31])
-           const y=s*.077+3.316
-           stroke([.283,y],[.547,y])
-         }
-         for(let t=0;t<16;t++){
-           const pt=k=>[.415+.033*Math.sin(k*pi/8),3.319+.033*Math.cos(k*pi/8)]
-           stroke(pt(t),pt(t+1))
-         }
-       }else{
-         for(let j=0;j<3;j++){
-           const cx=.327+j*.087
-           if(i===0){
-             for(const s of [-1,1])stroke([cx+s*.016,3.394],[cx+s*.016,3.196])
-             stroke([cx-.016,3.196],[cx+.016,3.196])
-           }else{
-             stroke([cx-.013,3.352],[cx,3.189])
-             stroke([cx+.013,3.352],[cx,3.189])
-             if(!j)for(let k=-1;k<=1;k++)stroke([cx+.026*k,3.478],[cx+.026*k,3.355])
-             else for(let k=0;k<16;k++){
-               const pt=t=>[cx+.032*Math.cos(t*pi/8),3.408+.062*Math.sin(t*pi/8)]
-               stroke(pt(k),pt(k+1))
-             }
-           }
-         }
-         if(!i)stroke([.289,3.467],[.551,3.467])
-       }
-     }
+   round.bar(leg(-w*.5+.086,h),leg(w*.5-.086,h),tube,dark)
+   const size=.861
+   const W=1.398
+   const panel=new T.Mesh(new T.PlaneGeometry(W,size,144,16),flag)
+   panel.position.y=3.071-size*.5;root.add(panel)
+   box(0,3.346,0,1.414,.541,.049,ink)
+   round.bar(leg(-.69,3.068),leg(.69,3.068),.032,0x737579)
+   for(const face of [1,-1]){
+     const f=V(0,0,face),p=(x,y,z=.031)=>V(x*face,y,z*face)
+     signs.icon(i,root,face)
+     glyphs[i].forEach((label,row)=>{
+       const wi= [[.422,.534,.562],[.555,.574,.321],[.636,.738]][i][row]
+       text(label,p(wi*.5-.542,(i===2?3.341:3.384)-row*.117,.025),f,wi,row?.068:.096,.0019,white)
+     })
    }
-   if(!flagpole){box.add();glyph.add()}
+   box.add()
    round.add()
  }
+ signs.end()
 }
 export async function france(renderer,scene,light,mobile,film){
  const [data,letters]=await Promise.all(['escalier','letters'].map(s=>readModel('model/'+s+'.json')))
@@ -435,6 +369,7 @@ export async function france(renderer,scene,light,mobile,film){
  directions(group,light,letters)
  const details=new T.Group();group.add(details)
  ribbons(light,details,data,letters)
+ let shop
  const anchor=hall(-.15,5.2,11.45)
  const cube=new T.WebGLCubeRenderTarget(mobile?256:film?1024:512,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const camera=new T.CubeCamera(.12,3200,cube)
@@ -487,6 +422,8 @@ export async function france(renderer,scene,light,mobile,film){
    const near=view.position.distanceTo(anchor)
    group.visible=near<107;details.visible=enabled&&near<86
    if(!enabled)return
+   if(!shop&&near<56)shop=bakery(details,light,origin,angle)
+   if(shop)shop(view.position)
    const u=light.uniforms
    const key=[u.night.value,u.rain.value,u.dream.value,Math.round(u.after.value*8),Math.round(u.dusk.value*7),Math.round(u.sun.value.x*6)].join('/')
    if(key===last)return

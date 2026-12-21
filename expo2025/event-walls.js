@@ -80,6 +80,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   if(id==='075'){const pane=rayGlass(info,light);if(pane)attachDetail(mesh,pane)}
   if(id==='075'){const pane=raySeaPane(info,light);if(pane)attachDetail(mesh,pane)}
   if(id==='075'){const floor=rayLoungeFloor(info,light);if(floor)attachDetail(mesh,floor);const ceiling=rayCeiling(info,light);if(ceiling)attachDetail(mesh,ceiling);const curtain=rayGroundCurtain(info,light);if(curtain)attachDetail(mesh,curtain)}
+  if(id==='075')rayTheatre(mesh,light,info)
   meshes.push(mesh)
   if(id==='075')rayTerraces(light.rig,X,Z,dx,dz)
   if(id==='219')forestPanes(meshes,light,mesh,info)
@@ -238,6 +239,7 @@ function rayTerraces(rig,X,Z,c,s){
 import {rayFront,rayFinish,rayGlass} from './ray-front.js'
 import {attachDetail} from './detail-assets.js'
 // 075 レイガーデン。RL-out02・03、06OC95993B/C。ガラス戸の並ぶ部分を実測位置まで下げる。
+import {openTheatre,rayTheatre} from './ray-theatre.js'
 import {rayStairs,oldPost,opening} from './ray-steps.js'
 import {raySeaWindows,raySeaPane,rayGroundCurtain} from './ray-sea-windows.js'
 import {rayLoungeFloor,rayLoungeSlab,raySeaFrames,rayCeilingCollect,rayCeiling} from './ray-lounge.js'
@@ -322,6 +324,7 @@ function rayHall({meshes,local,quad,face,info,smooth}){
   rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth})
   rayStairs({quad,info,smooth})
   raySeaWindows({meshes,local,info})
+  openTheatre(g,under,local,info,clip,fill)
   rayLoungeSlab({meshes,local,face});raySeaFrames({quad,info});rayCeilingCollect({meshes,local,info})
   quad(P(x0,B,z),P(x0,H,z),P(x0,H,18.795),P(x0,B,18.795),0x929394)
   quad(P(x1,B,z),P(x1,H,z),P(x1,H,9.93),P(x1,B,9.93),glass)
@@ -332,7 +335,8 @@ function rayHall({meshes,local,quad,face,info,smooth}){
   for(const x of [x0,x1])quad(P(x,H,z),P(x,5.07,z),P(x,5.07,18.95),P(x,H,18.95),pale)
   quad(P(x1,H,9.93),P(x1,H,z),P(x1,5.07,z),P(x1,5.07,9.93),pale)
   quad(P(x0,5.07,z),P(x1,5.07,z),P(x1,5.07,18.95),P(x0,5.07,18.95),pale)
-  quad(P(25.36,5.07,9.93),P(x1,5.07,9.93),P(x1,5.07,z),P(25.36,5.07,z),pale)
+  const top75=info.hasRayHall?4.578:5.07
+  quad(P(25.36,top75,9.93),P(x1,top75,9.93),P(x1,top75,z),P(25.36,top75,z),pale)
   quad(P(x0,H,18.91),P(x1,H,18.91),P(x1,H,18.95),P(x0,H,18.95),pale)
   // 実測の碁盤状の縦梁。既存の2枚の屋根の勾配は異なる。
   for(const x of [5.61,7.78,9.98,12.12,14.37,16.52,18.68,21.03,23.11,25.36,27.64,29.9]){

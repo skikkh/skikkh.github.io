@@ -1,3 +1,4 @@
+import {mapDetail} from './map-detail.js'
 import {mapPrint} from './panel-print.js'
 import {printedPanel} from './panel-print.js'
 // 光の広場の全体図、周辺図と名称標。会期の案内筐体は歩行判定にも共用する。
@@ -66,7 +67,8 @@ export function eastSigns(scene,light,nav,batch){
   block.add().name='案内設備の角枠と台座'
   shade.add()
 
-  const paper=printedPanel(light,5,mapPrint(nav,hikariDirectory))
+  const print=mapPrint(nav,sample=>frame=>hikariDirectory(sample,frame))()
+  const paper=printedPanel(light,5,print)
   paper.side=T.DoubleSide
   paper.fragmentShader=paper.fragmentShader.replace('vec3 base=tint*col;','vec4 printed=texture2D(tex,U); if(printed.a<.53)discard; vec3 base=printed.rgb;')
     .replace('gl_FragColor=vec4(clamp(haze(result,P)',`
@@ -81,8 +83,10 @@ export function eastSigns(scene,light,nav,batch){
   const art=new T.Mesh(panels,paper)
   art.name='光の広場の地図と名称'
   group.add(art)
+  const readMap=mapDetail(art,light,print,10)
   const [x,z]=table
   return eye=>{
+    readMap(eye)
     const d=(x-eye.x)**2+(z-eye.z)**2
     // 地図と同じ描画にまとめた昇降路の図柄を、反対側の回廊からも残す。
     group.visible=d<160**2&&eye.y<65

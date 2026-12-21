@@ -259,7 +259,7 @@ export async function scenery(scene,light,nav,mobile,ring){
   const updateWest=westPlants(scene,light,'west',-.714)
   const updateUpper=womenCourt(scene,light,'upper',3.156)
   const updateWA=womenCourt(scene,light,'wa',3.156)
-  const updateSeats=seatRows(scene,light,mobile)
+  const updateSeats=seatRows(scene,light,mobile,nav.park.ground)
   const updatePots=philippinePots(scene,light,ring)
   bambooBeds(scene,light,ring,nav.park.ground)
   const updateBritish=britishGarden(scene,light,ring)

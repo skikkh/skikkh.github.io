@@ -106,6 +106,24 @@ export function philippineWalk(scene,light,nav,batch,ring){
   group.name='フィリピン館前の円盤灯'
   scene.add(group)
   rattan(ring,light,batch,group)
+  // 群103。夜の正面左下にある THE PHILIPPINES の浮き文字と右の白い館名。
+  const letters=ring.find(m=>m.userData.group===103&&m.userData.label==='signs')
+  if(letters)letters.material.fragmentShader=letters.material.fragmentShader.replace('if(any(isnan(result))',`
+    if(P.x>204.8&&P.x<209.1&&P.z< -59.3&&P.z> -77.2&&P.y>.38&&P.y<2.17){
+      vec2 q09=P.xz-vec2(202.49118,-55.851433);
+      float u09=dot(q09,vec2(-.210205354,-.977657256));
+      float d09=dot(q09,vec2(.977657256,-.210205354));
+      if(d09>7.07&&d09<7.11&&abs(dot(n.xz,vec2(.977657256,-.210205354)))>.9){
+        if(u09<6.27&&P.y<.94)result+=vec3(.51,.94,1.22)*power;
+        if(u09>14.08){
+          // 85.07秒。上の英字は映像の反射、下の和文は足もとからの白い光。
+          float high09=smoothstep(.88,2.07,P.y);
+          vec3 glow09=mix(vec3(.751,.645,.57),vec3(.047,.027,.112),high09);
+          result+=mix(vec3(.376,.353,.316),glow09,power);
+        }
+      }
+    }
+    if(any(isnan(result))`)
   const y=nav.ground(x,z)
   const matte=light.material(9,null,[1,1,1])
   const put=batch(group,matte),round=batch(group,matte,new T.CylinderGeometry(.5,.5,1,32))
