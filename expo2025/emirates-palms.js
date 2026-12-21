@@ -1,7 +1,8 @@
 // 061　角の51本と同じ局所座標。ガラスを通した点群で上下の断面を照合できた15本。
 import * as T from './lib/three.module.min.js'
 import {emiratesFibres} from './emirates-fibres.js'
-const extra=[[-5.647,-38.505,.600],[-6.653,-36.498,.904],[-1.613,-36.478,.704],[2.357,-36.476,.579],[-3.632,-32.456,.897],[10.422,-23.441,.763],[30.368,-23.439,.788],[28.364,-21.373,.648],[20.327,-20.456,.774],[16.358,-18.450,.598],[26.363,-17.415,.602],[16.372,-14.465,.792],[12.357,-13.439,.618],[.314,-12.486,.892],[-6.705,-4.536,.638]]
+import {emiratesInteriorInfo,emiratesInteriorMat,emiratesInteriorLattice} from './emirates-exhibit.js'
+import {emiratesExtra as extra} from './emirates-interior-data.js'
 export function emiratesPalms(meshes,light){
  const base=meshes.find(m=>m.userData.label==='3-47-0')
  const root=base?.getObjectByName('外装061')
@@ -45,6 +46,7 @@ export function emiratesPalms(meshes,light){
  // 周期は写真からの近似で、屋根そのものの面と勾配は変えない。
  if(!light)return
  emiratesFibres(root,light,p)
+ emiratesInteriorLattice(root,light);emiratesInteriorMat(root,light);emiratesInteriorInfo(root,light)
  const underside=new T.BufferGeometry(),ceiling=[]
  for(const tri of roof)for(const v of tri)ceiling.push(v.x,v.y-.025,v.z)
  underside.setAttribute('position',new T.Float32BufferAttribute(ceiling,3))

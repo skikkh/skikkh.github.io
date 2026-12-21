@@ -54,6 +54,10 @@ function spot(s){
   if(resizeCamera)resize()
   if(s.mode==='show'){cams?.mark(s);return}
   if(show?.active)show.placed()
+  const hasRooms=['P11','P18'].includes(s.code)&&s.mode==='walk'
+  if(hasRooms)insideMenu(s.code)
+  const seats=$('#usaStops')
+  if(seats)seats.hidden=!hasRooms
   $('#title').textContent=s.name
   $('#title').classList.toggle('long',s.name.length>=10)
   $('#zone').textContent=s.zone
@@ -64,7 +68,7 @@ function spot(s){
   $('#air').setAttribute('aria-pressed',String(s.mode==='air'))
   $('#walk').title=(walking?'自動歩行の開始・停止':'地上に降りる')+'（上にスライド、または長押しで速さを変更）'
   if(show?.active)return
-  if(walking&&s.code==='P11'&&s.p?.[0]>207)hint('右の通路からキューブの下を抜け、左にステージ、右にレストラン、奥に庭があります')
+  if(walking&&s.code==='P11'&&s.p?.[0]>207)hint('キューブの下を直進。左に舞台、右にレストラン。展示の入口は舞台左の国章の下です')
   else if(walking)hint(touched?'地面をタップして移動　ドラッグで見回す':'地面をクリック、または W A S D で移動　ドラッグで見回す')
   else if(s.mode==='air')hint(touched?'ドラッグで回転　ピンチで拡大・縮小':'ドラッグで回転　スクロールでズーム')
 }
@@ -89,6 +93,95 @@ function fail(reason){
   $('#fallback').hidden=false
   if(reason)$('#reason').textContent=reason
   message('')
+}
+const observed={"front":["P11",[218.514526,1.67,-44.05772],[186.71993,3.92,-33.826881],63],"stage":["P11",[165.722863,2.83,-28.574491],[166.709918,4.31,-20.156153],64],"restaurant":["P11",[160.448609,2.83,-32.501946],[161.917562,2.47,-36.475144],74],"garden":["P11",[146.803382,2.372636,-21.087994],[176.145379,4.4,-30.45214],63],"music":["P27",[85.834513,1.67,83.381532],[88.63259,3.04,76.927017],57],"cafe":["P27",[94.271181,1.71,77.679547],[96.897471,1.89,70.120275],63],"inside-br":["P26",[113.61382,1.78,80.02085],[115.28205,2.5,71.32274],69],"inside-bg":["S12",[-281.34467,1.94,17.641],[-280.89185,2.1,13.69545],69],"spray":["X02",[4.559733,1.65179,70.279643],[13.395606,1.519073,65.598859],60],"water":["X02",[2.50603,1.67,37.52491],[8.3778,3.93792,45.29529],80],"cradle":["E02",[349.62551,1.61492,-152.7686],[349.60948,1.49827,-154.42194],52],"west":["E10",[332.52372,1.56425,66.52642],[336.43187,1.56196,67.37866],77.56],"mural":["E01",[317.39779,1.14988,-209.64238],[316.80366,0.97703,-208.85681],60.07],"basin":["E02",[310.26685,1.23051,-184.14647],[310.0444,0.98445,-183.20309],59.79],"stage-june":["E02",[306.618,1.46,-173.058],[306.135,1.34,-171.738],42],"entry-us":["P11",[171.800403,2.83,-26.53574],[174.036647,2.71,-19.166798],62],"exhibit":["P11",[175.85805,2.83,-19.149753],[187.232837,2.63,-22.77988],65],"ideas":["P11",[155.7295,5.37,-11.340377],[149.318083,6.31,-9.294251],76],"travel":["P11",[144.01501,5.37,-8.840473],[137.416506,6.4,-6.755633],68],"space":["P11",[155.562552,6.221531569229348,-18.540456],[159.302017,6.33,-15.933983],69],"cube":["P11",[179.741369,6.72,-30.959446],[189.48265,10.41,-34.70857],73],"moon":["P11",[180.126994,6.72,-41.295997],[179.304092,6.3,-44.696796],67],"photos":["P11",[148.704425,4.2399067773224095,-39.6024],[162.796309,3.04,-42.283692],61],"exit-us":["P11",[167.67673,2.83,-39.128112],[172.332252,2.8,-24.606093],59],"notice-us":["P11",[180.031342,6.72,-43.207397],[182.522554,6.45,-44.002438],49],"entry-ae":["P18",[279,1.7,107.8],[275,2.3,103],70],"wood-ae":["P18",[257.8147458,1.69,103.0699014],[253.37280861600001,2.6,106.99046184],68],"objects-ae":["P18",[268.9610826,1.67,100.670073],[263.7215470356,1.35,99.795165486],65],"weave-ae":["P18",[264.86946432,1.67,102.250788],[263.85552408,1.35,100.20825888],70]}
+function enterView(s,key){
+  const camera=Object.hasOwn(observed,key)&&observed[key]
+  if(camera&&camera[0]===s?.code){
+    let [,p,t,fov]=camera
+    const aspect=innerWidth/Math.max(1,innerHeight)
+    if(aspect<.95&&(['P11','P18'].includes(camera[0])||['stage','restaurant','garden','front','music','cafe','inside-br','inside-bg','spray','water'].includes(key))){
+      fov=Math.min(99,2*Math.atan(Math.tan(fov*Math.PI/360)*Math.pow(.95/aspect,.62))*180/Math.PI)
+    }
+    if(key==='notice-us'&&aspect<.8)fov=Math.min(110,2*Math.atan(.484/aspect)*180/Math.PI)
+    if(key==='cradle'){
+      // 板を正面から見て、縦持ちでも左右の縁が入る位置から散策を開始する。
+      const scale=Math.max(1,(1.28/aspect)**.58)
+      const span=aspect*Math.min(Math.tan(48*Math.PI/180),Math.tan(fov*Math.PI/360)*scale)
+      const d=Math.min(4.1,Math.max(1.72,1.304/span))
+      p=[349.496-.056*d,1.67,-154.436+.99843*d]
+      t=[349.496,1.53,-154.436]
+    }else if(key==='mural'&&aspect<.8){
+      // 縦長の画面では壁画と扉の境に視線を向ける。
+      t=[316.646,1.044,-209.006]
+    }
+    go({...s,mode:'walk',p,t,street:[p,t],rise:0,fov})
+  }else go(s)
+}
+
+// 外の通路と上階の通路が重なるため、移動先の目高も指定する。
+function insideMenu(code){
+  const old=$('#usaStops')
+  if(old?.dataset.code===code)return
+  if(old){old.remove();$('#usaPlaces')?.remove()}
+  const usa=code==='P11'
+  const button=(label,style)=>{
+    const b=document.createElement('button')
+    b.type='button'
+    b.textContent=label
+    Object.assign(b.style,style)
+    return b
+  }
+  const open=button(usa?'館内と庭':'館内へ',{padding:'0 12px',fontSize:'13px',height:'36px',borderRadius:'18px',whiteSpace:'nowrap'})
+  open.className='glass'
+  open.id='usaStops'
+  open.dataset.code=code
+  open.setAttribute('aria-haspopup','dialog')
+  open.setAttribute('aria-controls','usaPlaces')
+  $('#others').after(open)
+  const panel=document.createElement('dialog')
+  panel.className='paper'
+  panel.id='usaPlaces'
+  panel.setAttribute('aria-labelledby','usaHeading')
+  const close=$('#notes form').cloneNode(true)
+  const title=document.createElement('h2')
+  title.id='usaHeading'
+  title.textContent='アメリカ館を歩く'
+  const intro=document.createElement('p')
+  intro.textContent='正面右の通路からキューブの下を抜けると中庭です。展示は舞台左の国章の下から入り、上のキューブを渡ってレストランの前へ戻ります。'
+  panel.append(close,title,intro)
+  function choices(section,items){
+    const h=document.createElement('h3')
+    h.textContent=section
+    const buttons=document.createElement('div')
+    Object.assign(buttons.style,{display:'grid',gridTemplateColumns:'repeat(2,minmax(0,1fr))',gap:'8px',margin:'10px 0'})
+    for(const [key,name]of items){
+      const b=button(name,{fontSize:'14px',minHeight:'44px',padding:'9px 3px',borderRadius:'11px',color:'#f7fcff',background:'#103643',lineHeight:'1.4'})
+      b.dataset.usa=key
+      b.onclick=()=>{
+        const venue=chart?.all.find(s=>s.code===code)
+        if(!venue)return
+        panel.close()
+        field?.enable()
+        enterView(venue,key)
+      }
+      buttons.append(b)
+    }
+    panel.append(h,buttons)
+  }
+  if(usa){
+    choices('中庭と庭園',[['front','正面から歩く'],['stage','メインステージ'],['restaurant','レストラン'],['garden','庭の小径']])
+    choices('展示の順路',[['entry-us','国章の下'],['exhibit','導入展示'],['ideas','交流と革新'],['travel','アメリカの旅'],['space','宇宙展示'],['cube','キューブの中'],['moon','月の石'],['notice-us','月の石の解説'],['photos','出口の回廊'],['exit-us','中庭に出る']])
+    const note=document.createElement('p')
+    note.textContent='会期中の順路を参考にしています。キューブは秒読みから地球へ戻る場面を約72秒で再構成しました。ほかの映像は代表場面の静止画です。'
+    panel.append(note)
+  }else if(code==='P18'){
+    title.textContent='UAE館を歩く'
+    intro.textContent='柱の合間を進み、案内板やヤシを編んだ展示に近づけます。'
+    choices('前庭から展示へ',[['entry-ae','前庭の庇'],['wood-ae','ヤシの柱'],['objects-ae','柱と展示'],['weave-ae','案内の近景']])
+  }
+  document.body.append(panel)
+  open.onclick=()=>{nav?.stop();panel.showModal();panel.scrollTop=0}
 }
 function go(s){
   if(!nav||failed||!s)return
@@ -418,27 +511,7 @@ async function start(){
       if(params.has('spot')&&spots[+params.get('spot')-1])go(spots[+params.get('spot')-1])
       if(params.has('venue')){
         const code=params.get('venue'),s=chart.all.find(s=>s.code===code.toUpperCase()||s.code===code)
-        const observed={"front":["P11",[218.514526,1.67,-44.05772],[186.71993,3.92,-33.826881],63],"stage":["P11",[165.722863,2.83,-28.574491],[166.709918,4.31,-20.156153],64],"restaurant":["P11",[160.448609,2.83,-32.501946],[161.917562,2.47,-36.475144],74],"garden":["P11",[146.803382,2.372636,-21.087994],[176.145379,4.4,-30.45214],63],"music":["P27",[85.834513,1.67,83.381532],[88.63259,3.04,76.927017],57],"cafe":["P27",[94.271181,1.71,77.679547],[96.897471,1.89,70.120275],63],"inside-br":["P26",[113.61382,1.78,80.02085],[115.28205,2.5,71.32274],69],"inside-bg":["S12",[-281.34467,1.94,17.641],[-280.89185,2.1,13.69545],69],"spray":["X02",[4.559733,1.65179,70.279643],[13.395606,1.519073,65.598859],60],"water":["X02",[2.50603,1.67,37.52491],[8.3778,3.93792,45.29529],80],"cradle":["E02",[349.62551,1.61492,-152.7686],[349.60948,1.49827,-154.42194],52],"west":["E10",[332.52372,1.56425,66.52642],[336.43187,1.56196,67.37866],77.56],"mural":["E01",[317.39779,1.14988,-209.64238],[316.80366,0.97703,-208.85681],60.07],"basin":["E02",[310.26685,1.23051,-184.14647],[310.0444,0.98445,-183.20309],59.79],"stage-june":["E02",[306.618,1.46,-173.058],[306.135,1.34,-171.738],42]}
-        const key=params.get('view'),camera=Object.hasOwn(observed,key)&&observed[key]
-        if(camera&&camera[0]===s?.code){
-          let [,p,t,fov]=camera
-          const aspect=innerWidth/Math.max(1,innerHeight)
-          if(aspect<.95&&['stage','restaurant','garden','front','music','cafe','inside-br','inside-bg','spray','water'].includes(key)){
-            fov=Math.min(99,2*Math.atan(Math.tan(fov*Math.PI/360)*Math.pow(.95/aspect,.62))*180/Math.PI)
-          }
-          if(key==='cradle'){
-            // 板を正面から見て、縦持ちでも左右の縁が入る位置から散策を開始する。
-            const scale=Math.max(1,(1.28/aspect)**.58)
-            const span=aspect*Math.min(Math.tan(48*Math.PI/180),Math.tan(fov*Math.PI/360)*scale)
-            const d=Math.min(4.1,Math.max(1.72,1.304/span))
-            p=[349.496-.056*d,1.67,-154.436+.99843*d]
-            t=[349.496,1.53,-154.436]
-          }else if(key==='mural'&&aspect<.8){
-            // 縦長の画面では壁画と扉の境に視線を向ける。
-            t=[316.646,1.044,-209.006]
-          }
-          go({...s,mode:'walk',p,t,street:[p,t],rise:0,fov})
-        }else go(s)
+        enterView(s,params.get('view'))
       }
       if(nav.spot?.code==='X04'&&params.has('view'))await lookAtMirror(params.get('view'))
       if(stop)return

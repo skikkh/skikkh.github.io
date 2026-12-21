@@ -21,6 +21,7 @@ import {lifeWay} from './life-entrance.js'
 import {lifeFloor} from './life-hall.js'
 import {rayLevel} from './ray-steps.js'
 import {emiratesCourtBlocked} from './emirates-court-data.js'
+import {emiratesInteriorBlocked,emiratesInteriorEntrance} from './emirates-interior-data.js'
 import {shinePass} from './shine-porch.js'
 import {womenPoolBank} from './women-pool-crown.js'
 import {womenWay} from './women-house.js'
@@ -197,7 +198,9 @@ export function controls(world,canvas,ui){
     return inside
   }
   function ground(x,z){
+    if(emiratesInteriorBlocked(x,z))return false
     if(emiratesCourtBlocked(x,z))return false
+    if(emiratesInteriorEntrance(x,z))return true
     const kuwait=kuwaitWay(x,z)
     if(kuwait!==undefined)return kuwait
     if(aim.mode==='walk'&&x>=258&&x<=274&&z>=233&&z<=246){
@@ -267,7 +270,7 @@ export function controls(world,canvas,ui){
     if(world.eastInner.blocked(x,z))return false
     if(world.eastInner.deck(x,z))return true
     if(world.infinity.level(x,z)!==undefined)return !world.infinity.blocked(x,z)
-    if(world.usa.level(x,z)!==undefined)return !world.usa.blocked(x,z)
+    if(world.usa.level(x,z,aim.base.y)!==undefined)return !world.usa.blocked(x,z,aim.base.y)
     if(world.parkMist.level(x,z)!==undefined)return !world.parkMist.blocked(x,z)
     if(world.entries.rampLevel(x,z)!==undefined)return !world.entries.blocked(x,z)
     if(world.pergola.block(x,z))return false
@@ -293,7 +296,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -454,7 +457,7 @@ export function controls(world,canvas,ui){
     if(Number.isFinite(outer))return outer
     const seat=terraceLevel(x,z)
     if(typeof seat==='number')return seat
-    return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.hill.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z)??world.hill.level(x,z)??world.reborn.level(x,z)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z,aim.base.y)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)

@@ -78,6 +78,8 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   mesh.rotation.y=Math.atan2(-dz,dx)
   mesh.position.set(X,0,Z)
   if(id==='075'){const pane=rayGlass(info,light);if(pane)attachDetail(mesh,pane)}
+  if(id==='075'){const pane=raySeaPane(info,light);if(pane)attachDetail(mesh,pane)}
+  if(id==='075'){const floor=rayLoungeFloor(info,light);if(floor)attachDetail(mesh,floor);const ceiling=rayCeiling(info,light);if(ceiling)attachDetail(mesh,ceiling);const curtain=rayGroundCurtain(info,light);if(curtain)attachDetail(mesh,curtain)}
   meshes.push(mesh)
   if(id==='075')rayTerraces(light.rig,X,Z,dx,dz)
   if(id==='219')forestPanes(meshes,light,mesh,info)
@@ -237,6 +239,8 @@ import {rayFront,rayFinish,rayGlass} from './ray-front.js'
 import {attachDetail} from './detail-assets.js'
 // 075 レイガーデン。RL-out02・03、06OC95993B/C。ガラス戸の並ぶ部分を実測位置まで下げる。
 import {rayStairs,oldPost,opening} from './ray-steps.js'
+import {raySeaWindows,raySeaPane,rayGroundCurtain} from './ray-sea-windows.js'
+import {rayLoungeFloor,rayLoungeSlab,raySeaFrames,rayCeilingCollect,rayCeiling} from './ray-lounge.js'
 function rayHall({meshes,local,quad,face,info,smooth}){
   const g=meshes.find(m=>m.userData.label==='3-57-0')?.geometry
   if(!g?.index)return
@@ -288,6 +292,7 @@ function rayHall({meshes,local,quad,face,info,smooth}){
   const roof=meshes.find(m=>!m.userData.label&&m.geometry?.index?.count===708*3)?.geometry
   if(!roof)return
   const ri=roof.index.array,top=[]
+  const roofStart=info.count()
   for(let j=0;j<ri.length;j+=3){
     const tri=[0,1,2].map(k=>local(roof.attributes.position,ri[j+k]))
     if(!tri.some(q=>q[0]>x0))continue
@@ -300,6 +305,7 @@ function rayHall({meshes,local,quad,face,info,smooth}){
     top.push(j);face(...tri,0xa17856)
   }
   if(frontCount!==31||sideCount!==3||woodCount!==7)return
+  info.rayRoof=[roofStart,info.count()]
   cut.push(...leftPost)
   top.push(...nearPost)
   for(const j of top)ri[j+1]=ri[j+2]=ri[j]
@@ -315,6 +321,8 @@ function rayHall({meshes,local,quad,face,info,smooth}){
   }
   rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth})
   rayStairs({quad,info,smooth})
+  raySeaWindows({meshes,local,info})
+  rayLoungeSlab({meshes,local,face});raySeaFrames({quad,info});rayCeilingCollect({meshes,local,info})
   quad(P(x0,B,z),P(x0,H,z),P(x0,H,18.795),P(x0,B,18.795),0x929394)
   quad(P(x1,B,z),P(x1,H,z),P(x1,H,9.93),P(x1,B,9.93),glass)
   for(const t of [10.01,11.48,12.96])bar(x1-.012,x1+.075,B,H,t-.036,t+.036,steel)

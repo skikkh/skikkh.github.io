@@ -4,6 +4,7 @@ import {batch} from './scenery.js'
 import {emiratesCourtRows as rows} from './emirates-court-data.js'
 import {emiratesSign} from './emirates-sign.js'
 import {emiratesPlates} from './emirates-plates.js'
+import {emiratesFabric} from './emirates-fabric.js'
 
 export function emiratesCourt(root,light){
  root.updateMatrix()
@@ -32,6 +33,7 @@ export function emiratesCourt(root,light){
  const mesh=wood.add()
  mesh.name='P18 前庭の木組み'
  wood.close()
+ emiratesFabric(root,light,rows)
  emiratesSign(root,light)
  emiratesPlates(root,light)
 }

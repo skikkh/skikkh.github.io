@@ -54,6 +54,8 @@ export function rayFinish(g,m,info){
   const a=new Float32Array(g.attributes.position.count*2)
   const spans=info.rayFront
   for(let j=0;j<spans.length-1;j++)for(let i=spans[j][0];i<spans[j+1][0];i++)a[2*i]=spans[j][1]
+  // 実測屋根下面の7三角形だけを識別。構造の面を動かさない。
+  if(info.rayRoof)for(let i=info.rayRoof[0];i<info.rayRoof[1];i++)a[2*i]=-1
   g.setAttribute('uv',new T.BufferAttribute(a,2))
   if(!m.fragmentShader||typeof document==='undefined')return
   // 納入写真の胴の社名・年。図案や細かい行の代作なし。
@@ -127,6 +129,21 @@ export function rayFinish(g,m,info){
       result+=vec3(1.,.921,.861)*(fall75+rim75)*night*(.819+.181*abs(n.y))
           *smoothstep(-.045,.006,P.y-pathH)*(.47+.53*base.g);
     }
+  }
+  if(U.x<-.5){
+    // 外部庇の杉板。板幅・木目は公開写真からの近似、実測値ではない。
+    vec2 rel=P.xz-vec2(286.008,253.556);
+    float across=dot(rel,vec2(-.88448605,.46656664))*8.;
+    float along=dot(rel,vec2(-.46656664,-.88448605));
+    float fw=max(.001,fwidth(across));
+    float seam=(1.-smoothstep(.025,.065+fw*.35,abs(fract(across+.5)-.5)))*(1.-smoothstep(.3,1.,fw));
+    float id=floor(across),tone=fract(sin(id*47.137)*13758.545);
+    float grainPhase=across*19.+.32*sin(along*1.3+id);
+    float detail=1.-smoothstep(.3,1.4,fwidth(grainPhase));
+    float grain=sin(grainPhase)*detail;
+    result*=mix(.94,1.06,tone)*(1.-.19*seam+.035*grain);
+    // 夜の庇に届く暖色の反射光。強さは写真を基にした近似。
+    result+=vec3(.21,.165,.125)*night*(1.-.19*seam+.035*grain);
   }
   if(U.x>.5&&U.x<6.5){
     vec2 rel75=P.xz-vec2(286.008,253.556);

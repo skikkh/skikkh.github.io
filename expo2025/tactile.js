@@ -43,7 +43,7 @@ const 観覧東坂=junctions.push([-29.294,191.904])
 // 246-1・247-2。西交通北そのものの端部。柵前の3枚と手前の2×2枚。
 const 飛行門=junctions.push([-587.44,-678.635])
 const 飛行折れ=junctions.push([-590.21708,-680.50145])
-// 255-0と262-1。中央300mm換算で片側約75mm。既存の分岐番号を維持する。
+// 255-0・262-1。両側に暗い縁。線と分岐で同じ幅にする。
 const 風の縁=-1
 // 254-1、255-0と点群。植込み手前の横列。既存の分岐番号を維持する。
 const 北の植込み前=junctions.push([-600.73413,-650.457])
@@ -92,12 +92,14 @@ const paths={
   東環南二:[[11,[307.953,91.673],[323.70388,96.37160]],[[323.79972,96.40014],[326.34722,97.15857]],[[326.43731,97.18539],日本館案内前]],
   東環南三:[[12,[296.958,159.07],[297.85404,159.45405]],[[297.94220,159.50125],[300.19385,160.70665]],[[300.33314,160.78123],[302.106,161.305],[305.657,162.1314],ホール角,ホール窓口]],
   北外:[[13,[96.461,-291.338],[88.901,-264.494],[84.751,-239.291],[83.731,-239.239],14,[57.993,-243.492],[52.826,-244.183],[48.512,-245.05],[38.688,-247.551],[40.432,-255.471],[50.116,-293.451],[56.6,-302.31],[57.549,-303.574],47]],
-  北内:[[14,[43.38,-174.312]],[[42.998,-173.069],[41.135,-166.525],15]],
+  // 361-0/4、377-0、378-2、379-1、380-3、342-3、427-1/4、347-3、70-4、376-1。
+  // 10 cm格子で黄の弱かった8区間は、赤青差の横断比較と会期の実写から両端を接続。
+  北内:[[14,[43.38,-174.312],[42.998,-173.069],[41.135,-166.525],15]],
   森北:[[[-54.672,-99.819],16,[-52.101,-109.176],[-49.855,-116.089],[-49.349,-116.647],[-20.511,-138.865],[-20.169,-139.557],[-18.087,-146.495],[-3.501,-153.965],[5.587,-161.333],[8.268,-163.74],[9.507,-164.753],[10.734,-165.78],[11.192,-165.951],[26.238,-167.218],[32.004,-165.591],[38.095,-163.616],15,[46.544,-161.213],[46.766,-160.975],[47.82,-155.187],[53.851,-139.609],[54.109,-130.609],[57.79,-119.09],[73.943,-100.95]]],
-  森南:[[[-54.672,-99.819],[-48.599,-91.45],[-41.288,-86.086],[-37.643,-80.245],[-37.602,-79.795],[-38.017,-78.255]],[[-38.434,-76.814],[-39.575,-72.773],[-39.602,-72.015],[-31.443,-51.164],[-31.089,-50.629],[-30.108,-50.317]],[[-28.894,-49.838],[-20.154,-47.31]],[[-18.483,-46.97],[-15.002,-46.053],[-12.904,-45.029],18,[-9.421,-44.646],[2.227,-50.153],[3.24,-50.955],[8.001,-55.667],[10.004,-56.812],[12.161,-57.629],[17.877,-60.275],[20.376,-61.914],[22.837,-64.117],[28.313,-68.274],[40.802,-69.493],[50.357,-72.753],[56.37,-73.671],[57.756,-73.668],[60.243,-74.393],[72.985,-83.735],[74.516,-88.564],17,[74.547,-90.815],[74.469,-94.814],39,[73.943,-100.95]]],
-  森東:[[17,[81.577,-89.003]],[[83.165,-88.779],[89.541,-88.206],[89.963,-88.297],[102.511,-100.839]]],
-  森出口:[[18,[-14.996,-29.971],[-7.895,-12.362],[-7.214,-10.319],[-13.716,11.728]],[[-14.124,13.068],19]],
-  西内:[[[-262.885,-132.422],[-241.429,-126.326],[-235.706,-124.881],[-226.216,-122.047],[-222.321,-121.119],[-200.356,-114.997],[-186.395,-113.96],[-177.436,-113.05],[-173.427,-113.014],[-168.442,-112.619]],[[-166.846,-112.5],[-111.778,-108.469],[-83.575,-108.96],[-69.233,-107.748],[-58.385,-104.576]],[[-57.133,-104.225],16]],
+  森南:[[[-54.672,-99.819],[-48.599,-91.45],[-41.288,-86.086],[-37.643,-80.245],[-37.602,-79.795],[-38.017,-78.255],[-38.434,-76.814],[-39.575,-72.773],[-39.602,-72.015],[-31.443,-51.164],[-31.089,-50.629],[-30.108,-50.317],[-28.894,-49.838],[-20.154,-47.31],[-18.483,-46.97],[-15.002,-46.053],[-12.904,-45.029],18,[-9.421,-44.646],[2.227,-50.153],[3.24,-50.955],[8.001,-55.667],[10.004,-56.812],[12.161,-57.629],[17.877,-60.275],[20.376,-61.914],[22.837,-64.117],[28.313,-68.274],[40.802,-69.493],[50.357,-72.753],[56.37,-73.671],[57.756,-73.668],[60.243,-74.393],[72.985,-83.735],[74.516,-88.564],17,[74.547,-90.815],[74.469,-94.814],39,[73.943,-100.95]]],
+  森東:[[17,[81.577,-89.003],[83.165,-88.779],[89.541,-88.206],[89.963,-88.297],[102.511,-100.839]]],
+  森出口:[[18,[-14.996,-29.971],[-7.895,-12.362],[-7.214,-10.319],[-13.716,11.728],[-14.124,13.068],19]],
+  西内:[[[-262.885,-132.422],[-241.429,-126.326],[-235.706,-124.881],[-226.216,-122.047],[-222.321,-121.119],[-200.356,-114.997],[-186.395,-113.96],[-177.436,-113.05],[-173.427,-113.014],[-168.442,-112.619],[-166.846,-112.5],[-111.778,-108.469],[-83.575,-108.96],[-69.233,-107.748],[-58.385,-104.576],[-57.133,-104.225],16]],
   南西:[[40,[-294.593,61.262],[-284.855,58.976],[-275.071,56.987],[-243.523,71.329],[-241.308,70.888],36,21,[-203.55,60.338],[-188.43,53.985],[-176.703,50.991],[-172.711,49.659],[-159.418,46.328],[-155.692,45.161],[-141.772,41.424],[-126.874,46.149],[-123.84,46.835],[-116.285,49.15],[-108.167,52.009],[-92.54,56.311],[-86.519,58.512],[-84.525,59.514],[-74.97,62.812],20]],
   南西横:[[21,[-222.063,68.208],[-208.567,100.483],[-198.89,122.982],[-198.823,123.495],22,[-203.768,140.071]]],
   観覧下:[[観覧合流,[-89.56788,155.15682],観覧折れ,観覧坂下]],
@@ -173,6 +175,8 @@ paths.西門の続き=[[[-556.561,-231.323],[-555.061,-230.328]]]
 const 北売店前=junctions.push([76.945949,-332.128194])
 paths.北売店前=[[[76.25692,-329.14218],北売店前]]
 const point=i=>typeof i==='number'?junctions[i-1]:i
+// Mori-06・10・11・14・19〜24・71、コモンズB/C前のDaichi16〜19。主列と分岐の灰色の側帯。
+const forestRim=new Set(['北内','森北','森南','森出口','森東','東森枝','西内'])
 const edged=new Set(['西交通北','未来枝','画廊枝','北端枝'])
 // 進行方向を横切る点状ブロックの枚数。踏切08・22・50・74の両側と、
 // 昇降機04・19・33・77・62・52の手前。62は降車時の片側の張り出しから幅を推定。
@@ -185,7 +189,7 @@ function survey(){
     const pos=point(p),key=pos.join(',')
     if(!links.has(key))links.set(key,{pos,arms:[],index:typeof p==='number'?p:0,black:0})
     const join=links.get(key)
-    if((black!==4&&black!==5)||(p!==6&&p!==東案内+1))join.black||=black
+    if(black!==4||(p!==6&&p!==東案内+1))join.black||=black
     const arm={d:direction(pos,point(q)),pos}
     join.arms.push(arm)
     return arm
@@ -194,25 +198,30 @@ function survey(){
     for(const row of rows){
       for(let j=1;j<row.length;j++){
         const p=row[j-1],q=row[j]
+        // 230-4 と 06OC95982C。観覧側の丁字からアンゴラ館側へ。小割の西端の折れまで。
         // 232-1の分岐からnull²西側まで。左右の暗色帯の谷の間は測線で約38cm。
-        const framed=name==='観覧下'||name==='南辺'&&q===観覧合流||name==='白棟横'||(name==='南辺'&&(q===白棟分岐||q===23||q===24||q===38||p===38||p===鏡南分岐||j===row.length-1))||
+        const framed=name==='観覧下'||name==='南辺'&&j>=9&&j<=12||name==='白棟横'||(name==='南辺'&&(q===白棟分岐||q===23||q===24||q===38||p===38||p===鏡南分岐||j===row.length-1))||
           (j===1&&name==='鏡横')||name==='鏡南枝'||
           // 224-1・4と225-1。鏡の北西辺から分岐24まで続く線状列と両側の灰色。
           // 222-1・4と225～227。折れ点の前後とも黄の両脇に灰色の小割が続く。
           // 201-3/4、203-2/3、204-3と206-3。街路の誘導列は屋根下の横列と独立。
           (name==='南北'&&(row[0]===23||row[row.length-1]===24))
-        // Mori-14・Mori-11。コップの脇の折れと森側の直線。縁の見かけ幅は両側とも約90mm。
-        // 113-1・3と123-0・2。中央300mmとした両側比。西の黒縁71mm、東64mm。端の継目と影を含む概算。
-        // B03・E012・B21。中央300mm基準で、外縁の暗い目地を含む灰色の側帯。
-        // 181-0・1・4。折れに接する両側の灰色を中央300mmに対する幅で採る。
-        // 188-0/2 と 189-0/4 の灰縁。北側の折れから190-2/3/4は別幅。
-        const wind=name==='西交通'&&j<=3||name==='西交通北'&&j<=12||name==='北端枝'||name==='未来枝'
-        const black=name==='画廊枝'&&p!==34?0:name==='未来枝'&&q===木壁の前?0:wind?風の縁:name==='西交通北'&&(q===飛行折れ||q===飛行門)?4:(name==='東内'&&(j===4||j===5)||name==='光'&&j===1)?9:name==='東内'&&(j===6||j===7)?10:name==='東内'&&(j===8||j===9)?11:(name==='森東'&&j===3||name==='東内'&&j===1)?8:name==='東内'&&j===2?6:name==='西交通南'&&j===9?7:name==='東門横'||name==='東案内西'?4:name==='東案内東'||(name==='東壁沿'&&q===東案内+2)?5:name==='森北'&&j>=8&&j<=16?3:framed?2:edged.has(name)
-        // 170-4/0 と169-3。両側の暗い見切りは主列の300mmとは別幅。折れの切り口は共通。
+        // 181-0/1/4と188-0/2、189-0。コモンズの前の灰縁はリング際の192-3/4より広い。
+        // 路線の区分は折れの取り合い、端部、排水格子の位置にも使う。材料と幅は下で共有。
+        // 267-0/3、268-0/2/3。黒い両縁は丁字と枝を囲み、白い膜の手前の折れで止まる（271-4・272-1）。
+        const wind=name==='西交通'&&j<=9||name==='暮らし枝'||name==='西交通北'&&j<=12||name==='北端枝'||name==='未来枝'
+        const black=name==='画廊枝'&&p!==34||name==='未来枝'&&q===木壁の前?0:
+          wind?風の縁:name==='西交通北'&&(q===飛行折れ||q===飛行門)?4:
+          name==='東内'&&j<=5||name==='森東'&&j===5||name==='光'&&j===1?9:
+          name==='東内'&&(j===6||j===7)?10:name==='東内'&&(j===8||j===9)?11:
+          name==='西交通南'&&j===9?2:
+          name==='東門横'||name==='東案内西'||name==='東案内東'||name==='東壁沿'&&q===東案内+2?4:
+          forestRim.has(name)?3:framed?2:edged.has(name)
+        // 172-1/3・173-3。仏館前の折れを挟む2本と北側の柵の下も同じ暗色。170-4/0 と169-3。両側の暗い見切りは主列の300mmとは別幅。折れの切り口は共通。
         const westBorder=name==='球体北'||name==='西店舗'||name==='西門東'||name==='西路'&&(
           row[0][0]===-555.061&&j>=4||row[0][0]===-413.102&&j<=2)
-        const trim=westBorder?2:(name==='東門北'&&(p===8||q===8))||name==='東門北西'?2:name==='東門北東'?(j<3?2:-2):name==='東環口'&&j>=6?2:name==='光'&&j>=6&&j<=8?-2:black
-        runs.push({a:add(p,q,trim),b:add(q,p,trim),black:trim||name==='暮らし枝'})
+        const trim=westBorder?2:(name==='東門北'&&(p===8||q===8))||name==='東門北西'?2:name==='東門北東'?(j<3?2:-2):name==='東環口'&&j>=6?2:name==='光'&&j>=2&&j<=8?true:black
+        runs.push({a:add(p,q,trim),b:add(q,p,trim),black:trim})
       }
     }
   }
@@ -303,7 +312,7 @@ function survey(){
     [[-145.967,31.013],axis(-24.52),10,0],
     [plus(corner,diagonal,-1.2),diagonal,8,-miter],
     [plus(corner,straight,2.55),straight,17,miter]
-  ])pads.push({pos,lateral,along:[lateral[1],-lateral[0]],tiles,detached:true,cut})
+  ])pads.push({pos,lateral,along:[lateral[1],-lateral[0]],tiles,detached:true,cut,stock:slopeTone})
   return {pads,runs}
 }
 
@@ -313,18 +322,16 @@ warningRows.set(ブラジル東,3)
 warningRows.set(木館前,5)
 warningRows.set(北売店前,3)
 
-// 各面の接地高を散策側の関数から取る。主材の色は sRGB の頂点色。
-const ochre=[217,173,91],face=[223,179,97],edge=[160,112,62]
-const rib=[231,189,108],foot=[183,132,68],blackEdge=[49,47,44]
-// いのちパークの小割の上。231-0、231-2、231-4、232-1の淡い黄土色。
-// 暗い縁材・表示域は従来どおり。両端は測点の外で段階的に既存色に戻す。
-const inochiTile=new Map([
-  [ochre,[187,160,157]],[face,[193,165,163]],[rib,[203,174,172]],
-  [foot,[156,128,125]],[edge,[141,115,113]]
-])
-const playEdge=[54,56,74]
-// 直射の強さを残し、突条・面・面取りを別に調整。
-const playTone=new Map([[ochre,[176,149,149]],[face,[181,156,155]],[rib,[187,161,160]],[foot,[138,111,115]],[edge,[127,103,108]]])
+// 協会の施設整備ガイドライン G-8〜10、172-1/3、173-3、230-3/4、231-0。
+// 同じ列の線状・点状・遠景は同じ素材。写真の夕空や日陰の青みを反射色に重ねない。
+// 突条の頂面と根元、面取り、線と点の間に見える下地を区別する。
+const ochre=[175,144,111],face=[178,147,114],edge=[133,101,73]
+const rib=[185,154,120],foot=[149,118,84],blackEdge=[49,47,44]
+// 726-0、741、754。木床上の淡い板。進歩07の独立した警告列には別の黄土色。
+const deckTone=new Map([[ochre,[150,132,94]],[face,[153,135,97]],[rib,[161,142,102]],
+  [foot,[124,101,69]],[edge,[113,87,61]]])
+const slopeTone=new Map([[ochre,[203,149,104]],[face,[209,155,110]],[rib,[217,165,121]],
+  [foot,[169,108,81]],[edge,[146,88,75]]])
 // 広場側の横断蓋は既存の gate-approach.js の上端+12mm。両端を1枚でまたぐ。
 function crossingLip(x,z){
   // 東坂手前のすり付け。架台の高さを敷材に合わせる。
@@ -356,217 +363,8 @@ function batch(ground,upper=false){
   function point(p,h,color){
     const [x,z]=p
     xyz.push(x,(upper?(ground(x,z)??p[3]):ground(x,z))+h+(upper?(p[2]??0):crossingLip(x,z)),z)
-    if(upper){
-      // 木床上の基板・突起。乗場と降り口まで同じ配合。地上の色は下で区別する。
-      rgb.push(color[0]*.674,color[1]*.785,color[2]*.82+59)
-    }
-    else if(x>233.65&&x<311.08&&z> -36.5&&z<1.5&&playTone.has(color)){
-      rgb.push(...playTone.get(color))
-    }
-    // 6-1〜3、7-3/4。南東の最初の折れで両側の配合がゼロになり、遠方も含め元の強い黄に戻るのを防ぐ。
-    else if(x>2.146&&x<19.434&&z>74&&z<79&&inochiTile.has(color)&&
-      Math.abs(z-78.014-(x-15.824)*(x<15.824?4.624/20.284:3.176/14.864))<.185){
-      const local=inochiTile.get(color)
-      const west=Math.max(0,Math.min(1,(4.37-x)/2.224))
-      const east=Math.max(0,Math.min(1,(x-12.84)/6.594))
-      rgb.push(Math.round(local[0]-44+4*east+50*west),
-               Math.round(local[1]-27+east+31*west),
-               Math.round(local[2]-13+2*east+18*west))
-    }
-    // 7-2/3、8-3/4、9-1、10-1/2、11-1/3、12-2/3/4。13-0/3/4。オーストリア館前の折れを通る黄土色の線と横列。
-    else if(x>15.824&&x<144.4&&z>77.78&&z<130.25&&inochiTile.has(color)&&
-      Math.abs(z-(x<94.362?81.19+(x-30.688)*(x<30.688?3.176/14.864:16.171/63.674):
-        x<107.836?97.361+(x-94.362)*5.353/13.474:
-        x<126.397?102.714+(x-107.836)*10.441/18.561:
-        x<137.97?113.155+(x-126.397)*8.569/11.573:121.724+(x-137.97)*12.359/10.288))<.531){
-      const w=Math.max(0,Math.min(1,(x-15.824)/3.61))
-      const local=inochiTile.get(color)
-      const cool=Math.max(0,Math.min(1,(x-45)/32))
-      const east=Math.max(0,Math.min(1,(x-85)/6))
-      // 14-1・4。左折の先は下流の色に戻す。元の黄色へ戻すと強い黄が一度だけ挟まる。
-      if(x>140.36){
-        const q=Math.min(1,(x-140.36)/4.04)
-        const t=Math.min(1,(z-116)/17)
-        rgb.push(Math.round((local[0]-38)*(1-q)+color[0]*(1-.326*t)*q),
-                 Math.round((local[1]-15)*(1-q)+color[1]*(1-.21*t)*q),
-                 Math.round((local[2]-10)*(1-q)+(color[2]*(1-.2*t)+66*t)*q))
-      }else{
-        rgb.push(Math.round(color[0]+(local[0]-40-8*cool+10*east-color[0])*w),
-                 Math.round(color[1]+(local[1]-26+11*east-color[1])*w),
-                 Math.round(color[2]+(local[2]-11+5*cool-4*east-color[2])*w))
-      }
-    }
-    else if(inochiTile.has(color)&&x>206.56&&x<292.245&&z> -105.2&&z< -85.42){
-      // 屋外の薄い黄土。撮影時の影と凹凸の色は分け、調査端で戻す。
-      const w=Math.max(0,Math.min(1,(x-206.67)/2.14,(292.14-x)/4.1,(-85.42-z)/2.03))
-      rgb.push(Math.round(color[0]*(1-.341*w)),Math.round(color[1]*(1-.211*w)),Math.round(color[2]+53*w))
-    }
-    else if(inochiTile.has(color)&&x>89.96&&x<=127&&z> -101.1&&z< -88.29){
-      // 181-0・1・4。折れ前と直線で見える黄土。端と既存の東側へつなぐ。
-      const w=Math.max(0,Math.min(1,(x-89.96)/2.68,(127-x)/10.))
-      const k=Math.max(0,Math.min(1,(x-102.1)/4.))
-      rgb.push(Math.round(color[0]*(1-(.372+.087*k)*w)),Math.round(color[1]*(1-(.261+.072*k)*w)),Math.round(color[2]+(40-10*k)*w))
-    }
-    else if(inochiTile.has(color)&&((x>127&&x<176&&z> -101&&z< -91)||(x> -689&&x< -670&&z> -365&&z< -315))){
-      // 250329_054・183。通路によって下地の照りと帯の青みが異なる。
-      const side=x>0
-      const t=side?Math.min(1,(x-127)/12,(176-x)/12):Math.min(1,(z+365)/14,(-315-z)/11)
-      rgb.push(Math.round(color[0]*(1-(side?.046:-.076)*t)),Math.round(color[1]*(1+(side?.008:.235)*t)),Math.round(color[2]+(side?46:104)*t))
-    }
-    else if(x> -153.71&&x< -137.5&&z>27.81&&z<32.91&&inochiTile.has(color)){
-      // 進歩07とC01。園路より濃い黄土色。面取りと突条の差はそのまま。
-      rgb.push(color[0]-14,color[1]-24,color[2]+13)
-    }
-    else if(x>100.55&&x<112.3&&z>83.44&&z<97.82&&inochiTile.has(color)){
-      // 11-4の横列と直進部。前面の灰色に対して黄土の強い独立帯。
-      const local=inochiTile.get(color)
-      rgb.push(local[0]-37,local[1]-31,local[2]-44)
-    }
-    else if(x>433.53&&(x<467.47||x<=510.&&z> -182.7&&z< -138.16)&&z> -242.1&&z< -122.04&&(inochiTile.has(color)||color===signatureEdge)){
-      // 148-2/3/4・158-0。厚みを含む中心幅300mm、隣接する細長い小割と同じ光の下の灰縁。
-      const m=x<466.?Math.max(0,Math.min(1,(-z-147.)/13.)):0
-      const tone=color===signatureEdge?[129,132,158]:inochiTile.get(color)
-      const a=Math.max(0,Math.min(1,(-z-122.04)*.32))
-      for(let i=0;i<3;i++)rgb.push(Math.round(color[i]+a*(tone[i]-color[i]-(color===signatureEdge?m*9:0))))
-    }
-    else if(((x>301.62&&x<331.05&&z> -158.89&&z< -131.69)||(x>298.96&&x<333.5&&z<= -158.89&&z> -239.4))&&(inochiTile.has(color)||color===signatureEdge)){
-      // 145-0・3・4。75mmの灰色を既存の目地込みで合わせる。
-      const tone=color===signatureEdge?[123,131,154]:inochiTile.get(color)
-      // 木館と共創前の4K散策35・39・46秒。同じ敷材の上を通る直線。濃淡と突条の差を残す。
-      const s=.28497956*(x-304.537257)-.95853359*(z+173.419919)
-      const t=.95853359*(x-304.537257)+.28497956*(z+173.419919)
-      if(Math.abs(t)<.228&&s>0&&s<42.83){
-        const a=Math.min(1,s/4,(42.83-s)/5)
-        const c=color===signatureEdge
-        rgb.push(tone[0]+Math.round(a*(c?15:6)),tone[1]+Math.round(a*(c?17:28)),tone[2]+Math.round(a*(c?12:21)))
-      }else rgb.push(...tone)
-    }
-    else if(x>454&&x<620&&z> -129&&z< -35&&(inochiTile.has(color)||color===blackEdge)){
-      const w=Math.max(0,Math.min(1,(x-454)/14,(620-x)/15,(z+129)/19,(-35-z)/12))
-      const t=Math.min(1,Math.max(0,(x-482)/24))
-      const inSun=Math.min(1,Math.max(0,(x-519)/3),Math.max(0,(583-x)/4))
-      const crossing=Math.min(1,Math.max(0,(x-581)/7))
-      const paving=Math.max(Math.min(1,Math.max(0,(477.315-x)*2)),Math.min(1,Math.max(0,(x-523)/5)))
-      const door=Math.min(1,Math.max(0,(x-481)/4),Math.max(0,(499-x)/5))
-      if(color===blackEdge)rgb.push(Math.round(49+w*(-5+13*t-10*door+39*paving)),Math.round(47+w*(-1+12*t-5*door+44*paving)),Math.round(44+w*(15+6*t-12*door+58*paving)))
-      else rgb.push(Math.round(color[0]*(1-(.342-.099*t+.041*door+.104*inSun+.16*crossing)*w)),Math.round(color[1]*(1-(.288-.032*t+.026*door+.016*inSun+.071*crossing)*w)),Math.round(color[2]+w*(35-8*t-6*door+15*inSun+19*crossing)))
-    }
-    else if(x> -18.33&&x<38.35&&z> -167.5&&z< -146.2&&(inochiTile.has(color)||color===forestEdge)){
-      const t=Math.max(0,Math.min(1,(x-5.7)/6.3))
-      if(color===forestEdge)rgb.push(Math.round(91+10*t),Math.round(101+6*t),Math.round(128+3*t))
-      else rgb.push(Math.round(color[0]*(.559+.047*t)),Math.round(color[1]*(.672+.042*t)),Math.round(color[2]*.81+49+7*t))
-    }else if(x>91&&x<180&&z>116&&z<224&&inochiTile.has(color)){
-      // 35-4/0/3・36-0。角と短辺は淡い黄土色。北の敷材の色から接続する。
-      const south=Math.min(1,Math.max(0,(z-187)/9),Math.max(0,(224-z)/13),Math.max(0,(x-91)/7),Math.max(0,(135-x)/11))
-      const t=Math.max(0,Math.min(1,(x-100)/11,(180-x)/13,(z-116)/17,(204-z)/12))*(1-south)
-      rgb.push(Math.round(color[0]*(1-.326*t-0.150*south)),Math.round(color[1]*(1-.21*t-0.139*south)),Math.round(color[2]*(1-.2*t-0.160*south)+66*t+61.0*south))
-    }else if(x> -54.04&&x< -52.66&&z>74.786&&z<102.474&&(inochiTile.has(color)||color===signatureEdge)){
-      // 207-2・3、208-3。西の直線のみ。両端は既設の北・南の値へ戻す。
-      const north=Math.max(0,1-(z-74.786)/3.3),south=Math.max(0,1-(102.474-z)/5.8)
-      const grey=color===signatureEdge,tone=grey?[111,116,142]:inochiTile.get(color)
-      for(let i=0;i<3;i++){
-        const v=grey?tone[i]:tone[i]-[23,10,2][i]-north*[12,18,36][i]
-        const end=grey?[142,145,170][i]:color[i]+.84*(tone[i]-color[i])+[4,-6,2][i]
-        rgb.push(Math.round(v+(end-v)*south))
-      }
-    }else if(x> -52.6&&x< -46.6&&z>45.77&&z<49.9&&inochiTile.has(color)&&
-      (x+53.232)*.849881+(z-47.482)*.526975<6.014){
-      rgb.push(color[0]+6,color[1]-12,color[2]+3)
-    }else if(x> -74.97&&x< -4.2&&z>24.1&&z<78&&(x< -35||z<38.8)&&(inochiTile.has(color)||color===signatureEdge)){
-      const level=Math.min(1,(x+74.97)/3.52,(-4.2-x)/3,(z-24.1)/2.9,(78-z)/3)
-      const tone=color===signatureEdge?[111,116,142]:inochiTile.get(color)
-      // 201-3の外半値と中央色。幅は既存の各75mmを維持し、明度の落ち方を合わせる。
-      const map=Math.max(0,Math.min(1,(x+21)/3,(-5-x)/3,(39-z)/2))
-      // 201-4、216-2、229-4。東の折れまで同一の線状列。区画の切れ目で既定の黄を一度だけ挟まない。
-      const bend=x> -7.2&&z>36.13&&z<38.8
-      const ramp=bend?Math.max(0,Math.min(1,(z-36.25)/4)):0
-      for(let k=0;k<3;k++){
-        const bias=color===signatureEdge?-[5,7,6][k]*map:[35,28,38][k]+[22,10,-7][k]*map
-        // 続く区間の板面と灰縁の配合を共有。別種の警告面と縁の幅は変えない。
-        const next=!bend?color[k]:color===signatureEdge?[142,145,170][k]-[32,32,38][k]*ramp:
-          tone[k]+[6,4,5][k]-[23,23,21][k]-[40,27,19][k]*ramp
-        rgb.push(Math.round(next+(tone[k]-bias-next)*level))
-      }
-    }else if(color===signatureJoint&&z>86&&z<103&&x> -20&&x< -8.4){
-      // 226-4・1の縁。幅4mmの外側の継ぎ目は日中の濃い黒を抑える。
-      const w=chainWeight(chainAxis(x,z))
-      rgb.push(Math.round(color[0]+40*w),Math.round(color[1]+40*w),Math.round(color[2]+45*w))
-    }else if(color===signatureEdge&&z>36.13&&z<127&&x> -57&&x< -2.22){
-      const middle=Math.min(1,Math.max(0,Math.min((z-81)/9,(127-z)/8,(x+52)/8)))
-      const front=Math.max(0,Math.min(1,(z-36.25)/4,(63.4-z)/5))
-      // 229-4・1。入口の北と南で、縁と黄土色の見えの差を別々に吸収する。
-      const along=x> -3.25&&x< -2.22?Math.max(0,Math.min(1,(z-39.55)/4.5,(61.0-z)/4.5)):0
-      const south=Math.max(0,Math.min(1,(z-48.1)/4.3))
-      const t=chainAxis(x,z),w=chainWeight(t),h=Math.max(0,Math.min(1,(t-5.3)/7.6))
-      rgb.push(Math.round(142-22*middle-32*front-along*(26-14*south)+w*(11*h-3)),Math.round(145-20*middle-32*front-along*(24-14*south)+w*(11*h-4)),Math.round(170-17*middle-38*front-along*(27-16*south)+w*(14*h-9)))
-    }else if(inochiTile.has(color)&&z>36.13&&z<127&&((x> -35&&x< -2.22)||(x>=-2.58&&x<15.824&&Math.abs(z-.2272*x-74.405)<.23)||(x> -56&&x< -53&&z>102.46))){
-      // 鏡へ下る側と動的平衡館前の黄土色。南では従来の分岐の測色値に接続。
-      const target=inochiTile.get(color)
-      const fade=Math.max(0,Math.min(1,(z-36.13)/2.5,(15.824-x)/3,(127-z)/3))
-      const west=x< -53
-      const mix=west?.84:1
-      const t=chainAxis(x,z),w=chainWeight(t),h=Math.max(0,Math.min(1,(t-5.11)/6.2))
-      const ramp=Math.max(0,Math.min(1,(z-118)/9))
-      const along=x> -3.25&&x< -2.22?Math.max(0,Math.min(1,(z-39.55)/4.5,(61.0-z)/4.5)):0
-      const south=Math.max(0,Math.min(1,(z-48.1)/4.3))
-      for(let i=0;i<3;i++){
-        const old=color[i]+(target[i]-color[i])*ramp
-        const middle=Math.max(0,Math.min(1,(z-81)/10,(127-z)/10))
-        const bias=west?[4,-6,2][i]:[6,4,5][i]-[21,13,8][i]*middle
-        // 228-3・227-2。いのちの未来南の横断部。陰から日向に出る側の黄土色。
-        const east=Math.abs(z-.22722*x-74.418)<.22?Math.max(0,Math.min(1,(x+1.65)/1.4,(2.146-x)/.337)):0
-        const shade=w*([-28,-18,-16][i]+[11,14,15][i]*h+(color===foot?16:color===edge?8:0))
-        const surface=color[i]+(target[i]-color[i])*mix+bias-east*[19,18,20][i]+shade
-        const bend=Math.max(0,Math.min(1,(77.8-z)/4,(2.2-x)/4))
-        const front=Math.max(0,Math.min(1,(z-36.25)/4,(63.4-z)/5))
-        rgb.push(Math.round(old+(surface-old-[23,23,21][i]*bend-[40,27,19][i]*front-along*([21,8,14][i]-[14,15,18][i]*south))*fade))
-      }
-    }else if(x> -674&&x< -590&&z> -672&&z< -550&&inochiTile.has(color)){
-      // 254-4、255-0、256-2、262-1。横断の点状列と木壁前の枝も同じ配合。格納庫前の既設色へつなぐ。
-      const d=-.55652887*(x+579.94689)+.83082827*(z+680.955632)
-      const w=Math.max(0,Math.min(1,(d-13.32)/4.5,(158.15-d)/4.5))
-      const ref=inochiTile.get(color)
-      // 254-1と254-4の両面。北側の淡い橙から分岐32の手前で既存色へ続ける。
-      const pale=Math.max(0,Math.min(1,(d-17.5)/5,(40.78-d)/5.4))
-      // 263-0/2、266-4、267-0/3の淡橙。影の濃さは昼夜の光源に従う。
-      const south=Math.max(0,Math.min(1,(d-101.7)/5))
-      for(let i=0;i<3;i++)rgb.push(Math.round(color[i]+w*(ref[i]-color[i]+[19,-8,-11][i]+pale*[-7,5,23][i]+south*[-26,-11,-11][i])))
-    }else if(x> -674&&x< -642&&z> -607&&z< -550&&color===blackEdge){
-      const d=-.55652887*(x+579.94689)+.83082827*(z+680.955632)
-      const w=Math.max(0,Math.min(1,(d-101.7)/5,(158.15-d)/4.5))
-      rgb.push(49+Math.round(w*14),47+Math.round(w*8),44+Math.round(w*19))
-    }else if(x> -595.5&&x< -585&&z> -682&&z< -672&&inochiTile.has(color)){
-      const ref=inochiTile.get(color),w=Math.min(1,(-z-672)/3.2)
-      for(let i=0;i<3;i++)rgb.push(Math.round(color[i]+w*(ref[i]-color[i]+[42,35,22][i])))
-    }else if(x> -32&&x< -25&&z>177.32&&z<193.54&&(inochiTile.has(color)||color===signatureEdge)){
-      // 244-3。黄土と灰縁を別に調整。鏡側の既設へは段階的につなぐ。
-      const w=Math.min(1,(z-177.32)/3)
-      const ref=inochiTile.get(color)||color
-      for(let i=0;i<3;i++)rgb.push(Math.round(ref[i]+w*(color===signatureEdge?[-42,-45,-51][i]:[-6,-18,-37][i])))
-    }else if(x> -98&&x< -88&&z>151&&z<174&&(inochiTile.has(color)||color===signatureEdge)){
-      // 240-2の折れと線。既設の南辺までに旧配合へ戻す。
-      const a=Math.min(1,(z-151)/4)
-      const ref=inochiTile.get(color)||color
-      for(let i=0;i<3;i++)rgb.push(Math.round(ref[i]+a*(color===signatureEdge?[-41,-48,-55][i]:[1,-16,-42][i])))
-    }else if(x> -108&&x<2&&z>118&&z<193){
-      const local=inochiTile.get(color)
-      const t=Math.min(1,(x+108)/12,(2-x)/12,(z-118)/9,(193-z)/11)
-      // 231-0・2・4の三方向。角で急に変わらないよう、分岐から各方へ測色差をなじませる。
-      if((local||color===signatureEdge)&&x> -86&&x< -44&&z>128&&z<149){
-        const ramp=a=>Math.max(0,Math.min(1,a))
-        const fade=ramp(Math.min(x+86,-44-x,z-128,149-z)/3)
-        const w=ramp((-68.74-x)/2.7)*fade
-        const e=ramp((x+68.74)/2.1)*ramp((140.1-z)/1.6)*fade
-        const far=ramp((x+63)/6)*fade
-        const b=ramp((z-139.5)/2.1)*ramp((x+69.1)/1.2)*ramp((-64-x)/2.5)*fade
-        if(local)rgb.push(Math.round(local[0]+14*w+6*far-4*b),Math.round(local[1]+3*w+e+1*far),Math.round(local[2]+4*b-w))
-        else{
-          const k=e*(1-far)
-          rgb.push(Math.round(color[0]+2*w-7*k),Math.round(color[1]+w-5*k),Math.round(color[2]+w-4*k-2*b))
-        }
-      }else if(local)for(let i=0;i<3;i++)rgb.push(Math.round(color[i]*(1-t)+local[i]*t))
-      else rgb.push(...color)
-    }else rgb.push(...color)
+    const tone=upper?deckTone.get(color):null
+    rgb.push(...(tone||color))
     return xyz.length/3-1
   }
   function plane(frame,a,b,c,d,y,color){
@@ -602,11 +400,11 @@ function batch(ground,upper=false){
       indices.push(i+a,i+c,i+c+d,i+a,i+c+d,i+b,i+b,i+c+d,i+c+2*d)
     }
   }
-  function dome(frame,x,z,stud=null){
+  function dome(frame,x,z,stud=null,stock=null){
     const i=xyz.length/3
     for(let j=0;j<2;j++){
       const r=j?.006:.011
-      for(const [u,v] of circle)point(frame(x+r*u,z+r*v),stud?(j?.005:.0001):(j?.008:.003),stud?stud[j]:j?rib:foot)
+      for(const [u,v] of circle)point(frame(x+r*u,z+r*v),stud?(j?.005:.0001):(j?.008:.003),stud?stud[j]:stock?stock.get(j?rib:foot):j?rib:foot)
     }
     const n=circle.length
     for(let j=0;j<n;j++){
@@ -798,8 +596,14 @@ function batch(ground,upper=false){
 }
 const circle=Array.from({length:12},(_,i)=>[Math.cos(i*Math.PI/6),-Math.sin(i*Math.PI/6)])
 // 231-0/2/4・232-1と06OC95982C/D。中央300mm、両側各75mmの灰色の縁。
-const signatureEdge=[148,150,175],signatureJoint=[77,79,96]
-const islandEdge=[108,112,137],commonsEdge=[104,108,139],forestEdge=[98,106,132],leafEdge=[146,136,157],noteEdge=[147,141,162]
+// 225-1・226-4、森の園路、181-0/4、188-0、190-4、192-3/4。
+// 左右の敷材自体は同色。通常幅を基準に、広い区間、リングに入る前の狭い区間を分ける。
+const greyEdge=[114,118,143],signatureJoint=[77,79,96]
+const regular=.075,wideStone=.090,commonsStone=.105,narrowStone=.055
+const greyWidths=new Map([[2,regular],[3,wideStone],[9,commonsStone],[10,regular],[11,narrowStone]])
+// 300mmの黄を尺度にした片側の暗色帯。170・172で約61、風で約69、113・123で約66mm。
+// 画素の境界・目地を含む見かけの差をならし、全て同じ65mmの近似とする。
+const darkWidth=.065
 // 158-0/2/3。点群の暗部と写真の外周を別に測定。1・3は灰縁も同じ多角形で切り欠く。
 const eastRims=[
   [439.363,-158.5281,.321,.425,0],
@@ -819,6 +623,8 @@ function socketGuide(g,run,near){
   lineSurface(g,run,near)
   for(const disk of [eastRims[0],eastRims[2]])g.notch(begin,disk)
 }
+const trimColor=kind=>greyWidths.has(kind)?greyEdge:blackEdge
+const trimWidth=kind=>kind?(greyWidths.get(kind)??darkWidth):0
 function lineSurface(g,run,near){
   const {frame:baseFrame,step,count,black}=run
   // 188-0。分岐の南側で線状列が細い排水格子に突き当たる。面と突起を同じ位置で切る。
@@ -828,12 +634,11 @@ function lineSurface(g,run,near){
     lineSurface(g,{...run,slot:0,count:count-2,frame:(s,w)=>baseFrame(s<step?b+s*(3*step-b)/step:2*step+s,w)},near)
     return
   }
-  // 229-1・4の両側。入口前だけ灰縁を91mmにし、折れの前と南の狭い縁へ戻す。
-  // 通信館の縁は158-0・159-1で幅84mm、148では75mm。線状列の幅は一定。
+  // 229-1/4、226-4と通信館158-0・159-1の広がり。線状列の幅は一定。
   const frame=black===2&&baseFrame(0,0)[0]>433.53&&baseFrame(0,0)[0]<466.?(s,w)=>{
     const z=baseFrame(s,0)[1]
     const t=Math.max(0,Math.min(1,(-z-147.)/13.,(z+195.18)/.30))
-    return baseFrame(s,w+Math.sign(w)*.12*t*Math.max(0,Math.abs(w)-.15))
+    return baseFrame(s,w+Math.sign(w)*(wideStone-regular)*t*Math.min(1,Math.max(0,Math.abs(w)-.15)/(regular-.004)))
   }:black>=9?(s,w)=>{
     const p=baseFrame(s,w)
     if(Math.abs(w)<=.15)return p
@@ -841,23 +646,21 @@ function lineSurface(g,run,near){
     const taper=Math.min(1,Math.max(0,(p[0]-239.)/3.65))
     // 192-3/4の分岐の手前は各約60mm。端の両側で幅を合わせる。
     const end=Math.min(1,Math.max(0,(p[0]-263.45)/2.07))
-    const width=.15+(Math.abs(w)-.15)*(black===9?1.-.017/.101*taper:black===10?1.-.026/.084*end:1.)
+    const shrink=black===9?(commonsStone-regular)*taper:black===10?(regular-narrowStone)*end:0
+    const width=Math.abs(w)-shrink
     return baseFrame(s,Math.sign(w)*width)
   }:black!==2?baseFrame:(s,w)=>{
     const p=baseFrame(s,w)
     if(Math.abs(w)<=.15)return p
     const span=chainAxis(p[0],p[1])
     if(span){
-      const hill=(p[0]+7.952)*.85254759+(p[1]-84.776)*.52264961>0
-      const width=hill?.010:.007-.007*Math.max(0,Math.min(1,(span-9.5)/4))
-      return baseFrame(s,w+Math.sign(w)*Math.min(1,(Math.abs(w)-.15)/.071)*chainWeight(span)*width)
+      return baseFrame(s,w+Math.sign(w)*chainWeight(span)*(wideStone-regular))
     }
     if(p[0]< -3.25||p[0]> -2.20||p[1]<=39.53||p[1]>=61.1)return p
     const taper=Math.min(1,(p[1]-39.53)/2,(61.1-p[1])/3)
-    return baseFrame(s,w+Math.sign(w)*Math.min(1,(Math.abs(w)-.15)/.071)*.016*taper)
+    return baseFrame(s,w+Math.sign(w)*(wideStone-regular)*taper)
   }
-  const edging=black===-2?playEdge:black>=9?islandEdge:black===8?commonsEdge:black===6?leafEdge:black===7?noteEdge:black===3?forestEdge:black===2?signatureEdge:blackEdge
-  const border=black===-2?.060:black===風の縁?.075:black===9?.101:black===10?.084:black===11?.058:black===8?.112:black===6?.079:black===7?.075:black===3?.09:black===2?.075:black===4?.071:black===5?.064:black?.052:0
+  const edging=trimColor(black),border=trimWidth(black)
   if(!near){
     const w=.15
     // 同じ高さが続く区間は端の切り口を保って面を統合。勾配があれば枚ごとに採る。
@@ -871,8 +674,12 @@ function lineSurface(g,run,near){
         if(g.ground(...frame(j*step,v))!==h){flat=false;break}
       }
     }
+    // 直線・一定幅の水平な下地は10m区画をまたぐ途中の切り口まで1面にする。
+    // 路線の始終端は斜めの切り口に対応する2枚を残す。木床は円弧のまま。
+    const straight=flat&&frame===baseFrame&&run.first!==undefined&&start[0]<708
+    const from=straight&&!run.first?0:2,to=straight&&!run.last?count:count-2
     for(let i=0;i<count;){
-      const next=flat&&i>1&&i<count-2?(black===9||black===10?Math.min(i+4,count-2):southLine?Math.min(i<8?8:i+3,count-2):black===2?Math.min(i+8,count-2):count-2):i+1
+      const next=straight&&i>=from&&i<to?to:flat&&i>1&&i<count-2?(black===9||black===10?Math.min(i+4,count-2):southLine?Math.min(i<8?8:i+3,count-2):black===2?Math.min(i+8,count-2):count-2):i+1
       const a=step*i,b=step*next
       i=next
       if(relief){
@@ -893,7 +700,7 @@ function lineSurface(g,run,near){
         continue
       }
       g.plane(frame,a,b,-w,w,.0016,ochre)
-      if(black===2||black===3||black===6||black===7||black>=8){
+      if(greyWidths.has(black)){
         // 外側の目地も各縁幅に含める。地面側の面と同じメッシュにまとめる。
         const outer=w+border,join=outer-.004
         g.plane(frame,a,b,-outer,-join,.0016,signatureJoint)
@@ -922,12 +729,11 @@ function lineSurface(g,run,near){
   }
 }
 // 四隅を判別できる警告面。標識のコードは含めない。
-const marked=new Set([観覧東角,観覧折れ,1,2,7,8,13,40,41,42,44,45,46,48,49,50,東案内+2])
+const marked=new Set([15,35,観覧東角,観覧折れ,1,2,7,8,13,40,41,42,44,45,46,48,49,50,東案内+2])
 function alertSurface(g,pad,near){
   const {pos,along,lateral,cross,bend,index,black}=pad
-  const edging=black===9?islandEdge:black===2?signatureEdge:blackEdge
-  const border=black===風の縁?.075:black===9?.101:black===2?.075:black===4?.071:black===5?.064:black?.052:0
-  const joint=(black===2||black===9||black===5&&!pad.tiles||index===34&&black===風の縁)&&!cross&&!bend&&index!==木館前
+  const edging=trimColor(black),border=trimWidth(black)
+  const joint=!!black&&!cross&&!bend&&!pad.tiles
   const frame=(u,v)=>{
     // 進歩07の東端だけ。折れの両側の端板を同じ二等分線までにする。
     if(pad.cut){
@@ -963,11 +769,12 @@ function alertSurface(g,pad,near){
   }
   if(pad.tiles){
     const w=.15*pad.tiles
+    const mat=c=>pad.stock?pad.stock.get(c):c
     // 2号機の地上。横の2枚に表示域、その手前に点状1枚（gnSnvSkFMsg 2:09〜2:10）。
     const tail=index===69
     if(!near){
-      g.plane(frame,-.15,.15,-w,w,.0016,ochre)
-      if(black===風の縁||black===4||black===5||index===観覧坂下||index===観覧東坂||index===木館前){
+      g.plane(frame,-.15,.15,-w,w,.0016,mat(ochre))
+      if(black===風の縁||black===4||index===観覧坂下||index===観覧東坂||index===木館前){
         g.plane(frame,-.15-border,-.15,-w-border,w+border,.0016,edging)
         for(const d of [-1,1]){
           g.plane(frame,-.15,.15,d*w+Math.min(0,d*border),d*w+Math.max(0,d*border),.0016,edging)
@@ -980,30 +787,29 @@ function alertSurface(g,pad,near){
     }
     for(const side of [-1,1]){
       const h=.15*side
-      g.wall(frame,-.15,w*side,.15,w*side,edge)
-      if(pad.detached||side<0&&pad.arms.length===1)g.wall(frame,h,-w,h,w,edge)
+      g.wall(frame,-.15,w*side,.15,w*side,mat(edge))
+      if(pad.detached||side<0&&pad.arms.length===1)g.wall(frame,h,-w,h,w,mat(edge))
       else{
         const slant=index===調和西列||index===調和東列
         const axis=slant?pad.arms[side<0?1:0].d:null
         const gap=slant?h*dot(axis,lateral)/dot(axis,along):index===白棟前?.15:0
         const half=slant?.15/Math.abs(dot(axis,along)):.15
-        g.wall(frame,h,-w,h,gap-half,edge)
-        g.wall(frame,h,gap+half,h,w,edge)
+        g.wall(frame,h,-w,h,gap-half,mat(edge))
+        g.wall(frame,h,gap+half,h,w,mat(edge))
       }
     }
-    if(tail)for(const v of [-.15,.15])g.wall(frame,.15,v,.45,v,edge)
+    if(tail)for(const v of [-.15,.15])g.wall(frame,.15,v,.45,v,mat(edge))
     for(let i=0;i<pad.tiles+Number(tail);i++){
       const extra=i===pad.tiles,u=extra?.30:0,v=extra?0:.30*i+.15-w,mark=(tail||index===日本館案内前)&&!extra
-      g.bevel(frame,u-.149,u+.149,v-.149,v+.149,.0016,.003,.0014,edge,face)
+      g.bevel(frame,u-.149,u+.149,v-.149,v+.149,.0016,.003,.0014,mat(edge),mat(face))
       for(let k=-2;k<=2;k++)for(let l=-2;l<=2;l++){
-        if(!mark||k||l)g.dome(frame,u+k*.06,v+l*.06)
+        if(!mark||k||l)g.dome(frame,u+k*.06,v+l*.06,null,pad.stock)
       }
       if(mark)g.plane(frame,-.04,.04,v-.04,v+.04,.00328,[158,155,71])
     }
     return
   }
   if(!near){
-    const lo=cross?-.45:-.15
     for(let i=bend?0:-1;i<=1;i++){
       for(let j=cross?-1:0;j<=1;j++)g.plane(frame,.30*i-.15,.30*i+.15,.30*j-.15,.30*j+.15,.0016,ochre)
     }
@@ -1022,12 +828,6 @@ function alertSurface(g,pad,near){
       g.plane(frame,-w,-.15,-.15,.45,.0016,edging)
       g.plane(frame,.45,h,w,h,.0016,edging)
       g.plane(frame,w,.45,.45,h,.0016,edging)
-    }else if(black){
-      g.plane(frame,-.502,.502,lo-.052,lo,.0016,edging)
-      g.plane(frame,-.502,-.45,.15,.45,.0016,edging)
-      g.plane(frame,.45,.502,.15,.45,.0016,edging)
-      g.plane(frame,-.502,-.15,.45,.502,.0016,edging)
-      g.plane(frame,.15,.502,.45,.502,.0016,edging)
     }
     return
   }
@@ -1123,96 +923,22 @@ export function tactile(scene,light,ground,mobile=false,terrain){
     if(kind===5)m.defines.KAZE_GUIDE=1
     if(kind===1&&offset)m.fragmentShader=m.fragmentShader.replace('vec3 tile=vec3(.214+sampleGrit.r*.719);',`
       vec3 tile=vec3(.214+sampleGrit.r*.719);
-      if(col.b>col.r+.08&&P.y<3.&&((P.x> -93.&&P.x< -10.&&P.z>126.&&P.z<181.)||(P.x> -18.33&&P.x<38.35&&P.z> -167.5&&P.z< -146.2))){
+      if(col.b>col.r+.08&&col.r>.35&&P.y<3.){
         vec3 chip=texture2D(grain,P.xz*1.19).rgb;
-        base*=.55+.64*chip.r+.164*sampleGrit.b;
+        base*=.69+.47*chip.r+.15*sampleGrit.b;
       }`)
-    // リング下の突起の面取りが画素より細いとき、照明計算を路面の法線に寄せる。
-    // 近接時の立体と影はそのまま。遠景下地や路面案内の材質は変えない。
-    if(kind===1&&!offset){
-      m.fragmentShader=m.fragmentShader.replace('vec3 base=tint*col;',`
-        vec3 base=tint*col;
-        float footprint=max(length(dFdx(P)),length(dFdy(P)));
-        // 228-3。地面へ投影した画素が突起幅27mmを超えたら通常の面の色に戻す。
-        float rayWidth=length(dFdy(view));
-        // 21-0と21-4。斜めの筋が画素未満になる所で明暗が縞にならないようにする。
-        if(P.x>28.8&&P.x<50.2&&P.z>80.1&&P.z<86.71&&P.y<.04&&n.y>.04&&n.y<.99){
-          float span=dist*rayWidth/max(.08,abs(view.y));
-          float edge=smoothstep(28.8,33.4,P.x)*(1.-smoothstep(45.1,50.2,P.x));
-          n=normalize(mix(n,vec3(0.,1.,0.),.88*edge*smoothstep(.009,.032,span)));
-        }
-        if(P.x> -1.65&&P.x<2.146&&abs(P.z-.22722*P.x-74.418)<.16&&n.y>.04&&n.y<.99){
-          float shoulder=smoothstep(.002,.009,footprint)*min(1.,min((P.x+1.65)/1.4,(2.146-P.x)/.337));
-          float span=dist*rayWidth/max(.08,abs(view.y));
-          n=normalize(mix(n,vec3(0.,1.,0.),.93*shoulder*(1.-smoothstep(.027,.054,span))));
-        }
-        // 226-4・1。鎖前の黄帯だけ、丸みを拾える距離では立体の法線を優先。
-        if(P.z>86.&&P.z<103.&&P.x> -20.&&P.x< -8.4&&n.y>.04&&n.y<.99){
-          vec2 shift=P.xz-vec2(-7.952,84.776);
-          float at=dot(shift,vec2(-.52264961,.85254759));
-          float off=abs(dot(shift,vec2(.85254759,.52264961)));
-          float span=dist*rayWidth/max(.08,abs(view.y));
-          float blend=smoothstep(.002,.009,footprint)*smoothstep(2.18,3.8,at)*(1.-smoothstep(19.06,20.68,at));
-          n=normalize(mix(n,vec3(0.,1.,0.),.947*blend*(1.-smoothstep(.15,.16,off))*(1.-smoothstep(.035,.078,span))));
-        }
-        if(r>306.&&r<341.){
-          float fade=smoothstep(.003,.014,footprint);
-          n=normalize(mix(n,vec3(0.,1.,0.),fade));
-          if(P.y<8.&&col.r>col.g+.10)base=mix(base,vec3(217.,173.,91.)/255.,smoothstep(5.,15.,dist));
-        }`)
-    }
-    // 停留所の誘導帯。513-2/3/4・514-1/2・516-2/3の木陰で黄土色が沈まないよう周辺の反射光を足す。
-    if(kind===1)m.fragmentShader=m.fragmentShader.replace('float nd=nh*nh',`
-      // 21-0・4。国際機関館の北側。中央の列が淡い赤に寄る分だけを調整し、近景と遠景で合わせる。
-      if(P.x>28.8&&P.x<50.2&&P.z>80.1&&P.z<86.71&&P.y<.04){
-        float off=P.z-81.19-(P.x-30.688)*(P.x<30.688?.213671:.253965);
-        float central=(1.-smoothstep(.155,.19,abs(off)))*smoothstep(28.8,33.4,P.x)*(1.-smoothstep(45.1,50.2,P.x));
-        base*=mix(vec3(1.),vec3(.857,.905,.878),central);
-      }
-      // 677-1・2の案内前。横列と線状面の明度を、回廊の影で補う。
-      if(P.y<.08&&P.x>320.&&P.x<328.&&P.z>94.&&P.z<98.2){
-        float u=abs(dot(P.xz-vec2(327.18105,97.40681),vec2(-.28534,.95843)));
-        float nearPad=(1.-smoothstep(.47,.57,u))*smoothstep(320.,323.3,P.x);
-        light+=mix(vec3(.767,.473,.509),vec3(.873,.583,.61),smoothstep(326.94,327.09,P.x))*nearPad*(1.-vis)*(1.-after)*(1.-dusk*.63);
-        // 677-2。入口側より横列の前で淡い黄土色になる。
-        float pale=smoothstep(324.2,326.05,P.x)*nearPad*(1.-after)*(1.-dusk);
-        base.r*=1.+pale*mix(-.036,.044*smoothstep(.116,.275,u),smoothstep(326.82,327.13,P.x));
-        base.g*=1.+.038*pale*smoothstep(326.8,327.12,P.x);
-        base.b*=1.+.428*nearPad+mix(.164,.061,smoothstep(.139,.275,u))*pale;
-      }
-      // 6-1・2、7-3・4の販売車と植樹帯に面する部分。影の中で受ける周囲からの反射。
-      if(P.x>2.14&&P.x<30.2&&P.z>74.&&P.z<81.6&&P.y<.04){
-        float off=P.z-78.014-(P.x-15.824)*(P.x<15.824?.227963:.213671);
-        float span=smoothstep(2.146,4.37,P.x)*(1.-smoothstep(23.66,25.91,P.x))*(1.-smoothstep(.155,.185,abs(off)));
-        // 西の開放部から売店の幕が近い側へ。端に出る暖色を弱める。
-        float covered=smoothstep(14.66,19.61,P.x);
-        base.b*=1.-mix(.035,.092,covered)*span*smoothstep(.21,.54,abs(view.y));
-        light+=mix(vec3(.606,.519,.417),vec3(.271,.222,.168),covered)*span*(1.-vis)*(1.-after)*(1.-dusk*.66);
-      }
-      // ホール窓口。白い縁から外は橙が強く、縁の内側は薄い黄土色。
-      if(P.y<.08&&P.x>291.&&P.x<311.4&&P.z>155.&&P.z<164.99){
-        float k=smoothstep(291.,296.9,P.x)*(1.-vis)*(1.-after)*(1.-dusk*.63);
-        float openAir=step(340.58,r);
-        light+=mix(vec3(.646,.398,.54),vec3(1.031,.532,.56),openAir)*k;
-        base.b*=1.+mix(.369,.272,openAir)*k;
-      }
-      // 18-2/3/4。エスカレーター下のベンチ付近で、陰に入った線状列の表面と路面の照り返し。
-      if(P.y<.04&&P.x>194.&&P.x<213.&&P.z>197.&&P.z<219.){
-        float edge=abs((P.z-182.367-(P.x-179.775)*(45.055/41.708))*.67932);
-        float reach=smoothstep(194.,196.8,P.x)*(1.-smoothstep(209.5,213.,P.x))*(1.-smoothstep(.153,.176,edge));
-        base*=mix(vec3(1.),vec3(.768,.798,1.36),reach*(1.-after)*(1.-dusk*.55));
-        // 18-4。開けた側から座板の下へ向かって、日中の反射光が弱くなる。
-        float openSide=1.-smoothstep(197.9,203.6,P.x);
-        float shade=1.-.22*smoothstep(205.5,209.6,P.x);
-        light+=(vec3(.626,.559,.464)*shade*(1.-vis)+vec3(.098,.202,.29)*openSide)*reach*(1.-after)*(1.-dusk*.61);
-      }
-      if(P.y<.08&&P.x>193.&&P.z>204.&&r>304.&&r<342.){
-        float u=dot(P.xz-vec2(213.4,239.4),vec2(-.7604,.6495));
-        float w=smoothstep(.0,6.,min(min(21.-abs(u),r-304.),342.-r));
-        light+=vec3(.399,.246,.341)*w*(1.-vis)*(1.-after)*(1.-dusk*.59);
-        base.b*=1.+.213*w;
-      }
-      float nd=nh*nh`)
+    // 小さな面取りを1画素で解像できなくなったら、下地と同じ反射と法線に近づける。
+    // 距離と投影寸法で連続的に切替。金属鋲・案内印・縁・蓋は別材のまま。
+    if(!offset)m.fragmentShader=m.fragmentShader.replace('vec3 base=tint*col;',`
+      vec3 base=tint*col;
+      float pixel=dist*max(length(dFdx(view)),length(dFdy(view)));
+      if(col.r>col.g+.05&&col.g>col.b+.075){
+        float fade=max(smoothstep(.004,.022,pixel),smoothstep(${mobile?'5.,9.':'10.,16.'},dist));
+        vec3 sheet=P.y>7.?vec3(${deckTone.get(ochre).join('.,')}.):vec3(${ochre.join('.,')}.);
+        if(col.r>col.g+.18)sheet=vec3(${slopeTone.get(ochre).join('.,')}.);
+        base=mix(base,sheet/255.,fade);
+        n=normalize(mix(n,vec3(0.,1.,0.),fade));
+      }`)
     m.polygonOffset=offset
     m.polygonOffsetUnits=-1
     return m
@@ -1258,7 +984,6 @@ export function tactile(scene,light,ground,mobile=false,terrain){
       g.lineStud(strip,end-(i?.275:.227),end+.009,v)
     }
   })
-  for(const pad of pads)if(pad.index!==34&&pad.black!==2&&pad.black!==5&&pad.black!==9)add(...pad.pos,alertSurface,pad)
   for(const {a,b,black} of runs){
     const [x,z]=a.pos,[dx,dz]=plus(b.pos,a.pos,-1)
     const length=Math.hypot(dx,dz)
@@ -1278,11 +1003,11 @@ export function tactile(scene,light,ground,mobile=false,terrain){
       }
       if(!i)a.edgeFrame=frame
       if(i+count===n)b.edgeFrame=(s,w)=>frame(count*step-s,-w)
-      // 光の広場側へは撮影範囲内の最初の20枚まで。未確認の次区間は広げない。
+      // 188-0、175-2/4、06OC95893B。格子は空け、灰縁は小割を抜けるまでつなぐ。
       const branch=black===9&&Math.abs(x-215.084)<.01&&Math.abs(z+93.674)<.01
       const rim=black===2&&x>433.5&&x<435.&&z> -143.&&z< -141.&&dx>12
       add(...frame(count*step*.5,0),rim?socketGuide:lineSurface,{frame,step,count,
-        black:branch&&i?0:black,slot:branch&&!i?.957-.45+cut:0,start:!i&&a.end,end:i+count===n&&b.end})
+        first:!i,last:i+count===n,black,slot:branch&&!i?.957-.45+cut:0,start:!i&&a.end,end:i+count===n&&b.end})
     }
   }
   // 長さ1.68mの3点を同じ既設区画で表示。境の1点だけに近景の描画を増やさない。
@@ -1439,7 +1164,8 @@ export function tactile(scene,light,ground,mobile=false,terrain){
     g.plane(f,.297,.317,-.309,.307,.00155,end)
   })
   for(const disk of eastRims)add(disk[0],disk[1],(g,d,near)=>g.socket(d,near),disk)
-  for(const pad of pads)if(pad.index===34||pad.black===2||pad.black===5||pad.black===9)add(...pad.pos,alertSurface,pad)
+  // 全ての腕の切り口が決まってから点状面とその縁を割り付ける。
+  for(const pad of pads)add(...pad.pos,alertSurface,pad)
   for(const {g,material} of wide.values())scene.add(g.finish(material[0]))
   wide.clear()
   let roofReady=false

@@ -40,18 +40,23 @@ export function emiratesFibres(root,light,positions){
    float seed18=reedSeed18;
    float jointPhase18=P.y*(1.1+.45*seed18)+seed18*9.;
    float jointWidth18=max(.001,fwidth(jointPhase18));
-   float joint18=1.-smoothstep(.012,.035+.4*jointWidth18,abs(fract(jointPhase18+.5)-.5));
    float jointFade18=1.-smoothstep(.22,.7,jointWidth18);
-   result*=1.-.16*joint18*jointFade18;
-   result*=1.-.22*ring18*visible18;
+   // 細い葉軸の途中には別の材端が重なる。寸法・位置は写真に基づく近似。
+   float part18=floor(jointPhase18);
+   float partTone18=fract(sin(part18*113.71+seed18*387.19)*43857.5453);
+   float cutTilt18=(U.x-.5)*(.024+.040*seed18);
+   float joint18=1.-smoothstep(.008,.026+.4*jointWidth18,abs(fract(jointPhase18+.5)-.5+cutTilt18));
+   result*=mix(1.,.85+.30*partTone18,jointFade18);
+   result*=1.-.24*joint18*jointFade18;
+   result*=1.-.025*ring18*visible18;
    // 夜写真の足元側に強い暖色の照り返し。器具位置・照度は未測定。
-   float lowerGlow18=1.-smoothstep(.4,4.,P.y);
-   result+=base*vec3(.36,.30,.23)*(1.-power)+base*(vec3(.32,.20,.10)+vec3(.27,.26,.22)*lowerGlow18)*night;
+   float lowerGlow18=1.-smoothstep(.4,6.,P.y);
+   result+=base*vec3(.36,.30,.23)*(1.-power)+base*(vec3(.18,.12,.07)+vec3(.36,.29,.18)*lowerGlow18)*night;
    if(any(isnan(result))`)
  const mesh=new T.InstancedMesh(geometry,material,columns*perColumn)
  mesh.name='P18 一本ずつのヤシ材'
  const matrix=new T.Matrix4(),position=new T.Vector3(),scale=new T.Vector3()
- const rotation=new T.Quaternion(),axis=new T.Vector3(0,1,0),color=new T.Color()
+ const rotation=new T.Quaternion(),axis=new T.Vector3(0,1,0),leanAxis=new T.Vector3(0,0,1),lean=new T.Quaternion(),color=new T.Color()
  const shades=[0xb59b7c,0xc8ad8d,0xd2bc9b,0xe1caa9,0xae9272,0xc1a989,0xe5d1b1,0x967b5f]
  const centers=new Float32Array(columns*4)
  for(let column=0;column<columns;column++){
@@ -73,10 +78,11 @@ export function emiratesFibres(root,light,positions){
    const height=h0+(h1-h0)*fraction
    // 少しずつ異なる幅と色を独立の材として表す。個材の実測ではない。
    const hash=((column*73+j*47+((j*j+column*11)%97)*13)>>>0)
-   const width=(2*Math.PI*r/perColumn)*(.90+(hash%20)/100)
+   const width=(2*Math.PI*r/perColumn)*(.63+(hash%67)/100)
    position.set(cx+(r+.007)*Math.sin(a),height*.5,cz+(r+.007)*Math.cos(a))
    scale.set(width,height,.028)
    rotation.setFromAxisAngle(axis,a)
+   lean.setFromAxisAngle(leanAxis,((hash>>>5)%200-100)*.00006);rotation.multiply(lean)
    mesh.setMatrixAt(id,matrix.compose(position,rotation,scale))
    color.set(shades[hash%shades.length]).convertLinearToSRGB()
    mesh.setColorAt(id,color)
@@ -85,15 +91,42 @@ export function emiratesFibres(root,light,positions){
  mesh.computeBoundingSphere()
  root.add(mesh)
 
+ // 葉軸の短い重なりを共通の薄面から生成。個別の長さ・位置は実測ではない。
+ // 4本に1本、3高さに限り、画面全体の形状量を抑える。
+ const overlapGeometry=new T.PlaneGeometry(1,1)
+ const overlap=new T.InstancedMesh(overlapGeometry,material,columns*72*3)
+ let overlapCount=0
+ for(let column=0;column<columns;column++){
+  const k=column*4,cx=centers[k],cz=centers[k+1],r=centers[k+2],top=centers[k+3]
+  for(let j=0;j<72;j++){
+   const hash=((column*353+j*131+j*j*17)>>>0)
+   const strand=j*4+hash%4,a=strand*Math.PI*2/perColumn
+   const width=(2*Math.PI*r/perColumn)*(.58+(hash%28)/100)
+   for(let n=0;n<3;n++){
+    const other=((hash+n*379+((hash+n*73)%97)*37)>>>0)
+    const y=top*(.12+n*.28+(other%100)*.0014)
+    const len=Math.min(.32+(other%59)*.01,2*Math.min(y,top-y))
+    if(len<.05)continue
+    position.set(cx+(r+.024)*Math.sin(a),y,cz+(r+.024)*Math.cos(a))
+    scale.set(width,len,1);rotation.setFromAxisAngle(axis,a)
+    overlap.setMatrixAt(overlapCount,matrix.compose(position,rotation,scale))
+    color.set(shades[(other>>>2)%shades.length]).convertLinearToSRGB()
+    overlap.setColorAt(overlapCount++,color)
+   }
+  }
+ }
+ overlap.count=overlapCount;overlap.name='P18 葉軸の重なり'
+ overlap.computeBoundingSphere();root.add(overlap)
+
  // 写真で葉軸の前を横切る金属輪。24分割の共通形状を使い、柱ごとに高さを制限。
  let count=0
  for(let column=0;column<columns;column++)count+=Math.max(0,Math.floor((centers[column*4+3]-.05)/.2))
  const ringGeometry=new T.CylinderGeometry(1,1,1,24,1,true)
- const ringMaterial=light.material(10,null,[.53,.51,.48])
+ const ringMaterial=light.material(10,null,[.73,.71,.67])
  const rings=new T.InstancedMesh(ringGeometry,ringMaterial,count)
  // 輪の締結金具は会期映像で確認できる。各輪での方位と寸法は近似。
  const clampGeometry=new T.BoxGeometry(1,1,1)
- const clampMaterial=light.material(10,null,[.28,.27,.25])
+ const clampMaterial=light.material(10,null,[.51,.49,.45])
  const clamps=new T.InstancedMesh(clampGeometry,clampMaterial,count)
  let index=0
  rotation.identity()

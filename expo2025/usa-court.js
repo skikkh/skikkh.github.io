@@ -19,7 +19,7 @@ export function openings(values){
     }
   }
 }
-const vertex=`
+export const vertex=`
 attribute float finish;
 attribute vec3 tone;
 varying vec3 P,Q,C;
@@ -204,7 +204,7 @@ void main(){
 
 const tau=2*Math.PI,black=0x24252a,steel=0x93989b,ash=0xd7b075,blue=0x46566e,white=0xf9f6e9
 // 一括描画。シェーダーの位置は全て P11 基準。横の棟と中庭で面・曲面の生成を共用する。
-function parts(parent,mat,name,point){
+export function parts(parent,mat,name,point){
   const P=[],U=[],I=[],K=[],C=[]
   function vertex(p,k,color,u,v){
     P.push(...point(...p));U.push(u,v);K.push(k)
@@ -268,16 +268,14 @@ function parts(parent,mat,name,point){
 function doors(p,side){
   const {box,quad,beam}=p
   const a=-6.50
-  box(a,1.29,.24,2.56,2.58,.17,0x10151a)
   box(a,2.59,.076,2.57,.11,.49,black)
   box(a,.022,.10,2.58,.044,.52,steel)
   for(const j of [-1,1]){
     box(a+j*1.19,1.29,.051,.12,2.58,.47,black)
-    box(a+j*.55,1.30,.109,1.08,2.49,.039,0x394454,11)
-    box(a+j*.034,1.3,.057,.061,2.53,.085,black)
-    for(let i=0;i<12;i++)box(a+j*.579,1.081+i*.083,.076,1.004,.061,.009,0xa1a5a0)
-    beam([a+j*.094,.992,-.026],[a+j*.304,.992,-.026],.018,steel,11)
-    box(a+j*.11,.996,.021,.048,.05,.104,steel)
+    box(a+j*1.11,1.30,.68,.039,2.49,1.08,0x394454,11)
+    box(a+j*1.11,1.3,1.19,.085,2.53,.061,black)
+    for(let i=0;i<12;i++)box(a+j*1.077,1.081+i*.083,.68,.009,.061,1.004,0xa1a5a0)
+    beam([a+j*1.022,.992,.94],[a+j*1.022,.992,1.15],.018,steel,11)
   }
   box(a,2.55,.023,2.04,.022,.04,0xffda90,4)
   if(side===-1){

@@ -282,8 +282,26 @@ ${paving&&!film?'  float marketSky=0.,northDining=0.,northApron=0.;':''}  float 
       sampleGrit=mix(sampleGrit,meanWear,wearFade);
     }
     vec3 gritDelta=sampleGrit-meanWear;
+    // 共通の歩行面。調査した範囲の端で粒の分布や色を切り替えない。
     vec3 plaza=walkFine*(1.+.158*gritDelta.g);
     float ringway=smoothstep(304.,307.,r)*(1.-smoothstep(338.,340.,r));
+    // 172-3、173-3 のフランス館前から光の広場を横切る細粒面、観覧席前の同じ仕上げ。
+    // 領域指定は粒の解像度だけに使う。側溝や植栽の輪郭はそれぞれの実測線を使う。
+    float walkRise=.0;
+    if(!mapped&&!measuredWest&&abs(P.y)<.27){
+      vec2 east=abs(P.xz-vec2(255.,-29.))-vec2(44.,49.);
+      vec2 south=abs(P.xz-vec2(-88.,151.))-vec2(36.,24.);
+      walkRise=1.-smoothstep(.0,13.,min(max(east.x,east.y),max(south.x,south.y)));
+    }
+    vec3 walkChip=plaza;
+    if(walkRise>.0){
+      float grainWidth=length(fwidth(P.xz));
+      float nearGrain=1.-smoothstep(.005,.033,grainWidth);
+      float specks=noise2(road*146.1)+.43*noise2(road*272.4);
+      float flecks=texture2D(grain,P.xz*.93).g-.54802;
+      walkChip=walkFine*(1.+.185*gritDelta.r+.104*flecks*(1.-smoothstep(.018,.077,grainWidth))+.324*nearGrain*specks);
+      plaza=mix(plaza,walkChip,walkRise*inside);
+    }
     // 光の広場。200-2/3の青い面からリングへ。植え込みと遊具の立体には触れない。
     // 197と200から169・170へ。誘導線の両側に連続した細粒面。見切りは半径方向の1画素で処理。
     float playReach=0.,playEdge=302.56;
@@ -1711,7 +1729,7 @@ ${paving&&!film&&!forest?`    // 西門内側。944〜959、965〜970。上屋�
       *smoothstep(.0,.46,max(min(quayRun+154.3,-56.45-quayRun),min(quayRun-39.1,148.2-quayRun)))
       *(1.-max(green,leafCover))*(1.-footpath);
     if(quayWalk>.0){
-      vec3 terrazzo=walkFine*(1.+.19*gritDelta.r+.206*(texture2D(grain,P.xz*.87).r-.46555));
+      vec3 terrazzo=mix(walkFine*(1.+.19*gritDelta.r+.206*(texture2D(grain,P.xz*.87).r-.46555)),walkChip,walkRise);
       base=mix(base,terrazzo,quayWalk);
     }
     // 240〜245 の水辺棟に挟まれた広場。敷石の割付は段床側の仕上げに続ける。
@@ -1852,14 +1870,16 @@ ${paving&&!film&&!forest?`    // 692-2、695-0、698-0、701-2。灰の客席と
       if(workPale>0.&&col.b>col.r+.5&&abs(P.x)>320.&&abs(P.x)<445.)base.b*=1.31;
       gloss=.039;`:`    // 広場奥の敷き分けはカメラ距離で切らない。既存の各区画条件を含む外枠で早期に分岐。
     bool westDistrict=P.x> -677.&&P.x< -562.&&P.z> -749.&&P.z< -547.;
-    bool innerDistrict=P.x> -78.1&&P.x<303.&&P.z> -125.4&&P.z<225.;
+    bool innerDistrict=P.x> -139.&&P.x<303.&&P.z> -125.4&&P.z<225.;
     bool windSouth=P.x> -730.&&P.x< -662.&&P.z> -589.&&P.z< -536.;
     // 西門〜球体前は視点を上げても路面の処理をカメラからの球面で切らない。
     bool westStreet=(P.x> -566.&&P.x< -260.&&P.z> -256.&&P.z< -112.)||(P.x> -755.&&P.x< -512.&&P.z> -362.&&P.z< -160.);
     if(dist<95.||innerDistrict||westDistrict||windSouth||westStreet){
       float apron=abs(P.x)>421.?gatePavement(P,P.x>0.):0.;
-      n=surfaceNormal(stoneNormal,road*1.364,n,cameraPosition-P,(.28-.191*ringway)*(1.-max(playReach,eastRim))*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-chowa-kaze)*(1.-smoothstep(34.,95.,dist)));
+      n=surfaceNormal(stoneNormal,road*1.364,n,cameraPosition-P,(.28-.191*ringway)*(1.-max(walkRise,max(playReach,eastRim)))*(1.-.842*apron)*(1.-roadEntry)*(1.-courseMix)*(1.-chowa-kaze)*(1.-smoothstep(34.,95.,dist)));
       float chip=.148+.193*footpath+.066*ringway;
+      chip=mix(chip,.31,walkRise*(1.-max(footpath,max(courseMix,ringway))));
+      vitrified=mix(vitrified,.101,walkRise*(1.-max(footpath,max(courseMix,ringway))));
       if(apron>.01){
         vec2 face=gateUV(P.xz,P.x>0.);
         float center=1.-smoothstep(-.019,.019,abs(face.y-(P.x>0.?.87:.14))-(P.x>0.?15.38:16.14));
@@ -2478,10 +2498,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
             float a=road.x,b=road.y;
             float cut=263.012-.074*min(b+133.56,0.)+.126*clamp(b+133.56,0.,4.75)+.46*max(b+128.81,0.);
             // 影と夕方の色は照明から得る。青い弾性舗装とは別の細粒面。
-            if(playReach>0.){
-              float south=playReach*smoothstep(-33.,-12.,z);
-              unit*=1.+south*.103*(texture2D(grain,P.xz*.93).g-.54802)*(1.-smoothstep(.017,.051,px));
-            }
+            unit=mix(unit,walkChip,walkRise);
             float corner=clamp((a-267.)*.125,0.,1.);
             float finish=-119.169+2.219*corner*corner;
             float stop=max(cut-a,b-finish);
@@ -2507,7 +2524,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
             vec3 face=mix(base,unit*(1.+rain*.095),apron);
             face*=1.-line*(.581+.132*sampleGrit.g);
             base=mix(base,face,hold);
-            chip=mix(chip,.105,hold*apron);
+            chip=mix(chip,mix(.105,.31,walkRise*(1.-pavers)),hold*apron);
             vitrified=mix(vitrified,.101,hold*apron);
             futureSmooth=max(futureSmooth,hold*apron);
           }
@@ -3265,7 +3282,7 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
       }`}
 `:''}      chip*=1.-max(leafCover,green);
       if(mapped)chip*=.37+.61*footpath;
-      chip=max(chip,.654*quayWalk);
+      chip=max(chip,mix(.654,.31,walkRise)*quayWalk);
       chip=mix(chip,.083,gateRows)*(1.-gateSlot);
       if(P.y<.08||mapped)washAggregate(base,n,P.xz,chip,max(dp.x,dp.y),rain);
     }`}
@@ -3771,7 +3788,8 @@ ${paving&&!film?`    fixtures+=windGlow*base*max(.0,n.y);
     }
   }
   if(kind==1||(kind==2&&n.y>.72&&P.y>11.45&&r<316.)){
-    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified,${film?'1.':paving?'max(futureSmooth,max(eastTrack,chowa+kaze))':'chowa+kaze'});
+    // 広場の施工目地と溝は位置を測ったものを使用。車道用の破断線を一般歩道に散らさない。
+    result=wetFinish(result,P,n,view,ambientLight,kind==2,vis,dist,vitrified,${film?'1.':paving?'max(1.-asphaltZone(P.xz),max(futureSmooth,max(eastTrack,chowa+kaze)))':'chowa+kaze'});
   }
   #if defined(PAVING)
   ${paving&&!film?`// P28 正面。鏡像の文字面へ届く光線だけ、雨で平滑になった面の赤の反射を保つ。

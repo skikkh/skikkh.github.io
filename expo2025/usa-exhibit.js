@@ -1,0 +1,930 @@
+// 公式360度 Hikari-08。キューブは映像の順に再構成し、ほかの展示は代表場面を描く。
+import * as T from './lib/three.module.min.js'
+import {vertex,parts} from './usa-court.js'
+import {rooms,screens,rail,galleryAt} from './usa-route.js'
+
+const fragment=`
+varying vec3 P,Q,C;
+varying vec2 U;
+varying float kind;
+uniform sampler2D exhibit11;
+float rnd11(vec2 v){
+ vec3 a=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
+ a+=dot(a,a.yzx+33.33);
+ return fract((a.x+a.y)*a.z);
+}
+float field11(vec2 v){
+ vec2 a=floor(v),b=fract(v);b=b*b*(3.-2.*b);
+ return mix(mix(rnd11(a),rnd11(a+vec2(1.,0.)),b.x),
+            mix(rnd11(a+vec2(0.,1.)),rnd11(a+1.),b.x),b.y);
+}
+float cloud11(vec2 v){
+ float n=0.,w=.57;
+ for(int j=0;j<6;j++){n+=w*field11(v);v=mat2(1.6,1.26,-1.26,1.6)*v;w*=.49;}
+ return n;
+}
+vec3 stars11(vec2 v){
+ vec2 g=v*90.;
+ float star=step(.94,rnd11(floor(g)))*(1.-smoothstep(.012,.14,length(fract(g)-.5)));
+ return vec3(.001,.003,.009)+vec3(.91,1.1,1.4)*star;
+}
+// 協会360°の156〜228秒を境に、室内のスクリーン、天井と床を一つの時計で動かす。
+uniform float exhibitClock;
+uniform vec3 exhibitEye;
+vec3 pulse11(float t){
+ vec3 c=mix(vec3(1.3,1.16,1.26),vec3(1.95,.63,.094),smoothstep(2.,4.4,t)*(1.-smoothstep(7.,10.6,t)));
+ float cloud=smoothstep(33.,38.,t)*(1.-smoothstep(44.,46.,t));
+ float sea=smoothstep(52.,55.,t)*(1.-smoothstep(63.,65.,t));
+ return mix(mix(c,vec3(1.6,.17,.78),cloud+smoothstep(64.,67.,t)),vec3(.015,1.15,1.66),sea);
+}
+vec3 world11(vec2 uv){
+ float r=length(uv);
+ vec3 normal=vec3(uv,sqrt(max(0.,1.-r*r)));
+ vec2 tex=normal.xy*4.+normal.z*1.62;
+ float shelf=cloud11(tex);
+ float clouds=cloud11(tex*1.64+vec2(2.,1.));
+ vec3 land=mix(vec3(.009,.108,.34),vec3(.17,.249,.163),smoothstep(.538,.568,shelf));
+ vec3 lit=mix(land,vec3(1.),smoothstep(.54,.78,clouds))*(.11+max(dot(normal,vec3(.84,.66,.32)),0.));
+ return lit+vec3(.032,.294,.72)*pow(min(r,1.),9.);
+}
+vec3 jet11(vec2 v,float t,float core){
+ vec2 p=v*vec2(1.,1.4);
+ float cloud=cloud11(vec2(2.,3.)*p+vec2(.04,.47)*t);
+ float hot=smoothstep(1.3,3.82,t)*(1.-smoothstep(5.05,7.,t));
+ float sky=smoothstep(4.7,9.,t),rise=max(0.,t-4.9);
+ float level=smoothstep(-.81,.32,cloud+p.y*.4-.42);
+ vec3 g=mix(vec3(.61,.224,.136),vec3(.151,.62,1.22),sky);
+ g=mix(g,vec3(.95,.92,1.02),smoothstep(.24,.82,cloud-.08*p.y));
+ vec3 c=mix(vec3(.28,.087,.013),g,level);
+ c+=vec3(1.5,.36,.026)*hot*pow(max(0.,1.-abs(p.x)*.82),1.55);
+ if(core>.5){
+   float axis=.073+.13*smoothstep(6.9,9.77,t);
+   float a=abs(p.x),y=p.y+1.18-.129*rise*rise;
+   float red=abs(p.x)/(.298+.13*axis);
+   float shade=.16+.88*sqrt(max(0.,1.-red*red))+.13*sin(3.*p.x+1.);
+   if(red<1.&&y>-.14){
+     c=vec3(1.26,.31,.076)*shade;
+     if(y<.4||y>3.33)c=vec3(.84,.89,1.)*(.22+.77*shade);
+     c*=.87+.12*smoothstep(.0,.013,abs(fract(y*7.)-.48));
+     if(abs(y-.416)<.023||abs(y-1.8)<.017)c*=.37;
+   }
+   float stripe=abs(a-.379)/.136;
+   if(stripe<1.&&y>0.&&y<3.25-.16*stripe*stripe){
+     c=vec3(.81,.91,1.)*(.23+.84*sqrt(1.-stripe*stripe))*(.98-.4*smoothstep(.48,.497,abs(fract(y*3.3)-.5)));
+     if(abs(y-.12)<.023||abs(y-.25)<.044)c*=.13;
+   }
+   float nozzle=abs(abs(a-.316)-.106);
+   if(y>-.232&&y<-.075&&nozzle<.093)c=vec3(.13,.16,.25)*(1.-nozzle*7.);
+   float heat=smoothstep(3.55,4.33,t)*smoothstep(.0,.27,-y);
+   float plasma=1.-smoothstep(.041,.161,nozzle/(1.+abs(y)*.93));
+   c+=heat*plasma*vec3(3.,1.76,.84)*max(0.,1.+y*.19);
+ }
+ float smoke=cloud11(vec2(p.x*3.2+t*.21,p.y*2.42-.5*t)+.44*cloud);
+ c=mix(c,vec3(1.3,1.02,.98)*(.35+smoke)+hot*vec3(1.6,.56,.11),
+      smoothstep(.41,.89,smoke-.245*p.y)*smoothstep(1.9,4.,t)*(1.-smoothstep(6.4,10.45,t)));
+ return c;
+}
+vec3 flight11(vec2 v,float t,float mainFace,float lid){
+ vec2 uv=v*vec2(1.,1.47-.47*lid);
+ vec3 base=stars11(uv+Q.xz*.18);
+ if(t<10.92){
+   vec3 c=jet11(v,t,mainFace);
+   c*=mix(.135,1.,smoothstep(.5,4.,t));
+   if(t<4.&&lid<.5){
+     vec2 clock=vec2(v.x*.76+.5,(.621-v.y)*3.81+.5);
+     if(max(abs(clock.x-.5),abs(clock.y-.5))<.5){
+       vec2 at=(vec2(729.,370.+floor(t)*58.)+clock*vec2(265.,48.))/vec2(1536.,1024.);
+       vec3 digits=texture2D(exhibit11,vec2(at.x,1.-at.y)).rgb;
+       c=digits*digits*1.54+vec3(.024,.21,.344);
+     }
+   }
+   return mix(c,base,smoothstep(10.46,10.92,t));
+ }
+ if(t<29.4){
+   vec2 loc=uv+vec2(t*.126,0.);
+   float high=-.13+.19*sin(t*.43)+.21*field11(loc*2.2)+.047*field11(loc*9.);
+   if(uv.y<high&&lid<.5){
+     float depth=1./(.57+high-uv.y);
+     vec2 q=vec2(loc.x*depth,depth*3.31-.24*t);
+     float y=cloud11(q*3.77)+.16*field11(q*129.);
+     base+=vec3(.78,.75,.82)*smoothstep(.16,.81,y);
+     vec2 crater=(fract(q*vec2(2.4,1.68))-.5)*vec2(1.,1.6);
+     base*=1.-.64*(1.-smoothstep(.102,.149,length(crater)))*step(.65,rnd11(floor(q*vec2(2.4,1.68))));
+   }
+   return base*(1.-smoothstep(27.4,29.37,t));
+ }
+ if(t>34.5&&t<45.4){
+   vec2 q=(uv+Q.xz*.088)*(.76+.223*cos((t-38.25)*.715))+vec2(.095*(t-39.),.0);
+   float h=cloud11(q*2.6+cloud11(q*2.1)*.742);
+   float fog=cloud11(q*4.34+h*1.65);
+   vec3 hue=mix(vec3(.006,.067,.272),vec3(.051,.62,1.27),smoothstep(.386,.604,fog));
+   hue=mix(hue,vec3(1.55,.439,.102),smoothstep(.586,.734,h));
+   hue=mix(hue,vec3(1.48,.073,.39),.71*smoothstep(.32,.83,h)*(.5+.5*cos(1.96*(t-39.))));
+   float grain=field11(q*163.);
+   vec3 cloud=hue*(.09+1.72*fog*fog)*(.4+grain)+pow(fog,6.)*vec3(2.2,2.,1.75);
+   float star=rnd11(floor(q*87.));
+   float sparkle=(1.-smoothstep(.018,.237,length(fract(q*87.)-.5)))*smoothstep(.67,1.,star);
+   return base+(cloud+vec3(1.44,1.51,1.78)*sparkle)*smoothstep(34.52,36.7,t)*(1.-smoothstep(43.14,45.317,t));
+ }
+ if(t>=52.4&&t<=63.59){
+   float far=smoothstep(55.,62.,t);
+   float rad=mix(3.9,.66,far);
+   vec2 q=(uv+vec2(0.,rad+1.63-2.4*smoothstep(52.36,55.,t)-2.11*smoothstep(59.,63.6,t)))/rad;
+   if(length(q)<1.)base=world11(q);
+   else base+=vec3(.06,.58,.91)*exp(-max(0.,length(q)-1.)*94.);
+ }
+ if(t>63.6){
+   vec2 q=uv+vec2(.1*sin(t),.456);
+   float r=length(q);
+   base+=vec3(.83,.27,.078)*exp(-22.*abs(r-.42));
+   base+=vec3(.69,.21,.81)*exp(-13.*abs(length(q+vec2(.58,-1.247))-.35));
+   base+=vec3(.29,.5,1.1)*exp(-22.*abs(length(q-vec2(.47,.86))-.38));
+   base*=smoothstep(63.6,65.74,t)*(1.-smoothstep(70.11,72.,t));
+ }
+ return base;
+}
+// 協会の館内360度、160～166秒。四隅の上部から下がる蒸気を視線に沿って積分する。
+// 出口付近を覆わない。明るさは上端の灯と発射の投影に連動、個々の噴出口の圧力は概算。
+vec3 vapour11(vec3 light,vec3 eye,vec3 point,float t){
+ if(t<3.25||t>11.8||point.y<9.4)return light;
+ vec3 at=point-eye;
+ if(at.y<.1)return light;
+ vec3 ray=at/at.y;
+ float sum=0.;
+ float front=min((t-3.25)*2.41,4.82),top=max(0.,(t-7.51)*1.42);
+ float first=max(0.,15.46-point.y);
+ if(first>front||front<top)return light;
+ float dt=(front-first)*.143;
+ float jitter=rnd11(floor(point.xz*231.));
+ for(int i=0;i<7;i++){
+    float depth=first+(float(i)+jitter)*dt;
+    vec3 q=eye+ray*(15.46-depth-eye.y);
+    vec2 local=abs(q.xz+vec2(0.,29.37))-vec2(3.52,3.47);
+    float r=.15+.20*depth+.08*(t-3.25);
+    if(dot(local,local)>r*r*1.65)continue;
+    vec2 wind=local+.079*depth*vec2(sin(3.*depth-4.73*t),cos(2.*depth-1.82*t));
+    vec2 advect=wind*2.3+vec2(depth*.36-t*.48,depth*1.37-t*2.14);
+    float mass=.36+.62*field11(advect)+.28*field11(3.11*advect);
+    float k=1.-smoothstep(.04,r*mass,length(wind));
+    sum+=k*(1.-smoothstep(front-.78,front,depth))*smoothstep(top-.42,top+.24,depth);
+ }
+ float cover=(1.-exp(-sum*dt*.73*length(ray)))*(1.-smoothstep(9.51,11.8,t));
+ return mix(light,mix(vec3(.54,.52,.61),pulse11(t),.4),cover);
+}
+void main(){
+ int k=int(kind+.5);
+ vec2 v=U*2.-1.;
+ vec3 col=C;
+ float n=rnd11(floor((Q.xz+Q.y*vec2(.66,.98))*360.));
+ if(k==0){
+   col*=.64+.34*U.y+.11*n;
+ }else if(k==1){
+   col*=1.83;
+ }else if(k==2){
+   float edge=pow(abs(v.x),10.);
+   col*=.46+n*.19+.37*edge+.14*cos(Q.z*3.66);
+   col+=vec3(.012,.034,.103)*edge+vec3(.009,.011,.021)*pow(max(0.,1.-abs(v.x)),1.4);
+   col+=C*.46*(.5+.5*cos(Q.z*1.9+Q.x*.64));
+   if(-Q.z>72.4)col+=vec3(.146,.042,.057)*(.67+.36*cos(Q.x*1.63));
+   if(abs(Q.x)<6.01&&Q.y>5.)col+=vec3(.032,.022,.045)*pow(max(0.,1.-abs(v.y)),.62);
+ }else if(k==3){
+   col*=.35+.41*U.y+.3*n;
+   col+=C*(1.1*pow(abs(v.y),10.)+.67*pow(abs(v.x),9.));
+   if(Q.x>13.7||(-Q.z>32.2&&Q.x< -12.7))col+=vec3(.064,.051,.04)*pow(max(0.,U.y),1.24)*(.55+.47*cos(Q.z*2.61));
+ }else if(k==4){
+   vec3 ink=texture2D(exhibit11,U).rgb;
+   col=ink*ink;
+ }else if(k==6||k==10){
+   if(k==10?length(v)>1.:length(max(abs(v)-vec2(.72,.82),0.)*vec2(.64,1.))>.178)discard;
+   float x=abs(Q.x);
+   float lid=k==10?1.:0.;
+   float mainFace=(1.-step(5.62,x))*(1.-lid);
+   if(k==6&&v.y<-.46&&abs(v.x)<.306&&length(vec2(v.x/.306,max(0.,v.y+.639)/.18))<1.)discard;
+   col=flight11(v,exhibitClock,mainFace,lid);
+ }else if(k==5||k==7){
+   float r=length(v);
+   if(k==5&&r>1.)discard;
+   vec2 uv=v+Q.xz*.037;
+   col=stars11(uv);
+   if(k==5){
+     float f=cloud11(uv*1.27);
+     col=vec3(.006,.027,.061)+.81*col;
+     col+=vec3(.012,.024,.297)*(.37+.62*f);
+     col+=vec3(.043,.072,.293)*smoothstep(.18,.96,f);
+     float phase=atan(v.y,v.x)*35.;
+     float h1=fract(sin(floor(phase)*56.05)*255.);
+     float seq=smoothstep(.19,.48,r)*(1.-smoothstep(.84,1.,r));
+     col+=vec3(.022,.028,.15)*seq*(.85+.45*cos(v.x*4.4+v.y*3.1)+.41*cos(phase*.056)+.085*cos(phase));
+     col+=vec3(.15,.35,.81)*seq*max(0.,1.-abs(fract(phase)-.5)*22.)*pow(max(0.,1.-abs(h1-r)*5.),3.);
+     col+=vec3(.13,.17,.71)*pow(r,13.);
+   }else{
+     vec2 s=v*vec2(1.43,2.51);
+     float h=length(s);
+     if(h<1.){
+       float spin=sqrt(max(.0001,1.-h*h));
+       vec2 globe=s/(.76+.59*spin);
+       float grey=.5+.23*spin+.27*cloud11(globe*6.)-.27*cloud11(globe*3.17);
+       grey-=.19*smoothstep(.53,.61,field11(globe*3.3));
+       col=vec3(.94,1.,1.36)*grey;
+     }
+   }
+ }else if(k==15){
+   float a=atan(Q.x,-Q.z-29.37);
+   col=pulse11(exhibitClock)*(.71+.28*sin(4.*a-exhibitClock*1.52)+.33);
+ }else if(k==16){
+   col=C*(.55+.44*U.y)+pulse11(exhibitClock)*smoothstep(1.6,4.6,exhibitClock)*.089;
+ }else if(k==17){
+   vec2 p=Q.xz+vec2(0.,29.37);
+   float r=length(p);
+   vec3 glow=pulse11(exhibitClock);
+   float f=cos(atan(p.x,p.y)*4.)*.5+.5;
+   float shine=exp(-abs(r-3.91)*5.)+exp(-abs(r-2.16)*7.)+exp(-abs(r-.78)*9.);
+   col=C*(.62+.24*n)+glow*(.093*shine+.112*smoothstep(1.,6.7,r)*f);
+ }else if(k==19||k==22){
+   // 写真の高さに落ちるスポット。移動に追従せず天井の器具の真下に置く。
+   float j=fract((-Q.z-44.77)*8./18.23)-.5;
+   float pool=exp(-j*j*18.);
+   if(k==22){
+     float light=pool*exp(-5.*(U.y-.592)*(U.y-.592));
+     col=vec3(.054,.052,.061)*(.33+U.y*.37)+vec3(.35,.275,.193)*light;
+     col*=(.90+.18*n);
+   }else col=vec3(.066,.052,.048)*(.54+.71*pool+.54*abs(v.x)+.25*n);
+ }else if(k==20||k==23){
+   float p=.5+.5*cos((Q.z+34.36)*2.90366);
+   vec3 hue=mix(vec3(.86,.071,.062),vec3(.69,.116,.43),p);
+   if(k==23)col=vec3(.003,.002,.006)+hue*.42*exp(-3.1*abs(v.y))+
+      vec3(.034,.187,1.)*.12*pow(abs(v.y),8.);
+   else col=vec3(.028,.009,.018)+hue*(.067+.024*n+.166*abs(v.x));
+ }else if(k==21||k==24){
+   vec3 a=vec3(Q.x+8.09,Q.y-5.04,Q.z+59.04);
+   col=vec3(.011,.015,.067)*(.68+.50*n)+vec3(.072,.051,.537)*exp(-.29*dot(a,a));
+   if(k==24)col+=vec3(.004,.012,.052)*(.52+.4*cos(a.y*13.));
+ }else if(k==25){
+   // 左右の円形スクリーン、白い舞台灯、柵が青い床に映る範囲
+   vec3 pt=Q-exhibitEye;
+   vec2 xz=Q.xz+vec2(12.,66.97);
+   float spot=length(vec2(xz.x,(xz.y+4.1)*1.38));
+   float wash=smoothstep(2.5,5.1,abs(xz.x));
+   float side=xz.x<0.?-1.:1.;
+   vec3 hit=Q+pt*(side*5.29-xz.x)/(side*max(.027,pt.x*side));
+   float halo=length(vec2(hit.z+66.97,hit.y-0.90));
+   float refl=smoothstep(-.1,1.1,pt.x*side)*(1.-smoothstep(1.8,3.32,halo));
+   col=vec3(.021,.033,.22)*(.34+.39*wash+n*.12)+vec3(.027,.052,.28)*refl;
+   col+=vec3(.044,.038,.34)*pow(.5+.5*cos(24.*halo),3.)*refl;
+   col+=vec3(.063,.059,.137)*exp(-.31*spot*spot);
+ }else if(k==26){
+   vec2 h=Q.zy+vec2(66.97,-6.5);
+   float arc=abs(length(h)-2.38);
+   col=vec3(.012,.006,.127)*(.51+.3*n)+vec3(.022,.04,.24)*exp(-arc*2.25);
+   col+=vec3(.051,.048,.26)*exp(-max(0.,Q.y-3.7)*1.5);
+   col+=vec3(.41,.28,.17)*exp(-.65*dot(Q-vec3(-12.,5.,-71.65),Q-vec3(-12.,5.,-71.65)));
+ }else if(k==27){
+   vec3 dir=normalize(cross(dFdx(Q),dFdy(Q)));
+   if(dot(dir,exhibitEye-Q)<0.)dir=-dir;
+   float l=max(0.,dot(dir,normalize(vec3(-.31,.58,.74))));
+   col=C*vec3(.87,.76,.73)*(.43+.57*l);
+   col+=vec3(.067,.092,.24)*max(.0,dot(dir,normalize(vec3(-.34,-.33,-.21))));
+   if(C.r>.62&&C.g<.21)col*=.83+.13*cos(Q.y*28.);
+ }else if(k==28){
+   float l=length((U-.5)*vec2(.76,1.2));
+   float band=1.-smoothstep(.0,.063,abs(l-.52));
+   float hue=.5+.5*cos((U.y+.4*U.x)*6.);
+   col=mix(vec3(.004,.058,.201),vec3(.006,.016,.067),hue);
+   float arrows=fract(3.2*U.x-abs(U.y-.5)*.93);
+   col+=vec3(.05,.68,1.36)*(1.-smoothstep(.17,.188,abs(arrows-.5)))+band*vec3(.034,.074,.11);
+ }else if(k==12){
+   vec4 rgba=texture2D(exhibit11,U);
+   if(rgba.a<.48)discard;
+   col=rgba.rgb*rgba.rgb;
+   col*=.42+.5*smoothstep(5.4,7.8,Q.y)+.2*cos((Q.z-30.79)*2.);
+ }else if(k==13){
+   vec3 l=normalize(cameraPosition-P);
+   col=C*(.39+.7*pow(max(0.,1.-length(v)*.87),1.55));
+   col+=vec3(.67,.39,.19)*exp(-7.*abs(Q.y-6.33)-2.9*abs(Q.z-30.79))*(.29+abs(l.z));
+ }else if(k==14){
+   col=C*(.58+.18*sin(Q.y*116.+Q.z*45.)+.39*n);
+   col+=C*(.08+.13*cos(Q.y*45.)*cos(Q.z*121.));
+   col=max(col,vec3(.044,.037,.031));
+ }else if(k==8){
+   float p=abs(v.y-v.x*.61);
+   col=C*(.18+.92*field11(floor(U*vec2(9.,7.)))+.24*field11(v*4.));
+   col+=vec3(.26,.36,.54)*exp(-p*9.);
+ }else if(k==9){
+   col*=.69+.31*cos(Q.x*4.)+.18*n;
+ }
+ if(exhibitClock>3.25&&exhibitClock<11.8&&abs(Q.x)<6.04&&abs(Q.z+29.37)<5.87)col=vapour11(col,exhibitEye,Q,exhibitClock);
+ gl_FragColor=vec4(col,1.);
+}`
+
+const imagine=[4,4,760,144],dream=[1020,4,504,604]
+function pictures(){
+  const canvas=document.createElement('canvas')
+  canvas.width=1536;canvas.height=1024
+  const c=canvas.getContext('2d')
+  const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
+  function text(s,x,y,size,color='#ffffff',w=990){
+    c.font='bold '+size+'px Helvetica Neue, Hiragino Sans, sans-serif'
+    c.fillStyle=color;c.fillText(s,x,y,w)
+  }
+  rect(0,0,1536,1024,'#060a17')
+  c.shadowBlur=15;c.shadowColor='#a7cbff'
+  text('Imagine!',68,114,127)
+  c.shadowBlur=4
+  text('想像してみよう！',771,84,29,'#ffffff',239)
+  c.shadowBlur=0
+  let seed=47
+  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  c.clearRect(1,161,1010,454)
+  // 協会の映像236秒・240秒。月面に立つ2人は壁の図。地球を向いた背中と機器、腕の旗を描く。
+  for(const s of [-1,1]){
+    c.save()
+    c.translate(s<0?84:258,166)
+    if(s>0)c.scale(-1,1)
+    function arc(x,y,rx,ry,col){
+      c.fillStyle=col;c.beginPath();c.ellipse(x,y,rx,ry,0,0,Math.PI*2);c.fill()
+    }
+    function piece(x,y,w,h,r,dark='#434958',bright='#fcf9f1'){
+      const g=c.createLinearGradient(x,y,x+w,y+h*.05)
+      for(const [pos,t] of [[0,dark],[.17,'#717786'],[.6,'#adb3bf'],[.96,bright],[1,'#788190']])g.addColorStop(pos,t)
+      c.beginPath();c.roundRect(x,y,w,h,r)
+      c.fillStyle=g;c.fill()
+      c.strokeStyle='rgba(28,31,48,.35)';c.lineWidth=1.6;c.stroke()
+    }
+    for(const j of [-1,1]){
+      c.save();c.translate(j*22,222);c.rotate(j*-.047+.021)
+      piece(-21,-46,44,164,19)
+      for(const y of [-25,4,20,44,57,65,70,82,97,106]){
+        c.beginPath();c.moveTo(-19,y-3);c.quadraticCurveTo(6,y+8,21,y-3)
+        c.lineWidth=1.8;c.strokeStyle='#30384c77';c.stroke()
+      }
+      piece(-21,97,44,76,7,'#41455a','#b5c1ca')
+      piece(-22,153,52,26,6,'#232a38','#879596')
+      rect(-21,173,49,5,'#1a2231')
+      c.restore()
+    }
+    piece(-41,47,86,166,35)
+    piece(-21,8,65,76,33)
+    arc(28,42,21,23,'#274450');arc(27,38,20,20,'#151e2a')
+    arc(40,34,6,15,'#419198');arc(43,31,2.5,10,'#eefafa')
+    for(const j of [-1,1]){
+      c.save();c.translate(j*35,73);c.rotate(-j*.23)
+      piece(-18,0,38,84,18)
+      for(const y of [12,20,25,45,53,59,73])rect(-15,y,29,1,'#46536777')
+      rect(-17,47,34,6,'#323642');rect(-16,54,31,3,'#e0e6ef')
+      if(j===1){
+        rect(-6,20,23,16,'#eef3fa')
+        if(s===-1)arc(5,28,6,6,'#b9233e')
+        else{
+          for(let n=0;n<=6;n++)rect(-6,20+n*2.33,23,1.28,'#b9233e')
+          rect(-6,20,11,9,'#172b59')
+        }
+      }
+      c.translate(0,77);c.rotate(.37*j)
+      piece(-17,-10,35,78,17,'#262f3e','#a3afbf')
+      for(let n=0;n<4;n++)rect(-15,n*6,30,2,'#25283a77')
+      rect(-15,49,32,13,'#38415b')
+      rect(-15,53,32,3,'#b63a43')
+      piece(-13,60,27,35,11)
+      arc(-11*j,69,5,10,'#a5b2ba')
+      c.restore()
+    }
+    piece(-54,29,73,141,10,'#48515e','#c9d1df')
+    rect(-49,39,56,124,'#47516457');rect(-48,111,55,1,'#4a5968')
+    rect(-45,37,4,124,'#a23d4c')
+    rect(-51,66,2,29,'#293646')
+    arc(-28,56,10,10,'#2b4c70')
+    c.font='600 6px Helvetica';c.fillStyle='#dce2ec';c.fillText('NASA',-36,58)
+    for(let n=0;n<8;n++)rect(-36,119+n*3,18,1,'#354757')
+    c.restore()
+  }
+  // 月面解説の脇にある地図の白線と、写真の明暗の輪郭。
+  c.save();c.translate(348,166);c.beginPath();c.rect(0,0,372,422);c.clip()
+  c.fillStyle='#17191e';c.fillRect(0,0,372,422)
+  c.lineWidth=4.2;c.strokeStyle='#e3dbc9'
+  c.beginPath();c.arc(77,202,188,0,Math.PI*2);c.stroke()
+  for(const [x,y,w,h,p]of [[80,160,72,60,0],[160,226,43,49,3],[92,279,51,46,9],[202,157,29,29,4]]){
+    c.beginPath()
+    for(let j=0;j<69;j++){
+      const t=j*Math.PI/34,l=.9+.11*Math.cos(t*7+p)+.063*Math.sin(t*15+p)+.13*Math.sin(t*4)
+      c.lineTo(x+w*l*Math.cos(t),y+h*l*Math.sin(t))
+    }
+    c.stroke()
+  }
+  arcDot(195,119)
+  function arcDot(x,y){
+    c.beginPath();c.arc(x,y,6,0,Math.PI*2);c.fillStyle='#fffad4';c.fill()
+    c.beginPath();c.moveTo(x,y);c.lineTo(311,y+41);c.lineTo(372,y+41);c.stroke()
+  }
+  c.restore()
+  for(const j of [0,1]){
+    c.save();c.translate(727+141*j,166)
+    rect(0,0,130,184,'#0a0b0e')
+    for(let x=0;x<130;x++){
+      const y=41+Math.sin(x*.04+j)*11
+      rect(x,y,1,166-y,'#a49590')
+      for(let t=0;t<15;t++)rect(x,y+Math.abs(Math.sin(t*45+x*12.7))*96,2,1,'#524b565f')
+    }
+    if(!j){
+      polygon([[11,113],[26,112],[58,134],[100,157],[66,151]],'#181824')
+      rect(49,36,26,61,'#c9b8ac');oval(72,46,13,17,'#eee8db')
+      rect(60,57,24,52,'#f4ebdb')
+      for(const x of [63,80])rect(x,103,10,35,'#e5dccc')
+      rect(93,62,2,82,'#313244')
+      polygon([[64,72],[95,88],[96,77],[68,62]],'#d5c5b6')
+    }else{
+      for(const t of [1,-1])polygon([[64,69],[64+t*52,125],[64+t*38,124]],'#373445')
+      rect(34,53,61,32,'#b9794e');rect(51,34,29,25,'#f3e3c7');rect(71,23,2,18,'#ada19b')
+      rect(86,49,7,56,'#efede1')
+    }
+    c.restore()
+  }
+  for(let j=0;j<4;j++){
+    rect(726,367+j*58,272,54,'#17538e')
+    c.font='bold 48px Menlo, monospace';c.fillStyle='#ebffff'
+    c.fillText('00:0'+(4-j),792,412+j*58,168)
+  }
+  rect(1020,4,504,604,'#fff2d7')
+  rect(1034,16,476,571,'#aa1d36')
+  const g=c.createLinearGradient(0,22,0,426)
+  g.addColorStop(0,'#ffe08f');g.addColorStop(1,'#fc9959')
+  rect(1034,16,476,410,g)
+  function oval(x,y,w,h,col){
+    c.fillStyle=col;c.beginPath();c.ellipse(x,y,w,h,0,0,tau);c.fill()
+  }
+  // 参加案内の棚、瓶、エプロンと店先。判読できた題字だけを置く。
+  for(const side of [-1,1]){
+    const a=side<0?1042:1330
+    rect(a,133,169,10,'#b87169')
+    for(let j=0;j<5;j++){
+      const x=a+j*34,y=55+23*(j%2)
+      rect(x+9,y-14,10,24,'#a94650')
+      rect(x+2,y+5,26,128-y,['#d68356','#e8ab81','#ae3f56'][j%3])
+      rect(x+4,y+18,22,20,'#ffe7bc')
+    }
+  }
+  oval(1273,88,45,53,'#653353')
+  oval(1273,101,40,47,'#ea9159')
+  oval(1274,123,11,3,'#923844')
+  rect(1258,141,31,32,'#d87151')
+  oval(1274,242,99,88,'#ee9a39')
+  rect(1216,169,7,56,'#ae614d');rect(1321,169,7,56,'#ae614d')
+  polygon([[1211,211],[1332,211],[1349,382],[1191,382]],'#ffcc54')
+  for(const j of [-1,1])oval(1273+j*17,99,5,4,'#693c44')
+  oval(1268,308,105,19,'#dc7646')
+  rect(1035,377,475,26,'#aa5451')
+  for(const j of [0,1])rect(1393+j*49,297+j*25,51,78-j*25,'#ffe4be')
+  c.save();c.translate(1461,258);c.rotate(.42)
+  for(let j=0;j<13;j++)rect(-23,j*5,48,5,j%2?'#fff7df':'#bf4550')
+  rect(-23,0,24,32,'#343768');c.restore()
+  text('CREATE',1047,503,80,'#ffffff',302);text('夢を創ろう',1355,490,25)
+  text('YOUR DREAM',1047,568,71,'#ffffff',447)
+  // 五面にまたがる旅行展示。現地の映像の代替として都市の輪郭を静止表示。
+  const sky=c.createLinearGradient(0,620,0,1024)
+  for(const [t,v]of [[0,'#b8dcf1'],[.38,'#ffe7ce'],[.75,'#cd709e'],[1,'#8d637e']])sky.addColorStop(t,v)
+  rect(0,620,1536,404,sky)
+  for(let j=0;j<3;j++)for(let u=-10;u<1536;){
+    const w=7+rand()*26,h=19+rand()**3*151
+    rect(u,916-h+j*22,w,h,['#cc8195','#a75c88','#724971'][j])
+    for(let q=4;q<w-2;q+=4)for(let r=6;r<h;r+=6)
+      if(rand()>.72)rect(u+q,916-h+j*22+r,1.9,2.6,'#ffd7ad')
+    u+=w
+  }
+  for(let j=0;j<800;j++)rect(rand()*1536,964+rand()*58,rand()*37,1,'#eba9b677')
+  // 協会89秒で中央面に見える自由の女神の背面、トーチと地名。
+  function polygon(a,c0){
+    c.fillStyle=c0;c.beginPath()
+    for(const [x,y]of a)c.lineTo(x,y)
+    c.closePath();c.fill()
+  }
+  const dusk=c.createLinearGradient(628,824,712,956)
+  dusk.addColorStop(0,'#a9326a');dusk.addColorStop(1,'#6d5491')
+  polygon([[609,1022],[613,870],[635,857],[643,831],[655,831],[659,855],[681,864],[696,797],[723,726],[732,727],[711,821],[693,884],[708,1004],[719,1022]],dusk)
+  polygon([[638,834],[616,821],[642,827],[632,803],[649,822],[656,801],[659,825],[681,813],[660,834]],'#9e3567')
+  polygon([[722,731],[714,715],[739,715],[732,731]],'#924263')
+  polygon([[719,713],[715,693],[725,699],[727,685],[737,701],[732,713]],'#ef8d45')
+  text('New York City, New York',715,952,10,'#fffafa',113)
+  text('ニューヨーク市、ニューヨーク州',715,966,8,'#fffafa',113)
+  // 写真壁。245秒付近の集合写真の大まかな色と輪郭まで。個々の人物の特定はしない。
+  for(let i=0;i<3;i++){
+    const x=772+i*80
+    rect(x,100,77,49,['#eccca1','#cabcc5','#e4a07d'][i])
+    for(let k=0;k<6;k++)rect(x+k*13,101,3,31,k%2?'#996753':'#fff4dd')
+    for(let j=0;j<3+i;j++){
+      const a=x+11+(j+.1)*56/(i+2),b=111+6*((j+i)%3)
+      oval(a,b,4,6,'#be845e')
+      oval(a,b-3,4.3,2.92,'#5c4041')
+      rect(a-6,b+6,13,141-b,j%2?'#45486a':'#252c45')
+      polygon([[a-4,b+6],[a+4,b+6],[a,b+20]],'#f7f0e8')
+      rect(a-1,b+7,2,7,i%2?'#479bea':'#cc5356')
+    }
+  }
+  const map=new T.CanvasTexture(canvas)
+  map.anisotropy=4
+  return map
+}
+const navy=0x15183c,blue=0x3858ff,white=0xe9f5ff,steel=0x6e738f,red=0xf52951,black=0x090b18
+const point=(x,y,d)=>[x,y,-d]
+const tau=2*Math.PI
+function ring(p,pos,rad,col,w=.023,k=1,n=40){
+  let a=pos(rad,0)
+  for(let j=1;j<=n;j++){
+    const b=pos(rad*Math.cos(tau*j/n),rad*Math.sin(tau*j/n))
+    p.beam(a,b,w,col,k,4)
+    a=b
+  }
+}
+function panel(p,f,w,h,k=0,col=white,area){
+  p.quad(f(-w/2,-h/2),f(w/2,-h/2),f(w/2,h/2),f(-w/2,h/2),col,k,area)
+}
+function lining(p,r){
+  const {id,a,b,left,right,floor,h}=r
+  const v=(x,d,t)=>[x,floor(x,d)+t,d]
+  const dark=['旅','交流','写真','回廊','横断','出口'].includes(id)
+  const wallCol=dark?0x2a2533:id==='革新'?0x222666:navy
+  for(const dy of [0,h])p.quad(v(left(a),a,dy),v(right(a),a,dy),v(right(b),b,dy),v(left(b),b,dy),dy?black:dark?0x644858:0x363872,dy?0:id==='打上げ'?17:id==='写真'?19:id==='参加'?20:id==='宇宙'?21:id==='革新'?25:2)
+  for(const gap of [false,true])for(const [x,d,u,e,face] of gap?r.gaps:r.walls){
+    const lo=gap?Math.min(h,2.57):0
+    if(lo===h)continue
+    // 掲示の裏に残る二室共通の壁面を1mmずつ室内側へ寄せる。
+    const dx=face===1?-.001:face===3?.001:0,dz=face===0?.001:face===2?-.001:0
+    const A=(y)=>v(x+dx,d+dz,y),B=(y)=>v(u+dx,e+dz,y)
+    p.quad(A(lo),B(lo),B(h),A(h),wallCol,id==='写真'?22:id==='参加'?23:id==='宇宙'?24:id==='革新'?26:3)
+    if(gap)continue
+    const line=(j,col,w,t=1)=>{
+      const z=(a)=>[a[0]+dx*31,a[1],a[2]+dz*31]
+      p.beam(z(A(j)),z(B(j)),w,col,t,4)
+    }
+    if(id!=='打上げ'&&id!=='旅'&&id!=='月')line(.042,id==='交流'?white:blue,.018)
+    if(h<3){
+      line(.87,steel,.034,0)
+      if(id==='導入'||id==='入口'||id==='連絡')line(h-.066,blue,.02)
+    }
+  }
+}
+function corridor(p,r){
+  const {left,right,a,b,h,id,floor}=r
+  const tunnel=id==='導入',hex=id==='交流',post=id==='参加'
+  if(tunnel){
+    panel(p,(u,v)=>[-9.575,2.63+v,41.19-u],1.64,.31,4,white,imagine)
+    panel(p,(u,v)=>[-11.816,2.63+v,41.19+u],1.91,.38,4,white,[768,47,246,48])
+    for(const s of [-1,1]){
+      const x=-10.695+s*1.105
+      p.box(x,2.465,40.01,.035,2.61,.046,0x99aaff,1)
+    }
+    for(const y of [1.198,3.76])p.box(-10.695,y,40.01,2.22,.032,.046,0x99aaff,1)
+    for(const [x,y]of [[-10.71,2.21],[-10.12,2.55],[-10.12,1.87]])
+      ring(p,(u,v)=>[x+u,y+v,29.86],.389,white,.02,1,6)
+  }
+  const count=Math.floor((b-a)/2.15)
+  for(let i=0;i<count;i++){
+    const d=a+(i+.5)*(b-a)/count,x=(left(d)+right(d))*.5,y=floor(x,d)
+    if(post||id==='写真')for(const s of [-1,1]){
+      const side=s>0?right:left
+      const wall=(z,h)=>[side(z)-s*.044,floor(side(z),z)+h,z]
+      const start=a+i*(b-a)/count,end=start+(b-a)/count
+      p.beam(wall(start,h-.33),wall(end,h-.33),.018,post?0x777cff:0x96877b,post?1:0,4)
+    }
+    if(tunnel&&(d<32.12||d>40))continue
+    if(hex&&i%3===0||tunnel&&i===1){
+      for(const j of [-1,1]){
+        const t=j*((right(d)-left(d))*.5-.06)
+        p.box(x+t,y+h*.5,d,.036,h,.049,white,1)
+      }
+      for(const j of [.02,h-.043])p.box(x,y+j,d,right(d)-left(d),.025,.045,white,1)
+    }
+    if(hex&&i%3===1){
+      p.box(x,y+h-.325,d,1.07,.61,.142,red)
+      panel(p,(u,v)=>[x+u,y+h-.325+v,d-.077],.92,.49,8,0x98a4cc)
+    }
+    if(id==='写真')for(const s of [-1,1]){
+      p.beam([x+s*.11,y+h-.2,d],[x+s*.129,y+h-.237,d],.047,0xffe0aa,1)
+    }
+    if(!hex&&!tunnel){
+      p.box(x,y+h-.045,d,.075,.064,.74,black)
+      for(const s of [-1,1])p.beam([x,y+h-.04,d],[x+s*.11,y+h-.2,d],.053,steel)
+    }
+    for(const s of [-1,1]){
+      const side=s>0?right:left
+      const F=(u,v)=>[side(d-s*u)-s*.067,y+1.56+v,d-s*u]
+      if(tunnel){
+        for(let q=0;q<5;q++)p.beam(F(-.78,.45*q-1.08),F(.78,.45*q-1.08),.018,i===1?0x7e9aff:blue,1,4)
+      }else if(hex){
+        for(const q of [-1,1]){
+          const hexAt=(u,v)=>F(u+q*.42,v+q*(i%2?.2:-.2))
+          ring(p,hexAt,.419,white,.016,1,6)
+          const c=[0x6e86ae,0xd67941,0x8eacb3,0x544066][(i+q+2)%4]
+          for(let j=0;j<6;j++){
+            const pt=k=>hexAt(.41*Math.cos(k*tau/6),.41*Math.sin(k*tau/6))
+            p.quad(hexAt(0,0),pt(j),pt(j+1),hexAt(0,0),c,8)
+          }
+        }
+      }else if(post){
+        if(s<0&&i%2===0)panel(p,F,1.13,1.46,4,white,dream)
+        if(s>0&&i%2===0)for(let j=-1;j<2;j++){
+          const X=j*.4
+          for(const k of [-1,1])p.beam(F(X+.18,0),F(X-.11,.43*k),.055,red,1)
+        }
+      }else if(id==='写真'||id==='回廊'){
+        panel(p,(u,v)=>F(u,v+((i+s)%2?.22:-.19)),.91,.59,4,white,[773+80*((i+s+3)%3),101,75,47])
+      }
+    }
+  }
+}
+function innovation(p){
+  const cx=-12,cz=71.1
+  for(const s of [-1,1]){
+    const x=s>0?-6.67:-17.26
+    const face=(u,v)=>[x-s*.012,6.50+v,66.97-s*u]
+    panel(p,face,4.46,4.46,5)
+    for(const j of [2.26,2.36,2.65,3.01])ring(p,face,j,j===2.26?0x639afa:0x635bff,j===2.26?.089:.016)
+    for(const [u,v,r]of [[2.74,1.25,.68],[2.41,-1.19,.49],[-2.65,-.45,.8],[-2.94,1.14,.38]]){
+      const bubble=(a,b)=>[x-s*.155,6.50+v+b,66.97-s*(u+a)]
+      ring(p,bubble,r,0x7875f7,.038,1,20)
+      p.globe(...bubble(0,0),r*.94,0x35368c,9,10,.94)
+    }
+    for(const [u,v,r]of [[1.26,2.81,.53],[.88,4.32,.74],[2.41,4.17,.48]]){
+      ring(p,(j,k)=>[cx+s*u+j,3.7+v+k,72.32],r,blue,.047,1,20)
+    }
+  }
+  for(let i=0;i<18;i++){
+    const arc=(n,h,r=1.66)=>[cx-r*Math.cos(Math.PI*n/18),3.7+h,cz-r*Math.sin(Math.PI*n/18)]
+    p.quad(arc(i,0),arc(i+1,0),arc(i+1,.72),arc(i,.72),0x3b44af,26)
+    p.quad(arc(i,.72),arc(i+1,.72),arc(i+1,.72,0),arc(i,.72,0),0xc0bdf5)
+    for(const h of [.75,1.10,1.61])p.beam(arc(i,h),arc(i+1,h),.026,steel)
+    if(i%3===0)p.beam(arc(i,.72),arc(i,1.61),.034,steel)
+  }
+  for(let j=0;j<7;j++){
+    const x=-15.1+j*1.06,d=65.39+(j*43%11)*.46,y=8.84+j%3*.17
+    p.globe(x,y,d,.64+.15*(j%3),0x494bae,0,14,.135)
+    p.beam([x,y,d],[x,9.55,d],.014,black)
+  }
+}
+function travel(p){
+  const arc=screens
+  for(let i=0;i<5;i++){
+    const [x,d]=arc[i],[u,e]=arc[i+1]
+    const face=(v,y,bar=false)=>{
+      const a=x+(u-x)*v,b=d+(e-d)*v
+      const [px,pd]=bar?rail(a,b):[a,b]
+      return [px,3.7+y,pd]
+    }
+    p.quad(face(.012,1.04),face(.988,1.04),face(.988,4.69),face(.012,4.69),white,4,[4+306*i,622,304,398])
+    for(let j=0;j<=8;j++){
+      for(const h of [.088,4.76])p.beam(face(0,h+.119*j),face(1,h+.119*j),.049,0x774d5e,0,4)
+    }
+    for(const v of [0,.5,1])p.beam(face(v,0,true),face(v,1,true),.039,black)
+    for(const h of [.42,.72,1.01])p.beam(face(0,h,true),face(1,h,true),.027,steel)
+  }
+  for(let j=0;j<36;j++)p.box(-17.6+j*.389,9.1,78.56,.228,.32,10.68,0x673d5a,9)
+}
+function space(p){
+  const y=5.05
+  for(const s of [1,-1]){
+    const x=s<0?-12.39:-4.1,col=s<0?0x498fff:red
+    const at=(v,h)=>[x-(s>0?.69*(2.59-v)/5.55:0),5.7+h,59.26+v]
+    for(let j=0;j<5;j++){
+      const h=.52*j
+      p.beam(at(-2.66,h),at(-.64,h),.019,col,1)
+      p.beam(at(-.64,h),at(-.34,h+.29),.019,col,1)
+      p.beam(at(-.34,h+.29),at(1.96,h+.29),.019,col,1)
+    }
+  }
+  const x=-8.09,d=59.04
+  p.beam([x,4.65,d],[x,5.68,d],.793,navy,0,24)
+  ring(p,(u,v)=>[x+u,5.71,d+v],.811,blue,.048)
+  p.globe(x,5.68,d,.78,0x927cfd,1,18,.073)
+  p.beam([x,5.69,d],[x,6.23,d],.036,steel)
+  p.beam([x-.86,6.27,d],[x+.86,6.27,d],.054,steel)
+  for(let j=-1;j<=1;j++)p.beam([x+j*.154,6.27,d-.28],[x+j*.154,6.27,d+.28],.074,0xd9dbe6)
+  for(const q of [-1,1])for(const a of [.42,.74]){
+    p.box(x+q*a,6.27,d,.261,.027,1.13,0x5369ad)
+    for(let z=0;z<9;z++)p.box(x+q*a,6.285,d+z*.125-.51,.26,.007,.012,white)
+  }
+  const px=-5.8,pz=57.12
+  p.box(px,5.19,pz,1.18,.56,1.11,0x282548)
+  p.beam([px,5.36,pz],[px,7.62,pz],.208,0xb0471f,27,24)
+  for(const s of [-1,1]){
+    p.beam([px+s*.284,5.41,pz],[px+s*.284,7.06,pz],.083,white,27,14)
+    p.globe(px+s*.284,7.04,pz,.083,white,27,12,2.61)
+  }
+  p.globe(px,7.64,pz,.208,white,27,18,1.31)
+  p.beam([px,7.65,pz],[px,8.43,pz],.115,white,27,18)
+  p.globe(px,8.43,pz,.115,white,27,12,2.23)
+  p.beam([px,8.52,pz],[px,8.94,pz],.026,white)
+  const f=(u,v)=>[-8.49-u,y+2.12+v,56.38]
+  // 公式360度の139〜154秒。壁面の映像に沿った青い矢印、吊り輪、展示台。
+  panel(p,f,3.79,2.89,28)
+  for(const [X,D,R]of [[x,d,.8],[px,pz,.64]]){
+    p.beam([X,D<58.?9.035:8.73,D],[X,D<58.?9.17:8.86,D],R,0x272056,0,24)
+    ring(p,(a,b)=>[X+a,D<58.?9.016:8.706,D+b],R*.87,0x7064ff,.034,1,32)
+    p.beam([X,D<58.?9.17:8.86,D],[X,9.51,D],.067,black,0,6)
+    ring(p,(a,b)=>[X+a,(D<58.?5.47:5.655),D+b],R*.97,0x80b3ff,.018,1,28)
+  }
+  for(const h of [5.64,8.62])p.beam([-10.4,h,56.35],[-6.58,h,56.35],.036,0x3a2457,0,6)
+  p.beam([px,5.38,pz],[px,5.475,pz],.642,0x303161,0,28)
+  for(let i=0;i<4;i++){
+    const H=5.567+i*.177
+    ring(p,(a,b)=>[px+a,H,pz+b],.213,0x8e351d,.012,27,22)
+  }
+  for(let j=-1;j<=1;j++){
+    const X=-11.1+j*.18
+    p.box(X,5.31,61.817,.11,.10,.064,0x6293fd,1)
+  }
+  // 月の面を横目に進む通路
+  const edge=(u,y)=>[-12.339,y+6.61,60.47-u]
+  panel(p,edge,1.53,2.68,7)
+}
+function launch(p){
+  const d=29.37
+  for(const r of [.78,2.16,3.91]){
+    ring(p,(u,v)=>[u,5.067,d+v],r,r===3.91?0x9780f7:white,.031,15,72)
+  }
+  for(const s of [-1,1]){
+    const side=(u,v)=>[s*5.82,10.61+v,d-1.52-s*u]
+    panel(p,side,6.62,9.71,6)
+    const cross=(u,v)=>[s*u,10.61+v,d+s*5.59]
+    panel(p,cross,6.68,9.71,6)
+    for(const j of [-1,1]){
+      const x=3.52*j,z=d+3.47*s
+      for(const r of [.44,.76,1.16])ring(p,(u,v)=>[x+u,15.42+r*.21,z+v],r,steel,.039,0,20)
+      for(let k=0;k<21;k++){
+        const y=5.54+k*.466
+        p.beam([j*3.42,y,d+s*5.6],[j*5.66,y,d+s*(s>0&&k<6?5.6:3.51)],.087,0x292039,16,6)
+      }
+    }
+  }
+  panel(p,(u,v)=>[u,15.67,d+v],7.02,7.02,10)
+}
+// 取材写真（Rvw 315142）に写る月の石の説明板。行送り、綴り、原文と日本語の段落数を合わせた。
+function moonNotice(){
+  const canvas=document.createElement('canvas')
+  canvas.width=1856;canvas.height=1584
+  const c=canvas.getContext('2d')
+  const g=c.createLinearGradient(0,0,151,1560)
+  g.addColorStop(0,'#15171b');g.addColorStop(.58,'#0b0e19');g.addColorStop(1,'#102052')
+  c.fillStyle=g;c.fillRect(0,0,1856,1584)
+  function write(s,y,size,m=1810,heavy=false){
+    c.font=(heavy?'600 ':'500 ')+size+'px Helvetica Neue, Hiragino Sans, sans-serif'
+    c.fillStyle=heavy?'#fff9da':'#fff5dc'
+    c.fillText(s,21,y,m)
+  }
+  write('Lunar Sample No. 70035,41 (021)',104,106,1806,true)
+  write('月のサンプル No. 70035,41 (021)',215,99,1806,true)
+  let top=331
+  for(const s of [
+    'This is a portion of a rock brought back from the moon by Apollo 17 astronauts Harrison Schmitt,',
+    'Eugene Cernan and Ronald Evans. It was collected from a boulder on the rim of a subdued crater',
+    'about 45 meters east northeast of the Lunar Module in the Taurus-Littrow valley. The total weight',
+    'of the rock as returned to Earth was 5765 grams (over 12 pounds). This sample weighs 118',
+    'grams. The rock is a gray color with rounded surfaces and a flat bottom. It was opened in the',
+    'Command Module and studied by Schmitt who had permission to pick it up with his bare hands.',
+    'It is a basalt rock with medium grain. The age of the rock is approximately 3.7 billion years as',
+    'determined by radiogenic dating methods.',
+    '',
+    'NASA conducts ongoing research on lunar samples and shares them publicly with institutions',
+    'worldwide, allowing people to experience a piece of the Moon.',
+    '',
+    'The Artemis campaign aims to return humans to the Moon for the first time in 50 years, with our',
+    'first international partner astronauts. Japan’s JAXA will contribute a pressurized rover and',
+    'components for the Gateway lunar station, with opportunities for Japanese astronauts to',
+    'participate. Japan has also signed the Artemis Accords, a common set of principles to enhance',
+    'the governance of the civil exploration and use of outer space.',
+    '',
+    'これは、アポロ17号の宇宙飛行士、ハリソン・シュミット、ユージン・サーナン、およびロナルド・エバンス',
+    'が月から持ち帰った岩石の一部です。これは、タウルス・リトロウ谷にある月着陸船から東北東約45',
+    'メートルの小規模なクレーターの縁にある岩から採取されました。地球に持ち帰られた岩石の重さは',
+    '5,765グラム（12ポンド以上）でした。このサンプルの重さは118グラムです。岩石は灰色で、表面は',
+    '丸く、底は平らです。これは宇宙船の司令船内で開かれ、この岩石を素手で扱う許可を得た',
+    'シュミットによって調べられました。これは中粒の玄武岩です。放射性年代測定法によると、この岩石の年代は',
+    '約37億年前のものです。',
+    '',
+    'NASAは現在も月のサンプルの研究を続けており、サンプルを世界中の機関と共有することで、',
+    '人々が月の一部を体験できるようにしています。',
+    '',
+    'アルテミス計画は、50年ぶりに人類を月に送り、初の国際パートナーの宇宙飛行士が参加することを目指しています。',
+    '日本の宇宙航空研究開発機構（JAXA）は、与圧ローバーと月周回有人拠点ゲートウェイの部品を提供し、',
+    '日本人宇宙飛行士が参加する機会を得ています。日本はまた、民間による宇宙空間の探査と利用の',
+    'ガバナンスを強化するための共通の原則であるアルテミス合意にも署名しています。'
+  ]){
+    if(!s){top+=24;continue}
+    write(s,top,/^[A-Zadfgoptw]/.test(s)&&!/[ぁ-鿿]/.test(s)?37:33)
+    top+=39
+  }
+  const map=new T.CanvasTexture(canvas)
+  map.anisotropy=4
+  return map
+}
+function moon(p){
+  const x=12.43,z=30.79
+  const face=(u,v)=>[13.811,7.29+v,z-u]
+  panel(p,face,5.72,4.41,7)
+  for(const s of [-1,1]){
+    // 背景の絵は同一面。足も月面の陰に接する位置。
+    panel(p,(u,v)=>[13.8,6.92+v,z-u-s*1.42],1.47,3.59,12,white,[s<0?2:176,167,165,408])
+  }
+  const map=(u,v)=>[13.024-u,6.722+v,27.901]
+  panel(p,map,1.706,1.98,4,white,[349,167,370,420])
+  for(let j=0;j<2;j++)panel(p,(u,v)=>[9.461-.621*j-u,6.391+v,27.903],.585,.886,4,white,[727+141*j,166,130,184])
+  for(let i=0;i<4;i++){
+    const a=9.08+i*1.43
+    p.beam([a,9.84,28.46],[a,9.72,28.46],.101,black)
+    p.beam([a,9.716,28.46],[a,9.709,28.46],.078,0xffdfa5,1,9)
+  }
+  for(const j of [-1,1]){
+    p.beam([11.75,5.11,z+j*1.26],[11.75,5.89,z+j*1.26],.028,steel)
+    p.beam([11.75,5.89,z+j*1.26],[13.73,5.89,z+j*1.26],.024,steel)
+  }
+  p.box(x+.004,5.438,z,.731,.776,1.075,black)
+  const gem=(u,v,t=0)=>[x-.398-t,6.16+(v-u)*.7071,z-(v+u)*.7071]
+  // 反射を織り込んだ奥行のある菱形窓。中央の一個と上下左右に映る像を区別。
+  function edge(a,b,y,h,col,k=0){
+    for(let j=0;j<4;j++){
+      const at=(r,t,i)=>gem(Math.cos((j+i+.5)*Math.PI/2)*r*.707107,Math.sin((j+i+.5)*Math.PI/2)*r*.707107,t)
+      p.quad(at(a,y,0),at(a,y,1),at(b,h,1),at(b,h,0),Array.isArray(col)?col[j]:col,k)
+    }
+  }
+  edge(1.254,1.254,-.649,-.011,0x271a25)
+  edge(1.254,1.202,-.011,.022,0x403544)
+  edge(1.202,.651,.022,.022,0xbc6d4f,13)
+  edge(.651,.598,.022,.019,0xcbe8bb,1)
+  edge(.598,.334,.019,-.106,[0xb4d6bc,0xa9cdba,0xc7e6c6,0xe3fadc])
+  panel(p,(u,v)=>gem(u,v,-.107),.336,.336,0,0xe2fac8)
+  const shard=(a,b,h,s,col)=>{
+    const at=(i,r,k)=>{
+      const t=i*tau/9
+      return [x-.398-h-.034*s*k,6.16+a+s*(r*(.056*Math.sin(t)+.013*Math.cos(3*t))-.012*k),z+b+s*(r*(.073*Math.cos(t)+.011*Math.sin(2*t))+.009*k)]
+    }
+    for(let i=0;i<9;i++){
+      p.quad(at(i,1,0),at(i+1,1,0),at(i+1,.76,1),at(i,.76,1),col,14)
+      p.quad(at(i,.76,1),at(i+1,.76,1),at(0,0,1.45),at(0,0,1.45),col,14)
+    }
+  }
+  shard(0,0,-.064,1,0x988a7f)
+  for(const s of [-1,1])for(const j of [-1,1])
+    shard(.163*s,j*.163,-.015,.83,0xaba889)
+}
+export function exhibition(root,mobile){
+  const group=new T.Group(),view=new T.Vector3(),axis=root.quaternion.clone().invert()
+  const zones=[]
+  let notice
+  const clock={value:0}
+  let start=0,wasHere=false
+  const forward=new T.Vector3()
+  group.name='P11 左棟・キューブ・右棟の展示'
+  root.add(group)
+  function build(){
+    const map=pictures()
+    const mat=new T.ShaderMaterial({uniforms:{exhibit11:{value:map},exhibitClock:clock,exhibitEye:{value:view}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+    mat.addEventListener('dispose',()=>map.dispose())
+    for(const r of rooms){
+      const p=parts(group,mat,'展示 '+r.id,point)
+      lining(p,r)
+      if(r.id==='出口')for(const s of [-1,1]){
+        for(const [x,y]of [[8.68,2.61],[9.18,2.32],[9.18,2.9]])
+          ring(p,(u,v)=>[x+u,y+v,43.565+s*1.18],.33,white,.018,1,6)
+      }
+      if(r.id==='革新')innovation(p)
+      else if(r.id==='旅')travel(p)
+      else if(r.id==='宇宙')space(p)
+      else if(r.id==='打上げ')launch(p)
+      else if(r.id==='月')moon(p)
+      else if(['導入','交流','写真','回廊','参加','連絡','旋回'].includes(r.id))corridor(p,r)
+      zones.push(p.end())
+    }
+  }
+  return (camera,seconds)=>{
+
+    view.copy(camera.position).sub(root.position).applyQuaternion(axis)
+    const d=-view.z
+    const inside=view.y<16.9&&galleryAt(view.x,d,view.y)
+    group.visible=!!inside||(view.y<9&&d>18&&d<79&&Math.abs(view.x)<16)
+    const inCube=inside&&inside.id==='打上げ'
+    if(!wasHere&&inCube)start=seconds
+    wasHere=inCube
+    clock.value=inCube?Math.max(0,seconds-start)%72:0
+    if(notice)notice.visible=false
+    if(!group.visible)return
+    if(!zones.length)build()
+    // 高解像度の説明板は上階の展示に近づいてから生成。
+    if(inside&&view.y>4.7&&view.x>1.3&&d<41){
+      if(!notice){
+        const pic=moonNotice()
+        const printed=new T.ShaderMaterial({uniforms:{exhibit11:{value:pic},exhibitClock:clock,exhibitEye:{value:view}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+        printed.addEventListener('dispose',()=>pic.dispose())
+        const plate=parts(group,printed,'月試料の解説板',point)
+        panel(plate,(u,v)=>[10.97-u,6.45+v,27.905],2.352,2.006,4)
+        notice=plate.end()
+      }
+      notice.visible=true
+    }
+    camera.getWorldDirection(forward).applyQuaternion(axis)
+    for(const [i,mesh]of zones.entries()){
+      const b=mesh.geometry.boundingSphere
+      // 中庭から直接見通せる二つの戸と各折返しまで。室内の全壁は別々の包囲球で判定。
+      const id=rooms[i].id
+      const nearDoor=id==='入口'||id==='出口'||id==='導入'||id==='写真'
+      const dot=(b.center.x-view.x)*forward.x+(b.center.y-view.y)*forward.y+(b.center.z-view.z)*forward.z
+      mesh.visible=(nearDoor||!!inside)&&dot> -b.radius-1&&b.center.distanceTo(view)<b.radius+(mobile?33:41)
+    }
+  }
+}

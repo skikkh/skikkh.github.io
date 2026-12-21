@@ -1,3 +1,5 @@
+import {galleryAt,galleryBlocked} from './usa-route.js'
+import {exhibition} from './usa-exhibit.js'
 import {inRoom,courtBlocked,deck,edge} from './usa-path.js'
 import {arcade,openings} from './usa-court.js'
 import * as T from './lib/three.module.min.js'
@@ -390,6 +392,7 @@ export async function america(renderer,scene,light,low,ring,mobile){
   lineOfQueue(detail,material)
   removeShell(low,false)
   const showCourt=arcade(root,light,mobile,rise)
+  const showRooms=exhibition(root,mobile)
   scene.add(root)
   const center=new T.Vector3(...world(0,6,-14.6))
   const options={auto:-1,space:0,blue:1,flag:2}
@@ -400,6 +403,8 @@ export async function america(renderer,scene,light,low,ring,mobile){
     setMode(name){if(Object.hasOwn(options,name))mode=options[name]},
     update(camera,seconds){
       showCourt(camera)
+      lastEye=camera.position.y
+      showRooms(camera,seconds)
       const distance=center.distanceTo(camera.position)
       detail.visible=distance<(mobile?66:93)
       panels.draw(seconds,mode<0?(light.uniforms.night.value>.5?1:0):mode,distance)
@@ -423,19 +428,24 @@ function rise(d){
     return a+(b-a)*(d-x)/(y-x)
   }
 }
-function courtyard(x,z){
+let lastEye=2.83
+function courtyard(x,z,eye){
   const u=x-x0,v=z-z0
   const d=-s*u-c*v,a=c*u-s*v
-  if(d>=0&&d<=88.25&&(Math.abs(a)<=edge(d)||inRoom(a,d)))return [a,d]
+  if(d<0||d>88.25||Math.abs(a)>18.4)return
+  const room=galleryAt(a,d,eye??(lastEye<9?lastEye:2.83))
+  if(room||Math.abs(a)<=edge(d)||inRoom(a,d))return [a,d,room]
 }
-export function usaLevel(x,z){
-  const q=courtyard(x,z)
-  if(q)return rise(q[1])
+export function usaLevel(x,z,eye){
+  const q=courtyard(x,z,eye)
+  if(q)return q[2]?q[2].floor(q[0],q[1]):rise(q[1])
 }
-export function usaBlocked(x,z){
-  const q=courtyard(x,z)
+export function usaBlocked(x,z,eye){
+  const q=courtyard(x,z,eye)
   if(!q)return false
-  const [a,d]=q
+  const [a,d,room]=q
+  if(room)return galleryBlocked(a,d,room)
+  if(d>42.83&&d<44.27&&Math.abs(a)>5.5)return false
   if(d>=36)return courtBlocked(a,d)
   const width=edge(d)
   if(width-Math.abs(a)<.34)return true
