@@ -1,3 +1,4 @@
+import {nearFrance} from './france-walk.js'
 import {icon} from './icons.js'
 
 // 屋外のカメラと操作状態を保ち、入館中だけ展示動線に乗せる。
@@ -40,11 +41,47 @@ export function galleryTour(world,nav,canvas,message){
     const item=visit.route[i]
     if(item)seek(item.s,true)
   }
+  // 自由歩行と案内で扉・反射用バッファを共有。読込中の切替でも同じ近景を二重に開かない。
+  let session,opening,walking=false,retry=0
+  function prepare(){
+    if(session)return Promise.resolve(session)
+    if(!opening){
+      opening=import('./interieur.js').then(({openFrance})=>{
+        if(walking||button.disabled)return openFrance(world,{mobile:innerWidth<800||navigator.maxTouchPoints>1})
+      }).then(v=>{
+        if(!walking&&!button.disabled){v?.leave();return}
+        return session=v
+      }).finally(()=>{opening=null})
+    }
+    return opening
+  }
+  function release(){
+    if(!walking&&!visit&&!button.disabled&&session){
+      session.leave()
+      session=null
+    }
+  }
+  function walk(time){
+    if(visit)return
+    walking=nav.focus.mode==='walk'&&nearFrance(nav.focus.base,walking)
+    if(!walking){release();return}
+    if(!session){
+      if(!opening&&time>=retry)prepare().catch(e=>{
+        console.warn(e);retry=time+3
+        if(walking)message('フランス館を再読み込みしています')
+      })
+      return
+    }
+    world.camera.near=.039
+    world.camera.updateProjectionMatrix()
+    session.update(time,null)
+  }
   function leave(){
     generation++
     button.disabled=false
-    if(!visit)return
-    visit.leave();visit=null;anchor=null;previous=null
+    if(!visit){release();return}
+    visit=null;anchor=null;previous=null
+    release()
     tray.hidden=true
     tray.querySelector('details').open=false
     document.body.classList.remove('visiting')
@@ -52,6 +89,7 @@ export function galleryTour(world,nav,canvas,message){
     button.focus({preventScroll:true})
   }
   function place(spot){
+    walking=false
     leave()
     button.hidden=!(spot.mode==='walk'&&(spot.code==='P12'||spot.index===4))
   }
@@ -61,11 +99,10 @@ export function galleryTour(world,nav,canvas,message){
     nav.stop()
     const seq=++generation
     try{
-      const {openFrance}=await import('./interieur.js')
-      if(seq!==generation)return
-      const v=await openFrance(world,{mobile:innerWidth<800||navigator.maxTouchPoints>1})
-      if(seq!==generation){v.leave();return}
+      const v=await prepare()
+      if(seq!==generation||!v)return
       visit=v
+      visit.reset()
       world.post.lens.value=0
       world.post.focus.set(0,0)
       nav.stop()
@@ -75,7 +112,7 @@ export function galleryTour(world,nav,canvas,message){
       jump(clamp(Math.floor(stop||1),1,v.route.length)-1)
       if(!stop)toggle(true)
       canvas.focus({preventScroll:true})
-    }catch(e){console.warn(e);leave();message('館内の読み込みができませんでした。もう一度お試しください')}
+    }catch(e){if(seq!==generation)return;console.warn(e);leave();message('館内の読み込みができませんでした。もう一度お試しください')}
     finally{if(seq===generation)button.disabled=false}
   }
   function frame(dt,time){
@@ -153,5 +190,5 @@ export function galleryTour(world,nav,canvas,message){
     else return
     e.preventDefault()
   },true)
-  return {place,enter,frame,get active(){return !!visit}}
+  return {place,enter,frame,walk,get active(){return !!visit}}
 }

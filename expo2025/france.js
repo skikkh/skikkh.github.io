@@ -1,3 +1,5 @@
+import {stepLines,exhibitionGate} from './france-walk.js'
+import {dividers} from './france-floors.js'
 import {readModel} from './resources.js'
 // P12　ピンク色の金属板と光のカーテン。PLATEAUの段と側面を独立に再照明する。
 import * as T from './lib/three.module.min.js'
@@ -44,6 +46,7 @@ void main(){
  float on=max(night,smoothstep(.05,.82,after));
  float fres=pow(1.-sat(dot(n,eye)),4.);
  vec3 color;
+ float alpha=1.;
  #if LAYER == 1 || LAYER == 8 || LAYER == 7
  float h=abs(n.y);
  float x=dot(n.xz,V0),z=dot(n.xz,U0);
@@ -71,9 +74,9 @@ void main(){
  bounce=mix(bounce,vec3(dot(bounce,vec3(.26,.53,.21))),.26);
  float glancing=1.-smoothstep(.08,.44,abs(r.y));
  bounce+=vec3(.079,.086,.097)*(1.-on)*(.44+.56*glancing);
- vec3 copper=vec3(1.,.638,.56);
+ vec3 copper=vec3(1.,.687,.649);
  vec3 alloy=mix(copper,vec3(1.,.87,.754),.51*fres);
- vec3 basecoat=mix(vec3(.247,.168,.144),vec3(.087,.029,.022),on);
+ vec3 basecoat=mix(vec3(.265,.204,.193),vec3(.087,.029,.022),on);
  color=bounce*alloy*(1.03+.062*fres)+basecoat;
  color+=max(0.,dot(n,sun))*.123*copper*(1.-on);
  color+=pow(sat(dot(r,sun)),1238.)*vec3(3.2,2.3,1.97)*(1.-on);
@@ -83,9 +86,13 @@ void main(){
  float spill=on*ends*smoothstep(6.1,9.21,abs(p.x))*abs(z)*(1.-h);
  vec3 wallLight=mix(vec3(.009,.073,1.04),vec3(.86,.011,.057),smoothstep(-6.,6.,p.x));
  color+=wallLight*spill*(.52+.39*glancing+.36*exp(-p.y*.29));
- color*=1.-(.42*seam+.16*plates);
+ // 暗い天井の反射と、折返しに映り込む赤と青を区別する。
+ float rail=smoothstep(.1,.8,p.z)*(1.-smoothstep(6.1,6.84,p.y));
+ vec3 reflection=mix(vec3(.017,.034,.915),vec3(1.04,.016,.061),smoothstep(-5.,4.,p.x));
+ color=mix(color,color*.48+reflection*(.083+.36*pow(sat(.5+.5*r.y),2.)),on*rail*(1.-h));
+ color*=1.-(.56*seam+.16*plates);
  #if LAYER == 7
- color*=.63;
+ color=mix(color,vec3(dot(color,vec3(.33,.46,.21)))*vec3(.93,.97,1.06),.83)*.87;
  #elif LAYER == 8
  color*=.81;
  #endif
@@ -93,8 +100,12 @@ void main(){
  float seam=stroke(p.x/.75,.0035)+stroke(p.z/.75,.0035);
  color=mix(vec3(.479,.452,.432),vec3(.202,.138,.113),on)*(1.-seam*.39);
  color+=vec3(.073,.071,.059)*fres;
+ // 暗い蹴込みと左右の膜から色を受ける踏面。二連目の上端は青に戻る。
+ float beam=smoothstep(-6.23,.89,p.x+1.78*(1.-smoothstep(3.,6.,p.z)));
+ vec3 hue=mix(vec3(.063,.056,.73),vec3(1.16,.016,.108),beam);
+ color=mix(color,color*.289+hue*(.61+.191*fres),on*(1.-smoothstep(5.82,6.37,p.y)));
  #elif LAYER == 3
- color=mix(vec3(.162,.132,.12),vec3(.072,.05,.046),on);
+ color=mix(vec3(.162,.132,.12),vec3(.031,.014,.029),on);
  #elif LAYER == 4
  vec3 tint=colors(p);
  float beat=pow(sat(sin(1.86*p.y+.714*p.x+1.674*p.z+time*2.68)),14.);
@@ -107,10 +118,13 @@ void main(){
  float sparkle=pow(sat(sin(.84*p.x+2.43*p.z-time*.548)),8.);
  float joints=stroke((p.y-.19)/.86,.006);
  // 昼、吊り材の反射に上下方向を反映。分節の小口では反射を抑える。
- vec3 glass=(.61+.21*axial+.23*fres)*vec3(.89,.889,.91);
+ vec3 glass=(.374+.169*axial+.514*fres)*vec3(.89,.889,.91);
  glass+=mix(vec3(.067,.05,.041),vec3(.097,.129,.17),smoothstep(-.42,.42,sideRay.y))*(.31+.69*fres)*(1.-joints);
  sideGloss*=1.-.88*joints;
- color=mix(glass,tint*(.245+.51*axial+beat*(.45+.924*sparkle))+.037+.185*fres+.34*wallTint*sideGloss,on)*(1.-joints*.49);
+ float rim=pow(1.-sat(dot(n,eye)),1.22);
+ color=mix(glass,tint*(.146+.181*axial+beat*(.38+.753*sparkle))+.024+.12*fres+.49*wallTint*sideGloss,on)*(1.-joints*.58);
+ color+=rim*mix(vec3(.33,.372,.444),tint*.641,on);
+ alpha=min(.98,.223+.64*rim+.45*joints+on*(.134+.224*beat));
  #elif LAYER == 5 || LAYER == 9 || LAYER == 10
  // FRANCE とフランスのチャンネル文字。支持材・小口は反射光のみ。
  // 旧版の面分類がキャッシュされていても吊り材に白色を流さない。
@@ -138,14 +152,31 @@ void main(){
  vec3 cloth=vec3(.892,.91,.93)*(.255+.467*edge+.114*lobe+.093*sat(p.y/13.));
  vec3 wash=colors(p)*(.405+.426*lobe+.337*pow(sat(p.y/16.),4.)+.653*exp(-p.y*.54));
  float fringe=.5+.5*cos(.581*p.z+1.4);
- wash*=.51+.395*fringe+.12*pow(sat(abs(n.y)),7.);
- wash+=vec3(.054,.042,.096)*lobe;
+ // ピンク一色になるのを避け、布のひだと裾の照り返しを残す。
+ float foot=pow(sat(cos(4.15*p.z+.8)),3.)*exp(-.27*max(0.,p.y-.36));
+ vec3 source=mix(vec3(.006,.134,1.13),vec3(1.064,.005,.079),step(0.,p.x));
+ float scallop=.5+.5*dot(n,normalize(vec3(.32,.07,-.941)));
+ float flood=.36+.357*scallop+.368*exp(-.31*max(0.,p.y));
+ wash=mix(wash,source*flood,.825);
+ wash+=vec3(.132,.015,.153)*smoothstep(3.7,15.,p.y);
+ wash*=.593+.451*scallop+.146*lobe;
+ wash+=foot*mix(vec3(.025,1.21,1.14),vec3(1.36,.727,.016),step(0.,p.x));
+ wash*=.596+.495*fringe+.12*pow(sat(abs(n.y)),7.);
+ wash+=vec3(.016,.005,.032)*lobe;
  color=mix(cloth,wash*(.72+.28*edge),on)*(1.-.25*hem-.106*weave-.11*seam);
+ #elif LAYER == 11
+ // 踊り場の連窓。昼は外部の反射が勝ち、点灯時には室内が透ける。
+ vec3 ray=reflect(-eye,n);
+ vec3 fromHall=textureLod(hallView,ray,.815).rgb;
+ color=fromHall/(1.+fromHall)*mix(vec3(.437,.456,.515),vec3(.511,.428,.412),on);
+ vec3 flare=mix(vec3(.013,.052,.528),vec3(.711,.041,.108),smoothstep(-.6,.4,dot(ray.xz,U0)));
+ color+=colors(p)*.026+flare*on*.58;
+ alpha=mix(.844,.305,on)+fres*.13;
  #endif
- gl_FragColor=vec4(haze(max(color,vec3(.001)),P),1.);
+ gl_FragColor=vec4(haze(max(color,vec3(.001)),P),alpha);
 }
 `
-function ribbons(light,group,data){
+function ribbons(light,group,data,letters){
  const root=new T.Group()
  root.position.copy(origin);root.rotation.y=angle;group.add(root)
  const steel=light.material(10,null,[1,1,1])
@@ -157,6 +188,20 @@ function ribbons(light,group,data){
    const yaw=Math.atan2(-diff.z,diff.x)
    tile(mid.x,mid.y+.003,mid.z,diff.length(),.008,.038,0x282939,yaw)
    tile(mid.x,mid.y+.008,mid.z,diff.length(),.002,.009,0xb4aeab,yaw)
+ }
+ // 竣工写真と会期の映像に見える左右列の仕切り。通行判定と同じ折れ線。
+ stepLines(data)
+ for(const line of dividers){
+   let last
+   for(const [i,[x,y,z]] of line.entries()){
+     const p=V(x,y+.89,z)
+     if(last)round.bar(last,p,.043,0x302b31)
+     if(i%3===0||i===line.length-1){
+       round.bar(V(x,y,z),p,.038,0x302b31)
+       round(x,y+.01,z,.092,.018,.092,0x443a38)
+     }
+     last=p
+   }
  }
  let residual=0
  for(const [x,y,z,X,Y,Z,u,dy,v] of data.rails){
@@ -180,6 +225,87 @@ function ribbons(light,group,data){
    round(x,y+.022,z,.104,.046,.104,0x605e64)
    led(x,y-.004,z,.092,.009,.092,0xfbecff)
  }
+ // 階段正面の販売窓。PLATEAUの窓幅7.25mと奥行き(.48/.69)、
+ // CRÉÉ 414 p.196 と会期映像39.06〜43.74秒。大きな頭文字と小さい大文字。
+ const outlines={}
+ for(const word of ['BISTRO','BLUE OCEAN DOME','GALLERY EAST']){
+   const curves=letters[word][2].slice().sort((a,b)=>left(a)-left(b))
+   function left(q){return Math.min(...q[0].filter((_,i)=>!(i%2)))}
+   word.replaceAll(' ','').split('').forEach((c,i)=>{outlines[c]=curves[i]})
+ }
+ let advance=0
+ const glyphs=[...'BOULANGERIE'].map((c,i)=>{
+   const shape=outlines[c],x=shape[0].filter((_,j)=>!(j%2)),min=Math.min(...x),scale=i?1:1.51
+   const data=shape.map(a=>a.map((v,j)=>j%2?v*scale:advance+(v-min)*scale))
+   advance+=(Math.max(...x)-min)*scale+13
+   return data
+ })
+ const word=channel(root,{BOULANGERIE:[advance,162,glyphs]},light)
+ word('BOULANGERIE',V(-1.055,2.44,.033),V(0,0,1),2.72,.452,.051)
+ tile(1.155,2.191,-.456,7.25,.287,.043,0x252637)
+ tile(1.155,.446,-.361,7.23,.765,.549,0x242129)
+ tile(1.155,.854,-.331,7.25,.052,.627,0x725e58)
+ for(let j=0;j<4;j++){
+   const x=-2.47+(j+.5)*7.25/4
+   tile(x,1.423,-.665,1.79,1.14,.04,0x876f55)
+   for(const sign of [-1,1]){
+     tile(x+sign*.884,1.43,-.144,.031,1.12,.031,0x262630)
+     tile(x+sign*.858,1.14,-.075,.028,.513,.023,0x24232b)
+   }
+   for(const y of [.91,1.14,1.395]){
+     tile(x,y,-.277,1.73,.032,.39,0x353031)
+     tile(x,y+.017,-.275,1.683,.014,.357,0xffe6b7)
+   }
+   tile(x,2.012,-.385,1.79,.037,.56,0xffefda)
+ }
+ // 会期の39.06、43.74秒。対面販売のケース内を棚板ごとに照らす。
+ const lit=incandescent(light,[1.12,.938,.772],1.98,.945)
+ const strip=batch(root,lit)
+ const ball=batch(root,lit,new T.SphereGeometry(.5,12,8))
+ for(let j=0;j<4;j++){
+   const x=-2.47+(j+.5)*7.25/4
+   strip(x,1.962,-.276,1.698,.04,.44,0xfef3e2)
+   strip(x,1.845,-.639,1.719,.31,.021,0xd6c5b1)
+   for(const y of [.91,1.14,1.395]){
+     strip(x,y+.02,-.277,1.703,.008,.377,0xe8d4bb)
+     strip(x,y+.067,-.49,1.674,.103,.013,0x968476)
+     strip(x,y+.011,-.083,1.675,.015,.013,0xc6bfb7)
+     for(let k=-3;k<=3;k++){
+       const u=x+k*.226
+       ball(u,y+.074,-.214,.19,.103,.121,k%2?0x985026:0xb5773c)
+       ball(u,y+.074,-.373,.19,.103,.121,k%2?0xab612e:0x945124)
+     }
+   }
+ }
+ // 3-47-0 の連窓2面。会期映像73.65〜78.13秒に写る方立、球灯、輪状照明。
+ // 窓越しに見える範囲を作る。展示室の右壁（u=-3.866）を越えない。
+ const mid=-.012,w=7.713
+ for(let i=0;i<=6;i++)tile(mid+w*(i/6-.5),7.063,.035,.047,2.803,.071,0x262529)
+ for(const y of [5.703,8.421])tile(mid,y,.035,w,.079,.071,0x272629)
+ strip(mid,7.052,-3.866,7.65,2.81,.05,0x623e2a)
+ for(let i=0;i<32;i++)strip(-3.686+i*.237,7.04,-3.827,.02,2.78,.03,0x432a1d)
+ for(const x of [-3.79,3.824])strip(x,7.052,-1.925,.053,2.81,3.877,0x63422e)
+ strip(mid,8.477,-1.93,w,.052,3.899,0x776659)
+ tile(mid,5.617,-1.93,w,.086,3.899,0x423731)
+ for(const x of [-2.61,-1.18,.19]){
+   for(const t of [0,2.09,4.19]){
+     const u=x+.174*Math.cos(t),v=-1.48+.147*Math.sin(t),y=7.883-.157*Math.cos(t*.786)
+     round(u,(8.42+y)*.5,v,.018,8.42-y,.018,0x2f2826)
+     ball(u,y,v,.213,.213,.213,0xfff6e3)
+   }
+ }
+ const arc=t=>V(1.921+1.075*Math.sin(t),7.781+.163*Math.sin(2*t),-1.485+.551*Math.sin(2*t))
+ for(let j=0;j<64;j++)strip.bar(arc(j*pi/32),arc((j+1)*pi/32),.057,0xfff4c9)
+ for(const s of [-1,1]){
+   const x=9.157*s
+   round(x,7.811,.355,.061,14.637,.061,0x2b2a2f)
+   for(let j=0;j<26;j++){
+     const y=.74+j*.558
+     tile(x,y,.461,.187,.138,.231,0x1c1c1e,0,-.19)
+     led.bar(V(x,y+.021,.574),V(x,y+.023,.59),.087,s<0?0x2348ff:0xff0f1b)
+   }
+ }
+ strip.add();ball.add()
  tile.add();round.add();led.add()
 }
 
@@ -188,7 +314,7 @@ export const gateSigns=[[31454,31749],[30350,30645],[39402,39697],[46582,46863]]
 function directions(group,light,letters){
  const dark=0x36373b,ink=0x26272f
  const frame=light.material(10,null,[1,1,1])
- const white=incandescent(light,[.892,.887,.872],.524,1.27)
+ const white=incandescent(light,[.892,.887,.872],.862,1.27)
  const flag=new T.ShaderMaterial({
   uniforms:light.uniforms,side:T.DoubleSide,
   vertexShader:vert.replace('world=modelMatrix*world;',`
@@ -200,12 +326,14 @@ function directions(group,light,letters){
     if(P.y<captureFloor)discard;
     vec3 n=normalize(cross(dFdx(P),dFdy(P)));
     float sky=.698+.23*dot(n,normalize(vec3(.73,.23,-.561)));
-    float seam=abs(fract(U.x*6.)-.5);
-    float line=smoothstep(.463,.496,seam);
+    float panel=fract(U.x*3.);
+    float seam=abs(fract(panel*5.)-.5);
+    if(abs(panel-.5)>.492-.047*pow(1.-U.y,1.81))discard;
+    float line=smoothstep(.43,.496,seam);
     float slit=1.-smoothstep(.001,.126,U.y);
-    if(seam>.487&&U.y<.74)discard;
+    if(seam>.461&&U.y<.788&&U.y>.141&&abs(panel-.5)<.452)discard;
     float value=sky*(1.-.273*line+.031*slit-.18*pow(U.y,6.));
-    vec3 cloth=mix(vec3(.932,.954,.964)*value,vec3(.383,.377,.512)*value,night);
+    vec3 cloth=mix(vec3(.893,.909,.933)*value,vec3(.381,.356,.477)*value,night);
     gl_FragColor=vec4(haze(cloth,P),1.);
   }`})
  const glyphs=[
@@ -213,7 +341,7 @@ function directions(group,light,letters){
   ['レストラン','RESTAURANT','BISTRO'],
   ['ファストパス','FRANCE FAST PASS']
  ]
- for(const [i,x,z] of [[0,229.4902,-25.2742],[1,232.4934,-19.8078],[2,233.2549,-18.4219],[3,219.1284,-26.9202]]){
+ for(const [i,x,z] of [[0,...exhibitionGate],[1,232.4934,-19.8078],[2,233.2549,-18.4219],[3,219.1284,-26.9202]]){
    const root=new T.Group()
    root.position.set(x,0,z)
    root.rotation.y=i===3?Math.atan2(.90342,-.42876):Math.atan2(.8768,-.48086)
@@ -306,15 +434,20 @@ export async function france(renderer,scene,light,mobile,film){
  group.name='フランス館　銅板と光のカーテン'
  directions(group,light,letters)
  const details=new T.Group();group.add(details)
- ribbons(light,details,data)
+ ribbons(light,details,data,letters)
  const anchor=hall(-.15,5.2,11.45)
  const cube=new T.WebGLCubeRenderTarget(mobile?256:film?1024:512,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const camera=new T.CubeCamera(.12,3200,cube)
  camera.position.copy(anchor)
  const uniforms={...light.uniforms,hallView:wrap(cube.texture),centre:wrap(anchor)}
- const panels=Array.from({length:10},(_,i)=>new T.ShaderMaterial({
+ const panels=Array.from({length:11},(_,i)=>new T.ShaderMaterial({
    defines:{LAYER:i+1},uniforms,side:T.DoubleSide,vertexShader:vert,fragmentShader:varying+air+metal
  }))
+ for(const i of [3,10]){
+   panels[i].transparent=true
+   panels[i].depthWrite=false
+   panels[i].forceSinglePass=true
+ }
  for(const sign of [-1,1]){
    const color=sign<0?[.48,1.13,7.13]:[6.18,.24,.51]
    for(const [a,b] of [[.28,4.94],[5.03,10.62]]){
@@ -323,6 +456,8 @@ export async function france(renderer,scene,light,mobile,film){
  }
  const cel=new Uint8Array(data.n)
  data.ranges.forEach(([l,r,c])=>cel.fill(c,l,r+1))
+ // 3-47-0 の連窓。上階入口11910〜11911とは別。
+ cel.fill(11,12361,12363)
  // 同じ区画に東ゲート側の建物も含まれる。金属面が視野の外にある間は
  // 6方向への反射の更新を保留し、画面に入ったフレームの描画前に反映する。
  const extent=new T.Box3(),frustum=new T.Frustum(),clip=new T.Matrix4(),vertex=V()
@@ -365,9 +500,9 @@ export async function france(renderer,scene,light,mobile,film){
    }
    const old=u.wetMirror.value,level=u.wetLevel.value
    u.wetMirror.value=null;u.wetLevel.value=-100
-   for(const i of [0,6,7])panels[i].visible=false
+   for(const i of [0,6,7,10])panels[i].visible=false
    try{camera.update(renderer,scene);last=key}
-   finally{for(const i of [0,6,7])panels[i].visible=true;u.wetMirror.value=old;u.wetLevel.value=level}
+   finally{for(const i of [0,6,7,10])panels[i].visible=true;u.wetMirror.value=old;u.wetLevel.value=level}
  }
  return {split,update}
 }

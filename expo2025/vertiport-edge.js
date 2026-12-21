@@ -71,16 +71,89 @@ function print(map){
   for(const [i,j] of [[0,107],[36,149],[20,149],[20,208],[-20,208],[-20,149],[-36,149]])a.lineTo(x+i,j)
   a.closePath();a.fill()
  }
- text('立入禁止',768,92,78,384,'#ab1233')
- text('NO ENTRY',768,246,60,362,'#b11639')
- // 246-1・2。青い斜線。小さい本文は読めず追加しない。
- a.fillStyle='#123169'
- for(const s of [-1,1])for(const v of [-1,1]){
-  a.beginPath()
-  for(const [i,j]of [[9,22],[72,22],[115,69],[68,69]])a.lineTo(134+s*i,360+v*j)
-  a.closePath();a.fill()
+ // Kaze-01と02。日英の表題は紙面の範囲で組み、本文は行ごとに観察した輪郭で描く。
+ function fit(s,x,y,w,h,col){
+  a.save();a.textBaseline='alphabetic';a.textAlign='left';a.fillStyle=col
+  a.font='700 64px Arial,"Hiragino Sans","Noto Sans JP",sans-serif'
+  const m=a.measureText(s)
+  a.translate(x,y);a.scale(w/(m.actualBoundingBoxLeft+m.actualBoundingBoxRight),h/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
+  a.fillText(s,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);a.restore()
  }
- for(const s of [-1,1])a.fillRect(24,350+s*23,220,17)
+ function row(x,y,w,h,p,alpha){
+  const unit=w/p.length,step=h/8,keys='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_'
+  a.save();a.fillStyle='#252837'
+  for(let j=0;j<p.length;j++){
+   const n=keys.indexOf(p[j])
+   if(!n)continue
+   const top=n>>4,end=5+((n>>2)&3)
+   a.globalAlpha=alpha*[.22,.4,.68,.95][n&3]
+   a.fillRect(x+j*unit,y+top*step,unit*.96,(end-top)*step)
+  }
+  a.restore()
+ }
+ fit('立',585,30,78,43,'#ad2039')
+ fit('入',681,30,78,43,'#ad2039')
+ fit('禁',777,30,78,43,'#ad2039')
+ fit('止',873,30,78,43,'#ad2039')
+ row(539,88,459,19,'0UVVhhVVVVFGGFFFFGGHHHHHrrrHHHHHGFFFGyyyxxxxxxFFVVFFFCCGGGGJGGHHHGGFFVVVVVVVVVxyyyxxyyyyyxFVVVVVVWVVUUFGGGGFVFGGHHHGGRBCCDCFFFFGHHHGGFFFFCCCxxwEFGGGFVVUUUU0',0.91)
+ fit('NO ENTRY',588,133,357,35,'#ae1936')
+ row(540,188,456,13,'IJJKKGGGGGGGCCSWGFFJJFF--_XXXXXXX_----------KKKJJFGGKKKKK-----WWWW-_______LK--VVVVWWWW-ZZ---W-KKKKKKKKKKKKKKKGGWWZZZZZ--------GHHHHHHLKKL____________---ZZ0',0.91)
+ row(868,220,121,7,'ZYY00000000YYYZUEYZZZZ---------_________-',0.55)
+ row(883,229,100,6,'__------------__________________--',0.45)
+ // 見学側から見て右上がりの航空機、四隅の青い帯と二本の横線。
+ a.save();a.translate(9,269)
+ a.fillStyle='#122f72'
+ for(const dir of [-1,1]){
+  a.save();a.translate(121.5,0);a.scale(dir,1)
+  a.fill(new Path2D('M16 48L87 6H112V23L84 48ZM16 113L85 159H112V140L83 113Z'))
+  a.restore()
+ }
+ for(const y of [48,99])a.fillRect(7,y,229,15)
+ a.fillStyle='#283455'
+ a.fill(new Path2D('M103 30L111 30L117 28L108 20L111 19L126 25L137 21Q145 19 144 23L116 34L108 34Z'))
+ a.fillRect(108,37,29,1.6)
+ a.restore()
+ fit('火',55,340,30,23,'#a02c3e')
+ fit('気',95,340,30,23,'#a02c3e')
+ fit('厳',135,340,30,23,'#a02c3e')
+ fit('禁',175,340,30,23,'#a02c3e')
+ row(73,414,112,13,'233332221111112226233jjiiii6iijjji222223iiimmm654',0.53)
+ row(54,436,152,8,'RBBCDDDDDDDCCBBBCCCCSSRBBBBBBBBBBBBCCCCCCCCCCCCCCCCCCCBBBBB00',0.74)
+ row(175,462,65,6,'ZZZZYYYYZZZZZ--__________-Z',0.49)
+ row(177,471,59,6,'Z-______-------_________-1',0.45)
+ fit('禁',335,277,19,20,'#57313e')
+ fit('止',358,277,19,20,'#57313e')
+ fit('行',381,277,19,20,'#57313e')
+ fit('為',404,277,19,20,'#57313e')
+ row(287,309,180,11,'00wAAQM0xCCClBBBCCSDDDDHDDDDCQQQRSTGGGGCCCCCCCCCDDDCDGVVCCCDDTTXXWU000000RyyyyCCSSSRBEAAA0',0.83)
+ row(303,321,158,10,'QRRRCCCCDDDDDDDDDCCDDCCBBBBBBCCCCBBBBBBBBBBFCCBSTFEUUUFopFWWWVVVVVFFFFVUUUU0000',0.79)
+ row(287,339,178,11,'ghhhhhhxjjjmyzyijzSM0wyzzzyiiiiiiyBBlllBRRBhhhxxxijjihxNNRSCjjjjmlllqDDDCCSSSCCmmiiimmCM0',0.46)
+ row(304,351,51,8,'qrrrrrHrHGppFF00000000000',0.54)
+ row(287,366,180,11,'0EFFBBwMyDCRVSTTWVU000MBBRRRRRBBRRRBCSCSRRRSSSSCzzyyyyyCCCCCCTTTDDDDDSFFCTXDCGFSCWBBBWWXW0',0.61)
+ row(303,379,63,10,'xzDCRRVVVVpDDDCDCBFFCCDDGGRVU00',0.53)
+ row(303,393,129,11,'0VV00FHXXXXXWWWVFFVWVVWWVVZWVWXWWWWVVVVVVCSSTWWXTTTTTTTXXWWWSSSW',0.64)
+ row(303,409,163,10,'0BU00FXXDDXXHTDGVVEZWWWWWXGRRB00000SCx0000RFWVVFFBCWWGGBCTDDDCCSTXWSCWXXXXWRRRRQ0',0.75)
+ row(314,423,30,7,'aeeqrrJY0000000',0.45)
+ row(303,435,162,11,'0QUU0CDDDDHHGDDCVUU0ABCBBBBFGGGVVFByDHBCCCyDDWWWVxyCBBFGGGGCCCCCCDDSBCCBBBBFVVVVF',0.75)
+ row(314,449,112,9,'ijjijihh2110000iiihhh111hhhhlhhhiijjiijjjjjjjjiiiiiiihhh',0.76)
+ row(289,466,177,10,'Z-XXX--GGG_XXWFJJFGWWWTXXXXWWXW-WWWWWWZZVWXXXWWWWWWWWZZZ---VVVVFFGKKGWXWWWSWGCCCDCCCCFF0',0.63)
+ row(416,484,50,9,'VVUUUUUQUYZZVWXXXXXXWWWWW',0.64)
+ fit('Notice',596,277,70,17,'#292534')
+ row(548,307,166,9,'11222-223333222222333222223333333333222222223333332222222222211111222222223333333',0.47)
+ row(548,318,145,8,'ZZ233333333332222222233333333222222222222223333333333333332223333333322',0.53)
+ row(548,328,32,7,'1233333333332211',0.49)
+ row(543,342,167,8,'0011ijjjjjjjjjjzzzzjjjjjjiiiiijjjnjjiiimiiiimmmmnmiiiimmmnjiimCCCCCCCCCGGGGGGGHHDD',0.45)
+ row(543,356,171,9,'VFFGWWWWWWWXW----WWWWWWWWWWWWWWWWWWWWWWW-------Z----------________________________-Z',0.49)
+ row(548,370,35,7,'0hhiimmnnjjnnmmml',0.45)
+ row(555,383,160,8,'00BGGWWWGGGWWWWXXXXXXXXXXXXXXWWWWVFFGGGCWVRSTTXXXXXXXXWWWGGGWWWWWWWWWWXXWWWWVU',0.47)
+ row(558,394,67,6,'UJLKKK-----__L___--------XXXW-Z00',0.45)
+ row(555,407,157,8,'00EVSTDDXXXXXTTXXXXXXXXXXXXXXXXWWWWWWWWWVZZVVVVWWWWVZJFFWWWWWWWWWWXWWWWWWWWWW',0.5)
+ row(558,418,47,6,'ppHHHHHHHHHHHHH_-VUU000',0.45)
+ row(555,431,160,7,'MA59qHHHXXGGGHDHHHCGHHHWGGWGWFGGGGGGGGGHHHHHLLK----W--WW------------------ZU00',0.47)
+ row(557,442,64,7,'0MBCCDDnnnDmmmmmmmmCCCGGGCCCCDD',0.45)
+ row(542,457,171,8,'hiijjjjjjjjjiiiiiiiijjjjiiiiiiiiiijjjiiiijjjjjjjjjjjjzzjmmmmjjzzDzzzDnnniiyyyyCSCCxw',0.45)
+ row(543,468,145,8,'2333333333j32232jiiii222222222222222i333333jjjjjjnnn6m665lhlllppppm67nm',0.52)
+ row(662,483,49,7,'GHHHGGWGGqrrHHHXXXWWWWWX',0.45)
  map.image=sheet;fixedPrint(map);map.needsUpdate=true
 }
 
@@ -168,8 +241,13 @@ function create(light){
  }
  // 主柵は見学側から右へ向かうにつれ u が減少。門の面とは横方向が逆。
  for(const x of [17.62,29.59,43.62,55.7])face(primary,x,1.663,.597,.302,.074,[507,5,5,255])
- // 247-1の白い2枚は掲示面の範囲まで。
- for(const x of [13.60,15.62])piece(primary,x-.205,x+.205,1.355,1.83,.052,.019,0xbac0c9)
+ // 247-1。見学側の左に和文、右に英文。板厚は既設。印刷だけ表に足す。
+ for(const [x,l]of [[15.62,277],[13.60,531]]){
+  const u=x-.205,v=x+.205
+  piece(primary,u,v,1.355,1.83,.052,.019,0xbac0c9)
+  const A=primary(v,.064),B=primary(u,.064)
+  texture.push([[...A,1.355],[...B,1.355],[...B,1.83],[...A,1.83],[l,264,l+202,503]])
+ }
  for(const [x,y,z,w,h,d]of [[28.12,.701,-.288,.575,.417,.32],[29.52,.622,.267,.509,.443,.244],[42.58,.612,-1.046,.754,1.04,.741]]){
    if(x>40)piece(primary,x-.57,x+.57,-.01,.155,z,1.083,base)
    piece(primary,x-w/2,x+w/2,y-h/2,y+h/2,z,d,0x838891)
@@ -192,8 +270,8 @@ function create(light){
  piece(gate,4.773,5.166,1.056,1.746,.062,.216,0x989ba5)
  piece(gate,4.794,5.145,1.074,1.726,.18,.025,0xb5b6bd)
  for(const x of [4.835,4.916])route(gate,x,.055,.009,1.057,.029,join)
- face(gate,8.31,1.686,.465,.453,.068,[518,8,1018,425])
- face(gate,10.187,1.688,.463,.445,.069,[13,268,254,489])
+ face(gate,8.31,1.686,.465,.453,.068,[518,6,1018,249])
+ face(gate,10.187,1.688,.463,.445,.069,[9,269,252,491])
  const sheet=new T.CanvasTexture(null)
  sheet.anisotropy=innerWidth<800?4:8
  const mat=light.material(10,sheet,[1,1,1],true),on=mat.onBeforeRender

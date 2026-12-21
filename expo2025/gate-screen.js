@@ -111,17 +111,26 @@ function makeOceanPanel(scene,light,batch,mobile){
 const east052=[[327.904,-164.939,-.69257],[314.762,-156.817,-.2042]]
 // East-052。両端の表示器と柱を基準に145-4の接地位置を逆投影。前脚から奥へ0.32m。
 const tentBoard=[321.815,-159.974,-.8561]
-function eastFace(root,light,w,h,at,a,tilt,name,paint){
+function eastFace(root,light,w,h,at,a,tilt,name,paint,mobile=false){
  const tex=new T.Texture(),screen=paint===blue052
  const mat=light.material(screen?11:10,tex,screen?[1.06,1.03,1.03]:[1.55,1.54,1.62])
  const mesh=new T.Mesh(new T.PlaneGeometry(w,h),mat)
  mesh.name=name
  mesh.position.set(...at)
  mesh.rotation.set(tilt,-a,0,'YXZ')
+ if(paint===plazaDirections){
+  root.add(mesh);tex.anisotropy=mobile?4:8
+  return rangePrint(tex,mesh,ratio=>{
+   const page=document.createElement('canvas')
+   page.width=(mobile?512:640)*ratio;page.height=(mobile?1624:2024)*ratio
+   paint(page.getContext('2d'),page.width,page.height)
+   return page
+  },28,38)
+ }
  mesh.onBeforeRender=(_r,_s,_c,_g,m)=>{
   if(m!==mat||tex.image)return
   const page=document.createElement('canvas')
-  page.width=screen?64:paint===plazaDirections?368:432
+  page.width=screen?64:432
   page.height=screen?120:Math.round(page.width*h/w)
   const pen=page.getContext('2d')
   paint(pen,page.width,page.height,a)
@@ -221,50 +230,115 @@ function eastStrokes(c,x,y,w,h,n,m,source,col,opacity){
  c.globalAlpha=1
 }
 function plazaDirections(c,w,h){
- // East-050 143-4。直進、左折、右折の3段。丸・帯は会場の色別、番号は原画線。
- c.scale(w/92,h/297)
- c.fillStyle='#faf9f6';c.fillRect(0,0,92,297)
- c.strokeStyle='#dbdbdc';c.lineWidth=.21
- for(const y of [82.8,182.6]){
-  c.beginPath();c.moveTo(4.8,y);c.lineTo(87.2,y);c.stroke()
+ // East-050 資料143。来場者の正面写真の紙端を184×584に補正。
+ c.scale(w/184,h/584)
+ const ink='#25292e',snow='#fff'
+ const color={F:'#b0b92d',X:'#69446b',S:'#d86633',L:'#83ae38',W:'#0764a2',C:'#129aca',E:'#c92339',P:'#008164'}
+ const rect=(x,y,b,d,col)=>{c.fillStyle=col;c.fillRect(x,y,b,d)}
+ function disk(x,y,r,col){
+  c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill()
  }
- const inks={F:'#d6b73c',X:'#995487',S:'#de775a',W:'#36689b',C:'#259ad2',E:'#d34057',P:'#349364'}
- function badge(x,y,k,b=14.4){
-  c.fillStyle=inks[k];c.beginPath();c.roundRect(x,y,b,14.4,7.2);c.fill()
-  c.fillStyle='#fff';c.font='bold 9px Arial,sans-serif';c.textAlign='center'
-  c.fillText(k,x+(b>15?6.6:7.2),y+10.48)
+ function text(s,x,y,width,height,weight=600,col=ink){
+  c.font=weight+' 56px Arial,"Hiragino Sans","Noto Sans JP",sans-serif'
+  c.textAlign='left';c.textBaseline='alphabetic'
+  const a=c.measureText(s)
+  c.save();c.fillStyle=col;c.translate(x,y)
+  c.scale(width/(a.actualBoundingBoxRight+a.actualBoundingBoxLeft),height/(a.actualBoundingBoxAscent+a.actualBoundingBoxDescent))
+  c.fillText(s,a.actualBoundingBoxLeft,a.actualBoundingBoxAscent);c.restore()
  }
- function bend(x,y,dx){
+ function path(p,b,col=ink){
   c.beginPath()
-  if(dx===0){
-   c.moveTo(x,y+12);c.lineTo(x,y);c.moveTo(x-4.5,y+4.5);c.lineTo(x,y);c.lineTo(x+4.5,y+4.5)
-  }else{
-   c.moveTo(x-10.5*dx,y+9);c.lineTo(x-10.5*dx,y);c.lineTo(x,y)
-   c.moveTo(x-4.6*dx,y-4.6);c.lineTo(x,y);c.lineTo(x-4.6*dx,y+4.6)
-  }
-  c.strokeStyle='#353841';c.lineWidth=1.8;c.lineJoin='round';c.stroke()
+  for(const [u,v]of p)c.lineTo(u,v)
+  c.strokeStyle=col;c.lineWidth=b;c.lineJoin='miter';c.lineCap='butt';c.stroke()
  }
- bend(14.7,8.9,0);bend(8.6,94.9,-1);bend(83.2,193.6,1)
- badge(7.7,25.6,'F');badge(25.1,25.6,'P',30.8)
- badge(7.7,107.6,'X');badge(25.1,107.6,'S')
- badge(7.7,125.6,'E',30.8);badge(42,125.6,'P',30.8)
- badge(34.7,207.4,'F');badge(52.2,207.4,'W');badge(69.7,207.4,'C')
- badge(23.8,224.8,'P',23.5);badge(50.5,224.8,'E',33.6)
- eastStrokes(c,35,29,19,8,19,8,'000000lkg0013hlg5llRGFlGFpG.FGLBGLWG_.lr_GH_B5GFqLY','#fff',0.92)
- eastStrokes(c,18,129,18,7,18,7,'k00001ll0000lFllllmGGBlln_.GGGn_.GGGn_WGGG','#fff',0.92)
- eastStrokes(c,52,129,19,7,19,7,'g00000k0005lmkllllBBmllq_pmGBmLVqGBlLZlqllr.g','#fff',0.92)
- eastStrokes(c,34,228,11,7,11,7,'0002lqCGG_LGH_ZlL_Nm_X1rWE','#fff',0.92)
- eastStrokes(c,61,228,20,7,20,7,'g00000mg00001ulg00llVllGFGHBmGGL_.mG_LX_Vm_WGHY','#fff',0.92)
- eastStrokes(c,8,47,35,8,35,8,'1l0000000000qB0000000006.B01ll00000L_A0lll00002_Kg1hk000006_Vgll000000q_A0ll000000qV0000000000','#33364a',0.65)
- eastStrokes(c,8,57,42,8,42,8,'1k000000lg00005qAmlghlqB0000qGBr.llCGVg400r.BH.lmGH.klg0r.BmFlqBlllllgL.Bllllllllkg0qGAlllllllllg06qgllllllllk00','#33364a',0.65)
- eastStrokes(c,8,68,44,9,44,9,'5k1klg000000000lmFqll01lllhk05lqBlllllllllll5lGlmlBlllllllklGGFllllllllglhlGGA000llll00l5llp00000000000lllk00000000000l0000000000000','#33364a',0.65)
- eastStrokes(c,23,94,40,10,40,10,'w00000000000090g0lg5lk00002g505llllk0000A1llllGGFg000d1llllGGGk0003lllllmGGB0000VlllllmGFhlllulllllllqkllpnlllllllllmGFlllk1lllllllllg','#33364a',0.65)
- eastStrokes(c,8,145,36,9,36,9,'0g00000000005l00000g00005Fg000000000v_A0lg045l00L_Vglg045l00L_Vglg5lll00L_Fllg000000L_Fllk000000qGB1lg000000','#33364a',0.65)
- eastStrokes(c,8,156,36,9,36,9,'0000000000005l0000000000qGk005lhk000r_B01lllg000v_F50lll0000v_F00llk0000v_B0lllk0000r.k1lllk00006Fg11hl00000','#33364a',0.65)
- eastStrokes(c,8,167,42,10,42,10,'00000001llllg00005k01lmGlllk5lllFlmGG.Bklk5llqFlqGGGBllk5llllllllGlllk5llllllllllllk5lllllg00lk5lkllllllg0000000llllll000000005k01l400000000','#33364a',0.65)
- eastStrokes(c,33,193,32,10,32,10,'0000000000000000000000000000lllg000001llllk001llllmGGw00kllllqGG001hllllGGE01lllllmGGlllllllllllllllllllllk','#33364a',0.65)
- eastStrokes(c,44,245,41,9,41,9,'00000000000000000000000005k0005lll00005LB000lllk5g00r_A0001ll1gk01__w0000gk0k006_.00000000g00r_U00000000g00rGw00000000001Gl','#33364a',0.65)
- eastStrokes(c,36,255,49,10,49,10,'000000001llll0ll0000005lllBllg5Fk000005lllGGGB1HG000005FllqGGFlr_w00001qlllGGGBr_U000006BllmGGFm_.000005llk1qGGBL.w00001lkl01GGBr_A0000000000mBl1qB00000000001ll01l0','#33364a',0.65)
+ rect(0,0,184,584,'#fafafa')
+ for(const y of [160,355])rect(14,y,157,.58,'#9fa2a6')
+ function badge(x,y,key,range='',width=30.6){
+  c.fillStyle=color[key];c.beginPath();c.roundRect(x,y,width,30.6,15.3);c.fill()
+  const lw={W:19.6,F:11,L:11.3,X:13.8}[key]||13.5
+  text(key,x+(range?10:(width-lw)/2),y+8.5,lw,13.8,700,snow)
+  if(range)text(range,x+25.7,y+(range.length===2?9:13.4),width-33.2,range.length===2?13.3:8.7,700,snow)
+ }
+ function pic(x,y,id){
+  disk(x,y,7.55,id==='X'||id==='F'?color[id]:ink)
+  if(id==='F'||id==='X'){text(id,x-3.2,y-3.8,6.4,7.6,700,snow);return}
+  if(id==='i'){text('i',x-1.9,y-5.6,3.8,11.2,800,snow);return}
+  c.save();c.translate(x,y)
+  if(id==='昇'){
+   path([[-4,-.7],[4,-.7],[4,4.9],[-4,4.9],[-4,-1.1]],.73,snow)
+   for(const s of [-1,1]){
+    const x=s*2.1
+    path([[x,-5.8],[x,-1.75]],.73,snow)
+    const y=-3.8+s*1.95
+    path([[x-1.49,y-1.49*s],[x,y],[x+1.49,y-1.49*s]],.75,snow)
+   }
+   for(const x of [-2.2,0,2.2]){disk(x,.59,.6,snow);rect(x-.64,1.38,1.28,2.5,snow)}
+  }else{
+   c.lineJoin='round'
+   path([[-4.8,4],[-1.6,4],[3.8,-1.6],[5.3,-1.6],[5.3,-3.6],[3.1,-3.6],[-2.3,2],[-4.8,2],[-4.8,4.45]],.9,snow)
+   disk(-1.65,-3.85,.95,snow);rect(-2.37,-2.57,1.45,3.97,snow)
+  }
+  c.restore()
+ }
+ function line(x,y,s,j,t,e){
+  text(s,x,y,j,6.6,650);text(t,x,y+8.9,e,4.37,600)
+ }
+ // 距離の確定できない桁は、当該行の実際の輪郭と小文字の単位を分ける。
+ function nib(x,y,w,h,p,alpha){
+  const unit=w/p.length,step=h/8,keys='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-_'
+  c.save();c.fillStyle='#252837'
+  for(let j=0;j<p.length;j++){
+   const n=keys.indexOf(p[j])
+   if(!n)continue
+   const top=n>>4,end=5+((n>>2)&3)
+   c.globalAlpha=alpha*[.22,.4,.68,.95][n&3]
+   c.fillRect(x+j*unit,y+top*step,unit*.96,(end-top)*step)
+  }
+  c.restore()
+ }
+ function unit(x,y,p){
+  nib(x,y,8.8,4.35,p,.92)
+  text('m',x+9,y+1.12,3.75,2.96,600)
+ }
+ path([[30,39],[30,11]],3.9)
+ path([[19,22],[30,11],[41,22]],3.9)
+ badge(14,47,'F');badge(51,47,'P','02-16',64)
+ pic(21.7,97.6,'歩');line(33.4,92,'エスカレーター',55.8,'Escalator',21)
+ pic(21.7,118,'F');line(33.4,112.6,'静けさの森',40.8,'Forest of Tranquility',47.8)
+ line(14,133.5,'光の広場',32.4,'Light Plaza',25)
+ text('ひかりのひろば',50,135,37,5.2,500)
+ path([[43,202],[43,185],[16,185]],3.9)
+ path([[26.4,175],[16,185],[26.4,195]],3.9)
+ line(50,189,'リング下左折',47.1,'Turn Left Under the Grand Ring',74.8)
+ badge(14,210,'X');badge(51,210,'S')
+ badge(14,247,'E','08-15',64);badge(84,247,'P','17-38',64)
+ pic(21.7,295,'昇');line(33.4,289.3,'エレベーター',47.7,'Elevator',19.1)
+ pic(21.7,315.4,'X');line(33.4,309.6,'いのちパーク',47.7,'Inochi Park',25.9)
+ line(14,330.2,'ウォータープラザ',62.9,'Water Plaza',28.4)
+ path([[142,399],[142,381],[168.8,381]],3.9)
+ path([[158.3,370.6],[168.8,381],[158.3,391.5]],3.9)
+ text('リング下右折',86,385.4,47.1,6.6,650)
+ text('Turn Right Under the Grand Ring',55.2,394.3,78,4.37,600)
+ badge(67,406,'L');badge(103.4,406,'W');badge(139.8,406,'C')
+ badge(50.4,443,'P','01',48);badge(105.8,443,'E','01-02',64.6)
+ pic(163.5,493.4,'昇')
+ text('エレベーター',103,487.5,48.6,6.6,650);text('Elevator',132.5,496.4,19,4.37,600)
+ pic(163.5,513.5,'i')
+ text('サービス施設',74.1,507.6,48.4,6.6,650);text('Service Facilities',83.3,516.5,39.2,4.37,600)
+ // 情報記号の左の五つは3個・2個の順。中の白い抜きは同位置の明暗から採る。
+ unit(97,95,'xxyynmBCmmDDC')
+ unit(81.8,115.7,'GrqUqHWSGHXWS')
+ unit(96.5,136.7,'lmnnmmmmmCCCC')
+ unit(89,292.3,'1i11222167nyy')
+ unit(89,312.5,'CDSVVliiiCGDT')
+ unit(84.5,333.1,'lqqGGHHDGGGGS')
+ unit(83.5,490,'WXqiiinDmnDDD')
+ unit(53.8,510.2,'Cm523nmim6miy')
+ c.save();c.translate(126.8,504.3);c.fillStyle=ink;c.fill(new Path2D('M4.3 3.1 4.6 3.4 4.4 3.7 4.1 3.5ZM2.7 0.1 1.4 0.7 0 2.4 0 5.6 1.4 7.3 3.6 7.9 4.8 7.6 7.1 5.5 7.7 3.8 7 2 6 0.9 4.1 0.1Z'),'evenodd');c.restore()
+ c.save();c.translate(136,504.3);c.fillStyle=ink;c.fill(new Path2D('M6 4.6 4.9 4.9 3.8 4.4 1.9 5.3 1.1 4.7 1.5 3.7 3.6 2 4.4 2.3ZM3.2 0 1.1 0.8 0.2 2.1 0 4.9 1 6.9 3.8 7.9 5.6 7.4 6.7 6.5 7.7 3.8 7.2 2 6.3 1 4.5 0.1Z'),'evenodd');c.restore()
+ c.save();c.translate(145.2,504.3);c.fillStyle=ink;c.fill(new Path2D('M1.8 2.8 2.6 2.3 5.6 2.3 6.2 2.9 6 4.4 5 5.7 3.9 4.6 2.3 4.8 1.6 4.1ZM2 0.4 1.1 1 0 2.8 0.2 5.6 0.9 6.6 3.2 7.8 4.4 7.8 5.8 7.2 7.6 5.3 7.6 2.7 6.6 1.3 4.6 0.1Z'),'evenodd');c.restore()
+ c.save();c.translate(136,513.6);c.fillStyle=ink;c.fill(new Path2D('M5.1 2.3 6 3.5 5.9 4.4 3.3 5.1 3.1 4.6 4 3.8 4.4 2.5ZM3.1 0 1.7 0.6 0 2.5 0 5.4 1.4 7 4.2 7.8 5.8 7.1 6.9 6.1 7.6 3.3 7 1.6 6.3 0.9 4.7 0.1Z'),'evenodd');c.restore()
+ c.save();c.translate(145.2,513.6);c.fillStyle=ink;c.fill(new Path2D('M3.6 1.8 4.7 2.1 6 3.5 5.8 4.5 4.2 5.9 3.3 5.7 1.8 4 2 3.2ZM4.5 0 1.8 0.5 0.8 1.4 0.1 2.9 0.1 4.5 0.6 5.9 3 7.7 4.6 7.7 6.3 7 7.7 5.2 8 4.1 7 1.5Z'),'evenodd');c.restore()
 }
 function screen052Blocked(x,z){
  if(Math.abs(x-tentBoard[0])<1&&Math.abs(z-tentBoard[1])<1){
@@ -311,7 +385,7 @@ function east050Blocked(x,z){
  const c=Math.cos(a),s=Math.sin(a)
  return Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.5745),Math.max(0,Math.abs(j*c-i*s)-.222))<.19
 }
-function create050(scene,light,batch){
+function create050(scene,light,batch,mobile){
  const [x,z,a]=east050,c=Math.cos(a),s=Math.sin(a)
  const group=new T.Group()
  group.name='東口・植込み脇の三段誘導柱'
@@ -324,13 +398,13 @@ function create050(scene,light,batch){
   box(k*.576,2.106,0,.005,3.55,.415,white)
   box(0,2.106,k*.224,1.121,3.55,.004,white)
  }
- eastFace(group,light,1.121,3.55,[x-s*.229,2.106,z+c*.229],a,0,'三段誘導柱の東面',plazaDirections)
+ const page=eastFace(group,light,1.121,3.55,[x-s*.229,2.106,z+c*.229],a,0,'三段誘導柱の東面',plazaDirections,mobile)
  make.add()
  const shadow=contacts(group)
  shadow(x,z,1.038,.384,.48,-a,.003,.19)
  shadow.add()
  scene.add(group)
- return group
+ return (d,visible)=>{group.visible=visible;page(d,visible)}
 }
 export function terminalBlocked(x,z){
   if(east050Blocked(x,z)||screen052Blocked(x,z))return true
@@ -549,9 +623,9 @@ export function terminal(scene,light,batch,mobile){
   scene.add(g)
   return p=>{
     updateEastPosts(p)
-    const near050=(p.x-east050[0])**2+(p.z-east050[1])**2<98*98
-    if(near050&&!post050)post050=create050(scene,light,batch)
-    if(post050)post050.visible=near050
+    const dist050=(p.x-east050[0])**2+(p.z-east050[1])**2,near050=dist050<98*98
+    if(near050&&!post050)post050=create050(scene,light,batch,mobile)
+    if(post050)post050(dist050,near050)
     const near052=(p.x-321.333)**2+(p.z+160.878)**2<92*92
     if(near052&&!sign052)sign052=create052(scene,light,batch)
     if(sign052)sign052.visible=near052

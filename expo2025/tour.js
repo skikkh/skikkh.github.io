@@ -2,6 +2,7 @@ import {kuwaitWay,kuwaitFloor,kuwaitLanding} from './kuwait-path.js'
 import {japanWestBlocked} from './japan-board.js'
 import {belgiumBarrier} from './belgium-heart.js'
 import {exhibitLevel,approachHeight} from './exhibit-route.js'
+import {retailWay} from './australia-retail.js'
 import {brazilCourtBlocked} from './brazil-edge.js'
 import {apronBlocks} from './arena-apron.js'
 import {italianKiosksBlocked} from './italian-kiosks.js'
@@ -16,6 +17,7 @@ import {nomoFanBlocked} from './nomo-fan.js'
 import {marbleLampBlock} from './side-marbles.js'
 import {eastGableBlocked} from './east-gable.js'
 import {lifeWater} from './basins.js'
+import {australiaFloor} from './australia-visit.js'
 import {hungaryWay} from './hungary-posts.js'
 import {lifeWay} from './life-entrance.js'
 import {lifeFloor} from './life-hall.js'
@@ -47,6 +49,7 @@ import {serviceBlock} from './joinery.js'
 import {access as elevatorAccess,atElevator} from './elevator-ride.js'
 import {journey,onLanding,boardingHeight} from './escalators.js'
 import {route} from './path.js'
+import {franceAccess,francePick} from './france-walk.js'
 import {walkPace} from './walk-pace.js'
 import * as T from './lib/three.module.min.js'
 const V=(...p)=>new T.Vector3(...p)
@@ -198,8 +201,12 @@ export function controls(world,canvas,ui){
     return inside
   }
   function ground(x,z){
+    const storefront=retailWay(x,z)
+    if(storefront!==undefined)return storefront
     if(emiratesInteriorBlocked(x,z))return false
     if(emiratesCourtBlocked(x,z))return false
+    const australia=australiaFloor(x,z)
+    if(australia!==undefined)return australia!==false
     if(emiratesInteriorEntrance(x,z))return true
     const kuwait=kuwaitWay(x,z)
     if(kuwait!==undefined)return kuwait
@@ -208,6 +215,8 @@ export function controls(world,canvas,ui){
       if(level!==undefined)return level!==false
     }
     if(japanWestBlocked(x,z)||belgiumBarrier(x,z))return false
+    const france=aim.mode==='walk'?franceAccess(x,z,aim.base.y):undefined
+    if(france!==undefined)return france!==false
     if(hallStandBlocked(x,z))return false
     if(waterReturnsBlocked(x,z)||tablesBlocked(x,z))return false
     if(italianKiosksBlocked(x,z))return false
@@ -296,7 +305,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(Number.isFinite(australiaFloor(u,v))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -423,6 +432,10 @@ export function controls(world,canvas,ui){
   const landing=world.post.landing
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
+    const australia=aim.mode==='walk'?australiaFloor(x,z):undefined
+    if(Number.isFinite(australia))return australia
+    const france=aim.mode==='walk'?franceAccess(x,z,aim.base.y):undefined
+    if(typeof france==='number')return france
     const kuwait=aim.mode==='walk'?kuwaitFloor(x,z):undefined
     if(kuwait!==undefined)return kuwait
     if(aim.mode==='walk'&&x>=258&&x<=274&&z>=233&&z<=246){
@@ -474,7 +487,7 @@ export function controls(world,canvas,ui){
     const origin=world.camera.position
     const ray=V(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,.4).unproject(world.camera).sub(origin).normalize()
     if(aim.mode==='walk'){
-      const step=austria.pick(origin,ray)??kuwaitLanding(origin,ray)
+      const step=francePick(origin,ray)??austria.pick(origin,ray)??kuwaitLanding(origin,ray)
       if(step)return step
     }
     if(ray.y>=(aim.mode==='walk'&&origin.x< -31&&origin.x> -64&&origin.z< -243&&origin.z> -308?.238:-.03))return null
@@ -518,7 +531,7 @@ export function controls(world,canvas,ui){
     }else flyTo(target)
   }
   function flyTo(target){
-    const climb=aim.mode==='walk'?austria.routeTo(aim.base,target,route,passable):undefined
+    const climb=target.france?[target]:aim.mode==='walk'?austria.routeTo(aim.base,target,route,passable):undefined
     const path=climb??route(aim.base,target,passable,aim.mode==='walk'?terraceClear:null)
     drive('')
     if(!path.length){

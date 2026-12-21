@@ -55,6 +55,7 @@ import {kuwaitQueue} from './kuwait-queue.js'
 import {kuwaitName} from './kuwait-name.js'
 import {kuwaitWing} from './kuwait-wing.js'
 import {kuwaitRim} from './kuwait-rim.js'
+import {australiaVisit} from './australia-visit.js'
 import {australiaArch} from './australia-arch.js'
 import {saudiLight} from './saudi-light.js'
 import {courtStone} from './court-stone.js'
@@ -115,6 +116,7 @@ import {ringElevators} from './ring-elevators.js'
 import {escalators} from './escalators.js'
 import {ringCrossings} from './crossing.js'
 import {vending} from './vending.js'
+import {australiaRetail} from './australia-retail.js'
 import {inochi} from './inochi.js'
 import {maltaDisplay} from './malta-front.js'
 import {pavilionDepth} from './pavilion-depth.js'
@@ -286,6 +288,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const crossings=ringCrossings(scene,light,terrainMap.ground)
   const tactiles=tactile(scene,light,terrainMap.ground,mobile,terrainMap)
   island(scene,light,terrainMap.park)
+  const retail=australiaRetail(scene,ring,light,mobile)
   const parkMist=inochi(scene,light,mobile)
   const drinks=vending(scene,light,mobile)
   const post=finish(renderer,camera,light,mobile,film)
@@ -448,6 +451,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='52')kuwaitRim(meshes,light)
     if(g.key==='52')kuwaitWing(meshes,light)
     if(g.key==='31')australiaArch(meshes,light)
+    if(g.key==='31')australiaVisit(meshes,light,renderer,mobile,ring)
     if(g.key==='31')saudiLight(meshes,light)
     if(g.key==='31')courtStone(meshes,light)
     if(g.key==='67')omanEnds(meshes,light)
@@ -582,6 +586,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   function render(seconds,travelClock=seconds,initial=false){
     now=performance.now()*.001
     byGroup['53']?.lifeVisit?.(camera.position)
+    retail(camera.position)
     utilities.update(camera.position)
     sumitomoHall.update(camera.position)
     eastInner.update(camera.position)
@@ -604,6 +609,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     india.update(camera,seconds)
     usa.update(camera,seconds)
     tm.update(camera,seconds)
+    byGroup['31']?.hi?.australiaView?.(camera.position)
     byGroup['67']?.hi?.hungaryVisit?.(camera.position)
     byGroup['52']?.hi?.exhibitView?.(camera.position)
     byGroup['77']?.hi?.exhibitView?.(camera.position)
