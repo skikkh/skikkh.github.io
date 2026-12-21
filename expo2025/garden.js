@@ -28,6 +28,7 @@ export async function garden(scene,light,nav,mobile){
   alignStock(allTrees)
   alignParkTrees(allTrees)
   joinStems(allTrees)
+  allTrees.forEach((row,id)=>{row.stockId=id})
   const trees=allTrees.filter(([x,z])=>(x!==441.12||z!==-43.43)&&!outerPost(x,z))
   // 乱数と元の樹木の対応を保ち、実測で確認した幹だけ末尾に加える。
   for(const row of extraTrees){

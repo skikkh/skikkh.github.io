@@ -260,6 +260,34 @@ function arrivalFace(back,ratio,mobile){
  return a
 }
 
+// East-018。4月29日に掲載された正対写真の162×547画素に字の外接枠を合わせる。
+// 下の読みは「げーと」もひらがな。上のカタカナとの縦棒の長さ、幅を分ける。
+function eastPlazaTitle(ratio,mobile){
+ const a=document.createElement('canvas')
+ const k=ratio===1?(mobile?4:6):1.25
+ a.width=Math.round(162*k);a.height=Math.round(547*k)
+ const c=a.getContext('2d'),ink='#25282d'
+ c.scale(a.width/162,a.height/547)
+ c.fillStyle='#f6f5f4';c.fillRect(0,0,162,547)
+ function stamp(t,x,y,w,h,b){
+  c.fillStyle=ink
+  if(t==='ー'){c.fillRect(x,y,w,h);return}
+  c.font=b+' 72px "A P-OTF UD Shin Go Pr6N","Clarimo UD PE","Hiragino Sans",Arial,"Noto Sans JP",sans-serif'
+  c.textAlign='left';c.textBaseline='alphabetic'
+  const q=c.measureText(t)
+  c.save();c.translate(x,y)
+  c.scale(w/(q.actualBoundingBoxRight+q.actualBoundingBoxLeft),h/(q.actualBoundingBoxAscent+q.actualBoundingBoxDescent))
+  c.fillText(t,q.actualBoundingBoxLeft,q.actualBoundingBoxAscent);c.restore()
+ }
+ const title=[[78,34,31,32],[79,69,30,31],[91,107,5,28],[87,142,20,28],[78,176,31,31],[78,212,31,31]]
+ for(const [i,t]of Array.from('東ゲート広場').entries())stamp(t,...title[i],680)
+ c.save();c.translate(67,35);c.rotate(Math.PI/2)
+ stamp('East Gate Plaza',0,0,157,16,680);c.restore()
+ c.fillStyle='#63686e';c.fillRect(44.9,356.3,74.3,1.02)
+ const kana=[[76,369,14,14],[75,385,15,15],[78,404,11,14],[76,420,14,15],[81,439,2,14],[76,456,12,14],[76,474,13,13],[75,491,13,14],[75,507,15,15]]
+ for(const [i,t]of Array.from('ひがしげーとひろば').entries())stamp(t,...kana[i],600)
+ return a
+}
 function printFace(k,back=false,ratio=1){
  const a=document.createElement('canvas')
  a.width=448*ratio;a.height=1456*ratio
@@ -302,18 +330,7 @@ function printFace(k,back=false,ratio=1){
   p.strokeStyle='#c6c9d1';p.lineWidth=2;p.strokeRect(117,764,216,153)
   return a
  }
- if(!k){
-  // East-018。下端の読みは表題の読み下し。細字の字体は未確定。
-  function ja(s,x,y,h){
-   Array.from(s).forEach((v,i)=>{
-    if(v==='ー'){p.fillStyle=ink;p.fillRect(x-3,y+(i-.79)*h,6,h*.81)}
-    else label(v,x,y+i*h,h*.87)
-   })
-  }
-  ja('東ゲート広場',284,171,91)
-  vertical('East Gate Plaza',176,330,49)
-  ja('ひがしゲートひろば',239,1043,39)
- }else{
+ {
   if(k>=4){p.save();p.translate(0,-157)}
   else arrow(224,136,k===3&&!back?-1:1)
   p.lineWidth=8;p.strokeStyle=ink
@@ -439,11 +456,12 @@ function makePosts(scene,light,rows,mobile){
     box(.003,h,.361,y===1.30?-.465:-.469,y+(k===5?.29:0),0,light.material(5,null,col))
    }
   }
-  const draw=(back,ratio)=>entry?arrivalFace(back,ratio,mobile):printFace(k,back,ratio)
-  const texture=new T.Texture();texture.anisotropy=entry&&!mobile?8:4
+  const draw=(back,ratio)=>k===0?eastPlazaTitle(ratio,mobile):entry?arrivalFace(back,ratio,mobile):printFace(k,back,ratio)
+  const texture=new T.Texture();texture.anisotropy=(entry||k===0)&&!mobile?8:4
   const side=new T.Mesh(new T.PlaneGeometry(entry?1.121:.889,2.911),light.material(10,texture,[1,1,1]))
+  if(k===0)side.name='東ゲート広場・縦の読み'
   if(entry)side.name='東ゲート・場内側の周辺図'
-  side.position.set(0,1.814,depth/2+.003);post.add(side);faces.push([texture,side,ratio=>draw(false,ratio),entry])
+  side.position.set(0,1.814,depth/2+.003);post.add(side);faces.push([texture,side,ratio=>draw(false,ratio),entry||k===0])
   if(k===1||k===3||k===5||k===7){
    const reverse=k===7?texture:new T.Texture();reverse.anisotropy=texture.anisotropy
    const rear=new T.Mesh(side.geometry,light.material(10,reverse,[1,1,1]))

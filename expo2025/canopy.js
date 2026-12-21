@@ -1,3 +1,4 @@
+import {surveyedGrove} from './venue-branches.js'
 import {britishEdge} from './uk-garden.js'
 import {overWomenPool,widenWomenPool} from './women-pool-crown.js'
 import {avenueNonTree} from './avenue-beds.js'
@@ -533,17 +534,20 @@ export function canopy(scene,light,park,trees,mobile){
    let g=Math.floor(6*rand())
    if(row.hallFork||row.hallWest||row.parkFork)continue
    if(row.hallCrown){g=row.hallCrown[0];values[19]=row.hallCrown[1]}
-   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!overWomenPool(x,z)&&!britishEdge(scene,x,z))data.push({x,z,g,values})
+   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!overWomenPool(x,z)&&!britishEdge(scene,x,z))data.push({x,z,g,values,stock:row.stockId})
  }
  let X=Infinity,Z=Infinity,Y=Infinity
  const all=groups.flat()
+ const measured=surveyedGrove(scene,data,mobile)
  return p=>{
   // 毎フレームの割合だけはGPUで追従し、組み直しは50cm移動した時だけ。
   foliage.viewer.value.copy(p)
-  if((p.x-X)**2+(p.z-Z)**2+(p.y-Y)**2<.25)return
+  const moved=(p.x-X)**2+(p.z-Z)**2+(p.y-Y)**2>=.25
+  if(!measured(p,moved)&&!moved)return
   X=p.x;Z=p.z;Y=p.y
   for(const group of all)group.reset()
   for(const t of data){
+   if(t.specimen)continue
    const d=(t.x-X)**2+(t.z-Z)**2+Math.max(0,Y-t.values[3]-2)**2
    let level=0
    while(level<bands.length&&d>=(bands[level][1]+.5)**2)level++

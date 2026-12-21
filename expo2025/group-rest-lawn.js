@@ -1,0 +1,68 @@
+// S18 団体休憩所。公式862-1/2・880-1、TSP太陽の外観、06OC95884C・95980Cの地表の四辺。
+// 水平の芝に誤った植樹床と草が重なるところだけを除外。誘導、標高、遊具の形と幹は従来のまま。
+const sides=[[-0.177148,0.9841842,-21.306274],[-0.9640557,-0.2657001,74.1654576],[0.2837776,-0.9588901,-68.2758332],[0.9908985,0.1346113,-108.6149203]]
+const inside=(x,z)=>sides.every(([u,v,k])=>u*x+v*z>=k)
+// B007。公式962の西ゲート側の芝。北・西・東の直線と、東で強く回り込む南の南北断面。
+function west(x,z){
+  const a=Math.max(-402,Math.min(-364,x))+383,b=Math.max(0,a-8)
+  return z>=21.67954874+0.66758481*x&&x<=-510.89658766-0.70516848*z&&x>=-538.08150497-0.67019649*z&&
+    z<=-200.43947376+a*(0.00642727-0.00932217*a)+b*b*(-0.03194698-0.00049022*b)
+}
+export function restLawn(plaza,cells){
+  const tag='float lambert=sat(dot(n,sun));'
+  const source=plaza.fragmentShader
+  if(source.includes('float restLawnEdge='))return
+  if(!source.includes(tag)||!source.includes('vec2 soilWidth='))return
+  for(const t of cells.values()){
+    if(!t.interior)continue
+    const test=t.x+8>=-115&&t.x<=-67&&t.z+8>=-41&&t.z<=45?inside:
+      t.x+8>=-403&&t.x<=-356&&t.z+8>=-235&&t.z<=-199?west:null
+    if(!test)continue
+    for(let i=0;i<1600;i++){
+      if(!t.data[4*i]||t.interior[i]===2)continue
+      const x=t.x+(i%40)/5,z=t.z+Math.floor(i/40)/5
+      if(test(x,z))t.interior[i]=2
+    }
+    // 境界の外から位置の揺らぎで芝に入る根だけを除く。抽選済みの株は残す。
+    const limit=t.bankLimit
+    t.bankLimit=rows=>{
+      if(limit)rows=limit(rows)
+      let next=0
+      for(let i=0;i<rows.length;i+=9){
+        if(test(rows[i],rows[i+2]))continue
+        if(i!==next)for(let j=0;j<9;j++)rows[next+j]=rows[i+j]
+        next+=9
+      }
+      return next===rows.length?rows:rows.slice(0,next)
+    }
+  }
+  // 島の面はX軸に−π/2回転。南側は丸めで負の微小量になる。舗装面の許容を西と共用。
+  const coords=sides.map(([a,b,k])=>'dot(P.xz,vec2('+a+','+b+'))-('+k+')').join(',')
+  plaza.fragmentShader=source.replace(tag,`
+    if(P.x> -115.&&P.x< -67.&&P.z> -41.&&P.z<45.&&P.y>-.004&&P.y<.16){
+      vec4 strip=vec4(${coords});
+      float edge=min(min(strip.x,strip.y),min(strip.z,strip.w));
+      float fw=clamp(.54*length(soilWidth),.018,.21);
+      float restLawnEdge=smoothstep(-fw,fw,edge);
+      float tuft=textureLod(grass,P.xz*.69,clamp(log2(max(.5,dist*.33)),0.,5.)).g-.379;
+      // 緑の敷材。座面と屋根の投影は照明側に任せ、測量時の暗部は焼き込まない。
+      vec3 lawn=vec3(.344,.424,.168)*(1.+.63*tuft+.17*(sampleGrit.r-.466));
+      base=mix(base,lawn,restLawnEdge);
+      vitrified*=1.-restLawnEdge;
+    }
+    if(P.x> -403.&&P.x< -356.&&P.z> -235.&&P.z< -199.&&abs(P.y)<.004){
+      float a=clamp(P.x,-402.,-364.)+383.,b=max(0.,a-8.);
+      float front=-200.43947376+a*(0.00642727-0.00932217*a)+b*b*(-0.03194698-0.00049022*b)-P.z;
+      float back=P.z-(21.67954874+0.66758481*P.x);
+      float left=P.x-(-538.08150497-0.67019649*P.z);
+      float right=-510.89658766-0.70516848*P.z-P.x;
+      float width=clamp(.6*length(soilWidth),.018,.21);
+      float westLawnEdge=smoothstep(-width,width,min(min(front,back),min(left,right)));
+      float stem=textureLod(grass,P.xz*.69,clamp(log2(max(.5,dist*.33)),0.,5.)).g-.379;
+      vec3 turf=vec3(.332,.455,.123)*(1.+.61*stem+.17*(sampleGrit.r-.466));
+      base=mix(base,turf,westLawnEdge);
+      vitrified*=1.-westLawnEdge;
+    }
+    `+tag)
+  plaza.needsUpdate=true
+}

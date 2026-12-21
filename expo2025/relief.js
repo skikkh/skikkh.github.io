@@ -1,3 +1,4 @@
+import {fringeLevels,fringeMaterial} from './woods-aprons.js'
 import {clumpLevels} from './woods-clump.js'
 import {rampLevels} from './woods-ramp.js'
 import {readModel} from './resources.js'
@@ -16,6 +17,7 @@ export async function relief(unpack){
  if(landscape.length!==4*width*height)throw Error('地形データのサイズが違います')
  rampLevels(values,landscape,x0,z0,nx,step,width,scale)
  clumpLevels(values,landscape,x0,z0,nx,step,width,scale)
+ fringeLevels(values,landscape,nx,width)
  const inside=(x,z)=>x>=x0&&x<x0+w&&z>=z0&&z<z0+d
  const at=(x,z)=>4*(Math.round((x-x0)*scale)+width*Math.round((z-z0)*scale))
  function ground(x,z){
@@ -39,6 +41,7 @@ export async function relief(unpack){
    api.texture=channel
    const tile=light.forestFloor?light.forestFloor(channel):light.material(1,channel)
    finishShore(tile)
+   fringeMaterial(tile)
    // 高低差を復元した休憩所4の地表は、明るい土の仕上げ。
    tile.fragmentShader=tile.fragmentShader.replace('if(any(isnan(result))',`
      if(P.x>61.6&&P.x<83.6&&P.z<-109.2&&P.z>-141.6){

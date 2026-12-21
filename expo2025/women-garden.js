@@ -182,6 +182,36 @@ function waterEdge(v,quad,base){
 }
 // 旧20cm植樹床上の2つの島だけが別の床より上に残る。乱数を消費した後、同じ南の床に属する旧草のみを退ける。
 export function womenBedOverlap(cells,key){
+ // 679-0、06OC95990C。案内前の芝を既存の被覆面と同じ高さでつなぐ。
+ const green=atob('SQ0PSg0SShoaSw4SSxcXSxkaTA4TTBYbTQ4bTg0bTwwcUAwcUQwcUgsdUwsdVAseVQseVgseVwsfWAsfWQsgWgsgWwsgXAsgXQwgXg4gXw4gYB4f')
+ for(const u of [42,43]){
+  const t=cells.get(key(u,3))
+  if(!t?.interior||t.monaco||t.local||t.guide||t.school||t.shadowOnly)continue
+  const original=t.data.slice(),lawn=new Uint8Array(1600)
+  for(let k=0;k<green.length;k+=3){
+   const v=60+green.charCodeAt(k)-t.z*5
+   const first=1690+green.charCodeAt(k+1)-t.x*5,last=1690+green.charCodeAt(k+2)-t.x*5
+   for(let i=Math.max(0,first);i<=Math.min(39,last);i++){
+    const j=i+40*v
+    if(t.interior[j]===2)continue
+    lawn[j]=1
+    t.data[4*j]=255
+    t.data[4*j+1]=0
+   }
+  }
+  // 地被だけを刈り込み、植込みとの境を保つ。乱数は変更前の並びで消費する。
+  t.monaco=(sample,ground,low)=>{
+   const rows=sample({...t,data:original,monaco:null},ground)
+   for(let i=0;i<rows.length;i+=9){
+    const x=rows[i],z=rows[i+2],u=Math.round((x-t.x)*5),v=Math.round((z-t.z)*5)
+    if(u<0||u>=40||v<0||v>=40||!lawn[u+40*v])continue
+    rows[i+3]=Math.min(rows[i+3],.075)
+    rows[i+4]=Math.min(rows[i+4],.039)
+    rows[i+8]=low?2:0
+   }
+   return rows
+  }
+ }
  for(let u=43;u<=52;u++){
   const t=cells.get(key(u,3))
   if(!t||t.shadowOnly)continue

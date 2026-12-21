@@ -108,6 +108,10 @@ void main(){
    c+=vec3(.883,.747,.601)*pow(sat(dot(B,normalize(vec3(.46,.66,.61)))),31.);
   }
   else if(part<53.5)c=vec3(1.27,.994,.528);
+  else if(part<54.5){
+   float mark=1.-smoothstep(.27,.77,texture2D(teaPrint,U).g);
+   c=vec3(1.,.727,.294)*(.85+.26*bounce+.14*slit-.51*mark)+.12*rim;
+  }
   else{
    vec3 artColor=texture2D(teaPrint,U).rgb;
    if(part<70.5)c=artColor;
@@ -551,7 +555,26 @@ function glassOfTea(g,G,lathe,x,h,z,plate=true){
  lathe(g,47,x,h,z,[[.003,.032],[.031,.029],[.063,.024],[.081,.028],[.086,.029],[.086,0]],1,18)
  lathe(g,5,x,h,z,[[.088,.03],[.09,.031]],1,18)
  lathe(g,9,x,h,z,[[.123,.044],[.125,.044],[.125,.042]],1,20)
- lathe(G,0,x,h,z,[[0,.031],[.012,.035],[.059,.026],[.096,.032],[.124,.044],[.125,.042]],1,18)
+ if(plate){
+  lathe(G,0,x,h,z,[[0,.031],[.012,.035],[.059,.026],[.096,.032],[.124,.044],[.125,.042]],1,18)
+ }else{
+  // 料理見本横の茶だけ金帯と菱形のカット。客席では無地のグラスも写っている。
+  const ring=(i,y,r)=>[x+Math.cos(i)*r,h+y,z-Math.sin(i)*r]
+  const at=(a,b,m=0)=>ring(a*tau/22,.009+.052*b/6,.034-.008*b/6+.0016*m)
+  for(let i=0;i<22;i++)for(let j=0;j<6;j++){
+   const points=[at(i,j),at(i+1,j),at(i+1,j+1),at(i,j+1)],tip=at(i+.5,j+.5,1)
+   for(let k=0;k<4;k++)G.face(0,[points[k],points[(k+1)%4],tip])
+  }
+  lathe(G,0,x,h,z,[[0,.032],[.009,.034]],1,22)
+  lathe(G,0,x,h,z,[[.072,.028],[.096,.032],[.124,.044],[.125,.042]],1,28)
+  lathe(g,5,x,h,z,[[.059,.027],[.062,.028],[.071,.029],[.073,.029]],1,32)
+  lathe(g,5,x,h,z,[[.123,.0445],[.125,.0445],[.125,.042]],1,28)
+  for(let j=0;j<36;j++){
+   const mark=(j,k)=>ring((j-18)*tau/36,.061+.011*k,.0283+.0011*k)
+   const uv=(j,k)=>[(1703+35+271*Math.max(0,Math.min(1,(j-12)/12)))/2048,(924+219-62*k)/2048]
+   g.face(54,[mark(j,0),mark(j+1,0),mark(j+1,1),mark(j,1)],[uv(j,0),uv(j+1,0),uv(j+1,1),uv(j,1)])
+  }
+ }
 }
 function urn(g,G,lathe,x,h,z){
  // 台輪、注ぎ口、把手、上蓋と給電線を別部材にする。

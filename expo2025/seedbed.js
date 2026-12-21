@@ -1,3 +1,8 @@
+import {restLawn} from './group-rest-lawn.js'
+import {lowApproach} from './east-approach.js'
+import {arenaTurf} from './arena-verge.js'
+import {stoneBorders} from './venue-stone-borders.js'
+import {extendVerges} from './venue-verges.js'
 import {electricityTurf} from './electricity-visit.js'
 import {playGravel,playSoil} from './playground-gravel.js'
 import {playgroundBed} from './playground-bed.js'
@@ -109,6 +114,7 @@ function survey(raw,trees){
   womenBedOverlap(cells,key)
   electricityTurf(cells,key)
   guideBed(cells,key,trees)
+  lowApproach(cells,key)
   return {cells,level,rise}
 }
 
@@ -253,6 +259,7 @@ function surface(scene,field){
       }
     }
   }
+  extendVerges(field.cells,key)
   mats.add(plaza)
   const anchor='float lambert=sat(dot(n,sun));'
   for(const mat of mats){
@@ -359,6 +366,21 @@ function surface(scene,field){
         vec2 micro=vec2(chips.r-.5, chips.g-.5)*.38+grainTilt*(.86+seed)+vec2(grit,-grit)*.24;
         float fleck=(seed-.5)*(1.-smoothstep(.013,.043,footprint));
         vec3 tint=mix(vec3(.353,.274,.184),vec3(.188,.256,.107),leafy);
+        ${outer?`
+        // 679-0 の芝。接地部と日陰は既存の光源を使い、下地の植栽色のみ補う。
+        if(all(lessThan(abs(P.xz-vec2(342.3,28.9)),vec2(2.3,2.5)))){
+          vec2 margin=vec2(2.3,2.5)-abs(P.xz-vec2(342.3,28.9));
+          float lawn=0.;
+          for(int j=0;j<5;j++){
+            vec2 uvBed=(P.xz-bedOrigin+vec2(.1,-3.1)+vec2((j==1?.164:j==2?-.164:0.),(j==3?.164:j==4?-.164:0.)))/vec2(72.,88.);
+            vec2 mark=j==0?soil.rg:textureLod(tex,uvBed,0.).rg;
+            lawn+=smoothstep(.765,.998,mark.r)*(1.-smoothstep(.015,.257,mark.g))*(j==0?.32:.17);
+          }
+          float turf=lawn*smoothstep(.003,.64,min(margin.x,margin.y))*(1.-collar)*strength;
+          tint=mix(tint,vec3(.487,.741,.216),turf);
+          occ+=.15*turf*blend*(1.-occ);
+        }
+        `:''}
         tint*=.46+.57*chips.r+.41*humus.r+.23*sampleGrit.b+.36*grit+.22*fleck;
         tint+=vec3(.118,.086,.047)*speck*(1.-smoothstep(.008,.024,footprint));
         tint*=1.-.16*rain;
@@ -883,11 +905,14 @@ export async function seedbed(scene,light,nav,trees,mobile){
   const connect=rootbed(roots,field)
   monacoSoil(field.cells,key)
   const surfaceMap=surface(scene,field)
+  arenaTurf(surfaceMap.plaza)
+  restLawn(surfaceMap.plaza,field.cells)
   dateGravel(T,scene,light)
   schoolStones(T,scene,light)
   const gravelAt=playGravel(T,scene,light)
   bankFinish(surfaceMap.plaza)
   embankments(scene,nav,field,surfaceMap.plaza)
+  stoneBorders(T,scene,light,nav.park.ground)
   // Hikari-34。06OC95894B/Cの低層のうち葉色と高さが連続する箇所。座標・幅・高さはcm。株姿は描画近似。
   const band=atob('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')+atob('MwY8AxBFEOEFgwMROA0=')+atob('wAAZARNGEg==')+atob('tgEpAg9qDAUCXAIIVQo=')+atob('6gMGAxFiEA==')+atob('iAi1AxhyD+YHkQMYTBHUB8cDGGYJiAgPBBdcC6wIZAMOQRIuCG0DCzMRUghOBBRSCLkH6wMOPwaaCDMEDUUO5gcPBBYuB5EIdgMMPRE=')
   for(let k=0;k<band.length;k+=7){

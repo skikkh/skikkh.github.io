@@ -214,6 +214,52 @@ function marks(c,x,y,w,h,m,n,source,col){
 const fine="KpmCllg01lllll15llllmllllpmFBllr__Bl000001llqmGGGFqCWGG._K.L__W_HA000000001llmGGGmFHX_____L__.plk000000000000lllllllqGGGGGWG_w"
 const codes=["FlqhgluqCCwKqGABGGpqQoKlokFEFQqFllkUK.7_BQGGHWbRtqZWqREGUr.pUCUHCRwmiRiRhlCwhJkpbQmZkrHFqZpGVFLAKEFmVklkoqGA", "plG0gluqHBwKqKQFFqFkQEKpQkFEVA.glBAUGF7zBQGGriqQqW.WbQmSQHLlBCUHCByGiSmRRliwhFBVaQmZg_qFmZGnVFKEKwFmVllkomGA", "l00000Glh9hFGkGCWVBlGWmplhrZoEm6pLls6l.rOZmVuCGUB.E7HoG.K1_FGZrZqEGRFrmEHVWHTVmGyFBBlmAbGZGgJlFpGFqFvAGFlGHE", "l40000GqGhmFKFqCmZGqpFmFCqE6VALGViVkKKFCJpFBGr.JlBLG_ZqqGBREDFFCWZGFplZJmFqlJ4lG.iVJlKWq.AGGnHGwKuGLXQGKk5.V"]
 
+// 東ゲートの二枚の台車。撮影案内右下と手荷物検査左下の黄黒の三角。
+// 二段目以下は文字の断定を避け、現物の筆画の位置と濃度を保つ。
+function steelBase(mobile,ratio){
+ const a=document.createElement('canvas')
+ const k=ratio===1?(mobile?1:1.5):.25
+ a.width=716*k;a.height=540*k
+ const c=a.getContext('2d');c.scale(k,k)
+ c.fillStyle='#3c4354';c.fillRect(0,0,716,540)
+ const {text}=lettering(c)
+ function triangle(x,hot){
+  c.save();c.translate(x,380)
+  c.beginPath();c.moveTo(-43,36);c.lineTo(0,-35);c.lineTo(43,36);c.closePath()
+  c.lineJoin='round'
+  c.strokeStyle='#c9cdd1';c.lineWidth=10;c.stroke()
+  c.fillStyle='#edd344';c.fill();c.strokeStyle='#15171c';c.lineWidth=7;c.stroke()
+  if(hot){
+   c.beginPath();c.moveTo(-34,29);c.lineTo(34,29)
+   c.strokeStyle='#ae2e1d';c.lineWidth=6;c.stroke()
+   for(const i of [-10,0,10]){
+    c.beginPath();c.moveTo(i,25);c.bezierCurveTo(i-12,13,i+12,9,i,-3)
+    c.strokeStyle='#1f1e1b';c.lineWidth=2.55;c.stroke()
+   }
+  }else{
+   c.fillStyle='#171811'
+   c.fill(new Path2D('M-25 10L-8 15 -11 21 -29 15ZM-4 18L27 8 31 15 -2 25ZM-13 10Q-13 6 -8 7L0 2 1 -4 8 -8 14 0 11 4 8 3 -3 11Z'))
+  }
+  c.restore()
+ }
+ triangle(299,true);triangle(417,false)
+ text('高温注意',261,427,76,15,690);text('のるな！',382,427,71,15,690)
+ function trace(x,y,w,h,n,source){
+  const code='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._'
+  c.fillStyle='#f5f6fc'
+  for(let i=0;i<9*n;i++){
+   const a=code.indexOf(source[Math.floor(i/3)])>>(4-(i%3)*2)&3
+   if(!a)continue
+   c.globalAlpha=a*.27
+   c.fillRect(x+(i%n)*w/n,y+Math.floor(i/n)*h/9,w/n+.05,h/9+.05)
+  }
+  c.globalAlpha=1
+ }
+ trace(258,445,82,20,33,'00lh2B041g401.G2ig9r0001KW6mgtL01k09B95gtL01k0pB5ghoG01004g6whgl00qGGGr.yBm005llGnKiGGWg0000141k1lg')
+ trace(384,445,65,20,26,'0l1kgk9002YKl2PY00bzZAfvM00oamh..001g055mw00phBkk1003_v_zR800fZ_Zu_Q00lg4ghK00')
+ return a
+}
+
 function print(draw,mobile,ratio){
  const a=document.createElement('canvas')
  const k=ratio===1?(mobile?2:3):.5
@@ -229,7 +275,7 @@ export function inspectionNotices(S){
  const x=-39.22,z=60.81
  const {detail,pipe,stop,occlude,light,near}=S
  const mobile=innerWidth<800||navigator.maxTouchPoints>1
- const pages=[]
+ const pages=[],labels=[]
  const w=.626,h=1.909,r=.029
  const shape=new T.Shape()
  shape.moveTo(-w/2+r,0)
@@ -252,6 +298,11 @@ export function inspectionNotices(S){
   face.position.set(u,.315,z-.002);face.rotation.y=Math.PI;near.add(face)
   pages.push(rangePrint(texture,face,ratio=>print(draw,mobile,ratio),6,9))
   detail(u,.083,z+.015,.716,.041,.54,0x474952)
+  const steel=new T.Texture();steel.anisotropy=mobile?4:8
+  const top=new T.Mesh(new T.PlaneGeometry(.716,.54),light.material(10,steel,[1,1,1]))
+  top.name='台車の警告・'+label
+  top.position.set(u,.1047,z+.015);top.rotation.set(-Math.PI/2,0,Math.PI);near.add(top)
+  labels.push(rangePrint(steel,top,ratio=>steelBase(mobile,ratio),3.8,5.5))
   for(const j of [-1,1]){
    const b=u+.148*j
    detail(b,.048,z,.042,.068,.394,0x3a3d44)
@@ -272,5 +323,6 @@ export function inspectionNotices(S){
  return (u,v,y)=>{
   const d=(u-x)**2+(v-z)**2+y*y
   for(const update of pages)update(d,d<77**2)
+  for(const update of labels)update(d,d<12**2)
  }
 }
