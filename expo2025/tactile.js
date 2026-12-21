@@ -291,6 +291,19 @@ function survey(){
     runs.splice(i,1,{...line,b:{pos:into,side:[-side[0],-side[1]],end:true}},
       {...line,a:{pos:out,side,end:true}})
   }
+  // 進歩07、06OC95980Bの黄色い5区間。2cUHe1rqIiI 28/33/36.97秒。
+  // 園路を横切る10枚の点状列は独立。東の点状列だけが斜めに連続する。
+  const corner=[-142.984,32.447]
+  const axis=degrees=>[Math.cos(degrees*Math.PI/180),Math.sin(degrees*Math.PI/180)]
+  const diagonal=axis(49.34),straight=axis(1.31)
+  const miter=Math.tan((49.34-1.31)*Math.PI/360)
+  for(const [pos,lateral,tiles,cut] of [
+    [[-152.908,29.567],axis(70.44),10,0],
+    [[-148.45,32.454],axis(-1.16),3,0],
+    [[-145.967,31.013],axis(-24.52),10,0],
+    [plus(corner,diagonal,-1.2),diagonal,8,-miter],
+    [plus(corner,straight,2.55),straight,17,miter]
+  ])pads.push({pos,lateral,along:[lateral[1],-lateral[0]],tiles,detached:true,cut})
   return {pads,runs}
 }
 
@@ -399,6 +412,10 @@ function batch(ground,upper=false){
       const side=x>0
       const t=side?Math.min(1,(x-127)/12,(176-x)/12):Math.min(1,(z+365)/14,(-315-z)/11)
       rgb.push(Math.round(color[0]*(1-(side?.046:-.076)*t)),Math.round(color[1]*(1+(side?.008:.235)*t)),Math.round(color[2]+(side?46:104)*t))
+    }
+    else if(x> -153.71&&x< -137.5&&z>27.81&&z<32.91&&inochiTile.has(color)){
+      // 進歩07とC01。園路より濃い黄土色。面取りと突条の差はそのまま。
+      rgb.push(color[0]-14,color[1]-24,color[2]+13)
     }
     else if(x>100.55&&x<112.3&&z>83.44&&z<97.82&&inochiTile.has(color)){
       // 11-4の横列と直進部。前面の灰色に対して黄土の強い独立帯。
@@ -912,6 +929,11 @@ function alertSurface(g,pad,near){
   const border=black===風の縁?.075:black===9?.101:black===2?.075:black===4?.071:black===5?.064:black?.052:0
   const joint=(black===2||black===9||black===5&&!pad.tiles||index===34&&black===風の縁)&&!cross&&!bend&&index!==木館前
   const frame=(u,v)=>{
+    // 進歩07の東端だけ。折れの両側の端板を同じ二等分線までにする。
+    if(pad.cut){
+      const inset=.15*pad.tiles+Math.sign(pad.cut)*v
+      if(inset<.30)v+=u*pad.cut*(1.-inset/.30)
+    }
     if(joint){
       // 分岐から最初に切られた1枚は斜めに出る。灰色の角を両側ともその実際の辺へ寄せる。
       const h=.45+border,w=.15+border
@@ -952,7 +974,7 @@ function alertSurface(g,pad,near){
           g.plane(frame,.15,.15+border,Math.min(d*(.15+border),d*(w+border)),Math.max(d*(.15+border),d*(w+border)),.0016,edging)
         }
       }
-      if(pad.detached)g.plane(frame,.15,.15+border,-.15-border,.15+border,.0016,edging)
+      if(pad.detached&&border)g.plane(frame,.15,.15+border,-.15-border,.15+border,.0016,edging)
       if(tail)g.plane(frame,.15,.45,-.15,.15,.0016,ochre)
       return
     }
@@ -1702,21 +1724,270 @@ function elevator(g,frame,x,y){
 export function replacedPlate(x,z){
   return signPosts.some(row=>Math.hypot(x-row[1],z-row[2])<.015)
 }
-// 560-0、561-2、666-3、657-3、658-2。柱の色丸の下へ黒地の案内を配置。
-// 記号内部や横書きの字を判読できない箇所は地色だけ。
-function postKey(g,f,left,top,rows,count,white,lines,dot){
-  const side=left?-1:1
-  const level=top-.116*rows-.112
-  const disk=(x,y,color)=>g.capsule(f,x,y,.068,.068,.0035,color)
-  for(let j=0;j<count;j++){
-    const x=side*(.127-j*.082)
-    disk(x,level,white===j?paper:ink)
+// リング誘導面。公式 RL-mid135/134、97/96、89/88。矢印中心の高さ、設備、行先を面ごとに記録。
+// 設備順は紙面の左から。行先の文字は右揃えでも反転しない。距離の数字は読めた値以外を転記しない。
+const postPrints={
+  '23o':[[2190,"","図"],[1485,"段丸便","森図図図"]],
+  '62o':[[2240,"昇横","命図水"],[1310,"車便昇段","森図"]],
+  '13i':[[2025,"便横","西図図"]],
+  '73i':[[2230,"丸","図"],[1570,"便車段丸","命森図水"]],
+  '44o':[[2180,"横","図図図"],[1380,"車便段丸","森図"]],
+  '44i':[[2190,"丸段便車","森図"],[1425,"横","図図図"]],
+  '51o':[[2235,"丸段車","森命図図"],[1270,"横","図"]],
+  '51i':[[2200,"横","図"],[1490,"車段丸","図図図図"]],
+  '69o':[[2260,"横便段/車","命森図水"],[1165,"段便","図"]],
+  '69i':[[2240,"便段","図"],[1330,"段便横/車","図図図図"]],
+  '73o':[[2250,"便丸車丸","命森図図"],[1130,"丸","図"]],
+  '77o':[[2130,"丸便","図図図図"]],
+  '13o':[[2090,"段","森図"]],
+  '16o':[[2090,"段","森図"]],
+  '16i':[[2095,"便横","西図図"]],
+  '37o':[[2060,"段便丸","森空"]],
+  '40o':[[2060,"段便丸","森図"]],
+  '56o':[[2060,"丸","森図"]],
+  '58o':[[2060,"段","森図"]],
+  '56i':[[2040,"便車","東図"]],
+  '58i':[[2040,"便車","東図"]],
+  '2o':[[2030,"丸丸","図図図図"]],
+  '5i':[[2170,'昇便休段','命進水'],[1360,'車段','森地']],
+  '5o':[[2170,'段車','森地'],[1430,'段休便昇','命進水']],
+  '11i':[[2220,'昇便休段','命進水'],[1245,'便昇休段/車','森地']],
+  '11o':[[2220,'段休昇便/車','森地'],[1245,'段休便昇','命進水']],
+  '30i':[[2220,'休便車','命地水'],[1245,'段便昇','森空']],
+  '30o':[[2220,'昇便段','森空'],[1330,'車便休','命地水']],
+  '34i':[[2230,'昇車','命地水'],[1370,'段便','森空']],
+  '34o':[[2230,'便段','森空'],[1370,'車昇','命地水']]
+}
+// 数値はその面で確認したメートル。読めない距離欄は原寸の横画を背景から分離し3階調に量子化。数字や経路への変換には使わない。
+const postMarks={"23o":[":Ngq6qqqqVAAAAAAAAAAAD//qqulVVVVVAFUAAAD//+//pWqqqpVVVAAAD/////6qqqqqVWpQAAC/q+//6qqqqqQWpQAAC6qqqqqVVVVVAFVQAAC6qqVVVAABVQAFVAAAC6qqUAAAAAAAAAAAAACqqqkAAAAAAAAAAAAACqqqUAAAAAAAAAAAAAA=",":HAsAABVQAAAAAVVVlQAAAFVWqqVAAABWq//pUAAAVr//6VAAAFav/+lQAABVr/+VQAAAVWq6VQAAAFVWqVVQAAGlVaVVVVVVqqqqqqqqqg==",":CARvkG+QVUAAFQ==",":DgsBWqVQGq5QBaqlAGqqUAa/6UBr/6QGv/lAW/qQAaqVBAWVAEBVQAA=",":CAQK4BvkG/lWpQ==",":CQUa/4a/oWqkFVQAAAA=",":NgsAAAAAAABVVqVVVVVaoAAAAAAAAVqqqqlVVa4AAAAAVVFar///6qqr4AAAABaqVav///6qqr8AAAABr+lar///qqqv8AAAABqqUVqqqqlqqr8AAAAAVVQVVVaqlqqr8AAAAAAAAAABWqqqqr8AAAAAAAAAAAWqq6qq4AAAAAAAAAAAWqqqqqpVVVVVVQBVUBVWmqmqoA==",":NgtUAAAAAAAAVVVVVWqqkAAAAAAAAAVVWqqrqvkAAAAAVVVVWlWv////kABVVFalaqqpW/////kABapFqqqqqlWv////kABapVVWqpVUFqqqqukABVUBVVVVUABaqqqqkAAVAAAAAAAABWqqqqkAAAAAAAAAAAAVqqqqUAAAAAAAAAAAAFqqqpUAAAAAAAAAAAAVVVapUA==",":NgtVVUAVVAFVVValVqWqUAAAAAAAFqqprpVur/kAAAABVUG/rqv+q///kAAAAVqlb/+q/+q///QAAAAWqpaqqWqaqv+qQAAAAFqlWqVBUFqqqpQAAAABVUFVVAAGq66qQAAAAAAAAAAAAGv//+UAAAAAAAAAAAAGr//qUAAAAAAAAAVFVWqqqpVVVVVVVVFVpVqqqqqqoA=="],"62o":[":CQT/+SqpBqpBqpA=",":JwtaqqQGqlaqVWpS/qvlqqqqqqqqn/q/6qmqqWqqqn/q/+qqqqqqqqX/qv+qqlaulapT/q/6WqQGpQFUC/q/5aqlaqQAABrq/lqq6q6kAAAa/pRqVqrqlAAAFpUAqmqqqlAAAFVUAaqqqqUAAAA=",":DAWqpQC/+lD/+lCqqUBVVAA=",":Ngtqqqqqv5AAAAAAAAAAC////+v5VVVVVVUAVQC/////v5qqqqqqkBakC//////5qqqqqqkBqpCvqqquv5aqqlVqkBqlBqlVVaalVVVVVVQBVUBVVVVVVUEAAAAAAAAABZaqqqlQAAAAAAAAAABqqqr+lAAAAAAAAAAABqqqqqlAAAAAAAAAAABVVVVVVQAAAAAAAAAAAA==",":DAVZVAD+pUD/6UD/pUCqVAA=",":CQUAAAVUBVVFVVtVV8A=",":CgVv+kGvlBr5QWqQBVQA",":CgUb+pBv+ga/kGqUBVAA",":CQVFZUFv8Gv8BqoAVUA=",":DAZv/+lq6qVVqpUBVVAAAAAAAAA=",":NgsAAAABAAVVVVVW///v8AAAAWVBqqqr7m////4AAABrpBuqq//l/6v/4AAABvpBqmmqalaZaqUAAAAWVAVRQABQFVVVUAAAAAAAAAAAAAFaqqkAAAAAAAAAAAAAFr6qkAAAAAAAAAAAAABalVUAAAAAAAAAAAAAAVVVUAABVVVVRVVVVVVVaqpBVVVqqqqqqqqqqqv+8A=="],"13i":[":BwQbqG+hv4aq",":KQsAAAAAAAAAAAAABVVAFVVVUVQFUAb6qlqqqqqqqqlC/q+qqqqq//6qpP6v+rqqmv+v6qk/q/6vqlWqqqqpD+r/W+VWpW6WqQL6v5r6avlrlapAaq+qqqv/q+qvpAWqlqquqv/+//pAVVBqrqr//qqqUA==",":CgTkAA5AAJQABQAA",":NguqqpVVVVVQEAAAAAAAGvqqqmqqVQAAAAAAAAC//6rq6vlVVQBQAAAAC////7+/qlVVVVVAUAC//6rr//qqqmqqpBVUC//qqqv+qqpVqmVBaUCvqlWmqqVVVVVVUBVUCuqpaqqVVVQAAAAAAACvqqqqqVUAAAAAAAAACv////+lVAAAAAAAAACv//6qqVVAAAAAAAAAAA==",":NguqqlqqlVVQAAAAAAAABrqqqqpVVQAAAAAAAACv////5VVVVVAAAAAAC/////6qqqqpRVVAAAC/////6/qqqpValAAACv+r+qqqqpVVBVVAAACqqqqqVVVVVQAFQAAABqqqqVVVAAAAAAAAAABvu6qlQAAAAAAAAAAACr+qqlQAAAAAAAAAAABqqqqVUAAAAAAAAAAAAA=="],"73i":[":GAsAAAAAAAAAAAAFVVCqVUBaq6S/6pVv/+T//6Vv7+T+/6pqq+X+qqqaquT6qqpaqqTqqlBaqqWqqlAWlqVpVVAVVVQ=",":EgsvVUAFpvqoAapvqpAapvqqQap/qqqqZ/qqqqq/qqqqpulqRWpvgVAWoaQAAG8FQAABoA==",":CgtapQWpQGqlBqqQb+kG/5Bv+Qb+kFpQAWkAFVAA",":NgtAAAAAAAAAAAAAAAAAAFVVakAAAAAAAAAAAABv/6v5RVVVUAAAAAAACv/+v5aqqqqlWpQAAACv///5rq///lb/kAAACv///+uqqqqlb+UAAABqqqqlVVVVVVVVAAAABRVVVAAAAAAAAAAAAABqqqUAAAAAAAAAAAAABv/+kAAAAAAAAAAAAABqqqUAAAAAAAAAAAAAAA==",":CQcAVoAVUAVUAVUBVUBRUAFU",":CQcFakBVUABUABUABUAAUAAE",":CAdQAKUF6lr+r////////w==",":DQsAG6pABqqgAb/4AG/+AVv6lUWqWlAVQqVWVKqUQCqpVVqqqqg=",":CglW//VaqlVWoVVVAAFQAFQABUQAUZVQUA==",":CglqlAr6QL/pC/+Qv/kL/pCqlAWlAFVAAA==",":NgsAaqVqqlVVAVpVVVVVoAVVBqqqqpVr6lUAVQUAFABWqqqqqv/6qVVAEAAAAFWqqqqv///qlVAAAAAAFVVaqv///+qpBQAAAAAAVVVr///+/9BVAAAAAAABBWqqq//5BVVVUAAAAAAVVVWv/5CqqVVAAAAAABVVVarpCqqqqlUAAAABaqlVaUCqqqqqpVQAABqqqWlAAA==",":CwoBb/gFv5AWqQBVUAFVQABQAAEAAAQAAAQAABAA"],"44o":[":JwsAAAAAAAAAAAVoAAAAAAAAAAAVoUAAAAAAFVVVVpVVVVVVVVqqqqqqqqpVVqqqqqqqqqqqqqr///+qqq//+qqv////qqr//////////qqv//qqv/////qqqqqqqqr////qqqqqqVqqv///qoA=",":LQv///6qqq//////qX////+qr//////qX/////////////qX//////6r/////pT///+quqWr6qqpUD///+q/+q/+lUAACv//qqr////pQAABaqqVqqr///pQAAAFVVRqq///+pQAAAFVUBWqqqv6lAAAAAAAAAVVVVVAAAAA",":NguqVVapVVVVVVVVVVVVWqWq/+qqVqVAAAAAAACqqv///6qulVQAAAAAD6q////6q+mqqQAAAAD6qqqqqpVqW/+kAAAAD+qVVVVUAVFqqkAAAAD5aVVVVAAAAVVQAAAACpaqqqpAAAAAAAAAAAClWqqqpAAAAAAAAAAAClVVWVVAAAAAAAAAAACUABVVVUAAAAAAAAAAAA==",":NgtVVVVVVUAAAVFVVAAFWqqqqqVUAAAAAAAAAAG/////lVVVVVVVVAAAC/////qqqqqqVaVQAACv////qqv/7+WvqQAACqqqqqqqqqqqWv6QAABVVVVVVVVVVVVVlQAABVVVVQAAAAAAAAAAAABqqqpQAAAAAAAAAAAABqqqpQAAAAAAAAAAAABaVVVAAAAAAAAAAAAAAA==",":NgtVQABVVVVWVUAAAAAABpUAGpWqqv5UAAAAAACvqqb+q///6VVAAAAAC//6v+r///5aqlQAAABv6pqqqqqqla/5QAAABapQFUBVaaVWqlAAAABVVQAAAAEAQBVUAAAABVpqpQAAAAAAAAAAAACv//+UAAAAAAAAAAAACqqqpUAAAAAAAAAAAABVVVVUAAAFUAAABVAFUA==",":JgsAAAAAAAAAAAAQAAAAAAAAAAABAAAAAAAAAAAAAAAAAAAAAAAAAAFVVAAAAAAAAAFaqlQAAAAAAABqv+pQAAAABVQa///pUAAAAVVVr///qVFVQBWpWv///pVVVVWqqqv//+UAVVVaqqA=",":CgYAAAAAAEAAWUVV5VVf6Vo=",":CgYAG/ABv0Ab+UW6pVauVVU=",":CgYAFVABakAb9QG/lBauVVY=",":FQuqqqVQACqqVUAACqpVVapVqVBa//9VUBv//9VQBr//8AAAaqqoAAAFWqoFQAAFQAVUAAFUBqpUAAAA",":DgcFq//gWq/6BVqqUAVVUAAAAAAAAAAAAAAA",":NgtAAAAAVAWqqqqr////4AAAAFqlar//+v////4AAAAGvpaqqqqqqqrqkAAAAFqpVWlVVVVlqqUAAAAAVUAFUAAAFqqqUAAAAAAAAAAAAABqv+oAAAAAAAAAAAAABaqqoAAAAAAAAAAAAABVVVpQAAAAABVVVVVVVVqqpVVVVVVVVWqqqqqqqqqlVWqqqqqqqq//////8A=="],"44i":[":KQsAAAAAAAAAAAVawAAAAAAAAAABVrAAAAAAAAAABVVtVVVVVVVVVVVVa2qqqqVVWqpVaqrqvqqqlWqqqqqq+q/qqqqqqqqqqr6v/r/qqqv6qv//q/+v+qqq/qq//9aqqqqqqqqqq//1VlVqVVValVq//A==",":EAtVQAAAVVVQAFqqqUBr//pQa//6UGv+qlBaqqVQFpVVAAVVQAAFVAAAAUAAAA==",":CgWVUApUAalQGqUBqlAQ",":CgW/6Qr6QKukCqlAqpQA",":CwVVVWgBVGAAAYBVW1VqvA==",":DwimVAACqpQAC/6QAD/6UACv6QACqpQABWlAAAVVAAA=",":Ngv////1ZVVVVVUAAAAAD////6qqqpVVVUAAAAD////6qqqqpWlVAAAACq/qqlaqqqqapVQAAACqqpVVVVVVVVVVQAAACqqlAFQAAAVVUAAAAACqqlQFQAAAAAAAAAAACrqpVVVAAAAAAAAAAACv6qVVVVAAFUAFVQAAD//6qqlVVVVVVVVVVVX///6qqqpVVVVaqVVVUA==",":JQsAAAAAAAAEAFWAAAAAAAAAAABQAAAAAAAAAAAVVAAAAAAAAEVWVVVEFVVAABVVVVVUQABEQFVVZVVVVVVVVBVVqVVVVVVVVVWqqwFVVVVVVVVWq8AVVVVVVARVWrAFVVVQAAAAAaw=",":LQtVQVVVVVVVUABVAFUAAAAAAAAAAAAAAAAAAAAAVVAAFVUAVVVVVVWqqUVaqVRWuqqqqqqqqq6qqla/6q///qqr////5a/6r//qqqr////4FZVa+qqquq////4AAAa6qqq6qqqqqUAABavuqqqlVapQAAABaqqqqpUAFVAA",":Ngvq/qlaqqqqr6qqqqqq+qqVVVVVVar6qqpVqqpVVVAAAAAWq6qqpVVqoAAAAABQAWr6qqpVWq8AAAABalVWr+qqlWqr8AAAABr6Vav//qlWqv8AAAABv6Var+qqlaqv8AAAABqpVVqqqqlaqv8AAAAAVVABVVWqqqqv8AAAAAAAAAAAVqqqqv8BVQAAAAAAAVWqqqqv8A==",":NguqqVWlalVWqpqqqqqqpVVAVVVVVVVVaqqqqqpQAAVQQBVVVVWqqqqqoAAAVVQFVVVVWq////oAAAWqVWqqqpWr////oAAAW+Va6qqqav////4AAAb+Va6qqqWr////4AAAaqQGpVqlVav///oAAAFVABURVQAFqv/+kAAAAAAAAAAAAAWqqqlFVQBQAAAAAAAVWqqukA==",":Nguv/6qqqqvqqqv/////+qpVVaqqqqqqqqr///9VVVUEFVWqlWqqq///oAAAAFVQGqqVqqq//+oAAAAFqUGqqqrqq///oAAAAK+kG/+qv6q///kAAAAK/kG/+qv6q///lAAAAGqkGr6Wvmr///lAAAAFVUBWVVaWv//+lAAAAAEAAAAAFR/+v6lAQAAAAAAAAAAC/6qqkA=="],"51o":[":Hwv/qqlBVqqlA//qqlWq+qQP/qqqqqqqlD/6qqqqqq6R/+qqqqqqqlf/qqpVqqqpX//+pQGqr6V///qQAar+lb//qUABWqVVqqVQAAAVQVAAAAAAAAABQA==",":FAtaqqqqr2r////var///+9q//q/r6q/6r+vqrqqqquqqqaqqlqqVVVWWqlAAVYWpQAABgAAAAAG",":DwtAVVVUBaqlAAaqlABaqlAFr/pQBv/6QBr/6QAWqlQAFpQAABVABAAUAUA=",":CgW/+QalQFVQBVVQVv+Q",":CQUAABAABVVWqqrqq8A=",":CwVVr/lWqllVVDlVAPpUAA==",":Cwa/+pFVVQAAAAAAAAAAAAAAAA==",":Ngtqqq/6lQAFVVVVVAAACv////qpWqqqqqlUAAC/////+qqv+qqqpUAAC/////6qqqqpVWlQAACqqqqqqlVVVVQBVAAABaqVVVUAAAAAAAAAAAAWqqVQAAAAAAAAAAAAFaqqpQAAAAAAAAAAAAVqqqpQAAAAAAAAAAABVqqlpQAAAAABQFVVVVpVVVVVQAVVVVVVVqqqoA==",":NgtVVBVpVqqqqUAAAAAABqqVqqqv//+qpUAAAACv/qr/6///6q/pAAAACv/+r6qqqqpa/pQAAABq/pWpVqVaVWqlAAAABWlUBABVVVQBAAAAAAAVVVUAAABUAAAAAAAAFaqq6VAAAAAAAAAAAAVv///pQAAAAAAAAAAAVv//6pVQAABVVRVVVVZalVVVVVVVVVVVaqqq8A==",":GwsAAAAAAAABQAAAAAAAFVAFQVVVVVqVVVaqqqqqqqqq///+rqqqr///+r+qqv///+r//6////+r//6r///+qv/qWv/6tqqqpVaqqoA=",":JAtVVVVVRVVVVVVVAAAAAAAQVVVAAAAAAAAAAAFVVVVRUAAFQABaqr6+qqqq+pVq/////q///+lq//////////pav/////////oVqqqqqr////oAAWqqqqr///kAAa///+qv/6U=",":NgsAAAFAAWq///qVVAAAVUAAAABWr///qVVAAAWoAABUFWr///pVFQAAWpRVVVVWr//+pVRAAAWqVVVVVWr//+pVBAAAWpVVVVVWq//+pVBQAAWqVVVVVVq//6pUAAABWqVVVVVVq//6lUAAABWqlVVVVVq//6lUAAABWqlVVVVVq/v6lQAAAAWqVVVVVVqqr6lQAAAAUA=="],"51i":[":IwsAAAAAAAFVVWgAAAAAAFVVVaAABQAABVVVVoAAFQAAFVVValUVVAAAVVVaqqlVVAAFVVWquulVUAAVVVqr2+VVQABVVWq/b6VVAAFVVaq9v6lUAAVVVqv6/+VUABVVWq/A",":LAtr6v+quqqqqqqqlb/qv+qqquqqqqqlv+r/6qqqqqqqq6T/6r/qv+mv6qqqlL/mv+lqpVrqlVVQv+a/pqqqqupUAABr6qpWqq6q6lQAABWqpRbpa/qqlAAAAVVQBqqqqqZQAAAAVVABapVqpUAAAAAAAAAAAAVQAAAA",":Ngulv/6qqWr/////////+Vr/qqqWr/////////+Vq+qqqVr/////////+VqvqqqVb/////////+Vqv6qlVaqqqqqqqqqqVaqqqVAVVVqVVqlVVZQFQAFAABABVQBVVVVUAAAAAAABAAFAAAAAAEFVVVVFVVAAAAAAAAAALqqq+VVVAAAAAAAAAAKqqq+VVUFAAAAAAAAAA==",":JQsAAAAAAAAAAAAAVVQFAAAAVVVVWqVVVAABVVVVqqqapUAFaqqqqv6qqpVVaqqqq//qq6lVqqq/+//+r/qqqqu//v//r/6qqqqv/7/+qqqlVqqqv+uqqqqVVVWqqqaqqqVUAAFVVWQ=",":FwsFVVFrqVRVqla/6lGqqqv/6VWqqq//pRWqqq/qlFVVqqqqUFVVVqqlQVVVVVVVBVUAAAFUBVAAAAVQAAAAABWA",":CQZQFYABoABsABsAFtVWsA==",":Cwb+lAOlAA+kAD6UAfpVB/pVYA==",":EQuqqqqqqpVVaqlVVVVZQAFVVQABVUAAFaVUABaqpQAWv+pAFr//pAFr/6kABr6pAA==",":NgtVVVVVVVVValVVVZWqpVVQFVVVVVaqqqqqqqoAAAAAABQBWqqqqqqr8AAAAABVQBaqqqqqqr8AAAAAFVUBaqqqqqqv8AAAAAVqUBaqqqqqqv8AAAAAFqUBqqqqqqq/8AAAAABVUFqqqqqqq/8AAAAAAVAVqpVVVqqv8AAAAAAAAVWVVVVaqv9AVVQVVVVVVVVVVVar8A==",":NgtUVVVVVVVVVVVVVaqr8AAAAAVVVaqqqlVaqr8AAAAAVVRaqqqpVaqr8AAAAAVlQaqv/qVaqv8AAAAAWpQaqq/qlqqv8AAAAAWpQaqqqqlaq/8AAAAAWqQaVVqqVWq/8AAAAAVlQVVVaqVVq/8AAAAAVVQVVVaqpWqv9QAVVAAAAAABaqqqqv+VVpVVVVUABBVqqqqr8A==",":NgtVQFVVVVVVVVqqrqqqtQAAQBVVUABVVVqqqqoAAAAVVVVVVVVVqplqoAAABaVVqlWqVaqqqqoAAAFqVWqqqqqq////4AAAFVVVqqqqqr////4AAAFVAVVVVVVav///4AAAAAABVVVVVVr///oAAAAAAAFAAAABaqqqlVVAAAAAAAAAAAWqqlWpVVUAAAAAAAAAWqqlUA==",":NgtVVVVpWqq/qqq/////8AAEFVVVWqlVqqv///8AAAAFqlVqlVWpa/qv8AAAAFqpVvqlqpavqr4AAAAF/5Vv/quqav+voAAAAFqpVv/6/qar//oAAAABalFqqqqqar//pAAAAAVUAVVVZVar//lQFAABVUAAAAAFaq/+mWlUFVVVVQAAABaqv6n/qVqqWlVVVVVFqqqqkA=="],"69o":[":GQsAAAAAAAAAAAAAVVVFVVAAWqqVqqQAWv/paqpAWv/6WqqQVr/+lqqpVa//5aqpVVv/+VqlVVa//lVVUAFr/5FQAABaqqQ=",":GwsAAAAAAAQBVWlAAVVpSqq6QAaqqm+v+kBqq/m/v/pBqq/m/v/5Uaq/i+r/pRWq+hur+lBWq+huWqQBWq+QZBVABVqqQFAUABVVqQA=",":HwsAVQAAAAQAAFqqQWqmqlam//qqqr/+r+/7/+pr////v6v+qv+///7+r/q/5v+qq/q/5r5b+QVb6r+q/q/kABrr6qqv/+QABqkG6r/+kAAGkAav//lAAA==",":BwQb+G/gb4FV",":BwRqQGVBqoL+",":CAUBQAWQRZGVVvqr",":CwWv/lGqpUVVVAQAAAAAAA==",":CwVUGupQGl5AVD0AAPgAAA==",":NgtZVVVVWVAAAABVQAAABv6qqqqpVVVVqqpBqlC//////6qqqqr/5Cv5C//////6qqv///5G/5C//+/qv6qqqqqqlBqVC+qlapVVVVVVVUAAVACpVVVpVQAAAAAAAAAACqqqqqpQAAAAAAAAAACuuqq+pQAAAAAAAAAABqqqqpVAAAAABVVVVVVVVVVVUAVVVVVWqqqqoA==",":DAYG//kKqqUGqlQFVUAAUAAAAAA=",":GQsAAAAAAAAAAAAAABQBVQAAFVVUWVUABVqlWqlUBaqqmuqlQar/pv+qVWr/+r/+pVr//q//qVa//6v/qlVr/+qqqlBav/g=",":GQtVVVAAAABVVVVAAABWqqqUAAAZrqqpAVQGb6qqlVpBr/qv6VqUa/+r+papWv/6/pVqWr/+vpUallv/qqAGqVb/lpQAWVA=",":CAX/lP5A+UClAJUA",":CAT/5P+g/6CqkA==",":NgtAAAAVVAWqqqqqr///9AAABaqUb/////////9QAAAb/kb////6ququoUAAAb/kaqqqqpVaVqoAAAAWqUFVVVQAAWqqoAAAABQABAAAAAAGqqoAAAAAAAAAAAAAAFaqoAAAAAAAAAAAAAABVVUAAAAAAAAAAFVRABVVVAVQVVVVVVVVVVVVVVpVVVWqqqqqqqqqqqqqoA=="],"69i":[":HAtAAAAAAABVQAAAAAAVWVBVVUABaqpVVVVUBaq+lWqqlQa//5WqqqUW//+VaqqVFr//lWqqVAWqvpVVVVABaqqVVVUAABVVkFVQAAAAAA==",":GgvpQAAAABVulAAAAAVa6lAAAAFWrqVAAAFWqupVVAVVqv6qlVVVqr/qqqVVar/+qqqVVqv/6qqVVVaq+WqpVVVWqpVaVVQBVWA=",":CAXlAJUAlVWWqpav",":CAX4FuQW5BaQFpAa",":Ngv////////6laqqqqqqr/qv//qqqqlVqqqlVWr+qqqqqVVZVVVVVVVVW6qqqqpVVZVVVVVUAAWqqqqqqVVqVVVVVQAACqv//qqlaqpVVVVAAACr///6qpaqqVVVVAAACq//+qpVVVVVVVUAAACqvqqpVVVVVUVVQAAABqqqlVVQAUAAAAAAAABWqVVAAAAAAAAAAAAAAA==",":GQsAFVQAAVUAVqVVBWqQWqpVVaulVqqVVav+VWqlVav/gVqpVav/4BapVVa/6AVpVFVq6gBVUABWqkABQAABWVAAAAAAFVQ=",":GQtAAAAAAAAVAAAAAAAVVUAAAAFVVVVAABVqVVVVBVWqqVVVVVav5lVVVVav/VVVVVav/1VqlVWr/9VaqVVq//VWpVVWr/w=",":CAQAAFAFVVpaqw==",":CAX6QPlAqUClQVUF",":HQtqqqqVVVqqaqqqqqqq/6aqquqqv//pVqr/6r///gVqv/qv///AVq/+r///4AVr/6q/6qgAWr6qqqqlAAVqqqVVVQAAVpVVQFQAAAFVVQAAAA==",":CAUAAQAVVFqVa6Wv",":NgulVVVVVqqqq////qqr9VQABVVaqqq///6qqq9AAAABVVqqr///qqqq8AAAAAFVWqr//+qqqq8AAAAAFVVqq//6qqqr8AAAAAFVVaqqqqqqqr8AAAAAFVVVqqqqqqqv8AAAAAFVVVVVqqqqqv8FVQAAFVVVUVaqqqq/9VVUAAVVAAFVWqqqqv+qqVVVVVAFVVVqqqqqoA==",":NgtVQAVVVVVaqqqqqqqqYAAABVVVVVqqqqqqqqoAAAAAFVVVWqqqqqqqoAAAAAFVVRWqqqqqqq8AAAAAVVUBWqqqqqqv8AAAAAVVQBaqqqqqq/8AAAABVVABa+qqqqv/8AAAABVUABa+qqqqr/8AAAAAVQAFaqqqqqq/8AAAAAAAAVqqqqqqqv8AAAAAAABVqqqqqqqv8A==",":NgsBVVVVaqqqqr//6qqqoAVVBVaqqqqqr/qqqqoAVQBVVVVWqqqr6qqqoAFAAVVVVWqqqv/6qqoAAAAVVVVWqqq//+qqoAAAAERVVWqqr///qqoAAAAAAFVVVar///r/8AAAAAAFVVVWr//+//8AAAAAAFVVVWq//q//8AAAAAAFVABVqv6q//4AAAAAAAAAFVaqqqv/oA==",":NgtVVaqqqqq/////////9VVVVVVVWv//qr////8AAVVVVVWr/qqqv///8AABVVRVVqqpqqqqv/8AAAAFVVVqqVqqqqv/8AAAAFVVVapVqqqqr/oAAAAFVVFalVqqqqqqoAAAAFVUBVVVVVVqqqoAAAAFVQBVVVVVVaqqoAAAAAFAAVVVVVVaqqoAAAAAAAAVUAVQVqqqoA=="],"73o":[":JQsAAAAAAAAFVVWAAAAAAAAAABVQQAAAAAAAAAAFVVVUAAAFVVVFWqVVUABVVZVVaqqqVUVVWqpVWqqqqVVVWqqlVq6qqpVVaquqVa///qlVqq/+qav//+pWqq//6qv///6qqq///qg=",":JQsAAAAAAAAAFVaAAAAAAAAABVVlAAAAAAAAABVVVVVAAAABVVVVVVVVVVVVWqqVqqqqpVVaqqqqqqqvqqaqr//+qq///qqqr////6q7+qqqqv///+qqqqqqqqv///qqqqqqqqq//rw=",":CgYWv+Ba+gWqoFapAVZQBVU=",":EwtAAFVVaAAFVVVQFaqqpUBr//6lBa//6lAGr+pUABWqVAAAFaUAAABVVQBVAAVVVqVVVVarwA==",":CgYAAAVAAZVVWpVa6qqv+r8=",":EgsAVVVVUBVqqqUBar/+kBq///kBar/+kAVaqpUAAVVVAAAAVVAAAABVRQAAAAVVAABVUA==",":DAaqqqpqqqtVaqoVVVYABVUAAAA=",":DAblAGvpAFrpAFrpQFb6QFX6QFU=",":NguqqqqqqqqqqqqqqWqqqqqqqqqqqqqqqqVVVVWv/qqqqqqqqqqVVVVVS//6qv+lWqqVVVQBVQD//6q/+lVVVVVUAAVAD//6q/6lVVVVVQAAUAD//6qqqUVVVVVAAAUAC//qqqlQAAAAAAAAAAC/+qqpUAAAAAAAAAAACvqqqpQAAAAAAAAAAACqqqqpVAAAAAAAAAAAAA==",":Ngv//////////qqqlVBVX+qq/+r///+lqVQAAACqqqqqq///6VVUAAAACqpaqqqrqqpVaUAAAACuqqqqVqqqpRaUAAAACuqqqpVWqqlBakAAAAC/qqqpVVWlUBakAAAAC/6qqlQBVVUBaUAAAAC/6qqlQFVVVBVUAABVS/6qqlQVVVVRVUBVVVW/qqqlRVVVVVQAVVVVUA==",":JwtQAAAAAAAAAAAGQAAAAAAAAAAACRVVVVVQAAAAACVWqqqpVVVVVVWVaq//qlVVaqpWVqv//+pWqqqqqVqv//+qqqqv+qVav//+qqqqv6qVav//+qqqqv6qVar//+qqqqr6pVWqr/6qVVqr6oA=",":HwsAAAAAAABVWAAAAAAAFVWgBAAAAAFVWpFQAAAAFVaqVVAAAAFVaqlVUAAAFWqqpVVUAABWqquVVVAABWqq/1alUBVWq//9apVVVVq///WqlVVVq///wA==",":EQtVAAAVQAAAAFBVVVAAFVVVABVWqUAVqqqUBr//6QG///pAa/6pQBaqlUAAVVAAAA==",":NgsAAAFVAFVVVVWq////oAAAFVAFVVVVVq///+kAAAFlAVVVVVWqv//+kAAAFlAVVValWq///+kAAAFVAVVValVq///6kAAAFVAFVVVVVav//6kAAAAAAAFVVVVWqv/6oAAAAAAAAAVUBVqqqqpVUVVVVRVVVUAFWqqqpVVVpVVVVValVVqqqqpVVaqqqqqqqqqqqqqv8A=="],"77o":[":IAsAAAAAAAAAAQAAAAAAAAAFVVQAAAAAABVVVUAAVVVVVWqlVVVVVVVVqqpVVVVmqqqqqpaqqqqr+v/6qqqqqv////+qqqv//////qqqqqr//v/6qqqqqqrq",":FAtVaqVVVWqv+pVFa//+pUCr//pVAKv/qUAAq+qVAACqqVUAAKqVAAAAqpVAAABVVVQAAFVVVQAA",":CQa/pS/pCvlBqkBqUBZUAA==",":Ngv6VaqqpVVVVVVQAABVH+qqqqqqqpVVVAAAAQD+qv//+qqqVqVAAAAAD/qv//+qqqVqlAAAAAD/qqqqqqqpVaVAAAAAD/qqqqpVVVBVUAAAAAD+qqqqlAAABVUAAAAAD+qqqqkAAAAVQAAAAAD6VaqqkAAAAAAAAAAACpVWqqkAAAAAAAAAAADqVWqqlAAAAAAAAAAAAA==",":NgupVVVVVVUABVQAAAAQH6qqqqpqUABVQAAAAAD+rqqqqqlAFVUAAAAAD//6qqqqlAFVUAAAAAD//qqqqqlAFVUAAAAAD/6qqqpqVAFVQAAAAAD/6qqqlVVABVQAAAAAD/pWamVVVABVQAAAAAD+pVVVVVVQBVAAAAAAD6VVVVVVVUAAAAAAAACpVVVVVpVVAAAAAAAAAA==",":NguqqqmqpVVVVVVVVVVQWq/6qqqpVVVVVVVVAAC/////6qVVVVVVVVAAC/////+qVVVVVVRVAAC/////6lVVVVVVRVQACr+qqqpVVVVVVVBVQACqqqqqVVVVVVVUBVQABqpVqpUAVVVVVQAVQABqpValUAABAAAAAAAABVaValQAAAAAAAAAAABVaVaVQAAAAAAAAAAAEA==",":NguqpVVlVVVVVVVVVVaqqqpVapVaqqVVVVVVVVWqqVqqqqv+pVVQAAFQC/+lr6r///qlVQAAAAC//mq6qv/+pWpQAAAACv/qqqqqqqVaqQAAAACr/qpVVVqpFaqgAAAACq/qlVVVVUAWqQAAAACqvqlVAABQAFVQAAAACqqqlVAAAAAAAAAAAACqqqlVQAAAAAAAVVVVUA=="],"13o":[":HAsAAAAAAAABAAAAAVVVRQBVABaqlVVRVUVavqpVVqlVWv6qkar+lWq6qkGr/+qqpWpBVr/mr+BqQVVqla+VaUEVVVValVVBABUABUBUFg==",":HQsAAAAAAAAAAUAAAAAAAVGlQQAFVFVVqpWUBr5WqqrqqVW/5aqqv/1a//lumqv+W//+b6f+7+W/75vlr/v5Wq+W+Vq6pVVWpWlVVVBQABVVVA==",":BgVUBlCuSvhvgA==",":DAVQAACUAAD1QAD5UADlQAA=",":Ngv//////6qqvqqqqqq//7////+qqqqqVVVVVWqq////6lVValVVQAAAGqr//qqVVVVVQAAAAAGqq//qpVVVVVAAAAAACqqr/qpUABVVAAAAAACqqq/qpQABVUAAAAAABqqqvqlQAAVUAAAAAABqqqvqlQAAVUAAAAAACqqqvqlQAFVVRVQAAAGqqquqlVVVVVVVVUAAEA=="],"16o":[":JgsAAAAAAAAAAVqgAAAAAAAAABVqAABQAAAAAABWoAAVUAAAAAAFWgFVVVQAAAABVqVVqpVVVVVVVqpVqqqlVVVVWqr1qr/6pVqqqqr/aq//qqqqqqq/9aqv6qqqqqqr/1aqqqqqqqqq//A=",":KwtAAAAAAAAAFVWqqQAAAAAAAAFVqqqlAAAAAAAFVqqqqqVVVUAABVWqv///pVVVVUVVaq////6lVWVVVVaqv///+lVVVVRVVaqv/6qlVVVUABVVaqqqqlUUAAAAABVaqqmpAAAAAAAAVVqqqqVAAAAAAFVVWqmqgA==",":DQav/pAq/6QKr+kCq+lAarpUGqqVAA==",":DAdqqqVVVVVVVVVVVVVAAAEAAAAAAAA=",":Ngtaqqv/6pVVVVVVVVUABaqv//+qVVVVVUVVQABar////qVVVVVUVVQAAav////qVVVVVQFVQAAWv////qVVVVVAFVAAAWr///6pVUABVABVAAAWqvqqpVQAAAEAAAAAAVqqqqVUAAAAAAAAAAAVqqqVQAAAAAAAAAAAAVaqpVAAAAAAABAFVVVVqqqlVVVVUAVVVVVqkA=="],"16i":[":GwsAAAAAAAAAAAAAAAAAAAAAQAAAAFVVVqVVAFWqqqrpVVWW//qv6VVar+/qr+qpWr//6r6qqWr//6/qqqWq//q/qqpWqqvq+lVVVoA=",":CQaQaRQFBVQCqlC/6Sv5QA==",":NgsAVlQAFlQFpAFVUFVQAa+r5Rr+qqqqvqqqqpBv6b+mvqqpW//m/qqqRv6b/6vqqpGqqWqqllB/6b/lb6VVFVaqlq6QBv5b/kWpAGpAa6QaqQBr5b+Vqqla+laqqqqkAGqr5FqW/qq6qqqqqpAAFVABlG+qqqqqqqqpAAVUABqqqqqVqqlaqUAAAAAAWlAFlAFVAFVAAA==",":CgQAAAKqpX//p//6",":NgsVAAAABVVAAAAAAAAABqVVAVWqqQAAAAABVAB/qqWqr7/lVVVFVaqgF/6qquv6/lqqqqqv/kF/qlVav6/lurqr///kZqpQAVaqrlqqUWqqqQEVVAABVUFQVAABUAFAFVVVVVVUAAAAAAAAAABvqr+r+pAAAAAAAAAAAaqqqqqpAAAAAAAAAAAFVBVQVUAAAAAAAAAAAA==",":NgsAAAAAAAABAAAAAAAFUVVVVVVAAAAAAAAAAABqaqqWqQAAAAAAAAAAC/r+ur/kUBVAVRQAAAC/r+/r/laaqVWVUAFQC/r+vq/lvr/qqqkBalS/qqvq/luq/q//kCv+lqVVqVqlZVqqqqkCv/oVAVVQVQAAVVVVQBqqkUBVQAAAAAAAAAAAFVBVVVVAAAAAAAAAAAAAAA=="],"37o":[":CQYAABaVCqqS/+Sv6RqpAA==",":CgYVUAaulL/6S/+kqqUFVUA=",":FgtAAFVAABABaqkAAAVb/5QAAFv/+lAAWv/q/pAFv+qquQBa5VVVVABVQAAVAAAAAAAAAABVVQAAAFaqlAAA",":EAYAEAAAFWVAAGqqlQBv/+pAb//6QFqqqUA=",":DAdaVQBrqpBv/5Bv/+Br/pAalUAFQAA="],"40o":[":IwsAAAAAAAAAFVQAAAAAAAAAAFAAAAAAAAAAAEAAAVVAAAAAAAVVVqlUAAAAAVVaqqqVAAAABVqr//qVAAAAFWqv//qVAAAFVWq//+lQAAAWlaq//6VAAAFaVav//pUAAAVA",":CgUAVAAFAABUABVAAVUA",":CgUAAEAAAAAABQAAVAAA",":FQtVAAVVUBAABWpVQABVqqpUABav/6oABr///oABaq+qoAAVVVVUAAAAAAAAAAAAABVUAAAAVVVAAAFU",":DgevpVVeqUFV6VRWrlAFquQAGq4AAargAFqg",":NguuqqqqqqqqaqpVVVVVWv///6qqVVVVVVQFVVWv////qpVVVVVAAAAAGv////qpVVVVVQAAAACv////qqlVVVVQAAAACv////qqqqqqVUAAAACv////qqqqqqpVAAAACv///6qqqqqqlUAAAACv//6qqVVVVVVQAAAACv/qqlVVVVVVUAAAAAWr+qpUAAAAAAAAAAAAUA=="],"56o":[":IAtUAAAAAAAAAJQAAAAAAAAFpVVVAAAABVapVVVVVAFVq6qqqqpVVVq/qqqqqpVVav+qqv6qpVWq/6qr/6qpVar/qqv/+qlVqr+qq//6qVWqv2qq/+qlVWqv",":Ewv/6VVWr+lqqqq6QWv+qqVWv6lVVWv+UAFVr+kABVVqkAAVBVUAAFVVUAAVVVVVVaqVVVWrwA==",":DAikWv+QBr+QBr+QBq+QFqqkFqqkFqqkVqo=",":NguqqqqpVVVVVVVVUVVVWv+/qqVVVVVVVVQAFVW///6qVVVVVVVVQAAAC////qlVVVVVVVQAAAC////6pVVVVVVVQAAAC///+qlVVVVVFVQAAAC///qpVVVVVUBVQAAACvqqqVUAVQBAAVAAAACqqqVVAAAAAAAEAAAACqqlVVAAAAAAAVAAAACqqqqlVVVVVVVVVVVVUA=="],"58o":[":HQtABAAAAAAAKqqVQAABVV6qqpQFWqpX/7qpVqqqpf/+qqqq//6//+qqqr/////+qqqv/////qpVWr//rv6qVVWqqqaqVVAABVqgAAAAAAAFqA==",":CgQAAAFVQGrpC/+U",":DwUBVVAAGqqVAG//pQG//6UGqqpU",":NgtqqqqqlAAAAAAAAAAACv////pVVVVVAAAAAAC/////6qqqqqVVVAAACv////+qqqqqlWlQAABqqr//qqqqqqlWpQAABWqqqVVVVVVVVVVAAABWqqlUAAAAAAABAAAABqqqqUAAAAAAAAAAAABqqqqlAAAAAAAAAAAABaqmqVAAAAAAAAAAAABVVVVUAAAAAAAAEAAFUA=="],"56i":[":CAW/+qqlalBVAAQA",":CQUABQAAAAABWVCqqUA=",":CQZVVBqpC/pC/pBqUBUAAA==",":NgtrqpVVquQBAAAAVQAAB/+qqq//laVVVqqlBVV/6qr7//6qqqqqqpVqV/6Vaq//6qpVVVWlVpVulAFVVVVVVUABVVAABZVVVQAAAAAAAAAAAABVVqqqkAAAAAAAAAAABVWvqqpAAAAAAAAAAABVVqqqkAAAAAAAAAAABVVVVVQAAAAAAAAAAAEQAAAAAABAAAAFVVAVUA=="],"58i":[":CAZf5RvkBuQGlAVQAAA=",":CQUAFUABZAWuWq+v/8A=",":CwblQAPpAA+lADlUAJVQAQAAAA==",":Ngv+qqqqqqqqmpVlVVVVVVAVVVVVVVRVAAAAAABVQAAAFVQAAAAAAAAABrqlWVq/lUAAAAAAAABv/+r///qpVVVVVVVVVv6qr///qqqqqqqpVvprpRVr/+lVpVWqqlWvpVUAABVVQBVVBVUAVVVVVVVVQAAAAAAAAAAABaqqq6lAAAAAAAAAAABaqqqqVQAAAAAAAAAAAA=="],"2o":[":Kwv/kABVVaqqqqqqq/5AAVVaqqqqqqqv6QAFVVqqqqqqqr+UABVVaqqqqpVV/lAAVVVqqqqqqVf5QAFVVWqqqqqln+UABVVVpaVpZVV/lAAVVVaVVVVVVf5QAFVVpVVVVVVX+kAABVVUFVVVVV/lAAAAAAAVaqqqgA==",":EQv+UAAAf5QAAF/lAQFX+UBVVblQFWqqVAVaqpUBVqqlRVWqqVVVaqpVAAAaVQAAAA==",":EgsW/kBVAG/kBVAG/kBVAG/kBUAG/kBUAW/kBUAW/kBUAG/kBUAG/kBUAG/kBQAG/kBQAA==",":NgtVVVVb+FVVAAAaVqqqpVBVVb+VVVAAAaVqqqpVBVVb+VVVAAAZWqqqpUAVVb+VVVAAAZWqqqpQAFVb+FVVAAAZWqqqpAAFVb9VVVQAAZWqqqpAAFVb+VVVQAApaqqqpUAVVb+VVVQABpaqqqpQAVVb+VVVQABpaqqqpUBVVb+VVVAABoaqqqpQBRVb+VVVAABoaqqqoA==",":NgtVVVVVpVVVAAGkalQAFVVVVWpVVVAAGlqkAABVVVVW+VVVQAGmqkAABVVVVb+VVVQAGqqlAAFVVVVb+VVVQAGVqqUAFVVVVb+VVVQAKQVqpVVVVVVb+VVVQAaQBqqqpVVVVb+VVVQAaQBaqqpVVVVb+VVVQAaABaqqlVVVVb9VVVQAaABaqqpVVVVb5VVVQAaABaqqoA==",":NgsFUFVWlVUAABkABqqqoFUVVX5VVAACkABqqqoFVVVb5VVQACkAFqqqoFVVVb5VVQACgAWqqqoFVVVb5VVAACgAaqqqoFVVVb9VVAAGgBqqqqoVVRVb9VVQAGgGqqqqoFVVVb9VVQAGgGqqqqoFUBVb9VVUAGlqqqqvoFQBVb9VVUAGqqqqqqUFQAVb9VVUAGqqqVVUEA==",":NguqqqqqWqqqVuVVVQAb+qqqqqaqqqV+VVVQAb+qqqqqqqqql+VVVAAb+qqqqqqqqqm+VVUAAb+qqqqqqqqqm+VVQAAW+qqqqqqqqqm+VVAAAFqqqqqqqqqqq+lUAAABaqqqqqqqqqq/5UAAAAVqqqqqqqqqr/pQAAAABqqqqaqqqqr+lQAAAABaqpVaqqqqr5VUAAAAAA=="],"11i":["122222111100/111222211100/112233322210/012233332211/011111111110","00122222211100/00122233332110/00012333333210/00012223322210/10001111111000","00111111110000/01233333221100/01233333332210/01122222222211/00011100000000","0001111111000/0122223332211/0123333333321/0122222222221/0111111111000",450,270,340,"012222222100/012333332210/012333333210/001122222110/000000000000","222222222110/222222212100/233333322100/123333322100/112222211100","000111100000/012332222110/122333333221/012223322221/001111111110","001122211000/012333332110/012333332210/001222222110/000111110000","000111111000/001111122110/001122222211/000111111111/111111011112","0001111110000000/0112222222211100/0123333333332210/0122333333222210/0111121111111000","00000000000000/01112221111000/11223333222100/11233333322110/11122222211100"],"11o":["00000000000000000/01233333221000000/00123333333333210/00122333333232210/00000000000000000","00000000000000000000/12333333333210110000/11222223223333333210/01122333333222222210/00000000000000000000","001111111111000000000/012333333333333332210/002233333333333333321/000000000111111111100/100000000000000000000","00000000000000000000000/01233333333333332222110/00123333333333333333221/00011111111111111111100/00000000000000000000000","0000000000000000000/0000000000000000000/0000000000000000000/0111111111111111110/0001111111111111111","0000000000000000000000000/0222222232222211000000000/0012333333333333333333210/0233333333333333333333210/0011111111111111111000000","00000000000000000000000/01223222222110000000000/01233333223333333332100/00122333333333332232100/00000111111101000000000","011111111000/000111111100/001111121110/111111222111/111112222222","000111111100/000111111100/001111222110/011122112111/111222211222","12222222333/11222222111/01112222000/00011111221/00001111331","01223333332/00112222221/00011222211/00112222211/00112232211","000001111111000/000111222211110/001122222222211/001122222222211/000111122211110","111111111111111/000000000000000/001111111111111/001222222222211/012233333332222","33333333333333/22211222222222/00000001101100/00000000111122/00000011112233"],"30i":["000000000000/011222221110/122333333221/112333333322/001222222221","01210000111100/01221111111000/01223333221100/01233333333210/00111222222110","0000000000000/0000000000000/0111111111000/1111112221100/1111222222111","011111100000000/112233222221110/122333333332210/012222222211100/000111100000000","00011110000000/00222222222211/01233333333321/01222222222210/00111111000000","00000000110000000/01122222222222100/01223333333332210/01122222222222100/00000000000000000","00000000000/01111111100/12222333211/12333333221/01222222211","00000001100/01111111100/12233333210/22333333210/11222221100","12222222110/01222222110/01233333210/01233332200/00121111000","00000000000000/01122222221110/01233333333221/01223333332221/00111211111110","0111111111000/2222333322211/2333333332211/1222222221100/0111000000000"],"30o":["001223322111000000/001233333333332100/001223333333332100/000111222222111100/000000000000000000","0012222233322211110/0012333333333333321/0011233333333333221/0000111111111111000/1000000000000000000","112233333333322221100/012233333333333332110/001223333333322221100/000000000000000000000/000000000000000000000","000000000000000000000000/112333333333332221111000/012333333333333333332210/012233333323332222222110/000000000000000000000000","0011111111110000000000000/0122333333333322221110000/0111222233333333333321000/0223333333333333333221000/0000100001111111110000000","00000000/00000000/11111111/11111111/22222222","12332110/12332100/12332100/11222100/00111100","11100000/23221100/33332110/23333210/12222210","00111111100/01223333211/01223333321/00112222210/00000000000","012333333221/012233333221/011222222110/000111111000/000000000000","011222221100/122333332210/122333332210/011222221100/000111111000"],"34o":["2211111100/1222222100/1222222100/0223333100/0123332100","0011110000/1222222100/2333332210/2333332210/1222221101","0011111110000/0112222222100/0122333333210/0123333333210/0012222221100","011222111000/012333322110/112333333210/012222222210/001111111100","00000000000/00100000000/01111111100/12222222211/22222222222","2333333221/1222211100/0122211100/0122222210/0112222110","0000110000000/0011222211110/0122333322221/0123333333221/0012222222210","000111111000/001232222210/012333333221/012233322221/001121111110","0112222222100/0122333333211/0112233333221/0011122222210/0001111111000"],"34i":["01222111111/01222221110/01233222210/01233333220/01122222210","000000000000/000111111110/101112222111/211112222211/321111111113","011212221110000/012223333222110/012233333332210/001222223222210/000111111111110","00000000000000/01112222111110/02233333332211/01233333332211/00111222221100","0011122221110000/0112333333222100/0122333333332110/0012223333222110/0001111111111000","11111000000/00000000000/11122221110/12233333221/12233333221","01222212333/00111112223/00012222222/00123333332/00122333332","011222222211000/012333333332110/012333333332210/011222222221100/001111111110000","00111111110000/01222332321110/01223333332210/01122233322110/00111111111000"],"5i":[40,70,80,110,330,150,220,310,210,400,210],"5o":["1111110000/1111000000/1110000000/1111000001/2111101111","111000001/110000000/110000000/111111011/111111111","11122222111/01112222110/00112221110/00111211100/00011111000","01111111000/01111111000/01111211100/01112221100/01111211100","1111111000/1111100000/2111100000/2211111111/2221111111","1111111100/1100000000/0000000000/1111111111/2222111222","0011122211/1011111110/1111111100/2111000000/2111111011","1112221100/1111111000/2211111000/2211110000/2221110110","222222222222/222221111111/222111000001/221110000001/211100000001","222222111001/222211110001/111111100001/111111000001/111110000001","111111111122/111111101112/111110000111/111100000111/000000000011"]}
+function postSheet(post,pixels){
+  const key=post[0]+post[7],layout=postPrints[key],marks=postMarks[key]
+  const sheet=document.createElement('canvas')
+  sheet.width=pixels;sheet.height=pixels*6
+  const c=sheet.getContext('2d')
+  c.scale(pixels/336,pixels/336)
+  c.translate(168,2350)
+  const dark='#36363a',white='#f9f9f9'
+  const dye={E:'#ed3049',P:'#00b9b4',W:'#007ad9',L:'#a3d517',S:'#ed902c',C:'#00aaed',X:'#b96ab2',F:'#d8cd19'}
+  const titles={
+    命:['いのちパーク','Inochi Park','','X'],進:['進歩の広場','Progress Plaza','しんぽのひろば'],
+    水:['ウォータープラザ','Water Plaza',''],地:['大地の広場','Ground Plaza','だいちのひろば'],
+    西:['西ゲート','West Gate','','W'],東:['東ゲート','East Gate','','E'],
+    森:['静けさの森','Forest of Tranquility','','F'],空:['空の広場','Sky Plaza','そらのひろば']
   }
-  if(white===count)disk(side*.127,level-.086,paper)
-  const y=level-(white===count?.204:.143)
-  for(let j=0;j<lines;j++){
-    g.capsule(f,0,y-.077*j,.316,.057,.0035,ink)
-    if(j===0&&dot)g.capsule(f,side*.129,y,.043,.043,.004,dot)
+  function box(x,y,w,h,r,color){
+    c.fillStyle=color;c.beginPath();c.roundRect(x-w/2,y-h/2,w,h,r);c.fill()
+  }
+  function disk(x,y,r,color){box(x,y,2*r,2*r,r,color)}
+  function shape(d,col,width=0){
+    const path=new Path2D(d)
+    if(width){c.strokeStyle=col;c.lineWidth=width;c.stroke(path)}
+    else{c.fillStyle=col;c.fill(path)}
+  }
+  function type(str,x,y,w,h,size,shadow=false,tone=white){
+    c.font='600 '+size+'px "UD Shin Go","Clarimo UD","Hiragino Sans","Noto Sans JP",sans-serif'
+    c.textAlign='left';c.textBaseline='alphabetic'
+    const a=c.measureText(str)
+    const left=a.actualBoundingBoxLeft,right=a.actualBoundingBoxRight
+    c.save();c.translate(x,y);c.scale(w/(left+right),h/(a.actualBoundingBoxAscent+a.actualBoundingBoxDescent))
+    if(shadow){
+      c.lineWidth=size*.072;c.lineJoin='round';c.strokeStyle='rgba(36,24,60,.29)'
+      c.strokeText(str,left,a.actualBoundingBoxAscent)
+    }
+    c.fillStyle=tone;c.fillText(str,left,a.actualBoundingBoxAscent);c.restore()
+  }
+  let mark=0
+  function distance(x,y,w,h,black=false,value=marks[mark++]){
+    if(typeof value==='number'){
+      const width=value<100?w*.78:w
+      type(value+'m',x+(w-width)*.5,y,width,h,14,false,black?dark:white)
+      return
+    }
+    // 印刷の線が判読できる範囲だけを各欄で復元。元の色地・撮影背景は含まない。
+    if(value[0]===':'){
+      const a=atob(value.slice(1)),cols=a.charCodeAt(0),rows=a.charCodeAt(1)
+      c.save();c.fillStyle=black?dark:white
+      const pixel=n=>(a.charCodeAt(2+(n>>2))>>(6-2*(n%4)))&3
+      const dx=w/cols,dy=h/rows
+      for(let j=0;j<rows;j++)for(let i=0,b;i<cols;i=b){
+        const v=pixel(j*cols+i)
+        for(b=i+1;b<cols&&pixel(j*cols+b)===v;b++);
+        if(!v)continue
+        c.globalAlpha=v*(black?.26:.31)
+        c.fillRect(x+i*dx,y+j*dy,(b-i)*dx+.25,dy+.25)
+      }
+      c.restore()
+      return
+    }
+    const lines=value.split('/'),dx=w/lines[0].length,dy=h/lines.length
+    c.save()
+    c.strokeStyle=black?dark:white;c.lineWidth=dy*1.08
+    for(let j=0;j<lines.length;j++){
+      const line=lines[j]
+      for(let a=0,b;a<line.length;a=b){
+        b=a+1
+        while(line[a]===line[b])b++
+        if(line[a]==='0')continue
+        c.globalAlpha=Number(line[a])*(black?.24:.30)
+        c.beginPath();c.moveTo(x+a*dx,y+(j+.5)*dy);c.lineTo(x+b*dx,y+(j+.5)*dy);c.stroke()
+      }
+    }
+    c.restore()
+  }
+  function zone(x,y,w,code){
+    const ch=code[0],range=code.slice(1)
+    box(x+w/2,y,w,100,50,white);box(x+w/2,y,w-6,94,47,dye[ch])
+    const a=({W:56,L:31,P:34,F:31,C:37,E:31,S:34,X:41})[ch]
+    type(ch,x+50-a/2,y-22,a,44,54,true)
+    if(range==='~')distance(x+84,y-8,103,29)
+    else if(range.length===2)type(range,x+85,y-13,51,35,45,true)
+    else if(range)type(range,x+86,y-7,105,28,35,true)
+  }
+  function symbol(x,y,id,right){
+    c.save();c.translate(x,y)
+    if(id==='横'){
+      box(0,0,153,72,36,dark)
+      distance(-68,-29,136,55)
+      c.restore()
+      return
+    }
+    if(id==='丸'){
+      disk(0,0,36,dark)
+      distance(-27,-29,54,57)
+      c.restore()
+      return
+    }
+    disk(0,0,36,dark);disk(0,0,34,'#5c5a5c');disk(0,0,33,id==='車'?white:dark)
+    if(id==='昇'){
+      shape('M-6 -28V-15M-12 -22L-6 -15 0 -22M7 -14V-27M1 -21L7 -27 13 -21M-12 -10H12V14H-12Z',white,2.5)
+      for(const i of [-6.1,0,6.1]){
+        disk(i,-4,1.7,white);box(i,2.5,5,9,1,white);box(i,8,3.8,6,0,white)
+      }
+    }else if(id==='便'){
+      for(const i of [-9,9])disk(i,-22,3,white)
+      shape('M-14 -15Q-13 -19 -9 -18Q-4 -19 -3 -15L-1 -5H-3L-6 -13L-3 0H-7L-8 13H-11L-12 0H-16L-12 -13L-15 -5H-17ZM2 -13Q2 -18 7 -18H11Q16 -18 16 -13V-3H14L13 -12V13H10L9 0L8 13H5V-12L4 -3H2Z',white)
+    }else if(id==='休'){
+      disk(-3,-18,2.8,white);disk(4,-18,2.8,white)
+      shape('M-2 -14V-4Q-2 0 -6 0H-12L-13 9H-17L-17 2H-21L-18 -7H-8L-7 -10L-15 -8V-11ZM2 -14Q8 -14 8 -9L9 -4L15 -3Q18 -3 18 0L20 10H16L13 1L6 0Q2 0 2 -5ZM-11 1H12V3H-11Z',white)
+    }else if(id==='段'){
+      disk(-5,-18,2.7,white);box(-5,-10,6,10,2,white)
+      c.lineJoin='round'
+      shape('M-14 10Q-20 10 -19 5Q-19 1 -15 1H-11L4 -15H14Q19 -15 19 -10Q19 -6 15 -6H9L-6 10Z',white,3)
+    }else if(id==='車'){
+      c.save();if(!right)c.scale(-1,1)
+      shape('M-20 5L-19 -11Q-19 -15 -16 -15H17Q20 -15 20 -12V5H17A5 5 0 0 0 7 5H-8A5 5 0 0 0 -18 5Z',dark)
+      for(const i of [-13,12])disk(i,5,3.3,dark)
+      for(const [x,w,h] of [[-15,5,8],[-8,6,14],[5,6,14],[14,7,9]])box(x,-12+h/2,w,h,0,white)
+      c.restore()
+    }
+    distance(-12,17,24,10,id==='車')
+    c.restore()
+  }
+  function title(y,id,right){
+    if(id==='図'){
+      box(0,y,320,49,24.5,dark);box(0,y,317,46,23,'#575759');box(0,y,315,44,22,dark)
+      distance(-143,y-18,286,36)
+      return
+    }
+    const [jp,en,kana,badge]=titles[id]
+    const jw=jp.length*19-1,ew=({命:64,進:84,水:68,森:106,地:76,空:56,西:65,東:62})[id]
+    const edge=right?1:-1,start=edge*(badge?106:135)
+    box(0,y,320,49,24.5,dark);box(0,y,317,46,23,'#575759');box(0,y,315,44,22,dark)
+    if(badge){
+      const x=edge*132
+      disk(x,y,19.4,white);disk(x,y,18,dye[badge])
+      type(badge,x-7.5,y-8,15,16,22,true)
+    }
+    type(jp,right?start-jw:start,y-16,jw,16,20)
+    type(en,right?start-ew:start,y+4,ew,11.5,15)
+    const kw=kana.length*12
+    if(kw)type(kana,right?start-jw-kw-7:start+jw+7,y-12,kw,11.5,13)
+    const run=Math.max(jw+(kw?kw+7:0),ew)+14
+    distance(right?start-run-29:start+run,y-6,29,11)
+  }
+  post[8].split(';').forEach((entry,i)=>{
+    const right=entry[0]==='→',[height,icons,names]=layout[i]
+    c.save();c.translate(0,-height)
+    c.save();c.translate(right?110:-110,0);if(right)c.scale(-1,1);else if(entry[0]==='↑')c.rotate(Math.PI/2)
+    shape('M-42 0L-13 -32H0L-20 -5H42V5H-20L0 32H-13Z',dark)
+    c.restore()
+    const rows=entry.slice(1).split('/')
+    rows.forEach((row,n)=>{
+      const codes=row.split(' '),widths=codes.map(code=>code.length===1?100:code.length===3?158:210)
+      let x=right?160-widths.reduce((n,w)=>n+w,0)-10*(codes.length-1):-160
+      codes.forEach((code,k)=>{zone(x,114+125*n,widths[k],code);x+=widths[k]+10})
+    })
+    const groups=icons.split('/')
+    const base=114+125*rows.length
+    groups.forEach((group,n)=>{
+      const widths=Array.from(group,id=>id==='横'?153:72)
+      let x=right?159-widths.reduce((a,w)=>a+w,0)-10*(widths.length-1):-159
+      Array.from(group).forEach((id,k)=>{
+        symbol(x+widths[k]/2,base+n*93,id,right)
+        x+=widths[k]+10
+      })
+    })
+    Array.from(names).forEach((id,k)=>title(base+(icons?133:25)+(groups.length-1)*93+k*71,id,right))
+    c.restore()
+  })
+  // 公式RL-mid130と10月12日 1250.133333秒。13内の下に白い掲示、上に青地の図と下に区切り線と細字。
+  if(key==='13i'){
+    const copy=[":LwYar6kAAAAAAAAAAFS//+UAAAAAAAAAAAL//5AAAAAAAAAAAAv//kAAABVAAAAAAD/6+QAAAFVFAAAAAP/r6AAAAAFVQAAAAA==",":LwZv//oFVVVBVVQBVVW//+gVVVUFVVQFFAb//6AEAUAVVVQAABv//4AABUBVUAAAAG///QABVQFVAAAAAb+qpAAVUAFQAAAAAA==",":IgsAAAAAAAAAABAAAAAAAAAAAQAAAAAAAAAAABUAFVQBVVUAVaVValVVWpVVWlaqqpVVaqqVVValapVWv/pVVVVaqqpr/6qqqqqqqqqv+qr///qqqqv+q//////qqr6g",":LgYAAAABb//qlVVUAAAAAAAW//qpVVUAAAAAAABv/qpVVUAAAAAAABb/6qVVQAAAAAAAAW//qlVUAAAAAAAAFv+qpVVAAAA="]
+    c.save();c.translate(0,-1093)
+    box(0,0,210,297,1,'#f3f1eb')
+    box(0,-56,132,137,0,'#0a4261')
+    disk(-31,-59,15,'#f2f5f7')
+    shape('M-52 14V-30Q-52 -40 -42 -40H-23Q-16 -40 -13 -34L-3 -21 11 -41 17 -39 8 -9 -4 -4 -12 -10V14Z','#eef4f4')
+    shape('M42 -79Q18 -96 33 -104L40 -101Q44 -112 54 -110Q61 -103 42 -79Z','#e1ecf4')
+    shape('M24 -66Q17 -70 19 -81M30 -71Q23 -74 25 -85M27 -50L40 -66M0 -50L-13 -61M0 -70L-9 -80','#76aec0',3)
+    box(11,-45,11,17,1,'#82b3c1')
+    distance(-91,24,182,15,true,copy[0]);distance(-91,45,182,13,true,copy[1])
+    box(0,65,183,1,0,'#747579')
+    box(-71,93,41,42,0,'#a1a09f')
+    distance(-43,73,134,42,true,copy[2]);distance(-89,124,182,14,true,copy[3])
+    c.restore()
+  }
+  return sheet
+}
+
+// 各面の印刷は一枚にまとめる。既設の案内タイルと同じ範囲で出し、カメラに入るまで作画を待つ。
+function postLayers(scene,light,radius){
+  const items=signPosts.filter(p=>p[8]&&postPrints[p[0]+p[7]]).map(post=>({post}))
+  function drop(item){
+    const m=item.mesh
+    if(!m)return
+    m.removeFromParent()
+    m.material.uniforms.tex.value.dispose()
+    m.material.dispose();m.geometry.dispose()
+    item.mesh=null
+  }
+  return (x,y,z)=>{
+    for(const item of items){
+      const p=item.post,d=(x-p[1])**2+(y-1.34)**2+(z-p[2])**2
+      if(d>(radius+9)**2){drop(item);continue}
+      if(!item.mesh&&d>radius**2)continue
+      const near=d<(item.near?16:12)**2
+      if(item.mesh&&item.near===near)continue
+      drop(item)
+      const a=p[5]+(p[7]==='i'?Math.PI:0),r=p[3]+(p[0]===13&&p[7]==='o'?.0045:.0025) // 13外の同じ面にある柱絵は木地から3mm
+      const map=new T.CanvasTexture(null)
+      map.anisotropy=4
+      const mat=light.material(10,map,[1,1,1])
+      mat.polygonOffset=true;mat.polygonOffsetUnits=-1
+      const m=new T.Mesh(new T.PlaneGeometry(.336,2.016),mat)
+      m.position.set(p[1]+r*Math.cos(a),1.342,p[2]+r*Math.sin(a))
+      m.rotation.y=Math.PI/2-a
+      m.name='大屋根リングの誘導印刷 '+p[0]+p[7]
+      const prev=mat.onBeforeRender
+      mat.onBeforeRender=function(...args){
+        map.image=postSheet(p,near?504:112)
+        map.needsUpdate=true
+        mat.onBeforeRender=prev
+        return prev.apply(this,args)
+      }
+      item.mesh=m;item.near=near
+      scene.add(m)
+    }
   }
 }
 function onPost(g,post){
@@ -1751,21 +2022,12 @@ function onPost(g,post){
     g.capsule(f,-.034,y+.057,.027,.027,.01,paper)
     g.shape(f,[[-.046,y],[-.022,y+.016],[-.022,y+.039],[-.046,y+.039]],.01,paper)
   }
-  if(!lines)return
+  if(!lines||postPrints[number+directionFace])return
   const f=face(directionFace)
   lines.split(';').forEach((entry,i)=>{
     const arrow=entry[0]
     const dir=arrow==='↑'?0:arrow==='←'?-1:1
-    const h0=number===11||number===30?(i?1.245:2.22):number===34?(i?1.37:2.23):dir===0?2.07:i?1.189:2.107
-    if(number===11){
-      const short=directionFace==='i'?i===1:i===0
-      postKey(g,f,!i,h0,3,4,short?4:-1,short?2:3,short?0xcdd456:0x885787)
-    }else if(number===30){
-      postKey(g,f,!i,h0,3,3,i?-1:2,i?2:3,i?0xcdd456:0x885787)
-    }else if(number===34){
-      const short=directionFace==='i'?i===1:i===0
-      postKey(g,f,!i,h0,2,2,short?-1:1,short?2:3,short?0xcdd456:0x885787)
-    }
+    const h0=dir===0?2.07:i?1.189:2.107
     g.arrow(f,dir===1?.127:-.127,h0,.086,.002,ink,dir)
     entry.slice(1).split('/').forEach((line,j)=>{
       const names=line.split(' ')
@@ -1936,7 +2198,9 @@ function wayfinding(scene,light,ground,mobile,pads){
   material.polygonOffset=true
   material.polygonOffsetUnits=-1
   const radius=mobile?46:75
+  const prints=postLayers(scene,light,radius)
   return ({x,y=0,z})=>{
+    prints(x,y,z)
     for(const cell of sectors.values()){
       const d=(x-cell.x)**2+(z-cell.z)**2+y*y
       if(!cell.mesh&&d<radius**2){
@@ -1955,41 +2219,41 @@ function wayfinding(scene,light,ground,mobile,pads){
 
 // 公式VRの画像番号は手元照合用。素材や外部参照は含まない。
 const signPosts=[
-  [2,-304.293494,67.722498,0.210071,0.210059,2.91107,"p","o","↑X F P/E S?","","581"],
+  [2,-304.293494,67.722498,0.210071,0.210059,2.91107,"p","o","↑X F P/E S~","","581"],
   [2,-311.302505,69.3675,0.210062,0.210063,2.911072,"p","","","案内pi","581"],
-  [11,-301.056992,-105.482498,0.210374,0.209899,-2.826989,"p","i","←X P/W11/S09-23;→E F C/W? L/S?","","561"],
-  [11,-307.904782,-107.709429,0.210294,0.209905,-2.827771,"p","o","←C F E/L W?/S?;→P X/W11/S09-23","","560"],
-  [13,-282.098007,-140.927505,0.21032,0.209875,-2.666757,"m","o","↑森印 C?/S?","","557-4"],
+  [11,-301.056992,-105.482498,0.210374,0.209899,-2.826989,"p","i","←X P/W11/S09-23;→E F C/W01-10 L/S01-08","","561"],
+  [11,-307.904782,-107.709429,0.210294,0.209905,-2.827771,"p","o","←C F E/L W01-10/S01-08;→P X/W11/S09-23","","560"],
+  [13,-282.098007,-140.927505,0.21032,0.209875,-2.666757,"m","o","↑F C~/S~","","557-4"],
   [13,-288.502494,-144.218504,0.209765,0.209762,-2.666209,"m","","","案内im","557-3"],
-  [16,-265.209501,-170.598502,0.210035,0.21004,-2.581994,"p","o","↑森印 C?/S?","","550-3"],
-  [23,-192.018997,-259.229492,0.210388,0.210087,-2.18621,"m","o","←E P/W?/C?;→X F S/W? L/C?","","534-3"],
-  [30,-59.927277,-313.320709,0.21042,0.210347,-1.737093,"m","i","←S X L/W02-11/C14-23;→P F E/W01/C?","","666-3"],
-  [34,21.698,-318.2005,0.209692,0.210151,-1.492026,"m","i","←W S X/L C?;→P F E/C?","","658-2"],
-  [34,22.268517,-325.378468,0.210172,0.210189,-1.489735,"m","o","←E F P/C?;→X S W/C? L","","657-3"],
-  [37,61.4695,-309.290497,0.209956,0.209951,-1.364533,"m","o","↑森印 C06-10","","652-4"],
-  [40,94.716,-300.77951,0.210294,0.210143,-1.277284,"p","o","↑森印 C?","昇降p","646-0"],
-  [44,152.345505,-280.272995,0.210316,0.209879,-1.095944,"p","i","←森印 W S/L C?;→X P E/C?","","638-1"],
-  [51,253.445502,-199.593504,0.209926,0.209923,-0.689278,"p","o","←P F X/E?/C?;→L S W/C?","","623-4"],
-  [56,299.800576,-97.97377,0.210295,0.210386,-0.293511,"m","o","↑森印 P?","昇降m","614-0"],
-  [58,308.854731,-63.936056,0.210433,0.210079,-0.227061,"p","o","↑森印 P?","昇降p","610-1"],
+  [16,-265.209501,-170.598502,0.210035,0.21004,-2.581994,"p","o","↑F C~/S~","","550-3"],
+  [23,-192.018997,-259.229492,0.210388,0.210087,-2.18621,"m","o","←E P/W01-05/C01-16;→X F S/W06-11 L/C~","","534-3"],
+  [30,-59.927277,-313.320709,0.21042,0.210347,-1.737093,"m","i","←S X L/W02-11/C14-23;→P F E/W01/C01-12","","666-3"],
+  [34,21.698,-318.2005,0.209692,0.210151,-1.492026,"m","i","←W S X/L C12-23;→P F E/C01-10","","658-2"],
+  [34,22.268517,-325.378468,0.210172,0.210189,-1.489735,"m","o","←E F P/C01-10;→X S W/C12-23 L","","657-3"],
+  [37,61.4695,-309.290497,0.209956,0.209951,-1.364533,"m","o","↑F C06-10","","652-4"],
+  [40,94.716,-300.77951,0.210294,0.210143,-1.277284,"p","o","↑F C~","昇降p","646-0"],
+  [44,152.345505,-280.272995,0.210316,0.209879,-1.095944,"p","i","←F W S/L C~;→X P E/C~","","638-1"],
+  [51,253.445502,-199.593504,0.209926,0.209923,-0.689278,"p","o","←P F X/E~/C~;→L S W/C~","","623-4"],
+  [56,299.800576,-97.97377,0.210295,0.210386,-0.293511,"m","o","↑F P~","昇降m","614-0"],
+  [58,308.854731,-63.936056,0.210433,0.210079,-0.227061,"p","o","↑F P~","昇降p","610-1"],
   [58,315.870733,-65.55605,0.210418,0.210069,-0.22709,"p","","","案内pi","610"],
-  [62,322.027003,19.226,0.210159,0.210158,0.038103,"p","o","←X S/E?/P17-38;→W F C/E01-09 L/P01-16","","601-4"],
-  [77,216.328499,224.548004,0.210027,0.210362,0.826678,"m","o","↑X F S/W L/P?","","516-4"],
+  [62,322.027003,19.226,0.210159,0.210158,0.038103,"p","o","←X S/E10-15/P17-38;→W F C/E01-09 L/P01-16","","601-4"],
+  [77,216.328499,224.548004,0.210027,0.210362,0.826678,"m","o","↑X F S/W L/P~","","516-4"],
   [7,-320.995469,-32.132496,0.210126,0.210146,-3.017386,"m","","","案内mi","570-3"],
   [16,-267.691801,-179.927285,0.210324,0.209981,-2.537406,"m","","","案内mi","550-1"],
   [27,-118.718001,-296.086991,0.209801,0.209799,-1.928727,"m","","","案内mi","526-3"],
   [40,96.799999,-307.671509,0.210294,0.210143,-1.277286,"p","","","案内pi","646-2"],
-  [44,153.993498,-283.474247,0.210314,0.210426,-1.093854,"p","o","←E P X/C?;→S W 森印/C? L","","637-4"],
+  [44,153.993498,-283.474247,0.210314,0.210426,-1.093854,"p","o","←E P X/C~;→S W F/C~ L","","637-4"],
   [49,233.106003,-228.100998,0.210009,0.210009,-0.785398,"p","","","案内po","627"],
-  [51,250.667499,-197.303498,0.209921,0.209926,-0.689252,"p","i","←W S L/C?;→X F P/E?/C?","","624-2"],
+  [51,250.667499,-197.303498,0.209921,0.209926,-0.689252,"p","i","←W S L/C~;→X F P/E~/C~","","624-2"],
   [56,314.592885,-110.395554,0.210446,0.209973,-0.359756,"p","","","案内pi","613"],
   [66,308.98802,79.049142,0.210191,0.210123,0.260301,"m","","","案内mi","594-3"],
-  [69,298.658005,111.917,0.21004,0.210045,0.347357,"p","i","←C W L/E?/P?","","588-0"],
-  [73,274.809998,168.964996,0.209762,0.209755,0.529771,"p","o","←X F S/W L/E?/P?;→E? C/P?","","533-4"],
+  [69,298.658005,111.917,0.21004,0.210045,0.347357,"p","i","←C W L/E~/P~;→S F X/E~/P~","","588-0"],
+  [73,274.809998,168.964996,0.209762,0.209755,0.529771,"p","o","←X F S/W L/E~/P~;→E~ C/P~","","533-4"],
   [77,221.203003,229.847504,0.210365,0.210024,0.82664,"m","","","案内mi","516-2"],
-  [16,-280.459503,-180.163498,0.210041,0.210043,-2.581979,"p","i","↑L W?","","549-4"],
-  [30,-60.52346,-316.871009,0.210394,0.209937,-1.735749,"m","o","←E F P/W?/C?;→L X S/W?/C?","","665-3"],
-  [69,305.427994,114.368,0.210039,0.210047,0.347354,"p","o","←_ _ L/E?/P?;→_ W C/E?/P?","","587-4"],
+  [16,-280.459503,-180.163498,0.210041,0.210043,-2.581979,"p","i","↑L W~","","549-4"],
+  [30,-60.52346,-316.871009,0.210394,0.209937,-1.735749,"m","o","←E F P/W01/C01-12;→L X S/W02-11/C14-23","","665-3"],
+  [69,305.427994,114.368,0.210039,0.210047,0.347354,"p","o","←X F S/E~/P~;→L W C/E~/P~","","587-4"],
   [58,326.394553,-67.986012,0.209942,0.210374,-0.225637,"p","i","↑E03-07","","609-1"],
   [56,317.035031,-103.17316,0.210522,0.210458,-0.292031,"m","i","↑E03-07","","613-2"],
   [1,-318.530764,85.463431,0.21045,0.210063,2.857923,"p","","","昇降p","582-1"],
@@ -2029,8 +2293,8 @@ const signPosts=[
   [5,-322.2285,15.456,0.210254,0.210285,3.071306,"p","","","","573-2"],
   [5,-329.411014,15.961485,0.210526,0.210037,3.070201,"p","","","","573-3"],
   [5,-311.668003,9.113,0.210009,0.210006,3.13685,"m","","","","574-2"],
-  [5,-318.8685,9.1575,0.209999,0.210008,3.134461,"m","","","","574-1"],
-  [5,-322.468493,9.1795,0.210012,0.210008,3.134462,"m","","","","573-1"],
+  [5,-318.8685,9.1575,0.209999,0.210008,3.134461,"m","i","←X P E/S13-23;→F C W/S01-11 L","","574-1"],
+  [5,-322.468493,9.1795,0.210012,0.210008,3.134462,"m","o","←W C F/L S01-11;→E P X/S13-23","","573-1"],
   [5,-329.668503,9.224,0.210256,0.210253,3.135651,"m","","","","573-4"],
   [6,-311.7565,-5.2875,0.209999,0.210008,-3.148725,"p","","","","572-3"],
   [6,-318.956985,-5.2435,0.210258,0.210249,-3.147561,"p","","","","572-4"],
@@ -2086,7 +2350,7 @@ const signPosts=[
   [13,-294.656492,-139.805501,0.209853,0.209848,-2.708851,"p","","","","556-4"],
   [13,-301.195307,-142.819912,0.209848,0.210298,-2.708875,"p","","","","556-1"],
   [13,-291.704514,-145.863998,0.209872,0.210323,-2.666773,"m","","","","556-3"],
-  [13,-298.109,-149.154997,0.210213,0.21021,-2.667321,"m","","","","556-2"],
+  [13,-298.109,-149.154997,0.210213,0.21021,-2.667321,"m","i","↑L W07-10","","556-2"],
   [14,-278.806992,-147.331497,0.210323,0.209872,-2.666773,"p","","","","554-3"],
   [14,-285.211502,-150.623001,0.209872,0.210323,-2.666773,"p","","","","554-0"],
   [14,-294.818008,-155.559494,0.21032,0.209875,-2.666757,"p","","","","553"],
@@ -2503,7 +2767,7 @@ const signPosts=[
   [72,272.752502,151.082001,0.210317,0.209883,0.529197,"m","","","","566-3"],
   [72,278.969009,154.7155,0.209883,0.210317,0.529197,"m","","","","566-2"],
   [72,288.293503,160.166,0.210307,0.209873,0.529184,"m","","","","555-2"],
-  [73,271.702011,167.148499,0.209883,0.210317,0.529197,"p","","","","544-0"],
+  [73,271.702011,167.148499,0.209883,0.210317,0.529197,"p","i","←C E~/P~;→S F X/L W/E12-15/P20-38","","544-0"],
   [73,281.026493,172.598499,0.210187,0.21019,0.528588,"p","","","","533-1"],
   [73,265.495726,170.262161,0.20996,0.210368,0.593934,"m","","","","544-3"],
   [73,271.4665,174.2865,0.209967,0.209965,0.593944,"m","","","","544-2"],

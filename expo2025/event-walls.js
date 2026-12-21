@@ -77,6 +77,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   mesh.name=name
   mesh.rotation.y=Math.atan2(-dz,dx)
   mesh.position.set(X,0,Z)
+  if(id==='075'){const pane=rayGlass(info,light);if(pane)attachDetail(mesh,pane)}
   meshes.push(mesh)
   if(id==='075')rayTerraces(light.rig,X,Z,dx,dz)
   if(id==='219')forestPanes(meshes,light,mesh,info)
@@ -232,7 +233,8 @@ function rayTerraces(rig,X,Z,c,s){
   edge(26.56,16.82,16.73,54.48,18.88,18.61)
   rayHallRigs.add(rig)
 }
-import {rayFront,rayFinish} from './ray-front.js'
+import {rayFront,rayFinish,rayGlass} from './ray-front.js'
+import {attachDetail} from './detail-assets.js'
 // 075 レイガーデン。RL-out02・03、06OC95993B/C。ガラス戸の並ぶ部分を実測位置まで下げる。
 import {rayStairs,oldPost,opening} from './ray-steps.js'
 function rayHall({meshes,local,quad,face,info,smooth}){

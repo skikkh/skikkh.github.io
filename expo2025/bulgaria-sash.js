@@ -1,6 +1,22 @@
 // 092 ブルガリア館。入口の扉と外側の白い格子の奥にある窓。既存の格子や文字には触れない。
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
+// 開扉写真でも中央に方立が残る。左右の扉・ガラス・押縁を一緒に引き込む。
+// 距離は操作用の補間。開閉秒数や検知器の実仕様を表すものではない。
+function doorShader(source){
+ return source.replace('  P=world.xyz;', `
+  vec2 offset=world.xz-vec2(-286.45,15.12);
+  vec2 across=vec2(.07565,.997132);
+  float depth=dot(offset,vec2(.997132,-.07565));
+  if(depth>.28&&depth<.37&&world.y<2.8){
+   vec2 pos=cameraPosition.xz-vec2(-286.45,15.12);
+   float reach=length(vec2(max(0.,abs(dot(pos,across)-1.86)-1.24),dot(pos,vec2(.997132,-.07565))-.315));
+   float opening=(1.-smoothstep(.98,2.62,reach))*(1.-smoothstep(2.8,4.3,cameraPosition.y));
+   float shift=(dot(offset,across)<1.86?-1.26:1.26)*opening;
+   world.x+=across.x*shift;world.z+=across.y*shift;
+  }
+  P=world.xyz;`)
+}
 export function bulgariaSash(meshes,light){
  const name='S12 白い格子の奥の窓と扉'
  const base=meshes.find(m=>m.userData.label==='3-77-0')
@@ -44,8 +60,7 @@ export function bulgariaSash(meshes,light){
     const l=xs[i-1],r=xs[i],edge=[[l,a],[r,a],[r,b],[l,b]],face=edge.map(t=>at(...t))
     if(i%2){quad(...face);continue}
     const inset=edge.map(([u,y])=>at(u,y,recess))
-    if(recess===.027)panes.push(inset.map(q=>q.slice(0,3)))
-    else quad(...inset)
+    panes.push(inset.map(q=>q.slice(0,3)))
     for(let k=0;k<4;k++){const m=(k+1)%4;quad(face[k],face[m],inset[m],inset[k])}
    }
   }
@@ -79,10 +94,18 @@ export function bulgariaSash(meshes,light){
  g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(P.length/3).fill(venue.getX(I[8051*3])),1))
  g.setIndex(J);g.computeVertexNormals()
  const m=new T.Mesh(g,light.material(0,base.material.uniforms.tex.value,undefined,false,true,77))
+ m.material.vertexShader=doorShader(m.material.vertexShader)
+ // 入口写真の灰白色の戸框。庇下でもガラスの暗さとは分かれている。
+ const exitColor='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+ m.material.fragmentShader=m.material.fragmentShader.replace(exitColor,`
+  float leafDepth=dot(P.xz-vec2(-286.45,15.12),vec2(.997132,-.07565));
+  if(leafDepth>.28&&leafDepth<.37&&P.y<2.8)
+   result=mix(result,vec3(.754,.746,.706),.76*(1.-max(night,after)));
+  `+exitColor)
  g.setDrawRange(0,close)
  m.onBeforeRender=(_renderer,_scene,camera)=>{
   const eye=camera.matrixWorld.elements,x=eye[12]-origin,t=eye[14]-z
-  const near=Math.hypot(Math.max(0,Math.abs(c*x-s*t)-7.13),s*x+c*t,Math.max(0,eye[13]-6.64))<7.5
+  const near=Math.hypot(Math.max(0,Math.abs(c*x-s*t)-7.13),s*x+c*t,Math.max(0,eye[13]-6.64))<51
   if(near)g.setDrawRange(0,close)
   else g.setDrawRange(doors,J.length-doors)
  }
@@ -95,7 +118,7 @@ export function bulgariaSash(meshes,light){
 // S12 外観0・6・7・10。戸の四つのガラスと押縁を区別。
 // 左右で框幅が異なるため、既存gridの実頂点から建具を組み立てる。
 function entranceBeads(meshes,light,panes,base,origin,z,c,s,k){
- if(panes.length!==4)return
+ if(panes.length!==4+6*3+8*4)return
  const xyz=[],uv=[],ix=[]
  function add(pts,kind){
   const offset=xyz.length/3
@@ -106,6 +129,7 @@ function entranceBeads(meshes,light,panes,base,origin,z,c,s,k){
   const [a,b,,d]=pane.map(q=>new T.Vector3(...q))
   const du=b.clone().sub(a),dv=d.clone().sub(a)
   const w=du.length(),h=dv.length()
+  if(h<.82){add(pane,4);continue}
   if(w<1.3||w>1.4||h<.85||h>.91)return
   du.normalize();dv.normalize()
   const normal=new T.Vector3().crossVectors(du,dv).normalize()
@@ -148,7 +172,7 @@ function entranceBeads(meshes,light,panes,base,origin,z,c,s,k){
  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
  geo.setIndex(ix);geo.computeVertexNormals()
- const mat=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,fragmentShader:varying+air+`
+ const mat=new T.ShaderMaterial({uniforms:light.uniforms,transparent:true,side:T.DoubleSide,vertexShader:doorShader(vert),fragmentShader:varying+air+`
  uniform float captureFloor;
  void main(){
   if(P.y<captureFloor)discard;
@@ -158,7 +182,7 @@ function entranceBeads(meshes,light,panes,base,origin,z,c,s,k){
   float grazing=pow(1.-clamp(dot(v,n),0.,1.),5.);
   float on=max(night,smoothstep(.13,.89,after));
   vec3 c;
-  if(U.x>2.5){
+  if(U.x>2.5&&U.x<3.5){
    float shade=.68+.18*n.y+.14*max(dot(n,sun),0.);
    // 既設の投光帯と同じ境界にそろえる。上側ほど照度が下がる。
    float u=dot(P.xz-vec2(-286.45,15.12),vec2(.07565,.997132));
@@ -167,17 +191,25 @@ function entranceBeads(meshes,light,panes,base,origin,z,c,s,k){
    float up=.56+.62*(1.-smoothstep(.24,7.88,P.y));
    c=mix(vec3(.82,.823,.804)*shade,band*up*(.49+.25*shade),on);
   }else if(U.x>1.5){
-   // 50.97〜58.05秒、開口越しに白い光。円形映像の位置・内容は復元しない。
-   vec3 inner=mix(vec3(.085,.117,.138),vec3(1.05,.984,.87),on);
-   vec3 reflected=mix(vec3(.21,.208,.199)*(1.-.81*on),atmosphere(r),smoothstep(.0,.33,r.y));
-   // S12外観0の明るい路面。扉の下窓は視線の俯角に従って反射が増す。
-   float ground=smoothstep(.025,.23,-r.y)*(1.-on);
-   reflected=mix(reflected,vec3(.515,.528,.536),ground);
-   c=mix(inner,reflected,mix(.085,.56,ground)+(.78-.39*ground)*grazing);
+   float outside=smoothstep(-.3,.12,dot(cameraPosition.xz-vec2(-286.45,15.12),vec2(-.997132,.07565)));
+   float ground=smoothstep(.01,.153,-r.y);
+   vec3 paving=mix(vec3(.467,.514,.553),vec3(.107,.09,.125),on);
+   vec3 reflected=mix(mix(vec3(.155,.182,.191),vec3(.066,.084,.121),on),atmosphere(r),smoothstep(.0,.45,r.y));
+   reflected=mix(reflected,paving,ground);
+   c=mix(vec3(.36,.39,.45),reflected,outside);
+   float pane=step(3.5,U.x);
+   float tint=mix(.692,.14,on)+.131*ground*(1.-on);
+   c=mix(c,c*vec3(.43,.475,.54),outside*(1.-on)*(.93-.48*ground)*(.69+.26*pane));
+   tint+=.048*pane*(1.-on);
+   float alpha=mix(.1,tint+.36*grazing,outside);
+   float farView=smoothstep(31.,50.,length(cameraPosition-P));
+   gl_FragColor=vec4(haze(c,P),mix(min(alpha,.89),1.,farView));
+   return;
   }else if(U.x>.5)c=vec3(.033,.036,.038)*(.97-.53*on);
   else c=vec3(.53,.55,.56)*(.62+.28*n.y+.22*max(0.,dot(n,sun)))*(1.-.72*on);
   gl_FragColor=vec4(haze(c,P),1.);
  }`})
+ mat.forceSinglePass=true
  const obj=new T.Mesh(geo,mat)
  obj.name='S12 入口二枚戸の押縁とガラス'
  obj.userData.group=77

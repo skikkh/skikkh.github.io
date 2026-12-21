@@ -39,9 +39,11 @@ export function brazilTransom(meshes,light){
  if(!venue)return
  const P=[],C=[],U=[],J=[]
  const x=109.868526,z=84.299022,s=-.29804293,c=.95455247
+ let swing=0,axis=0
  function quad(t,...q){
   const i=P.length/3
-  for(const [u,y,d]of q){
+  for(let [u,y,d]of q){
+   if(swing)[u,d]=[axis+swing*(d+.002),swing*(axis-u)-.002]
    P.push(x+c*u+s*d,y+base.position.y,z-s*u+c*d)
    C.push(...t);U.push((u+9.4)/16.3,1-(6.18-y)*110/145)
   }
@@ -61,8 +63,10 @@ export function brazilTransom(meshes,light){
   for(const dir of [-1,1]){
    const u=mid+dir*.154
    // 上下の框に取り付く縦棒。中央のガラスには接しない。
+   swing=dir;axis=mid+dir*((b-a)/2-.31)
    box(u,1.593,.037,3.064,.054,.095,face,true)
    for(const y of [.095,3.087])box(u,y,.036,.048,-.002,.054,face)
+   swing=0
    for(const y of [.246,.574,1.627,2.668,2.984])box(mid+dir*((b-a)/2-.31),y,.026,.189,-.002,.023,hinge)
   }
  }

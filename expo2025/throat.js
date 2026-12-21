@@ -51,7 +51,7 @@ vec3 led(vec2 p,float area){
   vec3 base=vec3(.009,.011,.013)*(1.-night*.81);
   vec3 shape=base+((a*(1.62+night*2.45))*grad*c+tint*ring*a);
   if(letter>.001){
-    vec2 uv=vec2(.5)+p*vec2(.67,.72);
+    vec2 uv=vec2(.5)+p*.5;
     float word=textureLod(logotype,uv,clamp(log2(area*430.),0.,7.)).r;
     shape=mix(shape,mix(base,vec3(1.17,1.18,1.23),word),letter);
   }
@@ -95,13 +95,22 @@ export function lettering(){
   const ctx=c.getContext('2d')
   ctx.fillStyle='black'
   ctx.fillRect(0,0,512,512)
-  // 竣工写真で読める主文字。デザイン書体と右肩の細字は未同定。
-  ctx.font='bold 220px "Hiragino Mincho ProN","Yu Mincho","Noto Serif CJK JP",serif'
-  ctx.fillStyle='white'
-  ctx.textAlign='center';ctx.textBaseline='middle'
-  ctx.translate(256,256)
-  ctx.scale(1,1.6)
-  ctx.fillText('ヌル',0,0)
+  // 758VdI71TZQ 24秒、UacGIdCc0DY 2〜4秒、P85DZth7wVc 12〜15秒。
+  // 発光円の径に対し内輪は約78%。端末の明朝体に依存せず払いと右肩の輪郭を置く。
+  ctx.translate(256,256);ctx.scale(1.9,1.9)
+  ctx.strokeStyle=ctx.fillStyle='white'
+  ctx.lineWidth=1.72
+  ctx.beginPath();ctx.arc(0,0,105,0,Math.PI*2);ctx.stroke()
+  const ink=d=>ctx.fill(new Path2D(d))
+  ink('M-61 -69 Q-57 -58 -50 -58 Q-25 -62 -14 -73 Q-10 -77 -2 -64 Q4 -56 -2 -53 Q-6 -50 -8 -42 Q-31 29 -84 57 Q-86 56 -81 52 Q-38 11 -21 -53 Q-34 -49 -49 -38 Q-54 -32 -58 -41 Q-64 -54 -61 -69Z')
+  ink('M-54 -30 Q-36 -25 -17 6 Q-5 23 -12 38 Q-19 49 -24 31 Q-34 -4 -54 -30Z')
+  ink('M-1 -35 Q9 -46 19 -34 Q25 -28 20 -17 Q9 46 -22 79 Q-23 78 -20 71 Q4 20 5 -26 Q5 -31 -1 -35Z')
+  ink('M29 -70 Q36 -78 48 -68 Q54 -63 50 -53 Q40 -9 38 20 Q60 6 89 -42 L91 -40 Q72 4 34 54 Q28 63 24 48 Q19 39 23 29 Q32 -10 35 -58 Q36 -66 29 -70Z')
+  // 小字は写真で見える横画、左の密な部分と右の鉤に限る。
+  ink('M56 -60 H78 L81 -62 L84 -57 H56Z M70 -64 H75 Q75 -48 80 -43 L83 -48 L83 -39 Q72 -35 70 -64Z M77 -64 H81 L82 -61 H78Z')
+  ink('M58 -56 H70 V-54 H58Z M59 -53 H69 V-41 H59Z M60 -42 H64 L60 -38 H55Z M65 -42 H69 L73 -38 H68Z')
+  ctx.fillStyle='black'
+  for(const y of [-51,-48,-45])ctx.fillRect(62,y,4,1)
   return new T.CanvasTexture(c)
 }
 export function instrument(group,shared,common,geometry,id,direction,center,radius){

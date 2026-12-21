@@ -6,7 +6,7 @@ const pose=[109.868526,84.299022,-.29804293,.95455247]
 const edges=[-9.8921,-7.2562,-4.3376,-1.3169,1.7017,4.6203,7.2567]
 const alloy=0xb8c8d5,white=0x9ab3dc,seal=0x38474b
 function brazil(light){
-  const {metal,glass,finish,pieces}=wallKit(light,'066',...pose)
+  const {metal,finish,pieces}=wallKit(light,'066',...pose)
   // 外側は点支持のガラス、背後に斜材。方立・各固定頭は透明面と分離する。
   const brace=pieces(10,new T.CylinderGeometry(.5,.5,1,7,1,true))
   const head=pieces(10,new T.CylinderGeometry(.5,.5,1,10))
@@ -14,7 +14,6 @@ function brazil(light){
   const rim=pieces(10,new T.CylinderGeometry(.5,.5,1,16))
   const skin=pieces(0)
   const lit=pieces(11)
-  const front=0x465761
   const rows=[.1233,1.846,3.5772,4.88,6.129]
   const rod=(a,b,y,t,d)=>{
     const p=new T.Vector3(a,y,d),q=new T.Vector3(b,t,d)
@@ -31,7 +30,6 @@ function brazil(light){
     // 点支持ガラス。色の境目と支持材、背面の斜材を別の奥行きにする。
     for(let j=door?2:0;j<4;j++){
       const y=rows[j],h=rows[j+1]-y
-      glass(x,y+h/2,-.345,w,h,.024,front)
       skin(x,y+h/2,-.052,w-.013,h,.015,0xadc4ca)
       metal(x,y,-.317,w,.016,.034,seal)
     }
@@ -40,18 +38,19 @@ function brazil(light){
       rod(a+.034,b-.034,.16,3.54,-.134)
       rod(a+.034,b-.034,3.54,.16,-.171)
     }else{
-      // 角枠の奥に左右二枚の框。写真で閉扉を確認できる状態のみ。
+      // 入退場時の開放位置。上枠と戸当たりは固定し、框・ガラス・把手は蝶番を軸に外側へ。
       const clear=w-.582,l=a+.291,r=b-.291,h=3.075
       for(const dir of [-1,1]){
         lit(x+dir*(w-.291)/2,1.58,-.065,.291,3.212,.243,white)
         const u=x+dir*clear/4,v=clear/2
-        glass(u,h/2+.056,-.402,v-.135,h-.128,.024,0x283039)
-        skin(u,h/2+.056,-.061,v-.14,h-.136,.019,0x91b2bc)
-        for(const s of [-1,1])metal(u+s*(v/2-.077),h/2+.056,-.045,.012,h-.134,.029,seal)
-        for(const y of [.132,3.054])metal(u,y,-.044,v-.142,.013,.028,seal)
-        for(const s of [-1,1])lit(u+s*(v-.071)/2,h/2+.056,-.069,.071,h,.137,white)
-        for(const y of [.09,3.097])lit(u,y,-.069,v-.142,.068,.137,white)
-        metal(x+dir*.01,h/2+.056,.002,.017,h,.008,seal)
+        const pivot=x+dir*(clear/2-.019)
+        const leaf=(put,a,y,d,w,high,thick,tone)=>put(pivot+dir*(d+.002),y,dir*(pivot-a)-.002,w,high,thick,tone,dir*Math.PI/2)
+        leaf(skin,u,h/2+.056,-.061,v-.14,h-.136,.019,0x91b2bc)
+        for(const s of [-1,1])leaf(metal,u+s*(v/2-.077),h/2+.056,-.045,.012,h-.134,.029,seal)
+        for(const y of [.132,3.054])leaf(metal,u,y,-.044,v-.142,.013,.028,seal)
+        for(const s of [-1,1])leaf(lit,u+s*(v-.071)/2,h/2+.056,-.069,.071,h,.137,white)
+        for(const y of [.09,3.097])leaf(lit,u,y,-.069,v-.142,.068,.137,white)
+        leaf(metal,x+dir*.01,h/2+.056,.002,.017,h,.008,seal)
       }
       metal(x,.015,-.076,clear,.082,.224,alloy)
       // 4Kの11.54秒。角枠下の細い戸当たりと幕の受けを分ける。
@@ -205,9 +204,13 @@ function brazil(light){
     metal(x,.216,z,.617,.102,.621,tyre,a)
     metal(x,.627,z,.545,.718,.547,dark,a)
     metal(x,1.013,z,.554,.056,.559,tyre,a)
-    // 11-4、11-0の右側だけ。黒い台の側面の白い短冊は本文が読めない。
+    // 11-4、11-0の右側だけ。黒い台の側面の白い短冊。中央下寄りの濃い部分と上辺の小片が別位置。
     if(x>0){
       metal(x+.276*s,.68,z+.276*c,.147,.194,.009,0xc6cbd4,a)
+      // 協会11-0と11-4で両方に残る輪郭。数字や文字は判読できない。
+      for(const [offset,y,width,height,tone]of [[0,.668,.064,.059,0x7f8d9d],[.018,.695,.028,.037,0x939faf],[0,.757,.093,.011,0xa3b1bd],[0,.794,.044,.038,0xb2bfcb]]){
+        metal(x+.282*s+offset*c,y,z+.282*c-offset*s,width,height,.004,tone,a)
+      }
       // 11-0の台の横の明るい小片。見えない文字は入れない。
       metal(x-.276*c-.1*s,.916,z+.276*s-.1*c,.009,.106,.096,0x9da4aa,a)
     }
@@ -264,65 +267,36 @@ function brazil(light){
     gl_FragColor=vec4(haze(result,P),1.);
    }
   `
-  // 内側の24枚のガラス限定。NUSSLIの点灯写真3の赤みを帯びた光が透ける時点。
-  // 上段と下段の間に見える暗い帯を残す。投影映像や未測定の周期は作らない。
-  const back=root.children[1].material,outer=root.children.at(-2).material
-  // 表と裏は従来の24枚ずつ。表面の曇りと反射は方向で変え、暗い斜材を不透明な筋として残さない。
-  const panes=varying+air+`
+  // NUSSLI 75秒で屋外の列まで透ける。従来の乳白色の裏打ちは外す。
+  const outer=root.children.at(-2).material
+  outer.fragmentShader=varying+air+`
    uniform float captureFloor;
-   uniform float frontPane;
    void main(){
     if(P.y<captureFloor)discard;
-    vec2 r=P.xz-vec2(109.868526,84.299022);
-    float u=dot(r,vec2(.95455247,.29804293)),y=P.y;
-    float column=min(abs(u+5.7969),abs(u-3.161));
-    float door=(1.-smoothstep(1.1,1.19,column))*(1.-smoothstep(3.08,3.135,y));
+    vec3 v=normalize(cameraPosition-P);
+    vec3 n=normalize(toolNormal);
+    vec3 refl=reflect(-v,n);
     float on=max(night,after);
-    vec3 norm=vec3(-.29804293,0.,.95455247);
-    vec3 eye=normalize(cameraPosition-P);
-    float grazing=1.-abs(dot(eye,norm));
-    float falloff=smoothstep(.03,.48,min(u+9.892,7.257-u))*(1.-smoothstep(5.78,6.21,y));
-    float low=1.-smoothstep(2.52,3.98,y),hi=smoothstep(3.51,4.57,y)*(1.-smoothstep(5.38,6.34,y));
-    float area=(.72+.28*falloff)*(.41+.64*low+.39*hi);
-    vec3 dim=vec3(.162,.145,.207);
-    vec3 inside=mix(vec3(.64,.775,.868),vec3(.155,.15,.205),door)*(.86+.12*falloff);
-    // NUSSLIの赤い時点。上段は映像面より暗い。ガラス越しの透過と照射を分離。
-    float upper=smoothstep(4.62,5.23,y);
-    float pool=1.-smoothstep(.38,4.93,length(vec2(.82*(u+1.32),1.39*(y-1.57))));
-    float veil=.5+.5*smoothstep(.01,.68,min(abs(y-3.577),abs(y-4.88)));
-    vec3 projection=mix(vec3(1.,.449,.48)*(.19+.748*area)+pool*vec3(.29,.287,.175),
-                        vec3(.362,.299,.362)*(.751+.23*falloff),upper);
-    projection=mix(projection+vec3(.072,.055,.038)*veil,dim,door);
-    vec3 result=mix(inside,projection,on);
-    float alpha=1.;
-    if(frontPane>.5){
-     vec3 reflected=atmosphere(reflect(-eye,norm));
-     float facing=smoothstep(.14,.57,grazing);
-     // 横目地は背面の実材を保ち、表側は投影幅で平均する。4Kの2〜3画素に相当。
-     float gap=min(abs(y-1.846),min(abs(y-3.5772),abs(y-4.88)));
-     float dy=max(fwidth(y),.0001);
-     float gasket=clamp(.5+(.0055-gap)/dy,0.,min(1.,.011/dy))*(1.-door);
-     float joint=.031*(1.-smoothstep(.0,.046,gap));
-     vec3 pale=mix(vec3(.536,.697,.975),vec3(.561,.726,.885),facing);
-     pale*=.989+.031*smoothstep(.12,4.35,y)-joint;
-     pale=mix(pale,reflected,.047+.129*facing);
-     vec3 red=mix(projection*.827+vec3(.085,.023,.069),vec3(.294,.273,.371),door);
-     result=mix(pale,red,on)*(1.-.579*gasket);
-     alpha=mix(mix(.838,.185,on),.173+.18*facing,door);
-    }
-    gl_FragColor=vec4(haze(result,P),alpha);
-   }
-  `
-  for(const mat of [back,outer]){
-    mat.fragmentShader=panes
-    mat.uniforms.frontPane={value:mat===outer?1:0}
-  }
+    float f=1.-abs(dot(v,n));
+    float outside=smoothstep(-.35,.21,dot(cameraPosition.xz-vec2(109.868526,84.299022),vec2(-.29804293,.95455247)));
+    float gap=min(abs(P.y-1.846),min(abs(P.y-3.5772),abs(P.y-4.88)));
+    float y=max(fwidth(P.y),.0001);
+    float joint=clamp(.5+(.005-gap)/y,0.,min(1.,.01/y));
+    vec3 skyColor=atmosphere(refl);
+    vec3 ground=mix(vec3(.29,.30,.32),vec3(.072,.062,.089),on);
+    vec3 reflected=mix(ground,skyColor,smoothstep(-.18,.25,refl.y));
+    vec3 tint=mix(vec3(.36,.57,.685),vec3(.81,.222,.30),on);
+    vec3 c=mix(tint,reflected,.39+.55*f)*(.99-.6*joint);
+    float distant=smoothstep(30.,47.,length(cameraPosition-P));
+    float viewDistance=length(cameraPosition-P);
+    float blue=.347+.287*smoothstep(4.,15.,viewDistance);
+    float alpha=mix(.06,mix(blue,.167,on),outside)+.57*pow(f,3.)+.28*joint;
+    gl_FragColor=vec4(haze(c,P),mix(min(alpha,.94),1.,distant));
+   }`
   outer.transparent=true
   outer.depthWrite=true
-  // 半透明の上段表示が見込み角により窓の裏へ回らないよう、透過ガラスを先に描く。
   root.children.at(-2).renderOrder=-1
   outer.side=T.FrontSide
-  outer.blending=T.NormalBlending
   return root
 }
 const bay=facade('3-52-0',brazil,panel(...pose,-9.9,7.26,-.03,6.14,25))
@@ -364,7 +338,7 @@ export function install(meshes,light){
   whiteBay(mesh,light)
 }
 
-// 11-4。袖壁と庇の13面は原頂点を再使用。開口は閉扉の状態とし、白い幕はガラスの奥へ。
+// 11-4。袖壁と庇の13面は原頂点を再使用。幕は入退場時の左右に分かれた位置。
 function whiteBay(mesh,light){
  const g=mesh.geometry,I=g.index.array,p=g.attributes.position
  const X=pose[0],Z=pose[1],s=pose[2],c=pose[3]
@@ -385,7 +359,7 @@ function whiteBay(mesh,light){
   }
  }
  if(remove.length!==13)return
- // 11-3/4の閉扉時。4Kの右戸が開いた瞬間から白い縦帯の幅と上端を読む。
+ // 4Kの右戸が開いた瞬間から白い縦帯の幅と上端を読む。
  // 幕の両端を天井から吊り、下側で寄る帯の余長を手前と奥のたわみに逃がす。
  for(const x of [-5.7969,3.161]){
   const ends=x<0?[-1.115,-.846,-.833,-.602,-.596,-.397,-.049,.261,.302,.677,.74,1.115]:
@@ -399,8 +373,8 @@ function whiteBay(mesh,light){
     const arc=Math.sqrt(Math.max(0,.37**2-(right-left)**2))*.427
     for(let k=0;k<=4;k++){
      const t=k*.25,f=Math.sin(Math.PI*t)
-     const u=x+left+(right-left)*t
-     const d=-.184-.016*Math.sin(y*3.14159+i*.41)-(.012+arc)*f
+     const u=x+Math.sign(i-2.5)*.93+.175*(left+(right-left)*t)
+     const d=-.26-.016*Math.sin(y*3.14159+i*.41)-(.095+arc)*f
      pos.push(X+c*u+s*d,3.062-2.956*y+.013*pull*f,Z+c*d-s*u)
      uv.push(1+t,y)
      if(j&&k){const n=pos.length/3-1;idx.push(n-6,n-1,n,n-6,n,n-5)}
@@ -443,7 +417,7 @@ function whiteBay(mesh,light){
   gl_FragColor=vec4(haze(result,P),1.);
  }`})
  const m=new T.Mesh(geo,mat)
- m.name='P26 正面の白い袖壁と庇・閉扉の内側'
+ m.name='P26 正面の白い袖壁と庇・開口の幕'
  for(const i of remove)I[i+2]=I[i+1]=I[i]
  g.index.needsUpdate=true
  mesh.add(m)

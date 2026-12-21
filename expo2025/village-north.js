@@ -112,39 +112,93 @@ function portals(part){
   bar(u(x,.029),u(x,.092),1.865,1.873,.052,0xe7e4db,3)
  }
  function emblem(p,q,x,type){
-  // 白抜きの人型と下段の案内。文字が読めない箇所は地色のみ。
-  function tile(u,y,w,h,c=0xe2e2de,v=.026){plate(p,q,x+u,y,w,h,c,v)}
-  tile(0,1.461,.143,.167,0xe7e4dd,.021)
-  tile(0,1.576,.031,.027,grey)
-  tile(0,1.514,.044,.055,grey)
-  if(type===1)tile(0,1.504,.066,.025,grey,.03)
-  for(const s of [-1,1]){
-   tile(s*.015,1.479,.012,.036,grey)
-   tile(s*.03,1.53,.009,.034,grey)
+  // 公式Kaze-09・設計者の入口写真。上の人型、二段の銘、平面の順。
+  // 下の図は印刷の輪郭。読めない字と凡例は各欄の明暗を取り、部屋の用途や経路には転記しない。
+  const f=side(p,q),paper=0xe6e7e5,ink=0x333943,base=0x404a56
+  const point=(u,v,y)=>[...f(x+u*.001,v),y*.001]
+  function shape(pts,c,z=.026){
+   part.polygon(pts.map(([u,y])=>point(u,z,y)),c)
   }
-  tile(0,1.172,.19,.263,0x43505d,.021)
-  tile(0,1.287,.031,.043)
-  tile(.04,1.208,.018,.051)
-  for(let i=0;i<3;i++)tile(.068,1.206+i*.017,.021,.006)
-  const r=side(p,q)
-  if(type===2){
-   tile(0,1.462,.125,.162,0xe7e4dd,.032)
-   tile(-.017,1.595,.025,.025,grey,.035)
-   tile(-.016,1.528,.016,.055,grey,.035)
-   tile(.005,1.526,.051,.013,grey,.038)
-   tile(.031,1.491,.012,.041,grey,.036)
-   const point=i=>r(x-.014+.037*Math.cos(i*.42),.036)
-   for(let i=2;i<15;i++){
-    const h=1.51+.036*Math.sin(i*.42)
-    const b=1.51+.036*Math.sin((i+1)*.42)
-    wall(point(i),point(i+1),h,h+.012,grey,0,b+.012,b)
+  function box(u,y,w,h,c,z=.026){
+   shape([[u-w/2,y-h/2],[u+w/2,y-h/2],[u+w/2,y+h/2],[u-w/2,y+h/2]],c,z)
+  }
+  function disk(u,y,r,c,z=.028){
+   shape(Array.from({length:20},(_,i)=>[u+r*Math.cos(i*Math.PI/10),y+r*Math.sin(i*Math.PI/10)]),c,z)
+  }
+  function stroke(a,b,w,c,z=.028){
+   const dx=b[0]-a[0],dy=b[1]-a[1],s=w*.5/Math.hypot(dx,dy)
+   const off=(v,t)=>[v[0]+t*dy*s,v[1]-t*dx*s]
+   shape([off(a,1),off(b,1),off(b,-1),off(a,-1)],c,z)
+  }
+  function arc(u,y,r,start,end,w,c,z=.028){
+   const pts=Math.ceil(Math.abs(end-start)*r/9)
+   const at=i=>[u+r*Math.cos(i),y+r*Math.sin(i)]
+   for(let i=0;i<pts;i++)stroke(at(start+(end-start)*i/pts),at(start+(end-start)*(i+1)/pts),w,c,z)
+  }
+  function person(y,scale){
+   disk(0,y+41*scale,6.2*scale,ink,.030)
+   const b=(a,h,w,t)=>box(a*scale,y+h*scale,w*scale,t*scale,ink,.030)
+   if(type===2){
+    arc(-3*scale,y-15*scale,21*scale,1.96,6.33,6*scale,ink,.030)
+    b(-3,16,8,34);b(8,0,26,7);b(7,13,21,6)
+    stroke([18*scale,y+3*scale],[29*scale,y-25*scale],7*scale,ink,.030)
+    b(31,-23,11,6)
+   }else{
+    b(0,13,21,38);b(0,29,29,8)
+    for(const s of [-1,1]){b(s*14,13,5,31);b(s*(type?4:6),-22,8,37)}
+    if(type)shape([[-17,-13],[17,-13],[9,26],[-9,26]].map(([u,v])=>[u*scale,y+v*scale]),ink,.030)
    }
   }
-  for(let i=0;i<18;i++){
-   const xy=j=>r(x+.069*Math.cos(j*.33),.028)
-   const h=1.304+.069*Math.sin(i*.33)
-   tile(.048*Math.cos(i*.33),1.303+.048*Math.sin(i*.33),.005,.008,0xe1e0dd,.031)
-   wall(xy(i),xy(i+1),h,h+.008,0xcdd5d7,0,1.312+.069*Math.sin((i+1)*.33),1.304+.069*Math.sin((i+1)*.33))
+  // 上下の銘は左、右、車いすの順。3段階の濃淡の同じ部分をまとめる。
+  const legends=[["01211111110011100/01322213212121110/01222222211121210/00111101000000110","0011000/0133220/0122210","111100/332110/100000","000000/223310/222210","122210/232110/221000"],["000000110010010/022232322121111/123232322121220/011111000000110","012111110/023333321/000000000","111001/322110/212000","111100/323320/211110","101100/322110/111000"],["000111111111111100/001111111111110000/011112222211111111/011223333322111111/111223333322222111/011222222222111111","00001111111111111/01111222222222211/01222223333333221/11122333333333321/01112222222222221/01111111111111111"]]
+  function marks(row,u,y,w,h,colors=[base,0x818995,0xb5b9bf,paper],z=.027){
+   const arr=row.split('/'),dy=h/arr.length
+   for(let j=0;j<arr.length;j++){
+    const line=arr[j],dx=w/line.length
+    for(let i=0,k;i<line.length;i=k){
+     k=i+1
+     while(line[k]===line[i])k++
+     if(line[i]!=='0')box(u-w/2+(k+i)*dx/2,y+h/2-(j+.5)*dy,dx*(k-i),dy,colors[+line[i]],z)
+    }
+   }
+  }
+  box(0,1391,234,502,base,.021)
+  box(0,1550,108,116,paper,.025);person(1550,1.02)
+  marks(legends[type][0],0,1472,102,16)
+  marks(legends[type][1],0,1449,[34,49,88][type],10)
+  const cy=1327
+  if(type===2){
+   arc(0,cy,60,-1,4.37,4.6,paper)
+   arc(0,cy,39,.14,1.91,7,paper)
+   box(1,cy-8,41,42,paper,.027)
+   box(-27,cy-9,15,18,paper,.027)
+   box(40,cy+33,12,13,paper,.029)
+  }else{
+   arc(0,cy,77,-1.37,4.12,3.8,paper)
+   arc(-36,cy-96,44,2.33,6.98,3.8,paper)
+   const lines=type?[.04,.31,.59,.86,1.13,1.42,1.72,2.01,2.29,2.58,2.87,3.16,3.47]:[.52,.81,1.11,1.4,1.69,1.98,2.28,2.58]
+   for(const a of lines){
+    const point=r=>[r*Math.cos(a),cy+r*Math.sin(a)]
+    stroke(point(48),point(75),3.5,paper)
+   }
+   arc(0,cy,48,type?.02:.49,type?3.5:2.59,2,0xbec5cc)
+   stroke([-69,cy-35],[-38,cy-68],4,paper)
+   stroke([-10,cy-84],[-10,cy-49],4,paper)
+   stroke([-10,cy-84],[8,cy-96],4,paper)
+   box(-45,cy-110,19,7,paper)
+   box(0,cy,37,43,paper,.027);person(cy,.32)
+  }
+  for(let i=0;i<3;i++){
+   box(55,1219-18*i,11,12,paper)
+   if(type!==2)marks(legends[type][2+i],78,1219-18*i,28,7)
+  }
+  // 254拡大。入口の脇に別の淡い長方形と濃い印字。中央の線の集まりと右下の行。
+  if(type===0){
+   const drawing=[[0,18,304,130,"000000001211112210110000/000000003321112311110000/000000002332222221111111/011112211222222222222232/111111211222222222222332/111211222332112222212332/122322223333222333112321/233322233332222333112221/233322223322111233211111/123222221110011111000000"],[67,-73,155,21,"122222222111/022111100001"]]
+   for(let j=0;j<drawing.length;j++){
+    const [u,v,w,h,values]=drawing[j]
+    marks(values,-395+u,1222+v,w,h,[0xd4cfc6,0xbfbab3,0xa19c97,0x817c79],.024)
+   }
   }
   lamp(p,q,x)
  }

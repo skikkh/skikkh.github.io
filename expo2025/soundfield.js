@@ -1,6 +1,7 @@
 // null² のウーファー群。現地で収録された映像から低音域の起伏を計測し、共鳴音を合成する。
 import {shoreMusic} from './surroundings.js?audio=15'
 import {reading,measure} from './null2-clock.js'
+import {impact,membraneKnocks} from './null2-impacts.js'
 import {wooferSamples} from './null2-woofers.js'
 import {icon} from './icons.js'
 const el=id=>document.getElementById(id)
@@ -50,8 +51,13 @@ export function woofer(c,output=c.destination){
   cavity.type='bandpass';cavity.frequency.value=76;cavity.Q.value=2.45
   shell.type='bandpass';shell.frequency.value=218;shell.Q.value=1.92
   noise.connect(cavity).connect(air);noise.connect(shell).connect(air);source(noise)
-  // 実写の低域には打音や周辺音も含まれる。可動点と個別音源の対応は未確定。
-  // 見えている変形から別の打音を起こさず、録画の時間軸に沿った帯域合成だけを使う。
+  // 低域の山に先立つ短い音。帯域の重心に薄く雑音を重ね、同じ反射・定位・消音を通す。
+  const mode=c.createOscillator(),skin=c.createGain(),hiss=c.createGain(),burst=c.createBiquadFilter()
+  skin.gain.value=hiss.gain.value=0;mode.frequency.value=312
+  burst.type='bandpass';burst.frequency.value=342;burst.Q.value=3.1
+  mode.connect(skin);noise.connect(burst).connect(hiss).connect(body);skin.connect(body);source(mode)
+  const knocks=membraneKnocks(c,body)
+  const end=[43.9,100.7,101.9,21.08,40.84,17.25]
   let now=-10
   return {
     update(space,t,night=false,time=c.currentTime){
@@ -59,7 +65,14 @@ export function woofer(c,output=c.destination){
       now=time
       const {d,level,pan,face}=space
       const heard=reading(t-Math.min(d,58)/342,night)
-      measure(heard,tones)
+      // FFT計測末尾から窓の中央へ。別の録画を先取りせず、距離による伝播遅延は保持。
+      const lead=(heard.scene===5?2048:8192)/48000
+      // 更新間隔とゲイン平滑化に伴う合成側の遅れを約30ms補う。
+      const stamp=heard.second+.03
+      const second=Math.min(stamp+lead,end[heard.scene])
+      measure({scene:heard.scene,second},tones)
+      impact(heard.scene,Math.min(stamp,end[heard.scene]),mode,skin,hiss,time)
+      knocks.update(heard.scene,heard.second,time)
       const {pitch,hit}=heard
       // 反射による遅れを加え、耳から遠い側ほど高い倍音を弱める。
       set(master.gain,level*(.834+.113*face),time,.126)
@@ -71,13 +84,14 @@ export function woofer(c,output=c.destination){
       set(shell.frequency,tones[7].pitch,time,.1)
       for(const {g,o,pitch,power} of tones){
         set(o.frequency,pitch,time,.066)
-        set(g.gain,power,time,.029)
+        set(g.gain,power,time,.016)
       }
     },
-    mute(){set(master.gain,0,c.currentTime,.035)},
+    mute(){set(master.gain,0,c.currentTime,.035);knocks.cancel(c.currentTime,.16)},
     end(){
       const t=c.currentTime
       set(master.gain,0,t,.025)
+      knocks.cancel(t,.16)
       for(const src of nodes)src.stop(t+.16)
       setTimeout(()=>master.disconnect(),370)
     }

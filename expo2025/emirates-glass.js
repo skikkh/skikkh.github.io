@@ -1,6 +1,7 @@
 // P18　東角の連続する二面。測量面の位置を保ったまま原画の代わりに透過面を置く。
 import * as T from './lib/three.module.min.js'
 import {wallKit,facade} from './glazing.js'
+import {emiratesCourt} from './emirates-court.js'
 const pose=[269.231127,88.590045,.4340454,-.900891]
 const measured=[[6.348,-35.507,0.693],[12.354,-34.468,0.587],[8.371,-33.408,0.805],[2.358,-31.452,0.702],[14.343,-30.412,0.81],[-1.668,-30.529,0.594],[6.342,-29.458,0.596],[-6.601,-28.485,0.8],[20.355,-28.413,0.733],[12.402,-27.436,0.82],[4.411,-27.485,0.628],[24.353,-27.416,0.606],[-5.653,-26.507,0.613],[0.366,-26.463,0.601],[14.391,-26.453,0.696],[-1.704,-24.471,0.806],[2.376,-24.479,0.714],[18.362,-24.441,0.605],[6.287,-23.461,0.797],[-6.677,-22.518,0.919],[-3.643,-22.462,0.613],[2.367,-21.449,0.705],[-5.651,-20.472,0.702],[0.392,-20.458,0.617],[24.35,-19.448,0.788],[8.275,-19.448,0.836],[-3.663,-18.488,0.593],[2.403,-17.44,0.798],[-5.642,-16.464,0.894],[-1.637,-16.456,0.812],[-3.641,-14.451,0.704],[4.353,-13.483,0.604],[-6.68,-12.493,0.791],[6.307,-11.485,0.697],[10.338,-11.431,0.878],[2.354,-10.476,0.812],[-3.685,-8.475,0.691],[14.288,-8.403,0.649],[6.37,-7.411,0.637],[10.318,-7.48,0.626],[-5.695,-6.479,0.798],[0.3,-6.469,0.798],[16.237,-6.395,0.539],[4.275,-5.472,0.876],[-1.667,-4.504,0.9],[12.298,-4.412,0.676],[-3.701,-2.495,0.793],[14.31,-2.451,0.816],[0.309,-2.466,0.597],[18.305,-2.42,0.676],[6.305,-1.487,0.762]]
 const roof=[[-8.46,16.029],[-5.594,14.743],[.395,12.49],[6.373,11.091],[12.433,10.236],[18.391,9.816],[44.809,9.695]]
@@ -60,6 +61,7 @@ function create(light,source){
     bar(sx(z)-.125,h/2,z,.09,h,.048,edge)
   }
   const root=finish()
+  emiratesCourt(root,light)
   // 天端を測量屋根の各勾配に合わせる。標本の上方は欠けが多く、その高さで切らない。
   const points=[],indices=[]
   for(const [x,z,r] of measured){
@@ -81,20 +83,33 @@ function create(light,source){
     'vec3 fixtures=facadeLight(P,n,view,base,sampleGrit);')
   // 資料/灯り/首0・首2。ガラス横桟の間に見える帯は約14列。
   // 後で加わる15本も同じ材質。幹の法線から周方向を作り、閉じ目で周期を保つ。
+  // FACADESでは共通シェーダーのkindが0に固定される。柱専用材だけ対象分岐を有効にする。
+  bark.fragmentShader=bark.fragmentShader.replace('if(kind==14){', 'if(kind==0){')
   bark.fragmentShader=bark.fragmentShader.replace('vec3 alb=tint*col;',`
     vec3 alb=tint*col;
     float band18=P.y*5.;
     float angle18=atan(toolNormal.z,toolNormal.x+.000001);
-    float angular18=length(fwidth(toolNormal.xz))*7.64;
-    float wrap18=angle18*7.639437;
+    float angular18=length(fwidth(toolNormal.xz))*19.10;
+    float wrap18=angle18*19.098593;
     float axis18=max(.001,fwidth(band18));
     float joint18=1.-smoothstep(.043,.092+.42*axis18,abs(fract(band18+.5)-.5));
     float near18=1.-smoothstep(.26,.91,axis18);
-    float rib18=sin(wrap18*6.2831853+.72*sin(band18*3.141593))*(1.-smoothstep(.2,.77,angular18));
-    float shape18=1.-.36*near18*joint18+.054*rib18;
+    // 葉軸の幅や色の差は4K近景で確認できる。軸ごとの変動は近景だけに残す。
+    float strand18=mod(floor(wrap18)+60.,120.);
+    float variation18=fract(sin(strand18*12.9898+19.18)*43758.5453);
+    float fine18=1.-smoothstep(.2,.77,angular18);
+    float rib18=sin(wrap18*6.2831853+.12*sin(P.y*1.7+variation18*6.2831853))*fine18;
+    float sub18=sin(wrap18*12.5663706+variation18*.9)*
+      (1.-smoothstep(.18,.65,fwidth(wrap18*2.)));
+    float color18=1.+fine18*(variation18-.5)*.48;
+    float seamCell18=floor(P.y*2.7+variation18*7.);
+    float seamRand18=fract(sin(strand18*43.19+seamCell18*17.37)*19341.137);
+    float seamPos18=fract(P.y*2.7+variation18*7.);
+    float overlap18=step(.78,seamRand18)*(1.-smoothstep(.035,.11,abs(seamPos18-.5)))*fine18;
+    float shape18=(1.-.36*near18*joint18+.095*rib18+.065*sub18-.17*overlap18)*color18;
     float foot18=1.-smoothstep(.1,3.15,P.y);
     float highlight18=pow(max(0.,dot(n.xz,normalize(vec2(.45,-.81)))),3.);
-    result=(result+alb*power*vec3(.44,.319,.202)*(.19+foot18+.29*highlight18))*shape18;
+    result=(result+alb*vec3(.22,.18,.13)*(1.-power)+alb*power*vec3(.44,.319,.202)*(.19+foot18+.29*highlight18))*shape18;
     alb*=shape18;`)
   root.add(new T.Mesh(trunks,bark))
   root.updateMatrix()
@@ -158,4 +173,16 @@ export function install(meshes,light){
     source.set(light,v)
   }
   build(meshes,light)
+  // 外装はfacadeのキャッシュで再入場時に再利用される。区画が外れた時は
+  // WebGLの子部材・インスタンスのGPU資源を解放し、次回は自動的に再転送する。
+  const owner=meshes.find(m=>m.userData.label===key)
+  const root=owner?.getObjectByName('外装061')
+  if(root)owner.geometry.addEventListener('dispose',()=>{
+    root.traverse(part=>{
+      if(part.isInstancedMesh)part.dispose()
+      part.geometry?.dispose()
+      if(Array.isArray(part.material))part.material.forEach(m=>m.dispose())
+      else part.material?.dispose()
+    })
+  })
 }

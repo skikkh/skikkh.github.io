@@ -4,7 +4,7 @@ import {osakaPools} from './osaka.js'
 import {batch} from './scenery.js'
 import {air,wrap} from './light.js'
 import {baselines,worldOcean,seaColour} from './inlet.js'
-import {waterLight} from './cascades.js'
+import {waterLight,feed} from './cascades.js'
 const tau=Math.PI*2
 const V=(...v)=>new T.Vector3(...v)
 const point=([x,z,a,b],u,v,h)=>V(x+a*u-b*v,h,z+b*u+a*v)
@@ -17,7 +17,7 @@ const vert=`
    gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
  }
 `
-const poolShader=air+waterLight+seaColour+`
+const poolShader=air+waterLight+feed+seaColour+`
  uniform sampler2D reflection,wood;
  uniform mat4 mirrored;
  uniform float kind;
@@ -37,13 +37,22 @@ const poolShader=air+waterLight+seaColour+`
    float power=max(night,smoothstep(.05,.91,after));
    float v=Q.y;
    vec2 q=Q;
-   float amp=kind==0.?(.452+.634*exp(-v*2.)):kind==1.?.391:kind==2.?.264:kind==4.?.182:.077;
+   float amp=kind==0.?(.118+.321*exp(-abs(v)*2.65)):kind==1.?.391:kind==2.?.264:kind==4.?.182:.077;
    bool timberFloor=kind==1.&&q.x<-.5;
    if(timberFloor)amp=.209;
-   float fall=smoothstep(.67,1.,sin(v*82.-time*18.1));
    float h=wave(p);
    vec2 gradient=(vec2(wave(p+vec2(.004,.0)),wave(p+vec2(.0,.004)))-h)*250.;
    gradient*=amp*(1.-.84*smoothstep(15.,65.,r));
+   if(kind==0.){
+     float lane=exp(-abs(v)*1.98);
+     vec2 rad=p-vec2(19.184,51.502);
+     float tap=waterSupply(time-travelFromRim(.0)-.23,atan(rad.y,rad.x));
+     float rough=turbulence(p*vec2(22.1,28.13)+time*vec2(1.3,5.6));
+     float breaking=turbulence(p*vec2(1.75,1.95)+vec2(2.76*time,1.03*time));
+     float phase=54.6*v-25.3*time+2.838*breaking+.957*rough;
+     vec2 normalWind=normalize(rad+vec2(.001));
+     gradient+=lane*tap*((.023+.043*breaking)*sin(phase)*normalWind+.077*(rough-.5));
+   }
    vec3 n=normalize(vec3(-gradient.x,1.,-gradient.y));
    float reflectance=fresnelWater(view,n);
    vec3 ray=reflect(-view,n);
@@ -66,10 +75,35 @@ const poolShader=air+waterLight+seaColour+`
    }else c*=.88+.12*smoothstep(.001,.019,min(seam.x,seam.y));
    float edge=1.-smoothstep(.037,.17,v);
    if(kind==0.){
-     vec3 light=waterReading(q.x);
-     float unit=abs(fract(q.x*13.369015+.3)-.5)*1.54;
-     c+=light*power*(.087+.896*pulse(unit*9.)*pulse(v*12.1));
-     c+=vec3(.55,.68,.81)*(.73+.27*pebbles)*fall*edge*.19;
+     // 西側の長方形の敷材は既存の11秒付近に合わせる。南側の水底は実写21の渡りと同じ向き。
+     vec2 d=p-vec2(19.184,51.502);
+     vec2 axis=vec2(dot(d,vec2(.972621,.232398)),dot(d,vec2(-.232398,.972621)));
+     float a=atan(d.y,d.x);
+     vec3 light=waterReading(a);
+     // 網の下端で遅れて着水。縦の滴が途切れると、その時刻に応じて波紋も収まる。
+     float streamed=waterSupply(time-travelFromRim(.0)-.11,a);
+     float disturb=exp(-max(.0,v-.029)*8.1)*smoothstep(-.14,.015,v)*streamed;
+     float blur=smoothstep(.015,.117,fwidth(v));
+     float airBubbles=turbulence(axis*49.9-vec2(.8,6.1)*time);
+     float froth=disturb*(.12+.88*airBubbles)*(1.-blur*.76);
+     float lightWash=exp(-abs(v-.563)*3.16);
+     vec2 uTile=axis/.16;
+     // 屈折の分だけ目地を動かす。トンネル側では、水底や縁を通る折返しを他の水盤へ広げない。
+     vec3 rayInto=refract(-view,n,.75019);
+     uTile+=(.026*rayInto.xz+.331*gradient)*6.25;
+     vec2 wid=clamp(fwidth(uTile)*.61,.003,.78);
+     uTile.x+=.5*mod(floor(uTile.y),2.);
+     vec2 grid=abs(fract(uTile+.5)-.5);
+     vec2 mortar=(1.-smoothstep(vec2(.012)-wid,vec2(.012)+wid,grid))*min(vec2(1.),vec2(.019)/wid);
+     float joint=max(mortar.x,mortar.y);
+     float shade=rnd2(floor(uTile))-.5;
+     vec3 slate=vec3(.241,.232,.214)+vec3(.034,.045,.058)*pebbles+shade*.057;
+     slate+=vec3(.407,.399,.362)*joint;
+     float blockShade=.428+.572*smoothstep(.05,.97,v);
+     float south=smoothstep(7.65,12.39,axis.y);
+     c=mix(c,slate*blockShade*(1.-.915*power),south);
+     c+=light*power*(.042+.149*lightWash);
+     c+=mix(vec3(.36,.427,.476),light*.596,power)*froth;
    }
    if(kind==1.){
      vec3 led=vec3(.84,.548,.334);
@@ -80,6 +114,7 @@ const poolShader=air+waterLight+seaColour+`
    if(kind==2.)c+=power*vec3(1.,.628,.345)*(.058+.094*edge);
    if(kind==3.)c*=.29;
    float f=mix(.29,.58,power)+.64*reflectance;
+   if(kind==0.)f=clamp(mix(.081,.498,power)+.844*reflectance,.023,.973);
    if(timberFloor){
      // 共創前の浅い水。反射と屈折を別々に計算し、木目を水面の揺れとともに見せる。
      // 白縁と木目の実測範囲に円弧を合わせ、水中に見える繊維を長手と直交方向に割り付ける。
@@ -123,57 +158,162 @@ const poolShader=air+waterLight+seaColour+`
  }
 `
 // 屋外の水盤、黒いメッシュ膜の足元のミスト、庇から落ちる水。
-function spray(group,light,b,curve){
- const geo=new T.InstancedBufferGeometry()
- geo.copy(new T.PlaneGeometry(1,1))
- const props=[],positions=[]
- for(let i=0;i<curve.length;i+=3){
-  const [x,z]=curve[i]
-  if(z>15.&&x> -3.&&x<9.8||x< -7.&&x> -12.&&z>12.||i>15&&i<27||i>230&&i<315)continue
-  let angle=Math.atan2(z,x)
-  const d=1+.71/Math.hypot(x,z)
-  positions.push(...point(b,x*d,z*d,.083).toArray())
-  props.push(angle,i*.7329)
+// 「いのちの未来」南口で見える11本の噴流。足元の高さに幅があるので列間隔は概算。
+// 公式6-0の噴霧停止時の左端と右端を使用。着水点が横に外れるところではノズルも置かない。
+function outlets(scene,b,c){
+ const row=[]
+ let last=null,next=0,along=0
+ for(let i=0;i<=c.length;i++){
+   const [x,z]=c[i%c.length]
+   if(i>15&&i<27||i>61&&i<99||i>124&&i<131||i>230&&i<311||
+      z>14.25&&x> -3.25&&x<10.||x< -7&&x> -12.5&&z>12.1){
+     last=null
+     continue
+   }
+   const a=c[(i+c.length-1)%c.length],v=c[(i+1)%c.length]
+   const n=V(b[2]*(v[1]-a[1])+b[3]*(v[0]-a[0]),0,b[3]*(v[1]-a[1])-b[2]*(v[0]-a[0])).normalize()
+   const p=point(b,x,z,.063).addScaledVector(n,i>=111&&i<231?.452:i>=27&&i<=37||i<=15||i>=328?.771:.678)
+   // 門脇を通る二本の踏み面と外壁の交点に合わせる。
+   if(i===27)p.addScaledVector(V(.97262,0,.2324),.535)
+   if(i===15)p.addScaledVector(V(.97262,0,.2324),.08)
+   if(last){
+     const span=p.distanceTo(last)
+     for(;next<along+span-1e-5;next+=i>15&&i<=38?.336:.343){
+       const q=last.clone().lerp(p,(next-along)/span)
+       if(!lifeWater(scene,q.x,q.z,false))continue
+       if(i===c.length&&row.length&&Math.hypot(q.x-row[0][0],q.z-row[0][2])<.234)continue
+       row.push([q.x,q.y,q.z,n.x,n.z])
+     }
+     along+=span
+   }else next=along+.018
+   last=p
  }
- geo.instanceCount=positions.length/3
- geo.setAttribute('base',new T.InstancedBufferAttribute(new Float32Array(positions),3))
- geo.setAttribute('phase',new T.InstancedBufferAttribute(new Float32Array(props),2))
+ return row
+}
+// 霧はノズル直上の圧のある噴流と、速度を失って吹き流される二層に分ける。
+// 各噴霧の外接形で視線を切り、立体内の通過長と乱れから減衰を求める。
+function spray(scene,group,light,b,curve,curb){
+ const row=outlets(scene,b,curve)
+ for(const [x,y,z,nx,nz] of row)curb(x,y-.006,z,.027,.042,.027,0x94939a,Math.atan2(nx,nz))
+ const geo=new T.InstancedBufferGeometry()
+ const cube=new T.BoxGeometry(2,2,2),positions=[],layers=[],idx=[]
+ for(let i=0;i<3;i++){
+   const start=positions.length/3
+   for(const j of cube.index.array)idx.push(start+j)
+   positions.push(...cube.attributes.position.array)
+   for(let j=0;j<cube.attributes.position.count;j++)layers.push(i)
+ }
+ geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+ geo.setAttribute('cloud',new T.Float32BufferAttribute(layers,1))
+ geo.setIndex(idx)
+ geo.instanceCount=row.length
+ geo.setAttribute('base',new T.InstancedBufferAttribute(new Float32Array(row.flatMap(r=>r.slice(0,3))),3))
+ geo.setAttribute('jet',new T.InstancedBufferAttribute(new Float32Array(row.flatMap(([x,,z,n,m],i)=>[n,m,Math.atan2(z-51.502,x-19.184),i%127])),4))
+ geo.boundingSphere=new T.Sphere(V(20.8,1.4,51.8),32.2)
  const mist=new T.Mesh(geo,new T.ShaderMaterial({
-  depthWrite:false,transparent:true,
-  uniforms:light.uniforms,
+  depthWrite:false,transparent:true,uniforms:light.uniforms,
   vertexShader:`
-   attribute vec3 base;attribute vec2 phase;
+   attribute vec3 base;
+   attribute vec4 jet;
+   attribute float cloud;
    uniform float time;
-   varying vec2 Q,A;
-   varying vec3 P;
+   varying vec3 shell,centre,radii;
+   varying vec4 stream;
+   varying vec2 slip;
    void main(){
-     float t=fract(time*.192+phase.y);
-     float h=uv.y*(1.68+1.61*t);
-     float drift=sin(phase.y*1.12+time*.67);
-     P=base+vec3(viewMatrix[0][0],.0,viewMatrix[2][0])*position.x*(2.41+h*.86);
-     P+=vec3(.16*drift-h*.21,h,h*.155);
-     A=phase;
-     Q=uv;
-     gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+     float a=jet.z,id=jet.w;
+     float puff=step(.5,cloud),loose=step(1.5,cloud);
+     float sway=sin(.396*time+3.*a)+.188*cos(.577*time-.427*id);
+     float wind=.135+.192*sway+.113*sin(.567*time+1.3*a);
+     vec2 side=vec2(-jet.y,jet.x);
+     float grain=fract(id*.618034);
+     float variation=sin(2.87*time+id*2.17);
+     float age=fract(time*(.318+.105*grain)+grain+.42*loose);
+     float wisp=1.-abs(age*2.-1.);
+     float alt=.477+.055*variation+.072*grain;
+     alt=mix(alt,.19+.646*age+(.359+.683*age)*loose+.096*sway+.048*variation,puff);
+     // 立ち上がり、風で千切れる時間、止めたあとの余韻は近似。
+     float s=mod(time+.647*sin(a*4.)-alt*(.426+1.23*puff)-.09*grain,36.);
+     float run=smoothstep(.0,1.16+1.44*puff,s)*(1.-smoothstep(16.9,19.55+3.2*puff,s));
+     float open=smoothstep(.0,.293,wisp);
+     float head=.828+.17*sin(2.27*a+time*.704);
+     float strength=run*head*mix(.91+.09*variation,open*(.64+.36*wisp),puff);
+     vec2 gust=jet.xy*(.239+.115*sway)+side*wind;
+     slip=(gust*.51+.019*side*variation)*(1.-puff);
+     float spread=.392+.287*age+.079*variation;
+     float cap=spread*(1.+loose*.742);
+     radii=mix(vec3(.169,alt,.169),vec3(cap,spread*1.392+.186*loose,cap),puff);
+     centre=base+vec3(.0,alt,.0);
+     centre.xz+=gust*alt*(.78+.592*alt+.206*variation)*puff+slip*alt;
+     shell=position*radii;
+     shell.xz+=slip*shell.y;
+     stream=vec4(a,id,cloud,strength);
+     gl_Position=projectionMatrix*viewMatrix*vec4(centre+shell,1.);
+     if(strength<.005)gl_Position=vec4(0.,0.,2.,1.);
    }`,
   fragmentShader:air+waterLight+`
-    varying vec2 Q,A;varying vec3 P;
-    void main(){
-     float timeOffset=fract(time*.192+A.y);
-     float fade=smoothstep(.0,.15,timeOffset)*(1.-smoothstep(.7,1.,timeOffset));
-     vec2 x=Q*vec2(2.,2.4)+A.y+time*vec2(.14,-.403);
-     float a=turbulence(x);
-     float f=.48*a+.38*turbulence(x*2.28+a)+.14*turbulence(x*6.48+a*2.);
-     float edge=smoothstep(.012,.27,min(Q.x,1.-Q.x))*(1.-smoothstep(.14,.994,Q.y));
-     float density=edge*smoothstep(.237,.76,f)*(.336+.663*fade);
-     float power=max(night,after);
-     float wind=.5+.5*sin(time*.275+A.x*2.+1.7);
-     float pulse=.93*smoothstep(.279,.902,wind);
-     vec3 c=mix(vec3(.801,.854,.923),waterReading(A.x)*vec3(.68,.79,.995)*(.729+.27*f),power);
-     gl_FragColor=vec4(c,min(.68,density)*pulse);
-    }`}))
- mist.frustumCulled=false;mist.renderOrder=2
+   varying vec3 shell,centre,radii;
+   varying vec4 stream;
+   varying vec2 slip;
+   void main(){
+     vec3 direction=normalize(centre+shell-cameraPosition);
+     vec3 V=direction;
+     vec3 p=shell;
+     p.xz-=slip*p.y;
+     V.xz-=slip*V.y;
+     p/=radii;V/=radii;
+     float l2=dot(V,V);
+     float d=-dot(p,V)/l2;
+     vec3 q=p+d*V;
+     float r2=dot(q,q);
+     if(r2>=1.)discard;
+     vec3 source=centre+shell+d*direction;
+     if(source.y<.039)discard;
+     float nightMix=max(night,after);
+     float seed=stream.y;
+     float density=.0;
+     float white=.0;
+     if(stream.z<.5){
+       // 下端の白い芯と上昇方向の渦。射線に対する見かけの太さに幅を持たせる。
+       float h=sat(q.y*.5+.5);
+       float n=turbulence(vec2(1.56*seed+source.x*6.,h*7.82-time*5.2));
+       float r=length(q.xz+vec2(n-.5,sin(12.*n+seed))*.169*h);
+       float width=.104+(.741+.15*n)*h;
+       float bend=1.-smoothstep(.49,1.,h);
+       float v=turbulence(vec2(17.*r+seed,h*47.-time*31.));
+       float thin=exp(-3.3*r*r/(width*width));
+       density=(.18+.334*n+.266*v)*thin*bend*(1.-smoothstep(.86,1.,r2));
+       density+=.134*exp(-2.47*r2)*v;
+       white=.81+.11*v;
+     }else{
+       float loose=stream.z-1.;
+       // 三方向の渦。風下へ移るほど粒が散り、霧の密な所だけ背景が乳白色に霞む。
+       vec3 airPos=source-vec3(.176,.38,.061)*time;
+       float rolling=turbulence(airPos.xy*1.69+.736*airPos.z);
+       float mixing=turbulence(airPos.zy*2.42+vec2(rolling*1.93,.103*time));
+       float eddy=turbulence(airPos.xy*6.84-airPos.zy*4.96+mixing*2.35);
+       float dots=turbulence(airPos.yz*15.1+airPos.x*19.7+eddy*3.11);
+       float fog=smoothstep(.093,.844,.45*rolling+.256*mixing+.19*eddy+.104*dots);
+       float variation=.82+.225*cos(.759*seed+.457*time)+.11*sin(time*2.4+.51*seed);
+       float chord=sqrt(max(1.-r2,0.)/l2);
+       float thickness0=(1.23-.486*loose)*(.791+.25*cos(3.4*stream.x+.553*time));
+       density=(.142+1.08*fog)*exp(-2.05*r2)*chord*thickness0*variation;
+       density*=smoothstep(.041,.256,source.y);
+       white=.864+.109*fog;
+     }
+     vec3 led=waterReading(stream.x);
+     float blue=smoothstep(.16,.63,led.b-led.r+.183);
+     vec3 t=mix(vec3(1.,.766,.626),vec3(.496,.657,1.),blue);
+     vec3 lightNight=(led*.398+t*(.618+.22*led.g))*exp(-.397*source.y)+vec3(.078,.094,.149);
+     vec3 lightDay=mix(vec3(.747,.766,.801),vec3(.954,.98,1.),sat(dot(-direction,sun)*.45+.55));
+     float opacity=1.-exp(-stream.w*density*1.163);
+     gl_FragColor=vec4(haze(mix(lightDay,lightNight,nightMix)*white,source),opacity);
+   }`
+ }))
+ mist.name='いのちの未来　水盤からの上昇と横風'
+ mist.renderOrder=2
  group.add(mist)
+ return mist
 }
 
 // いのちの未来の水際。描画用の三角形を2m区画に振り分け、入口と渡りの空きも共有する。
@@ -198,7 +338,7 @@ function nearWaterEdge(x,z,u,v){
  const s=Math.min(1,Math.max(0,(x*u+z*v)/(u*u+v*v||1)))
  return (x-u*s)**2+(z-v*s)**2<=bank*bank
 }
-export function lifeWater(scene,x,z){
+export function lifeWater(scene,x,z,margin=true){
  if(x< -2||x>47||z<32||z>78)return false
  const shore=shores.get(scene)
  if(!shore)return false
@@ -209,6 +349,7 @@ export function lifeWater(scene,x,z){
    const ax=p[a]-x,az=p[a+2]-z,bx=p[b]-x,bz=p[b+2]-z,cx=p[c]-x,cz=p[c+2]-z
    const u=ax*bz-az*bx,v=bx*cz-bz*cx,w=cx*az-cz*ax
    if((u>=0&&v>=0&&w>=0)||(u<=0&&v<=0&&w<=0))return true
+   if(!margin)continue
    if(nearWaterEdge(-ax,-az,bx-ax,bz-az)||nearWaterEdge(-bx,-bz,cx-bx,cz-bz)||nearWaterEdge(-cx,-cz,ax-cx,az-cz))return true
  }
  return false
@@ -219,7 +360,7 @@ export async function basins(scene,light,shared){
  scene.add(layer,water)
  const rimFinish=light.material(5,null,[.88,.92,.98])
  const curb=batch(layer,rimFinish)
- let rebornEdge
+ let rebornEdge,mist
  const stands=batch(layer,light.material(5,null,[.82,.87,.99]),new T.SphereGeometry(.5,20,15))
  const led=[],zones=[]
  function apron(kind,paths,{pos=[],idx=[],uv=[]}={}){
@@ -228,7 +369,7 @@ export async function basins(scene,light,shared){
      for(let i=0;i<inner.length;i++){
        const a=inner[i],b=outer[i]
        let j=pos.length/3
-       pos.push(...a.toArray(),...b.toArray());uv.push(along[i],0,along[i],1)
+       pos.push(...a.toArray(),...b.toArray());uv.push(along[i],kind===0?-.86:0,along[i],kind===0?a.distanceTo(b)-.86:1)
        if(j!==previous){
          idx.push(j-2,j,j-1,j,j+1,j-1)
          if(!(i<=signEnd&&i>signEnd-8))curb.bar(outer[i-1],b,.071,0x444848,.12)
@@ -284,7 +425,8 @@ export async function basins(scene,light,shared){
      let side=x< -7.&&x> -12.5&&z>12.1
      if(entrance||side){path=null;continue}
      // 228-2。南面の小開口へ届く通路。水中灯の距離だけは元の輪郭で積算する。
-     const bridge=i>15&&i<27||i>230&&i<311
+     // 竣工図一階の北西出口。上屋の幅内に水面・水中照明・ミストを通さない。
+     const bridge=i>15&&i<27||i>124&&i<131||i>230&&i<311
      if(bridge)path=null
      else if(!path){path=edge();paths.push(path)}
      const a=c[(i+c.length-1)%c.length],v=c[(i+1)%c.length]
@@ -337,7 +479,7 @@ export async function basins(scene,light,shared){
            i<209?.932-.123*(i-191)/18:.809-.085*(i-209)/21
          rim=point(b,x+dx*band,z+dz*band,.038)
        }
-       if(i===230)westEnd(rim,seat)
+       if(i===230||i===124||i===131)westEnd(rim,seat)
        path.outer.push(rim)
      }else if(i>=311||i<15){
        // 7-0/1/2・8-1。南の石と点群から復元した角で折り返す。0番と末尾の重複点は共通。
@@ -359,8 +501,8 @@ export async function basins(scene,light,shared){
      if(last)length+=last.distanceTo(boundary)
      if(length>=next){
       const p=point(b,x+dx*.57,z+dz*.57,.083)
-       if(i<311||i>=316){
-         led.push([p,theta,0])
+       if((i<311||i>=316)&&i!==124&&i!==131){
+         led.push([p,Math.atan2(p.z-51.502,p.x-19.184),0])
          curb(p.x,.052,p.z,.184,.074,.135,0x242729,theta)
        }
       next=length+1.403
@@ -373,7 +515,7 @@ export async function basins(scene,light,shared){
      last=boundary
    }
    apron(0,paths)
-   spray(layer,light,b,c)
+   mist=spray(scene,layer,light,b,c,curb)
  }
  {
    // E02 の入口側の水盤。水中灯・反射・水面の揺らぎを既存処理に渡す。
@@ -435,6 +577,7 @@ export async function basins(scene,light,shared){
     on||=mesh.visible
    }
    rebornEdge.visible=on&&rebornEdge.boundingSphere.distanceToPoint(p)<124
+   mist.visible=on&&mist.geometry.boundingSphere.distanceToPoint(p)<114
    layer.visible=on
    return on
  }}

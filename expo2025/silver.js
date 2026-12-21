@@ -14,7 +14,6 @@ export async function field(){
   return t
 }
 export const optics=deformation+`
-uniform float annexAmount;
 // 別棟の張出し下。集中する像の外側へ向かうほど、反射方向の補正をゼロにする。
 vec2 annexSlope(vec3 q){
   vec2 v=(q.xy-vec2(-21.02,2.30))/vec2(1.985,2.109);
@@ -75,6 +74,11 @@ vec4 closest(vec3 p,vec3 d,out float slot,float skip){
       float z=dot(v,aux2);
       if(z>.016&&z<hit&&(pt.w<=0.||z>.361)){
         vec3 point=p+z*d;
+        #ifdef ACTUATOR
+          // EとFの元の平面は隣接区画と索引を共有。置換範囲でのみ自己反射を避ける。
+          if(skip== -5.&&abs(point.z-12.106)<.018&&point.x> -23.&&point.x< -19.03&&point.y>.25&&point.y<4.468)continue;
+          if(skip== -6.&&abs(point.z+.039)<.012&&point.x>.991&&point.x<2.95&&point.y>2.231&&point.y<4.061)continue;
+        #endif
         if(point.y<2.228&&((abs(point.z+.038)<.015&&abs(point.x+4.069)<.97)||
           (abs(point.x-.981)<.012&&abs(point.z+13.03)<.985)))continue;
         hit=z;
@@ -143,8 +147,16 @@ vec3 cityRay(vec3 place,vec3 ray,float rough){
         float panel=-slot-1.;
         n=sheetNormal(vec2(panel<1.5?pos.z:pos.x,pos.y),panel);
       }
+      if(singleTravel.z>0.&&abs(pos.z+.039)<.012&&abs(n.z)>.99&&length(pos.xy-vec2(1.98,3.205))<.84){
+        n=sheetNormal(pos.xy,5.)*sign(n.z);
+      }
       if(annexAmount>0.&&abs(pos.z-12.106)<.018&&abs(n.z)>.99){
-        n=normalize(n+vec3(annexSlope(pos)*sign(n.z),0.));
+        vec2 q=(pos.xy-vec2(-21.02,2.30))/vec2(1.985,2.109);
+        if(dot(q,q)<.91){
+          // 二次反射でも直接見える別棟膜と同じ変位の法線を使う。
+          // 反射の交点は従来通り静止面による近似。
+          n=sheetNormal(pos.xy,4.)*sign(n.z);
+        }
       }
       if(slot>.5){
         vec4 color=secondaryLED[int(slot)-1];

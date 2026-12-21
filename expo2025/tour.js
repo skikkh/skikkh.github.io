@@ -1,5 +1,7 @@
+import {kuwaitWay,kuwaitFloor,kuwaitLanding} from './kuwait-path.js'
 import {japanWestBlocked} from './japan-board.js'
 import {belgiumBarrier} from './belgium-heart.js'
+import {exhibitLevel,approachHeight} from './exhibit-route.js'
 import {brazilCourtBlocked} from './brazil-edge.js'
 import {apronBlocks} from './arena-apron.js'
 import {italianKiosksBlocked} from './italian-kiosks.js'
@@ -14,8 +16,11 @@ import {nomoFanBlocked} from './nomo-fan.js'
 import {marbleLampBlock} from './side-marbles.js'
 import {eastGableBlocked} from './east-gable.js'
 import {lifeWater} from './basins.js'
+import {hungaryWay} from './hungary-posts.js'
 import {lifeWay} from './life-entrance.js'
+import {lifeFloor} from './life-hall.js'
 import {rayLevel} from './ray-steps.js'
+import {emiratesCourtBlocked} from './emirates-court-data.js'
 import {shinePass} from './shine-porch.js'
 import {womenPoolBank} from './women-pool-crown.js'
 import {womenWay} from './women-house.js'
@@ -162,6 +167,7 @@ export function controls(world,canvas,ui){
   let lastTap=0,pan=0,foot=0,sway=0,tiltShift=0
   const steady=matchMedia('(prefers-reduced-motion: reduce)')
   const nav=world.terrainMap
+  const brazil=world.groups.find(g=>g.key==='52'),bulgaria=world.groups.find(g=>g.key==='77')
   const austria=world.austria.walk
   // 25-2と68-0の閉じたガラス面に沿って、通行セルの隙間だけを塞ぐ。
   function atUtilityGlass(x,z){
@@ -191,6 +197,9 @@ export function controls(world,canvas,ui){
     return inside
   }
   function ground(x,z){
+    if(emiratesCourtBlocked(x,z))return false
+    const kuwait=kuwaitWay(x,z)
+    if(kuwait!==undefined)return kuwait
     if(aim.mode==='walk'&&x>=258&&x<=274&&z>=233&&z<=246){
       const level=rayLevel(x,z)
       if(level!==undefined)return level!==false
@@ -208,6 +217,10 @@ export function controls(world,canvas,ui){
     if(nomoFanBlocked(x,z))return false
     if(marbleLampBlock(x,z))return false
     if(eastGableBlocked(x,z))return false
+    if(aim.mode==='walk'&&x>1.91&&x<45.48&&z>34.94&&z<72.25){
+      const floor=lifeFloor(x,z,aim.base.y)
+      if(floor!==undefined)return floor!==false
+    }
     if(atUtilityGlass(x,z)||lifeWater(world.scene,x,z))return false
     if(x>7.16&&x<15.37&&z>64.66&&z<71.68&&(inWestPool(x,z,smallPoolWest)||inWestPool(x,z,smallPoolEast)))return false
     if(x> -1.10&&x<6.52&&z>38.46&&z<59.0){
@@ -227,6 +240,11 @@ export function controls(world,canvas,ui){
     const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
     if(stair!==undefined)return stair!==false
     if(brazilCourtBlocked(x,z))return false
+    const exhibit=exhibitLevel(x,z)
+    if(exhibit!==undefined){
+      if(exhibit===false)return false
+      if((x>0?brazil:bulgaria)?.hi?.exhibitView)return true
+    }
     if((x>257.6&&x<276.82&&z>-129.9&&z<-107.6&&rinnBlocked(x,z))||world.crossings.blocked(x,z))return false
     const hall=elevatorAccess(x,z,false)
     if(hall!==undefined)return hall!==false
@@ -235,6 +253,10 @@ export function controls(world,canvas,ui){
     if(world.reborn.level(x,z)!==undefined)return true
     if(world.sumitomoHall.blocked(x,z))return false
     if(portugalFrontBlocked(x,z)||world.court.blocked(x,z)||seatBlocked(x,z)||ringStreetBlocked(x,z)||queueBlocked(world.scene,x,z))return false
+    if(x< -131.53&&x> -154&&z> -33.96&&z<33){
+      const path=hungaryWay(x,z)
+      if(path!==undefined)return path!==false
+    }
     const opening=lifeWay(x,z)
     if(opening!==undefined)return opening
     if(world.hill.blocked(x,z))return false
@@ -271,7 +293,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    const clear=(u,v)=>ground(u,v)&&(lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v)!==undefined||world.reborn.level(u,v)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
@@ -398,11 +420,27 @@ export function controls(world,canvas,ui){
   const landing=world.post.landing
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
+    const kuwait=aim.mode==='walk'?kuwaitFloor(x,z):undefined
+    if(kuwait!==undefined)return kuwait
     if(aim.mode==='walk'&&x>=258&&x<=274&&z>=233&&z<=246){
       const level=rayLevel(x,z)
       if(typeof level==='number')return level
     }
-    if(aim.mode==='walk'&&lifeWay(x,z)===true)return 0
+    const exhibit=aim.mode==='walk'?exhibitLevel(x,z):undefined
+    if(typeof exhibit==='number')return exhibit
+    if(aim.mode==='walk'&&x< -286&&x> -303){
+      const approach=approachHeight(x,z)
+      if(approach!==undefined)return approach
+    }
+    if(aim.mode==='walk'&&x< -131.53&&x> -154&&z> -33.96&&z<33){
+      const path=hungaryWay(x,z)
+      if(typeof path==='number')return path
+    }
+    if(aim.mode==='walk'){
+      const floor=lifeFloor(x,z,aim.base.y)
+      if(Number.isFinite(floor))return floor
+      if(lifeWay(x,z)===true)return x>3.71?.096:Math.max(0,(x-2.42)*.0744)
+    }
     const stair=aim.mode==='walk'?austria.access(x,z,aim.base.y):undefined
     if(typeof stair==='number')return stair
     const hall=elevatorAccess(x,z,aim.mode==='roof',aim.base.y)
@@ -433,7 +471,7 @@ export function controls(world,canvas,ui){
     const origin=world.camera.position
     const ray=V(2*e.clientX/innerWidth-1,1-2*e.clientY/innerHeight,.4).unproject(world.camera).sub(origin).normalize()
     if(aim.mode==='walk'){
-      const step=austria.pick(origin,ray)
+      const step=austria.pick(origin,ray)??kuwaitLanding(origin,ray)
       if(step)return step
     }
     if(ray.y>=(aim.mode==='walk'&&origin.x< -31&&origin.x> -64&&origin.z< -243&&origin.z> -308?.238:-.03))return null
@@ -593,6 +631,9 @@ export function controls(world,canvas,ui){
     if(!walking())return
     const valid=(x,z)=>{
       if(!passable(x,z))return false
+      if(aim.mode==='walk'&&((x>1.58&&x<45.96&&z>34.1&&z<72.9)||(x> -154.3&&x< -133.7&&z>3.7&&z<33.3))){
+        return Math.abs(floorAt(x,z)+1.67-a.y)<.166
+      }
       // 西の坂・四段で、通路の横から高い段差を越えて落ちないようにする。
       if(aim.mode!=='walk'||x< -19.36||x>4.53||z<85.49||z>128.1)return true
       if(world.hill.level(a.x,a.z)===undefined&&world.hill.level(x,z)===undefined)return true

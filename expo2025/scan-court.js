@@ -165,8 +165,12 @@ export function scanCourt(scene,light,ring,ground,reflect){
       box(.858,1.44,side*.136,.032,2.044,.014,black)
       box(.78,2.61,side*.069,.027,.143,.021,silver)
     }
-    // 中段の白い表示板。図柄や文字は判定できない。
+    // TASKO屋外写真。中段左下の淡い角枠と内部の明暗。印字か映り込みかは特定できない。
     box(.828,1.904,0,.012,.221,.166,0xe6e3dc)
+    box(.820,1.844,-.039,.003,.063,.068,0xa39f98)
+    box(.818,1.844,-.039,.002,.048,.052,0xd1cbc0)
+    box(.816,1.844,-.046,.002,.032,.014,0xaaa9a1)
+    box(.816,1.84,-.028,.002,.018,.013,0xb7b4ac)
     box.add()
     stands.push({arm})
   }
@@ -180,6 +184,15 @@ export function scanCourt(scene,light,ring,ground,reflect){
       local(metal,.343*side,.032,0,.12,.027,.682,iron)
       local(flat,0,1.716,-.039+.14*side,.663,1.435,.021,0x11171c)
       local(metal,0,.621,-.039+.14*side,.646,.559,.02,edge)
+      // 公式224下方。縦型表示の脚元、柵から見える面の左肩に館名、右に細い数行。
+      if(side<0){
+        const print=(x,y,w,h,k=0x93959a)=>local(flat,-x,y,-.194,w,h,.004,k)
+        for(const x of [-.286,-.254,-.241,-.209,-.193,-.177])print(x,.817,.006,x>-.2?.072:.05,0x646469)
+        print(-.27,.837,.029,.006,0x646469)
+        print(-.225,.795,.029,.006,0x646469)
+        print(-.162,.857,.012,.016,0x69696e)
+        for(const [i,w]of [.307,.361,.335,.36,.247].entries())print(-.091+w*.5,.831-.027*i,w,.006)
+      }
       local(flat,0,.926,-.039+.154*side,.045,.032,.016,charcoal)
       local(glass,0,1.717,-.039+.153*side,.649,1.414,1,0xffffff)
       local(glass,side*.366,1.345,-.039+.143*side,.064,2.34,1,0xffffff)
@@ -242,25 +255,75 @@ export function scanCourt(scene,light,ring,ground,reflect){
         tube(x,.012,z,.068,.068,.068,iron)
       }
     }
-    // 紙の裏から透ける矢印の側。判読できない掲示の細字は入れない。
+    // 224の柵。2枚は縦横比も透けて見える版面も異なる。
     if(i===3||i===5){
       const l=i===3?len*.549:len*.44,t=-Math.atan2(tz,tx)
       const sheet=(u,h,v,w,b,k,rot=0)=>{
         const {x,z}=point(l+u,h,v)
-        flat(x,h,z,w,b,.004,k,t,0,rot)
+        flat(x,h,z,w,b,v===0?.004:.0008,k,t,0,rot)
       }
-      sheet(0,i===3?.999:.863,.003,.56,i===3?.254:.45,0xede9ec)
+      sheet(0,i===3?.999:.863,0,.56,i===3?.254:.45,0xede9ec)
       // 224-0。上桟の両端寄りで紙を保持する細い黒い輪。
       if(i===3)for(const offset of [-.17,.272]){
         const u=l+offset
         tube.bar(point(u-.003,top),point(u+.003,top),.047,black)
         tube.bar(point(u,top-.016,-.016),point(u,1.10,-.003),.005,black)
       }
-      for(const v of [-.008,.008]){
-        const ink=v>0?0xb42331:0xdc959d
-        sheet(.044,.994,v,.241,.025,ink)
-        for(const sign of [-1,1])sheet(-.089,.994+sign*.017,v,.078,.022,ink,sign*.526)
-        for(const edge of [-1,1])sheet(.221*edge,.995,1.48*v,.071,.239,0xfffcfa)
+      for(const v of [-.003,.003]){
+        // 同じ紙の表と、裏から透ける向き。文字の横軸を表から右向きに取る。
+        const ink=v>0?0x706b71:0xb3abba,red=v>0?0xb42331:0xd899a5
+        const stroke=(x,y,u,z,w=.005,k=ink)=>{
+          sheet(-(x+u)/2,(y+z)/2,v,Math.hypot(u-x,z-y)+.002,w,k,Math.atan2(z-y,x-u))
+        }
+        if(i===3){
+          sheet(.042,.992,v,.262,.027,red)
+          for(const sign of [-1,1])sheet(-.089,.992+sign*.012,v,.069,.014,red,sign*.47)
+          sheet(-.081,.992,v,.038,.033,red)
+          // 224-0。上段の中央を通る縦画・左右の払いとゲート、下段の括弧と3群の濃淡。
+          stroke(-.15,1.076,-.092,1.076)
+          for(const x of [-.142,-.1])stroke(x,1.066,x,1.044)
+          for(const h of [1.066,1.055,1.044])stroke(-.142,h,-.1,h,.004)
+          stroke(-.121,1.083,-.121,1.027)
+          for(const x of [-.148,-.094])stroke(-.121,1.045,x,1.029)
+          stroke(-.061,1.08,-.075,1.05)
+          stroke(-.069,1.063,-.026,1.063)
+          stroke(-.044,1.063,-.056,1.032)
+          for(const x of [-.037,-.025])stroke(x,1.085,x+.006,1.076,.005)
+          stroke(-.007,1.055,.041,1.055)
+          stroke(.068,1.081,.068,1.034,.006)
+          stroke(.068,1.063,.097,1.052,.006)
+          for(const a of [-1,1]){
+            stroke(.084*a,.893,.088*a,.906,.004)
+            stroke(.088*a,.906,.084*a,.919,.004)
+          }
+          // 未読箇所は横画の見える範囲だけを残す。
+          const faint=v>0?0x959199:0xbab2bf
+          for(const [x,h] of [[-.061,.014],[-.045,.022],[-.035,.013],[.001,.022],[.036,.012],[.051,.021],[.062,.013]]){
+            sheet(-x,.904,v,.004,h,faint)
+          }
+          for(const [x,y,w] of [[-.056,.9,.018],[-.042,.909,.024],[0,.916,.035],[.007,.906,.009],[.046,.9,.023],[.053,.912,.018]]){
+            sheet(-x,y,v,w,.003,faint)
+          }
+        }else{
+          // 224-1。2枚目は桟を挟んだ縦長の紙。上部の丸い輪郭と下の細い行を分ける。
+          const tone=v>0?0xb1a3b2:0xd8cbd6
+          for(let j=0;j<14;j++){
+            const a=j*tau/14,b=(j+1)*tau/14
+            stroke(.124*Math.cos(a),.99+.079*Math.sin(a),.124*Math.cos(b),.99+.079*Math.sin(b),.018,tone)
+          }
+          for(const x of [-.073,-.031,.026,.064])stroke(x*.58,.956,x,1.014,.017,tone)
+          stroke(-.051,.959,.047,.959,.019,tone)
+          sheet(0,.897,v,.244,.011,tone)
+          for(const [x,w] of [[-.121,.069],[-.046,.053],[.022,.069],[.083,.034]])sheet(x,.791,v,w,.006,tone)
+          // 柵の外側で左下にだけ赤い縦2段が見える。上の白帯より手前。
+          if(v<0){
+            for(const y of [.711,.768])sheet(-.242,y,-.0058,.005,.031,0xbb7784)
+            sheet(-.222,.768,-.0058,.005,.03,0xbb7784)
+            sheet(-.232,.768,-.0058,.035,.005,0xbb7784,-.89)
+            for(const a of [-1,1])sheet(-.228,.711+.008*a,-.0058,.025,.005,0xbb7784,.68*a)
+          }
+        }
+        for(const edge of [-1,1])sheet(.221*edge,i===3?.995:.866,1.48*v,.071,i===3?.239:.431,0xfffcfa)
       }
     }
   }

@@ -1,5 +1,6 @@
 // 時間軸はnull2-clock.jsと共通。画角から消えた後の繰り返しや打撃を追加しない。
 import {line,side,west} from './null2-positions.js'
+import {nightMotion} from './null2-night.js'
 import {membraneMotion} from './tension.js'
 function sample(track,time,width){
   const {t,v}=track
@@ -17,16 +18,21 @@ function sample(track,time,width){
 export function drive({scene,second},uniforms){
   const lower=uniforms.flexion.value
   const upper=uniforms.strokes.value
-  const twist=uniforms.twists.value
+  // A・B・Fの変位はCの四点と独立。CとDのひねりも別の面へ伝えない。
+  const travel=uniforms.singleTravel.value,tilt=uniforms.singleTilt.value
+  const twist=uniforms.twists.value,eastTwist=uniforms.eastTwists.value
+  travel.set(0,0,0);tilt.set(0,0,0);eastTwist.set(0,0,0,0)
   for(let k=0;k<4;k++){lower[k].set(0,0,0,0);upper[k].set(0,0,0,0)}
   twist.set(0,0,0,0)
   if(scene===0){
     const row=sample(line,second,2)
     if(row){
       // タグ8は奥、手前の2 m角は別の面。見掛けの横ずれを局所変位へ。
-      lower[0].x=row(1)*.12
-      lower[1].x=row(0)*.12
+      travel.x=row(1)*.12
+      travel.y=row(0)*.12
     }
+  }else if(scene===2){
+    nightMotion(second,travel,tilt)
   }else if(scene===3){
     // 制御会社の動画で計測できた一巡だけを使う。23.6秒ごとの再演は行わない。
     membraneMotion(second,upper,twist)
@@ -35,11 +41,11 @@ export function drive({scene,second},uniforms){
     const row=sample(westFace?west:side,second,20)
     if(!row)return
     // 明暗の移動からの近似。深さ・角度は非公開。絶対値は既存の四点膜の推定範囲を上限とする。
-    const target=westFace?upper:lower
+    const target=westFace?upper:lower,rotation=westFace?twist:eastTwist
     for(let k=0;k<4;k++){
       const i=k*5
       target[k].set(row(i)*[.101,.122,.154,.149][k],row(i+1),row(i+2),row(i+3))
-      twist.setComponent(k,row(i+4))
+      rotation.setComponent(k,row(i+4))
     }
   }
 }

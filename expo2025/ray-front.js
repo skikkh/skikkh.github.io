@@ -4,9 +4,16 @@ export function rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth}){
   const marks=info.rayFront=[]
   const mark=id=>marks.push([info.count(),id])
   const uprights=[x0,12.89,13.69,15.17,16.72,18.22,19.72,21.26,22.72,24.21,25.67,27.15,28.71,30.21,x1]
-  // ガラス背面の色。建具の奥が透けて見えるところだけ別の反射率とする。
+  // 窓の奥の布は形を持たせ、ガラス面とは別にする。ひだの周期・奥行は写真からの近似。
   mark(1)
-  pane(x0,x1,B,H,z,0x394352)
+  const start=12.76,end=18.42,segments=72
+  for(let i=0;i<segments;i++){
+    const a=start+(end-start)*i/segments,b=start+(end-start)*(i+1)/segments
+    const fold=u=>z-.24+.035*Math.cos((u-start)*23.4)
+    quad(P(a,B,fold(a)),P(b,B,fold(b)),P(b,H,fold(b)),P(a,H,fold(a)),0xc8c1b4)
+  }
+  // 実測建具位置のガラス。透明面だけを別メッシュとして追加する。
+  info.rayGlass=[P(x0,B,z),P(x1,B,z),P(x1,H,z),P(x0,H,z)]
   mark(2)
   for(const u of uprights)bar(u-.028,u+.028,.048,H,z,z+.07,steel)
   for(const [y,Y] of [[.002,.072],[2.089,2.142],[3.93,4.006]])bar(x0,x1,y,Y,z+.069,z+.091,steel)
@@ -63,6 +70,7 @@ export function rayFinish(g,m,info){
   ctx.fillText('LOUNGE',256,194,422)
   ctx.fillText('& DINING',256,285,448)
   const label=new T.CanvasTexture(cv)
+  m.addEventListener('dispose',()=>{label.dispose();cv.width=cv.height=1})
   m.uniforms.rayCase={value:label}
   const tag='if(any(isnan(result))'
   m.fragmentShader='uniform sampler2D rayCase;\n'+m.fragmentShader.replace(tag,`
@@ -70,9 +78,10 @@ export function rayFinish(g,m,info){
     float y75=max(night,after);
     float side75=.47+.19*abs(n.y)+.081*dot(n.xz,vec2(.91,.414));
     vec3 material75=mix(vec3(.728,.561,.431),vec3(.482,.354,.235),y75);
-    float bright75=U.x<7.5?.79:(U.x<8.5?.91:.78);
+    float bright75=U.x<7.5?mix(1.60,.79,y75):(U.x<8.5?.91:.78);
     float rise75=smoothstep(.0,4.27,P.y);
     vec3 bounce75=base*material75*(side75+.13*rise75)*bright75;
+    if(U.x<7.5)bounce75*=.94+.12*sampleGrit.r;
     result=mix(result,bounce75,.684);
     // 上段の手すり・扉枠は階段側からの反射が届く。取手まで白く潰さない。
     if(U.x>7.5&&U.x<8.5){
@@ -126,22 +135,10 @@ export function rayFinish(g,m,info){
     vec3 ray75=reflect(-view,n);
     float angle75=1.-clamp(abs(dot(view,n)),0.,1.);
     if(U.x<1.5){
-      float ox75=dot(ray75.xz,vec2(-.88448605,.46656664));
-      float oz75=dot(ray75.xz,vec2(-.46656664,-.88448605));
-      float s75=P.y+(10.8*ray75.y/max(.03,oz75));
-      float opening75=smoothstep(-.4,.68,s75)*(1.-smoothstep(4.3,6.1,s75));
-      float base75=.53+.24*angle75+.25*opening75;
-      vec3 interior75=vec3(.092,.097,.113)*base75;
-      // 窓の奥の淡色のひだは見える部分だけに限定。視差を浅く付ける。
-      float u75=x75-.33*ox75/max(.23,oz75);
-      float fade75=1.-smoothstep(.028,.115,fwidth(u75));
-      float fold75=.535+.11*fade75*sin(u75*23.4+1.3*sin(3.1*u75));
-      float mask75=smoothstep(12.75,13.05,u75)*(1.-smoothstep(17.75,18.44,u75));
-      vec3 drape75=mix(vec3(.46,.45,.463),vec3(.54,.405,.30),dark75)*fold75;
-      vec3 glass75=mix(interior75,drape75,mask75);
-      vec3 glare75=mix(vec3(.32,.364,.42),vec3(.427,.306,.17),dark75);
-      glass75+=glare75*(.46*opening75+.38*angle75*angle75)*mix(1.,.24,dark75);
-      result=mix(result,glass75,.9);
+      // 立体の布の面法線を使って襞に陰影をつける。窓ガラスの反射は別メッシュ。
+      float clothSide75=.76+.24*abs(dot(normalize(toolNormal),normalize(vec3(-.5,.22,.83))));
+      vec3 cloth75=base*clothSide75*mix(vec3(.96,.94,.90),vec3(.58,.42,.29),dark75);
+      result=mix(result,cloth75,.80);
     }else if(U.x<2.5){
       result=mix(result,vec3(.43,.439,.47)*(.76+.24*angle75+.2*max(0.,ray75.y))*mix(1.,.38,dark75),.59);
     }else if(U.x<3.5){
@@ -162,4 +159,24 @@ export function rayFinish(g,m,info){
     }
   }
   `+tag)
+}
+
+// E12の窓は、背面の実際の物体が見える半透明面として描画する。
+export function rayGlass(info,light){
+  const points=info.rayGlass
+  if(!points)return null
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute([points[0],points[1],points[2],points[2],points[3],points[0]].flat(),3))
+  g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(6).fill(info.venue),1))
+  g.computeVertexNormals()
+  const m=light.material(0,null,[.66,.72,.75],false,true,57)
+  m.transparent=true;m.depthWrite=false;m.side=T.DoubleSide
+  m.fragmentShader=m.fragmentShader.replace('if(any(isnan(result))',`
+    vec3 reflection=atmosphere(reflect(-view,n));
+    float edge=pow(1.-sat(abs(dot(n,view))),4.);
+    result=mix(result,reflection*mix(.72,.17,night),.64+.22*edge);
+    if(any(isnan(result))`).replace('haze(result,P),0.,16.),1.);',
+    'haze(result,P),0.,16.),.10+.50*edge);')
+  const pane=new T.Mesh(g,m);pane.name='E12 前面ガラス'
+  return pane
 }

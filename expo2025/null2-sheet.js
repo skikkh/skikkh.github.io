@@ -1,6 +1,8 @@
 // 主描画と鏡同士の二次反射で、同じ膜のたわみと法線を使う。
 export const deformation=`
-uniform vec4 flexion[4],strokes[4],twists;
+uniform vec4 flexion[4],strokes[4],twists,eastTwists;
+uniform vec3 singleTravel,singleTilt;
+uniform float annexAmount;
 vec2 singleCentre(float panel){
   return panel<.5?vec2(7.01,1.13):vec2(13.079,1.11);
 }
@@ -16,6 +18,8 @@ vec2 supports(bool west,int k){
 }
 // 接合部の境界。膜の外側へ別の円板を重ねない。
 float contactEdge(vec2 uv,float panel){
+  if(panel>4.5)return length(uv-vec2(1.98,3.205))-.14;
+  if(panel>3.5)return 100.;
   if(panel<1.5)return length(uv-singleCentre(panel))-.082;
   bool west=panel>2.5;
   vec2 mid=sheetAxes(uv,west);
@@ -24,14 +28,22 @@ float contactEdge(vec2 uv,float panel){
   return r-(west?.101:.086);
 }
 float sheetHeight(vec2 uv,float panel){
-  if(panel<1.5){
-    vec2 uv0=singleCentre(panel);
+  if(panel>3.5&&panel<4.5){
+    // 反射方向の従来近似から作る仮の立体。符号と奥行きは実測ではない。
+    vec2 q=(uv-vec2(-21.02,2.30))/vec2(1.985,2.109);
+    float r=dot(q,q);
+    return .16*annexAmount*exp(-6.*r)*(1.-smoothstep(.50,.91,r));
+  }
+  if(panel<1.5||panel>4.5){
+    bool hanging=panel>4.5;
+    vec2 uv0=hanging?vec2(1.98,3.205):singleCentre(panel);
     vec2 local=uv-uv0;
     float r=length(local);
     // 中央の円形接合部から固定辺まで。周囲の枠を動かさない。
-    float fall=1.-smoothstep(.093,.89,r);
-    float travel=panel<.5?flexion[0].x:flexion[1].x;
-    return travel*fall*fall;
+    float fall=hanging?1.-smoothstep(.143,.824,r):1.-smoothstep(.093,.89,r);
+    float travel=hanging?singleTravel.z:(panel<.5?singleTravel.x:singleTravel.y);
+    float tilt=hanging?singleTilt.z:(panel<.5?singleTilt.x:singleTilt.y);
+    return (travel+tilt*local.x)*fall*fall;
   }
   bool west=panel>2.5;
   vec2 mid=sheetAxes(uv,west);
@@ -50,7 +62,7 @@ float sheetHeight(vec2 uv,float panel){
     float load=mix(1.,pow(root,.88),neck);
     float tilt=dot(local,stroke.yz*vec2(.322,-.307))*root*root;
     vec2 xy=vec2(local.x*local.x-local.y*local.y,2.*local.x*local.y);
-    float curl=dot(xy,vec2(stroke.w,twists[k]))*root*root;
+    float curl=dot(xy,vec2(stroke.w,west?twists[k]:eastTwists[k]))*root*root;
     z+=-stroke.x*load+tilt+neck*curl;
   }
   return z*clampEdge;

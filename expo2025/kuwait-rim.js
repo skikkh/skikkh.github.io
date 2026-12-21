@@ -1,5 +1,12 @@
 // クウェート館小庇の外側一列と内側の5灯。正面実写の中心を下面に戻した取付位置と、その三角形の勾配。
 // 配線・点灯演出は含めない。
+import {court27,finish27} from './kuwait-court.js'
+import {service27} from './kuwait-service.js'
+import {display27} from './kuwait-display.js'
+import {dome27} from './kuwait-dome.js'
+import {dining27} from './kuwait-sidra.js'
+import {sand27} from './kuwait-hall.js'
+import {pearl27} from './kuwait-pearl.js'
 import * as T from './lib/three.module.min.js'
 const row=[[1.0921,3.9532,52.7724,0,0.157,0.6587],
  [1.6528,4.3531,53.2906,0,0.1307,0.56],
@@ -124,4 +131,12 @@ export function kuwaitRim(meshes,light){
  for(const j of roofFaces)index.array[3*j+1]=index.array[3*j+2]=index.array[3*j]
  index.needsUpdate=true
  meshes.push(canopy)
+ service27(meshes,light,base)
+ court27(meshes,light,base)
+ finish27(base)
+ display27(meshes,light,base)
+ pearl27(meshes,light,base)
+ sand27(meshes,light,base)
+ dining27(meshes,light,base)
+ dome27(meshes,light,base)
 }

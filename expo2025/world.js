@@ -25,6 +25,8 @@ import {czechGlass} from './czech-glass.js'
 import {italyFoyer,italyLeft} from './italy-foyer.js'
 import {coBeingFeet} from './co-being-feet.js'
 import {bulgariaSash} from './bulgaria-sash.js'
+import {bulgariaInterior} from './bulgaria-interior.js'
+import {brazilInterior} from './brazil-interior.js'
 import {brocadeRear} from './brocade-rear.js'
 import {bulgariaFins} from './bulgaria-fins.js'
 import {ukBlock} from './uk-block.js'
@@ -155,7 +157,7 @@ import {plaza} from "./plaza.js"
 import {tactile} from './tactile.js'
 import {scenery} from "./scenery.js"
 import * as T from './lib/three.module.min.js'
-import {loadMeshes,freeMeshes,terrain,resolution} from './data.js'
+import {loadMeshes,freeMeshes,terrain,resolution,texture,releaseTexture} from './data.js'
 import {sunlight} from './light.js'
 import {finish} from './post.js'
 import {outerStage,clearOuterStage} from './outer-stage.js'
@@ -225,7 +227,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip'),
     !film&&Promise.resolve().then(()=>light.uploadSurfaces())
   ])
-  lifePlinth(ring)
+  lifePlinth(ring,low,light)
   const lifts=escalators(scene,light,ring,mobile)
   const elevators=ringElevators(scene,light,ring)
   roofLinks(scene,light)
@@ -373,6 +375,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     groups.sort((a,b)=>a.d-b.d)
   }
   function unload(g){
+    if(g.key==='53'){g.lifeVisit=null;releaseTexture('gate-gloss')}
     entries.cloth.get(g.key)?.releaseCloth()
     if(g.key==='32')india.group.visible=false
     if(g.key==='5')turkiye.group.visible=false
@@ -381,7 +384,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     freeMeshes(g.hi,renderer);g.hi=null;g.lo.forEach(m=>m.visible=true)
     lastShadow=-10
   }
-  function install(g,meshes){
+  function install(g,meshes,gateLight){
     utilities.install(g.key,meshes)
     if(g.key==='31')spanish.split(meshes)
     if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
@@ -414,7 +417,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='60')czechGlass(meshes,light)
     if(g.key==='40')italyFoyer(meshes,light)
     if(g.key==='49')coBeingFeet(meshes,light)
-    if(g.key==='77')bulgariaSash(meshes,light)
+    if(g.key==='77'){bulgariaSash(meshes,light);bulgariaInterior(meshes,light)}
     if(g.key==='30')brocadeRear(meshes,light)
     if(g.key==='77')bulgariaFins(meshes,light)
     if(g.key==='71')ukBlock(meshes,light)
@@ -431,7 +434,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='11')courtRibbon(meshes,light)
     if(g.key==='66')dialogueEntry(meshes,light)
     if(g.key==='14')philippineEdge(meshes,light)
-    if(g.key==='52')brazilTransom(meshes,light)
+    if(g.key==='52'){brazilTransom(meshes,light);brazilInterior(meshes,light)}
     pavilionBays(g.key,meshes,light)
     if(g.key==='66')earthShelf(meshes,light)
     if(g.key==='40')belgiumEdge(meshes,light)
@@ -494,7 +497,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='46')nomoFan(meshes,light)
     if(g.key==='88')waterReturns(meshes,light)
     if(g.key==='53'){
-      lifeEntrance(meshes,light,hill)
+      g.lifeVisit=lifeEntrance(meshes,light,hill,gateLight)
       meshes.push(jellyVerge(T,light))
     }
     g.hi=meshes
@@ -516,11 +519,14 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         if(g.key==='60')await pavilion.prepare(signal)
         if(signal.aborted)continue
         meshes=await loadMeshes('b'+g.key,buildingMat,signal,mobile?transfer:null)
+        let gateLight
+        // 各ゲート直前の六方向の輝度を昼夜で分けた小さな反射用画像。近景と共に用意する。
+        if(g.key==='53'&&!signal.aborted&&selected.includes(g))gateLight=await texture('gate-gloss',false,signal,mobile?transfer:null)
         if(g.key==='1'&&!signal.aborted&&selected.includes(g))await prepareKansai(meshes,signal,mobile?transfer:null)
         if(!signal.aborted&&selected.includes(g)&&entries.cloth.has(g.key))
           await entries.cloth.get(g.key).prepareCloth(signal,mobile?transfer:null)
         if(signal.aborted||!selected.includes(g)){freeMeshes(meshes,renderer);continue}
-        install(g,meshes)
+        install(g,meshes,gateLight)
         lastDetail=performance.now()
         g.retries=0;g.retryAt=0
       }catch(error){
@@ -531,7 +537,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         g.retryAt=performance.now()+Math.min(30000,1500*2**(g.retries-1))
         console.warn('近景の読み込みを延期',g.key,error)
       }finally{
-        if(!g.hi){controller.abort();entries.cloth.get(g.key)?.releaseCloth()}
+        if(!g.hi){if(g.key==='53')releaseTexture('gate-gloss');controller.abort();entries.cloth.get(g.key)?.releaseCloth()}
         modelSignal.removeEventListener('abort',cancel)
         loading=null
       }
@@ -575,6 +581,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   let firstView=!film,wasHigh=true
   function render(seconds,travelClock=seconds,initial=false){
     now=performance.now()*.001
+    byGroup['53']?.lifeVisit?.(camera.position)
     utilities.update(camera.position)
     sumitomoHall.update(camera.position)
     eastInner.update(camera.position)
@@ -597,6 +604,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     india.update(camera,seconds)
     usa.update(camera,seconds)
     tm.update(camera,seconds)
+    byGroup['67']?.hi?.hungaryVisit?.(camera.position)
+    byGroup['52']?.hi?.exhibitView?.(camera.position)
+    byGroup['77']?.hi?.exhibitView?.(camera.position)
     austria.update(camera.position,!!byGroup['52']?.hi)
     gateways.update(camera.position,seconds)
     // 携帯の最初の一枚は選んだ入口の原寸近景で描く。次の区画は初回コンパイル後に選ぶ。

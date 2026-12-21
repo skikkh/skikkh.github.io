@@ -88,3 +88,23 @@ vec3 wetWall(vec3 color,vec3 n,vec3 view,vec3 base,float power,float r){
 }
 #endif
 `
+
+// 設計者の言及は２分ごとの切替と流水、休止。段階の順序・給水量・バルブの遅れは映像からの近似。
+// 上部の速度は連続した会期4Kの6面。網に沿う膜の先端が下部へ届くまで時間をずらす。
+export const feed=`
+float travelFromRim(float height){
+ float fall=max(0.,11.87-height);
+ return .775*fall+.718*(1.-exp(-.742*fall));
+}
+float waterSupply(float release,float angle){
+ vec2 dir=vec2(cos(angle),sin(angle));
+ float spreading=turbulence(3.4*dir+4.79);
+ float t=mod(release-.38*spreading,480.);
+ float low=.085+.397*smoothstep(.17,.74,spreading);
+ float quiet=.984-.37*turbulence(5.337*dir+1.76);
+ float amount=mix(low,.99,smoothstep(.0,1.161,t));
+ amount=mix(amount,.0,smoothstep(120.,121.56,t));
+ amount=mix(amount,quiet,smoothstep(240.,241.055,t));
+ return mix(amount,low,smoothstep(360.,361.27,t));
+}
+`

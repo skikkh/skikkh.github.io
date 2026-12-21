@@ -12,6 +12,47 @@ export function myakuSideBlocked(x,z){
  }
  return false
 }
+// Hikari-01・02。表の3枚は上から開館時刻、スタンプと物販、下の小札。
+// 文字列の判読が不確かな細行は、紙地と分離した画線で配置する。
+function houseNotes(){
+ const page=document.createElement('canvas')
+ page.width=480;page.height=1024
+ const c=page.getContext('2d')
+ c.fillStyle='#edecef';c.fillRect(0,0,480,1024)
+ function type(s,x,y,w,h){
+  c.fillStyle='#343744';c.font='600 48px "Hiragino Sans","Noto Sans JP",sans-serif'
+  c.textBaseline='alphabetic'
+  const a=c.measureText(s)
+  c.save();c.translate(x,y)
+  c.scale(w/(a.actualBoundingBoxRight+a.actualBoundingBoxLeft),h/(a.actualBoundingBoxAscent+a.actualBoundingBoxDescent))
+  c.fillText(s,a.actualBoundingBoxLeft,a.actualBoundingBoxAscent);c.restore()
+ }
+ function row(x,y,w,h,ink){
+  const parts=ink.split('/'),dx=w/parts[0].length,dy=h/parts.length
+  c.fillStyle='#252c3b'
+  for(let j=0;j<parts.length;j++)for(let i=0;i<parts[j].length;i++){
+   const shade=Number(parts[j][i])
+   if(!shade)continue
+   c.globalAlpha=shade*.225
+   c.fillRect(x+i*dx,y+j*dy,dx+.2,dy+.3)
+  }
+  c.globalAlpha=1
+ }
+ type('ミャクミャクハウス',64,78,352,43)
+ type('10:00～21:00',57,175,366,53)
+ row(41,281,388,12,'00000000000000000000000000000000000000000000000000000000000001111111010000/00000000000000000000000000000000000000000000000000000000000111111111110000/00000000000000000000000000000000000000000000001000000000110111111111111111/00000000000000000000000000000000000000000000011000111111110011111111111111/00000000000000000000000000000000000000000000001111111111010111111111111111')
+ type('スタンプは',23,407,190,33)
+ type('ありません',249,407,199,33)
+ row(139,452,205,16,'01111111110000000000000000000000000011100011111100/12232211121111111100000000001111111111111111111111/11122112221111111111000000011111111111111111111111/11111122221111111111000000000011101111111111111111/01111111111111111100000000000000000001011000000000')
+ type('グッズ販売は',30,564,193,32)
+ type('していません',245,564,202,32)
+ row(135,611,251,17,'11111111111000011111000000111111111111111111111111111111111000/22222211111111111111100001111111112221111111111111111111111110/22222222222111112111100011122222222222211222222222222222222110/12221111122111111111000001112212112222111222222222222211112110/01110000010111111110000000111111111111111111111111111111111100/00000000000000000000000000000000000000000000000000000000000000')
+ row(32,756,415,45,'0000000000000000/1111111100000000/1111111111000001/1111111111111111/1111000000111000')
+ row(81,824,318,42,'00000000000000000/00111111000000000/00112222111000000/00112222211100000/00111211111110000/00011111110000000')
+ row(33,891,418,13,'0000001111111122222111111111111111111112211110000000000000111111110000000000/0000001111111111111111111111111111111122221110011111110101111111111111111000/0000000111111111111111111111111110111111221100000111100001111111111111110000/0000000000000000000000000000000000001111111000000111100000111111000000000000/0000000000000000000000000000000000000000000000000000000000000000000000000000')
+ c.fillStyle='#b7b7bd';c.fillRect(14,966,452,5)
+ return page
+}
 function nameplate(){
  const c=document.createElement('canvas')
  c.width=1536;c.height=864
@@ -129,11 +170,45 @@ export function myakuEntry(meshes,light){
    box(u+side*.089,.983,-1.883,.024,.309,.028,0xafafb1)
   }
  }
- // 中央の立て札は木調の板。文字は判別できないため無記入。
- box(5.67,.848,.238,.693,1.732,.095,0x9a6e51)
- box(5.67,1.286,.289,.571,.359,.013,paper)
- box(5.67,.957,.29,.672,.096,.015,paper)
- box(5.67,.041,.194,.718,.093,.366,0x715341)
+ // 正面に3枚の紙が付く、上辺で折り返す立て札。入口の通行範囲は従来のまま。
+ function noticePoint(x,y,offset=0,rear=false){
+  return v(5.67+x,y,(rear?-.026+.107*y:.308-.088*y)+offset)
+ }
+ function board(rear){
+  const ends=[[-.346,0],[.346,0],[.346,1.704],[-.346,1.704]]
+  const layers=[-.014,.014].map(d=>ends.map(([x,y])=>noticePoint(x,y,d,rear)))
+  face(layers[1],0x9a6e51);face(layers[0].slice().reverse(),0x906044)
+  for(let i=0;i<4;i++)face([layers[0][i],layers[0][(i+1)%4],layers[1][(i+1)%4],layers[1][i]],0x79513c)
+ }
+ board(false);board(true)
+ for(const side of [-1,1])box(5.67+side*.29,.046,.142,.081,.084,.366,0x796359)
+ const pages=[],coords=[],order=[]
+ for(const [level,width,height,y0,y1] of [[1.576,.318,.224,4,333],[1.29,.451,.317,346,678],[.848,.327,.23,692,1020]]){
+  const start=pages.length/3
+  for(const [i,j]of [[0,0],[1,0],[1,1],[0,1]]){
+   const p=noticePoint((i-.5)*width,level+(j-.5)*height,.017)
+   pages.push(p.x,p.y,p.z);coords.push(i,1-(j?y0:y1)/1024)
+  }
+  order.push(start,start+1,start+2,start,start+2,start+3)
+  for(const side of [-1,1]){
+   const x=side*(width/2-.038),y=level+(level<1?height/2+.018:-height/2-.009)
+   face([[-.031,-.007],[.031,-.007],[.031,.007],[-.031,.007]].map(([u,v])=>noticePoint(x+u,y+v,.016)),0xc4a58a)
+  }
+ }
+ const sheets=new T.BufferGeometry()
+ sheets.setAttribute('position',new T.Float32BufferAttribute(pages,3))
+ sheets.setAttribute('uv',new T.Float32BufferAttribute(coords,2))
+ sheets.setIndex(order);sheets.computeVertexNormals();sheets.computeBoundingSphere()
+ const map=new T.CanvasTexture(null);map.anisotropy=4
+ const note=light.material(10,map,[1,1,1]),draw=note.onBeforeRender
+ note.onBeforeRender=function(...args){
+  map.image=houseNotes();map.needsUpdate=true;note.onBeforeRender=draw
+  return draw.apply(this,args)
+ }
+ note.addEventListener('dispose',()=>map.dispose())
+ const sign=new T.Mesh(sheets,note)
+ sign.name='ミャクミャクハウス 入口の立て札';sign.userData.group=47
+ meshes.push(sign)
  // 庇の下面に見える灯具のレンズと縁。既設上向き投光器はそのまま。
  for(const u of [.296,2.969,5.67,8.37,11.97])for(const x of [-.14,.14]){
   box(u+x,2.964,.321,.237,.097,.228,metal)

@@ -214,6 +214,7 @@ export function fillStock(cells,key){
     t.banks=buf
   }
   southVerge(cells,key)
+  northSoil(cells,key)
 }
 // 既存と同じ20cmの被覆列に、10cm断面の草丈と代表点を追加。位置は区画内cm。
 // 個々の葉束は描画近似。既存の地面標高0の範囲に限定。通常の草木の乱数を進めない。
@@ -481,3 +482,35 @@ export const solidFootings=[
  [564.19,7.508],
  [562.591,7.718],
 ]
+
+// X02 北、協会 Inochi-29 の奥。06OC95980D/E の並木の地表を、明色帯の内側までつなぐ。
+// 既存の植穴間に残る路面色だけを埋める。舗装の目地と東の折れを外し、株・高さ・歩行は保持。
+function northSoil(cells,key){
+ let empty
+ for(let b=2;b<=4;b++)for(let a=0;a<=5;a++){
+  const id=key(a,b),runs=[]
+  for(let j=0;j<40;j++){
+   const z=8*b+.2*j
+   // 東端では盛土の裾が北へ曲がる。斜面より奥の平場、奥の小道は含めない。
+   if(z<16.2)continue
+   const west=z>=24?0:z>=22?24+(24-z)*2.25:z>=20?28.5+(22-z)*2.35:
+    z>=18.1?33.2+(20-z)*3.24:z>=17.55?39.356+(18.1-z)*7.52:43.492+(17.55-z)*1.19
+   const begin=Math.max(0,Math.ceil(5*(west-8*a)-1e-8))
+   const end=Math.min((33.45-.18-z)/.097,43.72+.256*(29.1-z),46.06,45.52+1.51*(z-16.2))
+   const n=Math.min(40,1+Math.floor(5*(end-8*a)+1e-8))
+   for(let i=begin;i<n;i+=16)runs.push(j*40+i+((Math.min(n-i,16)-1)<<11))
+  }
+  if(!runs.length)continue
+  let t=cells.get(id)
+  if(!t){
+   empty??=new Uint8Array(6400)
+   t={x:a*8,z:b*8,shadowOnly:true,data:empty,contact:new Uint8Array(1600)}
+   cells.set(id,t)
+  }
+  const bands=new Uint16Array(runs.length+(t.banks?.length??0))
+  bands.set(runs)
+  // 既存の緑・株元の順を後にし、色の観測済み部分を優先。
+  if(t.banks)bands.set(t.banks,runs.length)
+  t.banks=bands
+ }
+}

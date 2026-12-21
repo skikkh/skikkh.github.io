@@ -33,7 +33,8 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   camera.position.copy(probe)
   const group=new T.Group()
   group.name='null²　固定のホルン・鏡面と駆動膜'
-  const uniforms={...light.uniforms,annexAmount:wrap(0),silverField:wrap(silver),secondaryLED:light.uniforms.hornSignal,logotype:wrap(lettering()),letter:wrap(0),twists:wrap(new T.Vector4()),strokes:wrap(Array.from({length:4},()=>new T.Vector4())),flexion:wrap(Array.from({length:4},()=>new T.Vector4())),localScene:wrap(cube.texture),origin:wrap(probe)}
+  const uniforms={...light.uniforms,annexAmount:wrap(0),silverField:wrap(silver),secondaryLED:light.uniforms.hornSignal,logotype:wrap(lettering()),letter:wrap(0),twists:wrap(new T.Vector4()),eastTwists:wrap(new T.Vector4()),
+    singleTravel:wrap(V()),singleTilt:wrap(V()),strokes:wrap(Array.from({length:4},()=>new T.Vector4())),flexion:wrap(Array.from({length:4},()=>new T.Vector4())),localScene:wrap(cube.texture),origin:wrap(probe)}
   scene.add(group);group.visible=false
   // 近景の切替時は待っている区画だけを離脱させる。通信は一度だけで、全体の停止時には中断。
   // 別の館へ移ったままなら展開済みのバイト列だけを短時間で手放し、立体は作らない。
@@ -127,6 +128,11 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
           if(abs(uv.x-.981)<.012&&abs(uv.y+13.03)<.985)discard;
         }
         bool faceU=abs(dot(normal0.xz,U0))>.703;
+        #ifndef ACTUATOR
+          // 別棟中央とホルン5左の吊り面。境界をまたぐ三角形の隣接部を残す。
+          if(vertical&&!faceU&&abs(uv.y+.039)<.012&&uv.x>.991&&uv.x<2.95&&P.y>2.231&&P.y<4.061)discard;
+          if(vertical&&!faceU&&abs(uv.y-12.106)<.018&&uv.x> -23.&&uv.x< -19.03&&P.y>.25&&P.y<4.468)discard;
+        #endif
         float side=faceU?uv.y:uv.x-1.;
         vec2 local=vec2(side,P.y-.25);
         if(!vertical)local=vec2(uv.y,uv.x-1.);
@@ -134,9 +140,16 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
         if(P.y>8.32||(uv.x< -3.05&&uv.y<-.13&&P.y>4.36))wide=8.057;
         if(uv.x>9.2||uv.y>16.2||P.y<2.28&&uv.y<-.06&&uv.x< -6.)wide=2.016;
         #ifdef ACTUATOR
-          if(faceNumber>2.5){
+          if(faceNumber>2.5&&faceNumber<3.5){
             wide=4.01;
             local=(vec2(uv.x,P.y)-vec2(-5.04,4.33))*wide/vec2(4.05,3.94);
+          }
+          if(faceNumber>4.5){
+            wide=2.016;
+            local=vec2((uv.x-.991)/1.959,(rest.y-2.231)/1.83)*wide;
+          }else if(faceNumber>3.5){
+            wide=4.024;
+            local=vec2((uv.x+23.)/3.97,(rest.y-.25)/4.218)*wide;
           }
         #endif
         #ifndef ACTUATOR
@@ -176,10 +189,12 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
           twist*=.25;
         #endif
         vec3 normal=normalize(normal0+vec3(twist.x*dir.x,twist.y,twist.x*dir.y)*(vertical?1.:.19));
+        #ifndef ACTUATOR
         if(annexAmount>0.&&abs(uv.y-12.106)<.018&&abs(dot(normal0.xz,V0))>.99){
           vec2 slope=annexSlope(vec3(uv.x,P.y,uv.y))*sign(dot(normal0.xz,V0));
           normal=normalize(normal+vec3(slope.x*U0.x,slope.y,slope.x*U0.y));
         }
+        #endif
         vec3 col=reflectCity(P,normal,.26+.45*pow(sideDist,8.));
         vec3 silver=vec3(.489,.519,.56);
         col=mix(silver*.12,col,edge);
@@ -205,7 +220,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
         col+=vec3(.052,.071,.108)*night;
         col+=(vec3(.027,.036,.044)+.014*phase/19.)*night*lower;
         #ifdef ACTUATOR
-          if(faceNumber>2.5){
+          if(faceNumber>2.5&&faceNumber<3.5){
             float dist=abs(fract((P.y-4.33)*1.26904+.5)-.5)*.788;
             float px=max(.0001,fwidth(P.y));
             float part=(1.-smoothstep(.0018,.0032+.6*px,dist))*sat(.0034/px);
@@ -224,7 +239,35 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   })
   const patches=adaptiveSkin(group,mobile,movingMaterial)
   const {reflect}=gallery(scene,light,uniforms,common,ground)
-  let last='',frame=-1
+  let last='',frame=-1,extraSkin=null
+  function makeExtraSkin(){
+    if(extraSkin)return
+    const positions=[],panels=[],indices=[]
+    const norm=.367*.367+.93*.93
+    function grid(panel,n,u0,width,y0,height,v0,slope){
+      const first=panels.length
+      for(let y=0;y<=n;y++)for(let x=0;x<=n;x++){
+        const u=u0+width*x/n,v=v0+slope*x/n
+        positions.push(origin.x+(-.367*u-.93*v)/norm,y0+height*y/n,origin.z+(.93*u-.367*v)/norm)
+        panels.push(panel)
+        if(x<n&&y<n){
+          const i=first+y*(n+1)+x
+          indices.push(i,i+1,i+n+1,i+1,i+n+2,i+n+1)
+        }
+      }
+    }
+    grid(4,mobile?48:96,-23,3.97,.25,4.218,12.106,0)
+    // Fの既存面はu方向に僅かに傾く。外周を固定し、Eと同じ描画にまとめる。
+    grid(5,mobile?24:48,.991,1.959,2.231,1.83,-.038,-.002)
+    const geometry=new T.BufferGeometry()
+    geometry.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+    geometry.setAttribute('panel',new T.Float32BufferAttribute(panels,1))
+    geometry.setIndex(indices)
+    geometry.computeBoundingSphere();geometry.boundingSphere.radius+=.2
+    extraSkin=new T.Mesh(geometry,movingMaterial)
+    extraSkin.name='null² 別棟と吊り面の可動膜（深さ推定）'
+    group.add(extraSkin)
+  }
   function split(items){
     for(const m of items){
       // 60-4。224-0・1で床から離れる西北西の鏡下端。下面と側面の共有位置を一緒に上げる。
@@ -255,6 +298,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
       m.material=[m.material,mirror]
     }
     patches.finish()
+    makeExtraSkin()
     last='';face=0;pending=null
   }
   // 携帯では、表示中の6面を残したまま次の景色を1面ずつ撮る。
