@@ -1,5 +1,5 @@
 import {incandescent} from './fixtures.js'
-import {V,forward,parts,sheet,panes,brushed,axis,studs,meshBatch} from './join.js'
+import {V,forward,parts,sheet,brushed,axis,studs,meshBatch} from './join.js'
 import {ornament} from './ornament.js'
 
 const steel=0x96999f,deep=0x2a2b35,rail=0x41434a,white=0xebeae3,half=Math.PI/2
@@ -61,7 +61,6 @@ function satin(S){
 }
 function frames(S,block,cloth){
   const {box,metal,pipe,beam,lens,print}=S
-  const glass=panes(S,[.106,.217,.328],.271)
   const aqua=incandescent(S.light,[.54,.892,1.],2.77,1.136)
   const brilliant=incandescent(S.light,[.771,.867,1.],3.1,1.24)
   const gleam=meshBatch(S,brilliant)
@@ -96,14 +95,12 @@ function frames(S,block,cloth){
     gleam(y[0],k-.062,y[2]-.371,.097,.014,.165,0xa5cfff)
     beam(y[0],k-.112,y[2]-.366,.114,[.372,.637,2.928],5.897,.72,[0,-1,-.124])
   }
-  const clear=S.light.material(5,null,[.231,.274,.393])
   function entry(left,right,cx,yTop,z,rank){
     const y0=walk(z),opening=rank===0?3.768:rank===1?2.458:2.357
-    const y1=opening+y0,back=z-3.692
+    const y1=opening+y0
     const sides=y=>[left+(cx-left)*(y-y0)/(yTop-y0),right+(cx-right)*(y-y0)/(yTop-y0)]
     const [a,b]=sides(y1),center=(a+b)*.5
-    // 上部の固定ガラスと押縁。台形の両脇に、前室の壁を折り込む。
-    sheet(S,[[a,y1,z-.081],[b,y1,z-.081],[cx,yTop,z-.081]],clear)
+    // 上部の押縁。透明ガラス、開いた扉と奥の室は hall-w03.js が同じ区画と一緒に作る。
     const top=V(cx,yTop,z+.017)
     const h=y1+.356*(yTop-y1)
     const [al,ar]=sides(h)
@@ -113,33 +110,9 @@ function frames(S,block,cloth){
       metal.bar(V(u,y0,z+.025),top,.088,steel)
       sheet(S,[[u,y0,z-.008],[v,y0,z-.008],[v,y1,z-.008]],S.light.material(5,null,[.785,.773,.743]))
       metal(v,opening*.5+y0,z+.008,.088,opening,.158,steel)
-      box(v,opening*.5+y0,(z+back)*.5,.071,opening,z-back,0xc7ccd6)
       block(u,z,v,z,.232)
     }
     block(left,z,right,z,.216)
-    const panels=rank?2:4,pitch=(b-a)/panels
-    box(center,y0-.007,(z+back)*.5,b-a,.031,z-back,0xaba9ad)
-    box(center,y1+.053,(z+back)*.5,b-a,.096,z-back,deep)
-    box(center,.5*opening+y0,back,b-a,opening,.063,0x1b2341)
-    for(let j=0;j<panels;j++){
-      const u=a+(j+.5)*pitch,v=z+.013
-      const q=(j===1||j===2)&&!rank
-      if(q)glass(u,y0+opening*.5,v,pitch-.087,opening-.128,.029,0x9cabad)
-      else box(u,y0+opening*.5,v-.021,pitch-.071,opening-.088,.07,rank?0xccc9c0:0xe3e2dd)
-      for(let s of [-1,1]){
-        metal(u+s*(pitch-.038)*.5,y0+.5*opening,v+.022,.037,opening,.058,steel)
-        metal(u,y0+.5*opening+s*(opening-.075)*.5,v,.99*pitch,.073,.112,steel)
-        if(!q||s!==(j===1?1:-1))continue
-        const x=u+s*(pitch*.5-.149)
-        pipe(x,y0+1.16,v+.124,.038,1.672,.038,0xcbcbcb)
-        for(const lvl of [.414,1.898])pipe(x,y0+lvl,v+.076,.038,.108,.038,steel,0,half)
-      }
-      if(q){
-        box(u,y0+1.13,back+.256,pitch*.64,1.144,.451,0x41485d)
-        gleam(u,y0+1.51,back+.49,pitch*.52,.181,.018,0x919fff)
-        gleam(u,y1-.041,z-1.05,.611,.039,.105,0xd4f1ff)
-      }
-    }
     if(rank!==2){
       const scale=rank===1?.37:1,r1=rank?.188:.305
       const hollow=S.light.material(5,null,[.045,.083,.178])
@@ -158,13 +131,6 @@ function frames(S,block,cloth){
     beam(center,y1-.35,z-.658,.74*(b-a),[1.698,2.594,6.646],4.691,1.174,[0,-.72,-.484],.921)
     beam(center,y1-.221,z+.314,.684*(b-a),[.361,.879,3.14],6.248,.914,[0,-.721,.599])
     beam(center,1.692,z+1.381,.719*(b-a),[.311,.798,2.285],4.36,1.162,[0,.369,-.912])
-    if(!rank){
-      beam(center,1.631,back+.944,1.187,[2.427,4.389,7.198],3.352,.671,[0,-.314,-.981],.677)
-      for(const x of [-1.28,-.674,.674,1.28]){
-        metal(center+x,2.386,back+.054,.068,3.332,.098,0x596679)
-        gleam(center+x,2.644,back+.109,.027,2.317,.023,0x3780db)
-      }
-    }
     for(const [s,u]of [[-1,left],[1,right]]){
       const a=u+s*.073
       const v=rank===2?18.441:17.155
@@ -177,7 +143,7 @@ function frames(S,block,cloth){
   entry(.79,4.034,2.334,9.062,15.068,1)
   entry(10.006,12.473,11.37,10.91,15.024,2)
   for(const [u,z,x,v] of [[-14,14.609,-12.154,17.682],[-12.154,17.682,-11.912,14.663],[-4.143,14.663,-3.484,17.671],[-3.484,17.671,.219,17.666],[.219,17.666,.834,15.069],[4.072,15.071,5.446,17.671],[5.446,17.671,6.018,14.622],[7.711,14.623,9.486,19.633],[9.486,19.633,10.021,15.051],[12.472,15.056,13.219,19.566],[13.219,19.566,14.391,14.637]])block(u,z,x,v,.226)
-  glass.add();gleam.add()
+  gleam.add()
 }
 
 // 帯が並ぶ各列は点群の支点を結んだもの。支点の高さ、ねじれの経過と明暗は動画をもとに近似。
@@ -240,7 +206,10 @@ function podium(S,block){
     base*=.952+.086*sampleGrit.g-.26*lineGas*min(1.,.009/max(.001,.5*(pxGas.x+pxGas.y)));
   `)
   const rect=(x,z,w,d,y1,y2)=>[[x,y1,z],[x+w,y1,z],[x+w,y2,z+d],[x,y2,z+d]]
-  sheet(S,rect(-14.077,11.16,28.499,13.75,walk(11.16),front),deck,.688,'待機列の床')
+  sheet(S,rect(-14.077,14.6,28.499,10.31,walk(14.6),front),deck,.688,'待機列の床')
+  // 扉より奥は、膜の外に残る谷と両脇だけに床を敷く。館内の二重床とは重ねない。
+  for(const edge of [[[-14.077,11.16],[-13.5,11.16],[-13,13.3],[-12.5,14.6],[-14.077,14.6]],[[-4.35,11.78],[-1.58,11.78],[-.65,13.3],[.5,14.6],[-2.6,14.6],[-3.7,13.3]],[[5.6,11.16],[7.1,11.16],[7.5,13.3],[7.95,14.6],[4.05,14.6],[4.65,13.3],[5.45,11.78]],[[13.02,11.16],[14.422,11.16],[14.422,14.6],[13.1,14.6]]])
+    sheet(S,edge.map(([x,z])=>[x,walk(z),z]),deck,.6)
   for(let i=0;i<4;i++){
     const z=24.91+.3255*i,y=(4-i)*front*.25
     sheet(S,rect(-14.077,z,7.154,.3255,y,y),deck,y+.006)
@@ -340,9 +309,14 @@ function podium(S,block){
   block(11.856,29.189,11.761,29.997,.231)
   pebble.end();pipeRing.end();shrubs.end()
 }
+const rearGable=[[2.71,-.011,-18.31],[-11.88,-.011,-18.21],[-11.88,2.75,-18.21],[-11.22,3.96,-18.21],[-6.2,15.87,-18.23],[-6.17,15.93,-18.23],[1.77,4.38,-18.3],[2.71,3.27,-18.31]]
 export function flame(S,block){
-  const cloth=satin(S)
-  parts(S,{cloth})
+  const cloth=satin(S),[mm,idx]=S.surfaces.cloth
+  // 測量モデルの先頭15面は奥の妻面を3.1m窪ませているが、1階平面図では最後の通り芯に妻壁があり、
+  // メイン展示室がそこまで続く。窪みの面を外し、縁の内側の線で妻壁を張る。
+  if(idx.slice(0,45).some(i=>mm[i*3+2]>-15000)||idx.slice(45,48).every(i=>mm[i*3+2]<-15000))throw Error('W03 奥の妻面の面番号を再計測してください')
+  parts({...S,surfaces:{...S.surfaces,cloth:[mm,idx.slice(45)]}},{cloth})
+  sheet(S,rearGable,cloth)
   frames(S,block,cloth)
   podium(S,block)
   ribbons(S,block)

@@ -15,11 +15,38 @@ export function idlePrograms(renderer,scene,camera,T){
   const parallel=renderer.isWebGLRenderer&&renderer.extensions.has('KHR_parallel_shader_compile')
   const gl=renderer.getContext()
   let queue=null,linking=[]
+  // 準備だけした近景が最初の描画前に消えることがある。プログラムを使い終えた時点でも
+  // 並列リンク中なら、移動や建物の入れ替えを待たせず、そのプログラムの破棄だけを遅らせる。
+  function protect(program){
+    const destroy=program.destroy
+    if(typeof destroy!=='function'||!program.program||typeof program.isReady!=='function')return
+    program.destroy=function(){
+      if(!program.program||pending.has(program))return
+      if(gl.isContextLost()||program.isReady())return destroy.call(program)
+      pending.set(program,destroy)
+      if(!retry)retry=setTimeout(drain,24)
+    }
+  }
+  const pending=new Map()
+  let retry
+  function drain(){
+    retry=null
+    for(const [p,destroy]of pending){
+      if(p.program&&!gl.isContextLost()&&!p.isReady())continue
+      pending.delete(p)
+      if(p.program)destroy.call(p)
+    }
+    if(pending.size)retry=setTimeout(drain,40)
+  }
   function compile(list,target){
     const visit=f=>list.forEach(f)
     const before=renderer.getRenderTarget()
     renderer.setRenderTarget(target)
-    try{return [...renderer.compile({traverse:visit,traverseVisible:visit},camera,scene)]}finally{renderer.setRenderTarget(before)}
+    const programs=renderer.info.programs,start=programs.length
+    try{return [...renderer.compile({traverse:visit,traverseVisible:visit},camera,scene)]}finally{
+      if(parallel)for(let i=start;i<programs.length;i++)protect(programs[i])
+      renderer.setRenderTarget(before)
+    }
   }
   // リンクの済んだ材質を外す。途中で解放された材質はプログラムを持たないので、待たずに外れる。
   function settle(list){

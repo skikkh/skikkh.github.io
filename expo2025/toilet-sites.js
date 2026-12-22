@@ -25,7 +25,8 @@ import {southernService} from './southern-service.js'
 import {familyCentres} from './family-centres.js'
 import {marketRooms} from './market-rooms.js'
 import {waterMarket} from './water-market.js'
-const sites=[...stoneEdges,...terraceEdges,...parkEdges,...serviceEdges,...shadeEdges,...budEdges,...windEdges,waterMarket,...marketRooms,...familyCentres,southernService,...serviceEntries,eastRooms,serviceWings,hillRooms,forestRooms,stoneRooms,fukuHall,courtyards,mirage,waterSteps,blocks,clay,fabric,zannen]
+import {serviceWalls} from './service-walls.js'
+const sites=[...stoneEdges,...terraceEdges,...parkEdges,...serviceEdges,...shadeEdges,...budEdges,...windEdges,waterMarket,...marketRooms,...familyCentres,southernService,...serviceEntries,eastRooms,serviceWings,hillRooms,forestRooms,stoneRooms,fukuHall,courtyards,mirage,waterSteps,blocks,clay,fabric,zannen,serviceWalls]
 // 頂点のvenueは照明の区分。ここでは従来と同じメッシュのグループ番号で仕上げを分ける。
 // 以前の文字列差し込みと同じく、複数該当すれば後の定義を先に適用する。
 export const siteFinish=sites.filter(s=>s.finish&&s.groups?.length).reverse().map(s=>

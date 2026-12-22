@@ -165,10 +165,11 @@ export function surveyedUtilities(scene,light,byGroup){
       if(key==='55')hall=trimHallCounter(meshes)
       if(items.has(key))return
       const list=[]
-      for(const [i,parts] of data){
+      for(let [i,parts] of data){
         if(key==='24'&&(i===149||i===151))continue
+        // 東案内所の窓・入口・文字はservice-info-east.js。ここには帯と屋根だけを残す。
+        if(i===99)parts=parts.filter(q=>q.slice(2,q[0]?6:4).every(p=>p[1]>4.2))
         const obj=i===224?hallCounter(light,mat):build(parts,i===102?eastLowLight(light):i===101?northSteel(light):i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
-        if(i===99)obj.add(eastInformation(light))
         if(i===155)obj.add(foodName(light))
         scene.add(obj)
         list.push([i,obj])
@@ -393,51 +394,6 @@ function waterfrontFinish(light){
       }else result=vec3(.646,.656,.636);
     }
   `+end)
-  return m
-}
-
-// 0-2 東案内所。既存庇の下で、3入口に沿った同一の横書き。外から左→右。
-function eastInformation(light){
-  const c=document.createElement('canvas')
-  c.width=1024;c.height=144
-  const ctx=c.getContext('2d')
-  // 地は透明。文字と案内記号のみを既設の帯に重ねる。
-  ctx.fillStyle='#f8f9fb'
-  ctx.beginPath();ctx.arc(61,72,55,0,Math.PI*2);ctx.fill()
-  ctx.textBaseline='middle'
-  ctx.textAlign='center'
-  ctx.fillStyle='#272533'
-  ctx.font='bold 100px serif'
-  ctx.fillText('i',61,78)
-  ctx.fillStyle='#f8f9fb'
-  ctx.font='500 64px "Hiragino Kaku Gothic ProN",sans-serif'
-  ctx.fillText('案 内 所',275,74,238)
-  ctx.font='54px Arial,sans-serif'
-  ctx.fillText('Information Center',744,76,531)
-  const tex=new T.CanvasTexture(c)
-  tex.anisotropy=4
-  const mat=light.material(0,tex,[1,1,1])
-  mat.side=T.FrontSide
-  mat.fragmentShader=mat.fragmentShader.replace('void main(){','void main(){if(texture2D(tex,U).a<.42)discard;')
-  const vertices=[],uv=[],index=[]
-  for(const deg of [11.15,124,212.6]){
-    const angle=deg*Math.PI/180
-    for(let j=0;j<=24;j++){
-      const u=j/24,a=angle-(u-.5)*4.02/10.05
-      const x=499.9103+10.056*Math.cos(a),z=-85.6456+10.056*Math.sin(a)
-      const k=vertices.length/3
-      vertices.push(x,4.45,z,x,5.015,z)
-      uv.push(u,0,u,1)
-      if(j<24)index.push(k,k+2,k+1,k+1,k+2,k+3)
-    }
-  }
-  const g=new T.BufferGeometry()
-  g.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  g.setIndex(index)
-  g.computeVertexNormals()
-  const m=new T.Mesh(g,mat)
-  m.name='東案内所 3入口'
   return m
 }
 

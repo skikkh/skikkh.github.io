@@ -1,5 +1,6 @@
 // 55-1 E52。RL-out05のガラス面、2枚の引戸の見切り、奥の淡い面。
-// 正面のuを左から右へ、dを屋内へ取る。通行範囲と庇は既設のまま。
+// 正面のuを左から右へ、dを屋内へ取る。近景の窓と室内は service-south-east.js が受け持ち、ここの窓は遠景用。
+export const southFront={far:null}
 export function southGlazing(kit,pos){
   const {collide,strip,surface}=kit,trim=0x302d2e
   const bar=(l,r,d,y,Y,b,color=trim,mat='普通')=>strip(pos(l,d),pos(r,d),y,Y,b,color,mat,false)
@@ -8,7 +9,7 @@ export function southGlazing(kit,pos){
     surface([p(l,y),p(r,y),p(r,Y),p(l,Y)],[0,1,2,0,2,3],col,'窓')
   }
   // 旧外装の当たりの4区間。出入口の深さと右奥に続く通路には広げない。
-  for(const [l,r]of [[-4.74,-3.53],[-1.45,.78]])collide(pos(l,.052),pos(r,.052),.108)
+  for(const [l,r]of [[-4.74,.78]])collide(pos(l,.052),pos(r,.052),.108)
   for(const [l,r]of [[-9.03,-4.74],[.78,4.02]])collide(pos(l,0),pos(r,0),.104)
   const bases=[[-9.03,-7.93,-6.87,-5.77,-4.73,-3.53],[-1.45,-.36,.78,1.83,2.93,4.01]]
   for(const xs of bases){
@@ -24,24 +25,25 @@ export function southGlazing(kit,pos){
     bar(l+.034,r-.034,-.008,-.019,.097,.101)
   }
   // 明るい面と暗い矩形は窓の奥。奥行きは各区画の点群にある面の中央値。
-  bar(-.33,.78,.347+.04,.018,2.68,.08,0xc7bca8,'南東の見返し')
-  bar(.78,1.83,.336+.04,.018,2.68,.08,0xc7bca8,'南東の見返し')
-  bar(1.83,2.93,.272+.04,.018,2.68,.08,0xc7bca8,'南東の見返し')
-  bar(2.93,4.01,.300+.04,.018,2.68,.08,0xc7bca8,'南東の見返し')
+  bar(-.33,.78,.347+.04,.018,2.3,.08,0xc7bca8,'南東の見返し')
+  bar(.78,1.83,.336+.04,.018,2.3,.08,0xc7bca8,'南東の見返し')
+  bar(1.83,2.93,.272+.04,.018,2.3,.08,0xc7bca8,'南東の見返し')
+  bar(2.93,4.01,.300+.04,.018,2.3,.08,0xc7bca8,'南東の見返し')
   bar(-.06,.512,.332,.54,1.91,.03,0x292729)
-  // 右端の暗い建具。上下2枚の小さな表示の印刷内容は省く。
-  bar(4.32,4.84,.222,1.562,1.99,.029,0x655e5b)
-  bar(4.29,4.87,.222,.76,1.29,.029,0xaaa6a1)
-  // 開口の奥の引戸。既存のd=1.07の面の手前に下框と中央の継ぎ目を取る。
-  bar(-3.4965,-1.4835,.993,.012,.099,.077)
-  bar(-2.519,-2.461,.993,.099,2.201,.077)
-  bar(-3.4965,-1.4835,.993,2.201,2.297,.077)
+  // 入口の引戸2枚。RL-out05では下框・中央の継ぎ目とも外壁と同じ面にあり、閉じている。
+  for(const [l,r]of [[-3.496,-2.523],[-2.457,-1.484]]){
+    panel(l,r,.006,.13,2.205,0x805f49)
+    bar(l,r,-.012,-.019,.13,.06)
+  }
+  bar(-2.523,-2.457,-.012,-.019,2.205,.06)
+  bar(-3.496,-1.484,-.012,2.205,2.31,.06)
   // 673-0と673-4で確認した入口上の濃色の横枠。
   bar(-3.53,-1.45,-.049,2.349,2.50,.106)
 }
 export function finishSouthGlass(out){
   const group=out.group
-  const pane=group.getObjectByName('窓').material
+  southFront.far=group.getObjectByName('窓')
+  const pane=southFront.far.material
   const reveal=group.getObjectByName('南東の見返し').material
   const before='  if(any(isnan(result))'
   reveal.fragmentShader=reveal.fragmentShader.replace(before,`

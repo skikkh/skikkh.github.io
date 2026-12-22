@@ -363,7 +363,7 @@ function guidePanel(id,scale){
   pen.restore()
  }
  pen.scale(scale,scale)
- if(id===6)listings(pen)
+ if(id===6||id===18)listings(pen)
  else{
   if(id!==15)notices(pen,id)
   appFooter(pen)

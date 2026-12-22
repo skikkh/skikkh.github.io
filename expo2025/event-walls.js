@@ -604,6 +604,8 @@ function westShop({meshes,local,quad,face,info}){
     if(!i||i===6)face(P(x,cap(x)),P(i?27.381:-27.381,low),P(x,low),charcoal)
   }
   for(let i=0;i<6;i++){
+    // 西半分の窓・扉・室内はservice-gate-west.jsが受け持つ。
+    if(i>2)continue
     const l=axes[i]+.473,r=axes[i+1]-.473,s=(r-l)/8
     const slide=i===2||i===3||i===5
     const left=slide?(i===5?5:3):-5
@@ -2452,6 +2454,7 @@ function waterPrint(g,material,info){
   const mask=new T.CanvasTexture(canvas)
   mask.flipY=false;mask.wrapS=T.RepeatWrapping
   material.uniforms.waterInk={value:mask}
+  material.addEventListener('dispose',()=>mask.dispose())
   material.fragmentShader='uniform sampler2D waterInk;\n'+material.fragmentShader.replace('  vec3 base=tint*col;',`
   vec3 base=tint*col;
   if(U.y>=0.){

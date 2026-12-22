@@ -363,6 +363,7 @@ export function japanOutletPrint(light,orders){
  const compact=innerWidth<800||navigator.maxTouchPoints>1
  const face=new T.Mesh(g,m)
  face.name='E10 公式ショップの三言語と四つの価格表'
+ m.addEventListener('dispose',()=>tex.dispose())
  face.userData.group=46
  let state=0
  face.onBeforeRender=(_r,_s,camera,_g,active)=>{

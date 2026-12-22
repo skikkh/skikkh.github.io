@@ -429,7 +429,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     freeMeshes(g.hi,renderer);g.hi=null;g.lo.forEach(m=>m.visible=true)
     lastShadow=-10
   }
-  function install(g,meshes,gateLight,italia,singaporeVisit,hallModules,studios){
+  const serviceGroups=new Set(['0','1','44','55'])
+  function install(g,meshes,gateLight,italia,singaporeVisit,hallModules,studios,visitorServices){
     utilities.install(g.key,meshes)
     if(g.key==='31')spanish.split(meshes)
     if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
@@ -557,6 +558,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       g.lifeVisit=lifeEntrance(meshes,light,hill,gateLight)
       meshes.push(jellyVerge(T,light))
     }
+    visitorServices?.(g.key,meshes,light,mobile)
     studios?.(g.key,meshes,light,terrainMap)
     if(hallModules)halls.attach(g.key,hallModules,{meshes,light,renderer,mobile,terrainMap})
   }
@@ -608,13 +610,14 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         const singaporeVisit=g.key==='76'?(await import('./singapore-visit.js')).singaporeVisit:null
         if(singaporeVisit&&(signal.aborted||!selected.includes(g))){freeMeshes(meshes,renderer);continue}
         const studios=g.key==='61'?(await import('./satellite-studios.js')).satelliteStudios:g.key==='88'?(await import('./satellite-west.js')).satelliteWest:null
+        const visitorServices=serviceGroups.has(g.key)?(await import('./visitor-services.js')).visitorServices:null
         const pendingHalls=halls.prepare(g.key)
         const hallModules=pendingHalls&&await pendingHalls
-        if((hallModules||studios)&&(signal.aborted||!selected.includes(g))){
+        if((hallModules||studios||visitorServices)&&(signal.aborted||!selected.includes(g))){
           if(meshes.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
           freeMeshes(meshes,renderer);continue
         }
-        install(g,meshes,gateLight,italia,singaporeVisit,hallModules,studios)
+        install(g,meshes,gateLight,italia,singaporeVisit,hallModules,studios,visitorServices)
         // 近景のプログラムと画像の準備が済むまで遠景を残す。差し替えた瞬間に描画が止まらないようにする。
         if(!firstView)await rest.arrive(meshes,post.rt,signal,images)
         attach(g,meshes)

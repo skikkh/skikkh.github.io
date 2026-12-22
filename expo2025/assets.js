@@ -1,5 +1,8 @@
 // 変換/版指定.mjs で生成
 const hashes={
+  "model/hall-w03-media.webp": "baac3626bf",
+  "model/hall-w03-walls.webp": "7fdea96397",
+  "model/hall-w03-right.webp": "c5d81ad165",
   "model/grove-6_m5.dat": "db4c03555a",
   "model/grove-5_m5.dat": "48fb519e0d",
   "model/grove-8_m2.dat": "c7381b4e9a",

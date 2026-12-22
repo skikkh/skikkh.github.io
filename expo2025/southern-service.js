@@ -16,7 +16,8 @@ const low=u=>(3.24655-.14025*u-2.7)/.53017
 const corner=u=>3.646-.909*u
 const cross=(3.646-(3.24655-2.7)/.53017)/(.909-.14025/.53017)
 const foot=u=>Math.min(corner(u),low(u))
-const wall=0x685955,plaster=0xb1a59b,trim=0x302d2e
+// 外壁と軒裏は黒い塗装。RL-out05の軒裏(13,13,20)、左端の壁(33,33,43)。
+const wall=0x2b2b31,plaster=0x26262b,trim=0x1d1d20
 function build(scene,light,ground){
   const kit=workbench(scene,light,'トイレ併設棟 E52',295,189,51,ground)
   const {front,side}=elevation(kit,{pos})
@@ -30,9 +31,9 @@ function build(scene,light,ground){
     const a=stations[i],b=stations[i+1]
     const top=u=>point(u,edge(u),4.637)
     const bottom=u=>point(u,foot(u),height(u,foot(u)))
-    face(point(a,rim(a),4.642),point(b,rim(b),4.642),top(b),top(a),0x5d5856)
+    face(point(a,rim(a),4.642),point(b,rim(b),4.642),top(b),top(a),0x34343a)
     face(top(a),top(b),bottom(b),bottom(a),plaster)
-    face(point(a,foot(a),2.7),point(b,foot(b),2.7),point(b,11.58,2.7),point(a,11.58,2.7),0x94877d)
+    face(point(a,foot(a),2.7),point(b,foot(b),2.7),point(b,11.58,2.7),point(a,11.58,2.7),0x242429)
     if(a===cross)kit.surface([bottom(a),bottom(b),point(b,foot(b),2.7)],[0,1,2],wall,'外壁')
     else if(a>cross)face(bottom(a),bottom(b),point(b,foot(b),2.7),point(a,foot(a),2.7),wall,'外壁')
   }
@@ -46,21 +47,22 @@ function build(scene,light,ground){
   }
   front(left+.012,-9.03,.052,null,4.63,wall,.108,'外壁')
   southGlazing(kit,pos)
-  for(const [a,b,d] of [[-3.53,-1.45,1.07],[4.02,5.51,.275]]){
+  // 点群で奥行1.07mに出た面は、引戸のすぐ奥に立つ灰色の衝立だった。引戸は外壁と同じ面で閉じる。
+  for(const [a,b,d] of [[4.02,5.51,.275]]){
     const h=a<0?2.315:2.075
     for(const x of [a,b])side(x,-.03,d,null,h,trim,.067,'鋼板')
-    front(a,b,d,null,h,a<0?0x8b705e:0x3c3532,.077,a<0?'窓':'普通')
+    front(a,b,d,null,h,0x222226,.077,'普通')
     front(a,b,d*.5,h,h+.054,trim,d+.06,'鋼板')
     if(h<2.3)front(a,b,.055,h+.054,2.312,wall,.11,'外壁')
   }
   front(-9.03,5.51,.012,2.27,2.349,trim,.138,'普通')
-  front(5.51,6.534,.061,null,2.7,0x50413d,.123,'外壁')
+  front(5.51,6.534,.061,null,2.7,0x2a2a2f,.123,'外壁')
   // 右端の通路。袖は検出できた端まで。11.58 mの折れとその先の断片をつながない。
-  side(6.534,0,9.91,null,2.7,0x473635,.112)
-  side(9.38,-4.91,11.68,null,2.7,0x473635,.109)
-  front(6.39,7.45,11.58,null,2.7,0x564140,.119,'普通')
-  front(9.38,right-.008,-4.91,null,2.7,0x483837,.118,'普通')
-  kit.slab([pos(6.53,0),pos(9.38,0),pos(9.38,11.58),pos(6.53,11.58)],-.034,.008,0x564e48,'床')
+  side(6.534,0,9.91,null,2.7,0x2a2a2f,.112)
+  side(9.38,-4.91,11.68,null,2.7,0x2a2a2f,.109)
+  front(6.39,7.45,11.58,null,2.7,0x2a2a2f,.119,'普通')
+  front(9.38,right-.008,-4.91,null,2.7,0x2a2a2f,.118,'普通')
+  kit.slab([pos(6.53,0),pos(9.38,0),pos(9.38,11.58),pos(6.53,11.58)],-.034,.008,0x6c7077,'床')
   // 屋根と建具の間の端。既存の長手の壁はそのまま使う。
   side(left+.049,rim(left),.097,null,4.64,wall,.097,'外壁')
   const out=finish(kit.end())
@@ -71,7 +73,7 @@ function build(scene,light,ground){
     if(u<left+.2||u>9.36||d<rim(u)-1.06)return false
     if(d<-.12)return true
     if(u>6.54&&d<10.07)return true
-    return u> -3.51&&u< -1.47&&d<1.05
+    return false
   }
   return out
 }

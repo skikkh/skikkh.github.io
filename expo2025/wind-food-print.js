@@ -288,6 +288,7 @@ export function windFoodSheet(meshes,light,frame,venue,name,width,height,draw,sh
  g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(xyz.length/3).fill(venue),1))
  g.computeVertexNormals();g.computeBoundingSphere()
  const tex=new T.Texture(),m=light.material(10,tex,[1,1,1])
+ m.addEventListener('dispose',()=>tex.dispose())
  m.fragmentShader=m.fragmentShader.replace('if(any(isnan(result))',`
    result=.42*result+base*vec3(.61,.578,.532)*(.97+.03*power);
    if(any(isnan(result))`)
