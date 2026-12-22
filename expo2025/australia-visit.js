@@ -4,6 +4,7 @@
 import * as T from './lib/three.module.min.js'
 import {attachDetail,releaseChildren} from './detail-assets.js'
 import {vert,varying,air} from './light.js'
+import {cueForecourt,surfField,coastFunctions,stagePicture,forecourtFinish} from './australia-scene.js'
 import {australiaStage,stageLight} from './australia-stage.js'
 
 const X=-102.96172333,Z=-254.71366882,C=-.99433920747,S=.10625133529
@@ -435,7 +436,8 @@ function projection(kind,mobile){
    ellipse(x,y,r*1.4,r*.56,'#7dc2ea',-.22);ellipse(x-r*1.5,y+1,r*.36,r*.76,'#4d96cc')
   }
  }else{
-  // 舞台表示は会期映像575秒のロゴ画面。
+  // 会期映像575秒のロゴと波の描画に使うデータを同じテクスチャに収める。
+  c.save();c.scale(.5,.5)
   c.fillStyle='#f4f0ef';c.fillRect(0,0,W,H)
   c.save();c.translate(512,0);c.scale(.66,1);c.translate(-512,0)
   const dots=['#e00040','#ff5427','#ffb800','#34b7c8','#143581']
@@ -446,7 +448,8 @@ function projection(kind,mobile){
   }
   for(let i=0;i<16;i++)ellipse(512+184*cos(i*tau/16),253+184*sin(i*tau/16),11+i%3*5,11+i%3*5,dots[i%5])
   c.textAlign='center';c.fillStyle='#30384e';c.font='76px Arial';c.fillText('AUSTRALIA',512,557)
-  c.font='34px Arial';c.fillText('EXPO 2025 OSAKA, KANSAI',512,607);c.restore()
+  c.font='34px Arial';c.fillText('EXPO 2025 OSAKA, KANSAI',512,607);c.restore();c.restore()
+  surfField(c,rand,benches)
  }
  const t=new T.CanvasTexture(canvas)
  t.wrapS=T.RepeatWrapping
@@ -471,6 +474,7 @@ function surface(light,kind,mobile){
    vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
    return mix(mix(seed(i),seed(i+vec2(1,0)),f.x),mix(seed(i+vec2(0,1)),seed(i+vec2(1)),f.x),f.y);
   }
+  ${kind==='stage'?coastFunctions:''}
   void main(){
    if(P.y<captureFloor)discard;
    float id=floor((U.x+.2)*.5),nightfall=max(night,after);
@@ -601,7 +605,11 @@ if(k.y< -2.+(22.-k.x)*1.53)p.x=k.x+ray.x*depth;
     c+=vec3(.01,.08,.19)*pow(1.-abs(n.y*eye.y),3.);
    }
    ${kind==='stage'?`
+   float showAge=max(0.,time-forecourtStart);
+   float redPhase=smoothstep(4.50,8.99,showAge);
+   vec3 washTone=mix(vec3(.196,.93,.456),vec3(.974,.142,.451),redPhase);
    ${stageLight}
+   ${forecourtFinish}
    if(id==21.){
     // 軒裏と舞台を囲む曲壁。縁に近いほど庭からの光を強くし、夜は膜の照り返しを含める。
     float ambient=smoothstep(-9.,.5,f.y);
@@ -613,8 +621,24 @@ if(k.y< -2.+(22.-k.x)*1.53)p.x=k.x+ray.x*depth;
     vec3 pink=vec3(.638,.116,.318)+vec3(.124,.052,.126)*ambient;
     pink=mix(pink,vec3(.641,.548,.785),fromScreen*.92);
     pink+=vec3(.123,.066,.144)*pool*smoothstep(5.13,7.42,h);
-    c=mix(soft,pink+vec3(.12,.031,.063)*spot,nightfall);
+    vec3 warmGreen=mix(vec3(.618,.731,.553),vec3(.47,.825,.679),ambient);
+    warmGreen=mix(warmGreen,vec3(.445,.629,.838),.91*fromScreen);
+    vec3 bounced=mix(warmGreen,pink,redPhase);
+    float canopyShade=smoothstep(-7.5,-.3,f.y);
+    vec3 porcelain=soft*(.826+.148*canopyShade)+vec3(.063,.074,.089);
+    c=mix(porcelain,bounced+washTone*spot*.079,nightfall);
     c*=.75+.25*smoothstep(0.,.65,h);
+    // 左右の投影は曲壁の色に加える。壁から離れた円形部材にすると足元に影が出てしまう。
+    if(h>3.37&&h<5.53&&abs(n.y)<.4){
+     vec2 d=f.x<12.?f-vec2(3.95,-3.38):f-vec2(21.58,-4.62);
+     vec2 tangent=f.x<12.?vec2(.464,-.886):vec2(.692,.722);
+     vec2 q=vec2(dot(d,tangent),h-4.45)/2.06+.5;
+     if(dot(d,d)<1.18&&all(lessThan(abs(q-.5),vec2(.456)))){
+      // 隣の白い面が縮小時の補間で入らないよう、投影側だけ読み出す階層を指定する。
+      vec3 ring=textureLod(display,vec2(.5)+.5*q,1.7).rgb;
+      c+=ring*mix(.098,.94,nightfall);
+     }
+    }
     if(h>7.42&&abs(n.y)>.98){
      // 平天井の細い板目地。幕・トラスと接するところは光を落とす。
      vec2 grid=abs(fract((f+vec2(.57,.02))/vec2(1.211,2.42))-.5);
@@ -647,18 +671,33 @@ if(k.y< -2.+(22.-k.x)*1.53)p.x=k.x+ray.x*depth;
     if(length((v-vec2(1.52,.714))*vec2(.86,1.68))<.71)c=vec3(.984,.62,.031);
     if(length(v-vec2(3.71,.43))<.98)c=vec3(.819,.079,.052);
     c*=mix(.84,.69,nightfall);
-    c+=vec3(.33,.045,.095)*nightfall;
+    c+=washTone*.32*nightfall;
    }
-   if(id==32.)c=mix(vec3(.77,.78,.79),vec3(1.46,1.35,1.29),nightfall);
+   if(id==32.)c=mix(vec3(.69,.72,.75),vec3(1.26,1.65,1.94),nightfall);
    if(id==30.){
     c=col*(.68+.15*abs(n.y)+.085*field(vec2(f.x,f.y)*44.))*(1.-.53*nightfall);
     c+=nightfall*vec3(.12,.023,.04);
+   }
+   if(id==59.){
+    vec2 plank=f-vec2(17.2,5.5);
+    float radius=length(plank),across=atan(plank.y,plank.x);
+    float fiber=field(vec2(radius*9.,across*731.));
+    float growth=sin(across*910.+4.3*fiber+1.2*sin(radius*12.));
+    c=col*(.68+.23*abs(n.y)+.067*fiber+.031*growth)+vec3(.117,.081,.069)*abs(n.y);
+    c=mix(c,c*(.36+.44*washTone)+vec3(.116,.081,.052),nightfall);
    }
    if(id==23.){
     vec3 refl=reflect(-eye,n);
     float gloss=pow(max(dot(n,normalize(eye+vec3(-.22,.72,.68))),0.),42.);
     c=col*(.45+.48*max(.0,n.y*.59+n.z*-.45+.47))*mix(1.,.48,nightfall)+vec3(.38*gloss);
     c+=.21*atmosphere(refl)*smoothstep(.1,.81,refl.y);
+    if(h<1.64&&f.x>16.7&&f.y<1.){
+     float stripe=exp(-abs(refl.y-.208)*11.4);
+     float ground=.28+.39*smoothstep(-.15,.14,refl.y);
+     vec3 steel=mix(vec3(.47,.433,.382),vec3(.782,.862,.951),smoothstep(.0,.48,refl.y));
+     c=col*(ground+.24*gloss)+steel*(.163+.417*stripe);
+     c=mix(c,c*.36+washTone*(.236+.472*stripe)+vec3(.031,.084,.138)*abs(refl.y),nightfall);
+    }
    }
    if(id==19.){
     float shade=mix(smoothstep(-3.,8.,f.y),.15,nightfall);
@@ -670,11 +709,28 @@ if(k.y< -2.+(22.-k.x)*1.53)p.x=k.x+ray.x*depth;
     float feet=min(length((f-vec2(24.61,15.52))*vec2(1.6,.74)),length((f-vec2(28.11,10.96))*vec2(2.6,1.68)));
     c*=.57+.43*smoothstep(.44,1.48,feet);
     c*=.86+.14*smoothstep(0.,.32,abs(distance(f,vec2(12.84,-6.15))-4.18));
-    if(distance(f,vec2(17.18,5.51))<3.89)c*=.86;
-    float belt=abs(length(f-vec2(17.2,5.5))-3.74);
-    if(f.y>6.65)c*=.83+.17*smoothstep(.05,.46,belt);
-    c=mix(c,vec3(.36,.14,.17)+.23*c,nightfall);
-    c+=vec3(.29,.096,.12)*nightfall*exp(-.022*dot(f-vec2(12.,-2.),f-vec2(12.,-2.)));
+
+    vec2 stageDist=f-vec2(13.,-2.);
+    float bounce=exp(-.013*dot(stageDist,stageDist));
+    // 指定写真の影の折れ点 (612,769) を路面に逆投影し、右手と庇側の縁を別々に取る。
+    vec2 rim=f-vec2(9.69,2.64);
+    float rimDist=min(rim.y-.208*rim.x,rim.x-.125*rim.y);
+    float noon=smoothstep(-.046,.045,rimDist)*smoothstep(.01,.56,sun.y);
+    float lit=1.-smoothstep(.0,.13,abs(rimDist));
+    float resin=.48+.51*field(f*59.)+.15*field(f*145.);
+    vec3 ground=mix(c*vec3(1.23,1.32,1.45),vec3(.951,.835,.709)*(.899+.131*resin),.84*noon);
+    ground*=.97+.035*resin-.006*lit;
+    vec3 fill=mix(vec3(.61,.447,.303),vec3(.714,.167,.348),redPhase);
+    c=mix(ground,.137*c+fill*(.399+.77*bounce)*(.865+.23*resin)+vec3(.092,.133,.167)*bounce,nightfall);
+    vec2 seat=(f-vec2(11.2,2.))/vec2(12.,9.);
+    if(all(greaterThan(seat,vec2(.01)))&&all(lessThan(seat,vec2(.99)))){
+     float contact=textureLod(display,vec2(.5+.5*seat.x,.5-.5*seat.y),0.).r;
+     c*=.17+.83*contact;
+    }
+    float toe=length((f-vec2(8.762,-3.51))*vec2(.88,1.));
+    toe=min(toe,length((f-vec2(17.239,-3.67))*vec2(.88,1.)));
+    c*=.54+.46*smoothstep(.28,.75,toe);
+    c*=.59+.41*smoothstep(.06,.32,abs(distance(f,vec2(12.84,-6.15))-4.24));
    }
    `:''}
    ${kind==='print'?`
@@ -743,10 +799,11 @@ if(k.y< -2.+(22.-k.x)*1.53)p.x=k.x+ray.x*depth;
     c=mix(c,texture2D(reefArch,reef+.027*field(reef*18.)+.006*field(reef*91.)).rgb*(.76+.6*ray),archLight);
     c*=mix(1.,grain,smoothstep(.24,.68,1.-uv.y+archLight));
    }`:kind==='stage'?`
-   if(id==17.)c=texture2D(display,uv).rgb*(.84-.17*nightfall);
+   ${stagePicture}
    `:''}
    gl_FragColor=vec4(haze(c,P),1.);
   }`})
+ if(kind==='stage')material.uniforms.forecourtStart={value:0}
  if(plate)material.addEventListener('dispose',()=>{plate.dispose();arch?.dispose()})
  return material
 }
@@ -1096,26 +1153,45 @@ function canopy(b){
 function stage(b){
  const {face,beam}=b
  // 曲面の鉛直断面。元の舞台、スロープと手すりは残す。
- const arc=[[7.56,-6.25,4.59],[8.13,-6.6,5.21],[8.75,-6.93,5.54],[9.4,-7.2,5.62],[10.08,-7.44,5.68],[10.78,-7.61,5.76],[11.5,-7.74,5.85],[12.24,-7.82,5.86],[12.98,-7.83,5.9],[13.72,-7.78,5.89],[14.45,-7.68,5.85],[15.16,-7.52,5.82],[15.86,-7.3,5.76],[16.52,-7.05,5.68],[17.16,-6.74,5.56],[17.76,-6.4,5.26],[18.33,-6.01,4.59]]
+ function curve(points,from,to){
+  const out=points.slice(0,from)
+  for(let i=from;i<to;i++){
+   const a=points[Math.max(i-1,from)],b=points[i],c=points[i+1],d=points[Math.min(i+2,to)]
+   out.push(b)
+   for(const t of [1/3,2/3])out.push(b.map((v,j)=>
+    v+.5*t*(c[j]-a[j]+t*(2*a[j]-5*v+4*c[j]-d[j]+t*(3*(v-c[j])+d[j]-a[j])))))
+  }
+  return out.concat(points.slice(to))
+ }
+ const arc=curve([[7.56,-6.25,4.59],[8.13,-6.6,5.21],[8.75,-6.93,5.54],[9.4,-7.2,5.62],[10.08,-7.44,5.68],[10.78,-7.61,5.76],[11.5,-7.74,5.85],[12.24,-7.82,5.86],[12.98,-7.83,5.9],[13.72,-7.78,5.89],[14.45,-7.68,5.85],[15.16,-7.52,5.82],[15.86,-7.3,5.76],[16.52,-7.05,5.68],[17.16,-6.74,5.56],[17.76,-6.4,5.26],[18.33,-6.01,4.59]],0,16)
+ let length=0
+ const fraction=arc.map(([u,d],i)=>{
+  if(i)length+=hypot(u-arc[i-1][0],d-arc[i-1][1])
+  return length
+ })
  for(let i=1;i<arc.length;i++){
   const a=arc[i-1],z=arc[i]
   function panel([u,d,h],top){return [u,top?h-.099:.697,d+.064]}
-  const uv=([u,d,h],top)=>[(u-7.56)/10.77,top?(h-.795)/5.12:.003]
-  face(0xffffff,[panel(a,0),panel(z,0),panel(z,1),panel(a,1)],17,[uv(a,0),uv(z,0),uv(z,1),uv(a,1)])
+  const uv=(j,top)=>[fraction[j]/length,top?(arc[j][2]-.795)/5.12:.003]
+  face(0xffffff,[panel(a,0),panel(z,0),panel(z,1),panel(a,1)],17,[uv(i-1,0),uv(i,0),uv(i,1),uv(i-1,1)])
   const rim=([u,d,h])=>[u,h+.025,d+.114]
-  face(0xffdf90,[panel(a,1),panel(z,1),rim(z),rim(a)],2)
+  face(0xffdf90,[panel(a,1),panel(z,1),rim(z),rim(a)],57)
  }
  // パネルに対し約20〜34cm前に出る縁。PLATEAUの曲面の前端に沿わせる。
- const lip=[[6.569,-5.358,.034,4.663],[7.088,-5.739,.034,5.46],[7.54,-6.024,.034,5.89],[7.556,-6.036,4.589,5.9],[7.796,-6.173,4.925,6.04],[8.11,-6.35,5.202,6.2],[8.474,-6.525,5.394,6.29],[8.844,-6.7,5.499,6.39],[9.487,-6.946,5.636,6.511],[10.155,-7.147,5.729,6.604],[10.722,-7.282,5.784,6.66],[11.542,-7.422,5.843,6.722],[12.253,-7.479,5.878,6.761],[12.968,-7.497,5.897,6.78],[13.683,-7.452,5.878,6.757],[14.39,-7.367,5.854,6.71],[15.087,-7.225,5.819,6.639],[15.767,-7.043,5.768,6.557],[16.425,-6.818,5.678,6.46],[17.059,-6.544,5.549,6.354],[17.664,-6.235,5.264,6.241],[18.033,-6.017,4.987,6.13],[18.384,-5.79,4.588,5.94],[18.39,-5.786,.034,5.93],[18.778,-5.52,.034,5.573],[19.283,-5.121,.034,4.662]]
+ const lip=curve([[6.569,-5.358,.034,4.663],[7.088,-5.739,.034,5.46],[7.54,-6.024,.034,5.89],[7.556,-6.036,4.589,5.9],[7.796,-6.173,4.925,6.04],[8.11,-6.35,5.202,6.2],[8.474,-6.525,5.394,6.29],[8.844,-6.7,5.499,6.39],[9.487,-6.946,5.636,6.511],[10.155,-7.147,5.729,6.604],[10.722,-7.282,5.784,6.66],[11.542,-7.422,5.843,6.722],[12.253,-7.479,5.878,6.761],[12.968,-7.497,5.897,6.78],[13.683,-7.452,5.878,6.757],[14.39,-7.367,5.854,6.71],[15.087,-7.225,5.819,6.639],[15.767,-7.043,5.768,6.557],[16.425,-6.818,5.678,6.46],[17.059,-6.544,5.549,6.354],[17.664,-6.235,5.264,6.241],[18.033,-6.017,4.987,6.13],[18.384,-5.79,4.588,5.94],[18.39,-5.786,.034,5.93],[18.778,-5.52,.034,5.573],[19.283,-5.121,.034,4.662]],3,22)
  for(let i=1;i<lip.length;i++){
   const a=lip[i-1],z=lip[i]
   const outer=([u,d,l,h],t)=>[u,t?7.49:h,d+(t?-1.31:0)]
   face(0xe2dfd9,[outer(a,0),outer(z,0),outer(z,1),outer(a,1)],21)
-  const front=([u,d,l,h],k=0)=>[u,k?h+.018:l,d+.043]
-  face(0xffefc8,[front(a),front(z),front(z,1),front(a,1)],21)
-  if(i>=4&&i<=22){
-   const rear=([u,d,l])=>[u,l-.019,d-.34]
-   face(0xffcd77,[front(a),front(z),rear(z),rear(a)],2)
+  const front=([u,d,l,h],k=0)=>[u,k?h+.018:l-.037,d+.046]
+  face(0xffefc8,[front(a),front(z),front(z,1),front(a,1)],56)
+  const outline=(q,k)=>[q[0],q[3]+k,q[1]+.055]
+  face(0xdacfac,[outline(a,-.04),outline(z,-.04),outline(z,-.015),outline(a,-.015)],57)
+  if(i>=4&&i<lip.length-3){
+   const edge=(q,k)=>[q[0],q[2]+k,q[1]+.056]
+   face(0xffedc5,[edge(a,.005),edge(z,.005),edge(z,.042),edge(a,.042)],57)
+   const rear=([u,d,l])=>[u,l-.081,d-.356]
+   face(0xffcd77,[front(a),front(z),rear(z),rear(a)],57)
   }
  }
  for(const [u,d]of [[7.55,-6.04],[18.38,-5.79]])beam([u,d-.23],[u,d+.05],.082,.06,4.54,0xffdf90,2)
@@ -1211,7 +1287,7 @@ function outsideQueue(b){
   const p=(i,t)=>[17.2+(r+t)*cos(i),5.5+(r+t)*sin(i)]
   for(let i=0;i<n;i++){
    const j=a+(z-a)*(i+.5)/n
-   beam(p(j,-.283),p(j,.283),(z-a)*r/n-.009,.868,.027,[0xbd8052,0xbb7b49,0xaa6d44,0x9d6239][i%4],30)
+   beam(p(j,-.283),p(j,.283),(z-a)*r/n-.009,.868,.027,[0xbc8662,0xcea17c,0xc18d6b,0xab7656][i%4],59)
   }
  }
 }
@@ -1219,21 +1295,6 @@ function court(b){
  // 前庭と舞台周囲。09–13秒の入口手前の黒い床は別仕上げ。
  b.floor([[.05,.14],[3,.14],[4.95,-4.3],[7,-6.02],[18.28,-5],[23.72,-2.35],[25.58,0],[33.51,0],[33,12.29],[25.5,21.83],[16,25.11],[9.7,24.38],[3.94,13.98]],.032,0xe0c39c,19)
  b.floor(gate,.058,0x292634)
- // 左右の扉上の円環の照射。
- function emblem(x,y,z,angle){
-  const v=(a,r,h=0)=>[x+r*cos(a)*cos(angle)+h*sin(angle),y+r*sin(a),z+r*cos(a)*sin(angle)-h*cos(angle)]
-  for(let j=0;j<3;j++)for(let i=0;i<36;i++){
-   if(j===2&&i<14)continue
-   const a=i*tau/36,d=tau/36,r=.079+.123*j
-   b.face([0xffbb75,0xf99063,0xf05d8b][j],[v(a,r),v(a+d,r),v(a+d,r+.068),v(a,r+.068)],1)
-  }
-  for(let i=0;i<11;i++){
-   const a=i*tau/11,p=v(a,.539)
-   const path=Array.from({length:10},(_,j)=>p.map((x,k)=>x+v(j*tau/10,i%2?.048:.081)[k]-v(0,0)[k]))
-   b.face([0xFFC84E,0xFB7348,0x71C6D4][i%3],path,1)
-  }
- }
- emblem(3.95,4.46,-3.38,-1.08);emblem(21.58,4.44,-4.62,.81)
 }
 
 export function australiaVisit(meshes,light,renderer,mobile,ring){
@@ -1253,7 +1314,7 @@ export function australiaVisit(meshes,light,renderer,mobile,ring){
   cuts.forEach((i,j)=>{I[i*3+2]=show?I[i*3+1]:save[j]})
   g.index.needsUpdate=true
  }
- let shell,rooms=false
+ let shell,tickStage,rooms=false
  function make(parent,name,outside,kind,...steps){
   const b=builder(outside)
   for(const fn of steps)fn(b,mobile)
@@ -1292,6 +1353,7 @@ export function australiaVisit(meshes,light,renderer,mobile,ring){
     }))
    }
    shell=make(arch,'舞台と軒裏・前庭',true,'stage',stage,equipment,court,canopy,outsideQueue,letters,...(animals?[animals.draw]:[]))
+   tickStage=cueForecourt(shell,light)
    if(arch.userData.coarseEnd){
     arch.geometry.setDrawRange(arch.userData.coarseEnd,Infinity)
     shell.material.addEventListener('dispose',()=>arch.geometry.setDrawRange(0,Infinity))
@@ -1302,6 +1364,7 @@ export function australiaVisit(meshes,light,renderer,mobile,ring){
    }
    shell.material.addEventListener('dispose',()=>releaseChildren(shell,renderer))
   }
+  if(close)tickStage()
   const visit=close&&p.y<11&&r<27&&q> -6&&q<36&&d<(rooms?16:13)
   if(visit&&!rooms){
    make(shell,'前室とユーカリの森',false,'print',portals,land,panels)
@@ -1313,6 +1376,6 @@ export function australiaVisit(meshes,light,renderer,mobile,ring){
   if(!visit&&rooms){
    releaseChildren(shell,renderer);openings(false);rooms=false
   }
-  if(!close){releaseChildren(arch,renderer);shell=null}
+  if(!close){releaseChildren(arch,renderer);shell=null;tickStage=null}
  }
 }

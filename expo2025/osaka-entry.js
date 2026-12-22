@@ -11,7 +11,7 @@ const O=V(337.88,0,-185.15),D=V(14.74,0,9.01).normalize(),F=V(-D.z,0,D.x)
 const E=(u,y,v)=>set(O,y).addScaledVector(D,u).addScaledVector(F,v)
 const local=p=>[(p.x-O.x)*D.x+(p.z-O.z)*D.z,(p.x-O.x)*F.x+(p.z-O.z)*F.z]
 const wood=1,metal=2,lit=3,tile=4,core=5,brushed=6,white=0xeeeae4,grey=0x8c9093
-const cypress=0xbb7641,lightWood=0xdfad77,steel=0x949898,black=0x342e2b
+const cypress=0xbb7641,lightWood=0xf2bc82,steel=0x949898,black=0x342e2b
 const left=v=>-.20-.118*v-.0197*v*v
 // 図2 (246,234),(314,217),(290,311) に一番近い既存の下弦材に柱心を合わせる。
 // 順に (1053–1058), (1042–1261), (1013–1208)。平面補正は 7,109,3mm。
@@ -211,6 +211,8 @@ function exterior(B,G,words){
  // 竣工写真の庇、開いた2枚と固定ガラス。透過部の奥に旧壁は残さない。
  const beam=(x,y,v,w,h,t,c,k)=>box(B,E(x,y,v),D,w,h,t,c,k)
  const cols=[-.135,1.315,2.925,4.467,5.953]
+ for(const x of cols)beam(x,4.253,.009,.052,1.196,.014,0x736f63,brushed)
+ for(const h of [3.793,4.819])beam(2.91,h,.044,6.078,.02,.043,0x798073,metal)
  for(const x of cols){
    beam(x,4.266,.105,.078,1.298,.167,rim)
    if(x<4||x>5)beam(x,1.788,.107,.099,3.576,.162,rim)
@@ -218,7 +220,7 @@ function exterior(B,G,words){
  for(const y of [3.663,4.89])beam(2.914,y,.105,6.179,y>4?.084:.239,.184,rim)
  for(let j=1;j<cols.length;j++){
    const l=cols[j-1],r=cols[j]
-   G.sheet(E(l,0,.075),E(r,0,.075),3.756,4.892,0x60564b,0,.53)
+   G.sheet(E(l,0,.075),E(r,0,.075),3.756,4.892,0x829286,0,.37)
    if(j<=2)G.sheet(E(l,0,.078),E(r,0,.078),.03,3.61,0x65716f,0,.24)
  }
  beam(2.936,.012,.084,6.16,.021,.186,grey)
@@ -228,7 +230,16 @@ function exterior(B,G,words){
    const u=dir(p,q),normal=V(-u.z,0,u.x)
    for(const h of [.107,3.472])B.beam(set(p,h),set(q,h),.122,.075,rim)
    for(const v of [p,q])box(B,set(v,1.798),u,.074,3.451,.075,rim)
-   G.sheet(p,q,.109,3.46,0x849497,0,.15)
+   G.sheet(p,q,.109,3.46,0x9faea4,0,.193)
+   for(const h of [.327,1.786,3.154]){
+     B.rod(set(p,h-.086),set(p,h+.086),.049,0xc5c6c3,brushed,9)
+     B.rod(set(p,h+.081),set(p,h+.092),.052,0x696b68,metal,9)
+   }
+   const start=mix(p,q,.187),end=E(x+.297,3.557,.142)
+   box(B,set(start,3.462),u,.393,.066,.104,0xb8b6af,brushed)
+   B.rod(set(start,3.501),end,.011,0x999795,metal)
+   for(const h of [.166,3.402])B.beam(set(p,h),set(q,h),.012,.079,0x969891)
+   B.rod(set(q,.064),set(q,.152),.018,0x8c8983,metal,6)
    for(const side of [-1,1]){
      const m=mix(p,q,.842),a=m.clone().addScaledVector(normal,.081*side)
      B.rod(set(a,.82),set(a,1.48),.018,steel,brushed,9)
@@ -237,13 +248,18 @@ function exterior(B,G,words){
  }
  beam(2.904,5.562,.815,7.057,.126,1.743,0xb98b64)
  beam(2.904,5.509,1.661,7.063,.067,.042,0xd3b695)
+ for(let j=0;j<44;j++)beam(-.561+j*.161,5.494,.811,.004,.009,1.642,0x805d44)
+ for(const x of [1.31,4.47]){
+   B.rod(E(x,5.48,.776),E(x,5.506,.776),.067,0x938778,metal,10)
+   B.rod(E(x,5.478,.776),E(x,5.482,.776),.053,0xfff0d2,lit,10)
+ }
  B.sheet(E(-.13,0,0),E(5.99,0,0),4.921,5.548,cypress,wood,0,6.12)
- B.sheet(E(-.13,0,0),E(5.99,0,0),5.59,11.77,0x413d35,metal)
+ B.sheet(E(-.13,0,0),E(5.99,0,0),5.59,11.77,0x707c78,metal)
  for(let j=0;j<=4;j++)beam(-.095+j*1.512,8.654,.046,.058,6.20,.125,0x4d4944)
  for(const y of [6.09,7.024,7.411,11.71])beam(2.914,y,.066,6.09,.049,.113,0x494745)
  B.sheet(E(5.99,0,0),E(7.189,0,0),0,11.77,cypress,wood,5.99,7.189)
  // 水盤側。奥の低い透過帯・縦方立・上のガラスを分ける。
- B.sheet(E(7.189,0,-.314),E(17.276,0,-.314),4.214,11.76,0x32322c,metal)
+ B.sheet(E(7.189,0,-.314),E(17.276,0,-.314),4.214,11.76,0x83978a,metal)
  B.sheet(E(17.276,0,-.314),E(17.276,0,0),0,11.77,cypress)
  B.sheet(E(7.189,0,-.314),E(7.189,0,0),0,11.77,cypress)
  B.quad(E(7.189,11.76,-.314),E(17.276,11.76,-.314),E(17.276,11.77,0),E(7.189,11.77,0),0x999084)
@@ -251,7 +267,7 @@ function exterior(B,G,words){
    const x=7.189+1.6811*i
    beam(x,5.88,.027,.078,11.76,.179,0x302f2c)
    if(i===6)continue
-   for(const [h,t,col,opacity]of [[.08,1.78,0x60584b,.29],[1.78,11.76,0x658388,.67]]){
+   for(const [h,t,col,opacity]of [[.08,1.78,0x8f947d,.322],[1.78,11.76,0x8aab9a,.56]]){
      G.sheet(E(x,0,-.036),E(x+1.6811,0,-.036),h,t,col,0,opacity)
    }
  }
@@ -452,7 +468,7 @@ function atrium(B,G,mobile,upperFaces,partitions){
  const first=arc[0],last=arc.at(-1)
  upperBand(B,arc,upperFaces)
  B.sheet(first,last,4.389,9.32,lightWood,wood,0,first.distanceTo(last))
- plate(B,.014,arc,0x8d8583,tile)
+ plate(B,.014,arc,0xd5cbc0,tile)
  // 吹き抜けの縁は図3。3本のらせんと接する箇所は実径に合わせて逃がす。
  const edgePoints=[[238,227],[242,211],[255,199],[273,193],[295,197],[312,207],[331,223],[345,244],[357,265],[360,283],[354,305],[340,319],[322,326],[304,326],[290,322],[274,314],[259,301],[247,283],[238,258],[235,244]]
  const edge=new T.CatmullRomCurve3(edgePoints.map(([x,z])=>room(x,0,z)),true).getPoints(96).slice(0,-1)
@@ -474,23 +490,25 @@ function atrium(B,G,mobile,upperFaces,partitions){
  }
  const deckY=5.08
  plate(B,deckY,arc,0xd9ae83,core,[edge])
- plate(B,4.393,arc,0xbc844c,core,[edge])
+ plate(B,4.393,arc,0xd29e6b,core,[edge])
  const guard=a=>stairCenters.every(p=>p.distanceTo(a)>2.056)
  for(let j=0;j<edge.length;j++){
    const a=edge[j],b=edge[(j+1)%edge.length]
    const t=dir(a,b),inside=V(-t.z,0,t.x)
    B.sheet(a,b,4.393,deckY,lightWood,wood,j*.82,(j+1)*.82)
+   const lip=q=>set(q,4.413).addScaledVector(inside,.016)
+   B.beam(lip(a),lip(b),.037,.064,0xffefcd,lit)
    B.beam(set(a,4.446),set(b,4.446),.018,.031,0xffe5b3,lit)
    partitions[1].push([a,b])
    if(!guard(mix(a,b,.5)))continue
-   G.sheet(a,b,deckY,deckY+1.22,0x8ca49a,0,.212)
+   G.sheet(a,b,deckY,deckY+1.22,0xbad9c3,0,.142)
    B.beam(set(a,deckY+.027),set(b,deckY+.027),.063,.059,grey)
    for(const y of [.694,.938,1.216]){
      const v=inside.clone().multiplyScalar(y>1?.001:-.071)
      B.rod(set(a,deckY+y).add(v),set(b,deckY+y).add(v),.019,0xb4b4ae,brushed,6)
      if(y<1)B.rod(set(a,deckY+y),set(a,deckY+y).add(v),.016,grey,metal,5)
    }
-   B.rod(set(a,deckY),set(a,deckY+1.22),.008,0x516359,metal,4)
+   B.rod(set(a,deckY),set(a,deckY+1.22),.008,0x73897c,metal,4)
  }
  B.elevation(null);G.elevation(null)
  for(let i=0;i<3;i++)spiral(B,i,mobile)
@@ -549,6 +567,17 @@ export function osakaEntry(group,light,mobile,words,upperFaces){
    const b=batch(),g=batch()
    fn(b,g)
    const list=[b.build(group,solid,name)]
+   if(name==='E02 アトリウムとらせん柱'){
+     const g=list[0].geometry
+     const {position,color,uv}=g.attributes
+     const C=new Float32Array(color.array.length)
+     for(let i=0;i<position.count;i++){
+       const y=position.getY(i),type=uv.getX(i)
+       const amount=type===7?1.36:type===1||type===5?1.06+.26*T.MathUtils.smoothstep(y,4,12):type===4?1.094:1
+       for(let j=0;j<3;j++)C[i*3+j]=color.array[i*3+j]*amount/255
+     }
+     g.setAttribute('color',new T.BufferAttribute(C,3))
+   }
    if(g.index.length){
      const m=g.build(group,glass,name+' ガラス')
      light.cutouts.push({m,mat:glass,cutout})

@@ -196,6 +196,128 @@ function builder(){
   return {quad,face,block,mesh}
 }
 
+// E11-01、RL-out06。2025年6月29日の紙面。二基の両面で同じ一枚を使う。
+function hallProgramme(scale){
+  const canvas=document.createElement('canvas')
+  canvas.width=420*scale;canvas.height=594*scale
+  const p=canvas.getContext('2d')
+  p.scale(scale,scale)
+  const paper='#f9f9f7',blue='#0d55a2',red='#bf243d',ink='#14171e'
+  const rect=(x,y,w,h,color)=>{p.fillStyle=color;p.fillRect(x,y,w,h)}
+  const shape=(color,path)=>{p.fillStyle=color;p.fill(new Path2D(path))}
+  const spot=(x,y,r,color)=>{p.beginPath();p.arc(x,y,r,0,Math.PI*2);p.fillStyle=color;p.fill()}
+  function text(word,x,y,h,w,color=ink,weight=700){
+    p.fillStyle=color
+    p.font=weight+' '+h+'px Arial, "Hiragino Sans", "Noto Sans JP", sans-serif'
+    p.save()
+    p.translate(x,y)
+    p.scale(w/Math.max(.01,p.measureText(word).width),1)
+    p.fillText(word,0,0)
+    p.restore()
+  }
+  function star(x,y,r){
+    p.beginPath()
+    for(let i=0;i<10;i++){
+      const a=i*Math.PI/5,d=i%2?r*.413:r
+      p.lineTo(x+d*Math.sin(a),y-d*Math.cos(a))
+    }
+    p.closePath();p.fillStyle=red;p.fill()
+  }
+  rect(0,0,420,594,paper)
+  const shadow=p.createLinearGradient(0,0,0,29)
+  shadow.addColorStop(0,'#555861');shadow.addColorStop(.66,'#8a8e96');shadow.addColorStop(.72,paper)
+  rect(0,0,420,29,shadow)
+  text('本日開催のイベント',82,61,28.5,252)
+  text('Today’s Event',95,95,31,225)
+  text('EXPOホール「シャインハット」',110,117,16,195,blue,500)
+  text('EXPO Hall “Shining Hat”',103,139,18,206,blue,500)
+  text('「',17,159,11,10);star(32,154.5,6)
+  text('」は、予約なしでも楽しめるイベントです。',39,159,10.7,232)
+  star(32,170.5,5.8);text(':Events without reservation',39,174,10.2,145)
+  rect(16,182,386,26,blue)
+  text('イベント名',126,198,9.3,49,paper)
+  text('開始時間',292,198,9.3,41,paper)
+  text('終了時間',351,198,9.3,41,paper)
+  p.beginPath()
+  for(const x of [16,283,340,402]){p.moveTo(x,182);p.lineTo(x,435)}
+  for(const y of [182,208,246,282,318,353,435]){p.moveTo(y===246||y===318?283:16,y);p.lineTo(402,y)}
+  p.strokeStyle='#222933';p.lineWidth=.5;p.stroke()
+  text('大阪桐蔭高等学校吹奏楽部　特別公演inEXPO',32,228,10.8,240)
+  text('OSAKA TOIN High School SymphonicBand',35,254,11.2,232)
+  text('inEXPO',35,268,11.2,41)
+  star(30,293.5,6.8)
+  text('世界中から集めた作品集',40,298,10.6,128)
+  text('PROJECTION MAPPING',40,314,11.7,143)
+  star(30,326.5,6.8)
+  text('Works of global creators',39,331,10.4,131)
+  text('“PROJECTION MAPPING”',37,347,11.7,155)
+  star(23,364.5,6.8)
+  text('光と音とテクノロジーの織りなすスペクタクルショー',33,369,9,247)
+  text('One World, One Planet.',34,385,11.7,144)
+  star(23,394,6.8)
+  text('A Spectacular Show Combining Light, Sound, and',33,399,9,229)
+  text('Technology',33,412,9,53)
+  text('“One World, One Planet.”',31,427,12,157)
+  const times=[['11:00','13:00'],['14:30','16:30'],['19:30','19:50'],['20:10','20:30'],['19:57','20:05']]
+  for(const [i,pair] of times.entries()){
+    const y=[231,268,305,342,399][i]
+    for(let j=0;j<2;j++){
+      const x=287+59*j
+      if(i<4)text(i%2?'②':'①',x,y,13,13)
+      text(pair[j],x+(i<4?13:6),y,12.5,34)
+    }
+  }
+  text('※　イベントは、天候等により、予告なく変更または中止となる場合がございます。',18,468,9.3,374)
+  text('※ The titles and event contents are currently planned and may be subject to change',18,484,8.7,376)
+  text('without notice.',30,495,8.7,67)
+  // 赤と青の地紋。扉側の正面写真を四辺で補正し、下辺の輪郭を個別に取る。
+  const sky='#1c5da9',hot='#d32639',grey='#dde1df'
+  p.save();p.translate(0,506);p.scale(.5,.5)
+  shape(grey,'M0 47C16 23 23 8 57 16Q84 -1 123 30T176 40Q215 26 219 7C256 -19 261 24 304 9S348 -1 362 22C391 49 399 12 422 29L453 73Q472 12 504 10L542 20L566 6L631 2Q637 28 679 42Q698 5 734 18Q758 30 791 19L839 32V148Q824 170 759 160C731 127 718 172 681 160L611 149L484 160L392 125L342 159L278 150L202 137L164 157L83 142L42 165L3 153Z')
+  shape(sky,'M0 51C6 25 30 32 35 54Q36 79 15 103Q0 93 0 65Z M49 48Q46 7 65 1Q85 -8 101 14C114 41 134 -1 157 12Q174 25 152 34Q129 49 156 48C183 42 184 80 157 71Q143 71 127 85L157 92Q177 102 165 118Q154 131 127 116L105 157L77 124L100 110Q113 78 83 81Z M26 160Q31 151 55 152T89 138L83 162Z')
+  shape(hot,'M56 21Q65 35 82 33Q103 25 95 52Q95 66 83 72Q109 57 126 71C171 77 151 111 135 122Q133 154 155 155L181 163L87 162Q87 130 61 142C28 144 30 113 49 106Q75 94 54 74C40 61 45 40 56 21Z')
+  spot(85,103,19,paper)
+  shape(sky,'M91 85Q111 96 99 115Q85 127 88 105Z M178 61Q185 48 202 47Q203 30 214 34Q235 42 223 55L201 60Q198 75 178 72Z M175 131Q181 143 193 151L205 145L196 135Z M164 153Q174 144 189 163H167Z')
+  shape(hot,'M178 129Q191 123 208 141Q202 160 178 129Z M225 116Q233 110 233 125C269 140 242 155 252 163H216C197 148 226 136 225 116Z')
+  shape(sky,'M182 88C203 74 214 89 227 53Q232 22 269 36Q284 52 297 30C312 2 340 -13 358 10C366 39 315 51 329 84Q334 103 361 93C357 121 341 125 339 146Q295 151 292 116Q281 107 262 118C231 123 222 90 201 118L182 109Z')
+  shape(hot,'M243 0H259Q270 0 268 14C267 33 296 23 277 44C264 48 263 29 248 27Q216 20 243 0Z M295 27Q312 3 321 23C330 3 352 -11 360 11Q365 35 331 23Q319 49 295 27Z M235 53Q255 44 264 62L261 95L235 80Z M285 48C319 38 274 63 332 92L358 93C356 74 374 70 384 86Q393 114 361 105Q351 106 345 124L327 103Q286 130 287 92Q263 59 285 48Z M179 91Q190 100 206 105Q193 130 179 118Z M331 154C324 136 353 107 371 150L370 164H331Z')
+  shape(sky,'M268 162Q283 143 279 126Q285 111 290 139T322 158Z M371 26C381 37 400 22 405 44Q406 67 377 56L388 77Z M386 164L404 147L419 164Z')
+  shape(sky,'M430 34C410 33 412 5 428 5C451 3 448 24 456 21Q470 12 493 20Q507 22 516 10C539 -8 557 24 544 37Q532 51 508 34C478 18 530 81 480 76Q445 70 474 97C500 72 529 103 512 117L448 125Q417 98 441 54Q447 35 430 34Z')
+  shape(hot,'M425 154C413 136 440 99 469 111Q512 119 479 134Q442 112 459 153Q442 136 425 154Z M481 148Q504 148 508 132Q518 118 537 126Q538 141 516 164H495Z M521 105Q523 93 542 76Q509 53 542 52L556 59C561 46 577 47 580 65Q583 76 591 95Q586 123 553 120Q518 125 521 105Z')
+  shape(paper,'M552 67Q562 56 563 87Q562 107 541 95Z M294 50Q321 47 319 88Q299 69 294 50Z M458 39Q475 69 443 58Z')
+  shape(sky,'M592 1L602 0Q595 28 632 14L635 22Q605 22 626 49L621 54Q595 28 590 61L581 62Q602 18 572 27L567 20L589 19Z M552 164Q571 155 583 142Q602 126 600 163Z M663 55L702 34L688 62Q662 106 646 80Z M689 73Q675 92 696 109L679 136Q655 104 689 73Z M613 100C659 76 646 116 635 131L687 129Q637 153 614 130Z')
+  shape(hot,'M604 79L635 64Q656 65 642 80Z M604 97L639 89Q626 111 604 97Z M621 151Q644 124 663 136Q676 118 695 104Q716 95 696 121Q674 137 680 145L662 162L641 150Z M701 30Q713 20 738 35Q763 16 795 24L818 70C841 111 790 142 777 118Q769 113 783 89Q814 51 770 57Q739 66 737 89Q722 55 701 74L688 58Z M726 162Q728 108 767 122Q778 124 797 163Z')
+  shape(sky,'M775 22Q822 15 830 60L794 54Q742 97 777 105Q740 120 735 91L720 107L730 143L756 116Q770 93 782 91L818 80Z M811 164Q784 137 817 125Q834 124 835 163Z')
+  for(const [x,y,r,col] of [[7,39,7,paper],[8,39,3,sky],[144,26,6,paper],[17,134,18,hot],[23,126,7,paper],[24,127,3,hot],[199,2,3,hot],[213,11,5,hot],[399,129,15,sky],[401,122,5,paper],[460,123,5,paper],[529,28,9,paper],[531,32,4,sky],[567,61,4,paper],[604,29,5,paper],[653,57,11,hot],[780,25,10,paper],[781,21,5,sky],[827,137,7,paper],[828,136,3,sky],[654,153,7,hot],[157,153,5,hot]])spot(x,y,r,col)
+  p.restore()
+  return canvas
+}
+
+function hallPaper(print,light){
+  const texture=new T.Texture()
+  const compact=innerWidth<800||navigator.maxTouchPoints>1
+  const mat=light.material(10,texture,[1,1,1])
+  mat.side=T.FrontSide
+  const mesh=print.mesh(mat,'E11-01 案内2基の本日開催のイベント')
+  const eye=new T.Vector3()
+  let last=0
+  mesh.onBeforeRender=(_renderer,_scene,camera,_geometry,active)=>{
+    if(active!==mat)return
+    eye.setFromMatrixPosition(camera.matrixWorld)
+    const enter=last>1?4.7:3.45
+    const close=hallStands.some(([x,z])=>Math.hypot(x-eye.x,.73-eye.y,z-eye.z)<enter)
+    const scale=close?(compact?3:4):1
+    if(scale===last)return
+    if(last)texture.dispose()
+    texture.image=hallProgramme(scale)
+    texture.anisotropy=compact?4:8
+    texture.needsUpdate=true
+    last=scale
+  }
+  return mesh
+}
+
+
 export function hallCounter(light,mat){
   const body=builder(),print=builder()
   const {face,block,quad}=body, trim=0x23242a,wall=0x544f52
@@ -308,8 +430,8 @@ export function hallCounter(light,mat){
     if(mat===text&&!atlas.image)lettering(atlas)
   }
   main.add(panel)
-  // E11-01 87-0・1。会期の可動看板。足・天端の投影から推定。本文と下部の図柄は判読保留。
-  const stands=builder()
+  // E11-01の2基、RL-out06の対向面。足と開き止め、紙面の縦横を別々に取る。
+  const stands=builder(),papers=builder()
   for(const [x,z,r,w,h,b] of hallStands){
     const c=Math.cos(r),s=Math.sin(r),a=w/2
     for(const side of [-1,1]){
@@ -320,8 +442,7 @@ export function hallCounter(light,mat){
       for(const u of [-a+.017,a-.017])stands.block(at,u-.017,u+.017,0,h,-.018,.018,0xfbfbfc)
       for(const y of [0,.22*h,h-.03])stands.block(at,-a+.034,a-.034,y,y+.03,-.016,.016,0xf7f8fa)
       stands.block(at,-a+.034,a-.034,.22*h+.03,h-.03,-.012,.012,0xe7eaf0)
-      // 逐字確認できていない本文は保留。青い帯は撮影側だけ。低い横桟と側面の開き止め。
-      if(side>0)stands.face(at,-a+.035,a-.035,.72*h,.752*h,.013,0x89abc7)
+      papers.face(at,-a+.035,a-.035,.22*h+.03,h-.03,.0138,0xffffff,[0,0,1,1])
       for(const u of [-a+.016,a-.016]){
         stands.block(at,u-.018,u+.018,0,.015,-.02,.02,0x898f94)
         stands.block(at,u-.009,u+.009,.145,.163,-b*.452,.003,0xb6bec5)
@@ -329,6 +450,7 @@ export function hallCounter(light,mat){
     }
   }
   main.add(stands.mesh(light.material(14,null,[1.23,1.22,1.21],true),'E11-01 立看板2基'))
+  main.add(hallPaper(papers,light))
   main.visible=false
   return main
 }

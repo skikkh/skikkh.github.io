@@ -186,10 +186,14 @@ function entranceBeads(meshes,light,panes,base,origin,z,c,s,k){
    float shade=.68+.18*n.y+.14*max(dot(n,sun),0.);
    // 既設の投光帯と同じ境界にそろえる。上側ほど照度が下がる。
    float u=dot(P.xz-vec2(-286.45,15.12),vec2(.07565,.997132));
-   vec3 band=mix(vec3(.878,.968,1.),vec3(.066,.94,.243),smoothstep(-3.17,-1.89,u));
-   band=mix(band,vec3(1.,.022,.026),smoothstep(1.96,3.13,u));
+   vec3 band=mix(vec3(.70,.745,.76),vec3(.13,.60,.24),smoothstep(-3.17,-1.89,u));
+   band=mix(band,vec3(.74,.09,.085),smoothstep(1.96,3.13,u));
    float up=.56+.62*(1.-smoothstep(.24,7.88,P.y));
-   c=mix(vec3(.82,.823,.804)*shade,band*up*(.49+.25*shade),on);
+   // 4月29日の夜の映像2.00秒。投光は足元から見付けの正面に当たり、見込みと室内側は室内の桃色の照り返しだけ。戸口まわりも弱い。
+   float front=smoothstep(.25,.85,dot(n.xz,vec2(-.997132,.07565)));
+   float portal=smoothstep(-.35,.1,u)*(1.-smoothstep(3.6,4.05,u))*(1.-smoothstep(2.7,3.3,P.y));
+   vec3 spill=vec3(.36,.135,.185)*(.62+.38*shade);
+   c=mix(vec3(.82,.823,.804)*shade,mix(spill,band*up*(.49+.25*shade)+spill*.22,front*(1.-.72*portal)),on);
   }else if(U.x>1.5){
    float outside=smoothstep(-.3,.12,dot(cameraPosition.xz-vec2(-286.45,15.12),vec2(-.997132,.07565)));
    float ground=smoothstep(.01,.153,-r.y);

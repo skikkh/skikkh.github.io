@@ -1,3 +1,6 @@
+import {eastRoad,roadwayLimits} from './bus-east-road.js'
+import {eastShuttle} from './bus-east.js'
+import {eastGroups} from './bus-east-group.js'
 import {busStops} from './bus-stops.js'
 import {avenueFittings} from './avenue-fittings.js'
 import {taxiAccess} from './taxi-access.js'
@@ -95,36 +98,11 @@ function paving(group,light){
  strip(m.舗装開始,m.西の舗装端,outer,partition,0)
  strip(m.舗装開始,m.西の舗装端,partition,inner,1)
  strip(m.西の舗装端,m.西広場,outer,inner,0)
- // 構内バス道路の内側は歩道よりも大きな半径で曲がる。内縁のDEM折点で独立させる。
- const start=stations[7].s,end=stations[19].s
+ // 駅裏の黄線と乗車側の路肩は bus-east-road.js で引く。歩道外側の幹線は維持。
+ const [first,last]=roadwayLimits
  const bus=(a,b,w)=>strip(a,b,inner,p=>p(w,0,true),2,.011)
- bus(m.内側金網,start,7.45)
- bus(end,m.分岐,8.3)
- const path=[at(start)(7.45,0,true),...[
-   [603.309,-323.082],[593.31,-331.209],[587.842,-334.905],[583.661,-336.561],
-   [579.207,-337.688],[576.627,-338.096],[573.601,-338.128],[570.654,-337.629],
-   [566.922,-336.657],[562.459,-334.55],[559.716,-332.844],[554.219,-328.054],
-   [551.213,-325.205],[542.779,-314.848],[539.941,-311.144]
- ].map(([x,z])=>V(x,0,z)),at(end)(8.3,0,true)]
- let u=0
- const len=path.slice(1).reduce((v,p,i)=>v+p.distanceTo(path[i]),0)
- const samples=path.map((p,j)=>{
-   if(j)u+=p.distanceTo(path[j-1])
-   const dir=path[Math.min(path.length-1,j+1)].clone().sub(path[Math.max(0,j-1)]).normalize()
-   const near=p.clone().add(V(-dir.z,0,dir.x).multiplyScalar(7.45+.85*u/len))
-   return [start+(end-start)*u/len,j===0?inner(at(start)):j===path.length-1?inner(at(end)):near,p]
- })
- function busPoint(d,i){
-   const j=Math.min(samples.length-2,Math.max(0,samples.findLastIndex(([k])=>k<=d)))
-   return samples[j][i].clone().lerp(samples[j+1][i],(d-samples[j][0])/(samples[j+1][0]-samples[j][0]))
- }
- const ticks=[...new Set([...along(start,end),...samples.map(a=>a[0])])].sort((a,b)=>a-b)
- for(let j=1;j<ticks.length;j++){
-   const a=ticks[j-1],b=ticks[j]
-   if(b-a<.001)continue
-   strip(a,b,inner,(_,d)=>busPoint(d,1),5,.009)
-   strip(a,b,(_,d)=>busPoint(d,1),(_,d)=>busPoint(d,2),2,.011)
- }
+ bus(m.内側金網,stations[first].s,7.45)
+ bus(stations[last].s,m.分岐,8.3)
  // 外周道路の標準断面は車道15m、両脇は各7.5m（歩道と自転車道の合計）。
  strip(m.外壁端,1171.31,outer,(p,d)=>p(d<180?-15.5:d<m.分岐?-15:-8),3,.01)
  strip(m.西通路,1294.65,outer,p=>p(1.42),6,.023)
@@ -379,13 +357,15 @@ export function outerWalk(scene,light){
    group.add(plot);plot.add(near)
    const bar=batch(plot,metal,box),post=batch(plot,metal,pipe),wire=batch(near,metal,box)
    const top=batch(plot,brass,cap),cone=batch(plot,paint,shape),cyan=batch(plot,paint,blue),contact=contacts(near)
-   build({bar,post,wire,top,cone,blue:cyan,contact,stop,near,plot})
+   const parts={bar,post,wire,top,cone,blue:cyan,contact,stop,near,plot}
+   build(parts)
    for(const [put,tag] of [[top,'金色の頭部'],[bar,'横桟・基礎'],[post,'鋼管・手摺'],[wire,'網線'],[cone,'反射コーン'],[cyan,'青コーン']]){
      const g=put.add();g.name=tag
      if(!g.count)g.removeFromParent()
    }
    const shade=contact.add()
    if(!shade.count)shade.removeFromParent()
+   parts.fitFloor?.(plot)
    const bounds=new T.Box3().setFromObject(plot)
    plots.push({plot,near,bounds})
  }
@@ -395,6 +375,9 @@ export function outerWalk(scene,light){
  section('外周・道路照明柱',streetPosts)
  avenueFittings(section,light)
  busStops(section,light)
+ eastRoad(section,light)
+ eastShuttle(section,light,cones)
+ eastGroups(section,light)
  section('東広場臨時動線',S=>{
    portable(S,east(71.7,86),east(71.7,155.4))
    portable(S,east(71.7,155.4),east(-64.9,155.4))

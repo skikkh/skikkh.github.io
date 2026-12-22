@@ -45,23 +45,6 @@ export function rayLanding({quad,point,mark,width75,height,last,top,landing,end,
  box(-2.46,-1.75,-.006,.05,3.29,3.55,0x334947)
  mark(12)
  face(-2.449,-1.761,.04,1.775,3.506,0x0a6d70)
- // 上階の枠と欄間。開放時の両扉は縦枠側へ回し、踊り場からの通路を空ける。
- const l=-.074,r=1.408,mid=.667,sill=4.583,lintel=6.677
- mark(11)
- face(-.66,l,sill,7.648,top-.084,0x53555b)
- face(r,1.94,sill,7.648,top-.084,0x53555b)
- face(l,r,lintel,7.648,top-.074,0x616068)
- mark(8)
- for(const s of [-.639,l,r,1.919])box(s-.036,s+.036,sill,7.65,top-.096,top+.046,0xc4c2bd)
- box(-.66,1.94,lintel-.016,lintel+.062,top-.088,top+.021,0xc5c3be)
- box(-.66,1.94,7.61,7.676,top-.091,top+.024,0xb9b6b2)
- for(const s of [l+.045,r-.045]){
-   for(const t of [top-.075,top-.71])box(s-.022,s+.022,sill+.014,lintel-.013,t-.024,t+.024,0xd9d6d0)
-   for(const y of [sill+.031,lintel-.049])box(s-.022,s+.022,y-.024,y+.024,top-.69,top-.1,0xd0cfc9)
-   const dir=s<mid?1:-1,k=s+dir*.06
-   box(k-.016,k+.016,5.4,5.54,top-.66,top-.63,0x514f4e)
-   box(k-.018,k+.018,5.46,5.49,top-.65,top-.48,0xa19d95)
-   for(const y of [5.665,6.385])box(s-.012,s+.012,y,y+.114,top+.04,top+.057,0x857e77)
- }
- box(l,r,sill,sill+.016,top-.086,top+.053,0x858584)
+ // 上階の扉は建物の壁面に平行で、階段の向きとは約34度ずれる。枠・欄間・扉は ray-dining.js の entrance が受け持つ。
+ mark(0)
 }

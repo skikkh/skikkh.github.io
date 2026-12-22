@@ -63,7 +63,7 @@ export function measuredPlants(T,scene,mat){
  function workspace(size){
    return {pos:new Float32Array(size),rgb:new Uint8Array(size),xyz:new Int16Array(size)}
  }
- function shape(n,code,far,wind=null){
+ function shape(n,code,far,wind=null,base=null){
    const row=wind||(n>=trees.length?allStems[n-trees.length]:null),plot=row?(wind?.[6]===35?undefined:row[7]):openPlots[n-2],id=row?row[3]:trees[n][3]
    // 先行の株数が異なる場合もこの3株の葉と下草の並びを保つ。
    const southSeat=id===5448||id===5450||id===5451
@@ -226,6 +226,9 @@ export function measuredPlants(T,scene,mat){
        const last=ids.at(-1)
        const rr=kids.length===1?r:Math.min(r,pts[child][2]*1.22)
        const m=far?3:rr>.029?10:rr>.013?7:rr>.007?5:plot||row?3:4
+       // 実測樹の根元は幹の測点と地面の照会位置が異なる。株を動かさず、最下段の円周だけを斜面へつなぐ。
+       // 光の広場の三株は独立した遊具用の植込みの高さで取り付け済み。
+       const foot=base?.park?.stemHeight&&pts[k][0]===65535&&id!==4741&&id!==4748&&id!==4749
        let u
        const first=used/3
        const nodes=ids.map((i,j)=>{
@@ -248,10 +251,36 @@ export function measuredPlants(T,scene,mat){
          for(let l=0;l<m;l++){
            const a=l*tau/m,spoke=u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v,Math.sin(a))
            const variation=1+.21*(rand()-.5)+.078*Math.sin(6*a+j*.19+child)
-           const next=point(center.clone().addScaledVector(spoke,radius*(.95+.1*rand())),bark,variation*(center.y<.08?.52:1))
+           const q=center.clone().addScaledVector(spoke,radius*(.95+.1*rand()))
+           if(foot&&!j){
+             const level=base.park.stemHeight(base.x+q.x,base.z+q.z),h=level-base.y
+             // 地表から見える隙間を塞ぐ。深く埋まる側も次の節との間隔を保つ。
+             const cap=nodes[1].y-profile[1]*Math.hypot(tangent.x,tangent.z)*1.06-.014
+             // 急な下りの三角断面では谷側の節を浅く差し、斜辺の埋め込み過ぎを避ける。
+             if(q.y>h-.025)q.y=h-(m===3&&level>0&&h<-.065&&q.y>h ? .007 : .029)
+             else if(q.y<h-.075)q.y=Math.max(q.y,Math.min(h-.048,cap))
+           }
+           const next=point(q,bark,variation*(center.y<.08?.52:1))
            if(j){
              const b=l===m-1?next+1-m:next+1
              ix.push(next-m,b-m,next,next,b-m,b)
+           }
+         }
+       }
+       if(foot&&m===3){
+         // 中景の長い辺が小さな谷をまたぐ場合は、辺の途中も土に接するようにする。
+         for(let l=0;l<m;l++){
+           const i=3*(first+l),k=3*(first+(l+1)%m)
+           let d=0
+           for(const t of [.25,.5,.75]){
+             const s=1-t
+             const level=base.park.stemHeight(base.x+pos[i]*s+pos[k]*t,base.z+pos[i+2]*s+pos[k+2]*t)
+             // 盛土の端は舗装の23mm下に回り込んでいる。
+             d=Math.max(d,pos[i+1]*s+pos[k+1]*t+base.y-level+(level===0 ? .025 : .016))
+           }
+           if(d>0)for(const j of [i+1,k+1]){
+             pos[j]-=d
+             xyz[j]=Math.round(pos[j]*unit)
            }
          }
        }

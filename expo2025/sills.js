@@ -1,3 +1,4 @@
+import {indiaFrontBlocked} from './india-front.js'
 import {coastThreshold} from './capulana.js'
 import {villagePassageBlocked,villagePassageLevel} from './village-passage.js'
 import {northBlocked} from './market-north.js'
@@ -11,6 +12,7 @@ import {luxAnnexBlocked} from './lux-annex.js'
 import {pavilionLimits} from './pavilion-limits.js'
 import {kansaiSidesBlocked} from './kansai-sides.js'
 import {kansaiAnnexBlocked} from './kansai-annex.js'
+import {kansaiHallBlocked,kansaiHallLevel} from './kansai-hall.js'
 import {coBeingFeetBlocked} from './co-being-feet.js'
 import {serviceBayBlocked} from './service-bay.js'
 import {villageEavesBlocked} from './village-eaves.js'
@@ -457,6 +459,9 @@ export async function sills(scene,light,letters,ring,low,mobile){
     for(const fn of tick)fn(t)
   }
   function blocked(x,z){
+    if(indiaFrontBlocked(x,z))return true
+    // 関西パビリオンの館内は、外壁の囲いより先に館内の床だけで決める。
+    if(kansaiHallLevel(x,z)!==undefined||kansaiHallBlocked(x,z))return kansaiHallBlocked(x,z)
     if(travelRoomBlocked(x,z))return true
     if(northBlocked(x,z))return true
     if(windBlocked(x,z))return true
@@ -516,5 +521,5 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(part.commonsNear||cloth.has(id))throw Error('入口の描画条件が重複しています '+id)
     cloth.set(id,part)
   }
-  return {cloth,split,update,blocked,rampLevel:(x,z)=>villagePassageLevel(x,z)??messeGround(x,z)??conchGround(x,z)??stageGround(x,z)??laughterGround(x,z)??bridgeLevel(x,z)??brocadeGround(x,z)??flameGround(x,z)??feastGround(x,z)??mountainGround(x,z)??rampLevel(x,z)}
+  return {cloth,split,update,blocked,rampLevel:(x,z)=>kansaiHallLevel(x,z)??villagePassageLevel(x,z)??messeGround(x,z)??conchGround(x,z)??stageGround(x,z)??laughterGround(x,z)??bridgeLevel(x,z)??brocadeGround(x,z)??flameGround(x,z)??feastGround(x,z)??mountainGround(x,z)??rampLevel(x,z)}
 }

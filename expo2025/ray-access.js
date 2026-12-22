@@ -1,28 +1,41 @@
+import {rayGardenLevel} from './ray-garden-way.js'
 // 一階の半開放ホールと階段上を分ける。階下を歩いても上階へ吸い上げない。
 import {rayLevel} from './ray-steps.js'
-import {apron,chairAt,columns,counterWall,deck,furniture,island,lip,monitors,nearTable,railPosts,roomFloor,stageSteps,terraceEdge,upper,waterEdge} from './ray-plan.js'
+import {apron,chairAt,columns,counterWall,deck,furniture,island,lip,monitors,nearTable,plan,railPosts,roomFloor,seaAt,stageSteps,terraceAt,upper,wallEast,wallNorth,wallSouth} from './ray-plan.js'
 const c=.88448605*Math.cos(.179)-.46656664*Math.sin(.179)
 const d=.46656664*Math.cos(.179)+.88448605*Math.sin(.179)
+function upstairs(a,b){
+ // 東壁、海側の連窓、テラスの手すりから控える。
+ if(a<wallEast+.22||a>31.75||b<wallSouth+.26||a>seaAt(b)-.42)return false
+ // テラスとの境は図の開口（2枚分）だけ通す。
+ const edge=a-terraceAt(b)
+ if(Math.abs(edge)<.3&&(b<7.45||b>8.75))return false
+ if(edge>0)return b<13.75?upper:false
+ if(counterWall(a,b))return false
+ if(columns.some(([x,z])=>(x-a)**2+(z-b)**2<.14))return false
+ if(island.some(([x,X,z,Z])=>a>x-.17&&a<X+.17&&b>z-.17&&b<Z+.17))return false
+ const {tables,chairs}=furniture()
+ if(tables.some(([x,z,w,d,r])=>nearTable(a,b,x,z,w,d,r,.16))||chairs.some(([x,z])=>Math.abs(x-a)<.33&&Math.abs(z-b)<.33))return false
+ return roomFloor(a,b)
+}
 export function rayAccess(x,z,eye){
- if(x<242||x>332||z<211||z>281)return
+ if(x<225||x>337||z<190||z>291)return
  const u=-.88448605*(x-286.008)+.46656664*(z-253.556)
  const w=-.46656664*(x-286.008)-.88448605*(z-253.556),v=w-.06235*u
+ const ramp=rayGardenLevel(u,v,eye)
+ if(ramp!==undefined)return ramp
  if(u>2.5&&u<34&&v>-12&&v<27){
   const s=(u-12.7)*c-(w-23.5)*d,t=(u-12.7)*d+(w-23.5)*c
-  if(eye>5.98&&(v<14.24||t<=-8.91&&v<16.5)){
-   if(t<=-8.91&&t>=-11.84&&v>=14.02&&s>-.81&&s<2.11){
-    if(t>-9.63)return s>.11&&s<1.22?upper:false
-    return s>-.46&&s<1.74?upper:false
+  // 上階。階段の上端から先は建物の軸 (a,b) へ移り、ガラス面の両開き戸だけを通す。
+  if(eye>5.98){
+   const [a,b]=plan(u,w)
+   if(b<=wallNorth-.24)return upstairs(a,b)
+   if(t<=-8.91){
+    if(b<=wallNorth+.24)return a>7.9&&a<8.86?upper:false
+    // 階段の上端と建物の間の三角の踊り場。両側の手すりから0.2m控える。
+    if(t> -9.26)return s>-.46&&s<1.74?upper:false
+    return b<16.6&&a>7+(b-14.3)*.305+.2&&a<9.36?upper:false
    }
-   if(u<4.72||u>31.54||v<waterEdge(u)+.27||v>14.02)return false
-   // ガラス沿いの開口のみ通す。斜辺の外はテラス。
-   if(u>22.35&&Math.abs(v-terraceEdge(u))<.31&&(u<25.82||u>27.04))return false
-   if(counterWall(u,v))return false
-   if(columns.some(([a,b])=>(a-u)**2+(b-v)**2<.14))return false
-   if(island.some(([a,b,y,Y])=>u>a-.17&&u<b+.17&&v>y-.17&&v<Y+.17))return false
-   const {tables,chairs}=furniture()
-   if(tables.some(q=>nearTable(u,v,...q,.16))||chairs.some(([a,b])=>Math.abs(a-u)<.355&&Math.abs(b-v)<.355))return false
-   return roomFloor(u,v)
   }
   if(s> -2.58&&s< -1.63&&t>3.15&&t<3.71)return false
   const stair=rayLevel(x,z)
@@ -31,22 +44,23 @@ export function rayAccess(x,z,eye){
  }
  if(u< -38.5||u>-.3||v>22.65||v< -9.64)return
  if(u< -37.07&&v<18.61)return false
- if(railPosts.some(a=>Math.hypot(u-a,v-18.72)<.45))return false
+ if(railPosts.some(([a,b])=>Math.hypot(u-a,v-b)<.45))return false
  if(v>18.46){
   if(u> -11.43&&v<19.04)return false
-  if(v>19.35&&v<22.62&&u> -28.65&&u< -14.45)return false
   if(u< -27.03&&u> -33.79&&v>22.324+.13891*(u+33.74))return false
   return deck
  }
  const wall=-4.8+.425*Math.max(0,v-7.65)
+ // 壁沿いに床まで下がる布。座席列と舞台袖の間は通す。
+ if(v>=8.59&&v<=17.98&&(u< -36.535||u>wall-.755))return false
  if(u>wall-.22){
   if(v>4.87&&v<6.09)return deck
   if(u<wall+.26||v<8)return false
   return
  }
  if(v< -6.63||v< -5.20&&u> -8.7||v< -2.9&&Math.abs(u+21.55)>8.71)return false
- if(stageSteps.some(x=>Math.abs(u-x)<.67)&&v>=3.18&&v<4.78)
-  return deck+Math.min(5,1+Math.floor((4.78-v)/.32))*.15
+ if(stageSteps.some(x=>Math.abs(u-x)<.67)&&v>=4.65&&v<6.25)
+  return deck+Math.min(5,1+Math.floor((6.25-v)/.32))*.15
  const edge=apron(u)
  if(v<edge){
   if(monitors.some(([x,z])=>Math.hypot(x-u,z-v)<.443)||lip.some(([x,z])=>Math.hypot(x-u,z-v)<.368))return false

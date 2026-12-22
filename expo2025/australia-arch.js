@@ -21,6 +21,7 @@ export function australiaArch(meshes,light){
   }
   J.push(i,i+1,i+2,i,i+2,i+3)
  }
+ membrane(base.material)
  const back=[.235,.216,.212],side=[.267,.262,.265],dark=[.184,.17,.19],lens=[.84,.804,.75]
  function unit(x,y,w,h,d,on){
   // 組の向かって右側だけに、夜の資料で明るい長方形が見える。
@@ -105,4 +106,25 @@ export function australiaArch(meshes,light){
  const m=new T.Mesh(geometry,mat)
  m.userData.coarseEnd=coarseEnd
  m.name=name;m.userData.group=31;meshes.push(m)
+}
+
+// 正面の膜。貼り込み画像の中の膜の範囲だけを選び、空を映すガラスのように青黒く沈むのを白い布へ戻す。
+// 昼はBuchanの竣工写真（右157,159,176）とES Globalの竣工写真、夜はMcGregor Coxallの竣工写真（右253,64,93、左199,48,214）の色。
+// 夜の色は一場面で、ほかの演出の色と時刻は再現していない。折り目は貼り込み画像の明暗を使う。
+function membrane(m){
+ const last='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+ if(!m.fragmentShader?.includes(last)||m.fragmentShader.includes('cloth31'))return
+ m.fragmentShader=m.fragmentShader.replace(last,`
+  bool letters31=U.y>.7624&&U.x>.0615&&U.x<.1120||U.y>.7805&&U.x>.0380&&U.x<.1296;
+  if(mapped&&U.x<.2115&&U.y>.7075&&U.y<.8112&&!letters31){
+   float cloth31=dot(texture2D(tex,U).rgb,vec3(.3,.59,.11));
+   float fold31=pow(clamp(cloth31/.70,.55,1.4),1.3);
+   vec3 day31=vec3(.70,.714,.757)*fold31*mix(vec3(1.),vec3(1.05,.80,.66),dusk)*(1.-.12*rain);
+   float rise31=smoothstep(2.5,11.5,P.y+(-119.-P.x)*.12);
+   vec3 lamp31=mix(vec3(.97,.27,.36),vec3(.80,.10,.68),rise31);
+   lamp31=mix(lamp31,vec3(.44,.20,.40),smoothstep(-129.,-135.5,P.x)*smoothstep(9.,14.5,P.y));
+   vec3 night31=lamp31*(.55+.5*fold31);
+   result=mix(result,mix(day31,night31,max(night,after)),.88);
+  }
+  `+last)
 }

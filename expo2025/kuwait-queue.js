@@ -69,6 +69,35 @@ function planterFeet(ring,light){
    }
   }
  }
+ // 6月の昼の映像と建築写真の弧を描く客席。209の6台に限り、白い台と薄い木口に分離。
+ const seats=ring.find(m=>m.userData.group===209&&m.geometry.attributes.position.count===1992)
+ if(seats&&seats.geometry.index?.count===3596*3){
+  const {index,attributes:{position}}=seats.geometry
+  const top=[.807,.592,.352,4],base=[.953,.947,.918,3]
+  for(const first of [628,1452,1692,2608,2652,2784]){
+   const ids=index.array.subarray(first*3,(first+44)*3)
+   const pts=new Map()
+   for(const i of ids){
+    if(pts.has(i))continue
+    const [x,z]=location27(position.getX(i),position.getZ(i))
+    const y=position.getY(i)
+    if(x<.55||x>8.59||z<56.56||z>61.01||Math.min(Math.abs(y-.621),Math.abs(y+.007))>.002)break
+    pts.set(i,[x,y,z])
+   }
+   if(pts.size!==24)continue
+   for(let i=0;i<ids.length;i+=3){
+    const tri=[pts.get(ids[i]),pts.get(ids[i+1]),pts.get(ids[i+2])]
+    if(tri.every(p=>p[1]>.6)){face(top,...tri);continue}
+    const [a,b]=tri.filter(p=>p[1]>.6)
+    if(!b)continue
+    const at=(p,h)=>[p[0],h,p[2]]
+    face(base,at(a,-.007),at(b,-.007),at(b,.553),at(a,.553))
+    face(top,at(a,.553),at(b,.553),b,a)
+   }
+   for(let i=0;i<ids.length;i+=3)ids[i+1]=ids[i+2]=ids[i]
+   index.needsUpdate=true
+  }
+ }
  p.needsUpdate=true
  finish('花壇左右の台座',190,`
   float foot27=smoothstep(.004,.05,y)*(1.-.39*smoothstep(.085,.135,y));
@@ -80,6 +109,19 @@ function planterFeet(ring,light){
    vec3 wall27=col*(.77+.183*diffuse+.054*N.y);
    vec3 spill27=vec3(.263,.256,.309)+vec3(.23,.116,.042)*exp(-abs(y-.13)*8.);
    rgb=mix(wall27,spill27,late)*occlusion27;
+   if(k>2.5){
+    float joint27=exp(-38.*abs(y-.553));
+    float toe27=exp(-16.*abs(y-.03));
+    vec3 lamp27=vec3(.34,.227,.113)*exp(-.363*(z-56.));
+    rgb=(rgb+lamp27*late)*(.995-.286*joint27-.205*toe27);
+    if(k>3.5){
+     float ring27=length(vec2(x-4.83,z-51.783));
+     float wav27=sin(7.3*x+.39*sin(1.99*x));
+     float fiber27=sin((ring27+1.9*y)*117.+wav27*1.55);
+     float end27=1.-smoothstep(.003,.009,abs(fract((ring27+y)*7.)-.5));
+     rgb*=.924+.047*wav27+(.058*fiber27-.213*end27)*(1.-smoothstep(4.,13.,length(P-cameraPosition)));
+    }
+   }
   }
  `)
 }

@@ -1,10 +1,11 @@
 // 協会 4.004 / 8.008 / 12.012 / 20.020 / 24.024秒。方向と幅は三つのらせん柱から逆投影。
+import {bandReader,cells,halo,washer} from './osaka-detail.js'
 export function atriumDisplay(k){
   const {V,up,room,XY,center,basis,faceTo,along,curve,white,lit,metal,tau,
     B,G,line,fence,block,disk,floor,box,plate,wall,slab,rod,drum,hoop,print,arcText,rail,mobile}=k
   const n=mobile?24:40,ice=0xc1eaff,satin=0xd7d4ce,ink=0x292b34
   const points=path=>path.map(([x,z])=>V(x,0,z))
-  const azure=0x7cc5e1
+  const azure=0x99c9dd
   // 自由観覧側からも白い枠越しに見える九面。67.801秒の導入画面、映像の切替は別記。
   const centerWall=room(322,323)
   const welcome=basis(centerWall.x,centerWall.z,-.241,-.971)
@@ -20,26 +21,18 @@ export function atriumDisplay(k){
   const band=basis(counter.x,counter.z,-welcome.n.x,-welcome.n.z)
   box(band,0,.432,.141,5.691,.823,.362,0xbab3ab,6)
   box(band,0,.879,.251,5.731,.092,.598,white)
-  box(band,0,2.707,.032,5.691,1.6,.271,0xc7c1bc,6)
+  box(band,0,2.707,.032,5.691,1.6,.271,0xd6d2ca,2)
   for(let j=1;j<=4;j++){
     const x=(2.5-j)*1.391
     for(const s of [-1,1]){
-      box(band,x+s*.582,1.421,.041,.221,1.019,.256,0xd1cec6,6)
-      box(band,x+s*.691,2.695,.174,.013,1.568,.021,0x807974)
+      box(band,x+s*.582,1.421,.041,.221,1.019,.256,0xcac9c4,2)
+      box(band,x+s*.691,2.695,.174,.013,1.568,.021,0x918d85)
     }
-    box(band,x,1.51,-.034,.934,.811,.07,0xb4b5b0,6)
-    box(band,x,1.894,.001,.933,.032,.259,0xffffe6,lit)
-    box(band,x,1.159,.122,.954,.465,.149,0xc6c2bd,6)
-    box(band,x-.158,1.172,.211,.212,.369,.035,0xa6cdef,lit)
-    print('発行中',band,x-.158,1.172,.23,.203,.356)
-    box(band,x+.189,1.259,.204,.062,.091,.025,0x302f2e)
-    print('読取',band,x+.189,1.333,.218,.214,.04)
-    box(band,x+.189,1.093,.213,.081,.095,.039,0x25262c)
-    box(band,x+.189,1.059,.268,.122,.026,.109,white)
-    B.quad(band(x+.167,1.126,.234),band(x+.211,1.126,.234),band(x+.209,1.076,.309),band(x+.168,1.076,.309),0x498ac3)
+    box(band,x,1.891,.095,.932,.031,.165,0xe1f8ff,lit)
+    bandReader(k,band,x)
     print('発行機',band,x-.105,2.314,.174,.819,.228)
     print('発行'+j,band,x+.447,2.313,.175,.163,.254)
-    box(band,x,2.107,.173,1.381,.008,.017,0x77716b)
+    box(band,x,2.107,.173,1.381,.006,.017,0x77716b)
   }
   block([band(-2.85,0,-.201),band(2.85,0,-.201),band(2.85,0,.545),band(-2.85,0,.545)])
   // 入口側の白いトラスと Reborn Gate。中央の通路は開放し、両端だけを塞ぐ。
@@ -78,7 +71,7 @@ export function atriumDisplay(k){
     }
   }
   const ribbon=curve(points([[344.37,-214.74],[347.09,-215.31],[348.14,-216.42],[350.68,-216.59],[352.48,-218.78],[354.84,-219.22],[356.07,-218.72],[356.53,-217.07],[355.77,-215.04],[354.38,-214.52]]),false,8)
-  water(ribbon,t=>.96-.26*Math.cos(tau*t*2),0xb7e4ec,.023)
+  water(ribbon,t=>.96-.26*Math.cos(tau*t*2),0xc4dde4,.023)
   water(ribbon,t=>.49-.22*Math.cos(tau*t*2),azure,.0242)
   const ribbon2=curve(points([[344.14,-219.12],[345.47,-218.87],[347.34,-219.16],[349.28,-220.21],[350.85,-221.6],[351.58,-223.35]]),false,6)
   water(ribbon2,()=>.7,0xc4e7ed,.024)
@@ -97,6 +90,8 @@ export function atriumDisplay(k){
     for(let i=0;i<steps;i++){
       const ring=a.map(p=>center(p,c,.062*i))
       slab(ring,base+i*.118,base+(i+1)*.118,white)
+      const lip=ring.map(p=>center(p,c,-.005))
+      wall(lip,base+(i+1)*.118-.016,base+(i+1)*.118,0xfffdf9,lit,true)
       if(!i){
         wall(ring,.028,base,ice,lit,true)
         block(ring)
@@ -106,7 +101,7 @@ export function atriumDisplay(k){
   platform([[348.36,-216.14],[349.67,-216.3],[351.02,-215.92],[352.42,-217.68],[354.34,-218.49],[356.2,-217.3],[355.28,-215.14],[352.27,-214.51],[349.51,-214.38],[348.25,-214.68]],.087,2)
   platform([[345.94,-219.94],[347.12,-219.46],[349.54,-220.64],[350.67,-222.48],[349.74,-223.39],[348.25,-222.02],[347.22,-221.01]],.088,3)
   // 生きる心臓モデル。横へ膨らむ三つの裾と上縁、縦長の開口。内部は静止時。
-  const life=basis(354.09,-216.351,-.45,-.89)
+  const life=basis(354.09,-216.351,-.218,-.976)
   const profile=[[.323,1.51],[.41,1.43],[.62,1.19],[1.07,.971],[1.69,.808],[2.13,.795],[2.55,.823],[2.93,.943],[3.18,1.12],[3.34,1.28]]
   const pt=(i,j)=>{
     const [h,r]=profile[j],a=i*tau/n
@@ -124,21 +119,48 @@ export function atriumDisplay(k){
     const o=B.pt(at(x,h,z),c,key)
     for(let i=0;i<n;i++)B.index.push(o,B.pt(p(i),c,key),B.pt(p(i+1),c,key))
   }
-  // 傾斜して裾で広がる覗き窓。縁に沿って内側の濃い面を別に持つ。
-  for(let i=0;i<n;i++){
-    const edge=(i,r)=>{
-      const a=i*tau/n,y=1.75+r*1.11*Math.sin(a)
-      return life(.37*r*Math.cos(a)+.077*(y-1.8),y,.904+.18*(y-1.99)**2)
-    }
-    B.quad(edge(i,1.05),edge(i+1,1.05),edge(i+1,1),edge(i,1),0x535467,metal)
-    B.index.push(B.pt(life(0,1.75,.899),0x311e39),B.pt(edge(i,1),0x37223e),B.pt(edge(i+1,1),0x362744))
+  // 縦窓を囲む薄い返し、上段の暖色・下段の青い点模様とその手前の反射を分ける。
+  const edge=(i,r)=>{
+    const a=i*tau/n,y=1.79+r*1.043*Math.sin(a)
+    return life(.273*r*Math.cos(a)+.076*(y-1.8),y,.931+.224*(y-1.94)**2)
   }
-  for(const [x,h,r,a] of [[-.059,1.74,.148,.238],[.073,1.83,.119,.155],[-.052,1.963,.113,.089]]){
-    for(let j=0;j<9;j++){
-      const v=j/9,w=(j+1)/9
-      const b=t=>Math.max(.0016,r*Math.sqrt(Math.max(0,1-(2*t-1)**2)))
-      rod(life(x,h+(v-.5)*a*2,1.004),life(x,h+(w-.5)*a*2,1.004),b(v),j>5?0x9d424c:0x722237,2,12,b(w))
+  const mid=life(0,1.79,.929)
+  for(let i=0;i<n;i++){
+    const a=edge(i,1),b=edge(i+1,1)
+    B.quad(edge(i,1.113),edge(i+1,1.113),b,a,0xae8c96,metal)
+    B.quad(edge(i,1.138),edge(i+1,1.138),edge(i+1,1.113),edge(i,1.113),0xe4ced0)
+    const key=i<n/2?0x673d43:0x43577d
+    B.index.push(B.pt(mid,0x33121e),B.pt(a,key),B.pt(b,key))
+    G.index.push(G.pt(life(0,1.79,1.174),0x814c53,0,.142),G.pt(a,0xb2b8c7,0,.261),G.pt(b,0xb2b8c7,0,.261))
+  }
+  for(let j=-18;j<18;j++){
+    const y=1.79+j*.054
+    for(let i=-6;i<=6;i++){
+      if(mobile&&(i%2||j%2))continue
+      const x=.039*(i+.46*(j%2))
+      if((x/.253)**2+((y-1.79)/1.02)**2>.932)continue
+      const z=.937+.274*Math.abs(y-1.79)*(y<1.79?1.28:.785)
+      const d=x+.076*(y-1.8),r=.004
+      B.quad(life(d-r,y-r,z),life(d+r,y-r,z),life(d+r,y+r,z),life(d-r,y+r,z),j>0?0xae8788:0x8799bb,2)
     }
+  }
+  // 静止中の模型。血管の曲率は見える外形による近似、拍動周期は仮定しない。
+  const muscle=[[-.037,1.786,.114,.182],[.036,1.86,.094,.136],[-.072,1.933,.081,.076]]
+  for(const [x,h,r,a] of muscle){
+    for(let j=0;j<10;j++){
+      const v=j/10,w=(j+1)/10
+      const b=t=>Math.max(.002,r*Math.sqrt(Math.max(0,1-(2*t-1)**2)))
+      const q=t=>life(x+.051*(t-.5),h+(t-.5)*a*2,1.035)
+      rod(q(v),q(w),b(v),j>5?0xa74946:0x732934,2,12,b(w))
+    }
+  }
+  for(const [pts,r,col] of [
+    [[[-.039,1.961],[.012,2.033],[.069,2.005],[.066,1.953]],.017,0x9d4140],
+    [[[.083,1.918],[.018,1.908],[-.023,1.868],[-.05,1.808],[-.082,1.746]],.005,0xdd9993],
+    [[[-.015,1.873],[.018,1.86],[.033,1.831]],.004,0xbd6868]
+  ]){
+    const path=curve(pts.map(([x,h])=>life(x,h,1.142)),false,4)
+    for(let i=1;i<path.length;i++)rod(path[i-1],path[i],r,col,2,6)
   }
   for(let i=0;i<6;i++){
     const a=i*tau/6
@@ -153,8 +175,10 @@ export function atriumDisplay(k){
   const c=V(349.082,0,-215.441),base=Math.atan2(.683,-1.22)
   for(const [y,r,h] of [[.324,.85,.128],[.452,.918,.116],[.568,.988,.125],[.693,1.078,.13]])drum(c,y,h,r,white)
   drum(c,.823,.075,1.116,white)
-  hoop(c,3.405,1.005,.071,white,0)
-  hoop(c,3.378,.953,.018,ice,lit)
+  for(const [y,r] of [[.446,.854],[.56,.922],[.683,.992],[.812,1.085],[.878,1.119]]){
+    drum(c,y,.01,r,0xf8fcff,lit,36)
+  }
+  halo(k,c)
   for(let j=0;j<3;j++){
     const a=base+j*tau/3,at=basis(c.x,c.z,Math.sin(a),Math.cos(a))
     box(at,0,2.103,.194,.625,2.421,.367,white)
@@ -163,16 +187,24 @@ export function atriumDisplay(k){
     drum(at(0,0,.827),3.289,.006,.046,ice,lit,10)
     box(at,0,2.376,.389,.461,1.277,.033,ice,lit)
     print('心筋',at,0,2.376,.409,.461,1.271)
-    box(at,0,1.526,.637,.461,.025,.466,white)
+    box(at,0,1.526,.637,.493,.015,.467,white,lit)
+    box(at,0,1.532,.867,.493,.005,.007,0xcddee0,metal)
+    box(at,0,1.207,.421,.447,.622,.009,0xfffcf2,lit)
     box(at,0,1.216,.402,.451,.618,.055,white)
     drum(at(0,0,.663),1.42,.094,.038,ink,6,12)
     drum(at(0,0,.663),1.394,.04,.028,0x201a27,6,12)
+    for(const h of [1.399,1.418,1.434,1.481])drum(at(0,0,.663),h,.005,.037,0x616369,2,14)
+    drum(at(0,0,.663),1.389,.009,.021,0x203550,2,14)
+    for(const h of [.904,.92])hoop(at(0,0,.663),h,.122,.004,0xd5eff0,2,18)
+    for(const side of [-.228,.228])rod(at(side,.898,.864),at(side,1.527,.864),.0028,0xc6e1df,metal,5)
     for(const s of [-.228,.228])G.sheet(at(s,0,.418),at(s,0,.864),.898,1.516,0xa2c8cf,0,.102)
     G.sheet(at(-.228,0,.864),at(.228,0,.864),.898,1.516,0xa2c8cf,0,.073)
     drum(at(0,0,.663),.9,.006,.121,ice,lit)
     drum(at(0,0,.663),.906,.008,.063,0xd2636a)
     drum(at(0,0,.663),.914,.006,.038,0xea9896)
-    box(at,0,1.64,.562,.331,.208,.008,white)
+    box(at,0,1.64,.562,.333,.211,.008,white)
+    G.sheet(at(-.17,0,.571),at(.17,0,.571),1.533,1.752,0xc7dde6,0,.078)
+    box(at,0,1.537,.563,.338,.01,.055,0xf1ede9,metal)
     print('観察',at,0,1.64,.568,.329,.201)
     print('観察',at,0,.901,.989,.273,.151,Math.PI/2)
     const table=basis(c.x,c.z,Math.sin(a+tau/6),Math.cos(a+tau/6))
@@ -188,25 +220,19 @@ export function atriumDisplay(k){
     line(at(-w,0),at(w,0),.286)
   }
   const body=basis(345.91,-215.233,1.317,-1.208)
-  arch(body,2.354,2.77,.021,0xf5f7f5)
-  arcText('からだ',body,2.04,.596,1.206,.189)
-  oval(body,0,2.021,.016,.492,.275,0x274f9c,lit)
-  oval(body,0,2.021,.021,.47,.256,0x538fd6,lit)
-  const circles=[[-1.635,1.74,.094],[-1.813,1.53,.106],[-1.523,1.53,.116],[-1.862,1.253,.099],[-1.624,1.253,.154],[-1.238,1.29,.162],[-1.028,1.562,.103],[-.935,1.28,.108],[-.492,1.59,.104],[-.211,1.602,.108],[.079,1.589,.113],[-.49,1.31,.101],[-.161,1.322,.158],[.15,1.28,.108],[.339,1.45,.113],[.627,1.557,.104],[.549,1.29,.108]]
-  for(const [i,[x,y,r]] of circles.entries()){
-    const col=[0x292127,0x111721,0x273138,0x4c3426,0x162335,0x2c2130,0x444034,0x534c4f,0x38594e,0x253133,0x514430,0x173053,0x225488][i%13]
-    rod(body(x,y,0),body(x,y,.018),r+.015,0xd4d2c7,6,14)
-    oval(body,x,y,.019,r,r,col)
-    for(let j=0;j<8;j++){
-      const a=j*2.4,l=Math.sqrt(j/9)*r
-      oval(body,x+l*Math.sin(a),y+l*Math.cos(a),.0204,.012,.008,col+0x1c1810)
-    }
+  arch(body,2.354,2.588,.021,0xf9faf8)
+  arcText('からだ',body,2.086,.387,1.18,.151)
+  oval(body,0,2.021,.016,.521,.287,0x537492,2)
+  // 青い楕円窓の外周と中央の拡散光を連続させる。
+  const o=B.pt(body(0,2.021,.052),0x89c6fc,lit)
+  const circle=[]
+  for(let i=0;i<n;i++){
+    const t=i*tau/n,s=Math.sin(t),u=.5-.5*s
+    const col=(Math.round(104+42*u)<<16)|(Math.round(167+30*u)<<8)|248
+    circle.push(B.pt(body(.514*Math.cos(t),2.021+.28*s,.023),col,lit))
   }
-  print('外胚葉',body,-1.22,1.592,.012,.32,.22)
-  print('中胚葉',body,-.746,1.592,.012,.226,.21)
-  print('内胚葉',body,.474,1.687,.012,.316,.156)
-  box(body,1.24,1.372,.014,.574,1.02,.042,ink)
-  print('医療',body,1.24,1.372,.039,.558,1.002)
+  for(let i=0;i<n;i++)B.index.push(o,circle[i],circle[(i+1)%n])
+  cells(k,body)
   const genes=basis(347.685,-220.964,1.04,1.782)
   arch(genes,1.788,1.94,.899,white)
   k.archPaper('山中',genes,1.783,1.934,.899)
@@ -267,36 +293,23 @@ export function atriumDisplay(k){
   drum(unit(0,0),.017,.567,1.386,white)
   hoop(unit(0,0),.587,1.377,.017,ice,lit)
   disk(unit(0,0),1.39)
-  function shell(pts,width,c){
-    for(let i=1;i<pts.length;i++){
-      const [x,y]=pts[i-1],[u,h]=pts[i]
-      B.quad(unit(x,y,width),unit(u,h,width),unit(u,h,-width),unit(x,y,-width),c)
+  washer(k,unit)
+  // 壁画の折れは年号と富士山の向きに合わせる。背面側へ膨らむ曲面。
+  const turn=x=>-1.516+Math.pow((x+.72)/2.96,2)*.442
+  const N=mobile?12:24
+  let prev
+  for(let i=0;i<=N;i++){
+    const x=-3.695+i*5.86/N
+    const front=unit(x,0,turn(x))
+    if(prev){
+      const seg=along(prev,front),w=prev.distanceTo(front)
+      box(seg,0,1.424,-.052,w+.004,2.78,.094,white)
+      print('洗濯機',seg,0,2.335,.003,w+.001,.932,0,(i-1)/N,i/N)
+      print('年表',seg,0,.96,.003,w+.001,1.798,0,(i-1)/N,i/N)
+      line(prev,front,.278)
     }
-    for(const z of [width,-width])for(const t of TShape(pts))B.index.push(...t.map(j=>B.pt(unit(...pts[j],z),c)))
+    prev=front
   }
-  function TShape(pts){return Array.from({length:pts.length-3},(_,i)=>[0,i+1,i+2])}
-  shell([[-1,.64],[-1.04,.835],[-.981,.914],[-.398,.886],[.041,.927],[.34,1.052],[.716,1.529],[.98,1.532],[1.11,1.295],[1.116,.889],[.99,.636],[-1,.64]],.39,0xdfe3e8)
-  const lip=[[-1.056,.95],[-.696,.899],[-.112,.924],[.303,1.071],[.706,1.51],[.99,1.54]]
-  for(const v of [-.406,.406])for(let j=1;j<lip.length;j++)rod(unit(...lip[j-1],v),unit(...lip[j],v),.019,ink,6)
-  const hood=curve([[.94,1.53],[.91,1.88],[.633,2.357],[.247,2.668],[-.117,2.68],[-.438,2.325]].map(([x,y])=>V(x,y,0)),false,4)
-  for(let j=1;j<hood.length;j++){
-    const f=(i,s)=>unit(hood[i].x,hood[i].y,s)
-    for(const s of [-1,1]){
-      rod(f(j-1,.382*s),f(j,.382*s),.048,white,0,8)
-      rod(f(j-1,.33*s),f(j,.33*s),.03,ink,6)
-    }
-    G.quad(f(j-1,.308),f(j,.308),f(j,-.308),f(j-1,-.308),0x526677,0,.44)
-  }
-  for(const p of [hood[0],hood.at(-1)])rod(unit(p.x,p.y,-.394),unit(p.x,p.y,.394),.045,ink,6)
-  for(const z of [-.411,.411])rod(unit(.896,1.19,z),unit(.896,1.19,z+.012),.231,white,6,20)
-  box(unit,-.765,1.424,-1.243,5.86,2.78,.094,white)
-  print('洗濯機',unit,-.765,2.335,-1.192,5.78,.932)
-  print('年表',unit,-.765,.96,-1.192,5.78,1.798)
-  line(unit(-3.67,0,-1.243),unit(2.166,0,-1.243),.278)
-  for(const q of [-1.538,1.52]){
-    drum(unit(q,0,.356),.017,1.012,.28,white)
-    drum(unit(q,0,.356),1.029,.062,.143,0x817d71,2)
-    disk(unit(q,0,.356),.27)
-  }
+  print('二〇五〇',unit,-.815,1.737,turn(-.815)+.016,.314,.14)
   rail([[-2.306,-.14],[-1.828,1.457],[-.402,1.99],[1.27,1.761],[2.031,.895],[2.067,-.911]].map(([u,v])=>unit(u,0,v)),0x98121d)
 }

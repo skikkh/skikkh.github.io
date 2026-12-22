@@ -10,13 +10,12 @@ export function modelTexture(file,mobile){
 }
 const early=[
   'timber.dat','low.dat','facades.dat','hanging.dat',
-  '2-0-0.webp','2-1-0.webp','2-2-0.webp','2-3-0.webp','ring.webp','signs.webp',
-  'osaka.dat','ntt.dat','steed.dat','b81.dat','3-81-0.webp','mercury.dat','cour-marble.dat',
+  'osaka.dat','ntt.dat','steed.dat','b81.dat','mercury.dat','cour-marble.dat',
   'score.json','letters.json','east-plaza.dat','grove.json','bases.json',
-  'seedbed.dat','rootbed.dat','greenwall.dat','america.dat',
+  'seedbed.dat','rootbed.dat','venue-soils.dat','greenwall.dat','america.dat',
   'swiss.dat','commons-front.dat','sills.json','jasmine.json','orbs.json',
   'detail.json','welcome.dat','joy.dat','korea.dat','tides.json',
-  'b31.dat','3-31-1.webp','terrace.json','escalier.json','iris.json',
+  'b31.dat','terrace.json','escalier.json','iris.json',
   'silver.dat','fixtures.json','radiosity.dat','basins.json','venue-sculptures.dat'
 ]
 // 復帰は別ページで行う。同一ページでの通常の先読み終了と、致命的な停止を区別する。
@@ -28,6 +27,8 @@ function expire(){
   clearTimeout(timeout)
   repeats.clear()
 }
+// 組み立てが中身を待たない光のデータと画像は、優先度に対応する配信では形状の後に届く。
+const later=new Set(['bounce','lamplight','skyLight','vapor','beam'].map(f=>'model/'+f+'.dat'))
 const startGL=typeof document==='undefined'?null:document.getElementById('tourLinks')
 const session=new AbortController()
 export const modelSignal=session.signal
@@ -36,6 +37,12 @@ export function stopModels(){
   expire()
   session.abort()
 }
+// 外壁の画像と光のデータは、最初の描画までに揃えばよい。組み立てが順に待つ形状を全て要求し終えるまで取得を控え、回線を譲る。
+// 完了までは待たない。完了の通知は組み立ての長い処理に塞がれ、その間は回線が空いてしまう。
+let relax
+const calmed=new Promise(done=>{relax=done})
+export function calm(){return calmed}
+export function hurry(){relax()}
 let queue
 export function beginModels(mobile=false){
   if(modelSignal.aborted||queue)return
@@ -65,11 +72,13 @@ export function beginModels(mobile=false){
       request.catch(()=>{})
       ready.set(path,request)
     }
+    if(!pending.size)relax()
   }
   queue={pending,ready,pump,unclaimed}
   pump()
 }
 export function endModels(){
+  relax()
   startGL?.finishGL?.()
   if(!queue)return
   queue.pending.clear()
@@ -100,7 +109,7 @@ export async function readModel(path,type='json',signal=modelSignal){
 async function consume(path,type,signal){
   const job=queue?.ready.get(path)
   if(!job){
-    queue?.pending.delete(path)
+    if(queue?.pending.delete(path))queue.pump()
     return download(path,type,null,signal)
   }
   queue.unclaimed.delete(path)
@@ -238,7 +247,7 @@ async function download(path,type='json',saved,signal=modelSignal){
           if(signal.aborted||modelSignal.aborted)throw new DOMException('取得を中断しました','AbortError')
         }
       }
-      if(!r)r=await fetch(wire?wire[0]:url,{signal,cache:attempt?'reload':url!==path?'force-cache':'default'})
+      if(!r)r=await fetch(wire?wire[0]:url,{signal,cache:attempt?'reload':url!==path?'force-cache':'default',priority:later.has(path)||path.endsWith('.webp')?'low':'auto'})
       if(r.ok){
         if(type==='prepared')return {blob:await r.blob(),attempt}
         if(type==='gzip'){

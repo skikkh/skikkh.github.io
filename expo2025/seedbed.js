@@ -13,7 +13,8 @@ import {schoolStones} from './school-border.js'
 import {womenBedOverlap} from './women-garden.js'
 import {fitGravel,dateGravel} from './banks.js'
 import {fillStock,blendStock} from './collar.js'
-import {fitParkFoliage,prepareCanyon} from './park-seats.js'
+import {mergeSoils,repaveBeds,bedGrass,wellGrass,lush} from './venue-grass.js'
+import {fitParkFoliage,prepareCanyon,treeWells} from './park-seats.js'
 import {avenuePaving,avenueSoil} from './avenue-beds.js'
 import {linkGrass,linkBed} from './roof-links.js'
 // トイレ4の手洗い前。植込みの推定範囲に含まれた床のみ対象。
@@ -38,7 +39,7 @@ const random=s=>()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296)
 const tau=2*Math.PI
 
 // 8m区画に20cm格子。被覆密度6bit＋下草2bit・下層高cm・既存舗装からの比高cm・対象外までの余裕cm。
-function survey(raw,trees){
+function survey(raw,trees,soils){
   const view=new DataView(raw),cells=new Map()
   if(view.getUint32(0)!==0x42454432||(raw.byteLength-4)%(bytes+4))throw Error('植樹床の区画データが不正です')
   for(let i=4;i<raw.byteLength;i+=bytes+4){
@@ -46,6 +47,7 @@ function survey(raw,trees){
     const data=new Uint8Array(raw,i+4,bytes)
     cells.set(key(x/8,z/8),{x,z,data,contact:new Uint8Array(N*N)})
   }
+  if(soils)mergeSoils(soils,cells,key)
   // 全ての表示幹に接触陰影を付ける。植穴の未確認地点は色と高さを変えず、遮蔽だけを計算する。
   const empty=new Uint8Array(bytes)
   for(const row of trees){
@@ -116,6 +118,7 @@ function survey(raw,trees){
   electricityTurf(cells,key)
   guideBed(cells,key,trees)
   lowApproach(cells,key)
+  repaveBeds(cells)
   return {cells,level,rise}
 }
 
@@ -125,6 +128,11 @@ function embankments(scene,nav,field,material){
   const {cells,level,rise}=field,parts=new Map()
   const original=nav.park.ground
   nav.ground=nav.park.ground=(x,z)=>original(x,z)+rise(x,z)
+  // 実際に重ねている二面の高い方を返す。地形上の盛土は絶対高で頂点を書き出している。
+  nav.park.stemHeight=(x,z)=>{
+    const h=rise(x,z),base=original(x,z)
+    return h>0?Math.max(base,h):base
+  }
   const stride=N+2, cache=new Int32Array(stride*stride)
   for(const t of cells.values()){
     if(t.shadowOnly)continue
@@ -226,8 +234,8 @@ function surface(scene,field){
         const j=Math.round((x-t.x)*5)+N*Math.round((z-t.z)*5)
         cover[4*i+2]=t.contact[j]
         if(!t.data[4*j])continue
-        cover[4*i]=t.data[4*j]
-        cover[4*i+1]=Math.min(255,t.data[4*j+1]*2)
+        cover[4*i]=lush(t,j)
+        cover[4*i+1]=t.grass?.[j]?0:Math.min(255,t.data[4*j+1]*2)
         cover[4*i+3]=255
       }
       g.setAttribute('bedCover',new T.BufferAttribute(cover,4,true))
@@ -366,7 +374,7 @@ function surface(scene,field){
         vec2 grainTilt=offset*edge*(1.-smoothstep(.077,.26,length(offset)));
         vec2 micro=vec2(chips.r-.5, chips.g-.5)*.38+grainTilt*(.86+seed)+vec2(grit,-grit)*.24;
         float fleck=(seed-.5)*(1.-smoothstep(.013,.043,footprint));
-        vec3 tint=mix(vec3(.353,.274,.184),vec3(.188,.256,.107),leafy);
+        vec3 tint=mix(vec3(.268,.219,.16),vec3(.168,.232,.094),leafy);
         ${outer?`
         // 679-0 の芝。接地部と日陰は既存の光源を使い、下地の植栽色のみ補う。
         if(all(lessThan(abs(P.xz-vec2(342.3,28.9)),vec2(2.3,2.5)))){
@@ -431,7 +439,7 @@ function surface(scene,field){
             const g=d[4*k]
             if(!g||inside?.[k]===2)continue
             bits|=1<<(5*l+a)
-            sum+=g
+            sum+=lush(t,k)
             n++
           }
         }
@@ -468,8 +476,9 @@ function surface(scene,field){
           if(t.interior?.[index]===2)continue
           const g=t.data[index*4]
           if(g){
-            rgba[k]=g
-            rgba[k+1]=Math.min(255,2*t.data[index*4+1])
+            // 草の層がある所は、株の間も低い緑で埋まる。丈は立体の葉束が受け持つ。
+            rgba[k]=lush(t,index)
+            rgba[k+1]=t.grass?.[index]?0:Math.min(255,2*t.data[index*4+1])
           }else if(b&&b[4*index])rgba[k]=b[4*index]
           else continue
           rgba[k+3]=255
@@ -888,8 +897,8 @@ function meadow(t){
 }
 
 export async function seedbed(scene,light,nav,trees,mobile){
-  const [raw,roots]=await Promise.all([unpack('seedbed'),unpack('rootbed')])
-  const field=survey(raw,trees)
+  const [raw,roots,soils]=await Promise.all([unpack('seedbed'),unpack('rootbed'),unpack('venue-soils')])
+  const field=survey(raw,trees,soils)
   // 屋上草地の表土は常駐する。根元から生える近距離の穂だけを分離する。
   let roof,request,retryAfter=0
   function loadRoof(){
@@ -927,6 +936,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
     const rows=t.bank??=[]
     rows.push(x,nav.park.ground(x,z)-.006,z,w,h+.01,(k*2.399963+g)%tau,.76+.24*g,1.08-.18*g,+(h>.32))
   }
+  wellGrass(field.cells,key,nav.park.ground,treeWells)
   nav.park.shore.undergrowth(field,nav.park.ground,specimens)
   connect(nav.park.ground,specimens,lowCover)
   const material=leaves(light,nav.park)
@@ -966,7 +976,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
         const t=field.cells.get(key(i,j))
         if(!t||t.shadowOnly)continue
         active.add(t)
-        const rows=t.rows??=fitParkFoliage(t,specimens(t,nav.park.ground),nav.park.ground)
+        const rows=t.rows??=bedGrass(t,fitParkFoliage(t,specimens(t,nav.park.ground),nav.park.ground),field.cells,key,nav.park.ground,nav.blocked)
         for(let k=0;k<rows.length;k+=9){
           const x=rows[k],y=rows[k+1],z=rows[k+2]
           if(clayFloor(x,z))continue

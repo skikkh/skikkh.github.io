@@ -47,56 +47,69 @@ float bar(float x,float w){
 }
 float pitch(float x){return abs(fract(x+.5)-.5);}
 vec3 loom(vec2 u){
- // 交互に半ピッチずれる八角形の赤紋。上下の縁は紋が消えている間も残る。
- vec2 p=u*vec2(24.9,6.95);
+ // 絨毯04の幅広い白地に三列の大紋。その隙間をずらして埋める二列の細花。
+ // 30.5 m × 3.63 m の面に対し大紋の長短が逆転しないよう両軸を合わせる。
  float border=min(u.y,1.-u.y);
- vec3 white=vec3(1.064,.977,.915);
- vec3 wine=vec3(.571,.027,.059);
- vec3 red=vec3(1.039,.098,.089);
- vec3 coal=vec3(.159,.043,.061);
- float px=max(length(fwidth(p)),.001);
- if(border<.114){
-   vec2 s=vec2(p.x*1.94,border*8.79);
-   float band=abs(s.y-.51);
-   float core=pitch(s.x)+band*1.21;
-   vec3 col=band<.31?white:wine;
-   if(core<.372)col=red;
-   if(core<.176)col=coal;
-   if(core<.097)col=white;
-   if(band>.361&&band<.46)col=mix(white,coal,step(.19,pitch(s.x*1.49)));
-   return mix(col,vec3(.76,.32,.274),smoothstep(.18,.68,px));
+ vec3 white=vec3(1.128,1.096,1.022);
+ vec3 wine=vec3(.533,.029,.053);
+ vec3 red=vec3(.977,.051,.069);
+ vec3 coal=vec3(.166,.035,.057);
+ vec3 leaf=vec3(.048,.334,.145);
+ vec2 p=vec2(u.x*27.4,(u.y-.5)*7.143+.5);
+ float px=max(max(fwidth(p.x),fwidth(p.y)),.001);
+ if(border<.098){
+   vec2 s=vec2(p.x*2.718,border*10.19);
+   float rim=abs(s.y-.63);
+   vec3 col=mix(white,wine,bar(rim-.273,.047));
+   col=mix(col,red,bar(pitch(s.x*1.814)+rim*.82,.136));
+   if(s.y<.372){
+    float edge=abs(s.y-.172)*1.633;
+    col=mix(wine,white,bar(pitch(s.x)+edge-.343,.116));
+    col=mix(col,leaf,bar(pitch(s.x)+edge,.193));
+   }
+   return mix(col,vec3(.824,.56,.448),smoothstep(.124,.718,px));
  }
  float j=floor(p.y);
- p.x+=.5*mod(j,2.);
- vec2 st=fract(p)-.5;
- float scale=smoothstep(-.065,.055,(floor(p.x)-.5*mod(j,2.))/25.3-wipe.x)+1.-smoothstep(-.065,.055,(floor(p.x)-.5*mod(j,2.))/25.3-wipe.y);
+ float small=mod(j,2.);
+ if(small>.5&&pitch(p.x-.5)<.308){
+   j+=fract(p.y)>.5?1.:-1.;
+   small=0.;
+ }
+ p.x+=.5*small;
+ vec2 st=vec2(fract(p.x)-.5,p.y-j-.5);
+ float pos=(floor(p.x)-.5*small)/27.4;
+ float scale=smoothstep(-.065,.055,pos-wipe.x)+1.-smoothstep(-.065,.055,pos-wipe.y);
  if(scale<.02)return white;
- vec2 q=abs(st)/scale;
- vec3 green=vec3(.086,.232,.147);
+ vec2 q=abs(st)*vec2(1.065,.526)/scale;
  float a=atan(q.y+.0001,q.x+.0001);
- float ring=max(max(q.x*1.061,q.y*1.24),(q.x+q.y)*.792);
- float spoke=abs(cos(a*6.));
- float bead=pitch(a*2.54648);
- float edge=ring-.021*spoke;
+ float oct=max(max(q.x,q.y)*.978,(q.x+q.y)*.732);
+ float crimps=pitch(a*5.09296);
+ float edge=oct-.038*crimps;
  vec3 dye=mix(wine,red,step(0.,st.x*st.y));
- vec3 pattern=edge<.462?dye:coal;
- if(edge<.407&&edge>.365)pattern=mix(green,white,step(.117,bead));
- if(edge<.336){
-   pattern=mix(white,wine,step(.063,min(q.x,q.y)));
-   if(abs(q.x-q.y)<.041)pattern=coal;
-   if(abs(edge-.252)<.039&&bead<.222)pattern=white;
-   if(q.x+q.y<.194)pattern=red;
-   if(q.x+q.y<.074)pattern=white;
+ float spoke=pitch(a*1.27324);
+ vec3 col=mix(dye,coal,bar(edge-.376,.009));
+ col=mix(col,white,bar(edge-.311,.014)*step(.054,crimps));
+ col=mix(col,leaf,bar(edge-.363,.019)*bar(spoke,.092));
+ if(edge<.269){
+   col=mix(white,red,bar(spoke,.138));
+   col=mix(col,wine,bar(edge-.225,.036)*bar(crimps-.211,.158));
+   col=mix(col,coal,bar(min(q.x,q.y),.012));
+   col=mix(col,dye,step(edge,.15));
+   col=mix(col,white,bar(edge-.093,.027));
+   col=mix(col,coal,bar(edge,.052));
  }
- if(mod(j,2.)<.5){
-   edge=1.124*(q.x+q.y)-.067*spoke;
-   pattern=mix(wine,red,step(.027,bead));
-   if(edge>.433)pattern=green;
-   if(length(q)<.201&&bead<.209)pattern=white;
-   if(length(q)<.103)pattern=wine;
+ float spread=.406;
+ if(small>.5){
+   edge=max(q.x,q.y)+.42*min(q.x,q.y)-.038*cos(8.*a);
+   col=mix(wine,leaf,bar(edge-.181,.026));
+   col=mix(col,red,step(edge,.161));
+   col=mix(col,white,bar(spoke,.112)*bar(edge-.086,.032));
+   col=mix(col,coal,bar(edge,.039));
+   spread=.199;
  }
- vec3 col=mix(pattern,white,smoothstep(.494-.49*px,.494+.49*px,edge));
- return mix(col,mix(white,vec3(.891,.478,.423),scale),smoothstep(.17,.91,px));
+ float aa=.013+.369*px;
+ col=mix(col,white,smoothstep(spread-aa,spread+aa,edge));
+ return mix(col,mix(white,vec3(.877,.522,.455),scale),smoothstep(.19,.716,px));
 }
 vec3 leds(vec3 col,vec2 meter,float power){
  vec2 p=meter*114.;
@@ -119,7 +132,7 @@ void main(){
    if(kind==15)col=loom(vec2((u-1051.)/1073.,(y-7.16)/3.63));
    else col=texture2D(display,vec2((u-1894.)/533.,(y-.066)/5.908)).rgb*1.087;
    // 白馬昼2と土庫2の昼夜。上段の地は日中は暗めの生成り、夜は赤い透過光。
-   if(kind==15)col*=mix(vec3(.694,.591,.509),vec3(1.08,.659,.631),power);
+   if(kind==15)col*=mix(vec3(.666,.594,.511),vec3(1.157,.957,.875),power);
    col=leds(col,meter,power);
    // 下段の曲面表示。低い角度からは発光面の間の暗い基材が目立つ。
    if(kind==14){
@@ -184,14 +197,17 @@ void main(){
      lit+=vec3(.19,.201,.209)*bottom;
      if((kind==2&&y<14.917)||kind==19){
        day=light*vec3(.589,.385,.164)+.056;
-       lit=vec3(.877,.719,.497)*(.619+.189*cos(19.82*(y-12.07)));
+       float fold35=pitch((y-12.07)/.317);
+       lit=vec3(1.12,.737,.366)*(.527+.227*cos(19.82*(y-12.07)));
+       lit+=vec3(.351,.347,.322)*exp(-square(fold35*8.47));
+       lit*=.877+.123*max(0.,n.y);
        if(y<10.84&&u>1940.)lit*=.773;
      }
      if(kind==1&&u<1093.){
        float f=step(7.18,y)*step(y,10.69)*smoothstep(122.,351.,u)*(1.-smoothstep(789.,951.,u))+
           step(y,5.93)*smoothstep(833.,976.,u);
        float weave=smoothstep(.316,.378,max(pitch(u/50.7+y/.776),pitch(u/50.7-y/.776)));
-       vec3 brocade=mix(vec3(.664,.65,.36),vec3(.167,.364,.176),weave);
+       vec3 brocade=mix(vec3(.683,.702,.334),vec3(.167,.364,.176),weave);
        float rails35=bar(pitch(y/.389),.112);
        float low35=step(y,5.979)+step(7.17,y)*step(y,10.76);
        day=mix(mix(day,(vec3(.494,.372,.296)+.362*rails35)*light,low35),brocade*light,f);
@@ -200,7 +216,7 @@ void main(){
    }else if(kind==3){
      vec2 p=vec2(u/50.7,y/.776);
      float d=max(pitch(p.x+p.y),pitch(p.x-p.y));
-     vec3 tile=mix(gold,vec3(.074,.557,.148),smoothstep(.351,.372,d));
+     vec3 tile=mix(vec3(.819,.898,.192),vec3(.045,.552,.074),smoothstep(.351,.372,d));
      tile*=1.-.301*bar(d-.386,.011)-.172*bar(d-.479,.011);
      // 馬面と胸元の厚みに沿う影。下側は白い輪郭の照り返し。
      float muzzle=length(vec2((u-1593.)/49.5,(y-4.12)/1.351));
@@ -229,7 +245,7 @@ void main(){
      float edge35=pow(1.-sat(dot(eye,n)),3.);
      vec3 reflection35=atmosphere(ray35);
      day=vec3(.273,.206,.121)*light+reflection35*(.16+.32*edge35)+gold*gloss*.38;
-     lit=vec3(.067,.072,.079)+vec3(.191,.217,.232)*edge35+reflection35*.081;
+     lit=vec3(.034,.036,.039)+vec3(.221,.256,.276)*edge35+reflection35*.056;
    }else if(kind==9){
      lit=vec3(.103,.082,.079)+.025*n.y;
      seam=0.;

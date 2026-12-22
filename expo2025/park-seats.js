@@ -60,6 +60,7 @@ const umbrellas=[
 ]
 // 手前左右と中ほどに見える、腰掛けのない植樹穴。
 const bare=[[-36.56,43.14],[-50.376,123.06],...openPlots,[-50.634,109.187],...northOpen,[-48.177,90.25]]
+export const treeWells=[...seats,...bare]
 const tau=Math.PI*2,cs=Math.cos,sn=Math.sin
 // 傘と座板を拾った座標及び一つの株の重複だけを除く。元の樹冠の乱数列は維持。
 export function parkNonTree(x,z){
@@ -270,7 +271,7 @@ const raisedRoots=[[2911,-233.276,-254.103,...canyonPoint(-.213,.64),1.066],[291
 export function plantLevels(park){
  woodsSoil(park)
  tipSoil(park)
- return {ground(x,z){
+ return {stemHeight:park.stemHeight,ground(x,z){
    if((x> -235&&x< -231&&z> -255&&z< -251)||(x> -244&&x< -233&&z>27&&z<28))for(const [,,,u,v,h]of raisedRoots)if(x===u&&z===v)return h
    return park.ground(x,z)
  }}

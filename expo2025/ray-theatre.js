@@ -2,6 +2,7 @@ import {apron,audience,centre,deck,furniture,roomFloor,railPosts,stageSteps} fro
 import {fittings} from './ray-fittings.js'
 import {rayDining} from './ray-dining.js'
 import {rayRig} from './ray-rig.js'
+import {Color} from './lib/three.module.min.js'
 
 // b57 の後面。ガラスや柱を写し込んだ連続面のうち客席の後ろだけ開く。
 // 竣工写真で天井上に残る調整室の外側、両端の取り合い、別棟には触れない。
@@ -59,7 +60,9 @@ export function openTheatre(g,under,local,info,clip,fill){
  info.hasRayHall=true
 }
 function seats(part){
- const positions=audience().map(([u,v,a],i)=>[u,deck,v,a,(i*193+i*i*37)%307<92?0xc99f6b:0xf8f6ef])
+ // 竣工写真06〜08。白を主に、淡い青灰、ベージュ、飴色が不規則に混ざる。割合は写真06の手前200脚余りの目分量。
+ const W=0xf8f6ef,B=0xccd6e0,C=0xd9cbb5,A=0xb08e66,shell=[W,A,W,B,W,W,C,W,A,W,B,W,A,W,C,W,B,W,A,W]
+ const positions=audience().map(([u,v,a],i)=>[u,deck,v,a,shell[(i*193+i*i*37)%307%20]])
  const {quad,box,finish}=part('扇状の客席',positions)
  // 写真06・07。細脚、曲げた背板、座の前小口、背の隙間。
  box(0,.439,0,.427,.038,.407,0xf3f0ed)
@@ -74,10 +77,12 @@ function seats(part){
 }
 function contact(part){
  const centers=audience().map(([u,v,a])=>[u,deck+.002,v,a])
- for(const [u,v,a] of furniture().chairs)centers.push([u,roomFloor(u,v)+.002,v,a])
  const shade=part('椅子の接地',centers,.26)
  shade.quad([-.407,0,-.392,0,0],[-.407,0,.392,1,0],[.407,0,.392,1,1],[.407,0,-.392,0,1],0x161311)
  shade.finish()
+ const upstairs=part('二階の椅子の接地',furniture().chairs.map(([a,b,r])=>[a,roomFloor(a,b)+.002,b,r]),.26,true)
+ upstairs.quad([-.407,0,-.392,0,0],[-.407,0,.392,1,0],[.407,0,.392,1,1],[.407,0,-.392,0,1],0x161311)
+ upstairs.finish()
 }
 function hall(part){
  const {box,quad,tube,finish}=part('客席床と張り出し舞台')
@@ -85,9 +90,9 @@ function hall(part){
  const panel=(a,b,y,Y,v,c,k)=>quad([a,y,v],[b,y,v],[b,Y,v],[a,Y,v],c,k)
  const wall=(x,a,b,y,Y,c,k)=>quad([x,y,a],[x,y,b],[x,Y,b],[x,Y,a],c,k)
  const rect=(a,b,y,v,V,t,k)=>quad([a,y,v],[a,y,V],[b,y,V],[b,y,v],t,k)
- rect(l,r,deck,3.13,22.55,0xbca78f,1)
- quad([r,deck,7.65],[r,deck,22.55],[-.31,deck,22.55],[-.31,deck,18.23],0xbca78f,1)
- rect(r,-.25,deck,4.66,6.3,0xbca78f,1)
+ rect(l,r,deck,3.13,22.55,0xa98b70,22)
+ quad([r,deck,7.65],[r,deck,22.55],[-.31,deck,22.55],[-.31,deck,18.23],0xa98b70,22)
+ rect(r,-.25,deck,4.66,6.3,0xa98b70,22)
  // 竣工写真06に写る白い区画線。車いす用の余白と後方の通路の境。
  for(const s of [-1,1]){
   const x=centre+4.96*s
@@ -99,11 +104,11 @@ function hall(part){
  rect(-37.11,-11.49,deck+.002,18.846,18.868,0xe9dfcc)
  // 額縁の間口18m、舞台面は客席床から900mm。弧の輪郭は協会平面から。
  const back=-7.06
- for(let i=0;i<54;i++){
-  const u=l+(r-l)*i/54,w=l+(r-l)*(i+1)/54,a=apron(u),b=apron(w)
-  quad([u,h,back],[u,h,a],[w,h,b],[w,h,back],0xba9d79,1)
+ for(let i=0;i<64;i++){
+  const u=l+(r-l)*i/64,w=l+(r-l)*(i+1)/64,a=apron(u),b=apron(w)
+  quad([u,h,back],[u,h,a],[w,h,b],[w,h,back],0xa8927a,22)
   const strip=(y,Y,d,c)=>quad([u,y,a+d],[w,y,b+d],[w,Y,b+d],[u,Y,a+d],c,4)
-  strip(deck,h-.134,-.073,0x453e36)
+  strip(deck,h-.134,-.073,0x453e36);quad([u,deck+.02,a-.022],[w,deck+.02,b-.022],[w,h-.15,b-.022],[u,h-.15,a-.022],0x77716a,9)
   strip(h-.135,h,-.002,0xb09472)
   strip(h-.04,h+.002,.002,0xd3b892)
   quad([u,h-.134,a],[w,h-.134,b],[w,h-.134,b-.074],[u,h-.134,a-.074],0x705947)
@@ -111,7 +116,7 @@ function hall(part){
   strip(deck+.113,deck+.172,-.063,0x7b7164)
  }
  for(const u of stageSteps)for(let i=0;i<5;i++){
-  const y=.15*(i+1),v=4.62-i*.32
+  const y=.15*(i+1),v=6.09-i*.32
   box(u,deck+y*.5,v,1.42,y,.32,0x896c53,1)
   box(u,deck+y-.012,v+.015,1.44,.024,.35,0xbda07e,1)
   box(u,deck+y+.002,v+.145,1.41,.005,.026,0xd3c5ae,4)
@@ -126,7 +131,7 @@ function hall(part){
  // 幕の山と谷を数cmずつずらし、脇は舞台袖へ返す。
  const drape=(a,b,v,y,Y,n)=>{
   const p=(i,h)=>[a+(b-a)*i/n,h,v+.077*Math.cos(i*1.7)+.018*Math.sin(i*.37),.66+.32*Math.cos(i*1.7)]
-  for(let i=0;i<n;i++)quad(p(i,y),p(i+1,y),p(i+1,Y),p(i,Y),0x68534e,2)
+  for(let i=0;i<n;i++)quad(p(i,y),p(i+1,y),p(i+1,Y),p(i,Y),0x7c6d67,2)
  }
  drape(centre-9.42,centre-7.81,-3.11,h,8.15,34)
  drape(centre+7.81,centre+9.42,-3.11,h,8.15,34)
@@ -138,7 +143,7 @@ function hall(part){
   // ３面のうち客席の両翼から見える側面表示器２面。未使用時は黒、外枠と支持部を別にする。
   const edge=s>0?r:l
   box(edge-.24*s,6.872,3.086,.326,4.24,7.52,0x16171a,4)
-  wall(edge-.416*s,-.58,6.752,4.829,8.935,0x37383b,7)
+  wall(edge-.416*s,-.58,6.752,4.829,8.935,0x63666c,7)
   for(const v of [-.115,3.086,6.287])box(edge-.205*s,9.622,v,.11,1.302,.142,0x242326,4)
  }
  // 白い縦リブと上手側の出入口。左側壁は竣工写真の閉鎖時シャッター。
@@ -192,37 +197,11 @@ function hall(part){
   box(u,2.184,18.778,.126,3.825,.128,0xc4c2be,4)
  }
  box(-5.465,.166,18.733,10.965,.295,.132,0x989997)
- // 後方の白柱、階段状の腰掛けと上部調整室。柱位置は旧壁の竪枠・平面から近似。
- for(const u of railPosts)tube(u,18.72,.01,8.64,.198,0xe8e6e2,20)
- for(let i=0;i<4;i++){
-  box(centre,deck+(i+1)*.196,19.95+.733*i,12.92,(i+1)*.392,.73,0xa18b72,1)
-  box(centre,deck+(i+1)*.392,19.95+.733*i,12.98,.036,.743,0xc1af91,1)
- }
- // 竣工写真の後方段席の端に積まれた石籠。下段から順に側面が露出する。
- for(const s of [-1,1])for(let j=0;j<3;j++){
-  const u=centre+s*6.761,v=19.94+.735*j,H=(j+1)*.392
-  box(u,deck+H/2,v,.553,H,.703,0x857e71,6)
-  for(const x of [u-.281,u+.281])wall(x,v-.353,v+.353,deck,deck+H,0x545250,9)
-  panel(u-.281,u+.281,deck,deck+H,v-.354,0x504d48,9)
-  rect(u-.279,u+.279,deck+H+.004,v-.35,v+.35,0x3f3d38,9)
- }
- // 既存のスロープ下の側面に沿う木部と白い鼻先。通り抜けは部屋の両側に残す。
- const slope=(u,y,d=0)=>[u,y,22.445+.13891*(u+33.74)-d]
- for(const [Y,y,t,k] of [[3.255,0,0x9f8365,1],[3.411,3.255,0xddd6c9,0],[4.46,3.411,0xaea699,4]]){
-  const d=y>3.4?-.329:0
-  quad(slope(-33.74,y,d),slope(-27.036,y,d),slope(-27.036,Y,d),slope(-33.74,Y,d),t,k)
- }
- // スロープ端の短辺。平面で折れ曲がる隅まで板張りと笠木を回す。旧面1713、1714の暗い写真を客席側へ出さない。
- for(const [u,v,U,V] of [[-33.769,22.434,-33.878,24.061],[-27.023,23.363,-26.264,24.095]]){
-  for(const [y,Y,t,k] of [[.0,3.255,0x9f8365,1],[3.255,3.407,0xe4decd,4]]){
-   quad([u,y,v],[U,y,V],[U,Y,V],[u,Y,v],t,k)
-  }
-  for(const t of [0,.5,1])box(u+(U-u)*t,1.623,v+(V-v)*t,.047,3.246,.048,0x856d55,1)
- }
- for(let i=0;i<9;i++){
-  const u=-33.727+i*.833
-  box(u,1.613,slope(u,0,.04)[2],.036,3.226,.077,0x856d55,1)
- }
+ // 開口の端に残る旧外壁の細い帯。客席側から黒い裏面が見えるため、方立と同じ見付で包む。
+ box(-11.15,2.09,18.70,.72,4.03,.20,0xc4c2be,4)
+ // 後方の白柱、階段状の腰掛けと上部調整室。柱は測点図の円弧の芯、上端は軒裏まで。
+ for(const [u,v] of railPosts)tube(u,v,.01,4.10,.205,0xd3d8dc,20)
+ // 地上の段席は ray-garden.js の実測五段を使用。
  box(-24.99,4.518,17.33,26.7,.806,2.98,0xf2e8d6)
  box(-24.99,7.515,17.48,26.7,1.365,2.92,0x353437)
  // 旧調整室の手前に出る桁の見付け。旧面の斜めの浮き上がりに沿って戻す。
@@ -285,29 +264,26 @@ function ceiling(part){
  finish()
 }
 function silks(part){
+ // 竣工写真06〜08。どの布も舞台と平行で平ら、上下の端は水平。白、クリーム、淡黄、ベージュ、茶ベージュの順に少なくなる。
  const solid=part('白と生成りの吊布'),sheer=part('薄地の吊布',null,.49)
- const swatches=[0xe9c783,0xf3e5bf,0xfffcf4,0xd6b583,0xfff3ce,0xf1ebe3,0xfaf7f1]
- function cloth(u,v,b,h,w,a,i){
-  const mesh=i%7===1?sheer:solid,c=Math.cos(a),s=Math.sin(a)
-  const p=(k,y)=>{
-   const d=(k/3-.5)*w,z=.031*Math.sin(i+2*k)+.015*(h-y)
-   return [u+c*d-s*z,y+(mesh===sheer&&y===b?.012*Math.sin(k*1.8+i):0),v+s*d+c*z,.74+.24*Math.cos(i+2*k),2+.16*k*w]
-  }
-  const hem=mesh===solid?.047:0
-  for(let j=0;j<3;j++){
-   mesh.quad(p(j,b+hem),p(j+1,b+hem),p(j+1,h),p(j,h),swatches[i%7],2)
-   if(hem)mesh.quad(p(j,b),p(j+1,b),p(j+1,b+hem),p(j,b+hem),i%3?0xf8edcf:0xe5cfab,2)
-  }
+ const swatches=[0xfbf9f4,0xf5e8c2,0xf8f6ee,0xe6d09a,0xfaf3dc,0xe9dcc4,0xfdfcf8,0xeeddaa,0xd2bb97,0xf7f1e2,0xefdca8,0xb29b80,0xfbf8ef]
+ function cloth(u,v,b,h,w,i,a=0){
+  const net=i%6===1,mesh=net?sheer:solid,c=Math.cos(a),s=Math.sin(a),color=swatches[(i*5+Math.floor(i/7))%13]
+  const p=(k,y)=>[u+c*(k-.5)*w,y,v+s*(k-.5)*w,net?.92:1.0,2+.16*k*w]
+  if(net){for(let j=0;j<2;j++)mesh.quad(p(j/2,b),p((j+1)/2,b),p((j+1)/2,h),p(j/2,h),color,2);return}
+  // 裾は折り返しで二重になり、わずかに濃い。
+  mesh.quad(p(0,b+.05),p(1,b+.05),p(1,h),p(0,h),color,2);mesh.quad(p(0,b),p(1,b),p(1,b+.05),p(0,b+.05),new Color(color).multiplyScalar(.9).getHex(),2)
  }
- // 淡色の層が舞台袖の前から天井へ続く。布ごとの幅・端の高さは写真からの近似。
+ // 舞台の両袖。床まで届く長い布が幕の内外に並ぶ。
  for(const s of [-1,1])for(let i=0;i<32;i++){
   const n=(i*71+i*i*11+57)%199,d=5.94+i*.308,x=centre+s*d
   if(d>7.8&&d<9.48)continue
-  cloth(x,d<7.8?-4.24:-2.73+.19*Math.cos(i),.953+(n%5)*.032,9.68-(n%11)*.088,.228+(n%7)*.039,s*(.09+.069*(n%9)),n)
+  cloth(x,d<7.8?-4.24:-2.73+.19*Math.cos(i),.953+(n%5)*.032,9.68-(n%11)*.088,.228+(n%7)*.039,n)
  }
- for(let j=0;j<19;j++)for(let i=0;i<32;i++){
+ // 天井から下がる布。舞台と平行の列に並べ、丈と幅だけを変える。
+ for(let j=0;j<19;j++)for(let i=0;i<36;i++){
   const n=(i*197+j*61+i*j*19+j*j*41+13)%673
-  const u=-37.12+1.013*i+.29*Math.sin(n),v=-2.5+1.08*j+.18*Math.cos(n)
+  const u=-36.95+.905*i+.22*Math.sin(n),v=-2.5+1.08*j+.05*Math.cos(n)
   // 灯橋内部と吊り金具、スピーカーの前を開ける。灯橋の両側に別の列を下げる。
   if(v>11.67&&v<14.02||Math.abs(v-4.85)<.51||Math.abs(v-1.38)<.43||Math.abs(v+1.26)<.45)continue
   if(Math.abs(Math.abs(u-centre)-10.43)<.76&&v>1.83&&v<3.38)continue
@@ -315,20 +291,29 @@ function silks(part){
   const low=v>13?4.14:v>9?8.21:Math.abs(u-centre)<8?8.39:5.18
   const b=Math.max(low,high-2.71-(n%35)*.096)
   if(v>15.18&&u< -11.64)continue
-  cloth(u,v,b,high,.204+.049*(n%9),.24*(n%12),n)
+  cloth(u,v,b,high,.215+.046*(n%9),n)
  }
- for(const v of [11.48,14.22])for(let i=0;i<44;i++){
-  const n=(i*103+13)%109,u=-36.667+i*.694
-  cloth(u,v,(v<12?8.146:4.386)+.048*(n%25),roof(v)-.053,.184+.057*(n%7),(i%7)*.203,n)
+ for(const v of [11.48,14.22])for(let i=0;i<50;i++){
+  const n=(i*103+13)%109,u=-36.75+i*.613
+  cloth(u,v,(v<12?8.146:4.386)+.048*(n%25),roof(v)-.053,.20+.055*(n%7),n)
  }
- for(let i=0;i<48;i++){
-  const u=-37.06+i*.535,n=(i*191+47)%113
-  cloth(u,17.14,2.93+.045*(n%21),4.096,.208+.038*(n%7),.21*(n%10),n)
+ for(let i=0;i<56;i++){
+  const u=-37.06+i*.458,n=(i*191+47)%113
+  cloth(u,17.14+(i%3)*.16,2.93+.045*(n%21),4.096,.215+.036*(n%7),n)
  }
- // ホール側面の画面下に連続する短冊。出入口の上を空けたままにする。
+ // ホール側面の画面下に連続する短冊。階段状に長さを変え、出入口の上を空ける。
  for(const u of [-36.891,-5.19])for(let i=0;i<27;i++){
-  const n=i*19%29
-  cloth(u,-.43+.264*i,2.987+.046*n,4.757,.22+.019*(i%4),1.27+.117*(i%5),n)
+  const n=i*19%29,t=Math.abs(i-15)/15
+  cloth(u,-.43+.264*i,2.70+.95*t+.010*n,4.757,.20+.019*(i%4),n+i,Math.PI/2)
+ }
+ // 客席両脇の壁に沿って床近くまで届く長い布。写真06の左端、07の中央に連なる。
+ for(const side of [-1,1])for(let i=0;i<40;i++){
+  const v=8.75+i*.232,n=(i*67+side*31+90)%131
+  const wall=side<0?-37.27:-4.8+.425*Math.max(0,v-7.65)
+  const u=wall-side*(.12+.10*(n%4))
+  if(side<0&&v>17.9)continue
+  const top=Math.min(roof(v)-.05,v>14.3?9.0:12)
+  cloth(u,v,.24+.05*(n%9)+(n%5===0?1.1:0),v>15.9&&side<0?4.06:top,.19+.03*(n%6),n)
  }
  solid.finish();sheer.finish()
 }

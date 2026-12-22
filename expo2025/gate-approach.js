@@ -496,7 +496,7 @@ function district(scene,light,east,flags,openWest=false){
    detail:part(near,'可動柵の縦桟'),mesh:east?part(close,'金網と壁の目地'):null,
    led:part(group,'器具',undefined,incandescent(light,[1.,.976,.916],1.29,.89))}
  queues(S,east)
- const notices=east?inspectionNotices(S):null
+ const notices=inspectionNotices(S,east)
  const playFlags=flags(S,east)
  if(east){
    S.cone=part(near,'コーン',new T.CylinderGeometry(.05,.5,1,14))

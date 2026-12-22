@@ -14,7 +14,10 @@ const back27=[[3.245,'首振'],[4.51,'丸'],[5.609,'首振'],[6.979,'丸'],[7.97
 const backEdge27=[[.4562,3.0367,51.0938],[.6451,3.0929,50.6611],[.7804,3.16,50.4766],[1.1445,3.3212,50.1334],[1.547,3.4772,49.8356],[1.978,3.6214,49.5844],[2.436,3.7404,49.3803],[2.9097,3.8352,49.2202],[3.395,3.9059,49.1015],[3.8887,3.9529,49.025],[4.3883,3.9863,48.9937],[4.887,4.0031,49.0184],[5.4257,4.0077,49.088],[5.9576,4.0031,49.1898],[6.4397,3.9863,49.3224],[6.9046,3.9532,49.5077],[7.3491,3.9059,49.7358],[7.7744,3.8352,50.0001],[8.1744,3.7406,50.3024],[8.5426,3.6214,50.6384],[8.8749,3.4774,51.0115],[9.1655,3.3214,51.4194],[9.4016,3.16,51.8597],[9.4733,3.0932,52.0786],[9.5177,3.0367,52.5481]]
 const equipment27=`
  float sheen27=pow(sat(dot(reflect(-V,N),sun)),22.);
- rgb=col*(.782+.196*diffuse+.058*N.y)*mix(vec3(1.),vec3(.739,.596,.508),late);
+ vec3 bounce27=mix(vec3(.824,.822,.772),vec3(.767,.651,.538),late);
+ float edge27=pow(1.-sat(dot(V,N)),3.);
+ rgb=col*(bounce27+vec3(.151*diffuse+.088*N.y+.085*edge27));
+ if(k<1.5&&P.y>2.51)rgb+=vec3(.09,.079,.05)*sat(-N.y)*late;
  if(k>.5&&k<1.5)rgb+=vec3(.144*glint+.245*sheen27)*(1.-.56*late);
  vec2 rate27=vec2(dFdx(U.y),dFdy(U.y));
  // 網を折り曲げた展開面の座標。吊り角度で縞の間隔が変わらないようにする。
@@ -24,7 +27,8 @@ const equipment27=`
   holes27.x+=.5*mod(floor(holes27.y),2.);
   float area27=max(length(rate27),length(step27));
   float mask27=smoothstep(.225,.393,length(fract(holes27)-.5));
-  rgb*=mix(.364+.636*mask27,.798,smoothstep(.23,.69,area27));
+  rgb*=mix(.181+.819*mask27,.658,smoothstep(.23,.69,area27));
+  rgb+=vec3(.139,.147,.157)*(.41*edge27+sheen27);
  }
  if(k>2.5&&k<3.5){
   float lines27=smoothstep(.136,.235,abs(fract(U.y)-.5));
@@ -38,8 +42,10 @@ const equipment27=`
    vec2 glass27=vec2((k-floor(k+.5))*5.,U.y);
    float shine27=1.-smoothstep(.029,.14,abs(length(glass27)-.76));
    float ring27=shine27*sat(.36-.7*glass27.y+.37*glass27.x);
-   rgb+=vec3(.214,.243,.253)*ring27;
-   if(k>4.5)rgb=mix(rgb,vec3(3.16,2.58,1.93),late);
+   vec2 catch27=glass27-vec2(-.27,-.36);
+   float pin27=exp(-34.*dot(catch27,catch27));
+   rgb+=vec3(.341,.385,.417)*(ring27+.82*pin27);
+   if(k>4.5)rgb=mix(rgb,vec3(4.63,3.817,2.986)*(.69+.31*exp(-1.6*dot(glass27,glass27))),late);
   }
   if(k>5.5&&k<6.5)rgb=mix(rgb,vec3(.795,.69,.54),late);
   if(k>6.5)rgb+=vec3(.39,.299,.196)*late;
@@ -220,6 +226,21 @@ function rig27(meshes,light,base,lip,name){
  }
  row(front27,lip,false)
  row(back27,backEdge27,true)
+ // 施工時の下面とRH3219_0093。前後の縁を結ぶ白い桟の高さは下面96面と各線の交点。
+ function arch(a,b,y){
+  const pts=y.map((h,i)=>vector(...lip[a]).lerp(vector(...backEdge27[b]),i/(y.length-1)).setY(h))
+  for(let j=1;j<pts.length;j++){
+   const p=pts[j-1],q=pts[j],axis=dir(p,q)
+   rod(white,add(p,axis,-.009),add(q,axis,.009),.044,8)
+   if(j===1||j===pts.length-1){
+    const t=j===1?p:q
+    rod(edge,add(t,axis,-.042),add(t,axis,.042),.058,8)
+   }
+  }
+ }
+ arch(8,8,[4.6674,4.5449,4.4136,4.3013,4.1457,3.9566,3.7561,3.6327,3.6084,3.66,3.7206,3.7723,3.8092,3.7892,3.8181,3.8472,3.8719])
+ arch(13,13,[4.8576,4.7229,4.5856,4.4831,4.3812,4.2513,4.1618,3.9819,3.9817,3.9882,3.9304,3.9344,3.9202,3.9024,3.9172,3.9446,3.9691])
+ arch(17,17,[4.5535,4.4229,4.3037,4.1537,3.9793,3.7918,3.6272,3.5258,3.4956,3.5288,3.5892,3.644,3.6917,3.7304,3.7626,3.7661,3.8012])
  // RH3219_0002 と BeWunder 64で共通に見える舞台床の機器。
  // 写真間で入れ替わるマイク・調整卓や映像モニターは置かない。
  const black=[.068,.074,.086],panel=[.81,.84,.885,6]
@@ -233,6 +254,12 @@ function rig27(meshes,light,base,lip,name){
   slab(panel,at,0,.489,.035,.049,.843,.008)
   wire(at(.029,.612,-.031),at(.083,.531,-.103),at(.025,.421,-.074))
  }
+ // 床上の短い引き回し。左右の壁際に収まる長さのみ。
+ const cord=(x,z)=>vector(x,.339,z)
+ wire(cord(1.881,51.09),cord(2.372,50.862),cord(2.621,50.753))
+ wire(cord(2.621,50.753),cord(2.925,50.583),cord(3.292,50.682))
+ wire(cord(6.848,50.965),cord(7.312,51.334),cord(7.523,51.666))
+ wire(cord(7.523,51.666),cord(7.67,51.986),cord(7.955,52.18))
  // 横置きの灯具は舞台の見切りから少し内側に置く。
  for(const [x,z,a]of [[3.14,55.193,.434],[7.111,55.441,-.468]]){
   const at=floor(x,z,a)
@@ -301,6 +328,18 @@ export function kuwaitRim(meshes,light){
  const tag='fixtures=facadeLight(P,n,view,base,sampleGrit);'
  if(!mat.fragmentShader.includes(tag))return
  mat.fragmentShader=mat.fragmentShader.replace(tag,tag+' fixtures=mix(fixtures,vec3(1.02,.92,.765)*(.31+.69*base),.83);')
+ const end='if(any(isnan(result))'
+ mat.fragmentShader=mat.fragmentShader.replace(end,`
+  vec2 local27=P.xz-vec2(99.24572,26.77737);
+  float ax27=dot(local27,vec2(.952521,.304473)),depth27=dot(local27,vec2(-.304473,.952521));
+  float span27=abs(ax27-4.97);
+  float mid27=depth27-51.88-.158*(ax27-5.);
+  float glow27=.5+.5*cos(2.92*ax27);
+  float arch27=exp(-.29*mid27*mid27-.032*span27*span27);
+  vec3 noon27=vec3(.857,.815,.691)*(.91+.085*arch27);
+  vec3 night27=vec3(.842,.668,.538)*(.884+.145*arch27+.083*glow27);
+  result=mix(result,mix(noon27,night27,max(after,night)),.856);
+ `+end)
  const canopy=new T.Mesh(soffit,mat)
  canopy.position.copy(base.position);canopy.userData.group=52;canopy.name='P27 小庇下面'
  for(const j of roofFaces)index.array[3*j+1]=index.array[3*j+2]=index.array[3*j]

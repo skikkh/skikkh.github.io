@@ -1,7 +1,15 @@
+import {removeEnvelope,rayGarden} from './ray-garden.js'
+import {northMarketPrint} from './north-market-print.js'
+import {marketShopFrame,marketShopSigns} from './east-shop-print.js'
+import {eastMarketPrint} from './east-market-print.js'
+import {windShopPanes,windShopPrint} from './wind-shop-print.js'
+import {windFoodPanes,windFoodPrices} from './wind-food-print.js'
+import {westShopWindow} from './ring-west-shop-signs.js'
 import {westStairMenu} from './ring-west-menu.js'
 import {tableRow} from './waterside-tables.js'
 import {addShinePorch} from './shine-porch.js'
 import {coolSeats} from './cool-spot-interior.js'
+import {storeWindows,storeDepth} from './store-windows.js'
 // 案内用の建物番号と実測した座標の両方で照合する。対象外の壁・後ろの入口・演出は既存のまま。
 import * as T from './lib/three.module.min.js'
 function build(meshes,light,id,X,Z,dx,dz,make){
@@ -42,7 +50,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
     for(let i=from;i<to;i++)normal.setXYZ(i,...ns.get(id(i)).normalize())
   }
   let material
-  const street={'219':50,'138':18,'122':4,'139':19,'135':17,'255':82,'212':46,'192':35,'030':27,'223':52,'230':61,'276':88,'206':44,'207':44,'158':26,'161':26,'195':37,'210':46}
+  const street={'219':50,'138':18,'122':4,'139':19,'135':17,'255':82,'212':46,'192':35,'030':27,'223':52,'230':61,'276':88,'206':44,'207':44,'158':26,'158W':26,'161':26,'195':37,'210':46}
   if(id==='210')material=finishGuest(g,light,info)
   else if(street[id]){
     g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
@@ -81,10 +89,19 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   if(id==='075'){const pane=rayGlass(info,light);if(pane)attachDetail(mesh,pane)}
   if(id==='075'){const pane=raySeaPane(info,light);if(pane)attachDetail(mesh,pane)}
   if(id==='075'){const floor=rayLoungeFloor(info,light);if(floor)attachDetail(mesh,floor);const ceiling=rayCeiling(info,light);if(ceiling)attachDetail(mesh,ceiling);const curtain=rayGroundCurtain(info,light);if(curtain)attachDetail(mesh,curtain)}
-  if(id==='075')rayTheatre(mesh,light,info)
+  if(id==='075'){rayTheatre(mesh,light,info);rayGarden(mesh,light,info)}
   meshes.push(mesh)
   if(id==='075')rayTerraces(light.rig,X,Z,dx,dz)
+  if(id==='030')westPorchPrint(meshes,light,mesh,info.venue)
+  if(id==='158')windFoodPrices(meshes,light,mesh,info.venue)
+  if(id==='158W')windShopPrint(meshes,light,mesh,info.venue)
+  if(id==='212'){
+    eastMarketPrint(meshes,light,mesh,info.venue,info.marketBays)
+    marketShopSigns(meshes,light,mesh,info.venue,info.marketBays)
+    northMarketPrint(meshes,light,mesh,info.venue,info.marketBays)
+  }
   if(id==='219')forestPanes(meshes,light,mesh,info)
+  if(id==='206'||id==='207')attachDetail(mesh,storeWindows(id,light,[X,Z,dx,dz]))
   if(id==="120"){
     westRingShopPrint(meshes,light,mesh,info.venue)
     ringMarketGlazing(meshes,light,mesh,info.venue)
@@ -305,7 +322,7 @@ function rayHall({meshes,local,quad,face,info,smooth}){
     const t=new T.Triangle(...tri.map(q=>new T.Vector3(...q)))
     if(t.getNormal(new T.Vector3()).y>-.94||t.getArea()<8.9)continue
     woodCount++
-    top.push(j);face(...tri,0xa17856)
+    top.push(j)
   }
   if(frontCount!==31||sideCount!==3||woodCount!==7)return
   info.rayRoof=[roofStart,info.count()]
@@ -339,12 +356,7 @@ function rayHall({meshes,local,quad,face,info,smooth}){
   const top75=info.hasRayHall?4.578:5.07
   quad(P(25.36,top75,9.93),P(x1,top75,9.93),P(x1,top75,z),P(25.36,top75,z),pale)
   quad(P(x0,H,18.91),P(x1,H,18.91),P(x1,H,18.95),P(x0,H,18.95),pale)
-  // 実測の碁盤状の縦梁。既存の2枚の屋根の勾配は異なる。
-  for(const x of [5.61,7.78,9.98,12.12,14.37,16.52,18.68,21.03,23.11,25.36,27.64,29.9]){
-    const ceil=x<24.58?6.5654-.03671*x-.0026*19.19+.004:5.6
-    const edge=x<24.58?24.89:25.27
-    bar(x-.068,x+.068,ceil-.232,ceil,19.19,edge,0xadaea9)
-  }
+  removeEnvelope(g,roof,local,info)
   return true
 }
 // 109の段差のある店舗列のうち最もリングに張り出す棟。RL-out22、06OC95794・95890。
@@ -652,67 +664,7 @@ function westShop({meshes,local,quad,face,info}){
 // 120。公式RL-out29の入口右と、RL-out33の階段横。立体店名と店舗の躯体は既設。
 function westRingShopPrint(meshes,light,frame,venue){
   westStairMenu(meshes,light,frame,venue)
-  const xyz=[],uv=[]
-  function sheet(left,right,bottom,top,z,x,y,w,h){
-    for(const i of [0,1,2,2,3,0]){
-      const s=i===1||i===2?1:0,t=i>1?1:0,u=s?right:left
-      xyz.push(u,t?top:bottom,z(u))
-      uv.push((x+1+s*(w-2))/1024,1-(y-479+(1-t)*(h-2))/480)
-    }
-  }
-  // 左から右に局所Xが減る。既存の前面より外に置く。
-  const glass=x=>10.846+.00633*x-.043
-  sheet(-69.22,-69.84,1.09,1.91,glass,0,480,152,196)
-  sheet(-69.15,-69.97,.73,1.03,glass,0,680,190,68)
-  sheet(-69.44,-69.95,.38,.7,glass,0,752,130,80)
-  sheet(-70.15,-71.03,.19,1.43,glass,192,480,224,316)
-  sheet(-70.31,-70.88,1.53,1.83,glass,192,800,148,76)
-  sheet(-71.18,-72.06,.2,2.29,glass,424,480,200,480)
-  sheet(-72.26,-73.01,1.26,1.95,glass,632,480,264,240)
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geo.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(xyz.length/3).fill(venue),1))
-  geo.computeVertexNormals()
-  const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
-  tex.anisotropy=4
-  const m=new T.Mesh(geo,mat)
-  m.name='リング西店舗・入口の掲示'
-  m.position.copy(frame.position);m.rotation.copy(frame.rotation)
-  m.onBeforeRender=(_r,_s,_c,_g,material)=>{
-    if(material!==mat||tex.image)return
-    const canvas=document.createElement('canvas')
-    canvas.width=1024;canvas.height=480
-    const c=canvas.getContext('2d',{alpha:false})
-    function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
-    function oval(x,y,w,h,color,a=0){
-      c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,a,0,Math.PI*2);c.fill()
-    }
-    const red='#ad2735'
-    c.translate(0,-480);box(0,480,1024,480,'#26242a')
-    // 入口の赤い見出し、白い小掲示、隣の赤と青の大判。本文と人物の細部は判読保留。
-    box(0,480,152,196,'#e7e4e0');box(0,480,152,52,red)
-    box(0,680,190,68,'#eae9e5');box(95,680,3,68,'#6a6765')
-    box(0,752,130,80,'#e3e6e8')
-    box(192,480,224,316,'#928988');box(192,603,224,193,'#602b39')
-    oval(273,682,75,112,'#ac1835',.51);oval(308,558,52,65,'#572f41',.48)
-    box(192,800,148,76,'#e4be62');oval(249,835,30,33,'#a63139')
-    box(424,480,200,480,'#303553')
-    for(const [y,h,col] of [[492,43,'#897f9c'],[641,65,'#687693'],[757,41,'#aeb7d4'],[872,75,'#d7dee1']])box(430,y,188,h,col)
-    for(let i=0;i<6;i++){
-      for(let j=0;j<5;j++){
-        const x=444+31*j,y=523+i*76+7*Math.sin(j+i)
-        oval(x,y,11,16,['#d1a997','#9dbbcc','#675a79','#b98095'][(j+i*2)%4])
-        oval(x,y-9,13,8,j%2?'#302438':'#655466')
-      }
-    }
-    for(let i=0;i<5;i++)oval(16+i*28,565+(i%2)*28,13,19,i%2?'#473756':'#b58073')
-    box(632,480,264,240,'#edf2fb');box(639,487,250,226,'#155bdd')
-    oval(764,560,59,43,'white');oval(764,564,44,30,'#155bdd')
-    c.font='bold 54px sans-serif';c.textAlign='center';c.fillStyle='#fff';c.fillText('animate',764,677,219)
-    tex.image=canvas;tex.needsUpdate=true
-  }
-  meshes.push(m)
+  westShopWindow(meshes,light,frame,venue)
 }
 // 120号棟のリング側。階段、外の客席、上部の折板は既存のまま。
 function ringMarketGlazing(meshes,light,frame,venue){
@@ -1381,9 +1333,10 @@ function promenadeParts(ctx,group,z,cap,selector,count){
   if(targets.length!==count)return
   info.venue=g.attributes.venue.getX(ix[targets[0][0]])
   const dark=0x292a30,metal=0x55545a,glass=0x55575b,silver=0xb9b6b4
-  function skin(color=glass){
+  // back は、手前に店内の見える硝子を張る棟で下地を奥へ逃がす量。
+  function skin(color=glass,back=0){
     for(const [j,q]of targets){
-      face(...q,color)
+      face(...q.map(([x,y,w])=>[x,y,w-back]),color)
       ix[j+1]=ix[j+2]=ix[j]
     }
     g.index.needsUpdate=true
@@ -1437,9 +1390,10 @@ function gateK(ctx){
   const z=5.018,p=promenadeParts(ctx,44,z,3.277,t=>t.some(q=>q[1]<.09)&&t.every(q=>Math.abs(q[0])<48.15&&q[1]<3.46),4)
   if(!p)return
   const {skin,frames,door,rail,tie,dark,metal}=p
-  skin(0x575660)
+  skin(0x575660,storeDepth)
   frames(-47.95,47.95,92,2.397,0x48464b)
-  for(const x of [-44.38,-9.38,-3.13])door(x,2.082,2.397)
+  // 右の二つは協会の実写953。公式店の出口と、その先の飲食店の戸口。右端から区画を数えた位置で、±1区画（約1m）の幅がある。
+  for(const x of [-44.38,-9.38,-3.13,34.4,42.74])door(x,2.082,2.397)
   for(let i=0;i<=79;i++)tie(-47.4+i*1.2,4.186,3.442,2.724)
   const red=0xb92b38,blue=0x194865,cream=0xe6e3d6
   const label=(w,x,y,a,b,d,c)=>concourseLabel(ctx.face,w,x,y,a,b,z+d,c)
@@ -1466,6 +1420,13 @@ function gateK(ctx){
   label('JR西日本グループ',-3.265,2.587,1.055,.111,.16,dark)
   rail(-2.056,-1.09,2.448,3.116,.112,.152,red)
   label('入口',-1.643,2.737,.425,.195,.16,cream)
+  // 953-0。公式店の出口の上の赤い札と店名の札。
+  rail(32.31,33.36,2.448,3.116,.112,.152,red)
+  label('出口',32.68,2.71,.47,.21,.16,cream)
+  rail(33.4,36.44,2.448,3.116,.112,.152,cream)
+  store(33.5,2.819,1.826,.149,.16)
+  label('西ゲート店',33.53,2.587,.661,.111,.16,dark)
+  label('JR西日本グループ',34.28,2.587,1.055,.111,.16,dark)
   const arrow=[[-1.88,2.66],[-1.79,2.66],[-1.79,2.81],[-1.716,2.76],[-1.68,2.83],[-1.835,2.989],[-1.99,2.83],[-1.952,2.76],[-1.88,2.81]]
   for(const tri of T.ShapeUtils.triangulateShape(arrow.map(q=>new T.Vector2(...q)),[]))ctx.face(...tri.map(i=>[...arrow[i],z+.16]),cream)
   return true
@@ -1479,7 +1440,7 @@ function gateJ(ctx){
   },3)
   if(!p)return
   const {skin,frames,door,rail,tie,metal,dark}=p
-  skin(0x383943)
+  skin(0x383943,storeDepth)
   // 店先、ガラス間の袖壁、右端の設備室前を分ける。
   const ends=[-47.93,-34.29,-23.11,-15.51,-6.27,6.38,14.8,21.1,28.83,35.75]
   const counts=[12,10,7,8,12,8,6,7,6]
@@ -1488,7 +1449,8 @@ function gateJ(ctx){
     frames(a+.07,b-.07,counts[i],2.41,i<3?0x48484e:0x8a8886)
     if(i)rail(a-.07,a+.07,.009,3.317,0,.124,dark)
   }
-  for(const [a,b]of [[-9.77,-7.507],[8.52,10.59],[16.94,18.99],[31.16,33.42]])door((a+b)*.5,b-a,2.41)
+  // 左の二つは協会の実写952（飲食店）と951（芭蕉堂）。柱型と区画の数で位置を決めた。残りは採寸した戸口。
+  for(const [a,b]of [[-46.73,-44.48],[-19.85,-17.71],[-9.77,-7.507],[8.52,10.59],[16.94,18.99],[31.16,33.42]])door((a+b)*.5,b-a,2.41)
   for(const x of [17.984,32.29]){
     rail(x-1.011,x+1.011,2.485,2.958,.128,.172,0xd2cdc0)
     rail(x-.145,x+.145,3.111,3.33,0,.48,metal)
@@ -1497,33 +1459,73 @@ function gateJ(ctx){
   // 設備後方の庇で人通りから確認できない部分には手を加えない。
   return true
 }
-// 風の広場 H棟。市松の広告や閉店時の貼り紙は再現せず、開口側だけを置換。
+// 風の広場 H棟。好きやねん大阪フードコート WEST SIDE。Kaze-73〜75のガラスの下端。
 function windH(ctx){
   const p=promenadeParts(ctx,26,8.056,2.923,t=>t.every(q=>q[1]<2.96)&&t.some(q=>q[0]>24.91)&&t.some(q=>q[0]<-16.91),2)
   if(!p)return
-  const {skin,frames,door,rail,tie,metal,silver}=p
+  const {skin,rail,tie,metal,silver}=p
   skin(0x484851)
-  const l=-16.982,r=24.94,w=(r-l)/36
-  frames(l,r,36,2.228,0xa49f99)
-  for(const j of [2,6,16,25,33]){
-    const x=l+w*j
-    door(x,w*2,2.228)
+  const l=-16.982,r=24.94,panes=windFoodPanes,head=2.228
+  for(const x of panes)rail(Math.max(l,x-.029),Math.min(r,x+.029),.048,2.923,-.006,.098,0xa49f99)
+  for(const y of [.102,head,2.877])rail(l,r,y-.044,y+.044,.098,.122,0xa49f99)
+  // 柱間ごとに幅が異なる。最後の2つの引戸はKaze-73で確認。
+  for(const j of [2,6,29,34]){
+    const x=panes[j],a=panes[j-1],b=panes[j+1]
+    for(const u of [a,x,b])rail(u-.047,u+.047,.04,head-.044,.008,.152,silver)
+    rail(a-.047,b+.047,.03,.227,.152,.177,silver)
+    rail(a-.047,b+.047,head-.153,head-.046,.152,.183,silver)
     rail(x-.166,x+.166,2.744,2.916,0,.381,metal)
-    rail(x-.136,x+.136,2.77,2.879,.381,.394,0xb5b4a9)
+    rail(x-.136,x+.136,2.77,2.879,.381,.394,0xe6e5d9)
   }
-  for(const j of [4,9,15,20,24,28,32]){
-    const x=l+j*w
+  for(const j of [4,8,11,16,20,24,28,31,36]){
+    const x=panes[j]
     rail(x-.044,x+.044,.026,2.918,.123,.156,0x29272d)
   }
-  // Kaze-71、73、74に見える欄間と横長のガラリ。点群に残る縦枠間のみ。
-  for(const j of [8,22,30]){
-    const x=l+j*w
-    rail(x+.039,x+w-.039,2.287,2.81,.005,.029,0x31343b)
-    for(let k=0;k<8;k++)rail(x+.042,x+w-.042,2.303+k*.062,2.332+k*.062,.029,.071,silver)
+  for(const j of [9,17,24,37]){
+    const x=panes[j],r=panes[j+1]
+    rail(x+.039,r-.039,2.287,2.81,.005,.029,0x31343b)
+    for(let k=0;k<8;k++)rail(x+.042,r-.042,2.303+k*.062,2.332+k*.062,.029,.071,silver)
   }
   for(let j=0;j<35;j++)tie(l+.5+1.2*j,3.879,3.078,2.752)
   return true
 }
+// 物販棟の斜めの壁。Kaze-70〜72の三店。別の面にある窓と角の壁を残す。
+function windShops(ctx){
+  const p=promenadeParts(ctx,26,8.056,2.71,t=>t.every(q=>q[1]<2.73)&&t.some(q=>q[0]>48.8)&&t.some(q=>q[0]<.46),2)
+  if(!p)return
+  const {skin,rail,silver}=p
+  skin(0x383d45)
+  const ends=windShopPanes,cap=2.71,head=2.108,l=ends[0],r=ends.at(-1)
+  for(const y of [.09,head,cap-.036])rail(l,r,y-.036,y+.036,.061,.105,0xb8b8b7)
+  rail(ends[42]-2.33,ends[42]+2.33,4.88,4.952,0,.185,0xd8d9dc)
+  rail(ends[42]-2.136,ends[42]+2.136,3.936,4.889,.002,.03,0xeeeae4)
+  const drains=new Set([3,6,10,13,16,18,22,24,28,31,34,37,40,44])
+  for(let j=0;j<ends.length;j++){
+    const x=ends[j]
+    rail(Math.max(l,x-.032),Math.min(r,x+.032),.042,cap,-.009,.084,0xbdbbb5)
+    if(drains.has(j)){
+      rail(x-.041,x+.041,.035,cap+.012,.096,.166,0x19191e)
+      for(const y of [.21,1.465,2.53])rail(x-.057,x+.057,y,y+.038,.118,.188,0x343437)
+    }
+  }
+  for(const j of [12,14,25]){
+    const x=ends[j]+.041,y=ends[j+1]-.041
+    for(let k=0;k<15;k++)rail(x,y,2.16+k*.034,2.173+k*.034,.045,.071,0xa6927d)
+  }
+  for(const j of [5,8,20,42]){
+    const x=ends[j],a=ends[j-1],b=ends[j+1]
+    for(const u of [a,x,b])rail(u-.053,u+.053,.04,head,-.012,.127,silver)
+    rail(a,b,.017,.255,.071,.126,silver)
+    rail(a,b,head-.092,head+.012,.081,.128,0x979593)
+    for(const u of [x-.089,x+.089]){
+      for(const y of [.868,1.199])rail(u-.017,u+.017,y-.015,y+.015,.107,.197,0x777878)
+      rail(u-.015,u+.015,.851,1.216,.188,.22,0x717272)
+    }
+    if(j===8||j===20)rail(x-.211,x+.211,2.327,2.56,.118,.206,0xfafbf2)
+  }
+  return true
+}
+
 // G棟。Kaze-76〜78で見えるサッシ、上の幕板、軒下の取り付け部。左端の折れはGMLのまま。
 function windG(ctx){
   const p=promenadeParts(ctx,26,10.9396,2.996,t=>t.every(q=>q[1]<3.03&&q[0]>-17.8&&q[0]<20.83)&&t.some(q=>q[1]<.03),2)
@@ -1781,16 +1783,18 @@ function japanMarket(ctx){
     if(!bays.some(b=>Math.abs(b[0]-l)<.026))bays.push([l,r,h])
   }
   if(bays.length!==31||bays.filter(q=>q[2]<2.72).length!==8)return
+  ctx.info.marketBays=bays.slice().sort((a,b)=>a[0]-b[0])
   section.remove()
   const frame=0x25252c,edge=0x35353b,pane=0x41475c,steel=0x969492
   const a=-37.449,b=37.034,z=2.301,deck=.509
-  front(a,b,-.026,3.492,z,frame)
+  front(-7.141,b,-.026,3.492,z,frame)
+  marketShopFrame(ctx,ctx.info.marketBays)
   for(const [x,v]of [[a,-3.471],[b,1.801]])face([x,1.436,z],[x,-.026,v],[x,-.026,z],frame)
   const box=(l,r,y,h,d,D,c)=>block(l,r,y,h,z+d,z+D,c)
   // 黒い扉枠と小庇下の金物。座標の異なる2枚のガラスを1面で覆わない。
   for(const [l,r,h]of bays){
     const x=(l+r)/2,door=h<2.72
-    front(l,r,deck,h,z+.014,pane)
+    if(x>-7)front(l,r,deck,h,z+.014,pane)
     for(const u of [l,r])box(u-.035,u+.035,deck,h,.009,.09,edge)
     for(const y of [deck+.052,h-.042])box(l+.035,r-.035,y-.041,y+.041,.013,.09,edge)
     if(door){
@@ -1801,19 +1805,13 @@ function japanMarket(ctx){
         box(u-.015,u+.015,1.38,1.74,.192,.222,0xd2cfbf)
       }
     }else{
-      // 明るい掲示の外枠だけを点群の明るい列に合わせる。未判読の広告は補筆しない。
-      const tone=x< -25?0xb7bfaf:x< -16?0xb89583:x< -7?0xc3c8ca:x<2?0xd8d5cf:x<11.5?0xbc936e:null
-      // East-058で見える北端の3面と戸の先の2面。点群撮影時とは掲示状況が違う。
+      // 印刷は別の面で描画する。北端の照明の二列を残す。
       if(x>23){
-        const lower=x<25?0xbcd6b2:x<28?0xd8d8d5:x<30?0xdbd6d0:x<35?0xb8a47a:null
-        if(lower!==null)front(l+.048,r-.048,deck+.103,x<30?1.885:1.533,z+.019,lower)
-        if(x>35)front(l+.051,r-.05,2.09,2.78,z+.019,0xc4a780)
         if(x<30){
           box(l+.048,r-.048,h-.19,h-.148,.016,.048,0xd5d1ba)
           if(x>28)box(l+.048,r-.048,h-.398,h-.356,.016,.046,0xd4cfbf)
         }
       }
-      if(tone!==null)front(l+.048,r-.048,deck+.103,x< -16?1.754:1.987,z+.019,tone)
     }
   }
   // 点群の前庭と通路の高低差約0.5m。
@@ -1914,6 +1912,7 @@ function manekiLanterns(ctx){
 }
 // 太陽のつぼみの長棟だけ。別の建物番号の二つの膜、敷地の柵、共通の誘導面はそのまま。
 import {westPorch} from './porch-030.js'
+import {westPorchPrint} from './porch-030-print.js'
 function saunaBlock(ctx){
   const {front,face,block,quad,info}=ctx
   const part=facilitySection(ctx,27,t=>t.every(([x,y])=>Math.abs(x)<24.26&&y<5.7)
@@ -1956,9 +1955,9 @@ function saunaBlock(ctx){
   }
   stretch(17.84,18.122,2.867,2.992,-6.02,-6.459,edge)
   stretch(17.873,18.093,2.846,2.872,-6.084,-6.365,0xd5d5cb)
-  // 小さな掲示の枠、面と戸脇の金物。読めないピクトと細字は作らない。
-  stretch(21.044,21.315,1.967,2.223,-5.405,-5.453,0xd4d3d0)
-  stretch(18.488,18.807,1.342,1.637,-5.331,-5.36,0xbdbec5)
+  // 縦の案内とイベント時の紙を分離。既存の取付位置と押し板は変えない。
+  stretch(20.952,21.407,.711,2.289,-5.389,-5.454,0x2b272c)
+  stretch(18.481,18.817,1.364,1.62,-5.335,-5.365,0x77787d)
   for(const a of [18.052,18.248])stretch(a,a+.059,.945,1.087,-5.335,-5.37,satin)
   // 西の軒鼻。Kaze-43の縦筋を折った断面で作る。投影した間隔が狭い時は段差を減らす。
   westPorch(ctx,facilitySection)
@@ -2786,6 +2785,7 @@ export function eventWalls(key,meshes,light){
   if(key==='44')build(meshes,light,'206',-538.737,-179.418,-.98900646,-.1478723,gateK)
   if(key==='44')build(meshes,light,'207',-630.229,-214.599,-.83168084,-.55525398,gateJ)
   if(key==='26')build(meshes,light,'158',-603.007,-471.699,-.55385924,.83261032,windH)
+  if(key==='26')build(meshes,light,'158W',-617.211531,-450.541747,-.35192970,.93602644,windShops)
   if(key==='26')build(meshes,light,'161',-629.746,-500.404,.83284521,.55350597,windG)
   if(key==='37')build(meshes,light,'195',-61.922,-67.728,-.30770168,-.95148288,earthFront)
   if(key==='46')build(meshes,light,'210',382.304,269.107,.78878202,.61467302,guestHouse)

@@ -14,6 +14,7 @@ import {italianKiosksBlocked} from './italian-kiosks.js'
 import {waterReturnsBlocked} from './water-returns.js'
 import {tablesBlocked} from './waterside-tables.js'
 import {luxRetailWay,luxRetailHeight} from './lux-retail.js'
+import {convenienceWay,convenienceHeight} from './convenience.js'
 import {myakuServiceBlocked} from './myaku-service.js'
 import {coEntryBlocked} from './co-cloud.js'
 import {myakuSideBlocked} from './myaku-entry.js'
@@ -233,9 +234,10 @@ export function controls(world,canvas,ui){
   // 上階を直接選ぶと、最初のフレームではまだ館内の床と調度品が届いていない。
   // 読み込み中だけ選択した地点の高さを保ち、床が届くまで壁の内外へ踏み出させない。
   function awaitingRoom(){
-    if(!point.roomFloor||aim.mode!=='walk')return false
+    if(aim.mode!=='walk'||(!point.hallEntry&&!point.roomFloor))return false
    // 上階の読み込み待ちは、選んだ地点で最初の床を取得するまでに限る。
    if(Math.hypot(aim.base.x-point.p[0],aim.base.z-point.p[2])>.03)return false
+   if(point.hallEntry)return world.halls.waiting(point.code)
    if(point.code==='E10')return !japanGroup?.hi?.japanVisibility
    if(point.code==='C16')return !indonesiaGroup?.hi?.indonesia
    if(point.code==='E07')return !world.sumitomoHall.interiorReady
@@ -259,6 +261,8 @@ export function controls(world,canvas,ui){
   }
   function ground(x,z){
     if(awaitingRoom())return Math.hypot(x-point.p[0],z-point.p[2])<.001
+    const hallLevel=aim.mode==='walk'?world.halls.level(x,z,aim.base.y):undefined
+    if(hallLevel!==undefined)return hallLevel!==false
     const japan=japanFloor(x,z)
     if(japan!==undefined)return japan!==false
     const storefront=retailWay(x,z)
@@ -309,6 +313,8 @@ export function controls(world,canvas,ui){
     if(italianKiosksBlocked(x,z))return false
     const luxShop=luxRetailWay(x,z)
     if(luxShop!==undefined)return luxShop
+    const shop=convenienceWay(x,z)
+    if(shop!==undefined)return shop
     const italia=italiaFloor(x,z)
     if(italia!==undefined)return italia!==false
     if(coEntryBlocked(x,z))return false
@@ -404,7 +410,7 @@ export function controls(world,canvas,ui){
   }
   function near(x,z,limit=90){
     if(Number.isFinite(lux?.hi?.luxLevel?.(x,z)))return [x,z]
-    const clear=(u,v)=>ground(u,v)&&(Number.isFinite(japanFloor(u,v))||Number.isFinite(indonesiaLevel(u,v))||Number.isFinite(italiaFloor(u,v))||Number.isFinite(electricityFloor(u,v,aim.base.y))||luxRetailWay(u,v)===true||Number.isFinite(world.portable.access(u,v))||Number.isFinite(australiaFloor(u,v))||az?.hi?.azView&&Number.isFinite(azFloor(u,v,aim.base.y))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v,aim.base.y)!==undefined||world.reborn.level(u,v,aim.base.y)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(aim.mode==='walk'&&Number.isFinite(world.halls.level(u,v,aim.base.y))||Number.isFinite(japanFloor(u,v))||Number.isFinite(indonesiaLevel(u,v))||Number.isFinite(italiaFloor(u,v))||Number.isFinite(electricityFloor(u,v,aim.base.y))||luxRetailWay(u,v)===true||convenienceWay(u,v)===true||Number.isFinite(world.portable.access(u,v))||Number.isFinite(australiaFloor(u,v))||az?.hi?.azView&&Number.isFinite(azFloor(u,v,aim.base.y))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v,aim.base.y)!==undefined||world.reborn.level(u,v,aim.base.y)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(philippinesGroup?.hi?.philippinesReady&&Number.isFinite(philippinesLevel(x,z))&&ground(x,z))return [x,z]
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
@@ -544,6 +550,8 @@ export function controls(world,canvas,ui){
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
     if(awaitingRoom())return point.roomFloor
+    const hallLevel=aim.mode==='walk'?world.halls.level(x,z,aim.base.y):undefined
+    if(Number.isFinite(hallLevel))return hallLevel
     const japan=aim.mode==='walk'?japanFloor(x,z):undefined
     if(Number.isFinite(japan))return japan
     const australia=aim.mode==='walk'?australiaFloor(x,z):undefined
@@ -583,6 +591,8 @@ export function controls(world,canvas,ui){
     const kuwait=aim.mode==='walk'?kuwaitFloor(x,z):undefined
     const luxCounter=aim.mode==='walk'?luxRetailHeight(x,z):undefined
     if(luxCounter!==undefined)return luxCounter
+    const shopFloor=aim.mode==='walk'?convenienceHeight(x,z):undefined
+    if(shopFloor!==undefined)return shopFloor
     if(kuwait!==undefined)return kuwait
     if(aim.mode==='walk'){
       const level=rayAccess(x,z,aim.base.y)
@@ -726,6 +736,7 @@ export function controls(world,canvas,ui){
   function place(spot,snap=true){
     setRide(null)
     stop();point=spot;moved=false
+    world.halls.focus(spot.mode==='walk'?spot.code:null,spot.p)
     travel=0;distance.textContent='0 m'
     // クウェート館の正面は、縦画面では両翼が入る前庭から始める。館内からの移動先はそのまま。
     const front=spot.code==='P27'&&spot.mode==='walk'&&spot.p===spot.street?.[0]&&spot.p[0]===90.42&&innerWidth<innerHeight*1.1
@@ -798,11 +809,12 @@ export function controls(world,canvas,ui){
     if(!walking())return
     const valid=(x,z)=>{
       if(!passable(x,z))return false
+      if(aim.mode==='walk'&&(Number.isFinite(world.halls.level(x,z,a.y))||Number.isFinite(world.halls.level(a.x,a.z,a.y)))&&Math.abs(floorAt(x,z)+1.67-a.y)>.212)return false
       if(aim.mode==='walk'&&x>331&&x<441&&z>33&&z<127){
         const from=japanFloor(a.x,a.z),to=japanFloor(x,z)
         if(Number.isFinite(from)||Number.isFinite(to))return Math.abs(floorAt(x,z)+1.67-a.y)<.18
       }
-      if(aim.mode==='walk'&&x>=242&&x<=332&&z>=211&&z<=281&&
+      if(aim.mode==='walk'&&x>=225&&x<=337&&z>=190&&z<=291&&
         (rayAccess(x,z,a.y)!==undefined||rayAccess(a.x,a.z,a.y)!==undefined)&&
         Math.abs(floorAt(x,z)+1.67-a.y)>.185)return false
       if(aim.mode==='walk'&&x> -304&&x< -256&&z> -18.4&&z<8.4&&singaporeLevel(a.x,a.z)!==undefined&&Math.abs(floorAt(x,z)+1.67-a.y)>.223)return false
@@ -913,7 +925,7 @@ export function controls(world,canvas,ui){
     }
     if(aim.mode==='walk'&&world.sumitomoHall.receive(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){
       drive('')
-      ui.message('左の通路から森へ進み、切り株の輪にランタンを置けます。上階では空いた枝に返せます。')
+      ui.message('左へ進んで説明室へ。画面に触れると案内が変わります。右の出口から森へ進めます。')
       return
     }
     if(aim.mode==='walk'&&world.sumitomoHall.plant?.(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){

@@ -8,14 +8,15 @@ export function deckRise(x,z){
   return 1.08*Math.max(0,Math.min(1,(south-201-shift)/(91-.57*shift)))
 }
 // 自由観覧の通路。フード・物販の1〜9は会期の館内図、区画線はGBRC図2。
+import {counters} from './osaka-detail.js'
 export function food(k){
   const {V,up,room,XY,center,along,faceTo,curve,white,lit,wood,tau,B,G,line,fence,block,disk,floor,box,plate,wall,slab,rod,drum,print,mobile}=k
   const field=XY([[207,299],[222,303],[236,307],[250,316],[257,327],[265,352],[265,396],[251,435],[233,462],[203,473],[181,468],[160,444],[151,417],[151,375],[160,341],[183,310]])
   floor(field,.015)
   const pass=XY([[218,324],[206,309],[223,292],[248,283],[263,295],[252,310],[236,321],[227,332]])
   plate(pass,.017,0xbeb8ae,4);floor(pass,.017,.04)
-  plate(field,.015,0xbfbab0,4)
-  plate(field,4.13,0xebe6de)
+  plate(field,.015,0xdacfc0,4)
+  plate(field,4.13,0xf7f0e1)
   plate(pass,4.132,0xd0a574,1)
   const lobby=XY([[202,310],[219,294],[234,291]])
   const corner=XY([[262,311],[248,320],[247,329]])
@@ -80,7 +81,7 @@ export function food(k){
     // 窓口を奥へ引き、通路からは木口・作業台・背面棚まで見える。
     const at=(x,h,z)=>front(x,h,z+1.015)
     at.r=front.r;at.n=front.n
-    const counter=[0x9b7455,0xf5e5bd,0x265849,0x4c4334,0xf4e7ce,0xbebebd,0x9b6947,0x816049,0xf3eee8][i]
+    const counter=[0x9b7455,0xf5e5bd,0x223c32,0x664e38,0xf4e7ce,0xbebebd,0x9b6947,0x816049,0xf3eee8][i]
     box(at,0,.494,0,w,.944,.693,counter)
     // 天板の返し、下端の照明、会計側の細い縦羽目。
     box(at,0,.904,.36,w-.06,.033,.052,0xffe3ae,lit)
@@ -108,7 +109,7 @@ export function food(k){
     }
     for(const h of [1.203,1.583,1.92])
       box(at,0,h,-.709,w-.314,.023,.027,0xffe4b4,lit)
-    if(i!==8){
+    if(i!==8&&i!==1&&i!==2&&i!==3){
       for(let j=0;j<(mobile?5:9);j++){
         const x=(j-(mobile?2:4))*.121-w*.182
         const c=[0xdca86f,0xf1e2c1,0xe1b569,0xc46440,0xefe2c8][(i+j)%5]
@@ -126,9 +127,10 @@ export function food(k){
       }
     }
     if([1,2,3,5,7].includes(i)){
-      const h=[0,.519,.372,.529,0,.415,0,.558][i],mw=Math.min(w*.851,3.014)
-      box(at,0,2.366-h/2,.125,mw+.052,h+.034,.091,0x2f2924)
-      print('献立'+(i+1),at,0,2.366-h/2,.172,mw,h)
+      const h=[0,.519,.268,.529,0,.415,0,.558][i],mw=Math.min(w*.851,3.014)*(i===2?.823:1)
+      const top=i===2?2.086:2.366
+      box(at,0,top-h/2,.125,mw+.052,h+.034,.091,0x2f2924)
+      print('献立'+(i+1),at,0,top-h/2,.172,mw,h)
       for(const s of [-.322,.322])rod(at(s*mw,2.356,.135),at(s*mw,2.531,.135),.014,0x524a46)
     }
     if(i===0){
@@ -138,10 +140,6 @@ export function food(k){
     }
     if(i===2||i===3||i===6){
       for(let j=0;j<w-.214;j+=.134)box(at,j-w*.5+.128,3.562,.433,.065,.901,.038,0xb48e68,wood)
-      if(i===2)for(const s of [-1,1]){
-        box(at,s*(w*.5-.059),1.532,.484,.109,2.971,.05,0x96f8bc,lit)
-        box(at,0,2.69+s*.245,.482,w-.211,.036,.05,0x96f8bc,lit)
-      }
     }
     if(i===8){
       for(let j=0;j<4;j++){
@@ -164,7 +162,8 @@ export function food(k){
       for(const u of [-.693,.693])rod(at(u,2.989,0),at(u,2.536,0),.014,0x6c635b,6)
       box(at,0,1.956,0,1.883,.819,.076,0x29282d)
       print('献立',at,0,1.956,.041,1.851,.802)
-    }else if(i!==6)print('店'+(i+1),at,0,2.68,.459,Math.min(w*.926,3.56),.444)
+    }else if(i!==6)print('店'+(i+1),at,0,i>=1&&i<=3?2.61:2.68,.46,Math.min(w*.926,3.56),i>=1&&i<=3?.389:.444)
+    if(i>=1&&i<=3)counters(k,at,w,i)
     const x=w*.27
     box(at,x,1.049,.246,.3,.066,.174,0x49494a)
     box(at,x,1.201,.246,.045,.295,.052,0x5c5c5d)
@@ -207,9 +206,15 @@ export function food(k){
     }
   }
   for(const x of [-1.458,2.161])box(sign,x,1.499,-.346,.054,1.116,.516,0xb8c2c5,6)
-  print('店案内',sign,.341,2.851,-.241,3.761,1.272)
-  box(sign,.341,2.864,-.304,3.845,1.415,.111,white)
-  for(const x of [-1.161,1.821])rod(sign(x,3.556,-.319),sign(x,4.13,-.319),.018,0xa3aaa9)
+  box(sign,.341,2.858,-.329,4.005,1.532,.135,0xd2a775,wood)
+  for(const [name,x,w]of [['店案内',-.094,3.016],['出展企業',1.894,.821]]){
+    box(sign,x,2.851,-.243,w+.018,1.423,.034,white)
+    print(name,sign,x,2.851,-.223,w,1.412)
+    for(const s of name==='店案内'?[-1,0,1]:[-1,1])for(const y of [2.185,3.519]){
+      const u=x+s*(w/2-.041)
+      rod(sign(u,y,-.224),sign(u,y,-.204),.022,s===0?0x9ebdc7:0x344d78,2,8)
+    }
+  }
   // 3075.006〜3126.023秒。白い柱、曲線天井、上下に波打つ緑・灰・木地の縦格子。
   const spine=curve(XY([[218,320],[209,351],[204,390],[193,425],[172,436]]))
   for(const [u,v]of [[203,350],[204,403],[178,436]]){
@@ -224,8 +229,14 @@ export function food(k){
       return p.clone().addScaledVector(V(a.z-b.z,0,b.x-a.x).normalize(),s*(1.247+.391*Math.sin(.37*j)))
     })
     for(let j=1;j<edge.length;j++){
-      B.quad(up(edge[j-1],4.099),up(edge[j],4.099),up(spine[j],4.099),up(spine[j-1],4.099),0xe3e0d4)
-      if(j%2===1)drum(edge[j],4.073,.018,.048,0xfff6d6,lit,9)
+      B.quad(up(edge[j-1],4.099),up(edge[j],4.099),up(spine[j],4.099),up(spine[j-1],4.099),0xf8f0df)
+      // 中央天井の曲線を追う間接照明と折り返し。
+      B.sheet(edge[j-1],edge[j],4.047,4.099,0xf1e8da)
+      B.beam(up(edge[j-1],4.051),up(edge[j],4.051),.012,.023,0xfff3d9,lit)
+      if(j%2===1){
+        drum(edge[j],4.032,.018,.052,0x9b9085,2,10)
+        drum(edge[j],4.028,.008,.044,0xfff6d6,lit,10)
+      }
     }
   }
   const fascia=[[[226,331],[225,355],[224,375],[222,394],[217,414],[212,426],[202,440],[181,441]],[[198,325],[194,348],[188,391],[188,415],[180,423]]]
@@ -235,27 +246,27 @@ export function food(k){
     for(let i=1;i<edge.length;i++){
       const a=edge[i-1],b=edge[i],len=a.distanceTo(b)
       const at=along(a,b)
-      box(at,0,3.47,0,len+.018,1.313,.169,0xbba489)
+      box(at,0,3.53,0,len+.018,1.186,.169,0xd8bb99)
       while(next<run+len){
         const x=next-run-len/2
         const green=(next>3.6&&next<8.26||no===1&&next>10)
         const drop=.589+.487*Math.cos(next*1.332+no)
         const sun=.5+.5*Math.cos(next*5.578)
-        const lighter=sun>.83
-        box(at,x,3.49,0,.072,1.272,.313,lighter?0xffdfac:sun>.31?0xecc394:0xd3a37a,lighter?lit:wood)
-        box(at,x,green?2.854+drop*.5:4.126-drop*.5,0,.078,drop,.324,green?0x488657:0x86868a)
+        const lighter=sun>.702
+        box(at,x,3.54,0,.072,1.157,.313,lighter?0xffdfac:sun>.31?0xecc394:0xd3a37a,lighter?lit:wood)
+        box(at,x,green?2.961+drop*.5:4.126-drop*.5,0,.078,drop,.324,green?0x518362:0x8e919b)
         if(Math.floor(next/.146+.5)%8===0){
           const light=at(x,0,no===0?.465:-.465)
           drum(light,4.066,.052,.067,white,0,10)
           drum(light,4.062,.009,.056,0xfff1db,lit,10)
         }
-        next+=.146
+        next+=.127
       }
       run+=len
     }
   }
   const green=XY([[211,369],[248,366],[246,407],[212,412],[207,397]])
-  plate(green,.021,0x95cc58)
+  plate(green,.021,0x82c782)
   // 東窓口は黒い脚と帯、通路側は銀脚に赤帯。列の横断を止める。
   for(const [no,chain]of [[[213,371],[218,372],[218,379],[214,379],[213,388]],[[217,393],[216,402],[212,411]],[[196,355],[193,373],[191,390]],[[199,341],[206,342]]].entries()){
     const path=XY(chain)
@@ -821,7 +832,14 @@ export function rebornRooms(k,station,area){
     for(let i=1;i<band.length;i++){
       const f=band[i-1],g=band[i],v=g.clone().sub(f),h=y(i-1),t=y(i)
       const pts=[a[i-1],a[i],b[i],b[i-1]]
-      B.quad(up(pts[0],h),up(pts[1],t),up(pts[2],t),up(pts[3],h),0xc1c5cd,4)
+      const bands=[[0,0xffd196],[.095,0xffdfb9],[.251,0xe4cfba],[.523,0xc4bdbe],[.903,0x95a8c3],[1,0x839cba]]
+      let pair
+      for(const [s,c]of bands){
+        const l=B.pt(up(center(pts[0],pts[3],s),h),c,4)
+        const r=B.pt(up(center(pts[1],pts[2],s),t),c,4)
+        if(pair)B.face(pair[0],pair[1],r,l)
+        pair=[l,r]
+      }
       B.quad(up(pts[0],h-.145),up(pts[1],t-.145),up(pts[2],t-.145),up(pts[3],h-.145),0x8f725d)
       floor(pts,(x,z)=>h+(t-h)*((x-f.x)*v.x+(z-f.z)*v.z)/v.lengthSq(),.15)
       // 1389.789〜1420.019秒。外は連続ガラス、内は白い壁と暖色の足元灯。
@@ -834,12 +852,18 @@ export function rebornRooms(k,station,area){
         B.quad(up(p,h-.146),up(r,t-.146),up(r,t+.05),up(p,h+.05),0xcecbc3)
         if(q===inner||i>52||i<5){
           B.quad(up(p,h+.05),up(r,t+.05),up(r,t+2.567),up(p,h+2.567),0xe4e7e6)
-          rod(at(i-1,h+.426,.024),at(i,t+.426,.024),.014,0xffe0ac,lit,5)
+          rod(at(i-1,h+.426,.024),at(i,t+.426,.024),.018,0xffe6c9,lit,5)
+          const baseL=at(i-1,h+.046,.012),baseR=at(i,t+.046,.012)
+          const top=at(i-1,h+.419,.012),end=at(i,t+.419,.012)
+          B.face(B.pt(baseL,0xffc17f,lit),B.pt(baseR,0xffc17f,lit),B.pt(end,0xf9e3cf,lit),B.pt(top,0xf9e3cf,lit))
         }else{
-          G.quad(up(p,h+.05),up(r,t+.05),up(r,t+2.568),up(p,h+2.568),0xaac6d2,0,.067)
-          rod(up(p,h),up(p,h+2.564),.019,0x555457,6,5)
+          G.quad(up(p,h+.05),up(r,t+.05),up(r,t+2.568),up(p,h+2.568),0x87c7df,0,.164)
+          rod(up(p,h),up(p,h+2.564),.019,0x6b7374,6,5)
         }
         for(const dy of [.665,.867])rod(at(i-1,h+dy,.091),at(i,t+dy,.091),.029,0xd1a46f,0,7)
+        for(const dy of [.665,.867]){
+          rod(at(i-1,h+dy-.023,.087),at(i-1,h+dy-.023,.003),.01,0xbcbab5,2,5)
+        }
         rod(at(i-1,h+.037,.084),at(i-1,h+.868,.084),.014,0xc1c5c4,6,6)
         line(p,r,.231,h)
       }

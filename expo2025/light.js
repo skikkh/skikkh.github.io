@@ -4,7 +4,7 @@ import {shellJoints} from './globe-surfaces.js'
 import {westFinish} from './west-court.js'
 import {uploadLighting} from './static-memory.js'
 import {layered} from './volume-layers.js'
-import {readModel} from './resources.js'
+import {readModel,calm} from './resources.js'
 import {reflectedIris} from './irisLight.js'
 import {areaRig,localLight} from './linear-light.js'
 import {microSurface,reflectiveInterface,residualDrops} from './micro.js'
@@ -1255,6 +1255,24 @@ ${forest?'':`    if(!mapped&&abs(P.y)<.08&&P.x<624.&&P.z> -245.&&P.z< -46.&&
       float between=min(min(P.x-409.8,449.-P.x),min(north,linkSouth));
       float edgeAA=clamp(.5*fwidth(between),.0006,.07);
       float link=max(smoothstep(.0,4.14,monument),smoothstep(-edgeAA,edgeAA,between))*(1.-green);
+      // 東044・045、162・163。反射色の主周期74〜76mm、法線16〜17°。東口と割付を共用する。
+      // 原点をスギ外壁端に戻し、灰色の待機列の2辺と地模様の切替を1本の線で接続。
+      float cedarLane=0.,cedarSlot=0.;
+      vec2 cedarPixel=fwidth(P.xz);
+      if(P.x>372.&&P.x<454.&&P.z> -92.&&P.z< -48.){
+        vec2 uz=mat2(-.989506,-.144492,.144492,-.989506)*(P.xz-vec2(434.418,-59.655));
+        float feather=clamp(max(cedarPixel.x,cedarPixel.y)*.43,.001,.124);
+        float openSide=max(uz.y-9.985,-4.-uz.x);
+        float bounds=min(min(uz.x+18.,57.88-uz.x),min(uz.y+2.97,26.-uz.y));
+        cedarLane=smoothstep(-feather,feather,openSide)*smoothstep(.0,2.52,bounds);
+        cedarLane*=1.-smoothstep(.015,.18,max(leafCover,green));
+        // 138-4。測量の暗線は約2mごとに途切れる。位置と切れ目を元に、画素幅で面積を平均。
+        float gap=abs(uz.y-18.012+.01618*uz.x);
+        float alongSlot=abs(mod(uz.x+.78,2.)-1.);
+        cedarSlot=cedarLane*(1.-smoothstep(.469-feather,.469+feather,alongSlot));
+        cedarSlot*=(1.-smoothstep(.021-feather,.021+feather,gap))*min(1.,.021/feather);
+        link=max(link,cedarLane);
+      }
       // 145-1〜148-4。東口の長目地を同じ原点で通す。146-3/4のベンチ脇は細粒へ切り替える。
       vec2 hallDelta=P.xz-vec2(433.9426,-141.5494);
       vec2 hall=mat2(.95843,.28534,.28534,-.95843)*hallDelta;
@@ -1452,6 +1470,8 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
       float slotAA=clamp(.5*fwidth(edgeDist),.00065,.14);
       vec3 eastTone=walkBlock;
       block=mix(block,eastTone*(1.+1.02*varStone+.114*gritDelta.g+.106*grit)*((1.-.373*mortar)/(1.-.373*mortarMean)),gateRows);
+      // 137-2付近は淡い地色の中に濃い短冊が交じる。奥の目地には元の面積平均を適用。
+      block*=(1.+.59*cedarLane*varStone)*(1.-.68*cedarSlot);
       base=mix(base,mix(block,grainMat,rock)*(1.-.86*ink),apron);
       base=mix(base,vec3(.39,.404,.431),drawnLip);
       base=mix(base,vec3(.153,.162,.189),max(slotXD,jointXD));
@@ -3857,14 +3877,9 @@ ${paving&&!film?`    fixtures+=windGlow*base*max(.0,n.y);
 const frag=surfaceFragment(false)
 export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=false,finish=''){
   const cutouts=[]
-  const [optData,bounce,vapor,beam,skyLight,stoneN,woodN,sky,wood,stone,grass,grain,island,course,terrain]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),voxel('bounce',456,288,24),voxel('vapor',96,96,96),voxel('beam',2048,48,32),voxel('skyLight',832,592,24),texture('stoneNormal',true),texture('woodNormal',true),texture('sky1'),texture('hinoki_planks',true),texture('concrete_pavement_02',true),texture('grass_ground',true),texture('wear',true),texture('island'),readModel('model/signature-course.dat','gzip'),terrainSource])
+  // 地形と測量表だけを先に受け取る。光の立体データと地表の画像は、形状の組み立てでは中身を参照しない。
+  const [optData,course,terrain]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),readModel('model/signature-course.dat','gzip'),terrainSource])
   if(course.byteLength!==1344*171)throw Error('シグネチャーゾーンの測量表のサイズが違います')
-  vapor.wrapS=vapor.wrapT=vapor.wrapR=T.RepeatWrapping
-  if(lightweight)uploadLighting(renderer,bounce,vapor,beam,skyLight)
-  sky.wrapS=T.RepeatWrapping;sky.needsUpdate=true
-  function uploadSurfaces(){
-    for(const t of [stoneN,woodN,sky,wood,stone,grass,grain,island])renderer.initTexture(t)
-  }
   const sun=v3(-.88,1.18,.49).normalize()
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
   optics.needsUpdate=true
@@ -3887,7 +3902,39 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   if(pos!==12288)throw Error('NTT前の地表記録の長さが違います')
   fields.set(tones,12288)
   const rig=areaRig(mobile,new Uint8Array(course),eastWalkFields(fields))
-  const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quayCrest:wrap(new Float32Array(44)),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(0),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
+  const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quayCrest:wrap(new Float32Array(44)),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(null),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(null),thickness:wrap(0),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(null),skyVolume:wrap(null),stoneNormal:wrap(null),woodNormal:wrap(null),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(null),ambient:wrap(terrain.ao),wood:wrap(null),grass:wrap(null),stone:wrap(null),grain:wrap(null),island:wrap(null),coarse:wrap(mobile?.42:.22)}
+  // 組み立てと並行して受け取り、最初の描画の前に settle で待ち合わせる。入れ物は全材質で共有しているので後から入れても届く。
+  // 組み立てを待たせる形状データに回線を譲り、その要求が済んだら一斉に取り寄せる。
+  // 展開後の大きな配列はGPUへ送った分から手放す。
+  let sky
+  const volume=(key,...args)=>async()=>{
+    const t=await voxel(...args)
+    if(key==='vapor')t.wrapS=t.wrapT=t.wrapR=T.RepeatWrapping
+    if(lightweight)uploadLighting(renderer,t)
+    uniforms[key].value=t
+  }
+  const surface=(key,name,repeat=true)=>async()=>{
+    const t=await texture(name,repeat)
+    if(key==='sky'){t.wrapS=T.RepeatWrapping;t.needsUpdate=true;sky=t}
+    if(lightweight)renderer.initTexture(t)
+    uniforms[key].value=t
+  }
+  const waiting=[volume('bounce','bounce',456,288,24),surface('grain','wear'),surface('island','island',false),volume('skyVolume','skyLight',832,592,24),
+    surface('stoneNormal','stoneNormal'),volume('vapor','vapor',96,96,96),volume('beamVolume','beam',2048,48,32),surface('stone','concrete_pavement_02'),
+    surface('grass','grass_ground'),surface('sky','sky1',false),surface('wood','hinoki_planks'),surface('woodNormal','woodNormal')]
+  const working=[]
+  const start=work=>{
+    // 失敗は settle を待つ側でだけ確定する。
+    work.catch(()=>{})
+    working.push(work)
+  }
+  const all=()=>{while(waiting.length)start(waiting.shift()())}
+  calm().then(all)
+  function settle(){
+    all()
+    return Promise.all(working)
+  }
+  if(!lightweight)await settle()
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+layered(cloudShader)+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
   dome.renderOrder=-100
@@ -4060,7 +4107,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
       .replace('uniform bool mapped,measuredWest;', 'const bool mapped=true,measuredWest=false;')
     return tile
   }
-  return {prepareShadow,uniforms,rig,material,forestFloor,update,uploadSurfaces,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
+  return {prepareShadow,uniforms,rig,material,forestFloor,update,settle,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
     get sceneHour(){return hour},
     nearChanged(){near.set(999,0,0)},
     get closing(){return hour>=20.999&&!currentShow&&!uniforms.dream.value},

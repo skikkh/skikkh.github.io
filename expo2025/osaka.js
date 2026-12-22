@@ -2,6 +2,7 @@ import {buildVenueNormals} from './normal-fast.js'
 // 大阪ヘルスケアパビリオン E02。座標・照明の照合条件は作業側の統合.md。
 import * as T from './lib/three.module.min.js'
 import {rebornInterior,northGlazing} from './osaka-reborn.js'
+import {roofDetail} from './osaka-veil.js'
 import {osakaEntry} from './osaka-entry.js'
 import {unpack,texture,releaseTexture} from './data.js'
 import {air,shade,vert,varying,wrap} from './light.js'
@@ -1324,8 +1325,8 @@ function canopy(group,light,signal,model,main,web,lattice,body,trim){
     const a=cap(i,j,k),b=cap(j,i,k).reverse()
     for(let e=0;e<3;e++)main.quad(a[e],b[e],b[e+1],a[e+1],e===1?0xe5e5e3:0x9c9da2,4)
   }
-  // 竣工写真3の上方で確認できる黒色部材のうち、投影誤差30px以内の区画。
-  for(const i of [1162,1024,1125,1057,1066,1293,1147]){
+  // 全周の採寸範囲の外にある2組は竣工写真3を維持。残りはosaka-veil.jsの測点に置換。
+  for(const i of [1125,1057]){
     const center=upper[i].clone().lerp(lower[i],.5)
     const span=V(.959,0,.284)
     for(const j of [-1,0,1]){
@@ -1358,7 +1359,8 @@ function canopy(group,light,signal,model,main,web,lattice,body,trim){
     web.bar(left,right,.017,ivory,4)
   }
   for(let i=0;i<points.length;i++){
-    lattice.bar(points[i],lower[i],.025,ivory,4)
+    const ties=i>=nOuter||i%3===0?web:lattice
+    ties.bar(points[i],lower[i],.025,ivory,4)
   }
   // 納入例の2種類を屋根の節点に配置。台数は概数、配列は節点を使った推定で個々の施工位置は未確定。
   const dots=[10,11,13,19,22,26,27,33,36,40,54,56,66,82,84,94,97,99,108,143,144,145,150,163,165,170,172,174,176,179,184,198,199,200,201,202,204,205,210,211,212,213,215,216,219,220,222,234,236,240,242,247,251,272,274,276,280,283,285,289,292,294,318,321,324,330,343,345,348,351,360,377,379,384,413,415,416,417,420,421,422,423,424,426,427,428,429,468,471,476,480,506,509,513,516,518,529,530,531,532,533,534,536,537,538,539,540,542,543,544,545,547,548,549,552,578,579,580,581,584,585,588,590,603,604,605,606,608,614,615,617,620,626,651,657,662,673,682,691,711,714,716,719,724,727,732,734,745,748,750,758,760,768,774,776,784,787,793,798,809,811,814,817,820,822,824,828,831,839,840,841,848,850,851,852,855,857,859,862,866,869,872,874,879,881,883,885,888,890,901,903,906,908,910,911,914,916,919,921,923,926,929,930,933,934,938,947,948,949,954,957,959,962,965,967,970,972,976,982,985,986,987,988,989,990,992,993,994,995,996,998,999,1000,1001,1003,1004,1005,1007,1008,1010]
@@ -1381,6 +1383,28 @@ function canopy(group,light,signal,model,main,web,lattice,body,trim){
         lattice.bar(at(.121,s*.073),at(.121,s*.116),.022,0x737676,6)
       }
       lattice.bar(at(.23,0),at(.253,0),.082,0x98999c,8)
+    }
+    if(base.y<9){
+      const across=aim.clone().cross(side).normalize()
+      const normal=across.clone().cross(aim).normalize()
+      const at=(up,s=0,u=0)=>foot.clone().addScaledVector(aim,up).addScaledVector(across,s).addScaledVector(normal,u)
+      const radius=dot?.05:.076
+      web.bar(at(-.014),at(.006),radius+.006,0xc1c0bc,8)
+      if(dot){
+        web.bar(at(-.043,-.071),at(-.043,.071),.012,0xbfc2c0,4)
+        for(const s of [-1,1]){
+          web.bar(at(-.043,.061*s),at(.048,.061*s),.008,0xeae9e0,4)
+          web.bar(at(.046,.048*s),at(.046,.072*s),.013,0x8d9296,6)
+        }
+      }else{
+        const boot=at(-.105,0,.015)
+        web.bar(boot,at(-.041),.064,0xd0cfc9,8)
+        web.bar(at(-.041),at(-.031),.068,0x949494,8)
+        web.bar(at(.183),at(.189),radius+.002,0x939590,8)
+      }
+      const via=at(-.075,-.052,.041)
+      web.bar(at(0,-.024),via,.006,0xa19d93,4)
+      web.bar(via,base,.006,0x787977,4)
     }
     web.bar(tip,tip.clone().addScaledVector(aim,.027),dot?.049:.064,0xe7e8df,6,dot?5+i/2048:6)
   }
@@ -1426,7 +1450,7 @@ function canopy(group,light,signal,model,main,web,lattice,body,trim){
     main.bar(split,p,.082,ivory,6)
     if(node<nOuter&&p.z> -190){
       const lamp=root.clone().setY(.35)
-      light.rig.line(lamp.toArray(),split.clone().lerp(top,.22).toArray(),[1.28,1.04,.72],3,.47,0,[0,1,0])
+      light.rig.line(lamp.toArray(),split.clone().lerp(top,.22).toArray(),[.63,.61,.56],2.9,.41,0,[0,1,0])
     }
   }
   aquaStructure(body,rim,trim)
@@ -1533,7 +1557,7 @@ function westWood(casing,body,trim,edgeWalls){
 function building(data,body,light){
   const [coords,faces]=data
   const points=coords.map(cm)
-  const colors=[0xc8c6bf,0xb38462,0x33454a]
+  const colors=[0xb7b8b6,0xc39f86,0x33454a]
   for(const [type,a,b,c]of faces){
     const A=points[a],B=points[b],C=points[c]
     const n=B.clone().sub(A).cross(C.clone().sub(A))
@@ -1548,7 +1572,7 @@ function building(data,body,light){
   for(let i=1;i<edge.length;i++){
     const a=edge[i-1],b=edge[i],d=b.clone().sub(a).normalize(),front=V(-d.z,0,d.x)
     const lamp=v=>v.clone().addScaledVector(front,.46).setY(.115).toArray()
-    light.rig.line(lamp(a),lamp(b),[1.47,1.187,.906],5.2,.61,0,[0,1,0])
+    light.rig.line(lamp(a),lamp(b),[.29,.32,.34],3.8,.55,0,[0,1,0])
   }
 }
 
@@ -1558,7 +1582,7 @@ function letters(detail,words){
   for(let i=mainBank.length+14;i<mainBank.length+41;i++){
     const a=edge[i],b=edge[i+1],d=b.clone().sub(a).normalize()
     const inner=p=>V(p.x-.047*d.z,.094,p.z+.047*d.x)
-    detail.bar(inner(a),inner(b),.012,0xccbb94,5,4)
+    detail.bar(inner(a),inner(b),.009,0xa68c69,5,13)
   }
   const theta=-17.19182*Math.PI/180,c=Math.cos(theta),s=Math.sin(theta)
   const at=(x,y,z)=>V(367.9+c*x-s*z,y,-154.886+s*x+c*z)
@@ -1593,7 +1617,7 @@ function letters(detail,words){
   detail.bar(at(-2.126,.064,-.014),at(2.136,.064,-.014),.066,0xb0a9a1,8)
   for(let j=0;j<16;j++){
     const x=-1.884+j*.262
-    detail.bar(at(x,.079,-.055),at(x,1.71,-.055),.015,0x74736a)
+    detail.bar(at(x,.079,-.055),at(x,1.71,-.055),.009,0x74736a)
   }
   // 左の卵形の標章。輪郭と色の重なりをそれぞれ別の立体として張る。
   for(const [x,y,w,h,col,z]of [[-1.505,.841,.488,.732,0x20236a,.052],[-1.59,.708,.403,.511,0x197047,.069],[-1.388,1.052,.348,.521,0x225d9e,.086],[-1.327,1.096,.234,.324,0xe1e4dc,.101]]){
@@ -1869,6 +1893,7 @@ export async function osaka(scene,light,low,mobile){
   group.name='大阪ヘルスケアパビリオン E02'
   const body=batch(),trim=batch(),main=batch(),web=batch(),lattice=batch()
   const skin=canopy(group,light,signal,roof,main,web,lattice,body,trim)
+  let veil
   const upperFaces=[]
   casing[1]=casing[1].filter(face=>{
     const levels=face.slice(1).map(i=>casing[0][i][1])
@@ -1885,10 +1910,35 @@ export async function osaka(scene,light,low,mobile){
   letters(trim,words)
   const steelwork=solid(light,signal,true),walls=solid(light,signal,false)
   const e02Clock=steelwork.uniforms.e02Clock=wrap(0)
-  body.finish(group,walls,'本館の木壁と隣接棟')
+  const woodShell=body.finish(group,walls,'本館の木壁と隣接棟')
+  const {position:wallPoints,color:wallTint,uv:wallUv}=woodShell.geometry.attributes
+  const strips=[]
+  for(let i=0;i<wallUv.count;i++){
+    if(wallUv.getX(i)!==1||wallPoints.getZ(i)<-196||wallPoints.getX(i)<334)continue
+    const b=3*i
+    const blend=T.MathUtils.smoothstep(wallPoints.getZ(i),-196,-183)
+    // 足元の線光源だけが白飛びするため、上端へ向かうほど補整を弱める。
+    const h=T.MathUtils.clamp(wallPoints.getY(i)/11.77,0,1)
+    strips.push([b,blend,h,wallTint.array[b],wallTint.array[b+1],wallTint.array[b+2]])
+  }
+  let duskStep=0
+  function wallBalance(){
+    const q=Math.round(Math.max(light.uniforms.night.value,light.uniforms.after.value)*24)
+    if(q===duskStep)return
+    duskStep=q
+    for(const [i,s,h,r,g,b]of strips){
+      const t=q*s/24
+      wallTint.array[i]=Math.round(r*(1-(.359-.314*h)*t))
+      wallTint.array[i+1]=Math.round(g*(1-(.249-.23*h)*t))
+      wallTint.array[i+2]=Math.round(b*(1-(.071-.237*h)*t))
+    }
+    wallTint.needsUpdate=true
+  }
   main.finish(group,steelwork,'大屋根の稜線と独立柱')
   const upper=web.finish(group,steelwork,'上弦材')
   const under=lattice.finish(group,steelwork,'下弦材と斜材')
+  // 和かみシェードを通る影。鋭い影は稜線と上弦に限る。
+  light.cutouts.push({m:under,mat:steelwork,cutout:new T.MeshBasicMaterial({visible:false})})
   // 出展者資料で日付を特定できる短期の催事は専用の視点だけで復元する。
   const festival=typeof location!=='undefined'&&new URLSearchParams(location.search).get('view')==='stage-june'
   let terrace
@@ -1926,6 +1976,7 @@ export async function osaka(scene,light,low,mobile){
     return insideReady?Promise.all([readyPrint,insideReady]):readyPrint
   }
   function update(position,seconds){
+    wallBalance()
     entry.update(position)
     northGlass.visible=position.distanceToSquared(northGlass.geometry.boundingSphere.center)<(mobile?192:275)**2
     visit.update(position,seconds)
@@ -1938,6 +1989,8 @@ export async function osaka(scene,light,low,mobile){
     stalls(Math.hypot(position.x-307,position.z+190,position.y-1.3))
     swarm(nearAqua,seconds)
     const dist=skin.geometry.boundingSphere.center.distanceTo(position)
+    if(!veil&&dist<(mobile?141:234))veil=roofDetail(group,light,roof,mobile)
+    if(veil)veil(dist)
     upper.visible=dist<(mobile?133:210)
     under.visible=dist<(mobile?91:144)
     sign.visible=dist<(mobile?102:156)

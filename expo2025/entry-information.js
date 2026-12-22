@@ -1,3 +1,4 @@
+import {eastBulletin} from './gate-event-boards.js'
 import {forestNorth,forestNorthBlocked} from './forest-map-north.js'
 import {mapDetail} from './map-detail.js'
 import {forestWest,forestWestBlocked} from './forest-map-west.js'
@@ -17,65 +18,6 @@ const movable=[504.947,-133.58,-2.26,1.369,.782]
 // East-050・051。06OC95893D。筐体中心と立札2脚を独立に取得。
 const plazaMap=[399.186,-105.081,1.38,1.756,.906]
 const plazaSheet=[398.851,-107.045,1.375,.798,.646]
-// 案内欄ごとの文字と細い印の濃淡。用紙・外枠・色帯と分けて描く。
-function statueBoardInk(c,x,y,w,h,n,m,source,col,opacity){
- const code='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ._'
- c.fillStyle=col
- for(let j=0;j<m;j++)for(let i=0;i<n;i++){
-  const k=i+n*j
-  const a=code.indexOf(source[Math.floor(k/3)])>>(4-2*(k%3))&3
-  if(a){
-   c.globalAlpha=a*opacity/3
-   c.fillRect(x+i*w/n,y+j*h/m,w/n+.08,h/m+.06)
-  }
- }
- c.globalAlpha=1
-}
-function statueBoardPage(ratio){
- const page=document.createElement('canvas')
- page.width=312*ratio;page.height=928*ratio
- const c=page.getContext('2d')
- c.scale(page.width/104,page.height/308)
- c.fillStyle='#f4f5f9';c.fillRect(0,0,104,308)
- c.translate(2,2)
- function fields(y){
-  c.fillStyle='#e7eaf2';c.fillRect(32,y+4,63,53)
-  c.fillStyle='#d9dce8';c.fillRect(32,y+4,63,8)
-  c.fillStyle='#565977';c.fillRect(2,y,96,2.65)
- }
- fields(62)
- statueBoardInk(c,21,9,51,8,34,5,'05mlllllk0005H__.GFlglk1qGL_GFlg0005llFlk0000054000000000','#3b425b',0.86)
- statueBoardInk(c,3,9,11,8,8,5,'5lhmB5qk5lg000','#3b425b',0.58)
- statueBoardInk(c,84,9,10,7,9,5,'05G05L05L01m00l','#3b425b',0.58)
- statueBoardInk(c,4,20,31,4,20,4,'mFmGW_YqlqGGHNllllmH00000lI','#a33c53',0.86)
- statueBoardInk(c,29,23,10,9,9,8,'lqG1qG1H_1L_1H_1GG1qG0ll','#a33c53',0.86)
- statueBoardInk(c,43,19,47,9,29,5,'0000llllk00001llmFg000klGGBlgg1qGGGGll11lGGGGlll0','#3b425b',0.58)
- statueBoardInk(c,5,34,85,9,40,6,'40k400lk1LGGGxGBhllmBhv__GUrFllBllk6GGBq6Fglll001l0001Fklllg0000000ll4lpk001g000','#3b425b',0.58)
- statueBoardInk(c,7,45,41,9,29,5,'1llllllll000l5lllllg000llllll000llllllk001llllllg','#3b425b',0.58)
- statueBoardInk(c,3,72,24,16,12,8,'g000g000g000g040g1k0g5k0g1lkg0ll','#3b425b',0.58)
- statueBoardInk(c,4,108,22,12,12,7,'g000g000g000g000g000g000g000','#3b425b',0.58)
- statueBoardInk(c,33,67,59,7,37,5,'G_____.GBlllhlllmGGBk000kllllqGFk00055lllmGGl00001llllGGBg0000','#3b425b',0.58)
- statueBoardInk(c,33,75,58,20,32,10,'5lllGGlk000lGGGGFll401GGGFlllll0qL__FGGGGGBG__.FlqllllGGFll0ll00mGBllk04005qFlllk0001mGBlllg0005qGllllg0004','#3b425b',0.58)
- statueBoardInk(c,34,97,58,18,34,9,'qGGllllk000mGGllllk0015qGBllg0000hqGGllk00001mGGFllg0000mGGGGllg0005qGGGBll0001lGGGGBllg00lGGGGllmB005','#3b425b',0.58)
- statueBoardInk(c,5,139,25,6,19,5,'00005lg0lllmA1mGGGF1q___.w5qGG_E','#a33c53',0.86)
- c.translate(0,154)
- fields(58)
- statueBoardInk(c,21,9,51,8,34,5,'0000000000005lll00llllhqGGGGGlGGGFr_W__.GGGGGH__GGGllllqA','#3b425b',0.86)
- statueBoardInk(c,3,9,11,8,8,5,'l02GkfV0.k2Glg','#3b425b',0.58)
- statueBoardInk(c,84,9,10,7,9,5,'0001ql5LB6Kk5Fg','#3b425b',0.58)
- statueBoardInk(c,4,16,31,4,20,4,'0001llilk5qBlv.GGGGG__WGG_U','#a33c53',0.86)
- statueBoardInk(c,29,19,10,9,9,8,'GGgWGg_Fg_Vg_Vg_Vg.FgGlg','#a33c53',0.86)
- statueBoardInk(c,43,15,47,9,29,5,'_WL___B00lmBmqGBk001lBmGGll105llGGllg01llmFllk000','#3b425b',0.58)
- statueBoardInk(c,5,30,85,9,40,6,'0005g104000005lllllllllglk2__H___.GGGG.gH_WL___WGGGGA5GlmGGGFllhlk2LWGGHWll00000','#3b425b',0.58)
- statueBoardInk(c,7,41,41,9,29,5,'GGGGGG_.GlBGl5lqGBllll001qGGGllg005lmGFllk005qGGw','#3b425b',0.58)
- statueBoardInk(c,3,68,24,16,12,8,'GFllBlglFlg0Bk00Bg00Wk00.A00lgmF','#3b425b',0.58)
- statueBoardInk(c,4,104,22,12,12,7,'Bk01Blg5Glg5GlglBl0lBk0l.Fg5','#3b425b',0.58)
- statueBoardInk(c,33,63,59,7,37,5,'G____WBkl05lllGFGBg00001glGFplk0000005qGlll0000001llllk0005k00','#3b425b',0.58)
- statueBoardInk(c,33,71,58,20,32,10,'5mBll1l1l00llllllk0001lBllllg000qGGGGGBllllL.GGHGGllBq_GGGB000llmGGGlg0005llqFll0000lhlGllllg05l5mGGGGGlg5k','#3b425b',0.58)
- statueBoardInk(c,34,93,58,18,34,9,'lqGlllll005hmGlg0000000mGBl00000005GBg00000001llg0000001kqGB05GlllllmGGBGGFlll01lll5lllk000lg000000000','#3b425b',0.58)
- statueBoardInk(c,2,139,25,6,19,5,'0000004000001lllllgGGGGGFv____.k','#a33c53',0.86)
- return page
-}
 function statueMap(scene,light,nav,batch,mobile){
   const root=new T.Group()
   root.name='東口の像の北西・周辺案内と白い立札'
@@ -146,7 +88,11 @@ function statueMap(scene,light,nav,batch,mobile){
   const notice=new T.Mesh(leaf,light.material(10,print,[1,1,1]))
   notice.name='東ゲート・像脇の立て札の両面'
   root.add(notice)
-  prints.push(rangePrint(print,notice,statueBoardPage,25,36))
+  const bulletin=rangePrint(print,notice,ratio=>eastBulletin(true,mobile,ratio),6.8,9)
+  prints.push((_,show,p)=>{
+    const dist=(p.x-sx)**2+(p.z-sz)**2+(p.y-foot-.76)**2
+    bulletin(dist,show&&dist<79**2)
+  })
   // 板の後ろから見える低い重り。上端の取っ手は中央に隙間を残す。
   bar(...at(0,.063,0),.452,.126,.234,0xaba7a2,-sa,0)
   for(const u of [-.131,.131])bar(...at(u,.149,0),.04,.046,.049,0x95918e,-sa,0)
@@ -338,6 +284,7 @@ export function entrySigns(scene,light,nav,batch,mobile){
     // 点群の背面は無地。周辺図と全体図を裏返して刷らない。
     box(0,1.351,-d*.5-.002,w-.035,2.057,.005,0xd3d3cf)
   }
+  let updateBulletin
   // 白い脚付きの掲示。足と天端を同じ幅とし、面は前傾した脚に沿う。
   {
     const {p,box,beam,shadow}=place(white),H=1.313,B=.316
@@ -348,7 +295,7 @@ export function entrySigns(scene,light,nav,batch,mobile){
       }
     }
     box(0,H,0,.799,.042,.054,0xc5c5c6)
-    // 108-3。白い下枠と地際の横桟。紙面は既存の表面を使用。
+    // 108-3。白い下枠と地際の横桟。地図の印刷からこの1面を分離。
     box(0,.027,B*(1-.027/H),.747,.014,.018,0xc5c6c6)
     box(0,.237,B*(1-.237/H),.749,.029,.033,0xf5f2ee)
     box(0,.061,.001,.444,.122,.252,0xada7a0)
@@ -358,7 +305,19 @@ export function entrySigns(scene,light,nav,batch,mobile){
     const a=-Math.atan(B/H)
     box(0,.765,B*(1-.765/H),.747,1.086,.021,0xc1c4c8,a)
     const q=(u,y)=>p(u,y,B*(1-y/H)+.015)
-    quad([q(-.36,.249),q(.36,.249),q(.36,1.278),q(-.36,1.278)],[791,1030,481,246],true)
+    const panel=new T.BufferGeometry(),ink=new T.Texture()
+    ink.anisotropy=mobile?4:8
+    panel.setAttribute('position',new T.Float32BufferAttribute([
+      ...q(-.36,.249),...q(.36,.249),...q(.36,1.278),...q(-.36,1.278)
+    ],3))
+    panel.setAttribute('uv',new T.Float32BufferAttribute([
+      2/104,2/154,102/104,2/154,102/104,152/154,2/104,152/154
+    ],2))
+    panel.setIndex([0,1,2,0,2,3]);panel.computeVertexNormals();panel.computeBoundingSphere()
+    const page=new T.Mesh(panel,light.material(10,ink,[1,1,1]))
+    page.name='東ゲート・地図の横の催事案内'
+    page.material.side=T.FrontSide;g.add(page)
+    updateBulletin=rangePrint(ink,page,ratio=>eastBulletin(false,mobile,ratio),6.8,9)
   }
   {
     const {box,p,shadow}=place(movable)
@@ -419,6 +378,8 @@ export function entrySigns(scene,light,nav,batch,mobile){
     const dist=(p.x-506.2)**2+(p.z+129.8)**2+p.y*p.y
     g.visible=dist<220*220
     updateMaps(dist,g.visible)
+    const sheet=(p.x-white[0])**2+(p.z-white[1])**2+(p.y-.76)**2
+    updateBulletin(sheet,g.visible&&sheet<79**2)
     detail(p)
   }
 }

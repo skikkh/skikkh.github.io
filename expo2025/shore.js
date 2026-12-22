@@ -1,4 +1,5 @@
 import {buildVenueNormals} from './normal-fast.js'
+import {lush} from './venue-grass.js'
 // 岸の断面を既存の築山に縫い合わせる。独立した平面は重ねない。
 import * as T from './lib/three.module.min.js'
 
@@ -313,8 +314,8 @@ export function bankCover(g,field,cover){
       const w=(1-Math.abs(U-x))*(1-Math.abs(V-z))
       c+=cell.contact[k]*w
       if(!cell.data[4*k])continue
-      a+=cell.data[4*k]*w
-      b+=Math.min(255,cell.data[4*k+1]*2)*w
+      a+=lush(cell,k)*w
+      if(!cell.grass?.[k])b+=Math.min(255,cell.data[4*k+1]*2)*w
       d+=w
     }
     cover[4*i]=Math.round(a)

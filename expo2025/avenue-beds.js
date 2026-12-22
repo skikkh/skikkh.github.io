@@ -2,6 +2,7 @@ import {pavilionBamboo} from './pavilion-bamboo.js'
 import {atMonaco} from './monaco-palms.js'
 import {bambooSeats} from './reed-positions.js'
 import {notStock} from './collar.js'
+import {venueNonTree} from './venue-stock.js'
 // 地上植樹候補のうち、会場点群で支柱や面の輪郭を追える座標だけを除く。
 // grove.json の元の座標を使う。近くの樹木には距離判定を広げない。
 export function avenueNonTree(x,z){
@@ -38,7 +39,7 @@ export function avenueNonTree(x,z){
     (x===25.1&&z===-34.7) ||
     (x===33.1&&z===-34.6) ||
     (x===33.1&&z===-30.7))return true
-  if(notStock(x,z)||atMonaco(x,z))return true
+  if(notStock(x,z)||atMonaco(x,z)||venueNonTree(x,z))return true
   // 水辺の竹屋根。G-5385は座板と軒があり、幹の高さに反射なし。
   if(x===-152.942&&z===144.587)return true
   // 竹の交点・背板で、連続した幹がないものだけ。

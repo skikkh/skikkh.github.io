@@ -1,4 +1,4 @@
-import {displayRow} from './ray-plan.js'
+import {displayRow,local,shopNorth} from './ray-plan.js'
 // 075 E12 57-0。1階の窓際。正面を見て右向きがu。奥行tは z−.06235*u。
 import * as T from './lib/three.module.min.js'
 export function rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth}){
@@ -50,23 +50,24 @@ export function rayFront({info,quad,bar,pane,P,x0,x1,B,H,z,steel,smooth}){
   pane(17.84,18.85,.623,.813,15.1805,0x232427)
   // 「鮓 晴日」の縦書き。ロイヤルHDの店名と出店者の内観を照合。
   mark(13)
-  pane(15.354,15.681,5.839,6.67,-4.863,0xcebb9d)
+  // 竣工写真1の白い板。建物の軸に沿う北面へ、文字の大きさと高さはそのまま移す。
+  const shop=(a,b,y)=>{const [u,z]=local(a,b);return [u,y,z]}
+  quad(shop(13.19,shopNorth+.075,5.839),shop(13.517,shopNorth+.075,5.839),shop(13.517,shopNorth+.075,6.67),shop(13.19,shopNorth+.075,6.67),0xc7c5b7)
   // 受付の小瓶の白い英字。読める銘柄を既存の文字領域にまとめる。
   mark(14)
   for(const [x,y,v] of displayRow()){
-   const p=(a,b)=>P(x+.0365,y+.127+b,v-a)
+   // 受付の東面に並ぶ瓶。通路から見て左から右が北向き。
+   const p=(a,b)=>shop(x-.0325,v+a*.8,y+.093+b*.8)
    quad(p(-.03,-.012),p(.03,-.012),p(.03,.012),p(-.03,.012),0xeff1de)
   }
   // 来場記3-02。上り切ったドアの左右で大きさの異なる２枚。小紙の未読行は濃淡のみ。
   // ray-steps の s,t を用い、開いた建具のガラス面と金物、紙の位置を揃える。
   mark(8)
-  const ca=.88448605*Math.cos(.179)-.46656664*Math.sin(.179)
-  const sa=.46656664*Math.cos(.179)+.88448605*Math.sin(.179)
-  const door=(s,y,t)=>[12.7+ca*s+sa*t,y,23.5-sa*s+ca*t]
+  // 扉は平面図のとおり建物の壁面に平行。開いた両扉の硝子と紙は同じ寸法で新しい建具へ移す。
   const glass=info.rayDoor75=[]
   for(const s of [-.029,1.363]){
    const left=s<0,side=left?1:-1
-   const p=(y,t,d=0)=>door(s+d*side,y,-9.08+t)
+   const p=(y,t,d=0)=>shop((left?7.78:8.96)+d*side,14.25+t,y)
    const A=p(4.638,-.686),B=p(4.638,-.099),C=p(6.604,-.099),D=p(6.604,-.686)
    glass.push(A,B,C,C,D,A)
    const note=(y,Y,t,T,d,c)=>quad(p(y,t,d),p(y,T,d),p(Y,T,d),p(Y,t,d),c)

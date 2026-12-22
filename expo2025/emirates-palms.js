@@ -73,13 +73,16 @@ export function emiratesPalms(meshes,light){
  floor.computeVertexNormals()
  // 納入元のCA-1 Calce Bianco：淡い漆喰調の大判セラミック。
  // 目地方向・正確な貼り位置が未確認なので規則的な目地は作らない。
- const flooring=light.material(0,null,[.79,.78,.74],false,true)
+ const flooring=light.material(0,null,[.86,.85,.82],false,true)
  flooring.fragmentShader=flooring.fragmentShader.replace('if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);','')
  flooring.fragmentShader=flooring.fragmentShader.replace('float gloss=.025;', 'float gloss=.065;')
  flooring.fragmentShader=flooring.fragmentShader.replace('if(any(isnan(result))',`
    float mineral18=sin(P.x*.67+P.z*.41)*sin(P.x*.19-P.z*.51);
    result*=1.+.012*mineral18;
-   result+=vec3(.22,.21,.19)*(1.-power)+vec3(.25,.23,.20)*power;
+   // 会期4K 30秒の床は日向が白く飛び、日陰でも121,121,124の無彩色。緑みを除く。
+   float floorLight18=dot(result,vec3(.3333));
+   result=mix(result,vec3(1.,.995,.985)*floorLight18,.8*(1.-power));
+   result+=vec3(.25,.248,.244)*(1.-power)+vec3(.25,.23,.20)*power;
    if(any(isnan(result))`)
  const floorMesh=new T.Mesh(floor,flooring)
  floorMesh.name='P18 館内の明色床'

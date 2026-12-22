@@ -857,8 +857,8 @@ function finish(light,see=false){
    }else if(t<6.5){
      float warp=dot(q,vec2(.991,.14))*21.6;
      float thread=.67+.32*cos(6.283185*warp)*(1.-smoothstep(.08,.86,foldDx));
-     float wash=pow(.5+.5*cos((q.x-2.5)*15.077),6.)*smoothstep(.1,3.55,h);
-     tint=pigment*(.439+.37*thread+.537*wash)+warm*.199*wash;
+     float wash=pow(.5+.5*cos((q.x-2.5)*7.538),14.)*smoothstep(1.5,3.35,h);
+     tint=pigment*(.439+.37*thread+.95*wash)+warm*.06*wash;
    }else if(t<7.5){
      float grooves=lineAt(slope.y*280.,.18,stepDx);
      tint=pigment*(.82-.58*grooves+.27*l+.21*gloss);
@@ -1643,6 +1643,7 @@ function theatre(b,shafts){
 }
 const figureX=[3.046,4.134,5.451,6.882,8.162,9.353]
 function displayLine(x){return 7.814+.0485*(x-4.84)**2}
+const deckRise=x=>.391+.058*Math.cos(x*1.098)-.037*Math.cos(x*3.64)+.376*Math.exp(-((x-2.45)**2)/.45)
 // 楕円の断面と回転した裾。展示台の上面を基準に据える。
 function crafts(b){
  const {at,beam,wall,floor,post}=parts(b)
@@ -1729,26 +1730,140 @@ function crafts(b){
   bulb([0,.144,h-.023],.015,.02,.027,face)
   bulb([0,.137,h-.066],.025,.006,clay?.018:.006,0x5a2c23,0,6)
  }
- return {shape,egg,link,person}
+ // 埴輪・仏像・能装束・文楽人形。公式360度映像3.5秒の輪郭を、像の全高を1.9とした高さと幅で写す。
+ // 顔立ちと文様は大きな色分けまで。x は向かって右、z は手前。
+ function relic([x,z],base,s,kind){
+  const p=([u,v,h])=>at([x+u*s,z+v*s],base+h*s)
+  const mix=(c,k)=>[16,8,0].reduce((a,m)=>a|Math.max(0,Math.min(255,Math.round((c>>m&255)*k)))<<m,0)
+  // 断面を上下につなぐ面。fold は襞の深さ、色は高さと角度から返す。
+  const body=(rows,c,n=24,fold=0,k=13)=>{
+   const q=([h,w,d,u=0,v=0],a)=>{const r=1+fold*Math.cos(a*9+h*5);return p([u+w*r*Math.cos(a),v+d*r*Math.sin(a),h])}
+   for(let j=1;j<rows.length;j++)for(let i=0;i<n;i++){
+    const a=i*2*Math.PI/n,e=(i+1)*2*Math.PI/n
+    b.quad(q(rows[j-1],a),q(rows[j-1],e),q(rows[j],e),q(rows[j],a),typeof c==='function'?c(j,i,a):c,k)
+   }
+  }
+  const ball=(u,v,h,w,d,r,c,n=12,k=13)=>{const R=[];for(let i=0;i<=8;i++){const a=Math.PI*(i/8-.5);R.push([h+Math.sin(a)*r,Math.cos(a)*w,Math.cos(a)*d,u,v])}body(R,c,n,0,k)}
+  const limb=(list,c,n=10)=>{for(let j=1;j<list.length;j++){
+   const [a,e]=[list[j-1],list[j]],A=p(a),B=p(e),dir=B.clone().sub(A).normalize(),side=new T.Vector3().crossVectors(dir,Math.abs(dir.y)>.9?new T.Vector3(1,0,0):new T.Vector3(0,1,0)).normalize(),up=new T.Vector3().crossVectors(dir,side)
+   const o=(P,r,t)=>P.clone().addScaledVector(side,Math.cos(t)*r*s).addScaledVector(up,Math.sin(t)*r*s)
+   for(let i=0;i<n;i++){const t=i*2*Math.PI/n,w=(i+1)*2*Math.PI/n;b.quad(o(A,a[3],t),o(A,a[3],w),o(B,e[3],w),o(B,e[3],t),c,13)}
+  }}
+  // 垂れた袖。上辺と下辺を結ぶ厚みのある布で、マス目ごとに色を変えられる。
+  const drape=(top,low,depth,c,m=8,n=10)=>{
+   const at2=(i,j,f)=>{const a=i/m,t=j/n,w=Math.sin(Math.PI*a);return p([top[0][0]+(top[1][0]-top[0][0])*a+((low[0][0]+(low[1][0]-low[0][0])*a)-(top[0][0]+(top[1][0]-top[0][0])*a))*t,(top[0][1]+(top[1][1]-top[0][1])*a)*(1-t)+(low[0][1]+(low[1][1]-low[0][1])*a)*t+f*depth*(.35+.65*w)*(1-.5*t)+.012*Math.sin(a*14+t*2),top[0][2]+(top[1][2]-top[0][2])*a+((low[0][2]+(low[1][2]-low[0][2])*a)-(top[0][2]+(top[1][2]-top[0][2])*a))*t])}
+   for(const f of [-1,1])for(let i=0;i<m;i++)for(let j=0;j<n;j++)b.quad(at2(i,j,f),at2(i+1,j,f),at2(i+1,j+1,f),at2(i,j+1,f),typeof c==='function'?c(i,j,f):c,13)
+   for(let i=0;i<m;i++)for(const j of [0,n])b.quad(at2(i,j,-1),at2(i+1,j,-1),at2(i+1,j,1),at2(i,j,1),typeof c==='function'?c(i,j?n-1:0,1):c,13)
+   for(let j=0;j<n;j++)for(const i of [0,m])b.quad(at2(i,j,-1),at2(i,j,1),at2(i,j+1,1),at2(i,j+1,-1),typeof c==='function'?c(i?m-1:0,j,1):c,13)
+  }
+  // 表面に沿う丸い文。
+  const dot=(u,v,h,r,c,lift=.004)=>{const o=[u,v+lift,h];for(let i=0;i<8;i++){const a=i*Math.PI/4,e=a+Math.PI/4;b.quad(p(o),p([u+r*Math.cos(a),v+lift,h+r*Math.sin(a)]),p([u+r*Math.cos(e),v+lift,h+r*Math.sin(e)]),p(o),c,13)}}
+  if(kind===1){
+   // 膝に琴を載せて腰掛ける赤土の像。
+   const c=0xc4694a,d=0x9d4a33
+   body([[0,.235,.235],[.3,.225,.225],[.57,.21,.21],[.62,.25,.235],[.64,.24,.22],[.641,0,0]],(j,i)=>j===3?d:c)
+   for(const h of [.13,.46])body([[h,.243,.243],[h+.035,.24,.24]],d)
+   for(const e of [-1,1])limb([[e*.09,.12,.74,.085],[e*.10,.29,.70,.075],[e*.10,.30,.38,.062],[e*.10,.31,.30,.07],[e*.10,.38,.29,.045]],c)
+   body([[.62,.19,.15],[.78,.185,.14],[.95,.155,.115],[1.12,.175,.12],[1.2,.13,.10],[1.25,.075,.075],[1.32,.08,.08]],c)
+   ball(0,.012,1.43,.115,.12,.155,c,16)
+   body([[1.50,.135,.14],[1.56,.15,.15],[1.66,.145,.145],[1.74,.10,.105],[1.755,0,0]],(j)=>j<2?d:c)
+   for(const e of [-1,1]){
+    limb([[e*.13,-.01,1.5,.04],[e*.15,.02,1.25,.042],[e*.13,.07,1.02,.035],[e*.12,.09,.93,.02]],d,8)
+    limb([[e*.17,0,1.15,.055],[e*.235,.06,.94,.05],[e*.14,.22,.84,.042],[e*.12,.28,.82,.03]],c)
+    dot(e*.042,.128,1.45,.014,0x3d1c14)
+   }
+   dot(0,.128,1.37,.016,0x3d1c14)
+   b.quad(p([-.30,.13,.80]),p([.16,.13,.83]),p([.16,.31,.79]),p([-.30,.31,.76]),d,13);b.quad(p([-.30,.31,.76]),p([.16,.31,.79]),p([.16,.31,.75]),p([-.30,.31,.72]),c,13)
+  }else if(kind===2){
+   // 蓮の台に立つ銅の像。片手を上げ、片手を下ろす。
+   const c=0x6a5e47,lo=0x50462f,hi=0x867859,mid=0x5e533d
+   const petal=(j,i)=>i%2?mid:c
+   body([[0,.37,.34],[.035,.385,.355],[.09,.36,.33],[.15,.31,.285],[.155,.285,.26],[.21,.29,.265],[.235,.27,.25],[.27,.215,.20],[.33,.20,.185],[.36,.235,.215],[.43,.245,.225],[.46,.225,.21],[.462,0,0]],(j,i)=>j===2||j===3||j===10?petal(j,i):j===4||j===7?lo:c,32,.012)
+   for(const e of [-1,1]){ball(e*.075,.09,.49,.058,.105,.036,c);limb([[e*.075,.02,.49,.062],[e*.075,.01,.62,.07]],c)}
+   body([[.53,.185,.12],[.60,.175,.125],[.74,.168,.128],[.88,.165,.125],[1.02,.172,.125],[1.10,.17,.122],[1.19,.14,.105],[1.27,.125,.095],[1.36,.142,.105],[1.45,.162,.108],[1.51,.155,.092],[1.545,.075,.065],[1.60,.055,.055]],(j,i)=>j===6?hi:j<6&&i%7===3?mid:c,28,.024)
+   // 腰から膝へ渡る布の襞。
+   for(const [h,r,sag]of [[1.13,.168,.03],[1.05,.178,.05],[.97,.176,.055],[.86,.175,.05],[.75,.175,.06],[.66,.178,.045]]){
+    const seg=t=>{const a=Math.PI*(.04+.92*t);return [Math.cos(a)*r,Math.sin(a)*.135,h-sag*Math.sin(Math.PI*t),.011]}
+    limb(Array.from({length:11},(_,i)=>seg(i/10)),h>1.1?hi:lo,5)
+   }
+   limb([[-.15,.05,1.42,.008],[-.05,.108,1.30,.009],[.10,.10,1.13,.01]],hi,5)
+   limb([[-.165,0,1.45,.055],[-.215,.01,1.22,.045],[-.225,.05,1.02,.035],[-.225,.075,.95,.03]],c);ball(-.228,.09,.90,.026,.034,.06,c)
+   limb([[.165,0,1.45,.055],[.225,.02,1.24,.046],[.205,.13,1.38,.034],[.195,.145,1.42,.026]],c);ball(.195,.15,1.485,.03,.022,.06,c)
+   for(const h of [1.30,1.03])for(const e of [-1,1])if(e<0||h>1.2)limb([[e*.222-.05,.02,h,.01],[e*.222+.05,.02,h,.01]],hi,5)
+   // 両脇に垂れる長い布。
+   for(const [e,a]of [[-1,1.0],[1,1.22]])limb([[e*.24,.03,a,.022],[e*.225,.05,a-.22,.02],[e*.20,.03,.78,.022],[e*.215,.03,.58,.026],[e*.235,.05,.46,.014]],lo,7)
+   ball(0,.018,1.655,.078,.088,.098,c,18);ball(0,-.005,1.71,.084,.088,.055,lo,16);body([[1.75,.05,.05],[1.79,.046,.046],[1.83,.03,.03],[1.845,0,0]],lo,12)
+   for(const e of [-1,1]){limb([[e*.08,0,1.67,.012],[e*.085,.01,1.58,.012]],c,6);limb([[e*.018,.101,1.665,.004],[e*.046,.095,1.667,.004]],lo,4)}
+   ball(0,.105,1.64,.011,.014,.022,c,8);limb([[-.022,.1,1.605,.005],[.022,.1,1.605,.005]],lo,4)
+  }else if(kind===3){
+   // 翁の面、烏帽子、狩衣と丸文の袴。
+   const robe=0x65584a,gold=0x8c6a45,edge=0x75614a,skirt=0x33203a,silver=0xaaa3a6
+   for(const e of [-1,1])ball(e*.065,.16,.045,.052,.12,.045,0xeae4da)
+   body([[.09,.17,.14],[.16,.26,.17],[.30,.325,.19],[.46,.33,.19],[.58,.27,.175],[.66,.235,.16]],skirt,28,.035)
+   for(const [u,h,r]of [[-.22,.17,.045],[-.24,.40,.05],[-.07,.28,.052],[-.10,.48,.05],[.08,.17,.05],[.10,.40,.052],[.23,.29,.048],[.25,.47,.044],[-.02,.12,.035],[.24,.14,.034]]){const e=Math.sqrt(Math.max(.02,1-(u/.34)**2));dot(u,.188*e,h,r,silver,.014)}
+   body([[.56,.215,.18],[.60,.21,.18],[.67,.205,.175]],robe,24)
+   body([[.64,.222,.186],[.685,.222,.186]],0xa98a4e,24);b.quad(p([-.03,.193,.645]),p([.03,.193,.645]),p([.03,.193,.68]),p([-.03,.193,.68]),0xd7bd78,13)
+   const cell=(i,j)=>(i+j*2)%4===0?gold:(i+j)%3===0?edge:robe
+   body([[.68,.215,.18],[.80,.222,.178],[.95,.225,.172],[1.10,.23,.165],[1.24,.24,.158],[1.36,.235,.142],[1.44,.17,.115],[1.49,.085,.08]],(j,i)=>cell(i,j),32)
+   for(let i=0;i<4;i++)for(let j=0;j<6;j++){const u=-.15+i*.1+(j%2)*.05,h=.76+j*.105;if(Math.abs(u)<.2)dot(u,.178*Math.sqrt(1-(u/.27)**2),h,.034,gold,.006),dot(u,.178*Math.sqrt(1-(u/.27)**2),h,.018,0x6f5a41,.009)}
+   const pat=(i,j,f)=>j===9?0xd8cdbd:(i%3===1&&j%3===1)?gold:(i+j)%4===0?edge:robe
+   drape([[-.17,.02,1.42],[-.47,.09,1.21]],[[-.20,.03,.60],[-.525,.10,.47]],.075,(i,j,f)=>j===9?0xd8cdbd:(i+j)%5===0?0x574a3f:0x493e37)
+   drape([[.17,.02,1.42],[.47,.06,1.24]],[[.21,.03,.56],[.545,.08,.40]],.075,pat)
+   for(const [u,h]of [[-.43,.47],[.525,.40]]){limb([[u,.09,h,.006],[u,.09,h-.16,.006]],0xe2dccb,5);ball(u,.09,h-.18,.014,.014,.03,0xe2dccb,6)}
+   // 開いた扇を持つ右の袖口。
+   limb([[-.40,.13,1.13,.03],[-.36,.19,1.08,.026]],0xb58c5f)
+   for(let i=0;i<7;i++){const a=.55+i*.2,e=a+.2,o=[-.36,.21,1.05];b.quad(p(o),p([o[0]+.24*Math.cos(a),.22,o[2]+.24*Math.sin(a)]),p([o[0]+.24*Math.cos(e),.222,o[2]+.24*Math.sin(e)]),p(o),i%2?0xd6b471:0xe9d8a7,13)}
+   for(const e of [-1,1])b.quad(p([e*.012,.118,1.43]),p([e*.085,.10,1.52]),p([e*.062,.115,1.53]),p([0,.13,1.45]),0xe9e4dc,13)
+   ball(0,.02,1.62,.088,.098,.115,0xa77a4d,18)
+   for(const e of [-1,1]){limb([[e*.024,.117,1.645,.007],[e*.055,.105,1.638,.007]],0x3a2718,5);ball(e*.05,.10,1.675,.02,.012,.009,0xe5dccb,8)}
+   ball(0,.122,1.61,.017,.018,.028,0x9b6f45,8);limb([[-.032,.115,1.568,.006],[.032,.115,1.568,.006]],0x3a2718,5)
+   limb([[0,.118,1.535,.018],[0,.135,1.46,.013],[0,.14,1.38,.004]],0xd9cdb6,7)
+   body([[1.68,.093,.098],[1.76,.088,.095],[1.86,.08,.088],[1.91,.045,.06],[1.915,0,0]],0x17151a,18)
+   for(const e of [-1,1])limb([[e*.09,.04,1.70,.006],[e*.075,.05,1.88,.006],[0,.05,1.92,.006]],0xb99b58,5)
+  }else{
+   // 紫の振袖に朱の帯。白い顔と花の髪飾り。
+   const silk=0x4a2076,cream=0xe9d9b5,rose=0xd76f86,verm=0xd6402c
+   body([[.02,.36,.24],[.07,.375,.25],[.10,.365,.245],[.40,.29,.20],[.70,.225,.165],[.90,.195,.145],[.98,.185,.14]],(j)=>j<3?0xc22630:silk,28,.025)
+   body([[.96,.195,.15],[1.04,.20,.155],[1.22,.195,.15],[1.27,.185,.14]],(j)=>j===3?0x2a1420:verm,24)
+   b.quad(p([-.14,.158,1.05]),p([.13,.158,1.05]),p([.13,.158,1.14]),p([-.14,.158,1.14]),0xe8a56a,13)
+   body([[1.26,.18,.14],[1.38,.235,.14],[1.47,.25,.13],[1.53,.16,.105],[1.56,.07,.07]],silk,24)
+   drape([[-.18,.02,1.50],[-.36,.06,1.38]],[[-.26,.03,.30],[-.43,.08,.27]],.05,(i,j)=>j===9?0xc22630:(i*3+j*5)%11===0?cream:(i*5+j*3)%13===0?rose:silk)
+   drape([[.18,.02,1.50],[.33,.05,1.38]],[[.25,.03,.27],[.385,.07,.24]],.05,(i,j)=>j===9?0xc22630:(i*3+j*4)%11===0?cream:(i*5+j*3)%13===0?rose:silk)
+   for(const [u,h,r,c]of [[-.22,.22,.06,cream],[-.06,.16,.05,rose],[.14,.24,.065,cream],[.25,.40,.045,rose],[-.14,.42,.055,cream],[.03,.36,.04,0xe49a4f],[.10,.54,.05,cream],[-.19,.60,.045,rose],[-.02,.68,.05,cream],[.15,.74,.04,rose],[-.12,.82,.035,0xe49a4f],[-.15,1.40,.04,cream],[.17,1.36,.038,cream],[.05,.23,.04,0xe49a4f],[-.27,.33,.05,rose],[.18,.60,.04,cream],[-.05,.52,.04,rose],[.27,.14,.05,cream],[-.24,.10,.05,cream],[.04,.82,.034,cream]]){
+    if(h<1)for(let i=0;i<3;i++){const a=u*9+i*2.1,y=.25-.108*h,q=t=>[u+(r+.01+t*.05)*Math.cos(a),y*Math.sqrt(Math.max(.05,1-((u+(r+.01+t*.05)*Math.cos(a))/(.37-.19*h))**2))+.01,h+(r+.01+t*.05)*Math.sin(a),.0045];limb([q(0),q(1)],i%2?cream:rose,3)}
+    const w=h>1?.25:.37-.19*h,d=h>1?.142:.25-.108*h,v=d*Math.sqrt(Math.max(.05,1-(u/w)**2))
+    dot(u,v,h,r,c,.012);dot(u,v,h,r*.42,c===cream?rose:cream,.017)
+   }
+   limb([[.12,.17,1.02,.017],[.15,.19,.75,.016],[.13,.23,.42,.016],[.14,.25,.24,.018]],verm,7)
+   for(const e of [-1,1])b.quad(p([-e*.02,.146,1.30]),p([e*.12,.10,1.53]),p([e*.075,.11,1.56]),p([-e*.055,.15,1.32]),e<0?0x1d1420:0xc22630,13)
+   limb([[0,0,1.55,.045],[0,.01,1.62,.045]],0xf0e3d8)
+   ball(0,.02,1.70,.085,.092,.105,0xf3e9e0,18);ball(0,-.02,1.755,.115,.105,.085,0x17131a,18);ball(0,-.075,1.68,.105,.06,.10,0x17131a,14)
+   for(const e of [-1,1]){ball(e*.095,-.01,1.70,.035,.06,.07,0x17131a,10);limb([[e*.022,.112,1.715,.005],[e*.048,.105,1.717,.005]],0x1b1418,4)}
+   limb([[-.013,.112,1.65,.006],[.013,.112,1.65,.006]],0xb52430,5)
+   for(let i=0;i<9;i++){const a=Math.PI*(.02+i*.12);ball(.125*Math.cos(a),.03+.02*(i%2),1.77+.085*Math.sin(a),.032,.03,.03,i%3===1?cream:i%3?0xd8535f:0xe79a86,8)}
+   for(const e of [-1,1])limb([[e*.13,.05,1.78,.007],[e*.15,.06,1.64,.005]],0xd8b36a,4)
+  }
+ }
+ return {shape,egg,link,person,relic}
 }
 
 // 導入。展示台は蛇行した白い一続きの面。上端の幕と展示の順は竣工写真と公式360度を照合。
 function prologue(b){
  const {at,floor,wall,beam,strip,post}=parts(b)
- const {person,egg,shape}=crafts(b)
+ const {person,relic,egg}=crafts(b)
  const start=2.42,end=10.47
  const off=x=>displayLine(x),back=x=>off(x)-.564,front=x=>off(x)+.72
- const deck=x=>F+.391+.058*Math.cos(x*1.098)-.037*Math.cos(x*3.64)+.376*Math.exp(-((x-2.45)**2)/.45)
+ const deck=x=>F+deckRise(x)
  const lower=[],rail=[],upper=[]
  for(let j=0;j<=94;j++){
   const x=start+j*(end-start)/94
   lower.push([x,front(x)]);rail.push([x,back(x)]);upper.push([x,back(x)-.577])
   if(!j)continue
   const a=lower[j-1][0],c=deck(a),d=deck(x)
-  b.quad(at(lower[j-1],F+.071),at(lower[j],F+.071),at(lower[j],d),at(lower[j-1],c),0x746a66)
-  b.quad(at(lower[j-1],c),at(lower[j],d),at(rail[j],d),at(rail[j-1],c),0xf6f1ea,8)
+  b.quad(at(lower[j-1],F+.071),at(lower[j],F+.071),at(lower[j],d),at(lower[j-1],c),0x54484a)
+  b.quad(at(lower[j-1],c),at(lower[j],d),at(rail[j],d),at(rail[j-1],c),0xd6b4a6,8)
   b.quad(at(rail[j-1],c),at(rail[j],d),at(rail[j],F),at(rail[j-1],F),0x65595b)
-  wall(upper[j-1],upper[j],F,F+3.62,0x94092a,6)
+  wall(upper[j-1],upper[j],F,F+3.62,0x9e0712,6)
   if(j===94||j===1){
    const k=j===1?0:j
    wall(rail[k],lower[k],F,deck(lower[k][0]),0x6f6763)
@@ -1757,7 +1872,7 @@ function prologue(b){
  strip(lower,F+.047,.045,.047,0xffedb9,4)
  strip(rail,3.48,.087,.1,0x4b252b)
  const cover=[...upper,...lower.slice().reverse()]
- floor(cover,F+3.421,0xe6ded6,8)
+ floor(cover,F+3.421,0xc58d7c,8)
  for(let j=0;j<20;j++){
    const x=2.51+.416*j
    post([x,off(x)-.61],.043,F+3.169,.254,0x26181b,0,7)
@@ -1766,12 +1881,24 @@ function prologue(b){
  for(const [j,x]of figureX.entries()){
    const y=deck(x)+[.425,.012,.121,.094,.059,.006][j],z=off(x)
    if(j!==1&&j!==5)beam([x-.33,z],[x+.33,z],(y+deck(x)-.144)/2,.59,y-deck(x)+.144,0x1c1d23)
-   person([x,z],y,[.462,.513,1.081,.834,.581,.81][j],j,[0x887e6b,0xb78156,0x6e6249,0xa18b65,0x56236d,0x29232f][j])
-   const p=[x+.414,z+1.048]
-   post(p,.125,F,.025,0x868282,3)
-   post(p,.023,F,.968,0xa9a4a0,3)
-   const panel=(u,h)=>at([p[0]+u,p[1]-h*.13],F+1.033+h*.135)
-   b.quad(panel(-.23,-.48),panel(.23,-.48),panel(.23,.48),panel(-.23,.48),0xf6eee6,8)
+   if(j>0&&j<5)relic([x,z],y,[0,.513,1.03,.834,.6][j],j)
+   else person([x,z],y,[.462,.513,1.081,.834,.581,.81][j],j,[0x887e6b,0xb78156,0x6e6249,0xa18b65,0x56236d,0x29232f][j])
+   // 説明札は台の上、像の右手前。平たい灰色の柱に斜めの板を載せる。
+   const p=[x+.47,z+.33],foot=deck(p[0])
+   beam([p[0]-.045,p[1]],[p[0]+.045,p[1]],foot+.27,.03,.56,0x9d9490,13)
+   const panel=(u,h)=>at([p[0]+u,p[1]-h*.17+.03],foot+.62+h*.24)
+   b.quad(panel(-.23,-.48),panel(.23,-.48),panel(.23,.48),panel(-.23,.48),0xccbba6,8)
+   // 本文は読めないため、行の濃淡だけを置く。
+   for(let i=0;i<7;i++){const h=.06-i*.066,l=(u,e)=>panel(u,h+e).addScaledVector(new T.Vector3(-S,1.2,C),.0015);b.quad(l(-.17,-.012),l(i===3||i===6?.02:.17,-.012),l(i===3||i===6?.02:.17,.012),l(-.17,.012),0xa39687,8)}
+ }
+ // 台の手前の低い縄。黒い細い柱の間でわずかにたるむ。
+ const fence=Array.from({length:6},(_,j)=>{const x=2.9+j*1.42;return [x,front(x)+.2]})
+ for(const [j,q]of fence.entries()){
+  post(q,.085,F,.016,0x17161a,0,14);post(q,.014,F,.44,0x17161a,3,8)
+  for(let i=0;i<6&&j;i++){
+   const o=fence[j-1],r=t=>at([o[0]+(q[0]-o[0])*t,o[1]+(q[1]-o[1])*t],F+.43-.16*t*(1-t))
+   b.bar(r(i/6),r((i+1)/6),.007,.007,0x17161a,0)
+  }
  }
  // 西の短い壁と曲面。小型展示の毛並みと額面は遠景の色と輪郭にとどめる。
  wall([0,7.97],[2.51,7.97],F,F+3.51,0xab0c20,2)
@@ -1822,9 +1949,9 @@ function displays(light,meshes,projection){
  const title=(x,y)=>place(x,8.017,y+F)
  panel(title(.36,1.66),title(2.51,1.66),title(2.51,2.454),title(.36,2.454),859,2,664,241)
  for(const [j,x]of figureX.entries()){
-  const z=displayLine(x)+1.048
-  const p=(u,h)=>place(x+.414+u,z-h*.13,F+1.041+h*.135)
-  panel(p(-.222,-.45),p(.222,-.45),p(.222,.45),p(-.222,.45),868+(j%2)*327,265+93*Math.floor(j/2),305,72)
+  const z=displayLine(x)+.36,foot=F+deckRise(x+.47)
+  const p=(u,h)=>place(x+.47+u,z-h*.17+.006,foot+.627+h*.24)
+  panel(p(-.17,.14),p(.03,.14),p(.03,.36),p(-.17,.36),868+(j%2)*327,265+93*Math.floor(j/2),305,72)
  }
  }
  const g=new T.BufferGeometry()

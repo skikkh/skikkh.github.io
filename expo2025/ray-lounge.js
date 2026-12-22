@@ -1,34 +1,39 @@
 import * as T from './lib/three.module.min.js'
-// 設計平面を階段上端と海側測定面に仮対応。床境界は近似。
+import {room,local as place} from './ray-plan.js'
+// 床は建物の軸に沿う。東壁の測点（u=2.7〜3.7）まで広げ、旧い u=4.48 の壁の内側に残っていた段差を除く。
+const floorPlan=room.map(q=>place(...q))
 
 export function rayLoungeFloor(info,light){
  if(!info.raySeaTriangles)return null
- const points=[[4.48,14.52],[22.58,15.65],[32.29,1.84],[20.71,-8.52],[4.48,-9.53]],positions=[]
+ const points=floorPlan,positions=[]
  const point=([u,z])=>[u,4.586,z]
  for(let i=2;i<points.length;i++)positions.push(...point(points[0]),...point(points[i-1]),...point(points[i]))
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(positions,3));g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(positions.length/3).fill(info.venue),1));g.computeVertexNormals()
  const m=light.material(5,null,[.82,.70,.54],false,true,57);m.side=T.DoubleSide
  m.fragmentShader=m.fragmentShader.replace('if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);','')
  m.fragmentShader=m.fragmentShader.replace('if(any(isnan(result))',`
-  // 写真に見える寄木の方向と、ブロックごとの小さな差。寸法・境界は未実測。
+  // 竣工写真1・2の市松。30cm角に5枚の小板を張り、隣り合う角で木目を直交させる。
   vec2 r75=P.xz-vec2(286.008,253.556);
   vec2 q75=vec2(dot(r75,vec2(-.88448605,.46656664)),dot(r75,vec2(-.46656664,-.88448605)));
-  vec2 tile75=floor(q75*1.4);float turn75=mod(tile75.x+tile75.y,2.);
-  float plank75=mix(q75.x,q75.y,turn75)*7.;float px75=max(.001,fwidth(plank75));
-  float seam75=(1.-smoothstep(.045,.10+.4*px75,abs(fract(plank75+.5)-.5)))*(1.-smoothstep(.22,.8,px75));
+  vec2 s75=vec2(q75.x*.998064+q75.y*.0621898,q75.y*.998064-q75.x*.0621898);
+  vec2 tile75=floor(s75*3.3);float turn75=mod(tile75.x+tile75.y,2.);
+  float plank75=mix(s75.x,s75.y,turn75)*16.5;float px75=max(.001,fwidth(plank75));
+  float seam75=(1.-smoothstep(.02,.055+.4*px75,abs(fract(plank75+.5)-.5)))*(1.-smoothstep(.16,.6,px75));
   float patch75=fract(sin(dot(tile75,vec2(127.1,311.7)))*43758.5453);
-  float grain75=sin(plank75*9.4+sin(mix(q75.y,q75.x,turn75)*4.)*.4)*(1.-smoothstep(.2,.8,px75));
+  float grain75=sin(plank75*9.4+sin(mix(s75.y,s75.x,turn75)*4.)*.4)*(1.-smoothstep(.2,.8,px75));
   if(cameraPosition.y>=P.y){
    // 店内２。直交する寄木の小片単位で木目の向き、濃さ、反射の幅を変える。
-   vec2 axis75=mix(q75.yx,q75,turn75);
-   float board75=fract(sin(dot(floor(axis75*vec2(1.4,7.)),vec2(11.07,42.48)))*1627.3);
-   vec2 rayuv75=axis75*vec2(.56,1.14)+vec2(board75*.54,patch75*.91);
+   vec2 axis75=mix(s75.yx,s75,turn75);
+   float board75=fract(sin(dot(floor(axis75*vec2(3.3,16.5)),vec2(11.07,42.48)))*1627.3);
+   vec2 rayuv75=axis75*vec2(.34,1.9)+vec2(board75*.54,patch75*.91);
    vec3 oak75=texture2D(wood,rayuv75).rgb;
    float knot75=.74+.24*patch75+.31*board75+.27*(oak75.r-.5);
-   float join75=fract(axis75.x*1.4+.5)-.5;
+   float join75=fract(axis75.x*3.3+.5)-.5;
    float end75=1.-smoothstep(.004,.012+.26*fwidth(axis75.x),abs(join75));
-   result=mix(result,base*mix(vec3(1.09,.94,.79),vec3(.59,.43,.31),night),.43);
-   result*=vec3(.96,.87,.82)*(.94+.025*grain75-.204*seam75-.118*end75)*knot75;
+   // 夜は室内灯の下にあるため、家具と同じ拡散光を受ける。
+   result=mix(result,base*mix(vec3(1.09,.94,.79),vec3(.88,.71,.54),night),mix(.43,.86,night));
+   float far75=smoothstep(.10,.45,px75);
+   result*=vec3(1.04,.96,.90)*(.95+.02*grain75-.13*seam75-.10*end75*(1.-far75))*mix(knot75,.90+.10*turn75,far75*.8);
    // 地板の鏡像方向を実際の斜め連窓へ戻す。窓の外れで連続的に薄れ、視点に応じて移動する。
    vec3 refl75=reflect(-view,vec3(0.,1.,0.));
    vec2 slope75=vec2(dot(refl75.xz,vec2(-.88448605,.46656664)),dot(refl75.xz,vec2(-.46656664,-.88448605)));
@@ -38,6 +43,8 @@ export function rayLoungeFloor(info,light){
    float entry75=smoothstep(20.23,21.07,spot75.x)*(1.-smoothstep(31.98,32.72,spot75.x));
    entry75*=smoothstep(5.15,6.18,spot75.y)*(1.-smoothstep(12.38,13.02,spot75.y));
    entry75*=1.-smoothstep(.0,9.,d75);
+   // 窓と平行に近い向きでは映り込みを徐々に消し、床に縦の境目を出さない。
+   entry75*=smoothstep(.05,.40,.893*slope75.x-slope75.y);
    float blur75=abs(fract((spot75.x-20.646)/1.215+.5)-.5);
    entry75*=.62+.38*smoothstep(.008,.21,blur75);
    result+=vec3(.172,.181,.198)*entry75*(1.-night*.91)*(.74+.44*oak75.g+.32*board75);
@@ -55,7 +62,7 @@ export function rayLoungeFloor(info,light){
 // 断面図の床高4.58mより上に侵入した既存水平面を、ラウンジ床の内側だけ切り抜く。
 export function rayLoungeSlab({meshes,local,face}){
  const g=meshes.find(m=>!m.userData.label&&m.geometry?.index?.count===708*3)?.geometry;if(!g)return
- const idx=g.index.array,p=g.attributes.position,poly=[[4.48,14.52],[22.58,15.65],[32.29,1.84],[20.71,-8.52],[4.48,-9.53]],changes=[]
+ const idx=g.index.array,p=g.attributes.position,poly=floorPlan,changes=[]
  function clip(poly,test){
   const inner=[],outer=[]
   for(let i=0;i<poly.length;i++){
@@ -116,7 +123,7 @@ export function raySeaFrames({quad,info}){
 export function rayCeilingCollect({meshes,local,info}){
  const g=meshes.find(m=>m.userData.label==='3-57-0')?.geometry
  if(!g?.index||g.index.count!==10035)return
- const ix=g.index.array,p=g.attributes.position,poly=[[4.48,14.52],[22.58,15.65],[32.29,1.84],[20.71,-8.52],[4.48,-9.53]],out=[]
+ const ix=g.index.array,p=g.attributes.position,poly=floorPlan,out=[]
  for(const tri of [1487,1490,1521,1522]){
   let points=[0,1,2].map(k=>local(p,ix[tri*3+k]));if(points.some(q=>q[1]<12.9||q[1]>16.5))return
   for(let i=0;i<poly.length&&points.length>=3;i++){

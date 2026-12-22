@@ -1736,6 +1736,27 @@ function postLayers(scene,light,radius){
     }
   }
 }
+// 14番の二本。7月11日の通路から見て、内側の14番と、外の14番よりさらに1本外の無番号の柱。
+function escalatorAt14(g,[x,z,d,t]){
+  const a=Math.sin(t),b=-Math.cos(t),y=5.82,dark=0x252b30
+  const f=(u,v,h)=>[x+a*(d+h)+b*u,y+v,z+b*(d+h)-a*u]
+  g.capsule(f,0,0,.300,.300,.009,dark,-.001)
+  // 上の独立した右矢印。幹の上下に切り返しがなく、先端の上下に短い水平辺がある。
+  const tip=[[.111,.300],[.038,.390],[.001,.390],[.057,.317],[.057,.283],[.001,.210],[.038,.210]]
+  g.shape(f,[[-.105,.283],[.057,.283],[.057,.317],[-.105,.317]],.003,dark)
+  for(let i=1;i<tip.length-1;i++)g.shape(f,[tip[0],tip[i],tip[i+1]],.003,dark)
+  // 上下の踏み口と斜面の白い輪郭を同じ太さで結ぶ。
+  for(const [r,h,c] of [[.023,.010,paper],[.012,.011,dark]]){
+    const l=.037+r*(Math.SQRT2-1),s=.037-r*(Math.SQRT2-1)
+    g.shape(f,[[-.079,-.044-r],[-s,-.044-r],[-l,-.044+r],[-.079,-.044+r]],h,c)
+    g.shape(f,[[-s,-.044-r],[l,.030-r],[s,.030+r],[-l,-.044+r]],h,c)
+    g.shape(f,[[l,.030-r],[.079,.030-r],[.079,.030+r],[s,.030+r]],h,c)
+    g.capsule(f,-.079,-.044,2*r,2*r,h,c)
+    g.capsule(f,.079,.030,2*r,2*r,h,c)
+  }
+  g.shape(f,[[-.032,-.007],[-.008,.017],[-.005,.045],[-.010,.053],[-.031,.053],[-.036,.045]],.010,paper)
+  g.capsule(f,-.021,.068,.024,.024,.010,paper)
+}
 function onPost(g,post){
   const [number,x,z,w,d,t,numberFace,directionFace,lines,extra]=post
   function face(key){
@@ -1977,6 +1998,9 @@ function wayfinding(scene,light,ground,mobile,pads){
   }
   for(const column of [[297.307112,-150.879306,0.210281,-0.492417],[300.679004,-144.042001,0.210129,-0.424278]])add(column[0],column[1],g=>osakaColumn(g,column))
   for(const beam of beamFaces)add(beam[3],beam[4],g=>onBeam(g,beam))
+  for(const post of [[-275.818499,-152.8525,.210057,-2.623627],[-285.205502,-158.195501,.210057,-2.623600]]){
+    add(post[0],post[1],g=>escalatorAt14(g,post))
+  }
   for(const post of signPosts)add(post[1],post[2],g=>onPost(g,post))
   const material=light.material(5,null,[1,1,1],true)
   // 516-2・514-1/2。点状面に接する矢印と案内面だけで、白い文字と灰色の差を保つ。

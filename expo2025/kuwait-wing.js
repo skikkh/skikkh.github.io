@@ -49,10 +49,21 @@ export function kuwaitWing(meshes,light){
     float seam27=abs(fract((bend27+.04)/2.62+.5)-.5)*2.62;
     float stitch27=(1.-smoothstep(.002,.009+aa27,seam27))*min(1.,.022/aa27);
     float panel27=.974+.018*cos(2.398*bend27)-.081*stitch27-.172*rib27;
-    float foot27=smoothstep(4.2,11.,P.y);
+    float foot27=smoothstep(4.1,14.83,P.y);
+    // RH3219_0093。谷から各翼に伸びる寒色の帯。上端と脇では青紫へ移る。
+    float inner27=smoothstep(5.8,13.51,x27);
+    float valley27=exp(-.122*(P.y-6.2)*(P.y-6.2));
+    float pool27=.5+.5*cos(2.398*bend27+.814);
     vec3 silk27=mix(vec3(.69,.675,.626),vec3(.884,.879,.841),foot27)*(.89+.095*abs(n.y)+.047*dot(n,sun));
-    vec3 blue27=mix(vec3(.28,.76,1.17),vec3(.42,.44,1.02),foot27);
-    blue27+=vec3(.128,.093,.041)*smoothstep(7.,12.,x27);
+    silk27*=.981+.021*pool27+.023*inner27-.089*valley27;
+    vec3 blue27=mix(vec3(.298,.684,1.092),vec3(.368,.427,.977),foot27);
+    blue27+=vec3(.014,.098,.154)*valley27*pool27;
+    blue27+=vec3(.106,.038,.041)*inner27;
+    float side27=(1.-smoothstep(37.74,44.44,d27))*smoothstep(6.8,9.84,dot(wing27,vec2(.952521,.304473)));
+    blue27=mix(blue27,vec3(.428,.38,.923),.538*side27);
+    silk27=mix(silk27,vec3(.867,.792,.657),.39*side27);
+    float cut27=abs(fract((d27-12.478)/5.605+.5)-.5);
+    panel27*=1.-.116*side27*(1.-smoothstep(.008,.014+.00019*dist,cut27));
     float dots27=fract(sin(dot(floor(vec2(bend27*11.,P.y*10.)),vec2(13.31,4.71)))*348.9);
     vec3 amber27=mix(vec3(1.,.92,.77),vec3(1.35,.48,.30),foot27)+vec3(.48,.37,.056)*smoothstep(.68,1.,dots27)*foot27;
     vec3 evening27=mix(vec3(.93,.82,.694),mix(blue27,amber27,dream),smoothstep(22.,38.,d27));

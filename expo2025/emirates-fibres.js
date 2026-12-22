@@ -4,7 +4,7 @@ import * as T from './lib/three.module.min.js'
 export function emiratesFibres(root,light,positions){
  const columns=positions.length/(3*48),perColumn=288
  const geometry=new T.BoxGeometry(1,1,1)
- const material=light.material(5,null,[1,.96,.91])
+ const material=light.material(5,null,[1,.965,.955])
  // 同色の葉軸でも、表面の変化が同じ高さに並ばないよう個材の位置を使う。
  material.vertexShader='varying float reedSeed18;\n'+material.vertexShader.replace('  col=vec3(1.);',`
    reedSeed18=0.;
@@ -51,7 +51,10 @@ export function emiratesFibres(root,light,positions){
    result*=1.-.025*ring18*visible18;
    // 夜写真の足元側に強い暖色の照り返し。器具位置・照度は未測定。
    float lowerGlow18=1.-smoothstep(.4,6.,P.y);
-   result+=base*vec3(.36,.30,.23)*(1.-power)+base*(vec3(.18,.12,.07)+vec3(.36,.29,.18)*lowerGlow18)*night;
+   // 会期4K 30秒の柱は日向200,180,161、日陰110,90,79。黄緑に寄らないよう明るさを保って乾いた茶へ戻す。
+   float reedLight18=dot(result,vec3(.3333))/max(.02,dot(base,vec3(.3333)));
+   result=mix(result,base*vec3(1.03,.985,.96)*reedLight18,.8*(1.-power));
+   result+=base*vec3(.34,.305,.27)*(1.-power)+base*(vec3(.18,.12,.07)+vec3(.36,.29,.18)*lowerGlow18)*night;
    if(any(isnan(result))`)
  const mesh=new T.InstancedMesh(geometry,material,columns*perColumn)
  mesh.name='P18 一本ずつのヤシ材'
@@ -122,11 +125,11 @@ export function emiratesFibres(root,light,positions){
  let count=0
  for(let column=0;column<columns;column++)count+=Math.max(0,Math.floor((centers[column*4+3]-.05)/.2))
  const ringGeometry=new T.CylinderGeometry(1,1,1,24,1,true)
- const ringMaterial=light.material(10,null,[.73,.71,.67])
+ const ringMaterial=light.material(10,null,[.47,.44,.41])
  const rings=new T.InstancedMesh(ringGeometry,ringMaterial,count)
  // 輪の締結金具は会期映像で確認できる。各輪での方位と寸法は近似。
  const clampGeometry=new T.BoxGeometry(1,1,1)
- const clampMaterial=light.material(10,null,[.51,.49,.45])
+ const clampMaterial=light.material(10,null,[.2,.19,.18])
  const clamps=new T.InstancedMesh(clampGeometry,clampMaterial,count)
  let index=0
  rotation.identity()

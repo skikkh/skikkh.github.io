@@ -1,6 +1,6 @@
 // E12。協会催事資料の計画台数、2025年１月の調達仕様図、設計者写真06・07と会期写真による。
 // クランプ、ワイヤ、照準、照明の振分けと開演前の機材配置は近似。機種を確定したものではない。
-import {centre,deck,lip,monitors} from './ray-plan.js'
+import {centre,deck,lip,monitors,railPosts} from './ray-plan.js'
 const black=0x17181b,iron=0x28292b,rim=0x434345,h=deck+.9
 
 // 斜材、小径の配管や安全ワイヤ。端を接合部の中まで延ばす。
@@ -177,10 +177,10 @@ function sound(part,g){
    for(const k of [-1,1])g.quad(p(k,.105,0),p(k,...L),p(k,...R),p(k,.105,0),black)
   }
  }
- for(const u of [-34.63,-26.95,-11.42]){
-  g.box(u,3.23,18.97,.076,.157,.22,0xb1ada7,4)
-  g.box(u,3.19,19.15,.257,.493,.197,0xd7d4ca)
-  g.box(u,3.19,19.252,.207,.437,.012,0xc6c3b7,11)
+ for(const [u,v] of railPosts){
+  g.box(u,3.23,v+.25,.076,.157,.22,0xb1ada7,4)
+  g.box(u,3.19,v+.43,.257,.493,.197,0xd7d4ca)
+  g.box(u,3.19,v+.532,.207,.437,.012,0xc6c3b7,11)
  }
 }
 export function rayRig(part){

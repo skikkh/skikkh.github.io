@@ -1,8 +1,9 @@
+import {eastApron,approachHeight} from './bus-east-access.js'
 import {releaseChildren} from './detail-assets.js'
 import {iceBlock} from './cool-spot-interior.js'
 import {discardBuffer} from './static-memory.js'
 import {volumeTexture} from './volume-layers.js'
-import {readModel,modelTexture} from './resources.js'
+import {readModel,modelTexture,calm,hurry} from './resources.js'
 import {heightBlocks} from './height-blocks.js'
 import {relief} from './relief.js'
 import * as T from './lib/three.module.min.js'
@@ -10,8 +11,12 @@ const path = 'model/'
 export async function unpack(name,signal){
   return readModel(path+name+'.dat','gzip',signal)
 }
-let device='desktop'
-export function resolution(mode){device=mode}
+let device='desktop',bitmaps=false
+// parallel は、画像を別スレッドで復号して渡せる描画器（PC の WebGL）のときだけ真にする。
+export function resolution(mode,parallel=false){
+  device=mode
+  bitmaps=parallel&&mode==='desktop'&&typeof createImageBitmap==='function'
+}
 export async function voxel(name,w,h,d){
   let data
   if(name==='bounce'){
@@ -36,11 +41,28 @@ let decodeQueue=Promise.resolve()
 function check(signal){
   if(signal?.aborted)throw new DOMException('表示範囲の外です','AbortError')
 }
-async function decode(blob,name,signal){
+async function decode(blob,name,signal,t){
   check(signal)
+  // PC では原寸のまま使う固定画像を別スレッドで復号し、転送が済んだら手放す。値は画像要素からの転送と同じ。
+  if(bitmaps&&(/^[23]-/.test(name)||fixedSurfaces.has(name))){
+    const image=await createImageBitmap(blob,{premultiplyAlpha:'none',colorSpaceConversion:'none'})
+    if(signal?.aborted||Math.max(image.width,image.height)>3072){
+      image.close()
+      check(signal)
+    }else{
+      t.image=image
+      t.needsUpdate=true
+      t.onUpdate=()=>{
+        t.onUpdate=null
+        image.close()
+      }
+      return t
+    }
+  }
   const url=URL.createObjectURL(blob)
   try{
-    const t=await new T.TextureLoader().loadAsync(url)
+    t.image=await new T.ImageLoader().loadAsync(url)
+    t.needsUpdate=true
     if(signal?.aborted){t.image.removeAttribute('src');t.dispose();check(signal)}
     const limit=device==='mobile'?(/^(2-|3-)/.test(name)?1024:2048):device==='desktop'?3072:8192
     const ratio=limit/Math.max(t.image.width,t.image.height)
@@ -74,17 +96,18 @@ async function decode(blob,name,signal){
 }
 function releaseImage(t){
   if(t.image instanceof HTMLCanvasElement)t.image.width=t.image.height=1
+  else if(t.image?.close)t.image.close()
   else t.image?.removeAttribute?.('src')
   t.onUpdate=null
   t.dispose()
 }
-async function loadTexture(name,repeat,signal,upload){
+async function loadTexture(name,repeat,signal,upload,t=new T.Texture()){
   const file=modelTexture(name+'.webp',device==='mobile')
   const blob=await readModel(file,'blob',signal)
   check(signal)
   const prepare=async()=>{
     check(signal)
-    const t=await decode(blob,name,signal)
+    await decode(blob,name,signal,t)
     try{
       t.flipY=false
       t.anisotropy=repeat?8:4
@@ -102,12 +125,30 @@ async function loadTexture(name,repeat,signal,upload){
 }
 const cache=new Map()
 export function texture(name,repeat=false,signal,upload){
+  if(held.has(name))hurry()
   if(!cache.has(name)){
     const request=loadTexture(name,repeat,signal,upload)
     request.catch(()=>{if(cache.get(name)===request)cache.delete(name)})
     cache.set(name,request)
   }
   return cache.get(name)
+}
+// 起動時の組み立ては外壁や木組みの画像の中身を参照しない。入れ物だけを先に渡し、届いた画像は後から入れる。
+const held=new Map()
+function hold(name){
+  if(!held.has(name)){
+    if(cache.has(name))return null
+    const t=new T.Texture(),request=calm().then(()=>loadTexture(name,false,undefined,undefined,t))
+    request.catch(()=>{if(cache.get(name)===request)cache.delete(name)})
+    cache.set(name,request);held.set(name,{t,request})
+  }
+  return held.get(name).t
+}
+// 先に渡した入れ物が全て埋まるまで待つ。取得の失敗はここで確定する。
+export async function settleTextures(){
+  hurry()
+  await Promise.all([...held.values()].map(item=>item.request))
+  held.clear()
 }
 const text=new TextDecoder()
 let facadeTable
@@ -161,6 +202,9 @@ export async function loadMeshes(name,material,signal,upload){
   try{
     const jobs=parts.map(({label})=>{
       if(!label)return null
+      // 近景の区画は中断と解放があるので、従来どおり画像が揃ってから組み立てる。
+      const early=signal?null:hold(label)
+      if(early)return early
       const shared=cache.has(label)
       const job=texture(label,false,signal,upload)
       if(!shared)owned.set(label,job)
@@ -198,6 +242,8 @@ export function freeMeshes(meshes,renderer){
 }
 export async function terrain(){
   const [data,ext,park]=await Promise.all([unpack('nav-blocks'),unpack('west'),relief(unpack)])
+  const originalFloor=park.ground
+  park.ground=(x,z)=>approachHeight(x,z)||originalFloor(x,z)
   const westWalls=new Uint8Array(ext,0,393216),westMap=new Uint8Array(ext,393216)
   const blocks=heightBlocks(data)
   const ambient=new Uint8Array(data,0,4194304)
@@ -207,7 +253,7 @@ export async function terrain(){
   ao.needsUpdate=true
   const index=(x,z)=>Math.round(x*2.5+2048)+4096*Math.round(z*2.5+2048)
   const blocked=(x,z)=>{
-    if(x< -951||x>790||z< -804||x< -957-(z+337)*.673||z>385||z>202+.292*x-1)return true
+    if(x< -951||(x>790&&!eastApron(x,z))||z< -804||x< -957-(z+337)*.673||z>385||z>202+.292*x-1)return true
     if(x< -815){
       const i=Math.round(x*2.5+2752)+768*Math.round(z*2.5+2048)
       return Boolean(westWalls[i>>3]&(128>>(i&7)))

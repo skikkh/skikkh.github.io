@@ -63,7 +63,7 @@ export function bahrainFrame(meshes,light){
  if(I.length!==43133*3&&I.length!==47712*3)return
  const start=(20186-(I.length===43133*3?4579:0))*3
  const x=110.2301178,z=178.87380981,s=.66705858,c=.74500527
- const outline=[],P=[],U=[],J=[],reveal=[]
+ const outline=[],P=[],U=[],J=[],reveal=[],sheets=[]
  for(let j=start;j<start+18;j++){
   const i=I[j],X=p.getX(i)-x,Z=p.getZ(i)-z
   if(Math.abs(X*s+Z*c)>.002||X*c-Z*s<-.002||X*c-Z*s>12.619||I[j-j%3]===I[j-j%3+1])return
@@ -94,6 +94,7 @@ export function bahrainFrame(meshes,light){
  for(const panel of holes){
   const depth=.120
   const back=panel.map(a=>point(a,depth))
+  sheets.push(...back)
   for(let i=2;i<back.length;i++)J.push(back[0],back[i],back[i-1])
   for(let i=0;i<panel.length;i++){
    const a=panel[i],b=panel[(i+1)%panel.length]
@@ -125,6 +126,7 @@ export function bahrainFrame(meshes,light){
  // 木枠の見込みは膜に接する側だけ暗くする。膜自体の明度は保つ。
  const tint=new Float32Array(P.length).fill(1)
  for(const j of reveal)tint.fill(.72,3*j,3*(j+4))
+ for(const j of sheets)tint[3*j+2]=.9 // 膜の面だけを材質側で見分ける印
  g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
  m.material.vertexColors=true
  m.material.fragmentShader=m.material.fragmentShader.replace('if(mapped)base=texture2D(tex,U).rgb;',`if(mapped){
@@ -133,7 +135,17 @@ export function bahrainFrame(meshes,light){
   float wood34=.855+.17*fiber34.r+.11*fiber34.g;
   float depth34=smoothstep(.0,.12,U.y);
   base=col.r<.85?vec3(.687,.498,.348)*wood34*(1.-.39*depth34):face34;
+  if(col.r>.95&&col.b>.95)base=mix(face34,vec3(.60,.487,.40)*wood34,.62);
  }`)
+ // 会期動画36.49秒と8月27日の写真では、日陰の正面の膜は空と室内の光を通す灰白色（日の当たる舗装164に対し114〜128、青みは弱い）。焼き込みの青緑を膜だけ戻す。
+ const last34='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+ m.material.fragmentShader=m.material.fragmentShader.replace(last34,`
+  if(mapped&&col.r>.95&&col.b<.95){
+   float weave34=dot(texture2D(tex,U).rgb,vec3(.3,.6,.1));
+   vec3 sheet34=vec3(.54,.552,.582)*(.93+.05*smoothstep(1.,9.,P.y)+.1*(weave34-.45));
+   result=mix(result,sheet34,.86*(1.-max(night,after)));
+  }
+  `+last34)
  const eye=new T.Vector3()
  m.name=name;m.userData.group=59;g.setDrawRange(0,close)
  m.onBeforeRender=(_renderer,_scene,camera)=>{

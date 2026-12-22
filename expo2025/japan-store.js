@@ -34,7 +34,11 @@ function inStore(x,z){
  if(u<1.97&&t>2.14&&t<3.45)return false
  return .883
 }
-export function japanStore(o){
+export function japanStore(o,orders=[]){
+ // 各掲示の四隅は支持物を置く関数側で決める。旧版の案内表示と二重に出さない。
+ function label(p,q,y,h,j){
+  orders.push([j,[at(p,y),at(q,y),at(q,y+h),at(p,y+h)]])
+ }
  const q=(u,t)=>step(origin,u,t,a)
  o.section(6)
  {
@@ -52,6 +56,21 @@ export function japanStore(o){
   }
   plazaShop({quad,face,block,strut:(p,q,r,c)=>o.rod(p,q,r,c,3,5)})
  }
+ // 写真01・04・05・28。背板から前に出たフックと二重の包材。外装の図柄は判明した標章のみ。
+ function packet(p,x,z,y,height,w,c,theta,stamp){
+  const pt=(s,b=0)=>p(x+s,z+b)
+  const l=pt(-w*.5),r=pt(w*.5)
+  const u=y+height,mid=pt(0,.041)
+  o.rod(at(mid,u+.049),at(pt(0,-.037),u+.036),.0043,0xbabcc1,3,3)
+  o.box(pt(0,.017),w*.83,.041,y+.014,u-.013,c,0,theta)
+  // つり穴の上の折返しと上下の圧着部分は別面。
+  o.panel(l,r,y,u+.045,0xcbd5d6,9)
+  o.panel(l,r,u+.044,u+.053,0xb5bbbd,3)
+  o.panel(l,r,y-.004,y+.004,0xc5c6c2,3)
+  o.panel(pt(-w*.37,-.001),pt(-w*.355,-.001),y+.01,u+.032,0xf0eee5,0)
+  if(stamp)o.print(pt(w*.196,-.006),pt(-w*.196,-.006),y+.039,w*.392,1808,1669,222,220)
+ }
+ const paper=[0x2e3038,0xc1a37e,0xe1d8bc,0x8d7955,0x628578,0xf4eee7,0x292c34,0xa59b87]
  // 8月掲載の点灯写真にある2面の扉と白い棚。文字面は入口左、出口右。
  for(const [u,l,r]of [[5.563,4.72,6.407],[1.628,.775,2.482]]){
   for(const [x,k]of [[l,1],[r,-1]]){
@@ -62,9 +81,13 @@ export function japanStore(o){
   }
   o.box(q(u,.91),1.72,.058,3.32,3.411,0xfff4d2,5,a)
   for(const k of [-1,1])o.box(q(u+k*.63,.91),.162,.208,3.211,3.341,0xfffef8,5,a)
-  o.print(q(u+.82,-.024),q(u+.48,-.024),2.056,.137,660,u>4?16:142,281,111)
+  // 右棟は白い来店案内と赤い出口。左棟の青い入口とは異なる。
+  if(u>4)label(q(r-.01,-.024),q(r-.315,-.024),1.944,.218,10)
+  else label(q(l+.353,-.024),q(l+.013,-.024),2.169,.194,7)
  }
- o.print(q(5.08,-.024),q(4.835,-.024),1.62,.083,660,280,282,95)
+ // 右棟の吊り札は赤い「出口」の下。正面向きの写真は中央の店名の右にある。
+ label(q(1.1,-.026),q(.815,-.026),1.944,.113,8)
+ for(const x of [.83,1.084])o.rod(at(q(x,-.024),2.056),at(q(.958,-.024),2.143),.0028,0x6f6557,3,4)
 
  o.box(q(3.52,2.603),6.805,4.924,.879,.883,0x28252a,0,a)
  o.box(q(3.52,2.603),6.805,4.924,3.424,3.456,0xedeae5,0,a)
@@ -78,32 +101,49 @@ export function japanStore(o){
    const y=1.11+i*.414
    o.box(p(0,0),w,.37,y,y+.018,i<4?0xc2ceca:0xe2ebe3,9,theta)
    o.box(p(0,-.19),w,.02,y,y+.019,0xe8e4df,3,theta)
+   o.panel(p(-w*.49,.153),p(w*.49,.153),y+.047,y+.097,0xb5b3b6,3)
    const n=i===4?4:8
    for(let j=0;j<n;j++){
     const x=((j+.5)/n-.5)*w,b=y+.022,s=p(x,-.046)
-    const c=[0xede7d1,0x2b2a2c,0xc6bda4,0x5d5741,0xded4be,0xb7a77f][(i+3*j+Math.floor(j/3))%6]
+    const c=paper[(i+3*j+Math.floor(j/3))%8]
     if(i===4){
      o.cyl(s,.114,b,b+.018,c,0,9)
      o.turn(s,[[b+.018,.103],[b+.095,.086],[b+.134,.034]],c,0,9)
-    }else{
-     const top=b+.205+.14*o.random()
-     o.box(s,w/n*.74,i?.058:.176,b,top,c,0,theta)
-     if(i>0){
-      o.box(p(x,-.067),w/n*.86,.09,b-.002,top+.021,0xb8c3c9,9,theta)
-      o.rod(at(p(x,.04),top+.063),at(p(x,-.085),top+.038),.004,0xb3b4ae,3,3)
+    }else if(i===0){
+     if(j>=3&&j<6){
+      for(const sign of [-1,1]){
+       const pos=p(x+sign*.056,-.086)
+       o.turn(pos,[[b,.044],[b+.068,.058],[b+.104,.046],[b+.112,.022]],j===4?0xa73629:0x284d72,0,6)
+      }
+     }else{
+      o.box(s,w/n*.774,.182,b,b+.195,c,0,theta)
+      o.box(s,w/n*.792,.19,b+.19,b+.212,0xf3efe4,0,theta)
      }
+    }else{
+     packet(p,x,-.136,b+.034,.21+.081*o.random(),w/n*.832,i===1&&j<2?0x44a9ca:c,theta,i===2&&j%2===1)
     }
    }
   }
   o.box(p(0,-.55),w*.615,.068,3.36,3.417,0xfff8e7,5,theta)
  }
+ // 入口に向く照明と右壁の白い内張り。写真26では階段から棚の上部まで見える。
+ for(let k=0;k<2;k++){
+  const t=1.064+2.38*k
+  o.box(q(3.54,t),5.97,.061,3.353,3.388,0xf2f1f0,3,a)
+  for(let j=0;j<6;j++){
+   const p=q(.91+j*1.026,t),to=q(.91+j*1.026,t+.123)
+   o.rod(at(p,3.355),at(to,3.206),.061,0xeceee9,0,7)
+   o.cyl(to,.054,3.188,3.21,0xfff4d7,5,7)
+  }
+ }
+ o.box(q(.146,2.63),.042,4.84,.899,3.36,0xe5e3de,0,a)
  for(const u of [1.38,3.54,5.70])rack(u,4.81,2.151,a)
  for(const t of [1.31,3.46])rack(6.65,t,2.14,a-Math.PI/2)
  o.box(q(1.09,2.78),1.34,.83,.886,1.889,0xf0e9de,0,a)
  o.box(q(1.09,2.78),1.412,.857,1.889,1.932,0xecebe6,3,a)
  o.box(q(1.15,2.77),.367,.182,1.932,2.13,0x2b292c,3,a)
  // 第89枚の全景と6月の来場記。右棟は2扉の中央に店名、黒・茶・青・緑の順に4枚。
- o.print(q(4.425,-.028),q(3.297,-.028),2.527,.538,0,512,625,297)
+ label(q(4.425,-.028),q(3.297,-.028),2.527,.538,5)
  function stand(u,t,n){
   const base=q(u,t),p=(x,z)=>step(base,x,z,a)
   for(const s of [-1,1]){
@@ -113,13 +153,12 @@ export function japanStore(o){
   }
   o.box(base,.192,.382,.014,.19,0x505154,0,a)
   o.cyl(p(0,-.061),.052,.19,.213,0xe4e5dd,0,8)
-  const face=(w,h,z,col,k,uv)=>{
+  const face=(w,h,z)=>{
    const atFace=(s,u)=>at(p(s*w*.5,z-.151+.212*u),.723+(u-.5)*h)
-   o.face([atFace(1,0),atFace(-1,0),atFace(-1,1),atFace(1,1)],col,k,0,false,uv)
+   return [atFace(1,0),atFace(-1,0),atFace(-1,1),atFace(1,1)]
   }
-  face(.487,.708,0,blackStore,0)
-  const x=n*448
-  face(.456,.663,-.006,0xffffff,0,[[x,2300],[x+448,2300],[x+448,1664],[x,1664]].map(([x,z])=>[x/2048,z/2304]))
+  o.face(face(.487,.708,0),blackStore)
+  orders.push([n,face(.456,.663,-.006)])
   o.box(p(0,-.308),.186,.075,1.091,1.118,0xffedcd,5,a)
  }
  for(let i=0;i<4;i++)stand(4.30-.513*i,-1.12,i)
@@ -162,11 +201,11 @@ export function japanStore(o){
    box(u,t+.119,1.23,.231,h-.032,h,0x4f4e55,3)
    for(let k=0;k<4;k++)box(u,t+.037+k*.049,1.19,.011,h,h+.003,0x212329,3)
   }
-  o.print(L(u+.756,-.044),L(u+.493,-.044),1.69,.115,660,u>4?16:142,281,111)
+  label(L(u+.756,-.044),L(u+.493,-.044),1.855,.129,u>4?6:7)
   box(u,.77,1.593,.087,3.054,3.107,0xfff4d1,5)
  }
- o.print(L(4.392,-.069),L(4.099,-.069),1.977,.105,660,280,282,95)
- o.print(L(2.254,-.035),L(.747,-.035),2.134,.713,0,512,625,297)
+ label(L(4.392,-.069),L(4.099,-.069),1.977,.105,9)
+ label(L(2.254,-.035),L(.747,-.035),2.134,.713,5)
  // 記録89の全景と6月の左右の店頭。裾の柄は壁面で終わり、透明な引戸に掛けない。
  function hem(p,left,right,y){
   for(let a=left;a<right-.001;a+=.932){
@@ -186,8 +225,7 @@ export function japanStore(o){
  o.cyl(L(4.229,-1.301),.048,.169,.184,0xcfd0d0)
  const front=(x,y,z)=>at(L(4.229+x,-1.396+.295*y+z),y)
  o.face([front(.235,.347,0),front(-.235,.347,0),front(-.235,1.085,0),front(.235,1.085,0)],blackStore)
- o.face([front(.216,.373,-.01),front(-.216,.373,-.01),front(-.216,1.069,-.01),front(.216,1.069,-.01)],0xffffff,0,0,false,
-   [[1837,2291],[2009,2291],[2009,2002],[1837,2002]].map(([x,z])=>[x/2048,z/2304]))
+ orders.push([4,[front(.216,.373,-.01),front(-.216,.373,-.01),front(-.216,1.069,-.01),front(.216,1.069,-.01)]])
  // 右袖の外に記録された二つの薄い端末。機種は決めない。
  for(let i=0;i<2;i++){
   const u=.535+i*.883
@@ -197,14 +235,32 @@ export function japanStore(o){
   box(u,-.841,.261,.038,.533,.59,0x31313b)
   box(u,-.48,.855,.717,.005,.063,0x47484b)
  }
+ // 白壁、棚の灯具、小袋。入口の横から見える棚の側が暗く抜けないようにする。
+ for(const u of [.128,6.456])box(u,2.294,.027,4.255,.741,3.107,0xecebe5)
+ box(3.29,4.368,6.355,.041,.75,3.118,0xf0eee8)
+ box(3.29,2.27,5.81,.076,3.021,3.075,0xf2f2ef,3)
+ for(let j=0;j<6;j++){
+  const p=L(.68+j*1.04,2.27)
+  o.cyl(p,.063,2.884,3.052,0xf5f5ee,0,7)
+  o.cyl(p,.056,2.87,2.886,0xfff8ee,5,7)
+ }
  for(const x of [.932,2.457,3.982,5.507]){
-  box(x,4.186,1.51,.428,.741,3.057,0xe9e2d8)
+  box(x,4.23,1.51,.093,.741,3.057,0xe9e2d8)
+  box(x,4.018,1.51,.424,.744,.919,0xeeeee5)
+  for(const sign of [-1,1])box(x+sign*.751,4.012,.025,.438,.741,3.053,0xe6e6e2,3)
+  box(x,3.737,1.39,.082,2.975,3.016,0xfff7e9,5)
   for(let i=0;i<5;i++){
    const h=.921+i*.416
-   box(x,3.926,1.493,.42,h,h+.022,0xd6e3e2,9)
+   box(x,3.976,1.493,.42,h,h+.022,0xd6e3e2,9)
+   box(x,3.767,1.491,.026,h,h+.018,0xe9efe5,3)
    for(let j=0;j<6;j++){
-    const c=[0xdfdbcf,0x404042,0xc8b69d,0x83985a,0xf0e4dd][(i+j*3)%5]
-    box(x+(j-2.5)*.227,3.906,.162,.118,h+.024,h+.248+((i+2*j)%4)*.026,c)
+    const c=paper[(i+j*3)%8],cx=x+(j-2.5)*.227
+    if(i>0&&i<4)packet(L,cx,3.834,h+.061,.239+(j%3)*.025,.198,c,a,i===2&&j%3===1)
+    else{
+     box(cx,3.915,.173,.201,h+.024,h+.149,c)
+     box(cx,3.915,.18,.211,h+.15,h+.177,0xf2ebdf)
+     if(i===4)box(cx,3.903,.167,.196,h+.178,h+.258,j%2?0x999076:0xccccbd)
+    }
    }
   }
  }

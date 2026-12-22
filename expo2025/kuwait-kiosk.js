@@ -17,7 +17,7 @@ export function kiosk27(ring,light,src){
   panels.push(tri)
  }
  if(rim.size!==49)return
- const ivory=[.93,.929,.893],wood=[.591,.412,.294],steel=[.58,.59,.628],dark=[.134,.161,.189]
+ const ivory=[.93,.929,.893],wood=[.684,.534,.377],steel=[.58,.59,.628],dark=[.134,.161,.189]
  const {face,ball,box,beam,grid,finish}=parts27(ring,light,src)
  // 軒と奥側の柱・壁は元の平面形を維持。カウンターは8月写真の腰高にする。
  for(const tri of panels){
@@ -38,6 +38,10 @@ export function kiosk27(ring,light,src){
    face(ivory,at(a,.012,r),at(b,.012,r),at(b,1.013,r),at(a,1.013,r))
    face(steel,at(a,.019,r-.001),at(b,.019,r-.001),at(b,.081,r-.001),at(a,.081,r-.001))
   }
+  // 金色の天板の小口、上端、白い腰の陰。床付近は同色の見切りを一周。
+  face([.833,.811,.76],at(a,.043,-.002),at(b,.043,-.002),at(b,.086,-.002),at(a,.086,-.002))
+  face([.332,.246,.153],at(a,1.003,-.002),at(b,1.003,-.002),at(b,1.014,-.002),at(a,1.014,-.002))
+  beam([.892,.695,.398,2],at(a,1.061,0),at(b,1.061,0),.005,5)
   face(wood,at(a,1.013,0),at(b,1.013,0),at(b,1.065,0),at(a,1.065,0))
   face(wood,at(a,1.065,0),at(b,1.065,0),at(b,1.065,.206),at(a,1.065,.206))
   face(wood,at(a,1.013,.206),at(b,1.013,.206),at(b,1.065,.206),at(a,1.065,.206))
@@ -117,11 +121,17 @@ export function kiosk27(ring,light,src){
  }
  for(const [x,z]of [[11.226,35.96],[11.499,35.872],[11.784,35.83],[12.062,35.841],[9.689,36.81]])pot(x,z,true)
  box(wood,10.963,1.163,36.132,.278,.196,.032)
- box(wood,10.953,1.258,42.622,.237,.386,.033)
- box(black,10.739,1.186,42.294,.298,.242,.156)
- box(glass,10.739,1.241,42.411,.296,.226,.075)
+ box(wood,10.42,1.258,42.368,.237,.386,.033)
+ box(black,10.208,1.186,42.037,.298,.242,.156)
+ box(glass,10.208,1.241,42.154,.296,.226,.075)
+ // レジ前面の黒い縁と光沢の異なる面。読めない画面表示は加えない。
+ box(black,10.208,1.241,42.192,.285,.217,.003)
+ box([.093,.13,.145,7],10.208,1.241,42.195,.262,.184,.003)
+ box(nickel,10.208,1.11,42.117,.292,.013,.121)
  // 5月31日、背後に階段が見える売り場。向かって左の小袋、右のクッキーと上の焼き菓子。
- const cases=[[11.225,1.065,42.765],[11.52,1.065,42.765],[11.52,1.236,42.765]]
+ // 奥の掲示は、棚板の手前から折戸に続く同じ背板に重ねる。
+ box(dark,11.154,1.661,41.342,.557,1.182,.116)
+ const cases=[[10.82,1.065,42.673],[11.115,1.065,42.673],[11.115,1.236,42.673]]
  const chocolate=[.215,.113,.076]
  const pearl=[.94,.954,.986,2],paper=[.89,.862,.782],biscuit=[.824,.522,.32,5]
  for(const [x,y,z]of cases){
@@ -135,37 +145,43 @@ export function kiosk27(ring,light,src){
  for(let i=0;i<7;i++){
   const pink=i>=4
   for(let j=0;j<(i===0||i===3?1:2);j++){
-   const x=11.11+.038*i,z=42.732-.014*(i%2)-.005*j
+   const x=10.705+.038*i,z=42.64-.014*(i%2)-.005*j
    const h=1.086+.025*j
-   ball(pink?[.972,.484,.532]:[.992,.807,.521],x,h,z,.019,.0144,.023,7,4)
+   ball(pink?[.98,.527,.59,6]:[.993,.832,.559,6],x,h,z,.019,.0144,.023,9,6)
    face(pearl,[x-.009,h+.008,z],[x-.013,h+.028,z-.003],[x+.004,h+.019,z])
+   face(pearl,[x+.009,h+.01,z+.003],[x+.014,h+.022,z+.004],[x+.002,h+.026,z-.003])
+   face(pearl,[x-.015,h+.004,z+.016],[x+.009,h+.012,z+.016],[x-.004,h+.014,z+.012])
   }
  }
  for(let i=0;i<3;i++){
-  const z=42.714-.019*i
+  const z=42.615-.024*i
   for(let j=0;j<(i?8:7);j++){
-   const x=11.432+.085*i+.0013*j*(i===1?2:-1),y=1.077+.012*j
+   const x=11.027+.085*i+.0013*j*(i===1?2:-1)+.003*Math.cos(i*11+4*j),y=1.077+.012*j
    const c=j%2?biscuit:[.74,.48,.286,5]
-   beam(c,[x,y-.006,z],[x,y+.006,z],.034,10)
-   grid(c,10,1,(t,r)=>[x+.034*r*Math.cos(t*6.283),y+.006,z+.034*r*Math.sin(t*6.283)])
+   const r=.032+.0014*Math.sin(2.48*j)
+   grid(c,10,3,(t,f,a,b)=>{
+    const d=b===0||b===3?r-.003:r
+    return [x+d*Math.cos(t*6.283),y+[-.006,-.004,.004,.006][b],z+d*Math.sin(t*6.283)]
+   })
+   grid(c,10,1,(t,f)=>[x+(r-.003)*f*Math.cos(t*6.283),y+.006,z+(r-.003)*f*Math.sin(t*6.283)])
    if(!j)continue
    for(const k of [-.019,.014]){
-    const u=x+k+.004*Math.sin(j*3+i+k*85),v=z+Math.sqrt(.034**2-(u-x)**2)
-    face(chocolate,[u-.004,y-.003,v-.002],[u+.004,y-.002,v-.002],[u,y+.004,v+.003])
+    const u=x+k+.004*Math.sin(j*3+i+k*85),v=z+Math.sqrt(r**2-(u-x)**2)
+    face(chocolate,[u-.004,y-.003,v-.003],[u+.004,y-.002,v-.003],[u,y+.004,v+.001])
    }
   }
  }
- ball([.91,.671,.369],11.426,1.268,42.711,.038,.027,.028,9,5)
- ball([.933,.731,.413],11.472,1.259,42.669,.026,.017,.022,8,4)
+ ball([.952,.728,.404,6],11.021,1.268,42.619,.038,.027,.028,9,5)
+ ball([.956,.783,.472,6],11.067,1.259,42.577,.026,.017,.022,8,4)
  // 右のかご。中の袋は明るい折り返しと紙のラベル。小札の中の点と下の淡い一行を残す。
  const weave=[.292,.162,.12,5]
- box(weave,11.839,1.071,42.52,.302,.012,.262)
+ box(weave,11.434,1.071,42.618,.302,.012,.262)
  for(const s of [-1,1]){
-  box(weave,11.839+.15*s,1.095,42.52,.01,.059,.27)
-  box(weave,11.839,1.095,42.52+.13*s,.292,.059,.01)
+  box(weave,11.434+.15*s,1.095,42.618,.01,.059,.27)
+  box(weave,11.434,1.095,42.618+.13*s,.292,.059,.01)
  }
  for(let i=0;i<5;i++){
-  const x=11.733+.052*i,z=42.598-.099*(i%2),y=1.131+.055*(i%2)
+  const x=11.328+.052*i,z=42.696-.099*(i%2),y=1.131+.055*(i%2)
   const bag=(d,h,offset=0)=>[x+d+.006*Math.sin(3*i)*h,1.077+(y-1.039)*h,z-.051*h+offset]
   face(i%2?nickel:paper,bag(-.041,0),bag(.041,0),bag(.045,1),bag(-.045,1))
   face(ivory,bag(-.041,.87,.001),bag(.041,.87,.001),bag(.045,1.01),bag(-.045,1.01))
@@ -183,18 +199,59 @@ export function kiosk27(ring,light,src){
   rgb=col*fill27*(.906+.19*diffuse+.084*N.y);
   if(y>1.08&&y<2.69)rgb*=.737+.188*glint;
   if(y<1.)rgb+=vec3(.056,.048,.036)*exp(-2.*abs(y-.71));
+  vec3 refl27=reflect(-V,N);
+  float strip27=exp(-20.*abs(refl27.y-.183+.042*sin(4.*refl27.x)));
+  float gleam27=pow(sat(dot(refl27,normalize(vec3(.308,.413,.787)))),21.);
+  if(y<1.013){
+   float toe27=exp(-10.*abs(y-.08));
+   float bevel27=exp(-28.*abs(y-1.007));
+   rgb=mix(rgb,vec3(.924,.919,.893)*(.784+.198*diffuse),.596*(1.-late));
+   rgb*=.989-.245*toe27-.263*bevel27;
+  }
+  if(y>1.012&&y<1.066&&k<.5){
+   vec2 wood27=vec2(x*.415+z*.91,y+.058*x-.103*z);
+   float knot27=sin(wood27.y*249.+1.28*sin(14.*wood27.x));
+   rgb=vec3(.851,.633,.369)*(.845+.078*N.y+.029*knot27+.104*diffuse)*mix(1.,.626,late);
+   rgb+=vec3(.264,.219,.151)*(.567*glint+.492*strip27+gleam27);
+   float close27=max(0.,abs(x-11.115)-.421)+max(0.,abs(z-42.59)-.124);
+   rgb*=1.-.416*exp(-22.*close27)*sat(N.y);
+  }
   if(k>.5&&k<1.5){
    float fold27=abs(fract((z+.735*x)*9.61)-.5);
    rgb=col*fill27*(.795+.182*glint+.088*smoothstep(.02,.128,fold27));
   }
   if(k>1.5&&k<2.5)rgb+=vec3(.16,.179,.192)*(.233+.772*glint+.29*sin(5.3*x+2.34*z));
+  if(k>.5&&k<2.5){
+   float e27=1.-smoothstep(.0,.051,abs(fract(x*5.234+z*1.41)-.5));
+   rgb+=vec3(.175,.181,.197)*(gleam27+strip27*.455+.335*glint);
+   if(k<1.5)rgb*=.979-.132*e27;
+  }
   if(k>2.5&&k<3.5)rgb=vec3(1.,.946,.836)*(.932+.341*late);
-  if(k>3.5)rgb*=.735+.391*grain27(floor(vec2(x,z)*85.))+.122*grain27(floor(vec2(x,z)*19.));
+  if(k>4.5)rgb=col*mix(vec3(1.18,1.145,1.084),vec3(.741,.609,.484),late)*(.82+.239*diffuse);
+  if(k>3.5&&k<5.5)rgb*=.735+.391*grain27(floor(vec2(x,z)*85.))+.122*grain27(floor(vec2(x,z)*19.));
+  if(k>4.5&&k<5.5&&x<11.262){
+   vec2 crumbs27=vec2(2.17*x+z,y);
+   float crust27=grain27(floor(crumbs27*512.));
+   float rim27=abs(fract((y-1.077)/.012)-.5);
+   rgb*=.746+.231*smoothstep(.024,.21,rim27)+.173*crust27;
+  }
+  if(k>5.5&&k<6.5)rgb+=vec3(.175,.181,.198)*(glint+.549*strip27);
+  if(k>6.5)rgb=vec3(.045,.068,.081)+vec3(.14,.161,.198)*(.668*strip27+glint+.607*smoothstep(-.2,.86,refl27.y));
  `)
  ring[ring.length-1].userData.group=103
  // 透明面だけを近距離用に分け、上階の扉と同じ反射材を使う。
  for(const [x,y,z]of cases)box([.716,.75,.793],x,y+.0855,z-.1045,.274,.171,.209)
- finish('カフェの菓子ケース',24,glass27,true)
+ finish('カフェの菓子ケース',24,glass27+`
+  // 面に沿う薄い折返し、庇の下面と前庭の映り込み。
+  float s27=abs(fract((x-10.82)/.295+.5)-.5);
+  float cap27=abs(fract((y-1.065)/.171)-.5);
+  float lip27=1.-smoothstep(.431,.492,max(s27,cap27));
+  float sky27=smoothstep(-.31,.49,R27.y);
+  float streak27=exp(-15.*abs(R27.y+.168*R27.x-.418));
+  rgb=mix(rgb,vec3(.711,.712,.682)*mix(1.,.59,late),.447*sky27);
+  rgb+=vec3(.41,.386,.342)*(streak27+.181*glint);
+  opacity=.079+.16*(1.-lip27)+.438*glint+.135*streak27;
+ `,true)
  ring[ring.length-1].userData.group=103
  for(let j=start;j<end;j++)index.array[j*3+1]=index.array[j*3+2]=index.array[j*3]
  index.needsUpdate=true

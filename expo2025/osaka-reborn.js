@@ -143,7 +143,19 @@ function kit(group,light,mobile,materials,label,ink){
     fence(path,.23,y)
   }
   function finish(){
-    B.build(group,materials.solid,label)
+    const solid=B.build(group,materials.solid,label)
+    // 写真6の回り込みを白い成形面と足元に限る。印刷・表示・金物は素材の色を維持。
+    if(label.includes('再生医療')||label.includes('食と文化')){
+      const g=solid.geometry,{color,uv}=g.attributes
+      const C=new Float32Array(color.array.length)
+      const medical=label.includes('再生医療')
+      for(let i=0;i<color.count;i++){
+        const j=i*3,t=uv.getX(i),val=Math.min(color.array[j],color.array[j+1],color.array[j+2])
+        const gain=t===0&&val>160?(medical?1.194:1.142):t===1&&val>85?1.163:1
+        for(let q=0;q<3;q++)C[j+q]=color.array[j+q]*gain/255
+      }
+      g.setAttribute('color',new T.BufferAttribute(C,3))
+    }
     if(G.index.length){
       const m=G.build(group,materials.glass,label+' 透明部')
       light.cutouts.push({m,mat:materials.glass,cutout:materials.cutout})
@@ -167,7 +179,7 @@ function kit(group,light,mobile,materials,label,ink){
     return {floors,cells,tests,view}
   }
   return {V,up,Y,room,XY,center,toward,basis,faceTo,along,curve,white,lit,metal,wood,tau,
-    B,G,elevation,line,fence,block,disk,floor,box,plate,wall,slab,rod,drum,hoop,print,arcText,archPaper,monitor,rail,finish,mobile}
+    B,G,A,elevation,line,fence,block,disk,floor,box,plate,wall,slab,rod,drum,hoop,print,arcText,archPaper,monitor,rail,finish,mobile}
 }
 const station=[room(362,461),room(404,457),room(423,421)]
 const step=(name,a,b,dir)=>({code:'E02',name,mode:'walk',zone:'大阪ヘルスケアパビリオン',index:-1,
@@ -197,7 +209,19 @@ export function rebornInterior(parent,entry,light,mobile,postAt,eventPaper,bank,
           materials.paper.uniforms.night={value:0}
           materials.paper.uniforms.after={value:0}
         }
-        const k=kit(root,light,mobile,materials,root.name,ink)
+        let finish=materials
+        if(name==='再生医療とミライ人間洗濯機'||name==='ミライの食と文化'){
+          if(!materials.indoor){
+            const indoor=surface(light)
+            for(const key of ['night','after','dusk']){
+              const original=light.uniforms[key]
+              if(original)indoor.uniforms[key]={get value(){return .225*original.value}}
+            }
+            materials.indoor=indoor
+          }
+          finish={...materials,solid:materials.indoor}
+        }
+        const k=kit(root,light,mobile,finish,root.name,ink)
         build(k,root);shape=k.finish();prints.visible=!!art.value
       }
       return shape

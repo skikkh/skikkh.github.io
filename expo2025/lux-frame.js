@@ -66,7 +66,8 @@ export function luxFrame(meshes,light){
   if(P.y<captureFloor)discard;
   float on=max(night,smoothstep(.15,.8,after));
   vec3 n=normalize(cross(dFdx(P),dFdy(P))),v=normalize(cameraPosition-P);
-  vec3 color=vec3(.172,.218,.253);
+  // 会期映像20秒の型枠は、日の当たる舗装224に対し(21,31,35)〜(47,68,74)の緑みの黒。空の青は膜屋根に遮られて弱い。
+  vec3 color=vec3(.096,.131,.142);
   if(U.x>.5)color=vec3(.178,.193,.221);
   if(U.x>2.5)color=U.x<3.5?vec3(.635,.178,.25):vec3(.131,.397,.689);
 
@@ -76,8 +77,9 @@ export function luxFrame(meshes,light){
   float face=pow(1.-abs(dot(n,v)),3.);
   vec3 env=atmosphere(R);
   if(U.x<.5){
-    color+=env*(.092+.217*face)*(.35+.65*smoothstep(-.25,.17,R.y));
-    color+=vec3(.056,.061,.069)*pow(max(0.,R.y),8.);
+    env=mix(env,vec3(dot(env,vec3(.3,.59,.11)))*vec3(.93,1.04,1.03),.72*(1.-on));
+    color+=env*(.058+.217*face)*(.35+.65*smoothstep(-.25,.17,R.y));
+    color+=vec3(.056,.061,.062)*pow(max(0.,R.y),8.);
   }
   float court=1.-smoothstep(3.5,10.,dot(P.xz-vec2(192.891,-201.804),vec2(.86015,.51004)));
   vec3 bounce=mix(vec3(.021,.05,.212),vec3(.19,.025,.12),court);

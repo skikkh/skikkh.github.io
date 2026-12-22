@@ -43,10 +43,45 @@ function tools(b,mobile){
 }
 
 function frame({face,rod,box,beam,cylinder,wire,mobile},read){
- // 軒の裏面を元の曲面から内側へ。表と館名、既存の膜の外側の光はそのまま。
- for(const [start,end]of [[5036,6654],[8477,8478],[8485,8486],[8493,8500],[8505,8506]])for(let i=start;i<=end;i++){
+ // 膜断面の表裏を法線で分離する。白い外皮は元の膜の折りを保持し、
+ // 既存の黒い縦の押縁より奥、幕の表面から7mmの位置。側壁と館名の面は除外。
+ for(const [lo,hi] of [[4938,4938],[4947,4947],[4954,5032],[5036,5112],[5281,6654],[8461,8553]])for(let i=lo;i<=hi;i++){
   const tri=read(i)
-  if(tri.some(([x,y,d])=>x>28.4||x<1.85||y<.3||d<-.008))continue
+  const n=cross(sub(tri[1],tri[0]),sub(tri[2],tri[0]))
+  if(n[2]<=.16*hypot(...n)||tri.some(([x,y,d])=>x<.1||x>33.9||d<-.27))continue
+  // 館名の左右と左端の三角形は別の列。縦の辺に沿う細い接合をUVに記録する。
+  let best=.1,edge=-1
+  for(let j=0;j<3;j++){
+   const [dx,dy]=sub(tri[j],tri[(j+1)%3])
+   if(Math.abs(dx)<.31&&Math.abs(dy)>best){best=Math.abs(dy);edge=j}
+  }
+  const uv=[[0,1],[0,1],[0,1]]
+  if(edge!==-1){
+   const a=tri[edge],b=tri[(edge+1)%3],q=tri[(edge+2)%3]
+   const w=Math.abs(q[0]-a[0]-(q[1]-a[1])*(b[0]-a[0])/(b[1]-a[1]))
+   if(w>.39){
+    uv[edge][1]=uv[(edge+1)%3][1]=0
+    uv[(edge+2)%3][1]=w
+   }
+  }
+  face(0xf7f6f2,tri.map(p=>add(p,out,.007)),55,uv)
+ }
+ // 左の側壁に以前の点灯色が残らないよう、面法線が一致する外装だけに重ねる。
+ const side=[-.868,0,.497]
+ for(let i=9382;i<=9456;i++){
+  const p=read(i)
+  if(p.some(([x,y,d])=>Math.abs(x-.5725*d)>.013))continue
+  face(0xe4e5df,p.map(q=>add(q,side,.012)),60)
+ }
+ // 左脚の下端。開口のアーチと折返し膜の継ぎにある三角形。
+ for(const i of [5145,5146,5147,5148,5159,5160]){
+  const p=read(i),n=norm(cross(sub(p[1],p[0]),sub(p[2],p[0])))
+  face(ivory,p.map(q=>add(q,n,.012)),49)
+ }
+ // 内膜は裏面より奥へ張る。
+ for(const [start,end]of [[4955,4955],[5036,6654],[8477,8478],[8485,8486],[8493,8500],[8505,8506]])for(let i=start;i<=end;i++){
+  const tri=read(i)
+  if(tri.some(([x,y,d])=>x>32.5||x<1.85||d<-.008))continue
   const n=cross(sub(tri[1],tri[0]),sub(tri[2],tri[0]))
   if(n[2]>=-.4*hypot(...n))continue
   face(0xf1f0ec,tri.map(p=>add(p,out,-.013)),skin)
@@ -87,7 +122,7 @@ function frame({face,rod,box,beam,cylinder,wire,mobile},read){
   }
   prev=a
  }
- for(const i of [9149,9154])face(0xf1eee6,read(i).map(p=>add(p,out,.014)),coa)
+ for(const i of [9149,9151,9153,9154])face(0xf1eee6,read(i).map(p=>add(p,out,.014)),coa)
  // アーチ内周の曲げ板。下端の奥角から膜へ上がる。薄い押縁・連続金具と締結面。
  const lip=[[3.69,1.31,.51],[4.38,2.62,.825],[5.21,3.77,1.36],[6.21,4.83,1.9],[7.35,5.76,2.4],[8.6,6.54,2.86],[9.95,7.14,3.33],[11.37,7.57,3.69],[12.821,7.823,3.992],[14.239,7.904,4.248],[15.665,7.822,4.448],[17.124,7.572,4.59],[18.583,7.142,4.669],[20.007,6.537,4.689],[21.358,5.76,4.63],[22.61,4.83,4.49],[23.75,3.77,4.28],[24.75,2.62,3.98],[25.59,1.31,3.62]]
  for(let i=1;i<lip.length;i++){
@@ -345,6 +380,27 @@ function lighting(k){
  }
 }
 
+// スロープの手すり。PLATEAUの曲がり、折り返し、角支柱を共用し、
+// 斜めから黒くつぶれていた表面だけを頂点法線に沿って外に出す。
+function handRail({face},read){
+ const vertices=new Map(),faces=[]
+ for(let i=3721;i<=4730;i++){
+  const q=read(i)
+  if(q.some(p=>p[0]<16)||q.every(p=>p[1]<.666))continue
+  const n=norm(cross(sub(q[1],q[0]),sub(q[2],q[0])))
+  faces.push(q.map(p=>{
+   const key=p.join(',')
+   if(!vertices.has(key))vertices.set(key,{p,normal:[0,0,0]})
+   const v=vertices.get(key)
+   v.normal=add(v.normal,n)
+   return v
+  }))
+ }
+ if(faces.length!==666||vertices.size!==355)return
+ for(const v of vertices.values())v.p=add(v.p,norm(v.normal),.003)
+ for(const q of faces)face(0xaaa8a3,q.map(v=>v.p),23)
+}
+
 function platform({face,box,rod,cylinder,wire,beam,mobile},read){
  // PLATEAU の舞台天端 y=.655。既存のスロープ床と柵は保持し、小口と埋込灯を分ける。
  const edgeLine=[[8.68,-5.393],[8.847,-4.775],[9.108,-4.175],[9.46,-3.617],[9.892,-3.124],[10.388,-2.7],[10.929,-2.36],[11.493,-2.117],[12.063,-1.954],[12.647,-1.878],[13.264,-1.877],[13.895,-1.964],[14.519,-2.153],[15.113,-2.44],[15.659,-2.809],[16.138,-3.248],[16.538,-3.741],[16.85,-4.28],[17.038,-4.851]]
@@ -541,6 +597,7 @@ export function australiaStage(b,mobile,read){
  frame(k,read)
  canopyWash(k)
  lighting(k)
+ handRail(k,read)
  platform(k,read)
  monitors(k)
 }
@@ -551,7 +608,7 @@ export const stageLight=`
     float gloss=pow(max(0.,dot(r,normalize(vec3(-.38,.73,-.64)))),15.);
     float graze=pow(1.-clamp(dot(n,eye),0.,1.),3.);
     float day=.67+.19*abs(n.y)+.17*dot(n,normalize(vec3(.06,.46,-.82)));
-    vec3 tint=vec3(.93,.16,.29);
+    vec3 tint=washTone;
     vec3 reflected=mix(vec3(.63,.54,.45),vec3(.55,.77,1.),smoothstep(-.12,.68,r.y));
     float edge=.05+.19*graze;
     float wash=smoothstep(-6.,2.,f.y);
@@ -609,9 +666,9 @@ export const stageLight=`
      float glint=pow(max(0.,1.-length(fract(q)-vec2(.43,.64))*2.9),2.)*(1.-fov);
      vec3 color=mix(vec3(.18,.166,.151),vec3(.33,.365,.39),graze);
      if(id==37.)color=vec3(1.97,.916,.399);
-     if(id==43.)color=mix(color,vec3(3.3,1.76,1.32),nightfall);
+     if(id==43.)color=mix(color,mix(vec3(1.29,2.54,1.34),vec3(3.3,1.76,1.32),redPhase),nightfall);
      c=mix(vec3(.037,.039,.047),color+.36*glint,bulb);
-     if(id==43.)c+=nightfall*vec3(.83,.295,.27);
+     if(id==43.)c+=nightfall*(vec3(.18)+.54*tint);
     }
     if(id==39.||id==41.){
      float wall=id==41.?1.:0.;
@@ -622,7 +679,8 @@ export const stageLight=`
      float drop=1.-smoothstep(.02,.25,min(seam,.5));
      vec3 white=col*(daylight-.05*drop*(1.-wall));
      vec3 red=vec3(.929,.132,.428)+glow*vec3(.31,.19,.196);
-     c=mix(white,red*(.91+.105*field(vec2(f.x,h)*.9)-.13*drop),nightfall);
+     vec3 green=mix(vec3(.28,.924,.586),vec3(.976,.879,.506),.39*glow+.46*smoothstep(8.,12.9,h));
+     c=mix(white,mix(green,red,redPhase)*(.91+.105*field(vec2(f.x,h)*.9)-.13*drop),nightfall);
     }
     if(id==50.||id==51.||id==53.){
      vec2 freq=vec2(71.,45.);
@@ -657,7 +715,19 @@ export const stageLight=`
       c+=vec3(.134,.087,.074)*lightPool;
       c*=.74+.26*smoothstep(.17,.41,min(distance(f,vec2(11.27,-2.81)),distance(f,vec2(13.98,-2.61))));
      }
-     c+=vec3(.18,.053,.09)*nightfall*(.26+.49*max(n.y,0.));
+     c+=tint*.18*nightfall*(.26+.49*max(n.y,0.));
+     if(n.y>.84){
+      float uvSide=abs(f.x-12.97);
+      float distanceFromScreen=abs(f.y+7.729-.056*uvSide*uvSide);
+      float sheen=exp(-.37*distanceFromScreen);
+      vec2 waterUV=vec2((f.x-7.56)/10.77,.042+distanceFromScreen*.16);
+      vec2 ripple=vec2(.032,.045)*field(f*19.);
+      vec3 pool=tide(waterUV+ripple);
+      c+=mix(vec3(.195,.189,.184),vec3(.119,.178,.195)+.083*pool,dusk>.76&&nightfall<.36?0.:1.)*sheen;
+      c+=vec3(.07,.065,.064)*(1.-smoothstep(.009,.041,abs(length(f-vec2(12.9,-6.18))-4.068)));
+      float aa=fwidth(f.x)*315.;
+      c*=1.-.117*(1.-smoothstep(.22,.87,aa))*smoothstep(.61,.84,fract(f.x*315.));
+     }
     }
    }
 `

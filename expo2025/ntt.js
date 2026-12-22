@@ -207,6 +207,13 @@ function ribbonSurface(){
 function fibres(o,layer,fabric,lamps,rig,reduced){
   const [,f,cols,rows,shares,depth]=layer
   const {pos}=o.panel(f),{h,H}=o
+  // ZONE2 の南面。入口にある二組の開き戸と重なる下端にはひだを張らない。
+  // 常時使う粗い面と寄ったときの折りの両方を同じ境界で切る。
+  const sill=(i,j)=>{
+    if(o.index!==1||f!==0||.092+(H-.115)*j/rows>2.28)return false
+    const w=-h+i*step
+    return (w< -4.44&&w+step> -6.28)||(w< -2.12&&w+step> -4.06)
+  }
   const palette=[[231,225,215],[223,169,149],[233,216,151],[216,167,180],[152,190,192],[185,177,194]]
   const step=2*h/cols
   const index=(i,j)=>Math.min(Math.max(i,0),cols-1)+cols*Math.min(Math.max(j,0),rows-1)
@@ -225,7 +232,7 @@ function fibres(o,layer,fabric,lamps,rig,reduced){
     for(let j=0;j<=rows;j++){
       const a=index(i,j),b=index(i,j-1),c=index(i-1,j),d=index(i+1,j)
       const active=depth[a]>.0||depth[b]>.0
-      if(!active){prev=coarse=null;continue}
+      if(!active||sill(i,j)){prev=coarse=null;continue}
       const y=.092+(H-.115)*j/rows
       const D=(depth[a]||depth[b])*.01
       const left=depth[c]*.01||D,right=depth[d]*.01||D
@@ -263,6 +270,7 @@ function fibres(o,layer,fabric,lamps,rig,reduced){
     const width=.024+.033*random(),sway=step*(random()-.5)*.36
     const offset=Math.max(depth[k],depth[index(i,j+1)])*.01+.041
     const twist=random()-.5,phase=.049+.036*random()
+    if(sill(i,j))continue
     function knot(t,dx,v,g){
       const u=w0+mid*step+sway*t+dx*width
       return fabric.pt(pos(u,y-len*t,h+offset+v),ink,2+g,(u+h)/step)

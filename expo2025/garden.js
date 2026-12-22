@@ -2,6 +2,7 @@ import {britishEdge} from './uk-garden.js'
 import {monacoPalms} from './monaco-palms.js'
 import {overWomenPool} from './women-pool-crown.js'
 import {hallStems} from './hall-planting.js'
+import {venueStock} from './venue-stock.js'
 import {joinStems} from './banks.js'
 import {avenueNonTree} from './avenue-beds.js'
 import {restroomTree} from './restroom-trees.js'
@@ -36,6 +37,7 @@ export async function garden(scene,light,nav,mobile){
   }
   parkStock(trees)
   hallStems(trees)
+  venueStock(trees)
   // C14 前庭。点群では高さ3〜8mの空隙を挟んで中央のヤシの葉が重なる。
   // 同じ低木の座標と登録順を保ち、上にあるヤシは saudi-visit の近景で立てる。
   for(const t of [allTrees[2956],allTrees[2958]])if(t?.length===16&&((t[0]===-88.256&&t[1]===-282.39&&t[2]===10.495)||(t[0]===-88.85&&t[1]===-281.487&&t[2]===10.5))){

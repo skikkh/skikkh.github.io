@@ -2,10 +2,11 @@
 // 元のインスタンスは実測の組立が済んだ株だけ外す。画面に二つの幹を重ねない。
 import {readModel,modelSignal} from './resources.js'
 import {districts} from './grove-districts.js'
+import {stockLift} from './venue-stock.js'
 const sculptors=new WeakMap()
 export function registerGrove(scene,T,mat,shape){
- sculptors.set(scene,(r,fine)=>{
-   const g=shape(40000+r[3],r[2],fine?false:true,r)
+ sculptors.set(scene,(r,fine,base)=>{
+   const g=shape(40000+r[3],r[2],fine?false:true,r,base)
    const m=new T.Mesh(g,mat)
    m.name='会期測量の樹木 '+r[3]
    m.scale.setScalar(r[6]===35?16:11)
@@ -14,7 +15,7 @@ export function registerGrove(scene,T,mat,shape){
 }
 const square=x=>x*x
 const decoder=new TextDecoder()
-export function surveyedGrove(scene,stock,mobile){
+export function surveyedGrove(scene,stock,mobile,park){
  const rows=new Map(),byTile=new Map()
  for(const t of stock){
    if(!Number.isInteger(t.stock))continue
@@ -114,8 +115,9 @@ export function surveyedGrove(scene,stock,mobile){
    // 一度の更新で一株まで。読み込む間も樹冠と地表を維持する。
    if(work.length){
      const {t,row,fine}=work.shift()
-     const m=build(row,fine)
-     m.position.set(t.x,row[4]??t.values[1],t.z)
+     const y=row[4]==null?t.values[1]:row[4]+stockLift(row[3])
+     const m=build(row,fine,{x:t.x,y,z:t.z,park})
+     m.position.set(t.x,y,t.z)
      if(t.specimen)release(t)
      else changed=true
      scene.add(m)

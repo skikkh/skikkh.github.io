@@ -329,6 +329,26 @@ function materials(light){
         float d=(a+.54*b)-.81;
         return .243+.284*a+.148*b+.224*exp(-d*d*53.)+.181*pigment(p*10.)+.092*pigment(p*27.);
       }
+      // 円形の壁の光。灯具が当たる場所の間から、筋が左右の下へ扇状に広がる。
+      float strand(vec2 q){
+        float a=atan(q.x,1.5-q.y),l=length(vec2(q.x,q.y-1.5));
+        vec3 t=vec3(.011,-.017,.013)*mod(wineTime,900.);
+        vec3 c=vec3(a*6.2+.42*pigment(vec3(q*2.1,2.7)),l*1.5,q.x*.21);
+        float w=pigment(c*vec3(1.35,1.2,1.)+t);
+        return .42*pigment(c*vec3(1.9,1.8,1.)+w*.8+t)+.34*pigment(c*vec3(4.6,3.5,1.)-w*.7+t.yzx)+.24*pigment(c*vec3(10.3,7.1,1.)+w);
+      }
+      vec3 stratum(vec3 p){
+        const float pitch=4.511;
+        float s=atan(p.z+47.91,p.x+.25)*3.59/pitch,i=floor(s),x=(s-i)*pitch,y=p.y-3.72;
+        float side=smoothstep(.39,.61,x/pitch),grain=mix(strand(vec2(x,y)),strand(vec2(x-pitch,y)),side);
+        float reach=min(x,pitch-x);
+        float pool=exp(-pow((reach-1.05)/.82,2.)-pow((p.y-3.3+.42*(reach-1.05))/.8,2.));
+        pool=max(pool,.17*exp(-pow((reach-1.7)/1.25,2.)-pow((p.y-2.35)/1.1,2.)));
+        float top=1.-smoothstep(3.95,4.6,p.y),foot=smoothstep(-.3,1.75,p.y);
+        float level=(.32+.42*foot)*(.78+.4*grain)*(.22+.78*top);
+        float flow=pool*(.3+.95*smoothstep(.22,.82,grain));
+        return C*level+vec3(.60,.335,.23)*flow*(.45+.55*flow);
+      }
     void main(){
   if(P.y<tablePlane)discard;
 #ifdef BULBS
@@ -481,10 +501,16 @@ function materials(light){
           vec2 st=projected.xy/projected.w*.5+.5;
           light=mix(C,texture2D(specularMap,st).rgb*(.76+.16*rim),ready);
         }else if(k==28.){
-          float radiance=.46*smoothstep(.43,3.96,P.y);
-    float slope=.38*pow(max(.0,dot(n,normalize(vec3(.213,-.45,.57)))),4.);
-    light=C*ripples(P)*K.y*(.84+.29*smoothstep(1.6,4.58,P.y))+vec3(1.,.725,.474)*(.083+radiance*slope);
-    light+=vec3(.248,.135,.08)*bell((P-vec3(-2.1,2.57,-50.88))*vec3(.96,.79,.95));
+          if(abs(n.y)>.7){
+            // 天井の円は、粗い塗りの面へ縁の灯りが内向きに当たる。
+            vec2 q=(P.xz-vec2(-.25,-47.91))/1.79;
+            float coat=.5*pigment(P*23.)+.33*pigment(P*51.)+.17*pigment(P*9.);
+            light=C*(.62+.46*coat+.13*dot(q,q));
+          }else light=stratum(P);
+        }else if(k==31.){
+          // 葡萄の実。灯らない半透明の球で、下と内側の小さな電球の光だけを受ける。
+          float edge=pow(1.-abs(dot(n,v)),2.);
+          light=C*K.y*(.83+.17*soft)*(1.+.38*edge)+vec3(.95,.74,.31)*.05*pow(max(0.,1.-abs(r.y-.51)),9.);
          }else if(k==30.){
         float fleck=pigment(P*57.);
         vec3 s=vec3(.88,.91,.98)*(pow(max(0.,dot(r,normalize(vec3(.11,.74,-.49)))),38.)+.42*rim);
@@ -1245,15 +1271,15 @@ function stoneCase(B,mat){
 }
 
 function grapeLights(B,g,mat,mobile,arc){
-  const bronze=24,table=27
+  const berry=31,table=27
   const shade=group(g,'アルザス　円天井と吊り照明'),b=batch(),mirror=batch()
   const x=-.25,z=-47.91
   const point=(x0,y,z0)=>V(x+x0,y,z+z0)
-  const ball=(o,r,c,f)=>{
+  const ball=(o,r,c,f,k=berry)=>{
     const n=mobile?10:16,m=mobile?7:10
     const vertex=(i,j)=>{
       const a=i*tau/n,h=pi*(j/m-.5),l=r*Math.cos(h)
-      return b.vert(o.clone().add(V(Math.cos(a)*l,r*Math.sin(h),Math.sin(a)*l)),c,bronze,f*(.74+.24*Math.sin(h)+.21*Math.sin(a+1.)*Math.cos(h)))
+      return b.vert(o.clone().add(V(Math.cos(a)*l,r*Math.sin(h),Math.sin(a)*l)),c,k,f*(.8-.2*Math.sin(h)+.17*Math.sin(a+1.)*Math.cos(h)))
     }
     let last=[]
     for(let j=0;j<=m;j++){
@@ -1268,11 +1294,12 @@ function grapeLights(B,g,mat,mobile,arc){
     const [y,n,d,r]=rings[j]
     for(let i=0;i<n;i++){
       const a=i*tau/n+j*1.19,p=point(d*Math.cos(a),y+.039*Math.sin(i*4+j),d*Math.sin(a))
-      const gold=Math.sin(i*2.37+j*2.73)<.12
-      ball(p,r*(.95+.07*Math.cos(i*17+2*j)),gold?0xe6b365:0xffe9b1,gold?.73:1.39)
+      // 実は黄緑、枯れ色、暗い茶緑の三色が混じる。上ほど暗く、下ほど淡い。
+      const tone=Math.sin(i*2.37+j*2.73)+(3.05-y)*.42
+      ball(p,r*(.98+.09*Math.cos(i*17+2*j)),tone<-.35?0x76602f:tone<.45?0xa39259:0xc3bd87,tone<-.35?.72:1)
       if(n>1){
         const v=p.clone().sub(point(0,p.y,0)).multiplyScalar(.45).add(point(0,p.y+.13,0))
-        ball(v,.054,0xffd789,1.98)
+        ball(v,.041,0xfff0b4,1.55,lamp)
       }
     }
   }
@@ -1281,7 +1308,7 @@ function grapeLights(B,g,mat,mobile,arc){
     const a=tau*i/7
     b.rod(arc(a,.126,4.61),arc(a,.126,3.51),.0035,caseBrown,metal,4)
   }
-  b.rod(point(0,4.6,0),point(0,4.644,0),1.79,0xffae79,28,56,1.79,.93)
+  b.rod(point(0,4.6,0),point(0,4.644,0),1.79,0xf09a80,28,56,1.79,.93)
   g.plane=.858;g.reflect=shade
   B.rod(point(0,F,0),point(0,.794,0),.62,0x271412,metal,40)
   mirror.rod(point(0,.796,0),point(0,g.plane,0),1.26,0x431910,table,64)
@@ -1330,7 +1357,7 @@ function alsace(B,G,g,mat,mobile){
     const t=tau*i/80,b=t+tau/80
     const gap=i>=53&&i<63||i>=79||i<7
     const h=gap?3.18:F
-    vault.panel(arc(t,3.59,h),arc(b,3.59,h),4.65-h,.093,0xc26340,28)
+    vault.panel(arc(t,3.59,h),arc(b,3.59,h),4.65-h,.093,0xa0502f,28)
     vault.panel(arc(t,1.852,4.473),arc(b,1.852,4.473),.18,.133,0x181219,metal)
     if(i%4===0)spot(vault,arc(t,1.87,4.499),arc(t,2.056,4.28),0xffb275)
   }

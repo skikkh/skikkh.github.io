@@ -151,9 +151,10 @@ vec3 soffit(vec3 eye,float power){
   float scuff=texture2D(grain,Q.xz*vec2(.41,1.12)).r;
   float flutes=texture2D(grain,Q.xz*vec2(.46,3.1)).g;
   float seam=line((-Q.z-22.653)/.374,.018);
-  vec3 c=mix(vec3(.582,.493,.413),vec3(.236,.189,.158),power);
-  c*=.826+.149*scuff+.186*flutes-.118*joints-.047*seam-.34*smoothstep(-.8,.71,wallD);
-  c+=vec3(.74,.56,.224)*planting*(.083+.53*power);
+  // 竣工写真の下面は(143,138,128)。灰みの白い中空板で、木の色ではない。
+  vec3 c=mix(vec3(.527,.531,.512),vec3(.236,.189,.158),power);
+  c*=.826+.149*scuff+.186*flutes-.186*joints-.079*seam-.34*smoothstep(-.8,.71,wallD);
+  c+=mix(vec3(.61,.57,.40),vec3(.74,.56,.224),power)*planting*(.083+.53*power);
   c+=wall(sign(Q.x),.84,.21,6.)*.114*sat(1.+(Q.z+22.65)*.116);
   float row=abs(fract((p.x+6.22)/1.66+.5)-.5);
   float fence=(1.-smoothstep(.016,.097+fwidth(row),row))*smoothstep(10.,11.,-p.z)*(1.-smoothstep(31.,34.,-p.z))*(1.-smoothstep(3.,3.68,abs(p.x+2.9)));
@@ -230,7 +231,7 @@ void main(){
         slots=mix(slots,.617,smoothstep(.266,.798,fwidth(t/pitch)));
         if(k==4&&d<27.29&&Q.z> -27.06)slots=.063;
         albedo*=.421+.579*slots;
-        if(k==4)albedo=mix(albedo,vec3(.239,.243,.260)*lamella*(.31+.69*slots),smoothstep(27.,36.,d));
+        if(k==4)albedo=mix(albedo,vec3(.239,.243,.260)*mix(1.62,1.,power)*lamella*(.20+.80*slots),smoothstep(27.,36.,d));
         if(t>9.94&&t<10.35&&k==0)albedo=vec3(.381,.411,.479);
       }else if(k==11)albedo=vec3(.43,.318,.251)*(.827+.43*stain)*(.65+.35*top);
       else if(k==12)albedo=vec3(.096,.092,.112);

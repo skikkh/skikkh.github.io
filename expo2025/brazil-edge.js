@@ -95,8 +95,19 @@ const stops=[
   [98.8415,83.32828,1.58441,-1.97724,0.026896],
   [116.79492,86.46345,0.18833,2.70507,0.026896]
 ]
+// 正面から左の売店。庇下は開け、受け台・メニューの外周までを遮る。
+export const coffeeFace=-10.03,coffeeStart=-9.39,coffeeEnd=-2.41,coffeeLeft=-7.86,coffeeRight=-3.82
 export function brazilCourtBlocked(x,z){
  if(x<90||x>145||z<22||z>106)return false
+ if(x>94&&x<101&&z>82&&z<92){
+   const a=x-109.868526,b=z-84.299022
+   const u=.95455247*a+.29804293*b,d=.29804293*a-.95455247*b
+   // 棚、張り出す木製台座、両側の薄いメニューを別々に判定。
+   const t=u-coffeeFace
+   if(d>coffeeLeft-.19&&d<coffeeRight+.18&&t> -2.41&&t<.51)return true
+   if(d>coffeeLeft-.89&&d<coffeeRight+.81&&t> -2.32&&t<.19)return true
+   if(d>coffeeStart-.17&&d<coffeeEnd+.17&&t> -.15&&t<.31)return true
+ }
  for(const [a,b,u,v,r] of stops){
    const dx=x-a,dz=z-b,k=Math.max(0,Math.min(1,(dx*u+dz*v)/(u*u+v*v)))
    if((dx-k*u)**2+(dz-k*v)**2<r)return true

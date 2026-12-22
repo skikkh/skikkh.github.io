@@ -5,6 +5,9 @@ export const emiratesCourtRows=[
  [[278.24,111.48],[279.14,109.67],[280.04,107.88],[280.95,106.06],[281.83,104.25],[282.71,102.42]]
 ]
 
+// 内側の列で会期4K 10秒に横木が写る区間。[列,始まりの柱]。
+export const courtRails=[[0,0],[0,1],[1,0],[1,2]]
+
 export function emiratesCourtBlocked(x,z){
  if(x<272.8||x>283.1||z<99.5||z>120)return false
  // 館名板の格子候補。点群から求めた位置と試案の厚さに基づく。
@@ -16,8 +19,8 @@ export function emiratesCourtBlocked(x,z){
  }
  // 広場側の腰高の横木。両端の入口は空ける。
  const row=emiratesCourtRows[2]
- for(let i=1;i<row.length;i++){
-  const a=row[i-1],b=row[i],dx=b[0]-a[0],dz=b[1]-a[1]
+ for(const [a,b]of [...row.slice(1).map((q,i)=>[row[i],q]),...courtRails.map(([j,i])=>[emiratesCourtRows[j][i],emiratesCourtRows[j][i+1]])]){
+  const dx=b[0]-a[0],dz=b[1]-a[1]
   const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[1])*dz)/(dx*dx+dz*dz)))
   if(Math.hypot(x-a[0]-t*dx,z-a[1]-t*dz)<.17)return true
  }

@@ -124,6 +124,15 @@ void main(){
      pasture=mix(vec3(.437,.291,.208),vec3(.981,.743,.561),g*.29+n*.462);
      if(cut==21)pasture=vec3(.766,.585,.549)*(.92+.17*g);
    }
+   if(cut==31||cut==26||cut==28||cut==29){
+     // 近景の柵の奥。カットが寄ると覆う木陰の割合が増す。
+     float leaf=fbm(q*vec2(13.,23.)+vec2(seconds*.73,0.));
+     float gap=smoothstep(.527,.753,leaf+.138*g);
+     rgb=mix(vec3(.079,.063,.073),vec3(.44,.357,.238),gap)*(.472+.868*n);
+     rgb+=vec3(.164,.108,.073)*smoothstep(.685,.861,leaf+.142*g);
+     field=cut==31?-.01:cut==26?.178:.475;
+     pasture*=.478+.378*step(.552,n)+.28*g;
+   }
    if(cut==9)pasture=mix(pasture,vec3(.91,.761,.639),1.-smoothstep(.008,.017,abs(y-field+.049)));
    rgb=mix(rgb,pasture*(1.+ridgeLight*.25),smoothstep(-.003,.003,field-y));
  }
@@ -210,8 +219,10 @@ function actors(scene){
    varying vec3 dye;
    void main(){
      float rough=fract(sin(dot(floor(gl_FragCoord.xy),vec2(93.7,17.1)))*823.19);
-     float cover=1.-smoothstep(.025,.213,dye.g-dye.r);
-     gl_FragColor=vec4(dye*(1.+(.16*cover+.45*(1.-cover))*(rough-.5)),1.);
+     float cover=1.-smoothstep(.005,.088,dye.g-dye.r);
+     float leaf=fract(sin(dot(floor(gl_FragCoord.xy*.381),vec2(34.1,63.71)))*3334.14);
+     float light=1.+(1.-cover)*.461*(leaf-.5);
+     gl_FragColor=vec4(dye*light*(1.+(.096*cover+.53*(1.-cover))*(rough-.5)),1.);
    }`})
  const obj=new T.Object3D(),c=new T.Color(),yAxis=V(0,1,0)
  function batch(geo,n){
@@ -284,6 +295,25 @@ function actors(scene){
        oval(...knee,.069,.079,.063,coat)
        oval(...ankle,.051,.057,.048,coat)
        oval(...hoof,.079,.058,.056,dark,-.213)
+     }
+   }
+   // 遠景の群れは従来の密度。近景のみ鼻梁の反射、鼻先の影、たてがみと流れる尾の細い束。
+   if(s>1.2){
+     oval(1.503,1.814,.031,.116,.092,.111,whiteHorse?0xb59c8a:0x60392c,-.572)
+     oval(1.208,2.188,.151,.032,.029,.011,ink)
+     oval(1.222,2.194,.163,.008,.008,.006,white)
+     oval(1.476,1.863,.123,.035,.032,.007,dark,-.352)
+     oval(1.511,1.805,.106,.051,.006,.008,ink,.261)
+     oval(1.116,2.327,.071,.023,.061,.021,dark,-.316)
+     for(let j=0;j<13;j++){
+       const u=(j+.34)/13
+       const h=1.87+.498*(1.-(1.-u)**1.62)
+       const k=.589+.373*u
+       link([k,h,.056],[k-.069-.063*sin(phase*.622+j),h-.143,.144],.012,dark)
+     }
+     for(let j=0;j<7;j++){
+       const bundle=v=>[-.97-(.931+.146*sin(j*4))*v,1.478-.614*v+.116*sin(phase+4*v+j*.31)-.02*j*v,.043*sin(v*7+j)]
+       for(let k=1;k<=7;k++)link(bundle((k-1)/7),bundle(k/7),.024-.0025*k,j%2?dark:0x422922)
      }
    }
    for(let j=0;j<6;j++){
@@ -412,17 +442,25 @@ function actors(scene){
    }
    if(id===21||id===22||id>=26&&id<=31){
      const moving=id===21||id===22
-     const scroll=t*(moving?1.14:2.9)
+     const scroll=t*(moving?1.14:id===31?.752:id===30?-1.71:2.9)
      for(let i=0;i<24;i++){
        const x=((i*.716+scroll)%15)-7.5
-       pine(x,.63,-.13+rand(i+7)*1.96+(moving?2.27:2.029),-4+rand(i),i)
+       if(id===31)pine(x,-.614,2.212+rand(i+7)*2.721,-4+rand(i),i)
+       else pine(x,.63,-.13+rand(i+7)*1.96+(moving?2.27:2.029),-4+rand(i),i)
      }
      if(id===27){
        box(1.178-f*2.48,2.82,-2,8.68,4.2,2.5,0xdbc2b7)
        for(let j=0;j<13;j++)box(-3.21+j*.685-f*2.48,2.82,-.678,.074,4.2,.327,0x7a4942)
        box(1.178-f*2.48,3.77,-.71,8.68,.25,.38,0x3d938e)
      }
-     if(id!==22){
+     if(id===31){
+       for(let j=0;j<3;j++)box(0,.28+1.219*j,-1.27,11,.171,.089,0xe9dce4,-.041)
+       for(let i=0;i<4;i++)box((i*4.168+scroll)%16.672-8.336,1.545,-1.39,.129,3.251,.089,0xffecf3)
+     }else if(id===26||id===28||id===29){
+       const y=id===26?.764:1.94
+       for(let j=0;j<3;j++)box(0,y+.628*j,-1.21,11,.142,.082,0xe1d8e4,.053)
+       for(let i=0;i<6;i++)box((i*2.611+scroll)%15.666-7.833,y+.628,-1.35,.12,2.166,.065,white)
+     }else if(id!==22){
        for(let j=0;j<(moving?1:4);j++)box(0,moving?1.052:.786+.396*j,-1.21,11,.072,.081,0xeee7ed)
        for(let i=0;i<9;i++)box((i*1.422+scroll)%12.798-6.399,moving?.794:1.253,-1.32,.065,moving?.584:1.736,.065,white)
      }
@@ -441,11 +479,17 @@ function actors(scene){
        }
        performer(x,py+s*4.594,.15,s,true,t,true)
        for(let i=0;i<47;i++)ell(4.96-.684*rand(i),rand(4.27*i)*4,1,.048+rand(i+4)*.14,.186,.116,i%2?0xb42921:0xde4a2d)
-     }else if(id!==28){
-       const s=id===30?1.335:1.786
-       const x=id===27?2.56+f*6.5:id===26?1.5-8.79*f:id===29?-.61+7.67*f:-1.82+5.473*f
-       ell(x,.136,-.5,1.31*s,.041,.043,0x8a634a)
-       horse(x,.138,0,s,id===26?0x553325:id===30?0xe5b080:0xbe7849,t*8.56,id===26?-1:1)
+     }else{
+       // 766fT9x1AeI 89.56〜102.91 秒。馬の進行方向と柵の移動を分け、
+       // 寄りで画面外へ切れるのは蹄側。最後の栗毛の頭を上端で切らない。
+       // 表示面の右端は横へ回り込み、平面上の x 3.5 以降は正面からほぼ隠れる。
+       // 記録102.27秒で鼻先を x 1.8 付近に保ち、縦画面で耳・目を外さない。
+       const s=id===30?1.237+.157*f:id===31?1.713+.163*f:id===26?1.14:1.627
+       const x=id===26?-3.89+.324*sin(f*4.32):id===27?3.746+f*1.34:id===28?7.362-4.746*f:
+         id===29?2.616-4.883*f:id===30?-1.38+2.416*f:-1.393+.194*f
+       const y=id===31?3.674-2.523*s:id===29?-.455:id===30?.342-.351*f:.158
+       if(y>-.042)ell(x,y-.016,-.53,1.31*s,.047,.043,0x67483b)
+       horse(x,y,0,s,id===26?0x492d24:id===30?0xe4ab7f:id===31?0xbe693a:0xa15d37,t*8.56,id===26||id===28||id===29?-1:1)
      }
    }
    for(const m of all){

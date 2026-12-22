@@ -538,7 +538,7 @@ export function canopy(scene,light,park,trees,mobile){
  }
  let X=Infinity,Z=Infinity,Y=Infinity
  const all=groups.flat()
- const measured=surveyedGrove(scene,data,mobile)
+ const measured=surveyedGrove(scene,data,mobile,park)
  return p=>{
   // 毎フレームの割合だけはGPUで追従し、組み直しは50cm移動した時だけ。
   foliage.viewer.value.copy(p)

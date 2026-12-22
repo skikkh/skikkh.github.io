@@ -56,12 +56,35 @@ export function edge27(base,meshes,light){
  }
  finish('折返しと縁の連続灯',170,edgeLight)
  // sbp 4月12日と開幕式の直径4mの映像球。特別な夜景の時だけ。
+ // 徳岡設計の竣工写真とsbp 58。球の下の覆い、外側に露出する枠と振れ止め。
  box([.42,.41,.425],0,11.88,42.74,3,1.46,2.7)
+ for(const sign of [-1,1]){
+  const x=sign*1.496
+  for(const d of [41.411,44.069]){
+   beam(metal,[x,11.249,d],[x,12.968,d],.018,6)
+   if(d>43.)beam(back,[sign*1.581,14.189,43.881],[sign*2.416,11.136,42.91],.007,4)
+  }
+  beam(metal,[x,12.962,41.411],[x,12.962,44.069],.016,6)
+  beam(back,[sign*1.408,13.781,43.872],[x,11.791,44.069],.008,4)
+ }
  ball([.45,.85,1,3],0,14.6,42.74,2,2,2,36,22)
  finish('開幕時の球形スクリーン',140,`
   if(dream<.5)discard;
   rgb=col*(.45+.42*diffuse);
-  if(k>2.)rgb=col*(1.24-.35*glint)+vec3(.068,.02,.01)*glint;
+  if(k>2.){
+   vec3 unit27=normalize(vec3(x,y-14.6,z-42.74));
+   // 開幕写真の正面側。球面に沿う継ぎ目と最下部の丸い留め。映像の切替順は不明。
+   float taper27=length(unit27.xz);
+   float wave27=abs(sin(6.*atan(unit27.x,unit27.z+.00001)));
+   float fold27=1.-smoothstep(.008,.067,wave27*taper27);
+   float bottom27=1.-smoothstep(.019,.039,abs(taper27-.227));
+   float pin27=(1.-smoothstep(.11,.358,wave27))*bottom27*step(unit27.y,0.);
+   float point27=sat(-.495*unit27.y+.664*unit27.z+.145);
+   rgb=mix(vec3(.172,.664,.883),vec3(.752,1.128,1.312),point27)*(.966-.065*fold27-.5*pin27);
+  }else if(col.r<.44){
+   float wall27=grain27(floor(vec2(x+z*.11,y*.36)*28.));
+   rgb=vec3(.483,.317,.265)*(.922+.049*wall27+.034*sin(x*43.+1.12*sin(y*3.)));
+  }
  `)
 }
 const edgeLight=`

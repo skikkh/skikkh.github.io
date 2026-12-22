@@ -2,6 +2,7 @@
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 import {useKansai} from './kansai-ink.js'
+import {kansaiHall} from './kansai-hall.js'
 
 const wash='fixtures=facadeLight(P,n,view,base,sampleGrit);'
 const ink='if(building==12.)base=ceramics(P,n,base,sampleGrit);'
@@ -240,6 +241,7 @@ export function kansaiBands(meshes,light){
   mark(gate.material)
   seams(root,light)
   passage(root,gate,light)
+  kansaiHall(meshes,light)
  }
  envelope(Array.isArray(body?.material)?body.material[0]:body?.material)
 }

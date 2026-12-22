@@ -30,28 +30,40 @@ export function court27(meshes,light,base){
  const {beam,box,face,grid,ball,finish}=parts27(meshes,light,base)
  let seed=27105
  function rand(){seed=seed*16807%2147483647;return seed/2147483647}
- function palm(x,y,z,h,fan){
-  const lean=fan?.14:-.24
+ function palm(x,y,z,h,fan,spread=0){
+  const lean=fan?.14:spread
   const top=[x+lean,y+h,z]
-  beam([.307,.228,.173,3],[x,y,z],top,.135,10,.119)
+  beam([.307,.228,.173,3],[x,y,z],top,fan?.135:.082,9,fan?.119:.06)
+  if(!fan)for(let i=0;i<16;i++){
+   const f=.93-.038*i
+   beam([.348,.274,.194,3],[x+lean*f,y+h*f,z],[x+lean*(f+.017),y+h*(f+.017),z],.066+.011*i/16,6,.097)
+  }
   for(let j=0;j<14;j++){
-   const a=j*turn/14,l=h*(.296+.216*rand()),rise=.13+rand()*.72
-   const p=(f,t=0,b=0)=>[top[0]+Math.cos(a)*l*f-Math.sin(a)*t,top[1]+l*(rise*f-.64*f*f)+b,top[2]+Math.sin(a)*l*f+Math.cos(a)*t]
+   const a=j*turn/14+(fan?0:.173*Math.sin(j*3.681+x*4.361)),l=h*(.296+.216*rand()),rise=.13+rand()*.72
+   const arc=fan?.64:.96+.161*Math.sin(j*2.36)
+   const p=(f,t=0,b=0)=>[top[0]+Math.cos(a)*l*f-Math.sin(a)*t,top[1]+l*((rise+(fan?0:.222))*f-arc*f*f)+b,top[2]+Math.sin(a)*l*f+Math.cos(a)*t]
    const col=[.17+rand()*.13,.31+rand()*.17,.161+rand()*.08]
    if(fan){
     beam([.38,.335,.182],top,p(.65),.018,4)
     for(let k=-6;k<=6;k++)face(col,p(.56),p(.94-.006*k*k,k*.049,-.06),p(1-.006*k*k,k*.049+.044))
    }else{
-    for(let j=0;j<4;j++)beam(col,p(j/4),p((j+1)/4),.019,4,.012)
+    const hue=.7+.264*Math.sin(j*1.68+x)
+    col[0]+=.221*hue;col[1]+=.102*hue;col[2]-=.025*hue
+    for(let j=0;j<5;j++)beam(col,p(j/5),p((j+1)/5),.013,4,.009)
     for(let i=0;i<26;i++)for(const s of [-1,1]){
-     const t=.14+i*.031,w=.26*Math.sin(t*Math.PI)
-     face(col,p(t),p(t+.11,s*w,-w*.7),p(t+.029))
+     const t=.14+i*.031,w=(.207+.042*Math.sin(3*i+5*j))*Math.sin(t*Math.PI)
+     face(col,p(t),p(t+.124,s*w,-w*(.79+.6*t)),p(t+.034))
     }
    }
   }
  }
  // 館名の後ろ。手前の株と左の列の二本は形の異なる葉。
- palm(.66,.04,61.14,3.44,false)
+ // sbp正面とBeWunder 64。三本の幹は植え枡の内側から少しずつ違う方向に傾く。
+ palm(.843,.576,61.277,2.863,false,-.193)
+ const resume=seed
+ palm(.402,.576,61.351,2.098,false,-.472)
+ palm(1.374,.576,61.494,2.217,false,.224)
+ seed=resume
  for(const [x,z,h]of [[-12.47,12.71,5.12],[-12.37,27.69,4.87]])palm(x,.15,z,h,true)
  function foliage(x,y,z,size){
   for(let i=0;i<5;i++){
@@ -166,6 +178,15 @@ export function court27(meshes,light,base){
    }
   }
  }
+ // RH3219_0002。幕の背後にのぞく細い葉。下の列と上の列を段床の測点に置く。
+ for(const [x,y,z]of [[5.82,2.56,49.02],[6.33,2.39,48.96],[6.55,2.24,49.36],[7.03,2.13,49.02],[7.4,1.9,49.41],[7.57,1.63,50.06],[6.18,2.77,48.22],[5.74,2.82,48.44],[5.28,2.88,48.63]]){
+  for(let i=0;i<6;i++){
+   const a=turn*i/6,r=.083+.095*rand(),h=.108+.102*rand()
+   const end=[x+Math.cos(a)*r,y+h,z+Math.sin(a)*r]
+   beam([.334,.283,.154],[x,y-.03,z],end,.005,4)
+   foliage(...end,.102+rand()*.092)
+  }
+ }
  finish('前庭と列の植栽',86,outside)
  // 左側の折返し。上端は勾配に沿って進む。
  const curve=[[-9.53,1.72,21],[-9.47,2.11,24],[-9.34,2.68,27],[-9.045,3.45,30],[-9.03,4,32],[-9.44,4.33,34.42],[-9.82,4.44,35.92],[-10.07,4.42,36.89],[-10.67,4.31,38.8],[-10.96,4.01,40.78]]
@@ -237,6 +258,12 @@ export function finish27(base){
      result=mix(mix(stone27,pool27,fade27),result,retain27);
     }
    }
+   // 追補の来場写真。白い扉から階段へ回り込む壁。折れ目で影を切らない。
+   if(u27>4.67&&d27>32.&&d27<49.61&&P.y>.01&&P.y<4.14&&abs(n.y)<.61){
+    float a27=smoothstep(32.,35.,d27)*(1.-smoothstep(10.12,10.62,u27));
+    float shell27=exp(-9.2*abs(P.y-.123));
+    result=mix(result,vec3(.871,.834,.771)*(.989-.243*shell27+.078*dot(n,sun)),a27*(1.-fade27)*.855*smoothstep(5.48,6.14,u27));
+   }
    // RH3219_0093とBeWunder 64。舞台と背の曲面に届く暖色の光。
    if(u27>.73&&u27<9.31&&d27>49.67&&d27<56.08&&P.y>.17&&P.y<3.27){
     vec2 stage27=vec2(u27-4.71,d27-52.81);
@@ -252,8 +279,31 @@ export function finish27(base){
      result=mix(result,vec3(.977,.739,.527)*wash27,.79*fade27);
     }
    }
+   if(u27>.59&&u27<9.26&&d27>49.68&&d27<56.099&&P.y>.306&&P.y<3.08){
+    vec2 point27=vec2(u27,d27);
+    float mark27=length((vec2(u27,P.y)-vec2(2.33,1.793))*vec2(1.,1.29));
+    float bend27=abs(d27-50.23-.113*(u27-4.328)*(u27-4.328));
+    if(abs(n.y)<.63&&d27<53.543&&P.y>.321){
+     float toe27=exp(-11.*abs(P.y-.332));
+     float gap27=exp(-6.*abs(u27-3.055))+exp(-8.*abs(u27-4.587));
+     vec3 day27=vec3(.861,.809,.666)*(.963+.081*dot(n,sun));
+     float a27=.139+.441*smoothstep(1.4,3.2,P.y);
+     result=mix(result,day27,(1.-fade27)*a27)*(.982-.283*toe27-.173*gap27);
+     result+=vec3(.267,.179,.079)*fade27*exp(-3.26*mark27*mark27);
+    }
+    if(abs(P.y-.332)<.004&&abs(n.y)>.82){
+     float near27=min(length(point27-vec2(1.873,51.153)),length(point27-vec2(3.292,50.721)));
+     float far27=min(length(point27-vec2(6.84,50.963)),length(point27-vec2(7.953,52.196)));
+     vec2 edge27=abs(point27-(u27<5.?vec2(1.736,52.527):vec2(8.122,53.453)));
+     float box27=length(max(vec2(0.),edge27-vec2(.191,.245)));
+     float foot27=exp(-6.33*min(min(near27,far27),box27));
+     result*=.994-.498*foot27-.153*exp(-5.*bend27);
+    }
+   }
    // 6月4日の階段、7月の手摺・蹴込み。左の曲面と天井は明るい象牙色。
-   if(u27>3.52&&d27>-.001&&d27<34.&&P.y>.03&&P.y<9.87&&u27<13.32){
+   // 入口から階段を見上げたときの3866・3888面。上縁の傾斜を覆うところまで膜を続ける。
+   bool roof27=u27>-.37&&d27<19.&&n.y<-.62&&P.y>9.25&&P.y<10.59;
+   if((roof27||(u27>3.52&&P.y<9.87))&&d27>-.001&&d27<34.&&P.y>.03&&u27<13.32){
     float rim27=smoothstep(12.22,12.36,u27)*(1.-smoothstep(12.72,12.88,u27));
     float board27=1.-smoothstep(.004,.014+.0004*dist,abs(fract(d27*.398+.5)-.5));
     float front27=abs(dot(n.xz,vec2(-.304473,.952521)));
@@ -262,6 +312,41 @@ export function finish27(base){
     vec3 late27=mix(vec3(.538,.459,.403),vec3(.437,.514,.874),smoothstep(17.,31.,d27));
     float color27=.876+.092*n.y+.059*dot(n,sun)-.076*board27*step(8.4,P.y);
     result=mix(side27*color27,late27*(.68+.22*n.y),fade27);
+    if(P.y>6.72&&u27>9.89&&u27<12.349&&abs(d27-9.705)<.086)result=mix(result,vec3(.694,.608,.547),.542-.312*fade27);
+    if(abs(P.y-6.73)<.008&&abs(n.y)>.87&&d27<9.45){
+     bool near27=d27<2.272;
+     vec2 pad27=near27?vec2(u27-(u27<6.11?5.18:7.054),d27-1.05):vec2(abs(u27-5.557)-.577,d27-3.51);
+     if(near27&&u27>=6.11)pad27=pad27.yx;
+     vec2 feet27=abs(vec2(pad27.x,abs(pad27.y)-.64))-vec2(.181,.177);
+     float table27=exp(-4.1*length(pad27));
+     float desk27=length(vec2(u27-9.193,d27-.885)*vec2(.47,1.));
+     float chair27=exp(-20.*length(feet27));
+     float padEdge27=abs(u27-12.387-.244*sin(1.547*d27-2.215))-.385;
+     float seat27=length(max(vec2(padEdge27,abs(d27-3.987)-2.16),vec2(0.)));
+     float wall27=exp(-3.3*d27)+exp(-7.*abs(u27-12.861))+.91*exp(-7.11*seat27);
+     float edge27=smoothstep(6.,13.,u27);
+     result=mix(result,vec3(.883,.839,.76)*(.904+.126*edge27),.619*(1.-fade27));
+     result*=1.-.41*table27-.332*chair27-.312*exp(-4.22*max(0.,desk27-.34))-.212*wall27;
+    }
+    if(steps27>.5&&P.y>1.02&&d27>9.45){
+     float lip27=fract((P.y-.028)*6.66667);
+     float gap27=1.-smoothstep(.0,.351,min(lip27,1.-lip27));
+     float sun27=smoothstep(7.,12.6,u27);
+     float stone27=fract(sin(dot(floor(vec2(u27,d27-P.y)*118.),vec2(21.94,4.58)))*436.95);
+     result*=.967+.105*sun27+.023*stone27-(.083+.089*gap27)*(1.-abs(n.y));
+     result+=vec3(.028,.056,.11)*gloss27*sun27*abs(n.y);
+    }
+    // 軒天の白い膜。中央の光が透ける帯、横桟と柱側。階段の写真と見下ろしの両方で確認。
+    if(P.y>8.09&&n.y<-.66){
+     float panel27=abs(fract((u27-6.773)*.357+.5)-.5);
+     float joint27=1.-smoothstep(.003,.007+.00028*dist,panel27);
+     float outer27=smoothstep(6.3,12.591,u27);
+     float transverse27=abs(fract((d27-12.478)/5.605+.5)-.5);
+     float beam27=1.-smoothstep(.009,.021+.00023*dist,transverse27);
+     float band27=.84+.155*outer27+.058*sin(.962*d27)-.118*beam27-.089*joint27-.035*board27;
+     vec3 cloth27=mix(vec3(.976,.903,.744),vec3(.982,.963,.908),outer27);
+     result=mix(result,cloth27*band27,.91-.68*fade27);
+    }
     // 斜めの蹴込みも同じ砂色。柱だけを円形の断面で抜き、横の段床に金属色を落とさない。
     float axis27=mod(d27-12.478+2.804,5.608)-2.804;
     if(rim27>.6&&length(vec2(u27-12.515,axis27))<.202&&abs(n.y)<.38){
@@ -269,10 +354,11 @@ export function finish27(base){
     }
    }
    if(abs(d27-2.955)<.013&&u27> -8.99&&u27< -3.35&&P.y<5.65){
-    vec2 tile27=abs(fract(vec2(u27+.3,P.y*.5)+.5)-.5);
-    float seam27=1.-smoothstep(.001,.006+.0005*dist,min(tile27.x,tile27.y));
-    float cone27=exp(-.76*abs(u27+6.19)-.57*abs(P.y-2.17));
-    result=vec3(.558,.517,.461)*(.94+.052*seam27-.074*P.y)*mix(1.,.55,fade27)+vec3(.53,.37,.14)*cone27;
+    // 4K 130秒。館名の壁は幅約53cm・高さ約1.8mの灰色の板で、目地だけが細く明るい。灯りは文字の裏の縁だけ。
+    vec2 tile27=abs(fract(vec2((u27+3.35)/.53,(P.y-.05)/1.82)+.5)-.5)*vec2(.53,1.82);
+    float seam27=1.-smoothstep(.002,.007+.0007*dist,min(tile27.x,tile27.y));
+    float cone27=exp(-2.1*abs(u27+6.19)-2.3*abs(P.y-2.17));
+    result=vec3(.512,.488,.455)*(.93+.022*P.y+.085*seam27)*mix(1.,.72,fade27)+vec3(.13,.09,.035)*cone27;
    }
   }
   `+tag)

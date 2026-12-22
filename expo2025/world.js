@@ -1,3 +1,4 @@
+import {openHalls} from './hall-index.js'
 import {portableStages} from './portable-stages.js'
 import {waEave} from './wa-eave.js'
 import {italianKiosks} from './italian-kiosks.js'
@@ -79,6 +80,7 @@ import {koreaRail} from './korea-rail.js'
 import {luxAnnex} from './lux-annex.js'
 import {luxRail} from './lux-rail.js'
 import {luxRetail,luxAperture} from './lux-retail.js'
+import {convenience} from './convenience.js'
 import {nuriSide} from './nuri-side.js'
 import {azFacade} from './az-facade.js'
 import {windStreet} from './wind-street.js'
@@ -116,6 +118,9 @@ import {install as nordicScreen} from './nordic-screen.js'
 import {install as brazilBay} from './brazil-bay.js'
 import {volumeLimit,adaptVolumes} from './volume-layers.js'
 import {releaseRing,releaseForest} from './static-memory.js'
+import {cacheUniformArrays} from './uniform-cache.js'
+import {idlePrograms} from './idle-programs.js'
+import {quickGeometry} from './quick-geometry.js'
 import {beginModels,endModels,readModel,modelSignal} from './resources.js'
 import {roofLinks} from './roof-links.js'
 import {indiaRoof} from './india.js'
@@ -171,16 +176,16 @@ import {plaza} from "./plaza.js"
 import {tactile} from './tactile.js'
 import {scenery} from "./scenery.js"
 import * as T from './lib/three.module.min.js'
-import {loadMeshes,freeMeshes,terrain,resolution,texture,releaseTexture} from './data.js'
+import {loadMeshes,freeMeshes,terrain,resolution,texture,releaseTexture,settleTextures} from './data.js'
 import {sunlight,air as indonesiaAir} from './light.js'
 import {finish} from './post.js'
 import {outerStage,clearOuterStage} from './outer-stage.js'
 import {eastStage} from './east-stage.js'
 import {island,water} from './bay.js'
 
-// 画面に映るプログラムの有効な画像だけを、深度と反射を描き始める前に転送する。
-function primeImages(renderer,batch){
-  const seen=new Set()
+// 画面に映るプログラムの有効な画像のうち、まだ転送していない大きなものを選ぶ。
+function images(renderer,objects){
+  const seen=new Set(),found=[]
   function queue(mat){
     if(!mat?.visible||seen.has(mat))return
     seen.add(mat)
@@ -192,21 +197,28 @@ function primeImages(renderer,batch){
       seen.add(t)
       const image=t.image
       if(!t.version||!image||image.complete===false||image.width*image.height<120000||renderer.properties.get(t).__version===t.version)continue
-      if(t.isCanvasTexture||(!t.isCanvasTexture&&t.onUpdate&&image instanceof HTMLCanvasElement)||image instanceof ImageBitmap||image instanceof HTMLImageElement)renderer.initTexture(t)
+      if(t.isCanvasTexture||(!t.isCanvasTexture&&t.onUpdate&&image instanceof HTMLCanvasElement)||image instanceof ImageBitmap||image instanceof HTMLImageElement)found.push(t)
     }
   }
-  for(const o of batch.children){
+  for(const o of objects){
     if(!o.visible||!o.material)continue
     if(Array.isArray(o.material)){for(const m of o.material)queue(m)}
     else queue(o.material)
   }
+  return found
+}
+// 深度と反射を描き始める前にまとめて転送する。
+function primeImages(renderer,batch){
+  for(const t of images(renderer,batch.children))renderer.initTexture(t)
 }
 export async function createWorld(canvas,progress,film=false,lightweight=false){
+  quickGeometry(T)
   const mobile=!film&&(lightweight||innerWidth<800||navigator.maxTouchPoints>1)
-  resolution(film?'film':mobile?'mobile':'desktop')
   // 最終画面は全面を覆う一枚。3Dのマルチサンプル処理は post.rt で行う。
   const renderer=new T.WebGLRenderer({canvas,antialias:film,preserveDrawingBuffer:film,powerPreference:'high-performance'})
+  resolution(film?'film':mobile?'mobile':'desktop',renderer.isWebGLRenderer)
   const gl=renderer.getContext()
+  cacheUniformArrays(renderer)
   if(!film)modelSignal.addEventListener('abort',()=>{
     renderer.dispose()
     if(!gl.isContextLost())renderer.forceContextLoss()
@@ -216,6 +228,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const camera=new T.PerspectiveCamera(48,1,.12,6200)
   camera.rotation.order='YXZ'
   const scene=new T.Scene()
+  const rest=idlePrograms(renderer,scene,camera,T)
+  // 組み立て中に発行するときの描画先。形式は post.rt と同じにする。大きさによらず同じプログラムになる。
+  const early=(heavy,extra)=>{if(!film&&gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)>=456)rest.early(off,heavy,extra)}
+  const off=film?null:new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(1,1),samples:mobile?0:4})
   progress(10)
   // 照明が地形を読むのは最後の一度だけ。先に両方を要求して通信待ちを重ねる。
   const ground=terrain()
@@ -236,10 +252,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   ]
   const ringMat=(g,t)=>g===200?webnet(light):g>=200?light.material(5,null,finishes[g-200]):g===100?light.material(2,t):light.material(0,t)
   progress(53)
-  // 建物の取得中に固定画像を原寸のまま転送。完了を待ってから組み立てる。
+  early(true)
+  // 地表の画像と光の立体データは組み立てと並行して届き、転送される。揃うのは最後に待つ。
   const [low,ring,stoneData]=await Promise.all([
-    loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip'),
-    !film&&Promise.resolve().then(()=>light.uploadSurfaces())
+    loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip')
   ])
   const bahrainLettering=bahrainLetters(ring)
   lifePlinth(ring,low,light)
@@ -262,6 +278,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   withoutOldGates(low)
   clearOuterStage(low)
   const reborn=await osaka(scene,light,low,mobile)
+  const halls=openHalls()
   const sumitomoHall=sumitomo(scene,light,low,mobile)
   const e07=guide.find(o=>o.code==='E07')
   if(e07){
@@ -288,6 +305,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   canadaName(ring,light)
   singaporeName(ring,light)
   scene.add(...low,...ring)
+  early()
   await parvis(scene,light,ring)
   await sideMarbles(scene,light,ring)
   italyLeft(scene,ring,light)
@@ -296,6 +314,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const updateManeki=manekiMenus(scene,light,mobile,ring)
   const gateways=await portals(scene,light)
   progress(84)
+  early(true)
   const eastOuter=outerStage(scene,light,guide,mobile)
   const portable=portableStages(scene,light,guide,mobile)
   const eastInner=await eastStage(scene,light,ring,mobile)
@@ -311,6 +330,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const post=finish(renderer,camera,light,mobile,film)
   const infinity=infiniteGarden(renderer,scene,light,mobile,film)
   const landscape=await scenery(scene,light,terrainMap,mobile,ring)
+  early(true,post.passes)
   if(film)await landscape.loadRoof()
   const westWall=megaCanvas(renderer,scene,light,terrainMap,mobile)
   const india=indiaRoof(scene,light)
@@ -397,9 +417,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     groups.sort((a,b)=>a.d-b.d)
   }
   function unload(g){
+    halls.release(g.key)
     g.hi.indonesia?.release()
     if(g.key==='46')closeJapan()
-    if(g.key==='59')g.bahrainVisit=null
     if(g.key==='53'){g.lifeVisit=null;releaseTexture('gate-gloss')}
     entries.cloth.get(g.key)?.releaseCloth()
     if(g.key==='32')india.group.visible=false
@@ -409,7 +429,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     freeMeshes(g.hi,renderer);g.hi=null;g.lo.forEach(m=>m.visible=true)
     lastShadow=-10
   }
-  function install(g,meshes,gateLight,italia,singaporeVisit){
+  function install(g,meshes,gateLight,italia,singaporeVisit,hallModules,studios){
     utilities.install(g.key,meshes)
     if(g.key==='31')spanish.split(meshes)
     if(g.key==='0'||g.key==='44')withoutOldGates(meshes)
@@ -430,8 +450,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='47')stair.split(meshes)
     if(g.key==='52')austria.split(meshes)
     if(g.key==='60')maltaDisplay(meshes,light,true)
-    if(g.key==='60'){refund.split(meshes);pavilion.split(meshes);refund.group.visible=true}
-    if(g.key==='4'){korean.split(meshes);craft.split(meshes);craft.active=true}
+    if(g.key==='60'){refund.split(meshes);pavilion.split(meshes)}
+    if(g.key==='4'){korean.split(meshes);craft.split(meshes)}
     if(g.key==='32')india.split(meshes)
     if(g.key==='5')turkiye.split(meshes)
     if(g.key==='24')mobilityGable(meshes,light)
@@ -496,6 +516,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='25'){futureFeet(meshes,light);windStreet(meshes,light)}
     if(g.key==='11'){valleyGate(meshes,light);nepalVisit(meshes,light,mobile,ring)}
     if(g.key==='11')luxRetail(meshes,light,mobile,renderer)
+    convenience(g.key,meshes,light,mobile,renderer)
     if(g.key==='24')lifeBoxes(meshes,light)
     if(g.key==='24')villagePassage(meshes,light,terrainMap.ground)
     if(g.key==='19')commonsTrim(meshes,light)
@@ -519,7 +540,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='48')southSlips(meshes,light,true,terrainMap.ground)
     pavilionNight(g.key,meshes)
     pavilionDepth(g.key,meshes)
-    if(g.key==='59')g.bahrainVisit=bahrainVisit(meshes,light,renderer,bahrainLettering)
+    if(g.key==='59')meshes.bahrainVisit=bahrainVisit(meshes,light,renderer,bahrainLettering)
     if(g.key==='47')sideVeil(meshes)
     if(g.key==='0')eastGable(meshes,light)
     if(g.key==='49')coCloud(meshes,light)
@@ -536,6 +557,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       g.lifeVisit=lifeEntrance(meshes,light,hill,gateLight)
       meshes.push(jellyVerge(T,light))
     }
+    studios?.(g.key,meshes,light,terrainMap)
+    if(hallModules)halls.attach(g.key,hallModules,{meshes,light,renderer,mobile,terrainMap})
+  }
+  function attach(g,meshes){
+    if(g.key==='60')refund.group.visible=true
+    if(g.key==='4')craft.active=true
     g.hi=meshes
     g.lo.forEach(m=>m.visible=false)
     scene.add(...meshes)
@@ -575,16 +602,28 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         if(!signal.aborted&&selected.includes(g)&&entries.cloth.has(g.key))
           await entries.cloth.get(g.key).prepareCloth(signal,mobile?transfer:null)
         if(signal.aborted||!selected.includes(g)){
-          if(meshes.jpModel)releaseTexture('japan-letter')
+          if(meshes.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
           freeMeshes(meshes,renderer);continue
         }
         const singaporeVisit=g.key==='76'?(await import('./singapore-visit.js')).singaporeVisit:null
         if(singaporeVisit&&(signal.aborted||!selected.includes(g))){freeMeshes(meshes,renderer);continue}
-        install(g,meshes,gateLight,italia,singaporeVisit)
+        const studios=g.key==='61'?(await import('./satellite-studios.js')).satelliteStudios:g.key==='88'?(await import('./satellite-west.js')).satelliteWest:null
+        const pendingHalls=halls.prepare(g.key)
+        const hallModules=pendingHalls&&await pendingHalls
+        if((hallModules||studios)&&(signal.aborted||!selected.includes(g))){
+          if(meshes.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
+          freeMeshes(meshes,renderer);continue
+        }
+        install(g,meshes,gateLight,italia,singaporeVisit,hallModules,studios)
+        // 近景のプログラムと画像の準備が済むまで遠景を残す。差し替えた瞬間に描画が止まらないようにする。
+        if(!firstView)await rest.arrive(meshes,post.rt,signal,images)
+        attach(g,meshes)
+        if(signal.aborted||!selected.includes(g)){unload(g);continue}
         lastDetail=performance.now()
         g.retries=0;g.retryAt=0
       }catch(error){
-        if(meshes?.jpModel)releaseTexture('japan-letter')
+        halls.release(g.key)
+        if(meshes?.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
         if(meshes)freeMeshes(meshes,renderer)
         if(signal.aborted)continue
         if(film||g.frVisit)throw error
@@ -610,7 +649,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     let request=loadDetail(pos,range,count)
     if(indonesia.indonesiaWanted&&selected.includes(indonesia)&&!indonesia.hi?.indonesia){
       // この館に近づくまで館内のコード・植栽・文字を読み込まない。離脱時は外壁の元の面を戻す。
-      const indonesiaURL=new URL('./indonesia-visit.js?v=160c16c',import.meta.url)
+      const indonesiaURL=new URL('./indonesia-visit.js?v=e89fe5806c',import.meta.url)
       request=Promise.all([request,import(indonesiaURL.href)]).then(([,room])=>{
         const meshes=indonesia.hi
         if(indonesia.indonesiaWanted&&meshes&&!meshes.indonesia&&selected.includes(indonesia)){
@@ -632,6 +671,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     selected=groups.filter(g=>g.key!=='10'&&(film||!nederland||g.key!=='81')&&g.d<range+(g.hi?margin:0))
       .sort((a,b)=>priority(a)-priority(b)||a.d-b.d).slice(0,count)
     if(nederland)selected=selected.filter(g=>g.key!=='81')
+    if(!film&&!inside)halls.prioritize(selected,byGroup,pos,range,count)
     if(inside&&!selected.includes(inside)){
       if(!film&&selected.length===count)selected.pop()
       selected.unshift(inside)
@@ -660,14 +700,28 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     camera.aspect=width/height;camera.updateProjectionMatrix()
   }
   // 最初に見える物体だけをまとめてリンクする。描画・画質の選択は既存のまま。
-  let firstView=!film,wasHigh=true
+  let firstView=!film,wasHigh=true,heldUntil=0,polishing=null
+  async function polish(list,view,reflected,notice){
+    if(!rest.slow)return
+    // PC の画面は4標本、水面の鏡は1標本で描く。形式が違うので、画面に入る物と鏡に入る物をそれぞれの形式で済ませる。
+    // 地上では水盤の鏡が画面とほぼ同じ物を映すので、画面に入る物を両方の形式で済ませる。
+    const both=post.rt.samples&&(reflected||!notice),within=space=>list.filter(m=>!m.frustumCulled||space.intersectsObject(m))
+    const live=()=>!modelSignal.aborted,tell=(from,part)=>(i,n)=>notice?.(from+part*i/n)
+    await rest.polish(both?within(view):list,post.rt,tell(0,both?.6:1),live)
+    if(both){
+      const plain=new T.WebGLRenderTarget(1,1,{type:post.rt.texture.type})
+      await rest.polish(within(reflected||view),plain,tell(.6,.4),live)
+      plain.dispose()
+    }
+  }
   function render(seconds,travelClock=seconds,initial=false){
     now=performance.now()*.001
-    byGroup['59']?.bahrainVisit?.(camera.position)
+    byGroup['59']?.hi?.bahrainVisit?.(camera.position)
     byGroup['53']?.lifeVisit?.(camera.position)
     retail(camera.position)
     if(nederland)nederland.update(camera)
     utilities.update(camera.position)
+    halls.update(camera,seconds)
     sumitomoHall.update(camera.position)
     eastInner.update(camera.position)
     parkMist.update(camera.position,seconds)
@@ -679,6 +733,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     elevators.update(camera.position,travelClock)
     drinks.update(camera.position)
     byGroup['11']?.hi?.luxShops?.(camera.position)
+    for(const k of ['44','84','61','46'])byGroup[k]?.hi?.convenience?.(camera.position)
     pergola.update(camera.position)
     westPlay.update(camera.position,seconds)
     schoolTents.update(camera.position)
@@ -731,40 +786,65 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       scene.updateMatrixWorld()
       const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       const batch=new T.Group()
-      const prepareMobile=initial&&mobile&&renderer.isWebGLRenderer&&renderer.extensions.has('KHR_parallel_shader_compile')
-      const reflected=prepareMobile?draw.firstMirror(camera,film||camera.position.y>18||camera.position.z>80):null
+      // 影・鏡・仕上げのプログラムも、最初の一枚と地上へ降りた最初の一枚の前に並列で準備する。PC と携帯の WebGL で同じ手順を使う。
+      const prepareGL=!film&&renderer.isWebGLRenderer&&renderer.extensions.has('KHR_parallel_shader_compile')
+      const reflected=prepareGL?draw.firstMirror(camera,film||camera.position.y>18||camera.position.z>80):null
       // 親の形状だけが画角内のとき、その子の全てを再帰的に準備しない。
-      if(prepareMobile)batch.traverse=batch.traverseVisible=visit=>{for(const m of batch.children)visit(m)}
+      if(prepareGL)batch.traverse=batch.traverseVisible=visit=>{for(const m of batch.children)visit(m)}
       scene.traverseVisible(m=>{
-        if(m.isMesh&&(prepareMobile||!m.children.length)&&(!m.frustumCulled||frustum.intersectsObject(m)||reflected?.intersectsObject(m)))batch.children.push(m)
+        if(m.isMesh&&(prepareGL||!m.children.length)&&(!m.frustumCulled||frustum.intersectsObject(m)||reflected?.intersectsObject(m)))batch.children.push(m)
       })
       renderer.setRenderTarget(post.rt)
       try{
+        if(prepareGL&&!modelSignal.aborted)light.prepareShadow()
+        if(prepareGL){
+          // 柵は影の生成後に戻るので、モデルの表示状態には触れず準備対象に含める。
+          if(!meshFence.frustumCulled||frustum.intersectsObject(meshFence)||reflected?.intersectsObject(meshFence))batch.children.push(meshFence)
+          draw.firstSurfaces(batch,frustum,camera.position)
+        }
         if(initial&&renderer.extensions.has('KHR_parallel_shader_compile')){
-          if(mobile&&renderer.isWebGLRenderer&&!modelSignal.aborted)light.prepareShadow()
-          if(mobile&&renderer.isWebGLRenderer){
-            // 柵は影の生成後に戻るので、モデルの表示状態には触れず準備対象に含める。
-            if(!meshFence.frustumCulled||frustum.intersectsObject(meshFence)||reflected?.intersectsObject(meshFence))batch.children.push(meshFence)
-            draw.firstSurfaces(batch,frustum,camera.position)
-          }
-          const ready=mobile&&renderer.isWebGLRenderer?
-            post.prepare(batch,scene,!lightweight&&!active&&jets.material.uniforms.mode.value===0&&post.lens.value<.001):
+          const notice=share=>document.getElementById('tourLinks')?.progress?.(98+.9*share,'この端末での初めての表示を準備しています')
+          const ready=prepareGL?
+            rest.choose(batch,post.rt).then(async()=>{
+              const list=[...batch.children]
+              await post.prepare(batch,scene,!lightweight&&!active&&jets.material.uniforms.mode.value===0&&post.lens.value<.001)
+              await polish(list,frustum,reflected,notice)
+            }):
             renderer.compileAsync(batch,camera,scene)
           return ready.then(()=>{
             if(modelSignal.aborted)return
             // 影や鏡の描画を発行する前に初回だけ必要な状態照会を終える。
             // リンク時の検査と uniform / attribute の取得は Three.js の既存処理を使う。
-            if(mobile&&renderer.isWebGLRenderer)for(const program of renderer.info.programs){
+            if(prepareGL)for(const program of renderer.info.programs){
               if(program.isReady())program.getUniforms()
             }
-            if(prepareMobile)primeImages(renderer,batch)
+            if(prepareGL)primeImages(renderer,batch)
             paint(seconds,travelClock,active)
+            rest.begin()
           })
         }
+        if(rest.slow)rest.sift(batch,post.rt)
         renderer.compile(batch,camera,scene)
+        if(prepareGL)heldUntil=performance.now()+(rest.slow?30000:1200)
+        polishing=rest.slow&&(()=>polish(batch.children,frustum,reflected))
       }finally{renderer.setRenderTarget(null)}
     }
+    // 降りた直後は、発行したプログラムが並列で揃うまで前の画面を残す。その間も入力と音は止めない。
+    if(heldUntil){
+      if(performance.now()<heldUntil){
+        if(polishing!==true&&renderer.info.programs.some(program=>!program.isReady()))return
+        // 初めての環境では、リンクの後の仕上げも1本ずつ済ませてから切り替える。
+        if(polishing&&polishing!==true){
+          const work=polishing
+          polishing=true
+          work().finally(()=>{polishing=null})
+        }
+        if(polishing)return
+      }
+      heldUntil=0
+    }
     paint(seconds,travelClock,active)
+    rest.step(post.rt)
   }
   function paint(seconds,travelClock,active){
     court.update(camera.position)
@@ -786,7 +866,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     reflectPanes(renderer,scene,camera)
     post.begin(active||jets.material.uniforms.mode.value!==0,lightweight,newReflection)
     try{
-      draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
+      if(film||active||!renderer.isWebGLRenderer||!sumitomoHall.enclosure(camera,renderer,post.rt)){
+        rest.hide()
+        try{draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)}finally{rest.show()}
+      }
       post.composite()
     }finally{post.end()}
   }
@@ -802,9 +885,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     camera.near=camera.position.y>80?1.2:range<.71?.013:.131
     camera.updateProjectionMatrix()
   }
+  early(true)
+  rest.settled().finally(()=>off?.dispose())
+  await Promise.all([light.settle(),settleTextures()])
   endModels()
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,westPlay,schoolTents,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,detailBusy,detail,db,groups,guide,fittings}
+  return {halls,netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,westPlay,schoolTents,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,get preparing(){return rest.busy},get waiting(){return rest.slow&&heldUntil>0},detailBusy,detail,db,groups,guide,fittings}
 }

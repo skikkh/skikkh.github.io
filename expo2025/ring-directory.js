@@ -972,24 +972,10 @@ export function entryPage(nav,width,frame){
   }
   if(frame)return page
   const box=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
-  // 左の脚付き白板。実測図に含まれない時期があるため、文字・名称は推定で足さない。
   const rules=(x,y,w,h,step,color)=>{
     for(let i=0;i<h;i+=step)box(x,y+i,w*(i%5===0?.78:.97),step*.29,color)
   }
-  c.save()
-  c.translate(1272,1030);c.rotate(Math.PI/2);c.scale(246/300,1);c.translate(-2252,0)
-  // 108-3の左の立札。上段左の色帯と濃い小区画、横境、下段の右欄。細字・符号は未読。
-  box(2252,0,300,481,'#faf8f8')
-  box(2259,7,286,467,'#efe9eb')
-  box(2265,63,107,13,'#b58e93')
-  box(2334,84,22,18,'#676371')
-  box(2264,198,278,5,'#7c747b')
-  box(2344,217,191,196,'#e8e4e8')
-  box(2344,217,191,24,'#cec7ce')
-  box(2344,241,3,172,'#cac4ca')
-  box(2264,439,59,6,'#aaa0a2')
   // 移動式の縦看板2枚、左の3枚の掲示と右の赤い下帯。
-  c.restore()
   c.save()
   c.translate(1880,1030);c.rotate(Math.PI/2);c.scale(246/287,1);c.translate(-2254,-491)
   box(2254,491,287,600,'#41454e')

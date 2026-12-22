@@ -70,21 +70,46 @@ const pearlescent=`
  vec3 bounce27=sea27*blue27+heat27*vec3(.55,.45,.37)+spark27*vec3(.232,.115,.23);
  vec2 uv27=vec2(x+8.23,z+5.04);
  if(k<.5){
-  vec3 r27=reflect(-V,N);
-  vec2 g27=vec2(x-.86*z+.27*y,y-.47*z+.21*x);
-  g27+=.029*sin(g27.yx*39.)+.012*cos(g27*106.+g27.yx*68.);
-  g27=vec2(g27.x*.97-g27.y*.46,g27.y+.292*g27.x);
-  vec2 f27=fract(g27*14.)-.5;
-  float cut27=grain27(floor(g27*14.)+step(f27.x,f27.y)*.33);
-  float flake27=grain27(floor(59.*g27));
-  float glitter27=sat(dot(r27,normalize(vec3(.14,.62,.76)))+.176*(cut27-.5)+.088*flake27);
-  float crimp27=.16+.38*cut27+.231*abs(N.y)+.201*flake27;
-  vec3 patina27=mix(vec3(.49,.746,.654),vec3(.82,.548,.452),.5+.39*sin(4.*g27.x+sin(8.*g27.y)));
-  bounce27=mix(bounce27,patina27,heat27*.61);
-  vec3 rim27=mix(bounce27,vec3(.58,.57,.61),smoothstep(2.58,3.39,z));
-  rgb=rim27*(crimp27+.61*glitter27)*(.6+.31*abs(r27.x))+
-      mix(vec3(.342,.479,.946),vec3(.98,.952,.901),heat27)*pow(glitter27,21.)*pow(cut27,3.)+vec3(.029,.016,.008)*heat27*flake27;
-  rgb*=.69+.283*sat(y/4.);
+  // 6月2日公開の映像4K 138・147秒。壁と天井は張り直しのない一続きの箔で、折れた小面ごとに
+  // 球の映像・天井の灯・向かいの暗がりのどれかを映す。大きな折れ（約30cm）と細かな皺（約10cm）の二段。
+  vec3 nl27=vec3(dot(N.xz,vec2(.952521,.304473)),N.y,dot(N.xz,vec2(-.304473,.952521)));
+  vec2 s27=abs(nl27.y)>.62?vec2(x,z):abs(nl27.x)>abs(nl27.z)?vec2(z,y):vec2(x,y);
+  s27+=.06*vec2(sin(s27.y*4.1+s27.x*2.),sin(s27.x*3.3-s27.y));
+  vec2 bend27=vec2(0.);
+  float tone27=0.,far27=length(cameraPosition-P);
+  // 三角格子の平らな小面を、向きと大きさを変えて四段重ね、値の符号が変わる所で山折りにする。
+  for(int o=0;o<4;o++){
+   float o27=float(o),f27=1.35*pow(2.2,o27),a27=.6+1.9*o27;
+   mat2 spin27=mat2(cos(a27),sin(a27),-sin(a27),cos(a27));
+   vec2 p27=spin27*(s27*vec2(1.,.72))*f27+13.7*o27;
+   vec2 k27=p27+(p27.x+p27.y)*.3660254,i27=floor(k27),e27=k27-i27;
+   bool lower27=e27.x>e27.y;
+   float h0=grain27(i27+.31),h1=grain27(i27+(lower27?vec2(1.,0.):vec2(0.,1.))+.31),h2=grain27(i27+1.31);
+   float big27=max(e27.x,e27.y),small27=min(e27.x,e27.y);
+   float v27=h0*(1.-big27)+h1*(big27-small27)+h2*small27;
+   vec2 g27=lower27?vec2(h1-h0,h2-h1):vec2(h2-h1,h1-h0);
+   g27=vec2(g27.x*1.3660254+g27.y*.3660254,g27.x*.3660254+g27.y*1.3660254);
+   float keep27=1.-smoothstep(.25,.9,f27*far27*.0014);
+   bend27+=(v27>.5?1.:-1.)*(g27*spin27)*(.78*pow(.62,o27))*keep27;
+   tone27+=.25*mix(.5,v27,keep27);
+  }
+  vec3 t27=normalize(cross(N,vec3(.13,.98,.11))),m27=normalize(N+t27*bend27.x+cross(N,t27)*bend27.y);
+  vec3 r27=reflect(-V,m27);
+  r27=vec3(dot(r27.xz,vec2(.952521,.304473)),r27.y,dot(r27.xz,vec2(-.304473,.952521)));
+  vec3 to27=vec3(-8.23-x,2.75-y,-5.04-z);
+  float off27=length(to27),span27=min(1.35,1.79/off27);
+  float ball27=smoothstep(cos(min(1.5,span27*1.9)),cos(span27*.75),dot(r27,to27/off27));
+  float lamp27=pow(sat(r27.y),14.)+.8*pow(sat(dot(r27,normalize(vec3(.31,.72,.62)))),30.);
+  float cast27=.5+.27*sin(6.1*r27.x+2.3*r27.y)+.23*sin(4.7*r27.z-5.2*r27.y+1.1);
+  vec3 light27=sea27*vec3(.13,.66,1.27)+heat27*vec3(1.16,.97,.66)+spark27*vec3(.98,.43,.52);
+  vec3 patina27=mix(vec3(.24,.37,.30),vec3(.43,.27,.21),.5+.5*sin(2.3*s27.x+sin(3.1*s27.y)));
+  vec3 room27=sea27*vec3(.012,.215,.58)+heat27*mix(vec3(.37,.32,.25),patina27,.62)+spark27*vec3(.2,.11,.25);
+  float face27=.14+1.5*cast27*cast27;
+  vec3 inside27=room27*face27+light27*(ball27*.52+lamp27*.6);
+  // 扉と袖は外の白い光を受ける銀色で、見る角度により紫・緑・桃が差す。
+  vec3 irid27=cos(6.2832*(vec3(.62,.95,.28)+.23*sin(1.7*s27.x+2.1*s27.y)+.5*abs(dot(m27,V))));
+  vec3 outside27=(vec3(.405,.395,.45)+.07*irid27)*(.2+1.35*cast27*cast27)+vec3(.86,.85,.88)*(lamp27*.6+.55*smoothstep(.78,.98,cast27));
+  rgb=mix(inside27,outside27*mix(1.,.62,late),smoothstep(2.58,3.39,z));
  }else if(k<1.5){
   float ring27=length(uv27);
   float edge27=abs(fract((ring27-2.14)/1.16+.5)-.5);

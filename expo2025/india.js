@@ -2,6 +2,7 @@
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 import {levels,spots} from './india-light.js'
+import {indiaFront} from './india-front.js'
 
 const X=-161.69934845,Z=-216.758606,cos=.8825245,sin=.47026643
 const decodeLevels=()=>levels.map(([tick,code])=>{
@@ -34,6 +35,7 @@ export function indiaRoof(scene,light){
  group.name='C17 屋上'
  group.visible=false
  scene.add(group)
+ indiaFront(group,light)
  const metal=light.material(10,null,[1,1,1])
  const put=batch(group,metal)
  // 点群の横断方向の部材と、消灯場面でも見える外周の枠。

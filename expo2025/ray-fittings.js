@@ -1,7 +1,14 @@
 // レイガーデン専用の内装部材。頂点は u, 高さ, v。配置と歩行の共通座標を最後に現地の傾きへ変換する。
 import * as T from './lib/three.module.min.js'
 import {attachDetail} from './detail-assets.js'
+import {tilt,local} from './ray-plan.js'
 export const point=(u,h,v)=>[u,h,v+.06235*u]
+// 角を半径 r で丸めた長方形の外周
+export function rounded(a,A,b,B,r,n=5){
+ const out=[]
+ for(const [x,z,s] of [[A-r,B-r,0],[a+r,B-r,1],[a+r,b+r,2],[A-r,b+r,3]])for(let i=0;i<=n;i++){const q=(s+i/n)*Math.PI/2;out.push([x+r*Math.cos(q),z+r*Math.sin(q)])}
+ return out
+}
 export function fittings(parent,light){
  const mat=light.material(5,null,[1,1,1],true)
  mat.side=T.DoubleSide
@@ -116,7 +123,7 @@ export function fittings(parent,light){
      float curve75=abs(sin(ray75.x*5.7+ray75.z*4.27));
      finish75=col*(.52+.325*curve75)+.29*vec3(.9,1.,.871)*pow(curve75,22.)+vec3(.15,.218,.105)*edge75;
    }
-   if(U.x>12.5){
+   if(U.x>12.5&&U.x<13.5){
      // 光沢仕上げのカウンターと銅色のフード。窓割りに沿う反射を局所座標で計算する。
      vec3 dir75=reflect(-view,n);
      float du75=dot(dir75.xz,vec2(-.88448605,.46656664));
@@ -130,19 +137,99 @@ export function fittings(parent,light){
      finish75+=vec3(.27,.179,.09)*pow(max(.0,dot(dir75,normalize(vec3(.71,.46,.55)))),14.);
      finish75*=.985+.142*fleck75;
    }
+   // 建物の軸に合わせた座標。仕上げの割付と木目はこの向きで取る。
+   vec2 axis75=vec2(loc75.x+(loc75.y+loc75.x*.06235)*.06235,loc75.y);
+   float side75=abs(wall75.x);
+   vec2 face75b=mix(vec2(mix(axis75.x,axis75.y,side75),P.y),axis75,step(.7,abs(n.y)));
+   if(U.x>13.5&&U.x<14.5){
+     // 高窓の向こうの空。昼は明るい曇り空、夜は群青。
+     finish75=col*mix(mix(vec3(1.02,1.08,1.15),vec3(.86,1.0,1.22),smoothstep(8.,14.,P.y)),vec3(.030,.040,.115),night);
+     // 14.3 は窓を囲む色硝子。夜は外光ではなく室内の灯りで見える。
+     if(U.x>14.2)finish75=mix(finish75,col*facing75*bounce75*.72,night);
+   }else if(U.x>14.5&&U.x<15.5){
+     // 濃灰の大理石調の化粧板。白い筋は向きの違う二段の曲線。
+     vec2 slab75=face75b+.16*(texture2D(stone,face75b*.21).rg-.5);
+     float cloud75=texture2D(stone,slab75*.33).r;
+     float a76=slab75.x*.9+slab75.y*1.5+2.6*texture2D(stone,slab75*.17).g;
+     float b76=slab75.x*2.3-slab75.y*1.1+3.1*texture2D(stone,slab75.yx*.19).b;
+     float vein75=(1.-smoothstep(.0,.035+fwidth(a76)*.7,abs(fract(a76)-.5)))*.75+(1.-smoothstep(.0,.028+fwidth(b76)*.7,abs(fract(b76)-.5)))*.42;
+     finish75*=.72+.55*cloud75;
+     finish75+=vec3(.15,.15,.155)*vein75*bounce75*(.15+.85*cloud75);
+     finish75+=vec3(.05)*edge75;
+   }else if(U.x>15.5&&U.x<16.5){
+     // 継ぎ目のない柾目の化粧板。U.y が 0 なら奥行き方向、1なら横方向へ木目を通す。
+     vec2 grain75=mix(face75b.yx,face75b,step(.5,U.y));
+     float fine75=texture2D(wood,grain75*vec2(.09,.83)).r;
+     float line75=sin(grain75.y*190.+7.*texture2D(wood,grain75*vec2(.05,.21)).g+2.*sin(grain75.x*.9));
+     finish75*=.86+.27*fine75+.045*line75*(1.-smoothstep(.25,.9,fwidth(grain75.y*190.)))+.04*fleck75;
+     finish75+=vec3(.045,.041,.034)*edge75;
+   }else if(U.x>16.5&&U.x<17.5){
+     // 青銅色のむら塗りの帯壁。
+     float patch76=texture2D(stone,face75b*vec2(.37,.51)).r+.6*texture2D(stone,face75b.yx*.93).g;
+     finish75*=.63+.50*patch76+.05*fleck75;
+     finish75+=vec3(.075,.070,.050)*edge75;
+   }else if(U.x>17.5&&U.x<18.5){
+     // 節のある杉板。幅約17cm、建物の長手に通す。節は板ごとに散らす。
+     float row75=axis75.y*6.;
+     float id75=floor(row75),aa76=fwidth(row75);
+     float rnd75=fract(sin(id75*43.17)*18317.17);
+     float gap76=(1.-smoothstep(.02,.06+.44*aa76,abs(fract(row75+.5)-.5)))*(1.-smoothstep(.2,.9,aa76));
+     vec3 cedar75=texture2D(wood,vec2(axis75.x*.21+rnd75*7.3,axis75.y*.71+rnd75)).rgb;
+     float cell76=axis75.x*1.55+rnd75*11.;
+     float pick75=fract(sin(floor(cell76)*91.7+id75*57.3)*43758.5);
+     vec2 knot76=vec2((fract(cell76)-.25-.5*pick75)*.645,(fract(row75)-.3-.4*fract(pick75*7.1))*.167);
+     float spot76=(1.-smoothstep(.006,.022,length(knot76*vec2(.72,1.))))*step(.34,pick75)*(1.-smoothstep(.18,.7,aa76));
+     finish75*=.76+.36*cedar75.r+.15*rnd75-.24*gap76;
+     finish75*=mix(vec3(1.),vec3(.40,.30,.24),spot76*.85);
+     finish75*=vec3(1.05,.985,.90);
+   }else if(U.x>18.5&&U.x<19.5){
+     // 擦れた灰紫のタイルカーペット。50cm角の目地はごく薄い。
+     vec2 tile76=axis75*2.;
+     float worn75=texture2D(stone,axis75*.47).r+.7*texture2D(stone,axis75.yx*vec2(1.3,.38)).g;
+     float speck75=texture2D(stone,axis75*3.1).b;
+     finish75=mix(vec3(.31,.285,.30),vec3(.60,.565,.555),smoothstep(.45,1.05,worn75+.14*(speck75-.4)))*col*facing75*bounce75;
+     vec2 seam76=1.-smoothstep(vec2(.004),vec2(.011)+fwidth(tile76),abs(fract(tile76+.5)-.5));
+     finish75*=1.+.10*fleck75-.05*max(seam76.x,seam76.y);
+   }else if(U.x>19.5&&U.x<20.5){
+     // 槌目の銅板。小さな凹みごとに反射の向きを変える。
+     vec2 dent75=face75b*vec2(30.,30.);dent75.x+=.5*mod(floor(dent75.y),2.);
+     vec2 bowl75=fract(dent75)-.5;float close76=1.-smoothstep(.3,1.2,fwidth(dent75.x));
+     vec3 bent75=normalize(n+vec3(bowl75.x,bowl75.y,-bowl75.x)*.20*close76);
+     vec3 mirror75=reflect(-view,bent75);
+     finish75*=.80+.42*smoothstep(-.5,.8,mirror75.y)+.10*fleck75;
+     finish75+=vec3(.62,.34,.15)*pow(max(0.,dot(mirror75,normalize(vec3(.35,-.25,-.8)))),7.)*.34+vec3(.10,.05,.02)*edge75;
+   }else if(U.x>21.5){
+     // 土色の平滑な舗装。写真06・07に板目はなく、細かな骨材と広い色むらだけが見える。
+     float broad75=texture2D(stone,loc75*.083).r,grit75=texture2D(stone,loc75*1.7).g;
+     finish75*=.90+.20*broad75+.10*(grit75-.4)+.10*fleck75;
+     finish75+=vec3(.030,.026,.020)*edge75;
+   }else if(U.x>20.5){
+     // 赤い絨毯。金茶の蔓と小花を千鳥に散らす。図柄は写真5の密度に合わせた近似。
+     vec2 bloom75=axis75*6.4;bloom75.x+=.5*mod(floor(bloom75.y),2.);
+     vec2 petal75=fract(bloom75)-.5;float seed76=fract(sin(dot(floor(bloom75),vec2(12.9,78.2)))*43758.5);
+     float turn76=atan(petal75.y,petal75.x)+6.28*seed76,near76=1.-smoothstep(.25,.9,fwidth(bloom75.x));
+     float flower75=1.-smoothstep(.0,.05,length(petal75)-(.13+.065*cos(5.*turn76)));
+     float vine75=1.-smoothstep(.03,.075,abs(petal75.y-.27*sin(6.283*petal75.x+seed76)));
+     finish75=mix(finish75*(.86+.3*fleck75),vec3(.52,.36,.15)*facing75*bounce75,mix(.17,max(flower75*.85,vine75*.5),near76));
+   }
    float leg75=smoothstep(.0,.32,height75);
    if(height75>.009&&height75<.32)finish75*=.74+.26*leg75;
    float external75=U.x>4.5&&U.x<5.5||U.x>9.5&&U.x<10.5?0.:.11+.09*open75;
    if(U.x>7.5&&U.x<8.5)external75=.035;
+   if(U.x>13.5&&U.x<14.5)external75=0.;
+   if(U.x>14.5)external75*=.5;
    result=mix(finish75,result,external75);
    if(any(isnan(result))`)
- return function part(label,instances=null,alpha=1){
+ // turn を立てると建物の軸 (a,b) で受け取り、せん断ではなく回転で u,z へ移す。
+ return function part(label,instances=null,alpha=1,turn=false){
+  const C=Math.cos(tilt),S=Math.sin(tilt)
   const pos=[],colors=[],uv=[],ix=[]
   let integral=true
   function quad(a,b,c,d,t,k=0){
    const n=pos.length/3
    for(const q of [a,b,c,d]){
-    pos.push(q[0],q[1],q[2]+(instances?0:q[0]*.06235))
+    if(turn&&!instances)pos.push(q[0]*C-q[2]*S,q[1],q[0]*S+q[2]*C)
+    else pos.push(q[0],q[1],q[2]+(instances?0:q[0]*.06235))
     colors.push(t>>16,(t>>8)&255,t&255)
     const x=q[4]??k,y=q[3]??1
     if(integral&&(!Number.isInteger(x)||!Number.isInteger(y)))integral=false
@@ -162,6 +249,26 @@ export function fittings(parent,light){
   function tube(u,v,b,h,r,t,n=12,k=0){
    const p=(i,y)=>[u+r*Math.cos(2*Math.PI*i/n),y,v+r*Math.sin(2*Math.PI*i/n)]
    for(let i=0;i<n;i++)quad(p(i,b),p(i,h),p(i+1,h),p(i+1,b),t,k)
+  }
+  // 二点を結ぶ角材。w は水平方向、d はそれと直交する方向の太さ。
+  function beam(a,b,w,d,t,k=0){
+   const x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],m=Math.hypot(x,y,z)||1,D=[x/m,y/m,z/m]
+   const l=Math.hypot(D[0],D[2]),R=l>.001?[-D[2]/l,0,D[0]/l]:[1,0,0]
+   const N=[D[1]*R[2]-D[2]*R[1],D[2]*R[0]-D[0]*R[2],D[0]*R[1]-D[1]*R[0]]
+   const p=(e,i,j)=>[0,1,2].map(q=>(e?b:a)[q]+R[q]*w*.5*i+N[q]*d*.5*j)
+   const ring=[[-1,-1],[1,-1],[1,1],[-1,1]]
+   for(let i=0;i<4;i++){const [e,f]=ring[i],[g,h]=ring[(i+1)%4];quad(p(0,e,f),p(0,g,h),p(1,g,h),p(1,e,f),t,k)}
+   for(const e of [0,1])quad(...ring.map(([i,j])=>p(e,i,j)),t,k)
+  }
+  // 平面の折線に沿う面と、角の丸い天板。
+  function wall(path,y,Y,t,k=0){for(let i=1;i<path.length;i++){const [a,b]=path[i-1],[A,B]=path[i];quad([a,y,b],[A,y,B],[A,Y,B],[a,Y,b],t,k)}}
+  function slab(path,y,Y,t,k=0,edge=t,e=k){
+   const c=path.reduce(([a,b],[x,z])=>[a+x/path.length,b+z/path.length],[0,0])
+   for(let i=0;i<path.length;i++){
+    const [a,b]=path[i],[A,B]=path[(i+1)%path.length]
+    quad([c[0],Y,c[1]],[a,Y,b],[A,Y,B],[c[0],Y,c[1]],t,k);quad([c[0],y,c[1]],[a,y,b],[A,y,B],[c[0],y,c[1]],edge,e)
+    quad([a,y,b],[A,y,B],[A,Y,B],[a,Y,b],edge,e)
+   }
   }
   function finish(){
    const g=new T.BufferGeometry()
@@ -206,9 +313,9 @@ export function fittings(parent,light){
     mesh=new T.InstancedMesh(g,m,instances.length)
     const transform=new T.Matrix4(),color=new T.Color()
     for(let i=0;i<instances.length;i++){
-     const [u,y,v,a,t,pitch=0]=instances[i],c=Math.cos(a),s=Math.sin(a),b=Math.cos(pitch),d=Math.sin(pitch)
-     const z=c-.06235*s
-     transform.set(c,s*d,-s*b,u,0,b,d,y,s+.06235*c,-z*d,z*b,v+.06235*u,0,0,0,1)
+     const [u,y,v,a0,t,pitch=0]=instances[i],a=a0+(turn?tilt:0),c=Math.cos(a),s=Math.sin(a),b=Math.cos(pitch),d=Math.sin(pitch)
+     const z=turn?c:c-.06235*s,[U,Z]=turn?local(u,v):[u,v+.06235*u]
+     transform.set(c,s*d,-s*b,U,0,b,d,y,turn?s:s+.06235*c,-z*d,z*b,Z,0,0,0,1)
      mesh.setMatrixAt(i,transform)
      if(t!==undefined)mesh.setColorAt(i,color.setHex(t).convertLinearToSRGB())
     }
@@ -218,6 +325,6 @@ export function fittings(parent,light){
    mesh.name='E12 '+label
    attachDetail(parent,mesh)
   }
-  return {quad,box,tube,finish}
+  return {quad,box,tube,beam,wall,slab,finish}
  }
 }

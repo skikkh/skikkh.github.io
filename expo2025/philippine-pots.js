@@ -127,7 +127,7 @@ function stalk(seed){
   const t=i/9,p=path(t),r=.0107-.0077*t
   for(let j=0;j<5;j++){
    const a=turn*j/5
-   const b=put(p[0]+cos(a)*r,t,p[2]+sin(a)*r,.493,.438,.284,.81+t*.25)
+   const b=put(p[0]+cos(a)*r,t,p[2]+sin(a)*r,.231,.182,.175,.88+t*.31)
    const d=j===4?b-4:b+1
    if(i)quad(prev+j,b,d,prev+(j+1)%5)
   }
@@ -291,7 +291,10 @@ export function philippinePots(scene,light,ring){
      result+=col*vec3(1.39,1.21,.735)*light09*power*mix(1.,.235,culm09);
      result+=col*vec3(.166,.195,.131)*(1.-power);
      float node09=abs(fract((P.y-.64)*4.3+line09*.52)-.5);
-     result*=1.-culm09*.31*(1.-smoothstep(.015,.044,node09));
+     // 4月26日の接写。黒褐色の稈は葉より暗く、節の縁にだけ空色の反射がある。
+     float ring09=1.-smoothstep(.006,.016,abs(node09-.022));
+     result*=1.-culm09*.64*(1.-smoothstep(.011,.029,node09));
+     result+=culm09*vec3(.159,.188,.236)*(.38+ring09+.34*n.x*n.x)*(1.-.72*power);
    }else{
      result*=.56+.44*smoothstep(.014,.145,P.y);
      vec2 to09=P.xz-vec2(202.49118,-55.851433);
@@ -299,12 +302,35 @@ export function philippinePots(scene,light,ring){
      float u09=dot(to09,vec2(-.210205354,-.977657256));
      float spill09=.19+.81*pow(abs(cos(1.96*u09)),3.);
      result+=(vec3(.184,.089,.048)+vec3(1.,.878,.813)*front09*spill09)*power*col;
-     // 協会3秒の手前列。石と石の間にも細かい砕石が見える。
-     vec2 pq09=P.xz-vec2(204.612806,-76.893374);
-     float depth09=dot(pq09,vec2(.97822,-.20758));
-     float run09=dot(pq09,vec2(.20758,.97822));
-     if(abs(depth09)<.258&&run09>.545&&run09<5.875&&P.y>.6405&&P.y<.648&&n.y>.95){
-       result+=vec3(.318,.294,.263)*(.55+grainRough)*(.92-.53*power);
+     // 1_07の複数の鉢口。前面の二列と入口の左右に折り返す列。奥の隠れた鉢端の天端は変えない。
+     if(P.y>.6405&&P.y<.648&&n.y>.95){
+       vec2 pq09=P.xz-vec2(204.612806,-76.893374);
+       float depth09=dot(pq09,vec2(.97822,-.20758));
+       float run09=dot(pq09,vec2(.20758,.97822));
+       bool mouth09=depth09> -1.09&&(run09<6.||run09>13.23);
+       bool end09=depth09> -3.52&&((run09>4.52&&run09<5.98)||(run09>13.21&&run09<14.73));
+       if(mouth09||end09){
+         // 向きの違う角礫とその間の隙間。鉢口の高さで限定し、陶器の側面や根を塗らない。
+         vec2 cell09=vec2(depth09,run09)*vec2(17.6,16.2);
+         cell09+=.081*vec2(cos(5.2*cell09.y),sin(3.2*cell09.x));
+         vec2 pick09=vec2(0.);
+         float near09=9.,next09=9.,size09=0.;
+         for(int j09=-1;j09<=1;j09++)for(int i09=-1;i09<=1;i09++){
+           vec2 tile09=floor(cell09)+vec2(float(i09),float(j09));
+           vec3 grain09=fract(tile09.xyx*vec3(.1031,.103,.0973));
+           grain09+=dot(grain09,grain09.yzx+33.33);
+           vec3 hash09=fract((grain09.xxy+grain09.yzz)*grain09.zyx);
+           vec2 gap09=tile09+.113+hash09.xy*.774-cell09;
+           float d09=dot(gap09,gap09);
+           if(d09<near09){
+             next09=near09;near09=d09;pick09=gap09;size09=hash09.z;
+           }else next09=min(next09,d09);
+         }
+         float bevel09=smoothstep(.008,.113,next09-near09);
+         float facet09=step(abs(pick09.x),abs(pick09.y))*.143+.217*pick09.x-.229*pick09.y;
+         float stone09=(.24+.76*bevel09)*(.283+.277*size09+facet09);
+         result+=vec3(.749,.873,.994)*(stone09+.13*grainRough)*(.918-.54*power);
+       }
      }
      if(col.r>1.54*col.g)result+=col*.18*(1.-power);
    }
