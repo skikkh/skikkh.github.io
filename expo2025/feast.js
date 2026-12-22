@@ -1,3 +1,5 @@
+import {feastCase} from './feast-case.js'
+import {counterSigns,counterLocation} from './feast-displays.js'
 import {firstPrint} from './panel-print.js'
 import * as T from './lib/three.module.min.js'
 import {ornament} from './ornament.js'
@@ -263,7 +265,8 @@ function dais(S,block){
 function awnings(S,block){
   const {box,metal,pipe}=S
   const tarp=ornament(S,'仮設天幕・庇のたわみ',S.light.material(14,null,[1,1,1],true))
-  for(let x of [6.589,14.802]){
+  // 食見本と出口札のある写真では、白テントは入口側だけ。
+  for(let x of [6.589]){
     for(let sign of [-1,1])for(let dir of [-1,1]){
       const px=x+1.928*sign,pz=2.465+1.123*dir
       block(px,pz,px,pz,.197)
@@ -285,7 +288,7 @@ function awnings(S,block){
   }
   tarp.end()
   const chain=ornament(S,'待機列の白い鎖')
-  for(let x of [4.217,8.957,12.425,17.153]){
+  for(let x of [4.217,8.957,12.425]){
     for(let i=0;i<3;i++){
       const z=.658+1.739*i
       pipe(x,.499,z,.323,.026,.323,0xd8d8d6)
@@ -311,60 +314,31 @@ function room(S){
   `,10,true)
   const paint=meshBatch(S,palette)
   const tube=meshBatch(S,palette,new T.CylinderGeometry(.5,.5,1,18))
-  paint(10.624,.451,-6.205,17.606,.046,12.451,0xf9ecda)
-  paint(10.618,4.912,-6.281,17.794,.124,12.43,0xafaba2)
-  paint(10.591,2.619,-12.408,17.764,4.49,.14,0x8b633f)
-  // 軽天と吊りボルト。天井を発光板にはしない。
-  for(let i=0;i<8;i++){
-    const z=-.83-1.51*i
-    paint(10.53,4.61,z,17.311,.166,.104,0xc5c5c6)
-    pipe(10.529,4.319,z-.286,.138,17.289,.138,0x8f877a,0,0,pi/2)
-    lens(10.581,4.523,z,16.369,.037,.067,0xffedca)
-    for(let j=0;j<8;j++)metal(2.63+2.15*j,4.728,z,.016,.347,.016,iron)
+  // 平面図上の通路と両側の区画。額と同じ回転角で、斜めの外壁からはみ出さない範囲。
+  const yaw=-Math.atan2(44,281)
+  function run(u,v,h,w,t,l,col,draw=paint){
+    const [x,z]=counterLocation(u,v)
+    draw(x,h,z,w,t,l,col,yaw)
   }
-  for(let i=0;i<3;i++){
-    const x=4.909+i*5.733
-    paint(x,1.012,-11.503,5.706,1.06,1.116,0xaa784f)
-    paint(x,1.553,-11.408,5.723,.101,1.289,0xe5c598)
-    paint(x,3.911,-11.897,5.714,1.805,.82,[0x774733,0x784531,0x314652][i])
-    for(let j=0;j<4;j++){
-      const u=x+(j-1.5)*1.311
-      paint(u,3.34,-11.19,1.225,.752,.132,0x22252a)
-      // 奥のメニュー表示は発光色だけを残す。
-      lens(u,3.34,-11.116,1.147,.648,.032,[0x96defd,0xffdb95,0xff936f,0x6b9fe7,0xfac690][(i*4+j)%5])
-      for(let n=0;n<3;n++)paint(u+.227,3.481-.131*n,-11.09,.44,.041,.012,0xfdfbe0)
-      S.unit(u-.204,3.352,-11.081,.508,.017,.508,menuTint(i,j),0,pi*.5)
-      paint(u,2.941,-11.82,.024,2.23,.356,0x54534d)
-      lens(u,2.946,-11.527,1.241,.031,.18,0xffebb2)
-      for(let n=0;n<5;n++)paint(u+.168*(n-2),1.669,-11.531,.14,.173,.272,[0xad2922,0x916d43,0xcbaf67,0xe2ddd6][n%4])
-    }
+  paint(10.194,.451,-1.659,17.461,.046,3.47,0xb0a58f)
+  paint(10.194,4.913,-1.659,17.461,.116,3.47,0x363337)
+  run(291,190,.45,17.72,.048,23.58,0xb5ab99)
+  run(291,190,4.91,17.72,.114,23.58,0x2b292c)
+  run(290,190,.478,2.147,.005,14.571,0x4b889e)
+  run(466,197,2.648,7.598,4.36,.064,0x59432b)
+  for(const u of [187,381]){
+    const [x,z]=counterLocation(u,190)
+    tube(x,.484,z,4.03,.007,4.03,0x918573)
+    tube(x,.49,z,3.68,.007,3.68,0xd3c3ab)
   }
-  function menuTint(i,j){return [0xff824f,0xffb353,0xace0ac][(i+j)%3]}
-  for(let j=0;j<3;j++)for(let i=0;i<8;i++){
-    const x=3.784+i*1.899,z=-3.317-j*2.374
-    if(Math.abs(x-9.46)<.63||Math.abs(x-13.41)<.59)continue
-    tube(x,.504,z,.453,.059,.453,0x171616)
-    tube(x,1.013,z,.103,1.028,.103,0x232228)
-    tube(x,1.588,z,.849,.068,.849,0xe5ad6a)
-    tube(x,1.544,z,.711,.026,.711,0x93644b)
+  for(let i=0;i<14;i++){
+    const u=128+23*i
+    run(u,190,4.708,16.561,.166,.104,0x322f30)
+    run(u,190,4.557,16.369,.037,.067,0x625b54)
+    for(const v of [124,190,256])run(u,v,4.558,.202,.028,.186,0xffedca,lens)
   }
-  const lantern=ornament(S,'吊り提灯の和紙',brushed(S,[.943,.885,.739],`
-      float hoopF=abs(fract(localP.y*28.)-.5);
-      base*=.959+.098*sampleGrit.b-.151*(1.-smoothstep(.012,.074+fwidth(localP.y*28.),hoopF));
-    `,'result=result*.284+base*vec3(1.52,1.367,1.127)*(.659+.341*sat(dot(n,view)));',10))
-  for(let [cx,cz]of [[5.227,-3.717],[10.492,-4.66],[15.172,-3.12]]){
-    for(let i=0;i<20;i++){
-      const a=i*tau/20
-      const x=cx+1.617*cos(a),z=cz+1.138*sin(a),y=3.388+(i%2)*.407
-      pipe(x,(4.712+y)*.5,z,.016,4.712-y,.016,iron)
-      for(let s of [-1,1])tube(x,y+.31*s,z,.217,.071,.217,0x272327)
-      lantern.grid(11,7,(u,v)=>{
-        const r=.101+.068*Math.pow(sin(v*pi),.342)
-        return [x+r*cos(tau*u),y-.286+.572*v,z+r*sin(tau*u)]
-      },snow,true)
-    }
-  }
-  lantern.end()
+  // 屋根の演出物と映像を分離。柱の液晶に重なる旧三連提灯と仮のメニュー列は残さない。
+  counterSigns(S,paint)
   paint.add();tube.add()
   for(let i=0;i<6;i++){
     let x=4.246+2.337*i
@@ -405,26 +379,25 @@ function hall(S,block,panels){
     }
   }
   glass.add()
-  // 庇、天井、奥行きのある陳列棚、提灯の列
+  // 庇、天井、店頭と柱の液晶
   metal(10.127,2.951,.387,13.718,.087,1.137,0x858082)
   for(let j=0;j<13;j++)metal(3.544+1.105*j,2.894,.382,.029,.032,1.093,iron)
   room(S)
   block(0,.055,18.956,.055,.231)
-  for(let x of [2.644,17.841]){
+  for(let x of [17.841]){
     box(x,1.668,.208,1.32,2.017,.035,red)
     for(let y of [.709,2.619])pipe(x,y,.211,.041,1.438,.041,silver,0,0,pi/2)
     print('宴',V(x,1.572,.232),forward,.86,.616,.008,panels)
-    print('U T A G E',V(x,1.34,.238),forward,.83,.103,.008,panels)
+    print('U T A G E',V(x,2.071,.238),forward,.83,.103,.008,panels)
     block(x-.62,.219,x+.62,.219)
   }
   const redFin=ornament(S,'軒先の紅い暖簾',S.light.material(5,null,[1,1,1],true))
-  for(let j=0;j<26;j++){
-    const x=3.281+.524*j
-    redFin.grid(8,5,(t,b)=>[x+.513*t,2.903-.574*b+.023*sin(t*6+j)*b,.793+(.025+.025*b)*sin(9*t+5*j)],(t,b)=>[.747+.051*cos(9*t+5*j),.062,.104])
+  // 開幕6日目の中継37秒・61秒。紅い5群の中央に白抜きのUTAGE。
+  for(const [x,w]of [[3.305,2.471],[5.91,2.635],[8.663,3.211],[12.011,2.39],[14.553,2.835]]){
+    redFin.grid(40,6,(t,b)=>[x+w*t,2.913-.733*b+.004*sin(t*43+x)*b,.793+(.013+.009*b)*sin(34*t+x)],(t,b)=>[.706+.038*cos(31*t+x),.052,.104])
   }
   redFin.end()
-  print('U T A G E',V(10.256,2.411,.862),forward,3.275,.372,.015,panels)
-  print('ORA 外食パビリオン',V(1.051,3.052,.021),forward,1.846,.154,.038,S.light.material(5,null,[.151,.132,.137]))
+  feastCase(S,block)
   for(const x of [4.828,8.142,11.762,15.421]){
     lens(x,2.881,.29,1.788,.028,.074,0xffe8ba)
     beam(x,2.754,.444,1.286,[1.878,1.541,1.122],4.198,.697,[0,-.831,.261],.077)

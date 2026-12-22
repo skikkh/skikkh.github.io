@@ -197,22 +197,100 @@ function gravel(scene,group,material,ground){
    [260.21,-26.62,.24],[260.62,-25.47,.22],[260.49,-24.79,.19],[259.96,-24.35,.24],
    [258.96,-23.98,.21],[257.83,-23.64,.22],[256.37,-23.19,.18],[254.48,-23.45,.21],
    [252.87,-23.79,.21],[252.18,-24.44,.2]],false)
- // アメリカ館側、5125秒。植込みが座板の背後に迫る西縁だけ。ほかの面へ延ばさない。
- strip([[237.8,-47.86,.19],[237.93,-48.48,.23],[238.24,-49.27,.27],[238.39,-49.7,.26],
-   [238.57,-50.14,.23],[238.8,-50.84,.22],[239.15,-51.41,.27],[239.42,-52.12,.25],
-   [239.53,-52.87,.25],[239.56,-53.33,.23],[239.55,-53.98,.22],[239.71,-54.28,.19]],false)
+ // 5129.21秒の外角と見切りを座板・脚から投影。外側XZ、内側XZの順。
+ // 北縁は5130.97・5131.44秒と06OC95894Bを併用して曲がる所まで。
+ const rim=[
+   [237.707,-47.88,237.893,-47.84],[237.82,-48.52,238.04,-48.44],
+   [238.111,-49.316,238.369,-49.224],[238.269,-49.747,238.511,-49.653],
+   [238.463,-50.183,238.677,-50.097],[238.696,-50.882,238.904,-50.798],
+   [239.025,-51.468,239.275,-51.352],[239.247,-52.164,239.537,-52.076],
+   [239.318,-52.876,239.619,-52.834],[239.463,-53.896,239.806,-53.862],
+   [239.614,-54.87,239.94,-54.552],[240.188,-54.89,240.459,-54.557],
+   [241.41,-55.032,241.472,-54.733],[242.13,-55.231,242.16,-54.94],
+   [242.642,-55.268,242.626,-55.013],[243.012,-55.132,242.906,-54.877]
+ ]
+ let last,lip
+ for(let j=1;j<rim.length;j++){
+   const a=rim[j-1],b=rim[j]
+   const length=(i)=>Math.hypot(b[i]-a[i],b[i+1]-a[i+1])
+   const steps=Math.ceil(Math.max(length(0),length(2))/.057)
+   for(let k=j===1?0:1;k<=steps;k++){
+     const q=a.map((v,i)=>v+(b[i]-v)*k/steps),row=[]
+     for(let i=0;i<=6;i++){
+       const f=i/6,x=q[0]+(q[2]-q[0])*f,z=q[1]+(q[3]-q[1])*f
+       const y=ground(x,z)+.005+rand()*.018+f*.006
+       const s=Math.floor(148+rand()*57+8*(i!==6))
+       row.push(edge.point(V(x,y,z),((s+9)<<16)|((s+4)<<8)|s))
+     }
+     if(last)for(let i=0;i<6;i++)edge.ids.push(last[i],last[i+1],row[i],last[i+1],row[i+1],row[i])
+     last=row
+     const x=q[2],z=q[3],y=ground(x,z),w=.007/Math.hypot(x-q[0],z-q[1])
+     const pos=(r,h,s)=>edge.point(V(x+r*(x-q[0]),y+h,z+r*(z-q[1])),s,1)
+     const now=[pos(0,-.003,0x625e56),pos(0,.031,0xaaa59b),pos(w,.031,0xc6c1b7),pos(w,-.003,0x59544c)]
+     if(lip)for(let i=0;i<3;i++)edge.ids.push(lip[i],lip[i+1],now[i],lip[i+1],now[i+1],now[i])
+     lip=now
+   }
+ }
  return edge.mesh(group,scene.getObjectByName('光の広場・植え込みの砂利')?.material||material,'ベンチの背後・白い敷き砂利')
 }
 
-export function hikariSeats(scene,light,ground,wood){
+// 協会167・168と会期映像5127.16秒。上面から側面へ木目を回し、木口を区別する。
+// 米国館向かいの1台だけ前縁の濃い斑を逆投影。ほかの板の細かな木目と節は近似。
+function planks(light){
+ const mat=light.material(5,null,[.623,.519,.458])
+ const varying='varying vec4 plank;\n'
+ mat.vertexShader=varying+mat.vertexShader.replace('  U=uv;',`  U=uv;
+   plank=vec4(position,0.);
+   #ifdef USE_INSTANCING
+     plank.w=float(gl_InstanceID);
+   #endif`)
+ mat.fragmentShader=varying+mat.fragmentShader.replace('if(U.x>8.){',`
+    vec2 cut=vec2(plank.x,plank.z-plank.y);
+    vec2 offset=fract(vec2(.63315,.35841)*(plank.w+1.));
+    float size=max(.0003,max(fwidth(cut.x),fwidth(cut.y)));
+    float endFace=smoothstep(.890,.895,abs(cut.x));
+    float band=1.-smoothstep(.009,.028,size);
+    float cell=floor(cut.x*3.16+offset.x);
+    vec3 rnd=fract((cell+6.+offset.y)*vec3(.587,.823,.359)+offset.x*vec3(.93,.57,.35));
+    vec2 eye=vec2((cell+.22+.56*rnd.x-offset.x)/3.16,(rnd.y-.5)*.165);
+    vec2 radius=vec2(.013,.0095)*(.73+.62*rnd.z);
+    if(abs(plank.w-147.)<.1&&cut.y>-.018&&cut.x<.47){
+      vec4 mark=cut.x<-.68?vec4(-.843,.019,.016,.012):
+        cut.x<-.47?vec4(-.517,.024,.017,.010):
+        cut.x<-.382?vec4(-.423,.062,.012,.010):
+        cut.x<-.24?vec4(-.340,-.004,.018,.008):
+        cut.x<-.069?vec4(-.137,.013,.016,.011):
+        cut.x<.085?vec4(.001,.035,.013,.008):
+        cut.x<.258?vec4(.170,.051,.014,.011):vec4(.346,.057,.014,.008);
+      eye=mark.xy;radius=mark.zw;
+    }
+    vec2 around=cut-eye;
+    float curl=exp(-dot(around*vec2(14.,36.),around*vec2(14.,36.)));
+    vec2 uvGrain=vec2(cut.x*.452,(cut.y+around.y*.72*curl)*1.68)+offset;
+    float endR=length(plank.yz+(offset-.5)*.087);
+    float rings=cos(endR*775.+3.*offset.x)*(1.-smoothstep(.001,.006,size));
+    uvGrain=mix(uvGrain,plank.yz*2.2+offset,endFace);
+    float fibre=dot(texture2D(wood,uvGrain).rgb,vec3(.27,.62,.11));
+    float knot=1.-smoothstep(.37,1.42,length(around/(radius+size*.23)));
+    float warm=.956+.112*offset.x;
+    float seam=1.-smoothstep(.039,.046,abs(plank.z))*.28*max(0.,n.y);
+    base*=mix((.330+1.26*fibre)*mix(vec3(1.),vec3(1.14,1.209,1.315),max(0.,n.y)),vec3(1.115,1.012,.966)*(.474+1.20*fibre+.062*rings),endFace);
+    base*=vec3(warm,1.,1.045-.074*offset.y)*(.93+.134*offset.y)*seam;
+    base*=1.-(1.-endFace)*band*(.475*knot+.056*curl);
+    gloss=.057;
+    if(U.x>8.){`)
+ return mat
+}
+
+export function hikariSeats(scene,light,ground){
  let group,edge,pending
  return p=>{
    const range=(p.x-275)**2+(p.z+12)**2+p.y*p.y,active=range<188**2
    if(!group&&active){
      group=new T.Group()
      group.name='光の広場・木製ベンチと植込みの放送設備'
-     const material=light.material(9,null,[1,1,1],true)
-     seats(group,wood,material,ground)
+     const material=light.material(10,null,[1,1,1],true)
+     seats(group,planks(light),material,ground)
      broadcast(group,light,ground)
      edge=gravel(scene,group,material,ground)
      pending=edge.material===material

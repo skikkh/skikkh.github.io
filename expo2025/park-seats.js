@@ -277,6 +277,14 @@ export function plantLevels(park){
 }
 
 export function alignParkTrees(trees){
+ // 米国館向かいの座板。旧4709・4711は4710から張る二側の枝に接続。
+ // 実測の各枝節が符号内に収まるよう登録原点を32cm移す。幹の実座標は維持。
+ const seatTree=trees[4710]
+ if(seatTree?.[0]===241.631&&seatTree[1]===-53.417){
+   seatTree[0]=241.311
+   seatTree[3]=-.432
+   seatTree[5]=.107
+ }
  // 06OC95883E。森東の傾斜案内板を誤認した幹を、裏の連続する幹の測点に戻す。
  const eastMap=trees[949]
  // 森北の両脚と重なった2本。06OC95882Eで天板より上まで連続する裏の2本の軸からの近似。

@@ -52,29 +52,40 @@ export function playGravel(T,scene,light){
    far.setIndex(new T.BufferAttribute(new Uint16Array(coarse),1))
    far.boundingSphere=near.boundingSphere
    const material=light.material(9,null,[1,1,1],true)
+   // 光の広場の砕石はゲートの器具照明や金属手すりの反射を受け持たない。
+   material.fragmentShader=material.fragmentShader
+     .replace('}else if(kind==8||kind==9){','}else if(kind==8){')
+     .replace('if((kind==9||kind==10)&&dist<31.){','if(kind==10&&dist<31.){')
    // 白い石の粒と隙間の見え方。実測上面へ描画する細部の近似で、石の個体数は示さない。
    const anchor='float lambert=sat(dot(n,sun));'
    material.fragmentShader=material.fragmentShader.replace(anchor,`
-     if(dist<10.){
-       vec2 coarse=P.xz*vec2(23.4,25.6);
+     if(dist<9.8&&U.x<.5){
+       vec3 grit=texture2D(grain,P.xz*.569).rgb-.49;
+       vec2 coarse=P.xz*vec2(29.,32.)+grit.rg*.84;
        vec2 cell=floor(coarse),q=fract(coarse);
        float best=8.,nextRock=9.,shade=.5;
-       vec2 offset=vec2(.0);
+       vec2 offset=vec2(0.);
        for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
          vec2 b=vec2(float(i),float(j));
          vec3 v=fract((cell+b).xyx*vec3(.2197,.1891,.1687));
          v+=dot(v,v.zxy+31.064);
          vec3 r=fract((v.xyx+v.yzz)*v.zyx);
-         vec2 f=q-(b+.13+.74*r.xy);
-         float d=dot(f,f);
+         vec2 f=q-(b+.06+.88*r.xy);
+         vec2 facet=vec2(f.x+f.y*(r.z-.5)*.75,f.y*(.82+.41*r.y));
+         float d=dot(facet,facet);
          if(d<best){
-           nextRock=best;best=d;shade=r.z;offset=f;
+           nextRock=best;best=d;shade=r.z;offset=facet;
          }else nextRock=min(nextRock,d);
        }
-       float f=1.-smoothstep(4.6,10.,dist);
-       float crevice=smoothstep(.012,.128,nextRock-best);
-       base*=mix(1.,(.63+.627*crevice)*(.685+.61*shade),f);
-       n=normalize(n+vec3(offset.x,0.,offset.y)*(.88*f*crevice));
+       float f=1.-smoothstep(3.,9.8,dist);
+       float shape=best+.36*max(0.,.26-nextRock+best);
+       float top=1.-smoothstep(.085,.273+.091*shade,shape);
+       float rim=smoothstep(.009,.135,nextRock-best);
+       float lightness=(.565+.385*top+.32*rim)*(.701+.646*shade);
+       base*=mix(vec3(1.),vec3(1.09,1.02,.96)+(.17-shade)*vec3(.02,.051,-.15),f);
+       base*=mix(1.,lightness*(.89+.64*grit.b),f);
+       gloss=.047;
+       n=normalize(n+vec3(offset.x+grit.g,.0,offset.y+grit.b)*(f*(.98+.63*rim)));
      }
    `+anchor)
    mesh=new T.Mesh(far,material)
@@ -113,5 +124,40 @@ export function playSoil(cells,key){
    extra.set(spans,n)
    t.banks=extra
    t.playRim=true
+ }
+}
+
+// 米国館向かい。砕石の下から舗装へはみ出した土を止め、縁の内側に低層を足す。
+// 5128.84〜5131.44秒・06OC95894B。幅と色、手前の褐色の小株の姿は近似。
+export function playHedge(cells,key,ground){
+ for(let u=1195;u<=1215;u++)for(let v=-277;v<=-264;v++){
+   const x=u*.2,z=v*.2
+   const outer=x<240.19?-54.87:x<241.41?-54.89-.116*(x-240.19):
+     x<242.13?-55.032-.276*(x-241.41):x<242.64?-55.231-.072*(x-242.13):-55.268+.37*(x-242.64)
+   if(x>=239.614-.147*(z+54.87)+.087&&z>=outer+.091)continue
+   const a=Math.floor(u/40),b=Math.floor(v/40),t=cells.get(key(a,b))
+   if(t?.interior)t.interior[(v-b*40)*40+u-a*40]=2
+ }
+ const planted=[
+   [239.925,-54.027,.154,.786,1.51,.67,1.64],
+   [240.014,-54.109,.207,.813,.27,.82,1.47],
+   [239.953,-53.883,.189,.597,.84,.74,1.42],
+   [240.131,-53.907,.208,.742,.44,1.12,1.11],
+   [240.315,-54.118,.186,.648,1.36,.95,.98],
+   [240.328,-53.542,.293,.779,2.55,1.03,.93],
+   [240.167,-53.339,.271,.729,.17,1.19,1.02],
+   [240.192,-53.139,.23,.676,1.82,1.06,.92],
+   [240.106,-54.362,.094,.165,.89,.81,1.13],
+   [240.376,-54.367,.126,.242,2.31,.85,1.17],
+   [240.698,-54.462,.096,.231,1.45,.78,1.19],
+   [240.911,-54.521,.114,.18,2.4,1.02,1.08],
+   [241.239,-54.481,.11,.283,.17,.93,1.07],
+   [241.414,-54.544,.127,.223,1.88,1.21,1.06]
+ ]
+ for(const [x,z,w,h,a,v,c]of planted){
+   const t=cells.get(key(Math.floor(x/8),Math.floor(z/8)))
+   if(!t||t.shadowOnly)continue
+   const y=ground(x,z)
+   ;(t.bank??=[]).push(x,y-.008,z,w,h+.008,a,v,c,+(h>.32))
  }
 }

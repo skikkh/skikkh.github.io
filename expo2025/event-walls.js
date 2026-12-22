@@ -1,3 +1,4 @@
+import {westStairMenu} from './ring-west-menu.js'
 import {tableRow} from './waterside-tables.js'
 import {addShinePorch} from './shine-porch.js'
 import {coolSeats} from './cool-spot-interior.js'
@@ -650,18 +651,17 @@ function westShop({meshes,local,quad,face,info}){
 }
 // 120。公式RL-out29の入口右と、RL-out33の階段横。立体店名と店舗の躯体は既設。
 function westRingShopPrint(meshes,light,frame,venue){
+  westStairMenu(meshes,light,frame,venue)
   const xyz=[],uv=[]
   function sheet(left,right,bottom,top,z,x,y,w,h){
     for(const i of [0,1,2,2,3,0]){
       const s=i===1||i===2?1:0,t=i>1?1:0,u=s?right:left
       xyz.push(u,t?top:bottom,z(u))
-      uv.push((x+1+s*(w-2))/1024,1-(y+1+(1-t)*(h-2))/960)
+      uv.push((x+1+s*(w-2))/1024,1-(y-479+(1-t)*(h-2))/480)
     }
   }
   // 左から右に局所Xが減る。既存の前面より外に置く。
   const glass=x=>10.846+.00633*x-.043
-  const wall=x=>-16.008+.00633*(x-25.112)-.064
-  sheet(27.18,22.94,.38,2.39,wall,0,0,1024,480)
   sheet(-69.22,-69.84,1.09,1.91,glass,0,480,152,196)
   sheet(-69.15,-69.97,.73,1.03,glass,0,680,190,68)
   sheet(-69.44,-69.95,.38,.7,glass,0,752,130,80)
@@ -677,56 +677,19 @@ function westRingShopPrint(meshes,light,frame,venue){
   const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
   tex.anisotropy=4
   const m=new T.Mesh(geo,mat)
-  m.name='リング西店舗・階段横の料理と入口の掲示'
+  m.name='リング西店舗・入口の掲示'
   m.position.copy(frame.position);m.rotation.copy(frame.rotation)
   m.onBeforeRender=(_r,_s,_c,_g,material)=>{
     if(material!==mat||tex.image)return
     const canvas=document.createElement('canvas')
-    canvas.width=1024;canvas.height=960
+    canvas.width=1024;canvas.height=480
     const c=canvas.getContext('2d',{alpha:false})
     function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
     function oval(x,y,w,h,color,a=0){
       c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,a,0,Math.PI*2);c.fill()
     }
-    const brown='#593026',gold='#d58c38',ivory='#fff9df',red='#ad2735'
-    box(0,0,1024,960,'#26242a')
-    // 褐色枠、白い縦5区画。写真の皿と揚げ物の並びだけを作図する。
-    box(6,7,1012,465,'#602820')
-    for(let j=0;j<5;j++)box(19+198*j,26,191,432,j===2?'#fbf7ef':'#fffdf4')
-    function dish(x,y,color,kind){
-      oval(x,y+9,85,49,'#d5c1a9')
-      oval(x,y,85,48,ivory)
-      oval(x,y,74,40,color)
-      for(let j=0;j<8;j++){
-        const a=j*2.4+x*.011+y*.03,r=18+j*5,u=x+r*Math.cos(a),v=y+(.35+.09*kind)*r*Math.sin(a)
-        oval(u,v,17,11,kind===0?(j%2?'#d2a34c':'#87502a'):kind===1?(j%2?'#edcb78':'#e5a654'):(j%2?'#c38540':'#80442d'),a)
-        oval(u-4,v-4,7,3,'#ffdf9f91',a)
-      }
-      for(let j=0;j<4;j++)oval(x+36+j*5,y-20+j*7,9,4,'#73903a',j)
-    }
-    dish(114,105,'#bf6735',1);box(34,199,160,104,'#513429')
-    for(let j=0;j<7;j++){
-      oval(53+20*j,249+6*Math.sin(j),14,37,j%2?'#c9813c':'#9d4a26',.25)
-      oval(48+20*j,228,9,6,'#e5bb6a')
-    };dish(114,396,'#d4aa66',1)
-    for(let j=0;j<3;j++){
-      const x=310,y=101+j*139
-      oval(x,y+22,74,27,'#ead6b6')
-      for(let k=0;k<3;k++){
-        const u=x+(k-1)*27,v=y-8+(k%2)*16
-        oval(u,v,23,47,j===2?brown:gold,.83)
-        oval(u-4,v-6,13,38,j===2?'#986137':'#f6b34e',.83)
-      }
-    }
-    dish(511,276,'#8d4b29',2)
-    for(let j=0;j<4;j++){
-      box(438+j*39,356,27,78,j%2?'#e7ad5c':'#94a559')
-      box(436+j*39,351,31,9,'#ebdebc')
-    }
-    dish(709,108,'#562c27',2);box(626,199,161,109,'#362024')
-    for(let j=0;j<4;j++)oval(649+j*38,251,18,47,'#89502b',.25)
-    for(let j=0;j<5;j++)oval(657+23*j,216+14*(j%2),14,6,'#a77238',.42);dish(709,394,'#9e4f24',2)
-    dish(906,95,'#aa753c',1);dish(906,240,'#d3bb86',1);dish(906,393,'#8e4926',0)
+    const red='#ad2735'
+    c.translate(0,-480);box(0,480,1024,480,'#26242a')
     // 入口の赤い見出し、白い小掲示、隣の赤と青の大判。本文と人物の細部は判読保留。
     box(0,480,152,196,'#e7e4e0');box(0,480,152,52,red)
     box(0,680,190,68,'#eae9e5');box(95,680,3,68,'#6a6765')

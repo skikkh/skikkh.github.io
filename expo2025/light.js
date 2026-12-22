@@ -1,3 +1,4 @@
+import {eastWalkFields,woodsPaving} from './woods-paving.js'
 import {surfaceCache} from './surface-part.js'
 import {shellJoints} from './globe-surfaces.js'
 import {westFinish} from './west-court.js'
@@ -215,7 +216,7 @@ uniform bool mapped,measuredWest;
 `+localLight+reflectiveInterface+residualDrops+stains+timberShader+microSurface+lighting+wallLight+displayFilter()+`
 
 #ifdef PAVING
-int eastCourt(ivec2 cell){
+${paving&&!film?woodsPaving:''}int eastCourt(ivec2 cell){
   if(cell.x<0||cell.x>=192||cell.y<0||cell.y>=256)return 0;
   vec4 word=texelFetch(lightList,ivec2(cell.y*4+cell.x/48,textureSize(lightList,0).y-2),0);
   return (int(word[(cell.x/12)&3])>>((cell.x%12)*2))&3;
@@ -391,7 +392,8 @@ ${paving&&!film&&!forest?`    // RL-out22〜34。店舗前の外縁と売店前�
     if(abs(P.z-.292*P.x-195.)<6. && (P.x< -206.||P.x>94.) && !(P.x>200. && r>305. && r<344.)){
       plaza=mix(plaza,texture2D(wood,road*.13).rgb*vec3(1.32,1.37,1.4),.72);
     }
-    float footpath=0.,leafCover=0.;
+    float footpath=0.,leafCover=0.;${paving&&!film?`
+    vec3 woodland=woodsFinish(P);`:''}
     if(mapped){
       vec4 survey=texture2D(tex,U);
       leafCover=survey.r;
@@ -408,7 +410,8 @@ ${paving&&!film&&!forest?`    // RL-out22〜34。店舗前の外縁と売店前�
       track*=.939+.061*smoothstep(.0,.012,stepCut);
       vec3 terrazzo=vec3(.693,.682,.667)*(.714+.362*dust.r+.315*stoneGrit.r);
       vec3 lining=mix(terrazzo,loam,smoothstep(.03,.71,leafCover));
-      plaza=mix(plaza,mix(lining,track,footpath),survey.b);
+      plaza=mix(plaza,mix(lining,track,footpath),survey.b);${paving&&!film?`
+      plaza=mix(plaza,loam,woodland.g*(1.-max(leafCover,footpath)));`:''}
       if(length(P.xz-vec2(10.61,-103.85))<9.46)plaza=vec3(.061,.090,.063);
     }
     float blend=inside;
@@ -2243,7 +2246,7 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
         }
       }`}
       // 181-0〜4、182-0〜4。コモンズ側の小割と案内台前で折れる粒状舗装。端は俯瞰の測線。
-      if(P.x>85.5&&P.x<122.5&&P.z> -105.&&P.z< -70.8&&P.y<.093){
+      if(woodland.r>0.||woodland.b>0.||(P.x>85.5&&P.x<122.5&&P.z> -105.&&P.z< -70.8&&P.y<.093)){
         float x=P.x,z=P.z;
         float west=1.-smoothstep(99.86,102.87,x);
         float useRoad=smoothstep(85.5,90.6,x)*smoothstep(-105.,-103.52,z)*(1.-smoothstep(-74.89,-70.8,z));
@@ -2254,6 +2257,8 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
         float westArm=west;
         float reach=westArm+(1.-westArm)*(1.-smoothstep(endZ-1.16,endZ+.19,z));
         useRoad*=reach;
+        float joinRoad=woodland.r*(1.-max(leafCover,footpath));
+        useRoad=max(useRoad,joinRoad);
         if(useRoad>.0){
           float px=clamp(.62*max(dp.x,dp.y),.0009,.074);
           float fine=1.-smoothstep(.003,.018,px);
@@ -2265,6 +2270,7 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
           float div=(1.-smoothstep(.0016-px,.0016+px,min(seam.x,seam.y)))*min(1.,.005/px);
           float key=fract(39.871*fract(dot(floor(uv),vec2(.081941,.033784))));
           vec3 unit=walkBlock*(.885+.111*key+.114*sampleGrit.r+.137*grain)*(1.-.30*div);
+          if(joinRoad>0.)unit=woodsUnit(unit,floor(uv),px,div,joinRoad*(1.-smoothstep(85.5,90.6,x)));
           float path=x<100.699?-88.791-.694*(x-98.605):x<104.951?-90.244-.379*(x-100.699):x<107.183?-91.855-.0932*(x-104.951):-92.063-.446*(x-107.183);
           float coarse=smoothstep(path-px,path+px,z)*smoothstep(98.41,98.65,x)*(1.-smoothstep(110.42,111.95,x));
           coarse*=1.-smoothstep(-89.22,-88.48,z);
@@ -2274,6 +2280,12 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
           chip=mix(chip,mix(.067,.37,coarse),useRoad);
           vitrified=mix(vitrified,.128,useRoad);
           futureSmooth=max(futureSmooth,useRoad);
+        }
+        if(woodland.b>0.){
+          float cover=woodland.b*(1.-max(leafCover,footpath));
+          base=mix(base,woodsPebbles(P.xz,max(dp.x,dp.y),woodland.g),cover);
+          chip*=1.-cover;
+          vitrified=mix(vitrified,.046,cover);
         }
       }
       // 188-0/2、189-0/4、190-2/3。分岐から木格子前へ。実測範囲の端は周囲に戻す。
@@ -2480,14 +2492,17 @@ ${forest?'':`      if(P.x>203.2&&P.x<298.7&&P.z> -125.4&&P.z< -81.2&&P.y<.091){
           vec2 local=P.xz-vec2(262.7714,-89.3657);
           float s=dot(local,vec2(-.25573,.96679));
           float off=dot(local,vec2(.96679,.25573));
-          if(s>3.9762){
-            vec2 q=local-vec2(-1.01685,3.84415);
-            s=3.9762+dot(q,vec2(-.29160,.95655));
-            off=dot(q,vec2(.95655,.29160));
-          }
+          // 195-1と195-4の間。06OC95893B、94Bの反射強度で14番を含む3〜17番を確認。
           float line=0.;
-          // 195-1で13番、194-2で15番、195-4で16・17番。14番は各方向で表示に隠れ未確定。
-          if(s> -2.53&&s<34.39&&abs(s-27.8334)>.82&&abs(off)<px+.022){
+          if(s>5.){
+            vec2 q=P.xz-vec2(262.9138,-89.35454);
+            s=dot(q,vec2(-.285863,.958271));
+            off=dot(q,vec2(.958271,.285863));
+            if(s<34.61&&abs(off)<px+.03){
+              float distanceAlong=abs(s-2.00051*floor(s/2.00051+.5))-.49;
+              line=(1.-smoothstep(-px,px,max(distanceAlong,abs(off)-.0275)))*min(1.,.03/px);
+            }
+          }else if(s> -2.53&&abs(off)<px+.022){
             float distanceAlong=abs(s-1.9881*floor(s/1.9881+.5))-.492;
             line=(1.-smoothstep(-px,px,max(distanceAlong,abs(off)-.017)))*min(1.,.025/px);
           }
@@ -3871,7 +3886,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   }
   if(pos!==12288)throw Error('NTT前の地表記録の長さが違います')
   fields.set(tones,12288)
-  const rig=areaRig(mobile,new Uint8Array(course),fields)
+  const rig=areaRig(mobile,new Uint8Array(course),eastWalkFields(fields))
   const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quayCrest:wrap(new Float32Array(44)),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(bounce),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(vapor),thickness:wrap(0),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(beam),skyVolume:wrap(skyLight),stoneNormal:wrap(stoneN),woodNormal:wrap(woodN),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(sky),ambient:wrap(terrain.ao),wood:wrap(wood),grass:wrap(grass),stone:wrap(stone),grain:wrap(grain),island:wrap(island),coarse:wrap(mobile?.42:.22)}
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+layered(cloudShader)+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))

@@ -41,7 +41,7 @@ export function areaRig(mobile,course,tones){
     }
     const base=start+Math.ceil(links/4)
     const pavingRows=tones?tones.length/(wide*12):0
-    if(tones&&pavingRows!==1&&pavingRows!==2)throw Error('敷材の位置の記録に誤りがあります')
+    if(tones&&pavingRows!==1&&pavingRows!==2&&pavingRows!==4)throw Error('敷材の位置の記録に誤りがあります')
     const h=Math.ceil((base+4*all.length)/wide)+pavingRows,data=new Float32Array(wide*h*4)
     // 最終行はいのちの未来、直前はNTT。照明索引と始端位置は変えない。
     if(tones){
