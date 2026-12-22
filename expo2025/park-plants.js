@@ -52,7 +52,7 @@ export function localPlant(x,z){
  return x===-54.573&&z===139.986||x===-16.801&&z===179.193
 }
 // 第164回の追加株のうち、斜面側の根の下面が出る箇所だけ。キーは原番号×65536＋根節、値はmm。
-const measuredRootDepth={41418752:22,49086464:18,50266112:5,55771136:7,64290816:10,65339392:50,80609291:34,88735744:4,136380416:15,137101312:79,167247872:125,189857792:46,221839360:6,221839371:13,250478592:100,265879552:9,284098560:10,287834112:48,288751616:68,290127872:85,297074688:62,310312960:26,325648384:13,325779456:52,329711616:20}
+const measuredRootDepth={18939904:16,34275328:6,250937344:12,41418752:22,49086464:18,50266112:5,55771136:7,64290816:10,65339392:50,80609291:34,88735744:4,136380416:15,137101312:79,167247872:125,189857792:46,221839360:6,221839371:13,250478592:100,265879552:9,284098560:10,287834112:48,288751616:68,290127872:85,297074688:62,310312960:26,325648384:13,325779456:52,329711616:20}
 export function measuredPlants(T,scene,mat){
  const V=(x,y,z)=>new T.Vector3(x,y,z)
  const tau=2*Math.PI
@@ -64,28 +64,32 @@ export function measuredPlants(T,scene,mat){
    return {pos:new Float32Array(size),rgb:new Uint8Array(size),xyz:new Int16Array(size)}
  }
  function shape(n,code,far,wind=null){
-   const row=wind||(n>=trees.length?allStems[n-trees.length]:null),plot=row?row[7]:openPlots[n-2],id=row?row[3]:trees[n][3]
+   const row=wind||(n>=trees.length?allStems[n-trees.length]:null),plot=row?(wind?.[6]===35?undefined:row[7]):openPlots[n-2],id=row?row[3]:trees[n][3]
    // 先行の株数が異なる場合もこの3株の葉と下草の並びを保つ。
    const southSeat=id===5448||id===5450||id===5451
    if(southSeat)n=id
    const stall=row&&id>=5278&&id<=5298
    const jordan=row&&row[5]>0&&id>=3623&&id<=3646
-   const entry=row?.[6]===34
+   // 実測高木では1節7バイトのまま、高さは1/16m、水平は2.5cm刻み。
+   const tall=wind?.[6]===35
+   const entry=tall||row?.[6]===34
    const grove=entry||jordan||id===3632||id===3637||id===3641
    const peru=grove||id===4325||id===4327
    const north=row&&(id>5300||id===5205||stall)
    let seed=id||(n?5456:5395)
    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+   // 横に広い樹冠は株元を動かさず、X/Zの記録原点を整数で戻してから長さに換算。
+   const shiftX=tall?(wind[7]??0):0,shiftZ=tall?(wind[8]??0):0
    const data=atob(code),byte=i=>data.charCodeAt(i),pts=[],children=[]
    for(let j=0;j<data.length;j+=7){
      const parent=byte(j)+256*byte(j+1)
-     const unit=(id===4769||id===4772||id===4766||id===4760||id===4758||id===4771||id===4777)?.025:.02
-     const p=V((byte(j+2)<<24>>24)*unit,byte(j+3)*(grove?1/24:id===5319||id===5282||peru?1/32:.025),(byte(j+4)<<24>>24)*unit)
+     const unit=(tall||id===4769||id===4772||id===4766||id===4760||id===4758||id===4771||id===4777)?.025:.02
+     const p=V(((byte(j+2)<<24>>24)+shiftX)*unit,byte(j+3)*(tall?1/16:grove?1/24:id===5319||id===5282||peru?1/32:.025),((byte(j+4)<<24>>24)+shiftZ)*unit)
      children.push(0)
      if(parent!==65535)children[parent]++
      pts.push([parent,p,byte(j+5)*.001,byte(j+6)/255])
    }
-   const unit=grove?2979:id===5319||id===5282?3640:4681
+   const unit=tall?32767/16:grove?2979:id===5319||id===5282?3640:4681
    let buffer=indexSpace??new Uint32Array(16384),maxIndex=0
    const ix={length:0,push(){
      const end=this.length+arguments.length
@@ -498,7 +502,7 @@ export function measuredPlants(T,scene,mat){
    const normals=g.getAttribute('normal').array,packed=new Int8Array(normals.length)
    for(let i=0;i<packed.length;i++)packed[i]=Math.round(127*normals[i])
    g.setAttribute('normal',new T.BufferAttribute(packed,3,true))
-   // 5282・5319は原点から9m以内、他は7m以内。量子化誤差は軸当たり約0.14mm以下。
+   // 16mの高木用でも、頂点座標を16ビットに丸める際の誤差は各軸約0.25mm以内。
    g.setAttribute('position',new T.BufferAttribute(xyz.slice(0,used),3,true))
    if(far&&scratch!==null)scratch={pos,rgb,xyz}
    return g

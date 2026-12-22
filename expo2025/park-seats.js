@@ -262,12 +262,14 @@ function canyonFoliage(t,rows){
  return out
 }
 // 高さだけを描画の直前に折り返す。歩行と地形の基準面に段差は追加しない。
-const raisedRoots=[[2911,-233.276,-254.103,...canyonPoint(-.213,.64),1.066],[2912,-232.87,-253.106,...canyonPoint(.814,.964),.989]]
+const raisedRoots=[[2911,-233.276,-254.103,...canyonPoint(-.213,.64),1.066],[2912,-232.87,-253.106,...canyonPoint(.814,.964),.989],
+ // コモンズD西の二つの木箱。歩道からの高さを維持し、根は箱の上端から32mm下の土へ。
+ [4842,-242.357,27.039,-242.812,27.365,.716],[4843,-234.953,27.794,-234.613,27.251,.716]]
 export function plantLevels(park){
  woodsSoil(park)
  tipSoil(park)
  return {ground(x,z){
-   if(x> -235&&x< -231&&z> -255&&z< -251)for(const [,,,u,v,h]of raisedRoots)if(x===u&&z===v)return h
+   if((x> -235&&x< -231&&z> -255&&z< -251)||(x> -244&&x< -233&&z>27&&z<28))for(const [,,,u,v,h]of raisedRoots)if(x===u&&z===v)return h
    return park.ground(x,z)
  }}
 }
@@ -368,7 +370,6 @@ export function alignParkTrees(trees){
    if(row?.[0]===x&&row[1]===z){row[0]=u;row[1]=v;row[2]-=lift;row[3]+=x-u;row[4]+=z-v}
  }
  for(const [i,x,z,u,v] of [
-   [4842,-242.357,27.039,-242.812,27.365],[4843,-234.953,27.794,-234.613,27.251],
    [5089,-36.87,43.083,-36.62,43.20]
  ]){
    const row=trees[i]

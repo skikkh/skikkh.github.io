@@ -311,7 +311,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   // 初めて鏡面に入る背後の材質を、6方向のうち次に使う分だけ先にリンクする。
   // 入力と表示を止めず、完成した6面の切り替え・寸法・反射時刻は従来と同じ。
   const parallel=mobile&&renderer.isWebGLRenderer&&renderer.extensions.has('KHR_parallel_shader_compile')
-  const warm=new Uint8Array(6)
+  const warm=new Uint8Array(6),linking=new Set()
   function preparedFace(view){
     if(!parallel||front||warm[face]===2)return true
     if(warm[face]===1)return false
@@ -323,10 +323,12 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
         (!m.frustumCulled||frustum.intersectsObject(m)))batch.children.push(m)
     })
     warm[slot]=1
-    renderer.compileAsync(batch,view,scene).then(()=>{warm[slot]=2},e=>{
+    const job=renderer.compileAsync(batch,view,scene).then(()=>{warm[slot]=2},e=>{
       warm[slot]=2
       if(!modelSignal.aborted)console.warn('鏡面の先行準備',e)
     })
+    linking.add(job)
+    job.then(()=>linking.delete(job))
     return false
   }
   function captureFace(){
@@ -397,5 +399,5 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     }
   }
 
-  return {split,update,prepare,group,horns,reflect}
+  return {split,update,prepare,group,horns,reflect,linking}
 }

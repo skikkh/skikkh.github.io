@@ -8,7 +8,7 @@ export function registerGrove(scene,T,mat,shape){
    const g=shape(40000+r[3],r[2],fine?false:true,r)
    const m=new T.Mesh(g,mat)
    m.name='会期測量の樹木 '+r[3]
-   m.scale.setScalar(11)
+   m.scale.setScalar(r[6]===35?16:11)
    return m
  })
 }
@@ -40,7 +40,7 @@ export function surveyedGrove(scene,stock,mobile){
      const items=JSON.parse(decoder.decode(blob)),placed=[]
      for(const r of items){
        const t=rows.get(r[3])
-       if(!t||r[6]!==34||Math.abs(t.x-r[0])>.015||Math.abs(t.z-r[1])>.015)continue
+       if(!t||(r[6]!==34&&r[6]!==35)||Math.abs(t.x-r[0])>.015||Math.abs(t.z-r[1])>.015)continue
        placed.push({t,row:r})
      }
      tile.items=placed

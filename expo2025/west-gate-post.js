@@ -1,4 +1,4 @@
-import {printedPanel} from './panel-print.js'
+import {rangePrint} from './east-plaza-posts.js'
 // 協会 West-48、会期測量06OC95774A。柱軸下端、台座中心、台座長手の方位。
 import * as T from './lib/three.module.min.js'
 import {incandescent} from './fixtures.js'
@@ -158,13 +158,14 @@ export function westGatePost(scene,light,nav,batch){
     const power=h*h*.637/6
     light.rig.line(end.toArray(),at(length*.5+.025).toArray(),[power,power*.791,power*.551],h*2.103,.833,.978,dir.toArray())
   }
-  restroomSign(group,light,nav,box,shade)
+  const updateSign=restroomSign(group,light,nav,box,shade)
   shade.add()
   box.add().name='西ゲート外・台と側箱とトイレ標'
   tube.add().name='西ゲート外・灯具と金物'
   lens.add().name='西ゲート外・発光面'
   return eye=>{
     group.visible=(eye.x-x)**2+(eye.z-z)**2<151**2&&eye.y<67
+    updateSign((eye.x-tx)**2+(eye.z-tz)**2+eye.y*eye.y,group.visible)
   }
 }
 
@@ -181,49 +182,58 @@ function restroomSign(group,light,nav,box,shade){
   shade(tx,tz,.813,.298,.47,-ta,y+.0018,.219)
   box(tx,y+.146,tz,.813,.292,.298,0x494952,-ta)
   box(tx,y+1.781,tz,.919,2.978,.4095,0x252631,-ta)
-  function westSign(){
+  // 会期測量06OC95774A。表裏を分けて反射強度と配色を確認。右側に和文、左は時計回り。
+  const mobile=innerWidth<800||navigator.maxTouchPoints>1
+  function westSign(ratio){
     const panel=document.createElement('canvas')
-    panel.width=1024
-    panel.height=1536
+    panel.width=ratio===1?(mobile?1280:2048):384
+    panel.height=panel.width*1.5
     const m=panel.getContext('2d',{alpha:false})
+    m.scale(panel.width/1024,panel.height/1536)
     const white='#f4f5f7',ink='#303139'
-    m.fillStyle=white
-    m.fillRect(0,0,1024,1536)
+    m.fillStyle=white;m.fillRect(0,0,1024,1536)
+    const disk=(x,y,r)=>{m.beginPath();m.arc(x,y,r,0,Math.PI*2);m.fill()}
+    function letters(text,x,y,w,h,weight){
+      m.font=weight+' 72px "Clarimo UD PE","Hiragino Sans",Arial,sans-serif'
+      m.textAlign='left';m.textBaseline='alphabetic'
+      const q=m.measureText(text)
+      m.save();m.translate(x,y)
+      m.scale(w/(q.actualBoundingBoxRight+q.actualBoundingBoxLeft),h/(q.actualBoundingBoxAscent+q.actualBoundingBoxDescent))
+      m.fillText(text,q.actualBoundingBoxLeft,q.actualBoundingBoxAscent);m.restore()
+    }
     for(const i of [0,1]){
-      m.save()
-      m.translate(233+466*i,0)
+      m.save();m.translate(233+466*i,0)
       m.fillStyle=ink
-      m.save()
-      m.translate(0,137)
-      m.scale(i?1:-1,1)
-      m.beginPath()
-      m.moveTo(-71,-11)
-      for(const [u,v]of [[29,-11],[-3,-47],[26,-47],[72,0],[26,47],[-3,47],[29,11],[-71,11]])m.lineTo(u,v)
-      m.closePath()
-      m.fill()
-      m.restore()
-      const dot=(x,y,r)=>{m.beginPath();m.arc(x,y,r,0,Math.PI*2);m.fill()}
-      dot(0,352,92)
+      m.save();m.translate(0,126);m.scale(i?1:-1,1)
+      m.beginPath();m.moveTo(-76,-11)
+      for(const [u,v]of [[34,-11],[-8,-57],[22,-57],[78,0],[22,57],[-8,57],[34,11],[-76,11]])m.lineTo(u,v)
+      m.closePath();m.fill();m.restore()
+      m.save();m.translate(0,337)
+      disk(0,0,96)
       m.fillStyle=white
-      for(const x of [-36,36]){
-        dot(x,308,10)
-        m.fillRect(x-12,324,24,44)
-        m.fillRect(x-21,326,6,38)
-        m.fillRect(x+15,326,6,38)
-        m.fillRect(x-11,368,8,39)
-        m.fillRect(x+3,368,8,39)
+      // 男女の頭と脚を左右で保つ。反対面は矢印だけ反転する。
+      for(const [x,woman]of [[-34,true],[34,false]]){
+        disk(x,-52,11)
+        m.beginPath()
+        if(woman){
+          m.moveTo(x-10,-36);m.lineTo(x+10,-36);m.lineTo(x+24,20);m.lineTo(x-24,20);m.closePath()
+          m.fill();m.fillRect(x-11,19,9,41);m.fillRect(x+2,19,9,41)
+        }else{
+          m.roundRect(x-14,-36,28,56,5);m.fill()
+          m.fillRect(x-13,16,10.5,44);m.fillRect(x+2.5,16,10.5,44)
+        }
+        for(const q of [-1,1]){
+          m.strokeStyle=white;m.lineWidth=7.5;m.lineCap='round'
+          m.beginPath();m.moveTo(x+q*7,-32)
+          m.quadraticCurveTo(x+q*(woman?18:22),-33,x+q*(woman?21:22),-19)
+          m.lineTo(x+q*(woman?28:22),6);m.stroke()
+        }
       }
-      m.beginPath()
-      m.moveTo(36,325)
-      m.lineTo(58,378)
-      m.lineTo(14,378)
-      m.fill()
-      m.font='500 80px "Hiragino Sans",sans-serif'
-      m.textAlign='center'
-      m.textBaseline='middle'
-      m.fillStyle=ink
-      for(const [k,ch]of Array.from('トイレ').entries())m.fillText(ch,28,530+k*87)
-      // 両面とも小さい縦書きと下の距離値は未判読。
+      m.restore()
+      for(const [s,x,y,w,h]of [['ト',19,466,47,77],['イ',7,557,71,77],['レ',12,650,65,72]])letters(s,x,y,w,h,605)
+      m.save();m.translate(-35,467);m.rotate(Math.PI/2)
+      letters('Toilets',0,0,186,43,585);m.restore()
+      letters('20m',-60,824,120,44,600)
       m.restore()
     }
     return panel
@@ -245,10 +255,11 @@ function restroomSign(group,light,nav,box,shade){
   geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
   geom.setIndex(index)
   geom.computeVertexNormals()
-  const skin=printedPanel(light,5,westSign)
-  skin.fragmentShader=skin.fragmentShader.replace('vec3 base=tint*col;','vec3 base=texture2D(tex,U).rgb;')
-    .replace('base=weathered(base,n,P,dist,sampleGrit);','base=base;')
+  const tex=new T.Texture()
+  tex.anisotropy=mobile?4:8
+  const skin=light.material(10,tex,[1,1,1])
   const map=new T.Mesh(geom,skin)
   map.name='西ゲート外・トイレ標の四面'
   group.add(map)
+  return rangePrint(tex,map,westSign,9,14)
 }

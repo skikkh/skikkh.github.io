@@ -637,6 +637,14 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       selected.unshift(inside)
     }
     if(loading&&!selected.includes(loading.g))loading.cancel()
+    return applySelection()
+  }
+  function applySelection(){
+    // 鏡に映り込む材質のリンクが終わる前に区画を解放すると、WebGLが破棄済みのプログラムを検査してしまう。
+    // 画面はそのまま描き、解放を伴う選択だけを保留する。待機中の再選択は最新の内容を使う。
+    if(pavilion.linking?.size&&groups.some(g=>g.hi&&!selected.includes(g))){
+      return Promise.all(pavilion.linking).then(()=>{if(!modelSignal.aborted)return applySelection()})
+    }
     for(const g of groups)if(g.hi&&!selected.includes(g))unload(g)
     if(pending)return pending
     if(!selected.some(g=>!g.hi&&(g.retryAt||0)<=performance.now()))return Promise.resolve()

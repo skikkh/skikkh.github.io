@@ -1,3 +1,4 @@
+import {sakurajimaD1} from './sakurajima-sign.js'
 import {inspectionNotices} from './gate-notices.js'
 import {terminalBays} from './bus-terminal.js'
 import {firstPrint} from './panel-print.js'
@@ -416,6 +417,7 @@ function terminal(S){
  for(let j=0;j<6;j++){
    const x=a-(j*4+2)*step
    const q=z-.78
+   if(j===0){S.sakurajima=sakurajimaD1(S,x,q);continue}
    box(x,1.053,q,.68,1.472,.68,0xd45534)
    for(const s of [-1,1])for(const t of [-1,1])pipe(x+.323*s,.159,q+.323*t,.033,.318,.033,silver)
    stop(x,q,.68,.68)
@@ -514,6 +516,7 @@ function district(scene,light,east,flags,openWest=false){
    bays?.(x,z,p.y)
    if(group.visible)playFlags(seconds)
    near.visible=range<96
+   if(S.sakurajima)S.sakurajima(x,z,p.y,near.visible)
    if(notices)notices(x,z,p.y)
    close.visible=east&&Math.hypot(Math.max(0,Math.abs(x+58)-41),z-174,p.y)<72
  }

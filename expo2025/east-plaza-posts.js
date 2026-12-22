@@ -28,7 +28,7 @@ export function plazaPostBlocked(x,z){
  }
  if(Math.abs(x-villageName[0])<.63&&Math.abs(z-villageName[1])<.63){
   const [X,Z,a]=villageName,c=Math.cos(a),s=Math.sin(a),i=x-X,j=z-Z
-  if(Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.215),Math.max(0,Math.abs(j*c-i*s)-.095))<.19)return true
+  if(Math.hypot(Math.max(0,Math.abs(i*c+j*s)-.206),Math.max(0,Math.abs(j*c-i*s)-.095))<.19)return true
  }
  if((x<443||x>491||z< -241||z>54||(z> -87&&z<51))&&(Math.abs(x+766.791)>1||Math.abs(z+493.218)>1)&&(Math.abs(x-174.452)>1||Math.abs(z-186.035)>1))return false
  for(const [a,b,t,k] of bases){
@@ -516,42 +516,53 @@ function printFace(k,back=false,ratio=1){
  }
  return a
 }
-// Kaze-14。259-4は同じ地点で259-3の隣を向く。下段の番号と裏面は読めない。
+// Kaze-14と7月17日掲載の写真。L02/L03、各2行の改行と幾分小さい英字。
+// 日付入りのTE Stageの表示器はこの印刷と別の機器。
 const villageName=[-633.378,-613.029,2.125]
-function villageLabel(){
+function villageLabel(ratio,mobile){
  const canvas=document.createElement('canvas')
- canvas.width=320;canvas.height=1440
- const p=canvas.getContext('2d')
- p.fillStyle='#383d4e';p.fillRect(0,0,320,1440)
- p.fillStyle='#efeff2';p.textAlign='center';p.font='bold 54px sans-serif'
+ canvas.width=ratio===1?(mobile?564:834):148
+ canvas.height=Math.round(canvas.width*4.5)
+ const p=canvas.getContext('2d'),paper='#f2f2f5'
+ p.scale(canvas.width/320,canvas.height/1440)
+ p.fillStyle='#3e4152';p.fillRect(0,0,320,1440)
+ p.fillStyle=paper
  for(const [i,c]of Array.from('フューチャーライフヴィレッジ').entries()){
-  const y=95+i*53
-  if(c==='ー')p.fillRect(178,y-40,6,45)
-  else p.fillText(c,181,y,56)
+  const y=63+i*56.8
+  if(c==='ー')p.fillRect(194,y,5.8,47)
+  else if('ュャィッ'.includes(c))moverType(p,c,187,y+1,38,38,510)
+  else moverType(p,c,166,y,56,49,510)
  }
- p.save();p.translate(110,55);p.rotate(Math.PI/2);p.textAlign='left';p.font='bold 37px sans-serif'
- p.fillText('Future Life Village',0,0,446);p.restore()
- p.fillStyle='#81828c';p.fillRect(18,926,284,2)
- for(const [i,lines] of [['フューチャーライフ','エクスペリエンス'],['TEAM EXPO','パビリオン']].entries()){
-  const y=967+i*84
-  p.fillStyle='#83b452';p.beginPath();p.roundRect(24,y,48,32,12);p.fill()
-  p.fillStyle='#f3f3f5';p.textAlign='left';p.font='20px sans-serif'
-  lines.forEach((line,j)=>p.fillText(line,85,y+15+j*23,218))
+ p.save();p.translate(139,71);p.rotate(Math.PI/2)
+ moverType(p,'Future Life Village',0,0,382,38,510)
+ p.restore()
+ p.fillStyle='#9a9ba5';p.fillRect(27,920,259,2.3)
+ for(const [i,[number,first,last,english]]of [
+  ['L02','フューチャーライフ','エクスペリエンス','Future Life Experience'],
+  ['L03','「TEAM EXPO','パビリオン」','“TEAM EXPO Pavilion”']
+ ].entries()){
+  const y=961+i*81
+  p.fillStyle='#8fc850';p.beginPath();p.roundRect(31,y+1,56,31,15.5);p.fill()
+  p.fillStyle=paper
+  moverType(p,number,39,y+8,40,17,655)
+  moverType(p,first,96,y+2,i?130:176,16.1,580)
+  moverType(p,last,96,y+22,i?106:153,16.1,580)
+  moverType(p,english,96,y+44,i?139:138,11.7,535)
  }
  return canvas
 }
 const eastRest=[457.945,-171.02,.47745]
-function restMarker(scene,light,row){
+function restMarker(scene,light,row,mobile){
  const [x,z,a]=row,corner=row===villageName
  const root=new T.Group()
  root.name=corner?'ヴィレッジ角の施設名柱':'団体休憩所 東・路側案内'
  root.position.set(x,0,z);root.rotation.y=-a
- if(corner)root.scale.set(.43/.406,1.95/1.91,.19/.157)
+ if(corner)root.scale.set(.412/.406,1.96/1.91,.19/.157)
  const base=new T.Mesh(new T.BoxGeometry(.742,.016,.624),light.material(5,null,[.72,.73,.75]))
  base.position.y=.008;root.add(base)
  const box=new T.Mesh(new T.BoxGeometry(.406,1.91,.157),light.material(5,null,[.20,.22,.27]))
  box.position.y=.963;root.add(box)
- const draw=corner?villageLabel:()=>{
+ const draw=corner?k=>villageLabel(k,mobile):()=>{
  const page=document.createElement('canvas')
  page.width=228;page.height=1080
  const p=page.getContext('2d')
@@ -570,6 +581,7 @@ function restMarker(scene,light,row){
  const tex=new T.Texture();tex.anisotropy=4
  const face=new T.Mesh(new T.PlaneGeometry(.404,1.905),light.material(10,tex,[1,1,1]))
  face.position.set(0,.964,.080);root.add(face)
+ if(corner){face.name='ヴィレッジ角・L02とL03';tex.anisotropy=mobile?4:8}
  const shade=contacts(root);shade(0,0,.41,.16,.45,0,.018,.13);shade.add()
  scene.add(root)
  return {root,faces:[[tex,face,draw]]}
@@ -792,8 +804,8 @@ export function eastPlazaPosts(scene,light,mobile,plazaDirections){
   for(let i=0;i<extra.length;i++){
    const row=extra[i],r=(p.x-row[0])**2+(p.z-row[1])**2+p.y*p.y
    if(!cache[i]&&r<110*110){
-    const group=cache[i]=(row===eastRest||row===villageName)?restMarker(scene,light,row):makePosts(scene,light,[row],mobile)
-    if(row[3]>=3&&row[3]<=5)group.prints=group.faces.map(([tex,face,draw])=>rangePrint(tex,face,draw,9,14))
+    const group=cache[i]=(row===eastRest||row===villageName)?restMarker(scene,light,row,mobile):makePosts(scene,light,[row],mobile)
+    if(row===villageName||row[3]>=3&&row[3]<=5)group.prints=group.faces.map(([tex,face,draw])=>rangePrint(tex,face,draw,9,14))
    }
    const group=cache[i]
    if(!group)continue

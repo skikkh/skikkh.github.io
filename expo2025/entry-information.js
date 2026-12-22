@@ -162,7 +162,63 @@ function statueMap(scene,light,nav,batch,mobile){
   }
 }
 
-// Kaze-14、06OC95674A の134。上部の反射面のみ。映像や消灯の断定はしない。
+// 7月17日掲載の来場者撮影。画面内の日付で一場面を再現。Kaze-14の別時点では反射だけが見える。
+function villageProgram(ratio,mobile){
+  const canvas=document.createElement('canvas')
+  canvas.width=ratio===1?(mobile?1344:2048):352
+  canvas.height=canvas.width*9/16
+  const p=canvas.getContext('2d')
+  p.scale(canvas.width/960,canvas.height/540)
+  const bg=p.createLinearGradient(5,30,950,430)
+  bg.addColorStop(0,'#bddce9');bg.addColorStop(.58,'#c6e8f9');bg.addColorStop(1,'#bbdef3')
+  p.fillStyle=bg;p.fillRect(0,0,960,540)
+  const ink='#213545'
+  function type(s,x,y,w,h,color=ink,weight=580){
+    p.fillStyle=color;p.font=weight+' 48px "Clarimo UD PE","Hiragino Sans",Arial,sans-serif'
+    const a=p.measureText(s)
+    p.save();p.translate(x,y);p.scale(w/(a.actualBoundingBoxRight+a.actualBoundingBoxLeft),h/(a.actualBoundingBoxAscent+a.actualBoundingBoxDescent))
+    p.fillText(s,a.actualBoundingBoxLeft,a.actualBoundingBoxAscent);p.restore()
+  }
+  type('TE Stage',430,42,98,26)
+  type('2025.07.10',783,45,124,19)
+  for(let i=0;i<2;i++){
+    const x=98+i*448,step=i?40.3:39.9
+    for(let k=0;k<10;k++){
+      const y=110+step*k
+      p.fillStyle='#a6c5db';p.fillRect(x-8,y,375,1.2)
+      p.fillStyle='#80a3b7';p.beginPath();p.arc(x-34,y+step/2,2.7,0,2*Math.PI);p.fill()
+      type((10+5*i+Math.floor(k/2))+(k%2?':30':':00'),x-54,y-6,41,12,'#6d94a9',545)
+    }
+    p.fillStyle=i?'#abcee6':'#b1d0e1'
+    for(const [y,z]of i?[[111,269],[273,391],[395,431],[435,494]]:[[111,348],[352,490]])p.fillRect(x,y,357,z-y)
+  }
+  type('BEST PRACTICE DAY',121,387,162,13)
+  type('BEST PRACTICE DAY',569,143,162,13)
+  type('「TEAM EXPOパビリオン」',560,406,174,13)
+  // 表題の末尾と各枠の微細な行だけを原寸の濃度で区別。時刻や内容は補わない。
+  for(const [x,y,w,h,n,s] of [
+  [103,116,148,17,44,'0000000001000000000000000000000000010000000000000000010000000001001000000000010000000000121222333311111111333321211112332213311000011333333222123322123332112233222333333322110100010000000011100023100011110000011230000001'],
+  [106,358,89,18,26,'1100010011010000000110011113301211332321111111100100133333333333333333302002011121221122221002212001013100000000000000000002010030'],
+  [549,114,85,17,25,'21110022132233300132002220000001100001000200000111012233333322333100233100002332323333333321233200000011000030020010102200011'],
+  [551,276,148,18,44,'0000001001111100000000000000021110000000111100000120000000000111112000010001110000000000133333333333322333333333332333333331331220001233333322332223333333333323333231313322310100011000000000000001111110000310000011000011'],
+  [734,402,67,20,20,'111011000001000000010022221222022322221122232323332333233321122332123313333333211233323333233333322122222211221222222111'],
+  [550,438,149,20,45,'000013210011101012111001000031001100000000000023333333333333333333333133133333322233333210133333333333333333333333233133333333333333210011223321112332111123321132022200012222210011000000000000000000000001100000100000001100011001100000000000000000010111001200011000111110']
+  ]){
+    const u=w/n,v=h*n/s.length
+    for(let j=0;j<s.length;j++)if(s[j]!=='0'){
+      p.fillStyle='rgba(30,54,66,'+Number(s[j])*(x===734?.176:.074)+')'
+      p.fillRect(x+(j%n)*u,y+Math.floor(j/n)*v,u+.08,v+.08)
+    }
+  }
+  p.fillStyle='rgba(104,80,135,.18)'
+  p.beginPath();p.moveTo(0,0);p.lineTo(210,0);p.lineTo(0,65);p.closePath();p.fill()
+  p.beginPath();p.moveTo(960,312);p.lineTo(960,540);p.lineTo(384,540);p.lineTo(550,499);p.lineTo(924,499);p.lineTo(924,339);p.closePath();p.fill()
+  const glass=p.createLinearGradient(0,0,260,54)
+  glass.addColorStop(0,'rgba(255,255,255,.084)');glass.addColorStop(.5,'rgba(255,255,255,.01)');glass.addColorStop(1,'rgba(159,189,209,.035)')
+  p.fillStyle=glass;p.fillRect(0,0,960,540)
+  return canvas
+}
+// Kaze-14、06OC95674A の134。機器中心を維持して表示枠を来場者写真から採寸。
 const villagePanel=[-632.304,-614.608,2.159,1.66,.76]
 function makeVillagePanel(scene,light,nav,batch,mobile){
   const [x,z,a,w,d]=villagePanel,y=nav.ground(x,z)
@@ -172,12 +228,25 @@ function makeVillagePanel(scene,light,nav,batch,mobile){
   const box=(h,v,width,height,depth,color)=>bar(...point(villagePanel,0,y+h,v),width,height,depth,color,-a,0)
   box(.034,0,w,.068,d,0xbab9b8)
   box(.082,0,1.57,.028,.69,0x20202a)
-  box(.976,0,1.49,1.76,.243,0x201e28)
-  box(1.463,.124,1.286,.568,.009,0x0e1115)
-  box(1.144,.124,1.32,.012,.009,0x101019)
+  box(.985,0,1.422,1.778,.243,0x201e28)
+  box(1.430,.124,1.257,.715,.009,0x0e1115)
   shadow(x,z,w,d,.51,-a,y+.002,.115)
   bar.add();shadow.add()
-  pane(scene,g,light,point(villagePanel,0,y+1.463,.131),a,1.268,.55,mobile)
+  const tex=new T.Texture()
+  tex.anisotropy=mobile?4:8
+  const face=new T.Mesh(new T.PlaneGeometry(1.24,.6975),light.material(11,tex,[1,1,1]))
+  face.name='ヴィレッジ・七月十日のTE Stage'
+  face.position.set(...point(villagePanel,0,y+1.43,.131));face.rotation.y=-a
+  g.add(face)
+  const update=rangePrint(tex,face,k=>villageProgram(k,mobile),7,11)
+  g.userData.update=(p,close)=>{
+    g.visible=close
+    if(close){
+      const n=Math.min(1,light.uniforms.night.value+.67*light.uniforms.after.value)
+      face.material.uniforms.tint.value.set(1-.27*n,1-.295*n,1-.32*n)
+    }
+    update((x-p.x)**2+(z-p.z)**2+(y+1.43-p.y)**2,close)
+  }
   scene.add(g)
   return g
 }
@@ -342,7 +411,7 @@ export function entrySigns(scene,light,nav,batch,mobile){
     if(northForest)northForest(p)
     const close=(p.x-villagePanel[0])**2+(p.z-villagePanel[1])**2+p.y*p.y<74*74
     if(close&&!village)village=makeVillagePanel(scene,light,nav,batch,mobile)
-    if(village)village.visible=close
+    if(village)village.userData.update(p,close)
     if(!display&&(p.x-eastWideCase[0])**2+(p.z-eastWideCase[1])**2<145**2&&p.y<68)display=eastWideDisplay(scene,light,nav,batch,mobile)
     if(display)display(p)
     if(!nearStatue&&(p.x-plazaMap[0])**2+(p.z-plazaMap[1])**2+p.y*p.y<220*220)nearStatue=statueMap(scene,light,nav,batch,mobile)
