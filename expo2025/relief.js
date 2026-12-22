@@ -1,3 +1,4 @@
+import {forestSlope} from './woods-ascent.js'
 import {fringeLevels,fringeMaterial} from './woods-aprons.js'
 import {clumpLevels} from './woods-clump.js'
 import {rampLevels} from './woods-ramp.js'
@@ -21,6 +22,11 @@ export async function relief(unpack){
  const inside=(x,z)=>x>=x0&&x<x0+w&&z>=z0&&z<z0+d
  const at=(x,z)=>4*(Math.round((x-x0)*scale)+width*Math.round((z-z0)*scale))
  function ground(x,z){
+   const y=originalLevel(x,z)
+   if(x>77.5&&x<93.32&&z> -113.41&&z< -99.85)return Math.max(y,forestSlope(x,z))
+   return y
+ }
+ function originalLevel(x,z){
    if(!inside(x,z))return patches.ground(x,z)
    const u=(x-x0)/step,v=(z-z0)/step
    const i=Math.min(nx-2,Math.floor(u)),j=Math.min(ny-2,Math.floor(v))

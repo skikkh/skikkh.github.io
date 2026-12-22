@@ -1,3 +1,4 @@
+import {playgroundPrints} from './playground-prints.js'
 import {ledPar,sx300,cabinetFinish} from './stage-rig.js'
 import {buildVenueNormals} from './normal-fast.js'
 // 東内の客席・広場。地面の上面を歩行判定にも使う。
@@ -409,7 +410,7 @@ function stage(scene,light,level,blocks,mobile){
   return near.mesh(scene,mat,'東内・防風メッシュのはぎ目、支持金物と機器細部')
 }
 
-function playground(scene,light,level,stops){
+function playground(scene,light,level,stops,mobile){
   const m=parts(),dark=0x393f41,green=0x358164,grey=0xc7c6c2
   const ground=(x,z)=>level(x,z)??0
   // 支柱を個別に接地する。ベンチの下の舗装にも勾配がある。
@@ -451,38 +452,8 @@ function playground(scene,light,level,stops){
       for(const d of [-.63,0,.63])block(p(a+d,0,0),.42)
     }
   }
-  // Hikari-32・34、06OC95894B/C。白板を両側の脚の内側に納める。
-  for(const [x,z,d] of [[271.355,-30.321,.43],[289.07,-27.26,.43]]){
-    const p=frame(x,z,d)
-    for(const a of [-.481,.481]){
-      const end=p(a,1.618,0)
-      m.tube(foot(end),end,.049,0x606363,12)
-      block(end,.233)
-      for(const y of [.568,1.455])m.box(p(a*.89,y,0),.052,.059,.055,0x434749,d)
-    }
-    m.box(p(0,1.008,0),.839,1.022,.048,0xecebe8,d)
-    for(const u of [-.356,.356])for(const y of [.555,1.463]){
-      m.tube(p(u,y,-.029),p(u,y,.029),.013,0x6b7172)
-    }
-    if(x<275){
-      // 200-1の青い上下二領域。文字、コードは未解読。
-      m.box(p(0,1.265,.026),.201,.185,.003,0x2487bf,d)
-      m.box(p(0,1.051,.026),.201,.17,.003,0x2973aa,d)
-    }
-  }
-  // 198-3と200-1で独立した白い表示体。印刷の色域だけに留める。
-  {
-    const d=.43,p=frame(273.024,-29.552,d)
-    m.box(p(0,.239,0),.55,.478,.48,0xf3f2ec,d)
-    m.box(p(0,.903,0),.55,.85,.48,0xd4e0d1,d)
-    m.box(p(0,1.321,0),.558,.026,.487,0xf1f1ed,d)
-    for(const s of [-1,1]){
-      m.box(p(0,.229,s*.241),.252,.206,.003,0xc4c6c3,d)
-      for(let j=0;j<9;j++)m.box(p(0,.146+j*.02,s*.244),.236,.006,.003,0x959b97,d)
-      m.quad(p(-.274,.48,s*.242),p(.274,.48,s*.242),p(.274,.94,s*.242),p(-.274,.78,s*.242),s>0?0x749975:0x87928e)
-      m.box(p(0,1.204,s*.243),.546,.134,.003,0xe8eae1,d)
-    }
-  }
+  // Hikari-32・34、設計者の会報と会場接写。板と印刷、固定金具を同じ座標で作る。
+  const updateSigns=playgroundPrints(scene,light,frame,m,foot,block,mobile)
   // 西側の２台の塔、渡り廊下と滑り台。
   const p=frame(267.35,-25.53)
   for(const [u,v,h,roof]of [[0,0,1.55,3.5],[1.73,4.04,1.18,2.98]]){
@@ -625,7 +596,8 @@ function playground(scene,light,level,stops){
       m.quad(oval(i,j),oval(i+1,j),oval(i+1,j+1),oval(i,j+1),0xe7e5dc)
     m.tube(k(0,.461,0),k(0,.481,0),.081,0xe7e5dc,12)
   }
-  return m.mesh(scene,light.material(9,null,[1,1,1],true),'光の広場・遊具、案内板、ベンチ')
+  const play=m.mesh(scene,light.material(9,null,[1,1,1],true),'光の広場・遊具、案内板、ベンチ')
+  return {play,updateSigns}
 }
 
 export async function eastStage(scene,light,ring,mobile){
@@ -634,7 +606,7 @@ export async function eastStage(scene,light,ring,mobile){
   clearOld(ring)
   const blocks=[],stops=[]
   const detail=stage(scene,light,level,blocks,mobile)
-  const play=playground(scene,light,level,stops)
+  const {play,updateSigns}=playground(scene,light,level,stops,mobile)
   const blocked=(x,z)=>{
     if(x<252||x>301||z< -76||z> -10)return false
     const dx=x-X,dz=z-Z,u=dx*cs+dz*sn,v=dz*cs-dx*sn
@@ -649,13 +621,14 @@ export async function eastStage(scene,light,ring,mobile){
     }
     if(Math.abs(x-273.024)<.7&&Math.abs(z+29.552)<.7){
       const i=x-273.024,j=z+29.552,c=Math.cos(.43),s=Math.sin(.43)
-      if(Math.hypot(Math.max(0,Math.abs(c*i+s*j)-.275),Math.max(0,Math.abs(c*j-s*i)-.24))<.19)return true
+      if(Math.hypot(Math.max(0,Math.abs(c*i+s*j)-.209),Math.max(0,Math.abs(c*j-s*i)-.224))<.19)return true
     }
     return stops.some(([a,b,r])=>(a-x)**2+(b-z)**2<r*r)
   }
   const deck=(x,z)=>(x-X-.70*sn)**2+(z-Z+.70*cs)**2<6.6**2
   function update(p){
     detail.visible=(p.x-X)**2+(p.z-Z)**2<(mobile?48:88)**2
+    updateSigns(p)
     play.visible=(p.x-280)**2+(p.z+24)**2<(mobile?138:215)**2
   }
   return {level,blocked,deck,update}

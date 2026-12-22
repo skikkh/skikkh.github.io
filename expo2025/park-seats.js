@@ -1,8 +1,10 @@
+import {registerRails,eastLanding,railPlanting} from './woods-ascent.js'
 import {outlines as inochiOutlines,catalog as inochiCatalog} from './venue-outlines.js'
 import {innerAxes} from './wind-inner.js'
 import {playRise} from './playground-stems.js'
 import {clumpBed} from './woods-clump.js'
 import {tipAxis,tipY,tipTrees,tipSeed,tipBed,tipSoil,tipPost,tipBlocked} from './woods-tip.js'
+import {forestMarkers,forestWayfinding} from './woods-markers.js'
 import {woodsAxis,woodsSeed,woodsPost,woodsSoil} from './woods-post.js'
 import {commonsAxis,commonsPost,commonsSeed} from './commons-post.js'
 import {guideTree,guideSlope} from './east-guide-bed.js'
@@ -605,6 +607,8 @@ register(289.69,-11.09,.756,[.70710678,.70710678,.471,.176])
 register(289.586,-10.4,.566,[.9486833,-.31622777,.302,.133])
 register(290.618,-11.008,.68,[.89442719,-.4472136,.373,.25])
 register(...woodsAxis,.278)
+registerRails(register)
+for(const [x,z,a,w,d] of forestMarkers)register(x,z,Math.hypot(w,d)+.223,[cs(a),sn(a),w,d])
 register(...commonsAxis,.304)
 for(const [x,z,r] of innerAxes)register(x,z,r+.22)
 // 白膜の向かい。土の上の軸だけを保護。
@@ -632,6 +636,7 @@ export function parkSeatBlocked(x,z){
 // 8m区画の生成時のみ。座板の高さに届く株の水平な広がりを植樹穴に収める。
 // 既存の本数・草丈・色・向き・生成順を保持。根元の高さは移動先の地表から再取得。
 export function fitParkFoliage(t,rows,ground){
+ rows=railPlanting(t,rows,ground)
  if(t.x===112&&t.z===-88)return peruGrass(rows,ground)
  if(t.x===-240&&t.z===-256)return canyonFoliage(t,rows)
  // 座面内で置換する7株。区画内で低木を二重生成しない。
@@ -1091,6 +1096,7 @@ export function parkSeats(scene,light){
  m.name='コモンズ前・三方向の器具柱3622'
  m.position.set(commonsAxis[0],0,commonsAxis[1])
  scene.add(m)
+ const updateForestWay=forestWayfinding(T,scene,light,matte,metal,form,contacts)
  const updateGarden=springGarden(T,scene,light)
  const updatePlants=measuredPlants(T,scene,matte)
  const canyonGroup=canyonMesh(scene,light)
@@ -1139,6 +1145,7 @@ export function parkSeats(scene,light){
     gloss=.02;
     n=normalize(n+vec3(grit.r-.5,0.,grit.g-.5)*.29);
  `+anchor)
+ const slope=eastLanding(T,scene,light,soil,metal,form)
  const west=westPlants(T,scene,soil)
  const glow=seatLight(group,light,metal,soil)
  add('植樹穴',[...seats,...bare],bed(),soil)
@@ -1151,6 +1158,8 @@ export function parkSeats(scene,light){
  scene.add(group)
  return p=>{
    kiosks(p)
+   slope(p)
+   updateForestWay(p)
    updateGarden(p)
    updatePlants(p)
    west(p)

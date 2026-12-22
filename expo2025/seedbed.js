@@ -1,3 +1,4 @@
+import {railPlanting} from './woods-ascent.js'
 import {restLawn} from './group-rest-lawn.js'
 import {lowApproach} from './east-approach.js'
 import {arenaTurf} from './arena-verge.js'
@@ -986,7 +987,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
         }
         const reach=mobile?5.68:8.31
         if(Math.abs(t.x+4-p.x)>reach+4||Math.abs(t.z+4-p.z)>reach+4||p.y>reach+5)continue
-        const low=t.low??=lowCover(t,nav.park.ground)
+        const low=t.low??=railPlanting(t,lowCover(t,nav.park.ground),nav.park.ground,true)
         const m=groups[8]
         for(let k=0;k<low.length;k+=9){
           const x=low[k],y=low[k+1],z=low[k+2],a=low[k+5],w=low[k+3]

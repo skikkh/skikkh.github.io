@@ -1,3 +1,4 @@
+import {kioskWalk} from './forest-kiosk-ground.js'
 // 静けさの森 20-1。既存の高床外形・階段・三本柱を使い、下面の梁と窓枠、路面を補う。
 const frames=new WeakMap()
 const name='高床の梁と階段'
@@ -268,10 +269,11 @@ export function paint(kit){
    tile([far(-1),near(-1),near(1),far(1)])
  }
  letters(tile)
+ kioskWalk(kit,tile,letters)
 }
 // 黄帯の両側とも南から北に読む。角度は北から時計回り、字の上側は進行方向の左。
-function letters(tile){
- const run=[
+function letters(tile,row,h=.893,b=.076){
+ const run=row||[
    [60.60,-41.00,-37,.135],[60.29,-41.41,-37,.388],[59.95,-41.96,-27,.392],
    [59.70,-42.45,-26,.415],[59.49,-43.28,-2,.494],[59.48,-43.97,-1,.623],
    [59.46,-44.63,-1,.456],[59.45,-45.04,-1,.404],[59.45,-45.5,-1,.109],
@@ -281,7 +283,6 @@ function letters(tile){
  for(const [i,[x,z,angle,w]]of run.entries()){
    const letter='INFORMATIONFOOD'[i]
    const a=Math.PI*angle/180,c=Math.cos(a),s=Math.sin(a)
-   const h=.893,b=.076
    const point=(u,v)=>[x+u*s+v*c,.017,z-u*c+v*s]
    function line(u,v,r,t){
      const d=Math.hypot(r-u,t-v),l=b*(t-v)/d*.5,m=b*(r-u)/d*.5

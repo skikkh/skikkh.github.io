@@ -477,6 +477,93 @@ export function moverSideSheet(ratio,mobile){
  return a
 }
 const sideText=[["M300 818 297 824 300 836 322 839 318 830 312 831ZM279 762 280 768 290 767 294 771 299 764 303 771 309 770 309 756 299 761 292 754 281 764ZM199 759 199 769 211 765 221 767 219 756 205 754ZM259 747 256 772 264 763 268 775 269 747ZM232 747 230 768 233 771 245 765 249 773 253 762 248 747 240 747 237 754Z","M299 822 299 835 321 839 318 831 314 833ZM309 757 301 761 305 771 309 769ZM292 755 285 759 283 766 294 770 298 762ZM200 760 201 767 220 766 218 756 205 755ZM259 747 258 762 266 763 268 774 269 750ZM233 747 229 756 230 767 234 769 245 763 249 772 251 753 241 749 238 758Z","M298 825 299 834 319 839 318 833 313 834 302 824ZM309 758 302 763 304 769 309 768ZM292 756 285 765 294 769 297 761ZM202 759 204 766 220 764 218 757 205 756ZM241 753 241 763 244 759 248 765 251 757ZM233 749 230 765 234 768ZM261 747 259 761 267 763 268 751Z","M301 825 298 827 300 834 305 830ZM309 759 304 761 305 768 309 767ZM292 757 286 764 294 768 296 760ZM203 760 205 765 219 764 218 758 205 757ZM233 751 232 766 235 765ZM262 749 260 760 267 756Z"],["M182 1194 174 1194 174 1203ZM152 1194 155 1209 160 1213 167 1194 163 1194 162 1200ZM132 1194 132 1219 136 1219ZM257 1176 252 1197 258 1189 262 1193 256 1209 263 1209 263 1182ZM242 1176 231 1178 229 1199 239 1201 237 1209 244 1209 246 1204ZM279 1101 267 1102 266 1108ZM285 1097 282 1102 286 1105 288 1099ZM362 1027 358 1044 362 1043ZM341 1027 341 1038 345 1044 350 1044 346 1027ZM64 968 72 985 81 985 78 968ZM307 964 307 974 313 968 319 974 319 965ZM287 964 292 981 296 981 297 972ZM180 914 173 920 175 927ZM158 912 160 919 164 914 171 917 170 910ZM153 910 149 910 146 924 141 921 141 927 154 927 149 919ZM84 889 82 902 89 904 88 894 93 890 99 898 97 906 101 889Z","M132 1200 132 1219 136 1219ZM182 1194 175 1194 174 1202ZM153 1194 155 1208 161 1211 166 1194 161 1201ZM232 1178 230 1198 238 1194 238 1209 244 1209 244 1180ZM257 1177 252 1195 257 1189 262 1192 261 1203 256 1209 263 1209 263 1183ZM349 1037 346 1044 350 1042ZM65 968 73 977 74 985 80 985 73 968ZM289 966 295 979 297 975ZM146 926 154 927 149 922ZM160 911 160 917 164 911 169 916 168 910Z","M132 1202 132 1219 135 1219ZM164 1199 155 1201 157 1210 161 1210ZM263 1198 257 1209 262 1209ZM181 1194 175 1194 176 1202ZM242 1193 239 1209 244 1209ZM242 1179 232 1179 232 1198 242 1187ZM258 1178 253 1185 253 1195 258 1188 263 1193 263 1184ZM77 977 75 983 79 985Z"]]
+// Kaze-36・37 と 06OC95761E。背面の矢印だけが左向きで、和英の順と女性の位置は同じ。
+// 右矢印の面だけにある臨時の掲示は、元の濃淡に沿う輪郭のまま残す。
+function futureRestroom(back,ratio,mobile){
+ const a=document.createElement('canvas')
+ a.width=ratio===1?(mobile?768:1152):192
+ a.height=a.width*3.25
+ const p=a.getContext('2d',{alpha:false}),paper='#f7f7f7',ink='#2f3038'
+ p.scale(a.width/448,a.height/1456)
+ p.fillStyle=paper;p.fillRect(0,0,448,1456)
+ p.fillStyle=ink
+ p.save();p.translate(224,124);p.scale(back?-1:1,1)
+ p.fill(new Path2D('M-76 -10H40L5 -56H29L77 0 29 56H5L40 10H-76Z'))
+ p.restore()
+ function dot(x,y,r){
+  p.beginPath();p.arc(x,y,r,0,2*Math.PI);p.fill()
+ }
+ p.save();p.translate(224,332)
+ dot(0,0,92)
+ p.fillStyle=paper;p.lineCap='round';p.lineJoin='round'
+ for(const [x,female]of [[-30,true],[30,false]]){
+  dot(x,-51,10.8)
+  p.beginPath()
+  if(female){
+   p.moveTo(x-11,-36);p.lineTo(x+11,-36)
+   p.lineTo(x+24,20);p.lineTo(x-24,20);p.closePath();p.fill()
+   p.fillRect(x-11,19,9.4,41);p.fillRect(x+1.6,19,9.4,41)
+  }else{
+   p.roundRect(x-14,-36,28,53,6);p.fill()
+   p.fillRect(x-13,14,11,46);p.fillRect(x+2,14,11,46)
+  }
+  p.strokeStyle=paper;p.lineWidth=7.5
+  for(const s of [1,-1]){
+   p.beginPath();p.moveTo(x+s*7,-32)
+   p.quadraticCurveTo(x+(female?17:21)*s,-33,x+(female?19:22)*s,-19)
+   p.lineTo(x+(female?25:22)*s,5);p.stroke()
+  }
+ }
+ p.restore()
+ // 縦組「トイレ」は上下端と折れを写真の位置に合わせる。
+ p.fill(new Path2D('M241 455H252V478Q272 485 293 497L287 507Q268 495 252 490V525H241Z M222 583C247 574 271 559 285 540L294 547Q282 561 267 571V614H256V578Q242 587 228 593Z M229 631H240V686Q271 678 286 650L295 657Q275 693 231 700L229 697Z'))
+ p.save();p.translate(183,454);p.rotate(Math.PI/2)
+ p.font='600 80px "Clarimo UD PE","Helvetica Neue",Arial,sans-serif'
+ p.textBaseline='alphabetic';p.textAlign='left'
+ const m=p.measureText('Toilets')
+ p.scale(184/(m.actualBoundingBoxRight+m.actualBoundingBoxLeft),40/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
+ p.fillText('Toilets',m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);p.restore()
+ if(!back)futureNotice(p)
+ return a
+}
+// Kaze-36。横長の会期中の案内。英語2行目の冒頭は原画に残る筆画を濃淡別に置く。
+function futureNotice(p){
+ p.save()
+ p.translate(126,740);p.scale(196/136,144/118)
+ function shape(col,s){
+  p.fillStyle=col;p.fill(new Path2D(s))
+ }
+ p.fillStyle='#d7d7db';p.fillRect(-1,1,138,118)
+ p.fillStyle='#fff';p.fillRect(0,0,136,118)
+ shape('#dce5f5','M0 0H136V8C122 16 107 11 95 7C62 23 35 -8 0 18Z')
+ shape('#125675','M0 0H25C10 2 3 10 0 21Z')
+ shape('#90accd','M1 0H105C83 17 65 15 49 8Q28 -1 1 3Z')
+ shape('#166ca6','M37 0H101C82 15 64 14 37 0Z')
+ shape('#f4edf3','M0 118V107C43 101 64 118 90 105C112 95 129 102 136 110V118Z')
+ shape('#e3b4cb','M53 118Q74 115 93 107C116 98 126 110 135 118Z')
+ shape('#9b385d','M83 115Q114 91 132 115Q109 105 83 115Z')
+ shape('#722344','M136 58C130 70 130 87 136 101Z')
+ function line(s,x,y,w,h,font){
+  p.save();p.font=font
+  p.fillStyle='#1e2737';p.textAlign='left';p.textBaseline='alphabetic'
+  const m=p.measureText(s)
+  p.translate(x,y)
+  p.scale(w/(m.actualBoundingBoxRight+m.actualBoundingBoxLeft),h/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
+  p.fillText(s,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);p.restore()
+ }
+ const ja='600 88px "A-OTF UD Shin Go Pr6N","Hiragino Sans","Yu Gothic",sans-serif'
+ const en='600 80px "Clarimo UD PE","Helvetica Neue",Arial,sans-serif'
+ line('EXPOアリーナでの',28.3,21.8,85.9,9.1,ja)
+ line('イベント開催に伴い',28.3,34.4,85.9,9.2,ja)
+ line('このトイレは使用できません',8.7,47.6,124.5,9.3,ja)
+ line('Due to an event taking place',14.1,64.3,113.8,6.6,en)
+ shape('#c4c7d0','M34.2 74.2L39.7 74 42.7 74.7 43.2 79.8 40.6 80.5 36.3 80 34.7 79Z')
+ shape('#8c94a0','M34.8 75.4L37.2 74.4 41 74.7 42.1 76 42.2 79.6 37.8 79.9 35.6 79.3Z')
+ shape('#545d70','M36 76L37.6 75.4 41 75.8 41.3 78.9 36.1 78.9Z')
+ line('the EXPO Arena,',44.5,74.1,63.5,6.2,en)
+ line('this toilet is unavailable.',24.6,84.3,92.8,5.4,en)
+ p.restore()
+}
 function printFace(k,back=false,ratio=1){
  const a=document.createElement('canvas')
  a.width=448*ratio;a.height=1456*ratio
@@ -492,26 +579,6 @@ function printFace(k,back=false,ratio=1){
  if(k===7){
   Array.from('調和の広場').forEach((s,i)=>label(s,264,145+i*88,82))
   vertical('Harmony Plaza',160,331,54)
-  return a
- }
- if(k===6){
-  // Kaze-36・37。白い貼紙の本文、裏面の表示は未確認。
-  p.fillStyle=ink
-  p.beginPath()
-  for(const [x,y] of [[148,108],[267,108],[227,66],[250,66],[301,118],[250,177],[226,177],[267,128],[148,128]])p.lineTo(x,y)
-  p.closePath();p.fill()
-  p.fillStyle=ink;p.beginPath();p.arc(224,341,94,0,Math.PI*2);p.fill()
-  p.fillStyle='#f8f8f6'
-  for(const x of [188,259]){
-   p.beginPath();p.arc(x,287,12,0,Math.PI*2);p.fill()
-   p.beginPath();p.roundRect(x-23,304,46,56,9);p.fill()
-   for(const s of [-1,1])p.fillRect(x+s*9-6,349,12,48)
-  }
-  p.beginPath();p.moveTo(174,322);p.lineTo(158,364);p.lineTo(218,364);p.lineTo(202,322);p.fill()
-  Array.from('トイレ').forEach((s,i)=>label(s,268,522+i*88,84))
-  vertical('Toilets',175,569,54)
-  p.fillStyle='#ebeef1';p.fillRect(117,764,216,153)
-  p.strokeStyle='#c6c9d1';p.lineWidth=2;p.strokeRect(117,764,216,153)
   return a
  }
  return a
@@ -601,7 +668,7 @@ function makePosts(scene,light,rows,mobile){
   const entry=k===1,w=entry?1.149:.919,depth=entry?.444:.418
   box(entry?1.038:.909,.342,entry?.384:.416,0,.171,0,dark)
   box(w,2.955,depth,0,1.813,0,edge)
-  if(k!==1&&k!==3&&k!==5&&k!==7)box(.894,2.921,.006,0,1.815,-.211,paper)
+  if(k!==1&&k!==3&&k!==5&&k!==6&&k!==7)box(.894,2.921,.006,0,1.815,-.211,paper)
   for(const sign of [-1,1])box(.005,2.918,entry?.415:.396,(entry?.576:.46)*sign,1.818,0,paper)
   // 乗場ごとに短辺の位置が異なる。紙は既存の筐体の表面に合わせる。
   if(k>=2&&k<=5){
@@ -616,17 +683,19 @@ function makePosts(scene,light,rows,mobile){
    }
   }
   const mover=k>=2&&k<=5
-  const draw=(back,ratio)=>mover?moverPost(k,back,ratio,mobile):k===0?eastPlazaTitle(ratio,mobile):entry?arrivalFace(back,ratio,mobile):printFace(k,back,ratio)
-  const texture=new T.Texture();texture.anisotropy=(entry||k===0||mover)&&!mobile?8:4
+  const draw=(back,ratio)=>k===6?futureRestroom(back,ratio,mobile):mover?moverPost(k,back,ratio,mobile):k===0?eastPlazaTitle(ratio,mobile):entry?arrivalFace(back,ratio,mobile):printFace(k,back,ratio)
+  const texture=new T.Texture();texture.anisotropy=(entry||k===0||mover||k===6)&&!mobile?8:4
   const side=new T.Mesh(new T.PlaneGeometry(entry?1.121:.889,2.911),light.material(10,texture,[1,1,1]))
   if(mover)side.name='東口・e Moverの表示'+k
   if(k===0)side.name='東ゲート広場・縦の読み'
+  if(k===6)side.name='未来の都市側・トイレ右と貼紙'
   if(entry)side.name='東ゲート・場内側の周辺図'
   side.position.set(0,1.814,depth/2+.003);post.add(side);faces.push([texture,side,ratio=>draw(false,ratio),entry||k===0||mover])
-  if(k===1||k===3||k===5||k===7){
+  if(k===1||k===3||k===5||k===6||k===7){
    const reverse=k===7?texture:new T.Texture();reverse.anisotropy=texture.anisotropy
    const rear=new T.Mesh(side.geometry,light.material(10,reverse,[1,1,1]))
    if(mover)rear.name=side.name+'の裏'
+   if(k===6)rear.name='未来の都市側・トイレ左'
    if(entry)rear.name='東ゲート・入場側の四方向'
    rear.position.set(0,1.814,-depth/2-.003);rear.rotation.y=Math.PI;post.add(rear);faces.push([reverse,rear,ratio=>draw(true,ratio),entry])
   }
@@ -805,7 +874,7 @@ export function eastPlazaPosts(scene,light,mobile,plazaDirections){
    const row=extra[i],r=(p.x-row[0])**2+(p.z-row[1])**2+p.y*p.y
    if(!cache[i]&&r<110*110){
     const group=cache[i]=(row===eastRest||row===villageName)?restMarker(scene,light,row,mobile):makePosts(scene,light,[row],mobile)
-    if(row===villageName||row[3]>=3&&row[3]<=5)group.prints=group.faces.map(([tex,face,draw])=>rangePrint(tex,face,draw,9,14))
+    if(row===villageName||row[3]>=3&&row[3]<=6)group.prints=group.faces.map(([tex,face,draw])=>rangePrint(tex,face,draw,9,14))
    }
    const group=cache[i]
    if(!group)continue

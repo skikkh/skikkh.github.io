@@ -1,3 +1,4 @@
+import {waterLevel} from './woods-ascent.js'
 import * as T from './lib/three.module.min.js'
 import {RoundedBoxGeometry} from './lib/RoundedBoxGeometry.js'
 import {air,shade,vert,varying} from './light.js'
@@ -14,7 +15,10 @@ const rows=[
   ['西岸四',-755.817,-506.835,-123.7,'左青白端',1.27],
   ['西岸三',-744.176,-498.461,41,'左白端',1.25],
   ['森東',87.71,-104.91,180-.0829*180/Math.PI,'赤青白丸右',1.27,
-    [['回収',3.53,.289,0],['給水',4.07,.24,-.19*180/Math.PI],['給水',4.93,.68,-.56*180/Math.PI]]],
+    [['回収',3.53,.289,0],['給水',4.075,.336,-.19*180/Math.PI],['給水',4.075,1.385,-.56*180/Math.PI]]],
+  // Mori-114 の緑の手洗い前。2列は向きが約7度ずれる。柱と樹冠は除外点に含めない。
+  ['森南の青壁側',69.575,-55.675,45,'左端',1.25,[['白箱',-1.571,.043,0]]],
+  ['森南の手洗い側',70.827,-53.593,-141.843,'左端',1.25],
   // Mori-113 / Mori-14。中央の一台だけの面は、反対を向いた二台と平行に合わせる。
   ['森北西',14.622,-163.304,96.10,'左端',1.25],
   ['森北中',17.247,-163.530,-84.07,'左端',1.25],
@@ -52,7 +56,8 @@ const rows=[
 ]
 
 // 外板と幹が重なる地点に限定。枝葉の点が機器の上に続く場合があり、周囲の木は残す。
-const conflicts=[[14.4,-162.1],[17,-162.3],[18.6,-163.4],[21.1,-162.9],[-422.017,-163.655],
+const conflicts=[[70.6,-56.5],[69.4,-55.9],[68.6,-54.9],[71,-53.4],[70,-52.6],
+  [14.4,-162.1],[17,-162.3],[18.6,-163.4],[21.1,-162.9],[-422.017,-163.655],
   [162.987,167.956],[161.888,168.063],[160.389,168.172],[153.793,168.913]]
 export function vendingTreeConflict(x,z){
   for(const [u,v] of conflicts)if(Math.abs(x-u)<.005&&Math.abs(z-v)<.005)return true
@@ -64,9 +69,9 @@ const pi=Math.PI
 // uv に発光量と光沢を格納。負の光沢は筐体外板の塗装範囲。
 // 本体の穴には塗装面自体がないので、色が窓や受け皿の手前に出ない。
 // インスタンス色の3成分で塗装の種別と、見本・ボタンの筐体内の座標を渡す。
-const localVarying='varying vec3 device;\n'
+const localVarying='varying vec4 device;\n'
 const deviceVertex=localVarying+vert.replace('col=instanceColor;',
-  'device=vec3(instanceColor.r,position.xz+instanceColor.gb);')
+  'device=vec4(instanceColor.r-256.*step(200.,instanceColor.r),position.xz+instanceColor.gb,'+waterLevel.toFixed(3)+'*step(200.,instanceColor.r));')
 function finish(light,glass=false){
   return new T.ShaderMaterial({
     uniforms:light.uniforms,vertexShader:deviceVertex,vertexColors:true,transparent:glass,depthWrite:!glass,
@@ -161,7 +166,8 @@ function finish(light,glass=false){
       float f=.042+.63*pow(1.-facing,4.);
       gl_FragColor=vec4(haze(mix(col,skyLight,.65),P),min(.87,U.x+f));
       `:`
-      vec3 pigment=U.y<0.?enamelAt(x,P.y,z,col,floor(device.x+.5)):col;
+      float rackHeight=P.y-device.w;
+      vec3 pigment=U.y<0.?enamelAt(x,rackHeight,z,col,floor(device.x+.5)):col;
       // 判読できるのは列ごとの色域のみ。銘柄不明の見本には字やマークを付けない。
       if(device.x>100.5){
         vec3 tint=device.x<101.5?vec3(.115,.535,.821):
@@ -176,15 +182,15 @@ function finish(light,glass=false){
       vec3 daylight=vec3(.74,.775,.826)+.096*n.y+key*mix(vec3(.46,.409,.34),vec3(.79,.48,.185),dusk);
       vec3 illumination=mix(daylight,vec3(.137,.179,.25)+n.y*.048,dark);
       float localX=x;
-      vec2 gap=max(vec2(abs(localX+.043)-.484,abs(P.y-1.35)-.412),0.);
+      vec2 gap=max(vec2(abs(localX+.043)-.484,abs(rackHeight-1.35)-.412),0.);
       float spillLight=exp(-8.*length(gap)-11.*abs(z-.385))*step(-.5,device.x);
       illumination+=vec3(.36,.417,.465)*spillLight*(.15+.85*dark);
       // 棚の奥や見本の足元で光が遮られ、端に向かって弱くなる。
-      float rack=step(.946,P.y)*step(P.y,1.753)*step(abs(localX+.041),.465)*step(-.5,device.x)*step(.204,z)*step(z,.39);
-      float level=mod(P.y-.991,.272);
+      float rack=step(.946,rackHeight)*step(rackHeight,1.753)*step(abs(localX+.041),.465)*step(-.5,device.x)*step(.204,z)*step(z,.39);
+      float level=mod(rackHeight-.991,.272);
       float occlusion=.27*(1.-smoothstep(.0,.046,level))+.19*smoothstep(.15,.258,level)+.19*smoothstep(.367,.465,abs(localX+.041));
       vec3 result=pigment*mix(illumination,vec3(.91,.973,1.04),min(1.,U.x))*(1.-rack*occlusion);
-      result*=.79+.21*smoothstep(.01,.125,P.y);
+      result*=.79+.21*smoothstep(.01,.125,rackHeight);
       result+=pigment*max(U.x-1.,0.);
       result+=gloss*skyLight*(.036+.39*pow(1.-facing,3.));
       result+=gloss*key*pow(sat(dot(normalize(sun+v),n)),85.);
@@ -578,6 +584,9 @@ function rear(k){
 // 各段の左・右の見本の大まかな色。上段から2文字ずつ。淡は銘柄不詳、空は掲示の位置。
 // 森東、West-15 / 17 と Kaze-66 では写真を優先。他の列は点群で色が読める範囲。
 const tones={
+  // 手洗いの向かい。上・中・下段の左右を会期写真の帯色に合わせる（個々の商品は未確定）。
+  森南の青壁側:['淡青緑黄青青','淡青緑青淡青'],
+  森南の手洗い側:['淡青緑青淡青','淡青緑黄青青'],
   森北西:['淡緑青黄青淡','黄淡黄淡淡淡'],
   森北東:[null,'淡青淡淡淡淡'],
   西端:[null,'青青青淡青黄'],
@@ -603,7 +612,7 @@ function machines(){
     const rad=angle*pi/180,s=Math.sin(rad),c=Math.cos(rad)
     function put(type,u,w,a,width,length,style=-1,index=0){
       const yaw=rad+a*pi/180
-      const center=new T.Vector3(x+u*c+w*s,0,z+w*c-u*s)
+      const center=new T.Vector3(x+u*c+w*s,key==='森東'?waterLevel:0,z+w*c-u*s)
       const matrix=new T.Matrix4().makeRotationY(yaw).setPosition(center)
       if(type==='本体')matrix.scale(new T.Vector3(1,1,depth))
       parts.push({key,type,index,style,center,matrix,cos:Math.cos(yaw),sin:Math.sin(yaw),
@@ -615,7 +624,7 @@ function machines(){
       if(key==='西広'&&i===1||key==='西対東'&&i===1)id=5
       if(key==='西広'&&i===4)id=8
       const side=mark==='左'||mark==='端'
-      const back=key==='森北西'||key==='西端'||(key==='西環'||key==='南通')&&[0,3,4,7].includes(i)
+      const back=key==='森南の手洗い側'||key==='森南の青壁側'||key==='森北西'||key==='西端'||(key==='西環'||key==='南通')&&[0,3,4,7].includes(i)
       put('本体',pitch*(i-(pattern.length-1)/2),0,0,1.231,.862*depth,id+(back?20:side?10:0),i)
     }
     for(const [kind,u,w,a] of extras){
@@ -737,7 +746,7 @@ export function vending(scene,light,mobile){
     const m=meshes.get(label)??batch(label)
     temp.makeTranslation(x,y,z).premultiply(active.matrix)
     m.setMatrixAt(m.count,temp)
-    m.setColorAt(m.count++,tint.setRGB(code,x,z))
+    m.setColorAt(m.count++,tint.setRGB(active.center.y>0?code+256:code,x,z))
   }
   function update(p){
     let changed=false

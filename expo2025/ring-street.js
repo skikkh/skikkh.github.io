@@ -1,4 +1,5 @@
 import {mapPanelFocus} from './map-panel-focus.js'
+import {guardianPage} from './guardian-page.js'
 import {fixedPrint} from './static-memory.js'
 import {printedPanel} from './panel-print.js'
 import {japanMap,japanMapBlocked} from './map-at-japan.js'
@@ -285,7 +286,7 @@ function lawnDisplay(scene,light,nav,batch,surface){
   scene.add(g)
   return p=>{g.visible=(p.x-x)**2+(p.z-z)**2<162**2&&p.y<68}
 }
-// Hikari-33、34。別の位置から測った2基。印刷の裏面、細字、注意記号は不明。
+// Hikari-33、34。別の位置から測った2基。遊具側の裏は灰色の板、通路側に保護者への掲示。
 const playBoards=[[264.4743,-21.0072,1.18226],[280.2014,-23.6682,.86869]]
 function atPlayBoard(x,z){
   if(x<263||x>282||z< -25||z> -20)return false
@@ -295,35 +296,13 @@ function atPlayBoard(x,z){
   }
   return false
 }
-function guardianPage(){
-  const page=document.createElement('canvas')
-  page.width=576;page.height=810
-  const c=page.getContext('2d',{alpha:false})
-  c.scale(1.5,1.5)
-  c.fillStyle='#124777';c.fillRect(0,0,384,540)
-  c.fillStyle='#b4c6d7';c.fillRect(13,14,358,512)
-  c.fillStyle='#1066a0';c.beginPath();c.roundRect(41,49,302,29,14);c.fill()
-  c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle'
-  c.font='bold 20px "Hiragino Sans",sans-serif'
-  c.fillText('保護者の方へ',192,64)
-  c.lineJoin='round';c.lineCap='round'
-  const line=(path,w=2.7,col='#354455')=>{
-    c.lineWidth=w;c.strokeStyle=col;c.stroke(new Path2D(path))
-  }
-  // 左の親子の手と髪、胴の輪郭。右欄と下段に仮の文章を置かない。
-  line('M133 162 Q127 153 133 143 Q141 132 157 139 Q168 143 166 155 L157 154 L151 148 Q148 156 134 156 M164 145 Q177 140 177 153 L185 157 Q172 162 166 154')
-  line('M136 157 Q137 173 151 172 Q160 172 162 158 M142 173 Q129 177 127 192 L129 224 M155 173 Q168 178 169 195 L166 225 M130 183 L115 201 L99 212 L103 217 L125 205 L133 195')
-  line('M74 202 Q68 191 78 186 L82 181 L85 186 Q101 187 95 203 M75 198 L85 193 L95 198 Q94 210 85 210 Q77 210 75 201 M68 228 Q69 211 81 211 L90 211 L100 206 L105 214 L94 221 L95 229 M76 222 L74 229')
-  line('M43 250 H339',1.7,'#687b91')
-  return page
-}
-function makePlayBoards(scene,light,nav){
+function makePlayBoards(scene,light,nav,mobile){
   const root=new T.Group()
   root.name='光の広場・遊具前の保護者向け立札'
   const frame=light.material(5,null,[.088,.104,.134])
   const tank=light.material(5,null,[.79,.81,.84])
   const rear=light.material(5,null,[.17,.18,.21])
-  const print=printedPanel(light,10,guardianPage)
+  const pages=mapPanelFocus(mobile)
   const cube=new T.BoxGeometry(),weight=new T.CapsuleGeometry(.071,.313,5,12)
   const face=new T.PlaneGeometry(.583,.814)
   const d=.276,h=1.042,angle=Math.atan2(d,h)
@@ -348,13 +327,16 @@ function makePlayBoards(scene,light,nav){
       for(const u of [-.058,.058])box(u,.138,sign*.124,.016,.04,.028,tank)
       shade(0,sign*.124,.4,.13,.42,0,.003,.06)
     }
-    const panel=new T.Mesh(face,print)
+    const panel=new T.Mesh(face,light.material(10,new T.Texture(),[1,1,1]))
+    panel.name=x<270?'保護者の方へ・西の立札':'保護者の方へ・東の立札'
+    panel.material.side=T.FrontSide
     panel.rotation.x=-angle
-    panel.position.set(0,.625,d*(1-.625/h)+.0045);g.add(panel)
+    panel.position.set(0,.625,d*(1-.625/h)+.005);g.add(panel)
+    pages.add(panel,guardianPage,1080)
     shade.add()
   }
   scene.add(root)
-  return root
+  return (p,on)=>{root.visible=on;pages.update(p,on)}
 }
 // 公式84-1/2。06OC95882Aで照合。奥の灯柱とは分離。
 const groundPlazaSigns=[
@@ -832,8 +814,8 @@ export function ringStreet(scene,light,nav,batch,mobile){
     showWest?.(p)
     showLawn?.(p)
     const closePlay=(p.x-272.34)**2+(p.z+22.34)**2<68**2&&p.y<32
-    if(!play&&closePlay)play=makePlayBoards(scene,light,nav)
-    if(play)play.visible=closePlay
+    if(!play&&closePlay)play=makePlayBoards(scene,light,nav,mobile)
+    if(play)play(p,closePlay)
     japaneseGuide(p)
     park(p)
     eastPlaza(p)

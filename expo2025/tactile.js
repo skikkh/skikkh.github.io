@@ -179,6 +179,9 @@ paths.西上屋=[[西上屋口,西上屋内,[-649.746,-320.502]],[西上屋内,�
 paths.西門の続き=[[[-556.561,-231.323],[-555.061,-230.328]]]
 // 695-0・4。列46の柱側の格子を横断した後、赤い台の前まで続いて横に広がる。
 const 北売店前=junctions.push([76.945949,-332.128194])
+// Mori-07 348-3/4と06OC95883E。東の短い枝は給水器へのスロープ前で横列に接続する。
+const 森東斜路=junctions.push([78.086,-101.691])
+paths.東森枝[0].push(森東斜路)
 paths.北売店前=[[[76.25692,-329.14218],北売店前]]
 const point=i=>typeof i==='number'?junctions[i-1]:i
 // Mori-06・10・11・14・19〜24・71、コモンズB/C前のDaichi16〜19。主列と分岐の灰色の側帯。
@@ -330,6 +333,7 @@ warningRows.set(ブラジル西,3)
 warningRows.set(ブラジル東,3)
 warningRows.set(木館前,5)
 warningRows.set(北売店前,3)
+warningRows.set(森東斜路,4)
 
 // 協会の施設整備ガイドライン G-8〜10、172-1/3、173-3、230-3/4、231-0。
 // 同じ列の線状・点状・遠景は同じ素材。写真の夕空や日陰の青みを反射色に重ねない。
@@ -783,7 +787,7 @@ function alertSurface(g,pad,near){
     const tail=index===69
     if(!near){
       g.plane(frame,-.15,.15,-w,w,.0016,mat(ochre))
-      if(black===風の縁||black===4||index===観覧坂下||index===観覧東坂||index===木館前){
+      if(black===風の縁||black===4||index===観覧坂下||index===観覧東坂||index===木館前||index===森東斜路){
         g.plane(frame,-.15-border,-.15,-w-border,w+border,.0016,edging)
         for(const d of [-1,1]){
           g.plane(frame,-.15,.15,d*w+Math.min(0,d*border),d*w+Math.max(0,d*border),.0016,edging)
@@ -805,6 +809,13 @@ function alertSurface(g,pad,near){
         const half=slant?.15/Math.abs(dot(axis,along)):.15
         g.wall(frame,h,-w,h,gap-half,mat(edge))
         g.wall(frame,h,gap+half,h,w,mat(edge))
+      }
+    }
+    if(index===森東斜路){
+      g.plane(frame,-.15-border,-.15,-w-border,w+border,.0016,edging)
+      for(const d of [-1,1]){
+        g.plane(frame,-.15,.15,d*w+Math.min(0,d*border),d*w+Math.max(0,d*border),.0016,edging)
+        g.plane(frame,.15,.15+border,Math.min(d*(.15+border),d*(w+border)),Math.max(d*(.15+border),d*(w+border)),.0016,edging)
       }
     }
     if(tail)for(const v of [-.15,.15])g.wall(frame,.15,v,.45,v,mat(edge))

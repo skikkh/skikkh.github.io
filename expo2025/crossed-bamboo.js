@@ -4,10 +4,12 @@ import {bambooSeats} from './reed-positions.js'
 const V=(...a)=>new T.Vector3(...a)
 // 協会夜景4.54秒・西マーケット5月7日・会期中の夜の歩行映像。交点の下に光が見える地点。
 const litSeats=[[408.716,-100.735],[396.146,-123.392],[399.613,-125.836],[-433.23,-184.445],[426.636,-126.735],[487.467,-122.553],[267.443,-88.06],[-40.189,-64.383],[462.9,-94.647],[127.002,-82.844],[-76.645,-105.859],[87.932,-89.947],[132.551,-84.161],[-72.527,-105.535],[492.629,-122.703],[192.839,-98.726],[-216.438,-135.33],[-86.188,-117.246],[457.407,-93.53],[80.035,-94.596],[-40.865,-67.767],[-136.224,-122.312],[-142.369,-121.311],[274.257,-91.476],[114.957,-79.058],[-439.03,-183.757],[-537.752,-206.707],[-528.639,-194.016],[-609.296,-227.934],[-603.916,-226.733],[526.958,-67.904],[544.118,-74.362],[522.414,-64.713],[539.207,-80.502],[345.195,-109.321],[340.14,-108.2],[347.226,-127.377],[-347.509,-166.082],[-346.398,-190.164],[-344.116,-161.514],[-351.404,-190.668],[-549.995,-210.935],[-678.778,-283.244],[-643.522,-260.577],[-638.929,-258.808],[-659.003,-265.879]]
-const items=bambooSeats.map(([x,z,angle,slope])=>{
+// 協会 Mori-01 / Mori-02、06OC95884D。森の2基は長い庇を持たず、背の上端まで約1.5m。
+const forestSeats=[[-1.713,-44.64,16.954,.619,true],[-5.574,-43.473,17.123,.619,true]]
+const items=bambooSeats.concat(forestSeats).map(([x,z,angle,slope,short=false])=>{
   const a=angle*Math.PI/180
   const wash=+litSeats.some(([u,v])=>Math.abs(x-u)<.02&&Math.abs(z-v)<.02)
-  return {x,z,a,wash,c:Math.cos(a),s:Math.sin(a),slope}
+  return {x,z,a,short,wash:short?-1:wash,c:Math.cos(a),s:Math.sin(a),slope}
 })
 export function crossedAt(x,z){
   if(z> -18||z< -287||x< -682||x>548)return false
@@ -22,7 +24,7 @@ export function crossedAt(x,z){
 }
 
 // 近景では筒の小口・節・座面の巻き・交差に掛かる綾掛け・端板を別々に組む。
-function form(level){
+function form(level,short=false){
   const near=level===2,mid=level===1,points=[],indices=[],tints=[],coords=[]
   const put=(p,col,u=0,v=-1)=>{
     points.push(p.x,p.y,p.z)
@@ -64,13 +66,25 @@ function form(level){
       indices.push(offset,offset+k+1,offset+k,end,end+k,end+k+1)
     }
   }
-  const steel=0xbabbb7,tie=0x3b2c26
+  const steel=short?0x8d9298:0xbabbb7,tie=0x3b2c26
   const metal=(a,b,r)=>rod(a,b,r,steel,near?8:4)
   const lash=(a,b)=>rod(a,b,.006,tie,5)
   const shaft=near?9:mid?6:4
-  const tones=[0xc79b67,0xd8b17e,0xc79d70,0xd2a976,0xd5ac78]
+  const tones=short?[0xb7835d,0xcba67a,0xbd976f,0xc59a73,0xb59169]:[0xc79b67,0xd8b17e,0xc79d70,0xd2a976,0xd5ac78]
   for(let j=0;j<31;j++){
     const x=(j-15)*.123
+    if(short){
+      // 背の測線は地上15cmから傾いたまま一列。下端と上端は切り口、横桟の結束は裏側へ回す。
+      rod(V(x,.034,-.593),V(x,1.492,.267),.032,tones[(j+2)%5],shaft,.029,true,near,31+j)
+      if(near){
+        for(const d of [-1,1]){
+          lash(V(x-d*.037,1.078,-.008),V(x+d*.037,1.155,.026))
+          lash(V(x+d*.037,1.155,.026),V(x+d*.037,1.113,.139))
+          lash(V(x+d*.037,1.113,.139),V(x-d*.037,1.078,-.008))
+        }
+      }
+      continue
+    }
     rod(V(x,.045,.692),V(x,3.591,-1.504),.032,tones[j%5],shaft,.025,true,false,j)
     if(j<30)rod(V(x+.0615,.04,-.621),V(x+.0615,1.415,.217),.029,tones[(j+2)%5],shaft,.028,true,false,31+j)
     if(near){
@@ -85,11 +99,13 @@ function form(level){
     const z=-.836+j*.066
     rod(V(-1.93,.408,z),V(1.93,.408,z),.0325,tones[(j+3)%5],near?14:mid?8:5,.0325,true,true,j+3)
   }
-  rod(V(-1.921,1.12,.033),V(1.921,1.12,.033),.026,steel,near?8:4,.026,false,false,0,true)
+  const barZ=short?.112:.033
+  rod(V(-1.921,1.12,barZ),V(1.921,1.12,barZ),.026,steel,near?8:4,.026,false,false,0,true)
   for(const z of [-.676,.562])metal(V(-1.927,.333,z),V(1.927,.333,z),.036)
   if(near||mid){
     for(const x of [-1.58,-.79,-.182,.182,.79,1.58]){
-      metal(V(x,.332,-.873),V(x,.332,-.431),.021)
+      const bearing=short?.356:.332
+      metal(V(x,bearing,-.873),V(x,bearing,-.431),.021)
       if(near){
         for(let j=0;j<6;j++){
           const z=-.836+j*.066
@@ -101,7 +117,17 @@ function form(level){
         for(const z of [-.872,-.469])lash(V(x,.413,z),V(x,.318,z))
       }
     }
+    if(short){
+      // 裏の水平管を左右の脚と座下の桟へ接続する。端板の内側に短い支点が繰り返す。
+      for(const x of [-1.58,-.79,.79,1.58]){
+        metal(V(x,.012,-.66),V(x,.34,-.66),.013)
+        metal(V(x,.012,.561),V(x,.34,.561),.013)
+        metal(V(x,.336,-.676),V(x,.336,.562),.022)
+        metal(V(x,.009,-.674),V(x,.009,.563),.01)
+      }
+    }
     for(const x of [-1.86,1.86]){
+      if(short)metal(V(x,.352,-.866),V(x,.352,-.46),.024)
       for(const z of [-.66,.561]){
         metal(V(x,0,z),V(x,.34,z),.011)
         metal(V(x,.337,z),V(x,.708,.014),.014)
@@ -118,12 +144,12 @@ function form(level){
       for(const f of [-.009,.009])for(const [h,p]of [[y+dy,z+dz],[y-dy,z-dz],[b-dy,d-dz],[b+dy,d+dz]])put(V(x+f,h,p),steel)
       for(const [a,b,c,d] of [[0,1,2,3],[7,6,5,4],[0,4,5,1],[1,5,6,2],[2,6,7,3],[3,7,4,0]])indices.push(i+a,i+b,i+c,i+c,i+d,i+a)
     }
-    plate(.604,.02,1.15,.02,.073)
+    plate(.604,.02,1.15,short?.112:.02,.073)
     plate(.64,.02,.33,-.714,.075)
     plate(.64,.02,.334,.6,.075)
     if(near){
-      for(const [y,z]of [[.336,-.682],[.336,.556],[1.127,.02]])rod(V(x-.016,y,z),V(x+.016,y,z),.015,0x74767b,8)
-      for(const v of [-.64,.56])metal(V(x-sign*.067,.326,v),V(x-sign*.067,1.115,.022),.01)
+      for(const [y,z]of [[.336,-.682],[.336,.556],[1.127,short?.112:.02]])rod(V(x-.016,y,z),V(x+.016,y,z),.015,0x74767b,8)
+      for(const v of [-.64,.56])metal(V(x-sign*.067,.326,v),V(x-sign*.067,1.115,short?.112:.022),.01)
     }
   }
   const geom=new T.BufferGeometry()
@@ -168,7 +194,7 @@ function shade(light){
       return k*smoothstep(low-.017,low+.017,y)*(1.-smoothstep(high-.017,high+.017,y))*(1.-smoothstep(1.86,1.895,abs(x)));
     }
     void main(){
-      float stripes=max(mask(.72+1.157*(slope-.619),slope,.05,3.59,.0),mask(-.647,-.608,.045,1.415,.0615));
+      float stripes=lowLight<-.5?mask(-.613,-.59,.034,1.492,.0):max(mask(.72+1.157*(slope-.619),slope,.05,3.59,.0),mask(-.647,-.608,.045,1.415,.0615));
       vec2 at=ground+axis.xz*.412/max(.1,axis.y);
       float seated=(1.-smoothstep(1.86,1.93,abs(at.x)))*(1.-smoothstep(.16,.212,abs(at.y+.67)));
       float contact=exp(-3.6*length(max(abs(ground+vec2(.0,.18))-vec2(1.72,.51),vec2(.0))));
@@ -223,6 +249,11 @@ export function crossedBamboo(scene,light,nav,mobile){
     m.name=['竹の日よけ・遠景','竹のベンチ・中景','竹のベンチ・小口と結束'][i]
     return m
   })
+  const low=[0,1,2].map(i=>{
+    const m=new T.InstancedMesh(form(i,true),mat,forestSeats.length)
+    m.name=['森の腰掛け・遠景','森の腰掛け・背と支持架台','森の腰掛け・竹の小口と結束'][i]
+    return m
+  })
   const shadow=shade(light)
   const tmp=new T.Object3D()
   const rows=items.map(r=>{
@@ -234,10 +265,10 @@ export function crossedBamboo(scene,light,nav,mobile){
     floor.elements[13]+=.003
     return {...r,matrix,floor}
   })
-  const all=[...layers,shadow]
+  const all=[...layers,...low,shadow]
   group.add(...all);scene.add(group)
   for(const m of all){
-    m.geometry.setAttribute('inclination',new T.InstancedBufferAttribute(new Float32Array(2*items.length),2).setUsage(T.DynamicDrawUsage))
+    m.geometry.setAttribute('inclination',new T.InstancedBufferAttribute(new Float32Array(2*m.instanceMatrix.count),2).setUsage(T.DynamicDrawUsage))
     m.frustumCulled=false;m.instanceMatrix.setUsage(T.DynamicDrawUsage)}
   let px=Infinity,py=Infinity,pz=Infinity
   return p=>{
@@ -247,7 +278,8 @@ export function crossedBamboo(scene,light,nav,mobile){
     for(const r of rows){
       const d=(r.x-px)**2+(r.z-pz)**2+(py-1.5)**2
       if(d>(mobile?122:179)**2)continue
-      const m=d<(mobile?9:13)**2?layers[2]:d<(mobile?32:45)**2?layers[1]:layers[0]
+      const tier=r.short?low:layers
+      const m=d<(mobile?9:13)**2?tier[2]:d<(mobile?32:45)**2?tier[1]:tier[0]
       m.geometry.attributes.inclination.setXY(m.count,r.slope,r.wash)
       m.setMatrixAt(m.count++,r.matrix)
       if(d<43**2){
