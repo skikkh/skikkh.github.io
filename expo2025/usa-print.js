@@ -117,17 +117,120 @@ export function usaPrint(){
   panel(4,(w,h)=>{rect(0,0,w,h,blue);logo(180,94,.65,true)})
   panel(5,(w,h)=>{logo(180,26,.4);text('スタンプ',180,89,41,286);shape([[48,131],[115,103],[115,120],[311,120],[311,141],[115,141],[115,157]],dark);text('Stamp',180,197,34,290)})
   panel(6,(w,h)=>{
-    rect(0,0,w,h,'#16181c')
-    for(let i=0;i<2;i++){
-      shape([[24,11+i*68],[311,35+i*68],[24,66+i*68]],white)
-      for(let j=0;j<8;j++)rect(32+j*13,32+i*68,5+j%5,8,blue)
-    }
-    for(let j=0;j<8;j++){
-      rect(19,155+13*j,199-(j*83)%76,4,'#c1cad5')
-      rect(228,155+13*j,94-(j*13)%33,4,'#b1beca')
-    }
+    c.scale(w/640,h/380);wayfinding(c)
   })
   const map=new T.CanvasTexture(canvas)
   map.anisotropy=4
   return map
+}
+
+// 万博を楽しみたい「アメリカ」掲載の触知案内。図と文字は別に描画。
+// 未読部分の点字は意味を与えず、印字の範囲と段落だけ残す。
+function wayfinding(c){
+  const paper='#e8edf1',ground='#2e3238',red='#ef524b'
+  function fill(x,y,w,h,color=paper){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  function stroke(a,w=1,col=paper,closed=false){
+    c.beginPath();for(const t of a)c.lineTo(...t)
+    if(closed)c.closePath()
+    c.lineWidth=w;c.strokeStyle=col;c.stroke()
+  }
+  function label(text,x,y,size,max,col=paper,weight=600){
+    c.font=weight+' '+size+'px Arial,"Hiragino Sans",sans-serif'
+    c.textAlign='left';c.fillStyle=col;c.fillText(text,x,y,max)
+  }
+  function disc(x,y,r,col){c.fillStyle=col;c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fill()}
+  function slope(x,y,angle){
+    c.save();c.translate(x,y);c.rotate(angle)
+    fill(-6,-5.5,12,11,'#1176b2')
+    stroke([[-5,4],[4,-3]],1)
+    disc(-2,-3,1,paper);stroke([[-2,-1],[1,1],[3,1]],1)
+    c.restore()
+  }
+  const paint=c.createLinearGradient(0,0,640,380)
+  paint.addColorStop(0,'#474c55');paint.addColorStop(.52,ground);paint.addColorStop(1,'#232429')
+  fill(0,0,640,380,paint)
+  c.strokeStyle=paper;c.lineWidth=2.3;c.strokeRect(12,12,616,356)
+  label('INFORMATION',25,49,25,182)
+  label('アメリカ合衆国パビリオン案内図',25,67,13.8,188)
+  fill(24,75,191,25)
+  disc(36,87,9,ground);label('i',34,92,13,5)
+  label('触知案内図',48,92,14,88,ground)
+  label('USA Pavilion',146,86,8.5,65,ground);label('Information Map',143,95,8.4,68,ground)
+  for(let i=0;i<6;i++)for(let j=0;j<29-i*1.6;j++)
+    if((j*7+i*3)%10>2)fill(30+3*j,107+i*5,1.8,1.18,'#92969e')
+  for(const y of [27,111])stroke([[250,y],[250,y+82],[611,y+40]],2.3,paper,true)
+  label('1F',585,190,19,29);label('2F',29,181,22,32)
+  for(const y of [191,277])stroke([[29,y],[29,y+83],[380,y+41]],2.3,paper,true)
+  fill(373,42,11,24);fill(383,56,37,38)
+  fill(382,130,37,28)
+  label('レストラン',385,77,6,31,ground);label('RESTAURANT',384,84,5,34,ground)
+  label('ショップ',434,65,6,25);label('RETAIL',434,72,5,27)
+  label('コンサートステージ',383,144,5.5,35,ground);label('STAGE',392,151,5,23,ground)
+  label('2Fより',420,54,5,20);label('2Fへ',406,178,5,18)
+  label('1Fへ',279,224,5,18);label('1Fより',279,332,5,18)
+  stroke([[384,48],[521,64],[521,72],[424,85]],12)
+  stroke([[424,143],[518,158],[518,164],[423,174]],12)
+  stroke([[255,224],[150,207],[150,246],[265,230],[265,270]],12)
+  stroke([[265,267],[265,315],[150,329],[132,300],[52,290],[52,346]],12)
+  fill(237,241,52,54);fill(37,285,42,67);fill(191,306,68,12)
+  for(const a of [[[384,48],[517,64],[517,72],[424,85]],[[424,143],[513,158],[513,164],[425,174]],[[252,222],[150,207],[150,246],[265,230]],[[265,229],[265,315],[150,329],[132,300],[52,290],[52,346],[78,346],[104,305],[118,307],[118,340],[264,322]]])
+    stroke(a,.97,ground)
+  for(const [x,y,j]of [[429,85,1],[429,174,1],[245,222,-1],[232,234,1],[96,297,-1],[198,323,-1]])
+    stroke([[x+4*j,y-3],[x,y],[x+4*j,y+3]],1,ground)
+  for(const a of [[485,60,.18],[485,77,-.18],[472,150,.15],[472,168,-.16],[207,215,.13],[150,225,1.57],[211,238,-.12],[98,296,.13],[181,325,-.16],[181,333,-.16]])slope(...a)
+  function sign(x,y,i){
+    const wheel=i===0,fg=wheel?paper:ground
+    fill(x-5,y-5,10,11,wheel?'#147ab5':paper)
+    const line=(pts,w=.95)=>stroke(pts.map(([a,b])=>[x+a,y+b]),w,fg)
+    if(i===4){
+      line([[-2,4],[-2,-4]]);line([[-3.6,-4],[-3.6,-1],[-.5,-1],[-.5,-4]])
+      line([[2.8,4],[2.8,-4],[1.8,-2],[1.8,0],[2.8,0]])
+      return
+    }
+    disc(x-1.15,y-3,1.1,fg)
+    if(!i){
+      line([[-1.15,-1],[-.4,.6],[2.3,.6],[3,3.6]])
+      line([[-2.1,-.2],[-3.4,1.7],[-2.8,3.4],[-.6,4.2],[1.2,3.2]])
+    }else if(i===1){
+      fill(x-3,y-1.4,4.7,5.5,fg);disc(x+.47,y+1.5,.7,paper)
+    }else if(i===2){
+      line([[-3,4],[-1.4,-1],[1.6,1.4]],1.4);line([[0,2],[3.3,2],[3.3,4]])
+    }else{
+      line([[-3.5,-2],[-2,2],[1.5,2],[2.7,4]],1.3);line([[2.1,-3],[1.7,1]])
+    }
+  }
+  for(const [j,i] of [0,1,2,0,2,3].entries())sign(333+11*j+(j>=3?39:0),26,i)
+  sign(401,66,4)
+  disc(442,134,3.5,red);stroke([[432,139],[435,134],[438,139]],1,red,true)
+  label('凡 例 / Legend',473,244,8.3,87)
+  for(const x of [396,504]){c.strokeStyle=paper;c.lineWidth=1;c.strokeRect(x,251,101,102)}
+  const legend=[['現在地','You are here'],['入口','Entrance'],['出口','Exit'],['レストラン','Restaurant'],['車いす用スロープ','Wheelchair slope'],['全館禁煙','No smoking in the whole area']]
+  const other=[['車いす使用者用便房','Wheelchair accessible'],['オストメイト対応','Facilities for Ostomy or Ostomate'],['おむつ交換台','Diaper changing table'],['ベビーチェア','Baby chair']]
+  fill(508,254,29,12,'#49515a')
+  fill(508,270,45,11,'#49515a')
+  stroke([[504,269],[604,269]],.8)
+  stroke([[396,329],[497,329]],.8)
+  for(const [x,ss]of [[396,legend],[504,other]])ss.forEach(([a,b],i)=>{
+    const y=(x===396?261:290)+i*16.8
+    const color=x===396&&i===0?red:paper
+    label(a,x+20,y,6.3,78,color);label(b,x+20,y+6,5.1,78,color)
+    if(x===396&&i===0)disc(x+10,y,4,red)
+    else if(x===396&&i<3)stroke([[x+6,y+3],[x+10,y-3],[x+14,y+3]],1,i===1?red:paper,true)
+    else if(x===396&&i===4)slope(x+10,y,0)
+    else if(x===396&&i===5){
+      c.beginPath();c.arc(x+10,y,7,0,Math.PI*2);c.strokeStyle=paper;c.stroke()
+      stroke([[x+5,y+5],[x+15,y-5]],1.3)
+      fill(x+6,y+2,8,1.3)
+      stroke([[x+6,y+1],[x+6,y-1],[x+8,y-3]],.8)
+    }else sign(x+10,y,x===504?i:4)
+  })
+}
+export function tactilePrint(){
+  const canvas=document.createElement('canvas')
+  canvas.width=1280;canvas.height=760
+  const ctx=canvas.getContext('2d')
+  ctx.scale(2,2);wayfinding(ctx)
+  const tex=new T.CanvasTexture(canvas)
+  tex.anisotropy=4
+  return tex
 }

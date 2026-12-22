@@ -1363,11 +1363,42 @@ function deciduous(B,o,ground,top,roots,direction,width){
   const y=ground+height*.16,h=ground+height*(.337-.021*j)
   rod(a,ground-.012,b,y,r,bark,6,8,r*.91)
   rod(b,y,d,h,r*.94,bark,6,8,r*.727)
+  if(o[0]===-15.97&&o[1]===-9.52)windowCrown(B,d,h)
   const count=roots===1?5:roots===2?3:2
   for(let k=0;k<count;k++){
    const t=k===0?1:.9-.12*(k-1)
    const p=mix(b,d,t)
    fork(p,y+(h-y)*t,angle+2.4*k,4,height*(.247-.013*k-.009*j),r*(k?.425:.74),angle+1.94*k)
+  }
+ }
+}
+// 路地の610秒の幹から続く上部。9月の窓際2・6・7で左窓にだけ透ける羽状の葉。
+// 左の幹の上に延長し、店舗側の鉢や客席側に別の幹は増やさない。
+function windowCrown(B,root,level){
+ const wood=[.326,.288,.215]
+ const a=[-15.921,-8.966],b=[-15.479,-8.891],c=[-15.217,-8.831]
+ B.rod(root,level,a,4.524,.067,wood,6,6,.049)
+ B.rod(a,4.524,b,6.407,.05,wood,6,5,.032)
+ B.rod(b,6.407,c,7.476,.033,wood,6,5,.021)
+ const end=[[-14.171,-8.128,8.024],[-15.135,-8.695,8.681],[-14.556,-9.111,8.348],
+            [-15.907,-8.328,8.427],[-15.959,-9.012,7.778],[-14.689,-8.543,7.517]]
+ for(const [j,[x,z,h]] of end.entries()){
+  const t=[x,z],q=j%2?c:b,k=j%2?7.476:6.407
+  const bend=mix(q,t,.71),y=k+(h-k)*.43
+  B.rod(q,k,bend,y,.022,wood,6,4,.013)
+  B.rod(bend,y,t,h,.014,wood,6,4,.006)
+  for(let i=0;i<9;i++){
+   const angle=i*2.4+j*1.17,w=.294+.28*(1+Math.sin(i*3.46+j))*.5
+   const p=(d,r=0)=>[x+d*Math.cos(angle)-r*Math.sin(angle),z+d*Math.sin(angle)+r*Math.cos(angle)]
+   const lift=.24*Math.sin(i*6.94+j)
+   B.rod(t,h,p(w),h+lift,.006,wood,6,3,.002)
+   for(let n=0;n<5;n++)for(const side of [-1,1]){
+    const d=w*(.14+.177*n),l=side*(.163-.013*n)
+    const m=h+lift*d/w,f=.5+.5*Math.sin(i*7+j*9+n*6.7+side)
+    const col=[.243+.24*f,.442+.239*f,.128+.11*f]
+    const p0=xyz(p(d),m),tip=xyz(p(d+.115,l),m-.024+.052*f)
+    B.face([p0,xyz(p(d+.002,l*.56),m+.008),tip,xyz(p(d+.119,l*.42),m+.046)],col,6)
+   }
   }
  }
 }

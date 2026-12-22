@@ -13,17 +13,22 @@ export function powerSkin(meshes,light,renderer){
    if(venue.getX(i)!==100||x<=349||x>=391||z<=-57||z>=-6||y<.08||y>18.09)break
    high=Math.max(high,y)
   }
-  if(k!==3||high<4.5)continue
+  // 28752は入口の左で地面まで下りる膜の裾。上の列と同じ膜なのに低いため、計測画像のまま残っていた。
+  // 住友館分割の前後で面番号は変わるので、下端の頂点座標で特定する。
+  if(k!==3)continue
+  if(high<4.5&&!(Math.abs(high-1.94535)<.003&&Math.abs(p.getX(I[j])-352.7645)<.003&&Math.abs(p.getZ(I[j+2])+28.2249)<.003))continue
   for(let q=j;q<j+3;q++){
    const i=I[q];P.push(p.getX(i),p.getY(i),p.getZ(i));V.push(venue.getX(i))
   }
   remove.push(j)
  }
- if(remove.length!==517)return
+ if(remove.length!==518)return
  const geo=panels(P,V)
  const mat=light.material(0,null,[.53,.596,.695],false,true,46)
  // 共有照明・影と会場の時刻を引き継ぎ、写真に焼き付いた別時刻の陰を取り除く。
- mat.fragmentShader=mat.fragmentShader
+ // 各頂点から同じ膜片の縁までの距離。三角形の分割線は出さず、継ぎ目だけを抗鋸歯処理する。
+ mat.vertexShader='attribute vec4 eJoin; varying vec4 eRim;\n'+mat.vertexShader.replace('U=uv;','U=uv;eRim=eJoin;')
+ mat.fragmentShader='varying vec4 eRim;\n'+mat.fragmentShader
   .replace('vec3 view=normalize(cameraPosition-P);','n=normalize(toolNormal)*sign(dot(n,toolNormal));vec3 view=normalize(cameraPosition-P);')
  .replace('float b=base.b-base.r;',`
     vec3 env=atmosphere(reflect(-view,n));
@@ -35,16 +40,40 @@ export function powerSkin(meshes,light,renderer){
      vec2 electricity=P.xz-vec2(369.945,-31.466);
      float faceSide=dot(electricity,vec2(-.90235,.431));
      float edgeU=dot(electricity,vec2(.431,.90235));
-     float wash=exp(-max(0.,P.y-.09)*.858);
+     float height=max(0.,P.y-.09);
+     float wash=exp(-height*(.803+.098*abs(n.x)))*(.916+.084*cos(atan(faceSide*1.402,edgeU)*34.+.5));
+     wash+=.13*exp(-height*3.4);
      float visibleEdge=max(smoothstep(1.1,2.3,-edgeU),1.-smoothstep(8.,14.,faceSide));
-     fixtures=vec3(1.352,.786,.424)*wash*visibleEdge*(.78+.36*abs(n.x));
-     fixtures+=vec3(.026,.092,.236)*(.28+1.3*abs(n.y)+.18*n.x+.097*n.z);
+     fixtures=vec3(1.425,.763,.374)*wash*visibleEdge*(.78+.36*abs(n.x));
+     fixtures+=vec3(.011,.086,.248)*(.28+1.3*abs(n.y)+.18*n.x+.097*n.z);
     `)
  mat.fragmentShader=mat.fragmentShader.replace('gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);',`
     if(U.x>.5){
      float reflection=.19+.19*pow(1.-abs(dot(n,view)),2.);
      result=U.x<1.5?vec3(.022,.034,.045)+result*vec3(.62,.79,.87)*reflection:result*.34;
      if(P.y>2.35&&U.x<1.5)result*=.43;
+    }else{
+     // 会期と竣工の写真（957bbd…、6d91f0…、745ac8…、c1c788…）の昼は、雲を映さない艶消しの銀灰の膜で、
+     // 六角の一枚ごとに明るさがそろう。上を向く面は白く、下と影の側は灰色へ落ちる。
+     vec3 facet=reflect(-view,n);
+     float open=lightAt(P,n),lobe=pow(sat(dot(facet,sun)),3.2),up=smoothstep(-.54,.98,facet.y);
+     float dist=min(min(eRim.x,eRim.y),min(eRim.z,eRim.w));
+     float spread=max(.001,fwidth(dist)*.56);
+     float bead=1.-smoothstep(.001,.009+spread,dist);
+     float join=bead*min(1.,.009/spread);
+     vec3 metal=mix(vec3(.268,.284,.315),vec3(.588,.612,.658),up)+vec3(.385,.375,.365)*lobe*open+vec3(.075)*sat(dot(n,sun))*open;
+     // 正面銀膜を横切る対の細い接合帯。反射は一面で共有、縁のハイライトは視角依存。
+     float belt=abs(abs(dot(P.xz-vec2(369.945,-31.466),vec2(.431,.90235))+3.46)-.103);
+     float line=1.-smoothstep(.004,.018+max(.001,fwidth(belt)*.6),belt);
+     float exposure=smoothstep(-.48,.5,dot(n,sun))*(.47+.53*open);
+     vec3 skyShade=mix(vec3(.123,.182,.251),vec3(.252,.328,.449),up);
+     metal=mix(skyShade,metal,exposure);
+     metal+=.038*up*open*exposure+.043*pow(sat(dot(facet,sun)),12.)*open;
+     metal*=.89+.11*smoothstep(.08,.44,P.y);
+     result=mix(metal*mix(vec3(1.),vec3(1.02,.83,.74),dusk),result*(.86+.31*up)*mix(vec3(1.),vec3(.676,.968,1.086),smoothstep(.9,3.13,P.y)),max(after,night));
+     result*=1.-.28*join;
+     result+=line*min(1.,.03/max(.001,fwidth(belt)))*(.075+.13*up)*(1.-.68*night);
+
     }
     gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);`)
  const item=new T.Mesh(geo,mat);item.name='E08 銀色の膜';item.userData.group=46
@@ -92,17 +121,19 @@ function panels(P,V){
   if(normal.dot(center.clone().sub(new T.Vector3(369.945,0,-31.466)))<0)normal.negate()
   for(const a of candidates){
    let polygon=triangle
+   const cuts=[]
    for(const b of candidates){
     if(b===a)continue
     const threshold=b.p.lengthSq()-a.p.lengthSq()
     const delta=b.p.clone().sub(a.p).multiplyScalar(2)
     const signed=p=>p.dot(delta)-threshold
-    const next=[]
+    const next=[];let split=false
     for(let l=0;l<polygon.length;l++){
      const p=polygon[l],q=polygon[(l+1)%polygon.length],u=signed(p),v=signed(q)
      if(u<=0)next.push(p)
-     if((u<=0)!==(v<=0))next.push(p.clone().lerp(q,u/(u-v)))
+     if((u<=0)!==(v<=0)){next.push(p.clone().lerp(q,u/(u-v)));split=true}
     }
+    if(split)cuts.push({delta,threshold,scale:1/delta.length()})
     polygon=next
     if(polygon.length<3)break
    }
@@ -111,21 +142,26 @@ function panels(P,V){
    for(let k=2;k<polygon.length;k++)area+=new T.Triangle(polygon[0],polygon[k-1],polygon[k]).getArea()
    if(area<1e-8)continue
    a.norm.addScaledVector(normal,area)
-   a.polys.push(polygon)
+   a.polys.push([polygon,cuts.filter(({delta,threshold})=>polygon.some(v=>Math.abs(v.dot(delta)-threshold)<1e-6))])
   }
  }
- const points=[],normals=[],index=[],inset=[]
+ const points=[],normals=[],index=[],inset=[],joins=[]
  for(const s of sites){
   s.norm.normalize()
-  for(const face of s.polys)insetPanel(face,(poly,kind)=>{
+  for(const [face,cuts] of s.polys)insetPanel(face,(poly,kind)=>{
    const offset=points.length/3
    for(const [i,p] of poly.entries()){
     points.push(p.x,p.y,p.z);inset.push(kind,0);normals.push(s.norm.x,s.norm.y,s.norm.z)
+    for(let j=0;j<4;j++){
+     const cut=cuts[j]
+     joins.push(cut&&!kind?Math.max(0,(cut.threshold-p.dot(cut.delta))*cut.scale):8)
+    }
     if(i>=2)index.push(offset,offset+i-1,offset+i)
    }
   })
  }
  const g=new T.BufferGeometry()
+ g.setAttribute('eJoin',new T.Float32BufferAttribute(joins,4))
  g.setAttribute('uv',new T.Float32BufferAttribute(inset,2))
  g.setAttribute('position',new T.Float32BufferAttribute(points,3))
  g.setAttribute('normal',new T.Float32BufferAttribute(normals,3))

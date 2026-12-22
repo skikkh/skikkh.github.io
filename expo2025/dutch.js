@@ -93,11 +93,13 @@ void main(){
  vec3 value;
  float opacity=1.;
  #ifdef GLAZING
-   float fresnel=.088+.584*pow(1.-nv,3.);
+   float fresnel=.127+.617*pow(1.-nv,3.);
    float mullion=1.-smoothstep(.0,.089,abs(y-4.254));
    value=mix(metalEnv(ray,power)*vec3(.814,.934,1.047),tint*.812,power*.38);
+   // 建築写真の正面。ガラスに映り込む空の低い帯と梁の陰。
+   value=mix(value,vec3(.16,.26,.32)+.24*value,(1.-power)*.32);
    value+=vec3(.02,.042,.056);
-   opacity=mix(.369+.61*fresnel,.067+.39*fresnel,power)+.06*mullion;
+   opacity=mix(.554+.623*fresnel,.067+.39*fresnel,power)+.06*mullion;
  #else
    vec3 direct=mix(vec3(1.077,.991,.827),vec3(1.247,.693,.336),dusk);
    float vis=power>.995?0.:lightAt(P,n)*max(dot(n,sun),0.);
@@ -112,7 +114,11 @@ void main(){
      float cavity=mix(.81,1.,max(face,tip*.73));
      vec3 frp=mix(vec3(.704,.701,.649),vec3(.946,.946,.925),tip);
      vec3 day=(daylight+vec3(.191,.166,.131))*frp*cavity+vec3(.066,.056,.047)*face;
-     day+=vec3(.106)*pow(sat(dot(ray,sun)),31.);
+     // 上から受けた光が白い板の裏面に返る。薄い小口と支持金物の暗い隙間を分ける。
+     float rim=mix(.74,.93,tip)+.16*face;
+     day=mix(day,vec3(.952,.957,1.)*rim,.56-.17*dusk);
+     day+=vec3(.061)*pow(sat(dot(ray,sun)),31.);
+     day*=1.-.108*rail;
      float back=mix(.54,.086,front);
      float shop=smoothstep(6.27,10.,x);
      vec3 lamp=mix(warm*.603,tint,front);
@@ -128,6 +134,8 @@ void main(){
      float throat=front*(1.-smoothstep(4.4,6.23,abs(x)));
      lit+=throat*vec3(.087,.138,.29)*(.26+.74*face)*smoothstep(1.,6.,y);
      value=mix(day,lit,power);
+     value+=throat*vec3(.247,.076,.146)*dusk;
+     value+=vec3(.105,.038,.007)*power*shop*max(0.,n.y);
    }else if(style<1.5){
      // 陰の外壁、中央アトリウムの側壁・床、店舗上部。奥の壁に直接光を投影しない。
      float inside=(1.-step(6.27,abs(x)))*step(-4.12,z);
@@ -149,6 +157,17 @@ void main(){
      lit+=warm*shop*exp(-sq((y-4.13)*.526))*(.123+.149*sq(cos((x-11.56)*.891)));
      lit*=.841+.257*grit.g;
      value=mix(day,lit,power)*(1.-.217*min(panel,1.)*(1.-paving))*(1.-.16*floorLine*(1.-paving));
+     if(inside>.5&&paving>.5){
+       float r=length(Q.xz);
+       float foot=smoothstep(.96,1.96,r);
+       float wall=exp(-sq((abs(x)-6.17)*.819));
+       float aperture=smoothstep(3.,6.7,z)*(1.-smoothstep(2.1,4.,abs(x+.58)));
+       value*=vec3(.98,.893,.93)*(.672+.27*aperture)*(.604+.396*foot);
+       value+=vec3(.074,.042,.127)*exp(-sq((r-2.1)*.38))*foot;
+       value+=vec3(.365,.23,.083)*wall*(.58+.42*sq(cos((z+3.04)*3.57)));
+       value*=.912+.15*grit.g;
+       value*=1.-.42*exp(-sq((z+3.61)*3.5))*(1.-smoothstep(-.8,.01,x));
+     }
      if(inside>.5&&abs(n.x)>.96&&abs(x)>6.09){
        // 990a と淺沼組 Mission 03。上部は南半球が映り、下部はレール灯が解説板を照らす。
        if(y>3.69){
@@ -159,7 +178,9 @@ void main(){
          value=mix(value*.73,reflection*(.874+.19*grit.r),sphere*.89);
        }else{
          float beam=exp(-sq((y-1.84)*1.16))*(.61+.39*sq(cos((z+3.04)*3.57)));
-         value+=warm*beam*(.36+.29*power);
+         value+=warm*beam*(.56+.28*power);
+         value+=vec3(.62,.431,.183)*exp(-sq((y-2.4)*3.7))*(.36+.64*sq(cos((z+3.04)*3.57)));
+         value*=1.-.28*exp(-sq(y*3.93));
          if(x>0.)value+=warm*.46*exp(-sq((y-.85)*2.61))*exp(-sq((z-1.69)*.49));
        }
      }
@@ -190,6 +211,8 @@ void main(){
        seam=max(seam,edge(fract(z/1.6+.5)-.5,.0026));
      }else{
        value*=.87+.21*grit.g;
+       // 屋根端部の幅広い梨地の映り。正面では空色を薄く残す。
+       if(y>8.35)value=mix(value,vec3(.762,.799,.86)*(.925+.127*grit.g),.59*(1.-power));
        // 垂直の見切りには会場の反射光分布を参照する（light.js の radiance と同じ座標系）。
        if(y>8.41&&abs(n.y)<.32){
          vec3 p=P+ray*min(43.,8.1/max(.05,-ray.y));
@@ -240,7 +263,10 @@ void main(){
      vec3 rock=mix(vec3(.401,.341,.281),vec3(.807,.754,.625),grit.g);
      float front=smoothstep(8.3,9.64,z);
      vec3 bed=mix(tint,vec3(.939,.838,.689),.79*front);
-     value=mix(rock*daylight,rock*(bed+.126)*(.49+.669*front)*(.884+.203*n.y),power);
+     float occlusion=.43+.57*smoothstep(.017,.092,y);
+     float tone=fract(sin(floor(x*8.92)*1.8+floor(z*8.26)*5.2)*192.3);
+     value=mix(rock*(.275+.74*daylight),rock*(bed+.126)*(.49+.669*front)*(.884+.203*n.y),power);
+     value*=occlusion*(.81+.42*tone);
    }else if(style>14.5){
      // 990a・51.89秒。傾斜路の奥は手前より暗く、床際は開口側からの光を受ける。
      float openSide=smoothstep(-8.22,-4.04,z);
@@ -257,7 +283,7 @@ void main(){
      value=mix(silver*.49,tint*.51,power)+tint*(.128+.36*crown)*(.59+.41*nv);
    }else{
      vec3 plant=mix(vec3(.133,.216,.097),vec3(.628,.513,.272),smoothstep(10.,11.5,style));
-     value=mix(plant*(daylight+.066),plant*(tint+warm*.37),power)*(.39+.66*smoothstep(.02,.71,y));
+     value=mix(plant*(daylight+.381),plant*(tint+warm*.37),power)*(.485+.68*smoothstep(.02,.71,y));
    }
  #endif
  gl_FragColor=vec4(haze(value,P),opacity);
@@ -671,7 +697,14 @@ function split(source,group,light){
    float edgeLight=1.-abs(dot(shellN,shellView));
    float shellOn=max(night,smoothstep(.04,.93,after));
    vec3 pearlReturn=mix(vec3(.481,.448,.638),vec3(.245,.228,.408),shellOn);
+   // 990bと来場記の真下から見た継ぎ目。暗い線を弱め、発光の濃淡を球面に沿わせる。
+   float mottled=texture2D(grain,shellN.xz*1.91+shellN.y*.38).r;
+   float fine=texture2D(grain,shellN.zy*4.26+shellN.x*.37).g;
+   float blush=clamp(1.75*dusk*(1.-night),0.,1.);
    result+=pearlReturn*lower*(.75+.25*edgeLight);
+   vec3 lamp=mix(vec3(.714,.646,1.06),vec3(.408,.314,1.18),shellOn);
+   result=mix(result,lamp*(.61+.53*mottled+.25*fine),lower*.72);
+   result=mix(result,vec3(1.12,.424,.897)*(.73+.46*mottled),blush*.548);
    result+=vec3(.041,.083,.265)*shellOn*(.65+.35*shellN.y);
  `)
  source.name='蘭　太陽'
@@ -735,7 +768,7 @@ export async function dutch(scene,light,low,ring){
    if(!visit&&!pending&&!failed){
      // 版指定.mjs の単一ファイル化でも近景の本体を遅延読込にする。
      const url=new URL('./netherlands-visit.js',import.meta.url)
-     url.search='?v=50824dcea3'
+     url.search='?v=941a14161f'
      pending=import(url.href).then(m=>{
        if(!near)return
        visit=m.netherlandsVisit(front,light,{
@@ -754,7 +787,7 @@ export async function dutch(scene,light,low,ring){
    visit?.update(camera)
  }
  return {update,get pending(){return pending},get interiorReady(){return !!visit},level(x,z,y){
-   if(!visit||x< -301||x> -253||z<22||z>46)return
+   if(!visit||x< -301||x> -253||z<22||z>54)return
    const u=x-x0,v=z-z0
    return visit.level(c*u-s*v,s*u+c*v,y)
  }}

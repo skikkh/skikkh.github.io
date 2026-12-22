@@ -1,4 +1,5 @@
 // 公式360度 Hikari-08。キューブは映像の順に再構成し、ほかの展示は代表場面を描く。
+import {captions,mural,observation,webbhall,portals,entryLights,canopy,joinHall} from './usa-gallery.js'
 import * as T from './lib/three.module.min.js'
 import {vertex,parts} from './usa-court.js'
 import {rooms,screens,rail,galleryAt} from './usa-route.js'
@@ -7,7 +8,7 @@ const fragment=`
 varying vec3 P,Q,C;
 varying vec2 U;
 varying float kind;
-uniform sampler2D exhibit11;
+uniform sampler2D exhibit11,panels11;
 float rnd11(vec2 v){
  vec3 a=fract(vec3(v.xyx)*vec3(.1031,.1030,.0973));
  a+=dot(a,a.yzx+33.33);
@@ -171,6 +172,7 @@ vec3 vapour11(vec3 light,vec3 eye,vec3 point,float t){
  float cover=(1.-exp(-sum*dt*.73*length(ray)))*(1.-smoothstep(9.51,11.8,t));
  return mix(light,mix(vec3(.54,.52,.61),pulse11(t),.4),cover);
 }
+${mural}
 void main(){
  int k=int(kind+.5);
  vec2 v=U*2.-1.;
@@ -216,7 +218,11 @@ void main(){
      float seq=smoothstep(.19,.48,r)*(1.-smoothstep(.84,1.,r));
      col+=vec3(.022,.028,.15)*seq*(.85+.45*cos(v.x*4.4+v.y*3.1)+.41*cos(phase*.056)+.085*cos(phase));
      col+=vec3(.15,.35,.81)*seq*max(0.,1.-abs(fract(phase)-.5)*22.)*pow(max(0.,1.-abs(h1-r)*5.),3.);
-     col+=vec3(.13,.17,.71)*pow(r,13.);
+     col+=vec3(.084,.201,.71)*pow(r,13.);
+     col+=vec3(.06,.036,.22)*exp(-3.*dot(v,v));
+     vec2 grid=fract(mat2(2.53,1.7,-1.7,2.53)*v+.5)-.5;
+     float stripe=abs(length(max(abs(grid)-.18,0.))-.083);
+     col+=vec3(.021,.042,.075)*exp(-127.*stripe);
    }else{
      vec2 s=v*vec2(1.43,2.51);
      float h=length(s);
@@ -250,15 +256,18 @@ void main(){
      col*=(.90+.18*n);
    }else col=vec3(.066,.052,.048)*(.54+.71*pool+.54*abs(v.x)+.25*n);
  }else if(k==20||k==23){
-   float p=.5+.5*cos((Q.z+34.36)*2.90366);
+   float p=.5+.5*cos((Q.x-6.)*4.966);
    vec3 hue=mix(vec3(.86,.071,.062),vec3(.69,.116,.43),p);
    if(k==23)col=vec3(.003,.002,.006)+hue*.42*exp(-3.1*abs(v.y))+
       vec3(.034,.187,1.)*.12*pow(abs(v.y),8.);
-   else col=vec3(.028,.009,.018)+hue*(.067+.024*n+.166*abs(v.x));
+   else col=vec3(.028,.009,.018)+hue*(.057+.022*n+.114*abs(v.y));
  }else if(k==21||k==24){
    vec3 a=vec3(Q.x+8.09,Q.y-5.04,Q.z+59.04);
    col=vec3(.011,.015,.067)*(.68+.50*n)+vec3(.072,.051,.537)*exp(-.29*dot(a,a));
-   if(k==24)col+=vec3(.004,.012,.052)*(.52+.4*cos(a.y*13.));
+   if(k==24){
+     col+=vec3(.004,.012,.052)*(.52+.4*cos(a.y*13.));
+     col+=mix(vec3(.008,.052,.39),vec3(.31,.008,.034),smoothstep(-3.,2.,a.x))*.36*exp(-abs(a.y-1.79));
+   }
  }else if(k==25){
    // 左右の円形スクリーン、白い舞台灯、柵が青い床に映る範囲
    vec3 pt=Q-exhibitEye;
@@ -271,13 +280,27 @@ void main(){
    float refl=smoothstep(-.1,1.1,pt.x*side)*(1.-smoothstep(1.8,3.32,halo));
    col=vec3(.021,.033,.22)*(.34+.39*wash+n*.12)+vec3(.027,.052,.28)*refl;
    col+=vec3(.044,.038,.34)*pow(.5+.5*cos(24.*halo),3.)*refl;
-   col+=vec3(.063,.059,.137)*exp(-.31*spot*spot);
+   col+=vec3(.089,.111,.39)*exp(-.34*spot*spot);
+   float floorR=length(xz+vec2(0.,4.13));
+   float sp=atan(xz.x,xz.y+4.13);
+   float guard=abs(fract(sp*3.18+.5)-.5);
+   float shadow=max(exp(-guard*19.),.9*exp(-65.*abs(floorR-2.49)));
+   col*=(1.-.68*shadow*smoothstep(1.7,2.2,floorR)*(1.-smoothstep(2.61,2.81,floorR)));
+   col+=vec3(.053,.013,.35)*exp(-9.*abs(floorR-1.69));
  }else if(k==26){
    vec2 h=Q.zy+vec2(66.97,-6.5);
    float arc=abs(length(h)-2.38);
    col=vec3(.012,.006,.127)*(.51+.3*n)+vec3(.022,.04,.24)*exp(-arc*2.25);
    col+=vec3(.051,.048,.26)*exp(-max(0.,Q.y-3.7)*1.5);
    col+=vec3(.41,.28,.17)*exp(-.65*dot(Q-vec3(-12.,5.,-71.65),Q-vec3(-12.,5.,-71.65)));
+   vec2 uv=vec2(Q.x+12.,Q.y-3.7);
+   if(-Q.z>72.15){
+     float g1=abs(length(uv-vec2(.11,4.132))-.76);
+     float g2=abs(length(uv-vec2(1.253,3.12))-.494);
+     float g3=abs(length(uv-vec2(-1.21,2.5))-.46);
+     float g=min(g1,min(g2,g3));
+     col+=vec3(.166,.195,1.24)*exp(-6.34*g)+vec3(.48,.45,.63)*exp(-1.33*dot(uv-vec2(0.,1.52),uv-vec2(0.,1.52)));
+   }
  }else if(k==27){
    vec3 dir=normalize(cross(dFdx(Q),dFdy(Q)));
    if(dot(dir,exhibitEye-Q)<0.)dir=-dir;
@@ -299,18 +322,69 @@ void main(){
    col*=.42+.5*smoothstep(5.4,7.8,Q.y)+.2*cos((Q.z-30.79)*2.);
  }else if(k==13){
    vec3 l=normalize(cameraPosition-P);
-   col=C*(.39+.7*pow(max(0.,1.-length(v)*.87),1.55));
-   col+=vec3(.67,.39,.19)*exp(-7.*abs(Q.y-6.33)-2.9*abs(Q.z-30.79))*(.29+abs(l.z));
+   float depth=length(vec2(Q.z+30.79,Q.y-6.16));
+   col=mix(vec3(.757,.332,.156),vec3(.014,.009,.023),smoothstep(.163,.888,depth));
+   col*=.71+.46*exp(-abs(depth-.255)*8.);
+   col+=vec3(.19,.125,.058)*exp(-7.*abs(Q.y-6.33)-2.9*abs(Q.z-30.79))*(.29+abs(l.z));
  }else if(k==14){
    col=C*(.58+.18*sin(Q.y*116.+Q.z*45.)+.39*n);
    col+=C*(.08+.13*cos(Q.y*45.)*cos(Q.z*121.));
-   col=max(col,vec3(.044,.037,.031));
+   col=max(col,vec3(.029,.028,.027));
+ }else if(k==33){
+   col=mix(vec3(.094,.116,.79),vec3(.41,.79,1.55),smoothstep(.1,1.,U.y));
+ }else if(k==34){
+   float h=abs(length(v*vec2(2.89,2.8))-2.56);
+   col=vec3(.009,.012,.151)+vec3(.061,.082,.76)*exp(-h*2.5);
+ }else if(k==35){
+   if(length(v)>1.)discard;
+   vec3 reflect11=reflect(normalize(Q-exhibitEye),vec3(0.,-1.,0.));
+   vec3 hit=Q+reflect11*(3.64/max(.26,-reflect11.y));
+   float bar=length(hit.zy+vec2(68.48,-6.52));
+   col=vec3(.015,.032,.36)+vec3(.31,.47,.66)*exp(-17.*abs(bar-2.44));
+   col+=vec3(.033,.136,.32)*pow(length(v),3.);
+ }else if(k==36){
+   float fade11=pow(max(0.,1.-abs(v.x)),.73);
+   col=vec3(.006,.013,.046)+vec3(.064,.081,.23)*exp(-5.*abs(v.x-.22));
+   vec2 z11=v*vec2(14.,18.)/(.25+fade11);
+   col+=vec3(.074,.296,.56)*stars11(z11*.09);
+ }else if(k==37){
+   if(abs(v.x)+.5*abs(v.y)>1.)discard;
+   vec2 q=vec2((810.5+C.x*80.+v.x*36.)/1536.,1.-(124.5-v.y*21.)/1024.);
+   vec3 image11=texture2D(exhibit11,q).rgb;
+   float spot11=.56+.41*v.y+.12*cos(Q.y*3.42);
+   col=image11*image11*spot11*vec3(.56,.59,.68)+vec3(.022,.018,.017);
+   col+=vec3(.12,.13,.19)*exp(-5.*abs(v.x+.32*v.y-.62));
+ }else if(k==38){
+   vec3 ink11=texture2D(exhibit11,U).rgb;
+   col=ink11*ink11*vec3(.43,.38,.56)+vec3(.062,.036,.071);
+ }else if(k==39){
+   float j=clamp(floor((Q.y-2.38)/.4+.5),-2.,2.);
+   float beam11=abs(Q.y-2.38-j*.4);
+   float light11=exp(-beam11*9.)*smoothstep(34.,39.,Q.z+73.);
+   col=vec3(.006,.011,.02)+vec3(.017,.05,.182)*light11;
+   col+=vec3(.063,.106,.227)*exp(-.44*abs(Q.z+30.));
+ }else if(k==29){
+   col=mural11(v);
+ }else if(k==30){
+   col=texture2D(panels11,U).rgb;
+   col=col*col*vec3(.83,.92,1.06)+vec3(.009,.008,.063);
+ }else if(k==31){
+   float r=length(v);
+   if(r>1.)discard;
+   float coast=v.x+.28*v.y+.32*(field11(v*3.45)-.51);
+   float w=cloud11(v*8.1);
+   col=mix(vec3(.013,.44,.89)+vec3(.67,1.,1.)*smoothstep(.39,.78,w),
+      vec3(.034,.095,.039)*(.66+w)+vec3(.23,.17,.05)*w,smoothstep(.05,.078,coast));
+   col+=vec3(.89,.73,.36)*exp(-46.*abs(.073-coast))+.52*pow(r,9.);
+ }else if(k==32){
+   float a=dot(normalize(exhibitEye-Q),vec3(.625,.63,.449));
+   col=C*(.26+.69*abs(a))+.31*pow(abs(a),22.);
  }else if(k==8){
    float p=abs(v.y-v.x*.61);
    col=C*(.18+.92*field11(floor(U*vec2(9.,7.)))+.24*field11(v*4.));
    col+=vec3(.26,.36,.54)*exp(-p*9.);
  }else if(k==9){
-   col*=.69+.31*cos(Q.x*4.)+.18*n;
+   col*=.62+.26*cos(Q.x*1.46+Q.z*1.73)+.18*n;
  }
  if(exhibitClock>3.25&&exhibitClock<11.8&&abs(Q.x)<6.04&&abs(Q.z+29.37)<5.87)col=vapour11(col,exhibitEye,Q,exhibitClock);
  gl_FragColor=vec4(col,1.);
@@ -539,92 +613,98 @@ function panel(p,f,w,h,k=0,col=white,area){
 function lining(p,r){
   const {id,a,b,left,right,floor,h}=r
   const v=(x,d,t)=>[x,floor(x,d)+t,d]
-  const dark=['旅','交流','写真','回廊','横断','出口'].includes(id)
+  const dark=['旅','交流','写真','回廊','横断','出口','参加'].includes(id)
   const wallCol=dark?0x2a2533:id==='革新'?0x222666:navy
-  for(const dy of [0,h])p.quad(v(left(a),a,dy),v(right(a),a,dy),v(right(b),b,dy),v(left(b),b,dy),dy?black:dark?0x644858:0x363872,dy?0:id==='打上げ'?17:id==='写真'?19:id==='参加'?20:id==='宇宙'?21:id==='革新'?25:2)
+  for(const dy of [0,h])p.quad(v(left(a),a,dy),v(right(a),a,dy),v(right(b),b,dy),v(left(b),b,dy),dy?black:dark?0x644858:0x363872,dy?0:id==='打上げ'?17:id==='写真'||id==='参加'?19:id==='右舷'?20:id==='宇宙'?21:id==='革新'?25:2)
   for(const gap of [false,true])for(const [x,d,u,e,face] of gap?r.gaps:r.walls){
     const lo=gap?Math.min(h,2.57):0
     if(lo===h)continue
     // 掲示の裏に残る二室共通の壁面を1mmずつ室内側へ寄せる。
     const dx=face===1?-.001:face===3?.001:0,dz=face===0?.001:face===2?-.001:0
     const A=(y)=>v(x+dx,d+dz,y),B=(y)=>v(u+dx,e+dz,y)
-    p.quad(A(lo),B(lo),B(h),A(h),wallCol,id==='写真'?22:id==='参加'?23:id==='宇宙'?24:id==='革新'?26:3)
+    p.quad(A(lo),B(lo),B(h),A(h),wallCol,id==='導入'?39:id==='写真'||id==='参加'?22:id==='右舷'?23:id==='宇宙'?24:id==='革新'?26:3)
     if(gap)continue
     const line=(j,col,w,t=1)=>{
       const z=(a)=>[a[0]+dx*31,a[1],a[2]+dz*31]
       p.beam(z(A(j)),z(B(j)),w,col,t,4)
     }
-    if(id!=='打上げ'&&id!=='旅'&&id!=='月')line(.042,id==='交流'?white:blue,.018)
-    if(h<3){
+    if(id!=='打上げ'&&id!=='旅'&&id!=='月')line(.042,id==='交流'?white:blue,.012)
+    if(h<3&&id!=='導入'){
       line(.87,steel,.034,0)
-      if(id==='導入'||id==='入口'||id==='連絡')line(h-.066,blue,.02)
+      if(id==='入口'||id==='連絡'||id==='右舷')line(h-.066,blue,.015)
     }
   }
 }
 function corridor(p,r){
   const {left,right,a,b,h,id,floor}=r
-  const tunnel=id==='導入',hex=id==='交流',post=id==='参加'
+  const tunnel=id==='導入',hex=id==='交流',photos=id==='参加'||id==='写真'
   if(tunnel){
     panel(p,(u,v)=>[-9.575,2.63+v,41.19-u],1.64,.31,4,white,imagine)
     panel(p,(u,v)=>[-11.816,2.63+v,41.19+u],1.91,.38,4,white,[768,47,246,48])
-    for(const s of [-1,1]){
-      const x=-10.695+s*1.105
-      p.box(x,2.465,40.01,.035,2.61,.046,0x99aaff,1)
-    }
-    for(const y of [1.198,3.76])p.box(-10.695,y,40.01,2.22,.032,.046,0x99aaff,1)
-    for(const [x,y]of [[-10.71,2.21],[-10.12,2.55],[-10.12,1.87]])
-      ring(p,(u,v)=>[x+u,y+v,29.86],.389,white,.02,1,6)
+    entryLights(p,panel)
+    return
   }
   const count=Math.floor((b-a)/2.15)
   for(let i=0;i<count;i++){
     const d=a+(i+.5)*(b-a)/count,x=(left(d)+right(d))*.5,y=floor(x,d)
-    if(post||id==='写真')for(const s of [-1,1]){
+    if(photos)for(const s of [-1,1]){
       const side=s>0?right:left
       const wall=(z,h)=>[side(z)-s*.044,floor(side(z),z)+h,z]
       const start=a+i*(b-a)/count,end=start+(b-a)/count
-      p.beam(wall(start,h-.33),wall(end,h-.33),.018,post?0x777cff:0x96877b,post?1:0,4)
+      p.beam(wall(start,h-.33),wall(end,h-.33),.018,0x96877b,0,4)
     }
-    if(tunnel&&(d<32.12||d>40))continue
-    if(hex&&i%3===0||tunnel&&i===1){
+    if(hex&&i%3===0){
       for(const j of [-1,1]){
-        const t=j*((right(d)-left(d))*.5-.06)
-        p.box(x+t,y+h*.5,d,.036,h,.049,white,1)
+        const t=j*((right(d)-left(d))*.5-.049)
+        const front=(height,off)=>[x+t-off*j,y+height,d-.043]
+        for(const v of [0,h]){
+          p.beam(front(v,.0),front(1.28,.037),.044,black,0,4)
+          p.beam(front(v,.027),front(1.28,.066),.021,0xfff0df,1,4)
+        }
       }
-      for(const j of [.02,h-.043])p.box(x,y+j,d,right(d)-left(d),.025,.045,white,1)
+      p.box(x,y+.015,d-.036,right(d)-left(d),.018,.086,0xfff5e2,1)
     }
     if(hex&&i%3===1){
-      p.box(x,y+h-.325,d,1.07,.61,.142,red)
-      panel(p,(u,v)=>[x+u,y+h-.325+v,d-.077],.92,.49,8,0x98a4cc)
+      const y0=y+h-.505
+      for(const s of [-1,1]){
+        p.beam([x+s*.243,y0+.28,d],[x+s*.243,y+h,d],.014,0x9d2433)
+        p.beam([x+s*.243,y+h-.019,d],[x+s*.243,y+h,d],.044,0xb72533)
+      }
+      p.box(x,y0,d,1.019,.632,.245,0xb32039)
+      p.box(x,y0,d-.124,.916,.502,.015,black)
+      panel(p,(u,v)=>[x+u,y0+v,d-.133],.887,.486,4,white,[853,101,75,47])
+      panel(p,(u,v)=>[x-u,y0+v,d+.125],.887,.486,4,white,[853,101,75,47])
     }
-    if(id==='写真')for(const s of [-1,1]){
+    if(photos)for(const s of [-1,1]){
       p.beam([x+s*.11,y+h-.2,d],[x+s*.129,y+h-.237,d],.047,0xffe0aa,1)
     }
-    if(!hex&&!tunnel){
+    if(!hex){
       p.box(x,y+h-.045,d,.075,.064,.74,black)
       for(const s of [-1,1])p.beam([x,y+h-.04,d],[x+s*.11,y+h-.2,d],.053,steel)
     }
     for(const s of [-1,1]){
       const side=s>0?right:left
       const F=(u,v)=>[side(d-s*u)-s*.067,y+1.56+v,d-s*u]
-      if(tunnel){
-        for(let q=0;q<5;q++)p.beam(F(-.78,.45*q-1.08),F(.78,.45*q-1.08),.018,i===1?0x7e9aff:blue,1,4)
-      }else if(hex){
-        for(const q of [-1,1]){
-          const hexAt=(u,v)=>F(u+q*.42,v+q*(i%2?.2:-.2))
-          ring(p,hexAt,.419,white,.016,1,6)
-          const c=[0x6e86ae,0xd67941,0x8eacb3,0x544066][(i+q+2)%4]
+      if(hex){
+        // 実写26秒の黒い小口、厚みの違う六角パネル、横の説明。写真の色と構図は概略。
+        const shift=i%2?1:-1
+        for(const [u,v,r]of [[-.268,0,.612],[.374,.315*shift,.266],[.477,-.212*shift,.313],[.916,-.169*shift,.182]]){
+          const at=(a,b)=>F(u+a,v+b)
           for(let j=0;j<6;j++){
-            const pt=k=>hexAt(.41*Math.cos(k*tau/6),.41*Math.sin(k*tau/6))
-            p.quad(hexAt(0,0),pt(j),pt(j+1),hexAt(0,0),c,8)
+            const vertex=(n,off)=>{
+              const t=tau*n/6,z=at(r*Math.cos(t),r*Math.sin(t))
+              z[0]+=s*off
+              return z
+            }
+            p.quad(vertex(j,0),vertex(j+1,0),vertex(j+1,.067),vertex(j,.067),black)
           }
+          panel(p,at,r*2,r*1.732,37,[((i+3+s+(u<0?1:0))%3),r,s])
         }
-      }else if(post){
-        if(s<0&&i%2===0)panel(p,F,1.13,1.46,4,white,dream)
-        if(s>0&&i%2===0)for(let j=-1;j<2;j++){
-          const X=j*.4
-          for(const k of [-1,1])p.beam(F(X+.18,0),F(X-.11,.43*k),.055,red,1)
+        for(let l=0;l<3;l++){
+          const w=l===2?.265:.367,k=.338*shift-.034*l
+          p.beam(F(.654,k),F(.654+w,k),.005,0x9baeb6,0,4)
         }
-      }else if(id==='写真'||id==='回廊'){
+      }else if(photos||id==='回廊'){
         panel(p,(u,v)=>F(u,v+((i+s)%2?.22:-.19)),.91,.59,4,white,[773+80*((i+s+3)%3),101,75,47])
       }
     }
@@ -632,31 +712,19 @@ function corridor(p,r){
 }
 function innovation(p){
   const cx=-12,cz=71.1
-  for(const s of [-1,1]){
-    const x=s>0?-6.67:-17.26
-    const face=(u,v)=>[x-s*.012,6.50+v,66.97-s*u]
-    panel(p,face,4.46,4.46,5)
-    for(const j of [2.26,2.36,2.65,3.01])ring(p,face,j,j===2.26?0x639afa:0x635bff,j===2.26?.089:.016)
-    for(const [u,v,r]of [[2.74,1.25,.68],[2.41,-1.19,.49],[-2.65,-.45,.8],[-2.94,1.14,.38]]){
-      const bubble=(a,b)=>[x-s*.155,6.50+v+b,66.97-s*(u+a)]
-      ring(p,bubble,r,0x7875f7,.038,1,20)
-      p.globe(...bubble(0,0),r*.94,0x35368c,9,10,.94)
-    }
-    for(const [u,v,r]of [[1.26,2.81,.53],[.88,4.32,.74],[2.41,4.17,.48]]){
-      ring(p,(j,k)=>[cx+s*u+j,3.7+v+k,72.32],r,blue,.047,1,20)
-    }
-  }
+  panel(p,(u,v)=>[-15.272+u,5.414+v,72.416],1.187,1.183,30,white,[14,539,484,477])
+  portals(p,ring,panel)
+  ring(p,(u,v)=>[cx+u,3.741,cz+v],1.64,0x604bf6,.019,1,40)
   for(let i=0;i<18;i++){
     const arc=(n,h,r=1.66)=>[cx-r*Math.cos(Math.PI*n/18),3.7+h,cz-r*Math.sin(Math.PI*n/18)]
     p.quad(arc(i,0),arc(i+1,0),arc(i+1,.72),arc(i,.72),0x3b44af,26)
     p.quad(arc(i,.72),arc(i+1,.72),arc(i+1,.72,0),arc(i,.72,0),0xc0bdf5)
-    for(const h of [.75,1.10,1.61])p.beam(arc(i,h),arc(i+1,h),.026,steel)
-    if(i%3===0)p.beam(arc(i,.72),arc(i,1.61),.034,steel)
+    for(const h of [.75,1.07,1.36,1.68])p.beam(arc(i,h),arc(i+1,h),.026,steel)
+    if(i%3===0)p.beam(arc(i,.72),arc(i,1.68),.034,steel)
   }
-  for(let j=0;j<7;j++){
-    const x=-15.1+j*1.06,d=65.39+(j*43%11)*.46,y=8.84+j%3*.17
-    p.globe(x,y,d,.64+.15*(j%3),0x494bae,0,14,.135)
-    p.beam([x,y,d],[x,9.55,d],.014,black)
+  for(let j=1;j<10;j++){
+    const a=j*Math.PI/10
+    p.beam([cx+1.66*Math.cos(a),4.04,cz-1.66*Math.sin(a)],[cx+1.686*Math.cos(a),4.04,cz-1.686*Math.sin(a)],.043,black,0,9)
   }
 }
 function travel(p){
@@ -669,37 +737,33 @@ function travel(p){
       return [px,3.7+y,pd]
     }
     p.quad(face(.012,1.04),face(.988,1.04),face(.988,4.69),face(.012,4.69),white,4,[4+306*i,622,304,398])
-    for(let j=0;j<=8;j++){
-      for(const h of [.088,4.76])p.beam(face(0,h+.119*j),face(1,h+.119*j),.049,0x774d5e,0,4)
-    }
+    canopy(p,face,rail,i)
+    for(let j=0;j<4;j++)p.beam(face(0,.075+.106*j),face(1,.075+.106*j),.046,0x4c3f4b,0,4)
     for(const v of [0,.5,1])p.beam(face(v,0,true),face(v,1,true),.039,black)
-    for(const h of [.42,.72,1.01])p.beam(face(0,h,true),face(1,h,true),.027,steel)
+    for(const h of [.194,.33,.466,.602,.738,.874,1.01])p.beam(face(0,h,true),face(1,h,true),h>1?.029:.011,h>1?steel:black)
   }
-  for(let j=0;j<36;j++)p.box(-17.6+j*.389,9.1,78.56,.228,.32,10.68,0x673d5a,9)
 }
 function space(p){
   const y=5.05
   for(const s of [1,-1]){
     const x=s<0?-12.39:-4.1,col=s<0?0x498fff:red
     const at=(v,h)=>[x-(s>0?.69*(2.59-v)/5.55:0),5.7+h,59.26+v]
-    for(let j=0;j<5;j++){
-      const h=.52*j
-      p.beam(at(-2.66,h),at(-.64,h),.019,col,1)
-      p.beam(at(-.64,h),at(-.34,h+.29),.019,col,1)
-      p.beam(at(-.34,h+.29),at(1.96,h+.29),.019,col,1)
+    for(const [a,h,b,k,c] of [[-2.63,-.32,-1.57,-.32,-.12],[-2.02,.33,-1.46,.01,.31],[-2.59,.8,-1.044,1.114,2.45],[-2.6,1.49,-.58,1.21,1.88],[-1.66,2.01,-1,2.34,.46],[-.15,2.34,.22,1.87,2.44],[.82,-.41,1.19,.0,2.55],[.612,.372,1.31,.372,2.55]]){
+      const tint=h<1.12&&h>.67?0x5dd8ff:col
+      const bend=b+Math.abs(h-k)
+      p.beam(at(a,h),at(b,h),.012,tint,1)
+      if(k!==h)p.beam(at(b,h),at(bend,k),.012,tint,1)
+      p.beam(at(bend,k),at(c,k),.012,tint,1)
+      p.globe(...at(c,k),.036,tint,1,6)
+    }
+    for(const [a,h] of [[1.62,2.345],[-1.944,1.793]]){
+      const turn=i=>at(a+.164*Math.sign(Math.cos(i*tau/20))+.141*Math.cos(i*tau/20),h+.107*Math.sin(i*tau/20))
+      for(let i=0;i<20;i++)p.beam(turn(i),turn(i+1),.009,col,1,4)
     }
   }
   const x=-8.09,d=59.04
-  p.beam([x,4.65,d],[x,5.68,d],.793,navy,0,24)
-  ring(p,(u,v)=>[x+u,5.71,d+v],.811,blue,.048)
-  p.globe(x,5.68,d,.78,0x927cfd,1,18,.073)
-  p.beam([x,5.69,d],[x,6.23,d],.036,steel)
-  p.beam([x-.86,6.27,d],[x+.86,6.27,d],.054,steel)
-  for(let j=-1;j<=1;j++)p.beam([x+j*.154,6.27,d-.28],[x+j*.154,6.27,d+.28],.074,0xd9dbe6)
-  for(const q of [-1,1])for(const a of [.42,.74]){
-    p.box(x+q*a,6.27,d,.261,.027,1.13,0x5369ad)
-    for(let z=0;z<9;z++)p.box(x+q*a,6.285,d+z*.125-.51,.26,.007,.012,white)
-  }
+  observation(p,ring,panel)
+  webbhall(p,ring,panel)
   const px=-5.8,pz=57.12
   p.box(px,5.19,pz,1.18,.56,1.11,0x282548)
   p.beam([px,5.36,pz],[px,7.62,pz],.208,0xb0471f,27,24)
@@ -731,7 +795,7 @@ function space(p){
     p.box(X,5.31,61.817,.11,.10,.064,0x6293fd,1)
   }
   // 月の面を横目に進む通路
-  const edge=(u,y)=>[-12.339,y+6.61,60.47-u]
+  const edge=(u,y)=>[-12.339,y+6.61,58.38-u]
   panel(p,edge,1.53,2.68,7)
 }
 function launch(p){
@@ -817,11 +881,22 @@ function moonNotice(){
 function moon(p){
   const x=12.43,z=30.79
   const face=(u,v)=>[13.811,7.29+v,z-u]
-  panel(p,face,5.72,4.41,7)
+  panel(p,face,5.72,4.41,29)
+  // 会期の来場者写真の天井灯と帆状の月面壁。左右へも星点が回り込む。
+  for(let j=0;j<74;j++){
+    const X=9+(j*2.917)%4.63,D=28.2+(j*1.515)%5.74,H=9.76-.81*(.5+.5*Math.cos(j*54.))
+    p.beam([X,9.877,D],[X,H,D],.0026,steel,0,3)
+    p.globe(X,H,D,.009+.009*(j%4),white,1,5)
+  }
   for(const s of [-1,1]){
     // 背景の絵は同一面。足も月面の陰に接する位置。
     panel(p,(u,v)=>[13.8,6.92+v,z-u-s*1.42],1.47,3.59,12,white,[s<0?2:176,167,165,408])
   }
+  // キューブを出た後、月の石へ進む側と出口へ下る側の分かれ目。
+  panel(p,(u,v)=>[12.674+u,6.625+v,34.325],1.662,1.458,30,white,[523,579,488,437])
+  panel(p,(u,v)=>[11.226+u,6.422+v,34.318],.649,2.298,30,white,[1017,580,123,437])
+  p.box(11.23,6.358,34.337,.863,2.575,.022,0x10132c)
+  p.box(12.3,5.099,34.317,3.13,.029,.026,blue,1)
   const map=(u,v)=>[13.024-u,6.722+v,27.901]
   panel(p,map,1.706,1.98,4,white,[349,167,370,420])
   for(let j=0;j<2;j++)panel(p,(u,v)=>[9.461-.621*j-u,6.391+v,27.903],.585,.886,4,white,[727+141*j,166,130,184])
@@ -834,7 +909,12 @@ function moon(p){
     p.beam([11.75,5.11,z+j*1.26],[11.75,5.89,z+j*1.26],.028,steel)
     p.beam([11.75,5.89,z+j*1.26],[13.73,5.89,z+j*1.26],.024,steel)
   }
-  p.box(x+.004,5.438,z,.731,.776,1.075,black)
+  p.box(x+.081,5.438,z,.536,.776,1.075,black)
+  for(const j of [-1,1]){
+    const base=(a,b)=>[x-.391,5.05+b,z+j*a]
+    p.quad(base(0,0),base(.886,0),base(.886,1.114),base(0,.548),0x130f1b)
+    p.box(x-.06,5.603,z+j*.874,.622,1.106,.026,0x191522)
+  }
   const gem=(u,v,t=0)=>[x-.398-t,6.16+(v-u)*.7071,z-(v+u)*.7071]
   // 反射を織り込んだ奥行のある菱形窓。中央の一個と上下左右に映る像を区別。
   function edge(a,b,y,h,col,k=0){
@@ -873,9 +953,9 @@ export function exhibition(root,mobile){
   group.name='P11 左棟・キューブ・右棟の展示'
   root.add(group)
   function build(){
-    const map=pictures()
-    const mat=new T.ShaderMaterial({uniforms:{exhibit11:{value:map},exhibitClock:clock,exhibitEye:{value:view}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
-    mat.addEventListener('dispose',()=>map.dispose())
+    const map=pictures(),panels=captions()
+    const mat=new T.ShaderMaterial({uniforms:{exhibit11:{value:map},panels11:{value:panels},exhibitClock:clock,exhibitEye:{value:view}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+    mat.addEventListener('dispose',()=>{map.dispose();panels.dispose()})
     for(const r of rooms){
       const p=parts(group,mat,'展示 '+r.id,point)
       lining(p,r)
@@ -883,6 +963,7 @@ export function exhibition(root,mobile){
         for(const [x,y]of [[8.68,2.61],[9.18,2.32],[9.18,2.9]])
           ring(p,(u,v)=>[x+u,y+v,43.565+s*1.18],.33,white,.018,1,6)
       }
+      if(r.id==='右舷')joinHall(p,panel,dream)
       if(r.id==='革新')innovation(p)
       else if(r.id==='旅')travel(p)
       else if(r.id==='宇宙')space(p)
@@ -909,7 +990,7 @@ export function exhibition(root,mobile){
     if(inside&&view.y>4.7&&view.x>1.3&&d<41){
       if(!notice){
         const pic=moonNotice()
-        const printed=new T.ShaderMaterial({uniforms:{exhibit11:{value:pic},exhibitClock:clock,exhibitEye:{value:view}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
+        const printed=new T.ShaderMaterial({uniforms:{exhibit11:{value:pic},panels11:{value:pic},exhibitClock:clock,exhibitEye:{value:view}},vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide})
         printed.addEventListener('dispose',()=>pic.dispose())
         const plate=parts(group,printed,'月試料の解説板',point)
         panel(plate,(u,v)=>[10.97-u,6.45+v,27.905],2.352,2.006,4)

@@ -368,6 +368,20 @@ export function italianKiosks(meshes,light){
        col+=mix(vec3(.451,.46,.431),vec3(.278,.184,.083),dark)*rim*display;
        float alpha=mix(.535,.155,display)-.211*sash+viewEdge*.293+rim*display*.306;
        col+=vec3(.073,.069,.052)*(1.-dark)*(1.-display)*smoothstep(-.3,.21,bounce.y);
+       if(U.y>5.5){
+         // 設計3・構造9・園路A5。木下地を透かす繊維膜。縦枠間の反射は金物より弱く。
+         vec2 u=vec2(U.x,U.y-6.);
+         vec2 thread=u*vec2(29.,117.);
+         vec2 line=1.-smoothstep(vec2(.045),vec2(.099)+fwidth(thread),abs(fract(thread)-.5));
+         float fiber=max(line.x,line.y)*(1.-smoothstep(.08,.62,fwidth(thread.x)));
+         float border=1.-smoothstep(.008,.033+fwidth(u.x),min(u.x,1.-u.x));
+         float baseGlow=exp(-.96*P.y);
+         float timber=exp(-9.1*abs(u.x-.54));
+         float warmth=.85+.16*timber+.13*fiber;
+         col=mix(vec3(.611,.512,.421),vec3(.924,.603,.351)*(.73+1.32*baseGlow),dark)*warmth;
+         col+=vec3(.143,.127,.111)*border;
+         alpha=.385+.217*border+.116*fiber+.166*dark;
+       }
        gl_FragColor=vec4(haze(col,P),min(alpha,.91));
      }`})
     clear.forceSinglePass=true
@@ -929,7 +943,7 @@ export function italianKiosks(meshes,light){
                     *max(.0,dot(n,vec3(-.9586059,0.,-.2847362)));
         float awningK=smoothstep(19.24,19.48,across)*smoothstep(.34,.61,n.y)
                     *(1.-smoothstep(2.18,2.44,P.y))*smoothstep(31.92,32.6,depthK);
-        result+=power*base*(vec3(.141,.072,.035)*roofK+vec3(.226,.107,.074)*frontK
+        result+=power*base*(vec3(.261,.156,.124)*roofK+vec3(.318,.22,.13)*frontK
                           +vec3(.147,.087,.053)*awningK);
         float fromSide=max(0.,16.99-across);
         float stripe=min(abs(depthK-33.98),min(abs(depthK-21.271),abs(depthK-24.33)));
@@ -941,8 +955,12 @@ export function italianKiosks(meshes,light){
         result+=base*(vec3(.277,.203,.163)+vec3(.34,.027,.018)*smoothstep(18.63,19.39,across))*power*signK;
         // カフェと軽食店の窓の下端から鉢、手前の庇の裏まで。右側通路の照り返し。
         float counterK=(1.-smoothstep(.41,1.86,stripe))*(1.-smoothstep(1.19,2.51,P.y));
-        result+=power*base*vec3(.505,.329,.19)*counterK*(1.-smoothstep(16.92,17.42,across));
+        result+=power*base*vec3(.589,.423,.286)*counterK*(1.-smoothstep(16.92,17.42,across));
       }
+      // カフェの軒先から隣の屋台へかかる光は、庇の下面と窓口の額縁に限定。
+      float canopies=smoothstep(19.12,20.26,depthK)*(1.-smoothstep(35.47,36.04,depthK));
+      float splash=exp(-1.29*abs(P.y-2.36))*(1.-smoothstep(16.56,17.41,across));
+      result+=base*vec3(.436,.278,.167)*canopies*splash*power;
       float edgeDistance=max(abs(depthK-44.231)-2.03,.0);
       float frontDistance=18.164-across;
       float spill=power*max(n.y,.0)*smoothstep(-.24,.51,frontDistance)/(1.+.49*frontDistance*frontDistance+1.01*edgeDistance*edgeDistance);

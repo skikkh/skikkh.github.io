@@ -94,7 +94,7 @@ export function nepalVisit(meshes,light,mobile,ring){
  let B=north,room=0,positions=[],uv=[],rgb=[],flags=[],index=[]
  const atlas=document.createElement('canvas')
  const scale=mobile?.75:1
- atlas.width=1536*scale;atlas.height=1024*scale
+ atlas.width=1920*scale;atlas.height=1024*scale
  const ctx=atlas.getContext('2d')
  ctx.scale(scale,scale)
  const blockers=[],floors=[],glass=[]
@@ -105,14 +105,14 @@ export function nepalVisit(meshes,light,mobile,ring){
   const prev=B,[a,b]=to(B,x,z),c=cos(angle),s=sin(angle)
   B=[a,b,B[2]*c-B[3]*s,B[3]*c+B[2]*s];fn();B=prev
  }
- // style 1 金工、2 灯具、3 組積、4 床、5 木、6 印刷、7 ガラス、8 布、9 室内床、10 横葺き、12 測量金工、13 測量煉瓦
+ // style 1 金工、2 灯具、3 組積、4 床、5 木、6 印刷、7 ガラス、8 布、9 室内床、10 横葺き、12 測量金工、13 測量煉瓦、14 塔身、15 銅器、17 織物、18 発光メニュー、19 採光
  function face(a,b,c,d,color,style=0,area=null){
   const n=positions.length/3
   for(const p of [a,b,c,d]){
    if(!p)continue
    const [x,y,z]=p,[X,Z]=to(origin,...to(B,x,z))
    positions.push(X,y,Z)
-   if(area){const [u,v,w,h]=area;uv.push((u+(p===b||p===c?w-1:1))/1536,1-(v+(p===a||p===b?h-1:1))/1024)}
+   if(area){const [u,v,w,h]=area;uv.push((u+(p===b||p===c?w-1:1))/1920,1-(v+(p===a||p===b?h-1:1))/1024)}
    else if(style===12)uv.push(p[3],p[4])
    else uv.push(x+z,y)
    rgb.push(color>>16,(color>>8)&255,color&255)
@@ -197,6 +197,21 @@ export function nepalVisit(meshes,light,mobile,ring){
   float n=fract(sin(dot(floor(q),vec2(4.278,56.119)))*891.57);
   return mix(k*1.25+vec3(.05),k*(.77+.39*n),line)*(.95+.1*noiseN(floor(uv*700.)));
  }
+ // 会期の4K映像28・60秒と金門斜めの写真から測った色。一枚ごとに赤茶・灰茶・焦げ茶が混じり、目地は明るい灰色で約9mm。
+ vec3 brickN(vec2 uv){
+  vec2 size=vec2(.228,.074),q=uv/size;
+  q.x+=.5*mod(floor(q.y),2.);
+  vec2 v=min(fract(q),1.-fract(q))*size;
+  float h=min(v.x,v.y),w=min(.04,max(.0007,fwidth(h))),line=smoothstep(.0046-w,.0046+w,h);
+  float n=fract(sin(dot(floor(q),vec2(4.278,56.119)))*891.57),m=fract(n*37.7),f=noiseN(floor(uv*vec2(240.,520.)));
+  vec3 k=mix(vec3(.594,.443,.386),vec3(.514,.424,.383),smoothstep(.3,.62,n));
+  k=mix(k,vec3(.396,.329,.305),smoothstep(.79,.85,n));
+  k*=.93+.14*m;
+  float near=1.-smoothstep(.0015,.006,fwidth(uv.x)+fwidth(uv.y)),far=smoothstep(.03,.09,fwidth(uv.y));
+  k*=1.+near*(.1*f-.06-.13*smoothstep(.56,.9,noiseN(floor(uv*vec2(61.,150.))))*step(.4,m));
+  k=mix(k,vec3(.535,.418,.371),far);
+  return mix(mix(vec3(.733,.704,.676)*(.96+.06*f*near),k,line),vec3(.565,.462,.42),far);
+ }
  void main(){
   if(P.y<captureFloor)discard;
   vec3 n=normalize(cross(dFdx(P),dFdy(P))),v=normalize(cameraPosition-P);
@@ -212,21 +227,21 @@ export function nepalVisit(meshes,light,mobile,ring){
    vec2 sheet=vec2(q.x,P.y);
    if(min(abs(gate),abs(gate+4.047))<.035)sheet.x=dot(w,vec2(.3612,-.9325));
    else if(abs(q.y)>.04)sheet.x=dot(q,vec2(-.461759,-.887006));
-   vec3 skin=texture2D(nepalSkin,U).rgb;
-   vec3 tint=vec3(.67,.38,.24)*(skin*.46+.65);
-   vec3 core=blockN(sheet,vec2(.228,.074),mix(skin,tint,.68),.00355);
-   float mortar=abs(fract(sheet.y/.074+.5)-.5);
-   base=mix(core,vec3(.86,.77,.66),.56*(1.-smoothstep(.012,.075,mortar)));
+   base=brickN(sheet);
   }
-  if(s==3.)base=blockN(U,vec2(.223,.073),base,.0036);
+  if(s==3.)base=brickN(U);
   if(s==4.){
    vec2 tile=q.yx;
    vec2 e=q-vec2(25.29,11.658);
    if(dot(e,vec2(.9325,.3612))>-.15)tile=vec2(dot(e,vec2(.3612,-.9325)),dot(e,vec2(.9325,.3612)));
    base=mix(base,blockN(tile,vec2(.201,.101),base,.0029),.51);
   }
-  if(s==5.)base*=.907+.065*sin(57.*U.x+sin(31.*U.y))+.065*noiseN(floor(U*vec2(133.,20.)));
-  if(s==6.)base*=texture2D(nepalPrint,U).rgb;
+  if(s==5.){
+   vec2 uv=U.yx+vec2(sin(39.*U.x+27.*U.y)*.002,.0);
+   float grain=.055*sin(78.*uv.x+sin(33.*uv.y))+.043*sin(234.*uv.x+cos(64.*uv.y));
+   base*=.926+grain+.094*noiseN(floor(uv*vec2(453.,123.)));
+  }
+  if(s==6.||s==18.)base*=texture2D(nepalPrint,U).rgb;
   if(s==9.)base=mix(base,blockN(q+vec2(.8,.6),vec2(1.12,.135),base,.0014),.48);
   if(s==10.){
    float h=abs(fract((P.y-6.54)*7.98+.5)-.5),w=clamp(fwidth(P.y)*6.,.018,.39);
@@ -235,7 +250,7 @@ export function nepalVisit(meshes,light,mobile,ring){
   }
   float glow=1.-smoothstep(1.,4.,abs(q.y));
   float shade=1.-smoothstep(3.2,4.2,length(ctr));
-  float day=.78+sunlit*.29-.19*shade;
+  float day=.83+sunlit*.236-.252*shade;
   float artificial=.319+.448*glow+.66*shade+.22*(1.-smoothstep(0.,1.8,abs(dot(q-vec2(25.291,11.658),vec2(.9325,.3612)))));
   float westWall=abs(dot(q-vec2(14.244,16.793),vec2(.887006,-.461759)));
   float counterLight=(1.-smoothstep(.15,2.98,westWall))*(1.-smoothstep(3.73,5.09,P.y))*step(.1,q.y);
@@ -255,6 +270,7 @@ export function nepalVisit(meshes,light,mobile,ring){
    illumination=mix(illumination,illumination*.86,entry);
    illumination+=vec3(1.,.779,.542)*(.13+halo*1.76+.282*(1.-smoothstep(1.2,3.55,abs(P.y-1.7))))*d;
   }
+  if(s==13.||s==3.)illumination*=mix(vec3(1.),vec3(1.09,.93,.68),d); // 夜の壁付け灯は電球色
   if(u>.5){
    float drop=mod(max(0.,P.y-.136),3.562);
    float pool=.5+.5*cos(q.x*2.07)*cos(q.y*2.07);
@@ -262,31 +278,157 @@ export function nepalVisit(meshes,light,mobile,ring){
    if(u>1.5)illumination*=.79;
   }
   vec3 color=base*illumination;
-  if(s==1.||s==7.||s==12.){
+  // 芯材と外皮を分け、帯は周辺の瓦・窓・桁と金工の打ち目で反射方向を変える。
+  if(s==1.||s==12.||s==14.||s==15.){
+   vec2 sheet=vec2(P.x+P.z*.69,P.y)+vec2(P.z,-P.x)*.278;
+   float fine=1.-smoothstep(.001,.024,length(fwidth(sheet)));
+   float grain=noiseN(floor(sheet*vec2(293.,323.)))-.5;
+   float castN=noiseN(floor(sheet*vec2(104.,97.)))-.5;
+   vec3 m=normalize(n+vec3(grain,castN,-grain)*(.008+.016*fine));
+   vec3 r=reflect(-v,m);
+   float f=pow(max(0.,1.-abs(dot(m,v))),3.);
+   float y=r.y+.078*r.z-.038*r.x;
+   float stripe=smoothstep(.08,.28,y)*(1.-smoothstep(.5,.64,y));
+   float rim=pow(max(0.,dot(r,vec3(.351,.859,.37))),24.);
+   float key=pow(max(0.,dot(sun,r)),48.)*(1.-d);
+   float soft=.224+.295*abs(y)+.169*stripe+.158*max(m.y,0.)+.148*sunlit;
+   float under=1.-smoothstep(1.31,2.23,length(ctr));
+   float facet=.034*fine*(grain+castN);
+   float polish=.104*smoothstep(-.71,.89,r.z-r.x*.43);
+   vec3 tint=base*mix(illumination,vec3(.961,.902,.776),.51);
+   float goldN=1.-smoothstep(.16,.46,abs(base.r-.85));
+   if(s==15.){
+    // 銅塔底部・小扉。先の試写では庇の下が黒くつぶれた。
+    soft=.249+.66*soft;
+    tint+=vec3(.029,.026,.023);
+   }
+   color=tint*(soft+.194+facet+polish)+vec3(1.,.9,.689)*(.196*f+.54*key+.279*rim);
+   if(u>.5&&s==1.)color+=base*(.038+.058*max(0.,r.y));
+   if(s==12.){
+    float recess=texture2D(nepalSkin,U).r;
+    color+=vec3(.149,.091,.041)*(.33+.48*recess+.24*d);
+    color*=.842+.21*recess;
+   }
+   if(u<.5){
+    // 金門正面の左右に当たる壁灯、中央の明るい彫刻と落ち込む小像の背景。
+    float arch=1.-smoothstep(1.32,2.12,length(q-vec2(25.29,11.658)));
+    float archLight=arch*(.108+.147*d)*(.76+.26*abs(m.y));
+    color+=vec3(1.,.701,.281)*archLight;
+    if(under>.0){
+     float lit=pow(max(0.,1.-abs(abs(r.x-.63*r.z)-.606)*1.43),9.);
+     float wash=.136+.182*lit+.074*stripe+.104*smoothstep(.41,.98,P.y);
+     color+=under*vec3(.978,.768,.323)*(wash+.085*goldN*(1.-d));
+     color+=vec3(1.,.95,.74)*under*d*(.513*exp(-3.7*max(0.,P.y-.181))+.377*lit);
+    }
+   }
+   if(s==14.){
+    vec3 pigment=texture2D(nepalPrint,U).rgb;
+    float paint=smoothstep(.52,.88,pigment.b)+1.-smoothstep(.11,.3,pigment.r);
+    color=mix(color*(.337+1.014*pigment.r),pigment*(.76+.24*illumination),sat(paint));
+   }
+   vec3 excess=max(vec3(0.),color-.823);
+   color-=excess*excess/(excess+.174);
+  }
+  if(s==7.){
    vec3 r=reflect(-v,n);
    float f=pow(1.-abs(dot(n,v)),3.);
    vec3 env=mix(vec3(.19,.105,.055),atmosphere(r),smoothstep(-.12,.14,r.y));
-   float spot=pow(max(0.,dot(r,normalize(vec3(.43,.76,.49)))),28.);
-   if(s==1.||s==12.){
-    color=base*(.50+.50*abs(r.y)+.19*sin(r.y*13.)+.13*n.y)*mix(illumination,vec3(1.,.87,.61),.46)
-     +vec3(1.,.88,.51)*(.36*f+.57*spot+.49*pow(max(0.,dot(sun,r)),36.)*(1.-d))+.095*env;
-   }else color=mix(color,env*(1.-.4*d),.17+.52*f);
+   color=mix(color,env*(1.-.4*d),.17+.52*f);
   }
-  if(s==12.){
-   float tool=.83+.18*noiseN(floor(U*932.));
-   color=(color+vec3(.184,.092,.016)*(.42+.63*d))*tool;
+  if(s==0.&&u<.5&&shade>.25&&P.y>3.35){
+   color*=vec3(1.,1.025,1.107);
+   if(n.y<.04)color*=.68-.28*d;
   }
-  if(s==1.&&u<.5&&length(ctr)<1.36){
-   float pitch=abs(normalize(P.xz-vec2(229.515,-171.928)).x);
-   color+=vec3(1.,.825,.437)*(.078+.117*d+(.042+.119*d)*pow(pitch,7.));
+  if(s==2.)color=base*mix(1.22,1.73,d);
+  if(s==8.||s==17.){
+   float fold=.894+.121*n.z+.048*sin(191.*U.x+4.*U.y);
+   color=base*fold*mix(.974,.616+.31*max(0.,n.y),d);
+   if(s==17.)color*=.72+.27*smoothstep(.06,.29,P.y-3.695);
   }
-  if(s==0.&&u<.5&&shade>.25&&P.y>3.35)color*=vec3(1.,1.05,1.19);
-  if(s==1.||s==12.){
-   vec3 excess=max(vec3(0.),color-.82);
-   color-=excess*excess/(excess+.19);
+  if(s==19.){
+   vec3 beam=mix(vec3(.98,1.,1.),vec3(.914,.768,.567),smoothstep(5.57,5.75,P.y));
+   vec3 r=reflect(-v,n);
+   float wash=smoothstep(.04,.57,abs(r.y));
+   color=mix(beam,vec3(.113,.126,.173),d)+.102*wash;
   }
-  if(s==2.)color=base*mix(1.18,1.56,d);
-  if(s==8.)color=base*mix(.97,.72+.25*max(0.,n.y),d);
+  if(s==18.){
+   color=base*vec3(1.,.974,.949)*(.898+.141*d);
+   if(q.x>10.33&&q.x<12.91&&abs(q.y)<.31)color+=vec3(.011,.088,.236)*d;
+  }
+  if(q.x>9.95&&q.x<22.99&&abs(q.y)<.21&&P.y>2.64&&P.y<4.27){
+   float u0=min(min(abs(q.x-14.92),abs(q.x-18.24)),abs(q.x-21.52));
+   float cone=exp(-2.2*length(vec2(u0,P.y-3.56)));
+   float left=exp(-3.2*length(vec2(q.x-10.71,P.y-3.64)));
+   float amber=exp(-3.95*length(vec2(q.x-16.578,P.y-2.924)));
+   color+=d*(vec3(.26,.246,.189)*amber+vec3(.967,.996,1.)*(left*.433+cone*.371));
+  }
+  // 中庭の柱・基壇と折返しの入隅。日射の抜けと夜間の灯りの届き方を区別。
+  vec2 wall=q-vec2(25.291,11.658);
+  float ga=dot(wall,vec2(.9325,.3612)),gx=dot(wall,vec2(.3612,-.9325));
+  if(s==4.){
+   float nearWall=min(min(abs(q.y),westWall),min(abs(ga+4.04),abs(ga)));
+   vec2 inner=abs(ctr);
+   float feet=length(vec2(max(inner.x,inner.y)-3.554,min(inner.x,inner.y)));
+   float edge=length(inner-vec2(1.045));
+   float alcove=1.-smoothstep(.67,3.28,length(ctr));
+   color*=1.-.27*exp(-nearWall*5.)-.33*exp(-feet*5.1)-.33*exp(-edge*6.2);
+   color*=1.-(.211-.134*d)*alcove;
+   color*=vec3(.953,.977,1.011);
+   color+=vec3(.37,.246,.108)*d*exp(-2.9*abs(length(ctr)-.762));
+   color*=1.-.22*d*(1.-smoothstep(.19,2.21,abs(ga)));
+  }
+  if(s==13.||s==3.){
+   float wash=0.;
+   if(abs(ga)<.106){
+    vec2 m=vec2(abs(gx)-3.54,P.y-2.79);
+    wash=exp(-3.7*length(m))+.51*exp(-4.11*length(vec2(abs(gx)-7.775,m.y)));
+    color*=1.-.37*exp(-5.8*max(0.,abs(gx)-1.074))*(1.-smoothstep(2.35,3.76,P.y));
+    color*=1.-.179*exp(-6.4*abs(P.y-3.926))*(1.-smoothstep(1.4,1.79,abs(gx)));
+   }
+   color+=vec3(1.,.889,.651)*wash*d*.93;
+   if(abs(ga)<.106)color*=1.-.104*d*(1.-smoothstep(.0,.4,wash));
+   color*=1.-.23*exp(-4.6*abs(P.y-.14));
+  }
+  if(u>.5&&s!=2.&&s!=18.&&s!=19.){
+   bool upper=P.y>3.679;
+   float closeFloor=upper?3.698:.136;
+   vec2 west=q-vec2(14.244,16.793);
+   vec2 roomQ=vec2(dot(west,vec2(-.461759,-.887006)),dot(west,vec2(.887006,-.461759)));
+   bool second=q.y>0.08&&roomQ.y<.081;
+   vec2 pos=second?roomQ:q;
+   float width=second?4.94:7.2;
+   float corn=min(abs(pos.y),abs(pos.y+width));
+   float roomEdge=min(corn,abs(pos.x-.196));
+   float drop=P.y-closeFloor;
+   float pool=pow(.5+.5*cos(pos.x*3.902-2.7),2.);
+   float spot=smoothstep(.1,1.66,drop)*(1.-smoothstep(1.75,2.66,drop));
+   float lightpool=pool*spot*(1.-smoothstep(.16,1.46,roomEdge));
+   color*=.937+.177*lightpool-.163*exp(-6.*abs(drop))-.21*exp(-5.7*roomEdge);
+   if(upper&&s==9.){
+    vec2 pl=mat2(.707107,-.707107,.707107,.707107)*pos*8.5;
+    vec2 cell=floor(pl);
+    float jointN=mod(cell.x+cell.y,10.);
+    bool vertical=jointN<5.;
+    vec2 board=vertical?vec2(pl.x,mod(pl.y+cell.x,10.)):vec2(pl.y,mod(pl.x+cell.y+5.,10.));
+    vec2 plank=vertical?vec2(cell.x,cell.y-jointN):vec2(cell.y,cell.x-jointN+5.);
+    float knot=noiseN(plank);
+    float vein=sin(board.x*37.+sin(board.y*.71+board.x*11.)+knot*5.);
+    float seam=min(min(fract(board.x),1.-fract(board.x)),min(board.y,5.-board.y));
+    float grain=1.-smoothstep(.03,.15,length(fwidth(pl)));
+    color=vec3(.558,.536,.526)*illumination;
+    color*=.821+.133*knot+.029*grain*vein+(vertical?.016:.0)-.116*grain*(1.-smoothstep(.0,.026,seam));
+    float rear=exp(-.39*abs(pos.x-.32));
+    color+=vec3(.18,.166,.14)*rear*(1.-d);
+    float altar=1.-smoothstep(.34,.79,max(abs(pos.y+2.49)-.81,abs(pos.x-1.79)-.56));
+    float platform=1.-smoothstep(.034,.59,max(abs(q.y+3.72)-.947,max(9.97-q.x,q.x-19.84)));
+    color*=1.-.29*(second?altar:platform);
+   }
+   if(!upper&&s==9.&&q.y<0.&&q.x<9.51){
+    float leg=min(abs(q.x-1.93),min(abs(q.x-4.80),abs(q.x-8.42)));
+    float end=min(abs(q.y+2.13),abs(q.y+5.29));
+    color*=1.-.32*exp(-1.6*length(vec2(leg,end)));
+   }
+  }
   gl_FragColor=vec4(haze(color,P),1.);
  }`})
  const release=()=>{tex.dispose();edge.material.uniforms?.courtTitle?.value?.dispose();mat.removeEventListener('dispose',release)}
@@ -447,32 +589,114 @@ export function nepalVisit(meshes,light,mobile,ring){
    if(i===0||i===2||i===3||i===8)text(i===0?'gift shop':i===2?'あげモモちゃん':i===3?'パンかま':'センター',x+16,y+19,4.6,dark,29)
   }
  })
- const eyes=print(()=>{
-  ctx.fillStyle='#ffc638';ctx.fillRect(0,0,384,96)
-  for(const x of [111,273]){
-   ctx.fillStyle='#23192b';ctx.beginPath();ctx.ellipse(x,44,71,16,x<192?.11:-.11,0,2*pi);ctx.fill()
-   ctx.fillStyle='#fff';ctx.beginPath();ctx.ellipse(x,45,67,13,x<192?.11:-.11,0,2*pi);ctx.fill()
-   disc(x,44,14,'#263146');disc(x,44,10,'#140b16');disc(x-5,39,4,'white')
-   ctx.strokeStyle='#3c1723';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(x-72,26);ctx.quadraticCurveTo(x,4,x+72,26);ctx.stroke()
-  }
-  disc(192,23,9,'#a61422')
-  ctx.strokeStyle='#273567';ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(175,66);ctx.bezierCurveTo(191,40,233,68,185,76);ctx.lineTo(212,87);ctx.stroke()
- })
+ // 星02の壺の背の彫りと星16の織地。以前の小塔の目の領域を4分割。
+ const [filigree,thread,wine,cloud]=(()=>{
+  const [x,y]=print(()=>{
+   for(let k=0;k<4;k++){
+    ctx.save();ctx.translate(48+k*96,48)
+    ctx.fillStyle=['#af7432','#1f2342','#471529','#2a4662'][k];ctx.fillRect(-48,-48,96,96)
+    const inks=k?['#a97442','#305369','#77789a','#a94047','#d3856d','#dfaf75']:['#6c411e','#ad712e','#663b18','#a36e28','#e2ad53','#fbd886']
+    const stroke=(pts,w)=>{
+     line(pts,inks[2],w);line(pts.map(([x,y])=>[x-.5,y-.93]),inks[5],w*.44)
+    }
+    for(let i=0;i<4;i++){
+     ctx.rotate(pi/2)
+     const curve=[]
+     for(let j=0;j<=28;j++){
+      const a=j*.359,r=19-j*.632
+      curve.push([21+r*cos(a),25+r*sin(a)])
+     }
+     stroke(curve,2.9)
+     for(let j=0;j<7;j++){
+      const x=3+j*5
+      line([[x,45],[x-2,39],[x+2,41],[x,45]],inks[j%6],1,true)
+      disc(x,45,1.3,inks[4])
+     }
+    }
+    for(let i=0;i<10;i++){
+     ctx.rotate(pi/5)
+     line([[-4,3],[-8,17],[0,30],[8,17],[4,3]],inks[1],1,true)
+     stroke([[-3,5],[-6,17],[0,29],[6,17],[3,5]],1.7)
+     disc(0,17,4.4,inks[3]);disc(1,17,2.3,inks[4])
+    }
+    for(let j=0;j<3;j++)disc(0,0,10-3*j,inks[j+2])
+    ctx.restore()
+   }
+  })
+  return [0,1,2,3].map(k=>[x+96*k,y,96,96])
+ })()
  function sign(l,r,b,t,z,art){
   front(l,r,b,t,z,0xffffff,6,art)
  }
+ // 7月の正面写真「京08」。眉と目は中央半分、両隅は巻いた打出しと蓮弁。
+ const sacred=[1536,0,384,384]
+ ctx.save();ctx.translate(1536,0)
+ ctx.fillStyle='#b4833d';ctx.fillRect(0,0,384,384)
+ // 金はメタルの起伏、黒白と朱は彩色。細い縁の暗部と明部を別々に刷る。
+ const incise=(pts,width=3)=>{
+  line(pts,'#573516',width)
+  line(pts.map(([x,y])=>[x,y-1.6]),'#f5ce80',width*.47)
+ }
+ for(const side of [1,-1]){
+  ctx.save()
+  if(side<0){ctx.translate(384,0);ctx.scale(-1,1)}
+  for(const u of [0,7])incise([[49+u,375],[49+u,100],[54+u,79],[65+u,59],[84+u,45],[116,39],[136,21+u],[193,21+u]],4)
+  for(let j=0;j<5;j++){
+   const x=23+29*j,y=76-j*14
+   const curl=[]
+   for(let k=0;k<29;k++){
+    const a=k*.307,r=(1-k/30)*(21-j*1.45)
+    curl.push([x+cos(a)*r,y+sin(a)*r])
+   }
+   incise(curl,3.6)
+  }
+  for(let j=0;j<8;j++){
+   const y=106+34*j
+   incise([[4,y],[44,y]])
+   for(let n=0;n<3;n++){
+    const x=8+n*13
+    incise([[x-6,y+3],[x,y+13],[x+7,y+4],[x+6,y+19],[x,y+26],[x-6,y+19],[x-6,y+3]],2)
+   }
+  }
+  for(let k=0;k<3;k++)incise([[7,350+k*6],[48,350+k*6],[72,367+k*6],[193,367+k*6]],3)
+  for(let j=0;j<5;j++){
+   const x=9+j*15,y=12+13*(j%2)
+   incise([[x,y],[x+9,y+9],[x+17,y-3],[x+25,y+7]],2)
+  }
+  const ink='#22131e'
+
+  function lids(upper,lower,tint){
+   ctx.fillStyle=tint;ctx.beginPath()
+   ctx.moveTo(...upper.slice(0,2));ctx.bezierCurveTo(...upper.slice(2));ctx.bezierCurveTo(...lower);ctx.fill()
+  }
+  lids([93,154,119,150,160,106,182,155],[147,124,128,167,93,154],ink)
+  lids([98,171,113,158,176,154,180,183],[164,193,127,196,98,171],ink)
+  lids([108,171,119,164,163,162,175,181],[149,190,128,187,108,171],'#fff5db')
+  disc(140,173,12,ink);disc(140,173,9,'#b1896e');disc(140,172,8,'#160d12')
+  line([[119,191],[143,194],[172,190]],'#512425',2.2)
+  ctx.restore()
+ }
+ for(const [r,k] of [[10,'#7a1a15'],[7,'#a93723'],[4,'#e2a755'],[2.2,'#7b1b17']])disc(192,144,r,k)
+ for(const [w,k]of [[11,'#40232c'],[4,'#fff7ee']]){
+  ctx.strokeStyle=k;ctx.lineWidth=w;ctx.beginPath()
+  ctx.moveTo(193,205);ctx.bezierCurveTo(195,198,176,203,187,212)
+  ctx.bezierCurveTo(196,219,211,202,197,196);ctx.bezierCurveTo(178,185,166,213,188,222)
+  ctx.bezierCurveTo(221,238,159,245,190,282);ctx.bezierCurveTo(203,298,190,309,190,311)
+  ctx.stroke()
+ }
+ ctx.restore()
  const painting=[]
  for(let j=0;j<3;j++){
   const x=j*384,y=640
   painting.push([x,y,384,384])
   ctx.save();ctx.translate(x+192,y+192)
-  const inks=['#f6cf71','#8f3021','#248480','#d19e4b','#182343','#c04828','#ece9bc','#4b572f']
+  const inks=['#ddab63','#8b3023','#34756c','#b38f51','#263342','#aa482b','#e1c595','#4d572d']
   ctx.fillStyle=inks[j*2+1];ctx.fillRect(-192,-192,384,384)
   for(let i=0;i<6;i++){ctx.strokeStyle=inks[i];ctx.lineWidth=3;ctx.strokeRect(-190+i*3,-190+i*3,380-i*6,380-i*6)}
   for(const dx of [-139,139])for(const dy of [-139,139])for(let r=34;r>0;r-=5)disc(dx,dy,r,inks[(r+j)%8])
   // 資料16、17、20。四方の楼門のある環と、物語絵の帯で囲んだ橙色の坐像。
   const frameInk=(x,y,w,h,k)=>{ctx.fillStyle=k;ctx.fillRect(x,y,w,h)}
-  if(j!==1){
+  if(j===0){
    for(let i=0;i<9;i++){
     const r=169-i*10
     disc(0,0,r,inks[(i+j*2)%8])
@@ -500,7 +724,7 @@ export function nepalVisit(meshes,light,mobile,ring){
    }
    for(let i=0;i<8;i++){ctx.rotate(pi/4);disc(0,17,9,'#ffe79b')}
    disc(0,0,10,'#78261b')
-  }else{
+  }else if(j===1){
    for(let i=0;i<9;i++)for(let j=0;j<9;j++){
     const x=i*38-152,y=j*38-152
     frameInk(x-19,y-19,37,37,inks[(i+j*7)%8])
@@ -521,6 +745,77 @@ export function nepalVisit(meshes,light,mobile,ring){
    }
    for(let i=0;i<4;i++)frameInk(-81+i*3,97+i*6,162-i*6,5,inks[i])
   }
+  // 台形の吊り紐と識別できる3種の本紙。星16右手は緑と赤の交差する三角形。
+  if(j===2){
+   const rose='#c56f4b',lapis='#334462',sea='#448874'
+   for(const [r,k]of [[172,lapis],[160,rose],[154,'#d5ad64'],[149,'#704543'],[146,sea]])disc(0,0,r,k)
+   for(const [R,r,n]of [[147,112,24],[112,85,12]]){
+    for(let i=0;i<n;i++){
+     ctx.rotate(2*pi/n)
+     const w=r*pi/n
+     line([[-w*.91,r],[.12-w*.88,R-15],[0,R-3],[w*.89,R-15],[w*.91,r]],i%2?'#e9dec3':'#e4c579',1,true)
+     line([[-w*.76,r],[0,R-9],[w*.77,r]],rose,2)
+     disc(0,r+8,3,'#8e342e')
+    }
+    disc(0,0,r,rose)
+    disc(0,0,r-3,sea)
+   }
+   disc(0,0,79,'#f6e8be')
+   for(let j=0;j<9;j++){
+    const s=j%2?1:-1,w=67-5.8*j,y=34-2.67*j
+    line([[-w,y*s],[0,-(75-6*j)*s],[w,y*s],[-w,y*s]],j%2?'#842f27':sea,2.3)
+   }
+   disc(0,0,5.1,rose)
+   for(let k=0;k<4;k++){
+    ctx.rotate(pi/2)
+    const x=143,y=144
+    for(let j=0;j<12;j++){
+     const a=j*pi/6
+     disc(x+21*cos(a),y+21*sin(a),9.5,j%2?lapis:rose)
+     disc(x+21*cos(a),y+21*sin(a),4.3,'#d9ac65')
+    }
+    disc(x,y,14,sea)
+   }
+  }else if(j===0){
+   for(let i=0;i<4;i++){
+    ctx.rotate(pi/2)
+    for(let j=-5;j<=5;j++){
+     const a=j*.123,r=139+(j%2)*7
+     const u=r*sin(a),v=r*cos(a)
+     disc(u,v,10,'#573426');disc(u,v,9,'#c99654')
+     line([[u-8,v+4],[u-5,v-2],[u+5,v-2],[u+8,v+4]],'#834e24',1,true)
+     disc(u,v-4,3.1,'#573533')
+     for(let n=0;n<7;n++)disc(u+n*2-6,v+6,1.4,n%2?'#df693c':'#8d372c')
+    }
+    for(let i=0;i<18;i++)for(const y of [67,78]){
+     const x=i*7-60
+     disc(x,y,2.48,'#e4b468')
+     disc(x,y,1.38,'#5f3026')
+    }
+   }
+  }else{
+   // 資料20。眼鼻、耳、袈裟、周囲の小画面。
+   for(let i=0;i<9;i++){
+    for(let k=0;k<9;k++){
+     const x=i*38-152,y=k*38-152
+     if(Math.abs(x)<102&&Math.abs(y)<133)continue
+     for(let j=0;j<9;j++){
+      const u=x-13+j*3
+      disc(u,y+11,2.2,j%2?'#b55728':'#d39c40')
+      disc(u,y-10,1.7,j%3?'#dca341':'#684430')
+     }
+    }
+   }
+   for(const s of [-1,1]){
+    line([[s*4,-68],[s*9,-71],[s*16,-67]],'#75412f',1.5)
+    line([[s*4,-64],[s*11,-62],[s*16,-64]],'#442927',1.6)
+    disc(s*23,-58,5,'#ecad51')
+    disc(s*23,-54,2.6,'#c08539')
+   }
+   line([[0,-64],[-3,-57],[2,-57]],'#ab6a31',1.4)
+   line([[-6,-51],[0,-50],[6,-51]],'#ac4a2b',1.9)
+   for(let i=0;i<6;i++)for(let j=0;j<9;j++)disc(-33+j*8,3+i*12-j*.7,1.6,i%2?'#aa4c26':'#d6943f')
+  }
   ctx.restore()
  }
  function frame(l,r,t,z=0,b=F){
@@ -533,11 +828,11 @@ export function nepalVisit(meshes,light,mobile,ring){
   box(l-.14,r+.14,t,t+.115,z-.06,z+.16,dark,5)
  }
  function fringe(l,r,h,z){
-  const N=2*Math.ceil((r-l)*11)
-  const at=j=>[l+(r-l)*j/N,h-.18-.056*Math.abs(sin(3*pi*j/N)),z+.035*(j%2)]
+  const N=2*Math.ceil((r-l)*(mobile?9:13))
+  const at=j=>[l+(r-l)*j/N,h-.152-.043*Math.abs(sin(3*pi*j/N))+.027*sin(4.29*j+l),z+.049*(j%2)+.013*cos(3.57*j)]
   for(let i=0;i<N;i++){
    const a=at(i),b=at(i+1)
-   face(a,b,[b[0],h,z],[a[0],h,z],i%2?0xba1027:0xe12543,8)
+   face(a,b,[b[0],h,z],[a[0],h,z],i%2?0xa91823:0xd9273c,8)
    face(a,b,[b[0],b[1]-.015,b[2]],[a[0],a[1]-.015,a[2]],gold,1)
   }
  }
@@ -596,17 +891,52 @@ export function nepalVisit(meshes,light,mobile,ring){
   const reset=()=>{obj.material=old;mat.removeEventListener('dispose',reset)}
   mat.addEventListener('dispose',reset)
  }
- const depth=y=>.457+(y-2.52)*.287
+ // 既存の前面の高さ2.503・3.592・3.921mで奥行き.404・.746・.849m。
+ const depth=y=>.409+(y-2.52)*.3146
+ // 星02の彫刻と食02の斜め。下から二段目が壺。両袖で異なる手足の位置を残す。
+ function niche(x,h,j,s){
+  front(x-.159,x+.159,h+.062,h+.367,.421,brass,14,filigree)
+  for(const y of [h+.041,h+.066,h+.367])
+   box(x-.18,x+.18,y,y+.013,.39,.455,0xb7843d,1)
+  for(const d of [-1,1]){
+   const u=x+d*.139
+   rod([u,h+.048,.43],[u,h+.259,.43],.019,brass,1)
+   for(let i=0;i<7;i++){
+    const a=i*pi/14
+    const f=v=>[x+d*.14*cos(v),h+.209+.158*sin(v),.448]
+    rod(f(a),f(a+pi/14),.013,lightGold,1)
+   }
+  }
+  if(j===1){
+   lathe(x,.455,[[h+.068,.091],[h+.101,.063],[h+.145,.093],[h+.209,.096],[h+.247,.071],[h+.267,.085],[h+.29,.043],[h+.324,.013]],gold,9,1,.68)
+   return
+  }
+  const c=j===0||j===3?.037*s:0
+  lathe(x,.445,[[h+.064,.073],[h+.087,.094],[h+.128,.06],[h+.153,.044],[h+.218,.069],[h+.24,.044]],gold,8,1,.72)
+  ball(x+c*.43,h+.268,.463,.043,.046,lightGold,1,7)
+  ball(x+c*.52,h+.313,.456,.033,.029,brass,1,6)
+  for(const t of [-1,1]){
+   const z=.489,arm=[x+t*.097,h+.144+(s*t===1&&c?.053:0),z]
+   rod([x+t*.041,h+.211,z],arm,.031,brass,1)
+   rod(arm,[x+t*(c?.096:.023),h+(c?.291:.163),z+.023],.022,lightGold,1)
+   rod([x+t*.022,h+.12,z-.013],[x+t*.084,h+.087,z+.019],.042,brass,1)
+   rod([x+t*.084,h+.087,z+.019],[x,h+.088,z+.034],.033,gold,1)
+  }
+ }
  for(const s of [-1,1]){
   const x=s*.991
   stop(x-.43,x+.43,.14,.722)
   for(let j=0;j<5;j++){
    const h=.163+j*.426
-   box(x-.187,x+.187,h,h+.052,.343,.408,lightGold,1)
-   for(let i=-3;i<=3;i++)ball(x+i*.048,h+.057,.394,.017,.028,brass,1,5)
-   pillar(x,.398,h+.058,.285,.087,gold)
-   ball(x,h+.292,.41,.064,.073,lightGold,1,6)
-   for(const side of [-1,1])rod([x,h+.249,.401],[x+.093*side,h+.128,.426],.043,brass,1)
+   box(x-.187,x+.187,h,h+.052,.343,.446,lightGold,1)
+   for(let i=-3;i<=3;i++)ball(x+i*.048,h+.057,.445,.017,.022,brass,1,5)
+   niche(x,h,j,s)
+  }
+  // 閾と上框、内面の連続した三角の彫り
+  box(s*.771-.027,s*.771+.027,.146,2.308,.251,.379,0xd29f42,1)
+  for(let j=0;j<13;j++){
+   const y=.195+.159*j
+   for(const [u,v]of [[0,.04],[.04,.08]])rod([s*(.724+u),y,.388],[s*(.724+v),y+.071,.388],.014,brass,1)
   }
   for(let j=0;j<18;j++){
    const a=j*1.43/18,b=(j+1)*1.43/18
@@ -649,7 +979,7 @@ export function nepalVisit(meshes,light,mobile,ring){
    const a=.077+j*.153
    const x=s*.982*cos(a),y=2.526+1.101*sin(a),k=j%2?brass:gold
    for(let i=0;i<14;i++){
-    const p=t=>relief(x+s*cos(t*.7)*(.099-.0059*t),y+sin(t*.7)*(.105-.006*t),.054)
+    const p=t=>relief(x+s*cos(t*.7)*(.116-.0067*t),y+sin(t*.7)*(.116-.0067*t),.036)
     rod(p(i),p(i+1),.021,k,1)
    }
   }
@@ -657,18 +987,6 @@ export function nepalVisit(meshes,light,mobile,ring){
    const u=s*(.111+.03*j),y=3.409+.057*j
    rod(relief(0,3.366,.095),relief(u*2.52,y+.075,.09),.046,0xdda338,1)
    rod(relief(u*2.52,y+.075,.09),relief(u*1.52,y-.038,.081),.024,0xb77422,1)
-  }
-  for(let j=0;j<5;j++){
-   const x=s*.994,y=.16+j*.426
-   for(let i=0;i<11;i++){
-    const a=i*pi/10
-    const p=t=>[x+.141*cos(t),y+.204+.166*sin(t),.389]
-    rod(p(a),p(a+.317),.022,brass,1)
-   }
-   for(const d of [-1,1]){
-    rod([x+d*.057,y+.123,.416],[x+d*.119,y+.17,.426],.037,gold,1)
-    rod([x+d*.108,y+.17,.426],[x+d*.139,y+.266,.45],.024,gold,1)
-   }
   }
   const x=1.342*s
   lathe(x,.281,[[.036,.128],[.09,.149],[.115,.108],[.167,.061],[.202,.079],[.563,.039],[.605,.109],[.638,.128],[.657,.067],[.715,.103],[.76,.098],[.78,.052]],brass,10)
@@ -679,7 +997,16 @@ export function nepalVisit(meshes,light,mobile,ring){
   post(x,.288,.721,.928,.026,gold,1)
  }
  for(const x of [-.402,0,.402]){
-  const h=x?.338:.575,b=2.537,r=h*.153
+  const h=x?.393:.644,b=2.528,r=h*.153
+  for(const side of [-1,1])for(let i=0;i<8;i++){
+   const curve=t=>{
+    const a=pi*(t/8-.5)
+    return relief(x+side*.352*h*cos(a),b+.46*h+.421*h*sin(a),.019)
+   }
+   rod(curve(i),curve(i+1),.016,bronze,1)
+   if(i%2)florets(x+side*.326*h*cos(pi*(i/8-.5)),b+.46*h+.429*h*sin(pi*(i/8-.5)),h*.053)
+  }
+  for(let i=-3;i<=3;i++)florets(x+i*h*.086,b+.051*h,h*.082)
   const p=(u,t,d=.084)=>relief(x+u*h,b+t*h,d)
   ball(...p(0,.434),r,r*1.39,brass,1,7)
   ball(...p(0,.723),r*.798,r,gold,1,7)
@@ -701,14 +1028,59 @@ export function nepalVisit(meshes,light,mobile,ring){
   rod([side*1.22,2.838,.037],[side*3.752,2.838,.037],.021,black)
   box(side*2.274-.114,side*2.274+.114,2.786,2.872,.05,.161,black)
  }
- // 建築06の上部の赤い下飾り。
- fringe(-1.747,1.747,4.227,.099)
- box(-1.798,1.798,4.224,4.278,.014,.133,brass,1)
- const gateFlag=panel(['NEPAL PAVILION']),gateLocal=panel(['नेपाल मण्डप'])
+ // 上方の細い金の軒。写真「京01」の反りと、両袖の水平方向に通る電気配管
+ for(let i=-20;i<20;i++){
+  const edge=(u,z)=>[u*.095,4.293+.103*(u/20)**8-.108*z,z]
+  face(edge(i,.034),edge(i+1,.034),edge(i+1,.537),edge(i,.537),0x987032,1)
+  rod(edge(i,.523),edge(i+1,.523),.032,lightGold,1)
+  if(!(i%2))rod(edge(i,.052),edge(i,.537),.019,brass,1)
+ }
+ for(const [x,h]of [[-.44,.134],[0,.268],[.44,.134]])
+  lathe(x,.263,[[4.269,.06],[4.285+h*.37,.045],[4.285+h*.42,.055],[4.285+h*.5,.031],[4.285+h,0]],0xbf8530,9)
+ fringe(-1.799,1.799,4.247,.498)
+ box(-1.808,1.808,4.218,4.251,.015,.514,brass,1)
+ for(const s of [-1,1]){
+  const x=2.121*s
+  box(x-.087,x+.074,2.78,2.856,.149,.213,0x292423,5)
+  rod([x,2.821,.198],[x-.052*s,2.78,.275],.074,ivory,7)
+  rod([x-.048*s,2.78,.269],[x-.06*s,2.766,.296],.052,black)
+  // 袖の小さな青銅器。台座・透かした枝の先と葉
+  const u=1.329*s
+  for(let i=0;i<9;i++){
+   const a=i*.76,x1=u+.112*cos(a),y=1.092+.157*sin(2*a)
+   rod([u,.847,.288],[x1,y,.281+.077*sin(a)],.017,0x8a622d,15)
+   for(let j=0;j<3;j++)ball(x1+.032*(j-1),y-.016*(j%2),.281+.077*sin(a),.023,.034,0x9d7934,15,5)
+  }
+ }
+ // 食02で見える左の小さな紙の案内。文字列は未判読、印字の濃淡と台だけを残す
+ post(-1.816,.21,.038,1.111,.022,0x6b4a37,5)
+ post(-1.816,.21,.034,.055,.172,steel,7)
+ front(-2.016,-1.616,.831,1.093,.243,ivory)
+ for(let j=0;j<13;j++){
+  const y=1.047-.014*j
+  for(let k=0;k<3;k++){
+   const x=-1.984+k*.116
+   front(x,x+.089+.017*sin(j+k),y,y+.0032,.244,0x9e9388)
+  }
+ }
+ stop(-2.124,-1.601,.023,.413)
+ const gateTitle=(t,k)=>print(()=>{
+  ctx.fillStyle='#232252';ctx.fillRect(0,0,384,96)
+  text(t,192,51,k,'#ffebbc',368)
+ })
+ const gateFlag=gateTitle('NEPAL PAVILION',68),gateLocal=gateTitle('नेपाल मण्डप',65)
  sign(1.28,3.38,2.054,2.329,.043,gateFlag)
  sign(1.28,2.713,1.655,1.94,.05,gateLocal)
  sign(-2.729,-1.264,1.23,2.2,.038,board)
- for(const x of [-7.81,-3.39,3.55,7.73])lamp(x,2.81,.056)
+ for(const x of [-7.81,-3.39,3.55,7.73]){
+  lamp(x,2.81,.056)
+  post(x,.261,2.642,2.706,.09,dark,5,6)
+  lathe(x,.261,[[2.901,.123],[2.924,.125],[3.019,.018],[3.038,0]],0x463525,6,15)
+  for(let j=0;j<6;j++){
+   const a=j*pi/3
+   rod([x+.073*cos(a),2.674,.261+.073*sin(a)],[x+.105*cos(a),2.912,.261+.105*sin(a)],.011,0x351f15)
+  }
+ }
  for(const s of [-1,1]){
   turn(s*.61,-.16,s*pi/2,()=>{
    const l=s>0?0:-.68
@@ -835,8 +1207,8 @@ export function nepalVisit(meshes,light,mobile,ring){
   if(z)chain([l,z],[r,z]);else chain([l,.49],[l,3.85])
  }
  // 前庭から組積の舗装に変わる範囲。外の通路へなだらかに接ぐ。
- flat(-12.31,11.76,0,4.4,.036,0xd89d86,4)
- face([-12.31,.036,4.4],[11.76,.036,4.4],[11.76,.005,4.91],[-12.31,.005,4.91],0xd89d86,4)
+ flat(-12.31,11.76,0,4.4,.036,0xbb846d,4)
+ face([-12.31,.036,4.4],[11.76,.036,4.4],[11.76,.005,4.91],[-12.31,.005,4.91],0xbb846d,4)
  face([-.82,.177,.16],[.82,.177,.16],[.82,.036,.93],[-.82,.036,.93],0xbb8a78,4)
  emit('正面・金門・案内所')
  function chairs(x,z){
@@ -865,17 +1237,137 @@ export function nepalVisit(meshes,light,mobile,ring){
   }
  }
  // 44、388、426、458秒。食堂に隣接した注文口・ナマステ・モモ・氷の順。
- function dish(x,y,r,kind){
-  disc(x,y,r,'#463532');disc(x,y,r*.936,'#fbf0d7');disc(x,y,r*.776,kind===0?'#d47135':'#b44d26')
-  for(let i=0;i<42;i++){
-   const t=2.4*i,u=r*.677*Math.sqrt(i/42)
-   disc(x+cos(t)*u,y+sin(t)*u,.106*r,['#ffdb7c','#f7a239','#ab561f','#faebbe','#d2742f'][i%5])
+ // 京30、食08・11・13、資料38・44・49〜51。窓上、吊りメニュー、縦の注文案内、提供台は別の面。
+ function food(x,y,size,j){
+  ctx.save();ctx.translate(x,y);ctx.scale(size,size*.642)
+  disc(0,.116,1,'#39221da8');disc(0,0,1,'#f3ede1');disc(0,-.025,.914,'#c1b7ae')
+  disc(.017,-.059,.86,['#b47622','#e6dabc','#d65520','#eddcb2'][j%4])
+  for(let n=0;n<(j%4===1?6:39);n++){
+   const a=n*2.397,r=.758*Math.sqrt((n+.33)/39)
+   if(j%4===1){
+    const u=.58*cos(n*pi/3),v=.59*sin(n*pi/3)
+    disc(u,v,.273,'#a68647');disc(u-.022,v-.073,.245,'#f3dca1')
+    for(let i=-1;i<2;i++)line([[u+i*.202,v+.12],[u-.07,v-.198]],'#c09860',.034)
+   }else{
+    const u=r*cos(a),v=r*sin(a)-.061
+    const c=j%4===3?['#c3a472','#b3703e','#edd69a','#fff0ab']:['#ffbe51','#f1dfae','#a33817','#f27b2b','#754013','#ebb643','#588131']
+    disc(u,v,.038+.07*Math.abs(cos(a*3)),c[n%c.length])
+   }
   }
-  for(let i=0;i<7;i++){
-   const t=i*.897
-   disc(x+r*.551*cos(t),y+r*.551*sin(t),r*(kind?.182:.136),kind?'#fbe6b3':'#458c36')
+  if(j%4===1){disc(0,0,.247,'#f2d5c7');disc(.013,-.033,.185,'#bd3a28')}
+  ctx.restore()
+ }
+ const kitchen=[1536,384,384,216]
+ const labels=['ダルバートセット','モモ','ジョルモモ','セクワ','チーズチキングリル','チョーミン','サモサ','ロティーロール','スパイシーポテト','ポテトフライ','マッカンチキンカリー','ベジタブルカリー','チキンカリー','キーマカリー','チーズナン','プレーンナン','ライス','チキンビリヤニ','グラブ・ジャムン＆ヨーグルト']
+ const prices=['3,800','1,500','1,800','1,100','1,200','1,500','1,100','1,100','1,000','800','1,500','1,300','1,300','1,300','1,200','750','750','2,000','1,000']
+ ctx.save();ctx.translate(1536,384)
+ ctx.fillStyle='#1d1c3b';ctx.fillRect(0,0,384,216)
+ const pale='#f5e4c1'
+ text('NEPALI KITCHEN',189,9,8,pale)
+ function price(j,x,y,r){
+  food(x,y,r,j===1?1:j>=10&&j<14?2:j%4)
+  const a=x-r*.78,b=y+r*.566
+  ctx.fillStyle='#bc2635';ctx.fillRect(a-4,b-1,10,7)
+  text(String(j+1),a+1,b+3,6,'white',9)
+  text(labels[j],x,b+8,5.3,'#fff',r*2)
+  text('¥'+prices[j],x,b+15,j?6:9,pale,r*1.94)
+  line([[x-r*.77,b+20],[x+r*.604,b+20]],'#b3aa9c',.61)
+ }
+ price(0,55,39,49);price(1,142,26,28);price(2,142,68,28)
+ for(let j=0;j<7;j++)price(3+j,j<3?211+66*j:199+50*(j-3),j<3?26:68,21)
+ for(let j=0;j<4;j++){
+  ctx.strokeStyle=pale;ctx.lineWidth=.7;ctx.strokeRect(6+94*j,106,88,52)
+  price(10+j,50+94*j,118,32)
+ }
+ for(let j=0;j<5;j++)price(14+j,21+41*j,181,16)
+ text('DESSERT',168,166,5,pale)
+ text('DRINK',234,166,8,pale)
+ for(let k=0;k<2;k++)for(let i=0;i<6;i++){
+  const x=261+k*56,y=169+7*i
+  ctx.fillStyle='#b73b4b';ctx.fillRect(x,y,10,6)
+  text('D'+(k*6+i+1),x+5,y+3,4,'white',10)
+  text((k?['ネパールビール','生ビール','レモンチューハイ','ハイボール','ワイン 白','ワイン 赤']:['ラッシー','マンゴーラッシー','アイスマサラチャイ','コーラ','ジンジャーエール','烏龍茶'])[i],x+31,y+3,4.5,'white',35)
+ }
+ function glassArt(x,y,r,n){
+  const c=['#e5dfbf','#efa825','#91603e','#e5c487'][n%4]
+  line([[x-r,y-r],[x+r,y-r],[x+r*.72,y+1.31*r],[x-r*.72,y+1.31*r]],c,.4,true)
+  line([[x-r,y-r],[x+r,y-r],[x+r*.72,y+1.31*r],[x-r*.72,y+1.31*r],[x-r,y-r]],'#cfcbc4',.7)
+  line([[x-r*.6,y-.84*r],[x+.8*r,y-.84*r]],'white',1.2)
+  line([[x-r*.5,y-r*.8],[x-r*.41,y+r]],'#fff8df',.9)
+  line([[x,y],[x+.66*r,y-1.68*r]],'#6f4f39',.75)
+ }
+ for(let j=0;j<3;j++)glassArt(225+j*10,186+8*(j%2),8,j)
+ ctx.restore()
+ const menuTile=(i)=>[1536+i%2*192,601+105*Math.floor(i/2),192,105]
+ for(let i=0;i<4;i++){
+  const [x,y]=menuTile(i)
+  ctx.save();ctx.translate(x,y)
+  const ink=i<2?'#8b2a31':pale
+  ctx.fillStyle=i<2?'#f6f0e8':'#242442';ctx.fillRect(0,0,192,105)
+  if(i===0){
+   text('ドリンク / Drinks　¥850',96,12,9,ink)
+   const names=['ラッシー','マンゴーラッシー','ココナッツラッシー','ヒマラヤアイスコーヒー','マサラアイスチャイ','タピオカマサラチャイ','生ビール','ネパールビール','ネパーリークルフィ']
+   names.forEach((n,j)=>{
+    const u=12+j%3*62,v=27+Math.floor(j/3)*28
+    glassArt(u,v,6,j);text(n,u+26,v,6,'#382327',39)
+    line([[u+9,v+6],[u+36,v+6]],'#9b807a',1)
+   })
+  }else if(i===1){
+   for(const [j,c]of ['ジョルモモ','ビリヤニ','グリルチキンカトマンズロール','スチームモモ','ハニーシナモンチーズナン','チキンカレー＆ライスまたはナン','チキンチリライス','キーマチーズナン'].entries()){
+    const u=34+j%3*62,v=11+32*Math.floor(j/3)
+    text(c,u-3,v,5.7,ink,58);food(u,v+12,14,j===3?1:j===1?0:j%4)
+   }
+   food(159,83,22,3)
+  }else{
+   text('フードメニュー　Food Menu',96,11,9,pale)
+   for(let j=0;j<10;j++){
+    const u=j%5*37+22,v=32+41*Math.floor(j/5),k=(i-2)*10+j
+    if(k===19){text('DESSERT',u,v,6,pale);continue}
+    ctx.strokeStyle='#d1aa7a';ctx.lineWidth=.52;ctx.strokeRect(u-17,v-3,34,29)
+    food(u,v-2,14,k);text(labels[k],u,v+13,5.6,'white',31);text('¥'+prices[k],u,v+21,6,pale)
+   }
+  }
+  ctx.restore()
+ }
+ const sideList=[1536,813,131,210]
+ ctx.save();ctx.translate(1536,813);ctx.fillStyle='#fff4e6';ctx.fillRect(0,0,131,210)
+ text('BIRYANI & MOMO HOUSE',66,10,9,'#492b29',123);text('ビリヤニ＆モモハウス',66,19,7,'#492b29')
+ for(const [i,k]of ['ジョルモモ','スチームモモ','ビリヤニ'].entries()){
+  const x=i===2?42:35+i*62,y=i===2?126:57
+  food(x,y,i===2?32:26,i===2?0:1)
+  text(k,x,y-23,7,'#9e2a22',59)
+  text(['¥1,600','¥1,500','¥2,000'][i],x,y+23,7,'#9e2a22')
+ }
+ for(let j=0;j<15;j++)line([[80,104+3*j],[119-6*(j%3),104+3*j]],'#62534b',.7)
+ food(32,181,21,3);food(95,181,21,0)
+ ctx.restore()
+ // 赤はしずく、青と黄は放射花。幅一巡ごとに黒縁と点の帯。
+ const drapery=[1668,813,252,210]
+ ctx.save();ctx.translate(1668,813)
+ for(let i=0;i<3;i++){
+  const x=42+i*84
+  ctx.fillStyle=['#e88615','#bd4329','#49729d'][i];ctx.fillRect(x-42,0,84,210)
+  line([[x-38,0],[x-38,210]],'#211721',8)
+  for(let n=0;n<25;n++)disc(x-38,n*9,2.5,pale)
+  for(const y of [35,105,175]){
+   if(i===1){
+    for(const [r,c]of [[26,'#f4e0b5'],[23,'#212039'],[17,'#c0831a'],[11,'#2b4c6c']]){
+     disc(x,y+6,r*.789,c)
+     line([[x-r*.78,y+5],[x,y-r*1.22],[x+r*.78,y+5]],c,1,true)
+    }
+   }else{
+    for(const [r,c]of [[31,'#fff3d9'],[28,'#331927'],[24,'#c7482a']]){
+     const stars=[]
+     for(let j=0;j<16;j++)stars.push([x+cos(j*pi/8)*r*(j%2?.735:1),y+sin(j*pi/8)*r*(j%2?.735:1)])
+     line(stars,c,1,true)
+    }
+    disc(x,y,16,'#201a23');disc(x,y,10,'#c37926');disc(x,y,6,'#334d5c')
+    for(let n=0;n<12;n++)disc(x+13*cos(n*pi/6),y+13*sin(n*pi/6),1.6,pale)
+   }
   }
  }
+ ctx.restore()
+ function dish(x,y,r,kind){food(x,y,r,kind)}
  function snack(x,y,i){
   if(i<2){
    line([[x-16,y],[x+16,y],[x,y+38]],i?'#432a23':'#d4974e',1,true)
@@ -888,27 +1380,30 @@ export function nepalVisit(meshes,light,mobile,ring){
   }
  }
  function shopBoard(i,w){
+  if(!w&&i===1)return kitchen
   return print(()=>{
    const k=w?i+4:i
    const themes=['','#221941','#fff4de','#f8e5a9','#a1e7ef','#f6f7f0','#ffe7d9','#211814']
    ctx.fillStyle=themes[k];ctx.fillRect(0,0,384,96)
    ctx.strokeStyle=k===1?'#eec33d':k===6?'#d66969':'#c9a575'
    ctx.lineWidth=2;ctx.strokeRect(2,2,380,92)
-   if(k===1){
-    text('NEPALI KITCHEN',192,11,13,'#f7d475')
-    for(let j=0;j<7;j++){
-     dish(31+j*52,33,15,j%2);dish(31+j*52,68,13,(j+1)%2)
-     line([[14+j*52,52],[49+j*52,52]],'#ede6dd',2)
+   if(k===2){
+    food(32,31,31,1)
+    food(352,24,27,2);food(327,69,23,0);food(363,72,16,3)
+    glassArt(54,66,11,1)
+    disc(24,49,12,'white')
+    for(const s of [-1,1]){
+     disc(24+s*4,49,2,'#31242a')
+     line([[24,62],[24+s*14,54]],'#31242a',2)
+     line([[24,60],[24,74],[24+s*6,83]],'#31242a',2)
     }
-    text('DRINK',192,89,10,'#f7cf69')
-   }else if(k===2){
-    for(const x of [33,351])dish(x,55,27,1)
     text('Namaste Nepal',192,32,34,'#a52f26',259)
     text('ナマステネパール',192,68,27,'#942431',255)
    }else if(k===3){
     text('BIRYANI & MOMO HOUSE',192,19,21,'#92201b')
     text('ビリヤニ & モモハウス',192,41,19,'#92201b')
-    for(let j=0;j<7;j++)dish(43+j*49,71,19,j%2)
+    for(const x of [32,342])for(let j=0;j<3;j++)glassArt(x+j*11,74,9,j)
+    for(let j=0;j<4;j++)food(98+j*64,68,29,[0,2,1,3][j])
    }else if(k===4){
     for(let j=0;j<4;j++)snack(57+j*95,36,j)
     text('HIMALAYA 氷　　　果茶',192,80,22,'#9b222a')
@@ -962,6 +1457,35 @@ export function nepalVisit(meshes,light,mobile,ring){
   })
   return [[x,y,192,96],[x+192,y,192,96]]
  })()
+ // 食11。吊りモニターは左がドリンク、右が白地三段。社名板と卓上のメニューとは分ける。
+ const [stonePanel,namaste,lassi]=(()=>{
+  const [x,y]=print(()=>{
+   ctx.fillStyle='#f7ece1';ctx.fillRect(0,0,384,96)
+   text('ヒマラヤ天然石',95,13,15,'#83432d',163)
+   text('Himalayan natural stone',95,34,11,'#674438',174)
+   ctx.save();ctx.translate(0,45);ctx.scale(1,.52)
+   ctx.fillStyle='#fff9ee';ctx.fillRect(0,0,189,96)
+   ctx.fillStyle='#942d30';ctx.fillRect(47,2,96,11)
+   text('ドリンク / Drinks',95,8,7,'white',91)
+   for(const [i,t]of ['ヨーグルトタピオカ','ストロベリーヨーグルト','マンゴーヨーグルトスムージー','Old Durbar Whiskey','ヒマラヤハイボール','生ビール','ネパールビール'].entries()){
+    const x=i<3?30+63*i:42+(i-3)%2*93,y=i<3?27:i<5?56:81
+    glassArt(x-(i<3?0:23),y,7,[0,2,1,2,1,1,2][i])
+    text(t,x+(i<3?0:9),y+(i<3?12:0),5,'#32252a',54)
+    if(i!==2)text(['¥850','¥850','','¥700','¥700','¥850','¥1,200'][i],x-14,y-8,5,'#952823')
+   }
+   ctx.restore()
+   const names=['ジョルモモ','スチームモモ','Tandoori Chicken Combo','ケバブチーズロール','キーマカレー＆ライス','Paratha Set','スパイシーフライドチキン','ミックスチョウミン','ミックスバラ','サモサ']
+   const prices=['1,600','1,500','1,900','1,600','1,800','1,900','1,400','1,500','1,200','1,100']
+   for(let j=0;j<10;j++){
+    const u=j<4?216+j*48:224+(j-4)%3*63,v=j<4?8:j<7?39:71
+    ctx.fillStyle='#9a2a28';ctx.fillRect(u-22,v-5,44,8)
+    text(names[j],u,v-1,5.8,'#fff',42)
+    food(u,v+13,14,[1,1,2,3,0,3,2,0,3,3][j])
+    text('¥'+prices[j],u-12,v+21,5.1,'#4b2c29',21)
+   }
+  })
+  return [[x,y,189,43],[x+192,y,192,96],[x,y+45,189,51]]
+ })()
  function drape(x,z,side,k){
   for(let j=0;j<9;j++){
    const t=j/9,u=t+1/9
@@ -976,24 +1500,9 @@ export function nepalVisit(meshes,light,mobile,ring){
   box(l,r,F,1.04,-.54,-.01,0x826142,5)
   box(l-.04,r+.04,1.04,1.103,-.63,.065,0x5b3528)
   stop(l-.17,r+.17,-.73,.37)
-  for(let j=0;j<12;j++){
-   const a=l+w*j/12,b=a+w/12
-   front(a,b,F+.01,1.04,.002,[0x254368,0xc2773a,0xab3533][j%3])
-   const m=(a+b)*.5
-   if(j%3===2){
-    for(let k=0;k<5;k++){
-     const y=.206+k*.184
-     face([m,y-.082,.006],[m+.039,y,.006],[m,y+.082,.006],[m-.041,y,.006],0x411b28)
-     face([m,y-.041,.008],[m+.023,y,.008],[m,y+.041,.008],[m-.022,y,.008],0xf7d079)
-    }
-   }else for(const y of [.3,.57,.84]){
-    for(let k=0;k<8;k++){
-     const a=k*pi/4,t=a+.393
-     const point=(a,r)=>[m+cos(a)*r,y+sin(a)*r,.006]
-     face(point(a,.084),point(t,.061),point(a+.785,.084),[m,y,.006],0xf1bd67)
-    }
-    front(m-.032,m+.032,y-.032,y+.032,.008,0x732326)
-   }
+  for(let j=0;j<4;j++){
+   const a=l+w*j/4
+   sign(a,a+w/4,F+.007,1.039,.003,drapery)
   }
   sign(l+.202,l+.584,.769,.989,.015,receive)
   sign(r-.618,r-.236,.769,.989,.015,order)
@@ -1001,7 +1510,9 @@ export function nepalVisit(meshes,light,mobile,ring){
   front(x+.516,x+.807,1.143,1.329,-.127,0x8eafc8,7)
   box(x+.611,x+.733,1.34,1.388,-.306,-.151,black)
   box(l,r,.857,.926,-1.987,-1.442,steel)
-  front(l-.14,r+.14,F,3.24,-2.03,iced?0xd1ae7b:ivory)
+  front(l-.14,r+.14,F,3.24,-2.03,iced?0xe4ca93:ivory)
+  box(l+.12,r-.12,2.916,3.147,-2.026,-1.708,0xd1d1c8)
+  for(let t=0;t<4;t++)front(l+.206,r-.206,2.96+t*.038,2.973+t*.038,-1.694,steel)
   for(const a of [l-.085,r+.085])box(a-.052,a+.052,F,3.24,-2.14,-.02,wall)
   flat(l-.1,r+.1,-2.14,0,3.23,ivory)
   post(x,-1.27,3.16,3.22,.091,0xfff0af,2)
@@ -1022,8 +1533,23 @@ export function nepalVisit(meshes,light,mobile,ring){
    sign(x-.771,x,1.892,2.57,-.162,a);sign(x,x+.771,1.892,2.57,-.162,b)
    for(const u of [x-.693,x+.693])post(u,-.176,2.569,2.675,.01,black)
   }else if(pattern<4){
-   sign(x-.943,x+.943,2.088,2.601,-.351,label)
-   for(const u of [x-.788,x+.788])post(u,-.372,2.6,3.229,.009,black)
+   drape(l+.016,-.066,1,0x485161);drape(r-.016,-.066,-1,0x485161)
+   for(const d of [-1,1]){
+    const m=x+d*.463,n=(pattern===1?2:0)+(d===1?1:0)
+    box(m-.448,m+.448,1.949,2.602,-.263,-.204,0x141119)
+    front(m-.429,m+.429,1.975,2.579,-.199,0xffffff,18,pattern===2?(d===1?namaste:lassi):menuTile(n))
+    for(const a of [-.308,.308])post(m+a,-.235,2.592,3.229,.008,black,0,4)
+   }
+  }
+  // 店の奥の保温台、ラックのボトル、換気用の横桟。客の通路には張り出させない。
+  for(const m of [l+.27,r-.32]){
+   for(const h of [.937,1.378,1.891])box(m-.201,m+.201,h,h+.028,-1.933,-1.594,steel,7)
+   for(const a of [m-.185,m+.185])post(a,-1.614,.928,1.913,.016,steel,7,4)
+   for(let i=0;i<4;i++){
+    const u=m-.132+i*.09,c=[0x923228,0xb6873d,0x73915f,0xd6b677][i]
+    lathe(u,-1.69,[[1.407,.036],[1.532,.036],[1.57,.019],[1.601,.017]],c,5,7)
+    post(u,-1.69,1.6,1.618,.021,ivory,0,5)
+   }
   }
   if(hot){
    // 紙包みを並べた保温ケース。
@@ -1067,8 +1593,7 @@ export function nepalVisit(meshes,light,mobile,ring){
    sign(7.118,7.521,1.48,2.446,.112,ice)
    sign(9.863,10.28,2.96,3.764,.064,juice)
   }else{
-   sign(19.626,20.127,1.859,2.663,.063,momo)
-   sign(19.626,20.127,1.057,1.859,.063,biryani)
+   sign(19.626,20.127,1.23,2.666,.084,sideList)
    sign(22.796,23.426,1.851,2.595,.063,juice)
    sign(22.796,23.426,1.099,1.851,.063,chai)
   }
@@ -1089,11 +1614,21 @@ export function nepalVisit(meshes,light,mobile,ring){
      text('NEPALI KITCHEN',192,69,30,'#ffda7d')
     }):i?shopBoard(i,j):gift
     const mid=(l+r)/2,w=darkMenu?3.26:r-l
-    sign(mid-w*.5,mid+w*.5,2.968,!j&&i===1?3.854:3.573,.058,label)
+    const menuTop=!j&&i===1?4.021:3.573
+    const rMenu=!j&&i===1?.969:w*.5
+    box(mid-rMenu-.01,mid+rMenu+.01,2.955,menuTop+.011,.01,.051,0x664a39)
+    sign(mid-rMenu,mid+rMenu,2.967,menuTop,.058,label)
     if(i){
+     // 京19・食13と建築08。紺の大判には中央のスポットが重ならず、左脇に角形器具。
+     if(!j&&i===1){
+      box(l-.003,l+.173,3.712,3.879,.009,.179,black)
+      front(l+.023,l+.146,3.738,3.828,.181,0x767273,7)
+     }else{
      const x=mid,y=3.906
      rod([x,y,.03],[x,y-.036,.41],.026,black)
      rod([x,y-.042,.427],[x,y-.183,.288],.096,black)
+     }
+     if(!j&&i===2)lamp(16.578,2.924,.051)
     }
    }
    if(i===list.length-1){
@@ -1193,16 +1728,58 @@ export function nepalVisit(meshes,light,mobile,ring){
  front(.06,16.84,F,3.39,-4.981,wall)
  for(const u of [.1,3.75,13.19,16.79])box(u-.05,u+.05,F,3.34,-5.03,-.04,wall)
  floor(.44,3.43,-4.62,-.23)
- crafts(.33,3.4,-4.16)
- scarves(.34,.58,-1.69)
- for(const x of [.45,3.43]){
-  box(x-.14,x+.14,F,2.54,-3.66,-1.1,wood,5);stop(x-.35,x+.35,-3.92,-.83)
-  for(const y of [.65,1.21,1.73,2.25]){
-   box(x-.221,x+.221,y,y+.052,-3.73,-1.08,dark)
-   for(let i=0;i<5;i++)cup(x+(x<1?.19:-.19),y+.052,-1.24-i*.49,.136)
+ // 資料32〜35。カウンターの後ろは金地の額と二列の棚。片側は天然石の連、反対の壁は額絵。
+ showcase(.33,3.4,F,-4.16)
+ stop(.1,.511,-3.99,-.81);stop(3.364,3.78,-3.99,-.81)
+ track(.39,3.43,-1.24,3.294)
+ track(.39,3.43,-3.56,3.294)
+ const walnut=0x36251d
+ for(const c of [.821,2.986]){
+  box(c-.451,c+.451,F,2.499,-4.961,-4.919,walnut,5)
+  for(const t of [-.449,0,.449])box(c+t-.016,c+t+.016,F,2.515,-4.932,-4.58,wood,5)
+  for(let i=0;i<=5;i++){
+   const y=.657+i*.366
+   box(c-.472,c+.472,y,y+.023,-4.928,-4.579,walnut,5)
+   for(const side of [-1,1]){
+    const x=c+side*.22,b=y+.023,z=-4.749
+    if(c>1&&i>0&&i<5){
+     lathe(x,z,[[b,.117],[b+.027,.13],[b+.159,.139],[b+.215,.101],[b+.244,.053],[b+.293,.052],[b+.296,0]],0xfffcf5,9,0,.62)
+     const gem=[0x5db5ac,0xd2b59f,0x753e35,0xdb9852,0x305c75][i]
+     for(let j=-7;j<8;j++){
+      const p=t=>[x+t*.013,b+.092+.0036*t*t,z+.095-.0007*t*t]
+      reliefBead(...p(j),j?.01:.029,gem)
+     }
+    }else if(i%2||i===0)cup(x,b,z,.146)
+    else lathe(x,z,[[b,.099],[b+.037,.089],[b+.098,.126],[b+.142,.11],[b+.19,.04],[b+.203,.068],[b+.212,0]],i===2?0xa1aaa3:brass,9)
+   }
   }
  }
- art(1.87,1.27,-4.899,1.24,1.26,2)
+ box(1.315,2.485,1.127,2.505,-4.959,-4.887,walnut,5)
+ front(1.376,2.424,1.19,2.444,-4.885,0xc29854,1)
+ front(1.442,2.358,1.243,2.379,-4.874,0x926434,15)
+ for(let j=0;j<13;j++)front(1.462,2.316,1.313+.073*j,1.319+.073*j,-4.869,0xcbac5c,1)
+ turn(3.645,-2.42,-pi/2,()=>{
+  for(let j=0;j<3;j++){
+   art(-1.081+j*1.084,1.311,0,.938,1.332,j)
+   box(-1.575+j*1.084,-.587+j*1.084,.218,1.156,-.012,.049,wood,5)
+   front(-1.526+j*1.084,-.636+j*1.084,.262,1.098,.051,brass,1)
+  }
+ })
+ turn(.179,-2.42,pi/2,()=>{
+  box(-1.562,1.562,.396,2.429,-.014,.013,0xc1aa8b)
+  front(-1.1,1.1,2.045,2.388,.022,wood,5)
+  sign(-1.078,1.078,2.065,2.367,.029,stonePanel)
+  for(let i=0;i<18;i++)for(let k=0;k<3;k++){
+   const x=(i-8.5)*.165,y=1.936-k*.491
+   const r=[0x72a7a9,0x702935,0xc4aa87,0x452439,0x503229,0x2f775d,0x6b5795][(i+3*k)%7]
+   const pos=j=>[x+.05*sin(j*pi/6),y-.197+.184*cos(j*pi/6),.038+.01*cos(j*pi/6)]
+   for(let j=0;j<12;j++){
+    const [a,b,c]=pos(j),[u,v,d]=pos(j+1)
+    face([a-.009,b,c],[a+.009,b,c],[u+.009,v,d],[u-.009,v,d],r,15)
+    reliefBead(a,b,c,.012,j%7?r:lightGold)
+   }
+  }
+ })
  // 資料33の卓上の銀色の小物、天井に沿う連旗。
  for(let j=0;j<9;j++){
   const x=.4+.324*j
@@ -1370,7 +1947,8 @@ export function nepalVisit(meshes,light,mobile,ring){
  }
  // 木の母屋、鉄骨の斜材、下面と白い外皮を分ける。房の並びは44・426・458秒。
  const dome=(angle,h,r)=>[domeX+r*cos(angle),h,domeZ+r*sin(angle)]
- const profile=[[3.352,3.623],[4.014,3.56],[4.692,3.37],[5.337,3.035],[5.92,2.57],[6.39,1.99],[6.72,1.34],[6.92,.66],[6.972,.076]]
+ const reliefHead=(x,y,z)=>ball(x,y,z,.014,.016,steel,7,5)
+ const profile=[[3.352,3.623],[4.014,3.56],[4.692,3.37],[5.337,3.035],[5.92,2.57],[6.39,1.99],[6.72,1.34],[6.92,.66],[6.963,.354]]
  for(let i=0;i<32;i++){
   const a=i*pi/16,b=a+pi/16
   for(let j=1;j<profile.length;j++){
@@ -1378,8 +1956,25 @@ export function nepalVisit(meshes,light,mobile,ring){
    const patch=(off,k,s)=>face(dome(a,h,r+off),dome(b,h,r+off),dome(b,y,t+off),dome(a,y,t+off),k,s)
    patch(0,0xf3f0e9,0);patch(-.047,0xaaa7a1,0)
    rod(dome(a,h-.085,r-.079),dome(a,y-.085,Math.max(0,t-.079)),.063,0xb47748,5)
-   if(i%4===0)rod(dome(a,h-.161,r-.166),dome(a,y-.161,Math.max(0,t-.166)),.133,0xd8d5ce,7)
+   if(i%4===0){
+    rod(dome(a,h-.161,r-.166),dome(a,y-.161,t-.166),.135,0xd2d2cb,7)
+    const mid=(h+y)*.5,at=(r+t)*.5
+    rod(dome(a,mid-.187,at-.151),dome(a,mid-.143,at-.182),.149,0xaea99c,7)
+   }
+   if(!mobile&&j<6){
+    const r0=(r+t)/2
+    rod(dome(a,(h+y)/2-.093,r0-.082),dome(b,(h+y)/2-.093,r0-.082),.038,0x99643d,5)
+   }
    rod(dome(a,h-.096,r-.096),dome(b,h-.096,r-.096),.063,0xb47748,5)
+  }
+  // 建築10。太い八本は母屋より内、天頂の小開口で止まる。桁受けにボルト列。
+  if(i%4===0){
+   const q=dome(a,3.324,3.48)
+   turn(q[0],q[2],pi/2-a,()=>{
+    box(-.093,.093,3.196,3.424,-.146,.111,0xb9b5ab)
+    for(const u of [-.064,0,.064])for(const y of [3.24,3.32,3.397])
+     reliefHead(u,y,-.156)
+   })
   }
   const A=dome(a,3.36,3.605),C=dome(b,3.36,3.605)
   rod(A,C,.127,0xedddd0)
@@ -1396,37 +1991,139 @@ export function nepalVisit(meshes,light,mobile,ring){
   const [cx,cz]=[[19.799,6.728],[16.236,10.264],[12.698,6.701],[16.262,3.166]][i]
   lathe(cx,cz,[[.13,.122],[.17,.122],[.183,.108],[3.21,.108],[3.23,.136],[3.313,.136],[3.326,.059]],0xeeeae0,16,7)
   post(x,z,3.241,3.37,.132,0xe1d5c5)
-  ball(...dome(a+.38,3.19,2.827),.086,.032,0xfff6c4,2,6)
+  for(const s of [-1,1]){
+   const m=a+.274*s
+   rod(dome(m,3.381,2.944),dome(m,3.189,2.802),.062,steel,7)
+   ball(...dome(m,3.182,2.802),.072,.046,0x514e42,7,6)
+   ball(...dome(m,3.16,2.763),.059,.026,0xfff6c4,2,6)
+  }
  }
+ lathe(domeX,domeZ,[[6.782,.224],[6.868,.319],[6.951,.354]],0xc6c7bd,16,7)
  const X=domeX,Z=domeZ
+ // 柱は計測位置のまま。鎖の支点と面を45度ずらす。角に干渉しない台幅。
+ function reliefBead(x,y,z,r,k=gold){
+  for(let j=0;j<5;j++){
+   const a=j*2*pi/5,b=(j+1)*2*pi/5
+   face([x+r*cos(a),y+r*sin(a),z],[x+r*cos(b),y+r*sin(b),z],[x,y,z+r*.72],null,k,1)
+  }
+ }
+ const lotus=(x,y,z,r,k=gold)=>{
+  for(let j=0;j<7;j++){
+   const at=(a,t,d)=>[x+r*t*cos(a),y+r*t*sin(a),z+r*d],a=j*2*pi/7
+   face(at(a,0,.1),at(a-.41,.52,.19),at(a,1,.39),at(a+.41,.52,.12),k,1)
+  }
+  reliefBead(x,y,z+.24*r,.292*r,lightGold)
+ }
+ function taper(x,y,z,w,h,k){
+  const p=(u,v,r)=>[x+u*w,y+v*h,z+r*w]
+  for(const side of [-1,1]){
+   face(p(-1,0,side),p(1,0,side),p(.52,1,side*.52),p(-.52,1,side*.52),k,1)
+   face(p(side,0,1),p(side,0,-1),p(.52*side,1,-.52),p(.52*side,1,.52),k,1)
+  }
+ }
+ // 「京08」「建築09」の浮彫り。輪郭を抜き、像を縁より手前へ。
+ const votive=(x,y,z,h,k=brass)=>{
+  const p=(u,v,t=.03)=>[x+h*u,y+h*v,z+h*t]
+  face(p(-.385,.06),p(.385,.06),p(.212,.286,.149),p(-.212,.286,.149),k,1)
+  for(const side of [-1,1]){
+   face(p(0,.3,.09),p(.28*side,.21),p(.18*side,.631),p(0,.688,.137),gold,1)
+   rod(p(.13*side,.572,.07),p(.249*side,.349,.145),h*.081,lightGold,1)
+   rod(p(.245*side,.349,.145),p(0,.273,.211),h*.072,brass,1)
+  }
+  reliefBead(...p(0,.754,.055),h*.143,lightGold)
+  face(p(-.119,.856),p(.119,.856),p(0,1,.077),null,k,1)
+  rod(p(-.328,.011),p(.328,.011),h*.066,brass,1)
+ }
  for(let i=0;i<4;i++)turn(X,Z,i*pi/2,()=>{
   const a=1.045
-  lathe(a,a,[[.13,.139],[.164,.135],[.24,.043],[.822,.029],[.889,.056],[.925,0]],0x8a4824,8)
-  const q=t=>[a*(2*t-1),.817-.18*sin(t*pi),a]
-  for(let k=0;k<12;k++)rod(q(k/12),q((k+1)/12),.022,0x754434)
- })
- box(X-.744,X+.744,.13,.3,Z-.744,Z+.744,ivory)
- box(X-.675,X+.675,.3,1.482,Z-.675,Z+.675,gold,1)
- for(const [y,w]of [[.29,.7],[1.366,.698],[1.421,.72],[1.52,.735],[1.635,.682]])
-  box(X-w,X+w,y,y+.063,Z-w,Z+w,lightGold,1)
- for(let i=0;i<4;i++)turn(X,Z,i*pi/2,()=>{
-  sign(-.62,.62,.636,1.185,.68,eyes)
-  face([-.67,1.574,.661],[.67,1.574,.661],[0,2.414,.661],null,gold,1)
-  for(const side of [-1,1]){
-   rod([side*.665,1.607,.677],[0,2.42,.677],.052,lightGold,1)
-   for(let k=0;k<8;k++)ball(side*.08*k,2.413-.102*k,.69,.036,.041,lightGold,1,5)
+  lathe(a,a,[[.13,.139],[.164,.135],[.24,.098],[.27,.036],[.823,.029],[.85,.044],[.875,.039],[.892,.057],[.925,.057],[.932,0]],0x94552e,10,15)
+  const q=t=>[a*(2*t-1),.817-.213*sin(t*pi),a]
+  for(let k=0;k<36;k++){
+   const [x,y,v]=q(k/36),[u,h]=q((k+1)/36)
+   const dz=k%2?.011:0,dy=k%2?0:.011
+   face([x,y,v],[(x+u)/2,(y+h)/2+dy,v+dz],[u,h,v],[(x+u)/2,(y+h)/2-dy,v-dz],0x633622,15)
   }
-  for(let j=0;j<7;j++)pillar(j*.172-.516,.69,1.407,.217,.045,gold)
-  pillar(0,.692,1.797,.26,.092,lightGold)
-  pillar(-.67,.67,1.54,.62,.078,gold)
  })
+ turn(X,Z,pi/4,()=>{
+  for(const [w,y,h,k,s] of [[.705,.13,.184,0xd0af85,0],[.685,.184,.275,0xfff3cf,2],[.674,.275,.303,brass,1],[.629,.302,1.461,gold,1],[.663,1.46,1.51,brass,1],[.749,1.51,1.641,gold,1],[.778,1.642,1.672,brass,1],[.76,1.67,1.731,lightGold,1]])box(-w,w,y,h,-w,w,k,s)
+  for(let i=0;i<4;i++)turn(0,0,i*pi/2,()=>{
+   front(-.626,.626,.309,1.46,.63,gold,14,sacred)
+   for(const side of [-1,1]){
+    const x=.562*side
+    for(const y of [.33,.441,.69,.946,1.203])rod([x-.059,y,.638],[x+.059,y,.638],.013,brass,1)
+    for(let j=0;j<6;j++)lotus(x,.524+j*.142,.635,.051)
+    rod([x,.346,.635],[x,1.22,.635],.013,lightGold,1)
+   }
+   for(let j=0;j<15;j++){
+    const x=.101*(j-7)
+    lotus(x,1.552,.752,.058)
+    face([x-.051,1.674,.762],[x+.051,1.674,.762],[x,1.751,.775],null,brass,1)
+    reliefBead(x,1.69,.77,.022)
+   }
+   box(-.402,.402,1.689,1.734,.672,.914,brass,1)
+   const outline=[[-.379,1.724],[.379,1.724],[.496,2.313],[0,2.876],[-.496,2.313]]
+   for(let j=0;j<5;j++){
+    const p=outline[j],q=outline[(j+1)%5],z=.894
+    const at=(v,k=1,d=z)=>[v[0]*k,2.23+(v[1]-2.23)*k,d]
+    face(at(p),at(q),[0,2.23,z],null,0xf0b234,1)
+    face(at(p),at(q),at(q,1,.87),at(p,1,.87),brass,1)
+    for(const k of [1,.894])rod(at(p,k,.903),at(q,k,.903),.013,bronze,1)
+    if(j)for(let n=0;n<10;n++){
+     const t=(n+.5)*.1
+     const u=[p[0]*(1-t)+q[0]*t,p[1]*(1-t)+q[1]*t]
+     reliefBead(...at(u,.947,.909),.027)
+    }
+   }
+   for(const a of [-.236,-.079,.079,.236])votive(a,1.863,.909,.174)
+   votive(0,2.181,.911,.277)
+   for(const s of [-1,1]){
+    const x=.625*s
+    pillar(x,.641,1.733,.63,.093,brass)
+    const p=t=>[x+s*cos(t*.71)*(.138-.0081*t),1.924+sin(t*.71)*(.144-.009*t),.747]
+    for(let j=0;j<14;j++)rod(p(j),p(j+1),.034,gold,1)
+    rod([s*.379,1.735,.738],[s*.703,2.647,.697],.021,brass,1)
+    taper(s*.703,2.643,.697,.075,.075,gold)
+    post(s*.703,.696,2.715,2.819,.024,gold,1,6)
+   }
+  })
+ })
+ // 金輪は抜けた隙間の奥に斜材と細い芯。写真の膨らみに沿って半径と帯厚を変える。
+ const rings=[.685,.802,.854,.859,.836,.795,.732,.657,.574,.488,.411,.344,.295,.254]
+ lathe(X,Z,[[1.709,.319],[5.862,.145]],0x6e4c28,12,15)
  for(let i=0;i<13;i++){
-  const y=1.86+.315*i,r=.97-.054*i
-  lathe(X,Z,[[y,r-.046],[y+.018,r,lightGold],[y+.222,r-.033],[y+.226,r-.095,lightGold]],gold,24)
-  lathe(X,Z,[[y+.219,r-.033],[y+.311,r-.088]],0x493225,24,5)
+  const y=1.792+.321*i,r=rings[i],u=r*.29+rings[i+1]*.71
+  lathe(X,Z,[[y,r-.022],[y,r],[y+.012,r+.005,lightGold],[y+.217,u],[y+.228,u+.005,lightGold],[y+.23,u-.022],[y,r-.022,brass]],0xe9aa2c,mobile?24:32)
+  for(let j=0;j<8;j++){
+   const a=(j+.5)*pi/4
+   rod(dome(a,y+.018,r-.031),dome(a+.36,y+.34,rings[i+1]-.021),.024,0x8b6536,15)
+  }
  }
- for(let i=0;i<4;i++)rod(dome(i*pi/2,1.87,.992),dome(i*pi/2,5.875,.297),.066,brass,1)
- lathe(X,Z,[[5.93,.28],[6.12,.34],[6.18,.25],[6.42,.2],[6.83,.072]],gold,16)
+ for(let j=0;j<4;j++){
+  const a=pi/4+j*pi/2
+  const edge=(y,r,u)=>[X+r*cos(a)-u*sin(a),y,Z+r*sin(a)+u*cos(a)]
+  for(let i=0;i<13;i++){
+   const y=1.792+i*.321,r=rings[i]+.017,v=rings[i+1]+.017
+   const w=.128-.004*i,p=.124-.004*i
+   face(edge(y,r,-w),edge(y,r,w),edge(y+.321,v,p),edge(y+.321,v,-p),gold,1)
+   for(const s of [-1,1])rod(edge(y,r,s*w),edge(y+.321,v,s*p),.012,lightGold,1)
+   if(i>=4){
+    const [x,h,z]=edge(y+.153,(r+v)/2+.009,0)
+    turn(x,z,pi/2-a,()=>lotus(0,h,0,w*.76))
+   }
+  }
+  const [x,,z]=dome(a,3,.914)
+  turn(x,z,pi/2-a,()=>{
+   for(let i=0;i<12;i++){
+    const a=i*pi/6,p=(r,t,d)=>[r*cos(t),3.103+r*sin(t),d]
+    face(p(.077,a,.05),p(.152,a-.219,.01),p(.245,a,.043),p(.152,a+.219,.004),i%2?brass:gold,1)
+   }
+   ball(0,3.103,.048,.118,.132,brass,1,8)
+   for(const s of [-1,1])ball(.052*s,3.129,.152,.024,.017,lightGold,1,5)
+   ball(0,3.08,.163,.047,.042,lightGold,1,6)
+   rod([-.083,3.032,.132],[.083,3.032,.132],.021,bronze,1)
+  })
+ }
+ lathe(X,Z,[[5.924,.22],[5.971,.299],[6.024,.326],[6.108,.242],[6.378,.185],[6.73,.078]],gold,18)
  stop(X-1.2,X+1.2,Z-1.2,Z+1.2)
  emit('仏舎利塔と白い上屋')
  // エントランス側の折返しと西棟の下り。高さは渡り廊下と共通、段の奥行きは棟ごとに調整。
@@ -1489,19 +2186,35 @@ export function nepalVisit(meshes,light,mobile,ring){
  stairs(23.34,27.34,-1.997,-5.19,-7.062,false)
  // 1階の階段脇。写真09の小塔は中庭本体と違い、銀色の丸い基壇を持つ。
  const sx=26.487,sz=-1.082
- lathe(sx,sz,[[F,.52],[.213,.61],[.318,.608],[.332,.565],[.49,.536],[.621,.439],[.702,.29],[.714,.15]],0xd6cbb3,18)
- for(let i=0;i<8;i++){
-  const x=sx+.54*cos(i*pi/4),z=sz+.54*sin(i*pi/4)
-  lathe(x,z,[[.201,.065],[.335,.058],[.379,.077],[.484,.022],[.501,0]],brass,6)
+ // 京10。半球の周に小祠、頂部の傘に斜めの支柱と小鈴。
+ lathe(sx,sz,[[F,.616],[.189,.631],[.218,.607],[.252,.596],[.27,.595]],0x624438,20,15)
+ lathe(sx,sz,[[.268,.563],[.317,.569],[.428,.523],[.534,.456],[.627,.361],[.68,.294],[.713,.251],[.713,.125]],0xc1c8cb,32)
+ for(let i=0;i<8;i++)turn(sx,sz,i*pi/4,()=>{
+  box(-.066,.066,.171,.279,.511,.631,gold,1)
+  front(-.043,.043,.192,.264,.633,0x3f261c,15)
+  reliefBead(0,.231,.637,.021,bronze)
+  for(let j=0;j<3;j++)taper(0,.279+j*.031,.571,.087-.021*j,.038,gold)
+  lathe(0,.57,[[.37,.021],[.427,0]],brass,6)
+ })
+ turn(sx,sz,pi/4,()=>{
+  for(const [w,h,t]of [[.174,.712,.736],[.151,.736,.761],[.138,.761,.951],[.157,.951,.984]])box(-w,w,h,t,-w,w,gold,1)
+  for(let j=0;j<4;j++)turn(0,0,j*pi/2,()=>{
+   front(-.136,.136,.765,.949,.14,gold,14,sacred)
+   face([-.097,.986,.171],[.097,.986,.171],[0,1.094,.144],null,gold,1)
+   for(let k=-2;k<=2;k++)reliefBead(k*.03,1.003,.173,.011,lightGold)
+  })
+ })
+ lathe(sx,sz,[[.98,.142],[1.46,.038]],0x281e23,13,15)
+ for(let j=0;j<11;j++){
+  const y=.983+j*.043,r=.168-j*.011
+  lathe(sx,sz,[[y,r],[y+.029,r-.006]],gold,16)
  }
- box(sx-.179,sx+.179,.702,1.022,sz-.179,sz+.179,gold,1)
- sign(sx-.156,sx+.156,.791,.927,sz+.18,eyes)
- box(sx-.199,sx+.199,.967,1.014,sz-.199,sz+.199,lightGold,1)
- for(let j=0;j<10;j++){
-  const y=1.014+j*.048,r=.162-j*.0113
-  lathe(sx,sz,[[y,r],[y+.039,r-.008],[y+.048,r-.0113,0x453224]],gold,12)
- }
- lathe(sx,sz,[[1.494,.049],[1.551,.099],[1.602,.086],[1.685,.036],[1.757,0]],lightGold,10)
+ lathe(sx,sz,[[1.449,.059],[1.504,.091],[1.524,.117],[1.548,.127],[1.584,.089],[1.593,.019],[1.728,.013],[1.765,0]],lightGold,12)
+ for(let i=0;i<12;i++)turn(sx,sz,i*pi/6,()=>{
+  rod([0,1.538,.12],[0,1.476,.12],.009,gold,1)
+  reliefBead(0,1.468,.12,.012,brass)
+  if(!(i%3))rod([0,1.579,.086],[0,1.711,.011],.007,gold,1)
+ })
  stop(sx-.812,sx+.812,sz-.816,sz+.809)
  art(26.484,.42,-1.863,1.02,1.53,1)
  for(const x of [26.15,26.83])post(x,-1.873,F,.49,.029,wood,5)
@@ -1520,7 +2233,7 @@ export function nepalVisit(meshes,light,mobile,ring){
  function top(limit,left,back,run,cut1,cut2){
   room=1
   box(left,limit,H-.32,H,back,0,ivory)
-  flat(left,limit,back,0,H+.002,0xbda58c,9)
+  flat(left,limit,back,0,H+.002,0x978f88,9)
   flat(left,run,back,0,6.32,ivory)
   box(left,left+.09,H,6.32,back,0,wall)
   const panes=B===north?[2.52,5.23,8.63,12.06,15.35,18.76,22.06,25.28]:[1.18,4.54,7.82,11.23]
@@ -1580,44 +2293,88 @@ export function nepalVisit(meshes,light,mobile,ring){
   for(const s of [-1,1])for(const v of [-1,1])pillar(x+.274*s*w,z+.274*v*w,b+.796*w,.285*w,w*.061,k)
  }
  function plinth(l,r,z,w,k){
-  box(l,r,H,H+.804,z-w,z+w,k)
-  box(l-.027,r+.027,H+.804,H+.831,z-w-.026,z+w+.026,k)
-  for(let i=0;i<(r-l)*5;i++){
-   const x=l+.19*i
-   front(x,x+.02,H+.027,H+.787,z+w+.005,k-0x0e0000)
-  }
+  box(l,r,H+.016,H+.804,z-w,z+w,k,17)
+  box(l-.027,r+.027,H+.804,H+.831,z-w-.026,z+w+.026,k,17)
+  for(let side=0;side<4;side++)turn((l+r)/2,z,side*pi/2,()=>{
+   const half=side%2?w:(r-l)*.5,d=side%2?(r-l)*.5:w,n=Math.ceil(half*15)
+   const point=(j,u,v)=>[-half+2*half*(j+u)/n,H+v,d+.003+.035*sin(u*pi)]
+   for(let j=0;j<n;j++)for(const [u,v,c]of [[0,.35,.022],[.35,1,.009]]){
+    const m=.041+.013*cos(j*2.89)
+    face(point(j,u,m),point(j,v,m),point(j,v,.79),point(j,u,.79),c>.01?k:k-0x0e0c0d,17)
+   }
+  })
   stop(l-.27,r+.27,z-w-.24,z+w+.24,3.22,5.8)
  }
  plinth(16.69,19.841,-3.72,.947,0xb81e39)
  lathe(18.29,-3.72,[[H+.831,1.017],[H+.878,1.017],[H+.902,.988],[H+.911,.988],[H+.911,.942],[H+.975,.942],[H+.975,.892],[H+1.014,.892],[H+1.014,.846],[H+1.097,.846],[H+1.097,0]],0x543123,24)
- temple(18.29,-3.72,H+1.097,.859,0x79523b)
- // 写真18。銅色の大模型には四面の小扉、庇の縦桟、四隅の屋根と塔身の帯が見える。
- for(let side=0;side<4;side++)turn(18.29,-3.72,side*pi/2,()=>{
-  const b=H+1.097,k=0x915f42
-  box(-.204,.204,b,b+.186,.397,.625,0x653822,1)
-  front(-.063,.063,b+.007,b+.103,.627,black)
-  face([-.063,b+.103,.627],[.063,b+.103,.627],[0,b+.148,.627],null,black)
-  ball(0,b+.045,.631,.022,.034,brass,1,6)
-  box(-.239,.239,b+.166,b+.184,.398,.678,k,1)
-  face([-.239,b+.184,.678],[.239,b+.184,.678],[.181,b+.243,.413],[-.181,b+.243,.413],0x8f5b3c,1)
-  for(let j=-6;j<7;j++)rod([j*.036,b+.184,.678],[j*.028,b+.243,.414],.01,k,1)
-  for(const u of [-1,1])for(let j=0;j<5;j++){
-   const x=u*(.261+.046*j)
-   ball(x,b+.035,.517,.019,.032,k,1,5)
-  }
-  for(let j=0;j<3;j++){
-   const y=b+(.536+j*.252)*.859,r=(.397-.068*j)*.859
-   face([-r,y,r],[r,y,r],[r*.64,y+.045,.64*r],[-r*.64,y+.045,.64*r],k,1)
-   for(let i=-6;i<=6;i++){
-    const x=r*i/6
-    rod([x,y,r],[x*.64,y+.045,r*.64],.011,k,1)
-    front(x-.009,x+.009,y-.021,y-.002,r+.003,0xbc8253,1)
+ // 京12・星12。下段の張り出しと連続仏龕、四隅の小塔、中央の縦長の塔。
+ {
+  const baseY=H+1.097,copper=0x885641,patina=0x583a36,edge=0xaa7353
+  const step=(w,y,t,k)=>box(-w,w,baseY+y,baseY+t,-w,w,k,15)
+  turn(18.29,-3.72,0,()=>{
+   for(const [w,y,t,k]of [[.547,0,.142,copper],[.559,.142,.157,edge],[.505,.157,.183,patina],[.484,.183,.211,copper],[.45,.211,.226,edge],[.42,.226,.413,copper],[.429,.413,.433,edge],[.451,.433,.45,patina],[.246,.45,.621,copper],[.262,.621,.649,patina],[.223,.649,.683,edge]])step(w,y,t,k)
+   for(let j=0;j<4;j++)turn(0,0,j*pi/2,()=>{
+    const b=baseY
+    box(-.198,.198,b,b+.126,.542,.683,patina,15)
+    face([-.22,b+.126,.708],[.22,b+.126,.708],[.188,b+.183,.531],[-.188,b+.183,.531],copper,15)
+    for(let j=-7;j<8;j++)rod([.029*j,b+.126,.708],[.025*j,b+.183,.532],.008,edge,15)
+    for(let j=-1;j<=1;j++)lathe(.09*j,.57,[[b+.17,.019],[b+.20,.014],[b+.234,0]],lightGold,6)
+    const niche=(x,y,z,w,height,k)=>{
+     front(x-w,x+w,y,y+height*.69,z,k)
+     face([x-w,y+height*.69,z],[x+w,y+height*.69,z],[x,y+height,z],null,k)
+    }
+    for(const [y,z,t,w]of [[.009,.685,.107,.056],[.234,.422,.173,.047],[.461,.248,.109,.041]]){
+     niche(0,b+y,z,w,t,black)
+     if(y!==.234)votive(0,b+y,z+.002,t*.74)
+     for(const s of [-1,1]){
+      rod([s*w,b+y,z],[s*w,b+y+.71*t,z],.009,edge,15)
+      rod([s*w,b+y+.71*t,z],[0,b+y+t,z],.011,edge,15)
+     }
+    }
+    for(let l=0;l<3;l++)front(-.42,.42,b+.226+.089*l,b+.237+.089*l,.423,patina,15)
+    for(const s of [-1,1]){
+     for(let l=0;l<2;l++)for(let t=0;t<7;t++){
+      const x=s*(.083+t*.051),y=b+.24+.086*l
+      niche(x,y,.422,.019,.057,0x362125)
+      reliefBead(x,y+.023,.424,.011,edge)
+     }
+     for(const x of [.294,.416])lotus(s*x,b+.068,.549,.054,edge)
+     for(let j=0;j<10;j++){
+      const p=(u,r)=>[sin(u)*r,b+.002,cos(u)*r],a=(j-5)*pi/20
+      const u=a+.0785
+      if(s>0)for(const t of [a,a+.157])rod(p(t,.824),p(u,.756),.007,edge,15)
+     }
+    }
+    const x=.349
+    box(x-.059,x+.059,b+.45,b+.53,.29,.408,copper,15)
+    niche(x,b+.456,.409,.021,.064,black)
+    reliefBead(x,b+.48,.41,.017,gold)
+    for(let i=0;i<4;i++)taper(x,b+.529+i*.034,.349,.072-i*.012,.053,edge)
+    lathe(x,.349,[[b+.667,.021],[b+.695,.014],[b+.737,0]],gold,6)
+   })
+   const profile=[[.68,.244],[.715,.241],[.823,.221],[.991,.19],[1.131,.157],[1.247,.123],[1.266,.138],[1.283,.115]]
+   lathe(0,0,profile.map(([u,r])=>[baseY+u,r]),patina,24,15)
+   const ribs=mobile?16:24
+   for(let j=0;j<ribs;j++)turn(0,0,j*2*pi/ribs,()=>{
+    for(let i=0;i<profile.length-1;i++){
+     const [u,r]=profile[i],[v,d]=profile[i+1]
+     rod([0,baseY+u,r],[0,baseY+v,d],.016,edge,15)
+    }
+    if(!(j%(ribs/4))){
+     for(let i=0;i<3;i++){
+      const y=baseY+.759+i*.143,z=.257-i*.029
+      front(-.022,.022,y,y+.052,z,black)
+      face([-.025,y+.052,z],[.025,y+.052,z],[0,y+.087,z+.003],null,copper,15)
+      for(const s of [-1,1])rod([s*.026,y,z],[s*.026,y+.059,z],.009,edge,15)
+     }
+    }
+   })
+   for(let j=0;j<10;j++){
+    const y=baseY+.738+.054*j,r=.243-.011*j
+    lathe(0,0,[[y,r],[y+.009,r]],copper,16,15)
    }
-  }
- })
- for(let i=0;i<6;i++){
-  const y=H+2.008+i*.048
-  post(18.29,-3.72,y,y+.019,.192-.011*i,0x905e3e,1,10)
+   lathe(0,0,[[baseY+1.281,.109],[baseY+1.321,.089],[baseY+1.337,.105],[baseY+1.376,.078],[baseY+1.39,.039],[baseY+1.421,.046,gold],[baseY+1.498,0,lightGold]],copper,12)
+  })
  }
  // 194秒。中央の細長い台。
  temple(21.05,-6.13,H,1.364,gold)
@@ -1644,14 +2401,36 @@ export function nepalVisit(meshes,light,mobile,ring){
    else lathe(x,z,[[y,.25],[y+.074,.255],[y+.14,.191],[y+.32,.193],[y+.39,.232],[y+.56,.151],[y+.706,.057],[y+.81,.021]],j?0x366860:bronze,12)
   }
  }
- for(const [x,z,k]of [[6.26,-3.1,0],[4.26,-4.44,1],[8.07,-5.76,2]]){
-  rod([x-1,5.76,z],[x+1,5.76,z],.034,brass)
-  for(const a of [x-.71,x+.71])post(a,z,5.74,6.32,.012,black)
-  for(const dir of [-1,1]){
-   front(x-.88,x+.88,4.003,5.736,z+dir*.013,k?0x8a3932:0x234256)
-   sign(x-.696,x+.696,4.187,5.615,z+dir*.018,painting[k])
-  }
-  stop(x-1.139,x+1.139,z-.24,z+.24,3.21,5.8)
+ for(const [x,z,k]of [[6.26,-3.1,2],[4.26,-4.44,0],[8.07,-5.76,0]]){
+  // 星16。金襴の布に小さめの本紙、上端の黄布の襞と両脇に下がる赤い紐。
+  rod([x-.721,5.76,z],[x+.721,5.76,z],.037,brass,1)
+  rod([x-.65,4.022,z],[x+.65,4.022,z],.026,walnut,5)
+  for(const a of [x-.534,x+.534])post(a,z,5.74,6.32,.006,0xaea599,7)
+  for(let dir=0;dir<2;dir++)turn(x,z,dir*pi,()=>{
+   for(let i=0;i<5;i++)for(let j=0;j<7;j++){
+    const u=-.614+i*.2456,v=4.027+j*.246
+    front(u,u+.2456,v,v+.246,.006,0xdfd2c8,6,x<5?wine:j%3===2?cloud:thread)
+   }
+   front(-.489,.489,4.447,5.567,.013,0xdf8e22,17)
+   front(-.469,.469,4.466,5.548,.016,0x9b1933,17)
+   sign(-.436,.436,4.506,5.507,.017,painting[k])
+   for(let i=0;i<20;i++){
+    const point=(j,t)=>{
+     const u=(j-10)*.062
+     return [u,t?5.753:5.532+.267*u*u+.032*cos(j*1.85),.024+.019*(j%2)]
+    }
+    face(point(i,0),point(i+1,0),point(i+1,1),point(i,1),i%2?0xffc638:0xe59823,17)
+   }
+   for(const s of [-1,1]){
+    const u=s*.485
+    for(let j=0;j<6;j++){
+     const v=t=>[u+t*.004*s+.032*sin(t),5.768-.251*t,.068+.015*sin(t)]
+     const w=t=>{const [a,b,c]=v(t);return [a+.056,b,c]}
+     face(v(j),w(j),w(j+1),v(j+1),0xd13b27,17)
+    }
+   }
+  })
+  stop(x-.944,x+.944,z-.271,z+.271,3.21,5.8)
  }
  emit('二階の工芸・寺院模型と掛軸')
  B=west
@@ -1666,17 +2445,21 @@ export function nepalVisit(meshes,light,mobile,ring){
  for(let k=0;k<2;k++){
   ctx.save()
   if(k){ctx.translate(384,384);ctx.rotate(pi)}
-  const yellow='#f6d75a'
+  const yellow='#e5ad45'
   for(let j=0;j<10;j++){
    const y=20+j*38
    for(let r=0;r<3;r++)line([[10,y-5+r*5],[28,y-5+r*5]],yellow,2)
    line([[34,y-7],[43,y],[34,y+7]],yellow,1,true)
   }
   // 長辺に沿う二匹。輪郭の毛、四肢、爪と宝珠、渦巻くひげ。
-  const wave=x=>97+31*sin((x-64)*.039)
+  const wave=x=>101+31*sin((x-64)*.039)
   for(let x=75;x<331;x++){
    const y=wave(x),r=14-.117*Math.max(0,x-247)
    disc(x,y,r,yellow)
+   if(x%3===0)for(const side of [-1,1]){
+    const c=side===1?'#cc8739':'#eec080'
+    line([[x-2,y+r*side],[x+1,y+r*.71*side],[x+3,y+r*side]],c,.7)
+   }
    if(x%4===0)line([[x,y-7],[x+1,y-r-5],[x+3,y-8]],'#ffe68f',1,true)
   }
   for(let j=0;j<4;j++){
@@ -1701,49 +2484,151 @@ export function nepalVisit(meshes,light,mobile,ring){
  }
  ctx.restore()
  flat(2.4,7.67,-3.75,-1.22,H+.01,0xffffff,6,carpet)
- for(let i=0;i<2;i++){
-  const z=-2.49+(i-.5)*1.89
-  temple(1.07,z,H,1.31,gold)
- }
+ // 京25・星13。祈りの間の窓、金の双塔、各塔に三つの傘蓋。
+ // 測量外壁を切り抜かず、採光・映り込みだけ奥のサッシ内に描く。
+ turn(.214,-2.49,pi/2,()=>{
+  front(-1.96,1.96,4.437,6.033,.002,0x372b27,5)
+  for(let i=0;i<4;i++){
+   const x=(i-1.5)*.968
+   front(x-.446,x+.446,4.502,5.965,.013,0xded6c4,19)
+   box(x-.498,x-.469,4.44,6.035,.006,.082,dark,5)
+   box(x-.461,x+.461,4.987,5.021,.016,.041,0x473933,5)
+  }
+  box(-2.004,2.004,4.397,4.458,-.01,.171,wood,5)
+ })
+ for(const side of [-1,1])turn(1.036,-2.49+side*.896,pi/2,()=>{
+  const gold=0xf8c657,dim=0xbb8439
+  const layer=(r,h,t,k)=>box(-r,r,H+h,H+t,-r,r,k,1)
+  for(const [r,h,t,k] of [[.764,.002,.108,dim],[.732,.108,.192,gold],[.762,.192,.24,lightGold],[.656,.24,.284,brass],[.603,.284,1.138,gold],[.651,1.138,1.172,dim]])layer(r,h,t,k)
+  for(let i=0;i<4;i++){
+   const h=H+1.172+i*.157,r=.81-i*.07
+   layer(r,h-H,h-H+.038,lightGold)
+   layer(r-.111,h-H+.131,h-H+.157,brass)
+   for(let j=0;j<4;j++)turn(0,0,j*pi/2,()=>{
+    face([-r,h+.038,r],[r,h+.038,r],[r-.116,h+.132,r-.116],[-r+.116,h+.132,r-.116],gold,1)
+    for(const v of [-1,1]){
+     const a=v*r,b=v*(r-.116)
+     rod([a,h+.048,r],[b,h+.142,r-.116],.027,lightGold,1)
+    }
+    if(j===0){
+     const x=r*.635
+     box(-x,x,h,h+.034,r,r+.062,lightGold,1)
+     face([-x,h+.034,r+.062],[x,h+.034,r+.062],[x-.044,h+.13,r-.001],[-x+.044,h+.13,r-.001],gold,1)
+    }
+   })
+  }
+  layer(.55,1.8,1.847,gold)
+  for(const [w,m,t,d,k]of [[.366,.281,1.039,.664,dim],[.337,.31,1.031,.702,gold],[.27,.307,.991,.725,brass],[.226,.32,.956,.732,0x684733]]){
+   box(-w,w,H+m,H+t,.602,d,k,1)
+   face([-w,H+t,d],[w,H+t,d],[0,H+t+.173,d+.005],null,k,1)
+  }
+  for(const s of [-1,1]){
+   const x=.494*s
+   box(x-.06,x+.06,H+.289,H+1.13,.604,.65,brass,1)
+   for(let j=0;j<4;j++){
+    const y=H+.415+j*.186
+    front(x-.059,x+.059,y-.093,y+.093,.652,gold,14,filigree)
+    lotus(x,y,.656,.05,lightGold)
+   }
+   rod([s*.38,H+1.034,.717],[0,H+1.247,.717],.047,lightGold,1)
+   for(let j=0;j<3;j++)lotus((.055+.101*j)*s,H+1.09-.058*j,.728,.058)
+  }
+  front(-.418,.418,H+.979,H+1.036,.737,lightGold,1)
+  lathe(0,.725,[[H+1.188,.038],[H+1.256,.095],[H+1.27,.098],[H+1.308,.034],[H+1.38,0]],gold,8)
+  for(const x of [-.346,0,.346]){
+   const b=H+1.847
+   lathe(x,0,[[b,.135],[b+.041,.15],[b+.061,.099],[b+.111,.13],[b+.157,.101],[b+.195,.056],[b+.234,.091],[b+.267,.061],[b+.32,.047],[b+.354,.073],[b+.377,.049],[b+.534,.019],[b+.548,.103],[b+.601,.031],[b+.672,0]],gold,9)
+   for(let i=0;i<8;i++){
+    const t=i*pi/4
+    rod([x+.094*cos(t),b+.538,.094*sin(t)],[x+.103*cos(t),b+.476,.103*sin(t)],.012,lightGold,1)
+   }
+   for(const s of [-1,1]){
+    const edge=j=>[x+s*(.163-.158*(j/4)**2),b+.49*j/4,.045]
+    for(let j=0;j<4;j++){
+     rod(edge(j),edge(j+1),.023,gold,1)
+     const [u,v]=edge(j)
+     lotus(u,v+.043,.058,.028,lightGold)
+    }
+   }
+  }
+ })
  stop(.23,2.67,-4.57,-.55,3.23,6)
  box(1.87,2.49,H,H+.283,-3.58,-1.4,0xd49639)
  for(let i=0;i<3;i++){
-  const z=-3.213+i*.727,h=i===1?4.531:4.831
+  const z=-3.213+i*.727,h=i===1?4.557:4.831
   const x=2.157,b=H+.283
-  // 297秒。中央は座位、両脇は立位。背面の舟形の光背。
+  // 京25。重ねた蓮弁、舟形の光背の内に三葉、中央の座位のみ衣が斜めに掛かる。
+  const seated=i===1
   turn(x,z,pi/2,()=>{
+   const k=0xba8f57,raised=0xeac581,tarnish=0x795237
    const edge=(j,r)=>{
-    const a=(j/18-.5)*pi
-    return [sin(a)*r,b+.186+(h-b+.132)*cos(a),-.151]
+    const a=(j/24-.5)*pi,c=cos(a)
+    return [sin(a)*r*(1.038-.46*c**6),b+.104+(h-b+.157)*c+.101*c**29,-.162]
    }
-   for(let j=0;j<18;j++){
-    face(edge(j,.294),edge(j+1,.294),[0,b+.18,-.151],null,0x775037,1)
-    rod(edge(j,.297),edge(j+1,.297),.031,brass,1)
-    rod(edge(j,.253),edge(j+1,.253),.017,bronze,1)
-    const [a,y]=edge(j,.272)
-    ball(a,y,-.13,.018,.023,brass,1,5)
+   for(let j=0;j<24;j++){
+    face(edge(j,.315),edge(j+1,.315),[0,b+.098,-.162],null,0x63422b,15)
+    const at=(u,r,d)=>{const [x,y]=edge(u,r);return [x,y,d]}
+    for(let k=0;k<3;k++)rod(at(j+k/3,.21,-.147),at(j+(k+1)/3,.225,-.137),.008,k%2?raised:tarnish,1)
+    for(const [r,w,c]of [[.314,.015,k],[.289,.008,raised],[.232,.014,tarnish]])rod(edge(j,r),edge(j+1,r),w,c,1)
+    const [a,y]=edge(j,.261)
+    if(j%2)lotus(a,y,-.145,.031,k)
+    else reliefBead(a,y,-.135,.021,raised)
    }
-  })
-  lathe(x,z,[[b,.22],[b+.046,.223],[b+.058,.205],[b+.101,.211],[b+.126,.165],[b+.126,0]],brass,12,1,1.21)
-  if(i===1)lathe(x,z,[[b+.126,.173],[b+.169,.19],[b+.24,.117],[h-.224,.107],[h-.144,.14],[h-.089,.057]],bronze,10,1,1.23)
-  else{
+   for(let j=0;j<22;j++){
+    const point=j=>[.141*cos(j*pi/11),h+.162*sin(j*pi/11),-.133]
+    rod(point(j),point(j+1),.022,k,1)
+   }
+   lathe(0,0,[[b,.22],[b+.021,.233],[b+.04,.211],[b+.097,.213],[b+.116,.195],[b+.129,.213],[b+.129,0]],k,16,1,.832)
+   for(let j=0;j<16;j++)turn(0,0,2*pi*j/16,()=>{
+    const z=.184+.033*sin(2*pi*j/16)**2
+    face([-.036,b+.049,z],[0,b+.036,z+.018],[.034,b+.049,z],[0,b+.114,z+.024],raised,1)
+    reliefBead(0,b+.073,z+.026,.018,tarnish)
+   })
+   if(seated){
+    lathe(0,0,[[b+.13,.175],[b+.157,.182],[b+.214,.126],[h-.202,.094],[h-.154,.136],[h-.119,.113],[h-.09,.042]],k,14,1,.809)
+    for(const s of [-1,1]){
+     ball(.118*s,b+.184,.071,.09,.044,k)
+     rod([s*.119,b+.169,.12],[-s*.078,b+.209,.081],.065,k,1)
+     ball(-s*.046,b+.213,.096,.042,.021,k)
+    }
+    for(let j=0;j<5;j++)rod([-.104,h-.124-j*.018,.067],[.075,h-.232-j*.019,.078],.012,j%2?k:raised,1)
+   }else{
+    for(const s of [-1,1]){
+     ball(.061*s,b+.152,.053,.051,.028,k)
+     lathe(.061*s,.005,[[b+.141,.029],[b+.191,.035],[b+.293,.052],[b+.37,.054],[b+.44,.074]],k,8)
+    }
+    lathe(0,0,[[b+.276,.128],[b+.351,.133],[h-.381,.115],[h-.341,.093],[h-.265,.104],[h-.177,.156],[h-.133,.119],[h-.087,.046]],k,14,1,.687)
+    for(let j=0;j<4;j++)rod([-.098,h-.33-j*.019,.052],[.103,h-.386-j*.023,.074],.008,raised,1)
+   }
    for(const s of [-1,1]){
-    ball(x+.043,b+.154,z+.074*s,.071,.032,brass)
-    rod([x,b+.156,z+.074*s],[x,h-.388,z+.066*s],.079,brass,1)
+    const px=j=>s*(.115-.022*cos(j*pi/5))
+    for(let j=1;j<6;j++)rod([px(j),h-.17-j*.023,.039],[px(j+1),h-.193-j*.023,.034],.007,raised,1)
    }
-   lathe(x,z,[[b+.249,.136],[b+.311,.156],[h-.371,.104],[h-.252,.116],[h-.163,.149],[h-.083,.069]],bronze,10)
-  }
-  ball(x,h,z,.097,.113,brass)
-  ball(x-.014,h+.111,z,.067,.074,bronze)
-  for(const s of [-1,1]){
-   ball(x+.087,h+.009,z+.036*s,.009,.006,dark,1,5)
-   ball(x,h-.014,z+.094*s,.019,.043,gold,1,5)
-   const elbow=[x+.074,h-.307,z+.169*s],hand=[x+.17,h-(i===1?.303:.436),z+s*(i===1?.06:.16)]
-   rod([x,h-.186,z+.118*s],elbow,.069,brass,1)
-   rod(elbow,hand,.056,brass,1)
-   ball(...hand,.036,.042,brass)
-  }
-  for(let j=0;j<3;j++)rod([x+.084,h-.136-j*.021,z+.081],[x+.141,h-.198-j*.018,z-.068],.014,gold,1)
+   lathe(0,0,[[h-.109,.038],[h-.085,.055],[h-.036,.081],[h+.017,.088],[h+.067,.082],[h+.093,.073],[h+.117,.052],[h+.126,.022]],k,12,1,1.038)
+   if(seated)ball(0,h+.122,-.013,.044,.05,tarnish)
+   else{
+    lathe(0,0,[[h+.069,.091],[h+.094,.097],[h+.141,.052],[h+.187,.036],[h+.21,0]],k,10)
+    for(let j=0;j<9;j++){
+     const a=j*pi/8
+     reliefBead(cos(a)*.096,h+.068+sin(a)*.073,.062,.019,raised)
+    }
+   }
+   for(const s of [-1,1]){
+    const at=(a,y,v)=>[s*a,h+y,v]
+    rod(at(.016,.002,.09),at(.05,.009,.078),.006,0x402919,15)
+    rod(at(.012,.025,.089),at(.059,.027,.071),.009,tarnish,1)
+    ball(.086*s,h-.024,.003,.018,.038,k,1,6)
+    const wrist=seated?(s>0?at(.168,-.329,.097):at(.039,-.288,.106)):at(.164,-.432,.041)
+    const shoulder=at(.132,-.176,.018),elbow=at(.166,-.291,.041)
+    ball(...shoulder,.046,.05,k)
+    rod(shoulder,elbow,.065,k,1)
+    ball(...elbow,.034,.036,k)
+    rod(elbow,wrist,.047,k,1)
+    ball(...wrist,.028,.038,k)
+   }
+   face([-.017,h-.024,.088],[.017,h-.024,.088],[0,h+.029,.089],[0,h-.016,.109],raised,1)
+   rod([-.023,h-.049,.077],[.023,h-.049,.077],.008,tarnish,1)
+  })
   face([2.799,H+.026,z+.096],[2.799,H+.026,z-.096],[2.452,b+.009,z-.096],[2.452,b+.009,z+.096],0xffffff,6,objLabel)
  }
  for(const side of [-1,1]){

@@ -255,7 +255,7 @@ export function controls(world,canvas,ui){
     if(aim.mode==='walk'&&x> -304&&x< -256&&z> -18.4&&z<8.4)return singaporeGroup?.hi?.singaporeFloor?.(x,z,aim.base.y)
   }
   function netherlandsLevel(x,z){
-    if(aim.mode==='walk'&&x> -301&&x< -253&&z>22&&z<46)return world.netherlands?.level(x,z,aim.base.y)
+    if(aim.mode==='walk'&&x> -301&&x< -253&&z>22&&z<54)return world.netherlands?.level(x,z,aim.base.y)
   }
   function ground(x,z){
     if(awaitingRoom())return Math.hypot(x-point.p[0],z-point.p[2])<.001

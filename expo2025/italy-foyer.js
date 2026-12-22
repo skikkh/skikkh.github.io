@@ -29,7 +29,7 @@ const coating=`
       float cut=(1.-smoothstep(.001,.006+width,seam))*(1.-smoothstep(.01,.053,width));
       float inner=smoothstep(9.56,9.74,radius);
       vec3 warm=mix(vec3(.178,.115,.086),vec3(.369,.302,.257),inner);
-      result=mix(result,warm+vec3(.26,.22,.174)*(1.-power),.69+.14*power)*(1.-.31*cut-.29*cornice);
+      result=mix(result,warm+vec3(.41,.385,.35)*(1.-power),.69+.14*power+.13*(1.-power))*(1.-.31*cut-.29*cornice);
     }
   }
 
@@ -114,7 +114,7 @@ function fibre(src,light){
    float edge=1.-smoothstep(.037,.065,min(margin.x,margin.y));
    alpha=mix(alpha,.97,edge);
    float glow=exp(-1.05*U.y);
-   vec3 nightMesh=vec3(1.,.704,.43)*(.493+glow*1.33+.26*sumThread);
+   vec3 nightMesh=vec3(1.,.732,.452)*(.619+glow*1.58+.32*sumThread);
    result=mix(result*(.941+.12*sumThread),nightMesh,power)*(1.-.697*edge);
    if(any(isnan(result))`).replace(finish,'gl_FragColor=vec4(clamp(haze(result,P),0.,16.),alpha);')
  const m=new T.Mesh(g,mat)
@@ -158,7 +158,7 @@ function italyGarden(light,floor=[]){
   if(!b.every((n,k)=>n===c[k]))index.push(i,i+1,i+2)
   if(!a.every((n,k)=>n===d[k]))index.push(i,i+2,i+3)
  }
- const steel=[.51,.261,.129],leaf=[.214,.265,.122],wood=[.326,.23,.154],fence=[.71,.673,.57],olive=[.228,.353,.155]
+ const steel=[.388,.237,.149],leaf=[.223,.258,.144],wood=[.326,.23,.154],fence=[.71,.673,.57],olive=[.228,.353,.155]
  // 同じ実測区画で複数回接近しても葉の外縁は動かない。
  let seed=47019
  function rnd(){seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}
@@ -186,9 +186,9 @@ function italyGarden(light,floor=[]){
     mark(p.x,p.z)
     if(j)mark((p.x+points[j-1].x)/2,(p.z+points[j-1].z)/2)
    }
-   const y=1.151+rnd()*.236,half=.339+rnd()*.101
+   const y=1.207+rnd()*.106,half=.367+rnd()*.062
    let a=rail?[side(-.02,-.008),side(-.02,.994),side(.02,.994),side(.02,-.008)]
-    :[side(-.357,-.009),side(-.357,.386),side(-half,.378),side(-half*1.04,y-.177),side(-.185,y),side(.168,y-.02),side(half,y-.18),side(half,.378),side(.357,.386),side(.357,-.009)]
+    :[side(-.357,-.009),side(-.357,.386),side(-half,.378),side(-half*1.02,y-.135),side(-.236,y),side(.209,y-.013),side(half,y-.132),side(half,.378),side(.357,.386),side(.357,-.009)]
    if(!j)first=a
    if(closed&&j===points.length-1)a=first
    if(prev){
@@ -219,13 +219,17 @@ function italyGarden(light,floor=[]){
       const lip=atEdge(.311,.39)
       quad(prev[b],a[b],lip,lip.map((v,i)=>v+prev[b][i]-a[b][i]),steel,2)
      }
-     for(let k=0;k<10;k++){
-      const az=Math.sin(j*471+k*173+sign*27),v=.244*az,r=.019+.012*Math.cos(j*31+k*73)
-      const h=k<6?.467+(y-.669)*(k+1)/6:y-.058+az*.033,w=k<6?half*.966:.202+az*.061
-      const c=[.195+.059*az,.26+.084*az,.107+.044*az]
-      quad(atEdge(w-.042,h-.042,v-r),atEdge(w+.019,h+.034,v-r),atEdge(w+.022,h+.063,v+.009),atEdge(w-.024,h+.011,v+.036),c,5)
-      if(k>6){
-       quad(atEdge(w-.09,h-.033,v-.094),atEdge(w-.054,h+.014,v-.044),atEdge(w-.118,h+.079,v-.023),atEdge(w-.112,h+.011,v-.077),c,5)
+     for(let k=0;k<13;k++){
+      // 施工11。鋼板を越す葉、刈り込んだ外周の小枝、上向きの枝先を分ける。
+      const az=Math.sin(j*471+k*173+sign*27),id=Math.cos(j*129+k*74+sign*8)
+      const v=.047*(k-6)+.048*az,r=.059+.018*id
+      const h=k%3===0?y-.011:k%3===1?.49+(y-.727)*(.5+.475*az):y-.15+.082*az
+      const w=k%3===0?.152+.105*id:k%3===1?half-.015:half-.069
+      const c=[.225+.082*id,.269+.073*id,.118+.039*az]
+      const t=.039+.052*az
+      quad(atEdge(w-.044,h-.105,v-r),atEdge(w+.047,h-.042,v-r),atEdge(w+.061+t,h+.115+.05*id,v+r),atEdge(w-.039,h+.07,v+r),c,5)
+      if(k%3===0){
+       quad(atEdge(w-.031,h-.05,v-.084),atEdge(w+.079,h-.055,v+.042),atEdge(w+.064,h+.056+.054*id,v+.074),atEdge(w-.093,h+.059+.03*az,v+.041),c,5)
       }
      }
     }
@@ -318,11 +322,17 @@ function italyGarden(light,floor=[]){
    float speck=texture2D(grain,leafCoord*1.47).g;
    // 枝の先は板の四隅を残さず、中心脈から先へ細くなる形。輪郭の変化は座標で固定。
    vec2 petal=U-vec2(5.5,.5);
-   float edge=abs(petal.y+.25*petal.x);
-   if(U.x>4.9&&abs(petal.x)+1.54*edge*edge>.36+.19*speck)discard;
+   if(U.x>4.9){
+    // 1枚の枝の先に短い葉をずらして付ける。遠景では基部を残す。
+    vec2 axisUV=vec2(petal.y,petal.x-.16*petal.y);
+    float phase=fract((axisUV.x-.28*abs(axisUV.y))*3.71+step(0.,axisUV.y)*.41);
+    float lateral=abs(axisUV.y)*(1.+1.97*axisUV.x*axisUV.x);
+    float edgeShape=.46+.12*speck-.18*smoothstep(.21,.5,abs(phase-.5));
+    if(lateral>edgeShape||abs(axisUV.x)+.49*lateral>.593)discard;
+   }
    float textureGain=clamp(.76+.43*cloud+detail*((flick-.5)*.72+(speck-.5)*.31),.4,1.45);
    // 同じ間隔の点が列にならないよう葉ごとに中心、幅、向きと反射量を変える。
-   vec2 twig=q*vec2(23.3,29.6)+vec2(1.74*flick,1.15*speck);
+   vec2 twig=q*vec2(18.6,21.8)+vec2(.94*flick,.97*speck);
    vec3 stem=fract(floor(twig.xyx)*vec3(.1153,.1099,.0937));
    stem+=dot(stem,stem.yzx+33.33);
    vec3 scatter=fract((stem.xxy+stem.yxx)*stem.zyx);
@@ -331,17 +341,25 @@ function italyGarden(light,floor=[]){
    float relief=1.-smoothstep(.015,.049,max(fwidth(q.x),fwidth(q.y)));
    float leafDisc=1.-smoothstep(.1,.46,length(center*vec2(1.36,.86))*(.81+.36*flick));
    float edgeLight=smoothstep(9.66,10.55,P.y);
-   float spot=leafDisc*relief*(.16+.84*scatter.z);
+   float spot=leafDisc*relief*(.13+.87*scatter.z);
+   float core=1.-smoothstep(.18,.54,length(center*vec2(.84,1.31)));
+   float bunch=texture2D(grain,P.xz*.038+P.yy*.026).g;
+   float overlap=.57+.29*bunch+.31*core*relief+.18*cloud;
+   float tint=clamp(bunch+.34*(flick-.47),.05,1.);
+   vec3 spring=mix(vec3(.62,.89,.82),vec3(1.23,1.06,.89),tint);
+   textureGain*=overlap;
+   if(U.x>4.9)textureGain*=1.09+.28*scatter.y;
+   result*=spring;
    float lit=(.76+.21*axis.y)*(.72+.27*edgeLight)*textureGain;
-   result*=lit*(.962+.52*spot);
+   result*=lit*(.892+.37*spot);
    result+=col*vec3(.624,.579,.391)*(.26+.74*edgeLight)*textureGain*(1.-power);
-   result+=vec3(.201,.191,.085)*spot*(.36+.64*edgeLight)*(1.-power);
+   result+=vec3(.175,.153,.102)*spot*(.36+.64*edgeLight)*(1.-power);
    // 施工12とリング夜景の葉裏の連続光。色と取付高は設置位置の測定値ではない。
-   float foliageLight=.4+.6*exp(-1.74*abs(P.y-9.788));
-   result+=power*col*vec3(3.54,2.89,1.29)*textureGain*foliageLight*(.72+.41*axis.y+.38*spot);
+   float foliageLight=.217+.61*exp(-2.15*abs(P.y-9.759));
+   result+=power*col*vec3(3.04,2.66,1.49)*textureGain*foliageLight*(.68+.40*axis.y+.31*spot);
   }else if(U.x>1.9&&U.x<2.1){
    float rim=exp(-10.*abs(P.y-9.583));
-   result+=power*vec3(1.59,1.175,.467)*(.082+1.18*rim);
+   result+=power*vec3(1.55,1.259,.729)*(.044+1.37*rim);
   }
   else if(U.x>3.9){
    vec2 q=P.xz-vec2(-244.877,-55.3731);
@@ -350,9 +368,10 @@ function italyGarden(light,floor=[]){
    float textureGain=.84+.24*texture2D(grain,ab*.118).r;
    textureGain*=.81+.36*texture2D(grain,ab*.84).g;
    float fine=texture2D(grain,ab*2.71).r;
-   result*=textureGain*vec3(.92,.87,.803)*(.76+.46*fine)*(1.-smoothstep(.085,1.,nearLeaf)*.58);
+   float pebble=texture2D(grain,ab*7.41).g;
+   result*=textureGain*vec3(.917,.918,.909)*(.62+.34*fine+.35*pebble)*(1.-smoothstep(.085,1.,nearLeaf)*.53);
    float indirect=exp(-25.*abs(nearLeaf-.862));
-   result+=power*vec3(.73,.547,.256)*(.23+.74*nearLeaf+1.46*indirect)*textureGain;
+   result+=power*vec3(.661,.543,.357)*(.187+.564*nearLeaf+1.48*indirect)*textureGain;
   }else if(U.x>2.9)result+=power*vec3(.923,.794,.431);
   if(any(isnan(result))`)
  const mesh=new T.Mesh(g,mat)

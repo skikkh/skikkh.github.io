@@ -876,20 +876,24 @@ function dishes(B,q,h,outside){
 const booths=[
  {path:[[-15.17,-4.26],[-16.45,-4.83],[-15.86,-6.55],[-13.32,-6.791],[-13.073,-4.362],[-13.95,-4.271]],
   mats:[[-14.57,-5.389,.531]],shoes:[4]},
- {path:[[-12.915,-4.336],[-13.159,-6.813],[-9.724,-7.136],[-9.514,-5.316],[-9.965,-4.789]],
-  edge:[[.564,.56],[2.861,.56],[2.86,1.143],[2.42,1.644],[.566,1.644]],
-  legs:[[.896,1.07],[2.408,1.06]],places:[[1.034,.79],[1.722,.79],[2.405,.79]],sheet:[568,13,171]},
- {path:[[-6.432,-6.52],[-6.54,-7.688],[-4.038,-7.897],[-3.738,-4.719],[-5.30,-2.808],[-6.919,-4.126]],
-  mats:[[-5.172,-6.29,.545],[-5.502,-4.835,.61]],shoes:[0],drawers:[4]},
+ // FP949295 は窓際に一枚の輪郭。9月の写真2、6、19では中央に隙間のある二卓で脚と灯具も別。
+ {path:[[-11.441,-4.476],[-12.915,-4.336],[-13.159,-6.813],[-9.724,-7.136],[-9.514,-5.316],[-9.965,-4.789]],
+  long:2,shoes:[0,4],edge:[[.57,.604],[1.604,.604],[1.604,1.671],[.57,1.671]],
+  legs:[[1.095,1.148]],lamp:[1.488,1.155],places:[[.884,.83,-.715,.208,.076],[.806,1.378,-1.86,-.196,.111],[1.317,1.43,3.083,.206,.098]],
+  sheet:[568,13,170],second:{edge:[[1.848,.604],[2.886,.604],[2.886,1.196],[2.529,1.67],[1.848,1.67]],
+   legs:[[2.35,1.104]],lamp:[1.968,1.083],places:[[2.289,.826,.042,-.184,.132],[2.666,1.06,1.33,-.196,.129],[2.363,1.421,2.336,-.212,.092]]}},
+ {path:[[-6.895,-5.716],[-6.426,-6.177],[-6.54,-7.688],[-4.038,-7.897],[-3.738,-4.719],[-5.30,-2.808],[-6.919,-4.126]],
+  mats:[[-5.172,-6.29,.545],[-5.502,-4.835,.61]],shoes:[1],drawers:[0]},
  {path:[[-7.368,-4.19],[-5.402,-2.645],[-7.127,-.511],[-8.835,-.536],[-8.921,-2.134]],
-  edge:[[.62,.55],[2.14,.55],[2.4,1.47],[1.8,1.84],[.712,1.694]],
-  legs:[[.928,1.122],[1.882,1.035]],places:[[.936,.839],[1.438,.824],[1.958,.825],[.957,1.368,-1.60]],sheet:[13,276,154]},
+  shoes:[3],lamp:[1.272,1.502],edge:[[.62,.55],[2.14,.55],[2.4,1.47],[1.8,1.84],[.712,1.694]],
+  legs:[[.928,1.122],[1.882,1.035]],places:[[.936,.839],[1.438,.824],[1.958,.825],[.957,1.368,-1.60],[2.115,1.294,1.3,-.171,.131],[1.785,1.543,2.51,.124,.196]],sheet:[13,276,154]},
  {path:[[-9.238,-1.814],[-9.053,1.83],[-12.554,.632],[-11.706,-1.883],[-10.873,-1.96]],
   mats:[[-10.665,-.308,.637]],drawers:[3]},
  {path:[[-13.413,-2.047],[-11.958,-1.882],[-12.746,.56],[-16.292,-.663],[-16.034,-1.956]], long:2,
   edge:[[.788,.724],[2.904,.743],[3.033,1.209],[1.764,1.775],[.773,1.678]],
   legs:[[1.081,1.366],[2.495,1.293]],places:[[.965,1.165,-1.27,.047,.214],[1.7,.922,-.017,-.175,.126],[2.402,.923,.037,-.221,.136]],sheet:[12,2,192]}
 ]
+const diningTables=booths.filter(b=>b.edge).flatMap(b=>b.second?[b,{...b,...b.second}]:[b])
 const roomBase=6.29,seatBase=6.611,seatTop=6.731,tableTop=7.029
 const sheetUV=(x,y)=>[x/1024,y/1024]
 const texBox=(x,y,w,h)=>[sheetUV(x,y+h),sheetUV(x+w,y+h),sheetUV(x+w,y),sheetUV(x,y)]
@@ -898,7 +902,7 @@ const deckUV=([u,v])=>[10+(u+18.25)*66.7,534+(v+8.35)*21]
 const cupAt=([x,z,t=0,u=-.192,v=.118])=>[x+u*Math.cos(t)-v*Math.sin(t),z+u*Math.sin(t)+v*Math.cos(t)]
 function fabrics(){
  const canvas=document.createElement('canvas')
- canvas.width=canvas.height=innerWidth<760?768:1024
+ canvas.width=canvas.height=innerWidth<760?1024:1536
  const g=canvas.getContext('2d')
  g.scale(canvas.width/1024,canvas.height/1024)
  let seed=158037
@@ -919,90 +923,121 @@ function fabrics(){
   g.beginPath();g.ellipse(x,y,rx,ry,0,0,2*Math.PI)
   g.fillStyle=c;g.fill()
  }
- // 17・16。柾目と濃淡、白磁とグラスの足の位置に合わせた柔らかい接地影。
- fill(0,0,1024,768,'#b97232')
- for(let j=0;j<3400;j++){
-  const x=rand()*1080-72,y=rand()*525
+ // 横に走るオークの導管。長卓は腰裏からの反射、窓の二卓は奥からの日射を加える。
+ fill(0,0,1024,768,'#a16030')
+ fade(0,0,537,265,'#96521f','#ca7e39')
+ fade(0,267,435,251,'#98582c','#bc7847')
+ fade(559,1,460,239,'#d49f79','#885035')
+ for(let j=0;j<2100;j++){
+  const x=rand()*1090-90,y=rand()*520
   g.beginPath();g.moveTo(x,y)
-  g.bezierCurveTo(x+101,y-4,x+162,y+4,x+275+rand()*256,y)
-  g.strokeStyle=j%3?'rgba(103,47,13,.064)':'rgba(247,178,96,.094)'
-  g.lineWidth=.21+rand()*.98;g.stroke()
+  g.bezierCurveTo(x+90,y-4,x+158,y+3,x+237+rand()*175,y)
+  g.strokeStyle=j%3?'rgba(83,30,14,.091)':'rgba(255,175,102,.169)'
+  g.lineWidth=.27+rand()*.63;g.stroke()
  }
- for(let i=0;i<11300;i++)fill(rand()*1022,rand()*498,rand()*14+.4,.26+rand()*.52,i%3?'rgba(247,196,132,.164)':'rgba(78,36,17,.152)')
- for(const b of booths)if(b.edge){
-  // 丸い縁に沿う白い反射と落ち際の褐色。直線の外形の端は面取り形状で逃がす。
+ for(let i=0;i<8200;i++)fill(rand()*1022,rand()*519,rand()*8+.4,.21+rand()*.55,i%3?'rgba(250,187,109,.224)':'rgba(51,16,5,.263)')
+ for(const b of diningTables){
   const edge=b.edge.map(([x,z])=>oakUV(b,x,z))
   g.lineJoin='round'
-  for(const r of [24,16,10,6])stroke(edge,'rgba(82,37,16,.046)',r,true)
-  stroke(edge,'rgba(246,181,82,.20)',3.4,true)
- }
- for(const b of booths)if(b.edge)for(const p of b.places){
-  for(const [q,r] of [[p,.155],[cupAt(p),.049]]){
-   const [x,y]=oakUV(b,...q),k=b.sheet[2]*r
-   for(let j=0;j<7;j++)oval(x+2.1,y+2,k*(.735+j*.067),k*(.75+j*.067),'rgba(56,21,7,.112)')
-  }
- }
- // 写真16。赤地を通る黒い帯、白黒の段菱と市松、耳の二本線。
- fill(445,260,575,260,'#791121')
- const ecru='#e1a48b'
- for(const y of [288,366,444]){
-  fill(445,y-12,575,73,'#af131c')
-  for(const [dy,w,c] of [[-10,5,'#3a151a'],[-3,2,ecru],[4,3,'#451b1f'],[12,31,'#23171a'],[44,3,'#55191e'],[49,2,ecru],[54,4,'#401522']])fill(446,y+dy,573,w,c)
-  for(let j=0;j<7;j++){
-   const cx=473+j*84
-   for(let k=-6;k<=6;k++){
-    const a=cx+6*k,b=y+13+2.65*Math.abs(k)
-    fill(a,b,5.1,4.3,ecru);fill(a,b+6.7,5.1,4.3,ecru)
-    if(Math.abs(k)<3)fill(a,b+13.4,5.1,4.3,ecru)
+  for(const r of [19,13,8,6])stroke(edge,'rgba(75,27,3,.054)',r,true)
+  stroke(edge,'rgba(232,157,95,.42)',3.8,true)
+  stroke(edge,'rgba(86,31,5,.42)',1.9,true)
+  for(const p of b.places){
+   for(const [q,r] of [[p,.152],[cupAt(p),.044]]){
+    const [x,y]=oakUV(b,...q),k=b.sheet[2]*r
+    for(let j=0;j<9;j++)oval(x+1.9,y+2.3,k*(.69+j*.047),k*(.68+j*.049),'rgba(46,11,4,.14)')
+    if(r<.1){
+     oval(x,y,k*.71,k*.71,'rgba(253,173,82,.68)')
+     oval(x-1,y-1,k*.45,k*.55,'rgba(94,43,27,.68)')
+    }
    }
   }
-  for(let j=0;j<95;j++)fill(445+j*6,y+4+j%2*3,5,2.8,ecru)
- }
- for(let i=0;i<120;i++)fill(447+i*4.85,272,1,241,'rgba(10,0,2,.21)')
- fade(446,429,569,88,'rgba(37,4,13,0)','rgba(26,2,5,.43)')
- for(let j=0;j<10;j++){
-  const width=3+j*3
-  fill(451,265,width,251,'rgba(23,4,7,.049)')
-  fill(1008-width,265,width,251,'rgba(23,4,7,.049)')
- }
- // 寄木の継ぎ目は室内寸法に沿う。卓下と席の低い蹴込みの暗部。
- fill(0,520,1024,250,'#9b633d')
- for(let i=0;i<64;i++){
-  const z=520+i*3.93
-  for(let x=-78*rand();x<1024;){
-   const w=72+rand()*68,d=Math.round(rand()*20)
-   fill(x,z,w,3.92,'rgb('+(159+d)+','+(99+d)+','+(60+d)+')')
-   fill(x,z,w,.39,'#673b26')
-   fill(x,z,.72,3.91,'#84563b')
-   for(let j=0;j<7;j++)fill(x+w*rand()*.5,z+rand()*3.8,w*.5,.25,'rgba(69,21,6,.23)')
-   x+=w
+  if(!b.lamp)continue
+  const [x,y]=oakUV(b,...b.lamp)
+  for(let j=0;j<7;j++){
+   oval(x+2,y+2,9+j*.82,9+j*.76,'rgba(47,13,1,.169)')
+   oval(x+6,y+13,12+j,6+j,'rgba(69,27,9,.048)')
   }
  }
+ // Pouchの床座と9月の二卓。赤黒の帯の上下で白い小菱の向きが反転する。
+ fill(441,264,580,254,'#86101b')
+ const ecru='#ff9567'
+ for(const [y,h,c] of [[266,13,'#591020'],[280,4,'#361221'],[287,44,'#210d15'],[334,6,'#330c12'],[342,9,'#aa0b1b'],[359,7,'#200c18'],[375,30,'#1d0b10'],[414,7,'#200b10'],[430,9,'#a70f21'],[442,6,'#370818'],[450,45,'#1f0a0e'],[498,4,'#330a0f'],[505,8,'#b60e1e']])fill(443,y,574,h,c)
+ const stitch=(x,y,w,h,c)=>{
+  fill(x,y+1,w,h,'rgba(13,2,7,.5)')
+  fill(x,y,w,h-1,c)
+  fill(x+.5,y,w*.81,1.7,'rgba(255,157,102,.62)')
+ }
+ for(let i=-1;i<4;i++)for(let j=-7;j<=7;j++){
+  const x=549+167*i+j*10.4,d=7-Math.abs(j)
+  for(let k=0;k<Math.ceil(d/2);k++){
+   const y=d*5.8-k*10.7
+   if(x>448&&x<995){stitch(x,284+y,8,7,ecru);stitch(x,490-y,8,7,ecru)}
+  }
+ }
+ for(let k=0;k<62;k++){
+  const x=448+k*9.2
+  for(const y of [366,405])stitch(x,y,5.7,3.2,'#bf8875')
+  if(k%15>10)for(const y of [381,390])stitch(x,y,7,8,ecru)
+  else for(const y of [382,394])stitch(x,y,5,4,'#a43036')
+ }
+ for(let i=0;i<158;i++)fill(447+i*3.58,267,.84,245,'rgba(10,0,2,.21)')
+ for(let i=0;i<52;i++)fill(447,269+i*4.6,571,.88,'rgba(17,1,4,.28)')
+ fade(446,410,569,108,'rgba(37,4,13,0)','rgba(23,1,5,.48)')
+ for(let j=0;j<12;j++){
+  const width=3+j*4.8
+  fill(451,265,width,251,'rgba(18,1,4,.05)')
+  fill(1008-width,265,width,251,'rgba(18,1,4,.05)')
+ }
+ // 窓の正面の写真2と見通し19。床板は窓の短手へ通り、端部を互い違いに継ぐ。
+ fill(0,520,1024,250,'#91512c')
+ for(let i=0;i<86;i++){
+  const x=i*12
+  for(let y=526-35*rand();y<767;){
+   const end=Math.min(767,y+26+rand()*36),z=Math.max(522,y),d=Math.round(rand()*28)
+   if(end>z){
+    fill(x,z,12,end-z,'rgb('+(145+d)+','+(78+d)+','+(39+d)+')')
+    fill(x,z,.57,end-z,'#764629')
+    fill(x+1,z,.41,end-z,'#cb8450')
+    fill(x,z,12,.31,'#724023')
+    for(let k=0;k<10;k++){
+     const a=x+1+k+rand(),h=z+(end-z)*.64
+     g.beginPath();g.moveTo(a,z)
+     g.bezierCurveTo(a+.5,z+1,a+1.82*Math.sin(i),h,a,end)
+     g.strokeStyle=k%3?'rgba(56,19,9,.21)':'rgba(254,163,87,.23)'
+     g.lineWidth=.19+.42*rand();g.stroke()
+    }
+    if(rand()<.12)for(const k of [0,1,2])oval(x+6.5,z+.45*(end-z),2.5-.78*k,(end-z)*(.27-.09*k),'rgba(65,23,11,.19)')
+   }
+   y=end
+  }
+ }
+ fade(0,530,1024,128,'rgba(225,163,137,.33)','rgba(209,152,94,0)')
  for(const b of booths){
   const p=b.path.map(deckUV)
   g.lineJoin='round'
-  if(b.edge){
-   const {at}=axis(b.path[b.long||1],b.path[(b.long||1)+1]),shadow=b.edge.map(a=>deckUV(at(...a)))
-   for(let j=0;j<6;j++)stroke(shadow,'rgba(52,22,5,.043)',j*2+4,true)
-   g.beginPath();g.moveTo(...shadow[0]);for(const t of shadow.slice(1))g.lineTo(...t)
-   g.fillStyle='rgba(48,19,6,.23)';g.fill()
-  }
-  for(let j=0;j<7;j++)stroke(p,'rgba(51,24,14,.044)',3+2*j,true)
+  for(let j=0;j<6;j++)stroke(p,'rgba(51,20,7,.046)',3+2*j,false)
   g.beginPath();g.moveTo(...p[0]);for(const t of p.slice(1))g.lineTo(...t)
-  g.fillStyle='rgba(45,19,7,.47)';g.fill()
-  if(b.legs){
-   const {at}=axis(b.path[b.long||1],b.path[(b.long||1)+1])
-   for(const t of b.legs)for(let j=0;j<7;j++)oval(...deckUV(at(...t)),6+j,2+j/2,'rgba(22,12,6,.13)')
-  }
+  g.fillStyle='rgba(53,23,9,.31)';g.fill()
  }
- // 下1/4はf7の明色用。左が壁面石張りの細い目地と間接照明、中央が織布、右が編み敷物。
+ for(const b of diningTables){
+  const {at}=axis(b.path[b.long||1],b.path[(b.long||1)+1])
+  const shadow=b.edge.map(([u,v])=>deckUV(at(u+.04,v+.094)))
+  for(let j=0;j<6;j++)stroke(shadow,'rgba(52,17,3,.04)',j*1.9+3,true)
+  g.beginPath();g.moveTo(...shadow[0]);for(const t of shadow.slice(1))g.lineTo(...t)
+  g.fillStyle='rgba(30,8,3,.42)';g.fill()
+  for(const t of b.legs)for(let j=0;j<9;j++)oval(...deckUV(at(...t)),6+j,2+j/2,'rgba(16,6,4,.15)')
+ }
+ // 下1/4はf7の明色用。腰裏7.16mがUVの約957。目地を光源近くで淡くする。
  fill(0,768,1024,256,'#ddcbb0')
- fade(0,768,533,163,'#bfa98d','#f7e1b2')
- fade(0,930,533,23,'#f7e1b2','#fffad9')
- fade(0,953,533,17,'#fffad9','#ffc96d')
- fade(0,970,533,52,'#ffc96d','#ad7e55')
+ const light=[[769,'#887561'],[801,'#b9a593'],[883,'#dacbbf'],[911,'#e4d4bd'],[934,'#fce1ad'],[946,'#fff1b9'],[955,'#fffef0'],[961,'#fff9d8'],[982,'#996442'],[1023,'#776253']]
+ for(let j=1;j<light.length;j++){
+  const [y,c]=light[j-1],[h,d]=light[j]
+  fade(0,y,533,h-y,c,d)
+ }
+ for(let i=0;i<1500;i++)oval(rand()*530,773+rand()*184,rand()*1.3,rand()*.99,i%3?'rgba(83,57,29,.086)':'rgba(250,241,206,.3)')
  const dots=[]
- for(let i=-1;i<=10;i++)for(let j=-1;j<=5;j++)dots.push([(i+rand()*.72)*58,761+(j+rand()*.78)*53])
+ for(let i=-1;i<=12;i++)for(let j=-1;j<=5;j++)dots.push([(i+rand()*.72)*38,761+(j+rand()*.78)*53])
  for(const [x,y] of dots){
   let p=[[0,770],[531,770],[531,1020],[0,1020]]
   for(const [u,v] of dots){
@@ -1016,63 +1051,111 @@ function fabrics(){
    p=out
    if(!p.length)break
   }
-  if(p.length>2)stroke(p,'rgba(74,43,22,.24)',.65,true)
+  if(p.length>2){
+   stroke(p.map(([x,y])=>[x+.46,y+.68]),'rgba(255,250,237,.52)',1.38,true)
+   stroke(p,'rgba(79,53,36,.35)',.92,true)
+  }
  }
- fade(537,771,240,238,'#f1ddb8','#d4ba95')
- fade(537,934,240,79,'#d5bc98','#ac8761')
- for(let i=0;i<150;i++){
-  fill(538+i*1.56,774,.69,242,'rgba(119,83,56,.16)')
-  fill(538,775+i*1.57,238,.74,'rgba(250,245,221,.21)')
+ // 外から見える背の麻布と床座の毛足。卓下の木目を小上がりに流用しない。
+ fade(406,769,126,104,'#f3e3cb','#c8af93')
+ fill(406,873,126,151,'#b28875')
+ for(let i=0;i<230;i++){
+  const x=407+rand()*124,y=874+rand()*147
+  oval(x,y,rand()*7,rand()*6,i%2?'rgba(68,41,31,.047)':'rgba(255,191,166,.09)')
  }
- for(let i=0;i<3200;i++)fill(538+rand()*231,773+rand()*236,rand()*2,.8,'rgba(84,55,22,.215)')
- // 布の奥、前縁、小口で陰影を分ける。座面を横切る柔らかい卓の影。
- fade(538,775,111,42,'rgba(40,20,5,.23)','rgba(84,56,34,0)')
- fade(538,925,111,88,'rgba(58,39,26,0)','rgba(53,33,17,.34)')
- fade(653,774,121,55,'rgba(66,37,12,.36)','rgba(40,30,15,0)')
- fade(653,928,121,64,'rgba(40,30,15,0)','rgba(54,37,25,.27)')
- for(let j=0;j<47;j++){
-  const r=2.4+j*2.44,c=['#bd7560','#e6bc8d','#923c39','#efe0b5','#dcc096','#eee1bb','#a45440','#e5bd99'][j%8]
-  g.beginPath();g.arc(901,895,r,0,Math.PI*2);g.strokeStyle=c;g.lineWidth=2.6;g.stroke()
-  g.setLineDash([1.1,2.1]);g.strokeStyle='#fff1d3';g.lineWidth=1.47;g.stroke();g.setLineDash([])
+ for(let i=0;i<3000;i++){
+  const x=407+rand()*123,y=772+rand()*248
+  fill(x,y,rand()*.6+.38,rand()+.6,i%2?'rgba(78,37,9,.17)':'rgba(255,238,204,.25)')
  }
+ for(let i=0;i<63;i++){
+  fill(407+i*1.97,772,.75,98,'rgba(93,53,28,.088)')
+  fill(407,772+i*1.54,124,.77,'rgba(255,249,230,.23)')
+ }
+ // 布張り。左113は背板、右118は座面。クッションに対応する反復単位に陰を焼く。
+ fade(537,771,240,244,'#ecd5b2','#b89472')
+ fade(538,774,112,36,'#f8e9d2','#dec9ae')
+ fade(538,810,112,132,'#dec9ae','#cfb696')
+ fade(538,942,112,70,'#cfb696','#856042')
+ fade(653,774,120,79,'#a47858','#eed8b8')
+ fade(653,853,120,71,'#eed8b8','#e7caa1')
+ fade(653,924,120,87,'#e7caa1','#966e4a')
+ for(let j=0;j<14;j++){
+  oval(592,933,24+j*1.5,58+j*1.63,'rgba(41,18,11,.046)')
+  oval(711,815,25+j*1.19,24+j*1.52,'rgba(58,30,14,.095)')
+ }
+ for(let i=0;i<164;i++){
+  fill(538+i*1.45,774,.68,242,'rgba(77,52,32,.105)')
+  fill(538,775+i*1.47,238,.74,'rgba(255,242,209,.15)')
+ }
+ for(let i=0;i<4500;i++){
+  const x=538+rand()*235,y=774+rand()*240
+  fill(x,y,.92,rand()*2.25,i%2?'rgba(73,45,21,.19)':'rgba(255,239,211,.48)')
+ }
+ // 編み込みは藁色の螺旋。中央の菱、途中の輪、巻き上げた赤い縁にだけ色糸を通す。
+ const braid=['#972d42','#c66d54','#f5dfae','#602441','#a70f41','#e6bb86']
+ oval(901,895,119,119,'#c99864')
+ for(let j=0;j<32;j++){
+  const r=1.7+j*3.62
+  g.beginPath();g.arc(901,895,r,0,Math.PI*2)
+  g.strokeStyle=j%2?'#efcf99':'#e3b780';g.lineWidth=3.4;g.stroke()
+  g.setLineDash([1.4,2]);g.strokeStyle='#fff3cf';g.lineWidth=2.1;g.stroke();g.setLineDash([])
+  if(j>8&&j<18||j>21&&j<30)continue
+  const count=j<9?Math.max(6,j*6):j<30?80:158
+  for(let i=0;i<count;i++){
+   if(j===18&&i%4||j===21&&i%4!==2||j===20&&i%4===0||j===19&&i%4===2)continue
+   const t=i*Math.PI*2/count
+   const c=braid[(i+2*j)%6],a=t+(j===31?.029:.067)
+   stroke([[901+(r-1.72)*Math.cos(t),895+(r-1.72)*Math.sin(t)],[901+(r+1.75)*Math.cos(a),895+(r+1.75)*Math.sin(a)]],c,j<30?2.63:3.16)
+  }
+ }
+ // 上側3/4は看板と同じ色抜き条件。織りの白はアイボリー色を別のUVから引く。
+ fill(0,0,1024,766,'rgba(99,39,12,.034)')
  const t=new T.CanvasTexture(canvas)
  t.flipY=false;t.anisotropy=4;fixedPrint(t)
  return t
 }
 function cushion(B,at,x,y,w,variation){
- // 中央がやわらかく沈む長方形。表側の織りと生成りの耳を分け、上端を反らせる。
- const h=.291+.026*Math.cos(variation),nx=9,ny=7
+ // 中央をつまんだ上辺、四隅の耳、背板側へ倒れた袋、左右に広がる詰め物。
+ const h=.279+.014*Math.cos(variation),nx=innerWidth<760?7:10,ny=8
+ const phase=Math.sin(variation*.87),roll=Math.cos(variation*3.34)
  const point=(i,j,rear=false)=>{
   const u=i/nx,v=j/ny,s=Math.sin(Math.PI*u),f=Math.sin(Math.PI*v)
-  const bulge=s*f*(.079-.021*Math.sin(2.3+u*6.28))+.016*f
-  const a=x+(u-.5)*(w+.067*f-.038*Math.abs(2*v-1))+.026*v*Math.sin(variation)
-  const z=.333-.179*v+(rear?-.029-.018*s*f:.022+bulge)+.014*Math.sin(variation+u*5)+.02*(u-.5)*Math.cos(variation)
-  return world(at(a,z),y-.003+h*v+.013*s-.039*v*v*s+.005*Math.sin(variation+i)+v*(.034+.045*(u-.5)*Math.sin(variation)))
+  const a=(u-.5)*(w-.013*f+.009*Math.cos(variation+v*7))+.023*phase*v
+  const seam=.252-.119*v+.04*a*roll+.007*Math.sin(u*6.28+variation)*s
+  const t=s*f,bend=.01*Math.sin(15*u+v*2+variation)*s
+  const z=seam+(rear?(-.049*t):(.117*t+.048*(s+.39*f-1.39*t)+bend+.006))+.009*f
+  const crease=.026*Math.pow(s,6)+.008*s*Math.sin(16*u+variation)
+  const base=-.002-.002*f+.003*Math.sin(u*16+variation)
+  const k=y+base+v*(h+.057*roll*a)-v*v*v*crease
+  return world(at(x+a,z),k)
  }
- const uv=(i,j)=>sheetUV(459+i/nx*542,516-j/ny*251)
- for(let i=0;i<nx;i++){
-  for(let j=0;j<ny;j++){
-   const ids=[[i,j],[i+1,j],[i+1,j+1],[i,j+1]]
-   const pts=ids.map(([x,z])=>point(x,z))
-   if(j===ny-1)B.face(pts,cream,7,texBox(543+i*19,806,18,96))
-   else B.face(pts,cream,7,ids.map(([x,z])=>uv(x,z*ny/(ny-1))))
+ // 下辺の生成りの縫い代と、上辺の折返し。端の色まで側面へ回す。
+ const rows=[0,.55,1.69,2.9,3.95,5.12,6.31,7.22,8]
+ for(let j=0;j<ny;j++){
+  const l=rows[j],r=rows[j+1]
+  for(let i=0;i<nx;i++){
+   const q=[[i,l],[i+1,l],[i+1,r],[i,r]]
+   const pts=q.map(([a,b])=>point(a,b))
+   const border=j===0||j===ny-1
+   const u=border?texBox(675+i*6,864+(j?0:45),6,14):q.map(([a,b])=>sheetUV(460+a*54,511-36*(b-.55)))
+   B.face(pts,cream,7,u)
   }
-  const a=point(i,ny),b=point(i+1,ny),c=point(i+1,ny,true),d=point(i,ny,true)
-  const rim=(a,b)=>[(a[0]+b[0])*.5,(a[1]+b[1])*.5+.018,(a[2]+b[2])*.5]
-  B.face([a,b,rim(b,c),rim(a,d)],0xf3e4c9);B.face([rim(a,d),rim(b,c),c,d],0xdcc7ac)
-  B.face([point(i,0,true),point(i+1,0,true),c,d],0xab8d69)
+  for(const i of [0,nx])B.face([point(i,l),point(i,r),point(i,r,true),point(i,l,true)],0xead5b7)
  }
- for(const i of [0,nx])for(let j=0;j<ny;j++){
-  B.face([point(i,j),point(i,j+1),point(i,j+1,true),point(i,j,true)],0xe4cea7)
+ for(let i=0;i<nx;i++)for(const j of [0,ny]){
+  const a=point(i,j),b=point(i+1,j),c=point(i+1,j,true),d=point(i,j,true)
+  const rim=(a,b)=>[(a[0]+b[0])*.5,(a[1]+b[1])*.5+(j?.005:-.002),(a[2]+b[2])*.5]
+  B.face([a,b,rim(b,c),rim(a,d)],0xf5e4c6,4)
+  B.face([rim(a,d),rim(b,c),c,d],0xdac4a2)
  }
- // 座面との接点に布の折れと、壁側のやわらかい影を置く。
- for(let i=0;i<4;i++){
-  const r=.245-i*.012,s=.338+.006*i
-  const c=[0xe3c7a1,0xd3b594,0xbb946d,0x9b704f][i]
-  const q=(u,v)=>world(at(x+u,v),y+.003+i*.0007)
-  B.face([q(-r,s-.043),q(r,s-.043),q(r-.024,s+.002),q(.1,s+.06-i*.011),
-   q(-.094,s+.059-i*.011),q(.016-r,s+.021)],c)
- }
+ // 背側の曲面は外周の全頂点を共有する。
+ const loop=[]
+ for(let i=0;i<nx;i++)loop.push(point(i,0,true))
+ for(let j=0;j<ny;j++)loop.push(point(nx,rows[j],true))
+ for(let i=nx;i>0;i--)loop.push(point(i,ny,true))
+ for(let j=ny;j>0;j--)loop.push(point(0,rows[j],true))
+ const center=point(nx/2,ny/2,true)
+ for(let i=0;i<loop.length;i++)B.face([center,loop[i],loop[(i+1)%loop.length]],0xd0ae83)
 }
 function salon(B,W,b,n){
  const {path:p,mats,shoes=[],drawers=[]}=b,{face,box,rod}=B
@@ -1091,12 +1174,29 @@ function salon(B,W,b,n){
  for(let i=0;i<p.length;i++)W.block(p[i],p[(i+1)%p.length],.156,true)
  W.enclose(p)
  if(mats){
-  B.floor(p,s,0xb5866e,3)
-  for(const [u,v,r] of mats){
-    B.disc([u,v],s+.001,r+.019,0x865540,0,36)
-    B.disc([u,v],s+.002,r+.009,0x714632,0,36)
+  const floor=[...p]
+  if(n===0){
+   // 窓の右下を見返した来場写真7。履物棚の隣に二つの踏面が納まる。
+   const {at,l}=axis(p[last],p[0])
+   floor.push(at(.01,.409),at(l-.01,.409))
+   for(let j=0;j<2;j++){
+    const d=.102+.203*j,k=Y+.106*(j+1)
+    box(at(.009,d),at(l-.009,d),Y,k-Y,.202,0x764227,3)
+    box(at(.009,d),at(l-.009,d),k-.008,.009,.206,0xad7547,3)
+    box(at(.009,d+.088),at(l-.009,d+.088),k+.001,.001,.028,0x663721)
+   }
+   B.wall(at(.009,.407),at(l-.009,.407),Y,s,0x67361f,3)
+   for(const d of [.009,l-.009])B.wall(at(d),at(d,.409),Y,s,0x76482d,3)
+  }else B.wall(p[last],p[0],Y,s,0x784329,3)
+  const mesh=T.ShapeUtils.triangulateShape(floor.map(a=>new T.Vector2(...a)),[])
+  const cx=mats[0][0],cz=mats.reduce((s,v)=>s+v[1],0)/mats.length
+  for(const tri of mesh){
+   const q=tri.map(i=>floor[i])
+   face(q.map(a=>world(a,s)),cream,7,q.map(([x,z])=>sheetUV(468+(x-cx)*22,950+(z-cz)*24)))
   }
-  B.wall(p[last],p[0],Y,s,0x724329,3)
+  for(const [u,v,r] of mats){
+   for(let j=0;j<3;j++)B.disc([u,v],s+.0006+j*.00072,r+.033-.012*j,[0xad7e6b,0x916450,0x674137][j],0,36)
+  }
   for(const [u,v,r] of mats){
    const rim=[],t=[]
    for(let j=0;j<36;j++){
@@ -1115,7 +1215,7 @@ function salon(B,W,b,n){
    const rows=[[-.001,s],[-.001,Y+.849],[.008,Y+.876],[.025,Y+.886],[.068,Y+.88],[.088,Y+.863],[.169,seatTop],[.16,s]]
    for(let j=1;j<rows.length;j++){
     const [d,h]=rows[j-1],[e,k]=rows[j]
-    face([q(.002,d,h),q(.662,d,h),q(.662,e,k),q(.002,e,k)],cream,7,texBox(543,795,98,j===1?198:52))
+    face([q(.002,d,h),q(.662,d,h),q(.662,e,k),q(.002,e,k)],cream,7,texBox(410,781,112,j===1?74:12))
    }
    for(const u of [.002,.662])face(rows.map(([d,h])=>q(u,d,h)),0xead7b8)
   }
@@ -1132,7 +1232,7 @@ function salon(B,W,b,n){
   // 床際の細い影と、履物用の箱を分割した木製台輪。
   side(.029,Y,.029,Y+.032,0x40281e)
   side(.029,Y+.032,0,Y+.041,0x63412f)
-  side(.664,Y,.664,s-.016,0x784e38,3)
+  side(.664,Y,.664,s-.016,0x5f402c,3)
   side(.664,s-.016,.66,s,0x44221c)
   side(.664,Y+.013,.667,Y+.028,0x2d1e1a)
   if(b.edge&&i===(b.long||1)){
@@ -1140,10 +1240,10 @@ function salon(B,W,b,n){
    for(const t of [-.05,.05])box(at(l/2+t-.012,.674),at(l/2+t+.012,.674),Y+.132,.027,.007,0x413737)
   }
   if(shoes.includes(i)){
-   const count=Math.max(2,Math.round(l/.416))
+   const count=n===1&&i===0?4:n===2?3:Math.max(2,Math.round(l/.416))
    side(0,Y+.04,0,Y+.061,frame)
-   side(0,Y+.061,.302,Y+.061,0x704632)
-   side(.302,Y+.061,.302,s,0x251812)
+   side(0,Y+.061,.302,Y+.061,0x523524)
+   side(.302,Y+.061,.302,s,0x170e0a)
    side(.302,s-.021,0,s-.021,0x39241b)
    side(0,s-.021,0,s,frame)
    // 奥板と仕切りの隙間に斜めの小口を立てる。
@@ -1155,9 +1255,9 @@ function salon(B,W,b,n){
    side(0,Y+.04,0,s,0x764b34,3)
    if(drawers.includes(i)){
     // 入口側の一段低い引出しと次の一段が入れ子。上は座布団と同じ布張り。
-    const start=.017,end=l-.016,cut=l*.42
+    const start=.017,end=l-.016,cut=l*.51
     box(at(start,-.006),at(end,-.006),Y+.043,.258,.012,0x3e2119)
-    for(const [a,b,c,h] of [[start,cut,.046,.251],[cut+.005,end,.046,.118],[cut+.005,end,.17,.127]]){
+    for(const [a,b,c,h] of [[start,cut,.046,.118],[start,cut,.17,.127],[cut+.005,end,.046,.251]]){
      box(at(a,-.014),at(b,-.014),Y+c,h,.011,0x82543b,3)
      box(at((a+b)*.5-.051,-.021),at((a+b)*.5+.051,-.021),Y+c+h*.55,.012,.009,ink)
     }
@@ -1169,53 +1269,106 @@ function salon(B,W,b,n){
    const a=trim[j],c=trim[j+1]
    rod(a,seatTop-.008,c,seatTop-.008,.0028,0xb89874,0,4)
   }
-  // 座面は芯、前縁の丸み、縫い目、腰側の影を別々にする。
+  const a=from(xy(.328,0))[0],z=from(xy(.328,1))[0]
+  // 実写で見える背当ての数。長卓の端と窓の二卓の真ん中は空ける。
+  const centers=[
+   [[.46],[.55],[.36,.70],[.36,.64],[]],
+   [[],[.34,.68],[.298,.696],[.36,.72],[]],
+   [[],[.434],[.315,.69],[.212,.439,.79],[.287,.676],[.52]],
+   [[.31,.675],[.24,.5,.78],[.27,.744],[]],
+   [[.31,.64],[.269,.534,.758],[.45],[]],
+   [[.814],[.632],[.091,.407,.613,.906],[.51]]
+  ][n][i].map(t=>a+(z-a)*t)
+  for(const [j,x] of centers.entries()){
+   cushion(B,at,x,seatTop,.424+.018*Math.cos(n+3*j),j*3+n*4+i*2)
+  }
+  // 一枚ごとに背と座面の陰の中心をそろえる。
+  const textile=(d,h,e,t,seat)=>{
+   const u=seat?655:540,lo=seat?941:793,hi=seat?780:968
+   const loX=from(xy(d,0))[0],hiX=from(xy(d,1))[0]
+   const point=(x,r,y)=>{
+    const l=from(xy(r,0))[0],k=from(xy(r,1))[0]
+    return world(xy(r,Math.min(1,Math.max(0,(x-l)/(k-l)))),y)
+   }
+   const left=Math.min(loX,from(xy(e,0))[0]),right=Math.max(hiX,from(xy(e,1))[0])
+   const cell=(x,y,f,g)=>{
+    const uv=[[f,lo],[g,lo],[g,hi],[f,hi]].map(([a,b])=>sheetUV(a,b))
+    face([point(x,d,h),point(y,d,h),point(y,e,t),point(x,e,t)],cream,7,uv)
+   }
+   if(!centers.length)cell(left,right,u,u+12)
+   else for(let j=0;j<centers.length;j++){
+    const x=centers[j]
+    const l=j?(centers[j-1]+x)*.5:left,k=j===centers.length-1?right:(centers[j+1]+x)*.5
+    const r=Math.min(.388,x-l,k-x)
+    if(x-r>l+.0001)cell(l,x-r,u+7,u)
+    cell(x-r,x+r,u,u+(seat?114:105))
+    if(k>x+r+.0001)cell(x+r,k,u+(seat?114:105),u+(seat?104:97))
+   }
+  }
+  // 側面も織布を回す。背は端が膨らんで細い谷になり、木製の台輪との間に影が入る。
   const profile=(rings)=>{
    for(let j=1;j<rings.length;j++){
     const [a,h]=rings[j-1],[b,t,col,swatch]=rings[j]
-    side(a,h,b,t,col,swatch?7:0,swatch)
+    if(swatch===1||swatch===2)textile(a,h,b,t,swatch===1)
+    else side(a,h,b,t,col,swatch?7:0,swatch)
    }
    if(i===0||i===last-1){
     const points=rings.map(([d,h])=>new T.Vector2(d,h))
     for(const tri of T.ShapeUtils.triangulateShape(points,[])){
-     face(tri.map(k=>world(xy(rings[k][0],i===0?0:1),rings[k][1])),0xe5d4bb)
+     face(tri.map(k=>world(xy(rings[k][0],i===0?0:1),rings[k][1])),cream,7,
+       tri.map(k=>sheetUV(411+154*rings[k][0],779+(Y+.887-rings[k][1])*150)))
     }
    }
   }
   const front=.675
-  profile([[.168,s],[front-.035,s,0x755842],[front-.009,s+.013,0xb9a083],[front,s+.035,0xddc5a6],
-   [front,seatTop-.027,cream,texBox(544,826,98,147)],[front-.006,seatTop-.015,0xd4bea1],
-   [front-.018,seatTop-.006,0xf3e1c5],[front-.048,seatTop,0xffecd4],
-   [.232,seatTop,cream,texBox(659,779,111,b.edge?208:138)],[.163,seatTop-.014,0xbfa68c]])
-  // 背板は座面下が太く、天端に向かって外へ傾く。隣の席とは縫い目の谷を残す。
-  profile([[0,s],[0,Y+.85,cream,texBox(543,788,102,182)],[.006,Y+.873,0xf4e5ca],
-   [.017,Y+.882,0xe2caa9],[.031,Y+.886,0xf6e9ce],[.069,Y+.884,0xead4b8],
-   [.089,Y+.865,0xe6d3b9],[.202,seatTop-.008,cream,texBox(544,819,101,182).reverse()],
+  profile([[.175,s],[front-.024,s,0x78573a],[front-.009,s+.009,0xc3a788],
+   [front,s+.025,cream,texBox(656,975,112,26)],[front,seatTop-.032,cream,texBox(656,961,112,16)],
+   [front-.004,seatTop-.017,cream,texBox(656,945,112,17)],[front-.014,seatTop-.006,cream,texBox(656,934,112,11)],
+   [front-.037,seatTop,cream,texBox(656,928,112,6)],[.61,seatTop,cream,texBox(656,923,112,6)],
+   [.194,seatTop,cream,1],[.163,seatTop-.014,0xbfa68c]])
+  const panel=texBox(410,778,117,85)
+  profile([[0,s],[0,Y+.853,cream,panel],[.004,Y+.871,cream,texBox(541,789,17,13)],
+   [.016,Y+.883,cream,texBox(542,782,19,8)],[.036,Y+.887,cream,texBox(542,778,20,5)],
+   [.071,Y+.884,cream,texBox(544,777,19,6)],[.089,Y+.873,cream,texBox(542,780,17,6)],
+   [.098,Y+.854,cream,texBox(542,786,18,8)],[.198,seatTop-.006,cream,2],
    [.21,s,0xba9d7c],[0,s,0x887056]])
-  const a=from(xy(.355,0))[0]+.236,z=from(xy(.355,1))[0]-.236
-  const count=n===5&&i===2?4:Math.min(5,Math.round((z-a+.36)/.845))
-  for(let j=0;j<count;j++){
-   const x=a+(z-a)*(j+.5)/count+.039*Math.sin(i*15+j*4+n)+(n===5&&i===2?[.066,-.027,-.103,.073][j]:0)
-   cushion(B,at,x,seatTop-.002,.431+.03*Math.cos(n+3*j),j*3+n*4+i*2)
-  }
   if(i){
    const a=xy(.21,0),b=xy(.651,0),c=xy(.037,0)
    rod(a,seatTop-.001,b,seatTop-.001,.0026,0x946b4a,0,4)
    rod(a,seatTop,c,Y+.884,.0024,0x9c794f,0,4)
   }
+  if(mats&&((n===2&&(i===2||i===3||i===4))||(n===0&&(i===2||i===3))||(n===4&&i===1))){
+   const d=a+(z-a)*(n===2&&i===3?.609:.092)
+   sideRest(B,(x,v)=>at(d+x,v),.18)
+  }
   if(mats&&(i===0||i===last-1)){
-   const d=i===0?.1:l-.1
+   const d=i===0?.11:l-.11
    const q=(x,z)=>at(d+x,z)
-   sideRest(B,q,.164)
+   sideRest(B,q,.181)
   }
  }
 }
 function sideRest(B,q,w){
+ // 写真6。横長の脇息は上の稜線が細く、座面に向かって広がる台形。
  const y=seatTop
- B.box(q(0,.204),q(0,.571),y,.019,w+.013,0xdcc7a9)
- for(const t of [-1,1])B.face([world(q(t*w/2,.208),y+.017),world(q(t*w/2,.566),y+.017),world(q(t*w/2,.526),y+.212),world(q(t*w/2,.258),y+.212)],cream,7,texBox(544,811,102,126))
- for(const [a,b] of [[.208,.258],[.566,.526]])B.face([world(q(-w/2,a),y+.017),world(q(w/2,a),y+.017),world(q(w/2,b),y+.212),world(q(-w/2,b),y+.212)],cream)
- B.box(q(0,.258),q(0,.526),y+.21,.009,w,0xf1e6cd)
+ const points=[[-.40,.002],[.4,.002],[.48,.009],[.5,.02],[.463,.058],
+  [.231,.209],[.184,.222],[.121,.228],[-.117,.228],[-.188,.222],[-.239,.207],
+  [-.465,.053],[-.5,.019],[-.484,.01]]
+ const ring=(d,scale)=>points.map(([u,h])=>world(q(u*w*scale,d),y+.114+(h-.114)*scale))
+ const cap=points.map(([u,h])=>sheetUV(467+u*98,862-340*h))
+ let prev=ring(.202,.89)
+ B.face(prev,cream,7,cap)
+ for(const [d,k] of [[.215,.985],[.391,1],[.632,.992],[.647,.89]]){
+  const next=ring(d,k)
+  for(let j=0;j<points.length;j++){
+   const i=(j+1)%points.length
+   const h=t=>862-points[t][1]*340
+   B.face([prev[j],prev[i],next[i],next[j]],cream,7,[sheetUV(411,h(j)),sheetUV(411,h(i)),sheetUV(524,h(i)),sheetUV(524,h(j))])
+  }
+  prev=next
+ }
+ B.face(prev,cream,7,cap)
+ B.box(q(0,.216),q(0,.632),y-.001,.004,w*.823,0x79583d)
 }
 // 16と4、閉店前の23。長辺に対し通路側の辺が折れ、短辺ごとに奥行きが異なる。
 // 丸めた五角形の上面、厚さ約28mmの小口、上下の面取り、黒い脚の台座を分ける。
@@ -1256,6 +1409,15 @@ function oakTable(B,G,b){
   const a=at(x,z)
   B.lathe(a,roomBase,[[0,.081],[.009,.081],[.014,.069],[.678,.069],[.694,.111],[.711,.111]],0x241f1c,0,16)
  }
+ // 9月の窓際2、6の円盤形の灯具。倒れ込みを防ぐ台座、首、笠、下面の拡散板。
+ if(b.lamp){
+  const a=at(...b.lamp)
+  B.lathe(a,h,[[0,.05],[.004,.053],[.034,.053],[.039,.048],[.041,.013],[.051,.007],[.281,.006],[.295,.019]],0xb68946,22,14)
+  B.disc(a,h+.29,.068,0xffdfa2,5,19)
+  B.disc(a,h+.2896,.068,0xffdfa2,21,19)
+  B.lathe(a,h,[[.29,.064],[.296,.08],[.3,.081],[.308,.036],[.3085,.021]],0xc69d61,22,20)
+  B.disc(a,h+.3085,.021,0xac7940,22,14)
+ }
  for(const place of b.places)service(B,G,at,place)
 }
 function service(B,G,at,place){
@@ -1264,41 +1426,67 @@ function service(B,G,at,place){
  const level=tableTop
  const lift=(u,v,y)=>world(pt(u,v),level+y)
  const plate=pt(0,0)
- // 受け皿の高台・釉薬・放射状の縁取り。縁に細い畝を持つ白い取り皿。
- B.lathe(plate,level,[[0,.091],[.004,.094],[.013,.132],[.025,.152],[.029,.151],[.026,.139],[.01,.099]],0xf9f7e9,0,36)
- B.disc(plate,level+.0102,.1,0xf9f4eb,0,36)
- const ray=(r,a,h)=>lift(r*Math.cos(a),r*Math.sin(a),h)
- for(let i=0;i<96;i++){
-  const a=i*Math.PI/48
-  B.face([ray(.108,a,.014),ray(.142,a,.0275),ray(.142,a+.022,.0276),ray(.108,a+.027,.014)],i%4?0xcac4ad:0xbfb9a5)
+ // 階段29。白磁の見込みと縁の間に放射状の畝、釉薬のハイライト。
+ B.lathe(plate,level,[[0,.087],[.004,.092],[.011,.128],[.026,.151],[.03,.152],[.0315,.148],[.01,.094]],0xf9ecd6,4,32)
+ B.disc(plate,level+.0103,.094,0xf3e8d4,4,30)
+ const ray=(r,a,h)=>world([plate[0]+r*Math.cos(a),plate[1]+r*Math.sin(a)],level+h)
+ const flutes=innerWidth<760?68:108
+ for(let i=0;i<flutes;i++){
+  const a=i*Math.PI*2/flutes
+  B.face([ray(.101,a,.0135),ray(.144,a,.0309),ray(.144,a+.023,.0309),ray(.101,a+.024,.0135)],i%5?0xd8cbb5:0xb6a990,4)
  }
- // 折ったナプキンの端から、フォーク・ナイフ・スプーンの上部がのぞく。
- const corners=(a,b,d,e,h)=>[lift(a,b,h),lift(d,b,h),lift(d,e,h),lift(a,e,h)]
- B.face(corners(-.063,-.1,.064,.085,.023),0xe6ded3)
- B.face([lift(-.063,-.1,.023),lift(.064,-.1,.023),lift(.064,-.064,.012),lift(-.063,-.064,.012)],0xc1ae9b)
- B.face([lift(-.063,-.064,.012),lift(.064,-.064,.012),lift(.064,.063,.012),lift(-.063,.063,.012)],0xc1ae9b)
+ // 一つ折りにした布を受皿の曲面に沿わせ、金色の三本の上に斜めの折り目を回す。
+ const bed=(x,z)=>.012+Math.max(0,Math.hypot(x,z)-.086)*.394
+ const zip=(a,b,c,f=0)=>{for(let i=1;i<a.length;i++)B.face([a[i-1],a[i],b[i],b[i-1]],c,f)}
+ let row
+ for(const v of [-.116,-.079,-.045,.068,.107]){
+  const p=[-.061,-.044,0,.048,.059].map(u=>lift(u,v,bed(u,v)))
+  if(row)zip(row,p,0xf8efdd,4)
+  row=p
+ }
+ // 四本の爪、ナイフの刃、楕円形の匙のくぼみ。
  for(const i of [-1,0,1]){
   const a=i*.032
-  B.rod(pt(a,-.079),level+.028,pt(a,.071),level+.039,.005,0xc29a52,22,6)
+  B.rod(pt(a,-.076),level+.024,pt(a,.063),level+.033,.0047,0xbb8d40,22,5)
  }
- for(let i=0;i<4;i++)B.rod(pt(-.04+.005*i,.065),level+.04,pt(-.041+.005*i,.103),level+.045,.0018,0xdeae63,22,4,.0008)
- B.face([lift(-.042,.07,.041),lift(-.022,.07,.041),lift(-.028,.044,.039),lift(-.035,.044,.039)],0xd4a358,22)
- B.face([lift(-.003,.053,.038),lift(.004,.054,.038),lift(.009,.104,.045),lift(.002,.111,.046),lift(-.003,.103,.045)],0xbb8a41,22)
- const spoon=i=>lift(.032+.015*Math.cos(i),.086+.023*Math.sin(i),.046+.004*Math.sin(i))
- for(let i=0;i<12;i++)B.face([lift(.032,.086,.038),spoon(i*Math.PI/6),spoon((i+1)*Math.PI/6)],0xf0c577,22)
- for(const u of [.024,.028,.032,.036])B.rod(pt(-.062,-.102),level+u,pt(.064,-.102),level+u,.0021,0xe8dfd5,0,4)
- B.face([lift(-.063,-.101,.038),lift(.065,-.101,.038),lift(.06,.057,.047),lift(-.062,.014,.043)],0xfff8ee)
- B.face([lift(-.063,-.101,.038),lift(-.063,.016,.043),lift(-.067,.019,.036),lift(-.068,-.1,.031)],0xbdb3a0)
- B.face([lift(-.064,.014,.043),lift(.06,.057,.047),lift(.06,.054,.04),lift(-.067,.019,.036)],0xded4ca)
- // 小さなガラスは飲み口と厚い底を透明な胴から分ける。
+ for(let i=0;i<4;i++)B.rod(pt(-.042+.006*i,.075),level+.037,pt(-.042+.006*i,.113),level+.046,.00195,0xd8ac65,22,4,.001)
+ B.face([lift(-.045,.077,.037),lift(-.022,.077,.037),lift(-.031,.051,.032),lift(-.036,.051,.032)],0xe4b662,22)
+ B.face([lift(-.005,.045,.031),lift(.003,.051,.034),lift(.009,.114,.047),lift(.002,.121,.047),lift(-.005,.109,.044)],0xa17535,22)
+ B.rod(pt(-.004,.047),level+.033,pt(-.004,.107),level+.046,.0018,0xf6bf66,22,4)
+ const spoon=(a,r,y)=>lift(.032+.017*r*Math.cos(a),.089+.026*r*Math.sin(a),y+.0045*r*Math.sin(a))
+ const circle=(r,y)=>Array.from({length:15},(_,i)=>spoon(i*Math.PI/7,r,y))
+ zip(circle(1,.047),circle(.68,.038),0xdca950,22)
+ zip(circle(.68,.038),circle(.09,.034),0xffcf83,22)
+ row=null
+ const across=[-.062,-.058,-.044,-.022,.005,.028,.049,.062]
+ const cloth=(u,v)=>{
+  const z=-.114+v*(.141+u*.56)
+  const y=bed(u,z)+.019+(.003*Math.cos(u*150)+.005*(1-u*u/.004))*(1-.67*v)+.012*v
+  return lift(u,z,y)
+ }
+ for(const v of [0,.18,.47,.89,.98,1]){
+  const p=across.map(u=>cloth(u,v))
+  if(row)zip(row,p,v===1?0xfff9ed:0xfff5df,4)
+  row=p
+ }
+ const drop=(p,h)=>[p[0],p[1]-h,p[2]]
+ zip(row,row.map(p=>drop(p,.004)),0xc9b8a3)
+ const ends=across.map(u=>cloth(u,0))
+ zip(ends,ends.map(p=>drop(p,.024)),0xcdbda9)
+ for(const t of [.003,.009,.014,.02])zip(ends.map(p=>drop(p,t)),ends.map(p=>drop(p,t+.0037)),0xf7eddb,4)
+ for(const u of [-.062,.062]){
+  const edge=[0,.18,.47,.89,.98,1].map(v=>cloth(u,v))
+  zip(edge,edge.map(p=>drop(p,.018)),0xcaba9e)
+ }
+ // 飲み口と厚い底。透明なグラスの両側に窓枠と灯りの細い映り込み。
  const cup=at(...cupAt(place))
- G.lathe(cup,level,[[.003,.034],[.015,.038],[.092,.047]],white,8,16)
- G.disc(cup,level+.014,.037,white,8,14)
- B.lathe(cup,level,[[0,.036],[.004,.037],[.009,.036]],0x967c5b,22,16)
- B.lathe(cup,level,[[.0905,.047],[.092,.047],[.0924,.045]],0x896d51,22,16)
- for(let j=0;j<2;j++){
-  const t=(j?2.91:.25),a=r=>[cup[0]+r*Math.cos(t),cup[1]+r*Math.sin(t)]
-  B.rod(a(.038),level+.02,a(.047),level+.089,.00088,0xffebbe,4,3)
+ G.lathe(cup,level,[[.003,.034],[.015,.038],[.089,.047]],white,8,16)
+ G.disc(cup,level+.014,.037,white,8,16)
+ B.lathe(cup,level,[[0,.034],[.003,.038],[.007,.036],[.012,.037]],0x96795a,22,14)
+ B.lathe(cup,level,[[.088,.047],[.09,.047],[.0904,.0455]],0x977b54,22,16)
+ for(const t of [.2,.36,2.89,3.04,4.4]){
+  const a=r=>[cup[0]+r*Math.cos(t),cup[1]+r*Math.sin(t)]
+  B.rod(a(.038),level+.015,a(.047),level+.088,.00087,t===.2||t===2.89?0xffedc6:0x6c4b33,4,3)
  }
 }
 // 室内17・階段5/23。側壁の腰裏から上向きに回る光、木梁に挟まる配線溝と白い筒形灯。
@@ -1313,21 +1501,18 @@ function dining(B,W,G){
  }
  const plaster=(a,b,h=y,k=9.94)=>{
   const {at,l}=axis(a,b)
-  const count=Math.ceil(l/8)
+  const count=1
   for(let i=0;i<count;i++){
    const q=at(l*i/count,.026),r=at(l*(i+1)/count,.026)
    const u=782+(9.94-k)*63,v=782+(9.94-h)*63
-   wall(q,r,h,k,stone,7,texBox(10,u,Math.min(505,l/count*79),v-u))
+   wall(q,r,h,k,stone,7,texBox(10,u,Math.min(381,l/count*60),v-u))
   }
  }
  for(let i=1;i<4;i++){
   const a=hall[i],b=hall[i+1],{at,l}=axis(a,b)
   plaster(a,b)
-  // 天端の近くは周囲遮蔽が強い。光源直上の壁で細い光が上に広がる。
-  const lit=(a,b)=>world(at(a,.036),b)
-  face([lit(0,7.132),lit(l,7.132),lit(l,7.424),lit(0,7.424)],0xd6d3cc,6,
-   [[.5,-.47],[.5,-.47],[.5,.024],[.5,.024]])
-  box(at(0,.053),at(l,.053),7.133,.034,.055,0xffe5b6,5)
+  // 腰裏のアルミ見切り。返り光は同じ壁の目地を途切れさせず、上まで連続させる。
+  box(at(0,.053),at(l,.053),7.154,.012,.05,0xfffadb,5)
   box(at(0,.058),at(l,.058),y,.841,.094,0xccba9f)
  }
  plaster([-17.135,-2.974],[-16.565,-4.584],8.64)
@@ -1347,6 +1532,8 @@ function dining(B,W,G){
  for(const h of [7.124,8.739])box(inset(.279,.146),inset(2.232,.146),h,.047,.227,0xe7d7bd)
  wall(inset(.279,.037),inset(2.232,.037),7.159,8.763,0xfcfaff,16)
  wall(inset(.279,.04),inset(2.232,.04),7.159,8.763,0x1f2331,17)
+ for(const u of [.335,2.176])box(inset(u,.052),inset(u,.096),7.159,1.604,.043,0x393332)
+ for(const h of [7.159,8.744])box(inset(.3,.064),inset(2.21,.064),h,.019,.057,0x483f36)
  G.wall(inset(.279,.071),inset(2.232,.071),7.159,8.763,white,8)
  W.block(inset(.002,.19),inset(2.951,.19),.211,true)
  // 連絡口の見込みと扉脇の低い棚。
@@ -1357,41 +1544,97 @@ function dining(B,W,G){
  box([-17.621,-1.814],[-17.242,-2.882],7.114,.039,.397,0xe2cfb7)
  W.block([-17.625,-1.811],[-17.246,-2.881],.345,true)
  // 隣接する背の間の暗い溝。小口から床が光って見えないよう、すき間に芯を通す。
- for(const [b,i,j,c,k,m] of [[5,1,2,4,3,2],[1,0,1,0,4,3],[3,0,1,2,5,4]]){
+ for(const [b,i,j,c,k,m] of [[5,1,2,4,3,2],[1,1,2,0,4,3],[3,0,1,2,6,5]]){
   const a=booths[b].path,d=booths[c].path
   const q=[a[i],a[j],d[m],d[k]]
   wall(a[j],d[m],seatBase,7.151,0xb29371)
   wall(a[i],d[k],y,seatBase,0x78523d,3)
   // 背と背が並ぶ仕切り。天端より少し低く布を張り、底に木の見切りが残る。
-  face(q.map(p=>world(p,7.151)),cream,7,texBox(544,808,94,45))
-  wall(a[i],d[k],seatBase,7.151,cream,7,texBox(544,809,88,193))
+  face(q.map(p=>world(p,7.151)),cream,7,texBox(540,784,11,15))
+  wall(a[i],d[k],seatBase,7.151,cream,7,texBox(410,783,112,77))
   W.block(a[i],d[k],.159,true)
  }
  // 既存窓に深い額縁と腕の短いポット。床座の窓下に小さな銀器が並ぶ。
  // 背もたれと外壁の間を低い棚でつなぐ。
- for(const [i,j,k] of [[0,1,0],[1,1,0],[2,1,0],[2,2,1],[2,3,2],[3,1,2],[4,1,3],[5,2,3]]){
+ for(const [i,j,k] of [[0,1,0],[1,2,0],[2,2,0],[2,3,1],[2,4,2],[3,1,2],[4,1,3],[5,2,3]]){
   const a=booths[i].path[j],b=booths[i].path[j+1],q=axis(hall[k],hall[(k+1)%hall.length])
   const lo=q.from(a)[0],hi=q.from(b)[0],r=q.at(lo,.042),s=q.at(hi,.042)
-  face([a,b,s,r].map(x=>world(x,7.107)),0xc3a485)
-  wall(a,r,y,7.107,0xb89d80);wall(b,s,y,7.107,0xb89d80)
+  face([a,b,s,r].map(x=>world(x,7.149)),k?0xfff1bc:0xdccfbf,5)
+  wall(a,r,y,7.149,0xb89d80);wall(b,s,y,7.149,0xb89d80)
   W.block(a,r,.13,true);W.block(b,s,.13,true)
  }
  const win=axis([-15.095,-6.813],[-9.515,-7.343])
  W.block(win.at(0,.175),win.at(win.l,.175),.254,true)
- for(const d of [0,2.82,win.l])box(win.at(d,.012),win.at(d,.29),7.137,1.558,.116,cream)
+ for(const d of [0,win.l])box(win.at(d,.012),win.at(d,.29),7.137,1.558,.116,cream)
  for(const h of [7.115,8.645])box(win.at(0,.155),win.at(win.l,.155),h,.082,.308,0xe8d8bf)
- for(let j=0;j<5;j++){
-  const q=(a=0)=>win.at(.41+j*.267+a,.147)
-  lathe(q(),7.197,[[0,.057],[.012,.064],[.069,.044],[.129,.07],[.168,.048],[.176,.065],[.203,.019],[.238,.006]],0xb69666,22,9)
-  rod(q(.043),7.286,q(.114),7.347,.018,0xb8956c,22,6,.006)
-  rod(q(-.048),7.307,q(-.108),7.328,.007,brass,22)
-  rod(q(-.108),7.328,q(-.048),7.273,.007,brass,22)
+ // 来場者の内観2・6・7と「万博訪問記」の接写。先の下がった嘴、鎖、環状の耳。
+ const sill=7.197
+ for(const [d,k] of [[.32,.82],[.581,.93],[.861,.78],[1.161,.88],[3.099,.85],[3.521,1.09],[3.991,.91],[4.404,.99],[4.845,.89]]){
+  const q=(a=0)=>win.at(d+k*a,.157),h=t=>sill+k*t
+  const range=(arr,c,n)=>lathe(q(),sill,arr.map(([y,r])=>[y*k,r*k]),c,22,n)
+  range([[0,.048],[.009,.061],[.032,.073],[.063,.073],[.105,.056],[.162,.049],[.192,.063]],0xbcb2a5,12)
+  range([[.189,.063],[.199,.063],[.205,.052],[.223,.029],[.232,.014],[.236,.004],[.246,.011],[.257,.002]],0xcf943b,10)
+  range([[.09,.062],[.096,.062]],0x663c2c,12)
+  const run=(path,col,n=4)=>{
+   for(let i=1;i<path.length;i++){
+    const [x,y,r]=path[i-1],[u,v,w]=path[i]
+    rod(q(x),h(y),q(u),h(v),r*k,col,22,n,w*k)
+   }
+  }
+  run([[-.034,.142,.027],[-.067,.181,.021],[-.093,.192,.014],[-.123,.19,.009],[-.15,.177,.002]],0xb4a188,7)
+  run([[-.064,.196,.007],[-.09,.205,.006],[-.119,.2,.005],[-.146,.18,.002]],0xcb994b)
+  run([[-.11,.198,.0018],[-.097,.11,.0016],[-.082,.092,.0014],[-.06,.095,.002]],0x9e7139,3)
+  run([[.055,.194,.008],[.092,.188,.006],[.12,.174,.006],[.128,.151,.006],[.117,.126,.006],[.062,.064,.005]],0x92744d,5)
+  rod(q(.043),h(.2),q(.058),h(.226),.006*k,brass,22,4,.003)
+  disc(q(),sill+.0006,.076*k,0x8c7560,0,13)
+ }
+ // ポットの間の透明容器。2本は高さが違う。内容物の材質は未確定。
+ for(const [x,h,r] of [[1.442,.189,.055],[1.721,.246,.06],[2.126,.101,.107],[5.112,.108,.089],[5.404,.174,.069]]){
+  const a=win.at(x,.16)
+  rod(a,sill,a,sill+h*.87,r*.84,0x8a7360,3,11)
+  disc(a,sill+h*.87,r*.842,0x6b594b)
+  for(let j=0;j<12;j++){
+   const u=Math.sin(j*2.399)*r*.72,v=Math.cos(j*2.399)*r*.72
+   const p=win.at(x+u,.16+v)
+   rod(p,sill+.01,p,sill+h*(.76+.17*Math.sin(j)),r*.24,[0x69594c,0x594537,0xb19a76][j%3],3,4)
+  }
+  G.rod(a,sill,a,sill+h,r,white,8,11)
+  lathe(a,sill,[[0,r],[.004,r],[.008,r-.003]],0xa89e8e,4,12)
+  lathe(a,sill,[[h-.008,r],[h,r],[h+.001,r-.005]],0xbdb5b3,4,12)
+ }
+ // 窓の召合せと台石。金属枠の反射線と額縁の影を分離。
+ for(const d of [.073,2.82,win.l-.073]){
+  box(win.at(d,.07),win.at(d,.115),sill,1.448,.073,0x393330,3)
+  box(win.at(d,.115),win.at(d,.123),sill,1.448,.034,0x594c40,4)
+ }
+ for(const h of [sill,8.629])box(win.at(.08,.065),win.at(win.l-.08,.065),h,.016,.027,ink)
+ for(const d of [1.397,2.812,4.211])box(win.at(d,.019),win.at(d,.306),sill,.001,.004,0xb8ad9b)
+ // 長卓の奥。天板に重ねた盆と小皿、赤褐色のコップの束を連絡口の横に寄せる。
+ const rack=axis([-17.621,-1.814],[-17.242,-2.882]).at
+ for(let j=0;j<3;j++){
+  const y=7.155+j*.012
+  box(rack(.102),rack(.496),y,.011,.314,0x3e3229)
+  for(const k of [-1,1])box(rack(.102,k*.155),rack(.496,k*.155),y+.011,.005,.007,ink)
+  const a=rack(.634)
+  lathe(a,y,[[0,.04],[.011,.093],[.016,.097]],cream,4,12)
+  disc(a,y+.016,.097,0xe3d8c0,4,12)
+ }
+ for(const x of [.872,1.027]){
+  const a=rack(x)
+  rod(a,7.153,a,7.419,.057,0x95441a,4,12,.067)
+  for(let j=0;j<5;j++)rod(a,7.292+j*.033,a,7.297+j*.033,.069,0xa95c36,4,12)
+  disc(a,7.42,.066,0x532b1e,0,12)
  }
  for(let i=0;i<11;i++){
   const u=-16.038+i*1.124
   const lo=-7.06-(u+16.07)*.095
   const hi=Math.min(2.15+(u+8.73)*.343,2.18-(u+8.73)*1.226)
-  box([u,lo],[u,hi],9.598,.342,.221,0x885435,3)
+  box([u,lo],[u,hi],9.598,.342,.221,0x805039,3)
+  box([u,lo],[u,hi],9.594,.009,.21,0x83583a,3)
+  if(i<10){
+   box([u+.554,lo],[u+.554,hi-.24],9.928,.012,.034,0xe0d0bb)
+   box([u+.554,lo],[u+.554,hi-.24],9.926,.004,.013,0x866f5b)
+  }
   box([u+.119,lo],[u+.119,hi],9.913,.021,.049,0x785a44)
   if(i===3||i===7)for(let j=0;j<3;j++){
    const x=u+.28+j*.055
@@ -1399,16 +1642,16 @@ function dining(B,W,G){
   }
   if(i%2)continue
   for(const v of [-5.68,-2.65])if(v<hi-.12){
-   const t=[u+.252,v]
-   rod(t,9.938,t,9.816,.017,cream)
-   rod(t,9.819,t,9.661,.048,0xf9edda,0,9)
-   disc(t,9.659,.047,0xfff1d2,5)
+   const t=[u+.554,v]
+   rod(t,9.938,t,9.859,.013,cream)
+   rod(t,9.859,t,9.712,.032,0xf9edda,4,9)
+   disc(t,9.711,.029,0xfff1d2,5)
   }
  }
  for(const [i,b] of booths.entries()){
   salon(B,W,b,i)
-  if(b.edge)oakTable(B,G,b)
  }
+ for(const b of diningTables)oakTable(B,G,b)
 }
 
 function deck(B,W){
