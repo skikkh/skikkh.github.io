@@ -403,5 +403,6 @@ export function finish(renderer,camera,light,mobile,film){
       return Promise.all(pending)
     }finally{renderer.setRenderTarget(target)}
   }
-  return {begin,end,resize,rt,composite,prepare,passes:[adapt,...bloomPass,shadow,volume,grade],hdr,landing,walkLight:uniforms.walkLight,lens:uniforms.lens,focus:uniforms.focus.value}
+  return {photo:{cam,grade,shadow,volume,bloomPass,present,get temporal(){return temporal}},
+    begin,end,resize,rt,composite,prepare,passes:[adapt,...bloomPass,shadow,volume,grade],hdr,landing,walkLight:uniforms.walkLight,lens:uniforms.lens,focus:uniforms.focus.value}
 }

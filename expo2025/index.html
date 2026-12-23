@@ -10,7 +10,7 @@
   <meta property="og:description" content="大屋根リングを歩く。空からパビリオンを巡る。水と光のショーを見上げる。">
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
-  <meta name="expo-edition" content="174">
+  <meta name="expo-edition" content="175">
   <script>
     // 通常の入口だけ新しい公開回を照合する。版の確認ができなくても起動を止めない。
     (()=>{
@@ -85,8 +85,8 @@
   </style>
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=36a0300bc8">
-  <link rel="modulepreload" href="./visit.min.js?v=1dbda4a103">
+  <link rel="stylesheet" href="./style.css?v=70c2fe16c8">
+  <link rel="modulepreload" href="./visit.min.js?v=b44d80675a">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -98,7 +98,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=1dbda4a103')
+      const updated=classic.getAttribute('href').endsWith('?v=b44d80675a')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -134,7 +134,7 @@
       const enabled=!phoneGL&&!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=528f5b7ece":[90099,132957],"model/optics.bin?v=5fa9ffdc37":[132957,149341],"model/signature-course.dat?v=6d14f57da1":[149341,198834],"model/facades.dat?v=4307963e1e":[198834,205319],"model/osaka.dat?v=1977714a32":[205319,254503],"model/ntt.dat?v=3d496edc58":[254503,307511],"model/mercury.dat?v=8949883979":[307511,567203],"model/score.json?v=18e1bafff3":[567203,609747],"model/east-plaza.dat?v=4202f6a4f1":[609747,751761],"model/bases.json?v=16541756b6":[751761,767323],"model/rootbed.dat?v=a93d77fd5f":[767323,912695],"model/greenwall.dat?v=122c349f20":[912695,926594],"model/america.dat?v=b94c4d592d":[926594,934758],"model/sills.json?v=7a4a9c0fe2":[934758,943128],"model/jasmine.json?v=eb3742b37b":[943128,949644],"model/orbs.json?v=3c6d9a9bee":[949644,954126],"model/korea.dat?v=2c14d439d0":[954126,1113044],"model/tides.json?v=41032a4830":[1113044,1115395],"model/terrace.json?v=7225cd7eb8":[1115395,1118285],"model/escalier.json?v=1d64a8a999":[1118285,1143231],"model/iris.json?v=c3f16c9911":[1143231,1159888],"model/silver.dat?v=30f3d0fffe":[1159888,1240777],"model/fixtures.json?v=8aa1272c30":[1240777,1366516],"model/radiosity.dat?v=fec70154a3":[1366516,1428147],"model/basins.json?v=65846e2dca":[1428147,1434706],"model/letters.json?v=60009af2a3":[1434706,1808153],"model/grove.json?v=844e95bde7":[1808153,2412759],"model/detail.json?v=f5ca9cd095":[2412759,2679830]}
       if(enabled){
-        classic.href='./tour-29087d32c0e6a3.js'
+        classic.href='./tour-3549ac0b823304.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -153,7 +153,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-7692cb47f1d9dc.dat'
+        const pack='./scene-2dd39cc8189428.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -384,6 +384,24 @@
             <path d="M69 42q-4-21-20-13m18 16q-14-13-24 3m27 0q-18-1-15 12m18-19q-1-22 10-25m-12 23q-5-26-17-20m22 22q5-16 20-13M78 44q15-11 21 5M77 47q12-2 12 12m-16-9v10m-4-45v-4M49 23l-2 1m-2 8-2 3m2 18 1 2m53-32 2-1m-10-7-2-1m14 23 1 4M116 50q-2-11-10-10m13 11q-1-17 8-20m-10 16q-5-20-12-15m16 18q5-16 15-9m-14 12q12-8 16 3m-17 0q5 0 5 5M27 65h126M52 70h44m10 0h18"/>
             <use href="#ytStar" x="73" y="45"/><use href="#ytStar" x="118" y="54"/>
           </g>
+          <g class="hintShape">
+            <path d="M50 26H77L82 19H98L103 26H127Q132 26 132 31V67Q132 72 127 72H53Q48 72 48 67V31Q48 26 53 26ZM48 39H66M114 39H132M56 25V21H67V25M79 48L89 35M101 48L91 61M96 38L103 52M83 58L77 44M78 43H100M80 54H102"/>
+            <circle cx="90" cy="48" r="18"/><circle cx="90" cy="48" r="13"/><circle cx="120" cy="33" r="2"/>
+            <path d="M30 46H43M35 51H41M137 57H149M138 62H142"/><use href="#ytStar" x="123" y="15"/><use href="#ytStar" x="139" y="22"/>
+          </g>
+          <g class="hintShape">
+            <path d="M87 26Q96 22 107 26L118 34Q123 39 115 44L94 46L71 43L58 37H77ZM88 26L95 35L113 34M59 37L46 25M52 25H98M108 25H136M53 20H35M123 20H150M58 25V18H50V25M130 25V18H122V25M110 45L107 50H83L80 44M77 50H114M37 20Q46 17 51 20M27 42H51M41 47H62M19 51H32M46 56H72"/>
+            <ellipse cx="90" cy="67" rx="63" ry="7"/><path d="M27 67V72Q83 87 153 72V67M51 72V76M68 74V78M88 74V79M108 74V78M128 73V76"/>
+          </g>
+          <g class="hintShape">
+            <path d="M70 16H102L113 27V52L104 63H69L60 52V28ZM70 23H102L107 29V43H66V29ZM86 23V43M60 49H113M72 55H100M74 59H98M69 63L45 79M104 63L129 79M77 64L64 78M97 64L109 78M76 69H97M68 75H105"/>
+            <path d="M113 27L141 39V54L113 52M118 32V45L125 46V35M131 37V46L137 47V40M35 45H52M25 52H49M38 59H56M19 59H30"/><circle cx="67" cy="53" r="2"/><circle cx="106" cy="53" r="2"/>
+          </g>
+          <g class="hintShape">
+            <path d="M49 60L56 42L67 33H98L108 46L120 51Q126 53 124 63H115M95 63H74M54 63H49V59M65 45L71 37H83V46ZM88 37H97L104 47L88 46ZM77 32L79 28H88L91 33M77 52H82M118 54H124M30 73H150M44 56H26M47 49H37"/>
+            <circle cx="64" cy="62" r="8"/><circle cx="105" cy="62" r="8"/><circle cx="64" cy="62" r="3"/><circle cx="105" cy="62" r="3"/>
+            <path d="M109 36A15 15 0 0 1 139 36M115 36H155M124 11V6M148 21L152 18M103 21L98 18M137 15L139 11M111 15L109 11"/>
+          </g>
         </svg>
         <div class="tipHead"><i></i><span>散策のヒント</span><i></i></div>
         <div id="tipNote" aria-live="off" aria-atomic="true">
@@ -391,14 +409,14 @@
           <p>「歩く」を長押しし、上下にスライド。<br>指を離したところで、速さを1〜12倍に変えられます。</p>
         </div>
         <button type="button" id="nextTip" aria-label="次のヒントを読む">
-          <span id="tipNumber" aria-hidden="true">1 / 6</span>
+          <span id="tipNumber" aria-hidden="true">1 / 10</span>
           <span>次のヒント</span>
           <svg width="24" height="18" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M1 9h21m-7-6 7 6-7 6"/></svg>
         </button>
       </div>
       <script>
         (()=>{
-          const list=[["歩く速さはお好みで","「歩く」を長押ししたまま、上下にスライド。","1〜12倍の好きな速さで指を離します。"],["音楽に合わせて踊る水","噴水ショーの「映像同期」を開くと、","YouTubeの音と映像に噴水が重なります。"],["パビリオンの中へ","館内を歩いて、展示を見られる場所も。","マップから気になる館を選んでみましょう。"],["夕焼けに染まる夢洲","右上の時刻を夕焼けの17時45分に。","霧の濃さで、遠くの景色も変わります。"],["夜空の特等席","時刻の設定で「幻想の夜景」を選ぶと、","空に天の川やオーロラが現れます。"],["ここが、あなたの観覧席","歩いているときにショーを始めると、","好きな場所から、移動しながら楽しめます。"]]
+          const list=[["歩く速さはお好みで","「歩く」を長押ししたまま、上下にスライド。","1〜12倍の好きな速さで指を離します。"],["音楽に合わせて踊る水","噴水ショーの「映像同期」を開くと、","YouTubeの音と映像に噴水が重なります。"],["パビリオンの中へ","館内を歩いて、展示を見られる場所も。","マップから気になる館を選んでみましょう。"],["夕焼けに染まる夢洲","右上の時刻を夕焼けの17時45分に。","霧の濃さで、遠くの景色も変わります。"],["夜空の特等席","時刻の設定で「幻想の夜景」を選ぶと、","空に天の川やオーロラが現れます。"],["ここが、あなたの観覧席","歩いているときにショーを始めると、","好きな場所から、移動しながら楽しめます。"],["一枚の思い出","「その他の操作」から「写真を撮る」へ。","画面のボタンを写さず、景色を残せます。"],["リングの上を飛ぶ","マップで「空飛ぶクルマの乗り場」を探すと、","北の発着場から、夢洲の空を巡れます。"],["海の下を走る中央線","夢洲駅の入口からホームへ。","電車に乗って、隣のコスモスクエア駅まで。"],["開場を待つ朝","マップで「早朝のタクシー」を選ぶと、","午前5時、坂に並んだ車が動き始めます。"]]
           const pane=document.getElementById('travelTips'),note=document.getElementById('tipNote')
           const next=document.getElementById('nextTip'),number=document.getElementById('tipNumber')
           const art=pane.querySelectorAll('.hintShape')
@@ -914,13 +932,13 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=1dbda4a103"
+    const entry="./visit.min.js?v=b44d80675a"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-29087d32c0e6a3.js'?'./tour-29087d32c0e6a3.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-3549ac0b823304.js'?'./tour-3549ac0b823304.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

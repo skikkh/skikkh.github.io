@@ -82,7 +82,9 @@ export function port(scene,light,mobile){
       // 691〜693の売場と客席、関西館の敷地まで続く旧外周線。1-1〜1-4の範囲で
       // 仮の路面、車両、照明柱が店舗に重なる。乱数は消費して港側の並びを維持する。
       const inMarket=i===0&&mid.x>=117.87&&mid.x<=345.85&&mid.z>=-338.98&&mid.z<=-241.37
-      const put=entersRing||inMarket||atCulvert(i,p,q)||outerRoad(i,p,q)?()=>{}:yard(mid.x,mid.z,a)
+      // 南高架橋の置換区間。旧道路上の仮車両も同じ区間だけ除く。
+      const southRamp=i===0&&mid.x>510&&mid.z> -251&&mid.z<356
+      const put=entersRing||inMarket||southRamp||atCulvert(i,p,q)||outerRoad(i,p,q)?()=>{}:yard(mid.x,mid.z,a)
       put(prop,0,0,.025,l+.55,width,.117,0x545c63)
       put(prop,0,0,.108,l+.37,.32,.062,0xe5e2ce)
       for(let g of [-1,1]){
@@ -107,7 +109,8 @@ export function port(scene,light,mobile){
   function atSecond(X,Z,r){
     const x=-.83236*(X+589.42)-.55424*(Z+286.1)
     const q=.55424*(X+589.42)-.83236*(Z+286.1)
-    return x> -197.63-r&&x< -18+r&&q>430.32-r&&q<819.04+r
+    const northRoad=x> -224.5-r&&x< -197.63+r&&q>394-r&&q<811+r
+    return northRoad||(x> -197.63-r&&x< -18+r&&q>430.32-r&&q<819.04+r)
   }
   for(let j=0;j<90;j++){
     const X=365*rand()-142,Z=-878+rand()*235

@@ -61,6 +61,7 @@ import {breadBlocked} from './france-line.js'
 import {franceAccess,francePick} from './france-walk.js'
 import {turkmenLevel} from './turkmen-visit.js'
 import {walkPace} from './walk-pace.js'
+import {chuo} from './chuo-link.js'
 import * as T from './lib/three.module.min.js'
 const V=(...p)=>new T.Vector3(...p)
 const clamp=T.MathUtils.clamp,rad=T.MathUtils.degToRad
@@ -469,6 +470,7 @@ export function controls(world,canvas,ui){
   }
   const liftButton=document.getElementById('liftAction')
   const liftText=liftButton.querySelector('span'),liftTime=liftButton.querySelector('small')
+  const metro=world.chuo=chuo(world,canvas,liftButton,ui,stop)
   let ride,available,rideNow=0
   function setRide(r,arrived=false){
     if(ride?.elevator)world.elevators.settle(ride,rideNow,arrived)
@@ -478,6 +480,7 @@ export function controls(world,canvas,ui){
     document.body.classList.toggle('riding',!!ride)
   }
   function nearbyLift(state){
+    if(metro.near(state))return metro.entrance
     if(az?.hi?.azView&&state.mode==='walk'&&!assist){
       const stop=cafeLift(state.base)
       if(stop)return stop
@@ -502,6 +505,7 @@ export function controls(world,canvas,ui){
   }
   function board(){
     if(!available||!walking()||document.body.dataset.act)return
+    if(available===metro.entrance)return metro.enter(aim)
     const choice=nearbyLift(view)
     if(!choice||choice!==available)return
     stop()
@@ -681,7 +685,7 @@ export function controls(world,canvas,ui){
     landing.set(p.x,h,p.z,marker?radius:-radius)
   }
   canvas.addEventListener('pointermove',e=>{
-    if(!walking()||e.pointerType==='touch'||e.buttons||assist){hover=null;return}
+    if(metro.active||!walking()||e.pointerType==='touch'||e.buttons||assist){hover=null;return}
     const p=castGround(e);hover=p&&(p.stairs||passable(p.x,p.z))?p:null
   })
   canvas.addEventListener('pointerleave',()=>{hover=null})
@@ -733,6 +737,7 @@ export function controls(world,canvas,ui){
     }
   }
   function stop(){
+    metro.stop()
     paceMenu.close()
     drive('')
     keys.clear();touches.clear()
@@ -740,6 +745,7 @@ export function controls(world,canvas,ui){
     ui.knob.style.transform='none'
   }
   function place(spot,snap=true){
+    metro.close()
     setRide(null)
     stop();point=spot;moved=false
     world.halls.focus(spot.mode==='walk'?spot.code:null,spot.p)
@@ -845,6 +851,7 @@ export function controls(world,canvas,ui){
     }
   }
   function drag(dx,dy,slide=false){
+    if(metro.active)return metro.look(dx,dy)
     if(aim.mode==='camera')return
     ui.engaged()
     moved=true
@@ -867,6 +874,7 @@ export function controls(world,canvas,ui){
   const toMm=f=>halfFilm()/Math.tan(rad(f*.5))
   let optical=0,normal=0
   function zoom(d){
+    if(metro.active)return metro.zoom(d)
     if(aim.mode==='camera')return
     ui.engaged();moved=true
     if(aim.mode==='air'){
@@ -892,7 +900,7 @@ export function controls(world,canvas,ui){
     pan=e.button!==0||e.shiftKey
     if(touches.size>1){
       for(const point of touches.values())point.turn=null
-    }else if(!pan&&aim.mode==='walk'){
+    }else if(!metro.active&&!pan&&aim.mode==='walk'){
       touches.get(e.pointerId).turn=world.court.grab(world.camera,{x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight})
     }
   }
@@ -922,6 +930,7 @@ export function controls(world,canvas,ui){
     const now=performance.now()
     if(!v||v.turn||v.dist>=7||now-v.start>450||pan)return
     if(document.body.classList.contains('uncluttered'))return
+    if(metro.active){drive('');metro.tap(e);return}
     const sumitomoAction=aim.mode==='walk'&&world.sumitomoHall.touch?.(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})
     if(sumitomoAction){drive('');ui.message(sumitomoAction);return}
     if(aim.mode==='walk'&&electricityGroup?.hi?.electricityTake?.(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){
@@ -992,6 +1001,8 @@ export function controls(world,canvas,ui){
     }
     let dx=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+stick.x
     let dz=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')-stick.y
+    if(metro.active&&(dx||dz)&&assist)drive('')
+    if(metro.tick(dt,dx,dz+(assist==='forward'?1:0),2.25*rate,venueTime))return
     before.copy(view.base)
     if(!ride&&(dx||dz)){
       if(assist)drive('')

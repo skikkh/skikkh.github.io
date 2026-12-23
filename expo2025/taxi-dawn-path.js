@@ -1,0 +1,162 @@
+// 10月1日以後。outer-line の測量済み歩道端から車線を取る。単位 m、時間 s。
+import * as T from './lib/three.module.min.js'
+import {edges} from './outer-line.js'
+export const A=(a,q)=>[-310.4-(2*a+3*q)/Math.sqrt(13),-294.4+(3*a-2*q)/Math.sqrt(13)]
+export const V=(u,v)=>[-313.46-(2*u+v)/Math.sqrt(5),-289.77+(u-2*v)/Math.sqrt(5)]
+export const W=(x,z)=>[-589.42-.83236*x+.55424*z,-286.1-.55424*x-.83236*z]
+const clamp=t=>Math.max(0,Math.min(1,t))
+const ease=t=>clamp(t)**2*(3-2*clamp(t))
+const edge=(i,q)=>{
+ const [x,z,b,d]=edges[i],r=q/Math.hypot(x-b,z-d)
+ return [x+(x-b)*r,z+(z-d)*r]
+}
+const vec=([x,z,y=.018])=>new T.Vector3(x,y,z)
+function path(points){
+ const spline=new T.CatmullRomCurve3(points.map(vec))
+ spline.arcLengthDivisions=(points.length-1)*36
+ const length=spline.getLength()
+ function at(s){
+   const q=spline.getPointAt(clamp(s/length))
+   q.y=Math.max(.018,q.y)
+   return q
+ }
+ function along(s){return at(s+1.07).sub(at(s-1.07)).normalize()}
+ const mark=i=>spline.getLengths()[36*(i<0?points.length+i:i)]
+ return {length,at,along,mark}
+}
+// 南高架橋。高低と橋端の線形は概算。既存の平坦な舗装が始まる所までで継ぐ。
+const bridge=[[715,363],[670,333],[604,287],[556,245],[532,202],[530,152],[544,107],
+ [584,63],[626,12],[669,-41],[708,-89],[741,-131],[757,-155],[760,-179],[754,-202],[740,-223]]
+const ramp=bridge.map(([x,z],i)=>[x,z,(i===0?.112:.018)+7.4*ease((i-6)/6)*(1-ease((i-13)/5))])
+for(let i=0;i<=3;i++)ramp.push([...edge(i,5.72),.018+7.4*(1-ease((i+3)/5))])
+const outside=(first)=>{
+ const pts=ramp.slice()
+ for(let i=4;i<=(first?80:59);i++){
+   const q=first?5.72-3.46*ease((i-20)/12)+.84*ease((i-72)/8):5.72+3.5*ease((i-22)/11)
+   pts.push(edge(i,q))
+ }
+ return pts
+}
+const approach=[W(-215,397),W(-215,415),W(-215,570),W(-215,750),
+ W(-214,774),W(-206,790)]
+const crossing=W(-191,790)
+const north=[crossing,W(-181,790),W(-156,783),W(-130.9,757),W(-130.9,720),W(-130.9,665)]
+const toFirst=[A(-47,3.13),A(-35,3.13),A(-20,3.13),A(-10,3.13),A(-2,3.13),
+ V(2,3.9),V(11.16,2.7),V(19.13,2.7),V(27.13,2.7),V(35.13,2.7),V(43.08,2.7)]
+const fromFirst=[V(48.4,4.7),V(52,11),V(57.1,19.8),V(54,26.9),V(46,27.2),V(4,27.2),
+ V(-3,26.5),V(-8,21.6),V(-11.95,20.38),V(-15.55,21.88),V(-20.56,25.6),V(-30.98,31.55),V(-39.66,36.51)]
+// 10月13日。時別来場台数と5:00～6:30の第2利用台数を制約にする。
+export const lastDay={five:886,six:831,by630:1382,first:150,initial:105}
+const secondBays=Array.from({length:16},(_,j)=>W(-130.9,530+8*j))
+const fromSecond=[W(-140,503),W(-169,498),W(-190,510),W(-193,555),W(-193,745),
+ crossing,W(-191,800),W(-206,807),W(-221,795),W(-222,770),W(-222,570),W(-222,415),W(-222,397)]
+export const junction=[[-159,-457],[-181,-465],[-192,-477]]
+export const road=path(ramp)
+export const branch=path([edge(59,9.22),...junction,...approach])
+function make(first){
+ const start=outside(first)
+ const route=first?[...start,...toFirst,...fromFirst]:
+  [...start,...junction,...approach,...north,...secondBays.slice().reverse(),...fromSecond]
+ const p=path(route),i=first?start.length:bridge.length+5
+ p.gate=p.mark(i)
+ p.bays=Array.from({length:first?5:secondBays.length},(_,j)=>p.mark(-(first?fromFirst:fromSecond).length-1-j))
+ p.open=first?6.75:5
+ p.first=first
+ p.count=first?lastDay.first:lastDay.five+lastDay.six-lastDay.first
+ // 走行時間を距離に変換する表。分岐、回転部で減速する。
+ const n=Math.ceil(p.length),dur=[0]
+ for(let s=1;s<=n;s++){
+   const k=p.along(s+3).distanceTo(p.along(s-3))/6
+   const limit=first?3.15+4.7*ease((p.gate-5-s)/95):
+    3.25+4.6*ease((p.bays[0]-230-s)/80)+3*ease((s-p.bays[0]-265)/80)
+   dur.push(dur[s-1]+1/Math.min(limit,Math.sqrt(1.75/Math.max(k,.001))))
+ }
+ p.time=d=>{const s=Math.min(n-1,Math.max(0,Math.floor(d)));return dur[s]+(d-s)*(dur[s+1]-dur[s])}
+ p.dist=t=>{
+   let a=0,b=n
+   while(b>a+1){const m=(a+b)>>1;if(dur[m]<t)a=m;else b=m}
+   return a+(t-dur[a])/(dur[b]-dur[a])
+ }
+ // 先頭からの出発差。1組ずつ前の車が出庫する時間を確保し、端数組も間を空ける。
+ const runs=[],size=p.bays.length
+ function fill(n,begin,end,pause){
+   const step=(end-begin-pause*Math.ceil(n/size))/n
+   for(let k=0;k<n;k++)runs.push({bay:k%size,offset:begin+step*k+pause*Math.floor(k/size)})
+ }
+ if(first)fill(p.count,0,865,15)
+ else{
+   // :00～次の正時を降車開始で数える。各窓の最初の組は境界の7秒後。
+   const lead=p.time(p.bays[0])-p.time(p.gate-5.8)+6.5+15.1+2
+   fill(lastDay.five,0,3607-lead,16)
+   fill(lastDay.by630-lastDay.five,3607-lead,5407-lead,16)
+   fill(p.count-lastDay.by630,5407-lead,6300-lead,16)
+ }
+ // 第2北端で出庫動線が進入車線を横切る。降車後の復路直線で通過時刻を調整。
+ if(!first){
+   const out=p.time(p.mark(route.lastIndexOf(crossing)))
+   const duration=out-p.time(p.mark(route.indexOf(crossing)))+12.5+1.7
+   let next=0,previous=-Infinity
+   p.adjustFrom=p.time(p.bays[0])+15
+   p.adjustFor=out-p.adjustFrom-8
+   for(const run of runs){
+     const target=run.offset+duration
+     let pass=Math.max(target,previous+2.1)
+     while(next<runs.length&&runs[next].offset<pass+1.25){
+       pass=Math.max(pass,runs[next].offset+1.25)
+       next++
+     }
+     run.delay=pass-target
+     previous=pass
+   }
+ }
+ p.runs=runs
+ p.gateTime=p.time(p.gate)
+ p.endTime=p.time(p.length)-p.gateTime+48+Math.max(...runs.map(r=>r.delay??0))
+ p.waitSlots=first?0:Math.ceil(p.gate/6.15)+1
+ return p
+}
+// 時間を飛ばしても、描画対象の前後だけを二分探索で拾う。
+export function active(p,sec){
+ const beyond=t=>{
+   let l=0,h=p.count
+   while(l<h){const m=(l+h)>>1;if(p.runs[m].offset>t)h=m;else l=m+1}
+   return l
+ }
+ return [beyond(sec-p.endTime),Math.max(p.waitSlots,beyond(sec+p.gateTime+10))]
+}
+export const first=make(true),second=make(false)
+export const gates=[second,first]
+export const opening=t=>ease(t/3.6)
+const rampTime=(t,r)=>t<=0?0:t<r?t*t/(2*r):t-r/2
+// 指定時刻だけで再構成。到着前、発進波、中間停止、降車、出庫を巻き戻せる。
+export function position(p,i,sec){
+ const {bay:j,offset}=p.runs[i],base=p.time(p.bays[j]),gate=p.gateTime
+ let time
+ if(p.first){
+   // 開くまで門前に溜めない。先頭も走行中で、開門完了後に通過。
+   time=gate+sec-5.5-offset
+ }else{
+   const wait=p.time(p.gate-5.8-i*6.15)
+   const arrive=i<lastDay.initial?-2500+i*22:34+(i-lastDay.initial)*3
+   const t=sec-4-offset+p.time(p.gate-5.8)-wait
+   time=wait-rampTime(arrive-sec,5)+rampTime(t,5)
+   // 右車線の前詰め。全車が同時に止まらないように、同じ区間で順次制動。
+   const hold=gate+103-j*1.04
+   time=hold-rampTime(hold-time+2.1,4.2)+rampTime(time-hold-13,4.2)
+ }
+ const elapsed=time-base
+ const dwell=12.5
+ time=base-rampTime(1.7-elapsed,3.4)+rampTime(elapsed-dwell,3.4)
+ if(!p.first&&time>p.adjustFrom)time-=p.runs[i].delay*ease((time-p.adjustFrom)/p.adjustFor)
+ const s=p.dist(time)
+ if(s<2.5||s>p.length-2.5)return null
+ const door=ease((elapsed-2)/1.55)*(1-ease((elapsed-dwell+2)/1.5))
+ return {s,door,elapsed}
+}
+export function sample(p,i,sec){
+ const a=position(p,i,sec)
+ if(!a)return null
+ const speed=((position(p,i,sec+.1)?.s??a.s)-(position(p,i,sec-.1)?.s??a.s))*5
+ return {...a,speed,brake:speed<.4||(position(p,i,sec+.7)?.s??a.s)<a.s+speed*.7-.08,
+   point:p.at(a.s),dir:p.along(a.s)}
+}

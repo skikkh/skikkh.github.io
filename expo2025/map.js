@@ -1,3 +1,5 @@
+import {taxiView} from './taxi-dawn.js'
+import {port as vtolPort} from './ride-vtol-flight.js'
 import {megaStop} from './mega-canvas.js'
 import {restroomStops} from './restroom-stops.js'
 import {baseMap,paper,mapScale,stations,zones,zoneOf,trailPoint} from './map-art.js'
@@ -18,10 +20,33 @@ export function atlas(w,nav,go,ui){
   for(const [code,name,p,t,base,alias] of [["BUS1","第1交通ターミナル",[-476.883,1.67,-507.1079],[-475.3253,1.63,-498.9463],55,"バス乗り場 高速バス 駅シャトルバス A B C D 西ゲート"],["BUS2","第2交通ターミナル",[-209.0403,1.67,-547.0201],[-206.8414,3,-582.7995],52,"団体バス 横断歩道 西ゲート 連絡通路"]]){
     all.push({index:-1,code,name,zone:'会場散策',alias,mode:'walk',p,t,street:[p,t],mark:[t[0],3,t[2]],fov:innerWidth<innerHeight?Math.min(86,base+18):base})
   }
+  for(const [code,name,p,t,zone,alias] of [
+    ['TAXI1','一般タクシー乗り場',[-385.283,1.65,-295.226],[-382.201,.87,-296.823],'西ゲート　夢洲第1交通ターミナル','流し ハイヤー UD 乗車列'],
+    ['TAXI2','アプリタクシー乗り場',[-193.956,1.65,-633.329],[-192.116,.86,-636.092],'西ゲート　夢洲第2交通ターミナル','アプリ配車 乗車ゾーン 早朝降車'],
+    ['TAXIFRONT','タクシー乗り場前の連続窓',[-356.791,1.67,-304.877],[-346.285,4.12,-263.742],'西ゲート　夢洲第1交通ターミナル','乗降場 前の建物 外壁'],
+    ['TAXIWALK','タクシー乗り場前の西通路',[-376.209,1.67,-264.391],[-389.72,1.84,-272.066],'西ゲート　夢洲第1交通ターミナル','乗降場 前の建物 平屋']
+  ])all.push({index:-1,code,name,zone,alias,mode:'walk',p,t,street:[p,t],mark:t,fov:innerWidth<innerHeight?73:55})
   all.push({index:-1,code:'WESTPLAY',name:'西ゲートの遊び場',zone:'西ゲートゾーン',alias:'西口 芝生 シャボンタワー シャボン玉 ライト ハント すべり台 ミスト ベンチ',
     mode:'walk',p:[-378.92,1.67,-210.76],t:[-373.347,1.97,-206.393],fov:innerWidth<innerHeight?76:53,mark:[-373.347,4.12,-206.393]})
   all.push({index:-1,code:'GROUPREST',name:'団体休憩所',zone:'会場散策',alias:'学校 団体 A棟 B棟 C棟 D棟 芝生 ベンチ',
     mode:'walk',p:[-97.37,1.67,46.38],t:[-100.63,1.46,36.92],fov:innerWidth<innerHeight?76:62,mark:[-100.63,3.5,32]})
+  all.push(vtolPort)
+  // 通常の乗降場を選んだときは利用者の時刻を維持。開放の実演は選んだ人だけに。
+  for(const [code,keyNumber,name,start,note]of [
+    ['DAWNGATE','taxi-road','早朝のタクシー　道路の開放',5,'2025年10月13日をもとに再現。午前5時、観光外周道路が開きます。'],
+    ['DAWNSLOPE','taxi-slope','早朝のタクシー　南高架橋の車列',5,'午前5時前の南高架橋。道路が開くと先頭から順に進みます。'],
+    ['DAWNWEST','taxi-first','早朝のタクシー　第1乗降場へ',6.75,'午前6時45分、第1交通ターミナルで降車が始まります。']
+  ]){
+    const spot=taxiView(taxiStop,keyNumber)
+    all.push({...spot,code,name,zone:'10月13日　早朝の再現',alias:'タクシー乗り場 車列 南高架橋 早朝 観光外周道路 ゲート 開放 西ゲート 坂',dawnStart:start-9/3600,notice:note})
+  }
+  const station=all.find(s=>s.code==='B0-7')
+  if(station){
+    station.alias=(station.alias||'')+' 中央線 コスモスクエア 400系 地下鉄 電車 夢洲駅 大阪メトロ'
+    const p=[542.55578,1.67,-274.69485],t=[548.89967,.55,-282.425]
+    all.push({code:'METRO',index:-1,name:'中央線　夢洲駅から電車に乗る',zone:'夢洲駅　出入口 1',alias:station.alias,
+      mode:'walk',p,t,mark:t,street:[p,t],fov:innerWidth<innerHeight?80:61})
+  }
   restroomStops(all)
   all.push(megaStop(innerWidth<800))
   all.push({index:-1,code:'DRAIN',name:'柱沿いの側溝と集水ます',zone:'大屋根リング下',alias:'集水桝 排水溝 グレーチング 格子 みぞ',

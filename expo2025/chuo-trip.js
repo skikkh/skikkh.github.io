@@ -1,0 +1,189 @@
+// x は長田方向、z はその右手。各駅の停止中心を原点とし、乗客と車内は同じ局所座標で動く。
+export const stations=['夢洲','コスモスクエア']
+export const cars=Array.from({length:6},(_,i)=>(2.5-i)*18.7)
+export const doorX=[-6.75,-2.25,2.25,6.75]
+export const doors=cars.flatMap(x=>doorX.map(u=>x+u))
+export const posts=Array.from({length:19},(_,i)=>-52.5+6*i)
+// 乗降位置案内図の3・4号車と6号車の上下移動設備。端点は車両の位置からの近似。
+export const banks=[
+ [{a:16,b:4,count:3,w:4.32},{a:-40,b:-52,count:2,w:2.88}],
+ [{a:15.8,b:3.8,count:2,w:2.88},{a:-4,b:-16,count:2,w:2.88}]
+]
+export const track=6.54, edge=5, distance=3200
+export const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
+export const nearest=x=>doors.reduce((a,b)=>Math.abs(a-x)<Math.abs(b-x)?a:b)
+export const car=x=>clamp(Math.floor(3-x/18.7),0,5)
+export const stairs=[
+ // 始点、終点、始点の階、終点の階、段数、幅。地上大階段の踏面は既存の夢洲駅に合わせる。
+ [{a:91.714,b:70,from:2,to:1,n:60,w:10.97,z:3.245},
+  {a:53,b:40,from:1,to:0,n:36,w:3.1,z:0}],
+ [{a:47,b:34,from:0,to:1,n:36,w:3.1,z:0},
+  {a:27,b:14,from:1,to:2,n:36,w:3.1,z:0}]
+]
+export function height(station,level){return [0,5.76,station?11.52:15.36][level]}
+export function tread(r,i){
+ const landing=r.n===60?15:12,depth=r.n===60?.309:.31
+ const rests=r.n/landing-1
+ return r.a-i*depth-Math.min(rests,Math.floor(i/landing))*((r.a-r.b-r.n*depth)/rests)
+}
+export function floorY(s){
+ if(!s.ramp)return height(s.station,s.level)
+ const r=s.ramp
+ let i=0
+ while(i<r.n&&s.x<tread(r,i))i++
+ return height(s.station,r.from)+Math.sign(r.to-r.from)*i*.16
+}
+// 前面展望の駅間を基準とした近似。加速、定速、惰行、制動を連続速度でつなぐ。
+const profile=[[0,0],[20,13],[48,18],[90,19],[165,18],[207,15],[231,8],[241,4],[248,0]]
+const area=profile.reduce((sum,[t,v],i)=>i?sum+(t-profile[i-1][0])*(v+profile[i-1][1])/2:0,0)
+export const duration=profile.at(-1)[0]
+export function motion(time){
+ let x=0
+ for(let i=1;i<profile.length;i++){
+   const [start,v]=profile[i-1],[end,w]=profile[i],dt=clamp(time-start,0,end-start)
+   const speed=v+(w-v)*dt/(end-start)
+   x+=dt*(v+speed)*.5
+   if(time<=end)return {x:x*distance/area,speed:speed*distance/area}
+ }
+ return {x:distance,speed:0}
+}
+export function trip(offset=0){
+ return {station:0,level:2,x:93.3,z:clamp(offset,-1.7,8),ramp:null,
+   phase:'ready',side:-1,door:1,elapsed:0,distance:0,speed:0,inside:false,limit:false,notice:'',hold:0}
+}
+const say=(s,t)=>{s.notice=t;s.hold=3}
+export const inDoorway=s=>s.level===0&&!s.ramp&&s.z*s.side>=4.60&&s.z*s.side<=5.45
+export function action(s){
+ if(s.phase==='run'){s.elapsed=Math.max(s.elapsed,duration-10);return}
+ if(s.phase==='ready'&&s.inside&&!inDoorway(s)){s.phase='warn';s.elapsed=0;return}
+ if(s.phase==='arrived'&&!s.inside&&!inDoorway(s)){s.phase=s.station?'shut':'ready';s.elapsed=0}
+}
+export function advance(s,dt){
+ s.hold=Math.max(0,s.hold-dt)
+ s.elapsed+=dt
+ const next=p=>{s.phase=p;s.elapsed=0}
+ switch(s.phase){
+ case 'warn':
+ case 'shut':
+   if(inDoorway(s)||s.inside!==(s.phase==='warn')){
+     say(s,'扉から離れてください');next(s.phase==='warn'?'ready':'arrived')
+   }else if(s.elapsed>=2)next(s.phase==='warn'?'closing':'leaving')
+   break
+ case 'closing':
+ case 'leaving':
+   if(inDoorway(s)){
+     next('opening');say(s,'扉から離れてください');break
+   }
+   s.door=Math.max(0,1-s.elapsed/2.4)
+   if(!s.door)next(s.phase==='closing'?'locked':'clear')
+   break
+ case 'locked':
+   if(s.elapsed>=1)next('run')
+   break
+ case 'run':{
+   const m=motion(s.elapsed)
+   s.speed=m.speed;s.distance=m.x
+   if(s.elapsed>=duration){
+     s.station=1-s.station;s.distance=s.speed=0
+     // 10月7日の展望で、夢洲進入時にホームが進行左側に見える運用。終端で折り返す。
+     s.returned=!s.station;s.returning=false
+     if(!s.station){s.z-=2*track;s.side=-1}
+     s.arrival=true
+     next('stop')
+   }
+   break
+ }
+ case 'stop':
+   if(s.elapsed>=1)next('opening')
+   break
+ case 'opening':
+   s.door=Math.min(1,s.door+dt/2.4)
+   if(s.door===1){next(s.arrival?'arrived':'ready');s.arrival=false}
+   break
+ case 'arrived':
+   if(!s.inside&&!inDoorway(s)&&s.elapsed>=5)next(s.station?'shut':'ready')
+   else if(s.inside||inDoorway(s))s.elapsed=0
+   break
+ case 'clear':
+   // 乗客が降りた側が発車し、反対線の別列車が入線する。
+   if(s.elapsed>=18){s.side=-s.side;next('approach')}
+   break
+ case 'approach':
+   if(s.elapsed>=18)next('stop')
+   break
+ }
+}
+// 渡り線の位置は暫定。車内を原点としたまま夢洲の島式ホームを進行左側へ接続する。
+export function alignment(s){
+ if(!s.station||s.phase!=='run')return 0
+ const u=clamp((s.distance-2840)/210,0,1)
+ return 2*track*u*u*(3-2*u)
+}
+export const trainOffset=s=>s.phase==='clear'?-s.side*.45*s.elapsed**2:
+ s.phase==='approach'?s.side*.45*(18-s.elapsed)**2:0
+function passage(s,x,z){
+ const d=z*s.side
+ if(d< -4.61||d>track+1.06)return false
+ if(d>4.61&&d<5.5){
+   if(s.door<1||Math.abs(nearest(x)-x)>.39)return false
+ }
+ if(d>=5.5){
+   const seat=Math.abs(x-nearest(x))>.81
+   const end=Math.abs(x-cars[car(x)])>8.55
+   if(Math.abs(x)>53.96||Math.abs(d-track)>(end?.32:seat?.49:1.06))return false
+ }
+ return true
+}
+function step(s,x,z){
+ const {level,station,ramp}=s
+ if(ramp){
+   if(Math.abs(z-ramp.z)>ramp.w/2-.24)return false
+   if(ramp.n===60&&(Math.abs(z-1.25)<.23||Math.abs(z-4.81)<.23))return false
+   if(x>=ramp.a||x<=ramp.b){s.level=x>=ramp.a?ramp.from:ramp.to;s.ramp=null}
+ }else{
+   for(const r of stairs[station]){
+     if(level!==r.from&&level!==r.to)continue
+     if(x>r.b&&x<r.a&&Math.abs(z-r.z)<r.w/2+.24){
+       if(r.n===60&&(Math.abs(z-1.25)<.23||Math.abs(z-4.81)<.23))return false
+       if(Math.abs(z-r.z)>r.w/2-.24||(r.from===level?s.x<r.a:s.x>r.b))return false
+       s.ramp=r;break
+     }
+   }
+   if(!s.ramp){
+     if(level<2&&banks[station].some(r=>x>r.b-.19&&x<r.a+.19&&Math.abs(z)<r.w/2+.19))return false
+     if(!level){
+       if(Math.abs(x)>(station?60:78)||!passage(s,x,z))return false
+       if(Math.abs(Math.abs(z)-2.36)<.46&&posts.some(p=>Math.hypot(x-p,Math.abs(z)-2.36)<.46))return false
+       if(station&&Math.abs(z)<.48&&[-40,-24,24].some(p=>Math.hypot(x-p,z)<.48))return false
+     }else if(!station){
+       if(level===2){
+         if(x<91.714||Math.abs(z)>8.2)return false
+         if(x>=94.6)s.exit=true
+       }else{
+         if(x< -74||x>95||Math.abs(z)>8.2)return false
+         if(Math.abs(Math.abs(z)-5.8)<.56&&x<68&&Math.abs(x+71-9*Math.round((x+71)/9))<.56)return false
+         if(x>69.7&&x<92&&z< -2)return false
+         if(Math.abs(x-62)<1.02&&Math.abs(z-1.02*Math.round(z/1.02))>.31)return false
+       }
+     }else{
+       if(level===1&&Math.abs(Math.abs(z)-3.6)<.48&&Math.abs(x+53-6*Math.round((x+53)/6))<.48)return false
+       if(level===2&&x<=6.3){
+         if(!s.limit)say(s,'これ以上進めません')
+         s.limit=true;s.returning=true;return false
+       }
+       if(Math.abs(z)>4.35||x>(level===1?50:32)||x< -56)return false
+       if(x>7.5)s.limit=false
+     }
+   }
+ }
+ s.x=x;s.z=z
+ s.inside=s.level===0&&!s.ramp&&z*s.side>5.04
+ return true
+}
+export function move(s,dx,dz){
+ const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.07))
+ for(let i=0;i<n&&!s.exit;i++){
+   const x=s.x+dx/n,z=s.z+dz/n
+   if(!step(s,x,z)&&!step(s,x,s.z))step(s,s.x,z)
+ }
+}

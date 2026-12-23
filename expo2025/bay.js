@@ -219,6 +219,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
   }
   // 最初の鏡に入る物も一緒に準備。実描画と同じ水位、向き、画角。
   function seaVisible(render,p,r=Math.hypot(p.x-10.61,p.z+103.85)){return render&&!(r<96&&p.y<48)}
+  let poolLayer=false
   const draw=(camera,render=true,targetBuffer)=>{
     const p=camera.position,u=light.uniforms
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -284,6 +285,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     surface.visible=false
     pools.water.visible=false
     park.water.visible=false
+    poolLayer=pools.layer.visible
     pools.layer.visible=false
   }
   // 水面は鏡像に入り込まないよう、画面を描く間だけ表示している。
@@ -300,6 +302,10 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     if(!seaVisible(render,camera.position))return null
     reflectView(camera,sea,1.12)
     return new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
+  }
+  draw.photoWater=on=>{
+    surface.visible=pools.water.visible=park.water.visible=on
+    pools.layer.visible=on&&poolLayer
   }
   return draw
 }

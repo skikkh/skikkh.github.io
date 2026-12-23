@@ -4,11 +4,12 @@ const $=q=>document.querySelector(q)
 const hours=h=>Math.max(4,Math.min(21,Math.round(h*4)/4))
 export function skyClock(world,nav,message){
   const sun=$('#daylight'),dream=$('#dream'),popup=$('#weather'),bar=$('#hour'),run=$('#sundown')
+  let realUntil=0
   let ticket=0,hour=12,wet=false,magic=false,flowing=false,count=0
   const limit=Number(bar.max),secondsPerHour=38
   const preset=[]
   function paint(){
-    const clock=clockText(hour)
+    const clock=clockText(realUntil?Math.floor(hour*60+.00001)/60:hour)
     $('#hourValue').textContent=magic?'幻想の夜':clock
     sun.querySelector('span').textContent=magic?'夜景':clock
     sun.querySelector('svg').replaceWith(icon(magic||hour<5.25||hour>=19.25?'moon':wet?'rain':hour<8||hour>=16.5?'sunset':'sun'))
@@ -29,7 +30,7 @@ export function skyClock(world,nav,message){
     popup.hidden=true
     sun.setAttribute('aria-expanded','false')
   }
-  async function change(h=hour,r=wet,m=false,play=false){
+  async function change(h=hour,r=wet,m=false,play=false,dawn=false){
     const token=++ticket
     flowing=false
     try{
@@ -37,6 +38,7 @@ export function skyClock(world,nav,message){
       await world.light.setTime(h,r,m,play)
       if(token!==ticket)return
       hour=h;wet=r;magic=m;flowing=play&&hour<limit&&!magic;count=0
+      realUntil=dawn?hour+189/3600:0
       if(toggle&&!document.body.dataset.act&&nav.spot.index===0&&nav.focus.mode==='air'&&!nav.moved){
         nav.place(m?{...nav.spot,p:[233,134,640],t:[10,111,-20],fov:51}:savedHome)
       }
@@ -55,11 +57,12 @@ export function skyClock(world,nav,message){
     if(!flowing||document.body.dataset.act)return
     count+=dt
     if(count<.045)return
-    hour=Math.min(limit,hour+count/secondsPerHour)
+    hour=Math.min(realUntil||limit,hour+count/(realUntil?3600:secondsPerHour))
+    if(realUntil&&hour>=realUntil){realUntil=0;flowing=false}
     count=0
     world.light.sunlightAt(hour,wet)
     if(hour>=limit)flowing=false
-    if($('#hourValue').textContent!==clockText(hour)||!flowing)paint()
+    if($('#hourValue').textContent!==clockText(realUntil?Math.floor(hour*60+.00001)/60:hour)||!flowing)paint()
   }
   async function init(params){
     const mode=params.get('sun')

@@ -3,6 +3,7 @@ import {eastShuttle} from './bus-east.js'
 import {eastGroups} from './bus-east-group.js'
 import {busStops} from './bus-stops.js'
 import {avenueFittings} from './avenue-fittings.js'
+import {taxiStand} from './taxi-stand.js'
 import {taxiAccess} from './taxi-access.js'
 import {measuredRails} from './outer-detail.js'
 import {streetPosts,pavementOpenings} from './outer-posts.js'
@@ -58,9 +59,10 @@ export function westbound(allowed,gate=false){
 function barriers(){
  const cells=new Map()
  const key=(x,z)=>Math.floor(x/8)+Math.floor(z/8)*512
- function stop(a,b,r){
+ function stop(a,b,r,active){
    const p=b.x-a.x,q=b.z-a.z,len=p*p+q*q,margin=r+.245
    const test=(x,z)=>{
+     if(active&&!active())return false
      x-=a.x;z-=a.z
      const t=len?T.MathUtils.clamp((x*p+z*q)/len,0,1):0
      return (x-t*p)**2+(z-t*q)**2<margin**2
@@ -371,6 +373,7 @@ export function outerWalk(scene,light){
  }
  paving(group,light)
  taxiAccess(group,light,section,at,cones)
+ taxiStand(section,light,cones)
  pavementOpenings(group,light,T,batch)
  section('外周・道路照明柱',streetPosts)
  avenueFittings(section,light)
@@ -449,7 +452,7 @@ export function outerWalk(scene,light){
  return {block,update(p){
    for(const {plot,near,bounds} of plots){
      const r=bounds.distanceToPoint(p)
-     plot.visible=r<440
+     plot.visible=r<440&&(plot.userData.taxiVisible?.()??true)
      near.visible=r<75
      near.userData.westGuideFocus?.update(p,near.visible)
    }

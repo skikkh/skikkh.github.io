@@ -1,3 +1,4 @@
+import {taxiNorth} from './taxi-stand-access.js'
 import {eastApron,approachHeight} from './bus-east-access.js'
 import {releaseChildren} from './detail-assets.js'
 import {iceBlock} from './cool-spot-interior.js'
@@ -253,6 +254,7 @@ export async function terrain(){
   ao.needsUpdate=true
   const index=(x,z)=>Math.round(x*2.5+2048)+4096*Math.round(z*2.5+2048)
   const blocked=(x,z)=>{
+    if(taxiNorth(x,z))return z< -819.2?false:blocks.blocked(index(x,z))
     if(x< -951||(x>790&&!eastApron(x,z))||z< -804||x< -957-(z+337)*.673||z>385||z>202+.292*x-1)return true
     if(x< -815){
       const i=Math.round(x*2.5+2752)+768*Math.round(z*2.5+2048)
@@ -269,7 +271,7 @@ export async function terrain(){
     const i=index(x,z)
     return blocks.blocked(i)
   }
-  const height=(x,z)=>blocks.height(index(x,z))*.1
-  const elevation=(x,z)=>x< -815?westMap[Math.round(x/1.6+688)+192*Math.round(z/1.6+512)]:map[Math.round(x/1.6+512)+1024*Math.round(z/1.6+512)]
+  const height=(x,z)=>z< -819.2&&taxiNorth(x,z)?0:blocks.height(index(x,z))*.1
+  const elevation=(x,z)=>z< -819.2&&taxiNorth(x,z)?0:x< -815?westMap[Math.round(x/1.6+688)+192*Math.round(z/1.6+512)]:map[Math.round(x/1.6+512)+1024*Math.round(z/1.6+512)]
   return {ao,blocked,height,map,elevation,westMap,park,ground:park.ground}
 }

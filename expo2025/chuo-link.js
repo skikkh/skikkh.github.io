@@ -1,0 +1,85 @@
+import {WebGLRenderer} from './lib/three.module.min.js'
+// 地上では乗入口の判定のみ。乗車中も会場のカメラ、地形、復帰位置はそのまま保つ。
+export function chuo(world,canvas,button,ui,stop,clips=null){
+ let ride=null,token=0,pending=false,last=null,railGL=null
+ function releaseRail(){
+   if(!railGL)return
+   const r=railGL
+   railGL=null
+   r.domElement.remove()
+   r.dispose()
+   r.forceContextLoss()
+ }
+ function enterRail(){
+   if(world.renderer.isWebGLRenderer||!world.renderer.device)return
+   const surface=document.createElement('canvas')
+   surface.id='chuoScene'
+   surface.setAttribute('aria-hidden','true')
+   surface.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
+   railGL=new WebGLRenderer({canvas:surface,antialias:true,alpha:false})
+   surface.addEventListener('webglcontextlost',()=>{
+     if(railGL?.domElement===surface){
+       close()
+       ui.message('中央線の表示が中断されました。夢洲駅の入口に戻りました。',5500)
+     }
+   })
+   canvas.after(surface)
+ }
+ function render(still=false){
+   if(!ride)return
+   const r=railGL||world.renderer
+   if(railGL&&!still&&(r.domElement.width!==canvas.width||r.domElement.height!==canvas.height))
+     r.setSize(canvas.width,canvas.height,false)
+   ride.render(r,world.camera.aspect,world.light?.sceneHour)
+ }
+ const label=button.querySelector('span'),time=button.querySelector('small')
+ const entrance={label:'中央線　夢洲駅に入る',dir:-1}
+ function offset({x,z}){
+   const a=x-562.40716,b=z+298.88409
+   return [-a*.773014043528-b*.634388909509,a*.634388909509-b*.773014043528]
+ }
+ function near(aim){
+   if(aim.mode!=='walk')return
+   const [u,v]=offset(aim.base)
+   if(Math.abs(u)<8.2&&v>=-34.6&&v< -26.94)return entrance
+ }
+ function close(){
+   if(!ride&&!pending)return
+   token++;pending=false
+   ride?.dispose();ride=null;last=null;releaseRail()
+   label.textContent=entrance.label;time.textContent=''
+   button.classList.remove('skip')
+   button.classList.add('descending')
+ }
+ function enter(aim){
+   if(ride){ride.act();return}
+   if(pending||!near(aim))return
+   stop()
+   const id=++token
+   pending=true;label.textContent='中央線を準備しています'
+   import('./chuo-view.js').then(({createRide})=>{
+     if(id!==token)return
+     enterRail()
+     ride=createRide(offset(aim.base)[0],(msg,ms)=>ui.message(msg,ms),clips)
+     pending=false
+     button.classList.remove('descending')
+     button.classList.add('skip')
+     ui.message('階段を下りて改札を通り、1番線の開いた扉へ。乗車後に出発できます。',4700)
+   }).catch(()=>{
+     if(id===token){close();ui.message('中央線を読み込めませんでした。駅の入口で再度お試しください。')}
+   })
+ }
+ function tick(dt,dx,dz,speed,now){
+   if(!ride)return pending
+   const text=ride.tick(dt,dx,dz,speed,last==null?dt:Math.min(.32,Math.max(0,now-last)))
+   last=now
+   if(text!==label.textContent)label.textContent=text
+   if(ride.state.exit){
+     stop();close();ui.message('夢洲駅　出入口 1')
+   }
+   return true
+ }
+ return {near,enter,close,tick,entrance,sound:(...args)=>ride?.sound(...args),get active(){return !!ride},
+   stop:()=>ride?.stop(),look:(x,y)=>ride.look(x,y),tap:e=>ride.tap(e,canvas),zoom:d=>ride.zoom(d),
+   render,get renderer(){return railGL||world.renderer}}
+}

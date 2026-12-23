@@ -203,6 +203,7 @@ export function soundfield(player){
        !document.querySelector('dialog[open]')){muter.onclick();e.preventDefault()}
   })
   function hush(){
+    world?.chuo?.sound()
     scenery?.mute()
     falls?.mute()
     voices?.mute();if((scenery||voices||falls)&&!nextStop)nextStop=performance.now()+2100
@@ -244,6 +245,11 @@ export function soundfield(player){
         return
       }
       nextStop=0
+      if(world.chuo?.active){
+        if(scenery||voices||falls)release()
+        world.chuo.sound(ctx,effects,+fx.value/100)
+        return
+      }
       const uniform=world.light.uniforms
       if(+slider.value>0){
         if(!scenery)scenery=shoreMusic(ctx,musicBus,world.terrainMap.height)

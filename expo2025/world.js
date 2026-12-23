@@ -369,6 +369,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const jets=plaza(scene,light,mobile)
   const arch=await cascade(renderer,scene,light,ring,mobile,film)
   const draw=await water(renderer,scene,light,mobile,film,jets,terrainMap.park,arch)
+  Object.assign(post.photo,{water:draw.photoWater,pixelHeight:jets.material.uniforms.pixelHeight,rest:typeof rest==='undefined'?null:rest})
   const dust=stardust(scene,light,jets.material.uniforms.pixelHeight,mobile)
   const shows=performances(scene,light,jets,mobile,film)
 

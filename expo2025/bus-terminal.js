@@ -250,6 +250,9 @@ function line(S,near,face,row){
   const p=at(u,v)
   S.stop(p.x,p.z,c*w+s*d,c*d+s*w)
  }
+ // タクシー上屋は丸灯を専用部材で設置。D列の案内と点字はバス側へ。
+ const taxi=key==='D'&&first===8
+ const rear=taxi?6.23:0
  const edge=1.414,h=t=>3.165+.405*(1-(t/edge)**2)
  // 浅い円弧の折板。D-1～6の発電シート部分は既設のまま。
  for(let i=0;i<n;i++){
@@ -267,8 +270,10 @@ function line(S,near,face,row){
    small(m,dir*1.38,3.035,step,.085,.052,grey)
   }
   box(m,0,2.975,step,.182,.123,silver)
-  box(m,0,2.853,.744,.143,.117,iron)
-  box(m,0,2.788,.697,.116,.018,pale,0,S.led)
+  if(!taxi){
+   box(m,0,2.853,.744,.143,.117,iron)
+   box(m,0,2.788,.697,.116,.018,pale,0,S.led)
+  }
   shadow(m,0,step,2.73,.32,.78)
  }
  for(let j=0;j<=n;j++){
@@ -288,7 +293,7 @@ function line(S,near,face,row){
  }
  // 乗車側と歩行列の間の誘導ブロック。写真で追えるB、C、Dに限る。
  if(key!=='A'){
-  const v=-1.82*side
+  const v=rear-1.82*side
   box(-length/2,v,.011,length,.298,.018,yellow)
   for(const t of [-1.5,-.5,.5,1.5])small(-length/2,v+t*.065,.022,length,.024,.005,0xf7c753)
   const count=Math.round(length/.3)
@@ -315,7 +320,7 @@ function line(S,near,face,row){
   block((l+r)/2,v,r-l,.089)
  }
  for(let i=first;i<=last;i++){
-  const id=key+'-'+i,color=tone(key,i),u=-step*(index+(i-first)*stride),v=-side*.642
+  const id=key+'-'+i,color=tone(key,i),u=-step*(index+(i-first)*stride),v=rear-side*.642
   box(u,v,.962,.914,.889,1.56,color);block(u,v,.93,.9);shadow(u,v,.949,.923,.65,.26)
   box(u,v,.015,.962,.926,.03,grey)
   for(const t of [-1,1]){

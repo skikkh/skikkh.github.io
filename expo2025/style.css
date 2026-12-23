@@ -1398,3 +1398,36 @@ body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
  #mapKey{gap:6px}
  #mapKey span:last-child::before{width:11px}
 }
+
+
+/* 写真の確認 */
+#morePanel #photoShoot{display:flex;justify-content:flex-start;gap:9px;width:100%;min-height:44px;border:1px solid #d6f0ff23;background:#d6f0ff10;border-radius:13px;padding:8px 12px;font-size:13px}
+#photoShoot span{margin-left:auto;color:#c1d8df;font-size:11px}
+#photoShoot svg{color:#bce8ff;width:18px}
+#photoInside{position:absolute;pointer-events:auto;top:var(--top);right:max(var(--edge),env(safe-area-inset-right))}
+@media(max-width:390px){
+ body[data-act] header .tools:has(#photoShow)>#sync{width:5.6em;padding:0}
+ body[data-act] header .tools:has(#photoShow)>#sync svg{display:none}
+}
+#photoPreview{width:min(94vw,940px);background:#0c2433;color:#f7fcff;padding:14px;letter-spacing:.02em}
+#photoPreview::backdrop{backdrop-filter:none;-webkit-backdrop-filter:none;background:#02141eca}
+#photoPreview .photoBar,#photoPreview .photoActions{display:flex;align-items:center;gap:12px}
+#photoPreview span,#photoPreview p{color:#c9e3ee;font-size:13px}
+#photoPreview p{margin:10px 4px;line-height:1.45}
+#photoPreview img{display:block;width:100%;height:auto;max-height:calc(90dvh - 186px);min-height:90px;object-fit:contain;background:#051723;border-radius:12px;-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+#photoPreview button,#photoPreview a{display:flex;align-items:center;justify-content:center;min-height:44px;padding:0 18px;background:#ffffff20;border-radius:24px;color:inherit;text-decoration:none;font-size:14px}
+#photoPreview .photoBar{margin-bottom:10px}
+#photoPreview .photoBar button{margin-left:auto}
+#photoPreview .photoActions{justify-content:center}
+#photoPreview a{background:#c5f5ec;color:#123344;font-weight:650}
+@media(max-height:480px),(max-width:360px){
+ #photoPreview{padding:9px}
+ #photoPreview .photoBar{gap:6px;font-size:14px;margin-bottom:4px}
+ #photoPreview span,#photoPreview p{font-size:11px}
+ #photoPreview p{margin:4px}
+ #photoPreview img{max-height:calc(90dvh - 156px)}
+}
+
+body:is([data-act="fire"],[data-act="drone"]) #viewer :is(#photoShow,#photoShoot,#photoInside,#photoFlight),
+body:not(.vtol) #photoFlight{display:none!important}
+.vtol #viewer #photoFlight{display:inline-flex}
