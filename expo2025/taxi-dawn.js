@@ -33,11 +33,13 @@ export function taxiDawn({scene,light}){
    const t=clock.magic?21*3600:time
    if(t===prev&&summer===prior)return
    prior=summer
+   light.taxiMotion=false
    light.summerDrop=summer&&t>=6.5*3600&&t<7*3600
    prev=t
    for(let k=0;k<gates.length;k++){
      if(summer&&!gates[k].first){open[k](1,false);continue}
      const p=summer?summerRoute():gates[k],sec=t-3600*p.open
+     if(sec>=0&&sec<=3.6)light.taxiMotion=true
      open[k](opening(sec),p.first||(sec>=-2700&&sec<7200))
      if(sec<(p.full?-2800:p.first?-500:-2700)||sec>p.runs.at(-1).offset+p.endTime)continue
      const [lo,hi]=active(p,sec)
@@ -51,6 +53,7 @@ export function taxiDawn({scene,light}){
          cars=fleet(vehicles,light,288)
          adaptVolumes(vehicles)
        }
+       if(a.speed>.002||(a.door>0&&a.door<1))light.taxiMotion=true
        cars.put(a,i)
      }
    }

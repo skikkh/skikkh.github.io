@@ -11,7 +11,7 @@ export function finish(renderer,camera,light,mobile,film){
   const ao=new T.WebGLRenderTarget(1,1,{depthBuffer:false})
   const fog=new T.WebGLRenderTarget(1,1,{type,depthBuffer:false})
   const landing=new T.Vector4(0,0,0,0)
-  const uniforms={walkLight:{value:0},landing:{value:landing},...light.uniforms,adaptation:{value:0},lens:{value:0},exposure:{value:adapted[0].texture},eye:{value:camera.matrixWorld},mist:{value:fog.texture},mistSize:{value:new T.Vector2()},image:{value:rt.texture},depthMap:{value:rt.depthTexture},occlusion:{value:ao.texture},nearFar:{value:new T.Vector2()},size:{value:new T.Vector2()},projection:{value:new T.Vector2()},principal:{value:new T.Vector2()},sunUV:{value:new T.Vector3()},night:light.uniforms.night,fire:light.uniforms.fire,dream:light.uniforms.dream,dusk:light.uniforms.dusk,focus:{value:new T.Vector2()}}
+  const uniforms={taxiMotion:{value:0},walkLight:{value:0},landing:{value:landing},...light.uniforms,adaptation:{value:0},lens:{value:0},exposure:{value:adapted[0].texture},eye:{value:camera.matrixWorld},mist:{value:fog.texture},mistSize:{value:new T.Vector2()},image:{value:rt.texture},depthMap:{value:rt.depthTexture},occlusion:{value:ao.texture},nearFar:{value:new T.Vector2()},size:{value:new T.Vector2()},projection:{value:new T.Vector2()},principal:{value:new T.Vector2()},sunUV:{value:new T.Vector3()},night:light.uniforms.night,fire:light.uniforms.fire,dream:light.uniforms.dream,dusk:light.uniforms.dusk,focus:{value:new T.Vector2()}}
   const highlights=Array.from({length:5},()=>new T.WebGLRenderTarget(1,1,{depthBuffer:false}))
   highlights.forEach((target,i)=>uniforms['glow'+i]={value:target.texture})
   const quad=new T.PlaneGeometry(2,2)
@@ -40,6 +40,7 @@ export function finish(renderer,camera,light,mobile,film){
   const offsets=[-1,-3,1,3,5,-7,-5,7,-7,-1,7,1,-3,5,3,-5]
   let phase=0,weight=0,temporal=false,centerX=0,centerY=0,previousSun=-9,lastFocal=0,lastOffsetX=0,lastOffsetY=0,rest=0
   function begin(action,low,newReflection){
+    uniforms.taxiMotion.value=light.taxiMotion?1:0
     const lines=!film&&!action&&uniforms.lens.value<.001
     temporal=lines&&!low
     const mat=camera.projectionMatrix.elements
@@ -186,10 +187,10 @@ export function finish(renderer,camera,light,mobile,film){
     uniform sampler2D prior;
     uniform mat4 viewChange;
     uniform vec2 subpixel;
-    uniform float cycle;
+    uniform float cycle,taxiMotion;
     // 前の視点に投影し、手前に現れた建物や大きな視点移動には履歴を持ち越さない。
     vec3 stabilize(vec3 c,float depth,float contrast,float alive){
-      if(cycle<=0.)return c;
+      if(cycle<=0.||alive>1.5)return c;
       vec3 ray=point(v-subpixel/size,depth);
       vec4 clip=viewChange*vec4(ray,1.);
       vec2 old=.5+.5*clip.xy/max(clip.w,.0001);
@@ -198,6 +199,8 @@ export function finish(renderer,camera,light,mobile,film){
       float shift=length(delta);
       if(shift<.012)old=v;
       vec4 prev=texture2D(prior,old);
+      // 直前に車や遮断棒があった画素は、新しく現れた路面や空で上書きする。
+      if(prev.a<.0019&&depth>.08)return c;
       float dz=abs(log2(1.+max(.0,clip.w))/13.-prev.a);
       float occlusion=smoothstep(.005,.019,dz)*smoothstep(.07,1.16,shift);
       // 再投影で生じる線幅の拡大を、移動量が画素の端数になる軸で補う。
@@ -334,8 +337,15 @@ export function finish(renderer,camera,light,mobile,film){
       float encodedDepth=cycle<0.?1.:log2(1.+d)/13.;
       // X02の落水は毎コマ移動する。水の通る不透明な膜だけ、保存した履歴の重みを抑える。
       float moving=0.;
-      if(frame.a<.985&&cycle>.0){
+      if(frame.a<.985&&cycle>=.0){
         vec3 world=(eye*vec4(point(uv,d),1.)).xyz;
+        // 西の乗降場、観光外周道路、南高架橋。開門か車両の移動中だけ有効。
+        // 不透明の車体と棒の印を、4標本のうち1標本だけが当たる輪郭でも拾う。
+        if(taxiMotion>.5&&frame.a<.81&&world.y>-.5&&world.y<12.8&&
+          (world.x>490.||world.z< -245.)){
+          moving=2.;
+          encodedDepth=0.;
+        }
         vec2 local=abs(world.xz-vec2(19.184,51.502));
         if(world.y>.02&&world.y<12.34&&local.x<27.8&&local.y<23.8)
           moving=1.-smoothstep(.28,.985,frame.a);

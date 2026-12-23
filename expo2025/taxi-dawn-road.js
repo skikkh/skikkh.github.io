@@ -152,6 +152,8 @@ export function closure(group,light,p){
  box(arm,length,0,0,.04,.106,.078,0xe5ae12)
  const beam=arm.finish(root,light,'黄色い遮断棒',true)
  beam.position.set(start,y,-.205)
+ // 不透明な車と遮断棒にだけ、前フレームを残さないための印を付ける。
+ beam.material.fragmentShader=beam.material.fragmentShader.replace('vec4(clamp(haze(result,P),0.,16.),1.)','vec4(clamp(haze(result,P),0.,16.),0.)')
  return (t,visible=true)=>{
    root.visible=visible
    beam.rotation.z=t*1.53589

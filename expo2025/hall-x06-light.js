@@ -227,7 +227,11 @@ void main(){
   // 大窓。外からは昼に空と広場が強く映り、館内からは淡い色硝子として抜ける。
   vec2 q=planAt(P),w=planAt(cameraPosition)-${v2(windowRoom.c)};
   float outside=step(2.5,dot(w,${v2(windowRoom.e)}));
-  vec3 mirror=b.y>.02?atmosphere(b)*.62:mix(vec3(.27,.255,.235),vec3(.2,.23,.26),smoothstep(-.35,.02,b.y))*day;
+  // 映り込みは空、広場の並木、舗装の三層。並木の上端は不ぞろいにして、地平線の直線を見せない。
+  float tree=.05+.13*cloudy(vec2(atan(b.x,b.z)*6.,2.));
+  vec3 mirror=mix(vec3(.27,.255,.235),vec3(.19,.2,.2),smoothstep(-.3,-.03,b.y))*day;
+  mirror=mix(mirror,vec3(.075,.1,.085)*(.7+.6*noise(vec2(atan(b.x,b.z)*60.,b.y*50.)))*day,smoothstep(-.05,.0,b.y));
+  mirror=mix(mirror,atmosphere(normalize(vec3(b.x,max(b.y,.03),b.z)))*.62,smoothstep(tree-.025,tree+.03,b.y));
   float a=mix(.13,mix(.64,.1,max(night,after)),outside)+fres*.6;
   gl_FragColor=vec4(haze(mix(vec3(.02,.032,.04)*day,mirror,sat(fres*1.6+outside*.44)),P),sat(a));return;
  }

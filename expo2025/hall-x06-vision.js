@@ -124,7 +124,7 @@ void main(){
  if(captureFloor> -19.)discard;
  vec3 d=normalize(P-cameraPosition),c=vec3(0.);
  if(scenes.x>.001){
-  float u=d.y*.5+.5;vec3 water=mix(vec3(.004,.05,.17),vec3(.008,.17,.46),smoothstep(.1,.6,u));water=mix(water,vec3(.02,.5,.82),smoothstep(.6,.98,u));
+  float u=d.y*.5+.5;vec3 water=mix(vec3(.006,.1,.29),vec3(.012,.25,.56),smoothstep(.1,.6,u));water=mix(water,vec3(.02,.5,.82),smoothstep(.6,.98,u));
   vec2 s=d.xz/max(d.y,.14);water+=vec3(.12,.4,.5)*pow(1.-abs(sin(s.x*2.6+time*.4+noise(s*1.7+time*.2)*4.)),4.)*smoothstep(.7,.95,u);
   vec2 to=normalize(centre-cameraPosition.xz+vec2(1e-4)),side=vec2(-to.y,to.x);float ahead=dot(to,d.xz),x=dot(side,d.xz)/max(ahead,.05);
   water+=vec3(.03,.42,.55)*exp(-x*x*22.)*step(.02,ahead)*smoothstep(-.12,.5,d.y)*(.45+.55*noise(vec2(x*60.,d.y*50.-time*1.6)));

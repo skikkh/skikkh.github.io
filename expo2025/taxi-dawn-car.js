@@ -101,6 +101,8 @@ export function fleet(group,light,limit){
  const pieces=taxi(),items=[]
  const coat=light.material(10,null,[1,1,1],true)
  const lamp=light.material(10,null,[1,1,1],true)
+ // 車体、ドア、ランプ、タイヤ。接地影には印を付けない。
+ for(const mat of [coat,lamp])mat.fragmentShader=mat.fragmentShader.replace('vec4(clamp(haze(result,P),0.,16.),1.)','vec4(clamp(haze(result,P),0.,16.),0.)')
  lamp.fragmentShader=lamp.fragmentShader.replace('if(any(isnan(result))',
    'result+=col*(.49+1.36*power);\n  if(any(isnan(result))')
  function part(shape,name,material=coat,n=1){
