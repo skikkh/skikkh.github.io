@@ -62,8 +62,8 @@ function build(scene,light,ground){
     pipe([x,top-.196,z],[x,top,z],.048,0xe9e6de,'小径灯',24)
     collide([x-.016,z],[x+.016,z],.093)
   }
-  // 壁の丸い換気口。前の円板・上半分の筒・下側の暗い開口と桟・壁の輪からなる。中心は写真2枚の視線の交点、壁からの出は17cm。
-  for(const [x,y,z,nx,nz]of [[-224.000,1.104,81.672,.795,-.607],[-224.000,.831,81.672,.795,-.607],[-233.914,2.170,82.108,-.261,.9654],[-227.919,2.310,86.347,-.795,.607]]){
+  // 壁の丸い換気口5個。前の円板・上半分の筒・下側の暗い開口と桟・壁の輪からなる。中心は写真の視線の交点、壁からの出は17cm。西棟の東面の1個はb01だけに写る。
+  for(const [x,y,z,nx,nz]of [[-224.000,1.104,81.672,.795,-.607],[-224.000,.831,81.672,.795,-.607],[-233.914,2.170,82.108,-.261,.9654],[-227.919,2.310,86.347,-.795,.607],[-230.531,2.190,78.714,.9654,.261]]){
     const pt=(a,r,d)=>{const u=Math.cos(a)*r;return [x+nx*d+nz*u,y+Math.sin(a)*r,z+nz*d-nx*u]},mid=d=>pt(0,0,d)
     pipe(mid(-.03),mid(.020),.117,0x8f959a,'鋼板',32);pipe(mid(.018),mid(.150),.086,0x17191c,'普通',24)
     pipe(mid(.156),mid(.170),.119,0xb4babf,'鋼板',36)
@@ -79,13 +79,20 @@ function build(scene,light,ground){
   function mount(f,u,h,len,r){
     pipe(point(f(u,0),h),point(f(u,len),h),r,0xb4b2ad,'鋼板',8)
   }
-  for(const v of [-.16,.58]){
-    for(const h of [.91,1.46])mount(front,v,h,.056,.012)
-    pipe(point(front(v,.055),.886),point(front(v,.055),1.484),.015,0xc7c0b5,'鋼板',8)
-    mount(front,v,.813,.016,.027)
+  // 車いす室の戸。茶灰の縦棒を細い腕2本で支える取っ手と錠。二枚とも中央の袖壁の側に付く。戸の外の上隅に小さな表示器。竣工写真b04
+  for(const v of [-.158,.733]){
+    const lock=v<0?v-.027:v+.027
+    kit.strip(front(v-.0105,.066),front(v+.0105,.066),.866,1.459,.016,0x6e655b)
+    for(const h of [.954,1.371])mount(front,v,h,.062,.0055)
+    mount(front,lock,.827,.018,.014)
   }
-  for(const v of [-1.253,1.672])
-    kit.strip(front(v-.042,.187),front(v+.042,.187),1.995,2.124,.064,0xaaa8a1,'鋼板')
+  for(const v of [-1.080,1.715])
+    kit.strip(front(v-.042,.196),front(v+.042,.196),2.028,2.143,.064,0xaaa8a1,'鋼板')
+  // 石の庭に面した個室3つの戸の引手と錠。竣工写真b02
+  for(const u of [2.031,1.030,.030]){
+    const wall=(t,d)=>at(-226.365,83.47,.795,-.607,t,-1.772-d)
+    kit.strip(wall(u-.039,.006),wall(u+.039,.006),.862,1.115,.012,0x74787e);const [x,z]=wall(u,0),[c,e]=wall(u,.012);pipe([x,.791,z],[c,.791,e],.016,0xb4b7ba,'鋼板',16)
+  }
   for(const u of [-.939,.052,1.042,2.032]){
     kit.strip(garden(u-.022,.018),garden(u+.022,.018),.928,1.177,.038,0x73716e,'鋼板')
     mount(garden,u,.856,.022,.026)
@@ -155,10 +162,10 @@ function build(scene,light,ground){
     k.person(-.027,0,.100,false);k.person(.027,0,.100,true);k.move(0,-.123,wash);k.bar([-.080,-.208],[.080,-.208],.009);k.bar([-.024,-.224],[.024,-.224],.003)
   })
   sign(south(-2.289,1.744,.134),.607,.795,k=>{k.person(-.022,0,.100,false);k.bar([.012,.042],[.012,-.046],.004);k.arc(.026,-.032,.012,.006,0,Math.PI*2,12);k.bar([.026,.036],[.026,-.018],.010);k.bar([-.088,-.109],[.088,-.109],.010)})
-  for(const u of [2.316,1.330,.345]){
-    const [x,z]=at(-226.365,83.47,.795,-.607,u,-1.776);sign([x,1.598,z],-.607,-.795,k=>{k.person(0,0,.135,true);k.move(0,-.165,wash);k.bar([-.036,-.262],[.036,-.262],.008)})
+  for(const u of [2.395,1.393,.395]){
+    const [x,z]=at(-226.365,83.47,.795,-.607,u,-1.776);sign([x,1.537,z],-.607,-.795,k=>{k.person(0,0,.105,true);k.move(0,-.132,wash);k.bar([-.032,-.225],[.032,-.225],.007)})
   }
-  for(const v of [1.172,-.50]){const [x,z]=front(v,.004);sign([x,1.588,z],-.9654,-.261,k=>{
+  for(const v of [1.128,-.504]){const [x,z]=front(v,.004);sign([x,1.606,z],-.9654,-.261,k=>{
     k.chair(0,0,.104);k.person(-.058,-.123,.052,true);k.person(.004,-.123,.052,false);k.person(.026,-.123,.052,true);k.chair(.090,-.123,.054)
     k.bar([-.062,-.202],[.104,-.202],.013);k.bar([-.062,-.215],[.104,-.215],.003);k.bar([.002,-.224],[.044,-.224],.004);k.bar([-.034,-.238],[.076,-.238],.005)
   })}
@@ -172,6 +179,13 @@ function build(scene,light,ground){
     line(.118,.140,1.250,1.319,.006,0xc3c6c9,'鋼板')
     const [a,b]=wall(.131,0),[c,e]=wall(.131,.014);pipe([a,.829,b],[c,.829,e],.017,0xb9bdc1,'鋼板',20)
     const [x,z]=wall(-.722,.0035);sign([x,2.240,z],.261,-.9654,k=>k.text('EPS',0,0,.023,.029,.0042))
+  }
+  // 西棟の東の壁の細い点検戸。石Dの脇。縦の縁・丁番3個・錠は竣工写真b01。下端は砕石に隠れて読めないため、縦の線だけを示す。
+  {
+    const wall=(v,d)=>at(-232.295,79.76,.9654,.261,1.430+d,v),line=(a,b,y0,y1,d,c)=>kit.strip(wall(a,d/2),wall(b,d/2),y0,y1,d,c)
+    line(-1.590,-1.580,.30,2.292,.003,0x14171b);line(-2.075,-2.065,.30,2.292,.003,0x14171b);line(-2.075,-1.580,2.292,2.310,.018,0x5d636b)
+    for(const y of [.60,1.25,1.96]){const [x,z]=wall(-2.062,.008);pipe([x,y-.060,z],[x,y+.060,z],.0085,0xb9bdc1,'鋼板',12)}
+    const [a,b]=wall(-1.632,0),[c,e]=wall(-1.632,.014);pipe([a,.555,b],[c,.555,e],.017,0xb9bdc1,'鋼板',20)
   }
   {const [x,z]=at(-232.295,79.76,.9654,.261,-1.440-.0035,2.046);sign([x,.362,z],-.9654,-.261,k=>k.text('Takara standard',0,0,.0265,.0262,.0052),0xaeb3b8)}
   // 壁の上端の水切りの切欠き3か所。外板の抜けは外壁の仕上げで作り、ここでは底と両脇の小口だけを張る。
@@ -215,16 +229,28 @@ export const zannen={build,...rockMask,cut:clearShell,groups:[73],finish:`
         bool side=abs(facing.x)>abs(facing.y);
         float along=side?local.y:local.x,aa=max(fwidth(along),.0006),seam=9.;
         if(!first&&side)seam=abs(fract((along-.030)/.827)-.5)*.827;
-        else if(first&&side&&facing.x>0.)seam=min(abs(along-2.355),abs(fract((along-1.98)/.849+.5)-.5)*.849);
-        else if(first&&side)seam=P.y>2.235||along>1.7?min(min(abs(along+1.072),abs(along+.073)),min(min(abs(along-.646),abs(along-1.594)),abs(along-2.461))):9.;
+        else if(first&&side&&facing.x>0.)seam=min(abs(along-2.355),abs(fract((along-1.98)/.860+.5)-.5)*.860);
+        else if(first&&side)seam=P.y>2.235||along>1.7?min(min(abs(along+.988),abs(along+.031)),min(min(abs(along-.649),abs(along-1.614)),abs(along-2.461))):9.;
         else if(first&&facing.y<0.)seam=min(P.y>2.30||P.y<.665?min(abs(along-.21),abs(along+.855)):9.,min(abs(along-.398),abs(along+1.010)));
         else if(first)seam=abs(along+.660);
         float lit=smoothstep(.0,.30,lightAt(P,n)),day=(1.-night)*(1.-after);
         vec3 plate=vec3(.395,.408,.430)*(.97+.05*sampleGrit.r),mirror=reflect(-view,n);
-        // 日陰では空と砕石の照り返しを受ける
-        base=plate*mix(vec3(1.),mix(vec3(1.60,1.48,1.58),vec3(.93,.96,1.06),lit),day);
-        float graze=pow(1.-clamp(dot(view,n),0.,1.),3.);
-        base+=day*(1.-.7*lit)*vec3(.12,.15,.19)*graze*smoothstep(-.05,.30,mirror.y);
+        // 屋根の外形（楕円で近似）。壁の前が屋根の下かどうかと、映り込む先が屋根の陰かどうかを見る
+        mat2 span=mat2(-.5286,.8489,-.8489,-.5286);
+        vec2 own=(P.xz+n.xz*.30-vec2(-228.475,79.889))*span/vec2(4.562,4.119);
+        float shelter=1.-smoothstep(-.10,.16,length(own)-1.);
+        // 日陰では空と砕石の照り返しを受けて青く明るむ。屋根の下は暗い
+        base=plate*mix(vec3(1.),mix(mix(vec3(1.55,1.44,1.54),vec3(.86,.84,.90),shelter),vec3(.93,.96,1.06),lit),day);
+        if(dist<120.){
+          // ほうろうのつや。視線の先の砕石・空・屋根裏を、離れるほどぼかして映す
+          float down=1.-smoothstep(-.05,.05,mirror.y),reach=min(mix((2.95-P.y)/max(mirror.y,.03),(P.y-.20)/max(-mirror.y,.03),down),24.);
+          vec2 land=P.xz+mirror.xz*reach+down*sun.xz/max(sun.y,.2)*2.8*(1.-after);
+          land=(land-vec2(-228.475,79.889))*span/vec2(4.562,4.119);
+          float soft=.05+.035*reach,hid=1.-smoothstep(-soft,soft,length(land)-1.);
+          vec3 seen=mix(mix(vec3(.74,.80,.90),vec3(.05,.055,.065),hid),mix(vec3(.80,.81,.84),vec3(.20,.22,.26),hid),down);
+          float face=clamp(dot(view,n),0.,1.),shine=sqrt(.05+.95*pow(1.-face,5.));
+          base+=day*(shine-.20)*1.25*seen*(1.-.6*lit);
+        }
         float wallPowerS72=duration();
         if(wallPowerS72>.001&&dist<90.){
           vec3 glow=vec3(0.);

@@ -1,6 +1,7 @@
 import {hallVisits} from './hall-visits.js'
 export function openHalls(){return hallVisits(new Map([
   ['0',[{code:'E03',load:()=>import('./hall-e03.js')}]],
+  ['1',[{code:'B1-1',load:()=>import('./saigon-visit.js')}]],
   ['3',[{code:'B3-0',load:()=>import('./market-west-visit.js')}]],
   ['4',[{code:'C04',load:()=>import('./hall-c04.js')}]],
   ['17',[{code:'C03',load:()=>import('./hall-c03.js')}]],

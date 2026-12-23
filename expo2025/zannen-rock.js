@@ -126,13 +126,13 @@ export function rockLane(x,z){
 // 割れ目: 折れ線 [x,y,z,幅]。幅0は区切り
 // 穴: 四角い矢穴。[中心, 幅, 高さ, 深さ]
 const looks={
-  A:{base:0x9a8f82,dark:0x7a7068,pale:0xb6aea3,rough:.008,streak:.18,band:.03,fleck:.46,bump:1,
+  A:{base:0x9e9080,dark:0x7d7167,pale:0xb8aea1,rough:.008,streak:.18,band:.03,fleck:.36,bump:1,calm:.50,
     cracks:[[-225.284,1.751,77.701,.0028],[-225.243,1.622,77.612,.0032],[-225.219,1.535,77.558,.0026]],marks:[
     [-225.49,1.32,78.27,.15,.62,0x967a58,.55,.006],[-225.26,1.32,77.74,.14,.28,0x957653,.50,.006],[-225.37,2.14,77.72,.30,.18,0x978062,.45,.007],
     [-225.17,1.27,77.42,.25,.42,0xb0b0ae,.66,.009],[-225.30,2.22,77.47,.19,.11,0xaeaca8,.50,.009],[-225.39,1.65,78.06,.12,.11,0xaaa8a4,.50,.008],
     [-225.23,.76,77.83,.29,.23,0x574a42,.70,.007],[-225.95,.92,77.08,.13,.28,0x6a6461,.55,.009],[-225.22,1.82,77.52,.17,.10,0x6a5f57,.50,.008],[-225.26,.77,77.94,.05,.035,0xb7a690,.6,.005],
     [-226.19,1.58,77.05,.55,.75,0x918a82,.4,.009],[-225.62,2.55,77.75,.9,.10,0xb7b2a8,.45,.012]]},
-  B:{base:0xa09484,dark:0x787169,pale:0xbab4a9,rough:.007,streak:.14,band:.03,fleck:.48,bump:.9,
+  B:{base:0xa6957f,dark:0x7e7165,pale:0xbdb4a5,rough:.007,streak:.14,band:.03,fleck:.36,bump:.95,calm:.45,
     marks:[
     [-223.64,1.76,80.03,.36,.36,0xaaa8a4,.70,.024],[-223.44,.89,80.01,.30,.46,0x6c6966,.62,.009],[-223.91,1.10,79.35,.36,.75,0x9a876d,.50,.005],
     [-223.72,1.38,79.52,.21,.055,0xc8b69e,.62,.014],[-223.81,1.89,79.67,.06,.03,0x8f6450,.60,.006],[-223.58,1.54,79.91,.06,.045,0xb58a78,.60,.012],
@@ -144,7 +144,7 @@ const looks={
     [-233.06,2.22,75.95,.075,.075,0x84694c,.85,.005],[-232.83,2.25,75.95,.035,.03,0x9c8058,.8,.005],[-232.71,2.30,75.96,.035,.03,0x9c8058,.7,.005],[-232.92,1.76,75.96,.045,.045,0xa58a62,.7,.005],[-233.10,1.75,75.94,.05,.035,0x9c8058,.75,.005],[-232.57,.67,76.18,.09,.16,0xa08660,.6,.006]],
     cracks:[[-232.570,1.454,76.126,.0016],[-232.836,1.420,76.009,.0022],[-233.054,1.290,75.967,.0014],[0,0,0,0],[-233.335,.700,75.930,.0024],[-233.393,.748,76.129,.0016]],
     rows:[{knot:44,way:1,at:[2.453,2.326,2.178,2.024,1.885,1.731,1.579,1.456,1.266,1.118,.953,.797,.669,.541,.386,.295],w:.092,h:.036,d:.030,rust:1}]},
-  D:{base:0xaba497,dark:0x736c66,pale:0xcac5bb,rough:.008,streak:.55,band:.16,fleck:.40,bump:.8,marks:[
+  D:{base:0xaba497,dark:0x736c66,pale:0xcac5bb,rough:.008,streak:.45,band:.14,fleck:.38,bump:.8,calm:.7,marks:[
     [-230.62,.75,76.36,.10,.34,0x4a4644,.95,.007],[-230.59,1.15,76.39,.13,.22,0x6d645c,.7,.007],[-230.43,.93,76.38,.05,.65,0x927a5e,.55,.006],
     [-230.14,1.25,76.44,.36,.65,0x8d8782,.6,.010],[-230.77,2.24,76.53,.45,.24,0xb5b1a6,.55,.012],[-231.20,1.57,76.70,.24,.95,0x9d9a96,.6,.012],[-231.11,1.89,76.54,.10,.10,0x9c7d58,.5,.008]]},
   E:{base:0x8d8176,dark:0x655d58,pale:0xa89f95,rough:.010,streak:.2,band:.06,fleck:.46,bump:.8,
@@ -214,7 +214,7 @@ function*stone(name,columns,lines,fine){
     let rough=look.rough
     const spread=fbm(q[0]*1.7,q[1]*1.7,q[2]*1.7,4),fleck=fbm(q[0]*6.3+9,q[1]*6.3,q[2]*6.3,3)
     const run=noise(q[0]*7.3,q[1]*.8,q[2]*7.3)*look.streak+noise(q[0]*1.6,q[1]*27,q[2]*1.6)*look.band*2
-    const tone=clamp(.5+spread*.62+fleck*.24-run*.5,0,1)
+    const calm=look.calm??1,tone=clamp(.5+(spread*.62+fleck*.24)*calm-run*.5,0,1)
     const t=[0,1,2].map(m=>tone<.42?mix(dark[m],base[m],tone/.42):mix(base[m],pale[m],(tone-.42)/.58*.62))
     for(const [x,y,z,rx,ry,hex,power,r]of look.marks){
       const s=Math.hypot((q[0]-x)/rx,(q[1]-y)/ry,(q[2]-z)/rx)+.42*fleck+.24*spread
@@ -425,7 +425,7 @@ const helpers=`
   float rkGrain(vec3 p,float f){float l=log2(f),e=floor(l),k=exp2(e);return mix(rkNoise(p*k+11.),rkNoise(p*k*2.+11.),l-e);}
 `
 const stains=`
-  uniform vec4 spotAt[16];uniform vec4 spotInk[16];uniform float spotPower[16];uniform vec4 crackAt[12];uniform vec2 skin;
+  uniform vec4 spotAt[16];uniform vec4 spotInk[16];uniform float spotPower[16];uniform vec4 crackAt[12];uniform vec3 skin;
 `
 function finish(mat,body,flood=1,extra=''){
   const f=mat.fragmentShader
@@ -450,8 +450,8 @@ const granite=`
     for(int i=0;i<16;i++){
       vec4 a=spotAt[i];if(a.w<=0.)break;
       vec3 d=(P-a.xyz)/vec3(a.w,spotInk[i].w,a.w);float s=dot(d,d);if(s>2.9)continue;
-      s=sqrt(s)+.45*big+.34*mid+.30*fine+.14*pit;
-      tone=mix(tone,spotInk[i].rgb*(1.+.5*mid)*hole,spotPower[i]*(1.-smoothstep(.60,1.02,s)));
+      s=sqrt(s)+.45*big+(.44*mid+.38*fine+.16*pit)*(1.-.72*smoothstep(.10,.28,a.w));
+      tone=mix(tone,spotInk[i].rgb*(1.+.5*mid)*hole,spotPower[i]*(1.-smoothstep(mix(.60,.35,smoothstep(.10,.28,a.w)),1.02,s)));
     }
     float gap=0.;
     if(crackAt[0].w>0.&&dist<26.){
@@ -466,11 +466,11 @@ const granite=`
     }
     float speck=clamp(.95/pix,12.,210.),mica=rkGrain(q,speck),felt=rkGrain(q.zxy+3.,speck*.42),strong=mix(.30,1.,smoothstep(24.,105.,speck));
     // 凹凸の高さから面の傾きを作る
-    float h=(mid*.030*v1+fine*.0155*v2+pit*.0068*v3)*skin.y-gap*.010;
+    float h=(mid*.030*v1+fine*.0155*mix(.25,1.,skin.z)*v2+pit*mix(.0092,.0068,skin.z)*v3)*skin.y-gap*.010;
     vec3 r1=cross(dy,n),r2=cross(n,dx);float det=dot(dx,r1);
     if(dist<40.)n=normalize(abs(det)*n-(det<0.?-1.:1.)*(dFdx(h)*r1+dFdy(h)*r2)*(1.-smoothstep(22.,40.,dist)));
-    float hollow=clamp((.42*mid*v1+.80*fine*v2+.85*pit*v3)*skin.y,-.5,.5);
-    base=tone*(1.+.24*big)*(1.+.50*hollow);
+    float hollow=clamp((.42*skin.z*mid*v1+.80*skin.z*fine*v2+mix(.80,.85,skin.z)*pit*v3)*skin.y,-.5,.5);
+    base=tone*(1.+.24*skin.z*big)*(1.+.50*hollow);
     base*=1.-skin.x*strong*.74*smoothstep(.135,.27,-mica);
     base*=1.+skin.x*strong*.24*smoothstep(.02,.26,mica)+.24*strong*felt;
     base*=1.-.66*gap;
@@ -554,7 +554,7 @@ export function rockGarden(scene,light){
     m.uniforms.spotInk={value:fill(16,i=>v(marks[i]?[...rgb(marks[i][5]),marks[i][4]]:[0,0,0,1]))}
     m.uniforms.spotPower={value:fill(16,i=>marks[i]?.[6]||0)}
     m.uniforms.crackAt={value:fill(12,i=>v(cracks[i]||[0,0,0,0]))}
-    m.uniforms.skin={value:new T.Vector2(look?.fleck??.6,look?.bump??.8)}
+    m.uniforms.skin={value:new T.Vector3(look?.fleck??.6,look?.bump??.8,look?.calm??1)}
     return m
   }
   const mesh=(parts,mat,name)=>{const m=new T.Mesh(geometry(parts),mat);m.name=name;m.castShadow=m.receiveShadow=true;group.add(m);return m}
