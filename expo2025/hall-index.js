@@ -3,10 +3,12 @@ export function openHalls(){return hallVisits(new Map([
   ['0',[{code:'E03',load:()=>import('./hall-e03.js')}]],
   ['4',[{code:'C04',load:()=>import('./hall-c04.js')}]],
   ['17',[{code:'C03',load:()=>import('./hall-c03.js')}]],
+  ['25',[{code:'L05',load:()=>import('./hall-l05.js')}]],
   ['29',[{code:'W02',load:()=>import('./hall-w02.js')},{code:'W03',load:()=>import('./hall-w03.js')}]],
   ['30',[{code:'W04',load:()=>import('./hall-w04.js')}]],
   ['31',[{code:'C13',load:()=>import('./hall-c13.js')}]],
   ['46',[{code:'E05',load:()=>import('./hall-e05.js')},{code:'E06',load:()=>import('./hall-e06.js')}]],
   ['48',[{code:'P28',load:()=>import('./hall-p28.js')}]],
+  ['53',[{code:'X03',load:()=>import('./hall-x03.js')}]],
   ['69',[{code:'S20',load:()=>import('./hall-s20.js')}]]
 ]))}
