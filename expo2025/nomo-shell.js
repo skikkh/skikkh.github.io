@@ -1,5 +1,6 @@
 // ノモの国。北面と西面。GBRC 2025年10月号 p.35-39 図2～5、11、写真4、6、会場の点群と外形を併用。
 import * as T from './lib/three.module.min.js'
+import {eaveCut} from './nomo-lower.js'
 const prepared=new WeakMap()
 export function nomoShell(meshes,light){
  const base=meshes.find(m=>m.userData.label==='3-46-0')
@@ -219,6 +220,7 @@ function clothMaterial(light,cue){
  `)
  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
  mat.fragmentShader='uniform vec3 nomoLight;varying float silkTone;varying vec2 ripple;\n'+mat.fragmentShader
+  .replace('void main(){','void main(){'+eaveCut)
   .replace('vec3 base=tint*col;',`
    vec3 base=mix(vec3(.748,.746,.798),vec3(.905,.553,.624),silkTone);
    float across=sin(3.141593*U.x);
@@ -267,7 +269,8 @@ export function nomoCloth(base,back,light,cue){
  const metal=light.material(12,null,[.365,.378,.402])
  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
  metal.uniforms.nomoLight=cue
- metal.fragmentShader='uniform vec3 nomoLight;\n'+metal.fragmentShader.replace(end,`
+ // 西の最も北の組は点群から推定した半径が小さく、実高に直した庇の厚みに重なる。そこだけ描かない。
+ metal.fragmentShader='uniform vec3 nomoLight;\n'+metal.fragmentShader.replace('void main(){','void main(){'+eaveCut).replace(end,`
    result+=nomoLight*max(night,after)*(.091+.274*abs(n.y)+.112*pow(max(0.,1.-abs(dot(n,view))),3.));
    `+end)
  const rows=sheets.flat(2)

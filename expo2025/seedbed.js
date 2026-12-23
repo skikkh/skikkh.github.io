@@ -27,6 +27,7 @@ function clayFloor(x,z){
 }
 import {rootbed,bankFinish} from './rootbed.js'
 import {bankCover} from './shore.js'
+import {fillInterior,openBeds,ringEdge,turfLawns} from './bed-interior.js'
 // 位置と層の高さは断面集計。葉数・個体ごとの向き・色・遮蔽の幅は描画近似。
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
@@ -196,7 +197,7 @@ function embankments(scene,nav,field,material){
 }
 
 // カメラ近傍の区画だけを転送。元の舗装・日照・濡れ・雲と水面の反射を共用する。
-function surface(scene,field){
+function surface(scene,field,open){
   const side=N*9,trim=16,pixels=side*(side-trim*2),rows=side-trim*2+112,rgba=new Uint8Array(side*rows*4)
   const edge=new Uint16Array(pixels),left=new Uint16Array(side),right=new Uint16Array(side)
   const texture=new T.DataTexture(rgba,side,rows)
@@ -239,6 +240,10 @@ function surface(scene,field){
         cover[4*i+3]=255
       }
       g.setAttribute('bedCover',new T.BufferAttribute(cover,4,true))
+      // 森の植栽の区画の外にある植え床。区画の印で消さず、遠くでも床の色を残す。
+      const clear=new Uint8Array(p.count)
+      if(open)for(let i=0;i<p.count;i++)if(cover[4*i+3])clear[i]=open(p.getX(i),p.getZ(i))
+      g.setAttribute('bedOpen',new T.BufferAttribute(clear,1,true))
       mats.add(m.material)
     }
   }
@@ -279,8 +284,8 @@ function surface(scene,field){
       if(mat.uniforms.mapped.value)throw Error('地表テクスチャが既に割当済みです')
       mat.uniforms.tex=wrap(texture)
     }else{
-      mat.vertexShader='attribute vec4 bedCover; varying vec4 factors;\n'+mat.vertexShader.replace('void main(){','void main(){factors=bedCover;')
-      mat.fragmentShader='varying vec4 factors;\n'+mat.fragmentShader
+      mat.vertexShader='attribute vec4 bedCover; attribute float bedOpen; varying vec4 factors; varying float openBed;\n'+mat.vertexShader.replace('void main(){','void main(){factors=bedCover;openBed=bedOpen;')
+      mat.fragmentShader='varying vec4 factors; varying float openBed;\n'+mat.fragmentShader
     }
     mat.uniforms.bedOrigin=wrap(origin)
     mat.fragmentShader=`
@@ -301,11 +306,11 @@ function surface(scene,field){
     #else
     const bool raisedBed=false;
     #endif
-    if(raisedBed||${outer?'bedDist<94.75':'(bedDist<31.&&all(greaterThan(bedUv,vec2(.0)))&&all(lessThan(bedUv,vec2(1.))))'}){
+    if(raisedBed||${outer?'bedDist<94.75':'(openBed>.01||bedDist<31.&&all(greaterThan(bedUv,vec2(.0)))&&all(lessThan(bedUv,vec2(1.))))'}){
       vec4 soil=${outer?'bedDist<28.?textureLod(tex,(P.xz-bedOrigin+vec2(.1,-3.1))/vec2(72.,88.),0.):vec4(0.)':'factors'};
-      ${outer?'':'soil.a*=smoothstep(.4,.89,textureLod(tex,U,0.).r);'}
+      ${outer?'':'soil.a*=max(smoothstep(.4,.89,textureLod(tex,U,0.).r),openBed);'}
       float strength=1.-smoothstep(24.,${outer?'28.':'31.'},bedDist);
-      float blend=raisedBed?1.:smoothstep(${outer?'.374,.57':'.19,.47'},soil.a+.054*(sampleGrit.r-.5))*strength;
+      float blend=raisedBed?1.:smoothstep(${outer?'.374,.57':'.19,.47'},soil.a+.054*(sampleGrit.r-.5))*${outer?'strength':'mix(strength,1.,openBed)'};
       ${outer?`
       #ifndef RAISED_BED
         if(bedDist>24.){
@@ -359,7 +364,7 @@ function surface(scene,field){
         vec3 chips=textureLod(grain,q*1.31,clamp(log2(max(.5,dist*.46)),0.,5.)).rgb;
         vec3 humus=textureLod(grain,q*.517,clamp(log2(max(.5,dist*.18)),0.,4.)).rgb;
         float collar=soil.b*strength;
-        float cover=smoothstep(.25,1.,soil.r)*${outer?'(raisedBed?strength:1.)':'strength'};
+        float cover=smoothstep(.25,1.,soil.r)*${outer?'(raisedBed?strength:1.)':'mix(strength,1.,openBed)'};
         float leafy=smoothstep(.38,.73,humus.g+.19*chips.b)*cover*(1.-collar);
         // 低い緑の被覆。暗い芝と表土の境目に地際の細葉の陰影を残す。
         float matCover=smoothstep(.72,.94,soil.r)*(1.-smoothstep(.119,.241,soil.g));
@@ -914,15 +919,18 @@ export async function seedbed(scene,light,nav,trees,mobile){
   }
   const connect=rootbed(roots,field)
   monacoSoil(field.cells,key)
-  const surfaceMap=surface(scene,field)
+  fillInterior(field.cells,key)
+  const surfaceMap=surface(scene,field,openBeds(field,key,nav.park))
   arenaTurf(surfaceMap.plaza)
   restLawn(surfaceMap.plaza,field.cells)
+  turfLawns(surfaceMap.plaza,field.cells)
   dateGravel(T,scene,light)
   schoolStones(T,scene,light)
   const gravelAt=playGravel(T,scene,light)
   bankFinish(surfaceMap.plaza)
   embankments(scene,nav,field,surfaceMap.plaza)
   stoneBorders(T,scene,light,nav.park.ground)
+  ringEdge(T,scene,light,nav)
   playHedge(field.cells,key,nav.park.ground)
   // Hikari-34。06OC95894B/Cの低層のうち葉色と高さが連続する箇所。座標・幅・高さはcm。株姿は描画近似。
   const band=atob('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')+atob('MwY8AxBFEOEFgwMROA0=')+atob('wAAZARNGEg==')+atob('tgEpAg9qDAUCXAIIVQo=')+atob('6gMGAxFiEA==')+atob('iAi1AxhyD+YHkQMYTBHUB8cDGGYJiAgPBBdcC6wIZAMOQRIuCG0DCzMRUghOBBRSCLkH6wMOPwaaCDMEDUUO5gcPBBYuB5EIdgMMPRE=')

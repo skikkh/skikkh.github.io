@@ -1,6 +1,11 @@
 // 055 南側。East-056/057、3-46-1、06OC95894E・06OC95990E・06OC96900A。
 // 西の膜とその照明、既設階段下面、北側の扉はそのまま使う。
 import * as T from './lib/three.module.min.js'
+import {nomoLowerSouth} from './nomo-lower.js'
+const cs=.999657,sn=.02619
+// 階段下を通る鏡面の折れ線。歩行判定にも使い、踊り場の下の空間は残す。
+export const southSkirt=[[-5.51,-14.3,4.91],[-5.49,-4.56,4.91],[-2.33,-1.99,4.91],[-2.48,-1.81,4.91],[-2.76,-1.45,4.6],[-.25,.59,4.6],[.04,.24,4.6],[.23,0,4.91]]
+ .map(([u,d,h])=>[490.63824+cs*u-sn*d,44.80389+sn*u+cs*d,h])
 export function nomoSteps(meshes,light){
  const source=meshes.find(m=>m.userData.label==='3-46-0')
  if(!source||meshes.some(m=>m.name==='添付2 南壁と外階段'))return
@@ -12,7 +17,7 @@ export function nomoSteps(meshes,light){
   if(l>=29289&&h<=29304||l>=29332&&h<=29475||face.has(a)&&face.has(b)&&face.has(c))cut.push(i)
  }
  if(cut.length!==120)return
- const P=[],C=[],U=[],J=[],cs=.999657,sn=.02619
+ const P=[],C=[],U=[],J=[]
  function v(a,color,tag=0,t=0){
   const [u,h,d]=a
   P.push(490.63824+cs*u-sn*d,h,44.80389+sn*u+cs*d)
@@ -77,16 +82,7 @@ export function nomoSteps(meshes,light){
   const x=16.73+j*1.91
   box(x-.018,x+.018,-.025,8.55,0,.049,0xb1afb1)
  }
- // 鏡面は角をまたいで折れ、踊り場の下に入る。面ごとの横位置を渡す。
- const skirt=[[-5.51,-14.3],[-5.49,-4.56],[-2.33,-1.99],[-2.48,-1.81],[-2.76,-1.45],[-.25,.59],[.04,.24],[.23,0]]
- let length=0
- for(let i=1;i<skirt.length;i++){
-  const [a,b]=skirt[i-1],[c,d]=skirt[i],ta=i<5?4.91:4.6,tb=i<4||i===7?4.91:4.6,j=P.length/3
-  v([a,-.025,b],silver,3,length);v([a,ta,b],silver,3,length)
-  length+=Math.hypot(c-a,d-b)
-  v([c,tb,d],silver,3,length);v([c,-.025,d],silver,3,length)
-  J.push(j,j+1,j+2,j,j+2,j+3)
- }
+ // 鏡面は角をまたいで折れ、踊り場の下に入る。板と立ちはぜは nomo-lower.js。
  const outer=[[-7.91,.51,-10.94],[-7.86,3.09,-5.65],[-7.87,3.09,-3.40],[-6.65,3.09,-2.39],[-4.02,4.95,-.21],[-1.25,4.95,2.09],[.17,4.95,.35]]
  const inner=[[-5.77,.51,-10.96],[-5.72,3.09,-5.67],[-5.72,3.09,-4.55],[-5.22,3.09,-4.15],[-2.62,4.95,-1.93]]
  const rail=0xc7cbd1
@@ -137,29 +133,10 @@ export function nomoSteps(meshes,light){
       base*=1.-.225*(1.-smoothstep(.003,.006+fw,dy))*min(1.,.021/fw);
     }
     gloss=.053;
-  }else if(U.x>2.5){
-    vec2 q=vec2(U.y/.479,(P.y+.022)/.619);
-    vec2 pix=fwidth(q);
-    float fade=1.-smoothstep(.15,.49,max(pix.x,pix.y));
-    vec2 bend=q*6.283185;
-    vec2 wave=sin(bend+vec2(.225*sin(q.y*2.1),.281*cos(2.7*q.x)));
-    wave.y*=.69+.37*cos(bend.x+.15*sin(3.215*q.y));
-    wave.x+=.283*sin(2.59*q.y+q.x*1.316)+.2*cos(bend.y-.3*bend.x);
-    wave.y+=.11*sin(q.x*1.45+q.y*.76);
-    vec3 tangent=vec3(-n.z,0.,n.x);
-    n=normalize(n+fade*(tangent*wave.x*.189+vec3(0.,1.,0.)*(wave.y*.268+.062*wave.x)));
-    vec3 ray=reflect(-view,n);
-    float rim=smoothstep(.017,.317,abs(ray.y+.052+.164*sin(10.*ray.x)+.088*cos(18.*ray.z)));
-    float glow=smoothstep(.05,.42,ray.y)*(.47+.53*sin(10.*ray.x+2.*ray.y));
-    vec3 silver=mix(vec3(.56,.524,.47),vec3(.978,.932,.913),smoothstep(-.145,.167,ray.y));
-    vec2 edge=abs(fract(q+.5)-.5);
-    vec2 seam=1.-smoothstep(vec2(.002),.008+pix,edge);
-    base=mix(vec3(.703,.665,.646),(silver*(.55+.45*rim)+.11*glow)*(1.-.27*max(seam.x,seam.y)),fade);
-    gloss=.128;
   }`)
  const part=new T.Mesh(geo,mat)
  part.name='添付2 南壁と外階段';part.userData.group=46
  for(const j of cut)I[j+1]=I[j+2]=I[j]
  g.index.needsUpdate=true
- meshes.push(part)
+ meshes.push(part,nomoLowerSouth(light,southSkirt))
 }

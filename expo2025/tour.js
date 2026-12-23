@@ -116,6 +116,12 @@ export function catalogue(db,guide){
       const t=station?[540.83794,3.83,-272.60161]:[13.79743,4.021,-296.75586]
       return {...info,p,t,street:[p,t],mark:[t[0],6,t[2]],mode:'walk',index:-1,fov:station?51:64}
     }
+    // リングサイドマーケットプレイス西。広場から外階段と二階の飲食店へ。
+    if(code==='B3-0'){
+      const p=[50.261,1.67,-334.943],t=[49.659,5.2,-347.128]
+      return {...info,alias:[info.alias,'アフリカンフード アフリカンフードアンドグッズ PANAF’'].filter(Boolean).join(' '),
+        p,t,street:[p,t],mark:[t[0],10,t[2]],mode:'walk',index:-1,fov:portrait?97:64}
+    }
     if(code==='B0-9'||code==='B44-3'){
       const east=code==='B0-9'
       const p=east?[579.8532,1.67,-176.4726]:[-571.029,1.67,-318.3062]

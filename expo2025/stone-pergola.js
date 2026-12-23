@@ -3,6 +3,9 @@
 import * as T from './lib/three.module.min.js'
 import {posts,beams,rows,collisions} from './measured-stone.js'
 import {contacts} from './contacts.js'
+import {mounted,glow,lit,pergolaLamps} from './pergola-light.js'
+import {separate,thread,roughen,carryTone,stoneHead,stoneSurface,columnSurface,leafSurface,foliage,climbers,rods,washers,splices,lugs,collars,net} from './pergola-light-parts.js'
+import {yard} from './pergola-light-yard.js'
 const c=Math.cos(.574),s=Math.sin(.574)
 export function pergolaTree(x,z){
   if(x< -247||x> -197||z< -314||z> -265)return false
@@ -52,61 +55,11 @@ function sweep(paths,section,mat,name,target){
   target.add(mesh)
   return mesh
 }
-// 石の下にある網の測量面。格子は写真上で見える石幅に対する概略の密度。
-function guard(g,samples){
-  const verts=[],indices=[]
-  for(let a=0;a<3;a++){
-    const at=(i,j)=>3*(a*47*41+i*41+j)
-    for(let t=0;t<2;t++)for(let i=0;i<(t?40:46)*5+1;i++){
-      const n=Math.floor(i/5),v=i/5-n
-      for(let j=0;j<(t?47:41);j++){
-        const k=t?at(j,n):at(n,j)
-        for(let d=0;d<3;d++){
-          const b=samples[k+d]
-          verts.push((v?b*(1-v)+samples[k+d+(t?3:123)]*v:b)*.001)
-        }
-        const id=verts.length/3-1
-        if(j)indices.push(id-1,id)
-      }
-    }
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
-  geo.setIndex(indices)
-  const m=new T.LineSegments(geo,new T.ShaderMaterial({
-    transparent:true,depthWrite:false,
-    vertexShader:`varying float range;
-      void main(){vec4 w=modelMatrix*vec4(position,1.);range=distance(cameraPosition,w.xyz);gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader:`varying float range;
-      void main(){gl_FragColor=vec4(.15,.16,.16,.19*(1.-smoothstep(2.,10.,range)));}`
-  }))
-  m.name='石の下の網'
-  g.add(m)
-  return m
-}
-function climbing(g,light,centers,axes){
-  const verts=[],indices=[]
-  for(let k=0;k<centers.length;k+=3){
-    const i=verts.length/3
-    for(const [a,b] of [[-1,0],[0,-1],[1,0],[0,1]]){
-      for(let j=0;j<3;j++)verts.push(.001*(centers[k+j]+a*axes[2*k+j]+b*axes[2*k+j+3]))
-    }
-    indices.push(i,i+1,i+2,i,i+2,i+3)
-  }
-  const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(verts,3))
-  geo.setIndex(indices)
-  geo.computeVertexNormals()
-  const m=new T.Mesh(geo,light.material(5,null,[.345,.476,.215]))
-  m.name='蔓の緑の測点'
-  g.add(m)
-  return m
-}
-function uprights(g,light,ground){
-  const geo=new T.CylinderGeometry(1,1,1,42)
+function uprights(g,own,ground){
+  const geo=new T.CylinderGeometry(1,1,1,48)
   const foot=contacts(g)
   for(const j of [0,1]){
-    const mat=light.material(j?9:5,null,j?[.8,.814,.801]:[.63,.605,.57])
+    const mat=j?own(9,[.8,.814,.801],{gleam:.09}):own(5,[.47,.457,.43],{surface:columnSurface})
     const parts=new T.InstancedMesh(geo,mat,posts.length)
     parts.name=j?'柱頭':'円柱'
     for(const [k,[x,z,r,elbow,cap,collar]] of posts.entries()){
@@ -128,49 +81,48 @@ function uprights(g,light,ground){
 }
 export function stonePergola(scene,light,ground,buffer){
   const [positions,faces,meshPoints,growth,growthExtent]=sections(buffer)
+  const lamps=mounted(ground),chunk=glow(lamps)
+  // 会場の材質を複製し、この区画の夜の光だけを足した専用材質。
+  const own=(kind,tint,options)=>lit(light.material(kind,null,tint),chunk,options)
   const g=new T.Group()
   g.name='休憩所2・石のパーゴラ'
   g.position.set(-238,0,-322)
   g.rotation.y=-.574
   scene.add(g)
-  uprights(g,light,ground)
-  const cover=guard(g,meshPoints)
-  const vines=climbing(g,light,growth,growthExtent)
-  sweep(beams,18,light.material(9,null,[.817,.824,.8]),'曲梁',g)
-  const cable=sweep(rows.map(a=>[10,a]),6,light.material(9,null,[.306,.312,.322]),'吊り列',g)
-  const geo=new T.BufferGeometry()
-  const p=Float32Array.from(positions,n=>n*.001)
-  geo.setAttribute('position',new T.BufferAttribute(p,3))
-  geo.setIndex(new T.BufferAttribute(faces,1))
-  geo.computeVertexNormals()
-  const rock=light.material(5,null,[.787,.766,.724])
-  rock.fragmentShader=rock.fragmentShader.replace('base*=.89+tile*.237;',`
-    vec2 q=vec2(P.x+.68*P.y,P.z+.53*P.y);
-    float stoneDust=texture2D(grain,q*1.18).r;
-    float fineDust=texture2D(grain,q*2.47).r;
-    float chip=texture2D(grain,q*.42).r;
-    float variation=texture2D(grain,q*.11).r;
-    base*=.32+.89*stoneDust+.38*fineDust+.22*chip;
-    base*=mix(vec3(.83,.85,.89),vec3(1.13,1.071,.984),smoothstep(.22,.76,variation));
-    vec3 sr=texture2D(stoneNormal,q*.81).xyz*2.-1.;
-    n=normalize(n+sr.xzy*.22*vec3(1.,.08,1.));
-    gloss=.056;`)
-  const stones=new T.Mesh(geo,rock)
-  stones.name='吊り石の実測外形'
-  g.add(stones)
+  uprights(g,own,ground)
+  const iron=own(9,[.817,.824,.8],{gleam:.09}),zinc=own(9,[.45,.455,.45],{gleam:.09})
+  sweep(beams,24,iron,'曲梁',g)
+  const stones=separate(positions,faces),{pipes,plates,wires}=thread(positions,faces,stones,rows)
+  const cable=[rods(pipes,.0245,12,zinc,'吊り列・石の間の鋼管',true),rods(wires,.019,10,zinc,'吊り列・端の索'),lugs(wires,beams,iron),collars(posts,iron)]
+  const metal=[washers(stones,zinc),...splices(plates,zinc)]
+  const cover=net(meshPoints,light,chunk)
+  const vines=foliage([[growth,growthExtent],climbers(posts,[2,3,5])],own(5,[.52,.66,.22],{leaf:true,surface:leafSurface}))
+  // 頂点は測量値のまま mm の整数で持ち、表示だけを m に直す。
+  const rock=new T.Mesh(roughen(positions,faces,stones),carryTone(own(5,[.71,.69,.65],{head:stoneHead,surface:stoneSurface,open:'vTone.w',stone:true})))
+  rock.name='吊り石の実測外形'
+  rock.scale.setScalar(.001)
+  g.add(...cable,...metal,cover,vines,rock)
+  const feet=yard(scene,ground,own),lamp=pergolaLamps(scene,light,ground,chunk,lamps)
   function block(x,z){
     if(x< -246||x> -197||z< -314||z> -265)return false
     const i=(x+238)*c+(z+322)*s,j=-(x+238)*s+(z+322)*c
     for(const [u,v,r] of posts){
       if((i-u*.001)**2+(j-v*.001)**2<(r*.001+.19)**2)return true
     }
-    return false
+    // 割石と腰掛けも人がすり抜けない。
+    return feet.solid.some(([X,Z,a,b,l,w])=>{
+      const u=x-X,v=z-Z
+      return Math.abs(u*a+v*b)<l+.12&&Math.abs(v*a-u*b)<w+.12
+    })
   }
   return {block,update(p){
     const d=Math.hypot(p.x+224,p.z+289,p.y*.72)
     g.visible=d<360
-    cable.visible=d<167
-    cover.visible=d<52
-    vines.visible=d<88
+    for(const m of cable)m.visible=d<167
+    for(const m of metal)m.visible=d<75
+    cover.visible=d<80
+    vines.visible=d<110
+    feet.group.visible=d<190
+    lamp.update(d)
   }}
 }

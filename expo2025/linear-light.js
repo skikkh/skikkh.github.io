@@ -4,7 +4,7 @@ import {DataTexture,RGBAFormat,FloatType,Vector3} from './lib/three.module.min.j
 // 移動で光が脱落しないようカメラの位置やフレーム番号は表の構築に使わない。
 // 320×240 区画。先頭に索引、次に参照番号、最後に始点・線分・強度・照射方向を置く。
 const cols=320,rows=240,start=cols*rows,pitch=6,wide=1024
-export function areaRig(mobile,course,tones){
+export function areaRig(mobile,course,tones,future){
   const all=[],stats={}
   const lightList={value:null}
   const uniforms={lightList,barCount:{value:0}}
@@ -42,7 +42,13 @@ export function areaRig(mobile,course,tones){
     const base=start+Math.ceil(links/4)
     const pavingRows=tones?tones.length/(wide*12):0
     if(tones&&pavingRows!==1&&pavingRows!==2&&pavingRows!==4)throw Error('敷材の位置の記録に誤りがあります')
-    const h=Math.ceil((base+4*all.length)/wide)+pavingRows,data=new Float32Array(wide*h*4)
+    const futureRows=future?future.length/(wide*12):0
+    if(!Number.isInteger(futureRows))throw Error('未来区画の舗装の記録に誤りがあります')
+    const h=Math.ceil((base+4*all.length)/wide)+futureRows+pavingRows,data=new Float32Array(wide*h*4)
+    // 未来区画の床は末尾の敷材の行の直前。末尾からの行番号で読む既存の参照は変わらない。
+    if(future){
+      for(let i=0,j=(h-pavingRows-futureRows)*wide*4;i<future.length;i+=3,j++)data[j]=future[i]+256*future[i+1]+65536*future[i+2]
+    }
     // 最終行はいのちの未来、直前はNTT。照明索引と始端位置は変えない。
     if(tones){
       for(let i=0,j=(h-pavingRows)*wide*4;i<tones.length;i+=3,j++)data[j]=tones[i]+256*tones[i+1]+65536*tones[i+2]

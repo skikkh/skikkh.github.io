@@ -33,7 +33,7 @@ function openRecess(meshes){
  return fold(meshes.find(m=>m.userData.label==='3-46-0'),(...q)=>
   q.every(p=>p.x>487.18&&p.x<487.64&&p.z>14.47&&p.z<28.99&&p.y<4.97)&&Math.max(...q.map(p=>p.z))-Math.min(...q.map(p=>p.z))>13)
 }
-// 凹みの鏡面。割り付けと揺らぎは既設の南北の鏡面（nomo-steps.js）と同じ寸法。
+// 凹みの天井と前縁の下地。壁の鏡面は nomo-lower.js が受け持つ。
 function recessMirror({walls,h},light){
  const P=[],C=[],U=[],J=[]
  const quad=(pts,color,tag,run=[0,0,0,0])=>{
@@ -41,39 +41,14 @@ function recessMirror({walls,h},light){
   pts.forEach(([u,y,v],i)=>{const [x,z]=toWorld(u,v);P.push(x,y,z);C.push(...color);U.push(tag,run[i])})
   J.push(j,j+1,j+2,j,j+2,j+3)
  }
- const silver=[.769,.733,.69],plain=[.62,.62,.64]
- let run=0
- for(const [a,b,holes]of walls){
-  const l=Math.hypot(b[0]-a[0],b[1]-a[1]),at=(s,y)=>[a[0]+(b[0]-a[0])*s/l,y,a[1]+(b[1]-a[1])*s/l]
-  const part=(s,e,y0,y1)=>quad([at(s,y0),at(e,y0),at(e,y1),at(s,y1)],silver,3,[run+s,run+e,run+e,run+s])
-  let last=0
-  for(const [s,e,top]of holes){part(last,s,-.02,h);part(s,e,top,h);last=e}
-  part(last,l,-.02,h);run+=l
- }
+ const plain=[.62,.62,.64]
  const [a,c]=walls[0],d=walls[1][1],e=walls[2][0]
  quad([a,c,d,e].map(([u,v])=>[u,h,v]),plain,0)
  quad([[a[0],h,a[1]],[e[0],h,e[1]],[e[0],4.91,e[1]],[a[0],4.91,a[1]]],plain,0)
  const g=new T.BufferGeometry()
  for(const [key,list,n]of [['position',P,3],['color',C,3],['uv',U,2]])g.setAttribute(key,new T.Float32BufferAttribute(list,n))
  g.setIndex(J)
- const m=light.material(0,null,[1,1,1],true),hook='vec3 base=tint*col;'
- m.fragmentShader=m.fragmentShader.replace(hook,hook+`
-  if(U.x>2.5){
-    vec2 q=vec2(U.y/.479,(P.y+.022)/.619);
-    vec2 pix=fwidth(q);
-    float fade=1.-smoothstep(.15,.49,max(pix.x,pix.y));
-    vec2 bend=q*6.283185;
-    vec2 wave=sin(bend+vec2(.225*sin(q.y*2.1),.281*cos(2.7*q.x)));
-    vec3 tangent=vec3(-n.z,0.,n.x);
-    n=normalize(n+fade*(tangent*wave.x*.189+vec3(0.,1.,0.)*(wave.y*.268+.062*wave.x)));
-    vec3 ray=reflect(-view,n);
-    float rim=smoothstep(.017,.317,abs(ray.y+.052+.164*sin(10.*ray.x)+.088*cos(18.*ray.z)));
-    vec3 silver=mix(vec3(.56,.524,.47),vec3(.978,.932,.913),smoothstep(-.145,.167,ray.y));
-    vec2 edge=abs(fract(q+.5)-.5);
-    vec2 seam=1.-smoothstep(vec2(.002),.008+pix,edge);
-    base=mix(vec3(.703,.665,.646),silver*(.55+.45*rim)*(1.-.27*max(seam.x,seam.y)),fade);
-    gloss=.128;
-  }`)
+ const m=light.material(0,null,[1,1,1],true)
  const mesh=new T.Mesh(g,m)
  mesh.name='ノモの国 西の凹みの鏡面';mesh.userData.group=46
  return mesh

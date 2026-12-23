@@ -400,6 +400,7 @@ const hashes={
   "model/seedbed.dat": "3091f8efc5",
   "model/shafts.dat": "a139816f60",
   "model/shore.dat": "7e297ab99e",
+  "model/future-paving.dat": "d9d7f81a21",
   "model/signature-course.dat": "6d14f57da1",
   "model/signs.webp": "10d9e26879",
   "model/sills.json": "7a4a9c0fe2",

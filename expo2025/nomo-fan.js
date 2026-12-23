@@ -2,9 +2,23 @@
 // 06OC95894E・06OC95990E・06OC96900A、East-058～060、GBRC 202 p35-36。
 import * as T from './lib/three.module.min.js'
 import {nomoCloth,nomoFoot} from './nomo-shell.js'
+import {nomoLowerNorth,northPoint,downlights,columns,capturing,columnCut,eave,SOFFIT,ROOF,westWall,eastSheet} from './nomo-lower.js'
+import {southSkirt} from './nomo-steps.js'
 const forks=[[486.71,3.81],[486.47,12.89],[486.11,21.92]]
-const columns=[[499.51,-13.57],[492.34,-7.83]]
+
+// 地形の格子では壁面まで入れる箇所がある。館内と同じ半径26cmに、鏡面の見切りの出を加える。
+function nearWall(x,z,points,r){
+ for(let i=1;i<points.length;i++){
+  const [a,b]=points[i-1],dx=points[i][0]-a,dz=points[i][1]-b
+  const t=Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz)))
+  if((x-a-dx*t)**2+(z-b-dz*t)**2<r*r)return true
+ }
+ return false
+}
 export function nomoFanBlocked(x,z){
+ if(x>503&&x<514&&z> -9&&z<8&&nearWall(x,z,eastSheet,.26))return true
+ if(x>485&&x<488&&z>2&&z<15&&nearWall(x,z,westWall,.288))return true
+ if(x>484&&x<492&&z>30&&z<46&&nearWall(x,z,southSkirt,.288))return true
  if(x>473.69&&x<476.94&&z> -15.8&&z< -12.16){
   const u=-.695*(x-475.26)+.719*(z+13.93),d=-.719*(x-475.26)-.695*(z+13.93)
   if(Math.abs(d)<.315&&Math.abs(u)<1.71)return true
@@ -108,62 +122,45 @@ export function nomoFan(meshes,light){
   for(const q of heads[i])tube([joint,V(...q)],.129,0xafb2b8,0,10)
   tube([V(x,4.06,z),V(x,4.19,z)],.171,0x747783,0,12)
  }
- // 鋼管越しの折板、庇と柱。外装の波板は南側と同じ仕上げ。
- const u=(a,h,d=0)=>V(504-.851*a-.525*d,h,-8.69+.525*a-.851*d)
- function panel(a,b,h1,h2,d,col,k=0){
-  quad(u(a,h1,d),u(b,h1,d),u(b,h2,d),u(a,h2,d),col,k)
+ // 壁・入口・軒天の鏡面は nomo-lower.js が受け持つ。
+ // 館内側（hall-e06.js）が開口の合図として照合する奥の三角だけを、同じ座標でここに残す。
+ const u=(a,h,d=0)=>V(...northPoint(a,h,d))
+ quad(u(3.45,-.04,-.28),u(4.53,-.04,-.28),u(3.63,2.61,-.28),null,0x100f16)
+ // 庇は軒天の下端7.38m、鼻隠し1.23m。東面は本体の折板と同じ高さで続く（East-060、夜の東正面）。
+ const edge=[eave.A,eave.B,eave.C,eave.D]
+ for(const j of [0,1,3]){
+  const [a,d]=edge[j],[c,e]=edge[(j+1)%4]
+  quad(u(a,SOFFIT-.012,d),u(c,SOFFIT-.012,e),u(c,ROOF,e),u(a,ROOF,d),0xacaeb5,4)
  }
- const mirror=0xc4bbb0
- // East-060の三角開口。施工正面は軒下高さの約半分。着色点群では足元に約1.08mの抜け。
- const l=3.45,r=4.53,top=2.61
- panel(-.05,l,-.04,5.18,.014,mirror,3)
- panel(r,16.79,-.04,5.18,.014,mirror,3)
- const tip=u(3.63,top,.014),ll=u(l,-.04,.014),rr=u(r,-.04,.014)
- quad(ll,tip,u(l,5.18,.014),null,mirror,3)
- quad(tip,rr,u(r,5.18,.014),u(l,5.18,.014),mirror,3)
- const lt=u(l,-.04,-.28),rt=u(r,-.04,-.28),high=u(3.63,top,-.28)
- quad(ll,lt,high,tip,0x332f32)
- quad(rr,tip,high,rt,0x29262b)
- quad(lt,rt,high,null,0x100f16)
- panel(-.05,16.79,5.18,8.61,.013,0x99999d,4)
- // 既設内壁と西の折り返し。
- panel(16.79,20.91,-.04,4.96,.085,mirror,3)
- const q=V(486.15,-.04,2.2),e=V(485.84,-.04,13.02)
- quad(q,e,e.clone().setY(4.9),q.clone().setY(4.9),mirror,3)
- const corner=V(487.525,-.04,14.576)
- quad(e,corner,corner.clone().setY(4.9),e.clone().setY(4.9),mirror,3)
- const canopy=[[500,-15.21],[488.98,-7.19],[489.78,.24],[504.06,-8.7]]
- for(let j=0;j<4;j++){
-  const [x,z]=canopy[j],[a,c]=canopy[(j+1)%4]
-  quad(V(x,5.12,z),V(a,5.12,c),V(a,6.28,c),V(x,6.28,z),0xacaeb5,4)
- }
+ quad(...edge.map(([a,d])=>u(a,ROOF,d)),0xbcbac0,0)
+ // 二階の外壁に沿って西へ細くなる軒。円弧との干渉を避け、上端は8.08mに抑える。
+ const tail=[eave.C,[20.28,-7.45],[19.35,-8.03]]
+ for(let j=0;j<2;j++)quad(u(tail[j][0],SOFFIT-.012,tail[j][1]),u(tail[j+1][0],SOFFIT-.012,tail[j+1][1]),u(tail[j+1][0],8.08,tail[j+1][1]),u(tail[j][0],8.08,tail[j][1]),0xacaeb5,4)
+ quad(u(14.55,8.08,0),u(eave.C[0],8.08,eave.C[1]),u(20.28,8.08,-7.45),u(19.35,8.08,-8.03),0xbcbac0,0)
  // 公式動画 TsKHUxbsGLg 9秒。暖色のダウンライトは発光面、縁、鏡面天井を分ける。
- quad(...canopy.map(([x,z])=>V(x,6.28,z)),0xbcbac0,0)
- quad(...canopy.map(([x,z])=>V(x,5.12,z)),0xa9a9af,6)
- // 天井の逆投影で位置が読める点。奥の壁付近は保留。
- const down=[[501.35,-11.55],[499.61,-12.56],[498.48,-13.16],
-  [501.85,-9.84],[500.38,-10.31],[498.29,-11.16],[496.45,-10.87],
-  [499.32,-8.54],[499.73,-7.21],[495.4,-8.58],[493.06,-7.02],[494.48,-9.91]]
+ // 夜の正対写真で見える灯の位置を軒天の面へ逆投影した（nomo-lower.js）。
+ const down=downlights.map(q=>{const [x,,z]=northPoint(q[0],0,q[1]);return [x,z]})
  for(const [x,z]of down){
-  const disc=(r,a,dy)=>V(x+r*Math.cos(a),5.12-dy,z+r*Math.sin(a))
+  const disc=(r,a,dy)=>V(x+r*Math.cos(a),SOFFIT-dy,z+r*Math.sin(a))
   for(let i=0;i<8;i++){
    const a=i*Math.PI/4,b=(i+1)*Math.PI/4
    quad(disc(.067,a,.002),disc(.067,b,.002),disc(.046,b,.016),disc(.046,a,.016),0x5a534b)
-   quad(disc(.046,a,.013),disc(.046,b,.013),V(x,5.107,z),null,0xeeece3,7)
+   quad(disc(.046,a,.013),disc(.046,b,.013),V(x,SOFFIT-.013,z),null,0xeeece3,7)
   }
  }
  for(const [x,z]of columns){
-  tube([V(x,-.04,z),V(x,5.14,z)],.263,0xa09fa3,0,16)
-  tube([V(x,-.04,z),V(x,.14,z)],.309,0x71737c,0,16)
+  // 正対写真の柱幅は約0.33m。規格の外径318.5mmとした。
+  tube([V(x,-.04,z),V(x,SOFFIT+.01,z)],.15925,0xa09fa3,0,18)
+  tube([V(x,-.04,z),V(x,.02,z)],.2,0x71737c,0,18)
  }
  // 庇上の支柱、二股の分岐と外向きの投光。視認できた範囲に限る。
  for(const [x,z]of columns){
-  const root=V(x,6.28,z),joint=V(x,9.08,z)
+  const root=V(x,ROOF,z),joint=V(x,9.62,z)
   tube([root,joint],.103,0x858490,1,8)
   for(const s of [-1,1])tube([joint,arch(x>495?(s>0?0:.167):(s>0?.7:.917),x>495?14:16,0)],.091,0x898893,1,8)
  }
  for(const t of [.075,.285,.495,.705,.915]){
-  const base=V(500-11.02*t,6.28,-14.91+8.02*t)
+  const base=u(eave.B[0]*t,ROOF,eave.A[1]-(eave.A[1]-eave.B[1])*t-.3)
   const axis=V(-.484,.541,-.681),a=base.clone().addScaledVector(up,.143)
   tube([base,a],.047,0x25252e,0,6)
   for(const s of [-1,1]){
@@ -244,29 +241,28 @@ export function nomoFan(meshes,light){
  pen.textAlign='center';pen.fillText('Panasonic',512,142,1000)
  const eastText=new T.CanvasTexture(type);eastText.anisotropy=4
  function fascia(s,y){return V(504.06-.529*s+.027,y,-8.70-.849*s-.017)}
- const ix=emit(fascia(.824,5.259),0xffffff,11,0)
- emit(fascia(6.583,5.259),0xffffff,12,0)
- emit(fascia(6.583,6.116),0xffffff,12,1)
- emit(fascia(.824,6.116),0xffffff,11,1)
+ // 東正面の写真で、壁側の余白1.12m・角側1.3m、下の余白0.15m。
+ const ix=emit(fascia(1.12,SOFFIT+.15),0xffffff,11,0)
+ emit(fascia(6.95,SOFFIT+.15),0xffffff,12,0)
+ emit(fascia(6.95,SOFFIT+1.01),0xffffff,12,1)
+ emit(fascia(1.12,SOFFIT+1.01),0xffffff,11,1)
  J.push(ix,ix+1,ix+2,ix,ix+2,ix+3)
  const geo=new T.BufferGeometry()
  for(const [key,list,n]of [['position',P,3],['color',C,3],['uv',U,2]])geo.setAttribute(key,new T.Float32BufferAttribute(list,n))
  geo.setIndex(J)
  const mat=light.material(0,null,[1,1,1],true)
- mat.uniforms.northRGB=cue;mat.uniforms.eastText={value:eastText};mat.uniforms.northSign={value:letters}
+ mat.uniforms.nomoCapture=capturing;mat.uniforms.northRGB=cue;mat.uniforms.eastText={value:eastText};mat.uniforms.northSign={value:letters}
  const hook='vec3 base=tint*col;',end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
  // Panasonic 建築設計REPORT 54 p.11 の点灯例。閉場表示は会期動画35秒の暗い例。切替時刻は未特定。
  mat.uniforms.northEntry={get value(){return light.closing?0:1}}
- mat.fragmentShader='uniform sampler2D eastText;uniform float northEntry;uniform sampler2D northSign;uniform vec3 northRGB;\n'+mat.fragmentShader.replace(hook,hook+`
-   // 庇は細かい銀の折板。遠方は谷を平均化。
-   if(U.x>3.5&&U.x<4.5&&P.y>5.1&&P.y<6.29&&abs(n.y)<.18){
-    float t=dot(P.xz,vec2(n.z,-n.x))/.074;
-    float f=1.-smoothstep(.115,.41,fwidth(t));
-    base=vec3(.751,.753,.783)*(.974+.112*f*cos(6.283185*t));
-    gloss=.076;
+ mat.fragmentShader='uniform sampler2D eastText;uniform float northEntry,nomoCapture;uniform sampler2D northSign;uniform vec3 northRGB;\n'+mat.fragmentShader.replace('void main(){','void main(){'+columnCut).replace(hook,hook+`
+   // 鼻隠しの折板。夜の東正面の自己相関で、平らな帯0.117mごとに細い溝が入る。
+   if(U.x>3.5&&U.x<4.5&&P.y>7.3&&P.y<8.63&&abs(n.y)<.18){
+    float t=dot(P.xz,vec2(n.z,-n.x)),w=max(fwidth(t),.0003),d=abs(fract(t/.117+.5)-.5)*.117;
+    base=vec3(.675,.682,.71)*(1.-.68*(1.-smoothstep(.006-.5*w,.006+.5*w+.0004,d))*min(1.,.012/w));
+    gloss=.06;
    }
    float northWord=0.;
-   float underside=0.;
    if(U.x>10.5){
     northWord=texture2D(eastText,vec2(U.x-11.,U.y)).a;
     if(northWord<.33)discard;
@@ -275,46 +271,9 @@ export function nomoFan(meshes,light){
     base=texture2D(northSign,vec2(U.x-9.,1.-U.y)).rgb;
     float line=smoothstep(.244,.285,U.y)*(1.-smoothstep(.718,.754,U.y));
     northWord=line*clamp((.97255-base.g)*2.72,0.,1.);
-   }else if(U.x>5.5&&U.x<6.5){
-    vec2 axis=P.xz-vec2(500.,-15.21);
-    float along=dot(axis,vec2(-.809,.588));
-    float across=dot(axis,vec2(.588,.809));
-    float q=along/.412;
-    float pix=fwidth(q);
-    float seam=smoothstep(.006,.032+pix,abs(fract(q+.5)-.5));
-    float fade=1.-smoothstep(.115,.52,pix);
-    float wave=cos(6.283185*q+.12*sin(across*2.))*.5+.5;
-    float tilt=.77+.23*sin(across*1.03+1.16*view.x+1.7*sin(1.9*along));
-    underside=mix(.56,.25+.75*wave*seam,fade)*tilt;
-    base=vec3(.59,.574,.567)*(.59+.51*underside);
-    gloss=.119;
-   }else if(U.x>4.5){
+   }else if(U.x>4.5&&U.x<8.5){
     base=vec3(.813);
-   }else if(U.x>2.5&&U.x<3.5){
-    // 三和施工写真9の西面折返し、6KWVFwTohpw 8〜12秒。縦継ぎと上下のゆがみを分ける。
-    bool westReturn=P.x<486.16 && P.z>=2.19 && P.z<=13.03;
-    float span=westReturn?dot(P.xz-vec2(486.15,2.2),vec2(-.02864,.99959)):dot(P.xz,vec2(-.851,.525));
-    vec2 q=vec2(span/.479,(P.y+.022)/.619);
-    q.y+=.119*sin(1.19*q.x+.56*sin(.65*q.y));
-    vec2 pix=fwidth(q);
-    float fade=1.-smoothstep(.15,.49,max(pix.x,pix.y));
-    vec2 bend=q*6.283185;
-    vec2 wave=sin(bend+vec2(.225*sin(q.y*2.1),.281*cos(2.7*q.x)));
-    wave.y*=.69+.37*cos(bend.x+.15*sin(3.215*q.y));
-    wave.x+=.283*sin(2.59*q.y+q.x*1.316)+.2*cos(bend.y-.3*bend.x);
-    wave.y+=.11*sin(q.x*1.45+q.y*.76);
-    vec3 tangent=vec3(-n.z,0.,n.x);
-    n=normalize(n+fade*(tangent*wave.x*.189+vec3(0.,1.,0.)*(wave.y*.268+.062*wave.x)));
-    vec3 ray=reflect(-view,n);
-    float rim=smoothstep(.017,.317,abs(ray.y+.052+.164*sin(10.*ray.x)+.088*cos(18.*ray.z)));
-    float glow=smoothstep(.05,.42,ray.y)*(.47+.53*sin(10.*ray.x+2.*ray.y));
-    vec3 silver=mix(vec3(.56,.524,.47),vec3(.978,.932,.913),smoothstep(-.145,.167,ray.y));
-    vec2 edge=abs(fract(q+.5)-.5);
-    vec2 seam=1.-smoothstep(vec2(.002),.008+pix,edge);
-    base=mix(vec3(.703,.665,.646),(silver*(.55+.45*rim)+.11*glow)*(1.-.27*max(seam.x,westReturn?.0:seam.y)),fade);
-    base=base*.73+vec3(.242,.206,.184);
-    gloss=.123;
-   }else if(U.x>3.5){
+   }else if(U.x>3.5&&U.x<4.5&&!(P.y>7.3&&P.y<8.63)){
     float q=dot(P.xz,vec2(-.851,.525))/.117;
     float amp=1.-smoothstep(.135,.48,fwidth(q));
     base*=.948-.054*cos(q*6.28318)*amp;
@@ -328,16 +287,11 @@ export function nomoFan(meshes,light){
    float entryOn=northEntry*on;
    float fixture=1.-smoothstep(.03,1.75,P.y);
    if(U.x>4.5&&U.x<5.5)result+=northRGB*on*9.46;\n   float incidence=.35+.65*abs(dot(n,normalize(vec3(.39,-.81,.45))));
-   if(U.x>5.5&&U.x<6.5){
-    vec2 axis=P.xz-vec2(500.,-15.21);
-    float along=dot(axis,vec2(-.809,.588));
-    float across=dot(axis,vec2(.588,.809));
-    float rim=(1.-smoothstep(1.2,6.2,across))*(1.-smoothstep(2.,10.,along));
-    result+=entryOn*underside*((.13+.48*rim)*vec3(1.,.481,.172)+.09*northRGB);
-   }else if(U.x>6.5&&U.x<7.5){
+   if(U.x>6.5&&U.x<7.5){
     result+=entryOn*vec3(4.8,2.56,.973);
    }else if(U.x>10.5){
-    result+=on*northWord*vec3(.052,.665,2.274);
+    // 夜は文字の面が白く、縁だけ青い（b15、b17）。
+    result+=on*northWord*mix(vec3(.12,.5,2.2),vec3(1.75,2.02,2.45),smoothstep(.62,.97,northWord));
    }else if(U.x>8.5){
     result+=entryOn*northWord*vec3(.59,1.48,1.66);
    }else if(U.x>.5&&U.x<2.5){
@@ -345,29 +299,6 @@ export function nomoFan(meshes,light){
     float fold=.45+.55*abs(dot(n,view));
     float gain=mix(.47,.62,film)*(.6+.4*fold)*(.78+.22*U.y);
     result+=northRGB*on*(gain+.35*fixture)*incidence;
-   }else if(U.x>2.5&&U.x<3.5){
-    vec3 ray=reflect(-view,n);
-    float sky=smoothstep(-.14,.36,ray.y+.13*sin(ray.x*18.36)+.053*sin(14.*ray.z));
-    vec3 reflected=mix(vec3(.194,.161,.133),vec3(.249,.327,.416),sky);
-    result+=base*reflected*(1.-on);
-    if(P.x<486.16 && P.z>=2.19 && P.z<=13.03){
-     // 西の上には管と半透明の二列の幕。鏡面で、開けた空より幕とその陰が強く映る。
-     vec2 gap=P.xz-vec2(486.15,2.2);
-     float f=dot(gap,vec2(-.02864,.99959))/.479;
-     float px=max(fwidth(f),.0001);
-     float edge=1.-smoothstep(.014,.042+px,abs(fract(f+.5)-.5));
-     float line=edge*(1.-smoothstep(.08,.44,px));
-     vec3 wallLight=vec3(.159,.147,.165)+vec3(.097,.113,.153)*sky;
-     float gleam=smoothstep(.48,.89,sky)*smoothstep(.34,.86,abs(ray.z));
-     vec3 behind=mix(result*.219,wallLight,.533)*(1.-.55*line)+base*(.086*gleam);
-     result=mix(result,behind,1.-on);
-    }
-    result+=northRGB*on*(.048+.092*fixture)*base;
-    vec2 wall=P.xz-vec2(504.,-8.69);
-    float along=dot(wall,vec2(-.851,.525));
-    float reach=smoothstep(6.3,7.4,along)*(1.-smoothstep(13.4,14.6,along));
-    float toe=1.-smoothstep(.107,.224,P.y);
-    result+=entryOn*reach*(toe*vec3(2.17,1.09,.332)+base*vec3(.39,.188,.059)*fixture);
    }
   `+end)
  const part=new T.Mesh(geo,mat)
@@ -382,11 +313,13 @@ export function nomoFan(meshes,light){
       fixtures*=1.-.971*shield;
     }
     // 旧外皮の投影が西の扉脇に残るのを止める。鏡面と開口自体は残す。
-    if(P.x>485.3&&P.x<491.8&&P.z>12.73&&P.z<29.&&P.y<=5.13)fixtures*=.072;`)
+    if(P.x>485.3&&P.x<491.8&&P.z>12.73&&P.z<29.&&P.y<=5.13)fixtures*=.072;
+    // 東の折板壁の小庇。夜の東正面では色の付いた光を受けていない。
+    if(P.x>503.&&P.x<509.&&P.z> -9.&&P.z< -1.&&P.y>2.8&&P.y<3.3)fixtures*=.03;`)
  }
  for(const [a,j]of cuts)a[j+1]=a[j+2]=a[j]
  b.geometry.index.needsUpdate=m.geometry.index.needsUpdate=true
- meshes.push(frame.mist,part,frame.pipes,frame.veil)
+ meshes.push(frame.mist,part,...nomoLowerNorth(light),frame.pipes,frame.veil)
 }
 
 // 055の膜だけ。取付順ではなく実在するインスタンス中心から上下の近接面を選ぶ。

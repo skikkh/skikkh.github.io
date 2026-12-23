@@ -1,4 +1,5 @@
 import {eastWalkFields,woodsPaving} from './woods-paving.js'
+import {futureAmbient,futureBounce,futureFlags,futureGround,futureNight,futurePaving,futurePavingRows} from './future-paving.js'
 import {surfaceCache} from './surface-part.js'
 import {shellJoints} from './globe-surfaces.js'
 import {westFinish} from './west-court.js'
@@ -228,7 +229,7 @@ float courseCode(int x,int y){
   return float((value>>(8*(key-3*n)))&255);
 }
 #endif
-void main(){
+${paving&&!film&&!forest?futureGround:''}void main(){
   if(P.y<captureFloor)discard;
   #ifdef PAVING
     float futureSmooth=0.;
@@ -249,7 +250,7 @@ ${paving&&!film?`  float eastTrack=0.,hallFinish=0.,hallSoffit=0.,earthWear=0.,w
 `:''}  float occ=1.;
   float gloss=.025;
   float vitrified=.47;
-${paving&&!film?'  float marketSky=0.,northDining=0.,northApron=0.;':''}  float chowa=0.,kaze=0.,workStone=0.,workPale=0.;
+${paving&&!film&&!forest?futureFlags:''}${paving&&!film?'  float marketSky=0.,northDining=0.,northApron=0.;':''}  float chowa=0.,kaze=0.,workStone=0.,workPale=0.;
   vec3 base=tint*col;
   vec3 sampleGrit=texture2D(grain,P.xz*.39+P.yy*vec2(.2,.31)).rgb;
   vec3 tile=vec3(.214+sampleGrit.r*.719);
@@ -3412,7 +3413,7 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
         n=normalize(mix(n,vec3(0.,1.,0.),weight));
       }
     }
-`:''}  }
+`+futurePaving:''}  }
   #elif !defined(FACADES)
   if(kind==2){
     vec3 photo=U.x<1.5?texture2D(tex,U).rgb:vec3(0.);
@@ -3526,9 +3527,9 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
     ambientLight+=max(0.,openWalk-ambientLight)*reach*(1.-after)*(1.-.66*dusk);
   }
   #endif
-  if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);
+${paving&&!film&&!forest?futureAmbient:''}  if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);
   vec4 bounceLight=radiance(P+n*1.46);
-  float rimPower=1.-smoothstep(6.,21.,abs(r-323.));
+${paving&&!film&&!forest?futureBounce:''}  float rimPower=1.-smoothstep(6.,21.,abs(r-323.));
   if(kind==5){
     gloss=.14;
     base*=.89+tile*.237;
@@ -3657,7 +3658,7 @@ ${paving&&!film?`  // 白い膜からの拡散反射を受ける足元。夜と�
     skyLight+=spill*base*(.163+.156*sat(n.z));
     result=mix(result,skyLight,max(night,smoothstep(.74,1.,after)*.87));
     vec3 reflected=fillLight(P,n,base)*occ*vec3(.815,.832,.865);
-    vec3 fixtures=vec3(0.);
+${paving&&!film&&!forest?futureNight:''}    vec3 fixtures=vec3(0.);
     if(kind==0){
       #ifdef FACADES
         fixtures=facadeLight(P,n,view,base,sampleGrit);
@@ -3878,7 +3879,7 @@ const frag=surfaceFragment(false)
 export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=false,finish=''){
   const cutouts=[]
   // 地形と測量表だけを先に受け取る。光の立体データと地表の画像は、形状の組み立てでは中身を参照しない。
-  const [optData,course,terrain]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),readModel('model/signature-course.dat','gzip'),terrainSource])
+  const [optData,course,future,terrain]=await Promise.all([readModel('model/optics.bin','arrayBuffer'),readModel('model/signature-course.dat','gzip'),readModel('model/future-paving.dat','gzip'),terrainSource])
   if(course.byteLength!==1344*171)throw Error('シグネチャーゾーンの測量表のサイズが違います')
   const sun=v3(-.88,1.18,.49).normalize()
   const optics=new T.DataTexture(new Float32Array(optData),4,256,T.RGBAFormat,T.FloatType)
@@ -3901,7 +3902,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   }
   if(pos!==12288)throw Error('NTT前の地表記録の長さが違います')
   fields.set(tones,12288)
-  const rig=areaRig(mobile,new Uint8Array(course),eastWalkFields(fields))
+  const rig=areaRig(mobile,new Uint8Array(course),eastWalkFields(fields),futurePavingRows(new Uint8Array(future)))
   const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quayCrest:wrap(new Float32Array(44)),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(null),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(null),thickness:wrap(0),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(null),skyVolume:wrap(null),stoneNormal:wrap(null),woodNormal:wrap(null),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(null),ambient:wrap(terrain.ao),wood:wrap(null),grass:wrap(null),stone:wrap(null),grain:wrap(null),island:wrap(null),coarse:wrap(mobile?.42:.22)}
   // 組み立てと並行して受け取り、最初の描画の前に settle で待ち合わせる。入れ物は全材質で共有しているので後から入れても届く。
   // 組み立てを待たせる形状データに回線を譲り、その要求が済んだら一斉に取り寄せる。

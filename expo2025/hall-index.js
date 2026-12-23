@@ -1,6 +1,7 @@
 import {hallVisits} from './hall-visits.js'
 export function openHalls(){return hallVisits(new Map([
   ['0',[{code:'E03',load:()=>import('./hall-e03.js')}]],
+  ['3',[{code:'B3-0',load:()=>import('./market-west-visit.js')}]],
   ['4',[{code:'C04',load:()=>import('./hall-c04.js')}]],
   ['17',[{code:'C03',load:()=>import('./hall-c03.js')}]],
   ['25',[{code:'L05',load:()=>import('./hall-l05.js')}]],
@@ -10,5 +11,6 @@ export function openHalls(){return hallVisits(new Map([
   ['46',[{code:'E05',load:()=>import('./hall-e05.js')},{code:'E06',load:()=>import('./hall-e06.js')}]],
   ['48',[{code:'P28',load:()=>import('./hall-p28.js')}]],
   ['53',[{code:'X03',load:()=>import('./hall-x03.js')}]],
+  ['66',[{code:'X07',load:()=>import('./hall-x07.js')}]],
   ['69',[{code:'S20',load:()=>import('./hall-s20.js')}]]
 ]))}
