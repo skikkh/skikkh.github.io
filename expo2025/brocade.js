@@ -1,5 +1,5 @@
 import * as T from './lib/three.module.min.js'
-import {V,axis,brushed,parts,sheet,meshBatch,panes,attach} from './join.js'
+import {V,axis,brushed,parts,sheet,meshBatch,attach} from './join.js'
 import {texture,releaseTexture} from './data.js'
 import {incandescent} from './fixtures.js'
 import {thicket} from './thicket.js'
@@ -248,32 +248,154 @@ function carpet(S,block){
   }
 }
 const deepShade=0x3a3a3e
-function gateway(S,block){
+// 清水建設の竣工写真と5月の来場記で確認できる、左右の赤い戸と花柄の前室。
+// 既設の建具の二つの中心と床高を維持。奥行き・見付け・開き角度は近似。
+// 旧外皮が前室へ張り出していた範囲に見切りを作る。外周に残る三角形の法線と織り目を補間する。
+function reveal(g){
+  const attrs=Object.entries(g.attributes),a=attrs.map(([,b])=>Array.from(b.array)),out=[]
+  const index=g.index.array,vs=a[attrs.findIndex(([k])=>k==='position')]
+  const len=Math.hypot(9.42,7.45),c=9.42/len,s=7.45/len
+  const x=i=>c*(vs[3*i]-9.32)-s*(vs[3*i+2]-8.62)-.45*len
+  const y=i=>vs[3*i+1]
+  const z=i=>-s*(vs[3*i]-9.32)-c*(vs[3*i+2]-8.62)
+  const planes=[i=>z(i)+.85,i=>3.47-z(i),i=>4.20-y(i),i=>5.32-x(i),i=>5.32+x(i),i=>y(i)-.66]
+  function add(i,j,t){
+    const k=vs.length/3
+    for(let m=0;m<a.length;m++){
+      const r=a[m],n=attrs[m][1].itemSize
+      for(let b=0;b<n;b++)r.push(r[n*i+b]+(r[n*j+b]-r[n*i+b])*t)
+    }
+    return k
+  }
+  for(let j=0;j<index.length;j+=3){
+    const A=index[j],B=index[j+1],C=index[j+2]
+    if(planes.some(f=>f(A)<=0&&f(B)<=0&&f(C)<=0)){out.push(A,B,C);continue}
+    let inside=[A,B,C]
+    for(const f of planes){
+      if(!inside.length)break
+      const keep=[],rest=[]
+      let v=inside[inside.length-1],d=f(v)
+      for(const w of inside){
+        const e=f(w)
+        if(d*e<0){const k=add(v,w,d/(d-e));keep.push(k);rest.push(k)}
+        if(e<=0)keep.push(w)
+        if(e>=0)rest.push(w)
+        v=w;d=e
+      }
+      for(let m=2;m<keep.length;m++)out.push(keep[0],keep[m-1],keep[m])
+      inside=rest
+    }
+  }
+  g.setIndex(out)
+  for(let i=0;i<attrs.length;i++){const [k,b]=attrs[i];g.setAttribute(k,new T.Float32BufferAttribute(a[i],b.itemSize))}
+  if(g.attributes.normal)g.normalizeNormals();else g.computeVertexNormals()
+}
+function blossom(S,wall,mat,h){
+  const c=wall.len*.45,span=wall.len*.2,r=5.24,d=2.66
+  const p=(x,y,z)=>wall.p(c+x,h+y,-z)
+  const xyz=[],st=[],idx=[]
+  function vertex(x,y,z,u=x,v=y){
+    const k=xyz.length/3
+    xyz.push(...p(x,y,z).toArray());st.push((u+5.23)/10.16,(v+1.817)/10.16)
+    return k
+  }
+  function strip(n,at){
+    for(let i=0;i<=n;i++){
+      const j=xyz.length/3
+      at(i/n)
+      if(i)idx.push(j-2,j-1,j,j,j-1,j+1)
+    }
+  }
+  // 庇から半円形の奥壁まで見える内張り。二つの曲面で目地を連続させる。
+  const q=(a,z)=>{
+    const t=z/d
+    return [(r-.85*t)*Math.cos(a),(.08*t+3.18)*Math.sin(a),z]
+  }
+  for(let i=0;i<8;i++)strip(72,t=>{
+    const a=t*Math.PI
+    for(let j of [i,i+1]){
+      const z=j*d/8
+      vertex(...q(a,z),4.33*(Math.PI/2-a),z)
+    }
+  })
+  strip(72,t=>{
+    const [x,y]=q(Math.PI*t,0)
+    vertex(x,y,0);vertex(x,4.35,0)
+  })
+  for(const [x,x2] of [[-c,-r],[r,wall.len-c]]){
+    strip(1,t=>{for(const u of [x,x2])vertex(u,4.35*t,0)})
+  }
+  for(let i=0;i<72;i++)S.metal.bar(p(...q(Math.PI*i/72,-.011)),p(...q(Math.PI*(i+1)/72,-.011)),.028,0x612636)
+  // 奥の小アーチと五つの床付けスポット。確認できた位置だけを灯す。
+  const R=1.726,H=2.16,E=span-.65,A=span+.65
+  for(const side of [-1,1]){
+    const cap=x=>3.26*Math.sqrt(Math.max(0,1-(x/(r-.85))**2))
+    for(const [u,v,low] of [[0,R,null],[R,E,0],[E,A,2.16],[A,r-.85,0]]){
+      strip(42,t=>{
+        const x=u+(v-u)*t,edge=low??H*Math.sqrt(Math.max(0,1-(x/R)**2))
+        vertex(side*x,edge,d);vertex(side*x,cap(x),d)
+      })
+    }
+    for(const x of [E,A])wall.box(c+side*x,h+1.09,-3.01,.057,2.18,.73,0xb62527)
+    wall.box(c+side*span,h+2.188,-3.01,1.35,.075,.73,0xa12125)
+  }
+  for(let i=0;i<6;i++)strip(48,t=>{
+    const a=t*Math.PI
+    for(let j of [i,i+1]){
+      const l=j*Math.PI/12,k=Math.cos(l),x=R*Math.cos(a),y=H*Math.sin(a)
+      vertex(x*k,y*k,d+.655*Math.sin(l),x*(1-.93*j/6),y*(1-.93*j/6))
+    }
+  })
+  const lining=brushed(S,[1,1,1],`
+    vec3 blossomColor=texture2D(tex,U).rgb;
+    vec2 localGate=localP.xz-vec2(9.32,8.62);
+    float archU=dot(localGate,vec2(.7844,-.6204))-5.403;
+    float archV=dot(localGate,vec2(-.6204,-.7844));
+    float lampX=clamp(floor(archU/.638+.5),-2.,2.)*.638;
+    float lampY=max(P.y-.779,0.);
+    float cones=exp(-pow(abs(archU-lampX)/(.075+lampY*.51),2.)-1.4*lampY)*smoothstep(2.62,3.01,archV);
+    float wash=.28+.41*exp(-.12*archU*archU-.34*(lampY-1.47)*(lampY-1.47));
+    base=blossomColor*.49;
+    gloss=.105;
+  `,`
+    result+=blossomColor*(vec3(.9,.72,.67)*wash+vec3(1.2,.88,.57)*cones);
+  `,10)
+  lining.uniforms.tex=mat.uniforms.tex
+  lining.side=T.DoubleSide
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(st,2))
+  geo.setIndex(idx);attach(S,'西陣織の前室と花柄の奥壁',geo,lining)
+  for(let j=-2;j<=2;j++){
+    const x=j*.638,z=d+.655*Math.sqrt(1-(x/R)**2)-.153
+    wall.pipe(c+x,h+.022,-z,.109,.044,.109,0x49353a)
+    wall.lens(c+x,h+.046,-z,.077,.005,.077,0xffddbb)
+  }
+  for(const side of [-1,1]){
+    for(const i of [-1,1]){
+      const x=side*span+i*.615
+      // 両開きの状態。取っ手も開いた戸の面に合わせる。
+      wall.box(c+x,h+1.076,-d+.334,.051,2.134,.634,0xc72627)
+      for(const z of [.08,.565])wall.metal(c+x,h+1.07,-d+z,.057,2.116,.008,0x8b1922)
+      for(const y of [.85,1.29])wall.metal(c+x-i*.063,h+y,-d+.556,.099,.021,.021,0xc19b80)
+      S.pipe.bar(p(x-i*.114,.81,d-.556),p(x-i*.114,1.33,d-.556),.025,0xd8b697)
+    }
+    for(const i of [-1,0,1]){
+      const x=side*(2.54+i*.14),y=2.44,z=1.39
+      S.pipe.bar(p(x,y+.067,z-.082),p(x,y-.055,z+.082),.087,0x261d23)
+      wall.lens(c+x,h+y-.056,-z-.083,.051,.014,.042,0xffe9cc)
+    }
+    S.metal.bar(p(side*2.23,2.55,1.39),p(side*2.8,2.55,1.39),.044,0x341a23)
+  }
+}
+function gateway(S,block,mat){
   const {metal,box,pipe,beam,lens}=S
   const wall=axis(S,9.32,8.62,18.74,1.17)
-  const glass=panes(S,[.172,.216,.271],.26)
   const h=.779
-  wall.box(wall.len*.5,h-.071,-1.76,wall.len,.135,4.32,0x786863)
+  wall.box(wall.len*.5,h-.049,-1.76,wall.len,.135,4.32,0x746e80)
+  blossom(S,wall,mat,h)
+  // 近景の読込まで奥を塞ぎ、館を離れたら元の不透明な板に戻す。
   wall.box(wall.len*.5,1.656,-3.481,wall.len,2.856,.088,dark)
-  wall.box(wall.len*.5,2.949,-1.533,wall.len,.111,3.797,dark)
-  for(let j=0;j<10;j++){
-    const x=(j+.5)*wall.len/10
-    const glow=j===3||j===4||j===5
-    const door=j===2||j===6
-    const span=wall.len/10
-    wall.box(x,2.651,.009,span,.863,.148,0x6c2637)
-    wall.metal(x-span*.5,1.593,.104,.073,2.459,.13,dark)
-    wall.metal(x,2.45,.088,span,.087,.17,dark)
-    if(!door)wall.put(glass,x,1.561,.101,span-.066,1.777,.029,0x787070)
-    for(let a of [-1,1]){
-      const u=x+a*(span*.5-.032)
-      wall.metal(u,1.649,.124,.03,1.637,.079,railTrim)
-      if(door)wall.metal(u,1.482,.157,.032,.623,.043,steel)
-    }
-    wall.box(x,1.761,-2.821,.904,1.969,.122,glow?red:0x522031)
-    for(let a of [-.62,1.459])wall.lens(x,2.872,-1.692+a,.614,.022,.049,0xffc6a4)
-    if(glow)wall.beam(x,2.63,-1.543,.431,[3.675,1.638,1.279],4.319,.793,[0,-.866,.44],.45)
-  }
   block(9.321,8.619,18.741,1.17,.228)
   // 並び列の両端は通り抜けられる。
   for(let j=0;j<4;j++){
@@ -291,7 +413,6 @@ function gateway(S,block){
     }
     block(...coord(0),...coord(1),.129)
   }
-  glass.add()
 }
 export async function brocade(S,block){
   // W04の入口の衝突・床・曲面は常設。両方の織物に使う原寸画像は近景の表示前に転送する。
@@ -314,5 +435,8 @@ export async function brocade(S,block){
     else if(him.y>2.68&&him.z>4.415)base=vec3(.294,.073,.097);
   `)
   parts(S,{shell,fan,liner})
-  surface(S,mat);carpet(S,block);gateway(S,block);cover(S,block)
+  const textileWall=surface(S,mat)
+  reveal(textileWall.geometry)
+  for(const m of S.g.children)if(m.name==='W04　shell'||m.name==='W04　liner')reveal(m.geometry)
+  carpet(S,block);gateway(S,block,mat);cover(S,block)
 }
