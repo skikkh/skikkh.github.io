@@ -1,7 +1,7 @@
 // セブン‐イレブン 西ゲート店（J-101）とウォータープラザ店（L-102）。
 // 平面は公募図17・19頁の区画、公式発表の店内俯瞰図を区画の四隅で透視から戻した位置。
 // 色・商品の並び・掲示は会期中の店内写真。読めない札は図形だけで、値段や品名を補わない。
-import {fill,words,shape,dot,curve,latin,shelfGoods,shell,register,matAt,umbrellas,basketStack,screen} from './convenience-kit.js?v=167a'
+import {fill,words,shape,dot,curve,latin,shelfGoods,shell,register,matAt,umbrellas,basketStack,screen} from './convenience-kit.js?v=171a'
 const green='#0b8f5c',orange='#f08a2c',red='#d8283c',ink='#23262a',PI=Math.PI
 export const lamp=id=>id==='W'?[1.02,.965,.86]:[1.04,.975,.86]
 
@@ -232,9 +232,18 @@ function goods(cell){
  cell('box7',72,120,(c,w,h)=>{fill(c,0,0,w,h,'#f4f3ef');stripes(c,0,h*.16,w,h*.12,[[.34,orange],[.33,green],[.33,red]]);words(c,'SEVENCAFÉ',w*.5,h*.4,h*.07,ink,{align:'center',weight:700,face:latin,max:w*.8})})
  cell('pots',128,72,(c,w,h)=>{fill(c,0,0,w,h,'#f4eed8');stripes(c,0,0,w,h*.28,[[.33,orange],[.33,green],[.34,red]]);mark(c,w*.08,h*.4,h*.3);fill(c,w*.4,h*.45,w*.48,h*.08,'#5f5b50');fill(c,w*.4,h*.64,w*.32,h*.07,'#9b9585')})
 }
+// 右の縦リブ壁に付く黒い案内板。公式VRでは地図の形までが見え、文字は読めないので線の濃淡に留める。
+function plazaMap(c,w,h){
+ const at=list=>list.map(([x,y])=>[x*w,y*h])
+ fill(c,0,0,w,h,'#201d23');shape(c,at([[.122,.613],[.312,.273],[.353,.2],[.765,.197],[.792,.513],[.611,.867],[.321,.867],[.262,.803]]),'#a39da6')
+ shape(c,at([[.38,.227],[.529,.227],[.529,.54],[.588,.547],[.588,.562],[.403,.562],[.394,.733],[.38,.733]]),'#2b272d');shape(c,at([[.566,.307],[.674,.307],[.683,.367],[.747,.373],[.742,.413],[.566,.416]]),'#efedf2');dot(c,w*.557,h*.76,h*.034,h*.034,'#ece8e4')
+ fill(c,w*.835,h*.62,w*.034,h*.273,'#c3dce1');for(let i=0;i<5;i++)fill(c,w*.885,h*(.63+.056*i),w*(.05+.012*(i%3)),h*.014,'#77727b')
+ for(let i=0;i<9;i++)fill(c,w*(.041+.0215*i),h*.075,w*.0165,h*.062,i%3===1?'#cfccd2':'#e6e4e8');fill(c,w*.041,h*.16,w*.195,h*.02,'#a9a6ad')
+}
 export function print(cell,{id}){
  cell('menu',1480,240,(c,w,h)=>menu(c,w,h,id))
  cell('queue',300,180,queue)
+ if(id==='P')cell('plazaMap',340,208,plazaMap)
  if(id==='W')cell('sdgs',1040,590,sdgs)
  else windows.forEach((draw,i)=>cell('window'+i,398,452,(c,w,h)=>{
   c.clearRect(0,0,w,h);c.fillStyle='rgba(247,250,250,.95)';c.fillRect(0,0,w,h);const edge=['#dc2b30','#dc2b30','#2d7ecb','#2d7ecb','#2d7ecb'][i];fill(c,0,0,w,11,edge);fill(c,0,h-11,w,11,edge)
@@ -312,7 +321,9 @@ function robot(k,x,d,rot){
  })
 }
 const slat=(k,xs,h)=>{for(const [x,d=-.17] of xs){k.post(x,d,0,h,.034,0x1b1c1f,0);for(let i=1;i<5;i++)k.tube([x-.03,h*i/5,d],[x+.05,h*i/5+.02,d-.05],.007,0x1b1c1f,0,4)}}
-function ledSign(k,c,b,w=2.02,h=.54){
+function ledSign(k,c,b,w=2.02,h=.54,roof=3.322,front=-1.75){
+ // 夜は看板の白と青紫が、艶のある庇の裏へ淡く映る。
+ k.quad([c-w*.72,roof,front],[c+w*.72,roof,front],[c+w*.72,roof,-.45],[c-w*.72,roof,-.45],0x8c86cf,18,[0,0,1,1])
  k.box(c-w/2-.02,c+w/2+.02,b-.02,b+h+.03,.045,.13,0x2a2c30,0);k.card(c,b,.04,w,h,'sign',14)
  for(const s of [-.42,.42])k.box(c+s*w-.03,c+s*w+.03,b+h+.03,b+h+.09,.05,.1,0x1d1e21)
 }
@@ -336,6 +347,14 @@ function west(k){
  slat(k,[[1.03],[5.13],[9.56],[11.73],[15.16],[19.67]],top)
  autoDoor(3.095,2.05,2.4,1);autoDoor(17.42,2.26,2.4,2)
  ledSign(k,3.095,2.56);ledSign(k,17.42,2.56)
+ // 庇の吊り材。白い座金と斜めの丸鋼が約1.01mおきに並ぶ（公式VR West-41から逆算）。店の間口の分だけを作る。
+ for(let i=0;i<21;i++){
+  const x=.48+1.008*i
+  box(x-.09,x+.09,4.115,4.285,-.03,.0,0xb9bdc4,1,'k');k.tube([x,4.2,-.03],[x,3.5,-2.42],.026,0x3a3d45,1,mobile?4:6,false);k.tube([x,3.49,-2.42],[x,3.56,-2.42],.05,0x33363d,1,mobile?4:6)
+ }
+ // 庇の裏。壁際に一段下がる帯と、手前へ通る板の継ぎ目。
+ quad([0,3.285,-.47],[20.81,3.285,-.47],[20.81,3.345,-.47],[0,3.345,-.47],0x54565c,8);quad([20.81,3.285,-.47],[0,3.285,-.47],[0,3.285,-.05],[20.81,3.285,-.05],0x1b1c21,8)
+ for(let i=0;i<=41;i++){const x=.12+.5*i;quad([x-.006,3.334,-2.9],[x+.006,3.334,-2.9],[x+.006,3.334,-.47],[x-.006,3.334,-.47],0x08080a)}
  // 扉間の大型表示。4枚の硝子越しに16:9の一画面。
  box(8.68,12.6,.12,2.36,.11,.2,0x17181b,0);card(10.64,.155,.105,3.82,2.165,'sdgs',14)
  // 欄間3枚目のガラリ
@@ -394,9 +413,21 @@ function water(k){
  const {box,quad,card,sash,autoDoor,film,openCase,cooler,gondola,freezer,flat,within,belt,strap,louvres,mobile}=k,g=shelfGoods(k,drinks)
  const top=3.03,xs=[.06,1.09,2.11,3.13,4.96,5.97,6.97,7.98,8.98,9.99,11.82,12.8,13.74],alu=0xb7b2aa
  sash(xs,.0,top,[2.38],{tone:alu,skip:(i,r)=>(i===3||i===9)&&r<1})
- autoDoor(4.045,1.83,2.37,1,{tone:alu});autoDoor(10.905,1.83,2.37,2,{tone:alu});ledSign(k,4.045,2.45,1.72,.47);ledSign(k,10.905,2.45,1.72,.47)
+ autoDoor(4.045,1.83,2.37,1,{tone:alu});autoDoor(10.905,1.83,2.37,2,{tone:alu});ledSign(k,4.045,2.45,1.72,.47,3.018);ledSign(k,10.905,2.45,1.72,.47,3.018)
  for(let i=0;i<5;i++)film(xs[4+i]+.03,xs[5+i]-.03,.1,1.24,-.001,'window'+i)
- film(9.12,9.33,1.42,1.63,-.002,'stop')
+ film(9.12,9.33,1.42,1.63,-.002,'stop');film(12.28,12.49,1.65,1.86,-.002,'stop')
+ // 売場の右端に続く縦リブの外壁。幅3.1m・目地12cmは公式VR Shinpo-30から逆算した。
+ const l0=13.8,r0=16.95,ribs=26,wide=(r0-l0)/ribs
+ for(let i=0;i<ribs;i++){
+  const x=l0+wide*i,e=x+wide,g=.0075
+  quad([x+g,.09,-.034],[e-g,.09,-.034],[e-g,3.0,-.034],[x+g,3.0,-.034],0x68666b,8)
+  quad([x,.09,-.012],[x+g,.09,-.034],[x+g,3.0,-.034],[x,3.0,-.012],0x2b2a2d);quad([e-g,.09,-.034],[e,.09,-.012],[e,3.0,-.012],[e-g,3.0,-.034],0x39383c)
+ }
+ box(l0,r0+.03,.0,.09,-.052,.0,0xb5b3b0,1,'b');box(l0,r0+.03,2.985,3.03,-.05,.0,0x2a292c,0,'t');box(r0-.005,r0+.035,.0,3.03,-.055,.02,alu,1,'tb')
+ box(15.885,16.745,1.205,1.735,-.062,-.034,0x1c1a1e,8,'k');card(16.315,1.21,-.064,.85,.52,'plazaMap',2)
+ // 庇の裏に付く灰色の器具と、建物の角から庇の先へ渡る斜めの桟
+ for(const x of [3.93,10.85]){box(x-.135,x+.135,2.9,3.03,-.63,-.5,0xc3c2c0,8,'t');box(x-.115,x+.115,2.915,3.01,-.65,-.63,0xd4d3d0,8,'kt')}
+ k.tube([-.02,2.985,-.06],[-1.0,2.985,-2.87],.06,0x1a191c,8,4)
  matAt(k,4.045,1.55);matAt(k,10.905,1.55)
  shell(k,[[0,.1],[16.62,.1],[16.62,13.1],[8.86,13.1],[8.86,6.48],[4.34,2.3],[1.86,2.3],[1.05,1.32]],2.99,{4:2.1})
  quad([13.78,.03,.12],[16.62,.03,.12],[16.62,2.99,.12],[13.78,2.99,.12],wall)

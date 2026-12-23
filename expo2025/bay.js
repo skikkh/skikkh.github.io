@@ -220,7 +220,20 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
   // 最初の鏡に入る物も一緒に準備。実描画と同じ水位、向き、画角。
   function seaVisible(render,p,r=Math.hypot(p.x-10.61,p.z+103.85)){return render&&!(r<96&&p.y<48)}
   let poolLayer=false
+  // M棟の折り返し階段。海側には踊り場の壁と昇降機があり、反対側の窓の先は内陸。
+  // 画面の四隅を含む全視線が北向きの時に限り、南側の海面用の会場全体の反射描画を省く。
+  function lookingInland(camera){
+    const {x,y,z}=camera.position
+    if(x<158||x>171||z<207||z>222||y<1.54||y>6.27||film||camera.view?.enabled||!camera.isPerspectiveCamera)return false
+    const u=47.1168+(.82913*(x-181.6087)-.55905*(z-236.209))/1.0075
+    const v=(-.55905*(x-181.6087)-.82913*(z-236.209))/1.0155
+    if(u<43.12||u>46.69||v<24.33||v>30.28)return false
+    const e=camera.matrixWorld.elements,k=camera.projectionMatrix.elements
+    if(k[8]!==0||k[9]!==0)return false
+    return -e[10]+Math.abs(e[2]/k[0])+Math.abs(e[6]/k[5])<-.025
+  }
   const draw=(camera,render=true,targetBuffer)=>{
+    const inland=lookingInland(camera)
     const p=camera.position,u=light.uniforms
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     const poolView=pools.update(p,frustum),grove=park.update(p)
@@ -240,7 +253,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       u.captureFloor.value=-200
     }
     const rForest=Math.hypot(p.x-10.61,p.z+103.85)
-    if(seaVisible(render,p,rForest)){
+    if(!inland&&seaVisible(render,p,rForest)){
       mirrorPass(sea,fb,reflected,film?.96:mobile?.64:.835,1.12)
     }
     // カスケードの鏡にも水盤が映り得る。水中灯・噴霧の可視判定は変更しない。
@@ -277,7 +290,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       land.visible=true
     }else u.wetLevel.value=-100
     renderer.setRenderTarget(targetBuffer)
-    surface.visible=true
+    surface.visible=!inland
     pools.water.visible=true
     park.water.visible=true
     arch.capture(camera,targetBuffer)
@@ -299,7 +312,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     for(const {bounds,mesh} of park.patches)if(view.intersectsBox(bounds))batch.children.push(mesh)
   }
   draw.firstMirror=(camera,render)=>{
-    if(!seaVisible(render,camera.position))return null
+    if(lookingInland(camera)||!seaVisible(render,camera.position))return null
     reflectView(camera,sea,1.12)
     return new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse))
   }

@@ -1896,7 +1896,47 @@ ${paving&&!film&&!forest?`    // 692-2、695-0、698-0、701-2。灰の客席と
       }
       if(workPale>0.&&col.b>col.r+.5&&abs(P.x)>320.&&abs(P.x)<445.)base.b*=1.31;
       gloss=.039;`:`    // 広場奥の敷き分けはカメラ距離で切らない。既存の各区画条件を含む外枠で早期に分岐。
-    bool westDistrict=P.x> -677.&&P.x< -562.&&P.z> -749.&&P.z< -547.;
+${paving&&!film&&!forest?`
+      // 東ゲートマーケットプレイス、協会VR 155-0・156-1/2。二方向からの逆投影で長い目地の間隔74〜74.4mm。
+      // 案内所の敷材と通しで割る。屋根の直下でも点字ブロックと原地盤の高さは変えない。
+      if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x>534.&&P.x<600.&&P.z> -88.&&P.z< -27.){
+        vec2 nearEast=P.xz-vec2(581.536,-41.62);
+        vec2 aisle=mat2(-.6340814,-.7732663,.7732663,-.6340814)*nearEast;
+        float x=aisle.x,z=aisle.y;
+        // ガラス面と裏側の通路の位置で切り、建物の床仕上げには重ねない。
+        float depth=min(z-25.56,35.8-z);
+        float channel=min(min(x+8.975,7.17-x),z-7.53);
+        float eastRow=min(min(x+.94,7.17-x),z+11.15);
+        float opening=min(min(x-7.13,26.39-x),z-14.707);
+        float field=min(min(x+21.,27.75-x),min(35.8-z,max(max(channel,eastRow),max(opening,depth))));
+        vec2 g=mat2(.96,-.28,.28,.96)*(P.xz-vec2(500.,-85.6));
+        vec2 dd=max(fwidth(g)*.50,vec2(.0002));
+        float outer=smoothstep(-21.,-18.55,x)*(1.-smoothstep(26.36,27.75,x))*(1.-smoothstep(32.35,35.8,z));
+        float edgeAA=min(.171,max(.002,max(dd.x,dd.y)));
+        float cover=outer*smoothstep(-edgeAA,edgeAA,field);
+        if(cover>0.){
+          vec2 stepEast=vec2(.0753,.30);
+          vec2 cell=g/stepEast;
+          cell.y+=mod(floor(cell.x),4.)*.25;
+          vec2 delta=(fract(cell+.5)-.5)*stepEast+.0019;
+          vec2 a=(delta-dd)/stepEast,b=(delta+dd)/stepEast;
+          vec2 grout=clamp(((floor(b)-floor(a))*.0038+min(fract(b)*stepEast,vec2(.0038))-min(fract(a)*stepEast,vec2(.0038)))/(2.*dd),.0,1.);
+          float seam=grout.x+grout.y-grout.x*grout.y;
+          float keep=1.-smoothstep(.012,.066,dd.x);
+          float shade=woodSeed(floor(cell));
+          float pale=smoothstep(.842,.938,shade);
+          float variance=(.151*(woodSeed(floor(cell)+5.6)-.50)+.198*pale-.022)*keep;
+          float chipGrain=noise2(g*141.)*(1.-smoothstep(.004,.019,max(dd.x,dd.y)));
+          vec3 smallBlock=vec3(.516,.567,.688)*(1.+variance+.217*gritDelta.g+.153*chipGrain)*(1.-.343*seam);
+          float strip=min(max(max(abs(x+7.167)-.107,z-26.3),7.79-z),abs(z-28.723+.004*x)-.238);
+          float lip=1.-smoothstep(-edgeAA,edgeAA,strip);
+          float line=1.-smoothstep(.003,.011+edgeAA,abs(fract(g.x*5.45+.5)-.5)*.183);
+          smallBlock=mix(smallBlock,vec3(.36,.392,.446)*(.93+.12*sampleGrit.b-.115*line),lip);
+          base=mix(base,smallBlock,cover);
+          gateRows=max(gateRows,cover);
+        }
+      }
+`:""}    bool westDistrict=P.x> -677.&&P.x< -562.&&P.z> -749.&&P.z< -547.;
     bool innerDistrict=P.x> -139.&&P.x<303.&&P.z> -125.4&&P.z<225.;
     bool windSouth=P.x> -730.&&P.x< -662.&&P.z> -589.&&P.z< -536.;
     // 西門〜球体前は視点を上げても路面の処理をカメラからの球面で切らない。

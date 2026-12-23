@@ -1,6 +1,6 @@
 // ファミリーマート 大阪・関西万博店（M-103）。公募図21頁の間口、公式VR Chowa-36、2025年の現地写真を照合。
 // 売場名の並びは左壁の手前から OMUSUBI・BENTO・SANDWICH・DRINK。奥行き方向の什器位置は写真の視線からの推定。
-import {fill,words,shape,dot,curve,latin,shelfGoods,shell,register,matAt,basketStack,screen} from './convenience-kit.js?v=167a'
+import {fill,words,shape,dot,curve,latin,shelfGoods,shell,register,matAt,basketStack,screen} from './convenience-kit.js?v=171a'
 const ink='#25292d',green='#17a53f',blue='#1587d2',navy='#17406f',PI=Math.PI
 export const lamp=()=>[1.0,.985,.94]
 function brand(c,x,y,h,color,max){c.font='800 '+h+'px '+latin;c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle=color;c.fillText('FamilyMart',x,y,max)}
@@ -36,8 +36,15 @@ function notice(c,w,h){
   for(let j=i?0:1;j<4;j++)for(let k=0;k<(j===3?9:17);k++)fill(c,w*(.18+.0225*k),h*(y+.042+.046*j),w*.018,h*.022,k%6===4?'#c9c8c1':'#5e6266')})
  const tiles=['#e7de3e','#f0c14a','#e9b06c','#d6cda2','#7cc0dd','#e9b43c'];tiles.forEach((t,i)=>{const x=.6+.2*(i%2),y=rows[Math.floor(i/2)];fill(c,w*x,h*y,w*.195,h*.22,t);if(i===0)for(let q=0;q<12;q++)shape(c,[[w*(x+.05+.025*(q%4)),h*(y+.05+.035*Math.floor(q/4))],[w*(x+.07+.025*(q%4)),h*(y+.056+.035*Math.floor(q/4))],[w*(x+.066+.025*(q%4)),h*(y+.082+.035*Math.floor(q/4))],[w*(x+.046+.025*(q%4)),h*(y+.076+.035*Math.floor(q/4))]],ink);else for(let q=0;q<5;q++)dot(c,w*(x+.06+.02*q),h*(y+.1+.03*(q%2)),w*.018,h*.03,['#b06a3c','#f4ead0','#5c8e45','#ffffff','#c25b3d'][(q+i)%5])})
 }
+// 左端の窓の奥に立つ青い面。公式の完成予想図の文言と、VRで見える右端の文字・矢印が一致した範囲だけを書く。
+function future(c,w,h){
+ fill(c,0,0,w,h,'#0b84c8');words(c,'EXPO 2025',w*.07,h*.248,w*.105,'#f2e24a',{weight:800,face:latin,max:w*.56})
+ ;['FUTURE','SUSTAINABLE','STORE'].forEach((s,i)=>words(c,s,w*.07,h*(.284+.036*i),w*.105,'#f4f9fc',{weight:800,face:latin,max:w*.76}))
+ for(let j=0;j<4;j++)for(let i=0;i<13;i++)fill(c,w*(.07+.058*i),h*(.378+.0125*j),w*(i%4===2?.03:.047),h*.0042,'#a9d6ee')
+ curve(c,[[w*.74,h*.252],[w*.92,h*.196]],'#e8f4fb',w*.012);curve(c,[[w*.75,h*.193],[w*.925,h*.193],[w*.925,h*.247]],'#e8f4fb',w*.012)
+}
 export function print(cell){
- cell('eco',1400,120,eco);cell('vision',620,136,vision);cell('notice',900,650,notice)
+ cell('eco',1400,120,eco);cell('vision',620,136,vision);cell('notice',900,650,notice);cell('future',208,650,future)
  cell('brand',420,84,(c,w,h)=>{c.clearRect(0,0,w,h);brand(c,w*.01,h*.78,h*.82,'#ffffff',w*.98)})
  for(const s of ['OMUSUBI','BENTO','SANDWICH','DRINK'])cell(s,300,54,(c,w,h)=>{c.clearRect(0,0,w,h);words(c,s,w/2,h*.84,h*.94,'#fffaf0',{align:'center',weight:800,face:latin,max:w*.96})})
  cell('cafe',132,330,(c,w,h)=>{fill(c,0,0,w,h,'#8e8b85');fill(c,0,0,w*.42,h,'#a19d95');c.save();c.translate(w*.27,h*.8);c.rotate(-PI/2);words(c,'FAMIMA CAFÉ',0,0,w*.16,'#e8e5dd',{weight:600,face:latin,max:h*.6});c.restore();fill(c,w*.44,h*.06,w*.52,h*.36,'#8a6038');fill(c,w*.48,h*.08,w*.44,h*.31,'#101214');dot(c,w*.7,h*.2,w*.14,w*.14,'#e9ecec');dot(c,w*.7,h*.2,w*.09,w*.09,'#39251a');fill(c,w*.54,h*.31,w*.32,h*.03,'#eef1f1');fill(c,w*.44,h*.46,w*.52,h*.5,'#8a6038');fill(c,w*.49,h*.56,w*.42,h*.31,'#17181a')})
@@ -78,6 +85,20 @@ export function build(k){
  autoDoor(6.38,2,2.24,1,{tone:alu,sensor:false})
  for(const x of [.85,4.34,8.33,12.02])post(x,-.17,0,top,.036,0x1c1d20,0)
  card(6.38,2.5,.05,.46,.27,[0,0,0,0],2,0,0xf0efe9);box(6.24,6.52,2.88,3.03,-.62,-.4,0xe4e4df,8,'t')
+ // 左端の窓。青い面の手前に、台車へ重ねた青いかごが2山。
+ quad([.02,.05,.915],[.72,.05,.915],[.72,2.24,.915],[.02,2.24,.915],0xffffff,2,'future')
+ for(const x of [.42,.7]){
+  for(let i=0;i<(mobile?9:18);i++){const e=mobile?.105:.0525,y=.3+i*e;box(x-.118,x+.118,y,y+e*.86,.3,.72,i%2?0x0f7fc8:0x0b72b8,8,'bk')}
+  box(x-.13,x+.13,.26,.29,.28,.74,0xb8babb,1);for(const a of [-.1,.1])for(const d of [.32,.7]){tube([x+a,.1,d],[x+a,.26,d],.009,0xb8babb,1,5);ball(x+a,.07,d,.035,0x1c1d1f,0,.035,6)}
+ }
+ // 続く2枚の窓。黒い枠に、上から白い箱・白い布物・白い傘と見られる長物が掛かる。品名は読めない。
+ for(const u of [1.14,2.04]){
+  for(const x of [u,u+.7])box(x-.012,x+.012,.03,1.52,.48,.504,0x1b1c1e);for(const y of [1.1,1.48])box(u,u+.7,y,y+.022,.44,.54,0x1b1c1e);box(u-.02,u+.72,.03,.075,.34,.66,0x222326)
+  box(u+.05,u+.39,1.505,1.71,.38,.62,0xecebe5,8,'b');for(let i=0;i<4;i++){const x=u+.09+i*.172;box(x-.075,x+.075,1.185,1.465,.42,.5,i%2?0xe9e7df:0xf2f0ea,8);quad([x-.045,1.29,.418],[x+.045,1.29,.418],[x+.045,1.36,.418],[x-.045,1.36,.418],0xbfc3c2)}
+  for(let j=0;j<(mobile?1:2);j++)for(let i=0;i<7;i++){const x=u+.06+i*.097,d=.43+j*.1;tube([x,.16,d],[x+.004,.93,d],.012,0xf1f1ee,8,5,false,.03);tube([x+.004,.93,d],[x+.004,1.07,d],.008,0xe8e8e4,8,5)}
+ }
+ // 白い案内の立て札。上端は山形、文字は読めない。
+ quad([3.15,.05,.5],[3.41,.05,.5],[3.41,1.07,.5],[3.15,1.07,.5],0xf0f0ed,8);k.tri([3.15,1.07,.5],[3.41,1.07,.5],[3.28,1.19,.5],0xf0f0ed,8);box(3.13,3.43,.03,.05,.4,.62,0xd8d9d7,8,'b');for(let i=0;i<4;i++)quad([3.19,.9-.05*i,.497],[3.37-.03*(i%2),.9-.05*i,.497],[3.37-.03*(i%2),.915-.05*i,.497],[3.19,.915-.05*i,.497],0x9a9d9e)
  // 吊り下げの発光看板。昼も点灯し、夜は庇の裏へ緑が映る。
  for(const x of [4.98,7.76]){
   for(const s of [-.15,.15])tube([x+s,1.84,.2],[x+s,top,.2],.006,0x1b1c1e,0,5)

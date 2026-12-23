@@ -44,7 +44,7 @@ export function curve(c,points,color,width){
 
 export function storeKit(T,env,site,store){
  const {light,mobile,air,shade,vert,varying}=env
- const page=printPage(T,mobile)
+ const page=printPage(T,mobile,store.side||2048)
  const batch=()=>({p:[],c:[],k:[],u:[],i:[]}),solid=batch(),clear=batch()
  const [X,Z,dx,dz]=site.at
  let ox=0,od=0,ca=1,sa=0,door=0,slide=0,seed=site.key*7919%2147483647
@@ -309,18 +309,18 @@ export function storeKit(T,env,site,store){
   }
  }
 
- const api={T,mobile,page,quad,tri,box,card,tube,post,ball,shadow,pane,film,within,moving,random,bottle,stub,pack,pouch,riceBall,cup,run,openCase,cooler,gondola,freezer,flat,belt,strap,autoDoor,sash,louvres,site}
+ const api={T,mobile,world,page,quad,tri,box,card,tube,post,ball,shadow,pane,film,within,moving,random,bottle,stub,pack,pouch,riceBall,cup,run,openCase,cooler,gondola,freezer,flat,belt,strap,autoDoor,sash,louvres,site}
  store.print(page.cell,{mobile,id:site.id})
  store.build(api)
  const texture=page.finish()
 
  // ---- 描画 ----
- const uniforms={...light.uniforms,storePage:{value:texture},storeSite:{value:new T.Vector4(...site.at)},lamp:{value:new T.Vector3(...store.lamp(site.id))},doorGap:{value:new T.Vector4()}}
+ const uniforms={...light.uniforms,storePage:{value:texture},storeSite:{value:new T.Vector4(...site.at)},storeEdge:{value:new T.Vector4(...(site.edge||[-1e3,1e3,1e3,1e3]))},lamp:{value:new T.Vector3(...store.lamp(site.id))},doorGap:{value:new T.Vector4()}}
  const head=`
 varying float layer;
 uniform sampler2D storePage;
 uniform float captureFloor;
-uniform vec4 storeSite;
+uniform vec4 storeSite,storeEdge;
 uniform vec3 lamp;
 float grainS(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);
@@ -332,15 +332,16 @@ void main(){
  float face=abs(dot(eye,n)),rim=pow(clamp(1.-face,0.,1.),4.);
  vec2 e=P.xz-storeSite.xy,q=vec2(dot(e,storeSite.zw),dot(e,vec2(storeSite.w,-storeSite.z)));
  int k=int(layer+.5);
- float on=max(night,smoothstep(.13,.82,after)),indoor=step(.02,q.y);
+ float on=max(night,smoothstep(.13,.82,after)),indoor=step(.02,q.y)*step(storeEdge.x,q.x)*step(q.x,storeEdge.y)*step(P.y,storeEdge.z);
+ float glassWay=storeEdge.y<1e2?min(q.y,max(0.,storeEdge.y-q.x)+3.*step(storeEdge.w,q.y)+4.*step(q.x,3.9)):q.y;
  vec3 R=reflect(-eye,n);
  // 店内は常時点灯。ガラスから届く昼光は奥へ行くほど減る。
  vec3 room=lamp*(.62+.25*n.y+.06*abs(dot(n.xz,vec2(.8,.6))));
- room+=vec3(.30,.335,.37)*(1.-on)*exp(-.5*q.y)*(.72+.28*max(0.,dot(n.xz,vec2(-storeSite.w,storeSite.z))));
+ room+=vec3(.30,.335,.37)*(1.-on)*exp(-.5*glassWay)*(.72+.28*max(0.,dot(n.xz,vec2(-storeSite.w,storeSite.z))));
  // 庇の下は空の一部だけが見える。夜は店内の光が舗装へこぼれる。
  vec3 outer=mix(vec3(.37,.40,.445)*(.74+.26*n.y),vec3(.026,.031,.047),on);
- if(q.y<.02&&on<.98)outer+=lightAt(P,n)*max(dot(n,sun),0.)*mix(vec3(.88,.83,.74),vec3(.62,.36,.2),dusk)*(1.-on);
- outer+=lamp*on*.46*exp(-.5*abs(q.y))*(.72+.28*n.y);
+ if(indoor<.5&&on<.98)outer+=lightAt(P,n)*max(dot(n,sun),0.)*mix(vec3(.88,.83,.74),vec3(.62,.36,.2),dusk)*(1.-on);
+ outer+=lamp*on*.46*exp(-.5*(storeEdge.y<1e2?min(abs(q.y)+3.*max(0.,-.2-q.x),abs(q.x-storeEdge.y)+3.*step(storeEdge.w,q.y)):abs(q.y))-.55*max(0.,P.y-3.))*(.72+.28*n.y);
  vec3 E=mix(outer,room,indoor);
 `
  const solidMain=head+`
@@ -362,6 +363,26 @@ void main(){
   float w=along/.092,t=grainS(vec2(floor(w),5.));
   base*=(.86+.24*t)*(1.-.5*step(fract(w),.045));base*=.97+.05*sin(P.y*41.+t*50.+3.*sin(P.y*5.+t*9.));
  }
+ if(k==19||k==20){
+  // 19=幅10cmの羽目板（上部の見切り）、20=幅18cmの板と節（下の大きな木壁）
+  float wide=k==19?.1:.18,w=along/wide,far=exp(-.045*length(cameraPosition-P)),id=floor(w),t=grainS(vec2(id,k==19?floor(P.y/1.9):3.));
+  base*=k==19?.84+.3*t:.93+.13*t;
+  float vein=sin(P.y*5.+t*40.+3.*sin(fract(w)*6.3+t*9.))*sin(fract(w)*31.+t*17.+.6*sin(P.y*2.3+t*5.));
+  base*=1.+.055*vein*far;base*=1.-(k==19?.5:.26)*step(fract(w),k==19?.07:.028)*far;
+  if(k==20){vec2 kn=vec2(fract(w)-.5,fract(P.y*1.35+t*7.)-.5);float z=grainS(vec2(id,floor(P.y*1.35+t*7.)));
+   if(z>.62){kn-=vec2(z-.8,z-.78)*1.1;base*=1.-.42*far*smoothstep(.055,.018,length(kn*vec2(wide,.74)*2.2));}}
+ }
+ if(k==21){
+  // 亜鉛めっき・銀色の断熱材。細かなしわと斑だけを明暗で出す
+  float a=grainS(floor(vec2(along,P.y)*34.)),b=grainS(floor(vec2(along+P.y,P.y-q.y)*9.));base*=.78+.26*a+.18*b;
+ }
+ if(k==22&&abs(n.y)<.5){
+  // 横張りの突板
+  float w=P.y/.125,t=grainS(vec2(floor(w),floor(along/1.7+floor(w)*.37)));
+  base*=(.9+.17*t)*(1.-.4*step(fract(w),.03));base*=.975+.045*sin(along*13.+t*50.+3.*sin(along*2.1+t*9.)+P.y*90.);
+ }
+ // 庇のない外壁は空全体から光を受ける
+ if(k==19||k==20)E+=vec3(.27,.285,.30)*(1.-on)+vec3(.05,.044,.037)*on;
  if(k==15)base*=.93+.1*grainS(floor(q*90.))+.05*grainS(floor(q*7.));
  vec3 lit=base*base*E;
  if(k==12)lit=base*base*mix(vec3(.93,.98,1.),vec3(1.02,1.04,1.05),on)*(.86+.12*n.y);
@@ -369,7 +390,7 @@ void main(){
   // 縦波の金属板。凹凸は形状ではなく法線だけで陰影を付ける。
   float wave=cos(along*82.);lit*=.86+.26*wave;lit+=lamp*.05*pow(max(0.,wave),6.);
  }
- if(k==1){
+ if(k==1||k==21){
   lit*=.74+.3*face;lit+=E*(.03+.32*rim);
   lit+=E*.16*pow(max(0.,dot(R,normalize(vec3(.12,1.,.1)))),22.);
  }
@@ -401,7 +422,8 @@ void main(){
   alpha=.34+.3*rim;lit=col*col*E*1.15;
  }else{
   // 透明な板。空・店先の広場の映り込みと、斜めから見た反射だけを足す。
-  bool shopSide=dot(cameraPosition.xz-P.xz,vec2(storeSite.w,-storeSite.z))>0.;
+  vec2 ce=cameraPosition.xz-storeSite.xy,cq=vec2(dot(ce,storeSite.zw),dot(ce,vec2(storeSite.w,-storeSite.z)));
+  bool shopSide=storeEdge.y<1e2?cq.y>0.&&cq.x>storeEdge.x&&cq.x<storeEdge.y:dot(cameraPosition.xz-P.xz,vec2(storeSite.w,-storeSite.z))>0.;
   vec3 scene;
   if(indoor>.5||shopSide)scene=lamp*.34;
   else if(R.y>.0)scene=mix(atmosphere(normalize(vec3(R.x,max(.02,R.y),R.z)))*.92,vec3(.17,.18,.19)*(1.-on)+.01,smoothstep(.42,.12,R.y)*.55);
@@ -415,7 +437,7 @@ void main(){
  const anchor=['U=uv;','vec4 world=vec4(position,1.);']
  if(anchor.some(a=>!vert.includes(a)))throw new Error('頂点シェーダーの差し込み位置がありません')
  const vertexShader='attribute vec4 finish;\nuniform vec4 doorGap,storeSite;\nvarying float layer;\n'+vert.replace(anchor[0],'U=uv;layer=finish.x;')
-  .replace(anchor[1],'vec4 world=vec4(position+vec3(storeSite.z,0.,storeSite.w)*(finish.z-1.)*(finish.y<.5?0.:finish.y<1.5?doorGap.x:doorGap.y),1.);')
+  .replace(anchor[1],'vec4 world=vec4(position+(finish.y<2.5?vec3(storeSite.z,0.,storeSite.w):vec3(storeSite.w,0.,-storeSite.z))*(finish.z-1.)*(finish.y<.5?0.:finish.y<1.5?doorGap.x:finish.y<2.5?doorGap.y:doorGap.z),1.);')
  function mesh(b,glass){
   const g=new T.BufferGeometry(),n=b.p.length/3
   g.setAttribute('position',new T.Float32BufferAttribute(b.p,3))
@@ -433,15 +455,15 @@ void main(){
   if(glass)m.renderOrder=2
   return m
  }
- const parts=[mesh(solid,false),mesh(clear,true)],gap=[0,0]
+ const parts=[mesh(solid,false),mesh(clear,true)],gap=site.doors.map(()=>0)
  // 自動扉は人が近づくと開く。葉の移動量だけを渡し、形状は作り直さない。
  function update([x,d],dt){
-  site.doors.forEach(([c,w],i)=>{
-   const target=Math.abs(x-c)<w*.5+1.1&&d> -2.7&&d<2.6?w*.5-.09:0
+  site.doors.forEach(([c,w,side],i)=>{
+   const near=side?Math.abs(d-c)<w*.5+1.1&&Math.abs(x-side)<2.7:Math.abs(x-c)<w*.5+1.1&&d> -2.7&&d<2.6,target=near?w*.5-.09:0
    const max=dt*1.15
    gap[i]+=Math.max(-max,Math.min(max,target-gap[i]))
   })
-  uniforms.doorGap.value.set(gap[0],gap[1]||0,0,0)
+  uniforms.doorGap.value.set(gap[0],gap[1]||0,gap[2]||0,0)
  }
  return {parts,update,stats:{page:page.used(),solid:solid.i.length/3,clear:clear.i.length/3,cells:page.cells}}
 }

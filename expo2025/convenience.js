@@ -3,26 +3,29 @@
 // 店ごとの座標は、店先から見て右が x、ガラス面から室内へ d、どちらもm。
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
-const version='167a'
+const version='171a'
 const stores={
  // セブン‐イレブン 西ゲート店（J-101）
  W:{key:'44',file:'convenience-seven.js',at:[-639.789285,-227.059773,-.83168084,-.55525398],size:[20.81,12],
   cuts:[
-   {name:'一般施設207',flat:[0,20.81,-.03,3.327]},
+   // 第168回から、壁のガラス面は5.5cm奥にあり、その手前に疑似的な店内を映す面が重なる。両方を間口の分だけ外す。
+   {name:'一般施設207',flat:[0,20.81,-.03,3.327],at:.055},
+   {name:'一般施設207 店内の見える硝子',flat:[0,20.81,-.03,3.327],at:.012},
    {name:'一般施設207',solid:[-.012,20.822,-.01,3.34,-.012,.2]}
   ],doors:[[3.095,2.05],[17.42,2.26]]},
  // セブン‐イレブン ウォータープラザ店（L-102）
  P:{key:'84',file:'convenience-seven.js',at:[-237.748230,115.772583,-.37685777,-.92627114],size:[16.7,14.5],
-  cuts:[{label:'3-84-0',flat:[0,13.78,-.027,3.03]}],doors:[[4.045,1.83],[10.905,1.83]]},
+  cuts:[{label:'3-84-0',flat:[0,16.95,-.027,3.03]}],doors:[[4.045,1.83],[10.905,1.83]]},
  // ファミリーマート 大阪・関西万博店（M-103）。原点は店の左端の方立。
  F:{key:'61',file:'convenience-family.js',at:[174.530133,225.710614,-.55907472,-.82911727],size:[12.02,12.7],
   cuts:[
    {label:'3-61-0',flat:[0,12.02,-.027,3.04]},
    {label:'3-61-0',solid:[-.08,12.02,-.05,3.06,.05,.17]}
   ],doors:[[6.38,2]]},
- // ローソン 大阪・関西万博店（東ゲート側A棟）。右の3枚はローソンカフェ、内部は対象外。
- L:{key:'46',file:'convenience-lawson.js',at:[573.636647,-72.342706,-.6340814,.7732663],size:[9.606,15.55],
-  cuts:[{name:'一般施設215',solid:[-.012,9.618,.02,3.2,-.012,1.06]}],doors:[[1.92,1.76]]}
+ // ローソン 大阪・関西万博店とローソンカフェ（東ゲート側A棟）。正面の右3枚と右側面の連窓はカフェ。
+ // 扉は正面がローソン1.88m・カフェ7.17m、側面が奥行11.92m。公式VR East-063から逆算した。
+ L:{key:'46',file:'convenience-lawson.js',at:[573.636647,-72.342706,-.6340814,.7732663],size:[9.606,15.55],zone:[-8.2,12.2,-3.6,18.1],edge:[-7.6,9.72,6.3,13.4],
+  cuts:[{name:'一般施設215',solid:[-.012,9.9,.02,3.2,-.012,1.06]},{name:'一般施設215',solid:[9.7,9.9,.02,3.2,-13.4,-.02]}],doors:[[1.88,1.72],[7.17,1.65],[11.92,1.65,9.76]]}
 }
 for(const [id,s] of Object.entries(stores)){
  s.id=id
@@ -47,13 +50,17 @@ const plan={
   posts:[[-.2,-1.55],[1.3,-1.55],[2.7,-1.55],[4.1,-1.55],[5.5,-1.55],[7,-1.55],[9.1,-1.35],[9.1,-.62]],
   belts:[[-.2,-1.55,7,-1.55],[9.1,-1.35,9.1,-.62]]},
  F:{room:[[0,.12],[8.36,.12],[8.36,.9],[11.95,.9],[11.95,1.62],[10.04,1.62],[10.04,9.4],[10.05,10.3],[9.05,10.3],[8.75,9.5],[.84,9.5],[.84,.9],[0,.9]],
-  stop:[[2.28,7.0,2.4,3.52],[7.05,7.6,2.4,3.5],[2.28,7.0,4.86,5.96],[3.16,6.84,6.88,7.92]],
+  stop:[[0,.84,.1,.95],[1.1,1.88,.32,.68],[2.0,2.78,.32,.68],[3.1,3.46,.38,.64],[2.28,7.0,2.4,3.52],[7.05,7.6,2.4,3.5],[2.28,7.0,4.86,5.96],[3.16,6.84,6.88,7.92]],
   posts:[[9.05,3.3],[9.05,5.1],[9.05,6.9],[9.05,8.5],[.6,-.95],[1.75,-.95],[2.9,-.95],[4.05,-.95],[4.05,-2.1],[6.38,-1.3]],
   belts:[[9.05,3.3,9.05,8.5],[.6,-.95,4.05,-.95],[4.05,-.95,4.05,-2.1]]},
- L:{left:-7.6,room:[[-7.3,.42],[-.04,.42],[-.04,.12],[3.86,.12],[3.86,2.5],[3.12,2.9],[3.12,13.55],[3.86,13.6],[3.86,15],[-7.3,15]],
-  stop:[[-7.4,-5.68,2.85,10.75],[-3.9,1.6,6.6,7.66],[-3.66,1.02,3.84,4.88],[-4.6,1.1,11.14,12.06],[.4,1.24,3.02,3.48],[1.04,1.6,1.98,2.44],[2.7,3.26,1.98,2.44]],
-  posts:[[-1.2,-1.5],[.12,-1.5],[-1.2,-2.7],[.12,-2.7],[3.9,-1.25],[4.55,-1],[5.2,-1]],
-  belts:[[-1.2,-1.5,.12,-1.5],[-1.2,-2.7,.12,-2.7],[-1.2,-2.7,-1.2,-1.5],[3.9,-1.25,4.55,-1],[4.55,-1,5.2,-1]]}
+ // room=ローソンの売場、more=カフェの客席。会計の裏・厨房・裏方は入れない。
+ L:{block:[-7.64,9.76,18.03],room:[[-.35,.12],[3.86,.12],[3.86,2.35],[2.92,2.35],[2.92,10.9],[-7.02,10.9],[-7.02,2.32],[-.35,2.32]],
+  more:[[5.62,.12],[9.22,.12],[9.22,11],[9.5,11.1],[9.5,12.98],[5.62,12.98],[5.62,10.3],[5.5,10.2],[5.5,2.5],[5.62,2.4]],
+  stop:[[-7.5,-6.86,2.6,3.96],[-4.76,-3.78,4.62,9.64],[-2.38,-1.42,4.68,10.18],[-.26,1.08,4.48,5.3],[0,.96,5.6,7.42],[0,.96,7.6,10.12],[1.02,1.58,2.2,2.66],[2.74,3.3,1.5,1.96],
+   [6.84,7.34,3.28,5.96],[6.84,7.34,6.84,9.62],[7.36,7.76,3.4,5.9],[7.36,7.76,6.96,9.5],[5.95,7.35,10.55,11.15],[5.62,9.5,12.62,12.98],
+   [9.06,9.5,1.42,3.4],[8.62,9.06,1.55,3.3],[9.06,9.5,3.8,5.78],[8.62,9.06,3.95,5.7],[9.06,9.5,6.18,8.06],[8.62,9.06,6.3,7.95],[9.06,9.5,8.45,10.4],[8.62,9.06,8.6,10.3],[5.62,6.32,.3,1.0]],
+  posts:[[-6.4,-1.15],[-4.75,-1.15],[-3.1,-1.15],[-1.45,-1.15],[.2,-1.15],[-6.4,-2.3],[-4.6,-2.3],[-2.8,-2.3],[-1,-2.3],[.8,-2.3],[3.72,-1.2],[4.7,-1.2],[5.62,-1.45]],
+  belts:[[-6.4,-1.15,.2,-1.15],[-6.4,-2.3,.8,-2.3],[3.72,-1.2,4.7,-1.2],[4.7,-1.2,5.62,-1.45]]}
 }
 export const conveniencePlan=plan
 function inside(list,x,d){
@@ -80,8 +87,24 @@ function barred(p,x,d,r){
   return (x-a-t*u)**2+(d-b-t*v)**2<.036
  })
 }
+// 棟の角にある店。売場と客席の2室を、正面2か所と側面1か所の扉でつなぐ。
+function corner(s,p,x,d){
+ const [l,r,deep]=p.block
+ for(const [c,w,side] of s.doors){
+  const across=side?Math.abs(d-c):Math.abs(x-c),depth=side?side-x:d
+  if(across<w/2-body-.02&&depth> -1.12&&depth<.62)return !barred(p,x,d,.055)
+ }
+ if(x>l-.3&&x<r+.3&&d> -.3&&d<deep){
+  const inner=inside(p.room,x,d)?p.room:inside(p.more,x,d)?p.more:0
+  if(!inner||margin(inner,x,d)<body)return false
+  for(const [a,b,c,e] of p.stop)if(x>a-body&&x<b+body&&d>c-body&&d<e+body)return false
+  return true
+ }
+ return barred(p,x,d,.055)?false:undefined
+}
 function way(s,x,d){
  const p=plan[s.id],[w,deep]=s.size,left=p.left??-.1
+ if(p.block)return corner(s,p,x,d)
  const gate=s.doors.some(([c,l])=>Math.abs(x-c)<l/2-body-.02)
  // 開口の前後だけ40cm格子と店内をつなぐ。それ以外の店先は従来の判定に返す。
  if(d<=.34){
@@ -105,7 +128,8 @@ function locate(x,z){
   const s=stores[id],dx=x-s.middle[0],dz=z-s.middle[1]
   if(dx*dx+dz*dz<520){
    const [u,d]=s.local(x,z)
-   if(u> -8.2&&u<s.size[0]+.6&&d> -3&&d<s.size[1]+.1)return [s,u,d]
+   const [l,r,f,k]=s.zone||[-8.2,s.size[0]+.6,-3,s.size[1]+.1]
+   if(u>l&&u<r&&d>f&&d<k)return [s,u,d]
   }
  }
 }
@@ -117,7 +141,7 @@ const step=.03
 export function convenienceHeight(x,z){
  const hit=locate(x,z)
  if(!hit||way(...hit)!==true)return
- const d=hit[2]
+ const [s,u,v]=hit,side=plan[s.id].block?.[1],d=side?Math.min(v>0?9:v,side-u):v
  if(d> -.62)return step*Math.min(1,(d+.62)/.5)
 }
 
@@ -140,7 +164,9 @@ function area(poly){
 export function openFront(s,meshes){
  const undo=[],patches=[]
  for(const c of s.cuts){
-  const mesh=meshes.find(m=>c.label?m.userData.label===c.label:m.name===c.name),g=mesh?.geometry
+  let mesh=meshes.find(m=>c.label?m.userData.label===c.label:m.name===c.name)
+  if(!mesh)for(const m of meshes)if(mesh=m.children.find(o=>o.name===c.name))break
+  const g=mesh?.geometry
   const pos=g?.attributes.position
   if(!pos?.array||g.index&&!g.index.array){for(const f of undo)f();return}
   const ix=g.index,total=ix?ix.count:pos.count,id=i=>ix?ix.getX(i):i
@@ -156,7 +182,7 @@ export function openFront(s,meshes){
    let pieces
    if(c.flat){
     const [l,r,b,h]=c.flat
-    if(!t.every(q=>Math.abs(q[2])<.017))continue
+    if(!t.every(q=>Math.abs(q[2]-(c.at||0))<.017))continue
     if(Math.max(t[0][0],t[1][0],t[2][0])<=l||Math.min(t[0][0],t[1][0],t[2][0])>=r||Math.max(t[0][1],t[1][1],t[2][1])<=b||Math.min(t[0][1],t[1][1],t[2][1])>=h)continue
     // 後半3つは元の三角形での重み。UVと色を同じ比率で補間する。
     let core=t.map((q,k)=>[q[0],q[1],k===0?1:0,k===1?1:0,k===2?1:0])
@@ -205,7 +231,8 @@ export function openFront(s,meshes){
   const m=new T.Mesh(rest,mesh.material)
   m.name='店先まわりの既存外壁 '+s.id
   m.userData={group:mesh.userData.group,shared:true}
-  m.position.copy(mesh.position);m.quaternion.copy(mesh.quaternion);m.scale.copy(mesh.scale)
+  const place=mesh.matrix.clone();if(!meshes.includes(mesh)&&mesh.parent)place.premultiply(mesh.parent.matrix)
+  place.decompose(m.position,m.quaternion,m.scale)
   m.onBeforeRender=mesh.onBeforeRender
   patches.push(m)
  }

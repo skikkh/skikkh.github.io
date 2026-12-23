@@ -1,3 +1,4 @@
+import {eastShade} from './east-shade.js'
 import {removeEnvelope,rayGarden} from './ray-garden.js'
 import {clearSouthStage,southStage} from './south-stage.js'
 import {northMarketPrint} from './north-market-print.js'
@@ -91,6 +92,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   if(id==='075'){const pane=raySeaPane(info,light);if(pane)attachDetail(mesh,pane)}
   if(id==='075'){const floor=rayLoungeFloor(info,light);if(floor)attachDetail(mesh,floor);const ceiling=rayCeiling(info,light);if(ceiling)attachDetail(mesh,ceiling);const curtain=rayGroundCurtain(info,light);if(curtain)attachDetail(mesh,curtain)}
   if(id==='075'){rayTheatre(mesh,light,info);rayGarden(mesh,light,info);southStage(mesh,light,info)}
+  if(id==='215')eastShade(mesh,light,meshes)
   meshes.push(mesh)
   if(id==='075')rayTerraces(light.rig,X,Z,dx,dz)
   if(id==='030')westPorchPrint(meshes,light,mesh,info.venue)

@@ -1,3 +1,4 @@
+import {eastLinesBlocked} from './east-lines.js'
 import {electricityFloor} from './electricity-visit.js'
 import {bahrainFloor} from './bahrain-route.js'
 import {azFloor,cafeLift,changeFloor} from './az-way.js'
@@ -321,6 +322,7 @@ export function controls(world,canvas,ui){
     if(italianKiosksBlocked(x,z))return false
     const luxShop=luxRetailWay(x,z)
     if(luxShop!==undefined)return luxShop
+    if(eastLinesBlocked(x,z))return false
     const shop=convenienceWay(x,z)
     if(shop!==undefined)return shop
     const sushi=kuraWay(x,z)
