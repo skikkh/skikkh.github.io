@@ -291,7 +291,58 @@ export function infiniteGarden(renderer,scene,light,mobile,film){
   const frustum=new T.Frustum(),pv=new T.Matrix4()
   const center=V(X,Y+1.6,Z),at=V(),right=V()
   const bounds=new T.Sphere(center,3.83)
+  // 遠くの庭では外接球だけが画面端にかかる。鏡の8枚の四角形を
+  // 構成する全頂点が同じ面の外にあるときは周囲の6方向を描かない。
+  const edges=parts.flatMap(part=>part.quads.flat())
+  function outside(plane){
+    for(const vertex of edges)if(plane.distanceToPoint(vertex)>=-.06)return false
+    return true
+  }
   const previous=V(0,-999,0)
+  // 初回だけ、携帯では六方向を別フレームで用意する。準備中は既存の空を使う。
+  // 反射は全方向の描画後に切り替え、以後の時間更新・撮影は一括のまま。
+  const staged=mobile&&!film&&renderer.isWebGLRenderer
+  const warm=staged&&renderer.extensions.has('KHR_parallel_shader_compile')?new Uint8Array(6):null
+  let side=0,lighting=''
+  function prepareView(view,i){
+    if(!warm||warm[i]===2)return true
+    if(warm[i])return false
+    const bounds=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse))
+    const batch=new T.Group()
+    scene.traverseVisible(m=>{
+      if(m.material&&m.layers.test(view.layers)&&(m.isMesh||m.isLine||m.isPoints||m.isSprite)&&
+        (!m.frustumCulled||(m.isSprite?bounds.intersectsSprite(m):bounds.intersectsObject(m))))batch.children.push(m)
+    })
+    warm[i]=1
+    renderer.compileAsync(batch,view,scene).then(()=>{warm[i]=2},()=>{warm[i]=2})
+    return false
+  }
+  function firstView(key){
+    if(key!==lighting){lighting=key;side=0}
+    if(probe.coordinateSystem!==renderer.coordinateSystem){
+      probe.coordinateSystem=renderer.coordinateSystem
+      probe.updateCoordinateSystem()
+    }
+    probe.updateMatrixWorld(true)
+    const target=renderer.getRenderTarget(),index=renderer.getActiveCubeFace(),level=renderer.getActiveMipmapLevel()
+    const xr=renderer.xr.enabled,texture=env.texture,auto=texture.mipmapsAutoUpdate
+    try{
+      renderer.xr.enabled=false
+      texture.mipmapsAutoUpdate=side===5&&auto
+      const face=probe.children[side]
+      renderer.setRenderTarget(env,side,probe.activeMipmapLevel)
+      if(!prepareView(face,side))return false
+      if(!renderer.autoClear&&renderer.state.buffers.depth.getReversed())renderer.clearDepth()
+      renderer.render(scene,face)
+      if(++side<6)return false
+      texture.needsPMREMUpdate=true
+      return true
+    }finally{
+      texture.mipmapsAutoUpdate=auto
+      renderer.setRenderTarget(target,index,level)
+      renderer.xr.enabled=xr
+    }
+  }
   let lastLight='',last=-100,count=0
   function update(camera,seconds){
     const eye=camera.position,dist=center.distanceTo(eye)
@@ -305,6 +356,7 @@ export function infiniteGarden(renderer,scene,light,mobile,film){
       }
     }
     if(dist>58||!frustum.intersectsSphere(bounds))return
+    if(!film&&dist>16&&frustum.planes.some(outside))return
     const u=light.uniforms
     const key=[u.night.value,u.dream.value,u.rain.value,Math.round(32*u.after.value),Math.round(32*u.dusk.value),Math.round(32*u.sun.value.x),Math.round(32*u.sun.value.z)].join('/')
     const refresh=key!==lastLight||Math.abs(seconds-last)>(dist>18?9:mobile?4:2.6)
@@ -317,7 +369,9 @@ export function infiniteGarden(renderer,scene,light,mobile,film){
       u.captureFloor.value=-200
       if(refresh){
         group.visible=false
-        probe.update(renderer,scene)
+        if(staged&&!available.value){
+          if(!firstView(key))return
+        }else probe.update(renderer,scene)
         group.visible=true
         lastLight=key;last=seconds;available.value=1
         for(const item of parts)item.valid=false

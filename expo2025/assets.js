@@ -282,7 +282,7 @@ const hashes={
   "model/grass_ground.webp": "25c7bb85d7",
   "model/greenwall.dat": "122c349f20",
   "model/grove.json": "844e95bde7",
-  "model/guide.json": "6c43e090cf",
+  "model/guide.json": "083414bc88",
   "model/south-stage-sign.webp": "b4c1185ecb",
   "model/hanging.dat": "b1d44786c1",
   "model/haze-jets.dat": "5903b43972",

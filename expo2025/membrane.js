@@ -376,8 +376,16 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     if(!face&&key===last&&Math.abs(sec-frame)<(film?4:6))return
     if(key!==collecting){collecting=key;face=0}
     if(mobile&&!front){
-      if(!pending)pending={lo:tile.lo,hi:tile.hi.filter(m=>m.visible)}
-      showDetail(true)
+      // チェコ館と null² は同じ区画。螺旋回廊の近くでは、隣館の鏡面を
+      // 6方向とも準備する間も、取り付けたガラスと回廊を描き続ける。
+      const {x,z}=view.position
+      const radius=Math.hypot(x-17.94,z-157.15)
+      const court=radius<=24&&radius<Math.hypot(x-origin.x,z-origin.z)
+      if(!pending&&!court)pending={lo:tile.lo,hi:tile.hi.filter(m=>m.visible)}
+      if(pending){
+        showDetail(true)
+        if(court)pending=null
+      }
     }
     const old=u.wetMirror.value,level=u.wetLevel.value
     u.wetMirror.value=null;u.wetLevel.value=-100
