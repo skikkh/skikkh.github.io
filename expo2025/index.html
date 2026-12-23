@@ -10,6 +10,79 @@
   <meta property="og:description" content="大屋根リングを歩く。空からパビリオンを巡る。水と光のショーを見上げる。">
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
+  <meta name="expo-edition" content="171">
+  <script>
+    // 通常の入口だけ新しい公開回を照合する。版の確認ができなくても起動を止めない。
+    (()=>{
+      const here=new URL(location.href),params=here.searchParams
+      const edition=Number(document.querySelector('meta[name="expo-edition"]').content)
+      const fromCheck=params.has('_expoUpdate')
+      if(fromCheck){
+        params.delete('_expoUpdate')
+        try{history.replaceState(history.state,'',here)}catch{}
+      }
+      if(params.has('v')||!/^https?:$/.test(here.protocol))return
+      let used=false,pending=false,checked=-Infinity,notice=0
+      const touch=()=>{used=true}
+      for(const key of ['keydown','pointerdown','wheel'])addEventListener(key,touch,{capture:true,passive:true,once:true})
+      function visit(next){
+        const u=new URL(location.href)
+        u.searchParams.set('_expoUpdate',String(next))
+        location.replace(u)
+      }
+      function offer(next){
+        if(!document.body){document.addEventListener('DOMContentLoaded',()=>offer(next),{once:true});return}
+        if(next<=notice||document.hidden)return
+        notice=next
+        document.getElementById('expoNewEdition')?.remove()
+        const box=document.createElement('aside')
+        box.id='expoNewEdition'
+        box.setAttribute('aria-label','会場の更新')
+        const title=document.createElement('span')
+        title.setAttribute('role','status')
+        title.textContent='第'+next+'回を公開しました'
+        const go=document.createElement('button'),later=document.createElement('button')
+        go.type=later.type='button'
+        go.textContent='最新版を開く'
+        go.onclick=()=>visit(next)
+        later.textContent='あとで'
+        later.onclick=()=>box.remove()
+        box.append(title,go,later)
+        document.body.append(box)
+      }
+      async function check(first=false){
+        if(document.hidden||pending||performance.now()-checked<60000)return
+        pending=true
+        const controller=new AbortController()
+        const timeout=setTimeout(()=>controller.abort(),5000)
+        try{
+          const src=new URL('./release.json',here)
+          src.searchParams.set('minute',String(Math.floor(Date.now()/60000)))
+          const response=await fetch(src,{cache:'no-store',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:controller.signal})
+          if(!response.ok||Number(response.headers.get('content-length'))>256)return
+          const {edition:next}=await response.json()
+          if(!Number.isSafeInteger(next)||next<=0||document.hidden)return
+          checked=performance.now()
+          if(next<=edition)return
+          if(first&&!used&&!fromCheck&&(!document.body||document.body.classList.contains('loading')))visit(next)
+          else offer(next)
+        }catch{}finally{
+          clearTimeout(timeout)
+          pending=false
+        }
+      }
+      check(true)
+      addEventListener('pageshow',e=>{if(e.persisted)check()})
+      document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()})
+      document.addEventListener('click',e=>{if(e.target.closest?.('#map,#radar,#showMap'))check()})
+    })()
+  </script>
+  <style>
+    #expoNewEdition{position:fixed;z-index:9999;left:50%;top:calc(env(safe-area-inset-top,0px) + 64px);transform:translateX(-50%);width:max-content;max-width:92vw;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 12px;padding:6px 12px;border-radius:16px;color:#fff;background:#0e2a3df5;box-shadow:0 4px 16px #03162242;font-size:14px;line-height:1.5}
+    #expoNewEdition button{background:transparent;min-height:44px;min-width:48px;color:#fff;cursor:pointer;border:0;border-radius:10px;font:inherit;padding:6px}
+    #expoNewEdition button:first-of-type{font-weight:700;background:#ddf9ee;color:#113b3b;padding-inline:14px}
+    #expoNewEdition button:focus-visible{outline:2px solid white;outline-offset:2px}
+  </style>
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=dd9e59f431">
