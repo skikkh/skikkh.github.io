@@ -30,7 +30,7 @@ export function cladding(){
  const boards=(k,a,b,y,h,w,d,seed)=>{
   const n=Math.max(1,Math.round((b-a)/w)),g=(b-a)/n
   for(let i=0;i<n;i++){const t=.92+.13*rnd(i*3.1+seed);board(k,a+i*g+.003,a+(i+1)*g-.003,y,h,d,0xe8c79e,t)}
-  board(k,a,b,y,h,d-.012,0x8f7557)
+  board(k,a,b,y,h,d-.012,0xb3946d)
  }
  function upper(k,a,b){
   // 上段は細い縦板、中段は幅広の板と縦の押縁、黒い水切り、下端の横桟。
@@ -121,14 +121,14 @@ export function store(k,C,mobile){
  }
  function room(){
   use(K.floor);const n=mobile?3:6
-  for(let i=0;i<n;i++)for(let j=0;j<2*n;j++){const a=L+(partition-L)*i/n,b=L+(partition-L)*(i+1)/n,c=back+(front+.2-back)*j/2/n,d=back+(front+.2-back)*(j+1)/2/n;quad([a,F,d],[b,F,d],[b,F,c],[a,F,c],0x989588)}
+  for(let i=0;i<n;i++)for(let j=0;j<2*n;j++){const a=L+(partition-L)*i/n,b=L+(partition-L)*(i+1)/n,c=back+(front+.2-back)*j/2/n,d=back+(front+.2-back)*(j+1)/2/n;quad([a,F,d],[b,F,d],[b,F,c],[a,F,c],0x92938d)}
   // ガラスより上は室内側も木の板。天井際まで。
   use(K.wood,{shade:.86});for(let u=L;u<partition;u+=.6)quad([u,3.2,front-.03],[Math.min(partition,u+.59),3.2,front-.03],[Math.min(partition,u+.59),roofAt(u)-.12,front-.03],[u,roofAt(u)-.12,front-.03],0x8f5c33,{n:[0,0,-1],uv:[[0,0],[0,.59],[3.2,.59],[3.2,0]]})
   for(let v=back;v<front;v+=.6)quad([L+.03,3.2,v],[L+.03,3.2,Math.min(front,v+.59)],[L+.03,6.5,Math.min(front,v+.59)],[L+.03,6.5,v],0x8f5c33,{n:[1,0,0],uv:[[0,0],[0,.59],[3.2,.59],[3.2,0]]})
   use(K.wood);beam([L+.2,3.3,front-.16],[partition,3.3,front-.16],.18,.24,glulam);beam([L+.17,3.3,back],[L+.17,3.3,front],.18,.24,glulam)
   // 奥の黒い壁と、出口側の袖。
-  use(K.paint);quad([L,F,back],[partition,F,back],[partition,6.4,back],[L,6.4,back],0x3c3b3a);box(L,partition,F,.1,back,back+.02,0x2a2a2b)
-  quad([L+.04,F,back],[L+.04,F,leave[0]-.1],[L+.04,3.2,leave[0]-.1],[L+.04,3.2,back],0x35343a)
+  use(K.paint);quad([L,F,back],[partition,F,back],[partition,6.4,back],[L,6.4,back],0x57524d);box(L,partition,F,.1,back,back+.02,0x2a2a2b)
+  quad([L+.04,F,back],[L+.04,F,leave[0]-.1],[L+.04,3.2,leave[0]-.1],[L+.04,3.2,back],0x4f4b48)
   // 波板の仕切り。奥の会計側だけは金色の塗り壁。
   use(K.tin);quad([partition,F,front-.1],[partition,F,-8.6],[partition,4.5,-8.6],[partition,4.5,front-.1],0xb9bcc0)
   use(K.iron);beam([partition-.02,4.52,front-.1],[partition-.02,4.52,-8.6],.06,.08,0x9a9da1);quad([partition+.01,4.5,front],[partition+.01,4.5,back],[partition+.01,5.9,back],[partition+.01,5.9,front],0x17181b)
@@ -152,13 +152,14 @@ export function store(k,C,mobile){
   // 銀色のスパイラルダクト、黄ばんだ配管、黒い吊り格子。
   use(K.mirror);for(const [u,y,r]of [[9.1,5.35,.2],[18.6,5.05,.2]]){tube([[u,y,-13.6],[u,y,-3],[u,y,5],[u,y,12.6]],r,0xb9bdc0,mobile?8:12);for(const v of [-10.2,-4.4,2.6,8.4]){tube([[u,y,v],[u+.55,y-.12,v],[u+.78,y-.5,v],[u+.78,y-.8,v]],.13,0xb4b8bb,8);use(K.iron);box(u+.5,u+1.06,y-1.06,y-.78,v-.3,v+.3,0x202225);use(K.mirror)}}
   use(K.paint);for(const [u,y]of [[10.6,5.1],[10.75,5.16],[13.1,5.2],[16.4,5.0],[16.55,5.06],[20.3,4.85]])tube([[u,y,-13.8],[u,y,-4],[u+.15,y-.05,6],[u,y,14]],.045,0xb6a57e,6)
-  use(K.iron);for(let v=-12.6;v<14;v+=1.8)tube([[L+.3,4.28,v],[partition,4.28,v]],.013,0x9ea1a4,4);for(let u=8.4;u<21.4;u+=2.1)tube([[u,4.31,-14],[u,4.31,14.2]],.013,0x9ea1a4,4)
+  use(K.iron);// ねぶたの下がる範囲は、吊り格子と配線ダクトを切り欠く。
+  const gap=v=>v>.9&&v<4.4;for(let v=-12.6;v<14;v+=1.8)for(const [a,b]of gap(v)?[[L+.3,11.2],[17.5,partition]]:[[L+.3,partition]])tube([[a,4.28,v],[b,4.28,v]],.013,0x9ea1a4,4);for(let u=8.4;u<21.4;u+=2.1)for(const [a,b]of u>11.2&&u<17.5?[[-14,.9],[4.4,14.2]]:[[-14,14.2]])tube([[u,4.31,a],[u,4.31,b]],.013,0x9ea1a4,4)
   // 天井吊りの空調機。
   for(const [u,v]of [[11.2,10.6],[17.4,10.2],[10.2,-1.6],[17.8,-.6],[12.2,-8.6],[17.8,-8.4]]){box(u-.45,u+.45,4.42,4.72,v-.45,v+.45,0x2d2f33);use(K.iron);box(u-.4,u+.4,4.4,4.42,v-.4,v+.4,0x121316)}
   // 配線ダクトと黒いスポットライト。
   let i=0
-  for(let v=-13.1;v<14.2;v+=2.4){use(K.iron);box(L+.5,partition-.3,4.16,4.2,v-.02,v+.02,black)
-   for(let u=8.2;u<21.2;u+=mobile?1.8:.9,i++){const t=rnd(i)*TAU2,x=.09*Math.cos(t),z=.09*Math.sin(t);use(K.iron);tube([[u,4.16,v],[u,4.09,v],[u+x,3.95,v+z]],[.018,.034,.042],black,6);use(K.glow,{glow:1});lathe(u+x*1.03,3.944,v+z*1.03,[[0,0],[.036,.001]],0xfff1d6,8)}
+  for(let v=-13.1;v<14.2;v+=2.4){use(K.iron);for(const [a,b]of gap(v)?[[L+.5,11.2],[17.5,partition-.3]]:[[L+.5,partition-.3]])box(a,b,4.16,4.2,v-.02,v+.02,black)
+   for(let u=8.2;u<21.2;u+=mobile?1.8:.9,i++){if(gap(v)&&u>11&&u<17.6)continue;const t=rnd(i)*TAU2,x=.09*Math.cos(t),z=.09*Math.sin(t);use(K.iron);tube([[u,4.16,v],[u,4.09,v],[u+x,3.95,v+z]],[.018,.034,.042],black,6);use(K.glow,{glow:1});lathe(u+x*1.03,3.944,v+z*1.03,[[0,0],[.036,.001]],0xfff1d6,8)}
   }
  }
  function cashier(){
@@ -166,13 +167,13 @@ export function store(k,C,mobile){
   tills.forEach((u,i)=>{
    // 前板が手前へ開く白い会計台。1台に2席。
    use(K.paint,{gloss:.12});const l=u-1.0,r=u+1.0
-   quad([l-.04,F,b+.1],[r+.04,F,b+.1],[r,.93,b-.02],[l,.93,b-.02],0xcfc6b6);quad([l-.04,F,a],[l-.04,F,b+.1],[l,.93,b-.02],[l,.93,a],0xc4bbab);quad([r+.04,F,b+.1],[r+.04,F,a],[r,.93,a],[r,.93,b-.02],0xc4bbab);box(l-.02,r+.02,.93,.965,a,b,0xd8d1c3);quad([r,F,a],[l,F,a],[l,.93,a],[r,.93,a],0x9f978a)
+   quad([l-.04,F,b+.1],[r+.04,F,b+.1],[r,.93,b-.02],[l,.93,b-.02],0xebe9e5);quad([l-.04,F,a],[l-.04,F,b+.1],[l,.93,b-.02],[l,.93,a],0xdfdcd6);quad([r+.04,F,b+.1],[r+.04,F,a],[r,.93,a],[r,.93,b-.02],0xdfdcd6);box(l-.02,r+.02,.93,.965,a,b,0xf0eeea);quad([r,F,a],[l,F,a],[l,.93,a],[r,.93,a],0x9f978a)
    for(const s of [-.52,.46]){
     use(K.iron);within(u+s,.965,a+.34,0,()=>{box(-.14,.14,0,.03,-.1,.1,0x16171a);beam([0,.02,0],[0,.2,-.02],.05,.04,0x1b1c20);beam([-.17,.24,-.06],[.17,.24,-.06],.03,.24,0x15161a)})
     box(u+s+.26,u+s+.42,.965,1.09,a+.2,a+.42,0x1c1d20);use(K.paint);box(u+s-.36,u+s-.22,.965,1.0,a+.42,a+.62,0x2c2e33)
     use(K.glow,{glow:.42});quad([u+s-.15,1.1,a+.255],[u+s+.15,1.1,a+.255],[u+s+.15,1.31,a+.255],[u+s-.15,1.31,a+.255],0x6e8396)
-    // 台番号の札。8番は来場者写真で確認、他は同じ並びの連番。
-    const n=2*i+(s<0?0:1);use(K.iron);tube([[u+s+.02,.965,b-.12],[u+s+.02,1.62,b-.12]],.009,0x2a2b2e,5);use(K.paint);card(C.number[n],[u+s-.09,1.6,b-.11],[u+s+.13,1.6,b-.11],[u+s+.13,1.86,b-.11],[u+s-.09,1.86,b-.11])
+    // 台番号の札。来場者写真の「8」は左から3席目にあたるため、右端を1とした。
+    const n=9-2*i-(s<0?0:1);use(K.iron);tube([[u+s+.02,.965,b-.12],[u+s+.02,1.62,b-.12]],.009,0x2a2b2e,5);use(K.paint);card(C.number[n],[u+s-.09,1.6,b-.11],[u+s+.13,1.6,b-.11],[u+s+.13,1.86,b-.11],[u+s-.09,1.86,b-.11])
     // 青い持ち手の公式紙袋を掛けた見本。
     if(s<0){use(K.iron);tube([[u-.05,.965,a+.12],[u-.05,1.95,a+.12]],.01,0x1a1b1e,5);use(K.paint);card(C.bag,[u-.27,1.18,a+.14],[u+.17,1.18,a+.14],[u+.17,1.74,a+.14],[u-.27,1.74,a+.14]);use(K.cloth);tube([[u-.16,1.72,a+.14],[u-.12,1.9,a+.14],[u+.02,1.9,a+.14],[u+.06,1.72,a+.14]],.012,0x1c5cc0,5)}
    }

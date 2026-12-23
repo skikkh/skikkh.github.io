@@ -292,7 +292,7 @@ export function storeKit(T,env,site,store){
   }
  }
  // 木ルーバーの天井。右奥へ少しずつ長さをずらし、数本おきに線状照明を抱かせる。
- function louvres({x0,x1,d0,d1,y=2.98,pitch=.34,inside:keep=()=>true,tone=0xb58a5c}){
+ function louvres({x0,x1,d0,d1,y=2.98,pitch=.34,inside:keep=()=>true,tone=0xc9ab82}){
   let row=0
   for(let d=d0;d<d1;d+=pitch,row++){
    let x=x0+((row*1.37)%2.1)-2.1,k=0
@@ -326,6 +326,10 @@ float grainS(vec2 p){
  vec3 q=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));q+=dot(q,q.yzx+33.33);
  return fract((q.x+q.y)*q.z);
 }
+float grainV(vec2 p){
+ vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ return mix(mix(grainS(i),grainS(i+vec2(1.,0.)),f.x),mix(grainS(i+vec2(0.,1.)),grainS(i+1.),f.x),f.y);
+}
 void main(){
  if(P.y<captureFloor)discard;
  vec3 n=normalize(cross(dFdx(P),dFdy(P))),eye=normalize(cameraPosition-P);
@@ -336,7 +340,7 @@ void main(){
  float glassWay=storeEdge.y<1e2?min(q.y,max(0.,storeEdge.y-q.x)+3.*step(storeEdge.w,q.y)+4.*step(q.x,3.9)):q.y;
  vec3 R=reflect(-eye,n);
  // 店内は常時点灯。ガラスから届く昼光は奥へ行くほど減る。
- vec3 room=lamp*(.62+.25*n.y+.06*abs(dot(n.xz,vec2(.8,.6))));
+ vec3 room=lamp*(.80+.22*n.y+.06*abs(dot(n.xz,vec2(.8,.6))));
  room+=vec3(.30,.335,.37)*(1.-on)*exp(-.5*glassWay)*(.72+.28*max(0.,dot(n.xz,vec2(-storeSite.w,storeSite.z))));
  // 庇の下は空の一部だけが見える。夜は店内の光が舗装へこぼれる。
  vec3 outer=mix(vec3(.37,.40,.445)*(.74+.26*n.y),vec3(.026,.031,.047),on);
@@ -361,7 +365,7 @@ void main(){
  if(k==6)base*=.93+.1*sin(along*3.+P.y*170.+q.y*9.);
  if(k==13){
   float w=along/.092,t=grainS(vec2(floor(w),5.));
-  base*=(.86+.24*t)*(1.-.5*step(fract(w),.045));base*=.97+.05*sin(P.y*41.+t*50.+3.*sin(P.y*5.+t*9.));
+  float wide=clamp(fwidth(w),.045,1.);base*=(.92+.13*t)*(1.-.34*.045/wide*step(fract(w),wide));base*=.975+.05*grainV(vec2(along*70.,P.y*1.6+t*9.));
  }
  if(k==19||k==20){
   // 19=幅10cmの羽目板（上部の見切り）、20=幅18cmの板と節（下の大きな木壁）
@@ -374,7 +378,12 @@ void main(){
  }
  if(k==21){
   // 亜鉛めっき・銀色の断熱材。細かなしわと斑だけを明暗で出す
-  float a=grainS(floor(vec2(along,P.y)*34.)),b=grainS(floor(vec2(along+P.y,P.y-q.y)*9.));base*=.78+.26*a+.18*b;
+  base*=.9+.1*grainV(vec2(along,P.y)*46.)+.1*grainV(vec2(along+P.y,P.y-q.y)*11.);
+ }
+ if(k==23){
+  // 継ぎ目のない一枚板。木目は長い方へ流す
+  float s=abs(n.y)>.5?q.x+q.y:P.y,t=grainS(vec2(floor(q.y*8.),floor(q.x*3.)));
+  base*=.94+.04*t+.06*grainV(vec2(s*95.,along*1.7+t*9.));
  }
  if(k==22&&abs(n.y)<.5){
   // 横張りの突板
@@ -384,7 +393,8 @@ void main(){
  // 庇のない外壁は空全体から光を受ける
  if(k==19||k==20)E+=vec3(.27,.285,.30)*(1.-on)+vec3(.05,.044,.037)*on;
  if(k==15)base*=.93+.1*grainS(floor(q*90.))+.05*grainS(floor(q*7.));
- vec3 lit=base*base*E;
+ // 室内の色は写真の画面色から採っている。画面全体の色調処理が入力をほぼそのまま出すため、二乗せずに渡す。
+ vec3 lit=mix(base*base,pow(max(base,0.),vec3(1.12)),indoor)*E;
  if(k==12)lit=base*base*mix(vec3(.93,.98,1.),vec3(1.02,1.04,1.05),on)*(.86+.12*n.y);
  if(k==17){
   // 縦波の金属板。凹凸は形状ではなく法線だけで陰影を付ける。
@@ -482,7 +492,7 @@ export function shelfGoods(k,drinks,{rices=['rice1','rice2'],breads=['bread1','b
  const boxes=(...set)=>(l,r,y,d)=>run(l,r,.092,(x,i,b)=>b||pack(x,y,d,.08,.15,.08,set[i%set.length],0xe9e4d8))
  return {line,rice,bread,pots,trays,cartons,sacks,cans,boxes}
 }
-export function shell(k,outline,h,open={},{wall=0x5d6b63,wallKind=0,floor=0xc49a68,floorKind=3,ceiling=0x3b3c3b,skirt=0x2c2f2d}={}){
+export function shell(k,outline,h,open={},{wall=0x8c9c9c,wallKind=0,floor=0xc49a68,floorKind=3,ceiling=0x3b3c3b,skirt=0x2c2f2d}={}){
  const {quad}=k
  // 店内の床・壁・天井。外形の順に、手前の一辺（店先のガラス）を除いて立てる。
  const tris=k.T.ShapeUtils.triangulateShape(outline.map(([a,b])=>new k.T.Vector2(a,b)),[])

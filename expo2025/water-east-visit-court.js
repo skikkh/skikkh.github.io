@@ -3,6 +3,7 @@
 import * as T from './lib/three.module.min.js'
 import {K,IN,OUT,DECK} from './water-east-visit-kit.js'
 import {F1,F2,X,Y,P1,P2,P3,P4,P5,PB,RIM,WIDE,stair,lift,west1,west2,core,service,walls,doors,pillars,rounds,terracePosts,terraceTables,stands,court,inside,frame,toWorld} from './water-east-visit-plan.js'
+export const sash=0xb3a99e // 水辺側の窓枠。日なたの写真ではやや赤みの灰色
 const alloy=0xdededc,steel=0xa5a6a5,dark=0x2a2c31,plaster=0xb9b8b6,white=0xe9e8e4,oak=0xc8b094,floor2=0xa9a8a5,floor1=0xa09f9d,black=0x17181a,led=0xfff8ea
 // 屋根は Y1 へ下がる片流れ。断面図の水上・水下の梁天端から床版の下面を置く。
 export const roof=v=>7.93+.6*Math.min(1,Math.max(0,v/RIM))
@@ -329,10 +330,10 @@ export function facade(k){
  const D=doors
  glaze(k,'C',.03,9.96,F1,3.04,{bars:[.03,.92,1.81,2.71,3.9,5.11,6.32,7.22,8.12,9.04,9.96].filter(x=>Math.abs(x-5.11)>.1),gate:[D.main.at,D.main.half,1]})
  glaze(k,'X7',24.78,32.55,F1,3.04,{pitch:1.08})
- glaze(k,'X7',25.33,32.55,F2,7.22,{pitch:1.03})
+ glaze(k,'X7',25.33,32.55,F2,7.22,{pitch:.92})
  const mid=(D.east.at+D.west.at)/2
  glaze(k,'Y5',.03,mid,F2,7.22,{pitch:1.02,gate:[D.east.at,D.east.half,2],zone:DECK});glaze(k,'Y5',mid,33.15,F2,7.22,{pitch:1.02,gate:[D.west.at,D.west.half,3],zone:DECK})
- glaze(k,'B',7.45,25.86,F2,7.22,{pitch:1.05});glaze(k,'A',.03,26.6,F2,7.22,{pitch:1.05})
+ glaze(k,'B',7.45,25.86,F2,7.22,{pitch:.92,heads:[2.3],tone:sash});glaze(k,'A',.03,26.6,F2,7.22,{pitch:.92,heads:[2.3],tone:sash})
  // テラスの卓と椅子は席と同じ形で別に並べる。床の排水目地だけを足す
  k.zoned(DECK,()=>{for(const [u,v] of terraceTables)k.shadow(u,v,.75,.5,F2+.008)})
 }

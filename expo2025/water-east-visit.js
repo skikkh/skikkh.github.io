@@ -1,12 +1,13 @@
 // ウォータープラザマーケットプレイス東。1階の入口から階段で2階のフードコートとテラスへ歩ける。
 import * as T from './lib/three.module.min.js'
 import {attachDetail} from './detail-assets.js'
-import {builder,geometry,materials,carve,DOORS} from './water-east-visit-kit.js'
+import {builder,geometry,materials,carve,DOORS,WARM} from './water-east-visit-kit.js'
 import {atlas} from './water-east-visit-print.js'
 import {lobby,hall,facade,tableShape,chairShape,placing} from './water-east-visit-court.js'
 import {cafeRoom,mareRoom,giftRoom,shopFront,cafeTable,mareTable,cafeChair,mareChair} from './water-east-visit-shops.js'
 import {plaza,benchShape,railing,roofTop,panes} from './water-east-visit-plaza.js'
-import {groundLevel,cafeTables,mareTables,benches,cafe,mare,gift} from './water-east-visit-ground-plan.js'
+import {bank,banners} from './water-east-visit-shore.js'
+import {groundLevel,yardHeight,cafeTables,mareTables,benches,cafe,mare,gift} from './water-east-visit-ground-plan.js'
 import {court as court2,inside,level,walls,doors,doorSide,tables,chairs,terraceTables,toWorld,toPlan,F1,F2} from './water-east-visit-plan.js'
 const label='3-61-0'
 // 既存外壁のうち、立体の窓に替える範囲。[壁, 始点, 終点, 下端, 上端]
@@ -28,8 +29,9 @@ export function installHall({meshes,light,mobile,terrainMap}){
   parts.push(m);meshes.push(m);return m
  }
  const both=(name,draw)=>{const k=builder(page.cells);draw(k);const m=put(k.solid,false,name);put(k.clear,true,name+'の透ける面');return m}
- const ground=(x,z)=>{const y=terrainMap?.ground?.(x,z);return Number.isFinite(y)?y:0}
- both('外の窓とテラス',k=>{facade(k);shopFront(k);railing(k);roofTop(k)});both('階段と通路',lobby);const stores=parts.length;both('醗酵食堂',cafeRoom);both('MARE',mareRoom);both('felissimore',giftRoom);const below=parts.slice(stores);const yard=both('広場の日傘',k=>plaza(k,ground));const upper=parts.length,court=both('2階フードコート',hall),above=parts.slice(upper)
+ const field=(x,z)=>{const y=terrainMap?.ground?.(x,z);return Number.isFinite(y)?y:0},ground=(x,z)=>yardHeight(x,z,field)
+ const warm=draw=>k=>k.zoned(WARM,()=>draw(k))
+ both('外の窓とテラス',k=>{facade(k);shopFront(k);railing(k);roofTop(k);banners(k)});both('階段と通路',lobby);const stores=parts.length;both('醗酵食堂',warm(cafeRoom));both('MARE',mareRoom);both('felissimore',giftRoom);const below=parts.slice(stores);const yard=both('広場の日傘と岸',k=>{plaza(k,ground);bank(k)});const upper=parts.length,court=both('2階フードコート',hall),above=parts.slice(upper)
  const seats=(name,shape,list,host=yard)=>{
   const k=builder(page.cells);shape(k)
   for(const [b,glass] of [[k.solid,false],[k.clear,true]]){
@@ -43,7 +45,7 @@ export function installHall({meshes,light,mobile,terrainMap}){
  seats('椅子',chairShape,[...chairs.map(([u,v,s])=>placing(u,F2,v,s>0?Math.PI:0)),...terraceTables.flatMap(([u,v])=>[[-.86,0],[.86,Math.PI]].map(([a,t])=>placing(u+a,F2,v,t)))])
  // 1階の店と広場
  const flat=(u,v,t=0)=>placing(u,F1,v,t),sides=(list,a,b)=>list.flatMap(([u,v])=>[[-1,0],[1,Math.PI]].flatMap(([s,t])=>b.map(d=>flat(u+s*a,v+d,t))))
- seats('食堂の卓',cafeTable,cafeTables.map(([u,v])=>flat(u,v,Math.PI/2)));seats('食堂の椅子',cafeChair,sides(cafeTables,.6,[-.3,.3]))
+ seats('食堂の卓',warm(cafeTable),cafeTables.map(([u,v])=>flat(u,v,Math.PI/2)));seats('食堂の椅子',warm(cafeChair),sides(cafeTables,.6,[-.3,.3]))
  seats('MAREの卓',mareTable,mareTables.map(([u,v])=>flat(u,v)))
  const chairsM=sides(mareTables,.56,[0]);seats('MAREの白い椅子',mareChair(0xeeece6),chairsM.filter((_,i)=>(i*7+(i>>2))%5<3));seats('MAREの青緑の椅子',mareChair(0x2f9d94),chairsM.filter((_,i)=>(i*7+(i>>2))%5>=3))
  seats('広場の食卓',benchShape,benches.map(([u,v,t])=>placing(u,ground(...toWorld(u,v)),v,t)),yard)

@@ -3,8 +3,8 @@
 import {K,IN,OUT} from './water-east-visit-kit.js'
 import {F1,P1,P2,P3,P4,P5,X,Y,doors,walls} from './water-east-visit-plan.js'
 import {cafe,mare,gift,split,kitchenLine,barrels,pergola,island,till,tall,partition,fixtures} from './water-east-visit-ground-plan.js'
-import {along,glaze,wall} from './water-east-visit-court.js'
-const tau=Math.PI*2,y=F1,cream=0xe9dfc9,white=0xe8e7e3,brown=0x7c6250,mint=0xbfcdc3,pine=0xd3bf9f,pale=0xd8cbb5,steel=0xb4b7b9,dark=0x2a2b2e,led=0xfff6e6,spotTone=0xfffaf0
+import {along,glaze,wall,sash} from './water-east-visit-court.js'
+const tau=Math.PI*2,y=F1,cream=0xe9dfc9,white=0xe8e7e3,brown=0x7c6250,mint=0xc6cfc3,pine=0xd3bf9f,pale=0xd8cbb5,steel=0xb4b7b9,dark=0x2a2b2e,led=0xfff6e6,spotTone=0xfffaf0
 const arc=(k,u,v,r0,y0,r1,y1,a,b,n,tone,kind=0)=>{for(let i=0;i<n;i++){const f=a+(b-a)*i/n,g=a+(b-a)*(i+1)/n;k.quad([u+r0*Math.cos(f),y0,v+r0*Math.sin(f)],[u+r0*Math.cos(g),y0,v+r0*Math.sin(g)],[u+r1*Math.cos(g),y1,v+r1*Math.sin(g)],[u+r1*Math.cos(f),y1,v+r1*Math.sin(f)],typeof tone==='function'?tone(i):tone,kind)}}
 const hoop=(k,u,v,r,h,a,b,n,t,tone)=>{for(let i=0;i<n;i++){const f=a+(b-a)*i/n,g=a+(b-a)*(i+1)/n;k.tube([u+r*Math.cos(f),h,v+r*Math.sin(f)],[u+r*Math.cos(g),h,v+r*Math.sin(g)],t,tone,0,6)}}
 const ball=(k,u,h,v,r,tone,kind=0,n=10,s=1)=>k.turned(u,v,[[0,h-r*s],[r*.62,h-r*.78*s],[r*.97,h-r*.22*s],[r*.94,h+r*.34*s],[r*.55,h+r*.84*s],[0,h+r*s]],tone,kind,n)
@@ -18,9 +18,9 @@ export function cafeRoom(k){
  // 仕切り壁。腰は白、上は緑の帯、柱型は焦茶
  const panel=(a,b,cells)=>facing(k,a,b,l=>{ // 裏の店の壁と重ねない
   quad([0,y,0],[l,y,0],[l,2.42,0],[0,2.42,0],white);quad([0,2.42,-.06],[l,2.42,-.06],[l,top,-.06],[0,top,-.06],mint);quad([0,2.42,-.06],[l,2.42,-.06],[l,2.42,0],[0,2.42,0],mint)
-  box(0,l,2.38,2.46,-.075,0,brown,K.wood);box(0,l,y,y+.12,-.03,0,brown,K.wood)
-  const n=cells.length;for(let i=0;i<=n;i++){const x=.09+(l-.18)*i/n;box(x-.09,x+.09,y,2.38,-.07,0,brown,K.wood)}
-  cells.forEach((c,i)=>{if(c)card(l*(i+.5)/n,1.22,-.02,Math.min(1.5,l/n-.5),Math.min(1.25,(l/n-.5)*.84),c)})
+  box(0,l,2.38,2.46,-.075,0,brown,K.wood);box(0,l,y,y+.88,-.02,0,brown,K.wood);box(0,l,y,y+.12,-.03,0,brown,K.wood)
+  const n=cells.length;for(let i=0;i<=n;i++){const x=.09+(l-.18)*i/n;box(x-.13,x+.13,y,2.38,-.07,0,brown,K.wood);for(let j=-2;j<3;j++)box(x+j*.05-.004,x+j*.05+.004,y,2.38,-.073,-.07,0x5f4a3b,K.wood)}
+  cells.forEach((c,i)=>{if(c)card(l*(i+.5)/n,1.04,-.022,Math.min(1.5,l/n-.5),Math.min(1.25,(l/n-.5)*.84),c)})
  },.06)
  panel([19.62,15.2],split,['plankYama','plankRound','plankTub','plankYama','plankRound','plankTub'])
  panel([26.8,35.25],[26.8,23.75],['plankTub','plankRound','plankYama','plankTub','plankRound'])
@@ -36,10 +36,11 @@ export function cafeRoom(k){
   for(const x of [2.2,4.5]){box(x-.17,x+.17,y+1.03,y+1.07,-.6,-.28,dark,K.gloss);quad([x+.16,y+1.07,-.4],[x-.16,y+1.07,-.4],[x-.16,y+1.35,-.47],[x+.16,y+1.35,-.47],0x9cc3d8,K.lamp);quad([x-.16,y+1.07,-.39],[x+.16,y+1.07,-.39],[x+.16,y+1.35,-.46],[x-.16,y+1.35,-.46],dark,K.gloss)}
   // 樽と瓶。物販の棚
   for(let i=0;i<9;i++){const x=10.2+i*.32;k.turned(x,-.42,[[.05,y+1.03],[.052,y+1.22],[.02,y+1.28],[.02,y+1.33],[0,y+1.33]],[0x3b1f14,0x5a2a18,0xc98a2c][i%3],K.gloss,8);box(x-.04,x+.04,y+1.08,y+1.17,-.475,-.47,0xf4efe2)}
-  quad([0,y,3.1],[l,y,3.1],[l,top,3.1],[0,top,3.1],0xdedfdc);quad([0,y+.004,-.1],[l,y+.004,-.1],[l,y+.004,3.1],[0,y+.004,3.1],0x9a9b98,K.tile);quad([0,top-.005,-.1],[l,top-.005,-.1],[l,top-.005,3.1],[0,top-.005,3.1],0xe6e6e2)
-  for(const x of [0,l])quad([x,y,-.1],[x,y,3.1],[x,top,3.1],[x,top,-.1],0xdedfdc)
-  for(let x=.7;x<l-1.6;x+=2.1){for(const h of [.86,1.5,1.9])box(x,x+1.8,y+h-.03,y+h,2.5,3.0,steel,K.metal);for(const a of [.03,1.77])for(const d of [2.53,2.97])tube([x+a,y,d],[x+a,y+1.95,d],.014,steel,K.metal,5);for(let i=0;i<4;i++){const c=x+.25+i*.43;k.turned(c,2.72,[[.13,y+.86],[.14,y+1.12],[0,y+1.13]],0xc3c6c8,K.metal,10);box(c-.15,c+.15,y+1.5,y+1.62+.05*(i%3),2.56,2.9,[0xe2dccd,0xc7a271,0xdadbd8][i%3])}}
-  for(let x=1.4;x<l-1;x+=3)box(x,x+1.2,top-.04,top-.008,1.3,1.44,led,K.lamp,'t')
+  const e=l-1.95 // 隣の MARE の厨房と重ならないよう、奥の壁を斜めに切る
+  quad([0,y,3.1],[e,y,3.1],[e,top,3.1],[0,top,3.1],0xdedfdc);quad([0,y+.004,-.1],[l,y+.004,-.1],[e,y+.004,3.1],[0,y+.004,3.1],0x9a9b98,K.tile);quad([0,top-.005,-.1],[l,top-.005,-.1],[e,top-.005,3.1],[0,top-.005,3.1],0xe6e6e2)
+  for(const [x,q] of [[0,0],[l,e]])quad([x,y,-.1],[q,y,3.1],[q,top,3.1],[x,top,-.1],0xdedfdc)
+  for(let x=.7;x<l-3.8;x+=2.1){for(const h of [.86,1.5,1.9])box(x,x+1.8,y+h-.03,y+h,2.5,3.0,steel,K.metal);for(const a of [.03,1.77])for(const d of [2.53,2.97])tube([x+a,y,d],[x+a,y+1.95,d],.014,steel,K.metal,5);for(let i=0;i<4;i++){const c=x+.25+i*.43;k.turned(c,2.72,[[.13,y+.86],[.14,y+1.12],[0,y+1.13]],0xc3c6c8,K.metal,10);box(c-.15,c+.15,y+1.5,y+1.62+.05*(i%3),2.56,2.9,[0xe2dccd,0xc7a271,0xdadbd8][i%3])}}
+  for(let x=1.4;x<l-3;x+=3)box(x,x+1.2,top-.04,top-.008,1.3,1.44,led,K.lamp,'t')
  })
  // 中央の梁造作と注文前の台
  const {u,v,h}=pergola
@@ -52,16 +53,16 @@ export function cafeRoom(k){
  // 杉玉と、窓際の木桶の席
  for(const [a,b] of [[17.2,27.6],[23.4,28.6],[18.2,31.4],[24.0,24.9]]){k.tube([a,2.5,b],[a,top,b],.004,dark,0,4);ball(k,a,2.27,b,.24,0x7f8f66,K.mat,14)}
  for(const [a,b,r] of barrels){
-  const s=a<18?-.5:-1.9,o=.62,n=26,stave=i=>[0xd8c4a4,0xd0ba97,0xdccaae][i%3]
-  arc(k,a,b,r,y,r+.06,y+1.12,s+o,s+tau-o,n,stave,K.wood);arc(k,a,b,r-.07,y,r-.01,y+1.12,s+o,s+tau-o,n,stave,K.wood);arc(k,a,b,r-.01,y+1.12,r+.06,y+1.12,s+o,s+tau-o,n,pine,K.wood)
-  for(const f of [s+o,s+tau-o])quad([a+(r-.07)*Math.cos(f),y,b+(r-.07)*Math.sin(f)],[a+r*Math.cos(f),y,b+r*Math.sin(f)],[a+(r+.06)*Math.cos(f),y+1.12,b+(r+.06)*Math.sin(f)],[a+(r-.01)*Math.cos(f),y+1.12,b+(r-.01)*Math.sin(f)],pine,K.wood)
-  for(const [q,w] of [[.24,.038],[.32,.038],[.86,.03]])hoop(k,a,b,r+.03+q*.05,y+q,s+o,s+tau-o,20,w,0xcbb084)
+  const s=a<18?-.5:-1.9,o=.62,n=26,stave=i=>[0xdcc39b,0xd4b88c,0xe1caa6][i%3],high=1.34
+  arc(k,a,b,r,y,r+.06,y+high,s+o,s+tau-o,n,stave,K.wood);arc(k,a,b,r-.07,y,r-.01,y+high,s+o,s+tau-o,n,stave,K.wood);arc(k,a,b,r-.01,y+high,r+.06,y+high,s+o,s+tau-o,n,pine,K.wood)
+  for(const f of [s+o,s+tau-o])quad([a+(r-.07)*Math.cos(f),y,b+(r-.07)*Math.sin(f)],[a+r*Math.cos(f),y,b+r*Math.sin(f)],[a+(r+.06)*Math.cos(f),y+high,b+(r+.06)*Math.sin(f)],[a+(r-.01)*Math.cos(f),y+high,b+(r-.01)*Math.sin(f)],pine,K.wood)
+  for(const [q,w] of [[.11,.04],[.3,.045],[.38,.045],[.46,.045]])hoop(k,a,b,r+.03+q*.05,y+q,s+o,s+tau-o,20,w,0xcbb084)
   arc(k,a,b,r-.07,y+.42,r-.55,y+.42,s+o+.1,s+tau-o-.1,18,0xb4cabc);arc(k,a,b,r-.55,y+.42,r-.55,y,s+o+.1,s+tau-o-.1,18,pine,K.wood)
-  arc(k,a,b,r-.075,y+.52,r-.06,y+.95,s+o+.1,s+tau-o-.1,18,0xb4cabc)
+  arc(k,a,b,r-.075,y+.52,r-.06,y+1.12,s+o+.1,s+tau-o-.1,18,0xb4cabc)
   k.turned(a,b,[[.2,y+.01],[.19,y+.03],[.03,y+.05],[.03,y+.68],[.36,y+.68],[.36,y+.71],[0,y+.71]],pale,K.wood,16)
   // 吊った桶の上半分
-  arc(k,a,b,r+.05,1.98,r+.14,2.72,0,tau,32,stave,K.wood);arc(k,a,b,r-.03,1.98,r+.06,2.72,0,tau,32,stave,K.wood);arc(k,a,b,r-.03,1.98,r+.05,1.98,0,tau,32,pine,K.wood);arc(k,a,b,r+.06,2.72,r+.14,2.72,0,tau,32,pine,K.wood)
-  for(const q of [2.08,2.15,2.56])hoop(k,a,b,r+.07+(q-1.98)*.12,q,0,tau,26,.032,0xcbb084)
+  arc(k,a,b,r+.05,1.93,r+.14,2.72,0,tau,32,stave,K.wood);arc(k,a,b,r-.03,1.93,r+.06,2.72,0,tau,32,stave,K.wood);arc(k,a,b,r-.03,1.93,r+.05,1.93,0,tau,32,pine,K.wood);arc(k,a,b,r+.06,2.72,r+.14,2.72,0,tau,32,pine,K.wood)
+  for(const q of [2.13,2.2,2.27])hoop(k,a,b,r+.07+(q-1.93)*.12,q,0,tau,26,.04,0xcbb084)
   for(let i=0;i<4;i++){const f=i*tau/4+.4;tube([a+r*Math.cos(f),2.7,b+r*Math.sin(f)],[a+r*Math.cos(f),top,b+r*Math.sin(f)],.006,dark,K.metal,4)}
   k.shadow(a,b,r+.35,r+.35,y+.004)
  }
@@ -74,6 +75,14 @@ function insideRing(ring,u,v,r=0){let hit=false;for(let i=0,j=ring.length-1;i<ri
  if(!hit)return false;for(let i=0;i<ring.length;i++){const [a,b]=ring[i],[c,d]=ring[(i+1)%ring.length],p=c-a,q=d-b,t=Math.min(1,Math.max(0,((u-a)*p+(v-b)*q)/(p*p+q*q)));if(Math.hypot(u-a-t*p,v-b-t*q)<r)return false}return true}
 // 銀色の太いダクト。角を付けた折れ線で通す
 const duct=(k,pts,r,tone=0xd6d8d9)=>{for(let i=1;i<pts.length;i++)k.tube(pts[i-1],pts[i],r,tone,K.duct,12);for(const p of pts.slice(1,-1))ball(k,p[0],p[1],p[2],r*1.02,tone,K.duct,12)}
+// 平たい太いダクト。断面は角の丸い長方形で、箔のたるみを付ける
+const foil=(k,pts,w,h,tone=0xd6d8d9)=>{
+ const sec=[[-.5,-.2],[-.36,-.5],[.36,-.5],[.5,-.2],[.5,.2],[.36,.5],[-.36,.5],[-.5,.2]],line=[]
+ for(let i=1;i<pts.length;i++){const p=pts[i-1],q=pts[i],n=Math.max(1,Math.round(Math.hypot(q[0]-p[0],q[2]-p[2])/.55));for(let j=i>1?1:0;j<=n;j++)line.push(p.map((v,a)=>v+(q[a]-v)*j/n))}
+ const ring=line.map((p,i)=>{const a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)],l=Math.hypot(b[0]-a[0],b[2]-a[2]),x=(b[0]-a[0])/l,z=(b[2]-a[2])/l;return sec.map(([m,e],j)=>{const g=1+.09*Math.sin(i*2.7+j*1.9);return [p[0]-z*m*w*g,p[1]+e*h*g,p[2]+x*m*w*g]})})
+ for(let i=1;i<ring.length;i++)for(let j=0;j<8;j++){const m=(j+1)%8;k.quad(ring[i-1][j],ring[i-1][m],ring[i][m],ring[i][j],tone,K.duct)}
+ for(const e of [ring[0],ring.at(-1)])for(let j=1;j<7;j++)k.tri(e[0],e[j],e[j+1],tone,K.duct)
+}
 // ---- MARE ----------------------------------------------------------------------
 export function mareRoom(k){
  const {box,quad,card,tube}=k,ceil=3.96,tone=0xa3a4a4
@@ -89,7 +98,7 @@ export function mareRoom(k){
   quad([0,3.0,-.3],[l,3.0,-.3],[l,ceil,-.3],[0,ceil,-.3],white)
   quad([0,y,3.4],[l,y,3.4],[l,ceil,3.4],[0,ceil,3.4],0xe4e4e0);quad([0,y+.004,-.35],[l,y+.004,-.35],[l,y+.004,3.4],[0,y+.004,3.4],0xa2a3a1,K.tile);quad([0,2.98,-.3],[l,2.98,-.3],[l,2.98,3.4],[0,2.98,3.4],white)
   for(const x of [0,l])quad([x,y,-.35],[x,y,3.4],[x,ceil,3.4],[x,ceil,-.35],0xe4e4e0)
-  card(2.3,2.42,3.38,1.75,.37,'drinkTiles');for(const [x,c] of [[3.8,'mareMenu'],[5.6,'mareMenu']])card(x,2.05,3.38,1.6,.82,c)
+  card(2.35,2.42,3.38,1.75,.37,'drinkTiles');for(const [x,c] of [[4.25,'mareMenu'],[6.05,'mareMenu']])card(x,2.05,3.38,1.6,.82,c)
   for(let i=0;i<3;i++){const x=.8+i*.62;box(x-.25,x+.25,y+1.05,y+1.72,-.86,-.42,[0x2a2c30,0xdfe0df,0x2a2c30][i],K.gloss);box(x-.2,x+.2,y+1.5,y+1.66,-.865,-.86,[0x5aa7d8,0x2c6f4a,0xd8a53a][i],K.lamp)}
   for(let x=.4;x<l-1.8;x+=2.1){for(const h of [.86,1.45])box(x,x+1.8,y+h-.03,y+h,2.8,3.3,steel,K.metal);for(const a of [.03,1.77])tube([x+a,y,2.84],[x+a,y+1.5,2.84],.014,steel,K.metal,5);for(let i=0;i<4;i++)box(x+.1+i*.43,x+.4+i*.43,y+.86,y+1.02+.06*(i%3),2.88,3.2,[0xe3e4e2,0xc7a271,0xc9ccce][i%3])}
   box(1,2.4,2.93,2.97,1.2,1.34,led,K.lamp,'t');box(4.4,5.8,2.93,2.97,1.2,1.34,led,K.lamp,'t')
@@ -106,9 +115,9 @@ export function mareRoom(k){
  for(const [u,v] of [[X[2],Y[3]]])box(u-.24,u+.24,y,ceil,v-.24,v+.24,white,0,'tb')
  for(const [u,v] of [[X[1],24.5],[4.85,Y[3]],[10.05,Y[2]]])k.tube([u,y,v],[u,ceil,v],.13,0xb0b2b4,K.metal,14)
  // 太いダクトと白い吊り格子、投光器、旗
- duct(k,[[2.2,3.45,20.6],[7.4,3.45,14.1],[13.4,3.45,6.6],[16.6,3.45,3.2]],.27);duct(k,[[7.4,3.45,14.1],[11.2,3.5,17.2],[17.6,3.5,13.6]],.22);duct(k,[[13.4,3.45,6.6],[18.6,3.5,8.2]],.22);duct(k,[[9.6,3.55,24.2],[4.4,3.55,18.0]],.16)
+ foil(k,[[2.6,3.53,20.2],[7.4,3.53,14.1],[13.4,3.53,6.6],[16.3,3.53,3.5]],1.05,.5);foil(k,[[7.4,3.55,14.1],[11.2,3.55,17.2],[17.4,3.55,13.7]],.75,.42);foil(k,[[13.4,3.55,6.6],[18.4,3.55,8.2]],.7,.4);duct(k,[[9.6,3.55,24.2],[4.4,3.55,18.0]],.16)
  for(const [a,b] of [[[4.2,3.02,22.6],[17.6,3.02,6.0]],[[2.6,3.02,18.2],[14.2,3.02,3.6]],[[8.8,3.02,24.8],[18.8,3.02,12.4]]]){tube(a,b,.022,white,K.metal,6);for(let i=0;i<=7;i++){const t=i/7,u=a[0]+(b[0]-a[0])*t,v=a[2]+(b[2]-a[2])*t;tube([u,3.02,v],[u,ceil,v],.006,white,K.metal,4);if(i<7)spot(k,u+(b[0]-a[0])/14,3.0,v+(b[2]-a[2])/14)}}
- for(const [u,v] of [[6.4,19.6],[12.2,10.8],[15.6,14.6],[6.8,9.9],[14.6,4.4]]){box(u-.42,u+.42,3.3,3.58,v-.42,v+.42,0xa9abac,K.metal);box(u-.5,u+.5,3.25,3.3,v-.5,v+.5,white);box(u-.26,u+.26,3.244,3.25,v-.26,v+.26,0xb9bab8,0,'t')}
+ for(const [u,v] of [[6.4,19.6],[12.2,10.8],[15.6,14.6],[10.7,13.7],[16.3,5.7]]){box(u-.42,u+.42,3.3,3.58,v-.42,v+.42,0xa9abac,K.metal);box(u-.5,u+.5,3.25,3.3,v-.5,v+.5,white);box(u-.26,u+.26,3.244,3.25,v-.26,v+.26,0xb9bab8,0,'t')}
  for(const [a,b] of [[[4.85,Y[3]],[X[2],Y[3]]],[[X[2],Y[3]],[10.05,Y[2]]],[[X[2],Y[3]],[18.6,12.3]]]){const n=16;for(let i=0;i<n;i++){const p=t=>{const s=t/n;return [a[0]+(b[0]-a[0])*s,2.86-.9*s*(1-s),a[1]+(b[1]-a[1])*s]},q=p(i),r=p(i+1),m=p(i+.5);tube(q,r,.004,white,0,4);k.tri([q[0]+(r[0]-q[0])*.12,q[1],q[2]+(r[2]-q[2])*.12],[q[0]+(r[0]-q[0])*.88,r[1],q[2]+(r[2]-q[2])*.88],[m[0],m[1]-.24,m[2]],i%2?0xf2f0ec:0xc22a30)}}
  // 入口の掲示。札は扉の上、掲示は外から読む向き
  along(k,'B',S=>k.zoned(IN,()=>{const c=doors.mare.at;card(S(c),y+2.3,.06,3.1,.45,'takeOutOk');card(S(c-1.55),y+1.62,.07,.68,.36,'mareLogo');card(S(c-1.62),y+.1,.09,.9,1.33,'dondurma',K.board);card(S(c+1.68),y+1.35,.09,.95,.49,'mareMenu',K.board);card(S(c+1.68),y+.62,.09,.95,.49,'mareMenu',K.board)
@@ -116,8 +125,8 @@ export function mareRoom(k){
 }
 // ---- felissimore ---------------------------------------------------------------
 const plush=(k,u,h,v,r,tone,n)=>{const m=6,low=(x,c,q,t,e)=>k.turned(x,v,[[0,c-q*e],[q*.88,c-q*.42*e],[q*.88,c+q*.46*e],[0,c+q*e]],t,0,m);low(u,h+r*.8,r,tone,.8)
- if(n%3<2){const x=u+(n%2?r*.35:-r*.35),e=n%3?tone:0x4a3b33;low(x,h+r*1.75,r*.62,tone,.9);for(const d of [-1,1])k.tri([x+d*r*.2,h+r*2.12,v],[x+d*r*.56,h+r*1.96,v],[x+d*r*.5,h+r*2.6,v],e)}}
-const soft=[0xf0eae0,0xd6b493,0xead6d2,0xb3c5d0,0xb9ab9a,0xe4d79c,0xcfd2d6,0xd8a7a5,0x9a8875,0xc4d0b5]
+ if(n%3<2){const x=u+(n%2?r*.35:-r*.35),e=n%3?tone:0xa08c80;low(x,h+r*1.75,r*.62,tone,.9);for(const d of [-1,1])k.tri([x+d*r*.2,h+r*2.12,v],[x+d*r*.56,h+r*1.96,v],[x+d*r*.5,h+r*2.6,v],e)}}
+const pale2=c=>[16,8,0].reduce((a,b)=>a|Math.round((c>>b&255)*.7+76)<<b,0),soft=[0xf0eae0,0xd6b493,0xead6d2,0xb3c5d0,0xb9ab9a,0xe4d79c,0xcfd2d6,0xd8a7a5,0x9a8875,0xc4d0b5].map(pale2)
 export function giftRoom(k){
  const {box,quad,card,tube}=k,ceil=3.96,wallTone=0xdad5d0
  k.flat(gift,y,0xdcb6af,K.floor);k.flat(gift,ceil,0x97989a,K.deck)
@@ -146,7 +155,7 @@ export function giftRoom(k){
   else {box(-a,a,y,y+1.0,-b,b,0xf1f0ec,0,'b');box(-a-.03,a+.03,y+1.0,y+1.04,-b-.03,b+.03,pine,K.wood);box(-.2,.2,y+1.04,y+1.08,-.2,.14,dark,K.gloss);box(-.18,.18,y+1.08,y+1.38,.02,.04,dark,K.gloss)}
  })
  // 白い観覧車の飾り棚
- k.within(42.5,9.35,0,()=>{const h=y+1.78,r=.62;for(const d of [-.09,.09]){for(let i=0;i<20;i++){const f=i/20*tau,g=(i+1)/20*tau;quad([r*Math.cos(f),h+r*Math.sin(f),d],[r*Math.cos(g),h+r*Math.sin(g),d],[(r-.14)*Math.cos(g),h+(r-.14)*Math.sin(g),d],[(r-.14)*Math.cos(f),h+(r-.14)*Math.sin(f),d],0xf4f2ee);k.tube([(r+.02)*Math.cos(f),h+(r+.02)*Math.sin(f),d],[(r+.02)*Math.cos(g),h+(r+.02)*Math.sin(g),d],.009,0xf07fd8,K.lamp,5)}for(let i=0;i<4;i++){const f=i*tau/8;k.tube([-r*Math.cos(f),h-r*Math.sin(f),d],[r*Math.cos(f),h+r*Math.sin(f),d],.018,0xf4f2ee,0,5)}for(const s of [-1,1])quad([s*.62,y+.9,d],[s*.5,y+.9,d],[s*.02,h,d],[s*.12,h,d],0xf4f2ee)}
+ k.within(42.5,9.35,0,()=>{const h=y+1.78,r=.62;for(const d of [-.09,.09]){for(let i=0;i<20;i++){const f=i/20*tau,g=(i+1)/20*tau;quad([r*Math.cos(f),h+r*Math.sin(f),d],[r*Math.cos(g),h+r*Math.sin(g),d],[(r-.14)*Math.cos(g),h+(r-.14)*Math.sin(g),d],[(r-.14)*Math.cos(f),h+(r-.14)*Math.sin(f),d],0xf4f2ee);k.tube([(r+.02)*Math.cos(f),h+(r+.02)*Math.sin(f),d],[(r+.02)*Math.cos(g),h+(r+.02)*Math.sin(g),d],.009,0xf0bfda,K.lamp,5)}for(let i=0;i<4;i++){const f=i*tau/8;k.tube([-r*Math.cos(f),h-r*Math.sin(f),d],[r*Math.cos(f),h+r*Math.sin(f),d],.018,0xf4f2ee,0,5)}for(const s of [-1,1])quad([s*.62,y+.9,d],[s*.5,y+.9,d],[s*.02,h,d],[s*.12,h,d],0xf4f2ee)}
   for(let i=0;i<8;i++){const f=i*tau/8+.2,x=r*Math.cos(f),e=h+r*Math.sin(f)-.12;box(x-.12,x+.12,e-.02,e,-.13,.13,0xf0b6cc);plush(k,x,e,0,.085,soft[i],i)}})
  // 窓際の顔出しと白い文字、紫の文字灯
  k.within(46.55,9.0,Math.PI/2,()=>{box(-.62,.62,y+.32,y+1.9,-.03,.03,0xf3f2ee);card(0,y+.42,-.034,1.2,1.33,'photoSpot');for(const s of [-.5,.5])tube([s,y,0],[s,y+.4,0],.02,0xf3f2ee,K.metal,6)})
@@ -155,15 +164,15 @@ export function giftRoom(k){
  // 天井のダクト、投光器、紙の鳥
  duct(k,[[46.2,3.5,10.8],[40.4,3.5,10.8],[36.0,3.5,9.2]],.17);duct(k,[[45.8,3.62,6.4],[40.6,3.62,6.4],[36.6,3.62,3.4]],.13)
  for(const v of [6.1,8.4,10.6]){tube([35.2,3.2,v],[46.4,3.2,v],.016,white,K.metal,6);for(let u=35.9;u<46.2;u+=1.45){spot(k,u,3.18,v);tube([u+.5,3.2,v],[u+.5,ceil,v],.005,white,K.metal,4)}}
- for(let i=0;i<22;i++){const u=35.6+(i*37%103)/10,v=5.5+(i*53%62)/10,h=2.72+(i%5)*.09,f=i*1.9,c=Math.cos(f)*.24,s=Math.sin(f)*.24;k.tri([u,h,v],[u+c,h+.09,v+s],[u+c*.55-s*.28,h+.05,v+s*.55+c*.28],0xfbfaf7);k.tri([u,h,v],[u-c,h+.09,v-s],[u-c*.55-s*.28,h+.05,v-s*.55+c*.28],0xfbfaf7);tube([u,h,v],[u,3.9,v],.0022,0xcfd0d0,0,3)}
+ for(let i=0;i<22;i++){const u=35.6+(i*37%103)/10,v=5.5+(i*53%62)/10,h=2.72+(i%5)*.09,f=i*1.9,c=Math.cos(f)*.38,s=Math.sin(f)*.38;k.tri([u,h,v],[u+c,h+.09,v+s],[u+c*.55-s*.28,h+.05,v+s*.55+c*.28],0xfbfaf7);k.tri([u,h,v],[u-c,h+.09,v-s],[u-c*.55-s*.28,h+.05,v-s*.55+c*.28],0xfbfaf7);tube([u,h,v],[u,3.9,v],.0022,0xcfd0d0,0,3)}
  for(const [u,v] of [[44.6,8.6],[38.4,8.8]]){box(u-.42,u+.42,3.4,3.68,v-.42,v+.42,0x8f9294,K.metal);box(u-.5,u+.5,3.35,3.4,v-.5,v+.5,white);box(u-.26,u+.26,3.344,3.35,v-.26,v+.26,0xb9bab8,0,'t')}
 }
 // 1階の窓と自動扉
 export function shopFront(k){
- const D=doors,b=13.46,o={pitch:1.03}
+ const D=doors,b=13.46,o={pitch:.92},w={...o,heads:[2.28],tone:sash}
  glaze(k,'C',20.9,27.86,F1,3.04,{...o,gate:[D.food.at,D.food.half,4]})
- glaze(k,'B',.03,b,F1,3.04,{...o,gate:[D.foodB.at,D.foodB.half,5]});glaze(k,'B',b,25.88,F1,3.04,{...o,gate:[D.mare.at,D.mare.half,6]})
- glaze(k,'A',.03,26.6,F1,3.04,o);glaze(k,'X7',5.5,12.18,F1,3.04,{...o,gate:[D.shop.at,D.shop.half,7]})
+ glaze(k,'B',.03,b,F1,3.04,{...w,gate:[D.foodB.at,D.foodB.half,5]});glaze(k,'B',b,25.88,F1,3.04,{...w,gate:[D.mare.at,D.mare.half,6]})
+ glaze(k,'A',.03,26.6,F1,3.04,w);glaze(k,'X7',5.5,12.18,F1,3.04,{...o,gate:[D.shop.at,D.shop.half,7]})
  // 醗酵食堂の青緑の暖簾。扉の上
  for(const [w,d] of [['C',D.food],['B',D.foodB]])along(k,w,S=>k.zoned(IN,()=>k.card(S(d.at),F1+2.3,.06,2.6,.33,'hasshoku')))
 }
@@ -173,9 +182,11 @@ export function mareTable(k){k.local(()=>{const {box}=k;box(-.32,.32,.715,.74,-.
 // 低い背の椅子。前は +x
 export function cafeChair(k){k.local(()=>{const {box,quad}=k,c=0xcfc4b0;box(-.21,.2,.42,.45,-.2,.2,c,K.gloss);for(const v of [-.19,.19]){k.tube([.17,0,v],[.15,.42,v*.95],.012,0xa9a59b,K.metal,5);k.tube([-.24,0,v],[-.2,.44,v],.012,0xa9a59b,K.metal,5);k.tube([-.2,.44,v],[-.26,.8,v],.012,0xa9a59b,K.metal,5)}for(const s of [0,.018])quad([-.225-s,.56,-.21],[-.225-s,.56,.21],[-.262-s,.81,.21],[-.262-s,.81,-.21],c,K.gloss);k.shadow(0,0,.28,.28,.004)})}
 export const mareChair=tone=>k=>{k.local(()=>{const {quad}=k
- k.turned(0,0,[[0,.41],[.19,.41],[.24,.45],[.2,.475],[0,.48]],tone,K.gloss,14)
- const n=10,a0=Math.PI*.42,at=(i,t)=>{const f=a0+(tau-2*a0)*i/n,m=Math.cos((i/n-.5)*Math.PI),r=.225+.045*t;return [r*Math.cos(f)-.02*t,.45+t*(.12+.3*m),r*Math.sin(f)*1.04]}
- for(let i=0;i<n;i++)for(const d of [0,.022]){const p=(j,t)=>{const q=at(j,t),l=Math.hypot(q[0],q[2]);return [q[0]*(1+d/l),q[1],q[2]*(1+d/l)]};quad(p(i,0),p(i+1,0),p(i+1,.5),p(i,.5),tone,K.gloss);quad(p(i,.5),p(i+1,.5),p(i+1,1),p(i,1),tone,K.gloss)}
- for(const s of [-1,1])for(const t of [-1,1])k.tube([s*.15,.42,t*.15],[s*.21,0,t*.21],.013,0x1d1d1f,0,6)
+ // 背もたれの高い合皮の椅子。背から脇へ低くなる角の丸い囲み
+ k.turned(0,0,[[0,.40],[.18,.40],[.245,.44],[.235,.475],[.18,.49],[0,.485]],tone,K.gloss,12)
+ const n=12,at=(i,t,d=0)=>{const g=(i/n-.5)*2,f=Math.PI+g*1.8,c=Math.cos(f),e=Math.sin(f),R=(.232+d)/Math.pow(c**4+e**4,.25),m=Math.min(1,Math.max(0,(Math.abs(g)-.42)/.58)),up=.36-.27*m*m*(3-2*m);return [R*c*(1+.04*t)-.055*t*Math.max(0,-c),.44+t*up,R*e*(1+.05*t)]}
+ for(let i=0;i<n;i++){for(const d of [0,.03])for(const [t,s] of [[0,.55],[.55,1]])quad(at(i,t,d),at(i+1,t,d),at(i+1,s,d),at(i,s,d),tone,K.gloss);quad(at(i,1),at(i+1,1),at(i+1,1,.03),at(i,1,.03),tone,K.gloss)}
+ for(const i of [0,n])quad(at(i,0),at(i,0,.03),at(i,1,.03),at(i,1),tone,K.gloss)
+ for(const s of [-1,1])for(const t of [-1,1])k.tube([s*.165,.42,t*.165],[s*.215,0,t*.215],.014,0x1d1d1f,0,6)
  k.shadow(0,0,.3,.3,.004)
 })}

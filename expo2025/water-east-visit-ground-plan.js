@@ -22,13 +22,14 @@ const clear=(u,v,a,b)=>![...poles,...square].some(([x,y])=>Math.abs(x-u)<a+.3&&M
 const fit=(ring,u,v,a,b,r)=>[[-a,-b],[a,-b],[a,b],[-a,b]].every(([x,y])=>inside(ring,u+x,v+y)&&gap(ring,u+x,v+y)>r)
 const way=(n,u,v,r)=>{const [x,z]=toWorld(u,v),[a,t]=doorSide(n,x,z);return Math.abs(a)<doors[n].half+r&&t<4.2}
 export const cafeTables=[]
-for(let i=0;i<9;i++)for(let j=0;j<16;j++){
- const u=11.4+i*1.98,v=16.6+j*1.32
- if(!fit(cafe,u,v,.86,.4,.16)||!clear(u,v,.6,.4))continue
- if(barrels.some(([a,b,r])=>Math.hypot(a-u,b-v)<r+1.05)||way('food',u,v,.95)||way('foodB',u,v,.85))continue
- if(Math.abs(u-pergola.u)<1.75&&Math.abs(v-pergola.v)<2.35)continue
+for(let i=0;i<9;i++)for(let j=0;j<17;j++){
+ const u=11.2+i*1.94,v=15.4+j*1.22
+ if(!fit(cafe,u,v,.82,.62,.14)||!clear(u,v,.6,.62))continue
+ if(barrels.some(([a,b,r])=>Math.hypot(a-u,b-v)<r+1.1)||way('food',u,v,.75)||way('foodB',u,v,.75))continue
+ if(Math.abs(u-pergola.u)<1.5&&Math.abs(v-pergola.v)<2.1||[23.94,28.82].some(q=>Math.abs(q-v)<.3))continue
+ if([-1,1].some(p=>[-1,1].some(q=>Math.abs(u-pergola.u-p*pergola.h)<.72&&Math.abs(v-pergola.v-q*pergola.h)<.72)))continue
  // 注文台の前を空ける
- const [a,b]=kitchenLine,l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(Math.abs((b[0]-a[0])*(v-a[1])-(b[1]-a[1])*(u-a[0]))/l<2.9)continue
+ const [a,b]=kitchenLine,l=Math.hypot(b[0]-a[0],b[1]-a[1]);if(Math.abs((b[0]-a[0])*(v-a[1])-(b[1]-a[1])*(u-a[0]))/l<2.75)continue
  cafeTables.push([u,v])
 }
 // MARE。入口の右に会計台、左の壁に背の高い卓、奥に白い角卓
@@ -51,15 +52,27 @@ export const fixtures=[
  [43.2,5.35,2.4,.32,'wall'],[41.5,11.68,4.2,.24,'wall'],[34.9,8.6,.26,2.6,'grid'],[37.3,.72,2.0,.34,'wall'],[34.98,2.6,.26,1.7,'wall'],
  [38.0,4.2,.95,.5,'cat'],[45.9,10.9,.5,.8,'seal'],[36.4,5.6,.75,.45,'till']
 ]
-// ---- 広場の席。公式VR Chowa-38/39 の画素を壁の既知点で較正し、二地点の視線を交差させた。
-export const parasols=[['C',13.45,5.5,1],['C',18.4,5.5,1],['C',8.35,5.3,0],['B',-3.2,5.5,1],['B',8.7,5.3,1],['B',13.4,5.3,1],['B',18.6,5.4,1],['B',8.9,11.4,0]].map(([w,s,o,open])=>({at:beside(w,s,o),wall:w,open}))
+// ---- 水辺の岸。s は A 面の角 P4 から面に沿う距離（負は広場側）、o は水側へ出る距離。リング上からの写真を較正した値。
+export const shore={left:-14.2,edge:-5.95,lift:-5.25,green:5.2,turf:1.1,drain:-9.55,out:14,right:26.9,y:.07,strip:-17.7,slab:.03}   // strip は舗装が切り替わる淡い帯、slab は B 面前の舗装の高さ
+const quay=(()=>{const w=walls.A,[ax,az]=toWorld(...w.a),[bx,bz]=toWorld(...w.b),p=(bx-ax)/w.length,q=(bz-az)/w.length;return (x,z)=>[(x-ax)*p+(z-az)*q,(z-az)*p-(x-ax)*q]})()
+// 広場と岸の床高。ground は会場の地面
+export function yardHeight(x,z,ground){
+ const [s,o]=quay(x,z)
+ if(s<shore.left-.6||s>shore.right||o>shore.out||s>0&&o<-.1)return ground(x,z)
+ if(o<shore.edge)return s>shore.left&&o>shore.strip?Math.max(ground(x,z),shore.slab*Math.min(1,(o-shore.strip)/.3)):ground(x,z)
+ return shore.slab+(shore.y-shore.slab)*Math.min(1,(o-shore.edge)/(shore.lift-shore.edge))
+}
+// ---- 広場の席。B 面側はリング上からの写真を窓割りで較正（残差1.7画素、日傘5本の高さがいずれも約3.5m）、
+// C 面側は公式VR Chowa-38/39 の二地点の視線を交差させた。
+export const parasols=[['C',13.45,5.5,1],['C',18.4,5.5,1],['C',8.35,5.3,0],['B',-3.25,5.1,1],['B',6.08,5.27,1],['B',11.5,5.12,1],['B',21.55,5.3,1],['B',6.3,10.73,1],['B',11.8,10.75,1]].map(([w,s,o,open])=>({at:beside(w,s,o),wall:w,open}))
 const span={C:Math.atan2(P5[1]-P1[1],P5[0]-P1[0]),B:Math.atan2(P4[1]-P5[1],P4[0]-P5[0])}
 export const benches=[]
 for(const s of [12.2,14.7,17.15,19.65])for(const o of [4.35,6.65])benches.push([...beside('C',s,o),span.C])
-for(const [s,o] of [[-4.4,4.35],[-2.0,4.35],[-4.4,6.65],[-2.0,6.65]])benches.push([...beside('B',s,o),span.C])
-for(const s of [7.6,9.8,12.3,14.5,17.4,19.7])for(const o of [4.0,6.6])benches.push([...beside('B',s,o),span.B+Math.PI/2])
+for(const [s,o] of [[-4.4,4.0],[-2.0,4.0],[-4.4,6.3],[-2.0,6.3]])benches.push([...beside('B',s,o),span.C])
+for(const [o,...l] of [[2.8,17.9,20.2,22.4,24.35],[4.75,17.9,20.1,24.35],[7.35,17.75,19.9,22.0,24.4],[9.0,17.6,19.9,22.3,24.5], // 角の日傘
+ [3.1,10.95,13.1],[7.6,10.9,13.15],[9.35,10.9,13.1],[4.03,4.35,6.5],[7.5,4.35,6.55],[8.95,4.35,6.55]])for(const s of l)benches.push([...beside('B',s,o),span.B+Math.PI/2])
 for(const p of parasols)p.turn=span[p.wall]
-export const benchSize=[1.8,.75]
+export const benchSize=[1.35,.75],foot=.48   // 食卓の天板、日傘の台の半幅
 const rect=(u,v,[a,b,t],h,w)=>{const c=Math.cos(t),s=Math.sin(t),x=(u-a)*c+(v-b)*s,y=(v-b)*c-(u-a)*s;return Math.abs(x)<h&&Math.abs(y)<w}
 const near=(u,v,a,b,c,d)=>Math.abs(u-a)<c&&Math.abs(v-b)<d
 export function groundLevel(x,z,eye,ground=0){
@@ -78,7 +91,7 @@ export function groundLevel(x,z,eye,ground=0){
   if(barrels.some(([a,b,r])=>Math.hypot(u-a,v-b)<r+.08+body))return false
   if(near(u,v,island[0],island[1],island[2]+body,island[3]+body))return false
   for(const s of [-1,1])for(const t of [-1,1])if(near(u,v,pergola.u+s*pergola.h,pergola.v+t*pergola.h,.1+body,.1+body))return false
-  if(cafeTables.some(([a,b])=>near(u,v,a,b,.78+body*.55,.35+body*.7)))return false
+  if(cafeTables.some(([a,b])=>near(u,v,a,b,.78+body*.55,.6+body*.55)))return false
   return F1
  }
  if(inside(mare,u,v)){
@@ -96,6 +109,12 @@ export function groundLevel(x,z,eye,ground=0){
   return F1
  }
  // 広場。食卓・腰掛け・日傘の根元
- if(benches.some(q=>rect(u,v,q,benchSize[0]/2+.1+body*.8,.86+body*.6)))return false
- if(parasols.some(p=>rect(u,v,[...p.at,p.turn],.42+body,.42+body)))return false
+ if(benches.some(q=>rect(u,v,q,benchSize[0]/2+.06+body*.8,.82+body*.6)))return false
+ if(parasols.some(p=>rect(u,v,[...p.at,p.turn],foot+body*.8,foot+body*.8)))return false
+ // 黒い柵と岸。柵の内側の舗装だけを歩ける
+ const [s,o]=quay(x,z)
+ if(Math.abs(s+10)<body+.03&&o>-9.6-body&&o<0)return false
+ if(s<shore.left-.65||s>shore.right||o<shore.edge-1.1)return   // 会場の遮りは縁の手前から始まる
+ if(s>0)return o>0?false:undefined
+ return s<shore.left+body+.03||s>-body-.1||o>-body-.03?false:ground
 }

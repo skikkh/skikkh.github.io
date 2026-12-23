@@ -1,8 +1,9 @@
 // ローソンカフェ 大阪・関西万博店（ローソンと同じ棟の角）。乃村工藝社の施工写真4枚と公式VR East-063から作る。
-// 壁画は約10m（施工者の説明）。カウンターの長さ7.5m、壁画の高さ2mは写真の比から求めた。奥の設備室は未確認のため作らない。
-// 座標はローソンと共通。u=5.5 が厨房側の壁、u=9.7 が窓、d が店の奥。
+// 配置は、施工写真2枚の撮影位置を公式VRで求めた窓側の柱に合わせて解いた値（画素の誤差は中央値0.4、2枚の差は1〜7cm）。
+// 基準に使わなかった壁画が長さ10.26m・高さ1.98mとなり、施工者の「約10m」と一致する。奥の設備室は未確認のため作らない。
+// 座標はローソンと共通。u=5.37 が店名の壁、4.48 が壁画、6.56 がカウンターの前面、9.7 が窓、d が店の奥。
 import {fill,words,shape,dot,curve,latin} from './convenience-kit.js?v=171a'
-const blue='#2f62ad',ink='#23262c',PI=Math.PI,oak=0xc9985a,pine=0xd3a873,joint=0x3f78d2
+const blue='#2f62ad',ink='#23262c',PI=Math.PI,oak=0xceb690,pine=0xdcc59c,joint=0x3f78d2
 
 // ---- 印刷面 -----------------------------------------------------------------
 // 「Lawson's Café」の中心線。施工写真の正面像からなぞった。[線幅,点列]、単位は1.25mm/1000分の1.06m幅。
@@ -93,11 +94,11 @@ export function cafePrint(cell){
   ;[['1','ミルク','ソフトクリーム','¥598','#f7f5ef'],['2','ブルーソフトクリーム','～ラムネ味～','¥698','#7fb4dc'],['3','ブルーミックス','ソフトクリーム','¥698','#7fb4dc','#f7f5ef'],['4','ミルクソフト','クリームサンデー','¥798','#f7f5ef','#4a2f22']].forEach(([n,a,b,p,t,u],i)=>{const x=22+i*(w-44)/4;if(i)fill(c,x-1,50,2,150,'#f4f5f6');dot(c,x+12,62,9,9,ink);words(c,n,x+12,66,12,'#fff',{align:'center',weight:800,face:latin});cone(c,x+66,142,58,t,u);words(c,a,x+4,220,13,ink,{weight:800,max:118});words(c,b,x+4,236,13,ink,{weight:800,max:118});lines(c,x+4,243,84,1);words(c,p,x+118,268,16,ink,{align:'right',weight:900,face:latin});words(c,'(税込)',x+120,279,7,ink,{align:'right'})});lines(c,24,283,w*.45,1,8);fill(c,w*.55,281,w*.4,5,'#f0c23a')})
  cell('menuB',560,300,(c,w,h)=>{fill(c,0,0,w,h,'#f4f5f6');c.strokeStyle=blue;c.lineWidth=2;c.strokeRect(9,9,w-18,h-18);band(c,24,22,240,'FOOD');band(c,290,22,246,'ICED COFFEE')
   ;[['5','プレミアムサンド','¥1,000',50],['6','カフェサンド','¥800',168]].forEach(([n,a,p,y])=>{dot(c,88,y+56,62,46,'#dfe3e6');for(let i=0;i<3;i++){fill(c,48+i*27,y+24,22,62,'#f2e6c8');fill(c,54+i*27,y+28,10,54,['#c6533d','#e6a03a','#6f9a49'][i])}dot(c,30,y+12,9,9,ink);words(c,n,30,y+16,12,'#fff',{align:'center',weight:800,face:latin});words(c,a,158,y+18,14,ink,{weight:800,max:112});lines(c,158,y+28,100,4);words(c,p,268,y+92,18,ink,{align:'right',weight:900,face:latin})})
-  ;[['7','アイスコーヒー'],['8','アイスラテ']].forEach(([n,a],i)=>{const y=62+i*22;dot(c,300,y-4,8,8,ink);words(c,n,300,y,10,'#fff',{align:'center',weight:800,face:latin});words(c,a,314,y,12,ink,{weight:800});lines(c,420,y-4,112,1)});band(c,290,104,246,'DRINK')
+  ;[['7','アイスコーヒー'],['8','アイスオレ']].forEach(([n,a],i)=>{const y=62+i*22;dot(c,300,y-4,8,8,ink);words(c,n,300,y,10,'#fff',{align:'center',weight:800,face:latin});words(c,a,314,y,12,ink,{weight:800,max:104});words(c,'M ¥398 L ¥598',534,y,11,ink,{align:'right',weight:900,face:latin,max:104})});band(c,290,104,246,'DRINK')
   ;['9','10','11','12','13','14'].forEach((n,i)=>{const y=142+i*23;dot(c,300,y-4,8,8,ink);words(c,n,300,y,9,'#fff',{align:'center',weight:800,face:latin});lines(c,316,y-8,70+(i*23)%46,1,10,'#565d68');lines(c,316,y+3,60,1,8);words(c,'¥298',534,y,12,ink,{align:'right',weight:900,face:latin});for(let j=0;j<8;j++)dot(c,424+j*8,y-3,1.2,1.2,'#8b929b')});fill(c,290,281,240,5,'#f0c23a')})
  cell('strapV',36,420,(c,w,h)=>{fill(c,0,0,w,h,'#f2efe9');fill(c,w*.24,0,w*.56,h,'#2a69c4');fill(c,w*.84,0,w*.05,h,'#d8a7cf');for(const y of [.2,.7]){c.save();c.translate(w*.68,h*y+48);c.rotate(-PI/2);words(c,'LAWSON',0,0,19,'#fff',{weight:900,face:'"Rockwell","Courier New",serif',max:96});c.restore()}})
  cell('townNote',220,150,(c,w,h)=>{fill(c,0,0,w,h,'#f7f8f9');words(c,'ローソンが目指す未来',w/2,20,9.5,ink,{align:'center',weight:700});fill(c,0,26,w,20,'#4a79c4');words(c,'「ハッピー ローソン タウン」',w/2,41,13,'#fff',{align:'center',weight:800,max:w*.8});lines(c,34,54,150,2,7);for(let i=0;i<60;i++)dot(c,12+196*((i*.37)%1),72+22*((i*.23)%1),5,4,['#9dbd76','#7fa7cb','#d9a765','#e6b6bb'][i%4]);fill(c,12,112,56,30,'#d8b24a');lines(c,76,114,60,4,7);lines(c,146,114,60,4,7)})
- cell('log',128,128,(c,w,h)=>{fill(c,0,0,w,h,'#c78c47');for(let i=11;i>0;i--){c.beginPath();c.ellipse(w*.46,h*.44,w*.075*i,h*.08*i,.2,0,PI*2);c.strokeStyle=i%2?'#a86d30':'#d9a862';c.lineWidth=3;c.stroke()}dot(c,w*.46,h*.44,6,6,'#7d4a1f');curve(c,[[w*.46,h*.44],[w*.86,h*.6]],'#6f431e',2);c.strokeStyle='#8a5a28';c.lineWidth=3;c.strokeRect(1,1,w-2,h-2)})
+ cell('log',128,128,(c,w,h)=>{fill(c,0,0,w,h,'#d9b27a');for(let i=11;i>0;i--){c.beginPath();c.ellipse(w*.46,h*.44,w*.075*i,h*.08*i,.2,0,PI*2);c.strokeStyle=i%2?'#c2935a':'#e2c08c';c.lineWidth=3;c.stroke()}dot(c,w*.46,h*.44,6,6,'#a0713d');curve(c,[[w*.46,h*.44],[w*.86,h*.6]],'#96683a',2);c.strokeStyle='#a9793f';c.lineWidth=3;c.strokeRect(1,1,w-2,h-2)})
  ;['1','2','3','4'].forEach(n=>cell('num'+n,64,84,(c,w,h)=>{c.clearRect(0,0,w,h);words(c,n,w/2,h*.86,h*.98,'#3f86d8',{align:'center',weight:900,face:latin})}))
  cell('foot',90,60,(c,w,h)=>{c.clearRect(0,0,w,h);for(const s of [-1,1]){dot(c,w/2+s*19,h*.34,11,17,'#f4f2ec',s*.12);dot(c,w/2+s*16,h*.82,8.5,9,'#f4f2ec')}})
  cell('cups',150,130,(c,w,h)=>{fill(c,0,0,w,h,'#b9854a');for(let j=0;j<3;j++)for(let i=0;i<(j===2?5:2);i++){const x=(j===2?18:40)+i*28,y=20+j*40;c.beginPath();c.roundRect(x-11,y-13,22,27,6);c.fillStyle='#d7e2ea';c.fill();dot(c,x,y-3,6,5,'#6d8fae');fill(c,x-6,y+6,12,3,'#e6b93e')}})
@@ -108,7 +109,9 @@ export function cafePrint(cell){
  cell('glass',96,330,(c,w,h)=>{c.clearRect(0,0,w,h);shape(c,[[w*.1,0],[w*.9,0],[w*.98,h],[w*.02,h]],'#d8bc3c');shape(c,[[w*.3,0],[w*.55,0],[w*.6,h*.5],[w*.34,h*.5]],'#ecd977');for(const s of [-1,1])curve(c,[[w*(.5+.3*s),h*.03],[w*(.5+.42*s),h*.18,w*(.5+.18*s),h*.36]],'#4d4630',2.4);words(c,'THE',w/2,h*.09,10,'#5a4b20',{align:'center',weight:700,face:'Georgia,serif'});words(c,'PREMIUM',w/2,h*.125,15,'#5a4b20',{align:'center',weight:700,face:'Georgia,serif',max:w*.74});words(c,'MALT’S',w/2,h*.16,14,'#5a4b20',{align:'center',weight:700,face:'Georgia,serif',max:w*.7});c.beginPath();c.roundRect(w*.05,h*.55,w*.9,h*.2,22);c.fillStyle='#f3efe4';c.fill();shape(c,[[w*.08,h*.74],[w*.92,h*.74],[w*.86,h],[w*.14,h]],'#e59a2a');shape(c,[[w*.16,h*.76],[w*.3,h*.76],[w*.3,h*.98],[w*.22,h*.98]],'#f3bf62')})
  const picture=(c,w,h)=>{fill(c,0,0,w,h,'#5fa3dc');for(const [x,y,r] of [[.25,.12,.2],[.7,.09,.24]])dot(c,w*x,h*y,w*r,h*.05,'#eef4fa');shape(c,[[0,h*.3],[w*.3,h*.2],[w*.6,h*.27],[w,h*.18],[w,h*.55],[0,h*.55]],'#4f8a45');fill(c,0,h*.52,w,h*.16,'#d9c08a')}
  cell('softPoster',210,270,(c,w,h)=>{picture(c,w,h);cone(c,w*.55,h*.42,h*.34,'#f8f6f0');words(c,'ミルク',w*.06,h*.56,h*.062,ink,{weight:800,line:'#fff',width:4});words(c,'ソフトクリーム',w*.06,h*.63,h*.062,ink,{weight:800,max:w*.5,line:'#fff',width:4});c.save();c.translate(0,h*.68);c.scale(1,.27);picture(c,w,h);c.restore();for(let i=0;i<4;i++)cone(c,w*(.16+.23*i),h*.81,h*.12,i===1?'#7fb4dc':'#f8f6f0',i===2?'#7fb4dc':0);fill(c,0,h*.95,w,h*.05,'#f0f0ec');fill(c,w*.45,h*.965,w*.5,h*.02,'#f0c23a')})
- cell('whisky',130,220,(c,w,h)=>{for(const y of [0,.505]){fill(c,0,h*y,w,h*.495,'#f2f3f1');fill(c,w*.13,h*(y+.13),w*.13,h*.27,y?'#33241d':'#b86f35');fill(c,w*.165,h*(y+.06),w*.06,h*.08,'#3a2a20');fill(c,w*.14,h*(y+.23),w*.11,h*.1,y?'#c06a35':'#ecdcb6');lines(c,w*.36,h*(y+.24),w*.5,3,8)};words(c,'BLENDER’S CHOICE',w*.1,h*.06,9.5,ink,{weight:700,face:latin,max:w*.8});words(c,'ハイボール',w*.36,h*.17,14,ink,{weight:800,max:w*.56});words(c,'¥1,100',w*.92,h*.43,14,ink,{align:'right',weight:800,face:latin});words(c,'ハイボール',w*.36,h*.68,14,ink,{weight:800,max:w*.56});words(c,'¥1,000',w*.92,h*.94,14,ink,{align:'right',weight:800,face:latin})})
+ // 酒類の札。公式VRでは瓶2点と行の配置までが見え、銘柄と価格は読めないので濃淡に留める。
+ cell('whisky',130,220,(c,w,h)=>{for(const y of [0,.505]){fill(c,0,h*y,w,h*.495,'#f2f3f1');fill(c,w*.13,h*(y+.13),w*.13,h*.27,y?'#33241d':'#b86f35');fill(c,w*.165,h*(y+.06),w*.06,h*.08,'#3a2a20');fill(c,w*.14,h*(y+.23),w*.11,h*.1,y?'#c06a35':'#ecdcb6')}
+  for(const [x,y,l,t,a] of [[.1,.045,.2,.012,.45],[.36,.115,.5,.03,.75],[.3,.165,.46,.024,.7],[.4,.21,.2,.018,.6],[.4,.25,.47,.014,.55],[.4,.285,.34,.014,.45],[.42,.34,.1,.028,.6],[.6,.34,.17,.028,.5],[.81,.34,.1,.016,.4],[.42,.565,.18,.016,.4],[.42,.61,.2,.038,.75],[.42,.68,.36,.026,.7],[.44,.75,.45,.016,.5],[.42,.825,.1,.03,.6],[.6,.825,.17,.03,.45],[.81,.825,.1,.016,.4]])for(let k=0,n=Math.max(2,Math.round(l*17));k<n;k++){c.globalAlpha=a;fill(c,w*(x+l*k/n),h*y,w*l/n*.76,h*t,k%4===2?'#79809a':'#4b5168')}c.globalAlpha=1})
  cell('drinks',120,160,(c,w,h)=>{fill(c,0,0,w,h,'#f6f6f2');lines(c,w*.12,h*.06,w*.7,3,14,'#4a78b8');for(const [i,a] of [[0,'#3a2a22'],[1,'#b5673a'],[2,'#7fc04a']]){const x=w*(.22+.28*i);shape(c,[[x-13,h*.44],[x+13,h*.44],[x+9,h*.72],[x-9,h*.72]],a);curve(c,[[x+2,h*.46],[x+7,h*.32]],'#d8dfe2',3)}lines(c,w*.1,h*.8,w*.8,3,9)})
  cell('note',80,90,(c,w,h)=>{fill(c,0,0,w,h,'#f7f7f4');lines(c,w*.12,h*.12,w*.76,6,11);fill(c,w*.1,h*.82,w*.3,h*.1,'#c9453c')})
  cell('roll',90,280,(c,w,h)=>{fill(c,0,0,w,h,'#eef1f2');fill(c,w*.8,0,w*.2,h,'#d9dee1');fill(c,0,h*.68,w,h*.32,'#f4efef');shape(c,[[w*.1,h*.74],[w*.5,h*.72],[w*.6,h*.94],[w*.16,h*.92]],'#dc8f8c');dot(c,w*.66,h*.84,w*.2,h*.05,'#7fb4d4')})
@@ -123,83 +126,90 @@ export function cafePrint(cell){
 
 // ---- 造形 -------------------------------------------------------------------
 export function cafe(k,beams){
- const {box,quad,card,tube,post,within,ball,cup,shadow,random,film,mobile}=k,h=5.86,back=13.3,wall=5.5,mural=3.97
+ const {box,quad,card,tube,post,within,ball,cup,shadow,random,film,mobile}=k,h=5.86,back=13.3,wall=5.37,mural=4.48,left=1.33,right=11.6
  // 床・天井・壁。壁画の前だけ厨房側へ下がる。
- const floor=(l,r,a,b)=>quad([l,.03,a],[r,.03,a],[r,.03,b],[l,.03,b],0xb9b4aa,15)
- floor(wall,9.7,.1,back);floor(mural,wall,2.05,11.5);quad([mural,h,.12],[9.7,h,.12],[9.7,h,back],[mural,h,back],0x86888a)
+ const floor=(l,r,a,b)=>quad([l,.03,a],[r,.03,a],[r,.03,b],[l,.03,b],0xafb5c3,15)
+ floor(wall,9.7,.1,back);floor(mural,wall,left,right);quad([mural,h,.12],[9.7,h,.12],[9.7,h,back],[mural,h,back],0x86888a)
  const side=(u,a,b,y,t,tone,kind)=>quad([u,y,a],[u,y,b],[u,t,b],[u,t,a],tone,kind),face=(d,l,r,y,t,tone,kind)=>quad([l,y,d],[r,y,d],[r,t,d],[l,t,d],tone,kind)
  face(.125,5.45,9.7,3.1,h,pine,13);within(9.7,0,PI/2,()=>quad([.1,3.1,.02],[back,3.1,.02],[back,h,.02],[.1,h,.02],pine,13))
- side(wall,.12,2.05,.03,3.1,oak,13);side(wall,11.5,12.7,.03,3.1,oak,13);side(wall,12.7,back,.03,3.1,0xeceae5,0);side(wall,.12,back,3.1,h,0x8d8a86,0);side(mural,2.05,11.0,2.92,h,0xd9d4c8,0)
- for(const [d,a] of [[2.05,1],[11.5,0]])face(d,mural,wall,.03,3.1,oak,13);side(mural,2.05,11.0,.03,.92,oak,13);side(mural,11.0,11.5,.03,2.6,0x15130f,0);side(mural,11.0,11.5,2.6,3.1,oak,13)
- if(!mobile)for(let i=0;i<22;i++)side(wall+.003,12.7,back,.06+i*.14,.066+i*.14,0xbfc0bd,0)
+ // 店名の壁と掲示の壁は厚さ11cmの独立した板で、壁画の入り込みはその裏まで続く。
+ box(wall-.11,wall,.03,3.02,.12,1.7,oak,13);box(wall-.11,wall,.03,3.02,11.05,12.58,oak,13);side(wall,12.58,back,.03,3.02,0xeceae5,0)
+ side(mural,left,right,3.02,h,0xb4b6b4,0);side(mural,left,right,.03,1.017,oak,13);side(wall-.12,.12,left,3.1,h,0xb4b6b4,0);side(wall-.12,right,back,3.02,h,0xb4b6b4,0)
+ for(const [d,r] of [[left,wall-.02],[right,4.8]])face(d,mural,r,.03,3.02,oak,13)
+ face(right,4.8,wall-.11,.03,2.5,0x15130f,0);face(right,4.8,wall-.11,2.5,3.02,oak,13);for(const d of [left,right])face(d,mural,wall,3.02,h,0xb4b6b4,0)
+ if(!mobile)for(let i=0;i<22;i++)side(wall+.003,12.6,back,.06+i*.14,.066+i*.14,0xbfc0bd,0)
  beams(k,wall,9.7,back,h)
  // 壁画と、上を照らす光。
- within(mural+.02,2.12,PI/2,()=>{quad([0,.93,0],[8.85,.93,0],[8.85,2.9,0],[0,2.9,0],0xffffff,2,'mural');box(0,8.85,2.93,2.95,-.12,-.06,0xffdf9f,4)})
+ within(mural+.02,left+.01,PI/2,()=>{quad([0,1.017,0],[10.25,1.017,0],[10.25,3.0,0],[0,3.0,0],0xffffff,2,'mural');box(0,10.25,3.02,3.04,-.12,-.06,0xffdf9f,4)})
  // 入口側の店名の壁。青白の帯が縦に通る。
  within(wall+.012,.2,PI/2,()=>{
-  for(const [y,t] of [[.05,1.5],[1.5,3.05]])quad([.33,y,-.004],[.43,y,-.004],[.43,t,-.004],[.33,t,-.004],0xffffff,2,'strapV')
+  for(const [y,t] of [[.05,1.5],[1.5,3.0]])quad([.56,y,-.004],[.64,y,-.004],[.64,t,-.004],[.56,t,-.004],0xffffff,2,'strapV')
   // 厚み3cmの切文字を壁から2cm浮かせる
-  const S=.0008,X=a=>.66+(a-766)*S,Y=b=>1.6-(b-570)*S
+  const S=.000745,X=a=>.91+(a-769)*S,Y=b=>1.67-(b-574)*S
   for(const [w,p] of letters){
    const q=smooth(p,mobile?2:4),r=w*S/2,side=q.map((o,i)=>{const a=q[Math.max(0,i-1)],b=q[Math.min(q.length-1,i+1)],e=b[0]-a[0],f=b[1]-a[1],l=Math.hypot(e,f)||1;return [f/l*r,e/l*r]})
    const at=(i,z,d)=>[X(q[i][0])+z*side[i][0],Y(q[i][1])+z*side[i][1],d]
    for(let i=1;i<q.length;i++){quad(at(i-1,-1,-.05),at(i,-1,-.05),at(i,1,-.05),at(i-1,1,-.05),0xf8f8f5,8);for(const z of [-1,1])quad(at(i-1,z,-.05),at(i,z,-.05),at(i,z,-.02),at(i-1,z,-.02),0xd9d6cf,0)}
    for(const i of [0,q.length-1]){const n=8,o=[X(q[i][0]),Y(q[i][1])];for(let j=0;j<n;j+=2){const g=m=>[o[0]+r*Math.cos(m*2*PI/n),o[1]+r*Math.sin(m*2*PI/n),-.0502];quad([...o,-.0502],g(j),g(j+1),g(j+2),0xf8f8f5,8)}}
   }})
- within(wall+.012,11.55,PI/2,()=>card(.55,1.42,-.01,.62,.42,'townNote',2))
+ within(wall+.012,11.05,PI/2,()=>card(.625,1.28,-.01,.59,.42,'townNote',2))
  // カウンター。横張りの木、丸太の小口、足元の光。
- within(5.42,2.55,PI/2,()=>{
-  box(0,7.5,.12,1.0,0,.62,oak,22,'tkl');box(-.02,7.52,1.0,1.04,-.02,.66,0xd6a765,8);box(.05,7.45,.03,.12,.08,.6,0x3a3128,0,'b');box(.1,7.4,.1,.118,.02,.05,0xffdc9a,4)
-  for(let j=0;j<7;j++)for(let i=0;i<5;i++)quad([-.004,.12+j*.126,.62-i*.124],[-.004,.12+j*.126,.62-(i+1)*.124],[-.004,.12+(j+1)*.126,.62-(i+1)*.124],[-.004,.12+(j+1)*.126,.62-i*.124],[0xffffff,0xe9dcc8,0xf6ead6][(i+j)%3],2,'log')
-  quad([7.504,.12,0],[7.504,.12,.62],[7.504,1,.62],[7.504,1,0],oak,22)
-  for(const x of [.07,2.52,4.98,7.42]){quad([x-.045,.1,-.008],[x+.045,.1,-.008],[x+.045,1.045,-.008],[x-.045,1.045,-.008],0xffffff,2,'strapV');quad([x-.045,1.046,-.02],[x+.045,1.046,-.02],[x+.045,1.046,.64],[x-.045,1.046,.64],0xffffff,2,'strapV')}
+ within(6.555,2.7,PI/2,()=>{
+  box(0,7.2,.12,1.0,0,.67,oak,22,'tkl');box(-.02,7.22,1.0,1.04,-.02,.7,0xdcc094,8);box(.05,7.15,.03,.12,.08,.62,0x3a3128,0,'b');box(.1,7.1,.1,.118,.02,.05,0xffdc9a,4)
+  for(let j=0;j<7;j++)for(let i=0;i<5;i++)quad([-.004,.12+j*.126,.67-i*.134],[-.004,.12+j*.126,.67-(i+1)*.134],[-.004,.12+(j+1)*.126,.67-(i+1)*.134],[-.004,.12+(j+1)*.126,.67-i*.134],[0xffffff,0xe9dcc8,0xf6ead6][(i+j)%3],2,'log')
+  quad([7.204,.12,0],[7.204,.12,.67],[7.204,1,.67],[7.204,1,0],oak,22)
+  for(const x of [.09,2.43,4.78,7.12]){quad([x-.045,.1,-.008],[x+.045,.1,-.008],[x+.045,1.045,-.008],[x-.045,1.045,-.008],0xffffff,2,'strapV');quad([x-.045,1.046,-.02],[x+.045,1.046,-.02],[x+.045,1.046,.69],[x-.045,1.046,.69],0xffffff,2,'strapV')}
   // 端末と決済機
-  for(const x of [.75,1.95,3.1,4.35]){box(x-.16,x+.16,1.04,1.07,.2,.42,0x1b1c1f,8);quad([x+.17,1.08,.42],[x-.17,1.08,.42],[x-.17,1.24,.24],[x+.17,1.24,.24],0x202226,8);quad([x-.17,1.075,.415],[x+.17,1.075,.415],[x+.17,1.235,.235],[x-.17,1.235,.235],0x26282c,8);box(x-.36,x-.24,1.04,1.11,.1,.24,0xeeeeea,8);box(x+.24,x+.32,1.04,1.08,.1,.22,0x232428,8)}
-  for(const [x,n] of [[.75,0],[3.1,0],[4.35,0]])quad([x-.17,.036,-.36],[x+.17,.036,-.36],[x+.17,.036,-.62],[x-.17,.036,-.62],0xffffff,11,'foot')
+  for(const x of [.84,1.86,2.95,3.88]){box(x-.16,x+.16,1.04,1.07,.2,.42,0x1b1c1f,8);quad([x+.17,1.08,.42],[x-.17,1.08,.42],[x-.17,1.24,.24],[x+.17,1.24,.24],0x202226,8);quad([x-.17,1.075,.415],[x+.17,1.075,.415],[x+.17,1.235,.235],[x-.17,1.235,.235],0x26282c,8);box(x-.36,x-.24,1.04,1.11,.1,.24,0xeeeeea,8);box(x+.24,x+.32,1.04,1.08,.1,.22,0x232428,8)}
+  for(const x of [.9,2.04,3.37,4.43])quad([x-.16,.036,-.05],[x+.16,.036,-.05],[x+.16,.036,-.3],[x-.16,.036,-.3],0xffffff,11,'foot')
  })
  // 背面の作業台、カップの棚2台、ソフトクリーム機2台
- within(4.62,2.4,PI/2,()=>{
-  box(0,8.4,.03,.9,0,.62,0xa9acad,1,'k');for(let i=1;i<10;i++)box(i*.84-.004,i*.84+.004,.1,.86,-.004,0,0x5f6365,0,'k')
-  for(const x of [2.55,3.5]){box(x,x+.62,1.12,1.72,.1,.55,oak,13);quad([x+.04,1.16,.095],[x+.58,1.16,.095],[x+.58,1.68,.095],[x+.04,1.68,.095],0xffffff,2,'cups');box(x+.03,x+.59,.9,1.12,.08,.5,0xb9bcbd,1);for(const [s,y] of [[-.05,1.3],[-.05,1.16],[.67,1.3],[.67,1.16]])tube([x+s,y,.05],[x+s,y,.35],.055,0xeef0ee,8,10)}
-  for(const x of [5.85,7.0]){box(x,x+.62,.9,1.36,.08,.6,0xb4b6b5,1);box(x+.03,x+.59,1.22,1.33,.05,.08,0x1a1b1e,8);for(let i=0;i<5;i++)box(x+.1+i*.09,x+.14+i*.09,1.26,1.28,.045,.05,i%2?0x7fd0e8:0xf0f0ec,4,'k');for(const s of [.2,.42]){tube([x+s,1.12,.07],[x+s,1.12,.0],.075,0xc4c6c5,1,12);tube([x+s,1.12,-.001],[x+s,1.12,-.004],.05,0x17181a,0,12)}for(const s of [.17,.45])tube([x+s,1.36,.34],[x+s,1.42,.34],.13,0x1c1d1f,8,12);box(x+.08,x+.54,.92,.96,-.06,.1,0xc4c6c5,1)}
+ // 両端は低い灰色の壁と開き戸で客席から仕切る。
+ for(const [d,e] of [[2.63,2.7],[9.9,9.97]]){box(mural,5.52,.03,.97,d,e,0x9b9da2,0);box(5.53,5.86,.12,.93,d+.02,d+.05,0xb3b7bd,1)}
+ within(5.13,2.72,PI/2,()=>{
+  box(0,7.15,.03,.9,0,.62,0xa9acad,1,'k');for(let i=1;i<9;i++)box(i*.84-.004,i*.84+.004,.1,.86,-.004,0,0x5f6365,0,'k')
+  for(const x of [2.03,2.82]){box(x,x+.47,1.12,1.62,.1,.55,oak,13);quad([x+.03,1.16,.095],[x+.44,1.16,.095],[x+.44,1.59,.095],[x+.03,1.59,.095],0xffffff,2,'cups');box(x+.02,x+.45,.9,1.12,.08,.5,0xb9bcbd,1);for(const [s,y] of [[-.05,1.3],[-.05,1.16],[.52,1.3],[.52,1.16]])tube([x+s,y,.05],[x+s,y,.35],.055,0xeef0ee,8,10)}
+  for(const x of [5.6,6.45]){box(x,x+.62,.9,1.36,.08,.6,0xb4b6b5,1);box(x+.03,x+.59,1.22,1.33,.05,.08,0x1a1b1e,8);for(let i=0;i<5;i++)box(x+.1+i*.09,x+.14+i*.09,1.26,1.28,.045,.05,i%2?0x7fd0e8:0xf0f0ec,4,'k');for(const s of [.2,.42]){tube([x+s,1.12,.07],[x+s,1.12,.0],.075,0xc4c6c5,1,12);tube([x+s,1.12,-.001],[x+s,1.12,-.004],.05,0x17181a,0,12)}for(const s of [.17,.45])tube([x+s,1.36,.34],[x+s,1.42,.34],.13,0x1c1d1f,8,12);box(x+.08,x+.54,.92,.96,-.06,.1,0xc4c6c5,1)}
  })
  // 献立板2枚。青白の帯で吊る。
- within(5.35,2.75,PI/2,()=>{for(let i=0;i<2;i++){const x=i*1.62;box(x-.02,x+1.6,2.08,2.12,-.02,.05,oak,0);quad([x,2.12,0],[x+1.58,2.12,0],[x+1.58,2.86,.42],[x,2.86,.42],0xffffff,5,i?'menuB':'menuA');quad([x,2.12,.012],[x+1.58,2.12,.012],[x+1.58,2.86,.432],[x,2.86,.432],oak,0);for(const s of [.12,1.46])box(x+s-.025,x+s+.025,2.82,3.6,.41,.42,0x4c82d8,2,'')}})
- for(const [n,d] of [['1',4.5],['2',6.6],['3',8.9],['4',10.15]]){post(5.25,d,2.62,3.1,.008,0x1c1d1f);box(5.15,5.35,2.3,2.34,d-.09,d+.09,oak,0);within(5.26,d-.1,PI/2,()=>card(.1,2.34,0,.2,.27,'num'+n,11));box(5.22,5.28,2.34,2.62,d-.05,d+.05,0x1c1d1f,8)}
+ within(5.65,2.66,PI/2,()=>{for(let i=0;i<2;i++){const x=i*1.25;box(x-.02,x+1.23,2.19,2.22,.29,.34,oak,0);box(x-.02,x+1.23,2.71,2.735,-.02,.03,oak,0);quad([x,2.22,.32],[x+1.21,2.22,.32],[x+1.21,2.71,0],[x,2.71,0],0xffffff,5,i?'menuB':'menuA');quad([x,2.22,.332],[x+1.21,2.22,.332],[x+1.21,2.71,.012],[x,2.71,.012],oak,0);for(const s of [.1,1.11])box(x+s-.025,x+s+.025,2.72,3.0,.0,.01,0x5f92e0,0)}})
+ for(const [n,d] of [['1',3.71],['2',4.79],['3',6.04],['4',7.06]]){post(6.56,d,2.22,3.0,.006,0x1c1d1f);box(6.46,6.66,2.09,2.115,d-.05,d+.05,oak,0);box(6.535,6.585,2.115,2.23,d-.03,d+.03,0x1c1d1f,8);within(6.62,d-.01,0,()=>card(0,2.115,0,.09,.12,'num'+n,11))}
  // 天井の木の羽板。カウンターの上だけ、壁から客席側へ張り出す。
- for(let i=0;i<(mobile?13:26);i++){const d=2.3+i*(mobile?.7:.35);box(mural+.05,6.95-.12*(i%2),2.98,3.14,d-.024,d+.024,oak,13)}
+ for(let i=0;i<(mobile?22:44);i++){const d=.87+i*(mobile?.5:.25);box(d<left||d>right?wall-.11:mural+.01,6.76,2.98,3.12,d-.017,d+.017,oak,23)}
  // 丸太の足と青い継手の高机。
  const stool=(x,d,s=.02)=>{box(x-.155,x+.155,.7,.725,d-.155,d+.155,0x17181b,8);box(x-.045,x+.045,.7255,.727,d-.012,d+.012,0x3a3c40,0,'b');for(const a of [-1,1])for(const b of [-1,1])tube([x+a*.13,.7,d+b*.13],[x+a*.19,.03,d+b*.19],.017,0x17181b,8,mobile?4:6,false);for(const y of [.27])for(const a of [-1,1]){tube([x-.172,y,d+a*.172],[x+.172,y,d+a*.172],.008,0x17181b,8,4,false);tube([x+a*.172,y,d-.172],[x+a*.172,y,d+.172],.008,0x17181b,8,4,false)}shadow(x,d,.3,.3)}
- const bench=(l,r,a,b,rail)=>{ // 天板と、両端・中央の脚
-  box(l,r,.98,1.03,a,b,0xd6a765,13);if(rail)box(l,l+.03,1.03,1.1,a,b,0xd6a765,0)
-  const legs=[a+.18,b-.18];if(b-a>2.2)legs.splice(1,0,(a+b)/2)
-  for(const d of legs){for(const x of [l+.08,r-.08]){tube([x,.05,d],[x,.98,d],.032,0xd9b27c,0,8);for(const y of [.05,.42,.9])tube([x,y,d],[x,y+.085,d],.046,joint,8,8);tube([x,.03,d],[x,.05,d],.062,joint,8,8)}for(const y of [.46,.94])tube([l+.08,y,d],[r-.08,y,d],.028,y>.9?joint:0xd9b27c,0,6)}
-  tube([l+.08,.46,legs[0]],[l+.08,.46,legs.at(-1)],.026,0xd9b27c,0,6)
+ const bench=(l,r,a,b,rail)=>{const top=0xe2cba2; // 天板と、両端・中央の脚
+  box(l,r,.92,.965,a,b,top,23);if(rail)box(l,l+.025,.965,1.04,a,b,top,23)
+  const e=.08,n=b-a>3?3:b-a>2.2?2:1,legs=Array.from({length:n+1},(_,i)=>a+e+(b-a-2*e)*i/n)
+  for(const d of legs){for(const x of [l+.055,r-.055]){tube([x,.05,d],[x,.92,d],.03,0xe6cda3,0,8);for(const y of [.05,.42,.84])tube([x,y,d],[x,y+.085,d],.046,joint,8,8);tube([x,.03,d],[x,.05,d],.062,joint,8,8)}for(const y of [.46,.88])tube([l+.055,y,d],[r-.055,y,d],.026,y>.8?joint:0xe6cda3,0,6)}
+  tube([l+.055,.46,legs[0]],[l+.055,.46,legs.at(-1)],.024,0xe6cda3,0,6)
  }
- for(const [a,b] of [[3.3,5.94],[6.86,9.6]]){bench(6.86,7.32,a,b,true);const n=mobile?4:6;for(let i=0;i<n;i++)stool(7.56,a+.24+i*(b-a-.48)/(n-1));if(!mobile)for(const z of [.3,.74])box(7.0,7.16,1.031,1.034,a+(b-a)*z-.09,a+(b-a)*z+.09,0x3a3c40,0,'b')}
+ // 長さ4.2mの高机が2台、間を0.9mあけて並ぶ。椅子は0.41m間隔で10脚ずつ。
+ for(const [a,b] of [[1.73,5.93],[6.83,10.97]]){bench(7.61,7.9,a,b,true);const n=mobile?5:10;for(let i=0;i<n;i++)stool(8.06,a+.26+i*(b-a-.5)/(n-1));if(!mobile)for(const z of [.12,.37,.63,.88])box(7.72,7.8,.9655,.968,a+(b-a)*z-.09,a+(b-a)*z+.09,0x3a3c40,0,'b')}
  // 窓際の木柱・筋交い・小机・吊り鉢
  const pillars=[.3,1.21,3.59,5.97,8.33,10.74,13.12]
- for(const d of pillars)box(9.28,9.6,.03,h,d-.1,d+.1,pine,13,'tb')
+ for(const d of pillars)box(9.28,9.6,.03,h,d-.1,d+.1,pine,23,'tb')
  for(const [a,b] of [[1.31,3.49],[6.07,8.23]])for(const s of [0,1]){const p=s?a:b,q=s?b:a,x=9.4+s*.08;for(const [u,v] of [[-.07,.07]])quad([x,.05,p+u],[x,.05,p+v],[x,3.0,q+v],[x,3.0,q+u],0xcb9c62,13);quad([x-.05,.05,p-.07],[x,.05,p-.07],[x,3.0,q-.07],[x-.05,3.0,q-.07],0xb98a52,13);quad([x-.05,.05,p+.07],[x,.05,p+.07],[x,3.0,q+.07],[x-.05,3.0,q+.07],0xb98a52,13);quad([x-.05,.05,p-.07],[x-.05,.05,p+.07],[x-.05,3.0,q+.07],[x-.05,3.0,q-.07],0xcb9c62,13)}
- for(const [a,b] of [[1.42,3.4],[3.8,5.78],[6.18,8.06],[8.45,10.4]]){bench(9.08,9.42,a,b);const n=mobile?2:3;for(let i=0;i<n;i++)stool(8.84,a+.36+i*(b-a-.72)/(n-1))}
+ for(const [a,b] of [[1.42,3.4],[3.8,5.78],[6.18,8.06],[8.45,10.4]]){bench(9.25,9.6,a,b);const n=mobile?2:4;for(let i=0;i<n;i++)stool(9.17,a+.26+i*(b-a-.52)/(n-1))}
  const ivy=(x,y,d,w,n)=>{ // 箱の鉢から垂れるつる
   box(x-.09,x+.09,y,y+.14,d-w/2,d+w/2,0xd9b880,0);for(const e of [d-w*.4,d+w*.4])box(x-.003,x+.003,y+.14,y+1.1,e-.003,e+.003,0x8b8d8e,1,'tb')
-  for(let i=0;i<n;i++){const a=random()*6.28,r=.06+.3*random(),s=.026+.026*random(),u=x+r*Math.cos(a)*.7,v=d+(random()-.5)*w*1.35,z=y+.2-.62*random()*random()*(1+r)+.1*random(),t=random()*3.1,g=[0x5f9a3e,0x7db34c,0x47792f,0x94c25c][i%4];quad([u-s*Math.cos(t),z,v-s*Math.sin(t)],[u,z-s*.9,v+.02],[u+s*Math.cos(t),z+.01,v+s*Math.sin(t)],[u,z+s*.7,v-.02],g,8)}
+  for(let i=0;i<n;i++){const a=random()*6.28,r=.06+.24*random(),s=.02+.02*random(),u=x+r*Math.cos(a)*.7,v=d+(random()-.5)*w*1.35,z=y+.2-.62*random()*random()*(1+r)+.1*random(),t=random()*3.1,g=[0x5f9a3e,0x7db34c,0x47792f,0x94c25c][i%4];quad([u-s*Math.cos(t),z,v-s*Math.sin(t)],[u,z-s*.9,v+.02],[u+s*Math.cos(t),z+.01,v+s*Math.sin(t)],[u,z+s*.7,v-.02],g,8)}
  }
- const leaves=mobile?26:84;for(const [d,y] of [[2.0,2.25],[2.9,1.98],[4.3,2.3],[5.3,2.02],[6.7,2.28],[7.7,2.0],[9.0,2.26],[10.0,2.02]])ivy(9.18,y,d,.6,leaves)
- for(const x of [5.95,7.0,8.6])within(x,back-.2,PI/2,()=>{});for(let i=0;i<4;i++)ivy(6.0+i*.98,2.98,back-.16,.5,leaves)
+ const leaves=mobile?30:104;for(const [d,y] of [[2.0,2.13],[2.79,1.86],[3.38,2.13],[3.81,1.86],[5.3,2.13],[6.7,1.86],[7.7,2.13],[9.0,1.86],[10.0,2.13]])ivy(9.1,y,d,.6,leaves)
+ for(let i=0;i<4;i++)ivy(6.0+i*.98,2.98,back-.16,.5,leaves)
  // 牛乳缶の吊り照明。胴の輪、肩、口、取っ手2つ。
- for(const [x,d,y] of [[8.35,1.9,2.75],[7.0,2.6,2.5],[8.3,4.6,2.75],[7.15,5.6,2.5],[8.3,7.3,2.75],[7.15,8.5,2.5],[8.3,10.0,2.75]]){
+ for(const [x,d,y] of [[7.96,2.15,2.35],[8.7,3.98,2.42],[7.96,4.89,2.35],[8.68,6.42,2.35],[7.96,8.03,2.35],[8.68,8.95,2.35],[7.96,11.08,2.35]]){
   const c=0x7f9384,n=mobile?9:16;tube([x,y,d],[x,y+.5,d],.17,c,21,n,false);tube([x,y+.5,d],[x,y+.6,d],.17,c,21,n,false,.115);tube([x,y+.6,d],[x,y+.7,d],.115,c,21,n,true,.13)
   for(let i=0;i<(mobile?2:6);i++)tube([x,y+.03+i*.085,d],[x,y+.036+i*.085,d],.1735,0x93a597,1,n,false)
-  tube([x,y+.012,d],[x,y+.016,d],.155,0xffe2a0,4,n,true);ball(x,y+.1,d,.05,0xfff2cf,4,.06,8);for(const s of [-1,1]){tube([x+s*.12,y+.62,d],[x+s*.19,y+.55,d],.009,0xb7bfb8,1,5);tube([x+s*.19,y+.55,d],[x+s*.17,y+.44,d],.009,0xb7bfb8,1,5)}tube([x,y+.7,d],[x,h-.5,d],.007,0x1c1d1f,0,5)
+  tube([x,y+.012,d],[x,y+.016,d],.155,0xffefc6,4,n,true);ball(x,y+.1,d,.05,0xfff2cf,4,.06,8);for(const s of [-1,1]){tube([x+s*.12,y+.62,d],[x+s*.19,y+.55,d],.009,0xb7bfb8,1,5);tube([x+s*.19,y+.55,d],[x+s*.17,y+.44,d],.009,0xb7bfb8,1,5)}tube([x,y+.7,d],[x,h-.5,d],.007,0x1c1d1f,0,5)
  }
  // 奥の「Lawson's History」と返却口
- face(back-.02,wall,9.7,.03,h,pine,13);quad([5.72,1.12,back-.05],[9.5,1.12,back-.05],[9.5,3.02,back-.05],[5.72,3.02,back-.05],0xffffff,2,'history');box(5.72,9.5,3.04,3.06,back-.14,back-.08,0xffdf9f,4)
- box(5.66,9.52,.98,1.03,12.66,back-.04,0xd6a765,13);for(const x of [5.76,7.0,8.2,9.42]){tube([x,.05,12.74],[x,.98,12.74],.03,0xd9b27c,0,8);for(const y of [.05,.9])tube([x,y,12.74],[x,y+.08,12.74],.045,joint,8,8)}
- within(6,10.55,0,()=>{box(0,1.3,.03,1.0,0,.6,oak,22);box(-.02,1.32,1.0,1.04,-.02,.62,0xd6a765,8);box(.16,.52,.72,.9,-.006,.0,0xb9bcbd,1);box(.76,1.14,.72,.9,-.006,.0,0xb9bcbd,1);for(const x of [.06,1.24])quad([x-.04,.05,-.008],[x+.04,.05,-.008],[x+.04,1.04,-.008],[x-.04,1.04,-.008],0xffffff,2,'strapV')})
+ face(back-.02,wall,9.7,.03,h,pine,13);quad([5.7,1.04,back-.05],[9.22,1.04,back-.05],[9.22,3.01,back-.05],[5.7,3.01,back-.05],0xffffff,2,'history');box(5.7,9.22,3.04,3.06,back-.14,back-.08,0xffdf9f,4)
+ box(5.66,9.52,.97,1.0,12.9,back-.04,0x8a6f4c,23);for(const x of [8.62,9.42]){tube([x,.05,12.96],[x,.97,12.96],.03,0xe6cda3,0,8);for(const y of [.05,.89])tube([x,y,12.96],[x,y+.08,12.96],.045,joint,8,8)}for(const x of [8.75,9.15])stool(x,12.86)
+ // 返却台は突き当たりの「Lawson's History」の下。角に灰色の金物が付く木の箱（口の形は写真で読めないので省く）。
+ box(6.1,8.33,.03,.89,12.82,13.2,oak,22);for(const x of [6.1,8.29])box(x-.004,x+.044,.03,.894,12.812,13.2,0xa9adb3,1)
  // 入口の牛乳缶の鉢と、手前の観葉植物
- tube([5.87,.03,.66],[5.87,.42,.66],.17,0x55665a,21,12);tube([5.87,.42,.66],[5.87,.52,.66],.17,0x55665a,21,12,false,.12);for(let i=0;i<(mobile?9:20);i++){const a=i*2.4,r=.3+.32*((i*.37)%1),x=5.87+r*Math.cos(a)*.55+.05,d=.66+r*Math.sin(a)*.7,y=.78+.5*((i*.61)%1);tube([5.87,.5,.66],[(x+5.87)/2,y+.12,(d+.66)/2],.006,0x4a6b35,8,4,false);for(let j=0;j<(mobile?3:6);j++){const t=j/6,u=(x+5.87)/2+(x-5.87)/2*t,v=(d+.66)/2+(d-.66)/2*t,z=y+.12-.22*t*t;quad([u,z,v],[u+.02,z+.01,v+.03],[u-.14*Math.sin(a)+.03,z-.05,v+.14*Math.cos(a)],[u-.14*Math.sin(a),z-.06,v+.13*Math.cos(a)],i%2?0x3f6b35:0x55843f,8);quad([u,z,v],[u+.02,z+.01,v-.03],[u+.14*Math.sin(a)+.03,z-.05,v-.14*Math.cos(a)],[u+.14*Math.sin(a),z-.06,v-.13*Math.cos(a)],i%2?0x4a7a3d:0x3f6b35,8)}}
+ tube([5.68,.03,.5],[5.68,.42,.5],.17,0x55665a,21,12);tube([5.68,.42,.5],[5.68,.52,.5],.17,0x55665a,21,12,false,.12);for(let i=0;i<(mobile?9:20);i++){const a=i*2.4,r=.3+.32*((i*.37)%1),x=5.68+r*Math.cos(a)*.55+.05,d=.5+r*Math.sin(a)*.7,y=.78+.5*((i*.61)%1);tube([5.68,.5,.5],[(x+5.68)/2,y+.12,(d+.5)/2],.006,0x4a6b35,8,4,false);for(let j=0;j<(mobile?3:6);j++){const t=j/6,u=(x+5.68)/2+(x-5.68)/2*t,v=(d+.5)/2+(d-.5)/2*t,z=y+.12-.22*t*t;quad([u,z,v],[u+.02,z+.01,v+.03],[u-.14*Math.sin(a)+.03,z-.05,v+.14*Math.cos(a)],[u-.14*Math.sin(a),z-.06,v+.13*Math.cos(a)],i%2?0x3f6b35:0x55843f,8);quad([u,z,v],[u+.02,z+.01,v-.03],[u+.14*Math.sin(a)+.03,z-.05,v-.14*Math.cos(a)],[u+.14*Math.sin(a),z-.06,v-.13*Math.cos(a)],i%2?0x4a7a3d:0x3f6b35,8)}}
  // 銀色の風管と空調
- tube([7.1,4.1,2.5],[7.1,4.1,11],.13,0xb9bec0,1,mobile?7:12);for(const d of [3.6,7.9]){box(7.75,8.65,4.0,4.28,d-.45,d+.45,0x9da2a4,1);box(7.7,8.7,3.94,4.0,d-.5,d+.5,0x131416,8)}tube([7.9,3.5,5.7],[7.9,3.78,5.7],.17,0x141517,8,12);box(7.6,9.2,3.84,3.88,5.68,5.72,0x9a9d9e,1)
+ tube([6.76,3.53,4.38],[6.76,3.6,11.2],.125,0xc3c8ca,1,mobile?7:12);tube([6.76,3.53,4.38],[5.75,3.5,5.1],.125,0xc3c8ca,1,mobile?7:12);k.ball(6.76,3.53,4.38,.128,0xc3c8ca,1);for(const d of [3.33,7.5]){box(7.98,8.93,2.98,3.3,d-.45,d+.45,0x9da2a4,1);box(7.95,8.96,2.93,2.98,d-.5,d+.5,0x1b1c1f,8);for(const [a,b] of [[-.36,0],[.36,0],[0,-.36],[0,.36]])box(8.455+a-(a?.03:.3),8.455+a+(a?.03:.3),2.924,2.93,d+b-(b?.03:.3),d+b+(b?.03:.3),0x34363a,0,'t')}tube([7.9,3.5,5.7],[7.9,3.78,5.7],.17,0x141517,8,12);box(7.6,9.2,3.84,3.88,5.68,5.72,0x9a9d9e,1)
 }

@@ -14,32 +14,36 @@ const face=front+.26,flank=L-.24
 function open(meshes){
  const base=meshes.find(m=>m.userData.label==='3-46-0'),old=meshes.find(m=>m.name==='一般施設215')
  if(!base?.geometry?.index||!old)throw Error('東公式店 元の外装が見つかりません')
- const g=base.geometry,I=g.index.array,p=g.attributes.position;let n=0,venue=0
+ const g=base.geometry,I=g.index.array,p=g.attributes.position,cut=[]
  for(let j=0;j<I.length;j+=3){
   const q=[0,1,2].map(i=>{const k=I[j+i],[u,v]=local(p.getX(k),p.getZ(k));return [u,p.getY(k),v]}),all=f=>q.every(f)
   if(all(([,y])=>y>7.2)||all(([,y])=>y<.0))continue
   const hit=all(([u,,v])=>Math.abs(v-front)<.03&&u>L-.03&&u<R+.05)||all(([u,,v])=>Math.abs(u-L)<.03&&v>rear-.05&&v<front+.05)||all(([u,,v])=>Math.abs(u-R)<.05&&v>rear-.05&&v<front+.05)
-  if(hit){if(g.attributes.venue)venue=g.attributes.venue.getX(I[j]);I[j+1]=I[j+2]=I[j];n++}
+  if(hit)cut.push(j)
  }
- if(n<20)throw Error('東公式店 外壁の面数が変わりました '+n)
- g.index.needsUpdate=true
+ if(cut.length<20)throw Error('東公式店 外壁の面数が変わりました '+cut.length)
  // 既存の建具215のうち、正面とこの店の側面だけを外し、隣棟と通路の分は残す。
- const h=old.geometry,a=h.attributes.position,keep=[]
+ const h=old.geometry,a=h.attributes.position,keep=[],sign=[]
  for(let i=0;i<a.count;i+=3){
   // 215の頂点は建物の局所座標（位置と向きはメッシュ側）。
-  const q=[0,1,2].map(k=>[a.getX(i+k),a.getZ(i+k)])
-  if(q.every(([u,v])=>u>6.95&&u<R+.2&&v>-11.9&&v<front+1))continue
+  // 側面は3.6mより下だけを外し、上に付く日除けの金具には触れない。
+  const q=[0,1,2].map(k=>[a.getX(i+k),a.getY(i+k),a.getZ(i+k)])
+  if(q.every(([u,y,v])=>u>6.95&&u<R+.2&&v>-11.9&&v<front+1&&(v>14.3||y<3.6))){if(q.every(([u,y])=>u>11.7&&u<18.9&&y>4.37&&y<6.48))sign.push(i,i+1,i+2);continue}
   keep.push(i,i+1,i+2)
  }
  if(keep.length===a.count)throw Error('東公式店 建具の位置が変わりました')
- const t=new T.BufferGeometry()
- for(const [name,q]of Object.entries(h.attributes)){const w=q.itemSize,v=new q.array.constructor(keep.length*w);keep.forEach((i,j)=>{for(let k=0;k<w;k++)v[j*w+k]=q.array[i*w+k]});t.setAttribute(name,new T.BufferAttribute(v,w,q.normalized))}
- t.computeBoundingSphere();old.geometry=t;h.dispose()
- return venue
+ // ここから書き換える。上の確認が一つでも外れたら元の形のまま残る。
+ const venue=g.attributes.venue?.getX(I[cut[0]])||0;for(const j of cut)I[j+1]=I[j+2]=I[j];g.index.needsUpdate=true
+ const pick=list=>{const t=new T.BufferGeometry();for(const [name,q]of Object.entries(h.attributes)){const w=q.itemSize,v=new q.array.constructor(list.length*w);list.forEach((i,j)=>{for(let k=0;k<w;k++)v[j*w+k]=q.array[i*w+k]});t.setAttribute(name,new T.BufferAttribute(v,w,q.normalized))}return t}
+ // 元の看板は立体の文字で、遠くからも読める。文字の画像を作る前と遠景では、これを新しい板の前へ出して使う。
+ const g2=pick(sign),z=g2.attributes.position;for(let i=0;i<z.count;i++)z.setZ(i,z.getZ(i)+.125);g2.computeBoundingSphere()
+ const far=new T.Mesh(g2,old.material);far.name='東公式店 遠くの看板';far.userData.group=46;far.position.copy(old.position);far.rotation.copy(old.rotation)
+ const t=pick(keep);t.computeBoundingSphere();old.geometry=t;h.dispose()
+ return {venue,far}
 }
 
 // 暖簾。人が近づくと裾が左右へ逃げ、普段は通路の風でわずかに揺れる。
-const clothVert=varying+roomLight.slice(0,0)+`
+const clothVert=varying+`
 attribute vec4 fin;varying vec4 mark;uniform float time;uniform vec4 hang;
 void main(){
   mark=vec4(fin.x*255.,fin.yzw);col=color.rgb;U=uv;
@@ -63,16 +67,18 @@ void main(){
     float a=fract(U.x+.5)-.5,b=fract(U.x)-.5;if(abs(b)<abs(a))a=b;
     vec2 t=vec2(a/fit.x+.5,(U.y-.5)/fit.y+.5);
     float rib=U.y*fit.z,w=fwidth(rib),line=1.-.13*smoothstep(.30,.5,abs(fract(rib)-.5))*(1.-smoothstep(.35,.9,w));
-    float core=.80+.24*sat(dot(n,view)),sag=.90+.13*sin(3.14159*U.y);
-    vec3 paper=col*mix(vec3(1.05,1.01,.93),vec3(1.02,.935,.80),on)*line*core*sag*(1.-.05*step(.93,abs(fract(U.x*8.)*2.-1.)));
+    float core=mix(.60+.44*sat(dot(n,view)),.80+.24*sat(dot(n,view)),on),sag=.90+.13*sin(3.14159*U.y);
+    vec3 paper=col*mix(vec3(1.03,.965,.845),vec3(1.03,.90,.70),on)*line*core*sag*(1.-.05*step(.93,abs(fract(U.x*8.)*2.-1.)));
     if(wordAt.z>0.&&all(greaterThan(t,vec2(0.)))&&all(lessThan(t,vec2(1.)))){vec4 k=texture2D(ink,wordAt.xy+t*wordAt.zw);paper=mix(paper,k.rgb/max(k.a,.004)*.62,k.a*.94);}
-    result=paper*mix(1.10,1.62,on);
+    result=paper*mix(1.10,1.24,on);
   }
   gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);
 }`
 
 export function installHall({meshes,light,renderer,mobile}){
- const venue=open(meshes),own=[],list=[]
+ // 46番には他館も入る。ここで止めると区画全体が出ないため、形が合わなければ元の外装のまま譲る。
+ let venue,far;try{({venue,far}=open(meshes))}catch(e){console.warn(e.message);return {floor(){},update(){},dispose(){},stats:()=>null}}
+ const own=[],list=[];meshes.push(far)
  const paper=sheet(mobile?2048:4096,mobile?.62:1),C=prints(paper),[W,H]=paper.pack(),k=kit()
  store(k,C,mobile);const put=goods(k,C,mobile)
  paper.place(k.sets.print);paper.place(k.sets.decal)
@@ -99,7 +105,7 @@ export function installHall({meshes,light,renderer,mobile}){
   const g=geometry(b),m=new T.InstancedMesh(g,mat,rows.length);m.name='東公式店 '+name;m.userData.group=46;m.matrixAutoUpdate=false
   rows.forEach((r,i)=>m.setMatrixAt(i,make(r)));m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();meshes.push(m);list.push(m);own.push(m);return m
  }
- const toys=[crowd('ぬいぐるみの山',plush(!mobile),put.plush,M.solid,([u,y,v,a,s])=>frame(u,y,v,a,s)),crowd('棚のぬいぐるみ',plush(false),put.small,M.solid,([u,y,v,a,s])=>frame(u,y,v,a,s))]
+ const toys=[crowd('ぬいぐるみの山',plush(mobile?1:2),put.plush,M.solid,([u,y,v,a,s])=>frame(u,y,v,a,s)),crowd('棚のぬいぐるみ',plush(0),put.small,M.solid,([u,y,v,a,s])=>frame(u,y,v,a,s))]
  const lampMat=(x,y,z)=>new T.ShaderMaterial({side:T.DoubleSide,vertexColors:true,vertexShader:lampVert,fragmentShader:lampFrag,uniforms:{...light.uniforms,ink,fit:{value:new T.Vector3(x,y,z)}}})
  const lamps=[]
  for(const [name,b,rows,mat,scale]of [['提灯',lantern(false,mobile?10:14),put.round,lampMat(.125,.84,22),r=>[r,r]],['会計上の提灯',lantern(true,mobile?10:14),put.long,lampMat(.235,.78,40),r=>[r,r]],['大提灯',lantern(true,20),put.large,lampMat(.36,.84,46),r=>[r*1.75,r*1.6]]]){
@@ -123,7 +129,7 @@ void main(){
   base*=1.+fine*.10*sin(t.x*3.1416)*sin(t.y*3.1416);base*=.975+.035*soft2(vec2(U.x*38.,U.y*5.))+.012*soft2(vec2(U.x*17.,U.y*31.));
   float fold=.90+.10*dot(n,normalize(vec3(-.7,.1,-.5)))+.022*sin(U.x*52.);
   float sunny=sat(dot(sun,vec3(${(-A[1]).toFixed(5)},.35,${A[0].toFixed(5)}))*.8+.45);
-  vec3 lit=mix(vec3(.90,.905,.92)*(.62+.52*sunny),vec3(.50,.44,.36),on)*(1.-hang.z);lit=mix(lit,lit*vec3(.92,.86,.76)+vec3(.05,.04,.02),away);
+  vec3 lit=mix(vec3(.90,.905,.92)*(.62+.52*sunny),vec3(.76,.68,.57),on)*(1.-hang.z);lit=mix(lit,lit*vec3(.92,.86,.76)+vec3(.05,.04,.02),away);
   gl_FragColor=vec4(clamp(haze(base*fold*lit,P),0.,16.),1.);
 }`});mat.allowOverride=false
   cloths.push(add('暖簾',g,mat))
@@ -148,7 +154,7 @@ void main(){
    const [u,v]=local(camera.position.x,camera.position.z),d=Math.hypot(Math.max(L-u,0,u-R),Math.max(rear-v,0,v-front),Math.max(0,camera.position.y-7))
    if(d<77)draw(d<27)
    const near=d<95
-   solid.visible=d<220;pane.visible=d<220;print.visible=ready&&d<150;decal.visible=ready&&d<90
+   print.visible=ready&&d<150;far.visible=!print.visible;decal.visible=ready&&d<90
    for(const m of toys)m.visible=d<34;for(const m of lamps)m.visible=near||d<150
    for(const m of cloths)m.visible=d<150
   },

@@ -16,7 +16,7 @@ const curve=(c,p,color,w)=>{c.beginPath();c.moveTo(...p[0]);for(let i=1;i<p.leng
 // 折れ点の角だけを丸めた閉じた形。布や手足の輪郭に使う。
 const soft=(c,p,color,line)=>{const n=p.length,m=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t];c.beginPath();p.forEach((q,i)=>{const a=m(q,p[(i+n-1)%n],.36),b=m(q,p[(i+1)%n],.36);c[i?'lineTo':'moveTo'](...a);c.quadraticCurveTo(...q,...b)});c.closePath();if(color){c.fillStyle=color;c.fill()}if(line){c.strokeStyle=line[0];c.lineWidth=line[1];c.lineJoin='round';c.stroke()}}
 // 筆の入りと抜きを持つ線。
-const brush=(c,p,color,w)=>{for(let i=0;i<p.length-1;i++)for(let j=0;j<8;j++){const t=(i+j/8)/(p.length-1),k=j/8,x=p[i][0]+(p[i+1][0]-p[i][0])*k,y=p[i][1]+(p[i+1][1]-p[i][1])*k;disc(c,x,y,w*(.25+.75*sin(PI*Math.min(1,t*1.15+.08))),color)}}
+const brush=(c,p,color,w)=>{for(let i=0;i<p.length-1;i++)for(let j=0;j<30;j++){const t=(i+j/30)/(p.length-1),k=j/30,x=p[i][0]+(p[i+1][0]-p[i][0])*k,y=p[i][1]+(p[i+1][1]-p[i][1])*k;disc(c,x,y,w*(.25+.75*sin(PI*Math.min(1,t*1.15+.08))),color)}}
 // 大丸の「大」と松坂屋の「いとう」丸。線の太さと余白は暖簾の写真に合わせた。
 export function daimaru(c,x,y,r,color='#1f2024'){
  c.save();c.translate(x,y);c.scale(r/100,r/100);c.strokeStyle=color;c.lineWidth=15;c.beginPath();c.arc(0,0,92,0,TAU);c.stroke()
@@ -111,9 +111,12 @@ export function prints(b){
  C.raijin=cell(560,420,(c,w,h)=>figure(c,w,h,'#d3281c','#f0532d','#4a0e08'));C.fujin=cell(560,420,(c,w,h)=>figure(c,w,h,'#1657b8','#2f8fe0','#081c46'))
  C.raiface=cell(380,360,(c,w,h)=>face(c,w,h,'#d3281c','#f0532d','#4a0e08',1));C.fuface=cell(380,360,(c,w,h)=>face(c,w,h,'#1657b8','#2f8fe0','#081c46',0))
  C.cloud=cell(620,320,(c,w,h)=>{
-  fill(c,w,h,'#978b7a');for(let i=0;i<54;i++){c.globalAlpha=.24;disc(c,(i*97)%w,(i*53)%h,52,i%4?'#191410':'#d8cbb4',36)}c.globalAlpha=1
-  // 墨のぼかしに、抜きの太い渦。大小を混ぜて重ねる。
-  for(const [x,y,r]of [[92,110,74],[250,72,62],[404,116,80],[556,86,66],[164,232,70],[318,224,78],[486,240,72],[34,250,50],[604,226,48]]){c.globalAlpha=.42;disc(c,x+6,y+12,r*1.02,'#120e0b',r*.86);c.globalAlpha=1;swirl(c,x,y,r,'#17120e',13);swirl(c,x,y,r,'#f0e8d6',6.5)}
+  fill(c,w,h,'#8f8474');for(let i=0;i<60;i++){c.globalAlpha=.20;disc(c,(i*97)%w,(i*53)%h,50,i%3?'#15110d':'#d8cbb4',34)}c.globalAlpha=1
+  // 渦の内は明るく、外へ墨がにじむ。縁を抜いた太い巻きを一つずつ重ねる。
+  for(const [x,y,r,e]of [[60,60,70,1],[560,60,72,-1],[310,52,66,1],[180,112,84,-1],[436,120,86,1],[70,196,78,1],[560,206,80,-1],[306,196,92,1],[180,268,72,-1],[430,276,76,1],[40,300,54,1],[590,306,50,-1]]){
+   const g=c.createRadialGradient(x,y,r*.10,x,y,r*1.12);g.addColorStop(0,'rgba(214,202,178,.95)');g.addColorStop(.45,'rgba(140,128,110,.88)');g.addColorStop(.86,'rgba(28,23,18,.94)');g.addColorStop(1,'rgba(20,16,12,0)');c.fillStyle=g;c.beginPath();c.arc(x,y,r*1.12,0,TAU);c.fill()
+   const p=[];for(let i=0;i<20;i++){const t=i/19,a=e*(t*1.42*TAU+x*.013),q=r*(1-t*.80);p.push([x+q*cos(a),y+q*.88*sin(a)])}curve(c,p,'#16110d',9);curve(c,p,'#efe6d2',4.4)
+  }
  })
  // 髪の一枚。根元は墨の細い筋、先は白い和紙で尖る。
  C.spike=cell(110,260,(c,w,h)=>{
@@ -124,7 +127,11 @@ export function prints(b){
  C.sash=cell(360,60,(c,w,h)=>{fill(c,w,h,'#2f8450');for(let i=0;i<9;i++){disc(c,20+i*42,30,15,'#f0e6c8');disc(c,20+i*42,30,8,i%2?'#d5432e':'#2a5da8');fill2(c,38+i*42,0,5,60,'#f1d469')}fill2(c,0,0,w,6,'#1b1713');fill2(c,0,54,w,6,'#1b1713')});C.sashFu=cell(360,60,(c,w,h)=>{fill(c,w,h,'#e8dcbc');for(let i=0;i<9;i++){path(c,[[i*42,54],[i*42+22,8],[i*42+42,54]],i%2?'#d5432e':'#4a9b5a')}fill2(c,0,0,w,6,'#1b1713');fill2(c,0,54,w,6,'#1b1713')})
  C.rikishi=cell(1100,560,sumo);C.kuma=cell(340,380,kumadori)
  C.flag=cell(250,330,(c,w,h)=>{fill(c,w,h,'#f3f4f6');path(c,[[0,0],[w,0],[w,150],[w*.55,40]],'#1e6bc0');path(c,[[0,h],[0,h-70],[w,h-40],[w,h]],red);myaku(c,96,84,.50);text(c,'OSAKA,KANSAI,JAPAN',26,232,15,ink,{weight:700,font:latin,align:'left',width:176});text(c,'EXPO2025',24,196,42,red,{weight:700,font:latin,align:'left',width:206})})
- C.happi=cell(300,280,(c,w,h)=>{fill(c,w,h,'#22377f');disc(c,150,120,84,'#e9ebf0');myaku(c,150,118,.62);for(let i=0;i<7;i++)path(c,[[i*46,262],[i*46+23,236],[i*46+46,262],[i*46+23,278]],null,['#e9ebf0',5]);text(c,'大阪・関西万博',150,24,24,'#e9ebf0',{weight:700,width:220})})
+ // 紺の法被。黒い衿に白抜き、袖口に白い角つなぎ。
+ C.happi=cell(400,240,(c,w,h)=>{fill(c,w,h,'#27347c');for(let i=0;i<30;i++){c.globalAlpha=.12;disc(c,(i*83)%w,(i*47)%h,26,i%2?'#151d4e':'#3c4ca0',15)}c.globalAlpha=1
+  path(c,[[172,0],[228,0],[206,150],[204,240],[196,240],[194,150]],'#8f9196');for(const s of [-1,1]){const X=x=>200+s*x;path(c,[[X(26),0],[X(54),0],[X(34),150],[X(32),240],[X(2),240],[X(6),150]],'#17181d');for(let i=0;i<4;i++){const x=70+i*32,y=212-(i%2)*10;path(c,[[X(x),y-20],[X(x+22),y],[X(x),y+20],[X(x-22),y]],null,['#eceef4',6]);path(c,[[X(x+4),y-9],[X(x+13),y],[X(x+4),y+9]],null,['#eceef4',4])}}
+  column(c,'大阪関西',165,20,24,'#f0f1f5',{weight:700,step:1.12});text(c,'EXPO',232,66,24,'#f0f1f5',{weight:700,font:latin,rot:PI/2+.12});disc(c,157,10,7,'#f0f1f5');disc(c,243,10,7,'#f0f1f5')})
+ C.pouch=cell(120,160,(c,w,h)=>{fill(c,w,h,'#eceef1');myaku(c,60,58,.46);text(c,'OSAKA,KANSAI,JAPAN',60,124,9,'#8a5a5e',{weight:600,font:latin,width:92});text(c,'EXPO2025',60,140,19,'#2b2c33',{weight:700,font:latin,width:92})})
  C.happiRed=cell(300,280,(c,w,h)=>{fill(c,w,h,'#b3202b');disc(c,150,120,84,'#e9ebf0');myaku(c,150,118,.62);for(let i=0;i<7;i++)path(c,[[i*46,262],[i*46+23,236],[i*46+46,262],[i*46+23,278]],null,['#e9ebf0',5]);text(c,'EXPO 2025',150,24,27,'#e9ebf0',{weight:700,font:latin})})
  // 額装。ギャラリー02は黄色地に赤い羽織と青い裾の人物、他は同じ壁の色面。
  C.hime=cell(300,390,(c,w,h)=>{const path=soft;
@@ -186,17 +193,17 @@ function face(c,w,h,a,b,k,open){
 }
 // 白い体に赤い隈取。腕・胸・腿の線の位置は正面写真から取った。
 function sumo(c,w,h){
- fill(c,w,h,'#ece7e6');const M=(s,[x,y])=>[w/2+s*x*480,h-y*480],r='#c01f2c',k='#3a1b20'
+ fill(c,w,h,'#f7f5f6');const M=(s,[x,y])=>[w/2+s*x*480,h-y*480],r='#c01f2c',k='#3a1b20'
  // 立体の正面と同じ縮尺（1m=480画素、足元が下端）。
  const lines=[[[[.20,.96],[.19,.84],[.125,.71]],10],[[[.29,1.02],[.36,.90],[.46,.81]],12],[[[.42,.73],[.62,.725],[.78,.685],[.90,.70]],9],[[[.03,.655],[.12,.635],[.215,.69]],9],[[[.19,.475],[.32,.485],[.47,.52]],13],[[[.47,.49],[.525,.42],[.555,.16]],9],[[[.645,.45],[.70,.31],[.655,.13]],10],[[[.21,.62],[.185,.55],[.165,.49]],6]]
  for(const s of [-1,1]){
-  c.globalAlpha=.14;for(const [x,y,a,b]of [[.16,.70,66,20],[.42,.46,96,20],[.60,.69,76,14],[.62,.30,30,70]])disc(c,...M(s,[x,y]),a,'#7b6a78',b);c.globalAlpha=1
+  c.globalAlpha=.24;for(const [x,y,a,b]of [[.16,.70,66,20],[.42,.46,96,20],[.60,.69,76,14],[.62,.30,30,70]])disc(c,...M(s,[x,y]),a,'#7b6a78',b);c.globalAlpha=1
   for(const [p,t]of lines){brush(c,p.map(q=>{const [x,y]=M(s,q);return [x+s*3,y+5]}),k,t*.72);brush(c,p.map(q=>M(s,q)),r,t)}
  }
  curve(c,[M(1,[0,.92]),M(1,[.004,.80])],'#b9aeb2',4);disc(c,...M(1,[0,.60]),6,'#a3949a')
 }
 function kumadori(c,w,h){
- fill(c,w,h,'#efebea');const X=(s,n)=>w/2+s*n,r='#c5202f',b='#2f7fae'
+ fill(c,w,h,'#f7f5f6');const X=(s,n)=>w/2+s*n,r='#c5202f',b='#2f7fae'
  for(const s of [-1,1]){
   // 目元の赤い帯は、目玉を散らした粒の連なり。額へ二筋の炎が上がる。
   for(const p of [[[40,120],[56,86],[52,40]],[[78,112],[104,82],[108,46]]])brush(c,p.map(([x,y])=>[X(s,x),y]),r,9)

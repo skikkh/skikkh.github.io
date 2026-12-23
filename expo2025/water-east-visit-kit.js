@@ -4,10 +4,10 @@ import {air,shade,vert,varying} from './light.js'
 import {toWorld,frame,P1,P5,P4,P3,PB} from './water-east-visit-plan.js'
 const tau=Math.PI*2
 // 材質の番号
-export const K={matte:0,metal:1,print:2,floor:3,lamp:4,board:5,wood:6,deck:7,gloss:8,shadow:9,glass:10,decal:11,duct:12,siding:13,tile:14,lantern:15,mat:16,cloth:17}
+export const K={matte:0,metal:1,print:2,floor:3,lamp:4,board:5,wood:6,deck:7,gloss:8,shadow:9,glass:10,decal:11,duct:12,siding:13,tile:14,lantern:15,mat:16,cloth:17,turf:18}
 const clearKinds=new Set([K.shadow,K.glass,K.decal])
 // 部位。0 室内、1 屋外、2 テラス（庇と屋根の下）
-export const IN=0,OUT=1,DECK=2
+export const IN=0,OUT=1,DECK=2,WARM=3   // 3 は電球色の室内（醗酵食堂）
 export function builder(cells){
  const batch=()=>({p:[],c:[],k:[],u:[],i:[]}),solid=batch(),clear=batch()
  let ou=0,ov=0,ca=1,sa=0,zone=IN,door=0,slide=0,raw=false
@@ -98,7 +98,7 @@ export function materials(light,atlas){
   slides:{value:Array.from({length:DOORS},()=>new T.Vector3())}}
  const head=`
 varying float layer;
-varying float part;
+varying float zoneV;
 uniform sampler2D waterPage;
 uniform float captureFloor;
 uniform vec4 planE;
@@ -112,6 +112,7 @@ float softW(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
  return mix(mix(grainW(i),grainW(i+vec2(1.,0.)),f.x),mix(grainW(i+vec2(0.,1.)),grainW(i+1.),f.x),f.y);}
 void main(){
  if(P.y<captureFloor)discard;
+ float part=zoneV>2.5?0.:zoneV;
  vec3 n=normalize(cross(dFdx(P),dFdy(P))),eye=normalize(cameraPosition-P);
  float face=abs(dot(eye,n)),rim=pow(clamp(1.-face,0.,1.),4.);
  vec2 e=P.xz-planO,q=vec2(dot(e,planE.xy),dot(e,planE.zw));
@@ -127,8 +128,11 @@ void main(){
  vec3 room=lampW*(.66+.19*n.y+.07*abs(dot(n.xz,vec2(.8,.6))));
  if(upper)room*=.72+.28*smoothstep(8.7,7.0,P.y);else room*=.80+.20*smoothstep(3.95,3.3,P.y);
  room+=vec3(.36,.40,.44)*(1.-on)*pane*(.74+.2*n.y);
+ if(zoneV>2.5)room*=vec3(1.07,.97,.79);
  // 屋外。庇・屋根の下は空の一部だけが見え、夜は室内の光がこぼれる。
  vec3 outer=mix(vec3(.47,.49,.53)*(.74+.26*n.y),vec3(.026,.031,.047),on);
+ // 夜は店の窓明かりが、壁から離れるほど弱く広場へ届く
+ if(part>.5&&P.y<4.2)outer+=lampW*vec3(1.,.93,.80)*.24*on*exp(-.17*max(max(max(-dA,-dB),-dC),0.))*(.85+.15*n.y);
  if(part>.5&&on<.98)outer+=lightAt(P,n)*max(dot(n,sun),0.)*mix(vec3(.88,.83,.74),vec3(.62,.36,.2),dusk)*(1.-on);
  if(part>1.5)outer=mix(vec3(.50,.52,.54)*(.76+.24*n.y),lampW*.30*(.8+.2*n.y),on)+(part>1.5&&on<.98?lightAt(P,n)*max(dot(n,sun),0.)*vec3(.72,.67,.58)*(1.-on):vec3(0.));
  vec3 E=part<.5?room:outer;
@@ -150,6 +154,7 @@ void main(){
   base*=(.95+.07*grainW(floor(q/.6)))*(1.-.22*seam*far);
  }
  if(k==6)base*=.93+.05*sin(along*2.3+P.y*3.+q.x*1.7)+.05*(softW(vec2(q.x*2.2,q.y*34.))-.5)*far*2.;
+ if(k==18)base*=.88+.16*softW(q*.7)+.07*softW(q*5.)+.16*(grainW(floor(q*70.))-.5)*far*far;
  if(k==16)base*=.9+.14*grainW(floor(q*85.));
  vec3 lit=base*base*E;
  if(k==3||k==14)lit+=E*(.012+.16*rim)*.6;
@@ -163,8 +168,10 @@ void main(){
   lit*=mix(.92,mix(.72,1.16,r),far);
  }
  if(k==12){
-  float w=sin(along*95.+4.*softW(vec2(along*9.,P.y*24.)))*.5+.5;
-  lit*=mix(.95,.72+.5*w,far);lit+=E*(.06+.22*rim)+E*.18*pow(max(0.,dot(R,normalize(vec3(.2,-1.,.3)))),6.);
+  // しわの寄ったアルミ箔。粗いしわと細かいしわで明暗を散らし、継ぎ目の帯を入れる
+  float a=softW(vec2(along*6.,P.y*11.+q.x*2.+q.y*2.)),b=softW(vec2(along*21.+a*5.,P.y*34.-a*3.)),w=a*.45+b*.55;
+  float seam=smoothstep(.46,.485,abs(fract(along/1.25)-.5));
+  lit*=mix(.86,.34+1.15*smoothstep(.22,.82,w),far*.8+.2)*(1.-.18*seam*far);lit+=E*(.03+.16*rim)+E*.42*pow(smoothstep(.55,.9,w),3.)*far;
  }
  if(k==1){
   lit*=(.76+.28*face)*(part>.5?mix(part>1.5?1.7:2.3,1.,on):1.);lit+=E*(.02+.26*rim)+E*.10*pow(max(0.,dot(R,normalize(vec3(.12,1.,.1)))),20.);
@@ -201,7 +208,7 @@ void main(){
 }`
  const anchor=['U=uv;','vec4 world=vec4(position,1.);']
  if(anchor.some(a=>!vert.includes(a)))throw Error('東水辺の頂点シェーダーの差し込み位置がありません')
- const vertexShader='attribute vec4 finish;\nuniform vec3 slides['+DOORS+'];\nvarying float layer;\nvarying float part;\n'+vert.replace(anchor[0],'U=uv;layer=finish.x;part=finish.y;')
+ const vertexShader='attribute vec4 finish;\nuniform vec3 slides['+DOORS+'];\nvarying float layer;\nvarying float zoneV;\n'+vert.replace(anchor[0],'U=uv;layer=finish.x;zoneV=finish.y;')
   .replace(anchor[1],'vec4 world=vec4(position+(finish.z>.5?slides[int(finish.z+.5)]*(finish.w-1.):vec3(0.)),1.);')
  const make=glass=>{
   const m=new T.ShaderMaterial({uniforms,vertexShader,fragmentShader:varying+air+shade+(glass?clearMain:solidMain),vertexColors:true,side:T.DoubleSide,transparent:glass,depthWrite:!glass})

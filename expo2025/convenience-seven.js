@@ -1,7 +1,7 @@
 // セブン‐イレブン 西ゲート店（J-101）とウォータープラザ店（L-102）。
 // 平面は公募図17・19頁の区画、公式発表の店内俯瞰図を区画の四隅で透視から戻した位置。
 // 色・商品の並び・掲示は会期中の店内写真。読めない札は図形だけで、値段や品名を補わない。
-import {fill,words,shape,dot,curve,latin,shelfGoods,shell,register,matAt,umbrellas,basketStack,screen} from './convenience-kit.js?v=171a'
+import {fill,words,shape,dot,curve,latin,shelfGoods,shell,matAt,umbrellas,basketStack,screen} from './convenience-kit.js?v=171a'
 const green='#0b8f5c',orange='#f08a2c',red='#d8283c',ink='#23262a',PI=Math.PI
 export const lamp=id=>id==='W'?[1.02,.965,.86]:[1.04,.975,.86]
 
@@ -114,19 +114,19 @@ function queue(c,w,h){
 }
 // 壁の光る切文字。黒い木質壁の上に、輪郭だけが温白色に光る。
 function future(c,w,h){
- fill(c,0,0,w,h,'#1d1917')
- for(let i=0;i<w;i+=26)fill(c,i,0,1.4,h,'#141110')
- c.shadowColor='#ffcf8a';c.shadowBlur=h*.055
- for(let k=0;k<2;k++){
-  c.lineWidth=h*.017;c.strokeStyle='#ffe9c4';c.lineJoin='round'
-  c.beginPath();c.moveTo(w*.03,h*.08);c.lineTo(w*.255,h*.08);c.lineTo(w*.255,h*.2);c.quadraticCurveTo(w*.17,h*.44,w*.166,h*.92);c.lineTo(w*.083,h*.92);c.quadraticCurveTo(w*.09,h*.52,w*.166,h*.29);c.lineTo(w*.03,h*.29);c.closePath();c.stroke()
-  fill(c,w*.018,h*.48,w*.245,h*.21,'#1d1917')
-  c.font='800 '+h*.2+'px '+latin;c.textAlign='left';c.textBaseline='alphabetic';c.lineWidth=h*.014
-  c.strokeText('ELEVEn',w*.022,h*.655,w*.235)
-  ;['Building','a joyful future,','together.'].forEach((s,i)=>{c.font='600 '+h*.25+'px '+latin;c.strokeText(s,w*.32,h*(.285+.315*i),w*.66);c.fillStyle='#fff3dc';c.globalAlpha=.24;c.fillText(s,w*.32,h*(.285+.315*i),w*.66);c.globalAlpha=1})
- }
- c.shadowBlur=0
+ // 木目の黒い壁に、真鍮色の切文字と裏からの光。2025年9月の会計写真の形に合わせた。
+ fill(c,0,0,w,h,'#1d1917');for(let i=0;i<w;i+=26)fill(c,i,0,1.4,h,'#141110')
+ const X=w*.03,Y=h*.05,W=w*.29,H=h*.9,at=(a,b)=>[X+a*W,Y+b*H],metal=c.createLinearGradient(X,Y,X+W,Y+H);for(const [t,v] of [[0,'#8d785a'],[.3,'#d8c6a0'],[.52,'#97815f'],[.8,'#c5b089'],[1,'#7c694d']])metal.addColorStop(t,v)
+ const glow=draw=>{c.lineJoin='round';c.shadowColor='#ffcf8a';c.shadowBlur=h*.05;c.strokeStyle='#ffe6ba';c.lineWidth=h*.02;draw();c.stroke();c.shadowBlur=0;c.fillStyle=metal;c.fill()}
+ glow(()=>{c.beginPath();c.moveTo(...at(0,0));c.lineTo(...at(1,0));c.lineTo(...at(1,.065));c.quadraticCurveTo(...at(.68,.1),...at(.53,.265));c.lineTo(...at(0,.265));c.closePath()})
+ glow(()=>{c.beginPath();c.moveTo(...at(1,.1));c.quadraticCurveTo(...at(.5,.16),...at(.41,.485));c.lineTo(...at(.78,.485));c.quadraticCurveTo(...at(.82,.36),...at(1,.29));c.closePath()})
+ glow(()=>{c.beginPath();c.moveTo(...at(.335,.71));c.lineTo(...at(.71,.71));c.lineTo(...at(.71,1));c.lineTo(...at(.335,1));c.closePath()})
+ const line=(t,x,y,size,max,weight)=>{c.font=weight+' '+size+'px '+latin;c.textAlign='left';c.textBaseline='alphabetic';c.lineJoin='round';c.shadowColor='#ffcf8a';c.shadowBlur=h*.045;c.strokeStyle='#ffe9c4';c.lineWidth=h*.022;c.strokeText(t,x,y,max);c.shadowBlur=0;c.fillStyle='#b29d79';c.fillText(t,x,y,max)}
+ line('ELEVEn',X-W*.03,Y+H*.678,H*.225,W*1.05,900)
+ ;['Building','a joyful future,','together.'].forEach((t,i)=>line(t,w*.4,h*(.3+.293*i),h*.262,w*.585,700))
 }
+// 会計機の化粧。上から白・橙・白・緑・白・赤・白。
+const till=[[.14,'#f4f2ec'],[.12,'#e98a35'],[.12,'#f4f2ec'],[.22,'#138a4c'],[.12,'#f4f2ec'],[.13,'#d02c33'],[.15,'#f4f2ec']]
 function kiosk(c,w,h,id){
  if(id==='W'){
   // 注文端末の待受画面。
@@ -251,7 +251,10 @@ export function print(cell,{id}){
   c.save();c.translate(w*.04,h*.04);c.scale(.92,.92);draw(c,w,h);c.restore()}))
  cell('kiosk',256,456,(c,w,h)=>kiosk(c,w,h,id))
  cell('coffee',160,400,coffee)
- cell('future',560,190,future)
+ cell('future',436,190,future)
+ cell('till',64,96,(c,w,h)=>{stripes(c,0,0,w,h,till);fill(c,w*.18,h*.13,w*.64,h*.74,'#33383d')})
+ cell('tillSide',40,96,(c,w,h)=>stripes(c,0,0,w,h,till))
+ cell('tillScreen',72,96,(c,w,h)=>{fill(c,0,0,w,h,'#dfe6ec');fill(c,0,0,w,h*.34,'#a9b7d4');for(let i=0;i<9;i++)dot(c,w*(.08+.11*i),h*(.24+.04*(i%2)),w*.05,h*.05,['#c9a3b8','#6f86b8','#e4d6a8'][i%3]);fill(c,0,h*.34,w,h*.24,'#d9a6cc');for(let i=0;i<3;i++)fill(c,w*.1,h*(.38+.06*i),w*(.7-.16*i),h*.03,'#7a4a76');for(let i=0;i<12;i++)fill(c,w*(.08+.145*(i%6)),h*(.72+.11*Math.floor(i/6)),w*.1,h*.06,['#5b87c9','#e08a4a','#6fae7a'][i%3])})
  cell('sign',760,204,(c,w,h)=>{fill(c,0,0,w,h,'#f3f2f7');logo(c,w*.13,h*.23,h*.45)})
  cell('avatar',120,196,(c,w,h)=>{fill(c,0,0,w,h,'#dfeaf2');c.save();c.translate(w*.15,h*.62);c.rotate(-PI/2);words(c,'newme ×',0,0,h*.085,ink,{weight:500,face:latin,max:h*.55});c.restore();fill(c,w*.72,h*.06,w*.18,h*.07,'#31353a');fill(c,0,h*.94,w,h*.06,'#1b1d20')})
  cell('band',760,92,(c,w,h)=>{fill(c,0,0,w,h,'#e6ecec');fill(c,0,0,w*.33,h,'#1f9a55');fill(c,w*.33,0,w*.02,h,'#75c36d');mark(c,w*.05,h*.25,h*.5);words(c,'選んで',w*.15,h*.66,h*.44,'#fff',{weight:800});c.strokeStyle='#8c989a';c.lineWidth=3;for(const [x,y,a,b] of [[.6,.3,.045,.46],[.635,.2,.06,.4]])c.strokeRect(w*x,h*y,w*a,h*b)
@@ -262,6 +265,13 @@ export function print(cell,{id}){
  cell('stop',84,84,(c,w,h)=>{c.clearRect(0,0,w,h);dot(c,w/2,h/2,w*.47,h*.47,'#e23a32');fill(c,w*.18,h*.41,w*.64,h*.18,'#f7f3ee')})
  cell('self',116,170,(c,w,h)=>{fill(c,0,0,w,h,'#f4efe4');words(c,'セルフレジ',w*.5,h*.16,h*.09,ink,{align:'center',weight:700,max:w*.85});dot(c,w*.36,h*.62,w*.13,w*.13,'#b13230');dot(c,w*.62,h*.6,w*.13,w*.13,'#3a2a26');fill(c,w*.2,h*.76,w*.6,h*.08,'#c9372f')})
  if(id==='W'){
+  // 注文端末の横の発電床。黒い板に山形の線、縁に白い文字列（判読できない）。
+  cell('step',128,128,(c,w,h)=>{fill(c,0,0,w,h,'#17181a');for(let i=0;i<40;i++)fill(c,(i*37)%w,(i*53)%h,3,1,'#24262a');c.lineJoin='miter';c.beginPath();c.moveTo(w*.62,h*.2);c.lineTo(w*.32,h*.5);c.lineTo(w*.62,h*.8);c.strokeStyle='#3f6b55';c.lineWidth=w*.075;c.stroke();for(let i=0;i<17;i++)fill(c,w*(.08+.05*i),h*.915,w*.034,h*(i%3?.035:.028),'#e2e2de')})
+  // 菓子棚の札。2025年9月の写真で読めた文言だけを書く。
+  cell('cacao',520,54,(c,w,h)=>{fill(c,0,0,w,h,'#eef0ea');fill(c,w*.03,h*.13,w*.39,h*.74,'#6b4a2c');words(c,'カカオ感のあるチョコ',w*.225,h*.66,h*.46,'#fff',{align:'center',weight:800,max:w*.36});words(c,'と',w*.445,h*.66,h*.36,'#5c5348',{weight:600});words(c,'上品な甘さと豊かな風味のシャインマスカット',w*.485,h*.66,h*.36,'#8f7f3c',{weight:700,max:w*.4});words(c,'が相性抜群！',w*.895,h*.65,h*.27,'#5c5348',{weight:600,max:w*.095})})
+  cell('gummy',88,108,(c,w,h)=>{fill(c,0,0,w,h,'#dccb2e');shape(c,[[w*.5,h*.3],[w*.2,h*.04],[w*.38,h*.12],[w*.5,0],[w*.62,h*.12],[w*.8,h*.04]],'#4d7a2c');dot(c,w*.5,h*.6,w*.34,h*.32,'#d9782d');dot(c,w*.5,h*.45,w*.33,h*.2,'#3a2016');words(c,'チョコっとグミ',w*.5,h*.62,h*.15,'#fff8e0',{align:'center',weight:900,line:'#3a2016',width:4,max:w*.92});fill(c,w*.1,h*.86,w*.8,h*.05,'#7d8f2c')})
+  cell('salt',88,84,(c,w,h)=>{fill(c,0,0,w,h,'#2a62b4');fill(c,w*.43,h*.05,w*.14,h*.13,'#f3efe4');words(c,'ちょいながポテコ',w*.5,h*.36,h*.13,'#fff',{align:'center',weight:800,max:w*.9});words(c,'うま塩味',w*.5,h*.6,h*.22,'#fff',{align:'center',weight:900,max:w*.9});for(let i=0;i<4;i++)curve(c,[[w*(.26+.13*i),h*.74],[w*(.34+.13*i),h*.92]],'#ecd08a',8)})
+  cell('redcup',72,72,(c,w,h)=>{fill(c,0,0,w,h,'#c42a3c');dot(c,w*.5,h*.6,w*.3,h*.2,'#e8b05c');fill(c,w*.3,h*.14,w*.4,h*.1,'#fbf4ea')});cell('orcup',72,72,(c,w,h)=>{fill(c,0,0,w,h,'#dd8420');dot(c,w*.5,h*.62,w*.33,h*.24,'#a4532a');dot(c,w*.4,h*.58,w*.1,h*.08,'#e6c07a');fill(c,w*.25,h*.12,w*.5,h*.14,'#fbf4ea')})
   // 右壁の冷蔵庫扉に映る傘。色の重なりは透明のまま残す。
   cell('umbrella',820,240,(c,w,h)=>{c.clearRect(0,0,w,h);for(const [x,y,r,t,a] of [[.17,.32,.8,'rgba(226,40,140,.72)',.2],[.45,.75,.9,'rgba(120,196,60,.66)',-.3],[.71,.22,.75,'rgba(90,170,225,.5)',.4],[.93,.7,.7,'rgba(228,60,150,.62)',-.1]]){
     c.save();c.translate(w*x,h*y);c.rotate(a);c.beginPath();for(let i=0;i<8;i++){const p=i*PI/4,q=p+PI/8,s=p+PI/4,R=h*r;i||c.moveTo(R,0);c.quadraticCurveTo(R*.86*Math.cos(q),R*.86*Math.sin(q),R*Math.cos(s),R*Math.sin(s))}c.fillStyle=t;c.fill();for(let i=0;i<8;i++)curve(c,[[0,0],[h*r*Math.cos(i*PI/4),h*r*Math.sin(i*PI/4)]],'rgba(120,20,70,.35)',2);c.restore()}})
@@ -271,7 +281,7 @@ export function print(cell,{id}){
 }
 
 // ---- 共通の什器 ----
-const wall=0x5d6b63
+const wall=0x8c9c9c
 const drinks={water:[0x6fb4de,0xd5e6ee,'water',.225],mugi:[0xf0efe9,0x4a2415,'mugi',.225],oolong:[0xefefe9,0x5d2a14,'oolong',.225],jasmine:[0xf0efe9,0xd8b03a,'jasmine',.225],green:[0x4f9e34,0x9db54a,'green',.22],cola:[0xb9202b,0x2b1410,'cola',.22],citrus:[0xe8c33b,0xf0dd6a,'citrus',.22],barley:[0x365aa0,0x6b3517,'barley',.22]}
 function counter(k,l,r,f,b,{glow=true,ends='',tone=[0x54dfe6,0x5fe08a,0xd9ef62]}={}){
  const {box,quad}=k
@@ -298,6 +308,17 @@ function coffeeRow(k,n,pitch=.62){
   box(x+.05,x+.27,.92,1.6,.12,.5,0x1d1e20,0,'fb');for(let j=0;j<5;j++){const y=.95+j*.13;box(x+.05,x+.27,y-.012,y,.08,.5,0x2c2d30,0,'k');for(const s of [.11,.21])k.tube([x+s,y+.035,.13],[x+s,y+.035,.28],.034,j%2?0xefefea:0x25211e,8,6)}
   box(x-.12,x+.24,1.62,1.74,.1,.4,0xf1efe8,8,'b');card(x+.06,1.63,.095,.3,.11,'coffeeSign',2)
  }
+}
+function tillAt(k,x,d,rot=0){
+ k.within(x,d,rot,()=>{
+  // 客側へ画面を向けた白い角錐台。左右の袖に同じ縞が回り込む。左に紫の台のテープ、右に釣銭の口。
+  const {quad,box,tube,mobile}=k,b=.905,t=1.285
+  quad([-.2,b,.0],[.2,b,.0],[.14,t,.17],[-.14,t,.17],0xffffff,2,'till');quad([-.118,b+.055,.018],[.118,b+.055,.018],[.092,t-.052,.14],[-.092,t-.052,.14],0xffffff,5,'tillScreen')
+  quad([.2,b,.0],[.23,b,.36],[.15,t,.27],[.14,t,.17],0xffffff,2,'tillSide');quad([-.23,b,.36],[-.2,b,.0],[-.14,t,.17],[-.15,t,.27],0xffffff,2,'tillSide')
+  quad([-.14,t,.17],[.14,t,.17],[.15,t,.27],[-.15,t,.27],0xf2f0ea,8);quad([.23,b,.36],[-.23,b,.36],[-.15,t,.27],[.15,t,.27],0xe9e7e1,8);box(-.17,.17,b,1.08,.34,.54,0xefede7,8,'b')
+  box(.24,.35,b,1.04,.1,.36,0xf1efe9,8,'b');quad([.25,.97,.098],[.34,.97,.098],[.34,1.02,.098],[.25,1.02,.098],0x55595c)
+  box(-.37,-.26,b,.955,.06,.24,0x6f68a8,8,'b');if(!mobile)for(const [e,c] of [[.11,0xc9622f],[.19,0xe6e2d8]])tube([-.34,.985,e],[-.29,.985,e],.036,c,8,10)
+ })
 }
 function kioskAt(k,x,d,rot){
  k.within(x,d,rot,()=>{
@@ -368,9 +389,9 @@ function west(k){
  // 注文を受ける厨房側
  counter(k,1.66,6.4,3.49,4.2)
  within(6.45,4.2,Math.PI/2,()=>counter(k,0,3.84,0,.72,{tone:[0xd9ef62,0x7be886,0xeef7ee]}))
- for(const x of [2.55,3.2,3.85,4.5])register(k,x,3.56);for(const d of [4.75,5.7,6.65,7.6])register(k,6.38,d,Math.PI/2)
+ for(const x of [2.55,3.2,3.85,4.5])tillAt(k,x,3.56);for(const d of [4.75,5.7,6.65,7.6])tillAt(k,6.38,d,Math.PI/2)
  within(4.63,5.1,Math.PI/2,()=>{ // 黒い木質壁。上に5面の献立、下に光る標語。
-  box(0,5.04,.03,3.2,-.02,.0,0x211c1a,6,'kb');quad([.06,2.22,-.03],[4.98,2.22,-.03],[4.98,3.02,-.03],[.06,3.02,-.03],0xffffff,5,'menu');box(.04,5.0,2.19,2.21,-.05,-.02,0x111214);quad([1.15,1.3,-.03],[3.55,1.3,-.03],[3.55,2.115,-.03],[1.15,2.115,-.03],0xffffff,5,'future')
+  box(0,5.04,.03,3.2,-.02,.0,0x211c1a,6,'kb');quad([.06,2.22,-.03],[4.98,2.22,-.03],[4.98,3.02,-.03],[.06,3.02,-.03],0xffffff,5,'menu');box(.04,5.0,2.19,2.21,-.05,-.02,0x111214);quad([1.2,1.2,-.03],[3.3,1.2,-.03],[3.3,2.115,-.03],[1.2,2.115,-.03],0xffffff,5,'future')
   box(4.1,4.9,.03,2.05,-.035,-.02,0x34302d,8,'k')})
  quad([1.44,.03,5.045],[4.62,.03,5.045],[4.62,3.2,5.045],[1.44,3.2,5.045],0x211c1a,6)
  box(2.35,3.55,1.02,1.75,5.0,5.04,0x9a9c9b,1,'k');quad([2.42,1.08,4.995],[3.48,1.08,4.995],[3.48,1.69,4.995],[2.42,1.69,4.995],0xe8dfcf,4)
@@ -402,7 +423,14 @@ function west(k){
  umbrellas(k,19.22,.32,0);card(19.0,1.28,.055,.24,.3,'self',2);box(19.7,20.1,1.0,1.02,.3,.7,0x202123)
  for(const d of [3.98,5.2,6.43])kioskAt(k,10.45,d,Math.PI/2)
  robot(k,10.35,7.3,Math.PI/2)
- for(const d of [3.98,6.43])quad([11.3,.034,d-.24],[11.78,.034,d-.24],[11.78,.034,d+.24],[11.3,.034,d+.24],0x24262a)
+ for(const d of [3.98,5.2,6.43]){quad([11.14,.036,d-.27],[11.68,.036,d-.27],[11.68,.036,d+.27],[11.14,.036,d+.27],0xffffff,2,'step')}
+ // 窓寄りの棚の妻側。黒い網の枠に、袋菓子・札・青い紙カップ・赤と橙のカップ。
+ within(11.92,3.53,-Math.PI/2,()=>{
+  for(const x of [0,.92]){box(x-.012,x+.012,.05,1.42,.02,.4,0x141517)}
+  box(0,.92,.03,.1,.02,.4,0x17181a,0,'b');for(const [y,f] of [[1.2,.03],[.84,.05],[.5,.05],[.16,.03]])box(0,.92,y-.025,y,f,.4,0x1d1e20,0,'k')
+  card(.46,1.085,.022,.9,.0935,'cacao',5);for(let i=0;i<6;i++)k.pouch(.09+i*.148,1.2,.12,.135,.17,'gummy')
+  for(const [y,c,t] of [[.84,'salt',0x2a62b4],[.5,'redcup',0xc42a3c],[.16,'orcup',0xdd8420]])for(let i=0;i<9;i++)for(let j=0;j<2;j++){k.cup(.06+i*.1,y,.12+j*.11,.043,.085,t,0xe7e2d6);if(!j)card(.06+i*.1,y+.008,.074,.066,.066,c,7)}
+ })
  belt([[7.45,3.2],[7.45,4.75],[7.45,6.3]]);strap([7.45,3.2],[7.45,4.75],0x18191c);strap([7.45,4.75],[7.45,6.3],0x18191c)
  within(7.45,3.2,Math.PI/2,()=>card(0,1.02,-.04,.24,.34,'self',2));card(9.6,2.4,8.6,2.0,.6,'pet',2);for(const x of [8.7,10.5])k.tube([x,3.0,8.6],[x,3.18,8.6],.004,0x202224,0,4)
  belt([[1.35,-1.05],[1.66,-1.05]],{y:0});belt([[15.35,-1.02],[15.72,-1.02]],{y:0})
@@ -447,11 +475,11 @@ function water(k){
  box(13.45,14.3,.03,2.1,13.02,13.07,0x55625b,8,'k');box(14.2,14.72,.03,2.99,11.2,12.15,wall)
  within(8.88,11.9,Math.PI/2,()=>{for(let i=0;i<2;i++)box(-1.6+i*.9,-.8+i*.9,.03,2.1,-.02,.02,0x55625b,8,'k')})
  // 右の長いカウンター。手前4.3mまではコーヒー機、奥が会計8台。
- within(14.77,11.5,-Math.PI/2,()=>{counter(k,0,7.1,0,.72,{tone:[0x5fe0d8,0x6fe58c,0xdcee66]});counter(k,7.12,9.66,0,.72,{glow:false});within(7.14,.0,0,()=>coffeeRow(k,4,.63));for(let i=0;i<7;i++)register(k,.55+i*.95,.05)})
+ within(14.77,11.5,-Math.PI/2,()=>{counter(k,0,7.1,0,.72,{tone:[0x5fe0d8,0x6fe58c,0xdcee66]});counter(k,7.12,9.66,0,.72,{glow:false});within(7.14,.0,0,()=>coffeeRow(k,4,.63));for(let i=0;i<7;i++)tillAt(k,.55+i*.95,.05)})
  within(16.6,12.5,-Math.PI/2,()=>{
   box(0,7.65,.03,2.96,-.03,.0,0x211c1a,6,'kb');quad([.15,2.12,-.04],[4.62,2.12,-.04],[4.62,2.845,-.04],[.15,2.845,-.04],0xffffff,5,'menu');box(.13,4.64,2.09,2.11,-.06,-.03,0x111214)
   box(4.86,5.84,2.16,2.76,-.09,-.03,0x141517,8);quad([4.88,2.18,-.095],[5.82,2.18,-.095],[5.82,2.74,-.095],[4.88,2.74,-.095],0xffffff,5,'queue')
-  quad([5.05,1.22,-.04],[7.45,1.22,-.04],[7.45,2.035,-.04],[5.05,2.035,-.04],0xffffff,5,'future');box(3.35,4.2,.03,2.0,-.04,-.03,0x35302d,8,'k')
+  quad([5.2,1.14,-.04],[7.28,1.14,-.04],[7.28,2.045,-.04],[5.2,2.045,-.04],0xffffff,5,'future');box(3.35,4.2,.03,2.0,-.04,-.03,0x35302d,8,'k')
   box(1.2,2.7,1.0,1.65,-.06,-.03,0x9a9c9b,1,'k');quad([1.26,1.06,-.065],[2.64,1.06,-.065],[2.64,1.6,-.065],[1.26,1.6,-.065],0xe8dfcf,4)})
  card(15.2,2.25,2.6,.4,.29,'tea',2);k.tube([15.2,2.54,2.6],[15.2,2.8,2.6],.003,0x222326,0,4)
  // 中央の島

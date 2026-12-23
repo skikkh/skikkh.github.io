@@ -23,7 +23,7 @@ vec3 shopLight(vec3 q,vec3 m){
   vec3 sky=vec3(.86,.95,1.06)*day*low*(.66*face*(.42+.58*max(0.,m.z))+.40*flank*(.42+.58*max(0.,-m.x)));
   vec2 c=fract(q.xz/vec2(1.8,2.4)+vec2(.22,.31))-.5;
   float pool=exp(-dot(c,c)*6.),under=.30+.70*smoothstep(6.2,3.6,q.y);
-  vec3 lamp=vec3(1.,.915,.79)*under*((.33+.42*pool)*(.30+.70*max(0.,m.y))+.33*(1.-abs(m.y)));
+  vec3 lamp=vec3(1.,.915,.79)*under*((.44+.16*pool)*(.30+.70*max(0.,m.y))+.33*(1.-abs(m.y)));
   float w=exp(-abs(q.z+11.5)*.36)*smoothstep(6.,2.5,q.y);
   vec3 paper=vec3(1.,.83,.58)*w*(.34+.30*max(0.,q.z>-11.6?-m.z:m.z));
   float up=max(0.,-m.y)*.40+.16;
@@ -46,7 +46,7 @@ vec3 shopMirror(vec3 q,vec3 r,float blur){
     vec3 h=q+r*(4.2-q.y)/r.y;
     vec2 c=(fract(h.xz/vec2(1.8,.8)+vec2(.22,.1))-.5)*vec2(1.8,.8);
     seen+=vec3(1.,.90,.74)*exp(-dot(c,c)*mix(95.,9.,blur))*mix(2.2,.42,blur)*step(7.4,h.x)*step(h.x,21.4)*step(-14.,h.z)*step(h.z,14.4);
-    seen+=vec3(.30,.18,.09)*step(.55,fract(h.z/.9))*.55;
+    seen+=vec3(.30,.18,.09)*mix(step(.55,fract(h.z/.9)),.45,smoothstep(.12,.5,blur))*.55;
   }
   if(r.z<-.02){
     vec3 h=q+r*(-11.5-q.z)/r.z;float t=step(q.z,-11.5);
@@ -71,7 +71,7 @@ void main(){
     base*=.86+.16*big+.13*mid+.07*(small-.5)*fine;
     vec2 g=abs(fract(q.xz/vec2(4.8,4.8)+.5)-.5)*4.8;float line=min(g.x,g.y),w=max(fwidth(line),.004);
     base*=1.-.30*(1.-smoothstep(.003,.003+w,line))*(1.-smoothstep(.02,.05,w));
-    extra=shopMirror(q,ray,.62)*(.10+.62*edge)*(.72+.4*mid);
+    extra=shopMirror(q,ray,.95)*(.12+.62*edge)*(.80+.25*mid);
   }else if(kind==3.){
     float len=U.x*.9+floor(U.y/.21)*7.3,vein=soft2(vec2(len*1.4,U.y*46.)),wide=soft2(vec2(len*.5,U.y*9.));
     base*=1.+((vein-.5)*.24+(wide-.5)*.20)*fine;
@@ -92,7 +92,7 @@ void main(){
     vec2 t=vec2(q.x+q.z,q.y)*260.;float w=max(fwidth(t.x),fwidth(t.y));
     base*=1.+.07*(sin(t.x)*sin(t.y))*(1.-smoothstep(.7,2.4,w))+.05*(soft2(vec2(q.x+q.z,q.y)*7.)-.5);
   }else if(kind==8.){
-    extra=shopMirror(q,ray,.22)*base*1.5+base*edge*.4;base*=.42;
+    extra=shopMirror(q,ray,.22+.5*gloss)*base*1.5+base*edge*.4;base*=.42;
   }else if(kind==9.){
     base*=.74+.5*soft2(q.xz*31.+q.y*17.);
   }
@@ -114,9 +114,10 @@ void main(){
   if(t.a<cut)discard;
   vec3 view=normalize(cameraPosition-P),n=normalize(toolNormal);if(dot(n,view)<0.)n=-n;
   vec3 q=inShop(P),m=turnIn(n),base=t.rgb/max(t.a,.004)*col;
-  vec3 light=mark.x>1.5?vec3(1.):(outer(q)?outLight(q,n):shopLight(q,m))*mark.w;
+  bool lit=abs(mark.x-2.)<.5;
+  vec3 light=lit?vec3(1.):(outer(q)?outLight(q,n):shopLight(q,m))*mark.w;
   vec3 result=base*light+base*mark.y*mix(1.75,2.05,lampOn());
-  if(mark.x>1.5)result=base*mix(mark.w,mark.y*2.05,lampOn())*(.70+.36*sat(dot(n,view)));
+  if(lit)result=base*mix(mark.w,mark.y*2.05,lampOn())*(.70+.36*sat(dot(n,view)));
   result+=shopMirror(q,turnIn(reflect(-view,n)),.5)*mark.z*(.05+.5*pow(1.-sat(dot(n,view)),4.));
   gl_FragColor=vec4(clamp(haze(result,P),0.,16.)*t.a,t.a);
 }`
@@ -139,12 +140,12 @@ export function kit(raw=false){
  const make=()=>({pos:[],nor:[],col:[],fin:[],uv:[],ix:[],cells:[]})
  const sets={solid:make(),print:make(),decal:make(),pane:make()}
  let frames=[],fin=[0,0,0,255]
- // 置き場所。回転は縦軸まわり。
+ // 置き場所。回転は縦軸まわり。tip は前へ倒す角度。
  const point=p=>{let q=p;for(let i=frames.length;i--;)q=frames[i].p(q);return q}
  const turn=n=>{let q=n;for(let i=frames.length;i--;)q=frames[i].n(q);return q}
- function within(u,y,v,a,fn,s=1){
-  const c=cos(a),d=sin(a),S=Array.isArray(s)?s:[s,s,s]
-  frames.push({p:([x,h,z])=>{x*=S[0];z*=S[2];return [u+c*x+d*z,y+h*S[1],v-d*x+c*z]},n:([x,h,z])=>{x/=S[0];h/=S[1];z/=S[2];const l=hypot(x,h,z)||1;return [(c*x+d*z)/l,h/l,(c*z-d*x)/l]}})
+ function within(u,y,v,a,fn,s=1,tip=0){
+  const c=cos(a),d=sin(a),e=cos(tip),f=sin(tip),S=Array.isArray(s)?s:[s,s,s]
+  frames.push({p:([x,h,z])=>{x*=S[0];h*=S[1];z*=S[2];[h,z]=[h*e-z*f,z*e+h*f];return [u+c*x+d*z,y+h,v-d*x+c*z]},n:([x,h,z])=>{x/=S[0];h/=S[1];z/=S[2];[h,z]=[h*e-z*f,z*e+h*f];const l=hypot(x,h,z)||1;return [(c*x+d*z)/l,h/l,(c*z-d*x)/l]}})
   try{fn()}finally{frames.pop()}
  }
  function use(kind=0,{glow=0,gloss=0,shade=1}={}){fin=[kind,Math.round(255*min(1,glow)),Math.round(255*gloss),Math.round(255*min(1,shade))];return api}
@@ -277,12 +278,17 @@ export function sheet(size,scale=1){
 // 距離関数の零面を格子上の四角形でつなぐ。力士・ねぶた・人台の丸みに使う。
 export function surface(f,[x0,y0,z0],[x1,y1,z1],s){
  const nx=Math.ceil((x1-x0)/s)+1,ny=Math.ceil((y1-y0)/s)+1,nz=Math.ceil((z1-z0)/s)+1,D=new Float32Array(nx*ny*nz),at=(i,j,k)=>i+nx*(j+ny*k)
- for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)D[at(i,j,k)]=f(x0+i*s,y0+j*s,z0+k*s)
+ // 4×4×4点ごとに中心を先に調べ、面が確実に通らない区画は一つの値で埋める。距離関数の傾きが1を超えないことを使う。
+ for(let c=0;c<nz;c+=4)for(let b=0;b<ny;b+=4)for(let a=0;a<nx;a+=4){
+  const X=min(nx,a+4),Y=min(ny,b+4),Z=min(nz,c+4),m=f(x0+(a+1.5)*s,y0+(b+1.5)*s,z0+(c+1.5)*s),skip=Math.abs(m)>4.6*s
+  for(let k=c;k<Z;k++)for(let j=b;j<Y;j++)for(let i=a;i<X;i++)D[at(i,j,k)]=skip?m:f(x0+i*s,y0+j*s,z0+k*s)
+ }
  const V=new Int32Array(nx*ny*nz).fill(-1),p=[],n=[],ix=[],e=s*.4
  for(let k=0;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+  const o=at(i,j,k),w=D[o]<0
+  if(w===D[o+1]<0&&w===D[o+nx]<0&&w===D[o+nx+1]<0&&w===D[o+nx*ny]<0&&w===D[o+nx*ny+1]<0&&w===D[o+nx*ny+nx]<0&&w===D[o+nx*ny+nx+1]<0)continue
   let c=0,X=0,Y=0,Z=0
-  const d=[0,1,2,3,4,5,6,7].map(q=>D[at(i+(q&1),j+(q>>1&1),k+(q>>2))])
-  if(d.every(v=>v<0)||d.every(v=>v>=0))continue
+  const d=[D[o],D[o+1],D[o+nx],D[o+nx+1],D[o+nx*ny],D[o+nx*ny+1],D[o+nx*ny+nx],D[o+nx*ny+nx+1]]
   for(const [a,b]of [[0,1],[2,3],[4,5],[6,7],[0,2],[1,3],[4,6],[5,7],[0,4],[1,5],[2,6],[3,7]]){
    if(d[a]<0===d[b]<0)continue
    const t=d[a]/(d[a]-d[b]);c++
