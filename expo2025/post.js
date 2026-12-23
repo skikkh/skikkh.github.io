@@ -339,6 +339,10 @@ export function finish(renderer,camera,light,mobile,film){
         vec2 local=abs(world.xz-vec2(19.184,51.502));
         if(world.y>.02&&world.y<12.34&&local.x<27.8&&local.y<23.8)
           moving=1.-smoothstep(.28,.985,frame.a);
+        // X06の劇場・ANIMA!・宇宙の窓。動く投影の面が同じ印を付けている。
+        vec3 room=vec3(length(world.xz-vec2(-85.822,84.253))-7.6,length(world.xz-vec2(-69.320,90.364))-6.5,length(world.xz-vec2(-64.134,80.827))-3.9);
+        if(world.y>-1.4&&world.y<6.1&&min(room.x,min(room.y,room.z))<0.)
+          moving=1.-smoothstep(.28,.985,frame.a);
       }
       gl_FragColor=vec4(stabilize(c,d,ripple,moving),encodedDepth);
     }`)

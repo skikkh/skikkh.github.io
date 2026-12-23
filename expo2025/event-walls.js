@@ -2688,15 +2688,21 @@ function forestHouse(ctx){
   }
   const steel=0x9b9d9b
   for(const [l,r]of [[-4.897,-3.195],[-3.075,-1.381],[-1.261,-.433]]){
-    upright(l,r,.006,.082,-5.390,-5.285,steel)
     if(l< -4){
+      // 開館中の通行幅を確保する。両開きの硝子は柱の内側へ90度開いた状態を仮定。
+      upright(l,r,.006,.022,-5.390,-5.285,steel)
       upright(l,r,1.856,2.014,-5.416,-5.284,steel)
       sidePane(l,r,2.014,3.556)
-      const c=(l+r)/2
-      sidePane(l,c-.005,.082,1.856)
-      sidePane(c+.005,r,.082,1.856)
-      for(const v of [c-.058,c+.058])upright(v-.019,v+.019,.021,.112,-5.399,-5.373,0x75726d)
-    }else sidePane(l,r,.082,3.556)
+      const a=-5.347,b=a+(r-l)/2-.005
+      for(const z of [l+.012,r-.012]){
+        parts.panes.push(a,.082,z,b,.082,z,b,1.856,z,b,1.856,z,a,1.856,z,a,.082,z)
+        rail(a,b,.025,.082,z+.011,z-.011,steel)
+        rail(b-.077,b-.039,.025,.112,z+.014,z-.014,0x75726d)
+      }
+    }else{
+      upright(l,r,.006,.082,-5.390,-5.285,steel)
+      sidePane(l,r,.082,3.556)
+    }
   }
   return true
 }

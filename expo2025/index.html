@@ -10,7 +10,7 @@
   <meta property="og:description" content="大屋根リングを歩く。空からパビリオンを巡る。水と光のショーを見上げる。">
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
-  <meta name="expo-edition" content="179">
+  <meta name="expo-edition" content="180">
   <script>
     // 通常の入口だけ新しい公開回を照合する。版の確認ができなくても起動を止めない。
     (()=>{
@@ -86,7 +86,7 @@
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=70c2fe16c8">
-  <link rel="modulepreload" href="./visit.min.js?v=ca480b2b57">
+  <link rel="modulepreload" href="./visit.min.js?v=fc84a844ba">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -98,7 +98,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=ca480b2b57')
+      const updated=classic.getAttribute('href').endsWith('?v=fc84a844ba')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -132,9 +132,9 @@
       // 先読みの前に通常のWebGLを選ぶ。軽量表示と明示的な描画指定は維持する。
       const phoneGL=/iPhone|iPod/.test(navigator.userAgent)&&window.WebGL2RenderingContext&&params.get('gpu')!=='1'
       const enabled=!phoneGL&&!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
-      const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=5f03c1266a":[90099,134262],"model/optics.bin?v=5fa9ffdc37":[134262,150646],"model/signature-course.dat?v=6d14f57da1":[150646,200139],"model/facades.dat?v=4307963e1e":[200139,206624],"model/osaka.dat?v=1977714a32":[206624,255808],"model/ntt.dat?v=3d496edc58":[255808,308816],"model/mercury.dat?v=8949883979":[308816,568508],"model/score.json?v=18e1bafff3":[568508,611052],"model/east-plaza.dat?v=4202f6a4f1":[611052,753066],"model/bases.json?v=16541756b6":[753066,768628],"model/rootbed.dat?v=a93d77fd5f":[768628,914000],"model/greenwall.dat?v=122c349f20":[914000,927899],"model/america.dat?v=b94c4d592d":[927899,936063],"model/sills.json?v=7a4a9c0fe2":[936063,944433],"model/jasmine.json?v=eb3742b37b":[944433,950949],"model/orbs.json?v=3c6d9a9bee":[950949,955431],"model/korea.dat?v=2c14d439d0":[955431,1114349],"model/tides.json?v=41032a4830":[1114349,1116700],"model/terrace.json?v=7225cd7eb8":[1116700,1119590],"model/escalier.json?v=1d64a8a999":[1119590,1144536],"model/iris.json?v=c3f16c9911":[1144536,1161193],"model/silver.dat?v=30f3d0fffe":[1161193,1242082],"model/fixtures.json?v=8aa1272c30":[1242082,1367821],"model/radiosity.dat?v=fec70154a3":[1367821,1429452],"model/basins.json?v=65846e2dca":[1429452,1436011],"model/letters.json?v=60009af2a3":[1436011,1809458],"model/grove.json?v=844e95bde7":[1809458,2414064],"model/detail.json?v=f5ca9cd095":[2414064,2681135]}
+      const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=aef125511a":[90099,134776],"model/optics.bin?v=5fa9ffdc37":[134776,151160],"model/signature-course.dat?v=6d14f57da1":[151160,200653],"model/facades.dat?v=4307963e1e":[200653,207138],"model/osaka.dat?v=1977714a32":[207138,256322],"model/ntt.dat?v=3d496edc58":[256322,309330],"model/mercury.dat?v=8949883979":[309330,569022],"model/score.json?v=18e1bafff3":[569022,611566],"model/east-plaza.dat?v=4202f6a4f1":[611566,753580],"model/bases.json?v=16541756b6":[753580,769142],"model/rootbed.dat?v=a93d77fd5f":[769142,914514],"model/greenwall.dat?v=122c349f20":[914514,928413],"model/america.dat?v=b94c4d592d":[928413,936577],"model/sills.json?v=7a4a9c0fe2":[936577,944947],"model/jasmine.json?v=eb3742b37b":[944947,951463],"model/orbs.json?v=3c6d9a9bee":[951463,955945],"model/korea.dat?v=2c14d439d0":[955945,1114863],"model/tides.json?v=41032a4830":[1114863,1117214],"model/terrace.json?v=7225cd7eb8":[1117214,1120104],"model/escalier.json?v=1d64a8a999":[1120104,1145050],"model/iris.json?v=c3f16c9911":[1145050,1161707],"model/silver.dat?v=30f3d0fffe":[1161707,1242596],"model/fixtures.json?v=8aa1272c30":[1242596,1368335],"model/radiosity.dat?v=fec70154a3":[1368335,1429966],"model/basins.json?v=65846e2dca":[1429966,1436525],"model/letters.json?v=60009af2a3":[1436525,1809972],"model/grove.json?v=844e95bde7":[1809972,2414578],"model/detail.json?v=f5ca9cd095":[2414578,2681649]}
       if(enabled){
-        classic.href='./tour-3d7ee9f6c323ea.js'
+        classic.href='./tour-6481ead44cbe10.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -153,7 +153,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-0a1d13e7b3825c.dat'
+        const pack='./scene-677f3b9f37f79a.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -164,10 +164,10 @@
         document.head.append(links)
         request(pack,'high')
         // 一度にまとめて取得。展開・照合に失敗した場合は個別の元ファイルから読み直す。
-        const group=fetch('./start-0b13478fdf2a99.dat',{signal:control.signal,cache:'force-cache'}).then(async r=>{
+        const group=fetch('./start-9c268837c12a71.dat',{signal:control.signal,cache:'force-cache'}).then(async r=>{
           if(!r.ok||!r.body)throw Error()
           const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-          if(data.byteLength!==2681135)throw Error()
+          if(data.byteLength!==2681649)throw Error()
           return data
         }).catch(()=>null)
         for(const [url,[start,end]] of Object.entries(ranges)){
@@ -175,7 +175,7 @@
         }
         if(!navigator.connection?.saveData){
           const mobile=innerWidth<800||navigator.maxTouchPoints>1
-          const models=mobile?["model/timber.dat?v=68ead418f9","model/low.dat?v=6640b40905","model/nav-blocks.dat?v=6df3b0c5cf","model/bounce.dat?v=237cff6ae0","model/wear.webp?v=5c6fdd8f1d","model/island.webp?v=d9963167a9"]:["model/timber.dat?v=68ead418f9","model/low.dat?v=6640b40905","model/nav-blocks.dat?v=6df3b0c5cf","model/west.dat?v=f19536b97a","model/woods.json?v=bd3611a43e","model/woods.dat?v=2022350d96","model/siteground.dat?v=22f3235ae8","model/west-court.dat?v=485472a7df","model/places.json?v=bab2e6b83a","model/shore.dat?v=7e297ab99e","model/street.json?v=7620a3147d","model/guide.json?v=5f03c1266a","model/optics.bin?v=5fa9ffdc37","model/lamplight.dat?v=b6714d5239","model/bounce.dat?v=237cff6ae0","model/vapor.dat?v=e770b357ec","model/skyLight.dat?v=2c0f7a4a9d","model/beam.dat?v=097489d5c9","model/woodNormal.webp?v=9c07b62e13","model/stoneNormal.webp?v=3d6c4f8d1b","model/sky1.webp?v=8510a6e9c1","model/grass_ground.webp?v=25c7bb85d7","model/hinoki_planks.webp?v=22d3f80d89","model/concrete_pavement_02.webp?v=eff91dcbbd","model/wear.webp?v=5c6fdd8f1d","model/signature-course.dat?v=6d14f57da1","model/island.webp?v=d9963167a9"]
+          const models=mobile?["model/timber.dat?v=68ead418f9","model/low.dat?v=6640b40905","model/nav-blocks.dat?v=6df3b0c5cf","model/bounce.dat?v=237cff6ae0","model/wear.webp?v=5c6fdd8f1d","model/island.webp?v=d9963167a9"]:["model/timber.dat?v=68ead418f9","model/low.dat?v=6640b40905","model/nav-blocks.dat?v=6df3b0c5cf","model/west.dat?v=f19536b97a","model/woods.json?v=bd3611a43e","model/woods.dat?v=2022350d96","model/siteground.dat?v=22f3235ae8","model/west-court.dat?v=485472a7df","model/places.json?v=bab2e6b83a","model/shore.dat?v=7e297ab99e","model/street.json?v=7620a3147d","model/guide.json?v=aef125511a","model/optics.bin?v=5fa9ffdc37","model/lamplight.dat?v=b6714d5239","model/bounce.dat?v=237cff6ae0","model/vapor.dat?v=e770b357ec","model/skyLight.dat?v=2c0f7a4a9d","model/beam.dat?v=097489d5c9","model/woodNormal.webp?v=9c07b62e13","model/stoneNormal.webp?v=3d6c4f8d1b","model/sky1.webp?v=8510a6e9c1","model/grass_ground.webp?v=25c7bb85d7","model/hinoki_planks.webp?v=22d3f80d89","model/concrete_pavement_02.webp?v=eff91dcbbd","model/wear.webp?v=5c6fdd8f1d","model/signature-course.dat?v=6d14f57da1","model/island.webp?v=d9963167a9"]
           for(const file of models)if(!pending.has(file))request(file,'low')
         }
         return
@@ -186,7 +186,7 @@
       const gate=document.getElementById('tourLinks'),controller=new AbortController()
       const remaining=new Map(Object.entries(ranges))
       // 既存の開始データはファイル単位の版とバイト範囲を持つ。先に通信し、展開は使用時に一度だけ。
-      const source=fetch('./start-0b13478fdf2a99.dat',{signal:controller.signal,cache:'force-cache',priority:'low'}).catch(()=>null)
+      const source=fetch('./start-9c268837c12a71.dat',{signal:controller.signal,cache:'force-cache',priority:'low'}).catch(()=>null)
       // 重い木組みと、組み立ての最初に順に待つ形状は本体の起動と並行で取得する。版の一致時だけ一度渡し、展開は使用時。
       const first=new Map([
         ['model/nav-blocks.dat?v=6df3b0c5cf','./model/nav-blocks-fdf4ff1353b1e8.dat'],
@@ -932,13 +932,13 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=ca480b2b57"
+    const entry="./visit.min.js?v=fc84a844ba"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-3d7ee9f6c323ea.js'?'./tour-3d7ee9f6c323ea.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-6481ead44cbe10.js'?'./tour-6481ead44cbe10.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

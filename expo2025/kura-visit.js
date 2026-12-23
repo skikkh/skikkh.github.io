@@ -96,7 +96,7 @@ export function kuraVisit(meshes,light){
  async function enter(base,mobile){
   busy=true
   try{
-   const [kit,room]=await Promise.all([import(new URL('./convenience-kit.js?v=167a',import.meta.url).href),import(new URL('./kura-visit-room.js?v='+version,import.meta.url).href)])
+   const [kit,room]=await Promise.all([import(new URL('./kura-visit-kit.js?v=178a',import.meta.url).href),import(new URL('./kura-visit-room.js?v='+version,import.meta.url).href)])
    if(!wanted||!base.parent)return
    const shop=room.kuraRoom(T,kit,{light,mobile,air,shade,vert,varying},{at,plan,posts,belts,boards})
    for(const m of shut())m.visible=false

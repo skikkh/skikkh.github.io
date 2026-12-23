@@ -258,6 +258,20 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const [low,ring,stoneData]=await Promise.all([
     loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip')
   ])
+  // いのちめぐる冒険の外周に重なっていた手すり。床上約81cmで切れている旧形だけを除く。
+  // 位置を照合できない場合は残し、隣の区画と別の柵には触れない。
+  {
+    const rail=ring[31]?.geometry,pos=rail?.attributes?.position,ix=rail?.index?.array
+    const a=7984*3,b=10008*3
+    if(ix?.length===13476*3&&pos?.count===7888){
+      let ok=true
+      for(let j=a;j<b;j++){
+        const v=ix[j],x=pos.getX(v),y=pos.getY(v),z=pos.getZ(v)
+        if(!(x>=-97.46&&x<=-57.30&&y>=.81&&y<=1.75&&z>=63.77&&z<=81.34)){ok=false;break}
+      }
+      if(ok)ix.fill(ix[a],a,b)
+    }
+  }
   const bahrainLettering=bahrainLetters(ring)
   lifePlinth(ring,low,light)
   const lifts=escalators(scene,light,ring,mobile)
