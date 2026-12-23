@@ -1,6 +1,6 @@
 // 時刻は季節の日没時刻を厳密に再現するものではなく、演出用の地方時。
 export const phases=[
-  [6,'早朝'],[12,'昼'],[16.5,'午後'],[17.75,'夕焼け'],[18.5,'薄暮'],[20,'夜']
+  [4.75,'夜明け前'],[6,'早朝'],[9,'朝'],[12,'昼'],[16.5,'午後'],[17.75,'夕焼け'],[18.5,'薄暮'],[20,'夜']
 ]
 export const clockText=h=>String(Math.floor(Math.round(h*60)/60)).padStart(2,'0')+':'+String(Math.round(h*60)%60).padStart(2,'0')
 export function dayCurve(h){
@@ -8,11 +8,11 @@ export function dayCurve(h){
   const ease=(a,b)=>{let u=Math.max(0,Math.min(1,(h-a)/(b-a)));return u*u*(3-2*u)}
   const morning=h<10
   const dusk=morning?1-ease(5.7,9.2):ease(13,17.55)
-  const after=morning?(1-ease(5.5,6.7))*.77:ease(17.26,19.20)
-  const night=h>=19.25
+  const after=h<5.5?1-.23*ease(5.25,5.5):morning?(1-ease(5.5,6.7))*.77:ease(17.26,19.20)
+  const night=h<5.25||h>=19.25
   // 早朝と午後を既存の正午の太陽方向で連続に接続。10時の影の反転を防ぐ。
   const midday=Math.atan2(1.18,Math.hypot(.88,.49)),south=Math.atan2(.49,-.88)
-  const altitude=h<12?mix(.021,midday,Math.sin((h-5.5)/6.5*Math.PI*.5)):Math.max(-.19,midday*Math.cos((h-12)*.25134))
+  const altitude=h<5.5?mix(-.19,.021,(Math.max(h,4.5)-4.5)):h<12?mix(.021,midday,Math.sin((h-5.5)/6.5*Math.PI*.5)):Math.max(-.19,midday*Math.cos((h-12)*.25134))
   const az=mix(.226+.087*(h-6.),south+Math.min(6.7,h-12)*.0435,ease(8.5,12,h))
   return {dusk,after,night,dir:[Math.cos(az)*Math.cos(altitude),Math.sin(altitude),Math.sin(az)*Math.cos(altitude)]}
 }

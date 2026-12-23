@@ -1,129 +1,183 @@
-// 「歩く」の短押しは通常の移動。上へ滑らせるか長押しで速さを選ぶ。
-const rates=[2,4,8,12]
+// 短く押すと従来の「歩く」。長押しから上へ滑らせても、指を離してから選んでもよい。
 export function walkPace(control,pace,change){
-  const panel=document.getElementById('speedMenu')
-  const toggle=document.getElementById('walkRate')
-  const choices=[...panel.querySelectorAll('button')]
-  let current=0,press=null,consumed=false,hover=-1
-  const label=i=>rates[i]+'×'
-  function choose(i){
-    current=i
-    choices.forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)))
-    pace.textContent=label(i)
-    toggle.title='歩く速さを変更（現在'+rates[i]+'倍）'
-    for(const b of [pace,toggle])b.setAttribute('aria-label','歩く速さ '+rates[i]+'倍')
-    control.setAttribute('aria-description','歩く速さ '+rates[i]+'倍。上にスライド、長押し、または上矢印で変更')
-    change(rates[i])
+  const $=id=>document.getElementById(id)
+  const panel=$('speedMenu'),rail=$('speedTrack'),range=$('speedRange'),value=$('speedValue')
+  const tip=$('paceTip'),more=$('moreOpen')
+  const delay=360
+  let current=2,press=null,swallow=false,first=2
+  let from=control
+  function choose(n){
+    current=Math.round(Math.min(12,Math.max(1,n))*10)/10
+    const label=current+'×'
+    value.textContent=pace.textContent=label
+    range.value=String(current)
+    range.setAttribute('aria-valuetext',current+'倍')
+    rail.style.setProperty('--level',((current-1)*100/11)+'%')
+    pace.setAttribute('aria-label','歩く速さを変更、現在'+current+'倍')
+    control.setAttribute('aria-description','歩く速さ '+current+'倍。長押しして上にスライド、または上矢印キーで変更')
+    change(current)
   }
-  choose(0)
-  pace.onclick=()=>choose((current+1)%rates.length)
-  function preview(i){
-    if(hover===i)return
-    hover=i
-    choices.forEach((el,j)=>el.classList.toggle('over',j===i))
+  choose(current)
+  function dismiss(){
+    if(tip.hidden)return
+    tip.hidden=true
+    firstHint?.abort()
+    firstHint=null
   }
-  function close(){
-    if(press)clearTimeout(press.timer)
-    press=null
+  // 初回だけ、表示できたときにフラグを一つ記録。保存不可でも散策には影響しない。
+  let firstHint=null
+  const hintKey='expo2025.walkHint.1'
+  function suggest(){
+    if(document.hidden||document.body.matches('.loading,.failed,.visiting,.riding,.uncluttered,[data-act]'))return
+    if(!panel.hidden||press||!control.offsetWidth||document.querySelector('dialog[open], #morePanel:not([hidden]), #eventsMenu.expand'))return
+    try{if(localStorage.getItem(hintKey))return}catch{}
+    const a=control.getBoundingClientRect(),b=panel.parentElement.getBoundingClientRect()
+    tip.hidden=false
+    const cx=(a.left+a.right)/2,half=tip.offsetWidth/2
+    const anchor=Math.min(innerWidth-12-half,Math.max(half+12,cx))
+    tip.style.left=(anchor-b.left)+'px'
+    tip.style.setProperty('--walk-x',(cx-anchor+half)+'px')
+    if(!tip.offsetWidth){tip.hidden=true;return}
+    try{localStorage.setItem(hintKey,'1')}catch{}
+    firstHint=new AbortController()
+    const {signal}=firstHint
+    const clear=setTimeout(dismiss,7700)
+    signal.addEventListener('abort',()=>clearTimeout(clear),{once:true})
+    for(const type of ['pointerdown','keydown','wheel','visibilitychange'])
+      document.addEventListener(type,e=>{if(!tip.contains(e.target))dismiss()},{capture:true,passive:true,signal})
+    window.addEventListener('resize',dismiss,{signal})
+    tip.onclick=dismiss
+  }
+  function whenReady(){
+    if(document.body.classList.contains('loading'))return
+    ready.disconnect()
+    if(document.hidden)document.addEventListener('visibilitychange',suggest,{once:true})
+    else setTimeout(suggest,600)
+  }
+  const ready=new MutationObserver(whenReady)
+  ready.observe(document.body,{attributeFilter:['class']})
+  whenReady()
+  function setOpen(on){
+    for(const b of [control,pace])b.setAttribute('aria-expanded',String(on))
+    panel.hidden=!on
+  }
+  function close(cancel=true){
+    if(press){clearTimeout(press.timer);press=null;swallow=true}
     if(panel.hidden)return
-    panel.hidden=true
-    preview(-1)
-    for(const b of [control,toggle])b.setAttribute('aria-expanded','false')
+    if(cancel&&current!==first)choose(first)
+    setOpen(false)
   }
-  function open(keyboard=false){
-    const a=control.getBoundingClientRect(),b=panel.parentNode.getBoundingClientRect()
-    const right=toggle.getBoundingClientRect().right
-    panel.style.left=Math.round((a.left+right)/2-b.left)+'px'
-    panel.hidden=false
-    for(const btn of [control,toggle])btn.setAttribute('aria-expanded','true')
-    if(keyboard)choices[current].focus({preventScroll:true})
+  function open(button,keyboard=false){
+    dismiss()
+    if(!panel.hidden)return
+    from=button
+    first=current
+    if(more?.getAttribute('aria-expanded')==='true')more.click()
+    setOpen(true)
+    const a=control.getBoundingClientRect(),b=panel.parentElement.getBoundingClientRect()
+    const half=panel.offsetWidth/2
+    panel.style.left=(Math.max(12+half,Math.min(innerWidth-half-12,(a.left+a.right)/2))-b.left)+'px'
+    if(keyboard)range.focus({preventScroll:true})
   }
-  function indexAt(e){
-    const rect=choices[0].getBoundingClientRect()
-    const step=rect.top-choices[1].getBoundingClientRect().top
-    if(step<=0||e.clientX<rect.left-42||e.clientX>rect.right+42||e.clientY>rect.bottom+10)return -1
-    return Math.min(choices.length-1,Math.max(0,Math.round((rect.top+rect.height/2-e.clientY)/step)))
+  function finish(cancel){
+    close(cancel)
+    ;(from.offsetWidth?from:control).focus({preventScroll:true})
   }
-  function pick(i,keyboard=false){
-    if(i>=0)choose(i)
-    close()
-    if(keyboard)toggle.focus({preventScroll:true})
-  }
-  function move(e){
-    if(!press||press.id!==e.pointerId)return
-    const up=press.y-e.clientY,across=Math.abs(press.x-e.clientX)
-    if(panel.hidden&&up>=9&&up>across*.6){
-      clearTimeout(press.timer)
-      consumed=true
-      open()
+  function track(e){
+    const r=press.rect||=rail.getBoundingClientRect()
+    const ratio=(r.bottom-e.clientY)/r.height
+    if(Math.abs(e.clientX-(r.left+r.width/2))>Math.max(72,r.width)||e.clientY>r.bottom+23){
+      press.valid=false
+      if(current!==first)choose(first)
+      return
     }
-    if(!panel.hidden){
-      if(up>18)press.slide=true
-      if(press.slide)preview(indexAt(e))
-    }else if(across>24||up< -17){consumed=true;close()}
+    press.valid=true
+    const next=Math.round((1+Math.max(0,Math.min(1,ratio))*11)*10)/10
+    if(next!==current)choose(next)
   }
   function hold(){
     if(!press||!panel.hidden)return
-    consumed=true
-    open()
+    swallow=true
+    open(control)
   }
-  for(const button of [control,toggle]){
-    button.addEventListener('pointerdown',e=>{
-      if(e.button!==0||!e.isPrimary||press)return
-      consumed=!panel.hidden
-      if(consumed){close();return}
-      button.setPointerCapture(e.pointerId)
-      // 描画が詰まった時も指を置いた時点から測る。
-      const age=performance.now()-e.timeStamp
-      const timer=setTimeout(hold,380-(age>=0&&age<2000?age:0))
-      press={id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,timer,slide:false}
-    })
-    button.addEventListener('pointermove',move)
-    button.addEventListener('pointerup',e=>{
-      move(e)
-      if(!press||press.id!==e.pointerId)return
-      if(e.timeStamp-press.start>=380)hold()
-      const slide=press.slide
+  function move(e){
+    if(press?.id!==e.pointerId)return
+    if(press.target===range){track(e);return}
+    const up=press.y-e.clientY,across=Math.abs(e.clientX-press.x)
+    if(panel.hidden&&up>=10&&up>across*.6){
       clearTimeout(press.timer)
-      press=null
-      if(slide)pick(indexAt(e))
-    })
-    for(const type of ['pointercancel','lostpointercapture'])button.addEventListener(type,e=>{
-      if(press?.id===e.pointerId){consumed=true;close()}
-    })
-    button.addEventListener('contextmenu',e=>e.preventDefault())
-    button.addEventListener('click',e=>{
-      if(consumed&&(e.detail!==0||e.pointerType)){
-        e.preventDefault()
-        e.stopImmediatePropagation()
-      }
-      consumed=false
-    },true)
+      hold()
+    }
+    if(!panel.hidden){
+      if(up>18)press.slid=true
+      if(press.slid)track(e)
+    }else if(across>28||up< -20)close()
   }
-  toggle.onclick=e=>panel.hidden?open(!e.detail):close()
-  choices.forEach((el,i)=>el.onclick=e=>pick(i,!e.detail))
-  for(const b of [control,toggle])b.addEventListener('keydown',e=>{
+  for(const target of [control,range]){
+    target.addEventListener('pointerdown',e=>{
+      if(e.button!==0||!e.isPrimary||press)return
+      if(target===control){
+        swallow=!panel.hidden
+        if(swallow){close();return}
+      }else{
+        e.preventDefault()
+        range.focus({preventScroll:true})
+      }
+      target.setPointerCapture(e.pointerId)
+      press={target,id:e.pointerId,x:e.clientX,y:e.clientY,start:e.timeStamp,slid:target===range}
+      if(target===range)track(e)
+      else{
+        // 描画が詰まっても、指を置いた時点から測る。
+        const age=performance.now()-e.timeStamp
+        press.timer=setTimeout(hold,Math.max(0,delay-(age>=0&&age<2000?age:0)))
+      }
+    })
+    target.addEventListener('pointermove',move)
+    target.addEventListener('pointerup',e=>{
+      if(press?.id!==e.pointerId)return
+      move(e)
+      if(!press)return
+      if(target===control&&e.timeStamp-press.start>=delay)hold()
+      const {slid,valid,timer}=press
+      clearTimeout(timer)
+      press=null
+      if(slid)close(!valid)
+    })
+    for(const type of ['pointercancel','lostpointercapture'])target.addEventListener(type,e=>{
+      if(press?.id===e.pointerId)close()
+    })
+    target.addEventListener('contextmenu',e=>e.preventDefault())
+  }
+  control.addEventListener('click',e=>{
+    if(swallow&&(e.detail||e.pointerType)){e.preventDefault();e.stopImmediatePropagation()}
+    swallow=false
+  },true)
+  pace.onclick=e=>panel.hidden?open(pace,!e.detail):close()
+  control.addEventListener('keydown',e=>{
     if(['ArrowUp','ArrowDown','ContextMenu'].includes(e.key)||e.shiftKey&&e.key==='F10'){
-      e.preventDefault();e.stopPropagation()
-      open(true)
+      e.preventDefault();e.stopPropagation();open(control,true)
     }
   })
-  panel.addEventListener('keydown',e=>{
-    const i=choices.indexOf(e.target)
-    const to={ArrowLeft:i-1,ArrowDown:i-1,ArrowRight:i+1,ArrowUp:i+1,Home:0,End:choices.length-1}[e.key]
-    if(to===undefined)return
+  range.addEventListener('input',()=>{if(!panel.hidden)choose(range.valueAsNumber)})
+  range.addEventListener('keydown',e=>{
+    const delta=e.shiftKey?1:.1
+    const n={ArrowLeft:current-delta,ArrowDown:current-delta,ArrowRight:current+delta,ArrowUp:current+delta,
+      PageUp:current+1,PageDown:current-1,Home:1,End:12}[e.key]
+    if(n===undefined&&!['Enter',' '].includes(e.key))return
     e.preventDefault();e.stopPropagation()
-    choices[Math.max(0,Math.min(choices.length-1,to))].focus({preventScroll:true})
+    if(n===undefined)finish(false)
+    else choose(n)
   })
   document.addEventListener('keydown',e=>{
-    if(!panel.hidden&&e.key==='Escape'){
-      e.preventDefault();e.stopPropagation();close();toggle.focus({preventScroll:true})
-    }else if(['KeyH','KeyM'].includes(e.code))close()
+    if(panel.hidden)return
+    if(e.key==='Escape'){e.preventDefault();e.stopPropagation();finish(true)}
+    else if(e.key==='Tab')close(false)
+    else if(['KeyH','KeyM'].includes(e.code))close()
   },true)
   for(const type of ['pointerdown','focusin'])document.addEventListener(type,e=>{
-    if(!panel.contains(e.target)&&!control.contains(e.target)&&!toggle.contains(e.target))close()
+    if(!panel.contains(e.target)&&!control.contains(e.target)&&!pace.contains(e.target))close()
   },true)
-  for(const type of ['blur','resize','pagehide'])window.addEventListener(type,close)
-  document.addEventListener('visibilitychange',close)
-  return {close,restore(rate){const i=rates.indexOf(rate);if(i>=0)choose(i)}}
+  for(const type of ['blur','resize','pagehide'])window.addEventListener(type,()=>close())
+  document.addEventListener('visibilitychange',()=>close())
+  return {close,restore(rate){if(Number.isFinite(rate)&&rate>=1&&rate<=12)choose(rate)}}
 }

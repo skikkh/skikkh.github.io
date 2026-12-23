@@ -97,7 +97,7 @@ export function returnView(){
     const a=Math.cos(pitch),dx=Math.sin(yaw)*a*range,dy=Math.sin(pitch)*range,dz=-Math.cos(yaw)*a*range
     const base=[x,y,z],p=mode==='air'?[x-dx,y-dy,z-dz]:base,t=mode==='air'?base:[x+dx,y+dy,z+dz]
     nav.resume({...root,mode,p,t,fov,rise:0},root.p?root:{...root,p,t,fov},item)
-    if(Number.isFinite(hour)&&hour>=5.5&&hour<=21&&(clock.hour!==hour||clock.wet!==wet||clock.magic!==magic))
+    if(Number.isFinite(hour)&&hour>=4&&hour<=21&&(clock.hour!==hour||clock.wet!==wet||clock.magic!==magic))
       await clock.change(hour,!!wet,!!magic)
     return true
   }

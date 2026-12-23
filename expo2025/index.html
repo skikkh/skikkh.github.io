@@ -10,7 +10,7 @@
   <meta property="og:description" content="大屋根リングを歩く。空からパビリオンを巡る。水と光のショーを見上げる。">
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
-  <meta name="expo-edition" content="173">
+  <meta name="expo-edition" content="174">
   <script>
     // 通常の入口だけ新しい公開回を照合する。版の確認ができなくても起動を止めない。
     (()=>{
@@ -85,26 +85,20 @@
   </style>
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=dd9e59f431">
-  <link rel="modulepreload" href="./visit.min.js?v=27392bb6c5">
+  <link rel="stylesheet" href="./style.css?v=36a0300bc8">
+  <link rel="modulepreload" href="./visit.min.js?v=1dbda4a103">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
     .loading header .tools,.loading header #eventsMenu{visibility:hidden}
-    #welcome{width:max-content;max-width:94%;bottom:12%;text-align:center}
-    #welcome #loading{display:none}
-    #welcome .sway{width:68px;height:61px;display:block;margin:0 auto 12px;filter:drop-shadow(0 3px 9px #09232c80);animation:sway 2.6s ease-in-out infinite;transform-origin:50% 80%}
-    #welcome #loadText{display:block;font-size:12px;line-height:1.7;letter-spacing:.16em;color:white}
-    @keyframes sway{0%,100%{transform:translateX(-16px) rotate(-9deg)}50%{transform:translateX(16px) rotate(9deg)}}
-    @media(prefers-reduced-motion:reduce){#welcome .sway{animation:none}}
-    @media(max-height:480px){#welcome{bottom:6%}#welcome .sway{height:43px;margin-bottom:4px}}
+    .loading #welcome{position:absolute;inset:0;isolation:isolate}
   </style>
   <script>
     (()=>{
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=27392bb6c5')
+      const updated=classic.getAttribute('href').endsWith('?v=1dbda4a103')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -140,7 +134,7 @@
       const enabled=!phoneGL&&!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=528f5b7ece":[90099,132957],"model/optics.bin?v=5fa9ffdc37":[132957,149341],"model/signature-course.dat?v=6d14f57da1":[149341,198834],"model/facades.dat?v=4307963e1e":[198834,205319],"model/osaka.dat?v=1977714a32":[205319,254503],"model/ntt.dat?v=3d496edc58":[254503,307511],"model/mercury.dat?v=8949883979":[307511,567203],"model/score.json?v=18e1bafff3":[567203,609747],"model/east-plaza.dat?v=4202f6a4f1":[609747,751761],"model/bases.json?v=16541756b6":[751761,767323],"model/rootbed.dat?v=a93d77fd5f":[767323,912695],"model/greenwall.dat?v=122c349f20":[912695,926594],"model/america.dat?v=b94c4d592d":[926594,934758],"model/sills.json?v=7a4a9c0fe2":[934758,943128],"model/jasmine.json?v=eb3742b37b":[943128,949644],"model/orbs.json?v=3c6d9a9bee":[949644,954126],"model/korea.dat?v=2c14d439d0":[954126,1113044],"model/tides.json?v=41032a4830":[1113044,1115395],"model/terrace.json?v=7225cd7eb8":[1115395,1118285],"model/escalier.json?v=1d64a8a999":[1118285,1143231],"model/iris.json?v=c3f16c9911":[1143231,1159888],"model/silver.dat?v=30f3d0fffe":[1159888,1240777],"model/fixtures.json?v=8aa1272c30":[1240777,1366516],"model/radiosity.dat?v=fec70154a3":[1366516,1428147],"model/basins.json?v=65846e2dca":[1428147,1434706],"model/letters.json?v=60009af2a3":[1434706,1808153],"model/grove.json?v=844e95bde7":[1808153,2412759],"model/detail.json?v=f5ca9cd095":[2412759,2679830]}
       if(enabled){
-        classic.href='./tour-88d9d1ec4970c7.js'
+        classic.href='./tour-29087d32c0e6a3.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -279,7 +273,7 @@
     <section id="weather" class="glass" aria-label="時刻と天気" hidden>
       <div class="clock-head"><strong>時刻と天気</strong><output id="hourValue" for="hour">12:00</output><button id="weatherClose" aria-label="設定を閉じる"><i data-icon="x"></i></button></div>
       <div id="phases"></div>
-      <input type="range" id="hour" min="5.5" max="21" value="12" step=".25" aria-label="時刻">
+      <input type="range" id="hour" min="4" max="21" value="12" step=".25" aria-label="時刻">
       <div class="climate"><button id="dry"><i data-icon="sun"></i>晴れ</button><button id="rain"><i data-icon="rain"></i>雨上がり</button></div>
       <div id="haze" role="group" aria-label="霧の濃さ">
         <span><i data-icon="haze"></i>霧の濃さ</span>
@@ -293,9 +287,161 @@
       </div>
     </section>
     <section id="welcome" aria-label="会場を読み込み中">
-      <img class="sway" src="./mark.svg" width="68" height="61" alt="">
-      <span role="status" id="loadText">夢洲を旅する準備中</span>
-      <input type="hidden" value="0" id="loading">
+      <div aria-hidden="true" class="tipWorld">
+        <div class="tipArc"></div>
+        <svg class="dreamPort" aria-hidden="true" viewBox="0 0 1440 390" preserveAspectRatio="none" fill="none">
+        <defs>
+          <linearGradient id="ypRoof" x2="0" y2="1">
+            <stop stop-color="#338887"/><stop offset=".38" stop-color="#184f5e"/><stop offset=".95" stop-color="#072638"/>
+          </linearGradient>
+          <linearGradient id="ypInlet" x2="0" y2="1">
+            <stop stop-color="#326474"/><stop offset=".25" stop-color="#155160"/><stop offset=".8" stop-color="#0d2d42"/><stop offset="1" stop-color="#061f35"/>
+          </linearGradient>
+          <pattern id="ypTruss" width="24" height="25" patternUnits="userSpaceOnUse">
+            <path d="M-1 1h26M-1 5h26M-1 22h26M1 0v25M4 0v25M12 0v25M19 0v25" stroke="#d0ad69" stroke-width=".8"/>
+            <path d="M6 3v23M21 3v22" stroke="#ffdda0" stroke-width="1.6"/>
+            <path d="M1 20 11 7m2 0 8 13" stroke="#b49362" stroke-width=".5"/>
+          </pattern>
+          <pattern id="ypShine" width="142" height="50" patternUnits="userSpaceOnUse">
+            <path d="M6 3h58m4 0h14m5 0h6M29 13h26m-6-4h63m-13 6h10M7 19h15m2 0h77m12 0h11M60 25h64m-51 2h23M9 28h39m65 7h26M12 39h59m8 0h30m-67 6h42m-64 1h8" stroke="#89d1c9" stroke-width=".9"/>
+          </pattern>
+          <pattern id="ypLit" width="45" height="4" patternUnits="userSpaceOnUse"><path d="M0 1h20m4 0h3m6 0h7" stroke="#ffdc98" stroke-width="1.4"/></pattern>
+          <path id="ypDeck" d="M-2 16C236 186 967 238 1442 81V142C1084 303 276 265-2 101Z"/>
+          <g id="ypCrane" stroke="#64aaa8" stroke-width="1.1"><path d="m2 0 5-35 5 35m-7-26L32-39m-38 14 38-14M8-34l24-5m-25 9v19h4V-31M6-15h3m18-22v11"/></g>
+          <g id="ypSkyline" fill="#194659" stroke="#4f9093" stroke-width=".8">
+            <path d="M0 0v-12h29v7h8v-17h10v7h8v-10h14v14h9v-5h35v9h31v-20h9v-6h8v25h22v-12h14v6h9v-30h6v-6h5v6h3v31h10v-10h23v11h22v-10h9v8h14v14"/>
+            <path d="M43-15v11m16-16v7m91-3v8m60-31v14m4-11v22m24-4v10m7 0v-10" stroke-dasharray="2 2"/>
+          </g>
+        </defs>
+        <g opacity=".72">
+          <path fill="#26596a" d="M0 131 80 87l62 15 76-14L420 124l140-17 92 9 61-11 30 3 53-17 27 6 61-17 47 11 26-7 37 6 32-5 15 5 23-5 39 5 108-21 63 9 72-6 117 47v52H0Z"/>
+          <path d="M742 122L828 109l40-8 48 8 104-11 59 5 51-12 48-2 108-5 97 24 57-7V193H0V99l296 4 165 26 99-12 80 6Z" fill="#1a4558"/>
+          <use href="#ypSkyline" transform="translate(580 155) scale(.74)"/>
+          <use href="#ypSkyline" transform="translate(1090 148) scale(-.88 .88)"/>
+          <use href="#ypCrane" x="801" y="152"/><use href="#ypCrane" x="824" y="152"/>
+          <path d="M2 161Q718 145 1440 147M517 150h575M872 72h66m11 0h103m-31-5h96m10 0h9M304 86h107m5 0h67m-29-4h41" stroke="#86b7a9" stroke-width="1"/>
+        </g>
+        <path d="M0 150H1440V390H0Z" fill="url(#ypInlet)"/>
+        <path d="M0 150H1440V390H0Z" fill="url(#ypShine)" opacity=".53"/>
+        <path d="M150 171H1092m-452-5h271m-177 4h149m-108-11h71m38 6h17" stroke="#eac880" opacity=".72"/>
+        <use href="#ypDeck" fill="url(#ypRoof)"/>
+        <path d="M-2 25C249 210 1019 232 1442 88M-2 29C230 202 976 250 1442 91M-2 37C230 210 976 256 1442 96" stroke="#78aaa0" stroke-width=".96"/>
+        <path d="M-2 34C230 204 976 255 1442 95V164C1077 305 283 292-2 151Z" fill="#0c2836"/>
+        <path d="M-2 34C230 204 976 255 1442 95V164C1077 305 283 292-2 151Z" fill="url(#ypTruss)" opacity=".79"/>
+        <use href="#ypDeck" stroke="#94c4b0" stroke-width="1.5"/>
+        <path d="M-2 34C230 204 976 255 1442 95" stroke="#efd293" stroke-width="3"/>
+        <path d="M-2 42C242 218 976 258 1442 101M-2 66C249 234 965 267 1442 120" stroke="#ffd995" stroke-width="1.2"/>
+        <path d="M-2 132C285 275 1077 297 1442 155" stroke="#ebc988" stroke-width="2"/>
+        <path d="M-2 150C283 292 1077 305 1442 163V195C941 358 240 280-2 184Z" fill="#071f30"/>
+        <path d="M-2 186C240 285 941 353 1442 195M-2 162C263 298 1083 313 1442 175" stroke="#59909a"/>
+        <path d="M-2 196Q248 281 637 295L353 308H214L-2 388ZM513 306l351 12 103-23-247 5ZM1057 282l383-75v102Z" fill="url(#ypLit)" opacity=".34"/>
+      </svg>
+        <div class="tipFade"></div>
+      </div>
+      <div class="tipProgress">
+        <span role="status" id="loadText">夢洲を旅する準備中</span>
+        <progress id="loading" value="0" max="100" aria-label="読み込みの進み具合"></progress>
+      </div>
+      <div id="travelTips" aria-label="散策のヒント" role="group">
+        <svg class="tipArt" viewBox="0 0 180 92" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">
+          <defs>
+            <path id="ytStar" d="M0-6Q.3-.5 4.5 0Q.4.4 0 6Q-.4.4-4.5 0Q-.3-.4 0-6Z" fill="currentColor" stroke="none"/>
+            <g id="ytJet"><path d="M90 73Q78 5 57 46M90 73Q68 19 49 54M90 73Q56 43 44 64M71 73Q68 43 59 59" /><path d="M55 51l-1 2M47 59l-1 2M70 26l-1-3M57 39l-2 2M84 35l-2-6M69 55l-1-1" opacity=".85"/></g>
+            <g id="ytArc"><path d="M25 56q2-28 32-29q17-1 33 12q16-13 33-12q30 1 32 29m-130 0Q34 0 90 42Q146 0 155 56M30 49q26-29 60-4q34-25 60 4M90 39v4"/><path d="M39 44v27m6-30v30m7-32v32m8-33v33m7-32v32m8-30v30m8-27v27m-50-22v22m44-27L62 71m-3-33L40 70m-8-20l12 20m9-31l19 31" stroke-width=".95"/></g>
+          </defs>
+          <g opacity=".74">
+            <path d="M5 75h14m4 0h9m5 0h79m3 0h28m7 0h19m-151 5h33m7 0h14m13 0h41m9 0h12m-89 5h5m7 0h20" stroke-width=".8"/>
+            <use href="#ytStar" x="30" y="35"/><use href="#ytStar" x="148" y="20"/>
+            <path d="M12 55h2m-1-1v2m26-35h2m-1-1v2m118 28h3m-1.5-1.5v3m-41-45h2m-1-1v2" stroke-width=".9"/>
+          </g>
+          <g class="hintShape">
+            <path d="M53 64c-6-2-9-9-8-19c2-12 13-8 13 2c0 11-7 8-5 17ZM53 68l7 1c-1 5-7 4-7-1ZM70 46c4-1 8-8 6-15C72 20 62 28 66 36c2 5 4 4 4 10ZM73 50l6-2c2 4-5 7-6 2Z" fill="currentColor" fill-opacity=".31"/>
+            <path d="M92 68c22-15 47-8 44-17s-36-2-37-11s17-7 24-18" stroke-dasharray="2 4"/>
+            <circle cx="125" cy="17" r="3"/><path d="M118 23a9 9 0 1 1 15-2c-2 3-8 10-8 10z"/>
+            <path d="M91 16h-18m14 5H54m6-5h4M83 41h5m-74 20h21m-12-5h7m103 11h21m-13-5h7"/>
+          </g>
+          <g class="hintShape">
+            <use href="#ytJet"/><use href="#ytJet" transform="translate(180 0) scale(-1 1)"/>
+            <path d="M90 71V19m-2 29Q84 8 76 20m16 28q4-40 12-28M36 73q-8-16-14-7m122 7q8-16 14-7M27 72v-2m124 2v-2"/>
+            <use href="#ytStar" x="90" y="10"/><path d="M115 10q-2 16 14 12a9 9 0 1 1-14-12Z" fill="currentColor" stroke-width=".7"/>
+          </g>
+          <g class="hintShape">
+            <use href="#ytArc"/>
+            <path d="M101 44v27m6-30v30m7-32v32m8-33v33m7-32v32m8-30v30m8-27v27m-50-22v22m44-27l-15 27m-3-33l-19 32m-8-20l12 20m9-31l19 31" stroke-width=".95"/>
+            <path d="M23 71h134M84 71V53l6-3 6 3v18" stroke-width="2"/><use href="#ytStar" x="90" y="20"/>
+          </g>
+          <g class="hintShape">
+            <path d="M57 65a33 33 0 0 1 66 0M38 64h103M90 24V12m19 16 4-8m9 18 10-7m-61-3-4-8M58 38l-9-7M26 53h34m-18-6h30m44 2h24m-32 7h42M45 70h49m13 0h28M80 58h24m-32-5h17"/>
+            <path d="M75 47a22 22 0 0 1 35 17H69" fill="currentColor" stroke="none" opacity=".17"/>
+            <path d="M50 12q4 0 7 4q2-5 8-5M123 27q3 1 5 4q1-4 6-5"/>
+          </g>
+          <g class="hintShape">
+            <path d="M32 55C79 15 66 63 141 19C99 64 88 23 37 64M47 52Q71 37 91 39M57 43Q95 9 119 24M71 32l12-13m6 8L98 13m4 13 5-10m15 11 9-14m-22 19 10-17m-24 22 8-12" opacity=".86" stroke-width="1.1"/>
+            <use href="#ytStar" x="58" y="26"/><use href="#ytStar" x="130" y="49"/><use href="#ytStar" x="88" y="10"/>
+            <path d="M35 70Q62 49 103 58Q139 62 147 70M53 70q15-9 42-9q29 1 38 9M56 60v8m10-10v7m11-8v6m10-6v4m10-4v4m10-2v4m10-3v4m10-1v4m10-2v5M27 71h124"/>
+          </g>
+          <g class="hintShape">
+            <path d="M69 42q-4-21-20-13m18 16q-14-13-24 3m27 0q-18-1-15 12m18-19q-1-22 10-25m-12 23q-5-26-17-20m22 22q5-16 20-13M78 44q15-11 21 5M77 47q12-2 12 12m-16-9v10m-4-45v-4M49 23l-2 1m-2 8-2 3m2 18 1 2m53-32 2-1m-10-7-2-1m14 23 1 4M116 50q-2-11-10-10m13 11q-1-17 8-20m-10 16q-5-20-12-15m16 18q5-16 15-9m-14 12q12-8 16 3m-17 0q5 0 5 5M27 65h126M52 70h44m10 0h18"/>
+            <use href="#ytStar" x="73" y="45"/><use href="#ytStar" x="118" y="54"/>
+          </g>
+        </svg>
+        <div class="tipHead"><i></i><span>散策のヒント</span><i></i></div>
+        <div id="tipNote" aria-live="off" aria-atomic="true">
+          <strong>歩く速さ</strong>
+          <p>「歩く」を長押しし、上下にスライド。<br>指を離したところで、速さを1〜12倍に変えられます。</p>
+        </div>
+        <button type="button" id="nextTip" aria-label="次のヒントを読む">
+          <span id="tipNumber" aria-hidden="true">1 / 6</span>
+          <span>次のヒント</span>
+          <svg width="24" height="18" viewBox="0 0 24 18" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M1 9h21m-7-6 7 6-7 6"/></svg>
+        </button>
+      </div>
+      <script>
+        (()=>{
+          const list=[["歩く速さはお好みで","「歩く」を長押ししたまま、上下にスライド。","1〜12倍の好きな速さで指を離します。"],["音楽に合わせて踊る水","噴水ショーの「映像同期」を開くと、","YouTubeの音と映像に噴水が重なります。"],["パビリオンの中へ","館内を歩いて、展示を見られる場所も。","マップから気になる館を選んでみましょう。"],["夕焼けに染まる夢洲","右上の時刻を夕焼けの17時45分に。","霧の濃さで、遠くの景色も変わります。"],["夜空の特等席","時刻の設定で「幻想の夜景」を選ぶと、","空に天の川やオーロラが現れます。"],["ここが、あなたの観覧席","歩いているときにショーを始めると、","好きな場所から、移動しながら楽しめます。"]]
+          const pane=document.getElementById('travelTips'),note=document.getElementById('tipNote')
+          const next=document.getElementById('nextTip'),number=document.getElementById('tipNumber')
+          const art=pane.querySelectorAll('.hintShape')
+          let order=[],previous=-1,timer,manual=false
+          function step(){
+            if(!order.length){
+              order=list.map((_,i)=>i)
+              for(let i=list.length-1;i>0;i--){
+                const j=Math.floor(Math.random()*(i+1))
+                ;[order[i],order[j]]=[order[j],order[i]]
+              }
+              if(order[0]===previous) [order[0],order[1]]=[order[1],order[0]]
+            }
+            const i=order.shift()
+            art.forEach((el,n)=>el.classList.toggle('currentArt',n===i))
+            note.firstElementChild.textContent=list[i][0]
+            note.lastElementChild.replaceChildren(list[i][1],document.createElement('br'),list[i][2])
+            number.textContent=(list.length-order.length)+' / '+list.length
+            if(previous!==-1&&!reduce.matches&&note.animate)note.animate([{opacity:.25,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:240})
+            previous=i
+          }
+          const reduce=matchMedia('(prefers-reduced-motion: reduce)')
+          function wait(){
+            clearInterval(timer)
+            if(!manual&&!document.hidden&&!reduce.matches)timer=setInterval(step,7200)
+          }
+          function pause(){manual=true;clearInterval(timer)}
+          next.addEventListener('focus',pause)
+          next.addEventListener('click',()=>{pause();note.setAttribute('aria-live','polite');step()})
+          const end=new MutationObserver(()=>{
+            if(document.body.classList.contains('loading'))return
+            end.disconnect()
+            clearInterval(timer)
+            document.removeEventListener('visibilitychange',wait)
+            reduce.removeEventListener?.('change',wait)
+          })
+          end.observe(document.body,{attributes:true,attributeFilter:['class']})
+          document.addEventListener('visibilitychange',wait)
+          reduce.addEventListener?.('change',wait)
+          step()
+          wait()
+        })()
+      </script>
       <div class="loadChoices">
         <a data-light href="?lite=1">軽量3Dで開く</a>
         <a href="./film.mp4">映像で見る</a>
@@ -348,25 +494,30 @@
         <div id="onFoot">
           <button id="forward" class="glass" aria-pressed="false"><i data-icon="walk"></i><span>自動で歩く</span></button>
           <button id="circuit" class="glass" aria-pressed="false"><i data-icon="restart"></i><span>屋上を一周</span></button>
-          <button id="pace" class="glass" title="歩く速さ" aria-label="歩く速さ 2倍">2×</button>
+          <button id="pace" aria-controls="speedMenu" aria-expanded="false" class="glass" title="歩く速さ" aria-label="歩く速さ 2倍">2×</button>
         </div>
         <div id="lap" hidden><input type="range" min="0" max="1000" value="0" id="lapPos" aria-label="リング一周の位置"><span id="lapMark"></span></div>
         <output id="distance" aria-label="移動距離">0 m</output>
       </div>
       <div id="hint"></div>
+      <button type="button" id="paceTip" hidden aria-label="「歩く」を長押しして上にスライドすると、歩く速さを変更できます。閉じる">
+        <span>「歩く」を長押しして速さを調整</span>
+        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M4 12l8-8"/></svg>
+      </button>
       <section id="speedMenu" class="glass" role="group" aria-labelledby="speedTitle" hidden>
         <strong id="speedTitle">歩く速さ</strong>
-        <div>
-          <button value="2" aria-label="2倍">2×</button>
-          <button value="4" aria-label="4倍">4×</button>
-          <button value="8" aria-label="8倍">8×</button>
-          <button value="12" aria-label="12倍">12×</button>
+        <span id="speedValue" aria-hidden="true">2×</span>
+        <div id="speedScale">
+          <div id="speedTrack" aria-hidden="true">
+            <span class="tickHigh">12</span><span class="tickLow">1</span>
+            <i></i>
+          </div>
+          <input id="speedRange" type="range" aria-labelledby="speedTitle" aria-orientation="vertical" min="1" max="12" step="0.1" value="2">
         </div>
       </section>
       <nav id="dock" class="glass" aria-label="巡り方">
         <button id="air" aria-pressed="true"><i data-icon="air"></i>上空</button>
         <button id="walk" aria-pressed="false" aria-controls="speedMenu" aria-expanded="false" aria-keyshortcuts="ArrowUp ArrowDown"><i data-icon="walk"></i>歩く</button>
-        <button id="walkRate" aria-label="歩く速さ 2倍" aria-controls="speedMenu" aria-expanded="false" title="歩く速さを変更（現在2倍）"><i data-icon="up"></i></button>
         <button id="map"><i data-icon="map"></i><span>会場</span>マップ</button>
         <button id="cameras" aria-label="ライブカメラの3D再現" aria-pressed="false"><i data-icon="camera"></i><span>ライブ</span>カメラ</button>
       </nav>
@@ -481,11 +632,11 @@
     <dl>
       <dt>上空</dt><dd>ドラッグで回転、ホイールかピンチで拡大・縮小。上空では一番遠くまで引いてから、さらに縮小すると10mm相当（35mm判の長辺基準）まで広がります。歩行中は2本指を閉じるかホイールで直接引けます。「操作を隠す」で景色だけになり、タップで元に戻ります。右ドラッグまたは2本指で平行移動します。地面をダブルクリックすると付近に降りられます。</dd>
       <dt>会場マップ</dt><dd>ゾーン名を選ぶと、周辺の地図と施設一覧を開きます。白い道や広場で地上へ、金色のリングで屋上へ移動できます。青い点線は3D内を地上で歩く散策例です。「歩ける道」で散策例を表示します。地図は<a href="https://www.expo2025.or.jp/wp/wp-content/themes/expo2025orjp_2022/assets/pdf/expo-map-index/map/map01_A3_color.pdf" target="_blank" rel="noopener">公式マップ Ver.2</a>のゾーンと3Dの地形をもとに作成した非公式の案内図です。</dd>
-      <dt>歩く</dt><dd>地面をクリックまたはタップすると、白い輪の位置まで歩きます。ドラッグで見回し、W・A・S・D、矢印キー、左のスティックでも移動できます。「歩く」から上にスライドし、好きな速さで指を離します。長押しか「歩く」の右の矢印をタップしても、2倍・4倍・8倍・12倍から選べます。キーボードでは「歩く」にフォーカスして ↑ キーでも開けます。Shift で早歩き。「屋上を一周」では速度と位置を選べます。マップで「エスカレーター」を検索すると、上りと下りの乗り口を選べます。乗り口で「屋上へ上る」または「地上へ下りる」を選ぶと、見回しながら移動できます。北は上り専用です。</dd>
+      <dt>歩く</dt><dd>地面をクリックまたはタップすると、白い輪の位置まで歩きます。ドラッグで見回し、W・A・S・D、矢印キー、左のスティックでも移動できます。「歩く」を長押しし、上へスライドして好きな速さで指を離します。1〜12倍を0.1倍ずつ調整できます。歩行中は倍率表示からも変更できます。キーボードでは「歩く」にフォーカスして ↑ で開き、矢印キーで調整、Enter で決定、Esc で取り消せます。Shift で早歩き。「屋上を一周」では速度と位置を選べます。マップで「エスカレーター」を検索すると、上りと下りの乗り口を選べます。乗り口で「屋上へ上る」または「地上へ下りる」を選ぶと、見回しながら移動できます。北は上り専用です。</dd>
       <dt>ショー</dt><dd>歩行中は今いる位置、会場全景からは正面席で始まります。観覧中も歩けます。「現在地」で演出の方角を向き、マップで別の場所に移れます。建物に隠れるときは「正面」へ。定点カメラでは方角が固定されます。場面名から好きな瞬間へ移動できます。</dd>
       <dt>映像同期</dt><dd>画面右上の「映像同期」でYouTubeを開くと、音声と映像に合わせて3Dが動きます。スマホでは最小サイズで開きます。上の6つの点をドラッグすると移動できます。右上の四隅のボタンで広げると、左下の矢印を引いて大きさを調整できます。矢印をタップすると拡大・復元できます。× で映像と音声を閉じても3Dは続きます。</dd>
       <dt>カメラ</dt><dd>会期中の定点写真をもとにした3D再現です。方向・画角は固定しています。画面の矢印、数字キー、または [ と ] で地点を切り替えます。照明、天候や人の動きは演出です。実際の混雑状況や当時の録画は表示しません。</dd>
-      <dt>空と時間</dt><dd>右上の時刻ボタンで早朝から夜まで15分ごとに選べます。晴れ・雨上がりと霧の濃さを時刻とは別に設定できます。「時間を進める」を押すと、選んだ時刻から約38秒で1時間進み、21時に止まります。夕焼けは17:45を選ぶとすぐに見られます。時刻や天気は演出用の設定です。「幻想の夜景」は、天の川やオーロラと光の粒が会場を包む創作の夜景です。もう一度押すと元の空に戻ります。</dd>
+      <dt>空と時間</dt><dd>右上の時刻ボタンで朝4時から夜9時まで15分ごとに選べます。晴れ・雨上がりと霧の濃さを時刻とは別に設定できます。「時間を進める」を押すと、選んだ時刻から約38秒で1時間進み、21時に止まります。夕焼けは17:45を選ぶとすぐに見られます。時刻や天気は演出用の設定です。「幻想の夜景」は、天の川やオーロラと光の粒が会場を包む創作の夜景です。もう一度押すと元の空に戻ります。</dd>
       <dt>景色だけを見る</dt><dd>ショー中は斜線入りの目のボタン、散策中は「その他の操作」から選べます。開いている映像を残したまま、会場の操作表示を消します。画面をタップするか H キーで元に戻ります。</dd>
       <dt>音楽</dt><dd>場所と時刻、天気に合わせて散策用BGMが変わります。上空では画面中央の場所の音が聞こえます。自動再生が制限されている場合は最初の操作から流れます。M キーか右上のスピーカーで消音できます。「…」の「音量と万博の音楽」から音量を変えたり、会場のサウンドスケープ、時報、公式テーマソングを聴いたりできます。外部プレーヤーは選択時にのみ読み込みます。動画の再生には通信が必要です。</dd>
     </dl>
@@ -763,13 +914,13 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=27392bb6c5"
+    const entry="./visit.min.js?v=1dbda4a103"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-88d9d1ec4970c7.js'?'./tour-88d9d1ec4970c7.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-29087d32c0e6a3.js'?'./tour-29087d32c0e6a3.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

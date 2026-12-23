@@ -1,7 +1,7 @@
 import {icon} from './icons.js'
 import {phases,clockText} from './weather.js'
 const $=q=>document.querySelector(q)
-const hours=h=>Math.max(5.5,Math.min(21,Math.round(h*4)/4))
+const hours=h=>Math.max(4,Math.min(21,Math.round(h*4)/4))
 export function skyClock(world,nav,message){
   const sun=$('#daylight'),dream=$('#dream'),popup=$('#weather'),bar=$('#hour'),run=$('#sundown')
   let ticket=0,hour=12,wet=false,magic=false,flowing=false,count=0
@@ -11,7 +11,7 @@ export function skyClock(world,nav,message){
     const clock=clockText(hour)
     $('#hourValue').textContent=magic?'幻想の夜':clock
     sun.querySelector('span').textContent=magic?'夜景':clock
-    sun.querySelector('svg').replaceWith(icon(magic||hour>=19.25?'moon':wet?'rain':hour<8||hour>=16.5?'sunset':'sun'))
+    sun.querySelector('svg').replaceWith(icon(magic||hour<5.25||hour>=19.25?'moon':wet?'rain':hour<8||hour>=16.5?'sunset':'sun'))
     sun.setAttribute('aria-label','時刻と天気　'+(magic?'幻想の夜':clock)+(wet?' 雨上がり':' 晴れ'))
     bar.value=hour
     bar.setAttribute('aria-valuetext',clock)
