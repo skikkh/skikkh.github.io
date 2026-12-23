@@ -447,7 +447,13 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     dropDetail(g.hi);g.hi=null;g.lo.forEach(m=>m.visible=true)
     lastShadow=-10
   }
-  const serviceGroups=new Set(['0','1','44','55'])
+  const serviceGroups=new Set(['0','1','25','27','34','44','55'])
+  function facilityCode(key){
+    if(key==='61')return import('./satellite-studios.js')
+    if(key==='88')return import('./satellite-west.js')
+    if(serviceGroups.has(key))return import('./visitor-services.js')
+    return null
+  }
   function install(g,meshes,gateLight,italia,singaporeVisit,hallModules,studios,visitorServices){
     utilities.install(g.key,meshes)
     if(g.key==='31')spanish.split(meshes)
@@ -602,6 +608,13 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         // 60区画へ入るまで鏡膜の高精細な面は不要。音の位置・遠景・待機列は常駐。
         if(g.key==='60')await pavilion.prepare(signal)
         if(signal.aborted)continue
+        // 地図で選んだ棟だけ、形状の転送中に館内のコードを先に読む。
+        const entry=halls.requested(g.key)?halls.prepare(g.key):null
+        // 先に切り替えがあって形状が破棄された場合も失敗を捕捉する。
+        // 使う場合は下の await で既存の再試行処理へ渡す。
+        entry?.catch(()=>{})
+        const earlyService=halls.requested(g.key)?facilityCode(g.key):null
+        earlyService?.catch(()=>{})
         meshes=await loadMeshes('b'+g.key,buildingMat,signal,mobile?transfer:null)
         if(g.key==='31'&&!signal.aborted&&selected.includes(g)){
           const {saudiVisit}=await import('./saudi-visit.js')
@@ -628,9 +641,11 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         }
         const singaporeVisit=g.key==='76'?(await import('./singapore-visit.js')).singaporeVisit:null
         if(singaporeVisit&&(signal.aborted||!selected.includes(g))){dropDetail(meshes);continue}
-        const studios=g.key==='61'?(await import('./satellite-studios.js')).satelliteStudios:g.key==='88'?(await import('./satellite-west.js')).satelliteWest:null
-        const visitorServices=serviceGroups.has(g.key)?(await import('./visitor-services.js')).visitorServices:null
-        const pendingHalls=halls.prepare(g.key)
+        const pendingService=earlyService||facilityCode(g.key)
+        const facility=pendingService&&await pendingService
+        const studios=facility?.satelliteStudios||facility?.satelliteWest
+        const visitorServices=facility?.visitorServices
+        const pendingHalls=entry||halls.prepare(g.key)
         const hallModules=pendingHalls&&await pendingHalls
         if((hallModules||studios||visitorServices)&&(signal.aborted||!selected.includes(g))){
           if(meshes.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}

@@ -43,7 +43,8 @@ function setup(o){
     const color=o.id==='W63'?0x645e5c:0x897d70
     const frame=0x817972
     // 上端の出と両端を既存の屋根・妻面へ接続する。
-    for(const x of [l+.048,r-.048])side(x,eave,.015,null,head,color,.096,'外壁')
+    // E45 の南端は、公式VR RL-out22 で庇の先だけが見え、袖壁は無い。
+    for(const x of o.id==='E45'?[l+.048]:[l+.048,r-.048])side(x,eave,.015,null,head,color,.096,'外壁')
     // E45 上方にある一段奥の外壁は既存のまま。
     front(l,r,(eave+.114)/2,head,cap,0x6a635f,.114-eave)
     front(l,r,.061,opening,head,color,.122)

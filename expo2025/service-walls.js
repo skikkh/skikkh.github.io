@@ -1,6 +1,8 @@
 // 来場者サービス施設で、通行図の外壁線が抜けている所と、通路側へ置いた什器の足元だけを塞ぐ。
 // 枠は service-kit.js と同じ局所座標。x,z=原点、dx,dz=正面から見て右向き。範囲は [u0,u1,z0,z1]。
 import {rest,solid as restSolid} from './service-rest-plan.js'
+import {roofs as westRoofs,solids as westSolids} from './west-rest-plan.js'
+import {walks} from './visitor-walk.js'
 // 長椅子1台。枠の中の中心 u,z と長手の向き a。体の半幅として0.12mを足す。
 function bench(x,z,dx,dz,u,v,a,r=.87,w=.32){
   const c=Math.cos(a),s=Math.sin(a)
@@ -18,7 +20,7 @@ const places=[
   // リング北のサービス施設の前と西側の長椅子5台、地図の販売機、外壁の内側。通行図は壁の1m手前が塞がり、扉まわりが抜けているので直す。service-north.js の benches・westBenches と同じ中心と向き。
   ...[[1.82,.95,-.05],[3.41,.95,-.05],[4.92,.8,-.05]].map(([u,z,a])=>bench(241.42,-249.06,.95792,.28703,u,z,a)),
   ...[[-2.7,.45],[-.8,.45]].map(([u,z])=>bench(241.42,-249.06,-.28703,.95792,u,z,0)),
-  {x:241.42,z:-249.06,dx:.95792,dz:.28703,solid:[[-.1,28.66,-47.9,.28],[16.29,16.89,0,.62]],open:[[5.8,28.6,.28,2]]},
+  {x:241.42,z:-249.06,dx:.95792,dz:.28703,solid:[[-.1,25.3,-47.9,.28],[25.3,28.66,-.9,.28],[25.3,28.3,-47.9,-47.2],[16.29,16.89,0,.62]],open:[[5.8,28.6,.28,2]]},
   // 西ゲート東棟1の前の長椅子19台、傘の台座4基、テント、窓の前の縦型案内。service-west-family.js と同じ位置。
   ...[[-16,.62,0],[-13.4,.62,0],[-10.55,.62,0],[-8.7,.62,0],[-5.6,.62,0],[-3.3,.7,0],[-1.45,.6,0],[.8,.6,0],
     [-11.3,6.5,0],[-11,4.95,0],[-13.4,4.4,1.5],[-9.55,5.3,1.6],[-8.2,6.6,-.05],
@@ -35,7 +37,11 @@ const places=[
   // 同じ棟の南東の面。改札室の窓と扉のある壁と、壁ぎわの格納箱。
   {x:495.591,z:-167.115,dx:.631353,dz:-.775496,solid:[[.2,19.5,-.8,-.38],[.8,1.75,-.5,.05]],open:[[.3,13.3,-.3,1.4]]},
   // 団体休憩所 東の卓・長椅子・柵・番号札。service-rest-plan.js から求める。
-  {x:rest[0],z:rest[1],dx:rest[2],dz:rest[3],solid:restSolid}
+  {x:rest[0],z:rest[1],dx:rest[2],dz:rest[3],solid:restSolid},
+  // 追加した来場者サービス。visitor-walk.js から求める。
+  ...walks,
+  // 団体休憩所 西の3棟。柱・卓・長椅子・柵・札は west-rest-plan.js から求める。
+  ...Object.entries(westRoofs).map(([k,{at:[x,z,dx,dz]}])=>({x,z,dx,dz,solid:westSolids(k)}))
 ]
 // key=solid は塞ぐ範囲、key=open は通行図が誤って塞いでいる歩ける範囲。
 function within(key,x,z){

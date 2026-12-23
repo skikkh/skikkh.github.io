@@ -26,7 +26,8 @@ function westDesk(scene,light,ground){
       for(const x of arr)front(x-.023,x+.023,z-.017,lo,hi,0xb8b1a9,.092,'鋼板')
     }
     for(const [lo,hi] of [[0,.05],[2.025,2.153],[2.672,h]])front(a,b,z-.018,lo,hi,0x99938b,.11,'鋼板')
-    kit.collide(west.pos(a,z),west.pos(b,z),.103)
+    // 案内所の自動扉（方立3〜5本目の間）は通れるように分ける。
+    const gap=arr===bays[0]?[arr[2],arr[4]]:null;for(const [p,q]of gap?[[a,gap[0]],[gap[1],b]]:[[a,b]])kit.collide(west.pos(p,z),west.pos(q,z),.103)
     start=b
   }
   front(start,east0,z-.06,null,h,brick,.12)
@@ -62,27 +63,31 @@ function westDesk(scene,light,ground){
 }
 // 近景（service-east-gate.js）が出ている間は隠す、東ゲート西棟の南西の面の窓。
 export const eastGate={far:null}
+// 近景（visitor-east-back.js）が出ている間は隠す、団体休憩所側（北西）の面の窓。
+export const eastBack={far:[]}
 function eastDesk(scene,light,ground){
   const kit=workbench(scene,light,'東ゲート西棟 E41',504,-207,58,ground)
   // 南東の面（チケットエラー改札室）。East-005 から平均0.05°で解いた。南の角から19.5mまでが引込みのある壁で、その先は写っておらず元の1枚の面を保つ。
-  const {front,windowrow}=elevation(kit,{pos:(u,d)=>east.pos(d,u)}),e=36.24
+  const {front}=elevation(kit,{pos:(u,d)=>east.pos(d,u)}),e=36.24
   for(const [a,b,y]of [[16.74,e-13.24,null],[e-13.24,e-2.5,2.66],[e-2.5,e-.46,null]])front(a,b,18.13,y,2.98,0x57545a,.12)
   front(16.74,e,18.44,2.96,4.41,0x656369,.44);front(16.74,e+.02,18.635,4.39,4.44,0x494747,.07,'鋼板');front(16.74,e,18.645,2.945,2.985,0x39373a,.04,'鋼板')
   front(16.68,16.74,18.42,null,2.98,0x57545a,.5);front(-37.1,16.7,18.6,null,4.41,0x57545a,.08)
   front(e-13.24,e-2.5,18.16,.1,2.66,0xa09486,.03,'窓口')
   // 反対側の実測縦面。およそ 23 cm の引込みがあるため枠を別にする。
-  windowrow(25.2,28.12,-18.865,2,.072,2.33,-1)
-  front(25.17,28.15,-18.989,2.329,2.392,0x6a6761,.234,'鋼板')
-  for(const a of [25.18,28.13])front(a-.025,a+.025,-18.989,null,2.34,0x8a827c,.234,'鋼板')
+  const rear=workbench(scene,light,'東ゲート西棟 E41 裏',504,-207,58,ground),back=elevation(rear,{pos:(u,d)=>east.pos(d,u)})
+  back.windowrow(25.2,28.12,-18.865,2,.072,2.33,-1)
+  back.front(25.17,28.15,-18.989,2.329,2.392,0x6a6761,.234,'鋼板')
+  for(const a of [25.18,28.13])back.front(a-.025,a+.025,-18.989,null,2.34,0x8a827c,.234,'鋼板')
   kit.collide(east.pos(-18.91,25.2),east.pos(-18.91,28.12),.078)
-  windowrow(33.93,35.245,-18.865,1,1.978,3.956)
+  back.windowrow(33.93,35.245,-18.865,1,1.978,3.956)
   // 南西の面。軒の上端4.41m・下端2.96m、壁の引込み0.44mは East-039 から。窓の左半分は暗い室内、右半分は白い布。
   const wide=elevation(kit,{pos:(u,d)=>east.pos(u,d)}).front,v=35.74
   wide(-18.85,-8.97,v,null,2.98,0x57545a,.12);wide(8.92,18.19,v,null,2.98,0x57545a,.12);wide(-8.97,8.92,v,2.66,2.98,0x57545a,.12)
   wide(-18.85,18.64,36.02,2.96,4.41,0x656369,.44);wide(-18.87,18.66,36.215,4.39,4.44,0x494747,.07,'鋼板');wide(-18.85,18.64,36.225,2.945,2.985,0x39373a,.04,'鋼板')
   wide(-8.97,0,35.77,.1,2.66,0x2b2f31,.03,'窓口');wide(0,8.92,35.77,.1,2.66,0x9da19d,.03,'窓口')
   const out=finish(kit.end()),far=out.group.getObjectByName('窓口')
-  far.material=out.group.getObjectByName('窓').material;eastGate.far=far
+  const behind=finish(rear.end()).group;eastBack.far=[...behind.children];out.group.add(...eastBack.far);behind.removeFromParent()
+  far.material=eastBack.far.find(m=>m.name==='窓').material;eastGate.far=far
   return out
 }
 export const familyCentres=[

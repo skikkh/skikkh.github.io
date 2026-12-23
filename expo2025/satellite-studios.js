@@ -3,6 +3,8 @@
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 import {eastAtlas,eastCells,yard,deck,gravel,rooms as eastRooms} from './satellite-prints.js'
+import {satelliteRoof} from './satellite-roof.js'
+import {satelliteGround} from './satellite-ground.js'
 const halls={'61':[109.225,218.609,.979252,-.20264627,'3-61-0'],'88':[-215.31,123.013,-.79920687,.60105605,'3-88-0']}
 const noise=n=>{const x=Math.sin(n*127.1+31.7)*43758.5453;return x-Math.floor(x)}
 const mix=(a,b,t)=>a+(b-a)*t
@@ -91,7 +93,6 @@ function flat(B,poly,y,hue,cell,size,vary=0,gain=1){
   }
  }
 }
-function disc(B,u,v,r,y,hue,n=28){for(let i=0;i<n;i++){const a=i/n*Math.PI*2,b=(i+1)/n*Math.PI*2;B.tri([u,y,v],[u+r*Math.cos(b),y,v+r*Math.sin(b)],[u+r*Math.cos(a),y,v+r*Math.sin(a)],rgb(hue))}}
 
 // 木片・稲わら・樹皮・砕石・板。1024×1024。画像ファイルを増やさず近景を読み込んだ時だけ描く。
 export const grain={chips:[4,4,504,504],straw:[516,4,504,504],bark:[4,516,248,504],plank:[260,516,248,504],stone:[516,516,248,248],slab:[772,516,248,248],log:[516,772,248,248]}
@@ -155,20 +156,32 @@ function lazy(meshes,w,h,draw){
  meshes[0].material.addEventListener('dispose',()=>tex.dispose())
 }
 // 窓の内側。昼は外より暗く、夜は点灯の記録がある室だけ明るい。頂点色に器具からの距離を織り込む。
-function interior(light,tex,lamp){
- const mat=printed(light,tex,`  result=base*mix(vec3(.34,.33,.32),mix(vec3(.030,.034,.046),vec3(1.34,1.19,.96),${lamp.toFixed(2)}),clamp(after+night,0.,1.));`)
+function interior(light,tex,lamp,day=.3){
+ const mat=printed(light,tex,`  result=base*mix(vec3(${day.toFixed(3)},${(day*.97).toFixed(3)},${(day*.94).toFixed(3)}),mix(vec3(.030,.034,.046),vec3(1.34,1.19,.96),${lamp.toFixed(2)}),clamp(after+night,0.,1.));`)
  return mat
 }
+// 窓ガラス。空と、会場の中心から半径307〜338mに立つ大屋根リングの木格子を視線の反射先で求めて映し、残りは室内を透かす
 function panes(light,name,B){
  const mat=light.material(0,null,[.205,.243,.245],true)
  mat.transparent=true;mat.depthWrite=false;mat.forceSinglePass=true
  if(mat.fragmentShader)mat.fragmentShader=mat.fragmentShader.replace('  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);',`
   {
   vec3 ray=reflect(-view,n);
-  float edge=pow(max(0.,1.-abs(dot(view,n))),4.);
-  vec3 paneLight=mix(vec3(.132,.175,.166)*(1.-after*.85),atmosphere(ray)*(.54-after*.28),smoothstep(-.08,.27,ray.y));
-  result=mix(result,paneLight,.35+.37*edge);
-  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),.34+.5*edge);
+  float flatRay=max(1e-4,length(ray.xz)),rise=ray.y/flatRay;vec2 go=ray.xz/flatRay;
+  float b=dot(P.xz,go),c0=dot(P.xz,P.xz),lit=1.-after*.82;
+  vec3 mirror=mix(vec3(.30,.31,.32)*(1.-power*.97)*mix(.42,1.,smoothstep(-.8,-.1,rise)),atmosphere(vec3(ray.x,max(ray.y,.015),ray.z)),smoothstep(-.012,.004,rise));
+  for(int i=3;i>=0;i--){
+   float k=float(i),r=307.6+9.6*k,t=-b+sqrt(max(0.,b*b-c0+r*r)),y=P.y+rise*t,top=12.3+2.5*k;
+   vec2 hit=P.xz+go*t;float arc=atan(hit.y,hit.x)*r,aa=max(.02,t*max(length(dFdx(ray)),length(dFdy(ray))));
+   float post=1.-smoothstep(.24,.24+aa,abs(fract(arc/3.6)-.5)*3.6),tie=1.-smoothstep(.21,.21+aa,abs(fract((y+.45)/3.62)-.5)*3.62);
+   float wood=max(post,tie)*smoothstep(-aa,aa,top-y)*smoothstep(-aa,aa,y),slab=smoothstep(-aa,aa,top+.55-y)*smoothstep(-aa,aa,y-top);
+   vec3 beam=(i==0?vec3(.46,.33,.20):vec3(.21,.15,.095)*(1.-.12*k))*lit+vec3(.95,.52,.20)*power*(.34-.06*k);
+   mirror=mix(mirror,beam,wood*min(1.,.9/(.25+aa)*.42+.3));
+   mirror=mix(mirror,(i==3?vec3(.24,.30,.13):vec3(.34,.27,.19))*lit,slab);
+  }
+  float edge=pow(max(0.,1.-abs(dot(view,n))),3.6),mirrorPart=.33+.62*edge,cover=mirrorPart+.13*(1.-mirrorPart);
+  result=mix(result*.55,mirror,mirrorPart/cover);
+  gl_FragColor=vec4(clamp(haze(result,P),0.,16.),cover);
   }`)
  return B.mesh(name,mat)
 }
@@ -187,41 +200,15 @@ function erase(meshes,label,tests){
   return true
  }
 }
-// 苫。段ごとに下の段へかぶさり、下端が手前へふくらむ。開口は四角く抜く。
-function thatch(B,w,l,r,holes,top=3.8,bottom=.03){
- const rows=8,pitch=(top-bottom)/rows,drop=pitch*1.95,c=grain.straw,wide=.92
- for(let k=rows-1;k>=0;k--){
-  const shift=noise(k*7.3+l)*wide
-  for(let i=0;l-shift+i*wide<r;i++){
-   const a=l-shift+i*wide,b=a+wide,f=noise(k*19+i*7+l*3),flip=f>.5
-   const Y=k?top-k*pitch+(f-.5)*.13:top,y=Math.max(bottom-.02,Y-drop)
-   let parts=[[Math.max(a,l),Math.min(b,r),y,Y]]
-   for(const [L,R,e,E]of holes)parts=parts.flatMap(([s,S,h,H])=>{
-    if(S<=L||s>=R||H<=e||h>=E)return [[s,S,h,H]]
-    const o=[];if(s<L)o.push([s,L,h,H]);if(S>R)o.push([R,S,h,H]);const m=Math.max(s,L),M=Math.min(S,R)
-    if(h<e)o.push([m,M,h,e]);if(H>E)o.push([m,M,E,H]);return o
-   })
-   const out=h=>.016+.09*(Y-h)/drop+.014*noise(i*3+k)
-   const cx=s=>{const t=(s-a)/(b-a);return c[0]+c[2]*(flip?1-t:t)},cy=h=>c[1]+c[3]*(Y-h)/drop
-   const wash=.94+.12*noise(k*5+i*3+2),shade=h=>rgb(0xfff1e4,wash*(1.04-.42*Math.max(0,1-(Y-h)/drop*2)))
-   for(const [s,S,h,H]of parts){
-    if(S-s<.004||H-h<.004)continue
-    // 上の段の影になる付け根と、日の当たる房の間を分ける
-    const cut=Y-drop*.5,list=h<cut&&H>cut?[[h,cut],[cut,H]]:[[h,H]]
-    for(const [h,H]of list){
-     const p=[w(s,h,out(h)),w(S,h,out(h)),w(S,H,out(H)),w(s,H,out(H))],lo=shade(h),hi=shade(H),t=[[cx(s),cy(h)],[cx(S),cy(h)],[cx(S),cy(H)],[cx(s),cy(H)]]
-     B.raw([p[0],p[1],p[2],p[0],p[2],p[3]],B.normal(p[0],p[1],p[3]),[t[0],t[1],t[2],t[0],t[2],t[3]],[lo,lo,hi,lo,hi,hi])
-    }
-   }
-  }
- }
-}
 function east(meshes,light){
  const H=halls['61'],[X,Z,dx,dz,label]=H
  const local=(x,y,z)=>[dx*(x-X)+dz*(z-Z),y,dx*(z-Z)-dz*(x-X)]
  const within=(...b)=>t=>t.every(q=>b.every(([l,h],i)=>q[i]>=l&&q[i]<=h))
- // 窓奥に焼き込まれていた反射像の6面だけを外す
- const old=erase(meshes,label,[[within([-8.37,-8.34],[.88,2.15],[-3.28,-.74]),2],[within([-6.985,-6.96],[.88,2.15],[2.18,4.72]),2],[within([2.1,4.57],[.86,2.11],[6.92,6.94]),2]])
+ // 窓奥に焼き込まれていた反射像の6面、平らな円盤と縁・軒裏、粗い柱14本を外す
+ const old=erase(meshes,label,[[within([-8.37,-8.34],[.88,2.15],[-3.28,-.74]),2],[within([-6.985,-6.96],[.88,2.15],[2.18,4.72]),2],[within([2.1,4.57],[.86,2.11],[6.92,6.94]),2],
+  [t=>t.every(q=>Math.abs(q[1]-4.32)<.01),46],[t=>t.every(q=>q[1]>3.81&&Math.hypot(q[0],q[2])>9.9)&&t.some(q=>q[1]>4.3)&&t.some(q=>q[1]<3.83),96],
+  [t=>t.every(q=>Math.abs(q[1]-3.82)<.006)&&!posts.some(b=>t.every(q=>q[0]>b[0]&&q[0]<b[1]&&q[2]>b[2]&&q[2]<b[3])),52],
+  ...posts.map(([l,r,m,n,k])=>[within([l,r],[-.05,3.83],[m,n]),k])])
  if(!old||!old(local))return
  const C=eastCells,G=grain
  const P=sheet(H,2048,2048,C.white),M=sheet(H,1024,1024,[G.slab[0]+90,G.slab[1]+90,40,40]),R=sheet(H,2048,2048,C.white),V=sheet(H,8,8,[2,2,2,2])
@@ -233,18 +220,22 @@ function east(meshes,light){
  const gate=([l,r])=>[l-.05,r+.05,-.1,3.05]
  const doors=[[K,1.96,4.26],[D,-1.99,.31],[E,-3.64,-1.34]]
  const hole=([,l,r,y,Y])=>[l-.045,r+.045,y-.045,Y+.045]
- thatch(M,A,-4.97,.93,[hole(windows[0])]);thatch(M,wall(south,.85),-8.68,-7.24,[]);thatch(M,Y,.93,6.38,[hole(windows[1])])
- thatch(M,D,-7.29,.53,[gate([-1.99,.31])]);thatch(M,wall(west,-.53),6.33,7.25,[]);thatch(M,N,.46,6.33,[hole(windows[2])])
- thatch(M,E,-7.25,.53,[gate([-3.64,-1.34])]);thatch(M,wall(south,-.549),6.28,9.06,[]);thatch(M,wall(eastward,9.03),.54,.764,[])
- thatch(M,K,1.83,8.68,[gate([1.96,4.26])]);thatch(M,wall(west,1.81),-8.65,-4.93,[]);thatch(M,F,-.70,1.88,[])
+ const walls=[[A,-4.97,.93,[hole(windows[0])]],[wall(south,.85),-8.68,-7.24,[]],[Y,.93,6.38,[hole(windows[1])]],[D,-7.29,.53,[gate([-1.99,.31])]],[wall(west,-.53),6.33,7.25,[]],[N,.46,6.33,[hole(windows[2])]],
+  [E,-7.25,.53,[gate([-3.64,-1.34])]],[wall(south,-.549),6.28,9.06,[]],[wall(eastward,9.03),.54,.764,[]],[K,1.83,8.68,[gate([1.96,4.26])]],[wall(west,1.81),-8.65,-4.93,[]],[F,-.70,1.88,[]],[wall(north,9.015),-.8,-.4,[]],[wall(west,-.45),-9.1,-8.46,[]]]
+ // 苫の上端を押さえる桟と、梁の下までの塞ぎ板
+ for(const [w,l,r]of [[A,-4.9,.85],[Y,.95,6.31],[D,-7.2,.5],[N,.5,6.26],[E,-7.18,.53],[K,1.83,8.6]]){box(M,w,l,r,3.77,3.8,.055,.1,rgb(0xe3c193),G.plank);panel(M,w,l,r,3.7,4.25,.004,rgb(0x5d4a36),G.plank)}
+ for(const [w,l,r]of [[wall(south,.85),-8.61,-7.22],[wall(west,-.53),6.31,7.18],[wall(south,-.549),6.26,9.03],[wall(west,1.81),-8.58,-4.9],[F,-.72,1.81]])panel(M,w,l,r,3.7,4.25,.004,rgb(0x5d4a36),G.plank)
  const alloy=rgb(0x77797a),dark=rgb(0x2b2c2f),batten=rgb(0xd9b685),film=rgb(0xdfe3e4)
  for(const [i,[w,l,r,y,Y,a,b,deep]]of windows.entries()){
   // 額縁、見込み、水切り
   for(const [L,Q,h,H]of [[l-.05,r+.05,Y-.01,Y+.05],[l-.05,r+.05,y-.055,y+.01],[l-.05,l+.012,y,Y],[r-.012,r+.05,y,Y]])box(P,w,L,Q,h,H,-.05,.035,alloy)
   P.quad(w(l,y,-.06),w(r,y,-.06),w(r,y,.035),w(l,y,.035),alloy)
   for(const [L,Q,h]of [[l-.17,r+.12,Y+.15],[l-.12,r+.17,y-.13]])box(M,w,L,Q,h-.021,h+.021,.03,.125,batten,G.plank)
+  // 既設の見込みは夜も光るため、乾いた白木の見込みを内側へ重ねる
+  const reveal=rgb(0xcfcabd),e=.006
+  P.quad(w(l+e,y,-.25),w(l+e,y,-.05),w(l+e,Y,-.05),w(l+e,Y,-.25),reveal);P.quad(w(r-e,y,-.05),w(r-e,y,-.25),w(r-e,Y,-.25),w(r-e,Y,-.05),reveal);P.quad(w(l,Y-e,-.05),w(r,Y-e,-.05),w(r,Y-e,-.25),w(l,Y-e,-.25),reveal);P.quad(w(l,y+e,-.25),w(r,y+e,-.25),w(r,y+e,-.05),w(l,y+e,-.05),reveal)
   // 室内。黄土色の板壁と天井、床、直管4灯、天井の黒い配管は竣工写真015と014
-  const board=0xc3a56a,s=t=>rgb(board,t),fl=rgb(0xa9a69c,.62),h0=.03,h1=3.0,o=-.07,O=-deep
+  const board=0xc3a56a,s=t=>rgb(board,t),fl=rgb(0xa9a69c,.62),h0=.03,h1=3.2,o=-.07,O=-deep
   const q=(p,n,m,k,c1,c2)=>R.quad(p,n,m,k,[c1,c1,c2,c2])
   q(w(a,h0,O),w(b,h0,O),w(b,h1,O),w(a,h1,O),s(.62),s(.86))
   q(w(a,h0,o),w(a,h0,O),w(a,h1,O),w(a,h1,o),s(.55),s(.82));q(w(b,h0,O),w(b,h0,o),w(b,h1,o),w(b,h1,O),s(.55),s(.82))
@@ -252,9 +243,20 @@ function east(meshes,light){
   for(const [L,Q,h,H]of [[a,l,h0,h1],[r,b,h0,h1],[l,r,h0,y],[l,r,Y,h1]])R.quad(w(Q,h,o),w(L,h,o),w(L,H,o),w(Q,H,o),s(.42))
   R.quad(w(l,y,o),w(r,y,o),w(r,y,-.3),w(l,y,-.3),rgb(0xb9b6ad,.8))
   const m=(a+b)/2
-  for(const x of [m-1.25,m+1.25])for(const d of [-1.9,-4.3])box(R,w,x-.61,x+.61,2.93,2.975,d,d+.09,rgb(0xe9e6da,1.15))
-  for(const d of [-.75,-5.2])box(R,w,a+.3,b-.3,2.8,2.84,d,d+.045,dark)
-  for(const x of [a+.32,b-.36])box(R,w,x,x+.045,2.8,2.84,-5.2,-.75,dark)
+  // 天井高は窓の高さ1.3mとの比で約3.2m。灯具は長さ約1.25mの直管4台
+  for(const x of [m-1.3,m+1.3])for(const d of [-1.9,-4.3]){box(R,w,x-.62,x+.62,3.15,3.198,d-.02,d+.09,rgb(0xd8d5ca,.95));box(R,w,x-.61,x+.61,3.118,3.15,d,d+.07,rgb(0xefece2,1.2))}
+  // 壁板と天井板の目地
+  const seam=rgb(board,.5),J=.0035
+  for(let x=m-.455;x>a+.1;x-=.91)R.quad(w(x-J,h0,O+.004),w(x+J,h0,O+.004),w(x+J,h1,O+.004),w(x-J,h1,O+.004),seam)
+  for(let x=m+.455;x<b-.1;x+=.91)R.quad(w(x-J,h0,O+.004),w(x+J,h0,O+.004),w(x+J,h1,O+.004),w(x-J,h1,O+.004),seam)
+  for(let d=O+.91;d<o-.1;d+=.91){R.quad(w(a+.004,h0,d+J),w(a+.004,h0,d-J),w(a+.004,h1,d-J),w(a+.004,h1,d+J),seam);R.quad(w(b-.004,h0,d-J),w(b-.004,h0,d+J),w(b-.004,h1,d+J),w(b-.004,h1,d-J),seam)}
+  for(let d=O+1.82;d<o-.1;d+=1.82)R.quad(w(a,h1-.004,d-J),w(b,h1-.004,d-J),w(b,h1-.004,d+J),w(a,h1-.004,d+J),seam)
+  for(const x of [m-.91,m+.91])R.quad(w(x-J,h1-.004,O),w(x+J,h1-.004,O),w(x+J,h1-.004,o),w(x-J,h1-.004,o),seam)
+  // 照明を吊る黒い管と吊り金具、側壁の窓寄りにある白い換気口
+  const back=O+.55,tube=(p,q)=>limb(R,p,q,.024,.024,0x242528,null,{sides:8}),hang=(x,d)=>{limb(R,w(x,2.96,d),w(x,h1,d),.005,.005,0x9a9c9c,null,{sides:4});box(R,w,x-.03,x+.03,2.955,2.995,d-.03,d+.03,dark)}
+  tube(w(a+.5,2.94,-.72),w(b-.5,2.94,-.72));tube(w(a+.34,2.94,-.95),w(a+.34,2.94,back));tube(w(b-.34,2.94,-.95),w(b-.34,2.94,back))
+  for(const t of [.12,.5,.88]){hang(mix(a+.5,b-.5,t),-.72);for(const x of [a+.34,b-.34])hang(x,mix(-.95,back,t))}
+  box(R,w,b-.045,b-.002,2.08,2.33,-.72,-.56,rgb(0xe9e7e0));for(let k=0;k<4;k++)box(R,w,b-.05,b-.045,2.11+k*.05,2.13+k*.05,-.705,-.575,rgb(0x8f8d86))
   V.quad(w(l,y,-.055),w(r,y,-.055),w(r,Y,-.055),w(l,Y,-.055),[1,1,1])
   const cx=(l+r)/2,cy=(y+Y)/2,hw=(r-l)/2,hh=(Y-y)/2
   // 窓の縁の白い膜。毎日放送は波形、NHKは中央が長円に透ける
@@ -306,18 +308,11 @@ function east(meshes,light){
   for(const y of [.32,1.08,1.84])box(M,w,6.6,8.3,y,y+.07,d-.045,d,rgb(0xc9a26c),G.plank)
   for(const y of [.1,1.12]){box(P,w,6.85,7.75,y+.06,y+.86,.36,.72,rgb(0xdcdcd6));for(let j=0;j<9;j++)P.quad(w(7.752,y+.14+j*.08,.42),w(7.752,y+.14+j*.08,.68),w(7.752,y+.17+j*.08,.68),w(7.752,y+.17+j*.08,.42),rgb(0x9b9c98))}
   for(const x of [6.8,7.76])for(const z of [.34,.7])box(P,w,x,x+.04,.02,1.18,z,z+.04,rgb(0xb7b8b5));box(P,w,6.8,7.8,1.12,1.17,.32,.76,rgb(0xb7b8b5))}
- // 起点に無かった4本。14は二股、15と16は丸棒、17は枝を払った太い株。銘板の番号と竣工平面図で位置を照合
- const bark=G.bark,wood=G.log
- limb(M,[-.33,0,-9.5],[-.33,1.36,-9.5],.29,.235,0xcfc0a8,bark,{ragged:.16,seed:4});limb(M,[-.36,1.14,-9.5],[-.6,2.3,-9.5],.19,.14,0xcbbca4,bark,{end:0xa8977c,ragged:.14,seed:5,sides:12});limb(M,[-.3,1.14,-9.5],[-.09,1.98,-9.52],.19,.155,0xc6b69d,bark,{end:0x8f7d64,ragged:.18,seed:6,sides:12});limb(M,[-.16,1.72,-9.52],[.02,2.06,-9.5],.09,.07,0xbcab91,bark,{end:0x8f7d64,ragged:.18,seed:21,sides:9})
- limb(M,[4.42,0,-2.41],[4.42,1.72,-2.41],.112,.107,0xb39c7d,wood,{end:0xd0b48b,seed:7});limb(M,[4.69,0,8.02],[4.69,2.32,8.02],.155,.15,0xc4b298,wood,{seed:8});limb(M,[4.69,2.32,8.02],[4.69,3.42,8.02],.155,.15,0xa99c8b,wood,{end:0xb9a285,seed:9})
- {const [u,v]=[-9.12,-.55],o={ragged:.13,sides:20}
-  limb(M,[u,0,v],[u,.98,v],.43,.35,0x8d8076,bark,{...o,seed:11})
-  limb(M,[u-.02,.86,v+.1],[u-.12,1.42,v+.3],.23,.2,0x85776b,bark,{...o,end:0x7d6a58,seed:12});limb(M,[u+.05,.86,v-.12],[u+.07,1.5,v-.2],.2,.17,0x85776b,bark,{...o,end:0x74624f,seed:13})
-  limb(M,[u+.17,.8,v+.12],[u+.24,1.3,v+.16],.15,.12,0x7c6f64,bark,{...o,end:0x6d5c4b,seed:16});limb(M,[u-.08,.45,v-.22],[u-.2,.96,v-.46],.2,.18,0x86786d,bark,{...o,end:0xcb9060,seed:14})}
  // 案内板。文字は柱列側、裏は白
- {const u=10.45,v=0,n=56,w=wall(north,0),b=C.board,g=i=>i/n*Math.PI*2,p=(i,d,k=1)=>[u-.975*k*Math.cos(g(i)),.63+.535*k*Math.sin(g(i)),v-d],t=i=>[b[0]+b[2]*(.5+.4985*Math.cos(g(i))),b[1]+b[3]*(.5-.498*Math.sin(g(i)))]
-  for(let i=0;i<n;i++){P.tri([u,.63,v-.021],p(i,.021),p(i+1,.021),rgb(0xffffff),[[b[0]+b[2]/2,b[1]+b[3]/2],t(i),t(i+1)]);P.tri([u,.63,v+.021],p(i+1,-.021),p(i,-.021),rgb(0xe9ebec));P.quad(p(i,-.021),p(i,.021),p(i+1,.021),p(i+1,-.021),rgb(0xd6d9da))}
-  box(P,w,-u-.05,-u+.05,.0,.13,-.02,.02,rgb(0xe3e5e6));box(P,w,-u-.16,-u+.16,.0,.025,-.16,.16,rgb(0xc4c6c7))}
+ { // 会場共通の標識データに残る同じ板（厚さ6cm）を、表と裏で包む位置に立てる
+  const u=10.715,v=-.667,n=56,w=wall(north,.667),b=C.board,g=i=>i/n*Math.PI*2,p=(i,d,k=1)=>[u-.975*k*Math.cos(g(i)),.63+.535*k*Math.sin(g(i)),v-d],t=i=>[b[0]+b[2]*(.5+.4985*Math.cos(g(i))),b[1]+b[3]*(.5-.498*Math.sin(g(i)))]
+  for(let i=0;i<n;i++){P.tri([u,.63,v-.041],p(i,.041),p(i+1,.041),rgb(0xffffff),[[b[0]+b[2]/2,b[1]+b[3]/2],t(i),t(i+1)]);P.tri([u,.63,v+.041],p(i+1,-.041),p(i,-.041),rgb(0xe9ebec));P.quad(p(i,-.041),p(i,.041),p(i+1,.041),p(i+1,-.041),rgb(0xd6d9da))}
+  box(P,w,-u-.155,-u+.155,.0,.12,-.066,.066,rgb(0xe3e5e6));box(P,wall([0,1],v),u-.155,u+.155,.0,.12,-.066,.066,rgb(0xe3e5e6));box(P,w,-u-.16,-u+.16,.0,.025,-.16,.16,rgb(0xc4c6c7))}
  // 説明幕。四隅の紐
  {const w=F;panel(P,w,.745,1.54,.965,1.55,.125,rgb(0xffffff),C.banner)
   for(const [s,y,a,b]of [[.76,1.52,-.05,.16],[1.52,1.53,.03,.14],[.755,.99,-.02,-.16],[1.53,.98,.04,-.13]])limb(P,w(s,y,.13),w(s+a,y+b,.1),.004,.004,0xe8e6df,null,{sides:5})}
@@ -327,10 +322,7 @@ function east(meshes,light){
   box(P,w,-.105,.105,y-.0755,y+.0755,.006,.012,rgb(0xffffff),C.plate(n-1),dark);for(const s of [-1,1])limb(P,w(s*.098,y,.012),w(s*.15,y+.012,-r*.35),.0016,.0016,0x2a2826,null,{sides:4})
  }
  // 敷地。コンクリート、木片の島、軒先の砕石、柱元の丸い基礎
- flat(M,deck,.012,0xe2e3e2,G.slab,1.2,.03)
- for(const p of yard)flat(M,p,.021,0xffffff,G.chips,1.2,.05)
- for(const p of gravel)flat(M,p,.027,0xffffff,G.stone,.9,.05)
- for(const [u,v,r]of [[-.33,-9.5,.46],[-9.12,-.55,.72],[4.69,8.02,.62],[7.55,4.7,.55],[1.02,8.77,.62],[-3.07,8.5,.6],[-8.06,5.14,.72],[9.41,-.22,.6]])disc(M,u,v,r,.032,0xd8d8d5)
+ const soil=satelliteGround(H,light,{deck,yard,gravel,rooms:eastRooms,walls,lids:[[-.42,-10.05,.09]],feet:[[-.305,-9.3,.5],[-9.12,-.45,.76],[4.68,8.05,.62],[7.55,4.7,.55],[1.02,8.77,.62],[-3.07,8.5,.6],[-8.06,5.14,.72],[9.41,-.22,.6]]})
  const near=`  {
   vec2 q=P.xz-vec2(109.225,218.609);
   vec2 loc=vec2(dot(q,vec2(.979252,-.20264627)),dot(q,vec2(.20264627,.979252)));
@@ -338,14 +330,22 @@ function east(meshes,light){
   }`
  const ink=new T.Texture()
  const signs=P.mesh('サテライトスタジオ東・掲示と建具',printed(light,ink)),rooms=R.mesh('サテライトスタジオ東・窓の内側',interior(light,ink,0))
- const ground=M.mesh('サテライトスタジオ東・苫と敷材',printed(light,new T.Texture(),near))
+ const ground=M.mesh('サテライトスタジオ東・木桟と目隠し',printed(light,new T.Texture(),near))
  lazy([signs,rooms],2048,2048,eastAtlas);lazy([ground],1024,1024,materials)
  const glazing=panes(light,'サテライトスタジオ東・窓ガラス',V)
- old(local,true);meshes.push(signs,ground,rooms,glazing)
+ const roof=satelliteRoof(H,light,eastRooms)
+ old(local,true)
+ // 銀色の天井と袖壁の仮の面を、孔と映り込みのある面へ替える
+ const flat230=meshes.findIndex(m=>m.name==='一般施設230');if(flat230>=0){const [m]=meshes.splice(flat230,1);m.geometry.dispose();m.material.dispose()}
+ meshes.push(signs,ground,rooms,glazing,roof.wood,roof.metal,soil.mesh)
 }
-const tags=[[1,3.51,-8.52,1,-.1,.2,1.08],[2,3.15,-5.6,1,-.35,.15,1.05],[3,1.54,-5.09,.9,-.45,.3,1.05],[4,6.33,-6.37,.75,-.66,.39,1.05],[5,5.5,-3.27,.8,-.6,.24,1.05],[6,7.86,-3.15,.9,-.43,.21,1.05],[7,9.41,-.22,.75,-.66,.11,1.05],[8,7.55,4.7,.8,.6,.21,1.05],[9,1.02,8.77,.12,.99,.31,1.2],[10,-3.07,8.5,-.62,.78,.29,1],[11,-8.06,5.14,-.72,.69,.41,1.1],[12,-6.58,-6.66,-.5,-.87,.14,1.05],[13,-4.86,-7.9,-.35,-.94,.18,.94],[14,-.33,-9.5,-.35,-.94,.27,1.05],[15,4.42,-2.41,-.7,.7,.115,1.02],[16,4.69,8.02,.12,.99,.16,1.1],[17,-9.12,-.55,-.8,.6,.42,.72]]
+// 既設の柱の外接範囲と三角形の数
+const posts=[[3.09,3.93,-8.9,-8.13,836],[.72,1.33,8.44,9.09,796],[9.08,9.74,-.61,.16,580],[7.61,8.11,-3.39,-2.91,552],[5.95,6.71,-6.75,-5.99,538],[7.28,7.81,4.39,5.02,522],[-5.31,-4.41,-8.5,-7.3,470],[5.27,5.72,-3.49,-3.06,436],[-8.52,-7.6,4.74,5.55,304],[-7.04,-6.12,-7.12,-6.19,246],[-3.46,-2.68,8.18,8.82,204],[2.83,3.16,-5.93,-5.6,156],[1.22,1.87,-5.48,-4.7,148],[3.15,3.48,-5.59,-5.28,94]]
+const tags=[[1,3.48,-8.515,1,-.1,.232,1.08],[2,3.15,-5.6,1,-.35,.17,1.05],[3,1.55,-5.08,.47,.88,.305,1.05],[4,6.14,-6.37,0,1,.187,1.27],[5,5.54,-3.24,0,-1,.176,1.05],[6,7.86,-3.11,.9,-.43,.235,1.15],[7,9.41,-.23,.75,-.66,.292,1.12],[8,7.535,4.65,.8,.6,.25,1.05],[9,1.02,8.74,.12,.99,.292,.97],[10,-3.02,8.515,-.62,.78,.35,1.02],[11,-8.055,5.15,-.72,.69,.41,1.1],[12,-6.64,-6.586,-.5,-.87,.174,1.02],[13,-4.77,-8,-.35,-.94,.12,.94],[14,-.3,-9.3,-.35,-.94,.31,1.05],[15,4.35,-2.35,.75,-.66,.143,1.02],[16,4.68,8.05,.12,.99,.188,1.1],[17,-9.1,-.39,-.8,.6,.412,.84]]
 // 新しく立てた物の当たり。東棟の座標で [左,右,手前,奥]。柱と案内板は会場の通行図に最初から入っている。
-const solids={'61':[[6.5,8.42,-.55,.55],[-4.95,-2.45,6.3,6.95]]}
+// 東は袖壁・苫の端・案内板の端、西は裏の斜路から下ろした土の斜面・塀の端・屋外の箱を足す。
+const solids={'61':[[6.5,8.42,-.55,.55],[-4.95,-2.45,6.3,6.95],[1,4.2,-1.1,-.6],[-2.2,-1.7,-8.4,-7.1],[9.6,11.85,-.98,-.36]],
+ '88':[[-2.75,1.7,9.9,11.85],[-8.85,-5.6,10.4,12.05],[2,2.9,13.9,14.9],[3.2,4,12.3,13.2],[-4.7,-3.9,8.7,9.2]]}
 // 放送室は一般立入不可。通行図の壁に水まわりの切れ目があったため、外形の内側をまとめて止める。
 const shut={'61':eastRooms}
 const inside=(p,u,v)=>{let yes=false;for(let a=p.at(-1),i=0;i<p.length;i++){const b=p[i];if((a[1]>v)!==(b[1]>v)&&u<a[0]+(v-a[1])*(b[0]-a[0])/(b[1]-a[1]))yes=!yes;a=b}return yes}
@@ -359,7 +359,7 @@ function guard(nav){
    const [X,Z,dx,dz]=halls[key],a=x-X,b=z-Z
    if(a*a+b*b>900)continue
    const u=dx*a+dz*b,v=dx*b-dz*a
-   if(solids[key].some(([l,r,m,n])=>u>l&&u<r&&v>m&&v<n)||inside(shut[key],u,v))return true
+   if(solids[key].some(([l,r,m,n])=>u>l&&u<r&&v>m&&v<n)||shut[key]&&inside(shut[key],u,v))return true
   }
   return prior(x,z)
  }

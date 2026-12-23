@@ -1,9 +1,10 @@
 // 西ゲートの東棟1（W56、建築物44-10）の近景。案内所、公式MAPの窓、迷子／ベビーセンター、応急手当所と、前の広場の傘・長椅子・テント。
 // 公式VR West-01・08・09（開場前の無人時）を、点群実測の方立から解いて寸法にした（平均0.1〜0.2°）。
-// 室内は窓越しに見える範囲だけで、奥行は推定。判読できない文は行の位置だけを示す。
+// 案内所の室内と自動扉、閉館時の札は visitor-west-info.js。ほかの室内は窓越しに見える範囲だけで、奥行は推定。判読できない文は行の位置だけを示す。
 import {serviceKit,frame,line} from './service-kit.js'
 import {rows} from './service-marks.js'
 import {westFront} from './family-centres.js'
+import {westInfo} from './visitor-west-info.js'
 const TAU=2*Math.PI,{cos,sin,PI}=Math
 // 枠の原点は正面の窓の面。u は family-centres.js と同じで、右の翼の外壁は z=-9.08。
 export const place=[-504.5403,-226.1921,.831954,.554844]
@@ -51,7 +52,6 @@ function prints(b){
     c.beginPath();c.arc(180,104,30,0,TAU);c.fill();c.lineCap='round';c.lineWidth=26;c.beginPath();c.moveTo(166,158);c.lineTo(112,214);c.moveTo(194,158);c.lineTo(248,214);c.stroke()
     c.beginPath();c.moveTo(150,142);c.lineTo(210,142);c.lineTo(244,268);c.lineTo(116,268);c.closePath();c.fill();c.fillRect(148,262,24,44);c.fillRect(188,262,24,44)
   })
-  C.close=b.cell(430,316,(c,w,h)=>{c.fillStyle=paper;c.fillRect(0,0,w,h);c.fillStyle='#3c4c55';c.fillRect(20,34,w-40,78);rows(c,54,64,320,1,1,{t:18,color:'#b8c6cc'});line(c,'CLOSE',w/2,180,104,'#4f6877',{weight:700,font:'Arial,sans-serif',width:370});rows(c,60,262,310,1,1,{t:9})})
   C.badge=sheet(445,298,(c,w)=>{c.fillStyle='#5b6266';c.fillRect(205,52,42,62);c.fillRect(190,70,76,18);rows(c,70,168,300,1,1,{t:10});rows(c,96,214,250,1,1,{t:7})})
   C.torn=sheet(445,300,(c,w,h)=>{c.fillStyle='#b7ccd2';c.fillRect(0,0,w,h*.42);rows(c,60,92,290,2,30,{t:9,color:'#6b7e88'});rows(c,60,184,320,3,28,{t:6})})
   C.icons=sheet(317,214,(c)=>{c.fillStyle='#4a4f52';for(const [x,y]of [[92,48],[186,48],[92,130],[186,130]]){c.fillRect(x,y,46,46);c.fillStyle=paper;c.fillRect(x+16,y+14,14,18);c.fillStyle='#4a4f52'}})
@@ -59,7 +59,6 @@ function prints(b){
   C.long=b.cell(464,920,(c,w,h)=>{for(const [y,t]of [[0,290],[300,300],[610,310]]){c.fillStyle='#d9e8ea';c.fillRect(0,y,w,t);rows(c,46,y+40,w-92,5,t/6.6,{t:7,color:'#8fa0a6'})}},.6)
   C.stack=b.cell(484,850,(c,w)=>{for(const [x,y,s,t]of [[0,0,484,300],[0,312,433,238],[0,614,434,236]]){c.fillStyle='#d9e8ea';c.fillRect(x,y,s,t);rows(c,40,y+38,s-80,Math.round(t/60),46,{t:7,color:'#8fa0a6'})}},.6)
   C.sheets=b.cell(970,960,(c)=>{for(const [x,y,s,t]of [[472,0,462,350],[30,376,356,272],[470,350,494,330],[0,626,490,332],[500,668,356,250]]){c.fillStyle='#c9d2d3';c.fillRect(x,y,s,t);c.strokeStyle='#8c9799';c.lineWidth=3;c.strokeRect(x+2,y+2,s-4,t-4);rows(c,x+34,y+34,s-68,Math.round(t/44),36,{t:6,color:'#8b9698'})}},.6)
-  C.strip=b.cell(314,920,(c,w,h)=>{c.fillStyle='#ccd6d8';c.fillRect(0,0,w,h);c.save();c.translate(214,60);c.rotate(PI/2);rows(c,0,0,800,1,1,{t:44,color:'#6d8791'});c.restore()},.5)
   // 外壁の黒い盤。白い細字は判読できない。
   C.plate=b.cell(808,496,(c,w,h)=>{c.fillStyle='#111318';c.fillRect(0,0,w,h);rows(c,44,60,150,1,1,{t:14,color:'#b9bec6'});for(const y of [196,336])rows(c,56,y,420,1,1,{t:6,color:'#6a6f7a'});rows(c,56,424,460,1,1,{t:8,color:'#7a7f8a'});c.fillStyle='#8a8f98';c.fillRect(606,96,44,30);c.fillRect(500,234,60,18);c.fillRect(620,212,70,20)})
   // 応急手当所の印。黒地に白い枠と、丸の中の十字。名称の行は判読できない。
@@ -152,12 +151,13 @@ export function familyWest(meshes,light,mobile){
   bays.forEach((m,k)=>{
     const door=k===0||k===3,n=m.length-1
     pane(m,.023).forEach(([l,r],i)=>{
-      const leaf=door&&(i===2||i===3)
+      const leaf=door&&(i===2||i===3),auto=leaf&&k===0
       // 欄間の内枠。両端だけ太い区画と、すべて太い区画がある。
       if(!door||i===0||i===n-1){
         for(const [a,c]of [[l,l+.055],[r-.055,r]])s.box(a,c,2.155,2.67,-.05,.012,sash);s.box(l+.055,r-.055,2.155,2.21,-.05,.012,sash);s.box(l+.055,r-.055,2.615,2.67,-.05,.012,sash)
         glass(l+.055,r-.055,2.21,2.615,-.03,{mirror:.8,film:.1,tint:0x33383b})
       }else glass(l,r,2.153,2.672,-.03,{mirror:.8,film:.1,tint:0x33383b})
+      if(auto)return
       if(leaf){
         s.box(l,l+.075,.02,2.02,-.045,.02,sash);s.box(r-.075,r,.02,2.02,-.045,.02,sash);s.box(l+.075,r-.075,1.95,2.02,-.045,.02,sash);s.box(l+.075,r-.075,.02,.35,-.045,.02,sash)
         glass(l+.075,r-.075,.35,1.95,-.02,{mirror:.62,film:.12,tint:0x2a2f31})
@@ -167,26 +167,21 @@ export function familyWest(meshes,light,mobile){
   // 扉の取っ手と、自動扉の両脇にある低い柵。
   for(const d of [-1,1])s.box(4.78+d*.055-.012,4.78+d*.055+.012,.9,1.32,.02,.07,0xc2bcb2)
   for(const [l,r]of [[-26.42,-25.35],[-22.8,-21.75]])s.box(l,r,.86,.885,.05,.075,0x9b9da0);for(const u of [-26.42,-25.35,-22.8,-21.75])s.box(u-.012,u+.012,.02,.89,.05,.075,0x9b9da0)
-  // 案内所。左の壁は外が見える窓で、正面から斜めに見ると明るい。
-  room(b,-27.92,-19.7,7,0x55585b,.42,.85)
-  on(1.02,.07,2);for(const [y,h,hex]of [[.32,.95,0x8f979b],[.95,2.0,0xb9c3c7],[2.14,2.58,0xd5dfe4]])q.side(-27.9,y,h,-6.6,-1.6,hex)
-  on(.5,.6);for(let i=0;i<6;i++)q.box(-27.89,-27.82,.1,2.62,-6.6+i*1,-6.54+i*1,0x66625d);q.box(-27.89,-27.82,2.0,2.14,-6.6,-1.6,0x66625d)
-  on(.55,.8);q.box(-26.6,-21.2,.02,1.02,-6.2,-5.6,0x3c3f43);q.box(-26.7,-21.1,1.02,1.06,-6.25,-5.5,0x8d8f90);q.panel(-27.7,-26.95,.28,.86,-.1,0x8e1730)
-  on(1.5,1.7,2);for(const [u,z]of [[-26,-2.2],[-24,-2.2],[-22,-2.2],[-26,-4.6],[-24,-4.6],[-22,-4.6]])q.box(u-.07,u+.07,2.64,2.655,z-.07,z+.07,0xfff1d6)
   // 中央の2室。
-  room(b,-18.7,-11.4,6,0x2c2d31,.34,.8);room(b,-7.9,-.5,6,0x34363a,.36,.8);on(1.6,1.7,2);q.box(-14.9,-13.7,2.6,2.63,-3.2,-3.05,0xffe9c4);q.box(-4.8,-3.6,2.6,2.63,-3.2,-3.05,0xffe9c4)
+  room(b,-18.7,-11.4,6,0x2c2d31,.34,.8);room(b,-7.9,-.5,6,0xcfcecb,.085,.86);on(1.6,1.7,2);q.box(-14.9,-13.7,2.6,2.63,-3.2,-3.05,0xffe9c4);q.box(-4.8,-3.6,2.6,2.63,-3.2,-3.05,0xffe9c4)
   on(.55,.8);q.box(-12.35,-11.8,.42,.47,-1.3,-.75,0x5d4136);q.box(-12.35,-11.8,.47,.95,-1.34,-1.28,0x5d4136);for(const u of [-12.32,-11.86])q.box(u,u+.04,.02,.42,-1.3,-.76,0x33261f)
   for(const [l,r]of [[-4.95,-3.75],[-2.95,-1.75]]){q.box(l,r,.68,.72,-1.5,-.8,0xc3cdca);for(const u of [l+.05,r-.09])q.box(u,u+.04,.02,.68,-1.45,-.85,0x55595b)}
+  // 会場地図を売る部屋。卓の上の地図の束と、壁ぎわの箱。
+  on(.5,.9);for(const [u,n]of [[-4.75,5],[-4.42,7],[-4.09,4],[-2.72,6],[-2.36,7]])for(let i=0;i<n;i++)q.box(u,u+.24,.722+i*.014,.733+i*.014,-1.32+(i%2)*.006,-1.02+(i%2)*.006,i%2?0xe6e9ea:0x3f7fb8,{bottom:false});q.box(-2.1,-1.85,.72,.8,-1.3,-1.05,0x3c4248)
+  for(const [l,r,h]of [[-7.5,-6.95,.42],[-6.9,-6.35,.42],[-7.3,-6.75,.8]])q.box(l,r,h-.38,h,-5.9,-5.45,0xb08a5e)
   // 迷子／ベビーセンター。腰高の青灰色の衝立と奥の灯。
   room(b,1.1,8.45,8,0x3a3f42,.36,.85);on(.62,.85);q.box(1.95,3.12,.05,1.12,-1.35,-1.28,0x59676e);q.box(3.17,3.95,.05,1.12,-1.35,-1.28,0x59676e);q.box(5.2,6.9,.02,.72,-5.4,-4.7,0x3b3532);on(1.7,1.7,2);q.box(7.1,7.55,2.04,2.09,-7.95,-7.88,0xffe2b8)
   // 掲示。公式MAPの見出しはガラスの内側から貼る。
   on(.9,.8);print(C.ver,[-6.8,-6.03,1.79,2.02,-.045],inside);for(const [c,l,r,y]of [['a',-5.86,-5.24,1.63],['b',-5.04,-4.2,1.64],['c',-4.08,-3.415,1.63],['d',-3.27,-2.455,1.715]])print(C[c],[l,r,y,2.02,-.045],inside)
   print(C.badge,[1.493,1.938,1.575,1.872,-.045],inside);print(C.torn,[2.003,2.448,1.574,1.878,-.045],inside);print(C.icons,[2.066,2.383,1.26,1.473,-.045],inside)
-  const tilt=(c,l,r,y,h,z,d)=>print(c,[b.P(l,y-d,z),b.P(r,y+d,z),b.P(r-.02,h+d,z),b.P(l-.02,h-d,z)],inside)
-  tilt(C.close,3.148,3.577,1.285,1.6,-.045,.012);tilt(C.close,-22.737,-22.257,1.23,1.57,-.045,-.014)
   print(C.ban,[6.319,6.537,1.54,1.966,-.045],inside);print(C.torn,[6.54,6.955,1.59,1.865,-.044],inside)
   print(C.stack,[-17.62,-17.127,1.21,2.02,-.045],inside);print(C.long,[-16.657,-16.193,1.135,2.02,-.045],inside);print(C.long,[-12.24,-11.768,1.104,2.02,-.045],inside)
-  print(C.sheets,[-26.33,-25.36,1.077,2.01,-.045],inside);print(C.strip,[-27.69,-27.43,.869,1.792,-.045],inside)
+  print(C.sheets,[-26.33,-25.36,1.077,2.01,-.045],inside)
   on(1,.92);print(C.child,[7.587,7.927,.65,1.945,-.024]);print(C.info,[-21.275,-20.935,.65,1.945,-.024])
   // 外壁の盤、縦の灯、読取り器、床ぎわの見切り。
   on(.9,.55);print(C.plate,[-20.389,-19.581,1.098,1.594,.045]);s.box(-20.394,-19.576,1.093,1.599,0,.043,0x111318);s.box(-18.74,-18.64,1.145,1.232,0,.03,0xb9bcc2)
@@ -204,10 +199,11 @@ export function familyWest(meshes,light,mobile){
   on(.9,.5);print(C.memo,[b.P(8.685,1.311,-.08),b.P(8.685,1.311,-.6),b.P(8.685,1.674,-.6),b.P(8.685,1.674,-.08)])
   benches.forEach((v,i)=>plank(s,v,i<8))
   canopies(b);marquee(b)
-  // 左の側面の窓。外からは映り込みが強い。
+  // 左の側面の窓。室内を通して反対側が見える。
   const [ox,,oz]=b.P(-28.075,0,0);b.aim(frame(ox,oz,-place[3],place[2]))
-  for(let i=0;i<4;i++){const l=-6.577+i*1.25;glass(l,l+1.2,.05,2.025,-.01,{mirror:1.1,film:.2,tint:0x5b6266});glass(l,l+1.2,2.153,2.672,-.01,{mirror:1.1,film:.2,tint:0x5b6266})}
+  for(let i=0;i<4;i++){const l=-6.577+i*1.25;glass(l,l+1.2,.05,2.025,-.01,{mirror:.8,film:.08,tint:0x5b6266});glass(l,l+1.2,2.153,2.672,-.01,{mirror:.8,film:.08,tint:0x5b6266})}
   b.done()
   const far=westFront.far,own=meshes[meshes.length-1]
+  westInfo(meshes,light,mobile)
   if(far){far.visible=false;own.geometry.addEventListener('dispose',()=>{far.visible=true})}
 }
