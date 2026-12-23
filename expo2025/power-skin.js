@@ -1,5 +1,6 @@
 // 電力館。区画共有の立体から電力館の膜を分離。膜の割付は断面と写真による推定。
 import {electricityVisit} from './electricity-visit.js'
+import {electricityLawn} from './electricity-lawn.js'
 import * as T from './lib/three.module.min.js'
 export function powerSkin(meshes,light,renderer){
  const base=meshes.find(m=>m.userData.label==='3-46-0')
@@ -44,7 +45,9 @@ export function powerSkin(meshes,light,renderer){
      float wash=exp(-height*(.803+.098*abs(n.x)))*(.916+.084*cos(atan(faceSide*1.402,edgeU)*34.+.5));
      wash+=.13*exp(-height*3.4);
      float visibleEdge=max(smoothstep(1.1,2.3,-edgeU),1.-smoothstep(8.,14.,faceSide));
-     fixtures=vec3(1.425,.763,.374)*wash*visibleEdge*(.78+.36*abs(n.x));
+     // 夜の実写では裾の光は電球色の白で、六角の一枚ごとに明るさを変えながら3段目まで届く。
+     float leaf=.62+.38*sin(dot(toolNormal,vec3(41.3,27.9,63.7)));
+     fixtures=(vec3(1.38,1.2,.94)*wash+vec3(.36,.3,.235)*exp(-height*.27)*leaf)*visibleEdge*(.78+.36*abs(n.x));
      fixtures+=vec3(.011,.086,.248)*(.28+1.3*abs(n.y)+.18*n.x+.097*n.z);
     `)
  mat.fragmentShader=mat.fragmentShader.replace('gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);',`
@@ -70,9 +73,16 @@ export function powerSkin(meshes,light,renderer){
      metal=mix(skyShade,metal,exposure);
      metal+=.038*up*open*exposure+.043*pow(sat(dot(facet,sun)),12.)*open;
      metal*=.89+.11*smoothstep(.08,.44,P.y);
+     // 立った最下段の六角は、艶消しの面が芝と舗装も拾う。実写では上の段より青みが3割ほど少ない。
+     // 実測面の法線の上向き成分は最下段が約.23、2段目が約.34。
+     float floorward=1.-smoothstep(.235,.35,n.y);
+     metal=mix(metal,dot(metal,vec3(.3,.59,.11))*vec3(1.045,1.005,1.01),.55*floorward);
      result=mix(metal*mix(vec3(1.),vec3(1.02,.83,.74),dusk),result*(.86+.31*up)*mix(vec3(1.),vec3(.676,.968,1.086),smoothstep(.9,3.13,P.y)),max(after,night));
      result*=1.-.28*join;
      result+=line*min(1.,.03/max(.001,fwidth(belt)))*(.075+.13*up)*(1.-.68*night);
+     // 芝に沿う裾は、膜の下端が床から約20cm浮いた暗い隙間に見える。夜は奥の線状灯がのぞく。
+     float hem=(1.-smoothstep(.19,.2+fwidth(P.y),P.y))*(1.-smoothstep(376.,381.,P.x))*(1.-smoothstep(-29.,-27.5,P.z));
+     result=mix(result,mix(vec3(.018,.02,.023),vec3(1.72,1.5,1.16),max(night,smoothstep(.023,.79,after))),hem);
 
     }
     gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);`)
@@ -80,6 +90,10 @@ export function powerSkin(meshes,light,renderer){
  for(const j of remove)I[j+1]=I[j+2]=I[j]
  base.geometry.index.needsUpdate=true;meshes.push(item)
  electricityVisit(meshes,light,item,renderer)
+ // 芝は館内の部品と違い、区画の近景がある間は常に置く。離れても舗装や土に戻らない。
+ const lawn=electricityLawn(light),visit=meshes.electricityView
+ meshes.push(...lawn.meshes)
+ meshes.electricityView=p=>{lawn.update(p);visit?.(p)}
 }
 
 // 実測モデルの緯線ごとに外周長を取り、竣工写真から読んだ交互のずれと面幅で

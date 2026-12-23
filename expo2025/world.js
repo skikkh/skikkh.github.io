@@ -43,6 +43,7 @@ import {luxFrame,luxRoof} from './lux-frame.js'
 import {angolaSide} from './angola-side.js'
 import {cellCourt} from './cell-court.js'
 import {kuraFront} from './kura-front.js'
+import {arenaBack,arenaBackLevel} from './arena-back.js'
 import {nepalVisit} from './nepal-visit.js'
 import {nepalCourt} from './nepal-court.js'
 import {courtRibbon} from './court-ribbon.js'
@@ -265,6 +266,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const applyNomo=nomoCues(low)
   maltaDisplay(low,light,false)
   kuraFront(low,light,false)
+  arenaBack(low,light,false)
   southSlips(low,light,false)
   const groups=Object.keys(db).map(key=>({
     key,lo:low.filter(m=>m.userData.group===+key),
@@ -320,7 +322,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const eastInner=await eastStage(scene,light,ring,mobile)
   const hill=jellyHill(light)
   const originalGround=terrainMap.park.ground
-  terrainMap.ground=terrainMap.park.ground=(x,z)=>sumitomoHall.level(x,z)??eastInner.level(x,z)??hill.level(x,z)??originalGround(x,z)
+  terrainMap.ground=terrainMap.park.ground=(x,z)=>sumitomoHall.level(x,z)??eastInner.level(x,z)??hill.level(x,z)??arenaBackLevel(x,z)??originalGround(x,z)
   const crossings=ringCrossings(scene,light,terrainMap.ground)
   const tactiles=tactile(scene,light,terrainMap.ground,mobile,terrainMap)
   island(scene,light,terrainMap.park)
@@ -417,6 +419,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     }
     groups.sort((a,b)=>a.d-b.d)
   }
+  const dropDetail=meshes=>freeMeshes(meshes,renderer,new Set(Object.values(light.uniforms)))
   function unload(g){
     halls.release(g.key)
     g.hi.indonesia?.release()
@@ -427,7 +430,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='5')turkiye.group.visible=false
     if(g.key==='60')refund.group.visible=false
     if(g.key==='4')craft.active=false
-    freeMeshes(g.hi,renderer);g.hi=null;g.lo.forEach(m=>m.visible=true)
+    dropDetail(g.hi);g.hi=null;g.lo.forEach(m=>m.visible=true)
     lastShadow=-10
   }
   const serviceGroups=new Set(['0','1','44','55'])
@@ -480,6 +483,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     groupRoofs(g.key,meshes,light)
     marketBays(g.key,meshes,light)
     eventWalls(g.key,meshes,light)
+    if(g.key==='27')arenaBack(meshes,light)
     if(g.key==='11')nepalCourt(meshes,light)
     if(g.key==='11')courtRibbon(meshes,light)
     if(g.key==='66')dialogueEntry(meshes,light)
@@ -606,17 +610,17 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
           await entries.cloth.get(g.key).prepareCloth(signal,mobile?transfer:null)
         if(signal.aborted||!selected.includes(g)){
           if(meshes.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
-          freeMeshes(meshes,renderer);continue
+          dropDetail(meshes);continue
         }
         const singaporeVisit=g.key==='76'?(await import('./singapore-visit.js')).singaporeVisit:null
-        if(singaporeVisit&&(signal.aborted||!selected.includes(g))){freeMeshes(meshes,renderer);continue}
+        if(singaporeVisit&&(signal.aborted||!selected.includes(g))){dropDetail(meshes);continue}
         const studios=g.key==='61'?(await import('./satellite-studios.js')).satelliteStudios:g.key==='88'?(await import('./satellite-west.js')).satelliteWest:null
         const visitorServices=serviceGroups.has(g.key)?(await import('./visitor-services.js')).visitorServices:null
         const pendingHalls=halls.prepare(g.key)
         const hallModules=pendingHalls&&await pendingHalls
         if((hallModules||studios||visitorServices)&&(signal.aborted||!selected.includes(g))){
           if(meshes.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
-          freeMeshes(meshes,renderer);continue
+          dropDetail(meshes);continue
         }
         install(g,meshes,gateLight,italia,singaporeVisit,hallModules,studios,visitorServices)
         // 近景のプログラムと画像の準備が済むまで遠景を残す。差し替えた瞬間に描画が止まらないようにする。
@@ -628,7 +632,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       }catch(error){
         halls.release(g.key)
         if(meshes?.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
-        if(meshes)freeMeshes(meshes,renderer)
+        if(meshes)dropDetail(meshes)
         if(signal.aborted)continue
         if(film||g.frVisit)throw error
         g.retries=(g.retries||0)+1
@@ -738,6 +742,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     drinks.update(camera.position)
     byGroup['11']?.hi?.luxShops?.(camera.position)
     for(const k of ['44','84','61','46'])byGroup[k]?.hi?.convenience?.(camera.position)
+    byGroup['27']?.hi?.kuraView?.(camera.position,mobile,renderer)
     pergola.update(camera.position)
     westPlay.update(camera.position,seconds)
     schoolTents.update(camera.position)

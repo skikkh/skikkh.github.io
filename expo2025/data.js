@@ -1,6 +1,6 @@
 import {taxiNorth} from './taxi-stand-access.js'
 import {eastApron,approachHeight} from './bus-east-access.js'
-import {releaseChildren} from './detail-assets.js'
+import {releaseChildren,visitStart,recordVisit,watchVisit} from './detail-assets.js'
 import {iceBlock} from './cool-spot-interior.js'
 import {discardBuffer} from './static-memory.js'
 import {volumeTexture} from './volume-layers.js'
@@ -110,6 +110,7 @@ async function loadTexture(name,repeat,signal,upload,t=new T.Texture()){
     check(signal)
     await decode(blob,name,signal,t)
     try{
+      managed.add(t)
       t.flipY=false
       t.anisotropy=repeat?8:4
       if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping
@@ -124,6 +125,8 @@ async function loadTexture(name,repeat,signal,upload,t=new T.Texture()){
   decodeQueue=run.then(()=>{},()=>{})
   return run
 }
+// 名前で管理し releaseTexture が返す画像。区画の後始末ではこの表の画像に触れない。
+const managed=new WeakSet()
 const cache=new Map()
 export function texture(name,repeat=false,signal,upload){
   if(held.has(name))hurry()
@@ -163,7 +166,7 @@ export async function loadMeshes(name,material,signal,upload){
   const uint=()=>{i+=4;return data.getUint32(i-4,true)}
   const float=()=>{i+=4;return data.getFloat32(i-4,true)}
   check(signal)
-  const parts=[]
+  const parts=[],start=visitStart()
   while(i<raw.byteLength){
     const group=uint(),n=uint(),count=uint(),len=uint()
     const min=Array.from({length:5},float),range=Array.from({length:5},float)
@@ -218,6 +221,7 @@ export async function loadMeshes(name,material,signal,upload){
       m.userData={group,label}
       built.push(m)
     }
+    recordVisit(built,start)
     return built
   }catch(error){
     for(const m of built)m.material.dispose()
@@ -231,7 +235,9 @@ export function releaseTexture(label,job=cache.get(label)){
   cache.delete(label)
   job.then(releaseImage,()=>{})
 }
-export function freeMeshes(meshes,renderer){
+// common は全体の照明が共有する uniform の集まり。
+export function freeMeshes(meshes,renderer,common){
+  const release=watchVisit(meshes,renderer,common,managed)
   for(const m of meshes){
     releaseChildren(m,renderer)
     m.removeFromParent()
@@ -240,6 +246,7 @@ export function freeMeshes(meshes,renderer){
     else m.material.dispose()
     if(m.userData.label&&m.userData.label!=='3-31-1')releaseTexture(m.userData.label)
   }
+  release()
 }
 export async function terrain(){
   const [data,ext,park]=await Promise.all([unpack('nav-blocks'),unpack('west'),relief(unpack)])

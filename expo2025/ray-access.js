@@ -1,4 +1,5 @@
 import {rayGardenLevel} from './ray-garden-way.js'
+import {southStageAccess} from './south-stage-way.js'
 // 一階の半開放ホールと階段上を分ける。階下を歩いても上階へ吸い上げない。
 import {rayLevel} from './ray-steps.js'
 import {apron,chairAt,columns,counterWall,deck,furniture,island,lip,monitors,nearTable,plan,railPosts,roomFloor,seaAt,stageSteps,terraceAt,upper,wallEast,wallNorth,wallSouth} from './ray-plan.js'
@@ -24,6 +25,8 @@ export function rayAccess(x,z,eye){
  const w=-.46656664*(x-286.008)-.88448605*(z-253.556),v=w-.06235*u
  const ramp=rayGardenLevel(u,v,eye)
  if(ramp!==undefined)return ramp
+ const stage=southStageAccess(x,z,eye)
+ if(stage!==undefined)return stage
  if(u>2.5&&u<34&&v>-12&&v<27){
   const s=(u-12.7)*c-(w-23.5)*d,t=(u-12.7)*d+(w-23.5)*c
   // 上階。階段の上端から先は建物の軸 (a,b) へ移り、ガラス面の両開き戸だけを通す。

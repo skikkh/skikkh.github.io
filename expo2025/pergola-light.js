@@ -3,17 +3,19 @@
 // A・B・C・Rは2枚の視線が1〜8cmで交わる。T・Zは1枚の視線と盛土面の交点。
 // Uは1枚に写る照り上げられた樹木の方向と、平面図の植え込みの交点で、位置の確度が最も低い。
 import * as T from './lib/three.module.min.js'
+import {posts} from './measured-stone.js'
 const C=Math.cos(.574),S=Math.sin(.574)
 export const place=(i,j)=>[-238+C*i-S*j,-322+S*i+C*j]
-// 局所 i,j（m）。rise は盛土から灯体の中心、aim は照射先の局所 i,j と高さ。
+// 局所 i,j（m）。lens は b6/b7 の発光点の三角測量高。単眼の rise は盛土からの高さ。
+// aim は照射先の推定値。A・B は水際の斜めの吊り列、C は柱6下部。T は b5 の舗装の光だまり。
 // 灯体の型番、照射角、光束は資料に記載がない。power と narrow は写真の明るさの比から合わせた値。
 // wash は葉、土、舗装など共有材質へ届ける分。舗装を直接照らすTは写真でも足元が最も明るい。
 export const spots=[
-  {name:'A',at:[42.23,31.76],rise:.29,aim:[41.3,28.4,6.4],power:13,narrow:4,wash:.85,reach:5.2,views:2},
-  {name:'B',at:[38.76,31.47],rise:.27,aim:[38.1,28.2,6.4],power:13,narrow:4,wash:.85,reach:5.2,views:2},
-  {name:'C',at:[37.16,30.29],rise:.31,aim:[39.5,28.3,2.6],power:4.2,narrow:3,wash:.5,reach:4.1,views:2},
-  {name:'R',at:[40.14,20.65],rise:.42,aim:[36.2,16,3.7],power:13,narrow:4.5,wash:.8,reach:5.2,views:2},
-  {name:'T',at:[12.2,19.4],rise:.23,aim:[9.1,21.3,3.4],power:11,narrow:4,wash:1.35,reach:5.2,views:1},
+  {name:'A',at:[42.23,31.76],lens:.66,aim:[42.25,30.57,3.10],power:4.4,narrow:4,wash:.78,reach:5.2,views:2},
+  {name:'B',at:[38.76,31.47],lens:.58,aim:[40.08,30.40,3.10],power:5.1,narrow:4,wash:.78,reach:5.2,views:2},
+  {name:'C',at:[37.16,30.29],lens:.65,aim:[39.576,28.098,.19],power:5.8,narrow:26,wash:.5,reach:4.1,views:2},
+  {name:'R',at:[40.14,20.65],lens:.94,aim:[36.2,16,3.7],power:13,narrow:4.5,wash:.8,reach:5.2,views:2},
+  {name:'T',at:[12.2,19.4],rise:.23,aim:[13.4,19.74,.02],power:2.9,narrow:7,wash:.69,reach:3.6,views:1},
   {name:'Z',at:[47,31.2],rise:.33,aim:[48.9,31.2,3.6],power:12,narrow:4,wash:.7,reach:5.2,views:1},
   {name:'U',at:[30.6,16.4],rise:.25,aim:[30.3,17.1,3.4],power:8,narrow:3,wash:1.1,reach:5.2,views:1}
 ]
@@ -29,8 +31,10 @@ const f=v=>{const s=v.toFixed(4);return s.includes('.')?s:s+'.'}
 const v4=a=>`vec4(${a.map(f).join(',')})`
 export function mounted(ground){
   return spots.map(s=>{
-    const [x,z]=place(...s.at),[u,v]=place(s.aim[0],s.aim[1]),soil=ground(x,z),y=soil+s.rise
-    return {...s,soil,p:[x,y,z],d:new T.Vector3(u-x,s.aim[2]-y,v-z).normalize().toArray()}
+    const [x,z]=place(...s.at),[u,v]=place(s.aim[0],s.aim[1]),y=s.lens??(ground(x,z)+s.rise)
+    const d=new T.Vector3(u-x,s.aim[2]-y,v-z).normalize(),face=[x,y,z]
+    const p=new T.Vector3(...face).addScaledVector(d,-.0455).toArray(),soil=ground(p[0],p[2])
+    return {...s,soil,rise:p[1]-soil,p,face,d:d.toArray()}
   })
 }
 // 隣の吊り石が隠す光を組立時に測量頂点ごとに見積もる。局所座標、単位 mm。
@@ -70,9 +74,12 @@ export function stoneAccess(pos,stones){
 // 石、柱、金物、網、床で共通に使う照度。1で素材の表示色になる単位。
 export function glow(lamps){
   const n=lamps.length
+  const [i,j,r]=posts[6],foot=place(.001*i,.001*j)
   return `
-const vec4 pgLamp[${n}]=vec4[${n}](${lamps.map(l=>v4([...l.p,l.power])).join(',')});
+const vec4 pgLamp[${n}]=vec4[${n}](${lamps.map(l=>v4([...l.face,l.power])).join(',')});
 const vec4 pgAim[${n}]=vec4[${n}](${lamps.map(l=>v4([...l.d,l.narrow])).join(',')});
+const vec2 pgFoot=vec2(${foot.map(f).join(',')});
+const float pgRadius=${f(.001*r)};
 // 長い帯状の発光面。q=(発光面へ向く成分,上向き成分)。面から見える仰角だけを積分する。
 float pgStrip(vec2 q,float d,float y,float low,float high,float side){
   float turn=atan(q.y,q.x+(abs(q.x)+abs(q.y)<1e-5?1e-5:0.)),size=length(q);
@@ -109,7 +116,14 @@ vec3 pgSpots(vec3 p,vec3 n){
     float q=dot(l,l)+.05;
     vec3 u=l*inversesqrt(q);
     float cone=pow(max(0.,-dot(u,pgAim[i].xyz)),pgAim[i].w)+.035;
-    e+=pgLamp[i].w*cone*max(0.,.1+.9*dot(n,u))/q;
+    // 水際の光が柱6を貫かないよう、光源までの線分の最近点で遮蔽を判定。
+    float visible=1.;
+    if(i<3&&p.y<7.){
+      vec2 toFoot=pgFoot-p.xz;
+      float t=clamp(dot(l.xz,toFoot)/max(.0001,dot(l.xz,l.xz)),0.,1.);
+      visible=smoothstep(pgRadius-.06,pgRadius,length(toFoot-l.xz*t));
+    }
+    e+=pgLamp[i].w*cone*max(0.,.1+.9*dot(n,u))*visible/q;
   }
   return vec3(1.,.67,.32)*e;
 }
@@ -124,9 +138,16 @@ vec3 pgStone(vec3 p,vec3 n,vec2 access,float twilight){
   float outer=max(0.,dot(radial,n.xz));
   float sky=access.y*clamp(.84*outer+.64*n.y,0.,1.);
   vec3 skyColor=vec3(.024,.030,.044)+twilight*vec3(.090,.113,.155);
+  // b5 で空に開いた外向きの割れ面。低い仰角から届く青い光は内側や真下には足さない。
+  float horizon=access.y*max(0.,outer+.22*min(n.y,0.));
   vec3 spots=pgSpots(p,n);
   vec3 ring=pgRing(p,n,side)*mix(.30,1.,access.x);
-  return ring+pgWindows(p,n)+spots+vec3(.030,.017,.0075)+skyColor*sky;
+  // ガラス面から舗装へ出た光の照り返し。2室の外周付近で下を向く石だけが受ける。
+  float apron=0.;
+  ${rooms.map(r=>{const [x,z]=place(...r.centre)
+    return `apron+=1.-smoothstep(0.,8.,abs(length(p.xz-vec2(${f(x)},${f(z)}))-${f(r.radius)}));`}).join('\n  ')}
+  vec3 bounce=vec3(.048,.038,.024)*apron*max(0.,-n.y)/(1.+.055*p.y*p.y);
+  return ring+pgWindows(p,n)+spots+vec3(.030,.017,.0075)+skyColor*sky+vec3(.023,.033,.047)*horizon+bounce;
 }
 float pgTri(vec3 q,vec3 w){
   return texture2D(grain,q.zy).r*w.x+texture2D(grain,q.xz).r*w.y+texture2D(grain,q.xy).r*w.z;
@@ -185,10 +206,10 @@ function fixtures(lamps,light,chunk){
   }
   const tube=new T.CylinderGeometry(1,1,1,20),shade=new T.CylinderGeometry(1,1,1,20,1,true),box=new T.BoxGeometry()
   const lens=new T.InstancedMesh(new T.CircleGeometry(1,24).rotateX(-Math.PI/2),new T.ShaderMaterial({
-    side:T.DoubleSide,uniforms:{night:light.uniforms.night,after:light.uniforms.after},
+    side:T.FrontSide,uniforms:{night:light.uniforms.night,after:light.uniforms.after},
     vertexShader:`varying vec2 q;varying float facing;
       void main(){q=position.xz;vec4 w=modelMatrix*instanceMatrix*vec4(position,1.);
-        facing=abs(dot(normalize(mat3(instanceMatrix)*vec3(0.,1.,0.)),normalize(cameraPosition-w.xyz)));
+        facing=max(0.,dot(normalize(mat3(instanceMatrix)*vec3(0.,1.,0.)),normalize(cameraPosition-w.xyz)));
         gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader:`uniform float night,after;varying vec2 q;varying float facing;
       void main(){${dusk}float r=length(q);
@@ -200,11 +221,15 @@ function fixtures(lamps,light,chunk){
   lamps.forEach((l,k)=>{
     const d=new T.Vector3().fromArray(l.d),at=new T.Vector3().fromArray(l.p),q=new T.Quaternion().setFromUnitVectors(up,d)
     const part=(geo,along,r,h)=>add(geo,new T.Matrix4().compose(at.clone().addScaledVector(d,along),q,new T.Vector3(r,h,r)))
-    part(tube,-.012,.044,.112);part(tube,-.079,.034,.03);part(shade,.062,.0465,.048)
-    lens.setMatrixAt(k,new T.Matrix4().compose(at.clone().addScaledVector(d,.0455),q,new T.Vector3(.0415,1,.0415)))
+    part(tube,-.012,.044,.112);part(tube,-.079,.034,.03)
+    // b6・b7 では水際3灯の発光面が斜めから見える。中心を隠さない浅い縁を使う。
+    if(l.name==='A'||l.name==='B'||l.name==='C')part(shade,.040,.0465,.022)
+    else part(shade,.062,.0465,.048)
+    lens.setMatrixAt(k,new T.Matrix4().compose(new T.Vector3(...l.face),q,new T.Vector3(.0415,1,.0415)))
     // 杭は盛土の下まで。金具は筒の両脇で軸を受ける。
     const stake=l.rise+.09,across=new T.Vector3().crossVectors(d,up).normalize(),turn=new T.Matrix4().makeBasis(across,up,new T.Vector3().crossVectors(across,up))
     add(tube,new T.Matrix4().makeScale(.011,stake,.011).setPosition(at.x,at.y-stake/2-.045,at.z))
+    add(tube,new T.Matrix4().compose(at,new T.Quaternion().setFromUnitVectors(up,across),new T.Vector3(.007,.111,.007)))
     for(const s of [-1,1])add(box,turn.clone().multiply(new T.Matrix4().makeScale(.005,.066,.021)).setPosition(at.x+across.x*s*.05,at.y-.027,at.z+across.z*s*.05))
     add(box,turn.clone().multiply(new T.Matrix4().makeScale(.105,.005,.021)).setPosition(at.x,at.y-.059,at.z))
   })
@@ -262,6 +287,7 @@ function floorLight(light,ground,chunk){
         vec2 l=vec2(dot(q,vec2(${f(C)},${f(S)})),dot(q,vec2(${f(-S)},${f(C)})));
         vec2 edge=smoothstep(vec2(4.,8.4),vec2(9.,11.4),l)*(1.-smoothstep(vec2(54.,33.),vec2(60.,38.4),l));
         vec3 n=normalize(N),e=1.5*pgRing(P,n,0.)+2.4*pgWindows(P,n);
+        e*=smoothstep(pgRadius,pgRadius+.12,length(P.xz-pgFoot));
         vec3 b=vec3(.46,.46,.46)*(1.+.42*(texture2D(grain,P.xz*1.08).r-.4655))*sqrt(e);
         // 加算合成なので、既にある夜の床の明るさ（約.09）との二乗和になる分だけを足す。
         gl_FragColor=vec4((sqrt(b*b+.0081)-.09)*edge.x*edge.y*on,1.);
@@ -276,9 +302,9 @@ export function pergolaLamps(scene,light,ground,chunk,lamps){
   const g=new T.Group()
   g.name='休憩所2・石のパーゴラの照明'
   for(const l of lamps){
-    const [x,y,z]=l.p,[u,v,w]=l.d
-    // 足元の葉と舗装へ届く分だけを既存の仕組みに登録する。
-    light.rig.line([x+u*.05,y+v*.05,z+w*.05],[x+u*.09,y+v*.09,z+w*.09],[2.4,1.42,.66].map(c=>c*l.wash),l.reach,.4)
+    const [x,y,z]=l.face,[u,v,w]=l.d
+    // 共有の葉・舗装にも器具の向きを渡し、背後に丸い光だまりを作らない。
+    light.rig.line(l.face,[x+u*.04,y+v*.04,z+w*.04],[2.4,1.42,.66].map(c=>c*l.wash),l.reach,.4,0,l.d)
   }
   const small=[...fixtures(lamps,light,chunk),downlights(light)],floor=floorLight(light,ground,chunk)
   g.add(floor,...small)

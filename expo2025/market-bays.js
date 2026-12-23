@@ -1,11 +1,11 @@
-// 169、くら寿司・団体休憩所側。元の上部標章と端部、反対側の入口は維持。
-// 圧縮後の三角形2枚を照合し、標章の矩形だけ元のUVで残す。軒下の壁は実測の奥行差で後退。
+// 169、くら寿司・団体休憩所側。元の焼き込み2枚を外し、軒と実測の奥行差で後退した壁を作る。
+// 立体の標章、QR状の菱、上端の見切りは四面共通の kura-front.js が置く。
 import * as T from './lib/three.module.min.js'
 const X=-728.809,Z=-524.317,dx=-.55555464,dz=.83148003
 const eave=4.405,edge=11.154,wall=edge-.72,half=20.383
-const mark=[.56,1.91,5.35,6.69],top=7.25
+const top=7.25
 function recess(g){
-  const p=g.attributes.position,ix=g.index.array,cut=[],corners=new Map()
+  const p=g.attributes.position,ix=g.index.array,cut=[],seen=new Set()
   function corner(i){
     const x=p.getX(i)-X,z=p.getZ(i)-Z
     const u=x*dx+z*dz,v=z*dx-x*dz,h=p.getY(i)
@@ -13,32 +13,15 @@ function recess(g){
     return (h>0?2:0)+(u>0?1:0)
   }
   for(let j=0;j<ix.length;j+=3){
-    const ids=[ix[j],ix[j+1],ix[j+2]],c=ids.map(corner)
+    if(ix[j]===ix[j+1])continue
+    const c=[corner(ix[j]),corner(ix[j+1]),corner(ix[j+2])]
     if(c.includes(undefined)||new Set(c).size!==3)continue
     cut.push(j)
-    c.forEach((k,i)=>corners.set(k,ids[i]))
+    for(const k of c)seen.add(k)
   }
-  if(cut.length!==2||corners.size!==4)return false
-  const [a,b,l,h]=mark,rect=[[a,l],[b,l],[a,h],[b,h]]
-  for(const [name,attr] of Object.entries(g.attributes)){
-    const n=attr.itemSize,v=attr.array,data=new v.constructor(v.length+n*4)
-    data.set(v)
-    let i=v.length
-    for(const [u,y] of rect){
-      if(name==='position'){
-        data.set([X+dx*u-dz*edge,y,Z+dz*u+dx*edge],i)
-        i+=3
-      }else for(let j=0;j<n;j++){
-        const value=k=>v[corners.get(k)*n+j],t=(u+half)/(half*2),r=(y+.025)/(top+.025)
-        data[i++]=name==='venue'?value(0):(value(0)*(1-t)+value(1)*t)*(1-r)+(value(2)*(1-t)+value(3)*t)*r
-      }
-    }
-    g.setAttribute(name,new T.BufferAttribute(data,n,attr.normalized))
-  }
-  const index=Array.from(ix),n=p.count
-  index.splice(cut[0],3,n,n+1,n+2)
-  index.splice(cut[1],3,n+2,n+1,n+3)
-  g.setIndex(index)
+  if(cut.length!==2||seen.size!==4)return false
+  for(const j of cut)ix[j+1]=ix[j+2]=ix[j]
+  g.index.needsUpdate=true
   return true
 }
 export function marketBays(key,meshes,light){
@@ -64,12 +47,7 @@ export function marketBays(key,meshes,light){
     for(const x of [a,b])quad([x,l,z],[x,l,w],[x,h,w],[x,h,z],col)
     for(const y of [l,h])quad([a,y,z],[b,y,z],[b,y,w],[a,y,w],col)
   }
-  // 元写真の窓の残像が軒先の白面に重ならないよう標章の四方を実体化。
-  const [left,right,low,high]=mark
-  front(-half,half,eave,low,edge,lime)
-  front(-half,half,high,top,edge,lime)
-  front(-half,left,low,high,edge,lime)
-  front(right,half,low,high,edge,lime)
+  front(-half,half,eave,top,edge,lime)
   // 庇下面から壁まで。高窓の反射と白い閉鎖面で桟の見付けを分ける。
   quad([-half,eave,wall],[half,eave,wall],[half,eave,edge],[-half,eave,edge],0xd9d4d0)
   front(-half,half,-.026,eave,wall,lime)
@@ -94,7 +72,7 @@ export function marketBays(key,meshes,light){
     }
   }
   // Kaze-34 の軒下。フードの半円形の開口を下に向け、壁まで戻す。
-  for(const x of [4.81,6.54,7.96,8.54,17.16,17.81]){
+  for(const x of [-19,-18.35,-17.87,-17.36,-16.03,4.81,6.54,7.96,8.54,17.16,17.81]){
     const rim=(k,t)=>{
       const angle=k*Math.PI/12
       return [x+.139*Math.cos(angle),3.57+.31*t+.023*t*Math.sin(angle),wall+.185*(1-t)*Math.sin(angle)]
@@ -104,8 +82,8 @@ export function marketBays(key,meshes,light){
       face([x,3.57,wall],rim(i,0),rim(i+1,0),0x39383a)
     }
   }
-  // 有効長40mで約74周期。上下端と端部の菱形は見切りで切る。
-  const pitch=.54,d=.218
+  // 正面と同じ周期。右端の菱の中心から数え、上下端は菱の中心で切る。
+  const pitch=.542,span=(half-.06)*2/75,d=.213,foot=.09,crown=foot+pitch*2.5
   function clip(poly,k,val,s){
     const next=[]
     for(let j=0;j<poly.length;j++){
@@ -116,21 +94,24 @@ export function marketBays(key,meshes,light){
     }
     return next
   }
-  trim(-half,half,.072,1.473,wall,wall+.02,0xf9f7f5)
+  trim(-half,half,-.024,1.488,wall,wall+.02,0xf9f7f5)
+  trim(-half,half,crown,1.485,wall+.02,wall+.044,0xfaf8f6)
   for(let j=0;j<=5;j++)for(let k=-1;k<77;k++){
-    const x=-half+(k+(j%2)*.5)*pitch,y=.097+j*pitch/2,z=wall+.031
+    const x=half-.06-(k+(j%2)*.5)*span,y=foot+j*pitch/2,z=wall+.031
+    // QR状の濃淡になる七枚は kura-front.js の札に譲る。
+    if(j===4&&[2,12,23,35,46,58,71].includes(k))continue
     let poly=[[x-d,y,z],[x,y-d,z],[x+d,y,z],[x,y+d,z]]
-    for(const args of [[0,-half+.029,1],[0,half-.029,-1],[1,.097,1],[1,1.447,-1]])poly=clip(poly,...args)
+    for(const args of [[0,-half+.06,1],[0,half-.06,-1],[1,foot,1],[1,crown,-1]])poly=clip(poly,...args)
     for(let i=2;i<poly.length;i++)face(poly[0],poly[i-1],poly[i],porcelain)
     for(let i=0;i<poly.length;i++){
       const a=poly[i],b=poly[(i+1)%poly.length]
       quad(a,b,[b[0],b[1],wall+.02],[a[0],a[1],wall+.02],0x484651)
     }
   }
-  // 縦樋。端部は目視できる範囲に限定する。
-  for(const x of [-13.33,-7.82,-1.90,3.68,9.05,15.46,20.14]){
+  // 縦樋。太い竪樋と、脇に添う細い管。
+  for(const [x,thick]of [[-19.3,1],[-13.95,.55],[-13.33,1],[-8.35,.55],[-7.82,1],[-1.90,1],[3.68,1],[4.2,.55],[9.05,1],[15.46,1],[20.14,1]]){
     function tube(a,b,r,col){
-      const point=(i,y)=>[x+r*Math.sin(i*Math.PI/6),y,wall+.112+r*Math.cos(i*Math.PI/6)]
+      const point=(i,y)=>[x+r*thick*Math.sin(i*Math.PI/6),y,wall+.112+r*thick*Math.cos(i*Math.PI/6)]
       for(let j=0;j<12;j++)quad(point(j,a),point(j+1,a),point(j+1,b),point(j,b),col)
     }
     tube(-.025,eave,.071,lime)
@@ -143,7 +124,8 @@ export function marketBays(key,meshes,light){
   geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
   geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
   geo.computeVertexNormals()
-  const obj=new T.Mesh(geo,light.material(9,null,[1,1,1],true))
+  // 種別9は会場ゲートの灯具に照らされ、灯りの無い裏壁まで夜に光るので使わない。
+  const obj=new T.Mesh(geo,light.material(14,null,[1.06,1.06,1.06],true))
   obj.name='くら寿司・休憩所側'
   obj.position.set(X,0,Z);obj.rotation.y=Math.atan2(-dz,dx)
   meshes.push(obj)

@@ -99,7 +99,27 @@ export function rockDetails(kit,scene){
     }
   }
   if(removed)washing(.336,5.334,1,0,2.218,3,true)
-  washing(3.106,-3.342,0,-1,1.606,2,false)
+  stoneWash()
+  // 残念石Aと石Bの間の洗面。焼いた黒い板の箱に、丸い置き鉢と背の高い水栓が二組。台の高さ・鉢・水栓・板の継ぎ目はTOTO写真b05の視線から求めた。両端は石に隠れる。
+  function stoneWash(){
+    const u=3.106,v0=-3.88,v1=-2.16,top=.835
+    strip(at(u,v0),at(u,v1),0,top-.042,.56,0x3b3b3d,'普通',true)
+    strip(at(u,v0),at(u,v1),top-.042,top-.024,.585,0x29292b,'普通')
+    strip(at(u,v0),at(u,v1),top-.024,top-.018,.560,0x111112,'普通')
+    strip(at(u,v0),at(u,v1),top-.018,top,.60,0x303032,'普通')
+    // 東側の板の継ぎ目
+    strip(at(u+.281,-2.529),at(u+.281,-2.523),.02,top-.044,.004,0x1b1b1c,'普通')
+    for(const v of [-2.922,-3.602]){
+      const steel=0x3a3835
+      const ring=(r,y)=>Array.from({length:32},(_,n)=>point(u+r*Math.cos(n*Math.PI/16),y,v+r*Math.sin(n*Math.PI/16)))
+      pottery([ring(.118,top),ring(.128,top+.010),ring(.139,top+.040),ring(.133,top+.041),ring(.116,top+.014),ring(.020,top+.008)],0x232325)
+      pipe(point(u,top+.006,v),point(u,top+.010,v),.020,0x111111)
+      pipe(point(u+.19,top,v),point(u+.19,1.100,v),.0185,steel,'普通',16)
+      pipe(point(u+.19,top,v),point(u+.19,top+.008,v),.027,steel,'普通',16)
+      pipe(point(u+.19,1.080,v),point(u+.055,1.066,v),.0115,steel,'普通',12)
+      pipe(point(u+.20,1.102,v),point(u+.13,1.112,v),.006,steel,'普通',8)
+    }
+  }
   return (x,z)=>{
     if(x< -230||x> -221||z<82||z>89)return false
     const [u,v]=from(x,z)

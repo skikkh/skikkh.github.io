@@ -2,6 +2,7 @@
 // 局所座標は各正面の壁面を奥行 0 とした m。入口ごとの手前幅・奥行は会期中点群の断面。
 import {workbench} from './facility-kit.js'
 import {plan,elevation,finish} from './gate-room-kit.js'
+import {plaza} from './w55-plaza.js'
 const runs=[
   {id:'W63',group:26,origin:[-579,-446,33.7],axis:0,plane:-5.42,sign:1,l:-28.36,r:28.92,
    eave:-.936,cap:3.891,head:3.64,opening:2.17,
@@ -30,26 +31,21 @@ function setup(o){
   function replaces(x,y,z){
     if(!near(x,z)||y>o.cap+.04||y<-.11)return false
     const [u,d]=local(x,z)
-    // W55 では既存のパラペット内側がひさしの前へ突き出していた。
-    if(o.id==='W55'&&u> -14.03&&u<24.06&&y>3.685&&Math.abs(d+.597)<.053)return true
+    // W55 は翼棟を含むL字の外形を、正面・側面・背面・屋上とも立体の外装へ置き換える。
+    if(o.id==='W55')return plaza.outline(u,d)
     return u>o.l-.08&&u<o.r+.08&&Math.abs(d-o.eave)<.075
   }
   function build(scene,light,ground){
+    if(o.id==='W55')return plaza.build({o,pos,local,near},scene,light,ground)
     const kit=workbench(scene,light,'トイレ入口 '+o.id,X,Z,46,ground)
     const {side,front}=elevation(kit,{pos})
     const {l,r,head,cap,eave,opening}=o
-    const color=o.id==='W63'?0x645e5c:o.id==='W55'?0x686566:0x897d70
+    const color=o.id==='W63'?0x645e5c:0x897d70
     const frame=0x817972
     // 上端の出と両端を既存の屋根・妻面へ接続する。
     for(const x of [l+.048,r-.048])side(x,eave,.015,null,head,color,.096,'外壁')
-    if(o.id==='W55'){
-      front(l,r,-.196,head,cap,0x676362,.546)
-      front(l,r,-.681,cap-.042,cap,0x625c58,.436)
-      for(const x of [l+.048,r-.048])side(x,eave,-.467,head,cap,color,.096,'外壁')
-    }else{
-      // E45 上方にある一段奥の外壁は既存のまま。
-      front(l,r,(eave+.114)/2,head,cap,0x6a635f,.114-eave)
-    }
+    // E45 上方にある一段奥の外壁は既存のまま。
+    front(l,r,(eave+.114)/2,head,cap,0x6a635f,.114-eave)
     front(l,r,.061,opening,head,color,.122)
     let at=l
     for(const [a,b,d,left,right,back] of o.mouths){
@@ -96,6 +92,8 @@ function setup(o){
   function vertical(p,i,j,k){
     return Math.max(p.getY(i),p.getY(j),p.getY(k))-Math.min(p.getY(i),p.getY(j),p.getY(k))>.34
   }
-  return {groups:[o.group],replaces,vertical,build}
+  // W55 は屋上の水平面も外す。地盤と重なる床の面だけは残す。
+  const above=(p,i,j,k)=>Math.max(p.getY(i),p.getY(j),p.getY(k))>.12
+  return {groups:[o.group],replaces,vertical:o.id==='W55'?above:vertical,build}
 }
 export const serviceEntries=runs.map(setup)

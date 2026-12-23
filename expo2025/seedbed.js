@@ -242,7 +242,7 @@ function surface(scene,field,open){
       g.setAttribute('bedCover',new T.BufferAttribute(cover,4,true))
       // 森の植栽の区画の外にある植え床。区画の印で消さず、遠くでも床の色を残す。
       const clear=new Uint8Array(p.count)
-      if(open)for(let i=0;i<p.count;i++)if(cover[4*i+3])clear[i]=open(p.getX(i),p.getZ(i))
+      if(open)for(let i=0;i<p.count;i++)clear[i]=open(p.getX(i),p.getZ(i))
       g.setAttribute('bedOpen',new T.BufferAttribute(clear,1,true))
       mats.add(m.material)
     }
@@ -308,9 +308,9 @@ function surface(scene,field,open){
     #endif
     if(raisedBed||${outer?'bedDist<94.75':'(openBed>.01||bedDist<31.&&all(greaterThan(bedUv,vec2(.0)))&&all(lessThan(bedUv,vec2(1.))))'}){
       vec4 soil=${outer?'bedDist<28.?textureLod(tex,(P.xz-bedOrigin+vec2(.1,-3.1))/vec2(72.,88.),0.):vec4(0.)':'factors'};
-      ${outer?'':'soil.a*=max(smoothstep(.4,.89,textureLod(tex,U,0.).r),openBed);'}
+      ${outer?'':'soil.a=max(soil.a*smoothstep(.4,.89,textureLod(tex,U,0.).r),openBed);'}
       float strength=1.-smoothstep(24.,${outer?'28.':'31.'},bedDist);
-      float blend=raisedBed?1.:smoothstep(${outer?'.374,.57':'.19,.47'},soil.a+.054*(sampleGrit.r-.5))*${outer?'strength':'mix(strength,1.,openBed)'};
+      float blend=raisedBed?1.:smoothstep(${outer?'.374,.57':'.19,.47'},soil.a+.054*(sampleGrit.r-.5))*${outer?'strength':'mix(strength,1.,smoothstep(.0,.19,openBed))'};
       ${outer?`
       #ifndef RAISED_BED
         if(bedDist>24.){
@@ -394,9 +394,39 @@ function surface(scene,field,open){
           tint=mix(tint,vec3(.487,.741,.216),turf);
           occ+=.15*turf*blend*(1.-occ);
         }
+        // 公式151-1・152-3。館名板の奥は短い黄緑の芝で、建物側にかけて土がのぞく。
+        vec2 nomo=P.xz-vec2(471.773,-16.906);
+        float along=dot(nomo,vec2(-.63826,.76982)),behind=dot(nomo,vec2(.76982,.63826));
+        float dryGrass=(1.-smoothstep(4.2,7.6,abs(along-1.1)))*(1.-smoothstep(3.7,7.4,abs(behind-3.4)));
+        if(dryGrass>.0){
+          float straw=smoothstep(.34,.79,.61*humus.g+.26*chips.g+.21*soil.r);
+          vec3 shortGrass=mix(vec3(.47,.416,.259),vec3(.349,.389,.163),straw);
+          tint=mix(tint,shortGrass,.91*dryGrass*(1.-collar));
+        }
+        // 公式109-2。東ゲートの樹下は低い草と褐色の地面。株元を避けた外周に白い小石。
+        float east=1.-smoothstep(3.8,5.5,length(P.xz-vec2(493.4,-136.3)));
+        if(east>.0){
+          float lawn=smoothstep(.25,.66,humus.g+.27*chips.g-.12*seed);
+          tint=mix(tint,mix(vec3(.345,.294,.177),vec3(.249,.317,.123),lawn),east*.84*(1.-collar));
+          float rim=(1.-smoothstep(.56,.84,soil.a+.1*(chips.r-.5)))*strength;
+          float stone=.43+.39*seed+.14*chips.r;
+          tint=mix(tint,vec3(stone,stone*.99,stone*.96),rim*east*(1.-collar));
+        }
         `:''}
         tint*=.46+.57*chips.r+.41*humus.r+.23*sampleGrit.b+.36*grit+.22*fleck;
         tint+=vec3(.118,.086,.047)*speck*(1.-smoothstep(.008,.024,footprint));
+        ${outer?`
+        // 西ゲート南の道路脇。航空写真で緑が続き、元の地表も草色のところだけ短い草をつなぐ。
+        // 地際が未測のため、舗装・路肩・床の範囲と、既存の植え位置はそのまま。
+        if(abs(P.x+447.)<16.&&abs(P.z+121.)<13.){
+          float strip=P.x+.65*(P.z+120.);
+          float bank=1.-smoothstep(2.4,4.7,min(abs(strip+454.),abs(strip+439.)));
+          bank*=1.-smoothstep(7.,12.,abs(P.z+121.));
+          float edgeGrass=smoothstep(.008,.046,base.g-max(base.r,base.b))*bank*(1.-collar);
+          vec3 sod=base*(.83+.27*chips.g+.09*grit);
+          tint=mix(tint,sod,edgeGrass*(1.-.29*smoothstep(.58,1.,soil.a)));
+        }
+        `:''}
         tint*=1.-.16*rain;
         base=mix(base,tint,blend);
         occ*=1.-blend*(.48*collar+.18*cover+.14*soil.g*strength);

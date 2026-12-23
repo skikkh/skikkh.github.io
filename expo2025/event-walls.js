@@ -1,4 +1,5 @@
 import {removeEnvelope,rayGarden} from './ray-garden.js'
+import {clearSouthStage,southStage} from './south-stage.js'
 import {northMarketPrint} from './north-market-print.js'
 import {marketShopFrame,marketShopSigns} from './east-shop-print.js'
 import {eastMarketPrint} from './east-market-print.js'
@@ -89,7 +90,7 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   if(id==='075'){const pane=rayGlass(info,light);if(pane)attachDetail(mesh,pane)}
   if(id==='075'){const pane=raySeaPane(info,light);if(pane)attachDetail(mesh,pane)}
   if(id==='075'){const floor=rayLoungeFloor(info,light);if(floor)attachDetail(mesh,floor);const ceiling=rayCeiling(info,light);if(ceiling)attachDetail(mesh,ceiling);const curtain=rayGroundCurtain(info,light);if(curtain)attachDetail(mesh,curtain)}
-  if(id==='075'){rayTheatre(mesh,light,info);rayGarden(mesh,light,info)}
+  if(id==='075'){rayTheatre(mesh,light,info);rayGarden(mesh,light,info);southStage(mesh,light,info)}
   meshes.push(mesh)
   if(id==='075')rayTerraces(light.rig,X,Z,dx,dz)
   if(id==='030')westPorchPrint(meshes,light,mesh,info.venue)
@@ -357,6 +358,7 @@ function rayHall({meshes,local,quad,face,info,smooth}){
   quad(P(25.36,top75,9.93),P(x1,top75,9.93),P(x1,top75,z),P(25.36,top75,z),pale)
   quad(P(x0,H,18.91),P(x1,H,18.91),P(x1,H,18.95),P(x0,H,18.95),pale)
   removeEnvelope(g,roof,local,info)
+  clearSouthStage(g,roof,local,info)
   return true
 }
 // 109の段差のある店舗列のうち最もリングに張り出す棟。RL-out22、06OC95794・95890。

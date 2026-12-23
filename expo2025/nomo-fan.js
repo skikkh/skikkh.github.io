@@ -110,7 +110,7 @@ export function nomoFan(meshes,light){
  const frame=nomoCloth(m,b,light,cue)
  if(!frame)return
  const {arch,ties}=frame
- shadeBetween(frame.veil)
+ shadeBetween(frame.veil,light)
  for(const [a,b,r]of ties)tube([a,b],r,metal,0,6)
  // 西の三本は06OC95894E等の分岐採寸。枝先は点群の支持位置に最も近い鋼管へ。
  const heads=[[[483.839,7.368,3.934],[488.316,8.547,3.762]],
@@ -299,6 +299,18 @@ export function nomoFan(meshes,light){
     float fold=.45+.55*abs(dot(n,view));
     float gain=mix(.47,.62,film)*(.6+.4*fold)*(.78+.22*U.y);
     result+=northRGB*on*(gain+.35*fixture)*incidence;
+   }else if(U.x>3.5&&U.x<4.5&&P.y>7.3&&P.y<8.63){
+    // b15・b17。文字の周囲は生成り、正面側は外皮の光を受ける。折板の溝は残す。
+    float eastFace=abs(dot(n.xz,vec2(.851,-.525)));
+    result+=entryOn*base*mix(vec3(.21,.224,.245)+.095*northRGB,vec3(.51,.41,.305),eastFace);
+   }else if(U.x<.5&&P.y<7.38){
+    // b15・b36・b37。柱は床側の暖色と外皮側の投光を分け、円周の明暗を残す。
+    float nearPost=min(length(P.xz-vec2(499.32,-14.3)),length(P.xz-vec2(492.34,-7.83)));
+    if(nearPost<.22){
+     float inward=.5+.5*dot(n.xz,vec2(.525,.851));
+     result+=entryOn*base*(vec3(.18,.17,.162)+vec3(.41,.264,.128)*inward
+      +.27*northRGB*(1.-inward)+.17*pow(max(0.,1.-abs(dot(n,view))),3.));
+    }
    }
   `+end)
  const part=new T.Mesh(geo,mat)
@@ -319,12 +331,12 @@ export function nomoFan(meshes,light){
  }
  for(const [a,j]of cuts)a[j+1]=a[j+2]=a[j]
  b.geometry.index.needsUpdate=m.geometry.index.needsUpdate=true
- meshes.push(frame.mist,part,...nomoLowerNorth(light),frame.pipes,frame.veil)
+ meshes.push(frame.mist,part,...nomoLowerNorth(light,cue),frame.pipes,frame.veil)
 }
 
 // 055の膜だけ。取付順ではなく実在するインスタンス中心から上下の近接面を選ぶ。
 // 空き枠を遮光に使わず、頂点が風で動いた分だけ受け側の影が変化する。
-function shadeBetween(veil){
+function shadeBetween(veil,light){
  const geo=veil.geometry,mat=veil.material,M=veil.instanceMatrix.array
  const mark='P=world.xyz;',band='result=result*.67+(1.-on)*(.185+.25*beam)*sheen*base;'
  if(!mat.vertexShader.includes(mark)||!mat.fragmentShader.includes(band))return
@@ -370,8 +382,13 @@ function shadeBetween(veil){
    float local=1.-smoothstep(24.,55.,length(cameraPosition-P));
    nomoShade=local*vec2(nomoFilter(P,nomoAbove,sun),nomoFilter(P,nomoBelow,lamp));
  `)
- mat.fragmentShader='varying vec2 nomoShade;\n'+mat.fragmentShader.replace(band,
-   band+'\n   result*=1.-.236*nomoShade.x*(1.-on);')
+ mat.uniforms.nomoOpen={get value(){return light.closing?0:1}}
+ // b15・b27では足元の膜と折り目の白い反射が、投光の色が変わっても残る。
+ mat.fragmentShader='uniform float nomoOpen;varying vec2 nomoShade;\n'+mat.fragmentShader.replace(band,
+   band+`
+   result*=1.-.236*nomoShade.x*(1.-on);
+   result+=on*nomoOpen*sheen*(1.-.274*nomoShade.y)
+    *(.52*toe*(.38+.62*beam)+(.17+.46*toe)*edge+.41*glitter*lightBand);`)
    .replace('result+=nomoLight*on*(.329+.526*beam+.402*toe+.214*led)',
             'result+=nomoLight*on*(.329+(.526*beam+.402*toe+.214*led)*(1.-.274*nomoShade.y))')
 }

@@ -3,8 +3,8 @@
 import * as T from './lib/three.module.min.js'
 import {posts,beams,rows,collisions} from './measured-stone.js'
 import {contacts} from './contacts.js'
-import {mounted,glow,lit,pergolaLamps} from './pergola-light.js'
-import {separate,thread,roughen,carryTone,stoneHead,stoneSurface,columnSurface,leafSurface,foliage,climbers,rods,washers,splices,lugs,collars,net} from './pergola-light-parts.js'
+import {place,mounted,glow,lit,pergolaLamps} from './pergola-light.js'
+import {chance,separate,thread,roughen,carryTone,stoneHead,stoneSurface,columnSurface,leafSurface,foliage,climbers,rods,washers,splices,lugs,collars,net} from './pergola-light-parts.js'
 import {yard} from './pergola-light-yard.js'
 const c=Math.cos(.574),s=Math.sin(.574)
 export function pergolaTree(x,z){
@@ -79,6 +79,90 @@ function uprights(g,own,ground){
   }
   foot.add()
 }
+// 水際で足元に下る列。b12（道路側）と b14（水際側）の両方で判別できる8本だけを別に作る。
+// [梁上の節点の列番号, 下端 i,j, b12 での下端・梁・石の中心の画素 y]。取付位置は推定。
+const bankRows=[
+  [22,39.24,32.10,574,310,[516,495,474,452,431,411,391,373]],
+  [23,40.31,32.25,574,329,[513,494,475,456,437,418,399,381]],
+  [24,41.41,32.52,575,344,[523,505,487,468,449,430,411,392]],
+  [25,42.55,32.72,576,351,[519,500,481,461,441,423,404]],
+  [26,43.81,32.97,579,355,[527,507,488,468,448,428,407]],
+  [27,45.08,33.12,580,354,[532,511,490,468,447,426,406]],
+  [28,46.25,33.38,582,348,[523,504,483,462,441,422,401]],
+  [29,47.64,33.55,584,334,[510,493,475,459,440,422,404]]
+]
+// 単独で特定できない割れ面は測量済みの石の形から近似。実測608個の配列には足さない。
+function estimateStones(pos,faces,stones,paths){
+  const xyz=[],indices=[]
+  const samples=stones.filter(s=>!s.loose&&s.volume>.039&&s.volume<.071)
+  let next=0
+  for(const line of paths){
+    const axis=new T.Vector3(...line.at(-1)).sub(new T.Vector3(...line[0])).normalize()
+    for(let k=1;k<line.length-1;k++){
+      const centre=new T.Vector3(...line[k])
+      // 列端だけは隣の石の中心でなく取付点までの距離。両側の隙間分を残す。
+      const pitch=Math.min(centre.distanceTo(new T.Vector3(...line[k-1]))*(k===1?2:1),
+        centre.distanceTo(new T.Vector3(...line[k+1]))*(k===line.length-2?2:1))
+      const s=samples[(next++*37)%samples.length],origin=new T.Vector3(...s.enter)
+      const rot=new T.Quaternion().setFromUnitVectors(new T.Vector3(...s.axis),axis)
+      const vertices=s.used.map(id=>new T.Vector3().fromArray(pos,id*3).sub(origin).applyQuaternion(rot))
+      const along=vertices.map(v=>v.dot(axis)),min=Math.min(...along),max=Math.max(...along)
+      const axial=Math.min(460,pitch-52)/(max-min)
+      const wide=Math.min(1,310/Math.max(...vertices.map((v,t)=>Math.sqrt(Math.max(0,v.lengthSq()-along[t]**2)))))
+      const map=new Map()
+      vertices.forEach((v,t)=>{
+        const z=(along[t]-(min+max)*.5)*axial
+        v.addScaledVector(axis,-along[t]).multiplyScalar(wide).addScaledVector(axis,z).add(centre)
+        map.set(s.used[t],xyz.length/3)
+        xyz.push(...v.round().toArray())
+      })
+      for(const face of s.list)for(let d=0;d<3;d++)indices.push(map.get(faces[3*face+d]))
+    }
+  }
+  const parts=separate(xyz,indices)
+  thread(xyz,indices,parts,paths)
+  const geometry=roughen(xyz,indices,parts)
+  // roughen は各石の面を順に4分割する。実際の面に座金と鋼管を合わせ直す。
+  let face=0
+  for(const s of parts)s.list=Array.from({length:4*s.list.length},()=>face++)
+  const links=thread(geometry.attributes.position,null,parts,paths)
+  return {geometry,parts,links}
+}
+function bankStones(pos,faces,stones,ground){
+  const blocked=[],guides=[],leaves=[],axes=[]
+  const paths=bankRows.map(([row,i,j,bottom,top,marks])=>{
+    const h=ground(...place(i,j))
+    const low=new T.Vector3(i*1000,Math.max(0,h*1000-35),j*1000),high=new T.Vector3(...rows[row].at(-1))
+    blocked.push([i,j,.23])
+    const centres=marks.map(y=>{
+      const p=low.clone().lerp(high,(bottom-y)/(bottom-top))
+      if(p.y<2150)blocked.push([p.x*.001,p.z*.001,.46])
+      return p.toArray()
+    })
+    return [low.toArray(),...centres,high.toArray()]
+  })
+  // b6・b14 で照らされる列間のつる。葉の密度、巻き方は概略。既設の葉と同じ材質・距離制御。
+  for(let k=1;k<paths.length;k++){
+    const mid=i=>new T.Vector3(...paths[k].at(i)).lerp(new T.Vector3(...paths[k-1].at(i)),.5)
+    const start=mid(0),end=mid(-1),length=start.distanceTo(end)
+    guides.push([start.toArray(),end.toArray()])
+    for(let u=60,id=k*10003;u<length;u+=8+chance(id)*10,id+=8){
+      const width=34+55*Math.sin(.002*u+k)**2,angle=u*.014+chance(id+1)*3
+      const a=Math.cos(angle),b=Math.sin(angle),r=width*chance(id+2)
+      const p=start.clone().lerp(end,u/length),size=13+chance(id+3)*11
+      leaves.push(p.x+r*a,p.y,p.z+r*b)
+      axes.push(size*.67*a,-size*.74,size*.67*b,-size*.81*b,0,size*.81*a)
+    }
+  }
+  return {...estimateStones(pos,faces,stones,paths),blocked,guides,growth:[leaves,axes]}
+}
+// 東端の手前の列。b7 と昼の b2 で、節点7と8の間の約1.38mにも石が並ぶ。
+// 元の鋼管はそのまま通し、間の3個と座金だけを別に取り付ける。
+function eastStones(pos,faces,stones){
+  const a=stones.find(s=>s.row===30&&s.node===7).leave,b=stones.find(s=>s.row===30&&s.node===8).enter
+  const line=[0,.18,.51,.82,1].map(t=>a.map((v,i)=>v+(b[i]-v)*t))
+  return estimateStones(pos,faces,stones,[line])
+}
 export function stonePergola(scene,light,ground,buffer){
   const [positions,faces,meshPoints,growth,growthExtent]=sections(buffer)
   const lamps=mounted(ground),chunk=glow(lamps)
@@ -96,12 +180,25 @@ export function stonePergola(scene,light,ground,buffer){
   const cable=[rods(pipes,.0245,12,zinc,'吊り列・石の間の鋼管',true),rods(wires,.019,10,zinc,'吊り列・端の索'),lugs(wires,beams,iron),collars(posts,iron)]
   const metal=[washers(stones,zinc),...splices(plates,zinc)]
   const cover=net(meshPoints,light,chunk)
-  const vines=foliage([[growth,growthExtent],climbers(posts,[2,3,5])],own(5,[.52,.66,.22],{leaf:true,surface:leafSurface}))
+  const bank=bankStones(positions,faces,stones,ground),east=eastStones(positions,faces,stones)
+  const vines=foliage([[growth,growthExtent],climbers(posts,[2,3,5]),bank.growth],own(5,[.52,.66,.22],{leaf:true,surface:leafSurface}))
   // 頂点は測量値のまま mm の整数で持ち、表示だけを m に直す。
   const rock=new T.Mesh(roughen(positions,faces,stones),carryTone(own(5,[.71,.69,.65],{head:stoneHead,surface:stoneSurface,open:'vTone.w',stone:true})))
   rock.name='吊り石の実測外形'
   rock.scale.setScalar(.001)
-  g.add(...cable,...metal,cover,vines,rock)
+  const side=new T.Mesh(bank.geometry,rock.material),front=new T.Mesh(east.geometry,rock.material)
+  side.name='水際の斜めの吊り石・写真からの推定'
+  side.scale.setScalar(.001)
+  front.name='東端の吊り石・写真からの推定'
+  front.scale.setScalar(.001)
+  cable.push(rods(bank.links.pipes,.0245,12,zinc,'水際の吊り列・鋼管',true),
+    rods(bank.guides,.003,6,zinc,'水際のつるの索'),
+    rods(bank.links.wires,.019,10,zinc,'水際の吊り列・端の索'))
+  const discs=washers(bank.parts,zinc),eastDiscs=washers(east.parts,zinc)
+  discs.name='水際の吊り列・座金'
+  eastDiscs.name='東端の推定石・座金'
+  metal.push(discs,eastDiscs)
+  g.add(...cable,...metal,cover,vines,rock,side,front)
   const feet=yard(scene,ground,own),lamp=pergolaLamps(scene,light,ground,chunk,lamps)
   function block(x,z){
     if(x< -246||x> -197||z< -314||z> -265)return false
@@ -109,6 +206,7 @@ export function stonePergola(scene,light,ground,buffer){
     for(const [u,v,r] of posts){
       if((i-u*.001)**2+(j-v*.001)**2<(r*.001+.19)**2)return true
     }
+    if(j>29&&bank.blocked.some(([u,v,r])=>(i-u)**2+(j-v)**2<r*r))return true
     // 割石と腰掛けも人がすり抜けない。
     return feet.solid.some(([X,Z,a,b,l,w])=>{
       const u=x-X,v=z-Z

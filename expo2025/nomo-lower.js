@@ -152,10 +152,12 @@ const dents=`
   return g;
  }
 `
-const warm='vec3(.395,.268,.137)'
+// b15・b36・b37。舗装に落ちた光と写し取りがまだない時の床の色をそろえる。
+const warm='vec3(.926,.646,.349)'
 const scene=`
  uniform samplerCube nomoScene;
- uniform float nomoReady,nomoLobby;
+ uniform float nomoReady,nomoLobby,nomoCapture;
+ uniform vec3 nomoWash;
  uniform vec3 nomoEye;
  uniform vec4 nomoVault;
  uniform vec2 nomoAxis;
@@ -178,7 +180,7 @@ const scene=`
   float t=70.;
   bool under=false;
   if(r.y<-.0006)t=min(t,(p.y+.004)/-r.y);
-  else if(r.y>.0006&&p.y<7.3){
+  else if(r.y>.0006&&p.y<7.3+.07*on*nomoLobby){
    float q=(7.38-p.y)/r.y;
    if(nomoEave(p.xz+r.xz*q)){t=min(t,q);under=true;}
   }
@@ -197,8 +199,38 @@ const scene=`
   vec4 c=vec4(0.);
   if(nomoReady>.5)c=textureLod(nomoScene,X-nomoEye,lod);
   vec3 seen=c.rgb+(1.-clamp(c.a,0.,1.))*open;
+  // 写し取りでは別の鏡は反射を休む。実画面では壁と軒天を経て届く投光を
+  // 反射方向ごとに補う。膜と同じ60秒の色を使い、暗い中段と暖色の床を分ける。
+  float lit=on*nomoLobby*(1.-nomoCapture);
+  if(lit>0.&&p.z<18.){
+   vec2 local=p.xz-vec2(504.,-8.69);
+   float along=dot(local,vec2(-.851,.525)),outward=dot(local,vec2(-.525,-.851));
+   if(outward>-.12&&along<21.1){
+    // b36の青い時はシアン寄りの明部。b15の赤い時にも鋼管の白い反射が残る。
+    float blue=max(0.,nomoWash.b-max(nomoWash.r,nomoWash.g));
+    vec3 tintLight=.81*nomoWash+vec3(.115,.122,.132)+blue*vec3(-.062,.264,.02);
+    float arc=smoothstep(.7,5.4,along)*(1.-smoothstep(13.7,20.8,along));
+    float facingWall=dot(r.xz,vec2(.525,.851));
+    // 壁から軒天を映す方向と、軒天から壁を映す方向。継ぎ目では同じ光が続く。
+    float bounce=under?1.-smoothstep(.3,7.4,bay.y+3.4):0.;
+    if(p.y>7.35&&r.y<0.)bounce=smoothstep(.06,.54,facingWall)*(1.-smoothstep(.3,7.4,outward));
+    float band=1.-smoothstep(.028,.18,abs(r.y+.012));
+    float relief=.5+.5*abs(dot(r.xz,vec2(-.851,.525)));
+    float glimmer=.42+min(.92,max(seen.r,max(seen.g,seen.b))*2.4);
+    seen+=lit*tintLight*arc*(bounce*(.48+.75*abs(r.y))+band*glimmer*(.46+.44*relief));
+    // 低い視線の先で舗装に当たる時だけ、明るい敷居と床の照り返しを補う。
+    if(X.y<.02&&r.y<-.01)seen+=lit*nomoWarm*pool*.32;
+   }else if(p.z>12.2&&p.x<490.){
+    // b27。西の折り返しから凹みの北扉へ続く暖色の映り込み。
+    // 器具の位置は未確定。上部と接地部まで一様に光らせない。
+    float reach=smoothstep(12.2,13.7,p.z)*(1.-smoothstep(15.5,17.8,p.z));
+    float shoulder=smoothstep(.12,1.08,p.y)*(1.-smoothstep(2.48,3.72,p.y));
+    float shine=1.-smoothstep(.036,.35,abs(r.y-.025));
+    seen+=lit*reach*shoulder*(vec3(.22,.16,.095)+shine*vec3(.94,.718,.546));
+   }
+  }
   float spread=exp2(lod)/(nomoEdge*.6366);
-  vec3 post=mix(vec3(.205,.218,.238),vec3(.018,.019,.03)+nomoLobby*nomoWarm*.32,on);
+  vec3 post=mix(vec3(.205,.218,.238),vec3(.018,.019,.03)+nomoLobby*vec3(.266,.212,.163),on);
   seen=mix(seen,post,nomoColumn(p,r,vec2(499.32,-14.3),spread,t));
   seen=mix(seen,post,nomoColumn(p,r,vec2(492.34,-7.83),spread,t));
   return seen;
@@ -207,6 +239,7 @@ const scene=`
 function mirrorMaterial(light,probe){
  const mat=light.material(0,null,[1,1,1],true)
  Object.assign(mat.uniforms,probe.uniforms)
+ mat.uniforms.nomoCapture=capturing
  mat.uniforms.nomoLobby={get value(){return light.closing?0:1}}
  mat.defines={...mat.defines,NOMO_TAPS:small()?2:4}
  mat.vertexShader='attribute vec4 leaf4;attribute vec3 fold3;varying vec4 leaf;\n'+mat.vertexShader
@@ -275,13 +308,18 @@ function mirrorMaterial(light,probe){
     if(!roof)result*=1.-.34*(1.-away)*(1.-smoothstep(.013,.034,edge));
    }else if(U.y>.5&&U.y<1.5)result*=.52;
    else if(U.y<.5)result*=1.06;
+   // 三角入口の細い見付。奥の開口・凹凸のある周囲の板とは別に光を拾う。
+   else if(U.y>2.5)result+=nomoOn*nomoLobby*vec3(.57,.38,.187)*(.57+.43*facing);
   }else if(leaf.w<3.5){
    // 二階の縦格子。夜は軒天の照明を受けて生成りに見える（b4・b15・b27）。
    result+=nomoOn*nomoLobby*base*vec3(.15,.112,.066)*(.6+.4*abs(n.x));
-  }else if(leaf.w<4.5)result=vec3(.0035,.0036,.0042)*(1.+3.*(1.-nomoOn));
+  }else if(leaf.w<4.5){
+   result=vec3(.0035,.0036,.0042)*(1.+3.*(1.-nomoOn));
+   result+=nomoOn*nomoLobby*vec3(.091,.077,.054)*(.66+.34*(1.-smoothstep(0.,1.8,P.y)));
+  }
   else{
    // 東の折板は、夜の東正面では足元ほど強い生成りの光を受ける。
-   result+=nomoOn*nomoLobby*base*vec3(.118,.088,.055)*(.5+.5*exp(-.32*max(0.,P.y)));
+   result+=nomoOn*nomoLobby*base*vec3(.473,.358,.231)*(.5+.5*exp(-.32*max(0.,P.y)));
   }
   `+end)
   .replace('uniform samplerCube nomoScene;','uniform samplerCube nomoScene;uniform float nomoEdge;')
@@ -307,12 +345,13 @@ const placed=(o,root)=>{for(;o;o=o.parent){if(!o.visible)return false;if(o===roo
 const small=()=>typeof innerWidth==='number'&&(innerWidth<800||navigator?.maxTouchPoints>1)
 const probes=new Set()
 let busy=false
-function makeProbe(light,{eye,vault,axis,edge,reach=36}){
+function makeProbe(light,{eye,vault,axis,edge,reach=36,cue}){
  const width=small()?Math.max(128,edge/2):edge
  const uniforms={nomoScene:{value:null},nomoReady:{value:0},nomoEye:{value:new T.Vector3(...eye)},nomoVault:{value:new T.Vector4(...vault)},nomoAxis:{value:new T.Vector2(...axis)},nomoEdge:{value:width}}
+ uniforms.nomoWash=cue??{value:new T.Vector3()}
  const at=uniforms.nomoEye.value,stage=new T.Scene(),ball=new T.Sphere(),tone=new T.Color()
  stage.matrixAutoUpdate=stage.matrixWorldAutoUpdate=false
- let target=null,rig=null,face=0,done=0,key='',tick=0,seen=-1,list=[],users=0
+ let target=null,rig=null,face=0,done=0,key='',tick=0,seen=-1,list=[],users=0,previousTime
  function gather(renderer,from){
   const out=[]
   from.traverseVisible(o=>{
@@ -379,7 +418,10 @@ function makeProbe(light,{eye,vault,axis,edge,reach=36}){
    const u=light.uniforms,v=k=>Math.round((u[k]?.value??0)*12)
    const now=[light.closing?1:0,v('night'),v('after'),v('dusk'),v('rain'),v('dream'),...['x','y','z'].map(k=>Math.round((u.sun?.value?.[k]??0)*9))].join()
    // 同じ立方体を順に上書きするので、六面がそろうまで前の時刻の面を混ぜない。
-   if(now!==key){key=now;done=face=tick=0;uniforms.nomoReady.value=0}
+   const time=u.time?.value
+   const jump=cue&&!light.closing&&Math.max(u.night.value,u.after.value)>0&&Math.abs(time-previousTime)>1.5
+   previousTime=time
+   if(now!==key||jump){key=now;done=face=tick=0;uniforms.nomoReady.value=0}
    // 最初と時刻の変更時は続けて六方向、その後は風と夜の色の動きを一方向ずつ追う。
    if(done<6)capture(renderer,from,small()?1:2)
    else if(++tick>=(far>45?48:u.night?.value>.5?5:12)){tick=0;capture(renderer,from,1)}
@@ -404,9 +446,9 @@ const span=(w,q)=>{
 const box=(from,to,h)=>({from,to,breaks:[from,to],top:()=>h})
 
 // 北の高い壁と低い壁、三角の入口、西の折り返し、凹み、庇と二階の軒天。
-export function nomoLowerNorth(light){
- const north=makeProbe(light,{eye:northPoint(8.2,2.1,4.4),vault:[501.39,-11.52,.165,11.3],axis:[-.799,.602],edge:512})
- const west=makeProbe(light,{eye:[484.2,2,12.4],vault:[489.9,12,.165,8.2],axis:[-.02618,.99966],edge:384})
+export function nomoLowerNorth(light,cue){
+ const north=makeProbe(light,{eye:northPoint(8.2,2.1,4.4),vault:[501.39,-11.52,.165,11.3],axis:[-.799,.602],edge:512,cue})
+ const west=makeProbe(light,{eye:[484.2,2,12.4],vault:[489.9,12,.165,8.2],axis:[-.02618,.99966],edge:384,cue})
  const n=[-.525,0,-.851],down=[0,-1,0],up=[0,1,0]
  const start=.198+.05
  const b=builder()
@@ -428,7 +470,7 @@ export function nomoLowerNorth(light){
  const ring=[q0,q1,q2,q3],outer=[[q0[0]-frame,q0[1]],[q1[0]-.012,q1[1]+.15],[q2[0]+frame*.96,q2[1]+.021],[q3[0]+frame,q3[1]]]
  for(let i=0;i<3;i++){
   const [a,c]=[ring[i],ring[i+1]],[e,f]=[outer[i],outer[i+1]]
-  b.strip([at(e[0],e[1],.027),at(a[0],a[1],.027),at(c[0],c[1],.027),at(f[0],f[1],.027)],n,PLAIN)
+  b.strip([at(e[0],e[1],.027),at(a[0],a[1],.027),at(c[0],c[1],.027),at(f[0],f[1],.027)],n,PLAIN,steel,[1,3])
   const l=Math.hypot(c[0]-a[0],c[1]-a[1]),g=[(c[1]-a[1])/l,-(c[0]-a[0])/l]
   const inner=[-.851*g[0],g[1],.525*g[0]]
   b.strip([at(a[0],a[1],.027),at(a[0],a[1],-.09),at(c[0],c[1],-.09),at(c[0],c[1],.027)],inner,PLAIN,steel,[1,1])
@@ -513,19 +555,35 @@ function eastWall(light,probe){
 // 夜だけ見える、軒下の床に落ちる暖色の光（b15・b17・b36）。各灯の高さと広がりから照度を求め、格子の頂点に持たせる。
 function lobbyGlow(light){
  const P=[],L=[],J=[],h=SOFFIT+.03,step=.6,cols=41,rows=25
+ const cell=(i,j,stride,p,level)=>{
+  P.push(...p);L.push(level)
+  if(i&&j){
+   const k=L.length-1,q=[k-stride-1,k-stride,k,k-1]
+   if(Math.max(...q.map(v=>L[v]))>.004)J.push(q[0],q[1],q[2],q[0],q[2],q[3])
+  }
+ }
  for(let i=0;i<cols;i++)for(let j=0;j<rows;j++){
   const a=-4.8+i*step,d=.02+j*step
   let sum=0
   for(const [s,t]of downlights){const q=h*h/(h*h+(a-s)**2+(d-t)**2);sum+=q**4.4}
-  P.push(...northPoint(a,.012,d));L.push(Math.max(0,sum/7.6-.012))
-  if(i&&j){const k=i*rows+j,q=[k-rows-1,k-rows,k,k-1];if(Math.max(...q.map(v=>L[v]))>.004)J.push(q[0],q[1],q[2],q[0],q[2],q[3])}
+  const level=Math.max(0,sum/7.6-.012)
+  cell(i,j,rows,northPoint(a,.012,d),level*(1.+.63*Math.max(0,1.-level)))
+ }
+ // b27の西通路。北扉の実際の開口幅から外へ広がる明部だけを、同じ床の光に含める。
+ const [a,b]=recess,[left,right]=span([a,b],doors.out),[x,z]=toWorld(...a),[x1,z1]=toWorld(...b)
+ const len=Math.hypot(x1-x,z1-z),dx=(x1-x)/len,dz=(z1-z)/len
+ for(let i=0;i<=30;i++)for(let j=0;j<=30;j++){
+  const s=-2.25+(len+2.25)*i/30,d=.045+j*.25,across=Math.max(0,left-s,s-right)
+  const fall=Math.exp(-((across/(.71+.23*d))**2)-.067*d*d)
+  const edge=Math.min(1,i/3,(30-i)/3,(30-j)/4)
+  cell(i,j,31,[x+dx*s-dz*d,.012,z+dz*s+dx*d],.85*fall*edge)
  }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('lux',new T.Float32BufferAttribute(L,1));g.setIndex(J)
  const u=light.uniforms,lobby={get value(){return light.closing?0:1}},full=J.length
- const mat=new T.ShaderMaterial({uniforms:{night:u.night,after:u.after,nomoLobby:lobby},transparent:true,depthWrite:false,blending:T.AdditiveBlending,premultipliedAlpha:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
-  vertexShader:'attribute float lux;varying float glow;void main(){glow=lux;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader:'uniform float night,after,nomoLobby;varying float glow;void main(){gl_FragColor=vec4('+warm+'*max(night,after)*nomoLobby*glow,0.);}'})
+ const mat=new T.ShaderMaterial({uniforms:{night:u.night,after:u.after,nomoLobby:lobby,grain:u.grain??{value:null}},transparent:true,depthWrite:false,blending:T.AdditiveBlending,premultipliedAlpha:true,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2,
+  vertexShader:'attribute float lux;varying float glow;varying vec2 groundUV;void main(){glow=lux;groundUV=position.xz*.39;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform float night,after,nomoLobby;uniform sampler2D grain;varying float glow;varying vec2 groundUV;void main(){float textureGain=.91+.18*texture2D(grain,groundUV).r;gl_FragColor=vec4('+warm+'*max(night,after)*nomoLobby*glow*textureGain,0.);}'})
  const mesh=new T.Mesh(g,mat);mesh.name='ノモの国 軒下の床の光';mesh.userData.group=46;mesh.renderOrder=1
  // 昼は描かない。
  mesh.onBeforeRender=()=>g.setDrawRange(0,Math.max(u.night?.value??0,u.after?.value??0)>.01&&lobby.value?full:0)

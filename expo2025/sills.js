@@ -25,6 +25,7 @@ import {panelSeamBlocked} from './panel-seam.js'
 import {dialogueEntryBlocked} from './dialogue-entry.js'
 import {dhowBasinBlocked} from './dhow-basin.js'
 import {kuraBlocked} from './kura-front.js'
+import {arenaBackBlocked} from './arena-back-plan.js'
 import {maltaBlocked} from './malta-basin.js'
 import {bambooBlocked} from './bamboo-front.js'
 import {waBlocked} from './wa-rings.js'
@@ -485,6 +486,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     if(dialogueEntryBlocked(x,z))return true
     if(dhowBasinBlocked(x,z))return true
     if(kuraBlocked(x,z))return true
+    if(arenaBackBlocked(x,z))return true
     if(maltaBlocked(x,z))return true
     if(bambooBlocked(x,z))return true
     if(waBlocked(x,z))return true

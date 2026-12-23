@@ -109,13 +109,35 @@ export function turfLawns(plaza,cells){
 // 静けさの森の矩形の地形面は、森の植栽の区画の内側にだけ床の色を出す。
 // 区画の外にも実在する植え床があり、盛土の低い所だけ舗装色が上に出ていた。園路の縁(1m以内)は従来どおり森の区画に任せる。
 export function openBeds(field,key,park){
+  // 20cmの床を40cmの地形頂点で二値化すると、斜めの縁が三角形ごとに尖る。
+  // 床の内外をタイル越しに計測し、同じ座標なら細かい岸辺と粗い地形で同じ値を返す。
+  const kernel=[1,10,45,120,210,252,210,120,45,10,1]
+  function present(u,v){
+    const a=Math.floor(u/N),b=Math.floor(v/N),t=field.cells.get(key(a,b))
+    if(!t||t.shadowOnly)return false
+    const i=u-a*N+(v-b*N)*N
+    return !!t.data[4*i]&&t.interior?.[i]!==2
+  }
+  function weight(u,v){
+    let sum=0
+    for(let i=-5;i<=5;i++){
+      let row=0
+      for(let j=-5;j<=5;j++)if(present(u+j,v+i))row+=kernel[j+5]
+      sum+=row*kernel[i+5]
+    }
+    return sum/1048576
+  }
   return (x,z)=>{
     const u=Math.round(x*5),v=Math.round(z*5),a=Math.floor(u/N),b=Math.floor(v/N),t=field.cells.get(key(a,b))
     if(!t||t.shadowOnly)return 0
     const i=u-a*N+(v-b*N)*N
-    if(!t.data[4*i]||t.interior?.[i]===2||park.planted(x,z)>.65)return 0
+    if(t.interior?.[i]===2||park.planted(x,z)>.65)return 0
+    const inside=t.data[4*i]
+    if(!inside&&!present(u-2,v)&&!present(u+2,v)&&!present(u,v-2)&&!present(u,v+2))return 0
     for(let q=-1;q<=1;q+=.5)for(let p=-1;p<=1;p+=.5)if(park.path(x+p,z+q))return 0
-    return 255
+    // 被覆半分の位置を土の混合の中点 .33 に置く。空の頂点は粒状の揺らぎを含めても発色させない。
+    const value=Math.round(255*(.33+1.34*(weight(u,v)-.5)))
+    return inside?Math.max(91,value):Math.max(0,Math.min(40,value))
   }
 }
 

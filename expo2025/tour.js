@@ -15,6 +15,7 @@ import {waterReturnsBlocked} from './water-returns.js'
 import {tablesBlocked} from './waterside-tables.js'
 import {luxRetailWay,luxRetailHeight} from './lux-retail.js'
 import {convenienceWay,convenienceHeight} from './convenience.js'
+import {kuraWay,kuraHeight} from './kura-visit.js'
 import {myakuServiceBlocked} from './myaku-service.js'
 import {coEntryBlocked} from './co-cloud.js'
 import {myakuSideBlocked} from './myaku-entry.js'
@@ -322,6 +323,8 @@ export function controls(world,canvas,ui){
     if(luxShop!==undefined)return luxShop
     const shop=convenienceWay(x,z)
     if(shop!==undefined)return shop
+    const sushi=kuraWay(x,z)
+    if(sushi!==undefined)return sushi
     const italia=italiaFloor(x,z)
     if(italia!==undefined)return italia!==false
     if(coEntryBlocked(x,z))return false
@@ -417,7 +420,7 @@ export function controls(world,canvas,ui){
   }
   function near(x,z,limit=90){
     if(Number.isFinite(lux?.hi?.luxLevel?.(x,z)))return [x,z]
-    const clear=(u,v)=>ground(u,v)&&(aim.mode==='walk'&&Number.isFinite(world.halls.level(u,v,aim.base.y))||Number.isFinite(japanFloor(u,v))||Number.isFinite(indonesiaLevel(u,v))||Number.isFinite(italiaFloor(u,v))||Number.isFinite(electricityFloor(u,v,aim.base.y))||luxRetailWay(u,v)===true||convenienceWay(u,v)===true||Number.isFinite(world.portable.access(u,v))||Number.isFinite(australiaFloor(u,v))||az?.hi?.azView&&Number.isFinite(azFloor(u,v,aim.base.y))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v,aim.base.y)!==undefined||world.reborn.level(u,v,aim.base.y)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>ground(u,v)&&(aim.mode==='walk'&&Number.isFinite(world.halls.level(u,v,aim.base.y))||Number.isFinite(japanFloor(u,v))||Number.isFinite(indonesiaLevel(u,v))||Number.isFinite(italiaFloor(u,v))||Number.isFinite(electricityFloor(u,v,aim.base.y))||luxRetailWay(u,v)===true||convenienceWay(u,v)===true||kuraWay(u,v)===true||Number.isFinite(world.portable.access(u,v))||Number.isFinite(australiaFloor(u,v))||az?.hi?.azView&&Number.isFinite(azFloor(u,v,aim.base.y))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v,aim.base.y)!==undefined||world.reborn.level(u,v,aim.base.y)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(philippinesGroup?.hi?.philippinesReady&&Number.isFinite(philippinesLevel(x,z))&&ground(x,z))return [x,z]
     if(clear(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
@@ -603,6 +606,8 @@ export function controls(world,canvas,ui){
     if(luxCounter!==undefined)return luxCounter
     const shopFloor=aim.mode==='walk'?convenienceHeight(x,z):undefined
     if(shopFloor!==undefined)return shopFloor
+    const sushiFloor=aim.mode==='walk'?kuraHeight(x,z):undefined
+    if(sushiFloor!==undefined)return sushiFloor
     if(kuwait!==undefined)return kuwait
     if(aim.mode==='walk'){
       const level=rayAccess(x,z,aim.base.y)

@@ -11,15 +11,25 @@ export function printedPanel(light,kind,make,tint=[1,1,1]){
 }
 
 export function firstPrint(mat,tex,make){
-  const previous=mat.onBeforeRender
-  mat.onBeforeRender=function(...args){
-    const image=make()
-    tex.image=image
-    fixedPrint(tex)
-    tex.needsUpdate=true
-    mat.onBeforeRender=previous
-    return previous.apply(this,args)
+  function arm(){
+    const previous=mat.onBeforeRender
+    mat.onBeforeRender=function(...args){
+      const image=make()
+      tex.image=image
+      fixedPrint(tex)
+      tex.needsUpdate=true
+      mat.onBeforeRender=previous
+      return previous.apply(this,args)
+    }
   }
+  arm()
+  // 区画と一緒に材質が破棄されたら印刷も返す。携帯では絵を縮めてあるので、もし再び描くときは描き直す。
+  mat.addEventListener('dispose',()=>{
+    if(!tex.image)return
+    tex.dispose()
+    tex.image=null
+    arm()
+  })
   return mat
 }
 

@@ -1,7 +1,8 @@
 // E08 協会団体向け資料 p.30 の長軸を u、待機列側を v とする。平面と高さの推定は調査/接続.md。
 import * as T from './lib/three.module.min.js'
-import {air,vert,varying} from './light.js'
+import {air,shade,vert,varying} from './light.js'
 import {attachDetail,releaseChildren} from './detail-assets.js'
+import {onLawn,lawnFloor,signs,stakes} from './electricity-lawn.js'
 
 const X=369.945,Z=-31.466,S=.431,C=Math.sqrt(1-S*S),F=.074,H=4.574,pi=Math.PI
 const world=(u,y,v)=>[X+S*u-C*v,y,Z+C*u+S*v]
@@ -44,10 +45,6 @@ function level(u,v,y){
  if(slope!==undefined)return slope
  if(!upper){
   if(pillars.some(([a,b])=>(a-u)**2+(b-v)**2<.107))return false
-  if(signs.some(([x,z,m,n])=>{
-   const [a,b]=local(x,z),r=S*m+C*n,t=-C*m+S*n
-   return distance(u,v,[a-1.3*r,b-1.3*t],[a+1.27*r,b+1.27*t])<.137
-  }))return false
   if(v>=16.5&&v<=21.9&&u>-.35&&u<9.92){
    if(v<18.95&&!(u>.16&&u<2.82||u>4.05&&u<6.66))return false
    if(braces.some(a=>distance(u,v,[a,19.51],[a+.77,18.965])<.22))return false
@@ -81,6 +78,11 @@ function level(u,v,y){
  if(u*u/26**2+v*v/18.8**2<1)return false
 }
 export function electricityFloor(x,z,y){
+ // 芝の面は銀膜の外だけ。起伏のある北東も、描画と同じ高さを足元に返す。
+ if(y<4){
+  const turf=lawnFloor(x,z)
+  if(turf!==undefined)return turf
+ }
  if(x<347||x>391||z< -57||z>9)return
  if(z>=-6.1&&z<8.64&&x>371.5&&x<southWall(z)+.42)return false
  const [u,v]=local(x,z)
@@ -173,8 +175,8 @@ function batch(parent,light,name,print){
    }
    P=world.xyz;`)
   const mat=new T.ShaderMaterial({vertexShader,uniforms:{...light.uniforms,ePrint:{value:print},eExterior:{value:name==='前庭と芝生'?1:0}},side:T.DoubleSide,vertexColors:true,
-   fragmentShader:varying+air+`
-    uniform sampler2D ePrint,grass;
+   fragmentShader:varying+air+(name==='前庭と芝生'?shade:'')+`
+    uniform sampler2D ePrint;
     uniform float captureFloor,eExterior;
     float islandShade(vec2 p,float r){
      float d=length(p);
@@ -232,27 +234,17 @@ function batch(parent,light,name,print){
        c=vec3(.571,.557,.532)*(.925+.09*speck+.059*paver-.18*edge);
        c=mix(c,c*vec3(.95,1.,1.12),canopy*.63);
        lightDir=mix(shade,.067+canopy*.379,max(after,night));
-     }else if(eExterior>.5&&P.y<.099&&col.g>1.1*col.r&&col.g>1.62*col.b){
-       vec3 turf=texture2D(grass,P.xz*.49).rgb;
-       float rim=smoothstep(.985,1.078,length(local/vec2(26.33,19.05)));
-       vec2 signDelta=P.x>370.?P.xz-vec2(386.93,-54.92):P.xz-vec2(348.97,-28.83);
-       vec2 along=normalize(P.x>370.?vec2(-.57,-.822):vec2(-.52,.854));
-       vec2 normal=vec2(-along.y,along.x);
-       float axis=dot(sun.xz,normal);
-       float reach=-dot(signDelta,normal)/(axis<0.?min(axis,-.05):max(axis,.05));
-       float shade=1.-smoothstep(.8,1.23,max(abs(dot(signDelta+sun.xz*reach,along)),abs(1.-reach*sun.y)));
-       float pile=texture2D(grass,P.xz*3.27).g;
-       float mowing=.025*cos(P.x*3.19+P.z*.156)+.019*cos(P.x*1.578+P.z*.064);
-       float fibre=fract(97.14*fract(dot(floor(P.xz*130.),vec2(.111,.769))));
-       c=col*(.537+.722*turf.g+.341*pile+mowing+.143*fibre)*(.5+.5*rim);
-       lightDir=mix((.865+.222*sun.y)*(1.-.55*shade),.098+.18*(1.-rim),max(after,night));
-     }else if(eExterior>.5&&U.x>.315&&U.x<.64&&U.y<.415&&U.y>.062&&P.y<2.21){
+     }else if(eExterior>.5&&U.x>.315&&U.x<.64&&U.y<.415&&U.y>.062&&P.y<2.8){
        float ink=smoothstep(.74,.88,c.r);
        float substrate=smoothstep(.545,.634,c.r)*(1.-ink);
-       float brushed=.83+.23*cos(71.*U.x+U.y*2.3+eye.x*3.)+.14*cos(132.*U.x+eye.z*5.);
+       // 磨いた金属の縦の返りと、下の卵形ほど強い芝の映り込み。
+       float brushed=1.09+.13*cos(71.*U.x+U.y*2.3+eye.x*3.)+.07*cos(132.*U.x+eye.z*5.);
+       c*=mix(mix(vec3(.93,1.,.73),vec3(1.),smoothstep(.1,1.35,P.y)),vec3(1.),max(substrate,ink));
        vec3 panel=mix(c*brushed,vec3(.718,.694,.647),substrate);
        c=mix(panel,vec3(.098,.112,.158)*substrate+c*(.024+1.87*ink),max(after,night));
-       lightDir=P.x>370.?.91:.86;
+       ${name==='前庭と芝生'?`// 標は屋外の板。リングや銀膜の影に入ると空の光だけになる。
+       vec3 board=n*sign(dot(n,eye));
+       lightDir=mix(mix(.6,.97,lightAt(P,board)),.9,max(after,night));`:'lightDir=.9;'}
      }else if(U.x< -5.5){
        // 浅い箱の内側だけがタマゴの光を反射する。
        vec2 uv=vec2(fract(U.x)-.5,U.y-.5);
@@ -524,17 +516,22 @@ function artwork(){
   Array.from(labels[j]).forEach((s,i)=>text(s,14,64+i*60,58))
  })
  tile('館名',484,900,496,536,'#b6b6b1',text=>{
-  a.translate(123,16);a.scale(.696,.908)
-  for(const [x,y,w,h] of [[332,119,51,28],[425,210,41,38],[414,281,40,33],[372,368,23,20],[290,216,57,39],[270,277,57,42],[179,309,51,29],[58,371,43,34],[109,496,37,19]]){
-   a.fillStyle='#544f45';a.beginPath();a.ellipse(x,y,w,h,.09,0,pi*2);a.fill()
+  // 実写エネ16を板の正面へ起こした画像(400px/m)の座標。卵形は中心・半径・下ぶくれの度合い。
+  a.scale(.4351,.6256);a.translate(-8,-16)
+  const egg=(x,y,w,h,fat=.07)=>{
+   const metal=a.createLinearGradient(x-w,y,x+w,y+h*.1)
+   for(const [t,c] of [[0,'#6f6356'],[.27,'#7b6e5f'],[.45,'#8a7e6d'],[.61,'#7d7061'],[1,'#685c50']])metal.addColorStop(t,c)
+   a.beginPath()
+   for(let i=0;i<=48;i++){
+    const q=i/24*pi,s=Math.sin(q);a.lineTo(x+w*Math.cos(q)*(1+fat*s),y+h*s)
+   }
+   a.fillStyle=metal;a.fill();a.strokeStyle='#c3beb4';a.lineWidth=2.6;a.stroke()
   }
-  ;['電力館','可能性の','タマゴたち'].forEach((line,j)=>Array.from(line).forEach((s,i)=>{
-   const x=375-j*131,y=83+i*89+j*32
-   const brushed=a.createLinearGradient(x-54,y,x+54,y+2)
-   for(const [t,c] of [[0,'#494638'],[.38,'#675e52'],[.52,'#817668'],[.56,'#6e6359'],[1,'#453e38']])brushed.addColorStop(t,c)
-   a.fillStyle=brushed;a.beginPath();a.ellipse(x,y,55,55,.13,0,pi*2);a.fill()
-   text(s,x-34,y+24,68,'#fff',200)
-  }))
+  for(const e of [[928,405,52,35,.03],[704,262,32,40],[573,386,48,40],[745,555,52,50],[708,652,25,26],[312,568,51,47],[337,620,21,39],
+   [803,185,69,81,.1],[835,322,102,71,.02],[825,474,82,82,.06],[881,593,68,72,.07],[826,722,38,29,.02],
+   [628,291,87,73,.08],[628,434,98,70,.05],[639,573,93,75,.02],[645,710,75,67,.03],
+   [416,260,78,86,.1],[432,378,79,62,.03],[415,492,99,76,.08],[423,616,75,74,.06],[438,752,114,73,.05],[495,818,32,29,.03]])egg(...e)
+  for(const [s,x,y,size] of [['電',799,190,108],['力',806,326,104],['館',818,464,108],['可',618,306,104],['能',625,438,106],['性',629,578,106],['の',637,703,110],['タ',425,270,104],['マ',426,390,102],['ゴ',432,495,104],['た',430,616,104],['ち',432,748,108]])text(s,x-size/2,y+size*.36,size,'#fff',200)
  })
  tile('景色',988,900,544,215,'#8caccb',(text,w,h)=>{
   const sky=a.createLinearGradient(0,0,0,h)
@@ -1108,22 +1105,16 @@ function shop(b,r){
 
 const queueLines=[[[355.08,-10.58],[356.41,5.98]],[[357.29,-9.03],[358.49,5.82]],[[359.53,-8.11],[360.62,5.41]],[[361.64,-7.9],[362.41,5.48]]]
 for(const [a,b] of queueLines)fences.push([local(...a),local(...b)])
-const signs=[[348.97,-28.83,-.52,.854],[386.93,-54.92,-.57,-.822]]
-const lawns=[
- [[348.60,-25.65],[347.78,-50.26],[351.07,-53.98],[355.27,-56.68],[361.8,-58.07],[388.65,-58.53],[390.95,-43.03],[384.52,-40.39],[380,-47],[372,-53],[363,-55],[357,-52],[352,-46],[350.64,-39],[352.63,-28.25]],
- [[365.72,-9.06],[377.52,-7.26],[376.11,-5.31],[371.74,-5.32],[371.78,8.21],[362.98,8.21]]]
-
-// 20cm格子の誤った土の隆起・下草は芝張りの内部のみ抑える。葉を発生させる判定を最後に外し、
-// 乱数列を保ったまま同じ格子区画の隣地の株を動かさない。樹木・床下の地形データは編集しない。
+// 芝の範囲に残る20cm格子の土・盛土・下草を外す。協会の360度実写では一枚の人工芝で、土も株もない。
+// 値2は近景・遠景の土色と株の両方を止める。密度と草丈は残し、同じ区画の隣地の乱数列を動かさない。
 export function electricityTurf(cells,key){
- for(let z=-8;z<=1;z++)for(let x=43;x<=48;x++){
+ for(let z=-9;z<=1;z++)for(let x=42;x<=48;x++){
   const cell=cells.get(key(x,z))
   if(!cell?.interior)continue
   for(let i=0;i<1600;i++){
    if(!cell.data[4*i]&&!cell.data[4*i+2])continue
-   const a=cell.x+i%40*.2,b=cell.z+Math.floor(i/40)*.2
-   if(!lawns.some(poly=>inRoom(a,b,poly)))continue
-   cell.interior[i]=0
+   if(!onLawn(cell.x+i%40*.2,cell.z+Math.floor(i/40)*.2,2.3))continue
+   cell.interior[i]=2
    cell.data[i*4+2]=0
   }
  }
@@ -1188,7 +1179,7 @@ function service(b){
 function porch(b,r){
  service(b)
  const {face,box,tube,wall,rod,floor}=b
- const entryPaving=[[347.86,-25.59],[352.56,-28.23],[353.31,-23.65],[359.09,-15.81],[365.49,-9.04],[362.82,7.04],[351.02,8.01],[347.87,8.01]].map(q=>local(...q))
+ const entryPaving=[[352.56,-28.23],[353.31,-23.65],[359.09,-15.81],[365.49,-9.04],[362.82,7.04],[351.02,8.01],[347.87,8.01],[347.12,-24.2],[348.4,-28],[349.72,-31.6],[350.85,-28.3]].map(q=>local(...q))
  const paving=v=>face(white,v,v.map(()=>[-8,0]))
  for(const tri of T.ShapeUtils.triangulateShape(entryPaving.map(p=>new T.Vector2(...p)),[]))
   paving(tri.map(i=>[entryPaving[i][0],.005,entryPaving[i][1]]))
@@ -1198,13 +1189,6 @@ function porch(b,r){
   for(let k=0;k<5;k++){
    const v=18.599+.6582*k,h=v+.6582
    paving([landing(a,v),landing(a+.75,v),landing(a+.75,h),landing(a,h)])
-  }
- }
- for(let k=0;k<4;k++){
-  const z=-17.99+k*.064
-  for(let i=0;i<31;i++){
-   const x=341.21+i*.385
-   rod([.707,.523,.134],garden(x,.009,z),garden(x+.373,.009,z-.012),.011,.011,5)
   }
  }
  for(const [i,j] of [[-.06,3.04],[3.83,6.88]]){
@@ -1310,32 +1294,40 @@ function porch(b,r){
    tube(silver,u,.004,v,.14,.033);tube(silver,u,.037,v,.021,.884)
   }
  }
- for(const [x,z,m,n] of signs){
+ for(const {x,z,m,n,base,shape,art:[ox,sx,oy,sy]} of signs){
   const [u,v]=local(x,z),a=S*m+C*n,d=-C*m+S*n
-  const p=(t,y,r)=>[u+a*t-d*r,y,v+d*t+a*r]
-  const shape=[[-1.48,.77],[-1.07,1.69],[.4,2.16],[1.37,1.85],[1.16,.018],[-.83,.018]]
+  const p=(t,y,r)=>[u+a*t-d*r,base+y,v+d*t+a*r],[l,lo,rt,hi]=r['館名']
+  const print=([t,h])=>[l+(rt-l)*((t-ox)/sx+1.48)/2.85,lo+(hi-lo)*((h-oy)/sy-.018)/2.142],plain=print([ox-1.3*sx,oy+.2*sy])
+  // 刷り面は文字のある矩形だけ。板の残りは同じ地色の画素を参照する。
+  let text=shape
+  for(const [axis,limit,way] of [[0,ox+1.37*sx,1],[1,oy+.018*sy,-1],[0,ox-1.48*sx,-1],[1,oy+2.16*sy,1]]){
+   const part=[[],[]]
+   text.forEach((q,i)=>{
+    const w=text[(i+1)%text.length],e=way*(q[axis]-limit),f=way*(w[axis]-limit)
+    part[+(e>1e-6)].push(q)
+    if(e*f<-1e-9){
+     const c=q.map((g,j)=>g+(w[j]-g)*e/(e-f))
+     part[0].push(c);part[1].push(c)
+    }
+   })
+   text=part[0]
+   if(part[1].length>2)face([1,1,1],part[1].map(([t,h])=>p(t,h,.115)),part[1].map(()=>plain))
+  }
+  face([1,1,1],text.map(([t,h])=>p(t,h,.115)),text.map(print))
   const f=shape.map(([t,h])=>p(t,h,.115))
-  const [l,lo,rt,hi]=r['館名']
-  face([1,1,1],f,shape.map(([t,h])=>[l+(rt-l)*(t+1.48)/2.85,lo+(hi-lo)*(h-.018)/2.142]))
   for(let j=0;j<f.length;j++){
    const k=(j+1)%f.length
    face(white,[f[j],f[k],p(...shape[k],-.115),p(...shape[j],-.115)])
   }
   face(white,shape.map(([t,h])=>p(t,h,-.115)))
  }
- // 点群で判別できる芝端・建物際をなぞり、列の足下は覆わない。
- for(const lawn of lawns){
-  const rim=lawn.map(q=>local(...q))
-  floor([.357,.429,.227],rim,.021)
-  for(let i=0;i<rim.length;i++){
-   const a=rim[i],d=rim[(i+1)%rim.length]
-   wall([.087,.127,.026],a,d,-.015,.022)
-   const count=Math.floor(Math.hypot(d[0]-a[0],d[1]-a[1])*9)
-   for(let j=0;j<count;j++){
-    const u=a[0]+(d[0]-a[0])*j/count,v=a[1]+(d[1]-a[1])*j/count
-    face([.142,.283,.052],[[u,.02,v],[u+.055,.02,v+.03],[u+.017,.04+.016*Math.sin(j*17),v]])
-   }
-  }
+ // 芝に立つ白い立て札。文面は判読できず、紙面だけを残す。
+ for(const {x,z,y,face:[m,n]} of stakes){
+  const [u,v]=local(x,z),a=S*m+C*n,d=-C*m+S*n
+  tube(coal,u,y,v,.15,.035,.13);tube(white,u,y+.03,v,.011,.6)
+  const p=(t,h,r)=>[u-d*t+a*r,y+h,v+a*t+d*r],edge=[[-.14,.6],[.14,.6],[.14,.88],[-.14,.88]]
+  face([.93,.94,.95],edge.map(([t,h])=>p(t,h,.012)))
+  face(white,edge.map(([t,h])=>p(t,h,-.012)))
  }
 }
 
@@ -1453,7 +1445,7 @@ export function electricityVisit(meshes,light,shell,renderer){
    parts[0].material.addEventListener('dispose',()=>{map.dispose();map.image.width=map.image.height=1})
   }
   device.move(u,v,p.y)
-  const inside=u*u/27.8**2+v*v/20.3**2<1&&p.y<15,front=v>9&&Math.abs(u)<25&&p.y<7
+   const inside=u*u/27.8**2+v*v/20.3**2<1&&p.y<15,front=v>9&&Math.abs(u)<25&&p.y<7
   parts[1].visible=inside||front||v>9
   parts[2].visible=parts[5].visible=(inside||front||v>9)&&p.y<5.12
   parts[6].visible=parts[5].visible

@@ -30,4 +30,5 @@ function make(n){
  }
  return {build}
 }
-export const shadeEdges=[170,171,172].map(make)
+// 27-8（FOH棟）は arena-back.js が全体を受け持つため、旧い箱に付けた枠と帯は置かない。
+export const shadeEdges=[171,172].map(make)

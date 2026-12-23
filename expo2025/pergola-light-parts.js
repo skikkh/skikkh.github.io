@@ -39,7 +39,8 @@ export function separate(pos,faces){
 }
 // 列の折れ点と石を結び、軸線が石へ入る点と出る点を三角形との交差で求める。
 export function thread(pos,faces,stones,rows){
-  const at=i=>[pos[3*i],pos[3*i+1],pos[3*i+2]]
+  // 割れ面を付けた推定石は、描画用の三角形から直接通り芯との交点を取る。
+  const at=faces?i=>[pos[3*i],pos[3*i+1],pos[3*i+2]]:i=>[pos.getX(i),pos.getY(i),pos.getZ(i)]
   for(const s of stones){
     let best=Infinity
     rows.forEach((row,k)=>{for(let i=1;i<row.length-1;i++){
@@ -52,7 +53,7 @@ export function thread(pos,faces,stones,rows){
     const ends=origin=>{
       let low=Infinity,high=-Infinity
       for(const k of s.list){
-        const a=at(faces[3*k]),e=sub(at(faces[3*k+1]),a),g=sub(at(faces[3*k+2]),a)
+        const a=at(faces?.[3*k]??3*k),e=sub(at(faces?.[3*k+1]??3*k+1),a),g=sub(at(faces?.[3*k+2]??3*k+2),a)
         const h=cross(s.axis,g),det=dot(e,h)
         if(Math.abs(det)<1e-9)continue
         const t=sub(origin,a),u=dot(t,h)/det
@@ -222,6 +223,8 @@ export const columnSurface=`
     if(fine>.01)w1=pgNoise(P*58.);
     vec3 slope=w1.yzw*.15*fine;
     base*=(.44+.72*c1+.46*c2)*(.84+.34*run)*(1.+fine*.42*(w1.x-.5));
+    // b6・b7 の柱6の接地部。白い照り返しの下にごく細い陰が残る。
+    if(distance(P.xz,pgFoot)<pgRadius+.04)base*=mix(.36,1.,smoothstep(.0,.047,P.y));
     n=normalize(n-slope+n*dot(n,slope));
     gloss=.05;`
 export const boulderSurface=`
@@ -436,11 +439,11 @@ function chip(seed){
   return g
 }
 // 割石。盛土の高さに据え、下を埋める。[i,j,長さ,幅,角度,見える高さ]。同じ形が並ばないよう原形は3種。
-export function boulders(list,place,ground,mat){
+export function boulders(list,place,ground,mat,offset=0){
   const group=new T.Group(),q=new T.Quaternion(),e=new T.Euler(),tint=new T.Color(),solid=[]
   group.name='植栽の割石'
   for(let form=0;form<3;form++){
-    const own=list.map((v,k)=>[v,k]).filter(([,k])=>k%3===form)
+    const own=list.map((v,k)=>[v,k+offset]).filter(([,k])=>k%3===form)
     if(!own.length)continue
     const m=new T.InstancedMesh(chip(form+1),mat,own.length)
     m.name='植栽の割石 '+(form+1)
