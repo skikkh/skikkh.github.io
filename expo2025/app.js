@@ -513,7 +513,7 @@ function drawFrame(t,initial=false){
   if(!gallery.active&&!flying)nav.tick(Math.min(applePhone&&seconds>.15?.047:.095,Math.max(.001,seconds)),show.active?elapsed:0,mainClock)
   else if(gallery.active)gallery.frame(seconds,mainClock)
   clock.step(seconds)
-  updateTaxiDawn(clock,seconds)
+  updateTaxiDawn(clock,seconds,nav?.spot?.summerTaxi===true)
   if(!flying&&!show.active&&!gallery.active&&!world.chuo?.active)cams.update(seconds)
   field.update(mainClock)
   resume.save(nav,clock,show.active||gallery.active)

@@ -157,7 +157,7 @@ export function taxiStand(section,light,cones,use='通常'){
  standFront(section,light,kit,axes,second,a2)
  const allocation=taxiAllocation(use)
  const hour=()=>light.sceneHour??12
- const firstOpen=()=>hour()>=6.75&&hour()<23.5&&allocation.上屋側==='乗車'
+ const firstOpen=()=>!light.summerDrop&&hour()>=6.75&&hour()<23.5&&allocation.上屋側==='乗車'
  const secondOpen=()=>hour()>=7&&hour()<23&&allocation.第2==='アプリ乗車'
  function movable(S,active){
    S.plot.userData.taxiVisible=active

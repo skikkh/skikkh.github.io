@@ -167,12 +167,13 @@ function step(s,x,z){
        }
      }else{
        if(level===1&&Math.abs(Math.abs(z)-3.6)<.48&&Math.abs(x+53-6*Math.round((x+53)/6))<.48)return false
-       if(level===2&&x<=6.3){
+       // 階段の上から3.44 m。縦画面でも改札機と「東改札」の吊り看板を同時に見渡せる位置。
+       if(level===2&&x<=10.56){
          if(!s.limit)say(s,'これ以上進めません')
          s.limit=true;s.returning=true;return false
        }
        if(Math.abs(z)>4.35||x>(level===1?50:32)||x< -56)return false
-       if(x>7.5)s.limit=false
+       if(x>11.76)s.limit=false
      }
    }
  }

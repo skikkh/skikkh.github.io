@@ -116,39 +116,44 @@ export function roadway(group,light){
    metal.finish(group,light,label+'・防護柵',true)
  }
 }
-// 門扉の方式・幅は未同定。横断線を空ける動きだけを仮の可搬柵で表す。
+// 現地の記憶による黄一色のバー。支点・高さ・開放動作は推定。
+// 第1は第1走行車線の車両入口、外周道路は分岐前の2車線をまたぐ。
 export function closure(group,light,p){
  const root=new T.Group(),c=p.at(p.gate),d=p.along(p.gate)
  root.name=p.first?'第1交通ターミナル入口':'観光外周道路・進入制限'
  group.add(root)
  root.position.copy(c);root.rotation.y=Math.atan2(d.x,d.z)
- const center=p.first?0:1.81,reach=p.first?1.88:3.47
- const leaves=[]
- for(const side of [-1,1]){
-   const g=shapes(),sign=side
-   function panel(x,y,z,w,h,depth,k){
-     const a=x*sign,b=(x+w)*sign
-     const v=(u,t,e)=>[u,y+h*t,z+depth*e]
-     for(const e of [0,1]){
-       g.face(k,v(a,0,e),v(a,1,e),v(b,1,e),v(b,0,e))
-       g.face(k,v(a,e,0),v(a,e,1),v(b,e,1),v(b,e,0))
-     }
-     for(const u of [a,b])g.face(k,v(u,0,0),v(u,1,0),v(u,1,1),v(u,0,1))
+ const start=p.first?-1.94:-1.74,end=p.first?1.83:5.24
+ const y=1.02,yellow=0xffca19
+ const box=(g,x,y,z,w,h,r,color)=>{
+   const l=x-w*.5,b=y-h*.5,n=z-r*.5
+   const v=(a,d,e)=>[l+w*a,b+h*d,n+r*e]
+   for(const u of [0,1]){
+     const i=1-u
+     g.face(color,v(0,0,u),v(i,u,u),v(1,1,u),v(u,i,u))
+     g.face(color,v(u,0,0),v(u,i,u),v(u,1,1),v(u,u,i))
+     g.face(color,v(0,u,0),v(u,u,i),v(1,u,1),v(i,u,u))
    }
-   for(const x of [.025,reach-.16]){
-     panel(x-.064,0,-.155,.189,.067,.31,0x373638)
-     panel(x,.067,-.034,.058,.84,.068,0xe6a239)
-   }
-   for(const y of [.36,.784])for(let i=0;i<12;i++)
-     panel(i*reach/12,y,-.032,reach/12,.081,.064,i%2?0xffcc50:0x393836)
-   const leaf=g.finish(root,light,'側方へ退避する仮柵',true)
-   leaves.push({leaf,side})
  }
- return value=>{
-   const angle=value*Math.PI/2
-   for(const {leaf,side} of leaves){
-     leaf.rotation.y=side*angle
-     leaf.position.set(center+side*reach*(1-Math.cos(angle)),0,reach*Math.sin(angle))
-   }
+ const mount=shapes(),arm=shapes()
+ box(mount,start,.055,0,.45,.11,.55,0x505159)
+ box(mount,start,.17,0,.31,.12,.33,0x34353b)
+ box(mount,start,.652,0,.253,.858,.265,0x50525a)
+ box(mount,start,.74,-.132,.222,.59,.018,0x929298)
+ box(mount,start,y,0,.296,.25,.294,0x414449)
+ box(mount,start,y,-.155,.162,.16,.082,0x1f242a)
+ box(mount,start,y,-.252,.10,.10,.03,0xabb0ae)
+ for(const a of [-.159,.159])for(const b of [-.214,.214])
+   box(mount,start+a,.129,b,.052,.036,.052,0x76777c)
+ mount.finish(root,light,'遮断棒の支点と固定金具',true)
+ const length=end-start
+ box(arm,(length-.092)*.5,0,0,length+.092,.103,.073,yellow)
+ box(arm,.079,0,0,.308,.136,.092,0x5b6067)
+ box(arm,length,0,0,.04,.106,.078,0xe5ae12)
+ const beam=arm.finish(root,light,'黄色い遮断棒',true)
+ beam.position.set(start,y,-.205)
+ return (t,visible=true)=>{
+   root.visible=visible
+   beam.rotation.z=t*1.53589
  }
 }

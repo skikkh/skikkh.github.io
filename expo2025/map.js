@@ -33,12 +33,17 @@ export function atlas(w,nav,go,ui){
   all.push(vtolPort)
   // 通常の乗降場を選んだときは利用者の時刻を維持。開放の実演は選んだ人だけに。
   for(const [code,keyNumber,name,start,note]of [
+    ['TAXIGATE','taxi-summer','早朝のタクシー　第1の開門と車列',6.5,'8月末の再現。午前6時30分、第1交通ターミナルの入口が開きます。'],
+    ['TAXIQUEUE','taxi-bridge','第1へ続くタクシーの列　南高架橋',6.5,'8月末の再現。第1交通ターミナルの開門を待つ列が高架橋に続きます。'],
+    ['TAXIBAYS','taxi-bays','タクシーの一斉降車　第1交通ターミナル',6.5+112/3600,'8月末の再現。混雑時は上屋側でも降車できるようにしました。'],
     ['DAWNGATE','taxi-road','早朝のタクシー　道路の開放',5,'2025年10月13日をもとに再現。午前5時、観光外周道路が開きます。'],
     ['DAWNSLOPE','taxi-slope','早朝のタクシー　南高架橋の車列',5,'午前5時前の南高架橋。道路が開くと先頭から順に進みます。'],
+    ['DAWNTURN','taxi-turn','早朝のタクシー　第2への分岐',5+166/3600,'10月の再現。第2交通ターミナルへは第3走行車線から右折します。'],
+    ['DAWNDROP','taxi-second','早朝のタクシー　第2の降車場',5+308/3600,'10月の再現。第2交通ターミナルは北側から入り、南に進みます。'],
     ['DAWNWEST','taxi-first','早朝のタクシー　第1乗降場へ',6.75,'午前6時45分、第1交通ターミナルで降車が始まります。']
   ]){
     const spot=taxiView(taxiStop,keyNumber)
-    all.push({...spot,code,name,zone:'10月13日　早朝の再現',alias:'タクシー乗り場 車列 南高架橋 早朝 観光外周道路 ゲート 開放 西ゲート 坂',dawnStart:start-9/3600,notice:note})
+    all.push({...spot,code,name,zone:spot.summerTaxi?'8月末　早朝の再現':'10月13日　早朝の再現',alias:'タクシー乗り場 車列 南高架橋 早朝 観光外周道路 ゲート 開放 西ゲート 坂',dawnStart:start-9/3600,notice:note})
   }
   const station=all.find(s=>s.code==='B0-7')
   if(station){

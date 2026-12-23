@@ -1,6 +1,6 @@
-// 10月の観光外周道路と第1交通ターミナル。来場者の入場制御には接続しない。
+// 8月末と10月の車列。来場者の入場制御には接続しない。
 import * as T from './lib/three.module.min.js'
-import {gates,sample,opening,active} from './taxi-dawn-path.js'
+import {gates,sample,opening,active,summerRoute} from './taxi-dawn-path.js'
 import {closure,roadway} from './taxi-dawn-road.js'
 import {fleet} from './taxi-dawn-car.js'
 import {adaptVolumes} from './volume-layers.js'
@@ -21,31 +21,34 @@ export function dawnClock(){
 }
 export function taxiDawn({scene,light}){
  const group=new T.Group()
- group.name='10月13日早朝・タクシー進入と降車'
+ group.name='早朝のタクシー進入と降車'
  scene.add(group)
  roadway(group,light)
  const open=gates.map(p=>closure(group,light,p))
  adaptVolumes(group)
  const now=dawnClock()
- let cars,prev=NaN
- return function update(clock,dt=0){
+ let cars,prev=NaN,prior=false
+ return function update(clock,dt=0,summer=false){
    const time=now(clock,dt)
    const t=clock.magic?21*3600:time
-   if(t===prev)return
+   if(t===prev&&summer===prior)return
+   prior=summer
+   light.summerDrop=summer&&t>=6.5*3600&&t<7*3600
    prev=t
    for(let k=0;k<gates.length;k++){
-     const p=gates[k],sec=t-3600*p.open
-     open[k](opening(sec))
-     if(sec<(p.first?-500:-2700)||sec>p.runs.at(-1).offset+p.endTime)continue
+     if(summer&&!gates[k].first){open[k](1,false);continue}
+     const p=summer?summerRoute():gates[k],sec=t-3600*p.open
+     open[k](opening(sec),p.first||(sec>=-2700&&sec<7200))
+     if(sec<(p.full?-2800:p.first?-500:-2700)||sec>p.runs.at(-1).offset+p.endTime)continue
      const [lo,hi]=active(p,sec)
      for(let i=lo;i<hi;i++){
        const a=sample(p,i,sec)
        if(!a)continue
        if(!cars){
          const vehicles=new T.Group()
-         vehicles.name='10月・発進と降車'
+         vehicles.name='発進と降車'
          group.add(vehicles)
-         cars=fleet(vehicles,light,256)
+         cars=fleet(vehicles,light,288)
          adaptVolumes(vehicles)
        }
        cars.put(a,i)
@@ -60,6 +63,9 @@ export function taxiView(spot,key){
  if(spot?.code!=='TAXI')return null
  const [second,first]=gates
  const views={
+  'taxi-summer':['第1交通ターミナルの開門',first,first.gate+11,-4.1,3.04,first.gate-4,46],
+  'taxi-bridge':['第1へ続く南高架橋の列',first,382,-5.65,4.2,421,51],
+  'taxi-bays':['第1交通ターミナルの一斉降車',first,first.bays[0]-7,-10.5,18.8,first.bays[2],58],
   'taxi-slope':['南高架橋の車列',second,418,-4.6,3.72,443,47],
   'taxi-road':['観光外周道路の開放',second,second.gate+12,-7.3,4.45,second.gate-4,48],
   'taxi-turn':['第2への分岐',second,second.gate+920,-12,18,second.gate+942,56],
@@ -69,7 +75,12 @@ export function taxiView(spot,key){
  }
  if(!Object.hasOwn(views,key))return null
  const [name,path,s,q,h,target,fov]=views[key],eye=path.at(s),d=path.along(s),focus=path.at(target)
+ const summer=['taxi-summer','taxi-bridge','taxi-bays'].includes(key)
+ if(key==='taxi-bays'){
+   const dir=path.along(target)
+   focus.x-=dir.z*14;focus.z+=dir.x*14
+ }
  eye.x-=q*d.z;eye.z+=q*d.x;eye.y+=h;focus.y+=.99
  const p=eye.toArray(),t=focus.toArray()
- return {...spot,name,zone:'10月13日の早朝',mode:'air',street:null,p,t,mark:t,fov}
+ return {...spot,name,summerTaxi:summer,zone:summer?'8月末の早朝':'10月13日の早朝',mode:'air',street:null,p,t,mark:t,fov}
 }

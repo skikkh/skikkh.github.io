@@ -1,4 +1,4 @@
-// 10月1日以後。outer-line の測量済み歩道端から車線を取る。単位 m、時間 s。
+// 8月末と10月。outer-line の測量済み歩道端から車線を取る。単位 m、時間 s。
 import * as T from './lib/three.module.min.js'
 import {edges} from './outer-line.js'
 export const A=(a,q)=>[-310.4-(2*a+3*q)/Math.sqrt(13),-294.4+(3*a-2*q)/Math.sqrt(13)]
@@ -53,16 +53,17 @@ const fromSecond=[W(-140,503),W(-169,498),W(-190,510),W(-193,555),W(-193,745),
 export const junction=[[-159,-457],[-181,-465],[-192,-477]]
 export const road=path(ramp)
 export const branch=path([edge(59,9.22),...junction,...approach])
-function make(first){
+function make(first,full=null){
  const start=outside(first)
- const route=first?[...start,...toFirst,...fromFirst]:
+ const route=first?[...start,...toFirst,...(full||fromFirst)]:
   [...start,...junction,...approach,...north,...secondBays.slice().reverse(),...fromSecond]
  const p=path(route),i=first?start.length:bridge.length+5
  p.gate=p.mark(i)
- p.bays=Array.from({length:first?5:secondBays.length},(_,j)=>p.mark(-(first?fromFirst:fromSecond).length-1-j))
- p.open=first?6.75:5
+ p.bays=full?[10,9,8,7,6,5,-1,-2,-3,-4,-5].map(j=>p.mark(start.length+toFirst.length+j)):Array.from({length:first?5:secondBays.length},(_,j)=>p.mark(-(first?fromFirst:fromSecond).length-1-j))
+ p.full=!!full
+ p.open=full?6.5:first?6.75:5
  p.first=first
- p.count=first?lastDay.first:lastDay.five+lastDay.six-lastDay.first
+ p.count=full?281:first?lastDay.first:lastDay.five+lastDay.six-lastDay.first
  // 走行時間を距離に変換する表。分岐、回転部で減速する。
  const n=Math.ceil(p.length),dur=[0]
  for(let s=1;s<=n;s++){
@@ -83,7 +84,8 @@ function make(first){
    const step=(end-begin-pause*Math.ceil(n/size))/n
    for(let k=0;k<n;k++)runs.push({bay:k%size,offset:begin+step*k+pause*Math.floor(k/size)})
  }
- if(first)fill(p.count,0,865,15)
+ if(full)fill(p.count,0,1360,15)
+ else if(first)fill(p.count,0,865,15)
  else{
    // :00～次の正時を降車開始で数える。各窓の最初の組は境界の7秒後。
    const lead=p.time(p.bays[0])-p.time(p.gate-5.8)+6.5+15.1+2
@@ -112,7 +114,7 @@ function make(first){
  p.runs=runs
  p.gateTime=p.time(p.gate)
  p.endTime=p.time(p.length)-p.gateTime+48+Math.max(...runs.map(r=>r.delay??0))
- p.waitSlots=first?0:Math.ceil(p.gate/6.15)+1
+ p.waitSlots=full?p.count:first?0:Math.ceil(p.gate/6.15)+1
  return p
 }
 // 時間を飛ばしても、描画対象の前後だけを二分探索で拾う。
@@ -124,6 +126,16 @@ export function active(p,sec){
  }
  return [beyond(sec-p.endTime),Math.max(p.waitSlots,beyond(sec+p.gateTime+10))]
 }
+// 8月末から9月の前倒し運用。列の長さ、台数、停車秒数は再現値。
+// 第1の降車帯を過ぎた車は場内を回り込み、上屋側の6枠も使う。
+let prior
+export function summerRoute(){
+ if(prior)return prior
+ const upper=[45.55,37.975,29.455,20.98,12.405,3.93].map(u=>V(u,30.8))
+ const p=make(true,[...fromFirst.slice(0,3),V(56.55,25.27),V(52.1,29.53),...upper,
+    V(-1.32,29.3),V(-5.98,23.44),...fromFirst.slice(8)])
+ return prior=p
+}
 export const first=make(true),second=make(false)
 export const gates=[second,first]
 export const opening=t=>ease(t/3.6)
@@ -132,7 +144,12 @@ const rampTime=(t,r)=>t<=0?0:t<r?t*t/(2*r):t-r/2
 export function position(p,i,sec){
  const {bay:j,offset}=p.runs[i],base=p.time(p.bays[j]),gate=p.gateTime
  let time
- if(p.first){
+ if(p.full){
+   const stop=p.time(p.gate-5.8-i*6.15)
+   const arrive=-2340+i*7.8
+   const depart=sec-4.4-offset+p.time(p.gate-5.8)-stop
+   time=stop-rampTime(arrive-sec,5)+rampTime(depart,5)
+ }else if(p.first){
    // 開くまで門前に溜めない。先頭も走行中で、開門完了後に通過。
    time=gate+sec-5.5-offset
  }else{

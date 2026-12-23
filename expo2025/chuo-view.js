@@ -84,12 +84,31 @@ export function createRide(offset,caption,clips=null){
    steps=offer.path;walking=true;s.hold=0
  }
  let yaw=-Math.PI/2,pitch=-.23,fov=67,walk=0,goal=null,eye=floorY(s)
+ // 案内からの乗車で一度だけ、停車直前に降り口へ向ける。見回しと自分での歩行を優先する。
+ let guideDoor=false,turn=null
+ function freeLook(){guideDoor=false;turn=null}
+ function approach(dt){
+   if(!s.inside){freeLook();return}
+   if(!guideDoor||walking)return
+   if(!turn){
+     if(s.phase!=='run'||s.elapsed<duration-11)return
+     // 夢洲の到着線は往路の折り返し側。車両と向きが変わる前に、到着線のホーム側を向く。
+     const side=s.station?-1:s.side
+     const angle=Math.atan2(nearest(s.x)-s.x,side*(track-5))-yaw
+     turn={yaw,pitch,d:Math.atan2(Math.sin(angle),Math.cos(angle)),time:0}
+   }
+   const u=Math.min(1,(turn.time+=dt)/2.8),m=u*u*(3-2*u)
+   yaw=turn.yaw+turn.d*m
+   pitch=turn.pitch+(-.09-turn.pitch)*m
+   if(u===1)freeLook()
+ }
  function look(dx,dy){
+   if(dx||dy)freeLook()
    const k=1.74/Math.max(300,Math.min(innerWidth,innerHeight))
    yaw-=dx*k;pitch=clamp(pitch+dy*k,-1.4,1.38)
  }
  function tap(e,canvas){
-   stop()
+   freeLook();stop()
    const r=canvas.getBoundingClientRect()
    const ray=new T.Vector3((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2,.5).unproject(camera).sub(camera.position).normalize()
    if(ray.y>=-.035)return
@@ -100,7 +119,7 @@ export function createRide(offset,caption,clips=null){
    let a=dx*Math.cos(yaw)+dz*Math.sin(yaw),b=dx*Math.sin(yaw)-dz*Math.cos(yaw)
    const beforeX=s.x,beforeZ=s.z
    let step=Math.min(5,speed)*dt
-   if(a||b)stop()
+   if(a||b){freeLook();stop()}
    if(walking&&!goal){
      while(steps.length&&!goal){
        const next=steps.shift()
@@ -120,7 +139,9 @@ export function createRide(offset,caption,clips=null){
    }
    if(a||b){
      const m=step/Math.max(goal ? .01 : 1,Math.hypot(a,b))
+     const boarding=walking&&!s.inside
      move(s,a*m,b*m)
+     if(boarding&&s.inside)guideDoor=true
      const d=Math.hypot(beforeX-s.x,beforeZ-s.z)
      blocked=d<.001?blocked+dt:0
      if(blocked>.18||s.limit&&a<0)stop()
@@ -128,6 +149,7 @@ export function createRide(offset,caption,clips=null){
    }
    clock+=seconds
    advance(s,seconds)
+   approach(dt)
    pa.update()
    const at=s.station*distance-s.side*s.distance
    for(const [i,l] of line.entries()){
@@ -153,6 +175,6 @@ export function createRide(offset,caption,clips=null){
    mirror.reflect(renderer,camera,s,train.root,scene)
    light.draw(renderer,scene,camera)
  }
- return {tick,render,look,tap,sound:pa.sound,dispose(){pa.stop();light.dispose();mirror.dispose();w.dispose()},state:s,scene,camera,zoom:d=>{fov=clamp(fov*Math.exp(d),35,83)},
+ return {tick,render,look,tap,sound:pa.sound,dispose(){pa.stop();light.dispose();mirror.dispose();w.dispose()},state:s,scene,camera,zoom:d=>{if(d)freeLook();fov=clamp(fov*Math.exp(d),35,83)},
    act,stop}
 }
