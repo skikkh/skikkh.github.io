@@ -820,6 +820,7 @@ export function controls(world,canvas,ui){
     const {x,z}=aim.base
     place({...point,p:[x+60,92,z+85],t:[x,4,z],mode:'air',fov:51})
   }
+  let stepped=false
   function step(dx,dz){
     const a=aim.base
     if(aim.mode==='air'){
@@ -858,6 +859,7 @@ export function controls(world,canvas,ui){
       else if(p===undefined&&valid(a.x,z))a.z=z
       a.y=floorAt(a.x,a.z)+1.67
     }
+    stepped=true
   }
   function drag(dx,dy,slide=false){
     if(metro.active)return metro.look(dx,dy)
@@ -1008,6 +1010,7 @@ export function controls(world,canvas,ui){
       world.aim(point.p,point.t,point.fov,point.roll||0)
       return
     }
+    stepped=false
     let dx=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+stick.x
     let dz=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')-stick.y
     if(metro.active&&(dx||dz)&&assist)drive('')
@@ -1024,7 +1027,8 @@ export function controls(world,canvas,ui){
       else step((dx*Math.cos(a)+dz*Math.sin(a))*speed,(dx*Math.sin(a)-dz*Math.cos(a))*speed)
     }
     if(!ride){assisted(dt);promptLift()}
-    if(aim.mode==='walk')aim.base.y=floorAt(aim.base.x,aim.base.z)+1.67
+    // 歩行の各小区間で既に高さを更新した。ここで再び段差を上げると中間の足場を飛び越す。
+    if(aim.mode==='walk'&&!stepped)aim.base.y=floorAt(aim.base.x,aim.base.z)+1.67
     const u=1-Math.exp(-24*dt)
     view.base.lerp(aim.base,ride?1:u)
     // 緩い地面を速く歩くときも、追従中の水平位置の標高を使う。

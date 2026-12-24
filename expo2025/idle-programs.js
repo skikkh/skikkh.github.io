@@ -568,6 +568,18 @@ export function idlePrograms(renderer,scene,camera,T,images){
       .then(()=>{sending=null;if(current())sentAt=performance.now()})
     return false
   }
+  // 六面を別々に描く反射も、最初に全景を一括リンクする前に通常の分割準備を通す。
+  // 撮影側は準備を終えるまで既存の反射を保ち、次の描画でも画角と照明を確かめ直す。
+  function prepareFaces(work){
+    if(!parallel)return work()
+    const {compile}=renderer
+    renderer.compile=function(batch,eye,space){
+      const shown=renderer.getRenderTarget()
+      if(space===scene&&shown?.isWebGLCubeRenderTarget&&(sending||!allReady()||!sentAll(shown,true)))throw postponed
+      return compile.call(this,batch,eye,space)
+    }
+    try{return work()}catch(e){if(e!==postponed)throw e}finally{renderer.compile=compile}
+  }
   function capture(work,weight){
     if(!parallel)return work()
     const previous=weight?.value
@@ -783,7 +795,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
       })
     }
   }
-  return {early,begin,step,arrive,choose,sift,polish,hide,show,guard,shadow,pane,capture,gather,waiting,quiet,get linking(){return flying>0},get slow(){return slow},
+  return {early,begin,step,arrive,choose,sift,polish,hide,show,guard,shadow,pane,capture,prepareFaces,gather,waiting,quiet,get linking(){return flying>0},get slow(){return slow},
     // 仕上げの途中か。この間の描画の途切れは、端末の描画の速さを表さない。
     // 戻した物が鏡や影に初めて映るときの途切れも含めるため、終わってから2.5秒は続いているとみなす。
     // 準備待ちの物があるだけなら描画は途切れないので、動いている間は含めない。含めると、移動中の解像度の調整が働かない。

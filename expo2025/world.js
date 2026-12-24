@@ -1066,7 +1066,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     const newReflection=pavilion.update(camera,travelClock,byGroup['60'])
     if(signWeight)rest.capture(()=>waReflection(camera,!!byGroup['17']?.hi),signWeight)
     else waReflection?.(camera,!!byGroup['17']?.hi)
-    infinity.update(camera,seconds)
+    if(phone)rest.prepareFaces(()=>infinity.update(camera,seconds))
+    else infinity.update(camera,seconds)
     // 案内表示器のガラスは、視点が動いたときだけ描き直される。足りない物が揃ったら、4mmずらした視点を渡して描き直させる。
     const {projectionMatrix,matrixWorldInverse}=camera
     const pane=()=>reflectPanes(renderer,scene,now<nudged?{position:camera.position.clone().addScalar(.004),projectionMatrix,matrixWorldInverse}:camera)
