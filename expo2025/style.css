@@ -1401,9 +1401,6 @@ body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
 
 
 /* 写真の確認 */
-#morePanel #photoShoot{display:flex;justify-content:flex-start;gap:9px;width:100%;min-height:44px;border:1px solid #d6f0ff23;background:#d6f0ff10;border-radius:13px;padding:8px 12px;font-size:13px}
-#photoShoot span{margin-left:auto;color:#c1d8df;font-size:11px}
-#photoShoot svg{color:#bce8ff;width:18px}
 #photoInside{position:absolute;pointer-events:auto;top:var(--top);right:max(var(--edge),env(safe-area-inset-right))}
 @media(max-width:390px){
  body[data-act] header .tools:has(#photoShow)>#sync{width:5.6em;padding:0}
@@ -1431,3 +1428,156 @@ body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
 body:is([data-act="fire"],[data-act="drone"]) #viewer :is(#photoShow,#photoShoot,#photoInside,#photoFlight),
 body:not(.vtol) #photoFlight{display:none!important}
 .vtol #viewer #photoFlight{display:inline-flex}
+
+/* 地図から指を少し上げた場所で撮影できるようにする。 */
+#photoDock{display:flex;align-items:center;flex-direction:column;gap:10px;pointer-events:none}
+#photoDock>button{pointer-events:auto}
+#photoShoot,.sketchShutter{position:relative;isolation:isolate;width:52px;height:52px;flex:none;border:2px solid #fff;border-radius:50%;background:#0a213657;box-shadow:0 1px 9px #08192450;display:grid;place-items:center;padding:3px;color:#143746}
+#photoShoot:before,.sketchShutter:before{content:"";position:absolute;z-index:-1;inset:3px;border-radius:50%;background:#fffffff2;transition:transform .13s ease-out}
+#photoShoot:active:before{transform:scale(.85)}
+#photoShoot:focus-visible{outline:3px solid #ffd57f;outline-offset:3px}
+#photoShoot svg{width:22px;height:22px}
+@media(max-height:480px){#photoDock{gap:6px}#photoShoot{width:44px;height:44px}#photoShoot svg{height:19px;width:19px}}
+@media(prefers-reduced-motion:reduce){#photoShoot:before{transition:none}}
+#morePanel #bookOpen{display:flex;justify-content:flex-start;gap:9px;width:100%;min-height:44px;border:1px solid #d6f0ff23;background:#d6f0ff10;border-radius:13px;padding:8px 12px;font-size:13px}
+#bookOpen span{margin-left:auto;color:#c1d8df;font-size:11px}
+#bookOpen svg{color:#bce8ff;width:18px;height:18px}
+#tourBook .bookKicker{font-size:12px;font-weight:650;letter-spacing:.2em;color:#247369;margin:0}
+#tourBook h2{margin:1px 0 14px}
+#tourBook ol{list-style:none;margin:0;padding:0}
+#tourBook li{display:grid;grid-template-columns:94px minmax(0,1fr);align-items:center;gap:18px;padding:16px 0;border-top:1px solid #173b451f}
+#tourBook h3{margin:0;line-height:1.55;font-size:16px;letter-spacing:.025em}
+#tourBook li p{font-size:14px;letter-spacing:.015em;line-height:1.75;margin:5px 0 0}
+#tourBook .controlSketch{color:white;display:flex;align-items:center;justify-content:center;flex-direction:column;background:linear-gradient(151deg,#205669,#143446);border-radius:16px;padding:10px 0;min-height:81px}
+.controlSketch .scaleArt{width:24px;height:39px;color:#f6d790;margin-top:4px}
+.controlSketch .sketchShutter{width:35px;height:35px;box-shadow:none}
+.controlSketch .sketchShutter:before{inset:2px}
+.controlSketch .sketchShutter svg{width:15px;height:15px}
+.controlSketch .sketchMap{width:44px;height:44px;margin-top:5px}
+.controlSketch span:not(.sketchShutter){display:inline-flex;gap:5px;padding:6px 8px;align-items:center;border:1px solid #ffffff70;border-radius:100px;background:#ffffff14;line-height:1.4;font-size:12px}
+.controlSketch span:not(.sketchShutter) svg{width:14px;height:14px}
+#notes .bookSwitch{margin:13px 0 6px;display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:12px;background:#e0eeeb;color:#155e5e;padding:0 14px;font-size:14px;font-weight:600;letter-spacing:.024em}
+#notes .bookSwitch:after{content:"";width:6px;height:6px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin:0 1px 0 12px}
+#notes h2[tabindex="-1"]{outline:none}
+@media(max-width:430px){
+ #tourBook li{grid-template-columns:78px minmax(0,1fr);gap:12px;padding:14px 0}
+ #tourBook h3{font-size:15px}
+ #tourBook li p{font-size:13.5px}
+ #tourBook .controlSketch span:not(.sketchShutter){font-size:11px;gap:3px;padding:6px}
+}
+#photoPreview .photoActions.native button{order:-1;color:#123344;background:#c5f5ec;font-weight:650}
+#photoPreview .photoActions.native a{background:#1c3c4b;color:#e1f0f4;font-weight:500}
+#photoPreview img{-webkit-touch-callout:default;user-select:auto;-webkit-user-select:auto}
+@media(max-width:440px){#photoPreview .photoActions{gap:7px}#photoPreview .photoActions :is(a,button){font-size:13px;padding-inline:12px}}
+
+#viewer #welcome .tipProgress{position:absolute;inset:auto var(--edge) calc(var(--safeBottom) + 4px);width:auto;max-width:none;display:flex;justify-content:space-between;align-items:center;transform:none;pointer-events:none;padding:0}
+#viewer #welcome .loadChoices{left:50%;right:auto;transform:translateX(-50%);width:max-content}
+#viewer #welcome .loadChoices a:first-child{margin-left:0}
+#viewer #welcome .loadChoices a{display:inline-flex;min-height:44px;align-items:center}
+.tipWheel{width:24px;height:24px;display:block;color:#fff2cc;border-radius:50%;background:repeating-conic-gradient(from 2deg,currentColor 0 19deg,transparent 20deg 40deg);-webkit-mask:radial-gradient(closest-side,transparent 50%,black 59% 93%,transparent 100%);mask:radial-gradient(closest-side,transparent 50%,black 59% 93%,transparent 100%)}
+@media(prefers-reduced-motion:no-preference){
+ .tipWheel{animation:turnInk 1.3s steps(9) infinite}
+}
+@keyframes turnInk{to{transform:rotate(360deg)}}
+#viewer .chartSky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
+#viewer .harbor-ground{position:absolute;inset:0;overflow:hidden;mask-image:linear-gradient(black 68%,transparent)}
+#viewer .harbor-survey{position:absolute;left:var(--x);top:var(--y);width:var(--size);transform:translate(-50%,-50%)}
+#viewer .harbor-survey svg{width:100%;height:auto;stroke:none;fill:none}
+#viewer .harbor-rhumb{position:absolute;inset:0;width:100%;height:100%;color:#e4b367;stroke:currentColor;opacity:.13;stroke-width:.65}
+#viewer .harbor-focus{position:absolute;left:var(--px);top:var(--py);color:#ffe4a5}
+#viewer .harbor-dot{position:absolute;top:-6px;left:-6px;width:12px;height:12px;border-radius:50%;border:2px solid #fff8d5;background:#ea5c37;box-shadow:0 0 0 5px #f9b74638,0 0 17px #fff9a9}
+#viewer .harbor-dot:after{content:'';position:absolute;inset:-7px;border-radius:50%;border:.8px solid #ffdb8ec9}
+#viewer .harbor-callout{position:absolute;bottom:18px;left:15px;font:600 clamp(12px,3.4vw,18px)/1.4 "Hiragino Mincho ProN","Yu Mincho",serif;white-space:nowrap;letter-spacing:.09em;text-align:left;text-shadow:0 0 3px #081625,0 0 6px #081625,0 0 14px #061421}
+#viewer .harbor-callout:before{content:"";position:absolute;height:1px;background:currentColor;width:20px;bottom:0;left:0;transform:rotate(130deg);transform-origin:left}
+#viewer .harbor-callout b{display:block;border-bottom:1px solid currentColor;color:#ffefca;padding:0 .2em .15em}
+#viewer .harbor-callout small{padding:0 .2em;display:block;font-size:.72em;letter-spacing:.19em}
+#viewer .harbor-callout.right{right:15px;left:auto;text-align:right}
+#viewer .harbor-callout.right:before{left:auto;right:0;transform:rotate(-130deg)}
+.loading #viewer #welcome{
+ --outer:#57413070;--land:#93704e;--wood:#6f4c31;--forest:#563a27;--paths:#e5bb7e;--sounding:#c5a372;
+ --water:#785332;--ring:#ffe2a0;--ink:#533b24;--trace:#ffc778;--paper:#fff2ce
+}
+.loading #viewer #brand{text-shadow:0 1px 4px #081523,0 0 13px #051626}
+#viewer .chartSky{background:radial-gradient(ellipse 69% 36% at 50% -4%,#604531,#37261782 54%,transparent 88%)}
+#viewer .harbor-ground{mask:none}
+#viewer .harbor-survey{opacity:.72;mask-image:radial-gradient(ellipse 52% 62% at 50% 50%,#000 46%,transparent 93%)}
+#viewer .harbor-survey svg{display:block}
+#viewer .harbor-rhumb{opacity:.18}
+#viewer .harbor-callout{color:#ffe1b2;font-weight:600}
+#viewer .harbor-track{stroke-dashoffset:calc(100 - var(--lit,0))}
+#viewer .chartSky:after{position:absolute;inset:0;content:"";background:radial-gradient(ellipse 58% 13% at 6% 1%,#091824bd,transparent)}
+#viewer .harbor-focus{z-index:1}
+#viewer .portLanguage{position:absolute;top:max(calc(var(--top) - 3px),env(safe-area-inset-top));right:var(--edge);display:flex;gap:2px;align-items:center;isolation:isolate;font:600 13px/1.2 system-ui,sans-serif;color:#fff9ee}
+.portLanguage:before{position:absolute;inset:5px -2px;content:"";z-index:-1;background:#061927b8;border:1px solid #f9d69a66;border-radius:35px}
+#viewer .portLanguage button{position:relative;height:44px;min-width:44px;padding:0 11px;justify-content:center;border-radius:20px;text-shadow:0 1px 3px #041526;letter-spacing:.025em}
+#viewer .portLanguage button[aria-pressed=true]{color:#0a2232;text-shadow:none}
+#viewer .portLanguage button[aria-pressed=true]:before{content:"";position:absolute;inset:8px 1px;z-index:-1;border-radius:32px;background:#f4dbab}
+#viewer .portLanguage button:focus-visible{outline:2px solid #ffe7b2;outline-offset:2px}
+#viewer #travelTips .tipBearing{width:39px;height:22px;border-right:1px solid #e4dcc57a;display:flex;align-items:center}
+#viewer #travelTips .tipBearing svg{margin:0;height:27px;width:27px}
+#viewer .tipBearing g{transform:rotate(var(--bearing,28deg))}
+@media(prefers-reduced-motion:no-preference){
+ #viewer .harbor-track{transition:stroke-dashoffset .3s}
+ #viewer .tipBearing g{transition:transform .54s cubic-bezier(.24,.88,.33,1.31)}
+}
+#viewer #welcome:lang(en) #tipNote strong{font-size:clamp(23px,3.1vw,37px);line-height:1.22;letter-spacing:.025em}
+#viewer #welcome:lang(en) #tipNote p{font-size:clamp(15px,1.58vw,19px);line-height:1.65;letter-spacing:0}
+#viewer #welcome:lang(en) .tipHead{letter-spacing:.16em}
+#viewer #welcome:lang(en) .harbor-callout{letter-spacing:.01em}
+#viewer #welcome .tipProgress{gap:12px;bottom:calc(var(--safeBottom) + 10px)}
+#viewer #welcome #loading{position:relative;margin:0;width:min(17vw,210px);min-width:0}
+#viewer #welcome .tipWheel{flex:none}
+@media(orientation:portrait){
+ #viewer .chartSky{mask-image:linear-gradient(#000 19%,transparent 34%)}
+ #viewer #welcome .tipProgress{left:max(5vw,env(safe-area-inset-left));right:max(5vw,env(safe-area-inset-right));bottom:calc(49px + var(--safeBottom))}
+ #viewer #welcome #loading{width:calc(100% - 38px)}
+ #viewer #welcome .tipWheel{width:20px;height:20px}
+ #viewer #welcome #travelTips{padding:0 11px .5vh}
+ #viewer #welcome .tipArt{height:clamp(63px,11.5vh,122px)}
+ #viewer #welcome:lang(en) #tipNote strong{font-size:clamp(21px,6.6vw,32px)}
+ #viewer #welcome:lang(en) #tipNote p{font-size:clamp(13px,3.86vw,18px)}
+ #viewer #welcome:lang(en) .tipHead{font-size:12px}
+ #viewer #welcome .dreamPort{bottom:calc(var(--safeBottom) + 12px)}
+ #viewer #welcome .tipFade{background:linear-gradient(transparent calc(100% - 159px - var(--safeBottom)),#061c31fa calc(100% - 77px - var(--safeBottom))),radial-gradient(ellipse at center,#061c3152 28%,transparent 67%)}
+}
+@media(orientation:portrait) and (max-height:708px){
+ #viewer #welcome .tipArt{height:8.5vh}
+ #viewer #welcome #travelTips{padding-block:2vh 0}
+ #viewer .harbor-callout{font-size:11px;bottom:15px}
+ #viewer #welcome .tipProgress{bottom:calc(39px + var(--safeBottom))}
+}
+@media(orientation:landscape){
+ #viewer .chartSky{mask:linear-gradient(90deg,#000 18%,transparent 45%)}
+ #viewer .harbor-ground{mask-image:linear-gradient(black 55%,transparent 79%)}
+ #viewer .harbor-callout{font-size:clamp(11px,1.3vw,16px)}
+ #viewer #welcome .tipProgress{right:auto;left:var(--edge)}
+ #viewer #welcome .tipWheel{width:19px;height:19px}
+ #viewer #welcome #loading{width:clamp(45px,14vw,196px)}
+}
+@media(orientation:landscape) and (max-height:484px){
+ #viewer #welcome #loading{width:9vw}
+ #viewer #welcome:lang(en) #tipNote strong{font-size:20px}
+ #viewer #welcome:lang(en) #tipNote p{font-size:13px}
+ #viewer #welcome .tipProgress{bottom:calc(var(--safeBottom) + 11px)}
+ #viewer #welcome .portLanguage{top:max(3px,env(safe-area-inset-top))}
+}
+
+.loading #viewer #brand{position:relative;pointer-events:none}
+.loading #brand>img,.loading #brand>span{opacity:.43}
+.loading #brand>img{filter:grayscale(1)}
+#brand .brandInk{display:none}
+.loading #brand .brandInk{position:absolute;inset:0;display:flex;align-items:inherit;gap:inherit;clip-path:inset(0 calc(100% - var(--done,0%)) 0 0);pointer-events:none}
+#viewer #welcome #loading{position:absolute;overflow:hidden;width:1px;height:1px;min-width:0;clip-path:inset(50%);margin:0}
+#viewer #welcome .tipProgress{bottom:calc(var(--safeBottom) + 11px);width:max-content}
+@media(prefers-reduced-motion:no-preference){.loading #brand .brandInk{transition:clip-path .24s linear}}
+@media(max-width:380px){#viewer .portLanguage{font-size:11px}#viewer .portLanguage button{padding-inline:8px}}
+
+#tourBook:lang(en) h3{letter-spacing:.01em}
+#tourBook:lang(en) p{line-height:1.55}
+#tourBook:lang(en) .controlSketch{font-size:11px}
+#photoPreview:lang(en) .photoActions>*{min-width:0;letter-spacing:0;padding-inline:10px}
+#walk:lang(en),#dock:lang(en)>button{letter-spacing:0}
+@media(max-width:380px){
+ #viewer:lang(en) #nextTip{margin-top:8px}
+ #viewer:lang(en) .tipHead{margin-top:5px}
+}

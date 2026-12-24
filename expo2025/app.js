@@ -22,6 +22,9 @@ const $=q=>document.querySelector(q)
 const body=document.body,canvas=$('#scene'),music=player()
 const resume=returnView()
 const params=new URLSearchParams(location.search)
+// URLは変えず、起動画面で抽選したときだけ同じ会場の案内地点を使う。復帰時は以前の視点を優先。
+const landingCode=document.getElementById('welcome')?.dataset.departure
+if(landingCode&&[...params.keys()].every(k=>['v','lite','gl','gpu','lang'].includes(k)))params.set('venue',landingCode)
 const startup=$('#tourLinks')
 function construction(v){
   $('#loading').value=v
