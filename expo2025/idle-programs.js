@@ -3,32 +3,60 @@
 // arrive は届いた近景を遠景と差し替える前に扱う。
 // 発行は1回に数件。リンクはブラウザの別スレッドで進み、済んだものから送信先の一覧を読み取る。画は変えない。
 //
+// 会場には、離れている間は隠しておき、近づくと現れる物が多い。行き先を切り替えると、それが数十件まとまって初めて画角に入る。
+// guard は通常の描画の間だけ働き、用意の済んでいない物をその回だけ描かずに準備へ回し、済んだものから加える。
+// 描画の途中でリンクの完了を待たないので、画面と操作は止まらない。一度描けた物は飛ばさない。
+// 影とガラス面の写り込みは次に動くまで描き直さないので、shadow と pane は足りなかった物が揃ったところで描き直させる。
+// 館が一度だけ撮る写り込みと撮影は対象にしない。欠けたまま残るのを防ぐ。撮る側が待てる作りなら、準備が揃うまで撮影の方を待たせる
+// （compileAsync を使う鏡面と、capture）。
+//
 // リンクが済んでも、機種に合わせた仕上げの変換は最初の描画まで行われず、GPU側で1本ずつ進む。OS が前回の結果を持っていれば一瞬で済むが、
 // 初めての端末や公開内容が変わった直後は、材質1つに0.1〜3秒かかる。その環境だと分かったとき（slow）だけ、
 // 画面をほとんど占めない細部の材質を最初の一枚から外し、表示の直後から1本ずつ仕上げて加える。結果を持つ環境では何も変えない。
 const issue=4,budget=3
+// 同時に進めるリンクの本数。多く重ねると、変換役が描画と操作の時間まで使い切り、途中の領域も一度に増える。
+const several=8
+// 1回の描画の前に送る画像の画素数の目安。大きな画像は1枚ずつになる。
+const quota=3e6
 // 後回しにする基準。画面に占める割合と、費用の大きい本文の長さ。
 const tiny=2e-4,costly=40000
 // 後回しの物を画面と水面の鏡から外す層。どのカメラも映さない。
 const waitingLayer=29
-export function idlePrograms(renderer,scene,camera,T){
+// images は、渡した物に使う画像のうち、まだ送っていない大きなものを返す関数。
+export function idlePrograms(renderer,scene,camera,T,images){
   const parallel=renderer.isWebGLRenderer&&renderer.extensions.has('KHR_parallel_shader_compile')
   const gl=renderer.getContext()
-  let queue=null,linking=[]
   // 準備だけした近景が最初の描画前に消えることがある。プログラムを使い終えた時点でも
   // 並列リンク中なら、移動や建物の入れ替えを待たせず、そのプログラムの破棄だけを遅らせる。
+  // 鏡面や館が独自に発行する物もあるので、描画器が登録する全てのプログラムに付ける。
+  const linked=new WeakSet()
   function protect(program){
-    const destroy=program.destroy
+    const {destroy,getUniforms}=program
     if(typeof destroy!=='function'||!program.program||typeof program.isReady!=='function')return
+    // 送信先の一覧を読めた物は、リンクが済んでいる。
+    program.getUniforms=function(){
+      const uniforms=getUniforms.call(program)
+      linked.add(program)
+      program.getUniforms=getUniforms
+      return uniforms
+    }
     program.destroy=function(){
       if(!program.program||pending.has(program))return
-      if(gl.isContextLost()||program.isReady())return destroy.call(program)
+      if(linked.has(program)||gl.isContextLost()||program.isReady())return destroy.call(program)
       pending.set(program,destroy)
       if(!retry)retry=setTimeout(drain,24)
     }
   }
   const pending=new Map()
   let retry
+  if(parallel){
+    const {programs}=renderer.info,{push}=programs
+    programs.forEach(protect)
+    programs.push=function(...items){
+      items.forEach(protect)
+      return push.apply(this,items)
+    }
+  }
   function drain(){
     retry=null
     for(const [p,destroy]of pending){
@@ -38,27 +66,52 @@ export function idlePrograms(renderer,scene,camera,T){
     }
     if(pending.size)retry=setTimeout(drain,40)
   }
+  // 材質と頂点の種類の組ごとに、使うプログラムと準備の済み具合を覚える。材質が無くなれば記録も消える。
+  // 種類は、描画器が同じ材質のプログラムを取り替える条件（setProgram）と同じ分け方にする。細かく分けると、
+  // 既に映っている物まで、別の物のために発行した途中のプログラムへ切り替わってしまう。
+  const made=new WeakMap()
+  const kindOf=(o,g,mat)=>(o.isInstancedMesh?o.instanceColor?3:1:0)|(o.isSkinnedMesh?4:0)|(o.isBatchedMesh?8:0)|
+    (mat.vertexColors===true&&g.attributes.color?.itemSize===4?16:0)|(g.attributes.tangent&&(mat.normalMap||mat.anisotropy>0)?32:0)|
+    (g.morphAttributes.position?64:0)
+  function entry(o,mat){
+    let list=made.get(mat)
+    if(!list)made.set(mat,list=[])
+    const kind=kindOf(o,o.geometry,mat)
+    return list[kind]??={ready:false,rough:false,programs:null,object:null,material:null,near:false,stage:0,since:0}
+  }
+  // 解放された材質をもう一度使うときは、プログラムが無いので準備からやり直す。
+  const usable=e=>e.ready&&!!e.programs[0]?.program
   function compile(list,target){
-    const visit=f=>list.forEach(f)
+    const entries=new Set()
+    const visit=f=>{
+      for(const m of list){
+        f(m)
+        for(const mat of all(m)){
+          const programs=mat&&renderer.properties.get(mat).programs
+          if(!programs)continue
+          const e=entry(m,mat)
+          entries.add(e)
+          if(usable(e))continue
+          // 両面の透過材は表と裏で2本使う。
+          e.ready=e.rough=false
+          e.programs=[...programs.values()]
+          e.since=performance.now()
+        }
+      }
+    }
     const before=renderer.getRenderTarget()
     renderer.setRenderTarget(target)
-    const programs=renderer.info.programs,start=programs.length
-    try{return [...renderer.compile({traverse:visit,traverseVisible:visit},camera,scene)]}finally{
-      if(parallel)for(let i=start;i<programs.length;i++)protect(programs[i])
-      renderer.setRenderTarget(before)
-    }
+    try{renderer.compile({traverse:visit,traverseVisible(){}},camera,scene)}finally{renderer.setRenderTarget(before)}
+    return [...entries]
   }
-  // リンクの済んだ材質を外す。途中で解放された材質はプログラムを持たないので、待たずに外れる。
-  function settle(list){
-    const start=performance.now()
-    return list.filter(mat=>{
-      if(performance.now()-start>budget)return true
-      const program=renderer.properties.get(mat).currentProgram
-      if(!program)return false
-      if(!program.isReady())return true
-      program.getUniforms()
-      return false
-    })
+  // リンクが済んだか。途中で解放されたプログラムは待たない。
+  function linkedUp(e){
+    for(const p of e.programs){
+      if(!p.program||linked.has(p))continue
+      if(!p.isReady())return false
+      p.getUniforms()
+    }
+    return true
   }
   // 組み立ての間、GPU側の変換役は空いている。置き終えた物のプログラムをここで発行し、最初の一枚の待ちと重ねる。
   // 材質は後の組み立てで差し替わることがあるので触れず、同じ内容を読む代理で発行する。
@@ -201,7 +254,7 @@ export function idlePrograms(renderer,scene,camera,T){
   const programOf=mat=>renderer.properties.get(mat).currentProgram
   const all=m=>Array.isArray(m.material)?m.material:[m.material]
   // 仕上げの済んだ組（プログラムと頂点の並び）。
-  const finished=new Set(),label=(program,m,target)=>[program.id,shape(m)?.id??-1,target.samples].join('/')
+  const finished=new Set(),label=(program,m,target)=>[program.id,shape(m)?.id??-1,target.samples,target.texture.type].join('/')
   // 材質ごとの画面の割合を、1色で塗った小さな画像の画素数で測る。隠れた部分は数えない。
   function sift(batch,target){
     const groups=new Map(),list=[],long=mat=>mat.isShaderMaterial&&mat.fragmentShader.length>costly
@@ -281,26 +334,43 @@ export function idlePrograms(renderer,scene,camera,T){
     if(slow&&!gl.isContextLost())sift(batch,target)
   }
   // 対象の材質を1本ずつ仕上げる。こちらの処理は塞がないので、進み具合の表示と操作は続く。
-  async function polish(list,target,tick,live=()=>true){
-    if(!slow)return
-    const work=new Map()
+  // 会場を描きながら進めるとき（ease）は、短い本文を長い1本分までまとめて頼み、済むたびに同じくらいの間を空ける。
+  // 呼び出しが重なっても、変換を頼むのは一度に1組だけ。仕上げられずに残った材質を返す。
+  let turning=false
+  async function polish(list,target,tick,live=()=>true,ease=false){
+    const work=new Map(),left=new Set()
+    if(!slow)return left
     for(const m of list)for(const mat of all(m)){
       const program=mat?.visible&&programOf(mat)
       if(!program)continue
       const key=label(program,m,target)
       if(!finished.has(key)&&!work.has(key))work.set(key,[m,mat])
     }
-    let i=0
+    const turns=[...work],heavy=k=>Math.max(5000,size(turns[k][1][1]))
     polishing++
     try{
-      for(const [key,[m,mat]] of work){
-        if(gl.isContextLost()||!live())return
-        // 途中で終えた分は未処理のまま残し、実際に描いたものだけを済みとする。
-        if(touch(m,mat,target))await complete()
-        finished.add(key)
-        tick?.(++i,work.size)
+      for(let i=0;i<turns.length;){
+        while(turning&&live(turns[i][1][0]))await wait(6)
+        const sent=[]
+        let spent=0,sum=0
+        turning=true
+        try{
+          do{
+            const [key,[m,mat]]=turns[i]
+            sum+=heavy(i++)
+            // 途中で終えた分は未処理のまま残し、実際に描いたものだけを済みとする。
+            if(gl.isContextLost()||!live(m))left.add(mat)
+            else if(!finished.has(key)&&!touch(m,mat,target))finished.add(key)
+            else sent.push(key)
+          }while(ease&&i<turns.length&&sum+heavy(i)<=costly)
+          if(sent.some(key=>!finished.has(key)))spent=await complete()
+        }finally{turning=false}
+        for(const key of sent)finished.add(key)
+        tick?.(i,turns.length)
+        if(ease&&spent)await wait(Math.min(400,spent))
       }
     }finally{polishing--}
+    return left
   }
   // 視点が0.6秒動いていないか。
   let pose='',moved=0
@@ -322,14 +392,17 @@ export function idlePrograms(renderer,scene,camera,T){
     if(current){
       if(!passed(current.sync))return true
       gl.deleteSync(current.sync)
-      current.group.meshes.forEach(back)
+      for(const m of current.group.meshes){
+        for(const mat of all(m)){const e=mat&&entry(m,mat);if(e?.programs&&linkedUp(e))e.ready=true}
+        back(m)
+      }
       const spent=now-current.since
       resting=now+(current.group.quiet?Math.max(200,Math.min(1200,2*spent)):Math.max(30,Math.min(400,spent)))
       current=null
       return true
     }
     if(!later.length)return false
-    if(now<resting||later[0].quiet&&!still(now))return true
+    if(turning||now<resting||later[0].quiet&&!still(now))return true
     const i=later.findIndex(group=>group.meshes.every(m=>all(m).every(mat=>programOf(mat)?.isReady()!==false)))
     if(i<0)return true
     const [group]=later.splice(i,1)
@@ -342,35 +415,243 @@ export function idlePrograms(renderer,scene,camera,T){
     current={group,sync:fence(),since:now}
     return true
   }
+  // 準備の順番を待つ組。urgent は画角にあって描けなかった物、fresh は会場に現れたが画角の外にある物。
+  // 段階 stage は 0 が待っていない、1 が fresh、2 が urgent、3 が発行済み。
+  const urgent=[],fresh=[],rough=[]
+  let links=[],awaited=[],missing=0,sent=0,surveyed=0,begun=false,tidying=false,gathering=false,rubbing=false
+  function inside(o){
+    while(o.parent)o=o.parent
+    return o===scene
+  }
+  function queue(e,o,mat,near){
+    if(e.ready){e.ready=false;e.stage=0}
+    if(e.stage&&!(near&&e.stage===1))return
+    e.object=o;e.material=mat;e.near=near;e.stage=near?2:1
+    ;(near?urgent:fresh).push(e)
+  }
+  function release(e){e.stage=0;e.object=e.material=null}
+  function pick(list,stage){
+    while(list.length){
+      const e=list.shift()
+      if(e.stage!==stage)continue
+      // 待つ間に区画の入れ替えで外れた物は扱わない。解放した材質のプログラムを作り直さないため。
+      if(inside(e.object))return e
+      release(e)
+    }
+  }
+  // その材質だけを持つ物。材質が1つなら元の物をそのまま使う。元の物を原型にした代理を増やすと、毎回の描画で会場の物をたどる処理が遅くなる。
+  function alone(e){
+    if(e.object.material===e.material)return e.object
+    const p=Object.create(e.object)
+    p.material=e.material
+    return p
+  }
+  // 1組の準備を進める。描けるようになれば true。
+  function ready(e,target,plain){
+    if(!e.ready&&performance.now()-e.since<60000){
+      if(!linkedUp(e))return false
+      // 同じ材質を別の種類の形でも使うと、そちらのリンクがまだ続いていることがある。画像の一覧は今のプログラムから読むので待つ。
+      if(programOf(e.material)?.isReady()===false)return false
+      // 映る物の大きな画像は、描画の中でまとめて送らず、ここで1回に送る量を限る。映らない物の画像は送らない。
+      if(e.near)for(const t of images(renderer,[alone(e)])){
+        if(sent>=quota)return false
+        sent+=t.image.width*t.image.height
+        renderer.initTexture(t)
+      }
+      if(slow&&!plain){
+        // 映らない物はリンクまでにとどめる。仕上げは、視点が止まっている間か、映るときに行う。
+        if(!e.near){
+          e.rough=gathering=true
+          return true
+        }
+        const program=programOf(e.material)
+        if(program&&!finished.has(label(program,e.object,target))){
+          rough.push(alone(e))
+          return false
+        }
+      }
+    }
+    e.ready=true
+    return true
+  }
+  // 発行済みの分を確かめ、空いた分だけ次を発行する。waiting は画面を待たせている間で、映る物だけを扱う。plain は仕上げの変換を後に回す。
+  function advance(target,ms,waiting=false,plain=false){
+    const start=performance.now(),late=()=>performance.now()-start>ms
+    sent=0
+    links=links.filter(e=>{
+      if(!e.ready){
+        if(late())return true
+        if(inside(e.object)&&e.programs.some(p=>p.program)&&!ready(e,target,plain))return true
+      }
+      release(e)
+      return false
+    })
+    while(links.length<several&&!late()){
+      // 画角の外の物は半分までにし、映る物がいつでも割り込めるようにする。速く移動している間は、通り過ぎるだけの物を準備しない。
+      const e=pick(urgent,2)||!waiting&&!hurried&&links.length<several/2&&pick(fresh,1)
+      if(!e)break
+      e.stage=3
+      compile([alone(e)],target)
+      // 種類が変わった組は、次に映るときに改めて数える。
+      if(!e.programs){release(e);continue}
+      // 他の物と同じプログラムなら、発行した時点で済んでいる。
+      if(e.programs.every(p=>linked.has(p))&&ready(e,target,plain))release(e)
+      else links.push(e)
+    }
+    if(rough.length&&!rubbing){
+      rubbing=true
+      polish([...rough],target,null,inside,true).finally(()=>{rubbing=false})
+    }
+    rough.length=0
+  }
+  const clip=new T.Matrix4(),view=new T.Frustum()
+  const drawable=o=>(o.isMesh||o.isPoints||o.isLine||o.isSprite)&&!!o.material&&!!o.geometry
+  // 会場で見える状態の物のうち、準備の済んでいない物を探す。画角の外の物も、振り向く前に準備しておく。
+  const stood=new T.Vector3()
+  let hurried=false,lack=1
+  function survey(now){
+    lack=0
+    // 前回の確認からの平均が秒速8mを超えるか。行き先を切り替えた直後も含む。
+    hurried=now-surveyed<2000&&stood.distanceTo(camera.position)>.008*(now-surveyed)
+    stood.copy(camera.position);surveyed=now
+    view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    scene.traverseVisible(o=>{
+      if(!drawable(o)||held.has(o))return
+      for(const mat of all(o)){
+        if(!mat?.visible)continue
+        const e=entry(o,mat)
+        if(usable(e))continue
+        if(!e.rough)lack++
+        const near=!o.frustumCulled||view.intersectsObject(o)
+        if(near||!e.rough&&!hurried)queue(e,o,mat,near)
+      }
+    })
+    // 仕上げを待つ間に降ろした区画の物は、覚えたままにしない。
+    for(let i=later.length;i--;)if(later[i].quiet&&!inside(later[i].meshes[0]))later.splice(i,1)
+  }
+  // 会場で見える状態の物のリンクが、全て済んでいるか。
+  function allReady(){
+    if(urgent.length||fresh.length||links.length||lack)return false
+    survey(performance.now())
+    return !lack
+  }
+  // 周囲を6方向とも撮る写り込みは、準備の済んでいない物があると、その全てのリンクをその場で待ち、会場中の画像も一度に送る。
+  // リンクが揃い、仕上げと画像の転送も少しずつ済ませるまで、撮影だけを見送る。
+  // 撮り終えたときにだけ済みの印を付けて次の描画でまた試し、撮るまでの見え方も用意している館に限って使う。
+  const postponed=Symbol('撮影の見送り')
+  let sending=null,sentAt=-Infinity
+  function sentAll(shown){
+    // 送り終えてから時間が経っていれば、その間に現れた物があるので改めて確かめる。
+    if(performance.now()-sentAt<3000)return true
+    const list=[]
+    scene.traverseVisible(o=>{if(drawable(o))list.push(o)})
+    sending=polish(list,standIn(shown),null,inside,true).then(()=>send(list,inside,true)).catch(e=>console.warn('写り込みの先行準備',e))
+      .then(()=>{sending=null;sentAt=performance.now()})
+    return false
+  }
+  function capture(work){
+    if(!parallel)return work()
+    const cube=T.CubeCamera.prototype,{update}=cube
+    cube.update=function(target,space){
+      if(space===scene&&(sending||!allReady()||!sentAll(this.renderTarget)))throw postponed
+      return update.call(this,target,space)
+    }
+    try{work()}catch(e){if(e!==postponed)throw e}finally{cube.update=update}
+  }
+  // 画面と水面の鏡を描く。最初の一枚は準備を終えてから呼ばれるので全てを描き、描けた組を覚える。
+  function guard(work,target){
+    if(!parallel)return work()
+    if(!begun){begun=true;return select(work,true)}
+    const now=performance.now()
+    if(now-surveyed>400)survey(now)
+    if(urgent.length||fresh.length||links.length)advance(target,budget)
+    const lacking=new Set()
+    select(work,false,e=>lacking.add(e))
+    missing=lacking.size
+    if(!missing)return
+    // 会場の物の多くは同じプログラムを使い回すので、発行した時点で描けることが多い。
+    // 遠景と近景が入れ替わる瞬間に1枚だけ欠けないよう、全て揃ったなら、この画面のうちに描き直す。
+    advance(target,budget)
+    for(const e of lacking)if(!usable(e))return
+    missing=0
+    select(work,false,()=>missing++)
+  }
+  // 最初の一枚を描き始めるまで。読み込みの表示中は、発行を分けずに最も早く終わる従来の手順に任せる。
+  let opening=true
+  // 影とガラス面の写り込みは、光や視点が動くまで描き直さない。足りない物を飛ばして描き、揃ったところで redraw を呼んで描き直させる。
+  function partial(){
+    const short=new Set()
+    return (work,redraw)=>{
+      if(!parallel)return work()
+      opening=false
+      if(short.size){
+        for(const e of short)if(!e.stage)short.delete(e)
+        if(!short.size)redraw()
+      }
+      select(work,!begun,e=>short.add(e))
+    }
+  }
+  const shadow=partial(),pane=partial()
+  function select(work,record,skipped){
+    const {render,renderBufferDirect:direct}=renderer,time=performance.now()*.001
+    // 物を描く途中で別の描画を始める館がある。その中の描画は従来どおり全て行う。
+    let depth=0
+    renderer.render=function(space,eye){
+      depth++
+      try{render.call(this,space,eye)}finally{depth--}
+    }
+    renderer.renderBufferDirect=function(eye,space,geometry,material,o,group){
+      if(depth===1&&space===scene&&!record){
+        let e=made.get(material)?.[kindOf(o,geometry,material)]
+        if((!e||!usable(e))&&inside(o)){
+          queue(e||=entry(o,material),o,material,true)
+          skipped(e)
+          return
+        }
+      }
+      geometry.drawnAt=time
+      direct.call(this,eye,space,geometry,material,o,group)
+      if(record&&depth===1&&space===scene){
+        const e=entry(o,material),program=renderer.properties.get(material).currentProgram
+        if(!program||e.ready)return
+        e.programs=[program];e.ready=true
+      }
+    }
+    try{work()}finally{renderer.render=render;renderer.renderBufferDirect=direct}
+  }
+  // 場所を切り替えた直後に映る物をまとめて準備する。waiting は、まだ済んでいなければ true。
+  function gather(list){
+    awaited=[]
+    for(const o of list){
+      if(!drawable(o)||held.has(o))continue
+      for(const mat of all(o)){
+        if(!mat?.visible)continue
+        const e=entry(o,mat)
+        if(usable(e))continue
+        queue(e,o,mat,true)
+        awaited.push(e)
+      }
+    }
+  }
+  function waiting(target,plain){
+    if(awaited.length)advance(target,8,true,plain)
+    awaited=awaited.filter(e=>e.stage)
+    return awaited.length>0
+  }
   function begin(){
     if(!parallel)return
-    const seen=new Set()
-    queue=[]
-    scene.traverseVisible(m=>{
-      if(!m.isMesh||!m.material)return
-      let wanted=false
-      for(const mat of Array.isArray(m.material)?m.material:[m.material]){
-        if(!mat?.visible||seen.has(mat))continue
-        seen.add(mat)
-        if(!renderer.properties.get(mat).currentProgram)wanted=true
-      }
-      if(wanted)queue.push(m)
-    })
+    tidying=true
+    surveyed=-Infinity
+    survey(performance.now())
   }
   function step(target){
-    if(slow&&reveal(target)||!queue)return
-    if(queue.length){
-      // 待つ間に区画の入れ替えで外れた物は扱わない。
-      const list=queue.splice(0,issue).filter(m=>m.parent)
-      linking.push(...compile(list,target))
-      return
-    }
-    linking=settle(linking)
-    if(linking.length)return
-    queue=null
+    if(slow)reveal(target)
+    if(!(tidying||gathering)||urgent.length||fresh.length||links.length||later.some(group=>!group.quiet))return
+    tidying=gathering=false
     // 初めての環境では、まだ映っていない物の仕上げも、視点が止まっている間に進めておく。
     if(slow){
       const seen=new Set(finished)
+      later.length=0
       scene.traverseVisible(m=>{
         if(!m.isMesh)return
         const fresh=all(m).filter(mat=>mat?.visible&&programOf(mat)).map(mat=>label(programOf(mat),m,target)).filter(key=>!seen.has(key))
@@ -383,38 +664,105 @@ export function idlePrograms(renderer,scene,camera,T){
     for(const material of stand.splice(0))material.dispatchEvent({type:'dispose'})
   }
   const pause=()=>new Promise(done=>setTimeout(done,12))
-  // 上限を過ぎたら従来どおりそのまま差し替える。初めての環境では、残りの仕上げがまとめて走ると数十秒止まるので、遠景のまま長く待つ。
-  async function arrive(meshes,target,signal,images,limit=slow?60000:1500){
-    if(!parallel)return
-    const end=performance.now()+limit,list=[]
-    const live=()=>!signal.aborted&&performance.now()<end
-    for(const m of meshes)m.traverseVisible(o=>{if(o.isMesh&&o.material)list.push(o)})
-    let work=[]
-    for(let i=0;i<list.length&&live();){
-      const start=performance.now()
-      while(i<list.length&&performance.now()-start<budget)work.push(...compile(list.slice(i,i+=issue),target))
-      await pause()
-    }
-    work=[...new Set(work)]
-    while(work.length&&live()){
-      work=settle(work)
-      if(work.length)await pause()
-    }
-    if(work.length)return
-    await polish(list,target,null,live)
-    for(const t of images(renderer,list)){
-      if(!live())return
-      renderer.initTexture(t)
-      await pause()
+  // 準備の済んでいない材質を持つ物。
+  const lacks=o=>all(o).some(mat=>mat?.visible&&!usable(entry(o,mat)))
+  // 一覧の物のプログラムを数本ずつ発行し、全て揃うまで待つ。live が偽になれば直ちにやめる。
+  // 時間では打ち切らない。20秒の間に1本も進まないときだけ先へ進む。新しく揃った組を返す。
+  // shared は会場に置いてある物を扱う発行で、途中で外れた物は飛ばす。区画を降ろす側が待てるよう、進行中の本数を flying に数え、
+  // holds の間は次を出さない。
+  let flying=0,holds=0
+  async function link(objects,target,live,shared=false){
+    const found=new Set(),list=objects.filter(lacks)
+    let work=[],i=0,moved=performance.now(),counted=0
+    const count=n=>{if(shared){flying+=n-counted;counted=n}}
+    try{while((i<list.length||work.length)&&live()){
+      const start=performance.now(),before=work.length
+      work=work.filter(e=>performance.now()-start>budget||!linkedUp(e))
+      if(work.length<before||!work.length)moved=start
+      while(i<list.length&&work.length<several&&!(shared&&holds)&&performance.now()-start<budget){
+        for(const e of compile(list.slice(i,i+=issue).filter(m=>!shared||inside(m)),target)){
+          if(usable(e)||found.has(e))continue
+          found.add(e)
+          // 他の物と同じプログラムなら、発行した時点で済んでいる。
+          if(!e.programs.every(p=>linked.has(p))){work.push(e);moved=performance.now()}
+        }
+      }
+      count(work.length)
+      if(performance.now()-moved>20000)break
+      if(i<list.length||work.length)await pause()
+    }}finally{count(0)}
+    for(const e of work)found.delete(e)
+    return found
+  }
+  // 区画を降ろす前に呼ぶ。鏡面のための発行を止め、出した分のリンクが済むのを待つ。残りは降ろした後に続ける。
+  async function quiet(){
+    holds++
+    try{while(flying&&!gl.isContextLost())await pause()}finally{holds--}
+  }
+  // 揃って仕上げも済んだ組を、描いてよい物とする。残りは guard が描画から外し、1つずつ進める。
+  function approve(list,found,left){
+    for(const m of list)for(const mat of all(m)){
+      const e=mat&&!left.has(mat)&&entry(m,mat)
+      if(e&&found.has(e))e.ready=true
     }
   }
-  return {early,begin,step,arrive,choose,sift,polish,hide,show,get slow(){return slow},
+  // 大きな画像を1枚ずつ、間を空けて送る。まとめて送ると、元の画像と送る途中の写しが重なり、一度に使う領域が膨らむ。
+  // 撮影の前（print）には、初めて描く直前に版面を作る印刷（panel-print.js）も、ここで1枚ずつ作らせる。
+  const unprinted=mat=>Object.hasOwn(mat,'onBeforeRender')&&Object.values(mat.uniforms||{}).some(u=>u.value?.isTexture&&!u.value.image)
+  async function send(list,live,print=false){
+    for(const m of list){
+      if(print&&live(m))for(const mat of all(m))if(mat?.visible&&unprinted(mat))mat.onBeforeRender(renderer,scene,camera,m.geometry,m,null)
+      for(const t of images(renderer,[m])){
+        if(!live(m))break
+        renderer.initTexture(t)
+        await pause()
+      }
+    }
+  }
+  // 近景は、全てのプログラムが揃うまで遠景を残したまま待つ。揃わないうちに差し替えると、残りを描画の中で待つことになる。
+  // 別の行き先が選ばれれば signal で直ちにやめる。
+  async function arrive(meshes,target,signal){
+    if(!parallel)return
+    const list=[],live=()=>!signal.aborted
+    for(const m of meshes)m.traverseVisible(o=>{if(o.isMesh&&o.material)list.push(o)})
+    const found=await link(list,target,live)
+    // 初めての環境の仕上げは1本ずつで長いので、1分で区切る。残りは取り付けた後に進める。
+    const end=performance.now()+60000
+    approve(list,found,await polish(list,target,null,()=>live()&&performance.now()<end,true))
+    await send(list,live)
+  }
+  // 館の鏡面は、周囲の物のリンクを compileAsync でまとめて発行し、済んだところで一度に撮る。発行が数十本重なると、
+  // 近景の準備がその後ろで待たされる。初めての環境では、撮った瞬間に仕上げの変換も数十本続き、画面が長く止まる。
+  // ここで受け取り、数本ずつ発行して、仕上げと画像の転送まで済ませてから完了を知らせる。撮る内容と順番は変えない。
+  const stands=new Map()
+  // 撮影先と同じ形式の小さな描画先。撮りかけの面に触れずに準備する。
+  function standIn({samples,depthBuffer,texture:{type,format,colorSpace}}){
+    const key=[samples,depthBuffer,type,format,colorSpace].join()
+    if(!stands.has(key))stands.set(key,new T.WebGLRenderTarget(1,1,{samples,depthBuffer,type,format,colorSpace}))
+    return stands.get(key)
+  }
+  if(parallel){
+    const {compileAsync}=renderer
+    renderer.compileAsync=function(batch,eye,space){
+      const shown=renderer.getRenderTarget(),mine=!opening&&shown&&space===scene
+      if(!mine)return compileAsync.call(renderer,batch,eye,space)
+      const list=batch.children.filter(drawable),target=standIn(shown)
+      return link(list,target,()=>!gl.isContextLost(),true).then(async found=>{
+        approve(list,found,await polish(list,target,null,inside,true))
+        await send(list,inside,true)
+        return batch
+      })
+    }
+  }
+  return {early,begin,step,arrive,choose,sift,polish,hide,show,guard,shadow,pane,capture,gather,waiting,quiet,get linking(){return flying>0},get slow(){return slow},
     // 仕上げの途中か。この間の描画の途切れは、端末の描画の速さを表さない。
     // 戻した物が鏡や影に初めて映るときの途切れも含めるため、終わってから2.5秒は続いているとみなす。
+    // 準備待ちの物があるだけなら描画は途切れないので、動いている間は含めない。含めると、移動中の解像度の調整が働かない。
+    // 止まっている間は含め、映る物が揃うまで、静止時の精細な画面への切り替えを待たせる。
     get busy(){
       const now=performance.now()
-      if(current||polishing>0||slow&&queue||later.some(group=>!group.quiet))busyUntil=now+2500
-      return now<busyUntil
+      if(current||polishing>0||slow&&tidying||later.some(group=>!group.quiet))busyUntil=now+2500
+      return now<busyUntil||missing>0&&still(now)
     },
     settled:()=>Promise.resolve(verdict)}
 }

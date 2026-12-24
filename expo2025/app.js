@@ -42,7 +42,7 @@ const musicPoint=()=>listener(world,nav)
 const musicTime=()=>musicHour(clock)
 let updateTaxiDawn
 let ride,gallery,room,field,world,nav,chart,show,cams,clock,loading=true,failed=false,stop=false
-let mainClock=0,last=0,timeout,tooltip,openFilm=0,scale=1,frameCounter=0,frameStart=0
+let mainClock=0,last=0,timeout,tooltip,openFilm=0,scale=1,frameCounter=0,frameStart=0,breatherTimer=0,frameQueued=false
 function message(msg,ms=2900){
   clearTimeout(timeout);$('#notify').textContent=msg
   if(msg&&ms)timeout=setTimeout(()=>$('#notify').textContent='',ms)
@@ -55,6 +55,13 @@ function hint(text){
 }
 const pad=n=>('0'+n).slice(-2)
 function spot(s){
+  if(world&&nav&&!loading&&!stop){
+    const b=nav.focus.base,mode=nav.focus.mode
+    if(!Number.isFinite(prevFocusX)||Math.hypot(b.x-prevFocusX,b.z-prevFocusZ)+Math.abs(b.y-prevFocusY)*2>16||mode!==prevFocusMode){
+      markArrival()
+    }
+    prevFocusX=b.x;prevFocusY=b.y;prevFocusZ=b.z;prevFocusMode=mode
+  }
   const resizeCamera=(body.dataset.mode==='camera')!==(s.mode==='camera')
   body.dataset.mode=s.mode;engaged()
   gallery?.place(s)
@@ -82,6 +89,7 @@ function spot(s){
 function fail(reason){
   if(failed)return
   stop=true;failed=true;loading=false
+  clearTimeout(breatherTimer);breatherTimer=0;frameQueued=false
   // 同期的に再入しても停止は一度だけ。個々の解放に失敗しても再試行の案内を残す。
   const clean=fn=>{try{fn()}catch(e){console.warn('3D終了処理',e)}}
   clean(()=>resume.interrupted(nav,clock,!!show?.active||!!gallery?.active))
@@ -458,10 +466,47 @@ const adaptive=applePhone&&!lightweight
 if(adaptive)scale=.73
 // canvas.width/height を変更すると直前のフレームは消える。イベントや描画後は
 // 予約だけを行い、次に実際に描画するフレーム内で寸法を反映する。
-let waiting=false,needsResize=true,settling=false,fastWindows=0,raiseBy=0,raiseBefore=0
+let waiting=false,needsResize=true,scaleResize=false,scaleDeadline=0,settling=false
+let fastWindows=0,raiseBy=0,raiseBefore=0,arrivalHold=0,lastHoldAt=-Infinity
 let lastActive=-1,lastDraw=-1,nextStill=-1,stillDetail=false,detailAfter=0
+let lastWall=0,heavyStreak=0,breatherStreak=0
+let lastSaveAt=-Infinity,savePending=false,lastChartAt=-Infinity,lastRoomAt=-Infinity
+let prevFocusX=NaN,prevFocusY=NaN,prevFocusZ=NaN,prevFocusMode=''
 const pose=new Float64Array(32)
-function resize(){needsResize=true;lastActive=-1;stillDetail=false}
+function resize(){needsResize=true;scaleResize=false;lastActive=-1;stillDetail=false}
+function requestScaleResize(maxWait=220){
+  if(needsResize)return
+  scaleResize=true
+  scaleDeadline=performance.now()+maxWait
+}
+// 瞬間移動や大きな視点切替の直後は、旧地点の画像転送と描画先の再確保を到着フレームから外す。
+function markArrival(){
+  if(!world||loading||stop)return
+  const now=performance.now()
+  arrivalHold=2
+  fastWindows=0
+  detailAfter=Math.max(detailAfter,now+(applePhone?4200:2600))
+  raiseBefore=Math.max(raiseBefore,now+1800)
+  if(now-lastHoldAt>320){
+    lastHoldAt=now
+    world.changingSize(85)
+  }
+}
+function runFrame(t){
+  frameQueued=false
+  frame(t)
+}
+function queueFrame(delay=0){
+  if(stop||frameQueued)return
+  frameQueued=true
+  if(delay>0){
+    breatherTimer=setTimeout(()=>{
+      breatherTimer=0
+      if(stop){frameQueued=false;return}
+      requestAnimationFrame(runFrame)
+    },delay)
+  }else requestAnimationFrame(runFrame)
+}
 // 操作・音声・時刻は毎フレーム進める。静止時に間引くのは3Dの描き直しだけ。
 // タイムラインや乗り物の動きを入力イベントだけで判断しない。
 function stillView(t){
@@ -477,15 +522,20 @@ function stillView(t){
     (world.parkMist.performing&&Math.hypot(position.x+28.54,position.y,position.z-68.55)<80))lastActive=t
   return t-lastActive>900
 }
-function fitScene(){
+function fitScene(allowScale=true){
+  const now=performance.now()
   // 回転や寸法の縮小を妨げない。引上げだけを転送後へ移し、通信待ちが長い場合も上限を設ける。
-  if(raiseBy&&world&&!stop&&!settling&&(!world.detailBusy()||performance.now()>=raiseBefore)){
+  if(allowScale&&raiseBy&&world&&!stop&&!settling&&!arrivalHold&&(!world.detailBusy()||now>=raiseBefore)){
     scale=Math.min(1,scale+raiseBy)
     raiseBy=0
-    resize()
+    lastActive=-1;stillDetail=false
+    requestScaleResize(180)
   }
-  if(!needsResize||!world||stop||!innerWidth||!innerHeight||settling)return
+  const applyViewport=needsResize
+  const applyScale=!applyViewport&&allowScale&&scaleResize&&!arrivalHold&&(!world?.detailBusy()||now>=scaleDeadline)
+  if((!applyViewport&&!applyScale)||!world||stop||!innerWidth||!innerHeight||settling)return
   needsResize=false
+  scaleResize=false
   const cap=lightweight?520000:adaptive?940000:small?1160000:2640000
   const fixed=body.dataset.mode==='camera'
   const width=fixed?Math.min(innerWidth,innerHeight*16/9):innerWidth
@@ -493,8 +543,12 @@ function fitScene(){
   const density=Math.min(devicePixelRatio||1,Math.sqrt(cap/(width*height)))*(stillDetail?1:scale)
   const w=fixed?16*Math.max(1,Math.round(width*density/16)):Math.max(2,Math.floor(width*density))
   const h=fixed?w*9/16:Math.max(2,Math.floor(height*density))
-  if(canvas.width!==w||canvas.height!==h)world.size(w,h)
-  frameCounter=0;frameStart=0
+  if(canvas.width!==w||canvas.height!==h){
+    world.size(w,h)
+    // 整数寸法への丸めによる画角の微差は、利用者が視点を動かしたものに数えない。
+    if(applyScale)pose.set(world.camera.projectionMatrix.elements,16)
+  }
+  frameCounter=0;frameStart=0;heavyStreak=0
 }
 function frame(t){
   if(stop)return
@@ -506,47 +560,87 @@ function frame(t){
 }
 function drawFrame(t,initial=false){
   if(stop)return
+  const frameEnter=performance.now()
   // 初回は操作案内が開いていても、描画とメモリ不足の検査を終える。
-  if(!initial&&(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open)){field.update(mainClock);last=t;frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
+  if(!initial&&(document.hidden||$('#broadcast').open||$('#film').open||$('#guide').open||$('#notes').open||$('#soundtrack').open)){
+    field.update(mainClock)
+    if(frameStart&&lastWall)frameStart+=Math.max(0,frameEnter-lastWall)
+    last=t;lastWall=frameEnter;heavyStreak=0;breatherStreak=0
+    queueFrame()
+    return
+  }
+  lastWall=frameEnter
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
   last=t;mainClock+=seconds
-  fitScene()
+  fitScene(false)
   const elapsed=show.active?show.step(seconds):mainClock
   const flying=ride.tick(seconds)
-  if(!gallery.active&&!flying)nav.tick(Math.min(applePhone&&seconds>.15?.047:.095,Math.max(.001,seconds)),show.active?elapsed:0,mainClock)
-  else if(gallery.active)gallery.frame(seconds,mainClock)
+  if(!gallery.active&&!flying){
+    // 高速歩行中にフレームが詰まった際、1フレームの大跳躍で衝突判定と新規区画読込が連鎖するのを抑える。
+    const paceRate=Math.max(1,nav.progress?.rate||2)
+    const dtCap=applePhone
+      ?(seconds>.14?.042:seconds>.055?Math.min(.058,1.25/(2.25*paceRate)+.012):.095)
+      :(small&&seconds>.12?.055:.095)
+    nav.tick(Math.min(dtCap,Math.max(.001,seconds)),show.active?elapsed:0,mainClock)
+  }else if(gallery.active)gallery.frame(seconds,mainClock)
+  const fb=nav.focus.base,fm=nav.focus.mode
+  if(!initial&&Number.isFinite(prevFocusX)){
+    const moveDist=Math.hypot(fb.x-prevFocusX,fb.z-prevFocusZ)+Math.abs(fb.y-prevFocusY)*2
+    if(moveDist>18||fm!==prevFocusMode){
+      arrivalHold=Math.max(arrivalHold,2)
+      fastWindows=0
+      detailAfter=Math.max(detailAfter,frameEnter+(applePhone?4200:2600))
+      raiseBefore=Math.max(raiseBefore,frameEnter+1800)
+    }else if(seconds>.001&&(moveDist/seconds>5||(nav.progress?.rate||2)>=3&&moveDist>.04)){
+      detailAfter=Math.max(detailAfter,frameEnter+(applePhone?3600:2200))
+    }
+  }
+  prevFocusX=fb.x;prevFocusY=fb.y;prevFocusZ=fb.z;prevFocusMode=fm
   clock.step(seconds)
   updateTaxiDawn(clock,seconds,nav?.spot?.summerTaxi===true)
   if(!flying&&!show.active&&!gallery.active&&!world.chuo?.active)cams.update(seconds)
   field.update(mainClock)
-  resume.save(nav,clock,show.active||gallery.active)
-  fitScene()
+  const skipSave=show.active||gallery.active
+  if(initial){
+    resume.save(nav,clock,skipSave)
+    lastSaveAt=frameEnter;savePending=false
+  }else savePending=true
+  fitScene(true)
   const still=!world.chuo?.active&&stillView(t)
+  // 行き先を続けて選んでも、復帰地点が最初のまま残らないようにする。
+  const age=frameEnter-lastSaveAt
+  if(savePending&&(age>=3500||(!arrivalHold&&(still?age>=300:age>=2000&&!world.detailBusy())))){
+    resume.save(nav,clock,skipSave)
+    lastSaveAt=frameEnter
+    savePending=false
+  }
   if(still){
     const interval=1000/(lightweight?15:world.camera.position.y>70?20:24)
     if(nextStill<0)nextStill=lastDraw+interval
-    if(t<nextStill-1){requestAnimationFrame(frame);return}
+    if(t<nextStill-1){queueFrame();return}
     nextStill=Math.max(t,nextStill+interval)
   }else nextStill=-1
   // 静止中は速度の計測が止まる。歩行の倍率を保存したまま、端末の既存の上限まで精細に描く。
-  // 間引くフレームでは画面をリサイズしない。動き出したら同じフレームで歩行の倍率に戻す。
+  // 間引くフレームでは画面をリサイズしない。連続移動や瞬間移動の合間では描画先の再確保を反復しない。
   if(small&&!lightweight&&!settling&&!initial&&!loading){
+    const calmWait=applePhone?(scale<.65?2400:1750):1350
     const detail=still&&scale<1&&(stillDetail||
-      (t-lastActive>1350&&t>=detailAfter&&!waiting&&!world.preparing&&!world.detailBusy()))
+      (t-lastActive>calmWait&&frameEnter>=detailAfter&&!arrivalHold&&!waiting&&!world.preparing&&!world.detailBusy()))
     if(detail!==stillDetail){
       stillDetail=detail
-      if(!detail)detailAfter=t+2200
-      needsResize=true
-      fitScene()
-      // 整数寸法への丸めによる画角の微差は、利用者が視点を動かしたものに数えない。
-      pose.set(world.camera.projectionMatrix.elements,16)
+      if(!detail)detailAfter=Math.max(detailAfter,frameEnter+(applePhone?3600:2200))
+      requestScaleResize(180)
+      fitScene(true)
     }
   }
   lastDraw=t
   world.post.walkLight.value=!ride.active&&!show.active&&!gallery.active&&(nav.focus.mode==='walk'||nav.focus.mode==='roof')?1:0
   gallery.walk(mainClock)
+  const renderInfo=world.renderer.info?.render
+  const beforeRenderFrame=renderInfo?.frame
   const ready=world.chuo?.active&&!gallery.active&&!show.active
     ?world.chuo.render():world.render(elapsed,mainClock,initial)
+  if(arrivalHold>0)arrivalHold--
   // 初めての端末で降り立つ準備に時間がかかる間は、前の画面のまま待つことを知らせる。
   if(world.waiting!==waiting){waiting=world.waiting;message(waiting?'この端末での初めての表示を準備しています':'',0)}
   if(initial&&!stop)field.prepare()
@@ -559,35 +653,81 @@ function drawFrame(t,initial=false){
       if(stop)return
       startup?.progress?.(99,'最初の景色を表示しています')
       return firstSubmission(world.renderer.getContext(),modelSignal)
-    }).then(()=>{if(!stop)endFrame(last=lastDraw=performance.now(),false)})
+    }).then(()=>{if(!stop)endFrame(last=lastDraw=performance.now(),false,true,true)})
   }
-  if(ready)return ready.then(()=>{if(!stop)endFrame(last=lastDraw=performance.now(),false)})
-  endFrame(t,still)
+  if(ready)return ready.then(()=>{if(!stop)endFrame(last=lastDraw=performance.now(),false,true,initial)})
+  const painted=beforeRenderFrame===undefined||renderInfo.frame!==beforeRenderFrame
+  endFrame(frameEnter,still,painted,initial)
 }
-function endFrame(t,still){
-  chart.update(mainClock)
-  room.update()
-  // 初めての端末での仕上げが描画を止める間は、端末の速さとして数えない。解像度を下げずに待つ。
-  if(still||world.preparing){frameCounter=0;frameStart=0;requestAnimationFrame(frame);return}
-  if(!frameStart){frameStart=t;frameCounter=0}
-  else if(++frameCounter>=(adaptive?3:5)&&t-frameStart>(adaptive?1150:2400)){
-    const fps=frameCounter*1000/(t-frameStart)
-    // iPhoneの省電力時など、30Hzでも余裕があれば細部を戻す。
-    fastWindows=fps>(adaptive?28:45)&&scale<1?fastWindows+1:0
-    const lower=adaptive?.53:.63
-    const change=fps<21&&scale>lower?-.12:fastWindows>=(adaptive?3:2)?.08:0
-    frameCounter=0;frameStart=t
-    if(change>0&&adaptive&&world.detailBusy()){
-      fastWindows=0
-      raiseBy=change
-      raiseBefore=performance.now()+620
-    }else if(change){
-      fastWindows=0;raiseBy=0
-      scale=Math.min(1,Math.max(lower,scale+change))
-      resize()
+function endFrame(frameEnter,still,painted=true,initial=false){
+  const after=performance.now(),spent=initial?0:Math.max(0,after-frameEnter)
+  lastWall=after
+  if(spent>180&&!initial)last=Math.max(last,after-48)
+  const deferAux=!initial&&!still&&(spent>32||arrivalHold>0||world.detailBusy())
+  if(!deferAux||after-lastChartAt>=420){
+    chart.update(mainClock)
+    lastChartAt=after
+  }
+  if(!deferAux||after-lastRoomAt>=480){
+    room.update()
+    lastRoomAt=after
+  }
+  // 初めての端末での仕上げや、並列リンク待ちで描画を見送ったフレームは端末の速さに数えない。
+  if(still||world.preparing||!painted){
+    if(still||world.preparing){frameCounter=0;frameStart=0;heavyStreak=0}
+    const prepDelay=!initial&&small&&spent>=68?Math.min(28,Math.round(spent*.2)):0
+    queueFrame(prepDelay)
+    return
+  }
+  const lower=adaptive?.53:.63
+  if(!initial&&spent>(adaptive?115:150))heavyStreak++
+  else if(spent<42)heavyStreak=0
+  if(!frameStart){
+    frameStart=after;frameCounter=0
+    if(heavyStreak>=2&&scale>lower){
+      heavyStreak=0;fastWindows=0;raiseBy=0
+      scale=Math.max(lower,scale-.12)
+      stillDetail=false
+      requestScaleResize(160)
+    }
+  }else{
+    frameCounter++
+    const windowMs=after-frameStart
+    if(heavyStreak>=2&&scale>lower){
+      heavyStreak=0;fastWindows=0;raiseBy=0
+      frameCounter=0;frameStart=after
+      scale=Math.max(lower,scale-.12)
+      stillDetail=false
+      requestScaleResize(160)
+    }else if(frameCounter>=(adaptive?3:5)&&windowMs>(adaptive?1150:2400)){
+      const fps=frameCounter*1000/windowMs
+      // iPhoneの省電力時など、30Hzでも余裕があれば細部を戻す。切替直後は引上げを急がない。
+      fastWindows=fps>(adaptive?28:45)&&scale<1&&after>=raiseBefore?fastWindows+1:0
+      const change=fps<21&&scale>lower?-.12:fastWindows>=(adaptive?3:2)?.08:0
+      frameCounter=0;frameStart=after
+      if(change>0&&adaptive&&world.detailBusy()){
+        fastWindows=0
+        raiseBy=change
+        raiseBefore=after+620
+      }else if(change){
+        fastWindows=0;raiseBy=0
+        scale=Math.min(1,Math.max(lower,scale+change))
+        stillDetail=false
+        requestScaleResize(change<0?160:220)
+      }
     }
   }
-  requestAnimationFrame(frame)
+  // 長い同期描画が連続したときだけ短いマクロタスクの間を空け、停止などのタッチ入力と解放処理を通す。
+  let breather=0
+  if(!initial&&small&&!loading){
+    if(spent>=68){
+      breather=Math.min(32,Math.max(12,Math.round(spent*.2)))
+      breatherStreak=0
+    }else if(spent>=48){
+      if(++breatherStreak>=3){breather=14;breatherStreak=0}
+    }else breatherStreak=0
+  }
+  queueFrame(breather)
 }
 // 最初の描画の完了を別フレームで受け取る。同期型のエラー取得はその直後に行う。
 function firstSubmission(gl,signal){
@@ -647,7 +787,7 @@ async function start(){
     nav=controls(world,canvas,ui)
     installPhotoShutter(world,{signal:modelSignal,mobile:small,lite:lightweight,message,
       ready:()=>!loading&&!stop&&!settling&&!needsResize&&document.getElementById('vtolBlack')?.hidden!==false,showing:()=>show?.active,
-      resetTiming:()=>{last=performance.now();frameCounter=frameStart=0}})
+      resetTiming:()=>{last=lastWall=performance.now();frameCounter=frameStart=heavyStreak=breatherStreak=0}})
     gallery=galleryTour(world,nav,canvas,message)
     chart=atlas(world,nav,go,ui)
     // 地図の舞台を広場の中心から客席側の歩行地点に合わせる。舞台自体の位置を示す印は視点と別にする。

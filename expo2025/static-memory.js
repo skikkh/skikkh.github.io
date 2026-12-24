@@ -6,6 +6,26 @@ function discard(array){
   if(array.byteLength===array.buffer.byteLength)discardBuffer(array.buffer)
 }
 
+// リンクの済んだプログラムは、元の本文が無くても描ける。Three.js は本文を持つシェーダーをプログラムと一緒に抱え続け、
+// プログラムが数百本になると、1本あたり数万字の写しがブラウザとGPUの両側に残る。破棄の指示の直前に外して空にする。
+export function releaseSources(renderer){
+  if(!renderer.isWebGLRenderer)return
+  const gl=renderer.getContext(),owners=new WeakMap(),{attachShader,deleteShader}=gl
+  gl.attachShader=function(program,shader){
+    owners.set(shader,program)
+    attachShader.call(gl,program,shader)
+  }
+  gl.deleteShader=function(shader){
+    const program=owners.get(shader)
+    if(program){
+      owners.delete(shader)
+      gl.detachShader(program,shader)
+      gl.shaderSource(shader,'')
+    }
+    deleteShader.call(gl,shader)
+  }
+}
+
 // 読み出し先がシェーダーのみの固定照明データ。描画中に更新する形状・地図用配列には使わない。
 // GPUメモリの確保と転送が終わったテクスチャのCPU側だけを解放。コンテキスト喪失時は再読込。
 export function uploadLighting(renderer,...textures){
@@ -16,6 +36,70 @@ export function uploadLighting(renderer,...textures){
       texture.image.data=null
     }
     renderer.initTexture(t)
+  }
+}
+
+// 近づいたときだけ現れる常駐物は、離れて隠れたあとも形状と配置がGPU側に残る。行き先を変えるたびに積もり、減ることがない。
+// 隠れたまま時間の経った物のうち、元の配列を手元に残している物だけ、GPU側の写しを返す。次に映るときは描画器が同じ内容を送り直す。
+// 作った側が 'dispose' を後始末の合図に使っていることがあるので、通知は出さない。描画器の受け手だけを直接呼ぶ。
+// 水面や噴水のように描く間だけ表示する物があるので、表示の状態だけでなく、最後に描いた時刻 drawnAt も見る。時刻は秒。
+export function hiddenGeometry(scene,wait=12){
+  const since=new WeakMap(),times=new WeakMap()
+  const kept=a=>!a||!!(a.data||a).array&&(a.data?a.data.array.length>=a.data.count*a.data.stride:a.array.length>=a.count*a.itemSize)
+  const parts=g=>[g.index,...Object.values(g.attributes)]
+  let drop=null,dropPlaced=null
+  // 描画器の受け手は全ての形状に共通なので、最も多く登録されている関数で見分ける。
+  function common(list){
+    const votes=new Map()
+    for(const o of list)for(const f of o._listeners?.dispose||[])votes.set(f,(votes.get(f)||0)+1)
+    const [best]=[...votes].sort((a,b)=>b[1]-a[1])
+    return best?.[1]>=20?best[0]:null
+  }
+  const held=(o,f)=>f&&o._listeners?.dispose?.includes(f)
+  return function(now){
+    const shown=new Set(),busy=new Set(),hidden=new Map(),placed=[],all=new Set()
+    scene.traverseVisible(o=>{if(o.geometry)shown.add(o)})
+    for(const {geometry} of shown){
+      if(busy.has(geometry))continue
+      busy.add(geometry)
+      for(const a of parts(geometry))if(a)busy.add(a.data||a)
+    }
+    scene.traverse(o=>{
+      const g=o.geometry
+      if(!g)return
+      all.add(g)
+      if(o.isInstancedMesh)placed.push(o)
+      if(busy.has(g))since.delete(g)
+      else hidden.set(g,true)
+      if(shown.has(o))since.delete(o)
+    })
+    drop??=common(all)
+    dropPlaced??=common(placed)
+    // 返しても送り直された物は、次から倍の時間を置く。
+    const due=(o,g)=>{
+      if(!since.has(o))since.set(o,now)
+      return now-Math.max(since.get(o),g.drawnAt||0)>=wait*2**(times.get(o)||0)
+    }
+    const give=(o,f)=>{
+      times.set(o,Math.min(5,(times.get(o)||0)+1))
+      since.delete(o)
+      f.call(o,{type:'dispose',target:o})
+    }
+    let bytes=0
+    for(const g of hidden.keys()){
+      if(!held(g,drop)||!due(g,g))continue
+      const list=parts(g).filter(a=>a)
+      // 映っている物と同じ配列を使う形状は残す。片方だけ返すと、同じ内容がGPU側に二重に置かれる。
+      if(!list.every(kept)||list.some(a=>busy.has(a.data||a)))continue
+      for(const a of list)bytes+=(a.data||a).array.byteLength
+      give(g,drop)
+    }
+    for(const o of placed){
+      if(shown.has(o)||!held(o,dropPlaced)||!due(o,o.geometry)||!kept(o.instanceMatrix)||!kept(o.instanceColor))continue
+      bytes+=o.instanceMatrix.array.byteLength+(o.instanceColor?.array.byteLength||0)
+      give(o,dropPlaced)
+    }
+    return bytes
   }
 }
 

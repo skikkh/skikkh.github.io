@@ -18,19 +18,22 @@ export function hallVisits(groups){
       const list=groups.get(key)
       return list && Promise.all(list.map(({load})=>load()))
     },
-    attach(key,modules,context){
+    // 1館ごとに区切る。途中でやめたときと失敗したときは、組み終えた館を返す。
+    *attach(key,modules,context){
       if(!modules)return
       const parts=[]
+      let complete=false
       try{
         for (const {installHall} of modules){
           const part=installHall(context)
           if(!part || typeof part.floor!=='function') throw Error('館内の床を確認できません '+key)
           parts.push(part)
+          yield
         }
         active.set(key,parts)
-      }catch(e){
-        for(const part of parts)part.dispose?.()
-        throw e
+        complete=true
+      }finally{
+        if(!complete)for(const part of parts)part.dispose?.()
       }
     },
     waiting(code){
