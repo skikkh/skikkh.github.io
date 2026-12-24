@@ -10,7 +10,7 @@
   <meta property="og:description" content="大屋根リングを歩く。空からパビリオンを巡る。水と光のショーを見上げる。">
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
-  <meta name="expo-edition" content="189">
+  <meta name="expo-edition" content="190">
   <script>
     // 通常の入口だけ新しい公開回を照合する。版の確認ができなくても起動を止めない。
     (()=>{
@@ -86,7 +86,7 @@
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=70c2fe16c8">
-  <link rel="modulepreload" href="./visit.min.js?v=d7953bd5d9">
+  <link rel="modulepreload" href="./visit.min.js?v=aa2c3f2298">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -98,7 +98,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=d7953bd5d9')
+      const updated=classic.getAttribute('href').endsWith('?v=aa2c3f2298')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -932,7 +932,7 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=d7953bd5d9"
+    const entry="./visit.min.js?v=aa2c3f2298"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break

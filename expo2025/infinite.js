@@ -302,20 +302,42 @@ export function infiniteGarden(renderer,scene,light,mobile,film){
   // 初回だけ、携帯では六方向を別フレームで用意する。準備中は既存の空を使う。
   // 反射は全方向の描画後に切り替え、以後の時間更新・撮影は一括のまま。
   const staged=mobile&&!film&&renderer.isWebGLRenderer
-  const warm=staged&&renderer.extensions.has('KHR_parallel_shader_compile')?new Uint8Array(6):null
-  let side=0,lighting=''
-  function prepareView(view,i){
-    if(!warm||warm[i]===2)return true
-    if(warm[i])return false
-    const bounds=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse))
-    const batch=new T.Group()
-    scene.traverseVisible(m=>{
-      if(m.material&&m.layers.test(view.layers)&&(m.isMesh||m.isLine||m.isPoints||m.isSprite)&&
-        (!m.frustumCulled||(m.isSprite?bounds.intersectsSprite(m):bounds.intersectsObject(m))))batch.children.push(m)
-    })
-    warm[i]=1
-    renderer.compileAsync(batch,view,scene).then(()=>{warm[i]=2},()=>{warm[i]=2})
-    return false
+  // 最初の一面を描いた直後に次の面のプログラムを問い合わせると、
+  // 前の描画の完了を待って画面が止まる。六方向で使う材質を先にまとめる。
+  let warm=staged&&renderer.extensions.has('KHR_parallel_shader_compile')
+  let side=0,lighting='',first=true,pending=null
+  function clearWarm(){
+    if(!pending)return
+    const {gl,sync}=pending
+    if(sync&&!gl.isContextLost())gl.deleteSync(sync)
+    pending=null
+  }
+  function prepareView(view){
+    if(!warm)return true
+    // 地図から移った最初の一枚は、新しい視点と近景の入れ替えを先にする。
+    if(first){first=false;return false}
+    const gl=renderer.getContext()
+    if(gl.isContextLost()){clearWarm();return false}
+    if(!pending){
+      const batch=new T.Group(),programs=new Set()
+      scene.traverseVisible(m=>{
+        if(m.material&&m.layers.test(view.layers)&&(m.isMesh||m.isLine||m.isPoints||m.isSprite))batch.children.push(m)
+      })
+      for(const material of renderer.compile(batch,view,scene)){
+        const p=renderer.properties.get(material).currentProgram
+        if(p)programs.add(p)
+      }
+      pending={gl,programs,sync:gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0)}
+      gl.flush()
+      return false
+    }
+    // 散策の描画中にだけ進み、離れたときにタイマーや材質参照を残さない。
+    if(pending.sync&&gl.clientWaitSync(pending.sync,0,0)===gl.TIMEOUT_EXPIRED)return false
+    for(const p of pending.programs)if(p.program&&!p.isReady())return false
+    for(const p of pending.programs)if(p.program)p.getUniforms()
+    clearWarm()
+    warm=false
+    return true
   }
   function firstView(key){
     if(key!==lighting){lighting=key;side=0}
@@ -331,7 +353,7 @@ export function infiniteGarden(renderer,scene,light,mobile,film){
       texture.mipmapsAutoUpdate=side===5&&auto
       const face=probe.children[side]
       renderer.setRenderTarget(env,side,probe.activeMipmapLevel)
-      if(!prepareView(face,side))return false
+      if(!prepareView(face))return false
       if(!renderer.autoClear&&renderer.state.buffers.depth.getReversed())renderer.clearDepth()
       renderer.render(scene,face)
       if(++side<6)return false
@@ -355,8 +377,10 @@ export function infiniteGarden(renderer,scene,light,mobile,film){
         part.map.setSize(1,1);part.valid=false
       }
     }
-    if(dist>58||!frustum.intersectsSphere(bounds))return
-    if(!film&&dist>16&&frustum.planes.some(outside))return
+    if(dist>58||!frustum.intersectsSphere(bounds)||(!film&&dist>16&&frustum.planes.some(outside))){
+      clearWarm()
+      return
+    }
     const u=light.uniforms
     const key=[u.night.value,u.dream.value,u.rain.value,Math.round(32*u.after.value),Math.round(32*u.dusk.value),Math.round(32*u.sun.value.x),Math.round(32*u.sun.value.z)].join('/')
     const refresh=key!==lastLight||Math.abs(seconds-last)>(dist>18?9:mobile?4:2.6)
