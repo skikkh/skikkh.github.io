@@ -27,7 +27,7 @@ function clayFloor(x,z){
 }
 import {rootbed,bankFinish} from './rootbed.js'
 import {bankCover} from './shore.js'
-import {fillInterior,openBeds,ringEdge,turfLawns} from './bed-interior.js'
+import {fillInterior,fillWoods,openBeds,ringEdge,turfLawns} from './bed-interior.js'
 // 位置と層の高さは断面集計。葉数・個体ごとの向き・色・遮蔽の幅は描画近似。
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
@@ -128,9 +128,9 @@ function survey(raw,trees,soils){
 function embankments(scene,nav,field,material){
   const {cells,level,rise}=field,parts=new Map()
   const original=nav.park.ground
-  nav.ground=nav.park.ground=(x,z)=>original(x,z)+rise(x,z)
   // 実際に重ねている二面の高い方を返す。地形上の盛土は絶対高で頂点を書き出している。
-  nav.park.stemHeight=(x,z)=>{
+  // 以前は歩行・草・一般の幹だけが二つの和を使い、森の起伏の上で最大39cm浮いていた。
+  nav.ground=nav.park.ground=nav.park.stemHeight=(x,z)=>{
     const h=rise(x,z),base=original(x,z)
     return h>0?Math.max(base,h):base
   }
@@ -950,6 +950,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
   const connect=rootbed(roots,field)
   monacoSoil(field.cells,key)
   fillInterior(field.cells,key)
+  fillWoods(nav.park)
   const surfaceMap=surface(scene,field,openBeds(field,key,nav.park))
   arenaTurf(surfaceMap.plaza)
   restLawn(surfaceMap.plaza,field.cells)

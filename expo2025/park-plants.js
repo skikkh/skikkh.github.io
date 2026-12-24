@@ -1,4 +1,3 @@
-import {registerGrove} from './venue-branches.js'
 import {buildVenueNormals} from './normal-fast.js'
 import {innerGrove} from './wind-inner.js'
 import {southGrove} from './wind-south.js'
@@ -12,6 +11,7 @@ import {entryStems} from './woods-entry.js'
 import {endStems} from './jordan-end.js'
 import {gardenStems} from './jordan-verge.js'
 import {stems} from './park-stems.js'
+import {plant} from './measured-canopy.js'
 import {northStems} from './park-north.js'
 import {peruStems} from './peru-verge.js'
 import {approachPlants} from './peru-grove.js'
@@ -51,45 +51,86 @@ export function localPlant(x,z){
  }
  return x===-54.573&&z===139.986||x===-16.801&&z===179.193
 }
-// 第164回の追加株のうち、斜面側の根の下面が出る箇所だけ。キーは原番号×65536＋根節、値はmm。
-const measuredRootDepth={61734912:25,309002240:7,63504384:8,310247424:33,18939904:16,34275328:6,250937344:12,41418752:22,49086464:18,50266112:5,55771136:7,64290816:10,65339392:50,80609291:34,88735744:4,136380416:15,137101312:79,167247872:125,189857792:46,221839360:6,221839371:13,250478592:100,265879552:9,284098560:10,287834112:48,288751616:68,290127872:85,297074688:62,310312960:26,325648384:13,325779456:52,329711616:20}
+// 第164回の追加株のうち、斜面側の根の下面が出る箇所だけ。キーは原番号×65536＋根節、値はmm。venue-branches.js の近景で使う。
+export const measuredRootDepth={61734912:25,309002240:7,63504384:8,310247424:33,18939904:16,34275328:6,250937344:12,41418752:22,49086464:18,50266112:5,55771136:7,64290816:10,65339392:50,80609291:34,88735744:4,136380416:15,137101312:79,167247872:125,189857792:46,221839360:6,221839371:13,250478592:100,265879552:9,284098560:10,287834112:48,288751616:68,290127872:85,297074688:62,310312960:26,325648384:13,325779456:52,329711616:20}
 export function measuredPlants(T,scene,mat){
  const V=(x,y,z)=>new T.Vector3(x,y,z)
  const tau=2*Math.PI
- const summerSize={5317:0.96,5311:1.04,5314:1.15,5315:1.03,5319:1.11,1:1.25,5:1.18,7:1.02,5437:1.04,52:1.14,5447:1.06,5400:1.18,5395:1.01,5456:0.885}
- // 遠景も同じ節と枝の接続を使い、見えない細片だけをまとめる。
- // 初期の粗い株を順に作る間だけ、作業領域を使い回す。形状の共有や解像度の変更はしない。
+ // 作業領域は最初の粗い形を順に作る間だけ使い回す。
  let scratch,indexSpace
  function workspace(size){
    return {pos:new Float32Array(size),rgb:new Uint8Array(size),xyz:new Int16Array(size)}
  }
- function shape(n,code,far,wind=null,base=null){
-   const row=wind||(n>=trees.length?allStems[n-trees.length]:null),plot=row?(wind?.[6]===35?undefined:row[7]):openPlots[n-2],id=row?row[3]:trees[n][3]
-   // 先行の株数が異なる場合もこの3株の葉と下草の並びを保つ。
-   const southSeat=id===5448||id===5450||id===5451
-   if(southSeat)n=id
-   const stall=row&&id>=5278&&id<=5298
-   const jordan=row&&row[5]>0&&id>=3623&&id<=3646
-   // 実測高木では1節7バイトのまま、高さは1/16m、水平は2.5cm刻み。
-   const tall=wind?.[6]===35
-   const entry=tall||row?.[6]===34
+ const kindOf=(id,row)=>{
+   const jordan=!!row&&row[5]>0&&id>=3623&&id<=3646,entry=row?.[6]===35||row?.[6]===34
    const grove=entry||jordan||id===3632||id===3637||id===3641
-   const peru=grove||id===4325||id===4327
+   return {stall:!!row&&id>=5278&&id<=5298,jordan,entry,grove,peru:grove||id===4325||id===4327}
+ }
+ // 写真から採った樹皮の色。共通の樹皮の明暗のうち最も近い値を使う。
+ function barkOf(n,id,row){
+   const {stall,jordan,entry,peru}=kindOf(id,row),plot=row?row[7]:openPlots[n-2]
+   return id===4746?[126,123,110]:id===4769?[125,118,104]:id===4772?[120,114,102]:id===4766?[119,111,97]:id===4773?[136,126,107]:id===4776?[118,111,92]:id===4764?[114,105,83]:id===4765?[109,101,81]:id===4760?[122,115,102]:id===4761?[132,115,86]:id===4757?[119,110,92]:id===4758?[119,115,101]:id===4756?[111,102,82]:id===4777?[137,135,114]:id===4771?[145,139,125]:id===4759||id===4775?[117,105,86]:id===4763?[134,131,117]:id===747?[127,112,96]:id===774?[174,164,151]:id===803?[120,111,102]:id===785?[142,133,117]:id===771?[119,105,93]:id===760?[175,165,151]:id===739?[119,106,88]:id===769?[142,125,109]:entry?(id===874?[109,89,78]:id===3616?[140,124,110]:[130,115,96]):id===3635?[147,143,131]:id===3623?[111,99,89]:id===3631?[110,89,64]:jordan?(id===3633?[91,77,65]:id===3644?[142,130,119]:[133,121,103]):id===3637?[105,97,81]:id===3641?[175,161,139]:peru?[152,147,132]:stall?[165,151,137]:row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
+ }
+ // 測点は1節7バイト。水平は2cmか2.5cm、高さは区画ごとの刻み。
+ function stemOf(id,code,row){
+   const tall=row?.[6]===35,{grove,peru}=kindOf(id,row),data=atob(code),n=data.length/7|0
+   const unit=tall||id===4769||id===4772||id===4766||id===4760||id===4758||id===4771||id===4777?.025:.02
+   const rise=tall?1/16:grove?1/24:id===5319||id===5282||peru?1/32:.025
+   const sx=tall?row[7]??0:0,sz=tall?row[8]??0:0,parent=new Int16Array(n),xyz=new Float32Array(3*n),r=new Float32Array(n),light=new Float32Array(n)
+   for(let i=0,j=0;i<n;i++,j+=7){
+     const p=data.charCodeAt(j)+256*data.charCodeAt(j+1)
+     parent[i]=p===65535?-1:p
+     xyz[3*i]=((data.charCodeAt(j+2)<<24>>24)+sx)*unit
+     xyz[3*i+1]=data.charCodeAt(j+3)*rise
+     xyz[3*i+2]=((data.charCodeAt(j+4)<<24>>24)+sz)*unit
+     r[i]=data.charCodeAt(j+5)*.001;light[i]=data.charCodeAt(j+6)/255
+   }
+   // 葉を付ける枝先の下限。座面の株は幹の途中の測点に葉を足さない。
+   return {n,parent,xyz,r,light,id,low:peru?.26:1.57}
+ }
+ const lowTips=new Set([4769,4772,4766,4773,4776,4764,4765,4760,4761,4757,4758,4756,4777,4771,4759,4775,739,769,740])
+ // 端の小枝と葉は測量した下層の内側へ向ける。歩行帯へ張り出す推定分だけを戻す。a は付け根XYZと先端XYZ。
+ function trimOf(id){
+   if(!lowTips.has(id)&&![4746,3632,3641,3639,3631,4325].includes(id))return null
+   return (a,k)=>{
+     const x=a[k],y=a[k+1],z=a[k+2]
+     const f=id===4746?.33:lowTips.has(id)&&y<2.28?(id===4758&&x<-.27&&z>.08?.24:.54):1
+     let u=(a[k+4]-x)*f,w=(a[k+6]-z)*f
+     if(id===3632&&y<2.22&&z<-.96&&x>.47||id===4325&&y<1.84&&z<-.3&&x>-.12)w=Math.abs(w)
+     if(id===3641&&y<2.22&&z>.54&&x>.64||id===3639&&y<2&&z>1.52)w=-Math.abs(w)
+     if(id===3631&&x<-.17&&z>.08)u=Math.abs(u)
+     a[k+4]=x+u;a[k+5]=y+(a[k+5]-y)*f;a[k+6]=z+w
+   }
+ }
+ // 幹・枝・葉は会場の全株と同じ canopy.js が、最初の遠景から同じ節で立てる。
+ function stand(n,id,code,row,x,y,z,name){
+   const [r,g,b]=barkOf(n,id,row),dry=Math.min(.98,Math.max(.05,((r+g+b)/765-.302)/.2))
+   // 7〜8月の葉色。株ごとの小さな差だけを残す。
+   const tint=.6+.12*(((n*.618034)%1)-.5)
+   plant(scene,{x,y,z,name,seed:id||(n?5456:5395),tree:()=>stemOf(id,code,row),trim:trimOf(id),dry,warm:Math.min(.95,Math.max(.1,(tint+.176-.434*dry)/1.01))})
+ }
+ const stood=new Set()
+ // 足元の草、低い枝葉、支柱、盛った土だけを作る。株の節を共通の描画へ移した風の広場の3群には空の形を返す。
+ function shape(n,code,far,wind=null){
+   if(wind){
+     if(!stood.has(n)){
+       stood.add(n)
+       stand(n,wind[3],code,wind,wind[0],0,wind[1],'風の広場・実測の木 '+n)
+     }
+     const g=new T.BufferGeometry()
+     g.setAttribute('position',new T.BufferAttribute(new Float32Array(0),3))
+     g.setIndex(new T.BufferAttribute(new Uint16Array(0),1))
+     g.boundingSphere=new T.Sphere(new T.Vector3(),0)
+     return g
+   }
+   const row=n>=trees.length?allStems[n-trees.length]:null,plot=row?row[7]:openPlots[n-2],id=row?row[3]:trees[n][3]
+   // 先行の株数が異なる場合もこの3株の下草の並びを保つ。
+   if(id===5448||id===5450||id===5451)n=id
+   const {stall,jordan,grove,peru}=kindOf(id,row)
    const north=row&&(id>5300||id===5205||stall)
    let seed=id||(n?5456:5395)
    const rand=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
-   // 横に広い樹冠は株元を動かさず、X/Zの記録原点を整数で戻してから長さに換算。
-   const shiftX=tall?(wind[7]??0):0,shiftZ=tall?(wind[8]??0):0
-   const data=atob(code),byte=i=>data.charCodeAt(i),pts=[],children=[]
-   for(let j=0;j<data.length;j+=7){
-     const parent=byte(j)+256*byte(j+1)
-     const unit=(tall||id===4769||id===4772||id===4766||id===4760||id===4758||id===4771||id===4777)?.025:.02
-     const p=V(((byte(j+2)<<24>>24)+shiftX)*unit,byte(j+3)*(tall?1/16:grove?1/24:id===5319||id===5282||peru?1/32:.025),((byte(j+4)<<24>>24)+shiftZ)*unit)
-     children.push(0)
-     if(parent!==65535)children[parent]++
-     pts.push([parent,p,byte(j+5)*.001,byte(j+6)/255])
-   }
-   const unit=tall?32767/16:grove?2979:id===5319||id===5282?3640:4681
+   const unit=grove?2979:id===5319||id===5282?3640:4681
    let buffer=indexSpace??new Uint32Array(16384),maxIndex=0
    const ix={length:0,push(){
      const end=this.length+arguments.length
@@ -107,63 +148,6 @@ export function measuredPlants(T,scene,mat){
    }}
    let used=0
    let {pos,rgb,xyz}=scratch??workspace(24576)
-   // 夏の樹冠。会期測量の枝の接続を残し、春の点群で葉が写らない小枝も含めて萌芽後の姿を描く。
-   // いのちパーク。値は房の大きさ。葉の枚数と向き・色は描画近似、実測の樹種ではない。
-   const summer=summerSize[id??(n?5456:5395)]
-   function lamina(a,turn,L,w,up,c,f){
-     if(far){
-       blade(a,turn,L,w,up,c,f,true)
-       return
-     }
-     const co=Math.cos(turn),si=Math.sin(turn)
-     const slope=.83*rand()-.415
-     const d=V(L*co,up,L*si),v=V(-si,slope,co).multiplyScalar(w)
-     const knee=a.clone().addScaledVector(d,.36).addScaledVector(axis,w*.34)
-     const top=a.clone().addScaledVector(d,.72).addScaledVector(axis,w*.29)
-     const k=point(a,c,.65*f)
-     point(knee.clone().add(v),c,.85*f)
-     point(knee.clone().addScaledVector(axis,w*.28),c,1.13*f)
-     point(knee.clone().addScaledVector(v,-.87),c,.97*f)
-     point(top.clone().addScaledVector(v,.71),c,.91*f)
-     point(top.clone().addScaledVector(v,-.69),c,1.02*f)
-     point(a.clone().add(d),c,(1.02+.14*rand())*f)
-     ix.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+5,k+3,k+2,k+4,k+5,k+4,k+6,k+5)
-   }
-   function shoot(a,b,d,light,i){
-     const crown=Math.min(1,Math.max(0,(b.y-2.1)*.64))
-     const phase=rand()*tau
-     const vigor=(.78+.22*rand())*(.84+.16*crown)*(.94+Math.min(.18,light*.46))*summer
-     const m=vigor>.72?3:2
-     const tone=rand()
-     const dark=tone<.26?[76,116,49]:tone<.63?[94,140,53]:[116,149,63]
-     const lit=tone<.46?[128,163,64]:[159,171,72]
-     for(let j=0;j<m;j++){
-       // 同じ節と方位を両距離で使う。太い主枝に沿う部分から隣の房まで空を通す。
-       seed=15131*(i+1)+53087*(n+2)+18013*j
-       const t=1-(m-1-j)*Math.min(.29,.152/a.distanceTo(b))
-       const angle=phase+j*2.399+.32*rand()
-       const tip=a.clone().lerp(b,t)
-       const end=tip.clone().addScaledVector(d,vigor*(.094+.115*rand()))
-       end.x+=Math.cos(angle)*vigor*(.089+.109*rand())
-       end.z+=Math.sin(angle)*vigor*(.089+.109*rand())
-       end.y+=vigor*(.016+.111*rand())
-       const mode=far===2||far&&m===3&&j===0
-       const count=far?(mode?2:3):vigor>.8?6:5
-       const size=far?(mode?1.94:1.68):1
-       const reach=Math.min(1.24,.37+.73*vigor)
-       // 葉柄は細枝の中心から伸ばす。
-       rod(tip,end,.0032,.00155,bark,3)
-       for(let u=0;u<count;u++){
-         const s=(u+1)/count,turn=angle+2.399*u+.37*rand()
-         const joint=tip.clone().lerp(end,s)
-         const col=rand()<.09+.17*s+.12*crown?lit:dark
-         const k=size*reach*(.81+.38*rand())
-         lamina(joint,turn,.105*k,.034*k,(.070-.149*rand())*k,col,(.71+.37*rand())*(.88+.14*crown))
-       }
-     }
-   }
-   // 末端の葉をつなぐ直径6.4mm以下の補助枝のみ。測った幹と枝、葉は全距離で残す。
-   const twigs=far&&row&&playStock.includes(row)?[]:null
    function point(p,c,f){
      if(used===pos.length){
        const m=workspace(used*2)
@@ -214,130 +198,10 @@ export function measuredPlants(T,scene,mat){
      point(a.clone().add(d),c,(.88+rand()*.27)*f)
      ix.push(k,k+1,k+2,k,k+2,k+3,k+1,k+4,k+2,k+2,k+4,k+3)
    }
-   // 上下を追跡した幹を滑らかにつなぐ。分岐で親と同じ太さの子を複製しない。
-   const bark=id===4746?[126,123,110]:id===4769?[125,118,104]:id===4772?[120,114,102]:id===4766?[119,111,97]:id===4773?[136,126,107]:id===4776?[118,111,92]:id===4764?[114,105,83]:id===4765?[109,101,81]:id===4760?[122,115,102]:id===4761?[132,115,86]:id===4757?[119,110,92]:id===4758?[119,115,101]:id===4756?[111,102,82]:id===4777?[137,135,114]:id===4771?[145,139,125]:id===4759||id===4775?[117,105,86]:id===4763?[134,131,117]:id===747?[127,112,96]:id===774?[174,164,151]:id===803?[120,111,102]:id===785?[142,133,117]:id===771?[119,105,93]:id===760?[175,165,151]:id===739?[119,106,88]:id===769?[142,125,109]:entry?(id===874?[109,89,78]:id===3616?[140,124,110]:[130,115,96]):id===3635?[147,143,131]:id===3623?[111,99,89]:id===3631?[110,89,64]:jordan?(id===3633?[91,77,65]:id===3644?[142,130,119]:[133,121,103]):id===3637?[105,97,81]:id===3641?[175,161,139]:peru?[152,147,132]:stall?[165,151,137]:row?[181,157,140]:plot?[187,159,135]:n?[168,143,125]:[166,146,121]
-   const forks=pts.map(()=>[]),branchStart=new Map()
-   for(const [j,[id]]of pts.entries())if(id!==65535)forks[id].push(j)
-   function spine(k){
-     const [,p,r]=pts[k],kids=forks[k]
-     for(const child of kids){
-       const ids=[k,child]
-       while(forks[ids.at(-1)].length===1)ids.push(forks[ids.at(-1)][0])
-       const last=ids.at(-1)
-       const rr=kids.length===1?r:Math.min(r,pts[child][2]*1.22)
-       const m=far?3:rr>.029?10:rr>.013?7:rr>.007?5:plot||row?3:4
-       // 実測樹の根元は幹の測点と地面の照会位置が異なる。株を動かさず、最下段の円周だけを斜面へつなぐ。
-       // 光の広場の三株は独立した遊具用の植込みの高さで取り付け済み。
-       const foot=base?.park?.stemHeight&&pts[k][0]===65535&&id!==4741&&id!==4748&&id!==4749
-       let u
-       const first=used/3
-       const nodes=ids.map((i,j)=>{
-         const p=pts[i][1].clone()
-         if(j>0&&j<ids.length-1){
-           p.multiplyScalar(.70).addScaledVector(pts[ids[j-1]][1],.15).addScaledVector(pts[ids[j+1]][1],.15)
-         }
-         return p
-       })
-       branchStart.set(last,nodes.at(-2))
-       const profile=ids.map((i,j)=>j?Math.min(rr,pts[i][2]):rr)
-       for(let j=0;j<ids.length;j++){
-         const tangent=nodes[Math.min(j+1,ids.length-1)].clone().sub(nodes[Math.max(0,j-1)]).normalize()
-         if(!u)u=V().crossVectors(tangent,Math.abs(tangent.y)>.85?east:axis).normalize()
-         else u.addScaledVector(tangent,-tangent.dot(u)).normalize()
-         const v=V().crossVectors(tangent,u)
-         const center=nodes[j].clone().addScaledVector(tangent,j===0?-.34*rr:j===ids.length-1?.31*profile[j]:0)
-         if(!j&&wind&&entry&&n===40000+id&&pts[k][0]===65535)center.y-=(measuredRootDepth[id*65536+k]||0)*.001
-         const radius=profile[j]
-         for(let l=0;l<m;l++){
-           const a=l*tau/m,spoke=u.clone().multiplyScalar(Math.cos(a)).addScaledVector(v,Math.sin(a))
-           const variation=1+.21*(rand()-.5)+.078*Math.sin(6*a+j*.19+child)
-           const q=center.clone().addScaledVector(spoke,radius*(.95+.1*rand()))
-           if(foot&&!j){
-             const level=base.park.stemHeight(base.x+q.x,base.z+q.z),h=level-base.y
-             // 地表から見える隙間を塞ぐ。深く埋まる側も次の節との間隔を保つ。
-             const cap=nodes[1].y-profile[1]*Math.hypot(tangent.x,tangent.z)*1.06-.014
-             // 急な下りの三角断面では谷側の節を浅く差し、斜辺の埋め込み過ぎを避ける。
-             if(q.y>h-.025)q.y=h-(m===3&&level>0&&h<-.065&&q.y>h ? .007 : .029)
-             else if(q.y<h-.075)q.y=Math.max(q.y,Math.min(h-.048,cap))
-           }
-           const next=point(q,bark,variation*(center.y<.08?.52:1))
-           if(j){
-             const b=l===m-1?next+1-m:next+1
-             ix.push(next-m,b-m,next,next,b-m,b)
-           }
-         }
-       }
-       if(foot&&m===3){
-         // 中景の長い辺が小さな谷をまたぐ場合は、辺の途中も土に接するようにする。
-         for(let l=0;l<m;l++){
-           const i=3*(first+l),k=3*(first+(l+1)%m)
-           let d=0
-           for(const t of [.25,.5,.75]){
-             const s=1-t
-             const level=base.park.stemHeight(base.x+pos[i]*s+pos[k]*t,base.z+pos[i+2]*s+pos[k+2]*t)
-             // 盛土の端は舗装の23mm下に回り込んでいる。
-             d=Math.max(d,pos[i+1]*s+pos[k+1]*t+base.y-level+(level===0 ? .025 : .016))
-           }
-           if(d>0)for(const j of [i+1,k+1]){
-             pos[j]-=d
-             xyz[j]=Math.round(pos[j]*unit)
-           }
-         }
-       }
-       const end=used/3-m
-       if(far!==2||k<8)for(let j=2;j<m;j++)ix.push(first,first+j,first+j-1,end,end+j-1,end+j)
-       spine(last)
-     }
-   }
-   for(const [j,[id]]of pts.entries())if(id===65535)spine(j)
    // 182-1の低木の支柱。手前側は円弧、奥は草に隠れた径を含む描画近似。
    if(id===3631){
      rod(V(0.1894,-0.0119,0.2321),V(-0.0035,0.6940,0.0362),0.032,0.032,[166,146,114],far?5:8)
      rod(V(-0.2071,-0.0284,-0.2095),V(0.0367,0.6810,0.0636),0.025,0.025,[166,146,114],far?5:8)
-   }
-   for(const [i,[parent,b,r,light]]of pts.entries()){
-     if(parent===65535)continue
-     const a=branchStart.get(i)
-
-     if(children[i]||b.y<(peru?.26:1.57))continue
-     const d=b.clone().sub(a).normalize()
-     seed=i+8191*(n+2)
-     const leaf=stall?light>(id===5292?.085:id===5282?.008:id===5286?.013:.056):north?light>(id===5320?.051:id===5317?.063:.039):row?light>(id===53||id===57?.071:id===7?.068:.031):plot?light>(id===5447?.039:id===5437?.021:id===5415?.11:.062):n?light>.169:light>.018
-     if(summer&&b.y>2.45&&a.y>2.12){
-       shoot(a,b,d,light,i)
-       continue
-     }
-     if(far&&!leaf)continue
-     const tuft=id===4325&&b.y<1.94||id===3646||id===3631
-     for(let j=0;j<(far?2:peru&&!tuft?3:row?leaf?4:2:leaf?5:3);j++){
-       const t=.24+j*(far?.55:peru&&!tuft?.345:row?.226:.176),angle=rand()*tau,tip=a.clone().lerp(b,t)
-       const end=tip.clone().addScaledVector(d,.096+.095*rand()).addScaledVector(V(Math.sin(angle),.46,Math.cos(angle)),.067+.056*rand())
-       const lowTip=(id===4769||id===4772||id===4766||id===4773||id===4776||id===4764||id===4765||id===4760||id===4761||id===4757||id===4758||id===4756||id===4777||id===4771||id===4759||id===4775||id===739||id===769||id===740)&&b.y<2.18
-       if(lowTip)end.lerp(tip,id===4758&&b.x<-.37&&b.z>.18?.76:.46)
-       if(id===4746)end.lerp(tip,.67)
-       if(id===3632&&b.y<2.12&&b.z< -1.06&&b.x>.57){
-         end.z=tip.z+Math.abs(end.z-tip.z)
-       }
-       if(id===3641&&b.y<2.12&&b.z>.64&&b.x>.74){
-         end.z=tip.z-Math.abs(end.z-tip.z)
-       }
-       if(id===3639&&b.y<1.90&&b.z>1.62)end.z=tip.z-Math.abs(end.z-tip.z)
-       // 端の小枝と葉は測量した下層の内側へ向ける。歩行帯へ張り出す推定分だけを戻す。
-       const westTip=id===3631&&b.x<-.27&&b.z>.18
-       const northTip=id===4325&&b.y<1.74&&b.z<-.4&&b.x>-.02
-       if(westTip)end.x=tip.x+Math.abs(end.x-tip.x)
-       if(northTip)end.z=tip.z+Math.abs(end.z-tip.z)
-       rod(tip,end,.0032,.00155,bark,3,twigs||ix)
-       if(!leaf)continue
-       const count=far?3:tuft?7:row?3+Math.floor(rand()*2+light*5):(plot?3:n?2:5)+Math.floor((plot?3:5)*light+rand()*2)
-       for(let u=0;u<count;u++){
-         const joint=tip.clone().lerp(end,(u+1)/count)
-         const green=rand()<(southSeat?.91:entry?(id===874?.38:id===-36151?.56:.78):peru?(jordan?(id===3631?.78:id===3642?.62:id===3646?.46:id===3644?.68:.81):id===4327?.61:grove?id===3641?.58:.86:.91):stall?id===5292?.34:id===5278?.81:.68:north?id===5205?.68:id===5320?.82:id===5319?.73:.47:row?id===53||id===57?.89:id===5?.65:.42:id===5447?.16:id===5437?.33:plot?.89:n?.29:.82)
-         const turn=angle+u*2.396
-         blade(joint,westTip?Math.asin(Math.sin(turn)):northTip?Math.acos(Math.cos(turn)):id===3639&&b.y<1.90&&b.z>1.62?-Math.acos(Math.cos(turn)):id===3632&&b.y<2.12&&b.z< -1.06&&b.x>.57?Math.acos(Math.cos(turn)):
-           id===3641&&b.y<2.12&&b.z>.64&&b.x>.74?-Math.acos(Math.cos(turn)):turn,(.042+.041*rand())*(southSeat?(far?2.32:1.42):lowTip?1.09:entry?(id===874?(far?2.93:1.81):(far?2.23:1.48)):id===3632?(far?2.084:1.468):tuft?(far?2.22:1.74):peru?(far?1.73:1.16):far?1.59:n?1:1.15),(.015+.017*rand())*(southSeat?(far?2.48:1.59):lowTip?1.31:entry?(id===874?(far?3.64:2.27):(far?2.83:1.65)):id===3632?(far?2.41:1.5):tuft?(far?2.58:1.83):peru?(far?1.92:1.14):far?1.85:n?1:1.14),.027-.066*rand(),entry?(green?(id===874?[116,123,66]:[126,149,72]):(id===874?[144,102,72]:[159,135,67])):id===3646?(green?[119,155,54]:[150,158,63]):green?(tuft?[108,149,51]:[122,159,61]):[182,146,64],.64+.5*rand())
-       }
-     }
    }
    // 低い葉群の開きと草丈。座板・脚から離し、葉元は植樹穴内の土へ埋める。
    const rise=id===5292?.114:id===5282?.085:0
@@ -517,13 +381,10 @@ export function measuredPlants(T,scene,mat){
        }
      }
    }
+   if(!used)return null
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.BufferAttribute(pos.subarray(0,used),3))
    g.setAttribute('color',new T.BufferAttribute(rgb.slice(0,used),3,true))
-   if(twigs?.length){
-     g.userData.stemCount=ix.length
-     for(let j=0;j<twigs.length;j++)ix.push(twigs[j])
-   }
    const view=buffer.subarray(0,ix.length)
    g.setIndex(new T.BufferAttribute(maxIndex>=65535?view.slice():new Uint16Array(view),1))
    if(far&&scratch!==null)indexSpace=buffer
@@ -536,22 +397,25 @@ export function measuredPlants(T,scene,mat){
    if(far&&scratch!==null)scratch={pos,rgb,xyz}
    return g
  }
- const list=trees.concat(allStems).map(([ox,oz,code],n)=>{
+ const list=trees.concat(allStems).flatMap(([ox,oz,code],n)=>{
    const id=allStems[n-trees.length]?.[3],stall=id>=5278&&id<=5298
-   const coarse=shape(n,code,stall?2:true)
-   const m=new T.Mesh(coarse,mat)
    const extra=allStems[n-trees.length]
    const jordan=extra?.[5]>0&&id>=3623&&id<=3646
    const entry=extra?.[6]===34
    const west=entry||jordan||id===3632||id===3637||id===3641
-   m.scale.setScalar(west?11:extra?.[3]===5319||extra?.[3]===5282?9:7)
-   m.name=id<=-61570&&id>=-61573?'東・NTT前の株立ち'+(-61570-id):id===4746?'光の広場・西の細い幹':id===4769?'光の広場・高い枝が交わる株':id===4772?'光の広場・南に広がる五軸':id===4766?'光の広場・東端の二股':id===4773?'光の広場・東端の四軸':id===4776?'光の広場・東端の座面側':id===4764?'光の広場・芝際の小枝':id===4765?'光の広場・芝際の株立ち':id===4760?'光の広場・遊具と座面の間の幹':id===4761?'光の広場・座面の裏の植込み':id===4757?'光の広場・東の細い幹':id===4758?'光の広場・砂利奥の高木':id===4756?'光の広場・手前の株立ち':id===4777?'光の広場・縁の高木':id===4771?'光の広場・横枝のある高木':id===4759||id===4775?'光の広場・低い株'+id:id===4763?'光の広場・遊具南の株立ち':entry?'森東の株立ち・'+id:extra?.[6]===1&&jordan?'ヨルダン館西端・'+id:jordan?'ヨルダン館前の庭・'+id:west?'ペルー館前の西・'+id:id===4325?'ペルー館前の株立ち':id===4327?'ペルー館前の低木':extra?.[7]?'座面なしの株・'+extra[3]:n>=trees.length?'座面の植栽・'+extra[3]:n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
-   m.position.set(ox,id===739?.65:id===769?.033:west?extra[4]:id===4325?.131:id===4327?.17:0,oz)
+   const name=id<=-61570&&id>=-61573?'東・NTT前の株立ち'+(-61570-id):id===4746?'光の広場・西の細い幹':id===4769?'光の広場・高い枝が交わる株':id===4772?'光の広場・南に広がる五軸':id===4766?'光の広場・東端の二股':id===4773?'光の広場・東端の四軸':id===4776?'光の広場・東端の座面側':id===4764?'光の広場・芝際の小枝':id===4765?'光の広場・芝際の株立ち':id===4760?'光の広場・遊具と座面の間の幹':id===4761?'光の広場・座面の裏の植込み':id===4757?'光の広場・東の細い幹':id===4758?'光の広場・砂利奥の高木':id===4756?'光の広場・手前の株立ち':id===4777?'光の広場・縁の高木':id===4771?'光の広場・横枝のある高木':id===4759||id===4775?'光の広場・低い株'+id:id===4763?'光の広場・遊具南の株立ち':entry?'森東の株立ち・'+id:extra?.[6]===1&&jordan?'ヨルダン館西端・'+id:jordan?'ヨルダン館前の庭・'+id:west?'ペルー館前の西・'+id:id===4325?'ペルー館前の株立ち':id===4327?'ペルー館前の低木':extra?.[7]?'座面なしの株・'+extra[3]:n>=trees.length?'座面の植栽・'+extra[3]:n>1?'座面なしの株・'+trees[n][3]:'円内の実測株・'+(n?63:49)
+   const level0=id===739?.65:id===769?.033:west?extra[4]:id===4325?.131:id===4327?.17:0
+   stand(n,extra?id:trees[n][3],code,extra??null,ox,level0,oz,name)
+   const coarse=shape(n,code,stall?2:true)
+   if(!coarse)return []
+   const m=new T.Mesh(coarse,mat)
+   m.scale.setScalar(west?11:id===5319||id===5282?9:7)
+   m.name=name
+   m.position.set(ox,level0,oz)
    scene.add(m)
    let fine=null,close=false,mid=null,level=2
    return p=>{
      const d=(p.x-ox)**2+(p.z-oz)**2+(p.y-2.5)**2
-     if(coarse.userData.stemCount)coarse.setDrawRange(0,d>54**2?coarse.userData.stemCount:Infinity)
      if((west||id===4325||id===4327)&&!close&&fine&&d>54**2){
        fine.dispose()
        fine=null
@@ -580,7 +444,6 @@ export function measuredPlants(T,scene,mat){
  })
  scratch=null
  indexSpace=null
- registerGrove(scene,T,mat,shape)
  const insideStone=innerGrove(T,scene,mat,shape)
  const low=southGrove(T,scene,mat,shape)
  const wind=windGrove(T,scene,mat,shape)

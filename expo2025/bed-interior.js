@@ -1,13 +1,15 @@
-import {fills} from './bed-interior-data.js'
+import {fills,foots,specks} from './bed-interior-data.js'
 
 // 植え床の中で抜けていた升だけを補う。対象は判定台帳で「埋める」とした升の列挙で、実行時の自動の穴埋めはしない。
 // 裏付けは公開点群06OC95ほか(令和7年4〜5月計測)の地際の色と高さ、および公式VRの実写。草丈は周囲の升の中央値。
+// foots は、幹が舗装から出ていた所の根元（根拠は幹の位置だけで、床の輪郭は近似）と、森の10cmの植栽記録があるのに床の升が欠けていた所。
+// どちらも園路・点字・敷石・設備の升は含まない。
 const N=40
 const done=new WeakSet()
 export function fillInterior(cells,key){
   if(done.has(cells))return
   done.add(cells)
-  const raw=atob(fills),touched=[]
+  const raw=atob(fills)+atob(foots),touched=[]
   let p=0
   const byte=()=>raw.charCodeAt(p++),word=()=>byte()|byte()<<8,short=()=>word()<<16>>16
   while(p<raw.length){
@@ -62,6 +64,24 @@ export function fillInterior(cells,key){
     }
     if(n>=7)e[0].interior[e[1]]=1
   }
+}
+
+// 静けさの森の10cmの植栽記録に散っていた数点ずつの抜け。床の色は植栽値を掛けて出すため、そこだけ舗装色の点になっていた。
+// 植え込みに四方を囲まれ、園路・石の床・遮断・設備を含まない所の列挙。灯りの強さと遮断の印を持つ4番目の値は変えない。
+export function fillWoods(park){
+  const map=park.texture
+  if(!map?.image?.data||park.plan?.scale!==10)return
+  const {data,width}=map.image,raw=atob(specks)
+  for(let p=0;p<raw.length;p+=7){
+    const at=raw.charCodeAt(p)+256*raw.charCodeAt(p+1)+width*(raw.charCodeAt(p+2)+256*raw.charCodeAt(p+3))
+    for(let k=0;k<raw.charCodeAt(p+4);k++){
+      const i=4*(at+k)
+      if(data[i+1]||data[i+3]&7)continue
+      data[i]=Math.max(data[i],raw.charCodeAt(p+5))
+      data[i+2]=Math.max(data[i+2],raw.charCodeAt(p+6))
+    }
+  }
+  map.needsUpdate=true
 }
 
 // 人工芝を敷いた休憩所の敷地。植床の測量値には縁の一部しかなく、内側が舗装のまま白く抜けていた。

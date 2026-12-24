@@ -40,17 +40,20 @@ function envelope(shape){
 
 function batch(mesh){
   const shape=mesh.geometry
-  const {stand,stem,extA,extB,foliageSeed,limb,seedData}=shape.attributes
-  const buffer=stand?.data
-  if(!buffer||buffer.stride!==20||!limb||!seedData||
-    ![stand,stem,extA,extB,foliageSeed].every((a,i)=>a?.data===buffer&&a.offset===4*i&&a.itemSize===4))return
-  const bounds=envelope(shape)
+  const {stand,stem,extA,extB,foliageSeed,root,apex,limb,seedData}=shape.attributes
+  // 株は20成分、目の前の葉枝は8成分。葉枝は上界を持つ形状だけを絞る。
+  const parts=root&&shape.userData.bounds?[root,apex]:[stand,stem,extA,extB,foliageSeed]
+  const buffer=parts[0]?.data,stride=4*parts.length
+  if(!buffer||buffer.stride!==stride||!limb||!seedData||
+    !parts.every((a,i)=>a?.data===buffer&&a.offset===4*i&&a.itemSize===4))return
+  // 節のテクスチャから立てる株は、頂点属性だけでは広がりが決まらない。形状側の上界を使う。
+  const bounds=shape.userData.bounds??envelope(shape)
   if(!bounds)return
   // 遷移時にクリップ空間へ移す条件は樹木ごとの距離と seedData.y。
   // 面内で値が変わる新モデルは遷移中のインスタンスを除外しない。
   const indices=shape.index?.array
   let shared=!!indices
-  if(shared)for(let i=0;i<indices.length;i+=3){
+  if(shared&&!root)for(let i=0;i<indices.length;i+=3){
     const v=seedData.getY(indices[i])
     if(v!==seedData.getY(indices[i+1])||v!==seedData.getY(indices[i+2])){shared=false;break}
   }
@@ -64,7 +67,7 @@ function batch(mesh){
     count=shape.instanceCount
     const changed=buffer.version!==version
     if(changed){
-      for(let i=0;i<count;i++)bounds(source,i*20,balls,i*4)
+      for(let i=0;i<count;i++)bounds(source,i*stride,balls,i*4)
     }
     // 同じ位置からの海面・路面・本画面は一つの転送で使えるよう和集合を保持。
     // カメラが動いたときは古い範囲を最大8投影分だけ余分に描く。
@@ -92,12 +95,12 @@ function batch(mesh){
         // インスタンスの元の順序を保ち、同一深度での描き順を変えない。
         let size=0
         for(let i=0;i<count;i++)if(kept[i]){
-          for(let j=0;j<20;j++)visible[size*20+j]=source[i*20+j]
+          for(let j=0;j<stride;j++)visible[size*stride+j]=source[i*stride+j]
           size++
         }
         used=size
         buffer.clearUpdateRanges()
-        buffer.addUpdateRange(0,size*20)
+        buffer.addUpdateRange(0,size*stride)
         if(!changed)buffer.needsUpdate=true
       }
     }

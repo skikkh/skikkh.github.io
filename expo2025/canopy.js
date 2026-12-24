@@ -1,4 +1,7 @@
 import {surveyedGrove} from './venue-branches.js'
+import {JOINTS,LINE,random,crownShape,genericJoints,ownJoints,savedJoints,standsOf,vertexShaders} from './measured-canopy.js'
+import {skeletons,grounds} from './measured-skeletons.js'
+import {stockLift} from './venue-stock.js'
 import {britishEdge} from './uk-garden.js'
 import {overWomenPool,widenWomenPool} from './women-pool-crown.js'
 import {avenueNonTree} from './avenue-beds.js'
@@ -13,108 +16,7 @@ import {eastPlayTree} from './east-stage.js'
 import {inochiTree} from './inochi.js'
 import {vendingTreeConflict} from './vending.js'
 import * as T from './lib/three.module.min.js'
-import {shoot} from './twig.js'
 import {air,shade} from './light.js'
-
-const vertex=`
-attribute vec3 limb,facing;
-attribute vec4 seedData,ending;
-uniform vec2 limits[3];
-uniform vec3 viewer;
-attribute vec4 stand,stem,extA,extB,foliageSeed;
-uniform float time;
-varying vec3 P,N;
-varying vec4 leaf,detail;
-varying float overlap;
-float radiusAt(int j){
- int slot=j%8;
- if(slot<4)return extA[slot];
- return extB[slot-4];
-}
-vec3 center(vec3 p,mat2 turned){
- vec2 radial=turned*p.xz;
- float index=fract(atan(radial.y,radial.x+.000001)*.1591549431+1.)*8.;
- int id=int(floor(index));
- float crown=mix(radiusAt(id),radiusAt(id+1),fract(index));
- vec2 spine=radial*crown+stem.xy*smoothstep(.05,.68,p.y);
- return vec3(spine.x,p.y*stand.w,spine.y);
-}
-#ifdef INDIVIDUAL
-// 葉柄は細枝と同じ端点を風で移動してから補間する。
-float sway(vec3 axis,float h){
- vec3 at=stand.xyz+axis;
- float breeze=.42*sin(1.18*time+at.z*.221+at.x*.168)+.38*cos(.87*time+at.z*.136);
- return (breeze*(.079+.024*foliageSeed.y)+.013*sin(time*2.7+at.x*1.81+at.z*1.024))*h*h;
-}
-#endif
-void main(){
- float h=position.y;
- float kind=seedData.x;
- float angle=foliageSeed.w;
- mat2 turned=mat2(cos(angle),sin(angle),-sin(angle),cos(angle));
- vec3 axis;
- #ifndef GROUND
- {
-   axis=center(position,turned);
-   #ifdef INDIVIDUAL
-   axis.xz+=vec2(1.,.355)*sway(axis,h);
-   if(kind>.5&&kind<1.5){
-     // 極端に偏った樹冠でも葉柄が浮かないよう、両端を変換した後で補間する。
-     vec3 tip=center(ending.xyz,turned);
-     tip.xz+=vec2(1.,.355)*sway(tip,ending.y);
-     axis=mix(axis,tip,ending.w);
-     h=mix(h,ending.y,ending.w);
-   }
-   #endif
-   // 骨格は8方向の実測値、幹断面は胸高直径、葉身は枝とは独立した実寸。
-   float scale=kind<.5?stem.z:clamp(.54+.306*stem.w+.019*stand.w,.82,1.38);
-   if(kind<.5&&seedData.w>0.){
-     // 地上1.3mを基準に、根張りを除いた主幹の先細りを樹高別に補正。
-     float chest=1.3/stand.w;
-     float taper=clamp((h-chest)/max(.12,.82-chest),0.,1.);
-     scale*=(.5-.43*taper*taper)/seedData.w;
-   }
-   axis.xz+=turned*limb.xz*scale;
-   axis.y+=limb.y*scale;
- }
- #else
- {
-   axis=position*vec3(stem.x,stand.w,stem.y);
-   axis.xz=turned*axis.xz;
- }
- #endif
- vec3 at=stand.xyz+axis;
- #ifndef INDIVIDUAL
- float breeze=.42*sin(1.18*time+at.z*.221+at.x*.168)+.38*cos(.87*time+at.z*.136);
- float ripple=sin(time*2.7+at.x*1.81+at.z*1.024);
- at.xz+=vec2(1.,.355)*(breeze*(.079+.024*foliageSeed.y)+ripple*.013)*h*h;
- if(kind>.5)at.y+=seedData.z*(kind<1.5?.009:.017)*ripple;
- #else
- if(kind>.5)at.y+=seedData.z*.009*sin(time*2.7+at.x*1.81+at.z*1.024);
- #endif
- P=at;
- N=vec3(0.,facing.y,0.);
- N.xz=turned*facing.xz;
- float tint=seedData.y;
- #ifdef INDIVIDUAL
- if(kind>.5&&kind<1.5)tint+=.24*(fract(ending.w*51.)-.5);
- #endif
- leaf=vec4(kind,foliageSeed.x,foliageSeed.y,tint);
- detail=vec4(seedData.zw,h,axis.y);
- overlap=foliageSeed.z;
- // 一度に樹冠全体が網状にならないように、枝ごとに移行をずらす。
- #ifndef GROUND
- if(overlap!=0.){
-   vec2 band=limits[int(abs(overlap))-1];
-   float dist=length(vec3(stand.xz-viewer.xz,max(0.,viewer.y-stand.w-2.)));
-   float threshold=.57*fract(seedData.y*23.117+.41);
-   float f=smoothstep(threshold,threshold+.43,(dist-band.x)/(band.y-band.x));
-   overlap=overlap>0.?f:f-1.;
-   if(abs(overlap)>=1.){gl_Position=vec4(2.,0.,0.,1.);return;}
- }
- #endif
- gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);
-}`
 
 // 遷移帯は相補的な画素を残し、二重に濃くなるのを避ける。影と本描画で同じ葉間を抜く。
 const coverage=`
@@ -128,6 +30,13 @@ vec3 coverage(){
  if(overlap!=0.){
    float q=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
    if(overlap>0.?q<overlap:q>=overlap+1.)discard;
+ }
+ #endif
+ #ifdef INDIVIDUAL
+ if(leaf.x>3.5){
+   float t=detail.x;
+   float width=max(.037,4.2*t*(1.-t)*(1.1-.2*t));
+   if(abs(detail.y)>width)discard;
  }
  #endif
  #ifdef SPRAYS
@@ -201,7 +110,13 @@ void main(){
      float mid=1.-smoothstep(.012,.036+aa,rib);
      float vein=abs(fract(along*7.2-rib*(.81+.19*along))-.5);
      float line=1.-smoothstep(.012,.054+aa,vein);
-     base*=(.859+.164*along+.066*rib)*(.08+.92*leaf.x);
+     if(leaf.x>2.5){
+       // 夏の広葉。樹冠の奥は青味のある緑、空へ開く面ほど黄緑。葉柄側と葉先の明度を分ける。
+       float open=sat((leaf.w-.23)*1.34);
+       float fresh=sat(.19*h+.61*open+.46*(warmth-.44)+.15*along);
+       base=mix(vec3(.076,.196,.097),vec3(.319,.498,.133),fresh);
+       base*=(.63+.43*open+.12*along+.026*rib)*(.95+.67*(leaf.x-(leaf.x>3.5?4.:3.)));
+     }else base*=(.859+.164*along+.066*rib)*(.08+.92*leaf.x);
      base+=vec3(.089,.097,.042)*(mid+.48*line)*(1.-smoothstep(1.3,5.,range));
      #else
      base*=.634+.625*cluster.x;
@@ -216,6 +131,10 @@ void main(){
    float side=dot(n,v)<0.?-sunlit:sunlit;
    float through=max(0.,-side);
    diffusion=.125+1.21*(.68*max(0.,side)+.32*through)+pow(back,4.)*(.26+.57*through);
+   if(leaf.x>2.5){
+     ambient*=.78+.35*sat(leaf.w);
+     base+=vec3(.096,.083,.009)*through*(.35+.65*back);
+   }
    #endif
    float reflected=sat(dot(reflect(-v,n),sun));
    glint=pow(reflected,mix(23.,46.,rain))*(.056+.165*rain);
@@ -242,6 +161,13 @@ void main(){
    base=mix(base,vec3(.576,.551,.471),.77*smoothstep(.58,.717,patches*.61+grainB.r*.17+scars*.22));
    base=mix(base,vec3(.139,.155,.084),.45*(1.-smoothstep(.0,.53,above))*(1.-flake));
    n=normalize(n+vec3(n.z,0.,-n.x)*(.121*sin(path)+.23*(grainB.r-.5))*fine);
+   if(leaf.x<-.5){
+     // 沿幹方向の割れ目と根の谷の遮蔽。粒度が画素を下回る帯では平均へ戻す。
+     float groove=12.*t+5.1*mottling.g+2.6*patches+sin(3.*t+above*2.7);
+     float furrow=smoothstep(.71,.99,cos(groove))*smoothstep(.32,.69,grainB.g);
+     base*=vec3(.96,.992,1.018)*(.55+.86*leaf.w-.22*fine*furrow);
+     n=normalize(n+vec3(n.z,0.,-n.x)*(.19*sin(groove)*fine));
+   }
    #endif
    diffusion=.09+sat(dot(n,sun));
    ambient=.64+.16*h+.19*n.y;
@@ -279,7 +205,6 @@ void main(){
 }`
 const tau=2*Math.PI
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
-function random(i){return ()=>((i=(Math.imul(i,1664525)+1013904223)>>>0)/4294967296)}
 
 // 中遠景で折り畳んだ枝の房に沿って使う被覆率と葉面の傾き。
 // 写真を使わず、小枝・葉軸・先端を絞った葉身を数式から一度だけ集計する。
@@ -322,177 +247,25 @@ function branchField(){
  return tex
 }
 
-function treeShape(level,seed,grass=false,mobile=false){
- const rand=random(seed)
- const coords=[],limbs=[],normals=[],vdata=[],indices=[],ends=[]
- function put(p,d,n,k,m,u,v=0,end,t){
-   const extent=k<2.5?Math.max(1,Math.hypot(p.x,p.z)):1
-   coords.push(p.x/extent,k<2.5?Math.min(1,p.y):p.y,p.z/extent)
-   limbs.push(d.x,d.y,d.z)
-   if(k>.5&&k<1.5){
-     const bound=Math.max(1,Math.hypot(end.x,end.z))
-     ends.push(end.x/bound,end.y,end.z/bound,t)
-   }else if(!grass&&level===0)ends.push(0,0,0,0)
-   normals.push(n.x,n.y,n.z)
-   vdata.push(k,m,u,v)
-   return coords.length/3-1
- }
- const radial=(a,k=1,h=0)=>V(k*Math.cos(a),h,k*Math.sin(a))
- // 曲がり角を共有する断面列。横断面を隣の節へ運び、継ぎ目を閉じる。
- function wood(points,radii,sides,variation,root=false){
-   let side=V(0,0,1)
-   for(let i=0;i<points.length;i++){
-     const p=points[i]
-     const tangent=points[Math.min(points.length-1,i+1)].clone().sub(points[Math.max(0,i-1)])
-     tangent.y*=4.4;tangent.normalize()
-     if(Math.abs(tangent.dot(side))>.993)side=V(1,0,0)
-     const u=tangent.clone().cross(side).normalize()
-     side=u.clone().cross(tangent).normalize()
-     for(let j=0;j<=sides;j++){
-       const phi=tau*j/sides
-       const n=u.clone().multiplyScalar(Math.cos(phi)).addScaledVector(side,Math.sin(phi))
-       const flare=root?Math.max(0,1-p.y*9):0
-       const r=radii[i]*(1+.064*Math.sin(3*phi+variation*7+i*.38)+flare*(.123*Math.cos(5*phi+variation)+.055*Math.sin(2*phi+variation*6)))
-       const k=put(p,n.clone().multiplyScalar(r),n,0,variation,j/sides,root&&p.y>.05?radii[i]:0)
-       if(i&&j){
-         const a=k-sides-1
-         indices.push(a-1,k-1,a,a,k-1,k)
-       }
-     }
-   }
- }
- const choice=random(seed+731)
- // 枝先を軸としてねじれた四面を張る。位置・法線は視線から独立。
- function spray(p,a,len,lift,width,tone,twist){
-   const forward=radial(a,len,lift)
-   const spine=radial(a,len,lift*4.4).normalize()
-   const side=radial(a+Math.PI/2).applyAxisAngle(spine,twist)
-   const n=side.clone().cross(spine).normalize()
-   const breadth=V(side.x,side.y/4.4,side.z).multiplyScalar(width)
-   const k=coords.length/3
-   for(const [along,across] of [[0,-1],[0,1],[1,1],[1,-1],[.47,0]]){
-     const at=p.clone().addScaledVector(forward,along).addScaledVector(breadth,across)
-     at.y+=width*(across===0?.128:.047*across*(1.-2.*along))
-     const normal=n.clone().addScaledVector(side,.43*across).addScaledVector(spine,(along-.38)*.65).normalize()
-     put(at,V(),normal,2,tone,along,across)
-   }
-   indices.push(k,k+1,k+4,k+1,k+2,k+4,k+2,k+3,k+4,k+3,k,k+4)
- }
- if(grass){
-   let n=level===0?22:10
-   for(let i=0;i<n;i++){
-     const angle=rand()*tau
-     const spread=rand()*.35
-     const start=radial(angle,spread,-.07)
-     const tilt=.12+rand()*.76
-     const side=radial(angle+1.57,(level?.068:.026)*(.42+.93*rand()))
-     const norm=radial(angle,.68,.641)
-     const stem=radial(angle,spread+.09,.482+rand()*.225)
-     const tip=radial(angle,spread+tilt,.59+rand()*.44-.181*tilt)
-     let g=rand()
-     const k=put(start.clone().sub(side),V(),norm,3,g,0)
-     put(start.clone().add(side),V(),norm,3,g,0)
-     put(stem.clone().add(side),V(),norm,3,g,.51)
-     put(stem.clone().sub(side),V(),norm,3,g,.51)
-     put(tip,V(),norm,3,g,1)
-     indices.push(k,k+1,k+2,k,k+2,k+3,k+3,k+2,k+4)
-   }
- }else{
-   // 各距離とも同じ乱数列で幹と主枝を作る。小枝や葉の個数では変化させない。
-   const axisRand=random(seed+22015)
-   const phase=tau*axisRand(),curve=.227-.164*axisRand()
-   const trunk=[V(0,-.018,0),V(),V(0,.039,0)],radii=[.823,.753,.565]
-   const detail=level===0
-   const n=14,first=.043+.263*axisRand()
-   const branches=[]
-   for(let i=0;i<n;i++){
-     const t=i/(n-1)
-     const y=first+(.82-first)*(t+.042*axisRand())
-     const base=radial(phase+.76*Math.sin(8*y),curve*Math.sin(6*y)*Math.min(1,y*5.4),y)
-     const r=.5-.427*Math.pow(t,1.33)
-     trunk.push(base);radii.push(r)
-     const a=phase+2.39996*i+.78*(axisRand()-.5)
-     const high=.937+.034*axisRand()
-     const reach=(.69+.21*axisRand())*Math.sqrt(1-.77*t**4)
-     const lift=Math.min(high-y,(i===0?.252:.089)+.173*axisRand())
-     const elbow=radial(a+.54*(axisRand()-.5),.418*reach,y+.503*lift)
-     const knee=radial(a+.29*(axisRand()-.5),.672*reach,y+.811*lift)
-     const tip=radial(a,reach,y+lift)
-     const thick=r*(i===0?.767:.29+.257*axisRand())
-     const forks=[]
-     for(let j=0;j<5;j++){
-       const angle=a+(j%2?1:-1)*(.531+.788*axisRand())
-       const start=[elbow,elbow,knee,knee,tip][j]
-       const split=start.clone().add(radial(angle,.108+.112*axisRand(),.019+.041*axisRand()))
-       split.y=Math.min(split.y,.965)
-       forks.push({angle,start,split,tone:.22+axisRand()*.66,twist:(axisRand()-.5)*2.11})
-     }
-     branches.push({base,elbow,knee,tip,thick,a,forks})
-   }
-   const tone=axisRand()
-   if(level<2)wood(trunk,radii,detail?16:6,tone,true)
-   else{
-     const ids=level===2?[0,4,8,12,16]:[0,8,16]
-     wood(ids.map(i=>trunk[i]),ids.map(i=>radii[i]),3,tone)
-   }
-   for(const {base,elbow,knee,tip,thick,a,forks} of branches){
-     if(level<2){
-       wood([base,elbow,knee,tip],[thick,.61*thick,.353*thick,.018],detail?6:3,tone)
-       for(const {angle,start,split,tone:g,twist} of forks){
-         if(detail){
-           wood([start,split],[.036,.011],4,g)
-           for(let j=0;j<3;j++){
-             const at=j===0?start:split
-             const d=angle+(j===0?-.63:j===1?.75:-.24)+.58*(rand()-.5)
-             const end=at.clone().add(radial(d,.142+.173*rand(),.016+.043*rand()))
-             end.y=Math.min(.988,end.y)
-             shoot(at,end,choice,put,indices,wood,g,mobile)
-             // 既存の枝分かれと各LODの骨格を変えない。
-             for(let k=0;k<61;k++)rand()
-           }
-         }else{
-           spray(start,angle,.464,.089,.213,g,twist)
-           if(start!==elbow||g<.46){
-             wood([start,split],[.036,.007],3,tone)
-             spray(split,angle-.8,.294,.058,.147,g,twist+.84)
-           }
-         }
-       }
-     }else{
-       if(level===2)wood([base,elbow,tip],[thick,.58*thick,.014],3,tone)
-       const p=level===2?base.clone().lerp(elbow,.55):base
-       const end=tip.clone().sub(p)
-       const dir=Math.atan2(end.z,end.x),len=Math.hypot(end.x,end.z)
-       spray(p,dir,len+.21,end.y+.061,.482,forks[0].tone,forks[0].twist)
-       if(level===2){
-         spray(elbow,a+.75,.547,.127,.326,forks[1].tone,forks[1].twist)
-         if(forks[2].tone>.41)spray(elbow,a-.75,.547,.127,.326,forks[2].tone,forks[2].twist)
-       }else if(forks[1].tone>.378){
-         spray(elbow,dir+.49,len*.68,end.y*.58+.031,.439,forks[1].tone,forks[0].twist+1.42)
-       }
-     }
-   }
- }
- const shape=new T.InstancedBufferGeometry()
- for(const [name,array,size] of [['position',coords,3],['limb',limbs,3],['facing',normals,3],['seedData',vdata,4]])
-   shape.setAttribute(name,new T.Float32BufferAttribute(array,size))
- if(ends.length)shape.setAttribute('ending',new T.Float32BufferAttribute(ends,4))
- shape.setIndex(indices)
- return shape
-}
-function groupFor(scene,light,field,shape,capacity,foliage){
+// 全株が一つの材質を共有する。段の違いは形状と、株ごとの20成分だけ。
+function materials(light,field,foliage,slots){
  const uniforms={...light.uniforms,forestFloor:{value:field.texture},...foliage}
- const defines=shape.hasAttribute('ending')?{INDIVIDUAL:1}:
-    shape.getAttribute('seedData').getX(0)===3?{GROUND:1}:{SPRAYS:1}
- const mat=new T.ShaderMaterial({uniforms,defines,allowOverride:false,side:T.DoubleSide,vertexShader:vertex,fragmentShader:fragment})
- const cutout=new T.ShaderMaterial({uniforms,defines,allowOverride:false,side:T.DoubleSide,vertexShader:vertex,fragmentShader:coverage+'void main(){coverage();gl_FragColor=vec4(1.);}'})
+ const make=(vertexShader,fragmentShader,defines)=>new T.ShaderMaterial({uniforms,defines:{...defines,SLOTS:slots},allowOverride:false,side:T.DoubleSide,vertexShader,fragmentShader})
+ const mask=coverage+'void main(){coverage();gl_FragColor=vec4(1.);}'
+ const {crowns,details}=vertexShaders
+ // 影のプログラムは light.js が SPRAYS の印で先に準備する。近景の影も最初に揃え、歩き始めてから組み立てない。
+ return {crown:{mat:make(crowns,fragment,{SPRAYS:1}),cutout:make(crowns,mask,{SPRAYS:1})},
+   detail:{mat:make(details,fragment,{INDIVIDUAL:1}),cutout:make(details,mask,{INDIVIDUAL:1,SPRAYS:1})}}
+}
+function crownGroup(scene,light,{mat,cutout},shape,capacity,name){
  const stride=20
  const queue=new T.InstancedInterleavedBuffer(new Float32Array(capacity*stride),stride,1)
  queue.setUsage(T.DynamicDrawUsage)
- for(const [i,name] of ['stand','stem','extA','extB','foliageSeed'].entries())
+ for(const [i,name]of ['stand','stem','extA','extB','foliageSeed'].entries())
   shape.setAttribute(name,new T.InterleavedBufferAttribute(queue,4,i*4))
  shape.instanceCount=0
  const m=new T.Mesh(shape,mat)
+ m.name=name
  m.frustumCulled=false
  scene.add(m)
  light.cutouts.push({m,mat,cutout})
@@ -516,13 +289,9 @@ function groupFor(scene,light,field,shape,capacity,foliage){
 }
 export function canopy(scene,light,park,trees,mobile){
  const rand=random(96418)
- const bands=mobile?[[4.7,6.9],[13,17],[37,46]]:[[6.8,9.8],[18,24],[46,61]]
- const foliage={branching:{value:branchField()},limits:{value:bands.flat()},viewer:{value:V()}}
- const capacity=[185,1152,trees.length,trees.length]
- const groups=capacity.map((count,lvl)=>Array.from({length:3},(_,i)=>
-   groupFor(scene,light,park,treeShape(lvl,77115+830911*i,false,mobile),count,foliage)))
-
- const data=[]
+ // 一枚ずつの葉、近景の房、中景、遠景の境。最初の境は枝先ごと、残りは株ごとの距離。
+ const bands=mobile?[[4.7,6.9],[17,22],[37,46]]:[[6.2,9],[24,31],[46,61]]
+ const saved=savedJoints(skeletons),data=[]
  for(const row of trees){
    const [x,z,h,a=0,b=0,d=h*.027]=row
    const radii=row.length>13?row.slice(6,14):Array.from({length:8},()=>h*(.146+.19*rand()))
@@ -530,34 +299,95 @@ export function canopy(scene,light,park,trees,mobile){
    const radius=radii.reduce((a,b)=>a+b,0)/8
    const warm=row.length>14?.26+.55*row[14]:.36+.39*rand()
    const dry=(row.length>15?.22+.26*Math.max(0,Math.min(1,(row[15]-47)/117)):.41)+.33*rand()
-   const values=[x,park.ground(x,z),z,h,a,b,d,radius,...radii,warm,dry,0,rand()*tau]
+   const form=[x,park.ground(x,z),z,h,a,b,d,radius,...radii,warm,dry,0,rand()*tau]
    let g=Math.floor(6*rand())
    if(row.hallFork||row.hallWest||row.parkFork)continue
-   if(row.hallCrown){g=row.hallCrown[0];values[19]=row.hallCrown[1]}
-   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!overWomenPool(x,z)&&!britishEdge(scene,x,z))data.push({x,z,g,values,stock:row.stockId})
+   if(row.hallCrown){g=row.hallCrown[0];form[19]=row.hallCrown[1]}
+   if((x!==441.12||z!==-43.43)&&!outerPost(x,z)&&!eastPlayTree(x,z)&&!gardenTree(x,z)&&!inochiTree(x,z)&&!restroomTree(x,z)&&!vendingTreeConflict(x,z)&&!pergolaTree(x,z)&&!liftRegistration(x,z)&&!osakaTree(x,z)&&!avenueNonTree(x,z)&&!wallTree(x,z)&&!overWomenPool(x,z)&&!britishEdge(scene,x,z))data.push({x,z,g:g%3,form,stock:row.stockId,slot:-1,hidden:false})
  }
+ // 幹と枝の骨格。最初の一枚から全株が自分の枝ぶりで立つ。
+ // 個別に測った株と、歩いて近づいてから届く区画の分の行も最初に確保する。
+ const own=standsOf(scene),total=data.length+own.rows.length+40
+ const lines=Math.ceil(total/LINE),joints=new Uint16Array(4*JOINTS*LINE*lines)
+ data.forEach((t,i)=>{
+   const {form}=t,own=saved.get(t.stock),at=4*JOINTS*i
+   // 番号だけでなく位置も一致する株に限る。原表の更新で別の株の枝を付けない。
+   t.survey=!!own&&Math.abs(own.x-t.x)<.05&&Math.abs(own.z-t.z)<.05
+   t.y=t.survey&&grounds[t.stock]!=null?grounds[t.stock]+stockLift(t.stock):form[1]
+   t.h=t.survey?own.height:form[3]
+   const reach=t.survey?own.write(joints,at):genericJoints(t.g,form,joints,at)
+   t.values=[t.x,t.y,t.z,t.h,i,-1,0,reach,0,0,0,0,0,0,0,0,form[16],form[17],0,0]
+ })
+ const skeleton=new T.DataTexture(joints,LINE*JOINTS,lines,T.RGBAIntegerFormat,T.UnsignedShortType)
+ skeleton.needsUpdate=true
+ function stand(row){
+  if(data.length>=total)return null
+  const i=data.length,tree=row.tree(),t={x:row.x,y:row.y,z:row.z,slot:-1,hidden:false,survey:false,own:row}
+  let top=1
+  for(let j=1;j<tree.xyz.length;j+=3)top=Math.max(top,tree.xyz[j])
+  t.h=top
+  t.values=[t.x,t.y,t.z,t.h,i,-1,0,ownJoints(tree,joints,4*JOINTS*i),0,0,0,0,0,0,0,0,row.warm,row.dry,0,0]
+  data.push(t)
+  return t
+ }
+ for(const row of own.rows)stand(row)
+ const slots=mobile?42:66
+ const foliage={branching:{value:branchField()},limits:{value:bands.flat()},viewer:{value:V()},skeleton:{value:skeleton},plots:{value:new Float32Array(4*slots)}}
+ const kit=materials(light,park,foliage,slots)
+ const groups=[Math.min(1400,total),total,total].map((count,i)=>crownGroup(scene,light,kit.crown,crownShape(i),count,'会場の樹木・'+['中景','遠景','遠方'][i]))
  let X=Infinity,Z=Infinity,Y=Infinity
- const all=groups.flat()
- const measured=surveyedGrove(scene,data,mobile,park)
+ // 前回の組み直しで中景に入った株。近景の出入りだけの更新では、この範囲だけを詰め直す。
+ const middle=[]
+ function fillMiddle(){
+  groups[0].reset()
+  for(const {t,overlap}of middle){
+   if(t.hidden)continue
+   t.values[5]=t.slot
+   groups[0].add(t.values,t.slot<0?overlap:0)
+  }
+  groups[0].flush()
+ }
+ const near=surveyedGrove(scene,light,data,mobile,park,{...kit,foliage,slots,band:bands[0],far:bands[2][1]})
+ let late=false
+ own.add=row=>{
+  const t=stand(row)
+  if(!t)return
+  near.add(t)
+  skeleton.needsUpdate=late=true
+ }
  return p=>{
-  // 毎フレームの割合だけはGPUで追従し、組み直しは50cm移動した時だけ。
+  // 毎フレームの割合だけはGPUで追従し、組み直しは50cm移動した時か、近景の株が変わった時だけ。
   foliage.viewer.value.copy(p)
   const moved=(p.x-X)**2+(p.z-Z)**2+(p.y-Y)**2>=.25
-  if(!measured(p,moved)&&!moved)return
-  X=p.x;Z=p.z;Y=p.y
-  for(const group of all)group.reset()
-  for(const t of data){
-   if(t.specimen)continue
-   const d=(t.x-X)**2+(t.z-Z)**2+Math.max(0,Y-t.values[3]-2)**2
-   let level=0
-   while(level<bands.length&&d>=(bands[level][1]+.5)**2)level++
-   const group=t.g%3
-   if(level===3||d<=(bands[level][0]-.5)**2)groups[level][group].add(t.values)
-   else{
-     groups[level][group].add(t.values,level+1)
-     groups[level+1][group].add(t.values,-level-1)
-   }
+  const changed=near.update(p,moved)
+  if(!moved&&!late&&!near.rebuild){
+   if(changed)fillMiddle()
+   return
   }
-  for(const group of all)group.flush()
+  late=false
+  X=p.x;Z=p.z;Y=p.y
+  middle.length=0
+  groups[1].reset();groups[2].reset()
+  for(const t of data){
+   const d=(t.x-X)**2+(t.z-Z)**2+Math.max(0,Y-t.h-2)**2
+   let level=0
+   while(level<2&&d>=(bands[level+1][1]+.5)**2)level++
+   const mixed=level<2&&d>(bands[level+1][0]-.5)**2
+   // 比較株は遠方の骨格から直接、同じ全節と葉へ移る。移行中も幹を二重に描かない。
+   if(level&&t.summer&&t.slot>=0){
+     if(!t.hidden){
+       t.values[5]=t.slot
+       groups[level].add(t.values)
+     }
+     continue
+   }
+   if(!level||t.slot>=0)middle.push({t,overlap:mixed?2:0})
+   if(t.slot>=0)continue
+   t.values[5]=-1
+   if(level)groups[level].add(t.values,mixed?3:0)
+   if(mixed)groups[level+1].add(t.values,-level-2)
+  }
+  fillMiddle()
+  groups[1].flush();groups[2].flush()
  }
 }
