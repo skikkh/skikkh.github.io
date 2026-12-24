@@ -438,6 +438,147 @@ function conchDoorway(S,low){
   }
 }
 
+// モナコ館。地図から入口へ移動した直後、半径6mの遠景が半径4.5mの風除室を覆う。
+// 区画5の受信中だけ軒下を開く。座標は hall-c10-kit と hall-c10-main の主棟に合わせる。
+function monacoEntrance(scene,light,low){
+  const x=32.8478,z=-266.9091
+  const get=label=>low.find(m=>m.userData.group===5&&m.userData.label===label)
+  const walls=get('2-0-0'),ceiling=get('')
+  const w=walls?.geometry.attributes.position,f=ceiling?.geometry.attributes.position
+  if(w?.count!==192||f?.count!==44)return
+  const source=[]
+  function record(attr,i){
+    const y=attr.getY(i)
+    if(Math.abs(y-.5)>.003)return false
+    source.push([attr,i,y])
+    return true
+  }
+  // 柱列の両端を含む円弧の鉛直な外壁と、その下面だけを対象にする。
+  for(let i=0;i<10;i++){
+    const a=(97.58-i*22.54)*Math.PI/180,j=[121,118,123,125,127,129,131,133,135,137][i]
+    const u=w.getX(j),v=w.getZ(j)
+    if(Math.hypot(u-x-6.04*Math.cos(a),v-z-6.04*Math.sin(a))>.068||!record(w,j))return
+    const top=j===118?119:j-1
+    if(Math.abs(w.getY(top)-13.308)>.006||Math.hypot(w.getX(top)-u,w.getZ(top)-v)>.004)return
+    let matched=false
+    for(let k=22;k<44;k++)if(Math.hypot(f.getX(k)-u,f.getZ(k)-v)<.004)matched=true
+    if(!matched)return
+  }
+  for(let k=22;k<44;k++){
+    const d=Math.hypot(f.getX(k)-x,f.getZ(k)-z)
+    if(d<5.88||d>8.39||!record(f,k))return
+  }
+  let lobby,open=false
+  return pos=>{
+    const r=open?13:11
+    const next=walls.visible&&ceiling.visible&&pos.y<5.17&&pos.x>x-1.8&&pos.z<z+4.75&&
+      (pos.x-x)**2+(pos.z-z)**2<r*r
+    if(next===open)return
+    if(!lobby)lobby=monacoLobby(scene,light,x,z)
+    for(const [a,k,y] of source)a.setY(k,next?5.17:y)
+    w.needsUpdate=f.needsUpdate=true
+    open=lobby.visible=next
+  }
+}
+// 同じ円弧、階段の芯と踊り場、扉の敷物。表示を切り替えたら館内の形状に任せる。
+function monacoLobby(scene,light,x,z){
+  const g=new T.Group()
+  g.name='C10　受信中の玄関'
+  const mat=incandescent(light,[1,.936,.855],.73,1.08)
+  const box=batch(g,mat),disc=batch(g,mat,new T.CylinderGeometry(.5,.5,1,32))
+  const white=0xfffefb,steel=0x77818a,blue=0x24659a,trim=0x3c5162
+  const along=(r,a)=>[x+r*Math.cos(a*Math.PI/180),z+r*Math.sin(a*Math.PI/180)]
+  function wall([a,b],[c,d],bottom,top,width,tone){
+    box((a+c)/2,(bottom+top)/2,(b+d)/2,Math.hypot(c-a,d-b)+.006,top-bottom,width,tone,-Math.atan2(d-b,c-a))
+  }
+  const span=(r,a,b,y,h,w,color)=>wall(along(r,a),along(r,b),y,h,w,color)
+  disc(x,.006,z,8.96,.048,8.96,0xb2aea7)
+  disc(x,5.145,z,11.95,.05,11.95,white)
+  disc(x,2.57,z,1.20,5.12,1.20,white)
+  const bend=[-69.1,-61.3,-43.2,-25.2,-7.3,10.7,28.5,46.3,64.6,82.6,100.9]
+  for(const a of bend){
+    const [mx,mz]=along(4.5,a)
+    box(mx,2.56,mz,.054,5.15,.084,steel,-(90+a)*Math.PI/180)
+  }
+  for(let a=-72;a<101;a+=6){
+    span(4.39,a,a+6,2.72,2.99,.43,trim)
+    span(4.38,a,a+6,2.68,2.72,.46,steel)
+  }
+  for(const [a,b] of [[-45,-28.5],[65,82]])span(3.92,a,b,.031,.041,1.02,0x79573e)
+  // 階段室の下枠は window-runs.js の012、退出側は主棟と同じ敷居に合わせる。
+  for(const [mx,mz,nx,nz,w,door] of [[36.5,-269.6,.8269,-.5623,.45,true],[34.105,-262.638,.2827,.9592,.53,false]]){
+    const rot=-Math.atan2(-nx,nz)
+    const piece=(u,v,y,b,d,h,tone)=>box(mx+nz*u+nx*v,y,mz-nx*u+nz*v,b,h,d,tone,rot)
+    piece(0,-.08,.016,w*2,.44,.032,steel)
+    if(door){
+      // ドア脇の縦長のはめ殺しと上枠。敷居とは原点が異なる。
+      const side=(a,b,lo,hi,d0,d1,k)=>{
+        const u=(a+b)/2,v=(d0+d1)/2
+        box(36.10701325+nz*u+nx*v,(lo+hi)/2,-270.03440443-nx*u+nz*v,b-a,hi-lo,d1-d0,k,rot)
+      }
+      side(-1.044,-.957,-.026,2.721,-.012,.197,steel)
+      side(-.131,-.046,-.026,2.721,-.008,.158,steel)
+      side(-1.46,-1.044,2.262,2.322,-.011,.097,steel)
+      side(-1.46,-1.414,-.026,2.27,-.177,.009,steel)
+      side(-1.414,-1.009,.02,2.224,-.177,-.145,0x26343f)
+      for(const h of [-.026,2.224])side(-1.414,-1.009,h,h+.046,-.177,.009,steel)
+    }else{
+      for(const u of [-.52,.52])piece(u,0,1.375,.048,.048,2.69,steel)
+      piece(0,0,2.34,1.04,.044,.044,steel)
+    }
+  }
+  // 天井の弧を刻む溝。奥の低い位置と吹抜けの天井を分ける。
+  for(const [r,a,b,h,tone] of [[3.35,118,207,2.62,0xffffff],[3.02,221,287,2.62,steel],
+    [2.72,120,300,5.12,0xffffff],[3.9,-60,96,5.12,0xffffff],[2.9,-36,72,5.12,steel]]){
+    for(let i=a;i<b;i+=9)span(r,i,Math.min(b,i+9),h-.014,h,.056,tone)
+  }
+  // 左側は17段の回り階段。段鼻と濃い笠木を少ない部材で表す。
+  const rise=(2.99-.03)/17
+  for(let i=0;i<17;i++){
+    const a=-9.2+i*218.5/17,b=a+218.5/17,y=.03+rise*(i+1)
+    span(1.4,a,b,y-rise,y,1.6,0xd6d0c5)
+    span(.62,a,b,y+1.02,y+1.09,.078,0x5c3427)
+  }
+  // 同じ勾配で笠木を通し、段ごとの切れ目で階段が角張らないようにする。
+  const rail=a=>Math.min(4.04,1.06+rise/2+2.96*Math.max(0,Math.min(1,(a+9.2)/218.5)))
+  for(let a=-18.7;a<218;a+=5){
+    const b=Math.min(218,a+5),y=rail(a),h=rail(b)
+    const [u,v]=along(2.245,a),[m,n]=along(2.245,b)
+    const l=Math.hypot(u-m,v-n)
+    span(2.238,a,b,0,(h+y)/2-.036,.077,a<113||a>213?white:blue)
+    box((m+u)/2,(y+h)/2-.033,(n+v)/2,Math.hypot(l,h-y)+.009,.071,.12,0x5c3427,-Math.atan2(n-v,m-u),0,Math.atan2(h-y,l))
+  }
+  wall(along(.61,275.3),along(2.2,212.6),0,2.62,.052,white)
+  for(let a=112;a<290;a+=6){
+    if(a>=220)span(3.91,a,Math.min(a+6,290.1),0,5.14,.13,white)
+    if(a<192)span(4.45,a,Math.min(192,a+6),0,5.14,.09,blue)
+    span(2.19,a,a+6,2.62,2.99,4.28,a<216?blue:white)
+  }
+  // ロビー奥。二つの展示室の間だけ通用扉が奥に下がる。
+  const p2=along(4.21,204.8),e1=along(5.9,204.5),e2=along(5.98,214.9)
+  wall(along(4.28,191.5),p2,0,5.14,.09,blue)
+  wall(p2,e1,0,5.14,.09,0x205585)
+  wall(e1,e2,0,5.14,.09,0x205585)
+  wall(e2,along(4.79,220.5),0,5.14,.09,white)
+  wall(along(4.79,220.5),along(3.9,219.8),0,5.14,.09,white)
+  span(5.86,206.6,213.6,.03,2.08,.055,0x2a2e33)
+  for(const [u,v,w,h,b,tone] of [[.42,1.62,.34,.3,.1,white],[.42,1.74,.22,.06,.11,trim],[.32,.92,.24,.62,.09,white],[.32,1.2,.135,.137,.11,0xbd2035]]){
+    const a=Math.atan2(e1[1]-p2[1],e1[0]-p2[0])
+    box(p2[0]+u*Math.cos(a)-(.044+b/2)*Math.sin(a),v+h/2,p2[1]+u*Math.sin(a)+(.044+b/2)*Math.cos(a),w,h,b,tone,-a)
+  }
+  for(const a of [264.4,273.6])span(3.805,a,a+9,.03,2.13,.079,0x849199)
+  span(3.79,263.3,283.7,2.13,2.20,.07,steel)
+  span(3.79,285.6,287.1,.95,1.20,.07,steel)
+  const [fx,fz]=along(2.62,3)
+  disc(fx,.043,fz,.28,.025,.28,0x222529)
+  box(fx,.55,fz,.028,1,.028,steel)
+  box(fx,1.135,fz,.026,.18,.34,white,-Math.PI/60)
+  wall(along(3.91,290),along(4.5,290.9),0,5.14,.12,white)
+  for(const put of [box,disc]){put.add();put.close()}
+  scene.add(g)
+  return g
+}
+
 export async function sills(scene,light,letters,ring,low,mobile){
   const attachCommons=await commonsFront(scene,light,low,mobile)
   const swap=switchShed(ring)
@@ -494,7 +635,9 @@ export async function sills(scene,light,letters,ring,low,mobile){
       index.needsUpdate=true
     }
   }
+  const lobby=monacoEntrance(scene,light,low)
   function update(groups,t,pos){
+    lobby?.(pos)
     for(const {key,hi} of groups){
       const list=store.get(key)
       if(list)for(const part of list)part.g.visible=part.commonsNear?.(pos)||!!hi
