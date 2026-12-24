@@ -56,7 +56,7 @@ export function hiddenGeometry(scene,wait=12){
     return best?.[1]>=20?best[0]:null
   }
   const held=(o,f)=>f&&o._listeners?.dispose?.includes(f)
-  return function(now){
+  return function(now,far=false){
     const shown=new Set(),busy=new Set(),hidden=new Map(),placed=[],all=new Set()
     scene.traverseVisible(o=>{if(o.geometry)shown.add(o)})
     for(const {geometry} of shown){
@@ -77,6 +77,9 @@ export function hiddenGeometry(scene,wait=12){
     dropPlaced??=common(placed)
     // 返しても送り直された物は、次から倍の時間を置く。
     const due=(o,g)=>{
+      // 前の近景から十分離れ、今の描画でも使わなかった物は、初回だけ待ち時間を省く。
+      // いったん返して再転送した物、描画時刻を追えない物には従来の猶予を残す。
+      if(far&&!times.has(o)&&g.drawnAt<now)return true
       if(!since.has(o))since.set(o,now)
       return now-Math.max(since.get(o),g.drawnAt||0)>=wait*2**(times.get(o)||0)
     }

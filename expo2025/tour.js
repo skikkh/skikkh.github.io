@@ -851,9 +851,11 @@ export function controls(world,canvas,ui){
     const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.21))
     for(let j=0;j<count;j++){
       let x=a.x+dx/count,z=a.z+dz/count
-      if(valid(x,z)){a.x=x;a.z=z}
-      else if(valid(x,a.z))a.x=x
-      else if(valid(a.x,z))a.z=z
+      // 住友館の中では縁に沿って向きを回す。ほかの場所（undefined）は従来どおり東西か南北の片方だけ進む。
+      const p=valid(x,z)?[x,z]:aim.mode==='walk'?world.sumitomoHall.slide?.(a.x,a.z,x,z,a.y,valid):undefined
+      if(p){a.x=p[0];a.z=p[1]}
+      else if(p===undefined&&valid(x,a.z))a.x=x
+      else if(p===undefined&&valid(a.x,z))a.z=z
       a.y=floorAt(a.x,a.z)+1.67
     }
   }

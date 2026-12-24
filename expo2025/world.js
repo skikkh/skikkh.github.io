@@ -217,6 +217,7 @@ function primeImages(renderer,batch){
 export async function createWorld(canvas,progress,film=false,lightweight=false){
   quickGeometry(T)
   const mobile=!film&&(lightweight||innerWidth<800||navigator.maxTouchPoints>1)
+  const phone=mobile&&/iPhone|iPod/.test(navigator.userAgent)
   // 最終画面は全面を覆う一枚。3Dのマルチサンプル処理は post.rt で行う。
   const renderer=new T.WebGLRenderer({canvas,antialias:film,preserveDrawingBuffer:film,powerPreference:'high-performance'})
   resolution(film?'film':mobile?'mobile':'desktop',renderer.isWebGLRenderer)
@@ -227,14 +228,15 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     renderer.dispose()
     if(!gl.isContextLost())renderer.forceContextLoss()
   },{once:true})
-  volumeLimit(gl.getParameter(gl.MAX_3D_TEXTURE_SIZE))
+  const limit3D=gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)
+  volumeLimit(limit3D)
   renderer.autoClear=true
   const camera=new T.PerspectiveCamera(48,1,.12,6200)
   camera.rotation.order='YXZ'
   const scene=new T.Scene()
   const rest=idlePrograms(renderer,scene,camera,T,images)
   // 組み立て中に発行するときの描画先。形式は post.rt と同じにする。大きさによらず同じプログラムになる。
-  const early=(heavy,extra)=>{if(!film&&gl.getParameter(gl.MAX_3D_TEXTURE_SIZE)>=456)rest.early(off,heavy,extra)}
+  const early=(heavy,extra)=>{if(!film&&limit3D>=456)rest.early(off,heavy,extra,phone&&!heavy)}
   const off=film?null:new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(1,1),samples:mobile?0:4})
   progress(10)
   // 照明が地形を読むのは最後の一度だけ。先に両方を要求して通信待ちを重ねる。
@@ -382,7 +384,14 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const pavilion=await mirrorPavilion(renderer,scene,light,mobile,film,terrainMap.ground)
   const court=scanCourt(scene,light,ring,terrainMap.ground,pavilion.reflect)
   const fittings=await illumination(scene,light,mobile,terrainMap.ground,terrainMap.sky)
+  const firstSign=scene.children.length
   const waReflection=waRings(scene,light,ring,renderer,mobile)
+  // 撮影が済むまで、準備中の六面を読ませない。追加された案内の反射の強さだけを受け取る。
+  let signWeight
+  if(phone&&waReflection)for(let i=firstSign;i<scene.children.length;i++)scene.children[i].traverse(o=>{
+    const u=o.material?.uniforms
+    if(u?.signMirror&&u.signNear)signWeight=u.signNear
+  })
   const meshFence=ring.find(m=>m.userData.group===200)
   const table=snack(scene,light)
   const jets=plaza(scene,light,mobile)
@@ -627,7 +636,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   async function assemble(work,signal){
     let start=performance.now()
     for(const _ of work){
-      if(film||firstView||performance.now()-start<8)continue
+      if(film||firstView&&!phone||performance.now()-start<8)continue
       await new Promise(done=>setTimeout(done,4))
       if(signal.aborted)return false
       start=performance.now()
@@ -800,6 +809,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   // 最初に見える物体だけをまとめてリンクする。描画・画質の選択は既存のまま。
   // 携帯では、離れて隠れた常駐物のGPU側の写しを4秒ごとに返す。行き先を続けて切り替える間は読み込みが途切れないので、読込中も休まない。
   const restHidden=mobile?hiddenGeometry(scene):null
+  const restAt=new T.Vector3()
   let lastRest=0,nudged=0
   let firstView=!film,wasHigh=true,heldUntil=0,polishing=null
   // landing は空から降りたとき。行き先の切り替えとは待てる長さと準備の範囲が違う。
@@ -818,7 +828,48 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       plain.dispose()
     }
   }
+  // iPhoneの最初の一枚。並列リンク非対応時も、照会の同期待ちをまとめて描画中に負わない。
+  // Three.js は非対応時に isReady() が常に真になり、最初の getUniforms() でリンクを待つ。
+  const stopped=()=>modelSignal.aborted||gl.isContextLost()
+  const breathe=()=>new Promise(resolve=>setTimeout(resolve,4))
+  async function firstPrograms(objects,target){
+    const done=new Set(),programs=renderer.info.programs
+    let i=0
+    while(!stopped()){
+      // 影と仕上げ用に先に発行した分も対象。リンク中は描画先を元に戻して待つ。
+      let count=0,waiting=false
+      for(const p of programs){
+        if(done.has(p)||!p.program)continue
+        if(!p.isReady()){waiting=true;continue}
+        p.getUniforms()
+        done.add(p)
+        if(++count===4)break
+      }
+      if(count||waiting){await breathe();continue}
+      if(i===objects.length)return
+      const before=renderer.getRenderTarget(),start=programs.length
+      // 初回の対象は画角で選択済み。元の順と同じく子へ再帰しない。
+      const batch={traverseVisible(){},traverse(visit){
+        const end=Math.min(objects.length,i+64)
+        while(i<end&&programs.length-start<4)visit(objects[i++])
+      }}
+      try{
+        renderer.setRenderTarget(target)
+        renderer.compile(batch,camera,scene)
+        gl.flush()
+      }finally{renderer.setRenderTarget(before)}
+      await breathe()
+    }
+  }
   function render(seconds,travelClock=seconds,initial=false){
+    // 画面の準備より早い場内モニター等の描画も、組み立て中に発行した長いリンクの後ろで同期的に待つ。
+    // この時点で既に出した分だけを、描画を始める前に同じ分割処理で受け取る。
+    if(initial&&phone&&renderer.extensions.has('KHR_parallel_shader_compile')){
+      return firstPrograms([],null).then(()=>{if(!stopped())return frame(seconds,travelClock,initial)})
+    }
+    return frame(seconds,travelClock,initial)
+  }
+  function frame(seconds,travelClock,initial){
     now=performance.now()*.001
     // 行き先の切り替え。歩行と乗り物では、1回の描画の間に25mも進まない。
     const jumped=!film&&!firstView&&eye.distanceToSquared(camera.position)>625
@@ -900,7 +951,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       const batch=new T.Group()
       // 影・鏡・仕上げのプログラムも、最初の一枚と地上へ降りた最初の一枚の前に並列で準備する。PC と携帯の WebGL で同じ手順を使う。
-      const prepareGL=parallel
+      const opening=initial&&phone&&renderer.isWebGLRenderer
+      const prepareGL=parallel||opening
       const reflected=prepareGL?draw.firstMirror(camera,film||camera.position.y>18||camera.position.z>80):null
       // 親の形状だけが画角内のとき、その子の全てを再帰的に準備しない。
       if(prepareGL)batch.traverse=batch.traverseVisible=visit=>{for(const m of batch.children)visit(m)}
@@ -915,24 +967,40 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
           if(!meshFence.frustumCulled||frustum.intersectsObject(meshFence)||reflected?.intersectsObject(meshFence))batch.children.push(meshFence)
           draw.firstSurfaces(batch,frustum,camera.position)
         }
-        if(initial&&renderer.extensions.has('KHR_parallel_shader_compile')){
+        if(initial&&(opening||renderer.extensions.has('KHR_parallel_shader_compile'))){
           const notice=share=>document.getElementById('tourLinks')?.progress?.(98+.9*share,'この端末での初めての表示を準備しています')
           const ready=prepareGL?
             rest.choose(batch,post.rt).then(async()=>{
+              if(opening&&stopped())return
               const list=[...batch.children]
-              await post.prepare(batch,scene,!lightweight&&!active&&jets.material.uniforms.mode.value===0&&post.lens.value<.001)
+              await post.prepare(batch,scene,!lightweight&&!active&&jets.material.uniforms.mode.value===0&&post.lens.value<.001,opening?firstPrograms:null)
+              if(opening&&stopped())return
               await polish(list,frustum,reflected,notice)
             }):
             renderer.compileAsync(batch,camera,scene)
-          return ready.then(()=>{
+          return ready.then(async()=>{
             if(modelSignal.aborted)return
             // 影や鏡の描画を発行する前に初回だけ必要な状態照会を終える。
             // リンク時の検査と uniform / attribute の取得は Three.js の既存処理を使う。
-            if(prepareGL)for(const program of renderer.info.programs){
+            if(opening){
+              if(stopped())return
+              for(const t of images(renderer,batch.children)){
+                renderer.initTexture(t)
+                await breathe()
+                if(stopped())return
+              }
+            }else if(prepareGL)for(const program of renderer.info.programs){
               if(program.isReady())program.getUniforms()
             }
-            if(prepareGL)primeImages(renderer,batch)
-            paint(seconds,travelClock,active)
+            if(prepareGL&&!opening)primeImages(renderer,batch)
+            if(opening){
+              // 広域影で会場全体の頂点が初めて転送される。主画面と同じ処理区間に重ねない。
+              shade(seconds)
+              gl.flush()
+              await breathe()
+              if(stopped())return
+            }
+            paint(seconds,travelClock,active,opening)
             rest.begin()
           })
         }
@@ -965,12 +1033,24 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     }
     paint(seconds,travelClock,active)
     rest.step(post.rt)
-    if(restHidden&&now-lastRest>4){lastRest=now;restHidden(now)}
+    if(restHidden){
+      // 携帯の近景を選ぶ距離（88m＋余裕4m）の2倍を目安に、遠くへ移ったかを判定。
+      // 新しい画面を実際に描いた後にだけ判定し、連続移動でも調べるのは秒1回まで。
+      const far=lastRest>0&&Math.hypot(eye.x-restAt.x,eye.z-restAt.z)>184
+      if(now-lastRest>4||far&&now-lastRest>1){
+        lastRest=now
+        restAt.copy(eye)
+        restHidden(now,far)
+      }
+    }
   }
-  function paint(seconds,travelClock,active){
+  function shade(seconds){
     court.update(camera.position)
-    const shade=()=>light.update(camera.position,seconds,landscape.view)
-    if(film)shade();else rest.shadow(shade,light.refresh)
+    const update=()=>light.update(camera.position,seconds,landscape.view)
+    if(film)update();else rest.shadow(update,light.refresh)
+  }
+  function paint(seconds,travelClock,active,shaded=false){
+    if(!shaded)shade(seconds)
     meshFence.visible=true
     fittings.group.visible=true
     fittings.update(camera)
@@ -984,7 +1064,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(film)silver();else rest.capture(silver)
     // ショーをシークしても、散策中の鏡膜と音は同じ連続時刻を使う。
     const newReflection=pavilion.update(camera,travelClock,byGroup['60'])
-    waReflection?.(camera,!!byGroup['17']?.hi)
+    if(signWeight)rest.capture(()=>waReflection(camera,!!byGroup['17']?.hi),signWeight)
+    else waReflection?.(camera,!!byGroup['17']?.hi)
     infinity.update(camera,seconds)
     // 案内表示器のガラスは、視点が動いたときだけ描き直される。足りない物が揃ったら、4mmずらした視点を渡して描き直させる。
     const {projectionMatrix,matrixWorldInverse}=camera

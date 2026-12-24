@@ -403,17 +403,18 @@ export function finish(renderer,camera,light,mobile,film){
     }
   }
   // 最初の実描画の途中で色・深度・露出のプログラムを順に待たない。
-  function prepare(batch,scene,temporalView){
+  function prepare(batch,scene,temporalView,prepareBatch){
     const target=renderer.getRenderTarget()
     try{
       const pending=[]
       if(temporalView){
         renderer.setRenderTarget(null)
-        pending.push(renderer.compileAsync(present,cam,scene))
+        if(prepareBatch)renderer.compile(present,cam,scene)
+        else pending.push(renderer.compileAsync(present,cam,scene))
       }
       renderer.setRenderTarget(rt)
       batch.children.push(adapt,...bloomPass,shadow,volume,grade)
-      pending.push(renderer.compileAsync(batch,camera,scene))
+      pending.push(prepareBatch?prepareBatch(batch.children,rt):renderer.compileAsync(batch,camera,scene))
       return Promise.all(pending)
     }finally{renderer.setRenderTarget(target)}
   }

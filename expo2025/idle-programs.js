@@ -130,7 +130,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
     }
     return sizes.get(mat)
   }
-  function early(target,heavy=false,extra=[]){
+  function early(target,heavy=false,extra=[],recordOnly=false){
     if(!parallel)return
     const list=[]
     const take=m=>{
@@ -142,6 +142,9 @@ export function idlePrograms(renderer,scene,camera,T,images){
         const kinds=issued.get(mat)||new Set()
         if(kinds.has(kind))continue
         issued.set(mat,kinds.add(kind))
+        // iPhoneの全景の先読みでは、後続の重い材質の判定対象だけを従来どおりに保つ。
+        // 画角外までここで一括発行せず、初回の画面とその後の準備列に任せる。
+        if(recordOnly)continue
         const material=Object.create(mat),proxy=Object.create(m)
         material._listeners=undefined
         proxy.material=material
@@ -337,7 +340,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
   // 会場を描きながら進めるとき（ease）は、短い本文を長い1本分までまとめて頼み、済むたびに同じくらいの間を空ける。
   // 呼び出しが重なっても、変換を頼むのは一度に1組だけ。仕上げられずに残った材質を返す。
   let turning=false
-  async function polish(list,target,tick,live=()=>true,ease=false){
+  async function polish(list,target,tick,live=()=>true,ease=false,signal){
     const work=new Map(),left=new Set()
     if(!slow)return left
     for(const m of list)for(const mat of all(m)){
@@ -351,6 +354,9 @@ export function idlePrograms(renderer,scene,camera,T,images){
     try{
       for(let i=0;i<turns.length;){
         while(turning&&live(turns[i][1][0]))await wait(6)
+        // 待っていた側の中断で、別の組が使っている turning を解除しない。
+        if(signal?.aborted)break
+        if(turning){left.add(turns[i++][1][1]);continue}
         const sent=[]
         let spent=0,sum=0
         turning=true
@@ -367,7 +373,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
         }finally{turning=false}
         for(const key of sent)finished.add(key)
         tick?.(i,turns.length)
-        if(ease&&spent)await wait(Math.min(400,spent))
+        if(ease&&spent&&!signal?.aborted)await wait(Math.min(400,spent))
       }
     }finally{polishing--}
     return left
@@ -513,6 +519,15 @@ export function idlePrograms(renderer,scene,camera,T,images){
     lack=0
     // 前回の確認からの平均が秒速8mを超えるか。行き先を切り替えた直後も含む。
     hurried=now-surveyed<2000&&stood.distanceTo(camera.position)>.008*(now-surveyed)
+    // 高速移動中は画角外の列を進めない。外した区画をその列から参照し続けないようにする。
+    if(hurried){
+      let keep=0
+      for(const e of fresh)if(e.stage===1){
+        if(inside(e.object))fresh[keep++]=e
+        else release(e)
+      }
+      fresh.length=keep
+    }
     stood.copy(camera.position);surveyed=now
     view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     scene.traverseVisible(o=>{
@@ -540,23 +555,32 @@ export function idlePrograms(renderer,scene,camera,T,images){
   // 撮り終えたときにだけ済みの印を付けて次の描画でまた試し、撮るまでの見え方も用意している館に限って使う。
   const postponed=Symbol('撮影の見送り')
   let sending=null,sentAt=-Infinity
-  function sentAll(shown){
+  function sentAll(shown,local){
     // 送り終えてから時間が経っていれば、その間に現れた物があるので改めて確かめる。
     if(performance.now()-sentAt<3000)return true
     const list=[]
     scene.traverseVisible(o=>{if(drawable(o))list.push(o)})
-    sending=polish(list,standIn(shown),null,inside,true).then(()=>send(list,inside,true)).catch(e=>console.warn('写り込みの先行準備',e))
-      .then(()=>{sending=null;sentAt=performance.now()})
+    // 地点を飛び越えたら、元の案内用に残りの画像を送らず、次の撮影を準備済みとも扱わない。
+    const origin=local&&camera.position.clone()
+    const current=()=>!gl.isContextLost()&&(!origin||camera.position.distanceToSquared(origin)<=625)
+    const live=m=>current()&&inside(m)
+    sending=polish(list,standIn(shown),null,live,true).then(()=>send(list,live,true)).catch(e=>console.warn('写り込みの先行準備',e))
+      .then(()=>{sending=null;if(current())sentAt=performance.now()})
     return false
   }
-  function capture(work){
+  function capture(work,weight){
     if(!parallel)return work()
+    const previous=weight?.value
     const cube=T.CubeCamera.prototype,{update}=cube
     cube.update=function(target,space){
-      if(space===scene&&(sending||!allReady()||!sentAll(this.renderTarget)))throw postponed
+      if(space===scene&&(sending||!allReady()||!sentAll(this.renderTarget,weight)))throw postponed
       return update.call(this,target,space)
     }
-    try{work()}catch(e){if(e!==postponed)throw e}finally{cube.update=update}
+    try{work()}catch(e){
+      if(e!==postponed)throw e
+      // 撮影前に反射の強さを変える物だけ、前回確定した値に戻して次の描画で再試行。
+      if(weight)weight.value=previous
+    }finally{cube.update=update}
   }
   // 画面と水面の鏡を描く。最初の一枚は準備を終えてから呼ばれるので全てを描き、描けた組を覚える。
   function guard(work,target){
@@ -711,7 +735,8 @@ export function idlePrograms(renderer,scene,camera,T,images){
   const unprinted=mat=>Object.hasOwn(mat,'onBeforeRender')&&Object.values(mat.uniforms||{}).some(u=>u.value?.isTexture&&!u.value.image)
   async function send(list,live,print=false){
     for(const m of list){
-      if(print&&live(m))for(const mat of all(m))if(mat?.visible&&unprinted(mat))mat.onBeforeRender(renderer,scene,camera,m.geometry,m,null)
+      if(!live(m))continue
+      if(print)for(const mat of all(m))if(mat?.visible&&unprinted(mat))mat.onBeforeRender(renderer,scene,camera,m.geometry,m,null)
       for(const t of images(renderer,[m])){
         if(!live(m))break
         renderer.initTexture(t)
@@ -722,13 +747,17 @@ export function idlePrograms(renderer,scene,camera,T,images){
   // 近景は、全てのプログラムが揃うまで遠景を残したまま待つ。揃わないうちに差し替えると、残りを描画の中で待つことになる。
   // 別の行き先が選ばれれば signal で直ちにやめる。
   async function arrive(meshes,target,signal){
-    if(!parallel)return
+    if(!parallel||signal.aborted)return
     const list=[],live=()=>!signal.aborted
     for(const m of meshes)m.traverseVisible(o=>{if(o.isMesh&&o.material)list.push(o)})
     const found=await link(list,target,live)
+    // 行き先を変えたら、旧区画の材質と画像の一覧を作り直さず解放に戻る。
+    if(signal.aborted)return
     // 初めての環境の仕上げは1本ずつで長いので、1分で区切る。残りは取り付けた後に進める。
     const end=performance.now()+60000
-    approve(list,found,await polish(list,target,null,()=>live()&&performance.now()<end,true))
+    const left=await polish(list,target,null,()=>live()&&performance.now()<end,true,signal)
+    if(signal.aborted)return
+    approve(list,found,left)
     await send(list,live)
   }
   // 館の鏡面は、周囲の物のリンクを compileAsync でまとめて発行し、済んだところで一度に撮る。発行が数十本重なると、

@@ -1,3 +1,40 @@
+import {TextureSource} from './lib/three.module.min.js'
+
+// 近景の破棄通知はGPUの画像だけを返す。携帯では、館が自分で破棄した印刷用の
+// キャンバスも次の館を作る前に返す。組立前からある画像や、その複製の元には触れない。
+function hallPrints(meshes,first,source){
+  const prints=new Map(),seen=new Set()
+  for(let i=first;i<meshes.length;i++){
+    const mat=meshes[i].material
+    if(!mat?.uniforms||seen.has(mat))continue
+    seen.add(mat)
+    for(const key in mat.uniforms){
+      const t=mat.uniforms[key]?.value
+      if(!t?.isCanvasTexture||!(t.image instanceof HTMLCanvasElement))continue
+      const c=t.image
+      // 同じ絵を複数の画像が使っている場合は、どちらの破棄でも消さない。
+      if(!prints.has(c))prints.set(c,t)
+      else if(prints.get(c)!==t)prints.set(c,null)
+    }
+  }
+  for(const [c,t] of prints)if(!t||!(t.source.id>source))prints.delete(c)
+  return prints
+}
+function disposeParts(parts){
+  for(const {part,prints} of parts){
+    if(!prints?.size){part.dispose?.();continue}
+    // 館自身の dispose の間だけ確認する。共通の後始末は再利用する部材にも通知する。
+    const closed=new Set(),record=e=>closed.add(e.target)
+    for(const t of prints.values())t.addEventListener('dispose',record)
+    try{part.dispose()}finally{
+      for(const [c,t] of prints){
+        t.removeEventListener('dispose',record)
+        if(closed.has(t)&&t.image===c&&!c.isConnected&&c.width>1&&c.height>1)c.width=c.height=0
+      }
+    }
+  }
+}
+
 // 会場の建物番号に対応する館だけを読み込む。共通棟の各展示は通行域を個別に返す。
 export function hallVisits(groups){
   const active = new Map(), owner = new Map()
@@ -11,7 +48,7 @@ export function hallVisits(groups){
     const parts = active.get(key)
     if (!parts) return
     active.delete(key)
-    for (const part of parts) part.dispose?.()
+    disposeParts(parts)
   }
   return {
     prepare(key){
@@ -25,15 +62,17 @@ export function hallVisits(groups){
       let complete=false
       try{
         for (const {installHall} of modules){
+          const {meshes,mobile}=context
+          const first=mobile?meshes.length:0,source=mobile?new TextureSource().id:null
           const part=installHall(context)
           if(!part || typeof part.floor!=='function') throw Error('館内の床を確認できません '+key)
-          parts.push(part)
+          parts.push({part,prints:mobile&&part.dispose?hallPrints(meshes,first,source):null})
           yield
         }
         active.set(key,parts)
         complete=true
       }finally{
-        if(!complete)for(const part of parts)part.dispose?.()
+        if(!complete)disposeParts(parts)
       }
     },
     waiting(code){
@@ -57,13 +96,13 @@ export function hallVisits(groups){
       selected.unshift(group)
     },
     level(x,z,eye){
-      for(const parts of active.values())for(const part of parts){
+      for(const parts of active.values())for(const {part} of parts){
         const value=part.floor(x,z,eye)
         if(value===false || Number.isFinite(value))return value
       }
     },
     update(camera,seconds){
-      for(const parts of active.values())for(const part of parts)part.update?.(camera,seconds)
+      for(const parts of active.values())for(const {part} of parts)part.update?.(camera,seconds)
     },
     release
   }
