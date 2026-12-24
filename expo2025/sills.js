@@ -399,6 +399,45 @@ function awning(S){
     metal(x,under-.109,v,.122,.014,length,0x737984)
   }
 }
+// 門の枠と絵扉は常駐する。館内の転送中は閉じた状態で見せる。
+// 区画41の遠景はよしもとと共用。入口の幅6.40m・高さ5.38mに一致する2面だけ退ける。
+function conchDoorway(S,low){
+  const mesh=low.find(m=>m.userData.group===+S.group&&m.userData.label==='2-1-0')
+  const g=mesh?.geometry,ix=g?.index,p=g?.attributes.position
+  if(!p||!ix)return
+  const {x,z,n}=S
+  let corner=0
+  function at(j){
+    const dx=p.getX(j)-x,dz=p.getZ(j)-z
+    if(Math.abs(dx*n[0]+dz*n[1])>.012)return false
+    const u=dx*n[1]-dz*n[0],y=p.getY(j)
+    if(Math.abs(Math.abs(u)-3.2)>.012||Math.min(Math.abs(y+.026),Math.abs(y-5.357))>.012)return false
+    corner|=1<<((u>0?1:0)+(y>2?2:0))
+    return true
+  }
+  const face=[]
+  for(let j=0;j<ix.count;j+=3){
+    corner=0
+    if(at(ix.getX(j))&&at(ix.getX(j+1))&&at(ix.getX(j+2)))
+      face.push([j,ix.getX(j),ix.getX(j+1),ix.getX(j+2),corner])
+  }
+  if(face.length!==2||(face[0][4]|face[1][4])!==15||face[0][4]===face[1][4])return
+  let opened=false
+  S.commonsNear=pos=>{
+    const dx=pos.x-x,dz=pos.z-z
+    const near=pos.y<11&&dx*dx+dz*dz<(opened?22*22:18*18)
+    if(opened!==near){
+      for(const [i,a,b,c] of face){
+        ix.setX(i+1,near?a:b)
+        ix.setX(i+2,near?a:c)
+      }
+      ix.needsUpdate=true
+      opened=near
+    }
+    return near
+  }
+}
+
 export async function sills(scene,light,letters,ring,low,mobile){
   const attachCommons=await commonsFront(scene,light,low,mobile)
   const swap=switchShed(ring)
@@ -427,7 +466,10 @@ export async function sills(scene,light,letters,ring,low,mobile){
     else if(s.key==='W03')flame(s,block)
     else if(s.key==='W10-S'||s.key==='W10-B')theatre(s,block)
     else if(s.key==='W10')waraii(s,block)
-    else if(s.key==='W09')conch(s,block)
+    else if(s.key==='W09'){
+      conch(s,block)
+      conchDoorway(s,low)
+    }
     else if(s.key==='W11')messe(s,block)
     else if(s.key==='W07')orbital(s,block)
     else if(s.key==='W06')ocean(s,block)
