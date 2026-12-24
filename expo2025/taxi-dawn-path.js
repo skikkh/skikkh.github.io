@@ -29,10 +29,21 @@ const bridge=[[715,363],[670,333],[604,287],[556,245],[532,202],[530,152],[544,1
  [584,63],[626,12],[669,-41],[708,-89],[741,-131],[757,-155],[760,-179],[754,-202],[740,-223]]
 const ramp=bridge.map(([x,z],i)=>[x,z,(i===0?.112:.018)+7.4*ease((i-6)/6)*(1-ease((i-13)/5))])
 for(let i=0;i<=3;i++)ramp.push([...edge(i,5.72),.018+7.4*(1-ease((i+3)/5))])
-const outside=(first)=>{
- const pts=ramp.slice()
+// 9月27日6時15分の記録にある第1の開門待ちは、橋の外側の1列。
+// 路面基準線から側壁寄りに1車線。10月の外周道路の分岐は従来のまま。
+const outside=(first,waiting)=>{
+ const pts=waiting?[]:ramp.slice()
+ // 港の既存構造物を抜けてから左に寄せ、坂が始まる前に車線変更を終える。
+ // 高低差のあるカーブでも道路の法線を追い、舗装の高さをその場で取る。
+ if(waiting){
+   const n=Math.ceil(road.length/6)
+   for(let j=0;j<=n;j++){
+     const s=road.length*j/n,v=road.at(s),d=road.along(s),k=3.66*ease((s-16)/138)/Math.hypot(d.x,d.z)
+     pts.push([v.x+k*d.z,v.z-k*d.x,v.y])
+   }
+ }
  for(let i=4;i<=(first?80:59);i++){
-   const q=first?5.72-3.46*ease((i-20)/12)+.84*ease((i-72)/8):5.72+3.5*ease((i-22)/11)
+   const q=first?5.72-(waiting?3.66-.2*ease((i-3)/5):3.46*ease((i-20)/12))+.84*ease((i-72)/8):5.72+3.5*ease((i-22)/11)
    pts.push(edge(i,q))
  }
  return pts
@@ -54,7 +65,7 @@ export const junction=[[-159,-457],[-181,-465],[-192,-477]]
 export const road=path(ramp)
 export const branch=path([edge(59,9.22),...junction,...approach])
 function make(first,full=null){
- const start=outside(first)
+ const start=outside(first,full)
  const route=first?[...start,...toFirst,...(full||fromFirst)]:
   [...start,...junction,...approach,...north,...secondBays.slice().reverse(),...fromSecond]
  const p=path(route),i=first?start.length:bridge.length+5
@@ -146,7 +157,8 @@ export function position(p,i,sec){
  let time
  if(p.full){
    const stop=p.time(p.gate-5.8-i*6.15)
-   const arrive=-2340+i*7.8
+   // 朝6時15分に橋の坂まで列が延びる。列の伸び方と台数は近似。
+   const arrive=-2340+i*5.25
    const depart=sec-4.4-offset+p.time(p.gate-5.8)-stop
    time=stop-rampTime(arrive-sec,5)+rampTime(depart,5)
  }else if(p.first){

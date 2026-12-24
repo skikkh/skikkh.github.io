@@ -78,10 +78,31 @@ export function roadway(group,light){
      line(l+.38);line(r-.38)
      if(ramp){
        for(const q of [-1.78,5.21]){
-         if(s%10<5)line(q,.16)
-         if(s>250&&s%4===0){line(q-.32,.12);line(q+.32,.12)}
+         if(s<246){
+           if(s%10<5)line(q,.16)
+         }else{
+           // 高架の車線境界には2列の短い破線。間にはみ出す長い線をなくす。
+           for(let j=0;j<2;j++){
+             const mark=t=>frame(p,s+(next-s)*t)
+             const start=mark(.5*j+.06),finish=mark(.5*j+.34)
+             for(const q1 of [q-.145,q+.145]){
+               base.face(white,start(q1-.088,.011),finish(q1-.088,.011),finish(q1+.088,.011),start(q1+.088,.011))
+             }
+           }
+         }
        }
        if(s>245){
+         // 両端の路肩、中央分離帯の短線。曲率に合わせて2 mごとに地面を参照。
+         for(const q of [l+.67,1.39,2.5,r-.67]){
+           const at=frame(p,s+(next-s)*.49)
+           base.face(white,a(q-.11,.011),at(q-.11,.011),at(q+.11,.011),a(q+.11,.011))
+         }
+         if(s%14===0){
+           for(const [q,u] of [[1.19,-.25],[2.69,4.13]]){
+             const at=frame(p,s+(next-s)*.84)
+             base.face(white,a(q-.105,.015),at(u-.058,.015),at(u+.058,.015),a(q+.105,.015))
+           }
+         }
          for(const q of [l,r,1.79]){
            const sign=q===r?-1:1,w=q===1.79?.31:.252,u=q+w*sign
            const bottom=q===1.79?0:-.62
@@ -89,8 +110,33 @@ export function roadway(group,light){
            strip(metal,0x999a9b,u,u,bottom,.655)
            strip(metal,0xc7c9c8,q,u,.655)
            if(q===1.79)continue
-           for(const h of [.82,1.25])strip(metal,curb,q,q,h,h+.049)
-           metal.face(0xa9aeb2,a(q,.65),a(u,.65),a(u,1.31),a(q,1.31))
+           // 白い笠木と細い支柱。欄間は視線が通るようにして背後の道路を残す。
+           const inner=q+sign*.078
+           for(const h of [.696,1.42]){
+             strip(metal,0xbcc3c7,inner,inner,h,h+.055)
+             strip(metal,0xe4e7e6,q,inner,h+.055)
+           }
+           const at=frame(p,Math.min(next,s+.065))
+           metal.face(0xc7ccce,a(inner,.65),at(inner,.65),at(inner,1.476),a(inner,1.476))
+           metal.face(0x919ba3,a(q,.65),a(inner,.65),a(inner,1.476),a(q,1.476))
+           metal.face(0xadb4bb,at(q,.65),at(inner,.65),at(inner,1.476),at(q,1.476))
+         }
+         // 橋上の照明柱。支点は分離帯に置き、近接する外周道路と同じ形の灯具を使う。
+         if(s%42===0){
+           const q=1.945,tone=0x3b4147
+           const post=(mid,bottom,top,w,z,k)=>{
+             const front=frame(p,s-z),back=frame(p,s+z)
+             const left=mid-w,right=mid+w
+             for(const end of [front,back])metal.face(k,end(left,bottom),end(right,bottom),end(right,top),end(left,top))
+             for(const x of [left,right])metal.face(k,front(x,bottom),back(x,bottom),back(x,top),front(x,top))
+             for(const h of [bottom,top])metal.face(k,front(left,h),front(right,h),back(right,h),back(left,h))
+           }
+           post(q,.6,1.09,.132,.164,0x85878a)
+           post(q,1.06,12.04,.074,.074,tone)
+           for(const side of [-1,1]){
+             post(q+side*.28,11.93,12.048,.31,.106,tone)
+             post(q+side*.36,11.903,11.931,.17,.093,0xb9bdba)
+           }
          }
          strip(metal,0x777777,l,r,-.62)
          // 上り勾配の側壁。
