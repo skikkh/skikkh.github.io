@@ -182,13 +182,20 @@ export function kyoto(b,p,A,fx,mobile){
 }
 // 窓から見えるつくもうどんEXPRESSの客席。店の入口は隣のC棟側にあり、この面の戸は閉じている。
 export function tsukumo(b,p,A,fx,mobile){
-  const l=26.44,r=31.26,f=FRONT+.05,n=3,WALL=0x6a5b4f,OAK=0xc5a783
-  b.poly([[l,f-.04],[r,f-.04],[r,n],[l,n]],F1,0xb5a78f,K.tile,.9);b.quad([l,F1,n],[r,F1,n],[r,TOP,n],[l,TOP,n],WALL,K.panel,.91);b.quad([l,F1,f],[l,F1,n],[l,TOP,n],[l,TOP,f],WALL,K.panel,.91);b.quad([r-.0,F1,n],[r-.0,F1,f],[r-.0,TOP,f],[r-.0,TOP,n],0x77685b,K.panel,.91)
-  b.quad([l,4.9,n],[r,4.9,n],[r,4.9,f],[l,4.9,f],0x2b2d2f,K.roof);b.quad([r,3.0,f+.02],[l,3.0,f+.02],[l,4.9,f+.02],[r,4.9,f+.02],0x2b2d2f);for(const s of [27.9,30.0])b.rod([s,4.25,f+.2],[s+.3,4.2,n-.1],.2,0xc9cccd,K.metal,0,14);p.hang(A.roundel,[28.1,n],[29.6,n],y(1.35),y(2.85),.02,.1)
-  for(const t of [-4.3,-1.6])for(const s of [27.1,28.7,30.3]){b.ball(s,y(2.78),t,.24,.22,.24,0xffeecb,K.glow,1.02,16,9);b.rod([s,y(3.0),t],[s,4.9,t],.005,BLACK,0,0,4)}
-  for(const t of [-3.5,-1.3,.9])for(const s of [27.75,30.0]){
-    b.box(s,t,y(.70),y(.735),1.15,.68,OAK,K.wood);b.cyl(s,t,y(.03),y(.70),.035,.035,0x5f6d75,K.metal,0,8,0);for(const a of [.55,-.55])b.box(s,t,y(0),y(.035),.95,.06,0x5f6d75,K.metal,0,a);b.box(s,t,y(.735),y(.94),.2,.12,0x1e3a34);fx.under(s,F1,t,1.2,.9,.3)
-    for(const x of [-.36,.36])for(const z of [-.58,.58]){b.cyl(s+x,t+z,y(.43),y(.485),.155,.165,0xe9dfc9,K.cloth,0,12,3);for(let i=0;i<4;i++){const a=i*Math.PI/2+.8;b.rod([s+x+Math.cos(a)*.1,y(.43),t+z+Math.sin(a)*.1],[s+x+Math.cos(a)*.16,F1,t+z+Math.sin(a)*.16],.016,0xb07a45,K.wood,0,5)}}
+  // 実物の客席は北へ長く続く。隣の売場との壁までの幅で、奥行きは机六列（携帯は四列）を見せる。
+  const l=26.44,r=31.26,f=FRONT+.05,n=mobile?5:8.7,WALL=0x6a5b4f,OAK=0xc5a783
+  b.poly([[l,f-.04],[r,f-.04],[r,n],[l,n]],F1,0xb5a78f,K.tile,.9);b.quad([l,F1,n],[r,F1,n],[r,TOP,n],[l,TOP,n],WALL,K.panel,.91);b.quad([l,F1,f],[l,F1,n],[l,TOP,n],[l,TOP,f],WALL,K.panel,.91);b.quad([r-.0,F1,n],[r-.0,F1,f],[r-.0,TOP,f],[r-.0,TOP,n],0x8d7a69,K.wood)
+  b.quad([l,4.9,n],[r,4.9,n],[r,4.9,f],[l,4.9,f],0x2b2d2f,K.roof);b.quad([r,3.0,f+.02],[l,3.0,f+.02],[l,4.9,f+.02],[r,4.9,f+.02],0x2b2d2f)
+  // 天井の銀色の蛇腹管、黒い照明の筋と小さな投光器。
+  for(const s of [27.9,30.0]){b.rod([s,4.25,f+.2],[s+.3,4.2,n-.1],.2,0xc9cccd,K.metal,0,14);if(!mobile)for(let t=f+.4;t<n-.2;t+=.36){const x=s+.3*(t-f)/(n-f);b.rod([x,4.23,t],[x,4.23,t+.05],.216,0xdfe1e1,K.metal,0,12)}}
+  for(const s of [27.15,29,30.75]){b.rod([s,3.5,f+.3],[s,3.5,n-.1],.016,BLACK,0,0,4);for(let t=f+.9;t<n-.3;t+=mobile?2.6:1.7){b.rod([s,3.42,t],[s+.07,3.27,t+.05],.045,BLACK,K.metal,0,8);b.rod([s+.07,3.27,t+.05],[s+.071,3.268,t+.051],.036,0xfff3da,K.glow,1.1,8)}}
+  // 窓に向かって左の木目の壁にある丸い店の印。窓からは右手の壁に見える。
+  p.hang(A.roundel,[r,-1.35],[r,-2.85],y(1.35),y(2.85),.02,.1)
+  // 紙の丸い提灯は窓に沿って下がる。中心は窓の横桟のすぐ下。
+  for(const [t,h,list] of [[f+.5,2.5,[27.0,28.05,29.1,30.15,30.95]],[f+1.7,2.62,[27.5,29.6]]])for(const s of list){b.ball(s,y(h),t,.24,.22,.24,0xffeecb,K.glow,1.02,mobile?12:16,9);b.cyl(s,t,y(h+.2),y(h+.24),.07,.07,0x3a3028,0,0,8,3);b.rod([s,y(h+.24),t],[s,4.9,t],.005,BLACK,0,0,4)}
+  for(const t of [-3.5,-1.3,.9,3.1,5.3,7.5])for(const s of [27.75,30.0]){if(t>n-.8)continue
+    b.box(s,t,y(.70),y(.735),1.15,.68,OAK,K.wood);b.cyl(s,t,y(.03),y(.70),.035,.035,0x5f6d75,K.metal,0,8,0);for(const a of [.55,-.55])b.box(s,t,y(0),y(.035),.95,.06,0x5f6d75,K.metal,0,a);b.box(s,t,y(.735),y(.98),.28,.1,0x1e3a34);b.box(s,t-.052,y(.78),y(.93),.2,.003,0x35564d);fx.under(s,F1,t,1.2,.9,.3)
+    for(const x of [-.36,.36])for(const z of [-.58,.58]){b.cyl(s+x,t+z,y(.43),y(.485),.155,.165,0xe9dfc9,K.cloth,0,12,3);for(let i=0;i<4;i++){const a=i*Math.PI/2+.8;b.rod([s+x+Math.cos(a)*.1,y(.43),t+z+Math.sin(a)*.1],[s+x+Math.cos(a)*.16,F1,t+z+Math.sin(a)*.16],.016,0xb07a45,K.wood,0,t>2?4:5)}}
   }
   // 窓の掲示。縦の赤い看板と品書き。
   const at=FRONT+.04;p.both(A.tsuku,[29.37,at],[29.65,at],y(.5),y(1.95),.006);for(const [a,c,d,e] of [[29.72,30.26,.6,1.37],[30.62,31.12,.62,1.34],[27.36,27.9,.35,1.12],[26.5,27.1,.62,1.48]])p.both(A.menu,[a,at],[c,at],y(d),y(e),.006)

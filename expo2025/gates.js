@@ -1,22 +1,30 @@
 import {gateArms} from './gate-arms.js'
 import {gateGreeting} from './gate-greeting.js'
+import {exitNotices} from './gate-notices.js'
 import {readModel} from './resources.js'
 import {yumeshima} from './yumeshima.js'
 import {outerWalk} from './outer-walk.js'
 import {gateApproach} from './gate-approach.js'
 import {sortingStation} from './sorting-station.js'
-// 立面は PLATEAU 0-9・44-3。軒天の断面、柱列と機器の列は会期中の
-// 移動計測点群を集計。正面向きが +z となる右手系。鋼材の厚み等は推定値。
+// 立面は PLATEAU 0-9・44-3、柱列と機器の列は会期中の移動計測点群を集計。
+// 屋根は四辺から中央へ下がる皿形で、会期中の夜景と照明施設賞の外観・内観から、柱の間隔だけを物差しに
+// 柱の実長を求めて当てはめた(東67点の平均差0.07m)。東は床から見た軒高が-x端へ高くなる。
+// 正面向きが +z となる右手系。鋼材の厚み等は推定値。
 import * as T from './lib/three.module.min.js'
 import {channel,incandescent} from './fixtures.js'
 import {contacts} from './contacts.js'
 import {batch} from './scenery.js'
 const PI=Math.PI, V=(...v)=>new T.Vector3(...v)
 const metal=0xafb1af, warm=0xdeddd4, pearl=0xeeeae2, satin=0x8a9094, charcoal=0x303236, rubber=0x252633
+// crest=最も低い線のz、p・m=[場内側,広場側]の断面の次数、tilt=軒高のx方向の傾き、twist=断面の次数のx方向の変化
 const specs=[
- {key:117,cx:556.63,cz:-147.41,u:.77591,v:.63085,span:119.11,edge:14.51,eave:8.21,low:3.48,ridge:-4.28},
- {key:131,cx:-589.42,cz:-286.10,u:.83236,v:.55424,span:146,edge:16,eave:6.84,low:3.19,ridge:-1.85}
+ {key:117,cx:556.63,cz:-147.41,u:.77591,v:.63085,span:119.11,edge:14.51,
+  eave:7.886,tilt:-.0141,low:3.42,crest:0,n:2.013,p:[2.289,2.289],m:[1,1],twist:.638},
+ {key:131,cx:-589.42,cz:-286.10,u:.83236,v:.55424,span:146,edge:16,
+  eave:6.91,tilt:0,low:3.3,crest:1,n:1.94,p:[2.52,2],m:[1.55,1],twist:0}
 ]
+const eastAxes=[-58.08,-50.04,-38.04,-26.04,-14.04,-2.06,9.94,21.94,33.94,45.94,57.9]
+const westAxes=Array.from({length:13},(_,i)=>(i-6)*11.835)
 
 export function withoutOldGates(meshes){
  for(const mesh of meshes){
@@ -31,98 +39,150 @@ export function withoutOldGates(meshes){
  return meshes
 }
 
-function section(spec,z){
- const {eave,ridge,low,edge}=spec
- const f=Math.abs((z-ridge)/((z>ridge?edge:-edge)-ridge))
- const curve=z>ridge?.61*f+.39*f*f:.27*f+.73*f*f
- return low+(eave-low)*curve
+function rim(spec,x){return spec.eave+spec.tilt*x}
+function soffit(spec,x,z){
+ const {low,edge,span,crest,n,p,m,twist}=spec
+ const side=z>crest?1:0,a=Math.min(1,Math.abs(x)*2/span)
+ const b=Math.min(1,Math.abs(z-crest)/(side?edge-crest:edge+crest)),top=rim(spec,x)
+ return top-(top-low)*(1-a**n)*(1-b**(p[side]+twist*x*2/span))**m[side]
 }
-function roofSection(parent,near,spec,light,box,led){
- const {span,edge,eave,key}=spec
- const east=key===117
- const half=span/2, count=east?266:300, pitch=2*edge/count
- const cross=new T.Shape()
- // 外周の極薄の鼻先と、下がる船底の断面を分ける。垂直な端面も塞ぐ。
- const stock=east?.009:.012
- const knots=[]
- for(let j=0;j<=count;j++){
-   const z=(j-count*.5)*pitch
-   const h=section(spec,z)
-   knots.push([z,h])
-   if(j===0)cross.moveTo(-z,h+.003)
-   else cross.lineTo(-z,h+.003)
+function slope(spec,x,z){
+ return [(soffit(spec,x+.055,z)-soffit(spec,x-.055,z))/.11,(soffit(spec,x,z+.055)-soffit(spec,x,z-.055))/.11]
+}
+// 下面の皿、平らな上面、四方の小口を一つの閉じた殻にする。
+function roofShell(spec){
+ const {span,edge}=spec,half=span/2,nx=40,nz=64
+ const P=[],N=[],U=[],I=[]
+ const add=(x,y,z,a,b,c)=>{P.push(x,y,z);N.push(a,b,c);U.push(x/span+.5,z/edge*.5+.5)}
+ for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
+   const x=(i/nx-.5)*span,z=(j/nz*2-1)*edge,[a,b]=slope(spec,x,z),l=1/Math.hypot(a,1,b)
+   add(x,soffit(spec,x,z)+.012,z,a*l,-l,b*l)
+   if(i<nx&&j<nz){const k=i*(nz+1)+j,q=k+nz+1;I.push(k,q,k+1,k+1,q,q+1)}
  }
- cross.lineTo(-edge,eave+.13);cross.lineTo(edge,eave+.13);cross.closePath()
- const roof=new T.ExtrudeGeometry(cross,{depth:span,bevelEnabled:false,steps:1})
- roof.rotateY(PI/2);roof.translate(-half,0,0)
- const shell=new T.Mesh(roof,light.material(8,null,[1,1,1]))
- shell.name='大屋根の船底断面'
+ function face(points,n){
+   const k=P.length/3
+   for(const [x,z,h]of points)add(x,rim(spec,x)+h,z,...n)
+   I.push(k,k+1,k+2,k,k+2,k+3)
+ }
+ const h=half,e=edge,lo=.012,hi=.13
+ face([[-h,-e,hi],[-h,e,hi],[h,e,hi],[h,-e,hi]],[0,1,0])
+ face([[-h,e,lo],[h,e,lo],[h,e,hi],[-h,e,hi]],[0,0,1])
+ face([[h,-e,lo],[-h,-e,lo],[-h,-e,hi],[h,-e,hi]],[0,0,-1])
+ face([[h,e,lo],[h,-e,lo],[h,-e,hi],[h,e,hi]],[1,0,0])
+ face([[-h,-e,lo],[-h,e,lo],[-h,e,hi],[-h,-e,hi]],[-1,0,0])
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(P,3))
+ g.setAttribute('normal',new T.Float32BufferAttribute(N,3))
+ g.setAttribute('uv',new T.Float32BufferAttribute(U,2))
+ g.setIndex(I)
+ return g
+}
+function roofSection(parent,near,spec,light,box){
+ const {span,edge,tilt,key}=spec
+ const east=key===117
+ const half=span/2,count=east?266:300,pitch=2*edge/count
+ const stock=east?.009:.012
+ const shell=new T.Mesh(roofShell(spec),light.material(8,null,[1,1,1]))
+ shell.name='大屋根の皿形の軒天'
  parent.add(shell)
  const cedar=light.material(8,null,[1,1,1])
  // 近景は板ごとの実体。節と板目は現地に見える幅を基に材の局所座標で計算。
  const sections=Math.ceil(span/2),length=span/sections
  const tiles=new T.InstancedMesh(new T.BoxGeometry(),cedar,sections*count)
  tiles.name='軒裏の杉小幅板'
- const o=new T.Object3D()
- for(let j=0;j<count;j++){
-   const [za,ha]=knots[j],[zb,hb]=knots[j+1]
-   const slope=Math.atan2(hb-ha,pitch)
-   o.rotation.x=-slope
-   o.scale.set(length-.004,stock,Math.hypot(pitch,hb-ha)-.0027)
-   for(let k=0;k<sections;k++){
-     o.position.set(-half+(k+.5)*length,(ha+hb-stock)*.5,.5*(za+zb))
-     o.updateMatrix();tiles.setMatrixAt(j*sections+k,o.matrix)
-   }
+ // 板の四隅の高さを共有し、長手と幅の両方の傾きを付ける。
+ const rows=sections+1,heights=new Float32Array((count+1)*rows)
+ for(let j=0;j<=count;j++)for(let k=0;k<rows;k++)heights[j*rows+k]=soffit(spec,k*length-half,(j-count*.5)*pitch)
+ const matrix=new T.Matrix4(),X=V(),Y=V(),Z=V()
+ for(let j=0;j<count;j++)for(let k=0;k<sections;k++){
+   const q=j*rows+k,a=heights[q],b=heights[q+1],c=heights[q+rows],d=heights[q+rows+1]
+   const dx=(b+d-a-c)*.5/length,dz=(c+d-a-b)*.5/pitch
+   X.set(1,dx,0).normalize();Y.set(-dx,1,-dz).normalize();Z.crossVectors(X,Y)
+   matrix.makeBasis(X.multiplyScalar((length-.004)*Math.hypot(1,dx)),Y.multiplyScalar(stock),
+     Z.multiplyScalar(pitch*Math.hypot(1,dz)-.0027))
+   matrix.setPosition((k+.5)*length-half,(a+b+c+d)*.25-stock*.5,(j+.5-count*.5)*pitch)
+   tiles.setMatrixAt(j*sections+k,matrix)
  }
  tiles.computeBoundingSphere()
  near.add(tiles)
+ // 鼻隠しは四方。軒先に発光線はない。東は薄暮と夜の3枚とも暗い細線、西は淡い灰色に写る。
+ const roll=Math.atan(tilt),nose=east?0x5b5953:0xd3cec0,cap=east?0x6c6b66:0xb1b1a8
  for(const side of [-1,1]){
-   box(0,eave+.058,side*(edge+.019),span,.148,.034,0xd3cec0)
-   box(0,eave+.137,side*(edge+.006),span,.014,.061,0xb1b1a8)
-   box(0,eave-.01,side*(edge-.025),span,.021,.048,0xc6a478)
-   const line=side*(edge-.17)
-   led(0,section(spec,line)-.04,line,span-.18,.022,.056,0xffe1a5)
+   box(0,rim(spec,0)+.058,side*(edge+.019),span,.148,.034,nose,0,0,roll)
+   box(0,rim(spec,0)+.137,side*(edge+.006),span,.014,.061,cap,0,0,roll)
+   box(0,rim(spec,0)-.01,side*(edge-.025),span,.021,.048,0xc6a478,0,0,roll)
+   const x=side*half,y=rim(spec,x)
+   box(x+side*.019,y+.058,0,.034,.148,2*edge+.072,nose)
+   box(x+side*.006,y+.137,0,.061,.014,2*edge+.072,cap)
+   box(x-side*.025,y-.01,0,.048,.021,2*edge-.05,0xc6a478)
  }
 }
-// 新旧の軒先で表示が異なる。駅・バス側の2行分を一列に並べ、場内側には門名だけ。
+// 軒先の文字。語ごとの中心は、正面の写真を最前列の柱の間隔で会場寸法に直した値。コンマはない。
+// 字の倍率は縦横同じで、英字は大文字の高さ約1.44m。
+const latin='EXPO 2025 OSAKA KANSAI JAPAN',latinSize=.0141,kanaSize=.0126
+const heading=[[0,420],[420,780],[780,1330],[1330,1900],[1900,2409]]
+const wordCentres={
+ 117:{front:[-26.63,-20.86,-13.96,-5.99,1.76,10.04,16.72,22.77],back:[3.82,-2.71,-8.81],base:.7,deck:[.13,.3,.58],pitch:4,bay:[-14.04,9.94]},
+ 131:{front:[-24.98,-19.22,-12.14,-4.27,3.42,11.81,18.64,24.78],back:[6.41,-.71,-6.95],base:1.1,deck:[.13,.66,.94],pitch:3.945,bay:[-11.835,11.835]}
+}
+function arrange(letters,words){
+ const placed=[]
+ let left=1/0,right=-1/0
+ for(const [name,from,to,at,size,foot]of words){
+   const glyphs=letters[name][2].filter(o=>o[0]?.length>=6&&o[0][0]>from&&o[0][0]<to)
+   let a=1/0,b=-1/0
+   for(const [outer]of glyphs)for(let i=0;i<outer.length;i+=2){a=Math.min(a,outer[i]);b=Math.max(b,outer[i])}
+   placed.push([glyphs,(a+b)/2,at,size,foot])
+   left=Math.min(left,at-(b-a)*.5*size);right=Math.max(right,at+(b-a)*.5*size)
+ }
+ const curves=[]
+ for(const [glyphs,middle,at,size,foot]of placed)for(const o of glyphs)curves.push(o.map(line=>
+   line.map((v,i)=>i%2?(v-foot)*size:(v-middle)*size+at-left)))
+ return {entry:[right-left,1.5,curves],left,right}
+}
 function lettering(parent,spec,light,letters,box){
- const {key,eave}=spec,east=key===117
- const type=channel(parent,letters,light)
+ const {key,tilt}=spec,east=key===117,plan=wordCentres[key]
+ const gate=east?'東ゲート EAST GATE':'西ゲート WEST GATE'
+ const roll=Math.atan(tilt),signs={},type=channel(parent,signs,light)
  for(const s of [1,-1]){
    const front=s>0
    const z=east?front?13.21:-13.24:front?14.33:-14.14
-   const dir=V(0,0,s)
-   const label=east?'東ゲート EAST GATE':'西ゲート WEST GATE'
-   const y=eave+(east?.481:.734)
-   const width=east?18.14:18.91
-   const segs=front?
-     [['EXPO 2025 OSAKA,KANSAI,JAPAN',east?-12.44:-10.36,east?34.07:34.24,1.72],[label,east?15.82:18.15,width,1.79]]:
-     [[label,east?-2.33:0,width,1.783]]
-   for(const [name,x,l,h] of segs){
-     type(name,V(x,y,z),dir,l,h,.14)
-     const base=eave+.128,length=y-base
-     const supports=Math.ceil(l/2.48)
-     for(let i=0;i<=supports;i++){
-       const q=x+(i/supports-.5)*(l-.212)
-       box(q,base+(length+1.297)*.5,z-s*.213,.043,length+1.297,.078,0x8d9091)
-       box(q,base+.032,z-s*.213,.172,.062,.245,0x747b82)
-     }
-     for(let j of [.06,1.282])box(x,y+j,z-s*.081,l,.046,.161,0x858886)
+   const at=front?plan.front:plan.back,skip=front?5:0
+   const words=[...(front?heading.map(([a,b],i)=>[latin,a,b,at[i],latinSize,4]):[]),
+     [gate,0,520,s*at[skip],kanaSize,2],[gate,520,950,s*at[skip+1],latinSize,9],[gate,950,1400,s*at[skip+2],latinSize,9]]
+   const {entry,left,right}=arrange(letters,words),length=right-left,x=s*(left+right)*.5
+   const title=(front?latin+' ':'')+gate
+   signs[title]=entry
+   const mesh=type(title,V(x,rim(spec,x)+plan.base,z),V(0,0,s),length,1.5,.14)
+   mesh.name='軒先文字・'+title;mesh.rotation.z=s*roll
+   // 軒の上の台座、その上の梁、文字の裏の細い縦材。場内側の台座は柱2本分。
+   const from=front?x-length*.5-.5:plan.bay[0]-.12,to=front?x+length*.5+.3:plan.bay[1]+.12
+   const [foot,seat,top]=plan.deck,middle=(from+to)*.5
+   box(middle,rim(spec,middle)+(seat+top)*.5,z-s*.03,to-from,top-seat,.3,0x565a62,0,0,roll)
+   const blocks=Math.max(1,Math.round((to-from)/plan.pitch))
+   for(let i=0;i<=blocks;i++){
+     const q=from+.12+(to-from-.24)*i/blocks
+     box(q,rim(spec,q)+(foot+seat)*.5,z-s*.03,.26,seat-foot,.42,0x8f949d)
+   }
+   const posts=Math.ceil(length/1.48)
+   for(let i=0;i<=posts;i++){
+     const q=x+(i/posts-.5)*(length-.3)
+     box(q,rim(spec,q)+(top+plan.base+1.3)*.5,z-s*.13,.045,plan.base+1.3-top,.06,0x6d7278)
    }
  }
 }
 
 
 function roofSupports(s){
- const {spec,box,bolt,pipe,lip,led,barrier}=s
+ const {spec,box,bolt,pipe,lip,barrier}=s
  const east=spec.key===117
- const axes=east?[-58.08,-50.04,-38.04,-26.04,-14.04,-2.06,9.94,21.94,33.94,45.94,57.9]:
-   Array.from({length:13},(_,i)=>(i-6)*11.835)
+ const axes=east?eastAxes:westAxes
  for(const [j,x] of axes.entries()){
    const end=j===0||j===axes.length-1
-   const depths=east?(end?[-13,-10,-5,0,5,10,13]:[-13,-10,0,10,13]):[-14,-10,-6,-2,2,6,10,14]
+   // 西の列は点群と会期中の夜景で、灯列から測って従来より約0.45m広場側。
+   const depths=east?(end?[-13,-10,-5,0,5,10,13]:[-13,-10,0,10,13]):[-13.55,-9.55,-5.55,-1.55,2.45,6.45,10.45,14.45]
    for(let z of depths){
-     const h=section(spec,z)-.033
+     const h=soffit(spec,x,z)-.033
      const center=east&&z===0
      const w=center?.424:east?.302:.287
      const d=center?.463:east?.285:.297
@@ -130,10 +190,10 @@ function roofSupports(s){
      box(x,h*.5,z,w,h,d,pearl)
      box(x,.052,z,w+.016,.098,d+.016,0xbcbec0)
      box(x,.009,z,w+.041,.018,d+.041,0x999b9d)
-     // 頭部の傾きは各柱芯の接線方向
-     const tilt=Math.atan((section(spec,z+.055)-section(spec,z-.055))/.11)
+     // 頭部は軒天の二方向の傾きに沿わせる
+     const [along,across]=slope(spec,x,z)
      const a=w*.5,b=d*.5
-     box(x,h-.034,z,w+.015,.105,d+.015,0xcdd0c8,0,-tilt)
+     box(x,h-.034,z,w+.015,.105,d+.015,0xcdd0c8,0,-Math.atan(across),Math.atan(along))
      for(let sx of [-1,1])for(let sz of [-1,1]){
        lip(x+sx*(a-.026),h*.5,z+sz*(b+.002),.004,h-.209,.003,0xd2d1c9)
        bolt(x+sx*(a-.033),.087,z+sz*(b+.01),.016,.012,.016,satin,0,PI/2)
@@ -145,56 +205,57 @@ function roofSupports(s){
        lip(x+.07,.405,z+.281,.015,.065,.008,satin)
      }
    }
-   // 狭角のダウンライト。夜景の写真で見える2列のピッチと、器具の凹みを合わせる。
-   const next=axes[j+1]
-   if(next===undefined)continue
-   for(const slope of [-1,1])for(let k=0;k<3;k++){
-     const p=x+(next-x)*(k+.5)/3
-     for(const z of (east?[slope*11.45,slope*7.04]:[slope*12.,slope*7.9])){
-       const h=section(spec,z)-.048
-       const tilt=Math.atan((section(spec,z-.055)-section(spec,z+.055))/.11)
-       pipe(p,h,z,.115,.046,.115,satin,0,tilt)
-       pipe(p,h-.021,z,.091,.019,.091,charcoal,0,tilt)
-       led(p,h-.033,z,.067,.008,.067,0xffdea7,0,tilt)
-     }
-   }
  }
+ // 軒天の点は発光しない小型の機器。東は柱から±3m、西は場内側と広場側に1列ずつ、1スパン3個。
+ function sensor(x,z){
+   const h=soffit(spec,x,z)-(east?.009:.012),[along,across]=slope(spec,x,z)
+   const pitch=-Math.atan(across),roll=Math.atan(along)
+   pipe(x,h-.018,z,.084,.036,.084,0x55585b,0,pitch,roll)
+   pipe(x,h-.052,z,.056,.034,.056,0xd9d9d3,0,pitch,roll)
+ }
+ if(east)for(const x of axes.slice(1,-1))for(const k of [-3,3])for(const z of [-12,-5.85,-2,2,5.85,12])sensor(x+k,z)
+ else for(let j=1;j<axes.length;j++)for(let k=0;k<3;k++)for(const z of [-12,12])sensor(axes[j-1]+(axes[j]-axes[j-1])*(k+.5)/3,z)
  gateArms(s)
- // グレーチングと機器は従来の柱列側。
- for(const z of [10,-10]){
-   const y=east?3.55:3.46,width=axes.at(-1)-axes[0]
-   if(east?z>0:z<0){
-     box(0,y,z,.001+width,.166,.104,warm)
-     box(0,y+.07,z,.001+width,.025,.123,metal)
-     for(let x=-width/2;x<width/2-.44;x+=1.99){
-       const w=Math.min(width/2-x,1.988)
-       led(x+w*.5,y-.088,z,w-.032,.014,.073,0xffe5ba)
+ if(east){
+   // 機器の列に沿う2本と、広場側の軒先の真下の1本の溝蓋。幅約0.48m、約1.5mごとに短い白札。
+   const from=axes[0]+.4,to=axes.at(-1)-.4,n=Math.round((to-from)/1.5),step=(to-from)/n
+   for(const z of [-4.8,2.1,14.68]){
+     box((from+to)*.5,.0015,z,to-from,.003,.48,0x8f8d86)
+     for(const side of [-1,1])lip((from+to)*.5,.0036,z+side*.232,to-from,.0016,.016,0x5d6060)
+     for(let i=0;i<n;i++){
+       const x=from+(i+.5)*step
+       lip(x,.0036,z,step-.012,.0016,.44,0xb5b2a9)
+       lip(x,.0052,z,.05,.0014,.2,0xe9e8e2)
      }
    }
-   const run=z>0?z-.32:z+.32
-   box(0,.0015,run,width,.003,.244,0x66686a)
-   for(let x=-width/2;x<width/2-.15;x+=.995){
-     const w=Math.min(width/2-x,.992)
-     lip(x+w*.5,.0041,run,w-.009,.002,.223,0xa9a9a5)
-     lip(x+.058,.0058,run,.013,.001,.099,0x5c6263)
-     lip(x+w-.058,.0058,run,.013,.001,.099,0x5c6263)
+   for(const x of axes.slice(1,-1)){
+     // 場内側の柱は内向きの高さ約3mに+x向きのカメラ、広場側は足元の箱。
+     lip(x,3.0,-10+.2,.11,.15,.115,metal)
+     box(x+.075,3.02,-10+.33,.27,.095,.1,pearl)
+     pipe(x+.225,3.0,-10+.33,.078,.04,.078,rubber,0,0,PI/2)
+     lip(x,.4,10-.19,.125,.2,.1,0xd9d8d2)
+     lip(x,.4,10-.243,.07,.09,.008,satin)
    }
-   for(const x of axes){
-     const face=z<0?-.213:.213
-     lip(x,y-.072,z+face,.182,.209,.105,metal)
-     box(x,y-.073,z+face*1.27,.128,.136,.151,0x4d555d)
-     pipe(x,y-.072,z+face*1.62,.083,.034,.083,rubber,0,PI/2)
-     pipe(x,y-.072,z+face*1.71,.049,.011,.049,0x222533,0,PI/2)
+ }else for(const [j,x]of axes.entries()){
+   // 内側の柱は頭部近くに白いカメラ、最前列の中央の柱は高さ約3.2mに黒いカメラ。
+   if(!j||j===axes.length-1)continue
+   const y=soffit(spec,x,-5.55)-.26
+   lip(x+.19,y,-5.55,.1,.12,.1,metal)
+   box(x+.29,y-.03,-5.55,.12,.1,.23,pearl)
+   pipe(x+.29,y-.03,-5.7,.074,.06,.074,rubber,0,PI/2)
+   if(j===6||j===7){
+     lip(x-.2,3.2,-13.55,.12,.05,.07,0x3b3e43)
+     pipe(x-.27,3.12,-13.55,.13,.13,.13,0x25272c)
    }
  }
 }
-function labelNumber(s,x,y,z,number,side=false){
+function labelNumber(s,x,y,z,number,side=0,k=1){
  const text=String(number)
  const {label,mat}=s
  for(let i=0;i<text.length;i++){
-   const at=(i-(text.length-1)*.5)*.132
-   const pos=side?V(x,y,z+at):V(x+at,y,z)
-   const mesh=label(text[i],pos,side?V(-1,0,0):V(0,0,1),text[i]==='1'?.07:.114,.19,.002,mat)
+   const at=(i-(text.length-1)*.5)*.132*k
+   const pos=side?V(x,y,z-at*side):V(x+at,y,z)
+   const mesh=label(text[i],pos,side?V(side,0,0):V(0,0,1),(text[i]==='1'?.07:.114)*k,.19*k,.002,mat)
    mesh.name='案内番号 '+number
  }
 }
@@ -267,10 +328,17 @@ function lane(s,x,z,n,dir){
  }
  box(x,2.209,z,.998,.198,.601,0x929aa2)
  box(x,2.088,z+.068,.793,.033,.326,0x616a76)
- box(x,2.216,z+.307,.332,.174,.023,0x777f88)
  led(x,2.081,z+.211,.071,.009,.009,0x47bb87)
- labelNumber(s,x,2.118,z+.32,n)
- labelNumber(s,x-.503,1.767,z,n,true)
+ if(s.spec.key===117){
+   box(x,2.216,z+.307,.332,.174,.023,0x777f88)
+   labelNumber(s,x,2.118,z+.32,n)
+   labelNumber(s,x-.503,1.767,z,n,-1)
+ }else{
+   // 西は横架材の左端に白い箱、右端に番号。同じ番号が右脚の外側面にもある。
+   box(x-.27,2.213,z+.309,.38,.15,.026,0xe6e6e2)
+   labelNumber(s,x+.36,2.15,z+.303,n,0,.66)
+   labelNumber(s,x+.5,2.0,z,n,1,.66)
+ }
  conveyor(s,x+dir*1.047,z,dir)
 }
 
@@ -382,22 +450,45 @@ function pathRails(s,x,z0,z1){
  }
  s.barrier(x,(z0+z1)*.5,.054,z1-z0)
 }
-function gateCabinet(s,x,z){
+// 退場側の箱。西は柱の両脇に高低の一組で、高い方に赤い灯、両方に赤い銘板。東は灯柱のそばの白い箱。
+function gateCabinet(s,x,z,w,h,lamp,plate){
  const {box,lip,pipe,led,bolt,barrier}=s
- barrier(x,z,.894,.476)
- box(x,.059,z,.831,.118,.457,0x8e9494)
- box(x,.767,z,.803,1.323,.424,0xe1e1de)
- box(x,1.447,z,.854,.052,.476,pearl)
- box(x,.776,z-.215,.764,1.253,.015,0x969a9d)
- box(x,.776,z-.231,.752,1.241,.018,pearl)
- lip(x-.294,.747,z-.253,.026,.196,.031,satin)
- for(let i=0;i<5;i++)lip(x,.292+i*.022,z-.244,.392,.009,.012,0xb7babd)
- for(let k of [-1,1])bolt(x+k*.312,.08,z-.233,.026,.013,.026,metal,0,PI/2)
- pipe(x,1.21,z-.245,.119,.022,.119,0xb4322d,0,PI/2)
- led(x,1.21,z-.263,.044,.041,.005,0xff5555)
- pipe(x+.54,.32,z,.071,.641,.071,warm)
- pipe(x+.475,.64,z,.071,.143,.071,warm,0,0,PI/2)
- barrier(x+.54,z,.076,.076)
+ barrier(x,z,w+.04,.476)
+ box(x,.059,z,w,.118,.44,0x8e9494)
+ box(x,.118+(h-.17)*.5,z,w-.028,h-.17,.41,0xe1e1de)
+ box(x,h-.026,z,w+.023,.052,.462,pearl)
+ box(x,.13+(h-.24)*.5,z-.215,w-.07,h-.24,.02,pearl)
+ lip(x-w*.35,h*.52,z-.235,.026,.17,.025,satin)
+ for(let i=0;i<5;i++)lip(x,.25+i*.022,z-.23,w*.47,.009,.012,0xb7babd)
+ for(let k of [-1,1])bolt(x+k*w*.375,.08,z-.225,.026,.013,.026,metal,0,PI/2)
+ if(plate)lip(x,plate,z-.229,.3,.085,.008,0xb4322d)
+ if(lamp){
+   pipe(x,lamp,z-.24,.119,.022,.119,0xb4322d,0,PI/2)
+   led(x,lamp,z-.257,.058,.054,.005,0xff5555)
+ }
+}
+// 東の改札の上の白い枠。点群は縦桁3本(z=-7.4,-6,-4.4)と約4mごとの横桁、高さは夜景から約2.65m。
+// 桁の間は夜空が透ける。柱は横桁の下で、改札の間の帯の位置に置く。
+function shelter(s){
+ const {box,lip,barrier}=s
+ const lines=[-57.2,-52.8,-49.6]
+ for(const x of eastAxes.slice(2,-1))for(const k of [.45,4.4,8.45])if(x+k<52)lines.push(x+k)
+ lines.sort((a,b)=>a-b)
+ const from=lines[0]-.28,to=lines.at(-1)+.28,y=2.65
+ for(const [q,w]of [[-7.37,.075],[-5.98,.05],[-4.43,.075]])box((from+to)*.5,y,q,to-from,.1,w,pearl)
+ for(const x of lines){
+   for(const k of [-1,1])box(x+k*.21,y-.005,-5.9,.06,.09,2.94,pearl)
+   // 端から2本目の横桁の柱だけは、夜景で見える位置(通路の外側)に立つ。
+   const post=x===-52.8?-53.75:x
+   for(const q of [-7.37,-4.43]){
+     const top=y-.05
+     box(post,top*.5,q,.07,top,.07,0xe0dfd8)
+     lip(post,.02,q,.16,.04,.16,satin)
+     box(post,y-.06,q,.44,.05,.055,pearl)
+     for(const k of [-1,1])lip(post+k*.09,y-.14,q,.03,.19,.04,pearl,0,0,k*-.785)
+     barrier(post,q,.07,.07)
+   }
+ }
 }
 
 function equipment(s){
@@ -412,14 +503,6 @@ function equipment(s){
    const offset=east?2.375:2.542
    if(east||i)xs.push([x+pitch*.5,inner])
    xs.push([x+offset,front],[x-offset,front])
-   const stem=x+.57
-   // 梁の取付けとレーンを隔てる細い支柱
-   for(const z of [front+1.87,inner-1.96]){
-     const y=Math.min(3.031,section(s.spec,z)-.21)
-     s.box(stem,y*.5,z,.072,y,.072,warm)
-     s.box(stem,.043,z,.148,.086,.148,satin)
-     s.barrier(stem,z,.092,.092)
-   }
    if(i||east){
      const mid=x+pitch*.5
      for(let k of [-1,1])pathRails(s,mid+k*1.126,inner+2.39,front+1.56)
@@ -429,7 +512,14 @@ function equipment(s){
      barricade(s,laneX+dir*1.183,front+6.268,4.45)
      pathRails(s,laneX+dir*.845,front+1.976,front+3.795)
    }
-   if(i%3===1)gateCabinet(s,x, -14.812)
+ }
+ if(east){
+   shelter(s)
+   gateCabinet(s,-53.62,-8.2,.62,.92,0,0)
+   gateCabinet(s,-49.5,-8.62,.6,.88,0,0)
+ }else for(const x of [47.34,0,-47.34]){
+   gateCabinet(s,x+.72,-9.55,.72,1.05,0,.86)
+   gateCabinet(s,x-.71,-9.55,.75,1.6,1.42,1.2)
  }
  // 端部の広い開口は通行可能なままにする
  for(const [i,[x,z]] of xs.entries()){
@@ -445,23 +535,6 @@ function equipment(s){
      if(right-left>.53)boundary(s,left,right,departure-.863)
    }
    if(!east)cone(s,center+.932,-8.715,i===1||i===12||i===20||i===29)
-   if(z===inner){
-     const top=section(s.spec,departure)-.423
-     for(let k of [-1,1]){
-       const p=center+k*1.386
-       s.box(p,top*.5,departure,.063,top,.074,warm)
-       s.barrier(p,departure,.083,.083)
-     }
-     s.box(center,top,departure,2.91,.118,1.71,pearl)
-     s.box(center,top-.074,departure,2.775,.034,1.664,satin)
-     s.led(center,top-.117,departure-.527,2.641,.042,.065,0xffe6c4)
-   }
- }
- const rail=axes[0]-axes.at(-1)
- for(const z of [front+1.87,inner-1.96]){
-   const y=Math.min(3.03,section(s.spec,z)-.21)
-   s.box((axes[0]+axes.at(-1))*.5+.57,y,z,rail+.15,.109,.072,warm)
-   s.led((axes[0]+axes.at(-1))*.5+.57,y-.061,z,rail,.013,.062,0xffefcd)
  }
 }
 function build(parent,spec,light,letters){
@@ -509,7 +582,7 @@ function build(parent,spec,light,letters){
    return masks.get(hash(t,q))?.some(([a,b,c,f])=>t>=a&&t<=b&&q>=c&&q<=f)||false
  }
  const kit={spec,box,pipe,lip,bolt,led,barrier,label,mat}
- roofSection(group,near,spec,light,box,led)
+ roofSection(group,near,spec,light,box)
  lettering(group,spec,light,letters,box)
  roofSupports(kit)
  gateGreeting(group,light,key===117)
@@ -521,13 +594,18 @@ function build(parent,spec,light,letters){
    sleeve:make(mid,surface,round),safety:make(mid,surface,new T.CylinderGeometry(.096,.5,1,20)),
    band:make(mid,surface,new T.CylinderGeometry(.462,.573,1,20))
  })
+ const pages=exitNotices({near,light,box:make(near,surface),pipe,barrier},key===117)
  ao.add()
  for(const b of items)b.add()
+ let shown=false
  function update(p){
    const [t,q]=local(p.x,p.z)
    const d=Math.hypot(Math.max(0,Math.abs(t)-span*.5),Math.max(0,Math.abs(q)-edge),p.y*.62)
    near.visible=d<63
    mid.visible=d<254
+   if(near.visible)pages(t,p.y,q)
+   else if(shown)pages(1e4,0,1e4)
+   shown=near.visible
  }
  return {block,update,group}
 }

@@ -1,6 +1,6 @@
 // 隣棟2階の版面。2025年夏の写真で読めた文言・配色・並びだけを描き直す。写真は貼らない。
 // 読めない本文は行の位置だけを薄い線で示す。掲示の人物は顔を描かず、色と輪郭にとどめる。
-import {rnd,box,round,oval,path,text,lines} from './market-west-visit-prints.js'
+import {rnd,box,round,oval,path,text,lines,dish} from './market-west-visit-prints.js'
 const NAVY='#28357f',CREAM='#f5e9c8',GOLD='#e9a520',SCRIPT='"Snell Roundhand","Brush Script MT","Segoe Script",cursive',LATIN='"Arial","Helvetica Neue",sans-serif',SERIF='"Times New Roman",Georgia,serif'
 const grade=(g,x0,y0,x1,y1,...c)=>{const q=g.createLinearGradient(x0,y0,x1,y1);c.forEach((v,i)=>q.addColorStop(i/(c.length-1),v));return q}
 // 丸いロゴ札。輪・帯・中央の店名。紋章は形を読めないため、位置だけを示す。
@@ -51,13 +51,25 @@ export function brewPrints(p){
   A.aqua=p.sheet(180,260,(g,w,h)=>{box(g,0,0,w,h,grade(g,0,0,0,h,'#29a6b4','#7fd0cf'));lines(g,20,20,w-40,3,14,'#eefcfb',6);round(g,34,84,w-68,96,10,'#f4fbf6');glass(g,w/2,92,78);lines(g,20,h-56,w-40,4,11,'#0f5964',3)})
   A.door=p.sheet(130,210,(g,w,h)=>{box(g,0,0,w,h,'#2f55b4');lines(g,16,20,w-32,2,14,'#eef3ff',6);round(g,24,60,w-48,84,8,'#e7f0fb');glass(g,w/2,66,70);lines(g,16,h-46,w-32,4,9,'#cfdcf7',3)})
   A.feather=p.sheet(130,460,(g,w,h)=>{path(g,`M8 ${h}V60Q14 4 92 2Q126 24 122 90V${h}Z`,grade(g,0,0,0,h,'#2b57c4','#1d3f9d'));round(g,42,44,52,34,5,'#c79a35');text(g,'Weihenstephan',66,98,19,'#fff',{font:SERIF,max:98});glass(g,66,152,228);text(g,'Oktoberfest',66,h-38,18,'#ffe08a',{font:SERIF,max:98})})
-  // 注文台の上のモニター。
-  A.monitors.push(p.sheet(512,288,(g,w,h)=>{box(g,0,0,w,h,'#fdfcf8');['#17161a','#b9242b','#e2a92a'].forEach((c,i)=>box(g,0,i*8,w,8,c));text(g,'SET MENU',w/2,46,30,'#1d1c22',{font:LATIN,w:900})
-    ;[['Sausage Plate','ソーセージプレート','Grilled German sausages with','cheese, fries, and ketchup','¥2980'],['Roasted Half Chicken Plate','ローストチキンプレート(ハーフ)','Juicy half chicken with golden','fries, pickles, and tangy sauce.','¥2780'],['Currywurst Plate','カリーヴルストプレート','Classic German currywurst in','spicy tomato sauce with fries.','¥2880']].forEach((r,i)=>{const x=w*(i+.5)/3;g.save();g.translate(x,116);g.scale(.76,.76);food(g,0,0,i);g.restore();text(g,r[0],x,172,13,'#1d1c22',{font:LATIN,max:158});text(g,r[1],x,190,12,'#1d1c22',{max:158});text(g,r[2],x,209,9.5,'#55525c',{font:LATIN,w:400,max:156});text(g,r[3],x,221,9.5,'#55525c',{font:LATIN,w:400,max:156});text(g,r[4],x,250,24,'#b9242b',{font:LATIN,w:900})})}))
-  A.monitors.push(p.sheet(512,288,(g,w,h)=>{box(g,0,0,w,h,grade(g,0,0,w,h,'#27408f','#3f6cc0'));text(g,'世界最古ビール醸造所',28,34,27,'#fff',{a:'left'});text(g,"The world's oldest brewery.",28,64,16,'#ffe08a',{a:'left',font:LATIN});text(g,'Weihenstephan',28,98,30,'#fff',{a:'left',font:SERIF})
-    ;["Brewed at the world's oldest brewery with over 1,300 years",'of tradition, this renowned wheat beer delivers a rich aroma','of yeast and a smooth, classic German taste.'].forEach((s,i)=>text(g,s,28,128+i*15,11,'#e7eeff',{a:'left',font:LATIN,w:400,max:330}))
-    ;['酵母の芳醇な香りが広がる話題の白ビール。','1300年以上の歴史を誇る現存する世界最古の','醸造所で造られた伝統的なドイツの味'].forEach((s,i)=>text(g,s,28,180+i*16,12,'#fff',{a:'left',w:600,max:330}))
-    ;['¥1680','¥2480','¥4680','¥13980'].forEach((s,i)=>{glass(g,392+i*30,60+(3-i)*14,96+i*14);text(g,s,68+i*108,256,22,'#ffe08a',{font:LATIN,w:900})})}))
+  // 注文台の上のモニター。配置と配色は2025年8月22日の写真2枚に合わせる。
+  A.monitors.push(p.sheet(512,288,g=>{const w=512,h=342;g.scale(1,288/342);box(g,0,0,w,h,grade(g,0,0,0,h,'#9fb8d4','#b9cbdf','#a9c0d8'))
+    // 中央上の三色の旗と黄色い題字。
+    path(g,'M130 14Q220 24 310 17V116Q220 108 130 120Z','#17161a');path(g,'M130 48Q220 56 310 50V84Q220 78 130 84Z','#c3202a');path(g,'M130 84Q220 78 310 84V116Q220 108 130 120Z','#f0c81c');text(g,'SET MENU',220,36,29,'#fff04a',{font:LATIN,w:900,max:150,line:4,edge:'#4a4310'})
+    // 白い台と、三枚の皿。
+    for(const [x,y,q] of [[14,186,124],[112,206,236],[352,184,140]]){path(g,`M${x} ${y}h${q}l10 26h${-q-14}z`,'#dfe8f2');box(g,x-3,y+26,q+14,18,'#c6d4e4')}
+    ;[[76,158,.66,0],[224,176,1.0,1],[410,160,.78,2]].forEach(([x,y,k,i])=>{g.save();g.translate(x,y);g.scale(k,k);food(g,0,0,i);g.restore()})
+    ;[[84,206,'Sausage Plate','ソーセージプレート',['Grilled German sausages with cheese,','fries, and ketchup'],'¥2980','#17161a'],[222,248,'Roasted Half Chicken Plate','ローストチキンプレート(ハーフ)',['Juicy half chicken with golden fries, pickles, and tangy sauce.'],'¥2780','#c3202a'],[410,212,'Currywurst Plate','カリーヴルストプレート',['Classic German currywurst','in spicy tomato sauce with fries.'],'¥2880','#e8d21c']].forEach(([x,y,a,j,e,c,col],i)=>{const o={font:LATIN,line:i===2?2.4:0,edge:'#22210c'}
+      text(g,a,x,y,i===1?15:13,col,{...o,w:900,max:i===1?190:122});text(g,j,x,y+13,10.5,col,{...o,font:undefined,max:i===1?150:112});e.forEach((t,k)=>text(g,t,x,y+25+k*9,7.6,col,{...o,w:500,max:i===1?200:126}));text(g,c,x,y+31+e.length*9,14.5,col,{...o,w:900});for(let k=0;k<(i===1?3:i?1:2);k++)oval(g,x+(k-(i===1?1:i?0:.5))*19,y+48+e.length*9,7,7,col)})
+  }))
+  A.monitors.push(p.sheet(512,288,g=>{const w=512,h=342;g.scale(1,288/342);box(g,0,0,w,h,grade(g,0,0,w,h,'#4a86dc','#2f6fd0','#3a78d6'))
+    // 左上と右下の角を斜めに横切る三色の帯。
+    ;[['#17161a',0],['#c3202a',1],['#f0c81c',2]].forEach(([c,i])=>{path(g,`M0 ${46+i*20}L${66+i*28} 0h28L0 ${66+i*20}Z`,c);path(g,`M${w-112+i*30} ${h}L${w} ${h-74+i*21}V${h-53+i*21}L${w-82+i*30} ${h}Z`,c)})
+    box(g,0,270,w-50,2.5,'#f4d23c');box(g,0,274,w-46,34,'#f6f9fd');box(g,0,310,w-70,2.5,'#f4d23c')
+    glass(g,60,86,226,'#f3b41c');text(g,'Weihenstephan',60,150,13,'#1c2350',{font:SERIF,max:66});round(g,47,118,26,20,4,'#b08a3a');logo(g,134,268,50)
+    text(g,'世界最古ビール醸造所',330,32,24,'#fff',{w:500,max:226,font:'"Hiragino Mincho ProN","Yu Mincho",serif'});text(g,"The world's oldest brewery.",330,63,22,'#fff',{font:SERIF,w:500,max:276});text(g,'Weihenstephan',334,98,40,'#1c2a78',{font:SCRIPT,w:900,max:212,line:3,edge:'#ffffffcc'})
+    ;['Brewed at the world\u2019s oldest brewery with over 1,300','years of tradition, this renowned wheat beer delivers a','rich aroma of yeast and a smooth, classic German taste.'].forEach((s,i)=>text(g,s,336,128+i*15,11.5,'#fff',{font:SERIF,w:500,max:240}));['酵母の芳醇な香りが広がる話題の白ビール。','1300年以上の歴史を誇る現存する','世界最古の醸造所で造られた伝統的なドイツの味'].forEach((s,i)=>text(g,s,336,180+i*17,13,'#fff',{w:500,max:258}))
+    ;['¥1680','¥2480','¥4680','¥13980'].forEach((s,i)=>{round(g,202+i*71,281,62,20,2,'#e5b52c');text(g,s,228+i*71,292,15,'#b3201c',{font:SERIF,w:900,max:44});lines(g,253+i*71,286,8,3,5,'#7a5a14',1.6)})
+  }))
   // 冷蔵庫の上の淡黄の板と、扉の上の色札。
   for(const [s,c] of [['NINJA RED ALE','#d8587c'],['NINJA WHITE','#4fb0c4'],['NINJA LEMON','#f2c40c'],['ORGANIC','#3f9a4c'],['BLOOM IPA','#8a5cb0']]){A.boards.push([p.sheet(210,130,(g,w,h)=>{box(g,0,0,w,h,'#f7e6a6');text(g,s,w/2,24,19,'#7a5a2a',{font:LATIN,max:w-20});round(g,24,48,58,58,6,c+'aa');glass(g,64,50,56);lines(g,106,56,86,3,11,'#a88a52',2.4);lines(g,120,104,66,1,8,'#7a5a2a',6)}),
     p.sheet(140,50,(g,w,h)=>{box(g,0,0,w,h,c);oval(g,24,25,14,14,'#ffffff66');text(g,s,88,26,15,'#fffdf4',{font:LATIN,max:90})})])}
@@ -84,4 +96,44 @@ export function pizzaPrints(p){
 function arena(g,x,y,w,h,c,d){
   path(g,`M${x-w} ${y}V${y-h*.7}Q${x-w*.4} ${y-h*1.12} ${x+w*.3} ${y-h}L${x+w} ${y-h*.55}V${y}Z`,c)
   for(let r=0;r<3;r++)for(let i=0;i<13;i++){const u=-.93+i*.145,q=h*(.7+.24*Math.cos(u*1.1));if(u>.55&&r===2)continue;round(g,x+w*u,y-q*(r+1)/3.2,w*.075,q*.19,w*.03,d)}
+}
+
+// つくもうどん EXPRESS。2025年4〜5月の来場記の写真で読めた文言と値段だけを書く。屏風・壁画・卓上の絵は著作物のため描かない。
+export function udonPrints(p){
+  const A={},RED='#c5202c',BRUSH='"HGGyoshotai","YuKyokasho","Klee","Hiragino Mincho ProN","Yu Mincho",serif'
+  const bowl=(g,x,y,r,k)=>{dish(g,x,y,r,['#e6c06a','#e9d9a8','#f0dca8','#d9a04a','#efe6cf','#7b4a2c','#dfb45a','#e9d2a0'][k%8],k*3+1,['#2f4a86','#e9edf2','#4fb3b0','#26366e','#e4e9ee','#2b2b30','#4fb3b0','#2f4a86'][k%8])
+    if(k%4<2)for(let i=0;i<3;i++)path(g,`M${x-r*.3+i*r*.25} ${y+r*.2}l${r*.18} ${-r*.95}`,'#e8a53a',r*.17)}
+  const head=(g,w,z)=>[...'つくもうどん'].forEach((c,i)=>{const k=(w-16)/6;box(g,8+i*k,8,k-3,z,RED);text(g,c,8+(i+.5)*k-1.5,9+z/2,z*.72,'#fff',{w:900})})
+  A.menu=p.sheet(193,361,g=>{const w=230,h=430;g.scale(.84,.84);box(g,0,0,w,h,'#fbf8f0');head(g,w,40);round(g,10,56,92,66,3,'#dce8f7');bowl(g,56,84,32,0);for(let i=0;i<3;i++){bowl(g,126+i*36,82,16,i+1);lines(g,112+i*36,104,28,2,7,'#6b6259',2)}lines(g,16,113,80,1,6,RED,3)
+    for(let j=0;j<2;j++){round(g,64,128+j*62,w-128,9,4,j?'#c5202c':'#2f55b0');for(let i=0;i<6;i++){bowl(g,26+i*36,154+j*62,14,i+j*3);lines(g,13+i*36,172+j*62,26,2,6,'#6b6259',2)}}
+    text(g,'いなりセット',12,268,17,'#26211e',{a:'left',w:900});text(g,'+350円',118,268,21,RED,{a:'left',w:900});oval(g,206,268,14,10,'#8f2a22');oval(g,206,265,10,6,'#d9923c');box(g,10,284,w-20,2,RED)
+    for(let i=0;i<2;i++){round(g,16+i*108,294,88,9,4,'#e08a2a');lines(g,14+i*108,312,92,i?3:8,10,'#7a7168',2)}round(g,122,346,98,30,3,RED);text(g,'平日のみ 170円',171,361,12,'#fff',{w:900,max:92});for(const x of [70,176])bowl(g,x,402,14,x);})
+  // 注文台の上の斜めの品書き3枚。
+  A.boards=[0,1,2].map(k=>p.sheet(232,250,(g,w,h)=>{box(g,0,0,w,h,'#fdf9ee');box(g,0,0,w,5,'#e9a93a')
+    if(!k){[['大えび','かき氷うどん','1,650円'],['人気!!','鬼おろしえび天うどん','1,480円'],['いちおし','明太クリームうどん','1,680円']].forEach(([a,b,c],i)=>{const x=40+i*76;if(!i)round(g,4,14,72,186,3,'#d9e7f8');if(i===2)oval(g,x,36,22,17,RED);else path(g,`M${x-24} 36q4 -18 26 -17t20 18q-6 17 -26 15t-18 -14`,RED,2.4);text(g,a,x,36,13,i===2?'#fff':'#1d1a1a',{font:BRUSH,max:38});bowl(g,x,92,31,i);text(g,b,x,146,12,'#26211e',{font:BRUSH,max:70});lines(g,x-26,158,52,1,6,'#8a8178',2);text(g,c,x,180,16,'#26211e',{w:800,max:66})})
+      round(g,6,208,w-12,34,2,'#fff4e2');text(g,'いなりセット',12,225,13,'#26211e',{a:'left',font:BRUSH});text(g,'+350円',88,225,16,RED,{a:'left',w:900});box(g,150,210,72,30,RED);text(g,'平日のみ 170円',186,225,11,'#fff',{w:800,max:68})}
+    else if(k===1)for(let j=0;j<2;j++){round(g,86,14+j*102,60,13,6,j?'#2f55b0':RED);const n=4+j;for(let i=0;i<n;i++){const x=(i+.5)*(w-12)/n+6;bowl(g,x,54+j*102,20-j*2,i+j*2+1);lines(g,x-18,78+j*102,36,2,8,'#6b6259',2);box(g,x-14,96+j*102,28,5,'#e08a2a')}}
+    else{for(let i=0;i<3;i++){bowl(g,28+i*46,50,19,i+4);lines(g,12+i*46,74,34,2,8,'#6b6259',2)}g.strokeStyle=RED;g.lineWidth=2;g.strokeRect(146,16,80,76);bowl(g,170,54,22,0);bowl(g,206,54,15,3);for(const [x,c] of [[40,'#e08a2a'],[150,'#e08a2a']])round(g,x,104,56,12,6,c);lines(g,12,126,100,9,12,'#6b6259',2.2);lines(g,128,126,92,4,13,'#6b6259',2.2);round(g,126,184,96,32,6,RED);text(g,'平日のみ 170円',174,200,13,'#fff',{w:900,max:88})}
+    if(k===1){round(g,6,212,w-12,30,2,'#fff4e2');text(g,'いなりセット',12,227,13,'#26211e',{a:'left',font:BRUSH});text(g,'+350円',88,227,16,RED,{a:'left',w:900});box(g,150,214,72,26,RED);text(g,'平日のみ 170円',186,227,11,'#fff',{w:800,max:68})}}))
+  A.till=p.sheet(60,84,(g,w,h)=>{box(g,0,0,w,h,'#fdfdfb');text(g,'レジ',w/2,20,20,'#2a2a2e',{w:800});lines(g,10,38,w-20,4,10,'#6a6a70',2.4)})
+  // 冷蔵庫の上の横長の品書き。
+  A.fridge=p.sheet(1010,184,(g,w,h)=>{box(g,0,0,w,h,'#fbf8f1');[['まるで富士山','','1,650円'],['大海老','ぷりぷり','1,480円'],['ピリ辛明太','とろ〜り温玉','1,680円'],['とり天','生姜漬け込み','1,480円'],['ふわとろ','','1,280円'],['甘辛牛肉','温玉とろける','1,680円'],['とり天','生姜漬け込み','1,480円'],['大海老','','']].forEach(([a,b,c],i)=>{const k=w/8,x=i*k,z=Math.min(19,88/a.length),v=Math.min(12,80/b.length);g.strokeStyle=RED;g.lineWidth=2;g.strokeRect(x+4,5,k-8,130);g.strokeRect(x+7,8,k-14,124)
+      ;[...a].forEach((q,j)=>text(g,q,x+k*(b?.20:.24),20+j*z,z,'#1f1b1a',{font:BRUSH}));[...b].forEach((q,j)=>text(g,q,x+k*.38,18+j*v,v,'#1f1b1a',{font:BRUSH}));bowl(g,x+k*.70,62,27,i);lines(g,x+k*.52,100,k*.36,1,6,'#6b6259',2);if(c)text(g,c,x+k*.62,119,15,'#1f1b1a',{max:k*.6})})
+    text(g,'ペットボトル各種',14,161,27,'#1f1b1a',{a:'left',font:BRUSH,max:218});text(g,'200円',240,160,40,RED,{a:'left',w:900,max:124});box(g,400,141,w-406,38,RED);text(g,'平日のみ',414,161,28,'#fff',{a:'left',w:900});lines(g,560,152,380,2,14,'#ffe3dc',4)})
+  A.logo=p.sheet(260,260,g=>{
+    g.scale(260/300,260/300)
+    const K='#1b1a1c';g.strokeStyle=K;for(const [r,w] of [[141,16],[92,13]]){g.lineWidth=w;g.beginPath();g.arc(150,150,r,0,Math.PI*2);g.stroke()}
+    path(g,'M62 172Q104 146 122 104l14 -5l10 6l12 -6l14 5Q194 146 238 172l-9 18Q150 160 71 190Z',K);for(const [a,b] of [[128,96],[143,122],[158,170],[171,206]])path(g,`M${a} 118Q${(a+b)/2} 142 ${b} 166`,'#a08a74',5)
+    for(const v of [0,7])path(g,`M136 ${112-v}L232 ${84-v}`,K,4);for(let i=0;i<4;i++)path(g,`M${70+i*8} ${194+i*13}q20 -9 40 0t40 0t40 0t${40-i*16} 0`,K,5)
+    const ring=(s,a,d)=>[...s].forEach((c,i)=>{g.save();g.translate(150,150);g.rotate(a+(i-(s.length-1)/2)*d);text(g,c,0,-116,30,K,{font:LATIN,w:900});g.restore()});ring('TSUKUMO UDON',0,.178);ring('JAPANESE SOUL FOOD',Math.PI,.158)
+  })
+  A.lintel=['つくも','うどん','EXPRESS'].map(s=>p.sheet(168,84,(g,w,h)=>{box(g,0,0,w,h,'#d5283a');text(g,s,w/2,h/2+2,s.length>3?32:46,'#fff',{w:800,max:w-18})}))
+  // 階段の下の窓に並ぶ6枚。具と焼き色は既存の正面の絵と同じ色を使う。
+  A.slices=[0,1,2,3,4,5].map(k=>p.sheet(100,122,(g,w,h)=>{box(g,0,0,w,h,['#d7cfc1','#b8ad9c','#dfd3bf','#d6cbb5','#b5a495'][k%5]);box(g,0,0,w,8,k%3?'#665245':'#9c2331');const x=w/2,y=h*.54;oval(g,x,y+4,46,38,'#7b4934');oval(g,x,y,45,37,'#d69b52');oval(g,x,y,39,31,['#aa4530','#e3bc79','#c48b47','#d6893c','#c25632','#d7ac71'][k]);for(let i=0;i<22;i++){const a=i*2.39+k,q=7.4*Math.sqrt(i);oval(g,x+Math.cos(a)*q,y+Math.sin(a)*q*.8,3+i%4,3+k%3,['#993c20','#f3cf88','#627139','#a45e32','#f8d79d'][(i*(k+1)+k)%5],a)}}))
+  A.notice=p.sheet(100,70,(g,w,h)=>{box(g,0,0,w,h,'#fdfdfb');lines(g,12,12,w-24,5,10,'#5a5a60',2.6)})
+  // 受け渡し口の木の札。文字は読み切れないため、行の位置だけ。
+  A.pass=p.sheet(150,58,(g,w,h)=>{box(g,0,0,w,h,'#c49a5e');for(let i=0;i<6;i++)box(g,34+i*13,12,9,15,'#3a2a1c');lines(g,14,40,w-28,1,6,'#6b4a2a',4)})
+  A.view=[0,1,2,3,4].map(k=>p.sheet(66,54,(g,w,h)=>{box(g,0,0,w,h,'#7d5a34');box(g,5,5,w-10,h-10,['#b9c7cf','#8fae6a','#c9a45a','#a9b7c4','#c99a4a'][k]);box(g,5,h*.55,w-10,h*.45-5,['#7f8a70','#4f7238','#8f6a34','#5f6a5a','#7a5a34'][k])}))
+  A.floral=p.sheet(150,54,(g,w,h)=>{box(g,0,0,w,h,'#1f3a26');for(let i=0;i<260;i++)oval(g,rnd(i)*w,rnd(i*3)*h,2+4*rnd(i*5),2+3*rnd(i*7),['#d9402c','#e8842c','#3f8a3a','#c5202c','#2f6a34','#e8c23a'][i%6],i)})
+  return A
 }

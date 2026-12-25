@@ -17,6 +17,8 @@ function ellipse(x,z,a,b,deg){
    const p=px-x,q=pz-z
    return Math.atan2((-s*p+c*q)/b,(c*p+s*q)/a)
   },
+  // 楕円の式の二軸。[x,z,1] との内積の二乗和が1で壁、1未満が内側。
+  axes:[new T.Vector3(c/a,s/a,-(c*x+s*z)/a),new T.Vector3(-s/b,c/b,(s*x-c*z)/b)],
   // 外側が正の距離。壁沿いの数mでは誤差1cm未満。
   gap:(px,pz)=>{
    const p=px-x,q=pz-z,u=c*p+s*q,v=-s*p+c*q
@@ -36,6 +38,9 @@ export const exit={a:[246.34,-120.13],m:[246.57,-121.37],b:[246.86,-122.33],top:
 // 外壁の室内側の仕上げ厚と、楕円どうしの間仕切りの半分の厚み。
 export const LINING=.32,HALF=.14
 export const lime=[.128,.335,.042]
+// 会場の最終表示は出力をほぼそのまま画面の明るさに使い、暗部をさらに締める。
+// 灯りの当たる暗い材質を持ち上げる量。0は0のまま、0.05で約4倍、1.0の白は1割未満の増加に収まる。
+export const LIFT=[.11,.135]
 // 開口。I→II、II→葉形、葉形→III。
 export const passages={
  first:(x,z)=>z> -127.42&&z< -125.72&&x>259,
@@ -257,7 +262,7 @@ export function solid(){
 }
 
 // 館内は窓のない暗室。灯具の位置と向きは写真の光の落ち方に合わせ、外光は開いた扉からだけ入れる。
-export function interior(light,{lamps,ambient=[.02,.022,.026],door=null,glow=null,screen=null}){
+export function interior(light,{lamps,ambient=[.02,.022,.026],door=null,glow=null,screen=null,lift=null,inside=null,outside=null}){
  const n=lamps.length
  const spotP=[],spotD=[],spotC=[]
  for(const {p,t,inner=14,outer=26,c} of lamps){
@@ -284,6 +289,15 @@ export function interior(light,{lamps,ambient=[.02,.022,.026],door=null,glow=nul
   uniforms.screenAxis={value:new T.Vector2(screen.c,screen.s)}
   uniforms.screenSpan={value:new T.Vector4(screen.t0,screen.t1,screen.y0,screen.y1)}
  }
+ if(lift){
+  defines.LIFT=1
+  uniforms.lift={value:new T.Vector2(...lift)}
+  // 通路や映像の部屋と同じ形にまとめた面は、部屋の楕円の内側だけに限る。
+  if(inside){
+   defines.LIFT_ROOM=1
+   uniforms.liftIn={value:inside.axes};uniforms.liftOut={value:outside.axes}
+  }
+ }
  return new T.ShaderMaterial({defines,uniforms,vertexColors:true,side:T.DoubleSide,vertexShader:vert,fragmentShader:varying+air+shading})
 }
 
@@ -300,6 +314,12 @@ uniform vec3 glowAt,glowColor;
 #ifdef SCREEN
 uniform vec4 screenEllipse,screenSpan;
 uniform vec2 screenAxis;
+#endif
+#ifdef LIFT
+uniform vec2 lift;
+#ifdef LIFT_ROOM
+uniform vec3 liftIn[2],liftOut[2];
+#endif
 #endif
 float cell(vec2 p){
  vec3 h=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));
@@ -477,5 +497,16 @@ void main(){
  }
  #endif
  if(m==12)c+=vec3(.05,.075,.085)*rim;
+ #ifdef LIFT
+ {
+  vec3 low=c+lift.y,gain=lift.x/(low*low);
+  #ifdef LIFT_ROOM
+  vec3 q=vec3(P.xz,1.);
+  vec2 r=vec2(dot(q,liftIn[0]),dot(q,liftIn[1])),s=vec2(dot(q,liftOut[0]),dot(q,liftOut[1]));
+  gain*=(1.-smoothstep(.93,1.,dot(r,r)))*smoothstep(.97,1.02,dot(s,s));
+  #endif
+  c*=1.+gain;
+ }
+ #endif
  gl_FragColor=vec4(haze(c,P),1.);
 }`

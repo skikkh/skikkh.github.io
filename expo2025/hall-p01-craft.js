@@ -33,10 +33,10 @@ export const craftBlocks=[
 const lamp=(p,t,k,inner=9,outer=20,hidden)=>({p,t,c:[k,k*.965,k*.87],inner,outer,hidden})
 const basketLamp=at(-1.55,3.02,-.62),ringLamp=at(4.75,3.02,1.75),harpLamp=[254.42,3.02,-131.75],eggLamp=at(2.25,3.02,1.95)
 export const craftLamps=[
- lamp(basketLamp,at(-.46,TOP+.20,-.02),8.5,6,18),lamp(at(.35,3.02,1.75),at(1.03,TOP,.42),11,8,19),lamp(eggLamp,at(1.85,TOP,.34),7,8,18),
+ lamp(basketLamp,at(-.46,TOP+.20,-.02),8.5,6,18),lamp(at(.35,3.02,1.75),at(1.03,TOP,.42),8.6,8,19),lamp(eggLamp,at(1.85,TOP,.34),5.6,8,18),
  lamp(ringLamp,at(3.95,TOP+.12,.52),14,9,19),lamp(at(3.75,3.02,-3.35),at(3.55,TOP,-1.95),13,10,20),lamp(at(5.45,3.02,.75),at(5.75,TOP,-.70),12,9,20),
- lamp(at(2.05,3.02,-1.95),at(2.22,1.95,-.26),5.5,5,22),lamp(harpLamp,[251.66,.80,-132.60],14,5,25),
- lamp([252.6,3.02,-129.9],[250.5,1.4,-131.3],3.0,8,40),lamp([259.7,3.02,-131.3],[259.9,.1,-131.0],3.0,16,40,true),
+ lamp(at(2.05,3.02,-1.95),at(2.22,1.95,-.26),4.6,5,22),lamp(harpLamp,[251.66,.80,-132.60],14,5,25),
+ lamp([252.6,3.02,-129.9],[250.5,1.4,-131.3],1.3,8,40),lamp([259.7,3.02,-131.3],[259.9,.1,-131.0],2.0,16,40,true),
  // 両側の開口の床へ、隣室の明るさがつながる弱い光
  lamp([260.35,3.02,-127.35],[260.35,.1,-127.35],2.8,10,50,true),lamp([254.95,3.02,-129.3],[254.95,.1,-129.0],3.0,10,50,true)
 ]
@@ -139,7 +139,7 @@ function rinn(k,cast,rnd){
  // マグナス・リンの白い模型。上で細く、右下へ向かって太くねじれる。
  const from=k.mark(),c=at(3.92,TOP+.055,.42),n=72,h=[du[0]*.94+dv[0]*.34,du[1]*.94+dv[1]*.34],v=[-h[1],h[0]]
  const ring=Array.from({length:n},(_,i)=>{const t=i*2*Math.PI/n,x=.300*Math.sin(t)*(1+.05*Math.sin(t))+.03*Math.cos(t),y=.345-.345*Math.cos(t)*(1-.03*Math.cos(2*t)),z=.050*Math.sin(2*t+.6);return [c[0]+h[0]*x+v[0]*z,c[1]+y,c[2]+h[1]*x+v[1]*z]})
- k.tube(ring,(s,q)=>{const m=.5+.5*Math.cos(2*Math.PI*(s-.04)),r=.0095+.018*m;return [r,r*(1.25+.75*m)]},[.80,.775,.715],kind.glaze,14,true,false)
+ k.tube(ring,(s,q)=>{const m=.5+.5*Math.cos(2*Math.PI*(s-.04)),r=.0095+.018*m;return [r,r*(1.25+.75*m)]},[.50,.486,.452],kind.glaze,14,true,false)
  const foot=at(3.92,TOP+.012,.42);k.box(foot,[.17,.024,.13],[.50,.32,.17],kind.oak,yaw);k.lathe([foot[0],TOP+.024,foot[2]],[[.055,0],[.052,.014],[.036,.034],[.022,.042]],[.74,.71,.64],kind.glaze,20)
  cast(from,ringLamp,bench.ring)
  // 素材の見本二組。積層した木から金箔、青銅から金箔。
@@ -267,7 +267,7 @@ function harp(k){
  // 柱の渦の印
  k.tube(Array.from({length:34},(_,i)=>{const t=i*.36,q=.006+.00098*i;return p(-.192+q*Math.cos(t),.762+q*Math.sin(t)*1.15,.0285)}),[.0052,.0016],[.018,.012,.010],0,5);k.tube([p(-.193,.800,.0285),p(-.184,.832,.0285),p(-.200,.856,.0285)],[.0052,.0016],[.018,.012,.010],0,5)
  // 壁と台に落ちる大きな影。灯具の位置から実際の形を投影する。
- const to=k.mark(),dark=[.040,.041,.043]
+ const to=k.mark(),dark=[.011,.0112,.012]
  k.shadow(from,to,harpLamp,[x+.0035,0,0,1,0,0],[[0,0,1,-127.25],[0,0,-1,-z-.004],[0,1,0,3.28],[0,-1,0,-y-.001]],dark)
  k.shadow(from,to,harpLamp,[0,0,z+.0035,0,0,1],[[-1,0,0,-x-.004],[1,0,0,backstage.x],[0,1,0,3.28],[0,-1,0,-y-.001]],dark)
  {const hold=[[-1,0,0,-x-.004],[0,0,-1,-z-.004]];for(let i=0;i<=12;i++){const t=i*Math.PI/24,c=Math.cos(t),s=Math.sin(t);hold.push([c,0,s,c*x+s*z+r-.026])}k.shadow(from,to,harpLamp,[0,y+.0045,0,0,1,0],hold,[.014,.015,.017])}

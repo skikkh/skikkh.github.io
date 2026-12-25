@@ -86,3 +86,6 @@ export function windGrove(T,scene,mat,shape){
    }
  }
 }
+
+// 既存の実測節を会場の初期骨格にも登録する。
+export {wood as windStems}

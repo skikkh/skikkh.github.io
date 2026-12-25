@@ -751,7 +751,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     let request=loadDetail(pos,range,count)
     if(indonesia.indonesiaWanted&&selected.includes(indonesia)&&!indonesia.hi?.indonesia){
       // この館に近づくまで館内のコード・植栽・文字を読み込まない。離脱時は外壁の元の面を戻す。
-      const indonesiaURL=new URL('./indonesia-visit.js?v=e89fe5806c',import.meta.url)
+      const indonesiaURL=new URL('./indonesia-visit.js?v=b4101499eb',import.meta.url)
       request=Promise.all([request,import(indonesiaURL.href)]).then(([,room])=>{
         const meshes=indonesia.hi
         if(indonesia.indonesiaWanted&&meshes&&!meshes.indonesia&&selected.includes(indonesia)){

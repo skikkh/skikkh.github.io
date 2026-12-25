@@ -41,6 +41,7 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
    }
    tile.trees.push(t)
    if(summerStock(t))t.summer=tile.summer=samples=true
+   else t.values[19]=1 // 共通の夏の葉序。7株の識別・房・葉は従来どおり。
    if(t.survey&&districts[key])tile.survey=true
  }
  for(const t of stock)add(t)
@@ -65,6 +66,41 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
  })
  const free=frames.map((_,i)=>slots-1-i),resident=new Set()
  let work=[],epoch=0,loaded=0,pending=0,dirty=true,total=0,last=0
+ // update に渡るのは主カメラの position そのもの。反射や影の描画で入場を確定しない。
+ // 既存のリンク待ち中は前の画面が残る。待ちを増やさず、その間に出来た株だけ完成形で出す。
+ let eye,camera,opening=false
+ const before=scene.onBeforeRender
+ scene.onBeforeRender=function(renderer,root,view,target){
+   if(view.isPerspectiveCamera&&view.position===eye){camera=view;opening=false}
+   before.call(this,renderer,root,view,target)
+ }
+ let X=Infinity,Y=Infinity,Z=Infinity,startX,startY,startZ,arriving=false
+ const forward=new T.Vector3()
+ function look(p){
+   eye=p
+   if(square(p.x-X)+square(p.y-Y)+square(p.z-Z)>625){
+     startX=p.x;startY=p.y;startZ=p.z
+     opening=arriving=true
+   }else{
+     if(!camera||camera.position!==p)opening=false
+     // 入場地点から歩き出したら、従来の距離順・退避の余裕を保つ。
+     if(square(p.x-startX)+square(p.y-startY)+square(p.z-startZ)>6.25)arriving=false
+   }
+   X=p.x;Y=p.y;Z=p.z
+   if(!arriving)return
+   if(camera?.position!==p){forward.set(0,0,0);return}
+   forward.set(0,0,-1).applyQuaternion(camera.quaternion)
+   const length=Math.hypot(forward.x,forward.z)
+   if(length>.2)forward.multiplyScalar(1/length)
+   else forward.set(0,0,0)
+ }
+ // 収容する株は従来どおり距離で決め、組む順だけを変える。手前や正面を先に、
+ // 中景と葉序の差が大きい比較株は近くにあるときだけ繰り上げる。
+ function priority(t,d,p){
+   const dot=forward.x*(t.x-p.x)+forward.z*(t.z-p.z)
+   const score=d+4*Math.max(0,d-dot)
+   return t.summer&&d<enter+12?score*.26:score
+ }
  function fetchRow(tile){
    tile.loading=true
    pending++
@@ -90,13 +126,17 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
    plots.fill(0,4*t.slot,4*t.slot+4)
    free.push(t.slot)
    if(t.summer){summerCount-=t.twigs.length/8;rebuild=true}
-   else total-=t.twigs.length/8
+   else {
+     total-=t.twigs.length/8
+     // 速い移動で中景の帯をまたいで退場したときは、遠景の配列も再構成する。
+     if(t.outside)rebuild=true
+   }
    t.twigs=null
    t.slot=-1
    t.hidden=false
    resident.delete(t)
  }
- function build(t,row){
+ function build(t,row,dt){
    const {own}=t,tree=own?own.tree():row?surveyedStem(row):genericStem(t.g,t.form)
    const seed=own?own.seed:row?row[3]:Math.round(t.x*1000)*31+Math.round(t.z*1000)
    const twigs=t.summer?summerShoots(tree,t,seed):sprigs(tree,seed,own?.trim),m=twigs.length/8
@@ -115,13 +155,18 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
    mesh.geometry=g
    mesh.position.set(x,y,z)
    mesh.scale.setScalar(g.userData.scale)
-   mesh.visible=true
    plots[4*slot]=y;plots[4*slot+1]=1/t.h
    plots[4*slot+2]=Math.floor(255*Math.min(1,t.values[16]))+Math.min(.999,t.values[17])
-   plots[4*slot+3]=0
-   t.slot=slot;t.twigs=twigs;t.goal=1;t.fade=0;t.hidden=false
-   if(t.summer){summerCount+=m;rebuild=true;t.goal=t.target}
-   else total+=m
+   t.slot=slot;t.twigs=twigs;t.goal=t.target
+   // 主画面に出てからは元から初回に転送する夏の比較株だけ一更新分進める。
+   // 一般株は従来どおり次の更新で転送。通信待ちの時間をまとめて足さない。
+   const step=arriving&&t.summer?dt/.5:0
+   t.fade=opening?t.goal:Math.min(step,t.goal)
+   mesh.visible=!!t.summer||t.fade>0
+   plots[4*slot+3]=t.fade
+   t.hidden=t.fade>=1
+   if(t.summer){summerCount+=m;rebuild=true}
+   else {total+=m;t.keep=true}
    resident.add(t)
    return true
  }
@@ -133,28 +178,40 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
      const range=tile.summer?reach+4:leave
      if(p.y>range+25||a>square(range+22))continue
      tile.at=epoch
-     if(tile.survey&&!tile.rows&&!tile.loading&&now>=tile.retry)queue.push({tile,a})
+     const request=tile.survey&&!tile.rows&&!tile.loading&&now>=tile.retry?{tile,a,rank:Infinity}:null
+     if(request)queue.push(request)
      if(p.y>range+16||a>square(range))continue
      for(const t of tile.trees){
        const d=Math.sqrt(square(t.x-p.x)+square(t.z-p.z)+square(Math.max(0,p.y-t.y-t.h*.83)))
        if(t.summer){
          if(d>=reach)continue
          t.target=Math.min(1,(reach-d)/(reach-far))
-       }else if(d>=(t.slot<0?enter:leave))continue
+       }else{
+         if(d>=(t.slot<0?enter:leave))continue
+         // 準備済みの全節の割合を距離で決める。読込直後にも一気に枝を交換しない。
+         const k=Math.max(0,Math.min(1,(enter-d)/(mobile?5:6)))
+         t.target=k*k*(3-2*k)
+       }
        const row=t.survey?tile.rows?.get(t.stock):null
-       if(t.slot<0&&t.survey&&!row)continue
+       if(t.slot<0&&t.survey&&!row){
+         // 区画の角からの距離より、今その中で必要な実測株を優先。
+         if(request&&arriving)request.rank=Math.min(request.rank,priority(t,d,p))
+         continue
+       }
        // 既に立っている株を2.5m分優先し、上限の境で隣の株と交互に作り直さない。
        nearby.push({t,row,d:t.slot<0?d:d-2.5})
      }
    }
-   if(loaded>16){
-     const cold=[...byTile.values()].filter(u=>u.rows&&u.at<epoch-1).sort((a,b)=>a.at-b.at)
-     for(const t of cold){if(loaded<=16)break;t.rows=null;loaded--}
+   // 取得中の2区画も16区画に含める。新しい要求が来た時だけ古い区画を退避。
+   const need=Math.min(queue.length,2-pending)
+   if(loaded+pending+need>16){
+     const cold=[...byTile.values()].filter(u=>u.rows&&u.at<epoch).sort((a,b)=>a.at-b.at)
+     for(const t of cold){if(loaded+pending+need<=16)break;t.rows=null;loaded--}
    }
-   queue.sort((x,y)=>x.a-y.a)
-   for(const x of queue){if(pending>=2)break;fetchRow(x.tile)}
+   queue.sort((x,y)=>x.rank-y.rank||x.a-y.a)
+   for(const x of queue){if(pending>=2||loaded+pending>=16)break;fetchRow(x.tile)}
    nearby.sort((x,y)=>x.d-y.d)
-   for(const t of resident)t.goal=0
+   for(const t of resident){t.goal=0;t.keep=false}
    let n=0,sum=0
    work=[]
    for(const item of nearby){
@@ -166,7 +223,8 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
      }
      if(n>=limit||sum+m>sprays.capacity*.92){n=limit;continue}
      n++;sum+=m
-     if(t.slot<0)work.push(item);else t.goal=1
+     if(t.slot<0)work.push(item)
+     else {t.goal=t.target;t.keep=true}
    }
    dirty=false
  }
@@ -197,35 +255,37 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
    }
    fine.flush(n/8);coarse.flush(m/8)
  }
+ // 房の距離は1mm刻みで一度だけ計算。視点が50cm動くまで同じ配列を使う。
+ // 動くたびに数万要素の参照配列を作らない。並べ替えるのは近い候補だけ。
+ const distances=new Uint16Array(sprays.capacity),sorted=new Uint16Array(sprays.capacity)
  function fill(p){
    if(samples)fillSummer(p)
-   let k=1,n=0,m=0
-   const close=[]
+   const radius=Math.round((band[1]+.6)*1000)
+   let n=0,m=0
    for(const t of resident){
-     if(t.summer)continue
+     if(t.summer||!t.fade)continue
      const a=t.twigs
-     if(square(t.x-p.x)+square(t.z-p.z)>square(band[1]+t.values[7]+1.5)||p.y>t.y+t.h+band[1]+1){
-       sprays.array.set(a,n);n+=a.length
-       continue
+     for(let i=0;i<a.length;i+=8){
+       const d2=square(a[i]-p.x)+square(a[i+1]-p.y)+square(a[i+2]-p.z)
+       const d=d2<square(band[1]+.6)?Math.floor(1000*Math.sqrt(d2)):radius
+       distances[n++]=d
+       if(d<radius)sorted[m++]=d
      }
-     for(let i=0;i<a.length;i+=8)close.push(a,i,Math.sqrt(square(a[i]-p.x)+square(a[i+1]-p.y)+square(a[i+2]-p.z)))
    }
-   for(let i=2;i<close.length;i+=3)if(close[i]<band[1]+.6)m++
-   // 密な林では、上限の本数がちょうど入る距離まで帯を寄せる。歩いた分だけ連続に動く。
-   if(m>leaves.capacity){
-     const reach=new Float32Array(m)
-     m=0
-     for(let i=2;i<close.length;i+=3)if(close[i]<band[1]+.6)reach[m++]=close[i]
-     reach.sort()
-     k=Math.max(.1,(reach[leaves.capacity]-.6)/band[1])
-   }
-   limits[0]=k*band[0];limits[1]=k*band[1]
-   m=0
-   for(let i=0;i<close.length;i+=3){
-     const a=close[i],j=close[i+1],d=close[i+2]
-     if(d<limits[1]+.6&&m<leaves.array.length){for(let q=0;q<8;q++)leaves.array[m+q]=a[j+q];m+=8}
-     // 現れる途中の株は、房が全て揃ってから葉へ移る。
-     if(d>limits[0]-.6||plots[4*Math.floor(a[j+3])+3]<2){for(let q=0;q<8;q++)sprays.array[n+q]=a[j+q];n+=8}
+   const end=m>leaves.capacity?sorted.subarray(0,m).sort()[leaves.capacity]:radius
+   limits[1]=Math.max(.001,(end-600)*.001)
+   limits[0]=limits[1]*band[0]/band[1]
+   const begin=limits[0]*1000-601
+   let k=0
+   n=m=0
+   for(const t of resident){
+     if(t.summer||!t.fade)continue
+     const a=t.twigs
+     for(let j=0;j<a.length;j+=8){
+       const d=distances[k++]
+       if(d<end){for(let q=0;q<8;q++)leaves.array[m+q]=a[j+q];m+=8}
+       if(d>begin){for(let q=0;q<8;q++)sprays.array[n+q]=a[j+q];n+=8}
+     }
    }
    sprays.flush(n/8);leaves.flush(m/8)
  }
@@ -234,12 +294,14 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
    if(modelSignal.aborted)return false
    const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-last)*.001))
    last=now
+   if(moved||dirty||work.length)look(p)
    let changed=false,refill=moved&&resident.size>0
    if(moved||dirty)select(p)
    for(const t of resident){
      if(t.summer){
        const hidden=t.hidden
-       t.fade+=Math.max(-dt/.4,Math.min(dt/.5,t.goal-t.fade))
+       if(opening&&t.goal>t.fade)t.fade=t.goal
+       else t.fade+=Math.max(-dt/.4,Math.min(dt/.5,t.goal-t.fade))
        if(!t.goal&&(!t.fade||Math.hypot(t.x-p.x,t.z-p.z)>reach+9)){
          release(t);changed=refill=true;continue
        }
@@ -248,24 +310,35 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
        plots[4*t.slot+3]=t.fade
        continue
      }
+     t.outside=square(t.x-p.x)+square(t.z-p.z)+square(Math.max(0,p.y-t.h-2))>=square(limits[2]-.5)
      if(!t.goal&&(square(t.x-p.x)+square(t.z-p.z)>square(leave+9)||p.y>t.y+t.h+leave+9)){release(t);changed=refill=true;continue}
-     if(t.goal){
-       if(t.fade>=2)continue
-       const before=t.fade
-       t.fade=Math.min(2,t.fade+dt/.5)
-       if(before<1&&t.fade>=1){t.hidden=true;changed=true}
-       if(t.fade===2)refill=true
-     }else{
-       if(t.hidden){t.hidden=false;t.fade=1;changed=refill=true}
-       t.fade-=dt/.4
-       if(t.fade<=0){release(t);changed=refill=true;continue}
-     }
+     const before=t.fade
+     if(opening&&t.goal>t.fade)t.fade=t.goal
+     else t.fade+=Math.max(-dt/.58,Math.min(dt/.58,t.goal-t.fade))
+     if(!t.fade&&!t.keep){release(t);changed=refill=true;continue}
+     if(t.hidden!==(t.fade>=1)){t.hidden=t.fade>=1;changed=true}
+     if((before===0)!==(t.fade===0)){frames[t.slot].visible=t.fade>0;refill=true}
      plots[4*t.slot+3]=t.fade
    }
    // 一度の更新で一株まで。
    if(work.length&&free.length){
-     const {t,row}=work.shift()
-     if(t.slot<0&&build(t,row))changed=refill=true
+     // 静止して向きだけ変えた場合も、残りの枠の中で順番を決め直す。
+     let index=0,best=Infinity
+     if(arriving)for(let i=0;i<work.length;i++){
+       const item=work[i],score=priority(item.t,item.d,p)
+       if(score<best){best=score;index=i}
+     }
+     const {t,row}=work[index]
+     // 離脱する株の枠が空く前に同じ房を何度も組み直さない。
+     if(t.summer||!t.size||total+t.size<=sprays.capacity){
+       for(let i=index+1;i<work.length;i++)work[i-1]=work[i]
+       work.length--
+       if(build(t,row,dt))changed=refill=true
+       else if(!t.summer)dirty=true // 実際の房数で次回の候補を絞り直す
+     }else if(![...resident].some(u=>!u.summer&&!u.keep)){
+       // 先に作った株の房数が推定を超え、退場待ちもない場合は実数で選び直す。
+       dirty=true
+     }
    }
    if(refill)fill(p)
    return changed

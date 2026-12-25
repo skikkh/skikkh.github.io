@@ -951,7 +951,7 @@ export function controls(world,canvas,ui){
     }
     if(aim.mode==='walk'&&world.sumitomoHall.receive(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){
       drive('')
-      ui.message('左へ進んで説明室へ。画面に触れると案内が変わります。右の出口から森へ進めます。')
+      ui.message('左へ進んで説明室へ。画面に触れると案内が変わります。画面に向かって左へ抜けると、暗い折返しの先が森です。')
       return
     }
     if(aim.mode==='walk'&&world.sumitomoHall.plant?.(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})){

@@ -186,10 +186,15 @@ export function bulgariaInterior(meshes,light){
     float mist=exp(-6.5*abs(field-.62));
     float ridge=exp(-15.*abs(field-.74));
     vec2 v=p+vec2(.092*b+.013*sin(18.*p.y+3.*a),.42*a+.15*b);
-    float dust=grain(floor(v*vec2(154.,206.)));
-    float line=grain(floor(v*vec2(37.,2.1)));
+    // 画素より小さくなる粒は平均へ移す。floor後の微分は使わない。
+    vec2 footprint=abs(dFdx(v))+abs(dFdy(v));
+    float dustFade=1.-smoothstep(.35,1.,max(footprint.x*154.,footprint.y*206.));
+    float lineFade=1.-smoothstep(.35,1.,max(footprint.x*37.,footprint.y*2.1));
+    float dust=grain(floor(v*vec2(154.,206.)))*dustFade;
+    float line=grain(floor(v*vec2(37.,2.1)))*lineFade;
     float strands=abs(fract(v.x*41.+dust*.39+.21*sin(24.*v.y))-.5);
-    float dots=(1.-smoothstep(.06,.32,strands))*(.52+dust);
+    float strandFade=1.-smoothstep(.35,1.,footprint.x*41.+footprint.y*5.04);
+    float dots=mix(.1976,(1.-smoothstep(.06,.32,strands))*(.52+dust),min(strandFade,dustFade));
     float light=.09+.21*mist+.25*ridge+(.35+1.94*mist+1.16*ridge)*(dots+.22*line);
     vec3 ink=vec3(.47,.64,.99)*light;
     tint=mix(vec3(.193,.185,.208),vec3(.021,.039,.114),on)+ink;

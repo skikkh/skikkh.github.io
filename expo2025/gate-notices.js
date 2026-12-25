@@ -772,6 +772,15 @@ function gateEntry(c,id){
   steps();broadcast(740)
   return
  }
+ // 東の退場側の端。和文と英文は夜景の写真で読める。下の二段は駅前の札と同じ様式で、縦だけ詰めた寸法。
+ if(id===5){
+  rect(0,0,360,1098,0,'#353541')
+  vertical('再入場口',175,63,80,74)
+  rotate('Re-entrance',152,63,47,285)
+  c.save();c.translate(0,418);c.scale(1,.76);broadcast(0);c.restore()
+  c.save();c.translate(0,548);c.scale(1,.9);cash(0);c.restore()
+  return
+ }
  if(!id){
   rect(16,15,328,554,0,'#ce401a')
   text('大阪・関西万博会場内は',47,61,270,28)
@@ -1005,6 +1014,69 @@ function westInspection(S){
   for(const {x,y:q,z,plane,limit}of pages){
    const d=(u-x)**2+(v-z)**2+(y-q)**2
    plane(d,d<limit*limit)
+  }
+ }
+}
+
+// 判読できない文字は、写真で数えられる行と字数・濃淡だけを残す。文言は作らない。
+function unread(c,x,y,w,h,n,alpha){
+ c.save();c.fillStyle='#e4e6ec'
+ const step=h/n
+ for(let i=0;i<n;i++){
+  c.globalAlpha=alpha
+  c.fillRect(x,y+i*step+step*.09,w,step*.8)
+  c.globalAlpha=alpha*.42
+  c.fillRect(x+w*.2,y+i*step+step*.3,w*.6,step*.12)
+ }
+ c.restore()
+}
+function returnGuide(c){
+ c.fillStyle='#353541';c.fillRect(0,0,360,1098)
+ unread(c,232,62,38,392,10,.62)
+ unread(c,166,62,36,612,18,.62)
+ unread(c,112,62,17,632,38,.44)
+}
+function exitGuide(c){
+ c.fillStyle='#2b3350';c.fillRect(0,0,360,1098)
+ c.fillStyle='#e6e9f0';c.beginPath();c.roundRect(122,92,116,116,8);c.fill()
+ c.fillStyle='#2b3350';c.globalAlpha=.55;c.fillRect(150,122,60,56);c.globalAlpha=1
+ unread(c,160,246,70,560,8,.66)
+ unread(c,118,246,18,520,34,.42)
+}
+// 退場側の可動札。東は-x端の柱の両脇に2枚、西は最前列の柱の横に3枚。位置は夜景から計算(±0.3m)。
+// 座標は門の局所系で、面は場内側(-z)を向く。kitは門の部材と通行判定をそのまま使う。
+export function exitNotices({near,light,box,pipe,barrier},east){
+ const mobile=innerWidth<800||navigator.maxTouchPoints>1
+ const pages=[],w=.63
+ const boards=east?
+  [[-58.6,-13.02,.2,1.5,'再入場口',c=>gateEntry(c,5)],[-57.52,-13.02,.2,1.5,'再入場の案内・文面未読',returnGuide]]:
+  [[25.27,-13.6,.27,1.76,'退場側の札・文面未読',exitGuide],[.97,-13.6,.27,1.76,'退場側の札・文面未読',exitGuide],[-22.72,-13.6,.27,1.76,'退場側の札・文面未読',exitGuide]]
+ const plane=new T.PlaneGeometry(w-.012,1)
+ for(const [x,z,base,h,name,draw]of boards){
+  box(x,base+h*.5,z,w,h,.044,east?0x34343f:0x2b3350)
+  box(x,.083,z+.01,.7,.04,.5,0x474952)
+  pipe(x,.15,z+.01,.052,base-.06,.052,0x777882)
+  for(const i of [-1,1])for(const j of [-1,1])pipe(x+i*.27,.034,z+.01+j*.19,.064,.064,.064,0x242834,0,0,Math.PI/2)
+  barrier(x,z+.01,.7,.5)
+  const tex=new T.Texture();tex.anisotropy=mobile?4:8
+  const face=new T.Mesh(plane,light.material(10,tex,[1,1,1]))
+  face.name=(east?'東':'西')+'ゲート退場側・'+name
+  face.position.set(x,base+h*.5,z-.024);face.rotation.y=Math.PI;face.scale.y=h-.012
+  face.material.side=T.FrontSide;near.add(face)
+  // 図版は360単位幅。板の縦横比で下端を切る。
+  const span=360*h/w
+  const page=rangePrint(tex,face,ratio=>{
+   const a=document.createElement('canvas'),k=ratio===1?(mobile?2:3):.5
+   a.width=360*k;a.height=Math.round(span*k)
+   const c=a.getContext('2d');c.scale(k,k);draw(c)
+   return a
+  },5.5,8)
+  pages.push([x,base+h*.5,z,page])
+ }
+ return (x,y,z)=>{
+  for(const [a,b,c,page]of pages){
+   const d=(x-a)**2+(y-b)**2+(z-c)**2
+   page(d,d<63*63)
   }
  }
 }

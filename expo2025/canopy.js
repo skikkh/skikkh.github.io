@@ -1,5 +1,5 @@
 import {surveyedGrove} from './venue-branches.js'
-import {JOINTS,LINE,random,crownShape,genericJoints,ownJoints,savedJoints,standsOf,vertexShaders} from './measured-canopy.js'
+import {JOINTS,LINE,random,crownShape,shootField,genericJoints,ownJoints,savedJoints,standsOf,vertexShaders} from './measured-canopy.js'
 import {skeletons,grounds} from './measured-skeletons.js'
 import {stockLift} from './venue-stock.js'
 import {britishEdge} from './uk-garden.js'
@@ -23,12 +23,18 @@ const coverage=`
 varying vec3 P,N;
 varying vec4 leaf,detail;
 varying float overlap;
-uniform sampler2D branching;
+uniform sampler2D branching,shootMask;
+#ifdef INDIVIDUAL
+varying float arrived;
+#else
+const float arrived=1.;
+#endif
 uniform vec3 viewer;
 vec3 coverage(){
  #ifndef GROUND
- if(overlap!=0.){
+ if(overlap!=0.||arrived<1.){
    float q=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+   if(q>=arrived)discard;
    if(overlap>0.?q<overlap:q>=overlap+1.)discard;
  }
  #endif
@@ -40,6 +46,23 @@ vec3 coverage(){
  }
  #endif
  #ifdef SPRAYS
+ if(leaf.x>.5&&leaf.x<1.5){
+   vec2 uv=vec2(.5+.5*detail.y,detail.x);
+   float noise=fract(52.982*fract(dot(gl_FragCoord.yx,vec2(.06711056,.00583715))));
+   if(leaf.x<1.125){
+     // 同じ葉柄位置から作った9枚。縮小時は二値化の閾値を散らし、透明な隙間を保つ。
+     vec4 a=texture2D(shootMask,uv);
+     if(a.r<.18+.62*noise)discard;
+     return a.gba/max(.01,a.r);
+   }
+   vec4 a=texture2D(branching,uv);
+   // 低いミップで長方形全体が残らないように、縁の被覆をなだらかに落とす。
+   float edge=max(abs(detail.y),abs(2.*detail.x-1.));
+   float taper=1.-smoothstep(.82,1.,edge);
+   float small=smoothstep(12.,100.,distance(viewer,P));
+   if(a.r*taper<.35-.25*small+(.36+.31*small)*noise)discard;
+   return a.gba/max(.01,a.r);
+ }
  if(leaf.x>1.5&&leaf.x<2.5){
    vec2 uv=vec2(.5+.5*detail.y,detail.x);
    vec4 s=texture2D(branching,uv);
@@ -119,7 +142,14 @@ void main(){
      }else base*=(.859+.164*along+.066*rib)*(.08+.92*leaf.x);
      base+=vec3(.089,.097,.042)*(mid+.48*line)*(1.-smoothstep(1.3,5.,range));
      #else
-     base*=.634+.625*cluster.x;
+     if(leaf.x<1.5){
+       // 枝の房にも近接時と同じ夏の緑と透過光を使う。葉柄の色を葉身と分ける。
+       float exposure=sat((leaf.w+.28*(cluster.x-.5)-.23)*1.34);
+       float fresh=sat(.19*h+.61*exposure+.46*(warmth-.44)+.08);
+       base=mix(vec3(.076,.196,.097),vec3(.319,.498,.133),fresh);
+       base*=(.70+.43*exposure)*(.77+.32*cluster.x);
+       if(leaf.x<1.125&&cluster.x<.13)base=vec3(.29,.235,.173);
+     }else base*=.634+.625*cluster.x;
      n=normalize(n+vec3(cluster.y-.5,.11,cluster.z-.5)*.88);
      sunlit=dot(n,sun);
      #endif
@@ -127,15 +157,18 @@ void main(){
    ambient=(.58+.42*sky)*(.68+.4*h)*(.7+.38*age);
    diffusion=.162+.71*abs(sunlit)+pow(back,4.)*.59;
    #ifdef INDIVIDUAL
+   bool thin=true;
+   #else
+   bool thin=!low&&leaf.x<1.5;
+   #endif
+   if(thin){
    // 映像/緑.py の透過成分 .32 を葉面の反対側からの受光に使う。
    float side=dot(n,v)<0.?-sunlit:sunlit;
    float through=max(0.,-side);
    diffusion=.125+1.21*(.68*max(0.,side)+.32*through)+pow(back,4.)*(.26+.57*through);
-   if(leaf.x>2.5){
-     ambient*=.78+.35*sat(leaf.w);
-     base+=vec3(.096,.083,.009)*through*(.35+.65*back);
+   ambient*=.78+.35*sat(leaf.w);
+   base+=vec3(.096,.083,.009)*through*(.35+.65*back);
    }
-   #endif
    float reflected=sat(dot(reflect(-v,n),sun));
    glint=pow(reflected,mix(23.,46.,rain))*(.056+.165*rain);
  }else{
@@ -287,6 +320,22 @@ function crownGroup(scene,light,{mat,cutout},shape,capacity,name){
   }
  }
 }
+// 遠景に入る株は視点から横に radius 未満。視点の升と周囲8升で必ず足りる。
+// 視点の升自体に木がない場合も数え、遅れて登録される空き行をすべて加える。
+function distantCapacity(data,radius,total){
+ const tiles=new Map(),windows=new Map()
+ for(const t of data){
+   const key=Math.floor(t.x/radius)+4096*Math.floor(t.z/radius)
+   tiles.set(key,(tiles.get(key)??0)+1)
+ }
+ let most=0
+ for(const [key,n]of tiles)for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++){
+   const center=key+i+4096*j,count=(windows.get(center)??0)+n
+   windows.set(center,count)
+   most=Math.max(most,count)
+ }
+ return Math.min(total,most+total-data.length)
+}
 export function canopy(scene,light,park,trees,mobile){
  const rand=random(96418)
  // 一枚ずつの葉、近景の房、中景、遠景の境。最初の境は枝先ごと、残りは株ごとの距離。
@@ -332,9 +381,10 @@ export function canopy(scene,light,park,trees,mobile){
  }
  for(const row of own.rows)stand(row)
  const slots=mobile?42:66
- const foliage={branching:{value:branchField()},limits:{value:bands.flat()},viewer:{value:V()},skeleton:{value:skeleton},plots:{value:new Float32Array(4*slots)}}
+ const foliage={branching:{value:branchField()},shootMask:{value:shootField()},limits:{value:bands.flat()},viewer:{value:V()},skeleton:{value:skeleton},plots:{value:new Float32Array(4*slots)}}
  const kit=materials(light,park,foliage,slots)
- const groups=[Math.min(1400,total),total,total].map((count,i)=>crownGroup(scene,light,kit.crown,crownShape(i),count,'会場の樹木・'+['中景','遠景','遠方'][i]))
+ const capacity=distantCapacity(data,bands[2][1]+1,total)
+ const groups=[Math.min(1400,total),capacity,total].map((count,i)=>crownGroup(scene,light,kit.crown,crownShape(i),count,'会場の樹木・'+['中景','遠景','遠方'][i]))
  let X=Infinity,Z=Infinity,Y=Infinity
  // 前回の組み直しで中景に入った株。近景の出入りだけの更新では、この範囲だけを詰め直す。
  const middle=[]

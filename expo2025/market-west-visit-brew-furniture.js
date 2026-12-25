@@ -1,7 +1,7 @@
 // 隣棟2階の繰り返しの家具。編み椅子2種、丸卓・角卓、樽。同じ形を一度に描き、椅子は近くだけ細かい形にする。
 import * as T from './lib/three.module.min.js'
-import {world} from './market-west-visit-plan.js'
-import {FD,rounds,squares,chairs,kegRows} from './market-west-visit-brew-plan.js'
+import {world,F1} from './market-west-visit-plan.js'
+import {FD,rounds,squares,chairs,kegRows,udonTables,udonStools} from './market-west-visit-brew-plan.js'
 import {builder,K} from './market-west-visit-kit.js'
 const tau=Math.PI*2,O=world(0,0,0),axis=(s,t)=>{const p=world(s,0,t),x=p[0]-O[0],z=p[2]-O[2],m=Math.hypot(x,z);return [x/m,z/m]}
 // 平面の向き a の家具を置く行列。
@@ -38,6 +38,11 @@ function plate(){const b=builder(true),r=.05,h=.35,q=[];for(const [x,z,a] of [[1
 function foot(){const b=builder(true),c=0x17171a;b.cyl(0,0,.10,.714,.026,.024,c,K.metal,0,6,0);b.cyl(0,0,.05,.17,.06,.032,c,K.metal,0,6,0);b.cyl(0,0,.41,.45,.038,.036,c,K.metal,0,6,0)
   for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4,x=Math.cos(a),z=Math.sin(a);b.line([[x*.03,.15,z*.03],[x*.15,.10,z*.15],[x*.27,.035,z*.27]],.021,c,K.metal,0,4);b.box(x*.285,z*.285,0,.04,.06,.06,c,K.metal,0,a,27)}return b.geometry()}
 function keg(n){const b=builder(true),c=0xffffff;for(let i=0;i<n;i++){const p=[i,i+1].map(j=>[Math.cos(j/n*tau),Math.sin(j/n*tau)]),q=(k,y)=>[p[k][0]*.188,y,p[k][1]*.188];b.quad(q(0,0),q(1,0),q(1,.378),q(0,.378),c,K.keg,[0,0,1,1],[0,1,1,0].map(k=>[p[k][0],0,p[k][1]]))}b.cyl(0,0,.35,.378,.15,.188,c,K.keg,.8,n,1);return b.geometry()}
+// うどん店の机。明るい木の天板、灰色の一本脚とX形の足、中央の濃い緑の品書き立て。
+function bench(){const b=builder(true),G=0x66717a;b.box(0,0,.70,.735,1.15,.68,0xd2bb98,K.wood);b.cyl(0,0,.03,.70,.035,.035,G,K.metal,0,8,0);for(const a of [.55,-.55])b.box(0,0,0,.035,.95,.06,G,K.metal,0,a,31);b.box(0,0,.735,.955,.24,.10,0x1f3b33,0,0,0,31);return b.geometry()}
+// 丸椅子。生成り色の丸い座、開いた木の脚4本と横木。
+function stool(mobile){const b=builder(true),n=mobile?8:12;b.cyl(0,0,.425,.475,.155,.165,0xe9dfc9,K.cloth,0,n,1);b.cyl(0,0,.405,.425,.14,.15,0xb07a45,K.wood,0,n,2)
+  for(let i=0;i<4;i++){const a=i*Math.PI/2+Math.PI/4;b.rod([Math.cos(a)*.10,.41,Math.sin(a)*.10],[Math.cos(a)*.165,0,Math.sin(a)*.165],.017,0xb07a45,K.wood,1,mobile?3:4);if(!mobile&&i<2)b.rod([Math.cos(a)*.14,.17+i*.02,Math.sin(a)*.14],[-Math.cos(a)*.14,.17+i*.02,-Math.sin(a)*.14],.012,0xa56f3d,K.wood,1,4)}return b.geometry()}
 export function furniture(solid,mobile){
   const out=[],add=(g,n,name)=>{const m=new T.InstancedMesh(g,solid,n);m.name='西市場 '+name;m.frustumCulled=false;out.push(m);return m},c=new T.Color(),raw=v=>c.setRGB((v>>16&255)/255,(v>>8&255)/255,(v&255)/255)
   const R=add(disc(),rounds.length,'丸卓'),Q=add(plate(),squares.length,'角卓'),F=add(foot(),rounds.length+squares.length,'卓の脚')
@@ -58,5 +63,8 @@ export function furniture(solid,mobile){
     for(const k of [0,1]){fine[k].count=n[k];rough[k].count=f[k];fine[k].instanceMatrix.needsUpdate=rough[k].instanceMatrix.needsUpdate=true}
   }
   sort(0,-40,false)
-  return {meshes:out,sort,dispose:()=>out.forEach(m=>m.dispose()),kegs:list.length,chairs:count}
+  // うどん店。動かないため、向きと位置は一度だけ決める。
+  const D=add(bench(),udonTables.length,'うどん店の机'),O=add(stool(mobile),udonStools.length,'うどん店の丸椅子');udonTables.forEach(([s,t],i)=>D.setMatrixAt(i,place(s,F1,t)));udonStools.forEach(([s,t],i)=>O.setMatrixAt(i,place(s+.02*Math.sin(i*3.1),F1,t+.03*Math.sin(i*1.7),i*.7)))
+  for(const m of [D,O]){m.computeBoundingSphere();m.frustumCulled=true}
+  return {meshes:out,udon:[D,O],sort,dispose:()=>out.forEach(m=>m.dispose()),kegs:list.length,chairs:count}
 }

@@ -11,12 +11,80 @@ import {batch} from './scenery.js'
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const origin=V(212.86933,0,-12.182596)
 const angle=Math.atan2(.8733853,-.4870299)
+
+// 形が分割されている吊り材を位置と上下端でまとめ、同じ棒の各面に同じ中心を渡す。
+// 構造や索引は変えない。版が違う場合は描画を従来どおりに戻す。
+export function franceCurtainCentres(geometry,indices,codes){
+ const p=geometry.getAttribute('position'),n=p?.count
+ if(n!==32070||indices.length!==26641*3||codes.length!==26641)return null
+ const parent=Int32Array.from({length:n},(_,i)=>i),used=new Uint8Array(n)
+ const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}
+ let faces=0
+ for(let j=0;j<codes.length;j++)if(codes[j]===4){
+  const a=indices[j*3],b=indices[j*3+1],c=indices[j*3+2],x=find(a),y=find(b),z=find(c)
+  parent[y]=x;parent[z]=x;used[a]=used[b]=used[c]=1;faces++
+ }
+ if(faces!==3304)return null
+ for(let j=0;j<codes.length;j++)if(codes[j]!==4){
+  if(used[indices[j*3]]||used[indices[j*3+1]]||used[indices[j*3+2]])return null
+ }
+ const parts=new Map()
+ for(let i=0;i<n;i++)if(used[i]){const r=find(i);if(!parts.has(r))parts.set(r,[]);parts.get(r).push(i)}
+ const items=[]
+ for(const ids of parts.values()){
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+  for(const i of ids){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z);x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z)}
+  if(y1-y0>.5&&Math.max(x1-x0,z1-z0)<.14)items.push({ids,x0,y0,z0,x1,y1,z1})
+ }
+ if(items.length!==308)return null
+ const roots=Int32Array.from({length:items.length},(_,i)=>i)
+ const root=i=>{while(roots[i]!==i){roots[i]=roots[roots[i]];i=roots[i]}return i}
+ for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+  const a=items[i],b=items[j],dx=(a.x0+a.x1-b.x0-b.x1)*.5,dz=(a.z0+a.z1-b.z0-b.z1)*.5
+  if(Math.hypot(dx,dz)<.08&&Math.abs((a.y1-a.y0)-(b.y1-b.y0))<.2&&Math.abs(a.y0+a.y1-b.y0-b.y1)<.4)roots[root(j)]=root(i)
+ }
+ const groups=new Map()
+ for(let i=0;i<items.length;i++){const r=root(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(items[i])}
+ if(groups.size!==118)return null
+ const out=new Float32Array(n*4)
+ for(const group of groups.values()){
+  const x0=Math.min(...group.map(a=>a.x0)),x1=Math.max(...group.map(a=>a.x1)),z0=Math.min(...group.map(a=>a.z0)),z1=Math.max(...group.map(a=>a.z1))
+  if(Math.max(x1-x0,z1-z0)>.11)return null
+  for(const a of group)for(const i of a.ids)out.set([(x0+x1)*.5,(z0+z1)*.5,(x1-x0)*.5,(z1-z0)*.5],i*4)
+ }
+ return out
+}
+
+const curtainVertex='attribute vec4 slatCentre;\nuniform vec2 slatViewport;\nvarying float slatAcross,slatHalf;\n'+vert.replace(
+ '  gl_Position=projectionMatrix*viewMatrix*world;',`  gl_Position=projectionMatrix*viewMatrix*world;
+  slatAcross=0.;slatHalf=2.;
+  if(slatCentre.w>0.){
+   vec3 mid=vec3(slatCentre.x,position.y,slatCentre.y);
+   vec4 C=projectionMatrix*viewMatrix*modelMatrix*vec4(mid,1.);
+   vec4 X=projectionMatrix*viewMatrix*modelMatrix*vec4(mid+vec3(slatCentre.z,0.,0.),1.);
+   vec4 Z=projectionMatrix*viewMatrix*modelMatrix*vec4(mid+vec3(0.,0.,slatCentre.w),1.);
+   vec4 Y=projectionMatrix*viewMatrix*modelMatrix*vec4(mid+vec3(0.,1.,0.),1.);
+   if(slatViewport.x>=1.&&slatViewport.y>=1.&&min(min(C.w,X.w),min(Z.w,Y.w))>.15&&gl_Position.w>.15){
+    vec2 up=(Y.xy/Y.w-C.xy/C.w)*slatViewport;
+    vec2 across=normalize(vec2(-up.y,up.x)+vec2(.000001,0.));
+    // 吊り材は円に近い断面。矩形の外接幅を使うと斜めから過大に太く見える。
+    float halfWidth=.5*length(vec2(dot((X.xy/X.w-C.xy/C.w)*slatViewport,across),dot((Z.xy/Z.w-C.xy/C.w)*slatViewport,across)));
+    float scale=1.+.5/max(.0001,halfWidth);
+    vec2 offset=.5*(gl_Position.xy/gl_Position.w-C.xy/C.w)*slatViewport;
+    float along=dot(offset,across);
+    slatAcross=along*scale;slatHalf=halfWidth;
+    offset+=across*along*(scale-1.);
+    gl_Position.xy=(C.xy/C.w+2.*offset/slatViewport)*gl_Position.w;
+   }
+  }`)
+const curtainAlpha='varying float slatAcross,slatHalf;\n'
 function hall(u,y,v){
   return V(u,y,v).applyAxisAngle(V(0,1,0),angle).add(origin)
 }
 const metal=`
 uniform float captureFloor;
 uniform highp samplerCube hallView;
+uniform float hallSize;
 uniform vec3 centre;
 const vec2 U0=vec2(-.4870299,-.8733853),V0=vec2(.8733853,-.4870299);
 const vec2 base=vec2(212.86933,-12.182596);
@@ -27,6 +95,11 @@ float stroke(float x,float halfSize){
  float dx=max(.0001,fwidth(x));
  float phase=abs(fract(x+.5)-.5);
  return clamp((halfSize-phase)/dx+.5,0.,1.)*min(1.,2.*halfSize/dx)*(1.-smoothstep(.22,.6,dx));
+}
+// 幅より細かい反射のうねりは、画素内で平均化される成分へ移す。
+float resolvedWave(float phase){
+ float width=abs(dFdx(phase))+abs(dFdy(phase));
+ return 1.-smoothstep(.5,3.141593,width);
 }
 vec3 colors(vec3 p){
   // 左の青、右の赤の壁灯に加えて吊り材を上下に走る光
@@ -63,7 +136,9 @@ void main(){
  float plates=stroke(p.y/.89,.0014);
  if(h>.64)plates=stroke(p.z/.905,.0034);
  vec3 side=normalize(cross(n,vec3(.00002,1.,.00004)));
- float bend=sin(u*5.67+.21*p.y)*.00235+.00091*cos(p.y*12.13+u)+.00037*cos(s*29.);
+ float waveA=u*5.67+.21*p.y,waveB=p.y*12.13+u,waveC=s*29.;
+ float bend=sin(waveA)*.00235*resolvedWave(waveA)
+   +.00091*cos(waveB)*resolvedWave(waveB)+.00037*cos(waveC)*resolvedWave(waveC);
  n=normalize(n+side*bend);
  vec3 r=reflect(-eye,n);
  vec3 offset=P-centre;
@@ -71,7 +146,10 @@ void main(){
  vec3 line=(box-offset)/mix(min(r,vec3(-.0001)),max(r,vec3(.0001)),step(vec3(0.),r));
  float walk=max(.12,min(line.x,min(line.y,line.z)));
  vec3 ray=normalize(offset+walk*r);
- vec3 bounce=textureLod(hallView,ray,.66+.67*fres+.51*h).rgb;
+ // 反射方向が画素内で大きく変わる面だけ、既存キューブのミップを使う。
+ float footprint=max(length(dFdx(ray)),length(dFdy(ray)))*hallSize;
+ float reflectionLod=max(.66+.67*fres+.51*h,log2(max(1.,footprint)));
+ vec3 bounce=textureLod(hallView,ray,reflectionLod).rgb;
  bounce/=1.+.48*max(max(bounce.r,bounce.g),bounce.b);
  bounce=mix(bounce,vec3(dot(bounce,vec3(.26,.53,.21))),.26);
  float glancing=1.-smoothstep(.08,.44,abs(r.y));
@@ -110,14 +188,16 @@ void main(){
  color=mix(vec3(.162,.132,.12),vec3(.031,.014,.029),on);
  #elif LAYER == 4
  vec3 tint=colors(p);
- float beat=pow(sat(sin(1.86*p.y+.714*p.x+1.674*p.z+time*2.68)),14.);
+ float beatPhase=1.86*p.y+.714*p.x+1.674*p.z+time*2.68;
+ float beat=mix(.10473633,pow(sat(sin(beatPhase)),14.),resolvedWave(beatPhase));
  // 吊り材の左右に既設の壁灯を映す。時系列は既存のまま。
  float axial=pow(sat(dot(n,eye)),6.);
  vec3 sideRay=reflect(-eye,n);
  float sideView=dot(sideRay.xz,U0);
  vec3 wallTint=mix(vec3(.108,.255,1.14),vec3(1.27,.122,.161),smoothstep(-.45,.45,sideView));
  float sideGloss=pow(abs(clamp(sideView,-1.,1.)),4.)*(1.-smoothstep(9.21,18.42,abs(sign(sideView)*9.21-p.x)));
- float sparkle=pow(sat(sin(.84*p.x+2.43*p.z-time*.548)),8.);
+ float sparklePhase=.84*p.x+2.43*p.z-time*.548;
+ float sparkle=mix(.13671875,pow(sat(sin(sparklePhase)),8.),resolvedWave(sparklePhase));
  float joints=stroke((p.y-.19)/.86,.006);
  // 昼、吊り材の反射に上下方向を反映。分節の小口では反射を抑える。
  vec3 glass=(.374+.169*axial+.514*fres)*vec3(.89,.889,.91);
@@ -374,10 +454,14 @@ export async function france(renderer,scene,light,mobile,film){
  const cube=new T.WebGLCubeRenderTarget(mobile?256:film?1024:512,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,generateMipmaps:true,minFilter:T.LinearMipmapLinearFilter})
  const camera=new T.CubeCamera(.12,3200,cube)
  camera.position.copy(anchor)
- const uniforms={...light.uniforms,hallView:wrap(cube.texture),centre:wrap(anchor)}
+ const uniforms={...light.uniforms,hallView:wrap(cube.texture),hallSize:wrap(cube.width),centre:wrap(anchor)}
+ const slatViewport=new T.Vector2(1,1),viewport=new T.Vector4()
  const panels=Array.from({length:11},(_,i)=>new T.ShaderMaterial({
-   defines:{LAYER:i+1},uniforms,side:T.DoubleSide,vertexShader:vert,fragmentShader:varying+air+metal
+   defines:{LAYER:i+1},uniforms:i===3?{...uniforms,slatViewport:wrap(slatViewport)}:uniforms,side:T.DoubleSide,
+   vertexShader:i===3?curtainVertex:vert,
+   fragmentShader:i===3?curtainAlpha+varying+air+metal.replace(' gl_FragColor=vec4(haze(max(color,vec3(.001)),P),alpha);',' alpha*=pow(clamp(min(2.*slatHalf,slatHalf+.5-abs(slatAcross)),0.,1.),.76);\n gl_FragColor=vec4(haze(max(color,vec3(.001)),P),alpha);'):varying+air+metal
  }))
+ panels[3].defaultAttributeValues.slatCentre=[0,0,0,0]
  for(const i of [3,10]){
    panels[i].transparent=true
    panels[i].depthWrite=false
@@ -401,6 +485,14 @@ export async function france(renderer,scene,light,mobile,film){
    const obj=hi.find(m=>m.userData.label==='3-47-0')
    const mesh=obj.geometry,idx=mesh.index.array
    if(idx.length!==data.n*3)throw Error('フランス館の部材索引を再作成してください')
+   const centres=franceCurtainCentres(mesh,idx,cel)
+   if(centres)mesh.setAttribute('slatCentre',new T.BufferAttribute(centres,4))
+   const previous=obj.onBeforeRender
+   obj.onBeforeRender=function(renderer,...args){
+     previous?.call(this,renderer,...args)
+     if(renderer.getCurrentViewport){renderer.getCurrentViewport(viewport);slatViewport.set(viewport.z,viewport.w)}
+     else{const target=renderer.getRenderTarget();if(target)slatViewport.set(target.width,target.height);else renderer.getDrawingBufferSize(slatViewport)}
+   }
    const groups=Array.from({length:panels.length+1},()=>[])
    for(let j=0;j<data.n;j++)groups[cel[j]].push(idx[j*3],idx[j*3+1],idx[j*3+2])
    extent.makeEmpty()

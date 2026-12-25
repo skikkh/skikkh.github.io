@@ -1,7 +1,7 @@
 // P01 アイルランド館の館内。順路は 楕円I（自然）→ 楕円II（工芸）→ 葉形の通路 → 楕円III（映像と演奏）→ 西の扉。
 // 平面は第166回の外壁の断面、公式冊子58〜74頁の三つの楕円、会期中の来場写真の透視から求めた。
 import * as T from './lib/three.module.min.js'
-import {FLOOR,LINING,HALF,lime,one,two,three,arcs,solid,interior,kind,entry,exit,passages,doorSpan,exitSpan} from './hall-p01-kit.js'
+import {FLOOR,LINING,HALF,LIFT,lime,one,two,three,arcs,solid,interior,kind,entry,exit,passages,doorSpan,exitSpan} from './hall-p01-kit.js'
 import {habitat,habitatLamps} from './hall-p01-habitat.js'
 import {craft,craftLamps,backstage} from './hall-p01-craft.js'
 import {printSheet} from './hall-p01-print.js'
@@ -317,8 +317,9 @@ export function installHall({meshes,light,mobile}){
    {p:[252.2,7.2,-125.2],t:[252.0,.1,-125.2],inner:24,outer:52,c:[17,14.6,10.6],hidden:1}
   ]
   add(first.mesh('P01 アイルランド館・自然の楕円と葉形の通路',interior(light,{lamps:[...habitatLamps,...leaf],ambient:[.022,.026,.027],
-   door:{p:[265.55,1.35,-127.70],n:[.693,.05,-.721]},glow:{p:[262.1,2.95,-125.4],c:[.030,.105,.082]}})))
-  add(second.mesh('P01 アイルランド館・工芸の楕円',interior(light,{lamps:craftLamps,ambient:[.017,.018,.021]})))
+   door:{p:[265.55,1.35,-127.70],n:[.693,.05,-.721]},glow:{p:[262.1,2.95,-125.4],c:[.030,.105,.082]},
+   lift:LIFT,inside:one,outside:three})))
+  add(second.mesh('P01 アイルランド館・工芸の楕円',interior(light,{lamps:craftLamps,ambient:[.017,.018,.021],lift:LIFT})))
   add(stage.mesh('P01 アイルランド館・映像と演奏の楕円',interior(light,{lamps:theatreLamps,ambient:[.022,.021,.027],
    door:{p:[246.35,1.40,-121.25],n:[-.973,.05,-.23]},glow:{p:[252.9,2.9,-112.6],c:[.165,.118,.150]},
    screen:{x:three.x,z:three.z,a:three.a-.42,b:three.b-.42,c:three.c,s:three.s,...screenSpan()}})))

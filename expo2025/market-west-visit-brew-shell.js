@@ -1,11 +1,11 @@
 // 隣棟の外側。既存の躯体から塞いだ面だけを外し、2階の外廊下・軒天・手すり・窓と戸・看板と、1階の店先の奥行きを作る。
 // 外階段、1階の庇、北面、屋外の日傘と卓は触らない。
 import * as T from './lib/three.module.min.js'
-import {world,F2} from './market-west-visit-plan.js'
-import {FD,TOP,PITCH,MID,BAND,flight,walk,walkFloor,slope,doors,porch,fin} from './market-west-visit-brew-plan.js'
+import {world,F1,F2} from './market-west-visit-plan.js'
+import {FD,TOP,PITCH,MID,BAND,flight,walk,walkFloor,slope,doors,porch,fin,udon} from './market-west-visit-brew-plan.js'
 import {names,drop,fromWorld,fromLocal,sash,leafDoor} from './market-west-visit-deck.js'
 import {K} from './market-west-visit-kit.js'
-const RAILS=0xaab2b7,DARK=0x35363c,FRAME=0x77767a,ROOF=11.33
+const RAILS=0xaab2b7,DARK=0x35363c,FRAME=0x77767a,BRONZE=0x8f8078,ROOF=11.33
 const near=(a,b,e=.04)=>Math.abs(a-b)<e
 // 躯体の前面と側面。[面の軸, 位置, もう一方の軸の下限・上限]。
 const planes=[[2,-16.23,-9.6,8.46],[2,-21.43,-18.66,-9.54],[2,-10.775,8.4,26.3],[0,8.43,-16.26,-10.72],[0,-9.565,-21.46,-16.2],[0,26.285,-10.8,-5.38]]
@@ -13,21 +13,22 @@ export function openBrew(meshes){
   const block=meshes.find(m=>m.userData?.label===names.block),baked=meshes.find(m=>m.name===names.baked),out={},keep=[]
   out.block=drop(block,fromWorld,(a,b)=>planes.some(([k,v,l,h],i)=>{const o=2-k;return near(a[k],v)&&near(b[k],v)&&a[o]>l&&b[o]<h&&(b[1]>4.65||i>1)}))
   // 2階の平らな窓・柱・手すりの絵を外す。1階の絵は同じ画像のまま、明るさの違う材質へ移す。
+  // C棟の1階（s 8.45〜26.4）は店内を実体で作るため、絵を残さない。
   const uv=baked?.geometry.attributes.uv,p=baked?.geometry.attributes.position
-  if(p)for(let j=0;j<p.count;j+=3){const q=[0,1,2].map(k=>fromLocal(p.getX(j+k),p.getY(j+k),p.getZ(j+k)));if(q.every(v=>v[0]>-18.7&&v[0]<26.4&&v[1]<3.4)&&(q[0][1]!==q[1][1]||q[0][1]!==q[2][1]))keep.push(...q.map((v,k)=>[...world(...v),uv.getX(j+k),uv.getY(j+k)]))}
+  if(p)for(let j=0;j<p.count;j+=3){const q=[0,1,2].map(k=>fromLocal(p.getX(j+k),p.getY(j+k),p.getZ(j+k)));if(q.every(v=>v[0]>-18.7&&v[0]<8.45&&v[1]<3.4)&&(q[0][1]!==q[1][1]||q[0][1]!==q[2][1]))keep.push(...q.map((v,k)=>[...world(...v),uv.getX(j+k),uv.getY(j+k)]))}
   // 折返しの手すりの絵は、壁から18cm外に描かれている。
   out.baked=drop(baked,fromLocal,(a,b)=>a[0]>-18.75&&(a[1]>5.3&&b[0]<26.6||b[1]<3.4&&b[0]<26.4))
   const g=new T.BufferGeometry(),flat=keep.flatMap(v=>v.slice(0,3))
   g.setAttribute('position',new T.Float32BufferAttribute(flat,3));g.setAttribute('uv',new T.Float32BufferAttribute(keep.flatMap(v=>v.slice(3)),2));g.computeVertexNormals();g.computeBoundingSphere()
   return {counts:out,front:g,tex:baked?.material.uniforms?.tex?.value??null}
 }
-export function brewShell(ext,room,glass,p,A,Z,mobile){
+export function brewShell(ext,room,glass,p,A,Z,U,mobile){
   // 上の箱、2階の床の小口。外から見て左→右。
   const faces=[[[-18.64,-21.43],[-9.58,-21.43]],[[-9.565,-21.43],[-9.565,-16.23]],[[-9.58,-16.23],[8.42,-16.23]],[[8.43,-16.23],[8.43,-10.77]],[[8.42,-10.77],[26.3,-10.77]],[[26.29,-10.77],[26.29,-5.42]]]
   faces.forEach(([a,b],i)=>{
     ext.folded(a,b,TOP-.02,ROOF);ext.wall(a,b,TOP-.05,TOP+.03,.05,0x2f3036)
     // 階段の上端は、床の小口を段の高さで止める。側面と C棟の前面は、下の壁も合わせて作り直す。
-    ext.folded(a,b,i===0||i===2?4.55:-.02,FD-.03);if(i!==5&&i!==3)ext.wall(a,b,FD-.05,FD+.035,.15,DARK)
+    ext.folded(a,b,i===0||i===2?4.55:i>3?udon.top+.05:-.02,FD-.03);if(i!==5&&i!==3)ext.wall(a,b,FD-.05,FD+.035,.15,DARK)
   })
   for(const [a,b] of [[-16.23,flight.t0-.02],[flight.t1+.02,-10.77]])ext.wall([8.4,a],[8.4,b],FD-.05,FD+.035,.15,DARK)
   ext.wall([26.27,-10.77],[26.27,slope.t0],FD-.05,FD+.035,.15,DARK)
@@ -72,6 +73,7 @@ export function brewShell(ext,room,glass,p,A,Z,mobile){
   }
   signs(room,p,A,Z)
   storefronts(ext)
+  udonFront(ext,glass,U.press,U)
 }
 // 窓の上段と下段の掲示。番号は D棟の東の角から数える。
 function signs(room,p,A,Z){
@@ -97,13 +99,33 @@ function signs(room,p,A,Z){
 // 1階の店先。既存の絵と同じ窓割りに、方立・無目・戸の枠・足元を実際の奥行きで足す。
 function storefronts(ext){
   const M=0x7c7a7e
-  for(const [l,r,z,n,door] of [[8.49,26.22,-10.84,18,5],[-9.5,8.36,-16.29,18,11],[-18.59,-9.64,-21.49,9,6]]){
+  for(const [l,r,z,n,door] of [[-9.5,8.36,-16.29,18,11],[-18.59,-9.64,-21.49,9,6]]){
     const w=(r-l)/n,f=z-.03
     for(let j=0;j<=n;j++){if(j===door+1)continue;const d=j===door||j===door+2;ext.box(l+j*w,f,.1,3.34,d?.09:.055,.11,M)}
     for(const y of [2.66,3.30])ext.box((l+r)/2,f+.005,y,y+.055,r-l,.10,M)
     const a=l+door*w,b=a+2*w,c=(a+b)/2;ext.box((l+a)/2,f+.01,-.02,.16,a-l,.13,DARK);ext.box((b+r)/2,f+.01,-.02,.16,r-b,.13,DARK)
     ext.box(c,f,.02,2.66,.06,.08,M);ext.box(c,f-.05,-.02,.03,b-a,.3,0x9a9b9b);for(const x of [c-.12,c+.12])ext.line([[x,.95,f-.03],[x,.98,f-.10],[x,1.5,f-.10],[x,1.53,f-.03]],.013,0xc5c9cb,0,0,6)
   }
+}
+// C棟の1階、つくもうどん EXPRESS の窓と戸口。窓割りは既存の正面の絵と同じ18区画・5区画、高さは隣の「京の小路」と同じ。
+// 右寄りの2区画が開いた戸口、階段の裏の2区画と東の折返しの2区画は閉じた戸。
+function udonFront(ext,glass,p,U){
+  const {l,r,t,n,turn,top,door:d,shut:q}=udon,w=(r-l)/n,e=26.28,span=(turn-t)/5,H=top-F1
+  const opt={top:H,rail:2.32,sill:.12,out:.07,back:.06,col:BRONZE},marks=Array.from({length:n+1},(_,i)=>i*w)
+  sash(ext,glass,[l,t],[r,t],F1,marks,{...opt,gates:[[q.l-l,q.r-l],[d.l-l,d.r-l]]})
+  sash(ext,glass,[e,t],[e,turn],F1,[0,1,2,3,4,5].map(i=>i*span),{...opt,gates:[[3*span,5*span]]})
+  const shut=(a,c,at)=>{for(const [x,k] of [[a+.03,0],[c-.03,1]])leafDoor(ext,glass,at(x),(at===east?Math.PI/2:0)+k*Math.PI,(c-a)/2-.03,F1+.015,F1+2.27,BRONZE)},south=u=>[u,t],east=u=>[e,u]
+  shut(q.l,q.r,south);shut(t+3*span,turn,east)
+  leafDoor(ext,glass,[d.l+.035,t+.07],Math.PI/2,.93,F1+.015,F1+2.27,BRONZE);leafDoor(ext,glass,[d.r-.035,t+.07],Math.PI/2,.93,F1+.015,F1+2.27,BRONZE)
+  // 足元と、窓の上の水切り。戸口は段差のない敷居。
+  for(const [x,y] of [[l-.05,d.l],[d.r,e]])ext.box((x+y)/2,t-.03,-.02,F1+.03,y-x,.1,DARK);ext.box(e+.03,(t+turn)/2,-.02,F1+.03,.1,turn-t,DARK);ext.box(d.m,t-.02,-.01,F1+.004,d.r-d.l,.2,0x9a9b9b)
+  ext.box((l+e)/2,-10.79,top,top+.05,e-l+.1,.12,DARK);ext.box(e+.01,(t+turn)/2,top,top+.05,.12,turn-t+.1,DARK);ext.box(8.455,t,-.02,top+.05,.08,.14,0x5b5c62);ext.box(e,t,-.02,top+.05,.12,.12,BRONZE);ext.box(e,turn+.02,-.02,top+.05,.12,.08,BRONZE)
+  // 欄間の赤い札。外からは左から「つくも」「うどん」「EXPRESS」、店内からは裏返しに透ける。
+  U.lintel.forEach((k,i)=>p.hang(k,[e,t+i*span+.09],[e,t+(i+1)*span-.09],F1+2.40,F1+2.90,-.004,.12))
+  // 戸口の左の品書き。両面から読める。階段の下のピザの写真は、既存の絵と同じ位置に描き直す。
+  p.both(U.menu,[d.l-.90,t+.03],[d.l-.07,t+.03],F1+.16,F1+1.72,.004,.14)
+  for(let j=0;j<6;j++){const a=l+(.74+j)*w;p.both(U.slices[j],[a,t+.03],[a+w*.95,t+.03],.35,1.52,.004,.12)}
+  for(const [x,h] of [[d.l-.34,1.72],[d.r+.42,1.70]])p.both(U.notice,[x-.21,t+.035],[x+.21,t+.035],F1+h,F1+h+.30,.004,.1)
 }
 // 店先から地面と庇の裏へ漏れる光。夜だけ加算する。
 export function leaks(){

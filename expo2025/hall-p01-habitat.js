@@ -26,16 +26,16 @@ const rounds=[
 ].map(v=>({...v,...onWall(v.z)}))
 
 const lamp=(p,t,c,inner=11,outer=24,hidden)=>({p,t,c,inner,outer,hidden})
-const warm=(k)=>[k,k*.90,k*.70],plain=k=>[k,k*.965,k*.88]
+const warm=(k)=>[k,k*.85,k*.60],plain=k=>[k,k*.965,k*.88]
 export const habitatLamps=[
- lamp(spot(.78,3.0,1.45),spot(.78,1.62,.10),plain(4.6),8,25),
+ lamp(spot(.78,3.0,1.45),spot(.78,1.62,.10),plain(8.4),8,25),
  lamp(spot(2.35,3.0,1.55),spot(2.35,1.55,.40),plain(3.6),13,36),
  lamp(spot(2.45,3.0,-1.7),spot(2.45,1.62,-.10),plain(5.6),13,28),
  lamp(spot(1.05,3.0,-1.7),spot(1.05,1.62,-.10),plain(5.6),13,28),
- lamp([265.2,2.98,-122.9],[264.45,.9,-121.4],warm(8.8),10,29),
- lamp([262.7,2.98,-121.7],[264.05,.95,-120.9],warm(7.4),10,28),
- lamp([265.3,2.98,-118.9],[264.15,1.1,-119.7],warm(8.6),10,29),
- lamp([262.1,2.98,-118.2],[263.35,1.15,-119.6],warm(7.4),10,28),
+ lamp([265.2,2.98,-122.9],[264.45,.9,-121.4],warm(11.4),10,29),
+ lamp([262.7,2.98,-121.7],[264.05,.95,-120.9],warm(9.6),10,28),
+ lamp([265.3,2.98,-118.9],[264.15,1.1,-119.7],warm(11.2),10,29),
+ lamp([262.1,2.98,-118.2],[263.35,1.15,-119.6],warm(9.6),10,28),
  lamp([264.7,2.98,-120.3],[263.55,1.95,-119.6],warm(6.0),14,30),
  lamp([264.4,2.98,-120.7],[rounds[2].x,1.45,rounds[2].z],warm(9.0),12,24),
  lamp([264.0,2.98,-119.9],[rounds[1].x,2.0,rounds[1].z],warm(6.6),10,20),
@@ -94,20 +94,20 @@ function path(k,points,rings){
 export {path}
 
 function title(k,print,top){
- const H=2.80,green=[.014,.112,.052],panel=(u,y,o,w,h,d,c,code=0)=>k.box(spot(u,y,o),[w,h,d],c,code,yaw)
+ const H=2.80,green=[.006,.050,.024],box=[.070,.205,.030],panel=(u,y,o,w,h,d,c,code=0)=>k.box(spot(u,y,o),[w,h,d],c,code,yaw)
  const face=(u0,u1,y0,y1,o,c,code=0)=>k.face([spot(u0,y0,o),spot(u1,y0,o),spot(u1,y1,o),spot(u0,y1,o)],c,code)
- face(0,SPAN,FLOOR,FLOOR+H,.08,green);face(0,SPAN,FLOOR,FLOOR+H,-.08,[.046,.044,.045])
+ face(0,SPAN,FLOOR,FLOOR+H,.08,green);face(0,SPAN,FLOOR,FLOOR+H,-.08,[.027,.0258,.0264])
  for(const u of [0,SPAN])k.face([spot(u,FLOOR,-.08),spot(u,FLOOR,.08),spot(u,FLOOR+H,.08),spot(u,FLOOR+H,-.08)],lime)
  k.face([spot(0,FLOOR+H,-.08),spot(SPAN,FLOOR+H,-.08),spot(SPAN,FLOOR+H,.08),spot(0,FLOOR+H,.08)],[.03,.05,.03])
- panel(2.36,FLOOR+1.17,.22,1.60,2.34,.28,lime)
+ panel(2.36,FLOOR+1.17,.22,1.60,2.34,.28,box)
  for(const u of [.22,1.10,2.08,2.98])panel(u,(FLOOR+H+top)/2,-.02,.055,top-FLOOR-H,.055,[.013,.013,.015])
  // 館名の上の輪。真円ではなく、屋外の彫刻と同じ緩い歪みを持つ。
  const c=.76,cy=FLOOR+2.12,wave=(t,r,m)=>r*(1+.055*Math.cos(2*t+.7)+.030*Math.cos(3*t-.4+m)),n=60
  const edge=(r,o,m,dx=0)=>Array.from({length:n+1},(_,i)=>{const t=i*2*Math.PI/n,q=wave(t,r,m);return spot(c+dx-q*Math.cos(t),cy+q*Math.sin(t)*1.03,o)})
- const rose=[.46,.255,.165]
+ const rose=[.27,.155,.105]
  k.ribbon(edge(.215,.135,0),edge(.150,.135,1.1),rose,kind.matte);k.ribbon(edge(.215,.095,0),edge(.215,.135,0),rose);k.ribbon(edge(.150,.095,1.1),edge(.150,.135,1.1),rose)
  const dot=(r,o)=>Array.from({length:n+1},(_,i)=>{const t=i*2*Math.PI/n;return spot(c-r*(1+.02*Math.cos(2*t))*Math.cos(t),FLOOR+1.19+r*Math.sin(t),o)})
- const leaf=[.075,.42,.105],mid=spot(c,FLOOR+1.19,.125)
+ const leaf=[.048,.215,.066],mid=spot(c,FLOOR+1.19,.125)
  k.ribbon(dot(.205,.095),dot(.205,.125),leaf);k.ribbon(dot(.205,.125),dot(.0001,.125),leaf)
  const nrm=[front[0],0,front[1]],back=[-front[0],0,-front[1]]
  print.letters('name',spot(c,FLOOR+1.655,.098),nrm,.70,.43,7,.0045)

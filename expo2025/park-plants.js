@@ -1,7 +1,7 @@
 import {buildVenueNormals} from './normal-fast.js'
-import {innerGrove} from './wind-inner.js'
-import {southGrove} from './wind-south.js'
-import {windGrove} from './wind-bed.js'
+import {stoneStems} from './wind-inner.js'
+import {southStems} from './wind-south.js'
+import {windStems} from './wind-bed.js'
 import {islandStems} from './ntt-island.js'
 import {playStock} from './playground-stems.js'
 import {clumpStems} from './woods-clump.js'
@@ -109,20 +109,8 @@ export function measuredPlants(T,scene,mat){
    const tint=.6+.12*(((n*.618034)%1)-.5)
    plant(scene,{x,y,z,name,seed:id||(n?5456:5395),tree:()=>stemOf(id,code,row),trim:trimOf(id),dry,warm:Math.min(.95,Math.max(.1,(tint+.176-.434*dry)/1.01))})
  }
- const stood=new Set()
- // 足元の草、低い枝葉、支柱、盛った土だけを作る。株の節を共通の描画へ移した風の広場の3群には空の形を返す。
- function shape(n,code,far,wind=null){
-   if(wind){
-     if(!stood.has(n)){
-       stood.add(n)
-       stand(n,wind[3],code,wind,wind[0],0,wind[1],'風の広場・実測の木 '+n)
-     }
-     const g=new T.BufferGeometry()
-     g.setAttribute('position',new T.BufferAttribute(new Float32Array(0),3))
-     g.setIndex(new T.BufferAttribute(new Uint16Array(0),1))
-     g.boundingSphere=new T.Sphere(new T.Vector3(),0)
-     return g
-   }
+ // ここでは足元の草、低い枝葉、支柱、盛った土だけを扱う。
+ function shape(n,code,far){
    const row=n>=trees.length?allStems[n-trees.length]:null,plot=row?row[7]:openPlots[n-2],id=row?row[3]:trees[n][3]
    // 先行の株数が異なる場合もこの3株の下草の並びを保つ。
    if(id===5448||id===5450||id===5451)n=id
@@ -444,8 +432,10 @@ export function measuredPlants(T,scene,mat){
  })
  scratch=null
  indexSpace=null
- const insideStone=innerGrove(T,scene,mat,shape)
- const low=southGrove(T,scene,mat,shape)
- const wind=windGrove(T,scene,mat,shape)
- return p=>{for(let j=0;j<list.length;j++)list[j](p);wind(p);low(p);insideStone(p)}
+ // 風の広場の25株。従来は250〜300mに入るまで未登録だった。
+ // 空メッシュを作らず、元の登録番号・順序で他の株と同時に骨格だけを準備する。
+ for(const [rows,first] of [[windStems,26201],[southStems,27001],[stoneStems,25701]]){
+   rows.forEach((row,i)=>stand(first+i,row[3],row[2],row,row[0],0,row[1],'風の広場・実測の木 '+(first+i)))
+ }
+ return p=>{for(let j=0;j<list.length;j++)list[j](p)}
 }

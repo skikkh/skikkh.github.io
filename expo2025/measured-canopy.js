@@ -3,7 +3,6 @@
 // 節の位置・太さは会期測量。実測のない株は従来の3種の枝組みを、8方向の張りと樹高に合わせて同じ節の形にする。
 // 葉の量・向き・形は描画近似で、樹種の同定ではない。
 import * as T from './lib/three.module.min.js'
-import {shoot} from './twig.js'
 
 export const JOINTS=42,TIPS=24,STEMS=JOINTS-TIPS,LINE=28
 const tau=2*Math.PI
@@ -332,7 +331,12 @@ export function woodGeometry(tree,slot,base,depth){
   // 測点の細かな折れだけを均す。分岐と両端は動かさない。
   // 比較株は、葉枝を付けた節を動かさずに補間済み。
   const at=tree.summer?xyz:xyz.slice()
-  if(!tree.summer)for(let i=0;i<n;i++)if(kids[i]===1&&parent[i]>=0)for(let k=0;k<3;k++)at[3*i+k]=.7*xyz[3*i+k]+.15*(xyz[3*parent[i]+k]+xyz[3*first[i]+k])
+  if(!tree.summer)for(let i=0;i<n;i++)if(kids[i]===1&&parent[i]>=0){
+    // sprigs が葉枝を付ける線分の両端を守る。木の側だけを均すと葉柄が浮く。
+    const c=first[i]
+    if(r[i]<=.0085||r[c]<=.0085||!kids[c])continue
+    for(let k=0;k<3;k++)at[3*i+k]=.7*xyz[3*i+k]+.15*(xyz[3*parent[i]+k]+xyz[3*c+k])
+  }
   const chains=[],stack=[]
   for(let i=n-1;i>=0;i--)if(parent[i]<0)stack.push([-1,i])
   while(stack.length){
@@ -457,6 +461,8 @@ float staged(float tone,float x){
  float t=.57*fract(tone*23.117+.41);
  return smoothstep(t,t+.43,x);
 }
+// 区画到着後の夏の葉。房ごとの時間差は残し、短い区間だけで一斉に変わるのを抑える。
+float unfurl(float tone,float x){return mix(x,staged(tone,x),.35);}
 vec3 across(vec3 d){return normalize(cross(d,abs(d.y)>.85?vec3(1.,0.,0.):vec3(0.,1.,0.)));}
 void gone(){gl_Position=vec4(2.,0.,0.,1.);}
 void finish(vec3 at){P=at;gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);}
@@ -464,9 +470,10 @@ void finish(vec3 at){P=at;gl_Position=projectionMatrix*viewMatrix*vec4(at,1.);}
 // 近景の枝先の向き。基準の軸は風で動く前の枝から選び、揺れる間に葉の面が裏返らないようにする。
 const twig=`
 attribute vec4 root,apex;
-float close(vec3 at,float tone,float fade){
- float f=staged(tone,(distance(at,viewer)-limits[0].x)/(limits[0].y-limits[0].x));
- return max(f,1.-staged(tone,clamp(fade-1.,0.,1.)));
+// 葉と房で同じ割合を使う。読込からの時間で葉を別の形に取り替えない。
+float folded(vec3 at,float tone){
+ float t=(distance(at,viewer)-limits[0].x)/(limits[0].y-limits[0].x);
+ return smoothstep(0.,1.,t+.42*(tone-.5)*t*(1.-clamp(t,0.,1.)));
 }`
 const frameOf=`
  int slot=int(floor(root.w));
@@ -491,16 +498,13 @@ vec3 spot(uvec4 q){return vec3(q.xyz)*.001-32.;}
 void main(){
  if(seedData.x>2.1){
   ${frameOf}
-  float fade=min(1.,plot.w);
-  float seen=min(staged(tone,fade),close(root.xyz,tone,plot.w));
+  float seen=plot.w*folded(root.xyz,tone);
   if(seen<=0.){gone();return;}
   overlap=seen<1.?seen-1.:0.;
-  vec3 wide=limb.z>.5?up:side,n=limb.z>.5?-side:up;
-  float half_=size*.47;
-  vec3 at=mix(from,to,limb.y*1.06)+wide*limb.x*half_+n*half_*(limb.x==0.?.128:.047*limb.x*(1.-2.*limb.y));
-  N=n+wide*.43*limb.x+d*(limb.y-.38)*.65;
+  vec3 at=mix(from,to,position.z)+(side*position.x+up*position.y)*size;
+  N=side*limb.x+up*limb.y+d*limb.z;
   float above=at.y-plot.x;
-  leaf=vec4(2.,warm,dry,tone);
+  leaf=vec4(1.,warm,dry,tone);
   detail=vec4(seedData.zw,above*plot.y,above);
   finish(at);
   return;
@@ -511,10 +515,13 @@ void main(){
  if(k==j){gone();return;}
  uvec4 e=joint(k,row);
  bool wood=seedData.x<.5;
- float tone=wood?.5:.22+.66*fract(seedData.y+.618034*float(row)+.381966*float(j));
+ bool ordinary=foliageSeed.w>.5;
+ float tint=ordinary?.381966*limb.z+.23:seedData.y;
+ float tone=wood?.5:.22+.66*fract(tint+.618034*float(row)+.381966*float(j));
  overlap=foliageSeed.z;
  if(slot>=0){
-  overlap=staged(tone,min(1.,plots[slot].w));
+  // 根から枝先まで同じ割合。細密側の幹と同時に、画素ごとに補い合う。
+  overlap=(ordinary||wood)?plots[slot].w:unfurl(tone,plots[slot].w);
   if(overlap>=1.){gone();return;}
  }else if(overlap!=0.){
   vec2 band=limits[int(abs(overlap))-1];
@@ -543,16 +550,30 @@ void main(){
  }else{
   size*=.005;
   float turn=6.2831853*fract(.618034*float(row)+.754878*float(j)),c=cos(turn),s=sin(turn);
-  vec3 g=normalize(u*(facing.x*c-facing.y*s)+w*(facing.x*s+facing.y*c)+d*facing.z);
+  vec3 axis=facing;
+  float twist=position.y,off=position.z,spanScale=limb.y,width=size*limb.x;
+  if(ordinary){
+   // 全段で同じ測点から同じ向きに出る主な2房。中景ではその間の細枝だけを追加。
+   bool mainPair=limb.z<1.5;
+   if(mainPair){
+     float z=limb.z<.5?.76:-.095;
+     axis=vec3(normalize(facing.xy)*sqrt(1.-z*z),z);
+     width=size*.744;spanScale=1.39;off=.24;
+   }else{
+     width=size*.364;spanScale=.86;off=.28;
+   }
+   twist=6.2831853*fract(.723*float(j)+.381966*limb.z);
+  }
+  vec3 g=normalize(u*(axis.x*c-axis.y*s)+w*(axis.x*s+axis.y*c)+d*axis.z);
   vec3 p=across(g),v=cross(g,p);
-  float r=position.y+turn;
+  float r=twist+turn;
   vec3 side=p*cos(r)+v*sin(r),n=v*cos(r)-p*sin(r);
-  float t=seedData.z,x=seedData.w,width=size*limb.x;
-  at=to+g*size*(position.z+limb.y*(t-.5))+side*x*width+n*width*(x==0.?.128:.047*x*(1.-2.*t));
+  float t=seedData.z,x=seedData.w;
+  at=to+g*size*(off+spanScale*(t-.5))+side*x*width+n*width*(x==0.?.128:.047*x*(1.-2.*t));
   at.y=max(at.y,.1);
   N=n+side*.43*x+g*(t-.38)*.65;
  }
- leaf=vec4(seedData.x,foliageSeed.x,dry,tone);
+ leaf=vec4(ordinary&&!wood?1.25:seedData.x,foliageSeed.x,dry,tone);
  detail=vec4(seedData.z,seedData.w,at.y/stand.w,at.y);
  finish(stand.xyz+at);
 }`
@@ -560,12 +581,14 @@ void main(){
 const details=shared+twig+`
 attribute vec3 limb;
 attribute vec4 facing,seedData;
+varying float arrived;
 void main(){
+ arrived=1.;
  if(seedData.x<.1){
   int slot=int(seedData.w*255.+.5);
   vec4 plot=plots[slot];
   float dry=fract(plot.z),warm=floor(plot.z)/255.;
-  float seen=staged(.5,min(1.,plot.w));
+  float seen=plot.w;
   if(seen<=0.){gone();return;}
   overlap=seen<1.?seen-1.:0.;
   vec3 at=(modelMatrix*vec4(position,1.)).xyz;
@@ -580,7 +603,7 @@ void main(){
  ${frameOf}
  if(seedData.x>1.5){
   // 夏の葉枝。影も同じ頂点を使う。風は葉柄の付け根でゼロ、葉先に向かって強める。
-  float seen=staged(tone,min(1.,plot.w));
+  float seen=unfurl(tone,plot.w);
   if(seen<=0.){gone();return;}
   overlap=seen<1.?seen-1.:0.;
   vec3 at=mix(from,to,position.z)+(side*position.x+up*position.y)*size;
@@ -595,13 +618,16 @@ void main(){
   finish(at);
   return;
  }
- overlap=close(root.xyz,tone,plot.w);
- if(overlap>=1.){gone();return;}
- vec3 at=mix(from,to,position.z)+(side*position.x+up*position.y)*size+side*limb.x+up*limb.y+d*limb.z;
- if(seedData.x>.5)at.y+=seedData.z*.009*sin(time*2.7+at.x*1.81+at.z*1.024);
+ // 画素を [房, 個葉, 遠方骨格] の順に隙間なく割り当てる。
+ arrived=plot.w;
+ overlap=arrived*folded(root.xyz,tone);
+ if(overlap>=arrived){gone();return;}
+ vec3 at=mix(from,to,position.z)+(side*position.x+up*position.y)*size;
  N=side*facing.x+up*facing.y+d*facing.z;
+ bool blade=seedData.x>.5;
+ if(blade)at+=N*seedData.z*seedData.z*min(.006,.018*size)*sin(time*2.7+at.x*1.81+at.z*1.024+seedData.y*3.);
  float above=at.y-plot.x;
- leaf=vec4(seedData.x,warm,dry,tone+.24*(fract(seedData.y*51.)-.5));
+ leaf=vec4(blade?2.+seedData.x:-1.,warm,dry,blade?tone+.28*(seedData.y-.5):.47);
  detail=vec4(seedData.zw,above*plot.y,above);
  finish(at);
 }`
@@ -637,7 +663,7 @@ export function crownShape(level){
   for(let j=STEMS;j<JOINTS;j++)fan.forEach(([open,off,long,wide],i)=>{
     const a=2.39996*i+j*1.7,k=position.length/3,tone=rand(),twist=tau*rand()
     for(const [along,x]of flat?quad.slice(0,4):quad){
-      position.push(j,twist,off);limb.push(wide,long,0)
+      position.push(j,twist,off);limb.push(wide,long,i)
       facing.push(Math.sin(open)*Math.cos(a),Math.sin(open)*Math.sin(a),Math.cos(open));seed.push(2,tone,along,x)
     }
     for(const i of flat?[0,1,2,0,2,3]:sheet)index.push(k+i)
@@ -647,54 +673,121 @@ export function crownShape(level){
   g.userData.bounds=(a,k,s,i)=>{const h=a[k+3];s[i]=a[k];s[i+1]=a[k+1]+h*.5;s[i+2]=a[k+2];s[i+3]=Math.hypot(a[k+7],h*.5+.9)+.35}
   return g
 }
-export function sprayShape(){
-  const position=[],limb=[],seed=[],index=[]
-  for(let plane=0;plane<2;plane++){
-    const k=position.length/3
-    for(const [along,x]of quad){position.push(0,0,0);limb.push(x,along,plane);seed.push(2.25,.5,along,x)}
-    for(const i of sheet)index.push(k+i)
+// 共通の葉序。実測は節まで、節から出る小枝・葉は夏の広葉の近似。
+// 座標は葉枝の長さを1とした局所系。中距離の輪郭と近距離の個葉で同じ葉柄を使う。
+const breadth=.39,span=1.16
+const blades=Array.from({length:9},(_,i)=>{
+  const sign=i%2?-1:1
+  const angle=sign*(1.15-.052*i+.12*Math.sin(i*3.8))
+  return {foot:.058+.091*i+.014*Math.sin(i*4.4),u:Math.sin(angle),v:Math.cos(angle),
+    length:.355+.041*Math.sin(i*2.57+.4)-.058*(i/8)**4,
+    width:.087+.012*Math.cos(i*4.33),tone:.48+.31*Math.sin(1.81*i+.43)}
+})
+// 軸に沿った色・向き・被覆。1枚の葉の縁を閉じてから縮小する。外部画像は不要。
+export function shootField(){
+  const n=128,buf=new Uint8Array(n*n*4)
+  for(let j=0;j<n;j++)for(let i=0;i<n;i++){
+    const x=((i+.5)/n*2-1)*breadth,y=(j+.5)/n*span,k=(j*n+i)*4
+    if(y<=1&&Math.abs(x)<.011-.007*y)buf.set([255,18,128,128],k)
+    for(const b of blades){
+      const along=(x*b.u+(y-b.foot)*b.v)/b.length
+      if(along<0||along>1)continue
+      const side=(x*b.v-(y-b.foot)*b.u)/b.width,t=(along-.085)/.915
+      const width=Math.max(.045,4.14*t*(1-t)*(1.12-.25*t))
+      if(Math.abs(side)>width)continue
+      buf[k]=255
+      buf[k+1]=t<0?18:Math.round(255*(.21+.51*b.tone+.16*t))
+      buf[k+2]=Math.round(128+89*b.u-26*side)
+      buf[k+3]=Math.round(128+103*b.v)
+    }
   }
-  return assemble([['position',3,position],['limb',3,limb],['seedData',4,seed]],index)
+  const tex=new T.DataTexture(buf,n,n)
+  tex.generateMipmaps=true;tex.magFilter=T.LinearFilter;tex.minFilter=T.LinearMipmapLinearFilter
+  tex.needsUpdate=true
+  return tex
 }
-// 房と同じ二面に、twig.js の実際の葉形を並べる。房の側枝と同じ向きに開く。
-const LEAF=.82
-export function leafShape(){
-  const position=[],limb=[],facing=[],seed=[],index=[],choice=random(77846)
-  let turn=p=>p
-  function put(p,d,n,kind,tone,u,v=0,end,t=0){
-    const q=end?p.clone().lerp(end,t):p
-    // 葉身は、房の絵と同じ被覆になる大きさへ縮める。近づいて葉へ替わる所で樹冠を濃くしない。
-    const size=kind<.5?1:LEAF
-    for(const [a,w,k]of [[position,q,1],[limb,d,size],[facing,n,1]]){const [x,y,z]=turn([w.x,w.y,w.z]);a.push(x*k,y*k,z*k)}
-    facing.push(0)
-    // 0は幹のメッシュの印。小枝は樹皮として塗るが値を分ける。
-    seed.push(kind<.5?.25:kind,kind<.5?tone:t,u,v)
-    return position.length/3-1
-  }
-  const V=(x,y,z)=>new T.Vector3(x,y,z)
-  function wood(points,radii,sides,tone){
-    const ids=[0,2,points.length-1]
-    ids.forEach((i,row)=>{
-      const p=points[i],d=points[Math.min(i+1,points.length-1)].clone().sub(points[Math.max(0,i-1)]).normalize()
-      const u=d.clone().cross(V(0,1,0)).normalize(),w=d.clone().cross(u)
-      for(let j=0;j<=3;j++){
-        const n=u.clone().multiplyScalar(Math.cos(tau*j/3)).addScaledVector(w,Math.sin(tau*j/3))
-        const k=put(p,n.clone().multiplyScalar(radii[i]*.36),n,0,tone,j/3)
-        if(row&&j)index.push(k-5,k-1,k-4,k-4,k-1,k)
-      }
-    })
-  }
-  const parts=[[0,.02,1,0],[0,.24,.52,1],[1,.08,.5,-1],[1,.36,.48,1]]
-  for(const [plane,z,long,sign]of parts){
-    turn=plane?([x,y,z])=>[-y,x,z]:p=>p
-    const a=sign*(.98-.5*z),from=V(0,0,z),to=V(long*Math.sin(a),.03,sign?z+long*Math.cos(a):long)
-    shoot(from,to,choice,put,index,wood,.4,true)
-  }
-  const g=assemble([['position',3,position],['limb',3,limb],['facing',4,facing],['seedData',4,seed]],index)
-  // 葉枝1本の球。側枝と葉、風の揺れを含む。
+const vector=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
+// 主軸と2本の側軸。面の交差で十字を作らず、側軸は実際の分岐点で向きを変える。
+const shoots=[[0,0,0,1,1],[.24,2.16,.94,.74,.95],[.52,4.59,1.08,.63,.86]].map(([start,angle,open,length,width])=>{
+  const radial=vector(Math.cos(angle),Math.sin(angle),0)
+  const stem=radial.clone().multiplyScalar(Math.sin(open));stem.z=Math.cos(open)
+  const transverse=radial.clone().multiplyScalar(Math.cos(open));transverse.z=-Math.sin(open)
+  if(start)transverse.applyAxisAngle(stem,.66)
+  const normal=stem.clone().cross(transverse)
+  const at=(x,t,lift=0)=>vector(0,0,start).addScaledVector(stem,t*length)
+    .addScaledVector(transverse,x*width).addScaledVector(normal,lift*width)
+  return {at,normal,transverse,stem,width,length}
+})
+function shootGeometry(position,limb,facing,seed,index){
+  const cols=[['position',3,position],['limb',3,limb],['seedData',4,seed]]
+  if(facing)cols.push(['facing',4,facing])
+  const g=assemble(cols,index)
+  // 房まで絞ると複製用と境界球用に携帯で約1MB増える。視野判定は従来どおり個葉だけ。
+  if(!facing)return g
+  let extent=0
+  for(let i=0;i<position.length;i+=3)extent=Math.max(extent,Math.hypot(position[i],position[i+1],position[i+2]-.5))
+  // 株の全ての向きと風を含む。
   g.userData.bounds=(a,k,s,i)=>{
     const x=a[k+4]-a[k],y=a[k+5]-a[k+1],z=a[k+6]-a[k+2]
-    s[i]=a[k]+x*.5;s[i+1]=a[k+1]+y*.5;s[i+2]=a[k+2]+z*.5;s[i+3]=Math.hypot(x,y,z)*.72+.36
+    s[i]=a[k]+x*.5;s[i+1]=a[k+1]+y*.5;s[i+2]=a[k+2]+z*.5
+    s[i+3]=extent*Math.hypot(x,y,z)+.34
   }
   return g
+}
+export function sprayShape(){
+  const position=[],limb=[],seed=[],index=[]
+  for(const [i,{at,normal,transverse,stem}]of shoots.entries()){
+    const k=position.length/3,steps=i?1:2
+    for(let j=0;j<=steps;j++)for(const side of [-1,1]){
+      const t=j/steps
+      const point=at(side*breadth,t*span)
+      const n=normal.clone().addScaledVector(transverse,.35*side).addScaledVector(stem,.44*(t-.4))
+      position.push(...point.toArray());limb.push(...n.toArray())
+      seed.push(2.25,.5,t,side)
+    }
+    for(let j=k;j<k+2*steps;j+=2)index.push(j,j+1,j+2,j+2,j+1,j+3)
+  }
+  return shootGeometry(position,limb,null,seed,index)
+}
+export function leafShape(){
+  const position=[],limb=[],facing=[],seed=[],index=[]
+  function put(p,n,kind,tone,t,x){
+    const k=position.length/3
+    position.push(...p.toArray());limb.push(0,0,0);facing.push(...n.toArray(),0)
+    seed.push(kind,tone,t,x)
+    return k
+  }
+  for(const [i,{at,normal,transverse,stem,width}]of shoots.entries()){
+    const start=position.length/3
+    for(let j=0;j<2;j++)for(let k=0;k<3;k++){
+      const a=tau*k/3
+      const n=normal.clone().multiplyScalar(Math.cos(a)).addScaledVector(transverse,Math.sin(a))
+      put(at(0,j).addScaledVector(n,width*(j?.0028:.009)),n,.25,.5,k/3,0)
+      if(j){
+        const a=start+k,b=start+(k+1)%3
+        index.push(a,b,a+3,a+3,b,b+3)
+      }
+    }
+    for(const [j,b]of blades.entries()){
+      const tilt=Math.sin(2.62*j+3.4*i),curl=.031+.014*Math.cos(j*3+i)
+      const along=transverse.clone().multiplyScalar(b.u).addScaledVector(stem,b.v)
+      const across=transverse.clone().multiplyScalar(b.v).addScaledVector(stem,-b.u)
+      const base=b.length*.085
+      const stemPoint=(x,t)=>at(b.u*t+b.v*x,b.foot+b.v*t-b.u*x)
+      const foot=put(at(0,b.foot),normal,.25,.5,0,0)
+      for(const x of [-.004,.004])put(stemPoint(x,base),normal,.25,.5,1,0)
+      index.push(foot,foot+1,foot+2)
+      const first=foot+3
+      // 主脈の両側を反らせる。葉柄では変位をゼロにし、風で付け根が離れないようにする。
+      for(const [t,x]of [[0,0],[.27,-.86],[.56,-1],[.79,-.66],[1,0],[.79,.63],[.56,.99],[.27,.85],[.48,0]]){
+        const q=base+(b.length-base)*t,side=b.width*x
+        const lift=.024*Math.abs(x)-curl*t*t+.035*tilt*x*t
+        const p=at(b.u*q+b.v*side,b.foot+b.v*q-b.u*side,lift)
+        const n=normal.clone().addScaledVector(across,-.29*x-.38*tilt*t).addScaledVector(along,6*curl*t).normalize()
+        put(p,n,.96+.12*b.tone,b.tone,t,x)
+      }
+      for(let k=0;k<8;k++)index.push(first+k,first+(k+1)%8,first+8)
+    }
+  }
+  return shootGeometry(position,limb,facing,seed,index)
 }

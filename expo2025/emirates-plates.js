@@ -1,4 +1,5 @@
 // UAE前庭の杉柱に見える小さな説明板。会期映像では文字列は判読できない。
+// 柱の対応は、会期4K 10秒の撮影姿勢を柱脚から解いて求めた（中央の列の1・2本目、広場側の面、中心の高さ1.33m）。
 import * as T from './lib/three.module.min.js'
 import {emiratesCourtRows as rows} from './emirates-court-data.js'
 
@@ -6,8 +7,8 @@ export function emiratesPlates(root,light){
  if(typeof document==='undefined')return
  root.updateMatrix()
  const inverse=root.matrix.clone().invert(),axis=[.41544723,-.90961728],normal=[.90961728,.41544723]
- // 前庭の近接4K画像に2枚を確認。柱の対応・大きさは視点からの候補であり未実測。
- const centers=[rows[0][1],rows[0][2]]
+ // 10秒の近景に2枚、夜景の首4で同じ高さにさらに3枚の黄緑の板が見える。
+ const centers=[[rows[1][0],0],[rows[1][1],1],[rows[0][0],1],[rows[0][2],1],[rows[1][5],1]]
  const cv=document.createElement('canvas');cv.width=1024;cv.height=320
  const c=cv.getContext('2d');c.clearRect(0,0,1024,320)
  function plate(offset,color,lines,round){
@@ -34,9 +35,9 @@ export function emiratesPlates(root,light){
  mat.fragmentShader=mat.fragmentShader.replace('if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);','')
  mat.addEventListener('dispose',()=>tex.dispose())
  const positions=[],uv=[]
- for(const [index,center] of centers.entries()){
+ for(const [center,index] of centers){
   const point=(u,y)=>new T.Vector3(center[0]+axis[0]*u+normal[0]*.115,y,center[1]+axis[1]*u+normal[1]*.115).applyMatrix4(inverse)
-  const p=[point(-.10,1.19),point(.10,1.19),point(.10,1.31),point(-.10,1.31)]
+  const p=[point(-.082,1.268),point(.082,1.268),point(.082,1.386),point(-.082,1.386)]
   for(const i of [0,1,2,2,3,0]){positions.push(...p[i].toArray());uv.push(...[[index*.5,0],[(index+1)*.5,0],[(index+1)*.5,1],[index*.5,1]][i])}
  }
  const g=new T.BufferGeometry()

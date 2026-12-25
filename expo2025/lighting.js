@@ -144,8 +144,8 @@ vec3 gateGround(vec3 p,vec3 n,vec3 base,vec3 view,bool east){
  vec2 uv=gateUV(p.xz,east);
  float limit=east?59.56:73.03;
  float dist=length(max(vec2(0.),abs(uv)-vec2(limit,11.)));
- vec2 dy=vec2(uv.y)-(east?vec2(-8.58,10.):vec2(-10.,8.58));
- dy/=east?vec2(4.30,3.55):vec2(3.46,2.58);
+ vec2 dy=vec2(uv.y)-(east?vec2(-8.58,8.55):vec2(-7.42,8.58));
+ dy/=east?vec2(3.5-.0098*(clamp(-uv.x,-58.1,57.86)+2.06)):vec2(2.55,2.58);
  float pools=peak(min(abs(dy.x),abs(dy.y)));
  float q=peak(dist*.143);
  float sheen=sat(dot(reflect(-view,n),normalize(vec3(-n.x,.18,-n.z))));

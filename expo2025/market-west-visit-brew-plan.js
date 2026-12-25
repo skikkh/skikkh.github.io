@@ -1,7 +1,7 @@
 // リングサイドマーケットプレイス西の隣棟2階。Weihenstephaner Oktoberfest とピザ店、中央の外階段、外廊下。平面と歩行。
 // 平面座標は market-west-visit-plan.js の [s,t]。躯体の外形と外階段は PLATEAU LOD3、窓割り・柱・手すりは
 // 夜の外廊下の写真（2025年8月22日）の視点を解いて求めた。店内の奥行きは店内写真2枚の視点からの推定で、±1〜2m の幅がある。
-import {F2,SOFFIT,deck,pin,gap} from './market-west-visit-plan.js'
+import {F1,F2,SOFFIT,deck,pin,gap} from './market-west-visit-plan.js'
 export const FD=5.34,TOP=SOFFIT,PITCH=.965,MID=FD+2.5,BAND=FD+3.14
 // 中央の外階段。event-walls.js の ringMarketStairs と同じ段割り。
 export const flight={a:19.69,b:15.14,c:13.56,d:8.44,low:.24,mid:2.72,t0:-13.486,t1:-11.286}
@@ -93,8 +93,8 @@ export const solids=[
 ]
 // 注文台の内側は従業員の場所。左右の端もふさぐ。
 const staff=(s,t)=>s<8.42?t>bar.t-.1&&s>bar.l-.1:t>counterP.t-.1
-const near=new Map(),cell=(s,t)=>Math.floor(s)+','+Math.floor(t)
-const put=(s,t,r)=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=cell(s+i,t+j);(near.get(k)??near.set(k,[]).get(k)).push([s,t,r])}}
+const near=new Map(),low=new Map(),cell=(s,t)=>Math.floor(s)+','+Math.floor(t)
+const put=(s,t,r,to=near)=>{for(let i=-1;i<2;i++)for(let j=-1;j<2;j++){const k=cell(s+i,t+j);(to.get(k)??to.set(k,[]).get(k)).push([s,t,r])}}
 for(const [s,t] of rounds)put(s,t,.5);for(const [s,t] of squares)put(s,t,.38);for(const [s,t,a] of chairs)put(s+.05*Math.cos(a),t+.05*Math.sin(a),.215)
 const through=(s,t)=>doors.find(d=>s>d.l+.2&&s<d.r-.2&&Math.abs(t-d.t)<=M+.06)
 // 開いた戸は外廊下側へ直角。
@@ -121,6 +121,38 @@ function upper(s,t){
   if(porch.some(q=>Math.abs(s-q[0])<.36&&Math.abs(t-q[1])<.36))return false
   return walkFloor(s,t)
 }
+
+// C棟の1階。つくもうどん EXPRESS の客席（2025年4〜5月と夏の来場記の写真）。戸口は正面の右寄り、二枚とも店内側へ開く。
+// 正面の窓割りは .985m の18区画、東の折返しは5区画。奥行きと什器の位置は写真の見え方からの推定で、±1m の幅がある。
+export const udon={room:[[8.62,-10.8],[26.28,-10.8],[26.28,-5.9],[25.3,-5.9],[25.3,8.6],[8.62,8.6]],l:8.49,r:26.22,t:-10.8,n:18,turn:-5.46,top:F1+2.98,ceil:4.86,
+  door:{l:21.295,m:22.28,r:23.265},shut:{l:13.415,m:14.4,r:15.385},east:25.3,edge:-5.9,drop:2.2,counter:{l:9.2,r:19.6,t:5.3,h:1.0},fridge:{l:20.5,r:24.4,t:4.7},
+  station:[15,-4.6,2.2,.8],water:[9.15,1.35,.8,1.5],screen:{l:22.75,r:25.95,t:-7.35},lane:22.15,posts:[[17.9,-10.3],[17.9,.3],[26.05,-10.55]]}
+// 机（1.15×.68m）と丸椅子4脚。正面の窓から奥へ6列、返却の台・入口・待ち列の前は空ける。
+export const udonTables=[]
+for(const s of [9.62,12,14.1,16,19.4,21.25])for(let k=0;k<7;k++){
+  const t=-9.35+k*1.9,[a,b,w]=udon.station
+  if(Math.abs(s-a)<w/2+.75&&Math.abs(t-b)<1.45||s>20.5&&t<-4.4||s<10&&t>-.2)continue
+  udonTables.push([s,t])
+}
+export const udonStools=udonTables.flatMap(([s,t])=>[[-.33,-.58],[.33,-.58],[-.33,.58],[.33,.58]].map(([x,z])=>[s+x,t+z]))
+export const udonSolids=[
+  ...udonTables.map(([s,t])=>[s,t,1.15,.68]),...udon.posts.map(([s,t])=>[s,t,.32,.32]),udon.station,udon.water,
+  [(udon.screen.l+udon.screen.r)/2,udon.screen.t,udon.screen.r-udon.screen.l,.3],[21.88,-9.95,.5,.5],[24.85,-10.25,2.3,.5],[24.35,-8.9,.5,.5],[25.35,-9.1,.5,.5],
+  [udon.lane,-.9,.1,8.2]
+]
+for(const [s,t] of udonStools)put(s,t,.165,low)
+function udonFloor(s,t){
+  const u=t-udon.t,{l,r}=udon.door,open=s>l+.21&&s<r-.21
+  // 戸口の前は、共通の40cm格子の遮断が建具の外まで膨らむ。開いた戸の幅だけ地面へつなぐ。
+  if(u<-M-.06)return u>-1.9&&open?0:undefined
+  if(t>12.7)return
+  if(u<M+.06)return open?F1:false
+  if(!clearOf(udon.room,s,t,M)||[l,r].some(q=>gap([q,udon.t],[q,udon.t+.95],s,t)<.2))return false
+  if(t>udon.fridge.t-.55&&s>20.2||t>udon.counter.t-.5)return false
+  for(const b of udonSolids)if(box(b,s,t,N))return false
+  for(const [a,b,q] of low.get(cell(s,t))??[])if((s-a)**2+(t-b)**2<(q+.13)**2)return false
+  return F1
+}
 // 範囲外は undefined、壁・什器・手すりの先は false。
 export function accessBrew(s,t,eye){
   const h=eye-1.67
@@ -134,7 +166,7 @@ export function accessBrew(s,t,eye){
   // 最下段の手前。共通の40cm格子の遮断が段の外まで膨らむため、手すりの間だけ地面へつなぐ。
   if(s>flight.a+.56&&s<=flight.a+1.12&&t>flight.t0+.27&&t<flight.t1-.27&&Math.abs(h)<.35)return 0
   if(h>4.6)return h<9?upper(s,t):undefined
-  return
+  if(h<.9&&s>8.42&&s<26.3)return udonFloor(s,t)
 }
 // どの店の中か。
-export const roomAt=(s,y,t)=>y<4.9||y>10?'':pin(beer,s,t)?'醸':pin(pizza,s,t)?'伊':''
+export const roomAt=(s,y,t)=>y<4.9&&y>0?s>8.6&&s<26.3&&pin(udon.room,s,t)?'う':'':y<4.9||y>10?'':pin(beer,s,t)?'醸':pin(pizza,s,t)?'伊':''

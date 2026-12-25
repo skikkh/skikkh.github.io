@@ -3774,7 +3774,7 @@ ${street?`      // 夜のモザンビーク館とコモンズA、マレーシア
       if(kind==8){
         vec3 incandescentWood=vec3(1.28,1.04,.8)*base;
         // 上向きのライン照明。木天井の中央を暗転させず、実写と同様に軒先を抑える。
-        vec2 arm=east?vec2(-8.58,10.):vec2(-10.,8.58);
+        vec2 arm=east?vec2(-8.58,8.55):vec2(-7.42,8.58);
         vec2 gap=vec2(gate.y)-arm;
         float lineGlow=peak(gap.x*.205)+peak(gap.y*.205);
         fixtures=incandescentWood*(.54+.33*lineGlow+.11*row-.14*rim)*sat(-n.y);

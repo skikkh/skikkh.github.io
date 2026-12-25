@@ -75,3 +75,6 @@ export function innerGrove(T,scene,mat,shape){
   }
  }
 }
+
+// 既存の実測節を会場の初期骨格にも登録する。
+export {stems as stoneStems}

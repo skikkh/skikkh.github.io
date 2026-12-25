@@ -2,6 +2,7 @@
 // u はリングから東へ、v は右（南）。各部の高さは世界座標で扱う。
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
+import {attachDetail} from './detail-assets.js'
 const C=.999765,S=.021695,PI=Math.PI,TAU=2*PI
 const {sin,cos,hypot,abs,min,max}=Math
 const clamp=t=>min(1,max(0,t))
@@ -1880,6 +1881,96 @@ export function singaporeVisit(meshes,light,mobile){
  // 他部材の面番号は変えない。文字・ディスクの処理の後にこの扉だけを退避する。
  for(const i of doorsOnly)I.array.fill(I.getX(i*3),i*3+1,i*3+3)
  I.needsUpdate=true
+ singaporeFence(base)
+}
+
+// 正面で実際に見える白い縦材。各棒は別々の四つの四角面に分かれている。
+// 近景の原版から位置・高さの一致する４面だけをまとめ、版が異なれば変更しない。
+export function singaporeFence(base){
+ const g=base?.geometry,p=g?.getAttribute('position'),index=g?.getIndex(),n=p?.count
+ if(n!==105276||index?.count!==77264*3||base.userData.singaporeFence)return false
+ const parent=Int32Array.from({length:n},(_,i)=>i),used=new Uint8Array(n),I=index.array
+ const find=i=>{while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i]}return i}
+ for(let j=0;j<I.length;j+=3){const a=I[j],b=I[j+1],c=I[j+2],x=find(a),y=find(b),z=find(c);parent[y]=x;parent[z]=x;used[a]=used[b]=used[c]=1}
+ const parts=new Map()
+ for(let i=0;i<n;i++)if(used[i]){const root=find(i);if(!parts.has(root))parts.set(root,[]);parts.get(root).push(i)}
+ const items=[]
+ for(const ids of parts.values()){
+  if(ids.length!==4)continue
+  let x0=Infinity,y0=Infinity,z0=Infinity,x1=-Infinity,y1=-Infinity,z1=-Infinity
+  for(const i of ids){const x=p.getX(i),y=p.getY(i),z=p.getZ(i);x0=Math.min(x0,x);y0=Math.min(y0,y);z0=Math.min(z0,z);x1=Math.max(x1,x);y1=Math.max(y1,y);z1=Math.max(z1,z)}
+  const x=(x0+x1)*.5,z=(z0+z1)*.5,dx=x1-x0,dy=y1-y0,dz=z1-z0
+  if(x> -303&&x< -292&&z> -10&&z<.5&&y0> -.05&&y1<4.5&&dy>.4&&dy<3.8&&Math.max(dx,dz)<.075&&Math.min(dx,dz)<.015)items.push({ids,x0,y0,z0,x1,y1,z1})
+ }
+ if(items.length!==814)return false
+ const roots=Int32Array.from({length:items.length},(_,i)=>i)
+ const root=i=>{while(roots[i]!==i){roots[i]=roots[roots[i]];i=roots[i]}return i}
+ for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+  const a=items[i],b=items[j]
+  if(Math.abs(a.y0-b.y0)>.035||Math.abs(a.y1-b.y1)>.035||a.x0>b.x1+.006||b.x0>a.x1+.006||a.z0>b.z1+.006||b.z0>a.z1+.006)continue
+  roots[root(j)]=root(i)
+ }
+ const groups=new Map()
+ for(let i=0;i<items.length;i++){const r=root(i);if(!groups.has(r))groups.set(r,[]);groups.get(r).push(items[i])}
+ if(groups.size!==208)return false
+ const selected=new Uint8Array(n),centres=new Float32Array(n*4);let bars=0
+ for(const group of groups.values()){
+  if(group.length!==4)continue
+  const x0=Math.min(...group.map(a=>a.x0)),x1=Math.max(...group.map(a=>a.x1)),z0=Math.min(...group.map(a=>a.z0)),z1=Math.max(...group.map(a=>a.z1))
+  if(x1-x0>.075||z1-z0>.075)return false
+  bars++
+  for(const a of group)for(const i of a.ids){selected[i]=1;centres.set([(x0+x1)*.5,(z0+z1)*.5,(x1-x0)*.5,(z1-z0)*.5],i*4)}
+ }
+ if(bars!==199)return false
+ const faces=[]
+ for(let j=0;j<I.length;j+=3){const sum=selected[I[j]]+selected[I[j+1]]+selected[I[j+2]];if(sum!==0&&sum!==3)return false;if(sum===3)faces.push(j)}
+ if(faces.length!==1592)return false
+ const original=base.material,anchor='  gl_Position=projectionMatrix*viewMatrix*world;',finish='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
+ if(!original?.vertexShader?.includes(anchor)||!original.fragmentShader?.includes(finish))return false
+ const vertex='attribute vec4 slatCentre;\nuniform vec2 slatViewport;\nvarying float slatAcross,slatHalf,slatRisk;\n'+original.vertexShader.replace(anchor,`${anchor}
+  vec3 mid=vec3(slatCentre.x,position.y,slatCentre.y);
+  vec4 C=projectionMatrix*viewMatrix*modelMatrix*vec4(mid,1.);
+  vec4 X=projectionMatrix*viewMatrix*modelMatrix*vec4(mid+vec3(slatCentre.z,0.,0.),1.);
+  vec4 Z=projectionMatrix*viewMatrix*modelMatrix*vec4(mid+vec3(0.,0.,slatCentre.w),1.);
+  vec4 Y=projectionMatrix*viewMatrix*modelMatrix*vec4(mid+vec3(0.,1.,0.),1.);
+  slatAcross=0.;slatHalf=2.;slatRisk=0.;
+  if(slatViewport.x>=1.&&slatViewport.y>=1.&&min(min(C.w,X.w),min(Z.w,Y.w))>.15&&gl_Position.w>.15){
+   vec2 up=(Y.xy/Y.w-C.xy/C.w)*slatViewport;
+   vec2 across=normalize(vec2(-up.y,up.x)+vec2(.000001,0.));
+   float halfWidth=.5*(abs(dot((X.xy/X.w-C.xy/C.w)*slatViewport,across))+abs(dot((Z.xy/Z.w-C.xy/C.w)*slatViewport,across)));
+   slatRisk=(1.-smoothstep(3.5,5.5,halfWidth))*mix(1.1,1.95,smoothstep(.28,1.05,halfWidth));
+   float scale=1.+.5*slatRisk/max(.0001,halfWidth);
+   vec2 offset=.5*(gl_Position.xy/gl_Position.w-C.xy/C.w)*slatViewport;
+   float along=dot(offset,across);
+   slatAcross=along*scale;slatHalf=halfWidth;
+   offset+=across*along*(scale-1.);
+   gl_Position.xy=(C.xy/C.w+2.*offset/slatViewport)*gl_Position.w;
+  }`)
+ const fragment='varying float slatAcross,slatHalf,slatRisk;\n'+original.fragmentShader.replace(finish,finish+'\n  gl_FragColor.a*=pow(clamp(min(2.*slatHalf,slatHalf+.5*slatRisk-abs(slatAcross))/max(.0001,slatRisk),0.,1.),mix(1.,1.15,smoothstep(.16,.8,slatHalf)));\n  if(gl_FragColor.a<.01)discard;')
+ const map=new Int32Array(n).fill(-1),ordered=[]
+ for(let i=0;i<n;i++)if(selected[i]){map[i]=ordered.length;ordered.push(i)}
+ const geo=new T.BufferGeometry()
+ for(const [name,a] of Object.entries(g.attributes)){
+  if(a.isInterleavedBufferAttribute||!a.array)return false
+  const values=new a.array.constructor(ordered.length*a.itemSize)
+  for(let j=0;j<ordered.length;j++)for(let k=0;k<a.itemSize;k++)values[j*a.itemSize+k]=a.array[ordered[j]*a.itemSize+k]
+  geo.setAttribute(name,new T.BufferAttribute(values,a.itemSize,a.normalized))
+ }
+ const shapes=new Float32Array(ordered.length*4)
+ for(let i=0;i<ordered.length;i++)shapes.set(centres.subarray(ordered[i]*4,ordered[i]*4+4),i*4)
+ geo.setAttribute('slatCentre',new T.BufferAttribute(shapes,4))
+ geo.setIndex(faces.flatMap(j=>[map[I[j]],map[I[j+1]],map[I[j+2]]]));geo.computeBoundingSphere()
+ const mat=new T.ShaderMaterial({uniforms:{...original.uniforms,slatViewport:{value:new T.Vector2(1,1)}},defines:{...original.defines},vertexShader:vertex,fragmentShader:fragment,side:T.FrontSide,vertexColors:original.vertexColors,transparent:true,depthWrite:true})
+ mat.onBeforeCompile=original.onBeforeCompile;mat.customProgramCacheKey=original.customProgramCacheKey
+ const mesh=new T.Mesh(geo,mat),viewport=new T.Vector4();mesh.name='S11 正面白柵の画素幅';mesh.userData.group=76
+ mesh.onBeforeRender=renderer=>{
+  if(renderer.getCurrentViewport){renderer.getCurrentViewport(viewport);mat.uniforms.slatViewport.value.set(viewport.z,viewport.w)}
+  else{const target=renderer.getRenderTarget();if(target)mat.uniforms.slatViewport.value.set(target.width,target.height);else renderer.getDrawingBufferSize(mat.uniforms.slatViewport.value)}
+ }
+ attachDetail(base,mesh)
+ for(const j of faces)I[j+1]=I[j+2]=I[j]
+ index.needsUpdate=true;base.userData.singaporeFence=mesh
+ return true
 }
 
 // 既存の円盤の立体外縁とFRPは残す。接近時にアルミの折返しを赤から白に変化させる。

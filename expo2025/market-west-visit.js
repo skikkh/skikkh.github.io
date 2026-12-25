@@ -11,6 +11,7 @@ import {upperPrints,lowerPrints} from './market-west-visit-prints.js'
 import {kyoto,tsukumo,kyotoPrints} from './market-west-visit-kyoto.js'
 import {brew} from './market-west-visit-brew.js'
 import {accessBrew,roomAt} from './market-west-visit-brew-plan.js'
+import {distant,veil} from './market-west-visit-brew-light.js'
 // 隣棟の外廊下と店を先に見て、範囲の外は既存の判定へ渡す。
 export const access=(x,z,eye)=>{const [s,t]=plan(x,z);return accessBrew(s,t,eye)??inner(x,z,eye)}
 export function installHall({meshes,light,mobile}){
@@ -37,11 +38,11 @@ export function installHall({meshes,light,mobile}){
   const s1=up.finish(),s2=down.finish(),s3=side.finish();textures.push(s1.texture,s2.texture,s3.texture)
   const p1=add(s1.geometry,mat.print(s1.texture),'2階の文字と図',2),p2=add(s2.geometry,mat.print(s2.texture),'1階の文字と図',2),p3=add(s3.geometry,mat.print(s3.texture),'京の小路の文字と図',2)
   const panes=add(glass.geometry(),mat.glass(),'建具のガラス',3)
-  // 遠くから見る時だけ、窓の奥を暗い面で受ける。
-  const far=builder();far.quad([53.97,5.4,.3],[80.4,5.4,.3],[80.4,8.7,.3],[53.97,8.7,.3],0x3a4148);far.quad([64.9,.1,.3],[80.4,.1,.3],[80.4,3.3,.3],[64.9,3.3,.3],0x34383d);far.quad([46.4,F2,.3],[53.1,F2,.3],[53.1,HEAD,.3],[46.4,HEAD,.3],0x3a4148);far.quad([deck.west,F2,deck.ramen+.3],[deck.turn,F2,deck.ramen+.3],[deck.turn,HEAD,deck.ramen+.3],[deck.west,HEAD,deck.ramen+.3],0x33373c);far.quad([kyo.l,.1,kyo.front+.3],[kyo.r,.1,kyo.front+.3],[kyo.r,3,kyo.front+.3],[kyo.l,3,kyo.front+.3],0x3f4246)
-  // 西隣の棟。外廊下・醸造所の店・ピザ店・1階の店先。
-  const west=brew({meshes,light,mat,add,mobile,venue:shell?venue??0:undefined});textures.push(west.texture)
-  const cover=add(far.geometry(),mat.solid(),'遠景の窓の奥');cover.visible=false
+  // 遠くから見る窓の奥。店ごとの灯りの色を持つ一つの形で、近くの店内と溶かして入れ替える。隠した部屋の窓もこの面で受ける。
+  const far=distant(light)
+  // 西隣の棟。外廊下・醸造所の店・ピザ店・うどん店・1階の店先。
+  const west=brew({meshes,light,mat,add,mobile,venue:shell?venue??0:undefined,far});textures.push(...west.textures)
+  const cover=add(far.geometry,far.material,'遠景の窓の灯り',2.5);cover.visible=false
   for(const o of own)o.updateMatrix()
   // どの部屋の中か。店内では、壁の向こうの部屋を描かない。
   const zone=(s,y,t)=>s<26.3?roomAt(s,y,t):y>4.9&&y<9.4?(s>deck.turn&&s<80.4&&t>.02&&t<9.6||s<deck.turn&&s>deck.west&&t>deck.ramen&&t<6.2?'上':''):y>5.2?'':s>64.8&&s<80.5&&t>.02&&t<10.7?'店':s>31.3&&s<40.15&&t>kyo.front+.02&&t<9?'京':''
@@ -54,10 +55,11 @@ export function installHall({meshes,light,mobile}){
     const {x,y,z}=camera.position,[s,t]=plan(x,z),d=Math.hypot(Math.max(0,31-s,s-80),Math.max(0,-t-5,t-10),y>30?y-30:0),at=zone(s,y,t)
     const target=at?1:.9*Math.max(0,...gates.map(([a,b,w,up])=>(y>5)===!!up&&Math.abs(s-a)<w?1-Math.abs(t-b)/1.1:0))
     within=within===null?target:within+(target-within)*.12;mat.cue.within.value=within
-    const near=d<(mobile?62:88);ground.visible=near;cover.visible=!near
+    const limit=mobile?62:88,near=d<limit,fade=veil(d,limit);ground.visible=near
     west.update(s,y,t,at)
-    for(const [list,k] of [[[hall,p1],'上'],[[shops,p2],'店'],[[street,p3],'京']])for(const o of list)o.visible=near&&(!at||at===k)&&!(k==='京'&&masked(s,y,t))
+    for(const [list,k] of [[[hall,p1],'上'],[[shops,p2],'店'],[[street,p3],'京']]){const show=near&&(!at||at===k)&&!(k==='京'&&masked(s,y,t));for(const o of list)o.visible=show;far.set(k,show?fade:1)}
+    far.settle(cover)
   }
-  function dispose(){for(const t of textures)t.dispose();west.dispose()}
+  function dispose(){for(const t of textures)t.dispose();west.dispose();far.dispose()}
   return {floor:access,update,dispose,stats:()=>({opened,west:west.stats(),facade:facade.geometry.index.count/3,porch:porch.geometry.index.count/3,upper:upper.faces,lower:lower.faces,next:next.faces,glass:panes.geometry.index.count/3,prints:(s1.geometry.index.count+s2.geometry.index.count+s3.geometry.index.count)/3})}
 }

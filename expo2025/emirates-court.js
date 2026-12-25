@@ -1,7 +1,7 @@
 // P18 前庭の木組み。点群 06OC95991B/C・95992B の柱心と会期映像を照合。
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
-import {emiratesCourtRows as rows,courtRails} from './emirates-court-data.js'
+import {emiratesCourtRows as rows,courtRails,courtScreens,emiratesTubs as tubs} from './emirates-court-data.js'
 import {emiratesSign} from './emirates-sign.js'
 import {emiratesPlates} from './emirates-plates.js'
 import {emiratesFabric} from './emirates-fabric.js'
@@ -21,9 +21,10 @@ export function emiratesCourt(root,light){
   bool side18=abs(n18.y)<.7,face18=abs(dot(n18.xz,vec2(-.900891,-.4340454)))>.7;
   vec3 w18;
   // 梁と横木は柱より薄いので、列の芯からの距離で見分ける。
-  bool thin18=row18<.085&&(face18||!side18)&&(P.y>2.45&&P.y<2.71||P.y>.59&&P.y<.85);
+  float post18=abs(mod(q18.y+16.73+1.014,2.028)-1.014);
+  bool thin18=row18<.085&&(face18||!side18)&&(P.y>2.99&&P.y<3.30||P.y>.46&&P.y<.75);
   if(thin18)w18=vec3(q18.y,side18?P.y:q18.x,floor(q18.x*.7)*1.9);
-  else if(P.y>2.72&&P.y<2.86)w18=vec3(q18.x,side18?P.y:q18.y,floor(q18.y*.9)+7.);
+  else if(P.y>3.10&&P.y<3.37&&(post18>.112||row18>.112))w18=vec3(q18.x,side18?P.y:q18.y,floor(q18.y*.9)+7.);
   else w18=vec3(P.y,face18?q18.y:q18.x,floor(q18.x*.7)+floor(q18.y*.9)*3.1);
   float ring18=w18.y*62.+2.6*sin(w18.x*1.3+w18.z*2.1)*(.6+.8*sin(w18.y*11.+w18.z))+.9*sin(w18.x*4.1+w18.z);
   float woodDetail18=1.-smoothstep(.5,2.4,fwidth(ring18));
@@ -33,27 +34,97 @@ export function emiratesCourt(root,light){
   float timberLight18=dot(result,vec3(.3333))/max(.02,dot(base,vec3(.3333)));
   result=mix(result,base*(timberLight18*.95+.26*(1.-power)),.8);
   result+=base*vec3(.34,.22,.11)*night;
+  // 夜景の首4。広場側の隣の列に付く小さな灯が、館寄りの柱の上半分を明るく照らす。
+  float wash18=step(.7,dot(toolNormal.xz,vec2(.900891,.4340454)))*step(P.y,2.78)*exp(-pow((P.y-2.30)*.95,2.));
+  result+=base*vec3(1.75,1.28,.66)*night*wash18*(q18.x>-13.6?1.:q18.x>-16.6?.42:0.);
   if(any(isnan(result))`)
  const wood=batch(root,timber)
  const color=0xdcba9a
- // 会期4K 10秒。柱は梁の上へ抜け、列方向の梁の上に、列をまたぐ梁が載って外側へ約0.45m出る。
- for(const row of rows)for(const p of row)wood.bar(local(p,.02),local(p,2.93),.22,color,.22)
- for(const row of rows)wood.bar(local(row[0],2.58),local(row[row.length-1],2.58),.12,color,.235)
+ // 高さは会期4K 10秒の撮影姿勢を柱脚10点（残差4画素以内）で解いて読み、夜景の首4の縮尺でも確かめた。
+ // 柱頂3.50m、列方向の梁は3.00〜3.29m、列をまたぐ桁は3.13〜3.36m、横木は0.47〜0.74m。
+ const along=(row,d)=>{const a=local(row[0],0),b=local(row[row.length-1],0);return b.sub(a).setY(0).normalize().multiplyScalar(d)}
+ for(const row of rows)for(const p of row)wood.bar(local(p,.02),local(p,3.50),.22,color,.22)
+ for(const row of rows){const d=along(row,.37);wood.bar(local(row[0],3.145).sub(d),local(row[5],3.145).add(d),.12,color,.28)}
+ // 桁は柱の片側に添い、外へ約0.25m出る。柱間の中央にも短い桁が一本ずつ載る。
  for(let i=0;i<rows[0].length;i++){
-  const a=local(rows[0][i],2.79),b=local(rows[2][i],2.79),out=b.clone().sub(a).setY(0).normalize().multiplyScalar(.45)
-  wood.bar(a.sub(out),b.add(out),.22,color,.12)
+  const a=local(rows[0][i],3.245),b=local(rows[2][i],3.245);a.x+=.26;b.x-=.26;a.z+=.165;b.z+=.165
+  wood.bar(a,b,.21,color,.11)
+  if(i===5)continue
+  const c=local(rows[0][i],3.225).lerp(local(rows[0][i+1],3.225),.5),d=local(rows[2][i],3.225).lerp(local(rows[2][i+1],3.225),.5)
+  c.x+=.14;d.x-=.14;wood.bar(c,d,.21,color,.11)
  }
- // 横木は丈約0.24m。広場側は全区間、ほかの列は映像に写る区間だけ。
- const rail=(j,i)=>wood.bar(local(rows[j][i],.72),local(rows[j][i+1],.72),.1,color,.24)
+ // 柱の館側に添う受け材。梁の下へ約0.3m下がる。
+ for(const row of rows)for(const p of row){const q=local(p,2.86);wood(q.x+.134,q.y,q.z,.048,.32,.12,color)}
+ // 横木は丈約0.27m。広場側は全区間、ほかの列は映像に写る区間だけ。柱との際に小さな楔が載る。
+ const rail=(j,i)=>{
+  wood.bar(local(rows[j][i],.605),local(rows[j][i+1],.605),.1,color,.27)
+  const a=local(rows[j][i],.77),b=local(rows[j][i+1],.77)
+  wood(a.x,a.y,a.z+.135,.085,.06,.05,color);wood(b.x,b.y,b.z-.135,.085,.06,.05,color)
+ }
  for(let i=0;i<rows[2].length-1;i++)rail(2,i)
  for(const [j,i]of courtRails)rail(j,i)
  const mesh=wood.add()
  mesh.name='P18 前庭の木組み'
  wood.close()
+ fittings(root,light,local)
+ seats(root,light)
  paving(root,light)
  emiratesFabric(root,light,rows)
  emiratesSign(root,light)
  emiratesPlates(root,light)
+}
+
+// 柱に付く黒い筒形の灯（床から約2.7m、館側へ0.3m）と、縦長の表示器。
+// 灯は10秒と首4で写る柱から全18本に同じ並びとみなす。表示器の内容は判読できないので暗い画面だけ。
+function fittings(root,light,local){
+ const black=light.material(0,null,[1,1,1])
+ black.fragmentShader=black.fragmentShader.replace('if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);','').replace('if(any(isnan(result))',`
+  if(toolNormal.y<-.8&&P.y>2.4&&P.y<2.7)result=mix(result,vec3(2.6,2.05,1.35),night);
+  if(any(isnan(result))`)
+ const tube=batch(root,black,new T.CylinderGeometry(.5,.5,1,10))
+ for(const row of rows)for(const p of row){
+  const q=local(p,2.68);tube.bar(new T.Vector3(q.x+.30,2.60,q.z),new T.Vector3(q.x+.30,2.76,q.z),.088,0x2b2a28)
+  tube.bar(new T.Vector3(q.x+.10,2.70,q.z),new T.Vector3(q.x+.27,2.70,q.z),.026,0x2b2a28)
+ }
+ const lamps=tube.add();lamps.name='P18 前庭の柱の灯';tube.close()
+ const face=light.material(0,null,[1,1,1])
+ face.fragmentShader=face.fragmentShader.replace('if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);','').replace('float gloss=.025;','float gloss=.09;')
+ const board=batch(root,face)
+ for(const [r,k] of courtScreens){const q=local(rows[r][k],1.5);board(q.x+.065,1.5,q.z-.138,.35,.58,.045,0x232324);board(q.x+.065,1.5,q.z-.163,.305,.535,.006,0x2f3c52)}
+ const screens=board.add();screens.name='P18 前庭の縦長の表示器';board.close()
+}
+
+// 木の桶を2つつないだ円い腰掛け。白い砂利の上面に、濃い緑の丸い座が3枚載る。
+function seats(root,light){
+ const p=[],uv=[],c=[]
+ const tri=(a,b,d,ua,ub,ud,k)=>{p.push(...a,...b,...d);uv.push(...ua,...ub,...ud);c.push(...k,...k,...k)}
+ const drum=(u,v,r,y0,y1,side,top,n,mark)=>{
+  for(let i=0;i<n;i++){
+   const a=i*Math.PI*2/n,b=(i+1)*Math.PI*2/n,q=(t,y)=>[u+r*Math.cos(t),y,v+r*Math.sin(t)],s=t=>mark?t*r/.072+1:0
+   tri(q(b,y0),q(a,y0),q(a,y1),[s(b),0],[s(a),0],[s(a),1],side);tri(q(b,y0),q(a,y1),q(b,y1),[s(b),0],[s(a),1],[s(b),1],side)
+   tri([u,y1,v],q(b,y1),q(a,y1),[0,0],[0,0],[0,0],top)
+  }
+ }
+ tubs.forEach(([a,b],i)=>{
+  for(const [u,v,r] of [a,b])drum(u,v,r,.01,.36,[.66,.47,.32],[.70,.69,.65],24,true)
+  const m=[(a[0]+b[0])/2,(a[1]+b[1])/2],d=[b[0]-a[0],b[1]-a[1]],n=Math.hypot(...d),k=i%2?1:-1,e=[-d[1]/n*k,d[0]/n*k],R=a[2]
+  for(const [x,z,r] of [[a[0]-e[0]*R*.36,a[1]-e[1]*R*.36,R*.52],[m[0]+e[0]*R*.52,m[1]+e[1]*R*.52,R*.40],[b[0]-e[0]*R*.12,b[1]-e[1]*R*.12,R*.50]])drum(x,z,r,.36,.425,[.085,.115,.095],[.105,.14,.115],18,false)
+ })
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(p,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(c,3));g.computeVertexNormals()
+ const m=light.material(0,null,[1,1,1],true);m.side=T.DoubleSide
+ m.fragmentShader=m.fragmentShader.replace('if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);','').replace('vec3 base=tint*col;',`vec3 base=tint*col;
+  if(U.x>.5){
+   float stave18=fract(U.x),wide18=max(.001,fwidth(U.x)),close18=1.-smoothstep(.25,.9,wide18);
+   float each18=fract(sin(floor(U.x)*37.71)*43758.5453);
+   base*=mix(1.,(.86+.26*each18)*(1.-.45*smoothstep(.42,.5,abs(stave18-.5))),close18);
+   base*=1.-.38*(1.-smoothstep(.010,.018,abs(P.y-.30)))*close18-.38*(1.-smoothstep(.010,.018,abs(P.y-.075)))*close18;
+  }`).replace('if(any(isnan(result))',`
+  float seatLight18=dot(result,vec3(.3333))/max(.02,dot(base,vec3(.3333)));
+  result=mix(result,base*(seatLight18+.16*(1.-power)),.7);
+  result+=base*vec3(.20,.14,.08)*night;
+  if(any(isnan(result))`)
+ const mesh=new T.Mesh(g,m);mesh.name='P18 館前の円い腰掛け';root.add(mesh)
 }
 
 // 前庭の石張り。設計者の公開写真（前庭0200、館側を向いた俯瞰）を柱心と館名板で地面へ戻し、張り分けの境目を読む。
