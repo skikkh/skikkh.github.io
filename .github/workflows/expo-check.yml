@@ -1,0 +1,88 @@
+name: 万博3D 公開版の操作確認
+on:
+  push:
+    branches: [expo-qa-cloud]
+    paths: ['.github/workflows/expo-check.yml']
+permissions: {}
+concurrency:
+  group: expo-qa-cloud
+  cancel-in-progress: false
+jobs:
+  visit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 13
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [phone, pc]
+    env:
+      VIEW: ${{ matrix.device }}
+      EDITION: '199'
+    steps:
+      - name: 公開入口と7館と空飛ぶクルマの乗り場
+        shell: bash
+        run: |
+          set -euo pipefail
+          google-chrome --version
+          curl -fsS --retry 2 --max-time 45 https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.0.tgz -o browser.tgz
+          test "$(openssl dgst -sha512 -binary browser.tgz | openssl base64 -A)" = 'VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA=='
+          mkdir -p node_modules/playwright-core
+          tar -xzf browser.tgz --strip-components=1 -C node_modules/playwright-core
+          node <<'JS'
+          const {chromium}=require('playwright-core')
+          const {createHash}=require('node:crypto')
+          const assert=require('node:assert/strict')
+          const base='https://skikkh.github.io/expo2025/'
+          const hash=b=>createHash('sha256').update(b).digest('hex')
+          async function main(){
+           const mobile=process.env.VIEW==='phone'
+           const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+           try {
+            const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1152,height:648},hasTouch:mobile,isMobile:mobile})
+            const errs=[],bad=[]
+            let docs=0
+            page.on('pageerror',e=>errs.push(e.message.slice(0,120)))
+            page.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400){bad.push([new URL(r.url()).pathname,r.status()]);console.log('応答エラー',bad.at(-1))}})
+            page.on('framenavigated',f=>{if(f===page.mainFrame())docs++})
+            const res=await page.goto(base,{waitUntil:'domcontentloaded',timeout:90000})
+            assert.equal(res.status(),200)
+            const ed=await page.locator('meta[name="expo-edition"]').getAttribute('content')
+            const version=await page.request.get(base+'release.json')
+            assert.equal((await version.json()).edition,Number(ed))
+            console.log('通常入口',ed,hash(await res.body()))
+            assert.equal(ed,process.env.EDITION)
+            await page.waitForFunction(()=>document.body&&!document.body.classList.contains('loading'),null,{timeout:145000})
+            assert.equal(await page.locator('body.failed').count(),0)
+            const map=async (code,s)=>{
+             await page.locator('#map').click({timeout:45000})
+             await page.locator('#find').fill(s)
+             await page.locator('#places [data-venue="'+code+'"]').first().click({timeout:45000})
+             await page.locator('#find').waitFor({state:'hidden',timeout:60000})
+             await page.waitForTimeout(2500)
+             console.log('移動',code,await page.locator('#title').textContent(),docs)
+            }
+            const walk=async()=>{
+             await map('VTOL','空飛ぶ車')
+             const board=page.locator('#vtolBoard')
+             await board.waitFor({timeout:35000})
+             for(const [key,state] of [['s','hidden'],['w','visible']]){
+              await page.keyboard.down(key)
+              try{await board.waitFor({state,timeout:10000})}finally{await page.keyboard.up(key)}
+              console.log('乗り場',key,state)
+             }
+            }
+            if(!mobile)await walk()
+            for(const [k,name] of Object.entries({P05:'ペルー',P15:'ベトナム',P21:'コロンビア',P36:'北欧',P37:'マルタ',P29:'国際機関',P30:'国連'})){
+             await map(k,name)
+             assert((await page.locator('#title').textContent()).includes(name))
+            }
+            if(mobile)await walk()
+            assert.equal(docs,1)
+            assert.deepEqual(bad,[])
+            assert.deepEqual(errs,[])
+            console.log('検査完了',ed,process.env.VIEW)
+           } finally {await browser.close()}
+          }
+          main().catch(e=>{console.error(e);process.exitCode=1})
+          JS
+
