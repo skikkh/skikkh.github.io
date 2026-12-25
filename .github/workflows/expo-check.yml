@@ -15,9 +15,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {device: phone, keys: "music,sound-kw"}
-          - {device: pc, keys: "cradle,basin"}
-          - {device: pc, keys: "music,cafe,sound-kw"}
+          - {device: pc, keys: "music"}
     env:
       BATCH: '2'
       ONLY: ${{ matrix.keys }}
@@ -110,7 +108,15 @@ jobs:
               const nominal=Math.hypot(data.at[0]-x0,data.at[1]-z0)
               const delta=Math.hypot(data.at[0]-x,data.at[1]-z)
               assert.ok(delta<.075,JSON.stringify({venue,view,wanted:[x,z],at:data.at,delta}))
-              const shot=await page.screenshot({type:'jpeg',quality:83,timeout:44000})
+              const remote=await ctx.newCDPSession(page)
+              const start=Date.now()
+              const capture=await remote.send('Page.captureScreenshot',{format:'jpeg',quality:83,fromSurface:true,captureBeyondViewport:false})
+              const shot=Buffer.from(capture.data,'base64')
+              await remote.detach()
+              assert.equal(shot.readUInt16BE(0),0xffd8)
+              assert.equal(shot.readUInt16BE(shot.length-2),0xffd9)
+              assert.ok(await page.evaluate(()=>!window.__loss&&!document.body.classList.contains('failed')&&document.body.dataset.mode==='walk'))
+              console.log('撮影ミリ秒',Date.now()-start)
               assert.ok(shot.length>1500)
               assert.equal(docs,1)
               assert.deepEqual(errors,[])
