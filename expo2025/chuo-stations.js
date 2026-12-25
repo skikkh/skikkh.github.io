@@ -1,358 +1,332 @@
-import {opposite,columns,directionSign} from './chuo-architecture.js'
+import * as T from './lib/three.module.min.js'
+import {look,lamp} from './chuo-build.js'
+import {columns,cosmoCeiling,directionSign,free,opposite,runs,yumeCeiling} from './chuo-architecture.js'
 import {boards} from './chuo-info.js'
-import {platform,gateRow} from './chuo-platform.js'
-import {stairs,tread,height,banks,posts,doors,edge,track,stations} from './chuo-trip.js'
+import {edgeDoors,gateRow,platform,railway} from './chuo-platform.js'
+import {banks,height,stairs,tread} from './chuo-trip.js'
 
-const white=0xf7f6ed,ink=0x19202a,alu=0xb5b9bb,line=0x00b449,yellow=0xe0b847
-const half=Math.PI/2
-// 折り紙天井の稜線は板の陰影が連続するように、四辺と谷を結ぶ三角面で構成する。
-function fold(b,x0,x1,y,z0,z1){
- const p=[x0,y,z0],q=[x0,y,z1],r=[x1,y,z1],s=[x1,y,z0]
- const center=[(x0+x1)/2,y-.39,(z0+z1)/2]
- for(const [a,c,k] of [[p,q,0xbfbeb9],[q,r,0xe0ded7],[r,s,0xaaa8a6],[s,p,0xd3d4cf]])b.facet(a,c,center,k)
-}
-function bank(b,x0,x1,y,z0,width,count,motion){
- const {box,bar}=b,dy=y>6?9.6:5.76,run=x1-x0,n=y>6?52:33
- for(let j=0;j<count;j++){
+const white=0xeeece6,ink=0x15171a,alu=0xb9bdc0,yellow=0xe6b325,metal=0x4c4b47,half=Math.PI/2
+// エスカレーター。両端は水平、途中は約30度。踏段は水平部と傾斜部で送り方が違い、番号を付けて描画側が動かす。
+// face は両脇の壁の面が、並びの端の線からどれだけ外にあるか。台座と手すりは壁の内側に収める。
+function bank(b,x0,x1,y,z0,width,count,id,arc,face=.025){
+ const {box,bar}=b,dy=y>6?9.6:5.76,n=y>6?52:33,step=.304,rise=dy/n,wide=Math.min(1.04,width-.40)
+ const flat=(x0-x1-n*step)/2,a=x0-flat,c=x1+flat,low=y-dy
+ const slope=Math.atan(dy/(a-c)),l=Math.hypot(a-c,dy),steel=0xc3c7c9,mid=(a+c)/2
+ // 3つの直線部分に沿って同じ断面を置く。高さは踏段の線から鉛直に測り、傾いた端に残る三角のすき間は水平側を少し延ばして塞ぐ。
+ const along=(z,h,t,d,color,type)=>{
+   const e=t*.5*Math.sin(slope)
+   box((x0+a-e*.5)/2,y+h,z,flat+e*.5,t,d,color,type)
+   box(mid,(y+low)/2+h,z,l+.02,t*Math.cos(slope),d,color,type,slope)
+   box((x1+c+e)/2,low+h,z,flat+e,t,d,color,type)
+ }
+ for(const up of [1,-1]){
+   const lanes=[]
+   for(let j=0;j<count;j++)if((j===count-1?-1:1)===up)lanes.push(z0+(j+.5)*width)
+   if(!lanes.length)continue
+   const down=up>0?0:1,k=Math.floor(flat/step)
+   const piece=(x,h,z,slope)=>{
+     const w=wide,m=slope?(y>6?254:252)+down:250+down
+     box(x,h-.012,z,step-.004,.024,w,0x4a4c4e,look(48,19,0,0,m))
+     if(slope)box(x-step/2+.004,h-.012-rise/2,z,.01,rise,w,0x37393b,look(56,19,0,1,m))
+   }
+   for(const z of lanes){
+     // 水平部は1段ぶん動いても櫛板の下で終わる枚数にし、床へはみ出させない。
+     for(let i=0;i<k-1;i++){piece(a+(i+.5)*step,y,z,false);piece(c-(i+.5)*step,low+.004,z,false)}
+     for(let i=0;i<=n;i++)piece(a-(i+.5)*step,y-(i+.5)*rise,z,true)
+   }
+ }
+ const middle=z0+count*width/2,all=count*width
+ along(middle,-.44,.34,all-(y>6?.06:.02),id?0x9a948a:0x25282b,look(36,14))
+ for(const [x,h,d] of [[x0,y,-1],[x1,low,1]])for(let j=0;j<count;j++){
    const z=z0+(j+.5)*width
-   const lane=motion.group(b.object)
-   const direction=j===count-1?-1:1
-   for(let i=-1;i<n;i++){
-     const x=x0+(i+.5)*run/n,h=y-(i+1)*dy/n
-     lane.box(x,h-.107,z,Math.abs(run)/n+.001,.218,width-.36,0x454849)
-     lane.box(x-run*.46/n,h+.005,z,.028,.013,width-.36,yellow)
-     for(const t of [-1,1])lane.box(x,h+.004,z+t*(width/2-.192),Math.abs(run)/n,.01,.026,yellow)
-     for(let k=-4;k<=4;k++)lane.box(x,h+.004,z+k*.096,Math.abs(run)/n,.007,.012,0x282a2e)
-   }
-   const steps=lane.finish()
-   motion.list.push(t=>{
-     const u=-((-direction*t/.8%1+1)%1)
-     steps.position.set(-u*run/n,u*dy/n,0)
-   })
-   for(const k of [0,1]){
-     const x=k?x1:x0,h=y-k*dy
-     box(x,h-.021,z,.533,.052,width-.17,0x8e9695,'金属')
-     box(x+(k?1:-1)*.239,h+.008,z,.029,.01,width-.36,0x16996b,'灯')
-     for(let i=-9;i<=9;i++)box(x,h+.007,z+i*.051,.464,.004,.007,0x5f6264)
-     bar([x,h,z+width*.421],[x,h+.8,z+width*.421],.181,alu,'金属')
-     box(x+(k?-.09:.09),h+.68,z+width*.421,.034,.134,.136,0x111414)
-     box(x+(k?-.111:.111),h+.68,z+width*.421,.01,.028,.089,(k?1:-1)===direction?0x5eff96:0xe5493d,'灯')
-   }
-   box((x0+x1)/2,y-dy/2-.424,z,Math.hypot(run,dy),.363,width+.002,0x343739,'',Math.atan(-dy/run))
+   box(x+d*.36,h+.002,z,.74,.02,wide+.04,0x9da2a4,look(138,3,3,6,2))
+   box(x+d*.735,h+.008,z,.03,.006,wide,id?yellow:0x19c77c,id?'':lamp(1.7))
  }
  for(let j=0;j<=count;j++){
-   const z=z0+j*width
-   for(const [h,k,d] of [[.94,ink,.112],[.25,alu,.17],[.08,0xd4d5d0,.22]])bar([x0,y+h,z],[x1,y-dy+h,z],d,k)
-   for(const t of [-1,1]){
-     bar([x0,y+.76,z+t*.049],[x1,y-dy+.76,z+t*.049],.019,0x1ce484,'灯')
-     bar([x0,y+.137,z+t*.091],[x1,y-dy+.137,z+t*.091],.032,alu,'金属')
+   const outer=!j||j===count,e=(width-wide)/2-.03,w=outer?e+face+.03:2*e,z=z0+j*width+(outer?(j?-1:1)*(e-face-.03)/2:0)
+   along(z,.09,.24,w,steel,look(132,14))
+   along(z,.222,.03,w+.02,0xd5d8d9,look(118))
+   for(const [x,h,d] of [[x0,y,1],[x1,low,-1]]){
+     box(x-d*.30,h+.10,z,.55,.22,w-.04,0x1a1c1e,'半艶')
+     bar([x-d*.10,h+.10,z-w/2+.015],[x-d*.10,h+.10,z+w/2-.015],.05,0x2c2f31,'半艶')
    }
-   const l=Math.hypot(run,dy)
-   box((x0+x1)/2,y-dy*.5+.52,z,l,.748,.082,0x8cb3b1,'ガラス',Math.atan(-dy/run))
+ }
+ // 手すりは1基ごとに左右へ立てる。夢洲のホーム側は透明な板で、踏段側の足元に緑の線が光る。地上側は淡い緑の不透明な板。
+ for(let j=0;j<count;j++)for(const k of [-1,1]){
+   const z=z0+(j+.5)*width+k*.62
+   if(id)along(z,.56,.66,.045,0xc9ccce,look(127,14))
+   else if(y>6)along(z,.57,.68,.018,0xa6bcae,look(24))
+   else along(z,.57,.68,.014,0x9fc2bd,'ガラス')
+   along(z,.925,.024,.055,alu,'金属')
+   along(z,.956,.040,.082,0x111214,look(26))
+   if(!id&&y<6)along(z-k*.055,.243,.012,.012,0x18d886,lamp(2.1))
+   for(const [x,h,d] of [[x0,y,1],[x1,low,-1]]){
+     // 乗り口で折り返す手すり
+     b.detail(arc,look(26),x-d*.395,h+.594,z,0x111214,d>0?0:Math.PI)
+     b.detail(arc,'金属',x-d*.395,h+.594,z,alu,d>0?0:Math.PI,[.9,.9,.62])
+   }
  }
 }
+// 階段。踏面と段鼻、蹴込、桁を分け、手すりは支柱と座金で留める。
 function stair(b,id,r){
- const {box,bar}=b,h=height(id,r.from),dh=Math.sign(r.to-r.from)*.16
+ const {box,bar,wire}=b,h=height(id,r.from),sign=Math.sign(r.to-r.from),dh=sign*.16
+ const stone=id?0xa79f93:r.n===60?0x7b756f:0x8f8b86,face=id?0x7d766c:r.n===60?0x4d4845:0x565250
+ const landing=r.n===60?15:12,depth=r.n===60?.309:.31,wood=id?alu:0xb27c3c,grip=id?'金属':look(30)
+ // 地上へ上がる大階段は支柱も手すりと同じ色。
+ const post=r.n===60?0xb2743a:alu,hold=r.n===60?look(38):'金属'
  for(let i=0;i<r.n;i++){
    const a=tread(r,i),end=i===r.n-1?r.b:tread(r,i+1),y=h+(i+1)*dh
-   box((a+end)/2,y-.108,r.z,a-end,.215,r.w,0x79797a)
-   box(a-.026,y+.002,r.z,.052,.012,r.w,0xbdbab7)
-   if(i%3===0)for(const z of [-1,1]){
-     const v=r.z+z*(r.w/2-.06)
-     bar([a,y,v],[a,y+.91,v],.057,alu)
+   box((a+end)/2,y-.02,r.z,a-end,.04,r.w,stone,look(44,18,id?30:15,sign<0?1:2))
+   box(a+(sign<0?.008:-.008),y+(sign<0?.06:-.10),r.z,.016,.12,r.w,face,id?look(58):look(50,2,15,255,0))
+ }
+ for(let i=0;i<r.n;i+=landing){
+   const a=tread(r,i),c=a-landing*depth,y=h+i*dh,l=Math.hypot(landing*depth,landing*.16)
+   box((a+c)/2,y+landing*dh/2-.17,r.z,l,.17,r.w,0x76716a,look(66,13),Math.atan2(dh*landing,c-a)+Math.PI)
+   if(i+landing<r.n){
+     const e=tread(r,i+landing)
+     box((c+e)/2,y+landing*dh-.12,r.z,c-e+.05,.18,r.w,0x76716a,look(66,13))
    }
  }
- const rails=r.n===60?[-2.18,1.25,4.81,8.62]:[-1.49,1.49]
- const n=r.n===60?15:12
- for(const z of rails){
-   for(let i=0;i<r.n;i+=n){
-     const a=tread(r,i),end=a-(n-1)*(r.n===60?.309:.31),y=h+i*dh
-     for(const q of [.64,.91]){
-       bar([a,y+q,z],[end,y+n*dh+q,z],.056,id?alu:0xbc853e)
-       bar([end,y+n*dh+q,z],[tread(r,i+n),y+n*dh+q,z],.056,id?alu:0xbc853e)
+ const rails=r.n===60?[-2.18,1.25,4.81,8.62]:[-1.46,1.46]
+ for(const z of rails)for(let i=0;i<r.n;i+=landing){
+   const a=tread(r,i),end=a-(landing-1)*depth,y=h+i*dh,next=tread(r,i+landing),edge=i+landing>=r.n?r.b:next
+   for(const q of [.65,.92]){
+     const d=q>.8?.042:.036
+     bar([a,y+q,z],[end,y+landing*dh+q,z],d,wood,grip)
+     bar([end,y+landing*dh+q,z],[edge,y+landing*dh+q,z],d,wood,grip)
+   }
+   // 支柱、手すりを受ける曲げ金物、床の座金とボルト
+   for(let k=0;k<landing;k+=3){
+     const u=a-(k+.5)*depth,v=y+(k+1)*dh,top=y+(k+.5)*depth/((landing-1)*depth)*landing*dh
+     bar([u,v,z],[u,top+.60,z],.034,post,hold)
+     for(const q of [.65,.92])bar([u,top+q-.05,z],[u,top+q,z],.016,alu,'金属')
+     wire([u,top+.6,z],[u,top+.87,z],.022,post,hold)
+     bar([u,v,z],[u,v+.008,z],.085,alu,'金属')
+     for(const t of [-1,1])wire([u+t*.028,v+.008,z],[u+t*.028,v+.014,z],.01,0x7d8083,'金属')
+   }
+ }
+ // 大階段と隣のエスカレーターの間に高い壁はない。階段の折れ線に沿う暗い腰板と、エスカレーター側の側板で段差だけを埋める。
+ if(r.n===60){
+   const band=(z,line,up,down,c,type)=>{
+     for(let i=1;i<line.length;i++){
+       const [p,q]=line[i-1],[u,v]=line[i]
+       b.facet([p,q+up,z],[p,q-down,z],[u,v-down,z],c,type);b.facet([p,q+up,z],[u,v-down,z],[u,v+up,z],c,type)
      }
    }
+   const line=[],z=r.z-r.w/2,flat=(r.a-r.b-52*.304)/2
+   for(let i=0;i<r.n;i+=landing){const a=tread(r,i),y=h+i*dh;line.push([a,y],[a-landing*depth,y+landing*dh])}
+   band(z-.007,line,.12,1.5,0x4a4742,look(52,1,30,30))
+   band(z-.014,[[r.a,h],[r.a-flat,h],[r.b+flat,h-9.6],[r.b,h-9.6]],0,1.7,0xb9bcba,look(38))
+   return
  }
- for(const t of [-1,1]){
-   const z=r.z+t*r.w/2,mid=(r.a+r.b)/2,top=Math.max(h,h+dh*r.n)
-   box(mid,top+.51,z,r.a-r.b,1.02,.063,0xa2c1c6,'ガラス')
-   box(mid,top+1.023,z,r.a-r.b,.045,.081,alu)
-   box(mid,top-1.63,z,r.a-r.b,3.26,.078,0xbec1bf)
-   if(r.n===60)box(mid,top-7.48,z,r.a-r.b,4.28,.078,0xbec1bf)
-   const x=dh<0?r.b:r.a
-   if(t>0){
-     box(x,top+.49,r.z,.075,.99,r.w,0xabbcbe,'ガラス')
-     box(x,top+.99,r.z,.082,.047,r.w,alu)
-   }
-   // 底部入口の側面は上階のスラブの下まで延ばす。
-   box(mid,top-4.5,z,r.a-r.b,2.56,.082,0xbec1bf)
-   if(r.n!==60){
-     box(x+(dh<0?1:-1)*.075,top-3.46,z,.14,4.48,.16,alu)
-     for(let j=0;j<=13;j++)box(r.b+j,top-2.85,z,.011,5.7,.099,0x73716a)
-     for(let j=1;j<=9;j++)box(mid,top-j*.57,z,r.a-r.b,.011,.098,0x706d63)
-     for(let j=0;j<=8;j++)bar([r.b+j*1.625,top,z],[r.b+j*1.625,top+1.03,z],.042,alu)
+ const top=Math.max(h,h+dh*r.n),mid=(r.a+r.b)/2,l=r.a-r.b
+ const wall=id?0xc9c0b1:0x26292d,skin=id?look(40,1,60,45):look(20,1,80,60)
+ for(const s of [-1,1]){
+   const z=r.z+s*(r.w/2+.02)
+   box(mid,top+.55,z,l,.92,.016,0xa5c4c4,'ガラス')
+   box(mid,top+1.03,z,l,.03,.07,alu,'金属')
+   box(mid,top+.06,z,l,.10,.07,alu,'梨地')
+   for(let x=r.b+.06;x<r.a;x+=1.58)box(x,top+.53,z,.035,1.0,.05,alu,'金属')
+   box(mid,top-2.88,z,l,5.74,.06,wall,skin)
+   // 踏段の際の幅木
+   for(let i=0;i<r.n;i+=landing){
+     const a=tread(r,i),c=a-landing*depth,y=h+i*dh
+     box((a+c)/2,y+landing*dh/2+.05,z-s*.035,Math.hypot(landing*depth,landing*.16),.10,.012,id?0x6d675e:0x54575a,'半艶',Math.atan2(dh*landing,c-a)+Math.PI)
    }
  }
+ const x=dh<0?r.b:r.a
+ box(x+(dh<0?-.02:.02),top+.55,r.z,.016,.92,r.w,0xa5c4c4,'ガラス')
+ box(x+(dh<0?-.02:.02),top+1.03,r.z,.07,.03,r.w+.1,alu,'金属')
 }
-function slab(b,start,end,z0,z1,y,r,color){
- const fill=(a,c,l,v)=>{if(c>a&&v>l)b.box((a+c)/2,y-.142,(l+v)/2,c-a,.28,v-l,color)}
- if(!r)return fill(start,end,z0,z1)
- fill(start,r.b,z0,z1);fill(r.a,end,z0,z1)
- fill(r.b,r.a,z0,r.z-r.w/2);fill(r.b,r.a,r.z+r.w/2,z1)
-}
-function hall(b,id,level,indirect,motion){
- const {box,bar,sign}=b,y=height(id,level),ground=!id&&level===2
+function hall(b,id,level,arc){
+ const {box,bar,sheet,sign,facet}=b,y=height(id,level),ground=!id&&level===2
  const [start,end,w]=id?(level===2?[3,33,4.7]:[-57,51,4.7]):ground?[66,95,8.73]:[-75,96,8.73]
- const r=stairs[id].find(r=>Math.max(r.from,r.to)===level)
- if(ground){
-   slab(b,r.a,end,-w,w,y,null,0xaaa59d)
-   bank(b,r.a,r.b,y,-8.73,1.6225,4,motion)
- }else{
-   let prev=start
-   const holes=level===1?[r,...banks[id]]:[r]
-   for(const opening of holes.sort((a,c)=>a.b-c.b)){
-     slab(b,prev,opening.a,-w,w,y,{...opening,z:0},0xbebcb7)
-     prev=opening.a
-   }
-   slab(b,prev,end,-w,w,y,null,0xbebcb7)
- }
- const top=ground?y+5.5:y+4.48,m=(start+end)/2
- for(const side of [-1,1]){
-   const z=side*w
-   box(m,(y+top)/2,z,end-start,top-y,.11,id?0xe0ded3:ground?0xc8c9c4:0x373a3e)
-   box(m,y+.16,z-.07*side,end-start,.32,.08,0x595e63)
-   for(let x=start;x<end;x+=1.5)box(x,y+2.1,z-.07*side,.016,4.2,.02,0x939395)
-   if(id)for(let k=0;k<7;k++)box(m,y+.625*k,z-.069*side,end-start,.012,.021,0x787570)
- }
- if(!ground){
-   box(start,y+2.24,0,.12,4.48,2*w,0x848484)
-   box(end,y+2.24,0,.12,4.48,2*w,0x848484)
- }
+ const r=stairs[id].find(r=>Math.max(r.from,r.to)===level),l=end-start,m=(start+end)/2
+ const holes=level===1?[{...r,z:0},...banks[id].map(q=>({...q,z:0}))]:[{...r}]
+ const tile=ground?look(42,1,30,30):id?look(30,1,30,30):look(26,1,45,45),stone=ground?0x9d978d:id?0x9b9284:0xa19d97
  const open=!id&&level===1
- for(let x=start;x<end;x+=3){
-   if((!open||x+3<68)&&!(id&&level===1&&x<27&&x+3>14)){
-     if(id||ground)box(x+1.5,top-.13,0,3.01,.072,w*2,0xe2e1dd)
-     else for(const t of [-1,1])fold(b,x,x+3,top,Math.min(0,t*w),Math.max(0,t*w))
-     for(const z of [-w*.52,w*.52])box(x+1.5,top-.41,z,3,.039,.112,0xfffae2,'灯')
+ const lay=(a,c,z0,z1)=>{
+   if(c<=a||z1<=z0)return
+   // 小口は開口の縁から2cm引き、蹴込や見切りの面と重ねない。
+   box((a+c)/2,y-.15,(z0+z1)/2,c-a-.04,.26,z1-z0-.04,0x6f6b66,look(60))
+   // 夢洲の改札階は、中央の明るい大判から壁際の暗い小割りへ3段に色が沈む。
+   for(const [p,q,color,kind] of open?[[-w,-6.9,0x2f2e30,look(26,2,15,30)],[-6.9,-4.9,0x6e6862,look(27,1,60,15)],[-4.9,4.9,0xa3978a,tile],[4.9,6.9,0x6e6862,look(27,1,60,15)],[6.9,w,0x2f2e30,look(26,2,15,30)]]:[[z0,z1,stone,tile]]){
+     const u=Math.max(z0,p),v=Math.min(z1,q)
+     if(v>u)sheet((a+c)/2,y,(u+v)/2,c-a,v-u,color,kind,0,-half)
    }
-   if(!ground){
-     for(let k=0;k<5;k++){
-       const a=x+k*.6
-       if(a>r.b&&a<r.a||level===1&&banks[id].some(q=>a>q.b&&a<q.a))continue
-       box(a,y+.001,0,.008,.005,w*2,0x8a8885)
-     }
-     for(let z=-w+.6;z<w;z+=.6){
-       if(Math.abs(z)<2.22&&(x<r.a&&x+3>r.b||level===1&&banks[id].some(q=>x<q.a&&x+3>q.b)))continue
-       box(x+1.5,y+.001,z,3,.005,.009,0x919088)
-     }
+ }
+ if(ground){lay(r.a,end,-w,w);bank(b,r.a,r.b,y,-8.73,1.6225,4,id,arc,-.05)}
+ else{
+   for(const [a,c] of runs(start,end,holes))lay(a,c,-w,w)
+   for(const q of holes){lay(q.b,q.a,-w,-q.w/2);lay(q.b,q.a,q.w/2,w)}
+ }
+ const top=ground?y+5.5:y+4.48,wall=id?0xcfc7b8:ground?0xbdbeb9:0x24272c
+ const skin=id?look(36,1,60,45):ground?look(56,1,60,60):look(19,1,75,68)
+ for(const s of [-1,1]){
+   sheet(m,(y+top)/2,s*(w-.05),l,top-y,wall,skin,s>0?Math.PI:0)
+   box(m,y+.06,s*(w-.07),l,.12,.05,0x54585c,'梨地')
+ }
+ if(!ground)for(const [x,a] of [[start+.06,half],[end-.06,-half]])sheet(x,y+2.24,0,2*w,4.48,id?0xc5bdae:0x2b2e33,skin,a)
+ // 大階段のある吹抜けは、改札階の床から地上まで淡い大判の壁が続く。
+ // 改札口の上の正面も同じ外の明るさを受ける。
+ if(ground){
+   entrance(b,y);for(const s of [-1,1])sheet(82,12.705,s*8.58,28,13.89,0xc9cac7,look(52,1,60,60),s>0?Math.PI:0)
+   box(68,15.22,0,.2,10.62,17.46,0xc4c4be,look(52,1,60,60));box(68.13,12.53,0,.13,1.95,17.42,white,'半艶')
+   sign(68.205,12.6,0,3.75,1.2,half,'ACN','#f4f6f7','#144283',{px:120})
+ }
+ if(id){
+   // 中間階・改札階の天井。灯具は通路と平行に2列。
+   const plain=look(44,1,60,60),pale=0xd2ccc0
+   for(const [a,c] of runs(start,end,level===1?[{a:27,b:14}]:[]))sheet((a+c)/2,y+4.35,0,c-a,2*w,pale,plain,0,half)
+   if(level===1){
+     // 改札階へ上がる階段の開口。両脇の天井、手前の下がり壁、高い側の下をふさぐ壁。
+     const q=stairs[1][1],u=q.w/2+.05
+     for(const s of [-1,1])sheet((q.a+q.b)/2,y+4.35,s*(w+u)/2,q.a-q.b,w-u,pale,plain,0,half)
+     box(q.a+.03,y+5.05,0,.06,1.40,q.w+.1,wall,skin);box(q.b-.03,y+2.86,0,.06,5.72,q.w+.1,wall,skin);box(q.b-.066,y+.06,0,.012,.12,q.w+.1,0x54585c,'梨地')
    }
+   for(let x=start+.2;x<end-1.4;x+=1.8)for(const z of [-2.44,2.44]){
+     box(x+.75,y+4.33,z,1.5,.03,.112,0xfffaf0,'灯');box(x+.75,y+4.341,z,1.54,.02,.16,0xe9e7e0,'半艶')
+   }
+ }else if(!ground){
+   // 茶灰色の金属の折り面天井。6mごとの灯りの線が谷になり、間の面は不ぞろいに持ち上がる。
+   const any=(i,j)=>Math.abs(Math.sin(i*12.99+j*78.23)*4375.85)%1,skin=look(117)
+   const knot=(i,j)=>{
+     const q=any(i,j),odd=i%2,x=-76+3*i,inner=j>0&&j<4
+     return [Math.max(start,Math.min(68.1,x+(odd?(q-.5)*1.7:0))),y+(x>57?4.21+.04*q:odd?4.28+(inner?.42:.16)*q:4.12+.05*q),[-w,-4.4,0,4.4,w][j]+(inner?(any(j,i+3)-.5)*2.2:0)]
+   }
+   for(let i=0;i<48;i++)for(let j=0;j<4;j++){
+     const a=knot(i,j),c=knot(i,j+1),d=knot(i+1,j+1),e=knot(i+1,j),k=any(i+5,j+9),tone=n=>[0xb3a699,0xa3978b,0xbdb0a3,0x978b80][Math.floor((k*7+n)%4)]
+     if(k<.5){facet(a,c,d,tone(0),skin);facet(a,d,e,tone(1),skin)}else{facet(a,c,e,tone(0),skin);facet(c,d,e,tone(2),skin)}
+   }
+   for(const z of [-6.4,-2.6,2.6,6.4])box(63.97,y+4.16,z,.12,.20,.16,0x24272b,'半艶')
  }
  if(open){
-   for(let x=68;x<96;x+=2){
-     for(const side of [-1,1])box(x+1,15.09,side*8.64,2,9.12,.1,0xc9cac7)
+   for(let x=-71;x<68;x+=9)for(const z of [-5.8,5.8]){
+     // 昇降口と改札のまわりは暗い金属の板で包んだ角柱、離れた所はホームと同じ石目の丸柱。
+     if(x>55||holes.some(r=>x>r.b-4&&x<r.a+4)){box(x,y+2.22,z,.62,4.36,.62,0x4a4743,look(138,14));box(x,y+.04,z,.65,.08,.65,0x3a3835,'梨地')}
+     else{bar([x,y,z],[x,y+4.4,z],.8,0x4b4a4c,look(57,5));bar([x,y,z],[x,y+.055,z],.83,0x55585b,'梨地')}
    }
-   box(68,18.18,0,.2,4.71,17.46,0xdde5e7)
-   box(68,13.61,0,.18,7.4,17.46,0xd1d0c9)
-   for(let x=-71;x<68;x+=9){
-     for(const z of [-5.8,5.8])bar([x,y,z],[x,y+4.26,z],.65,0x565b60)
-   }
-   box(68.13,12.53,0,.13,1.95,17.42,white)
-   sign(68.21,12.6,0,3.75,1.2,half,'ACN','#f4f6f7','#144283')
- }
- if(ground){
-
-   for(let j=-5;j<5;j++){
-     const a=20.26-j*j*.092,c=20.26-(j+1)**2*.092
-     box(81.5,(a+c)/2+.081,1.74*(j+.5),27,.098,Math.hypot(1.74,c-a)+.01,0xf1f2f0,'',0,-Math.atan((c-a)/1.74))
-   }
-   box(82,19.37,0,27,2.14,17.48,0xe3e6e3,'ガラス')
-   for(let x=68;x<95;x+=3){
-     for(let j=-5;j<5;j++)bar([x,20.26-j*j*.092,1.74*j],[x,20.26-(j+1)**2*.092,1.74*(j+1)],.136,white)
-   }
- }
- if(!id&&level===1){
    for(let x=-70;x<66;x+=6){
-     for(const z of x>=3.7&&x<59?[-8.46]:[-8.46,8.46])box(x,y+1.984,z,.068,3.97,.074,0xfffbea,'灯')
-     box(x,y+3.99,0,.076,.072,16.98,0xfffbea,indirect)
-     if(x>=3.7&&x<59)box(x,y+3.87,8.462,.068,.296,.074,0xfffbea,'灯')
+     for(const z of x>=3.7&&x<59?[-8.46]:[-8.46,8.46]){box(x,y+1.984,z,.068,3.97,.05,0xfffaf0,'灯');for(const k of [-1,1])box(x+k*.05,y+1.984,z,.02,3.97,.07,0x2b2e32,'半艶')}
+     box(x,y+3.99,0,.076,.05,16.98,0xfffaf0,'灯')
+     box(x,y+4.03,0,.13,.05,17,0x2b2e32,'半艶')
+     if(x>=3.7&&x<59)box(x,y+3.87,8.462,.068,.296,.05,0xfffaf0,'灯')
    }
  }
  if(id&&level===1){
-   for(let x=-53;x<48;x+=6){
-     for(const k of [-1,1]){
-       bar([x,y,k*3.6],[x,y+4.4,k*3.6],.48,white)
-       box(x+3,y+1.12,k*4.42,5.99,2.02,.061,0x96adb7,'ガラス')
-       box(x+3,y+1.98,k*4.41,5.99,.174,.082,0x2986ae)
-     }
+   for(let x=-53;x<48;x+=6)for(const k of [-1,1]){
+     bar([x,y,k*3.6],[x,y+4.35,k*3.6],.48,0xeceae4,look(16,0,0,0,0));bar([x,y,k*3.6],[x,y+.12,k*3.6],.5,0x4a4a48,'半艶')
+     box(x+3,y+1.12,k*4.42,5.99,2.02,.02,0x96b4b4,'ガラス');box(x+3,y+2.16,k*4.41,5.99,.07,.07,alu,'金属')
+     box(x+3,y+1.98,k*4.40,5.99,.10,.02,0x2986ae,'半艶');box(x+3,y+.07,k*4.41,5.99,.14,.07,alu,'梨地')
+     box(x,y+1.075,k*4.43,.06,2.15,.05,alu,'金属')
    }
-   box(-3,y+.015,2.35,97,.025,.306,yellow)
+   box(-3,y+.004,2.35,97,.008,.30,0xf6c81c,look(56,7,0,0,0))
  }
- if((!id&&level===1)||(id&&level===2)){
-   gateRow(b,id,y)
+ if((!id&&level===1)||(id&&level===2))gateRow(b,id,y)
+}
+// 地上の大屋根。
+function entrance(b,y){
+ const {box,bar}=b,at=j=>20.26-j*j*.092
+ for(let j=-5;j<5;j++){
+   const a=at(j),c=at(j+1)
+   box(81.5,(a+c)/2+.081,1.74*(j+.5),27,.098,Math.hypot(1.74,c-a)+.01,0xf1f2f0,'半艶',0,-Math.atan((c-a)/1.74))
+   for(let x=68;x<95;x+=3)bar([x,a,1.74*j],[x,c,1.74*(j+1)],.136,white,'半艶')
  }
 }
-function edgeDoors(group,b,id){
- const sets=[],signals=[]
- for(const side of [-1,1]){
-   const body=id?0xdededd:0x202124,z=side*4.91
-   const leaves=[group(b.object),group(b.object)]
-   const status=b.material({emissive:0x305845,roughness:.22,metalness:.26})
-   signals.push(status)
-   let prev=-56.6
-   for(const x of doors.slice().sort((a,c)=>a-c).concat([57.9])){
-     const len=x-1.3-prev,mid=prev+len/2
-     b.box(mid,.653,z,len,1.306,.195,body)
-     b.box(mid,1.315,z,len,.032,.223,alu)
-     b.box(mid,1.353,z,len,.051,.19,id?0xe0ddd8:0x3c4146)
-     b.box(mid,.472,z-side*.103,len-.06,.015,.013,0x555860)
-     for(const t of [-1,1]){
-       for(const d of [.128,.398]){
-         const u=mid+t*(len/2-d)
-         b.bar([u,1.257,z-side*.098],[u,1.257,z-side*.109],.039,alu,'金属')
-         b.bar([u,1.257,z-side*.11],[u,1.257,z-side*.112],.018,0x444445)
-       }
-       b.box(mid+t*(len/2-.065),.722,z-side*.101,.013,1.153,.013,0x48494b)
-       b.box(mid+t*(len/2-.155),1.032,z-side*.111,.177,.135,.011,id?0xf5c048:0x46484c)
-       for(let k=0;k<3;k++)b.box(mid+t*(len/2-.154),1.063-k*.033,z-side*.119,.122,.012,.006,id?ink:0xb2b1ae)
-     }
-     b.box(mid,.106,z,len,.215,.211,0x45494e)
-     prev=x+1.3
-     if(x>56)break
-     for(const t of [-1,1]){
-       const g=leaves[t===1?1:0],px=x+t*.65
-       g.box(px,.164,z,1.292,.325,.043,body)
-       g.box(px,1.219,z,1.292,.162,.043,body)
-       for(const k of [-1,1])g.box(px+k*.592,.731,z,.108,.818,.045,body)
-       g.box(px,.731,z,1.076,.822,.021,0x7f9394,'ガラス')
-       for(const k of [-1,1])g.box(px,.731+k*.407,z,1.113,.024,.047,0x323538)
-       g.box(px,1.293,z,1.295,.055,.068,alu)
-       g.box(x+t*.044,.704,z,.071,1.22,.07,0xe4bd49)
-       g.box(px+t*.422,1.013,z-side*.026,.174,.103,.009,0xe7dfcc)
-       g.box(px+t*.456,1.017,z-side*.033,.071,.042,.006,0xf3c130)
-       for(const k of [-1,0,1])g.box(px+t*.388,1.014+k*.019,z-side*.032,.082,.006,.004,0x494844)
-       b.box(x+t*1.405,1.379,z,.143,.012,.114,0xb0bfbf,status)
-       b.box(x+t*1.405,1.218,z-.102*side,.182,.096,.018,0x2c2e2f)
-       b.box(x+t*1.405,1.218,z-.114*side,.11,.017,.007,0xc8caca,status)
-       for(let j=0;j<3;j++){
-         b.box(x+t*1.469,.86-j*.098,z-.106*side,.164,.074,.01,id?0xe3c04c:0x484949)
-         b.box(x+t*1.469,.86-j*.098,z-.114*side,.125,.012,.007,id?0x8c5929:0xcccccc)
-       }
-     }
-     b.box(x,.016,side*4.777,2.591,.03,.265,0x878782)
+// ホームから見えるエスカレーターの囲い。乗り口の側は開き、上がるほど壁と桁で閉じる。
+// 壁は2枚合わせ。内張りは昇降路の、外張りはホームの灯りを受ける。
+function enclose(b,root,id,r,arc){
+ const {box,bar,sign}=b,m=(r.a+r.b)/2,l=r.a-r.b-.02,low=r.b+4.3,edge=id?alu:0x5e5c57
+ const sides=[[b,-.0175,id?0xcbc2b3:0xbcbcc3,id?look(38,1,60,45,0):look(44,1,75,68,0)],[root,.0175,id?0xcbc2b3:metal,id?look(38,1,60,45,0):look(138,14,0,0,0)]]
+ bank(b,r.a,r.b,5.76,-r.w/2,r.w/r.count,r.count,id,arc)
+ for(const s of [-1,1]){
+   const z=s*(r.w/2+.06)
+   for(const [g,o,c,k] of sides){
+     g.box(m,4.34,z+s*o,l,2.56,.035,c,k);g.box((low+r.a)/2,1.53,z+s*o,r.a-low,3.06,.035,c,k)
    }
-   sets.push(leaves.map(l=>l.finish()))
+   root.box(low+.02,1.53,z,.05,3.06,.10,edge,'梨地')
+   root.box((r.b+low)/2,3.05,z,low-r.b,.03,.10,edge,'梨地')
+   // 夢洲の乗り口は、床から天井までの太い金属の柱形で両脇を締める。
+   if(!id)root.box(r.b+.385,1.975,s*(r.w/2+.07),.93,3.95,.11,0x57554f,look(136,14))
+   box(m,6.305,z,l,.99,.016,0xa5c4c4,'ガラス');box(m,6.80,z,l,.03,.07,alu,'金属');box(m,5.82,z,l,.10,.07,alu,'梨地')
+   for(let x=r.b+.06;x<r.a;x+=1.49)box(x,6.28,z,.035,1.0,.05,alu,'金属')
+   root.box((low+r.a)/2,.07,z+s*.04,r.a-low,.14,.012,0x54575a,'梨地')
  }
- return (side,open,warning,t)=>sets.forEach((list,i)=>{
-   const active=i===(side>0?1:0)
-   list.forEach((o,j)=>o.position.x=(j?1:-1)*1.3*(active?open:0))
-   signals[i].emissive.setHex(!active?0x111312:warning||open>0&&open<1?Math.floor(t*3)%2?0xfa661f:0x7a250b:open?0x2eaf7b:0x111312)
- })
+ box(r.b-.02,6.305,0,.016,.99,r.w,0xa5c4c4,'ガラス');box(r.b-.02,6.80,0,.07,.03,r.w+.1,alu,'金属')
+ box(r.b-.07,3.04,0,.212,.42,r.w+.12,0x24272b,'半艶')
+ sign(r.b-.18,3.04,0,r.w-.06,.36,-half,id?'改札・ニュートラム':'出口　1','#f8d24d','#132229',{power:.95,px:72})
+ bar([r.b-.18,3.26,-r.w/2],[r.b-.18,3.26,r.w/2],.03,alu,'金属')
+ // 夢洲は点字ブロックから乗り口まで金属の床板が続き、各基の正面に溝が入る。
+ if(!id){
+   root.box(r.b-.275,.003,0,.53,.006,r.w+.28,0x97989b,look(140,14))
+   for(let j=0;j<r.count;j++)root.box(r.b-.275,.0065,-r.w/2+(j+.5)*r.w/r.count,.53,.005,1.0,0x9da2a4,look(138,3,10,12,2))
+ }
 }
-export function station(group,id){
- const b=group(),{box,bar,sign}=b,len=id?61:79
- const motion={group,list:[]}
- const indirect=id?null:b.material({emissive:0xd5d9fa,roughness:.54})
- const gates=edgeDoors(group,b,id),panels=boards(b,id)
+// 組立は途中で区切れる。呼び出し側が1段ずつ進める。
+export function* station(group,id,shared){
+ const len=id?61:79,names=id?['コスモホーム','コスモ中間','コスモ改札','コスモ昇降']:['夢洲ホーム','夢洲改札','夢洲地上','夢洲昇降']
+ const root=group(undefined,names[0],id?1:0)
+ const middle=group(root.object,names[1],id?4:3),upper=group(root.object,names[2],id?4:6),lift=group(root.object,names[3],7)
+ const areas=[[root,0],[middle,5.76],[upper,id?11.52:15.36],[lift,0]]
+ const arc=new T.TorusGeometry(.362,.03,8,14,Math.PI);arc.rotateZ(-half);arc.scale(1,1,1.35)
+ const panels=boards(root,middle,upper,id)
+ edgeDoors(root,id);platform(root,id,len);railway(root,len);opposite(root,id,len);columns(root,id)
+ yield
+ if(id)cosmoCeiling(root,len);else yumeCeiling(root,len)
+ for(const s of [-1,1])for(const x of id?[-44,-19,6,31,53]:[-44,-19,31,53])directionSign(root,x,id,s)
+ if(id)for(const x of [-40,-24,24])if(free(id,x,.3)){
+   root.bar([x,0,0],[x,4,0],.5,0xeceae4,look(15,0,0,0,0));root.bar([x,0,0],[x,.13,0],.525,0x3c3b39,'半艶')
+ }
+ for(const r of stairs[id]){
+   stair(r.n===60?upper:r.to+r.from>1?middle:lift,id,r)
+   if(r.to+r.from===1)for(const s of [-1,1])root.box((r.a+r.b)/2,id?2:1.975,r.z+s*(r.w/2+.06),r.a-r.b,id?4:3.95,.02,id?0xc9c0b1:metal,id?look(40,1,60,45):look(138,14))
+ }
+ for(const r of banks[id])enclose(lift,root,id,r,arc)
+ // 階段とエスカレーターの高い側は、床から天井までの壁で下の空きを閉じる。
+ for(const [x,out,w] of [...banks[id].map(r=>[r.a,1,r.w+.2]),id?[34,-1,3.2]:[53,1,3.2]]){
+   root.box(x+out*.03,id?2:1.975,0,.06,id?4:3.95,w,id?0xb3ab9d:metal,id?look(38,1,60,45):look(138,14))
+   root.box(x+out*.066,.07,0,.012,.14,w,0x54575a,'梨地')
+ }
+ yield
+ // 時刻で変わる空は面を分けて持つ。
+ const sky=id?null:group(upper.object)
+ hall(middle,id,1,arc);hall(upper,id,2,arc)
+ if(sky){sky.box(95,18.56,0,.15,6.48,17.46,0xffffff,lamp(2.2));sky.finish()}
+ const x=id?47.3:39.7
+ root.box(x,2.773,0,.21,.50,3.13,0x24272b,'半艶')
+ for(const d of [-1,1])root.sign(x+.109*d,2.77,0,3.07,.448,half*d,id?'改札・ニュートラム':'出口　1','#f1cc47','#14181d',{power:.95,px:80})
+ for(const z of [-1.2,1.2])root.bar([x,3.02,z],[x,id?4:3.95,z],.03,alu,'金属')
+ middle.finish();upper.finish();lift.finish()
+ root.finish()
+ const recolor=(g,hex)=>{
+   if(!g||g.last===hex)return
+   g.last=hex
+   const t=g.object.children[0].geometry.attributes.tint
+   for(let i=0;i<t.array.length;i+=4){t.array[i]=hex>>16&255;t.array[i+1]=hex>>8&255;t.array[i+2]=hex&255}
+   t.needsUpdate=true
+ }
+ const a=new T.Color(),c=new T.Color()
  function display(t,s,h){
    panels(t,s,h)
-   for(const scroll of motion.list)scroll(t)
-   if(indirect&&s.level===1){
+   // 改札の上の表示は12秒周期で青と白を行き来し、天井と床へ映る。
+   if(!id&&s.level===1){
      const v=t%12,bright=v>=3&&v<6||v>=11
-     indirect.emissive.setHex(bright?0xe7ddff:0x829ff4)
-     indirect.emissiveIntensity=bright?.83:.67+.12*Math.sin(2*t)
+     shared.show.value.set(...(bright?[.8,.72,1]:[.12,.24,1]),shared.show.value.w)
    }
  }
- const entry=id?null:group(b.object)
- if(entry){
-   entry.box(95,18.56,0,.15,6.48,17.46,0xd5edff,'灯')
-   entry.finish()
- }
- platform(b,id,len)
- opposite(b,id,len)
- const column=id?null:columns(b)
- for(const side of [-1,1]){
-   const z=side*track
-   box(0,-1.31,z,2*len,.22,3.14,0x474442)
-   for(const t of [-1,1])box(0,-1.13,z+t*.717,2*len,.153,.071,0xa2a09c)
-   box(0,1.565,side*8.31,2*len,5.78,.2,id?0x797e79:0x222529)
-   box(0,4.32,side*6.56,2*len,.37,3.38,ink)
-   box(0,3.66,side*4.881,2*len,.831,.286,id?white:ink)
-   box(0,3.521,side*4.683,2*len,.055,.083,0xfff4d5,'灯')
-   if(!id){
-     box(0,3.182,side*5.133,2*len,.432,.041,0x008e57,'灯')
-     for(let k=0;k<9;k++)box(0,3.025+k*.041,side*5.007,2*len,.017,.56,0x182522)
-     box(0,3.36,side*4.79,2*len,.027,.13,0x1c8351,'灯')
-   }else{
-     for(let j=0;j<17;j++)box(0,4.002,side*(.116+j*.274),len*2,.024,.041,0x85827c)
-   }
-   for(let x=-len;x<len;x+=3.2){
-
-     if([stairs[id][id?0:1],...banks[id]].every(r=>x+1.62<r.b||x-1.62>r.a)){
-       if(id)box(x,4.052,side*2.45,3.236,.107,4.89,white)
-       else{
-         for(const t of [-1,1]){
-           const a=x+.8*t
-           b.facet([a-.8,4.36,0],[a+.8,4.36,0],[a+.8,3.86,2.017*side],0xe1e0dc)
-           b.facet([a-.8,4.36,0],[a+.8,3.86,2.017*side],[a-.8,4.12,2.017*side],0xbfc1bf)
-           b.facet([a+.8,3.86,2.017*side],[a+.8,4.12,2.017*side],[a+.8,4.36,0],0x959596)
-         }
-         box(x,4.065,3.46*side,3.2,.121,2.922,0x303337)
-         for(let n=0;n<12;n++)box(x,3.998,side*(2.13+n*.235),3.2,.012,.012,0x141518)
-         box(x,3.965,side*2.13,3.21,.045,.076,0xfff7ec,'灯')
-       }
-     }else{
-       box(x,4.09,side*3.23,3.2,.13,3.34,0xb9b8b3)
-       box(x,4.809,side*1.552,3.2,1.612,.046,0x56575a)
-     }
-   }
-   for(const x of [-44,-19,6,31,53]){
-     directionSign(b,x,id,side)
-   }
-   box(len*side,2.085,0,.18,4.16,10,0x636361)
- }
- for(const x of posts){
-   for(const side of [-1,1]){
-     const z=side*2.36
-     if(!id){
-       column(x,z)
-     }else{
-       bar([x,0,z],[x,4.03,z],.422,white)
-       box(x,3.94,z,3.61,.064,.201,0xfffff2,'灯',0,0,side*.39)
-     }
-     if(!id&&(x<=39||x>=54)){
-       box(x,3.742,side*1.117,.572,.128,2.256,0x333439)
-       for(const k of [-1,1])box(x+.29*k,3.716,side*1.11,.019,.065,2.224,0xfff5de,'灯')
-     }
-   }
- }
- for(const x of id?[-40,-24,24]:[]){
-   bar([x,0,0],[x,4.08,0],.5,id?0xc4c6bd:0x5f6062)
- }
- for(const r of stairs[id])stair(b,id,r)
- for(const r of banks[id]){
-   bank(b,r.a,r.b,5.76,-r.w/2,r.w/r.count,r.count,motion)
-   const cx=(r.a+r.b)/2
-   for(const side of [-1,1]){
-     box(cx,2.715,side*r.w/2,r.a-r.b,5.41,.06,id?0xd6cec1:0x454849)
-     box(cx,6.26,side*r.w/2,r.a-r.b,1,.05,0x9ebbbc,'ガラス')
-     bar([r.a,6.811,side*r.w/2],[r.b,6.811,side*r.w/2],.061,alu)
-   }
-   box(r.b,6.27,0,.059,1.01,r.w,0xaac1cc,'ガラス')
-   box(r.b,6.79,0,.069,.047,r.w,alu)
-   box(r.b-.07,3.04,0,.212,.38,r.w,ink)
-   sign(r.b-.189,3.04,0,r.w-.1,.36,-half,id?'改札・ニュートラム':'出口　1','#f8d24d','#132229')
- }
- hall(b,id,1,indirect,motion);hall(b,id,2,null,motion)
- const x=id?47.3:39.7
- box(x,2.773,0,.21,.464,3.11,ink)
- for(const dir of [-1,1])sign(x+.109*dir,2.77,0,3.07,.448,half*dir,id?'改札・ニュートラム':'出口　1','#f1cc47','#14181d')
- const sky=entry?.object.children[0]
- const day=sky?.material.color.clone()
- return {root:b.finish(),gates,display,hour(h){
-   if(sky){
+ return {root:root.object,display,areas,
+   // ホームにいる間は改札階を、改札階にいる間は地上階とホームを、開口の近くを除いて描かない。
+   see(s){
+     const near=wells(id).some(r=>s.x>r.b-26&&s.x<r.a+26)
+     const lower=s.level===0||!!s.ramp&&(s.ramp.to===0||s.ramp.from===0)
+     middle.object.visible=!lower||near||!!s.ramp
+     upper.object.visible=s.level===2||!!s.ramp&&!(s.ramp.to===0||s.ramp.from===0)||s.level===1&&s.x>(id?-20:20)
+   },
+   hour(h){
+     if(!sky)return 1
      const w=Math.min(1,Math.max(0,(h-17.2)/2.1))
-     sky.setColorAt(0,day.setHex(0xd5edff).lerp(day.clone().setHex(0x122339),w))
-     sky.instanceColor.needsUpdate=true
-   }
- }}
+     recolor(sky,a.setHex(0xd5edff).lerp(c.setHex(0x0b131d),w).getHex())
+     return 1-w
+   }}
 }
+const wells=id=>[stairs[id][id?0:1],...banks[id]]

@@ -2,6 +2,8 @@ import {WebGLRenderer} from './lib/three.module.min.js'
 // 地上では乗入口の判定のみ。乗車中も会場のカメラ、地形、復帰位置はそのまま保つ。
 export function chuo(world,canvas,button,ui,stop,clips=null){
  let ride=null,token=0,pending=false,last=null,railGL=null
+ // 画面の小さい機器とタッチ機器は、縁の処理を合成側だけで行い描画先のメモリを増やさない。
+ const small=()=>innerWidth<800||(globalThis.navigator?.maxTouchPoints||0)>1
  function releaseRail(){
    if(!railGL)return
    const r=railGL
@@ -16,14 +18,14 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
    surface.id='chuoScene'
    surface.setAttribute('aria-hidden','true')
    surface.style.cssText='position:absolute;inset:0;width:100%;height:100%;pointer-events:none'
-   railGL=new WebGLRenderer({canvas:surface,antialias:true,alpha:false})
+   // 縁の段差は合成で消すため、画面側に多重標本の描画先は持たない。
+   railGL=new WebGLRenderer({canvas:surface,antialias:false,alpha:false,stencil:false})
    surface.addEventListener('webglcontextlost',()=>{
      if(railGL?.domElement===surface){
        close()
        ui.message('中央線の表示が中断されました。夢洲駅の入口に戻りました。',5500)
      }
    })
-   canvas.after(surface)
  }
  function render(still=false){
    if(!ride)return
@@ -51,21 +53,33 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
    button.classList.remove('skip')
    button.classList.add('descending')
  }
+ // 駅と車両を区切りながら組み、プログラムの用意まで済ませてから切り替える。途中で閉じた分は残さない。
+ async function prepare(aim,id){
+   const {prepareRide}=await import('./chuo-view.js'),open=()=>id===token
+   if(!open())return
+   const next=await prepareRide(offset(aim.base)[0],(msg,ms)=>ui.message(msg,ms),clips,small()?0:4,open)
+   if(!next)return
+   if(!open()){next.dispose();return}
+   try{
+     enterRail()
+     const r=railGL||world.renderer
+     if(railGL)r.setSize(canvas.width,canvas.height,false)
+     await next.warm(r,world.camera.aspect,world.light?.sceneHour)
+   }catch(e){next.dispose();throw e}
+   if(!open()){next.dispose();return}
+   if(railGL)canvas.after(railGL.domElement)
+   ride=next;pending=false
+   button.classList.remove('descending')
+   button.classList.add('skip')
+   ui.message('階段を下りて改札を通り、1番線の開いた扉へ。乗車後に出発できます。',4700)
+ }
  function enter(aim){
    if(ride){ride.act();return}
    if(pending||!near(aim))return
    stop()
    const id=++token
    pending=true;label.textContent='中央線を準備しています'
-   import('./chuo-view.js').then(({createRide})=>{
-     if(id!==token)return
-     enterRail()
-     ride=createRide(offset(aim.base)[0],(msg,ms)=>ui.message(msg,ms),clips)
-     pending=false
-     button.classList.remove('descending')
-     button.classList.add('skip')
-     ui.message('階段を下りて改札を通り、1番線の開いた扉へ。乗車後に出発できます。',4700)
-   }).catch(()=>{
+   return prepare(aim,id).catch(()=>{
      if(id===token){close();ui.message('中央線を読み込めませんでした。駅の入口で再度お試しください。')}
    })
  }

@@ -1,48 +1,55 @@
 import * as T from './lib/three.module.min.js'
 import {onboardAudio} from './chuo-audio.js'
+import {complete,look,lamp,workshop} from './chuo-build.js'
 import {interiorLight} from './chuo-light.js'
 import {sideGlass} from './chuo-mirror.js'
 import {guide} from './chuo-guide.js'
-import {workshop} from './chuo-build.js'
+import {rails} from './chuo-platform.js'
 import {station} from './chuo-stations.js'
 import {series400} from './chuo-series400.js'
 import {trip,move,advance,action,alignment,nearest,stations,car,duration,track,inDoorway,trainOffset,distance,floorY,clamp} from './chuo-trip.js'
 
+// 51mを1単位とする隧道の断面。灯りは17mごとに片側へ並ぶ。
+const SPAN=51,START=79
 function tunnel(group,round){
- const b=group(),{box,bar}=b
- const sections=round?20:4
- for(let i=0;i<sections;i++){
-   const a=(i+(round?.5:0))*2*Math.PI/sections,r=round?2.767:2.77
-   box(0,1.15+r*Math.cos(a),r*Math.sin(a),16.003,.144,2*r*Math.tan(Math.PI/sections)+.05,round?0x3f4145:0x363632,'',0,a)
-   for(let k=0;k<4;k++)box(k*4-8,1.15+(r-.085)*Math.cos(a),(r-.085)*Math.sin(a),.086,.052,2*r*Math.tan(Math.PI/sections),0x26282b,'',0,a)
+ const b=group(undefined,'隧道',5),{box,bar,sheet}=b,l=SPAN,h=l/2,wall=look(80,13)
+ if(round)for(let i=0;i<20;i++){
+   const a=(i+.5)*Math.PI/10,r=2.767,w=2*r*Math.tan(Math.PI/20)+.03
+   box(0,1.15+r*Math.cos(a),r*Math.sin(a),l,.144,w,0x6d6c69,wall,0,a)
+   for(let k=0;k<17;k++)box(k*3-24,1.15+(r-.078)*Math.cos(a),(r-.078)*Math.sin(a),.05,.016,w,0x3c3d3e,look(70),0,a)
+ }else{
+   for(const s of [-1,1]){sheet(0,1.09,s*2.70,l,5.48,0x74726c,wall,s>0?Math.PI:0);for(let k=0;k<6;k++)box(k*9-22.5,1.05,s*2.69,.05,5.4,.03,0x3d3d3b,look(76))}
+   sheet(0,3.78,0,l,5.5,0x63625e,wall,0,Math.PI/2)
  }
- box(0,-1.32,0,16,.214,4.2,0x363432)
- for(const t of [-1,1]){
-   box(0,-1.114,t*.717,16,.155,.075,0x969698)
-   for(let i=0;i<5;i++)box(0,.49+.153*i,t*2.367,16,.064,.095,0x202023)
-   box(0,.127,t*2.04,16,.088,.429,0x72716e)
-   for(let i=-8;i<8;i+=2){
-     bar([i,.14,t*2.112],[i,1.41,t*2.112],.044,0x797976)
-     box(i,-1.235,0,.247,.126,2.13,0x656460)
-   }
-   box(0,1.374,t*2.112,16,.044,.044,0x939494)
+ const wide=round?2.12:2.42,edge=round?2.64:2.70,foot=round?2.25:2.70
+ for(const s of [-1,1]){
+   // 壁に沿う電線の束、受け金具、点検通路
+   for(let i=0;i<5;i++)bar([-h,.52+.135*i,s*(wide+.10)],[h,.52+.135*i,s*(wide+.10)],i%2?.052:.068,[0x1d1e20,0x2b2d2f,0x17181a][i%3],look(52))
+   for(let k=0;k<17;k++)box(k*3-24,.80,s*(wide+.11+edge)/2,.05,.74,edge-wide-.11,0x5b5c5a,'梨地')
+   box(0,-.42,s*(wide-.49+foot)/2,l,.10,foot-wide+.49,0x6b6964,wall);box(0,-.78,s*(wide-.03),l,.64,.28,0x595752,wall)
  }
- box(-6,2.22,1.915,.956,.118,.128,0xede4cc,'灯')
- box(-6,2.22,2.083,1.142,.185,.211,0x616265)
- return b.finish()
+ bar([-h,.62,1.93],[h,.62,1.93],.034,0x8f9293,'金属');for(let k=0;k<17;k++)bar([k*3-24,-.38,1.93],[k*3-24,.62,1.93],.030,0x8f9293,'金属')
+ for(let k=-1;k<=1;k++){
+   box(k*17,2.23,round?2.30:2.56,1.24,.05,.10,0xfff1dc,lamp(5.4));box(k*17,2.275,round?2.365:2.615,1.30,.05,.17,0x8c8d8b,'梨地')
+   box(k*17+3.4,1.30,-(round?2.60:2.64),.34,.46,.12,0x9b9d9b,look(46));box(k*17+3.4,1.72,-(round?2.615:2.67),.30,.12,.05,0x3aa564,lamp(.5))
+ }
+ rails(b,-h,h,0,1)
+ b.finish()
+ return b.object
 }
-function surroundings(group){
- const square=tunnel(group,false),round=tunnel(group,true)
- // 共用の単位断面だけを複製。位置は走行距離を基準に固定し、遠方を循環利用する。
- const sections=Array.from({length:27},(_,i)=>i?[square.clone(),round.clone()]:[square,round])
- sections.slice(1).forEach(pair=>pair.forEach(o=>square.parent.add(o)))
- return (x,side)=>{
-   for(let i=0;i<sections.length;i++){
-     const center=(Math.floor((x-79)/16)+i-13)*16+87
-     const arc=center>2350&&center<3139
-     sections[i].forEach((o,k)=>{
-       o.visible=k===Number(arc)&&center>=87&&center<3139
-       o.position.set(center-x,0,side*track)
+// 単位断面は行列ごと共用して並べ、走行距離に合わせて前後へ送る。
+function surroundings(w){
+ const kinds=[tunnel(w.group,false),tunnel(w.group,true)]
+ const sets=kinds.map(o=>[o,...Array.from({length:8},()=>w.repeat(o,w.scene))])
+ return (at,side)=>{
+   const first=Math.round((at-START)/SPAN)-4
+   for(let i=0;i<9;i++){
+     const k=first+i,arc=k>=44
+     sets.forEach((set,j)=>{
+       const o=set[((k%9)+9)%9]
+       if(j===0)o.visible=!arc&&k>=0&&k<60
+       else o.visible=arc&&k<60
+       o.position.set(START+SPAN*(k+.5)-at,0,side*track)
      })
    }
  }
@@ -66,9 +73,33 @@ function prompt(s){
  const d=nearest(s.x)-s.x
  return (s.station?'2':'1')+'番線　'+target+'方面　'+(Math.abs(d)<.395?'乗車口':('扉まで '+Math.abs(d).toFixed(1)+' m'))
 }
-export function createRide(offset,caption,clips=null){
- const w=workshop(),{scene,camera,group}=w
- const s=trip(offset),line=[station(group,0),station(group,1)],light=interiorLight(),mirror=sideGlass(),train=series400(group,mirror.mat),tubes=surroundings(group)
+// 駅・車両・隧道を順に作る。区切りごとに画面へ制御を返せ、途中でやめた時は作りかけを解放する。
+function* assemble(offset,caption,clips,samples){
+ const w=workshop()
+ let whole=false
+ try{
+   const line=[]
+   for(const id of [0,1]){line.push(yield* station(w.group,id,w.shared));yield}
+   const train=yield* series400(w)
+   yield
+   const tubes=surroundings(w)
+   whole=true
+   return run(w,line,train,tubes,offset,caption,clips,samples)
+ }finally{if(!whole)w.dispose()}
+}
+export const createRide=(offset,caption,clips=null,samples=0)=>complete(assemble(offset,caption,clips,samples))
+export async function prepareRide(offset,caption,clips=null,samples=0,alive=()=>true){
+ const steps=assemble(offset,caption,clips,samples)
+ for(;;){
+   const r=steps.next()
+   if(r.done)return r.value
+   await new Promise(next=>setTimeout(next))
+   if(!alive()){steps.return();return null}
+ }
+}
+function run(w,line,train,tubes,offset,caption,clips,samples){
+ const {scene,camera,shared}=w,s=trip(offset),light=interiorLight(samples),mirror=sideGlass(w.mirror)
+ const outside=w.area('車外'),room=w.area('車内'),panes=w.area('窓')
  const pa=onboardAudio(s,caption,clips)
  let clock=0,sceneHour=12,steps=[],walking=false,blocked=0
  function stop(){goal=null;steps=[];walking=false;blocked=0}
@@ -115,6 +146,34 @@ export function createRide(offset,caption,clips=null){
    const len=Math.min(8,-1.62/ray.y)
    goal={x:s.x+ray.x*len,z:s.z+ray.z*len}
  }
+ // 駅・車両・隧道の位置と、材質が灯りを数えるための原点をそろえる。
+ function place(){
+   const at=s.station*distance-s.side*s.distance,x=trainOffset(s)
+   for(const [i,l] of line.entries()){
+     l.root.position.set(i*distance-at,0,i?0:alignment(s))
+     l.root.visible=Math.abs(l.root.position.x)<300
+     if(l.root.visible){
+       l.display(clock,s,sceneHour);l.see(s)
+       for(const [g,y] of l.areas)g.area.origin.value.set(l.root.position.x,y,l.root.position.z)
+     }
+   }
+   train.root.position.set(x,0,s.side*track)
+   train.update(s.side,s.door,s.inside?s.x:null,clock,s)
+   tubes(at,s.side)
+   // 車体の外側は近い方の駅の灯りで見せ、駅の範囲を出ると隧道の灯りへ移る。
+   const near=Math.abs(line[0].root.position.x)<Math.abs(line[1].root.position.x)?0:1,home=line[near].root.position
+   outside.zone.value=near;outside.origin.value.copy(home)
+   room.origin.value.copy(train.root.position)
+   panes.zone.value=s.inside?2:near;panes.origin.value.copy(s.inside?train.root.position:home)
+   const inStation=clamp(1-(Math.abs(s.x+x-home.x)-(near?60:78))/9,0,1)
+   // 戸閉め表示灯は停車側だけ。予告と開閉の間は点滅し、開いている間は緑。踏段は0.8秒で1段進む。
+   const call=s.phase==='warn'||s.phase==='shut'||s.door>0&&s.door<1,u=clock/.8%1
+   shared.signal.value.set(...(call?[1,.144,.013,Math.floor(clock*3)%2?222:203]:s.door?[.036,.745,.262,216]:[.0103,.0159,.0144,60]))
+   shared.belt.value.set(u,1-u)
+   shared.travel.value=at
+   shared.rail.value.set(x-home.x,s.side,1,0)
+   shared.cabin.value.set(1-inStation,inStation*(near?1.25:.8),0,0)
+ }
  function tick(dt,dx,dz,speed,seconds=dt){
    let a=dx*Math.cos(yaw)+dz*Math.sin(yaw),b=dx*Math.sin(yaw)-dz*Math.cos(yaw)
    const beforeX=s.x,beforeZ=s.z
@@ -151,30 +210,26 @@ export function createRide(offset,caption,clips=null){
    advance(s,seconds)
    approach(dt)
    pa.update()
-   const at=s.station*distance-s.side*s.distance
-   for(const [i,l] of line.entries()){
-     l.root.position.set(i*distance-at,0,i?0:alignment(s))
-     l.root.visible=Math.abs(l.root.position.x)<300
-     if(l.root.visible)l.display(clock,s,sceneHour)
-     l.gates(s.side,s.station===i?s.door:0,s.station===i&&(s.phase==='warn'||s.phase==='shut'),clock)
-   }
-   train.root.position.set(trainOffset(s),0,s.side*track)
-   train.update(s.side,s.door,s.inside?s.x:null,clock,s)
-   tubes(at,s.side)
+   place()
    eye+=(floorY(s)-eye)*(1-Math.exp(-dt*26))
    camera.position.set(s.x,eye+1.62+.011*Math.sin(walk*3.72),s.z)
    camera.rotation.set(pitch,-yaw,0,'YXZ')
    camera.updateMatrixWorld()
    return walking?'歩行を止める':prompt(s)
  }
- function render(renderer,aspect,hour=12){
+ function lens(aspect,hour){
    sceneHour=hour
-   line[0].hour(hour)
+   shared.show.value.w=line[0].hour(hour)
    camera.aspect=aspect;camera.fov=clamp(fov+(aspect<1?15:0),35,98)
    camera.updateProjectionMatrix()
-   mirror.reflect(renderer,camera,s,train.root,scene)
+ }
+ function render(renderer,aspect,hour=12){
+   lens(aspect,hour)
+   mirror.reflect(renderer,camera,s,train.root,scene,train.panes)
    light.draw(renderer,scene,camera)
  }
  return {tick,render,look,tap,sound:pa.sound,dispose(){pa.stop();light.dispose();mirror.dispose();w.dispose()},state:s,scene,camera,zoom:d=>{if(d)freeLook();fov=clamp(fov*Math.exp(d),35,83)},
-   act,stop}
+   act,stop,
+   // 初めて見せる前に、最初の位置へ置いてからプログラムだけを用意しておく。
+   async warm(renderer,aspect,hour=12){lens(aspect,hour);tick(0,0,0,0);await light.warm(renderer,scene,camera)}}
 }

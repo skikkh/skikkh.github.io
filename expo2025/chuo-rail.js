@@ -1,3 +1,5 @@
+import {railBed} from './chuo-bed.js'
+
 // 31:18を発車基準とした前面展望の区間別の中央値。元の録音・放送・旋律は含めない。
 // 下端25,55,100,180,320,600,1200,2400 Hz。録音機の風圧を含む低域と放送を含む中域は控えめに混ぜる。
 const measured=[
@@ -27,7 +29,7 @@ export function railMix(){
    return {a:2*Math.cos(w)*q,b:(alpha-1)*q,g:alpha*q,norm:Math.sqrt(3/(alpha*q)),u:0,v:0,gain:0}
  })
  function random(){seed=(Math.imul(1664525,seed)+1013904223)>>>0;return seed/2147483648-1}
- return function fill(data,s,offset=0,duck=false,clips=null){
+ return function fill(data,s,offset=0,duck=false,clips=null,bed=false){
    const run=s.phase==='run',door=s.phase==='opening'||s.phase==='closing'||s.phase==='leaving'
    const scene=s.elapsed+offset
    const index=measured.findIndex(row=>row[0]>scene)
@@ -61,7 +63,7 @@ export function railMix(){
      }else if(rail>=second){burst=hit*.83;second=Infinity}
      burst*=.99912
      value=value*(1+.083*Math.sin(wheel))+(.28*z+.56*Math.sin(155*tau*time)+.45*Math.sin(91*tau*time))*burst+drive+base
-     if(door&&t<2.48){
+     if(door&&!bed&&t<2.48){
        const onset=sat(t*12),stop=sat((2.36-t)*11)
        const movement=onset*stop
        const strike=Math.exp(-Math.abs(t-2.31)*38)+.42*Math.exp(-Math.abs(t-.104)*51)
@@ -74,34 +76,35 @@ export function railMix(){
        const j=Math.floor((t-(i?206.15:5.26))*sampleRate)
        voice=clips[i]?.[j]||0
      }
-     data[n]=Math.tanh(value*(duck?.53:.83)+voice*1.05)
+     data[n]=Math.tanh(value*(duck?.53:.83)*(bed?.35:1)+voice*1.05)
    }
  }
 }
 
 // 先読みは短くし、扉の反転・早送り時には旧波形を消してから再開。
 export function railAudio(ctx,bus){
- const fill=railMix(),master=ctx.createGain(),active=new Set()
- let next=ctx.currentTime,prev='',elapsed=-1
+ const fill=railMix(),master=ctx.createGain(),active=new Set(),bed=railBed(ctx,bus)
+ let next=ctx.currentTime,prev='',elapsed=-1,wasBed=false
  master.gain.value=1;master.connect(bus)
  function clear(){
    for(const src of [...active]){src.onended=null;src.stop();src.disconnect()}
    active.clear()
  }
  function set(s,duck,clips){
-   const now=ctx.currentTime
-   if(prev!==s.phase||Math.abs(s.elapsed-elapsed)>.9){
+   const now=ctx.currentTime,hasBed=bed.set(s,duck)
+   if(prev!==s.phase||Math.abs(s.elapsed-elapsed)>.9||wasBed!==hasBed){
      clear();next=now;prev=s.phase
    }
-   elapsed=s.elapsed
+   elapsed=s.elapsed;wasBed=hasBed
+   if(s.phase==='ready'||s.phase==='arrived')return
    if(next<now)next=now
    while(next<now+.24){
      const src=ctx.createBufferSource(),wave=ctx.createBuffer(1,3840,sampleRate)
-     fill(wave.getChannelData(0),s,next-now,duck,clips)
+     fill(wave.getChannelData(0),s,next-now,duck,clips,hasBed)
      src.buffer=wave;src.connect(master);active.add(src)
      src.onended=()=>{active.delete(src);src.disconnect()}
      src.start(next);next+=.16
    }
  }
- return {set,stop(){clear();master.disconnect()}}
+ return {set,stop(){bed.stop();clear();master.disconnect()}}
 }

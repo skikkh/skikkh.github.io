@@ -1,109 +1,91 @@
-import {boardLens} from './chuo-architecture.js'
-import * as T from './lib/three.module.min.js'
+import {look,pen} from './chuo-build.js'
 import {duration} from './chuo-trip.js'
 
-// 同じ表示のある筐体は CanvasTexture を共有。運行状態が変わった時は次のコマを待たない。
-const white='#eff4ff',black='#070c15',green='#00a34f',orange='#ffb746'
+// 同じ表示の面は画像と描画を共有。運行状態が変わった時は次のコマを待たない。
+const white='#eff4ff',black='#060a14',green='#00a34f',orange='#ffb746',half=Math.PI/2,alu=0xb9bdc0
 const gakken=['学研奈良登美ヶ丘','がっけんならとみがおか','for Gakken-Nara-Tomigaoka','往 学研奈良登美丘 方向','갓켄나라토미가오카 행','C30']
 const nagata=['長　田','ながた','for Nagata','往 长田 方向','나가타 행','C23']
 const yume=['夢　洲','ゆめしま','Yumeshima','梦洲','유메시마','C09']
 const cosmo=['コスモスクエア','こすもすくえあ','Cosmosquare','宇宙广场','코스모스퀘어','C10']
 const port=['大阪港','おおさかこう','Osakako','大阪港','오사카코','C11']
 const departure=['warn','shut','closing','leaving','locked']
-function screen(mesh,w,h,fps,draw){
- const map=mesh.material.map,canvas=map.image
- map.name=mesh.name;map.generateMipmaps=false;map.minFilter=T.LinearFilter
- canvas.width=w;canvas.height=h
- const c=canvas.getContext('2d')
- const rect=(x,y,xs,ys,col)=>{c.fillStyle=col;c.fillRect(x,y,xs,ys)}
- const text=(str,x,y,sz,max,col=white)=>{
-   c.fillStyle=col;c.font='600 '+sz+'px "Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif';c.textBaseline='middle';c.textAlign='center'
-   c.fillText(str,x,y,max)
- }
+function live(mesh,fps,draw){
+ const map=mesh.material.map,canvas=map.image,p=pen(canvas.getContext('2d'))
  let last=''
  return function update(t,s,mode){
    const stamp=Math.floor(t*fps)+'/'+mode
    if(stamp===last)return
    last=stamp
-   draw(rect,text,t,s,mode)
+   draw(p.rect,p.text,t,s,mode,p)
    map.needsUpdate=true
  }
 }
-export function boards(b,id){
- const {box,bar,sign}=b
- const list=[],glass=boardLens(b)
+export function boards(root,middle,upper,id){
+ const {box,bar,sign}=root,list=[]
  for(const side of [-1,1]){
-   const number=side>0?2:1
+   const number=side>0?2:1,places=[]
    const dest=id?(side>0?yume:gakken):side>0?nagata:gakken
-   let mesh
    for(const x of [-34,17,54]){
-     const h=2.699,z=side*3.45,height=id?.678:.498,width=id?1.173:1.74
-     for(const t of [-1,1])bar([x,h,z+t*.42],[x,4.022,z+t*.42],.037,0xb5b9bb)
-     box(x,h,z,.144,height+.045,width+.052,0x1a1c1e)
-     glass(x,h,z,width,height)
-     box(x,h-height/2-.031,z,.157,.015,width+.028,0x47474b,'金属')
-     for(const t of [-1,1]){
-       box(x,h,z+t*(width/2+.021),.144,height+.043,.016,0x353737,'金属')
-       box(x,h+height*.5+.038,z+t*.42,.13,.039,.152,0x434746,'金属')
-       for(const q of [-1,1])bar([x+.046*q,h+height*.5+.053,z+t*.42],[x+.046*q,h+height*.5+.066,z+t*.42],.017,0xb4b9bd,'金属')
-     }
+     const h=2.70,z=side*3.45,high=id?.70:.50,wide=id?1.19:1.75,top=id?4:3.95,shell=0x17191b
+     // 筐体。箱形の吊り、上端の庇、下端の通気の溝と蝶番。
+     box(x,h+.012,z,.145,high+.075,wide+.05,shell,look(30))
+     box(x,h+high/2+.056,z,.17,.018,wide+.07,0x2a2d30,'梨地')
+     box(x,h-high/2-.030,z,.16,.014,wide+.05,0x3b3e41,look(130,3,2,5,2))
+     box(x,(top+h+high/2+.06)/2,z,.12,top-h-high/2-.06,id?.30:.96,shell,look(18))
+     box(x,top-.012,z,.18,.024,id?.38:1.04,0x2a2d30,'半艶')
+     for(const t of [-1,1])box(x,h+.012,z+t*(wide/2+.032),.15,high+.08,.014,0x45494c,'金属')
      for(const f of [-1,1]){
-       const a=f*Math.PI/2
-       if(!id)sign(x+f*.075,h-.011,z+.768*side,.193,.405,a,String(number),'#48ae46')
-       mesh=sign(x+f*.076,h-.009,z-(id?0:.102)*side,width-(id?0:.225),height-.053,a,'発車標 '+id+' '+number)
-       mesh.name=(id?'コスモスクエア':'夢洲')+'発車標'+number
-       const y=h-height/2-.041
+       const a=f*half
+       if(!id)sign(x+f*.0745,h-.005,z+.775*side,.185,.44,a,String(number),'#35a14b','#fff',{power:.95,px:110})
+       places.push([x+f*.0745,h-.005,z-(id?0:.10)*side,wide-(id?.02:.225),high-.045,a])
+       for(const [t,m] of [[-.36,'発車時刻 Departure Time'],[.10,'行先 Destination']])
+         sign(x+f*.0745,h+high/2+.026,z-(id?0:.10)*side-f*t*wide*.8,.44,.030,a,m,'#17191b','#b6b2a5',{px:26,rough:30})
        for(const t of [-1,0,1]){
-         const u=z+t*width*.423
-         box(x+.058*f,y,u,.056,.008,.122,0x878684,'金属')
-         bar([x+.061*f,y-.009,u-.062],[x+.061*f,y-.009,u+.062],.012,0xd3c8b6,'金属')
-         for(const k of [-1,1])bar([x+.042*f,y,u+k*.041],[x+.042*f,y-.006,u+k*.041],.01,0xb8b5ab,'金属')
+         const u=z+t*wide*.42,v=h-high/2-.034
+         box(x+f*.074,v,u,.012,.034,.12,0xb08d52,'金属')
+         bar([x+f*.081,v-.012,u-.062],[x+f*.081,v-.012,u+.062],.013,0xc9a468,'金属')
+         for(const k of [-1,1])bar([x+f*.079,v+.008,u+k*.04],[x+f*.083,v+.008,u+k*.04],.011,0x8d7142,'金属')
        }
      }
-     for(const t of [-1,1])for(let j=0;j<28;j++)for(const k of [-1,1])
-       box(x+k*.021,h-height/2-.041,z+t*(.087+j*width*.0113),.029,.003,.006,0x090b0d)
    }
-   const show=screen(mesh,768,id?390:224,12,(rect,text,t,s,mode)=>{
+   const mesh=root.screen((id?'コスモスクエア':'夢洲')+'発車標'+number,768,id?390:224,places,.98)
+   const show=live(mesh,12,(rect,text,t,s,mode,p)=>{
      const language=1+Math.floor(t/3)%4,active=side===(id?1:-1)
-     const warn=mode==='発車',invert=warn&&Math.floor(t*1.4)%2
-     const y=id?74:0
+     const warn=mode==='発車',invert=warn&&Math.floor(t*1.4)%2,y=id?74:0
      rect(0,0,768,id?390:224,black)
      if(id){
-       rect(0,0,768,56,'#34373a')
-       rect(8,6,52,45,green);text(String(number),34,29,42,48)
-       text('中央線　 Chuo Line',284,29,35,417)
-       text(dest[5],694,30,37,108)
+       rect(0,0,768,62,'#2b2e32');rect(0,62,768,4,green)
+       p.round(10,6,50,50,6,green);text(String(number),35,32,42,48)
+       text('中央線　 Chuo Line',284,32,35,417);text(dest[5],694,33,37,108)
      }
-     text('発車時刻 Departure Time',137,y+11,16,260,'#c1bdaf')
-     text('行先 Destination',471,y+11,16,300,'#c1bdaf')
+     const c='#8fa3c4'
+     for(const [a,b] of [[2,88],[92,62],[158,64]]){rect(2,y+a,764,2,c);rect(2,y+a+b-2,764,2,c);rect(2,y+a,2,b,c);rect(764,y+a,2,b,c)}
      const time=mode==='夜の実例'?(side>0?'21:34':'21:31'):'– – : – –'
-     text(time,87,y+64,44,154)
-     text(active?'先発':'次発',212,y+51,34,79,active?'#ea36bf':'#42bfee')
-     text(active?'1st.':'2nd.',212,y+82,19,69,active?'#ea36bf':'#42bfee')
-     text(dest[0],452,y+49,41,372)
-     text(dest[language],452,y+82,20,385)
-     rect(659,y+39,92,36,green);text(dest[5],705,y+58,31,85)
+     text(time,90,y+46,45,154)
+     text(active?'先発':'次発',214,y+34,33,79,active?'#f050c8':'#42bfee')
+     text(active?'1st.':'2nd.',214,y+66,19,69,active?'#f050c8':'#42bfee')
+     text(dest[0],456,y+34,43,378);text(dest[language],456,y+70,20,385,'#dfe8f6')
+     p.round(662,y+25,90,38,5,green);text(dest[5],707,y+45,31,80)
      if(warn){
-       if(invert)rect(0,y+99,768,65,orange)
-       text('電車が発車します',186,y+133,39,355,invert?black:orange)
-       text(['Train Departing','即将发车','Train Departing','곧 출발합니다'][Math.floor(t/1.5)%4],561,y+133,38,366,invert?black:orange)
+       if(invert)rect(4,y+94,760,58,orange)
+       text('電車が発車します',190,y+124,38,355,invert?black:orange)
+       text(['Train Departing','即将发车','Train Departing','곧 출발합니다'][Math.floor(t/1.5)%4],566,y+124,36,366,invert?black:orange)
      }else{
-       const from=id?cosmo:yume,to=id?(side>0?yume:port):cosmo
-       text(from[0]+' '+from[5],167,y+119,27,308);text(from[language],167,y+149,17,309)
-       text(Math.floor(t*1.5)%2?'➜':'→',365,y+132,54,81,orange)
-       text(to[0]+' '+to[5],581,y+119,27,340);text(to[language],581,y+149,17,327)
+       const from=id?cosmo:yume,to=id?(side>0?yume:port):cosmo,on=Math.floor(t*1.5)%2
+       text(from[0]+' '+from[5],170,y+113,27,308);text(from[language],170,y+138,16,309,'#cfd9ea')
+       p.path(on?orange:'#7d5c22',[340,y+118],[372,y+118],[372,y+106],[396,y+123],[372,y+140],[372,y+128],[340,y+128])
+       text(to[0]+' '+to[5],584,y+113,27,340);text(to[language],584,y+138,16,327,'#cfd9ea')
      }
      const pos=(t*121)%1080
+     p.c.save();p.c.beginPath();p.c.rect(5,y+160,758,60);p.c.clip()
      for(const n of [0,1]){
        const x=1080*n-pos
-       text('中央線　',x+97,y+195,38,182,'#ffe745')
-       text('ご協力をお願いします。',x+421,y+195,38,465)
-       text('Osaka Metro',x+842,y+195,39,315,'#ffe745')
+       text('中央線　',x+97,y+191,38,182,'#ffe745');text('ご協力をお願いします。',x+421,y+191,38,465);text('Osaka Metro',x+842,y+191,39,315,'#ffe745')
      }
-     for(const a of [23,97,164,222])rect(0,y+a,768,2,'#99abc8')
+     p.c.restore()
      if(id){
        rect(0,302,768,88,'#ffcd37')
-       text(side>0?'夢洲方面　for Yumeshima':'本町・長田方面　for Hommachi, Nagata',384,346,39,724,black)
+       text(side>0?'夢洲方面　for Yumeshima':'本町・長田方面　for Hommachi, Nagata',384,348,39,724,'#15181c')
      }
    })
    list.push((t,s,hour)=>{
@@ -116,25 +98,20 @@ export function boards(b,id){
  }
  // コンコース右壁。5月14日映像の色の遷移を採り、広告素材・出演者は使用しない。
  if(!id){
-   box(63.97,9.498,0,.243,.631,15.948,0x1d2125,'金属')
-   let banner
-   for(const d of [-1,1])banner=sign(63.97+d*.128,9.498,0,15.83,.572,d*Math.PI/2,'改札上部ビジョン')
-   banner.name='改札上部ビジョン'
-   const change=screen(banner,2048,74,10,(rect,text,t)=>{
+   middle.box(63.97,9.498,0,.243,.66,15.98,0x1d2125,'半艶')
+   for(const k of [-1,1])middle.box(63.97,9.498+k*.335,0,.27,.02,16,alu,'金属')
+   const change=live(middle.screen('改札上部ビジョン',2048,74,[-1,1].map(d=>[63.97+d*.126,9.498,0,15.83,.572,d*half]),1),10,(rect,text,t)=>{
      const bright=t%12>=3&&t%12<6||t%12>=11
      rect(0,0,2048,74,bright?'#dce6ff':'#064bc6')
      for(let n=0;n<7;n++){
        const x=n*339-(t*54)%339
-       rect(x,0,26,74,bright?'#8da2d2':'#157df3')
-       rect(x+27,0,7,74,bright?'#cbd7fa':'#87d8ff')
+       rect(x,0,26,74,bright?'#8da2d2':'#157df3');rect(x+27,0,7,74,bright?'#cbd7fa':'#87d8ff')
        text('Osaka Metro',x+175,38,34,243,bright?'#2b3b97':'#f7f8ff')
      }
    })
    list.push((t,s)=>{if(s.level===1||s.ramp||!s.phase)change(t,s,'改札')})
-   for(let j=0;j<22;j++)box(5+j*2.5,7.98,8.53,2.5,3.079,.156,0x14181e)
-   const panel=sign(31.25,7.98,8.441,55,3,Math.PI,'夢洲映像壁')
-   panel.name='夢洲映像壁'
-   const show=screen(panel,2048,112,10,(rect,text,t)=>{
+   middle.box(31.25,7.98,8.56,55.1,3.12,.16,0x14181e,'黒艶')
+   const show=live(middle.screen('夢洲映像壁',2048,112,[[31.25,7.98,8.441,55,3,Math.PI]],1),10,(rect,text,t)=>{
      const part=t%12,brand=part>=3&&part<6||part>=11
      rect(0,0,2048,112,brand?'#e4dff6':'#184cca')
      if(brand){
@@ -145,26 +122,19 @@ export function boards(b,id){
          }
          text('Osaka Metro',x,81,15,96,'#222050');text('Group',x,96,14,68,'#222050')
        }
-     }else{
-       for(let i=0;i<2048;i+=2){
-         const x=.011*i+t*1.83,k=88+46*Math.sin(x*.43)
-         rect(i,0,2,112,'rgb(22,'+Math.round(k)+',222)')
-         const y=27+24*Math.sin(x)
-         rect(i,y,2,26,'#429ef3');rect(i,y+13,2,9,'#72d9fd')
-         rect(i,52+39*Math.cos(x*.7),2,14,'#d853cf')
-       }
+     }else for(let i=0;i<2048;i+=2){
+       const x=.011*i+t*1.83,k=88+46*Math.sin(x*.43)
+       rect(i,0,2,112,'rgb(22,'+Math.round(k)+',222)')
+       const y=27+24*Math.sin(x)
+       rect(i,y,2,26,'#429ef3');rect(i,y+13,2,9,'#72d9fd');rect(i,52+39*Math.cos(x*.7),2,14,'#d853cf')
      }
    })
    list.push((t,s)=>{if(s.level===1||s.ramp||!s.phase)show(t,s,'壁')})
  }
  // 改札機の進入方向表示。改札階の通過時だけ更新し、ホームからは作業を休止する。
- const y=id?11.52:5.76,center=id?5.1:62,n=id?3:8,pitch=id?1.36:1.02
- let arrow
- for(let i=-n;i<n;i++)for(const dir of [-1,1]){
-   arrow=sign(center+.922*dir,y+.689,(i+.5)*pitch,.193,.16,dir*Math.PI/2,'改札進入表示'+id)
- }
- arrow.name=(id?'コスモスクエア':'夢洲')+'改札進入表示'
- const showArrow=screen(arrow,96,80,8,(rect,text,t,s)=>{
+ const y=id?11.52:5.76,center=id?5.1:62,n=id?3:8,pitch=id?1.36:1.02,spots=[]
+ for(let i=-n;i<n;i++)for(const dir of [-1,1])spots.push([center+.886*dir,y+.70,(i+.5)*pitch,.193,.16,dir*half])
+ const showArrow=live((id?upper:middle).screen((id?'コスモスクエア':'夢洲')+'改札進入表示',96,80,spots,1),8,(rect,text,t,s)=>{
    rect(0,0,96,80,'#060c0c')
    const crossing=s.level===(id?2:1)&&Math.abs(s.x-center)<1.42
    text('↑',48,43,78,84,crossing?'#88ff92':'#41d874')
@@ -179,16 +149,14 @@ export function boards(b,id){
 
 // 車両部資料27頁の黒地の駅名と白地の路線図。車内用の文字は同じ1面を全車で共用する。
 export function cabinLCD(mesh,route){
- mesh.name=route?'車内路線図':'車内停車駅'
- const show=screen(mesh,608,342,2,(rect,text,t,s)=>{
+ const show=live(mesh,2,(rect,text,t,s,mode,p)=>{
    const moving=s.phase==='run',incoming=moving&&s.elapsed>duration-24
    const i=moving?1-s.station:s.station,stop=i?cosmo:yume,term=s.side>0?yume:gakken
    const foreign=Math.floor(t/4)%2
    const title=moving?(incoming?'まもなく':'次 は'):'ただいま'
    if(route){
-     rect(0,0,608,342,'#f0f2f5')
-     rect(0,0,608,73,'#333638');rect(141,0,79,73,green)
-     text(foreign?moving?(incoming?'Arriving':'Next'):'Stopping':title,70,32,25,128);text(stop[5],180,34,30,76);text(stop[foreign?2:0],411,34,41,358)
+     rect(0,0,608,342,'#f0f2f5');rect(0,0,608,73,'#333638');p.round(141,6,79,61,8,green)
+     text(foreign?moving?(incoming?'Arriving':'Next'):'Stopping':title,70,34,25,128);text(stop[5],180,38,31,72);text(stop[foreign?2:0],411,38,41,358)
      const names=['夢洲','コスモスクエア','大阪港','朝潮橋','弁天町','九条','阿波座']
      if(s.side>0)names.reverse()
      rect(0,267,608,34,green)
@@ -196,15 +164,17 @@ export function cabinLCD(mesh,route){
        const x=48+j*85,select=name===stop[0].replace('　','')
        const code=(s.side>0?15-j:9+j)
        for(const [k,ch] of [...name].entries())text(ch,x,247-(name.length-k-1)*23,22,30,'#20262a')
-       if(select)rect(x-34,267,68,34,Math.floor(t*2)%2&&moving?'#d05b27':'#c23339')
-       text('C'+String(code).padStart(2,'0'),x,284,19,61)
+       p.round(x-31,264,62,40,20,'#fff');p.round(x-28,267,56,34,17,select?(Math.floor(t*2)%2&&moving?'#d05b27':'#c23339'):green)
+       text('C'+String(code).padStart(2,'0'),x,285,19,50)
      }
+     if(foreign)text('Chuo Line',545,322,15,110,'#4a5257')
+     else text('中央線',560,322,15,80,'#4a5257')
    }else{
-     rect(0,0,608,342,'#212426')
+     rect(0,0,608,342,'#1d2023')
      text(term[0]+' 行',115,27,22,207);text(title,308,64,30,283)
      if(foreign)text(stop[1],493,27,19,197)
      text(stop[0],304,130,63,581)
-     rect(0,184,608,45,green);text(stop[5],304,208,34,173)
+     rect(0,184,608,45,green);p.round(248,187,112,39,19,'#1d2023');text(stop[5],304,208,30,100)
      text(moving?(incoming?'Now arriving at':'Next'):'Now stopping at',162,255,20,293)
      text(stop[2],164,302,39,305);text(stop[foreign?4:3],454,255,21,254);text(stop[foreign?3:4],455,301,39,269)
    }
@@ -216,26 +186,22 @@ export function cabinLCD(mesh,route){
 
 // 前面・側面の行先表示。折返し時に表示面全体を同時に更新する。固定看板には適用しない。
 export function destination(mesh,nose){
- mesh.name=nose?'前面行先表示':'側面行先表示'
  let previous=null,changed=-1
- const w=nose?512:672,h=nose?152:126
- const show=screen(mesh,w,h,18,(rect,text,t,s)=>{
+ const w=nose?512:640,h=nose?186:160
+ const show=live(mesh,18,(rect,text,t,s)=>{
    const terminal=s.side===1?yume:gakken
-   const face=nose||Math.floor(t/4)%2===0,fore=nose?'#f2f6ff':'#eaefff'
-   rect(0,0,w,h,'#090d10')
+   const face=nose||Math.floor(t/4)%2===0,fore='#f3f7ff'
+   rect(0,0,w,h,'#05080b')
    if(face){
-     text(terminal[0],w*.5,h*.355,nose?83:61,w-21,fore)
-     text(terminal[2].replace('for ',''),w*.5,h*.813,nose?36:34,w-34,fore)
+     text(terminal[0],w*.5,h*.38,nose?98:80,w-24,fore);text(terminal[2].replace('for ',''),w*.5,h*.82,nose?40:38,w-40,fore)
    }else{
-     rect(17,17,122,90,green)
-     text(terminal[5],78,62,55,111)
-     text(terminal[0],401,65,53,485)
+     rect(17,h*.14,118,h*.72,'#0a9c52');text(terminal[5],76,h*.52,56,106,fore);text(terminal[0],390,h*.52,62,470,fore)
    }
    // LEDの素子間の細い暗部。輝度ピークの周りに字形を残す。
-   for(let x=2;x<w;x+=5)rect(x,0,.67,h,'#151e2a')
-   for(let y=1;y<h;y+=5)rect(0,y,w,.55,'#111924')
+   for(let x=2;x<w;x+=5)rect(x,0,.67,h,'#0c131b')
+   for(let y=1;y<h;y+=5)rect(0,y,w,.6,'#0a1018')
    const u=1-(t-changed)/.16
-   if(u>0)rect(0,h*(1-u),w,h*u,'#090d10')
+   if(u>0)rect(0,h*(1-u),w,h*u,'#05080b')
  })
  function update(t,s){
    if(previous!=null&&previous!==s.side)changed=t

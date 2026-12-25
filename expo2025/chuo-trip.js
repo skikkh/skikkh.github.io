@@ -128,7 +128,8 @@ function passage(s,x,z){
    if(s.door<1||Math.abs(nearest(x)-x)>.39)return false
  }
  if(d>=5.5){
-   const seat=Math.abs(x-nearest(x))>.81
+   // 車端の優先席は袖仕切りが扉の中心から0.75mにあるので、その手前で止める。
+   const seat=Math.abs(x-nearest(x))>.81||Math.abs(x-cars[car(x)])>7.38
    const end=Math.abs(x-cars[car(x)])>8.55
    if(Math.abs(x)>53.96||Math.abs(d-track)>(end?.32:seat?.49:1.06))return false
  }
