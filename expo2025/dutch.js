@@ -100,6 +100,8 @@ void main(){
    value=mix(value,vec3(.16,.26,.32)+.24*value,(1.-power)*.32);
    value+=vec3(.02,.042,.056);
    opacity=mix(.554+.623*fresnel,.067+.39*fresnel,power)+.06*mullion;
+   // 館内の引戸は両側が室内。空を映さず、薄い反射だけにする。
+   if(style>.5){value=mix(vec3(.34,.35,.37),tint*.5,.4);opacity=.055+.42*pow(1.-nv,3.);}
  #else
    vec3 direct=mix(vec3(1.077,.991,.827),vec3(1.247,.693,.336),dusk);
    float vis=power>.995?0.:lightAt(P,n)*max(dot(n,sun),0.);
@@ -435,6 +437,8 @@ function rooms(solid,glass){
    box(8.089,1.23,6.304,.032,.633,.052,3)
  })
  panes(-.705,.575,.02,3.10,-18.96,1,true)
+ // 階段室と売店の境の引戸。枠は館内側に置く。
+ for(const [a,b] of [[6.59,7.26],[9.02,9.56]])glass.quad([a,.13,1.42],[b,.13,1.42],[b,2.905,1.42],[a,2.905,1.42],1)
  // 楼床の鼻先・ガラス背後の天井と室内側の柱
  box(-12.925,4.24,6.644,12.934,.191,.17)
  box(-19.468,4.24,2.58,.18,.191,7.83)
@@ -768,7 +772,7 @@ export async function dutch(scene,light,low,ring){
    if(!visit&&!pending&&!failed){
      // 版指定.mjs の単一ファイル化でも近景の本体を遅延読込にする。
      const url=new URL('./netherlands-visit.js',import.meta.url)
-     url.search='?v=941a14161f'
+     url.search='?v=1c1517716e'
      pending=import(url.href).then(m=>{
        if(!near)return
        visit=m.netherlandsVisit(front,light,{

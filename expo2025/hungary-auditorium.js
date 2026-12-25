@@ -5,23 +5,23 @@ import {attachDetail} from './detail-assets.js'
 import {vert,varying,air} from './light.js'
 
 const X=-143.937,Z=-25.524,F=1.19,tau=2*Math.PI
-const entry=(u,d)=>[-145.05+.592*u+.80594*d,5.77+.80594*u-.592*d]
 const oval=(a,r=7.19,b=8.03)=>[X-r*Math.sin(a),Z+b*Math.cos(a)]
 const rim=j=>oval(tau*j/80)
+// 協会の360度映像 7.5・10.5・19.66・36.7・49・58.2秒の順路。展示口から北へ進み、太陽の北側の隙間を西へ折れ、
+// 向かい合う幹、西端の芽吹き、鈴の間、劇場へ続く。前室側の口は roomPlan と同じ座標。
+// 西へ延びる通路は映像の計算では約12m。鈴の間と劇場の位置に合わせて短くしてある。
 const alley=[
- entry(.562,6.603),entry(2.607,6.603),entry(2.607,8.106),entry(-2.154,8.106),entry(-2.154,10.63),
- entry(-4.879,10.63),[-140.408,-5.839],[-140.408,-11.28],[-143.805,-11.28],
- [-143.805,-9.917],[-145.493,-9.917],[-145.493,-15.716],rim(3),rim(6),
- [-148.926,-15.598],[-149.981,-12.513],[-148.698,-9.719],[-145.971,-8.015],[-143.805,-8.015],
- [-143.805,-5.352],entry(-4.879,8.152),entry(-4.879,6.69),entry(.562,6.69)
+ [-144.04,-1.94],[-141.56,-1.94],[-141.42,-4.2],[-141.35,-8.4],[-141.35,-10.6],[-141.35,-12.8],
+ [-144.35,-12.8],[-144.35,-8.85],[-148.95,-8.85],[-148.95,-9.3],[-145.493,-9.3],[-145.493,-15.716],rim(3),rim(6),
+ [-148.926,-15.598],[-149.981,-12.513],[-151.15,-9.6],[-151.15,-5.6],
+ [-144.72,-5.6],[-144.72,-7.35],[-144.34,-7.35],[-144.3,-5.4]
 ]
+// 劇場の東の口から暗い前室を抜け、南北に延びる幅2.1mの通路で売場へ出る。205.2秒と206.5秒。
 const home=[
- rim(-8),rim(-11),[-135.73,-17.666],[-135.409,-8.112],[-135.51,-1.79],[-135.771,4.39],
- entry(5.921,6.548),entry(4.316,6.548),entry(3.086,8.31),[-137.878,.318],[-138.24,-7.733],
- [-138.492,-15.399]
+ rim(-8),rim(-11),[-136.3,-18.75],[-136.75,-16.9],[-138.74,-15.7],[-138.74,.08],[-140.85,-.16],[-140.85,-17.6]
 ]
 const dome=Array.from({length:80},(_,i)=>rim(i))
-const openEdge=(route,i)=>route===dome?i>=3&&i<6||i>=69&&i<72:route===alley?i===0||i===12:i===0||i===6
+const openEdge=(route,i)=>route===dome?i>=3&&i<6||i>=69&&i<72:route===alley?i===0||i===12:i===0||i===5
 const seats=[]
 for(const [count,rx,rz,pad]of [[25,3.377,4.013,.263],[39,5.146,5.792,.19]]){
  for(let j=0;j<count;j++){
@@ -51,7 +51,8 @@ export function auditoriumFloor(x,z){
  }
  const d=Math.max(zone(home,x,z),zone(alley,x,z))
  if(d<0)return
- if(d<.062||x> -144&&x< -140.3&&z< -10.913&&z> -11.31)return false
+ // 鈴の間の案内役が鳴らす小さな鐘の台
+ if(d<.062||(x+148.2)**2+(z+15)**2<.2)return false
  return F
 }
 
@@ -308,16 +309,17 @@ function finishSurface(light){
        float pos=mod(dot(P.xz,vec2(.82,-.68)),1.338);
        float a=exp(-12.*(pos-.719)*(pos-.719))*(.2+.8*sin(1.1*h+.82));
        float sunken=exp(-.35*pow(abs(P.x+142.),2.)-.091*pow(abs(P.z+8.),2.));
-       float shop=smoothstep(-4.5,4.,P.z)*smoothstep(-139.,-136.,P.x)*sat(.7+.31*sin(P.z*2.59));
-       float bells=(1.-smoothstep(-146.,-144.,P.x))*smoothstep(-18.2,-13.,P.z);
-       loss=col*(.548+.183*a+.232*dotLight+.255*w+.642*sunken+1.38*bells+2.41*shop);
-       float exitWall=exp(-2.31*pow(abs(P.x+137.024),2.)-1.02*pow(abs(P.z+18.56),2.))
-        +exp(-1.93*pow(abs(P.x+138.5),2.)-.9*pow(abs(P.z+18.31),2.));
+       // 売場側の口だけは灰色の壁に天井灯が回り込む。奥の映像の区間は暗いまま。
+       float mouth=smoothstep(-6.4,-.3,P.z)*smoothstep(-141.1,-140.9,P.x);
+       float bells=(1.-smoothstep(-146.,-144.,P.x))*smoothstep(-18.2,-13.,P.z)*(1.-smoothstep(-9.5,-9.1,P.z));
+       loss=col*(.548+.183*a+.232*dotLight+.255*w+.642*sunken+1.38*bells+1.5*mouth);
+       float exitWall=exp(-2.31*pow(abs(P.x+137.1),2.)-1.02*pow(abs(P.z+17.9),2.))
+        +exp(-1.93*pow(abs(P.x+138.),2.)-.9*pow(abs(P.z+19.),2.));
        float low=1.-smoothstep(.25,3.6,h);
        loss+=exitWall*vec3(.218,.166,.12)*low*(.24+.38*dotLight+.29*abs(N.y));
-       float storeLight=smoothstep(-5.7,4.28,P.z)*smoothstep(-138.68,-136.8,P.x);
-       loss+=vec3(.124,.079,.052)*storeLight*(.7+.3*cos(P.z*2.36))*(.449+.551*abs(N.y));
-       loss+=vec3(.12,.108,.087)*exp(-.234*dot(P.xz-vec2(-138.,3.5),P.xz-vec2(-138.,3.5)))*(.42+.58*abs(N.y));
+       // 壁際の灯りが東の壁を上から照らす。206.5秒。
+       vec2 wash=vec2(P.z+.75,h-2.6);
+       loss+=vec3(.079,.076,.089)*mouth*exp(-1.3*wash.x*wash.x-.62*wash.y*wash.y)*step(-138.8,P.x);
     }else if(t<1.5){
        vec2 n=vec2(theta*8.13,h);
        float beams=pow(max(0.,cos(theta*8.+time*.111)),14.)*(.041+.291*chorus);
@@ -441,19 +443,21 @@ function furniture(b){
  return {lathe,vertical,pipe,slab,at,guide,panel}
 }
 function gallery(b){
- const {lathe,vertical,pipe,slab,guide,panel}=furniture(b)
+ const {lathe,vertical,pipe,slab,guide,panel,at}=furniture(b)
  const silk=[.012,.012,.015],shadow=[.01,.008,.009],red=[.111,.032,.048]
  const lintel=[.062,.048,.043],glow=[.663,.802,.798],black=[.009,.009,.013]
  for(const path of [alley,home]){
   const first=path===alley
   slab(path,.0006,first?[.032,.031,.036]:[.045,.046,.049],0)
   slab(path,3.608,shadow,0)
+  const thin=[11,13,18,19,20]
   for(let i=0;i<path.length;i++){
-   const pre=first&&i>=10&&i<=17
-   const back=!first&&i>=4&&i<=8
+   const pre=first&&(i===9||i===10||i===14||i===15)
+   const back=!first&&(i===4||i===6)
    const {d,point:p}=guide(path,i)
    if(openEdge(path,i)){
-     if(i!==0||!first)vertical(path[i],path[(i+1)%path.length],2.348,3.61,silk,0)
+     // 退場通路の口には下がり壁がない。前室の板天井が z=-1.3 まで入り込む。
+     if(i!==5||first)vertical(path[i],path[(i+1)%path.length],2.348,3.61,silk,0)
      continue
    }
    const color=pre?red:back?[.044,.042,.046]:silk
@@ -463,41 +467,85 @@ function gallery(b){
      const a=p(t,.006,.032),q=p(t+.061,3.49,.012)
      pipe(a,q,.035,lintel,3,5)
     }
-   }else if(first&&i!==22&&i!==20){
+   }else if(first&&!thin.includes(i)){
     for(let t=.12;t<d-.029;t+=.316)b.box(p,t,t+.036,.01,3.473,.001,.019,black,3)
    }
    b.box(p,0,d,.001,.086,.001,.024,back?[.049,.041,.04]:shadow,0)
   }
  }
  // クリスタルのように見える太陽、波と雲、森の幹、芽吹き。入口から順に七面。
- panel(alley,20,.493,1.036,.211,2.202,0)
- panel(alley,3,.526,1.268,.215,2.217,2)
- panel(alley,4,.481,1.251,.209,2.187,1)
- panel(alley,19,.32,1.625,.132,2.406,3)
- panel(alley,6,.267,1.819,.154,2.36,4)
- panel(alley,18,.44,1.704,.128,2.442,5)
- panel(alley,7,.508,1.255,.212,2.251,6)
- // 出口の映像面。直後の物販通路は天井に線状灯が連続する。
- panel(home,10,.51,7.082,.447,1.932,-2)
+ // 太陽の面は通路を仕切る壁にあり、西の通路からも見える。裏面には同じ原図を使う。
+ panel(alley,20,.35,1.1,.211,2.202,0)
+ panel(alley,3,.5,1.6,.2,2.36,2)
+ panel(alley,5,.7,1.251,.209,2.187,1)
+ panel(alley,17,.645,1.95,.132,2.406,3)
+ panel(alley,7,.576,1.95,.154,2.36,4)
+ panel(alley,16,.575,1.255,.212,2.251,6)
+ panel(alley,18,.62,1.1,.211,2.202,0)
+ // 退場通路の西壁いっぱいの横長映像。画面の縦横比は約6。
+ panel(home,6,.6445,8.2,.65,1.36,-2)
+ vertical([-138.74,-1.3],[-140.85,-1.3],2.47,3.61,shadow,0)
  const level=(x,y,z)=>[x,F+y,z]
- for(let j=0;j<8;j++){
-  const z=3.48-j*2.66
-  const x=-136.5-.068*j
-  b.box(level,x-.406,x+.406,2.607,2.661,z,z+.145,black,0)
-  b.box(level,x-.36,x+.36,2.591,2.615,z+.036,z+.105,j<2?[1.1,.957,.785]:[.104,.116,.12],6)
- }
- // 終演後に曲がる暗幕と、足元から奥壁へ向かう二灯。
- for(const x of [-138.159,-136.912]){
-   const p=[x,F+3.495,-18.297]
+ // 終演後に曲がる暗い前室。天井の二灯が足元と幕を照らす。
+ for(const [x,z] of [[-138.05,-18.6],[-137.15,-17.75]]){
+   const p=[x,F+3.495,z]
    lathe(p,[[-.239,.074],[0,.084]],black,3,12)
    lathe(p,[[-.243,.061],[-.24,0]],[1.35,1.21,.934],6,12)
  }
- const {point:curtain,d:length}=guide(home,1)
- for(let i=0;i<72;i++){
-   const p=i/72*length,l=(i+1)/72*length
-   const depth=x=>.019+.013*Math.cos(x*22)+.009*Math.cos(x*14)
-   b.quad(curtain(p,0,depth(p)),curtain(l,0,depth(l)),curtain(l,3.584,depth(l)),curtain(p,3.584,depth(p)),[.074,.058,.048],0)
+ // 66.8・68.1・194.1秒。壁の下側だけに掛かる、縫い目で区切った二段の厚い幕。
+ function quilt(route,i,from=.05,to=.05){
+  const {point:p,d}=guide(route,i),n=Math.max(1,Math.round((d-from-to)/.74)),w=(d-from-to)/n
+  for(let j=0;j<n;j++)for(const [y,h]of [[.05,.9],[.91,1.76]]){
+   const l=from+j*w+.008,c=[.082,.071,.055],e=[.061,.053,.042]
+   const bulge=(s,t)=>.03+.034*Math.sin(Math.PI*s)*Math.sin(Math.PI*t)+.007*Math.sin(9*s+j*2.3+y*4)
+   const v=(s,t)=>p(l+(w-.016)*s,y+(h-y)*t,s%1&&t%1?bulge(s,t):.012)
+   for(let a=0;a<4;a++)for(let k=0;k<3;k++)b.quad(v(a/4,k/3),v((a+1)/4,k/3),v((a+1)/4,(k+1)/3),v(a/4,(k+1)/3),c,0,k===2?e:c)
+  }
  }
+ quilt(home,1);quilt(home,2);quilt(home,3,.05,.35)
+ quilt(alley,11);quilt(alley,13)
+ // 鈴の間から劇場前の小さな前室へ入る口。
+ vertical([-148.926,-15.598],[-145.493,-15.716],2.3,3.61,silk,0)
+ // 避難誘導灯。白地に緑の矢印。西の通路の南壁と劇場前。
+ function escapeSign(route,i,pos,y,left){
+  const {point:p}=guide(route,i),lit=[1.02,1.2,1.12],green=[.05,.82,.42],q=left?-1:1
+  b.box(p,pos-.165,pos+.165,y-.165,y+.165,.02,.075,black,3)
+  b.quad(p(pos-.15,y-.15,.078),p(pos+.15,y-.15,.078),p(pos+.15,y+.15,.078),p(pos-.15,y+.15,.078),lit,6)
+  b.quad(p(pos-.075*q,y-.021,.081),p(pos+.02*q,y-.021,.081),p(pos+.02*q,y+.021,.081),p(pos-.075*q,y+.021,.081),green,6)
+  b.quad(p(pos+.02*q,y-.07,.081),p(pos+.098*q,y,.081),p(pos+.02*q,y+.07,.081),p(pos+.02*q,y-.07,.081),green,6)
+ }
+ escapeSign(alley,17,1.4,2.52,false)
+ escapeSign(alley,11,.55,2.45,false)
+ // 205.2・206.5秒、退場通路の東壁。関係者側の両開き扉と片開き扉は閉じたまま。
+ const {point:side}=guide(home,4),leafColor=[.03,.031,.035],steel=[.31,.31,.32],plate=[.47,.315,.175]
+ const z=v=>v+15.7
+ for(const [l,r,h,n]of [[z(-5.1),z(-3.8),2,2],[z(-2.68),z(-1.63),2.05,1]]){
+  b.box(side,l-.05,l,0,h+.05,.002,.045,black,3)
+  b.box(side,r,r+.05,0,h+.05,.002,.045,black,3)
+  b.box(side,l,r,h,h+.05,.002,.045,black,3)
+  for(let j=0;j<n;j++){
+   const a=l+(r-l)*j/n+.004,c=l+(r-l)*(j+1)/n-.004
+   b.box(side,a,c,.012,h-.004,.004,.022,leafColor,0)
+   const hinge=n===2&&j===0?a:c,q=hinge===a?1:-1
+   for(const y of [.2,1.72])b.box(side,hinge-.012,hinge+.012,y,y+.1,.02,.036,steel,0)
+   if(n===2&&j===0)continue
+   const lever=hinge+q*(c-a-.07)
+   b.box(side,lever-.024,lever+.024,.93,1.06,.022,.031,steel,0)
+   b.box(side,Math.min(lever,lever-q*.12),Math.max(lever,lever-q*.12),.985,1.003,.05,.066,steel,0)
+  }
+ }
+ // 両開き扉の脇の木の銘板。文字は映像で読めないので板だけを付ける。
+ b.box(side,z(-3.7),z(-3.46),1.18,1.52,.004,.022,plate,3)
+ // 銘板の下の黒い認証器と二つの小灯。
+ b.box(side,z(-1.43),z(-1.28),.92,1.07,.004,.032,black,3)
+ b.box(side,z(-1.4),z(-1.38),1.035,1.041,.032,.034,[.05,.9,.35],6)
+ b.box(side,z(-1.362),z(-1.342),.985,1.003,.032,.034,[.12,.2,1.3],6)
+ // 58.2・62.4秒。劇場の口の手前左にある、二本柱の木の台と小さな鐘。
+ const frame=(u,y,v)=>[-148.2+.94*u+.34*v,F+y,-15-.34*u+.94*v],oak=[.46,.29,.13]
+ b.box(frame,-.24,.24,0,.05,-.2,.2,oak,3)
+ for(const u of [-.215,.175])b.box(frame,u,u+.04,.05,1.51,-.02,.02,oak,3)
+ for(const y of [.78,1.47])b.box(frame,-.175,.175,y,y+.04,-.016,.016,oak,3)
+ lathe(frame(0,1.3,0),[[0,.052],[.016,.049],[.07,.034],[.1,.012],[.17,.006]],[.42,.3,.12],5,12)
  // 天井の白い釣鐘。下端は開き、多数の透明な小鈴が中から下がる。
  let step=591
  const r=()=>((step=(Math.imul(step,1664525)+1013904223)>>>0)/4294967296)
@@ -641,9 +689,10 @@ export function buildAuditorium(meshes,base,light,parts){
    return object
  }
  meshes.hungaryVisit=p=>{
-   const local=p.x> -155&&p.x< -130&&p.z> -39&&p.z<9&&p.y<5.8
-   const front=local&&p.z> -33.92&&p.z<8.35
-   const back=local&&p.z< -6.87
+   const local=p.x> -155&&p.x< -130&&p.z> -39&&p.z<20&&p.y<5.8
+   // 退場扉の外からも通路の奥が見える。劇場は退場通路の延長線からも見通せる。
+   const front=local&&p.z> -33.92
+   const back=local&&(p.z< -6.87||p.z<8&&p.x> -141.3)
    if(front&&!passages)passages=show(gallery,shared??=finishSurface(light),'ガラス調の七点、鈴の間、出口')
    if(passages)passages.visible=front
    if(back&&!hall){

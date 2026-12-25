@@ -16,6 +16,10 @@ function axis(a,b){
 const cloth=axis([-16.07,-7.09],[-3.75,-8.26]),souq=axis([-4.06,-10.64],[-13.25,-9.54])
 const coffee=axis([-22.97,-11.79],[-17.76,-7.39]),lift=axis([-16.31,-12.45],[-18.28,-10.38])
 const side=axis([-17.76,-7.39],[-20.39,-1.98])
+// FP949294 の IRTH RESTAURANT LOBBY。入口はスーク棟の斜壁の奥側、扉は昇降路の北東面。
+// 会期映像605・610秒では、カフェへ向く昇降路の石壁に開口がない。
+const slant=axis([-13.25,-9.54],[-16.31,-12.45]),shaft=axis([-17.75,-15.21],[-16.6,-14.11])
+const lobby=[slant.at(2.26),slant.at(2.26,2),[-12.26,-13.61],[-11.95,-14.95],[-12.4,-15.51],[-18.1,-16.27],shaft.at(-.1),shaft.at(2.1),shaft.at(2.1,-.7),shaft.at(2.95,-.7),slant.at(slant.l)]
 const bridge=[[-9.71,-9.96],[-6.98,-10.29],[-6.76,-7.98],[-9.50,-7.72]]
 const terrace=[[-24.88,-4.62],[-24.64,-10.31],[-23.08,-11.02],[-18.56,-7.22],[-19.25,-5.81],[-20.24,-3.78]]
 const hall=[[-16.07,-7.09],[-3.75,-8.26],[-3.38,-4.35],[-8.73,2.21],[-18.2,-1.03]]
@@ -59,7 +63,11 @@ function walking(galleryLevel){
   block(at(a,depth),at(b,depth))
  }
  bay(cloth,.85,11.27,2.93);bay(souq,.93,7.82,3.19)
- bay(coffee,.91,5.94,3.72);bay(lift,.26,2.48,1.34)
+ bay(coffee,.91,5.94,3.72)
+ // 地上の乗場。閉じた扉と柱型の手前まで。上階の床とは高さで分かれる。
+ bays.push([slant.at(2.26,-.41),...lobby.slice(1,-1),slant.at(slant.l,-.41)])
+ for(let i=1;i<lobby.length;i++)block(lobby[i-1],lobby[i])
+ block(slant.at(0),lobby[0]);block(lift.at(0),lift.at(lift.l))
  // 開口から離れた側壁、外階段の裾と前庭棟。輪郭を歩行半径ぶん内側に寄せる。
  function edge(points,high=false){
   for(let i=1;i<points.length;i++)block(points[i-1],points[i],.205,high)
@@ -74,7 +82,6 @@ function walking(galleryLevel){
  edge([[-15.09,-6.83],[-9.51,-7.36]],true)
  edge([[-16.58,-4.59],[-16.78,-4.03]],true)
  block(side.at(0),side.at(side.l))
- block([-13.25,-9.54],[-16.31,-12.45])
  block([-15.97,-9.52],[-15.97,-9.52],.41)
  const landing=[[-19.88,-16.64],[-19.69,-16.68],[-14.77,-16.03],[-16.6,-14.11],[-17.75,-15.21],[-19.66,-15.46]]
  const entry=axis([-16.36,-14.37],[-15.11,-15.67])
@@ -484,9 +491,20 @@ function shell(base,B,G,restore,combined){
  open(cloth,[1418,1419,1420,1421,1422,1423,1424,1425,1426,1427,1428,1429],.85,11.27,3.58)
  open(souq,[2253,2254,2255,2256,2257,2258,2259,2260,2261],.93,7.82,3.58)
  open(coffee,[1148,1149],.91,5.94,3.49)
- open(lift,[2161,2162],.26,2.48,3.03)
+ // カフェ側の昇降路は一続きの石壁。隣の斜壁の奥側だけを乗場へ抜く。
+ for(const i of [2161,2162]){
+  const q=take(i)
+  if(q.length)face(q,stone,1,q.map(([x,y,z])=>[lift.from(uv(x,z))[0],y]))
+ }
+ for(const i of [1955,1957]){
+  const d=([x,,z])=>slant.from(uv(x,z))[0],p=take(i)
+  for(const q of [clip(p,q=>2.26-d(q)),clip(clip(p,q=>d(q)-2.26),q=>q[1]-3.03)])if(q.length>2)face(q,stone,1,q.map(a=>[d(a),a[1]]))
+ }
  open(side,[1676,1680,1681,1683],3.32,4.96,2.63)
  for(const i of [818,819,834,835,913,914,935,936,1573,1574])take(i)
+ // 踊り場の昇降機の扉（FP949295）を横切る手摺だけを外し、階段側の端に小口を付ける。
+ for(const [a,b] of [[2424,2435],[2450,2457],[2466,2491],[2710,2721],[2802,2803],[2808,2811],[2816,2819],[2824,2831]])for(let i=a;i<=b;i++)take(i)
+ face([[-.036,-.129,7.165],[-.022,-.084,7.165],[-.022,-.084,7.205],[-.036,-.129,7.205]].map(([d,n,y])=>world(shaft.at(d,n),y)),ink)
  // テラス内側の石張りは頂部のシルエットと既存欄干を変えず、元の立面のみに戻す。
  for(const i of [945,946,971,972,1211,1212,1269,1401,1402,1638,1639,1714,1715]){
   const q=take(i)
@@ -519,8 +537,8 @@ function shell(base,B,G,restore,combined){
  if(!combined)floor(passage,.02,0xd7c7b0,2)
  // コーヒー窓口から裏へ抜ける細道の入口。館側 streets の端点に合わせる。
  floor([[-18.28,-10.38],[-21.54,-13.49],[-23.14,-13.95],[-26.61,-13.02],[-29.78,-11.78],[-31.39,-10.27],[-26.10,-10.68],[-25.27,-10.73],[-22.97,-11.79],[-19.25,-8.68]],.02,0xd7c7b0,2)
- for(const [a,b] of [[[-16.31,-12.45],[-13.25,-9.54]],[[-18.28,-10.38],[-21.54,-13.49]]]){
-  const {at,l}=axis(a,b)
+ {
+  const {at,l}=axis([-18.28,-10.38],[-21.54,-13.49])
   wall(at(0,-.016),at(l,-.016),.02,5.48,stone,1)
  }
  // カフェ側の裏扉は会期643秒の閉じた状態を保持。
@@ -537,20 +555,7 @@ function shell(base,B,G,restore,combined){
  label(souq.at(7.8,.03),souq.at(7.8,.36),1.59,.155,1)
  label(coffee.at(5.92,.055),coffee.at(5.92,.427),1.57,.152,2)
  for(let i=0;i<3;i++)for(let j=0;j<6;j++)B.disc(souq.at(1.11+j*.063,.14+i*.066),.032,.012,ink,0,6)
- // エレベーター前と待機口。かご移動は扱わず、一般歩行は外階段から。
- const L=lift.at
- floor(lift.rect(.26,2.48,.01,1.38),.024,stone,12)
- floor(lift.rect(.26,2.48,.01,1.38),3.01,cream)
- for(const a of [.26,2.48])wall(L(a),L(a,1.4),.02,3.02,stone,11)
- wall(L(.26,1.36),L(2.48,1.36),.02,3.05,stone,11)
- for(const i of [0,1])box(L(.409+i*.642,1.31),L(1.044+i*.642,1.31),.022,2.45,.052,bronze,4)
- label(L(2.34,1.327),L(1.8,1.327),1.36,.36,4)
- box(L(2,1.29),L(2.11,1.29),1.09,.045,.046,ink)
- B.rod(L(2.056,1.363),1.02,L(2.056,1.31),1.02,.024,bronze,4,10)
- B.rod(L(2.056,1.31),1.02,L(2.056,1.308),1.02,.024,ink,4,10,.0001)
- label(L(2.785,-.022),L(2.507,-.022),1.975,.205,3)
- const E=axis([-13.25,-9.54],[-16.31,-12.45])
- label(E.at(3.79,-.029),E.at(2.98,-.029),1.48,.36,5)
+ landing(B)
  // ガラス渡り廊下の下端は既存天井5.10。腰壁・天井ルーバー・側枠、透過面を分離。
  for(const [a,b] of [[bridge[0],bridge[3]],[bridge[1],bridge[2]]]){
   box(a,b,5.101,1.184,.114,bronze,4)
@@ -571,6 +576,36 @@ function shell(base,B,G,restore,combined){
  G.wall(win.at(0),win.at(win.l),7.14,8.64,white,8)
  for(let j=0;j<5;j++)box(win.at(j*win.l/4-.033),win.at(j*win.l/4+.033),7.14,1.5,.11,ink)
  for(const y of [7.14,8.58])box(win.at(0),win.at(win.l),y,.06,.12,ink)
+}
+// 地上の乗場と、外階段を上がった踊り場側の扉。かごの移動は扱わない。
+function landing(B){
+ const {floor,wall,box,label,rod}=B,S=shaft.at,L=lift.at
+ floor(lobby,.024,stone,12);floor(lobby,3.01,cream)
+ floor(shaft.rect(.45,1.4,0,.45),.024,stone,12)
+ // 外の石壁は柱型の角までそのまま奥へ続く。
+ wall(L(0),L(-1.74),.02,3.03,stone,1,[[0,.02],[-1.74,.02],[-1.74,3.03],[0,3.03]])
+ wall(lobby[0],lobby[1],.02,3.03,cream)
+ for(let j=1;j<3;j++)box(slant.at(2.26,.01),slant.at(2.26,1.98),j*1.17,.005,.006,0xb2a697)
+ for(const [a,b] of [[1,2],[2,3],[3,4],[4,5],[5,6],[7,8],[8,9]])wall(lobby[a],lobby[b],.02,3.02,stone,11)
+ for(const [a,b,h] of [[-.1,.45,.02],[1.4,2.1,.02],[.45,1.4,2.47]])wall(S(a),S(b),h,3.02,stone,11)
+ for(const a of [.45,1.4])wall(S(a),S(a,.45),.02,2.47,stone,11)
+ floor(shaft.rect(.45,1.4,0,.45),2.47,cream)
+ doors(.022,.42)
+ // 昇降表示・押しボタンと、柱型の三行の店名。
+ label(S(2.02,-.012),S(1.48,-.012),1.36,.36,4)
+ box(S(1.695,-.013),S(1.805,-.013),1.09,.045,.024,ink)
+ rod(S(1.75,.002),1.02,S(1.75,-.03),1.02,.024,bronze,4,10)
+ rod(S(1.75,-.03),1.02,S(1.75,-.032),1.02,.024,ink,4,10,.0001)
+ label(S(2.405,-.722),S(2.127,-.722),1.975,.205,3)
+ // 605秒、カフェ脇の石壁にある店名。
+ label(L(1.26,-.022),L(.74,-.022),1.54,.26,5)
+ // 上階。FP949295 では真上の同じ面が外階段の踊り場へ向く。扉の仕上げと枠は地上に合わせた推定。
+ for(const d of [.405,1.4])box(S(d,-.017),S(d+.045,-.017),6.382,2.495,.034,bronze,4)
+ box(S(.405,-.017),S(1.445,-.017),8.832,.045,.034,bronze,4)
+ doors(6.382,-.012)
+ function doors(y,n){
+  for(const d of [.45,.9265])box(S(d,n),S(d+.4735,n),y,2.45,n<0?.02:.052,bronze,4)
+ }
 }
 function cabinet(B,a,b,y,n,m,stock){
  const {at,l}=axis(a,b),w=l/n,h=2.33/m

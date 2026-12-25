@@ -1,8 +1,18 @@
 // 3階の喫茶。会期の協会写真（Azerbaijan-06）とTravelVerseの着席写真。
 // 三本は赤い実、花、両者を合わせた友好の木。生木か造花かは特定しない。
-import {teaHeight,planters,tables,stools} from './az-way.js'
+import {teaHeight,planters,tables,stools,landing} from './az-way.js'
 const tau=Math.PI*2
-const warmRoom=`
+// 昇降口の網入りガラス。針金の間隔は扉の接写から約2 cm。
+export const wiredGlass=`
+vec3 wired(float across,vec3 V,vec3 n){
+ vec2 q=vec2(across+P.y,across-P.y)/.0213;
+ vec2 d=abs(fract(q)-.5),w=fwidth(q);
+ vec2 wire=clamp((d-.462+w*.5)/max(w,vec2(.001)),0.,1.)*min(vec2(1.),.076/max(w,vec2(.076)));
+ vec3 R=reflect(-V,n);
+ return vec3(.047,.051,.056)+.075*max(wire.x,wire.y)+vec3(.11,.108,.1)*smoothstep(-.1,.62,R.y)+.19*pow(1.-sat(dot(V,n)),3.);
+}
+`
+const warmRoom=wiredGlass+`
 uniform sampler2D teaPrint;
 void main(){
  if(P.y<captureFloor)discard;
@@ -78,7 +88,13 @@ void main(){
    float vein=pow(abs(cos(1.43*X+.9*sin(q.y*5.73+.83*q.x))),83.);
    float cloud=.5+.48*sin(q.x+2.13*q.y+4.33*cos(6.*q.x-7.*q.y));
    c=vec3(.904,.904,.919)-(.067*thin+.159*vein)*cloud-.033*sin(X*.6)+.022*speckle+.077*rim;
-  }else if(part<34.5)c=vec3(.224,.166,.139);
+  }else if(part<27.5)c=wired(v,V,n);
+  else if(part<28.5)c=vec3(.51,.476,.43)+.03*speckle;
+  else if(part<29.5)c=vec3(.06,.22,.62);
+  else if(part<30.5)c=vec3(.93,.885,.72);
+  else if(part<31.5)c=vec3(.8,.36,.13);
+  else if(part<32.5)c=vec3(.02,.36,.31);
+  else if(part<34.5)c=vec3(.224,.166,.139);
   else if(part<35.5)c=vec3(.863,.856,.831);
   else if(part<36.5)c=vec3(.758,.717,.634)*(.952+.037*speckle);
   else if(part<39.5)c=vec3(.12,.184,.206)+.112*slit;
@@ -124,6 +140,8 @@ void main(){
   if(part>43.5&&part<51.5||part>69.5)k*=1.17;
  }
  if(part>=12.5&&part<20.5)k*=.886+.27*smoothstep(8.38,9.82,P.y);
+ // ホールの戸の上だけ、天井際の間接照明が壁を染める。
+ if(part>1.5&&part<2.5&&v> -7.9&&v< -7.86)c=mix(c,vec3(1.05,.77,.42),.64*smoothstep(8.86,10.06,P.y));
  if(part<.5)c*=.957+.067*fract(sin(dot(floor(vec2(u+v,P.y)*799.),vec2(12.,58.)))*341.);
  if(part>.5&&part<1.5){
   vec2 q=vec2(u,v)/.917;
@@ -264,6 +282,11 @@ function crossWall(g,key,x,h,z,w,d,side=1,k=70){
  const q=(s,t)=>[x+s*w*side,h+t*d,z]
  picture(g,k,key,[q(-.5,0),q(.5,0),q(.5,1),q(-.5,1)])
 }
+// 任意の四隅（見る側の左下・右下・右上・左上）に、横方向だけ切り出して張る。
+export function hangTea(g,key,pts,[from,to]=[0,1]){
+ const [x,y,w,h]=art[key]
+ g.face(70,pts,[[from,1],[to,1],[to,0],[from,0]].map(([s,t])=>[(x+w*s)/2048,(y+h*t)/2048]))
+}
 function sheet(g,key,x,h,z,w,d,side=1){
  const q=(s,t)=>[x-t*d*side,h,z-s*w*side]
  picture(g,70,key,[q(-.5,-.5),q(.5,-.5),q(.5,.5),q(-.5,.5)])
@@ -315,7 +338,7 @@ function surround(g,G,lathe){
  // 3階ホール。客室側の自動扉は通れる状態。金属建具、掲示、消火設備を分離。
  g.box(36,30.16,y-.086,-9.533,5.23,.086,3.45)
  g.box(2,30.16,10.106,-9.533,5.23,.071,3.45)
- for(const x of [27.57,32.74])g.box(2,x,y,-9.533,.101,2.9,3.45)
+ g.box(2,32.74,y,-9.533,.101,2.9,3.45)
  g.box(2,30.16,y,-11.23,5.23,2.903,.121)
  g.box(2,29.39,y+2.36,-7.814,2.79,.544,.149)
  const doorY=y+2.344
@@ -337,20 +360,18 @@ function surround(g,G,lathe){
  poster(g,'fire',27.627,y+.543,-8.309,.153,.083)
  lathe(g,6,27.798,y,-8.324,[[0,.061],[.318,.061],[.37,.024],[.421,.018]],1,15)
  g.beam(21,[27.703,y+.412,-8.334],[27.852,y+.406,-8.323],.022)
- const liftX=27.636,liftZ=-9.893
- g.box(9,liftX,y,liftZ,.05,2.293,1.389)
- for(const s of [-1,1]){
-  const z=liftZ+s*.301
-  g.box(2,liftX+.039,y,z,.037,2.201,.596)
-  g.box(21,liftX+.061,y+1.117,z,.016,.777,.194)
-  g.box(38,liftX+.074,y+1.135,z,.013,.741,.169)
- }
- g.box(9,liftX+.058,y+.943,liftZ-.893,.046,.898,.121)
- g.box(21,liftX+.086,y+1.514,liftZ-.893,.019,.31,.089)
- for(const dy of [1.131,1.222])g.box(10,liftX+.085,y+dy,liftZ-.893,.02,.039,.048)
- poster(g,'call',liftX+.086,y+1.434,liftZ-1.12,.186,.176)
- crossWall(g,'land1',30.662,y+1.229,-11.155,2.04,.767)
- poster(g,'land0',32.67,y+1.203,-9.249,1.58,.643,-1)
+ // 昇降口の壁は扉の三方枠だけを開ける。3階側の接写はなく、1階と同じ型とみなした。
+ const liftX=27.6205,liftZ=-9.893
+ for(const [a,b,h]of [[-11.258,liftZ-.514,0],[liftZ+.514,-7.808,0],[liftZ-.514,liftZ+.514,2.116]])g.box(2,27.57,y+h,(a+b)/2,.101,2.9-h,b-a)
+ cafeDoor(g,(x,h,z)=>[liftX+z,y+h,liftZ-x],{leaf:2,steel:9,dark:21,pane:27,blue:29,note:30,warn:31,white:35,green:32})
+ // 巾木。消火設備の箱と戸の開口を避ける。
+ for(const [a,b]of [[-11.169,liftZ-.514],[liftZ+.514,-7.991]])g.box(28,27.6245,y,(a+b)/2,.008,.065,b-a)
+ g.box(28,31.72,y,-7.8875,1.94,.065,.008)
+ g.box(28,32.6855,y,-9.526,.008,.065,3.285)
+ g.box(28,30.155,y,-11.1655,5.069,.065,.008)
+ // 戸の上の天井際に下がり壁と間接照明。
+ g.box(2,30.155,y+2.71,-8.05,5.069,.18,.024)
+ g.box(53,30.155,y+2.858,-7.967,4.93,.012,.034)
  for(const v of [-8.796,-10.634]){
   g.box(21,30.168,10.044,v,4.691,.056,.051)
   for(let i=0;i<5;i++){
@@ -398,19 +419,20 @@ function furniture(g,lathe){
  }
 }
 
-// 売店の昇降口脇で見える卓上とは別の献立。会期中に紙が貼り替えられた例がある。
+// 昇降口の左、棚の前に立つ献立。卓上とは別で、会期中に紙が貼り替えられた例がある。
 export function cafeMenu(g){
- const y=.116,z=-1.364
+ const y=.116,x=landing.u+.53,z=landing.v+5.6
  for(const s of [-1,1]){
-  g.box(1,31.241,y,z+s*.295,.044,1.353,.036)
-  g.beam(1,[31.236,y+1.337,z+s*.289],[31.024,y,z+s*.289],.036)
+  g.box(1,x+s*.295,y,z,.036,1.353,.044)
+  g.beam(1,[x+s*.289,y+1.337,z-.005],[x+s*.289,y,z-.217],.036)
  }
- for(const h of [.115,.469,1.348])g.box(1,31.241,y+h,z,.044,.035,.617)
- g.box(1,31.245,y+.495,z,.035,.855,.568)
- g.box(1,31.245,y+.145,z,.035,.304,.422)
- poster(g,'menu',31.265,y+.506,z,.553,.832)
- poster(g,'prov',31.267,y+.15,z,.419,.299)
-}// 冷蔵ケース。手前から奥への奥行、商品の向きは棚ごとに変える。
+ for(const h of [.115,.469,1.348])g.box(1,x,y+h,z,.617,.035,.044)
+ g.box(1,x,y+.495,z+.004,.568,.855,.035)
+ g.box(1,x,y+.145,z+.004,.422,.304,.035)
+ crossWall(g,'menu',x,y+.506,z+.024,.553,.832)
+ crossWall(g,'prov',x,y+.15,z+.026,.419,.299)
+}
+// 冷蔵ケース。手前から奥への奥行、商品の向きは棚ごとに変える。
 function tray(g,x,h,z,w,l){
  g.box(25,x,h,z,w,.006,l)
  for(const sign of [-1,1]){
@@ -750,12 +772,84 @@ export function cafe({Parts,material,light},lathe,teaPrint){
  })
  return m
 }
-export function cafeDoor(g,x,y,v){
- // 売店の表示材とカフェの表示材では扉・枠・点灯の番号が異なる。
- const [frame,door,lit]=y<1?[8,1,16]:[9,7,10]
- g.box(frame,x,y,v,.041,2.35,1.509)
- for(const s of [-1,1])g.box(door,x+.036,y,v+s*.346,.05,2.201,.685)
- g.box(frame,x+.036,y+1.013,v+1.011,.032,.273,.111)
- g.box(lit,x+.056,y+1.154,v+1.011,.012,.044,.044)
- g.box(lit,x+.056,y+1.059,v+1.011,.012,.044,.044)
+// 昇降口の三方枠、閉じた二枚の扉、操作盤と案内札。
+// p は [扉の中心から右, 床から上, 壁から手前] を館内座標へ移す。寸法は会期の正面写真、
+// 部品の割付は6月28日初出の接写による。かごの中と扉の開く向きは写真がないので作らない。
+export function cafeDoor(g,p,skin,calls=0){
+ const {leaf,steel,dark,pane,blue,note,warn,white,green,lamp}=skin
+ const quad=(k,a,b,c,d,z)=>g.face(k,[p(a,c,z),p(b,c,z),p(b,d,z),p(a,d,z)])
+ const plate=(k,a,b,c,d,z,back=0)=>{
+  quad(k,a,b,c,d,z)
+  for(const x of [a,b])g.face(k,[p(x,c,back),p(x,c,z),p(x,d,z),p(x,d,back)])
+  for(const y of [c,d])g.face(k,[p(a,y,back),p(b,y,back),p(b,y,z),p(a,y,z)])
+ }
+ const disc=(k,x,y,r,z,n=14)=>{
+  const at=i=>p(x+r*Math.cos(i*tau/n),y+r*Math.sin(i*tau/n),z)
+  for(let i=0;i<n;i++)g.face(k,[p(x,y,z),at(i),at(i+1)])
+ }
+ const stroke=(k,pts,w,z)=>{
+  for(let i=1;i<pts.length;i++){
+   const [a,b]=pts[i-1],[c,d]=pts[i],l=Math.hypot(c-a,d-b),u=(b-d)/l*w/2,v=(c-a)/l*w/2
+   g.face(k,[p(a+u,b+v,z),p(a-u,b-v,z),p(c-u,d-v,z),p(c+u,d+v,z)])
+  }
+ }
+ // 前縁、奥へわずかに狭まる見込み、枠上
+ const F=.49,O=.514,W=.4625,H=2.095,back=-.24
+ for(const s of [-1,1]){
+  quad(steel,s*F,s*O,0,2.116,.012)
+  g.face(steel,[p(s*O,0,0),p(s*O,0,.012),p(s*O,2.116,.012),p(s*O,2.116,0)])
+  g.face(steel,[p(s*F,0,.012),p(s*W,0,back),p(s*W,H,back),p(s*F,H,.012)])
+  // 扉は縦長の窓を抜き、奥に網入りガラスを納める
+  const a=.157,b=.37,c=1.084,d=1.787
+  quad(leaf,s*.002,s*a,.008,H,back);quad(leaf,s*b,s*W,.008,H,back)
+  quad(leaf,s*a,s*b,.008,c,back);quad(leaf,s*a,s*b,d,H,back)
+  for(const x of [a,b])g.face(dark,[p(s*x,c,back),p(s*x,c,back-.014),p(s*x,d,back-.014),p(s*x,d,back)])
+  for(const y of [c,d])g.face(dark,[p(s*a,y,back),p(s*b,y,back),p(s*b,y,back-.014),p(s*a,y,back-.014)])
+  quad(pane,s*a,s*b,c,d,back-.014)
+  // 注意札は配色と位置だけ。絵柄と文字は写さない。
+  const x=s*.264
+  quad(note,x-.0415,x+.0415,1.12,1.244,back-.01)
+  quad(warn,x-.024,x+.024,1.155,1.206,back-.006)
+  quad(dark,x-.0415,x+.0415,1.12,1.137,back-.006)
+ }
+ quad(steel,-O,O,H,2.116,.012)
+ g.face(steel,[p(-O,2.116,0),p(O,2.116,0),p(O,2.116,.012),p(-O,2.116,.012)])
+ g.face(steel,[p(-F,H,.012),p(F,H,.012),p(W,H,back),p(-W,H,back)])
+ quad(dark,-W,W,0,H,back-.02)
+ // 操作盤。表示窓、上下二つの呼びボタン、鍵、車いす印
+ plate(steel,.634,.743,.829,1.528,.01)
+ plate(dark,.6635,.7115,1.256,1.453,.013,.01)
+ for(const y of [.851,1.509])disc(dark,.6885,y,.004,.013,8)
+ for(const y of [.923,1.166]){
+  disc(white,.6865,y,.0208,.015,20);disc(steel,.6865,y,.0168,.019,20)
+  if(calls){
+   stroke(dark,[[.6865,y-.0085*calls],[.6865,y+.0085*calls]],.0026,.022)
+   stroke(dark,[[.679,y+.001*calls],[.6865,y+.0085*calls],[.694,y+.001*calls]],.0026,.022)
+  }
+ }
+ quad(white,.669,.7,1.029,1.058,.014);disc(dark,.6845,1.0435,.0068,.017,10)
+ quad(blue,.6685,.7,.98,1.01,.014)
+ disc(white,.6815,1.0045,.0024,.017,8)
+ stroke(white,[[.6815,1.0015],[.682,.9945],[.6885,.9945],[.6915,.9865]],.0017,.017)
+ stroke(white,Array.from({length:9},(_,i)=>[.6838+.0068*Math.cos(1.95+i*.5),.9905+.0068*Math.sin(1.95+i*.5)]),.0015,.017)
+ // 6月28日初出の接写にある、下降中の「2」。点灯は接写の一瞬で、運行とは連動しない。
+ if(lamp){
+  stroke(lamp,[[.688,1.433],[.688,1.408]],.0032,.017)
+  stroke(lamp,[[.6775,1.418],[.688,1.407],[.6985,1.418]],.0032,.017)
+  stroke(lamp,[[.6785,1.377],[.682,1.3835],[.694,1.3835],[.6985,1.377],[.697,1.369],[.6785,1.3445],[.6985,1.3445]],.0028,.017)
+ }
+ // 四隅の留め具で浮かせた昇降機の案内札
+ plate(white,.847,1.112,1.27,1.533,.014,.009)
+ for(const x of [.859,1.1])for(const y of [1.281,1.522])disc(steel,x,y,.0075,.019,10)
+ const at=(x,y)=>[.847+(x-412)*.000512,1.533-(y-18)*.000557]
+ const bar=(a,b,c,d)=>quad(green,at(a,c)[0],at(b,c)[0],at(a,d)[1],at(a,c)[1],.018)
+ bar(582,605,68,180);bar(716,740,88,196)
+ stroke(green,[at(530,136),at(593,188),at(653,130)],.0125,.0185)
+ stroke(green,[at(668,130),at(733,76),at(795,126)],.0125,.0185)
+ bar(520,546,212,452);bar(766,792,212,452)
+ for(const [a,b]of [[212,238],[430,452]]){bar(546,653,a,b);bar(659,766,a,b)}
+ for(const x of [589,655,720]){
+  const [u,h]=at(x,285);disc(green,u,h,.0062,.018,12)
+  bar(x-29,x+29,302,358);bar(x-19,x-2,358,419);bar(x+2,x+19,358,419)
+ }
 }

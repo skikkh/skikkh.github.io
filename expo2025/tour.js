@@ -246,6 +246,7 @@ export function controls(world,canvas,ui){
     if(aim.mode!=='walk'||(!point.hallEntry&&!point.roomFloor))return false
    // 上階の読み込み待ちは、選んだ地点で最初の床を取得するまでに限る。
    if(Math.hypot(aim.base.x-point.p[0],aim.base.z-point.p[2])>.03)return false
+   if(point.code==='S16')return !hungaryGroup?.hi?.hungaryVisit
    if(point.hallEntry)return world.halls.waiting(point.code)
    if(point.code==='E10')return !japanGroup?.hi?.japanVisibility
    if(point.code==='C16')return !indonesiaGroup?.hi?.indonesia
@@ -261,6 +262,7 @@ export function controls(world,canvas,ui){
   const japanGroup=world.groups.find(g=>g.key==='46')
   const indonesiaGroup=world.groups.find(g=>g.key==='31')
   const indonesiaLevel=(x,z)=>aim.mode==='walk'?indonesiaGroup?.hi?.indonesia?.level(x,z,aim.base.y):undefined
+  const hungaryGroup=world.groups.find(g=>g.key==='67')
   const singaporeGroup=world.groups.find(g=>g.key==='76')
   function singaporeLevel(x,z){
     if(aim.mode==='walk'&&x> -304&&x< -256&&z> -18.4&&z<8.4)return singaporeGroup?.hi?.singaporeFloor?.(x,z,aim.base.y)

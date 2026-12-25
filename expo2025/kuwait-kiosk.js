@@ -22,7 +22,7 @@ export function kiosk27(ring,light,src){
  // 軒と奥側の柱・壁は元の平面形を維持。カウンターは8月写真の腰高にする。
  for(const tri of panels){
   const min=Math.min(...tri.map(p=>p[1])),max=Math.max(...tri.map(p=>p[1]))
-  if(min>2.68)face(min>2.8?[.475,.341,.243,4]:max>2.8?[.462,.473,.494]:[.516,.501,.484],...tri)
+  if(min>2.68)face(min>2.8?[.63,.485,.345,4]:max>2.8?[.462,.473,.494]:[.516,.501,.484],...tri)
   else if(min>1&&max>2)face(tri[0][0]>11.5?[.892,.902,.908,1]:dark,...tri)
  }
  const angle=([x,z])=>Math.atan2(x-11.14,z-39.3)
@@ -47,18 +47,26 @@ export function kiosk27(ring,light,src){
   face(wood,at(a,1.013,.206),at(b,1.013,.206),at(b,1.065,.206),at(a,1.065,.206))
   for(const v of [a,b])if(v[1]<36.5&&v[0]>9.91&&v[0]<10.78)face(ivory,at(v,.012,0),at(v,.012,.206),at(v,1.065,.206),at(v,1.065,0))
  }
- // 植栽土の起伏と疎らな草。後方に見える高木の根元は判別できず既存の路面の木を残す。
- grid([.415,.291,.214,4],16,4,(t,r)=>[
-  11.059+.651*r*Math.cos(6.283185*t),2.904+.172*(1-r*r),39.48+1.221*r*Math.sin(6.283185*t)
- ])
+ // 屋根に載る土。階段上からの会期写真では乾いた黄土色で、折戸寄りの手前に小さな盛り土、
+ // その奥に枯れ枝の散り、脇に草の株がある。後方の高木は屋根の外なので既存の木を残す。
+ const mound=[11.5,38.25,.62,.66,.2]
+ const soil=(x,z)=>2.904+mound[4]*Math.max(0,1-((x-mound[0])/mound[2])**2-((z-mound[1])/mound[3])**2)**1.4
+ grid([.63,.485,.345,4],18,5,(t,r)=>{
+  const x=mound[0]+mound[2]*r*Math.cos(6.283185*t)*(1+.09*Math.sin(18.85*t)),z=mound[1]+mound[3]*r*Math.sin(6.283185*t)
+  return [x,soil(x,z),z]
+ })
  for(let i=0;i<58;i++){
-  const a=2.4*i,t=.28+.51*Math.abs(Math.sin(i*2.671))
-  const x=11.06+2.43*t*Math.cos(a),z=39.39+3.38*t*Math.sin(a)
-  const h=2.908+.172*Math.max(0,1-((x-11.059)/.651)**2-((z-39.48)/1.221)**2)
+  const a=2.4*i,near=i>=40,t=near?.05+.3*Math.abs(Math.sin(i*1.93)):.58+.3*Math.abs(Math.sin(i*2.671))
+  const x=near?12.1+t*Math.cos(a):11.06+2.35*t*Math.cos(a),z=near?38.5+t*Math.sin(a):39.39+3.3*t*Math.sin(a)
+  const h=soil(x,z)
   for(let j=0;j<4;j++){
    const u=.11*Math.cos(a+j*1.58),d=.09*Math.sin(a+j*1.58)
-   face([.294,.348,.138],[x-.019,h-.022,z],[x+.021,h-.022,z],[x+u,h+.057,z+d])
+   face([.294,.348,.138],[x-.019,h-.022,z],[x+.021,h-.022,z],[x+u,h+(near?.085:.05),z+d])
   }
+ }
+ for(let i=0;i<26;i++){
+  const a=i*2.399,q=.1+.55*((i*.618)%1),x=11.12+q*Math.cos(a),z=38.95+.62*q*Math.sin(a),b=i*1.7,h=soil(x,z)+.012
+  face([.2,.145,.105],[x-.004,h,z],[x+.13*Math.cos(b),h+.02*(i%3),z+.13*Math.sin(b)],[x+.006,h,z+.006])
  }
  // みよかの正面と8月末の反対面。階段が見通せる中央をあけ、右柱は白い折戸の陰。
  const nickel=[.657,.679,.694,2],glass=[.173,.203,.217,2],black=[.083,.092,.101],lamp=[1,.9,.69,3]
@@ -227,6 +235,12 @@ export function kiosk27(ring,light,src){
    if(k<1.5)rgb*=.979-.132*e27;
   }
   if(k>2.5&&k<3.5)rgb=vec3(1.,.946,.836)*(.932+.341*late);
+  if(k>3.5&&k<4.5&&y>2.8){
+   // 枯れ枝の下の暗い土と、乾いた表面のむら。
+   vec2 litter27=vec2(x-11.15,(z-38.95)*1.5);
+   rgb*=1.-.42*exp(-3.6*dot(litter27,litter27))*(.55+.75*grain27(floor(vec2(x,z)*31.)));
+   rgb*=(.93+.14*grain27(floor(vec2(x*2.3+z,z*2.7)*2.)))*max(.5,1.+.95*(dot(N,normalize(vec3(-.35,.62,.45)))-.735));
+  }
   if(k>4.5)rgb=col*mix(vec3(1.18,1.145,1.084),vec3(.741,.609,.484),late)*(.82+.239*diffuse);
   if(k>3.5&&k<5.5)rgb*=.735+.391*grain27(floor(vec2(x,z)*85.))+.122*grain27(floor(vec2(x,z)*19.));
   if(k>4.5&&k<5.5&&x<11.262){

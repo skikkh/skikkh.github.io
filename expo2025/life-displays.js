@@ -139,10 +139,23 @@ export function signs(c){
  // 展示名。読み取れない説明本文、印、案内画面の細かい文言は補っていない。
  title('いのちの歩み',1187,76,619,102,'#f8f5ef',600)
  title('Journey of Life',1187,182,621,76,'#f8f5ef',570)
+ // 説明札。題のほかは映像3.5秒で読めた行の位置・長さ・濃さだけを置く。
  for(const [j,t]of ['土偶','埴輪','仏像','能面','文楽人形','アンドロイド'].entries()){
-   const x=865+(j%2)*327,y=262+93*Math.floor(j/2)
-   box(x,y,311,80,'#f5f1e8')
-   title(t,x+154,y+38,291,40,'#342e29',580)
+   const x=662+292*(j%3),y=j<3?572:1236,k=288
+   box(x,y,k,k,'#f2d2bc')
+   c.fillStyle='#4a332c';c.font='600 25px "Hiragino Sans",sans-serif';c.textAlign='left';c.textBaseline='middle'
+   c.fillText(t,x+.075*k,y+.115*k,.5*k)
+   const row=(v,l,r,h,col,n)=>{
+     c.fillStyle=col
+     for(let u=l,i=0;u<r-.004;i++){
+       const w=Math.min(r-u,.012+.021*Math.abs(Math.sin(i*12.9+n*4.7)))
+       c.fillRect(x+u*k,y+(v-h/2)*k,w*k,h*k);u+=w+.006
+     }
+   }
+   row(.185,.08,.36+.05*t.length,.014,'#a98877',j)
+   for(let i=0;i<3;i++)row(.262+.058*i,.08,i<2?.93:.7,.024,'#9d7a6b',j+i*3)
+   for(let i=0;i<3;i++)row(.495+.054*i,.08,i<2?.93:.78,.015,'#bb9886',j+i*5+1)
+   row(.725,.62,.93,.012,'#bb9886',j+9);row(.805,.7,.93,.02,'#9d7a6b',j+11);row(.86,.78,.93,.012,'#bb9886',j+13)
  }
 }
 

@@ -8,7 +8,7 @@ const from=([a,b,c,s],x,z)=>[c*(x-a)-s*(z-b),s*(x-a)+c*(z-b)]
 const origin=[215.0770569,-161.8961487,.5411655,.84091611]
 const H=3.698,F=.136,pi=Math.PI,cos=Math.cos,sin=Math.sin
 const domeX=16.25,domeZ=6.71,R=3.56
-const bays=[[4.23,9.32],[10.35,12.87],[13.66,16.18],[16.98,19.5],[20.26,22.73],[23.63,25.86]]
+const bays=[[6.9,9.54],[10.35,12.87],[13.66,16.18],[16.98,19.5],[20.26,22.73],[23.63,25.86]]
 const stalls=[[.65,3.41],[4.12,6.69],[7.27,9.84],[10.41,12.72],[13.62,16.49]]
 const openings=[...bays.map(([a,b])=>[a,b,.102,2.65]),[7.27,9.48,3.65,6.02]]
 const shops=[...stalls.map(([a,b])=>[a,b,.102,2.65]),[14.03,15.96,3.65,6.02]]
@@ -94,7 +94,7 @@ export function nepalVisit(meshes,light,mobile,ring){
  let B=north,room=0,positions=[],uv=[],rgb=[],flags=[],index=[]
  const atlas=document.createElement('canvas')
  const scale=mobile?.75:1
- atlas.width=1920*scale;atlas.height=1024*scale
+ atlas.width=1920*scale;atlas.height=1184*scale
  const ctx=atlas.getContext('2d')
  ctx.scale(scale,scale)
  const blockers=[],floors=[],glass=[]
@@ -112,7 +112,7 @@ export function nepalVisit(meshes,light,mobile,ring){
    if(!p)continue
    const [x,y,z]=p,[X,Z]=to(origin,...to(B,x,z))
    positions.push(X,y,Z)
-   if(area){const [u,v,w,h]=area;uv.push((u+(p===b||p===c?w-1:1))/1920,1-(v+(p===a||p===b?h-1:1))/1024)}
+   if(area){const [u,v,w,h]=area;uv.push((u+(p===b||p===c?w-1:1))/1920,1-(v+(p===a||p===b?h-1:1))/1184)}
    else if(style===12)uv.push(p[3],p[4])
    else uv.push(x+z,y)
    rgb.push(color>>16,(color>>8)&255,color&255)
@@ -423,9 +423,9 @@ export function nepalVisit(meshes,light,mobile,ring){
     float platform=1.-smoothstep(.034,.59,max(abs(q.y+3.72)-.947,max(9.97-q.x,q.x-19.84)));
     color*=1.-.29*(second?altar:platform);
    }
-   if(!upper&&s==9.&&q.y<0.&&q.x<9.51){
-    float leg=min(abs(q.x-1.93),min(abs(q.x-4.80),abs(q.x-8.42)));
-    float end=min(abs(q.y+2.13),abs(q.y+5.29));
+   if(!upper&&s==9.&&q.y<0.&&q.x<13.32){
+    float leg=min(min(abs(q.x-7.1),abs(q.x-8.5)),min(abs(q.x-10.),abs(q.x-12.05)));
+    float end=min(abs(q.y+3.6),abs(q.y+5.75));
     color*=1.-.32*exp(-1.6*length(vec2(leg,end)));
    }
   }
@@ -552,7 +552,6 @@ export function nepalVisit(meshes,light,mobile,ring){
   text('NEPAL PAVILION  2025 EXPO OSAKA',192,23,13,dark)
   text('FLOOR GUIDE',192,37,10,granate)
   stupa(66,78,.83)
-  text('現在地',103,117,6.5,granate)
   for(const [x,y,m,n]of [[116,49,1,1],[258,60,.69,2]]){
    ctx.save();ctx.translate(x,y);ctx.scale(m,m)
    ctx.fillStyle=n===1?granate:blue;ctx.fillRect(7,11,27,15)
@@ -562,7 +561,6 @@ export function nepalVisit(meshes,light,mobile,ring){
    line([[94,1],[121,1],[121,121],[94,111],[94,89]],dark)
    ctx.strokeStyle=dark;ctx.lineWidth=.8;ctx.beginPath();ctx.arc(66,67,14,0,pi*2);ctx.stroke()
    if(n===1){
-    disc(3,68,5,granate)
     for(const i of [45,57,69,82])line([[94,i],[121,i]],dark)
     for(const k of [0,1,2,3])line([[33+12*k,41-7*k],[39+12*k,53-7*k]],dark)
     for(const k of [0,1,2,3])line([[24+17*k,90+6*k],[29+17*k,78+6*k]],dark)
@@ -577,6 +575,12 @@ export function nepalVisit(meshes,light,mobile,ring){
     line([[12,76],[86,97],[81,111],[11,86]],'#ad917e',1,true)
     for(const [a,b]of [[59,34],[107,58]])text('展示室',a,b,7,dark)
    }
+   // 京26・資料29〜31。昇降機は右棟の中庭側、5番の奥。階段は4番の隣と8番の隣。
+   line([[94,14],[105,14],[105,28]],dark)
+   ctx.fillStyle='#fff';ctx.fillRect(96,17,7,8);ctx.strokeStyle=dark;ctx.lineWidth=.6;ctx.strokeRect(96,17,7,8)
+   for(const x of [98,101]){disc(x,19.2,.8,dark);line([[x,20],[x,24]],dark,1.1)}
+   text('エレベーター',108,31.5,5,granate,25)
+   text('階段',88,86,5,granate);text('階段',82,26,5,granate)
    ctx.restore()
   }
   line([[284,188],[264,155],[265,166]],dark,1.7);text('N',261,147,7,dark)
@@ -589,6 +593,52 @@ export function nepalVisit(meshes,light,mobile,ring){
    if(i===0||i===2||i===3||i===8)text(i===0?'gift shop':i===2?'あげモモちゃん':i===3?'パンかま':'センター',x+16,y+19,4.6,dark,29)
   }
  })
+ // 下端の帯。昇降機の列の貼紙、2階の貼紙、誘導灯、消火器の札、現在地。
+ function low(x,w,h,draw){
+  ctx.save();ctx.translate(x,1024);ctx.beginPath();ctx.rect(0,0,w,h);ctx.clip();draw();ctx.restore()
+  return [x,1024,w,h]
+ }
+ // 資料55（7月26日）。食堂の左柱。横倒しに刷って字の大きさを確保し、読めない赤字の後半は行だけにする。
+ const liftNote=low(0,226,160,()=>{
+  ctx.translate(226,0);ctx.rotate(pi/2)
+  ctx.fillStyle='#fffaf0';ctx.fillRect(0,0,160,226)
+  text('エレベーターをご利用のお客様は',80,40,10,'#2a2426',148)
+  text('こちらにお並びください',67,66,11,'#2a2426',124)
+  text('エレベーターは車椅子、ベビーカー',55,93,6,'#c33a30',92)
+  for(let j=0;j<8;j++){ctx.fillStyle='#d1685e';ctx.fillRect(104+j*6,90.5,4.4,5)}
+  text('If you need to use the elevator, please line up here',80,111,6,'#2a2426',148)
+  text('The elevator is for wheelchairs and strollers only',78,129,6,'#2a2426',143)
+  text('Nepal pavilion',100,172,8,'#2a2426')
+  line([[136,154],[149,166],[141,166],[150,179],[136,179],[136,154]],'#bd1f2b',1,true)
+ })
+ // 252・244秒。本文は読めないので行の濃淡だけ。
+ const paper=low(230,113,160,()=>{
+  ctx.fillStyle='#f7f5f2';ctx.fillRect(0,0,113,160)
+  for(const [j,w]of [62,38,0,70,66,58,0,44].entries()){
+   ctx.fillStyle=j?'#aeb0bb':'#7f8393';ctx.fillRect(56-w/2,62+j*9,w,j?2.4:3.6)
+  }
+ })
+ const guide=low(346,96,72,()=>{
+  ctx.fillStyle='#11a35c';ctx.fillRect(0,0,96,72)
+  ctx.fillStyle='#f3fff6';ctx.fillRect(52,9,27,54)
+  disc(43,20,5.4,'#f3fff6')
+  for(const p of [[[41,27],[35,43]],[[40,30],[51,37],[58,33]],[[40,30],[29,33],[26,41]],[[35,43],[45,50],[42,62]],[[35,43],[30,54],[19,57]]])line(p,'#f3fff6',5.4)
+ })
+ const extinguisher=low(446,96,40,()=>{
+  ctx.fillStyle='#c5212b';ctx.fillRect(0,0,96,40);text('消火器',48,21,25,'#fff',88)
+ })
+ const hereLabel=low(546,60,20,()=>{
+  ctx.fillStyle='#edd9a7';ctx.fillRect(0,0,60,20);text('現在地',30,10.5,17,'#8e2331',56)
+ })
+ // 階別図の上の現在地。u,vは図の画素。
+ function here(l,r,b,t,z,u,v,a,c){
+  const m=(r-l)/384,n=(t-b)/240,x=l+u*m,y=t-v*n
+  for(let j=0;j<12;j++){
+   const p=k=>[x+5*m*cos(k*pi/6),y+5*n*sin(k*pi/6),z]
+   face([x,y,z],p(j),p(j+1),null,0x8e2331)
+  }
+  sign(l+(a-10)*m,l+(a+10)*m,t-(c+3.4)*n,t-(c-3.4)*n,z,hereLabel)
+ }
  // 星02の壺の背の彫りと星16の織地。以前の小塔の目の領域を4分割。
  const [filigree,thread,wine,cloud]=(()=>{
   const [x,y]=print(()=>{
@@ -1071,7 +1121,7 @@ export function nepalVisit(meshes,light,mobile,ring){
  const gateFlag=gateTitle('NEPAL PAVILION',68),gateLocal=gateTitle('नेपाल मण्डप',65)
  sign(1.28,3.38,2.054,2.329,.043,gateFlag)
  sign(1.28,2.713,1.655,1.94,.05,gateLocal)
- sign(-2.729,-1.264,1.23,2.2,.038,board)
+ sign(-2.729,-1.264,1.23,2.2,.038,board);here(-2.729,-1.264,1.23,2.2,.047,167,142,167,152)
  for(const x of [-7.81,-3.39,3.55,7.73]){
   lamp(x,2.81,.056)
   post(x,.261,2.642,2.706,.09,dark,5,6)
@@ -1211,29 +1261,36 @@ export function nepalVisit(meshes,light,mobile,ring){
  face([-12.31,.036,4.4],[11.76,.036,4.4],[11.76,.005,4.91],[-12.31,.005,4.91],0xbb846d,4)
  face([-.82,.177,.16],[.82,.177,.16],[.82,.036,.93],[-.82,.036,.93],0xbb8a78,4)
  emit('正面・金門・案内所')
- function chairs(x,z){
-  box(x-.66,x+.66,.843,.9,z-.38,z+.38,0x875033,5)
-  for(const a of [x-.49,x+.49]){
-   for(const s of [-1,1]){
-    post(a,z+s*.28,F,.85,.041,black)
-    const p=x+(a-x)*.72,q=z+s*.62
-    post(p,q,.548,.601,.217,s>0?0xc65733:0x633931,0,10)
-    for(const t of [-1,1]){
-     rod([p+t*.16,F,q-s*.136],[p+t*.122,.569,q-s*.12],.032,black)
-     rod([p+t*.16,F,q+s*.14],[p+t*.14,.96,q+s*.19],.03,black)
-    }
-    box(p-.175,p+.175,.739,.951,q+s*.18-.019,q+s*.18+.019,0x9f452b)
+ // 資料45・52・55。一本脚の濃茶の卓と、橙か炭色の椅子。椅子は中庭側と奥側で向き合う。
+ function table(x,z,tones){
+  box(x-.33,x+.33,.822,.86,z-.36,z+.36,0x5b3a28,5)
+  post(x,z,F,.822,.035,black);lathe(x,z,[[F,.235],[F+.024,.225],[F+.03,.03]],black,10)
+  for(const [i,k]of tones.entries()){
+   const s=i?-1:1,q=z+s*.6
+   lathe(x,q,[[.556,.19],[.588,.2],[.592,0]],k,10,0)
+   for(const t of [-1,1]){
+    rod([x+t*.17,F,q-s*.17],[x+t*.13,.565,q-s*.12],.024,k)
+    rod([x+t*.18,F,q+s*.2],[x+t*.15,.9,q+s*.19],.024,k)
    }
+   box(x-.18,x+.18,.8,.985,q+s*.19-.014,q+s*.19+.014,k)
   }
-  stop(x-.95,x+.95,z-1.07,z+1.07)
+  stop(x-.42,x+.42,z-.96,z+.96)
  }
- function chime(x,z){
-  post(x,z,2.85,3.29,.022,brass,1)
-  lathe(x,z,[[2.85,.42],[2.92,.42],[2.93,.02]],bronze,12)
-  for(let i=0;i<8;i++){
-   const a=x+.341*cos(i*pi/4),b=z+.341*sin(i*pi/4)
-   rod([x,2.93,z],[a,2.89,b],.041,brass,1)
-   ball(a,2.79,b,.058,.104,0xffde92,2,6)
+ // 京34・388秒。天井際の大きな車輪と、鎖で下がる小さな輪。電球は輪の下に向く。
+ function chime(x,z,h){
+  post(x,z,h-.13,h,.05,black)
+  const bulb=(a,b,y)=>{
+   post(a,b,y-.09,y,.017,black,0,5)
+   ball(a,y-.145,b,.031,.062,0xffde92,2,6)
+  }
+  for(const [y,r,n]of [[h-.14,.38,8],[h-.36,.23,7]]){
+   lathe(x,z,[[y-.014,r],[y+.014,r]],black,mobile?18:24,0)
+   for(let i=0;i<n;i++){
+    const a=(i+.5)*2*pi/n,u=x+r*cos(a),v=z+r*sin(a)
+    if(n===8)rod([x,y,z],[u,y,v],.017,black)
+    else if(!(i%2))rod([u,y,v],[x+.33*cos(a),h-.14,z+.33*sin(a)],.008,black)
+    bulb(u,v,y)
+   }
   }
  }
  // 44、388、426、458秒。食堂に隣接した注文口・ナマステ・モモ・氷の順。
@@ -1496,7 +1553,7 @@ export function nepalVisit(meshes,light,mobile,ring){
   box(Math.min(x,x+.17*side),Math.max(x,x+.17*side),1.665,1.725,z-.02,z+.081,0x497b8e)
  }
  function counter(l,r,pattern,side,label){
-  const x=(l+r)/2,w=r-l,hot=side&&pattern===2,iced=!side&&pattern===4
+  const x=(l+r)/2,w=r-l,hot=side&&pattern===2,iced=!side&&pattern===4,open=!side&&pattern===1
   box(l,r,F,1.04,-.54,-.01,0x826142,5)
   box(l-.04,r+.04,1.04,1.103,-.63,.065,0x5b3528)
   stop(l-.17,r+.17,-.73,.37)
@@ -1509,6 +1566,8 @@ export function nepalVisit(meshes,light,mobile,ring){
   box(x+.487,x+.834,1.104,1.344,-.32,-.129,black)
   front(x+.516,x+.807,1.143,1.329,-.127,0x8eafc8,7)
   box(x+.611,x+.733,1.34,1.388,-.306,-.151,black)
+  // 資料46、388秒。大判献立の窓口は食堂の客席と一続きで、奥の壁も棚もない。
+  if(!open){
   box(l,r,.857,.926,-1.987,-1.442,steel)
   front(l-.14,r+.14,F,3.24,-2.03,iced?0xe4ca93:ivory)
   box(l+.12,r-.12,2.916,3.147,-2.026,-1.708,0xd1d1c8)
@@ -1527,6 +1586,7 @@ export function nepalVisit(meshes,light,mobile,ring){
    box(a-.177,a+.177,2.424,2.71,-2.013,-1.853,ivory)
    for(let j=0;j<4;j++)front(a-.117,a+.117,2.46+j*.022,2.466+j*.022,-1.851,steel)
   }
+  }
   if(side){
    drape(l+.023,-.12,1,0x214978);drape(r-.023,-.12,-1,0x214978)
    const [a,b]=pattern===1?[pizza,sundae]:pattern===2?[gin,beer]:[naan,chai]
@@ -1538,11 +1598,11 @@ export function nepalVisit(meshes,light,mobile,ring){
     const m=x+d*.463,n=(pattern===1?2:0)+(d===1?1:0)
     box(m-.448,m+.448,1.949,2.602,-.263,-.204,0x141119)
     front(m-.429,m+.429,1.975,2.579,-.199,0xffffff,18,pattern===2?(d===1?namaste:lassi):menuTile(n))
-    for(const a of [-.308,.308])post(m+a,-.235,2.592,3.229,.008,black,0,4)
+    for(const a of [-.308,.308])post(m+a,-.235,2.592,open?2.81:3.229,.008,black,0,4)
    }
   }
   // 店の奥の保温台、ラックのボトル、換気用の横桟。客の通路には張り出させない。
-  for(const m of [l+.27,r-.32]){
+  if(!open)for(const m of [l+.27,r-.32]){
    for(const h of [.937,1.378,1.891])box(m-.201,m+.201,h,h+.028,-1.933,-1.594,steel,7)
    for(const a of [m-.185,m+.185])post(a,-1.614,.928,1.913,.016,steel,7,4)
    for(let i=0;i<4;i++){
@@ -1613,8 +1673,8 @@ export function nepalVisit(meshes,light,mobile,ring){
      line([[190,33],[194,33],[190,39],[194,42]],'#f4bc59')
      text('NEPALI KITCHEN',192,69,30,'#ffda7d')
     }):i?shopBoard(i,j):gift
-    const mid=(l+r)/2,w=darkMenu?3.26:r-l
-    const menuTop=!j&&i===1?4.021:3.573
+    const mid=(l+r)/2,w=darkMenu?1.9:r-l
+    const menuTop=!j&&i===1?4.021:darkMenu?3.51:3.573
     const rMenu=!j&&i===1?.969:w*.5
     box(mid-rMenu-.01,mid+rMenu+.01,2.955,menuTop+.011,.01,.051,0x664a39)
     sign(mid-rMenu,mid+rMenu,2.967,menuTop,.058,label)
@@ -1690,37 +1750,81 @@ export function nepalVisit(meshes,light,mobile,ring){
  line([[23,45],[11,51],[6,45],[14,41],[23,45]],'#f2dfb9',1,true)
  line([[32,42],[38,28],[43,42]],'#bd4039',1,true)
  ctx.restore()
- // 1F NEPALI KITCHEN　7月写真の橙の背もたれ、照明、壁面。
+ // 1F NEPALI KITCHEN。開口は渡り廊下の柱の間（資料55・59、388秒）、客席は大判献立の窓口の右まで続く。
+ // 寸法は資料55と京34から同時に解いた。間仕切りの角 6.17,-2.78、天井 2.81、右壁 13.32。
  B=north;room=1
- drape(4.24,-.087,1,0x3b3441);drape(9.3,-.087,-1,0x3b3441)
- sign(4.66,5.743,1.995,2.64,-.386,drink)
- for(const a of [4.69,5.7])post(a,-.392,2.64,3.314,.011,black)
+ const [KL,KR]=bays[0],lift=6.17,liftZ=-2.78,liftEnd=4.9,seatR=13.32,top1=2.81,rear=-7.08,yellow=0xf6dd9c,cream=0xfaf0d2
+ drape(KL+.093,-.087,1,0x3b3441);drape(KR-.095,-.087,-1,0x3b3441)
+ // 388秒。左寄りのドリンクメニュー。
+ box(7.09,8.11,1.985,2.65,-.43,-.392,black)
+ sign(7.11,8.09,1.997,2.638,-.386,drink)
+ for(const a of [7.3,7.9])post(a,-.41,2.65,top1,.011,black)
  flat(.14,27.83,-7.18,-.01,F,0xb37b5a,9)
  flat(.14,23.24,-7.21,0,3.316,ivory)
  front(.16,23.26,F,3.34,-7.12,wall)
- for(const x of [.26,9.72,23.24,27.55])box(x-.065,x+.065,F,3.37,-7.23,0,wall)
- floor(.61,9.4,-6.82,-.33)
- for(const z of [-2.13,-5.29])for(const x of [1.93,4.8,8.42])chairs(x,z)
- for(const x of [2.25,7.34])chime(x,-3.58)
- for(const x of [2,4.8,8.18]){
-  front(x-.71,x+.71,1.17,2.4,-7.065,wood,5)
-  for(let k=-9;k<10;k++){
-   const n=.128*k
-   for(const d of [-1,1]){
-    const lo=Math.max(-.61,n-.663),hi=Math.min(.61,n+.663)
-    rod([x+d*(lo-n),1.78+lo,-7.049],[x+d*(hi-n),1.78+hi,-7.049],.026,dark,5)
-   }
-  }
+ for(const x of [.26,23.24,27.55])box(x-.065,x+.065,F,3.37,-7.23,0,wall)
+ box(seatR,seatR+.13,F,3.37,-7.23,0,wall)
+ flat(liftEnd,seatR,rear,-.22,top1,0xf3e3b8)
+ front(lift,seatR,F,top1,rear,yellow)
+ for(const [l,r,b]of [[liftEnd,KL,F],[KL,KR,2.65],[KR,bays[1][0],F],[bays[1][0],bays[1][1],2.65],[bays[1][1],seatR,F]])front(r,l,b,top1,-.22,yellow)
+ // 開口の内側は素木の見込み。
+ for(const [l,r,b]of [[KL,KR,F],[bays[1][0],bays[1][1],1.1]]){
+  for(const x of [l,r])box(x-.083,x+.083,b,2.65,-.232,-.07,0xa57d57,5)
+  box(l,r,2.6,2.65,-.232,-.07,0xa57d57,5)
+  fringe(l,r,top1,-.29)
  }
- fringe(.38,9.68,3.31,-7.04)
- for(const [a,s]of [[.344,1],[9.63,-1]])turn(a,-3.64,s*pi/2,()=>{
-  fringe(-3.42,3.42,3.31,.089)
-  if(s===1){
-   box(-1.73,1.74,1.044,2.946,.027,.061,0x8c7e6e)
-   for(let k=0;k<29;k++)front(-1.73,1.74,1.069+k*.064,1.079+k*.064,.077,0x65584f)
+ // 5番の入口を入って左、案内図の昇降機の側。見えるのは幅2.56mの通路と下がり壁まで。
+ // 昇降機の扉・かご・表示器はどの資料にも写らないため、奥は無地の面で閉じる。
+ front(liftEnd,lift,F,top1,liftZ,cream)
+ face([liftEnd,F,-.22],[liftEnd,F,liftZ],[liftEnd,top1,liftZ],[liftEnd,top1,-.22],cream)
+ box(5.62,5.74,2.22,top1,liftZ,-.22,cream)
+ fringe(5.75,lift,top1,liftZ+.035)
+ sign(6.91,7.12,1.52,1.815,.167,liftNote)
+ floor(5.98,6.81,-2.48,-.45)
+ // 間仕切りの客席側。資料45・52・55の棚、閉じたシャッター、木の長い台と小さな受渡口。
+ turn(lift,0,pi/2,()=>{
+  const a=-liftZ,b=-rear
+  front(a,b,F,top1,0,yellow)
+  fringe(a,b,top1,.035)
+  box(a,b,F,1.4,0,.28,0xdcb988,5);box(a-.02,b,1.4,1.436,0,.34,0xd0a56c,5)
+  box(a+.04,4.93,1.87,1.895,0,.24,0xf0e1b5)
+  for(const x of [a+.1,4.12])face([x,1.895,0],[x,1.895,.19],[x,2.2,0],null,0xf0e1b5)
+  for(const [l,r,h,t,z]of [[4.2,5.9,1.54,2.58,.012],[4.25,5.02,1.07,1.36,.284],[5.12,5.89,1.07,1.36,.284]]){
+   front(l,r,h,t,z,0x9a9088)
+   for(let y=h+.03;y<t;y+=.052)front(l,r,y,y+.009,z+.007,0x736a64)
+   for(const x of [l,r])box(x-.022,x+.022,h,t,z-.01,z+.014,0xe9d7a8)
   }
  })
- art(6.37,1.06,-7.024,1.13,1.67)
+ // 右壁。京34で上端だけ見える戸は、同じ黄色の面と枠にとどめる。
+ turn(seatR,0,-pi/2,()=>{
+  front(rear,-.22,F,top1,0,yellow)
+  fringe(rear,-.22,top1,.035)
+  box(-6.72,-5.94,F,2.2,0,.012,0xf3dda4)
+  for(const x of [-6.74,-5.92])box(x-.025,x+.025,F,2.24,0,.026,cream)
+  box(-6.74,-5.92,2.2,2.24,0,.026,cream)
+ })
+ fringe(lift,seatR,top1,rear+.035)
+ // 奥の二つの格子窓と、窓下の作り付けの台。
+ for(const [l,r]of [[7.83,8.67],[11.17,12.02]]){
+  front(l-.05,r+.05,1.24,2.29,rear+.012,dark,5)
+  front(l,r,1.29,2.24,rear+.018,0xb3afa1,7)
+  const m=(l+r)/2,w=(r-l)/2,h=.475,n=mobile?6:9
+  for(let k=-n;k<=n;k++)for(const d of [-1,1]){
+   const c=k*(w+h)/n,lo=Math.max(-h,c-w),hi=Math.min(h,c+w)
+   if(hi>lo)rod([m+d*(lo-c),1.765+lo,rear+.03],[m+d*(hi-c),1.765+hi,rear+.03],.02,dark,5)
+  }
+  box(m-.02,m+.02,1.29,2.24,rear+.02,rear+.05,dark,5)
+ }
+ box(lift+.28,seatR,.825,.86,rear,rear+.36,0xd9b681,5)
+ // 卓の位置は資料55の天板、灯具は京34の天井面から読んだ7卓・4輪・7灯。
+ const ember=0xd25f31,ash=0x57524e
+ for(const [x,z,...tones]of [[7.1,-3.6,ember,ember],[8.41,-3.58,ash,ember],[10,-3.75,ash,ember],[7.05,-5.45,ember,ash],[8.35,-5.85,ember,ash],[9.05,-5.85,ember,ash],[12.05,-5.8,ember,ash]])table(x,z,tones)
+ for(const x of [8.71,11.23])for(const z of [-2.45,-5.01])chime(x,z,top1)
+ for(const [x,z]of [[7.51,-1.2],[7.51,-3.7],[7.51,-6.18],[9.92,-1.18],[9.92,-3.65],[9.92,-6.12],[12.51,-6.2]]){
+  post(x,z,top1-.075,top1,.03,black)
+  ball(x,top1-.12,z,.047,.052,0xffde92,2,8)
+ }
+ floor(6.75,13.02,-6.45,-.33)
  // 展示棟から独立した西の売店
  B=west
  flat(.06,16.84,-5,0,F,0xd2aa80,9)
@@ -1812,7 +1916,7 @@ export function nepalVisit(meshes,light,mobile,ring){
    post(x-side*.652,z,4.245,4.284,.014,steel)
   }
  }
- turn(14.282,24.208,pi/2,()=>sign(-.8,.8,1.08,2.2,.012,board))
+ turn(14.282,24.208,pi/2,()=>{sign(-.8,.8,1.08,2.2,.012,board);here(-.8,.8,1.08,2.2,.021,119,117,103,126)})
  turn(14.283,18.39,pi/2,()=>sign(-.417,.417,1.233,1.845,.013,exit))
  // 建築12。図と注意書きは左壁に並び、その奥の椅子横に似顔絵の見本。
  turn(14.282,25.536,pi/2,()=>sign(-.375,.375,1.245,1.776,.013,path))
@@ -2126,6 +2230,22 @@ export function nepalVisit(meshes,light,mobile,ring){
  lathe(X,Z,[[5.924,.22],[5.971,.299],[6.024,.326],[6.108,.242],[6.378,.185],[6.73,.078]],gold,18)
  stop(X-1.2,X+1.2,Z-1.2,Z+1.2)
  emit('仏舎利塔と白い上屋')
+ // 下見12・33・34・45・47。2階の出入口は黒枠の引戸。l〜aとc〜rがガラス、a〜cが開いた幅。
+ function slide(l,r,a,c,b,t,z=0){
+  const k=0x22262b
+  for(const x of [l+.035,r-.035])box(x-.035,x+.035,b,t,z-.065,z+.065,k)
+  box(l,r,t-.09,t,z-.065,z+.065,k)
+  flat(l,r,z-.06,z+.06,b+.014,steel,7)
+  for(const [u,v,h]of [[l+.07,a,a+.035],[c,r-.07,c-.035]]){
+   for(const x of [u,v-.06])box(x,x+.06,b+.012,t-.09,z-.022,z+.022,k)
+   for(const [y,w]of [[b+.012,.13],[t-.18,.09]])box(u+.06,v-.06,y,y+w,z-.022,z+.022,k)
+   pane(u+.06,v-.06,b+.142,t-.18,z)
+   for(const d of [-.05,.05])post(h+(h>a+.1?.065:-.065),z+d,b+.75,b+1.4,.013,steel,7,5)
+  }
+ }
+ function exitLight(x,y,z){
+  box(x-.15,x+.15,y,y+.225,z-.035,z+.02,ivory);front(x-.14,x+.14,y+.0075,y+.2175,z+.029,0xffffff,18,guide)
+ }
  // エントランス側の折返しと西棟の下り。高さは渡り廊下と共通、段の奥行きは棟ごとに調整。
  function stairs(left,right,near,far,end,reverse){
   room=2
@@ -2138,7 +2258,18 @@ export function nepalVisit(meshes,light,mobile,ring){
   flat(left,right,near,0,H+.002,0xd6b99b,9)
   floor(left+.23,right-.23,near,-.27,H)
   floor(left+.23,right-.23,near,-.27,F)
-  floor(left-.6,left+.37,near+.22,-.32,H)
+  if(reverse)floor(left-.6,left+.37,near+.22,-.32,H)
+  else{
+   // 下見12（92秒）と資料17。上り切ったところの引戸。左の嵌殺しに貼紙、展示室側の上に誘導灯。
+   floor(left-.6,left+.37,-1.42,-.58,H)
+   turn(left,-1.05,-pi/2,()=>{
+    slide(-.93,.93,-.45,.47,H,6.02)
+    front(-.96,.96,6.02,6.32,0,wall)
+    box(.93,1.03,H,6.32,-.05,.05,wall)
+    exitLight(-.02,6.05,.03)
+    turn(0,0,pi,()=>sign(-.86,-.62,H+1.02,H+1.36,.03,paper))
+   })
+  }
   if(!reverse)front(left,right,H,6.32,-.021,wall)
   front(left,right,2.67,H-.22,-.021,wall)
   const gap=.115
@@ -2230,7 +2361,7 @@ export function nepalVisit(meshes,light,mobile,ring){
    post(x,z,y-.266,y-.252,.05,ivory,2)
   }
  }
- function top(limit,left,back,run,cut1,cut2){
+ function top(limit,left,back,run,cut1,cut2,a,c){
   room=1
   box(left,limit,H-.32,H,back,0,ivory)
   flat(left,limit,back,0,H+.002,0x978f88,9)
@@ -2257,11 +2388,14 @@ export function nepalVisit(meshes,light,mobile,ring){
    front(a,b,6.211,6.32,-.141,wall)
    front(a,b,H,H+.072,-.166,dark)
   }
-  frame(cut1,cut2,6.022,-.047,H)
+  // 下見33・34・47。渡り廊下の両端は木彫りの枠ではなく黒枠の引戸。
+  slide(cut1,cut2,a,c,H,6.022,-.03);front(cut1,cut2,6.022,6.32,-.122,wall)
+  for(const x of [cut1-.03,cut2+.03])box(x-.03,x+.03,H,6.32,-.135,-.01,wall)
+  turn((a+c)/2,-.14,pi,()=>exitLight(0,6.055,.04))
   floor(left+.38,limit-.278,back+.37,-.33,H)
-  floor(cut1+.29,cut2-.29,-.61,.58,H)
+  floor(a+.08,c-.08,-.61,.58,H)
   // 立て置きの空調と吹出口
-  for(const x of [left+1.03,limit-2.65]){
+  for(const x of [B===north?6.38:left+1.03,limit-2.65]){
    box(x-.35,x+.35,H,5.84,back+.127,back+.57,ivory)
    for(let j=0;j<6;j++)front(x-.29,x+.29,5.46+j*.05,5.487+j*.05,back+.577,steel)
    stop(x-.59,x+.59,back+.1,back+.77,H-.2,5)
@@ -2272,10 +2406,54 @@ export function nepalVisit(meshes,light,mobile,ring){
   front(a,b,H,H+.075,z-.02,dark)
  }
  B=north
- top(23.34,.21,-7.2,27.372,7.27,9.48)
+ top(23.34,.21,-7.2,27.372,7.27,9.48,7.8,8.8)
  frameWall(.35,7.23);frameWall(9.51,10.207);frameWall(22.86,23.34)
  for(const x of [12.908,16.224,19.55])frameWall(x,x+.599)
- for(const x of [3.4,6.96,10.31,13.71,17.01,20.38])art(x,4.36,-7.026,1.394,1.449,Math.floor(x))
+ for(const [x,w]of [[7.33,1.12],[10.31,1.394],[13.71,1.394],[17.01,1.394],[20.38,1.394]])art(x,4.36,-7.026,w,1.449,w<1.2?6:Math.floor(x))
+ art(4.2,4.5,-7.026,.5,.72,3)
+ // 1階の昇降機側の真上。案内図2Fの箱の口側6.26・横壁-2.98、212秒と260秒の見え方が、1階の間仕切りの角6.17と重なる。
+ // 9月9日はこの口に布と衣装の展示が入り、奥の昇降機の扉は写っていない。乗降の判定は作らない。
+ const innerX=3.85,sideZ=-2.97
+ box(innerX,lift,H,6.32,sideZ,sideZ+.1,wall)
+ front(lift,innerX,H,H+.075,sideZ-.012,dark)
+ turn(lift,0,pi/2,()=>{
+  for(const [l,r,b]of [[.14,.8,H],[2.82,2.97,H],[.8,2.82,5.92]])box(l,r,b,6.32,-.1,0,wall)
+  for(const x of [.8,2.82])box(x-.025,x+.025,H,5.945,-.11,.014,0xfffdf7)
+  box(.775,2.845,5.92,5.965,-.11,.014,0xfffdf7)
+  for(const [l,r]of [[.14,.775],[2.845,2.97]])front(l,r,H,H+.075,.012,dark)
+  front(.14,2.87,H,6.32,-1.27,0xe9dcc8)
+  // 204・212秒。口をふさぐ赤い布掛けと、棒に下げた布。
+  box(.9,1.56,H+.02,H+2.02,-.5,-.18,0x8b2029,17)
+  rod([1.62,H+1.93,-.36],[2.77,H+1.93,-.36],.03,black)
+  for(const x of [1.64,2.75])post(x,-.36,H,H+1.93,.017,black,0,5)
+  for(let j=0;j<8;j++){
+   const x=1.68+j*.133,k=[0xb59a6c,0xc7b48c,0x9a9a93,0xb59a6c,0x7f98a0,0xc7b48c,0x8b2029,0x8b2029][j],b=H+(j>5?.34:.86)
+   const at=(u,y)=>[x+u*.128,y,-.36+(u===.5?.07:-.03)]
+   for(const u of [0,.5])face(at(u,b),at(u+.5,b),at(u+.5,H+1.92),at(u,H+1.92),k,8)
+  }
+ })
+ // 252秒。横壁の貼紙と額。
+ turn(lift,sideZ,pi,()=>{
+  sign(.15,.36,H+.95,H+1.24,.012,paper)
+  art(.92,H+.92,.045,.84,1.26,1)
+ })
+ // 236・244秒。突き当たりの壁と、貼紙のある白い戸。戸は閉じたまま。
+ turn(innerX,0,pi/2,()=>{
+  front(.14,7.19,H,6.32,0,wall)
+  for(const [l,r]of [[2.97,5.4],[6.52,7.19]])front(l,r,H,H+.075,.012,dark)
+  box(5.44,6.48,H,5.84,0,.012,0xf2eee8)
+  for(const x of [5.42,6.5])box(x-.03,x+.03,H,5.9,0,.032,ivory)
+  box(5.42,6.5,5.84,5.9,0,.032,ivory)
+  sign(5.52,5.73,H+1.52,H+1.81,.022,paper)
+ })
+ // 252・253秒の黄色い床板、260秒の消火器と札。
+ box(6.52,6.82,H+.002,H+.014,-2.75,-2.45,0xf0c21f)
+ lathe(6.44,-.33,[[H+.03,.07],[H+.42,.076],[H+.49,.035],[H+.53,.022]],red,10,0)
+ post(6.44,-.33,H+.52,H+.6,.03,black,0,6)
+ turn(6.44,-.142,pi,()=>sign(-.14,.14,H+.86,H+.975,0,extinguisher))
+ stop(innerX-.1,lift+.24,sideZ-.27,.1,H-.3,H+2)
+ stop(lift,6.76,-.62,.1,H-.3,H+2)
+ stop(0,innerX+.27,-7.3,.1,H-.3,H+2)
  // 2F中央。赤布上の多重の寺院模型と紺布上の金工・水晶・銅器。
  function temple(x,z,b,w,k){
   const t=(h,r,top,s)=>box(x-r*w,x+r*w,b+h*w,b+top*w,z-r*w,z+r*w,s,1)
@@ -2401,7 +2579,9 @@ export function nepalVisit(meshes,light,mobile,ring){
    else lathe(x,z,[[y,.25],[y+.074,.255],[y+.14,.191],[y+.32,.193],[y+.39,.232],[y+.56,.151],[y+.706,.057],[y+.81,.021]],j?0x366860:bronze,12)
   }
  }
- for(const [x,z,k]of [[6.26,-3.1,2],[4.26,-4.44,0],[8.07,-5.76,0]]){
+ // 6.26,-3.1 の一枚は昇降口の箱と重なる位置だった。212秒と228秒の見え方から箱の手前へ移し、斜めに向ける。
+ for(const [X,Z,k,a]of [[8.15,-4.2,2,2.31],[4.82,-4.44,0,0],[8.07,-5.76,0,0]])turn(X,Z,a,()=>{
+  const x=0,z=0
   // 星16。金襴の布に小さめの本紙、上端の黄布の襞と両脇に下がる赤い紐。
   rod([x-.721,5.76,z],[x+.721,5.76,z],.037,brass,1)
   rod([x-.65,4.022,z],[x+.65,4.022,z],.026,walnut,5)
@@ -2409,7 +2589,7 @@ export function nepalVisit(meshes,light,mobile,ring){
   for(let dir=0;dir<2;dir++)turn(x,z,dir*pi,()=>{
    for(let i=0;i<5;i++)for(let j=0;j<7;j++){
     const u=-.614+i*.2456,v=4.027+j*.246
-    front(u,u+.2456,v,v+.246,.006,0xdfd2c8,6,x<5?wine:j%3===2?cloud:thread)
+    front(u,u+.2456,v,v+.246,.006,0xdfd2c8,6,X<5?wine:j%3===2?cloud:thread)
    }
    front(-.489,.489,4.447,5.567,.013,0xdf8e22,17)
    front(-.469,.469,4.466,5.548,.016,0x9b1933,17)
@@ -2431,10 +2611,10 @@ export function nepalVisit(meshes,light,mobile,ring){
    }
   })
   stop(x-.944,x+.944,z-.271,z+.271,3.21,5.8)
- }
+ })
  emit('二階の工芸・寺院模型と掛軸')
  B=west
- top(13.32,.12,-4.94,16.73,14.03,15.96)
+ top(13.32,.12,-4.94,16.73,14.03,15.96,14.12,15.14)
  // 渡り廊下は階段上端の踊り場に面する。上窓の外周だけを塞ぐ。
  frameWall(.16,.92);frameWall(12.62,14.015);frameWall(15.981,16.73)
  for(const x of [2.66,6.26,9.47,12.35])art(x,4.28,-4.766,1.08,1.57,Math.floor(x))

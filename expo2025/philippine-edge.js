@@ -1,5 +1,6 @@
 // 台帳020。入口の左右・上部と北面の編み材のみ。印刷・鋼材・既設の脚を透過させない。
 import * as T from './lib/three.module.min.js'
+import {philippineTextiles} from './philippine-textiles.js'
 export function philippineEdge(meshes,light){
  const name='P09 入口の編み材'
  const original=meshes.find(o=>o.userData.label==='3-14-0')
@@ -25,6 +26,8 @@ export function philippineEdge(meshes,light){
   }else{rest[b++]=l;rest[b++]=m;rest[b++]=r}
  }
  if(a!==print.length||b!==rest.length)return
+ // 北面の織物。動かす区画の旧平面は rest の中で潰し、長さと扉の番号を保つ。
+ const textiles=philippineTextiles(original,rest,light)
  const g=new T.BufferGeometry()
  for(const [key,attr] of Object.entries(base.attributes))g.setAttribute(key,attr)
  g.setIndex(new T.BufferAttribute(print,1))
@@ -37,7 +40,14 @@ export function philippineEdge(meshes,light){
  // 4月26日 1_07、10月4日 4_15。細い籐の向き、ふくらみ、落ち影を分ける。
  const end='gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'
  if(mat.fragmentShader.includes(end)){
-  mat.fragmentShader=mat.fragmentShader.replace(end,`
+  // 列ごとに、織物のある段を1ビットずつ持つ。
+  mat.uniforms.rows09={value:textiles.rows}
+  mat.fragmentShader=`uniform float rows09[40];
+float woven09(vec2 id){
+  if(id.x<0.||id.x>39.||id.y<0.||id.y>15.)return 0.;
+  return float((int(rows09[int(id.x)]+.5)>>int(id.y))&1);
+}
+`+mat.fragmentShader.replace(end,`
    // 0.75m幅の曲面の展開幅が約0.0072。目はcm単位で、遠方では面積被覆率に収束させる。
    vec2 uv09=(vec2(U.x,-U.y)-vec2(.68047,-.25168))*104.3;
    vec2 weave09=uv09*vec2(91.,88.);
@@ -46,6 +56,13 @@ export function philippineEdge(meshes,light){
    vec2 band09=1.-smoothstep(vec2(.182)-aa09*.5,vec2(.182)+aa09*.5,phase09);
    vec2 mask09=mix(band09,vec2(.364),smoothstep(vec2(.45),vec2(1.09),aa09));
    float lattice09=1.-(1.-mask09.x)*(1.-mask09.y);
+   // 0-06・0-08・動画7秒。目の細かな編みの裏に、約20cm間隔の太い骨が縦横に透ける。
+   vec2 rib09=uv09*5.;
+   vec2 ribaa09=max(vec2(.0004),fwidth(rib09));
+   vec2 ribs09=1.-smoothstep(vec2(.028)-ribaa09*.5,vec2(.028)+ribaa09*.5,abs(fract(rib09+.5)-.5));
+   ribs09=mix(ribs09,vec2(.056),smoothstep(vec2(.4),vec2(1.),ribaa09));
+   float bone09=max(ribs09.x,ribs09.y);
+   lattice09=max(lattice09,bone09*.96);
    float grain09=(sampleGrit.r-.49)*.26;
    float plait09=cos(3.14159*weave09.x)*cos(3.14159*weave09.y);
    float over09=(mask09.x-mask09.y)*plait09*(1.-smoothstep(.45,1.1,length(aa09)));
@@ -54,7 +71,8 @@ export function philippineEdge(meshes,light){
    float d09=dot(rel09,vec2(.977657256,-.210205354));
    float side09=step(22.685,u09)*(1.-step(1.061,d09));
    float canopy09=step(abs(u09-10.57),3.47)*step(8.07,P.y);
-   float grille09=max(side09*smoothstep(6.8,8.5,P.y),canopy09);
+   // 0-08。織物の山と同じ高さまでは籐が密で、その上の段から鉄骨と空が透ける。
+   float grille09=max(side09*smoothstep(7.9,9.1,P.y),canopy09);
    // 曲面の上下は交互に手前・奥に出る。直射光が当たる肩と、奥まった小口を描き分ける。
    float face09=abs(dot(n,view));
    float shade09=.68+.41*n.y+.24*dot(n.xz,vec2(.27,-.96));
@@ -63,6 +81,7 @@ export function philippineEdge(meshes,light){
    float bias09=dot(n.xz,vec2(.977657,-.210205));
    float shadow09=clamp(.88+.38*shade09-.263*fold09-.171*crease09-.20*(1.-face09),.27,1.37);
    float bark09=.93+grain09+.117*over09+.057*sin(uv09.x*22.+uv09.y*29.);
+   bark09*=1.-.27*bone09;
    float sky09=.81+.28*n.y+.19*max(0.,bias09);
    vec3 dry09=vec3(.713,.529,.342)*sky09;
    vec3 day09=mix(dry09,result,.43)*shadow09*bark09;
@@ -74,6 +93,21 @@ export function philippineEdge(meshes,light){
    vec3 evening09=result*(.29+.42*arch09)*(1.-.32*grille09);
    evening09+=vec3(.57,.278,.074)*lantern09*(.23+arch09);
    evening09+=vec3(.106,.062,.034)*shadow09+vec3(.37,.038,.013)*screen09;
+   // 0-15。織物と籐の段の境だけに線光源があり、張り出した庇の内側ほど明るい。
+   if(power>.001&&u09>22.69){
+     vec2 grid09=vec2(-d09-.049,P.y+.090)/.8;
+     vec2 id09=floor(grid09),in09=fract(grid09);
+     float own09=woven09(id09);
+     vec4 near09=abs(vec4(woven09(id09-vec2(1.,0.)),woven09(id09+vec2(1.,0.)),
+       woven09(id09-vec2(0.,1.)),woven09(id09+vec2(0.,1.)))-own09);
+     // 左の山は上下、左端と斜めの枝・右の山は左右の境に並ぶ。
+     float level09=1.-step(17.5,id09.x);
+     float upright09=max(1.-step(2.5,id09.x)*level09,step(16.5,id09.x)*step(8.5,id09.y));
+     near09*=vec4(upright09,upright09,level09,level09);
+     vec4 gap09=vec4(in09.x,1.-in09.x,in09.y,1.-in09.y)*.8;
+     float stair09=min(1.3,dot(near09,exp(-4.6*gap09)))*exp(-1.25*max(0.,u09-22.76));
+     evening09+=vec3(1.21,.79,.39)*stair09;
+   }
    vec3 tint09=mix(day09,evening09*shadow09*bark09,power);
    // 透ける屋根、北面上部、巻き込む表の三領域を同じ材質で扱う。
    float opacity09=mix(.892,.52,grille09);
@@ -82,6 +116,22 @@ export function philippineEdge(meshes,light){
    gl_FragColor=vec4(clamp(haze(tint09,P),0.,16.),alpha09);`)
   mat.blendSrc=T.SrcAlphaFactor;mat.blendDst=T.OneMinusSrcAlphaFactor
  }else mat.blendAlpha=.32
+ // 表から5cm内側にある固定の裏面。隣とまたがる大きな三角形なので索引では潰せない。
+ // 回る区画の開口の内側だけを画素で抜き、押縁の裏、隣の区画、面と平行でない鉄骨は残す。
+ const opening=textiles.mesh&&textiles.turns.some(Boolean)?`
+   {
+     const int turns09[18]=int[18](${textiles.turns.join(',')});
+     const vec2 out09=vec2(-.210205354,-.977657256);
+     vec3 flat09=cross(dFdx(P),dFdy(P));
+     vec2 back09=P.xz-vec2(202.49118,-55.851433);
+     if(abs(dot(back09,out09)-22.7067)<.0028&&abs(dot(flat09.xz,out09))>.97*length(flat09)){
+       vec2 at09=vec2(dot(back09,vec2(-.977657256,.210205354))-.049,P.y+.090)/.8;
+       ivec2 id09=ivec2(floor(at09));
+       vec2 in09=abs(fract(at09)-.5)*.8;
+       if(id09.x>=0&&id09.x<18&&id09.y>=0&&id09.y<16&&max(in09.x,in09.y)<.343
+          &&((turns09[id09.x]>>id09.y)&1)==1)discard;
+     }
+   }`:''
  // 北側、面材の表に織った糸と銀色の押縁。原版の個別柄と露出した足場はそのまま残す。
  original.material.fragmentShader=original.material.fragmentShader.replace('if(any(isnan(result))',`
    // cat 0-15。屋上の文字だけを点灯。裏面と横に見える足場を除く。
@@ -101,60 +151,20 @@ export function philippineEdge(meshes,light){
        float fil09=min(1.,length(fwidth(st09))*68.);
        float thread09=(cos(st09.x*413.)+cos(st09.y*481.))*(1.-fil09);
        float rim09=smoothstep(.427,.46,max(edge09.x,edge09.y));
+       // 個別の柄と段の線光源は philippine-textiles.js の区画が持つ。ここは置き換えない区画の布目と押縁だけ。
        vec3 cloth09=mix(vec3(dot(result,vec3(.24,.62,.14))),result,1.21);
-       // cat 0-08。80cmの一枠ごとに写っている格子、縦縞、鎖菱。元の個別の色を透かす。
-       vec2 c09=floor(st09);
-       float tile09=c09.y*32.+c09.x;
-       vec2 f09=(fract(st09)-.08)/.84;
-       vec2 plaid09=abs(fract(f09*6.)-.5);
-       float limit09=1.-smoothstep(.019,.096,length(fwidth(f09)));
-       vec3 pattern09=cloth09;
-       // 7段目の赤い市松、赤緑の格子と6段目の多色格子。
-       if(tile09==228.||tile09==235.||tile09==237.||tile09==238.||tile09==200.||tile09==193.){
-         float bar09=step(.256,plaid09.x)+step(.25,plaid09.y);
-         vec3 tint09=tile09==228.?vec3(.84,.32,.347):
-           tile09==200.?vec3(.47,.578,.265):vec3(.31,.255,.129);
-         pattern09=mix(tint09,vec3(.83,.196,.12),.49*bar09);
-         if(tile09==193.)pattern09*=vec3(.38,.523,.651);
-         pattern09+=vec3(.381,.322,.281)*(1.-smoothstep(.027,.064,min(plaid09.x,plaid09.y)));
-       }
-       if(tile09==229.||tile09==230.||tile09==232.||tile09==262.||tile09==205.){
-         vec2 knot09=abs(fract(f09*(tile09==230.?vec2(2.,3.):vec2(4.,6.)))-.5);
-         float chain09=1.-smoothstep(.021,.072,abs(knot09.x+knot09.y-.46));
-         vec3 tint09=tile09==229.?vec3(.156,.128,.127):
-           tile09==230.?vec3(.569,.341,.103):tile09==232.?vec3(.243,.288,.357):vec3(.677,.278,.287);
-         pattern09=tint09+vec3(.39,.391,.327)*(chain09+.75*(1.-smoothstep(.066,.19,length(knot09))));
-       }
-       if(tile09==292.||tile09==259.||tile09==204.||tile09==236.){
-         float rib09=abs(fract(f09.x*5.)-.5);
-         float narrow09=abs(fract(f09.y*6.)-.5)*.163;
-         vec3 base09=tile09==259.?vec3(.172,.146,.166):vec3(.574,.196,.157);
-         pattern09=mix(base09,vec3(.88,.8,.682),smoothstep(.09,.127,rib09+narrow09));
-         pattern09*=.68+.32*smoothstep(.02,.067,abs(rib09-.273));
-       }
-       if(tile09==234.){
-         float edgeD09=abs(f09.x-.5)+abs(f09.y-.31)*.51;
-         pattern09=mix(vec3(.214,.089,.104),vec3(.912,.625,.168),step(.21,abs(f09.x-.5)));
-         pattern09+=vec3(.54,.353,.083)*(1.-smoothstep(.012,.032,abs(edgeD09-.153)));
-       }
-       vec3 fabric09=mix(cloth09,pattern09*(.76+.1*power),limit09*.76);
+       float limit09=1.-smoothstep(.016,.081,length(fwidth(st09)));
+       vec3 fabric09=cloth09*mix(1.,.76+.1*power,limit09*.76);
        float inset09=smoothstep(.403,.429,max(edge09.x,edge09.y));
        fabric09*=1.-.37*inset09;
        result=mix(max(vec3(.012),fabric09)*(1.17+.083*thread09),vec3(.67,.675,.695)*(1.-.58*power),rim09);
-       // 0-15 の段状の上端のみが光る。鉛直の鉄骨と空白に光を延ばさない。
-       float crest09=9.-abs(mod(c09.x+2.,4.)-2.);
-       if(c09.x<2.)crest09=6.;
-       if(c09.x>=18.)crest09=min(14.,c09.x-8.);
-       if(c09.x>=20.&&c09.y<8.)crest09=min(7.,min(c09.x-17.,33.-c09.x));
-       float high09=step(abs(c09.y-crest09),.1);
-       float fall09=exp(-5.2*abs(fract(st09.y)-.89));
-       float glow09=high09*power*fall09*(1.-smoothstep(.33,.46,edge09.x));
-       result=result*(1.-.23*power)+vec3(2.25,1.63,.896)*glow09;
+       result*=1.-.23*power;
      }
-   }
+   }${opening}
    if(any(isnan(result))`)
  const m=new T.Mesh(g,mat)
  m.name=name;m.userData.group=14;m.position.copy(original.position)
  base.setIndex(new T.BufferAttribute(rest,1))
  meshes.push(m)
+ if(textiles.mesh)meshes.push(textiles.mesh)
 }

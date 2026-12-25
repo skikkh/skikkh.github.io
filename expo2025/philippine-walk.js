@@ -78,24 +78,41 @@ function banner(group,light,y){
   geo.setIndex(index);geo.computeVertexNormals()
   const mat=light.material(5,null,[1,1,1])
   mat.fragmentShader=mat.fragmentShader.replace('vec3 base=tint*col;',`
-    vec2 t=vec2(U.x,U.y*2.);
-    float aa=clamp(length(fwidth(t)),.002,.066);
+    // 幅を1とする見た目の座標。x は見る側の左から、y は下から。表は柱が左、裏は柱が右に来る。
+    vec2 t=vec2(gl_FrontFacing?U.x:1.-U.x,U.y*2.34);
+    float aa=clamp(.6*length(fwidth(t)),.0015,.066);
     vec3 base;
     if(gl_FrontFacing){
-      base=mix(vec3(.83,.818,.403),vec3(.66,.851,.802),smoothstep(.01,1.32,t.x*.59+1.08*(1.45-t.y)));
-      float crest=distance(vec2(t.x,t.y),vec2(.836,-.59));
-      base=mix(vec3(.036,.671,.698),base,smoothstep(1.322-aa,1.322+aa,crest));
-      float wave=length((t-vec2(.73,1.813))*vec2(.22,1.))-.116;
-      base=mix(vec3(.066,.289,.659),base,smoothstep(-aa,aa,wave+.012*sin(12.*t.x)));
-      base=mix(vec3(.97,.992,1.),base,smoothstep(.19-aa,.19+aa,distance(t,vec2(.604,.516))));
-      base=mix(vec3(.066,.285,.649),base,smoothstep(.094-aa,.094+aa,distance(t,vec2(.582,.572))));
+      // 2-08・動画038・0-01。左上の黄緑から右中段の淡い青緑へ、斜めに移る。
+      float slant=t.x*.86-(t.y-1.45)*.5;
+      base=mix(vec3(.80,.835,.31),vec3(.675,.868,.80),smoothstep(.15,.95,slant));
+      float streak=(slant-.47)/.075;
+      base=mix(base,vec3(.90,.945,.80),.42*exp(-streak*streak));
+      // 下の青緑は、中央が高い緩い弧で立ち上がる。
+      base=mix(vec3(.055,.64,.575),base,smoothstep(1.08-aa,1.08+aa,distance(t,vec2(.55,-.167))));
+      // 右端から来た青帯が、左で太く丸く折り返す。
+      float fold=distance(t,vec2(.32,2.04))-.225;
+      float belt=distance(t,vec2(max(t.x,.32),1.985))-.118;
+      float join=max(0.,.12-abs(fold-belt))/.12;
+      base=mix(vec3(.07,.30,.66),base,smoothstep(-aa,aa,min(fold,belt)-.03*join*join));
+      // 白い円の右上寄りに青い円が入り、左下の白が太く残る。
+      base=mix(vec3(.97,.99,1.),base,smoothstep(.195-aa,.195+aa,distance(t,vec2(.59,.55))));
+      base=mix(vec3(.07,.30,.66),base,smoothstep(.115-aa,.115+aa,distance(t,vec2(.62,.585))));
     }else{
-      base=mix(vec3(.032,.648,.621),vec3(.035,.386,.698),smoothstep(.58,1.95,t.y));
-      float rim=distance(t,vec2(.413,1.281));
-      base=mix(vec3(.985,.987,.935),base,smoothstep(.378-aa,.378+aa,rim));
-      base=mix(vec3(.035,.707,.638),base,smoothstep(.226-aa,.226+aa,distance(t,vec2(.453,1.344))));
-      base=mix(vec3(.99,.989,.911),base,smoothstep(.089-aa,.089+aa,distance(t,vec2(.426,1.298))));
-      base=mix(vec3(.947,.904,.611),base,smoothstep(.36-aa,.36+aa,distance(t,vec2(.034,.155))));
+      // 0-04 左端。約40×80画素の写りから読める配置だけ。輪の細部の寸法は近似。
+      base=mix(vec3(.035,.645,.60),vec3(.045,.355,.68),smoothstep(.20,.95,t.x*.6+.55*abs(t.y-1.05)));
+      // 太い白の波。上は左寄り、中段で右へ張り出し、下で左へ戻る。
+      float phase=3.3*(t.y-.83),lean=.825*cos(phase);
+      float wave=abs(t.x-.46-.25*sin(phase))/sqrt(1.+lean*lean)-.15;
+      // 波の張り出しの内側に抱かれた、青緑と白の輪。
+      wave=min(wave,distance(t,vec2(.40,1.30))-.36);
+      base=mix(vec3(.98,.985,.94),base,smoothstep(-aa,aa,wave));
+      base=mix(vec3(.035,.69,.62),base,smoothstep(.226-aa,.226+aa,distance(t,vec2(.44,1.36))));
+      base=mix(vec3(.98,.985,.93),base,smoothstep(.089-aa,.089+aa,distance(t,vec2(.415,1.315))));
+      // 右下の青地にある青緑の輪と、左下の淡い黄。
+      float ring=abs(distance(t,vec2(.73,.52))-.155)-.065;
+      base=mix(vec3(.035,.69,.62),base,smoothstep(-aa,aa,ring));
+      base=mix(vec3(.945,.905,.62),base,smoothstep(.25-aa,.25+aa,distance(t,vec2(.03,.12))));
     }`)
   const mesh=new T.Mesh(geo,mat)
   mesh.name='旗の両面'

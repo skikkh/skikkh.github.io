@@ -424,7 +424,7 @@ function atrium(B,G,mobile,upperFaces,partitions){
  const dist=[0]
  for(let i=1;i<arc.length;i++)dist.push(dist.at(-1)+arc[i].distanceTo(arc[i-1]))
  // 開口は図2で通り抜けを確認できる外周側の箇所だけを奥に引き込む。
- const doors=[[251,300,4.05,3.38],[314,183,3.44,3.18],[325,344,3.44,3.34]]
+ const doors=[[251,300,4.05,3.38],[314,183,3.44,3.18],[325,344,3.44,3.34],[257.1,181.4,16.4,3.94]]
  // 写真3の開口中心 x=447,529,600,910 (中央を 930x523 に切り出し) から壁へ投影。
  const upperDoors=[[246,300,4.47,3.58],[348,206,2.55,3.36],[370,245,1.78,2.96],[373,278,1.58,2.96],[331,341,3.4,3.34]]
  const bays=doors.concat(upperDoors).map(([x,z,w,h])=>{
@@ -440,11 +440,11 @@ function atrium(B,G,mobile,upperFaces,partitions){
    const axis=dir(a,b),inward=V(-axis.z,0,axis.x)
    const balcony=bays.slice(doors.length).find(([x,w])=>Math.abs((u+v)/2-x)<w/2)
    if(!gate)partitions[0].push([a,b])
-   if(balcony!==bays[3]&&balcony!==bays[4])partitions[1].push([a,b])
+   if(balcony!==bays[doors.length]&&balcony!==bays[doors.length+1])partitions[1].push([a,b])
    if(balcony){
      B.sheet(a,b,gate?.[2]??.008,5.08,lightWood,wood,u,v)
      const ra=a.clone().addScaledVector(inward,-.802).addScaledVector(axis,-.11),rb=b.clone().addScaledVector(inward,-.802).addScaledVector(axis,.11)
-     if(balcony!==bays[3]&&balcony!==bays[4])B.sheet(ra,rb,5.08,5.08+balcony[2],0x32281e)
+     if(balcony!==bays[doors.length]&&balcony!==bays[doors.length+1])B.sheet(ra,rb,5.08,5.08+balcony[2],0x32281e)
      for(const h of [5.08,5.08+balcony[2]])B.quad(set(a,h),set(b,h),set(rb,h),set(ra,h),0xb7804c)
      if(u<balcony[0]-balcony[1]/2+Math.abs(u-v)*.5)B.sheet(a,ra,5.08,5.08+balcony[2],0x926139)
      if(v>balcony[0]+balcony[1]/2-Math.abs(u-v)*.5)B.sheet(b,rb,5.08,5.08+balcony[2],0x926139)
@@ -545,6 +545,8 @@ function routeToHall(){
  return [...stroke(outside),room(303,0,346),room(305,0,327),room(305,0,313),room(310,0,301),room(313,0,282),room(311,0,260),room(313,0,240),room(291,0,233),room(282,0,240)]
 }
 const cam=(name,p,t,fov=63)=>({name,p:p.toArray(),t:t.toArray(),fov})
+// リボーンチャレンジ側の開口がある印。osaka-reborn.js がこれを見て区画を組む。
+export const challengeBay=true
 export const osakaViews=[
  cam('正面',E(4.54,1.65,18.97),E(3.3,4,0),55),
  cam('戸前',E(2.431,1.67,5.723),E(3.4,2.59,0),69),

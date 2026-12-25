@@ -85,6 +85,12 @@ const eastWall=[...edge,edge[0]]
 const secondWall=[...upper,upper[0]]
 const outlet=[[-8.7,-9.32],[-9.38,-9.43],[-10.35,-10.51],[-11.13,-11.11],[-12.34,-12.15]]
 const wayToScreen=[[0,10.69],[4.77,10.72],[9.55,10.72],[13.96,12.12],[17.04,8.02],[8.68,2.83],[7.72,3.92]]
+// 西の門の脇で通路へ張り出す短い黒い壁。描画と同じ位置・長さ。
+const gateFins=[46.78,49.56,50.99,54.21]
+// 外膜の内側を支える細い柱の列。描画と接触で共用する。
+const gatePosts=[[4.642,44.2,4.748,46.58,2],[4.633,49.76,4.52,50.97,2],[4.48,54.21,4.34,59.29,5]].flatMap(([x,z,a,d,end])=>
+ Array.from({length:end+1},(_,i)=>[x+(a-x)*i/end,z+(d-z)*i/end]))
+const stairSide=arc(7.281,stairA,1.25,24)
 const lowerTurn=polar(6.28,stairB)
 const foyerTurn=[lowerTurn,[-1.5,6.14],[-4.67,4.13],[-6,1.78],[-6.09,-1.34],...exitWay]
 export function lifeFloor(x,z,eye=1.67){
@@ -103,8 +109,8 @@ export function lifeFloor(x,z,eye=1.67){
   return stepLevel(angle)
  }
  if(high&&inside(edge,u,v)){
-  if(s>4.87&&s<11.52&&Math.abs(t)<1.25)return false
-  if(!inside(upper,u,v)||r<5.61||touch(u,v,secondWall,.28))return false
+  if(s>4.87&&s<11.52&&t>-1.4&&t<1.36)return false
+  if(!inside(upper,u,v)||r<5.61||touch(u,v,secondWall,.28)||r<7.62&&touch(u,v,stairSide,.27))return false
   if(touch(u,v,partition[0],.25)||touch(u,v,partition[1],.25)||touch(u,v,partition[2],.25))return false
   if(upperClosed(u,v))return false
   return top
@@ -126,6 +132,10 @@ export function lifeFloor(x,z,eye=1.67){
   if(touch(u,v,eastWall,.31)&&!(x<4.2&&z>45.7&&z<55.33))return false
   return
  }
+ if(x>3.4&&x<5){
+  for(const c of gateFins)if(Math.abs(z-c)<.2&&Math.abs(x-5.452+.025931*c)<.66)return false
+  for(const [a,c]of gatePosts)if((x-a)**2+(z-c)**2<.03)return false
+ }
  if(x<4.2&&z>45.6&&z<55.52)return
  if(x<10.25&&z>=45.4&&z<55.09)return
  if(touch(u,v,eastWall,.65))return false
@@ -133,6 +143,8 @@ export function lifeFloor(x,z,eye=1.67){
   if(r<2.17||r>4.44&&Math.abs(angle)<2.26)return false
   return F
  }
+ // 円筒の外壁が退場路の口で終わる小口。
+ if((u+5.836)**2+(v+4.852)**2<.053)return false
  if(r<7.52){
   if(touch(u,v,foyerTurn,.76)||u< -4.1&&r<7.36&&r>5.37&&Math.abs(angle)>2.05)return F
   return false
@@ -141,14 +153,14 @@ export function lifeFloor(x,z,eye=1.67){
  if(v< -3&&touch(u,v,exitWay,.814))return F
  if(u<0&&v> -4.83&&r>8.76){
   if(v>14.92||u< -12.2&&v< -3.58)return false
-  if(u> -2.02&&(v<9.69||v>11.71))return false
+  if(u> -2.02&&(v<9.81||v>11.71))return false
   if(v>13.19&&u> -1.4||u> -2.31&&u< -1.37&&v>8.65&&v<9.79)return false
   return F
  }
  if(v> -7.62&&v< -4.72&&u< -8.11&&u> -15.28&&v>(u+8.62)*.17-6.38)return F
  if(u<=0)return false
  if(s>-.56&&s<6.33&&Math.abs(t)<1.24&&s>.015)return false
- if(touch(u,v,wayToScreen,.73)||r>8.36&&inside(opening,u,v)&&!groundClosed(u,v))return F
+ if((touch(u,v,wayToScreen,.73)||r>8.36&&inside(opening,u,v))&&!groundClosed(u,v))return F
  return false
 }
 
@@ -182,21 +194,22 @@ const movieSeats=[[-5.11,-7.653],[-3.848,-8.066]]
 function upperClosed(x,z){
  if(z>6.59){
   if(x>3.88&&(touch(x,z,gardenSide,.342)||touch(x,z,gardenEnd,.344)||
-    (x-6.38)**2+(z-12.299)**2<1.62||(x-8.656)**2+(z-10.702)**2<.549))return true
+    (x-6.38)**2+(z-12.299)**2<1.82||(x-8.656)**2+(z-10.702)**2<.549))return true
   if(x<4.28&&(touch(x,z,ride,.33)||touch(x,z,benches,.609)))return true
   if((x-8.26)**2+(z-13.86)**2<.194||(x-10.23)**2+(z-7.14)**2<.194)return true
   if(z>10.942&&z<14.269&&sofas.some(u=>Math.abs(x-u)<.686))return true
   if(x< -7.619&&z>7.38&&z<13.681)return true
  }
  if(x< -5.24&&z> -1.72&&z<6.1){
-  if(touch(x,z,familySide,.32)||touch(x,z,familyBack,.722))return true
-  if((x< -9.314&&(z<.12||x< -12.14&&z<1.173))||x< -11.882&&z>3.576||x< -13.48||x> -6.749&&z>1.41&&z<5.34)return true
+  if(touch(x,z,familySide,.32)||touch(x,z,familyBack,.9))return true
+  if((x< -9.314&&(z<.12||x< -12.14&&z<1.173))||x< -11.882&&z>3.576||x< -13.48||x> -6.87&&z>1.41&&z<5.34)return true
   if((x+12.158)**2+(z-4.358)**2<1.05||(x+8.712)**2+(z-4.779)**2<.573)return true
  }
  if(x< -5.14&&z< -1.33){
   if(x< -11.34&&z< -5.201||z< -7.71&&x< -6.743)return true
   for(const [p,q] of doorLights)if(touch(x,z,[p,q],.36))return true
  }
+ if((x-13.78)**2+(z-4.98)**2<.17)return true
  if(z< -5.2){
   if(x<=0&&(touch(x,z,cinemaWall,.45)||touch(x,z,movieSeats,.58)))return true
   if(x>2.8)for(const [a,b,c,d]of stagePlan)if(x>a-.252&&x<c+.252&&z>b-.252&&z<d+.252)return true
@@ -206,6 +219,11 @@ function upperClosed(x,z){
 }
 function groundClosed(x,z){
  if(x>2.2&&x<10.69&&z<displayLine(x)+1.376)return true
+ // 台の右端と幕の裏。円弧の中心から見た端の向きで区切る。
+ if(x>=10.69){
+  const u=x-scene.x,v=z-scene.z,r=Math.hypot(u,v)
+  if(v<0&&Math.atan2(v,u)<scene.to+.6/r&&z<displayLine(x)+1.376)return true
+ }
  return (x-1.65)**2+(z-8.694)**2<.28
 }
 
@@ -779,6 +797,7 @@ function finish(light,see=false){
    float stepDx=fwidth(slope.y)*280.,foldDx=fwidth(slope.x)*7.;
    float seamDx=fwidth(r),angle=atan(q.y,q.x);
    float hemDx=fwidth(angle)*7.4;
+   float clothDx=fwidth(U.y)*1.21;
    if(P.y<captureFloor)discard;
    float rim=pow(1.-abs(dot(V,N)),3.6);
    float gloss=.074+.91*rim;
@@ -821,6 +840,9 @@ function finish(light,see=false){
      tint+=(pale*warm+red*vec3(1.,.21,.065))*(.037+.17*gloss+.052*sky)*(.37+.82*e);
      tint+=cherry*(.05+.42*gloss)*exp(-abs(r-8.15)*.42);
      tint+=vec3(.116,.104,.072)*glow*gloss;
+     // 導入の台の下端から床へこぼれる光。
+     float lip=q.y-8.534-.0485*(q.x-4.84)*(q.x-4.84);
+     tint+=vec3(.57,.45,.3)*exp(-7.6*max(lip,0.))*step(-.03,lip)*smoothstep(2.36,2.5,q.x)*(1.-smoothstep(10.5,10.66,q.x));
    }else if(t<2.5){
      // 赤い外弧。反射方向と窓面の交点で縦の連結部と梁を映す。
      float d=abs((3.67-P.x)/min(R.x,-.16));
@@ -855,15 +877,26 @@ function finish(light,see=false){
      tint=mix(reflected+warm*glaze,vec3(.28,.281,.297)+.14*warm*glaze,milky);
      opacity=min(.96,.174+.159*gloss+.72*border+.56*glaze+.571*milky);
    }else if(t<6.5){
-     float warp=dot(q,vec2(.991,.14))*21.6;
-     float thread=.67+.32*cos(6.283185*warp)*(1.-smoothstep(.08,.86,foldDx));
-     float wash=pow(.5+.5*cos((q.x-2.5)*7.538),14.)*smoothstep(1.5,3.35,h);
-     tint=pigment*(.439+.37*thread+.95*wash)+warm*.06*wash;
+     // 糸の幕。U.y は幕へ向く灯の間隔を1とする長さで、実寸は1.21倍。明るさと幅は映像3.5秒の五本の光から。
+     // 光の中心は上ほど灯の真裏から左へ寄る（高さ2.5m以上の四本とも約0.1m、1.9mで約0.02m）。
+     float y=U.y*1.21,m=(fract(U.y+.5+.079*smoothstep(1.7,2.7,h))-.5)*1.21,px=clothDx,top=(h-2.8)/.31;
+     float fine=(hashSpot(vec2(floor(y/.007),3.7))-.5)*(1.-smoothstep(.0025,.011,px));
+     float strand=(hashSpot(vec2(floor(y/.023),8.1))-.5)*(1.-smoothstep(.009,.036,px));
+     float drape=.5*sin(y*71.+2.1*sin(y*9.7))*(1.-smoothstep(.03,.09,px));
+     float weave=1.+.26*fine+.17*strand+.09*drape;
+     float shade=mix(.95,.565,smoothstep(.7,2.9,h))*(1.-.82*smoothstep(3.22,3.46,h));
+     float w=mix(.17,.138,smoothstep(1.7,3.1,h));
+     float beam=exp(-.69*m*m/(w*w))*step(t,6.2)*smoothstep(.0,.1,3.31-2.6*m*m-h);
+     tint=pigment*shade*weave;
+     tint+=vec3(.56,.035,.055)*smoothstep(.95,2.75,h)*beam*(.86+.62*(weave-.7));
+     tint+=vec3(0.,.19,.17)*exp(-top*top)*beam*beam*weave;
    }else if(t<7.5){
      float grooves=lineAt(slope.y*280.,.18,stepDx);
      tint=pigment*(.82-.58*grooves+.27*l+.21*gloss);
    }else if(t<8.5){
      tint=pigment*(.82+.33*glow+.16*l)+warm*.044;
+     // 白い台の起伏。灯は幕側の天井の縁にあるため、奥へ向く斜面が明るい。
+     if(t>8.1)tint*=.64+.42*abs(dot(N,normalize(vec3(.139,.8,-.584))));
    }else if(t<9.5){
      float pool=spots(q*.328+.24);
      tint=pigment*(.42+.56*pool+.19*glow)+warm*(.068+.073*gloss)*pool;
@@ -1089,14 +1122,8 @@ function waiting(b,g){
    beam(a,d,3.65,.188,.072,iron)
   }
  }
- for(const [x,z,a,d] of [[4.642,44.2,4.748,46.58],[4.633,49.76,4.52,50.97],[4.48,54.21,4.34,59.29]]){
-   const end=z>53?5:2
-   for(let i=0;i<=end;i++){
-    const q=i/end
-    b.post(x*(1-q)+a*q,z*(1-q)+d*q,.021,F,3.56,0x222227,3,7)
-   }
- }
- for(const z of [46.78,49.56,50.99,54.21]){
+ for(const [x,z]of gatePosts)b.post(x,z,.021,F,3.56,0x222227,3,7)
+ for(const z of gateFins){
   const hi=z<50?2.82:3.17
   const p=new T.Vector3(west(z),F,z),q=p.clone().add(new T.Vector3(.92,0,.021))
   b.quad(p,q,q.clone().setY(hi),p.clone().setY(hi),iron,0)
@@ -1641,9 +1668,51 @@ function theatre(b,shafts){
   post(p,.051,F+.02,.138,0x403744,19,8)
  }
 }
-const figureX=[3.046,4.134,5.451,6.882,8.162,9.353]
 function displayLine(x){return 7.814+.0485*(x-4.84)**2}
-const deckRise=x=>.391+.058*Math.cos(x*1.098)-.037*Math.cos(x*3.64)+.376*Math.exp(-((x-2.45)**2)/.45)
+// 幕と天井の縁は同じ中心の円弧。公式360度映像3.5秒(水平・横90度)の灯15台と天井の縁を、台の前縁を固定して解いた。
+// 灯の画素残差1.9、縁0.7。目の高さは床上1.55±0.1mで、奥行きも同じ割合だけ不確か。
+const scene={x:6.452,z:12.905,lip:6.092,cloth:6.669,from:-2.2032,to:-.6,lamp:-2.1108,step:.09073}
+const onArc=(r,a)=>[scene.x+r*Math.cos(a),scene.z+r*Math.sin(a)]
+const smoothTable=(q,x)=>{
+ if(x<=q[0][0])return q[0][1]
+ if(x>=q.at(-1)[0])return q.at(-1)[1]
+ let i=1
+ while(q[i][0]<x)i++
+ const [a,b]=[q[i-1],q[i]],w=b[0]-a[0],t=(x-a[0])/w
+ const m=j=>j<1||j>q.length-2?0:(q[j+1][1]-q[j-1][1])/(q[j+1][0]-q[j-1][0])*w
+ return (2*t**3-3*t*t+1)*a[1]+(t**3-2*t*t+t)*m(i-1)+(3*t*t-2*t**3)*b[1]+(t**3-t*t)*m(i)
+}
+// 白い面と暗い前面の境、白い面と幕の境から読んだ高さ。前は横位置、奥は円弧の角度。写らない両端は端の値を延ばす。
+const frontRise=[[4.01,.269],[4.26,.218],[4.51,.146],[4.85,.105],[5.16,.104],[5.43,.145],[5.69,.22],[5.9,.297],[6.08,.332],[6.29,.318],
+ [6.5,.254],[6.72,.176],[6.91,.146],[7.2,.141],[7.51,.162],[7.83,.197],[8.28,.254],[8.71,.28],[9.26,.3]]
+const backRise=[[-2.158,.579],[-2.146,.521],[-2.037,.267],[-2,.323],[-1.961,.386],[-1.931,.389],[-1.905,.359],[-1.705,.194],[-1.672,.255],
+ [-1.635,.332],[-1.604,.362],[-1.567,.335],[-1.518,.22],[-1.474,.18],[-1.298,.295],[-1.225,.38],[-1.162,.416],[-1.098,.415],[-.993,.369],[-.95,.331],[-.88,.265],[-.821,.214]]
+const ribs=[[scene.from,2.42],[-1.931,4.02],[-1.705,5.2],[-1.604,6.08],[-1.474,7.12],[-1.162,8.62],[scene.to,10.54]]
+const rib=a=>{
+ const x=smoothTable(ribs,a),f=[x,displayLine(x)+.72],b=onArc(scene.cloth,a)
+ return {f,b,low:smoothTable(frontRise,x),high:smoothTable(backRise,a)}
+}
+function deckRise(x,z){
+ let a=scene.from,b=scene.to
+ for(let i=0;i<22;i++){
+  const m=(a+b)/2,{f,b:e}=rib(m)
+  if((e[0]-f[0])*(z-f[1])-(e[1]-f[1])*(x-f[0])>0)a=m;else b=m
+ }
+ const {f,b:e,low,high}=rib((a+b)/2),u=e[0]-f[0],v=e[1]-f[1]
+ return low+(high-low)*Math.max(0,Math.min(1,((x-f[0])*u+(z-f[1])*v)/(u*u+v*v)))
+}
+// 展示。[中心x,z,大きさ, 台座の左右・奥・手前・天面, 札の柱x,z]。中央の四体は映像の接地点から。
+// 左の土偶と右端の座る像は写っておらず、写らない範囲に収める配置だけが条件。
+const exhibits=[
+ {at:[2.86,8.36],size:.462,plinth:[2.53,3.19,8.1,8.62,.926],plate:[3.55,8.4]},
+ {at:[3.3,7.42],size:.746,plinth:[2.72,3.55,7.17,8.08,.42],plate:[3.667,7.526]},
+ {at:[5.09,7.19],size:1.45,plinth:[4.54,5.62,6.52,7.8,.35],plate:[5.851,7.695],card:[5.44,7.58]},
+ {at:[7.61,7.88],size:1.115,plinth:[7.2,8.12,7.34,8.11,.415],plate:[8.412,8.147],card:[8.04,7.97]},
+ {at:[9.47,7.99],size:.79,plinth:[9.02,9.82,7.8,8.44,.518],plate:[10.108,8.456],card:[9.75,8.29]},
+ {at:[10.68,9.12],size:.81,plate:[11.1,9.45]}]
+// 説明札は幅0.41・奥行0.42の一枚板。四枚とも45度に傾き、中心は床から1.12m、向きは建物の南北にそろう。
+// 柱は板の手前寄りに付く。板の中心は四枚とも柱より約9cm奥。
+const plateAt=({plate:[x,z]},lift=0)=>(u,t)=>[x+u,z-.09-(t*.21-lift)*Math.SQRT1_2,F+1.125+(t*.21+lift)*Math.SQRT1_2]
 // 楕円の断面と回転した裾。展示台の上面を基準に据える。
 function crafts(b){
  const {at,beam,wall,floor,post}=parts(b)
@@ -1847,62 +1916,90 @@ function crafts(b){
  return {shape,egg,link,person,relic}
 }
 
-// 導入。展示台は蛇行した白い一続きの面。上端の幕と展示の順は竣工写真と公式360度を照合。
+// 導入。展示台は起伏のある白い一続きの面。幕・灯・台・札の位置は公式360度映像3.5秒の一コマと照合。
 function prologue(b){
- const {at,floor,wall,beam,strip,post}=parts(b)
+ const {at,floor,wall,strip,post,beam}=parts(b)
  const {person,relic,egg}=crafts(b)
- const start=2.42,end=10.47
- const off=x=>displayLine(x),back=x=>off(x)-.564,front=x=>off(x)+.72
- const deck=x=>F+deckRise(x)
- const lower=[],rail=[],upper=[]
- for(let j=0;j<=94;j++){
-  const x=start+j*(end-start)/94
-  lower.push([x,front(x)]);rail.push([x,back(x)]);upper.push([x,back(x)-.577])
-  if(!j)continue
-  const a=lower[j-1][0],c=deck(a),d=deck(x)
-  b.quad(at(lower[j-1],F+.071),at(lower[j],F+.071),at(lower[j],d),at(lower[j-1],c),0x54484a)
-  b.quad(at(lower[j-1],c),at(lower[j],d),at(rail[j],d),at(rail[j-1],c),0xd6b4a6,8)
-  b.quad(at(rail[j-1],c),at(rail[j],d),at(rail[j],F),at(rail[j-1],F),0x65595b)
-  wall(upper[j-1],upper[j],F,F+3.62,0x9e0712,6)
-  if(j===94||j===1){
-   const k=j===1?0:j
-   wall(rail[k],lower[k],F,deck(lower[k][0]),0x6f6763)
+ const span=(n,f)=>Array.from({length:n+1},(_,i)=>f(scene.from+(scene.to-scene.from)*i/n))
+ const lines=span(104,rib),deep=11,body=0x6a4b47,snow=0xe3bdaa
+ const spot=({f,b:e,low,high},t)=>at([f[0]+(e[0]-f[0])*t,f[1]+(e[1]-f[1])*t],F+low+(high-low)*t)
+ for(let j=1;j<lines.length;j++){
+  const l=lines[j-1],r=lines[j]
+  b.quad(at(l.f,F+.031),at(r.f,F+.031),at(r.f,F+r.low),at(l.f,F+l.low),body)
+  for(let i=0;i<deep;i++)b.quad(spot(l,i/deep),spot(r,i/deep),spot(r,(i+1)/deep),spot(l,(i+1)/deep),snow,8.3)
+ }
+ for(const l of [lines[0],lines.at(-1)])b.quad(at(l.f,F),at(l.b,F),at(l.b,F+l.high),at(l.f,F+l.low),body)
+ // 前面の下端に細い灯。床への照り返しは床の材質側で同じ線から計算する。
+ strip(lines.map(l=>[l.f[0],l.f[1]-.012]),F+.019,.022,.02,0x766b4a,4)
+ // 糸を垂らした幕。二台ごとの灯の間隔を1とする座標を材質に渡し、光と糸を同じ位置に置く。
+ const top=F+3.95,cloth=span(88,a=>[...onArc(scene.cloth,a),(a-scene.lamp)/(2*scene.step)])
+ for(let j=1;j<cloth.length;j++){
+  const [p,q]=[cloth[j-1],cloth[j]]
+  b.quad(at(p,F),at(q,F),at(q,top),at(p,top),0x9e0712,6,p[2],q[2])
+ }
+ const lip=span(88,a=>onArc(scene.lip,a)),rear=span(44,a=>onArc(scene.cloth+.035,a))
+ for(let j=1;j<rear.length;j++)wall(rear[j-1],rear[j],F,top,0x141013)
+ // 天井は台の前縁より0.3m手前まで。映像の上端では途切れず、それより手前は写っていない。奥の縁と幕の間は灯を隠す暗い溝。
+ floor([...lip,...lines.map(l=>[l.f[0],l.f[1]+.3]).reverse()],F+3.421,0x96604e,8)
+ for(let j=1;j<lip.length;j++)wall(lip[j-1],lip[j],F+3.424,top,0x1a0d0c)
+ floor([...lip,...rear.slice().reverse()],top,0x0b0606)
+ strip(lip,F+3.424,.013,.012,0xb98a78,8)
+ // 幕へ向く筒と、展示へ向く灯が一台おき。向きの違いで見える面の明るさが変わる。
+ const tube=(a,d,r,c,k,n=10)=>{
+  const dir=d.clone().sub(a).normalize(),u=new T.Vector3(-dir.z,0,dir.x).normalize(),v=new T.Vector3().crossVectors(dir,u)
+  const o=(p,i)=>p.clone().addScaledVector(u,r*Math.cos(i*2*Math.PI/n)).addScaledVector(v,r*Math.sin(i*2*Math.PI/n))
+  for(let i=0;i<n;i++){b.quad(o(a,i),o(a,i+1),o(d,i+1),o(d,i),c,k);b.tri(d,o(d,i),o(d,i+1),c,k)}
+ }
+ for(let i=-1;i<17;i++){
+  const a=scene.lamp+i*scene.step
+  if(i%2===0){
+   const p=onArc(scene.lip+.068,a)
+   post(p,.056,F+3.209,top-F-3.209,0x171114,0,10)
+   post(p,.044,F+3.204,.005,0x9a8a86,4,10)
+  }else{
+   const lens=at(onArc(scene.lip+.05,a),F+3.205),tail=at(onArc(scene.lip+.204,a),F+3.334)
+   tube(tail,lens,.056,0x171114,0)
+   const d=lens.clone().sub(tail).normalize()
+   tube(lens.clone(),lens.clone().addScaledVector(d,.004),.046,0xfff3e8,4)
   }
  }
- strip(lower,F+.047,.045,.047,0xffedb9,4)
- strip(rail,3.48,.087,.1,0x4b252b)
- const cover=[...upper,...lower.slice().reverse()]
- floor(cover,F+3.421,0xc58d7c,8)
- for(let j=0;j<20;j++){
-   const x=2.51+.416*j
-   post([x,off(x)-.61],.043,F+3.169,.254,0x26181b,0,7)
-   post([x,off(x)-.61],.032,F+3.154,.016,0xffefc7,4,7)
+ for(const [j,item]of exhibits.entries()){
+  const [x,z]=item.at,s=item.size,[px,pz]=item.plate
+  let y=F+deckRise(x,z)
+  if(item.plinth){
+   const [l,r,n,f,h]=item.plinth,c=[[l,f],[r,f],[r,n],[l,n]]
+   y=F+h
+   for(let i=0;i<4;i++)wall(c[i],c[(i+1)%4],F+.06,y,0x695049,13)
+   floor(c,y,0x2c2023,11)
+   strip([...c,c[0]],y-.002,.007,.006,0x8f7a70,13)
+  }
+  if(j>0&&j<5)relic([x,z],y,s,j)
+  else person([x,z],y,s,j,[0x887e6b,,,,,0x29232f][j])
+  // 台座の右手前の小さな札。図と文字は読めないため、白い縁と灰色の面だけ。
+  if(item.card){
+   const [u,v]=item.card,q=(a,d,k)=>at([u+a,v+d],y+.006+k-d*.26)
+   b.quad(q(-.043,.038,0),q(.043,.038,0),q(.043,-.038,0),q(-.043,-.038,0),0xd9cdc4,8)
+   b.quad(q(-.026,.021,.002),q(.026,.021,.002),q(.026,-.023,.002),q(-.026,-.023,.002),0x8b7d77,8)
+   b.quad(q(-.043,.038,0),q(.043,.038,0),at([u+.043,v+.038],y),at([u-.043,v+.038],y),0x4a3d3b)
+  }
+  // 平たい灰色の柱に、傾いた白い板を載せる。面の題と行の濃淡は案内用の画像側。
+  const foot=F+deckRise(px,pz)-.03,crown=F+1.032
+  beam([px-.0625,pz],[px+.0625,pz],(foot+crown)/2,.03,crown-foot,0xd2a994,13)
+  const g=plateAt(item),e=t=>{const [u,v,h]=g(0,t);return at([u,v],h)}
+  b.bar(e(-1),e(1),.41,.01,0xdcc3b4,8)
  }
- for(const [j,x]of figureX.entries()){
-   const y=deck(x)+[.425,.012,.121,.094,.059,.006][j],z=off(x)
-   if(j!==1&&j!==5)beam([x-.33,z],[x+.33,z],(y+deck(x)-.144)/2,.59,y-deck(x)+.144,0x1c1d23)
-   if(j>0&&j<5)relic([x,z],y,[0,.513,1.03,.834,.6][j],j)
-   else person([x,z],y,[.462,.513,1.081,.834,.581,.81][j],j,[0x887e6b,0xb78156,0x6e6249,0xa18b65,0x56236d,0x29232f][j])
-   // 説明札は台の上、像の右手前。平たい灰色の柱に斜めの板を載せる。
-   const p=[x+.47,z+.33],foot=deck(p[0])
-   beam([p[0]-.045,p[1]],[p[0]+.045,p[1]],foot+.27,.03,.56,0x9d9490,13)
-   const panel=(u,h)=>at([p[0]+u,p[1]-h*.17+.03],foot+.62+h*.24)
-   b.quad(panel(-.23,-.48),panel(.23,-.48),panel(.23,.48),panel(-.23,.48),0xccbba6,8)
-   // 本文は読めないため、行の濃淡だけを置く。
-   for(let i=0;i<7;i++){const h=.06-i*.066,l=(u,e)=>panel(u,h+e).addScaledVector(new T.Vector3(-S,1.2,C),.0015);b.quad(l(-.17,-.012),l(i===3||i===6?.02:.17,-.012),l(i===3||i===6?.02:.17,.012),l(-.17,.012),0xa39687,8)}
- }
- // 台の手前の低い縄。黒い細い柱の間でわずかにたるむ。
- const fence=Array.from({length:6},(_,j)=>{const x=2.9+j*1.42;return [x,front(x)+.2]})
+ // 台の手前の低い縄。映像に写る二本の柱は約4m離れ、縄はほとんどたるまない。両端の柱は推定。
+ const fence=[2.36,4.25,8.23,10.7].map(x=>[x,displayLine(x)+.72+(x<9?.12:.2)])
  for(const [j,q]of fence.entries()){
-  post(q,.085,F,.016,0x17161a,0,14);post(q,.014,F,.44,0x17161a,3,8)
-  for(let i=0;i<6&&j;i++){
-   const o=fence[j-1],r=t=>at([o[0]+(q[0]-o[0])*t,o[1]+(q[1]-o[1])*t],F+.43-.16*t*(1-t))
-   b.bar(r(i/6),r((i+1)/6),.007,.007,0x17161a,0)
+  post(q,.185,F,.014,0x17161a,0,20);post(q,.0165,F,.46,0x17161a,3,8)
+  for(let i=0;i<8&&j;i++){
+   const o=fence[j-1],r=t=>at([o[0]+(q[0]-o[0])*t,o[1]+(q[1]-o[1])*t],F+.452-.16*t*(1-t))
+   b.bar(r(i/8),r((i+1)/8),.006,.006,0x17161a,0)
   }
  }
  // 西の短い壁と曲面。小型展示の毛並みと額面は遠景の色と輪郭にとどめる。
  wall([0,7.97],[2.51,7.97],F,F+3.51,0xab0c20,2)
- wall([2.51,7.97],[2.51,back(2.51)-.582],F,F+3.51,0x8e1724,6)
+ b.quad(at([2.51,7.97],F),at(onArc(scene.cloth,scene.from),F),at(onArc(scene.cloth,scene.from),F+3.51),at([2.51,7.97],F+3.51),0x8e1724,6.3,0,.37)
  post([1.65,8.694],.21,F,.056,0x838585,3)
  post([1.65,8.694],.056,F,.856,0x9a9c9b,3)
  const p=[1.65,8.694]
@@ -1948,10 +2045,9 @@ function displays(light,meshes,projection){
  }
  const title=(x,y)=>place(x,8.017,y+F)
  panel(title(.36,1.66),title(2.51,1.66),title(2.51,2.454),title(.36,2.454),859,2,664,241)
- for(const [j,x]of figureX.entries()){
-  const z=displayLine(x)+.36,foot=F+deckRise(x+.47)
-  const p=(u,h)=>place(x+.47+u,z-h*.17+.006,foot+.627+h*.24)
-  panel(p(-.17,.14),p(.03,.14),p(.03,.36),p(-.17,.36),868+(j%2)*327,265+93*Math.floor(j/2),305,72)
+ for(const [j,item]of exhibits.entries()){
+  const g=plateAt(item,.009),p=(u,t)=>{const [x,z,h]=g(u,t);return place(x,z,h)}
+  panel(p(-.203,-.99),p(.203,-.99),p(.203,.99),p(-.203,.99),662+292*(j%3),j<3?572:1236,288,288)
  }
  }
  const g=new T.BufferGeometry()
@@ -1969,6 +2065,7 @@ function displays(light,meshes,projection){
   vec3 tint=paper.rgb*vec3(.94,.874,.786);
   if(U.x>.34&&U.x<.55&&U.y>.63)tint=paper.rgb*1.135;
   if(U.y<.446)tint*=vec3(.915,.884,.937);
+  if(U.x>.43&&(U.y<.196||U.y>.438&&U.y<.629))tint=paper.rgb;
   if(P.y>5.3){
     // 二階。車窓の色が変わる。格子とスクリーンは立体で投影面から離す。
     float city=step(.405,U.y)*(1.-step(.661,U.y))*step(.12,U.y);
@@ -2035,8 +2132,11 @@ export function lifeInterior(make,light,meshes,pos,surface,crown){
   const near=p.y<12.3&&Math.hypot(x,z)<39
   rooftop.visible=p.y>8.1||Math.hypot(x,z)>29
   start.visible=p.y<5.2&&Math.hypot(x,z)<23
-  stage.visible=beams.visible=p.y<13.53&&Math.hypot(x,z)<9.38
-  clips.visible=second.visible=p.y>3.26&&p.y<12.24&&Math.hypot(x,z)<27
+  // 退場路の奥からは、円筒の口を通して舞台の端が見える。
+  stage.visible=beams.visible=p.y<13.53&&(Math.hypot(x,z)<9.38||p.y<3&&u< -4&&v< -6&&Math.hypot(x,z)<14.6)
+  // 下り階段では、足元の高さになっても吹抜けの上に二階が見え続ける。
+  const below=Math.hypot(u,v)<7.7&&(v>5.1||u>4.4)
+  clips.visible=second.visible=(p.y>3.26||below)&&p.y<12.24&&Math.hypot(x,z)<27
   board.visible=p.y<11&&Math.hypot(x,z)<28
   glazing.visible=near
   landing.visible=p.y<18&&Math.hypot(x,z)<47

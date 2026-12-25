@@ -30,15 +30,16 @@ export function kuwaitWay(x,z){
  if(d>3.47&&d<6.15&&u> -7.61&&u< -5.1)return true
  if(d>3.76&&d<4.97&&u> -10.19&&u< -7.5)return true
  if(u< -9.37&&u> -11.32&&d>1.5&&d<4.849)return true
- if(d< -7.51&&d> -9.05&&u< -10.33&&u> -12.08)return true
+ if(d< -7.51&&d> -9.05&&u< -8.27&&u> -9.99)return true
  // 協会の55・71秒。投影卓の奥から、バルブの並ぶ壁沿いに進む。
  if(u> -5.07&&u<5.08&&d< -18.681&&d> -20.012)return true
  if(d< -8.86&&d> -18.81&&u> -12.81&&u< -3.24){
+  if(u< -11.42&&d<-9.1&&d> -16.95)return false
   return Math.hypot((u+7.41)/2.52,(d+14.81)/1.64)>1
  }
  if(d<2.28&&d> -7.891&&u> -12.658&&u< -4.104){
   if(d>1.86&&u< -11.23)return false
-  return Math.hypot(u+8.23,d+5.04)>2.14
+  return Math.hypot(u+6.72,d+2.8)>2.14
  }
  if(d<34&&u>= -3.55&&u<4.76)return false
  if(d<5.64&&u> -13.54&&u<13.53)return false

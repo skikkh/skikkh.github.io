@@ -1,8 +1,9 @@
 // E02 会期展示。設計図の座標は東畑建築事務所・GBRC 図2、館内は協会全周を柱心で標定。
 import * as T from './lib/three.module.min.js'
+import * as hall from './osaka-entry.js'
 import {batch,surface} from './osaka-entry.js'
-import {atriumDisplay} from './osaka-atrium.js'
-import {rebornRooms,food,rebornStage,deckRise} from './osaka-visit.js'
+import {atriumDisplay,futureCity,finaleAndLife,rebornChallenge} from './osaka-atrium.js'
+import {rebornRooms,food,rebornStage,healthOne,healthTwo,deckRise} from './osaka-visit.js'
 import {forecourt,courtBench} from './osaka-court.js'
 import {fallingWater} from './osaka-waterfall.js'
 import {printRects} from './osaka-print.js'
@@ -35,9 +36,35 @@ function distance2(x,z,a,b){
   const k=Math.max(0,Math.min(1,((x-a.x)*dx+(z-a.z)*dz)/Math.max(small,dx*dx+dz*dz)))
   return (a.x+k*dx-x)**2+(a.z+k*dz-z)**2
 }
+// 実行時に組む図版。写真は貼らず、読めた題名と配色・形だけを描く。区画ごとに1枚。
+function album(mobile){
+  const size=1024,scale=mobile?.75:1.5
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=size*scale
+  const map=new T.CanvasTexture(canvas)
+  map.flipY=false;map.anisotropy=mobile?2:8
+  // {名前:[幅,高さ,描画]} を高い順に詰め、面へ写す矩形を返す。
+  function pack(cells){
+    const c=canvas.getContext('2d'),rects={}
+    let x=2,y=2,row=0
+    c.save();c.scale(scale,scale)
+    c.fillStyle='#e9e7e2';c.fillRect(0,0,size,size)
+    for(const [name,[w,h,draw]] of Object.entries(cells).sort((a,b)=>b[1][1]-a[1][1])){
+      if(x+w+2>size){x=2;y+=row+4;row=0}
+      if(y+h+2>size)throw Error('E02 の図版が1枚に収まりません: '+name)
+      c.save();c.beginPath();c.rect(x-1,y-1,w+2,h+2);c.clip();c.translate(x,y)
+      draw(c,w,h);c.restore()
+      rects[name]=[x/size,y/size,w/size,h/size]
+      x+=w+4;row=Math.max(row,h)
+    }
+    c.restore();map.needsUpdate=true
+    return rects
+  }
+  return {map,pack}
+}
 // 局所の面と衝突線は同じ頂点で作る。歩行は必要な区画だけ初回に生成可能。
 function kit(group,light,mobile,materials,label,ink){
-  const B=batch(),G=batch(),A=batch()
+  const B=batch(),G=batch(),A=batch(),C=batch()
   const floors=[],solids=[],tests=[],screens=[]
   function line(a,b,r=.228,y=0){solids.push([a,b,r*r,y])}
   function fence(path,r,y=0,closed=false){
@@ -49,7 +76,7 @@ function kit(group,light,mobile,materials,label,ink){
   let rise
   function elevation(shift){
     rise=shift
-    for(const k of [B,G,A])k.elevation(shift)
+    for(const k of [B,G,A,C])k.elevation(shift)
   }
   function floor(path,h=.015,priority=0){
     floors.push({path,h:rise&&typeof h==='number'&&h>4.95?(x,z)=>h+deckRise(x,z):h,priority})
@@ -87,6 +114,28 @@ function kit(group,light,mobile,materials,label,ink){
     const start=q(0,1)
     A.face(start,q(1,1),q(1,0),q(0,0))
     return start
+  }
+  // 図版の矩形 r を平面へ。from〜to は左右の一部。曲面は左から右への折れ線に分ける。
+  let sheet
+  function art(cells){
+    sheet??=album(mobile)
+    return sheet.pack(cells)
+  }
+  function put(r,at,x,y,z,w,h,tilt=0,from=0,to=1){
+    const [s,t,a,b]=r,e=.0006
+    const q=(u,v)=>C.pt(at(x+(u-.5)*w,y+(.5-v)*h*Math.cos(tilt),z+(v-.5)*h*Math.sin(tilt)),0xffffff,
+      s+e+(a-2*e)*(from+(to-from)*u),t+e+(b-2*e)*v)
+    C.face(q(0,1),q(1,1),q(1,0),q(0,0))
+  }
+  // 四隅を [位置,u,v] で指定する図版。半円の画面のように上端が斜めの面に使う。
+  const tile=([s,t,a,b],q,e=.0006)=>C.face(...q.map(([p,u,v])=>C.pt(p,0xffffff,s+e+(a-2*e)*u,t+e+(b-2*e)*v)))
+  function mural(r,path,lo,hi,out=.012){
+    const run=[0]
+    for(let i=1;i<path.length;i++)run[i]=run[i-1]+path[i].distanceTo(path[i-1])
+    for(let i=1;i<path.length;i++){
+      const at=along(path[i-1],path[i]),l=run[i]-run[i-1]
+      put(r,at,0,(lo+hi)/2,out,l+.004,hi-lo,0,run[i-1]/run.at(-1),run[i]/run.at(-1))
+    }
   }
   function monitor(start,p){
     screens.push({start,p,active:false})
@@ -165,6 +214,7 @@ function kit(group,light,mobile,materials,label,ink){
       ink.push(paper)
       if(screens.length)tex=paper.geometry.attributes.uv.setUsage(T.DynamicDrawUsage)
     }
+    if(C.index.length)C.build(group,materials.board(sheet.map),label+' の図版')
     const cells=new Map()
     for(const item of solids){
       const [a,b,r2]=item,r=Math.sqrt(r2)
@@ -176,10 +226,10 @@ function kit(group,light,mobile,materials,label,ink){
         }
       }
     }
-    return {floors,cells,tests,view}
+    return {floors,cells,tests,view,rest:sheet&&(()=>sheet.map.dispose())}
   }
   return {V,up,Y,room,XY,center,toward,basis,faceTo,along,curve,white,lit,metal,wood,tau,
-    B,G,A,elevation,line,fence,block,disk,floor,box,plate,wall,slab,rod,drum,hoop,print,arcText,archPaper,monitor,rail,finish,mobile}
+    B,G,A,elevation,line,fence,block,disk,floor,box,plate,wall,slab,rod,drum,hoop,print,arcText,archPaper,art,put,tile,mural,monitor,rail,finish,mobile}
 }
 const station=[room(362,461),room(404,457),room(423,421)]
 const step=(name,a,b,dir)=>({code:'E02',name,mode:'walk',zone:'大阪ヘルスケアパビリオン',index:-1,
@@ -208,6 +258,11 @@ export function rebornInterior(parent,entry,light,mobile,postAt,eventPaper,bank,
           // 館内の発光表示と印刷。既存印刷材の同じプログラムを用いる。
           materials.paper.uniforms.night={value:0}
           materials.paper.uniforms.after={value:0}
+          materials.board=map=>{
+            const m=eventPaper(light,{value:map})
+            m.uniforms.night=m.uniforms.after={value:0}
+            return m
+          }
         }
         let finish=materials
         if(name==='再生医療とミライ人間洗濯機'||name==='ミライの食と文化'){
@@ -233,6 +288,12 @@ export function rebornInterior(parent,entry,light,mobile,postAt,eventPaper,bank,
   zone('カラダ測定ポッド',room(371,391,1.8),19,k=>rebornRooms(k,station,'測定'),mobile?13:19)
   zone('ミライのじぶんと回廊',room(309,335),43,k=>rebornRooms(k,station,'南'))
   zone('都市とヘルスケア',room(350,112),24,k=>rebornRooms(k,station,'北'))
+  zone('ミライのヘルスケア1',room(209,382,8),19,healthOne,mobile?9:16)
+  zone('ミライのヘルスケア2',room(355,118,7),21,healthTwo,mobile?9:16)
+  zone('ミライの都市',room(355,118,2),22,futureCity,mobile?9:15)
+  zone('終幕と人生ゲーム',room(333.5,156.8,2),15,finaleAndLife,mobile?9:14)
+  // アトリウムの木壁に開口がある版だけで組み立てる（接続例は統合.md）。
+  if(hall.challengeBay)zone('リボーンチャレンジ',room(246.8,176.3,2),18,rebornChallenge,mobile?9:14)
   zone('リボーンステージと案内',room(252,484),33,(k,root)=>{
     rebornStage(k,bank,west)
     bench.set(root,materials.solid,forecourt(k,bank))
@@ -271,8 +332,13 @@ export function rebornInterior(parent,entry,light,mobile,postAt,eventPaper,bank,
   let stream,second
   function update(p,seconds){
     for(const part of parts){
-      const show=p.distanceTo(part.p)<part.r+part.padding
-      if(show)part.get().view(p)
+      const d=p.distanceTo(part.p),show=d<part.r+part.padding
+      if(show){
+        part.shape=part.get();part.shape.view(p);part.awake=true
+      }else if(part.awake&&d>part.r+part.padding+7){
+        // 図版の GPU 側の写しだけを返す。戻れば次の描画で同じ画素から載せ直す。
+        part.awake=false;part.shape.rest?.()
+      }
       part.root.visible=show
     }
     if(!stream&&materials.glass&&(p.x-340.47)**2+(p.z+166.72)**2<74**2)stream=fallingWater(parent,materials,light,mobile)

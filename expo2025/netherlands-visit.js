@@ -71,6 +71,8 @@ export function netherlandsLevel(x,z,eye){
    if(inArea(6.61,9.29,-1.08,5.93)||inArea(9,19.09,1.73,5.93)||inArea(16.99,19.11,.45,2.14))return ok(deck)
    return false
  }
+ // 階段室と売店の境は、開いた引戸の中央だけを通す。
+ if(z>1.2&&z<1.64&&x>6.4&&x<9.7&&(x<7.56||x>8.76))return false
  if(inArea(-5.87,5.84,-3.2,6.82)||inArea(4.04,5.48,-4.08,-2.97)){
    if(solar(x,z)<1.46||inArea(-.49,.49,.98,1.64))return false
    if(inArea(5.31,5.9,-1.24,4.7)||inArea(2.15,3.72,-3.23,-1.84)||inArea(3.19,3.71,-2.24,2.58))return false
@@ -127,7 +129,25 @@ float inkDot(vec2 p,float a){
  float blur=clamp(length(fwidth(p))*.47,.008,.6);
  return mix(1.-smoothstep(a-blur,a+blur,length(uv)),3.14159*a*a,smoothstep(.28,.61,blur));
 }
+// 折返しの壁の印刷。流れ関数の等高線を、間隔をほぼ一定に保った短い線に分ける。
+float swirl(vec2 w,vec2 c,float a,float s){vec2 d=w-c;return a*log(dot(d,d)+s);}
+float flow(vec2 w,float id){
+ if(id<.5)return 1.1*w.y-.62*w.x+swirl(w,vec2(.53,1.2),.42,.05)-swirl(w,vec2(3.54,2.19),.3,.03)+swirl(w,vec2(2.26,.55),.34,.03)+.12*sin(w.x*3.1+w.y*1.7);
+ if(id<2.5)return .7*w.y+.45*w.x+swirl(w,vec2(3.54,2.16),.46,.02)-swirl(w,vec2(2.98,3.05),.2,.01)-.1*sin(2.6*w.x-2.1*w.y);
+ if(id<3.5)return 1.1*w.y+.13*sin(w.x*2.2)+.62*cloud2(w*vec2(1.7,3.1))+.2*cloud2(w*vec2(5.,7.)+3.)+swirl(w,vec2(2.72,.95),.2,.03);
+ return 1.15*length((w-vec2(2.2,2.2))*vec2(.8,1.25))+swirl(w,vec2(1.75,2.36),.1,.02)-swirl(w,vec2(2.55,2.3),.1,.02);
+}
+float strands(vec2 w,float id,float gap,float px){
+ float s=flow(w,id);
+ vec2 g=vec2(flow(w+vec2(.004,0.),id)-s,flow(w+vec2(0.,.004),id)-s)/.004;
+ float m=max(length(g),.05),n=exp2(floor(.5-log2(gap*m)));
+ float f=s*n,row=floor(f),d=abs(fract(f)-.5)/(n*m);
+ float seg=random2(vec2(row+17.*id,floor((w.x+.37*w.y)*6.+9.*random2(vec2(row,3.)))));
+ float thick=gap*.125,ink=clamp((thick-d)/px+.5,0.,1.)*min(1.,2.*thick/px);
+ return mix(ink,min(1.,2.*thick*n*m),smoothstep(.35,.9,px/gap))*step(.22,seg);
+}
 void main(){
+ float foot=max(max(length(dFdx(st)),length(dFdy(st))),.0004);
  vec3 n=normalize(cross(dFdx(q),dFdy(q)));
  vec3 view=normalize(visitor-q);
  float k=paint.a;
@@ -221,8 +241,8 @@ void main(){
    float band=bell(ray.y*13.)+.42*bell((ray.y+.21)*9.);
    v*=.406+.462*band+.12*grain;
    v+=vec3(.19,.16,.32)*on;
-   if(abs(q.x-5.94)<.032&&q.y<2.01&&abs(q.z+1.32)<.53){
-     float nearCharge=1.-smoothstep(.72,1.7,length(visitor-vec3(5.94,1.57,-1.32)));
+   if(abs(q.x-5.985)<.032&&q.y<2.01&&abs(q.z+1.32)<.53){
+     float nearCharge=1.-smoothstep(.72,1.7,length(visitor-vec3(5.985,1.57,-1.32)));
      v+=vec3(.93,.15,.056)*nearCharge*bell(length(q.yz-vec2(1.34,-1.32))*3.1);
    }
  }else if(k<5.5){
@@ -277,42 +297,73 @@ void main(){
  }else if(k<9.5){
    vec4 ink=texture2D(label,st);
    if(ink.a<.42)discard;
-   v*=pow(ink.rgb,vec3(2.2));
+   // 会場の最終描画は計算値をそのまま表示する。印刷色を重ねて暗くしない（出口23の赤丸で照合）。
+   v*=ink.rgb;
  }else if(k<10.5){
    v*=.64+.47*max(.0,n.y)+.17*grain;
    v+=.13*vec3(.8,.55,1.)*bell((q.x-3.6)*.58)*bell((q.z-.6)*.31);
  }else if(k<11.5){
-   // 折返しの充電位置にオーブを近づけると青い風紋が浮かぶ。
-   // 折返しの投影。水紋の等高線はオーブの距離に応じて青く発光。
-   vec2 d=(st-.5)*vec2(1.36,1.);
-   d.x+=.086*sin(7.*d.y)+.021*sin(27.*d.y+sin(31.*d.x));
-   float l=length(d)+.06*cloud2(9.*d)+.043*sin(10.*d.x)*cos(9.*d.y);
-   float phase=298.*l-time*.56;
-   float lines=smoothstep(-.09,.43,sin(phase))*(.77+.21*sin(atan(d.y,d.x)*3.+l*65.));
+   // 折返しの壁。st は10mごとの壁番号と、左端・床からの距離[m]。
+   // 0 Once(床.35) 1 見出し未読(1.60) 2 Today(3.04) 3 Now(4.32)。線は静止した印刷。
+   float id=floor(st.x*.1+.01);
+   vec2 w=vec2(st.x-10.*id,st.y);
    float nearPad=1.-smoothstep(1.1,4.,distance(visitor,q));
-   v+=mix(vec3(.251,.152,.52),vec3(.386,.23,1.06),nearPad)*lines*bell(l*2.73);
-   v+=vec3(.089,.052,.128)*bell(l*2.01);
-   if(q.x>12.7&&q.x<13.01&&h<2.701){
-     float coast=cloud2(st*7.)+.23*cloud2(st*32.)-.13*st.y;
-     float land=smoothstep(.44,.56,coast+.83*(st.x-.56));
-     v=mix(vec3(.018,.048,.094)+vec3(.054,.183,.301)*lines,vec3(.22,.21,.193)*(.31+.93*coast)*(.87+.29*grain),land);
+   if(id<.5){
+     // 参考4-10。青い流線、左の海と中央の海岸線、内側の湖。
+     float coast=2.06+.48*smoothstep(1.9,2.4,w.y)-.8*(1.-smoothstep(.1,1.2,w.y))+.07*(cloud2(w*7.)-.5);
+     float land=smoothstep(-.02,.02,w.x-coast)*(1.-smoothstep(3.05,3.75,w.x));
+     land*=1.-.82*(1.-smoothstep(.8,1.05,length((w-vec2(2.72,1.72))/vec2(.21,.4))+.3*cloud2(w*9.)));
+     float relief=.4*cloud2(w*4.3)+.32*cloud2(mat2(.8,.6,-.6,.8)*w*13.)+.28*cloud2(mat2(.6,.8,-.8,.6)*w*37.);
+     v=mix(vec3(.075,.074,.082),vec3(.39,.39,.4)*(.12+1.35*relief*relief+.2*relief),.9*land);
+     // 砂浜の明るい帯。
+     v+=vec3(.33,.33,.31)*bell((w.x-coast-.025)*34.)*smoothstep(.35,.9,w.y)*(.45+relief);
+     float mask=(1.-land)*(1.-smoothstep(2.95,3.7,w.x))+land*bell(length(w-vec2(2.26,.55))*2.2)+.9*bell(length(w-vec2(3.2,2.1))*1.9);
+     mask*=smoothstep(0.,.2,length(max(abs(w-vec2(.62,2.2))-vec2(.5,.16),0.)));
+     v+=vec3(.17,.43,.74)*strands(w,id,.042,foot)*min(mask,1.)*(.8+.5*nearPad);
+     v+=vec3(.13)*inkDot(w*31.,.11)*(1.-.6*land);
+   }else if(id<1.5){
+     // 上り324～333秒。暗い地に細かな点と接点。読めない見出しと絵は入れない。
+     v=vec3(.018,.021,.05)+vec3(.09,.09,.2)*inkDot(w*29.,.12);
+   }else if(id<2.5){
+     // 参考2-09と展示0。地球の中心は左端から3.34m、床から2.48m、半径1.57m。
+     vec2 p=(w-vec2(3.34,2.48))/1.57;
+     float d=length(p);
+     v=vec3(.018,.015,.095)+vec3(.24,.23,.4)*inkDot(w*24.,.12)*(1.-smoothstep(1.,1.75,d))*smoothstep(.2,-.5,p.x+p.y+.7);
+     vec2 cell=vec2(514.+(p.x*.5+.5)*252.,258.+(.5-.5*p.y)*252.);
+     float land=smoothstep(.42,.58,textureLod(label,vec2(cell.x/1024.,1.-cell.y/2048.),0.).r);
+     float warm=max(1.-smoothstep(-.6,-.2,p.y),1.-smoothstep(-.78,-.3,p.x));
+     vec3 sea=mix(vec3(.018,.055,.3),vec3(.1,.018,.13),warm);
+     vec3 globe=mix(sea,vec3(.6,.49,.85)*(.55+.62*cloud2(p*9.)),land);
+     globe+=mix(vec3(.16,.5,1.05),vec3(.93,.17,.45),max(warm,.55*land))*strands(w,id,.034,foot)*(.62+.3*nearPad);
+     globe+=vec3(.42,.38,.64)*inkDot(w*40.,.19)*smoothstep(.6,1.,d);
+     // 北西の縁は白い点が密で、球の丸みを見せる。
+     globe=mix(globe,vec3(.6,.55,.86)*(.72+.35*cloud2(p*31.)),.75*smoothstep(.72,1.,d)*smoothstep(.15,.75,.6*p.y-.8*p.x));
+     v=mix(v,globe*(1.-.2*smoothstep(.2,.7,p.x)),1.-smoothstep(.985,1.,d));
+   }else{
+     // 参考2-10と館内70秒。丸い光、下側の水の線。近づくと光の上に紫の線が重なる。人影は描かない。
+     vec2 e=(w-vec2(2.2,2.2))/vec2(1.,w.y>2.2?.58:.46);
+     float dots=inkDot(w*31.,.14);
+     float glow=1.-smoothstep(.62,1.12,length(e)+.12*(cloud2(w*9.)-.5));
+     v=vec3(.05,.043,.1)+vec3(.33,.29,.58)*glow*(.78+.3*dots)+vec3(.12,.12,.2)*dots;
+     float quiet=smoothstep(0.,.25,length(max(abs(w-vec2(3.78,1.06))-vec2(.42,.6),0.)));
+     v+=vec3(.42,.45,.78)*strands(w,3.,.046,foot)*(1.-smoothstep(1.15,1.8,w.y))*quiet*(.45+.4*nearPad);
+     v+=vec3(.42,.22,1.02)*strands(w,4.,.032,foot)*.8*nearPad*nearPad*(1.-smoothstep(.85,1.2,length(e)));
    }
  }else if(k<12.5){
    // 実景の発光筒。縁の鏡と円筒の奥に反復する紫色の反射。
    vec2 uv=vec2(q.z-4.171,q.y-5.931);
    float rad=length(uv);
    if(rad>1.329)discard;
-   float plate=step(19.31,q.x);
-   float angle=atan(uv.y,uv.x);
-   float band=pow(abs(sin(angle*3.+.21*cos(5.*angle)+.2*visitor.z)),4.);
-   float pulse=.62+.38*sin(time*.81+.58*sin(angle*4.));
-   float seam=abs(fract(rad*19.4+.04)-.5);
-   float rings=.71+.29*smoothstep(.02,.124,seam);
-   float fall=pow(clamp(rad*.817,.0,1.),3.23);
-   float reflected=(.36+.42*band+.34*pulse)*(.67+.42*cloud2(uv*6.));
-   v=mix(vec3(.212,.043,.231),vec3(1.72,.574,2.102),clamp(reflected*fall*1.481,0.,1.))*rings;
-   v+=vec3(.792,.434,1.14)*pow(max(.0,(rad-.85)*2.),1.8)*band;
-   if(plate>.5)v+=vec3(.251,.139,.49)*pow(random2(floor(uv*176.)),31.);
+   // 手前は白みのある赤紫、奥は赤紫と青の筋が鏡の中心へ集まる。輪の継ぎ目は細い黒線。
+   vec2 dir=uv/max(rad,.001);
+   float depth=1.329/max(rad,.04)-1.,turnIn=depth*21.,wide=fwidth(turnIn);
+   float seam=1.-.66*(1.-smoothstep(.02,.07+wide,.5-abs(fract(turnIn)-.5)))*(1.-smoothstep(.3,1.,wide));
+   float a=cloud2(dir*2.7+vec2(4.+.12*sin(time*.23),7.)),b=cloud2(dir*9.+vec2(.6*depth,2.));
+   vec3 hue=mix(vec3(.17,.17,.98),vec3(.82,.25,.92),smoothstep(.22,.62,a))*(.42+.95*b*b);
+   vec2 cell=vec2(atan(uv.y,uv.x)*28.6479,turnIn*2.3);
+   float grit=random2(floor(cell)+3.),fine=1.-smoothstep(.25,.8,length(fwidth(cell)));
+   hue+=vec3(.75,.6,.8)*step(.86,grit)*bell(length(fract(cell)-.5)*3.6)*fine;
+   v=mix(vec3(.05,.02,.13),mix(vec3(.95,.72,1.05),hue,.3+.7*smoothstep(.0,.36,depth)),exp(-.36*depth))*seam;
  }else if(k<13.5){
    // 薄い亜鉛色の有孔ボード。
    float holes=inkDot(q.xy*47.,.087);
@@ -363,7 +414,7 @@ void main(){
  gl_FragColor=vec4(v,1.);
 }`
 const pi=Math.PI,turn=2*pi,cos=Math.cos,sin=Math.sin
-const white=0xede9e1,oak=0xc18856,steel=0xb8b9b9,black=0x29272a,amber=0xffc993
+const white=0xede9e1,oak=0xe2bd94,steel=0xb8b9b9,black=0x29272a,amber=0xffc993
 function makeBatch(T){
  const position=[],finish=[],indices=[],uv=[],swatches=new Map()
  const point=([x,y,z],color,k,s,t)=>{
@@ -428,6 +479,15 @@ function makeBatch(T){
    quad(at(-.5,-.5),at(.5,-.5),at(.5,.5),at(-.5,.5),col,k,
      cell==null?undefined:crop?[(cell%4)*.25+(crop[0]+.5)/1024,.75-Math.floor(cell/4)*.25+(256-crop[1]-crop[3]+.5)/1024,(crop[2]-1)/1024,(crop[3]-1)/1024]:[(cell%4)*.25+.001,.75-Math.floor(cell/4)*.25+.001,.248,.248])
  }
+ // 文字面の画素位置を直接指定する面。凸の輪郭だけを受け取る。
+ function plate(points,pixels,col=0xffffff){
+   const at=points.map((p,i)=>point(p,col,9,pixels[i][0]/1024,11-pixels[i][1]/2048))
+   for(let i=2;i<at.length;i++)indices.push(at[0],at[i-1],at[i])
+ }
+ function board(x,y,z,w,h,angle,[a,b,c,d],col=0xffffff){
+   const at=(s,t)=>[x+s*w*cos(angle),y+t*h,z+s*w*sin(angle)]
+   plate([at(-.5,-.5),at(.5,-.5),at(.5,.5),at(-.5,.5)],[[a+1,b+d-1],[a+c-1,b+d-1],[a+c-1,b+1],[a+1,b+1]],col)
+ }
  function finishGeometry(){
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(position,3))
@@ -435,6 +495,7 @@ function makeBatch(T){
    // 読み取り距離の短いメニューと縦幕に下の512行を割り当て、1枚にまとめる。
    for(let j=0;j<uv.length;j+=2){
      if(finish[j*2+3]!==9)continue
+     if(uv[j+1]>5){uv[j+1]-=10;continue}
      const cell=Math.floor(4*uv[j])+4*(3-Math.floor(4*uv[j+1]))
      if(cell===18){
        uv[j+1]=.5+(uv[j+1]+.25)*.115
@@ -446,18 +507,47 @@ function makeBatch(T){
        uv[j]=cell===8?3*uv[j]:uv[j]+.25
        uv[j+1]=(uv[j+1]-.25)*4/3
      }else uv[j+1]=(1.+2*uv[j+1])/3
+     // 最下段の512行は見出しと色の帯に使う。
+     uv[j+1]=.25+.75*uv[j+1]
    }
    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
    g.setIndex(indices)
    return g
  }
- return {box,quad,rod,ball,sign,pebble,finishGeometry}
+ return {box,quad,rod,ball,sign,pebble,plate,board,finishGeometry}
 }
 
 // 4列の表示面。判読できた見出しを組み直す。本文は確認できる行の位置と濃淡まで。
+// 文字面の下段に置く見出し。[x,y,幅,高さ]は画素。
+const print={once:[0,1536,300,104],today:[300,1536,300,104],now:[600,1536,300,104],
+ onceJ:[0,1640,300,48],todayJ:[300,1640,300,48],nowJ:[600,1640,300,48],
+ charge:[0,1692,240,116],body:[250,1692,220,70],bodyE:[480,1692,220,92],
+ food:[0,1810,512,122],energy:[512,1810,512,122],ride:[0,1932,512,114],design:[512,1932,330,114],
+ fruit:[902,1538,58,64],sea:[964,1538,58,64],leaf:[902,1606,58,64],solar:[964,1606,58,64],
+ grid:[902,1674,58,64],boat:[964,1674,58,64],house:[902,1742,58,64]}
+// 3番目の壁の地球。中心は北緯21.4度、東経142.8度、傾き5.6度。経度・緯度の海岸線は大まかな地理。
+const lands=[
+ [180,66,170,60,163,58,160,53,157,51,155.5,57,155,59.5,143,59,137,54.5,141,52.5,140,48,135.5,44,131.5,43,129.5,41,127.7,39.5,129.3,37,129.3,35.3,126.4,34.5,126.6,37,125,38,125,39.6,121.5,39,121.5,40.8,118,39,119,37.3,122.5,37.2,119.5,35,121.8,31.7,122,29.5,119.5,25.8,116.5,23,113.5,22,110.3,21.2,108,21.6,106,19.5,108.8,15.5,109.3,12,106.8,10.4,104.8,8.7,105,10.5,102.5,12,100.8,13.4,99.5,10,100.5,7,103.4,4,104.2,1.4,103.3,1.4,100.5,5.5,98.3,8,98.5,13,97.5,16.5,94.3,16,94,19,91.5,22.5,88,21.6,82,16.5,80,13,77.5,8,74,15,72.8,20,69,22,57,26,50,45,60,75,105,78,140,73,180,70],
+ [130.9,34,132.5,35.5,136,36,137,37.4,139.5,38.5,140,41,141.5,41.3,142,39.5,141,38,140.8,35.7,138.8,34.7,136.8,34.3,135.7,33.5,135,34.6,132,33.9],
+ [130,33.5,131.5,33.7,131.9,32.5,130.8,31,129.8,32.8],[132.2,33.6,134.5,34.3,133.9,33.3,132.8,32.8],
+ [140,41.6,140.5,43.3,141.8,45.4,145.4,43.8,143.3,42,141,42.4],[142,46,142,54,143.5,50,143.3,46.8],
+ [120.1,23,121.5,25.2,121.9,24.8,120.8,22],[108.7,19.3,110.6,20,110.2,18.5],
+ [120.3,16,120.8,18.5,122.2,18.4,121.6,15.8,124,12.8,121,13.7],[122,7,123.5,8.6,125.5,9.7,126.5,7.3,125.4,5.7,124,7],[124.5,12.5,125.7,11,124.8,10.2],
+ [109,1.5,111.5,2.5,114,4.5,117,7,119,5.2,117.8,1,116.5,-3.5,114.5,-4,110.2,-2.8],
+ [95.3,5.6,98.5,3.7,103.5,0,106,-3,105.8,-5.8,102.3,-4,98.5,1.7],[105.3,-6.6,108.5,-6.6,114.3,-7.7,114.3,-8.6,106.5,-7.4],
+ [119.5,-5.5,119.8,0,121,1.2,125,1.5,120.5,.3,121.5,-1,123,-1,121.5,-2.5,122.5,-4.5,121,-3,120.4,-5.5],
+ [131,-1,134,-.9,135,-3.3,138,-1.7,141,-2.7,145.5,-4.7,147.8,-6.5,150.8,-10.5,147,-9.3,143.5,-9,138.5,-8.3,138,-5.5,133,-4],
+ [114,-22,114,-33,118,-35,124,-33,131,-31.5,136,-35,140,-38,147,-38.5,150,-37,153.5,-28,149,-20.5,146,-18.8,145.4,-15,142.5,-10.8,141.6,-14,140.8,-17.5,139,-17.4,135.5,-14.8,136.8,-12.2,132.5,-11.2,130.5,-12.7,129,-15,126,-14,122.3,-18]]
+function globePoint(lon,lat){
+ const a=.3735,b=2.4923,t=.0977,l=lat*pi/180,m=lon*pi/180-b
+ let x=cos(l)*sin(m),y=cos(a)*sin(l)-sin(a)*cos(l)*cos(m)
+ // 裏側の点は縁に寄せる。
+ if(sin(a)*sin(l)+cos(a)*cos(l)*cos(m)<0){const r=Math.hypot(x,y)||1;x/=r;y/=r}
+ return [x*cos(t)-y*sin(t),x*sin(t)+y*cos(t)]
+}
 function labels(T){
  const c=document.createElement('canvas')
- c.width=1024;c.height=1536
+ c.width=1024;c.height=2048
  const ctx=c.getContext('2d')
  function cell(i,background){
    if(i===16||i===17)ctx.setTransform(1,0,0,1,i===17?512:0,512)
@@ -483,9 +573,6 @@ function labels(T){
      for(let m=0;m<width;m+=4)ctx.fillRect(x+m,y+i*5,3+.7*sin(m*i+1),1.82)
    }
  }
- cell(0)
- text('CHARGE',128,51,19,'#ff9962')
- text('チャージする',128,76,14,'#ff9962')
  cell(1)
  circle(124,128,121,'#ce461b')
  for(const [i,word] of ['COMMON','GROUND'].entries()){
@@ -504,7 +591,7 @@ function labels(T){
    cell(2+i)
    circle(128,128,126,'#fbfbff')
    words.forEach((w,j)=>text(w,105+j*22,49+j*23,22))
-   text(['コモングラウンドの形成','国境を超えた交流','地球規模の課題に共に立ち向かう'][i],173,113,i===2?6:8)
+   text(['コモングラウンドの形成','国境を越えた交流','地球規模の課題に共に立ち向かう'][i],173,113,i===2?6:8)
    lines(22,98,98,7);lines(22,139,98,9);lines(22,191,90,4)
    lines(134,124,97,6);lines(134,160,92,8)
  }
@@ -513,20 +600,17 @@ function labels(T){
  text('共鳴する一体感',178,119,13)
  lines(26,108,92,6);lines(26,154,91,7)
  lines(137,133,95,5);lines(137,168,95,6)
- cell(6)
- text('Now,',47,23,10,'white')
- text('we partner up',47,35,10,'white')
- text('with water',55,47,10,'white')
- text('今、水とパートナーになる。',192,152,7,'white')
- // 4月19日掲載の手前の折返し。黒い投影面の既存の余白を共用。
- text('Once,',44,65,10,'white');text('we battled water',53,77,10,'white');text('to keep it out',59,89,10,'white')
- text('かつて、私たちは水の侵入を防ぐ',187,72,7,'white')
- text('ために戦った',156,82,7,'white')
- lines(133,89,102,6,'#ded9df');lines(133,121,99,4,'#cecacf')
- text('How can water be a key ingredient',62,109,7,'white')
- text('to future food security?',81,118,7,'white')
- lines(6,128,117,1,'#ded9da')
- lines(149,161,102,8,'#bab5c6');lines(149,209,102,6,'#bab5c6')
+ // 地球の陸の範囲。色ではなく明暗だけをシェーダーが読む。
+ cell(6,'#000')
+ ctx.fillStyle='#fff'
+ for(const land of lands){
+   ctx.beginPath()
+   for(let i=0;i<land.length;i+=2){
+     const [x,y]=globePoint(land[i],land[i+1])
+     ctx.lineTo(2+(x*.5+.5)*252,2+(.5-.5*y)*252)
+   }
+   ctx.closePath();ctx.fill()
+ }
  cell(7)
  text('Eco-Runner',154,51,14);lines(115,59,100,9)
  lines(115,108,17,3,'#363537')
@@ -617,7 +701,7 @@ function labels(T){
  // 出口前の撮影時の告知（1202～1203秒）。8月30日の会場掲示。
  cell(10)
  for(let k=0;k<64;k++){
-   ctx.fillStyle='rgb('+(254-k*.84)+','+(173-k*1.67)+',43)'
+   ctx.fillStyle='rgb('+(250-k*.42)+','+(196-k*1.34)+',38)'
    ctx.fillRect(0,k*4,256,4)
  }
  circle(139,19,6,'#b23b35');lines(149,17,77,1)
@@ -782,11 +866,72 @@ function labels(T){
  ctx.setTransform(1,0,0,1,512,724)
  text('集まろう、ここ',99,30,27,'#39233d')
  for(let i=0;i<15;i++)ctx.fillRect(194+4*i,10+8*Math.abs(sin(i*7.6)),2.5,4+12*Math.abs(cos(i*.715)))
+ headings(ctx)
  const map=new T.CanvasTexture(c)
  map.needsUpdate=true
  return map
 }
-function atrium({box,rod,ball,quad,sign}){
+// 折返しと展示室の壁の見出し。文言は会期写真で読めた範囲。読めない部分は字の並びの濃淡だけを置く。
+function headings(ctx){
+ ctx.setTransform(1,0,0,1,0,0)
+ const write=(t,x,y,size,width,weight='',align='left')=>{
+   ctx.textAlign=align;ctx.font=weight+size+'px Arial, sans-serif'
+   ctx.fillText(t,x,y,width)
+   return Math.min(width,ctx.measureText(t).width)
+ }
+ // 読めない文字は、語の切れ目を持つ細い縦線の並びにする。
+ const unread=(x,y,w,size)=>{
+   for(let i=0,u=0;u<w;i++,u+=size*.21)if((i*7)%23>3)ctx.fillRect(x+u,y-size*.5,size*.075,size*.5)
+ }
+ const rows=([x,y,w,h],n,indent=0)=>{
+   const step=h/n
+   for(let i=0;i<n;i++)for(let j=indent*(i%2);j<w*(i===n-1?.55:.95+.05*sin(i));j+=7)ctx.fillRect(x+j,y+2+i*step,4.6+sin(j+i),step*.46)
+ }
+ ctx.fillStyle='#fff'
+ for(const [key,lines] of [['once',[['Once,',38,92],['we battled water',2,267],['to keep it out',82,208]]],
+   ['today',[['Today,',36,100],['we must work',2,232],['with nature',52,190]]],
+   ['now',[['Now,',50,80],['we partner up',2,260],['with water',84,206]]]]){
+   const [x,y]=print[key]
+   lines.forEach(([t,u,w],i)=>write(t,x+u,y+29+i*34,34,w))
+ }
+ for(const [key,lines] of [['onceJ',['かつて、私たちは水の侵入を防ぐ','ために戦った']],['todayJ',['今こそ、私たちは自然と協力しな','ければならない。']],['nowJ',['今、水とパートナーになる。']]]){
+   const [x,y]=print[key]
+   lines.forEach((t,i)=>write(t,x+2,y+19+i*23,19,294,'bold '))
+ }
+ write('CHARGE',14,1744,55,224,'bold ')
+ write('チャージする',2,1798,38,234,'bold ')
+ rows(print.body,7);rows(print.bodyE,10)
+ // 「water」だけを大きく組む。二行目は右寄せ。
+ for(const [key,rest,second,jp] of [
+   ['food',' be a key ingredient','to future food security?”','「水はどうやって、未来の食糧安全保障の担い手となることができるのでしょうか？」'],
+   ['energy',null,null,'「水はどうやって、再生可能エネルギーを支えることができるのでしょうか？」'],
+   ['ride',' drive the future','of transportation?”','「水はどうやって、未来の交通']]){
+   const [x,y,w]=print[key]
+   let u=x+4
+   u+=write('“How can ',u,y+34,29,150)
+   u+=write('water',u,y+34,41,130,'bold ')
+   if(rest)write(rest,u,y+34,29,x+w-4-u)
+   else unread(u+12,y+34,150,29)
+   if(second)write(second,x+w-6,y+69,29,340,'','right')
+   else unread(x+w-190,y+69,176,29)
+   const used=write(jp,x+4,y+102,17,w-10,'bold ')
+   if(key==='ride')unread(x+8+used,y+102,170,17)
+ }
+ const [x,y,w]=print.design
+ unread(x+6,y+34,w-60,29);unread(x+30,y+69,104,29)
+ write('able design',x+w-8,y+69,29,176,'','right')
+ unread(x+90,y+91,w-104,15);unread(x+150,y+110,w-164,15)
+ // 事例写真は題材の色と明暗の帯まで。写真は写し取らない。
+ const band=(key,...list)=>{const [x,y]=print[key];for(const [c,u,v,w,h] of list){ctx.fillStyle=c;ctx.fillRect(x+u,y+v,w,h)}}
+ band('fruit',['#f6f1ea',0,0,58,64],['#d98a4c',22,30,12,10],['#8c9a4c',10,38,10,9])
+ band('sea',['#8fbbd3',0,0,58,20],['#2f6f9f',0,20,58,14],['#0c1f3b',0,34,58,30],['#f3efe4',32,36,8,3])
+ band('leaf',['#d5dccb',0,0,58,28],['#8b9a7c',0,26,58,6],['#4f7a2b',0,32,58,32],['#f0f3e6',12,0,1,28],['#f0f3e6',28,0,1,28],['#f0f3e6',44,0,1,28])
+ band('solar',['#2f83a3',0,0,58,16],['#7fb2bd',0,16,58,12],['#dcc090',0,28,58,8],['#18222b',0,36,58,28],['#9fb4bd',0,40,58,1.5])
+ band('grid',['#e8dcc4',0,0,58,64],['#2a2622',18,6,2,50],['#2a2622',40,10,2,46],['#2a2622',6,20,46,2],['#2a2622',6,36,46,2],['#2a2622',10,50,34,8])
+ band('boat',['#7c7874',0,0,58,30],['#a9a49d',0,30,58,34],['#c5352c',10,34,34,7],['#eee9e0',12,41,30,7])
+ band('house',['#97c4dc',0,0,58,28],['#9d6a45',0,28,58,12],['#5d7c8c',0,40,58,24],['#f1eee6',12,30,14,18],['#f1eee6',30,38,12,16])
+}
+function atrium({box,rod,ball,quad,sign,board}){
  // 左壁の円板群。個々のパネルに小口、壁の目地とライティングレール。
  for(const side of [-1,1]){
    for(let i=0;i<6;i++)box(6.165*side,.415+i*.605,1.328,.018,.004,10.72,0xd3d1d6)
@@ -804,29 +949,44 @@ function atrium({box,rod,ball,quad,sign}){
      box(side*6.143,1.22,z,.021,2.38,.013,steel)
    }
  }
- for(const [i,z] of [5.55,3.36,1.26,-2.57].entries()){
-   const shift=i<3?-.53:.51
+ for(const [i,z] of [5.55,3.36,1.26].entries()){
+   const shift=-.53
    rod([-6.16,1.29,z],[-6.094,1.29,z],.364,white,0,40)
-   sign(-6.091,1.29,z,.73,.73,-pi/2,2+Math.min(i,2))
+   sign(-6.091,1.29,z,.73,.73,-pi/2,2+i)
    for(const [j,d] of [[0,.05],[1,shift*1.41],[2,shift*1.21]]){
      const radius=[.258,.335,.212][j],y=[1.912,1.694,1.10][j]
-     const colors=[0x686461,0x5a746d,0x617678,0x7d8061]
+     const colors=[0x686461,0x5a746d,0x617678]
      rod([-6.17,y,z+d],[-6.10,y,z+d],radius,colors[i],0,32)
-     const cell=[[13,13,12],[14,14,14],[14,11,12],[11,12,14]][i][j]
+     const cell=[[13,13,12],[14,14,14],[14,11,12]][i][j]
      const index=i===1?j:3
      const crop=cell===14?[128*(index%2),128*Math.floor(index/2),128,128]:null
      sign(-6.096,y,z+d,2*radius,2*radius,-pi/2,cell,0xffffff,9,crop)
    }
  }
+ // 奥の4組目は公式360度で位置だけが分かる。読めない説明は行、絵は淡い無地の円に留める。
+ rod([-6.16,1.29,-2.57],[-6.094,1.29,-2.57],.364,white,0,40)
+ for(const [z,key] of [[-2.42,'bodyE'],[-2.71,'body']])board(-6.09,1.25,z,.225,.27,-pi/2,print[key],0x6b6a76)
+ for(const [z,y,radius,col] of [[-2.02,1.76,.19,0xf1e6cc],[-3.04,1.73,.18,0xdcdcda],[-3.04,1.05,.15,0xb3b1ae]])rod([-6.17,y,z],[-6.10,y,z],radius,col,0,32)
  // 実写990aとTellartのオーブ受け。木縁、背面のすりガラスと充電鏡。
  box(6.10,1.43,1.73,.133,1.63,3.42,0xffedc5,2)
  box(5.889,.91,1.73,.51,.076,3.51,oak,1)
  box(5.643,.97,1.73,.033,.122,3.51,oak,1)
  for(const z of [.008,3.45])box(5.89,.97,z,.5,.122,.036,oak,1)
  for(let j=0;j<3;j++)for(let i=0;i<21;i++)ball(5.734+.15*j,1.019,.14+i*.159,.079,0xffedcd,2,10,6)
- rod([6.165,1.39,-1.32],[5.947,1.39,-1.32],.555,oak,1,56)
- rod([5.946,1.39,-1.32],[5.942,1.39,-1.32],.504,steel,4,56)
- sign(5.937,1.39,-1.32,1,1,pi/2,0)
+ // 充電鏡。木の輪の奥に鏡を沈め、すり文字と、オーブを当てる細い円を鏡の面に置く。
+ const mirror=(t,r,x,y=1.39,z=-1.32)=>[x,y+r*sin(t),z+r*cos(t)]
+ for(let i=0;i<56;i++){
+   const a=turn*i/56,b=turn*(i+1)/56
+   for(const [r,x,R,X] of [[.555,6.165,.555,5.947],[.555,5.947,.504,5.947],[.504,5.947,.504,5.985]])
+     quad(mirror(a,r,x),mirror(b,r,x),mirror(b,R,X),mirror(a,R,X),oak,1)
+ }
+ rod([5.99,1.39,-1.32],[5.985,1.39,-1.32],.505,steel,4,56)
+ board(5.98,1.668,-1.3185,.373,.232,pi/2,print.charge,0xe8e8e8)
+ for(let i=0;i<40;i++){
+   const at=(j,r)=>mirror(turn*j/40,r,5.98,1.38,-1.29)
+   quad(at(i,.098),at(i+1,.098),at(i+1,.102),at(i,.102),0xf4f4f4)
+ }
+ rod([5.985,1.38,-1.29],[5.98,1.38,-1.29],.011,0xb0b0b2,0,14)
  // 受取棚脇の消毒液のスタンド（上り251秒）。
  rod([5.518,.034,3.764],[5.518,.072,3.764],.156,black,0,20)
  rod([5.518,.06,3.764],[5.518,1.32,3.764],.025,black)
@@ -893,7 +1053,7 @@ function atrium({box,rod,ball,quad,sign}){
  for(let j=0;j<3;j++)for(let i=0;i<14;i++)rod([4.155+i*.103,.037,-4.15-j*.112],[4.155+i*.103,.053,-4.15-j*.112],.021,steel,4)
 }
 
-function rise({box,rod,sign}){
+function rise({box,rod,quad,board}){
  const wall=0xddd9da
  box(0,7.64,-6.25,39,.12,4.35,wall)
  box(0,3.8,-8.45,39,7.62,.103,wall)
@@ -931,22 +1091,34 @@ function rise({box,rod,sign}){
  box(-6.308,5.87,-3.002,.11,3.39,3.162,wall)
  box(-7.34,5.89,1.276,2.26,3.35,.13,wall)
  box(-7.4,7.577,-1.51,2.43,.077,6.38,wall)
- for(const [x,y,d] of [[12.82,.35,1],[-12.02,1.60,-1],[17.88,3.04,1],[-12.02,deck,-1]]){
-   const side=d*pi/2
-   const tall=y===.35?2.309:y===1.6?2.518:2.965
-   sign(x,y+tall/2,-6.251,4.28,tall,side,null,0x272637,11)
-   const overlay=(u,v,w,h)=>sign(x-.012*d,y+tall*(1-(v+.5*h)/256),-6.251+d*4.28*((u+.5*w)/256-.5),4.28*w/256,tall*h/256,side,6,0xffffff,9,[u,v,w,h])
-   if(y===3.04){overlay(0,0,116,53);overlay(142,143,114,113)}
-   if(y===.35){
-     sign(x-.012*d,y+tall*.824,-7.493,1.562,.535,side,6,0xffffff,9,[0,54,105,42])
-     sign(x-.012*d,y+tall*.347,-4.986,1.273,1.077,side,6,0xffffff,9,[130,62,122,81])
-     for(const [dy,dz] of [[-.387,-.228],[.14,.487]]){
-       rod([x,y+1.15+dy,-6.25+dz],[x-.074,y+1.15+dy,-6.25+dz],.106,black,0,16)
-       rod([x-.074,y+1.15+dy,-6.25+dz],[x-.082,y+1.15+dy,-6.25+dz],.097,dy<0?amber:white,2,16)
-     }
+ // 最初の折返しは、上の坂の下端まで壁を伸ばす（参考4-10の左半分）。
+ box(12.96,2.785,-7.32,.1,.37,2.16,wall)
+ // 印刷面。[x,床高,向き,壁番号,[左,右,高さ]…]。上の坂の床を抜けないよう最初の壁だけ右を低くする。
+ const width=4.28
+ for(const [x,y,d,id,...parts] of [[12.82,.35,1,0,[0,2.19,2.62],[2.19,width,2.37]],[-12.02,1.6,-1,1,[0,width,2.518]],[17.88,3.04,1,2,[0,width,4.5]],[-12.02,deck,-1,3,[0,width,3.22]]]){
+   const at=(u,v,out=0)=>[x-out*d,y+v,d>0?-8.391+u:-4.111-u]
+   for(const [u,U,h] of parts)quad(at(u,0),at(U,0),at(U,h),at(u,h),0xffffff,11,[id*10+u,0,U-u,h])
+   const text=(key,u,v,w,h,col)=>{const p=at(u+w/2,v+h/2,.012);board(...p,w,h,d*pi/2,print[key],col)}
+   const pad=(u,v,col)=>{
+     rod(at(u,v),at(u,v,.05),.066,black,0,16)
+     rod(at(u,v,.05),at(u,v,.082),.07,black,0,20,.102)
+     rod(at(u,v,.082),at(u,v,.086),.096,col,2,20)
    }
-   rod([x,y+1.15,-6.25],[x-d*.118,y+1.15,-6.25],.16,0x302836,0,32)
-   rod([x-d*.118,y+1.15,-6.25],[x-d*.123,y+1.15,-6.25],.119,0x8ebcff,2,32)
+   if(id===0){
+     text('once',.08,2.02,1.06,.36,0xc9cbd0);text('onceJ',3.36,1.26,.8,.17)
+     text('body',3.36,.82,.81,.39);text('bodyE',3.2,.2,.79,.46)
+     pad(2.158,.988,0xbababa);pad(2.658,1.085,0xbababa);pad(1.942,.662,0xc3a77a)
+   }
+   if(id===1)pad(2.14,1.15,0x6d8fd0)
+   if(id===2){
+     text('today',.36,3.4,1.1,.47);text('todayJ',.28,2.27,.82,.19)
+     text('body',.26,1.87,.8,.4);text('bodyE',.55,1.27,.81,.51)
+   }
+   if(id===3){
+     text('now',.2,2.65,1.02,.37,0xc3bfd6);text('nowJ',3.36,1.52,.86,.17)
+     text('body',3.36,1.06,.82,.43);text('bodyE',3.36,.45,.74,.48)
+     for(const [u,v,col] of [[.82,1.35,0x7685bd],[1.43,1.08,0x7685bd],[1.96,1.37,0x7685bd],[2.64,1.23,0xc3a77a],[3.16,1.37,0x7685bd]])pad(u,v,col)
+   }
  }
 }
 function dome({box,quad,rod}){
@@ -998,7 +1170,7 @@ function dome({box,quad,rod}){
  }
 }
 
-function gallery({box,rod,quad,sign,ball}){
+function gallery({box,rod,quad,sign,ball,plate,board}){
  const dark=0x4c485b
  box(12.91,3.145,3.971,13.214,.081,5.475,0xffedd5)
  box(8.051,3.149,-1.425,3.411,.087,5.38,dark)
@@ -1012,59 +1184,56 @@ function gallery({box,rod,quad,sign,ball}){
    box(x,5.92,z,w,3.26,d,dark,6)
  }
  box(6.384,5.92,-1.348,.145,3.258,.31,dark,6)
- for(const [x,z,side] of [[8.04,-1.456,0],[6.466,2.43,-pi/2],[6.466,4.38,-pi/2],[8.886,6.51,pi],[11.48,6.51,pi],[14.569,6.51,pi],[12.0,1.49,0]]){
-   const axis=(u,h,v)=>[x+u*cos(side)-v*sin(side),deck+h,z+u*sin(side)+v*cos(side)]
-   if(side===pi){
-     // 4月19日の展示室の接写。連続した三枚の円板、左右の印刷と中央の光る接点。
-     for(const u of [-.863,.863]){
-       const a=axis(u,1.374,0),b=axis(u,1.374,.054)
-       rod(a,b,.353,white,0,36)
-       const span=(t,v)=>axis(u+t*.704,1.374+v*.704,.059)
-       const pic=x<10?12:u<0?11:13
-       quad(span(-.5,-.5),span(-.089,-.5),span(-.089,.5),span(-.5,.5),0xffffff,9,[(pic%4)*.25+.001,.75-Math.floor(pic/4)*.25+.001,.102,.248])
-       for(let j=0;j<17;j++){
-         const y=1.599-j*.026,w=.211+.053*cos(j*.81)
-         if(j===8||j===12)continue
-         quad(axis(u+.011,y,.06),axis(u+w,y,.06),axis(u+w,y+.007,.06),axis(u+.011,y+.007,.06),0x5e5962)
-       }
-     }
-     rod(axis(0,1.539,0),axis(0,1.539,.079),.475,0x9d8acf,6,56)
-     rod(axis(0,1.338,.079),axis(0,1.338,.156),.096,0x3e3463,0,24)
-     rod(axis(0,1.338,.156),axis(0,1.338,.161),.084,0x6255d9,2,24)
-     if(x>14){
-       const color=0x7357c9
-       for(const [u,v,r] of [[-.14,1.655,.149],[.11,1.661,.155],[.001,1.735,.125]]){
-         rod(axis(u,v,.08),axis(u,v,.083),r,color,6,23)
-       }
-       sign(...axis(0,2.488,.073),2.48,.576,side,6,0xffffff,9,[1,98,126,39])
-     }
+ // 事例の円板。[x,z,向き,床からの高さ,半径,写真面]。向きは来場者から見た右手の方角。
+ // 白い円は左の.418が写真、右が細字とQR。写真面のない大円は紫の印刷で、下寄りに接点が出る。
+ // 絵と本文は写さず、題材の色の帯と行の濃淡だけを置く。北の壁の内容は読めていない。
+ for(const [x,z,side,h,r,key] of [
+   [15.75,6.54,pi,1.3,.35,'fruit'],[14.52,6.54,pi,1.42,.585],[13.32,6.54,pi,1.28,.35,'sea'],
+   [11.05,6.54,pi,1.28,.35,'leaf'],[10.22,6.54,pi,1.26,.36,'solar'],[9.43,6.54,pi,1.5,.37,'grid'],[8.35,6.54,pi,1.42,.585],[7.2,6.54,pi,1.28,.35,'boat'],
+   [6.452,5.15,-pi/2,1.28,.35,'house'],[6.452,4.12,-pi/2,1.42,.585],[6.452,3.02,-pi/2,1.28,.37,'runner'],
+   [11.3,1.459,0,1.42,.585],[12.35,1.459,0,1.28,.35,'plain']]){
+   const at=(u,v,out)=>[x+u*cos(side)-out*sin(side),deck+h+v,z+u*sin(side)+out*cos(side)]
+   rod(at(0,0,0),at(0,0,.05),r,key?white:0xf0e4fa,0,48)
+   // 円板はスポットを受けて壁より明るい。
+   if(key)rod(at(0,0,.05),at(0,0,.054),r,0xb9b1b6,2,48)
+   if(!key){
+     rod(at(0,0,.054),at(0,0,.06),r*.91,0xe4dcff,6,56)
+     rod(at(0,-.55*r,.06),at(0,-.55*r,.135),.1,0x3e3463,0,28)
+     rod(at(0,-.55*r,.135),at(0,-.55*r,.14),.087,0x6255d9,2,28)
      continue
    }
-   for(const d of [-.46,.46]){
-     rod(axis(d,1.45,0),axis(d,1.45,.063),.44,d>0?white:0x514498,d>0?0:6,48)
-     if(d<0){
-       for(let j=1;j<=6;j++){
-         const r=.041*j+.095
-         for(let t=0;t<32;t++){
-           const p=a=>axis(d+r*cos(a),1.45+r*sin(a),.068)
-           quad(p(t*turn/32),p((t+1)*turn/32),axis(d+(r+.007)*cos((t+1)*turn/32),1.45+(r+.007)*sin((t+1)*turn/32),.068),axis(d+(r+.007)*cos(t*turn/32),1.45+(r+.007)*sin(t*turn/32),.068),0x8674ed,2)
-         }
-       }
-       rod(axis(d,1.22,.07),axis(d,1.22,.135),.087,black,0,24)
-     }else{
-       const p=axis(d,1.45,.071)
-       if(x===8.04)sign(...p,.87,.87,side,7)
-       const graphic=x===8.04?15:z<4?12:11
-       const span=(u,v)=>axis(d+u*.87,1.45+v*.87,.074)
-       quad(span(-.5,-.5),span(-.082,-.5),span(-.082,.5),span(-.5,.5),0xffffff,9,[(graphic%4)*.25+.001,.75-Math.floor(graphic/4)*.25+.001,.104,.248])
-       if(x!==8.04)for(let j=0;j<14;j++){
-         const y=1.69-j*.033,w=.241+.027*sin(j*4.)
-         quad(axis(d+.034,y,.075),axis(d+w,y,.075),axis(d+w,y+.012,.075),axis(d+.034,y+.012,.075),0x535056)
-       }
+   const edge=-.164*r
+   if(key!=='plain'){
+     const [px,py,pw,ph]=key==='runner'?[768,768,106,256]:print[key],arc=Math.acos(-.164),points=[],pixels=[]
+     for(let i=0;i<=16;i++){
+       const t=arc+(turn-2*arc)*i/16,u=r*cos(t),v=r*sin(t)
+       points.push(at(u,v,.056))
+       pixels.push([px+1+(pw-2)*(u+r)/(edge+r),py+1+(ph-2)*(.5-.5*v/r)])
      }
+     plate(points,pixels)
+   }
+   if(key==='runner'){board(...at(0,0,.058),2*r,2*r,side,[768,256,256,256]);continue}
+   for(let j=0;j<19;j++){
+     const v=r*(.66-.068*j),u=edge+.07*r
+     if(j===8||j===17)quad(at(u,v-.09*r,.056),at(u+.1*r,v-.09*r,.056),at(u+.1*r,v+.01*r,.056),at(u,v+.01*r,.056),0x8a8688)
+     if(j===8||j===9||j>16)continue
+     const w=Math.min(j<2||j===10?.42*r:.62*r,Math.sqrt(r*r-v*v)-u-.09*r)*(.93+.07*sin(j*2.7))
+     quad(at(u,v,.056),at(u+w,v,.056),at(u+w,v+.025*r,.056),at(u,v+.025*r,.056),j<2||j===10?0x6f6a70:0xa7a2a8)
    }
  }
- // Tellart Pledge Station。円筒内の同心の発光縁、奥の鏡。
+ // 壁の見出し。前の壁の東と西、西の壁、北の壁。
+ for(const [x,y,z,w,h,side,key] of [[14.95,6.72,6.525,3.9,.93,pi,'food'],[8.9,6.75,6.525,3.9,.93,pi,'energy'],[6.467,6.72,4,3.9,.868,-pi/2,'ride'],[11.55,6.79,1.474,2.5,.864,0,'design']])board(x,y,z,w,h,side,print[key],0xd3cbf0)
+ // 前の壁を東西に分ける柱、鏡の左の柱と制御盤。
+ box(12.72,5.92,6.36,.36,3.26,.36,dark,6)
+ box(19.3,5.92,1.36,.14,3.26,.2,dark,6)
+ for(const z of [1.95,2.14])for(const y of [5.1,5.52])box(19.355,y,z,.03,.34,.15,0x77747f)
+ // 昇降機の扉、右手の呼出し盤と赤い表示（事例の周辺の映像）。
+ for(const z of [-.302,.202])box(9.57,5.37,z,.014,2.1,.496,steel,4)
+ for(const z of [-.585,.485])box(9.565,5.385,z,.03,2.13,.07,0x8d8a94,4)
+ box(9.565,6.485,-.05,.03,.07,1.14,0x8d8a94,4)
+ box(9.565,5.42,.74,.022,.24,.1,steel,4)
+ box(9.552,5.5,.74,.008,.034,.052,0xe2331f,2)
+ // Tellart Pledge Station。 // Tellart Pledge Station。円筒内の同心の発光縁、奥の鏡。
  const at=(r,t,x)=>[x,5.931+r*sin(t),4.171+r*cos(t)]
  for(let i=0;i<72;i++){
    const a=turn*i/72,b=turn*(i+1)/72
@@ -1075,6 +1244,12 @@ function gallery({box,rod,quad,sign,ball}){
    }
  }
  sign(19.334,5.931,4.171,2.018,2.018,pi/2,null,white,12)
+ // 筒の外周と、手前の黒い縁。
+ for(let i=0;i<72;i++){
+   const a=turn*i/72,b=turn*(i+1)/72
+   quad(at(1.36,a,18.74),at(1.36,b,18.74),at(1.36,b,19.37),at(1.36,a,19.37),0x2a2830)
+   quad(at(1.36,a,18.74),at(1.36,b,18.74),at(1.316,b,18.74),at(1.316,a,18.74),0x2a2830)
+ }
  const floorMark=(u,r)=>[16.58-r*cos(u),deck+.006,4.145+r*sin(u)]
  for(let i=0;i<14;i++){
    const at=j=>.094+.82*j/14
@@ -1084,6 +1259,8 @@ function gallery({box,rod,quad,sign,ball}){
  // 天井の黒いライティングレール、スポット、梁と通風口。
  for(const z of [2.32,4.99]){
    box(12.863,7.296,z,12.12,.053,.057,black)
+   // 二本の線状灯具（鏡に映った写真と4月の見通し）。
+   box(11.8,7.235,z,1.35,.05,.055,0xaeabc0,2)
    for(let i=0;i<7;i++){
      const x=7.19+1.69*i,d=z>4?1:-1
      rod([x,7.271,z],[x,7.18,z+.116*d],.058,black)
@@ -1091,8 +1268,10 @@ function gallery({box,rod,quad,sign,ball}){
    }
  }
  for(let i=0;i<5;i++)box(7.431+2.64*i,7.426,3.941,.146,.113,5.21,0x191927)
- box(15.51,7.401,3.613,.998,.134,.936,0x333140)
- for(let i=0;i<8;i++)box(15.51,7.321,3.263+.09*i,.788,.027,.044,0x16151f)
+ for(const x of [13.6,8.75]){
+   box(x,7.401,3.65,.936,.134,.936,0x55525f)
+   for(let i=0;i<8;i++)box(x,7.321,3.3+.09*i,.74,.027,.044,0x16151f)
+ }
  // 降り階段。二つの踏面列と中間踊り場、手摺と各段の小灯。
  box(18.04,mid-.093,-2.985,2.736,.186,2.099,dark)
  box(15.064,mid-.093,-2.985,3.251,.186,2.1,dark)
@@ -1138,6 +1317,11 @@ function gallery({box,rod,quad,sign,ball}){
 function shop({box,rod,ball,sign,quad}){
  const timber=0xe7cba9
  box(12.962,.026,1.337,13.365,.021,10.72,0xa09d9c,10)
+ // 階段室との境の木枠と引戸（1198～1201秒）。開いた中央を通す。ガラスは常設側で一緒に描く。
+ for(const x of [6.55,7.3,8.98,9.6])box(x,1.53,1.42,.08,2.97,.11,timber,1)
+ box(8.075,2.96,1.42,3.13,.11,.12,timber,1)
+ for(const x of [6.925,9.29])box(x,.085,1.42,x<8?.67:.54,.09,.07,timber,1)
+ box(8.14,.039,1.42,1.6,.007,.09,0x9a958f,4)
  // 接写では棚板の切り口と白い背板が続き、同種の紙箱が小さなまとまりに分かれる。
  box(12.294,1.493,1.55,4.559,3.01,.162,0xf2eee7)
  box(12.21,.445,1.986,4.362,.844,.728,0xc59974,1)
@@ -1253,6 +1437,13 @@ function shop({box,rod,ball,sign,quad}){
  }
  box(15.476,1.169,1.924,.231,.21,.166,0xe0dbd0)
  for(let i=0;i<6;i++)rod([17.43,1.071+i*.022,2.33],[17.43,1.092+i*.022,2.33],.118,i%2?0xb47232:0xe5a34f,0,24)
+ // 作業台の半透明の容器、ふた付きの水差し、重ねた白いカップ（1212秒と出口24）。銘柄や札は入れない。
+ box(16.55,1.144,1.86,.34,.16,.22,0xe4e6e8)
+ box(16.55,1.23,1.86,.36,.014,.24,0xf1f2f2)
+ rod([17.2,1.064,1.93],[17.2,1.25,1.93],.066,0xeff1f1,0,16,.076)
+ rod([17.2,1.25,1.93],[17.2,1.272,1.93],.08,0xdfe2e4,0,16)
+ box(17.297,1.17,1.93,.03,.12,.022,0xeff1f1)
+ for(const [x,h] of [[17.77,.27],[17.86,.21],[17.95,.24]])rod([x,1.064,1.95],[x,1.064+h,1.95],.033,white,0,12,.042)
  box(15.043,1.163,2.383,.232,.205,.274,black)
  box(15.043,1.278,2.527,.183,.102,.031,0xaed0fb,2)
  // 1195～1203秒。出口の脇の丸いロゴと縦幕。中央の両面ラックは窓側にも通路を残す。
@@ -1262,6 +1453,13 @@ function shop({box,rod,ball,sign,quad}){
  for(let j=0;j<4;j++)box(6.564,.636+.501*j,3.298,.047,.035,.146,white)
  sign(6.568,1.447,3.004,.656,1.994,-pi/2,10)
  const [a,b,c,d]=rack,midZ=(c+d)*.5
+ // 西の小口に下がる小袋。三段に三つずつ、白い帯付き（出口18・19）。
+ for(const [j,col] of [0xe4e9af,0x202024,0xf7bb59].entries())for(let i=0;i<3;i++){
+   const y=.93-.29*j,z=midZ-.09+.09*i
+   rod([a,y,z],[a-.085+.012*i,y+.01,z],.004,steel,4,5)
+   rod([a-.05,y-.03,z],[a-.05,y-.19,z],.019,col,0,7,.034)
+   rod([a-.05,y-.085,z],[a-.05,y-.15,z],.028,white,0,7,.034)
+ }
  box((a+b)/2,.557,midZ,b-a,1.031,d-c,0xa7afba,13)
  box((a+b)/2,1.073,midZ,b-a+.022,.043,d-c+.031,steel,4)
  const fabric=[0xeb348a,0x54d9e8,0x19c377,0x2844a2,0xfdf389,0xe98188,0x3b79c0]
@@ -1337,7 +1535,7 @@ function shop({box,rod,ball,sign,quad}){
      quad(edge(.38,0),edge(1.055,-.12),edge(1.14,.124),edge(.44,.032),k%2?white:0xd5cfc8,4)
    }
  }
- const basket=(x,y,z,w,j)=>{
+ const basket=(x,y,z,w,j,tag=true)=>{
    const D=.319,H=.193
    box(x,y+.011,z,w-.01,.022,D,0xac754a,1)
    for(const v of [-1,1]){
@@ -1347,8 +1545,10 @@ function shop({box,rod,ball,sign,quad}){
      for(let m=0;m<9;m++)box(x+(m-4)*w*.109,y+.094,z+v*(D*.5+.017),.012,.171,.007,0xbd8756,1)
    }
    for(let k=0;k<3;k++)bundle(x+.078*(k-1),y+.111+.036*cos(j+k),z+.017*sin(k),k+j)
-   ticket(x,y+.131,z-.192)
+   if(tag)ticket(x,y+.131,z-.192)
  }
+ // 壁棚の最下段の編み籠（後半127）。
+ for(const x of [12.98,13.38]){basket(x,shelf(0),2.02,.36,x>13?3:1,false);card(x,0)}
  for(const [a,b,lo,hi] of counters.slice(2)){
    const x=(a+b)/2,z=(lo+hi)/2
    if(a===17.36){

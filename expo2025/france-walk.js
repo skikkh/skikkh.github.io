@@ -49,6 +49,27 @@ export function stepLines(data){
     noses.push([a,p[0]-a*p[2],p[1]])
   }
 }
+// 展示出口の隣の売店。扉の前だけを開け、什器の外形から体の幅.16 mを空ける。
+// 会計台と赤い棚の間は従業員側。扉の袖と窓は会場共通の格子が従来どおり止める。
+const shopFloor=.082,shopDoor=-10.36
+const fittings=[
+  [-11.8,-10.05,-13.4,-12.8],[-10.05,-7.4,-13.4,-12.9],[-7.72,-5.7,-13.4,-12.58],
+  [-11.8,-10.9,-12.4,-11.65],[-10.11,-9.8,-11.7,-11.4],[-9.84,-7.22,-11.79,-11.37],
+  [-10.51,-7.77,-10.2,-9.66],[-10.51,-5.7,-9.66,-8],[-10.88,-8.43,-8.81,-8],
+  [-6.6,-5.7,-13.4,-8]
+]
+function shopAccess(u,v){
+  if(u< -13.05||u> -5.7||v< -13.3||v> -8||u> -7.6&&v< -12.8)return
+  if(u< -11.4){
+    const side=Math.abs(v-shopDoor)
+    if(side<.62)return shopFloor*Math.min(1,Math.max(0,(u+12.5)/.77))
+    // 外へ開いた扉の板がある所。
+    return u> -12.74&&side<1.01?false:undefined
+  }
+  if(v> -8.56)return false
+  for(const [a,b,c,d]of fittings)if(u>a-.16&&u<b+.16&&v>c-.16&&v<d+.16)return false
+  return shopFloor
+}
 export const exhibitionGate=[229.4902,-25.2742]
 export function franceAccess(x,z,eye){
   if(x<134||x>234||z< -32||z>44)return
@@ -81,12 +102,14 @@ export function franceAccess(x,z,eye){
     if(Math.abs(floor-front)<.18&&contains(upper,u,v))return front
     return false
   }
+  const shop=shopAccess(u,v)
+  if(shop!==undefined)return shop
   // 円形展示室の鏡面台は下階のみ。上階のシアターへの判定には含めない。
   if((u+.25)**2+(v+47.91)**2<1.47**2)return false
   if(v< -12.8&&contains(lower,u,v)){
     return v> -15.55&&u< -11.36?Math.max(0,back*(u+12.13)/.77):back
   }
-  // 側面の売店の扉、庭の水盤と植栽、展示室の壁は通さない。
+  // 庭の水盤と植栽、展示室の壁は通さない。
   if(v< -59.12){
     const a=Math.abs(u+8.22),b=Math.abs(v+67.55)
     if(a+b/Math.sqrt(3)<9.58&&b<8.33)return false
@@ -96,7 +119,7 @@ export function nearFrance({x,y,z},walking=false){
   if(x<134||x>240||z< -33||z>44||y>10)return false
   const u=U(x,z),v=V(x,z)
   return u> -18.1&&u<12.1&&v> -76.3&&v<13.3&&
-    (v> -2.3&&Math.abs(u)<9.4||v<4.6&&v> -19&&u< -10.76||y>1.88||Math.abs(v+56.89)<.5&&u>=-5.4||v< -12&&(contains(lower,u,v)||walking&&(v< -59.1||u> -13.7)))
+    (v> -2.3&&Math.abs(u)<9.4||v<4.6&&v> -19&&u< -10.76||v< -7.9&&v> -13.5&&u< -5.6||y>1.88||Math.abs(v+56.89)<.5&&u>=-5.4||v< -12&&(contains(lower,u,v)||walking&&(v< -59.1||u> -13.7)))
 }
 
 // 地面をタップした時は視線上を手前から辿る。最初の1歩の高度だけを全区間に

@@ -651,7 +651,9 @@ function openRun(r){
    const rest=!shape?null:r.id==='225'?paintedFace(shape,light,root):new T.Mesh(shape,m.material)
    if(rest)root.add(rest)
    state={root,rest,inset,replace:holes.length>0}
-   cache.set(light,state)
+   // 関西館だけは初回に入口の桟を外し、外装の材質に印刷を組み込む。
+   // 加工済みの外装を新しい近景に付けると入口の判定を通れず、再訪時に全展示が消える。
+   if(r.id!=='008')cache.set(light,state)
   }
   if(state.rest&&r.id!=='225')state.rest.material=m.material
   if(state.inset)state.inset.material=m.material

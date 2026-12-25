@@ -23,6 +23,14 @@ function clearBank(u,v,bank,dir){
  }
  return true
 }
+// 1階の昇降口。売店の棚が並ぶ壁の開口から入り、正面に扉、左右の壁に額がある。
+// 幅と奥行きは会期の正面写真と館内映像611秒の場面から推定。u,v は扉のある壁の左端。
+export const landing={u:34.6,v:-10.246,w:2.56,d:4.62,h:2.83,door:1.29,gate:[.6,1.745]}
+function liftWay(u,v){
+ const x=u-landing.u,z=v-landing.v
+ if(z>landing.d-.28)return x>landing.gate[0]+.24&&x<landing.gate[1]-.22
+ return x>.26&&x<landing.w-.26&&z>.646
+}
 // 前庭の勾配。既設の舗装高と水盤縁の高さに合わせ、劇場側を水平にする。
 export const pathHeight=u=>.012+.104*Math.min(1,Math.max(0,(u+3.06)/15.2))
 export function azFloor(x,z,eye){
@@ -50,6 +58,8 @@ export function azFloor(x,z,eye){
  if(u<=20.48)return v> -8.25&&v< -6.69?.116:false
  if(v>=-.69)return u>33.1&&u<34.82?.116:false
  if(u>37.12||v< -12.86)return false
+ if(Math.abs(u-35.13)<.51&&v> -5.1&&v< -4.4)return false
+ if(u>33.5&&v< -4.82)return liftWay(u,v)?.116:false
  if(u<30.8){
   if(opening(u,v)&&v< -8.42||u>30.1&&v> -7.62&&v< -6.4)return .116
   if(theatreEdge(u,v)<-.265)return .116
@@ -61,8 +71,8 @@ export function azFloor(x,z,eye){
   if(v< -11.78||u>33.26||u<31.19&&(v< -7.55||v> -6.4))return false
   if(v> -5.84&&(u<31.815||u>32.425))return false
  }else{
-  if(u<31.486&&Math.abs(v+1.364)<.528||u<31.25||v< -4.82&&u>32.43||u>36.49)return false
-  if(u>32.24&&u<34.57&&v> -4.668&&v< -3.47||u>35.28&&v< -3.08)return false
+  if(u<31.25||v< -4.82&&u>32.43||u>36.49)return false
+  if(u>32.24&&u<34.57&&v> -4.668&&v< -3.47||u>35.28&&v> -3.9&&v< -2.5)return false
  }
  return .116
 }
@@ -86,20 +96,23 @@ function cafeFloor(u,v){
  for(const [x,z]of stools)if(Math.hypot(u-x,v-z)<.368)return false
  return teaHeight
 }
-// 既存の昇降ボタンを店舗の奥にだけ表示。非公開階を移動先に含めない。
-const cafeUp={az:true,dir:1,label:'3階のカフェへ上がる',to:[28.738,teaHeight,-9.893]}
-const cafeDown={az:true,dir:-1,label:'1階の売店へ下りる',to:[31.534,.116,-2.653]}
+// 昇降ボタンは扉の前にだけ表示。非公開階を移動先に含めない。face は降りた後の向き（u,v）。
+const cafeUp={az:true,dir:1,label:'3階のカフェへ上がる',to:[28.738,teaHeight,-9.893],face:[.308,.951]}
+const cafeDown={az:true,dir:-1,label:'1階の売店へ下りる',to:[landing.u+landing.door,.116,-9.2],face:[0,1]}
+// 到着した階の扉前も乗り場なので、続けて押しても直後には折り返さない。
+let settled=0
 export function cafeLift({x,y,z}){
- if(x<60||x>76||z< -214||z> -198)return
+ if(x<60||x>76||z< -214||z> -195||performance.now()<settled)return
  const u=-(x-69.757835)*.16132155+(z+234.61142)*.98690190
  const v=-(x-69.757835)*.98690190-(z+234.61142)*.16132155
  if(y>7&&y<10&&u>27.86&&u<29.58&&Math.abs(v+9.893)<.761)return cafeDown
- if(y<2.6&&u>31.21&&u<32.92&&Math.abs(v+2.653)<1.095)return cafeUp
+ if(y<2.6&&u>34.8&&u<36.95&&v> -9.7&&v< -8.55)return cafeUp
 }
 export function changeFloor(aim,view,choice){
- const [u,h,v]=choice.to
+ const [u,h,v]=choice.to,[a,b]=choice.face
  aim.base.set(69.757835-.16132155*u-.9869019*v,h+1.67,-234.61142+.9869019*u-.16132155*v)
  view.base.copy(aim.base)
  aim.pitch=view.pitch=0
- aim.yaw=view.yaw=Math.atan2(-.16132155,-.9869019)
+ aim.yaw=view.yaw=Math.atan2(-.16132155*a-.9869019*b,.16132155*b-.9869019*a)
+ settled=performance.now()+650
 }

@@ -38,7 +38,7 @@ function disposeParts(parts){
 // 会場の建物番号に対応する館だけを読み込む。共通棟の各展示は通行域を個別に返す。
 export function hallVisits(groups){
   const active = new Map(), owner = new Map()
-  const approaches=new Map(Object.entries({"STUDIOEAST":"61","STUDIOWEST":"88","NORTHDESK":"1","EASTREST":"0","EASTCLINIC":"0","SEDESK":"55","B25-1":"25","B27-3":"27","B25-3":"25","B44-10":"44","B34-0":"34","B44-4":"44","B0-3":"0"}))
+  const approaches=new Map(Object.entries({"S16":"67","STUDIOEAST":"61","STUDIOWEST":"88","NORTHDESK":"1","EASTREST":"0","EASTCLINIC":"0","SEDESK":"55","B25-1":"25","B27-3":"27","B25-3":"25","B44-10":"44","B34-0":"34","B44-4":"44","B0-3":"0"}))
   let direct
   for (const [key,list] of groups) for (const {code} of list) {
     if (owner.has(code)) throw Error('館内の読込先が重複しています '+code)

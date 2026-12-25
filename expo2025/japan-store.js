@@ -95,12 +95,13 @@ export function japanStore(o,orders=[]){
  function rack(u,t,w,theta){
   const center=q(u,t),p=(x,z)=>step(center,x,z,theta)
   o.box(center,w,.392,.884,1.102,0xe3dfda,0,theta)
-  o.box(p(0,.181),w,.038,1.1,3.189,0xefeae8,0,theta)
-  for(const x of [-.5,0,.5])o.box(p(x*w,0),.031,.384,.933,3.207,0xf4f3f0,3,theta)
+  // 棚の背は天井まで白く、枠も塗装の白。金属の材質では夜に黒く沈むため内装として描く。
+  o.box(p(0,.181),w,.038,1.1,3.424,0xefeae8,0,theta)
+  for(const x of [-.5,0,.5])o.box(p(x*w,0),.031,.384,.933,3.207,0xf4f3f0,0,theta)
   for(let i=0;i<5;i++){
    const y=1.11+i*.414
    o.box(p(0,0),w,.37,y,y+.018,i<4?0xc2ceca:0xe2ebe3,9,theta)
-   o.box(p(0,-.19),w,.02,y,y+.019,0xe8e4df,3,theta)
+   o.box(p(0,-.19),w,.02,y,y+.019,0xe8e4df,0,theta)
    o.panel(p(-w*.49,.153),p(w*.49,.153),y+.047,y+.097,0xb5b3b6,3)
    const n=i===4?4:8
    for(let j=0;j<n;j++){
@@ -247,7 +248,7 @@ export function japanStore(o,orders=[]){
  for(const x of [.932,2.457,3.982,5.507]){
   box(x,4.23,1.51,.093,.741,3.057,0xe9e2d8)
   box(x,4.018,1.51,.424,.744,.919,0xeeeee5)
-  for(const sign of [-1,1])box(x+sign*.751,4.012,.025,.438,.741,3.053,0xe6e6e2,3)
+  for(const sign of [-1,1])box(x+sign*.751,4.012,.025,.438,.741,3.053,0xe6e6e2)
   box(x,3.737,1.39,.082,2.975,3.016,0xfff7e9,5)
   for(let i=0;i<5;i++){
    const h=.921+i*.416

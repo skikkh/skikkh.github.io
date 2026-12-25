@@ -19,7 +19,48 @@ const rooms=[arrival,returning,gallery,luminous]
 const columns=[[351.166,7.763],[356.04,7.238],[359.35,6.84],[362.63,6.7],[351.07,4.02],[350.98,.08],[350.79,-4.07],[350.665,-9.04],[350.42,-14],[350.26,-20.22]]
 for(let i=0;i<4;i++)columns.push([354.91+.35*i,[-9.04,-4.07,.08,4.02][i]])
 const pillars=columns.map(q=>local(...q)),braces=[-.57,3.15,7.13]
-const displays=[[5.57,-8.46,2.74],[5.98,9.08,2.08],[11.67,6.56,2.05],[13.61,-2.08,1.94]]
+// 可能性エリアの芯。協会資料30頁の2階平面を、エスカレーター・仕切り・外壁の芯で u,v に読み替えた。
+// 幕の題名と並びは協会の会期写真（可能性2）、来場記4件、動画の見える順で確かめた。third の題名だけ未確認。
+const sun=[12.3,-2.39,2.15],water=[6.76,8.28,1.95],third=[1.23,9.33,1.85],moon=[4.51,-9.4,3.4,2.5]
+const smooth=(a,b,x)=>{const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t)}
+// 見る人の左手 a から右手 b へ張った面。s は右へ、d は手前へ測る。
+function frame(a,b){
+ const L=Math.hypot(b[0]-a[0],b[1]-a[1]),p=(b[0]-a[0])/L,q=(b[1]-a[1])/L
+ return {L,at:(s,y,d=0)=>[a[0]+p*s-q*d,y,a[1]+q*s+p*d],of:(u,v)=>[(u-a[0])*p+(v-a[1])*q,(v-a[1])*p-(u-a[0])*q]}
+}
+const energy=frame([16.9,6.2],[13,8.95]),paddy=frame([9.485,-10.8],[13.98,-8.61]),wave=frame([11.4,10.37],[7.4,12.357]),wind=frame([3.92,12.74],[2.5,12.825])
+const tide=Array.from({length:13},(_,i)=>[2.55+4.15*i/12,-10.6-.58*(1-(i/6-1)**2)])
+// 吊り糸の幕。at は道のり0〜1の位置、low は床からの裾の高さ。描画と足元で同じ値を使う。
+const ring=(c,from,low,high)=>({
+ at:f=>[c[0]+c[2]*Math.sin(f*2*pi),c[1]+(c[3]??c[2])*Math.cos(f*2*pi)],
+ low:f=>low+(high-low)*smooth(-.35,.78,Math.cos(f*2*pi-from)),length:pi*(c[2]+(c[3]??c[2]))
+})
+function path(points,low){
+ const run=[0]
+ for(let i=1;i<points.length;i++)run.push(run[i-1]+Math.hypot(points[i][0]-points[i-1][0],points[i][1]-points[i-1][1]))
+ const length=run.at(-1),at=f=>{
+  const d=Math.max(0,Math.min(length,f*length));let i=1
+  while(i<run.length-1&&run[i]<d)i++
+  const t=(d-run[i-1])/(run[i]-run[i-1])
+  return [0,1].map(k=>points[i-1][k]+(points[i][k]-points[i-1][k])*t)
+ }
+ return {at,length,low:f=>low(...at(f),f)}
+}
+const corner=(u,v,from)=>Array.from({length:7},(_,i)=>[u+Math.sin(from+i*pi/12),v+Math.cos(from+i*pi/12)])
+const veils={
+ sun:ring(sun,-1.26,.45,2.75),water:ring(water,-2.18,.42,2.9),third:ring(third,pi,.8,2.6),moon:ring(moon,0,1.02,2.55),
+ stomp:path([[-.08,4.28],...corner(4.35,3.28,0),...corner(4.35,-3.28,pi/2),[-.08,-4.28]],(u,v)=>{
+  const front=.75+2.2*Math.min(smooth(3.4,-.4,v),smooth(-3.7,-1.7,v))
+  return .35+(front-.35)*smooth(4.3,5.3,u)
+ }),
+ energy:path([[11.86,.32],[11.22,1.95],[11.07,3.59],[11.31,5.08],[11.78,6.1],[12.27,7.02],[13.25,8.3]],(u,v,f)=>2.75-.4*smooth(0,.45,f)-1.92*smooth(.74,.95,f))
+}
+// 人の背より低い裾だけは体が当たる。
+const hung=[]
+for(const {at,low,length} of Object.values(veils))for(let i=0,n=Math.ceil(length*8);i<=n;i++)if(low(i/n)<1.82)hung.push(at(i/n))
+// 前室。平面の仕切りと左右の戸口、折れ面の映像壁。
+const FOYER=5.2,STAGE=-.19,DOOR=-1.95,folds=[[-7.74,1.84],[-7.74,3.3],[-7.17,4.45],[-6.02,5.08]]
+const totems=[[10.3,7,.12],[14.3,7,-.1],[9.9,10.6,.2]]
 const fences=[]
 const apron=[[350.24,-13.13],[356.36,-13.78],[359.21,-12.2],[365.08,-8.52],[362.96,6.74],[351.2,7.68]].map(q=>local(...q))
 const distance=(x,z,[a,b],[c,d])=>{
@@ -38,6 +79,35 @@ function stair(u,v,[left,right,start,end],ascend){
  if(u<left||u>right||v<start||v>end)return
  if(u<left+.23||u>right-.23)return false
  return F+(H-F)*(ascend?end-v:v-start)/(end-start)
+}
+// 可能性エリアの足元。家具・仕切り・低い裾だけを塞ぎ、体験の立ち位置は一段上げる。
+function gallerySurface(u,v){
+ const box=(a,b,c,d)=>u>a&&u<b&&v>c&&v<d,near=(a,b,r)=>(u-a)**2+(v-b)**2<r*r
+ const side=Math.abs(v)
+ if(u<STAGE+.14&&side<FOYER+.14){
+  // 前室の内側と、その壁の厚み。
+  if(u>STAGE-.16||side>FOYER-.14&&(u<DOOR+.08||u>STAGE-.3))return false
+  for(let k=1;k<folds.length;k++){
+   const [a,b]=folds[k-1],[c,d]=folds[k]
+   if(side>b&&side<=d&&u<a+(c-a)*(side-b)/(d-b)+.2)return false
+  }
+  return H
+ }
+ if(u<STAGE+.14&&v< -FOYER&&(u< -3.5||v< -10.4&&u< -1.98||u+1.98<(-10.45-v)*.77))return false
+ if(u< -5.52&&v>0&&v<7.75)return false
+ if(near(sun[0],sun[1],1.92)||near(water[0],water[1],1.42)||near(third[0],third[1],1.08))return false
+ if(hung.some(([a,b])=>near(a,b,.15)))return false
+ if(tide.some(([a,b])=>near(a,b,.36))||box(2.5,6.75,-12.4,-10.75))return false
+ if(box(-.4,2.95,4.3,5)||box(-.4,2.95,-5.05,-4.3)||box(1,1.85,-5.45,-4.3))return false
+ const [s,d]=energy.of(u,v)
+ if(s>-.3&&s<4.9&&d<.16||s>.05&&s<4.1&&d>2.08&&d<3.3)return false
+ if(box(12.22,17.3,-.02,2.42)&&!box(12,13.98,.74,1.88))return false
+ if(box(7.78,9.24,.24,1.42)||near(8.85,3.12,.72)||near(12.42,-8.17,1.02)||near(11.35,-7.55,.3)||near(12.9,7.47,.34))return false
+ if(box(6.95,8.1,-7.12,-5.78)||box(6.28,7.12,3.97,4.81)||near(8.3,-7.75,.42))return false
+ const [p,q]=paddy.of(u,v),[w,e]=wave.of(u,v),[x,z]=wind.of(u,v)
+ if(p>-.1&&p<2.65&&q<.86||w>0&&w<4.05&&e<.86||x>-.12&&x<1.55&&z<.62)return false
+ if(box(-2.2,.36,-13.4,-11.55)||box(-3.3,-2.42,9.7,13.3))return false
+ return u<4.95&&side<4.2?H+.055:H
 }
 function level(u,v,y){
  const upper=y>(F+H)/2+1.67
@@ -60,18 +130,13 @@ function level(u,v,y){
   if(!inRoom(u,v,a))continue
   for(let j=0;j<a.length;j++)if(!portals[i].includes(j)&&distance(u,v,a[j],a[(j+1)%a.length])<.056)return false
   if(i===0&&u<8&&v>5.44&&v<11.6&&(u<5.9||u>7.46))return false
-  if(i===0&&v>6.72&&v<12.18&&u>9.6&&u<14.4&&Math.abs((u-9)%2-1)<.35&&Math.abs(v-9.07)<.6)return false
+  if(i===0&&totems.some(([a,b])=>(u-a)**2+(v-b)**2<.36))return false
   if(i===1){
-   if(u> -5.15&&v<4.48||u> -8.96&&u< -6.4&&v>3.97&&v<5.6)return false
-   if(v>11.97&&v<13.33&&u<-.25||v>13.8&&u< -1.3||v<8.14&&u> -3.52||u>3.74)return false
-   if((u+.15)**2+(v-10.28)**2<1.23||u< -4.06&&v>8.24&&v<11.8)return false
+   if(u> -5.15&&v<4.48||u> -4.12&&v>4.4&&v<7.16)return false
+   if((u+3.75)**2+(v-11.2)**2<1.3||u<0&&v>14.72+.1585*Math.min(0,u+5.88)||u< -8.36&&v>12.5||distance(u,v,[1.25,9.1],[1.25,10.95])<.02)return false
+   if((u+.15)**2+(v-10.28)**2<1.23)return false
   }
-  if(i===2){
-   if(u>.02&&u<8.44&&v< -10.73||u< -7.36&&v> -5.84&&v< -2.35)return false
-   if(displays.some(([x,z,r])=>(u-x)**2+(v-z)**2<(r+.38)**2))return false
-   if(u>1.33&&u<4.58&&Math.abs(v)<5.24||u>5.9&&u<7.9&&v>2.34&&v<4.32)return false
-   if(u>14.21&&v>-.17&&v<5.3||u> -7.55&&u< -3.5&&Math.abs(v)>6.2)return false
-  }
+  if(i===2)return gallerySurface(u,v)
   if(i===3&&u> -13.58&&u< -10.62&&v>=3.42&&v<11.55)return false
   return upper?H:F
  }
@@ -96,10 +161,12 @@ const mul=(rgb,t)=>rgb.map(c=>c*t)
 // 同じ頂点形式で配光・刷り面・LEDの束をまとめる。写真や外部画像は配信しない。
 function batch(parent,light,name,print){
  const pos=[],col=[],tex=[],idx=[]
+ let turn
+ const place=f=>{turn=f}
  function face(c,v,uv){
   const n=pos.length/3
   v.forEach((p,i)=>{
-   pos.push(...world(...p));col.push(...c);tex.push(...(uv?.[i]||[-1,0]))
+   pos.push(...world(...(turn?turn(p):p)));col.push(...c);tex.push(...(uv?.[i]||[-1,0]))
    if(i>1)idx.push(n,n+i-1,n+i)
   })
  }
@@ -201,20 +268,39 @@ function batch(parent,light,name,print){
      float lightDir=.56+.18*n.y+.105*n.x+.08*n.z;
      float sheen=pow(max(.0,dot(eye,reflect(normalize(vec3(.35,-1.,-.07)),n))),18.);
      vec3 c=col;
-     if(U.x>=0.)c*=texture2D(ePrint,U).rgb;
-     if(U.x< -11.){
+     if(U.x>1.5){
+       // 糸に留めた切り文字。地の白は抜き、字だけを残す。
+       float ink=texture2D(ePrint,U-vec2(2.,0.)).r;
+       if(ink>.76)discard;
+       c=mix(c,vec3(.74,.755,.752),smoothstep(.3,.8,ink));
+     }else if(U.x>=0.)c*=texture2D(ePrint,U).rgb;
+     if(U.x< -12.5){
+       // 「水から、水へ。」の天板。水色の面に白い楕円と淡い点。数値や文は固定しない。
+       vec2 uv=vec2((fract(U.x)-.5)*2.5,U.y);
+       float d=length(uv);
+       c=mix(vec3(.69,.965,.98),vec3(.37,.86,.93),smoothstep(.1,.98,d));
+       c=mix(c,vec3(.93,.99,1.),.8*(1.-smoothstep(.40,.415,d)));
+       c=mix(c,vec3(.52,.84,.9),.5*(1.-smoothstep(.006,.014,abs(d-.365))));
+       for(int i=0;i<8;i++){
+        float a=float(i)*.7854+.3;
+        c=mix(c,vec3(.95,.96,.77),.72*(1.-smoothstep(.052,.066,length(uv-.71*vec2(sin(a),cos(a))))));
+       }
+       lightDir=.94;
+     }else if(U.x< -11.){
        // 写真で見える円卓上の色点。演出の文字や参加者のスコアは固定しない。
        vec2 uv=vec2((fract(U.x)-.5)*2.5,U.y);
        float d=length(uv);
-       c=mix(vec3(.57,.79,.851),vec3(.891,.929,.962),smoothstep(.13,.85,d));
-       c+=.23*exp(-abs(d-.629)*112.);
-       for(int i=0;i<4;i++){
-        float a=float(i)*1.57+time*.26;
-        vec2 p=uv-.419*vec2(sin(a),cos(a));
-        float l=length(p);
-        vec3 ink=i==0||i==2?vec3(.99,.525,.365):vec3(.26,.683,.99);
-        c=mix(c,ink,.87*(1.-smoothstep(.057,.081,l)));
-        c+=vec3(.22)*exp(-abs(l-.097)*110.);
+       // 薄紫の天板の中央に白い円と一重の輪、縁の内側を橙と水色の粒が巡る（エネ9・日記28・報道5）。
+       c=mix(vec3(.66,.655,.925),vec3(.53,.57,.93),smoothstep(.3,1.,d));
+       c=mix(c,vec3(.955,.97,1.),1.-smoothstep(.355,.40,d));
+       c=mix(c,vec3(.70,.70,.86),.75*(1.-smoothstep(.006,.015,abs(d-.29))));
+       for(int i=0;i<8;i++){
+        float a=float(i)*.7854+time*.11;
+        for(int k=0;k<2;k++){
+         float l=length(uv-(.66+.13*float(k))*vec2(sin(a+.2*float(k)),cos(a+.2*float(k))));
+         vec3 ink=(i-2*(i/2))==0?vec3(1.03,.62,.42):vec3(.47,.83,1.04);
+         c=mix(c,ink,.8*(1.-smoothstep(.026,.045,l)));
+        }
        }
        lightDir=.95;
      }else if(eExterior>.5&&U.x< -7.5){
@@ -234,11 +320,11 @@ function batch(parent,light,name,print){
        c=vec3(.571,.557,.532)*(.925+.09*speck+.059*paver-.18*edge);
        c=mix(c,c*vec3(.95,1.,1.12),canopy*.63);
        lightDir=mix(shade,.067+canopy*.379,max(after,night));
-     }else if(eExterior>.5&&U.x>.315&&U.x<.64&&U.y<.415&&U.y>.062&&P.y<2.8){
+     }else if(eExterior>.5&&U.x>.236&&U.x<.4795&&U.y<.5613&&U.y>.2965&&P.y<2.8){
        float ink=smoothstep(.74,.88,c.r);
        float substrate=smoothstep(.545,.634,c.r)*(1.-ink);
        // 磨いた金属の縦の返りと、下の卵形ほど強い芝の映り込み。
-       float brushed=1.09+.13*cos(71.*U.x+U.y*2.3+eye.x*3.)+.07*cos(132.*U.x+eye.z*5.);
+       float brushed=1.09+.13*cos(94.667*U.x+U.y*3.067-.767+eye.x*3.)+.07*cos(176.*U.x+eye.z*5.);
        c*=mix(mix(vec3(.93,1.,.73),vec3(1.),smoothstep(.1,1.35,P.y)),vec3(1.),max(substrate,ink));
        vec3 panel=mix(c*brushed,vec3(.718,.694,.647),substrate);
        c=mix(panel,vec3(.098,.112,.158)*substrate+c*(.024+1.87*ink),max(after,night));
@@ -294,16 +380,25 @@ function batch(parent,light,name,print){
         }
         float floorShadow=smoothstep(349.,353.,P.x)*(1.-smoothstep(7.5,8.3,P.z))*smoothstep(-22.,-9.,P.z)*(1.-smoothstep(361.,364.8,P.x));
         zone=1.27-.38*floorShadow+.11*n.y;
+       }else if(P.y>=4.55&&P.y<8.12&&local.x> -7.92&&local.x< -.2&&abs(local.y)<5.16){
+        // 前室。黒い天井と床に、折れ面の映像だけが返る。
+        float glow=exp(-.42*max(0.,local.x+7.4));
+        lightDir=.55+.36*lightDir;
+        if(P.y<4.6)c+=vec3(.072,.078,.092)*glow*(.45+.55*pow(1.-abs(dot(n,eye)),2.));
+        else c+=vec3(.052,.057,.068)*glow*smoothstep(8.1,5.1,P.y);
        }else if(P.y>=4.55&&local.x> -7.95&&local.y<15.){
         vec2 grid=mod(local+vec2(11.,10.)+1.35,2.7)-1.35;
         float pool=exp(-.75*dot(grid,grid));
         zone=.93+.136*pool+.053*cos(.44*local.x+.28*local.y);
         lightDir=.689+lightDir*.501;
         if(abs(n.y)>.94&&P.y<4.62){
-         float seats=islandShade(local-vec2(5.57,-8.46),2.4)*islandShade(local-vec2(5.98,9.08),1.74);
-         seats*=islandShade(local-vec2(11.67,6.56),1.71)*islandShade(local-vec2(13.61,-2.08),1.6);
-         float plants=baseShade(local-vec2(6.96,3.28),vec2(.6,.47))*baseShade(local-vec2(-5.12,-7.82),vec2(.6,.47));
-         zone*=seats*plants*baseShade(local-vec2(2.96,0.),vec2(1.28,4.5));
+         float seats=islandShade(local-vec2(12.3,-2.39),1.83);
+         vec2 pool2=local-vec2(6.76,8.28),pool3=local-vec2(1.23,9.33);
+         seats*=1.-.3*(1.-smoothstep(.5,1.5,length(pool2)))-.26*(1.-smoothstep(.4,1.15,length(pool3)));
+         float plants=baseShade(local-vec2(8.42,.83),vec2(.54,.42))*baseShade(local-vec2(12.42,-8.17),vec2(.66));
+         plants*=baseShade(local-vec2(8.85,3.12),vec2(.33))*baseShade(local-vec2(7.53,-6.45),vec2(.4,.55));
+         vec2 bench=mat2(-.8173,-.5762,.5762,-.8173)*(local-vec2(13.72,5.48));
+         zone*=seats*plants*baseShade(bench,vec2(1.95,.3))*baseShade(local-vec2(13.24,1.2),vec2(.9,1.1));
          vec2 floorGrid=abs(fract(local/.928)-.5);
          zone*=1.-.061*smoothstep(.493,.5,max(floorGrid.x,floorGrid.y));
          c+=vec3(.128,.119,.106)*(.27+.73*pool)*pow(abs(dot(n,eye)),.38);
@@ -318,8 +413,8 @@ function batch(parent,light,name,print){
         lightDir=.706+.42*lightDir;
         if(P.y<.17){
          zone*=.72+.28*smoothstep(.69,1.16,length(local-vec2(-.15,10.28)));
-         zone*=.65+.35*smoothstep(7.63,8.19,local.y);
-         zone*=baseShade(local-vec2(-4.91,10.03),vec2(.64,1.52));
+         if(local.x<-.1)zone*=1.-.35*smoothstep(14.05,14.62,local.y+.1585*max(0.,-5.88-local.x));
+         zone*=baseShade(local-vec2(-3.75,11.2),vec2(.55))*baseShade(local-vec2(-8.92,13.62),vec2(.4,1.03));
         }else zone*=.73+.27*smoothstep(.08,.46,P.y);
        }else if(P.y<4.55&&local.x>3.6&&local.y<16.){
         zone=.91+.17*cos(3.7*local.y);
@@ -357,12 +452,12 @@ function batch(parent,light,name,print){
   const mesh=new T.Mesh(g,mat);mesh.name='E08 '+name;mesh.userData.group=46;attachDetail(parent,mesh)
   return mesh
  }
- return {face,floor,wall,box,tube,rod,orb,finish,get length(){return idx.length}}
+ return {face,floor,wall,box,tube,rod,orb,finish,place,get length(){return idx.length}}
 }
 
 function artwork(){
  const c=document.createElement('canvas')
- c.width=c.height=1536
+ c.width=c.height=2048
  const a=c.getContext('2d',{alpha:false}),rect={}
  function tile(key,x,y,w,h,bg,draw){
   a.save();a.translate(x,y);a.beginPath();a.rect(0,0,w,h);a.clip()
@@ -371,7 +466,7 @@ function artwork(){
    a.font=weight+' '+size+'px "Hiragino Sans",sans-serif';a.fillStyle=color;a.fillText(s,x,y)
   }
   draw(text,w,h);a.restore()
-  rect[key]=[(x+1)/1536,1-(y+h-1)/1536,(x+w-1)/1536,1-(y+1)/1536]
+  rect[key]=[(x+1)/2048,1-(y+h-1)/2048,(x+w-1)/2048,1-(y+1)/2048]
  }
  tile('技術',0,0,1024,512,'#f5f4f0',(text,w,h)=>{
   const parts=[[0,0,338,184,'宇宙太陽光発電'],[0,184,338,173,'ペロブスカイト','太陽電池'],[0,357,338,155,'マイクロ水力発電'],[338,0,330,350,'風力発電'],[338,350,330,162,'マグマ発電']]
@@ -433,51 +528,54 @@ function artwork(){
    }
   }
  })
- tile('出口',1024,0,512,512,'#eeeee9',(text,w,h)=>{
-  text('人工光合成・CO₂資源化',15,53,16,'#272725',700)
-  text('水素細菌',15,207,19,'#272725',700)
-  text('波力発電',15,367,18,'#272725',700)
-  for(let j=0;j<3;j++){
-   const y=12+j*159
-   a.strokeStyle='#b2b3b2';a.lineWidth=1;a.strokeRect(0,y,327,157)
-   for(let i=0;i<10;i++)for(let k=0;k<35;k++){
-    a.fillStyle='#90928a';a.fillRect(16+k*4,y+54+i*6,k%4?3:2,2.7)
-   }
-   for(let i=0;i<14;i++){
-    const x=238+(i%3-1)*41+(i%2)*8
-    a.fillStyle=['#84b7c0','#afb266','#ebc751','#838c94'][i%4]
-    a.beginPath();a.ellipse(x,y+21+24*Math.floor(i/3),j===1?13:8,6,i*.68,0,pi*2);a.fill()
+ // 出口へ折れる角のソルガムと、最後の挨拶。読めた文だけを入れ、下のタマゴの列は輪郭で置く。
+ tile('結び',1024,0,512,512,'#eff0ee',(text,w,h)=>{
+  a.scale(.79,1)
+  for(let k=0;k<5;k++){
+   const x=66+13*(k-2),t=435-24*(k*2%5),s=k%2?1:-1
+   a.strokeStyle='#58593c';a.lineWidth=3
+   a.beginPath();a.moveTo(x,508);a.quadraticCurveTo(x+s*8,250,x+s*12,508-t);a.stroke()
+   a.fillStyle='#938151';a.beginPath();a.ellipse(x+s*13,496-t,5,30,s*.2,0,pi*2);a.fill()
+   for(let i=0;i<9;i++){
+    const px=x+s*(9-i*.8),py=150+38*i,d=i%2?1:-1
+    a.fillStyle=i%2?'#484b32':'#686d47';a.beginPath();a.moveTo(px,py)
+    a.quadraticCurveTo(px+d*26,py-84,px+d*42,py+4);a.quadraticCurveTo(px+d*30,py-48,px,py);a.fill()
    }
   }
-  for(let k=0;k<5;k++){
-   const x=421+11*(k-2),h=435-35*(k%3),s=k%2?1:-1
-   a.strokeStyle='#58593c';a.lineWidth=3
-   a.beginPath();a.moveTo(x,508);a.quadraticCurveTo(x+s*22,228,x+s*18,508-h);a.stroke()
-   a.fillStyle='#938151'
-   a.beginPath();a.ellipse(x+s*18,499-h,4,33,s*.36,0,pi*2);a.fill()
-   for(let i=0;i<8;i++){
-    const px=x+s*(17-i),py=165+39*i,t=i%2?1:-1
-    a.fillStyle=i%2?'#484b32':'#686d47';a.beginPath();a.moveTo(px,py)
-    a.quadraticCurveTo(px+t*32,py-109,px+t*49,py+2)
-    a.quadraticCurveTo(px+t*38,py-60,px,py);a.fill()
-   }
+  text('さあ、可能性たちと、未来へ。',214,150,23,'#8b8f92',400)
+  text('ご来館ありがとうございました。',318,204,10,'#8b8f92');text('わたしたちは、電気事業連合会です。',318,220,10,'#8b8f92')
+  a.fillStyle='#b9bcbe';for(let i=0;i<7;i++)a.fillRect(318,234+i*8,150-24*(i%3),2)
+  a.strokeStyle='#a9adaf';a.lineWidth=1.6
+  for(const [x,r] of [[236,7],[262,10],[288,8],[318,12],[352,17],[388,11],[424,21],[474,14],[522,30],[584,24]]){
+   const g=a.createRadialGradient(x-r*.4,440-r*.5,1,x,440,r*1.3);g.addColorStop(0,'#f4f4f2');g.addColorStop(1,'#c3c6c6')
+   a.fillStyle=g;a.beginPath();a.ellipse(x,446-r*.86,r*1.12,r*.86,r%3*.3-.2,0,2*pi);a.fill();a.stroke()
   }
  })
- tile('街',0,512,768,384,'#8cafd5',(text,w,h)=>{
-  for(let j=0;j<22;j++){
-   const x=j*37,h=66+(j*67%155)
-   a.fillStyle=['#bed2e4','#e4d6c3','#acaab4'][j%3];a.fillRect(x,316-h,37,h)
-   for(let r=0;r<h-10;r+=17)for(let k=0;k<3;k++){
-    a.fillStyle=(r+k+j)%7<3?'#ffe4a1':'#708fbc';a.fillRect(x+3+k*11,320-h+r,6,9)
+ tile('街',0,512,768,384,'#8088c4',(text,w)=>{
+  a.scale(1,1.23);const h=313,sky=a.createLinearGradient(0,0,0,220)
+  sky.addColorStop(0,'#6a72b4');sky.addColorStop(1,'#b4bdec');a.fillStyle=sky;a.fillRect(0,0,w,h)
+  for(let j=0;j<16;j++){a.fillStyle=j%2?'#5d649e':'#666eab';a.beginPath();a.arc(52*j,2+(j*37)%9,24+j%4*5,0,2*pi);a.fill()}
+  for(let row=0;row<2;row++)for(let j=0;j<20;j++){
+   const x=j*39+row*17-10,near=Math.min(1,Math.abs(x+18-384)/330),y=70+(j*67+row*41)%64*(row?.6:1)+(1-near)*62+row*30
+   if(Math.abs(x+18-384)<62)continue
+   a.fillStyle=row?['#dfe4f8','#c4cdef','#d3d9f4'][j%3]:['#a9b2de','#b7bfe6','#9fa9d8'][j%3];a.fillRect(x,y,35,206-y)
+   for(let r=0;r*12<190-y;r++)for(let k=0;k<4;k++){
+    a.fillStyle=(r*5+k*3+j*7)%5<2?'#ffdca6':row?'#9da8d8':'#8791c6';a.fillRect(x+4+k*7.6,y+6+r*12,4.6,7)
    }
   }
-  a.fillStyle='#dfdfdf';a.fillRect(0,308,w,76)
-  for(let i=0;i<5;i++)a.fillStyle='#f6f6f6',a.fillRect(0,315+i*14,w,5)
-  a.fillStyle='#45475f';a.beginPath();a.ellipse(376,154,74,92,0,0,pi*2);a.fill()
-  a.strokeStyle='#db6d6e';a.lineWidth=7;a.stroke()
-  a.beginPath();a.ellipse(376,167,71,21,.34,0,pi*2);a.stroke()
-  for(let j=0;j<11;j++){
-   a.fillStyle='#a9c8dd';a.beginPath();a.arc(68*j,31+(j*83)%36,21+j%4*6,0,pi*2);a.fill()
+  a.fillStyle='#e9ecfa';a.beginPath();a.moveTo(0,206);a.lineTo(w,206);a.lineTo(w,h);a.lineTo(0,h);a.fill()
+  for(const [x,y,r] of [[40,214,20],[74,218,15],[262,208,13],[506,208,13],[694,218,16],[730,214,21]]){
+   a.fillStyle='#8a93c4';a.beginPath();a.arc(x,y-r*.7,r,0,2*pi);a.fill();a.fillRect(x-2,y,4,r*.8)
+  }
+  for(let r=0;r<5;r++)for(let k=0;k<6;k++){
+   const y=214+r*17+r*r*2,s=1+r*.42
+   a.fillStyle=(r*3+k*5)%7<2?'#d99a6b':'#8d8fb5';a.beginPath();a.ellipse(384+(k-2.5)*44*s,y,12*s,3.6*s,0,0,2*pi);a.fill()
+  }
+  const egg=t=>[384+(43+4*Math.sin(t))*Math.cos(t),140+58*Math.sin(t)]
+  a.beginPath();for(let i=0;i<=40;i++)a.lineTo(...egg(i*pi/20));a.fillStyle='#34345a';a.fill()
+  a.strokeStyle='#f07d52';a.lineWidth=2.6;a.stroke()
+  for(const line of [[[351,108],[371,98],[398,103],[414,120]],[[371,98],[378,82]],[[398,103],[404,90]],[[351,108],[354,136],[377,148],[402,140],[414,120]],[[354,136],[343,150]],[[377,148],[374,176],[395,188],[417,170],[402,140]],[[374,176],[352,182]],[[417,170],[428,156]]]){
+   a.beginPath();line.forEach(([x,y])=>a.lineTo(x,y));a.stroke()
   }
  })
  tile('返却',768,512,512,384,'#fff',(text,w,h)=>{
@@ -511,27 +609,213 @@ function artwork(){
    a.fillStyle='#aea9a1';a.fillRect(12,y-27,226,1)
   })
  })
- const labels=['ぎゅっと太陽','エネルギーの飛ぶ先は','水から、水へ。','土の中のひみつ','届いた！']
- for(let j=0;j<labels.length;j++)tile('縦'+j,j*96,900,96,628,'#ececeb',text=>{
-  Array.from(labels[j]).forEach((s,i)=>text(s,14,64+i*60,58))
+ // 縦書き。長音は縦に寝かせ、句読点と小さい仮名は升の右上へ寄せる。英字は時計回りに倒して上から読む。
+ const column=(s,x,y,size,step=size*1.04,color='#111',weight=300)=>Array.from(s).forEach((l,i)=>{
+  a.save();a.translate(x,y+step*i+size*.5)
+  a.font=weight+' '+size+'px "Hiragino Sans",sans-serif';a.fillStyle=color
+  if(l==='ー')a.rotate(pi/2)
+  const d='、。'.includes(l)?.6:'っゅ'.includes(l)?.08:0
+  a.fillText(l,size*(d-.5),size*(.37-d));a.restore()
  })
- tile('館名',484,900,496,536,'#b6b6b1',text=>{
+ const down=(s,x,y,size,color='#111',weight=500)=>{
+  a.save();a.translate(x,y);a.rotate(pi/2);a.font=weight+' '+size+'px "Hiragino Sans",sans-serif';a.fillStyle=color;a.fillText(s,0,0);a.restore()
+ }
+ // 糸に留めた題名。白地は配色側で抜く。
+ tile('題太陽',1536,0,336,290,'#fff',()=>{
+  column('ぎゅ',302,8,46,42);column('ぎゅ',222,14,66,60);column('っと',216,142,50,50)
+  column('太陽',112,58,104,104)
+  down('Like the Sun,',30,6,20);down('Squeeeeeeze! Power!',6,34,21)
+ })
+ tile('題水',1872,0,176,250,'#fff',()=>{
+  column('水から、',132,6,56,57);column('水へ。',68,74,56,57);down('From H₂O to H₂O',10,30,17)
+ })
+ tile('題先',1536,290,190,290,'#fff',()=>{
+  column('エネルギーの',150,6,42,43);column('飛ぶ先は',86,44,58,60);down('Soaring Energy',12,14,19)
+ })
+ tile('題ドタ',1726,290,190,330,'#fff',()=>{
+  column('みんなで',148,6,60,64);column('ドタ',98,48,54,54);column('バタ！',74,150,54,54);down('Time to Cause a Commotion!',10,40,18)
+ })
+ tile('題届け',1916,290,132,330,'#fff',()=>{
+  column('届け！',84,6,92,106,'#111',400);down('Lift off!',8,86,28,'#111',600)
+ })
+ tile('題月',1536,580,180,300,'#fff',()=>{
+  column('月と海の',132,6,54,56);column('ものがたり',72,54,46,47);down('A Tale of the Moon and Sea',8,8,18)
+ })
+ tile('題濃',1716,620,110,300,'#fff',()=>{column('コンクリート',78,8,38,38);column('蓄電',32,190,38,39)})
+ tile('題土',1826,620,44,300,'#fff',()=>column('土の中のひみつ',22,6,38,41))
+ tile('題痺',1870,620,46,230,'#fff',()=>column('シビれます',23,6,40,43))
+ tile('題着',1916,620,60,250,'#fff',()=>column('届いた！',30,6,54,58))
+ tile('題田',1976,620,44,330,'#fff',()=>column('田んぼに育つのは？',22,4,34,35.5))
+ tile('番号',1536,960,512,64,'#54565b',text=>{
+  for(let k=0;k<8;k++){
+   a.strokeStyle='#eceae4';a.lineWidth=5;a.beginPath();a.arc(32+64*k,32,28,0,2*pi);a.stroke()
+   text(String(k+1),24+64*k,42,27,'#eceae4',500)
+  }
+ })
+ tile('昇降',1536,1024,360,70,'#7d8a9b',text=>{
+  text('可能性のエレベーター',68,31,22,'#fff',500);text('Elevator of Possibilities',112,50,11,'#fff',500)
+ })
+ tile('のれん',1896,1024,120,70,'#1a1c4c',text=>text('Udon Noodles',13,60,15,'#e9e8f1',300))
+ // 月と海の待機画面。空・雲・波の色分けと、表示板の文だけ。残り時間は固定しない。
+ tile('月海',1536,1094,512,270,'#5b55c9',(text,w,h)=>{
+  const sky=a.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#5048bd');sky.addColorStop(1,'#7d78e2')
+  a.fillStyle=sky;a.fillRect(0,0,w,h)
+  for(let j=0;j<26;j++){a.fillStyle='#d9d6ff';a.fillRect((j*149)%w,(j*61)%150,2,2)}
+  const swell=(y,rise,color,edge)=>{
+   a.fillStyle=color;a.strokeStyle=edge;a.lineWidth=2;a.beginPath();a.moveTo(-4,h+4)
+   for(let x=-4;x<=w+4;x+=8)a.lineTo(x,y+rise*Math.cos((x-w/2)/w*2*pi)+5*Math.sin(x*.037+y))
+   a.lineTo(w+4,h+4);a.fill();a.stroke()
+  }
+  a.strokeStyle='#8fb4f6';a.lineWidth=2
+  for(const [x,y,r] of [[34,196,46],[466,206,52],[418,214,34]]){a.fillStyle='#7ba5ee';a.beginPath();a.arc(x,y,r,0,2*pi);a.fill();a.stroke()}
+  for(const [x,y] of [[384,54],[478,48],[482,84]]){
+   a.fillStyle='#5a49dd';for(const [k,r] of [[-14,9],[0,14],[15,10]]){a.beginPath();a.arc(x+k,y-(k?0:5),r,0,2*pi);a.fill();a.stroke()}
+  }
+  swell(212,14,'#4a44c4','#93b7fa');swell(232,11,'#6f9cf0','#a6c6ff')
+  a.fillStyle='#4b476d';a.fillRect(140,56,232,136)
+  a.strokeStyle='#dcdaf0';a.lineWidth=2.5
+  a.beginPath();a.ellipse(256,92,5,9,0,0,2*pi);a.stroke();a.strokeRect(246,107,20,8)
+  text('まもなく始まります。',204,144,11,'#fff',500);text('青いエリアの中でお待ちください',174,160,11,'#fff',500)
+  text('The experience will begin shortly.',188,174,7.5,'#fff')
+  text('Please wait within the blue shapes on the floor.',164,184,7.5,'#fff')
+ })
+ tile('緑虫',1536,1364,200,172,'#3d4146',text=>{
+  a.fillStyle='#dfe4e6';for(const [x,y] of [[24,14],[128,8],[176,150],[60,160]]){a.beginPath();a.arc(x,y,22,0,2*pi);a.fill()}
+  a.fillStyle='#eef1f1';a.fillRect(70,46,108,52)
+  text('ミドリムシ',86,70,15,'#2f3337',600);text('Euglena',110,81,7,'#2f3337')
+  a.fillStyle='#8b9094';a.fillRect(84,87,80,2.4)
+  a.fillStyle='#c5cacc';a.fillRect(46,118,114,3.2);a.fillRect(46,127,96,2)
+ })
+ // 波の絵の壁は図柄を写さず、離れて見た地の黄土と藍の量だけを置く。
+ tile('波',1736,1364,312,92,'#e9dfc0',(text,w,h)=>{
+  const g=a.createRadialGradient(150,20,4,150,30,150);g.addColorStop(0,'#fffdf0');g.addColorStop(1,'#dccb98')
+  a.fillStyle=g;a.fillRect(0,0,w,h)
+  for(let j=0;j<14;j++){
+   const x=6+j*22,k=Math.abs(j-7)/7
+   a.fillStyle=['#35539a','#7f97c0','#f0ecdd'][j%3];a.beginPath();a.ellipse(x,86-18*k,24,8+9*k,(j-7)*.05,0,2*pi);a.fill()
+  }
+ })
+ tile('風',1736,1456,120,80,'#5fc3d6',()=>{
+  a.fillStyle='#eef7f8';for(const [x,y,r] of [[92,64,8],[102,60,11],[111,66,7]]){a.beginPath();a.arc(x,y,r,0,2*pi);a.fill()}
+  a.fillRect(38.5,38,3,42);a.translate(40,36)
+  for(let k=0;k<3;k++){a.beginPath();a.ellipse(0,-15,2.4,16,.1,0,2*pi);a.fill();a.rotate(2*pi/3)}
+ })
+ tile('植物',1856,1456,110,80,'#8d9298',text=>{
+  text('植物発電',10,19,11,'#23262a',700)
+  a.fillStyle='#e6e8e8';a.fillRect(8,30,94,20)
+  a.fillStyle='#5a5e62';for(let k=0;k<3;k++)a.fillRect(12,33+k*5.5,82-14*(k%2),2)
+  for(let k=0;k<4;k++)a.fillRect(10,56+k*5,88-9*(k%3),1.4)
+ })
+ // 「エネルギーの飛ぶ先は」の投影。白く縁取った島と、上に並ぶ五席分の得点枠。点数は固定しない。
+ tile('先',0,900,480,280,'#6d6b9c',(text,w,h)=>{
+  const g=a.createLinearGradient(0,0,0,h);g.addColorStop(0,'#77759f');g.addColorStop(1,'#5f5c9c')
+  a.fillStyle=g;a.fillRect(0,0,w,h)
+  a.beginPath()
+  for(let i=0;i<=48;i++){
+   const t=i*pi/24,r=1+.055*Math.sin(3*t+.7)+.04*Math.cos(5*t)
+   a.lineTo(240+196*r*Math.cos(t),184+84*r*Math.sin(t))
+  }
+  a.fillStyle='#8583b0';a.fill();a.strokeStyle='#d6e0fb';a.lineWidth=5;a.stroke()
+  a.fillStyle='#4f4d76';a.beginPath();a.ellipse(240,186,128,46,0,0,2*pi);a.fill()
+  ;['#ef7bb0','#f0a63c','#eade4c','#a6dc4c','#6fd0ea'].forEach((color,k)=>{
+   const x=36+84*k
+   a.fillStyle='#504d74';a.beginPath();a.arc(x+10,30,11,pi/2,pi*1.5);a.arc(x+62,30,11,-pi/2,pi/2);a.fill()
+   a.strokeStyle='#e9e8f4';a.lineWidth=1.6;a.stroke()
+   a.fillStyle=color;a.beginPath();a.ellipse(x+13,30,5.5,7,0,0,2*pi);a.fill()
+   a.beginPath();a.ellipse(70+86*k,164+34*((k*2)%3-1),9,11,0,0,2*pi);a.fill()
+  })
+ })
+ const plate=(key,x,y,w,h,ground,metals,rim,ink)=>tile(key,x,y,w,h,ground,text=>{
   // 実写エネ16を板の正面へ起こした画像(400px/m)の座標。卵形は中心・半径・下ぶくれの度合い。
-  a.scale(.4351,.6256);a.translate(-8,-16)
+  a.scale(w*.4351/496,h*.6256/536);a.translate(-8,-16)
   const egg=(x,y,w,h,fat=.07)=>{
    const metal=a.createLinearGradient(x-w,y,x+w,y+h*.1)
-   for(const [t,c] of [[0,'#6f6356'],[.27,'#7b6e5f'],[.45,'#8a7e6d'],[.61,'#7d7061'],[1,'#685c50']])metal.addColorStop(t,c)
+   for(const [t,c] of [0,.27,.45,.61,1].map((q,i)=>[q,metals[i]]))metal.addColorStop(t,c)
    a.beginPath()
    for(let i=0;i<=48;i++){
     const q=i/24*pi,s=Math.sin(q);a.lineTo(x+w*Math.cos(q)*(1+fat*s),y+h*s)
    }
-   a.fillStyle=metal;a.fill();a.strokeStyle='#c3beb4';a.lineWidth=2.6;a.stroke()
+   a.fillStyle=metal;a.fill();a.strokeStyle=rim;a.lineWidth=2.6;a.stroke()
   }
   for(const e of [[928,405,52,35,.03],[704,262,32,40],[573,386,48,40],[745,555,52,50],[708,652,25,26],[312,568,51,47],[337,620,21,39],
    [803,185,69,81,.1],[835,322,102,71,.02],[825,474,82,82,.06],[881,593,68,72,.07],[826,722,38,29,.02],
    [628,291,87,73,.08],[628,434,98,70,.05],[639,573,93,75,.02],[645,710,75,67,.03],
    [416,260,78,86,.1],[432,378,79,62,.03],[415,492,99,76,.08],[423,616,75,74,.06],[438,752,114,73,.05],[495,818,32,29,.03]])egg(...e)
-  for(const [s,x,y,size] of [['電',799,190,108],['力',806,326,104],['館',818,464,108],['可',618,306,104],['能',625,438,106],['性',629,578,106],['の',637,703,110],['タ',425,270,104],['マ',426,390,102],['ゴ',432,495,104],['た',430,616,104],['ち',432,748,108]])text(s,x-size/2,y+size*.36,size,'#fff',200)
+  for(const [s,x,y,size] of [['電',799,190,108],['力',806,326,104],['館',818,464,108],['可',618,306,104],['能',625,438,106],['性',629,578,106],['の',637,703,110],['タ',425,270,104],['マ',426,390,102],['ゴ',432,495,104],['た',430,616,104],['ち',432,748,108]])text(s,x-size/2,y+size*.36,size,ink,200)
+ })
+ plate('館名',484,900,496,536,'#b6b6b1',['#6f6356','#7b6e5f','#8a7e6d','#7d7061','#685c50'],'#c3beb4','#fff')
+ // 返却棚の上の標、受け取り前の案内画面、入口の壁に光る館名。
+ tile('返却標',988,1116,240,163,'#fff',text=>{
+  a.strokeStyle='#111';a.lineWidth=4;a.lineCap='round'
+  a.beginPath();a.ellipse(120,66,13,19,0,0,2*pi);a.stroke()
+  a.beginPath();a.moveTo(98,34);a.quadraticCurveTo(108,22,121,25);a.quadraticCurveTo(132,28,143,24);a.stroke()
+  a.beginPath();a.moveTo(103,41);a.quadraticCurveTo(116,34,131,38);a.stroke()
+  text('可能性のタマゴ返却',44,113,17,'#111',600);text('Return your Egg of Possibilities',35,132,10.5,'#111',500)
+ })
+ tile('案内画面',1232,1116,200,112,'#eceded',text=>{
+  const g=a.createRadialGradient(42,48,3,50,58,38);g.addColorStop(0,'#f6f7f6');g.addColorStop(1,'#a7abac')
+  a.fillStyle='#e0c93a';a.beginPath();a.ellipse(50,88,28,6,0,0,2*pi);a.fill()
+  a.fillStyle=g;a.beginPath();a.ellipse(50,60,22,28,0,0,2*pi);a.fill()
+  text('可能性',108,52,18,'#55595c',500)
+  a.fillStyle='#a5a9ab';for(const [x,y,w] of [[100,26,66],[104,64,58],[96,76,78],[100,84,70]])a.fillRect(x,y,w,3)
+ })
+ plate('館灯',128,1180,350,348,'#010102',['#c3c8c0','#7f857e','#5e645d','#7f857e','#c3c8c0'],'#f0f3ec','#f4f7f0')
+ // 1階の解説壁。会期の写真で読めた題と見出しだけを文字にし、説明文は行の濃さで置く。図は形を単純にした。
+ const body=(x,y,w,n,gap=6)=>{
+  for(let i=0;i<n;i++)for(let k=0;k*4.2<w*(i===n-1?.6:1);k++){a.fillStyle='#8c8f8e';a.fillRect(x+4.2*k,y+gap*i,k%5?3:2,2.6)}
+ }
+ const balloon=(x,y,w)=>{a.fillStyle='#ecdc4f';a.beginPath();a.ellipse(x,y,w,w*.42,-.12,0,2*pi);a.fill();a.fillStyle='#6b6430';for(const d of [-2,2])a.fillRect(x-w*.55,y+d,w*1.1,1.4)}
+ const ball=(x,y,r,c)=>{a.fillStyle=c;a.beginPath();a.arc(x,y,r,0,2*pi);a.fill()}
+ const cell=(text,x,y,w,h,lead,title,size=22,more)=>{
+  a.strokeStyle='#a6a8a7';a.lineWidth=1;a.strokeRect(x,y,w,h)
+  text(lead,x+12,y+24,10,'#313235',500);text(title,x+12,y+26+size,size,'#242629',700)
+  if(more)text(more,x+12,y+28+size*2.05,size,'#242629',700)
+ }
+ tile('技術2',0,1536,1400,512,'#f4f4f1',text=>{
+  cell(text,0,0,402,284,'お月さまが発電をお手伝い!?','潮流発電',30);text('Tidal Power Generation',12,76,11)
+  a.fillStyle='#c9cfea';a.beginPath();a.ellipse(318,142,72,128,0,0,2*pi);a.fill();ball(318,48,19,'#ecd98a')
+  a.fillStyle='#5b83c9';a.beginPath();a.ellipse(318,176,56,68,0,0,2*pi);a.fill();ball(318,176,42,'#eef2f6')
+  a.strokeStyle='#8ba0c4';a.lineWidth=1.4;for(const [x,y,r] of [[302,164,15],[331,186,17],[318,204,9]]){a.beginPath();a.arc(x,y,r,0,2*pi);a.stroke()}
+  a.fillStyle='#fff';a.beginPath();a.moveTo(318,76);a.lineTo(334,100);a.lineTo(302,100);a.fill();balloon(366,96,24);body(12,96,212,22)
+  cell(text,0,284,402,228,'人類の知恵は、太陽をつくり出せるか!?','核融合',32);text('Nuclear Fusion',12,366,11);body(12,384,170,18)
+  a.strokeStyle='#a9a99b';a.lineWidth=5;for(let k=0;k<12;k++){const t=k*pi/6+.12;a.beginPath();a.moveTo(296+16*Math.cos(t),392+16*Math.sin(t));a.lineTo(296+76*Math.cos(t),392+76*Math.sin(t));a.stroke();ball(296+76*Math.cos(t),392+76*Math.sin(t),6,'#c3c3b4')}
+  ball(296,392,16,'#26334e');balloon(366,476,26)
+  cell(text,402,0,262,284,'波の動きからエネルギーを取り出せ!','波力発電',28);text('Wave Power Generation',414,74,11)
+  for(let k=0;k<4;k++){const x=446+66*(k%2),y=126+72*(k>>1);ball(x,y,25,'#d8e6d6');a.strokeStyle='#5d9a86';a.lineWidth=3;a.beginPath();for(let i=0;i<=12;i++)a.lineTo(x-20+i*3.3,y+6*Math.sin(i*1.1+k));a.stroke();ball(x+4,y-8,5,'#e29a4c')}
+  a.fillStyle='#e8a24c';a.fillRect(566,146,38,30);body(566,92,84,7);balloon(620,214,22);body(566,240,84,5)
+  cell(text,664,0,210,284,'つめた〜い海の底から水をくみ上げると…','海洋温度差',24,'発電');body(676,104,92,20)
+  a.fillStyle='#a9c3e6';a.fillRect(780,92,82,178);a.fillStyle='#7d9fd4';a.fillRect(780,190,82,80);a.strokeStyle='#e0853f';a.lineWidth=5;a.beginPath();a.moveTo(796,258);a.lineTo(796,72);a.lineTo(838,72);a.lineTo(838,128);a.stroke()
+  text('20-30℃',812,150,10,'#c8472e',700);text('5-9℃',818,250,10,'#28559e',700)
+  cell(text,874,0,262,284,'','直流送電',28);body(886,92,104,12);a.strokeStyle='#e4b53d';a.lineWidth=3
+  a.beginPath();a.moveTo(1010,120);a.lineTo(1118,120);a.stroke();a.strokeStyle='#6aa2cf';a.beginPath();for(let i=0;i<=24;i++)a.lineTo(1010+i*4.5,154+12*Math.sin(i*.8));a.stroke()
+  a.fillStyle='#bcd0e8';a.fillRect(1006,194,116,76);a.strokeStyle='#7f8c99';a.lineWidth=2;for(const x of [1026,1064,1102]){a.beginPath();a.moveTo(x,250);a.lineTo(x,206);a.moveTo(x-10,214);a.lineTo(x+10,214);a.stroke()}body(886,186,104,13);balloon(974,176,20)
+  cell(text,1136,0,264,284,'','無線給電',28);body(1148,84,116,28);a.fillStyle='#22252b';a.fillRect(1290,84,84,62);a.strokeStyle='#e4b53d';a.lineWidth=2.5;for(const r of [12,22,32]){a.beginPath();a.arc(1332,232,r,-2.4,-.7);a.stroke()}a.fillStyle='#9aa2a8';a.fillRect(1312,234,40,8);balloon(1356,184,20)
+  cell(text,402,284,196,228,'魚の「ビリッ」でひらめいた!','シビレエイ',25);text('Electric Ray',414,358,11)
+  a.fillStyle='#9a4c22';a.beginPath();a.ellipse(486,416,46,38,-.5,0,2*pi);a.fill();a.beginPath();a.moveTo(456,438);a.quadraticCurveTo(440,470,424,476);a.quadraticCurveTo(446,464,470,448);a.fill();body(542,376,46,16);body(414,488,120,3);balloon(560,356,20)
+  cell(text,598,284,262,228,'「熱」をあつめてはこぶ、縁の下の力持ち!','ヒートポンプ',25);text('Heat Pumps',610,358,11);body(610,374,112,20)
+  a.strokeStyle='#dd6a4a';a.lineWidth=6;a.beginPath();a.moveTo(746,440);a.lineTo(746,384);a.lineTo(838,384);a.stroke();a.strokeStyle='#5b86c4';a.beginPath();a.moveTo(838,384);a.lineTo(838,470);a.lineTo(746,470);a.lineTo(746,440);a.stroke();a.fillStyle='#ecd38e';a.fillRect(770,404,46,42);balloon(812,350,22)
+  cell(text,860,284,210,228,'「熱」をすてるなんて、もったいない!!','排熱利用',25);body(872,350,96,24)
+  a.strokeStyle='#d8583a';a.lineWidth=3;for(let k=0;k<4;k++){a.beginPath();for(let i=0;i<=10;i++)a.lineTo(988+18*k+4*Math.sin(i),440-i*7);a.stroke()}a.fillStyle='#86ab6a';a.fillRect(978,452,80,22);balloon(1026,352,20)
+  cell(text,1070,284,176,228,'','温度差発電',25);body(1082,344,86,26);a.fillStyle='#dfe3e6';a.fillRect(1184,350,46,60);a.strokeStyle='#7f8c99';a.strokeRect(1184,350,46,60);ball(1206,456,20,'#e2a04d');balloon(1204,430,18)
+  cell(text,1246,284,154,110,'','透明太陽電池',20);body(1258,340,70,7);a.fillStyle='#cfe0e4';a.fillRect(1346,332,38,48)
+  cell(text,1246,394,154,118,'','コンクリート',20,'電池');body(1258,468,70,6);a.fillStyle='#8b8a86';a.fillRect(1340,440,46,54)
+ })
+ tile('技術3',1400,1536,640,512,'#f4f4f1',text=>{
+  a.scale(.765,1)
+  cell(text,0,0,386,240,'エネルギー技術大集合でめざせ、ゼロ!','ZEB',36);text('Net Zero Energy Building',94,60,12);body(12,86,150,22)
+  a.fillStyle='#cfd8dd';a.beginPath();a.moveTo(186,160);a.lineTo(238,136);a.lineTo(288,158);a.lineTo(236,186);a.fill();a.fillStyle='#e9e3d2';a.fillRect(196,164,82,42);a.strokeStyle='#7f8c99';a.lineWidth=1.4;for(let k=0;k<3;k++)a.strokeRect(196,164+14*k,82,14)
+  a.strokeStyle='#e8c92f';a.lineWidth=11;a.beginPath();a.ellipse(344,172,17,27,0,0,2*pi);a.stroke();ball(306,166,5,'#e29a4c');ball(306,184,5,'#6fb2a4');balloon(338,100,26)
+  cell(text,0,240,386,272,'ふんだり、まげたり、ゆらしたり','振動力発電',30);body(12,318,146,28)
+  // 踏む人の図は人物を描かず、足跡と床の発電板だけにする。
+  a.fillStyle='#d9c79c';a.fillRect(184,440,184,20);a.fillStyle='#a58b55';for(let k=0;k<5;k++)a.fillRect(190+36*k,460,28,7)
+  a.fillStyle='#5d7f8f';for(let k=0;k<4;k++){a.beginPath();a.ellipse(206+44*k,424-12*(k%2),8,15,.2,0,2*pi);a.fill()}balloon(330,372,28)
+  cell(text,386,0,450,150,'','人工光合成・CO₂資源化',27);body(398,64,206,13);cell(text,386,150,450,140,'','水素細菌',27);body(398,214,206,12)
+  for(let k=0;k<14;k++)ball(652+(k*97)%160,34+(k*41)%98,6+k%4*2,['#84b7c0','#afb266','#ebc751','#838c94'][k%4])
+  for(let k=0;k<11;k++){a.fillStyle=['#7fb0a0','#c4b34c','#93a4ae'][k%3];a.beginPath();a.ellipse(652+(k*101)%164,184+(k*37)%88,15,7,k*.7,0,2*pi);a.fill()}
+  balloon(780,132,26);balloon(792,272,24)
+  cell(text,386,290,198,222,'','音力発電',27);body(398,356,172,16);a.strokeStyle='#7a9fb8';a.lineWidth=3;for(const r of [10,20,30]){a.beginPath();a.arc(470,490,r,-2.5,-.6);a.stroke()}
+  cell(text,584,290,252,222,'','ミドリムシ',27);body(596,356,220,11)
+  for(let k=0;k<6;k++){a.fillStyle=k%2?'#7d9a3f':'#9cb35a';a.beginPath();a.ellipse(622+36*k,452+16*(k%2),19,8,.3-k*.2,0,2*pi);a.fill()}balloon(796,488,24)
  })
  tile('景色',988,900,544,215,'#8caccb',(text,w,h)=>{
   const sky=a.createLinearGradient(0,0,0,h)
@@ -547,24 +831,9 @@ function artwork(){
   a.fillStyle='#454e62';a.fillRect(295,153,202,31)
   for(let j=0;j<16;j++){a.fillStyle='#f6d9a4';a.fillRect(298+12*j,159,6,13)}
  })
- tile('風景',988,1116,544,163,'#c5d7ec',(text,w,h)=>{
-  a.fillStyle='#b5ddac';a.fillRect(0,93,w,70)
-  for(let j=0;j<17;j++){
-   const x=35*j
-   a.fillStyle='#bdd2df';a.fillRect(x,79-(j*31)%39,33,38+(j*31)%39)
-   for(let i=0;i<3;i++){a.fillStyle='#f7edc7';a.fillRect(x+5+8*i,86,4,12)}
-  }
-  for(let k=0;k<3;k++){
-   const x=55+k*194
-   a.save();a.translate(x,44)
-   a.fillStyle='#fff';a.fillRect(-2,0,4,78)
-   for(let j=0;j<3;j++){a.rotate(2*pi/3);a.beginPath();a.ellipse(0,-18,3,20,.111,0,2*pi);a.fill()}
-   a.restore()
-  }
- })
- for(const wide of [false,true])tile(wide?'球横':'球',wide?1064:988,1282,wide?466:72,247,'#f6f6f6',(text,w,h)=>{
+ tile('球横',1064,1282,466,247,'#f6f6f6',(text,w,h)=>{
   for(let j=1;j<=12;j++){
-   const x=(j*179)%(w-4),y=(j*89)%244,r=wide?9+j*1.57:3+j*.69
+   const x=(j*179)%(w-4),y=(j*89)%244,r=9+j*1.57
    const g=a.createRadialGradient(x-r*.42,y-r*.32,r*.1,x,y,r)
    g.addColorStop(0,'#e5e6ef');g.addColorStop(.42,['#b9a0ff','#ffce51','#71cac5','#70bdf9'][j%4]);g.addColorStop(1,['#45238d','#ef5a56','#4087a2','#3543a6'][j%4])
    a.fillStyle=g;a.beginPath();a.arc(x,y,r,0,2*pi);a.fill()
@@ -575,8 +844,8 @@ function artwork(){
    }
   }
  })
- tile('流れ',488,1439,97,93,'#eeefed',text=>{
-  for(const [k,line] of ['流れを','発見！'].entries())Array.from(line).forEach((l,i)=>text(l,56-31*k,25+28*i,25,'#43464a',300))
+ tile('題流',0,1180,120,180,'#fff',()=>{
+  column('流れを',92,6,42,43);column('発見！',50,42,42,43);down('Found the Flow!',12,12,16)
  })
  tile('表示',590,1439,155,93,'#1471c9',()=>{
   for(let j=0;j<24;j++){
@@ -596,12 +865,68 @@ function artwork(){
  return {map,rect}
 }
 
-function envelope(b){
+// 2階の天井面。床の多角形を三角に割り、外周へ向けて下がる高さをその中で補間する。
+const skyParts=T.ShapeUtils.triangulateShape(gallery.map(([x,z])=>new T.Vector2(x,z)),[])
+function gallerySky(u,v){
+ const h=x=>Math.min(8.88,7.46+Math.max(0,18.88-x)*.226)
+ for(const [a,b,c] of skyParts){
+  const [x,z]=gallery[a],[i,j]=gallery[b],[k,l]=gallery[c],d=(i-x)*(l-z)-(j-z)*(k-x)
+  const t=((u-x)*(l-z)-(v-z)*(k-x))/d,f=((i-x)*(v-z)-(j-z)*(u-x))/d
+  if(t<0||f<0||t+f>1)continue
+  return (1-t-f)*h(x)+t*h(i)+f*h(k)
+ }
+ return 8.88
+}
+// 可能性エリアの仕切り。白い展示室側と、映像壁のある黒い前室側で面を分ける。
+function partitions(b){
+ const {wall,face,floor,box}=b,pale=[.77,.795,.794],top=H+3.55
+ for(const s of [-1,1]){
+  // 戸口は壁の舞台寄り。開いた扉の向きは写っていないので、扉は描かない。
+  for(const [a,c,low] of [[-7.94,DOOR,H],[DOOR,STAGE,H+2.58]]){
+   const o=s*(FOYER+.045),i=s*(FOYER-.045),y=u=>gallerySky(Math.max(-7.9,u),o)-.004
+   face(pale,[[a,low,o],[c,low,o],[c,y(c),o],[a,y(a),o]]);wall(coal,[a,i],[c,i],low,top)
+  }
+  box(pale,DOOR+.03,H,FOYER*s,.07,2.6,.13);box(pale,DOOR+.88,H+2.56,FOYER*s,1.76,.05,.13)
+  box(pale,STAGE,H,FOYER*s,.11,gallerySky(0,FOYER*s)-H-.01,.13)
+ }
+ // 前室の背は「みんなでドタバタ！」の映像壁の裏。
+ wall(coal,[STAGE-.05,-FOYER],[STAGE-.05,FOYER],H,top)
+ floor(coal,[[-7.94,-FOYER],[STAGE-.05,-FOYER],[STAGE-.05,FOYER],[-7.94,FOYER]],H+.004)
+ floor([.012,.014,.02],[[-7.94,-FOYER],[STAGE-.05,-FOYER],[STAGE-.05,FOYER],[-7.94,FOYER]],top)
+ // 上りの階段との境。踊り場の先は天井までの白い壁で、投影面の脇から階段を見せない（報道7・平面の太線）。
+ face(pale,[[17.19,H,-1.72],[17.19,H,6.51],[17.19,gallerySky(17.22,6.3)-.004,6.51],[17.19,gallerySky(17.22,-1.7)-.004,-1.72]])
+ box(pale,17.2,H,-1.72,.07,gallerySky(17.22,-1.7)-H-.01,.08)
+ // 係員用の小室・階段・昇降路は壁で閉じる。
+ for(const line of [
+  [[-7.94,-8.5],[-3.6,-8.5]],[[-3.6,-FOYER],[-3.6,-8.5]],[[-3.6,-8.5],[-2.08,-10.6]],[[-2.08,-10.6],[-2.08,-13.03]],
+  [[-7.94,7.62],[-5.66,7.62]],[[-5.66,7.62],[-5.66,FOYER]]
+ ]){
+  const [p,q]=line,y=(u,v)=>gallerySky(Math.max(-7.9,u),v)-.004
+  face(pale,[[p[0],H,p[1]],[q[0],H,q[1]],[q[0],y(...q),q[1]],[p[0],y(...p),p[1]]])
+ }
+}
+// 前室の折れ面の映像壁。白地に色の球が浮く一場面で止め、案内役の人物は描かない。
+function foyer(b,r){
+ const {wall,box}=b,[l,d,t,h]=r['球横']
+ // 見る人は奥(-u)を向くので左が +v。左端から右端まで、通り口を挟む六枚に一続きの画面を割る。
+ const chain=[...folds.slice().reverse(),...folds.map(([u,v])=>[u,-v])],at=i=>l+(t-l)*i/6
+ for(let k=1,i=0;k<chain.length;k++){
+  if(k===folds.length)continue
+  const p=chain[k-1],q=chain[k]
+  // 球が横へ伸びないよう、升の縦は画面の比に合わせて使う。
+  wall([1.06,1.08,1.12],p,q,H+.16,H+3.3,[at(i),d,at(++i),d+(h-d)*.74])
+  wall(coal,p,q,H+.02,H+.16);wall(coal,p,q,H+3.3,H+3.55)
+ }
+ for(const [u,v] of chain)box(steel,u,H+.16,v,.018,3.14,.018)
+}
+
+function envelope(b,r){
  const {floor,wall,box,tube,rod,face}=b
+ partitions(b);foyer(b,r)
  const roomCeil=[4.18,4.18,8.88,12.65]
  rooms.forEach((poly,i)=>{
   const y=i<2?F:H,h=roomCeil[i],c=[dark,[.62,.629,.621],[.77,.795,.794],[.011,.014,.026]][i]
-  const fp=[coal,[.536,.52,.494],[.488,.479,.439],[.009,.017,.032]][i]
+  const fp=[coal,[.536,.52,.494],[.478,.478,.456],[.009,.017,.032]][i]
   if(i===3){
    // 降り口は開け、階段の両側と上下の踊り場だけを床にする。
    for(const outline of [
@@ -687,27 +1012,16 @@ function envelope(b){
  }
  box(dark,-7.88,H+3.5,0,.19,.84,12.2)
  // 壁際の天井は外周へ向かって低くなる。
- const triangles=T.ShapeUtils.triangulateShape(gallery.map(([x,z])=>new T.Vector2(x,z)),[])
- function galleryHeight(u,v){
-  for(const [a,b,c] of triangles){
-   const [x,z]=gallery[a],[i,j]=gallery[b],[k,l]=gallery[c],d=(i-x)*(l-z)-(j-z)*(k-x)
-   const t=((u-x)*(l-z)-(v-z)*(k-x))/d,f=((i-x)*(v-z)-(j-z)*(u-x))/d
-   if(t<0||f<0||t+f>1)continue
-   const h=x=>Math.min(8.88,7.46+Math.max(0,18.88-x)*.226)
-   return (1-t-f)*h(x)+t*h(i)+f*h(k)
-  }
-  return 8.88
- }
- for(const [x,z] of [[-4.84,4.2],[.38,5.17],[9.51,1.91],[.29,-5.63]]){
-  const y=galleryHeight(x,z)
+ for(const [x,z] of [[.62,6.1],[9.51,1.91],[.9,-6.1],[7.9,-4.6]]){
+  const y=gallerySky(x,z)
   box(steel,x,y-.032,z,.241,.04,1.66)
   for(let j=0;j<6;j++)box(silver,x-.104+.041*j,y-.041,z,.009,.014,1.66)
  }
  // 低い位置の壁表示・誘導の光、白い展示室の天井スポット。
  for(const [poly,height,step] of [[gallery,8.88,2.7],[returning,4.18,1.8]]){
   for(let u=-11;u<=16;u+=step)for(let v=-10;v<15;v+=step){
-   if(!inRoom(u,v,poly)||poly===gallery&&u>14.8||poly===returning&&(v<5||v>12))continue
-   const y=poly===gallery?galleryHeight(u,v):height
+   if(!inRoom(u,v,poly)||poly===gallery&&u>14.8||poly===gallery&&u<0&&Math.abs(v)<FOYER||poly===returning&&(v<5||v>12))continue
+   const y=poly===gallery?gallerySky(u,v):height
    tube(steel,u,y-.043,v,.072,.041,.079,9)
    tube(lit,u,y-.048,v,.052,.012,.059,9)
    if((Math.round((u+11)/step)+2*Math.round((v+10)/step))%5===0){
@@ -757,24 +1071,40 @@ function introduction(b,r,stock){
    }
   }
  }
+ // 受け取りの手前の三画面。白地にタマゴと「可能性」の字（動画85秒）。
  for(const u of [5.34,8.25,11.17]){
   box(steel,u+.84,2,-1.49,1.61,.94,.1)
-  wall(white,[u+.085,-1.43],[u+1.594,-1.43],2.048,2.894,r['球横'])
+  wall([1.5,1.52,1.52],[u+.085,-1.43],[u+1.594,-1.43],2.048,2.894,r['案内画面'])
  }
- for(const x of [10,12,14]){
-  box(dark,x,.08,9.07,.585,3.9,.59)
-  box(steel,x,.094,9.07,.614,.056,.633)
-  for(const k of [.381,3.249])box(silver,x,k,9.07,.602,.018,.621)
-  wall([.92,.96,.99],[x+.277,8.76],[x-.277,8.76],.45,3.24,r['球'])
-  wall([.52,.58,.74],[x-.31,8.79],[x-.31,9.35],.45,3.24,r['球'])
-  wall(white,[x-.277,9.38],[x+.277,9.38],.45,3.24,r['球'])
+ // 入口の折れた壁に光る館名（動画33秒）。
+ wall([1.55,1.6,1.52],[3.90,13.045],[5.235,11.755],F+1.0,F+2.72,r['館灯'])
+ // プレショー。上下二段の四面の箱が三本。白地に色の球の場面で止め、字幕は帯だけにする。
+ // 平面の柱の印に合わせた位置。4本目は写真（科学5）に写るが、場所を確かめられず置いていない。
+ for(const [n,[x,z,az]] of totems.entries()){
+  tube(coal,x,.08,z,.21,4.06,.21,10)
+  for(const [y,h,extra,m] of [[.46,1.12,0,.365],[1.66,1.12,.1,.375]]){
+   const c=Math.cos(az+extra),s=Math.sin(az+extra),p=(i,k=m)=>{const [a,e]=[[-k,-k],[k,-k],[k,k],[-k,k]][i%4];return [x+a*c-e*s,z+a*s+e*c]}
+   face(coal,[0,1,2,3].map(i=>{const q=p(i);return [q[0],y,q[1]]}));face(coal,[0,1,2,3].map(i=>{const q=p(i);return [q[0],y+h,q[1]]}))
+   for(let i=0;i<4;i++){
+    // 外から見て左端が先。i の辺は反時計回りなので逆に渡す。
+    const a=p(i),e=p(i+1),f=t=>[a[0]+(e[0]-a[0])*t,a[1]+(e[1]-a[1])*t],[l,d,t,g]=r['球横'],k=((i+n)%4)*.22
+    wall(coal,a,e,y,y+h)
+    const o=.004,nx=(e[1]-a[1])/(2*m)*o,nz=-(e[0]-a[0])/(2*m)*o,q=v=>[v[0]+nx,v[1]+nz]
+    wall([1.24,1.26,1.28],q(f(.955)),q(f(.045)),y+.1,y+h-.035,[l+(t-l)*k,d,l+(t-l)*(k+.32),g])
+    wall([.12,.125,.14],q(f(.955)),q(f(.045)),y+.045,y+.1)
+   }
+  }
  }
- // 黒いカーテンは通路の表側だけ。柱状の映像面の背面を露出させない。
- for(let k=0;k<52;k++){
-  const x=8.23+.071*k
-  wall(k%2?dark:coal,[x,13.715-.229*(x-8.23)],[x+.071,13.7-.229*(x-8.23)+.013*(k%2)],.08,3.942)
+ // 部屋を囲む白い糸の幕。裾の黒い腰壁の上から天井際まで、藤色の光が壁沿いに溜まる（科学5・子連れ5）。
+ for(const line of [[[8.17,5.53],[8.17,13.74],[12.03,12.82],[15.6,11.31],[18.35,8.96]],[[10.7,5.53],[8.17,5.53]]])for(let k=1;k<line.length;k++){
+  const [a,c]=line[k-1],[e,g]=line[k],L=Math.hypot(e-a,g-c),n=Math.ceil(L/.058)
+  for(let i=0;i<n;i++){
+   const at=t=>[a+(e-a)*t,c+(g-c)*t],p=at(i/n),q=at((i+.62)/n),s=L*i/n,w=.42+.58*Math.pow(.5+.5*Math.cos(s*2.4+k),1.6)
+   const col=[.36*w+.03,.3*w+.03,.5*w+.05]
+   face(col,[[p[0],F+.36,p[1]],[q[0],F+.36,q[1]],[q[0],F+3.36,q[1]],[p[0],F+3.36,p[1]]])
+  }
+  wall(coal,line[k-1],line[k],F,F+.36);wall(coal,line[k-1],line[k],F+3.36,F+3.5)
  }
- wall([.93,.95,.98],[15.55,11.44],[12.17,12.8],.42,3.39,r['球横'])
 }
 
 function plant(b,x,y,z,h,n,scale=1){
@@ -797,152 +1127,359 @@ function plant(b,x,y,z,h,n,scale=1){
   }
  }
 }
+// 可能性エリア。名前と並びは来場時の写真で読めたものだけ。演出の数字・人物・図柄は固定しない。
 function possibility(b,r){
- const {tube,box,wall,face,rod,orb}=b
- for(const [index,[x,z,radius]] of displays.entries()){
-  const d=radius-.34
-  tube([.658,.649,.573],x,H+.007,z,radius,.015,radius,48)
-  tube(white,x,H+.02,z,d*.38,.677,d*.41,22)
-  tube(silver,x,H+.68,z,d*.58,.083,d*.58,28)
-  tube([.827,.934,1.23],x,H+.761,z,d*.58,.016,d*.58,40)
-  const point=t=>[x+.576*d*Math.sin(t),H+.778,z+.576*d*Math.cos(t)]
-  const pattern=t=>[-11.5+.4*Math.sin(t),Math.cos(t)]
+ const {tube,box,wall,face,rod,orb,floor}=b
+ const ink=[.19,.205,.225],beige=[.618,.592,.53],shell=[.8,.81,.8]
+ const cut=q=>[q[0]+2,q[1],q[2]+2,q[3]]
+ const at2=(p,q)=>f=>[p[0]+(q[0]-p[0])*f,p[1]+(q[1]-p[1])*f]
+ const foot=(f,s,d=.14)=>{const p=f.at(s,0,d);return [p[0],p[2]]}
+ // 左 f0 から右 f1 へ沿わせた題名。off だけ見る側へ浮かす。
+ const title=(at,f0,f1,y0,y1,rect,color=ink,off=.045,n=8)=>{
+  const [l,d,t,h]=cut(rect),p=k=>{
+   const f=f0+(f1-f0)*k/n,a=at(f-(f1-f0)*.01),c=at(f+(f1-f0)*.01),m=at(f),L=Math.hypot(c[0]-a[0],c[1]-a[1])
+   return [m[0]-(c[1]-a[1])/L*off,m[1]+(c[0]-a[0])/L*off]
+  }
+  for(let k=0;k<n;k++)wall(color,p(k),p(k+1),H+y0,H+y1,[l+(t-l)*k/n,d,l+(t-l)*(k+1)/n,h])
+ }
+ // 斜めの壁に沿う箱と面。s0<s1、d0 が奥、d1 が手前。
+ const slab=(c,f,s0,s1,y0,y1,d0,d1)=>{
+  const p=(s,y,d)=>f.at(s,H+y,d)
+  face(c,[p(s0,y0,d1),p(s1,y0,d1),p(s1,y1,d1),p(s0,y1,d1)]);face(c,[p(s1,y0,d0),p(s0,y0,d0),p(s0,y1,d0),p(s1,y1,d0)])
+  face(c,[p(s0,y0,d0),p(s0,y0,d1),p(s0,y1,d1),p(s0,y1,d0)]);face(c,[p(s1,y0,d1),p(s1,y0,d0),p(s1,y1,d0),p(s1,y1,d1)])
+  face(c,[p(s0,y1,d1),p(s1,y1,d1),p(s1,y1,d0),p(s0,y1,d0)])
+ }
+ const panel=(c,f,s0,s1,y0,y1,d,rect)=>{
+  const p=f.at(s0,0,d),q=f.at(s1,0,d);wall(c,[p[0],p[2]],[q[0],q[2]],H+y0,H+y1,rect)
+ }
+ const disc=(c,u,y,v,rx,rz,n,uv)=>face(c,Array.from({length:n},(_,i)=>[u+rx*Math.sin(i*2*pi/n),y,v+rz*Math.cos(i*2*pi/n)]),uv&&Array.from({length:n},(_,i)=>uv(Math.sin(i*2*pi/n),Math.cos(i*2*pi/n))))
+ const stool=(u,v)=>{
+  tube(steel,u,H+.012,v,.196,.05,.196,14);tube([.338,.351,.346],u,H+.062,v,.215,.37,.215,14);tube([.56,.58,.575],u,H+.432,v,.219,.028,.214,14)
+ }
+ // タマゴを置く黄の輪。
+ const cradle=(u,y,v,size=.12)=>{tube(gold,u,y,v,size,.009,size,18);tube([.83,.805,.62],u,y+.009,v,size*.52,.003,size*.52,14)}
+ const projector=(u,v,drop=.42)=>{
+  const y=gallerySky(u,v)
+  tube(silver,u,y-drop,v,.022,drop,.022,6);box(shell,u,y-drop-.17,v,.44,.17,.34);tube(steel,u-.13,y-drop-.12,v-.176,.052,.004,.052,8)
+  rod(coal,[u+.1,y-drop-.09,v-.17],[u+.1,y-drop-.09,v-.2],.055,.055,10)
+ }
+
+ // 床の色分け。灰の床に、展示の立ち位置だけ淡いベージュの島を敷く。
+ const isle=(u,v,x,lo=-99,hi=99)=>face(beige,Array.from({length:40},(_,i)=>[u+x*Math.sin(i*pi/20),H+.007,Math.max(lo,Math.min(hi,v+x*Math.cos(i*pi/20)))]))
+ isle(12.3,-2.6,2.75);isle(7.46,7.24,2.75);isle(1.1,10.5,3.1,-99,12.55)
+ floor(beige,[[4.73,-6.02],[6.4,-5.35],[9.54,-4.75],[10.5,-4.95],[11.6,-5.6],[13.56,-5.96],[14.35,-6.7],[14.4,-8.28],[9.8,-10.52],[7.6,-11.17],[7.95,-9.4],[7.2,-7.6]],H+.006)
+ floor(beige,[[11.9,.38],[11.28,1.95],[11.13,3.59],[11.37,5.08],[12.33,7.02],[13.55,8.45],[16.95,6.15],[16.95,2.5],[12.2,2.5],[12.2,.38]],H+.006)
+ // 床の白い矢印。円卓の脇で −u,+v へ振れる。
+ for(const [u,v,az] of [[10.62,-.72,-.82]]){
+  const p=(x,z)=>[u+x*Math.cos(az)+z*Math.sin(az),H+.01,v-x*Math.sin(az)+z*Math.cos(az)]
+  const arc=t=>[.2*Math.cos(t),.46*Math.sin(t)]
+  for(let k=0;k<6;k++){
+   const [x,z]=arc(-1.2+k*.33),[i,j]=arc(-1.2+(k+1)*.33)
+   face([.87,.875,.86],[p(x,z),p(x+.045,z),p(i+.045,j),p(i,j)])
+  }
+  for(const s of [-1,1])face([.87,.875,.86],[p(.09,.41),p(.135,.41),p(.112+.15*s,.24),p(.067+.15*s,.24)])
+ }
+
+ // 吊り糸の幕。裾の切り上がりは veils、天井の細い受けから一本ずつ垂らす。
+ for(const {at,low,length} of Object.values(veils)){
+  const n=Math.ceil(length/.039),w=.021/length
+  for(let i=0;i<n;i++){
+   const f=i/n,p=at(f),q=at(f+w),y=H+low(f)+.02*Math.sin(27*i),top=gallerySky(...p)-.02
+   face(mul([.811,.806,.785],.91+.09*Math.sin(i*41.67)),[[p[0],y,p[1]],[q[0],y,q[1]],[q[0],top,q[1]],[p[0],top,p[1]]])
+  }
+  for(let i=0,m=Math.ceil(length*2.6);i<m;i++){
+   const p=at(i/m),q=at((i+1)/m),y=gallerySky(...p),z=gallerySky(...q)
+   face(white,[[p[0],y-.075,p[1]],[q[0],z-.075,q[1]],[q[0],z,q[1]],[p[0],y,p[1]]])
+  }
+ }
+ const turn=deg=>deg/360
+ title(veils.sun.at,turn(-86),turn(-19),1.86,4.02,r['題太陽'])
+ title(veils.water.at,turn(128),turn(172),2.06,4.08,r['題水'])
+ title(veils.moon.at,.168,.252,1.72,3.86,r['題月'])
+ {
+  // 道のり沿いの題名は、実際の座標で左右端を探す。
+  const near=(veil,u,v)=>{let best=[9,0];for(let i=0;i<=400;i++){const p=veil.at(i/400),d=Math.hypot(p[0]-u,p[1]-v);if(d<best[0])best=[d,i/400]}return best[1]}
+  const e=near(veils.energy,11.07,3.59),s=near(veils.stomp,5.35,2.72)
+  title(veils.energy.at,e-.62/veils.energy.length,e+.62/veils.energy.length,2.04,3.94,r['題先'])
+  title(veils.stomp.at,s-.72/veils.stomp.length,s+.72/veils.stomp.length,1.62,4.02,r['題ドタ'])
+ }
+
+ // 「ぎゅっと太陽」の八席の円卓。丸椅子の灰と、薄紫の投影。
+ {
+  const [x,z]=sun
+  tube(steel,x,H+.008,z,.86,.05,.86,32);tube(white,x,H+.058,z,.88,.612,.88,32)
+  tube(white,x,H+.67,z,1.22,.05,1.25,40);tube([.79,.8,.93],x,H+.72,z,1.25,.022,1.25,40)
+  const p=t=>[x+1.245*Math.sin(t),H+.745,z+1.245*Math.cos(t)],uv=t=>[-11.5+.4*Math.sin(t),Math.cos(t)]
   for(let k=0;k<40;k++){
    const a=k*pi/20,c=(k+1)*pi/20
-   face(white,[[x,H+.778,z],point(a),point(c)],[[-11.5,0],pattern(a),pattern(c)])
+   face(white,[[x,H+.745,z],p(a),p(c)],[[-11.5,0],uv(a),uv(c)])
   }
   for(let i=0;i<8;i++){
-   const t=i*pi/4,u=x+(d-.21)*Math.sin(t),v=z+(d-.21)*Math.cos(t)
-   tube(steel,u,H+.034,v,.226,.066)
-   tube([.338,.351,.346],u,H+.096,v,.245,.388)
-   tube([.504,.52,.501],u,H+.473,v,.251,.017,.247)
-   tube([.56,.595,.612],u,H+.488,v,.25,.025)
-   const xx=x+d*.5*Math.sin(t),zz=z+d*.5*Math.cos(t)
-   tube([.924,.776,.218],xx,H+.779,zz,.128,.008)
-   tube([.827,.733,.508],xx,H+.788,zz,.075,.004)
-   if(i===2||i===4)orb(palette[(index+i)%5],xx,H+.912,zz,.088,.127)
+   const t=i*pi/4,s=Math.sin(t),c=Math.cos(t)
+   stool(x+1.62*s,z+1.62*c);cradle(x+1.09*s,H+.747,z+1.09*c,.1)
   }
-  // 吊り糸の切り上がりは円卓の上部から一側へ緩く下げる。
-  tube(white,x,8.716,z,d,.154,d,40)
-  const threads=Math.ceil(d*166)
-  for(let j=0;j<threads;j++){
-   const a=j*2*pi/threads,u=x+d*Math.sin(a),v=z+d*Math.cos(a)
-   const low=H+.67+1.82*(.5+.5*Math.cos(a+index*1.7))+.019*Math.sin(27*j)
-   const l=.021*Math.cos(a),g=.021*Math.sin(a)
-   face(mul([.811,.797,.763],.91+.09*Math.sin(j*41.67)),[[u,low,v],[u+l,low,v-g],[u+l,8.78,v-g],[u,8.78,v]])
+  projector(x-.35,z-.2,.5);projector(x+.4,z+.35,.5)
+ }
+ // 「水から、水へ。」は椅子のない楕円状の卓。水色の面に白い輪。
+ {
+  const [x,z]=water
+  tube(steel,x,H+.008,z,.72,.03,.72,28);tube(white,x,H+.038,z,.74,.71,.76,28)
+  tube([.93,.96,.955],x,H+.748,z,1.27,.045,1.3,40)
+  const p=t=>[x+1.295*Math.sin(t),H+.797,z+1.295*Math.cos(t)],uv=t=>[-13.5+.4*Math.sin(t),Math.cos(t)]
+  for(let k=0;k<40;k++){
+   const a=k*pi/20,c=(k+1)*pi/20
+   face(white,[[x,H+.797,z],p(a),p(c)],[[-13.5,0],uv(a),uv(c)])
   }
-  const t=[-.42,-2.05,-2.34,-1.38][index]
-  const [l,lo,rt,hi]=r['縦'+index]
-  const sheet=f=>[x+(d+.039)*Math.sin(t+(f-.5)*.56/d),z+(d+.039)*Math.cos(t+(f-.5)*.56/d)]
-  for(let k=0;k<9;k++)wall(white,sheet(k/9),sheet((k+1)/9),H+1.87,H+4.11,[l+(rt-l)*k/9,lo,l+(rt-l)*(k+1)/9,hi])
+  projector(x+.2,z-.2,.5)
  }
- // 5月掲載のエネフロの写真。個々のモニターを取りやめ、長い操作卓と連続する投影面を分離。
- // 中央での背合わせ配置と幅は、歩ける床を確保した推定。
- for(const side of [-1,1]){
-  const x=2.96+side*.965
-  box(white,2.96+.045*side,H,-.025,.087,3.58,8.937)
-  for(let k=0;k<2;k++){
-   const z=-4.466+4.46*k
-   wall([1.01,1.12,1.19],[2.96+side*.093,z+(side>0?4.46:0)],[2.96+side*.093,z+(side<0?4.46:0)],H+.35,H+3.27,r[k?'街':'風景'])
+ // 第3の幕の卓。中身と題名は写っていないので、平面の円と台だけ。
+ tube(white,third[0],H+.008,third[1],.62,.74,.64,24);tube(white,third[0],H+.748,third[1],.93,.045,.95,32)
+
+ // 「月と海のものがたり」。湾曲した投影面と、床の青い待機位置。
+ {
+  const run=[0];for(let i=1;i<tide.length;i++)run.push(run[i-1]+Math.hypot(tide[i][0]-tide[i-1][0],tide[i][1]-tide[i-1][1]))
+  const [l,d,t,h]=r['月海'],L=run.at(-1)
+  for(let i=1;i<tide.length;i++){
+   const p=tide[i-1],q=tide[i]
+   wall([1.1,1.1,1.2],p,q,H+.22,H+2.62,[l+(t-l)*run[i-1]/L,d,l+(t-l)*run[i]/L,h])
+   for(const [y,z] of [[.0,.22],[2.62,2.86]])wall(shell,p,q,H+y,H+z)
+   face(shell,[[p[0],H+2.86,p[1]],[q[0],H+2.86,q[1]],[q[0],H+2.86,q[1]-.12],[p[0],H+2.86,p[1]-.12]])
+   wall(shell,[q[0],q[1]-.12],[p[0],p[1]-.12],H,H+2.86)
   }
-  for(let i=0;i<6;i++){
-   const z=-3.75+1.49*i
-   box(white,x,H+.48,z,.552,.417,1.483)
-   box([.893,.872,.836],x,H+.891,z,.564,.046,1.485)
-   box(white,x,H,z-.722,.514,.506,.036)
-   box(steel,x+.286*side,H+.729,z-.674,.01,.013,.012)
-   for(const t of [-.363,.363]){
-    tube(gold,x,H+.939,z+t,.122,.012)
-    tube([.733,.712,.552],x,H+.952,z+t,.073,.005)
-    tube(steel,x+.197*side,H+.939,z+t+.153,.034,.021)
-   }
-   tube(silver,x+.652*side,H,z,.215,.418)
-   tube([.671,.676,.644],x+.652*side,H+.418,z,.235,.049)
+  for(const e of [tide[0],tide.at(-1)])box(shell,e[0],H,e[1]-.06,.05,2.86,.14)
+  const pond=(u,v,x,z,k)=>floor([.105,.2,.47],Array.from({length:28},(_,i)=>{
+   const a=i*pi/14,g=1+.13*Math.sin(2*a+k)+.09*Math.cos(3*a-k)
+   return [u+x*g*Math.sin(a),v+z*g*Math.cos(a)]
+  }),H+.011)
+  pond(3.35,-9.15,.78,.72,.4);pond(5.2,-8.75,1.22,.78,1.7)
+  projector(4.5,-8.6,.45)
+ }
+
+ // 「みんなでドタバタ！」。壁いっぱいの投影、低い一段と、番号の丸が二列。
+ {
+  const s=STAGE+.03
+  wall(shell,[s,FOYER],[s,-FOYER],H,H+4.2)
+  wall([1.19,1.24,1.41],[s+.012,4.2],[s+.012,-4.2],H+.14,H+3.55,r['街'])
+  for(const e of [-1,1])box(shell,1.36,H,e*4.65,3.05,Math.min(4.2,gallerySky(2.9,e*4.98)-H-.01),.68)
+  box([.6,.598,.578],2.38,H+.004,0,5.08,.051,8.5)
+  box([.86,.74,.1],4.93,H+.005,0,.03,.052,8.5);face([.86,.74,.1],[[4.84,H+.058,-4.25],[4.945,H+.058,-4.25],[4.945,H+.058,4.25],[4.84,H+.058,4.25]])
+  const [l,d,t,h]=r['番号'],w=(t-l)/8
+  for(const u of [3.07,4.25])for(let k=0;k<8;k++){
+   // 数字は壁を向いて立つ人から読める向き。左(+v)から 1。
+   disc(white,u,H+.06,(3.5-k)*.89,.31,.31,22,(x,z)=>[l+w*(k+.5-.468*z),(d+h)/2-(h-d)*.468*x])
   }
-  box(white,x,H,4.42,.514,.506,.036)
+  projector(3.3,2.4);projector(3.3,0);projector(3.3,-2.4)
+  // −v側の袖の外にある操作台。水色の画面と細い題字のうち、読めない題字は入れない。
+  box(shell,1.42,H,-5.2,.74,1.02,.4);box(shell,1.42,H+1.02,-5.09,.74,.78,.17)
+  wall([.44,1.06,1.24],[1.14,-5.182],[1.7,-5.182],H+1.14,H+1.62);cradle(1.42,H+1.02,-5.3,.09)
  }
- // 植物の根と土に関わる発電展示。独立した白い角鉢と黄のタマゴ受け。
- for(const [x,z,h] of [[6.96,3.28,1.36],[-5.12,-7.82,1.86]]){
-  box(steel,x,H,z,1.137,.04,.881)
-  box(white,x,H+.036,z,1.2,.814,.94);box([.067,.049,.033],x,H+.85,z,1.088,.02,.841)
-  for(const k of [-.57,.57])box(white,x+k,H+.83,z,.07,.134,.97)
-  for(const k of [-.44,.44])box(white,x,H+.83,z,1.2,.134,.074)
-  for(let i=0;i<5;i++)box(silver,x-.604,H+.184+i*.026,z-.19,.012,.014,.257)
-  box(silver,x-.108,H+.51,z-.474,.296,.247,.014)
-  box([.279,.294,.302],x-.111,H+.537,z-.487,.254,.204,.016)
-  box([.694,.727,.744],x+.127,H+.528,z-.479,.142,.229,.015)
-  for(let k=0;k<9;k++)box(steel,x+.12,H+.573+k*.016,z-.489,.113-.017*(k%3),.004,.004)
-  if(x>0){
-   // 来場記の接写。透明カバーの内側の円盤と黄の受けが葉の間に見える。
-   box(steel,x,H+.91,z-.047,.608,.267,.446)
-   box(silver,x,H+1.177,z-.047,.641,.022,.466)
-   tube(steel,x,H+1.20,z-.047,.218,.018,.219,32)
-   for(let i=0;i<4;i++)tube(i%2?steel:silver,x,H+1.217+i*.002,z-.047,.195-i*.036,.003,.194-i*.036,32)
-   tube(gold,x,H+1.225,z-.047,.074,.007)
-   for(const side of [-1,1]){
-    rod(silver,[x-.31,H+1.288,z-.047+.222*side],[x+.31,H+1.288,z-.047+.222*side],.005)
-    rod(silver,[x+.31*side,H+1.288,z-.269],[x+.31*side,H+1.288,z+.175],.005)
-    for(const v of [-.269,.175])tube(silver,x+.31*side,H+1.19,z+v,.005,.098,.005,4)
-   }
-   plant(b,x+.215,H+.877,z+.277,h,20)
-   plant(b,x-.324,H+.877,z+.151,h*.83,22,.92)
-   plant(b,x+.386,H+.877,z-.331,h*.39,14,.66)
-   plant(b,x-.387,H+.877,z-.309,h*.287,13,.74)
-   plant(b,x+.019,H+.877,z-.344,h*.21,10,.553)
-   for(let k=0;k<3;k++){
-    const a=[x+.144+k*.043,H+1.17+k*.063,z-.113]
-    rod([.152,.248,.064],[x+.153,H+.874,z-.087],a,.009)
-    face([.318,.046,.058],[a,[a[0]+.16,a[1]+.031,a[2]-.15],[a[0]+.27,a[1]-.026,a[2]-.18],[a[0]+.161,a[1]+.024,a[2]-.017]])
-   }
-   tube(white,x-.727,H,z+.24,.167,.912,.169)
-  }else{
-   // 別の実写で確認した土の縁と背の高い細葉。
-   tube(white,x,H+.886,z,.446,.065,.459,24)
-   tube([.091,.062,.036],x,H+.949,z,.431,.021,.438,24)
-   for(let j=0;j<6;j++){
-    const u=x+.29*Math.cos(j*1.153),v=z+.29*Math.sin(j*1.153)
-    rod([.28,.381,.093],[u,H+.951,v],[u+.045,H+2.8,v+.042],.018,.008,5)
-    plant(b,u,H+1.16,v,h*.94,7,.62)
-   }
-   box(white,x-.727,H,z+.24,.311,.912,.382)
+
+ // 「エネルギーの飛ぶ先は」。斜めの投影面と、五席の片側だけの長い操作卓。
+ {
+  slab(shell,energy,-.06,4.84,0,3.16,-.06,.1)
+  panel([1.16,1.16,1.24],energy,.02,4.75,.34,3.02,.112,r['先'])
+  slab(white,energy,-.02,4.22,.66,.75,2.1,2.66);slab(white,energy,-.02,4.22,.38,.66,2.12,2.2)
+  for(let k=0;k<=5;k++)slab(white,energy,-.02+.84*k,.02+.84*k,0,.66,2.12,2.6)
+  for(let k=0;k<5;k++){
+   const s=.42+.84*k,[u,,v]=energy.at(s,0,2.95);stool(u,v)
+   const [x,,z]=energy.at(s-.14,0,2.42);cradle(x,H+.75,z,.11)
+   const [i,,j]=energy.at(s+.2,0,2.4);tube(steel,i,H+.75,j,.034,.02,.034,10)
+   rod(steel,[i,H+.77,j],[i,H+.85,j],.009,.009,5);orb([.05,.055,.065],i,H+.862,j,.018,.018,6)
   }
-  tube(gold,x-.727,H+.912,z+.24,.151,.014)
-  tube([.83,.776,.304],x-.727,H+.925,z+.24,.108,.009)
+  tube(shell,12.9,H,7.47,.2,gallerySky(12.9,7.47)-H-.01,.2,20)
  }
- // 「流れを発見！」。4月の体験記と別方向の写真で交互の5台・4台を確認。
- // 上の画面の数字は参加中に変わるため固定表示せず、丸い軌跡だけを描く。
- box([.77,.775,.768],-7.726,H,-4.18,.138,2.736,2.983)
- wall(white,[-7.65,-5.245],[-7.65,-5.59],H+2.176,H+2.669,r['流れ'])
- box(coal,-7.637,H+1.941,-4.18,.048,.514,.797)
- wall([1.19,1.32,1.59],[-7.611,-3.806],[-7.611,-4.554],H+1.974,H+2.427,r['表示'])
- for(let k=0;k<9;k++){
-  const z=-5.485+.326*k,y=H+(k%2?.682:1.162)
-  box([.475,.49,.483],-7.647,H+.055,z,.026,y-H-.057,.031)
-  box(white,-7.64,y+.193,z,.045,.441,.256)
-  const [l,low,rgt,t]=r['記号'],w=(rgt-l)/3
-  wall([.931,.932,.922],[-7.613,z+.111],[-7.613,z-.111],y+.231,y+.572,[l+k%3*w,low,l+(k%3+1)*w,t])
-  rod(white,[-7.653,y,z],[-7.537,y,z],.084,.07,14)
-  rod(steel,[-7.532,y,z],[-7.505,y,z],.067,.071,14)
-  rod(white,[-7.501,y,z],[-7.486,y,z],.052,.053,14)
+
+ // 「可能性のエレベーター」。白い枠に青灰の箱、奥と右の発光板。
+ {
+  const u=12.3,cab=[.43,.505,.6]
+  box(shell,u+.86,H,.33,1.72,2.56,.5);box(shell,u+.86,H,2.27,1.72,2.56,.3)
+  box([.48,.53,.595],u+.13,H+2.14,1.35,.26,.4,1.54);wall([1.3,1.32,1.34],[u-.004,.585],[u-.004,2.115],H+2.19,H+2.49,r['昇降'])
+  box(shell,u+.99,H+2.5,1.35,1.46,.06,1.54)
+  wall(cab,[u+1.7,.585],[u+1.7,2.115],H,H+2.5);wall(cab,[u,.585],[u+1.7,.585],H,H+2.5);wall(cab,[u+1.7,2.115],[u,2.115],H,H+2.5)
+  floor([.3,.355,.43],[[u,.585],[u+1.7,.585],[u+1.7,2.115],[u,2.115]],H+.008)
+  floor([.6,.66,.73],[[u+.26,.585],[u+1.7,.585],[u+1.7,2.115],[u+.26,2.115]],H+2.44)
+  // 発光板の淡い青緑は協会の会期写真（可能性2）。
+  wall([1.24,1.46,1.5],[u+1.69,.66],[u+1.69,1.28],H+.6,H+1.96);wall([1.2,1.42,1.45],[u+1.48,2.105],[u+.62,2.105],H+.56,H+1.98)
+  box([.31,.39,.44],u+1.685,H+1.06,.79,.012,.34,.2)
+  for(const v of [.6,1.34,2.1])box([.33,.4,.49],u+1.69,H,v,.012,2.44,.016)
+  box(steel,u+.02,H+.004,1.35,.05,.012,1.53)
+  box([.5,.53,.68],u-.006,H+.86,.33,.014,.58,.13)
+  for(let k=0;k<4;k++)rod([.93,.94,.97],[u-.013,H+1.03+.24*(k>>1),.3+.06*(k%2)],[u-.018,H+1.03+.24*(k>>1),.3+.06*(k%2)],.017,.017,10)
+  // 昇降路。上の白い壁まで箱の背後を閉じる。
+  for(const v of [-.02,2.42])wall(shell,v<1?[14.02,v]:[17.2,v],v<1?[17.2,v]:[14.02,v],H,gallerySky(16.8,v)-.01)
+  wall(shell,[14.02,-.02],[14.02,2.42],H+2.5,gallerySky(14.02,1.2)-.01)
  }
- box(white,-7.632,H,-5.799,.29,1.084,.196)
- tube(gold,-7.63,H+1.084,-5.798,.092,.009)
- // 振動力発電の床と街の投影面。
- wall([1.19,1.24,1.41],[17.026,5.14],[17.026,-.64],H+.146,H+3.32,r['街'])
- box([.49,.516,.54],15.71,H+.01,2.6,2.74,.071,5.268)
- for(let j=0;j<5;j++){
-  const z=.53+j*1.02
-  tube([.133,.15,.164],15.4,H+.081,z,.336,.012)
-  tube(gold,15.4,H+.095,z,.22,.009)
+
+ // 「土の中のひみつ」。白い鉢の奥行側に土の窓と説明板、葉の中にレコードプレーヤー。
+ {
+  const x=8.34,z=.83
+  box(steel,x,H+.008,z,1.02,.03,.78);box(white,x,H+.036,z,1.08,.88,.84);box([.067,.049,.033],x,H+.916,z,.97,.012,.73)
+  for(const k of [-.515,.515])box(white,x+k,H+.9,z,.05,.07,.84)
+  for(const k of [-.395,.395])box(white,x,H+.9,z+k,1.08,.07,.05)
+  // 窓は +u 側、説明板は −u 側（報道・来場記の接写）。
+  box(silver,x+.2,H+.47,z-.426,.46,.33,.016);box([.2,.19,.175],x+.2,H+.505,z-.436,.37,.26,.008)
+  wall(white,[x-.06,z-.428],[x-.4,z-.428],H+.5,H+.747,r['植物'])
+  for(let i=0;i<6;i++)box(silver,x-.546,H+.2+i*.04,z-.05,.01,.017,.3)
+  box(steel,x,H+.93,z-.02,.5,.05,.36);box([.42,.43,.43],x,H+.98,z-.02,.52,.075,.38)
+  tube([.03,.03,.034],x-.03,H+1.055,z-.02,.158,.008,.158,28);tube(gold,x-.03,H+1.063,z-.02,.052,.004,.052,16)
+  rod(silver,[x+.2,H+1.075,z+.1],[x+.09,H+1.075,z-.08],.006,.006,5)
+  for(const s of [-1,1]){
+   rod(silver,[x-.26,H+1.14,z-.02+.19*s],[x+.26,H+1.14,z-.02+.19*s],.005,.005,4);rod(silver,[x+.26*s,H+1.14,z-.21],[x+.26*s,H+1.14,z+.17],.005,.005,4)
+   for(const e of [-.21,.17])rod(silver,[x+.26*s,H+1.055,z+e],[x+.26*s,H+1.14,z+e],.004,.004,4)
+  }
+  plant(b,x+.16,H+.925,z+.27,1.2,20,.95);plant(b,x-.3,H+.925,z+.23,1.02,20,.9)
+  plant(b,x+.4,H+.925,z-.02,.62,13,.72);plant(b,x-.42,H+.925,z-.1,.5,13,.7)
+  plant(b,x+.36,H+.925,z-.3,.3,10,.55);plant(b,x-.24,H+.925,z-.32,.26,10,.5);plant(b,x+.05,H+.925,z-.33,.22,9,.45)
+  rod([.152,.248,.064],[x-.4,H+.93,z+.1],[x-.5,H+1.38,z-.08],.008,.006,5)
+  face([.3,.035,.05],[[x-.5,H+1.38,z-.08],[x-.58,H+1.45,z-.17],[x-.66,H+1.4,z-.26],[x-.55,H+1.34,z-.2]])
+  box(white,x+.72,H+.008,z+.05,.3,.94,.34);cradle(x+.72,H+.948,z+.05,.12)
+  title(at2([9.09,1.225],[8.94,1.31]),0,1,1.6,2.76,r['題土'],ink,0,1)
+  rod(silver,[9.015,H+2.76,1.27],[9.015,gallerySky(9,1.27),1.27],.003,.003,3)
  }
- for(const z of [0,5.21]){tube(steel,14.38,H,z,.024,.92);tube(steel,14.38,H,z,.138,.018)}
- rod(steel,[14.38,H+.884,0],[14.38,H+.884,5.21],.016)
- // 体験端末の奥の発電映像、風車と三枚の翼。
- for(const x of [1.4,4.18,6.96]){
-  box(white,x,H,-11.21,2.51,2.84,.364)
-  wall([.54,.74,.954],[x-1.14,-11],[x+1.14,-11],H+.916,H+2.65,r['街'])
-  rod(white,[x,H+.944,-10.975],[x,H+1.92,-10.975],.048,.032)
-  for(let k=0;k<3;k++)rod(white,[x,H+1.92,-10.93],[x+.64*Math.cos(k*2*pi/3),H+1.92+.64*Math.sin(k*2*pi/3),-10.94],.057,.012)
+ // 「シビれます」。丸い白台の黒い天板に、茶のシビレエイの模型。
+ {
+  const x=8.82,z=3.1
+  tube(steel,x,H+.008,z,.43,.05,.43,24);tube(white,x,H+.058,z,.45,.6,.47,24);tube(white,x,H+.658,z,.5,.12,.5,28)
+  tube([.018,.019,.026],x,H+.778,z,.44,.008,.44,28)
+  orb([.5,.255,.12],x-.03,H+.815,z,.215,.05,14);orb([.44,.22,.1],x+.2,H+.808,z+.05,.085,.03,8)
+  rod([.44,.22,.1],[x+.24,H+.806,z+.06],[x+.4,H+.8,z+.12],.03,.008,7)
+  for(const s of [-1,1])orb([.05,.035,.03],x-.12,H+.853,z+.05*s,.012,.01,6)
+  box(white,x-.18,H+.76,z-.46,.3,.05,.12);cradle(x-.3,H+.786,z+.24,.085)
+  title(at2([9.13,3.52],[8.97,3.58]),0,1,1.42,2.3,r['題痺'],ink,0,1)
+  rod(silver,[9.05,H+2.3,3.55],[9.05,gallerySky(9,3.55),3.55],.003,.003,3)
+ }
+
+ // 「届け！」から「届いた！」へ。白い柱を上った光が天井を渡り、壁際の球へ届く。
+ {
+  // 位置は、柱を挟んで撮った2枚の写真（旅行記16・子連れ10）の方位を合わせた推定。字の面もその二方向から読める向き。
+  const x=8.3,z=-7.75,[p,q]=[9.9,9.7]
+  box(white,x,H+.008,z,.46,.98,.46);box(coal,x,H+.5,z-.236,.36,.36,.012);wall([.24,.72,1.32],[x+.155,z-.244],[x-.155,z-.244],H+.53,H+.83)
+  cradle(x+.1,H+.988,z-.1,.1)
+  const top=gallerySky(x,z)
+  box(white,x,H+.988,z,.085,top-H-.99,.085)
+  // 切り文字は薄い板を三枚重ねて厚みを出す。
+  for(let k=0;k<3;k++)title(at2([x+.67+.014*k,z+.36-.008*k],[x+.17+.014*k,z-.51-.008*k]),0,1,1.5,3.9,r['題届け'],[.5,.51,.52],0,1)
+  const n=24,line=t=>{const u=x+(p-x)*t,v=z+(q-z)*t;return [u,gallerySky(u,v)-.02,v]}
+  for(let k=0;k<n;k++){
+   const a=line(k/n),c=line((k+1)/n)
+   face(lit,[[a[0]-.035,a[1],a[2]],[a[0]+.035,a[1],a[2]],[c[0]+.035,c[1],c[2]],[c[0]-.035,c[1],c[2]]])
+  }
+  rod(lit,[p,line(1)[1],q],[p,H+2.98,q],.02,.02,6);orb([1.86,1.86,1.78],p,H+2.75,q,.25,.25,16)
+  title(at2([10.5,9.52],[10.2,9.66]),0,1,2.2,3.46,r['題着'],ink,0,1)
+ }
+
+ // 「コンクリート蓄電」の角柱。通路側に題字、裏の凹みに粗いコンクリートと黄の輪、左右の小さなスピーカー。
+ {
+  const x=7.53,z=-6.46,top=gallerySky(x,z)-.01
+  // −u面だけは凹みを開けて、上下と両袖に分ける。
+  for(const [u0,u1,v0,v1,y0,y1] of [[x-.12,x+.43,z-.43,z+.43,0,top-H],[x-.43,x-.12,z-.43,z-.33,0,top-H],[x-.43,x-.12,z+.33,z+.43,0,top-H],[x-.43,x-.12,z-.33,z+.33,0,.94],[x-.43,x-.12,z-.33,z+.33,1.86,top-H]])
+   box([.72,.722,.71],(u0+u1)/2,H+y0,(v0+v1)/2,u1-u0,y1-y0,v1-v0)
+  title(at2([x+.434,z+.31],[x+.434,z-.31]),0,1,2.02,3.72,r['題濃'],ink,.004,1)
+  const bump=(i,j)=>[x-.16-.05*Math.abs(Math.sin(i*12.99+j*78.2)*43.7%1),H+.95+.9*j/6,z-.32+.64*i/8]
+  for(let i=0;i<8;i++)for(let j=0;j<6;j++){
+   const m=.8+.32*Math.abs(Math.sin(i*4.7+j*9.1));face(mul([.5,.44,.4],m),[bump(i,j),bump(i+1,j),bump(i+1,j+1),bump(i,j+1)])
+  }
+  cradle(x-.31,H+.942,z,.105)
+  for(const s of [-1,1]){box(white,x-.3,H+.942,z+.22*s,.13,.17,.12);box([.55,.56,.56],x-.368,H+.96,z+.22*s,.006,.135,.095)}
+  wall([.57,.59,.61],[x-.436,z-.18],[x-.436,z+.18],H+.54,H+.8)
+ }
+ // 題名のない白い角柱。
+ box([.74,.742,.73],6.7,H,4.39,.6,gallerySky(6.7,4.39)-H-.01,.6)
+
+ // 背の高いソルガムの丸い水槽。白い二重の縁と土、脇に黄の台。
+ {
+  const x=12.42,z=-8.17
+  tube(white,x,H+.008,z,.84,.4,.84,32);tube([.86,.87,.86],x,H+.408,z,.85,.03,.85,32);tube([.12,.088,.056],x,H+.43,z,.79,.014,.79,28)
+  for(let i=0;i<24;i++){
+   const e=t=>[x+.83*Math.sin(t*pi/12),H+.94,z+.83*Math.cos(t*pi/12)]
+   rod([.77,.81,.82],e(i),e(i+1),.008,.008,4)
+  }
+  for(let i=0;i<4;i++)rod([.66,.7,.72],[x+.83*Math.sin(i*pi/2+.5),H+.44,z+.83*Math.cos(i*pi/2+.5)],[x+.83*Math.sin(i*pi/2+.5),H+.94,z+.83*Math.cos(i*pi/2+.5)],.006,.006,4)
+  for(let j=0;j<7;j++){
+   const u=x+(j?.5:0)*Math.cos(j*1.047),v=z+(j?.5:0)*Math.sin(j*1.047),h=2.1+.28*(j%3)
+   rod([.28,.381,.093],[u,H+.44,v],[u+.05,H+.44+h,v+.03],.018,.008,5)
+   plant(b,u,H+.8,v,h*.86,7,.72);orb([.34,.21,.09],u+.05,H+.5+h,v+.03,.045,.13,6)
+  }
+  box(white,11.35,H+.008,-7.55,.32,.9,.32);cradle(11.35,H+.908,-7.55,.13)
+ }
+ // 「田んぼに育つのは？」のミドリムシと、隣の淡い凹凸の斜面。
+ {
+  slab(white,paddy,-.05,1.16,.02,.86,.02,.66);slab(shell,paddy,-.05,1.4,.86,2.4,.02,.1)
+  panel([1.1,1.12,1.14],paddy,.03,1.08,1.14,2.043,.108,r['緑虫'])
+  // 透明箱は稜線だけ。中の培養瓶は小さく淡い緑。
+  const e=(s,y,d)=>paddy.at(s,H+y,d)
+  for(const y of [.87,1.24]){for(const d of [.2,.54])rod([.7,.76,.76],e(.2,y,d),e(.96,y,d),.005,.005,4);for(const s of [.2,.96])rod([.7,.76,.76],e(s,y,.2),e(s,y,.54),.005,.005,4)}
+  for(const s of [.2,.96])for(const d of [.2,.54])rod([.7,.76,.76],e(s,.87,d),e(s,1.24,d),.005,.005,4)
+  for(const s of [.42,.58,.74]){const [u,y,v]=e(s,.87,.36);tube([.31,.46,.17],u,y,v,.045,.19,.045,10)}
+  {const [u,,v]=e(.98,0,.58);cradle(u,H+.86,v,.075)}
+  title(at2(foot(paddy,1.2),foot(paddy,1.38)),0,1,1.0,2.34,r['題田'],ink,0,1)
+  slab(white,paddy,1.46,2.62,.02,.72,.02,.74)
+  const n=14,m=9,bump=(i,j)=>{
+   const g=Math.abs(Math.sin(i*12.99+j*78.2)*437.5%1),t=j/m
+   return paddy.at(1.48+1.12*i/n,H+.74+.98*t+.05*g,.72-.58*t+.02*g)
+  }
+  for(let i=0;i<n;i++)for(let j=0;j<m;j++)face(mul([.79,.76,.6],.84+.22*Math.abs(Math.sin(i*5.1+j*2.3))),[bump(i,j),bump(i+1,j),bump(i+1,j+1),bump(i,j+1)])
+ }
+
+ // 壁際の三段の棚と、波の絵を掛けた発光の壁。
+ {
+  slab(white,wave,.16,.92,0,.72,.12,.56);slab(shell,wave,.16,.92,.72,2.02,.1,.2)
+  for(const y of [.98,1.36,1.76])slab(white,wave,.18,.9,y,y+.03,.2,.54)
+  panel([.12,.2,.72],wave,.24,.84,1.8,1.94,.42);panel([1.28,1.36,1.42],wave,.24,.84,1.42,1.7,.4)
+  slab([.05,.055,.065],wave,.26,.82,1.02,1.2,.24,.44);panel([.16,.3,.5],wave,.24,.84,.79,.94,.565)
+  slab(white,wave,1.1,4.02,0,.94,.2,.72);slab(shell,wave,1.1,4.02,.94,2.3,.12,.32)
+  panel([1.36,1.33,1.2],wave,1.16,3.96,.98,2.2,.33,r['波']);panel([1.42,1.4,1.3],wave,3.1,3.82,1.16,1.8,.36)
+  panel([.86,.7,.62],wave,3.14,3.78,1.2,1.76,.365)
+  for(const [y,z] of [[.94,.98],[2.2,2.3]])panel([1.7,1.6,1.3],wave,1.12,4,y,z,.335)
+  for(const s of [2.07,3.04])slab([.6,.61,.61],wave,s,s+.006,.02,.92,.72,.724)
+ }
+ // 風車の映像と受け台。
+ {
+  slab(white,wind,.1,1.34,0,.88,.06,.46);slab(shell,wind,.1,1.34,.88,2.1,.06,.2);slab(coal,wind,.2,1.24,1.02,1.76,.2,.22)
+  panel([1.12,1.2,1.24],wind,.23,1.21,1.05,1.73,.226,r['風']);const [u,,v]=wind.at(.72,0,.34);cradle(u,H+.88,v,.1)
+ }
+
+ // うどんの屋台。白い板張りの台と紺ののれん、紺の二重線の丼。右手の取っ手付き円盤を回す。
+ {
+  const [l,q]=[-1.98,.22],w=q-l,f=-11.86
+  box([.8,.79,.75],(l+q)/2,H+.02,-12.26,w,.84,.76);box(white,(l+q)/2,H+.86,-12.22,w+.06,.05,.88)
+  for(let k=1;k<13;k++)box([.62,.61,.58],l+w*k/13,H+.06,f-.018,.008,.76,.006)
+  box([.62,.61,.58],-.95,H+.74,f-.016,w-.1,.01,.01);box([.62,.61,.58],-.95,H+.08,f-.016,w-.1,.01,.01)
+  wall([.045,.055,.16],[l,-12.6],[q,-12.6],H+.9,H+2.42)
+  for(let k=0;k<6;k++)wall(k%2?[.17,.18,.25]:[.11,.12,.2],[l+.1+.35*k,-12.592],[l+.42+.35*k,-12.592],H+1.02,H+1.5)
+  for(const u of [l+.04,q-.04]){box(shell,u,H+.9,-11.92,.08,1.6,.08);box(shell,u,H+.9,-12.58,.08,1.6,.08)}
+  box(shell,(l+q)/2,H+2.42,-12.25,w+.12,.08,.84)
+  for(let k=0;k<3;k++){
+   const u0=l+.12+.67*k,u1=u0+.63
+   wall(k===1?white:[.095,.1,.28],[u0,-11.875],[u1,-11.875],H+2.05,H+2.42,k===1&&r['のれん'])
+  }
+  const [u,v]=[-.55,-12.16]
+  tube(white,u,H+.91,v,.09,.03,.1,20);tube(white,u,H+.94,v,.11,.19,.245,24)
+  for(const y of [1.055,1.085])tube([.05,.07,.27],u,H+y,v,.11+.135*(y-.94)/.19+.004,.012,.11+.135*(y-.928)/.19+.004,24)
+  tube([1.24,1.0,1.08],u,H+1.128,v,.225,.004,.225,24);orb([.06,.12,.05],u+.03,H+1.135,v-.02,.045,.014,7)
+  for(let k=0;k<3;k++)for(let j=0;j<14;j++){
+   const p=t=>[u+(.06+.055*k)*Math.cos(t*pi/7),H+1.134,v+(.06+.055*k)*Math.sin(t*pi/7)];rod([.95,.87,.9],p(j),p(j+1),.008,.008,3)
+  }
+  cradle(-1.45,H+.91,-12.12,.13);orb([1.2,1.22,1.36],-1.45,H+1.03,-12.12,.073,.096,14)
+  rod(silver,[-.38,H+.5,f-.02],[-.38,H+.5,f+.03],.13,.125,24);rod([.62,.64,.65],[-.38,H+.5,f+.03],[-.38,H+.5,f+.045],.05,.05,16);rod(silver,[-.3,H+.44,f+.03],[-.3,H+.44,f+.1],.014,.014,8)
+ }
+
+ // 「流れを発見！」。上段5・下段4の計測の輪、左上の画面、右上の題字、右端に黄の受け台（来場記の正面写真）。
+ {
+  const u=-3.04,v=11.55
+  box([.77,.775,.768],u,H,v,.3,2.736,2.983)
+  const x=u+.15
+  wall(ink,[x+.004,10.72],[x+.004,10.28],H+1.92,H+2.6,cut(r['題流']))
+  box(coal,x+.012,H+1.94,11.98,.03,.5,.78);wall([1.19,1.32,1.59],[x+.029,12.34],[x+.029,11.62],H+1.972,H+2.41,r['表示'])
+  for(let k=0;k<9;k++){
+   const z=v+1.304-.326*k,y=H+(k%2?.682:1.162)
+   box([.475,.49,.483],x+.006,H+.055,z,.026,y-H-.057,.031);box(white,x+.013,y+.193,z,.04,.441,.256)
+   const [l,low,t,h]=r['記号'],w=(t-l)/3
+   wall([.931,.932,.922],[x+.035,z+.111],[x+.035,z-.111],y+.231,y+.572,[l+k%3*w,low,l+(k%3+1)*w,h])
+   rod(white,[x,y,z],[x+.116,y,z],.084,.07,14);rod(steel,[x+.121,y,z],[x+.148,y,z],.067,.071,14);rod(white,[x+.152,y,z],[x+.167,y,z],.052,.053,14)
+  }
+  for(const z of [12.5,12.05])box(shell,u,H+2.736,z,.14,.2,.13)
+  box(white,-2.9,H,9.9,.3,1.04,.26);cradle(-2.9,H+1.04,9.9,.1)
  }
 }
 
@@ -967,7 +1504,7 @@ function lights(b){
 }
 
 function shop(b,r){
- const {wall,box,tube,orb,rod,face}=b
+ const {wall,box,tube,orb,rod,face,floor,place}=b
  // 返却台は端末と回収部を分ける。会期記録の表示は一場面、獲得数は固定しない。
  box([.349,.362,.396],-4.24,F,1.16,1.06,.88,5.81)
  for(let k=0;k<4;k++){
@@ -978,16 +1515,34 @@ function shop(b,r){
    if(k===1&&d<.4)orb(palette[4],-4.474,1.076,z+d,.084,.114)
   }
  }
- box(white,-7.362,.08,4.674,2.52,.832,.53)
- for(let j=0;j<6;j++){
-  const x=-8.39+j*.409
-  tube(silver,x,.91,4.62,.13,.025);orb(white,x,1.051,4.62,.093,.116)
+ // 発電の部屋は床も天井も黒い（報道10・動画1149秒）。白い売店との境に下がり壁を置く。
+ const room=[[-10.87,1.13],[-9.2,1.13],[-9.2,5.1],[-5.84,5.1],[-5.84,7.1],[-3.53,7.1],[-3.53,-2.37],[-13.33,-2.37],[-13.33,3.65],[-10.87,3.65]]
+ floor(coal,room,F+.006);floor(coal,room,4.16)
+ wall(coal,[-5.815,7.1],[-5.815,5.12],F,4.16);wall(coal,[-3.555,-2.3],[-3.555,7.1],F,4.16)
+ wall(coal,[-3.53,7.09],[-5.84,7.09],F+2.94,4.16);wall([.62,.629,.621],[-5.84,7.13],[-3.53,7.13],F+2.94,4.18)
+ // 返却したタマゴの棚は通路の +u 側。白い浅い受けが売店の角まで続き、上に標が光る（報道11・動画1215秒）。
+ box(coal,-3.76,F,5.79,.38,.82,2.58);box([.84,.82,.76],-3.76,F+.82,5.79,.4,.03,2.6)
+ for(const u of [-3.955,-3.565])box([.86,.84,.78],u,F+.85,5.79,.018,u<-3.9?.035:.11,2.6)
+ for(let j=0;j<5;j++){
+  const v=4.86+.46*j;orb(white,-3.76,F+.955,v,.079,.1,12)
+  rod([.62,.61,.59],[-3.76,F+.856,v],[-3.76,F+.915,v],.052,.077,12)
  }
- wall(white,[-3.59,4.61],[-3.59,6.87],.864,2.391,r['技術'])
- wall(white,[4.67,7.22],[4.67,11.91],.183,3.28,r['技術'])
- wall(white,[2.99,12.08],[2.99,15.91],.24,3.19,r['出口'])
+ wall([1.3,1.3,1.28],[-3.57,5.08],[-3.57,6.24],F+1.55,F+2.34,r['返却標'].map((q,i)=>i%2?q:q+2))
+ // 「タマゴのなかみを大公開！」は棚の向かいの壁。売店側の角から黒い部屋の手前まで（動画1225〜1232秒）。
+ wall(white,[-5.8,12.24],[-5.8,7.36],F+.13,F+3.05,r['技術'])
+ // 潮流発電から始まる長い壁、突き当りの ZEB の壁、短い折り返し、ソルガムの角（動画1257〜1275秒）。
+ wall(white,[-3.47,7.175],[4.64,7.175],F+.13,F+3.05,r['技術2'])
+ wall(white,[4.665,7.22],[4.665,12.02],F+.13,F+3.05,r['技術3'])
+ wall([.665,.67,.665],[3.005,12.12],[3.005,15.95],F+.1,F+3.05,r['結び'])
+ // 折り返しの面は小さな画面二つと枠だけ。題は写真で読めない。
+ for(const [u,y] of [[4.22,1.55],[4.22,.86]])box([.05,.055,.07],u,F+y,12.03,.46,.36,.03)
+ for(const y of [.55,1.3,2.05])box([.6,.61,.605],3.62,F+y,12.045,.62,.006,.012)
+ // 什器は出口側の壁沿い。左から衣類・雑貨、奥の折れた壁に三つ目（動画1228・1256秒）。
+ const spots=[[-1.3,15.42,-1,0],[-3.59,15.42,-1,0],[-7.21,15.21,-.988,-.157]]
+ // 通路を向くように、壁芯を基準に回して置く。
+ const put=i=>{const x=-2.48+2.28*i,[pu,pv,lu,lv]=spots[i];place(([u,y,v])=>[pu+(u-x)*lu-(v-7.14)*lv,y,pv+(u-x)*lv+(v-7.14)*lu])}
  for(let i=0;i<3;i++){
-  const x=-2.48+2.28*i
+  const x=-2.48+2.28*i;put(i)
   box([.262,.251,.233],x,.079,7.45,2.269,.489,.567)
   box([.5,.485,.438],x,.158,7.735,2.266,.431,.024)
   box([.587,.577,.541],x,.58,7.292,2.27,2.23,.097)
@@ -999,10 +1554,12 @@ function shop(b,r){
    for(let k=0;k<14;k++)box(silver,u,.694+.147*k,7.38,.011,.018,.005)
   }
   for(const h of [.602,.986,1.37,...(i===0?[1.769]:[])]){
+   if(i===1&&h===.986)continue
    box([.603,.63,.611],x,h,7.491,2.252,.019,.458)
    box([.838,.889,.889],x,h+.011,7.725,2.254,.012,.025)
    for(let j=0;j<6;j++){
     const u=x-.936+j*.369
+    if(i===1&&h===.602&&j<3)continue
     if(i===0&&h>1.7){
      const n=h+.296
      orb([.66,.647,.62],u,n,7.502,.195,.261)
@@ -1063,10 +1620,49 @@ function shop(b,r){
    }
   }
  }
- // 会計、銀のタマゴ、透明球と下部のカプセル排出筒。
- box([.37,.36,.325],-4.91,.08,10.03,1.23,1.05,3)
- box(white,-4.9,1.13,10.03,1.31,.086,3.06)
- box(dark,-4.93,1.21,10.1,.15,.357,.474)
+ // 割れ目から三色のタマゴが見える、面取りした銀の横長のタマゴ（日記17・体験12）。
+ {
+  put(1)
+  const x=-.77,y=.865,z=7.5,p=(i,j)=>{const a=pi*i/11,t=j*pi/7,e=1+.035*((i*3+j*5)%4-1.5)/1.5;return [x-.34*Math.cos(a),y+.235*Math.sin(a)*Math.sin(t)*e,z+.21*Math.sin(a)*Math.cos(t)*e]}
+  const open=(i,j)=>i>1&&i<9&&(j===0||j===13&&i%2===0||j===1&&i%2===1)
+  for(let i=0;i<11;i++)for(let j=0;j<14;j++){
+   if(open(i,j))continue
+   face(mul([.56,.575,.59],.82+.26*((i*5+j*3)%5)/4),[p(i,j),p(i+1,j),p(i+1,j+1)]);face(mul([.56,.575,.59],.8+.26*((i*3+j*7)%5)/4),[p(i,j),p(i+1,j+1),p(i,j+1)])
+  }
+  face([.05,.12,1.3],[[x-.24,y-.1,z+.02],[x+.24,y-.1,z+.02],[x+.24,y+.12,z+.02],[x-.24,y+.12,z+.02]])
+  for(const [k,c] of [[.1,.62,1.72],[1.72,.22,.86],[.1,.62,1.72]].entries()){orb(c,x-.13+.13*k,y+.005,z+.1,.045,.066,10);tube([.5,.52,.56],x-.13+.13*k,y-.085,z+.1,.03,.03,.034,8)}
+  for(const s of [-1,1])tube(steel,x+.13*s,.613,z,.05,.05,.04,8)
+ }
+ place()
+ // 柱を囲む丸棚と、天井際の格子の笠。位置は動画1228・1257秒の二方向から解いた推定。縫いぐるみ等は置かない。
+ {
+  const x=-3.75,z=11.2
+  tube([.6,.59,.57],x,F,z,.085,4.08,.085,14);tube([.47,.475,.47],x,F,z,.86,.7,.9,28);tube([.66,.665,.655],x,F+.7,z,.99,.05,.99,32)
+  tube([.8,.83,.82],x,F+1.26,z,.8,.014,.8,32);for(let k=0;k<4;k++)tube([.7,.74,.74],x+.62*Math.cos(k*pi/2+.4),F+.75,z+.62*Math.sin(k*pi/2+.4),.012,.51,.012,6)
+  for(let k=0;k<8;k++){
+   const t=k*pi/4+.2,u=x+.68*Math.cos(t),v=z+.68*Math.sin(t),n=2+(k*3)%4
+   for(let j=0;j<n;j++)box(j%2?[.68,.685,.68]:[.6,.605,.605],u,F+.752+.062*j,v,.3,.058,.23)
+   const c=x+.55*Math.cos(t),d=z+.55*Math.sin(t),o=[-Math.sin(t)*.13,Math.cos(t)*.13]
+   wall(white,[c+o[0],d+o[1]],[c-o[0],d-o[1]],F+1.276,F+1.5,r['景色']);wall([.7,.7,.69],[c-o[0]-.02*Math.cos(t),d-o[1]-.02*Math.sin(t)],[c+o[0]-.02*Math.cos(t),d+o[1]-.02*Math.sin(t)],F+1.276,F+1.5)
+  }
+  const ringAt=(q,y,k)=>[x+q*Math.cos(k*pi/14),y,z+q*Math.sin(k*pi/14)]
+  for(let j=0;j<9;j++){
+   const q=1.1-.105*j,y=F+2.86+.5*Math.sin(j/8*pi/2)
+   for(let k=0;k<28;k++)face(j%2?[.36,.325,.275]:[.43,.39,.33],[ringAt(q,y,k),ringAt(q,y,k+1),ringAt(q-.05,y+.035,k+1),ringAt(q-.05,y+.035,k)])
+  }
+  for(let k=0;k<7;k++){
+   let o;for(let j=0;j<9;j++){const e=ringAt(1.08-.105*j,F+2.885+.5*Math.sin(j/8*pi/2),k*4);if(o)rod([.33,.3,.25],o,e,.012,.012,4);o=e}
+  }
+ }
+ // 会計は奥の一段引いた所。後ろの壁との間は係員側（報道12・動画1228秒）。
+ box([.37,.36,.325],-8.92,F,13.62,.8,.97,2.06);box(white,-8.92,F+.97,13.62,.88,.05,2.1)
+ box(dark,-9.0,F+1.02,13.4,.12,.32,.42);box(steel,-9.0,F+1.02,14.1,.3,.09,.34)
+ box([.55,.555,.545],-6.86,F,12.565,.92,2.12,.02);box([.36,.37,.37],-6.86,F,12.57,.96,.012,.02)
+ rod(silver,[-7.2,F+1.0,12.575],[-7.2,F+1.0,12.62],.016,.016,8);rod(silver,[-7.2,F+1.0,12.62],[-7.08,F+1.0,12.62],.012,.012,8);box(steel,-7.2,F+1.1,12.58,.05,.15,.014)
+ // くじの列の黒い帯。足元の判定だけが先にあった場所。
+ for(const v of [9.1,10.95]){tube(silver,1.25,F,v,.15,.016,.15,18);tube(silver,1.25,F+.016,v,.024,.93,.024,10);tube(steel,1.25,F+.9,v,.034,.07,.034,10)}
+ box(coal,1.25,F+.905,10.025,.006,.05,1.8)
+ // 透明球と下部のカプセル排出筒。
  const x=-.15,z=10.28
  tube(steel,x,.08,z,.794,.087)
  tube(white,x,.166,z,.729,.091)
@@ -1099,8 +1695,6 @@ function shop(b,r){
  const item=[x+.66,z+.382]
  box(steel,item[0],.091,item[1],.036,1.023,.036)
  wall(white,[x+.422,z+.414],[x+.9,z+.414],.706,1.399,r['くじ'])
- // 柱面の発電技術のパネルと出口脇の縦長の植物図。
- wall(white,[2.99,15.92],[2.99,16.92],.29,2.61,r['出口'].map((a,i)=>i===0?a+.214:a))
 }
 
 const queueLines=[[[355.08,-10.58],[356.41,5.98]],[[357.29,-9.03],[358.49,5.82]],[[359.53,-8.11],[360.62,5.41]],[[361.64,-7.9],[362.41,5.48]]]
@@ -1451,7 +2045,7 @@ export function electricityVisit(meshes,light,shell,renderer){
   parts[6].visible=parts[5].visible
   parts[3].visible=inside&&(p.y>2.01||u>13||u< -9)
   // 白い展示室からは引戸を見通す範囲だけ。下り口の踊り場では床への投影を行わない。
-  parts[4].visible=parts[3].visible&&(u< -7.55||u< -2.3&&Math.abs(v)<2.3)&&
+  parts[4].visible=parts[3].visible&&(u< -7.55||u<STAGE&&Math.abs(v)<FOYER)&&
    !(u> -13.65&&u< -10.55&&v>3.13)
  }
 }
