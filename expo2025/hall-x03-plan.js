@@ -57,7 +57,8 @@ export function elevator(){
     const dt=s.last===null?0:Math.min(.1,Math.max(0,seconds-s.last));s.last=seconds
     const here=near(s.y,F1,.01)?1:near(s.y,F0,.01)?0:-1
     const inCab=ride(u,v,-.02)&&near(h,s.y,.7)
-    s.rider=inCab&&ride(u,v,.24)
+    // 開いている戸口の側だけ余白を取る。奥の閉じた戸の前まで進んで立つ人も、乗った人として扱う。
+    s.rider=inCab&&(here!==1||u>cab.u0+.24)&&(here!==0||u<cab.u1-.24)
     s.clock+=dt
     if(s.phase==='move'){
       const span=Math.abs(s.to-s.from),long=s.rider||inCab?span/.62:2.2,t=Math.min(1,s.clock/long)
@@ -144,8 +145,10 @@ export const things={
   pianoBody:[-6.13,-4.255,.72,.88,.40],pianoTail:[-4.99,-5.13,.66,.515,.40],stool:[-7.24,-3.78,.3],pianoNote:[-4.89,-4.1,.14],
   counter:[-1.8,-8.3,.34,.27,.5],fan:[-.68,-9.2,.36],
   extinguisherA:[1.95,-9.5,.17],extinguisherB:[6.0,-9.5,.17],line:[-3.52,-6.69,.2],notice:[-1.0,-5.5,.2],frame:[-2.25,-5.2,.30],
-  organ:[-6.1,4.95,.62],drums:[-6.25,2.2,1.25,.40,-1.416],kakumei:[-2.15,2.1,.64],basin:[-6.95,6.4,.62],
-  touchA:[3.75,3.0,.5],touchB:[-1.2,4.05,.52],
+  // 転生オルガンは柵を背にして木へ向く。東の写真の視線と、全景に写らない範囲から求めた。
+  organ:[-5.15,7.9,.40,.44,2.55],drums:[-6.25,2.2,1.25,.40,-1.416],kakumei:[-2.5,.74,.60],kakumeiTail:[-2.98,1.10,.42],basin:[-6.65,5.88,1.15],
+  // 音触は鋼の輪に接して立つ。写真で分かるのは木との近さまでで、方位は卓のない南側を当てた推定。
+  touchA:[.33,2.68,.42],touchB:[-.79,2.57,.42],
   stoolA:[4.76,-4.09,.21],stoolB:[6.74,-2.93,.21],stoolC:[-5.55,.5,.21],stoolD:[7.2,2.95,.21],
   bowlA:[-2.33,-6.55,.1],bowlB:[6.4,-8.3,.1],bowlC:[9.1,-6.3,.1],bowlD:[3.6,8.8,.1],
   wave:[9.6,-1.95,.2,.8,0],orchestra:[9.28,1.95,.42,1.35,0]}
@@ -167,16 +170,26 @@ function touches(u,v,r){
   }
   return pillars.some(([a,b])=>Math.hypot(u-a,v-b)<.16+r)||leaning.some(p=>gap(u,v,p)<.17+r)||gap(u,v,queue)<r
 }
-// 木の裾の卓の外縁に、体の半径を足した距離。
-const treeSkirt=3.18
+// 木の裾。二段の鋼の輪と、写真三枚を同時に解いた七枚の卓。南の一画には卓がない。
+// 後ろの二枚は北の写真一枚だけに写るため、位置の誤差は 0.5 m ほど。
+// [方位(度), 中心の距離, 接線方向の長さ, 幅, 高さ, 形, 色, 紙]
+export const hoop=2.27
+export const boards=[
+  [140.5,2.26,1.20,.54,.60,'gourd',0xcf9a68,1],[43.8,2.07,1.50,.66,.52,'gourd',0xd6ab7a,1],[-1.5,1.98,1.50,1.06,.75,'oval',0xd8b283,1],
+  [-38,2.46,.60,.57,.50,'round',0xcfd59a,0],[-64,2.58,1.68,1.12,.72,'oval',0xdfb868,0],[-95,2.22,.52,.42,.62,'round',0xd3a874,0],[-170,2.16,.80,.56,.78,'round',0xd3a874,0]]
+const rests=boards.map(([a,R,L,W])=>{const e=a*rad,c=Math.cos(e),s=Math.sin(e),q=Math.max(.001,(L-W)/2);return [[[c*R-s*q,s*R+c*q],[c*R+s*q,s*R-c*q]],W/2+.24]})
+const skirt=(u,v)=>Math.hypot(u,v)<hoop+.27||rests.some(([p,r])=>gap(u,v,p)<r)
+// 柵が切れる口の端の柱。
+const ends=[west[0],west.at(-1),north[0]]
 function above(u,v){
   // 南西の斜路と北階段の口は柵を切る。
   if(u>-3.95&&u<-2.1&&v>14.95&&v<16.95)return gap(u,v,leaning.at(-1))<.38||gap(u,v,parapet)<.3?false:3.95
   if(!inside(summit,u,v))return
-  if(Math.hypot(u,v)<treeSkirt||inside(tower,u,v)||inside(box,u,v))return false
+  if(skirt(u,v)||inside(tower,u,v)||inside(box,u,v))return false
   if(gap(u,v,tower,true)<.27||curtain.some(p=>gap(u,v,p)<.27))return false
   const door=u>-5.05&&u<-3.35&&v<-12.4,ramp=u<-1.9&&v>14.6&&v<17
   if(!door&&!ramp&&rim.some(p=>gap(u,v,p)<.3))return false
+  if(ends.some(([a,b])=>Math.hypot(u-a,v-b)<.2))return false
   return touches(u,v,.24)?false:F1
 }
 

@@ -76,6 +76,7 @@ const base=varying+air+noise+`
 uniform vec4 lamp[${LAMPS}],aim[${LAMPS}];
 uniform vec3 flux[${LAMPS}];
 uniform vec3 ambient,tint,outside;
+uniform vec4 cloth,cloth2;
 uniform sampler2D atlas;
 void main(){
  vec3 n=normalize(toolNormal),view=normalize(cameraPosition-P);
@@ -131,9 +132,11 @@ void main(){
  }else if(k==12.){
   float r=fbm(w*vec2(.55,.9));b*=.35+1.5*r;n=normalize(n+vec3(.4,.6,.4)*(r-.45));glow=tint*b*.55*(1.-smoothstep(1.,8.5,L.y));
  }else if(k==13.){
-  // 半透明の布の帯
-  float f=.72+.28*n2(vec2(w.x*9.,L.y*2.));
-  vec3 other=mix(tint.brg,tint.gbr,step(0.,sin(L.x*2.1+L.y)));glow=mix(vec3(.60,.64,.70),mix(tint,other,.65*smoothstep(-.2,.7,sin(L.x*1.3+L.z*.9+L.y*1.7)))*1.7,.70)*f*1.35*(.32+.33*abs(n.y+.4)+.25*pow(1.-abs(dot(n,view)),2.))*param;
+  // 半透明の布の帯。色は場面ごとに一様で、木肌の場面だけ山ごとに変わる(z1t5DKdIqQ0 2:00-7:00)。
+  float f=.80+.20*n2(vec2(U.x*5.,L.y*3.)),id=h1(vec2(floor(U.x*.5),floor(U.y*.5)+3.));
+  vec3 other=id<.30?cloth.rgb:id<.55?cloth2.rgb:id<.78?cloth.brg:cloth2.gbr;
+  float shade=.42+.30*abs(n.y+.2)+.28*pow(1.-abs(dot(n,view)),2.);
+  glow=mix(cloth.rgb,other,cloth2.w)*cloth.w*f*shade*(.72+.28*smoothstep(8.6,6.6,L.y))*param;
  }else if(k==14.){
   // 蘭の背景の林。白黒の幹と枝の濃淡。
   float t=0.;
@@ -150,6 +153,24 @@ void main(){
  }else if(k==16.){
   // エスカレーター踏板の溝
   float q=fract(w.x/.009+.0);b*=.62+.38*smoothstep(.2,.5,q)*(1.-smoothstep(.004,.012,px));gloss=.2;rough=.4;
+ }else if(k==18.){
+  // 斜路の先の壁画。薄茶の地に青緑の街並みと段を重ねた塔の輪郭だけを置く。細部は未確認。
+  float y=L.y-8.85,top=.30;
+  for(int i=0;i<2;i++){float g=w.x*(2.3+1.1*float(i))+float(i)*.37;top=max(top,(.42+.62*h1(vec2(floor(g),float(i)+3.)))*step(.05,fract(g)));}
+  float q=abs(w.x-11.35),half0=y<1.72?.13+.055*fract(y*5.2):.014;
+  float d=max(step(y,top),step(q,half0)*step(y,2.05)),line=max(bar(y-top,.006,px),bar(q-half0,.005,px)*step(y,2.05));
+  b=mix(col*(.92+.12*n2(w*7.)),vec3(.13,.36,.36),d*.62);b=mix(b,vec3(.07,.25,.27),line*.8);glow=b*.10;
+ }else if(k==19.){
+  // 乗降口の手前の点状の帯
+  vec2 g=(fract(w/.055)-.5)*.055;float d=1.-smoothstep(.0115,.0135+px,length(g)),near=1.-smoothstep(.012,.03,px);
+  b=mix(col,col*mix(.55,1.35,d),near);gloss=.08;
+ }else if(k==20.){
+  // 端末室の壁。横に流れる細い波線の印刷。
+  float y=L.y+.055*sin(w.x*1.9)+.028*sin(w.x*4.3+1.),q=(fract(y/.085)-.5)*.085,h=L.y-param;
+  b=mix(col,vec3(.17,.21,.34),bar(q,.0017,px)*smoothstep(.45,.8,h)*(1.-smoothstep(2.1,2.5,h)));
+ }else if(k==21.){
+  // 下から照らされた白い壁
+  glow=col*param*(.28+.72*U.y*U.y)*(.93+.14*n2(w*5.));
  }
  vec3 c=b*ambient*(.78+.22*n.y)+b*outside*(1.-night)*smoothstep(9.,22.5,L.z)*(1.-.45*after);
  vec3 r=reflect(-view,n);
@@ -230,12 +251,18 @@ void main(){
  if(K.x<.5){c=col*(.02+.05*sat(toolNormal.y));}
  else{
   float id=h1(cell),s1=s;
-  vec3 a=s1<.5?vec3(.01,.07,.16):s1<1.5?vec3(.16,.55,.12):s1<2.5?mix(vec3(.62,.63,.66),vec3(.62,.13,.10),step(.6,id)):s1<3.5?vec3(.10,.50,.34):s1<4.5?vec3(.05,.20,.24):s1<5.5?vec3(.13,.24,.30):s1<6.5?vec3(.30,.72,.42):mix(vec3(.72,.72,.68),vec3(.62,.74,.16),step(.5,id));
+  vec3 a=s1<.5?vec3(.01,.07,.16):s1<1.5?vec3(.16,.55,.12):s1<2.5?mix(vec3(.62,.63,.66),vec3(.62,.13,.10),step(.6,id)):s1<3.5?vec3(.10,.50,.34):s1<4.5?vec3(.05,.20,.24):s1<5.5?vec3(.13,.24,.30):s1<6.5?vec3(.30,.72,.42):vec3(.02);
   float beat=.55+.45*sin(clock*.8+cell.x*.37+cell.y);
   vec2 e=(v-vec2(.5,.5))*vec2(.62,1.);
   c=a*(.4+.75*beat);
   float ico=id>.5?wing(e*2.1,.7+.3*sin(clock*3.+id*9.)):petal(e,5.,.27);
   c=mix(c,s1<.5?vec3(.05,.28,.5):id>.5?vec3(.05,.38,.62):vec3(.95,.85,.30),ico*.85);
+  if(s1>6.5){
+   // 終わりの場面は暗い地に丸い花(z1t5DKdIqQ0 6:50)。
+   float l=length(e);vec3 h=id<.5?vec3(.86,.86,.80):id<.7?vec3(.80,.22,.50):id<.85?vec3(.88,.62,.14):vec3(.45,.68,.20);
+   c=mix(vec3(.012,.020,.020),h*(.8+.2*cos(atan(e.y,e.x)*9.))*(.55+.45*beat),1.-smoothstep(.27,.30,l));
+   c=mix(c,vec3(.70,.50,.10)*(.6+.4*beat),1.-smoothstep(.06,.08,l));
+  }
  }
  #else
  c=frame(s,q);if(f>0.)c=mix(c,frame(mod(s+1.,${LIFE_SCENES}.),q),f);
@@ -364,6 +391,8 @@ void main(){
   vec3 A=texture2D(atlas,(vec2(mod(a,4.),floor(a/4.))+z+wob)/vec2(4.,2.)).rgb,B=texture2D(atlas,(vec2(mod(b,4.),floor(b/4.))+z+wob)/vec2(4.,2.)).rgb;
   float brush=fbm(q*vec2(7.,12.)+id*5.)*1.05;c=mix(A,B,smoothstep(brush-.06,brush+.06,smoothstep(.70,1.,f)));
   c*=1.02+.07*(n2(q*vec2(260.,420.))-.5);
+ }else if(k==6.){ // 軽食の献立画面。淡い水色の地だけを確認でき、品名と写真は描かない。
+  c=mix(vec3(.40,.74,.80),vec3(.60,.88,.91),q.y)*(.94+.06*smoothstep(0.,.08,min(q.x,1.-q.x)));
  }else{ // 透明表示器の蝶と金の粒
   al=.10;c=vec3(.05,.055,.06);
   for(int i=0;i<5;i++){float j=float(i);vec2 o=vec2(.5+.40*sin(clock*(.13+.03*j)+j*2.1),.55+.33*sin(clock*(.19+.02*j)+j*1.3));vec2 d=(q-o)*vec2(1.77,1.)*7.5;
@@ -383,7 +412,51 @@ void main(){
  float a=.35+.65*pow(.5+.5*sin(clock*(1.2+K.y*0.)+col.b*70.),2.);
  gl_FragColor=vec4(vec3(.95,1.05,.16)*a*1.9,1.);
 }`
-const sources={base,life,nature,future,panel,glass,fly}
+// --- 生命劇場の光の筋。K.x: 0=樹冠の縁から下りる筋 1=壁際から幹へ向かう筋 2=壁の灯 3=筋が床に落ちた光 4=昇降機前の光
+const beam=varying+air+noise+`
+uniform vec3 fall,rise,rim,pool;
+void main(){
+ vec3 n=normalize(toolNormal),v=normalize(cameraPosition-P);
+ float k=floor(K.x+.5),r=length(U-.5)*2.;vec3 c;
+ if(k<1.5){
+  float e=abs(dot(n,v));
+  c=(k<.5?fall:rise)*.8*e*e*(.30+.70*U.y)*smoothstep(0.,.05,U.y)*(.62+.7*fbm(vec2(L.x+L.z,L.y-clock*.09)*.8))*smoothstep(.3,1.6,length(cameraPosition-P));
+ }else if(k<2.5)c=rim*(.42*exp(-r*r*7.)+2.6*exp(-r*r*110.))*(1.-smoothstep(.8,1.,r));
+ else c=(k<3.5?fall*.8:pool)*(1.-smoothstep(.30,1.,r));
+ if(any(isnan(c)))c=vec3(0.);
+ gl_FragColor=vec4(clamp(c,0.,8.),1.);
+}`
+// --- 自然劇場の床から上がる霧と、床の小さな四角い光。場面の番号は nature と同じ時計で求める。
+const mist=varying+air+noise+`
+void main(){
+ float t=clock/14.,s=mod(floor(t),7.),f=fract(t),a=0.;vec3 c=vec3(0.);
+ if(K.x<.5){
+  float on=s<.5?0.:s<1.5?smoothstep(.50,.90,f):s<2.5?1.:s<3.5?1.-smoothstep(0.,.35,f):s<4.5?.45*smoothstep(0.,.2,f)*(1.-smoothstep(.7,1.,f)):0.;
+  float x=abs(U.x-.5)*2.,w0=.42+.50*U.y;
+  float d=fbm(vec2((L.x+L.z)*1.6+K.y,L.y*1.5-clock*.30))+.35*fbm(vec2((L.x-L.z)*3.1,L.y*3.4-clock*.55+K.y));
+  a=on*.62*(1.-smoothstep(w0*.35,w0,x))*(1.-smoothstep(.18,1.,U.y))*smoothstep(.22,.72,d+.30*(1.-U.y))*smoothstep(.35,1.7,length(cameraPosition-P));
+  vec3 A=vec3(.50,.47,.30),B=vec3(.46,.52,.46);
+  c=s<1.5?mix(A,B,smoothstep(.85,1.,f)):s<3.5?B:vec3(.10,.32,.62);
+ }else{
+  float on=s<1.5?1.:s<2.5?1.-smoothstep(.8,1.,f):s>5.5?smoothstep(.9,1.,f):0.;
+  vec2 e=abs(U-.5)*2.;float r=max(e.x,e.y);
+  c=vec3(1.30,1.36,1.32);a=on*max(1.-smoothstep(.34,.42,r),.16*exp(-r*r*3.)*(1.-smoothstep(.7,1.,r)));
+ }
+ if(any(isnan(c)))c=vec3(0.);
+ gl_FragColor=vec4(c,clamp(a,0.,1.));
+}`
+const sources={base,life,nature,future,panel,glass,fly,beam,mist}
+// 場面ごとの布の色(rgb,強さ)と第二の色(rgb,山ごとの混ぜ方)、壁の色、光の筋。z1t5DKdIqQ0 2:00-7:00 の静止画から読んだ目安。
+export const lifeLook=[
+ {wall:[.02,.10,.24],cloth:[.10,.30,.78,1.0],other:[.10,.30,.78,0],fall:[0,0,0],rise:[0,0,0],rim:[.10,.35,1.6]},
+ {wall:[.19,.13,.24],cloth:[.80,.64,.68,.9],other:[.80,.64,.68,0],fall:[0,0,0],rise:[0,0,0],rim:[.20,.20,.22]},
+ {wall:[.10,.33,.16],cloth:[.55,.72,.18,1.0],other:[.80,.35,.55,1],fall:[0,0,0],rise:[0,0,0],rim:[.50,.70,.20]},
+ {wall:[.26,.17,.36],cloth:[.78,.75,.66,1.0],other:[.78,.75,.66,0],fall:[.30,.34,.42],rise:[0,0,0],rim:[.30,.30,.32]},
+ {wall:[.03,.06,.24],cloth:[.17,.15,.22,.8],other:[.17,.15,.22,0],fall:[0,0,0],rise:[0,0,0],rim:[1.5,1.6,1.8]},
+ {wall:[.15,.13,.40],cloth:[.50,.47,.78,1.0],other:[.50,.47,.78,0],fall:[.34,.42,.60],rise:[.10,.20,.60],rim:[.12,.36,1.5]},
+ {wall:[.07,.26,.14],cloth:[.24,.18,.19,.8],other:[.24,.18,.19,0],fall:[.45,.42,.10],rise:[0,0,0],rim:[.40,.40,.40]},
+ {wall:[.42,.27,.24],cloth:[.84,.68,.68,1.0],other:[.84,.68,.68,0],fall:[.50,.50,.52],rise:[.55,.52,.50],rim:[.44,.42,.36]}
+]
 export function screen(name,uniforms,more={}){
  const {defines={},...rest}=more
  return new T.ShaderMaterial({name:'W02 '+name,defines,uniforms,vertexColors:true,side:T.DoubleSide,vertexShader:vertex,fragmentShader:sources[name],...rest})

@@ -1,7 +1,7 @@
 // W06 三つのドームの骨組みと膜の内側。高さは会場の基準面からの値で持つ。
 // 竹は3方向×2層の籠目、中央は炭素繊維管の大円2組と鋼管の三角格子、紙管は内外2層の立体トラス。
 import * as T from './lib/three.module.min.js'
-import {A,B,C,place} from './hall-w06-plan.js'
+import {A,B,C,baseC,beamAt,beamDepth,angleOf,place} from './hall-w06-plan.js'
 import {batch,finish} from './hall-w06-kit.js'
 const {sin,cos,abs,PI}=Math,tau=PI*2
 const V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z)
@@ -37,7 +37,8 @@ function plank(G,color,a,b,o,w,t,start){
   d.divideScalar(l)
   const n=a.clone().add(b).multiplyScalar(.5).sub(o).normalize(),q=V().crossVectors(d,n).normalize()
   const at=(p,i,j)=>list(p.clone().addScaledVector(q,i*w/2).addScaledVector(n,j*t/2))
-  for(const [i,j,k,m,h]of [[-1,-1,1,-1,w],[1,-1,1,1,t],[1,1,-1,1,w],[-1,1,-1,-1,t]]){
+  // 膜に向く面は室内から見えないので作らない
+  for(const [i,j,k,m,h]of [[-1,-1,1,-1,w],[1,-1,1,1,t],[-1,1,-1,-1,t]]){
     const f=h===t?3:0
     G.face(color,[at(a,i,j),at(b,i,j),at(b,k,m),at(a,k,m)],[[start,f],[start+l,f],[start+l,f+h],[start,f+h]])
   }
@@ -51,59 +52,56 @@ function geodesic(detail,turn=0){
   g.dispose()
   return out
 }
+// 竹の籠目。平面の籠目を、球の中心から半径の0.9倍だけ下の点から球へ写した3組の弧。
+// 会期写真3枚の木の部分と重ねて、間隔・起点・半目のずれ・入口の軸に対する向きを決めた。
+const weave={gap:.12,below:.9,count:11}
 export function bamboo(mobile){
-  const G=batch(A,0),M=batch(A,0),o=V(0,A.y,0),R=A.radius,ok=limits(A),done=new Set(),nodes=new Map()
-  const tris=geodesic(3),axes=new Map()
-  for(const {p,face}of tris){
-    if(Math.max(...p.map(v=>v.y*R+A.y))<.1)continue
-    // 正二十面体の面ごとに三方向を決め、同じ方向の材を同じ層へ置く
-    if(!axes.has(face))axes.set(face,[0,1,2].map(k=>p[(k+1)%3].clone().sub(p[k]).normalize()))
-    const base=axes.get(face),mid=p.map((v,k)=>v.clone().add(p[(k+1)%3]).normalize())
-    for(let k=0;k<3;k++){
-      const a=mid[k],b=mid[(k+1)%3],ka=key(a),kb=key(b),id=ka<kb?ka+kb:kb+ka
-      if(done.has(id))continue
-      done.add(id)
-      const d=b.clone().sub(a).normalize()
-      const way=base.map(v=>abs(v.dot(d))).reduce((m,v,i,s)=>v>s[m]?i:m,0),start=(done.size*.7391)%1*2
-      const c=[.635,.49,.332].map(v=>v*(.95+.1*((done.size*.618)%1)))
+  const G=batch(A,0),M=batch(A,0),o=V(0,A.y,0),R=A.radius,ok=limits(A),r0=R-.27,low=weave.below*r0
+  const side=[0,1,2].map(k=>V(cos(k*tau/3),0,sin(k*tau/3))),normal=(k,i)=>V(side[k].x,-(i+.5)*weave.gap,side[k].z).normalize()
+  // 2枚の面の交わりが球に当たる上側の点。全ての面は同じ点を通る。
+  const cross=(k,i,l,j)=>{const d=V().crossVectors(normal(k,i),normal(l,j)).normalize();if(d.y<0)d.negate();const b=-low*d.y,t=-b+Math.sqrt(Math.max(0,b*b-low*low+r0*r0));return V(0,-low,0).addScaledVector(d,t).add(o)}
+  const nodes=new Map(),own=(k,i,l,j)=>(k+1)%3===l?k+'/'+i+'/'+j:l+'/'+j+'/'+i,N=weave.count;let done=0
+  for(let k=0;k<3;k++)for(let i=-N;i<N;i++){
+    const n=normal(k,i),c=n.clone().multiplyScalar(-low*n.y),L=Math.sqrt(Math.max(0,r0*r0-c.lengthSq())),e=V(-side[k].z,0,side[k].x),f=V().crossVectors(n,e);if(f.y<0)f.negate()
+    const at=(t,r)=>lift(o.clone().add(c).addScaledVector(e,L*sin(t)).addScaledVector(f,L*cos(t)),o,r),base=(.1-A.y-c.y)/(L*f.y);if(!(base<1))continue
+    const end=Math.acos(Math.max(-1,base)),T=[-end,end]
+    for(const l of [(k+1)%3,(k+2)%3])for(let j=-N;j<N;j++){const p=cross(k,i,l,j);if(p.y<.1)continue;const q=p.clone().sub(o).sub(c);T.push(Math.atan2(q.dot(e),q.dot(f)));nodes.set(own(k,i,l,j),p)}
+    T.sort((a,b)=>a-b)
+    for(let m=1;m<T.length;m++){
+      const a=T[m-1],b=T[m];if((b-a)*L<.05)continue
+      done++;const start=(done*.7391)%1*2,tone=[.635,.49,.332].map(v=>v*(.95+.1*((done*.618)%1)))
       for(const layer of [0,1]){
-        const r=R-.17-.05*way-.15*layer,steps=mobile||layer===0?1:2
-        for(let i=0;i<steps;i++){
-          const e=t=>lift(o.clone().add(a.clone().lerp(b,t)),o,r)
-          const cut=trim(e(i/steps),e((i+1)/steps),ok)
-          if(cut)plank(G,c,...cut,o,.185,.048,start+i*.64)
-        }
+        const r=R-.17-.05*k-.15*layer,steps=mobile||layer===0?1:2
+        for(let u=0;u<steps;u++){const cut=trim(at(a+(b-a)*u/steps,r),at(a+(b-a)*(u+1)/steps,r),ok);if(cut)plank(G,tone,...cut,o,.185,.048,start+u*.64)}
       }
-      const m=lift(o.clone().add(a.clone().lerp(b,.5)),o,R-.245-.05*way)
-      if(ok(m,.1))plank(G,c.map(v=>v*.88),m.clone().addScaledVector(d,-.13),m.clone().addScaledVector(d,.13),o,.178,.1,start)
-      for(const [v,name]of [[a,ka],[b,kb]])if(!nodes.has(name))nodes.set(name,v)
+      const g=(a+b)/2,h=.13/L,q=R-.245-.05*k;if(ok(at(g,q),.1))plank(G,tone.map(v=>v*.88),at(g-h,q),at(g+h,q),o,.178,.1,start)
     }
   }
-  let i=0
-  for(const v of nodes.values()){
-    const p=lift(o.clone().add(v),o,R-.452);i++
-    if(!ok(p,.12))continue
-    M.tube([.115,.105,.09],list(p),list(lift(p,o,R-.462)),.017,6,.014,true)
-    // 交点に点在する白い円筒灯
-    if(i%7===2&&p.y>2.9){
-      const q=p.clone().add(V(0,-.05,0)),e=q.clone().add(V(-p.x*.012,-.17,-p.z*.012))
-      M.tube([.82,.82,.79],list(q),list(e),.048,mobile?8:12,.048,true)
-      M.tube([1.6,1.52,1.32],list(e),list(e.clone().add(V(0,-.004,0))),.036,8,.036,true)
-    }
+  for(const v of nodes.values()){const p=lift(v,o,R-.452);if(!ok(p,.12))continue
+    const n=p.clone().sub(o).normalize(),a=V(-n.z,0,n.x).normalize(),b=V().crossVectors(n,a);M.face([.115,.105,.09],Array.from({length:6},(_,i)=>list(p.clone().addScaledVector(a,cos(i*tau/6)*.017).addScaledVector(b,sin(i*tau/6)*.017))),null,[-n.x,-n.y,-n.z])}
+  // 高さ約5.5mの輪に並ぶ白い円筒灯9台。写真で8台の位置を確かめ、残る1台は120度ごとの繰り返しに合わせた。
+  for(const id of ['-1/2','2/-1','-3/1'])for(let k=0;k<3;k++){
+    const p=lift(nodes.get(k+'/'+id),o,R-.452),q=p.clone().add(V(0,-.05,0)),e=q.clone().add(V(-p.x*.012,-.17,-p.z*.012))
+    M.tube([.82,.82,.79],list(q),list(e),.055,mobile?8:14,.062,true);M.tube([1.6,1.52,1.32],list(e),list(e.clone().add(V(0,-.004,0))),.046,mobile?8:12,.046,true)
   }
   return {wood:G,metal:M}
 }
 export function paperTubes(mobile){
   const G=batch(C,0),o=V(0,C.y,0),R=C.radius,clip=limits(C),done=new Set(),nodes=new Map(),links=new Map()
   // 木の柱と横架材の上だけが見える。
-  const ok=p=>clip(p,.0,2.77)
+  // 映像の壁の裏は壁の上端で隠れる。横架材より外の管は材の裏へ少し下げて端を隠す。
+  const low=p=>{const a=angleOf(p.x,p.z);return a>157&&a<251?2.77:baseC+beamAt(p.x,p.z)+beamDepth-(Math.hypot(p.x,p.z)>7.7?.10:0)}
+  const ok=p=>clip(p,.0,low(p))
   const n=mobile?5:8,joint=(v,r,big)=>{const k=key(v);if(!nodes.has(k))nodes.set(k,[v,r,big]);return k}
   const rod=(a,b,r,color)=>{
     const cut=trim(a,b,ok)
-    if(cut&&cut[0].distanceTo(cut[1])>.42*a.distanceTo(b))G.tube(color,list(cut[0]),list(cut[1]),r,n)
+    if(!cut||cut[0].distanceTo(cut[1])<=.42*a.distanceTo(b))return
+    // 木球に差し込む端にだけ黒い輪が付く。横架材で切れた端は5mずらして外す。
+    const x0=cut[0]===a?0:5,x1=cut[1]===b?0:5
+    G.tube(color,list(cut[0]),list(cut[1]),r,n,r,false,[x0,Math.round((x0+cut[0].distanceTo(cut[1])+x1)*1000)])
   }
   for(const {p}of geodesic(4,.31)){
-    if(Math.max(...p.map(v=>v.y*R+C.y))<2.2)continue
+    if(Math.max(...p.map(v=>v.y*R+C.y))<1.7)continue
     const mid=p.map((v,k)=>lift(o.clone().add(v.clone().add(p[(k+1)%3]).normalize()),o,R-.30))
     const core=lift(o.clone().add(p[0].clone().add(p[1]).add(p[2]).normalize()),o,R-1.30)
     joint(core,.15,1)
@@ -116,13 +114,17 @@ export function paperTubes(mobile){
     }
   }
   let i=0
-  for(const [v,r]of nodes.values()){
+  for(const [v,r,core]of nodes.values()){
     i++
-    if(!ok(v)||v.y<2.86)continue
+    if(!ok(v)||v.y<low(v)+.10)continue
     const tone=.94+.12*((i*.618)%1)
-    G.ball([.60*tone,.445*tone,.295*tone],v.x,v.y,v.z,r,mobile?7:10,mobile?4:7)
+    // 集成材の層は球ごとに少し傾く
+    const a=i*2.39996,lean=.12+.5*((i*.755)%1),ax=[cos(a)*sin(lean),cos(lean),sin(a)*sin(lean)]
+    G.ball([.60*tone,.445*tone,.295*tone],v.x,v.y,v.z,r,mobile?7:10,mobile?4:7,r,(x,y,z)=>[(x*ax[0]+y*ax[1]+z*ax[2])*r+i,-10+(x*ax[1]-y*ax[0])*r])
+    // 外側の節から膜へ延びる留め具の棒
+    if(!core){const u=v.clone().sub(o).normalize(),p=lift(v,o,R-.17),q=lift(v,o,R-.066);if(u.y>0||q.y>low(q))G.tube([.50,.515,.52],list(p),list(q),.009,mobile?3:4)}
   }
-  return {wood:G}
+  return {wood:G,studs:[...nodes.values()].filter(([v,,core])=>!core&&ok(v)&&v.y>low(v)+.10).map(([v])=>v)}
 }
 export function carbonGrid(mobile){
   const G=batch(B,0),o=V(0,B.y,0),n=mobile?5:7,step=mobile?14:26
@@ -156,7 +158,7 @@ export function carbonGrid(mobile){
   return {pipes:G}
 }
 // 膜の室内側。入口の弧までの開きは外装と同じ式。
-export function skin(D,mobile,depth=.045,low=.2){
+export function skin(D,mobile,depth=.045,low=.2,studs=[]){
   const G=batch(D,0),r=D.radius-depth,wide=D.w&&true
   const edge=phi=>{
     if(!wide||cos(phi)<0||abs(sin(phi)*D.r)>D.w)return low
@@ -168,6 +170,12 @@ export function skin(D,mobile,depth=.045,low=.2){
     const phi=tau*s-PI,e0=Math.asin((edge(phi)-D.y)/r),e=e0+(PI/2-e0)*t,a=phi+D.a
     return [-sin(a)*cos(e)*r,D.y+sin(e)*r,cos(a)*cos(e)*r]
   },[.93,.935,.915],(s,t)=>[(s-.5)*tau*D.r,t*D.r*1.3])
+  // 節ごとの留め具。透明な円盤の中央に灰色の金具が付く。四角い板を材質で丸く抜く。
+  const p=V(),e1=V(),e2=V(),o=V(0,D.y,0),h=.125
+  for(const v of studs){
+    p.copy(v).sub(o).normalize();e1.set(-p.z,0,p.x).normalize();e2.crossVectors(p,e1);const c=lift(v,o,D.radius-.062)
+    G.face([.93,.935,.915],[[-h,-h],[h,-h],[h,h],[-h,h]].map(([a,b])=>list(c.clone().addScaledVector(e1,a).addScaledVector(e2,b))),[[-h,200-h],[h,200-h],[h,200+h],[-h,200+h]],[-p.x,-p.y,-p.z])
+  }
   return G
 }
 // 小ドームの中へ張り出した中央ドームの膜。扉の幅だけを空ける。
@@ -203,6 +211,10 @@ export function membraneSkin(light,stage,ball,kind,gate=new T.Vector2()){
     if(kind>.1)eve=mix(vec3(.80,.715,.60),vec3(.47,.41,.345),smoothstep(1.5,8.4,h+.7*field(P.xz*.5)))*(1.-shade*1.7);
     tint=mix(day,eve,on);
     tint*=mix(1.,.93,rain*.5);
+    // 紙管の節を膜に留める円盤と金具
+    if(U.y>99.){float rho=length(U-vec2(0.,200.)),e=max(.0015,fwidth(rho));if(rho>.121)discard;
+      tint*=mix(vec3(.945,.935,.895),vec3(.985,.98,.955),smoothstep(.112,.112-e,rho));
+      tint=mix(tint,mix(vec3(.40,.42,.42),vec3(.20,.19,.17),on)*(.85+.3*smoothstep(.02,.034,rho)),smoothstep(.049+e,.049,rho));}
   }else{
     // 中央の膜。間接照明の面に、外の押さえ帯がゆるい波形の影を落とす。
     vec2 q=vec2(P.x*.501+P.z*.865,P.z*.501-P.x*.865);
@@ -236,9 +248,16 @@ export function timberSkin(light,kind){
     float joint=abs(fract(U.x/2.)-.5)*2.;
     tint*=1.-.26*(1.-smoothstep(.002,.004+dist*.0007,joint))*(1.-side);
   }else{
-    // 紙管は螺旋の継ぎ目、木球は集成材の層
-    float spiral=abs(fract(U.x*3.3+U.y)-.5);
-    tint*=1.+near*(.05*field(vec2(U.x*24.,U.y*9.))-.07*(1.-smoothstep(.0,.03,spiral)));
+    // 木球は集成材の層、紙管は螺旋の継ぎ目と、木球に接する端の黒い輪
+    float fw=fwidth(U.x);
+    if(U.y<-5.){
+      float k=U.x/.043,lay=floor(k),tone=fract(sin(lay*12.9898)*4375.5),seamy=min(fract(k),1.-fract(k))*.043,ringy=field(vec2(U.x*52.,(U.y+10.)*11.+lay*3.7));
+      tint*=1.+(.17*tone-.12)*smoothstep(24.,9.,dist)+near*(.16*ringy-.09-.13*(1.-smoothstep(.0008,.0022+fw,seamy)));
+    }else{
+      float v=fract(U.y),spiral=abs(fract(U.x*3.3+v)-.5),whole=floor(U.y)*.001,end=min(U.x,whole-U.x);
+      tint*=1.+near*(.05*field(vec2(U.x*24.,v*9.))-.07*(1.-smoothstep(.0,.03,spiral)));
+      if(whole>0.)tint*=1.-.90*smoothstep(.1525+fw,.1515,end)*min(1.,.02/max(fw,.001));
+    }
   }
   float bounce=.74+.20*up*up+.11*max(-up,0.)+.10*sat(dot(n,normalize(vec3(-.4,.5,.6))));
   float edge=pow(1.-sat(dot(n,eye)),3.);

@@ -2,9 +2,9 @@
 // 既存の木、屋根、裏方の棟はそのまま使う。置き場所は写真の見え方からの推定で、hall-x03-plan.js の接触と揃える。
 import * as T from './lib/three.module.min.js'
 import {forge,V,random,gap,inside} from './hall-x03-kit.js'
-import {F1,SILL,tower,box,things,struts,queue,pianoAt,west,north,east,apron} from './hall-x03-plan.js'
+import {F1,SILL,tower,box,things,struts,queue,pianoAt,boards,hoop,west,north,east,apron} from './hall-x03-plan.js'
 
-const TAU=Math.PI*2,matte=0,tile=1,satin=2,wood=3,lacquer=4,lamp=5,yarn=6,washi=7,doodle=8,metal=9,facet=10,ply=11,earth=12,papier=13,gel=14,upright=16
+const TAU=Math.PI*2,matte=0,tile=1,satin=2,wood=3,lacquer=4,lamp=5,yarn=6,washi=7,doodle=8,metal=9,facet=10,ply=11,earth=12,papier=13,gel=14,upright=16,patched=17,written=18
 const cream=0xe9e6dc,brown=0xa67c65,blue=0x2b4b63
 // 傾けて据えた物の上の一点。
 const onto=([u,y,v],turn,tilt,[a,b,c])=>{const p=V(a,b,c).applyEuler(new T.Euler(tilt,turn,0,'YXZ'));return [u+p.x,y+p.y,v+p.z]}
@@ -179,7 +179,7 @@ function reception(k,sign){
   const [lu,lv]=things.line,ends=queue,lt=-.28
   for(const p of ends)post(p)
   k.place([lu,F1,lv],lt,()=>k.box(0,1.21,.026,.37,.285,.012,0xf4f3ee,matte));sign('line',onto([lu,F1,lv],lt,0,[0,1.21,.033]),.352,.253,lt)
-  for(let i=1;i<3;i++){const p=ends[i-1],q=ends[i],n=34;for(let j=0;j<n;j++){const s=(j+.5)/n,y=F1+.93-.30*(1-(2*s-1)**2),dy=.30*4*(2*s-1)/n;k.place([p[0]+(q[0]-p[0])*s,y,p[1]+(q[1]-p[1])*s],Math.atan2(-(q[1]-p[1]),q[0]-p[0]),()=>{const o=[];for(let m=0;m<=8;m++){const e=TAU*m/8;o.push(j%2?V(Math.cos(e)*.036,0,Math.sin(e)*.016):V(Math.cos(e)*.036,Math.sin(e)*.016,0))}k.tube(o,.0052,0xf3f2ee,matte,5)},0,Math.atan2(dy,Math.hypot(q[0]-p[0],q[1]-p[1])/n))}}
+  for(let i=1;i<3;i++){const p=ends[i-1],q=ends[i],n=34;for(let j=0;j<n;j++){const s=(j+.5)/n,y=F1+.93-.30*(1-(2*s-1)**2),dy=.30*4*(2*s-1)/n;k.place([p[0]+(q[0]-p[0])*s,y,p[1]+(q[1]-p[1])*s],Math.atan2(-(q[1]-p[1]),q[0]-p[0]),()=>{const o=[];for(let m=0;m<=8;m++){const e=TAU*m/8;o.push(j%2?V(Math.cos(e)*.036,0,Math.sin(e)*.016):V(Math.cos(e)*.036,Math.sin(e)*.016,0))}k.tube(o,.0052,0xf3f2ee,matte,4)},0,Math.atan2(dy,Math.hypot(q[0]-p[0],q[1]-p[1])/n))}}
   // 木枠の看板。二枚の紙を白い板に留めてある。
   const [fu,fv]=things.frame,ft=-.14,back=-.12,easel=[fu,F1,fv]
   k.place(easel,ft,()=>{
@@ -207,7 +207,132 @@ function reception(k,sign){
   }
 }
 
-function aroundTree(k,sign){
+// 創造の木の裾。鋼の二段の輪、球の継手、芯を載せた土の盛り上がりと、七枚の卓。
+function skirts(k){
+  const steel=0x7f5c4d,f=random(2203),up=(e,r,y)=>V(Math.cos(e)*r,F1+y,Math.sin(e)*r)
+  k.place([0,F1,0],0,()=>k.lathe([[1.80,-.01],[1.42,.17],[1.08,.44],[.80,.66],[.60,.74],[.40,.76]],0xb99669,earth,36))
+  for(const [y,w] of [[.11,.021],[.22,.017]])k.tube(Array.from({length:73},(_,i)=>up(TAU*i/72,hoop,y)),w,steel,lacquer,6)
+  for(let i=0;i<19;i++){const e=TAU*(i+.4)/19;k.rod(up(e,hoop,-.01),up(e,hoop,.22),.013,steel,lacquer,5,false)}
+  // 球の継手から、幹の骨へ鋼管が開く。
+  for(let i=0;i<14;i++){
+    const e=TAU*i/14,p=up(e,hoop,.11)
+    k.place([p.x,p.y,p.z],0,()=>k.lathe([[0,-.052],[.037,-.037],[.052,0],[.037,.037],[0,.052]],steel,lacquer,9))
+    for(const [s,r,y] of [[-.21,1.96,.62],[.21,1.96,.62],[.03,1.72,.16]])k.rod(p,up(e+s,r,y),.019,steel,lacquer,6,false)
+  }
+  boards.forEach(([deg,R,L,W,h,shape,color,sheet],m)=>{
+    const a=deg*Math.PI/180,n=L>1?46:30,hold=Math.max(0,(L-W)/2*.86)
+    k.place([Math.cos(a)*R,F1,Math.sin(a)*R],Math.PI/2-a,()=>{
+      // 縁は写真の輪郭に合わせる。ひょうたん形は外側のくびれが深い。
+      const edge=Array.from({length:n+1},(_,i)=>{
+        const e=TAU*(i%n)/n,c=Math.cos(e),s=Math.sin(e),x=Math.sign(c)*Math.pow(Math.abs(c),.9)*L/2,waist=Math.exp(-((x/L-.04)**2)/.022)
+        const z=Math.sign(s)*Math.pow(Math.abs(s),.82)*W/2*(shape==='gourd'?(1-(s>0?.34:.13)*waist)*(1+.10*x/L):1+.035*Math.sin(3*e+m))
+        return [x,z]
+      }),mid=edge.map(([x])=>Math.max(-hold,Math.min(hold,x)))
+      const lip=(o,y)=>edge.map(([x,z],i)=>{const d=Math.hypot(x-mid[i],z)||1;return V(x+(x-mid[i])/d*o,h+y,z+z/d*o)})
+      const top=lip(-.030,-.007)
+      k.sheet([lip(-.045,-.052),lip(-.006,-.044),lip(0,-.022),lip(-.010,-.002),top],(i,j)=>i<2?0xb98a58:0xd2a56f,upright,true)
+      for(let i=0;i<n;i++){
+        const p=top[i],q=top[i+1],s=V(mid[i],h-.007,0),t=V(mid[i+1],h-.007,0),e=TAU*i/n+7*m,g=TAU*(i+1)/n+7*m
+        // U.x は縁からの距離。色板の線が縁に沿って巡る。
+        const st=[[0,e],[0,g],[Math.hypot(q.x-t.x,q.z),g],[Math.hypot(p.x-s.x,p.z),e]]
+        if(s.distanceTo(t)<1e-6)k.tri(q,p,s,color,ply,[st[1],st[0],st[3]]);else k.quad(q,p,s,t,color,ply,[st[1],st[0],st[3],st[2]])
+      }
+      k.prism(edge.slice(0,-1).map(([x,z])=>[x*.96,z*.94]),h-.052,h-.052,0x9c7148,matte,{top:false,bottom:true,side:false})
+      // 地面へ下りる鋼管と、輪から外へ持ち出す斜めの支え。
+      const reach=hoop-R
+      for(const [x,z,b] of L>1?[[-.38,.10,.0],[-.33,-.22,.03],[-.05,.02,-.02],[.34,-.20,.02],[.39,.12,-.02]]:[[-.24,.12,0],[.22,.16,0]])k.rod(V(x*L+b,0,z*W),V(x*L*.95,h-.05,z*W),.019,steel,lacquer,7,false)
+      for(const x of L>1?[-.30,.02,.32]:[-.2,.2])k.tube([V(x*L*.7,.22,reach),V(x*L*.85,h*.62,reach*.55-W*.10),V(x*L,h-.055,W*.18)],.016,steel,lacquer,6)
+      if(!sheet)return
+      // 漉いた長い紙。端の留め具と、卓ごと巻いた黒い紐で押さえる。
+      const w=shape==='gourd'?W*.27:W*.24,l=L*.40,rim=Array.from({length:34},(_,i)=>{const e=TAU*i/34,j=1+.05*(f()-.5);return V(Math.sign(Math.cos(e))*Math.pow(Math.abs(Math.cos(e)),.8)*l*j,h+.0015,Math.sin(e)*w*j-.02)}),o=V(0,h+.0015,-.02),tint=[0xdcd8d2,0xe6d3c6,0xd6dcdc][m]
+      for(let i=0;i<34;i++){const p=rim[i],q=rim[(i+1)%34];k.tri(o,q,p,tint,written,[[m*3,0],[m*3+q.x,q.z],[m*3+p.x,p.z]])}
+      k.place([-l*.9,h,-.02],0,()=>k.lathe([[.016,0],[.016,.010],[0,.013]],m?0xc7a24a:0x17181a,lacquer,10))
+      const cut=.18*L,near=edge.reduce((b,q)=>q[1]>0&&Math.abs(q[0]-cut)<Math.abs(b[0]-cut)?q:b,[9,0]),far=edge.reduce((b,q)=>q[1]<0&&Math.abs(q[0]-cut)<Math.abs(b[0]-cut)?q:b,[9,0])
+      k.tube([V(cut,h-.056,near[1]*.8),V(cut,h-.03,near[1]+.006),V(cut,h+.005,near[1]-.02),V(cut+.01,h+.006,0),V(cut+.02,h+.005,far[1]+.02),V(cut+.02,h-.03,far[1]-.006),V(cut+.02,h-.056,far[1]*.8)],.0025,0x15151a,matte,4)
+      // 両端に色の付いた太い筆記具。縁の内側に沿わせる。
+      const ink=[0xc22f33,0x2a55b0,0xe0468a,0x7cc23c,0xe8792c,0xe8c62e,0x2f8a4a,0x3fb2dc]
+      for(let i=0;i<(m?5:8);i++){
+        const s=(i+.6)/(m?5:8),q=edge[Math.round(n*(.05+.40*s))],x=q[0]*.90,z=q[1]-.075,c=ink[(i+m*3)%8]
+        k.place([x,h+.004,Math.max(z,w+.012)],(f()-.5)*.7,()=>{k.rod(V(-.036,0,0),V(.036,0,0),.0085,0xeeeeea,lacquer,6,false);for(const d of [-1,1])k.rod(V(d*.036,0,0),V(d*.069,0,0),.0095,c,lacquer,6)})
+      }
+    })
+  })
+}
+
+// 転生オルガン。前の踏み棒で空気を送り、二本組の灰色の管を鳴らす。中ほどは束ねた電線と機器の外装、上は基板。
+function windOrgan(k,f,clear){
+  const [u,v,,,t]=things.organ,alloy=0xb4b7b8
+  k.place([u,F1,v],t,()=>{
+    k.place([0,0,-.10],0,()=>k.lathe([[0,.014],[.36,.014],[.365,0]],0xc3c4c2,metal,34))
+    // 長穴を五つ抜いた、手前へ開く前板と側板。
+    const slot=x=>Array.from({length:12},(_,i)=>{const e=TAU*i/12;return [x+Math.cos(e)*.026,Math.sin(e)*.026+.20+(Math.sin(e)>0?.085:-.085)]}),line=[[-.335,0],[.335,0],[.335,.385],[-.335,.385]],holes=[-.26,-.13,0,.13,.26].map(slot),all=[...line,...holes.flat()],Z=y=>.38-.36*y
+    for(const q of T.ShapeUtils.triangulateShape(line.map(([a,b])=>new T.Vector2(a,b)),holes.map(h=>h.map(([a,b])=>new T.Vector2(a,b)))))k.tri(...q.map(i=>V(all[i][0],all[i][1]+.012,Z(all[i][1]))),alloy,metal)
+    for(const x of [-.336,.336]){k.quad(V(x,.012,.02),V(x,.012,.38),V(x,.397,.241),V(x,.397,.02),alloy,metal);for(let i=0;i<5;i++)k.box(x*1.006,.06+.072*i,.33-.026*i,.004,.012,.012,0x7c7f82,metal)}
+    k.quad(V(-.336,.397,.242),V(.336,.397,.242),V(.336,.397,.02),V(-.336,.397,.02),0xa9acad,metal);k.quad(V(.336,.02,.10),V(-.336,.02,.10),V(-.336,.39,.10),V(.336,.39,.10),0x2a2b2d,matte)
+    // S字に曲げた踏み棒と平たい踏み板。
+    for(let i=0;i<8;i++){
+      const low=i%2,x=-.27+.077*i,y=low?.10:.17,z=Z(y),r=low?.30:.24,d=low?.02:-.02
+      k.tube([V(x,y+.05,z-.06),V(x,y+.045,z+.02),V(x+d*.4,y+.01,z+r*.30),V(x+d,y-.035,z+r*.52),V(x+d*1.5,y-.03,z+r*.74),V(x+d*1.6,y+.025,z+r*.95)],.0095,0xd3d5d5,metal,6)
+      k.place([x+d*1.6,y+.032,z+r*1.02],0,()=>k.prism([[-.035,-.022],[.035,-.022],[.042,0],[.035,.022],[-.035,.022],[-.042,0]],-.006,.006,0xdfe0de,metal,{bottom:true}))
+    }
+    // 前板から弁へ上る白黒の帯、弁の箱、透明な筒、二本組の管。管ごとに高さが違う。
+    const sets=[[-.33,.10,1.86,-.29],[-.14,.25,2.12,-.13],[.12,.27,2.28,.05],[.32,.12,2.04,.23],[.10,-.26,1.94,.30],[-.22,-.20,1.78,-.32]]
+    for(const [x,z,h,b] of sets){
+      const front=z>0,foot=front?V(b,.40,.20):V(b*.8,.40,-.06),head=V(x,1.06,z),turn=Math.atan2(x,z)
+      k.rod(foot,head,.013,0xdededa,matte,6,false)
+      for(let j=0;j<11;j++){const s=(j+.4)/11;k.rod(foot.clone().lerp(head,s),foot.clone().lerp(head,s+.042),.0165,0x1b1c1f,matte,6,false)}
+      k.place([x,1.13,z],turn,()=>{k.box(0,0,.01,.12,.15,.09,0x1c1d20,matte);k.rod(V(0,-.02,.05),V(0,-.02,.075),.05,0x232428,lacquer,14)})
+      clear.place([u,F1,v],t,()=>clear.place([x,.98,z],0,()=>clear.lathe([[.088,0],[.088,.66]],0xd3dde0,0,18)))
+      for(const s of [-1,1]){
+        const p=x+Math.cos(turn)*s*.036,q=z-Math.sin(turn)*s*.036,H=h+(s>0?.07:0)
+        k.rod(V(p,1.24,q),V(p,H-.12,q),.021,0xa9adac,lacquer,9,false);k.rod(V(p,H-.12,q),V(p,H,q),.0225,0xc6a052,metal,10);k.rod(V(p,1.20,q),V(p,1.26,q),.016,0xd2854a,metal,7)
+        k.rod(V(p,H-.30,q),V(p,H-.275,q),.0245,0xc9cac6,metal,9,false)
+      }
+    }
+    // 芯。電線の束、灰色の外装、縦に立てた基板。
+    k.rod(V(0,.40,-.06),V(0,1.0,-.06),.13,0x1d1815,matte,12,false)
+    for(let i=0;i<40;i++){const e=TAU*f(),r=.13+.07*f(),y=.98-.06*f(),w=(f()-.5)*.8,z=.42+.18*f();k.tube([V(Math.cos(e)*r*.8,y,Math.sin(e)*r*.7-.06),V(Math.cos(e+w*.5)*(r+.05),(y+z)/2,Math.sin(e+w*.5)*(r+.03)-.06),V(Math.cos(e+w)*r,z,Math.sin(e+w)*r*.85-.06)],.006,[0x6a5a46,0x2c2a28,0x8d2f28,0xa38c5e,0x4d6b3c][i%5],matte,4)}
+    k.sheet([[.96,.225,.17],[1.08,.215,.165],[1.24,.185,.14],[1.38,.165,.12]].map(([y,a,b])=>Array.from({length:17},(_,i)=>{const e=TAU*i/16,c=Math.cos(e),s=Math.sin(e);return V(Math.sign(c)*Math.pow(Math.abs(c),.5)*a,y,Math.sign(s)*Math.pow(Math.abs(s),.5)*b-.05)})),0xb7b2a4,lacquer,true);k.box(0,1.20,.085,.24,.20,.012,0x3b3a36,matte)
+    for(const [x,y,z,w,h,e,c] of [[-.10,1.66,-.02,.21,.56,.35,0x4b3822],[.09,1.72,-.09,.20,.62,-.5,0x3a2d1e],[.0,1.58,.05,.16,.40,1.2,0x5a4426],[.10,2.02,-.05,.17,.20,.2,0x1f5b4c],[.21,1.88,-.03,.16,.13,-.2,0x234a3a],[-.15,1.97,-.08,.14,.20,.8,0x302a22]])k.place([x,y,z],e,()=>{k.box(0,0,0,w,h,.007,c,matte);for(let i=0;i<5;i++)k.box((f()-.5)*w*.7,(f()-.5)*h*.8,.008,.02+.04*f(),.015+.03*f(),.012,[0x17181a,0x8b8f90,0xb08a3e][i%3],matte)})
+  })
+}
+
+// 楽器の卓。塗り残しのある古材を寄せ張りした天板に、樽形の太鼓、木箱、青い鋼の舌鼓が並ぶ。
+function drumTable(k){
+  const [u,v,,,t]=things.drums,leg=0x7d4a35
+  k.place([u,F1,v],t,()=>{
+    const round=(a,b,r,n=7)=>[[1,1],[-1,1],[-1,-1],[1,-1]].flatMap(([p,q],i)=>Array.from({length:n},(_,j)=>{const e=Math.PI/2*(i+j/(n-1));return [p*(a-r)+Math.cos(e)*r,q*(b-r)+Math.sin(e)*r]}))
+    const line=round(1.25,.39,.15),ring=(d,y)=>{const q=round(1.25+d,.39+d,.15+d);return [...q,q[0]].map(([x,z])=>V(x,y,z))}
+    k.prism(line.map(([x,z])=>[x*.985,z*.955]),.70,.722,0xffffff,patched,{side:false})
+    k.sheet([ring(-.03,.668),ring(0,.676),ring(.006,.697),ring(0,.718),ring(-.022,.724)],0xa56b3a,wood,true)
+    for(const p of [-1.03,-.34,.36,1.14])for(const q of [-.29,.29])k.box(p,.335,q,.07,.67,.07,leg,wood);for(const q of [-.30,.30])k.box(.05,.63,q,2.24,.08,.03,leg,wood)
+    // 樽形の太鼓。暗い赤の台に載り、上に取手、胴に黄色い帯がある。
+    k.place([.70,.99,.0],0,()=>{k.lathe([[0,-.325],[.150,-.33],[.162,-.31],[.182,-.2],[.196,0],[.182,.2],[.162,.31],[.150,.33],[0,.325]],0xc89a5c,upright,26);for(const y of [-.30,.30])k.lathe([[.166,y-.017],[.176,y],[.166,y+.017]],0x241c19,matte,26);k.lathe([[.196,-.028],[.201,0],[.196,.028]],0xe0b02e,lacquer,26)},0,Math.PI/2)
+    k.tube([V(.63,1.18,0),V(.635,1.235,0),V(.70,1.255,0),V(.765,1.235,0),V(.77,1.18,0)],.017,0x5b221d,lacquer,7)
+    for(const s of [-.19,.19]){k.box(.70+s,.752,0,.055,.058,.36,0x5b221d,lacquer);for(const q of [-.14,.14])k.box(.70+s,.81,q,.055,.10,.06,0x5b221d,lacquer,0,'b')}
+    // 木箱と、中から立つ銀色の管。
+    const chest=0x8a5633,b=[-.02,.215]
+    for(const s of [-1,1]){k.box(b[0],.857,b[1]+s*.14,.86,.27,.018,chest,wood);k.box(b[0]+s*.421,.857,b[1],.018,.27,.262,chest,wood)}
+    k.quad(V(b[0]-.41,.80,b[1]+.13),V(b[0]+.41,.80,b[1]+.13),V(b[0]+.41,.80,b[1]-.13),V(b[0]-.41,.80,b[1]-.13),0x2f2018,matte)
+    for(const [x,h,d] of [[-.10,.40,.10],[.02,.46,-.08],[.11,.34,.07]])k.tube([V(x,.80,b[1]),V(x,.99+h*.62,b[1]),V(x+d*.3,.99+h*.9,b[1]),V(x+d,.99+h*.94,b[1]),V(x+d*1.3,.99+h*.72,b[1])],.011,0xc4c8cb,metal,7)
+    k.rod(V(-.20,1.17,b[1]),V(.22,1.17,b[1]),.012,0x1a1b1d,metal,7)
+    // 青い鋼の舌鼓。手前へ傾け、黒い二本の支柱から白い紐で吊る。外に六つ、内に二つの舌。
+    const at=[-.05,.935,-.13],lean=-.70
+    k.place(at,0,()=>{
+      k.lathe([[0,-.028],[.10,-.024],[.19,-.008],[.226,.006],[.238,.008],[.243,-.004],[.236,-.045],[.19,-.095],[.10,-.115],[0,-.118]],0x1f66b4,lacquer,36)
+      const tongue=(x,z,a,b,e)=>k.sheet([1,.93].map(s=>Array.from({length:19},(_,i)=>{const q=TAU*i/18,p=Math.cos(q)*a*s,r=Math.sin(q)*b*s,X=x+p*Math.cos(e)+r*Math.sin(e),Z=z-p*Math.sin(e)+r*Math.cos(e),d=Math.hypot(X,Z);return V(X,d<.10?-.028+.04*d+.0015:-.024+(d-.10)*.178+.0015,Z)})),0x0a1c38,matte,true)
+      for(let i=0;i<6;i++){const e=TAU*(i+.25)/6;tongue(Math.cos(e)*.152,Math.sin(e)*.152,.036,.052+.006*(i%2),-e)}
+      tongue(.045,-.045,.030,.036,.8);tongue(-.045,.045,.032,.038,.8)
+    },lean)
+    for(const s of [-1,1]){
+      const x=at[0]+s*.285;k.box(x,.90,at[2]+.02,.022,.35,.022,0x141518,matte);k.box(x,.732,at[2],.022,.018,.26,0x141518,matte)
+      k.tube([V(x,1.05,at[2]+.02),V(x-s*.02,1.0,at[2]+.03),V(x-s*.047,.95,at[2]+.01)],.003,0xf1efe8,matte,4)
+    }
+    k.box(at[0],.73,at[2]+.10,.57,.014,.022,0x141518,matte)
+  })
+}
+
+function aroundTree(k,sign,clear){
   const f=random(4099)
   // 斜めの支柱。外径 0.19 m。位置は hall-x03-plan.js。
   const lean=struts.map(([u,v,...top])=>[[u,v],top])
@@ -223,14 +348,7 @@ function aroundTree(k,sign){
   // 赤い蓋の青い壺形の腰掛けと、絵付けした黄色の腰掛け。
   k.place([things.stoolC[0],F1,things.stoolC[1]],0,()=>{k.lathe([[.150,0],[.176,.03],[.205,.16],[.210,.25],[.188,.36],[.176,.385]],0x24386b,lacquer,28);k.lathe([[.186,.375],[.192,.405],[.180,.432],[0,.440]],0xb8462f,lacquer,28);for(const y of [.06,.33])for(let i=0;i<14;i++){const e=TAU*i/14;k.box(Math.cos(e)*.196,y,Math.sin(e)*.196,.012,.018,.018,0x8ea3c4,lacquer,-e)}})
   k.place([things.stoolD[0],F1,things.stoolD[1]],0,()=>{k.lathe([[.165,0],[.190,.05],[.208,.2],[.190,.36],[.165,.41]],0xe3b83c,lacquer,28);k.lathe([[.17,.405],[.165,.425],[0,.43]],0xe8c95a,lacquer,28);for(let i=0;i<10;i++){const e=TAU*i/10,c=[0x3a8f9c,0xc9503a,0x4d8a48,0xd98338,0xf0ece0][i%5];k.place([Math.cos(e)*.206,.13+.14*(i%2),Math.sin(e)*.206],-e+Math.PI/2,()=>k.lathe([[0,.0],[.036+.012*(i%3),.0]],c,lacquer,9),Math.PI/2)}})
-  // 木の裾に沿って連なる合板の天板。色板を挟んだ木口が輪郭と平行に巡り、茶色の鋼管の脚が支える。
-  const plate=(a,L,h,wide=.255,R=2.68)=>{
-    const n=44,at=(x,z)=>{const e=a+x/R,r=R+z;return [Math.cos(e)*r,Math.sin(e)*r]},line=Array.from({length:n},(_,i)=>{const e=TAU*i/n,q=1+.20*Math.cos(2*e)+.05*Math.sin(3*e+a*5);return [Math.cos(e)*L/2*q/1.2,Math.sin(e)*wide*q/.86]})
-    const [cx,cz]=at(0,0),top=line.map(([x,z])=>{const [u,v]=at(x,z);return V(u,h,v)}),o=V(cx,h-.012,cz)
-    for(let i=0;i<n;i++){const j=(i+1)%n;k.tri(o,top[j],top[i],0xd3a874,ply,[[0,0],[wide,j/n*6.28],[wide,i/n*6.28]]);k.quad(top[i].clone().setY(h-.045),top[j].clone().setY(h-.045),top[j],top[i],i%2?0xc29058:0xcb9a62,upright);k.tri(o.clone().setY(h-.045),top[i].clone().setY(h-.045),top[j].clone().setY(h-.045),0xa87a4c,matte)}
-    for(const [x,z] of [[-.36,-.05],[-.12,.11],[.13,-.08],[.36,.07]]){const [u,v]=at(x*L,z),[p,q]=at(x*L*.92,z*.6);k.rod(V(u,F1,v),V(p,h-.04,q),.021,0x8f6a57,lacquer,8)}
-  }
-  for(const [a,L,h] of [[.32,1.25,.58],[.80,.72,.46],[1.24,1.45,.60],[1.70,.55,.44],[1.99,.42,.50],[3.10,.70,.46],[3.52,1.10,.58],[4.02,.80,.48],[4.52,1.25,.60],[5.02,.70,.46],[5.45,1.00,.56],[5.92,.78,.48]])plate(a,L,F1+h)
+  skirts(k)
   // 幹に金具で留めた、来場者が色を塗った木片。幹の太さは既存形状の実測、本数と位置は写真の密度に合わせた推定。
   const trunk=[2.3,1.88,1.82,1.81,1.83,1.89,1.98,2.14,2.36,2.7],paint=[0xc8432f,0xe3a62e,0x3f8f57,0x2f62a8,0x58a7c9,0xd06a9a,0x8a5aa6,0xe8dcc0,0xd87a35,0x6fae4a,0xc99a63,0xb98a55]
   for(let i=0;i<190;i++){
@@ -238,13 +356,14 @@ function aroundTree(k,sign){
     k.place([Math.cos(e)*r,F1+h,Math.sin(e)*r],Math.PI/2-e,()=>{k.box(L*(n/2-.5),0,0,L*n,.038,.038,a,matte,0,'e');k.box(L*n/2,0,0,L*(1-n),.038,.038,b,matte,0,'w');if(i%5<2)k.box(L*(f()-.5)*.6,0,0,.03,.054,.054,0xb4b8bc,metal)},.5*(f()-.5),Math.PI*f())
   }
   // 音触。やわらかい白い面を桃色の透けた縁が囲む。
-  for(const [[u,v],t] of [[things.touchA,.5],[things.touchB,-.55]]){
+  for(const [u,v] of [things.touchA,things.touchB]){
+    const t=Math.atan2(u,v)
     k.place([u,F1,v],t,()=>{
       const o=(a,b,w,n=44)=>Array.from({length:n},(_,i)=>{const e=TAU*i/n,c=Math.cos(e),s=Math.sin(e),d=w*(s<0?Math.exp(-c*c*9)*.09:0);return [Math.sign(c)*Math.pow(Math.abs(c),.72)*a,Math.sign(s)*Math.pow(Math.abs(s),.72)*b+d]})
-      const pad=o(.285,.245,1);k.prism(o(.40,.345,1.2),.735,.765,[232,88,112],gel,{bottom:true,holes:[pad]});k.prism(pad,.73,.775,0xf3e6c8,matte)
+      const pad=o(.285,.245,1);k.prism(o(.40,.345,1.2),.740,.765,[232,88,112],gel,{bottom:true,holes:[pad]});k.prism(o(.385,.33,1.2),.692,.739,0xb98f5e,upright,{top:false,bottom:true});k.prism(pad,.73,.775,0xf3e6c8,matte)
       const ring=o(.297,.256,1).map(([x,z])=>V(x,.768,z));k.tube([...ring,ring[0]],.008,0xffa3ae,gel,6)
       for(let i=0;i<8;i++){const e=TAU*(i+.3)/8;k.rod(V(Math.cos(e)*.35,.765,Math.sin(e)*.30),V(Math.cos(e)*.35,.769,Math.sin(e)*.30),.009,0xe8c9bd,matte,10)}
-      k.rod(V(0,.05,0),V(0,.73,0),.035,0xa7aaad,metal,12);k.lathe([[0,.055],[.10,.05],[.22,.022],[.235,0]],0x9b9ea1,metal,26)
+      k.rod(V(0,.05,0),V(0,.695,0),.035,0xa7aaad,metal,12);k.lathe([[0,.055],[.10,.05],[.22,.022],[.235,0]],0x9b9ea1,metal,26)
     })
     sign('press',[u+Math.cos(t)*.33+Math.sin(t)*-.12,F1+.7715,v-Math.sin(t)*.33-Math.cos(t)*.12],.105,.105,t,-Math.PI/2)
   }
@@ -257,33 +376,24 @@ function aroundTree(k,sign){
         k.rod(F[0],F[1],.0055,0x3b2d24,matte,3,false)}
     }}
   const loop=(c,a,b,tilt,turn,n)=>Array.from({length:n},(_,i)=>{const e=TAU*i/n,p=V(Math.cos(e)*a*(1+.12*Math.sin(3*e)),Math.sin(e)*b,.07*Math.sin(2*e));p.applyEuler(new T.Euler(tilt,turn,0,'YXZ'));return p.add(c)})
-  tri(loop(V(au-.05,F1+.62,av+.02),.52,.44,-.35,-.9,24),.135,0);tri(loop(V(au+.22,F1+1.38,av-.06),.33,.40,-.15,-.7,22),.12,2);tri(loop(V(au-.38,F1+.32,av+.42),.34,.22,-.75,-.4,16),.10,4)
-  k.place([au-.12,F1,av+.50],.35,()=>{k.lathe([[0,.62],[.26,.62],[.40,0]],0x7c5b49,matte,4);for(let i=0;i<6;i++)for(let j=0;j<4;j++)k.box(-.1+.04*i,.22+.05*j,.262-.012*j,.016,.016,.02,0x2d211b,matte)},0,0)
-  // 転生オルガン。透明管と廃材の機構を束ね、足元の輪を踏んで空気を送る。
-  const [ou,ov]=things.organ
-  k.place([ou,F1,ov],1.35,()=>{
-    k.box(0,.34,0,.86,.05,.60,0x9a9d9f,metal);for(const p of [-.4,.4])for(const q of [-.27,.27])k.box(p,.17,q,.04,.34,.04,0x9a9d9f,metal);k.box(0,.06,0,.86,.04,.60,0x7d8083,metal)
-    k.box(0,.74,0,.30,.72,.26,0x4a443d,matte);k.box(0,1.18,.03,.36,.34,.28,0x8f9193,lacquer);k.box(0,1.62,0,.26,.5,.22,0x2b2623,matte);k.box(.02,1.98,0,.30,.20,.24,0x34302d,matte)
-    for(let i=0;i<10;i++){const e=TAU*(i+.5)/10,p=Math.cos(e)*.37,q=Math.sin(e)*.27,h=1.75+.5*f();k.rod(V(p,.36,q),V(p,h,q),.026,i%2?0x9b9c9a:0xc9d0d2,i%2?matte:gel,10);k.rod(V(p,h,q),V(p,h+.28,q),.030,i%3?0xb98d5a:0xa3a4a2,i%3?wood:matte,10);if(i%2)k.box(p*1.12,1.05+.1*f(),q*1.15,.09,.17,.07,0x1d1e20,matte,-e);for(let j=0;j<7;j++)k.box(p,.62+j*.16,q,.056,.022,.056,0x232326,matte)}
-    for(let i=0;i<34;i++){const e=TAU*f(),y=.45+.75*f(),r=.17+.05*f();k.tube([V(Math.cos(e)*r,y,Math.sin(e)*r*.85),V(Math.cos(e+.5)*(r+.05),y-.13,Math.sin(e+.5)*(r+.04)),V(Math.cos(e+.9)*r,y-.24,Math.sin(e+.9)*r*.85)],.005,[0x6a5a46,0x2c2a28,0x8d2f28,0xa38c5e][i%4],matte,4)}
-    for(let i=0;i<7;i++){const s=i<4?1:-1,p=i<4?-.36+i*.24:-.28+(i-4)*.28;k.tube(Array.from({length:15},(_,j)=>{const e=TAU*j/14;return V(p+Math.cos(e)*.075,.075+.012*Math.sin(e),s*(.44+Math.sin(e)*.125))}),.011,0xd5d6d4,metal,7);k.rod(V(p,.075,s*.32),V(p,.30,s*.26),.009,0xb6b8ba,metal,6)}
-  })
-  // 楽器の卓。樽形の太鼓、青い鋼の舌鼓、木箱、鈴の台が並ぶ。
-  const [du,dv,,,dt]=things.drums
-  k.place([du,F1,dv],dt,()=>{
-    k.box(0,.695,0,2.5,.05,.78,0xa9774c,wood);for(const p of [-1.16,-.35,.42,1.16])for(const q of [-.31,.31])k.box(p,.335,q,.07,.67,.07,0x8a5a3c,wood);for(const q of [-.33,.33])k.box(0,.62,q,2.36,.08,.03,0x8a5a3c,wood)
-    // 樽形の太鼓と赤黒い台。
-    k.place([.86,.98,.02],0,()=>{k.lathe([[0,-.255],[.150,-.255],[.176,-.2],[.198,0],[.176,.2],[.150,.255],[0,.255]],0xc89a5c,upright,26);for(const y of [-.235,.235])k.lathe([[.158,y-.016],[.166,y],[.158,y+.016]],0x3a2a22,matte,26);k.lathe([[.196,-.03],[.202,0],[.196,.03]],0xe0b02e,lacquer,26)},0,Math.PI/2)
-    for(const s of [-.16,.16]){k.box(.86+s,.765,.02,.05,.09,.34,0x5b221d,lacquer);for(const q of [-.15,.15])k.box(.86+s,.82,.02+q,.05,.09,.05,0x5b221d,lacquer)}
-    // 青い鋼の舌鼓。傾けて立て掛けてある。
-    k.place([.12,.775,.08],0,()=>{k.lathe([[0,.10],[.10,.096],[.158,.072],[.172,.042],[.158,.012],[.10,0]],0x1c79b8,lacquer,30);for(let i=0;i<8;i++){const e=TAU*i/8;k.box(Math.cos(e)*.105,.097,Math.sin(e)*.105,.06,.004,.004,0x0d3853,matte,-e)}},.38)
-    k.box(.02,.80,-.18,.62,.16,.05,0x8d5a3a,wood);k.box(-.55,.775,-.04,.36,.11,.26,0x9a6a42,wood);k.rod(V(-.70,.835,.0),V(-.38,.835,.06),.007,0xc49a62,wood,6)
-    // 小さな鈴を吊った台。
-    k.box(-.98,.735,.0,.24,.03,.24,0x2f3134,metal);for(const [x,h] of [[-1.06,.34],[-.98,.42],[-.90,.30]]){k.rod(V(x,.74,.02),V(x,.74+h,.02),.007,0xaeb1b4,metal,6);k.place([x,.74+h,.02],0,()=>k.lathe([[0,.03],[.030,.018],[.040,-.012]],0xc6b26c,metal,14))}
-  })
-  // 石の水盤。
+  tri(loop(V(au-.05,F1+1.0,av+.02),.52,.44,-.35,-.9,24),.135,0);tri(loop(V(au+.22,F1+1.74,av-.06),.33,.40,-.15,-.7,22),.12,2);tri(loop(V(au-.38,F1+.70,av+.42),.34,.22,-.75,-.4,16),.10,4)
+  // 台。丈の低い茶色の箱から二本の柱が立ち、天面の手前に細い通気口が二つある。
+  {const q=(x,z,y)=>V(au+x,F1+y,av+z),c=0x7c5b49,a=[[-.23,-.45],[.23,-.45],[.23,.45],[-.23,.45]],b=a.map(([x,z])=>[x*.90,z*.95])
+    for(let i=0;i<4;i++){const j=(i+1)%4;k.quad(q(...a[j],0),q(...a[i],0),q(...b[i],.47),q(...b[j],.47),c,matte)}
+    k.quad(q(...b[3],.47),q(...b[2],.47),q(...b[1],.47),q(...b[0],.47),0x86634f,matte)
+    for(const z of [-.2,.2]){k.rod(q(.0,z,.47),q(.02,z*.8,.86),.036,c,matte,12,false);k.quad(q(-.17,z-.15,.472),q(-.17,z+.15,.472),q(-.11,z+.15,.472),q(-.11,z-.15,.472),0x2d211b,matte)}}
+  windOrgan(k,f,clear);drumTable(k)
+  // 石の水盤。柵の足元に接する低い輪の中へ、上面の濡れた厚い石を据え、小さな石を載せる。
   const [bu,bv]=things.basin
-  k.place([bu,F1,bv],0,()=>{k.lathe([[.60,0],[.615,.05],[.600,.165],[.565,.185],[.47,.18],[.445,.15],[.44,.09]],0x8b7463,earth,44);k.lathe([[0,.10],[.445,.10]],0x20282b,lacquer,36)})
+  k.place([bu,F1,bv],0,()=>{
+    k.lathe([[1.135,0],[1.15,.05],[1.135,.165],[1.10,.185],[1.00,.18],[.975,.15],[.97,.09]],0x8b7463,earth,48);k.lathe([[0,.10],[.975,.10]],0x20282b,lacquer,30)
+    k.place([-.30,.09,.42],-.74,()=>{
+      const row=(q,y)=>Array.from({length:29},(_,i)=>{const e=TAU*i/28,c=Math.cos(e),s=Math.sin(e);return V(Math.sign(c)*Math.pow(Math.abs(c),.62)*.435*q,y,Math.sign(s)*Math.pow(Math.abs(s),.62)*.36*q)})
+      k.sheet([row(.90,0),row(.98,.06),row(1,.17),row(.985,.27),row(.93,.325),row(.86,.34)],0x9c957f,earth,true)
+      const top=row(.86,.34);for(let i=0;i<28;i++)k.tri(V(0,.345,0),top[i+1],top[i],0xb5b09c,lacquer)
+      for(const [x,z,q] of [[.02,.0,.075],[-.09,.05,.04],[.12,.03,.045],[.05,-.08,.035]])k.place([x,.34,z],x*9,()=>k.lathe([[q,0],[q*1.05,q*.35],[q*.6,q*.85],[0,q]],0x8a7656,earth,7))
+    })
+  })
 }
 
 function hanging(k,sign){
@@ -357,9 +467,9 @@ function edges(k){
 }
 
 export function upper(rect){
-  const k=forge(),paper=forge(),sign=signer(paper,rect)
+  const k=forge(),paper=forge(),clear=forge(),sign=signer(paper,rect)
   sign.rect=rect;sign.k=paper
-  facade(k,sign);towerBlock(k,sign);liftBox(k);backCurtain(k,sign);piano(k,sign);reception(k,sign);aroundTree(k,sign);hanging(k,sign)
+  facade(k,sign);towerBlock(k,sign);liftBox(k);backCurtain(k,sign);piano(k,sign);reception(k,sign);aroundTree(k,sign,clear);hanging(k,sign)
   const foot=edges(k)
-  return {k,paper,sign,foot}
+  return {k,paper,sign,foot,glass:clear}
 }

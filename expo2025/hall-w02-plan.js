@@ -12,15 +12,17 @@ export const F1=.532,F2=4.7,F3=8.85,F4=12.1,LAND=10.7
 // 1階の劇場。中央の幹と、その内側の昇降機
 export const life={u0:-12.1,u1:7.4,v0:-15.2,v1:5.2,top:11.55,cu:-2.5,cv:-5,trunk:2.6,field0:3.35,field1:7.05,bed:7.95}
 export const lift={u:-2.5,half:1.15,v0:-7,v1:-3.1,front:-7.3,rear:-2.85,portal:-8.35}
-export const nature={cu:-.9,cv:2.55,a:7.65,b:5.3,low:.24,high:3.75,exit:.62}
+// wall は昇降口の左に続く、映像のない暗い曲面壁の角度(ozd_uvGB3d8 9:30-11:00。長さは推定)。
+export const nature={cu:-.9,cv:2.55,a:7.65,b:5.3,low:.24,high:3.75,exit:.62,wall:.62}
 export const lobby={u0:-8.6,u1:6.5,v0:10.2,v1:20.3,top:4.35}
 export const table={u:-2.7,v:14.1,a:1.42,b:.78,skew:.42,h:.92}
 export const desk={u0:-.87,u1:2.36,v0:18.97,v1:19.7}
 // 青い斜路。4階→蘭の踊り場→3階
-export const rampA={u0:8,u1:10.05,v0:-10.3,v1:6}
-export const rampB={u0:10.35,u1:12.3,v0:-10.3,v1:10.6}
+// 進行方向の右の壁は crease から上が室内側へ倒れる。turn より先は左が腰壁になる(ozd_uvGB3d8 16:30-16:40、IMG_4840)。
+export const rampA={u0:8,u1:10.05,v0:-10.3,v1:6,turn:-1.9,crease:1.5,lean:.6}
+export const rampB={u0:10.35,u1:12.3,v0:-10.3,v1:10.6,turn:7.6,crease:1.5,lean:.6}
 export const orchid={u0:8,u1:11.85,v0:-13.4,v1:-11.95}
-export const gallery={u0:-11.3,u1:12.3,v0:8.3,v1:12.6,top:11.45}
+export const gallery={u0:-11.3,u1:12.3,v0:8.3,v1:12.6,top:11.28}
 export const down3={from:-9.75,to:-2.56,v0:6.15,v1:7.55}
 export const chips={u0:-2.3,u1:11.6,v0:5.65,v1:11.6,top:8.2}
 export const side={u0:7.65,u1:9.9,v0:-17.6,v1:5.65}
@@ -30,6 +32,8 @@ export const kiosks={u0:-11.6,u1:-3.8,v0:-24.4,v1:-17.6,top:7.6}
 export const down2={from:-10.15,to:-2.93,v0:-17.25,v1:-15.75}
 export const hall={u0:-2.9,u1:10.4,v0:-20.2,v1:-15.65,top:4.25}
 export const shop={u0:7.65,u1:14.1,v0:-15.65,v1:20.4,mid:-2,back:11.2,top:4.25}
+// 軽食の対面台。右端の二つは冷蔵の陳列箱(ozd_uvGB3d8 32:30-32:40、z1t5DKdIqQ0 29:40)
+export const counter={u0:8.62,u1:9.3,v0:14.6,v1:20.3,cases:16.75}
 export const exit={u0:11.024,u1:12.438,v:23.043}
 // 正面の斜めのガラスにある入口。既存の外装の割付と同じ端点。
 export const entry={u:.829,v:22.198,du:.9281,dv:.3721,half:.52}
@@ -63,7 +67,7 @@ export function behindGlass(u,v,m=.36){
 }
 const solids1=[
  [desk.u0,desk.u1,desk.v0,desk.v1,.22],
- [9.0,9.95,3.1,7.1,.24],[9.0,9.95,9.3,12.9,.24],[10.6,11.5,14.7,15.6,.3]
+ [9.0,9.95,3.1,7.1,.24],[9.0,9.95,9.3,12.9,.24],[10.6,11.5,14.7,15.6,.3],[7.65,counter.u1,counter.v0-.05,20.4,.24],[-8.35,-7.2,10.2,11.1,.12]
 ]
 const hit=(list,u,v)=>list.some(([a,b,c,d,m])=>u>a-m&&u<b+m&&v>c-m&&v<d+m)
 // car={y,open,at}。各高さの床を一つずつ調べ、目高に最も近いものを返す。
@@ -107,13 +111,13 @@ export function floors(u,v,car){
   if(along>-.7&&along<.75&&Math.abs(cross)<.72)add(F4)
   else if(u>5.7&&u<rampA.u1-M&&v>6-.05&&v<8.35&&ellipse(u,v,-.3)>1)add(F4)
  }
- if(u>rampA.u0+M&&u<rampA.u1-M&&v>=rampA.v0&&v<=rampA.v1)add(LAND+(F4-LAND)*(v-rampA.v0)/(rampA.v1-rampA.v0))
+ if(u>rampA.u0+M&&u<rampA.u1-(v<rampA.turn?.4:M)&&v>=rampA.v0&&v<=rampA.v1)add(LAND+(F4-LAND)*(v-rampA.v0)/(rampA.v1-rampA.v0))
  if(u>rampA.u0+M&&u<rampB.u1-M&&v<rampA.v0&&v>orchid.v1+.18)add(LAND)
- if(u>rampB.u0+M&&u<rampB.u1-M&&v>=rampB.v0&&v<=rampB.v1)add(LAND+(F3-LAND)*(v-rampB.v0)/(rampB.v1-rampB.v0))
+ if(u>rampB.u0+(v<rampB.turn?.4:M)&&u<rampB.u1-M&&v>=rampB.v0&&v<=rampB.v1)add(LAND+(F3-LAND)*(v-rampB.v0)/(rampB.v1-rampB.v0))
  // --- 3階
  if(u>rampB.u0+M&&u<rampB.u1-M&&v>rampB.v1&&v<gallery.v1-M)add(F3)
- else if(u>gallery.u0+M&&u<=rampB.u0+M&&v>gallery.v0+M&&v<gallery.v1-M)add(F3)
- else if(u>gallery.u0+M&&u<down3.from+.02&&v>down3.v0+.15&&v<gallery.v0+M+.02)add(F3)
+ else if(u>gallery.u0+M&&u<=(v<rampB.v1+.1?rampB.u0-.3-M:rampB.u0+M)&&v>gallery.v0+M&&v<gallery.v1-M)add(F3)
+ else if(u>gallery.u0+M&&u<down3.from+(v<down3.v0+.2||v>down3.v1-.2?-.25:.02)&&v>down3.v0+.15&&v<gallery.v0+M+.02)add(F3)
  for(const e of escalator)if(u>=e.from&&u<=e.to&&v>e.v0+.2&&v<e.v1-.2)add(e.high+(e.low-e.high)*(u-e.from)/(e.to-e.from))
  // --- 2階
  if(u>down3.to&&u<chips.u0+M&&v>down3.v0+.2&&v<down3.v1-.2)add(F2)
@@ -121,7 +125,7 @@ export function floors(u,v,car){
  else if(u>side.u0+M&&u<side.u1-M&&v>side.v0-.6&&v<side.v1+.6)add(F2)
  else if(inside(future,u,v,M)&&v>led.v+.62)add(F2)
  else if(u>kiosks.u1-.6&&u<future.u0+.6&&v>-20.9&&v<-18.6)add(F2)
- else if(inside(kiosks,u,v,.34)||u>kiosks.u0+.25&&u<down2.from+.02&&v>=kiosks.v1-.4&&v<down2.v1-.22)add(F2)
+ else if(inside(kiosks,u,v,.34)||u>kiosks.u0+.25&&u<down2.from+(v<down2.v0+.2?-.25:.02)&&v>=kiosks.v1-.4&&v<down2.v1-.22)add(F2)
  return out
 }
 // 館内の上下どの階でも入り得ない位置。前庭は既存の地形へ返す。

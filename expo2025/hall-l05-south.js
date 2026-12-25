@@ -75,7 +75,7 @@ export function southArt(renderer,mobile){
  a.cell('食',640,760,(x,w,h)=>{x.fillStyle='#101826';x.fillRect(0,0,w,h);for(let i=0;i<7;i++)poly(x,[[w*.02*i,h*.12],[w*.04*i+20,h*.03],[w*.04*i+60,h*.12]],'rgba(80,96,120,.6)');let n=14;for(let r=0;r<5;r++)for(let c=0;c<3;c++){const a=60+c*188,b=80+r*132;x.strokeStyle='#dfe6ee';x.lineWidth=4;x.strokeRect(a,b,160,92);x.fillStyle='#f4efe2';x.fillRect(a+7,b+7,146,78);for(let i=0;i<16;i++)ell(x,a+20+120*rnd(),b+18+56*rnd(),13+8*rnd(),9+6*rnd(),['#d8483a','#5a9a3c','#f0c04a','#c87838','#f4efe2','#8a4a2a'][(rnd()*6)|0]);if(c===0)write(x,String(n--)+'.',a-4,b-9,21,'#dfe6ee',{align:'left'})}})
  a.cell('想像',560,560,(x,w,h)=>{const c='#2e3338';write(x,'想像しよう',20,64,56,c,{weight:800});write(x,'食と農業の未来を',20,126,56,c,{weight:800});bars(x,20,176,280,1,20,12,'rgba(46,51,56,.55)',rnd);bars(x,20,226,360,9,30,11,'rgba(46,51,56,.55)',rnd)})
  a.cell('機体札',430,210,(x,w,h)=>{x.fillStyle='#f3f5f4';x.fillRect(0,0,w,h);x.fillStyle=teal;x.fillRect(14,20,8,34);write(x,'汎用プラットフォームロボット Type: V',30,42,19,'#2e3338',{width:w-44});bars(x,30,64,210,7,17,6,'rgba(46,51,56,.55)',rnd);x.fillStyle='#4a3a38';x.fillRect(262,66,150,112);x.fillStyle='#d8482c';x.fillRect(296,108,84,12);x.fillStyle='#22262b';x.fillRect(298,120,80,20);ell(x,310,146,13,13,'#111');ell(x,366,146,13,13,'#111')})
- a.cell('機体札S',430,210,(x,w,h)=>{x.fillStyle='#f3f5f4';x.fillRect(0,0,w,h);x.fillStyle=teal;x.fillRect(14,20,8,34);write(x,'汎用プラットフォームロボット Type: S',30,42,19,'#2e3338',{width:w-44});bars(x,30,64,210,7,17,6,'rgba(46,51,56,.55)',rnd);x.fillStyle='#4a4648';x.fillRect(262,66,150,112);x.fillStyle='#17191d';x.fillRect(300,112,76,24);ell(x,312,144,12,12,'#0c0c0e');ell(x,364,144,12,12,'#0c0c0e')})
+ a.cell('機体札S',430,210,(x,w,h)=>{x.fillStyle='#f3f5f4';x.fillRect(0,0,w,h);x.fillStyle=teal;x.fillRect(14,20,8,34);write(x,'汎用プラットフォームロボット Type: S',30,42,19,'#2e3338',{width:w-44});bars(x,30,64,210,7,17,6,'rgba(46,51,56,.55)',rnd);x.fillStyle='#4a4648';x.fillRect(262,66,150,112);x.fillStyle='#17191d';x.fillRect(304,112,68,20);x.fillStyle='#d8482c';x.fillRect(306,106,64,7);for(const [q,r] of [[302,11],[325,8],[351,8],[374,11]])ell(x,q,148-r*.4,r,r,'#0c0c0e')})
  a.cell('壁の説明',900,560,(x,w,h)=>{const c='#2e3338';x.fillStyle=c;write(x,'プラットフォームロボット',20,52,42,c,{weight:800});write(x,'platform robots',20,80,20,c,{weight:600});bars(x,20,116,300,6,22,8,'rgba(46,51,56,.5)',rnd);for(const [a,b] of [[190,300],[260,470]]){x.fillStyle='#23262b';x.fillRect(a,b,140,34);x.fillStyle='#d8482c';x.fillRect(a,b-13,140,14);for(const p of [24,116])ell(x,a+p,b+42,24,24,'#17191d')}for(let r=0;r<4;r++)for(let k=0;k<2;k++){const a=470+k*214,b=36+r*130;x.fillStyle='#f8faf9';x.fillRect(a,b,200,116);x.strokeStyle='#cfd6d4';x.lineWidth=2;x.strokeRect(a,b,200,116);x.fillStyle=teal;x.fillRect(a+8,b+10,5,20);bars(x,a+20,b+14,104,5,18,6,'rgba(46,51,56,.55)',rnd);ell(x,a+164,b+64,22,22,['#5fae4a','#4a8ab8','#d8b03a','#8a9a9a'][(r+k)%4])}})
  a.cell('まちづくり',820,150,(x,w,h)=>{write(x,'Urban Development',w/2,58,54,'#e8ebee',{align:'center',width:w-20});write(x,'まちづくり',w/2,126,60,'#e8ebee',{align:'center'})})
  a.cell('腰掛札',330,130,(x,w,h)=>{x.fillStyle='#c9b08a';x.fillRect(0,0,w,h);write(x,'この椅子は CO₂を吸収する',w/2,54,24,'#5a4630',{align:'center'});write(x,'コンクリートで作られています',w/2,94,22,'#5a4630',{align:'center'})})
@@ -93,11 +93,11 @@ export function hallSouth({s,p,g,lights,rect,mobile}){
  function kobelco(){
   s.flat(ats([[675.6,144.4],[716.4,144.4],[716.4,153.6],[709,160],[708.6,168],[718,176.4],[730,176],[739,184],[738.6,195.6],[727,203],[716,198.6],[705,197.4],[697,199.5],[686,198.6],[677.6,191]]),F+.003,[.062,.066,.078],K.floor)
   s.ribbon(smooth(ats([[676,186.6],[684,190.4],[694,190],[704,190.6],[714,195.4]])),F+.004,F+.012,[.4,.8,1.7],K.glow)
-  const c=at(688,159),O=place(c[0],c[1]),blue=[.58,.62,.72];s.lathe(O,[[1.65,.03],[1.63,.07],[1.47,.80],[1.43,.86],[1.24,.86],[1.04,.67]],blue,K.gloss,56);s.lathe(O,[[1.63,0],[1.70,.03]],[1.55,1.5,1.0],K.glow,56);s.lathe(O,[[1.04,.675],[0,.66]],[.72,.55,.26],K.chrome,40)
+  const c=at(688,159),O=place(c[0],c[1]),blue=[.58,.62,.72];s.lathe(O,[[1.65,.03],[1.63,.07],[1.47,.80],[1.43,.86],[1.24,.86],[1.04,.67]],blue,K.gloss,56);s.lathe(O,[[1.63,0],[1.70,.03]],[1.45,1.30,.66],K.glow,56);s.lathe(O,[[1.04,.675],[0,.66]],[.72,.55,.26],K.chrome,40)
   const rnd=seeded(31);for(let i=0;i<(mobile?60:170);i++){const a=rnd()*2*pi,r=.99*Math.sqrt(rnd());s.disc([c[0]+r*Math.cos(a),c[1]+r*Math.sin(a)],.008+.014*rnd(),F+.684,[1.5,1.15,.5],K.glow,4)}
   s.rod(O(0,.64,0),O(0,1.06,0),.060,[.62,.64,.67],K.metal,14,.085);const R=rect['球'],r=.81,cy=1.80;p.grid((x,t)=>{const a=x*2*pi+pi*.5,b=(t-.5)*pi;return O(r*Math.cos(b)*Math.cos(a),cy+r*Math.sin(b),r*Math.cos(b)*Math.sin(a))},40,22,[.95,.95,.95],0,(x,t)=>[2+R[0]+(R[2]-R[0])*x,R[1]+(R[3]-R[1])*t])
   {const M=place(c[0],c[1],[-1,-.14]),k=rect['KOBELCO'],z=y=>1.63-.16*(y-.07)/.73;p.sheet([M(.47,.21,z(.21)+.010),M(-.47,.21,z(.21)+.010),M(-.47,.44,z(.44)+.010),M(.47,.44,z(.44)+.010)],k,[1.55,1.6,1.4],2);s.face([M(.55,.15,z(.15)-.004),M(-.55,.15,z(.15)-.004),M(-.55,.50,z(.50)-.004),M(.55,.50,z(.50)-.004)],[.045,.05,.06],K.gloss);for(const [a,b,m,n] of [[-.57,.57,.13,.155],[-.57,.57,.495,.52],[-.57,-.545,.13,.52],[.545,.57,.13,.52]])s.face([M(b,m,z(m)+.006),M(a,m,z(m)+.006),M(a,n,z(n)+.006),M(b,n,z(n)+.006)],[.30,.33,.40],K.metal)}
-  for(const [x,y,h,r,e] of [[690.3,159,3.06,1.37,.17],[699.4,167.6,3.2,.66,0],[701.3,182.4,3.2,.78,0]]){const q=at(x,y),o=Array.from({length:41},(_,i)=>[q[0]+r*Math.cos(i/40*2*pi),h-e*Math.cos(i/40*2*pi),q[1]+r*Math.sin(i/40*2*pi)]);s.pipe(o,.030,[.30,1.45,1.85],K.glow,6);for(let i=0;i<3;i++)s.rod(o[i*13],[o[i*13][0],6.2,o[i*13][2]],.004,steel,0,3)}
+  for(const [x,y,h,r,e] of [[690.3,159,3.06,1.37,.17],[699.4,167.6,3.2,.66,0],[701.3,182.4,3.2,.78,0]]){const q=at(x,y),o=Array.from({length:41},(_,i)=>[q[0]+r*Math.cos(i/40*2*pi),h-e*Math.cos(i/40*2*pi),q[1]+r*Math.sin(i/40*2*pi)]);s.pipe(o,.030,[.12,.70,1.75],K.glow,6);for(let i=0;i<3;i++)s.rod(o[i*13],[o[i*13][0],6.2,o[i*13][2]],.004,steel,0,3)}
   // 背の高い曲面壁。外側に金色の粒の映像。
   const G=rect['金粉'],wallT=smooth(tall,.25),qt=track(wallT);p.ribbon(wallT.map((q,i)=>qt.at(qt.s[i],.09)),F+.02,4.32,[.95,.95,.95],0,(x,t)=>[2+G[0]+(G[2]-G[0])*x,G[1]+(G[3]-G[1])*t]);s.ribbon(wallT.map((q,i)=>qt.at(qt.s[i],-.09)),F,4.32,[.62,.60,.60],K.gloss);s.ribbon(wallT.map((q,i)=>qt.at(qt.s[i],0)),4.30,4.34,[.7,.7,.72],0)
   for(const t of [0,qt.length]){const a=qt.at(t,.09),b=qt.at(t,-.09);s.wall(a,b,F,4.32,[.66,.66,.68],K.gloss)}
@@ -134,16 +134,17 @@ export function hallSouth({s,p,g,lights,rect,mobile}){
  function parallel(){
   const x0=at(716.6,0)[0],x1=at(743.2,0)[0],y=at(0,153.8)[1],back=at(0,170.4)[1],w=x1-x0,gate=[at(725.4,0)[0],at(734.8,0)[0]],h=3.42,taupe=[.56,.49,.445],dark=[.045,.044,.05]
   // 開口は上隅を落とした台形。
-  const mouth=[[gate[0]-.18,F],[gate[0]+.02,2.02],[gate[0]+.42,2.58],[gate[1]-.42,2.58],[gate[1]-.02,2.02],[gate[1]+.18,F]],outer=[[x0,F],[x0,h],[x1,h],[x1,F]]
+  const mid=(gate[0]+gate[1])/2,mouth=[[-1.34,F],[-1.28,2.02],[-.84,2.58],[.84,2.58],[1.28,2.02],[1.34,F]].map(([a,b])=>[mid+a,b]),outer=[[x0,F],[x0,h],[x1,h],[x1,F]]
   for(const z of [y,y+.30])s.plate([...outer,...mouth.slice().reverse()],.03,(a,b,c)=>[a,b,z-c],z===y?taupe:dark,z===y?K.stone:0);for(let i=1;i<mouth.length;i++){const a=mouth[i-1],b=mouth[i];s.face([[a[0],a[1],y-.03],[b[0],b[1],y-.03],[b[0],b[1],y+.32],[a[0],a[1],y+.32]],[.26,.32,.44],K.metal)}
   // 板の目地。菱形と六角の大きな板を、左右対称に細い溝で割り付ける。
   const seam=[[[.20,2.94],[1.02,2.94]],[[0,3.20],[.20,2.94],[.50,2.47],[0,1.99],[.34,1.48],[0,1.02]],[[.50,2.47],[.94,2.92]],[[.50,2.47],[.78,2.09],[1.20,2.56]],[[.78,2.09],[1.16,1.62]],[[.78,2.09],[.34,1.48],[.90,1.02],[1.18,1.34]],[[.90,1.02],[.62,.45],[0,1.02]],[[.62,.45],[1.12,.24]],[[.62,.45],[.30,F]]]
-  for(const l of seam)for(const m of [u=>x0+u,u=>x1-u])for(let i=1;i<l.length;i++)s.rod([m(l[i-1][0]),l[i-1][1],y-.030],[m(l[i][0]),l[i][1],y-.030],.010,[.045,.038,.035],0,4,.010,false)
+  for(const l of seam)for(const m of [u=>x0+u*.76,u=>x1-u*.76])for(let i=1;i<l.length;i++)s.rod([m(l[i-1][0]),l[i-1][1],y-.030],[m(l[i][0]),l[i][1],y-.030],.010,[.045,.038,.035],0,4,.010,false)
   // 開口を縁取る厚い黒い枠。
   for(let i=1;i<mouth.length;i++){const a=mouth[i-1],b=mouth[i];s.rod([a[0],a[1],y-.02],[b[0],b[1],y-.02],.075,[.035,.036,.042],K.gloss,4)}
-  p.board([x1-.55,y-.075],[x0+.55,y-.075],2.66,3.40,rect['並行'],[1.0,1.0,1.0],2);s.bar([x0+.62,y-.045],[x1-.62,y-.045],2.72,3.36,.05,[.09,.085,.085],K.gloss)
+  p.board([x1-.74,y-.105],[x0+.74,y-.105],2.67,3.41,rect['並行'],[1.0,1.0,1.0],2);s.bar([x0+1.06,y-.070],[x1-1.06,y-.070],2.73,3.36,.05,[.09,.085,.085],K.gloss)
   s.box(x0-.02,x1+.02,3.44,5.02,y+.02,y+.75,[.045,.046,.05],K.gloss);for(const [a,b,c,d] of [[x0-.02,x1+.02,3.44,3.52],[x0-.02,x1+.02,4.94,5.02],[x0-.02,x0+.07,3.44,5.02],[x1-.07,x1+.02,3.44,5.02]])s.box(a,b,c,d,y-.06,y+.03,[.62,.64,.62],K.gloss);p.board([x1-.07,y-.005],[x0+.07,y-.005],3.52,4.94,rect['白い箱'],[.72,.72,.72],2);screens.push([[x1,y-.1],[x0,y-.1],1.4,[.42,.44,.47]])
-  s.box(gate[1]+.42,gate[1]+.92,1.02,2.0,y-.05,y-.02,[.05,.05,.055],K.gloss);s.face([[gate[1]+.88,1.06,y-.056],[gate[1]+.46,1.06,y-.056],[gate[1]+.46,1.96,y-.056],[gate[1]+.88,1.96,y-.056]],[.52,.58,.60],K.glow)
+  // 案内の板は、門に向かって右（西）。
+  s.box(mid-1.96,mid-1.44,1.00,2.04,y-.05,y-.02,[.05,.05,.055],K.gloss);s.face([[mid-1.48,1.04,y-.056],[mid-1.92,1.04,y-.056],[mid-1.92,2.00,y-.056],[mid-1.48,2.00,y-.056]],[.52,.58,.60],K.glow)
   // 内部：暗い船室、五枚の車窓、六角の腰掛け。
   const a=[x0+.05,y+.3],b=[x1-.05,y+.3],c=[x1-.05,back],d=[x0+.05,back],room=[a,b,c,d];s.flat(room,F+.004,[.115,.112,.12],K.floor);s.flat(room,3.30,[.03,.03,.035]);s.wall(b,c,F,3.3,dark,K.gloss);s.wall(c,d,F,3.3,dark,K.gloss);s.wall(d,a,F,3.3,dark,K.gloss)
   const five=Array.from({length:11},(_,i)=>{const t=i/10;return [d[0]+.35+(c[0]-d[0]-.7)*t,back-.10-.42*(2*t-1)**2]}).reverse(),V=rect['五面'];p.ribbon(five,1.10,2.22,[1,1,1],0,(x,t)=>[2+V[0]+(V[2]-V[0])*x,V[1]+(V[3]-V[1])*t]);const qf=track(five);for(const [m,n] of [[1.02,1.10],[2.22,2.30]])s.ribbon(five.map((_,i)=>qf.at(qf.s[i],.02)),m,n,[.09,.09,.10],K.gloss)
@@ -163,13 +164,15 @@ export function hallSouth({s,p,g,lights,rect,mobile}){
   const rnd=seeded(9);for(let i=0;i<22;i++){const a=up[(rnd()*5)|0],b=up[(rnd()*5)|0];if(a===b)continue;const t=rnd(),c=[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t],d=[m[0]+(rnd()-.5)*2.4,m[1]+(rnd()-.5)*2];s.rod([c[0],h+.004,c[1]],[d[0],h+.004,d[1]],.010,[.32,.72,1.6],K.glow,4,.010,false)}for(let i=0;i<5;i++){const j=(i+1)%5;s.rod([up[i][0],h,up[i][1]],[up[j][0],h,up[j][1]],.012,[.30,.68,1.5],K.glow,4,.012,false)}
   // 傾けた解説板。
   {const a=at(747.6,182),b=at(759.4,180.2),n=[-.14,-1];p.sheet([[b[0]+n[0]*.62,.17,b[1]+n[1]*.62],[a[0]+n[0]*.62,.17,a[1]+n[1]*.62],[a[0],.47,a[1]+.02],[b[0],.47,b[1]+.02]],rect['解説'],[1.05,1.05,1.05],2);s.face([[a[0]+n[0]*.62,F,a[1]+n[1]*.62],[b[0]+n[0]*.62,F,b[1]+n[1]*.62],[b[0]+n[0]*.62,.165,b[1]+n[1]*.62],[a[0]+n[0]*.62,.165,a[1]+n[1]*.62]],[.03,.09,.42],K.gloss)}
-  dozer(m[0]-.35,m[1]+.05,h);spots.push([m,2.3,1.15,[1.25,.92,.52]],[at(757,164),3,.16,[.12,.40,.80]])
+  dozer(m[0]-.35,m[1]+.05,h);spots.push([m,2.6,1.05,[1.30,.98,.56]],[at(757,178),1.7,.55,[1.25,.80,.42]],[at(776,196),1.5,.45,[1.25,.80,.42]],[at(757,164),3,.16,[.12,.40,.80]])
+  // 梁の上で青く照る、三角の鏡片の集まり。
+  {const q=seeded(46),c=[x0+2.9,y0+4.6];for(let i=0;i<26;i++){const a=q()*2*pi,l=1.15*Math.sqrt(q()),o=[c[0]+l*Math.cos(a)*1.25,5.80+.34*q(),c[1]+l*Math.sin(a)],t=q()*2*pi,w=.16+.15*q();s.face([0,1,2].map(k=>{const g=t+k*2.1;return [o[0]+w*Math.cos(g),o[1]+(q()-.5)*.16,o[2]+w*Math.sin(g)]}),[[.04,.34,1.10],[.06,.62,1.45],[.02,.14,.62],[.10,.95,1.60]][i%4],K.glow)}}
   // 奥の黒い布と吊り灯。
   for(let i=0;i<3;i++)truss(s,[x0-.2,y0+1.2+3.2*i],[x1+.5,y0+1.2+3.2*i],5.35,.38,mobile?1.6:.9,[.30,.31,.33],.024)
  }
  function dozer(u,v,h){
   // z が前（東のバケット側）。機体は前下がりに傾く。
-  const O=place(u,v,[1,.06],h),k=-.115,M=(x,y,z)=>O(x,(y+.30)*Math.cos(k)+z*Math.sin(k),z*Math.cos(k)-(y)*Math.sin(k)),amber=[.95,.50,.045],shade=[.74,.385,.04],iron=[.20,.20,.215],glass=[.020,.030,.055],lime=[1.05,1.35,.12]
+  const O=place(u,v,[1,.06],h),k=-.115,M=(x,y,z)=>O(x,(y+.30)*Math.cos(k)+z*Math.sin(k),z*Math.cos(k)-(y)*Math.sin(k)),amber=[1.02,.500,.032],shade=[.80,.392,.028],iron=[.20,.20,.215],glass=[.020,.030,.055],lime=[1.05,1.35,.12]
   for(const x of [-.93,.93]){
    const loop=[];for(const [z,y,r,a,b] of [[1.18,.40,.38,pi/2,-pi/2],[-1.42,.46,.44,-pi/2,-3*pi/2]])for(let i=0;i<=8;i++){const t=a+(b-a)*i/8;loop.push([z+r*Math.cos(t),y+r*Math.sin(t)])}
    const q=track([...loop,loop[0]]),n=mobile?26:44;s.plate(loop.map(([z,y])=>[z*.985,.03+y*.96]),.34,(z,y,w)=>M(x+w,y,z),shade,K.gloss)
@@ -193,7 +196,7 @@ export function hallSouth({s,p,g,lights,rect,mobile}){
   const pale=[.74,.75,.76],U=x=>at(x,0)[0],V=y=>at(0,y)[1],X0=U(787.4),X1=U(934.2),bk=V(197.8)
   s.flat(ats([[787,146.4],[952.4,146.4],[952.4,212],[787,212]]),F+.003,[.55,.555,.555],K.floor)
   // 袖壁。先端は丸い柱、内側は斜めに奥へ。
-  for(const [o,i0,i1,x] of [[787.4,791.4,804.4,789.4],[934.2,929.4,918.8,931.8]]){const list=ats([[i0,157.4],[i1,181]]),sgn=o<800?1:-1;s.wall([U(o),V(157)],[U(o),V(210)],F,5.0,pale);s.wall(list[0],list[1],F,5.0,pale);const n=14,c=at(x,157.4),w=Math.abs(U(i0)-U(o))/2,cap=Array.from({length:n+1},(_,k)=>{const a=pi+pi*k/n;return [c[0]+w*Math.cos(a),c[1]+w*1.3*Math.sin(a)]});s.ribbon(cap,F,5.0,pale);s.wall(list[1],[U(i1)-sgn*.95,V(182)],F,5.0,mul(pale,.9));s.wall([U(i1)-sgn*.95,V(182)],[U(i1)-sgn*.95,bk],F,5.0,mul(pale,.9))}
+  for(const [o,i0,i1,x] of [[787.4,791.4,804.4,789.4],[934.2,929.4,918.8,931.8]]){const list=ats([[i0,157.4],[i1,181]]),sgn=o<800?1:-1;s.wall([U(o),V(157)],[U(o),V(210)],F,5.0,pale);s.wall(list[0],list[1],F,5.0,pale);const n=14,c=at(x,157.4),w=Math.abs(U(i0)-U(o))/2,cap=Array.from({length:n+1},(_,k)=>{const a=pi+pi*k/n;return [c[0]+w*Math.cos(a),c[1]+w*1.3*Math.sin(a)]});s.ribbon(cap,F,5.0,pale);s.wall(list[1],[U(i1)-sgn*.95,V(182)],F,5.0,mul(pale,.9));if(sgn<0)s.wall([U(i1)-sgn*.95,V(182)],[U(i1)-sgn*.95,bk],F,5.0,mul(pale,.9))}
   // 奥の大画面と上下の白い見切り。
   const l=U(799.6),r=U(923.8);s.wall([l,bk],[r,bk],F,.86,pale);s.wall([l,bk],[r,bk],4.02,5.0,mul(pale,.55));s.box(l,r,.80,.86,bk-.10,bk,[.82,.83,.84],K.gloss);p.board([r-.02,bk-.03],[l+.02,bk-.03],.88,4.0,rect['農地'],[.95,.95,.95],2);screens.push([[r,bk-.1],[l,bk-.1],3.0,[.42,.56,.50]])
   // 正面の白い梁と文字。
@@ -202,9 +205,9 @@ export function hallSouth({s,p,g,lights,rect,mobile}){
   const hull=(x,t)=>{const e=Math.sin(Math.min(1,Math.min(x,1-x)*3.6)*pi/2)**.8,a=pi*.02+pi*.86*t;return [U(798)+(U(928)-U(798))*x,4.96-1.42*e*Math.sin(a)**.85,V(168.6)-(V(168.6)-V(156.6))*Math.cos(a)*(.35+.65*e)]};p.grid(hull,mobile?26:52,14,[.95,.95,.95],0,(x,t)=>[-3,.25+.5*t]);screens.push([[U(925),V(166)],[U(801),V(166)],1.6,[.40,.55,.66]])
   // 舞台と、下端の間接光、床の光の筋。
   const st=ats(stage);s.prism(st,.20,.36,[.86,.86,.84],K.gloss,[.78,.775,.75],K.wool);const m=st.reduce((a,b)=>[a[0]+b[0]/st.length,a[1]+b[1]/st.length],[0,0]);for(let i=0;i<st.length;i++){const a=st[i],b=st[(i+1)%st.length],q=along(a,b);if(q.l<.2||a[1]>V(197)&&b[1]>V(197))continue;s.wall(q.at(0,-.12),q.at(q.l,-.12),F,.20,[1.25,1.22,.95],K.glow)}
-  for(const [cx,cy,n] of [[827,192,9],[811,195,8],[913,192,7]])for(let i=0;i<n;i++){const a=at(cx,cy);s.face([[a[0]-1.0+.17*i,.364,a[1]+.35],[a[0]-.94+.17*i,.364,a[1]+.35],[a[0]-.10+.17*i,.364,a[1]-.95],[a[0]-.16+.17*i,.364,a[1]-.95]],[.95,.96,.92],K.glow)}
-  robot(at(819.4,188.6),[.97,-.22],1,true);robot(at(804.4,190.6),[.42,-.92],.70,false)
-  for(const [x,y,k,f] of [[826.8,178,'機体札',[.2,-1]],[806.6,182.6,'機体札S',[.4,-1]]]){const o=at(x,y),M=place(o[0],o[1],f,.36);s.box(-.30,.30,0,.05,-.15,.15,pale,K.gloss,M);p.sheet([M(.29,.06,.15),M(-.29,.06,.15),M(-.29,.19,-.13),M(.29,.19,-.13)],rect[k],[1.2,1.2,1.2]);s.face([M(.29,.05,-.14),M(-.29,.05,-.14),M(-.29,.185,-.14),M(.29,.185,-.14)],pale,K.gloss)}
+  for(const [cx,cy,n] of [[827,192,9],[811,195,8]])for(let i=0;i<n;i++){const a=at(cx,cy);s.face([[a[0]-1.0+.17*i,.364,a[1]+.35],[a[0]-.94+.17*i,.364,a[1]+.35],[a[0]-.10+.17*i,.364,a[1]-.95],[a[0]-.16+.17*i,.364,a[1]-.95]],[.95,.96,.92],K.glow)}
+  robot(at(819.4,188.6),[.97,-.22]);typeS(at(902.4,187.6),[.34,-.94]);mirror()
+  for(const [x,y,k,f] of [[826.8,178,'機体札',[.2,-1]],[896.8,180.6,'機体札S',[.12,-1]]]){const o=at(x,y),M=place(o[0],o[1],f,.36);s.box(-.30,.30,0,.05,-.15,.15,pale,K.gloss,M);p.sheet([M(.29,.06,.15),M(-.29,.06,.15),M(-.29,.19,-.13),M(.29,.19,-.13)],rect[k],[1.2,1.2,1.2]);s.face([M(.29,.05,-.14),M(-.29,.05,-.14),M(-.29,.185,-.14),M(.29,.185,-.14)],pale,K.gloss)}
   // 卓。北側が手前、奥へわずかに上がる大きな画面。
   const a=U(842.8),b=U(880.4),n=V(163.4),e=V(183.4),h=(v)=>.80+.20*(v-n)/(e-n);s.prism([[a,n],[b,n],[b,e],[a,e]],F,.72,[.72,.73,.73],K.gloss,null);for(const q of [[[a,n],[b,n]],[[b,n],[b,e]],[[b,e],[a,e]],[[a,e],[a,n]]])s.face([[q[0][0],.70,q[0][1]],[q[1][0],.70,q[1][1]],[q[1][0],h(q[1][1]),q[1][1]],[q[0][0],h(q[0][1]),q[0][1]]],[.80,.81,.81],K.gloss)
   const P=(u,v,o=0)=>[u,h(v)+o,v];s.face([P(a,n),P(b,n),P(b,e),P(a,e)],[.80,.81,.81],K.gloss);p.sheet([P(b-.10,n+.66,.004),P(a+.10,n+.66,.004),P(a+.10,e-.10,.004),P(b-.10,e-.10,.004)].map(q=>q),rect['卓'],[.92,.92,.92],2);screens.push([[b,n+.4],[a,n+.4],1.2,[.24,.34,.24]])
@@ -213,21 +216,36 @@ export function hallSouth({s,p,g,lights,rect,mobile}){
   {const q=along(at(791.6,157.8),at(804.2,180.6)),L=q.l;s.bar(q.at(L*.36,-.03),q.at(L*.97,-.03),.62,2.72,.05,[.03,.04,.06],K.gloss);p.board(q.at(L*.965,-.062),q.at(L*.365,-.062),.66,2.68,(R=>[R[0],R[1],R[2],R[3]])(rect['食']),[1,1,1],2);p.board(q.at(L*.33,-.02),q.at(L*.02,-.02),.95,2.35,rect['想像'],[1.2,1.2,1.2]);screens.push([q.at(L*.9,-.1),q.at(L*.4,-.1),1.6,[.20,.18,.14]])}
   {const q=along(at(928.9,157.8),at(919,180.6)),L=q.l;p.board(q.at(L*.03,.02),q.at(L*.31,.02),.62,2.62,rect['種文'],[1.2,1.2,1.2]);s.bar(q.at(L*.35,.035),q.at(L*.99,.035),.70,2.26,.07,[.90,.86,.66],K.gloss);p.board(q.at(L*.352,.075),q.at(L*.988,.075),.72,2.24,rect['種箱'],[1.12,1.12,1.10],2);screens.push([q.at(L*.36,.1),q.at(L*.98,.1),1.5,[.92,.88,.68]])}
   // 東の袖の外側：機体の説明の壁と、裏手の戸。
-  p.board([U(934.2)+.015,V(200)],[U(934.2)+.015,V(181)],.62,2.72,rect['壁の説明'],[1.2,1.2,1.2]);s.box(U(934.2),U(934.2)+.03,F,2.1,V(203.4),V(208.6),[.66,.67,.68],K.gloss);s.shell(at(952.4,146),at(952.4,219),7.2,[.60,.61,.62]);spots.push([at(943,190),2.6,.8],[at(943,164),2.6,.6])
+  p.board([U(934.2)+.015,V(200)],[U(934.2)+.015,V(181)],.62,2.72,rect['壁の説明'],[1.2,1.2,1.2]);s.box(U(934.2),U(934.2)+.03,F,2.1,V(203.4),V(208.6),[.66,.67,.68],K.gloss);s.shell(at(952.4,146),at(952.4,219),7.42,[.60,.61,.62]);spots.push([at(943,190),2.6,.8],[at(943,164),2.6,.6])
   spots.push([at(819,186),2.8,1.05],[at(861,158),3.6,.62],[at(906,186),2.8,.7],[at(805,168),2.6,.55],[at(912,168),2.6,.75],[at(870,150),4.4,.55],[at(812,150),4,.5],[at(925,150),4,.5])
  }
- // 四輪の自走機。車体の側面は輪郭を抜いた板を重ね、タイヤは一つずつ溝を起こす。
- function robot([u,v],f,k,orange){
-  const O=place(u,v,f,.36),M=(x,y,z)=>O(x*k,y*k,z*k),hull=orange?[.20,.20,.215]:[.050,.052,.058],metal=[.78,.79,.81],red=[1.02,.255,.045]
-  const side=[[-1.66,1.02],[-1.72,1.30],[-1.58,1.44],[1.30,1.46],[1.58,1.36],[1.70,1.12],[1.70,.74],[1.52,.62],[1.30,.70],[1.18,.98],[.92,1.14],[.66,1.12],[.40,.60],[-.40,.60],[-.68,1.10],[-1.00,1.14],[-1.24,1.0]]
+ // 大画面の西端に接する黒い鏡面。画面と舞台の続きを左右逆に、奥行き2mまで暗く置く。
+ function mirror(){
+  const U=x=>at(x,0)[0],V=y=>at(0,y)[1],bk=V(197.8),n=V(182),m=U(804.4)-.95,e=U(787.4)+.05,w=m-e,R=rect['農地'],L=U(923.8)-U(799.6),cut=(a,b)=>[R[2]-(R[2]-R[0])*a/L,R[1],R[2]-(R[2]-R[0])*b/L,R[3]],dim=[.62,.62,.62]
+  p.board([m,bk-.03],[e,bk-.03],.88,4.0,cut(0,w),dim,2);p.board([e,bk-.03],[e,n],.88,4.0,cut(w,w+bk-n),mul(dim,.8),2)
+  for(const [a,b] of [[[m,bk],[e,bk]],[[e,bk],[e,n]]]){s.wall(a,b,F,.88,[.40,.41,.42]);s.wall(a,b,4.0,5.0,[.20,.20,.21])}
+  s.flat([[m,n],[m,bk],[e,bk],[e,n]],.358,[.42,.42,.405],K.wool);s.wall([m,n],[m,bk],F,.36,[.07,.07,.075],K.gloss)
+  g.face([[m,.36,n],[m,.36,bk-.04],[m,5.0,bk-.04],[m,5.0,n]],[.05,.055,.06],[0,.10])
+  for(const v of [n+.01,(n+bk)/2,bk-.05])s.box(m-.008,m+.006,.36,5.0,v-.006,v+.006,[.02,.02,.022],K.gloss)
+ }
+ // 四輪の自走機（Type: V）。車体の側面は輪郭を抜いた板を重ね、タイヤは一つずつ溝を起こす。
+ function robot([u,v],f){
+  const M=place(u,v,f,.36),hull=[.125,.121,.135],metal=[.78,.79,.81],red=[1.12,.175,.022]
+  const side=[[-1.66,1.02],[-1.72,1.30],[-1.58,1.44],[1.30,1.46],[1.46,1.39],[1.50,1.12],[1.46,.95],[1.18,1.00],[.92,1.14],[.66,1.12],[.40,.60],[-.40,.60],[-.68,1.10],[-1.00,1.14],[-1.24,1.0]]
   for(const x of [-.74,.74])s.plate(side,.12,(z,y,e)=>M(x+e,y,z),hull,K.gloss,mul(hull,1.25));s.plate(side.map(([z,y])=>[z*.97,Math.max(.68,y-.02)]),1.36,(z,y,e)=>M(e,y,z),mul(hull,.55),K.gloss)
   // 上面：中央は黒い通し、両側は外へ下がる外板。先端は前照灯へ細くなる。
-  const crown=z=>1.70-.045*Math.max(0,z-.6)**2-.05*Math.max(0,-z-.9)**2;s.grid((t,q)=>{const z=1.46-3.0*q;return M((t-.5)*.86,crown(z)-.02*(2*t-1)**2,z)},6,14,orange?[.085,.087,.095]:[.045,.047,.053],K.gloss)
-  for(const x of [-1,1]){s.grid((t,q)=>{const z=1.50-3.10*t,w=Math.min(1,Math.min(t*5,(1-t)*7)+.25);return M(x*(.42+.40*q),crown(z)-.245*q**1.15*(.55+.45*w)-.05*(1-w),z)},16,5,orange?red:[.070,.072,.080],K.gloss);if(orange){for(const [m,n] of [[.10,.16],[.62,.66]])s.grid((t,q)=>{const z=1.50-3.10*(m+(n-m)*t);return M(x*(.425+.395*q),crown(z)-.245*q**1.15+.004,z)},2,4,[.10,.10,.11],K.gloss);s.pipe([[x*.815,1.425,1.52],[x*.825,1.450,1.10],[x*.825,1.445,-.3],[x*.815,1.40,-1.58]].map(q=>M(...q)),.017,[2.0,2.0,1.95],K.glow,5);s.box(x*.74-.10,x*.74+.10,1.36,1.41,1.55,1.60,[2.1,2.1,2.05],K.glow,M)
-    {const [l,r]=x>0?[-1.52,-.98]:[-.98,-1.52];p.sheet([M(x*.804,1.20,l),M(x*.804,1.20,r),M(x*.804,1.34,r),M(x*.804,1.34,l)],rect['Kubota白'],[1.2,1.2,1.2])}}
-   s.box(x*.806-.004,x*.806+.004,.84,.90,-.36,.36,[.10,.10,.11],K.gloss,M);for(let i=0;i<4;i++)s.box(x*.806-.004,x*.806+.004,.66+i*.045,.68+i*.045,-.30,.30,[.10,.10,.11],K.gloss,M)}
-  // 正面の縦の格子と円い印。
-  for(let i=0;i<13;i++)s.box(-.36+i*.060,-.325+i*.060,.98,1.58,1.60+.09*Math.sin(i/12*pi),1.66+.10*Math.sin(i/12*pi),i%2?[.30,.27,.27]:metal,K.metal,M);s.rod(M(0,1.28,1.72),M(0,1.28,1.775),.085,[.80,.80,.81],K.metal,18);for(let i=0;i<13;i++)s.box(-.36+i*.060,-.325+i*.060,1.56,1.60,1.02,1.62,i%2?[.24,.21,.21]:[.42,.41,.42],K.metal,(x,y,z)=>M(x,crown(z)+(y-1.58)*.5+.008,z));s.box(-.42,.42,.70,.96,1.62,1.74,[.10,.10,.11],K.gloss,M)
+  const crown=z=>1.70-.045*Math.max(0,z-.6)**2-.05*Math.max(0,-z-.9)**2;s.grid((t,q)=>{const z=1.46-3.0*q;return M((t-.5)*.86,crown(z)-.02*(2*t-1)**2,z)},6,14,[.050,.051,.056],K.gloss)
+  for(const x of [-1,1]){s.grid((t,q)=>{const z=1.50-3.10*t,w=Math.min(1,Math.min(t*5,(1-t)*7)+.25);return M(x*(.42+.40*q),crown(z)-.245*q**1.15*(.55+.45*w)-.05*(1-w),z)},16,5,red,K.gloss);for(const [m,n] of [[.62,.63]])s.grid((t,q)=>{const z=1.50-3.10*(m+(n-m)*t);return M(x*(.425+.395*q),crown(z)-.245*q**1.15+.004,z)},2,4,[.30,.045,.01],K.gloss);s.pipe([[x*.815,1.405,1.47],[x*.825,1.450,1.10],[x*.825,1.445,-.3],[x*.815,1.40,-1.58]].map(q=>M(...q)),.017,[2.0,2.0,1.95],K.glow,5)
+   // 前照灯は外板の先から斜めに下がる細い面。
+   s.face([M(x*.826,1.43,1.30),M(x*.826,1.39,1.50),M(x*.60,1.33,1.525),M(x*.60,1.375,1.515)],[2.1,2.1,2.05],K.glow)
+   {const [l,r]=x>0?[-1.52,-.98]:[-.98,-1.52];p.sheet([M(x*.804,1.20,l),M(x*.804,1.20,r),M(x*.804,1.34,r),M(x*.804,1.34,l)],rect['Kubota白'],[1.2,1.2,1.2])}
+   s.box(x*.806-.004,x*.806+.004,.84,.90,-.36,.36,[.10,.10,.11],K.gloss,M);for(let i=0;i<4;i++)s.box(x*.806-.004,x*.806+.004,.66+i*.045,.68+i*.045,-.30,.30,[.10,.10,.11],K.gloss,M)
+   // 格子の両脇で、屋根から下端まで続く太い枠。
+   s.plate([[1.10,1.64],[1.30,1.70],[1.54,1.62],[1.68,1.42],[1.74,1.12],[1.74,.70],[1.66,.55],[1.50,.55],[1.44,.92],[1.40,1.30]],.17,(z,y,w)=>M(x*.455+w,y,z),mul(hull,1.15),K.gloss,mul(hull,1.5));s.grid((t,q)=>{const z=1.32-2.7*q;return M(x*(.37+.17*t),crown(z)+.016-.03*t,z)},2,10,mul(hull,1.1),K.gloss)}
+  // 正面の縦の格子と円い印、下の受け。
+  const rib=[.30,.255,.235],gap=[.085,.070,.066];s.box(-.37,.37,.62,1.52,1.40,1.60,[.045,.044,.048],K.gloss,M)
+  for(let i=0;i<13;i++){const x=-.36+i*.0555,b=.05*Math.sin(i/12*pi),c=i%2?gap:rib;s.box(x,x+.042,.98,1.56,1.58+b,1.64+b,c,K.gloss,M);s.box(x,x+.042,1.56,1.60,1.00,1.62,c,K.gloss,(a,y,z)=>M(a,crown(z)+(y-1.58)*.5+.012,z))}
+  s.rod(M(0,1.30,1.66),M(0,1.30,1.71),.075,[.80,.80,.81],K.metal,18,.068);s.rod(M(0,1.30,1.705),M(0,1.30,1.714),.052,[.12,.115,.12],K.gloss,16);s.box(-.37,.37,.68,.96,1.58,1.70,mul(hull,.9),K.gloss,M);s.box(-.27,.27,.72,.92,1.70,1.715,mul(hull,1.2),K.gloss,M)
   for(const [x,z] of [[-.98,1.08],[.98,1.08],[-.98,-1.12],[.98,-1.12]]){
    const r=.56,w=.40,e=Math.sign(x),A=(a,y,c)=>M(x+a,r+y,z+c),n=mobile?12:18;s.lathe((a,y,c)=>A(y-w/2,a,c),[[.30,0],[r*.80,.02],[r*.90,.09],[r*.90,w-.09],[r*.80,w-.02],[.30,w]],[.030,.030,.032],K.gloss,24)
    for(let i=0;i<n;i++)for(const q of [-1,1]){const g=(i+(q>0?.5:0))/n*2*pi,c=Math.cos(g),d=Math.sin(g),B=(a,y,b)=>A(a,c*(r*.88+y)-d*b,d*(r*.88+y)+c*b);s.box(q>0?.0:-w*.52,q>0?w*.52:0,0,.070,-.052,.052,[.036,.036,.038],K.gloss,B)}
@@ -235,12 +253,36 @@ export function hallSouth({s,p,g,lights,rect,mobile}){
    s.rod(M(x*.62,1.16,z),A(-e*.10,0,0),.055,[.10,.10,.11],K.metal,8);s.rod(M(x*.70,1.10,z*.86),A(-e*.12,.16,0),.030,metal,K.metal,8)
   }
  }
+ // 八輪の自走機（Type: S）。角の大きい車輪4つで立ち、内側の小さい車輪4つは少し浮く。
+ // 側面は写真、車幅と両端の面は写っていないため推定で無地にとどめる。寸法も写真からの見積もり。
+ function typeS([u,v],f){
+  const M=place(u,v,f,.36),black=[.050,.051,.060],dark=[.028,.028,.032],red=[1.12,.175,.022]
+  const ring=(a,b,y,c=.10)=>[[-a,-b+c],[-a+c,-b],[a-c,-b],[a,-b+c],[a,b-c],[a-c,b],[-a+c,b],[-a,b-c]].map(([x,z])=>M(x,y,z)),skin=(l,c,k=K.gloss)=>{for(let j=1;j<l.length;j++)for(let i=0;i<8;i++){const n=(i+1)%8;s.face([l[j-1][i],l[j-1][n],l[j][n],l[j][i]],c,k)}}
+  // 下ほど狭い黒い車体、橙の外板、平たい蓋。
+  const base=ring(.47,.28,.645,.05),top=ring(.665,.33,1.110);skin([base,ring(.80,.415,.750),ring(.835,.436,.785),ring(.84,.44,.955)],black);s.face(base,dark);skin([ring(.835,.436,.955),ring(.820,.428,1.000),ring(.735,.380,1.075)],red);skin([ring(.735,.380,1.075),top],[.10,.105,.105]);s.face(top,[.085,.092,.090],K.gloss)
+  const loop=ring(.846,.446,.957);s.pipe([...loop,loop[0]],.011,[2.0,2.0,1.95],K.glow,5)
+  for(const x of [-1,1])s.face([M(x*.838,.950,.34),M(x*.745,.950,.442),M(x*.765,.890,.441),M(x*.838,.905,.35)],[1.7,1.7,1.66],K.glow)
+  p.sheet([M(.145,.790,.447),M(-.145,.790,.447),M(-.145,.871,.447),M(.145,.871,.447)],rect['Kubota白'],[1.25,1.25,1.25])
+  // 中央の台枠。
+  s.box(-.30,.30,.50,.645,-.24,.24,dark,K.gloss,M);s.box(-.24,.24,.445,.485,-.20,.20,black,K.metal,M)
+  const hole=(x,y,z,r,w,n,big)=>{const e=Math.sign(z),A=(a,b,c)=>M(x+a,y+b,z+c*e);s.lathe((a,b,c)=>A(a,c,b-w/2),[[r*.45,0],[r*.84,.01],[r*.93,.04],[r*.93,w-.04],[r*.84,w-.01],[r*.60,w]],[.030,.030,.032],K.gloss,big?22:18)
+   for(let i=0;i<n;i++)for(const q of [0,1]){const t=(i+q*.5)/n*2*pi,c=Math.cos(t),d=Math.sin(t),k=big?.026:.012,h=r*.91,B=(a,b,o)=>{const j=o*(big?.32:0)*(q?-1:1);return A(c*(h+b)-d*(a+j),d*(h+b)+c*(a+j),o)};s.box(-(big?.022:.013),big?.022:.013,0,k,q?0:-w*.5,q?w*.5:0,[.036,.036,.038],K.gloss,B)}
+   s.rod(A(0,0,w*.30),A(0,0,w/2+.012),r*.72,black,K.gloss,24,r*.68);s.rod(A(0,0,w/2+.010),A(0,0,w/2+.020),big?r*.50:r*.44,mul(black,1.35),K.gloss,22)
+   if(big)for(let i=0;i<4;i++)s.pipe(Array.from({length:6},(_,j)=>{const t=(i+.5)*pi/2-.50+j*.20;return A(Math.cos(t)*r*.575,Math.sin(t)*r*.575,w/2+.014)}),.0065,[.78,.79,.81],K.metal,4)}
+  const n=mobile?9:14;for(const z of [-1,1]){for(const x of [-1,1]){
+    hole(x*.82,.235,z*.42,.235,.20,n,true);hole(x*.295,.292,z*.42,.172,.12,n+4,false)
+    // 斜めの柱、腕、吊りばね。
+    const P=(l,w,c,o)=>s.plate(l.map(([a,b])=>[x*a,b]),w,(a,b,e)=>M(a,b,z*o+e),c,K.gloss);P([[.56,.66],[.29,.66],[.21,.50],[.37,.46]],.05,black,.30);P([[.77,.60],[.68,.64],[.46,.43],[.555,.367],[.81,.47]],.05,black,.27)
+    s.rod(M(x*.79,.50,z*.27),M(x*.82,.235,z*.32),.032,dark,K.gloss,8);s.rod(M(x*.46,.42,z*.27),M(x*.295,.292,z*.36),.034,dark,K.gloss,8);s.rod(M(x*.62,.76,z*.30),M(x*.80,.55,z*.29),.016,dark,K.metal,6)
+    s.rod(M(x*.62,.73,z*.33),M(x*.605,.66,z*.33),.018,[.95,.16,.03],K.gloss,8);s.rod(M(x*.605,.66,z*.33),M(x*.50,.46,z*.33),.013,[.30,.30,.32],K.metal,6)}
+   s.pipe([[-.80,.98],[-.865,.90],[-.855,.78],[-.80,.64],[-.78,.52]].map(([a,b])=>M(a,b,z*.24)),.011,dark,K.gloss,5)}
+ }
 }
 
 // 出口の前室と、開いた東の戸。壁の仕上げは鮮明な資料がなく、無地にとどめる。
 export function exitRoom({s,p,g,lights,rect,mobile}){
  const A=at(952.8,146),B=at(exitWall,146),H=at(exitWall,219),I=at(952.8,219),x=B[0],u=exitU,[v0,v1]=exitV,mid=(v0+v1)/2,wall=[.56,.565,.57],frame=[.60,.61,.62],top=3.36,lo=.045,hi=2.30,spots=[],room=[A,B,H,I]
- s.flat(room,F+.002,[.33,.33,.335],K.floor);s.flat([[x-.01,v0],[u+.05,v0],[u+.05,v1],[x-.01,v1]],F+.002,[.30,.30,.305],K.floor);s.lid(room,3.35,[.42,.425,.43])
+ s.flat([[A[0],A[1]-.08],[B[0],B[1]-.08],H,I],F+.002,[.33,.33,.335],K.floor);s.flat([[x-.01,v0],[u+.05,v0],[u+.05,v1],[x-.01,v1]],F+.002,[.30,.30,.305],K.floor);s.lid(room,3.35,[.42,.425,.43])
  // 通路側は黒、前室側は明るい灰。戸は前室へ開いて壁に付く。
  const d0=at(exitDoor[0],0)[0]-A[0],d1=at(exitDoor[1],0)[0]-A[0],north=pierced(s,A,B,top,.16,ink,[[d0,d1,2.45]],0,wall);openPair(s,north,d0,d1,2.42,1,[.62,.63,.64],.16)
  s.shell(I,A,top,wall);s.shell(I,H,top,wall);s.shell(B,[x,v0],top,wall);s.shell([x,v1],H,top,wall);s.shell([x,v0],[x,v1],top,wall,0,2.38)

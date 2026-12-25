@@ -10,7 +10,7 @@
   <meta property="og:description" content="大屋根リングを歩く。空からパビリオンを巡る。水と光のショーを見上げる。">
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
-  <meta name="expo-edition" content="210">
+  <meta name="expo-edition" content="211">
   <script>
     // 通常の入口だけ新しい公開回を照合する。版の確認ができなくても起動を止めない。
     (()=>{
@@ -86,7 +86,7 @@
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg?v=76c77d82e8" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=a5f3f31027">
-  <link rel="modulepreload" href="./visit.min.js?v=a9e2bf8215">
+  <link rel="modulepreload" href="./visit.min.js?v=5f4e66d62d">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -98,7 +98,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=a9e2bf8215')
+      const updated=classic.getAttribute('href').endsWith('?v=5f4e66d62d')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -134,7 +134,7 @@
       const enabled=!phoneGL&&!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=15a0e035c4":[90099,142129],"model/optics.bin?v=5fa9ffdc37":[142129,158513],"model/signature-course.dat?v=6d14f57da1":[158513,208006],"model/facades.dat?v=4307963e1e":[208006,214491],"model/osaka.dat?v=1977714a32":[214491,263675],"model/ntt.dat?v=3d496edc58":[263675,316683],"model/mercury.dat?v=8949883979":[316683,576375],"model/score.json?v=18e1bafff3":[576375,618919],"model/east-plaza.dat?v=4202f6a4f1":[618919,760933],"model/bases.json?v=16541756b6":[760933,776495],"model/rootbed.dat?v=a93d77fd5f":[776495,921867],"model/greenwall.dat?v=122c349f20":[921867,935766],"model/america.dat?v=b94c4d592d":[935766,943930],"model/sills.json?v=7a4a9c0fe2":[943930,952300],"model/jasmine.json?v=eb3742b37b":[952300,958816],"model/orbs.json?v=3c6d9a9bee":[958816,963298],"model/korea.dat?v=2c14d439d0":[963298,1122216],"model/tides.json?v=41032a4830":[1122216,1124567],"model/terrace.json?v=7225cd7eb8":[1124567,1127457],"model/escalier.json?v=1d64a8a999":[1127457,1152403],"model/iris.json?v=c3f16c9911":[1152403,1169060],"model/silver.dat?v=30f3d0fffe":[1169060,1249949],"model/fixtures.json?v=8aa1272c30":[1249949,1375688],"model/radiosity.dat?v=fec70154a3":[1375688,1437319],"model/basins.json?v=65846e2dca":[1437319,1443878],"model/letters.json?v=60009af2a3":[1443878,1817325],"model/grove.json?v=844e95bde7":[1817325,2421931],"model/detail.json?v=f5ca9cd095":[2421931,2689002]}
       if(enabled){
-        classic.href='./tour-9759b481ca5175.js'
+        classic.href='./tour-b7e0381afe9f50.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -153,7 +153,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-b01f76416f317d.dat'
+        const pack='./scene-244634633ccf67.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -1139,13 +1139,13 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=a9e2bf8215"
+    const entry="./visit.min.js?v=5f4e66d62d"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-9759b481ca5175.js'?'./tour-9759b481ca5175.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-b7e0381afe9f50.js'?'./tour-b7e0381afe9f50.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

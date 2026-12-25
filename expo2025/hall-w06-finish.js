@@ -36,11 +36,11 @@ export function flooring(light,kind){
     }
   }else{
     // 古紙を混ぜた白いタイル。角度を変えた約60cm角
-    vec2 q=mat2(.914,-.406,.406,.914)*P.xz/.60;float row=floor(q.y);q.x+=.5*mod(row,2.);
+    vec2 q=abs(toolNormal.y)>.5?mat2(.914,-.406,.406,.914)*P.xz/.60:U/.60;float row=floor(q.y);q.x+=.5*mod(row,2.);
     vec2 id=floor(q),f=abs(fract(q)-.5);float fw=max(fwidth(q.x),fwidth(q.y));
     float joint=1.-smoothstep(.0025,.004+fw,.5-max(f.x,f.y));
-    float fleck=grain(floor(P.xz*330.))*step(.37,abs(grain(floor(P.xz*330.)+7.)));
-    tint*=.955+.016*grain(id)+near*(.085*fleck+.02*field(P.xz*38.))-.095*joint*min(1.,.012/max(fw,.004));
+    vec2 z=abs(toolNormal.y)>.5?P.xz:U;float fleck=grain(floor(z*330.))*step(.37,abs(grain(floor(z*330.)+7.)));
+    tint*=.955+.016*grain(id)+near*(.085*fleck+.02*field(z*38.))-.095*joint*min(1.,.012/max(fw,.004));
     tint+=vec3(.075)*edge;
   }
   vec3 eve=tint*vec3(.88,.79,.63)*(.80+.12*field(P.xz*.5));
@@ -76,9 +76,10 @@ export function halo(light){
   return m
 }
 // 掲示。white は紙面の明るさ、self は液晶などの自発光の割合
-export function print(light,t,self,rail=0){
+export function print(light,t,self,rail=0,swap=0){
   return finish(light,`
-  vec3 ink=printed>.5?texture2D(map,U).rgb:col;
+  // 待機通路の画面は、3台そろって隣の図版へ切り替わる
+  vec3 ink=printed>.5?texture2D(map,U+vec2(.5*swap*step(9.,mod(time,18.)),0.)).rgb:col;
   float edge=pow(1.-sat(dot(n,eye)),4.);
   vec3 day=ink*.945+vec3(.03)*edge;
   vec3 eve=ink*vec3(.86,.76,.60)+vec3(.03,.022,.012)*edge;
@@ -86,7 +87,7 @@ export function print(light,t,self,rail=0){
   float s=abs(fract(col.r*22.)-.5)*2.;
   vec3 wash=ink*(.50+.62*exp(-s*s*3.)*smoothstep(-.2,1.1,U.y>.5?U.y*2.-1.:U.y*2.));
   tint=mix(mix(day,eve,on),ink*1.02,self);
-  tint=mix(tint,wash,rail);`,{uniforms:{...image(t),self:{value:self},rail:{value:rail}},head:texture+'uniform float self,rail;'})
+  tint=mix(tint,wash,rail);`,{uniforms:{...image(t),self:{value:self},rail:{value:rail},swap:{value:swap}},head:texture+'uniform float self,rail,swap;'})
 }
 export function glazing(light,tone=[.70,.82,.77],amount=.15){
   return finish(light,`
@@ -133,27 +134,29 @@ export function sphereScreen(light,stage,earth,film){
 // ドームCの横長曲面映像。海岸の海と空、題字
 export function seaScreen(light,small){
   return finish(light,`
-  vec2 p=U;float wide=5.0,x=p.x*wide,y=p.y;
+  vec2 p=U;float wide=3.8,x=p.x*wide,y=p.y;
   float phase=mod(time,44.),title=smoothstep(20.,22.,phase)*(1.-smoothstep(41.,43.,phase));
-  float horizon=.545;
+  float horizon=.45;
   vec3 sky=mix(vec3(.74,.82,.90),vec3(.37,.555,.835),smoothstep(horizon,1.,y));
   float cloud=field(vec2(x*1.4-time*.012,y*7.))+.5*field(vec2(x*3.7-time*.02,y*17.))+.25*field(vec2(x*9.,y*39.));
-  sky=mix(sky,vec3(.90,.92,.95),.62*smoothstep(.02,.62,cloud)*smoothstep(.55,.80,y));
-  float coast=horizon+.030*smoothstep(3.0,4.7,x)+.012*field(vec2(x*8.,1.))*smoothstep(2.9,3.4,x);
-  vec3 scene=y>horizon?mix(sky,vec3(.12,.20,.17),step(y,coast)*step(3.,x)):vec3(0.);
+  sky=mix(sky,vec3(.90,.92,.95),.62*smoothstep(.02,.62,cloud)*smoothstep(.46,.74,y));
+  float coast=horizon+.030*smoothstep(2.0,3.4,x)+.012*field(vec2(x*8.,1.))*smoothstep(1.9,2.4,x);
+  vec3 scene=y>horizon?mix(sky,vec3(.12,.20,.17),step(y,coast)*step(1.9,x)):vec3(0.);
   if(y<=horizon){
     float depth=.10/(horizon-y+.018);vec2 w=vec2(x*depth*3.3,depth*9.+time*.35);
     float wave=field(w)+.55*field(w*2.3+vec2(time*.4,0.))+.3*field(w*5.1);
     scene=mix(vec3(.06,.20,.34),vec3(.15,.40,.58),.5+.7*wave)+vec3(.20,.27,.31)*smoothstep(.30,.70,wave);
     scene=mix(scene,vec3(.23,.46,.63),smoothstep(.11,.0,horizon-y)*.55);
-    float rock=smoothstep(.05,.0,length((vec2(x,y)-vec2(1.35,horizon-.055))*vec2(.13,1.6))-.035-.022*field(vec2(x*9.,y*22.)));
+    float rock=smoothstep(.05,.0,length((vec2(x,y)-vec2(1.02,horizon-.055))*vec2(.17,1.6))-.035-.022*field(vec2(x*9.,y*22.)));
     scene=mix(scene,vec3(.075,.078,.070)+.05*field(vec2(x*30.,y*60.)),rock);
     scene+=vec3(.5)*smoothstep(.03,.0,abs(y-(horizon-.103+.01*sin(x*6.+time))))*rock*.6;
   }
-  // 分岐の外で参照し、縮小画像の選び方が縁で乱れないようにする
-  vec2 q=(vec2(x,y)-vec2(1.42,.36))/vec2(2.2,.53),g=clamp(q,0.,1.);
-  float ink=texture2D(map,vec2((660.+1370.*g.x)/2048.,1.-(1700.+330.*(1.-g.y))/2048.)).r;
-  scene+=vec3(printed*title*step(0.,q.x)*step(q.x,1.)*step(0.,q.y)*step(q.y,1.)*smoothstep(.30,.72,ink));
+  // 題は右寄りの縦書きと左寄りの英文。分岐の外で参照し、縮小画像の選び方が縁で乱れないようにする
+  vec2 a=vec2((p.x-.776)/.042,(1.-y-.012)/.976),ga=clamp(a,0.,1.),b=vec2((p.x-.240)/.206,(y-.185)/.205),gb=clamp(b,0.,1.);
+  float inkA=texture2D(map,vec2((660.+1360.*ga.y)/2048.,1.-(1908.-206.*ga.x)/2048.)).r,inkB=texture2D(map,vec2((660.+492.*gb.x)/2048.,1.-(1912.+118.*(1.-gb.y))/2048.)).r;
+  float inA=step(0.,a.x)*step(a.x,1.)*step(0.,a.y)*step(a.y,1.),inB=step(0.,b.x)*step(b.x,1.)*step(0.,b.y)*step(b.y,1.);
+  scene=mix(scene,vec3(1.),printed*title*max(inA*smoothstep(.30,.72,inkA),inB*smoothstep(.30,.72,inkB)));
   float edge=max(smoothstep(.030,.028,p.x),smoothstep(.970,.972,p.x));
-  tint=mix(scene*1.04,vec3(.030),edge);`,{uniforms:image(small),head:texture})
+  // 題の場面は面いっぱい、海の場面だけ両端に黒い帯が残る
+  tint=mix(scene*1.04,vec3(.030),edge*(1.-title));`,{uniforms:image(small),head:texture})
 }

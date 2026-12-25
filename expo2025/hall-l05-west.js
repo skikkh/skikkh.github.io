@@ -230,7 +230,11 @@ export function lobby({s,p,g,lights,rect,mobile}){
 
 export function hallA({s,p,g,lights,rect,mobile}){
  const NE=onLine(lineA[0],82.6),SE=onLine(lineA[0],219),room=[at(153.4,82.6),NE,SE,at(177.4,219)],spots=[],top=9.2
- s.shell(room[0],room[1],top,ink);s.shell(room[3],room[2],top,ink);s.shell(room[0],room[3],top,ink)
+ // 裏手の壁は待機室からの戸口で切る。待機室側の壁との約0.1mの隙間は、側面と上面でつなぐ。
+ {const l=at(lobbyDoor[0],82.6),r=at(lobbyDoor[1],82.6),h=2.45,v=at(0,81.4)[1]+.1;s.shell(room[0],l,top,ink);s.shell(r,room[1],top,ink);s.shell(l,r,top,ink,0,h);for(const e of [l,r])s.wall([e[0],v],e,F,h,ink);s.face([[l[0],h,v],[r[0],h,v],[r[0],h,r[1]],[l[0],h,l[1]]],ink);s.face([[l[0],F+.002,v-.22],[r[0],F+.002,v-.22],[r[0],F+.002,r[1]+.03],[l[0],F+.002,l[1]+.03]],[.05,.05,.055])}
+ s.shell(room[3],room[2],top,ink);s.shell(NE,onLine(lineA[0],84.4),top,ink);s.shell(SE,onLine(lineA[0],216.8),top,ink);s.shell(room[0],room[3],top,ink)
+ // 西寄りで天井が下がる所は、裏手の壁との継ぎ目に暗い帯を重ねる。
+ {const v=room[0][1]+.012,q=i=>{const u=-.4+i*.35;return [u,Math.min(top,height(u,v)),v]};for(let i=0;i<10;i++){const m=q(i),k=q(i+1);s.face([[m[0],m[1]-.12,v],[k[0],k[1]-.12,v],[k[0],k[1]+.06,v],[m[0],m[1]+.06,v]],ink)}}
  s.lid(room,top,[.010,.011,.014])
  // 紗の継ぎ目の黒い帯、上端のレール、裾の重り。
  for(const l of [screenWest,screenEast]){
@@ -252,7 +256,7 @@ export function hallA({s,p,g,lights,rect,mobile}){
 
 export function corridorA({s,p,g,lights,rect,mobile}){
  const W=lineA[0],E=lineA[1],north=83.4,south=217.8,a=onLine(W,north),b=onLine(W,south),c=onLine(E,north),d=onLine(E,south),room=[a,c,onLine(E,219),onLine(W,219)],spots=[],top=9.9
- s.flat([a,c,d,b],F,[.60,.605,.60],K.paver)
+ s.flat([a,c,onLine(E,219.6),onLine(W,219.6)],F,[.60,.605,.60],K.paver)
  const L=(f,py)=>along(onLine(f,north),onLine(f,py)).l
  const cw=[[L(W,gates.aHall[1]),L(W,gates.aHall[2]),3.02]],ce=[[L(E,gates.aB[1]),L(E,gates.aB[2]),3.02]]
  // 壁は along の右手（-）側が西の面。西壁は東面、東壁は西面が回廊側。

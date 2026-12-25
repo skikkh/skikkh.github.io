@@ -6,7 +6,7 @@ import {F0,F1,SILL,ring,gates,spot,stage,screens,listen,passage,lobby,post,seats
 
 // 頂点に付ける種別。十の位以上が部屋、一の位が素材。hall-x03-look.js の式と対応する。
 export const LISTEN=0,RING=20,WAY=40,CAB=60,SHOP=80
-export const matte=0,hide=1,floor=2,lamp=3,cedar=4,metal=5,cloth=6,led=7,ink=8,glassy=9
+export const matte=0,hide=1,floor=2,lamp=3,cedar=4,metal=5,cloth=6,led=7,ink=8,glassy=9,dots=10
 const TAU=Math.PI*2
 
 // 天井の矩形の灯。[u, v, 照らす向き(u,v), 強さ]。壁の光の円錐が写真に出る位置へ置く。
@@ -45,7 +45,9 @@ function petal(k,[u,v,turn,H,W]){
       rows.push(row)
     }
     k.sheet(rows,(i,j)=>{const g=.80+.24*i/24;return [160*g,88*g,96*g]},LISTEN+hide,true)
-    k.tube(Array.from({length:12},(_,i)=>{const x=-W*.55+W*1.1*i/11;return V(x,.36+.10*(i/11)**2,.115-.02*Math.abs(i-5.5)/5.5)}),.0045,0x5a2c32,LISTEN+hide,5)
+    // 下寄りの片側に、色の濃い四角い当て革がある。
+    k.sheet(rows.slice(3,12).map(row=>row.slice(2,7).map(p=>V(p.x*1.006,p.y,p.z+.005))),[108,44,46],LISTEN+hide)
+    k.tube(Array.from({length:12},(_,i)=>{const x=-W*.62+W*.5*i/11;return V(x,.36+.10*(i/11)**2,.115-.02*Math.abs(i-5.5)/5.5)}),.0045,0x5a2c32,LISTEN+hide,5)
   })
 }
 
@@ -193,14 +195,13 @@ function ringRoom(k,glass){
     k.place([0,y,0],toMid,()=>{
       // 左右の台と、円筒の立体映像器。
       for(const s of [-1,1]){
-        k.box(s*1.12,.5,.62,.52,1.0,.5,0x0b0b0d,RING+ink);k.box(s*1.12,1.05,.62,.4,.1,.4,0x0d0d10,RING+ink)
-        k.place([s*1.12,1.1,.62],0,()=>{
-          k.lathe([[.155,0],[.155,.025]],0x26262b,RING+metal,28);k.lathe([[.155,.36],[.155,.375],[0,.375]],0x3a3a42,RING+metal,28)
-          for(let j=0;j<3;j++){const a=TAU*(j+.5)/3;k.rod(V(Math.cos(a)*.15,.02,Math.sin(a)*.15),V(Math.cos(a)*.15,.36,Math.sin(a)*.15),.005,0x8e8f98,RING+metal,5)}
-          glass.place([S[0],0,S[1]],0,()=>glass.place([0,y,0],toMid,()=>glass.place([s*1.12,1.1,.62],0,()=>glass.lathe([[.152,.025],[.152,.36]],0xcfe0ea,0,32))))
-          // 器の中に浮く小さなクラゲの像。
-          k.lathe([[0,.275],[.035,.268],[.062,.245],[.072,.215],[.058,.208],[0,.214]],s<0?0x4fc3ff:0x74e6b8,RING+glassy,22)
-          for(let j=0;j<9;j++){const a=TAU*j/9;k.tube([V(Math.cos(a)*.045,.21,Math.sin(a)*.045),V(Math.cos(a+.5)*.055,.15,Math.sin(a+.5)*.055),V(Math.cos(a+.2)*.035,.085+.02*(j%3),Math.sin(a+.2)*.035)],.0035,j%2?0x7f8cff:0x6fe0ff,RING+glassy,4)}
+        // 台は上へわずかにすぼまる。筒の中は、小さな蓋の下で回る光の点が像を結ぶ。
+        const at=[s*1.12,0,.62],low=[[-.28,-.27],[.28,-.27],[.28,.27],[-.28,.27]],high=low.map(([x,z])=>[x*.80,z*.80])
+        k.place(at,0,()=>{for(let i=0;i<4;i++){const [a,b]=low[i],[c,d]=low[(i+1)%4],[e,g]=high[i],[p,q]=high[(i+1)%4];k.quad(V(c,.0,d),V(a,.0,b),V(e,1.08,g),V(p,1.08,q),0x0b0b0d,RING+ink)}k.box(0,1.075,0,.45,.012,.434,0x0d0d10,RING+ink)})
+        k.place([at[0],1.08,at[2]],0,()=>{
+          k.lathe([[.188,0],[.188,.018],[.176,.022]],0x1c1c20,RING+metal,28);k.lathe([[.06,.392],[.06,.425],[0,.428]],0x17171b,RING+metal,16);k.rod(V(0,.02,0),V(0,.10,0),.05,0x101013,RING+metal,12)
+          k.lathe([[0,.09],[.125,.09],[.125,.375],[0,.375]],0xffffff,RING+dots,24)
+          glass.place([S[0],0,S[1]],0,()=>glass.place([0,y,0],toMid,()=>glass.place([at[0],1.08,at[2]],0,()=>glass.lathe([[.18,.02],[.18,.41],[.06,.411]],0xcfe0ea,0,28))))
         })
         k.box(s*1.42,.33,.1,.3,.6,.32,0x111114,RING+matte);k.box(s*1.42,.33,.262,.25,.5,.006,0x202024,RING+matte)
       }

@@ -16,34 +16,42 @@ function canvas(w,h,alpha,draw){
 }
 // 2048×1024 の中の位置。[左,上,幅,高さ]
 export const area={
- finale:[0,260,1024,252],ask:[0,0,1024,250],icons:[1024,0,1024,250],soon:[1024,260,620,120],
- maji:[0,520,520,200],tech:[0,730,520,130],city:[540,520,380,500],exit:[1660,260,180,180],emergency:[940,520,220,300],both:[1850,260,180,180],arrow:[1180,520,120,120]
+ finale:[0,260,1024,252],ask:[0,0,940,250],icons:[1024,0,1024,250],soon:[1024,260,620,120],
+ maji:[0,520,520,200],tech:[0,730,520,130],city:[540,520,380,500],exit:[1660,260,180,180],emergency:[940,520,220,300],both:[1850,260,180,180],arrow:[1180,520,120,120],
+ ask2:[1180,660,700,250],one:[1320,520,120,120]
 }
 export function region(name){
  const [x,y,w,h]=area[name]
  return [x/2048,(y+h)/1024,(x+w)/2048,y/1024]
 }
 function appliances(g){
- // 青い帯の線画。個数は読めた4種だけに添える。
- g.strokeStyle='#eef3ff';g.fillStyle='#eef3ff';g.lineWidth=3.2;g.lineJoin='round';g.textAlign='center'
- const label=(s,x)=>{g.font='600 21px '+latin;g.fillText(s,x,42)}
+ // 青い帯の線画。並びは 腕時計・携帯電話・テレビ・冷蔵庫・洗濯機・自動車・列車・飛行機(ozd_uvGB3d8 23:50-24:30)。
+ // 個数は読めた4種だけに添える。
+ g.strokeStyle='#eef3ff';g.fillStyle='#eef3ff';g.lineWidth=3.2;g.lineJoin=g.lineCap='round';g.textAlign='center'
+ const label=(s,x)=>{g.font='600 20px '+latin;g.fillText(s,x,42)}
  const rr=(x,y,w,h,r)=>{g.beginPath();g.roundRect(x,y,w,h,r);g.stroke()}
+ const path=(...p)=>{g.beginPath();g.moveTo(p[0],p[1]);for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1]);g.stroke()}
+ const ring=(x,y,r)=>{g.beginPath();g.arc(x,y,r,0,7);g.stroke()}
  // 腕時計
- rr(28,122,40,46,9);rr(35,92,26,30,3);rr(35,168,26,30,3)
- // 携帯電話・薄型端末
- rr(112,104,42,84,6);g.beginPath();g.arc(133,178,3,0,7);g.stroke()
- rr(196,96,74,100,6)
+ rr(26,122,40,46,9);rr(33,92,26,30,3);rr(33,168,26,30,3)
+ // 携帯電話
+ rr(104,100,46,94,7);path(118,110,136,110);ring(127,182,4)
  // テレビ
- label('100-200 chips',375);rr(305,86,140,92,4);rr(313,94,124,74,2);g.beginPath();g.moveTo(345,190);g.lineTo(405,190);g.moveTo(375,178);g.lineTo(375,190);g.stroke()
- // 冷蔵庫
- label('50-100 chips',540);rr(505,72,70,128,5);g.beginPath();g.moveTo(505,118);g.lineTo(575,118);g.moveTo(505,160);g.lineTo(575,160);g.moveTo(516,84);g.lineTo(516,108);g.moveTo(533,139);g.lineTo(547,139);g.stroke()
- // 洗濯機
- rr(646,82,96,116,5);g.beginPath();g.moveTo(646,108);g.lineTo(742,108);g.stroke();g.beginPath();g.arc(694,152,32,0,7);g.stroke();g.beginPath();g.arc(694,152,23,0,7);g.stroke();rr(655,90,22,10,2);g.beginPath();g.arc(728,95,5,0,7);g.stroke()
- // 自動車の正面
- label('1500-3000 chips',850);g.beginPath();g.moveTo(805,140);g.lineTo(820,104);g.lineTo(880,104);g.lineTo(895,140);g.closePath();g.stroke();rr(797,140,106,40,8);rr(806,180,18,16,3);rr(876,180,18,16,3)
- g.beginPath();g.arc(816,158,7,0,7);g.stroke();g.beginPath();g.arc(884,158,7,0,7);g.stroke();rr(832,158,36,12,2)
- // 列車の正面
- rr(955,86,54,96,14);rr(964,98,36,34,4);g.beginPath();g.arc(966,162,4,0,7);g.arc(998,162,4,0,7);g.stroke();g.beginPath();g.moveTo(948,200);g.lineTo(962,184);g.moveTo(1016,200);g.lineTo(1002,184);g.stroke()
+ label('100-200 chips',268);rr(198,86,140,92,4);rr(206,94,124,74,2);path(238,190,298,190);path(268,178,268,190)
+ // 冷蔵庫。三段の扉、上段に雪の印。
+ label('50-100 chips',420);rr(384,72,72,128,5);path(384,112,456,112);path(384,158,456,158);path(394,122,394,146);path(394,168,394,190)
+ for(let i=0;i<3;i++){const c=9*Math.cos(i*Math.PI/3),d=9*Math.sin(i*Math.PI/3);path(432-c,92-d,432+c,92+d)}
+ // 洗濯機。上に丸・四角・丸、側面に刻みのある丸窓、足二つ。
+ label('50-100 chips',560);rr(512,76,96,118,5);path(512,104,608,104);ring(526,90,5);rr(541,84,38,12,2);ring(594,90,5);ring(560,148,33);ring(560,148,24)
+ path(516,136,522,136);path(516,148,522,148);path(516,160,522,160);path(604,136,598,136);path(604,148,598,148);path(604,160,598,160);path(526,194,526,201);path(594,194,594,201)
+ // 自動車の正面。側鏡、斜めの前照灯、車輪二つ。
+ label('1500-3000 chips',724);path(676,140,692,102,756,102,772,140);rr(666,140,116,42,9);rr(676,182,20,17,3);rr(752,182,20,17,3);rr(658,122,14,10,4);rr(776,122,14,10,4)
+ path(676,150,700,156,696,166,678,162,676,150);path(772,150,748,156,752,166,770,162,772,150);rr(706,160,36,11,2)
+ // 列車の正面。細長い流線形と長い窓。
+ g.beginPath();g.moveTo(832,196);g.bezierCurveTo(828,140,838,82,862,78);g.bezierCurveTo(886,82,896,140,892,196);g.closePath();g.stroke()
+ g.beginPath();g.moveTo(846,136);g.bezierCurveTo(848,108,854,92,862,92);g.bezierCurveTo(870,92,876,108,878,136);g.closePath();g.stroke();path(840,168,850,162);path(884,168,874,162);path(824,204,900,204)
+ // 飛行機。上から見た形。
+ path(962,74,955,92,955,122,916,150,916,160,955,146,957,180,944,192,944,199,962,193,980,199,980,192,967,180,969,146,1008,160,1008,150,969,122,969,92,962,74)
 }
 export function print(){
  return canvas(2048,1024,true,g=>{
@@ -55,6 +63,13 @@ export function print(){
   put('How many chips do you think we interact with everyday?',20,172,34,500,latin)
   put('猜猜看，一個人一天的生活中會接觸到多少顆晶片？',20,226,33,500)
   g.save();g.translate(1024,0);appliances(g);g.restore()
+  // 二つ目の問い。英文と中文は途中から暗くて読めないため、読めた所までで薄れさせる。
+  const fade=(s,x,y,size,weight,font,from,to)=>{const q=g.createLinearGradient(x+from,0,x+to,0);q.addColorStop(0,'rgba(243,246,255,1)');q.addColorStop(1,'rgba(243,246,255,0)');put(s,x,y,size,weight,font,q)}
+  put('世界で最も先端的なICチップは',1200,718,42,700)
+  put('どこで作られているでしょうか？',1200,772,42,700)
+  fade('Where do you think advanced',1200,832,34,500,latin,250,450)
+  fade('世界上生產最多先進',1200,886,33,500,sans,170,300)
+  put('1',1380,620,104,700,latin,'#f4f5f6','center')
   put('TECH WORLD',512,352,104,800,latin,'#ffffff','center')
   put('世界をつなぎ、より良い未来の暮らしへ',512,408,38,600,sans,'#ffffff','center')
   put('CONNECTING THE WORLD, CREATING BETTER FUTURE LIVES',512,454,31,600,latin,'#ffffff','center')

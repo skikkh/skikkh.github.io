@@ -86,7 +86,8 @@ export function batch(D,base){
         self.face(color,f.map(p=>m(...p)),uvScale===0?null:[[0,0],[long,0],[long,tall],[0,tall]])
       })
     },
-    tube(color,a,b,r,n=6,r2=r,cap=false){
+    // code=[始端の長さ,番号]。番号は材質が端からの距離を求めるための印で、周の位置に足して渡す。
+    tube(color,a,b,r,n=6,r2=r,cap=false,code){
       const d=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],l=Math.hypot(...d)
       if(l<1e-6)return
       const u=d.map(v=>v/l),k=Math.abs(u[1])<.9?[0,1,0]:[1,0,0]
@@ -94,17 +95,17 @@ export function batch(D,base){
       const q=[u[1]*p[2]-u[2]*p[1],u[2]*p[0]-u[0]*p[2],u[0]*p[1]-u[1]*p[0]],j=pos.length/3
       for(let i=0;i<=n;i++){
         const c=Math.cos(i*tau/n),s=Math.sin(i*tau/n),m=[0,1,2].map(e=>p[e]*c+q[e]*s)
-        put([0,1,2].map(e=>a[e]+m[e]*r),m,color,[0,i/n]);put([0,1,2].map(e=>b[e]+m[e]*r2),m,color,[l,i/n])
+        const x0=code?code[0]:0,v=code?code[1]+.01+.98*i/n:i/n;put([0,1,2].map(e=>a[e]+m[e]*r),m,color,[x0,v]);put([0,1,2].map(e=>b[e]+m[e]*r2),m,color,[x0+l,v])
         if(i)ix.push(j+2*i-2,j+2*i,j+2*i+1,j+2*i-2,j+2*i+1,j+2*i-1)
       }
       if(cap)for(const [e,g]of [[a,r],[b,r2]])self.face(color,Array.from({length:n},(_,i)=>[0,1,2].map(x=>e[x]+g*(p[x]*Math.cos(i*tau/n)+q[x]*Math.sin(i*tau/n)))))
     },
     pipe(color,path,r,n=6){for(let i=1;i<path.length;i++)self.tube(color,path[i-1],path[i],r,n)},
-    ball(color,X,h,Y,r,n=10,m=6,ry=r){
+    ball(color,X,h,Y,r,n=10,m=6,ry=r,coords){
       const j=pos.length/3
       for(let b=0;b<=m;b++)for(let a=0;a<=n;a++){
         const t=Math.PI*(b/m-.5),x=Math.cos(t)*Math.cos(a*tau/n),z=Math.cos(t)*Math.sin(a*tau/n),y=Math.sin(t)
-        put([X+x*r,h+y*ry,Y+z*r],[x,y,z],color,[a/n,b/m])
+        put([X+x*r,h+y*ry,Y+z*r],[x,y,z],color,coords?coords(x,y,z):[a/n,b/m])
         if(a&&b){const k=j+b*(n+1)+a;ix.push(k-n-2,k-n-1,k,k-n-2,k,k-1)}
       }
     },
@@ -162,9 +163,11 @@ export function ribbon(points){
   const P=new T.CatmullRomCurve3(points.map(p=>new T.Vector3(p[0],p[3],p[1])),false,'centripetal')
   const last=points.length-1
   const width=t=>{const k=Math.min(last-1e-6,t*last),i=Math.floor(k),f=k-i,s=f*f*(3-2*f);return points[i][2]*(1-s)+points[i+1][2]*s}
-  return (t,s)=>{
+  const at=(t,s)=>{
     const p=P.getPoint(t),a=P.getPoint(Math.max(0,t-.004)),b=P.getPoint(Math.min(1,t+.004)),l=Math.hypot(b.x-a.x,b.z-a.z)||1
     const w=width(t)*.5*s
     return [p.x+(b.z-a.z)/l*w,p.y+.03*s*s-.018,p.z-(b.x-a.x)/l*w]
   }
+  at.width=width
+  return at
 }

@@ -58,41 +58,51 @@ export function bahrainFloor(x,z,eye){
    if(d>33.95&&f===0&&u<9.09)return false
    return level
  }
- const core=u>4.53&&u<8.09
+ // 左右の膜の開口（奥行 .3〜2.12 と 9.4〜11.22）、腰壁の折返し、台とケースの周りを階ごとに分ける。
+ const core=u>4.42&&u<8.2
  if(f===0){
-   if(u>4.97&&u<6.73&&d<1.87)return false
-   if(core&&d<=19.02)return d<=18.55||u>=4.84&&u<=7.78?level:false
+   if(u>5.5&&u<6.36&&d<2.05)return false
+   if(core&&d<=19.02)return d<=18.16||u>=4.84&&u<=7.78?level:false
    if(u>8.18&&u<8.86&&d>23.48&&d<25.09)return d>24.04&&d<24.57?level:false
-   if(d<1.23&&u>7.98&&u<9.88)return level
-   if(u>8.62){
-     if(d<8.13)return d<1.35?level:false
+   if(d<1.94&&u>=8.2&&u<9.88)return level
+   if(d>9.57&&d<11.05&&(u>=8.2&&u<=8.68||u<=4.42&&u>4.0))return level
+   if(u>8.68){
+     if(d<8.13)return false
      if(d<22.8&&bahrainShop.some(v=>Math.abs(d-v)<.8)&&u>9.5)return false
      return level
    }
-   if(d>8.15&&d<9.42&&u>7.84&&u<9.65)return level
-   if(d>=23.81&&d<=24.79&&u>3.42&&u<8.89)return level
-   if(u>2.54&&u<4.02&&d>1.39&&d<25.24){
+   if(d>=23.81&&d<=24.95&&u>3.42&&u<8.89)return level
+   if(d<1.94&&u<=4.42&&u>2.54)return level
+   if(u>2.54&&u<4.02&&d<25.24){
      if(u<3.64&&bahrainTables.some(v=>Math.abs(d-v)<.62))return false
      if(u<2.97&&d>10.81&&d<23.86)return false
      return level
    }
-   if(d>1.64&&d<3.82&&u>3.69&&u<4.73)return level
    return false
  }
- if(d>28.18&&u<8.6&&u>4.01)return false
- if(d>=25.88)return level
+ // 部屋の中に独立して立つ二本の柱。
+ if(Math.hypot(Math.abs(u-6.33)-2.1,d-27.6)<.25||d>=25.88&&d<25.97&&Math.abs(Math.abs(u-6.31)-2.1)<.24)return false
  if(f===1){
+   if(u>4.25&&u<8.3&&d>28.18||Math.hypot(u-8.36,d-29.12)<.31)return false
+   if(u>7.95&&u<8.59&&d>26.2&&d<27.4)return false
+   if(d>=25.88)return level
    if(d>=24.85&&core)return u>=4.84&&u<=7.78?level:false
-   if(d<9.11&&d>=8.56&&u>4.02&&u<8.63&&(u<5.02||u>7.6))return false
-   if(d>10.31&&d<11.05&&u>4.45&&u<6.08)return false
-   if(u<6&&u>3.76&&d>14.17&&d<15.65||u>6&&u<8.87&&(d>19.47&&d<20.95||d>22.99&&d<24.46))return false
-   if(d>=8.56&&d<10.8)return level
    if(d<8.56)return false
+   // 踊り場。細長い台、矢印の立札、階段口の腰壁を避ける。
+   if(core){
+     if(d>10.94||d<9.54&&(u<5.02||u>7.6))return false
+     return u>6.1&&u<6.7&&d>9.82||Math.hypot(u-7.62,d-10.72)<.28?false:level
+   }
+   if(d<(u<5?9.74:9.57)||Math.hypot(u-3.98,d-9.86)<.29)return false
+   if(d<11.05&&(u>=8.2&&u<=8.76||u<=4.42&&u>=3.86))return level
+   // 寄せて吊った布の足元。
+   if(u<4.42&&(Math.abs(d-11.22)<.17&&(u<2.74||u>3.5)||Math.abs(d-22.14)<.17&&u<2.8||Math.abs(d-16.68)<.17&&u>3.72))return false
  }else{
-   if(d>3.6&&d<=3.91&&u>4.01&&u<8.63&&(u<5.02||u>7.6))return false
-   if(d>2.17&&d<=3.91)return level
-   if(d<=2.17)return false
+   if(u>4.21&&u<8.41&&d>27.07&&d<28.17)return false
+   if(d>=25.88)return level
+   if(d<=2.24)return false
+   if(core)return d>3.91||d>3.28&&(u<5.02||u>7.6)?false:level
+   if(d<(u>4.08&&u<8.54?3.28:3.77)&&(u>=8.2&&u<=8.76||u<=4.42&&u>=3.86))return level
  }
- if(u>2.98&&u<4.01||u>8.63&&u<9.66)return level
- return false
+ return u>2.62&&u<3.86||u>8.76&&u<9.98?level:false
 }

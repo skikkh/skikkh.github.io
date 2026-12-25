@@ -61,7 +61,8 @@ function windows(base,meshes){
  for(const f of [lineA,lineB]){
   // [壁の線, 立面での位置]。上へ行くほど開口は東へ寄る。
   const e=f.map(l=>[1.2,9.6].map(y=>{let py=212;for(let i=0;i<14;i++){const [u,v]=onLine(l,py);py+=(32.80-(.4476-.00022*u)*(y-(.909-.0036*u))-v)/.1741*.9}return [onLine(l,py)[0],y]}))
-  zones.push(e.map(([[a,b],[c,d]])=>({k:(c-a)/(d-b),u:a-(c-a)/(d-b)*b})))
+  // 実際の外装は折れていて、床際では計算より.5mほど室内寄りにある。壁の中に隠れる幅だけ両側へ広げる。
+  zones.push(e.map(([[a,b],[c,d]],i)=>({k:(c-a)/(d-b),u:a-(c-a)/(d-b)*b+(i?.5:-.5)})))
  }
  const rest=[],glass=[]
  for(let t=0;t<I.length;t+=3){
@@ -173,7 +174,7 @@ export function installHall({meshes,light,renderer,mobile}){
   if(key!==shown){
    shown=key
    for(const k in parts)for(const m of parts[k])m.visible=view.includes(k)
-   for(const m of panes)m.visible=!['A','a','B','b'].includes(here)
+   for(const m of panes)m.visible=!['A','a','B','b','C'].includes(here)
   }else if(wait&&parts[wait])for(const m of parts[wait])m.visible=view.includes(wait)
  }
  function dispose(){

@@ -231,6 +231,23 @@ void main(){
   else if(zone==1&&s==9){
     float a=atan(P.z,P.x);c=base*(.55+.6*pow(.5+.5*sin(q.y*70.+time*3.),2.))+vec3(.02,.05,.06);
   }
+  else if(zone==1&&s==10){
+    // 立体映像器。青い光の中に、白い点で描いた三体のクラゲが漂う。どの向きからも正面に像が見える。
+    vec2 axis=P.xz-normalize(N.xz+vec2(1e-5))*.125,front=normalize(cameraPosition.xz-axis+vec2(1e-5));
+    vec2 w=vec2(dot(P.xz-axis,vec2(front.y,-front.x))/.125,(q.y-${g(F0+stage.h+1.17)})/.1425-1.);
+    float px=max(length(fwidth(w)),.004),ink=0.,sum=0.;
+    for(int i=0;i<3;i++){
+      float k=float(i),a=(i==0?1.75:i==1?.72:-1.72)+.12*sin(time*.5+k*2.);
+      vec2 o=i==0?vec2(-.34,.40):i==1?vec2(-.28,-.36):vec2(.52,-.12);
+      vec2 m=(w-o-.05*vec2(sin(time*.31+k*2.1),cos(time*.27+k)))/(i==0?.36:.27);
+      m=mat2(cos(a),-sin(a),sin(a),cos(a))*m;m.y*=.72;
+      float body,l=bell(m,k+3.,time,max(.09,px*4.),body);
+      vec2 cell=m*vec2(13.,11.);float spot=1.-smoothstep(.20,.42,length(fract(cell)-.5)),blurry=smoothstep(.25,.9,length(fwidth(cell)));
+      ink=max(ink,max(l,body*.62)*mix(spot,.30,blurry));sum+=body*.5+l*.2;
+    }
+    if(abs(n.y)>.7)ink=0.;
+    c=vec3(.012,.034,.125)*(1.1-.35*abs(w.y))+vec3(.03,.11,.34)*min(1.,sum)*.5+vec3(.86,.95,1.)*ink;
+  }
   if(zone==2||zone==4)c=haze(c,P);
   gl_FragColor=vec4(c,1.);
 }`})
@@ -319,11 +336,12 @@ void main(){
     base=mix(base*(.8+.3*spark),lit*1.15,red*.9);base=mix(base,vec3(.62,.70,1.)*1.25*spark,line*.85);
     glow=max(red*.55,line*.8);
   }else if(s==11){
-    // 色板を挟んだ合板の木口。輪郭に沿って細い色の線が巡る。
-    float r=U.x+.014*sin(U.y*3.+P.x*2.)+.008*sin(U.y*7.+2.),b=fract(r*21.),id=mod(floor(r*21.)+floor(P.x*.6),5.),w=fwidth(r*21.),fine=.5+.5*sin(r*560.);
-    vec3 ink=id<1.?vec3(.74,.25,.18):id<2.?vec3(.88,.70,.26):id<3.?vec3(.22,.45,.62):id<4.?vec3(.80,.47,.24):vec3(.62,.40,.24);
-    base*=mix(.95,.86+.18*fine,detail);
-    base=mix(base,ink,(1.-smoothstep(.16,.20+w,abs(b-.5)))*mix(.30,.80,1.-smoothstep(.3,1.2,w)));gloss=.32;power=70.;
+    // 色板を挟んだ合板の削り出し。U.x は縁からの距離で、線は縁ほど密に、中ほどで広く並ぶ。
+    float r=max(0.,U.x+.007*sin(U.y*3.+1.)+.005*sin(U.y*7.+2.)),k=r*66./(1.+r*4.2),b=fract(k),w=fwidth(k),fine=.5+.5*sin(r*620.);
+    float id=mod(floor(k)*2.+floor(U.y/7.),5.);
+    vec3 ink=id<1.?vec3(.76,.27,.19):id<2.?vec3(.90,.73,.26):id<3.?vec3(.24,.46,.60):id<4.?vec3(.80,.49,.27):vec3(.64,.42,.25);
+    base*=mix(.95,.88+.16*fine,detail);
+    base=mix(base,ink,(1.-smoothstep(.12,.16+w,abs(b-.5)))*mix(.20,.82,1.-smoothstep(.3,1.2,w)));gloss=.32;power=70.;
   }else if(s==12){
     // 踏み固めた明るい土。細かな砂粒と、色の濃いむら。
     float n=soft(P.xz*.9)*.34+soft(P.xz*3.7)*.26+soft(P.xz*17.)*.22+soft(P.xz*61.)*.18*detail;base*=.80+.38*n;
@@ -337,6 +355,22 @@ void main(){
   else if(s==16){
     float grain=.5+.5*sin(U.x*95.+3.*sin(U.y*2.3+U.x*13.)+5.*soft(U*vec2(9.,1.3)));
     base*=.93+.10*mix(.5,grain,detail);gloss=.12;
+  }else if(s==17){
+    // 塗り残しのある古材の寄せ張り。幅 0.1 m の板を、長さを変えて継ぐ。青と緑の塗りが所々で剥げる。
+    float row=floor(U.x/.1),len=.32+.26*rnd(vec2(row,3.)),y=U.y+.5*rnd(vec2(row,7.));vec2 id=vec2(row,floor(y/len));
+    vec2 f=vec2(fract(U.x/.1)*.1,fract(y/len)*len),m=min(f,vec2(.1,len)-f);float t=rnd(id+1.3),w=max(fwidth(U.x),fwidth(U.y));
+    float grain=.5+.5*sin(U.x*300.+3.*sin(U.y*9.+t*20.)+5.*soft(U*vec2(40.,6.)+id));
+    vec3 bare=mix(vec3(.52,.34,.18),vec3(.76,.56,.33),rnd(id+4.)),paint=t<.15?vec3(.24,.45,.24):t<.27?vec3(.20,.40,.47):vec3(.44,.56,.24);
+    base=col*mix(bare,paint,step(t,.36)*smoothstep(.34,.44,soft(U*vec2(13.,7.)+id*3.))*.9)*(.88+.18*mix(.5,grain,detail));
+    base*=1.-.5*(1.-smoothstep(.0012,.0032+w,min(m.x,m.y)))*min(1.,.006/max(w,.001));gloss=.32;power=60.;
+  }else if(s==18){
+    // 漉いた長い紙と来場者の書き込み。絡んだ糸とインクの濃淡に留め、文字の形は描かない。
+    float a=soft(U*17.)*3.,b=soft(U*23.+5.)*3.,wa=fwidth(a)+.05,wb=fwidth(b)+.05,hue=soft(U*3.1+2.);
+    float line=max(1.-smoothstep(.02,.02+wa,abs(fract(a)-.5)),1.-smoothstep(.02,.02+wb,abs(fract(b)-.5)))*min(1.,.16/max(wa,wb));
+    base*=.90+.14*soft(U*31.);
+    base=mix(base,hue<.42?vec3(.30,.52,.72):hue<.6?vec3(.42,.66,.52):vec3(.93,.93,.91),line*.7);
+    vec2 g=vec2(U.x*13.,(U.y+.02)/.052);float row=floor(g.y),trace=smoothstep(.34,.52,soft(vec2(g.x,row*7.)))*(1.-smoothstep(.16,.42,abs(fract(g.y)-.5)))*(.45+.55*soft(U*vec2(58.,40.)));
+    base=mix(base,rnd(vec2(row,2.))<.55?vec3(.20,.21,.27):vec3(.62,.26,.32),trace*.42*detail);through=.25;
   }
   // 北面の外側は空、丘の上は白い膜屋根の下。
   float roof=smoothstep(-16.6,-13.4,q.z)*step(3.3,q.y),deepIn=smoothstep(-16.45,-15.3,q.z)*step(q.y,3.1);
@@ -354,7 +388,7 @@ void main(){
     day*=.62+.50*soft(U*vec2(1.3,.35)+N.xz*2.);
     day+=vec3(.165,.235,.285)*sheen*(1.-.7*deepIn);
   }else day+=vec3(.86,.87,.86)*gloss*(.03+.38*pow(1.-max(0.,dot(N,eye)),4.)+.18*pow(max(0.,dot(N,normalize(eye+up))),power))*(1.-.8*deepIn);
-  vec3 dim=base*mix(vec3(.115,.135,.182)*(.65+sky*.65),vec3(.13,.155,.20)+vec3(.86,.47,.21)*(.24+.30*smoothstep(4.,6.6,P.y)+.12*max(0.,-N.y)),roof);
+  vec3 dim=base*mix(vec3(.115,.135,.182)*(.65+sky*.65),vec3(.13,.145,.20)+vec3(.82,.42,.30)*(.24+.30*smoothstep(4.,6.6,P.y)+.12*max(0.,-N.y)),roof);
   dim+=base*through*vec3(.32,.20,.11)+vec3(.45,.40,.34)*gloss*.10*pow(max(0.,dot(N,normalize(eye+up))),power);
   // 北面の口からこぼれる灯。
   if(q.z<-15.4&&q.y<3.3)dim+=base*vec3(.34,.31,.27)*exp(-pow((q.x-.5)*.55,2.))*exp(-abs(q.y-1.1)*.5)*.55;
@@ -362,9 +396,18 @@ void main(){
   if(s==15){
     // 大屋根の膜の内側。日を透かして乳白色に光り、夜は木組みの灯を受ける。
     float n=.93+.07*soft(P.xz*.31)+.03*soft(P.xz*vec2(1.1,.2));
-    day=base*n*(.94+.08*max(0.,dot(vec3(-N.x,-N.y,-N.z),sun)));dim=base*n*vec3(.40,.29,.185);
+    day=base*n*(.94+.08*max(0.,dot(vec3(-N.x,-N.y,-N.z),sun)));
+    // 夜は写真の一場面を写す。高い所は北寄りが黄、南寄りが桃、裾は青、木の上は白桃。切り替わりの周期は確認できない。
+    float high=smoothstep(6.6,9.6,P.y),core=exp(-dot(q.xz,q.xz)/15.),patchy=.72+.5*soft(P.xz*.23+3.);
+    vec3 warm=mix(vec3(.62,.45,.10),vec3(.64,.17,.44),smoothstep(-4.5,4.5,q.z+1.6*sin(q.x*.5)));
+    dim=base*n*(mix(vec3(.075,.17,.36),warm,high)*patchy+vec3(.46,.33,.36)*core);
   }else if(s==5){day=base*1.04;dim=base*vec3(1.05,.99,.90);}
-  else if(s==10){day=mix(day,base,glow);dim=mix(dim,base,min(1.,glow*1.25));}
+  else if(s==13){
+    // 海月の傘は内側から一色に灯る。赤は館の設計者の夜景と、8月11日の夜の写真に写る色。
+    vec2 c=U*vec2(5.5,6.),m=abs(fract(c)-.5);float rib=smoothstep(.45,.49,max(m.x,m.y));
+    float swirl=1.-smoothstep(.03,.12+fwidth(U.x)*4.,abs(soft(U*vec2(1.7,2.3)+1.)-.5));
+    dim+=vec3(.86,.055,.05)*(.62+.38*soft(U*2.3))*(1.-.6*rib)*(.45+.55*max(0.,dot(N,eye)))+vec3(.30,.10,.08)*swirl*.6*(1.-rib);
+  }else if(s==10){day=mix(day,base,glow);dim=mix(dim,base,min(1.,glow*1.25));}
   gl_FragColor=vec4(haze(mix(day,dim,dark),P),1.);
 }`})
 }
@@ -400,7 +443,8 @@ void main(){
   if(P.y<captureFloor)discard;
   vec3 N=normalize(toolNormal),eye=normalize(cameraPosition-P);
   float f=pow(1.-abs(dot(N,eye)),3.);
-  gl_FragColor=vec4(col*mix(.75,1.,f),.055+.42*f);
+  float dusky=P.y>3.6?mix(1.,.34,max(night,after)):1.;
+  gl_FragColor=vec4(col*mix(.75,1.,f)*dusky,.055+.42*f);
 }`})
   m.forceSinglePass=true
   return m

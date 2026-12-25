@@ -3,7 +3,7 @@
 // 根拠と推定の区別は 調査/返却/親への報告.md を参照。共通処理には触れず、取付契約 {floor, update, dispose} だけで動く。
 import * as T from './lib/three.module.min.js'
 import {V,plan,carve,patch,extract,CU,SU} from './hall-x03-kit.js'
-import {F0,F1,ring,gates,screens,spot,cab,elevator,access,EYE} from './hall-x03-plan.js'
+import {F0,F1,ring,gates,screens,spot,cab,elevator,access,EYE,things} from './hall-x03-plan.js'
 import {upper} from './hall-x03-deck.js'
 import {lower,car,leaf,leafWidth} from './hall-x03-den.js'
 import {deckMaterial,denMaterial,seaMaterial,printMaterial,glassMaterial} from './hall-x03-look.js'
@@ -60,7 +60,7 @@ export function installHall({meshes,light,renderer,mobile,terrainMap}){
   const guest={value:new T.Vector4(0,9,0,0)}
   const deck=deckMaterial(light,wall),den=denMaterial(light,art,roots,guest),sea=seaMaterial(light,art,roots,guest),ink=printMaterial(light,print),glazing=glassMaterial(light)
 
-  const {k,paper,sign,foot}=upper(sheet.rect)
+  const {k,paper,sign,foot,glass:clear}=upper(sheet.rect)
   k.sheet(foot.map(row=>row.map(([x,y,z])=>{const [u,v]=plan(x,z);return V(u,y,v)})),0x9b9a96,12)
   for(const [a,b,c] of opened.ground)k.tri(a,b,c,0xcab493,12)
   const film=forge(),sink=p=>p.clone().setY(p.y-.022)
@@ -85,8 +85,10 @@ export function installHall({meshes,light,renderer,mobile,terrainMap}){
   }
   const lifts=[cabin,...leaves.map(l=>l.m)]
   for(const m of [...under,...over,...lifts,canopy]){m.matrixAutoUpdate=true;m.frustumCulled=true}
-  under[3].renderOrder=3
-  meshes.push(...under,...over,...lifts,canopy)
+  // 転生オルガンの透明な筒。
+  const tubes=clear.mesh(glazing,'X03 丘の上の硝子')
+  for(const m of [under[3],tubes])m.renderOrder=3
+  meshes.push(...under,...over,...lifts,canopy,tubes)
 
   function pose(){
     const s=lift.state
@@ -107,6 +109,7 @@ export function installHall({meshes,light,renderer,mobile,terrainMap}){
     for(const m of under)m.visible=low||front
     // 膜の内側は、屋根より低い所から見上げる時だけ要る。
     canopy.visible=y<8.4&&Math.hypot(u,v)<60
+    tubes.visible=y>3.2&&Math.hypot(u-things.organ[0],v-things.organ[1])<26
     const close=Math.hypot(u-4,v+8)<34
     for(const m of lifts)m.visible=close
     const r=Math.hypot(u-ring.u,v-ring.v)
@@ -116,5 +119,5 @@ export function installHall({meshes,light,renderer,mobile,terrainMap}){
     alive=false;image.onload=null
     wall.dispose();art.dispose();roots.dispose();print.dispose()
   }
-  return {floor,update,dispose,lift,opened,faces:{over:k.faces+paper.faces+film.faces,under:room.faces+veil.faces+inside.faces+glass.faces}}
+  return {floor,update,dispose,lift,opened,faces:{over:k.faces+paper.faces+film.faces+clear.faces,under:room.faces+veil.faces+inside.faces+glass.faces}}
 }

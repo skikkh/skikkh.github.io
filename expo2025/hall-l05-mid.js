@@ -1,6 +1,6 @@
 // ホールB（②のキューブ、③④の劇場と遊び場）と、二本目の斜め回廊。
 import {K,along,front,mul,mix,place,seeded,sheet,track,write} from './hall-l05-kit.js'
-import {F,at,ats,antechamber,antechamberDoor,benches,cubes,gates,height,lineA,lineB,onLine,oval,ovalGates,ovalPoint,seats} from './hall-l05-plan.js'
+import {F,at,ats,antechamber,antechamberDoor,benches,cubes,gates,height,lineA,lineB,onLine,oval,ovalGates,ovalPoint,platform,seats} from './hall-l05-plan.js'
 import {navy,ink,soot,steel,alloy,pierced,openPair,streaks,downlights,spotPair,benchRow,bay,belt,exitSign} from './hall-l05-west.js'
 import {grad,halo,poly,line,oval as ell,person,leaves,cloud} from './hall-l05-veil.js'
 
@@ -120,7 +120,12 @@ export function midArt(renderer,mobile){
 
 export function hallB({s,p,g,lights,rect,mobile}){
  const NW=onLine(lineA[1],82.6),NE=onLine(lineB[0],82.6),SE=onLine(lineB[0],219),SW=onLine(lineA[1],219),room=[NW,NE,SE,SW],spots=[],screens=[],top=8.7
- s.flat(room,F,[.5,.5,.52],K.carpet);s.shell(NW,NE,top,ink);s.shell(SW,SE,top,ink);s.lid(room,top,[.011,.011,.016])
+ s.flat(room,F,[.5,.5,.52],K.carpet);s.shell(NW,NE,top,ink);s.shell(SW,SE,top,ink);for(const [q,l,y] of [[NW,lineA[1],84.4],[NE,lineB[0],84.4],[SW,lineA[1],216.8],[SE,lineB[0],216.8]])s.shell(q,onLine(l,y),top,ink);
+ // 斜め回廊側の壁は8.4mまでなので、天井との間を塞ぐ。
+ s.shell(NE,SE,top+.04,ink,0,8.3);
+ // 南東の角は外装の折れが床際で室内へ.6m入り込むので、暗い壁で囲む。
+ {const m=[62.52,32.32];s.shell(m,onLine(lineB[0],214.6),top,ink);s.face([[m[0],F,m[1]],[m[0],F,33.04],[m[0],.28,33.04],[m[0],1.95,m[1]]],ink)}
+ s.lid(room,top,[.011,.011,.016])
  for(let i=0;i<7;i++){const a=at(322+30*i,86),b=at(326+30*i,206);truss(s,a,[b[0],b[1]],Math.min(6.5,height(...b)-.6),.45,mobile?1.8:1.1);if(i%2===0)fixture(s,at(322+30*i,130)[0],at(0,130)[1],6.35)}
  for(let i=0;i<4;i++)truss(s,at(306+8*i,96+32*i),at(526-6*i,96+32*i),6.95,.4,mobile?1.8:1.2)
  // 入口の、裾に灯を並べた暗い幕。
@@ -183,7 +188,7 @@ export function hallB({s,p,g,lights,rect,mobile}){
   const l=side(-1.86,-.58,'幕左'),r=side(.50,1.30,'幕右')
   lights(theatre,{screens:[[mid.at(0),mid.at(mid.length),3.4,[.24,.36,.86]],[l[0],l.at(-1),4.2,[.20,.36,.86]],[r[0],r.at(-1),4.2,[.24,.38,.86]]],spots:[[at(505,132),6.4,.55,[.30,.12,.72]],[at(480,134),4,.05]]})
   // 舞台の黒い段。
-  {const e=ats([[544,108],[552,116],[556,130],[556,142],[551,156],[542,167.4],[538.4,166],[541.4,152],[543,138],[542.6,124],[540,110]]);s.prism(e,F,.62,[.02,.02,.026],K.gloss,[.035,.035,.045],K.floor)}
+  {const e=ats(platform);s.prism(e,F,.62,[.02,.02,.026],K.gloss,[.035,.035,.045],K.floor)}
   // 腰掛け：紫に照る座面、三色の縁、卓上の端末。
   for(const [a,b] of seats){
    const q=along(at(...a),at(...b));s.bar(q.at(0),q.at(q.l),F,.43,.46,[.022,.022,.028]);s.bar(q.at(0),q.at(q.l),.43,.47,.52,[.16,.13,.26],K.wool)
@@ -215,7 +220,7 @@ export function hallB({s,p,g,lights,rect,mobile}){
 
 export function corridorB({s,p,g,lights,rect,mobile}){
  const W=lineB[0],E=lineB[1],north=83.4,south=217.8,a=onLine(W,north),b=onLine(W,south),c=onLine(E,north),d=onLine(E,south),room=[a,c,onLine(E,219),onLine(W,219)],spots=[],top=8.4
- s.flat([a,c,d,b],F,[.60,.605,.60],K.paver)
+ s.flat([a,c,onLine(E,219.6),onLine(W,219.6)],F,[.60,.605,.60],K.paver)
  const L=(f,py)=>along(onLine(f,north),onLine(f,py)).l,cw=[[L(W,gates.bHall[1]),L(W,gates.bHall[2]),3.02]],ce=[[L(E,gates.bC[1]),L(E,gates.bC[2]),3.02]]
  const qw=pierced(s,a,b,top,.36,navy,cw,0,ink),qe=pierced(s,c,d,top,.36,ink,ce,0,navy),n=mobile?64:112
  streaks(s,a,b,-.184,.10,4.5,seeded(301),n,cw);streaks(s,c,d,.184,.10,4.5,seeded(733),n,ce)

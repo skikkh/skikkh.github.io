@@ -17,6 +17,8 @@ export const angleOf=(X,Y)=>turn(Math.atan2(Y,X)/rad)
 export const RISE=.88
 export const rampA={first:[65.5,25.8,.33],second:[25.8,123.5],flat:184.7,end:325.7}
 export const glassA=3.73
+// ガラス柵。目地の角度と上端・手すりの高さは会期写真4枚の逆算が揃った値。右端は図の右で切れ、S字の壁との間が空く。
+export const fence={r:3.78,from:127,to:360.5,panes:10,top:.96,rail:.80,railR:3.86}
 export const wallsA={
   // 入口正面の低い曲面壁と、その左端の折れ
   front:[...arc(5.92,130.7,26.1,24),],
@@ -54,7 +56,8 @@ export const parapetX=Y=>3.64+(Y-7.43)*(5.41-3.64)/(12.42-7.43)
 export const screenB={Y:-2.06,base:-7.07,r:5,ring:6.56,h:6.74}
 
 // ドームC。中心を共有する曲面壁、15度ごとの木の柱、折れ線の壁。
-export const wallC={r:[5.56,5.83],a:[166,285.3]}
+// h は壁の上端、screen は映像面の両端の角度と下端・上端。会期写真2枚の逆算が1度・0.03m以内で揃った値。
+export const wallC={r:[5.56,5.83],a:[167.3,285.3],h:3.23,screen:[186.9,284.4,.755,3.225]}
 export const baysC=[ // 展示のくぼみの奥壁。図の折れ点
   [2.5,-7.86],[4.08,-6.96],[5.18,-6.1],[6.62,-4.7],[7.4,-3.15],[8.05,-1.68],[8.26,0],[8.05,1.68],[7.4,3.2],[6.5,4.85],[5.24,6.3],[4.1,7.18],[2.6,7.86],[1.1,8.18]
 ]
@@ -62,13 +65,31 @@ export const finsC=[[[4.98,-5.68],[5.25,-5.98]],[[6.88,-2.98],[7.36,-3.12]],[[7.
 export const headerC=[[-2.32,-7.05],[-.61,-7.35],[.98,-7.42],[2.33,-7.2],[3.56,-6.6],[5.12,-5.64],[6.1,-4.2],[6.95,-2.95],[7.35,-1.5],[7.58,0],[7.35,1.5],[6.95,2.95],[6.1,4.25],[5.12,5.8],[3.9,6.7],[2.5,7.55],[.98,7.45],[.1,7.42]]
 export const closedC=[ // 白い扉と物入れの面
   [[-2.32,-7.05],[-.61,-7.35],[.98,-7.42],[2.33,-7.2],[2.5,-7.86]],
-  [[-6.8,3.09],[-6.2,4.39],[-5.17,5.47],[-4.39,5.83]]
+  [[-6.8,3.09],[-6.2,4.39],[-5.17,5.47],[-4.39,5.83]],
+  [[.98,7.45],[.1,7.42]]
 ]
+// 横架材の下端。紙管の骨組みと同じ72度の周期で上下する。写真4枚で読めた16か所を角度の折れ線にした。
+const wave=[[0,1.55],[10.5,1.72],[17,1.87],[23.5,1.95],[34.5,2.05],[36,2.05]]
+export const beamDepth=.225
+export const beamC=(X,Y)=>{const d=Math.abs(((Math.atan2(Y,X)/rad+396)%72)-36);let i=1;while(i<5&&wave[i][0]<d)i++;return wave[i-1][1]+(wave[i][1]-wave[i-1][1])*(d-wave[i-1][0])/(wave[i][0]-wave[i-1][0])}
+// 節の間はまっすぐな材。角度から材の下端を返し、材のない出口と壁の裏は72度周期の波のままにする。
+const spans=[headerC,closedC[1].slice().reverse()].map(l=>l.map(p=>[angleOf(...p),beamC(...p)]))
+export const beamAt=(X,Y)=>{const a=angleOf(X,Y);for(const l of spans)for(let i=1;i<l.length;i++){const p=l[i-1],w=turn(l[i][0]-p[0]),t=turn(a-p[0]);if(t<=w)return p[1]+(l[i][1]-p[1])*t/w}return beamC(X,Y)}
+// 映像の下の低い壇。前縁は壁の両端を結ぶ直線で、右寄りに一段下がる。
+export const stageC={from:[-5.36,-.52],step:[.30,-4.56],to:[1.42,-5.36],h:[.26,.13]}
 export const counterC=[[3.77,4.39],[5.05,6.03],[1.0,8.1],[.77,5.76]]
 export const doorC={left:[-5.53,7.7],right:[0,9.42],half:1.2,mid:[-2.8,8.55]}
+// 出口の白いアーチ。会期写真の逆算で、内縁は幅5.4m・高さ2.80mの放物線、奥のガラスの面で少し広い。
+// 値は [高さ,半幅,曲線の次数]。u は出口に向かって横、v はドームの中心からの奥行。
+export const archC={v:[7.42,9.0],front:-.13,rear:-.25,inner:[2.80,2.68,2],rim:[3.07,2.83,2.4],back:[2.85,2.80,2.5]}
+export const archPoint=(u,v)=>[.9548*u-.2974*v,.2974*u+.9548*v]
+export const archTop=([H,W,p],u)=>H*Math.max(0,1-Math.abs(u/W)**p)
+// ドームAの入口の内側の額。山形の [頂部の高さ,半幅] を内縁と外縁で持つ。会期写真1枚の逆算と、図面の壁の端の位置。
+export const hoodA={v:7.42,inner:[3.08,3.4],rim:[3.48,3.9]}
+export const hoodTop=([H,W],u)=>H*Math.max(0,1-.552*Math.abs(u/W)-.448*(u/W)**2)
 export const entryA={leftGlass:[[-3.2,8.62],[0,7.8]],mid:[[0,7.8],[0,9.92]],rightGlass:[[0,9.92],[3.36,9.16]]}
-// 会期写真の丸椅子の並び。スクリーンに向く弧の列
-export const stools=[[-1.7,-.9,.3],[-.35,-1.6,1.1],[1.05,-2.2,2.2],[-2.35,.55,.7],[-.95,-.25,2.8],[.45,-.9,.2],[1.85,-1.55,1.7],[-1.75,1.75,2.1],[-.3,1.1,.5],[1.15,.45,1.3],[2.55,-.25,2.6],[-.95,3.05,.9],[.5,2.4,1.9],[1.95,1.75,.1],[3.3,1.05,1.4],[-3.05,2.35,2.4],[.95,3.75,.6],[2.55,3.05,2.2]]
+// 丸椅子20脚。間隔1.38mの直線4列を半分ずつずらす。3番目の値は三角の頂点の向きで、映像へ向けてわずかに開く。
+export const stools=Array.from({length:20},(_,i)=>{const row=Math.floor(i/5),m=i%5-2,u=(m+.5*(row%2))*1.384,v=row*.856,c=Math.cos(-36.5*rad),s=Math.sin(-36.5*rad);return [-.343+u*c-v*s,-.213+u*s+v*c,(233.5-[11,6,3.5,2.5][row]*m)*rad]})
 function segment(X,Y,p,q){
   const dx=q[0]-p[0],dy=q[1]-p[1],t=Math.max(0,Math.min(1,((X-p[0])*dx+(Y-p[1])*dy)/(dx*dx+dy*dy)))
   return Math.hypot(X-p[0]-t*dx,Y-p[1]-t*dy)
@@ -112,6 +133,8 @@ export function floorA(X,Y){
   }
   if(r>9.75)return
   if(r<glassA+.32)return false
+  // 入口の額の裾は目の高さより低い
+  if(Math.abs(Y-hoodA.v)<.2&&Math.abs(X)>2.15&&X<3.4&&X>-3.2)return false
   if(near(X,Y,outer,body+.04)||near(X,Y,front,body+.04)||near(X,Y,frontEnd,body)||near(X,Y,panel,body+.04))return false
   // S字の壁の袋の中と、壁の裏は来場者の範囲外
   if(X>7.3&&Math.abs(Y-axisA)>.9)return false
@@ -195,6 +218,8 @@ export function floorC(X,Y){
   if(exit&&d>7.0){
     if(d>9.75)return
     if(X>-.28||X<-4.39-(Y-5.83)*.76+.3)return false
+    // アーチの裾は目の高さで内側へ傾く
+    if(d<9.1&&Math.abs(X*ny-Y*nx-archC.front)>1.5)return false
     const span=X-doorC.mid[0]
     if(Math.abs(d-9)<.26&&Math.abs(span)>1.02)return false
     return 0
@@ -212,13 +237,14 @@ export function floorC(X,Y){
   if(racksC.some(([u,v])=>Math.hypot(X-u,Y-v)<.58)||tablesC.some(t=>near(X,Y,t,.42)))return false
   if(near(X,Y,baysC,.27))return false
   if(stools.some(([u,v])=>Math.hypot(X-u,Y-v)<.33))return false
-  if(near(X,Y,plinthC,.24))return false
+  // 壇の前縁から奥は壁まで立ち入らない
+  if(r<w.r[0]&&(X-stageC.from[0])*(stageC.to[1]-stageC.from[1])-(Y-stageC.from[1])*(stageC.to[0]-stageC.from[0])>-.24*Math.hypot(stageC.to[0]-stageC.from[0],stageC.to[1]-stageC.from[1]))return false
   if(!inside(X,Y,roomC))return false
   return 0
 }
-export const racksC=[[6.15,3.35],[5.75,4.05]]
-export const tablesC=[[[3.05,-6.85],[4.35,-6.1]]]
-export const plinthC=[...arc(4.75,196,272,14)]
+// 書架は中心と、棚の並ぶ向き(度)
+export const racksC=[[6.0,3.6,76],[5.07,4.17,69]]
+export const tablesC=[[[2.77,-7.05],[4.49,-6.31]]]
 const roomC=[[-9.5,-1.1],[-7.3,-1.1],[-5.9,-2.4],[-4,-5],[1.6,-5.8],[2.33,-7.2],...baysC.slice(0,-1),[.1,7.42],[-.02,7.9],[-4.75,6.42],[-4.39,5.83],[-5.17,5.47],[-6.2,4.39],[-6.8,3.09],[-7.6,1.1],[-9.5,1.1]]
 
 // 世界座標での床。扉の前後は二棟の床を短くすり合わせる。

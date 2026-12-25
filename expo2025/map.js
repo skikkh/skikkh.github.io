@@ -326,7 +326,14 @@ export function atlas(w,nav,go,ui){
     else if(q){
       const score=s=>normalize(s.name)===q?0:normalize(s.name).startsWith(q)?1:normalize(s.name).includes(q)?2:3
       const hits=new Set()
-      group=library.filter(s=>names(s).includes(q)&&!hits.has(s.name)&&hits.add(s.name)).sort((a,b)=>score(a)-score(b))
+      // 同名の上空と地上はどちらも残し、館名で検索したときは地上から選べるようにする。
+      group=library.filter(s=>{
+        if(!names(s).includes(q))return false
+        const key=s.mode+'\n'+s.name
+        if(hits.has(key))return false
+        hits.add(key)
+        return true
+      }).sort((a,b)=>score(a)-score(b)||(score(a)===0?Number(b.mode==='walk')-Number(a.mode==='walk'):0))
      }else group=groups[mode]
     list.replaceChildren()
     if(!group.length){
@@ -343,7 +350,7 @@ export function atlas(w,nav,go,ui){
       subtitle.textContent=s.zone+' ・ '+({walk:'地上',air:'上空',roof:'屋上',food:'拡大',seat:'観客席'}[s.mode])
       title.append(subtitle)
       row.append(order,title,icon('right'))
-      row.setAttribute('aria-current',String(s.name===nav.spot.name))
+      row.setAttribute('aria-current',String(s.name===nav.spot.name&&s.mode===nav.spot.mode))
       if(s.code)row.dataset.venue=s.code
       row.onclick=()=>pick(s)
       row.onpointerenter=e=>{if(e.pointerType==='mouse')center(s)}
