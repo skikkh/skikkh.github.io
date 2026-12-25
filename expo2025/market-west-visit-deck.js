@@ -6,7 +6,7 @@ export const names={shell:'一般施設120',baked:'リング側の店舗・う�
 const TRIM=0x727276,TAUPE=0x8d837b,BRONZE=0x8f8078,DARK=0x292a2f,SILVER=0xa9acae,IRON=0x404049,RAILS=0xaab2b7
 
 // 三角形ごとに平面座標の範囲を渡し、該当する面をつぶす。戻り値はつぶした数。
-function drop(mesh,toPlan,test){
+export function drop(mesh,toPlan,test){
   const g=mesh?.geometry;if(!g)return 0
   const p=g.attributes.position,ix=g.index?.array,n=(ix?ix.length:p.count)/3;let count=0
   for(let j=0;j<n;j++){
@@ -20,8 +20,8 @@ function drop(mesh,toPlan,test){
   if(count)(ix?g.index:p).needsUpdate=true
   return count
 }
-const fromWorld=(x,y,z)=>{const [s,t]=plan(x,z);return [s,y,t]}
-const fromLocal=(x,y,z)=>[-x,y,z-10.846-.00633*x]
+export const fromWorld=(x,y,z)=>{const [s,t]=plan(x,z);return [s,y,t]}
+export const fromLocal=(x,y,z)=>[-x,y,z-10.846-.00633*x]
 // 塞いだ面を開く。範囲は [s,y,t] の下限・上限。
 export function openShell(meshes){
   const find=n=>meshes.find(m=>m.name===n),near=(a,b,e=.03)=>Math.abs(a-b)<e
@@ -42,7 +42,7 @@ export function openShell(meshes){
 }
 
 // ガラス戸。hinge は蝶番の [s,t]、a は戸先の向き（s軸から）。
-function leafDoor(ext,glass,hinge,a,w,l,h,col=TAUPE){
+export function leafDoor(ext,glass,hinge,a,w,l,h,col=TAUPE){
   const c=Math.cos(a),e=Math.sin(a),at=(u,v=0)=>[hinge[0]+c*u-e*v,hinge[1]+e*u+c*v],mid=u=>at(u)
   const bar=(u0,u1,y0,y1,d,col)=>{const m=mid((u0+u1)/2);ext.box(m[0],m[1],y0,y1,u1-u0,d,col,0,0,a)}
   bar(.01,.085,l,h,.045,col);bar(w-.085,w-.01,l,h,.045,col);bar(.085,w-.085,h-.09,h,.045,col)
@@ -53,7 +53,7 @@ function leafDoor(ext,glass,hinge,a,w,l,h,col=TAUPE){
   for(const v of [-.075,.075]){const u=w-.135,p=(y,k)=>{const q=at(u,k);return [q[0],y,q[1]]};ext.line([p(l+.72,.02*Math.sign(v)),p(l+.78,v),p(l+1.42,v),p(l+1.48,.02*Math.sign(v))],.0135,0xc5c9cb,0,0,8)}
 }
 // 建具の一面。a→b は外から見て左→右。marks は方立の位置（a からの距離）、gates は戸の区間。
-function sash(ext,glass,a,b,base,marks,{gates=[],top=2.98,rail=2.34,sill=.11,out=.1,back=.06,col=TAUPE,clear=.02}={}){
+export function sash(ext,glass,a,b,base,marks,{gates=[],top=2.98,rail=2.34,sill=.11,out=.1,back=.06,col=TAUPE,clear=.02}={}){
   const m=Math.hypot(b[0]-a[0],b[1]-a[1]),d=[(b[0]-a[0])/m,(b[1]-a[1])/m],n=[d[1],-d[0]],r=Math.atan2(d[1],d[0])
   const bar=(u0,u1,y0,y1,o=out,i=back,c=col)=>{const u=(u0+u1)/2,v=(o-i)/2;ext.box(a[0]+d[0]*u+n[0]*v,a[1]+d[1]*u+n[1]*v,base+y0,base+y1,u1-u0,o+i,c,0,0,r)}
   const pane=(u0,u1,y0,y1)=>{const p=u=>[a[0]+d[0]*u,a[1]+d[1]*u],x=p(u0),y=p(u1);glass.quad([x[0],base+y0,x[1]],[y[0],base+y0,y[1]],[y[0],base+y1,y[1]],[x[0],base+y1,x[1]],0xffffff,0,clear)}
@@ -101,9 +101,8 @@ export function outside(ext,room,glass,mobile){
     for(let i=0;i<=n;i++){const q=at(m*i/n),post=i%14===0||i===n;ext.box(q[0],q[1],F2+(post?.0:.1),F2+1.06,post?.045:.012,post?.045:.034,RAILS,0,0,r,post||!mobile?15:5)}
   }
   const line=front+.23;for(let i=1;i<posts.length;i++)run([posts[i]+.18,line],[posts[i-1]-.18,line])
-  run([E-.17,line+.18],[E-.17,stair.t0]);run([E-.17,stair.t1],[E-.17,-.14]);run([west+.12,line],[west+.12,ramen])
-  // デッキの西の端。この先のデッキは対象外のため、手すりの奥を折板で閉じる。
-  ext.folded([26.38,ramen],[26.38,front],F2,SOFFIT)
+  run([E-.17,line+.18],[E-.17,stair.t0]);run([E-.17,stair.t1],[E-.17,-.14])
+  // デッキの西の端は、market-west-visit-brew-shell.js の外廊下へ続く。
 
   // PANAF' の入口の壁。戸は二枚とも外へ直角に開く。
   const L=turn,marks=[0,47.07-L,48.13-L,door.l-L,door.m-L,door.r-L,52.37-L,53.1-L]

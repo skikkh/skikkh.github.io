@@ -3,7 +3,7 @@
 // 店ごとの座標は、店先から見て右が x、ガラス面から室内へ d、どちらもm。
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
-const version='171a'
+const version='171a',revised={'convenience-seven.js':'191a'}
 const stores={
  // セブン‐イレブン 西ゲート店（J-101）
  W:{key:'44',file:'convenience-seven.js',at:[-639.789285,-227.059773,-.83168084,-.55525398],size:[20.81,12],
@@ -15,7 +15,7 @@ const stores={
   ],doors:[[3.095,2.05],[17.42,2.26]]},
  // セブン‐イレブン ウォータープラザ店（L-102）
  P:{key:'84',file:'convenience-seven.js',at:[-237.748230,115.772583,-.37685777,-.92627114],size:[16.7,14.5],
-  cuts:[{label:'3-84-0',flat:[0,16.95,-.027,3.03]}],doors:[[4.045,1.83],[10.905,1.83]]},
+  cuts:[{label:'3-84-0',flat:[0,22.47,-.027,3.03]},{label:'3-84-0',flat:[0,22.47,4.22,7.2]}],doors:[[4.045,1.83],[10.905,1.83]]},
  // ファミリーマート 大阪・関西万博店（M-103）。原点は店の左端の方立。
  F:{key:'61',file:'convenience-family.js',at:[174.530133,225.710614,-.55907472,-.82911727],size:[12.02,12.7],
   cuts:[
@@ -259,7 +259,8 @@ export function convenience(key,meshes,light,mobile,renderer){
  async function enter(base){
   busy=true
   try{
-   const [kit,store]=await Promise.all(['convenience-kit.js',s.file].map(f=>import(new URL('./'+f+'?v='+version,import.meta.url).href)))
+   const [kit,store]=await Promise.all(['convenience-kit.js',s.file].map(f=>import(new URL('./'+f+'?v='+(revised[f]||version),import.meta.url).href)))
+   await store.ready?.()
    // 読込中に離れた区画へは取り付けない。元の外壁は開口の直前まで残す。
    if(!base.parent||!near)return
    const made=kit.storeKit(T,{light,mobile,air,shade,vert,varying},s,store)

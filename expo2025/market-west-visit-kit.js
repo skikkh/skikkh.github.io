@@ -3,27 +3,30 @@
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
 import {world} from './market-west-visit-plan.js'
-export const K={matte:0,concrete:1,wave:2,wood:3,glow:4,plank:5,metal:6,cloth:7,brick:8,grid:9,panel:10,roof:11,deck:12,leaf:13,gloss:14,rattan:15,drum:16,tile:17,spot:18,pack:19,nosing:20}
+import {west,patterns} from './market-west-visit-brew-light.js'
+export const K={matte:0,concrete:1,wave:2,wood:3,glow:4,plank:5,metal:6,cloth:7,brick:8,grid:9,panel:10,roof:11,deck:12,leaf:13,gloss:14,rattan:15,drum:16,tile:17,spot:18,pack:19,nosing:20,weave:21,keg:22,rim:23,pennant:24,paper:25}
 const tau=Math.PI*2,O=world(0,0,0),E=world(1,0,0),W=world(0,0,1)
 const es=[E[0]-O[0],E[2]-O[2]],et=[W[0]-O[0],W[2]-O[2]]
 // 正面は躯体の軸に対して斜め。内積では奥行が長手1mにつき約6mmずれる。
 const det=es[0]*et[1]-es[1]*et[0],ds=[et[1]/det,-et[0]/det],dt=[-es[1]/det,es[0]/det]
 const dir=(s,y,t)=>[s*es[0]+t*et[0],y,s*es[1]+t*et[1]]
-export function builder(outside=false){
-  const P=[],N=[],C=[],U=[],J=[]
+// local=true は繰り返し置く家具用。会場の座標へ移さず、原点まわりの形のまま返す。
+export function builder(local=false){
+  const P=[],N=[],C=[],U=[],J=[],turn=local?(...v)=>v:dir
   function put(p,n,col,k,a){
-    P.push(...world(...p));N.push(...n)
+    if(local)P.push(...p);else P.push(...world(...p))
+    N.push(...n)
     C.push((col>>16&255)/255,(col>>8&255)/255,(col&255)/255);U.push(k,a)
   }
   function flat(a,b,c){
     const [x,y,z]=[0,1,2].map(i=>b[i]-a[i]),[u,v,w]=[0,1,2].map(i=>c[i]-a[i])
     const i=y*w-z*v,j=z*u-x*w,k=x*v-y*u,l=Math.hypot(i,j,k)||1
-    return dir(-i/l,-j/l,-k/l)
+    return turn(-i/l,-j/l,-k/l)
   }
   // 頂点は [s,y,t]。外から見て左下・右下・右上・左上の順。
   function quad(a,b,c,d,col,k=0,p=0,normals){
     const s=P.length/3,n=normals?null:flat(a,b,c)
-    ;[a,b,c,d].forEach((q,i)=>put(q,normals?dir(...normals[i]):n,col,k,Array.isArray(p)?p[i]:p))
+    ;[a,b,c,d].forEach((q,i)=>put(q,normals?turn(...normals[i]):n,Array.isArray(col)?col[i]:col,k,Array.isArray(p)?p[i]:p))
     J.push(s,s+1,s+2,s,s+2,s+3)
   }
   function poly(points,y,col,k=0,p=0,up=1){
@@ -92,8 +95,10 @@ float seam(float x,float w){float a=abs(fract(x)-.5),e=max(.0005,fwidth(x));retu
 bool shopFront(float s,float h){
   return h>=5.3?s>=46.35:(s>=64.8||(s>=31.25&&s<=40.2));
 }
+${west}
 // 昼は南の窓から入る空の光が奥へ弱まり、白いLEDが重なる。夜はLEDだけ。
 vec3 indoor(vec2 q,float h,vec3 n){
+  if(q.x<26.3)return west(q,h,n);
   float ns=dot(n.xz,ES),nt=dot(n.xz,ET),up=step(5.3,h);
   // 建具の線。らーめん店は入口の壁より2.4m、隣棟の1階は5.4m前へ出る。
   float line=mix(mix(-.03,-5.40,step(q.x,53.2)),mix(-.03,-2.42,step(q.x,46.33)),up),porch=step(q.y,line),deep=max(0.,q.y-line);
@@ -205,15 +210,14 @@ const surface=start+`
     float line2=seam((amt-lo)*19.,.17)*step(.36,grain(floor(vec2(run*52.,(amt-lo)*19.+.5))));
     base=mix(base,lum>.64?vec3(.93):vec3(.24,.21,.21),line2*band*.6*(1.-smoothstep(2.,6.5,far)));
     base*=.95+.07*grain(floor(q*23.));shine=.10;
-  }
-  vec3 light=indoor(q,h,n);
+  }${patterns}  vec3 light=indoor(q,h,n);
   // 段鼻は全段とも屋外。屋内の上下階で明るさを切り替えない。
   if(kind==20.){
     vec3 ambient=mix(vec3(.63,.67,.71),vec3(.34,.28,.22),night);
     light=ambient*(.85+.24*n.y);
   }
   // 床際と什器の下のわずかな陰り。
-  float f0=h>5.3?${(5.54).toFixed(2)}:.02;
+  float f0=h>5.3?(q.x<26.3?5.34:5.54):.02;
   if(kind!=20.)light*=1.-.17*exp(-max(0.,h-f0)*7.)*(1.-abs(n.y));
   vec3 result=base*light+add*(kind==4.?mix(.86,1.,max(within,night)):1.);
   result+=light*shine*pow(1.-sat(dot(n,eye)),4.);
@@ -231,7 +235,7 @@ export function materials(light){
   float day=(1.-night)*(1.-.5*dusk);
   float mirror=mix(mix(.04,.15,day),mix(.05,.028,day),within)+f*mix(.62,.40,within);
   // 店先の正対時は内部が透ける。斜めからの空の映り込みは残す。
-  if(shopFront(q.x,h))
+  if(shopFront(q.x,h)||q.x<26.3&&h>5.3)
     mirror-=.045*day*(1.-within)*(1.-f);
   vec3 tint=mix(vec3(.60,.70,.72)*mix(.25,1.,day),sky,.72)*mix(1.,.55,within*day);
   gl_FragColor=vec4(haze(tint*col,P),clamp(mirror+U.y,0.,.92));`,{},{vertexColors:true,transparent:true,depthWrite:false});m.forceSinglePass=true;return m},
@@ -269,7 +273,7 @@ export function press(size,mobile){
   canvas.width=canvas.height=W
   const g=canvas.getContext('2d');g.scale(k,k)
   let x=4,y=4,row=0
-  const P=[],N=[],C=[],U=[],J=[]
+  let P=[],N=[],C=[],U=[],J=[]
   function sheet(w,h,draw){
     if(x+w+4>size){x=4;y+=row+6;row=0}
     if(y+h+4>size)throw Error('西市場の版面の領域不足 '+[w,h,y])
@@ -298,12 +302,16 @@ export function press(size,mobile){
       for(const [p,y,x,w] of [[a,l,u,1],[b,l,v,1],[b,h,v,3],[a,h,u,3]]){P.push(...world(p[0],y,p[1]));N.push(...dir(p[2],0,p[3]));C.push(glow,level/2,0);U.push(x,r[w])}
       J.push(s,s+1,s+2,s,s+2,s+3)}
   }
-  function finish(){
+  // ここまでに貼った面を一つの形にまとめ、以後は新しい形へ貼る。画像は共有する。
+  function cut(){
     const o=new T.BufferGeometry()
     for(const [k,v,n] of [['position',P,3],['normal',N,3],['color',C,3],['uv',U,2]])o.setAttribute(k,new T.Float32BufferAttribute(v,n))
-    o.setIndex(J);o.computeBoundingSphere()
-    const t=new T.CanvasTexture(canvas);t.anisotropy=8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.premultiplyAlpha=true
+    o.setIndex(J);o.computeBoundingSphere();P=[];N=[];C=[];U=[];J=[]
+    return o
+  }
+  function finish(){
+    const o=cut(),t=new T.CanvasTexture(canvas);t.anisotropy=8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.premultiplyAlpha=true
     return {geometry:o,texture:t}
   }
-  return {sheet,hang,both,lay,wrap,finish,g}
+  return {sheet,hang,both,lay,wrap,cut,finish,g}
 }

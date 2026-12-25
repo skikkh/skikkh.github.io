@@ -84,7 +84,8 @@ function upper(s,t){
   // 階段の幅のまま、上端からデッキへ入る。
   if(t<=.05&&s>=deck.east-M)return s<stair.a+.84&&t>stair.t0+.27&&t<stair.t1-.27?tread(Math.max(s,stair.top+.01)):false
   if(t<=.05){
-    if(s<deck.west+.5||t<deck.front+.38)return false
+    // 西の端は隣棟の外廊下へ続く。
+    if(t<deck.front+.38)return false
     if(s<deck.turn+M)return t<deck.ramen-M?F2:false
     if(leaf(door,s,t,2.06))return false
     if(t<-M)return F2

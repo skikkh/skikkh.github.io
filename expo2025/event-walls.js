@@ -834,11 +834,11 @@ function ringMarketGlazing(meshes,light,frame,venue){
       rect(x,179,126,15,'#827977')
       rect(x,43,126,9,'#847d76')
     }
-    function banner(x,s,col){
+    function banner(x,s,col,step=51){
       Array.from(s).forEach((t,i)=>{
         if(t===' ')return
-        rect(x+i*51,207,46,32,typeof col==='string'?col:col[i%2])
-        word(t,x+i*51+23,224,26,40)
+        rect(x+i*step,207,step-5,32,typeof col==='string'?col:col[i%2])
+        word(t,x+i*step+(step-5)/2,224,26,40)
       })
     }
     function flag(x,german){
@@ -874,6 +874,8 @@ function ringMarketGlazing(meshes,light,frame,venue){
         for(let j=0;j<6;j++)menu(46+j*62,113,60,73,j)
         menu(789,60,50,123,12);menu(849,80,54,98,8)
       }else if(i===2){
+        // 夜の外廊下の写真。看板はこの棟の2階の窓に一枚一文字で並ぶ。
+        banner(125,'世界最古のビール醸造所',navy,60);flag(790,true)
         // 701-2の赤い灯りと699-0右端の明るい戸枠
         for(const x of [86,154,199]){
           rect(x,24,40,10,'#982532');rect(x+7,27,21,3,'#f26d56')
@@ -885,7 +887,6 @@ function ringMarketGlazing(meshes,light,frame,venue){
         menu(815,53,50,91,14);menu(949,48,45,132,18)
         rect(1092,48,23,144,'#808e34')
       }else{
-        flag(8,true);banner(48,'世界最古',navy);banner(249,'ビール醸造所',navy)
         menu(316,63,54,66,19);rect(316,62,54,23,red)
         menu(499,55,50,130,21)
       }
