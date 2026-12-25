@@ -17,7 +17,7 @@ jobs:
         device: [phone, pc]
     env:
       VIEW: ${{ matrix.device }}
-      EDITION: '210'
+      EDITION: '211'
     steps:
       - name: 軽量3Dで空飛ぶクルマの乗り場へ直行して往復
         shell: bash
@@ -76,4 +76,116 @@ jobs:
            } finally {await browser.close()}
           }
           main().catch(e=>{console.error(e);process.exitCode=1})
+          JS
+  direct:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        device: [phone, pc]
+        batch: [1, 2]
+    env:
+      BATCH: ${{ matrix.batch }}
+      VIEW: ${{ matrix.device }}
+      EDITION: '211'
+    steps:
+      - name: 従来のリンク専用の地点で到着位置と描画を確認
+        shell: bash
+        run: |
+          set -euo pipefail
+          google-chrome --version
+          curl -fsS --retry 2 --max-time 45 https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.0.tgz -o browser.tgz
+          test "$(openssl dgst -sha512 -binary browser.tgz | openssl base64 -A)" = 'VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA=='
+          mkdir -p node_modules/playwright-core
+          tar -xzf browser.tgz --strip-components=1 -C node_modules/playwright-core
+          node <<'JS'
+          // 公開用の軽量Chromeで、案内に載せていない従来の直行リンクを実際に開く。
+          const assert=require('node:assert/strict')
+          const {chromium}=require('playwright-core')
+          const {createHash}=require('node:crypto')
+          const records=[["E01","mural","関西パビリオン",317.39779,-209.64238,60.07],["E02","cradle","大阪ヘルスケアパビリオン",349.62551,-152.7686,52],["E02","basin","大阪ヘルスケアパビリオン",310.26685,-184.14647,59.79],["E02","stage-june","大阪ヘルスケアパビリオン",306.618,-173.058,42],["E10","west","日本館",332.52372,66.52642,77.56],["P12","bread-fr","フランス館",217.661005,-14.430961,42],["P12","priority-fr","フランス館",237.590553,-19.510375,25],["P12","statue-fr","フランス館",233.385515,-21.276039,64.735481],["P26","inside-br","ブラジル館",113.61382,80.02085,69],["P27","music","クウェート館",85.834513,83.381532,57],["P27","cafe","クウェート館",94.271181,77.679547,63],["P27","sound-kw","クウェート館",86.767316,81.580011,28],["P27","food-kw","クウェート館",109.781274,28.664778,70],["S12","inside-bg","ブルガリア館",-281.34467,17.641,69],["X02","spray","いのちの未来",4.559733,70.279643,60],["X02","water","いのちの未来",2.50603,37.52491,80]]
+          const edition=Number(process.env.EDITION)
+          const phone=process.env.VIEW==='phone'
+          const batch=Number(process.env.BATCH)
+          const origin='https://skikkh.github.io/expo2025/'
+          const viewport=phone?{width:390,height:844}:{width:1152,height:648}
+          const expected=(item,aspect)=>{
+           const [,key,,x,z,fov]=item
+           if(key!=='cradle')return [x,z]
+           const span=aspect*Math.min(Math.tan(48*Math.PI/180),Math.tan(fov*Math.PI/360)*Math.max(1,(1.28/aspect)**.58))
+           const d=Math.min(4.1,Math.max(1.72,1.304/span))
+           return [349.496-.056*d,-154.436+.99843*d]
+          }
+          async function start(){
+           assert.ok([1,2].includes(batch))
+           assert.equal(edition,211)
+           const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+           try{
+            const ctx=await browser.newContext({viewport,deviceScaleFactor:0.5,isMobile:phone,hasTouch:phone,locale:'ja-JP'})
+            await ctx.addInitScript(()=>{
+             // 読取対象はミニマップの描画座標だけ。ゲーム側の地図、視点、描画条件は変えない。
+             const prototype=CanvasRenderingContext2D.prototype,scale=prototype.scale
+             prototype.scale=function(x,y){
+              if(this.canvas.id==='mini'&&x===y&&x>0){
+               const mat=this.getTransform(),w=this.canvas.clientWidth,h=this.canvas.clientHeight
+               if(Math.abs(x*320-w)<.01&&Math.abs(mat.b)+Math.abs(mat.c)<1e-5&&mat.a>0&&mat.d>0)
+                window.__located=[(w/2-mat.e/mat.a)/x,(h/2-mat.f/mat.d)/x]
+              }
+              return scale.apply(this,arguments)
+             }
+             document.addEventListener('webglcontextlost',()=>window.__loss=true,true)
+            })
+            const todo=records.slice((batch-1)*8,batch*8)
+            assert.equal(todo.length,8)
+            const seen=new Set(),fail=[]
+            for(const row of todo){
+             const page=await ctx.newPage()
+             const [venue,view,title]=row
+             const errors=[];let docs=0
+             page.on('pageerror',e=>errors.push(String(e).slice(0,120)))
+             page.on('crash',()=>errors.push('Chrome停止'))
+             page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())docs++})
+             page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)errors.push(new URL(r.url()).pathname+' '+r.status())})
+             try{
+              const url=origin+'?'+new URLSearchParams({venue,view,hour:phone?'20':'12',gl:'1',lite:'1'})
+              const res=await page.goto(url,{waitUntil:'domcontentloaded',timeout:95000})
+              assert.equal(res.status(),200)
+              const first=await page.evaluate(()=>performance.timeOrigin)
+              await page.waitForFunction(()=>document.body.classList.contains('failed')||!document.body.classList.contains('loading')&&window.__located&&document.body.dataset.mode==='walk'&&document.querySelector('#title')?.textContent,null,{timeout:165000,polling:450})
+              const data=await page.evaluate(async()=>{
+               for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)
+               const c=document.getElementById('scene')
+               return {edition:Number(document.querySelector('meta[name="expo-edition"]')?.content),time:performance.timeOrigin,at:window.__located,
+                name:document.querySelector('#title')?.textContent,aspect:innerWidth/innerHeight,width:innerWidth,height:innerHeight,
+                failed:document.body.classList.contains('failed'),walk:document.body.dataset.mode==='walk',
+                loss:!!window.__loss,drawn:c.width>0&&c.height>0,elapsed:Math.round(performance.now())}
+              })
+              assert.equal(data.edition,edition)
+              assert.equal(data.time,first)
+              assert.equal(data.failed,false)
+              assert.equal(data.loss,false)
+              assert.ok(data.drawn&&data.walk)
+              assert.equal(data.name.replace(/\s/g,''),title.replace(/\s/g,''))
+              const [x,z]=expected(row,data.aspect)
+              const delta=Math.hypot(data.at[0]-x,data.at[1]-z)
+              assert.ok(delta<.075,JSON.stringify({venue,view,wanted:[x,z],at:data.at,delta}))
+              const shot=await page.screenshot({type:'jpeg',quality:83,timeout:44000})
+              assert.ok(shot.length>1500)
+              assert.equal(docs,1)
+              assert.deepEqual(errors,[])
+              const result={width:process.env.VIEW,batch,venue,view,edition,at:data.at.map(n=>+n.toFixed(4)),delta:+delta.toFixed(6),docs,errors:errors.length,ms:data.elapsed,bytes:shot.length,sha256:createHash('sha256').update(shot).digest('hex')}
+              console.log('EXPO_DIRECT',JSON.stringify(result))
+              seen.add(view)
+             }catch(e){
+              const item={venue,view,issue:String(e).slice(0,330),errors}
+              console.log('直行の失敗',JSON.stringify(item))
+              fail.push(item)
+             }finally{await page.close().catch(()=>{})}
+            }
+            assert.deepEqual(fail,[])
+            assert.equal(seen.size,todo.length)
+           }finally{await browser.close()}
+          }
+          start().catch(e=>{console.error(e);process.exitCode=1})
           JS
