@@ -1,0 +1,38 @@
+name: 万博3D 通常URLと公開素材の照合
+on:
+  push:
+    branches: [expo-qa-cloud]
+    paths: ['.github/workflows/expo-assets.yml']
+permissions: {}
+jobs:
+  readback:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 第199回の公開ファイルを照合
+        run: |
+          python3 - <<'PY'
+          from urllib.request import urlopen
+          from concurrent.futures import ThreadPoolExecutor
+          from hashlib import sha256
+          import json,time
+          files={"app.js":"41f8b25a0e7ef798d868703b68e5f7442896d8c855f776f98ec722be45f8f94f","assets.js":"b5d9b52fdd8cbbf87e5045fc92a7e85b2e111a2ba849ca04c7d5336cd02823e1","hall-index.js":"3147c9256049d6c2bb921ea6857434f46bc83a5c72d1a7ffece3ebb656f3fc15","hall-p05-kit.js":"e6c2c0ec44732f878f3c9d6895a5f02aeee1e00e6e0dbf867d60f6d12e371480","hall-p05-light.js":"7f2e76d2fdaf700f5f5d9954e55aae9a3dd4dcf8713ff79352f9046bbff7b3c0","hall-p05-pattern.js":"9bfed3c24affea8b2995090d05e45115d07408895e0187f634101bfa15bd976b","hall-p05-plan.js":"975f99f32ec35fa34b0bc42599703e1959edac37036a70642873e228bb5b5e78","hall-p05-prints.js":"20dfdd2f2b0f9524ac6bccff85baadcfa89c2c4871b112da8ee04c478ea3c770","hall-p05-rooms.js":"513ca9aee58395977eae037278feb469fb6dfe6fbf18fa6e2241ecb6fe2cf94c","hall-p05.js":"f728014516e25131bbf4a4f6b94a1ff4d97c7396f16045c50631154eb689345f","hall-p15-art.js":"c562b334b1c1c74adea420ff5b6ed23faa3fb8bec467c1d6cdff424b00ff1574","hall-p15-kit.js":"7ab556e1a52cbff4c6555e950c27b14e46a7544bed623706850d8b6fcc52596e","hall-p15-plan.js":"857f9a6a5306393ff8c71058e2ffa8e3d5963e650c92311e9631f6d63c29815e","hall-p15-room.js":"96601ae323ae9a4e11f7548b8e757061d170b4a6badf9d7e5e51aaa0d35c877d","hall-p15.js":"0e66ddfbb8762abe63772e44f6de329954ba16bb12cdd52cbdf8789bace7de51","hall-p21-prints.js":"eadebbcb6fb1e6418496d91d1cae3f988b4cb345aa751f6567f326c82caf2c7b","hall-p21.js":"df39c07f917716ccf9208ba993ef06334eadd7744bf77e88e40135a2f14313e0","hall-p29-parts.js":"71a14eb773ba85af4f181d935b187ba8c4a2e7e6ccc736944d7ec4e9e9a75b8e","hall-p29-print.js":"43c6aaabcbc38cb3a3489a1dec84b690adcb6c60bb3ffaac12ee8f8c333aa259","hall-p29.js":"6da50e892076c01a9c96b05f73821f6a87d6f2ec4d12f0f0d95b8058382385d8","hall-p30-plan.js":"6ca5c231ab65d0a7e2430c64315c943c080d70664d4f14c39553fbc999748aca","hall-p30-print.js":"c862816a84e99cd2a2040a3627900ab91b28267915f82d39620ba6ed8db3ecf0","hall-p30-text.js":"ab80647f3b4b7196aa86f061def7d33638e149ab94d0506425e91a9b5269f337","hall-p30.js":"a9136e35ce14e5de3e596c1679bcbfff1811588577f33daa2f3dae17e7c44573","hall-p36-build.js":"53aa57f055ddbe3ddf558ab60435b90b7218e0fe80ce80f887718f59a59f7777","hall-p36-finish.js":"b192a252ad43a5a342de3d67485d0727ad9ac3a1243ce0d9c636f834b62bf31b","hall-p36-peaks.js":"039ea30438630b237ae506d60eb19d5afa536fe6500d86f75ccaede642c435e0","hall-p36-plan.js":"0b8e2f1116ea3ef4ec665addde7d69ba50293aeadb07833b54fc00f8e837fc75","hall-p36-print.js":"5d30b4cea3cb604f5181967e1700eed23da58258194c8afa613efcf4a8e9e8b4","hall-p36.js":"e26dda4e8c2a1feece05ec9e93f979117264089738fc4c01a3a9d9f812cbca34","hall-p37-build.js":"ac988244526da40d12f550cc1e6d65948b4a262ab9e3315ba8af2d889ea120c5","hall-p37-exhibits.js":"96b894c6d0f548e406cb91f7e0815ccf71c1ddad0dfd8e5df05956bb66b93865","hall-p37-marks.js":"7dbd9e7a8f7e3d81ff3353f9f6c250d7ee2bcee86da26656b93bcc6ce0c9ae83","hall-p37-material.js":"65734726d2f955e928c98f33617885d459af5206f684d8e27d41e806ad992895","hall-p37-plan.js":"22276804c8384a42b930fcd2ec5fa54a6536f78d95f3170c03c05e986b95c84b","hall-p37-print.js":"75f83aca9a30f7e7fdd1a30486b031f616b2709d5e15b4b09236e4243d056868","hall-p37.js":"d7d47ac89a7d06a2aed353c616e6d344de943b493c4ad3aace6d970772670351","model/guide.json":"0fc9b860ee16086e97d9ebd91d114854e06cadccce7abe08c0c63bd87e353115","release.json":"edc975d3f928c3fd7c6c6e6bb18e744e1606b5c2861bac9be293eca9bce2b41c","visit.min.js":"13b977924f664e70fbfcbf889cd7e0c8bf8a99d7f634b323c589a26c53a88a0a","index.html":"7b92fea9ba520f7dee05779732d27a025957051e2fa7eb05ac5014d343d48745","tour-818094ec014a08.js":"818094ec014a08391c2a0762fd6317a43a1eefd2699aadfbfb026ab8258611bf","scene-ed5437b63eea44.dat":"ed5437b63eea4440fcdfa71b84878ebca9a0c01078f6546fa3c280a718aebd3e","start-0ff9a4a08399e7.dat":"0ff9a4a08399e7037b7cfca588b2f34464d88969e0033e0dd7e5c32a9a03f821"}
+          def check(k):
+              url='https://skikkh.github.io/expo2025/'+('' if k=='index.html' else k)
+              if k not in ('index.html','release.json'):url+='?v='+files[k][:10]
+              for trial in range(3):
+                  try:
+                      with urlopen(url,timeout=30) as r:
+                          data=r.read()
+                          assert r.status==200 and r.url==url and sha256(data).hexdigest()==files[k]
+                          if k=='release.json':assert json.loads(data)['edition']==199
+                      print('一致',k,len(data))
+                      return True
+                  except Exception as e:
+                      print('再確認',k,type(e).__name__,getattr(e,'code',None))
+                      if trial<2:time.sleep(4)
+              return False
+          with ThreadPoolExecutor(max_workers=4) as pool:passed=sum(pool.map(check,files))
+          print('第199回',passed,'/',len(files))
+          if passed!=len(files):raise SystemExit(1)
+          PY
