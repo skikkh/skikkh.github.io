@@ -15,7 +15,7 @@ export function messeGround(x,z){
 }
 
 function makePrint(){
-  // 納入事例で撮影された日の案内を、文字と曲線から組む。面全体の複写は行わない。
+  // 納入例の台紙に南ホールで再現した催事の公表内容を表示。当日の表示順や配置は推定。
   const c=document.createElement('canvas')
   c.width=1440;c.height=1080
   const ctx=c.getContext('2d')
@@ -35,14 +35,14 @@ function makePrint(){
   ctx.fillRect(106,292,1172,3)
   ctx.font='bold 63px "Hiragino Sans",sans-serif'
   ctx.fillStyle='#fff'
-  ctx.fillText("本日のイベント  Today’s Events",155,245,1060)
+  ctx.fillText("イベントホール南  South Hall",155,245,1060)
   ctx.fillStyle='#151929'
   ctx.font='500 65px "Hiragino Sans",sans-serif'
-  ctx.fillText('マイナビ TGC in 大阪・関西万博 2025',125,509,1138)
-  ctx.fillText('Mynavi TGC in EXPO 2025',125,589)
+  ctx.fillText('未来づくりロボットWeek',125,509,1138)
+  ctx.fillText('Future Creation Robot Week',125,589)
   ctx.font='61px Arial,sans-serif'
-  ctx.fillText('OPEN   12:00',649,738)
-  ctx.fillText('START  13:00〜16:30',649,816)
+  ctx.fillText('7/13 – 7/19',649,738,550)
+  ctx.fillText('10:30 – 17:30',649,816,550)
   // c244-5。下枠の社名は表示器と同じ画像の余白を使い、発光させない。
   ctx.restore()
   ctx.fillStyle='#18171a';ctx.fillRect(0,978,1440,102)

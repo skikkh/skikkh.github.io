@@ -75,12 +75,14 @@ function portable(S,block,x,z,a){
     const q=t*2.721
     return [q,3.254-.52*Math.pow(t,6)-.209*t*t,v]
   }
+  // 光の広場。短辺の黒い曲面と、白い建具の押縁は異なる素材。
+  const skin=0x34363c,fold=0x2c2e34
   const entry=x===59.612
   if(entry){
     // Hikari-05。正面中央は水平、端の曲げは角だけ。前後の高さは06OC95990B。
-    strut(0,3.226,-.36,5.282,.085,1.866,body)
+    strut(0,3.226,-.36,5.282,.085,1.866,skin)
     const a=Math.atan(.14/.834)
-    strut(0,3.152,.92,5.283,.081,.852,body,0,a)
+    strut(0,3.152,.92,5.283,.081,.852,skin,0,a)
     for(const [y,z,h,d,tint] of [[3.028,1.374,.163,.063,silver],[3.138,1.351,.047,.101,0xd7dce0],[2.949,1.385,.026,.034,grey]])
       strut(0,y,z,5.252,h,d,tint)
     // 正面側の柱頭の丸み。側面の稜線は低くして手前の笠木に納める。
@@ -105,7 +107,7 @@ function portable(S,block,x,z,a){
     const a=point(i),b=point(i+1),m=a.clone().lerp(b,.5)
     const slope=Math.atan2(b.y-a.y,b.x-a.x)
     const d=a.distanceTo(b)
-    strut(m.x,m.y+.347,0,d+.023,.078,2.702,body,0,0,slope)
+    strut(m.x,m.y+.347,0,d+.023,.078,2.702,skin,0,0,slope)
     for(let sign of [-1,1])strut(m.x,m.y+.28,1.329*sign,d+.014,.12,.064,silver,0,0,slope)
   }
   if(entry)panel(0,1.533,0,5.296,3.066,2.622,body)
@@ -118,9 +120,9 @@ function portable(S,block,x,z,a){
       const a=fc(j),b=fc(j+1),m=a.clone().lerp(b,.5)
       const angle=-Math.atan2(b.y-a.y,b.x-a.x)
       const h=entry?2.756+.186*Math.abs(Math.sin((j+.5)*pi/18)):3.051+.345*Math.cos((j+.5)*pi/18)
-      strut(m.x,h*.5,m.y,a.distanceTo(b)+.008,h,.08,body,angle)
-      strut(m.x,h-.189,m.y,a.distanceTo(b)+.008,.143,.095,silver,angle)
-      if(j%2===0)strut(a.x+.061*dir,a.y*.011+h*.51,a.y,.036,h*.881,.043,grey,angle)
+      strut(m.x,h*.5,m.y,a.distanceTo(b)+.008,h,.08,skin,angle)
+      strut(m.x,h-.189,m.y,a.distanceTo(b)+.008,.143,.095,skin,angle)
+      if(j%2===0)strut(a.x+.061*dir,a.y*.011+h*.51,a.y,.036,h*.881,.043,fold,angle)
     }
     if(entry){
       // 端の曲げを屋根の見込みへ返す。側面の曲がりに合わせて外端を絞る。
@@ -128,7 +130,7 @@ function portable(S,block,x,z,a){
         const x=2.629+i*.077
         const depth=1.28*Math.sqrt(Math.max(.052,1-((x-2.65)/.61)**2))
         const ht=3.263-.495*((x-2.626)/.61)**1.46
-        panel(sg*x,(ht+2.708)/2,0,.079,ht-2.708,2*depth,body)
+        panel(sg*x,(ht+2.708)/2,0,.079,ht-2.708,2*depth,skin)
       }
     }
     for(const t of [-1,1]){
