@@ -218,9 +218,11 @@ function upperClosed(x,z){
  return false
 }
 function groundClosed(x,z){
- if(x>2.2&&x<10.69&&z<displayLine(x)+1.376)return true
+ // 幕の裏は、上りエスカレーターの赤い壁(軸から1.091m)まで。壁の反対側は乗り口へ折り返す通路なので塞がない。
+ const behind=along([x,z])[1]>.82
+ if(behind&&x>2.2&&x<10.69&&z<displayLine(x)+1.376)return true
  // 台の右端と幕の裏。円弧の中心から見た端の向きで区切る。
- if(x>=10.69){
+ if(behind&&x>=10.69){
   const u=x-scene.x,v=z-scene.z,r=Math.hypot(u,v)
   if(v<0&&Math.atan2(v,u)<scene.to+.6/r&&z<displayLine(x)+1.376)return true
  }

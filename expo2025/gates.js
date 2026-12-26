@@ -7,8 +7,7 @@ import {outerWalk} from './outer-walk.js'
 import {gateApproach} from './gate-approach.js'
 import {sortingStation} from './sorting-station.js'
 // 立面は PLATEAU 0-9・44-3、柱列と機器の列は会期中の移動計測点群を集計。
-// 屋根は四辺から中央へ下がる皿形で、会期中の夜景と照明施設賞の外観・内観から、柱の間隔だけを物差しに
-// 柱の実長を求めて当てはめた(東67点の平均差0.07m)。東は床から見た軒高が-x端へ高くなる。
+// 屋根は第200回の船底形と杉板に復元。文字、柱位置、灯列と改札設備は会期の再照合後のものを使用。
 // 正面向きが +z となる右手系。鋼材の厚み等は推定値。
 import * as T from './lib/three.module.min.js'
 import {channel,incandescent} from './fixtures.js'
@@ -16,12 +15,9 @@ import {contacts} from './contacts.js'
 import {batch} from './scenery.js'
 const PI=Math.PI, V=(...v)=>new T.Vector3(...v)
 const metal=0xafb1af, warm=0xdeddd4, pearl=0xeeeae2, satin=0x8a9094, charcoal=0x303236, rubber=0x252633
-// crest=最も低い線のz、p・m=[場内側,広場側]の断面の次数、tilt=軒高のx方向の傾き、twist=断面の次数のx方向の変化
 const specs=[
- {key:117,cx:556.63,cz:-147.41,u:.77591,v:.63085,span:119.11,edge:14.51,
-  eave:7.886,tilt:-.0141,low:3.42,crest:0,n:2.013,p:[2.289,2.289],m:[1,1],twist:.638},
- {key:131,cx:-589.42,cz:-286.10,u:.83236,v:.55424,span:146,edge:16,
-  eave:6.91,tilt:0,low:3.3,crest:1,n:1.94,p:[2.52,2],m:[1.55,1],twist:0}
+ {key:117,cx:556.63,cz:-147.41,u:.77591,v:.63085,span:119.11,edge:14.51,eave:8.21,low:3.48,tilt:0,ridge:-4.28},
+ {key:131,cx:-589.42,cz:-286.10,u:.83236,v:.55424,span:146,edge:16,eave:6.84,low:3.19,tilt:0,ridge:-1.85}
 ]
 const eastAxes=[-58.08,-50.04,-38.04,-26.04,-14.04,-2.06,9.94,21.94,33.94,45.94,57.9]
 const westAxes=Array.from({length:13},(_,i)=>(i-6)*11.835)
@@ -40,81 +36,60 @@ export function withoutOldGates(meshes){
 }
 
 function rim(spec,x){return spec.eave+spec.tilt*x}
-function soffit(spec,x,z){
- const {low,edge,span,crest,n,p,m,twist}=spec
- const side=z>crest?1:0,a=Math.min(1,Math.abs(x)*2/span)
- const b=Math.min(1,Math.abs(z-crest)/(side?edge-crest:edge+crest)),top=rim(spec,x)
- return top-(top-low)*(1-a**n)*(1-b**(p[side]+twist*x*2/span))**m[side]
+function section(spec,z){
+ const {eave,ridge,low,edge}=spec
+ const f=Math.abs((z-ridge)/((z>ridge?edge:-edge)-ridge))
+ const curve=z>ridge?.61*f+.39*f*f:.27*f+.73*f*f
+ return low+(eave-low)*curve
 }
+// 柱頭と器具の取付高は、板の下面と同じ横断面から取る。
+function soffit(spec,x,z){return section(spec,z)}
 function slope(spec,x,z){
- return [(soffit(spec,x+.055,z)-soffit(spec,x-.055,z))/.11,(soffit(spec,x,z+.055)-soffit(spec,x,z-.055))/.11]
-}
-// 下面の皿、平らな上面、四方の小口を一つの閉じた殻にする。
-function roofShell(spec){
- const {span,edge}=spec,half=span/2,nx=40,nz=64
- const P=[],N=[],U=[],I=[]
- const add=(x,y,z,a,b,c)=>{P.push(x,y,z);N.push(a,b,c);U.push(x/span+.5,z/edge*.5+.5)}
- for(let i=0;i<=nx;i++)for(let j=0;j<=nz;j++){
-   const x=(i/nx-.5)*span,z=(j/nz*2-1)*edge,[a,b]=slope(spec,x,z),l=1/Math.hypot(a,1,b)
-   add(x,soffit(spec,x,z)+.012,z,a*l,-l,b*l)
-   if(i<nx&&j<nz){const k=i*(nz+1)+j,q=k+nz+1;I.push(k,q,k+1,k+1,q,q+1)}
- }
- function face(points,n){
-   const k=P.length/3
-   for(const [x,z,h]of points)add(x,rim(spec,x)+h,z,...n)
-   I.push(k,k+1,k+2,k,k+2,k+3)
- }
- const h=half,e=edge,lo=.012,hi=.13
- face([[-h,-e,hi],[-h,e,hi],[h,e,hi],[h,-e,hi]],[0,1,0])
- face([[-h,e,lo],[h,e,lo],[h,e,hi],[-h,e,hi]],[0,0,1])
- face([[h,-e,lo],[-h,-e,lo],[-h,-e,hi],[h,-e,hi]],[0,0,-1])
- face([[h,e,lo],[h,-e,lo],[h,-e,hi],[h,e,hi]],[1,0,0])
- face([[-h,-e,lo],[-h,e,lo],[-h,e,hi],[-h,-e,hi]],[-1,0,0])
- const g=new T.BufferGeometry()
- g.setAttribute('position',new T.Float32BufferAttribute(P,3))
- g.setAttribute('normal',new T.Float32BufferAttribute(N,3))
- g.setAttribute('uv',new T.Float32BufferAttribute(U,2))
- g.setIndex(I)
- return g
+ return [0,(section(spec,z+.055)-section(spec,z-.055))/.11]
 }
 function roofSection(parent,near,spec,light,box){
- const {span,edge,tilt,key}=spec
+ const {span,edge,eave,key}=spec
  const east=key===117
- const half=span/2,count=east?266:300,pitch=2*edge/count
+ const half=span/2, count=east?266:300, pitch=2*edge/count
+ const cross=new T.Shape()
+ // 外周の極薄の鼻先と、下がる船底の断面を分ける。垂直な端面も塞ぐ。
  const stock=east?.009:.012
- const shell=new T.Mesh(roofShell(spec),light.material(8,null,[1,1,1]))
- shell.name='大屋根の皿形の軒天'
+ const knots=[]
+ for(let j=0;j<=count;j++){
+   const z=(j-count*.5)*pitch
+   const h=section(spec,z)
+   knots.push([z,h])
+   if(j===0)cross.moveTo(-z,h+.003)
+   else cross.lineTo(-z,h+.003)
+ }
+ cross.lineTo(-edge,eave+.13);cross.lineTo(edge,eave+.13);cross.closePath()
+ const roof=new T.ExtrudeGeometry(cross,{depth:span,bevelEnabled:false,steps:1})
+ roof.rotateY(PI/2);roof.translate(-half,0,0)
+ const shell=new T.Mesh(roof,light.material(8,null,[1,1,1]))
+ shell.name='大屋根の船底断面'
  parent.add(shell)
  const cedar=light.material(8,null,[1,1,1])
  // 近景は板ごとの実体。節と板目は現地に見える幅を基に材の局所座標で計算。
  const sections=Math.ceil(span/2),length=span/sections
  const tiles=new T.InstancedMesh(new T.BoxGeometry(),cedar,sections*count)
  tiles.name='軒裏の杉小幅板'
- // 板の四隅の高さを共有し、長手と幅の両方の傾きを付ける。
- const rows=sections+1,heights=new Float32Array((count+1)*rows)
- for(let j=0;j<=count;j++)for(let k=0;k<rows;k++)heights[j*rows+k]=soffit(spec,k*length-half,(j-count*.5)*pitch)
- const matrix=new T.Matrix4(),X=V(),Y=V(),Z=V()
- for(let j=0;j<count;j++)for(let k=0;k<sections;k++){
-   const q=j*rows+k,a=heights[q],b=heights[q+1],c=heights[q+rows],d=heights[q+rows+1]
-   const dx=(b+d-a-c)*.5/length,dz=(c+d-a-b)*.5/pitch
-   X.set(1,dx,0).normalize();Y.set(-dx,1,-dz).normalize();Z.crossVectors(X,Y)
-   matrix.makeBasis(X.multiplyScalar((length-.004)*Math.hypot(1,dx)),Y.multiplyScalar(stock),
-     Z.multiplyScalar(pitch*Math.hypot(1,dz)-.0027))
-   matrix.setPosition((k+.5)*length-half,(a+b+c+d)*.25-stock*.5,(j+.5-count*.5)*pitch)
-   tiles.setMatrixAt(j*sections+k,matrix)
+ const o=new T.Object3D()
+ for(let j=0;j<count;j++){
+   const [za,ha]=knots[j],[zb,hb]=knots[j+1]
+   const slope=Math.atan2(hb-ha,pitch)
+   o.rotation.x=-slope
+   o.scale.set(length-.004,stock,Math.hypot(pitch,hb-ha)-.0027)
+   for(let k=0;k<sections;k++){
+     o.position.set(-half+(k+.5)*length,(ha+hb-stock)*.5,.5*(za+zb))
+     o.updateMatrix();tiles.setMatrixAt(j*sections+k,o.matrix)
+   }
  }
  tiles.computeBoundingSphere()
  near.add(tiles)
- // 鼻隠しは四方。軒先に発光線はない。東は薄暮と夜の3枚とも暗い細線、西は淡い灰色に写る。
- const roll=Math.atan(tilt),nose=east?0x5b5953:0xd3cec0,cap=east?0x6c6b66:0xb1b1a8
  for(const side of [-1,1]){
-   box(0,rim(spec,0)+.058,side*(edge+.019),span,.148,.034,nose,0,0,roll)
-   box(0,rim(spec,0)+.137,side*(edge+.006),span,.014,.061,cap,0,0,roll)
-   box(0,rim(spec,0)-.01,side*(edge-.025),span,.021,.048,0xc6a478,0,0,roll)
-   const x=side*half,y=rim(spec,x)
-   box(x+side*.019,y+.058,0,.034,.148,2*edge+.072,nose)
-   box(x+side*.006,y+.137,0,.061,.014,2*edge+.072,cap)
-   box(x-side*.025,y-.01,0,.048,.021,2*edge-.05,0xc6a478)
+   box(0,eave+.058,side*(edge+.019),span,.148,.034,0xd3cec0)
+   box(0,eave+.137,side*(edge+.006),span,.014,.061,0xb1b1a8)
+   box(0,eave-.01,side*(edge-.025),span,.021,.048,0xc6a478)
  }
 }
 // 軒先の文字。語ごとの中心は、正面の写真を最前列の柱の間隔で会場寸法に直した値。コンマはない。
@@ -190,7 +165,7 @@ function roofSupports(s){
      box(x,h*.5,z,w,h,d,pearl)
      box(x,.052,z,w+.016,.098,d+.016,0xbcbec0)
      box(x,.009,z,w+.041,.018,d+.041,0x999b9d)
-     // 頭部は軒天の二方向の傾きに沿わせる
+     // 頭部は軒天の傾きに沿わせる
      const [along,across]=slope(spec,x,z)
      const a=w*.5,b=d*.5
      box(x,h-.034,z,w+.015,.105,d+.015,0xcdd0c8,0,-Math.atan(across),Math.atan(along))

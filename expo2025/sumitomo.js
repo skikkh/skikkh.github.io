@@ -5304,7 +5304,8 @@ export function sumitomo(scene,light,low,mobile){
    const foyer=pos.y<4.2&&x>7.6&&x<17.4&&z< -1.1&&z> -5.9
    const inside=foyer||pos.y<4&&x>4.1&&x<24&&z<.3&&z> -5.9
    const outer=x<9&&pos.y<19&&z> -51&&z<11&&x> -21
-   const viewLine=near&&pos.y<8&&x> -15&&x<44&&z> -3&&z<30
+   // 入口の扉の内側（東3〜8.3m）からは、振り返ると待機列が見える。
+   const viewLine=near&&pos.y<8&&x> -15&&x<44&&z>(x>3&&x<8.3&&pos.y<4?-5.6:-3)&&z<30
    if(!ready&&near&&(viewLine||outer||pos.y<10&&x> -3.3&&x<41.2&&z<3.9&&z> -45.43)){
      ready=import('./sumitomo-visit.js').then(module=>{
        visit=module.visit(root,mat,mobile,batch,lantern,{shopFloor,turf:(x,z)=>z>0?turfLevel(x,z):sideLevel(z)*sideBank(x,z),turfEdge:edge,plotLevel,plotPosts,exitZ,exitHalf,exitFront,exitLevel,exitStart,slope,floor,road,steel,roof,lamp,hinoki,work})
@@ -5329,20 +5330,23 @@ export function sumitomo(scene,light,low,mobile){
    const crossing=!!visit?.within(x,-z,pos.y)
    // 説明室と暗い折返し。前庭から扉を通る間に少しずつ組み、森へ入ったら戸口が見える所だけ描く。
    const folds=near&&pos.y<4&&!!visit?.inFolds(x,-z)
-   const atHall=near&&pos.y<4&&(folds||x>7.6&&x<15&&z< -1&&z> -5.9||crossing&&x<15&&z> -16)
+   const beside=near&&pos.y<4&&(folds||x>7.6&&x<15&&z< -1&&z> -5.9||crossing&&x<15&&z> -16)
+   // はじまりの森の戸口は、手前の小径の西の端と土の回廊の奥からも見える。離れた所では急がず組み、見通せる間は消さない。
+   const atHall=beside||near&&pos.y<3&&crossing&&x<26.6&&z> -20.2
    const soon=near&&!!visit&&pos.y<5&&(x> -4&&x<14&&z>=.3&&z<9||x>4.1&&x<9&&z<.3&&z> -6)
-   if((atHall||soon)&&visit&&!intro)intro=work.advance('説明室',visit.intro,atHall)
+   if((atHall||soon)&&visit&&!intro)intro=work.advance('説明室',visit.intro,beside)
    if(!atHall&&!soon)work.cancel('説明室')
    if(intro){
      intro.show(atHall,atHall&&!(crossing&&!folds))
-     if(!near||!soon&&!crossing&&(x<3||x>32||z>2||z< -6.5)||crossing&&(x>19||z< -19.5)||pos.y>7){intro.dispose();intro=undefined}
+     if(!near||!soon&&!crossing&&(x<3||x>32||z>2||z< -6.5)||crossing&&(x>29.1||z< -22.6)||pos.y>7){intro.dispose();intro=undefined}
    }
    const carrying=crossing&&z> -27.39&&lights?.held()
    // 受渡しと森からは退場側の室内が見えない。白室・店舗からも棚を展開しない。
    const leaving=z< -27.5&&!crossing&&inPassage(x,z)
    const toBooth=leaving?Infinity:Math.hypot(x-7.52,z+3.65)
    // 森へ直行した最初の読込中だけ、見えない受渡し口と灯りを先に組み立てない。
-   const booth=foyer||!crossing&&toBooth<(mobile?23:38)&&pos.y<7
+   // 暗い折返しへ入っても、説明室の口から受渡し口と棚が見える。
+   const booth=foyer||folds||!crossing&&toBooth<(mobile?23:38)&&pos.y<7
    const distance=Math.hypot(x+.12,Math.max(0,z+10.93,-26.67-z),Math.max(pos.y-3,0))
    const toShop=inside||crossing?Infinity:Math.hypot(Math.max(-.5-x,0,x-6),Math.max(-34.8-z,0,z+28),Math.max(pos.y-3,0))
    const toGallery=inside||crossing&&(x<35||z> -40)?Infinity:Math.hypot(Math.max(5.96-x,0,x-rear),Math.max(0,Math.abs(z-centre)-half))
@@ -5574,7 +5578,7 @@ export function sumitomo(scene,light,low,mobile){
  function enclosure(camera,renderer,target){
    if(!visit||!rack?.visible||!boards?.visible||!intro?.visible||!mural?.plane.visible||camera.isArrayCamera)return false
    const eye=camera.position,y=eye.y,x=U(eye.x,eye.z),z=W(eye.x,eye.z)
-   if(x<=5.56||x>=14.1||z>=-2.67||z<=-6.32||y<.23||y>2.04)return false
+   if(x<=5.56||x>=14.1||z>=-2.67||z<=-5.9||y<.23||y>2.04)return false
    if(z<=muralBoundary(x)+.18)return false
    camera.updateMatrixWorld()
    if(x>=7.97){

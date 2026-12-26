@@ -119,6 +119,10 @@ export function catalogue(db,guide){
       const t=station?[540.83794,3.83,-272.60161]:[13.79743,4.021,-296.75586]
       return {...info,p,t,street:[p,t],mark:[t[0],6,t[2]],mode:'walk',index:-1,fov:station?51:64}
     }
+    if(code==='B35-1'){
+      const [p,t,wide,tall]=[[-62.523,1.67,-136.902],[-62.59,1.89,-140.722],60,75],street=[p,t]
+      return {...info,p,t,street,door:street,mark:[t[0],5,t[2]],mode:'walk',index:-1,fov:portrait?tall:wide,rise:0}
+    }
     // リングサイドマーケットプレイス西。広場から外階段と二階の飲食店へ。
     if(code==='B3-0'){
       const p=[50.261,1.67,-334.943],t=[49.659,5.2,-347.128]

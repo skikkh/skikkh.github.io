@@ -18,7 +18,7 @@ export function openHalls(){return hallVisits(new Map([
   ['31',[{code:'C13',load:()=>import('./hall-c13.js')}]],
   ['32',[{code:'C17',load:()=>import('./hall-c17.js')}]],
   ['34',[{code:'W06',load:()=>import('./hall-w06.js')},{code:'W07',load:()=>import('./hall-w07.js')}]],
-  ['35',[{code:'C23',load:()=>import('./hall-c23.js')}]],
+  ['35',[{code:'C23',load:()=>import('./hall-c23.js')},{code:'B35-1',load:()=>import('./hall-b35-1.js')}]],
   ['36',[{code:'C18',load:()=>import('./hall-c18.js')},{code:'C19',load:()=>import('./hall-c19.js')},{code:'C20',load:()=>import('./hall-c20.js')},{code:'C21',load:()=>import('./hall-c21.js')},{code:'C22',load:()=>import('./hall-c22.js')}]],
   ['37',[{code:'S01',load:()=>import('./hall-s01.js')}]],
   ['38',[{code:'S02',load:()=>import('./hall-s02.js')},{code:'S03',load:()=>import('./hall-s03.js')},{code:'S04',load:()=>import('./hall-s04.js')},{code:'S05',load:()=>import('./hall-s05.js')},{code:'S06',load:()=>import('./hall-s06.js')},{code:'S07',load:()=>import('./hall-s07.js')}]],

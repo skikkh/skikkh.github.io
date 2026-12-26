@@ -2264,7 +2264,13 @@ function* forestWalls(B,x0,x1){
    }
  }
  yield
- const lintel=(p,q,l,h)=>{if(p[0]>=x0&&p[0]<x1)B.quad(V(p[0],l,-p[1]),V(q[0],l,-q[1]),V(q[0],h,-q[1]),V(p[0],h,-p[1]),tone,0)}
+ // 四つの洞口の上の壁は二区画にまたがる。区画の端で切り、片方の区画を外しても残りの壁が消えないようにする。
+ const lintel=(p,q,l,h)=>{
+   const w=q[0]-p[0],s=w?Math.max(0,(x0-p[0])/w):0,e=w?Math.min(1,(x1-p[0])/w):p[0]>=x0&&p[0]<x1?1:0
+   if(e<=s)return
+   const [a,b,u,v]=[p[0]+w*s,p[1]+(q[1]-p[1])*s,p[0]+w*e,p[1]+(q[1]-p[1])*e]
+   B.quad(V(a,l,-b),V(u,l,-v),V(u,h,-v),V(a,h,-b),tone,0)
+ }
  lintel([7.75,11.78],[8.8,10.11],2.02,roofY)
  lintel([28.1,6.05],[30.4,5.6],2.3,roofY)
  lintel([32.45,garden.door[0]],[32.45,garden.door[1]],2.03,roofY)
@@ -2481,6 +2487,8 @@ function tunnel(B){
  const {firstStart:s0,firstEnd:s1,run,start,base}=upper,mouth=24.63
  for(let x=12.2;x<s0-.01;x+=1.87){flat(x,Math.min(s0,x+1.87),25.2,27.3,y,0x77706a,1);wall(x,27.3,Math.min(s0,x+1.87),27.3,y-.02,top);flat(x,Math.min(s0,x+1.87),25.2,27.3,top)}
  wall(12.2,25.4,12.2,27.3,y-.02,top)
+ // 緑の洞口の東脇で、森の壁の角（東11.6m）と裏の道の端との間から館の外が見えないようにふさぐ。
+ wall(11.4,25.42,12.2,25.42,-.34,3.3)
  // 森側の壁の裏。洞口の幅だけ開ける。
  let from=12.2
  for(const [x]of gates){
@@ -3225,14 +3233,29 @@ function* createBurrow(anchor,{mobile=false}={}){
 
 // 森の天井と、壁の外をふさぐ暗い面。暗く沈んだ区画を外しても、館の外が透けない。戸口と洞口は隣の室が閉じる。
 function forestNight(B){
- const north=[[8.95,9.5],[10.2,9.1],[21,3.5],[28.2,2],[32.3,2],[32.3,1.05],[38,1.05],[38,5.1],[40.97,6.4],[40.97,24.72],[23.62,24.88],[23.42,25.4]]
+ // 返却場所（上の階）が森の上へ張り出す範囲。暗い面を床の下（4.36m）で止め、上り段から見た返却場所の開口を横切らせない。
+ const [l,r,front,under]=[29.53,33.62,22.5,4.36],from=[r,24.788],to=[l,24.826]
+ const north=[[8.95,9.5],[10.2,9.1],[21,3.5],[28.2,2],[32.3,2],[32.3,1.05],[38,1.05],[38,5.1],[40.97,6.4],[40.97,24.72],from,to,[23.62,24.88],[23.42,25.4]]
  const south=[[11.5,25.4],[10.45,24.3],[9,24],[1.7,24],[4.25,13.15],[5.1,12.3]]
  for(const line of [north,south])for(let i=1;i<line.length;i++){
-   const [a,b]=line[i-1],[u,v]=line[i]
-   B.quad(V(a,-.7,-b),V(u,-.7,-v),V(u,roofY+.1,-v),V(a,roofY+.1,-b),0x050608,0)
+   const [a,b]=line[i-1],[u,v]=line[i],h=line[i-1]===from?under:roofY+.1
+   B.quad(V(a,-.7,-b),V(u,-.7,-v),V(u,h,-v),V(a,h,-b),0x050608,0)
  }
- const ring=[...north,...south,[7.42,12.3]],tris=T.ShapeUtils.triangulateShape(ring.map(([u,v])=>new T.Vector2(u,v)),[])
- for(const h of [-.66,roofY])for(const t of tris)B.idx.push(...t.map(i=>B.vertex(V(ring[i][0],h,-ring[i][1]),0x0d0e11,0)))
+ const ring=[...north,...south,[7.42,12.3]],notched=ring.flatMap(p=>p===from?[from,[r,front],[l,front]]:[p])
+ for(const [h,edge]of [[-.66,ring],[roofY,notched]]){
+   const tris=T.ShapeUtils.triangulateShape(edge.map(([u,v])=>new T.Vector2(u,v)),[])
+   for(const t of tris)B.idx.push(...t.map(i=>B.vertex(V(edge[i][0],h,-edge[i][1]),0x0d0e11,0)))
+ }
+ B.quad(V(l,under,-front),V(r,under,-front),V(r,under,-from[1]),V(l,under,-to[1]),0x050608,0)
+ for(const [a,b,u,v]of [[l,front,r,front],[l,front,...to],[r,front,...from]])B.quad(V(a,under,-b),V(u,under,-v),V(u,roofY+.1,-v),V(a,roofY+.1,-b),0x050608,0)
+ // 森の入口の戸口の両脇と上、四つの洞口の上。東の区画を外した距離からも、壁の奥に館の外を見せない。
+ // 戸口では説明室側と森側の壁（間隔約5cm）の間を通し、どちらの室からも前へ出さない。
+ const door=[[5.12,12.23],[7.435,12.23],[7.73,11.77],[8.78,10.1],[9.08,9.62],[8.95,9.5]]
+ for(let i=1;i<door.length;i++){
+   const [a,b]=door[i-1],[u,v]=door[i],low=i===3?2.05:-.7
+   B.quad(V(a,low,-b),V(u,low,-v),V(u,roofY+.1,-v),V(a,roofY+.1,-b),0x050608,0)
+ }
+ B.quad(V(11.5,2.9,-25.4),V(23.42,2.9,-25.4),V(23.42,roofY+.1,-25.4),V(11.5,roofY+.1,-25.4),0x050608,0)
 }
 // 既存の近景と共通のランタン形状を使用。入室前の素材や配列を残さない。
 const outlook=16.6
@@ -3296,7 +3319,7 @@ export function visit(root,mat,mobile,batch,lantern,params){
  }
  function leaveGroves(){
    sections.forEach((s,i)=>{work.cancel(s.name);if(groves[i]){drop(groves[i]);groves[i]=undefined}})
-   if(night){drop(night);drop(back);night=back=undefined}
+   if(night){drop(night);night=undefined}
    leaveHill();leaveOwl();leaveGarden();projected=undefined
  }
  function tint(i){
@@ -3306,6 +3329,7 @@ export function visit(root,mat,mobile,batch,lantern,params){
    if(picked>=0){picked=-1;mat.uniforms.guideHue.value.w=0;tint(-1)}
    explored=0
    leaveGroves();leavePassage()
+   if(back){drop(back);back=undefined}
    work.cancel('劇場')
    if(stage){stage.dispose();stage=undefined;showStart=undefined}
    if(tree){tree.dispose();tree=undefined}
@@ -3335,7 +3359,8 @@ export function visit(root,mat,mobile,batch,lantern,params){
    // 説明室から森、洞口の裏の道、返却場所、客席、退場階段まで。
    // 退場階段は、下りきった所からも上の突き当たりが見える。
    const held=groves.some(Boolean)||sections.some(s=>work.has(s.name))
-   const near=x>1&&x<41.4&&(d>(held?4.3:4.95)||x>27.5&&d>1.3)&&d<45.8&&y<8.6&&(d<27.5||y>2.64||d>39.28||x>(hallMesh?37.2:37.6)&&d>28.3)
+   // 手前の小径の北側は受取室より北（南4.95m未満）へ入り込む。森の内法の中なら、直行でも歩いて来ても同じく描く。
+   const near=x>1&&x<41.4&&(d>(held?4.3:4.95)||x>27.5&&d>1.3||y<3&&inForest(x,d))&&d<45.8&&y<8.6&&(d<27.5||y>2.64||d>39.28||x>(hallMesh?37.2:37.6)&&d>28.3)
    if(!near){release();return}
    const now=performance.now(),dt=time0==null?0:clamp((now-time0)*.001,0,.25)
    time0=now
@@ -3345,21 +3370,26 @@ export function visit(root,mat,mobile,batch,lantern,params){
    // 森の三区画。暗く沈む距離（約17m）より近い区画だけを描き、近い順に数コマで組む。
    // 説明室の奥から組み始め、最後の戸口で仕上げる。上り段を上がり切ったら解放する。
    const alive=d<27.42&&y<(groves.some(Boolean)?5.7:4.9)
+   const doorway=!here&&x<9.1&&d>8.9&&y<3
    if(!alive)leaveGroves()
    else{
-     night??=mesh('住友館　森の天井と外側の暗がり',forestNight,160,80)
-     back??=mesh('住友館　洞口の裏の道',tunnel,520,300)
-     const doorway=!here&&x<9.1&&d>9.3&&y<3
-     const seen=here||doorway||inner&&x<24.7
+     night??=mesh('住友館　森の天井と外側の暗がり',forestNight,240,110)
      sections.map((s,i)=>[Math.max(s.x0-x,0,x-s.x1),s,i]).sort((a,b)=>a[0]-b[0]).forEach(([gap,s,i])=>{
+       // 上り段の途中からも、振り返ると紫の洞口ごしに谷の区画が見える。西の区画の壁は返却場所を横切るので段の手前まで。
+       const seen=here||doorway||inner&&x<(i===1?29.6:24.7)
        if(groves[i]&&gap>outlook+3.4||inner&&y>4.6&&i===0){work.cancel(s.name);if(groves[i]){drop(groves[i]);groves[i]=undefined}}
-       else if(!groves[i]&&gap<(seen||inner?outlook+1:8))groves[i]=grow(s.name,s.make,s.size[mobile?1:0],s.part,seen&&gap<(doorway?4:7))
+       else if(!groves[i]&&gap<(seen||inner?outlook+1:8))groves[i]=grow(s.name,s.make,s.size[mobile?1:0],s.part,seen&&gap<(doorway?x>5.6?7:4:8.6))
        if(groves[i])groves[i].visible=seen&&gap<outlook+1
      })
-     night.visible=back.visible=seen||inner
+     night.visible=here||doorway||inner
    }
+   // 裏の道は上り段の上り口の床と壁を兼ねる。森を片付けた後も、返却場所や客席の口から段を見下ろせる間は残す。
+   if(alive||y>3&&x>24&&x<37.6&&d<(back?31.4:30.6)){
+     back??=mesh('住友館　洞口の裏の道',tunnel,700,360)
+     back.visible=!lower||here||x<9.1&&d>8.9
+   }else if(back){drop(back);back=undefined}
    // 洞口の裏の道と最初の段。森の西の端と入口側では持たない。
-   const atPassage=inner||here&&d>(passage?15.5:17)||y>3&&d<(passage?29.6:28.4)&&x>24
+   const atPassage=inner||here&&d>(passage?15.5:17)||y>3&&d<(passage?31.4:30.6)&&x>24
    if(atPassage&&!passage){
      passage=true
      stairs=parts.sumitomoStairApproach(mobile)
@@ -3369,31 +3399,37 @@ export function visit(root,mat,mobile,batch,lantern,params){
    if(stairs)stairs.root.visible=inner||y>3||here&&d>19
    // 土の回廊。はじまりの森を過ぎる頃から用意する。
    const toOwl=Math.hypot(x-owlX,d-19.4)
-   if(here&&groves[0]&&toOwl<8.5&&!owl){
+   // はじまりの森（南13mより手前）からは約10.5m先の穴まで見通せる。ほかの側は岩に隠れるので近くだけで持つ。
+   const facingOwl=d<13?2.8:0,entering=doorway&&x>7.4
+   if(here&&groves[0]&&toOwl<8+facingOwl&&!owl){
      owl=work.advance('土の回廊',()=>forestOwl(root,mobile,batch,lantern),toOwl<3.6)
      owlTime=undefined
    }
-   if(!lower||toOwl>11.5)leaveOwl()
+   if(!lower||toOwl>(d<13?12.6:9.8))leaveOwl()
    if(owl){
-     owl.root.visible=here&&toOwl<8.5
+     owl.root.visible=(here||entering)&&toOwl<8+facingOwl
      if(toOwl>2.64&&owl.lamp.visible)owl.take()
      if(owlTime!=null&&owl.root.visible)owl.tick(Math.min(.25,(now-owlTime)*.001))
      owlTime=now
    }
    // 木漏れ日の園。戸口の折れの手前から用意する。
    const toGarden=Math.hypot(Math.max(28.2-x,0),Math.max(0,d-6))
-   if(here&&toGarden<4.2&&!garden)garden=grow('住友館　木漏れ日の園',reflectionGarden,mobile?[13200,13700]:[36200,39400],'裏',d<7.4&&x>28)
-   if(!lower||toGarden>7)leaveGarden()
-   if(garden)garden.visible=here&&d<8.6&&x>26.4
+   if(here&&toGarden<6.4&&!garden)garden=grow('住友館　木漏れ日の園',reflectionGarden,mobile?[13200,13700]:[36200,39400],'裏',d<7.4&&x>28)
+   if(!lower||toGarden>8)leaveGarden()
+   // 戸口と園の口が一直線に並ぶ、木立の手前（東25.4m、南10.9m）から白い室が見える。
+   if(garden)garden.visible=here&&d<10.9&&x>25.4
    // きのこの丘。
    const distance=Math.hypot(x-mushroomX,d-mushroomD)
-   if(here&&distance<8&&groves[2]&&!hill){
+   // 紫の洞口の裏からも見える。用意する距離を見通せる距離より長く取り、近づいた所で急に現れないようにする。
+   // 洞口の前の東端では、土の回廊を片付けてから用意し、大きな展示を二つ同時に持たない。
+   const facing=here&&d>14||inner&&x<24.7
+   if(facing&&distance<(owl?11.2:12.6)&&groves[2]&&!hill){
      hill=work.advance('きのこの丘',()=>parts.createMushroomHill(root,{mobile}),distance<3.4)
      if(hill){hill.root.position.set(mushroomX,mushroomBase,-mushroomD);hill.root.rotation.y=pi}
    }
-   if(!lower&&!inner||distance>12)leaveHill()
+   if(!lower&&!inner||distance>13.2||d<12.6)leaveHill()
    if(hill){
-     hill.root.visible=(here||inner&&x<24)&&distance<11
+     hill.root.visible=facing&&distance<13.2
      if(distance>2.7&&hill.state.mode!=='待機')hill.take()
      if(lastTime!=null&&hill.root.visible)hill.tick(Math.min(.25,(now-lastTime)*.001))
      lastTime=now
