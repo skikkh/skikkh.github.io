@@ -102,6 +102,9 @@ export function woofer(c,output=c.destination){
 export function soundfield(player){
   let world,listener=()=>world.camera.position,time=()=>12
   let drawing=false,stopped=false,lastTick=0,clock=0,hasRun=false
+  let asleep=false,suspending=null,waking=null
+  const inputs=['pointerdown','pointerup','keydown','click','touchstart','touchend']
+  const wakeEvents=['pageshow','focus']
   const film=el('film')
   const muter=el('volume')
   const audio=el('audio'),amb=el('ambientToggle'),slider=el('scoreLevel')
@@ -150,11 +153,11 @@ export function soundfield(player){
     muter.setAttribute('aria-pressed',String(!!on))
   }
   function allow(explicit=false){
-    if(stopped||muted||document.hidden||(!explicit&&!drawing&&!ctx))return
+    if(stopped||muted||asleep||document.hidden||(!explicit&&!drawing&&!ctx))return
     const Audio=window.AudioContext||window.webkitAudioContext
     if(!Audio)return
     try{
-      if(ctx?.state==='closed'){release();ctx=null}
+      if(ctx?.state==='closed'){ctx.onstatechange=null;release();ctx=suspending=waking=null}
       if(!ctx){
         ctx=new Audio()
         out=ctx.createDynamicsCompressor()
@@ -162,13 +165,20 @@ export function soundfield(player){
         out.connect(ctx.destination)
         musicBus=ctx.createGain();musicBus.gain.value=(+slider.value/72)**1.7;musicBus.connect(out)
         effects=ctx.createGain();effects.gain.value=(+fx.value/72)**1.7;effects.connect(out)
+        const current=ctx
         ctx.onstatechange=()=>{
+          if(ctx!==current)return
           if(ctx.state==='running')hasRun=true
           label()
         }
       }
       if(ctx.state==='running')hasRun=true
-      else if(explicit||hasRun)ctx.resume().catch(()=>{})
+      else if(explicit||hasRun&&!waking){
+        // 復帰通知の重複だけを抑え、再生許可を得るための直接操作は通す。
+        const request=waking=ctx.resume()
+        const done=()=>{if(waking===request)waking=null}
+        request.then(done,done)
+      }
     }catch{}
     label()
   }
@@ -179,7 +189,7 @@ export function soundfield(player){
   label()
   // 許可済みなら入場時から。初訪問では通常のドラッグ、タップ、キー入力でも再開できる。
   // 自動再生用の音声機器は描画を発行してから準備。操作での有効化はその場で行う。
-  for(const k of ['pointerdown','pointerup','keydown','click','touchstart','touchend'])document.addEventListener(k,intent,true)
+  for(const k of inputs)document.addEventListener(k,intent,true)
   function change(value){
     muted=value
     try{localStorage.setItem('expo.quiet',muted?'1':'0')}catch{}
@@ -203,6 +213,8 @@ export function soundfield(player){
        !document.querySelector('dialog[open]')){muter.onclick();e.preventDefault()}
   })
   function hush(){
+    if(!active)return
+    active=false
     world?.chuo?.sound()
     scenery?.mute()
     falls?.mute()
@@ -214,36 +226,48 @@ export function soundfield(player){
     if(falls){falls.end();falls=null}
     nextStop=0
   }
-  new MutationObserver(()=>{
+  const observer=new MutationObserver(()=>{
     live=!audio.hidden
     if(live)hush()
     else if(ctx?.state!=='running'&&hasRun)allow()
-  }).observe(audio,{attributes:true,attributeFilter:['hidden']})
+  })
+  observer.observe(audio,{attributes:true,attributeFilter:['hidden']})
   function resume(){
-    if(!muted&&!stopped&&!document.hidden){
+    if(document.hidden||stopped)return
+    asleep=false
+    if(!muted){
       if(ctx?.state!=='running')allow()
       lastTick=-Infinity
     }
   }
   function suspend(){
+    asleep=true;waking=null
     if(ctx?.state==='running')hasRun=true
     hush()
-    if(ctx&&ctx.state!=='closed')ctx.suspend().catch(()=>{})
+    if(!ctx||ctx.state==='closed'||suspending===ctx)return
+    const current=suspending=ctx
+    // 画面に戻った後で休止が完了する場合も、以前に再生できた機器だけを再開する。
+    const settled=()=>{
+      if(suspending!==current)return
+      suspending=null
+      if(ctx===current&&!asleep&&hasRun&&current.state==='suspended')resume()
+    }
+    try{current.suspend().then(settled,settled)}catch{settled()}
   }
-  document.addEventListener('visibilitychange',()=>document.hidden?suspend():resume())
+  function visibility(){document.hidden?suspend():resume()}
+  document.addEventListener('visibilitychange',visibility)
   addEventListener('pagehide',suspend)
-  for(const event of ['pageshow','focus'])addEventListener(event,resume)
+  for(const event of wakeEvents)addEventListener(event,resume)
   function tick(){
       if(!world||stopped)return
       lastTick=performance.now()
-      const pos=perspective(world.camera,world.horns)
-      const blocked=film.open||player.visible||document.hidden||document.body.matches('.loading,.failed')
-      active=!blocked&&!muted&&!live
-      if(!active||ctx?.state!=='running'){
+      const blocked=film.open||player.visible||asleep||document.hidden||document.body.matches('.loading,.failed')
+      if(blocked||muted||live||ctx?.state!=='running'){
         hush()
-        if(nextStop&&performance.now()>=nextStop)release()
+        if(nextStop&&lastTick>=nextStop)release()
         return
       }
+      active=true
       nextStop=0
       if(world.chuo?.active){
         if(scenery||voices||falls)release()
@@ -252,12 +276,13 @@ export function soundfield(player){
       }
       const uniform=world.light.uniforms
       if(+slider.value>0){
+        const pos=perspective(world.camera,world.horns)
         if(!scenery)scenery=shoreMusic(ctx,musicBus,world.terrainMap.height)
         scenery.update(listener(),pos.level,uniform.night.value,uniform.rain.value,
           world.parkMist?.strength||0,ctx.currentTime,time(),world.parkMist?.performing)
       }else if(scenery){scenery.end();scenery=null}
-      const acoustic=perspective(world.camera,wooferSamples)
-      if(acoustic.level>.001&&+fx.value>0){
+      const acoustic=+fx.value>0&&perspective(world.camera,wooferSamples)
+      if(acoustic?.level>.001){
         if(!voices)voices=woofer(ctx,effects)
         voices.update(acoustic,clock,uniform.night.value>.5,ctx.currentTime)
       }else if(voices){voices.end();voices=null}
@@ -275,10 +300,19 @@ export function soundfield(player){
     prepare(){drawing=true;if(!ctx)allow()},
     enable:()=>allow(true),
     halt(){
-      stopped=true;clearInterval(timer)
-      try{release()}finally{
-        world=null
-        if(ctx){ctx.onstatechange=null;if(ctx.state!=='closed')ctx.close().catch(()=>{})}
+      if(stopped)return
+      stopped=true;clearInterval(timer);observer.disconnect()
+      for(const k of inputs)document.removeEventListener(k,intent,{capture:true})
+      document.removeEventListener('visibilitychange',visibility)
+      removeEventListener('pagehide',suspend)
+      for(const event of wakeEvents)removeEventListener(event,resume)
+      try{hush();release()}finally{
+        const current=ctx
+        world=listener=time=ctx=out=musicBus=effects=suspending=waking=null
+        if(current){
+          current.onstatechange=null
+          if(current.state!=='closed')current.close().catch(()=>{})
+        }
       }
     }
   }

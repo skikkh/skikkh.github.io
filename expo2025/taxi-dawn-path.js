@@ -182,10 +182,13 @@ export function position(p,i,sec){
  const door=ease((elapsed-2)/1.55)*(1-ease((elapsed-dwell+2)/1.5))
  return {s,door,elapsed}
 }
-export function sample(p,i,sec){
+export function sample(p,i,sec,visible){
  const a=position(p,i,sec)
  if(!a)return null
+ const point=p.at(a.s)
+ // 画角外では車速・制動・向きの再計算も不要。時刻から直接戻せる。
+ if(visible&&!visible(point))return null
  const speed=((position(p,i,sec+.1)?.s??a.s)-(position(p,i,sec-.1)?.s??a.s))*5
  return {...a,speed,brake:speed<.4||(position(p,i,sec+.7)?.s??a.s)<a.s+speed*.7-.08,
-   point:p.at(a.s),dir:p.along(a.s)}
+   point,dir:p.along(a.s)}
 }

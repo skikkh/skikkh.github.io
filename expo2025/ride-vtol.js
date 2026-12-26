@@ -5,25 +5,54 @@ import {cockpit} from './ride-vtol-ui.js'
 
 // 歩行の視点は地上に保持する。機内の視点を地図や中断復帰用の徒歩座標にしない。
 export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build=aircraft}){
-  let phase='ground',plane,alpha=0,queued='',preparing='',warning=false
-  let mode,view,craft,rig,open=false,elapsed=0
+  if(signal?.aborted)return {tick:()=>false,startShow(){},active:false}
+  let phase='ground',plane,alpha=0,warning=false
+  let mode,view,craft,rig,origin,open=false,elapsed=0,away=0
   const panel=display({board,back,turn,zoom:d=>rig?.zoom(d),change,door,replay,signal})
-  const blocked=()=>restricted(show.active||preparing)
+  // 降機待ちから素材の読込完了まで、撮影側と同じ予約を参照する。
+  const blocked=()=>restricted(show.active||world.pendingShow)
   const near=()=>!gallery.active&&besidePort(nav.focus)
+  function prompt(){
+    if(phase==='ground'&&!signal?.aborted)panel.prompt(near(),blocked())
+  }
+  // 「散策に戻る」と Escape はどちらも公演を解除してから徒歩視点を復元する。
+  const exit=nav.exit
+  function exitShow(){
+    exit.call(nav)
+    prompt()
+  }
+  if(exit)nav.exit=exitShow
   function prepare(){
+    away=0
     if(craft)return
     craft=build(world)
     rig=cameraRig(world,craft)
   }
-  signal?.addEventListener('abort',()=>craft?.dispose(),{once:true})
-  function ground(){
+  function release(){
+    craft?.dispose()
+    craft=rig=null
+  }
+  signal?.addEventListener('abort',()=>{
+    phase='ground'
+    world.pendingShow=''
+    if(nav.exit===exitShow)nav.exit=exit
+    plane=null
+    release()
+  },{once:true})
+  function ground(dt){
     const pos=nav.focus.base
     if(Math.abs(pos.x-pad[0])<160&&Math.abs(pos.z-pad[2])<160){
       prepare()
       if(!craft.root.visible)craft.pose(atPad(world),.1)
-    }else if(craft)craft.root.visible=false
+    }else if(craft){
+      craft.root.visible=false
+      // 乗り場の境界を往復する間は再利用し、離れたままなら機体と影の除外登録を解放する。
+      away+=dt
+      if(away>=3)release()
+    }
   }
   function change(next){
+    if(!rig)return
     view=next
     if(mode==='entry'&&view!=='front')mode='inspect'
     if(!['outside','front','reference'].includes(view))open=false
@@ -50,16 +79,17 @@ export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build
     change(open?'front':'outside')
   }
   function board(which='flight'){
-    if(phase!=='ground'||!near())return
+    if(signal?.aborted||phase!=='ground'||!near())return
     if(blocked()){ui.message('今は乗れません');return}
     prepare()
     mode=which
+    origin=nav.spot
     elapsed=0;open=false
+    phase='boarding'
     nav.stop()
     ui.engaged()
     panel.enter()
     change('outside')
-    phase='boarding'
   }
   function back(){
     if(phase==='ground'||phase==='return'||phase==='landed')return
@@ -68,13 +98,22 @@ export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build
     plane?.halt()
   }
   async function play(id){
-    if(preparing||show.active)return
-    preparing=id
-    try{await show.start(id)}finally{preparing=''}
+    if(signal?.aborted)return
+    try{
+      prompt()
+      await show.start(id)
+    }finally{
+      if(!signal?.aborted){
+        world.pendingShow=''
+        prompt()
+      }
+    }
   }
   function startShow(id){
+    if(signal?.aborted||world.pendingShow||show.active)return
+    world.pendingShow=id
     if(phase==='ground')return play(id)
-    if(!queued){queued=id;back()}
+    back()
   }
   function fly(dt){
     const control=panel.input()
@@ -106,10 +145,16 @@ export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build
   }
   // true のフレームだけ通常の nav.tick を休止。暗転の頂点で先に徒歩視点を復帰する。
   function tick(dt){
+    if(signal?.aborted)return false
     if(phase==='ground'){
-      ground()
-      panel.prompt(near(),blocked())
+      ground(dt)
+      prompt()
       return false
+    }
+    // 時刻だけの変更は飛行を続ける。地図等で別地点に移れば、新しい視点を優先する。
+    if(nav.spot!==origin||gallery.active||(phase!=='landed'&&!besidePort(nav.focus))){
+      world.pendingShow=''
+      back()
     }
     const step=Math.min(.1,dt)/.42
     if(phase==='boarding'||phase==='return'){
@@ -122,6 +167,7 @@ export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build
           phase='landed'
           nav.stop()
           craft.pose(atPad(world),2)
+          ground(0)
           panel.landed()
           return false
         }
@@ -135,10 +181,10 @@ export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build
     if(phase==='landed'){
       if(alpha===0){
         phase='ground'
+        const id=world.pendingShow
         panel.exit()
-        const id=queued
-        queued=''
         if(id)play(id)
+        else prompt()
       }
       return false
     }

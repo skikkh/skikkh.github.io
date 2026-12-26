@@ -65,6 +65,41 @@ function group(){
  }
  return {pt,tri,quad,geometry}
 }
+// 大きい花壇と東の枝は、頂点と面索引の個数が分かるので最終配列に直接書く。
+function fixedGroup(n,full,simpleCount=0){
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(n*3,3))
+ geo.setAttribute('color',new T.Uint8BufferAttribute(n*3,3,true))
+ geo.setAttribute('uv',new T.Uint8BufferAttribute(n*2,2))
+ geo.setIndex(new T.Uint16BufferAttribute(full,1))
+ const pos=geo.attributes.position.array,col=geo.attributes.color.array,faces=geo.index.array
+ const reduced=new T.Uint16BufferAttribute(simpleCount,1),far=reduced.array
+ let count=0,F=0,R=0
+ function pt(v,c,t=1){
+  const i=count*3
+  pos[i]=v.x;pos[i+1]=v.y;pos[i+2]=v.z
+  col[i]=Math.min(255,Math.round((c>>16)*t))
+  col[i+1]=Math.min(255,Math.round(((c>>8)&255)*t))
+  col[i+2]=Math.min(255,Math.round((c&255)*t))
+  return count++
+ }
+ function tri(a,b,c,coarse=true){
+  faces[F++]=a;faces[F++]=b;faces[F++]=c
+  if(coarse&&simpleCount){far[R++]=a;far[R++]=b;far[R++]=c}
+ }
+ function quad(a,b,c,d,coarse=true){tri(a,b,c,coarse);tri(a,c,d,coarse)}
+ function geometry(){
+  if(n!==count||full!==F||simpleCount!==R)throw Error('英国の植栽の割付')
+  if(simpleCount){
+   const simple=new T.BufferGeometry()
+   for(const name of ['position','color','uv'])simple.setAttribute(name,geo.attributes[name])
+   simple.setIndex(reduced)
+   geo.userData.far=simple
+  }
+  return geo
+ }
+ return {pt,tri,quad,geometry}
+}
 function plantingBoxes(sign){
  const g=sign?.geometry,p=g?.attributes.position,I=g?.index
  if(!I||!p||p.count!==64213)return
@@ -117,8 +152,8 @@ function plantingBoxes(sign){
  return box
 }
 function generator(s){return ()=>((s=Math.imul(1664525,s)+1013904223|0)>>>0)/4294967296}
-function branches(leaflets){
- const mesh=group(),{pt,tri,quad}=mesh
+function* branches(leaflets){
+ const mesh=fixedGroup(13088,39264),{pt,tri,quad}=mesh
  const rand=generator(414136)
  function rod(a,b,w,r,clr,coarse=true){
   const v=b.clone().sub(a).normalize(),u=V(v.y,-v.x,0).normalize(),t=V().crossVectors(v,u)
@@ -139,7 +174,7 @@ function branches(leaflets){
  }
  function spray(a,b,j){
   const tint=(j===0?[0x5e772b,0x79942e,0x396128]:j===1?[0x827030,0x6e7334,0x815531]:[0x5e7135,0x808436,0x876334])[Math.floor(3*rand())]
-  leaflets.push([a,b,tint,tau*rand(),.74+.54*rand()])
+  leaflets.add(a,b,tint,tau*rand(),.74+.54*rand())
  }
  for(let j=0;j<stems.length;j++){
   const [X,Z,tiers]=stems[j],base=V(X,plots[j+3][0]-.036,Z)
@@ -177,12 +212,22 @@ function branches(leaflets){
     }
    }
    prev=next
+   yield
   }
  }
  return mesh.geometry()
 }
+// 葉先の回転は行列にだけ反映する。Object3D の Euler 角への逆変換を省く。
+function shootMatrix(){
+ const axis=V(0,1,0),q=new T.Quaternion(),spin=new T.Quaternion(),scale=V(),matrix=new T.Matrix4()
+ return (origin,d,width,angle)=>{
+  scale.set(width,d.length(),width)
+  q.setFromUnitVectors(axis,d.normalize()).multiply(spin.setFromAxisAngle(axis,angle))
+  return matrix.compose(origin,q,scale)
+ }
+}
 // 1本の小枝の軸上に葉柄を接続する。同じ形の木を並べず、枝葉の単位で頂点を共有。
-function leafClusters(greens,leaflets,geometry){
+function leafClusters(greens,count,geometry){
  const mesh=group(),{pt,tri}=mesh,rand=generator(24251)
  for(let j=0;!geometry&&j<9;j++){
   const f=.23+.093*j,o=V(0,f,0),angle=j*2.397
@@ -192,19 +237,19 @@ function leafClusters(greens,leaflets,geometry){
   const a=pt(o,0xffffff,.56),b=pt(mid.clone().sub(w),0xffffff,.95),c=pt(mid.clone().add(w),0xffffff,.72),e=pt(o.clone().add(d),0xffffff,1.)
   tri(a,b,c,j%2===0);tri(b,c,e,j%2===0)
  }
- const m=new T.InstancedMesh(geometry||mesh.geometry(),greens,leaflets.length)
- const t=new T.Object3D(),axis=V(0,1,0),tone=new T.Color()
- for(let i=0;i<leaflets.length;i++){
-  const [a,b,tint,angle,s]=leaflets[i],d=b.clone().sub(a)
-  t.position.copy(a)
-  t.scale.set(s,d.length(),s)
-  t.quaternion.setFromUnitVectors(axis,d.normalize())
-  t.rotateY(angle)
-  t.updateMatrix();m.setMatrixAt(i,t.matrix)
+ const m=new T.InstancedMesh(geometry||mesh.geometry(),greens,count)
+ const matrix=shootMatrix(),tone=new T.Color(),d=V()
+ let i=0
+ function add(a,b,tint,angle,s){
+  m.setMatrixAt(i,matrix(a,d.subVectors(b,a),s,angle))
   tone.setRGB((tint>>16)/255,((tint>>8)&255)/255,(tint&255)/255)
-  m.setColorAt(i,tone)
+  m.setColorAt(i++,tone)
  }
- return m
+ function finish(){
+  if(i!==count)throw Error('英国の葉先の割付')
+  return m
+ }
+ return {add,finish,geometry:m.geometry}
 }
 function tuft(style){
  const mesh=group(),{pt,tri,quad}=mesh,rand=generator(33771+style*7463)
@@ -251,7 +296,7 @@ function tuft(style){
 }
 // 遠くからは幹と枝先を二つの共有形状で表示する。各断面の中心、枝と下草の位置は近景と共通。
 function remote(material,west=false){
- const twig=group(),leaves=group(),arms=[],clumps=[],rand=generator(44136)
+ const twig=group(),leaves=group(),rand=generator(44136)
  const u=new T.Object3D(),axis=V(0,1,0)
  const verts=[]
  for(let i=0;i<3;i++){
@@ -270,56 +315,61 @@ function remote(material,west=false){
   const l=leaves.pt(mid.clone().add(w),0xffffff,k),q=leaves.pt(mid.sub(w),0xffffff,k*.74)
   leaves.tri(low,l,q);leaves.tri(l,q,leaves.pt(V(cos(a)*d,b,sin(a)*d),0xffffff,k))
  }
- function make(shape,rows){
-  const m=new T.InstancedMesh(shape.geometry(),material,rows.length),tone=new T.Color()
-  for(let i=0;i<rows.length;i++){
-   const [p,y,r,c,b]=rows[i]
-   u.position.copy(p);u.scale.set(r,y,r)
-   if(b)u.quaternion.setFromUnitVectors(axis,b.clone().sub(p).normalize())
-   else u.rotation.set(0,rand()*tau,0)
-   u.updateMatrix();m.setMatrixAt(i,u.matrix)
-   tone.setRGB((c>>16)/255,((c>>8)&255)/255,(c&255)/255)
-   m.setColorAt(i,tone)
-  }
-  return m
+ // 実測列の枝数と重複を除いた葉群数。配置と色を直接書き、全株分の作業列を残さない。
+ const arms=new T.InstancedMesh(twig.geometry(),material,west?2650:476)
+ const clumps=new T.InstancedMesh(leaves.geometry(),material,west?10952:628)
+ const tone=new T.Color(),direction=V()
+ let arm=0,leaf=0
+ function put(m,i,p,y,r,c,b){
+  u.position.copy(p);u.scale.set(r,y,r)
+  if(b)u.quaternion.setFromUnitVectors(axis,direction.subVectors(b,p).normalize())
+  else u.rotation.set(0,rand()*tau,0)
+  u.updateMatrix();m.setMatrixAt(i,u.matrix)
+  tone.setRGB((c>>16)/255,((c>>8)&255)/255,(c&255)/255)
+  m.setColorAt(i,tone)
+ }
+ function finish(){
+  if(arm!==arms.count||leaf!==clumps.count)throw Error('英国の遠景の割付')
+  return [arms,clumps]
  }
  // 遠くからは枝と葉を別々のインスタンスで描く。近景と同じ実測列を読む。
  if(west){
-  const cells=new Set()
+  const cells=new Set(),tip=V(),a=V()
   for(const [key,x,z,code]of localAxes){
    const data=atob(code),b=i=>data.charCodeAt(i),ys=[34,36,38,41].includes(key)?.032:.027
    const bark=key===33||key===37?0x423c2e:key===34?0x96897e:0x726353
    const color=key===34?0x926c40:key===33||key===37?0x35451d:0x4c6125
-   const point=i=>V(x+(b(i+2)<<24>>24)*.02,b(i+3)*ys,z+(b(i+4)<<24>>24)*.02)
+   const point=(v,i)=>v.set(x+(b(i+2)<<24>>24)*.02,b(i+3)*ys,z+(b(i+4)<<24>>24)*.02)
    const pitch=ys===.032?.19:.29
    for(let i=0;i<data.length;i+=6){
     const parent=b(i)+256*b(i+1)
     if(parent===65535)continue
     const j=parent*6,width=b(j+5)&127,r=b(i+5)
     if(width<20&&r<128)continue
-    const tip=point(i)
-    if(width>=20){
-     const a=point(j)
-     arms.push([a,tip.distanceTo(a),width*.00116,bark,tip])
+    point(tip,i)
+    // 元の枝長は補正前、向きは葉群と共有していた補正後の先端で求める。
+    const length=width>=20?tip.distanceTo(point(a,j)):0
+    if(r>=128){
+     const cell=(Math.floor(tip.x/pitch)*2048+Math.floor(tip.z/pitch))*128+Math.floor(tip.y/pitch)
+     if(!cells.has(cell)){
+      cells.add(cell)
+      tip.y-=pitch*.58
+      put(clumps,leaf++,tip,pitch*1.04,pitch*.91,color)
+     }
     }
-    if(r<128)continue
-    const cell=(Math.floor(tip.x/pitch)*2048+Math.floor(tip.z/pitch))*128+Math.floor(tip.y/pitch)
-    if(cells.has(cell))continue
-    cells.add(cell)
-    tip.y-=pitch*.58
-    clumps.push([tip,pitch*1.04,pitch*.91,color])
+    if(width>=20)put(arms,arm++,a,length,width*.00116,bark,tip)
    }
   }
   for(const [X,Z,w,h,k,d]of lowerData){
    const [,top]=westDepth.find(e=>e[0]===d)
    if(d===9&&k===2||shrubs.some(t=>t[0]===X&&t[1]===Z))continue
-   clumps.push([V(X*.01,top-.021,Z*.01),h*.01,w*.01,[0x758747,0x487029,0xa8a440,0x663136,0xa1ae8d][k]])
+   put(clumps,leaf++,tip.set(X*.01,top-.021,Z*.01),h*.01,w*.01,[0x758747,0x487029,0xa8a440,0x663136,0xa1ae8d][k])
   }
   for(const [,,x,z,grid]of shrubs){
    const pts=atob(grid)
    for(let j=0;j<pts.length;j+=45){
     const u=(pts.charCodeAt(j)<<24>>24)*.004,v=(pts.charCodeAt(j+1)<<24>>24)*.004
-    clumps.push([V(x+u,.725,z+v),pts.charCodeAt(j+2)*.004+.064,.128,0x446627])
+    put(clumps,leaf++,tip.set(x+u,.725,z+v),pts.charCodeAt(j+2)*.004+.064,.128,0x446627)
    }
   }
   for(const [x,z,top,grid,bottom=.808]of winding){
@@ -328,11 +378,11 @@ function remote(material,west=false){
     const h=bottom+(top-bottom)*k/30
     for(let i=0;i<24;i+=4){
      const r=data.charCodeAt(k*24+i)*.0031,a=i*tau/24
-     clumps.push([V(x+r*cos(a),h,z+r*sin(a)),.22,r*.68+.086,0x46652d])
+     put(clumps,leaf++,tip.set(x+r*cos(a),h,z+r*sin(a)),.22,r*.68+.086,0x46652d)
     }
    }
   }
-  return [make(twig,arms),make(leaves,clumps)]
+  return finish()
  }
  for(let j=0;j<stems.length;j++){
   const [X,Z,tiers]=stems[j]
@@ -350,9 +400,9 @@ function remote(material,west=false){
     }
     const width=Math.min(near.w,(k<2?.061:k<5?.032:.015)*(i===0?1:.63))
     const end=Math.max(.005,width*(i===0?.91:.81))
-    arms.push([begin,tip.distanceTo(begin),width*1.16,j===0?0x8a8071:0x796958,tip])
+    put(arms,arm++,begin,tip.distanceTo(begin),width*1.16,j===0?0x8a8071:0x796958,tip)
     next.push({p:tip,w:end})
-    if(k>=3)clumps.push([tip,.16,[.29,.207,.245][j],[0x57762b,0x705b34,0x706732][j]])
+    if(k>=3)put(clumps,leaf++,tip,.16,[.29,.207,.245][j],[0x57762b,0x705b34,0x706732][j])
    }
    prev=next
   }
@@ -362,10 +412,51 @@ function remote(material,west=false){
   const list=under[j]
   for(let i=0;i<list.length;i+=5){
    const root=V(list[i]*.01,plots[j][0]-.021,list[i+1]*.01)
-   clumps.push([root,list[i+3]*.01,list[i+2]*.01,colors[list[i+4]]])
+   put(clumps,leaf++,root,list[i+3]*.01,list[i+2]*.01,colors[list[i+4]])
   }
  }
- return [make(twig,arms),make(leaves,clumps)]
+ return finish()
+}
+// 表示切替より遠くまで離れた時だけ近景を返す。形状は別の距離や区画でも共有し、材質は遠景にも使う。
+function releaseClose(close,pieces){
+ const shapes=new Set()
+ for(const m of close){
+  m.removeFromParent()
+  if(m.isInstancedMesh)m.dispose()
+  shapes.add(m.geometry)
+ }
+ for(const [,a,b] of pieces){shapes.add(a);shapes.add(b)}
+ for(const g of shapes)g.dispose()
+ close.length=0
+}
+// 接近している更新だけを使って準備する。途中の木や花をシーンに出さず、
+// 従来の表示距離までに間に合わない場合（地点移動など）はその場で残りを仕上げる。
+function prepareDetail(scene,build,start,limit){
+ let previous=0,job,ready
+ return (range,show)=>{
+  const advance=previous-range
+  previous=range
+  if(!show){
+   if(range>limit+8){job=ready=null;return}
+   // 通常歩行は直前だけ。高速移動時は開始を早め、25 m 超の地点移動は次の向きを待つ。
+   if(ready||advance<=0||advance>25||range>limit)return
+   if(!job&&range>start+advance*40)return
+  }
+  if(!ready){
+   job??=build()
+   const end=show?0:performance.now()+Math.min(4,1+advance*1.4)
+   do{
+    const step=job.next()
+    if(step.done){ready=step.value;job=null;break}
+   }while(show||performance.now()<end)
+  }
+  if(!show)return
+  const result=ready
+  ready=null
+  previous=0
+  for(const obj of result.close)scene.add(obj)
+  return result
+ }
 }
 export function britishGarden(scene,light,ring){
  const boxes=plantingBoxes(ring.find(m=>m.userData.group===103&&m.userData.label==='signs'))
@@ -391,23 +482,25 @@ export function britishGarden(scene,light,ring){
   float fine=texture2D(grass,dirt*2.54).r;
   base*=vec3(clamp(1.+2.9*(chips-.39)+1.52*(fine-.36),.39,1.48));
  }`)
- const pieces=[],close=[],add=(m,name)=>{
-  m.name='英国庭園・'+name
-  const g=m.geometry
-  if(g!==boxes)close.push(m)
-  if(g.userData.far)pieces.push([m,g,g.userData.far])
-  scene.add(m)
- }
- add(new T.Mesh(boxes,border),'東の植樹床')
+ const bed=new T.Mesh(boxes,border)
+ bed.name='英国庭園・東の植樹床'
+ scene.add(bed)
  const greens=light.material(5,null,[1,1,1],true)
  const west=britishWoodland(scene,border,greens,ring.find(m=>m.userData.group===103&&m.userData.label==='signs'))
  const distant=remote(greens)
  for(const [k,m] of distant.entries()){m.name='英国庭園・東の遠景'+k;scene.add(m)}
  registered.add(scene)
- function detail(){
-  const leaflets=[]
-  add(new T.Mesh(branches(leaflets),greens),'東の木立')
-  add(leafClusters(greens,leaflets),'東の葉先')
+ function* detail(){
+  const close=[],pieces=[]
+  function add(m,name){
+   m.name='英国庭園・'+name
+   close.push(m)
+   const g=m.geometry
+   if(g.userData.far)pieces.push([m,g,g.userData.far])
+  }
+  const leaflets=leafClusters(greens,1573)
+  add(new T.Mesh(yield* branches(leaflets),greens),'東の木立')
+  add(leaflets.finish(),'東の葉先')
   const set=new T.Object3D(),ink=new T.Color(),rand=generator(67411)
   for(let k=0;k<5;k++){
    const data=[]
@@ -427,20 +520,27 @@ export function britishGarden(scene,light,ring){
     m.setColorAt(i,ink.setRGB(value,value*(.92+.13*rand()),value))
    }
    add(m,'東の下草'+k)
+   yield
   }
+  return {close,pieces}
  }
- let level=2
+ const prepare=prepareDetail(scene,detail,84,100)
+ let level=2,active
  return (p,fov)=>{
   west?.(p,fov)
   const d=(p.x+162.7)**2+(p.z-125.1)**2+p.y**2
   const next=d>(level===2?76:86)**2?2:d<(level===0?35:31)**2?0:1
+  if(!active)active=prepare(Math.sqrt(d),next!==2)
+  else if(d>160**2){
+   releaseClose(active.close,active.pieces)
+   active=null
+  }
   if(level===next)return
-  if(next!==2&&!close.length)detail()
   if(next===2||level===2){
    for(const m of distant)m.visible=next===2
-   for(const m of close)m.visible=next!==2
+   if(active)for(const m of active.close)m.visible=next!==2
   }
-  if(next!==2)for(const [m,a,b] of pieces)m.geometry=next===0?a:b
+  if(next!==2)for(const [m,a,b] of active.pieces)m.geometry=next===0?a:b
   level=next
  }
 }
@@ -601,34 +701,50 @@ localAxes.push(...[[33,-175.15512546,120.413617,"///7GBAQAAD7HRAPAQD7IhAPAgD7JxA
 function britishWoodland(scene,border,greens,sign){
  const plotsMesh=westernPlots(sign)
  if(!plotsMesh)return
- function insert(obj,name){
+ function addDistant(obj,name){
   obj.name='英国庭園・西の'+name
   scene.add(obj)
-  if(!name.startsWith('遠景')&&name!=='植樹床')close.push(obj)
-  return obj
  }
 
- insert(new T.Mesh(plotsMesh,border),'植樹床')
+ addDistant(new T.Mesh(plotsMesh,border),'植樹床')
  registeredWest.add(scene)
- const distant=remote(greens,true),close=[]
- for(const [i,m]of distant.entries())insert(m,'遠景'+i)
- let update,far=true
+ const distant=remote(greens,true),prepare=prepareDetail(scene,detail,112,150)
+ for(const [i,m]of distant.entries())addDistant(m,'遠景'+i)
+ // 非表示時の切替状態は残す。再訪が境界の帯に入っても直前と同じ形状を選ぶ。
+ let update,far=true,level=0,broad=false,eastBroad=false,eastFar=false
  return (p,fov=60)=>{
-  // 近接用の枝と花は近くで一度だけ組み立てる。望遠は遠方でも細部を維持。
+  // 望遠では遠方でも細部を維持。切替付近の往復では近景を作り直さない。
   const d=(p.x+182.8)**2+(p.z-110.5)**2+p.y**2
   const scale=Math.min(1,Math.tan(fov*Math.PI/360)/.578)
   const next=d>(far?93:106)**2/(scale*scale)
+  if(!update)update=prepare(Math.sqrt(d)*scale,!next)
   if(next!==far){
-   if(!next&&!update)update=detail()
    for(const m of distant)m.visible=next
-   for(const m of close)m.visible=!next
+   for(const m of update.close)m.visible=!next
    far=next
   }
-  if(!far)update(p)
+  if(!far)update.move(p)
+  else if(update&&d>160**2/(scale*scale)){
+   update.release()
+   update=null
+  }
  }
- function detail(){
-  const firstSide=generator(50784),otherSide=generator(31750),inner=generator(5175),corner=generator(3175015),avenue=generator(15432),sprays=[]
-  let rng=firstSide,head,eastSide
+ function* detail(){
+  const close=[]
+  function insert(obj,name){
+   obj.name='英国庭園・西の'+name
+   close.push(obj)
+   return obj
+  }
+  const firstSide=generator(50784),otherSide=generator(31750),inner=generator(5175),corner=generator(3175015),avenue=generator(15432)
+  // 実測列の葉先を区画ごとに直接配置。親の位置も同じ列から読み、節点表は作らない。
+  const side=leafClusters(greens,10710)
+  yield
+  const front=leafClusters(greens,8887,side.geometry)
+  yield
+  const tips=leafClusters(greens,7679,side.geometry)
+  yield
+  let rng=firstSide,sprays=side
   // 69m以遠の直径14mm以下も全ての軸と葉を保持。中心線と先端を動かさず細い三角錐にする。
   const frames=[],sizes=[[47413,128928,88995],[64640,175872,121728],[48328,131502,91056],[61073,165948,114135],[5411,14928,11013]]
   sizes.push([40500,110766,78564])
@@ -675,70 +791,72 @@ function britishWoodland(scene,border,greens,sign){
   }
   start()
   const v=V(0,1,0),u=V(1,0,0)
+  const d=V(),sideAxis=V(),normal=V(),radial=V(),tip=V()
+  const rings=[]
+  for(const n of [3,5,7])rings[n]=Array.from({length:n},(_,i)=>[cos(tau*i/n),sin(tau*i/n)])
   function timber(a,b,r,s,bark){
-   const d=b.clone().sub(a).normalize(),side=V().crossVectors(d,Math.abs(d.y)<.82?v:u).normalize(),normal=V().crossVectors(side,d)
-   const len=r>.03?7:r>.015?5:3
-   let crown,foot=[]
-   const simplify=len===3&&r<=.007&&s<=.006
-   let first,back
-   for(let i=0;i<len;i++){
-    const radial=side.clone().multiplyScalar(cos(tau*i/len)).addScaledVector(normal,sin(tau*i/len))
+   d.subVectors(b,a).normalize()
+   sideAxis.crossVectors(d,Math.abs(d.y)<.82?v:u).normalize()
+   normal.crossVectors(sideAxis,d)
+   const ring=rings[r>.03?7:r>.015?5:3],first=V0
+   const simplify=ring.length===3&&r<=.007&&s<=.006
+   // 各断面は根元・先端の順に連続。巻き戻しも元の面順を維持する。
+   for(let i=0;i<ring.length;i++){
+    radial.copy(sideAxis).multiplyScalar(ring[i][0]).addScaledVector(normal,ring[i][1])
     const tone=.72+.21*rng()+.09*radial.x
-    const pair=[pt(a.clone().addScaledVector(radial,r).addScaledVector(d,-r*.42),bark,tone),pt(b.clone().addScaledVector(radial,s).addScaledVector(d,s*.45),bark,tone+.06)]
-    if(simplify)foot.push(pair[0])
-    else if(i)span(back[0],back[1],pair[1],pair[0])
-    if(i===0)first=pair
-    else quad(back[0],back[1],pair[1],pair[0])
-    back=pair
+    const k=pt(tip.copy(a).addScaledVector(radial,r).addScaledVector(d,-r*.42),bark,tone)
+    pt(tip.copy(b).addScaledVector(radial,s).addScaledVector(d,s*.45),bark,tone+.06)
+    const next=i+1===ring.length?first:k+2
+    quad(k,k+1,next+1,next)
+    if(!simplify)span(k,k+1,next+1,next)
    }
-   quad(back[0],back[1],first[1],first[0])
    if(simplify){
-     crown=pt(b,bark,.90)
-     for(let i=0;i<3;i++)face(foot[i],crown,foot[(i+1)%3])
-   }else span(back[0],back[1],first[1],first[0])
+    const crown=pt(b,bark,.90)
+    face(first,crown,first+2);face(first+2,crown,first+4);face(first+4,crown,first)
+   }
   }
+  const a=V(),q=V()
   for(const [key,x0,z0,code]of localAxes){
    if(key===17){finish();start();rng=otherSide}
    if(key===89)rng=inner
    if(key===19){finish();start();rng=corner}
-   if(key===22){finish();start();rng=avenue;head=sprays.length}
+   if(key===22){finish();start();rng=avenue;sprays=front}
    if(key===24){finish();start();rng=generator(2450)}
    if(key===27){finish();start();rng=generator(252730)}
-   if(key===40){finish();start();rng=generator(46864);eastSide=sprays.length}
+   if(key===40){finish();start();rng=generator(46864);sprays=tips}
    if(key===33){finish();start();rng=generator(30098)}
-   const data=atob(code),b=i=>data.charCodeAt(i),nodes=[]
+   const data=atob(code),b=i=>data.charCodeAt(i),ys=key===34||key===36||key===38||key===41?.032:.027
+   const point=(v,i)=>v.set(x0+(b(i+2)<<24>>24)*.02,b(i+3)*ys,z0+(b(i+4)<<24>>24)*.02)
    const bark=key===33||key===37?0x423c2e:key===34?0x96897e:key===38?0x6b5a47:key===36?0x594333:key===40?0x3b3628:key===41?0x817967:key===27?0x3b3628:key===30?0x887570:key===24?0x827260:key>=220||key===22?0x978070:key===19?0x927f79:key===15?0x958677:key===20?0x695748:key===16?0x3b3628:key===89?0x837970:key===90?0x8a8078:key===91?0x473b2b:key===17?0x979692:key===18?0x5d544b:key===88?0x696153:key===8?0x867d74:key===9?0x665043:key===81?0x544537:0x776c5d
    const pal=key===33||key===37?[0x2c411c,0x374e20,0x273921]:key===34?[0x936a36,0xa07d42,0x80832e]:key===38?[0x67771c,0x517124,0x79922d]:key===36?[0x434d23,0x506327,0x3e531e]:key===40?[0x324522,0x354b21,0x293820]:key===41?[0x77963f,0xb09245,0x848c31]:key===27?[0x35431d,0x364e20,0x25371a]:key===30?[0x664338,0x613736,0x733e39]:key===24?[0x9cbe2f,0xb9cf41,0x8ab11d]:key>=220||key===22?[0x375629,0x456531,0x617437]:key===19?[0x624c40,0x654b3c,0x563e3e]:key===15?[0x4d6534,0x4f632d,0x6b782e]:key===20?[0x61332c,0x573d2f,0x5d4636]:key===16?[0x1c341e,0x244225,0x283e21]:key===89?[0x482e2b,0x523a30,0x382920]:key===90?[0x57543a,0x545039,0x453e2f]:key===91?[0x23391e,0x385029,0x304628]:key===17?[0x725d49,0x6c593f,0x62523a]:key===18?[0x623831,0x4a2f2a,0x643835]:key===88?[0x42532f,0x5b603c,0x46472d]:key===8?[0x71883e,0x7c7636,0x566d3c]:key===9?[0x643632,0x473033,0x694537]:key===81?[0x24381c,0x39552a,0x416331]:[0x5a652d,0x826332,0x425321]
    for(let i=0;i<data.length;i+=6){
+     if(i%(384*6)===0)yield
      const parent=b(i)+b(i+1)*256,local=b(i+5)
-     const q=V(x0+(b(i+2)<<24>>24)*.02,b(i+3)*(key===34||key===36||key===38||key===41?.032:.027),z0+(b(i+4)<<24>>24)*.02)
-     const radius=(local&127)*.001
-     nodes.push([q,radius])
      if(parent===65535)continue
-     const [a,r]=nodes[parent]
-     timber(a,q,r,radius,bark)
+     point(a,parent*6)
+     point(q,i)
+     timber(a,q,(b(parent*6+5)&127)*.001,(local&127)*.001,bark)
      if(local<128)continue
      const tone=pal[Math.floor(rng()*3)]
      // 各枝の折れと葉群を同じ方向に結ぶ。
      const size=(key===33||key===37?1.14:key===34?.419:key===38?.94:key===36?.78:key===40?1.04:key===41?.48:key===27?1.06:key===30?.74:key===24?1.08:key>=220||key===22?1.08:key===19?.64:key===15?.95:key===20?.78:key===16?1.06:key===89?.7:key===90?.76:key===91?1.02:key===17?.46:key===18?.64:key===88?.74:key===9?.89:key===8?.63:key===10?.51:.91)*(.66+.48*rng())
-     sprays.push([a,q,tone,tau*rng(),size])
+     sprays.add(a,q,tone,tau*rng(),size)
    }
   }
   finish()
-  const tips=sprays.splice(eastSide)
-  const front=sprays.splice(head)
-  const m=insert(leafClusters(greens,sprays),'葉先')
-  const e=insert(leafClusters(greens,front,m.geometry),'旗の葉先')
+  const m=insert(side.finish(),'葉先')
+  const e=insert(front.finish(),'旗の葉先')
   const shared=[[m,m.geometry,m.geometry.userData.far],[e,m.geometry,m.geometry.userData.far]]
 
-  const t=insert(leafClusters(greens,tips,m.geometry),'三段の葉先')
-  const flowers=insert(springBed(greens,false,true),'館名側の銀葉と花')
+  const t=insert(tips.finish(),'三段の葉先')
+  const flowers=insert(yield* springBed(greens,false,true),'館名側の銀葉と花')
   const east=[[t,m.geometry,m.geometry.userData.far],[flowers,flowers.geometry,flowers.geometry.userData.far]]
   const shapes=[],bedSix=generator(5165),row28=generator(41916),row26=generator(419162),row24=generator(4191624),row25=generator(4191625),row39=generator(46864),row32=generator(30098)
-  function clumps(flag){
+  function* clumps(flag){
    const limits=[24,49,4,4,10],starts=[52,94,4,7,10],corners=[57,105,4,7,18]
    const set=new T.Object3D(),ink=new T.Color()
    for(let j=0;j<5;j++){
+    yield
     const row=lowerData.filter(q=>q[4]===j&&(flag===2?q[5]>=32:flag?q[5]>=21&&q[5]<32:q[5]<21))
     if(!row.length)continue
     const skip=([x,z,, ,k,d])=>(d===9&&k===2)||shrubs.some(a=>a[0]===x&&a[1]===z)
@@ -762,40 +880,50 @@ function britishWoodland(scene,border,greens,sign){
     if(obj)(flag===2?east:shared).push([obj,shape,shape.userData.far])
    }
   }
-  clumps(false)
-  clumps(true)
-  clumps(2)
-  const box=boxShoots(greens)
-  for(const [obj,label]of [[box,'刈込み'],[springBed(greens),'器具脇の花と芝'],[springBed(greens,true),'正面の花'],[eastLeafCover(greens),'正面の低い葉'],[trainedShoots(boxShoots(greens,true),greens),'壁前のらせん'],[flowingGrass(greens),'垂れる葉']]){
+  yield* clumps(false)
+  yield* clumps(true)
+  yield* clumps(2)
+  function plant(obj,label){
    insert(obj,label)
    shared.push([obj,obj.geometry,obj.geometry.userData.far])
   }
-  let level=0,broad=false,eastBroad=false,eastFar=false
+  yield
+  plant(boxShoots(greens),'刈込み')
+  plant(yield* springBed(greens),'器具脇の花と芝')
+  plant(yield* springBed(greens,true),'正面の花')
+  plant(eastLeafCover(greens),'正面の低い葉')
+  yield
+  plant(yield* trainedShoots(boxShoots(greens,true),greens),'壁前のらせん')
+  yield
+  plant(flowingGrass(greens),'垂れる葉')
+  let fresh=true
   const eastFrames=frames.splice(-2)
-  return p=>{
+  function move(p){
    // 東の三段。西端とは40mほど離れるので、植込み自身から距離を取る。
    const r=(p.x+163.37)**2+(p.z-117.82)**2+(p.y-1.67)**2
    const coarse=r>(eastBroad?61:69)**2
-   if(coarse!==eastBroad){
+   if(fresh||coarse!==eastBroad){
      for(const [stem,full,simple]of eastFrames)stem.geometry=coarse?simple:full
      eastBroad=coarse
    }
    const step=r>(eastFar?28:33)**2
-   if(step!==eastFar){
+   if(fresh||step!==eastFar){
     for(const [obj,a,b]of east)obj.geometry=step?b:a
     eastFar=step
    }
    const d=(p.x+199.62)**2+(p.z-97.82)**2+(p.y-1.67)**2
    const farther=d>(broad?61:69)**2
-   if(farther!==broad){
+   if(fresh||farther!==broad){
     for(const [frame,near,far]of frames)frame.geometry=farther?far:near
     broad=farther
    }
    const next=d>(level===0?33:28)**2?1:0
-   if(next===level)return
+   if(!fresh&&next===level)return
+   fresh=false
    for(const [m,a,b]of shared)m.geometry=next?b:a
    level=next
   }
+  return {close,move,release(){releaseClose(close,[...frames,...eastFrames,...shared,...east])}}
  }
 }
 
@@ -871,12 +999,13 @@ function eastLeafCover(material){
 }
 // 公式889-2、890-2。左に垂れる銀葉と表示上の淡紫色の花序。
 // 同時期の葉色と開花域に合わせる。個々の枝の経路、花数と花弁の形は描画近似。
-function nameBorder(stem,petal){
+function* nameBorder(stem,petal){
  const at=(x,h,z)=>V(-176.251236+.956*x+.293*z,h,122.659233+.293*x-.956*z)
  const rng=generator(30098034)
  const silver=[[.675,.771],[.365,.623],[.625,.421],[.322,.318],[.232,.886],[.644,.155],[.162,.499]]
  for(const [x,z] of silver){
   const base=at(x,.945,z)
+  yield
   for(let i=0;i<19;i++){
    const angle=tau*(i*.382+.12*rng()),h=.34+.18*rng()
    const reach=x<.4?.38+.25*rng():.26+.14*rng()
@@ -897,6 +1026,7 @@ function nameBorder(stem,petal){
  }
  for(const [x,z]of [[1.418,.36],[1.758,.444],[2.144,.583]]){
   const start=at(x,.945,z)
+  yield
   for(let j=0;j<17;j++){
    const turn=tau*(.382*j+.113*rng()),r=(.15+.24*rng())*Math.sqrt((j+1)/17)
    const h=1.77+.39*rng()-.12*r
@@ -925,8 +1055,9 @@ function nameBorder(stem,petal){
 }
 
 
-function springBed(material,front=false,name=false){
- const m=group(),{pt,tri,quad}=m,rng=generator(4191626),detail=generator(23026)
+function* springBed(material,front=false,name=false){
+ const m=name?fixedGroup(17532,31446,21882):front?fixedGroup(28662,46134,21114):fixedGroup(48119,65979,23664)
+ const {pt,tri,quad}=m,rng=generator(4191626),detail=generator(23026)
  const palette=[0xfff5d8,0xa90624,0x98304b,0x7668d2,0xffeaf8,0x6025a7,0xe69c06,0xfff5d4,0xe9748f,0x4c1d70]
  const u=V(-.30745,0,.95157),w=V(.95157,0,.30745),origin=front?V(-182.92584,0,109.68891):V(-187.82356,0,108.71596)
  function petal(q,v,c,d,coarse,up=0){
@@ -962,11 +1093,12 @@ function springBed(material,front=false,name=false){
   for(let j=0;j<3;j++)quad(lo[j],lo[(j+1)%3],hi[(j+1)%3],hi[j])
  }
  if(name){
-  nameBorder(stem,petal)
+  yield* nameBorder(stem,petal)
   return new T.Mesh(m.geometry(),material)
  }
  const clusters=front?[[6,5.4181,2.15,0.4334,0.1499,0.0384,0.1493,0.217],[7,5.0525,1.89,0.6281,0.269,0.0648,0.4503,0.217],[3,4.5659,1.73,0.4998,0.2484,0.1048,0.3775,0.217],[7,3.2315,1.31,0.612,0.269,0.1531,0.433,0.217],[7,1.6196,1.06,0.4748,0.269,0.0798,0.3158,0.217],[3,0.3196,1.13,0.6328,0.1538,0.2378,0.2959,0.217],[4,2.6183,0.4,1.3331,0.269,0.3408,0.3851,0.217],[6,2.0597,0.45,1.1678,0.269,0.2089,0.4351,0.217],[8,3.4724,0.46,1.3022,0.269,0.1239,0.4451,0.217],[9,3.5884,-0.55,1.6048,0.269,0.2189,0.5179,0.686],[9,1.5706,-0.62,1.5856,0.269,0.2075,0.58,0.686]]:[[1,0.764,0.1913,0.7906,0.2438,0.0765,0.159],[1,1.5,0.4808,0.9134,0.2594,0.0594,0.4483],[2,1.96,0.6975,1.2402,0.1446,0.1562,0.5032],[0,2.72,0.4617,0.9297,0.2298,0.0747,0.4287],[0,2.9,0.7035,1.1249,0.1716,0.0727,0.382],[0,3.08,0.7047,1.2768,0.0874,0.0644,0.2021],[3,3.41,0.2391,0.8142,0.1451,0.083,0.2058],[3,3.15,0.8296,0.8166,0.1976,0.131,0.1696],[4,0.73,0.2907,1.3917,0.1976,0.3464,0.2585],[4,1.23,0.544,1.3261,0.1963,0.2983,0.5116],[5,3.464,1.001,1.4838,0.2129,0.2225,0.1644]]
  for(const [kind,l,t,h,a,b,limit,ground=.426]of clusters){
+  yield
   const spike=kind===4||kind===5,tiny=kind===2||kind===3||kind===6||kind===7
   const count=[9,14,18,26,13,14,25,27,7,7][kind]
   const radius=Math.min(a,limit-.034)
@@ -1011,6 +1143,7 @@ function springBed(material,front=false,name=false){
   const [x,z,a,b,c,d]=sod.slice(k,k+6)
   const n=Math.ceil(237*Math.abs((a-x)*(d-z)-(b-z)*(c-x)))
   for(let j=0;j<n;j++){
+   if(j%512===0)yield
    const r=Math.sqrt(rng())*.965+.015,s=rng()*.98+.01
    const X=x*(1-r)+r*(a*s+c*(1-s)),Z=z*(1-r)+r*(b*s+d*(1-s))
    const h=.009+.016*rng(),dx=(rng()-.5)*.019,dz=(rng()-.5)*.019
@@ -1025,6 +1158,7 @@ function springBed(material,front=false,name=false){
   const [a,b,c,d,e,f]=rear.slice(i,i+6)
   const n=Math.ceil(204*Math.abs((c-a)*(f-b)-(d-b)*(e-a)))
   for(let j=0;j<n;j++){
+   if(j%512===0)yield
    const u=.025+.952*Math.sqrt(rng()),v=.025+.95*rng()
    const x=a*(1-u)+u*(c*v+e*(1-v)),z=b*(1-u)+u*(d*v+f*(1-v))
    if((x-backTrim[0])**2+(z-backTrim[1])**2<.32**2)continue
@@ -1039,15 +1173,16 @@ function springBed(material,front=false,name=false){
 winding.push(...[[-191.3057,109.1247,2.832,"b3Bzcnd5e4Jzc3Nzc4F8e3l3eHh2c3FvbXBwbnB2en1zc3Nzc4F/fHl5fHt0cnBucXJvamlsbnNkcnJycoKAenZ4eXl2dHJwcHFtaWNhYWJdX21tbXp5c3Bydnh2cm9ubW5saGNfXVxcXWpqe3dzcXBwcnJycG1ta2xrZmBbW1tcXGdnZ3Rwbm5xcW9vbWxraGhpZWBdW1pbWmVlZXVubGtrbmxoY2RmYmVkYVxbWVlZWWNjYGFpamlpaWZiYWFiXmFhYF1aWVlaWVdeZWRkY2NhXV1eYF9dWl5eXVpWVlZXV1VbW2VjYV1dXFtcXFpaWFtbWlpYVVJSU1paWmBgX11bWlhXV1dXVllZV1ZUUVBQT1FSVl5eWFZVVFRTU1JUUVRVVVNRT01NTE1NVFZVU1FQTk9RT09QTU1OT0xKSktKSEpNUE9PT05KR0lMTUxMSUtKSkpKSklIR0lMTEtLS0hEQURISEdHR0lJRkdJR0ZERERLSklHREFBQUJDQ0NDREdFRUVHRkNCQT9ARURBPz5AQD8/QEFDPz9BQkNDQkA+PDs8QkI/PTs4ODk6PD0/Ojo6Ojw/PTs5Nzg6PD08NzIwMTQ1Nzk6Nzc3NDU6Ozk2NDY3Ojk0MS0rLC0wMjU3MjAwMTQ3NzUxMDM2ODczLyopKCgqLjAyLSwsLjAzMjAvLi4vNC4sKicmJiYnKCstJycoKiwuLSwpKSkoKickJCUlJSMjJScnJCMkJycoKCckJCUoKCYkJCQjIBweHh8jHx8hIyQkIyAgISQnJSQjIyEeGhkZGxwdGRseICAgHhoZGx0hISEgHx0ZFxYWFhkZFBcZGRsbGhcUFRUaHB8cGRcUExMSExUUEhQVFhcZFxMREBETFRUTExQTDw4ODhASDxMTExQUEw8MDg4REg8NDg8MCgkKCw4ODQ8QDg4PDQsLDQoLCwgGCAkJBgUHCgwNCQkJCAkLCgcGAwQHCgYCBwkFBQUFBQUM",0.592,2],[-191.699,110.2197,2.709,"cnJwcnZ4dXNzgmprb3Z7d3d3d3eGf355c3FwcnR0cm5pam1vc3h8d3d3d3d5fn12eXVyc3NwcnBvcHBydXmCd3d3g4N+fn16eXdzc3NzdHRycnFydnh+d3d3g4N/fnp5enl2dHR1dnRzc3N1d3h7eHiDg4J+fXp6enh1dXR1dnNzc3JxdXh7fHeFg4F9fHt6eHVycnR1dHJxcXBxdHd7fHWFgn97eXh4dHJwcHN0c3BvcHBydHZ6enR0fXt3d3Z1c3JwcHFzdHFwb25xc3R3eHJ5eXVyc3Nza25ubm9vcHBvbGtrb3Fzbm5wdHJwb25raGprampra2tsa2hqbHBvbmtvbm5sa2toZ2hoaGZlZWhpZ2Zmamxsa2dpa2plZmdmYWJkZWVhYWVmZWJgYmZlY2hlY2BgY2NiWlxfYmFeYGJiYF1cXmJiYGNhX15fXVtaWFldXlxbXV9eXFlYWFpbXVxbW1paWVhYU1VaWlVVWFpbWlZSU1ZZWllXVlZWVFNRT1BUVVRUVldXVVJQUFJWV1VTUlJQTk1OS05RUU9RU1NSUU5NTlBSVFBPTkxMSkpKSkxNTUxOTk1MTEtLTE1OTExMSUhISEdIRUdJSUlKSkhFRERFSExNS0hGRURFRENDQUJERERERURDPz8/QUZJR0VCQT8+Pz8/PkBAPz8/Pz08Ozk4OT1BQz49PDo5ODs7OTw9PDs3NDQ1MzIyNDk8PDc4ODY2NDM2MTM0NDIwKykrLSoqLDI1Mi8yMzIwLS0uLC0uLy0rKSgoJyUkJiotLS0rKyspJyorKCosKygjIyQjIB0dHiElKyQkJCQlJCUnJCUkJCAeHh4dGxkXFxocHRscHR8fICIiHx4bFxcYGBYWFhQSFBQUFhcXFhcZGRweGRgWFRMTEREQDg0LDA4ODRAODg8OEBQXERIPDQ0MDAwPDAgFAwMFBgYHCgkKCQoNCgoPDAoGBgUIDAQCAgUFBQQCBQUGBQUI",0.592,2]])
 const backTrim=[-187.62853,104.06716,1.00163,0.46134,0.4814]
 winding.push(...[[-189.60529,104.41487,2.535,"X1pdZmRkZGRlZWVlaGNORENDTVxoZWhoXllcZmlmaWprbWtoaWNQRkJETFtqampqYFtcZW1ra25tbmxra2VPR0JES11sa2xsX1lcZm1ra29vcG9sa2NQRUNFTFtsbG1tX1xcZmtqa2ptbmxra2ZQRUNETF1sbGxsXltcZWtoamlrbWtqa2VQRUJETFxsbGxsX1pdZ2lmZ2Zoa2ppaWNQRkFDTFxqampqYFtbZmVkZWVmYmVnZ2RQRkFESlxmZmlpYFteY2NjY2NkYWRlZmVPREJDS11kZGdnX1pcYV1hYmJiX19kZGRQRkNES1tgYGZmYFtdXFlcXF9eW15gYmJOR0JES1xcXl5eWVpcXldXVlxWV1pcV1pQRkNETFpaXFtaV1daXFVVVFpUVVVbVVhOR0JES1hYW1hXVVRWVFNSUFNRVFRUUlJQR0FFTVZTVlZVUlJQUFBOTlFOUU9QUFBQRkFDSlFNVFNSTE5HSk1MTEtLTExNTk1OR0NFS0tLT1FNREhEREZDSUVJRUlCRUZGRUFFREZISEVFQEFAQUBAOj5CQkY/QkJCREJEQUFDRUBCPD09PTo3Nzk7PD88Oj06Pz06OD4+PTs8Ojk5OjU1NDY2OTg4Nzc3OTg0MDs2NjY5NzI2NzIyMjQyNjAzMzMzMjIvLTIxMDQxNDA0MS4wLy8tNC4xMSwwLC0tKy0uLjEvMisrKystLS0pLSkpKSYqJigoKSkpKCwoJiYmJSkrKyYnJiQmJiMmJiYmJyIiISElIiQkIiYkIx0kJCEfHx8hGRkZHhoaHx8jGR8fICAcHBweHB8cHBwcHBwcHBwcHBwgFx0dHh4ZGRkcFxoVGRkZGRkZGRkZGxseFhwcHR0ZGBgYDhQOFxcXExMTExUVFRUcFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFRUVFxcXExMTDAwMExMTExMTExMTExMaFBQUERERERERERERERERERERERERERER",0.775,3],[-189.98578,105.47878,2.535,"aGBja2xsbGppaWpra2ttb2tqampvb2tqaGBkaWlra2tpaWpqa2tsa2doa25tbmxqaGNjaGhqa2tqaGpqampqZ2doamxsb2xqZ2JjaGhlYmhoaGhqampqZ2doamtrb2xqZmNkZGRkYWdnZ2dpaWlnZWZoaGlqbWtpaGJjY2NjYGZmY2ZoaGhlYmVnZ2dnaGhoZmJkYWFiX2VkYmRlZmVjYGNlZWVkY2NkYGJiYGBgXWBgYGNjYWFhX2FiZGRiYWFhX2FhXl5fXF9fX2FhX2BgXWBhYmJgXWBgYmBgXltbW1tbW15eW19fWl9fYmBfXF9fXmBdWlpZWVlaWl1dWlxcWVtbWV5eXF9gWVlZWVZWWFhaWVlZWVhYWFhYWFhaWF1eWFhYWFZWV1dZWFhYWFdXV1dXV1daV11dVVNUVVRUVlZYV1ZUVVNTU1JSVFRVVlZVU1FSUlJSVFJSUlJRU1FRUVBQUFBTVFRRT0xPUFBNUE1QUFBPUE9PS05OTk5OTk5PTUpNTkpHTkdOTk1NTU1JRUVFTExMTExNS0dHREREQERIREtES0tHQ0NDSkpKSkpKQkFBQkBAPkBGQkVCQ0Q/QDw+PEBEQEREOjs7Pzs8Ozw8Pzs7Ozw6Pjk5OT4+Pjw8ODg4PTc5NDk3PTk5ODo4NzU3Nzk3Ozg6MDY0NjQ3MTc1OzY2NjYzMDA1LzUzOTM2LjQwMDA1LzUzOTQ0NDQuLi4tKC0uMy40LDIuKi4zLTMuKy4yLSwsKSksJiwpLCwsJCorKCsrJSsrKCsqJSQnIyMjIyMmKiokIiIlJSYiIx4jIiIiIiIiIiIiISIkIiQiHx4gICAbIBshICAeIBoaGhoeHh4eHR8aHR4ZGRkZHxkZGRkeHhMTExMaHRoXEh0YHBcXFxcXHRcXFxcXFxcXFxcXFxcXFxYWGhURERYWHBYWEREVFRAQEBAVFRUPDw8PExMTExUVGxUVExMTExMTExMTExMTExMT",0.775,3]])
-function trainedShoots(geometry,material){
+function* trainedShoots(geometry,material){
  const count=(3*36+(winding.length-3)*24)*31+4*15*14+15*15
  const canopy=new T.InstancedMesh(geometry,material,count)
- const rng=generator(101328),ax=V(0,1,0),set=new T.Object3D(),color=new T.Color()
+ const rng=generator(101328),origin=V(),matrix=shootMatrix(),color=new T.Color()
  let k=0
  // 断面の位相から波の稜線を測る。3番目の手前側は粗い集計をIMG_9155の2段で補う。
  const slopes=[9.625,10.375,-tau/.552],phi=[-2.36,-3.10,2.218-.04*tau/.552]
  let tree=0
  for(const [x,z,top,s,start=.808]of winding){
+  yield
   const slices=tree<3?36:24
   const grid=atob(s)
   // 不可視部の支持軸は描画近似。すべての枝元を軸上に置く。
@@ -1063,11 +1198,7 @@ function trainedShoots(geometry,material){
    const r=(a+(b-a)*u)*.004*(.967+.059*rng())*(1.-(tree===2?.60:.49)*groove)
    const h=tree<3?.023+.154*rng():Math.min(t-(tree>8?.632:tree>6?.436:.679),.023+.154*rng())
    const v=V(r*cos(angle),h,r*sin(angle))
-   set.position.set(x,t-h,z)
-   set.scale.set(1.63,v.length(),1.63)
-   set.quaternion.setFromUnitVectors(ax,v.normalize());set.rotateY(rng()*tau)
-   set.updateMatrix()
-   canopy.setMatrixAt(k,set.matrix)
+   canopy.setMatrixAt(k,matrix(origin.set(x,t-h,z),v,1.63,rng()*tau))
    const level=(.92+.35*rng())*(.86+.22*j/30)*(.87+.26*ridge)
    canopy.setColorAt(k++,tree>6?color.setRGB(level*1.12,level*1.08,level*.74):color.setRGB(level*2.68,level*1.96,level*.83))
   }
@@ -1079,12 +1210,7 @@ function trainedShoots(geometry,material){
  function twig(u,w,y){
   const h=Math.min(y-.449,.031+.111*rng())
   const d=V(c*u-s*w,h,s*u+c*w)
-  set.position.set(x,y-h,z)
-  set.scale.set(1.55,d.length(),1.55)
-  set.quaternion.setFromUnitVectors(ax,d.normalize())
-  set.rotateY(tau*rng())
-  set.updateMatrix()
-  canopy.setMatrixAt(k,set.matrix)
+  canopy.setMatrixAt(k,matrix(origin.set(x,y-h,z),d,1.55,tau*rng()))
   const tint=(.55+.51*y)*(.81+.33*rng())
   canopy.setColorAt(k++,color.setRGB(1.34*tint,1.08*tint,.7*tint))
  }
@@ -1120,16 +1246,13 @@ function boxShoots(material,trained=false){
  if(trained)return m.geometry()
  const data=shrubs.map(([,,x,z,b])=>[x,z,atob(b)])
  const obj=new T.InstancedMesh(m.geometry(),material,data.reduce((q,v)=>q+v[2].length/3,0))
- const v=V(0,1,0),set=new T.Object3D(),color=new T.Color()
+ const origin=V(),matrix=shootMatrix(),color=new T.Color()
  let i=0
  for(const [x,z,s] of data){
-  set.position.set(x,.725,z)
+  origin.set(x,.725,z)
   for(let k=0;k<s.length;k+=3){
    const d=V((s.charCodeAt(k)<<24>>24)*.004,s.charCodeAt(k+2)*.004+.00815,(s.charCodeAt(k+1)<<24>>24)*.004)
-   set.scale.set(1,d.length(),1)
-   set.quaternion.setFromUnitVectors(v,d.normalize())
-   set.rotateY(tau*rng());set.updateMatrix()
-   obj.setMatrixAt(i,set.matrix)
+   obj.setMatrixAt(i,matrix(origin,d,1,tau*rng()))
    const t=(.8+.32*rng())*(.8+.28*d.y)
    obj.setColorAt(i++,color.setRGB(t,t,t))
   }
@@ -1138,7 +1261,7 @@ function boxShoots(material,trained=false){
 }
 // 887-1 の西角の細い黄緑の葉。4つの実測範囲。外へ垂れる部分と笠木の間隔を確保。
 function flowingGrass(material){
- const m=group(),{pt,tri,quad}=m,rng=generator(9788)
+ const m=fixedGroup(5512,13992,4752),{pt,tri,quad}=m,rng=generator(9788)
  const edge=[[-200.460205,95.938957],[-201.587677,95.705772],[-201.840225,96.927994],[-200.712753,97.161179]]
  for(const [X,Z,w,h,k,j]of lowerData){
   if(k!==2||j!==9)continue

@@ -73,7 +73,13 @@ export function roadway(group,light){
      const strip=(geom,k,l,r,h=0,t=h)=>geom.face(k,a(l,h),b(l,h),b(r,t),a(r,t))
      const line=(q,w=.145)=>strip(base,white,q-w/2,q+w/2,.005)
      const [l,r]=edge
-     strip(base,ka,l,r)
+     // カーブと勾配が重なる所で、全幅を斜めに結ぶ面に白線が沈まないようにする。
+     if(ramp&&Math.abs(a(0)[1]-b(0)[1])>.08){
+       strip(base,ka,l,-1.78)
+       strip(base,ka,-1.78,1.79)
+       strip(base,ka,1.79,5.21)
+       strip(base,ka,5.21,r)
+     }else strip(base,ka,l,r)
      if(!ramp&&s<23)continue
      line(l+.38);line(r-.38)
      if(ramp){
@@ -152,10 +158,18 @@ export function roadway(group,light){
    }
    if(!ramp){
      guide(metal)
-     // 第2北端の入出庫部。既存平面の境界 x=-197.63 まで。
+     // 第2北端。西広場は district の回転のみなので、接する2点の局所Xだけ W の倍率を除く。
      const point=(x,z)=>{const [a,b]=W(x,z);return [a,.017,b]}
+     const [ox,oz]=W(0,0),[ux,uz]=W(1,0),dx=ux-ox,dz=uz-oz
+     const plazaX=Math.fround(-197.63)/Math.hypot(dx,dz)
+     const plaza=z=>{
+       const [x,b]=W(plazaX,z),Z=Math.fround(b)
+       // 単精度で刻みの粗い世界Zを先に確定し、広場の辺に沿ってXを求める。
+       return [x-(Z-b)*dz/dx,.017,Z]
+     }
      base.face(ka,point(-224.2,749.9),point(-212.7,749.9),point(-210,781),point(-224.2,781))
-     base.face(ka,point(-224.2,781),point(-197.63,781),point(-197.63,810),point(-216,810),point(-224.2,800))
+     // 新設路の始端は yumeshima-road.js の north[0] と同じ2点で固定。
+     base.face(ka,point(-224.2,781),plaza(781),plaza(810),point(-203.63,810),point(-216,810),point(-224.2,800))
    }
    const label=ramp?'夢洲南高架橋':'観光外周道路から第2北端へ'
    base.finish(group,light,label+'・舗装')
@@ -195,7 +209,6 @@ export function closure(group,light,p){
  const length=end-start
  box(arm,(length-.092)*.5,0,0,length+.092,.103,.073,yellow)
  box(arm,.079,0,0,.308,.136,.092,0x5b6067)
- box(arm,length,0,0,.04,.106,.078,0xe5ae12)
  const beam=arm.finish(root,light,'黄色い遮断棒',true)
  beam.position.set(start,y,-.205)
  // 不透明な車と遮断棒にだけ、前フレームを残さないための印を付ける。

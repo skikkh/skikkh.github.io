@@ -4,7 +4,7 @@ const $=q=>document.querySelector(q)
 const hours=h=>Math.max(4,Math.min(21,Math.round(h*4)/4))
 export function skyClock(world,nav,message){
   const sun=$('#daylight'),dream=$('#dream'),popup=$('#weather'),bar=$('#hour'),run=$('#sundown')
-  let realUntil=0
+  let realUntil=0,pendingPlay=false
   let ticket=0,hour=12,wet=false,magic=false,flowing=false,count=0
   const limit=Number(bar.max),secondsPerHour=38
   const preset=[]
@@ -32,18 +32,25 @@ export function skyClock(world,nav,message){
   }
   async function change(h=hour,r=wet,m=false,play=false,dawn=false){
     const token=++ticket
+    const toggle=magic!==m,keepDawn=realUntil>0&&!dawn&&!toggle&&h===hour
+    // 空の読込中に天気を続けて選んでも、直前の再生指定を引き継ぐ。
+    pendingPlay=keepDawn&&play
     flowing=false
     try{
-      const toggle=magic!==m
       await world.light.setTime(h,r,m,play)
       if(token!==ticket)return
-      hour=h;wet=r;magic=m;flowing=play&&hour<limit&&!magic;count=0
-      realUntil=dawn?hour+189/3600:0
+      hour=h;wet=r;magic=m;flowing=play&&hour<limit&&!magic
+      // 天気だけの変更と同時刻からの再開では、開門演出の終点と未反映の秒数を保つ。
+      if(!keepDawn){
+        count=0
+        realUntil=dawn?hour+189/3600:0
+      }
       if(toggle&&!document.body.dataset.act&&nav.spot.index===0&&nav.focus.mode==='air'&&!nav.moved){
         nav.place(m?{...nav.spot,p:[233,134,640],t:[10,111,-20],fov:51}:savedHome)
       }
       paint();display()
     }catch(e){if(token===ticket)message('空の読み込みに失敗しました。もう一度お試しください。');console.error(e)}
+    finally{if(token===ticket)pendingPlay=false}
   }
   const savedHome=nav.spot
   for(const [h,name] of phases){
@@ -58,7 +65,7 @@ export function skyClock(world,nav,message){
     count+=dt
     if(count<.045)return
     hour=Math.min(realUntil||limit,hour+count/(realUntil?3600:secondsPerHour))
-    if(realUntil&&hour>=realUntil){realUntil=0;flowing=false}
+    if(realUntil&&realUntil-hour<1e-10){hour=realUntil;realUntil=0;flowing=false}
     count=0
     world.light.sunlightAt(hour,wet)
     if(hour>=limit)flowing=false
@@ -96,8 +103,8 @@ export function skyClock(world,nav,message){
   }
   $('#weatherClose').onclick=close
   bar.oninput=()=>change(+bar.value)
-  $('#dry').onclick=()=>change(hour,false,magic,flowing)
-  $('#rain').onclick=()=>change(hour,true,magic,flowing)
+  $('#dry').onclick=()=>change(hour,false,magic,flowing||pendingPlay)
+  $('#rain').onclick=()=>change(hour,true,magic,flowing||pendingPlay)
   run.onclick=()=>{
     if(flowing){
       flowing=false

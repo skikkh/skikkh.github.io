@@ -11,11 +11,11 @@ const port=['大阪港','おおさかこう','Osakako','大阪港','오사카코
 const departure=['warn','shut','closing','leaving','locked']
 function live(mesh,fps,draw){
  const map=mesh.material.map,canvas=map.image,p=pen(canvas.getContext('2d'))
- let last=''
+ let last=-1,lastMode
  return function update(t,s,mode){
-   const stamp=Math.floor(t*fps)+'/'+mode
-   if(stamp===last)return
-   last=stamp
+   const stamp=Math.floor(t*fps)
+   if(stamp===last&&mode===lastMode)return
+   last=stamp;lastMode=mode
    draw(p.rect,p.text,t,s,mode,p)
    map.needsUpdate=true
  }
@@ -49,8 +49,10 @@ export function boards(root,middle,upper,id){
      }
    }
    const mesh=root.screen((id?'コスモスクエア':'夢洲')+'発車標'+number,768,id?390:224,places,.98)
+   const info=mesh.material.map.userData??={}
    const show=live(mesh,12,(rect,text,t,s,mode,p)=>{
      const language=1+Math.floor(t/3)%4,active=side===(id?1:-1)
+     info.mode=mode;info.language=language
      const warn=mode==='発車',invert=warn&&Math.floor(t*1.4)%2,y=id?74:0
      rect(0,0,768,id?390:224,black)
      if(id){
@@ -93,7 +95,6 @@ export function boards(root,middle,upper,id){
      const late=!id&&hour>=21.5&&hour<21+31/60
      const mode=warn?'発車':late?'夜の実例':'通常'
      show(t,s,mode)
-     mesh.material.map.userData={mode,language:1+Math.floor(t/3)%4}
    })
  }
  // コンコース右壁。5月14日映像の色の遷移を採り、広告素材・出演者は使用しない。

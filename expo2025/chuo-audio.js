@@ -17,6 +17,10 @@ const legacy=[
 export function onboardAudio(s,caption,clips=null){
  let spoken=null,cue=-1,level=0,rolling=null,ac=null,out=null
  let voice=null,controller=null,line=null,requested=false,pending=-1
+ function releasePhrase(){
+   spoken.onend=spoken.onerror=null
+   spoken=null
+ }
  function cancel(){
    pending=-1
    if(line){
@@ -25,8 +29,7 @@ export function onboardAudio(s,caption,clips=null){
      line.node.disconnect();line.gain.disconnect();line=null
    }
    if(!spoken)return
-   spoken.onend=spoken.onerror=null
-   spoken=null
+   releasePhrase()
    try{globalThis.speechSynthesis?.cancel()}catch{}
  }
  function announce(text){
@@ -40,16 +43,20 @@ export function onboardAudio(s,caption,clips=null){
      const phrase=new globalThis.SpeechSynthesisUtterance(text.replaceAll('夢洲','ゆめしま'))
      phrase.lang='ja-JP';phrase.voice=v
      phrase.rate=.98;phrase.volume=Math.min(.94,level)
-     phrase.onend=phrase.onerror=()=>{if(phrase===spoken)spoken=null}
+     phrase.onend=phrase.onerror=()=>{if(phrase===spoken)releasePhrase()}
      spoken=phrase;service.speak(phrase)
-   }catch{spoken=null}
+   }catch{if(spoken)releasePhrase()}
  }
- function play(i){
-   if(!level||!ac||ac.state!=='running'||i<0||i!==cue||s.phase!=='run'||!s.inside||globalThis.document?.hidden)return
-   const [station,start,until,pos,length,text]=schedule[i]
-   if(s.station!==station||s.elapsed>=until||s.elapsed-start>1.8)return
-   if(!voice&&controller){pending=i;return}
+ function inRange([station,start,until]){
+   return s.station===station&&s.elapsed>=start&&s.elapsed<until
+ }
+ function play(){
+   if(pending<0||controller)return
+   const i=pending
    pending=-1
+   if(!level||!ac||ac.state!=='running'||i!==cue||s.phase!=='run'||!s.inside||globalThis.document?.hidden)return
+   const [,start,,pos,length,text]=schedule[i]
+   if(!inRange(schedule[i])||s.elapsed-start>1.8)return
    if(!voice){announce(text);return}
    const node=ac.createBufferSource(),gain=ac.createGain()
    node.buffer=voice;gain.gain.value=.83
@@ -71,7 +78,7 @@ export function onboardAudio(s,caption,clips=null){
     }).catch(()=>{}).finally(()=>{
       if(controller!==request)return
       controller=null
-      if(pending>=0)play(pending)
+      play()
     })
  }
  function update(){
@@ -81,27 +88,33 @@ export function onboardAudio(s,caption,clips=null){
      if(i>=0&&cue!==i){cue=i;caption?.(legacy[i][0],7200)}
      return
    }
-   const i=schedule.findIndex(([a,b,c])=>s.station===a&&s.elapsed>=b&&s.elapsed<c)
+   const i=schedule.findIndex(inRange)
    if(i===cue)return
    cancel();cue=i
    if(i<0)return
    const a=schedule[i]
+   // 同じコマの消音・音量を受け取ってから一度だけ開始する。
+   pending=i
    caption?.(a[5],Math.round(a[4]*1000)+650)
-   play(i)
  }
  function sound(ctx,bus,value=0){
    const near=s.inside||s.level===0&&!s.ramp&&s.z*s.side>2.5
    const active=ctx&&value>0&&ctx.state==='running'&&!globalThis.document?.hidden&&near&&
      ['run','opening','closing','leaving','locked','stop','warn','shut','ready','arrived'].includes(s.phase)
    if(!active||ac&&ac!==ctx){
+     const next=pending
      level=0;cancel();rolling?.stop();rolling=null
      if(controller){controller.abort();controller=null;requested=false}
      ac=null;out=null
      if(!active)return
+     pending=next
    }
    level=value;ac=ctx;out=bus
+   // 早送り後に描画より先に音声だけが更新されても、前の放送を残さない。
+   if((spoken||line||pending>=0)&&(s.phase!=='run'||!s.inside||!inRange(schedule[cue])))cancel()
    if(!rolling)rolling=railAudio(ctx,bus)
    load(ctx)
+   play()
    rolling.set(s,!!spoken||!!line,clips)
  }
  return {update,sound,stop(){sound(null,null,0);voice=null;requested=false}}

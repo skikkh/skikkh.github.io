@@ -5,15 +5,36 @@ import {hallCounter,trimHallCounter} from './hall-counter.js'
 import {utilityParts} from './utility-parts.js'
 
 function build(parts,material,id) {
-  const pos=[],color=[],indices=[],uv=[]
-  const push=(a,b,c,d,rgb,emission=0)=>{
-    const n=pos.length/3
-    for(const p of [a,b,c,d]){
-      pos.push(...p)
-      color.push(((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255)
-      uv.push(emission,0)
+  // 梁は6面、折板は1山3面。円柱の上蓋だけ独立した三角形になる。
+  let quads=0,caps=0
+  for(const p of parts){
+    switch(p[0]){
+      case 0:quads+=6;break
+      case 1:quads++;break
+      case 2:quads+=p[7];if(p[8]!==null)caps+=p[7];break
+      case 3:quads+=3*p[8];break
+      case 4:quads+=24*p[4].length;break
+      case 5:quads+=18+(p[4]<0?4:p[4]>0?10:0);break
+      case 6:quads+=8*(p[2].length-1);break
     }
-    indices.push(n,n+1,n+2,n,n+2,n+3)
+  }
+  const count=quads*4+caps*3
+  const pos=new T.Float32BufferAttribute(count*3,3)
+  const color=new T.Float32BufferAttribute(count*3,3)
+  const uv=new T.Float32BufferAttribute(count*2,2)
+  const Index=count>65535?T.Uint32BufferAttribute:T.Uint16BufferAttribute
+  const index=new Index(quads*6+caps*3,1),indices=index.array
+  let vertex=0,offset=0
+  const point=(p,rgb,emission)=>{
+    pos.setXYZ(vertex,p[0],p[1],p[2])
+    color.setXYZ(vertex,((rgb>>16)&255)/255,((rgb>>8)&255)/255,(rgb&255)/255)
+    uv.setXY(vertex++,emission,0)
+  }
+  const push=(a,b,c,d,rgb,emission=0)=>{
+    const n=vertex
+    point(a,rgb,emission);point(b,rgb,emission);point(c,rgb,emission);point(d,rgb,emission)
+    indices[offset++]=n;indices[offset++]=n+1;indices[offset++]=n+2
+    indices[offset++]=n;indices[offset++]=n+2;indices[offset++]=n+3
   }
   const plus=(a,u,s=1)=>a.map((v,k)=>v+u[k]*s)
   const v3=a=>new T.Vector3(...a)
@@ -44,13 +65,9 @@ function build(parts,material,id) {
         const a=ring(k,y0),b=ring(k,y1),d=ring(k+1,y1),e=ring(k+1,y0)
         push(a,b,d,e,c)
         if(cap!==null){
-          const j=pos.length/3
-          pos.push(x,y1,z,...d,...b)
-          for(let t=0;t<3;t++){
-            color.push((cap>>16)/255,((cap>>8)&255)/255,(cap&255)/255)
-            uv.push(0,0)
-          }
-          indices.push(j,j+1,j+2)
+          const j=vertex
+          point([x,y1,z],cap,0);point(d,cap,0);point(b,cap,0)
+          indices[offset++]=j;indices[offset++]=j+1;indices[offset++]=j+2
         }
       }
     }
@@ -122,9 +139,12 @@ function build(parts,material,id) {
       }
     }
   }
+  if(vertex!==count||offset!==indices.length)throw new Error('設備・交通の面数が不一致 '+id)
   const g=new T.BufferGeometry()
-  for(const [key,array,size] of [['position',pos,3],['color',color,3],['uv',uv,2]])g.setAttribute(key,new T.Float32BufferAttribute(array,size))
-  g.setIndex(indices)
+  g.setAttribute('position',pos)
+  g.setAttribute('color',color)
+  g.setAttribute('uv',uv)
+  g.setIndex(index)
   g.computeVertexNormals()
   g.computeBoundingSphere()
   const obj=new T.Mesh(g,material)
@@ -165,8 +185,10 @@ export function surveyedUtilities(scene,light,byGroup){
       if(key==='55')hall=trimHallCounter(meshes)
       if(items.has(key))return
       const list=[]
-      for(let [i,parts] of data){
+      for(const row of data){
+        const i=row[0]
         if(key==='24'&&(i===149||i===151))continue
+        let parts=i===224?null:row[1]
         // 東案内所の窓・入口・文字はservice-info-east.js。ここには帯と屋根だけを残す。
         if(i===99)parts=parts.filter(q=>q.slice(2,q[0]?6:4).every(p=>p[1]>4.2))
         const obj=i===224?hallCounter(light,mat):build(parts,i===102?eastLowLight(light):i===101?northSteel(light):i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)

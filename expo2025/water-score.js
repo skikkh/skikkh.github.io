@@ -13,6 +13,7 @@ import {applyWave} from './wave-points.js'
 import {applyCrests,applyLift} from './jet-crest.js'
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
+import {discardBuffer} from './static-memory.js'
 import {redTide} from './red-tide.js'
 import {nozzles} from './basin-layout.js'
 
@@ -28,8 +29,11 @@ export async function waterScore(){
   const owned=[]
   const raster=(w,h)=>{const t=image(w,h);owned.push(t);return t}
   function dispose(surface){
+    surface.releaseTraces?.()
     for(const key of ['a','b'])if(owned.includes(surface[key].value))surface[key].value=null
     for(const t of owned)t.dispose()
+    // この公演だけが展開した測光記録。噴射と共有する補正表や取得元の圧縮データには触れない。
+    for(const raw of [buf,pulses,wash,sections,spots,redData,clockData,ledData,glintData])discardBuffer(raw)
   }
   const [buf,pulses,wash,sections,spots,redData,clockData,ledData,glintData]=await Promise.all([unpack('tide'),unpack('pulse-water'),unpack('screen-light'),unpack('section-runs'),unpack('fan-points'),unpack('red-tide'),unpack('lamp-clock'),unpack('led-core'),unpack('fixed-glints')])
   const separate=reflectedFans()
@@ -43,7 +47,7 @@ export async function waterScore(){
   const [n,jets,w,h]=new Uint32Array(buf,0,4)
   if(projection.length!==n*96||n!==6941||jets!==nozzles.length||w!==132||h!==76)throw Error('水上舞台の測定点数')
   const bands=Object.create(null),rows=5*jets
-  const profile=raster(jets,6)
+  const profile=raster(jets,6),rgba=new Uint32Array(profile.image.data.buffer)
   const offsets=new Uint32Array(buf,16,n+1),stride=4*jets
   const emit=raster(jets,1),points=new Uint8Array(spots)
   if(points.length!==581*stride)throw Error('光の扇の点灯位置')
@@ -83,7 +87,7 @@ export async function waterScore(){
     last[k]=i;frames[k].needsUpdate=true
     return frames[k]
   }
-  let stamp=-1
+  let stamp=-1,previous=NaN,previousSurface,previousCurves,previousLamps,previousUniforms
   function update(t,uniforms,surface,ignition,curves){
     const f=Math.max(0,Math.min(n-1,t*5)),i=Math.min(n-2,Math.floor(f)),u=f-i
     const power=uniforms.eventColor.value
@@ -121,6 +125,8 @@ export async function waterScore(){
         t>=50&&t<105||t>=940&&t<1010?foreground.measuredAt:null
       for(let p=0,channel=0;p<rows*4;p+=4,channel++){
         const v=left[channel],z=right[channel]
+        // 両端で重みのない断面は全成分がゼロ。前の時刻の補正もここで消す。
+        if(!((v|z)>>>12)){rgba[channel]=0;continue}
         const a=(v>>>12)*(1-u),b=(z>>>12)*u
         dst[p]=((v&63)*a+(z&63)*b)*(17/63)+.5
         dst[p+1]=(((v>>>6)&63)*a+((z>>>6)&63)*b)*(17/63)+.5
@@ -143,6 +149,9 @@ export async function waterScore(){
     const a=illuminated.image.data
     for(let k=0;k<stride;k+=4){r+=a[k];g+=a[k+1];b+=a[k+2]}
     power.set(r,g,b).multiplyScalar(1/(255*jets))
+    // eventColor は他の演目も使う。水幕専用の補間と再転送だけ同じ時刻・同じ出力先で省く。
+    if(t===previous&&surface===previousSurface&&curves===previousCurves&&
+      surface.lamps===previousLamps&&uniforms===previousUniforms)return
     // 各柱を高さ方向に6区画、上梁を水平方向に5区画に分けて露出を戻す。
     const channel=k=>Math.pow((lights[165*i+k]*(1-u)+lights[165*i+k+165]*u)/255,.89)*1.108
     for(let j=0;j<17;j++){
@@ -182,6 +191,8 @@ export async function waterScore(){
     }
     surface.a.value=read(i);surface.b.value=read(i+1);surface.u.value=u
     linked.update(curves,i,u,surface)
+    previous=t;previousSurface=surface;previousCurves=curves
+    previousLamps=surface.lamps;previousUniforms=uniforms
   }
   return {illuminated,profile,emit,update,ledCore:direct.texture,dispose}
 }

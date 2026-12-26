@@ -1,5 +1,6 @@
 import {inochiHaze,inochiGlare} from './inochi.js'
 import {hazePass} from './haze.js'
+import {modelSignal} from './resources.js'
 import * as T from './lib/three.module.min.js'
 /* 深度から接地影を求め、逆光と焦点の処理を最後に合成する。 */
 export function finish(renderer,camera,light,mobile,film){
@@ -39,6 +40,14 @@ export function finish(renderer,camera,light,mobile,film){
   // 8標本で各軸の8区間を一巡。連続する二点は中心を挟む。
   const offsets=[-1,-3,1,3,5,-7,-5,7,-7,-1,7,1,-3,5,3,-5]
   let phase=0,weight=0,temporal=false,centerX=0,centerY=0,previousSun=-9,lastFocal=0,lastOffsetX=0,lastOffsetY=0,rest=0
+  let keepHistoryUntil=0
+  // 同寸法の復帰では resize が呼ばれない。露出と描画先を保ち、古い画面だけ混ぜない。
+  const page=renderer.domElement?.ownerDocument
+  if(page&&!film){
+    const reset=()=>{weight=0}
+    page.addEventListener('visibilitychange',reset,{signal:modelSignal})
+    page.defaultView?.addEventListener('pageshow',e=>{if(e.persisted)reset()},{signal:modelSignal})
+  }
   function begin(action,low,newReflection){
     uniforms.taxiMotion.value=light.taxiMotion?1:0
     const lines=!film&&!action&&uniforms.lens.value<.001
@@ -362,6 +371,7 @@ export function finish(renderer,camera,light,mobile,film){
   function resize(w,h){
     if(rt.width===w&&rt.height===h&&uniforms.size.value.x===w&&uniforms.size.value.y===h)return
     weight=0
+    keepHistoryUntil=0
     for(const target of history)target.setSize(w,h)
     rt.setSize(w,h)
     highlights.forEach((target,i)=>target.setSize(Math.max(1,Math.ceil(w/(2**(i+1)))),Math.max(1,Math.ceil(h/(2**(i+1))))))
@@ -400,6 +410,12 @@ export function finish(renderer,camera,light,mobile,film){
       renderer.setRenderTarget(null)
       renderer.render(present,cam)
       weight=Math.min(weight+1,8)
+      keepHistoryUntil=now+.5
+    }else if(keepHistoryUntil&&now>=keepHistoryUntil){
+      // 短い切替では再利用。歩行などで履歴が不要になったら等倍の2面だけ返す。
+      present.material.uniforms.completed.value=null
+      for(const target of history)target.dispose()
+      keepHistoryUntil=0
     }
   }
   // 最初の実描画の途中で色・深度・露出のプログラムを順に待たない。

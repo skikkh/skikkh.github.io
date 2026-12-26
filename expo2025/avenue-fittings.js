@@ -3,7 +3,6 @@ import {westPlazaGuide} from './west-plaza-guide.js'
 import {mapPanelFocus} from './map-panel-focus.js'
 import {seatWood,stockMesh} from './seat-rows.js'
 import {westGatePage} from './ring-directory.js'
-import {fixedPrint} from './static-memory.js'
 import {moverRoute,moverSideSheet,rangePrint} from './east-plaza-posts.js'
 import {observedTerminal} from './guide-display.js'
 import * as T from './lib/three.module.min.js'
@@ -95,8 +94,25 @@ function windPlazaDirections(ratio,mobile){
  return a
 }
 
+// このファイルで作る印刷面は転送後の原画を再利用しない。携帯の fixedPrint と同じく、
+// PCでも全ミップの転送後に作画領域だけを返す。解像度を変える時は別の原画を作る。
+function releasePaper(tex){
+ tex.onUpdate=null
+ tex.image.width=tex.image.height=1
+}
+function focusMap(focus,panel,w,h,draw,max=1024){
+ const tex=panel.material.uniforms.tex.value
+ focus.add(panel,scale=>{
+   const canvas=document.createElement('canvas')
+   canvas.width=Math.round(scale*w);canvas.height=Math.round(scale*h)
+   draw(canvas.getContext('2d',{alpha:false}))
+   tex.onUpdate=releasePaper
+   return canvas
+ },max)
+}
+
 // 平面の印刷だけを初回の近景表示時に作図する。深度パスでは生成しない。
-function face(S,light,name,geometry,width,height,draw,fixed=false){
+function face(S,light,name,geometry,width,height,draw){
  const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
  mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2
  const panel=new T.Mesh(geometry,mat)
@@ -106,7 +122,7 @@ function face(S,light,name,geometry,width,height,draw,fixed=false){
    const paper=document.createElement('canvas')
    paper.width=width;paper.height=height
    draw(paper.getContext('2d',{alpha:false}))
-   tex.image=paper;if(fixed)fixedPrint(tex);tex.anisotropy=2;tex.needsUpdate=true
+   tex.image=paper;tex.onUpdate=releasePaper;tex.anisotropy=2;tex.needsUpdate=true
  }
  S.near.add(panel)
  return panel
@@ -143,6 +159,44 @@ function moverBoardWest(ratio,mobile,which,turn){
  moverRoute(p,which,which?'#286ca9':'#77a847')
  return a
 }
+
+// 地図移動では遠景の描画を経ず、乗場の原寸面が転送先に残る。
+// outer-walk の区画更新で、すぐ戻る場合の猶予を過ぎた原寸面だけを返す。
+function moverFocus(){
+ const pages=new Set()
+ let until=0
+ return {pages,update(_eye,visible){
+   if(visible){until=0;return}
+   if(!pages.size)return
+   const now=performance.now()
+   if(!until)until=now+12000
+   if(now<until)return
+   for(const release of pages)release()
+   pages.clear();until=0
+ }}
+}
+function moverPrint(near,panel,tex,draw){
+ const {pages}=near.userData.westGuideFocus??=moverFocus()
+ const keep=14
+ let restore=false
+ function release(){
+   set(0,false)
+   panel.visible=true // 次の onBeforeRender で解像度を決める。区画自体は非表示。
+   restore=true
+ }
+ const set=rangePrint(tex,panel,k=>{
+   const paper=draw(k)
+   if(k===1)pages.add(release)
+   else pages.delete(release)
+   tex.onUpdate=releasePaper
+   return paper
+ },9,keep)
+ return distance=>{
+   // 解放前が原寸なら再訪時も9〜14mの区間で原寸を保つ。
+   set(restore&&distance<keep*keep?0:distance,true)
+   restore=false
+ }
+}
 function printMoverWest(S,light,name,w,h,position,yaw,draw){
  const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
  const mobile=innerWidth<800||navigator.maxTouchPoints>1
@@ -150,12 +204,12 @@ function printMoverWest(S,light,name,w,h,position,yaw,draw){
  mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2
  const panel=new T.Mesh(new T.PlaneGeometry(w,h),mat)
  panel.name=name;panel.position.copy(position);panel.rotation.y=yaw
- const set=rangePrint(tex,panel,k=>draw(k,mobile),9,14),paint=panel.onBeforeRender
+ const set=moverPrint(S.near,panel,tex,k=>draw(k,mobile)),paint=panel.onBeforeRender
  const here=new T.Vector3(),eye=new T.Vector3()
  panel.onBeforeRender=function(r,s,c,g,m){
   if(m!==mat)return
   const distance=here.setFromMatrixPosition(this.matrixWorld).distanceToSquared(eye.setFromMatrixPosition(c.matrixWorld))
-  set(distance,true);paint(r,s,c,g,m)
+  set(distance);paint(r,s,c,g,m)
  }
  S.near.add(panel)
  return panel
@@ -559,12 +613,12 @@ function applyNorthTerminalSheet(S,light,mesh,grey,blue,sx,sy){
  mat.side=T.FrontSide;mat.polygonOffset=true;mat.polygonOffsetFactor=-1;mat.polygonOffsetUnits=-2
  const panel=new T.Mesh(mesh,mat)
  panel.name='西ゲート北・乗場案内'
- const set=rangePrint(tex,panel,k=>northTerminalSheet(k,mobile),9,14),paint=panel.onBeforeRender
+ const set=moverPrint(S.near,panel,tex,k=>northTerminalSheet(k,mobile)),paint=panel.onBeforeRender
  const here=grey.p(0,0,1.6),eye=new T.Vector3()
  panel.onBeforeRender=function(r,s,c,g,m){
   if(m!==mat)return
   const distance=here.distanceToSquared(eye.setFromMatrixPosition(c.matrixWorld))
-  set(distance,true);paint(r,s,c,g,m)
+  set(distance);paint(r,s,c,g,m)
  }
  const front=new T.PlaneGeometry(140*sx,231*sy)
  const texCoord=front.attributes.uv
@@ -730,26 +784,18 @@ function westPanel(S,light){
 function westGateSigns(S,light){
  const focus=mapPanelFocus(globalThis.matchMedia?.('(max-width: 800px), (pointer: coarse)')?.matches)
  S.near.userData.westGuideFocus=focus
- function focusMap(panel,w,h,draw){
-   focus.add(panel,scale=>{
-     const canvas=document.createElement('canvas')
-     canvas.width=Math.round(scale*w);canvas.height=Math.round(scale*h)
-     draw(canvas.getContext('2d',{alpha:false}))
-     return canvas
-   })
- }
  for(const [x,z,a,k,sign] of [[-600.791,-240.955,.581,'奥',1],[-592.432,-234.784,2.231,'手前',-1]]){
    const {box,p,occlude,stop}=frame(S,x,z,a)
    box(0,.15,0,1.62,.3,.815,0x414351)
    box(0,1.347,0,1.756,2.08,.904,white)
    for(const y of [.309,2.389])box(0,y,0,1.766,.024,.914,iron)
    for(const i of [-1,1])for(const j of [-1,1])box(.871*i,1.347,.445*j,.02,2.06,.021,iron)
-   const front=face(S,light,'西門・地図'+k,new T.PlaneGeometry(1.717,2.044),896,1024,c=>westGatePage(c,k),true)
+   const front=face(S,light,'西門・地図'+k,new T.PlaneGeometry(1.717,2.044),896,1024,c=>westGatePage(c,k))
    front.position.copy(p(0,-.455,1.347));front.rotation.y=Math.PI-a
-   const info=face(S,light,'西門・案内記号'+k,new T.PlaneGeometry(.865,2.044),352,816,c=>westGatePage(c,'短辺'),true)
+   const info=face(S,light,'西門・案内記号'+k,new T.PlaneGeometry(.865,2.044),352,816,c=>westGatePage(c,'短辺'))
    info.position.copy(p(.881*sign,0,1.347));info.rotation.y=sign*Math.PI/2-a
-   focusMap(front,896,1024,c=>westGatePage(c,k))
-   focusMap(info,448,1024,c=>westGatePage(c,'短辺'))
+   focusMap(focus,front,896,1024,c=>westGatePage(c,k))
+   focusMap(focus,info,448,1024,c=>westGatePage(c,'短辺'))
    stop(-.426,0,.426,0,.452);occlude(0,0,1.64,.83)
  }
  // 同日の測量には残らない手前の仮設札。957-0の四隅と反対の脚で推定。
@@ -774,7 +820,7 @@ function westGateSigns(S,light){
    c.fillStyle='#32749e';c.fillRect(5,139,230,16)
    c.fillStyle='#e5e7ec';c.fillRect(83,174,145,142)
    c.fillStyle='#d0d5df';c.fillRect(83,174,145,17)
- },true)
+ })
  f.position.copy(p(0,b*(1-.758/h)+.013,.758));f.rotation.set(-tilt,-a,0,'YXZ')
  stop(-.092,0,.092,0,.313);occlude(0,0,.45,.25)
 }
@@ -804,14 +850,9 @@ function westGuide(S,light,gate){
      arrow(59,62,-Math.PI/2);badge(64,159,84,green,'L')
      rule(538);arrow(63,613,Math.PI);badge(65,700,181,blue,'W')
      rule(840);arrow(383,893,0);badge(288,977,137,blue,'W')
- },true)
+ })
  f.position.copy(p(0,-.243,y));f.rotation.y=Math.PI-a
- if(gate)S.near.userData.westGuideFocus.add(f,scale=>{
-   const canvas=document.createElement('canvas')
-   canvas.width=Math.round(1120*scale);canvas.height=Math.round(3072*scale)
-   westPlazaGuide(canvas.getContext('2d',{alpha:false}))
-   return canvas
- },3072)
+ if(gate)focusMap(S.near.userData.westGuideFocus,f,1120,3072,westPlazaGuide,3072)
 }
 
 
@@ -826,16 +867,11 @@ function westRingPost(S,light){
  for(const u of [-1,1])for(const v of [-1,1])box(.572*u,y,.231*v,.023,h-base,.023,iron)
  occlude(0,0,wide,depth);stop(-.346,0,.346,0,.238)
  const draw=c=>westPlazaGuide(c,westRingGuide)
- const f=face(S,light,'西・大屋根外の三段案内',new T.PlaneGeometry(1.12,3.55),184,584,draw,true)
+ const f=face(S,light,'西・大屋根外の三段案内',new T.PlaneGeometry(1.12,3.55),184,584,draw)
  f.position.copy(p(0,.240,y));f.rotation.y=-a
  const focus=mapPanelFocus(globalThis.matchMedia?.('(max-width: 800px), (pointer: coarse)')?.matches)
  S.near.userData.westGuideFocus=focus
- focus.add(f,scale=>{
-   const canvas=document.createElement('canvas')
-   canvas.width=Math.round(968*scale);canvas.height=Math.round(3072*scale)
-   draw(canvas.getContext('2d',{alpha:false}))
-   return canvas
- },3072)
+ focusMap(focus,f,968,3072,draw,3072)
 }
 
 // 951-0の正面と951-1の斜め。一般施設207のガラス面の位置に合わせる。
@@ -937,7 +973,7 @@ function westShopWindow(S,light){
      }
      c.restore()
    }
- },true)
+ })
  const windowAds=()=>{
  const xyz=[],uv=[],indices=[]
  // 949〜952。窓下・欄間・縦長を分け、間のガラスと扉を残す。
@@ -1054,7 +1090,7 @@ function westShopWindow(S,light){
      }
      c.restore()
    }
- },true)
+ })
  }
  windowAds()
 }

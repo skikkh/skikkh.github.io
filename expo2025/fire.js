@@ -1,5 +1,6 @@
 import * as T from './lib/three.module.min.js'
 import {fireLights} from './fire-lights.js'
+import {discardBuffer} from './static-memory.js'
 
 // 直前と現在の観測値を、それぞれのカメラから投影する。
 // 幅は光点の半値半径を基準に、画素より小さな光もサブピクセルで連続に描く。
@@ -117,21 +118,43 @@ export async function fireworks(light,pixel){
     vertexShader,fragmentShader,uniforms:{pixelHeight:pixel},
     depthWrite:false,transparent:true,blending:T.AdditiveBlending
   }))
+  mesh.visible=false
   mesh.frustumCulled=false;mesh.renderOrder=14;group.add(mesh)
   const lightSum=new T.Vector3()
-  let last=-1
+  // 転送後に Three.js が範囲リストを空にする。先頭からの1区間ずつを繰り返し使う。
+  const lightRange={start:0,count:0},axisRange={start:0,count:0}
+  function dirty(attribute,range,count){
+    attribute.clearUpdateRanges()
+    range.count=count
+    attribute.updateRanges.push(range)
+    attribute.needsUpdate=true
+  }
+  let last,retired=false
+  // performance.js は再訪猶予の後、親から外し、形状、材質の順で破棄する。
+  // 非表示や形状のGPU側だけの解放では、再生用の配列を手放さない。
+  function retire(){
+    if(group.parent)return
+    mesh.material.removeEventListener('dispose',retire)
+    retired=true
+    mesh.visible=false
+    geo.instanceCount=0
+    score.dispose()
+    discardBuffer(data.buffer)
+    discardBuffer(arcs.array.buffer)
+  }
+  mesh.material.addEventListener('dispose',retire)
   function update(time){
-    if(last!==time){
-      last=time
+    if(retired)return
+    // sample と同じマイクロ秒単位。停止中は反射色だけを戻す。
+    const tick=Math.round(time*1e6)
+    if(last!==tick){
+      last=tick
       const count=score.sample(time,data,arcs.array)
       geo.instanceCount=count
-      stream.clearUpdateRanges()
+      mesh.visible=count>0
       if(count){
-        arcs.clearUpdateRanges()
-        arcs.addUpdateRange(0,count*4)
-        arcs.needsUpdate=true
-        stream.addUpdateRange(0,count*score.stride)
-        stream.needsUpdate=true
+        dirty(arcs,axisRange,count*4)
+        dirty(stream,lightRange,count*score.stride)
       }
       // 波間や会場への反射色は同時刻に見えている光で集計。停止・逆送りも同じ値。
       let r=0,green=0,b=0

@@ -3,14 +3,22 @@ import {icon} from './icons.js'
 import {recording} from './recordings.js'
 let loadingApi
 function youtube(){
-  if(window.YT?.Player)return Promise.resolve(window.YT)
   if(!loadingApi)loadingApi=new Promise((resolve,reject)=>{
     const script=document.createElement('script')
-    const timer=setTimeout(()=>{script.remove();reject(Error('timeout'))},14000)
-    window.onYouTubeIframeAPIReady=()=>{clearTimeout(timer);resolve(window.YT)}
+    const previous=window.onYouTubeIframeAPIReady
+    function finish(reason){
+      clearTimeout(timer)
+      script.onerror=null
+      if(window.onYouTubeIframeAPIReady===ready)window.onYouTubeIframeAPIReady=previous
+      if(reason){script.remove();reject(Error(reason))}
+      else resolve(window.YT)
+    }
+    const ready=()=>finish(window.YT?.Player?null:'script')
+    const timer=setTimeout(()=>finish('timeout'),14000)
+    window.onYouTubeIframeAPIReady=ready
     script.src='https://www.youtube.com/iframe_api'
-    script.onerror=()=>{clearTimeout(timer);script.remove();reject(Error('script'))}
-    document.head.append(script)
+    script.onerror=()=>finish('script')
+    try{document.head.append(script)}catch{finish('script')}
   }).catch(err=>{loadingApi=null;throw err})
   return loadingApi
 }
@@ -19,6 +27,28 @@ export function player(){
   const panel=$('#audio'),container=$('#embed'),link=$('#ytLink'),status=$('#syncState')
   let record=null
   let yt=null,token=0,seen=false,drive=false,failed=false,started=false,onChange,video=''
+  // API の読み込みは共有し、閉じた映像の open は返答を待たずに終える。
+  let connecting=false,waiting=null,readyTimer=0
+  function apiReady(api){
+    connecting=false
+    waiting?.(api)
+    waiting=null
+  }
+  function waitForApi(){
+    if(window.YT?.Player)return window.YT
+    if(!connecting){
+      connecting=true
+      youtube().then(apiReady,()=>apiReady(null))
+    }
+    return new Promise(resolve=>{waiting=resolve})
+  }
+  function releaseVideo(){
+    clearTimeout(readyTimer)
+    const active=yt
+    yt=null
+    try{active?.destroy()}catch{}
+    container.replaceChildren()
+  }
   // アオの映像同期だけに使用。古いプレーヤーの返答は token で破棄する。
   let follow=false,pending=null,requestedRate=1,requestedPlay=true
   function sendSeek(){
@@ -211,8 +241,10 @@ export function player(){
   })
   function close(){
     token++
+    waiting?.(null);waiting=null
     const last=record
-    record=null;last?.release()
+    record=null
+    try{last?.release()}catch{}
     panel.hidden=true
     finishGrip();reset();compact(false)
     $('#switchTune').hidden=true;status.hidden=false
@@ -220,17 +252,18 @@ export function player(){
     drive=false;seen=false;failed=false;started=false
     follow=false;pending=null;requestedRate=1;requestedPlay=true
     panel.classList.remove('apple','library','expanded','single','video');link.textContent='YouTube で開く ↗'
-    const active=yt
-    yt=null;onChange=null
-    try{active?.destroy()}catch{}
-    container.replaceChildren()
+    onChange=null
+    releaseVideo()
     if(last)document.dispatchEvent(new Event('recordingchange'))
     status.textContent=''
     $('#sync').setAttribute('aria-pressed','false')
     $('#music').setAttribute('aria-pressed','false')
   }
-  function error(){
+  function error(discard=false){
+    if(failed)return
+    clearTimeout(readyTimer)
     drive=false;failed=true;seen=false
+    if(discard)releaseVideo()
     status.dataset.error='1'
     status.textContent='外部で再生できます'
     $('#sync').setAttribute('aria-pressed','false')
@@ -303,15 +336,17 @@ export function player(){
     const el=document.createElement('div')
     container.append(el)
     try{
-      const api=await youtube()
+      const api=await waitForApi()
       if(seq!==token)return
+      if(!api)return error(true)
       const [width,height]=videoBox()
       yt=new api.Player(el,{
         width,height,videoId:id,
         playerVars:{start:Math.floor(start),controls:1,playsinline:1,autoplay:1,origin:location.origin,rel:0},
         events:{
           onReady:e=>{
-            if(seq!==token||failed)return
+            if(seq!==token||failed||seen)return
+            clearTimeout(readyTimer)
             seen=true;reshape()
             status.textContent='映像の再生ボタンを押してください'
             if(follow){
@@ -321,7 +356,7 @@ export function player(){
             }
             e.target.playVideo()
           },
-          onAutoplayBlocked:()=>{if(seq===token)status.textContent='映像の再生ボタンを押してください'},
+          onAutoplayBlocked:()=>{if(seq===token&&!failed)status.textContent='映像の再生ボタンを押してください'},
           onError:()=>{if(seq===token)error()},
           onStateChange:e=>{
             if(seq!==token||failed)return
@@ -335,8 +370,11 @@ export function player(){
       })
       const iframe=yt.getIframe()
       iframe.title=name
-      setTimeout(()=>{if(seq===token&&!seen&&!failed)error()},16000)
-    }catch{if(seq===token)error()}
+      if(!seen&&!failed)readyTimer=setTimeout(()=>{
+        if(seq!==token||seen||failed)return
+        error(true)
+      },16000)
+    }catch{if(seq===token)error(true)}
   }
   function dismiss(){
     if(panel.hidden)return
@@ -356,10 +394,12 @@ export function player(){
     get record(){return record},get visible(){return !panel.hidden},get driving(){return drive},
     time(){
       if(!drive||!seen||!yt?.getCurrentTime||!started&&!follow)return null
-      const t=yt.getCurrentTime()
-      if(!Number.isFinite(t))return null
-      const state=yt.getPlayerState()
-      return follow?followTime(t,state):state>=0?t:null
+      try{
+        const t=yt.getCurrentTime()
+        if(!Number.isFinite(t))return null
+        const state=yt.getPlayerState()
+        return follow?followTime(t,state):state>=0?t:null
+      }catch{error();return null}
     },
     seek(t){
       if(!drive)return

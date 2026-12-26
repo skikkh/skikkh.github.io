@@ -91,7 +91,14 @@ export function cockpit({board,back,turn,zoom,change,door,replay,signal}){
   const keys=new Set(),holds=new Map()
   let drag=null,thumb=null,x=0,y=0,active=false
   const padEnd=()=>{thumb=null;x=y=0;knob.style.transform='none'}
-  function clear(){drag=null;keys.clear();holds.clear();padEnd()}
+  function release(id){
+    if(id!=null&&screen.hasPointerCapture(id))screen.releasePointerCapture(id)
+  }
+  function clear(){
+    release(drag?.id);release(thumb)
+    for(const id of holds.keys())release(id)
+    drag=null;keys.clear();holds.clear();padEnd()
+  }
   function enter(){
     button.hidden=true
     document.getElementById('weatherClose')?.click()
@@ -107,7 +114,7 @@ export function cockpit({board,back,turn,zoom,change,door,replay,signal}){
     black.hidden=true
     document.body.classList.remove('vtol')
     active=false
-    document.getElementById('scene').focus({preventScroll:true})
+    document.getElementById('scene')?.focus({preventScroll:true})
   }
   find('.vtGo').onclick=()=>board('flight')
   find('.vtInspect').onclick=()=>board('inspect')
@@ -153,19 +160,21 @@ export function cockpit({board,back,turn,zoom,change,door,replay,signal}){
   find('.vtBar button').onclick=back
   function move(e){
     const rect=stick.getBoundingClientRect(),r=rect.width*.32
+    if(!r){release(thumb);padEnd();return}
     const dx=e.clientX-rect.left-rect.width/2,dy=e.clientY-rect.top-rect.height/2
     const length=Math.max(r,Math.hypot(dx,dy))
     x=dx/length;y=-dy/length
     knob.style.transform='translate('+x*r+'px,'+-y*r+'px)'
   }
   screen.onpointerdown=e=>{
-    if(e.button!==0)return
+    if(!active||e.button!==0)return
     const b=e.target.closest('button')
     if(b&&!b.closest('.vtLift'))return
     if(b)holds.set(e.pointerId,b===find('.vtLift button')?1:-1)
     else if(stick.contains(e.target)){
       if(thumb!==null)return
       thumb=e.pointerId;move(e)
+      if(thumb===null)return
     }else if(!drag)drag={id:e.pointerId,x:e.clientX,y:e.clientY}
     else return
     screen.setPointerCapture(e.pointerId)
@@ -183,12 +192,15 @@ export function cockpit({board,back,turn,zoom,change,door,replay,signal}){
   }
   const controls=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyE','KeyQ','ShiftLeft','ShiftRight','KeyH','Escape'])
   function handle(e){
-    if(!active||e.metaKey||e.altKey||e.ctrlKey||!controls.has(e.code))return
-    if(e.target.matches('input,select')&&e.code!=='Escape')return
+    if(!active||!controls.has(e.code))return
+    // 時刻欄にフォーカスを移したり修飾キーを押したりしても、離した操作は必ず解除する。
+    if(e.type==='keyup')keys.delete(e.code)
+    if(e.metaKey||e.altKey||e.ctrlKey)return
+    if(e.target.matches?.('input,select')&&e.code!=='Escape')return
     e.stopImmediatePropagation()
     e.preventDefault()
-    if(e.type==='keyup')keys.delete(e.code)
-    else if(e.code==='Escape')back()
+    if(e.type==='keyup')return
+    if(e.code==='Escape')back()
     else keys.add(e.code)
   }
   for(const type of ['keydown','keyup'])window.addEventListener(type,handle,{capture:true,signal})

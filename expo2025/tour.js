@@ -486,7 +486,8 @@ export function controls(world,canvas,ui){
   }
   loop.onclick=startLap
   forward.onclick=()=>drive(assist?'':'forward')
-  const paceMenu=walkPace(document.getElementById('walk'),pace,n=>{rate=n})
+  const walkButton=document.getElementById('walk')
+  const paceMenu=walkPace(walkButton,pace,n=>{rate=n})
   lapPos.oninput=()=>{
     turn=Number(lapPos.value)*L*.001
     guided();view={...aim,base:aim.base.clone()}
@@ -763,15 +764,38 @@ export function controls(world,canvas,ui){
   }
   function stop(){
     metro.stop()
-    paceMenu.close()
     drive('')
-    keys.clear();touches.clear()
+    clearInput()
+  }
+  function clearInput(){
+    keys.clear()
+    cancelGestures()
+    resetStick()
+  }
+  function clearLook(){
+    for(const id of touches.keys())if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id)
+    touches.clear()
+    pan=0;lastTap=-Infinity
+  }
+  function resetStick(){
+    padPointer=null
     stick.x=stick.y=0
     ui.knob.style.transform='none'
   }
   function place(spot,snap=true){
     metro.close()
     setRide(null)
+    // 芝庭と出口の案内だけ、従来の着地点から同じ方向を見る。元の案内と館の入口は書き換えない。
+    if(spot.mode==='walk'&&spot.p===spot.street?.[0]){
+      const [x,y,z]=spot.p
+      const garden=spot.code==='E07'&&x===441.4221425&&y===.945&&z===-20.6173811
+      const exit=spot.code==='P09'&&x===177.5421&&y===1.67&&z===-77.69505
+      if(garden||exit){
+        const p=garden?[442.0821425,y,z]:[177.05543798036,y,-77.249224834]
+        const t=[spot.t[0]+(p[0]-x),spot.t[1],spot.t[2]+(p[2]-z)]
+        spot={...spot,p,t,street:[p,t]}
+      }
+    }
     stop();point=spot;moved=false
     world.halls.focus(spot.mode==='walk'?spot.code:null,spot.p)
     travel=0;distance.textContent='0 m'
@@ -802,12 +826,16 @@ export function controls(world,canvas,ui){
     if(snap)view={...aim,base:aim.base.clone()}
     ui.spot(spot)
   }
-  function land(x,z,which=point){
+  function land(x,z,selection){
     if(Math.hypot(x,z)>306.9&&Math.hypot(x,z)<338.2&&nav.height(x,z)>11){
       const a=Math.atan2(z,x)
       place({...spots[2],p:[310.5*Math.cos(a),14.2,310.5*Math.sin(a)],t:[310.5*Math.cos(a+.13),14.9,310.5*Math.sin(a+.13)]})
       return
     }
+    // 上空で選んだ座標には元の施設の入口や館内情報を引き継がない。「歩く」は現在の行先を使う。
+    const which=selection?.mode==='air'
+      ?{name:selection.name,zone:selection.zone,index:-1,mark:[x,0,z]}
+      :selection??point
     if(which.street&&which.mode!=='walk'){
       const [p,t]=which.street
       place({...which,p,t,mode:'walk',fov:61})
@@ -842,7 +870,10 @@ export function controls(world,canvas,ui){
   function step(dx,dz){
     const a=aim.base
     if(aim.mode==='air'){
-      a.x=clamp(a.x+dx,-970,800);a.z=clamp(a.z+dz,-819,600);return
+      // 地図などから範囲外で始まった軸は、外向きだけ止めて入力分ずつ戻れるようにする。
+      a.x=clamp(a.x+dx,Math.min(-970,a.x),Math.max(800,a.x))
+      a.z=clamp(a.z+dz,Math.min(-819,a.z),Math.max(600,a.z))
+      return
     }
     if(!walking())return
     const valid=(x,z)=>{
@@ -994,8 +1025,9 @@ export function controls(world,canvas,ui){
   for(let evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>touches.delete(e.pointerId))
   canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(clamp(e.deltaY*(e.deltaMode? .033:e.ctrlKey?.009:.00132),-.35,.35))},{passive:false})
   const pad=ui.knob.parentElement
+  let padPointer=null
   function tilt(e){
-    if(!pad.hasPointerCapture(e.pointerId))return
+    if(e.pointerId!==padPointer||!pad.hasPointerCapture(e.pointerId))return
     const b=pad.getBoundingClientRect()
     const x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2
     const l=b.width*.32,r=Math.max(l,Math.hypot(x,y))
@@ -1003,9 +1035,55 @@ export function controls(world,canvas,ui){
     ui.knob.style.transform='translate('+stick.x*l+'px,'+stick.y*l+'px)'
     ui.engaged()
   }
-  pad.onpointerdown=e=>{drive('');pad.setPointerCapture(e.pointerId);tilt(e)}
+  pad.onpointerdown=e=>{drive('');pad.setPointerCapture(e.pointerId);padPointer=e.pointerId;tilt(e)}
   pad.onpointermove=tilt
-  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=()=>{stick.x=stick.y=0;ui.knob.style.transform='none'}
+  pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
+    if(e.pointerId===padPointer)resetStick()
+  }
+  function cancelGestures(){
+    paceMenu.close()
+    clearLook()
+  }
+  // 指が全部離れたときは、pointercancel が欠けても歩行・長押しと視点を一緒に戻す。
+  addEventListener('touchcancel',e=>{
+    if(!e.touches?.length)cancelGestures()
+  },{capture:true,passive:true})
+  // 一部の指だけ取り消されたら、別の操作を続けられるよう対象の捕捉だけを取り消す。
+  // Touch.identifier と pointerId は同じとは限らない。各操作が受け付けた ID を使う。
+  for(const control of [pad,walkButton,document.getElementById('speedRange')]){
+    let captured=null,finger=null
+    control.addEventListener('pointerdown',e=>{
+      if(e.pointerType!=='touch'||!control.hasPointerCapture(e.pointerId))return
+      if(captured!==null&&captured!==e.pointerId&&control.hasPointerCapture(captured))return
+      captured=e.pointerId;finger=null
+    })
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])control.addEventListener(type,e=>{
+      if(e.pointerId===captured)captured=null
+    })
+    control.addEventListener('touchstart',e=>{
+      if(captured!==null&&finger===null&&e.changedTouches?.length===1)finger=e.changedTouches[0].identifier
+    },{passive:true})
+    control.addEventListener('touchcancel',e=>{
+      if(!e.touches?.length||captured===null)return
+      if(Array.from(e.touches).some(t=>finger===null?control.contains(t.target):t.identifier===finger))return
+      const pointerId=captured
+      captured=null
+      control.dispatchEvent(new PointerEvent('pointercancel',{pointerId,pointerType:'touch'}))
+      if(control.hasPointerCapture(pointerId))control.releasePointerCapture(pointerId)
+    },{passive:true})
+  }
+  canvas.addEventListener('touchcancel',e=>{if(e.touches?.length)clearLook()},{passive:true})
+  // walkPace が resize に登録した close だけを差し替える。アドレスバーの伸縮では止めない。
+  window.removeEventListener?.('resize',paceMenu.close)
+  let inputWidth=innerWidth
+  addEventListener('resize',()=>{
+    if(inputWidth===innerWidth)return
+    inputWidth=innerWidth
+    cancelGestures()
+  })
+  addEventListener('orientationchange',clearLook)
+  window.screen?.orientation?.addEventListener?.('change',cancelGestures)
+  for(const type of ['fullscreenchange','webkitfullscreenchange'])document.addEventListener(type,cancelGestures)
   addEventListener('keydown',e=>{
     if(aim.mode==='camera'||e.metaKey||e.altKey||e.ctrlKey||document.querySelector('dialog[open]')||e.target.matches('select,input,video'))return
     if(e.code==='Escape'&&ride?.elevator){leaveLift();return}
@@ -1016,6 +1094,14 @@ export function controls(world,canvas,ui){
   })
   addEventListener('keyup',e=>keys.delete(e.code))
   addEventListener('blur',stop)
+  // 撮影が受理されてプレビューにフォーカスが移ると、パッドの解放が届かないことがある。
+  document.addEventListener('focusin',()=>{
+    if((padPointer!==null||keys.size||assist==='forward')&&document.getElementById('photoPreview')?.open)stop()
+  },true)
+  // タブ離脱時に指を離した通知が届かない場合は、復帰側でも手動入力だけを解除する。
+  document.addEventListener('visibilitychange',clearInput)
+  addEventListener('pagehide',clearInput)
+  addEventListener('pageshow',clearInput)
   const before=V(0,0,0)
   const held=(key,a)=>Number(keys.has(key)||keys.has(a))
   function tick(dt,showTime=0,venueTime=rideNow+dt){

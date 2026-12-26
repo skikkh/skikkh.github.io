@@ -19,12 +19,14 @@ export function waterSweep(data,group,bank,mobile){
     group.add(m)
     return m
   })
+  let last=NaN
   return t=>{
     const idx=t*rate-first
     const active=idx>=0&&idx<=n-1
     for(const m of banks)m.visible=active
     if(!active)return
     for(const m of banks)m.material.uniforms.thickness.value=.054
+    if(idx===last)return
     const frame=Math.min(n-2,Math.floor(idx)),u=idx-frame
     const a=(1-u)*(255/31),b=u*(255/31)
     const left=row(frame),right=row(frame+1)
@@ -36,5 +38,6 @@ export function waterSweep(data,group,bank,mobile){
       dst[p+3]=255
     }
     tex.needsUpdate=true
+    last=idx
   }
 }

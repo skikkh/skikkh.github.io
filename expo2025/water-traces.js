@@ -1,5 +1,6 @@
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
+import {discardBuffer} from './static-memory.js'
 import {angle,originX,originZ,waterY} from './basin-layout.js'
 
 // 観客側から見た黄緑の筋と青緑の弧。門前、左右の扇、上の飛沫の順。
@@ -42,7 +43,7 @@ function samples(buffer){
     tex.minFilter=tex.magFilter=T.LinearFilter
     return {out,tex,last:-1}
   })
-  return i=>{
+  function read(i){
     const b=pair[i&1]
     if(b.last===i)return b.tex
     const limit=base+offsets[i+1]
@@ -60,32 +61,45 @@ function samples(buffer){
     b.tex.needsUpdate=true
     return b.tex
   }
+  function dispose(){
+    for(const {tex} of pair)tex.dispose()
+    discardBuffer(buffer)
+  }
+  return {read,dispose}
 }
 
 // 左右の扇は噴出口からの距離、中央は梁からの落下時間で粒の流れを変える。
 // 膜の厚さと微細な乱れは近似。光跡の座標・色・時刻は補間以外で移動させない。
 function media(layers){
-  const p=[],uv=[],phase=[],idx=[]
+  const rows=25,columns=blocks.map(b=>Math.ceil(b[6]*1.2))
+  const strips=columns.reduce((sum,n)=>sum+n,0)*layers
+  const vertices=(strips+blocks.length*layers)*(rows+1)
+  const p=new Float32Array(vertices*3),uv=new Float32Array(vertices*2),phase=new Float32Array(vertices*3)
+  const idx=new Uint16Array(strips*rows*6)
+  let n=0,i=0,block=0
   for(const [w,h,x,y,u,v,size,low,high,curve,depth] of blocks){
-    const cols=Math.ceil(size*1.2),rows=25
+    const cols=columns[block++]
     for(let k=0;k<layers;k++){
       const offset=2*k/(layers-1)-1
       for(let r=0;r<=rows;r++)for(let c=0;c<=cols;c++){
         const f=c/cols,g=r/rows,a=(f-.5)*size,b=low+(high-low)*g
-        const n=p.length/3
-        p.push(u+a,b,v+curve*(2*f-1)**2+offset*depth*(.2+.8*g))
-        uv.push((x+.5+f*(w-1))/width,(y+.5+g*(h-1))/height)
+        p[3*n]=u+a;p[3*n+1]=b;p[3*n+2]=v+curve*(2*f-1)**2+offset*depth*(.2+.8*g)
+        uv[2*n]=(x+.5+f*(w-1))/width;uv[2*n+1]=(y+.5+g*(h-1))/height
         const flight=curve?Math.hypot(a,b)/18:Math.sqrt(Math.max(0,(high-b)/4.905))
-        phase.push(offset,flight,curve?1:0)
-        if(c&&r)idx.push(n-cols-2,n-cols-1,n,n,n-1,n-cols-2)
+        phase[3*n]=offset;phase[3*n+1]=flight;phase[3*n+2]=curve?1:0
+        if(c&&r){
+          idx[i++]=n-cols-2;idx[i++]=n-cols-1;idx[i++]=n
+          idx[i++]=n;idx[i++]=n-1;idx[i++]=n-cols-2
+        }
+        n++
       }
     }
   }
   const geo=new T.BufferGeometry()
-  geo.setAttribute('position',new T.Float32BufferAttribute(p,3))
-  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geo.setAttribute('phase',new T.Float32BufferAttribute(phase,3))
-  geo.setIndex(idx)
+  geo.setAttribute('position',new T.BufferAttribute(p,3))
+  geo.setAttribute('uv',new T.BufferAttribute(uv,2))
+  geo.setAttribute('phase',new T.BufferAttribute(phase,3))
+  geo.setIndex(new T.BufferAttribute(idx,1))
   return geo
 }
 const vertex=`
@@ -131,12 +145,27 @@ void main(){
 export function waterTraces(basin,surface,mobile){
   const layers=mobile?2:3,weight=surface.traceWeight
   const u={clock:{value:0},gain:{value:0},first:{value:null},second:{value:null},fraction:{value:0}}
-  let frame,mesh,pending,cooldown=0
+  let frame,mesh,pending,controller,cooldown=0
+  // 公演の保持期限・別演目への移動は performance.js に従う。固定の水幕だけ次回も使う。
+  surface.releaseTraces=()=>{
+    controller?.abort()
+    controller=pending=null
+    if(mesh)mesh.visible=false
+    weight.value=0
+    u.first.value=u.second.value=null
+    frame?.dispose()
+    frame=null
+  }
   // 収録は開始位置未指定で全素材を待ち、通常再生はこの場面の36秒前から準備。
   function prepare(t=start){
     if(frame||t<start-36||t>end||performance.now()<cooldown)return
-    return pending??=unpack('traces').then(data=>{
+    if(pending)return pending
+    controller=new AbortController()
+    const {signal}=controller
+    return pending=unpack('traces',signal).then(data=>{
+      if(signal.aborted)return
       frame=samples(data)
+      if(mesh)return
       const material=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,
         forceSinglePass:true,blending:T.AdditiveBlending,uniforms:u,vertexShader:vertex,fragmentShader:fragment})
       mesh=new T.Mesh(media(layers),material)
@@ -147,10 +176,14 @@ export function waterTraces(basin,surface,mobile){
       mesh.visible=false
       basin.add(mesh)
     }).catch(error=>{
+      if(signal.aborted)return
       // 追加測光を取得できない場合にも旧来の散乱光と他の演出を残す。
-      pending=null
+      frame?.dispose()
+      frame=null
       cooldown=performance.now()+8000
       console.warn('水幕の光跡は再読込待ちです',error)
+    }).finally(()=>{
+      if(!signal.aborted)controller=pending=null
     })
   }
   function update(t){
@@ -159,8 +192,8 @@ export function waterTraces(basin,surface,mobile){
     mesh.visible=t>start&&t<end
     if(!mesh.visible)return
     const s=(t-start)*fps,i=Math.floor(s)
-    u.first.value=frame(i)
-    u.second.value=frame(Math.min(count-1,i+1))
+    u.first.value=frame.read(i)
+    u.second.value=frame.read(Math.min(count-1,i+1))
     u.fraction.value=s-i
     u.clock.value=t-start
     weight.value=T.MathUtils.smoothstep(t,start,start+.37)*(1-T.MathUtils.smoothstep(t,end-.26,end))

@@ -4,7 +4,7 @@ import {releaseChildren,visitStart,recordVisit,watchVisit} from './detail-assets
 import {iceBlock} from './cool-spot-interior.js'
 import {discardBuffer} from './static-memory.js'
 import {volumeTexture} from './volume-layers.js'
-import {readModel,modelTexture,calm,hurry} from './resources.js'
+import {readModel,modelTexture,modelSignal,calm,hurry} from './resources.js'
 import {heightBlocks} from './height-blocks.js'
 import {relief} from './relief.js'
 import * as T from './lib/three.module.min.js'
@@ -19,15 +19,20 @@ export function resolution(mode,parallel=false){
   bitmaps=parallel&&mode==='desktop'&&typeof createImageBitmap==='function'
 }
 export async function voxel(name,w,h,d){
-  let data
-  if(name==='bounce'){
-    const [day,night]=await Promise.all([unpack(name),unpack('lamplight')])
-    data=new Uint8Array(day.byteLength+night.byteLength)
-    data.set(new Uint8Array(day));data.set(new Uint8Array(night),day.byteLength)
-    discardBuffer(day);discardBuffer(night)
-  }else data=new Uint8Array(await unpack(name))
   const rgba=['cloud','bounce'].includes(name)
-  if(data.length!==w*h*d*(rgba?4:1))throw Error(name)
+  const length=w*h*d*(rgba?4:1)
+  let data
+  // 複数の照明を並行取得する。応答を待つ間は展開用の領域を予約しない。
+  const fill=(file,start=0,end=length)=>readModel(path+file+'.dat','gzip',undefined,()=>{
+    data??=new Uint8Array(length)
+    return data.subarray(start,end)
+  })
+  if(name==='bounce'){
+    // 間接光16層と夜光8層。別々の範囲へ直接展開し、結合用の複製を作らない。
+    const split=length/3*2
+    await Promise.all([fill(name,0,split),fill('lamplight',split)])
+  }else await fill(name)
+  if(data?.length!==length)throw Error(name)
   const t=volumeTexture(data,w,h,d)
   t.format=rgba?T.RGBAFormat:T.RedFormat
   t.minFilter=t.magFilter=T.LinearFilter
@@ -38,6 +43,8 @@ export async function voxel(name,w,h,d){
 }
 // 画像は区画ごとに取得。携帯では長辺1024の外壁を選び、展開を直列化する。
 const fixedSurfaces=new Set(['stoneNormal','woodNormal','hinoki_planks','concrete_pavement_02','grass_ground','wear','brocade'])
+// 原寸で届いても WebGL への転送後は同じ Texture を読むだけの画像。PC の復号方式は変えない。
+const fixedImages=new Set(['island','sky1','japan-letter','japan-plant-letter','gate-gloss'])
 let decodeQueue=Promise.resolve()
 function check(signal){
   if(signal?.aborted)throw new DOMException('表示範囲の外です','AbortError')
@@ -64,7 +71,7 @@ async function decode(blob,name,signal,t){
   try{
     t.image=await new T.ImageLoader().loadAsync(url)
     t.needsUpdate=true
-    if(signal?.aborted){t.image.removeAttribute('src');t.dispose();check(signal)}
+    check(signal)
     const limit=device==='mobile'?(/^(2-|3-)/.test(name)?1024:2048):device==='desktop'?3072:8192
     const ratio=limit/Math.max(t.image.width,t.image.height)
     if(ratio<1){
@@ -85,6 +92,15 @@ async function decode(blob,name,signal,t){
       }
       t.image=c
     }
+    if(device!=='film'&&fixedImages.has(name)&&!t.onUpdate){
+      const image=t.image,source=t.source
+      t.onUpdate=()=>{
+        // 領域確保だけの通知では待つ。複製で Source の更新回数が増えた場合や差し替え時は残す。
+        if(source.dataReady===false)return
+        t.onUpdate=null
+        if(t.source===source&&t.image===image&&source.version===t.version&&image.src===url)image.removeAttribute('src')
+      }
+    }
     if(device==='mobile'&&(/^[23]-/.test(name)||fixedSurfaces.has(name))&&!t.onUpdate){
       // 固定の外壁・舗装・木目などはGPU転送が完了した時点でデコーダーの画像を解放する。
       t.onUpdate=()=>{
@@ -102,14 +118,14 @@ function releaseImage(t){
   t.onUpdate=null
   t.dispose()
 }
-async function loadTexture(name,repeat,signal,upload,t=new T.Texture()){
+async function loadTexture(name,repeat,signal=modelSignal,upload,t=new T.Texture()){
   const file=modelTexture(name+'.webp',device==='mobile')
   const blob=await readModel(file,'blob',signal)
   check(signal)
   const prepare=async()=>{
     check(signal)
-    await decode(blob,name,signal,t)
     try{
+      await decode(blob,name,signal,t)
       managed.add(t)
       t.flipY=false
       t.anisotropy=repeat?8:4
@@ -129,11 +145,16 @@ async function loadTexture(name,repeat,signal,upload,t=new T.Texture()){
 const managed=new WeakSet()
 const cache=new Map()
 export function texture(name,repeat=false,signal,upload){
+  if(signal?.aborted||modelSignal.aborted)return Promise.reject(new DOMException('画像の取得を中断しました','AbortError'))
   if(held.has(name))hurry()
   if(!cache.has(name)){
     const request=loadTexture(name,repeat,signal,upload)
-    request.catch(()=>{if(cache.get(name)===request)cache.delete(name)})
     cache.set(name,request)
+    // 中止直後の再訪が、失敗通知を待っている前回の要求に合流しないようにする。
+    const cancel=()=>releaseTexture(name,request)
+    const done=()=>signal?.removeEventListener('abort',cancel)
+    signal?.addEventListener('abort',cancel,{once:true})
+    request.then(done,()=>{done();if(cache.get(name)===request)cache.delete(name)})
   }
   return cache.get(name)
 }
@@ -156,12 +177,21 @@ export async function settleTextures(){
 }
 const text=new TextDecoder()
 let facadeTable
+// 復帰は別ページ。通常の先読み終了では画像や歩行中の外壁を解放しない。
+modelSignal.addEventListener('abort',()=>{
+  held.clear()
+  facadeTable=null
+  for(const name of cache.keys())releaseTexture(name)
+},{once:true})
 async function facades(){
   const data=await unpack('facades'),n=new DataView(data).getUint32(0,true)
   return {data,start:n+4,parts:JSON.parse(text.decode(new Uint8Array(data,4,n)))}
 }
 export async function loadMeshes(name,material,signal,upload){
-  const [raw,info]=await Promise.all([unpack(name,signal),name==='timber'?null:(facadeTable??=facades())]),data=new DataView(raw)
+  const [raw,info]=await Promise.all([
+    unpack(name,signal),
+    name==='timber'?null:(facadeTable??=facades().catch(error=>{facadeTable=null;throw error}))
+  ]),data=new DataView(raw)
   let i=0
   const uint=()=>{i+=4;return data.getUint32(i-4,true)}
   const float=()=>{i+=4;return data.getFloat32(i-4,true)}

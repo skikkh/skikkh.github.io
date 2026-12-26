@@ -8,7 +8,11 @@ const clock=t=>pad(t/60)+':'+pad(t%60)
 export function shows(world,nav,player,ui){
   const bar=$('#time'),pause=$('#pause'),chapter=$('#chapter')
   const sheet=$('#scenes'),rows=$('#sceneRows')
+  // 一覧は直前の公演の一組だけ。画像の取得に失敗した場合は次の入場で作り直す。
+  let listed=null,pauseIcon
   function populate(){
+    if(listed===act)return
+    listed=act
     $('#actIcon').replaceChildren(icon(({day:'fountain',night:'rainbow',fire:'fire',drone:'drone'})[active]))
     $('#actName').textContent=act.label
     $('#sceneKicker').textContent=act.label
@@ -18,13 +22,20 @@ export function shows(world,nav,player,ui){
       const b=document.createElement('button'),art=new Image(),n=document.createElement('small'),label=document.createElement('strong'),start=document.createElement('time')
       art.alt='';art.loading='lazy';art.width=112;art.height=63
       art.src=asset('views/'+active+'-'+time+'.webp')
-      art.addEventListener('error',()=>{art.hidden=true})
+      art.addEventListener('error',()=>{art.hidden=true;if(art.isConnected)listed=null})
       n.textContent=pad(index+1)
       label.textContent=name;start.textContent=clock(time)
       b.append(n,art,label,start,icon('play'))
       b.onclick=()=>{seek(time);sheet.close()}
       rows.append(b)
     })
+    const marks=$('#marks')
+    marks.replaceChildren()
+    for(const [s] of act.cues){
+      if(!s)continue
+      const mark=document.createElement('i')
+      mark.style.left=s/act.duration*100+'%';marks.append(mark)
+    }
   }
   function openChapters(){
     if(!active)return
@@ -43,9 +54,12 @@ export function shows(world,nav,player,ui){
   })
   let active=null,act=null,pos=0,running=false,speed=1,angle=0,stamp=0,requested=0
   let chapterIndex=-1,sec=-1,holdUntil=0
+  const fountain=()=>active==='night'||active==='day'
   function run(on){
-    if(on&&pos>=act.duration-.01&&!(active==='night'&&player.driving))seek(0)
+    if(on&&pos>=act.duration-.01&&!(fountain()&&player.driving))seek(0)
     running=on
+    if(pauseIcon===on)return
+    pauseIcon=on
     pause.replaceChildren(icon(on?'pause':'play'))
     pause.setAttribute('aria-label',on?'一時停止':'再生')
     pause.title=on?'一時停止':'再生'
@@ -59,24 +73,28 @@ export function shows(world,nav,player,ui){
   function progress(){
     if(sec!==Math.floor(pos)){
       sec=Math.floor(pos)
-      $('#now').textContent=clock(pos)
-      if(player.driving||active==='night'&&player.visible)player.watchAt(pos)
+      const label=clock(pos)
+      $('#now').textContent=label
+      bar.setAttribute('aria-valuetext',label)
+      if(player.driving||fountain()&&player.visible&&$('#audio').classList.contains('video'))player.watchAt(pos)
     }
     bar.style.setProperty('--value',pos/act.duration*100+'%')
     bar.value=pos
-    bar.setAttribute('aria-valuetext',clock(pos))
     const i=act.cues.findLastIndex(c=>pos>=c[0])
     if(i!==chapterIndex&&i>=0){
+      if(chapterIndex<0){
+        for(const row of rows.children)row.setAttribute('aria-current','false')
+      }else rows.children[chapterIndex].setAttribute('aria-current','false')
+      rows.children[i].setAttribute('aria-current','true')
       chapterIndex=i
       $('#actNumber').textContent=pad(i+1)
       $('#chapterName').textContent=act.cues[i][1]
-      for(let j=0;j<rows.children.length;j++)rows.children[j].setAttribute('aria-current',String(j===i))
     }
   }
   function seek(t){
     pos=Math.max(0,Math.min(act.duration,t))
     player.seek(pos)
-    holdUntil=active==='night'?0:performance.now()+450
+    holdUntil=fountain()?0:performance.now()+450
     progress()
   }
   let selecting=false
@@ -119,13 +137,7 @@ export function shows(world,nav,player,ui){
     $('#length').textContent=clock(act.duration)
     videoButton(false)
     bar.max=act.duration
-    const marks=$('#marks')
-    marks.replaceChildren();populate()
-    for(let [s] of act.cues){
-      if(!s)continue
-      const mark=document.createElement('i')
-      mark.style.left=s/act.duration*100+'%';marks.append(mark)
-    }
+    populate()
     rate(1);run(true);progress()
     ui.message(here?nav.spot.mode==='camera'?'カメラの向きは固定です。見えないときは「正面」へ。':'現在地から見ています。建物に隠れるときは「正面」へ。':'「現在地」やマップから好きな場所で観覧できます。',3100)
   }
@@ -133,8 +145,8 @@ export function shows(world,nav,player,ui){
     requested++
     if(!active)return
     player.close()
+    stopWatching()
     if(sheet.open)sheet.close()
-    preview=false;touch=null
     active=null;running=false
     delete document.body.dataset.act
     world.shows.play(null)
@@ -143,7 +155,7 @@ export function shows(world,nav,player,ui){
   }
   function step(dt){
     if(!active)return 0
-    if(preview)return pos
+    if(drag||suspended)return pos
     if(player.driving){
       const t=player.time()
       if(t!==null&&performance.now()>holdUntil)pos=Math.min(act.duration,Math.max(0,t))
@@ -165,26 +177,73 @@ export function shows(world,nav,player,ui){
     b.setAttribute('aria-label',open?'YouTubeの映像と音声を閉じる':'映像同期（YouTubeの映像と音声）')
     b.title=open?'YouTubeの映像と音声を閉じる':'YouTubeの映像と音声に3Dを合わせる'
   }
+  // app.js が描画を止める間は同期映像も止める。地図と非表示の両方が解けてから戻す。
+  let unwatch=null,suspended=false,resume=false
+  function stopWatching(){
+    unwatch?.()
+    unwatch=null
+    suspended=resume=false
+    commit()
+  }
+  function endSync(error=false){
+    stopWatching()
+    videoButton(error)
+    run(pos<act.duration)
+  }
+  function watchPlayback(){
+    const panels=[...document.querySelectorAll('#guide,#broadcast,#film,#notes,#soundtrack')]
+    const controller=new AbortController(),options={signal:controller.signal}
+    let away=false
+    function check(){
+      if(!player.driving){endSync();return}
+      commit()
+      const blocked=away||document.hidden||panels.some(p=>p.open)
+      if(blocked===suspended)return
+      suspended=blocked
+      if(blocked){
+        resume=running
+        run(false)
+        player.play(false)
+      }else if(resume){
+        resume=false
+        player.play(true)
+      }
+    }
+    const observer=new MutationObserver(check)
+    for(const panel of panels)observer.observe(panel,{attributeFilter:['open']})
+    // アプリから直接 player.close() した場合は closed 通知がない。
+    observer.observe($('#audio'),{attributeFilter:['hidden']})
+    document.addEventListener('visibilitychange',check,options)
+    addEventListener('pagehide',()=>{away=true;check()},options)
+    addEventListener('pageshow',()=>{away=false;check()},options)
+    if(active==='night'){
+      // iframe にフォーカスが移るだけでも blur は発生する。ドラッグのみ終了。
+      addEventListener('blur',commit,options)
+      addEventListener('pointerup',endDrag,options)
+      addEventListener('pointercancel',endDrag,options)
+    }
+    unwatch=()=>{controller.abort();observer.disconnect()}
+    check()
+  }
   function sync(){
     if(!active)return
-    if(player.visible){
-      player.close();videoButton(false);run(pos<act.duration);return
-    }
+    if(player.visible){player.close();endSync();return}
+    if(unwatch)stopWatching()
     if(pos>=act.duration-.01)seek(0)
     rate(1);run(false)
     videoButton(true)
     player.open(act.video,act.by,pos,{
-      followSeek:active==='night',
+      followSeek:fountain(),
       update(state){
         if(!active)return
+        if(suspended&&state==='play'){player.play(false);return}
+        if(state==='ended')resume=false
         if(state==='play')run(true)
         if(state==='pause'||state==='ended')run(false)
-        if(state==='error'||state==='closed'){
-          videoButton(state!=='closed')
-          run(pos<act.duration)
-        }
+        if(state==='error'||state==='closed')endSync(state==='error')
       }
     })
+    if(fountain()&&player.driving)watchPlayback()
   }
   function toggle(){
     if(pos>=act.duration-.01)seek(0)
@@ -198,47 +257,49 @@ export function shows(world,nav,player,ui){
   }
   $('#sync').onclick=sync
   // タッチで動かしている間は3Dを即時プレビューし、離した位置だけを送る。
-  let preview=false,touch=null,changed=false
+  let drag=null
   function scrub(t){
     pos=Math.min(act.duration,Math.max(0,t))
-    changed=true
+    drag.changed=true
     progress()
   }
   function slide(e){
-    if(!preview||touch!==e.pointerId)return
+    if(!drag?.touch||drag.id!==e.pointerId)return
     const b=bar.getBoundingClientRect()
     // つまみは現行CSSの14px。横向きに切り替えた後の幅で読み直す。
     const fraction=(e.clientX-b.left-7)/Math.max(1,b.width-14)
     scrub(Math.round(fraction*act.duration*10)/10)
   }
   function commit(){
-    if(!preview)return
-    preview=false
-    touch=null
+    if(!drag)return
+    const {id,changed}=drag
+    drag=null
+    try{if(bar.hasPointerCapture?.(id))bar.releasePointerCapture(id)}catch{ /* 画面退避で既に解放済み */ }
     if(changed&&active==='night'&&player.driving)player.seek(pos)
+  }
+  function endDrag(e){
+    if(!drag||drag.id!==e.pointerId)return
+    if(e.type==='pointerup')slide(e)
+    commit()
   }
   bar.addEventListener('pointerdown',e=>{
     if(active!=='night'||!player.driving||!e.isPrimary||e.button!==0)return
-    preview=true
-    changed=false
-    if(e.pointerType==='touch'){
+    commit()
+    drag={id:e.pointerId,touch:e.pointerType==='touch',changed:false}
+    if(drag.touch){
       // 携帯でつまみ以外を押して動かすと input が出ない場合がある。
+      try{bar.setPointerCapture(drag.id)}catch{drag=null;return}
       e.preventDefault()
-      touch=e.pointerId
-      bar.setPointerCapture(touch)
       slide(e)
     }
   })
   bar.addEventListener('pointermove',slide)
-  bar.addEventListener('pointerup',e=>{
-    if(!e.isPrimary)return
-    slide(e)
-    commit()
-  })
-  for(const type of ['pointercancel','lostpointercapture','blur'])bar.addEventListener(type,commit)
+  for(const type of ['pointerup','pointercancel','lostpointercapture'])bar.addEventListener(type,endDrag)
+  bar.addEventListener('blur',commit)
   bar.oninput=()=>{
-    if(preview){
-      if(touch===null)scrub(+bar.value)
+    if(!active)return
+    if(drag){
+      if(!drag.touch)scrub(+bar.value)
       else bar.value=pos
     }else if(active!=='night'||!player.driving||Math.abs(+bar.value-pos)>.049)seek(+bar.value)
   }

@@ -88,14 +88,32 @@ function* assemble(offset,caption,clips,samples){
  }finally{if(!whole)w.dispose()}
 }
 export const createRide=(offset,caption,clips=null,samples=0)=>complete(assemble(offset,caption,clips,samples))
-export async function prepareRide(offset,caption,clips=null,samples=0,alive=()=>true){
- const steps=assemble(offset,caption,clips,samples)
- for(;;){
-   const r=steps.next()
-   if(r.done)return r.value
-   await new Promise(next=>setTimeout(next))
-   if(!alive()){steps.return();return null}
+export async function prepareRide(offset,caption,clips=null,samples=0,alive=()=>true,signal){
+ const steps=assemble(offset,caption,clips,samples),page=signal&&globalThis.document
+ // 次のタイマーを待たず、閉じた時点で組みかけの駅・車両を解放する。
+ let timer,wake
+ function cancel(){
+   if(timer!=null)clearTimeout(timer)
+   else if(wake)page.removeEventListener('visibilitychange',wake)
+   steps.return()
+   wake?.()
  }
+ signal?.addEventListener('abort',cancel)
+ try{
+   for(;;){
+     if(signal?.aborted)return null
+     // 非表示の間は次の組立に進まず、復帰か取消のどちらかで待機を解く。
+     if(page?.hidden){
+       timer=null
+       await new Promise(next=>{wake=next;page.addEventListener('visibilitychange',next,{once:true})})
+       continue
+     }
+     const r=steps.next()
+     if(r.done)return r.value
+     await new Promise(next=>{wake=next;timer=setTimeout(next)})
+     if(!signal?.aborted&&!alive()){steps.return();return null}
+   }
+ }finally{signal?.removeEventListener('abort',cancel)}
 }
 function run(w,line,train,tubes,offset,caption,clips,samples){
  const {scene,camera,shared}=w,s=trip(offset),light=interiorLight(samples),mirror=sideGlass(w.mirror)
@@ -231,5 +249,6 @@ function run(w,line,train,tubes,offset,caption,clips,samples){
  return {tick,render,look,tap,sound:pa.sound,dispose(){pa.stop();light.dispose();mirror.dispose();w.dispose()},state:s,scene,camera,zoom:d=>{if(d)freeLook();fov=clamp(fov*Math.exp(d),35,83)},
    act,stop,
    // 初めて見せる前に、最初の位置へ置いてからプログラムだけを用意しておく。
-   async warm(renderer,aspect,hour=12){lens(aspect,hour);tick(0,0,0,0);await light.warm(renderer,scene,camera)}}
+   // 閉じた後も待機中の Promise が乗車用オブジェクトを保持しないよう、準備の結果を直接返す。
+   warm(renderer,aspect,hour=12){lens(aspect,hour);tick(0,0,0,0);return light.warm(renderer,scene,camera)}}
 }

@@ -39,6 +39,7 @@ export function flipRows(bytes,w,h){
 function trainPhoto(world,gl,ctx,w,h){
   const r=world.chuo.renderer,canvas=r.domElement
   const ow=canvas.width,oh=canvas.height,prior=r.getRenderTarget()
+  const face=r.getActiveCubeFace(),mip=r.getActiveMipmapLevel()
   try{
     r.setRenderTarget(null)
     r.setSize(w,h,false)
@@ -51,7 +52,7 @@ function trainPhoto(world,gl,ctx,w,h){
       r.setSize(ow,oh,false)
       r.setRenderTarget(null)
       world.chuo.render()
-    }finally{r.setRenderTarget(prior)}
+    }finally{r.setRenderTarget(prior,face,mip)}
   }
 }
 
@@ -60,15 +61,21 @@ function paint(world,gl,ctx,w,h){
   const {renderer:r,camera,scene,post,shows,sumitomoHall}=world
   const {cam,grade,shadow,volume,bloomPass,present,temporal,water,pixelHeight,rest}=post.photo
   const u=grade.material.uniforms,old=r.getRenderTarget(),face=r.getActiveCubeFace(),mip=r.getActiveMipmapLevel()
-  const targets=[],saved=new Map(),canvas=r.domElement,ow=canvas.width,oh=canvas.height
+  const targets=new Set(),saved=new Map(),canvas=r.domElement,ow=canvas.width,oh=canvas.height
   function replace(item,value){
     if(!saved.has(item))saved.set(item,item.value)
     item.value=value
   }
   function target(width,height,opts={}){
     const t=new WebGLRenderTarget(width,height,{depthBuffer:false,...opts})
-    targets.push(t)
+    targets.add(t)
     return t
+  }
+  function releaseTargets(keep){
+    for(const t of targets)if(t!==keep){
+      targets.delete(t)
+      t.dispose()
+    }
   }
   function bind(t){
     r.setRenderTarget(t)
@@ -109,8 +116,7 @@ function paint(world,gl,ctx,w,h){
         water(true)
         r.render(scene,camera)
       }finally{
-        water(false)
-        rest?.show()
+        try{water(false)}finally{rest?.show()}
       }
     }
     check(gl)
@@ -134,6 +140,8 @@ function paint(world,gl,ctx,w,h){
     pass(volume,fog)
     if(gl){
       pass(grade,output)
+      // 合成済み。等倍の読戻し領域を確保する前に、出力以外の撮影用描画先を手放す。
+      releaseTargets(output)
       const data=ctx.createImageData(w,h)
       const bytes=new Uint8Array(data.data.buffer)
       r.readRenderTargetPixels(output,0,0,w,h,bytes)
@@ -158,25 +166,37 @@ function paint(world,gl,ctx,w,h){
       }
     }finally{
       try{r.setRenderTarget(old,face,mip)}
-      finally{for(const t of targets)t.dispose()}
+      finally{releaseTargets()}
     }
   }
 }
 
+// toBlob は開始後に取り消せない。閉じてもコールバックか既存の期限までは次の撮影を開始しない。
+let encoding=false
+export function photoPending(){return encoding}
+
 function encode(canvas,signal,checks){
+  encoding=true
   return new Promise((resolve,reject)=>{
-    function finish(blob){
+    let done=false
+    function finish(blob,error){
+      if(done)return
+      done=true
+      encoding=false
       clearTimeout(timer)
       signal.removeEventListener('abort',cancel)
       if(blob?.size&&blob.type==='image/png')resolve(blob)
-      else reject(Error('写真を作れません'))
+      else reject(error||Error('写真を作れません'))
     }
-    const cancel=()=>finish(null)
-    const timer=setTimeout(cancel,15000)
+    const cancel=()=>reject(Error('撮影が中断されました'))
+    const timer=setTimeout(()=>finish(null),15000)
     signal.addEventListener('abort',cancel,{once:true})
     try{
-      canvas.toBlob(blob=>checks.then(errors=>finish(errors.some(Boolean)?null:blob),cancel),'image/png')
-    }catch{cancel()}
+      canvas.toBlob(blob=>{
+        if(done||signal.aborted||!blob){finish(null);return}
+        checks.then(errors=>finish(errors.some(Boolean)?null:blob),()=>finish(null))
+      },'image/png')
+    }catch(error){finish(null,error)}
   })
 }
 
@@ -204,7 +224,7 @@ export async function capturePhoto(world,{mobile,lite,limit,signal}){
   const {post}=world,r=world.chuo?.active?world.chuo.renderer:world.renderer
   const gl=r.isWebGLRenderer?r.getContext():null
   const gpu=!gl&&r.device
-  if(!gl&&!gpu||signal.aborted||gl?.isContextLost()||!post.photo)throw Error('撮影の準備中です')
+  if(encoding||!gl&&!gpu||signal.aborted||gl?.isContextLost()||!post.photo)throw Error('撮影の準備中です')
   const edge=gl?Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),
     ...gl.getParameter(gl.MAX_VIEWPORT_DIMS)):gpu.limits.maxTextureDimension2D
   const sizes=photoSizes(post.rt.width,post.rt.height,{mobile,lite,memory:navigator.deviceMemory,edge,gpu,limit})
@@ -212,7 +232,7 @@ export async function capturePhoto(world,{mobile,lite,limit,signal}){
   // 最初の await までに撮影と復帰を済ませる。後から失敗した場合は違う瞬間を撮り直さない。
   for(const [attempt,[width,height]] of sizes.entries()){
     const canvas=document.createElement('canvas')
-    let captured=false,submitted=false
+    let encoded,submitted=false
     try{
       canvas.width=width;canvas.height=height
       const ctx=canvas.getContext('2d',{willReadFrequently:true})
@@ -224,18 +244,20 @@ export async function capturePhoto(world,{mobile,lite,limit,signal}){
       submitted=true
       const checks=submit(gpu,()=>paint(world,gl,ctx,width,height))
       if(ctx.isContextLost?.()||!ctx.getImageData(0,0,1,1).data[3])throw Error('画像が空です')
-      captured=true
-      const blob=await encode(canvas,signal,checks)
+      encoded=encode(canvas,signal,checks)
+      // toBlob 呼出時点の画素が変換対象。回転や移動と重なる非同期待ちに元の面を残さない。
+      canvas.width=canvas.height=1
+      const blob=await encoded
       if(signal.aborted||gl?.isContextLost())throw Error('撮影が中断されました')
       // 同じセッションで確保に失敗した大きさを連続して試さない。縦横を変えても画素数で制限。
       const ceiling=attempt?width*height+Math.max(width,height):limit
       return {width,height,blob,ceiling}
     }catch(error){
       if(signal.aborted||gl?.isContextLost()||error?.name==='SecurityError')throw error
-      if(captured||gpu&&submitted)throw Object.assign(Error('次の撮影はサイズを下げます'),{limit:Math.floor(width*height*.56)})
+      if(encoded||gpu&&submitted)throw Object.assign(Error('次の撮影はサイズを下げます'),{limit:Math.floor(width*height*.56)})
       try{check(gl)}catch{}
     }finally{
-      canvas.width=canvas.height=1
+      if(!encoded)canvas.width=canvas.height=1
     }
   }
   throw Error('写真用の領域が足りません')

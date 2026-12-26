@@ -31,12 +31,14 @@ import {fillInterior,fillWoods,openBeds,ringEdge,turfLawns} from './bed-interior
 // 位置と層の高さは断面集計。葉数・個体ごとの向き・色・遮蔽の幅は描画近似。
 import * as T from './lib/three.module.min.js'
 import {unpack} from './data.js'
+import {discardBuffer} from './static-memory.js'
 import {air,shade,wrap} from './light.js'
 
 const N=40, bytes=4*N*N
 const key=(i,j)=>i+j*4096
 const tile=x=>Math.floor(x/8)
-const random=s=>()=>((s=(Math.imul(1664525,s)+1013904223)>>>0)/4294967296)
+// 内部状態を符号付き32ビットに保ち、出力時だけ符号なしに戻す。次の imul の入力ビットは同じ。
+const random=s=>()=>((s=(Math.imul(1664525,s)+1013904223)|0)>>>0)/4294967296
 const tau=2*Math.PI
 
 // 8m区画に20cm格子。被覆密度6bit＋下草2bit・下層高cm・既存舗装からの比高cm・対象外までの余裕cm。
@@ -48,7 +50,17 @@ function survey(raw,trees,soils){
     const data=new Uint8Array(raw,i+4,bytes)
     cells.set(key(x/8,z/8),{x,z,data,contact:new Uint8Array(N*N)})
   }
-  if(soils)mergeSoils(soils,cells,key)
+  if(soils){
+    mergeSoils(soils,cells,key)
+    // 補完済みの比高と空の草丈層を保持しない。後から補植する区画には個別の配列を使う。
+    for(const t of cells.values())if(t.grass){
+      const grass=t.grass
+      let i=0
+      while(i<grass.length&&!grass[i])i++
+      t.grass=i<grass.length?grass.slice():null
+    }
+    discardBuffer(soils)
+  }
   // 全ての表示幹に接触陰影を付ける。植穴の未確認地点は色と高さを変えず、遮蔽だけを計算する。
   const empty=new Uint8Array(bytes)
   for(const row of trees){
@@ -81,7 +93,20 @@ function survey(raw,trees,soils){
   }
   function rise(x,z){
     const u=Math.floor(x*5),v=Math.floor(z*5),a=x*5-u,b=z*5-v
-    const s=level(u,v),e=level(u+1,v),f=level(u,v+1),h=level(u+1,v+1)
+    // 株元の4標本が同一区画なら、区画の検索は1回で済む。
+    const i=Math.floor(u/N),j=Math.floor(v/N),col=u-i*N,row=v-j*N
+    let s,e,f,h
+    if(col<N-1&&row<N-1){
+      const data=cells.get(key(i,j))?.data
+      if(!data)return 0
+      const k=(col+row*N)*4+2
+      s=data[k]*.01||-.023
+      e=data[k+4]*.01||-.023
+      f=data[k+4*N]*.01||-.023
+      h=data[k+4*N+4]*.01||-.023
+    }else{
+      s=level(u,v);e=level(u+1,v);f=level(u,v+1);h=level(u+1,v+1)
+    }
     return Math.max(0,a+b<=1?s+(e-s)*a+(f-s)*b:h+(f-h)*(1-a)+(e-h)*(1-b))
   }
   // わずかな反射の飛び地から舗装に一株だけ生えるのを防ぐ。
@@ -777,13 +802,28 @@ function setEastTufts(rows,ground){
     }
   }
 }
+// 1格子につき細葉・低木と屋上は最大1株、下草は最大3株。同期処理の区画ごとに
+// 同じ作業領域を先頭から使い、出来上がった分だけを独立した配列として返す。
+// 位置・幅を補正する場合は、補正前の倍精度と可変長のまま従来の処理に渡す。
+const staging=new Float32Array(N*N*3*9)
+function writePlant(k,x,y,z,w,h,angle,tone,hue,kind){
+  const out=staging
+  out[k]=x;out[k+1]=y;out[k+2]=z
+  out[k+3]=w;out[k+4]=h;out[k+5]=angle
+  out[k+6]=tone;out[k+7]=hue;out[k+8]=kind
+  return k+9
+}
+const eastPatch=t=>t.x===472&&t.z===-80
+const plazaPatch=t=>t.x===288&&t.z===-16
+const needsAdjustment=t=>t.bankLimit||eastPatch(t)||plazaPatch(t)
 function specimens(t,ground){
   if(t.guide)return t.guide(specimens,ground)
   if(t.monaco)return t.monaco(specimens,ground,false)
   if(t.school)return t.school(specimens,ground,false)
   if(t.local)return t.local[0]
   const rand=random(Math.imul(t.x,177409)^Math.imul(t.z,57347)^334478)
-  const rows=t.bank?.slice()??[]
+  const rows=needsAdjustment(t)?(t.bank?.slice()??[]):null
+  let size=0
   for(let i=0;i<N*N;i++){
     const density=(t.data[i*4]>>2)/63,top=t.data[i*4+1]*.01,clear=t.data[i*4+3]*.01
     const root=(t.vergePlacement??t.contact)[i]/255
@@ -796,9 +836,18 @@ function specimens(t,ground){
     const angle=tau*rand(),hue=.879+.344*rand()
     if(t.interior[i]!==1)continue
     // 同じ起点から伸ばし、株の中心を支持面にわずかに埋め込む。
-    rows.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,+bush)
+    const y=ground(x,z)-.009
+    if(rows)rows.push(x,y,z,w,h+.009,angle,tone,hue,+bush)
+    else size=writePlant(size,x,y,z,w,h+.009,angle,tone,hue,+bush)
   }
-  if(t.x===288&&t.z===-16){
+  if(!rows){
+    if(!t.bank)return staging.slice(0,size)
+    const all=new Float32Array(t.bank.length+size)
+    all.set(t.bank)
+    all.set(staging.subarray(0,size),t.bank.length)
+    return all
+  }
+  if(plazaPatch(t)){
     // 4780。生成済みの群れのうち南端の一株を反射のある位置と上端に合わせる。
     for(let j=0;j<rows.length;j+=9){
       if(Math.abs(rows[j]-290.38974)>.002||Math.abs(rows[j+2]+9.23777)>.002)continue
@@ -809,7 +858,7 @@ function specimens(t,ground){
       break
     }
   }
-  if(t.x===472&&t.z===-80)setEastTufts(rows,ground)
+  if(eastPatch(t))setEastTufts(rows,ground)
   return new Float32Array(t.bankLimit?t.bankLimit(rows):rows)
 }
 
@@ -819,7 +868,9 @@ function lowCover(t,ground){
   if(t.school)return t.school(lowCover,ground,true)
   if(t.local)return t.local[1]
   const rand=random(Math.imul(t.x,554443)^Math.imul(t.z,317437)^89237)
-  const out=[]
+  const east=eastPatch(t)
+  const out=t.bankLimit||east?[]:null
+  let size=0
   for(let i=0;i<N*N;i++){
     const strength=t.data[i*4]&3,root=(t.vergePlacement??t.contact)[i]/255
     if(!strength||root>.64||rand()>(.29+.22*strength)*(1.-root*.68))continue
@@ -834,21 +885,38 @@ function lowCover(t,ground){
       const x=t.x+i%N*.2+u,z=t.z+Math.floor(i/N)*.2+v
       const h=Math.min(.024+1.94*w,Math.min(.3,top)*(k===0?.449+.53*rand():.217+.45*rand()))
       const angle=tau*rand(),tone=.733+.344*rand(),hue=.838+.445*rand()
-      if(t.interior[i]===1)out.push(x,ground(x,z)-.009,z,w,h+.009,angle,tone,hue,2)
+      if(t.interior[i]!==1)continue
+      const y=ground(x,z)-.009
+      if(out)out.push(x,y,z,w,h+.009,angle,tone,hue,2)
+      else size=writePlant(size,x,y,z,w,h+.009,angle,tone,hue,2)
     }
   }
-  if(t.x===472&&t.z===-80)setEastTufts(out,ground)
+  if(!out)return staging.slice(0,size)
+  if(east)setEastTufts(out,ground)
   return new Float32Array(t.bankLimit?t.bankLimit(out):out)
 }
 
 // 大屋根のチガヤ主体の草地。根の高さは描画面の実際の対角線、丈は周囲の占有帯からの描画近似。
 function roofSurvey(raw){
   const view=new DataView(raw),cells=new Map()
+  const scratch=new Uint8Array(N*N/8+bytes)
   if(view.getUint32(0)!==0x524f4632||(raw.byteLength-4)%(bytes+4))throw Error('屋上草地の区画データが不正です')
   for(let i=4;i<raw.byteLength;i+=bytes+4){
     const x=view.getInt16(i,true),z=view.getInt16(i+2,true)
-    cells.set(key(x/8,z/8),{x,z,data:new Uint8Array(raw,i+4,bytes)})
+    // 先頭200バイトに占有ビット、以降は高さがある格子の4バイトを元の順のまま格納。
+    const src=new Uint8Array(raw,i+4,bytes)
+    let end=N*N/8
+    scratch.fill(0,0,end)
+    for(let j=0;j<N*N;j++){
+      const k=4*j
+      if(!(src[k]|src[k+1]))continue
+      scratch[j>>3]|=1<<(j&7)
+      scratch[end++]=src[k];scratch[end++]=src[k+1]
+      scratch[end++]=src[k+2];scratch[end++]=src[k+3]
+    }
+    cells.set(key(x/8,z/8),{x,z,data:scratch.slice(0,end)})
   }
+  discardBuffer(raw)
   return cells
 }
 
@@ -908,10 +976,12 @@ function ribbons(near,under=false){
 
 function meadow(t){
   const rand=random(Math.imul(t.x,583181)^Math.imul(t.z,937813)^287445)
-  const data=t.data,out=[],span=[.214,.023,.055,.127],step=[.093,.018,.052,.085]
+  const data=t.data,span=[.214,.023,.055,.127],step=[.093,.018,.052,.085]
+  let end=N*N/8,size=0
   for(let i=0;i<N*N;i++){
-    const k=i*4,y=(data[k]+256*data[k+1])*.001
-    if(!y)continue
+    if(!(data[i>>3]&(1<<(i&7))))continue
+    const k=end,y=(data[k]+256*data[k+1])*.001
+    end+=4
     const u=t.x*5+i%N,v=t.z*5+Math.floor(i/N),width=data[k+3]>>6
     // 屋上.py と共通のハッシュ。緑地に再投影できた場所だけ座標をずらす。
     let seed=Math.imul(u+1720,73856093)^Math.imul(v+1720,19349663)
@@ -925,10 +995,22 @@ function meadow(t){
     const h=Math.min(.019+radius*2.94,(.75+.25*rand())*data[k+2]*.01)
     const tint=(data[k+3]&31)/31
     const height=linkGrass(x,z,y,h),angle=tau*rand(),scale=.8+.32*rand(),phase=rand()
-    if(height>0)out.push(x,y-.009,z,radius,height+.009,angle,scale,.847+.544*tint,phase)
+    if(height>0)size=writePlant(size,x,y-.009,z,radius,height+.009,angle,scale,.847+.544*tint,phase)
   }
-  linkBed(t.x,t.z,out,rand)
-  return new Float32Array(out)
+  const extra=[]
+  linkBed(t.x,t.z,extra,rand)
+  if(!extra.length)return staging.slice(0,size)
+  const rows=new Float32Array(size+extra.length)
+  rows.set(staging.subarray(0,size))
+  rows.set(extra,size)
+  return rows
+}
+
+// 探索正方形の四隅で、どの株も距離判定を通らない区画は展開しない。
+// 第213回の全株の区画外への張り出しは株元で最大約0.222m。個別の移設を含めて1mを見込む。
+function outside(t,p,radius){
+  const dx=Math.max(0,Math.abs(t.x+4-p.x)-5),dz=Math.max(0,Math.abs(t.z+4-p.z)-5)
+  return dx*dx+dz*dz>radius*radius
 }
 
 export async function seedbed(scene,light,nav,trees,mobile){
@@ -978,6 +1060,16 @@ export async function seedbed(scene,light,nav,trees,mobile){
   wellGrass(field.cells,key,nav.park.ground,treeWells)
   nav.park.shore.undergrowth(field,nav.park.ground,specimens)
   connect(nav.park.ground,specimens,lowCover)
+  // 各所の補正が全て終わった後だけ、空の接触陰影を読み取り専用で共有する。
+  const blank=new Uint8Array(N*N)
+  for(const t of field.cells.values()){
+    const src=t.contact
+    let i=0
+    while(i<src.length&&!src[i])i++
+    if(i===src.length)t.contact=blank
+    // 区画固有の追加株も、位置補正のないものは出力精度で固定する。
+    if(t.bank&&!needsAdjustment(t))t.bank=new Float32Array(t.bank)
+  }
   const material=leaves(light,nav.park)
   const ranges=mobile?[4.8,16,28]:[7,24,38]
   const groups=[0,1,2,3,4,5,6,7,8].map(i=>{
@@ -1013,7 +1105,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
     if(p.y<(radius/.44)+4)for(let j=tile(p.z-radius);j<=tile(p.z+radius);j++){
       for(let i=tile(p.x-radius);i<=tile(p.x+radius);i++){
         const t=field.cells.get(key(i,j))
-        if(!t||t.shadowOnly)continue
+        if(!t||t.shadowOnly||outside(t,p,radius))continue
         active.add(t)
         const rows=t.rows??=bedGrass(t,fitParkFoliage(t,specimens(t,nav.park.ground),nav.park.ground),field.cells,key,nav.park.ground,nav.blocked)
         for(let k=0;k<rows.length;k+=9){
@@ -1036,7 +1128,10 @@ export async function seedbed(scene,light,nav,trees,mobile){
           m.setColorAt(m.count++,tint.setRGB(v*rows[k+7],v,v*(2-rows[k+7])))
         }
         const reach=mobile?5.68:8.31
-        if(Math.abs(t.x+4-p.x)>reach+4||Math.abs(t.z+4-p.z)>reach+4||p.y>reach+5)continue
+        if(Math.abs(t.x+4-p.x)>reach+4||Math.abs(t.z+4-p.z)>reach+4||p.y>reach+5){
+          if(t.low)t.low=null
+          continue
+        }
         const low=t.low??=railPlanting(t,lowCover(t,nav.park.ground),nav.park.ground,true)
         const m=groups[8]
         for(let k=0;k<low.length;k+=9){
@@ -1054,7 +1149,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
     if(roof&&p.y>6&&p.y<24+range&&ringDistance<range+14){
       for(let j=tile(p.z-range);j<=tile(p.z+range);j++)for(let i=tile(p.x-range);i<=tile(p.x+range);i++){
         const t=roof.get(key(i,j))
-        if(!t)continue
+        if(!t||outside(t,p,range))continue
         active.add(t)
         const rows=t.rows??=meadow(t)
         for(let k=0;k<rows.length;k+=9){

@@ -69,7 +69,7 @@ export function listeningRoom(player,position,travel,settings){
    status.textContent=label?'EXPO WORLDs · '+label:'EXPO WORLDs'
    update(true)
  }
- function update(force=false){
+ function update(force=false,manual=false){
    const listen=!panel.hidden&&panel.classList.contains('library')
    const now=performance.now()
    if(!force&&(!listen||now-last<150))return
@@ -102,7 +102,7 @@ export function listeningRoom(player,position,travel,settings){
    const auto=mayChange&&!locked&&player.record?.ready&&follow.checked&&player.record?.playing&&!document.hidden&&!dialog.open
    switchTune.hidden=!mayChange||locked||auto
    status.hidden=!switchTune.hidden
-   if(auto&&now-since>=710&&now-picked>=1100)play(requested,true)
+   if(!manual&&auto&&now-since>=710&&now-picked>=1100)play(requested,true)
  }
  let manualPark=false,picked=-Infinity
  follow.onchange=()=>{
@@ -110,7 +110,7 @@ export function listeningRoom(player,position,travel,settings){
    manualPark=false
    update(true)
  }
- playHere.onclick=switchTune.onclick=()=>{manualPark=false;update(true);play(requested)}
+ playHere.onclick=switchTune.onclick=()=>{manualPark=false;update(true,true);play(requested)}
 
  const shelf=el('collections'),dialog=el('soundtrack')
  const opener=el('tunes')

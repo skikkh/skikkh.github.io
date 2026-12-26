@@ -5,7 +5,7 @@ import {shellJoints} from './globe-surfaces.js'
 import {westFinish} from './west-court.js'
 import {uploadLighting} from './static-memory.js'
 import {layered} from './volume-layers.js'
-import {readModel,calm} from './resources.js'
+import {readModel,calm,modelSignal} from './resources.js'
 import {reflectedIris} from './irisLight.js'
 import {areaRig,localLight} from './linear-light.js'
 import {microSurface,reflectiveInterface,residualDrops} from './micro.js'
@@ -3948,35 +3948,49 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   const rig=areaRig(mobile,new Uint8Array(course),eastWalkFields(fields),futurePavingRows(new Uint8Array(future)))
   const uniforms={...rig.uniforms,waterNight:wrap(0),upperSky:wrap(v3()),middleSky:wrap(v3()),lowSky:wrap(v3()),beltSky:wrap(v3()),droneSky:wrap(0),quayCrest:wrap(new Float32Array(44)),quay:wrap(Array.from({length:8},()=>v3())),archLight:wrap(Array.from({length:17},()=>v3())),letterGate:wrap(Array.from({length:5},()=>v3())),innerWash:wrap(new Float32Array(64)),koreaFlux:wrap([v3(),v3(),v3()]),hornSignal:wrap(Array.from({length:6},()=>new T.Vector4(0,0,0,0))),optics:wrap(optics),rain:wrap(0),after:wrap(0),wetLevel:wrap(0),captureFloor:wrap(-200),wetProjection:wrap(new T.Matrix4()),wetMirror:wrap(null),bounce:wrap(null),skyReady:wrap(0),cloud:wrap(null),cirrus:wrap(null),vapor:wrap(null),thickness:wrap(0),tourNight:wrap(0),spectacle:wrap(0),flying:wrap(0),stars:wrap(null),curtain:wrap(null),moon:wrap(null),fire:wrap(0),dream:wrap(0),spill:wrap(v3()),beamVolume:wrap(null),skyVolume:wrap(null),stoneNormal:wrap(null),woodNormal:wrap(null),sun:wrap(sun),night:wrap(0),eventColor:wrap(v3(.47,.28,.84)),dusk:wrap(0),time:wrap(0),sky:wrap(null),ambient:wrap(terrain.ao),wood:wrap(null),grass:wrap(null),stone:wrap(null),grain:wrap(null),island:wrap(null),coarse:wrap(mobile?.42:.22)}
   // 組み立てと並行して受け取り、最初の描画の前に settle で待ち合わせる。入れ物は全材質で共有しているので後から入れても届く。
-  // 組み立てを待たせる形状データに回線を譲り、その要求が済んだら一斉に取り寄せる。
-  // 展開後の大きな配列はGPUへ送った分から手放す。
-  let sky
-  const volume=(key,...args)=>async()=>{
+  // 携帯の通常表示では、昼夕・夜の結合と天空光の展開だけを重ねない。画像と小さい立体は並行のまま。
+  const compact=mobile&&lightweight
+  let sky,working
+  function checkLighting(){
+    if(modelSignal.aborted)throw new DOMException('照明の準備を中断しました','AbortError')
+  }
+  async function volume(key,...args){
     const t=await voxel(...args)
+    checkLighting()
     if(key==='vapor')t.wrapS=t.wrapT=t.wrapR=T.RepeatWrapping
     if(lightweight)uploadLighting(renderer,t)
     uniforms[key].value=t
   }
-  const surface=(key,name,repeat=true)=>async()=>{
-    const t=await texture(name,repeat)
+  async function surface(key,name,repeat=true){
+    const t=await texture(name,repeat,modelSignal)
+    checkLighting()
     if(key==='sky'){t.wrapS=T.RepeatWrapping;t.needsUpdate=true;sky=t}
     if(lightweight)renderer.initTexture(t)
     uniforms[key].value=t
   }
-  const waiting=[volume('bounce','bounce',456,288,24),surface('grain','wear'),surface('island','island',false),volume('skyVolume','skyLight',832,592,24),
-    surface('stoneNormal','stoneNormal'),volume('vapor','vapor',96,96,96),volume('beamVolume','beam',2048,48,32),surface('stone','concrete_pavement_02'),
-    surface('grass','grass_ground'),surface('sky','sky1',false),surface('wood','hinoki_planks'),surface('woodNormal','woodNormal')]
-  const working=[]
-  const start=work=>{
+  function start(){
+    if(working)return
+    const bounce=volume('bounce','bounce',456,288,24)
+    const skyVolume=()=>volume('skyVolume','skyLight',832,592,24)
+    working=Promise.all([bounce,surface('grain','wear'),surface('island','island',false),compact?bounce.then(skyVolume):skyVolume(),
+      surface('stoneNormal','stoneNormal'),volume('vapor','vapor',96,96,96),volume('beamVolume','beam',2048,48,32),surface('stone','concrete_pavement_02'),
+      surface('grass','grass_ground'),surface('sky','sky1',false),surface('wood','hinoki_planks'),surface('woodNormal','woodNormal')])
     // 失敗は settle を待つ側でだけ確定する。
-    work.catch(()=>{})
-    working.push(work)
+    working.catch(()=>{})
   }
-  const all=()=>{while(waiting.length)start(waiting.shift()())}
-  calm().then(all)
+  // 照明一覧の更新は毎回新しいテクスチャを作る。転送済みの表だけを返し、再構築用の測量表は残す。
+  function updateRig(p){
+    const previous=uniforms.lightList.value
+    rig.update(p)
+    const list=uniforms.lightList.value
+    if(compact&&list!==previous)uploadLighting(renderer,list)
+  }
+  calm().then(start)
   function settle(){
-    all()
-    return Promise.all(working)
+    start()
+    // 常設灯の登録が終わったので、初回の影を描く前に照明一覧を作る。
+    if(compact&&!modelSignal.aborted)updateRig()
+    return working
   }
   if(!lightweight)await settle()
   const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+layered(cloudShader)+heavens+`
@@ -4085,7 +4099,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   let dirty=true,near=v3(999,0,0)
   function update(p,sec,distant){
     uniforms.time.value=sec
-    rig.update(p)
+    updateRig(p)
     dome.position.copy(p)
     if(dirty)maps[0](v3())
     if(dirty||near.distanceTo(p)>22){
@@ -4094,15 +4108,35 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     }
     dirty=false
   }
+  // 空の画像は横だけ繰り返す。携帯では画像ごとの展開中に転送を済ませ、次の画像を開く前に元を返す。
+  function wrapSky(t){
+    if(t.wrapS!==T.RepeatWrapping){t.wrapS=T.RepeatWrapping;t.needsUpdate=true}
+  }
+  function uploadSky(t){
+    checkLighting()
+    wrapSky(t)
+    // 縮小用キャンバスは画像側で解放される。原寸で届く月などだけをここで扱う。
+    if(!t.onUpdate&&t.image?.removeAttribute)t.onUpdate=()=>{
+      t.onUpdate=null
+      t.image.removeAttribute('src')
+    }
+    renderer.initTexture(t)
+  }
+  const skyImage=name=>texture(name,false,modelSignal,compact?uploadSky:undefined)
   let cloudPromise=null
   async function loadCloud(){
-    if(!cloudPromise)cloudPromise=Promise.all([voxel('cloud',640,88,80),texture('sky3')]).then(([cloud,cirrus])=>{
-      cirrus.wrapS=T.RepeatWrapping;cirrus.needsUpdate=true
-      if(lightweight)uploadLighting(renderer,cloud)
-      uniforms.cloud.value=cloud;uniforms.cirrus.value=cirrus
-      uniforms.skyReady.value=1
+    if(uniforms.skyReady.value)return
+    // 巻雲の到着まで立体の展開元を保持しない。片方だけ失敗した場合も成功した側を再利用する。
+    if(!cloudPromise)cloudPromise=voxel('cloud',640,88,80).then(t=>{
+      checkLighting()
+      if(lightweight)uploadLighting(renderer,t)
+      return t
     }).catch(e=>{cloudPromise=null;throw e})
-    return cloudPromise
+    const [cloud,cirrus]=await Promise.all([cloudPromise,skyImage('sky3')])
+    checkLighting()
+    wrapSky(cirrus)
+    uniforms.cloud.value=cloud;uniforms.cirrus.value=cirrus
+    uniforms.skyReady.value=1
   }
   let clock=0,hour=12,wet=false,currentShow=null,previous=-100,evening=null
   function sunlightAt(h,water){
@@ -4125,22 +4159,25 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     const token=++clock
     const curve=dayCurve(h)
     // 時間を進める場合は早朝から昼、夕焼けへと移る前に空と雲を用意しておく。
-    const [late]=await Promise.all([advance||curve.dusk>.56?texture('sky2'):null,
+    const [late]=await Promise.all([advance||curve.dusk>.56?evening||skyImage('sky2'):null,
       (advance||water||curve.dusk>.008)&&!magic?loadCloud():null,magic?loadStars():null])
+    checkLighting()
     if(token!==clock)return
     if(late){
       evening=late
-      if(late.wrapS!==T.RepeatWrapping){late.wrapS=T.RepeatWrapping;late.needsUpdate=true}
+      wrapSky(late)
     }
     uniforms.dream.value=Number(magic)
     sunlightAt(h,water)
   }
   function show(id){uniforms.waterNight.value=id==='night'?1:0;currentShow=id;sunlightAt(hour,wet)}
   async function loadStars(){
+    if(uniforms.stars.value)return
     const names=['stars','moon','curtain']
-    const packed=await Promise.all(names.map(n=>texture(n)))
+    const packed=await Promise.all(names.map(skyImage))
+    checkLighting()
     packed.forEach((t,i)=>{
-      if(t.wrapS!==T.RepeatWrapping){t.wrapS=T.RepeatWrapping;t.needsUpdate=true}
+      wrapSky(t)
       uniforms[names[i]].value=t
     })
   }

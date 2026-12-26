@@ -52,7 +52,8 @@ export function trip(offset=0){
    phase:'ready',side:-1,door:1,elapsed:0,distance:0,speed:0,inside:false,limit:false,notice:'',hold:0}
 }
 const say=(s,t)=>{s.notice=t;s.hold=3}
-export const inDoorway=s=>s.level===0&&!s.ramp&&s.z*s.side>=4.60&&s.z*s.side<=5.45
+const aisleEdge=5.5
+export const inDoorway=s=>s.level===0&&!s.ramp&&s.z*s.side>=4.60&&s.z*s.side<aisleEdge
 export function action(s){
  if(s.phase==='run'){s.elapsed=Math.max(s.elapsed,duration-10);return}
  if(s.phase==='ready'&&s.inside&&!inDoorway(s)){s.phase='warn';s.elapsed=0;return}
@@ -72,6 +73,8 @@ export function advance(s,dt){
  case 'closing':
  case 'leaving':
    if(inDoorway(s)){
+     // 降車側の列車が再び開いた場合、反対線の出発待ちには切り替えない。
+     s.arrival=s.phase==='leaving'
      next('opening');say(s,'扉から離れてください');break
    }
    s.door=Math.max(0,1-s.elapsed/2.4)
@@ -124,10 +127,10 @@ export const trainOffset=s=>s.phase==='clear'?-s.side*.45*s.elapsed**2:
 function passage(s,x,z){
  const d=z*s.side
  if(d< -4.61||d>track+1.06)return false
- if(d>4.61&&d<5.5){
+ if(d>4.61&&d<aisleEdge){
    if(s.door<1||Math.abs(nearest(x)-x)>.39)return false
  }
- if(d>=5.5){
+ if(d>=aisleEdge){
    // 車端の優先席は袖仕切りが扉の中心から0.75mにあるので、その手前で止める。
    const seat=Math.abs(x-nearest(x))>.81||Math.abs(x-cars[car(x)])>7.38
    const end=Math.abs(x-cars[car(x)])>8.55

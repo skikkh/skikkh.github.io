@@ -8,62 +8,108 @@ const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
 const total=4000
 // 位置と機体の対応は別々に読む。対応のない光は元の位置で消灯する。
 function paths(raw){
-  const v=new DataView(raw),offsets=[]
+  const v=new DataView(raw),offsets=new Uint32Array(2376)
+  let count=0
   for(let p=0;p<v.byteLength;){
     const n=v.getUint16(p,true)
     if(n>2000||p+2+n*11>v.byteLength)throw Error('飛行データの長さ')
-    offsets.push([p+2,n]);p+=2+n*11
+    offsets[count++]=p+2;p+=2+n*11
   }
-  if(offsets.length!==2376)throw Error('飛行データの時間')
-  function sample(i){
-    const [o,n]=offsets[Math.min(i,offsets.length-1)]
-    const out=[]
-    for(let j=0;j<n;j++){
-      const f=o+j*2
-      const p=o+n*8+j
-      out.push([v.getInt16(f+n*2,true)/32-150,v.getInt16(f+n*4,true)/32+150,v.getInt16(f+n*6,true)/32+500,
-        (v.getUint8(p)/255)**2,(v.getUint8(p+n)/255)**2,(v.getUint8(p+n*2)/255)**2,v.getUint16(f,true)])
-    }
-    return out
+  if(count!==offsets.length)throw Error('飛行データの時間')
+  const seen=new Uint8Array(2000),power=Float64Array.from({length:256},(_,i)=>(i/255)**2)
+  // 1組12成分（両端の位置と色）。補間前の値は倍精度のままにし、欠けた側は同じ位置で消灯。
+  function point(out,k,o,n,j,lit){
+    const f=o+j*2,p=o+n*8+j
+    out[k]=v.getInt16(f+n*2,true)/32-150
+    out[k+1]=v.getInt16(f+n*4,true)/32+150
+    out[k+2]=v.getInt16(f+n*6,true)/32+500
+    out[k+3]=lit?power[v.getUint8(p)]:0
+    out[k+4]=lit?power[v.getUint8(p+n)]:0
+    out[k+5]=lit?power[v.getUint8(p+2*n)]:0
   }
-  return i=>{
-    const a=sample(i),b=sample(i+1)
-    if(i===2375)return a.map(p=>[p,p])
-    const pairs=[],seen=new Uint8Array(a.length)
-    const dark=p=>[p[0],p[1],p[2],0,0,0]
-    for(const p of b){
-      const j=p[6]
-      if(j===65535)pairs.push([dark(p),p])
-      else if(j<a.length){pairs.push([a[j],p]);seen[j]=1}
+  return (i,out)=>{
+    const a=offsets[i],b=offsets[Math.min(i+1,count-1)]
+    const na=v.getUint16(a-2,true),nb=v.getUint16(b-2,true)
+    seen.fill(0,0,na)
+    let k=0
+    for(let j=0;j<nb;j++){
+      const prev=a===b?j:v.getUint16(b+2*j,true)
+      if(prev===65535)point(out,k,b,nb,j,false)
+      else if(prev<na){point(out,k,a,na,prev,true);seen[prev]=1}
+      else continue
+      point(out,k+6,b,nb,j,true)
+      k+=12
     }
-    for(let j=0;j<a.length;j++)if(!seen[j])pairs.push([a[j],dark(a[j])])
-    return pairs
+    for(let j=0;j<na;j++)if(!seen[j]){
+      point(out,k,a,na,j,true)
+      point(out,k+6,a,na,j,false)
+      k+=12
+    }
+    return k/12
   }
 }
-function track(a,b,r=1){
-  const buckets=new Map()
-  const key=p=>(Math.floor(p[1]/r)>>4)*128+(Math.floor(p[0]/r)>>4)
-  for(let i=0;i<b.length;i++){
-    const k=key(b[i])
-    if(!buckets.has(k))buckets.set(k,[])
-    buckets.get(k).push(i)
-  }
-  const used=new Uint8Array(b.length),pairs=[]
-  for(const v of a){
-    const center=key(v)
-    let best=-1,d=260*r*r
-    for(let k=-1;k<=1;k++)for(let j=-1;j<=1;j++){
-      let bucket=buckets.get(center+128*k+j)
-      if(bucket)for(let i of bucket){
-        const q=b[i],r=(q[0]-v[0])**2+(q[1]-v[1])**2
-        if(!used[i]&&r<d){d=r;best=i}
-      }
+// 終幕の隣り合う二標本を逆送りでも再利用。色の補正は読み出し時に一度だけ適用する。
+function finale(end,apply){
+  const cache=[null,null],indices=[-1,-1]
+  function sample(i){
+    const k=i&1
+    if(indices[k]!==i){
+      const points=end.sample(i)
+      apply.tone(i,points)
+      cache[k]=points;indices[k]=i
     }
-    if(best>=0){pairs.push([v,b[best]]);used[best]=1}
-    else pairs.push([v,[v[0],v[1],0,0,0,v[5]]])
+    return cache[k]
   }
-  for(let i=0;i<b.length;i++)if(!used[i])pairs.push([[b[i][0],b[i][1],0,0,0,b[i][5]],b[i]])
-  return pairs
+  // encore の座標は符号付き16ビットの1/64。探索する隣のセルまで含めてキーの絶対値は12900以下。
+  const buckets=new Int16Array(25801),next=new Int16Array(3000),used=new Uint8Array(3000)
+  const r=.324,key=p=>12900+(Math.floor(p[1]/r)>>4)*128+(Math.floor(p[0]/r)>>4)
+  function point(out,k,p,lit){
+    out[k]=p[0];out[k+1]=p[1];out[k+2]=p[5]
+    out[k+3]=lit?p[2]:0;out[k+4]=lit?p[3]:0;out[k+5]=lit?p[4]:0
+  }
+  function read(i,out){
+    const a=sample(i),b=sample(i+1)
+    if(a.length===end.stable&&b.length===end.stable){
+      for(let j=0;j<a.length;j++){
+        point(out,12*j,a[j],true)
+        point(out,12*j+6,b[j],true)
+      }
+      return a.length
+    }
+    // 後ろからつなぎ、等距離の候補は元の配列と同じ順に比較する。
+    buckets.fill(-1);used.fill(0,0,b.length)
+    for(let j=b.length-1;j>=0;j--){
+      const cell=key(b[j])
+      next[j]=buckets[cell]
+      buckets[cell]=j
+    }
+    let at=0
+    for(const p of a){
+      const center=key(p)
+      let best=-1,d=260*r*r
+      for(let k=-1;k<=1;k++)for(let j=-1;j<=1;j++){
+        for(let m=buckets[center+128*k+j];m>=0;m=next[m]){
+          if(used[m])continue
+          const q=b[m],dist=(q[0]-p[0])**2+(q[1]-p[1])**2
+          if(dist<d){d=dist;best=m}
+        }
+      }
+      point(out,at,p,true)
+      point(out,at+6,best<0?p:b[best],best>=0)
+      if(best>=0)used[best]=1
+      at+=12
+    }
+    for(let j=0;j<b.length&&at<out.length;j++)if(!used[j]){
+      point(out,at,b[j],false)
+      point(out,at+6,b[j],true)
+      at+=12
+    }
+    return at/12
+  }
+  function clear(){
+    cache.fill(null);indices.fill(-1)
+  }
+  return {read,clear}
 }
 export async function droneSwarm(light,mobile){
   const [search,first,end,columns,apply]=await Promise.all([unpack('night-rays').then(rays),unpack('paths').then(paths),unpack('applause').then(encore),
@@ -103,40 +149,34 @@ export async function droneSwarm(light,mobile){
   leds.frustumCulled=false;leds.renderOrder=40
   swarm.add(leds,search.shafts,...end.objects,...columns.objects)
   swarm.frustumCulled=false
-  let index=-1,pairs=[]
+  const pairs=new Float64Array(total*12),tail=finale(end,apply)
+  let index=-1,n=0,last=NaN
   function update(t,size){
     pixel.value=size
     screening.value=clamp(Math.min(t-610.,656.-t),0,1)
     end.animate(t,size)
     columns.update(t,size)
+    // 共通の空・照明と画面サイズは停止中の再入場・向き変更でも更新する。
+    if(t===last)return
     search.update(t)
     const frame=t<594?t*4:2376+end.clock(t)
     const i=Math.floor(frame),u=frame-i
     if(i!==index){
-      if(i<2376)pairs=first(i)
-      else{
-        const a=end.sample(i-2376),b=end.sample(i-2375)
-        apply.tone(i-2376,a)
-        apply.tone(i-2375,b)
-        if(a.length===end.stable&&b.length===end.stable)pairs=a.map((p,k)=>[p,b[k]])
-        else pairs=track(a,b,.324)
-      }
+      if(i<2376&&index>=2376)tail.clear()
+      n=i<2376?first(i,pairs):tail.read(i-2376,pairs)
       index=i
+      geometry.setDrawRange(0,n)
     }
-    const n=Math.min(pairs.length,total)
-    geometry.setDrawRange(0,n)
-    for(let j=0;j<n;j++){
-      const [a,b]=pairs[j]
-      if(i>=2376){
-        const x=a[0]+u*(b[0]-a[0]),y=a[1]+u*(b[1]-a[1]),d=a[5]+u*(b[5]-a[5])
-        xyz.setXYZ(j,-146-.96*x-.28*d,y,528-.28*x+.96*d)
-        rgb.setXYZ(j,a[2]+u*(b[2]-a[2]),a[3]+u*(b[3]-a[3]),a[4]+u*(b[4]-a[4]))
-        continue
-      }
-      xyz.setXYZ(j,a[0]+u*(b[0]-a[0]),a[1]+u*(b[1]-a[1]),a[2]+u*(b[2]-a[2]))
-      rgb.setXYZ(j,a[3]+u*(b[3]-a[3]),a[4]+u*(b[4]-a[4]),a[5]+u*(b[5]-a[5]))
+    for(let j=0,k=0;j<n;j++,k+=12){
+      const x=pairs[k]+u*(pairs[k+6]-pairs[k]),y=pairs[k+1]+u*(pairs[k+7]-pairs[k+1])
+      const z=pairs[k+2]+u*(pairs[k+8]-pairs[k+2])
+      if(i>=2376)xyz.setXYZ(j,-146-.96*x-.28*z,y,528-.28*x+.96*z)
+      else xyz.setXYZ(j,x,y,z)
+      rgb.setXYZ(j,pairs[k+3]+u*(pairs[k+9]-pairs[k+3]),
+        pairs[k+4]+u*(pairs[k+10]-pairs[k+4]),pairs[k+5]+u*(pairs[k+11]-pairs[k+5]))
     }
     apply(t,n,rgb.array)
+    last=t
     if(n){
       // drawRange に含まれない予約領域は転送しない。シークで増えた分も毎回含む。
       xyz.clearUpdateRanges()

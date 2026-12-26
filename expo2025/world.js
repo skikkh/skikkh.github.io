@@ -449,20 +449,25 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     groups.sort((a,b)=>a.d-b.d)
   }
   const dropDetail=meshes=>freeMeshes(meshes,renderer,new Set(Object.values(light.uniforms)))
-  function unload(g){
+  // 取消・失敗時も同じ所有物を返す。未完成の棟をシーンに加えたり、遠景を隠したりしない。
+  function unload(g,meshes=g.hi){
     halls.release(g.key)
     // 組み立ての途中でやめた日本館。組み終えていれば画像は材質の側から返る。
-    if(g.hi.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
-    g.hi.indonesia?.release()
+    if(meshes.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
+    meshes.indonesia?.release()
     if(g.key==='46')closeJapan()
-    if(g.key==='53'){g.lifeVisit=null;releaseTexture('gate-gloss')}
+    if(g.key==='53')releaseTexture('gate-gloss')
     entries.cloth.get(g.key)?.releaseCloth()
     if(g.key==='32')india.group.visible=false
     if(g.key==='5')turkiye.group.visible=false
     if(g.key==='60')refund.group.visible=false
     if(g.key==='4')craft.active=false
-    dropDetail(g.hi);g.hi=null;g.lo.forEach(m=>m.visible=true)
-    lastShadow=-10
+    if(g.hi===meshes){
+      g.hi=null
+      g.lo.forEach(m=>m.visible=true)
+      lastShadow=-10
+    }
+    dropDetail(meshes)
   }
   const serviceGroups=new Set(['0','1','25','27','34','44','55'])
   function facilityCode(key){
@@ -623,19 +628,21 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     }
     if(g.key==='88')waterReturns(meshes,light)
     if(g.key==='53'){
-      g.lifeVisit=lifeEntrance(meshes,light,hill,gateLight)
+      meshes.lifeVisit=lifeEntrance(meshes,light,hill,gateLight)
       meshes.push(jellyVerge(T,light))
     }
     visitorServices?.(g.key,meshes,light,mobile)
     yield
     studios?.(g.key,meshes,light,terrainMap)
     yield
-    if(hallModules)yield* halls.attach(g.key,hallModules,{meshes,light,renderer,mobile,terrainMap})
+    // リンクと画像の転送中は、まだ親のない展示の更新や床への進入を始めない。
+    if(hallModules)yield* halls.attach(g.key,hallModules,{meshes,light,renderer,mobile,terrainMap},()=>g.hi===meshes)
   }
   // 組み立てを8ミリ秒ずつ進める。別の行き先が選ばれたら残りを作らず、false を返す。
   async function assemble(work,signal){
     let start=performance.now()
     for(const _ of work){
+      if(signal.aborted)return false
       if(film||firstView&&!phone||performance.now()-start<8)continue
       await new Promise(done=>setTimeout(done,4))
       if(signal.aborted)return false
@@ -644,18 +651,36 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     return true
   }
   function attach(g,meshes){
+    scene.add(...meshes)
     if(g.key==='60')refund.group.visible=true
     if(g.key==='4')craft.active=true
     g.hi=meshes
     g.lo.forEach(m=>m.visible=false)
-    scene.add(...meshes)
     lastShadow=-10
+  }
+  // import 自体は中断できない。形状を持ったまま旧地点のコードを待たず、遅い失敗も受け取る。
+  // 形状や画像を変える処理は終了を待ってから解放する。
+  async function waitCode(job,signal){
+    let leave
+    try{
+      return await Promise.race([job,new Promise(done=>{
+        leave=()=>done(null)
+        if(signal.aborted)leave()
+        else signal.addEventListener('abort',leave,{once:true})
+      })])
+    }finally{signal.removeEventListener('abort',leave)}
+  }
+  // 連続して地点を変えても、同じ鏡面のリンクを監視するループは1つにする。
+  let quieting=null
+  function waitLinks(){
+    return quieting??=rest.quiet().finally(()=>{quieting=null})
   }
   async function drain(){
     while(!modelSignal.aborted){
       // 館の鏡面が発行したリンクの途中では、古い区画をまだ降ろしていないことがある。残したまま新しい区画を読み重ねない。
       if(groups.some(o=>o.hi&&!selected.includes(o))){
-        if(rest.linking)await rest.quiet()
+        if(rest.linking)await waitLinks()
+        if(modelSignal.aborted)break
         for(const o of groups)if(o.hi&&!selected.includes(o))unload(o)
         continue
       }
@@ -664,7 +689,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       const started=performance.now()
       const controller=new AbortController(),cancel=()=>controller.abort()
       const {signal}=controller
-      loading={g,cancel}
+      loading={g,cancel,d:g.d}
       modelSignal.addEventListener('abort',cancel,{once:true})
       let meshes
       try{
@@ -679,18 +704,20 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         const earlyService=halls.requested(g.key)?facilityCode(g.key):null
         earlyService?.catch(()=>{})
         meshes=await loadMeshes('b'+g.key,buildingMat,signal,mobile?transfer:null)
-        if(g.key==='31'&&!signal.aborted&&selected.includes(g)){
-          const {saudiVisit}=await import('./saudi-visit.js')
-          if(!signal.aborted&&selected.includes(g))saudiVisit(meshes,light,renderer)
-        }
-        if(g.key==='31'&&!signal.aborted&&selected.includes(g)){
-          const {saudiRetail}=await import('./saudi-retail.js')
-          if(!signal.aborted&&selected.includes(g))saudiRetail(meshes,light,renderer)
+        if(signal.aborted)continue
+        if(g.key==='31'){
+          const visit=await waitCode(import('./saudi-visit.js'),signal)
+          if(signal.aborted)continue
+          visit.saudiVisit(meshes,light,renderer)
+          const retail=await waitCode(import('./saudi-retail.js'),signal)
+          if(signal.aborted)continue
+          retail.saudiRetail(meshes,light,renderer)
         }
         let gateLight,italia
-        if(g.key==='40'&&!signal.aborted&&selected.includes(g)){
-          const {prepareItalia}=await import('./italia-visit.js')
-          italia=await prepareItalia(meshes,signal,mobile?transfer:null)
+        if(g.key==='40'){
+          const visit=await waitCode(import('./italia-visit.js'),signal)
+          if(signal.aborted)continue
+          italia=await visit.prepareItalia(meshes,signal,mobile?transfer:null)
         }
         // 各ゲート直前の六方向の輝度を昼夜で分けた小さな反射用画像。近景と共に用意する。
         if(g.key==='53'&&!signal.aborted&&selected.includes(g))gateLight=await texture('gate-gloss',false,signal,mobile?transfer:null)
@@ -698,44 +725,39 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         if(g.key==='1'&&!signal.aborted&&selected.includes(g))await prepareKansai(meshes,signal,mobile?transfer:null)
         if(!signal.aborted&&selected.includes(g)&&entries.cloth.has(g.key))
           await entries.cloth.get(g.key).prepareCloth(signal,mobile?transfer:null)
-        if(signal.aborted||!selected.includes(g)){
-          if(meshes.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
-          dropDetail(meshes);continue
-        }
-        const singaporeVisit=g.key==='76'?(await import('./singapore-visit.js')).singaporeVisit:null
-        if(singaporeVisit&&(signal.aborted||!selected.includes(g))){dropDetail(meshes);continue}
+        if(signal.aborted)continue
+        const singapore=g.key==='76'?await waitCode(import('./singapore-visit.js'),signal):null
+        if(signal.aborted)continue
         const pendingService=earlyService||facilityCode(g.key)
-        const facility=pendingService&&await pendingService
+        const facility=pendingService&&await waitCode(pendingService,signal)
+        if(signal.aborted)continue
         const studios=facility?.satelliteStudios||facility?.satelliteWest
         const visitorServices=facility?.visitorServices
         const pendingHalls=entry||halls.prepare(g.key)
-        const hallModules=pendingHalls&&await pendingHalls
-        if((hallModules||studios||visitorServices)&&(signal.aborted||!selected.includes(g))){
-          if(meshes.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
-          dropDetail(meshes);continue
-        }
-        const built=await assemble(install(g,meshes,gateLight,italia,singaporeVisit,hallModules,studios,visitorServices),signal)
+        const hallModules=pendingHalls&&await waitCode(pendingHalls,signal)
+        if(signal.aborted)continue
+        const built=await assemble(install(g,meshes,gateLight,italia,singapore?.singaporeVisit,hallModules,studios,visitorServices),signal)
+        if(!built||signal.aborted)continue
         // 近景のプログラムと画像の準備が済むまで遠景を残す。差し替えた瞬間に描画が止まらないようにする。
-        if(built&&!firstView)await rest.arrive(meshes,post.rt,signal)
-        // 途中でやめた区画も、いったん取り付けた扱いにして同じ後始末に渡す。間に描画は入らない。
+        if(!firstView)await rest.arrive(meshes,post.rt,signal)
+        if(signal.aborted||!selected.includes(g))continue
         attach(g,meshes)
-        if(signal.aborted||!selected.includes(g)){unload(g);continue}
         lastDetail=performance.now()
         span+=(Math.min(8,Math.max(1,(lastDetail-started)*.001))-span)*.3
         g.retries=0;g.retryAt=0
       }catch(error){
-        halls.release(g.key)
-        if(meshes?.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
-        if(meshes)dropDetail(meshes)
         if(signal.aborted)continue
         if(film||g.frVisit)throw error
         g.retries=(g.retries||0)+1
         g.retryAt=performance.now()+Math.min(30000,1500*2**(g.retries-1))
         console.warn('近景の読み込みを延期',g.key,error)
       }finally{
-        if(!g.hi){if(g.key==='53')releaseTexture('gate-gloss');controller.abort();entries.cloth.get(g.key)?.releaseCloth()}
         modelSignal.removeEventListener('abort',cancel)
         loading=null
+        if(!g.hi){
+          controller.abort()
+          if(meshes)unload(g,meshes)
+        }
       }
     }
   }
@@ -771,26 +793,35 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     const priority=g=>g.d-(g.hi||g===loading?.g?Math.min(g.d,margin):0)
     const inside=groups.find(g=>g.frVisit)
     // 速く進んでいる間は、読み終える頃の位置からも届く区画だけを新しく読む。通り過ぎる区画を読んでは捨てる繰り返しは、
-    // 組み立てと転送の山を続けざまに生む。表示中と読み込み中の区画、歩く速さでの選び方は変えない。
+    // 組み立てと転送の山を続けざまに生む。表示中の区画、歩く速さでの選び方は変えない。
     const quick=!film&&drift.lengthSq()>64
     if(quick)due.copy(pos).addScaledVector(drift,span)
-    const passing=g=>quick&&!g.hi&&g!==loading?.g&&g.boxes.every(box=>box.distanceToPoint(due)>=range)
+    const passing=g=>{
+      if(!quick||g.hi)return false
+      // 携帯で読込を始めた後に遠ざかり、既に範囲の外半分に出た棟も、通過の判定に含める。
+      if(g===loading?.g&&(!mobile||g.d<=range/2||g.d<=loading.d))return false
+      return g.boxes.every(box=>box.distanceToPoint(due)>=range)
+    }
     selected=groups.filter(g=>g.key!=='10'&&(film||!nederland||g.key!=='81')&&g.d<range+(g.hi?margin:0)&&!passing(g))
       .sort((a,b)=>priority(a)-priority(b)||a.d-b.d).slice(0,count)
     if(nederland)selected=selected.filter(g=>g.key!=='81')
-    if(!film&&!inside)halls.prioritize(selected,byGroup,pos,range,count)
+    const target=!film&&!inside&&halls.prioritize(selected,byGroup,pos,range,count)
     if(inside&&!selected.includes(inside)){
       if(!film&&selected.length===count)selected.pop()
       selected.unshift(inside)
     }
-    if(loading&&!selected.includes(loading.g))loading.cancel()
+    if(loading){
+      // 着地した棟をすぐ読めるときだけ順番を譲る。選択内の隣棟は直行先の後で読み直す。
+      const switchToTarget=target&&target!==loading.g&&!target.hi&&(target.retryAt||0)<=performance.now()
+      if(switchToTarget||!selected.includes(loading.g))loading.cancel()
+    }
     return applySelection()
   }
   function applySelection(){
     // 鏡に映り込む材質のリンクが終わる前に区画を解放すると、WebGLが破棄済みのプログラムを検査してしまう。
     // 画面はそのまま描き、解放を伴う選択だけを保留する。待機中の再選択は最新の内容を使う。
     if(rest.linking&&groups.some(g=>g.hi&&!selected.includes(g))){
-      return rest.quiet().then(()=>{if(!modelSignal.aborted)return applySelection()})
+      return waitLinks().then(()=>{if(!modelSignal.aborted)return applySelection()})
     }
     for(const g of groups)if(g.hi&&!selected.includes(g))unload(g)
     if(pending)return pending
@@ -801,7 +832,14 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   function size(width,height){
     changingSize(38)
     // 旧寸法のオフスクリーン描画先を解放してから画面を拡張。
+    const toLandscape=mobile&&post.rt.width<post.rt.height&&width>height
     post.resize(width,height)
+    // setSize は幅から書く。縦長の旧画面を横に広げる前に、高さだけ実画素で縮める。
+    if(toLandscape&&!document.hidden&&!modelSignal.aborted&&!renderer.xr.isPresenting){
+      const ratio=renderer.getPixelRatio?.()??1
+      const h=Math.floor(height*ratio)
+      if(h<canvas.height&&Math.floor(width*ratio)>canvas.width&&!gl?.isContextLost())canvas.height=h
+    }
     renderer.setSize(width,height,false)
     jets.material.uniforms.pixelHeight.value=height
     camera.aspect=width/height;camera.updateProjectionMatrix()
@@ -861,21 +899,21 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       await breathe()
     }
   }
-  function render(seconds,travelClock=seconds,initial=false){
+  function render(seconds,travelClock=seconds,initial=false,beforePaint){
     // 画面の準備より早い場内モニター等の描画も、組み立て中に発行した長いリンクの後ろで同期的に待つ。
     // この時点で既に出した分だけを、描画を始める前に同じ分割処理で受け取る。
     if(initial&&phone&&renderer.extensions.has('KHR_parallel_shader_compile')){
       return firstPrograms([],null).then(()=>{if(!stopped())return frame(seconds,travelClock,initial)})
     }
-    return frame(seconds,travelClock,initial)
+    return frame(seconds,travelClock,initial,beforePaint)
   }
-  function frame(seconds,travelClock,initial){
+  function frame(seconds,travelClock,initial,beforePaint){
     now=performance.now()*.001
     // 行き先の切り替え。歩行と乗り物では、1回の描画の間に25mも進まない。
     const jumped=!film&&!firstView&&eye.distanceToSquared(camera.position)>625
     eye.copy(camera.position)
     byGroup['59']?.hi?.bahrainVisit?.(camera.position)
-    byGroup['53']?.lifeVisit?.(camera.position)
+    byGroup['53']?.hi?.lifeVisit?.(camera.position)
     retail(camera.position)
     if(nederland)nederland.update(camera)
     utilities.update(camera.position)
@@ -1031,6 +1069,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       }
       heldUntil=0;landing=false
     }
+    beforePaint?.()
     paint(seconds,travelClock,active)
     rest.step(post.rt)
     if(restHidden){

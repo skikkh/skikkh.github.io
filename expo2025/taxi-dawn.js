@@ -9,17 +9,17 @@ import {adaptVolumes} from './volume-layers.js'
 // 次の15分区切り直前まで経過秒で再生。時刻変更・逆戻しで前回分を破棄する。
 export function dawnClock(){
  let previous=NaN,elapsed=0,manual=false
- return (clock,dt=0)=>{
+ return (clock,dt=0,reset=false)=>{
    const hour=clock.hour
-   if(previous!==hour||clock.flowing||clock.magic){
+   if(reset||previous!==hour||clock.flowing||clock.magic){
      manual=!clock.flowing&&!clock.magic&&hour>=5&&hour<=7&&Number.isInteger(hour*4)
      elapsed=0
    }else if(manual)elapsed=Math.min(899.99,elapsed+Math.max(0,dt))
-   previous=hour
+   previous=clock.magic?NaN:hour
    return hour*3600+elapsed
  }
 }
-export function taxiDawn({scene,light}){
+export function taxiDawn({scene,light,camera}){
  const group=new T.Group()
  group.name='早朝のタクシー進入と降車'
  scene.add(group)
@@ -27,11 +27,26 @@ export function taxiDawn({scene,light}){
  const open=gates.map(p=>closure(group,light,p))
  adaptVolumes(group)
  const now=dawnClock()
+ const view=new T.Frustum(),matrix=new T.Matrix4(),previousView=new T.Matrix4()
+ const sphere=new T.Sphere()
+ function visible(point,radius=3.3){
+   sphere.set(point,radius)
+   return view.intersectsSphere(sphere)
+ }
+ const pivots=gates.map(p=>p.at(p.gate))
  let cars,prev=NaN,prior=false
  return function update(clock,dt=0,summer=false){
-   const time=now(clock,dt)
+   const time=now(clock,dt,summer!==prior)
    const t=clock.magic?21*3600:time
-   if(t===prev&&summer===prior)return
+   // 同じ時刻での地図移動、向き変更、縦横の切替も反映する。
+   const checkView=camera&&t>=4*3600&&t<7.25*3600
+   if(checkView)matrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
+   if(t===prev&&summer===prior&&(!checkView||previousView.equals(matrix)))return
+   if(checkView){
+     previousView.copy(matrix)
+     view.setFromProjectionMatrix(matrix,camera.coordinateSystem,camera.reversedDepth)
+   }
+   let used=false
    prior=summer
    light.taxiMotion=false
    light.summerDrop=summer&&t>=6.5*3600&&t<7*3600
@@ -39,12 +54,12 @@ export function taxiDawn({scene,light}){
    for(let k=0;k<gates.length;k++){
      if(summer&&!gates[k].first){open[k](1,false);continue}
      const p=summer?summerRoute():gates[k],sec=t-3600*p.open
-     if(sec>=0&&sec<=3.6)light.taxiMotion=true
+     if(sec>=0&&sec<=3.6&&(!checkView||visible(pivots[k],10)))light.taxiMotion=true
      open[k](opening(sec),p.first||(sec>=-2700&&sec<7200))
      if(sec<(p.full?-2800:p.first?-500:-2700)||sec>p.runs.at(-1).offset+p.endTime)continue
      const [lo,hi]=active(p,sec)
      for(let i=lo;i<hi;i++){
-       const a=sample(p,i,sec)
+       const a=sample(p,i,sec,checkView?visible:null)
        if(!a)continue
        if(!cars){
          const vehicles=new T.Group()
@@ -55,9 +70,11 @@ export function taxiDawn({scene,light}){
        }
        if(a.speed>.002||(a.door>0&&a.door<1))light.taxiMotion=true
        cars.put(a,i)
+       used=true
      }
    }
-   cars?.flush()
+   if(used)cars.flush()
+   else if(cars){cars.dispose();cars=null}
  }
 }
 

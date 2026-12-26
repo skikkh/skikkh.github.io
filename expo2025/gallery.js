@@ -42,32 +42,46 @@ export function galleryTour(world,nav,canvas,message){
     if(item)seek(item.s,true)
   }
   // 自由歩行と案内で扉・反射用バッファを共有。読込中の切替でも同じ近景を二重に開かない。
-  let session,opening,walking=false,retry=0
+  // 読込は1回ごとに中断できる。離れた後に解決・失敗した古い読込は、次の入場の状態に触れない。
+  let session=null,opening=null,walking=false,retry=0,now=0
+  async function load(own){
+    const {signal}=own.control
+    try{
+      const {openFrance}=await import('./interieur.js')
+      if(signal.aborted)return null
+      const v=await openFrance(world,{mobile:innerWidth<800||navigator.maxTouchPoints>1,signal})
+      if(signal.aborted){v?.leave();return null}
+      return session=v
+    }catch(e){
+      if(signal.aborted)return null
+      retry=now+3
+      throw e
+    }finally{if(opening===own)opening=null}
+  }
   function prepare(){
     if(session)return Promise.resolve(session)
     if(!opening){
-      opening=import('./interieur.js').then(({openFrance})=>{
-        if(walking||button.disabled)return openFrance(world,{mobile:innerWidth<800||navigator.maxTouchPoints>1})
-      }).then(v=>{
-        if(!walking&&!button.disabled){v?.leave();return}
-        return session=v
-      }).finally(()=>{opening=null})
+      const own=opening={control:new AbortController()}
+      own.ready=load(own)
     }
-    return opening
+    return opening.ready
   }
+  // 案内と自由歩行のどちらも使わなくなった時だけ、読込中でもその場で手放す。
   function release(){
-    if(!walking&&!visit&&!button.disabled&&session){
-      session.leave()
-      session=null
-    }
+    if(walking||visit||button.disabled)return
+    opening?.control.abort()
+    opening=null
+    session?.leave()
+    session=null
   }
   function walk(time){
+    now=time
     if(visit)return
     walking=nav.focus.mode==='walk'&&nearFrance(nav.focus.base,walking)
     if(!walking){release();return}
     if(!session){
       if(!opening&&time>=retry)prepare().catch(e=>{
-        console.warn(e);retry=time+3
+        console.warn(e)
         if(walking)message('フランス館を再読み込みしています')
       })
       return
@@ -90,6 +104,7 @@ export function galleryTour(world,nav,canvas,message){
   }
   function place(spot){
     walking=false
+    retry=0
     leave()
     button.hidden=!(spot.mode==='walk'&&(spot.code==='P12'||spot.index===4))
   }

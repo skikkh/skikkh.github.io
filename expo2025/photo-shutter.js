@@ -1,4 +1,4 @@
-import {capturePhoto} from './photo-shutter-render.js'
+import {capturePhoto,photoPending} from './photo-shutter-render.js'
 
 const label=(ja,en)=>document.documentElement.lang==='en'?en:ja
 
@@ -6,37 +6,89 @@ const label=(ja,en)=>document.documentElement.lang==='en'?en:ja
 const restricted=act=>act==='fire'||act==='drone'
 const mark='<svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5h2.4L9 4h6l1.6 2.5H19A2.5 2.5 0 0 1 21.5 9v8A2.5 2.5 0 0 1 19 19.5H5A2.5 2.5 0 0 1 2.5 17V9A2.5 2.5 0 0 1 5 6.5Z"/><circle cx="12" cy="13" r="3.8"/></svg>'
 
-function preview(){
+// 保存直後に閉じても端末が取得できるよう、直近の保存URLだけを最長30秒残す。
+// タイマーからプレビューや共有用のFileは参照しない。
+let download
+function keepDownload(url){
+  if(download){
+    clearTimeout(download.timer)
+    if(download.closed)URL.revokeObjectURL(download.url)
+  }
+  const item={url,closed:false}
+  download=item
+  item.timer=setTimeout(()=>{
+    if(item!==download)return
+    download=null
+    if(item.closed)URL.revokeObjectURL(url)
+  },30000)
+}
+
+// 共有シート等で一時的に隠れた間は結果の反映を待つ。閉じたら待機も終える。
+function waitForReturn(signal){
+  return new Promise(resolve=>{
+    function resume(){
+      if(document.hidden&&!signal.aborted)return
+      document.removeEventListener('visibilitychange',resume)
+      signal.removeEventListener('abort',resume)
+      resolve()
+    }
+    document.addEventListener('visibilitychange',resume)
+    signal.addEventListener('abort',resume)
+  })
+}
+
+function preview(onClose){
   const dialog=document.createElement('dialog')
   dialog.id='photoPreview'
   dialog.setAttribute('aria-labelledby','photoTitle')
   dialog.innerHTML=`
     <div class="photoBar">
-      <strong id="photoTitle">${label('撮った写真','Your photo')}</strong>
+      <strong id="photoTitle"></strong>
       <span></span>
-      <button type="button" autofocus>${label('閉じる','Close')}</button>
+      <button type="button" autofocus></button>
     </div>
-    <img alt="${label('撮影した会場の3D風景','3D view of the Expo grounds')}" hidden>
-    <p role="status">${label('写真を仕上げています…','Finishing your photo…')}</p>
+    <img hidden>
+    <p role="status"></p>
     <div class="photoActions" hidden>
-      <a target="_blank" rel="noopener">${label('写真を保存','Save photo')}</a>
-      <button type="button" hidden>${label('共有','Share')}</button>
+      <a target="_blank" rel="noopener"></a>
+      <button type="button" hidden></button>
     </div>`
   document.body.append(dialog)
   const get=q=>dialog.querySelector(q)
   const img=get('img'),save=get('a'),share=get('.photoActions button'),status=get('p')
   const pending=new AbortController()
-  let url,file,releaseTimer
+  // 標準の閉じる操作では close イベントより先に open が外れる。
+  const open=()=>dialog.open&&!pending.signal.aborted
+  let url,file
   const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
+  let hint=['写真を仕上げています…','Finishing your photo…']
+  function tell(ja,en){
+    hint=[ja,en]
+    status.textContent=label(ja,en)
+  }
+  function localize(){
+    get('strong').textContent=label('撮った写真','Your photo')
+    get('button').textContent=label('閉じる','Close')
+    img.alt=label('撮影した会場の3D風景','3D view of the Expo grounds')
+    save.textContent=apple?label('ファイルに保存','Save to Files'):label('写真を保存','Save photo')
+    share.textContent=apple?label('写真に保存','Save to Photos'):label('共有','Share')
+    status.textContent=label(...hint)
+  }
+  localize()
   function close(){
     if(pending.signal.aborted)return
     pending.abort()
+    dialog.onclose=dialog.onclick=get('button').onclick=img.onerror=save.onclick=share.onclick=null
     if(dialog.open)dialog.close()
-    if(url&&!releaseTimer)URL.revokeObjectURL(url)
+    if(url){
+      if(download?.url===url)download.closed=true
+      else URL.revokeObjectURL(url)
+    }
     img.removeAttribute('src')
     save.removeAttribute('href')
-    file=null
+    url=file=null
     dialog.remove()
+    onClose(pending.signal)
   }
   dialog.onclose=get('button').onclick=close
   dialog.onclick=e=>{
@@ -46,20 +98,27 @@ function preview(){
   }
   save.onclick=e=>{
     if(!e.isTrusted||!url){e.preventDefault();return}
-    // 選択直後に閉じても、端末がファイルを取得するまでURLを残す。
-    clearTimeout(releaseTimer)
-    releaseTimer=setTimeout(()=>{releaseTimer=0;if(!dialog.open)URL.revokeObjectURL(url)},30000)
-    status.textContent=apple?label('写真アプリに残すには、画像を長押しして保存できます。','Touch and hold the image to save it to Photos.'):label('保存が始まらないときは、写真を長押しするか、右クリックで保存してください。','If the download does not start, touch and hold the photo or right-click it to save.')
+    keepDownload(url)
+    if(apple)tell('写真アプリに残すには、画像を長押しして保存できます。','Touch and hold the image to save it to Photos.')
+    else tell('保存が始まらないときは、写真を長押しするか、右クリックで保存してください。','If the download does not start, touch and hold the photo or right-click it to save.')
   }
   share.onclick=async e=>{
-    if(!e.isTrusted||!file||share.disabled)return
+    if(!e.isTrusted||!file||share.disabled||!open())return
     share.disabled=true
+    let failed=false
     try{await navigator.share({files:[file]})}
-    catch(error){
-      if(error?.name!=='AbortError')status.textContent=apple?label('写真を長押しして保存するか、「ファイルに保存」をお試しください。','Touch and hold the photo to save it, or use Save to Files.'):label('共有できませんでした。「写真を保存」をお試しください。','Sharing failed. Try Save photo.')
-    }finally{share.disabled=false}
+    catch(error){failed=error?.name!=='AbortError'}
+    if(document.hidden&&open())await waitForReturn(pending.signal)
+    if(!open())return
+    share.disabled=false
+    if(!failed)return
+    if(apple)saveWithoutShare()
+    else tell('共有できませんでした。「写真を保存」をお試しください。','Sharing failed. Try Save photo.')
   }
-  img.onerror=()=>{status.textContent=label('写真のプレビューを表示できません。下のボタンから保存してください。','Preview unavailable. Use the button below to save your photo.')}
+  function saveWithoutShare(){
+    tell('写真を長押しして保存するか、「ファイルに保存」をお試しください。','Touch and hold the photo to save it, or use Save to Files.')
+  }
+  img.onerror=()=>tell('写真のプレビューを表示できません。下のボタンから保存してください。','Preview unavailable. Use the button below to save your photo.')
   function display({width,height,blob},time){
     url=URL.createObjectURL(blob)
     img.src=save.href=url
@@ -68,34 +127,39 @@ function preview(){
     img.hidden=get('.photoActions').hidden=false
     try{
       if(navigator.share&&navigator.canShare){
-        file=new File([blob],save.download,{type:blob.type})
-        share.hidden=!navigator.canShare({files:[file]})
+        const image=new File([blob],save.download,{type:blob.type})
+        share.hidden=!navigator.canShare({files:[image]})
+        if(!share.hidden)file=image
       }
     }catch{share.hidden=true}
     if(apple&&!share.hidden){
-      share.textContent=label('写真に保存','Save to Photos')
-      save.textContent=label('ファイルに保存','Save to Files')
       share.parentElement.classList.add('native')
-      status.textContent=label('「写真に保存」をタップして、共有画面で「画像を保存」を選んでください。','Tap Save to Photos and select Save Image in the share sheet.')
-    }else if(apple){
-      save.textContent=label('ファイルに保存','Save to Files')
-      status.textContent=label('写真を長押しして「写真に保存」を選んでください。','Touch and hold the photo, then choose Save to Photos.')
-    }else status.textContent=share.hidden?label('「写真を保存」で端末に保存できます。','Select Save photo to keep this image.'):label('端末に保存するか、写真を共有できます。','Save your photo or share it.')
+      tell('「写真に保存」をタップして、共有画面で「画像を保存」を選んでください。','Tap Save to Photos and select Save Image in the share sheet.')
+    }else if(apple)saveWithoutShare()
+    else if(share.hidden)tell('「写真を保存」で端末に保存できます。','Select Save photo to keep this image.')
+    else tell('端末に保存するか、写真を共有できます。','Save your photo or share it.')
   }
   try{dialog.showModal()}catch(error){close();throw error}
-  return {close,display,signal:pending.signal}
+  return {open,close,display,localize,signal:pending.signal}
 }
 
 export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,message,resetTiming}){
+  if(signal.aborted)return
   const $=id=>document.getElementById(id)
   let panel,limit
   function close(){
     panel?.close()
-    panel=null
+  }
+  function closed(id){
+    if(panel?.signal===id)panel=null
   }
   async function shoot(event){
     if(!event.isTrusted||signal.aborted||document.hidden||document.querySelector('dialog[open]')||
-      restricted(showing()))return
+      world.pendingShow==='fire'||restricted(showing()))return
+    if(photoPending()){
+      message(label('前の写真を処理しています。少し待ってから撮ってください。','Finishing the previous photo. Try again shortly.'))
+      return
+    }
     if(!ready()||world.waiting){
       message(label('景色の準備ができたら、もう一度撮ってください。','Wait for the scene to load, then try again.'))
       return
@@ -103,17 +167,21 @@ export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,mess
     const time=new Date().toISOString().replace(/[-:.]/g,'').replace('T','-')
     let current
     try{
-      current=panel=preview()
+      // 開いたダイアログは冒頭で除外済み。閉じる通知を待つ旧画面を先に片付ける。
+      close()
+      current=panel=preview(closed)
       const result=capturePhoto(world,{mobile,lite,signal:current.signal,limit})
       resetTiming()
       const photo=await result
-      if(!current.signal.aborted){
+      if(document.hidden&&current.open())await waitForReturn(current.signal)
+      if(panel===current&&current.open()){
         limit=photo.ceiling
         current.display(photo,time)
       }
     }catch(error){
-      if(current?.signal.aborted)return
-      close()
+      if(document.hidden&&current?.open())await waitForReturn(current.signal)
+      if(current&&(panel!==current||!current.open()))return
+      current?.close()
       if(error?.limit)limit=error.limit
       message(error?.limit?label('撮影できませんでした。次の撮影は画像を小さくします。','Capture failed. The next photo will use a smaller size.'):label('撮影できませんでした。少し待って、もう一度お試しください。','Could not take a photo. Please try again shortly.'),4800)
     }
@@ -136,8 +204,6 @@ export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,mess
   function button(id,classes,where){
     const b=document.createElement('button')
     b.type='button';b.id=id;b.className=classes
-    b.title=label('最高画質で写真を撮る（P）','Take a high-quality photo (P)')
-    b.setAttribute('aria-label',label('最高画質で写真を撮る','Take a high-quality photo'))
     b.setAttribute('aria-keyshortcuts','P')
     b.setAttribute('aria-haspopup','dialog')
     b.innerHTML=mark
@@ -149,7 +215,18 @@ export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,mess
   button('photoShow','showing glass round',$('cleanView'))
   button('photoFlight','glass round',$('moreOpen'))
   button('photoInside','glass round',$('exitFrance'))
+  function localize(){
+    for(const b of buttons){
+      b.title=label('最高画質で写真を撮る（P）','Take a high-quality photo (P)')
+      b.setAttribute('aria-label',label('最高画質で写真を撮る','Take a high-quality photo'))
+    }
+    panel?.localize()
+  }
+  localize()
+  const language=new MutationObserver(localize)
+  language.observe(document.documentElement,{attributeFilter:['lang']})
   signal.addEventListener('abort',()=>{
+    language.disconnect()
     close()
     for(const b of buttons)b.remove()
   },{once:true})

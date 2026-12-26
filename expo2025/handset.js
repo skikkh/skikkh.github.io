@@ -65,14 +65,18 @@ export function handset(){
     }
     tap=null
   })
-  $('halt').onclick=()=>$('forward').click()
+  const halt=$('halt'),label=halt.querySelector('span'),forward=$('forward'),distance=$('distance')
+  halt.onclick=()=>forward.click()
   const track=()=>{
-    const active=$('forward').getAttribute('aria-pressed')==='true'
-    $('halt').hidden=!active
-    $('halt').querySelector('span').textContent=active?$('distance').textContent:''
+    if(document.hidden)return
+    const hidden=forward.getAttribute('aria-pressed')!=='true'
+    if(halt.hidden!==hidden)halt.hidden=hidden
+    const text=hidden?'':distance.textContent
+    if(label.textContent!==text)label.textContent=text
   }
-  new MutationObserver(track).observe($('forward'),{attributes:true,attributeFilter:['aria-pressed']})
-  new MutationObserver(track).observe($('distance'),{childList:true})
+  new MutationObserver(track).observe(forward,{attributes:true,attributeFilter:['aria-pressed']})
+  new MutationObserver(track).observe(distance,{childList:true})
+  document.addEventListener('visibilitychange',track)
   track()
   document.addEventListener('pointerdown',e=>{
     if(menu&&!e.target.closest('#morePanel,#eventsMenu,#eventsOpen,#moreOpen'))display('')

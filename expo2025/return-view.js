@@ -1,11 +1,13 @@
 // 同じタブ・同じツアーの描画が中断されたときだけ、直前の散策視点を一度復元する。
-// 通常の離脱・再読み込みでは破棄。ブラウザが記録を禁止していても散策を続行できる。
+// 明示的な表示切替にも引き継ぎ、通常の離脱・再読み込みでは破棄。ブラウザが記録を禁止していても散策を続行できる。
 export function returnView(){
   const key='expo2025.walk.v1'
   const u=new URL(location.href)
+  const display=u.searchParams.get('lite')==='1'?'lite':u.searchParams.get('gl')==='1'?'gl':'auto'
   u.searchParams.delete('lite')
   let prior=null,restoring=null,last='',updated=-Infinity,stamp=-Infinity,leaving=false,retry=false
-  let tab=null,backup=-Infinity
+  let tab=null,backup=-Infinity,pendingBackup=false,latest=null
+  let switchTo='',lastLandingBackup=-Infinity
   try{tab=history.state?.expoTab}catch{}
   function forget(){
     try{sessionStorage.removeItem(key)}catch{}
@@ -16,28 +18,42 @@ export function returnView(){
         history.replaceState(state,'')
       }
     }catch{}
-    backup=-Infinity
+    backup=-Infinity;pendingBackup=false;latest=null
   }
   // セッション用の保存とは独立して、同じ履歴項目に小さな控えを置く。
-  // URLは変えない。操作中の履歴の更新は2秒に1回以下にまとめる。
-  function write(item,force){
-    try{sessionStorage.setItem(key,JSON.stringify(item))}catch{}
+  // 通常の履歴更新は2秒に1回。セッションに書き込めないときは着地も1秒に1回まで即時反映する。
+  function write(item,force,arrival=false){
+    latest=item
+    let kept=false
+    try{sessionStorage.setItem(key,JSON.stringify(item));kept=true}catch{}
     try{
       const now=performance.now()
-      if(!tab||history.state?.expoTab!==tab||(!force&&now-backup<2000))return
+      if(!tab||history.state?.expoTab!==tab)return
+      const landing=arrival&&!kept&&now-lastLandingBackup>=1000
+      pendingBackup=!force&&!landing&&now-backup<2000
+      if(pendingBackup)return
       history.replaceState({...history.state,expoWalk:item},'')
       backup=now
+      if(landing)lastLandingBackup=now
     }catch{}
   }
   function consider(item){
     const age=Date.now()-item?.time
     if(item?.url!==u.href||!Number.isFinite(item.time)||age<0||age>=300000)return
-    if(!item.retry&&item.tab&&tab&&item.tab!==tab)return
+    if(item.switchTo&&item.switchTo!==location.href)return
+    const {mode,pose}=item
+    if(!['air','walk','roof','seat','food'].includes(mode)||!Array.isArray(pose)||pose.length!==7||!pose.every(Number.isFinite))return
+    const [x,y,z,yaw,pitch,range,fov]=pose
+    if(Math.abs(x)>1300||Math.abs(y)>900||Math.abs(z)>1200||Math.abs(yaw)>1e6||Math.abs(pitch)>1.57||
+       range<=0||range>2000||fov<10||fov>140)return
     const type=performance.getEntriesByType('navigation')[0]?.type
     if(type==='back_forward')return
-    if(item.retry||document.body.dataset.recovery==='lite'||document.wasDiscarded||type==='reload'){
-      if(!prior||prior.time<item.time)prior=item
-    }
+    // 表示切替は新しい履歴項目になる。別タブに複製された再試行記録や同じURLへの通常リンクは採用しない。
+    const transfer=item.retry===true&&type==='navigate'&&!window.opener&&item.display&&item.display!==display
+    if(!transfer&&item.tab&&tab&&item.tab!==tab)return
+    const reload=type==='reload'||(!type&&(performance.navigation?.type===1||item.retry))
+    if(!transfer&&!reload&&!document.wasDiscarded&&document.body.dataset.recovery!=='lite')return
+    if(!prior||prior.time<item.time)prior=item
   }
   try{consider(JSON.parse(sessionStorage.getItem(key)))}catch{}
   try{
@@ -45,14 +61,34 @@ export function returnView(){
     if(tab&&h?.tab===tab&&(h.retry||document.wasDiscarded||document.body.dataset.recovery==='lite'))consider(h)
   }catch{}
   // 通常の再試行でも、再開準備中の強制終了に備えて最初の保存まで元の期限で保持。
-  if(prior)last='pending'
-  else forget()
-  addEventListener('pagehide',()=>{leaving=true;if(!retry)forget()})
-  addEventListener('pageshow',e=>{leaving=false;if(e.persisted)last=''})
-  function save(nav,clock,skip,force=false){
+  if(prior){
+    last='pending';latest=prior
+    // 切替直後の再中断にも、元の保存時刻のまま現在の履歴項目で備える。
+    if(prior.tab!==tab||prior.display!==display||prior.switchTo){
+      prior={...prior,tab,display}
+      delete prior.switchTo
+      write(prior,true)
+    }
+  }else forget()
+  document.addEventListener('click',e=>{
+    const link=e.target.closest?.('a[data-light]')
+    switchTo=link&&!e.button&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey?link.href:''
+  })
+  addEventListener('pagehide',()=>{
+    leaving=true
+    if(!retry){
+      const item=prior||restoring||latest
+      if(item&&switchTo)write({...item,retry:true,switchTo},true)
+      else forget()
+    }
+    switchTo=''
+  })
+  // 履歴から復帰した最初の保存は、離脱前の保存間隔で抑止しない。
+  addEventListener('pageshow',e=>{leaving=false;if(e.persisted){last='';stamp=-Infinity}})
+  function save(nav,clock,skip,force=false,arrival=false){
     if(restoring||!nav||!clock||leaving)return
     const now=performance.now()
-    if(!force&&now-stamp<300)return
+    if(!force&&!arrival&&now-stamp<300)return
     stamp=now
     const {spot,focus:v}=nav
     if(skip||!['air','walk','roof','seat','food'].includes(v.mode)||(!nav.moved&&spot.index===0&&v.mode==='air')){
@@ -63,12 +99,17 @@ export function returnView(){
     const pose=[...v.base.toArray(),v.yaw,v.pitch,v.range,v.fov]
     const {travel,rate}=nav.progress||{}
     const signature=[rate,...pose.map(n=>n.toFixed(4)),spot.index,spot.code,v.mode,clock.hour,clock.wet,clock.magic].join()
-    if(signature===last&&!force&&now-updated<30000)return
+    if(signature===last&&!force&&now-updated<30000){
+      // 着地後に静止しても、間引いた履歴の控えを前の地点のままにしない。
+      if(pendingBackup&&now-backup>=2000)write(latest,false)
+      return
+    }
     last=signature;updated=now
-    write({time:Date.now(),url:u.href,tab,mode:v.mode,pose,travel,rate,index:spot.index,code:spot.code,
-      hour:clock.hour,wet:clock.wet,magic:clock.magic,retry},force)
+    write({time:Date.now(),url:u.href,display,tab,mode:v.mode,pose,travel,rate,index:spot.index,code:spot.code,
+      hour:clock.hour,wet:clock.wet,magic:clock.magic,retry},force,arrival)
   }
   function interrupted(nav,clock,skip){
+    if(leaving||retry)return
     retry=true
     // 再読込中の連続失敗では、直前の散策記録と元の有効期限を保つ。
     const saved=prior||restoring
@@ -83,10 +124,7 @@ export function returnView(){
     prior=null
     if(!item)return false
     const {mode,pose,index,code,hour,wet,magic}=item
-    if(!['air','walk','roof','seat','food'].includes(mode)||!Array.isArray(pose)||pose.length!==7||!pose.every(Number.isFinite))return false
     const [x,y,z,yaw,pitch,range,fov]=pose
-    if(Math.abs(x)>1300||Math.abs(y)>900||Math.abs(z)>1200||Math.abs(yaw)>1e6||Math.abs(pitch)>1.57||
-       range<=0||range>2000||fov<10||fov>140)return false
     const spot=code?chart.all.find(s=>s.code===code):Number.isInteger(index)&&spots[index]
     // 地図を直接タップ、または掲載位置が更新済みの入口から散策中でも座標を捨てない。
     const root=spot||(index===-1&&['walk','air','roof'].includes(mode)?
@@ -101,6 +139,9 @@ export function returnView(){
       await clock.change(hour,!!wet,!!magic)
     return true
   }
-  function displayed(){restoring=null}
+  function displayed(){
+    if(!leaving&&restoring?.retry)write({...restoring,retry:false},true)
+    restoring=null
+  }
   return {save,interrupted,restore,displayed}
 }

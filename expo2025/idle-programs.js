@@ -257,7 +257,15 @@ export function idlePrograms(renderer,scene,camera,T,images){
   const programOf=mat=>renderer.properties.get(mat).currentProgram
   const all=m=>Array.isArray(m.material)?m.material:[m.material]
   // 仕上げの済んだ組（プログラムと頂点の並び）。
-  const finished=new Set(),label=(program,m,target)=>[program.id,shape(m)?.id??-1,target.samples,target.texture.type].join('/')
+  // 区画ごとに作り直すプログラムの番号を永久に集めない。破棄されれば仕上げの記録も消える。
+  const labels=new WeakMap(),finished=new WeakSet()
+  function label(program,m,target){
+    let keys=labels.get(program)
+    if(!keys)labels.set(program,keys=new Map())
+    const id=[shape(m)?.id??-1,target.samples,target.texture.type].join('/')
+    if(!keys.has(id))keys.set(id,{})
+    return keys.get(id)
+  }
   // 材質ごとの画面の割合を、1色で塗った小さな画像の画素数で測る。隠れた部分は数えない。
   function sift(batch,target){
     const groups=new Map(),list=[],long=mat=>mat.isShaderMaterial&&mat.fragmentShader.length>costly
@@ -388,12 +396,28 @@ export function idlePrograms(renderer,scene,camera,T,images){
   // 表示後に、後回しの物を1つずつ仕上げて加える。1つ済むごとに間を空け、操作と描画を続けられるようにする。
   const later=[]
   let current=null,resting=0,polishing=0,busyUntil=0
+  // 子に parent が残っていても、区画ごと会場から外れたものや既に戻したものは外す。
+  function prune(group){
+    if(group.quiet)return visibleInScene(group.meshes[0])
+    let n=0
+    for(const m of group.meshes){
+      if(held.has(m)&&inside(m))group.meshes[n++]=m
+      else back(m)
+    }
+    group.meshes.length=n
+    return n>0
+  }
   function reveal(target){
     const now=performance.now()
     // リンクは並列に進むので、仕上げの順番を待つ間に発行しておく。
-    for(const group of later.filter(group=>!group.issued).slice(0,3)){
+    let issued=0
+    for(const group of later){
+      if(group.quiet||issued===3)break
+      if(group.issued)continue
       group.issued=true
-      compile(group.meshes.filter(m=>m.parent),target)
+      if(!prune(group))continue
+      compile(group.meshes,target)
+      issued++
     }
     if(current){
       if(!passed(current.sync))return true
@@ -412,9 +436,10 @@ export function idlePrograms(renderer,scene,camera,T,images){
     const i=later.findIndex(group=>group.meshes.every(m=>all(m).every(mat=>programOf(mat)?.isReady()!==false)))
     if(i<0)return true
     const [group]=later.splice(i,1)
+    if(!prune(group))return true
     for(const m of group.meshes)for(const mat of all(m)){
       const program=programOf(mat)
-      if(!m.parent||!program||finished.has(label(program,m,target)))continue
+      if(!program||finished.has(label(program,m,target)))continue
       finished.add(label(program,m,target))
       touch(m,mat,target)
     }
@@ -429,6 +454,18 @@ export function idlePrograms(renderer,scene,camera,T,images){
     while(o.parent)o=o.parent
     return o===scene
   }
+  function visibleInScene(o){
+    while(o&&o.visible){
+      if(o===scene)return true
+      o=o.parent
+    }
+    return false
+  }
+  // 画角外を先読みする間に非表示・材質交換になった物は、次の表示時に改めて選ぶ。
+  function wanted(e){
+    const o=e.object
+    return e.material.visible&&visibleInScene(o)&&(o.material===e.material||Array.isArray(o.material)&&o.material.includes(e.material))
+  }
   function queue(e,o,mat,near){
     if(e.ready){e.ready=false;e.stage=0}
     if(e.stage&&!(near&&e.stage===1))return
@@ -441,7 +478,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
       const e=list.shift()
       if(e.stage!==stage)continue
       // 待つ間に区画の入れ替えで外れた物は扱わない。解放した材質のプログラムを作り直さないため。
-      if(inside(e.object))return e
+      if(stage===1?wanted(e):inside(e.object))return e
       release(e)
     }
   }
@@ -523,7 +560,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
     if(hurried){
       let keep=0
       for(const e of fresh)if(e.stage===1){
-        if(inside(e.object))fresh[keep++]=e
+        if(wanted(e))fresh[keep++]=e
         else release(e)
       }
       fresh.length=keep
@@ -542,7 +579,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
       }
     })
     // 仕上げを待つ間に降ろした区画の物は、覚えたままにしない。
-    for(let i=later.length;i--;)if(later[i].quiet&&!inside(later[i].meshes[0]))later.splice(i,1)
+    for(let i=later.length;i--;)if(!prune(later[i]))later.splice(i,1)
   }
   // 会場で見える状態の物のリンクが、全て済んでいるか。
   function allReady(){
@@ -686,14 +723,19 @@ export function idlePrograms(renderer,scene,camera,T,images){
     tidying=gathering=false
     // 初めての環境では、まだ映っていない物の仕上げも、視点が止まっている間に進めておく。
     if(slow){
-      const seen=new Set(finished)
+      const seen=new Set()
       later.length=0
       scene.traverseVisible(m=>{
         if(!m.isMesh)return
-        const fresh=all(m).filter(mat=>mat?.visible&&programOf(mat)).map(mat=>label(programOf(mat),m,target)).filter(key=>!seen.has(key))
-        if(!fresh.length)return
-        fresh.forEach(key=>seen.add(key))
-        later.push({meshes:[m],pixels:0,issued:true,quiet:true})
+        let needed=false
+        for(const mat of all(m)){
+          const program=mat?.visible&&programOf(mat)
+          if(!program)continue
+          const key=label(program,m,target)
+          if(finished.has(key)||seen.has(key))continue
+          seen.add(key);needed=true
+        }
+        if(needed)later.push({meshes:[m],pixels:0,issued:true,quiet:true})
       })
     }
     // 代理が持つ参照だけを返す。使われなかったプログラムはここで解放される。
@@ -715,8 +757,24 @@ export function idlePrograms(renderer,scene,camera,T,images){
       const start=performance.now(),before=work.length
       work=work.filter(e=>performance.now()-start>budget||!linkedUp(e))
       if(work.length<before||!work.length)moved=start
+      // 同じ材質と頂点種別の連続した準備は1回でよい。待ちを挟むと材質・区画が
+      // 変わり得るので、この同期区間だけでまとめる。描画と画像転送は元の一覧を使う。
+      const last=new Map()
       while(i<list.length&&work.length<several&&!(shared&&holds)&&performance.now()-start<budget){
-        for(const e of compile(list.slice(i,i+=issue).filter(m=>!shared||inside(m)),target)){
+        const batch=[],end=Math.min(i+issue,list.length)
+        while(i<end){
+          const m=list[i++],mat=m.material,g=m.geometry
+          if(!mat||!g||shared&&!inside(m))continue
+          if(m.isMesh&&!Array.isArray(mat)&&!m.isSkinnedMesh&&!m.isBatchedMesh&&!m.morphTexture&&
+             !g.morphAttributes.position&&!g.morphAttributes.normal&&!g.morphAttributes.color){
+            const kind=kindOf(m,g,mat)|(g.attributes.normal?128:0)|(g.attributes.tangent?256:0)
+            if(last.get(mat)===kind)continue
+            last.set(mat,kind)
+          }else for(const a of all(m))last.delete(a)
+          batch.push(m)
+        }
+        if(!batch.length)continue
+        for(const e of compile(batch,target)){
           if(usable(e)||found.has(e))continue
           found.add(e)
           // 他の物と同じプログラムなら、発行した時点で済んでいる。

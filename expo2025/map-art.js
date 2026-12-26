@@ -17,10 +17,21 @@ export function zoneOf(s){
 }
 const tau=Math.PI*2
 export function paper(refresh,walking=false){
-  const image=new Image()
-  image.onload=refresh
-  image.src=asset(walking?'model/walk-map.svg':'model/venue-map.svg')
-  return image
+  let image=null,attempts=0
+  // 初回と再表示・復元時の再試行2回まで。失敗通知や毎フレームの描画からは再取得しない。
+  function load(){
+    if(image||attempts>=3)return
+    attempts++
+    const next=new Image()
+    image=next
+    next.onerror=()=>{
+      next.onload=next.onerror=null
+      image=null
+    }
+    next.onload=()=>{if(next.naturalWidth)refresh();else next.onerror()}
+    next.src=asset(walking?'model/walk-map.svg':'model/venue-map.svg')
+  }
+  return {load,get image(){return image}}
 }
 export function baseMap(g,image,dx,dz,k,a,b,mini,paths){
   g.fillStyle='#e5ecee';g.fillRect(0,0,a,b)
@@ -31,7 +42,7 @@ export function baseMap(g,image,dx,dz,k,a,b,mini,paths){
   g.lineTo(6000,6000);g.lineTo(-6000,6000);g.fill()
   g.beginPath();g.moveTo(-6000,-6000);g.lineTo(-957+(6000-337)*.673,-6000)
   g.lineTo(-957-(6000+337)*.673,6000);g.lineTo(-6000,6000);g.fill()
-  if(image.naturalWidth){
+  if(image?.naturalWidth){
     g.imageSmoothingQuality='medium'
     g.drawImage(image,-980,-840)
   }

@@ -231,19 +231,48 @@ export function atlas(w,nav,go,ui){
     return {...s,name,zone:shared?s.name+' 内':s.zone,alias:[s.alias,s.name,m.kana,m.en,m.full].join(' '),member:true,order:m.kana}
   })).sort((a,b)=>a.order.localeCompare(b.order,'ja'))
   const library=[...spots,...all,...countries.filter(s=>all.find(t=>t.code===s.code).members.length>1)]
-  const names=s=>normalize([s.name,s.alias,s.zone,s.code,...(!s.member&&s.members?.length===1?Object.values(s.members[0]):[])].join(' '))
+  let searchIndex
+  function search(q){
+    // 入力語を蓄積せず、最初の検索で固定の施設名・別名だけを正規化する。
+    searchIndex??=library.map(s=>({
+      s,title:normalize(s.name),key:s.mode+'\n'+s.name,
+      names:normalize([s.name,s.alias,s.zone,s.code,...(!s.member&&s.members?.length===1?Object.values(s.members[0]):[])].join(' '))
+    }))
+    const ranks=Array.from({length:6},()=>new Map())
+    for(const {s,title,key,names} of searchIndex){
+      if(!names.includes(q)&&!marketMatch(s,q))continue
+      // 同名の上空と地上は両方残し、完全一致だけ地上を優先。同順位は元の順。
+      const rank=title===q?(s.mode==='walk'?0:1):marketFirst.has(q)&&marketMatch(s,q)?2:title.startsWith(q)?3:title.includes(q)?4:5
+      // 同名・同モードの散策地点は同じ表示順で施設に置き換え、別コードの施設は残す。
+      const group=ranks[rank],first=group.get(key)
+      if(!first||(!first.code&&s.code))group.set(key,s)
+      else if(s.code&&s.code!==first.code)group.set(key+'\n'+s.code,s)
+    }
+    return ranks.flatMap(group=>[...group.values()])
+  }
   const groups={tour:spots,all,countries}
   const radar=$('#mini'),map=$('#atlas'),dialog=$('#guide'),list=$('#places'),field=$('#find')
   const focus=$('#mapTitle'),pins=$('#pins')
-  let mode='tour',group=spots,highlight=null,scale=1,cx=-90,cz=-180,open=false
-  let fs=0,labels=true,paths=true,visible=[],selected=null
+  let mode='tour',group=spots,highlight=null,scale=1,cx=-90,cz=-180
+  let frame=null,labels=true,paths=true,visible=null,selected=null
+  const mapRatio=2
   const mini={},layer=$('#zoneLabels'),miniZoom=$('#mHere')
-  const image=paper(()=>{mini.width=0;render()})
-  let walkImage
-  const project=s=>[(s.mark[0]-cx)*fs+map.clientWidth/2,(s.mark[2]-cz)*fs+map.clientHeight/2]
+  let tourMarks
+  const walk=paper(()=>{if(paths)render()},true)
+  const venue=paper(()=>{mini.width=0;if(!paths||!walk.image?.naturalWidth)render()})
+  venue.load()
+  function loadMaps(){
+    venue.load()
+    if(paths)walk.load()
+  }
   const overview=()=>scale===1&&cx===-90&&cz===-180
-  const fit=()=>Math.min((map.clientWidth-30)/1640,(map.clientHeight-94)/1200)
-  radar.addEventListener('contextrestored',()=>{mini.width=0})
+  const fit=(a=map.clientWidth,b=map.clientHeight)=>Math.min((a-30)/1640,(b-94)/1200)
+  radar.addEventListener('contextrestored',()=>{mini.width=0;venue.load()})
+  map.addEventListener('contextrestored',()=>{
+    if(!dialog.open)return
+    loadMaps()
+    render()
+  })
 
   const callouts=zones.map(zone=>{
     const [key,name,color]=zone,button=document.createElement('button')
@@ -264,24 +293,26 @@ export function atlas(w,nav,go,ui){
     layer.append(button)
     return {button,s}
   })
-  function overviewLabels(g,a,b,dx,dz,k){
+  function overviewLabels(g,a,b,dx,dz,k,project){
     const compact=a<570||b<540
     const places=compact?
       [[.25,.06],[.16,.49],[.65,.125],[.775,.26],[.77,.79],[.16,.62],[.21,.77],[.51,.94]]:
       [[.30,.07],[.155,.52],[.51,.15],[.735,.255],[.84,.71],[.16,.66],[.255,.84],[.56,.94]]
-    const pos=(button,x,y)=>{
-      const w=button.offsetWidth/2
+    // ラベルの寸法をまとめて読み、位置変更のたびに再レイアウトさせない。
+    for(const {button} of callouts)if(button.hidden!==paths)button.hidden=paths
+    const widths=paths?[]:callouts.map(({button})=>button.offsetWidth/2)
+    const sizes=gates.map(({button})=>[button.offsetWidth/2,button.offsetHeight/2])
+    const pos=(button,x,y,w)=>{
       const left=clamp(x,w+7,a-w-7)
       button.style.left=left+'px';button.style.top=y+'px'
       return left
     }
     const top=compact?56:70
     callouts.forEach(({button,zone:[,,color,x,z]},i)=>{
-      button.hidden=paths
       if(paths)return
       const [fx,fy]=places[i]
       const v=top+fy*(b-top-(compact?45:55))
-      const u=pos(button,fx*a,v)
+      const u=pos(button,fx*a,v,widths[i])
       const X=dx+x*k,Y=dz+z*k
       g.beginPath();g.moveTo(X,Y);g.lineTo(u,v)
       g.lineWidth=3;g.strokeStyle='#ffffffcc';g.stroke()
@@ -289,26 +320,35 @@ export function atlas(w,nav,go,ui){
       g.beginPath();g.arc(X,Y,compact?3.2:4.5,0,tau)
       g.fillStyle=color;g.fill();g.lineWidth=1.5;g.strokeStyle='#fff';g.stroke()
     })
-    for(const {button,s} of gates){
+    for(const [i,{button,s}] of gates.entries()){
       const [x,y]=project(s)
-      pos(button,x,y-button.offsetHeight/2-6)
+      pos(button,x,y-sizes[i][1]-6,sizes[i][0])
     }
   }
-  function diagram(canvas,zoom,x,z,isMini){
-    const ratio=isMini?Math.min(2,devicePixelRatio||1):2
-    const a=canvas.clientWidth,b=canvas.clientHeight
+  const sample={}
+  function diagram(canvas,zoom,x,z,isMini,a,b){
+    const ratio=isMini?Math.min(2,devicePixelRatio||1):mapRatio
     if(!a||!b)return
-    const resized=canvas.width!==Math.round(a*ratio)||canvas.height!==Math.round(b*ratio)
-    if(isMini&&!resized&&mini.width===a&&mini.height===b&&mini.ratio===ratio&&mini.zoom===zoom&&
-      mini.x===x&&mini.z===z&&mini.yaw===nav.focus.yaw)return
-    if(isMini)Object.assign(mini,{width:a,height:b,ratio,zoom,x,z,yaw:nav.focus.yaw})
-    if(resized){
-      canvas.width=Math.round(a*ratio);canvas.height=Math.round(b*ratio)
+    const width=Math.round(a*ratio),height=Math.round(b*ratio)
+    const r=isMini?Math.min(a*.36,49):33,yaw=nav.focus.yaw
+    if(isMini){
+      const valid=canvas.width===width&&canvas.height===height&&mini.width===a&&mini.height===b&&mini.ratio===ratio&&mini.zoom===zoom
+      // 前回の判定値で初動と停止を見分ける。どちらも微小差を残さない。
+      const changed=valid&&(x!==sample.x||z!==sample.z||yaw!==sample.yaw)
+      const continuing=sample.moving&&changed
+      sample.x=x;sample.z=z;sample.yaw=yaw;sample.moving=changed
+      if(valid&&mini.x===x&&mini.z===z&&mini.yaw===yaw)return
+      // 連続中だけ、最後に描いた地図と扇形の両方がバッファの1/32画素未満ならまとめる。
+      if(continuing&&Math.max(Math.hypot(x-mini.x,z-mini.z)*zoom,Math.abs(yaw-mini.yaw)*r)*ratio<1/32)return
+      Object.assign(mini,{width:a,height:b,ratio,zoom,x,z,yaw})
     }
+    if(canvas.width!==width)canvas.width=width
+    if(canvas.height!==height)canvas.height=height
     const g=canvas.getContext('2d')
     g.setTransform(ratio,0,0,ratio,0,0)
     const dx=a/2-x*zoom,dz=b/2-z*zoom
-    baseMap(g,!isMini&&paths&&walkImage?.naturalWidth?walkImage:image,dx,dz,zoom,a,b,isMini,paths)
+    const project=s=>[(s.mark[0]-x)*zoom+a/2,(s.mark[2]-z)*zoom+b/2]
+    baseMap(g,!isMini&&paths&&walk.image?.naturalWidth?walk.image:venue.image,dx,dz,zoom,a,b,isMini,paths)
     const p=nav.focus.base
     const px=p.x*zoom+dx,pz=p.z*zoom+dz
     if(isMini){
@@ -318,19 +358,19 @@ export function atlas(w,nav,go,ui){
     }else{
       visible=[]
       layer.hidden=!overview()||!!highlight&&!paths
-      if(!layer.hidden)overviewLabels(g,a,b,dx,dz,zoom)
+      if(!layer.hidden)overviewLabels(g,a,b,dx,dz,zoom,project)
       if(!layer.hidden&&paths){
         const landmarks=['L05','L06','W11','E10','F1','A1','B0-7']
         const list=landmarks.map(c=>all.find(s=>s.code===c))
         visible=stations(g,list,project,a,b,zoom,[px-12,pz-12,px+12,pz+12],highlight,false)
       }
       if(!overview()){
-        const selection=field.value||mode!=='tour'?group:[...spots,...all.filter(s=>/^[EWCLSPX]\d|^B(0-9|44-3|0-7)$/.test(s.code)&&!spots.some(t=>t.name===s.name))]
+        const selection=field.value||mode!=='tour'?group:(tourMarks??=[...spots,...all.filter(s=>/^[EWCLSPX]\d|^B(0-9|44-3|0-7)$/.test(s.code)&&!spots.some(t=>t.name===s.name))])
         visible=stations(g,selection,project,a,b,zoom,[px-11,pz-11,px+11,pz+11],highlight,mode==='tour'&&!field.value)
       }
       mapScale(g,a,b,zoom)
     }
-    const r=isMini?Math.min(a*.36,49):33,angle=nav.focus.yaw-Math.PI*.5
+    const angle=yaw-Math.PI*.5
     const grad=g.createRadialGradient(px,pz,2,px,pz,r)
     grad.addColorStop(0,'#ff4b40dd');grad.addColorStop(1,'#ff4b4000')
     g.beginPath();g.moveTo(px,pz);g.arc(px,pz,r,angle-.61,angle+.61);g.fillStyle=grad;g.fill()
@@ -349,49 +389,43 @@ export function atlas(w,nav,go,ui){
     }
   }
   function render(){
-    if(!open||!map.clientWidth)return
-    fs=fit()*scale
+    if(dialog.open&&frame===null)frame=requestAnimationFrame(paint)
+  }
+  function paint(){
+    frame=null
+    if(!dialog.open)return
+    const a=map.clientWidth,b=map.clientHeight
+    if(!a||!b)return
     map.parentElement.classList.toggle('overview',overview()&&!paths)
-    $('#mapTip').textContent=overview()?'ゾーンを選んで拡大':'施設名や通路を選んで移動'
+    const tip=$('#mapTip'),text=overview()?'ゾーンを選んで拡大':'施設名や通路を選んで移動'
+    if(tip.textContent!==text)tip.textContent=text
     $('#mFit').disabled=overview()&&!field.value&&mode==='tour'
     $('#mOut').disabled=scale===1
     $('#mIn').disabled=scale===20
-    diagram(map,fs,cx,cz,false)
+    diagram(map,fit(a,b)*scale,cx,cz,false,a,b)
   }
   function center(s){
+    // 次の描画まで、旧一覧のピンで新しい検索結果を上書きしない。
+    visible=null
     highlight=s
-    if(s&&!overview()){
-      const [x,,z]=s.mark
+    if(s&&!overview()&&(s.mark[0]!==cx||s.mark[2]!==cz)){
+      const [x,,z]=s.mark,fs=fit()*scale
       if(Math.abs(x-cx)*fs>map.clientWidth*.39||Math.abs(z-cz)*fs>map.clientHeight*.32){cx=x;cz=z}
     }
     focus.hidden=true
     render()
   }
   function pick(s){
-    dialog.close()
+    if(!dialog.open)return
+    closeMap()
     go(s)
   }
-  function updateList(){
-    const q=normalize(field.value.trim())
-    if(selected)group=all.filter(s=>zoneOf(s)===selected)
-    else if(q){
-      const score=s=>normalize(s.name)===q?0:marketFirst.has(q)&&marketMatch(s,q)?0.5:normalize(s.name).startsWith(q)?1:normalize(s.name).includes(q)?2:3
-      const hits=new Set()
-      // 同名の上空と地上はどちらも残し、館名で検索したときは地上から選べるようにする。
-      group=library.filter(s=>{
-        if(!names(s).includes(q)&&!marketMatch(s,q))return false
-        const key=s.mode+'\n'+s.name
-        if(hits.has(key))return false
-        hits.add(key)
-        return true
-      }).sort((a,b)=>score(a)-score(b)||(score(a)===0?Number(b.mode==='walk')-Number(a.mode==='walk'):0))
-     }else group=groups[mode]
-    list.replaceChildren()
-    if(!group.length){
-      const p=document.createElement('p');p.textContent='該当する施設がありません。';list.append(p)
-    }
-    for(const s of group){
-      const row=document.createElement('button'),order=document.createElement('b'),title=document.createElement('span')
+  const rows=new Map()
+  function rowFor(s){
+    let row=rows.get(s)
+    if(!row){
+      row=document.createElement('button')
+      const order=document.createElement('b'),title=document.createElement('span')
       order.textContent=s.code&&/^[CSPXWEL]\d/.test(s.code)?s.code:s.index>=0?digit(s.index+1):''
       if(!order.textContent)order.append(icon('pin'))
       const zone=zoneOf(s)
@@ -402,15 +436,27 @@ export function atlas(w,nav,go,ui){
       if(s.mode==='walk'&&northMarkets.has(s.code))subtitle.textContent+=' → 館内へ'
       title.append(subtitle)
       row.append(order,title,icon('right'))
-      row.setAttribute('aria-current',String(s.name===nav.spot.name&&s.mode===nav.spot.mode))
       if(s.code)row.dataset.venue=s.code
-      row.onclick=()=>pick(s)
+      row.onclick=()=>{if(row.parentNode===list)pick(s)}
       row.onpointerenter=e=>{if(e.pointerType==='mouse')center(s)}
       row.onfocus=()=>center(s)
-      list.append(row)
+      rows.set(s,row)
+    }
+    const current=String(s.name===nav.spot.name&&s.mode===nav.spot.mode&&s.code===nav.spot.code)
+    if(row.getAttribute('aria-current')!==current)row.setAttribute('aria-current',current)
+    return row
+  }
+  list.onpointerleave=()=>{if(!field.value||selected)center(null)}
+  function updateList(){
+    const q=normalize(field.value.trim())
+    group=selected?all.filter(s=>zoneOf(s)===selected):q?search(q):groups[mode]
+    if(!group.length){
+      const p=document.createElement('p');p.textContent='該当する施設がありません。';list.replaceChildren(p)
+    }else{
+      const items=group.map(rowFor)
+      if(list.children.length!==items.length||items.some((row,i)=>list.children[i]!==row))list.replaceChildren(...items)
     }
     list.scrollTop=0
-    list.onpointerleave=()=>{if(!field.value||selected)center(null)}
     for(let b of document.querySelectorAll('[data-list]'))b.setAttribute('aria-pressed',String(b.dataset.list===mode))
     if(q&&group.length&&!selected){
       const first=group[0]
@@ -423,9 +469,9 @@ export function atlas(w,nav,go,ui){
   function nearest(e){
     const box=map.getBoundingClientRect()
     const u=e.clientX-box.left,v=e.clientY-box.top
-    const x=(u-box.width/2)/fs+cx,z=(v-box.height/2)/fs+cz
+    const fs=fit()*scale,x=(u-box.width/2)/fs+cx,z=(v-box.height/2)/fs+cz
     let d=e.pointerType==='touch'?15:10,t=null
-    for(const {s,x:a,y:b,box} of visible){
+    for(const {s,x:a,y:b,box} of visible??[]){
       if(box&&u>=box[0]&&v>=box[1]&&u<=box[2]&&v<=box[3])return [x,z,s]
       const r=Math.hypot(u-a,v-b)
       if(r<d){t=s;d=r}
@@ -449,7 +495,10 @@ export function atlas(w,nav,go,ui){
     center(null)
   }
   function moveTo(e){
-    const [x,z,s]=nearest(e)
+    // ズーム直後のタップだけは、当たり判定を最新の施設配置と同期する。
+    if(!dialog.open)return
+    if(frame!==null){cancelAnimationFrame(frame);paint()}
+    const [x,z,s]=nearest(e),fs=fit()*scale
     if(s){pick(s);return}
     if(overview()&&!paths){
       // 全域の空白を選ぶと周囲を拡大。重なり合った地点を直接選ばない。
@@ -477,27 +526,42 @@ export function atlas(w,nav,go,ui){
       focus.hidden=false
       return
     }
-    dialog.close()
+    closeMap()
     const [u,v]=roof?[x,z]:p
     nav.land(u,v,{index:-1,name:'会場散策',zone:'夢洲',mark:[u,0,v]})
   }
-  const pointers=new Map()
+  const pointers=new Map(),tapDistance=6
   let drag=null
+  function clearInteraction(){
+    if(frame!==null){cancelAnimationFrame(frame);frame=null}
+    pointers.clear();drag=null;visible=null
+  }
+  function closeMap(){
+    clearInteraction()
+    dialog.close()
+  }
   function gesture(){
     const [p,q]=pointers.values(),box=map.getBoundingClientRect()
     return {x:(p.x+q.x-box.width)/2-box.left,z:(p.y+q.y-box.height)/2-box.top,d:Math.max(1,Math.hypot(p.x-q.x,p.y-q.y))}
   }
+  // 指の増減後は今の地図と残った指を基準にする。タップ候補は最初の押下だけ。
+  function startDrag(tap=false){
+    if(pointers.size===1){
+      const [p]=pointers.values()
+      drag={x:p.x,y:p.y,cx,cz,tap}
+    }else if(pointers.size===2)drag={cx,cz,scale,fs:fit()*scale,pinch:gesture(),tap:false}
+    else drag=null
+  }
   map.onpointerleave=()=>{if(!pointers.size&&highlight)center(null)}
   map.onpointerdown=e=>{
-    if(e.button!==0)return
+    if(e.button!==0||!dialog.open)return
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
     map.setPointerCapture(e.pointerId)
-    if(pointers.size===1)drag={x:e.clientX,y:e.clientY,cx,cz,tap:true}
-    if(pointers.size===2)drag={cx,cz,scale,fs,pinch:gesture(),tap:false}
+    startDrag(pointers.size===1)
   }
   map.onpointermove=e=>{
     if(!pointers.has(e.pointerId)){
-      if(e.pointerType!=='mouse')return
+      if(e.pointerType!=='mouse'||!visible)return
       const s=nearest(e)[2]
       if(s!==highlight&&(!overview()||!field.value)){highlight=s;render()}
       map.style.cursor=s?'pointer':overview()&&!paths?'zoom-in':'crosshair'
@@ -506,41 +570,50 @@ export function atlas(w,nav,go,ui){
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
     if(!drag)return
     if(drag.pinch){
-      if(pointers.size!==2)return
       const now=gesture(),start=drag.pinch
       const n=clamp(drag.scale*now.d/start.d,1,20)
       setZoom(n,drag.cx+start.x/drag.fs-now.x/(fit()*n),drag.cz+start.z/drag.fs-now.z/(fit()*n))
       return
     }
     const x=drag.x-e.clientX,z=drag.y-e.clientY
-    if(drag.tap&&Math.hypot(x,z)<6)return
+    if(drag.tap&&Math.hypot(x,z)<tapDistance)return
     drag.tap=false
+    const fs=fit()*scale
     setZoom(scale,drag.cx+x/fs,drag.cz+z/fs)
   }
-  map.onpointerup=e=>{
-    if(!pointers.has(e.pointerId))return
-    if(drag?.tap)moveTo(e)
-    pointers.delete(e.pointerId);drag=null
+  function endPointer(e,up=false){
+    if(!pointers.delete(e.pointerId))return
+    const tap=up&&drag?.tap&&Math.hypot(drag.x-e.clientX,drag.y-e.clientY)<tapDistance
+    startDrag()
+    if(tap)moveTo(e)
   }
-  map.onpointercancel=map.onlostpointercapture=e=>{if(pointers.delete(e.pointerId))drag=null}
+  map.onpointerup=e=>endPointer(e,true)
+  map.onpointercancel=map.onlostpointercapture=endPointer
   function setZoom(n,x=cx,z=cz){
     scale=clamp(n,1,20)
     if(scale===1)reset()
     else{cx=clamp(x,-953,791);cz=clamp(z,-816,412)}
     center(null)
   }
-  map.onwheel=e=>{
+  // 押したまま別の操作で拡大・縮小しても、古い中心からの移動や解放時の選択を起こさない。
+  function zoomControl(change){
+    return e=>{
+      change(e)
+      if(pointers.size)startDrag()
+    }
+  }
+  map.onwheel=zoomControl(e=>{
     e.preventDefault()
     const [x,z]=nearest(e),n=clamp(scale*Math.exp(-e.deltaY*.0018),1,20)
     setZoom(n,x+(cx-x)*scale/n,z+(cz-z)*scale/n)
-  }
-  $('#mIn').onclick=()=>setZoom(scale*1.55)
-  $('#mOut').onclick=()=>setZoom(scale/1.55)
-  $('#mFit').onclick=()=>{reset();selected=null;field.value='';mode='tour';updateList()}
-  miniZoom.onclick=locate
+  })
+  $('#mIn').onclick=zoomControl(()=>setZoom(scale*1.55))
+  $('#mOut').onclick=zoomControl(()=>setZoom(scale/1.55))
+  $('#mFit').onclick=zoomControl(()=>{reset();selected=null;field.value='';mode='tour';updateList()})
+  miniZoom.onclick=zoomControl(locate)
   function setPaths(on){
     paths=on
-    if(paths)walkImage??=paper(render,true)
+    loadMaps()
     $('#mTrails').setAttribute('aria-pressed',String(on))
     $('#mVenue').setAttribute('aria-pressed',String(!on))
     $('#mapKey').hidden=!on
@@ -565,7 +638,8 @@ export function atlas(w,nav,go,ui){
     }
   }
   function show(near=false){
-    nav.stop();open=true
+    clearInteraction()
+    nav.stop();last=-1;sample.moving=false
     mode='tour';field.value='';selected=null
     dialog.showModal()
     reset();setPaths(near)
@@ -575,8 +649,14 @@ export function atlas(w,nav,go,ui){
   $('#map').onclick=$('#showMap').onclick=()=>show()
   $('#others').onclick=()=>show()
   $('#radar').onclick=()=>show(true)
-  dialog.addEventListener('close',()=>{open=false;pointers.clear();drag=null})
-  new ResizeObserver(render).observe(map)
+  // close は後から届く。すでに開き直した地図の描画・ドラッグを消さない。
+  dialog.addEventListener('close',()=>{if(!dialog.open)clearInteraction()})
+  new ResizeObserver(()=>{
+    if(dialog.open&&frame===null&&(map.width!==map.clientWidth*mapRatio||map.height!==map.clientHeight*mapRatio)){
+      visible=null
+      render()
+    }
+  }).observe(map)
   $('#labels').onclick=e=>{
     labels=!labels;e.currentTarget.querySelector('span').textContent=labels?'オン':'オフ';e.currentTarget.setAttribute('aria-pressed',String(labels));ui.message(labels?'地名を表示します':'地名を隠しました')
   }
@@ -590,13 +670,12 @@ export function atlas(w,nav,go,ui){
   const projected=new Vector3(),used=new Float64Array(6)
   let last=-1
   function update(sec){
-    if(document.body.dataset.act)return
+    if(document.body.dataset.act||dialog.open){sample.moving=false;return}
     if(sec-last>.085){
       const p=nav.focus.base,r=nav.focus.mode==='air'&&nav.focus.range>250?960:320
-      const k=radar.clientWidth/r
-      if(k>0){
-        diagram(radar,k,p.x,p.z,true)
-      }
+      const a=radar.clientWidth,b=a&&radar.clientHeight
+      if(a&&b)diagram(radar,a/r,p.x,p.z,true,a,b)
+      else sample.moving=false
       last=sec
     }
     const hide=!labels||nav.focus.mode!=='air'||nav.focus.range<89

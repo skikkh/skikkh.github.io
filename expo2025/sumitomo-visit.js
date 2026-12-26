@@ -3320,7 +3320,9 @@ export function visit(root,mat,mobile,batch,lantern,params){
  function leaveGroves(){
    sections.forEach((s,i)=>{work.cancel(s.name);if(groves[i]){drop(groves[i]);groves[i]=undefined}})
    if(night){drop(night);night=undefined}
-   leaveHill();leaveOwl();leaveGarden();projected=undefined
+   leaveHill();leaveOwl();leaveGarden()
+   // 上映中に森ごと片付けるときは時刻も戻し、次の入場へ持ち越さない。自動演出と時点指定の時刻は本体側が戻す。
+   if(projected!=null){projected=undefined;shared.phase.value=0}
  }
  function tint(i){
    gates.forEach((_,k)=>{const p=pools[26+k],gain=i<0?1:i===k?1.75:.5;glowing[26+k].hue.set(...p[4].map(v=>v*gain),0)})

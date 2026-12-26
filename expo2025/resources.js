@@ -21,7 +21,7 @@ const early=[
 // 復帰は別ページで行う。同一ページでの通常の先読み終了と、致命的な停止を区別する。
 // 携帯幅で再入場したとき、ブラウザに残らず再転送された大きな3本だけを短時間保持。
 // 確認した版の圧縮済みの Blob に限る。展開した配列や書き換え後の座標は共有しない。
-const repeats=new Map(),large=new Set(['model/paths.dat','model/fire-lights.dat','model/tide.dat'])
+const repeats=new Map(),fetching=new Map(),large=new Set(['model/paths.dat','model/fire-lights.dat','model/tide.dat'])
 let timeout
 function expire(){
   clearTimeout(timeout)
@@ -35,6 +35,7 @@ export const modelSignal=session.signal
 export function stopModels(){
   endModels()
   expire()
+  fetching.clear()
   session.abort()
 }
 // 外壁の画像と光のデータは、最初の描画までに揃えばよい。組み立てが順に待つ形状を全て要求し終えるまで取得を控え、回線を譲る。
@@ -88,7 +89,7 @@ export function endModels(){
   queue.ready.clear()
   queue=null
 }
-export async function readModel(path,type='json',signal=modelSignal){
+export async function readModel(path,type='json',signal=modelSignal,target){
   if(signal.aborted||modelSignal.aborted)throw new DOMException('取得を中断しました','AbortError')
   if(signal!==modelSignal&&AbortSignal.any)signal=AbortSignal.any([signal,modelSignal])
   // 読み取り専用の文字輪郭だけ、組立中の標準要求で解析結果を共有する。
@@ -104,26 +105,42 @@ export async function readModel(path,type='json',signal=modelSignal){
     }
     return current.letters
   }
-  return consume(path,type,signal)
+  return consume(path,type,signal,target)
 }
-async function consume(path,type,signal){
+async function consume(path,type,signal,target){
   const job=queue?.ready.get(path)
   if(!job){
     if(queue?.pending.delete(path))queue.pump()
-    return download(path,type,null,signal)
+    // 公演を準備し直す場合も、同じ版・同じ中止条件の転送だけを共有する。
+    // 座標を書き換えるので展開先は呼び出しごとに独立させる。
+    if(type==='gzip'&&signal===modelSignal&&large.has(path)){
+      const url=asset(path)
+      if(!repeats.has(url)){
+        const request=fetching.get(url)??download(path,'prepared',null,signal)
+        fetching.set(url,request)
+        try{return await download(path,type,await request,signal,target)}
+        finally{if(fetching.get(url)===request)fetching.delete(url)}
+      }
+    }
+    return download(path,type,null,signal,target)
   }
+  const cancel=queue.unclaimed.get(path)
   queue.unclaimed.delete(path)
   queue.ready.delete(path)
   queue.pump(true)
-  const saved=await job
+  // 通常の先読み終了から外した後も、要求元が離脱したら転送を止める。
+  if(cancel)signal.addEventListener('abort',cancel,{once:true})
+  let saved
+  try{saved=await job}
+  finally{if(cancel)signal.removeEventListener('abort',cancel)}
   if(signal.aborted||modelSignal.aborted)throw new DOMException('取得を中断しました','AbortError')
-  return type==='blob'?saved.blob:download(path,type,saved,signal)
+  return type==='blob'?saved.blob:download(path,type,saved,signal,target)
 }
 
 const lossless={"model/bounce.dat?v=237cff6ae0":["model/bounce-4e1592d67ca25d.dat",8404992,4,1],"model/lamplight.dat?v=b6714d5239":["model/lamplight-3dfe7a5243b02e.dat",4202496,4,1],"model/skyLight.dat?v=2c0f7a4a9d":["model/skyLight-976a72f5d77119.dat",11821056,1,1],"model/nav-blocks.dat?v=6df3b0c5cf":["model/nav-blocks-fdf4ff1353b1e8.dat",6201160,1,1],"model/woods.dat?v=2022350d96":["model/woods-18d55a68bd9866.dat",8289186,4,2],"model/seedbed.dat?v=3091f8efc5":["model/seedbed-8186e357b6e747.dat",11463164,0,4],"model/vapor.dat?v=e770b357ec":["model/vapor-7c57fdce06f5f9.dat",884736,1,1],"model/timber.dat?v=68ead418f9":["model/timber-d50f2129d80fc3.dat",18613634,0,0],"model/commons-front.dat?v=6b13c588ff":["model/commons-front-2eaaa3e49a3084.dat",1657684,0,0,[2660,128808,8,0,0,131468,54891,1,1,1,186360,30656,8,0,1,217016,17244,1,3,1,234260,1536,8,8,1,235796,288,1,0,0,236084,117072,8,0,0,353156,50421,1,1,1,403578,33984,8,0,1,437562,19116,1,1,1,456678,1344,8,8,1,458022,252,1,1,1,458274,59096,8,0,0,517370,23982,1,1,1,541352,24656,8,0,1,566008,13242,3,1,1,579250,832,8,0,0,580082,156,1,1,1,580238,87712,8,0,0,667950,36942,1,1,1,704892,20664,8,8,1,725556,11043,3,1,1,736600,768,8,0,1,737368,144,1,1,1,737512,17728,8,0,0,755240,6876,3,3,1,762116,8176,8,8,1,770292,4020,3,1,1,774312,33872,8,8,1,808184,14037,3,1,1,822222,4640,8,8,1,826862,1980,3,1,1]],"model/steed.dat?v=857da7ce87":["model/steed-f525c679202be7.dat",2706192,0,0,[0,1353096,18,18,1]],"model/swiss.dat?v=b842ad4f89":["model/swiss-14a875d06d1a2e.dat",959076,0,0,[6,209573,0,7,0,209579,135324,1,1,0,344907,16107,7,7,1,361014,13128,3,3,1,374146,65576,7,0,1,439722,39816,1,1,1]],"model/welcome.dat?v=b24da01ebc":["model/welcome-47fe13ae937743.dat",998991,0,0,[6,143241,3,3,1,143247,284628,3,1,1]],"model/joy.dat?v=172dde41e7":["model/joy-c84ebb833943ed.dat",999009,0,0,[6,143247,3,3,1,143253,284628,3,1,1]],"model/venue-sculptures.dat?v=9cb31bfed8":["model/venue-sculptures-5c212bfb09eb56.dat",1448554,0,0,[4,48603,3,3,1,48607,91365,3,1,1,164278,24819,3,3,1,189097,46746,3,1,1,248257,24507,3,3,1,272764,46011,3,1,1,331033,6819,3,3,1,337852,12420,3,1,1,353686,27954,3,3,1,381640,54702,3,1,1,450323,32034,3,3,1,482357,23904,3,3,1,522282,29130,3,3,1,551412,22056,3,3,1,588037,33612,3,3,1,621649,24882,3,3,1,663341,26832,3,3,1,690173,20688,3,3,1]],"model/cour-marble.dat?v=a8b2d8a13a":["model/cour-marble-658f1798173e2d.dat",324540,0,0,[6,54072,3,1,1,54078,108192,3,1,1]]}
-function restoreBytes(buffer,[,size,lag,width,segments]){
-  if(buffer.byteLength!==size)throw new Error('起動データの寸法を確認してください')
-  const bytes=new Uint8Array(buffer)
+function restoreBytes(bytes,[,size,lag,width,segments]){
+  if(bytes.byteLength!==size)throw new Error('起動データの寸法を確認してください')
+  const {buffer,byteOffset}=bytes
   if(segments){
     // 同じ頂点番号の座標と面を列単位で転送。量子化とデータ長には触れない。
     // 16ビットのまま元の並びに戻し、16ビットを越えた桁は各成分で独立に捨てる。
@@ -139,16 +156,16 @@ function restoreBytes(buffer,[,size,lag,width,segments]){
           for(let at=offset+k;at<offset+span;at+=stride)bytes[at]=scratch[j++]
       }
       if(lag){
-        const a=new Uint16Array(buffer,offset,n)
+        const a=new Uint16Array(buffer,byteOffset+offset,n)
         if(segments[i+4])for(let j=0;j<n;j++)a[j]=(a[j]>>>1)^-(a[j]&1)
         for(let j=lag;j<n;j++)a[j]+=a[j-lag]
       }
     }
-    return buffer
+    return
   }
   if(!width){
     // 木組みで1バイトに収まらない索引だけ列ごとに送る。1部品分の一時領域を使う。
-    const view=new DataView(buffer)
+    const view=new DataView(buffer,byteOffset,size)
     let offset=0
     while(offset<size){
       const part=view.getUint32(offset,true),n=view.getUint32(offset+4,true)
@@ -168,7 +185,7 @@ function restoreBytes(buffer,[,size,lag,width,segments]){
         offset+=4
       }
     }
-    return buffer
+    return
   }
   if(width>1){
     const span=128*1024,temp=new Uint8Array(span)
@@ -192,7 +209,7 @@ function restoreBytes(buffer,[,size,lag,width,segments]){
   }
   // 4成分の差分は独立に復元し、各8ビットを越える桁上がりを隣に漏らさない。
   if(lag===4&&!(size%4)){
-    const data=new Uint32Array(buffer)
+    const data=new Uint32Array(buffer,byteOffset,size/4)
     let lo=0,hi=0
     for(let i=0;i<data.length;i++){
       const x=data[i]
@@ -204,16 +221,22 @@ function restoreBytes(buffer,[,size,lag,width,segments]){
     let sum=0
     for(let i=0;i<size;i++)bytes[i]=sum=(sum+bytes[i])&255
   }else if(lag)for(let i=lag;i<size;i++)bytes[i]+=bytes[i-lag]
-  return buffer
 }
-// 従来の版と一致する起動データだけが対象。取得・展開の失敗時は残りの試行で元ファイルを使う。
+// 版指定URLに戻ったときは、利用できる環境で元gzipの内容もassets.jsの版と照合する。
+async function originalStream(blob,url){
+  const digest=await crypto.subtle.digest('SHA-256',await blob.arrayBuffer())
+  const hex=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')
+  if(!hex.startsWith(url.split('?v=')[1]))throw Error('起動データの版が一致しません '+url)
+  return blob.stream()
+}
 // 展開後の長さが分かる版では、最終配列に直接受け取る。
 // 中途切れ、長さ超過、CRC不一致は従来と同じ未加工ファイルへの切替対象。
-async function fillModel(stream,length,signal){
+async function fillModel(stream,length,signal,target){
   const reader=stream.getReader()
   let offset=0
   try{
-    const bytes=new Uint8Array(length)
+    const bytes=target??new Uint8Array(length)
+    if(bytes.byteLength!==length)throw Error('展開先の寸法を確認してください')
     while(true){
       const {value,done}=await reader.read()
       if(signal.aborted||modelSignal.aborted)throw new DOMException('展開を中断しました','AbortError')
@@ -223,21 +246,22 @@ async function fillModel(stream,length,signal){
       offset+=value.byteLength
     }
     if(offset!==length)throw Error('起動データの寸法を確認してください')
-    return bytes.buffer
+    return bytes
   }catch(e){
     await reader.cancel().catch(()=>{})
     throw e
   }finally{reader.releaseLock()}
 }
-async function download(path,type='json',saved,signal=modelSignal){
+async function download(path,type='json',saved,signal=modelSignal,target){
   const url=asset(path)
-  const reusable=type==='gzip'&&large.has(path)
+  const format=type==='prepared'||type==='gzip'?lossless[url]:null
+  let wire=saved?saved.wire:format
+  const reusable=type==='gzip'&&large.has(path)&&!format
   if(reusable&&!saved&&repeats.has(url))saved={blob:repeats.get(url),attempt:0}
   for(let attempt=saved?.attempt??0;;attempt++){
-    if(signal.aborted)throw new DOMException('取得を中断しました','AbortError')
-    const wire=attempt===0&&(type==="prepared"||type==="gzip")?lossless[url]:null
+    if(signal.aborted||modelSignal.aborted)throw new DOMException('取得を中断しました','AbortError')
     const retry=attempt<2
-    let r
+    let r,again=false
     try{
       if(attempt===saved?.attempt)r=new Response(saved.blob)
       else if(!attempt&&startGL?.takeGL){
@@ -245,39 +269,57 @@ async function download(path,type='json',saved,signal=modelSignal){
         if(fromGroup){
           r=await fromGroup
           if(signal.aborted||modelSignal.aborted)throw new DOMException('取得を中断しました','AbortError')
+          // HTMLが同じ圧縮版を先読みして失敗済み。次はキャッシュを更新する。
+          if(!r&&wire)continue
         }
       }
       if(!r)r=await fetch(wire?wire[0]:url,{signal,cache:attempt?'reload':url!==path?'force-cache':'default',priority:later.has(path)||path.endsWith('.webp')?'low':'auto'})
       if(r.ok){
-        if(type==='prepared')return {blob:await r.blob(),attempt}
+        if(type==='prepared')return {blob:await r.blob(),attempt,wire}
         if(type==='gzip'){
           // 先読みした Blob の Response は fetch の中断に連動しない。
           const blob=reusable?(attempt===saved?.attempt?saved.blob:await r.blob()):null
-          const stream=blob?blob.stream():r.body
+          const stream=format&&!wire&&globalThis.crypto?.subtle
+            ?await originalStream(attempt===saved?.attempt?saved.blob:await r.blob(),url)
+            :blob&&attempt!==saved?.attempt?blob.stream():r.body
+          const output=target?.()
+          let length=format?.[1]??output?.byteLength
+          // 既にBlobで持つ公演3本はgzip末尾の寸法を目安にする。巨大な予約を避け、
+          // 実際の出力長とCRCは必ず展開の終端まで確認する。
+          if(blob&&blob.size>=18){
+            const size=new DataView(await blob.slice(-4).arrayBuffer()).getUint32(0,true)
+            if(size&&size<=32*1024*1024)length=size
+          }
           const unpack=stream.pipeThrough(new DecompressionStream('gzip'),{signal})
-          const data=wire?await fillModel(unpack,wire[1],signal):await new Response(unpack).arrayBuffer()
+          const data=length!=null?await fillModel(unpack,length,signal,output):new Uint8Array(await new Response(unpack).arrayBuffer())
           if(signal.aborted||modelSignal.aborted)throw new DOMException('展開を中断しました','AbortError')
+          if(wire)restoreBytes(data,wire)
           if(blob&&blob.size<=10*1024*1024){
             repeats.set(url,blob)
             clearTimeout(timeout)
             timeout=setTimeout(expire,180000)
             timeout.unref?.()
           }
-          return wire?restoreBytes(data,wire):data
+          return data.buffer
         }
         if(type==='arrayBuffer')return await r.arrayBuffer()
         if(type==='blob')return await r.blob()
         return await r.json()
       }
     }catch(error){
+      if(signal.aborted||modelSignal.aborted||error.name==='AbortError')throw error
       if(reusable&&repeats.get(url)===saved?.blob)repeats.delete(url)
-      if(signal.aborted||modelSignal.aborted||!retry||(!wire&&!(error instanceof TypeError)))throw error
+      if(!retry||(!wire&&!(error instanceof TypeError)))throw error
+      again=!r&&error instanceof TypeError
     }
     if(r&&!r.ok){
-      if(!retry||(!wire&&!transient.has(r.status)))throw Error(path+' '+r.status)
       await r.body?.cancel().catch(()=>{})
+      again=transient.has(r.status)
+      if(!retry||(!wire&&!again))throw Error(path+' '+r.status)
     }
-    if(wire)continue
+    // 一過性の失敗だけ同じ圧縮URLを一度更新する。破損・欠落は直ちに
+    // 版指定の元データへ切替。先読みと展開を通して最大3試行。
+    if(wire&&(attempt!==0||!again)){wire=null;continue}
     await new Promise(done=>{
       const end=()=>{signal.removeEventListener('abort',end);clearTimeout(id);done()}
       const id=setTimeout(end,attempt===0?320:1050)

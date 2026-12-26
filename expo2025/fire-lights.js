@@ -1,11 +1,21 @@
 // 閉幕の観覧映像で空中に見えた光を、ABCの映像秒と会場モデルの座標で返す。
 // 残像を新たに伸ばさない。点の対応が取れた区間だけ位置と色を補間する。
 import {unpack} from './data.js'
+import {discardBuffer} from './static-memory.js'
 
 export async function fireLights(){
   const [points,traces]=await Promise.all([unpack('fire-lights'),unpack('fire-arcs')])
   // 展開した直後の専用バッファに座標を戻し、二重保持を避ける。
-  return decodeFireLights(points,traces,true)
+  // 公演が所有する展開済みの2本だけを返す。直接 decode する照合用の入力は対象外。
+  function dispose(){
+    discardBuffer(points)
+    discardBuffer(traces)
+  }
+  try{
+    const score=decodeFireLights(points,traces,true)
+    score.dispose=dispose
+    return score
+  }catch(error){dispose();throw error}
 }
 
 export function decodeFireLights(buffer,traces,reuse=false){
@@ -39,40 +49,48 @@ export function decodeFireLights(buffer,traces,reuse=false){
   const code=i=>(widths[i>>1]>>((i&1)*4))&15
   const ms=new Uint32Array(buffer,12,frames),start=new Uint32Array(buffer,12+frames*4,frames+1)
   let offset=16+frames*8
-  const bytes=new Uint8Array(buffer),prev=new Uint16Array(points)
-  // 逆引き表を作る前だけ、同じ領域に変換前の各軸を退避。
-  const temp=reuse?new Uint8Array(prev.buffer):null
+  const bytes=new Uint8Array(buffer)
+  // 下位バイト列だけを退避。書込み末尾 2*i+1 は、今読んだ上位バイト points+i を越えない。
+  const temp=reuse?new Uint8Array(points):null
   function coordinate(){
     const q=reuse?new Int16Array(buffer,offset,points):new Int16Array(points)
-    if(reuse)temp.set(bytes.subarray(offset,offset+2*points))
-    const src=reuse?temp:bytes,base=reuse?0:offset
+    const low=temp||bytes.subarray(offset,offset+points)
+    if(reuse)temp.set(bytes.subarray(offset,offset+points))
+    const high=offset+points
     let n=0
     for(let i=0;i<points;i++){
-      n+=src[base+i]|(src[base+i+points]<<8)
+      n+=low[i]|(bytes[high+i]<<8)
       q[i]=n
     }
     offset+=points*2
     return q
   }
   const x=coordinate(),y=coordinate(),z=coordinate()
+  if(temp)discardBuffer(temp.buffer)
   const rgb=new Uint16Array(buffer,offset,points)
   const power=new Uint8Array(buffer,offset+2*points,points)
   const width=new Uint8Array(buffer,offset+3*points,points)
   const next=new Uint16Array(buffer,offset+4*points,points)
-  if(reuse)prev.fill(0)
-  let capacity=0
+  let capacity=0,pairSize=0
   if(start[0]!==0||start[frames]!==points)throw Error('花火の発光区間')
   for(let j=0;j<frames;j++){
     const a=start[j],b=start[j+1],c=start[j+2]??b
     if(b<a||c<b||c>points||(j&&ms[j]<=ms[j-1]))throw Error('花火の収録時刻')
-    let count=b-a
+    pairSize=Math.max(pairSize,c-a)
+  }
+  // 検証時は次の時刻への重複を検出し、再生時は補間する2時刻だけを逆引きする。
+  const prev=new Uint16Array(pairSize)
+  for(let j=0;j<frames;j++){
+    const a=start[j],b=start[j+1],c=start[j+2]??b
+    prev.fill(0,0,c-b)
+    let count=c-a
     for(let i=a;i<b;i++){
       if(!next[i])continue
       const k=i+next[i]
-      if(k<b||k>=c||prev[k])throw Error('花火の追跡対応')
-      prev[k]=next[i]
+      if(k<b||k>=c||prev[k-b])throw Error('花火の追跡対応')
+      prev[k-b]=next[i]
+      count--
     }
-    for(let k=b;k<c;k++)if(!prev[k])count++
     if(split[j]>split[j+1]||split[j+1]>diffuse)throw Error('散乱光の区間')
     if(grains[j]>grains[j+1]||grains[j+1]>fine)throw Error('細光の区間')
     let anchor=0
@@ -87,6 +105,7 @@ export function decodeFireLights(buffer,traces,reuse=false){
   // x,y,z, 半値半径, R,G,B, 相対光度, 直前のx,y,z, 根拠区分, 観測半値全幅, 測定の寄与率。
   // 返す点数だけを描く。dstの末尾は更新しない。同じ時刻へ戻れば同じ結果を得る。
   const stride=14
+  let indexed=-1
   function sample(t,dst,arcs){
     const at=Math.round(t*1e6)*.001
     if(!Number.isFinite(at)||at<ms[0]||at>ms[frames-1])return 0
@@ -99,10 +118,18 @@ export function decodeFireLights(buffer,traces,reuse=false){
       else hi=mid
     }
     const a=start[lo],b=start[lo+1],c=start[lo+2]??b
+    if(indexed!==lo){
+      prev.fill(0,0,c-a)
+      for(let i=lo?start[lo-1]:a;i<b;i++){
+        const step=next[i]
+        if(step)prev[i+step-a]=step
+      }
+      indexed=lo
+    }
     const f=hi===frames?0:(at-ms[lo])/(ms[hi]-ms[lo])
     let n=0
     function point(i,k,u,gain){
-      const d=n++*stride,v=1-u,p=i-prev[i]
+      const d=n++*stride,v=1-u,p=i-prev[i-a]
       dst[d]=(v*x[i]+u*x[k])*.125
       dst[d+1]=(v*y[i]+u*y[k])*.125
       dst[d+2]=(v*z[i]+u*z[k])*.125
@@ -136,7 +163,7 @@ export function decodeFireLights(buffer,traces,reuse=false){
       if(j)point(i,i+j,f,1)
       else point(i,i,0,1-f)
     }
-    if(f>0)for(let i=b;i<c;i++)if(!prev[i])point(i,i,0,f)
+    if(f>0)for(let i=b;i<c;i++)if(!prev[i-a])point(i,i,0,f)
     // 交差した発光は個々の光点として追跡せず、前後の測定強度を混ぜる。
     function region(frame,gain){
       if(gain<=0)return

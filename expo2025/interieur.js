@@ -1186,39 +1186,55 @@ function mirrorPass(renderer,mobile,u){
   return {draw,dispose:()=>rt?.dispose()}
 }
 const layer=15
-export async function openFrance(world,{mobile=false}={}){
+// signal が中断されたら、その場で入場の印と取り付けた物を外し、null を返す。
+export async function openFrance(world,{mobile=false,signal}={}){
   const {scene,camera,renderer,light}=world
   const building=world.groups.find(g=>g.key==='47')
+  if(signal?.aborted)return null
   if(!building||building.frVisit)throw Error('フランス館の入場状態を確認してください')
-  building.frVisit=true
-  const mask=camera.layers.mask
-  let restore,mat,surface,closed=false
+  // 入場ごとに別の印を置く。遅れて終わった前の入場が、次の入場の印を消さない。
+  const ticket={}
+  building.frVisit=ticket
+  let restore,mat,surface,lit=false,closed=false
   const root=new T.Group()
   root.position.copy(O);root.rotation.y=angle;root.name='フランス館 常設展示・庭'
   const rooms=[],names=['鼓動','空中回廊','ワードローブ','吹き抜け','曲面シアター','エスカレーター','奇跡の庭','地層と円形室','白い展示室','光の幕の下','退館通路','売店','2階の窓際の席','ビストロの正面','ビストロのテラス','ビストロの店内']
   function leave(){
     if(closed)return
     closed=true
-    delete building.frVisit
-    camera.layers.mask=mask
+    signal?.removeEventListener('abort',leave)
+    if(building.frVisit===ticket)delete building.frVisit
+    // 待っている間に他の館が変えたレイヤーを保ち、ここで足した1枚だけを戻す。
+    if(lit)camera.layers.disable(layer)
     restore?.()
     root.removeFromParent()
     root.traverse(o=>o.geometry?.dispose())
     if(mat){mat.u.ink.value?.dispose();mat.body.dispose();mat.glass.dispose();mat.dots.dispose()}
     surface?.dispose()
   }
+  signal?.addEventListener('abort',leave,{once:true})
   try{
+    const select=()=>world.detail(hall(-6,7.2,0))
+    // 近景が残っていても選び直す。直前の離脱で保留された解放から、この区画を外す。
+    const first=select()
+    if(building.hi)first.catch(()=>{})
     for(let i=0;i<120&&!building.hi;i++){
-      await world.detail(hall(-6,7.2,0))
+      await (i?select():first)
+      if(closed)return null
       if(!building.hi)await new Promise(done=>setTimeout(done,16))
+      if(closed)return null
     }
     if(!building.hi)throw Error('フランス館の読込待ち')
     restore=openDoors(building.hi)
+    lit=!camera.layers.isEnabled(layer)
     camera.layers.enable(layer)
     mat=materials(light)
     surface=mirrorPass(renderer,mobile,mat.u)
     scene.add(root)
-  }catch(e){leave();throw e}
+  }catch(e){
+    if(closed)return null
+    leave();throw e
+  }
   const makers=[entrance,passage,wardrobe,atrium,cinema,descent,yard,alsace,whiteHall,below,exitHall,boutique,lounge,bistroFront,bistroTerrace,bistro]
   const start=route.find(p=>p.name==='空中回廊').s-4
   let curtainTime,orbTime,returnTime

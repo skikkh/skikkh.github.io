@@ -1,7 +1,7 @@
 import {WebGLRenderer} from './lib/three.module.min.js'
 // 地上では乗入口の判定のみ。乗車中も会場のカメラ、地形、復帰位置はそのまま保つ。
 export function chuo(world,canvas,button,ui,stop,clips=null){
- let ride=null,token=0,pending=false,last=null,railGL=null
+ let ride=null,token=0,pending=null,warming=null,last=null,railGL=null
  // 画面の小さい機器とタッチ機器は、縁の処理を合成側だけで行い描画先のメモリを増やさない。
  const small=()=>innerWidth<800||(globalThis.navigator?.maxTouchPoints||0)>1
  function releaseRail(){
@@ -47,8 +47,11 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
  }
  function close(){
    if(!ride&&!pending)return
-   token++;pending=false
-   ride?.dispose();ride=null;last=null;releaseRail()
+   token++;pending?.abort();pending=null
+   // コンパイル待ちでも、専用の描画先と駅・車両を閉じた時点で解放する。
+   const current=ride||warming
+   ride=warming=null;last=null
+   current?.dispose();releaseRail()
    label.textContent=entrance.label;time.textContent=''
    button.classList.remove('skip')
    button.classList.add('descending')
@@ -57,18 +60,21 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
  async function prepare(aim,id){
    const {prepareRide}=await import('./chuo-view.js'),open=()=>id===token
    if(!open())return
-   const next=await prepareRide(offset(aim.base)[0],(msg,ms)=>ui.message(msg,ms),clips,small()?0:4,open)
+   const next=await prepareRide(offset(aim.base)[0],(msg,ms)=>ui.message(msg,ms),clips,small()?0:4,open,pending.signal)
    if(!next)return
    if(!open()){next.dispose();return}
-   try{
-     enterRail()
-     const r=railGL||world.renderer
-     if(railGL)r.setSize(canvas.width,canvas.height,false)
-     await next.warm(r,world.camera.aspect,world.light?.sceneHour)
-   }catch(e){next.dispose();throw e}
-   if(!open()){next.dispose();return}
+   warming=next
+   return showRail(id)
+ }
+ // 待機中に駅と車両を参照するのは warming だけにし、閉じたら応答前でも手放せるようにする。
+ async function showRail(id){
+   enterRail()
+   const r=railGL||world.renderer
+   if(railGL)r.setSize(canvas.width,canvas.height,false)
+   await warming.warm(r,world.camera.aspect,world.light?.sceneHour)
+   if(id!==token)return
    if(railGL)canvas.after(railGL.domElement)
-   ride=next;pending=false
+   ride=warming;warming=null;pending=null
    button.classList.remove('descending')
    button.classList.add('skip')
    ui.message('階段を下りて改札を通り、1番線の開いた扉へ。乗車後に出発できます。',4700)
@@ -78,13 +84,13 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
    if(pending||!near(aim))return
    stop()
    const id=++token
-   pending=true;label.textContent='中央線を準備しています'
+   pending=new AbortController();label.textContent='中央線を準備しています'
    return prepare(aim,id).catch(()=>{
      if(id===token){close();ui.message('中央線を読み込めませんでした。駅の入口で再度お試しください。')}
    })
  }
  function tick(dt,dx,dz,speed,now){
-   if(!ride)return pending
+   if(!ride)return !!pending
    const text=ride.tick(dt,dx,dz,speed,last==null?dt:Math.min(.32,Math.max(0,now-last)))
    last=now
    if(text!==label.textContent)label.textContent=text

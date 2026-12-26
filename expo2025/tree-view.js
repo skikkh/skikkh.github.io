@@ -60,7 +60,9 @@ function batch(mesh){
   const source=buffer.array,capacity=buffer.count
   const balls=new Float64Array(4*capacity)
   const visible=new Float32Array(source.length),kept=new Uint8Array(capacity)
-  let version=-1,used=0,count=0,active=false,seen=0
+  // 投影別の選別とは別に、転送用配列の各位置が元の何番かを同じ版の間だけ覚える。
+  const slots=capacity<=65536?new Uint16Array(capacity):new Uint32Array(capacity)
+  let version=-1,used=0,count=0,active=false,seen=0,packed=0
   function select(planes,bit){
     if(!mesh.visible)return
     active=true
@@ -71,7 +73,9 @@ function batch(mesh){
     }
     // 同じ位置からの海面・路面・本画面は一つの転送で使えるよう和集合を保持。
     // カメラが動いたときは古い範囲を最大8投影分だけ余分に描く。
-    if(changed||!bit){
+    // venue-branches.js は0房のとき転送を省き、版が変わらない。前の距離の葉を残さない。
+    if(changed||!count)packed=0
+    if(changed||!bit||!count){
       kept.fill(0,0,count)
       seen=0
       used=0
@@ -93,15 +97,24 @@ function batch(mesh){
       seen|=bit
       if(added){
         // インスタンスの元の順序を保ち、同一深度での描き順を変えない。
-        let size=0
+        let size=0,first=-1,end=0
         for(let i=0;i<count;i++)if(kept[i]){
-          for(let j=0;j<stride;j++)visible[size*stride+j]=source[i*stride+j]
+          if(size>=packed||slots[size]!==i){
+            if(first<0)first=size
+            end=size+1
+            slots[size]=i
+            for(let j=0;j<stride;j++)visible[size*stride+j]=source[i*stride+j]
+          }
           size++
         }
-        used=size
-        buffer.clearUpdateRanges()
-        buffer.addUpdateRange(0,size*stride)
-        if(!changed)buffer.needsUpdate=true
+        used=packed=size
+        if(first>=0){
+          // 直前の投影が転送前に省かれた場合、未反映の範囲も含めて送り直す。
+          if(buffer.updateRanges.length){first=0;end=size}
+          buffer.clearUpdateRanges()
+          buffer.addUpdateRange(first*stride,(end-first)*stride)
+          if(!changed)buffer.needsUpdate=true
+        }
       }
     }
     mesh.visible=used>0

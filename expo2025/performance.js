@@ -70,6 +70,13 @@ export function performances(scene,light,jets,mobile,film,renderer){
     return null
   }
   let swarm=null,fire=null,name=null,token=0
+  const tourColor=new T.Vector3()
+  function select(id){
+    // 散策時の色を退避し、次の演目や散策に前の演目の色を持ち越さない。
+    if(!name&&id)tourColor.copy(light.uniforms.eventColor.value)
+    if(name&&name!==id)light.uniforms.eventColor.value.copy(tourColor)
+    name=id
+  }
   // 再入場時には同じ版指定の HTTP キャッシュから展開する。
   // 直後の見直しは保持し、別の公演へ移る時は大きな記録を同時に持たない。
   let wanted=null,expiry=0
@@ -104,7 +111,8 @@ export function performances(scene,light,jets,mobile,film,renderer){
   if(!film)modelSignal.addEventListener('abort',()=>{
     token++
     clearTimeout(expiry)
-    name=wanted=null
+    wanted=null
+    select(null)
     trim()
   },{once:true})
   async function play(id,at){
@@ -132,7 +140,7 @@ export function performances(scene,light,jets,mobile,film,renderer){
     if(seq!==token)return false
     if(id==='night')await traces.prepare(at)
     if(seq!==token)return false
-    name=id
+    select(id)
     if(!film){
       if(id)trim()
       // 携帯では他の区画を開く前に公演専用の記録を返す。再生中や準備中のものは trim の対象外。

@@ -212,24 +212,50 @@ export function monacoPalms(scene,light,trees){
  obj.name='モナコ館西・植栽と環状架構'
  obj.position.set(23,0,-272)
  const vec=(x,y,z)=>new T.Vector3(x,y,z)
- function builder(kind,name){
-  const P=[],C=[],I=[]
+ // 各形状の実測した頂点数と索引数を初期容量に使う。形状の変更時は拡張し、余りは残さない。
+ function resize(attr,count,Type=attr.constructor){
+  if(count===attr.count&&Type===attr.constructor)return attr
+  const out=new Type(count*attr.itemSize,attr.itemSize,attr.normalized)
+  out.array.set(attr.array.subarray(0,out.array.length))
+  return out
+ }
+ let normalScratch=new Float32Array(0)
+ function builder(kind,name,[vertices,indices]){
+  let P=new T.Float32BufferAttribute(3*vertices,3)
+  let C=new T.Uint8BufferAttribute(3*vertices,3,true)
+  let I=new T.Uint16BufferAttribute(indices,1)
+  let v=0,i=0
   function mark(p,color,brightness=1){
-   const scale=255*brightness
-   C.push(Math.min(255,Math.round(color.r*scale)),Math.min(255,Math.round(color.g*scale)),Math.min(255,Math.round(color.b*scale)))
-   P.push(p.x-23,p.y,p.z+272)
-   return P.length/3-1
+   if(v===P.count){
+    P=resize(P,2*v)
+    C=resize(C,2*v)
+   }
+   const scale=255*brightness,k=3*v
+   C.array[k]=Math.min(255,Math.round(color.r*scale))
+   C.array[k+1]=Math.min(255,Math.round(color.g*scale))
+   C.array[k+2]=Math.min(255,Math.round(color.b*scale))
+   P.array[k]=p.x-23;P.array[k+1]=p.y;P.array[k+2]=p.z+272
+   return v++
   }
-  function face(a,b,c){I.push(a,b,c)}
-  function quad(a,b,c,d){I.push(a,b,c,a,c,d)}
+  function face(a,b,c){
+   if(i+3>I.count)I=resize(I,2*I.count)
+   if((a>=65535||b>=65535||c>=65535)&&I.array instanceof Uint16Array)I=resize(I,I.count,T.Uint32BufferAttribute)
+   I.array[i++]=a;I.array[i++]=b;I.array[i++]=c
+  }
+  function quad(a,b,c,d){face(a,b,c);face(a,c,d)}
   function finish(){
    const geo=new T.BufferGeometry()
-   geo.setAttribute('position',new T.Float32BufferAttribute(P,3))
-   geo.setAttribute('color',new T.Uint8BufferAttribute(C,3,true))
-   geo.setIndex(I)
+   geo.setAttribute('position',resize(P,v))
+   geo.setAttribute('color',resize(C,v))
+   geo.setIndex(resize(I,i))
+   // 法線の計算領域はこの生成中だけ共用し、各メッシュには独立した量子化結果だけを渡す。
+   const n=3*v
+   if(normalScratch.length<n)normalScratch=new Float32Array(n)
+   geo.setAttribute('normal',new T.BufferAttribute(normalScratch.subarray(0,n),3))
    buildVenueNormals(geo)
-   const n=geo.getAttribute('normal')
-   geo.setAttribute('normal',new T.Int8BufferAttribute(Int8Array.from(n.array,v=>Math.round(127*v)),3,true))
+   const normal=new T.Int8BufferAttribute(n,3,true)
+   for(let j=0;j<n;j++)normal.array[j]=Math.round(127*normalScratch[j])
+   geo.setAttribute('normal',normal)
    geo.computeBoundingSphere()
    const m=new T.Mesh(geo,light.material(kind,null,[1,1,1],true))
    m.name=name
@@ -238,7 +264,7 @@ export function monacoPalms(scene,light,trees){
   }
   return {mark,face,quad,finish}
  }
- const bar=builder(10,'モナコ館西・ヤシの環と支柱6本'),metal=color(0x262425)
+ const bar=builder(10,'モナコ館西・ヤシの環と支柱6本',[304,1680]),metal=color(0x262425)
  // 25層全てに続く6本。水盤の環や隣の円筒棟は含めない。
  const circle=(ang,r,y)=>vec(23.4233+r*Math.cos(ang),y,-269.9221+r*Math.sin(ang))
  function ringSection(a,b){
@@ -268,8 +294,8 @@ export function monacoPalms(scene,light,trees){
   }
  }
  bar.finish()
- const wood=builder(12,'モナコ館西・ヤシの幹2本')
- const leaf=builder(12,'モナコ館西・ヤシの羽状葉')
+ const wood=builder(12,'モナコ館西・ヤシの幹2本',[1504,8736])
+ const leaf=builder(12,'モナコ館西・ヤシの羽状葉',[18646,34554])
  for(const [tree,profile] of stems.entries()){
   let prev
   const bark=color(0x563c2c),base=color(0x342318)
@@ -351,8 +377,8 @@ function courtyard(builder,vec,color){
  parent.add(lod)
 }
 function courtyardShape(builder,vec,color,level){
- const frame=level?null:builder(10,'モナコ館中庭・展示樹周りの縦材と弧')
- const tree=builder(12,'モナコ館中庭・中央の木と木製展示台')
+ const frame=level?null:builder(10,'モナコ館中庭・展示樹周りの縦材と弧',[1088,5544])
+ const tree=builder(12,'モナコ館中庭・中央の木と木製展示台',[[16752,43224],[8037,15351],[2735,7686]][level])
  const tau=2*Math.PI,red=color(0xb52a31),black=color(0x27272c)
  const oak=color(0xba854d),umber=color(0x735030)
  const at=(r,y,a)=>vec(22.753+r*Math.cos(a),y,-259.008+r*Math.sin(a))
@@ -750,7 +776,7 @@ function blackGarden(builder,vec,color){
  lod.position.set(pivot.x-23,2.4,pivot.z+272)
  lod.name='モナコ館・案内板奥の曲がる木'
  for(let l=0;l<3;l++){
-  const mesh=builder(12,'モナコ館・黒い上屋の横の幹と枝')
+  const mesh=builder(12,'モナコ館・黒い上屋の横の幹と枝',[[10646,17709],[4032,7140],[1302,2646]][l])
   function rod(a,b,w,t,n){
    const axis=b.clone().sub(a).normalize(),side=vec(axis.y,-axis.x,0).normalize()
    const other=axis.clone().cross(side)
@@ -846,7 +872,7 @@ function southernCrown(builder,vec,color){
  lod.name='モナコ館・南端の木'
  lod.position.set(8.16,3.4,29.96)
  for(let l=0;l<3;l++){
-  const mesh=builder(12,'モナコ館・南端の実測樹形')
+  const mesh=builder(12,'モナコ館・南端の実測樹形',[[9968,21840],[5446,13914],[2242,5826]][l])
   function rod(a,b,w,r,n){
    const axis=b.clone().sub(a).normalize()
    const side=(Math.abs(axis.z)>.92?vec(0,axis.z,-axis.y):vec(axis.y,-axis.x,0)).normalize()
@@ -961,7 +987,7 @@ function entranceSapling(builder,vec,color){
  const stem=[vec(31.748,-.019,-237.809),vec(31.734,.59,-237.802),vec(31.759,1.17,-237.80),
   vec(31.762,1.49,-237.807),vec(31.789,1.79,-237.837),vec(31.777,2.06,-237.82)]
  for(let level=0;level<3;level++){
-  const mesh=builder(12,'モナコ館・南端の小木の枝')
+  const mesh=builder(12,'モナコ館・南端の小木の枝',[[5432,9384],[1850,3534],[736,1632]][level])
   function rod(a,b,s,t,n){
    const axis=b.clone().sub(a).normalize()
    const side=(Math.abs(axis.z)>.94?vec(0,axis.z,-axis.y):vec(axis.y,-axis.x,0)).normalize()
@@ -1024,7 +1050,7 @@ function windowGrowth(builder,vec,color){
  lod.position.set(8.98,.525,19.15)
  const bark=color(0x625037),tones=[0x425822,0x677b31,0x879044,0x536e29].map(color)
  for(let l=0;l<3;l++){
-  const part=builder(12,'モナコ館・円窓の枝先')
+  const part=builder(12,'モナコ館・円窓の枝先',[[3186,7776],[1122,1926],[408,774]][l])
   function twig(p,q,r){
    let base
    for(let j=0;j<2;j++)for(let i=0;i<3;i++){
@@ -1087,7 +1113,7 @@ function stoneLod(builder,vec,color){
  lod.name='モナコ館・石際の放射葉'
  lod.position.set(-.09,1.28,18.86)
  for(let i=0;i<3;i++){
-  const part=builder(12,'モナコ館・石際の一株')
+  const part=builder(12,'モナコ館・石際の一株',[[880,4680],[640,3249],[480,2295]][i])
   stonePlant(part,vec,color,i)
   const m=stoneSurface(part.finish())
   if(!i)m.parent.add(lod)

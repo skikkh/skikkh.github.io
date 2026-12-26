@@ -58,7 +58,8 @@ const ease=v=>v*v*(3-2*v)
 export function flight(world){
   const safe=clearance(world)
   let x=pad[0],z=pad[2],y=pad[1]+world.terrainMap.ground(x,z)
-  const initial=y,cruise=Math.max(34,safe(x,z))
+  let min=safe(x,z)
+  const initial=y,cruise=Math.max(34,min)
   // 直線で中心を向くと北側の境界に当たる。最初は西ゲート側への通路を向く。
   const course=Math.atan2(-690-x,z+400)
   let yaw=course,time=0,speed=0,side=0,climb=0,bank=0,nod=0
@@ -79,13 +80,16 @@ export function flight(world){
       const dx=(Math.sin(yaw)*speed+Math.cos(yaw)*side)*seconds
       const dz=(-Math.cos(yaw)*speed+Math.sin(yaw)*side)*seconds
       const n=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.8))
+      const previousX=x,previousZ=z
       for(let i=0;i<n;i++){
         const a=x+dx/n,b=z+dz/n
         if(!inBounds(a,b)){speed=side=0;blocked=true;break}
         x=a;z=b
       }
+      // 地形と屋根は固定。昇降中や境界で水平位置が変わらない間は同じ格子を読み直さない。
+      if(x!==previousX||z!==previousZ)min=safe(x,z)
+      const next=y+climb*seconds
       // 機首方向が変わった直後も、実際の移動方向の前方にある高い屋根を先読みする。
-      const min=safe(x,z),next=y+climb*seconds
       const length=Math.hypot(dx,dz)
       let lead=min
       if(length>.005)for(const d of [10,20,30,40]){

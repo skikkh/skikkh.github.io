@@ -16,19 +16,20 @@ function parts(){
    face(k,...b);face(k,...a.reverse());a.reverse()
    for(let i=0;i<4;i++){const j=(i+1)%4;face(k,a[i],a[j],b[j],b[i])}
  }
- function mesh(){
+ function arrays(){
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
    g.setAttribute('color',new T.Float32BufferAttribute(col,3))
    g.setIndex(index);g.computeVertexNormals()
-   return g
+   const {position,color,normal}=g.attributes
+   return {position:position.array,color:color.array,normal:normal.array,index:g.index.array}
  }
  function tint(low,high,a,b,c,d){
    face(low,a,b,c,d)
    const h=new T.Color(high).convertLinearToSRGB()
    for(const j of [col.length-6,col.length-3]){col[j]=h.r;col[j+1]=h.g;col[j+2]=h.b}
  }
- return {face,box,mesh,tint}
+ return {face,box,arrays,tint}
 }
 // 寸法はJPN TAXIの公表値。Z正側が前。+Xの後席だけが車外へ張り出して開く。
 const tyre=.31075,front=1.39,back=front-2.75
@@ -257,12 +258,16 @@ function taxi(){
  wheel.face(0x363b45,...Array.from({length:12},(_,i)=>radial(.0937,.202,i*4/3)))
  wheel.face(0x757e86,...Array.from({length:8},(_,i)=>radial(.096,.063,i*2)))
  wheel.face(rubber,...Array.from({length:10},(_,i)=>radial(-.0925,tyre,i*1.6)))
- return {body,fixed,door,pane,rear,lights,wheel}
+ const shapes={body,fixed,door,pane,rear,lights,wheel}
+ for(const key in shapes)shapes[key]=shapes[key].arrays()
+ return shapes
 }
 const paint=[0x17243a,0x172032,0x131722,0x212634,0xe1e3dc,0x162039,0x172231,0x262933,0x1b1e25,0x353d4c]
 const tones=paint.map(c=>new T.Color(c).convertLinearToSRGB())
+// 再入場用に車種共通の頂点と索引の数値だけを保持。車列・材質・描画用属性は共有しない。
+let model
 export function fleet(group,light,limit){
- const pieces=taxi(),items=[],opposite=new T.Matrix4().makeRotationY(Math.PI)
+ const pieces=model??=taxi(),items=[],opposite=new T.Matrix4().makeRotationY(Math.PI)
  const coat=light.material(10,null,[1,1,1],true)
  const lamp=light.material(10,null,[1,1,1],true)
  // 車体、ドア、ランプ、タイヤ。接地影には印を付けない。
@@ -270,7 +275,10 @@ export function fleet(group,light,limit){
  lamp.fragmentShader=lamp.fragmentShader.replace('if(any(isnan(result))',
    'result+=col*(.49+1.36*power);\n  if(any(isnan(result))')
  function part(shape,name,material=coat,n=1){
-   const obj=new T.InstancedMesh(shape.mesh(),material,limit*n)
+   const geometry=new T.BufferGeometry()
+   for(const key of ['position','color','normal'])geometry.setAttribute(key,new T.BufferAttribute(shape[key],3))
+   geometry.setIndex(new T.BufferAttribute(shape.index,1))
+   const obj=new T.InstancedMesh(geometry,material,limit*n)
    obj.name=name;group.add(obj);items.push(obj)
    obj.boundingSphere=new T.Sphere()
    obj.instanceMatrix.setUsage(T.DynamicDrawUsage)
@@ -316,11 +324,27 @@ export function fleet(group,light,limit){
      m.visible=count>0
      if(count){
        m.boundingSphere.copy(range)
-       m.instanceMatrix.needsUpdate=true
-       if(m.instanceColor)m.instanceColor.needsUpdate=true
+       upload(m.instanceMatrix,m.count)
+       if(m.instanceColor)upload(m.instanceColor,m.count)
      }
    }
    count=0
  }
- return {put,flush}
+ // 描画が間引かれても古い更新範囲を積み上げない。車輪だけは台数の4倍。
+ function upload(attr,n){
+   attr.clearUpdateRanges()
+   attr.addUpdateRange(0,n*attr.itemSize)
+   attr.needsUpdate=true
+ }
+ function dispose(){
+   group.removeFromParent()
+   for(const m of items){
+     m.dispose()
+     m.geometry.dispose()
+   }
+   group.clear()
+   // 車体と灯火は複数メッシュで共有。照明側の共通テクスチャには触れない。
+   coat.dispose();lamp.dispose();shadow.material.dispose()
+ }
+ return {put,flush,dispose}
 }
