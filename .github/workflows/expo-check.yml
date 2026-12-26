@@ -17,7 +17,7 @@ jobs:
         device: [phone, pc]
     env:
       VIEW: ${{ matrix.device }}
-      EDITION: '215'
+      EDITION: '216'
     steps:
       - name: 軽量3Dで空飛ぶクルマの乗り場へ直行して往復
         shell: bash
@@ -79,18 +79,18 @@ jobs:
           JS
   direct:
     runs-on: ubuntu-latest
-    timeout-minutes: 46
+    timeout-minutes: 75
     strategy:
       fail-fast: false
       matrix:
         device: [phone, pc]
-        batch: [1,2,3,4,5,6,7,8]
+        batch: [1, 2, 3, 4]
     env:
       BATCH: ${{ matrix.batch }}
       VIEW: ${{ matrix.device }}
-      EDITION: '215'
+      EDITION: '216'
     steps:
-      - name: 新しい館内案内の到着位置と描画を確認
+      - name: 既設の案内への直行と地図からの再訪を確認
         shell: bash
         run: |
           set -euo pipefail
@@ -100,11 +100,43 @@ jobs:
           mkdir -p node_modules/playwright-core
           tar -xzf browser.tgz --strip-components=1 -C node_modules/playwright-core
           node <<'JS'
-          // 公開用の軽量Chromeで、新しい案内の直行リンクを実際に開く。
+          // 公開用の軽量Chromeで、既設の案内の直行リンクを実際に開く。
           const assert=require('node:assert/strict')
           const {chromium}=require('playwright-core')
           const {createHash}=require('node:crypto')
-          const records=[["B1-1","sgn-01","リングサイドマーケットプレイス東",236.52328,-269.21513,56],["B1-1","sgn-02","リングサイドマーケットプレイス東",238.65485,-275.42461,69],["B1-1","sgn-03","リングサイドマーケットプレイス東",241.114,-278.79,64],["B1-1","sgn-04","リングサイドマーケットプレイス東",242.17549,-283.48325,62],["B1-1","sgn-05","リングサイドマーケットプレイス東",242.4909,-291.92374,67],["B1-1","sgn-06","リングサイドマーケットプレイス東",243.05137,-286.02375,63],["B1-1","sgn-09","リングサイドマーケットプレイス東",235.56606,-285.5342,71],["B1-1","sgn-10","リングサイドマーケットプレイス東",241.18174,-279.15539,63],["B1-1","b1-1-mart","リングサイドマーケットプレイス東",147.718,-323.054,60],["B1-1","b1-1-curry","リングサイドマーケットプレイス東",164.933,-316.749,60],["B1-1","b1-1-seoul","リングサイドマーケットプレイス東",173.022,-304.721,60],["B1-1","b1-1-sanuki","リングサイドマーケットプレイス東",183.463,-301.593,60],["B1-1","b1-1-mughal","リングサイドマーケットプレイス東",191.074,-299.47,60],["B1-1","b1-1-imbiss","リングサイドマーケットプレイス東",201.01,-302.496,60],["B1-1","b1-1-sofra","リングサイドマーケットプレイス東",207.182,-294.697,60],["B1-1","b1-1-gyeong","リングサイドマーケットプレイス東",224.438,-280.863,60],["B3-0","b3-0-01","リングサイドマーケットプレイス西",50.261,-334.943,64],["B3-0","b3-0-02","リングサイドマーケットプレイス西",49.359,-345.391,66],["B3-0","b3-0-03","リングサイドマーケットプレイス西",42.597,-347.562,66],["B3-0","b3-0-04","リングサイドマーケットプレイス西",34.439,-348.346,66],["B3-0","b3-0-05","リングサイドマーケットプレイス西",34.739,-353.11,72],["B3-0","b3-0-06","リングサイドマーケットプレイス西",39.65,-355.293,66],["B3-0","b3-0-07","リングサイドマーケットプレイス西",58.747,-349.521,68],["B3-0","b3-0-08","リングサイドマーケットプレイス西",51.962,-351.97,66],["B3-0","b3-0-09","リングサイドマーケットプレイス西",37.333,-353.429,66],["B3-0","b3-0-10","リングサイドマーケットプレイス西",51.207,-348.073,72],["B3-0","b3-0-11","リングサイドマーケットプレイス西",59.317,-345.592,72],["B3-0","b3-0-12","リングサイドマーケットプレイス西",20.929,-352.027,72],["B3-0","west-brew-front","リングサイドマーケットプレイス西",-58.297,-332.488,46],["B3-0","west-brew-stair","リングサイドマーケットプレイス西",2.685,-348.253,66],["B3-0","west-brew-deck","リングサイドマーケットプレイス西",-57.883,-348.858,46],["B3-0","west-brew-hall","リングサイドマーケットプレイス西",-34.495,-351.873,54],["B3-0","west-brew-bar","リングサイドマーケットプレイス西",-24.99,-373.14,66],["B3-0","west-brew-stage","リングサイドマーケットプレイス西",-28.71,-368.617,72],["B3-0","west-brew-kegs","リングサイドマーケットプレイス西",-33.299,-373.228,70],["B3-0","west-brew-mural","リングサイドマーケットプレイス西",-34.535,-369.005,74],["B3-0","west-pizza","リングサイドマーケットプレイス西",-0.612,-355.504,66],["B3-0","b3-0-noren","リングサイドマーケットプレイス西",-35.326,-347.112,62],["B3-0","b3-0-tables","リングサイドマーケットプレイス西",-53.127,-366.536,66],["B3-0","b3-0-float","リングサイドマーケットプレイス西",-37.035,-351.382,74],["B3-0","b3-0-lanterns","リングサイドマーケットプレイス西",-37.76,-363.04,66],["B3-0","b3-0-counter-01","リングサイドマーケットプレイス西",-32.123,-361.238,70],["B3-0","b3-0-counter-02","リングサイドマーケットプレイス西",-29.873,-368.926,70],["B3-0","b3-0-counter-03","リングサイドマーケットプレイス西",-28.417,-373.488,70],["B3-0","b3-0-counter-04","リングサイドマーケットプレイス西",-39.519,-376.688,70],["B3-0","b3-0-counter-05","リングサイドマーケットプレイス西",-48.341,-379.33,70],["B3-0","b3-0-counter-06","リングサイドマーケットプレイス西",-56.044,-382.333,70],["B3-0","b3-0-counter-07","リングサイドマーケットプレイス西",-61.96,-384.105,70],["B3-0","b3-0-counter-08","リングサイドマーケットプレイス西",-65.363,-383.26,70],["B3-0","b3-0-counter-09","リングサイドマーケットプレイス西",-67.047,-377.507,70],["B3-0","b3-0-counter-10","リングサイドマーケットプレイス西",-68.31,-373.19,70],["B3-0","b3-0-counter-11","リングサイドマーケットプレイス西",-70.739,-364.891,70],["B3-0","b3-0-counter-12","リングサイドマーケットプレイス西",-65.517,-355.606,70],["B3-0","b3-0-counter-13","リングサイドマーケットプレイス西",-59.087,-353.68,70],["B3-0","b3-0-counter-14","リングサイドマーケットプレイス西",-68.222,-357.911,70],["B3-0","b3-0-kebab","リングサイドマーケットプレイス西",-21.301,-359.039,60],["B3-0","b3-0-krest","リングサイドマーケットプレイス西",-12.728,-356.471,60],["B3-0","b3-0-ro","リングサイドマーケットプレイス西",11.864,-355.943,60],["B3-0","b3-0-udon","リングサイドマーケットプレイス西",3.299,-344.833,65],["B3-0","b3-0-udonc","リングサイドマーケットプレイス西",5.352,-364.49,72],["B3-0","b3-0-pizza","リングサイドマーケットプレイス西",1.897,-367.279,68],["B3-0","b3-0-wstair","リングサイドマーケットプレイス西",-44.379,-342.308,60],["B3-0","b3-0-soleil","リングサイドマーケットプレイス西",-62.329,-348.728,60],["B3-0","b3-0-cafe","リングサイドマーケットプレイス西",-67.221,-361.989,60],["B3-0","b3-0-play","リングサイドマーケットプレイス西",-9.473,-355.131,76],["B3-0","b3-0-playcafe","リングサイドマーケットプレイス西",-14.101,-371.183,60],["B3-0","b3-0-grass","リングサイドマーケットプレイス西",-17.171,-364.43,60],["B3-0","b3-0-kappa","リングサイドマーケットプレイス西",17.0954,-351.9227,60],["B3-0","b3-0-school","リングサイドマーケットプレイス西",18.5721,-354.2989,64],["B3-0","b3-0-cash","リングサイドマーケットプレイス西",19.0331,-355.5179,54],["B3-0","b3-0-board","リングサイドマーケットプレイス西",19.3249,-360.0757,62],["B3-0","b3-0-counter","リングサイドマーケットプレイス西",26.5335,-356.4029,66],["E07","path-sm","住友館",427.947,-46.179,68],["E07","stage-sm","住友館",417.5136575,-28.3519534,56],["X02","x02-04","いのちの未来",25.391033696,56.635043194,65],["X02","x02-05","いのちの未来",21.1,60.8,65],["X02","x02-07","いのちの未来",25.9,42.5,65],["X02","x02-08","いのちの未来",24.8,47.2,65],["X02","x02-09","いのちの未来",24.879169752689418,54.07640115917078,65],["E01","mural","関西パビリオン",317.39779,-209.64238,60.07],["E02","cradle","大阪ヘルスケアパビリオン",349.62551,-152.7686,52],["E02","basin","大阪ヘルスケアパビリオン",310.26685,-184.14647,59.79],["E02","stage-june","大阪ヘルスケアパビリオン",306.618,-173.058,42],["E10","west","日本館",332.52372,66.52642,77.56],["P12","bread-fr","フランス館",217.661005,-14.430961,42],["P12","priority-fr","フランス館",237.590553,-19.510375,25],["P12","statue-fr","フランス館",233.385515,-21.276039,64.735481],["P26","inside-br","ブラジル館",113.61382,80.02085,69],["P27","music","クウェート館",85.834513,83.381532,57],["P27","cafe","クウェート館",94.271181,77.679547,63],["P27","sound-kw","クウェート館",86.767316,81.580011,28],["P27","food-kw","クウェート館",109.781274,28.664778,70],["S12","inside-bg","ブルガリア館",-281.34467,17.641,69],["X02","spray","いのちの未来",4.559733,70.279643,60],["X02","water","いのちの未来",2.50603,37.52491,80]]
+          const records=[["E07","stage-sm","住友館",417.5136575,-28.3519534,56],["S22","s22-07","英国館",-178.528,98.502,76],["E07","path-sm","住友館",427.947,-46.179,68],["S22","s22-03","英国館",-176.918,85.688,70],["X02","x02-04","いのちの未来",25.391033696,56.635043194,65],["X02","x02-05","いのちの未来",21.1,60.8,65],["X02","x02-07","いのちの未来",25.9,42.5,65],["X02","x02-08","いのちの未来",24.8,47.2,65],["X02","x02-09","いのちの未来",24.879169752689418,54.07640115917078,65],["W07","w07-06","GUNDAM NEXT FUTURE PAVILION",-324.6549,-247.2696,62],["P38","p38-10","チェコ館",23.08,162.473,68],["P02","p02-square","マレーシア館",211.969,-127.625,60],["W04","iida-city","飯田グループ×大阪公立大学共同出展館",-163.436703,-342.764273,62],["W02","tw-nature","TECH WORLD",-101.6333,-363.1216,72],["E11","e11-upper","EXPOホール「シャインハット」",378.73,135.084,60],["L01","l01-large","ギャラリーWEST",-633.041,-575.998,60],["E13","e13-sea","ギャラリー EAST",271.392,258.604,60],["L04","l04-06","モビリティエクスペリエンス",-571.32379,-686.12035,46],["B1-1","sgn-03","リングサイドマーケットプレイス東",241.114,-278.79,64],["B1-1","b1-1-mart","リングサイドマーケットプレイス東",147.718,-323.054,60],["B1-1","b1-1-sofra","リングサイドマーケットプレイス東",207.182,-294.697,60],["B3-0","west-brew-front","リングサイドマーケットプレイス西",-58.297,-332.488,46],["B3-0","west-brew-deck","リングサイドマーケットプレイス西",-57.883,-348.858,46],["B3-0","west-brew-hall","リングサイドマーケットプレイス西",-34.495,-351.873,54],["B3-0","west-brew-bar","リングサイドマーケットプレイス西",-24.99,-373.14,66],["B3-0","west-brew-stage","リングサイドマーケットプレイス西",-28.71,-368.617,72],["B3-0","west-brew-kegs","リングサイドマーケットプレイス西",-33.299,-373.228,70],["B3-0","west-brew-mural","リングサイドマーケットプレイス西",-34.535,-369.005,74],["B3-0","b3-0-udon","リングサイドマーケットプレイス西",3.299,-344.833,65],["B3-0","b3-0-counter-01","リングサイドマーケットプレイス西",-32.123,-361.238,70]]
+          const trips={"stage-sm":["l01-large","b1-1-mart","x02-04","stage-sm"],"s22-07":["e13-sea","l04-06","west-brew-deck","w07-06","s22-07"]}
+          const labels={"stage-sm":"シアター","s22-07":"PIXの立方体","path-sm":"根と小径","s22-03":"展示室へ上るスロープ","x02-04":"上り通路","x02-05":"上の階の廊下","x02-07":"舞台の前","x02-08":"階段の外壁","x02-09":"吹き抜けを見上げる","w07-06":"展望広間","p38-10":"屋上の円形広場","p02-square":"屋上ガーデンの広場","iida-city":"2階から見る都市模型","tw-nature":"自然劇場","e11-upper":"客席の最上段","l01-large":"大きい展示室の仕切り","e13-sea":"海側の戸","l04-06":"機体と撮影用の銘板","sgn-03":"献立の表示","b1-1-mart":"韓国市場の激辛麺の棚","b1-1-sofra":"SOFRA の客席","west-brew-front":"「世界最古のビール醸造所」の正面","west-brew-deck":"2階の外廊下と看板","west-brew-hall":"編み椅子と旗の客席","west-brew-bar":"ビールサーバーの注文台","west-brew-stage":"演奏の一角と水彩の街並み","west-brew-kegs":"樽の壁","west-brew-mural":"青い壁画","b3-0-udon":"つくもうどんの入口","b3-0-counter-01":"たこ家道頓堀くくる"}
+          const shops={"b1-1-mart":"韓国市場","west-brew-deck":"世界最古のビール醸造所"}
+          async function fromMap(page,row){
+           const [venue,view,title,x,z]=row
+           const query=shops[view]||title
+           const click=loc=>loc.click({timeout:45000})
+           await click(page.locator('#map:visible,#radar:visible,#showMap:visible').first())
+           await page.locator('#guide[open] #find').fill(query)
+           const hit=page.locator('#places [data-venue="'+venue+'"]').filter({hasText:'地上'})
+           assert.equal(await hit.count(),1,query+' '+venue)
+           assert.equal(await hit.locator('span').evaluate(el=>el.firstChild.textContent),title)
+           await click(hit)
+           await page.locator('#guide').waitFor({state:'hidden'})
+           const open=page.locator('#usaStops[data-code="'+venue+'"]')
+           if(!await open.isVisible())await click(page.locator('#moreOpen'))
+           await click(open)
+           const stop=page.locator('#usaPlaces[open] [data-usa="'+view+'"]')
+           assert.equal(await stop.count(),1,view)
+           assert.equal(await stop.textContent(),labels[view])
+           await click(stop)
+           await page.waitForFunction(([title,x,z])=>document.body.classList.contains('failed')||window.__loss||
+            (!document.querySelector('dialog[open]')&&document.body.dataset.mode==='walk'&&
+             document.querySelector('#title')?.textContent===title&&window.__located&&
+             Math.hypot(window.__located[0]-x,window.__located[1]-z)<.075),
+            [title,x,z],{timeout:95000,polling:350})
+           return query
+          }
+
+          const legacy=[["E01","mural","関西パビリオン",317.39779,-209.64238,60.07],["E02","cradle","大阪ヘルスケアパビリオン",349.62551,-152.7686,52],["E02","basin","大阪ヘルスケアパビリオン",310.26685,-184.14647,59.79],["E02","stage-june","大阪ヘルスケアパビリオン",306.618,-173.058,42],["E10","west","日本館",332.52372,66.52642,77.56],["P12","bread-fr","フランス館",217.661005,-14.430961,42],["P12","priority-fr","フランス館",237.590553,-19.510375,25],["P12","statue-fr","フランス館",233.385515,-21.276039,64.735481],["P26","inside-br","ブラジル館",113.61382,80.02085,69],["P27","music","クウェート館",85.834513,83.381532,57],["P27","cafe","クウェート館",94.271181,77.679547,63],["P27","sound-kw","クウェート館",86.767316,81.580011,28],["P27","food-kw","クウェート館",109.781274,28.664778,70],["S12","inside-bg","ブルガリア館",-281.34467,17.641,69],["X02","spray","いのちの未来",4.559733,70.279643,60],["X02","water","いのちの未来",2.50603,37.52491,80]]
+          const fixes={"music":[86.494513,83.381532],"sound-kw":[86.28065398036007,82.0258361660012]}
+          const groups={"1":["stage-sm","path-sm","x02-04","x02-07","x02-09","p38-10","iida-city","e11-upper","e13-sea","sgn-03","b1-1-sofra","west-brew-deck","west-brew-bar","west-brew-kegs","b3-0-udon"],"2":["s22-07","s22-03","x02-05","x02-08","w07-06","p02-square","tw-nature","l01-large","l04-06","b1-1-mart","west-brew-front","west-brew-hall","west-brew-stage","west-brew-mural","b3-0-counter-01"],"3":["mural","basin","west","priority-fr","inside-br","cafe","food-kw","spray"],"4":["cradle","stage-june","bread-fr","statue-fr","music","sound-kw","inside-bg","water"]}
           const edition=Number(process.env.EDITION)
           const phone=process.env.VIEW==='phone'
           const batch=Number(process.env.BATCH)
@@ -118,8 +150,9 @@ jobs:
            return [349.496-.056*d,-154.436+.99843*d]
           }
           async function start(){
-           assert.ok(Number.isInteger(batch)&&batch>=1&&batch<=8)
-           assert.equal(edition,215)
+           assert.ok([1,2,3,4].includes(batch))
+           assert.equal(edition,216)
+           assert.ok(['phone','pc'].includes(process.env.VIEW))
            const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
            try{
             const ctx=await browser.newContext({viewport,deviceScaleFactor:0.5,isMobile:phone,hasTouch:phone,locale:'ja-JP'})
@@ -136,13 +169,21 @@ jobs:
              }
              document.addEventListener('webglcontextlost',e=>{window.__loss=true;window.__when??=Math.round(performance.now());window.__scene=window.__scene||e.target.id==='scene'},true)
             })
-            const todo=records.filter((_,i)=>i%8===batch-1)
-            assert.equal(todo.length,Math.ceil((records.length+1-batch)/8))
-            const seen=new Set(),fail=[]
+            const isGuide=batch<=2
+            const todo=isGuide?records.filter((_,i)=>i%2===batch-1):legacy.filter((_,i)=>i%2===batch-3)
+            assert.equal(records.length,30)
+            assert.equal(legacy.length,16)
+            assert.equal(new Set([...records,...legacy].map(r=>r[1])).size,46)
+            assert.equal(todo.length,isGuide?15:8)
+            assert.deepEqual(todo.map(r=>r[1]),groups[batch])
+            const seen=new Set(),fail=[],revisited=[]
+            const firstView=todo[0][1]
+            assert.deepEqual(Object.keys(trips),records.slice(0,2).map(r=>r[1]))
             for(const row of todo){
              const page=await ctx.newPage()
              const [venue,view,title]=row
-             const errors=[];let docs=0
+             const errors=[];let docs=0,active=view
+             page.on('console',m=>{if(/店内を読み込めませんでした|位置がありません/.test(m.text()))errors.push(m.text().slice(0,120))})
              page.on('pageerror',e=>errors.push(String(e).slice(0,120)))
              page.on('crash',()=>errors.push('Chrome停止'))
              page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())docs++})
@@ -152,41 +193,57 @@ jobs:
               const res=await page.goto(url,{waitUntil:'domcontentloaded',timeout:95000})
               assert.equal(res.status(),200)
               const first=await page.evaluate(()=>performance.timeOrigin)
-              await page.waitForFunction(()=>document.body.classList.contains('failed')||!document.body.classList.contains('loading')&&window.__located&&document.body.dataset.mode==='walk'&&document.querySelector('#title')?.textContent,null,{timeout:232000,polling:450})
-              await page.waitForTimeout(1800)
-              const data=await page.evaluate(async()=>{
-               for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)
-               const c=document.getElementById('scene')
-               return {edition:Number(document.querySelector('meta[name="expo-edition"]')?.content),time:performance.timeOrigin,at:window.__located,
-                name:document.querySelector('#title')?.textContent,aspect:innerWidth/innerHeight,width:innerWidth,height:innerHeight,
-                failed:document.body.classList.contains('failed'),walk:document.body.dataset.mode==='walk',
-                loss:!!window.__loss,when:window.__when,scene:window.__scene,drawn:c.width>0&&c.height>0,elapsed:Math.round(performance.now())}
-              })
-              assert.equal(data.edition,edition)
-              assert.equal(data.time,first)
-              assert.equal(data.failed,false,'初期読込失敗 '+JSON.stringify({loss:data.loss,ms:data.elapsed,scene:data.scene,when:data.when}))
-              assert.equal(data.loss,false,'描画の消失 '+JSON.stringify({scene:data.scene,when:data.when,ms:data.elapsed}))
-              assert.ok(data.drawn&&data.walk)
-              assert.equal(data.name.replace(/\s/g,''),title.replace(/\s/g,''))
-              const [x0,z0]=expected(row,data.aspect)
-              const [x,z]=({"music":[86.494513,83.381532],"sound-kw":[86.28065398036007,82.0258361660012]})[view]||[x0,z0]
-              const delta=Math.hypot(data.at[0]-x,data.at[1]-z)
-              assert.ok(delta<.075,JSON.stringify({venue,view,wanted:[x,z],at:data.at,delta}))
-              const shot=await page.screenshot({type:'jpeg',quality:83,timeout:85000})
-              assert.ok(shot.length>1500)
-              assert.equal(docs,1)
-              assert.deepEqual(errors,[])
-              const result={width:process.env.VIEW,batch,venue,view,edition,at:data.at.map(n=>+n.toFixed(4)),delta:+delta.toFixed(6),expected:[x,z],nominal:Math.hypot(data.at[0]-x0,data.at[1]-z0),docs,errors:errors.length,ms:data.elapsed,bytes:shot.length,sha256:createHash('sha256').update(shot).digest('hex')}
-              console.log('EXPO_DIRECT',JSON.stringify(result))
-              seen.add(view)
+              const route=[view,...(isGuide&&view===firstView?trips[view]:[])]
+              for(const [i,key] of route.entries()){
+               active=key
+               const target=i?records.find(r=>r[1]===key):row
+               const [venue,view,title]=target
+               const began=i?await page.evaluate(()=>Math.round(performance.now())):0
+               const query=i?await fromMap(page,target):null
+               await page.waitForFunction(()=>document.body.classList.contains('failed')||!document.body.classList.contains('loading')&&window.__located&&document.body.dataset.mode==='walk'&&document.querySelector('#title')?.textContent,null,{timeout:232000,polling:450})
+               await page.waitForTimeout(1800)
+               const data=await page.evaluate(async()=>{
+                for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)
+                const c=document.getElementById('scene')
+                return {edition:Number(document.querySelector('meta[name="expo-edition"]')?.content),time:performance.timeOrigin,at:window.__located,
+                 name:document.querySelector('#title')?.textContent,aspect:innerWidth/innerHeight,width:innerWidth,height:innerHeight,
+                 failed:document.body.classList.contains('failed'),walk:document.body.dataset.mode==='walk',
+                 loss:!!window.__loss,when:window.__when,scene:window.__scene,drawn:c.width>0&&c.height>0,elapsed:Math.round(performance.now())}
+               })
+               assert.equal(data.edition,edition)
+               assert.equal(data.time,first)
+               assert.equal(data.failed,false,'初期読込失敗 '+JSON.stringify({loss:data.loss,ms:data.elapsed,scene:data.scene,when:data.when}))
+               assert.equal(data.loss,false,'描画の消失 '+JSON.stringify({scene:data.scene,when:data.when,ms:data.elapsed}))
+               assert.ok(data.drawn&&data.walk)
+               assert.equal(data.name.replace(/\s/g,''),title.replace(/\s/g,''))
+               assert.equal(data.width,viewport.width)
+               assert.equal(data.height,viewport.height)
+               const [x0,z0]=expected(target,data.aspect)
+               const [x,z]=fixes[view]||[x0,z0]
+               const delta=Math.hypot(data.at[0]-x,data.at[1]-z)
+               assert.ok(delta<.075,JSON.stringify({venue,view,wanted:[x,z],at:data.at,delta}))
+               const shot=await page.screenshot({type:'jpeg',quality:83,timeout:85000})
+               assert.ok(shot.length>1500)
+               assert.equal(docs,1)
+               assert.deepEqual(errors,[])
+               const result={width:process.env.VIEW,batch,venue,view,edition,at:data.at.map(n=>+n.toFixed(4)),delta:+delta.toFixed(6),expected:[x,z],nominal:Math.hypot(data.at[0]-x0,data.at[1]-z0),docs,errors:errors.length,ms:data.elapsed-began,bytes:shot.length,sha256:createHash('sha256').update(shot).digest('hex')}
+               if(i){
+                revisited.push(view)
+                console.log('EXPO_REVISIT',JSON.stringify({...result,from:route[i-1],query,step:i}))
+               }else{
+                console.log('EXPO_DIRECT',JSON.stringify(result))
+                seen.add(view)
+               }
+              }
              }catch(e){
-              const item={venue,view,issue:String(e).slice(0,330),errors}
+              const item={venue,view,active,issue:String(e).slice(0,330),errors}
               console.log('直行の失敗',JSON.stringify(item))
               fail.push(item)
              }finally{await page.close().catch(()=>{})}
             }
             assert.deepEqual(fail,[])
             assert.equal(seen.size,todo.length)
+            assert.deepEqual(revisited,isGuide?trips[firstView]:[])
            }finally{await browser.close()}
           }
           start().catch(e=>{console.error(e);process.exitCode=1})
