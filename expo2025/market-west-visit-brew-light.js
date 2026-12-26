@@ -15,8 +15,12 @@ float westDepth(vec2 q){
   if(q.x>23.5)return q.y+2.4;
   if(q.x>8.3)return q.y+8.;
   if(q.x>4.09)return q.y>-8.?q.y+8.:-min(q.x-4.09,-8.-q.y);
-  if(q.x>-12.5)return q.y<-13.35?q.y+13.35:q.y<-8.?min(q.y+13.35,4.09-q.x):q.y+13.35;
-  return q.y+18.5;
+  if(q.x>-12.5)return q.y<-13.35?-min(q.x+12.5,-13.35-q.y):q.y<-8.?min(q.y+13.35,4.09-q.x):q.y+13.35;
+  // 西の二棟は長いため、正面の軸のずれを足して窓の線に合わせる。
+  float t=q.y+.00633*q.x;
+  if(q.x>-21.46)return t<-18.5?-min(q.x+21.46,-18.5-t):t<-13.35?min(t+18.5,-12.5-q.x):t+18.5;
+  if(q.x>-39.5)return t<-24.08?-min(q.x+39.5,-24.08-t):t<-18.5?min(t+24.08,-21.46-q.x):t+24.08;
+  return min(t+28.57,dot(vec2(q.x+53.62,t+28.57),vec2(.7475,.6644)));
 }
 // C棟1階のうどん店。南と東の折返しの窓からの距離。
 float udonDepth(vec2 q){float t=q.y+.00633*q.x;return t<-5.42?min(t+10.84,max(26.3-q.x,0.)):t+10.84;}
@@ -126,25 +130,27 @@ void main(){
 }
 
 // 遠くから見る窓の奥。近くで描く店内を正面から見た平均の色を、窓ごとに横約1m・縦6段で持つ。絵柄は加えない。
-// [部屋,[左の s,t],[右の s,t],下端,上端]。左右は外から見た向き、面はガラスの30cm奥。
+// [部屋,[左の s,t],[右の s,t],下端,上端,色表の区画]。左右は外から見た向き、面はガラスの30cm奥。
+// 色表は区画ごとの列数で並ぶ。ビール店の面は D-203・D-204 の窓へ移し、同じ向きの窓の色を割り当てる。遊んでい館は店内を常に描くため、この面を持たない。
+const COLS=[25,6,19,3,15,13,13,5,4,6,14,5,17,5],from=k=>COLS.slice(0,k).reduce((a,v)=>a+v,0)
 export const rooms=['上','店','京','醸','伊','う']
 export const panes=[
-  ['上',[53.97,.3],[80.4,.3],5.4,8.7],['上',[46.4,.3],[53.1,.3],F2,HEAD],['上',[deck.west,deck.ramen+.3],[deck.turn,deck.ramen+.3],F2,HEAD],['上',[deck.turn-.3,deck.ramen+.1],[deck.turn-.3,0],F2,HEAD],
-  ['店',[64.9,.3],[80.4,.3],.1,3.3],['京',[kyo.l,kyo.front+.3],[kyo.r,kyo.front+.3],.1,3],
-  ['醸',[-9.42,-13.05],[3.99,-13.05],5.35,8.48],['醸',[3.79,-13.3],[3.79,-7.8],5.35,8.48],['醸',[4.09,-7.7],[8.28,-7.7],5.35,8.48],['醸',[-18.38,-18.2],[-12.5,-18.2],5.35,8.48],
-  ['伊',[8.56,-7.7],[23.4,-7.7],5.35,8.48],['伊',[23.2,-7.9],[23.2,-2.4],5.35,8.48],
-  ['う',[8.64,-10.54],[26.2,-10.54],F1+.1,F1+2.98],['う',[26,-10.74],[26,-5.6],F1+.1,F1+2.98]
-].map(([room,a,b,l,h])=>({room,a,b,l,h,n:Math.max(3,Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/1.05))}))
+  ['上',[53.97,.3],[80.4,.3],5.4,8.7,0],['上',[46.4,.3],[53.1,.3],F2,HEAD,1],['上',[deck.west,deck.ramen+.3],[deck.turn,deck.ramen+.3],F2,HEAD,2],['上',[deck.turn-.3,deck.ramen+.1],[deck.turn-.3,0],F2,HEAD,3],
+  ['店',[64.9,.3],[80.4,.3],.1,3.3,4],['京',[kyo.l,kyo.front+.3],[kyo.r,kyo.front+.3],.1,3,5],
+  ['醸',[-39.4,-23.78],[-21.76,-23.78],5.35,8.48,6],['醸',[-21.76,-24.0],[-21.76,-21.2],5.35,8.48,7],['醸',[-21.4,-18.2],[-12.8,-18.2],5.35,8.48,9],['醸',[-12.8,-18.42],[-12.8,-13.05],5.35,8.48,7],['醸',[-12.7,-13.05],[-8.6,-13.05],5.35,8.48,8],
+  ['伊',[8.56,-7.7],[23.4,-7.7],5.35,8.48,10],['伊',[23.2,-7.9],[23.2,-2.4],5.35,8.48,11],
+  ['う',[8.64,-10.54],[26.2,-10.54],F1+.1,F1+2.98,12],['う',[26,-10.74],[26,-5.6],F1+.1,F1+2.98,13]
+].map(([room,a,b,l,h,k])=>({room,a,b,l,h,x:from(k),n:COLS[k]}))
 export const ROWS=6
 // 夜の6段、昼の6段。段は下から上、列は左から右。1文字が1色分（64段階）。
 const CODE='ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/',tones=/*色の表*/'kfeORPQTRNNMQTRNRPRUTZbZffeaaZddbfebcbYjhdUSRecZYSRbaVUSSdZWeZQigXXVQRQOaZWcdVeXPrjboomqldsohqmfieZaYUgZUdYUhZUfbWcZUqjakfZhZUibTcSOhcVbVPaWQdaVdVSkdYeUQidXjYUkgcmjetrpbjiekjonmpomgferqoqolsqmnnnegjpomkjjdaVgcWfbWeZUjhdjjinnlpgbcfcsohsnfphdomjrohjhasqiheapmfpmflkceihrpjpoflkcnkekdafdeeVTXRQWRQfbYjmkfiiillkihmhdkgburlvtmljdnlfimbccWjeYrpjfbXrojtrntrnsqlhhbnlfheZieYtbVtsputqpompompomjdWjcVlgZhaSlfXdYSleWhcVhdYhdXbWRmhahYTZQRVMLTRISNJRPLSMKfROSPMSPMrbUNQNSUMTRMTTMRUOSUPcdZgfcfdagebheZdYShcVUQNidNWPJSSPWTMbULhaFoiKZTFgaRigYhgUlfNogYkigkcTqiaspkedaVVTUOLXROUNKYWSMMNeaSgcXYROWSPSKIbXTQPOPROUUTTNKcWSVKIaYVfSOmlhpliusqdlkiljomlmkiYWUrqonmjsqmomjaaecadYZgigcaZWiaWieanljonkomjpgcbaZpniqlglfdonkijfhjjpohmohnkhonemldfjjmkckkZliZfedeYYaaehVUiWViWVphcfkibkoZgiYZalebkjispkwtonmjomiejXbjankerpiomgurnusoxuqvtolkhnkfhdapnhsXQvurwvsutqutqutqlhbcZTieYYWRhdXebVnhZebVeaWeaWWVRheZnjeUVYMPUPSRRPOWURbZSoicVSOTPMreXOOOjfRkhXkhWieUheVljbMMLSTTUTTdaXXSNbTNbWSkfKfdKXYOkeIkcKidHieIjdFlhTigWhfTjdPpgWZXWkaSoaTsqlnmhUWVVOMaTQVNLYXTJLNceZkicZSQWSOUKJZWRMMLNOMTUSULKcXSWLIXUQhVQoomqmkqnkmmlnmlomlnnmccaoonfechealjhXYcJNRKOTdZWcYTcVShaXkifpminifmjfcYSmjflpqhihmmknmkjnglnhonjiggsrlfkbqpkdgcfidghedhidZZffggXWgYXgYXplhPXfMYfOZiVbgngenpksqosrnurkmnhYiTbldoolsrnpppnqlsroutqttpommsrmeldmgcrTMvurwvswvswvswvsdaVbZUokfhfamicffbifZdbWgeajgbYXThfbokgVWYLPWOSQOQOaYVZaRgeYURNTPMiXSJJLigTheWifVecTdbTjhYLLKSSSUTTcZWUPLcVNbWQnhKhdKWUMohHleIhcGjeGohDhdMXVOjgRofOqaMPMOjZPjSMsqlsqlqpkokgplhZYUaaWZaWZbXsqlokghgefbaihehfdhgenminjfqjfZONXURkXVpqnqmkpjimkjomlolknnmccbllnjhehgdijlPSZMPVLPXVSPUROYSPVQObZWhheomikdbkgVnligkofijlljlnnaihaogcjkfhjccZejfZchdigZdfYcebbeeZahegiWVjXWjXWhddUagYdgUdjcfhnhftsqrqoppoppopolbmYiphnmgrrmpsoqrnppmprnqsprrnqropqomectXQvurwvswvswvswvsXWUdaVnkffdZifagfdjgcmhcheanjeWURfcYkhdgbUeaNdZMWTMZXUdbVifaWSOTPMOJIPPQjhXliXliXkhYhgfjgUZZWmljjhjfdcfaLjcLjcLohIkgIcdQrkFrjDeaHfbJqjDgcIlfGcZLqfPtfQZROXSRYPNsqlsqlsqlsqlsqlceadfbfgdZbYnlinlijigjifjjhnlilhfokgpkgqlioZWtfbscZvtrtqptqpuqqvuwxstsqoecblmniigigfmmmghmddiadjVSPUROTQMUROcaXnljnljojhmkipomdbbjhgmljlmmkigfihnnmehggggcegRckjigTbfWbfaZcgefUelagjcegjedefgYWcTemPdmhkmnjipooqpnpooqpnnmlXnZfofpojqqmkmiklimnkikhrsopqnkljjkjroltSNvurwvswvswvswvsZWUjfZmjdYWSmicjiddZVnkeebYjhcYWSvrknkgogTwoVrjQeZPcaWplegbXVSRURORVQXXWddcijihihhhibcjeedfferqollnfegjfYheXgbUhdOheRZaWlhOkgOZXOWVMjfMfcNjfLbZOWUKlaNhYQUXVSOJpnigfcTTUQQRUVVZXVUUUMNPRRSSTTUUURRSPPQUWXZURaPPcMMbLLcPOcaXgfcedbqpousqutrrmqsnoqkotrpjifqqonlimlinmleddeddeeeheaUROgdYieacaXnihqpnpomnmlponkmolkkjhgjjigjiefdfhghjiefffffcghghgcddeghfecWcgbkodnqbjlZikXgiZbfehjUdkhjksqnrqnnlinmlmlkkigTmXkoisrosrnqqmmojqplsrntrnrokpfchhbqnjsPLunlvpmvpmvpmvpmVRPTRPYVRSPNWUSYVSTQNTQNRPNSQNPNLaYXZYVWUOWSKYUMRPKYXUifbgdZbZWYWSdaZNRPPSQMNMPRQNRPQTSceddddWWWYYXYYWWVUbaYSQPXWUWQQVVRSQQXVSdYOaZTSROPOMccajldhcRtmciiisqerngebWZYWddbjbagaZiYWgecYWUeZTecYiaYkebgSRigdZVPZYUffdgVUkecjVTjhfdTQpmholhhhgVcbeji121000hhhrrqkjidcabbbabezzyttuVSQZXTUROTQNihfxyx232gbXhlkdbWeaVfZXoomqojhgZongfcZmjemkejjbdjmomhmlekjcmkeogekjklaZdWWcWWhecfigcfeehhhfekfchdZpmhpnihgbkkffiZZaUgcWmkfcZVljfominminlheeZkicfcXfcWpZUutsqqonnlkjihhfeaUdYSeaVdXQeZTZVRfaUcXSbYUbYUYUQeaVcURTMOTMLTSIVQLSRNQKKaPMWTQXTQiWROSOQSMUSOQRLRVQQUPhkgddcaZXaZXaYUWSOYWRRNLZWKUMINNLSPKVPJdWFdZISOEbVPlkessd0xUtnceccqlXqibedZYaagmpmedkcbhXVihfQTaVTNgfclcajfejVVnmlXacWecfloiZXjdceONmnocQNnmjlighgfWddilj211wvuUSRmmlggfbaXaYWSSVWUXUVcomjaZWbTRnigvutvuswusdYVjjjZYVaXUbWWoonijfcefihcfhcfebjjahhZbimfdXedUgdVaaYiZafflqbarccrcbngcbfdXehUacVVWicafeelienlhhgekjhZeUWdWgeZjicigbljglkhnmimlhfedhfbcZWigcnUOwvussqqqooomnmlebXWUQZWSUSPZWRZXTfbVXVRXVSXVRTSPYWTigcPRULOUPSSTSSWWTYWRhdYYVRXUQhYTLLMZXNbZSaYRaYQZXRlkfOPPWYZZZahdZbWQiYRTQNZWHXVIRRLZVGZUHYUFYVGZVEbZPkjduscvtWuocUTTpiWnbVedabdcZhllbclcbhUVfgeJMUSURgfclbbgdamVXjigMOSOVVbikkVWjebfOMgedeSOklkbZYcaYaaatutsrrtuueeeZZZUUSUTQXWVRSWMSZOTagdbSPNYRQgaZpomspmrlkbYWniaXWUZdeXYYlmlkkjcgadfagfcbaZihdadVqpmYaXZbXaaYXabhbbllnnedpffofemifMSYKTZLUbSWbjcbgiekjhkkgmjeijgUdQWeYggfjjghhhgiekjhlkikkhgffjjfYeYfaXmQLwvussqrrpqpoppnXVRUTPcaWYXTbYUYYVbZVWURYWUaYVSROaYVifdRSUKOVOTRRTScaYWYQbZVXUQXUQbSPHHJYXOXWQZXQWUPVUPgfZOPOXZZaZagcZaUPjZRVRNcYHaWIUSMcXFbWHYUFZVFcXCYVJaZTvtY3wUugQMKLpjUjWPedaddaddbgdbfcaXTSacaUVURSQedagcaZYYcXXZYYWWVWWWcbagbafZXkUVgfehVVklkaYXaWVXXWoonZXWttteeeXYZVUSUTRVWXKNSMQXMRaMLJLKIVPNOKIXVUiigspmaWVrlWXWUWadUXYhihjlmVbbVgbWddZbdWXUZdacfkYcaVYZTWYWWYibdnkmrccsddsddgcbQVaUXaQXcYacidckkijihihhihhlkjXhUbhbgeajjfhjgiifhifhigijhjjfijghigeYWoUOwvussqrrpqpoppnSRQVTPbZWWVSYWSXXVaYVbYUZXUdbXPOMXVSaYWZWQbYNdaMaXRaZXZYTdaWZVRXUQLHHMMNZZSbZSbZSbZTZYZZYQVVTggffefcaZaWLdXKYUIcYGZXGUULfaFeZCVSFVTHeZCWUGeaFecLvnRrgQTOMZUSWPOedaedaedaedaedaTVSWXVWXXSTSaaZaaZYYYYYYYZaecbcXWeZXfZXfaYkZXjYVhVSihgdbadbagddihiifgfedUTSYYZVVUVUTXXYUVYSTVSUZMLJLKILJHMKIUSRYWVYWVZWVhgfYYXSQQVUThgfjkkedbacdhihZccbccabdQdohgeRYcTYcXWZgdeXirdilfgjkffbcdUTYRagNYgcfhifehhhjihihiiihjjkUhVZgahgciiedecdecffdcdaijghifdfddedigeoPLwvussqrrpqpoppnVSRbYTebWRPNebWcbXVTQebXYWTbZWUSOliccaXgaPrkTphPhcScaXjgaaXUWTSWTQOSORSSWXWbbbabbabcVWcXXXXYYhhgddgYYaaYTYWRXUPYVKYXOTURbZLbYMSRLRQKaXKXVLdaJWVLSRJeVLZTNQTROLHcbYWWVSUYRTYTWbbbaQSVLNTOQVQSWUWZPRVPRWSXdcXUfOPjLNkMOjOQaZYYXWVVTdccdcbddchdgjfghdgccaWWUbaaYXVXXVYYXTSSTSSUUUZXTLKIZWTZXTTRQYVUZZYaZYpppYYXYZbXXXfedjjjdggcedbeeeghacdbcccjmdffabcdgheecXdgcmrbloZhjXfhUceWYbdghSZgefglkhkjhhfehgghhgggfQhUehclkhkjhiiffhdihfkifkjgjhehaXbbWhgdnNJvpnsmkqljpkipjhRNNONLTQNMLJRPOSQONLJOMKNMLONLMKJUTSTSQSQLTQJWSLUSOZYWecZbYWWUSTRP'/*終わり*/
 export function distant(light){
-  const n=panes.reduce((a,p)=>a+p.n,0),data=new Uint8Array(n*ROWS*2*4).fill(255),P=[],N=[],U=[],J=[],lids=rooms.map(()=>0);let x=0
+  const n=from(COLS.length),data=new Uint8Array(n*ROWS*2*4).fill(255),P=[],N=[],U=[],J=[],lids=rooms.map(()=>0)
   for(let i=0;i<n*ROWS*2;i++)for(let k=0;k<3;k++)data[4*i+k]=Math.round(CODE.indexOf(tones[3*i+k])/63*255)
   for(const p of panes){
-    const i=P.length/3,k=rooms.indexOf(p.room),d=[p.b[0]-p.a[0],p.b[1]-p.a[1]],m=Math.hypot(...d),o=world(0,0,0),q=world(d[1]/m,0,-d[0]/m)
+    const x=p.x,i=P.length/3,k=rooms.indexOf(p.room),d=[p.b[0]-p.a[0],p.b[1]-p.a[1]],m=Math.hypot(...d),o=world(0,0,0),q=world(d[1]/m,0,-d[0]/m)
     for(const [e,y,u,v] of [[p.a,p.l,x+.5,0],[p.b,p.l,x+p.n-.5,0],[p.b,p.h,x+p.n-.5,1],[p.a,p.h,x+.5,1]]){P.push(...world(e[0],y,e[1]));N.push(q[0]-o[0],0,q[2]-o[2]);U.push(k+u/n,v)}
-    J.push(i,i+1,i+2,i,i+2,i+3);x+=p.n
+    J.push(i,i+1,i+2,i,i+2,i+3)
   }
   const tone=new T.DataTexture(data,n,ROWS*2,T.RGBAFormat);tone.minFilter=tone.magFilter=T.LinearFilter;tone.needsUpdate=true
   const g=new T.BufferGeometry();for(const [k,v,w] of [['position',P,3],['normal',N,3],['uv',U,2]])g.setAttribute(k,new T.Float32BufferAttribute(v,w));g.setIndex(J);g.computeBoundingSphere()

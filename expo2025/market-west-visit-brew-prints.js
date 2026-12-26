@@ -37,6 +37,9 @@ export function brewPrints(p){
     // 中央やや南から北へ、淡い筆記体の店名。壁の寸法へ合わせて横幅を決める。
     g.save();g.translate(w*.54,h*.40);g.rotate(-.035);text(g,'Weihenstephan',0,0,150,'#f4ecd2',{font:SCRIPT,max:w*.42});g.restore()
   })
+  // 奥の壁の苔色の面と、青と白の菱形の帯。写真の色むらだけを写し、絵柄は作らない。
+  A.moss=p.sheet(470,104,(g,w,h)=>{box(g,0,0,w,h,'#7f8638');for(let i=0;i<340;i++){g.globalAlpha=.26;oval(g,rnd(i)*w,rnd(i*3+5)*h,5+rnd(i*5)*17,3+rnd(i*7)*9,['#4f6b2c','#a08a2e','#8f5a24','#3f7a52','#b7a44a'][i%5],rnd(i*11)*3)}g.globalAlpha=1})
+  A.lozenge=p.sheet(26,208,(g,w,h)=>{box(g,0,0,w,h,'#f2f4f2');for(let i=0;i<7;i++){const y=(i+.5)*h/7;path(g,`M${w/2} ${y-14}L${w-1} ${y}L${w/2} ${y+14}L1 ${y}Z`,'#3f9ad8')}})
   A.stage=p.sheet(1080,216,(g,w,h)=>{
     box(g,0,0,w,h,grade(g,0,0,0,h,'#f1d9c9','#ecd9dc','#d9e1ea','#efe9e6'));for(let i=0;i<70;i++){g.globalAlpha=.13;oval(g,rnd(i)*w,rnd(i*3)*h*.8,40+rnd(i*5)*110,14+rnd(i*7)*34,['#f0a98c','#e9c0a4','#a8cbe0','#d6a9c4'][i%4])}g.globalAlpha=1
     town(g,w,h*.86,h*.32,'#9a7fc4',21,54);for(let i=0;i<120;i++){g.globalAlpha=.22;oval(g,rnd(i+40)*w,h*(.80+.17*rnd(i*3)),9+rnd(i)*24,4+rnd(i*5)*9,['#8c74bd','#b49ad4','#c6b7e0'][i%3])}g.globalAlpha=1

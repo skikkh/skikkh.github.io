@@ -49,7 +49,7 @@ export function furniture(solid,mobile){
   rounds.forEach(([s,t,k],i)=>{R.setMatrixAt(i,place(s,FD,t));R.setColorAt(i,raw(k));F.setMatrixAt(i,place(s,FD,t,.4))})
   squares.forEach(([s,t,k],i)=>{Q.setMatrixAt(i,place(s,FD,t));Q.setColorAt(i,raw(k));F.setMatrixAt(rounds.length+i,place(s,FD,t))})
   const list=[]
-  for(const [s,t,way,n,rows] of kegRows)for(let i=0;i<n;i++)for(let j=0;j<rows;j++)list.push(place(s,FD+j*.385,way==='t'?t+i*.385:t))
+  for(const [s,t,way,n,rows] of kegRows)for(let i=0;i<n;i++)for(let j=0;j<rows;j++)list.push(place(way==='s'?s+i*.385:s,FD+j*.385,way==='t'?t+i*.385:t))
   const B=add(keg(mobile?7:10),list.length,'積んだ樽');list.forEach((m,i)=>B.setMatrixAt(i,m))
   // 椅子の向きと席ごとのわずかなずれ。
   const seats=chairs.map(([s,t,a,k],i)=>({s,t,k,m:place(s,FD,t,a+.10*Math.sin(i*2.7))})),count=[0,1].map(k=>seats.filter(q=>q.k===k).length)

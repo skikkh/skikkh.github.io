@@ -1,6 +1,6 @@
 // 1階の韓流スターワールドとアニメイト大阪・関西万博店、隣棟2階の河童ラーメン本舗の店内。
 // 什器の種類・色・向き・帯の文言は会期中の写真、寸法と間隔は写真の並びからの推定。
-import {F1,F2,HEAD,deck,kpop,anime,boxesK,boxesA,shopDoors} from './market-west-visit-plan.js'
+import {F1,F2,HEAD,deck,kappa,kpop,anime,boxesK,boxesA,shopDoors} from './market-west-visit-plan.js'
 import {K} from './market-west-visit-kit.js'
 import {goods} from './market-west-visit-panaf.js'
 import {box,text} from './market-west-visit-prints.js'
@@ -141,19 +141,96 @@ export function animate(b,p,A,fx,mobile){
   {const [s,t,w,d]=boxesA[6];b.box(s,t,y1(.7),y1(.73),w,d,0x2e6b55);for(const x of [-w/2+.03,w/2-.03])for(const z of [-d/2+.03,d/2-.03])b.box(s+x,t+z,F1,y1(.7),.03,.03,BLACK)}
 }
 
-// 河童ラーメン本舗。外から見える範囲の奥行き。学校の教室を思わせる机と椅子、黒板、暖簾。
-export function ramen(b,p,A,fx,mobile){
-  const y=v=>F2+v,{west:l,turn:r,ramen:f}=deck,back=6.2,W=0xc79a62
-  b.poly([[l,f],[r,f],[r,back],[l,back]],F2,0xb98f5f,K.plank);b.quad([l,F2,back],[r,F2,back],[r,y(3.3),back],[l,y(3.3),back],0xd9d2c0);b.quad([l,F2,f],[l,F2,back],[l,y(3.3),back],[l,y(3.3),f],0xd9d2c0);b.quad([r-.06,F2,back],[r-.06,F2,.02],[r-.06,9.4,.02],[r-.06,9.4,back],0xd9d2c0)
-  b.quad([l,9.4,back],[r,9.4,back],[r,9.4,f],[l,9.4,f],0x595b5e,K.roof);b.quad([l,y(3.3),back],[r,y(3.3),back],[r,9.4,back],[l,9.4,back],0x3b3c3f)
+// 河童ラーメン本舗 大阪・関西万博店。昭和の学校の教室に見立てた店内。平面は kappa（market-west-visit-plan.js）。
+// 寄木の床・茶色の板壁・黄色い木目の学校机・卓上の品・黒板の食材の絵・板張りの天井と扇風機は会期中の写真、
+// 机の並び・レジと厨房の位置・扇風機と布の位置・寸法は推定。
+const DESK=[0xcfa552,0xc79b49,0xd4ac5c],RIM=0x8c452b,PIPE=0x81796f,CREAM=0xd9d2c0,OAK=0xc79a62,BROWN=0x7b4f33
+// 学校机。天板は黄色い木目に赤茶色の縁、下は鋼の物入れと四本の脚。
+function desk(b,s,t,y,k){
+  b.box(s,t,y(.674),y(.7),.65,.45,RIM,0,0,0,47);b.quad([s-.325,y(.7),t-.225],[s+.325,y(.7),t-.225],[s+.325,y(.7),t+.225],[s-.325,y(.7),t+.225],DESK[k%3],K.wood)
+  b.box(s,t,y(.565),y(.674),.46,.34,0x9a958c,K.metal,0,0,47)
+  for(const x of [-.285,.285])for(const z of [-.185,.185])b.rod([s+x,F2,t+z],[s+x,y(.674),t+z],.0125,PIPE,K.metal,0,4)
+  for(const x of [-.285,.285])b.rod([s+x,y(.1),t-.185],[s+x,y(.1),t+.185],.01,PIPE,K.metal,0,4)
+}
+// 学校の椅子。e は背の向き（+1 北、-1 南）。
+function chair(b,s,t,y,e){
+  b.box(s,t,y(.405),y(.425),.38,.36,OAK,K.wood);b.box(s,t+e*.185,y(.62),y(.77),.36,.018,OAK,K.wood)
+  for(const x of [-.165,.165]){b.rod([s+x,F2,t+e*.165],[s+x,y(.75),t+e*.172],.0115,PIPE,K.metal,0,4);b.rod([s+x,F2,t-e*.15],[s+x,y(.405),t-e*.15],.0115,PIPE,K.metal,0,4);b.rod([s+x,y(.14),t-e*.15],[s+x,y(.14),t+e*.165],.009,PIPE,K.metal,0,4)}
+}
+// 平らに置いた紙。a=0 で南側から読める。
+const flat=(p,r,s,t,w,d,y,a)=>{const c=Math.cos(a),e=Math.sin(a);p.lay(r,[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[s+i*w/2*c-j*d/2*e,y,t+i*w/2*e+j*d/2*c]))}
+const booklet=(b,q,R,s,t,y,a)=>{b.box(s,t,y,y+.006,.182,.252,0xf3f3ee,0,0,a,31);flat(q,R.cover,s,t,.182,.252,y+.0085,a)}
+// 卓上。茶色の水差し、目盛りの付いた金属の容器、金属の筒、白い箱に入った調味料、薄緑のコップ、品書きと校則。
+function setting(b,q,R,s,t,y,i,mobile){
+  const n=mobile?7:11,h=y(.7),e=i%2?-1:1,x=u=>s+e*u,z=v=>t+e*v
+  b.cyl(x(.02),z(.02),h,h+.03,.06,.056,0x4a2c1d,K.gloss,0,n,0);b.cyl(x(.02),z(.02),h+.03,h+.215,.053,.055,0x6b412b,K.gloss,0,n,0);b.cyl(x(.02),z(.02),h+.215,h+.232,.058,.05,0x3c2417,K.gloss,0,n,1)
+  b.line([[x(.07),h+.19,z(.02)],[x(.125),h+.175,z(.02)],[x(.12),h+.07,z(.02)],[x(.07),h+.045,z(.02)]],.009,0x5a3524,K.gloss,0,mobile?4:5)
+  b.box(x(.2),z(.03),h,h+.13,.1,.085,0xb4b2ab,K.metal);b.box(x(.2),z(.03),h+.13,h+.138,.106,.091,0xc6c5bf,K.metal);b.box(x(.195),z(.03),h+.138,h+.152,.045,.02,0xa3a29c,K.metal);b.rod([x(.235),h+.11,z(.045)],[x(.27),h+.185,z(.06)],.007,0xb9bcbd,K.metal,0,4)
+  b.cyl(x(-.33),z(.06),h,h+.17,.052,.052,0xc2c4c4,K.metal,0,n,1)
+  // 調味料の箱は半透明の樹脂。底と四つの側、中仕切り。
+  const cs=x(-.17),ct=z(.03);for(const v of [-.055,.055])b.box(cs,ct+v,h,h+.085,.23,.004,0xe6eaec,K.gloss);for(const u of [-.115,0,.115])b.box(cs+u,ct,h,h+.085,.004,.11,0xe6eaec,K.gloss)
+  b.cyl(cs-e*.055,ct+.024,h,h+.1,.021,.021,0x2e1610,K.gloss,0,n,0);b.cyl(cs-e*.055,ct+.024,h+.1,h+.128,.023,.021,0xc9cbcc,K.metal,0,n,1);b.cyl(cs-e*.06,ct-.027,h,h+.075,.02,.02,0xd9b77c,K.wood,0,n,1)
+  b.cyl(cs+e*.055,ct+.022,h,h+.09,.024,.024,0xb89a5e,K.gloss,0,n,0);b.cyl(cs+e*.055,ct+.022,h+.09,h+.135,.018,.013,0x232426,K.gloss,0,n,1);b.cyl(cs+e*.055,ct-.028,h,h+.06,.022,.022,0xbfc2c3,K.metal,0,n,1)
+  for(let j=0;j<4;j++){const u=-.02+j*.075-(j>1?.02:0),v=j%2?-.115:-.1;b.cyl(x(u),z(v),h,h+.088,.026,.034,0xbfe0d6,K.gloss,0,mobile?6:9,3)}
+  booklet(b,q,R,x(.44),z(-.2),h,e>0?.12:Math.PI+.12);if(i%3!==1)booklet(b,q,R,x(.41),z(-.17),h+.009,e>0?-.16:Math.PI-.16)
+  flat(q,R.rules,x(.44),z(.2),.256,.18,h+.004,e>0?-.1:Math.PI-.1);if(i%4===2)flat(q,R.sides,x(-.4),z(-.2),.2,.267,h+.004,e>0?.05:Math.PI+.05)
+  // 天板の端から吊ったティッシュの箱。
+  const a=s+.627,c=t+.225;b.box(a,c,y(.57),y(.672),.11,.235,0xf1f2f2);b.box(a+.056,c,y(.585),y(.625),.002,.235,0x8f98a0);b.ball(a+.045,y(.665),c,.02,.014,.04,0xffffff,0,0,6,4)
+}
+// 積んだ丼。
+const bowls=(b,s,t,h,n,col,m)=>{for(let i=0;i<n;i++)b.cyl(s,t,h+i*.03,h+i*.03+.07,.045,.1,col,K.gloss,0,m,0);b.cyl(s,t,h+n*.03+.005,h+n*.03+.012,.075,.085,0xf3efe8,K.gloss,0,m,1)}
+export function ramen(b,p,A,fx,mobile,ink,R){
+  const y=v=>F2+v,{west:l,turn:r,ramen:f}=deck,{back,east,top,door:d,desks,till,kitchen:k}=kappa,W=OAK,n=mobile?9:14
+  // 寄木の床。約30cm角の板の組を、向きと色を替えながら敷く。厨房は灰色のタイル。
+  {const N=65,Q=28,cut=39,row=20,S=i=>i<cut?l+(k.l-l)*i/cut:k.l+(r-k.l)*(i-cut)/(N-cut),Z=j=>f+(back-f)*j/Q,tone=[0xbd8a55,0xb07c48,0xc6955f,0xa87342,0xb98450]
+    for(let i=0;i<N;i++)for(let j=0;j<Q;j++)if(i<cut||j<row)b.quad([S(i),F2,Z(j)],[S(i+1),F2,Z(j)],[S(i+1),F2,Z(j+1)],[S(i),F2,Z(j+1)],tone[(i*7+j*11+(i*j)%3)%5],K.wood,(i+j)%2)
+    b.poly([[k.l,Z(row)],[r,Z(row)],[r,back],[k.l,back]],F2,0x9b9d9c,K.tile,.3)}
+  // 壁。上は生成り、腰から下は茶色の縦板。ガラスの上は天井まで塞ぐ。
+  for(const [a,c] of [[[l,back],[east,back]],[[l,f],[l,back]],[[east,back],[east,.02]]])b.quad([a[0],F2,a[1]],[c[0],F2,c[1]],[c[0],top,c[1]],[a[0],top,a[1]],CREAM)
+  b.box((l+r)/2,f+.085,HEAD-.01,top,r-l,.03,CREAM);b.box(r-.1,(f+.02)/2,HEAD-.01,top,.03,.02-f,CREAM)
+  for(const [a,c] of [[[l+.015,f+.07],[l+.015,back]],[[l,back-.015],[k.l-.05,back-.015]],[[east-.015,k.t+.5],[east-.015,.03]]]){b.wall(a,c,F2,y(1.12),.03,BROWN,K.panel,.145);b.wall(a,c,y(1.12),y(1.155),.045,0x5f3b26,K.wood)}
+  // 板張りの天井と黒い扇風機。灯りは天井から細い棒で吊る。
+  b.quad([l,top,back],[r,top,back],[r,top,f],[l,top,f],0x6a4d39,K.plank)
+  for(const [s,t] of [[30.95,1.175],[41.05,1.175]]){b.rod([s,y(3.0),t],[s,top,t],.014,0x1d1d1f,0,0,6);b.cyl(s,t,y(3.24),top,.06,.075,0x1d1d1f,0,0,n,2);b.cyl(s,t,y(2.93),y(3.03),.1,.085,0x1d1d1f,K.gloss,0,n,3);for(let i=0;i<4;i++){const a=.4+i*Math.PI/2;b.box(s+Math.cos(a)*.36,t+Math.sin(a)*.36,y(2.965),y(2.975),.54,.125,0x232325,0,0,a)}}
   // 白い直管の灯り。正面と平行に、奥へ何列も並ぶ。
-  for(const t of [-1.3,.35,2,3.65,5.3])for(let s=l+1;s<r-1.2;s+=2.3){b.box(s+.6,t,y(2.81),y(2.85),1.3,.08,0xd9dcdc,K.metal);b.rod([s,y(2.785),t],[s+1.2,y(2.785),t],.019,0xfdfbf2,K.glow,1.25,6)}
-  // 黒板と厨房への暖簾。
-  b.box(33.6,back-.05,y(.95),y(2.15),4.6,.06,W,K.wood);b.box(33.6,back-.09,y(1.0),y(2.1),4.45,.02,0x24483b);p.hang(A.chalk,[31.5,back-.1],[35.7,back-.1],y(1.05),y(2.05),.008)
-  b.box(41.2,back-.6,F2,y(1.02),6.2,.5,W,K.wood);b.box(41.2,back-.6,y(1.02),y(1.06),6.3,.6,0x7a5334,K.wood);p.hang(A.noren,[38.3,back-.9],[44.1,back-.9],y(1.72),y(2.24),.0);b.rod([38.2,y(2.26),back-.9],[44.2,y(2.26),back-.9],.016,W,K.wood,0,6)
-  // 机と椅子。
-  for(let i=0;i<(mobile?7:9);i++)for(let j=0;j<4;j++){const s=28+i*2.05*(mobile?1.28:1),t=-1.45+j*1.55;if(s>r-.9||j===3&&s>37.4)continue;b.box(s,t,y(.70),y(.725),1.15,.62,W,K.wood);b.box(s,t,y(.58),y(.70),1.0,.46,0xa9adaf,K.metal);for(const x of [-.5,.5])for(const z of [-.24,.24])b.rod([s+x,F2,t+z],[s+x,y(.70),t+z],.014,0x9fa4a6,K.metal,0,4)
-    for(const x of [-.82,.82]){b.box(s+x,t,y(.42),y(.44),.36,.36,W,K.wood);b.box(s+x*1.2,t,y(.62),y(.80),.02,.36,W,K.wood);for(const z of [-.15,.15]){b.rod([s+x-.14,F2,t+z],[s+x-.14,y(.42),t+z],.011,0x9fa4a6,K.metal,0,4);b.rod([s+x+.14,F2,t+z],[s+x+.14,y(x>0?.8:.42),t+z],.011,0x9fa4a6,K.metal,0,4)}}b.cyl(s+.35,t,y(.725),y(.9),.04,.04,0x8a2d25,K.gloss,0,8,1)}
+  for(const t of [-1.3,.35,2,3.65,5.3])for(let s=l+1;s<r-1.2;s+=2.3){b.box(s+.6,t,y(2.81),y(2.85),1.3,.08,0xd9dcdc,K.metal);b.rod([s,y(2.785),t],[s+1.2,y(2.785),t],.019,0xfdfbf2,K.glow,1.25,6);for(const x of [.15,1.05])b.rod([s+x,y(2.85),t],[s+x,top,t],.006,0x3a3634,0,0,4)}
+  // 黒板。木の枠と粉受け、黒板消しと白墨。
+  b.box(33.6,back-.05,y(.95),y(2.15),4.6,.06,W,K.wood);b.box(33.6,back-.09,y(1.0),y(2.1),4.45,.02,0x24483b);ink.hang(R.chalk,[31.5,back-.1],[35.7,back-.1],y(1.05),y(2.05),.008)
+  b.box(33.6,back-.135,y(.945),y(.965),4.6,.11,W,K.wood);for(const s of [32.1,35.2]){b.box(s,back-.14,y(.965),y(.985),.15,.055,0x2c4f7a,K.cloth);b.box(s,back-.14,y(.985),y(1.005),.15,.055,0xd8b27c,K.wood)}for(let i=0;i<5;i++)b.rod([33.1+i*.11,y(.971),back-.14],[33.16+i*.11,y(.971),back-.13],.006,i===3?0xe9c94a:0xf6f6f2,0,0,5)
+  // 机の島。二つずつ向かい合わせ、南北に椅子が二脚ずつ。
+  desks.forEach(([s,t],i)=>{for(const x of [-.325,.325])for(const z of [-.225,.225])desk(b,s+x,t+z,y,i*3+(x>0?1:0)+(z>0?2:0))
+    for(const x of [-.325,.325])for(const e of [-1,1]){const j=((i*5+(x>0?2:0)+(e>0?1:0))%4)*.009;chair(b,s+x+(j-.013),t+e*(.585+j),y,e)}
+    setting(b,ink,R,s,t,y,i,mobile);fx.under(s,F2,t,1.75,2.05,.34)})
+  // 入口の脇のレジ。客は西の台で注文と支払いをし、北と東は台と腰高の板戸で囲う。
+  {const {l:a,r:c,t0,t1}=till,H=1.0,mid=(t0+t1)/2
+    b.box(a+.3,mid,F2,y(H),.6,t1-t0,W,K.wood);b.box(a+.3,mid,y(H),y(H+.035),.64,t1-t0+.04,0x7a5334,K.wood);b.box((a+.6+c)/2,t1-.17,F2,y(H),c-a-.6,.34,W,K.wood);b.box((a+.62+c)/2,t1-.17,y(H),y(H+.035),c-a-.62,.38,0x7a5334,K.wood)
+    b.box(c-.025,(t0+t1-.34)/2,y(.12),y(.96),.05,t1-t0-.38,W,K.wood);for(const t of [t0+.02,t1-.36])b.box(c-.025,t,F2,y(1.0),.06,.05,0x7a5334,K.wood);b.box((a+.6+c)/2,t0+.02,y(.12),y(.96),c-a-.6,.03,W,K.wood)
+    ink.hang(R.order,[a,mid+.4],[a,mid-.4],y(.5),y(.84),.006)
+    // 立てて開いた品書き、札、決済の端末、店側へ向いた画面。
+    for(const [u,v,g] of [[[a+.2,t1-.12],[a+.12,t1-.33],R.vegan],[[a+.12,t1-.33],[a+.2,t1-.54],R.menu]]){b.wall(u,v,y(H+.035),y(H+.335),.004,0xf5f4f0);ink.hang(g,u,v,y(H+.037),y(H+.333),.004)}
+    flat(ink,R.sides,a+.2,t1-.72,.2,.267,y(H+.039),-Math.PI/2)
+    b.box(a+.15,mid-.32,y(H+.035),y(H+.075),.17,.085,0x26282b,K.gloss);b.box(a+.13,mid-.32,y(H+.075),y(H+.079),.07,.06,0x8fb7c4,K.glow,.7)
+    b.box(a+.4,mid-.34,y(H+.035),y(H+.05),.2,.2,0x2b2d30);b.rod([a+.4,y(H+.05),mid-.34],[a+.37,y(H+.2),mid-.34],.018,0x2b2d30,0,0,6);b.box(a+.37,mid-.34,y(H+.14),y(H+.4),.03,.38,0x2b2d30,K.gloss)
+    for(let i=0;i<3;i++)for(let j=0;j<4;j++)b.box(a+.95+i*.24,t1-.17,y(H+.035+j*.007),y(H+.041+j*.007),.182,.252,j%2?0xf3f3ee:0x0d7668,0,0,.05*((i+j)%3-1),31);for(let i=0;i<3;i++)flat(ink,R.cover,a+.95+i*.24,t1-.17,.182,.252,y(H+.066),.05*(i%3-1)+(i?0:.02))
+    b.box(c-.32,t1-.17,y(H+.035),y(H+.145),.235,.115,0xf1f2f2);fx.under((a+c)/2,F2,mid,c-a+.3,t1-t0+.3,.4)}
+  // 厨房。客席側は配膳の台、暖簾、灰色の梁。奥に鍋と排気の覆い。
+  {const c0=k.l+.05,c1=45.2,m=(c0+c1)/2,w=c1-c0,c=k.t+.25,g=k.t+.3
+    b.box(k.l,(k.t+back)/2,F2,top,.1,back-k.t,CREAM);b.box(k.l-.055,(k.t+back)/2,F2,y(1.12),.02,back-k.t,BROWN,K.panel,.145)
+    b.box(m,c,F2,y(1.02),w,.5,W,K.wood);b.box(m,c,y(1.02),y(1.06),w,.56,0x7a5334,K.wood)
+    b.box((c1+east)/2,c,y(.12),y(1.02),east-c1-.04,.04,W,K.wood);for(const s of [c1+.02,east-.03])b.box(s,c,F2,y(1.06),.05,.07,0x7a5334,K.wood)
+    b.box((c0+east)/2,k.t+.42,y(2.64),top,east-c0,.2,0xb4b1ab)
+    p.hang(A.noren,[38.9,k.t+.25],[44.7,k.t+.25],y(1.72),y(2.24),.0);b.rod([38.6,y(2.26),k.t+.25],[45,y(2.26),k.t+.25],.016,W,K.wood,0,6);for(const s of [38.7,41.8,44.9])b.rod([s,y(2.26),k.t+.25],[s,y(2.66),k.t+.36],.008,0x3a3634,0,0,4)
+    p.hang(A.moment,[41.05,g],[42.55,g],y(2.3),y(2.655),.0)
+    b.quad([c0,F2,back-.012],[east,F2,back-.012],[east,y(2.3),back-.012],[c0,y(2.3),back-.012],0xe4e6e3,K.tile,.1)
+    // 作業台、寸胴の鍋、麺を茹でる槽、覆い、棚、冷蔵庫。
+    b.box(41.6,back-.4,y(.1),y(.85),5.6,.66,0xaeb1b2,K.metal);b.box(41.6,back-.4,y(.85),y(.88),5.7,.72,0xc4c7c8,K.metal)
+    for(const [i,s] of [39.7,40.4,41.1].entries()){b.cyl(s,back-.4,y(.88),y(1.3),.24,.24,0xb9bcbd,K.metal,0,n+4,0);b.cyl(s,back-.4,y(1.24),y(1.245),.235,.235,[0xc79a62,0xe3cfa4,0x9a5a30][i],K.gloss,0,n+4,1);for(const x of [-.26,.26])b.box(s+x,back-.4,y(1.14),y(1.17),.05,.12,0x9b9e9f,K.metal)}
+    b.box(42.7,back-.4,y(.88),y(1.0),1.1,.56,0xb9bcbd,K.metal);for(let i=0;i<4;i++){b.cyl(42.32+i*.25,back-.5,y(1.0),y(1.06),.075,.09,0x8b8f90,K.metal,0,8,1);b.rod([42.32+i*.25,y(1.05),back-.58],[42.32+i*.25,y(1.12),back-.78],.009,0x2b2d30,0,0,4)}
+    b.box(41.3,back-.42,y(1.95),y(2.4),4.2,.8,0xa9acad,K.metal);b.box(41.3,back-.42,y(2.4),top,.6,.45,0x9b9e9f,K.metal)
+    b.box(44.35,back-.2,y(1.45),y(1.48),1.5,.32,0xaeb1b2,K.metal);for(let i=0;i<5;i++)b.box(43.8+i*.28,back-.2,y(1.48),y(1.66),.2,.22,i%2?0xe9ebeb:0xb9bcbd,i%2?K.gloss:K.metal)
+    b.box(45.65,back-.4,y(.08),y(1.9),.95,.72,0xb7babb,K.metal);b.box(45.65,back-.765,y(.98),y(.99),.93,.004,0x54575a);for(const h of [.6,1.3])b.box(45.3,back-.78,y(h),y(h+.22),.02,.03,0x54575a)
+    for(const [i,s] of [39.1,39.4,44.2,44.5,44.8].entries())bowls(b,s,c+.06,y(1.06),4+i%2,i%2?0x23201f:0xb8322a,n);b.box(40.4,c,y(1.06),y(1.075),.42,.3,0x3a2a20,K.wood);b.box(43.3,c,y(1.06),y(1.075),.42,.3,0x3a2a20,K.wood)
+    fx.under(m,F2,c-.05,w+.2,.85,.4)}
   // 窓の上段の文字と、下段の掲示。
   // 上段の赤い「ラーメン」と、その下の品書き・ソーダ・ピスタチオ・バニラ・ソフトクリームの並びは2025年7月7日の写真。
   // この組が正面のどの窓かは写真だけでは決まらず、入口の西の四枚に置く。東寄りの文字は従来の照合を残す。

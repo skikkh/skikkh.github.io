@@ -22,6 +22,16 @@ export function tread(s){
 
 // デッキ。前面の柱は約9m間隔、らーめん店の壁は前面から約3m、その東は入口の壁まで奥まる。
 export const deck={west:26.5,east:53.2,front:-5.42,ramen:-2.4,turn:46.35,posts:[53.03,44.12,35,26.62]}
+// 河童ラーメン本舗 大阪・関西万博店。戸の位置は正面の.9mの窓割り、奥行き・机の数と間隔・レジと厨房の左右は推定。
+// 机は .65×.45m の学校机を四つ寄せた島で、南北に椅子が二脚ずつ。戸から黒板まで、幅3mほどを空ける。
+export const kappa={back:6.2,east:46.29,top:F2+3.3,door:{l:33.75,m:34.65,r:35.55,out:.86},
+  desks:[-1.2,1.2,3.6].flatMap(t=>[27.75,29.95,32.15,...(t<0?[39.75,42.05,44.35]:t<2?[37.45,39.75,42.05,44.35]:[])].map(s=>[s,t])),
+  till:{l:36.3,r:38.4,t0:-2.15,t1:-.45},kitchen:{l:38.4,t:3.65}}
+kappa.room=[[deck.west,deck.ramen],[kappa.east,deck.ramen],[kappa.east,kappa.back],[deck.west,kappa.back]]
+// 島、南北の椅子、黒板の粉受け、レジの囲い、厨房。
+kappa.solids=[...kappa.desks.flatMap(([s,t])=>[[s,t,1.3,.9],[s,t-.6,1.08,.44],[s,t+.6,1.08,.44]]),[33.6,kappa.back-.1,4.6,.2],
+  [(kappa.till.l+kappa.till.r)/2,(deck.ramen+kappa.till.t1)/2,kappa.till.r-kappa.till.l,kappa.till.t1-deck.ramen],
+  [(kappa.kitchen.l-.06+deck.turn)/2,(kappa.kitchen.t-.03+kappa.back)/2,deck.turn-kappa.kitchen.l+.06,kappa.back-kappa.kitchen.t+.03]]
 // PANAF' の入口。扉と両脇の窓は1.06m。
 export const door={l:49.19,m:50.25,r:51.31,out:1.03}
 export const shopDoors=[{l:66.912,m:67.959,r:69.006,open:[1,1]},{l:75.286,m:76.332,r:77.379,open:[1,0]}]
@@ -80,17 +90,29 @@ const edge=(p,x,y,m,skip)=>p.some((a,i)=>!(skip&&skip(i,x))&&gap(a,p[(i+1)%p.len
 const through=(d,s,m=.21)=>s>(d.open&&!d.open[0]?d.m:d.l)+m&&s<(d.open&&!d.open[1]?d.m:d.r)-m
 const leaf=(d,s,t,l=d.r-d.l)=>[d.l,d.r].some((q,i)=>!(d.open&&!d.open[i])&&gap([q,0],[q,-l/2],s,t)<.2)
 
+// 河童ラーメン本舗。正面のガラスは開いた戸の幅だけを通し、店内は壁・机・椅子・レジ・厨房で止める。
+function noodles(s,t){
+  if(t<deck.ramen+M)return through(kappa.door,s,.24)?F2:false
+  if(!pin(kappa.room,s,t)||edge(kappa.room,s,t,M))return false
+  for(const b of kappa.solids)if(around(b,s,t,N))return false
+  return F2
+}
 function upper(s,t){
   // 階段の幅のまま、上端からデッキへ入る。
   if(t<=.05&&s>=deck.east-M)return s<stair.a+.84&&t>stair.t0+.27&&t<stair.t1-.27?tread(Math.max(s,stair.top+.01)):false
   if(t<=.05){
     // 西の端は隣棟の外廊下へ続く。
     if(t<deck.front+.38)return false
-    if(s<deck.turn+M)return t<deck.ramen-M?F2:false
+    if(s<deck.turn+M){
+      if(t>=deck.ramen-M)return s<deck.turn?noodles(s,t):false
+      // 外へ直角に開いた二枚の戸。
+      return [kappa.door.l,kappa.door.r].some(q=>gap([q,deck.ramen],[q,deck.ramen-kappa.door.out-.06],s,t)<.225)?false:F2
+    }
     if(leaf(door,s,t,2.06))return false
     if(t<-M)return F2
     return through(door,s)?F2:false
   }
+  if(s<deck.turn)return noodles(s,t)
   if(t<M)return through(door,s)?F2:false
   if(!pin(hall,s,t)||edge(hall,s,t,M))return false
   for(const b of boxes2)if(around(b,s,t,N))return false

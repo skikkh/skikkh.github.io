@@ -2,7 +2,7 @@
 // 外階段、1階の庇、北面、屋外の日傘と卓は触らない。
 import * as T from './lib/three.module.min.js'
 import {world,F1,F2} from './market-west-visit-plan.js'
-import {FD,TOP,PITCH,MID,BAND,flight,walk,walkFloor,slope,doors,porch,fin,udon} from './market-west-visit-brew-plan.js'
+import {FD,TOP,PITCH,MID,BAND,flight,walk,walkFloor,slope,doors,cafeDoor,shutDoors,porch,udon} from './market-west-visit-brew-plan.js'
 import {names,drop,fromWorld,fromLocal,sash,leafDoor} from './market-west-visit-deck.js'
 import {K} from './market-west-visit-kit.js'
 const RAILS=0xaab2b7,DARK=0x35363c,FRAME=0x77767a,BRONZE=0x8f8078,ROOF=11.33
@@ -53,21 +53,26 @@ export function brewShell(ext,room,glass,p,A,Z,U,mobile){
   run([-18.03,-21.2],[E-.18,-21.2]);run([E,-21.03],[E,-16.17]);run([-9.21,-16],[-.74,-16]);run([-.4,-16],[S-.18,-16]);run([S,-15.83],[S,flight.t0-.03]);run([S,flight.t1+.03],[S,-10.54]);run([S+.03,-10.54],[17.03,-10.54]);run([17.37,-10.54],[N-.18,-10.54]);run([N,-10.37],[N,-5.24]);run([N+.02,-5.19],[26.44,-5.19])
   // 窓のない端の壁と、棟の継ぎ目。
   const skin=(a,b,k=0)=>{ext.folded(a,b,FD,TOP);room.wall(a,b,FD,FD+.1,.05,0x5a5a5e)}
-  skin([-18.5,-21.43],[-18.5,-18.5]);skin([-12.5,-13.35],[4.09-14*PITCH,-13.35]);skin([23.5,-2.4],[26.36,-2.4]);skin([-12.5,-18.5],[-12.5,-13.35])
+  // 西の端（s=-18.5）は塞がず、hall-n05-shell.js の外廊下へ続ける。
+  skin([23.5,-2.4],[26.36,-2.4])
 
   // 窓と戸。上段が看板、下段が透けるガラス。戸は二枚とも外廊下側へ直角に開く。
   const opt={top:3.14,rail:2.5,sill:.11,col:FRAME},steps=(l,r,from,dir)=>{const v=[0,r-l];for(let u=from-l;u<r-l-.02&&u>.02||near(u,0,.02);u+=dir*PITCH)if(u>.02)v.push(u);return [...new Set(v.map(x=>+x.toFixed(4)))].sort((a,b)=>a-b)}
   const every=(l,r)=>steps(l,r,l+PITCH,1)
-  const D0=4.09-14*PITCH,[dA,dB,dC]=doors
-  sash(room,glass,[D0,-13.35],[4.09,-13.35],FD,every(D0,4.09),{...opt,gates:[[dA.l-D0,dA.r-D0]]})
+  // D-204 の東の面と D-205 の西の面は、一続きの窓。境の壁は方立の裏に当たる。角の側面は、店内の写真に窓越しの国旗が写る。
+  const D0=-12.5,[,dB,dC]=doors,east=(l,r,n)=>[0,...Array.from({length:n},(_,i)=>r-l-(n-i)*PITCH),r-l]
+  sash(room,glass,[D0,-13.35],[4.09,-13.35],FD,east(D0,4.09,16),{...opt,gates:shutDoors.map(d=>[d.l-D0,d.r-D0])})
+  sash(room,glass,[D0,-18.5],[D0,-13.35],FD,east(-18.5,-13.35,5),opt)
   sash(room,glass,[4.09,-13.35],[4.09,-8],FD,every(-13.35,-8),opt)
-  sash(room,glass,[4.09,-8],[8.3,-8],FD,every(4.09,8.3),opt)
+  sash(room,glass,[4.09,-8],[8.3,-8],FD,every(4.09,8.3),{...opt,gates:[[cafeDoor.l-4.09,cafeDoor.r-4.09]]})
   sash(room,glass,[-18.4,-18.5],[-12.5,-18.5],FD,every(-18.4,-12.5),{...opt,gates:[[dB.l+18.4,dB.r+18.4]]})
   sash(room,glass,[8.55,-8],[23.5,-8],FD,every(8.55,23.5),{...opt,gates:[[dC.l-8.55,dC.r-8.55]]})
   sash(room,glass,[23.5,-8],[23.5,-2.4],FD,every(-8,-2.4),opt)
-  for(const [a,b] of [[[D0,-13.32],[4.09,-13.32]],[[4.06,-13.35],[4.06,-8]],[[4.09,-7.97],[23.5,-7.97]],[[23.47,-8],[23.47,-2.4]],[[-18.4,-18.47],[-12.5,-18.47]]])room.wall(a,b,BAND-.01,TOP+.02,.12,0x3d3d42)
-  room.box(8.425,-7.96,FD,TOP,.27,.12,0x6b6b70)
-  for(const d of doors){
+  for(const [a,b] of [[[D0,-13.32],[4.09,-13.32]],[[4.06,-13.35],[4.06,-8]],[[4.09,-7.97],[23.5,-7.97]],[[23.47,-8],[23.47,-2.4]],[[-18.4,-18.47],[-12.5,-18.47]],[[-12.53,-18.5],[-12.53,-13.35]]])room.wall(a,b,BAND-.01,TOP+.02,.12,0x3d3d42)
+  room.box(8.42,-7.96,FD,TOP,.28,.12,0x6b6b70)
+  for(const [s,t,w,h] of [[D0,-18.5,.14,.14],[D0,-13.35,.14,.14],[-8.455,-13.28,.21,.09]])room.box(s,t,FD,TOP,w,h,0x6b6b70)
+  for(const d of shutDoors)closed(room,glass,d)
+  for(const d of [dB,cafeDoor,dC]){
     leafDoor(room,glass,[d.l+.03,d.t-.06],-Math.PI/2,.93,FD+.015,FD+2.44,FRAME);leafDoor(room,glass,[d.r-.03,d.t-.06],-Math.PI/2,.93,FD+.015,FD+2.44,FRAME)
     room.box(d.m,d.t,FD,FD+.012,d.r-d.l,.16,0xa6a7a7)
   }
@@ -75,9 +80,14 @@ export function brewShell(ext,room,glass,p,A,Z,U,mobile){
   storefronts(ext)
   udonFront(ext,glass,U.press,U)
 }
-// 窓の上段と下段の掲示。番号は D棟の東の角から数える。
+// 閉じた二枚の硝子戸。
+export function closed(room,glass,d){
+  leafDoor(room,glass,[d.l+.03,d.t],0,PITCH-.035,FD+.015,FD+2.44,FRAME);leafDoor(room,glass,[d.r-.03,d.t],Math.PI,PITCH-.035,FD+.015,FD+2.44,FRAME)
+  room.box(d.m,d.t,FD,FD+.012,d.r-d.l,.16,0xa6a7a7)
+}
+// 窓の上段と下段の掲示。ビール店の看板は D-203 の長い正面に並び、番号はその東の角から数える。窓と戸は hall-n05-shell.js が作る。
 function signs(room,p,A,Z){
-  const t=-13.35,at=k=>4.09-k*PITCH,y0=MID+.07,y1=BAND-.09
+  const t=-24.08,at=k=>-21.46-k*PITCH,y0=MID+.07,y1=BAND-.09
   Array.from('世界最古のビール醸造所').forEach((c,i)=>{const k=11-i,a=at(k+1)+.06,b=at(k)-.06;p.hang(A.sign[c],[a,t],[b,t],y0,y1,.022,.55,1.12);room.quad([b,y0,t-.012],[a,y0,t-.012],[a,y1,t-.012],[b,y1,t-.012],0xeeeef0)})
   // 右端の横縞の国旗。
   const flag=['0x17161a','0xc3202a','0xf0b21c'].map(Number)
@@ -86,6 +96,8 @@ function signs(room,p,A,Z){
   const drape=(a,b,z,back)=>{for(let i=0;i<3;i++)room.quad([a+(b-a)*i/3,FD+.22,z],[a+(b-a)*(i+1)/3,FD+.22,z],[a+(b-a)*(i+1)/3,MID-.08,z],[a+(b-a)*i/3,MID-.08,z],flag[back?2-i:i],K.cloth)}
   for(const [k,back] of [[0,1],[5,1],[8,0],[13,0]])drape(at(k+1)+.2,at(k)-.2,t+.09,back)
   for(const [k,back] of [[0,0],[5,1]]){const a=-18.4+k*PITCH;drape(a+.2,a+.76,-18.41,back)}
+  // 角の側面の、いちばん奥の窓に下がる国旗。店内から見て左が黒。
+  for(let i=0;i<3;i++)room.quad([-12.59,FD+.22,-13.62-i*.19],[-12.59,FD+.22,-13.81-i*.19],[-12.59,MID-.08,-13.81-i*.19],[-12.59,MID-.08,-13.62-i*.19],flag[i],K.cloth)
   // 明るい袖の板と貼り紙。両面から読める。
   const board=(k,w=.42,side=0)=>{const a=side?at(k)-.05-w:at(k+1)+.05;room.box(a+w/2,t+.07,FD+.11,MID-.06,w,.03,0xe9e9ea)}
   board(1);board(4,.42,1);board(9);board(12)

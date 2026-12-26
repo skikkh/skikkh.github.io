@@ -13,6 +13,57 @@ const $=q=>document.querySelector(q)
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 const normalize=s=>s.toLowerCase().normalize('NFKC').replace(/[ぁ-ゖ]/g,k=>String.fromCharCode(k.charCodeAt(0)+96)).replace(/[・、"',() 　「」]/g,'').replace(/パビリオン/g,'館').replace(/[-−ー‐²]/g,c=>c==='ー'?c:c==='²'?'2':'')
 const groupName=s=>s.name.length>34?s.name.slice(0,34)+'…':s.name
+// 北側の店名は「館内へ」がある地上の棟に結び付ける。別の店の語を連結して検索しない。
+const marketTerms=text=>text.split('|').map(normalize)
+const marketFirst=new Set(marketTerms('東 C棟|マーケットプレイス東 C棟|西1階|西2階|北の飲食店|北側の飲食店|飲食店'))
+function marketSearch(side,no,labels,shops){
+  // 案内の全文や区画番号は完全一致。「入口」「厨房」などだけでは拾わない。
+  const exact=new Set(marketTerms(`飲食店|リング北|リング北側|リング北側の飲食店|北の飲食店|北側の飲食店|${side}の飲食店|${no}|${labels}`))
+  const entries=shops.map(([unit,text])=>{
+    const floor=unit==='2階'?'2階':'1階'
+    const prefixes=[side,no,'リング北','リング北側','北',floor,side+floor,no+floor]
+    if(/^[CD]/.test(unit)){
+      prefixes.push(unit,no+unit)
+      exact.add(normalize(unit));exact.add(normalize(no+unit))
+    }
+    if(unit==='D101')prefixes.push('のれんめぐり','大阪のれんめぐり')
+    return {prefixes:prefixes.map(normalize),words:marketTerms(text)}
+  })
+  return q=>exact.has(q)||entries.some(({words,prefixes})=>words.some(w=>w.includes(q))||
+    prefixes.some(p=>q.startsWith(p)&&q.length>=p.length+2&&words.some(w=>w.includes(q.slice(p.length)))))
+}
+const northMarkets=new Map([
+  ['B1-1',marketSearch('東','E46',
+    '東 C棟|マーケットプレイス東 C棟|リングサイドマーケットプレイス東 C棟|韓国市場の激辛麺の棚|ソウル Live! のネオン|讃岐うどんの客席|SOFRA の客席|景福宮の戸口',[
+    ['C101','韓国市場|Korea mart|コリアマート|韓国マート|韓国食品|激辛麺'],
+    ['C102','インドカレーの店|インド料理'],
+    ['C103','ソウル Live！|ソウルライブ|Seoul Live'],
+    ['C104','讃岐うどん|さぬきうどん'],
+    ['C105','大阪ハラルムガルEXPO2025店|ハラールムガル|Mughal'],
+    ['C106','PAULANER IMBISS|パウラナー|パウラーナー|樽生ドイツビールと洋食の店'],
+    ['C107','SOFRA produced by Mrs.Istanbul|ソフラ|Mrs Istanbul|ミセスイスタンブール'],
+    ['C108','景福宮|キョンボックン|キョンボククン'],
+    ['C109','サイゴン屋台|SAIGON屋台|ベトナム料理|フォー|バインミー|さいごんやたい|E46-18']
+  ])],
+  ['B3-0',marketSearch('西','W43',
+    '西1階|西2階|西の外階段|西の遊び場|北の遊び場|北の土産|北のみやげ|のれんめぐりの東口|K-Restaurantの客席|魯園菜館の客席|つくもうどんの入口|つくもうどんの注文台|ピザ・ダ・マリオの注文台|ソレイユの入口|ソレイユの店内|遊んでい館？の入口|外廊下から戸口へ|教室のような客席|入口脇のレジ|黒板の食材の絵|厨房の配膳台',[
+    ['D101','サスティナブルフードコート 大阪のれんめぐり～食と祭EXPO～|サステナブルフードコート|大阪暖簾めぐり|フードコートの客席|中央の山車|瓶と缶の灯籠|'+
+      'たこ家道頓堀くくる|たこ焼き|たこやき|らぽっぽファーム|クンテープ|串かつだるま|串揚げだるま|道頓堀みつる|どうとんぼりみつる|'+
+      '豚かつ牛かつ くれおーる|とんかつくれおーる|どうとんぼり神座|道頓堀神座|かむくら|ねぎ焼やまもと|ねぎ焼きやまもと|ねぎやきやまもと|'+
+      '鉄板ステーキ豊島家|大阪王将|おおさかおうしょう|大起水産回転寿司|回転ずし|チャレンジブース|世界で1番おいしいパン屋さん|世界で一番おいしいパン屋さん|万博えびす|ばんぱくえびす'],
+    ['D102','Kebab Lab|ケバブラボ'],
+    ['D103','K-Restaurant＆Café|K-Restaurant & Cafe|K Restaurant Cafe|韓国料理|韓国レストラン'],
+    ['D104','つくもうどんEXPRESS|つくもうどんエクスプレス'],
+    ['D105','魯園菜館 大阪・関西万博店|中華料理|中国料理'],
+    ['D106','おこしやす 京の小路|京都土産|京都みやげ|京都物産'],
+    ['1階','韓流スターワールド|韓流グッズ|アニメイト大阪・関西万博店|animate|アニメグッズ'],
+    ['2階','SOLEIL EXPO2025 STORE|ソレイユ|遊んでい館のカフェ|遊んでい館？のカフェ|遊び場のカフェ|芝の遊び場|ジェラート|ゲーム|あそんでいかん|'+
+      '世界最古のビール醸造所|Weihenstephaner Oktoberfest|Weihenstephan Oktoberfest|ヴァイエンシュテファン|ドイツビール|オクトーバーフェスト|'+
+      'ピザ・ダ・マリオ|Pizza da Mario|ピッツァダマリオ|ピザ店|河童ラーメン本舗|かっぱラーメン|河童らーめん|'+
+      "PANAF’|PANAF'|アフリカンフードアンドグッズ|AFRICAN FOOD ＆ GOODS|AFRICAN FOOD AND GOODS|アフリカ料理|みやげ店|土産店|お土産|おみやげ|PANAF みやげ|アフリカ 土産|AFRICAN FOOD ＆ GOODS みやげ"]
+  ])]
+])
+const marketMatch=(s,q)=>q.length>=2&&s.mode==='walk'&&northMarkets.get(s.code)?.(q)
 const digit=n=>('0'+n).slice(-2)
 const tau=Math.PI*2
 export function atlas(w,nav,go,ui){
@@ -324,11 +375,11 @@ export function atlas(w,nav,go,ui){
     const q=normalize(field.value.trim())
     if(selected)group=all.filter(s=>zoneOf(s)===selected)
     else if(q){
-      const score=s=>normalize(s.name)===q?0:normalize(s.name).startsWith(q)?1:normalize(s.name).includes(q)?2:3
+      const score=s=>normalize(s.name)===q?0:marketFirst.has(q)&&marketMatch(s,q)?0.5:normalize(s.name).startsWith(q)?1:normalize(s.name).includes(q)?2:3
       const hits=new Set()
       // 同名の上空と地上はどちらも残し、館名で検索したときは地上から選べるようにする。
       group=library.filter(s=>{
-        if(!names(s).includes(q))return false
+        if(!names(s).includes(q)&&!marketMatch(s,q))return false
         const key=s.mode+'\n'+s.name
         if(hits.has(key))return false
         hits.add(key)
@@ -348,6 +399,7 @@ export function atlas(w,nav,go,ui){
       const subtitle=document.createElement('small')
       title.textContent=s.name
       subtitle.textContent=s.zone+' ・ '+({walk:'地上',air:'上空',roof:'屋上',food:'拡大',seat:'観客席'}[s.mode])
+      if(s.mode==='walk'&&northMarkets.has(s.code))subtitle.textContent+=' → 館内へ'
       title.append(subtitle)
       row.append(order,title,icon('right'))
       row.setAttribute('aria-current',String(s.name===nav.spot.name&&s.mode===nav.spot.mode))

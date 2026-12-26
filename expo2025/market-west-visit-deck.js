@@ -1,6 +1,6 @@
 // 西市場の外側。元の躯体から塞いだ面だけを除き、2階デッキ・手すり・軒天・建具・日よけを実構造で作る。
 // 外階段、AFRICAN FOOD&GOODS の立体文字、窓の方立、窓の既存看板、屋外席、北面はそのまま残す。
-import {plan,deck,door,shopDoors,stair,kyo,alley,F1,F2,SOFFIT,HEAD,RAIL,SILL} from './market-west-visit-plan.js'
+import {plan,deck,door,kappa,shopDoors,stair,kyo,alley,F1,F2,SOFFIT,HEAD,RAIL,SILL} from './market-west-visit-plan.js'
 import {K} from './market-west-visit-kit.js'
 export const names={shell:'一般施設120',baked:'リング側の店舗・うどんからビール醸造所まで',block:'3-3-0'}
 const TRIM=0x727276,TAUPE=0x8d837b,BRONZE=0x8f8078,DARK=0x292a2f,SILVER=0xa9acae,IRON=0x404049,RAILS=0xaab2b7
@@ -85,13 +85,15 @@ export function outside(ext,room,glass,mobile){
   // 隣棟の上の箱。折板・下端の水切り・白い軒天。
   ext.folded([26.3,front],[E,front],SOFFIT-.02,11.33);ext.folded([E,front],[E,0],SOFFIT-.02,11.33)
   ext.box((26.3+E)/2,front+.02,SOFFIT-.05,SOFFIT+.03,E-26.3+.04,.06,0x2f3036);ext.box(E-.01,front/2,SOFFIT-.05,SOFFIT+.03,.06,-front,0x2f3036)
-  room.quad([26.3,SOFFIT,0],[E,SOFFIT,0],[E,SOFFIT,front],[26.3,SOFFIT,front],0xd9d7d4)
+  // 軒天と床は、らーめん店の店内（ガラスより北）へ重ねない。西の端の細い隙間は残す。
+  const plates=[[26.3,turn,front,ramen],[turn,E,front,0],[26.3,west,ramen,0]]
+  for(const [a,b,c,d] of plates)room.quad([a,SOFFIT,d],[b,SOFFIT,d],[b,SOFFIT,c],[a,SOFFIT,c],0xd9d7d4)
   for(let i=0;i<14;i++)for(let j=0;j<3;j++){const s=27.6+i*1.95+(j%2)*.6,t=-4.75+j*1.72;if(s<turn&&t>ramen-.2||s>E-.3)continue;room.cyl(s,t,SOFFIT-.012,SOFFIT-.002,.075,.075,0xf2f0ec,0,0,10,2);room.cyl(s,t,SOFFIT-.016,SOFFIT-.011,.05,.05,0xfff4df,K.glow,1.25,10,2)}
   // 腰の折板と床。
   ext.folded([26.3,front],[E,front],4.6,F2-.02);ext.folded([E,front],[E,0],-.02,F2-.02)
   ext.box((26.3+E)/2,front+.07,F2-.05,F2+.035,E-26.3+.02,.17,0x35363c)
   for(const [a,b] of [[front,stair.t0-.03],[stair.t1+.03,0]])ext.box(E-.07,(a+b)/2,F2-.05,F2+.035,.17,b-a,0x35363c)
-  room.quad([26.3,F2,front+.1],[E+.02,F2,front+.1],[E+.02,F2,0],[26.3,F2,0],0xcdbda7,K.deck)
+  for(const [a,b,c,d] of plates){const r=b===E?E+.02:b,l=c===front?front+.1:c;room.quad([a,F2,l],[r,F2,l],[r,F2,d],[a,F2,d],0xcdbda7,K.deck)}
   // 角柱。前面の線に四本。
   for(const s of posts)ext.box(s,front+.23,F2-.02,SOFFIT,.34,.34,0xaeb6bc)
   // 縦格子の手すり。
@@ -117,12 +119,12 @@ export function outside(ext,room,glass,mobile){
 
   // らーめん店の前面。.9mの窓割り。東の側面にも窓がある。
   const span=turn-west,pitch=.9,list=[0];for(let u=span%pitch;u<span+.01;u+=pitch)if(u>.05)list.push(u)
-  sash(room,glass,[west,ramen],[turn,ramen],F2,list,{gates:[[list[9],list[11]]]})
+  sash(room,glass,[west,ramen],[turn,ramen],F2,list,{gates:[[kappa.door.l-west,kappa.door.r-west]]})
   sash(room,glass,[turn,ramen],[turn,0],F2,[0,.8,1.6,2.4])
   room.wall([west,ramen+.03],[turn,ramen+.03],HEAD,SOFFIT+.02,.12,0x4b4a4c);room.wall([turn-.03,ramen],[turn-.03,0],HEAD,SOFFIT+.02,.12,0x4b4a4c)
-  // 店の戸は閉じている。取っ手と蹴板。
-  for(const i of [9,10]){const a=west+list[i],b=west+list[i+1],c=(a+b)/2;room.box(c,ramen,F2+.02,F2+.32,b-a-.12,.05,SILVER);room.box(c,ramen,F2+2.2,F2+2.3,b-a-.1,.05,TAUPE);for(const x of [a+.09,b-.09])room.box(x,ramen,F2+.02,F2+2.3,.07,.05,TAUPE);glass.quad([a,F2+.32,ramen],[b,F2+.32,ramen],[b,F2+2.2,ramen],[a,F2+2.2,ramen],0xffffff,0,.03)
-    const x=i===9?b-.16:a+.16;room.line([[x,F2+.78,ramen-.03],[x,F2+.82,ramen-.09],[x,F2+1.42,ramen-.09],[x,F2+1.46,ramen-.03]],.013,0xc5c9cb,0,0,6)}
+  // 店の戸。営業中の姿として二枚とも外廊下側へ直角に開く。戸の幅は窓割りの二枚分。
+  {const d=kappa.door;for(const q of [d.l+.03,d.r-.03])leafDoor(room,glass,[q,ramen-.06],-Math.PI/2,d.out,F2+.015,F2+2.29)
+    room.box(d.m,ramen,F2,F2+.012,d.r-d.l-.1,.18,0xa6a7a7,0,0,0,31)}
 
   storefront(ext,glass);lowerFront(ext,room,glass)
   // AFRICAN棟の2階の窓。既存の方立の内側に透けるガラスと、室内側の枠・床の小口を足す。

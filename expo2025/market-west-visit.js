@@ -2,12 +2,12 @@
 // 外の本階段から2階のデッキ・PANAF' の客席・舞台、1階の2店までを、一続きに歩ける実構造にする。
 // 共有ファイルの既存メッシュは読み込み後に該当面だけをつぶし、階段・看板・立体文字・屋外席・北面は触らない。
 import * as T from './lib/three.module.min.js'
-import {access as inner,plan,F1,F2,HEAD,SOFFIT,deck,door,shopDoors,kyo} from './market-west-visit-plan.js'
+import {access as inner,plan,F1,F2,HEAD,SOFFIT,deck,door,kappa,shopDoors,kyo} from './market-west-visit-plan.js'
 import {builder,materials,press,shadows,K} from './market-west-visit-kit.js'
 import {openShell,outside,names} from './market-west-visit-deck.js'
 import {dining} from './market-west-visit-panaf.js'
 import {star,animate,ramen} from './market-west-visit-shops.js'
-import {upperPrints,lowerPrints} from './market-west-visit-prints.js'
+import {upperPrints,lowerPrints,ramenPrints} from './market-west-visit-prints.js'
 import {kyoto,tsukumo,kyotoPrints} from './market-west-visit-kyoto.js'
 import {brew} from './market-west-visit-brew.js'
 import {accessBrew,roomAt} from './market-west-visit-brew-plan.js'
@@ -19,9 +19,9 @@ export function installHall({meshes,light,mobile}){
   // 繰り返しの家具は組み立て済みのメッシュを受け取る。
   const add=(g,m,name,order)=>{const o=g.isMesh?g:new T.Mesh(g,m);o.name='西市場 '+name;o.matrixAutoUpdate=false;if(order)o.renderOrder=order;meshes.push(o);own.push(o);return o}
   const ext=builder(),room=builder(),upper=builder(),lower=builder(),next=builder(),glass=builder(),fx=shadows()
-  const up=press(2048,mobile),down=press(2048,mobile),side=press(2048,mobile),A=upperPrints(up),B=lowerPrints(down),C=kyotoPrints(side)
+  const up=press(2048,mobile),down=press(2048,mobile),side=press(2048,mobile),school=press(1024,mobile),A=upperPrints(up),B=lowerPrints(down),C=kyotoPrints(side)
   outside(ext,room,glass,mobile)
-  dining(T,upper,glass,up,A,fx,mobile);ramen(upper,up,A,fx,mobile)
+  dining(T,upper,glass,up,A,fx,mobile);ramen(upper,up,A,fx,mobile,school,ramenPrints(school))
   star(lower,down,B,fx,mobile);animate(lower,down,B,fx,mobile)
   kyoto(next,side,C,fx,mobile);tsukumo(next,side,C,fx,mobile)
   // 通路口の右の案内表示。
@@ -35,8 +35,8 @@ export function installHall({meshes,light,mobile}){
   const facade=add(ext.geometry(venue??0),shell?light.material(0,null,[1,1,1],true,true,3):mat.solid(),'デッキ・手すり・建具')
   const porch=add(room.geometry(),mat.solid(),'デッキの床と軒天'),hall=add(upper.geometry(),mat.solid(),'2階の店内'),shops=add(lower.geometry(),mat.solid(),'1階の店内'),street=add(next.geometry(),mat.solid(),'京の小路の店内')
   const ground=add(fx.geometry(),mat.shade(),'什器の接地影',1)
-  const s1=up.finish(),s2=down.finish(),s3=side.finish();textures.push(s1.texture,s2.texture,s3.texture)
-  const p1=add(s1.geometry,mat.print(s1.texture),'2階の文字と図',2),p2=add(s2.geometry,mat.print(s2.texture),'1階の文字と図',2),p3=add(s3.geometry,mat.print(s3.texture),'京の小路の文字と図',2)
+  const s1=up.finish(),s2=down.finish(),s3=side.finish(),s4=school.finish();textures.push(s1.texture,s2.texture,s3.texture,s4.texture)
+  const p1=add(s1.geometry,mat.print(s1.texture),'2階の文字と図',2),p2=add(s2.geometry,mat.print(s2.texture),'1階の文字と図',2),p3=add(s3.geometry,mat.print(s3.texture),'京の小路の文字と図',2),p4=add(s4.geometry,mat.print(s4.texture),'らーめん店の文字と図',2)
   const panes=add(glass.geometry(),mat.glass(),'建具のガラス',3)
   // 遠くから見る窓の奥。店ごとの灯りの色を持つ一つの形で、近くの店内と溶かして入れ替える。隠した部屋の窓もこの面で受ける。
   const far=distant(light)
@@ -49,7 +49,7 @@ export function installHall({meshes,light,mobile}){
   // 西から見る時、C棟の躯体が京の小路の正面（s 31.3〜40.5）を完全に隠すか。視線が C棟の東の角のどちら側を通るかで決まる。
   const masked=(s,y,t)=>{const f=(26.3-s)/(kyo.r+.35-s);return s<22&&t+(kyo.front-t)*f>-10.7&&y+(3.3-y)*f<5.3}
   // 戸口。[中心, 建具の線, 開きの半分, 2階か]
-  const gates=[[door.m,0,1.3,1],[shopDoors[0].m,0,1.2,0],[75.8,0,.8,0],[kyo.door.m,kyo.front,1.2,0],...west.gates]
+  const gates=[[door.m,0,1.3,1],[kappa.door.m,deck.ramen,1.2,1],[shopDoors[0].m,0,1.2,0],[75.8,0,.8,0],[kyo.door.m,kyo.front,1.2,0],...west.gates]
   let within=null
   function update(camera){
     const {x,y,z}=camera.position,[s,t]=plan(x,z),d=Math.hypot(Math.max(0,31-s,s-80),Math.max(0,-t-5,t-10),y>30?y-30:0),at=zone(s,y,t)
@@ -57,9 +57,9 @@ export function installHall({meshes,light,mobile}){
     within=within===null?target:within+(target-within)*.12;mat.cue.within.value=within
     const limit=mobile?62:88,near=d<limit,fade=veil(d,limit);ground.visible=near
     west.update(s,y,t,at)
-    for(const [list,k] of [[[hall,p1],'上'],[[shops,p2],'店'],[[street,p3],'京']]){const show=near&&(!at||at===k)&&!(k==='京'&&masked(s,y,t));for(const o of list)o.visible=show;far.set(k,show?fade:1)}
+    for(const [list,k] of [[[hall,p1,p4],'上'],[[shops,p2],'店'],[[street,p3],'京']]){const show=near&&(!at||at===k)&&!(k==='京'&&masked(s,y,t));for(const o of list)o.visible=show;far.set(k,show?fade:1)}
     far.settle(cover)
   }
   function dispose(){for(const t of textures)t.dispose();west.dispose();far.dispose()}
-  return {floor:access,update,dispose,stats:()=>({opened,west:west.stats(),facade:facade.geometry.index.count/3,porch:porch.geometry.index.count/3,upper:upper.faces,lower:lower.faces,next:next.faces,glass:panes.geometry.index.count/3,prints:(s1.geometry.index.count+s2.geometry.index.count+s3.geometry.index.count)/3})}
+  return {floor:access,update,dispose,stats:()=>({opened,west:west.stats(),facade:facade.geometry.index.count/3,porch:porch.geometry.index.count/3,upper:upper.faces,lower:lower.faces,next:next.faces,glass:panes.geometry.index.count/3,prints:(s1.geometry.index.count+s2.geometry.index.count+s3.geometry.index.count+s4.geometry.index.count)/3})}
 }

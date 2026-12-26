@@ -95,9 +95,46 @@ export function upperPrints(p){
   A.beer=s(110,138,(g,w,h)=>{box(g,0,0,w,h,'#b3281f');text(g,'ビールに合う!',w/2,16,14,'#ffe27a',{max:w-10});dish(g,w/2,68,36,'#9b4a22',3);lines(g,12,108,w-24,3,9,'#ffd9c9')});A.coffee=s(110,138,(g,w,h)=>{box(g,0,0,w,h,'#1f1c1a');text(g,'COFFEE',w/2,18,17,'#e8d3a8');oval(g,w/2,66,26,26,'#7a4a2a');box(g,w/2-15,50,30,38,'#f3efe6');oval(g,w/2,50,15,5,'#3a2114');text(g,'¥800',w/2,116,20,'#f3efe6')})
   A.wifi=s(110,138,(g,w,h)=>{box(g,0,0,w,h,'#f4f6f8');for(let i=1;i<4;i++){g.strokeStyle='#1f62b8';g.lineWidth=7;g.beginPath();g.arc(w/2,72,i*15,-2.35,-.79);g.stroke()}oval(g,w/2,72,6,6,'#1f62b8');text(g,'Wi-Fi',w/2,104,20,'#1f62b8')});A.coffeeAd=s(110,138,(g,w,h)=>{box(g,0,0,w,h,'#e07a2c');text(g,'COFFEE',w/2,18,18,'#3a2114');for(const x of [34,72]){box(g,x-14,44,28,58,'#f3e3c4');box(g,x-14,58,28,44,'#5a3520')}lines(g,16,116,w-32,2,8,'#5a3520')})
   P.soft=s(150,120,(g,w,h)=>{box(g,0,0,w,h,'#f6f4ec');text(g,'ソフト',52,24,21,'#26241f');text(g,'クリーム',58,50,21,'#26241f',{max:92});text(g,'¥500',36,76,13,'#26241f');text(g,'¥550',36,94,13,'#26241f');for(let i=0;i<4;i++)oval(g,116,66-i*13,20-i*4.6,9,'#a9c65c');path(g,'M100 70h32l-7 32h-18z','#c98f4b')});A.post=P
-  A.chalk=s(420,100,(g,w,h)=>{text(g,'今日の日直',w-34,18,11,'#e9f1ea',{max:60});text(g,'河童ラーメン本舗',w*.42,40,30,'#e9f1ea',{w:500});lines(g,40,66,w*.6,3,10,'#a9c0b2')});A.noren=s(560,50,(g,w,h)=>{for(let i=0;i<5;i++){box(g,i*112+1,0,110,h,'#23365f');text(g,'調理実習室'[i],i*112+56,h/2+1,31,'#f1ede2')}})
+  A.moment=s(420,100,(g,w,h)=>{box(g,0,0,w,h,'#f4f1e9');text(g,'一瞬！',w/2,h/2+3,78,'#c3202a',{w:900,font:'"Hiragino Mincho ProN","Yu Mincho",serif'})});A.noren=s(560,50,(g,w,h)=>{for(let i=0;i<5;i++){box(g,i*112+1,0,110,h,'#23365f');text(g,'調理実習室'[i],i*112+56,h/2+1,31,'#f1ede2')}})
   A.ret=s(200,62,(g,w,h)=>{text(g,'RETURN',w/2,20,31,'#6d7174',{w:900,max:w-10});text(g,'返却口',w/2,48,18,'#6d7174')})
   const R={};for(const [k,t,c] of [['R','R','#c4202d'],['A','A','#c4202d'],['M','M','#c4202d'],['E','E','#c4202d'],['N','N','#c4202d'],['R2','R','#24355c'],['A2','A','#24355c'],['M2','M','#24355c'],['E2','E','#24355c'],['N2','N','#24355c'],['hi','冷','#24355c'],['e','え','#24355c'],['te','て','#24355c'],['flag','氷','#2f62a8'],['bowl','','#f0ece2']])R[k]=s(110,66,(g,w,h)=>{box(g,0,0,w,h,c);if(t)text(g,t,w/2,h/2+2,50,'#fff',{w:900});else dish(g,w/2,h/2,30,'#d9a35c',2,'#2a2422')});A.ramen=R
+  return A
+}
+
+// 河童ラーメン本舗の店内。会期中の写真の黒板・品書き・学習帳の形の表紙・校則の紙を描き直す。
+// 黒板の原画にある人物とキャラクターは描かず、食材だけを写真の並びで置く。品書きの品名と値段は写真で読めたもの。
+// レジの札の文言だけは、入口のレジで前払いするという来場記の内容からの推定。
+export function ramenPrints(p){
+  const s=p.sheet,A={},INK='#24211f',RED='#b3262b',TEAL='#0d7668'
+  const bowl=(g,x,y,r,main,seed,rim='#23201f')=>{dish(g,x,y,r,main,seed,rim);box(g,x-r*.42,y-r*.86,r*.84,r*.2,'#f4f1ea');text(g,'河童本舗',x,y-r*.75,r*.17,INK,{max:r*.8})}
+  A.chalk=s(1008,240,(g,w,h)=>{
+    text(g,'河童ラーメン本舗',150,88,35,'#e9f1ea',{w:500,max:280});lines(g,26,128,236,4,17,'#a9c0b2',2.4);text(g,'今日の日直',956,34,19,'#e9f1ea',{max:92});box(g,904,18,2,204,'#a9c0b2')
+    g.save();g.translate(296,26);g.scale(.88,.93)
+    for(let i=0;i<6;i++)path(g,`M100 ${130+i*6}C70 ${90+i*6} 40 ${94+i*8} -4 ${98+i*10}`,'#d9cf7c',3)
+    for(let i=0;i<8;i++){const x=6+i*10,y=112+44*rnd(i*5);path(g,`M${x} ${y}q9 14 4 30`,'#f0ead0',2.4);oval(g,x,y,4.6,3.6,'#e6bd3a',.4)}
+    for(let i=0;i<5;i++)path(g,`M${186+i*5} 160C${182+i*5} ${60+i*5} ${196+i*4} ${18+i*7} ${212+i*3} ${34+i*8}C${232+i*3} ${70+i*7} ${228+i*3} ${112+i*5} ${252+i*3} ${112+i*5}C${282+i*3} ${104+i*6} ${270+i*4} ${30+i*4} ${292+i*6} -6`,'#e6dd86',3.2)
+    oval(g,145,178,72,41,'#d9d5c8');oval(g,145,175,72,40,'#f3f1ea');oval(g,145,181,62,33,'#ecca5c');for(let i=0;i<12;i++)oval(g,100+90*rnd(i*3),164+34*rnd(i*7),4+4*rnd(i),3+2*rnd(i*9),'#f7e39a');text(g,'河童本舗',145,143,12,'#4a4f52')
+    oval(g,330,22,50,31,'#c9803f',-.5);oval(g,328,20,43,25,'#eab778',-.5);oval(g,318,14,20,9,'#f7dcae',-.5)
+    for(let i=0;i<5;i++)path(g,`M${376+i*6} -4C${380+i*6} 44 ${382+i*5} 92 ${384+i*5} 128`,'#e6dd86',3.6)
+    path(g,'M411 62L450 6L546 -6L541 38L470 74L421 116Z','#3f5a42');path(g,'M415 63L452 10L541 0L536 35L468 70L424 109Z','#18261b');for(let i=0;i<7;i++)path(g,`M${428+i*15} ${66-i*8}l16 -9`,'#31483a',2)
+    for(let i=0;i<3;i++)path(g,`M${556+i*27} ${72-i*34}C${588+i*24} ${104-i*20} ${602+i*20} 150 ${590+i*28} 206`,'#dcd480',9)
+    oval(g,664,118,17,60,'#b5623f');oval(g,662,118,11,50,'#e2a283');oval(g,612,8,42,17,'#d98a5c',-.2)
+    for(const [x,y,a] of [[286,84,.3],[222,143,.8],[236,141,.2],[258,162,.9],[276,132,.5],[293,136,.1],[292,180,.4],[264,186,.9],[279,198,.2],[238,190,.6],[252,178,.1],[176,190,.3],[210,184,.7]]){g.strokeStyle='#8cc63f';g.lineWidth=3.4;g.beginPath();g.ellipse(x,y,8,4.6,a,0,Math.PI*2);g.stroke()}
+    for(const [x,y,r] of [[40,72,10],[222,134,9],[322,108,14],[475,141,16]])for(let i=0;i<4;i++){const a=i*Math.PI/4,q=i%2?r*.6:r;path(g,`M${x-Math.cos(a)*q} ${y-Math.sin(a)*q}L${x+Math.cos(a)*q} ${y+Math.sin(a)*q}`,'#f1f5ef',2)}
+    g.restore()
+  })
+  const page=(g,w,h)=>{box(g,0,0,w,h,'#f7f5f1');g.strokeStyle='#e4d9d6';g.lineWidth=1;for(let i=1;i<16;i++){g.beginPath();g.moveTo(8,i*20);g.lineTo(w-8,i*20);g.stroke()}},flag=(g,t,x,y,w)=>{path(g,`M${x} ${y}h${w}l-7 8l7 8h${-w}z`,RED);text(g,t,x+8,y+8.5,10,'#fff',{a:'left',max:w-20})}
+  A.vegan=s(240,320,(g,w,h)=>{page(g,w,h);box(g,8,14,w-16,196,'#1e5733');box(g,8,168,w-16,42,'#c9b9a2');text(g,'動物性の食材を使用せず、野菜や昆布などの',w/2,30,8.4,'#fff',{max:180});text(g,'植物性の食材で作ったラーメンです。',w/2,42,8.4,'#f0dc74',{max:160});text(g,'Plant-Based',w/2,64,29,'#fff',{w:900,max:190});text(g,'Ramen',w/2,88,25,'#fff',{w:900});bowl(g,w/2,146,56,'#a56a34',5,'#c8372d');round(g,26,194,56,11,3,'#3b7a45');text(g,'数量限定商品',54,200,7.4,'#fff',{max:50});text(g,'ヴィーガン河童ラーメン ¥1,500',150,200,11,INK,{max:134,line:3,edge:'#f7f5f1'})
+    flag(g,'トッピングメニュー',8,216,104);for(const [i,[n,v,c]] of [['煮玉子','¥200','#e6a23c'],['ねぎ','¥200','#4f8a34'],['のり','¥200','#1d2a22'],['大根の酢漬け','¥200','#a8322c'],['チャーシュー','各¥400','#b3785a']].entries()){const x=i<3?12+i*74:12+(i-3)*92,y=i<3?246:280;text(g,n,x,y,10,INK,{a:'left',max:58});text(g,v,x,y+13,9,INK,{a:'left'});oval(g,x+(i<3?52:66),y+10,14,9,c)}box(g,8,306,w-16,8,RED)})
+  const cells=(g,list,x,y,w,h,n,r,pal)=>list.forEach(([t,v],i)=>{const a=x+(i%n)*w,b=y+Math.floor(i/n)*h;g.strokeStyle='#cbb9b6';g.lineWidth=.8;g.strokeRect(a,b,w,h);pal(a,b,i);text(g,t,a+w/2,b+h-19,9.4,INK,{max:w-8});text(g,v,a+w/2,b+h-8,9.4,INK)})
+  A.menu=s(240,320,(g,w,h)=>{page(g,w,h);flag(g,'ラーメンメニュー',8,12,100);cells(g,[['河童ラーメンEX','¥1,200'],['河童ラーメンEX','¥1,200'],['赤河童ラーメンEX','¥1,200'],['黒河童ラーメンEX','¥1,200'],['白河童ラーメンEX','¥1,200'],['お子様ラーメン','¥500']],9,32,74,82,3,24,(a,b,i)=>bowl(g,a+37,b+31,27,['#b9713c','#c98a4a','#b0392a','#5a3b2a','#d9b98a','#e2b25a'][i],i*3,i===5?'#eef0f2':'#23201f'));flag(g,'セットメニュー',8,202,92);cells(g,[['半チャンセット','+¥400'],['ぎょうざセット','+¥500'],['からあげセット','+¥500']],9,222,74,78,3,24,(a,b,i)=>dish(g,a+37,b+28,26,['#cfa662','#c98a48','#8f4f28'][i],i*5+1,'#f2f2f0'));lines(g,10,308,200,1,8,'#b9aea2')})
+  A.sides=s(240,320,(g,w,h)=>{page(g,w,h);flag(g,'サイドメニュー',8,8,92);[['ぎょうざ','¥400','#c98a48'],['からあげ','¥600','#8f4f28'],['やきめし','¥500／¥800','#cfa662'],['白ごはん','¥200／¥300','#f7f6f1'],['天むす','¥400','#2a2f28'],['和え玉','¥500','#b8562f'],['ソフトクリーム','¥400／¥450','#bfd16a'],['替え玉','¥200','#ecdca0']].forEach(([n,v,c],i)=>{const x=10+(i%2)*112,y=28+Math.floor(i/2)*56;g.strokeStyle='#cbb9b6';g.lineWidth=.8;g.strokeRect(x,y,110,55);oval(g,x+78,y+33,28,17,'#e9ecef');oval(g,x+78,y+31,20,11,c);text(g,n,x+6,y+13,12,INK,{a:'left',max:92});text(g,v,x+6,y+28,9,INK,{a:'left',max:44});lines(g,x+6,y+38,38,2,6,'#b9aea2',1)});flag(g,'ドリンクメニュー',8,256,98);text(g,'烏龍茶もあります!',166,265,12,INK,{max:112});[['瓶ビール','¥700','#7a3420'],['生ビール','¥600','#e0a52e'],['コカコーラ','¥300','#3a1c16'],['オレンジジュース','¥300','#efa030']].forEach(([n,v,c],i)=>{const x=12+i*56;box(g,x,280,9,30,c);box(g,x+2.5,274,4,8,c);text(g,n,x+13,287,8,INK,{a:'left',max:38});text(g,v,x+13,301,9,INK,{a:'left'})})})
+  A.cover=s(186,256,(g,w,h)=>{box(g,0,0,w,h,TEAL);for(const y of [7,11])box(g,8,y,w-16,2,'#fff');text(g,'関西ラーメン百科シリーズ',w/2,20,8,'#fff');text(g,'河童ラーメン学習帳',w/2-8,35,17,'#fff',{max:138});round(g,w-34,18,22,22,2,'#fff');g.strokeStyle=RED;g.lineWidth=1.6;g.beginPath();g.arc(w-23,29,7,0,Math.PI*2);g.stroke()
+    for(const [i,q] of [8,12].entries()){g.strokeStyle='#fff';g.lineWidth=i?1.4:3;g.beginPath();g.roundRect(q,40+q,w-q*2,h-48-q*2+8,14);g.stroke()}
+    g.save();g.beginPath();g.roundRect(17,57,w-34,h-74,10);g.clip();box(g,0,50,w,60,'#e9ab3c');box(g,0,108,w,70,'#a97f5c');for(let i=0;i<6;i++)box(g,0,112+i*11,w,1.4,'#8f6847');bowl(g,w/2,116,62,'#a56a34',5,'#b32b26');box(g,0,178,w,70,'#fbfaf6');g.restore()
+    text(g,'河童ラーメン本舗',w/2,196,18,RED,{max:w-44});box(g,17,209,w-34,1.6,TEAL);text(g,'大阪・関西万博店 メニュー',w/2,222,11,RED,{max:w-48})})
+  A.rules=s(256,180,(g,w,h)=>{box(g,0,0,w,h,'#fbfbf9');text(g,'河童ラーメン学園 校則',w/2,24,18,INK,{w:500,max:w-40});lines(g,22,48,w-44,9,13,'#8d8a86',2)})
+  A.order=s(260,110,(g,w,h)=>{box(g,0,0,w,h,'#f6f2e6');g.strokeStyle='#7a5334';g.lineWidth=5;g.strokeRect(5,5,w-10,h-10);text(g,'ご注文・お会計',w/2,42,31,INK,{max:w-34});text(g,'前払い・キャッシュレス',w/2,80,18,RED,{max:w-34})})
   return A
 }
 

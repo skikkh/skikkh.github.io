@@ -1,7 +1,8 @@
-// リングサイドマーケットプレイス西の隣棟。看板「世界最古のビール醸造所」の店とピザ店、2階の外廊下、C棟1階のうどん店、1階の店先の取付け。
+// リングサイドマーケットプレイス西の隣棟。看板「世界最古のビール醸造所」の店（D-203・D-204）とピザ店、2階の外廊下、C棟1階のうどん店、1階の店先の取付け。
+// D-205 の「遊んでい館？」は hall-n05.js が受け持つ。ここではその窓と戸だけを作る。
 // 看板と外廊下は常に描き、店内と家具は近くにいる時だけ描く。離れるにつれ、窓の奥の灯りの面（far）へ溶かして替える。毎フレームの計算は距離の判定だけ。
 import {builder,press,shadows} from './market-west-visit-kit.js'
-import {FD,doors,seats,udon} from './market-west-visit-brew-plan.js'
+import {FD,doors,cafeDoor,seats,udon} from './market-west-visit-brew-plan.js'
 import {frontage,leakage,veil} from './market-west-visit-brew-light.js'
 import {openBrew,brewShell,leaks} from './market-west-visit-brew-shell.js'
 import {beerRoom,pizzaRoom,udonRoom} from './market-west-visit-brew-room.js'
@@ -21,7 +22,7 @@ export function brew({meshes,light,mat,add,mobile,venue,far}){
   const kit=furniture(solid,mobile),sets=kit.meshes.map(m=>add(m,null,m.name.replace('西市場 ','')))
   const kegs=sets.find(m=>m.name.includes('樽')),benches=sets.filter(m=>kit.udon.includes(m)),tables=sets.filter(m=>m!==kegs&&!benches.includes(m))
   function update(s,y,t,at){
-    const high=y>30?y-30:0,d=Math.hypot(Math.max(0,-18.5-s,s-26.3),Math.max(0,-21.5-t,t-12.5),high),limit=mobile?52:80,own=at==='醸'||at==='伊',near=d<limit,close=near&&(own||!at&&d<(mobile?20:42)),fade=veil(d,limit)
+    const high=y>30?y-30:0,d=Math.hypot(Math.max(0,-39.5-s,s-26.3),Math.max(0,-24.1-t,t-12.5),high),limit=mobile?52:80,own=at==='醸'||at==='伊',near=d<limit,close=near&&(own||!at&&d<(mobile?20:42)),fade=veil(d,limit)
     // うどん店はC棟だけの距離で決める。2階の店内からは見えない。
     const d1=Math.hypot(Math.max(0,udon.l-s,s-udon.r),Math.max(0,udon.t-t,t-9),high),near1=d1<limit&&(!at||at==='う'),close1=near1&&(at==='う'||d1<(mobile?20:42))
     beer.visible=beerInk.visible=kegs.visible=near&&(!at||at==='醸');pizza.visible=pizzaInk.visible=near&&(!at||at==='伊');shop.visible=shopInk.visible=near1
@@ -32,5 +33,5 @@ export function brew({meshes,light,mat,add,mobile,venue,far}){
   }
   const faces=m=>m.geometry.index.count/3
   // 形・材質・画像は呼び出し側が片付ける。繰り返しの配置だけをここで返す。
-  return {textures:[sheet.texture,slip.texture],update,dispose:kit.dispose,gates:[...doors.map(d=>[d.m,d.t,.9,1]),[udon.door.m,udon.t,.95,0]],stats:()=>({opened:opened.counts,seats,chairs:kit.chairs,kegs:kit.kegs,facade:faces(facade),porch:faces(porch),beer:faces(beer),pizza:faces(pizza),udon:faces(shop),glass:faces(panes),prints:[signs,beerInk,pizzaInk,posters,shopInk].reduce((a,m)=>a+faces(m),0),front:front?front.geometry.attributes.position.count/3:0,furniture:Object.fromEntries(sets.map(m=>[m.name.replace('西市場 ',''),faces(m)+'×'+m.count]))})}
+  return {textures:[sheet.texture,slip.texture],update,dispose:kit.dispose,gates:[...[...doors,cafeDoor].map(d=>[d.m,d.t,.9,1]),[udon.door.m,udon.t,.95,0]],stats:()=>({opened:opened.counts,seats,chairs:kit.chairs,kegs:kit.kegs,facade:faces(facade),porch:faces(porch),beer:faces(beer),pizza:faces(pizza),udon:faces(shop),glass:faces(panes),prints:[signs,beerInk,pizzaInk,posters,shopInk].reduce((a,m)=>a+faces(m),0),front:front?front.geometry.attributes.position.count/3:0,furniture:Object.fromEntries(sets.map(m=>[m.name.replace('西市場 ',''),faces(m)+'×'+m.count]))})}
 }
