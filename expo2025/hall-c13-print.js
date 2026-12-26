@@ -259,7 +259,56 @@ function draws(){
  add('labelD',90,110,c=>{rect(c,0,0,90,110,'#8b857b');for(let i=0;i<3;i++)for(let j=0;j<3;j++){c.save();c.translate(28+i*17,28+j*17);c.rotate(Math.PI/4);c.strokeStyle='#26231f';c.lineWidth=2;c.strokeRect(-5,-5,10,10);c.restore()}density(c,16,84,58,2,8,'rgba(30,26,22,.8)')})
  add('white',16,16,c=>rect(c,0,0,16,16,'#fff'))
  add('landmask',1024,512,c=>{rect(c,0,0,1024,512,'#fff');for(const p of land)fill(c,p.map(([a,b])=>[(a+180)*1024/360,(90-b)*512/180]),'#000');rect(c,0,480,1024,32,'#000')})
+ menus(add)
  return list
+}
+// レストランの案内。丸い案内は 02_002・04_025、品書きは 01_006・03_034・04_026・04_027 で読めた文と値段。
+// 品書きの地に薄く入る挿絵は作品なので描かない。読めない銘柄は行の濃淡だけにする。
+const SPAIN=[[0,14],[9,3],[24,5],[52,9],[70,12],[84,20],[108,27],[110,33],[94,46],[82,58],[80,72],[84,79],[74,92],[66,101],[46,103],[38,111],[30,104],[24,97],[12,97],[15,82],[9,72],[14,58],[18,42],[18,28],[4,26]]
+function menus(add){
+ const L=(c,t,x,y,s,k,o={})=>text(c,t,x,y,s,k,{align:'left',...o})
+ add('menuRound',520,520,c=>{
+  c.scale(520/460,520/460);const ink='#1d1712',red='#d9251c'
+  oval(c,230,230,229,229,'#e8901f')
+  // 青と赤の帯が交わる魚の印。
+  fill(c,[[190,34],[204,25],[220,27],[236,34],[252,32],[266,22],[264,38],[250,42],[232,41],[214,34]],'#5b6fa8');fill(c,[[190,36],[206,40],[222,37],[240,34],[254,38],[266,48],[250,45],[232,46],[214,50],[200,47]],'#d9251c');fill(c,[[222,37],[236,34],[250,38],[250,42],[232,41]],'#241d22')
+  rect(c,226,90,2.4,330,ink);rect(c,44,168,370,1.6,ink);rect(c,135,251,62,1.4,ink);rect(c,135,317,62,1.4,ink)
+  for(const [t,y,z,w,j,k] of [['前菜とメインを選べるコース',109,10.8,500,1],['Today’s menu',124,12.4,700],['Menú del día',139,12.4,700],['おつきだしのピンチョス',200,10.4,500,1],['Small starter',212,10,600],['Pequeño entrante',223,10,600],['A',234,10,600],['B',245,10,600],['前菜',269,10.4,500,1],['First plate',281,10,600],['Primer plato',292,10,600],['A',303,10,600],['B',313,10,600],['メインディッシュ',335,10.4,500,1],['Main plate',346,10,600],['Segundo plato',357,10,600],['3850 ¥',415,15,700,0,red]])text(c,t,197,y,z,k||ink,{align:'right',weight:w,font:j?JP:LATIN,max:150})
+  for(const [t,y,z,w,j,k] of [['17自治州と2自治都市のピンチョス',109,10.4,500,1],['&タパスが食べれるコース',122,10.4,500,1],['19 pinchos & tapas special menu',138,12,700],['19 Pinchos & tapas Especial',153,12,700],['スペインを代表する19種類のピンチョス',327,10.2,500,1],['&タパスセット。',339,10.2,500,1],['Menu representing Spain with',350,9.6,600],['19 pinchos & tapas',360,9.6,600],['Menú que representa a España',371,9.6,600],['compuesto por 19 pinchos y tapas',382,9.6,600],['5500 ¥',417,15,700,0,red]])L(c,t,256,y,z,k||ink,{weight:w,font:j?JP:LATIN,max:162})
+  fill(c,SPAIN.map(([x,y])=>[288+x*.92,188+y*.86]),ink);for(const [x,y,a,b] of [[386,239,5,2.4],[394,235,2.6,1.8],[374,248,2,1.4],[257,280,2,1.4],[266,281,3,1.6],[276,279,2,2],[284,275,1.6,2.4]])oval(c,x,y,a,b,ink)
+ })
+ const sheet=(name,heads,body)=>add(name,300,424,c=>{
+  rect(c,0,0,300,424,'#eebc2c');rect(c,14,18,272,392,'#efdc58');c.strokeStyle='#c4304a';c.lineWidth=1.1;c.strokeRect(14,18,272,392)
+  // 見出しを囲む雲形の吹き出しと、会場の印。
+  for(const [side,title,sub] of heads){const x=side?300:0,q=v=>side?300-v:v;fill(c,[[0,0],[128,0],[128,20],[124,44],[106,60],[84,66],[60,72],[50,70],[44,88],[34,70],[14,66],[0,66]].map(([a,b])=>[q(a),b]),'#eebc2c')
+   title.forEach((t,i)=>text(c,t,q(64),(title.length>1?22:31)+i*15,title.length>2?12.5:16,'#c8152f',{weight:900,max:104}));if(sub)text(c,sub,q(64),50,10.5,'#c8152f',{font:JP,weight:700,max:100})}
+  oval(c,150,20,8,8,'#e08a2c');for(const [i,k] of ['#3a4f9a','#c8152f','#2f7f6a'].entries())wave(c,150,33+i*3,20,k);text(c,'SPAIN',150,50,7,'#231c16',{weight:800});text(c,'EXPO OSAKA 2025',150,55,3,'#231c16')
+  body(c);c.save();c.translate(150,398);c.rotate(-.05);text(c,'etxolamar',0,0,16,'#231c16',{font:'"Snell Roundhand","Brush Script MT",cursive',weight:500});c.restore()
+ })
+ const ink='#2a2116',row=(c,x,y,es,jp,price,end,s=8.6)=>{L(c,es,x,y,s,ink,{weight:800,max:end-x-24});if(jp)L(c,jp,x,y+7.6,5.4,ink,{font:JP,weight:500,max:end-x-22});if(price)text(c,price,end,y+1,s,ink,{align:'right',weight:800})}
+ sheet('menuCourse',[[0,['MENÚ','ESPAÑOL']],[1,['19 PINCHOS','& TAPAS','ESPECIAL']]],c=>{
+  text(c,'前菜とメインが',84,106,11,ink,{font:JP,weight:700});text(c,'選べるコース',84,120,11,ink,{font:JP,weight:700})
+  for(const [t,y,s,j] of [['pinchos',142,11],['おつきだしのピンチョス',152,6,1],['primer plato',174,11],['前菜',184,6,1],['segundo plato',272,11],['メイン',282,6,1],['3850',386,12]])text(c,t,84,y,s,ink,{font:j?JP:LATIN,weight:j?600:800})
+  c.strokeStyle=ink;c.lineWidth=1;c.strokeRect(30,190,110,66);c.strokeRect(30,288,110,80)
+  for(const [t,j,y] of [['A) ensalada mixta','ミックスサラダ',206],['B) alubias blancas con chorizo','白いんげん豆とチョリソの煮込み',234],['A) solomillo de cerdo al whisky','豚フィレ肉のウイスキー風味',306],['B) pollo a la vasca','鶏肉のバスク風煮込み',340]]){text(c,t,85,y,7.6,ink,{weight:800,max:104});text(c,j,85,y+9,5.2,ink,{font:JP,weight:500,max:104})}
+  for(const [t,y,s] of [['スペイン',104,7.5],['17自治州・2自治都市の',117,8.6],['ピンチョス、タパスが',131,8.6],['食べれるコース',143,8.6]])text(c,t,216,y,s,ink,{font:JP,weight:700,max:112});text(c,'5500',216,166,12,ink,{weight:800})
+ })
+ sheet('menuCarta',[[0,['A LA CARTA'],'アラカルト'],[1,['POSTRES'],'デザート']],c=>{
+  row(c,28,128,'pinchos variados','ピンチョス盛り合わせ','1760',156);row(c,28,158,'embutidos variados','イベリコ豚生ハム、サラミの盛り合わせ','2200',156);row(c,28,190,'patatas bravas','ポテトフライとブラバソース','1210',156);row(c,28,220,'aceitunas','スペインのオリーブ','770',156)
+  row(c,172,128,'tarta de queso','チーズケーキ','880',274);L(c,'churros con',172,158,8.6,ink,{weight:800});row(c,172,168,'chocolate','チュロスとチョコレートソース','880',274)
+ })
+ sheet('menuDrinks',[[0,['BEBIDAS'],'お飲み物'],[1,['CAFÉ'],'コーヒー・お茶']],c=>{
+  [['cerveza “Mahou”','スペイン産生ビール“マオウ”','990',104],['sangria','サングリア','880',142],['sangria de sidra','シードルのサングリア','880',161],['sangria sin alcohol','ノンアルコールサングリア','880',180],['vermut“Biermu” blanco/rojo','スペイン産ベルモット“ビエルム”','880',199],['gin tonic','スペイン産ジントニック','1650',218],['scotch whisky “X by Glenmorangie”','スコッチウイスキー“グレンモーレンジー”','1100',237],['agua mineral con gas 750ml','ミネラルウォーター　ガス入り','1100',256],['agua mineral sin gas 500ml','ミネラルウォーター　ガスなし','660',275],['zumo de naranja','オレンジジュース','660',312],['Té oolong','ウーロン茶','660',331],['cola','コーラ','660',350],['ginger ale','ジンジャーエール','660',369]].forEach(([a,j,n,y])=>row(c,26,y,a,j,n,166,8))
+  ;[['café solo','エスプレッソ','440'],['café cortado','コルタード','550'],['café con leche','カフェオレ','660'],['café americano','アメリカーノ','660'],['café con hielo','スペイン風アイスコーヒー','660'],['té','紅茶','660'],['manzanilla','カモミール','660'],['poleo menta','ミントティ','660']].forEach(([a,j,n],i)=>row(c,184,104+i*19,a,j,n,276,8))
+ })
+ sheet('menuWine',[[0,['VINOS'],'ワイン']],c=>{
+  for(const [t,j,y] of [['Sparkling Wine','スパークリングワイン',92],['White Wine & Orange Wine','白ワイン &　オレンジワイン',164],['Rosé Wine & Red Wine','ロゼワイン &　赤ワイン',272]]){text(c,t,150,y,9.6,ink,{weight:800});text(c,j,150,y+7,4.8,ink,{font:JP,weight:500})}
+  // 銘柄は手書きの貼り重ねで読めない行がある。読めた2行と値段だけを文字にする。
+  ;[['Raventós Blanc de Blancs 2022','ラヴェントス　ブランドブラン',1210,7700,112],['Emendis “Cabról” nv','カブロ',990,6600,136],['','',990,5940,184],['','',1100,6600,204],['','',1650,9900,224],['','',1430,8250,244],['','',1320,7920,292],['','',990,5940,310],['','',1100,6600,328],['','',1650,9900,346],['','',1760,10560,364]].forEach(([a,j,m,n,y])=>{if(a){L(c,a,60,y,7,ink,{weight:700,max:124});L(c,j,60,y+7,4.8,ink,{font:JP,weight:500})}else density(c,60,y-5,112,2,7,'rgba(42,33,22,.62)');L(c,'Copa',200,y,6.6,ink,{weight:700});text(c,String(m),252,y,7.4,ink,{align:'right',weight:800});L(c,'Botella',200,y+8,6.6,ink,{weight:700});text(c,String(n),252,y+8,7.4,ink,{align:'right',weight:800})})
+ })
+ add('menuNote',300,50,c=>{rect(c,0,0,300,50,'#efcf62');text(c,'テイクアウトはできません。',150,20,13,'#33291c',{font:JP,weight:500});text(c,'おつまみ、お食事はレストランへ！',150,40,13,'#33291c',{font:JP,weight:500,max:284})})
+ // テラスの丸い吊り案内。絵記号は、青い器と黄の縦線の形まで読み取れた。
+ add('terraceSign',200,200,c=>{oval(c,100,100,99,99,'#efeadd');fill(c,[[70,52],[82,52],[86,76],[96,92],[106,90],[116,72],[118,52],[128,52],[126,80],[114,100],[100,106],[84,100],[72,78]],'#2f6db0');stroke(c,[[100,16],[96,30],[96,60],[100,84]],'#e0b04a',7);text(c,'テラスカフェ',100,134,15,'#2c2a28',{font:JP,weight:600});text(c,'TERRACE BAR',100,152,12,'#2c2a28',{weight:800})})
 }
 function turbineLines(c,x,y){
  rough(c,130,196,470,'#a6cfea')

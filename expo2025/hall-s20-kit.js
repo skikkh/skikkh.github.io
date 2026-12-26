@@ -3,7 +3,7 @@ import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {at,smooth,along,inside,F1} from './hall-s20-plan.js'
 
-export const K={plain:0,oak:1,plank:2,veneer:3,wicker:4,hammer:5,mirror:6,steel:7,glow:8,cloth:9,season:10,resin:11,birch:12,satin:13,globe:14,twig:15}
+export const K={plain:0,oak:1,plank:2,veneer:3,wicker:4,hammer:5,mirror:6,steel:7,glow:8,cloth:9,season:10,resin:11,birch:12,satin:13,globe:14,twig:15,glaze:16}
 const noise=`
  float h21(vec2 p){vec3 h=fract(vec3(p.xyx)*vec3(.1031,.103,.0973));h+=dot(h,h.yzx+33.33);return fract((h.x+h.y)*h.z);}
  float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
@@ -117,6 +117,21 @@ export function solidMaterial(light){
     // 色ガラスの球。内側の電球が上寄りに透ける。
     float bulb=smoothstep(.955,.985,dot(n,normalize(v+vec3(0.,.2,0.))));
     c=c*(.79+.26*nv+.09*n.y)+bulb*vec3(.34,.27,.2)+pow(clamp(dot(reflect(-v,n),normalize(vec3(.3,1.,.2))),0.,1.),60.)*.3;
+   }else if(k==16){
+    // 陶器の絵付け。0 藍地に白点、1 白地に藍点、2 白地に小花。Uは周方向の目数と縁沿いの長さ(m)。
+    int kind=int(kindOf.y+.5);
+    float size=kind==2?.026:.0115;
+    vec2 q=vec2(kind==2?U.x*.44:U.x,U.y/size),f=fract(q)-.5;
+    float seed=h21(floor(q)+3.7),aa=length(fw*vec2(kind==2?.44:1.,1./size)),close=1.-smoothstep(.2,.7,aa);
+    vec3 navy=vec3(.05,.08,.25),milk=vec3(.9,.885,.84),ink=kind==0?milk:navy;
+    float r=kind==0?.185:.22;
+    if(kind==2){
+     r=(.2+.17*seed)*(.78+.22*cos(5.*atan(f.y,f.x+.0001)));
+     ink=seed>.62?vec3(.72,.12,.1):seed>.2?navy:vec3(.42,.5,.55);
+    }
+    float soft=min(aa,.2),mark=mix(kind==2?.2:.11,1.-smoothstep(r-.03-soft*.5,r+.03+soft*.5,length(f)),close);
+    c=mix(kind==0?navy:milk,ink,mark)*col;
+    c=c*L*(.78+.26*smoothstep(-1.,1.,n.y))+rim*.2*L+pow(clamp(dot(reflect(-v,n),normalize(vec3(.25,1.,.15))),0.,1.),34.)*.3*L;
    }else if(k==15)c*=L*(.7+.6*h21(floor(P.xz*90.)+floor(P.y*70.)));
    else{c*=.985+.03*vn(P.xz*17.+P.yy*13.);c*=L;}
    gl_FragColor=vec4(haze(c,P),1.);

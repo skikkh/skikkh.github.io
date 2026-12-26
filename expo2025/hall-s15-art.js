@@ -7,7 +7,12 @@ export const print={
  rain:[1130,240,760,130],sieve:[0,424,1000,330],fear:[1130,376,700,130],
  water:[0,760,520,620],land:[530,760,420,560],human:[960,760,420,190],
  links:[1400,760,640,300],exit:[960,960,300,150],
- cinema:[0,1390,2048,650]
+ // 売店と喫茶。品書きは縦長の板を左へ90度倒して収める。
+ menu:[0,1392,1900,650],
+ store:[1010,512,270,236],cafe:[1290,512,270,236],oman:[1568,512,480,236],
+ stamp:[960,1122,260,72],open:[1228,1122,170,92],push:[1406,1122,70,70],notice:[960,1206,262,122],bin:[1482,1122,150,130],
+ candy:[1640,1122,128,96],post:[1776,1122,128,96],badge:[1912,1122,128,96],
+ pouch:[1640,1226,128,96],mochi:[1776,1226,128,96],date:[1912,1226,128,96]
 }
 const sans='"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif'
 const arabic='"Geeza Pro","Noto Naskh Arabic","Segoe UI",Arial,sans-serif'
@@ -57,7 +62,101 @@ export function lettering(scale=1){
  line(20,[1046,1014],[1030,1050])
  line(12,[1044,1016],[1076,1034],[1094,1022]);line(12,[1040,1016],[1012,1024],[1000,1044])
  line(13,[1032,1050],[1062,1068],[1058,1094]);line(13,[1028,1050],[1016,1078],[988,1082])
+ shopSigns(c,text)
  return canvas
+}
+// 売店と喫茶の表示。会期中の写真で判読できた文字だけを収める。
+function shopSigns(c,text){
+ const gold='#7d5f22',crimson='#c1121f',ink='#17171a'
+ const shape=(fill,p,close=true)=>{c.beginPath();p.forEach((a,i)=>a.length===4?c.quadraticCurveTo(...a):i?c.lineTo(...a):c.moveTo(...a));if(close)c.closePath();c.fillStyle=fill;c.fill()}
+ const curve=(w,p,col=gold)=>{c.beginPath();p.forEach((a,i)=>a.length===4?c.quadraticCurveTo(...a):i?c.lineTo(...a):c.moveTo(...a));c.lineWidth=w;c.strokeStyle=col;c.stroke()}
+ const disc=(fill,x,y,a,b=a,r=0)=>{c.beginPath();c.ellipse(x,y,a,b,r,0,7);c.fillStyle=fill;c.fill()}
+ // 館の印。左は弧で欠けた三角、右は四角。
+ const mark=(x,y,s,fill)=>{shape(fill,[[x,y+s],[x+s*.86,y+s*.86,x+s*.9,y],[x+s,y],[x+s,y+s]]);shape(fill,[[x+s*1.13,y],[x+s*2.05,y],[x+s*2.05,y+s],[x+s*1.13,y+s]])}
+ // 玄関の奥の壁。売店は右揃え、喫茶は左揃えで、下線の外側の端が弧を描いて立つ。
+ c.fillStyle='#fff'
+ text('المتجر',1272,572,170,66,'right',arabic,'700')
+ text('売店',1272,672,120,48,'right');text('Retail Store',1272,724,196,38,'right')
+ text('المقهى',1298,572,170,66,'left',arabic,'700')
+ text('カフェ',1298,672,130,46);text('Café',1298,724,90,40)
+ shape('#fff',[[1012,609],[1040,606,1042,566],[1051,566],[1051,601],[1272,601],[1272,609]])
+ shape('#fff',[[1558,609],[1530,606,1528,566],[1519,566],[1519,601],[1298,601],[1298,609]])
+ // 喫茶の奥の金属板。環と印、三行の文字。
+ c.beginPath();c.arc(1686,628,108,2.9,6.24);c.lineWidth=5;c.strokeStyle='#fff';c.stroke()
+ shape('#fff',[[1692,738],[1730,732,1734,662],[1746,662],[1746,738]])
+ text('EXPO',1758,682,62,27);text('2025',1758,711,62,27);text('OSAKA',1758,739,62,27)
+ text('SULTANATE OF',1828,682,214,31);text('OMAN',1828,739,214,68,'left',sans,'700')
+ text('STAMP',966,1183,248,74,'left',sans,'700')
+ // 戸口の札。木の板の OPEN と、白い押し板。
+ c.fillStyle='#d8b07c';c.fillRect(1228,1122,170,92);c.fillStyle='#8d2f17'
+ text('OPEN',1313,1185,142,50,'center','"Rockwell","Courier New",serif','700')
+ c.fillStyle='#f3f1ec';c.fillRect(1406,1122,70,70);c.fillStyle=ink
+ text('押す',1441,1155,46,22,'center');text('PUSH',1441,1180,42,15,'center')
+ // 受渡し口の案内。二行目の英文は写真で判読できず、入れていない。
+ c.fillStyle='#fbdde2'
+ text('こちらは',962,1244,54,15);text('受け渡し口',1018,1246,150,31,'left',sans,'700');text('です。',1171,1244,48,15)
+ text('ご注文は店内でお願い致します。',962,1296,256,18);text('Please Order Inside',962,1320,140,13)
+ // 折戸の下のごみ捨て禁止の図。
+ c.fillStyle='#f6f3f1';c.fillRect(1482,1122,150,130)
+ c.fillStyle=ink;disc(ink,1562,1149,6);curve(9,[[1561,1159],[1561,1180]],ink);curve(5,[[1560,1163],[1546,1172]],ink);curve(4,[[1530,1176],[1534,1198],[1547,1198],[1551,1176]],ink)
+ curve(5,[[1558,1180],[1556,1199]],ink);curve(5,[[1564,1180],[1567,1199]],ink)
+ c.beginPath();c.arc(1556,1172,37,0,7);c.lineWidth=6;c.strokeStyle='#d3202a';c.stroke();curve(6,[[1530,1146],[1582,1198]],'#d3202a')
+ // 値札。金の縁取りは角の飾りだけを簡略にする。
+ const card=(key,...rows)=>{
+  const [x,y,w,h]=print[key]
+  c.fillStyle='#f4e9e6';c.fillRect(x,y,w,h)
+  for(const [a,b,i,j]of [[x+5,y+5,1,1],[x+w-5,y+5,-1,1],[x+5,y+h-5,1,-1],[x+w-5,y+h-5,-1,-1]])curve(2,[[a,b+j*20],[a,b],[a+i*26,b]],'#cda349')
+  for(const [t,v,size,col=ink]of rows){c.fillStyle=col;text(t,x+w/2,y+v,w-16,size,'center','"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif','600')}
+ }
+ card('candy',['Frankincense Candy',26,14,'#a83a3a'],['Handy Pack',50,14,'#a83a3a'],['¥1,200',80,20])
+ card('post',['オマーンパビリオン限定',26,12,'#c0392b'],['POST CARD',53,17],['¥200',82,20])
+ card('badge',['オマーンパビリオン限定',24,12,'#c0392b'],['缶バッジ',44,15],['Tin Badge',61,13],['¥500',85,20])
+ card('pouch',['Luban Hojari Medium',28,13,'#34508a'],['Handcrafted Pouch',46,13,'#34508a'],['¥35,700',80,17])
+ card('mochi',['ハルワ餅',34,20],['¥650',62,20])
+ card('date',['デーツのケーキ',28,13],['ラズィーズ ルブ タマル',50,14],['¥650',80,18])
+ // 品書き。x は板の左から、y は上から。板は 650×1900。
+ c.save();c.translate(0,2042);c.rotate(-Math.PI/2)
+ shape('#eceaf0',[[0,14],[0,0,14,0],[636,0],[650,0,650,14],[650,806],[600,848,566,902],[528,960,522,1118],[522,1190,560,1300],[602,1410,602,1540],[602,1680,560,1770],[500,1880,356,1900],[24,1900],[0,1900,0,1876]])
+ mark(26,34,27,crimson)
+ c.fillStyle=crimson;text('SULTANATE OF',26,76,58,10);text('OMAN',26,98,58,23,'left',sans,'700');text('EXPO 2025 OSAKA',26,108,58,7)
+ c.fillStyle=gold;text('café menu',106,84,306,56,'left',sans,'700')
+ shape(gold,[[30,146],[50,122],[412,122],[412,170],[50,170]])
+ c.fillStyle='#fff';text('ご注文は店内にて。',54,155,158,20);text('Please Order Inside',218,155,184,19)
+ const head=(t,y)=>{c.fillStyle=ink;text(t,26,y,200,33,'left',sans,'700');curve(1.6,[[24,y+17],[408,y+17]],'#b59b5c')}
+ const item=(y,ja,en,price,at,...notes)=>{
+  c.fillStyle=ink;text(ja,26,y,250,17);text(en,26,y+22,230,15)
+  for(const [t,v]of price)text(t,404,y+at+v,86,23,'right')
+  notes.forEach((t,i)=>text(t,26,y+50+16*i,372,11,'left',sans,'400'))
+ }
+ const best=(x,y)=>{disc(crimson,x,y,26,14);c.fillStyle='#fff';text('おすすめ品',x,y+4,42,10,'center')}
+ const small=(t,y)=>{c.fillStyle=ink;text(t,312,y,62,13,'right')}
+ head('Coffee',238)
+ item(294,'カフワ（オマーン・コーヒー）','KAHWA (Omani Coffee)',[['¥750',0],['¥800',24]],-14,'カルダモンやクローブのスパイスの香りが広がる','個性的な味わいのコーヒー。');small('Hot',281);small('Iced',305);best(250,264)
+ item(401,'オマーン・ルヴァン・ラテ','Omani Luban Latte',[['¥900',0]],3,'コーヒーにオマーン産のフランキンセンスが香るラテ。');small('Hot/Iced',404)
+ item(497,'オマーン・デーツ・ラテ','Omani Dates Latte',[['¥900',0]],3,'コーヒーにオマーンで愛されている','デーツシロップが入ったラテ。');small('Hot/Iced',500)
+ head('Tea',634)
+ item(690,'オマーン・ルヴァン・アイスティー','Omani Luban Iced Tea',[['¥850',0]],0,'オマーン産フランキンセンスの爽やかな香りに癒される味わいが','特徴のアイスティー。')
+ head('Others',826)
+ item(878,'ローズ・ヨーグルト・スムージー','Rose Yogurt Smoothie',[['¥850',0]],2)
+ item(958,'ローズソフトクリーム','Rose Soft Ice Cream',[['¥800',0]],4)
+ item(1041,'ザクロジュース','Pomegranate Juice',[['¥750',0]],6)
+ head('Sweets',1144)
+ item(1194,'ハルワ餅','Halwa Mochi',[['¥650',0]],36,'オマーンの伝統的なデザート「ハルワ」をお餅で包んだ大福餅。','Traditional Omani dessert "Halwa" wrapped in soft mochi rice cake.');best(160,1211)
+ item(1302,'ハルワ タマル タリーヤ','Dates Soft Cookie',[['¥650',0]],14,'砂糖不使用。デーツの自然な甘みと贅沢なカシューナッツ入りの','ソフト焼き菓子。','Soft baked treat made without sugar,','using the natural sweetness of dates and topped with rich','cashew nuts.')
+ item(1444,'ラズィーズ ルブ タマル','Dates Cake',[['¥650',0]],36,'カルダモンとシナモンの香りが広がる、デーツの風味豊かなケーキ。','Dates cake with the aromatic flavors of cardamom and cinnamon.')
+ item(1552,'ラズィーズ ルブ ティーン','Fig Cake',[['¥650',0]],36,'甘酸っぱくてジューシーなイチジクを使ったケーキ。','Sweet and tangy fig cake.')
+ // 焼き菓子の図。写真を写さず、形と配色だけを描く。
+ for(const [x,y,a]of [[74,1680,40],[118,1722,46]]){disc('#6b4128',x,y,a*1.1,a*.9,.4);disc('#2b1a18',x,y,a*.32,a*.24,.3);for(const q of [.6,2.6,4.6])curve(6,[[x+a*.55*Math.cos(q-.4),y+a*.5*Math.sin(q-.4)],[x+a*.86*Math.cos(q),y+a*.72*Math.sin(q),x+a*.55*Math.cos(q+.5),y+a*.5*Math.sin(q+.5)]],'#cf9f5f')}
+ shape('#51301f',[[258,1734],[274,1790],[320,1806,366,1790],[384,1734]]);disc('#744528',321,1732,64,34);disc('#2b1a18',321,1728,18,11);for(const q of [-36,34])curve(6,[[321+q,1722],[321+q*1.25,1734,321+q,1744]],'#cf9f5f')
+ c.fillStyle=ink;text('ハルワ タマル タリーヤ',98,1796,150,13,'center');text('Dates Soft Cookie',98,1814,130,12,'center');text('ラズィーズ ルブ タマル',321,1832,150,13,'center');text('Dates Cake',321,1850,90,12,'center')
+ // 湯気の立つ器と、注ぎ口の長いポット。
+ curve(5,[[520,70],[506,62,509,52],[522,46,520,30],[523,8]]);curve(5,[[530,70],[544,62,541,52],[528,46,530,30],[527,8]])
+ curve(5,[[492,82],[525,64,558,82],[556,104],[592,150,566,190],[528,218,484,190],[458,150,494,104],[492,82]]);curve(4,[[492,84],[525,98,558,84]])
+ curve(5,[[492,130],[486,92,424,96]]);curve(4,[[484,146],[474,106,424,96]]);curve(6,[[560,98],[604,68,612,104],[606,140,574,146]]);curve(4,[[506,172],[500,142,526,146],[546,152,530,172],[518,186,548,186]])
+ for(const [x,y,a]of [[424,218,20],[472,240,24]]){curve(4,[[x-a,y],[x,y+9,x+a,y],[x+a*.7,y+a*1.7],[x,y+a*2,x-a*.62,y+a*1.7],[x-a,y]]);curve(3,[[x-a,y],[x,y-9,x+a,y]])}
+ curve(3,[[418,200],[404,184,420,172],[434,160,424,146]]);curve(3,[[430,200],[420,186,432,174]])
+ c.save();c.translate(446,360);c.rotate(Math.PI/2);c.fillStyle=crimson;text('café',0,0,410,176,'left',sans,'700');c.restore()
+ c.restore()
 }
 // 刻線ガラス。南端（鏡の際）を0とし、北へ14列。1列256、下段478・上段432。
 export const etch={columns:14,width:3584,height:910,split:432}

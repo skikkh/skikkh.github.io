@@ -23,7 +23,7 @@ export function tech(b,g,fine){
  const eye=Array.from({length:44},(_,i)=>{const t=(92+288*i/43)*Math.PI/180;return [28.86+8.5*Math.cos(t),12.33-5.25*Math.sin(t)]})
  b.poly([...region2.slice(0,4),...eye,...region2.slice(5)],[],5.11,0x101116,PAINT)
  // 湾曲した映像壁
- b.strip(techWall,0,5.1,0,PAINT,0x343a52);b.strip(techWall,0,.09,0,PAINT,0x0d0f16)
+ b.strip(techWall,0,5.1,0,PAINT,0x343a52);b.strip(techWall.map(([u,v],i)=>{const a=techWall[Math.max(0,i-1)],c=techWall[Math.min(techWall.length-1,i+1)],l=Math.hypot(c[0]-a[0],c[1]-a[1]);return [u+(c[1]-a[1])/l*.014,v-(c[0]-a[0])/l*.014]}),0,.09,0,PAINT,0x0d0f16)
  const near=v=>{let i=1;while(i<techWall.length-1&&techWall[i][1]<v)i++;const [a,p]=techWall[i-1],[c,q]=techWall[i],f=(v-p)/(q-p),l=Math.hypot(c-a,q-p);return [a+(c-a)*f,v,(q-p)/l,-(c-a)/l]}
  portraits.forEach((v,i)=>{
   const [u,z,x,y]=near(v),w=.47,t=[-y,x],o=.05,p=s=>[u+x*o+t[0]*s,0,z+y*o+t[1]*s]
@@ -31,6 +31,14 @@ export function tech(b,g,fine){
   b.quad(lift(back(w+.05),.72),lift(back(-w-.05),.72),lift(back(-w-.05),2.62),lift(back(w+.05),2.62),0x0b0c11)
   b.sign(lift(p(w),.77),lift(p(-w),.77),1.8,crop('stem',(4-i)/5+.006,.004,.188,.992),SCREEN)
  })
+ // 二枚の縦型画面の間の解説。濃い紫の帯が壁に沿い、左端に籠目が入る。帯は床から0.76〜1.95m、文と挿絵は1.13〜1.59m。
+ {const on=(v,o)=>{const [u,z,x,y]=near(v);return [u+x*o,z+y*o]},from=13.62,to=10.93,n=11,at=(i,h,o)=>{const [u,v]=on(from+(to-from)*i/n,o);return [u,h,v]},ids=Array.from({length:n+1},(_,i)=>i)
+  b.loft(ids.map(i=>at(i,.76,.022)),ids.map(i=>at(i,1.95,.022)),0x3b3350)
+  const run=[[13.1,0]];for(let v=13.1;run.at(-1)[1]<2.25&&v>10.95;){const p=on(v,.03),q=on(v-.05,.03);v-=.05;run.push([v,run.at(-1)[1]+Math.hypot(q[0]-p[0],q[1]-p[1])])}
+  const all=run.at(-1)[1],high=all*.457/2.25,find=s=>{let i=1;while(i<run.length-1&&run[i][1]<s)i++;const [a,p]=run[i-1],[c,q]=run[i];return a+(c-a)*(s-p)/(q-p)}
+  for(let i=0;i<8;i++){const p=on(find(all*i/8),.03),q=on(find(all*(i+1)/8),.03);b.sign([p[0],1.13,p[1]],[q[0],1.13,q[1]],high,crop('pillars',i/8,0,1/8,1))}
+  // 籠目。二方向の斜めの線を帯の左端だけに引く。
+  for(let k=-2;k<5;k++)for(const s of [1,-1]){const line=[];for(let j=0;j<=6;j++){const f=j/6,v=13.6-(k*.13+(s>0?f:1-f)*.3);if(v>13.61||v<13.22+.1*(1-f))continue;const p=on(v,.028);line.push([p[0],.78+1.15*f,p[1]])}if(line.length>1)b.pipe(line,.0065,0x7470c0,PAINT,3)}}
  bars.forEach(([u,v],i)=>{const h=i===6?3.45:4.3;b.box(u,.02,v,.075,h,.075,0x9fcfff,LAMP);b.box(u,.02,v,.11,h+.02,.05,0x3a4160,PAINT)})
  for(const f of fins)b.wall([...f,0x7c8494,METAL])
  // 南壁。州・企業の三段の小画面、その下の籠目。

@@ -3,7 +3,7 @@ import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {CX,CZ,TURN,RAD} from './hall-p38-plan.js'
 
-export const KIND={plain:0,floor:1,clt:2,metal:3,lamp:4,post:5,deck:6,wall:7,dark:8,uranium:9,ice:10,resin:11,corrugated:12,tread:13}
+export const KIND={plain:0,floor:1,clt:2,metal:3,lamp:4,post:5,deck:6,wall:7,dark:8,uranium:9,ice:10,resin:11,corrugated:12,tread:13,dots:14}
 export function batch(){
  const pos=[],nor=[],tint=[],uv=[],ix=[]
  const v3=new T.Vector3(),w3=new T.Vector3()
@@ -159,6 +159,13 @@ export function solidMaterial(light,offset=0){
    c*=1.-.24*(1.-smoothstep(.0,.05+px*4.,min(x,1.-x)));shine=.1;
   }else if(kind==13){
    c*=.96+.05*noise38(P.xz*18.);
+  }else if(kind==14){
+   // 出口階段の外側の壁。小さな濃灰の点が、斜めの群れになって途切れながら続く。
+   vec2 g=vec2(turn*r,P.y)/.058;g.x+=.5*mod(floor(g.y),2.);
+   float flock=smoothstep(.42,.60,noise38(vec2(turn*r*.85+P.y*.7,P.y*.55-turn*r*.35)));
+   float spot=1.-smoothstep(.20,.20+px*17.+.03,length((fract(g)-.5)*vec2(1.,.72)));
+   c*=1.-.74*spot*flock*(1.-smoothstep(.012,.04,px));
+   c*=1.-.09*flock*smoothstep(.012,.04,px);
   }else if(kind==3)shine=.3;
   // 昼は外周のガラスからの柔らかい光、夜は梁ごとの線灯。
   float toward=dot(n.xz,out38);
@@ -234,6 +241,8 @@ export function clearMaterial(light){
    float a=max(line.x,line.y)*min(1.,.03/max(max(w.x,w.y),.01)+.25);
    c=vec4(col*mix(.8,.5,on),a);
   }else if(kind<3.5)c=vec4(mix(vec3(.95,.97,.98),vec3(.96,.88,.76),on),.20+.62*edge);
+  // 天窓は、屋上から見ると緑がかった反射、ホールから見上げると空が透ける。
+  else if(cameraPosition.y<P.y)c=vec4(mix(vec3(.80,.90,.90),vec3(.10,.13,.17),on),.16+.4*edge);
   else c=vec4(mix(vec3(.24,.44,.43),vec3(.12,.19,.20),on)+atmosphere(reflect(-v,n))*(.12+.4*edge),.80);
   gl_FragColor=vec4(haze(c.rgb,P),c.a);
  }`})

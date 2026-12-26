@@ -4,9 +4,9 @@ import {builder,seeded,mix,unit} from './hall-p22-form.js'
 import {paperCut} from './hall-p22-cut.js'
 import {looks} from './hall-p22-look.js'
 import {printSheet,cells} from './hall-p22-print.js'
-import {displays} from './hall-p22-stand.js'
+import {displays,shopFittings} from './hall-p22-stand.js'
 import {hallPosition,hallTurn,hallFloor,toHall,FLOOR,AXIS,TUBE,rooms,tubes,along,art,artSmall,tags,island,poolRail,outerRail,stubRail,pool,hoops,lamps,discs,
-  consoleArc,projection,picture,swings,stamp,shelves,counter,shopWindow,screenPanel} from './hall-p22-plan.js'
+  consoleArc,projection,picture,swings,stamp,shopWindow} from './hall-p22-plan.js'
 const {PI,cos,sin,hypot,sqrt,asin,atan2,max,min,abs}=Math
 
 const steel=[.93,.91,.84],darkSteel=[.055,.057,.063],black=[.035,.034,.036],cream=[.93,.90,.80]
@@ -41,6 +41,7 @@ function borders(key){
     else f.push(outside(o))
   }
   for(const o of passes[key])f.push(hole(o))
+  if(key==='shop')f.push(p=>{const [q,d]=shopWindow.from(p);return d>0?q-shopWindow.film-.02:1})
   return f
 }
 
@@ -97,14 +98,38 @@ function frame(b,key,fns,mobile){
       const gap=max(6,Math.round(1.3/(2*PI*r/120)))
       for(let i=gap;i<l.length-3;i+=gap){
         const d=l[i+1].map((v,k)=>v-l[i][k])
-        for(const t of [0,.42])b.tube([l[i].map((v,k)=>v+d[k]*t),l[i].map((v,k)=>v+d[k]*(t+.16))],.092,8)
+        if(bright)joint(b,l[i],unit(d),n,mobile)
+        else for(const t of [0,.42])b.tube([l[i].map((v,k)=>v+d[k]*t),l[i].map((v,k)=>v+d[k]*(t+.16))],.092,8)
       }
     })
   }
   // 膜の根元を回る管
   const y=.2,q=sqrt(r*r-(y-c[1])**2)-.1,p=[]
   for(let i=0;i<=120;i++){const a=2*PI*i/120;p.push([c[0]+q*cos(a),y,c[2]+q*sin(a)])}
-  runs(p,keep,l=>b.tube(l,.055,8))
+  runs(p,keep,l=>{
+    b.tube(l,.055,8)
+    // 明るい部屋では、根元の管を短い板で床の枠へ留める
+    if(bright)for(let i=3;i<l.length-1;i+=mobile?6:4){const a=atan2(l[i][2]-c[2],l[i][0]-c[0]);b.box([l[i][0]+.02*cos(a),y-.062,l[i][2]+.02*sin(a)],[.066,.012,.055],a);b.box([l[i][0]+.075*cos(a),y-.02,l[i][2]+.075*sin(a)],[.007,.045,.055],a)}
+  })
+}
+// 2枚の円板を4枚の板で隔て、暗いボルトで締める継手
+function joint(b,p,d,axis,mobile,size=1){
+  const u=unit(axis),w=[d[1]*u[2]-d[2]*u[1],d[2]*u[0]-d[0]*u[2],d[0]*u[1]-d[1]*u[0]],at=(s,q,a)=>p.map((v,k)=>v+(d[k]*s+(u[k]*cos(a)+w[k]*sin(a))*q)*size)
+  for(const s of [-.105,-.012,.081])b.tube([at(s,0,0),at(s+.024,0,0)],.094*(size<1?.9:1),mobile?7:10)
+  if(mobile)return
+  for(let i=0;i<4;i++){const a=PI/4+PI*i/2;b.poly([at(-.1,.055,a),at(.1,.055,a),at(.1,.092,a),at(-.1,.092,a)])}
+  const [paint,kind,room]=b.current;b.use([.24,.24,.25],4,room)
+  for(let i=0;i<4;i++){const a=PI*i/2;b.tube([at(-.048,.079,a),at(.052,.079,a)],.0095,5)}
+  b.use(paint,kind,room)
+}
+// 白い蛇腹のホース。丸い座金で膜に付き、室内側へ弧を描く。角度は部屋の中心から見た方位と仰角
+function hose(b,key,from,to,bulge,mobile){
+  const {c,r}=rooms[key],R=r-.035,dir=([a,e])=>[cos(e)*cos(a),sin(e),cos(e)*sin(a)],q=[from,to].map(v=>v.map(g=>g*PI/180)),line=[],n=mobile?14:34
+  for(let i=0;i<=n;i++){const t=i/n,d=dir([mix(q[0][0],q[1][0],t),mix(q[0][1],q[1][1],t)]),k=R-bulge*sin(PI*t)**.6;line.push(c.map((v,j)=>v+d[j]*k))}
+  b.use(steel,4,number[key])
+  if(mobile)b.tube(line,.029,6)
+  else for(let i=1;i<=n;i++){const a=line[i-1],e=line[i];b.tube([a,a.map((v,k)=>mix(v,e[k],.5)),e],i%2?.031:.025,7)}
+  for(const v of q){const d=dir(v);b.tube([c.map((o,j)=>o+d[j]*(R+.02)),c.map((o,j)=>o+d[j]*(R+.004))],.058,12);b.poly(Array.from({length:12},(_,i)=>{const e=unit([d[2],0,-d[0]]),f=[d[1]*e[2]-d[2]*e[1],d[2]*e[0]-d[0]*e[2],d[0]*e[1]-d[1]*e[0]],g=2*PI*i/12;return c.map((o,j)=>o+d[j]*(R+.004)+(e[j]*cos(g)+f[j]*sin(g))*.058)}),d.map(o=>-o))}
 }
 
 function floors(b){
@@ -340,6 +365,9 @@ function future(b,prints,mobile){
   for(const a of [k.from,k.to])b.poly([ring(a,k.inner,FLOOR),ring(a,k.outer,FLOOR),ring(a,k.outer,.93),ring(a,k.inner,.80)])
   b.use([1,1,1],17,3)
   for(const f of [.2,.5,.8])b.sheet(8,1,(i,j)=>{const a=mix(k.from,k.to,f+(i-.5)*.2);return [ring(a,mix(k.inner+.045,k.outer-.05,j),.817+.103*j),[-cos(a)*.3,.95,-sin(a)*.3]]})
+  // 左の画面に出る問い。写真で読めた3行だけを置く
+  {const a0=mix(k.from,k.to,.2)-.15/3.92,s=.306,t=[-sin(a0),0,cos(a0)],up=[cos(a0)*cos(s),sin(s),sin(a0)*cos(s)],n=[-cos(a0)*sin(s),cos(s),-sin(a0)*sin(s)]
+  for(let i=0;i<3;i++){const y=.103+.034*(1-i),o=ring(a0,k.inner+.045+y,.817+.103*y/.305).map((v,j)=>v+n[j]*.004);prints.quad('ask'+i,o,t,up,.084,.0171,[1,1,1],n)}}
   // 投影機と灯具を吊る黒い弧
   const o=[4.7,3.52,-4.2],arc=Array.from({length:17},(_,i)=>{const a=-2.75+2.35*i/16;return [o[0]+1.45*cos(a),o[1],o[2]+1.45*sin(a)]})
   b.use([.042,.043,.048],4,3)
@@ -356,21 +384,21 @@ function future(b,prints,mobile){
 }
 
 // ④ 円形画・吊り板・記念印の台
-function joy(b,prints){
+function joy(b,prints,mobile){
   const q=picture,at=(x,y,n=0)=>[q.p[0]+q.t[0]*x+q.n[0]*n,q.y+y,q.p[1]+q.t[1]*x+q.n[1]*n],N=[q.n[0],0,q.n[1]],R=q.r
   const cut=points=>points.map(([x,y])=>at(x,y,.03))
   function shape(color,line,n){
     // 円の内側だけを残す
     let p=line.map(v=>[...v])
     for(let i=0;i<48;i++){const a=2*PI*i/48,m=[cos(a),sin(a)],f=v=>R*.999-v[0]*m[0]-v[1]*m[1],o=[];for(let k=0;k<p.length;k++){const s=p[k],e=p[(k+1)%p.length],g=f(s),h=f(e);if(g>=0)o.push(s);if((g>=0)!==(h>=0)){const t=g/(g-h);o.push([mix(s[0],e[0],t),mix(s[1],e[1],t)])}}p=o;if(p.length<3)return}
-    const w=[];for(const v of p)w.push([v[0],max(FLOOR+.03-q.y,v[1])])
-    b.use(color,0,4)
+    const w=[];for(const v of p)w.push([v[0],max(-q.cut,v[1])])
+    b.use(color,26,4)
     const v2=w.map(v=>new T.Vector2(...v));for(const f of T.ShapeUtils.triangulateShape(v2,[]))b.poly(f.map(i=>at(w[i][0],w[i][1],n)),N)
   }
   // 人物・鳥を除き、山と草原と吊り縄だけを独自の線で簡略にした背景。
   const S=1.45
-  shape([.055,.30,.70],[[-S,-S],[S,-S],[S,S],[-S,S]],.030)
-  shape([.17,.45,.80],[[-S,.42],[S,.36],[S,-S],[-S,-S]],.031)
+  // 空は上ほど濃い。段が目立たない幅で重ねる
+  for(let i=0;i<9;i++){const t=i/8,y=1.05-1.05*t;shape([mix(.045,.24,t),mix(.29,.53,t),mix(.70,.84,t)],[[-S,i?y+.02:S],[S,i?y-.02:S],[S,-S],[-S,-S]],.030+i*.0001)}
   shape([.80,.85,.92],[[-S,-.12],[-1.12,.16],[-.98,.28],[-.87,.24],[-.66,.55],[-.58,.60],[-.47,.47],[-.40,.44],[-.27,.23],[-.13,.17],[0,.02],[.18,.13],[.32,.05],[.52,.17],[.74,-.02],[.94,.09],[S,-.1],[S,-S],[-S,-S]],.032)
   for(const f of [[[-.58,.60],[-.50,.33],[-.60,.13],[-.48,-.12],[-.28,-.22],[-.05,-.1],[-.13,.17],[-.27,.23],[-.40,.44]],[[-.98,.28],[-.93,.05],[-1.02,-.17],[-.80,-.2],[-.75,.05],[-.87,.24]],[[.18,.13],[.20,-.04],[.12,-.2],[.32,-.22],[.32,.05]],[[.94,.09],[.88,-.10],[1.0,-.25],[1.3,-.2],[S,-.1]]])shape([.55,.63,.75],f,.033)
   for(const f of [[[-.66,.55],[-.70,.30],[-.83,.10],[-.76,-.09],[-.66,.08],[-.60,.33]],[[-.27,.23],[-.31,.04],[-.22,-.15],[-.12,.02]],[[.52,.17],[.47,-.02],[.60,-.12],[.66,.02]]])shape([.91,.94,.975],f,.034)
@@ -380,6 +408,8 @@ function joy(b,prints){
   shape([.42,.63,.38],[[-S,-1.08],[-.5,-1.0],[.25,-.82],[.8,-.58],[S,-.40],[S,-S],[-S,-S]],.038)
   shape([.24,.47,.20],[[-S,-1.13],[-.2,-1.1],[.5,-.98],[S,-.72],[S,-S],[-S,-S]],.039)
   for(const [x,y,h] of [[.86,-.46,.42],[1.03,-.40,.50],[.70,-.53,.31]])for(let i=0;i<4;i++)shape([.12+.02*i,.23+.02*i,.19],[[x-.15*h*(1.6-i*.33),y+h*.22*i],[x+.15*h*(1.6-i*.33),y+h*.22*i],[x,y+h*(.22*i+.38)]],.0395+i*.0004)
+  // 絵の下端を受ける白い台
+  b.use(cream,4,4);{const h=(q.y-q.cut-FLOOR)/2,x=sqrt(R*R-q.cut*q.cut)+.05,a=atan2(q.t[1],q.t[0]);b.box([q.p[0]+q.n[0]*.02,FLOOR+h,q.p[1]+q.n[1]*.02],[x,h,.045],a)}
   // 縄と座板は細い立体にし、画面の手前に出す
   b.use([.55,.42,.17],15,4);b.tube([at(.10,-.60,.055),at(.60,1.12,.055)],.013,6);b.tube([at(.32,-.68,.055),at(.80,1.00,.055)],.013,6)
   b.use([.40,.27,.12],14,4);const s=[at(.02,-.60,.06),at(.38,-.71,.06)];b.tube(s,.03,6)
@@ -407,6 +437,8 @@ function joy(b,prints){
       for(let k=0;k<5;k++)b.tube(Array.from({length:12},(_,m)=>{const g=2*PI*m/12;return [a[0]+.026*cos(g),a[1]+.06+k*.019,a[2]+.026*sin(g)]}),.0105,6,true)
     }
   })
+  // 膜の配線を通す蛇腹。つるした板の奥に2本、記念印の台の奥に1本
+  hose(b,'joy',[106,-6],[101,-13],.13,mobile);hose(b,'joy',[96,-11],[86,-17],.10,mobile);hose(b,'joy',[-21,1],[-19,-12],.12,mobile)
   // 記念印の台。丸い天板、案内板、赤い印2個
   const [u,v]=stamp;b.use([.92,.90,.83],4,4)
   b.lathe(u,v,[[.19,FLOOR],[.19,FLOOR+.02],[.028,FLOOR+.03],[.028,1.0],[.24,1.01],[.24,1.035],[0,1.035]],24)
@@ -419,35 +451,31 @@ function joy(b,prints){
   for(const [x,g] of [[-.72,.12],[.72,-.12]])for(let i=0;i<7;i++){const p=at(x-.42,0,1.0+i*.022-g),e=at(x+.42,0,1.0+i*.022+g);b.poly([[p[0],FLOOR+.004,p[2]],[e[0],FLOOR+.004,e[2]],[e[0]+q.n[0]*.011,FLOOR+.004,e[2]+q.n[1]*.011],[p[0]+q.n[0]*.011,FLOOR+.004,p[2]+q.n[1]*.011]],[0,1,0])}
 }
 
-// 売店。平面図の12基の円形棚と会計台、丸窓
-function shop(b){
-  const rnd=seeded(41),white=[.94,.92,.85],goods=[[.62,.06,.07],[.88,.80,.62],[.16,.12,.10],[.83,.63,.30],[.73,.10,.09],[.93,.90,.82]]
-  shelves.forEach(([u,v,r],n)=>{
-    const levels=[.44,.86,1.28,1.68].slice(0,n%3===0?4:3).map((y,i)=>[y+(n%4)*.035,r*[1,.9,.8,.68][i],[(rnd()-.5)*.10,(rnd()-.5)*.10]])
-    b.use(white,0,5);b.lathe(u,v,[[.15,FLOOR],[.15,FLOOR+.012],[.021,FLOOR+.018],[.021,2.02]],14)
-    b.use([1,.95,.80],1,5);b.ball([u,2.10,v],.082,14)
-    for(const [y,q,o] of levels){
-      const x=u+o[0],z=v+o[1]
-      b.use(white,0,5);b.lathe(x,z,[[0,y-.018],[q,y-.018],[q,y],[0,y]],26)
-      const kind=Math.floor(rnd()*4),count=kind===0?6:kind===1?5:9
-      for(let i=0;i<count;i++){
-        const a=2*PI*i/count+n,h=q*.70,p=[x+h*cos(a),y,z+h*sin(a)]
-        if(kind===0){const c=i%2?[.055,.085,.055]:[.45,.055,.075];b.use(c,0,5);b.lathe(p[0],p[2],[[.034,y],[.036,y+.02],[.036,y+.17],[.013,y+.225],[.013,y+.285],[0,y+.285]],10);b.use([.92,.89,.80],0,5);b.lathe(p[0],p[2],[[.0368,y+.06],[.0368,y+.125]],10)}
-        else if(kind===1){b.use(goods[(i+n)%6],0,5);b.box([p[0],y+.052,p[2]],[.065,.052,.045],a);b.use(goods[(i+n+2)%6],0,5);b.box([p[0],y+.106,p[2]],[.066,.003,.012],a)}
-        else if(kind===2){b.use(goods[(i*2+n)%6],0,5);b.lathe(p[0],p[2],[[.031,y],[.031,y+.075],[.026,y+.084],[0,y+.084]],10)}
-        else{b.use(goods[(i+n+1)%6],0,5);b.box([p[0],y+.035,p[2]],[.035,.035,.055],a+rnd())}
-      }
-    }
-  })
-  const {a,b:e,r}=counter,l=hypot(e[0]-a[0],e[1]-a[1]),d=[(e[0]-a[0])/l,(e[1]-a[1])/l],w=[-d[1],d[0]],o=[]
-  for(const [p,q0] of [[a,PI/2],[e,-PI/2]])for(let i=0;i<=10;i++){const q=q0+PI*i/10,m=[d[0]*cos(q)+w[0]*sin(q),d[1]*cos(q)+w[1]*sin(q)];o.push([p[0]+r*m[0],p[1]+r*m[1],...m])}
-  b.use(white,0,5);b.sheet(o.length,1,(i,j)=>{const q=o[Math.round(i*o.length)%o.length];return [[q[0],mix(FLOOR,.98,j),q[1]],[q[2],0,q[3]]]});b.poly(o.map(q=>[q[0],.98,q[1]]).reverse(),[0,1,0])
-  // 前面の丸窓。既設の外装は開いていないため、明るい膜の円として室内側だけ示す。
-  const s=rooms.shop,k=shopWindow,n=unit([cos(k.a),.16,sin(k.a)]),t=unit([-n[2],0,n[0]]),up=[n[1]*t[2],n[2]*t[0]-n[0]*t[2],-n[1]*t[0]],c0=n.map((v,i)=>s.c[i]+v*(s.r-.30))
-  const ring=(R,m=40)=>Array.from({length:m},(_,i)=>{const q=2*PI*i/m;return c0.map((v,j)=>v+(t[j]*cos(q)+up[j]*sin(q))*R)})
-  b.use(steel,4,5);b.tube(ring(k.r),.062,8,true)
-  b.use([.93,.95,.93],0,5);const q=ring(k.r-.02);b.poly(q.map(p=>p.map((v,j)=>v+n[j]*.02)),n.map(v=>-v))
-  b.sheet(40,1,(i,j)=>{const g=2*PI*i,h=k.r+.02,m=t.map((v,z)=>v*cos(g)+up[z]*sin(g));return [c0.map((v,z)=>v+m[z]*h+n[z]*mix(0,.24,j)),m.map(v=>-v)]})
+// 売店の丸窓。外膜と内膜を円く抜き、白い環で受けて、光をにじませる膜を1枚張る。
+// 膜の向こうは会場の実際の屋外で、景色を描いた板は置かない。
+function porthole(b,clear,mobile){
+  const w=shopWindow,m=mobile?36:56,N=w.n,back=N.map(v=>-v)
+  const ring=(d,q,n=m)=>Array.from({length:n},(_,i)=>{const a=2*PI*i/n;return w.at(d,q*cos(a),q*sin(a))})
+  const out=(a,k=0)=>w.t.map((v,i)=>(v*cos(a)+w.up[i]*sin(a))*sqrt(1-k*k)+N[i]*k)
+  const R=rooms.shop.outer,rim=q=>sqrt((R+.058)**2-q*q)
+  // 室内側の太い管と、膜まで続く筒
+  b.use(steel,4,5);b.tube(ring(3.0,w.r+.062),.062,mobile?7:10,true)
+  b.sheet(m,1,(i,j)=>{const a=2*PI*i;return [w.at(mix(3.0,rim(w.film),j),w.film*cos(a),w.film*sin(a)),out(a).map(v=>-v)]})
+  // 内膜の切り口を押さえる平たい環
+  b.sheet(m,1,(i,j)=>{const a=2*PI*i,q=mix(w.film,.90,j);return [w.at(sqrt((R-.145)**2-q*q),q*cos(a),q*sin(a)),back]})
+  // 管の継手と、筒に並ぶ締め具
+  for(let i=0;i<4;i++){const a=PI*(i+.27)/2,q=w.r+.062;joint(b,w.at(3.0,q*cos(a),q*sin(a)),w.t.map((v,k)=>w.up[k]*cos(a)-v*sin(a)),N,mobile,.75)}
+  b.use([.20,.20,.21],4,5)
+  for(let i=0;i<(mobile?20:36);i++){const a=2*PI*(i+.5)/(mobile?20:36),e=out(a);b.tube([w.at(3.115,w.film*cos(a),w.film*sin(a)),w.at(3.115,w.film*cos(a),w.film*sin(a)).map((v,k)=>v-e[k]*.012)],.008,5)}
+  // 屋外側の白い環。外膜の継ぎ目より前へ出し、縁を外膜まで落とす
+  b.use([1,1,1],19,5)
+  b.sheet(m,2,(i,j)=>{const a=2*PI*i,q=mix(w.film,w.edge,j);return [w.at(rim(q),q*cos(a),q*sin(a)),out(a,rim(q)/(R+.058))]})
+  b.sheet(m,1,(i,j)=>{const a=2*PI*i;return [w.at(rim(w.edge)-.085*j,w.edge*cos(a),w.edge*sin(a)),out(a)]})
+  b.use([.30,.31,.32],19,5)
+  for(let i=0;i<(mobile?24:40);i++){const a=2*PI*i/(mobile?24:40),q=.905,p=w.at(rim(q),q*cos(a),q*sin(a));b.tube([p,p.map((v,k)=>v+N[k]*.012)],.0105,6);b.poly(Array.from({length:6},(_,k)=>{const g=2*PI*k/6,o=out(g);return p.map((v,z)=>v+N[z]*.0122+o[z]*.0105)}),N)}
+  // 張った膜。通路側の写真のとおり、外へわずかに膨らむ
+  clear.use([1,1,1],24,5)
+  clear.sheet(m,mobile?5:9,(i,j)=>{const a=2*PI*i,q=(w.film-.004)*j,d=rim(w.film)-.02+.075*(1-j*j),l=hypot(1,.19*j);return [w.at(d,q*cos(a),q*sin(a)),out(a).map((v,k)=>(N[k]+v*.19*j)/l)]})
 }
 
 // 立体の内装を1つの材へ、透ける部材と印刷・光の暈を別々にまとめる。
@@ -466,7 +494,9 @@ export function buildHall(mobile=false){
   const solid=builder(),glow=builder(),clear=builder(),prints=printsBuilder()
   shells(solid,mobile);collars(solid,mobile);floors(solid);passages(solid)
   values(solid,prints,mobile);vision(solid,glow,prints,mobile);future(solid,prints,mobile)
-  displays(solid,clear,prints,mobile);joy(solid,prints);shop(solid)
+  displays(solid,clear,prints,mobile);joy(solid,prints,mobile);shopFittings(solid,mobile);porthole(solid,clear,mobile)
+  // 売店の鉄骨の脇に3本、窓の下に1本
+  for(const [f,t] of [[[-33,10],[-33,1]],[[-33,-2],[-33,-9]],[[-32,-14],[-31,-17]],[[17,-10],[23,-13]]])hose(solid,'shop',f,t,.09,mobile)
   // 入口の黒い幕の文字。幕の端の襞に合わせ、開いた片側へ置く
   const t=tubes.entry,o=place(t,.20,-.97)
   prints.quad('values',[o[0],1.42,o[1]],[t.n[0],0,t.n[1]].map(v=>-v),[0,1,0],.30,.24,[.94,.94,.92],[t.d[0],0,t.d[1]])
@@ -504,13 +534,47 @@ function doorways(scene){
     if(saved.length!==count)return null
     parts.push([g,a,saved])
   }
+  const hole=windowCut(group)
   let open=false
   return next=>{
     if(open===next)return
     open=next
+    hole?.(next)
     for(const [g,a,saved] of parts){
       for(const [i,b,c] of saved){a[i+1]=next?a[i]:b;a[i+2]=next?a[i]:c}
       g.index.needsUpdate=true
+    }
+  }
+}
+
+// 外膜に丸窓の穴をあける。円の内側にある頂点を縁まで寄せ、全体が内側の面は畳む。
+// 縁は屋外側の環が覆う。面を足さず、離れたら位置と索引を元の値へ戻す。
+function windowCut(group){
+  const w=shopWindow,s=rooms.shop.c,parts=[]
+  for(const [name,ids,faces,vertices] of [['気泡膜と鉄骨・円窓・館名',[1,13],45108,29939],['締結具と植栽',[27],13272,9368]]){
+    const g=group.children.find(m=>m.name===name)?.geometry,a=g?.index?.array,at=g?.attributes.position,uv=g?.attributes.uv
+    if(a?.length!==faces*3||at?.array?.length!==vertices*3||!uv?.array?.length)return null
+    const inside=new Uint8Array(vertices),moved=[],shut=[],limit=ids[0]===27?w.edge+.02:w.skin
+    for(let i=0;i<vertices;i++){
+      if(!ids.includes(uv.getX(i)))continue
+      const p=[at.array[3*i],at.array[3*i+1],at.array[3*i+2]],r=hypot(p[0]-s[0],p[1]-s[1],p[2]-s[2])
+      if(r<3.2||r>3.46)continue
+      const [q,d]=w.from(p)
+      if(d<0||q>=limit)continue
+      inside[i]=1
+      if(ids[0]===27)continue
+      const k=q>1e-5?p.map((v,j)=>(v-s[j]-w.n[j]*d)/q):w.t,h=sqrt(r*r-limit*limit)
+      moved.push([3*i,...p,...k.map((v,j)=>s[j]+w.n[j]*h+v*limit)])
+    }
+    for(let i=0;i<a.length;i+=3)if(inside[a[i]]&&inside[a[i+1]]&&inside[a[i+2]])shut.push([i,a[i+1],a[i+2]])
+    parts.push([g,a,at,moved,shut])
+  }
+  return next=>{
+    for(const [g,a,at,moved,shut] of parts){
+      for(const [i,b,c] of shut){a[i+1]=next?a[i]:b;a[i+2]=next?a[i]:c}
+      for(const m of moved)for(let j=0;j<3;j++)at.array[m[0]+j]=m[(next?4:1)+j]
+      if(shut.length)g.index.needsUpdate=true
+      if(moved.length)at.needsUpdate=true
     }
   }
 }

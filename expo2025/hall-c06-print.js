@@ -60,6 +60,8 @@ const icons={
   globe(c,x,y,r){c.strokeStyle='#d9473c';c.lineWidth=r*.13;for(const s of [1,.45]){c.beginPath();c.ellipse(x,y,r*s*.94,r*.94,0,0,7);c.stroke()}c.beginPath();for(const h of [-.42,0,.42]){const w=Math.sqrt(1-h*h)*r*.94;c.moveTo(x-w,y+h*r);c.lineTo(x+w,y+h*r)}c.moveTo(x,y-r*.94);c.lineTo(x,y+r*.94);c.stroke()},
   phone(c,x,y,r){rounded(c,x-r*.56,y-r,r*1.12,r*2,r*.2,null,'#d9473c',r*.16);c.fillStyle='#d9473c';c.fillRect(x-r*.09,y-r*.55,r*.18,r*.7);c.beginPath();c.moveTo(x-r*.32,y-.05*r);c.lineTo(x+r*.32,y-.05*r);c.lineTo(x,y+r*.35);c.fill();c.fillRect(x-r*.33,y+r*.5,r*.66,r*.13)}
 }
+// 近くで読まない掲示は、同じ割付のまま縮めて置く。
+const small=(w,h,k,draw)=>[Math.round(w*k),Math.round(h*k),c=>{c.scale(k,k);draw(c,w,h)}]
 const pieces={
   // 正面の妻。W、施設名、線画の順に並ぶ。
   front:[1090,176,(c)=>{logo(c,14,12,222);title(c,272,58,638);mark(c,938,22,134)}],
@@ -74,7 +76,7 @@ const pieces={
     c.fillStyle='#77716f';for(const x of [30,170,320,450,590,730]){c.beginPath();c.arc(x,244,3.4,0,7);c.fill()}
   }],
   boothSide:[360,90,(c,w,h)=>{plain(c,w,h,'#ece6e2');words(c,'公式プリントシール',14,34,34,'#4a4247',{width:332});words(c,'PHOTO STICKER BOOTH',14,68,22,'#6b6166',{font:latin,width:330})}],
-  boothArt:[620,700,(c)=>mark(c,14,10,680)],
+  boothArt:[520,587,(c)=>mark(c,12,8,570)],
   boothGuide:[150,560,(c,w,h)=>{
     plain(c,w,h,'#eceae9');rows(c,14,16,120,3,15,'rgba(50,50,60,.5)')
     const cells=['#56605c','#9c8e84','#6b7f8c','#8a7470']
@@ -133,17 +135,64 @@ const pieces={
     c.fillStyle='#d9c49a';c.fillRect(12,304,206,16);rounded(c,12,326,206,16,6,'#34363a');for(let i=0;i<8;i++){c.beginPath();c.arc(26+i*25,360,9,0,7);c.fillStyle=i<3?'#c78d5c':i<6?'#d9c04f':'#5c5f63';c.fill()}
     rounded(c,16,386,96,86,5,'#dededd','#c8c8c7',2);rounded(c,118,386,96,86,5,'#dededd','#c8c8c7',2);c.fillStyle='#1c211c';c.fillRect(16,488,120,34);words(c,'販売中',94,505,24,'#7be36b',{align:'center'})
   }],
-  drinks:[300,280,(c,w,h)=>{
-    rounded(c,3,3,294,274,12,'#efeeea','#d99b26',6)
-    ;[['日本茶','#3f7f56','Japanese tea'],['コーヒー','#7c2f35','Coffee'],['スポーツドリンク','#2c5c9c','Sports drink']].forEach(([s,k,e],i)=>{const x=14+i*92;c.fillStyle=k;c.fillRect(x,14,88,124);words(c,s,x+44,30,18,'#fff',{align:'center',weight:700,width:82});words(c,e,x+44,48,10,'#fff',{align:'center',font:latin});c.beginPath();c.arc(x+66,72,18,0,7);c.fillStyle='#f3f3ee';c.fill();words(c,'Free',x+66,66,12,'#444',{align:'center',font:latin});words(c,'Drink',x+66,79,12,'#444',{align:'center',font:latin});c.beginPath();c.ellipse(x+40,112,28,17,0,0,7);c.fillStyle=['#b9c04d','#3a211a','#9fc3da'][i];c.fill();const y=162+i*36;c.fillStyle=k;c.fillRect(104,y,92,26);words(c,s,150,y+13,15,'#fff',{align:'center',width:84});words(c,'つめたい',72,y+13,12,'#3e6ea4',{align:'center'});if(i<2)words(c,'温かい',222,y+13,12,'#b0494b',{align:'center'});for(const [a,b] of [[30,'#6fb7ea'],[270,'#ea8f8c']]){c.beginPath();c.arc(a,y+13,11,0,7);c.fillStyle=b;c.fill();c.beginPath();c.arc(a,y+13,7,0,7);c.fillStyle='#f4f4f2';c.fill()}})
+  // 給茶機の操作面。写真の部分は器の形と色だけにする。
+  drinks:[400,304,(c,w,h)=>{
+    rounded(c,4,4,w-8,h-8,16,'#e6e8e6','#dd9a22',7)
+    ;[['日本茶','#2c7a4c','Japanese tea','#b8bd4a','#e9e7df'],['コーヒー','#742a32','Coffee','#33201a','#5b4636'],['スポーツ','#22498f','Sports drink','#b9d6e6','#8fb6cf']].forEach(([s,k,e,cup,back],i)=>{
+      const x=16+i*125,t=i>1
+      c.fillStyle=back;c.fillRect(x,16,120,166)
+      c.fillStyle='#f1efe9';c.beginPath();c.ellipse(x+80,146,36,30,0,0,7);c.fill();c.fillStyle=cup;c.beginPath();c.ellipse(x+80,134,31,14,0,0,7);c.fill()
+      c.fillStyle=k;c.beginPath();c.moveTo(x,16);c.lineTo(x+120,16);c.lineTo(x+120,72);c.quadraticCurveTo(x+62,104,x,78);c.closePath();c.fill()
+      words(c,s,x+9,t?31:40,t?20:23,'#fff',{weight:700,width:t?80:78});if(t)words(c,'ドリンク',x+13,52,20,'#fff',{weight:700,width:76});words(c,e,x+12,t?74:62,11.5,'#fff',{font:latin,weight:500,width:60})
+      c.beginPath();c.arc(x+96,72,21,0,7);c.fillStyle='#f6f7f4';c.fill();words(c,'Free',x+96,64,15,'#24458b',{align:'center',font:latin,weight:800});words(c,'Drink',x+96,79,15,'#24458b',{align:'center',font:latin,weight:800})
+      const y=198+i*36
+      c.fillStyle='#a9cfe0';c.fillRect(88,y,62,24);c.fillStyle=k;c.fillRect(151,y,98,i===1?31:24)
+      if(t){words(c,'スポーツ',170,y+7,11,'#fff',{weight:700});words(c,'ドリンク',178,y+18,11,'#fff',{weight:700});words(c,'Sports drink',220,y+12,8,'#fff',{font:latin,width:28})}
+      else{words(c,s,160,y+12,15,'#fff',{weight:700,width:44});words(c,e,208,y+13,9,'#fff',{font:latin,width:38})}
+      words(c,'つめたい',124,y+8,12,'#1f4f8f',{align:'center'});words(c,'COLD',124,y+18,9,'#1f4f8f',{align:'center',font:latin});c.fillStyle='#1f4f8f';c.beginPath();c.moveTo(100,y+6);c.lineTo(93,y+12);c.lineTo(100,y+18);c.fill()
+      if(!t){c.fillStyle='#ecc99a';c.fillRect(250,y,62,24);words(c,'温かい',276,y+8,12,'#b03a34',{align:'center'});words(c,'HOT',276,y+18,9,'#b03a34',{align:'center',font:latin});c.fillStyle='#b03a34';c.beginPath();c.moveTo(300,y+6);c.lineTo(307,y+12);c.lineTo(300,y+18);c.fill()}
+      if(i===1)words(c,'▲ブラックのみ Black coffee only.',200,y+27.5,6,'#fff',{align:'center',width:92})
+      for(const [a,b] of [[70,'#2f6fb6'],[330,'#c43c50']]){c.beginPath();c.arc(a,y+12,12.5,0,7);c.fillStyle='#f7f7f5';c.fill();c.strokeStyle=b;c.lineWidth=2.6;c.stroke()}
+    })
+  }],
+  onSale:[120,46,(c,w,h)=>{plain(c,w,h,'#17171b');words(c,'販売中',88,14,17,'#ff6a4d',{align:'center',weight:700});c.fillStyle='#3a3c42';c.fillRect(66,27,46,11);c.beginPath();c.arc(12,36,4,0,7);c.fillStyle='#6d6f75';c.fill()}],
+  caution:[190,100,(c,w,h)=>{
+    plain(c,w,h,'#141214');words(c,'ご注意 CAUTION',95,9,13,'#f2d23b',{align:'center',weight:700,width:100})
+    ;[['出来上がるまで','扉は開きません'],['熱いカップに','ご注意ください'],['体重をかけない','でください']].forEach(([a,b],i)=>{const x=3+i*62;c.fillStyle='#f3f1ee';c.fillRect(x,18,60,79);words(c,a,x+30,26,9,'#c0342f',{align:'center',weight:700,width:56});words(c,b,x+30,37,9,'#c0342f',{align:'center',weight:700,width:56});rows(c,x+8,45,44,2,5,'rgba(60,60,70,.5)')
+      if(i===0){c.strokeStyle='#3f86a8';c.lineWidth=3;c.strokeRect(x+15,63,28,27);c.fillStyle='#cfe3ec';c.fillRect(x+20,69,18,16)}
+      else if(i===1){c.fillStyle='#efc21d';c.beginPath();c.moveTo(x+30,58);c.lineTo(x+50,93);c.lineTo(x+10,93);c.fill();c.fillStyle='#26221c';c.fillRect(x+25,72,11,14)}
+      else{c.strokeStyle='#cc2f34';c.lineWidth=3.4;c.beginPath();c.arc(x+30,76,16,0,7);c.moveTo(x+19,65);c.lineTo(x+41,87);c.stroke()}})
   }],
   bin1:[240,90,(c,w,h)=>{plain(c,w,h,'#eceae6');words(c,'ペットボトル',120,32,33,'#2f6cae',{align:'center',weight:700});words(c,'Plastic Bottle',120,68,24,'#3b3d45',{align:'center',font:latin})}],
   bin2:[240,90,(c,w,h)=>{plain(c,w,h,'#eceae6');words(c,'燃やすごみ',120,32,35,'#b9413f',{align:'center',weight:700});words(c,'Combustible',120,68,24,'#3b3d45',{align:'center',font:latin})}],
   bin3:[240,90,(c,w,h)=>{plain(c,w,h,'#eceae6');words(c,'プラスチック',120,45,34,'#4b7f4c',{align:'center',weight:700})}],
   thanks:[200,50,(c,w,h)=>{plain(c,w,h,'#d8d8d6');words(c,'THANK YOU',100,26,26,'#6a6c70',{align:'center',font:latin})}],
-  gigo:[260,110,(c)=>{words(c,'GiGO',130,58,92,'#2b3a86',{align:'center',weight:800,font:latin})}],
-  wait:[240,110,(c,w,h)=>{plain(c,w,h,'#f0f0ee');words(c,'調整中',120,38,50,'#2f3036',{align:'center',weight:700});words(c,'Not ready',120,84,36,'#2f3036',{align:'center',font:latin})}],
-  burst:[420,110,(c,w,h)=>{plain(c,w,h,'#1c1b22');words(c,'EXTRA BURST',210,56,58,fade(c,20,400,['#e8b23e','#e4574a']),{align:'center',weight:800,font:latin,width:390})}],
+  burst:[480,130,(c)=>{words(c,'EXTRA BURST',240,42,72,'#f4f4f3',{align:'center',weight:800,font:latin,width:472});words(c,'洗練された刺激、爽快感。',240,106,31,'#efefee',{align:'center',weight:700,width:330})}],
+  burstNote:[340,146,(c,w,h)=>{
+    rounded(c,2,2,w-4,h-4,5,'#d8d9d7','#eff0ee',3);words(c,'強炭酸水サーバー',170,46,33,'#3c3e42',{align:'center',weight:700,width:266})
+    ;['①ボタンを押すと扉が開きます。','②コップを中央の台座に置いてください。','③炭酸水が注ぎ終わると扉が開きます。'].forEach((s,i)=>words(c,s,16,84+i*21,15.5,'#3c3e42',{weight:600,width:[238,304,288][i]}))
+  }],
+  asahi:[120,50,(c)=>words(c,'Asahi',60,27,40,'#f2f2f1',{align:'center',weight:700,font:latin,width:104})],
+  // 小型クレーン機。操作の手順は絵の配置だけを残す。
+  gigoPlate:[200,34,(c,w,h)=>{plain(c,w,h,'#1a4a98');words(c,'GiGO',100,18,27,'#fff',{align:'center',weight:800,font:latin})}],
+  steps:[260,66,(c,w,h)=>{plain(c,w,h,'#2f6f9c');for(let i=0;i<4;i++){const x=6+i*63;c.fillStyle='#e9e7e2';c.fillRect(x,6,59,54);c.fillStyle='#5f6166';i===0?c.fillRect(x+12,16,30,17):i===3?(c.fillRect(x+27,10,5,12),c.fillRect(x+16,22,27,5)):(c.beginPath(),c.arc(x+20,20,8,0,7),c.fill());c.fillStyle='#c93a34';if(i===1||i===2)c.fillRect(x+36,12,8,18);rows(c,x+6,40,48,2,8)}}],
+  medal:[150,22,(c,w,h)=>{for(const x of [0,78]){c.fillStyle='#edcf2c';c.fillRect(x,0,72,h);words(c,'メダルを入れてね',x+36,12,10,'#2b2a24',{align:'center',weight:700,width:66})}}],
+  prizeOut:[120,84,(c)=>{words(c,'PRIZE',60,24,36,'#7fc1ee',{align:'center',weight:800,font:latin,width:104});words(c,'OUT',60,60,36,'#7fc1ee',{align:'center',weight:800,font:latin,width:76})}],
+  gigoSide:small(230,210,.8,(c,w,h)=>{
+    plain(c,w,h,'#f0f1f2');['#d9423f','#ef9a2e','#f2d437','#58b35c','#3a8fd0'].forEach((k,i)=>{const x=18+i*26;c.fillStyle=k;c.beginPath();c.moveTo(x,30);c.lineTo(x+17,30);c.lineTo(x+37,56);c.lineTo(x+17,82);c.lineTo(x,82);c.lineTo(x+20,56);c.closePath();c.fill()})
+    words(c,'GiGO',115,134,66,'#1a4a98',{align:'center',weight:800,font:latin,width:180});words(c,'Get into the Gaming Oasis',115,182,17,'#1a4a98',{align:'center',font:latin,width:190})
+  }),
+  oasis:small(230,150,.8,(c,w,h)=>{plain(c,w,h,'#1a4a98');c.fillStyle='#f0f1f2';c.beginPath();c.moveTo(0,0);c.lineTo(w,0);c.lineTo(w,26);c.lineTo(0,62);c.fill();c.strokeStyle='#d0343a';c.lineWidth=9;c.beginPath();c.moveTo(0,68);c.lineTo(w,32);c.stroke();words(c,'GiGO',160,112,40,'#fff',{align:'center',weight:800,font:latin})}),
+  water:small(180,208,.85,(c,w,h)=>{
+    const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#d7edf6');g.addColorStop(.35,'#5fb4dc');g.addColorStop(1,'#1c6cae');c.fillStyle=g;c.fillRect(0,0,w,h)
+    c.strokeStyle='rgba(240,250,255,.65)';c.lineWidth=3;for(let i=0;i<4;i++){c.beginPath();c.moveTo(0,52+i*11);c.bezierCurveTo(50,36+i*13,110,74+i*9,w,46+i*12);c.stroke()}
+    words(c,'WATER',90,128,37,'#fff',{align:'center',weight:800,font:latin,width:134});words(c,'STATION',90,164,37,'#fff',{align:'center',weight:800,font:latin,width:150})
+  }),
+  // テントの柱と小部屋の戸の札。
+  noSmoke:[90,130,(c,w,h)=>{plain(c,w,h,'#f3f2f0');c.fillStyle='#4a4a4e';c.fillRect(18,44,46,9);c.strokeStyle='#cc2f34';c.lineWidth=8;c.beginPath();c.arc(45,48,31,0,7);c.moveTo(23,26);c.lineTo(67,70);c.stroke();words(c,'禁煙',45,104,27,'#cc2f34',{align:'center',weight:700})}],
+  ext:small(150,147,.8,(c,w,h)=>{plain(c,w,h,'#c9252b');words(c,'消火器',75,74,42,'#fff',{align:'center',weight:700,width:124})}),
+  poster:small(170,240,.8,(c,w,h)=>{plain(c,w,h,'#eeeeec');c.fillStyle='#4d5058';c.fillRect(14,14,142,26);rows(c,16,54,138,4,15);c.fillStyle='#8b8f96';c.fillRect(48,122,74,70);c.fillStyle='#eeeeec';for(let i=0;i<9;i++)c.fillRect(56+(i%3)*22,130+Math.floor(i/3)*20,(i*5)%3?12:7,11);rows(c,16,204,138,2,14)}),
+  doorTag:[140,50,(c,w,h)=>{plain(c,w,h,'#efecea');c.fillStyle='#c4403d';c.fillRect(6,8,128,18);rows(c,10,34,116,1,10,'rgba(170,70,66,.7)')}],
   exit:[180,60,(c,w,h)=>{plain(c,w,h,'#1f9a59');words(c,'非常口',112,32,32,'#f2fff6',{align:'center',weight:700,width:112});c.fillStyle='#f2fff6';c.fillRect(12,10,26,40);c.fillStyle='#1f9a59';c.beginPath();c.arc(26,20,4,0,7);c.fill();c.fillRect(20,26,12,16)}]
 }
 ;[['1等','#e0566e'],['2等','#2c65ad'],['3等','#2d8a4e'],['4等','#e08327']].forEach(([s,k],i)=>{pieces['prize'+(i+1)]=[110,70,(c,w,h)=>{rounded(c,2,2,w-4,h-4,8,k);words(c,s,w/2,h/2+1,44,'#fff',{align:'center',weight:700})}]})

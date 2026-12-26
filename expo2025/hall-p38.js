@@ -1,7 +1,7 @@
-// P38 チェコ館の館内。前庭の登り口から時計回りのらせん回廊、案内、吹き抜けの展示、屋上、出口階段、1階の食堂まで。
+// P38 チェコ館の館内。前庭の登り口から時計回りのらせん回廊、案内、吹き抜けの展示、屋上とCTPラウンジ、出口階段、1階の食堂、大末ホールまで。
 // 平面・床高は hall-p38-plan.js、壁画は hall-p38-art.js。建物データ60の 3-60-1 と正面ガラスだけを扱う。
 import * as T from './lib/three.module.min.js'
-import {CX,CZ,TURN,BASE,RAD,CORE,DISC,RING,level,outer,inner,bay,bays,voids,voidIn,voidOut,stairs,landings,stairLevel,terraceEdge,point,fromPlan,cafe,cafeDoors,stops,roofItems,floorAt} from './hall-p38-plan.js'
+import {CX,CZ,TURN,BASE,RAD,CORE,DISC,RING,level,outer,inner,bay,bays,voids,voidIn,voidOut,stairs,landings,stairLevel,terraceEdge,point,fromPlan,cafe,cafeDoors,stops,roofItems,floorAt,facet,loungeIn,loungeOut,parapet,loungeLevel,HEAD,endWall,loungeDoor,loungeSets,loungeBar,cart,boards,boardFace,BENCH,tip,deckAt,outerDeck,STAGE,HALL,aisle,tier,climb,CLIMB,climbLevel,piano} from './hall-p38-plan.js'
 import {KIND as K,batch,solidMaterial,clearMaterial,printMaterial,carve} from './hall-p38-kit.js'
 import {paintWalls,printSheet} from './hall-p38-art.js'
 
@@ -23,7 +23,7 @@ export const ceiling=f=>{
 }
 
 export function buildHall({mobile=false}={}){
- const shell=batch(),fit=batch(),low=batch(),roof=batch(),glass=batch(),art=batch(),show=batch()
+ const shell=batch(),fit=batch(),low=batch(),roof=batch(),glass=batch(),art=batch(),show=batch(),veil=batch(),bar=batch(),stage=batch()
  const seams=new Set([-121,1097])
  for(let f=-120;f<=1095;f+=5)seams.add(f)
  for(const [a,b]of bays){seams.add(a);seams.add(b)}
@@ -206,34 +206,46 @@ export function buildHall({mobile=false}={}){
   }
  }
 
- // 出口階段。踏面・蹴上げと両側の壁、中間の踊り場。
+ // 出口階段。黒い段、白い根太の天井、外側の壁の点模様は、会期中の来場写真による。
+ const slate=[.265,.26,.255],pad=[.60,.595,.585]
  const flightWalls=(a,b,y,h)=>{
   const n=Math.max(1,Math.ceil((b-a)/5))
   for(let i=0;i<n;i++){
    const p=a+(b-a)*i/n,q=a+(b-a)*(i+1)/n
-   for(const r of RING)low.face([point(p,r,y(p)-.2),point(q,r,y(q)-.2),point(q,r,h(q)),point(p,r,h(p))],white,K.wall)
-   low.face([point(p,RING[0],h(p)),point(p,RING[1],h(p)),point(q,RING[1],h(q)),point(q,RING[0],h(q))],timber,K.clt)
+   for(const r of RING)low.face([point(p,r,y(p)-.2),point(q,r,y(q)-.2),point(q,r,h(q)),point(p,r,h(p))],white,r===RING[1]?K.dots:K.wall)
+   low.face([point(p,RING[0],h(p)),point(p,RING[1],h(p)),point(q,RING[1],h(q)),point(q,RING[0],h(q))],white,K.wall)
   }
  }
  for(const [a,b,h0,h1]of stairs){
   const n=Math.round((h0-h1)/.166)
   for(let k=0;k<n;k++){
    const p=a+(b-a)*k/n,q=a+(b-a)*(k+1)/n,y=h0-(h0-h1)*(k+1)/n+(h0-h1)/n*.5
-   low.face([point(p,RING[0],y),point(p,RING[1],y),point(q,RING[1],y),point(q,RING[0],y)],[.72,.735,.74],K.tread)
-   low.face([point(p,RING[0],y),point(p,RING[1],y),point(p,RING[1],y+(h0-h1)/n),point(p,RING[0],y+(h0-h1)/n)],[.80,.81,.81],K.tread)
-   low.face([point(q-.35,RING[0]+.05,y+.003),point(q-.35,RING[1]-.05,y+.003),point(q-.05,RING[1]-.05,y+.003),point(q-.05,RING[0]+.05,y+.003)],zinc,K.metal)
+   low.face([point(p,RING[0],y),point(p,RING[1],y),point(q,RING[1],y),point(q,RING[0],y)],slate,K.tread)
+   low.face([point(p,RING[0],y),point(p,RING[1],y),point(p,RING[1],Math.min(h0,y+(h0-h1)/n)),point(p,RING[0],Math.min(h0,y+(h0-h1)/n))],[.17,.168,.165],K.tread)
+   if(k===n-1)low.face([point(q,RING[0],h1),point(q,RING[1],h1),point(q,RING[1],y),point(q,RING[0],y)],[.17,.168,.165],K.tread)
+   low.beam(point(q,RING[0],y+2.49),point(q,RING[1],y+2.49),.07,.19,white,K.wall,0,mobile?'YxX':'xX')
+   low.face([point(q-.35,RING[0]+.05,y+.003),point(q-.35,RING[1]-.05,y+.003),point(q-.05,RING[1]-.05,y+.003),point(q-.05,RING[0]+.05,y+.003)],[.40,.40,.39],K.metal)
   }
-  flightWalls(a,b,f=>stairLevel(f),f=>stairLevel(f)+2.5)
-  for(const r of [RING[0]+.09,RING[1]-.09]){const run=[];for(let f=a;f<=b+.01;f+=(b-a)/8)run.push(point(f,r,stairLevel(Math.min(b,f))+.88));rail(low,run)}
+  flightWalls(a,b,f=>stairLevel(f),f=>stairLevel(f)+2.6)
+  // 段の始まりと終わりの黄黒の帯、丸い筒形の灯具。
+  for(const [g,y]of [[a-.55,h0],[b+.2,h1]])for(let k=0;k<13;k++)low.face([[0,0],[1,0],[1,1],[0,1]].map(([i,j])=>point(g+j*.36,RING[0]+.07+(k+i)*.125,y+.006)),k%2?[.93,.66,.10]:[.12,.12,.12],K.tread)
+  for(let g=a+7;g<b;g+=13){const p=point(g,8.74,stairLevel(g)+2.18);low.lathe(...p,[[.062,0],[.066,.02],[.066,.30]],mobile?8:14,white,K.plain);low.lathe(...p,[[.0,.006],[.062,.006]],mobile?8:14,lamp,K.lamp)}
+  for(const r of [RING[0]+.09]){const run=[];for(let f=a;f<=b+.01;f+=(b-a)/8)run.push(point(f,r,stairLevel(Math.min(b,f))+.88));rail(low,run)}
  }
  for(const [a,b,y]of landings){
-  for(let f=a;f<b;f+=5){const q=Math.min(b,f+5);low.face([point(f,RING[0],y),point(f,RING[1],y),point(q,RING[1],y),point(q,RING[0],y)],floorTone,K.floor,0)}
-  if(a>-70)flightWalls(a,b,()=>y,()=>y+2.5)
+  for(let f=a;f<b;f+=5){const q=Math.min(b,f+5);low.face([point(f,RING[0],y),point(f,RING[1],y),point(q,RING[1],y),point(q,RING[0],y)],y===.02?floorTone:slate,y===.02?K.floor:K.tread,0)}
+  if(a>-70)flightWalls(a,b,()=>y,()=>y+2.6)
+  if(a>-70&&y>1)for(const g of [a+1.1,b-3.4])low.face([point(g,RING[0]+.4,y+.004),point(g,RING[1]-.4,y+.004),point(g+2.2,RING[1]-.4,y+.004),point(g+2.2,RING[0]+.4,y+.004)],pad,K.floor,0)
  }
  for(const [f,y]of [[-14,7.1],[35,4.6],[85,1.8]])for(const [r,s]of [[RING[1],-1]]){
   const q=(d,h,o)=>point(f+d*3,r+s*o,y+h)
   low.face([q(-1,.01,.012),q(1,.01,.012),q(1,2.05,.012),q(-1,2.05,.012)],[.89,.90,.90],K.wall)
   for(const d of [-1,1])low.face([q(d-.05,0,.016),q(d+.05,0,.016),q(d+.05,2.1,.016),q(d-.05,2.1,.016)],zinc,K.metal)
+ }
+ // 外側の壁に並ぶ写真の位置。写真は複製せず、縁取りのない無地の色面だけを置く。
+ for(const [a,b,h,k,c,d]of [[-4.5,2.5,.55,2.0,[.20,.15,.12],[.36,.24,.17]],[5,11,.75,2.0,[.15,.13,.13],[.58,.40,.18]],[14,19,.85,2.05,[.17,.17,.15],[.33,.38,.20]],[41.2,47.5,.85,2.05,[.13,.12,.12],[.25,.20,.17]]]){
+  const q=(g,t)=>point(g,RING[1]-.03,stairLevel(g)+t),m=(h+k)/2,n=Math.ceil((b-a)/3)
+  for(let i=0;i<n;i++){const e=a+(b-a)*i/n,f=a+(b-a)*(i+1)/n;low.face([q(e,h),q(f,h),q(f,k),q(e,k)],[d,d,c,c],K.plain)}
  }
  // 階段の上の前室。屋上の扉、昇降機、内側の壁の開口。
  {const y=DISC,h=DISC+2.45,L=low
@@ -271,30 +283,7 @@ export function buildHall({mobile=false}={}){
   }
  }
 
- // 屋上。中央の円い木床、北の扉から上がる外周、段差に沿う木の腰掛け、天窓。
- for(let a=-180;a<180;a+=10){
-  const b=a+10,m=a+5,edge=m>20&&m<128?10:m>-60&&m<20?7.62:m<-60&&m>-120?5.55:7.62
-  roof.face([point(a,1.56,DISC),point(a,edge,DISC),point(b,edge,DISC),point(b,1.56,DISC)],deckTone,K.deck)
-  for(const r of [3.4,7])if(r<edge)roof.face([point(a,r,DISC+.004),point(a,r+.12,DISC+.004),point(b,r+.12,DISC+.004),point(b,r,DISC+.004)],[.60,.50,.39],K.tread)
-  glass.face([point(a,0,DISC+.012),point(a,1.5,DISC+.012),point(b,1.5,DISC+.012)],[1,1,1],0,[[400,0],[400,0],[400,0]])
-  roof.face([point(a,1.5,DISC+.016),point(a,1.58,DISC+.016),point(b,1.58,DISC+.016),point(b,1.5,DISC+.016)],zinc,K.metal)
- }
- roof.beam(point(0,1.5,DISC-.12),point(180,1.5,DISC-.12),.12,.2,timber,K.clt)
- const lane=q=>level(q+1080),far=q=>terraceEdge(q+1080)
- for(let a=20;a<128;a+=5){
-  const b=Math.min(128,a+5)
-  roof.face([point(a,10,lane(a)),point(a,far(a)+.12,lane(a)),point(b,far(b)+.12,lane(b)),point(b,10,lane(b))],deckTone,K.deck)
-  if(a%10===0)roof.beam(point(a,10,lane(a)+.006),point(a,far(a),lane(a)+.006),.12,.012,[.60,.50,.39],K.tread)
-  const top=q=>Math.max(DISC,lane(q))+.32*Math.max(0,1-Math.max(0,q-20)/75)
-  if(a<95)for(const [r,s]of [[9.68,-1],[10.12,1]])roof.face([point(a,r,DISC-.6),point(b,r,DISC-.6),point(b,r,top(b)),point(a,r,top(a))],[.80,.62,.40],K.post)
-  if(a<95)roof.face([point(a,9.68,top(a)),point(a,10.12,top(a)),point(b,10.12,top(b)),point(b,9.68,top(b))],[.82,.65,.43],K.tread)
-  else if(lane(a)>DISC)roof.face([point(a,10,DISC),point(b,10,DISC),point(b,10,lane(b)),point(a,10,lane(a))],[.62,.50,.36],K.tread)
- }
- roof.box(shift(point(21.4,9.9,0),[0,BASE+DISC+.22,0]),along(21,.13),[0,.45,0],outward(21,.13),[.80,.60,.36],K.post)
- for(let a=-48;a<14;a+=6){
-  roof.face([point(a,7.05,DISC+.42),point(a,7.5,DISC+.42),point(a+6,7.5,DISC+.42),point(a+6,7.05,DISC+.42)],[.82,.65,.43],K.tread)
-  roof.face([point(a,7.05,DISC),point(a+6,7.05,DISC),point(a+6,7.05,DISC+.42),point(a,7.05,DISC+.42)],[.78,.60,.38],K.post)
- }
+ terrace({roof,veil,mobile,shift,along,outward})
  // 北の扉。既設の壁の開口に合わせた枠と開いた扉。
  {const y=level(1100),f=20.6
   for(const r of [10.35,11.55])roof.beam(point(f,r,y),point(f,r,y+2.12),.08,.08,zinc,K.metal)
@@ -323,8 +312,11 @@ export function buildHall({mobile=false}={}){
 
  exhibits({show,glass,fit,ring,point,level,ceiling,along,outward,shift,mobile})
  cafeRoom({low,glass,mobile,shift,along,outward})
+ lounge({roof,veil,glass,bar,mobile,shift,along,outward})
+ climbWell({low,mobile,shift,along,outward})
+ daisueHall({stage,glass,roof,mobile,shift,along,outward})
  paintWalls({art,ring,level,ceiling,mobile,prints:show})
- return {shell,fit,low,roof,glass,art,show}
+ return {shell,fit,low,roof,glass,art,show,veil,bar,stage}
 }
 
 function exhibits({show,glass,fit,ring,point,level,ceiling,along,outward,shift,mobile}){
@@ -348,8 +340,6 @@ function exhibits({show,glass,fit,ring,point,level,ceiling,along,outward,shift,m
  }
  // 戸口の敷居。食堂の開口、1階の出口、屋上の前室。
  for(const [g0,g1,r0,r1,y]of [[200,220,9.78,10.32,.021],[118.5,124,8.32,9.42,.021],[-79,-69,7.5,8.05,DISC+.002]])for(let g=g0;g<g1-.01;g+=(g1-g0)/4){const q=g+(g1-g0)/4;fit.face([point(g,r0,y),point(q,r0,y),point(q,r1,y),point(g,r1,y)],[.52,.54,.55],K.metal)}
- // 屋上の円い床と外周の上りの間の見切り。
- for(let g=105;g<127;g+=2.2)fit.face([point(g,9.78,DISC+.003),point(g+2.2,9.78,DISC+.003),point(g+2.2,10.06,DISC+.003),point(g,10.06,DISC+.003)],[.66,.51,.37],K.deck)
  // 回廊の入口の両開きガラス扉。1階平面の -40° の線、来場者を通す開いた位置。
  {const f=-39.8,y=level(f),h=2.18
   for(const [r,s]of [[10.13,1],[11.56,-1]]){
@@ -474,8 +464,10 @@ function cafeRoom({low,glass,mobile,shift,along,outward}){
  for(let a=0;a<360;a+=10){
   const b=a+10,m=a+5,wide=m>160&&m<230,R=wide?10:7.55
   low.face([point(a,0,.02),point(a,R,.02),point(b,R,.02)],floorTone,K.floor,0)
-  if(wide)low.face([point(a,3,H-.5*0),point(a,R,2.42),point(b,R,2.42),point(b,3,H)],timber,K.clt)
-  else{low.face([point(a,3,H),point(a,R,H),point(b,R,H),point(b,3,H)],timber,K.clt);low.face([point(a,R,.02),point(b,R,.02),point(b,R,H),point(a,R,H)],m>240&&m<350?wood:white,m>240&&m<350?K.post:K.wall)}
+  if(wide){
+   const h=r=>H-.08*(r-3)
+   for(const [r,k]of m<180?[[3,CLIMB[0]+.01],[CLIMB[1]+.045,R]]:[[3,R]])low.face([point(a,r,h(r)),point(a,k,h(k)),point(b,k,h(k)),point(b,r,h(r))],timber,K.clt)
+  }else{const k=m>130&&m<160?5.66:R;low.face([point(a,3,H),point(a,k,H),point(b,k,H),point(b,3,H)],timber,K.clt);if(m<100||m>160)low.face([point(a,R,.02),point(b,R,.02),point(b,R,H),point(a,R,H)],m>240&&m<350?wood:white,m>240&&m<350?K.post:K.wall)}
   // 天井の厚い円盤と、灯具を収めた小円盤。
   low.face([point(a,0,H-.34),point(a,3,H-.34),point(b,3,H-.34)],timber,K.clt);low.face([point(a,3,H-.34),point(b,3,H-.34),point(b,3,H),point(a,3,H)],rib,K.post)
   low.face([point(a,0,H-.52),point(a,1.5,H-.52),point(b,1.5,H-.52)],[.95,.84,.66],K.clt);low.face([point(a,1.5,H-.52),point(b,1.5,H-.52),point(b,1.5,H-.45),point(a,1.5,H-.45)],rib,K.post)
@@ -540,7 +532,365 @@ function cafeRoom({low,glass,mobile,shift,along,outward}){
  }
 }
 
-// 既設外殻の開口。三か所の扉と、食堂の南側だけ。
+// 屋上。中央の円い木床、北の扉から上がる外周、ワイヤーの柵、段差に沿う木の腰掛け、天窓。
+// 腰掛けと柵の位置は最上階平面と、設計者の竣工写真24番の撮影位置の逆算による。
+function terrace({roof,veil,mobile,shift,along,outward}){
+ const lane=q=>level(q+1080),far=q=>q<124.9?terraceEdge(q+1080)+.12:facet(parapet,q)+.05,pale=[.82,.65,.43],side=[.78,.60,.38],line=[.60,.50,.39]
+ for(let a=-180;a<180;a+=10){
+  const b=a+10,m=a+5,edge=m>20&&m<70?10:m>70&&m<90?8.4:m>90&&m<130?BENCH[3]:m>-60&&m<20?7.62:m<-60&&m>-120?5.55:7.62
+  roof.face([point(a,1.56,DISC),point(a,edge,DISC),point(b,edge,DISC),point(b,1.56,DISC)],deckTone,K.deck)
+  for(const r of [3.4,7])if(r<edge)roof.face([point(a,r,DISC+.004),point(a,r+.12,DISC+.004),point(b,r+.12,DISC+.004),point(b,r,DISC+.004)],line,K.tread)
+  veil.face([point(a,0,DISC+.012),point(a,1.5,DISC+.012),point(b,1.5,DISC+.012)],[1,1,1],0,[[400,0],[400,0],[400,0]])
+  roof.face([point(a,1.5,DISC+.016),point(a,1.58,DISC+.016),point(b,1.58,DISC+.016),point(b,1.5,DISC+.016)],zinc,K.metal)
+ }
+ // 天窓の木枠と一本の梁。ホールの天井まで通る。
+ const oak=[.86,.72,.52]
+ for(let a=0;a<360;a+=20){
+  const b=a+20
+  roof.face([point(a,1.28,9.97),point(b,1.28,9.97),point(b,1.42,10.98),point(a,1.42,10.98)],oak,K.post)
+  roof.face([point(a,1.28,9.97),point(a,1.56,9.97),point(b,1.56,9.97),point(b,1.28,9.97)],oak,K.clt)
+  roof.face([point(a,1.56,9.97),point(b,1.56,9.97),point(b,1.56,10.5),point(a,1.56,10.5)],oak,K.post)
+  if(!mobile)for(const h of [10.34,10.42,10.50])roof.face([point(a+3,1.325,h),point(a+17,1.325,h),point(a+17,1.328,h+.022),point(a+3,1.328,h+.022)],[.62,.48,.31],K.dark)
+ }
+ roof.beam(point(58,1.36,DISC-.17),point(238,1.36,DISC-.17),.14,.28,oak,K.clt)
+ // 外周の床。70〜92°は広場とほぼ同じ高さで行き来でき、その先は一段高い。
+ const cuts=[20.6,25,30,35,40,45,50,55,60,65,70,75,80,85,90,92,95,100,105,110,115,120,124.9,128.5]
+ for(let i=1;i<cuts.length;i++){
+  const a=cuts[i-1],b=cuts[i],m=(a+b)/2,P=(q,r)=>point(q,r,deckAt(m<92?Math.min(q,91.99):Math.max(q,92),r))
+  const L=(q,r)=>point(q,r,lane(q))
+  if(m>70&&m<92)roof.face([P(a,8.35),P(b,8.35),P(b,10),P(a,10)].reverse(),deckTone,K.deck)
+  if(m>90&&m<92)roof.face([point(a,7.3,DISC),point(a,8.4,DISC),point(b,8.4,DISC),point(b,7.3,DISC)],deckTone,K.deck)
+  const r=m>92?BENCH[3]-.02:10
+  roof.face([L(a,r),L(a,far(a)),L(b,far(b)),L(b,r)],deckTone,K.deck)
+  if(a%10===0)roof.beam(L(a,r).map((v,j)=>v+(j===1?.006:0)),L(a,far(a)).map((v,j)=>v+(j===1?.006:0)),.12,.012,line,K.tread)
+  // 坂より高い広場の縁。
+  if(m<70)roof.face([L(a,10),L(b,10),point(b,10,DISC+.06),point(a,10,DISC+.06)],pale,K.tread)
+ }
+ for(let a=20.6;a<69;a+=4.84){const b=a+4.84;roof.face([point(a,9.86,DISC+.06),point(a,10,DISC+.06),point(b,10,DISC+.06),point(b,9.86,DISC+.06)],pale,K.tread);roof.face([point(a,9.86,DISC),point(b,9.86,DISC),point(b,9.86,DISC+.06),point(a,9.86,DISC+.06)],side,K.tread)}
+ // ラウンジの外側を回る細いデッキ。
+ {const g=[...new Set([...loungeOut,...parapet].map(v=>v[0]).filter(v=>v>129.2))].sort((a,b)=>a-b);g.unshift(128.3)
+  for(let i=1;i<g.length;i++){
+   const at=q=>[point(q,(q<128.9?12.66:facet(loungeOut,q))-.05,outerDeck(q)),point(q,facet(parapet,q)+.04,outerDeck(q))],[a,b]=at(g[i-1]),[c,d]=at(g[i])
+   roof.face([a,b,d,c],deckTone,K.deck)
+  }
+  for(let q=130;q<236;q+=10)roof.beam(point(q,facet(loungeOut,q),outerDeck(q)+.006),point(q,facet(parapet,q),outerDeck(q)+.006),.12,.012,line,K.tread)
+ }
+ // 坂と広場の間。亜鉛めっきの角柱とワイヤーの網、坂の側に丸い手すり。
+ {const posts=[];for(let q=21.4;q<69.5;q+=5.94)posts.push(q)
+  posts.forEach((q,i)=>{
+   const p=point(q,9.94,DISC)
+   roof.box(shift(p,[0,.56,0]),along(q,.05),[0,.56,0],outward(q,.05),zinc,K.metal,0,'y')
+   if(!i)return
+   const o=point(posts[i-1],9.94,DISC),len=Math.hypot(p[0]-o[0],p[2]-o[2])
+   veil.face([shift(o,[0,.08,0]),shift(p,[0,.08,0]),shift(p,[0,1.02,0]),shift(o,[0,1.02,0])],[.42,.44,.46],2,[[200,0],[200+len,0],[200+len,.94],[200,.94]])
+   for(const h of [.08,1.02])roof.tube([shift(o,[0,h,0]),shift(p,[0,h,0])],.005,4,zinc,K.metal,0,false)
+  })
+  const run=[]
+  for(let q=23.4;q<69.5;q+=4.1){const p=point(q,10.17,lane(q));run.push(shift(p,[0,.9,0]));roof.tube([p,shift(p,[0,.88,0])],.018,mobile?5:8,steel,K.metal,0,false);roof.lathe(p[0],p[1],p[2],[[.045,.004],[.018,.02]],8,steel,K.metal)}
+  roof.tube(run,.021,mobile?6:8,steel,K.metal)
+ }
+ // 点字鋲。
+ for(let j=0;j<5;j++)for(let k=0;k<(mobile?6:12);k++){const p=point(72+j*1.2,10+k*(mobile?.09:.045),lane(72+j*1.2)+.006),s=.011;roof.face([[p[0]-s,p[1],p[2]-s],[p[0]+s,p[1],p[2]-s],[p[0]+s,p[1],p[2]+s],[p[0]-s,p[1],p[2]+s]],zinc,K.metal)}
+ // 段差の腰掛け。上面は水平で、ラウンジの手前で上段の床と揃う。
+ {const [q0,q1,r0,r1,h]=BENCH,n=11
+  for(let i=0;i<n;i++){
+   const a=q0+(q1-q0)*i/n,b=q0+(q1-q0)*(i+1)/n
+   for(let k=0;k<3;k++){const w=(r1-r0)/3;roof.face([point(a,r0+k*w,h),point(a,r0+(k+1)*w-.008,h),point(b,r0+(k+1)*w-.008,h),point(b,r0+k*w,h)],k===1?[.80,.63,.41]:pale,K.tread)}
+   for(const r of [r0,r1]){const lo=q=>r===r0?DISC:Math.min(h,q<92?DISC:lane(q))-.02;roof.face([point(a,r,lo(a)),point(b,r,lo(b)),point(b,r,h),point(a,r,h)],side,K.tread)
+    if(r===r0)roof.face([point(a,r-.003,DISC+.18),point(b,r-.003,DISC+.18),point(b,r-.003,DISC+.19),point(a,r-.003,DISC+.19)],[.44,.33,.21],K.dark)}
+  }
+  roof.face([point(q0,r0,DISC),point(q0,r1,DISC),point(q0,r1,h),point(q0,r0,h)],side,K.tread)
+  const p=point(tip[0],tip[1],DISC)
+  roof.box(shift(p,[0,.46,0]),along(tip[0],.13),[0,.46,0],outward(tip[0],.13),[.80,.60,.36],K.post,0,'y')
+  roof.face([[-1,-1,.94],[1,-1,.94],[1,1,1.08],[-1,1,1.08]].map(([x,z,y])=>shift(p,along(tip[0],x*.17),outward(tip[0],z*.15),[0,y,0])),[.90,.91,.91],K.plain)
+ }
+ // 北側の外壁に沿う低い腰掛け。
+ for(let a=-48;a<14;a+=6){
+  roof.face([point(a,7.05,DISC+.42),point(a,7.5,DISC+.42),point(a+6,7.5,DISC+.42),point(a+6,7.05,DISC+.42)],pale,K.tread)
+  roof.face([point(a,7.05,DISC),point(a+6,7.05,DISC),point(a+6,7.05,DISC+.42),point(a,7.05,DISC+.42)],side,K.post)
+ }
+}
+
+// 屋上のCTPラウンジ。最上階平面の壁・窓・柱・卓を、既設外殻の折れ点に合わせて置く。
+function lounge({roof,veil,glass,bar,mobile,shift,along,outward}){
+ const L=loungeLevel,panel=[.62,.645,.67],frame=[.69,.71,.73],plain=[.90,.905,.895],oak=[.84,.70,.50],stone=[.60,.615,.62] // 床は滑らかな灰色
+ const at=(g,r,h=0)=>point(g,r,L(g)+h),W=220,C=[[100,0],[100,0],[100,0],[100,0]],pane=q=>veil.face(q,[1,1,1],0,C)
+ const inR=g=>facet(loungeIn,g),outR=g=>facet(loungeOut,g)
+ const cuts=[...new Set([...loungeIn,...loungeOut].map(v=>v[0]).filter(v=>v>129.5&&v<W).concat(W))].sort((a,b)=>a-b)
+ // 床と天井。床は緩く上り、天井は同じ勾配の木の板。
+ for(let i=0;i<cuts.length;i++){
+  const b=cuts[i],p=i?[at(cuts[i-1],inR(cuts[i-1])),at(cuts[i-1],outR(cuts[i-1]))]:[point(128.1,7.32,L(128.5)),point(128.9,12.69,L(128.5))],q=[at(b,outR(b)),at(b,inR(b))]
+  roof.face([...p,...q],stone,K.tread)
+  roof.face([...p,...q].map(v=>shift(v,[0,HEAD,0])),[.86,.74,.56],K.clt)
+ }
+ // 面の上の位置。t は面の左右、h は床から、d は外向きの距離。
+ const facetAt=(list,i)=>{const [a,ra]=list[i],[b,rb]=list[i+1],m=(a+b)/2;return {a,b,m,len:Math.hypot(...point(a,ra).map((v,j)=>v-point(b,rb)[j])),q:(t,h,d=0,flat)=>{const y=flat?[L(m),L(m)]:[L(a),L(b)];return shift(lerp(point(a,ra,y[0]+h),point(b,rb,y[1]+h),t),outward(m,d))}}}
+ // 外側は床から天井までのガラス。150〜160°と200〜210°の面は外開きの二枚戸で、会期中の一般の出入りの資料はなく閉じておく。
+ for(let i=0;i<9;i++){
+  const {a,q,len}=facetAt(loungeOut,i),door=i===2||i===7
+  roof.beam(q(0,0),q(0,2.4),.11,.13,frame,K.metal)
+  if(i===8)roof.beam(q(1,0),q(1,2.4),.11,.13,frame,K.metal)
+  roof.beam(q(0,.045),q(1,.045),.09,.09,frame,K.metal);roof.beam(q(0,2.27),q(1,2.27),.11,.12,frame,K.metal)
+  roof.face([q(0,2.2,.035),q(1,2.2,.035),q(1,2.68,.035),q(0,2.68,.035)],panel,K.corrugated)
+  roof.face([q(0,2.2,-.05),q(1,2.2,-.05),q(1,HEAD,-.05),q(0,HEAD,-.05)],plain,K.wall)
+  if(door){
+   const w=.9/len
+   for(const t of [.5-w,.5+w])roof.beam(q(t,.05),q(t,2.24),.07,.08,frame,K.metal)
+   for(const s of [-1,1]){roof.beam(q(.5+s*.035,.05),q(.5+s*.035,2.24),.055,.06,frame,K.metal);roof.beam(q(.5+s*.075,.92,-.06),q(.5+s*.075,1.16,-.06),.02,.03,black,K.metal)}
+   roof.beam(q(.5-w,.17),q(.5+w,.17),.05,.16,frame,K.metal)
+  }
+  pane([q(.02,.09),q(.98,.09),q(.98,2.21),q(.02,2.21)])
+ }
+ // 広場に面した六つの窓。面ごとに水平に据わり、床の勾配に合わせて一段ずつ上がる。
+ for(let i=0;i<6;i++){
+  const {q,m}=facetAt(loungeIn,i),lo=.12,hi=2.1,Q=(t,h,d)=>q(t,h,d,true),x=[.13,.87]
+  for(const [t,u,h,k]of [[0,x[0],0,HEAD],[x[1],1,0,HEAD],[x[0],x[1],0,lo],[x[0],x[1],hi,HEAD]])roof.face([Q(t,h?h:-.06,.2),Q(u,h?h:-.06,.2),Q(u,k===HEAD?k+.05:k,.2),Q(t,k===HEAD?k+.05:k,.2)],plain,K.wall)
+  const e=[[x[0],lo],[x[1],lo],[x[1],hi],[x[0],hi]]
+  e.forEach(([t,h],j)=>{const [u,k]=e[(j+1)%4];roof.face([Q(t,h,-.02),Q(u,k,-.02),Q(u,k,.2),Q(t,h,.2)],frame,K.metal);roof.beam(Q(t,h,.02),Q(u,k,.02),.07,.07,frame,K.metal)})
+  pane(e.map(([t,h])=>Q(t,h,.05)))
+ }
+ // 西寄りの厚い壁と、酒台の後ろの壁。その先の廊下の扉は閉じる。
+ for(const [a,b]of [[189.7,199.8],[199.8,209.9],[209.9,215]])roof.face([at(a,8,-.02),at(b,8,-.02),at(b,8,HEAD+.02),at(a,8,HEAD+.02)],plain,K.wall)
+ roof.face([at(189.7,7.4),at(189.7,8),at(189.7,8,HEAD),at(189.7,7.4,HEAD)],plain,K.wall)
+ roof.face([at(215,8),at(215,11),at(215,11,HEAD),at(215,8,HEAD)],plain,K.wall)
+ for(const [a,b]of [[210,215],[215,220]])roof.face([at(a,11),at(b,11),at(b,11,HEAD),at(a,11,HEAD)],plain,K.wall)
+ roof.face([at(220,11),at(220,13.08),at(220,13.08,HEAD),at(220,11,HEAD)],plain,K.wall)
+ for(const [r,k]of [[11.16,11.98],[12,12.82]]){const d=g=>along(220,-g);roof.face([[r,.01],[k,.01],[k,2.08],[r,2.08]].map(([x,h])=>shift(at(220,x,h),d(.02))),[.83,.845,.845],K.wall);roof.beam(shift(at(220,r===12?12.09:11.89,.9),d(.05)),shift(at(220,r===12?12.09:11.89,1.14),d(.05)),.02,.025,zinc,K.metal)}
+ for(const r of [11.13,12.85])roof.beam(shift(at(220,r),along(220,-.02)),shift(at(220,r,2.12),along(220,-.02)),.06,.06,zinc,K.metal)
+
+ // 東の端の壁。二枚戸、外側の袖窓、広場側の大窓。扉は会期中の写真どおり屋外へ開いておく。
+ const y0=L(128.5),[d0,d1]=loungeDoor,H=2.17
+ const E=(r,h,d=0)=>shift(point(endWall(r),r,y0+h),along(128.5,d))
+ for(const [a,b,h,k]of [[7.32,7.95,-.05,HEAD],[12.15,12.69,-.05,HEAD],[7.95,12.15,H,HEAD+.03]])roof.face([E(a,h,.13),E(b,h,.13),E(b,k,.13),E(a,k,.13)],plain,K.wall)
+ for(const r of [7.95,9.805,11.635,12.15]){roof.beam(E(r,0,.03),E(r,H+.06,.03),.07,.14,frame,K.metal);if(r===7.95||r===12.15)roof.face([E(r,0,-.04),E(r,0,.13),E(r,H,.13),E(r,H,-.04)],frame,K.metal)}
+ roof.beam(E(7.92,H+.02,.03),E(12.18,H+.02,.03),.14,.08,frame,K.metal);roof.face([E(7.95,H,-.04),E(12.15,H,-.04),E(12.15,H,.13),E(7.95,H,.13)],frame,K.metal)
+ for(const [a,b]of [[7.98,9.77],[11.67,12.12]]){roof.beam(E(a,.04,.03),E(b,.04,.03),.12,.08,frame,K.metal);pane([E(a,.08,.03),E(b,.08,.03),E(b,H,.03),E(a,H,.03)])}
+ roof.face([E(d0,.006,-.05),E(d1,.006,-.05),E(d1,.006,.14),E(d0,.006,.14)],steel,K.metal)
+ for(const [r,s]of [[d0,1],[d1,-1]]){
+  const D=(d,h)=>E(r+s*.02,h,-.05-d),w=.86
+  for(const d of [.045,w-.045])roof.beam(D(d,.02),D(d,H-.03),.09,.05,frame,K.metal)
+  for(const [h,k]of [[.10,.18],[H-.08,.10]])roof.beam(D(.04,h),D(w-.04,h),.05,k,frame,K.metal)
+  pane([D(.08,.18),D(w-.08,.18),D(w-.08,H-.12),D(.08,H-.12)])
+  for(const n of [-1,1])roof.beam(shift(D(w-.07,.86),outward(128.5,n*.045)),shift(D(w-.07,1.14),outward(128.5,n*.045)),.018,.022,steel,K.metal)
+ }
+ // 入口の内側の溝付きの敷物。
+ for(let k=0;k<(mobile?8:16);k++){const n=mobile?8:16,w=1.1/n,d=.2+k*w;roof.face([E(d0+.2,.008,d),E(d1-.2,.008,d),E(d1-.2,.008,d+w),E(d0+.2,.008,d+w)],k%2?[.20,.22,.26]:[.30,.32,.36],K.tread)}
+ // 梁と木の柱、感知器。
+ for(let g=130;g<211;g+=10){
+  const w=g===130?12.33:g===140?12.8:g===150?13.2:g===160?13.6:g===170?13.87:g===180?13.97:g===190?13.87:g===200?13.6:13.18
+  roof.beam(at(g,g>189?8:7.52,HEAD-.09),at(g,outR(g)-.06,HEAD-.09),.15,.20,oak,K.clt)
+  const post=r=>roof.box(at(g,r,HEAD/2),along(g,.085),[0,HEAD/2,0],outward(g,.175),oak,K.post,0,'yY')
+  if(g>130)post(w);if(g<185)post(7.72)
+  if(!mobile&&g%20===0&&g<200){const p=at(g+4.6,10.4,HEAD);bar.lathe(p[0],p[1],p[2],[[.003,-.045],[.045,-.04],[.055,-.01],[.055,-.002]],12,[.94,.94,.93],K.plain)}
+  if(g===160||g===170||g===180){const p=at(g-3,7.98,HEAD-.32);bar.box(p,along(g,.1),[0,.14,0],outward(g,.09),black,K.dark)}
+ }
+ // 床の勾配の変わり目に貼られた黄黒の帯。
+ for(const g of [147.4,168.2])for(let k=0;k<12;k++){const r=9.95+k*.1;bar.face([at(g,r,.005),at(g,r+.1,.005),at(g+.26,r+.1,.005),at(g+.26,r,.005)],k%2?[.10,.10,.10]:[.90,.62,.10],K.tread)}
+
+ // 木の卓と、白い木の椅子。
+ const legs=(o,c,x,z,a,b,h,w,color)=>{for(const i of [-a,a])for(const j of [-b,b])o.beam(shift(c,x.map(v=>v*i),z.map(v=>v*j)),shift(c,x.map(v=>v*i*.93),z.map(v=>v*j*.93),[0,h,0]),w,w,color,K.tread,0,'xX')}
+ const chair=(c,x,z)=>{ // z は背の向き
+  const cream=[.93,.93,.90],p=(a,b,y)=>shift(c,x.map(v=>v*a),z.map(v=>v*b),[0,y,0])
+  bar.box(p(0,0,.445),x.map(v=>v*.215),[0,.014,0],z.map(v=>v*.205),cream,K.tread)
+  for(const s of [-1,1]){bar.beam(p(s*.19,-.18,0),p(s*.185,-.17,.44),.032,.032,cream,K.tread,0,'xX');bar.beam(p(s*.19,.21,0),p(s*.18,.20,.80),.032,.036,cream,K.tread,0,'xX')}
+  bar.face([p(-.18,.205,.60),p(.18,.205,.60),p(.18,.225,.80),p(-.18,.225,.80)],cream,K.tread);bar.face([p(-.18,.225,.80),p(.18,.225,.80),p(.18,.20,.80),p(-.18,.20,.80)],cream,K.tread)
+ }
+ for(const [g,r,k]of loungeSets){
+  const c=at(g,r),X=k?along(g,1):outward(g,1),Z=k?outward(g,1):along(g,1),w=k===2?.42:.36,n=k===2?.62:.36
+  // X は椅子が並ぶ向き、Z は卓の長手。
+  bar.box(shift(c,[0,.735,0]),X.map(v=>v*w),[0,.016,0],Z.map(v=>v*n),oak,K.tread);legs(bar,c,X,Z,w-.06,n-.06,.72,.045,oak)
+  for(const s of [-1,1])for(const j of k===2?[-.31,.31]:[0])chair(shift(c,X.map(v=>v*s*(w+.13)),Z.map(v=>v*j)),Z,X.map(v=>v*s))
+ }
+ // 酒台と、上から下がる黒いグラス掛け。
+ {const p=at(...loungeBar.a),q=at(...loungeBar.b),w=loungeBar.w,len=Math.hypot(q[0]-p[0],q[2]-p[2]),t=[(q[0]-p[0])/len,0,(q[2]-p[2])/len],n=[t[2],0,-t[0]],P=(d,s,h)=>shift(lerp(p,q,d/len),n.map(v=>v*s),[0,h,0])
+  bar.beam(P(0,0,.51),P(len,0,.51),w-.08,1.02,oak,K.post);bar.beam(P(-.02,0,1.05),P(len+.03,0,1.05),w,.05,[.20,.205,.21],K.metal)
+  for(const s of [-.3,.3]){bar.beam(P(.35,s,2.06),P(len-.2,s,2.06),.03,.03,black,K.metal);for(const d of [.35,len/2,len-.2])bar.beam(P(d,s,2.06),P(d,s,HEAD),.02,.02,black,K.metal)}
+  const m=mobile?7:15
+  for(let i=0;i<=m;i++){const d=.35+(len-.55)*i/m;bar.beam(P(d,-.3,2.06),P(d,.3,2.06),.012,.012,black,K.metal)
+   if(!mobile&&i<m)for(const s of [-.2,0,.2]){const c=P(d+.08,s,1.86);glass.lathe(c[0],c[1],c[2],[[.030,0],[.036,.05],[.022,.09],[.004,.11],[.004,.17],[.03,.18]],7,[1,1,1],1,100)}}
+  // 後ろの棚。
+  for(const h of [.95,1.35,1.75])bar.beam(at(214.4,8.35,h),at(214.4,10.7,h),.28,.03,black,K.metal)
+  for(const r of [8.35,9.5,10.7])bar.beam(at(214.2,r),at(214.2,r,2.02),.03,.03,black,K.metal)
+ }
+ // 入口脇のビールの台車。生成り色の箱、ステンレスの天板、銅色の注ぎ柱。
+ {const [g,r]=cart,c=at(g,r),x=outward(g,1),z=along(g,1),p=(a,b,h)=>shift(c,x.map(v=>v*a),z.map(v=>v*b),[0,h,0]),cream=[.92,.90,.80]
+  bar.box(p(0,0,.51),x.map(v=>v*.5),[0,.40,0],z.map(v=>v*.30),cream,K.plain);bar.box(p(0,0,.935),x.map(v=>v*.54),[0,.03,0],z.map(v=>v*.33),steel,K.metal)
+  for(const a of [-.42,.42])for(const b of [-.24,.24])bar.lathe(...p(a,b,0),[[.05,.0],[.05,.10]],8,black,K.dark)
+  for(const a of [-.02,.34]){bar.lathe(...p(a,.02,.965),[[.095,0],[.07,.05],[.062,.10],[.062,.42],[.075,.50],[.085,.53],[.0,.535]],mobile?10:16,[.70,.36,.20],K.metal);bar.beam(p(a,-.05,1.36),p(a,-.24,1.36),.03,.03,[.62,.34,.18],K.metal)}
+ }
+ // 屋外の仕切りの柱と黒い帯、品書きの立て札。
+ {const top=boards.posts.map(([g,r])=>{const p=point(g,r,deckAt(g,r));bar.lathe(...p,[[.17,.004],[.165,.03],[.03,.05],[.03,.90],[.036,.91],[.036,.97],[.0,.975]],mobile?10:16,steel,K.metal);return shift(p,[0,.93,0])})
+  bar.face([shift(top[0],[0,-.03,0]),shift(top[1],[0,-.03,0]),shift(top[1],[0,.02,0]),shift(top[0],[0,.02,0])],black,K.dark)
+  for(const name of ['menu','big']){
+   const {p,x,n,w,h,lo,lean}=boardFace(name),at=(a,b,d=0)=>shift(p,x.map(v=>v*a),[0,lo+b*h,0],n.map(v=>v*(d-b*lean)))
+   bar.face([at(-w-.015,-.02),at(w+.015,-.02),at(w+.015,1.02),at(-w-.015,1.02)],name==='menu'?black:steel,K.metal)
+   if(name==='menu'){bar.beam(p,at(0,.4,-.02),.03,.03,black,K.metal);bar.lathe(...p,[[.16,.003],[.15,.02],[.02,.03]],14,black,K.metal)}
+   else for(const s of [-1,1]){bar.beam(shift(p,x.map(v=>v*s*w)),at(s*w,1),.035,.035,steel,K.metal);bar.beam(shift(p,x.map(v=>v*s*w),n.map(v=>v*-.42)),at(s*w,1,-.02),.03,.03,steel,K.metal)}
+  }
+ }
+ // 屋根の上の黒い照明。三つとも広場を向く。
+ for(const [g,r]of [[130.4,8.3],[147.5,7.75],[164.5,7.75]]){
+  const h=14.31+(g-128.1)*.0093,p=point(g,r,h),x=along(g,1),n=outward(g,-1)
+  roof.box(shift(p,[0,.05,0]),x.map(v=>v*.13),[0,.05,0],n.map(v=>v*.11),black,K.dark);for(const s of [-1,1])roof.beam(shift(p,x.map(v=>v*s*.15),[0,.08,0]),shift(p,x.map(v=>v*s*.15),[0,.42,0]),.03,.08,black,K.dark)
+  roof.tube([shift(p,n.map(v=>v*-.2),[0,.52,0]),shift(p,n.map(v=>v*.02),[0,.41,0]),shift(p,n.map(v=>v*.26),[0,.29,0])],[.09,.13,.115],mobile?8:12,black,K.dark)
+ }
+}
+
+// 1階の出口脇の前室から大末ホールへ上る階段。1階・2階平面の壁と段、断面Aの床から。
+function climbWell({low,mobile,shift,along,outward}){
+ const [r0,r1]=CLIMB,I=5.66,O=7.55,top=5.12,high=5.5,Y=.02,arc=(a,b,r,h0,h1,color=white,kind=K.wall)=>{const n=Math.max(1,Math.ceil((b-a)/5-1e-6)),f=typeof h0==='function'?h0:()=>h0,g=typeof h1==='function'?h1:()=>h1;for(let i=0;i<n;i++){const p=a+(b-a)*i/n,q=a+(b-a)*(i+1)/n;low.face([point(p,r,f(p)),point(q,r,f(q)),point(q,r,g(q)),point(p,r,g(p))],color,kind)}}
+ const spoke=(f,a,b,lo,hi,color=white,kind=K.wall)=>low.face([point(f,a,lo),point(f,b,lo),point(f,b,hi),point(f,a,hi)],color,kind)
+ const flat=(a,b,p,q,y,color,kind)=>{const n=Math.max(1,Math.ceil((b-a)/5-1e-6)),h=typeof y==='function'?y:()=>y;for(let i=0;i<n;i++){const s=a+(b-a)*i/n,t=a+(b-a)*(i+1)/n;low.face([point(s,p,h(s)),point(s,q,h(s)),point(t,q,h(t)),point(t,p,h(t))],color,kind)}}
+ // 前室。レストランとの間の二枚戸は閉じ、外への扉だけを開ける。
+ arc(100,103,I,Y,2.98);arc(103,118,I,2.12,2.98);arc(118,160,I,Y,2.98);spoke(100,I,O,Y,2.98)
+ for(const [a,b]of [[103.2,110.45],[110.55,117.8]])for(const d of [-.012,.012])low.face([point(a,I+d,Y+.01),point(b,I+d,Y+.01),point(b,I+d,2.1),point(a,I+d,2.1)],[.86,.87,.87],K.wall)
+ for(const g of [103,118])low.beam(point(g,I,Y),point(g,I,2.12),.07,.07,zinc,K.metal)
+ low.beam(point(103,I,2.12),point(118,I,2.12),.07,.06,zinc,K.metal)
+ for(const s of [-1,1])for(const d of [-.05,.05])low.beam(point(110.5+s*.9,I+d,.94),point(110.5+s*.9,I+d,1.14),.02,.02,zinc,K.metal)
+ const [d0,d1,h]=[121.3,127.9,1.97]
+ arc(100,d0,O,Y,2.98);arc(d0,d1,O,h,2.98);arc(d1,130,O,Y,2.98);arc(130,136,r1,Y,2.98);arc(136,160,r1,Y,top)
+ for(const g of [d0,d1])spoke(g,O,7.96,Y,h,pale,K.metal)
+ flat(d0,d1,O,7.96,h,pale,K.metal);flat(d0,d1,O-.05,8.75,Y+.004,[.52,.54,.55],K.metal)
+ for(const g of [d0,d1])low.beam(point(g,7.95,Y),point(g,7.95,h),.06,.06,zinc,K.metal);low.beam(point(d0,7.95,h),point(d1,7.95,h),.06,.06,zinc,K.metal)
+ // 扉板は壁に添わせて開ける。出口階段からの通路に張り出さない。
+ low.face([point(d1+.4,7.99,Y+.01),point(d1+7,8.0,Y+.01),point(d1+7,8.0,h-.02),point(d1+.4,7.99,h-.02)],pale,K.metal)
+ {const p=point(124.6,O-.05,2.42),t=along(124.6,.17),n=outward(124.6,-.03);low.box(p,t,[0,.085,0],n,[.93,.94,.93],K.plain);low.face([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>shift(p,n.map(v=>v*1.05),t.map(v=>v*a*.94),[0,b*.075,0])),[.02,.50,.30],K.lamp)}
+ // 段。
+ for(const [a,b,l,u,n]of climb)for(let k=0;k<n;k++){
+  const p=a+(b-a)*k/n,q=a+(b-a)*(k+1)/n,s=(u-l)/n,y=l+s*(k+.5)
+  low.face([point(p,r0,y),point(p,r1,y),point(q,r1,y),point(q,r0,y)],[.72,.735,.74],K.tread)
+  low.face([point(p,r0,y-s),point(p,r1,y-s),point(p,r1,y),point(p,r0,y)],[.80,.81,.81],K.tread)
+  low.face([point(p+.06,r0+.05,y+.003),point(p+.06,r1-.05,y+.003),point(p+.42,r1-.05,y+.003),point(p+.42,r0+.05,y+.003)],zinc,K.metal)
+  if(k===n-1)low.face([point(q,r0,y),point(q,r1,y),point(q,r1,u),point(q,r0,u)],[.80,.81,.81],K.tread)
+ }
+ flat(177.5,192.3,r0,r1,2.94,floorTone,K.floor);flat(199.5,219,r0,r1,STAGE,floorTone,K.floor)
+ // 両側の壁、天井、食堂側から見える階段の裏。
+ const under=g=>climbLevel(g)-(g>=177.5?.14:.2)
+ arc(129,136,r0,Y,2.98);arc(136,160,r0,under,top);for(const [g,a,b,t]of [[129,I,r0+.004,2.98],[130,r1-.01,O+.01,2.98],[160,I,r0,under(160)]])spoke(g,a,b,Y,t);arc(160,193,r0,under,top);arc(193,219,r0,under,high);arc(160,181,r1,under,top);arc(193,219,r1,under,high);arc(181,193,r1,2.80,2.94)
+ arc(181,193,r1,5.02,top)
+ flat(129,136,I,O,2.98,white,K.wall);spoke(136,r0,r1+.02,2.98,top);flat(136,193,r0,r1+.02,top,white,K.wall);flat(193,219,r0,r1+.02,high,white,K.wall);spoke(193,r0,r1+.02,top,high)
+ flat(160,177.5,r0,r1,under,white,K.wall);flat(177.5,180,r0,r1,2.80,white,K.wall);low.face([point(180,r0,2.76),point(180,r1,2.62),point(180,r1,2.80),point(180,r0,2.80)],white,K.wall);flat(100,130,I-.04,O+.04,Y+.002,floorTone,K.floor);spoke(160,I,O,Y,under(160))
+ // 踊り場の外側に見える廊下。一般の経路の資料がなく、通さない。
+ flat(178,207,r1,9.74,2.94,floorTone,K.floor);flat(178,207,r1,9.74,5.02,white,K.wall);arc(178,207,9.74,2.94,5.02)
+ for(const g of [178,207])spoke(g,r1,9.74,2.94,5.02)
+ for(const r of [r0+.07,r1-.07])for(const list of r<6?[[129,219]]:[[129,180.4],[193.6,213]]){const run=[];for(let g=list[0];g<=list[1]+.01;g+=(list[1]-list[0])/(mobile?18:36))run.push(point(g,r,climbLevel(g)+.86));low.tube(run,.021,mobile?6:8,white,K.plain)}
+ // 天井の灯具とホールの扉。扉は前室側へ開けておく。
+ for(const g of [142,156,170,185,200,211]){const y=(g>193?high:top)-.03,p=[point(g-1.8,6.61,y),point(g+1.8,6.61,y)];low.beam(...p,.12,.05,lamp,K.lamp)}
+ for(const g of [108,116,125])low.beam(point(g-1.6,6.6,2.95),point(g+1.6,6.6,2.95),.12,.05,lamp,K.lamp)
+ spoke(219,r0,5.88,STAGE,high);spoke(219,7.47,r1,STAGE,high);spoke(219,5.88,7.47,STAGE+2.12,high)
+ for(const r of [5.9,7.45])low.beam(point(219,r,STAGE),point(219,r,STAGE+2.12),.07,.07,zinc,K.metal)
+ low.beam(point(219,5.88,STAGE+2.12),point(219,7.47,STAGE+2.12),.07,.07,zinc,K.metal)
+ for(const [r,k,w]of [[5.92,5.84,7.4],[7.43,7.45,6]])low.face([point(218.7,r,STAGE+.01),point(218.7-w,k,STAGE+.01),point(218.7-w,k,STAGE+2.08),point(218.7,r,STAGE+2.08)],[.17,.175,.18],K.metal)
+}
+
+// 大末ホール。30°ごとに一段上がる客席が舞台を一周し、外側の通路は続いた坂になる。
+// 天井は断面図で10.44m。既設の広場の縁が10.19mから下がれないため、外側だけ10.17mにする。
+function daisueHall({stage,glass,mobile,shift,along,outward}){
+ const o=stage,ink=[.150,.155,.162],pitch=[.075,.072,.070],bandA=[.060,.057,.054],bandB=[.20,.182,.152],edge=[.30,.31,.32],top=10.17,S0=-51.4
+ const quad=(a,b,r0,r1,h0,h1,color,kind=K.tread)=>o.face([point(a,r0,h0(a)),point(a,r1,h0(a)),point(b,r1,h1(b)),point(b,r0,h1(b))],color,kind)
+ const flat=(a,b,r0,r1,h,color,kind)=>quad(a,b,r0,r1,()=>h,()=>h,color,kind)
+ const wall=(a,b,r,l,h,color,kind=K.post)=>{const f=typeof l==='function'?l:()=>l,g=typeof h==='function'?h:()=>h;o.face([point(a,r,f(a)),point(b,r,f(b)),point(b,r,g(b)),point(a,r,g(a))],color,kind)}
+ const spoke=(f,a,b,l,h,color,kind=K.tread)=>o.face([point(f,a,l),point(f,b,l),point(f,b,h),point(f,a,h)],color,kind)
+ for(let j=0;j<36;j++){
+  const a=S0+10*j,b=a+10,g=(a+365)%360,open=g>218.6&&g<308.6,back=g>88.6&&g<218.6,R=open?HALL:back?5.2:4.92,f=a+5
+  o.face([point(a,0,STAGE),point(a,R,STAGE),point(b,R,STAGE)],ink,K.tread)
+  if(!open)wall(a,b,R,STAGE,tier(Math.floor(j/3))+.02,pitch)
+  // 外側の壁。黒い縦桟の明るい帯と暗い帯が交互に続く。
+  const lo=back?q=>aisle(q)-.05:STAGE
+  for(let k=0;k<4;k++){const p=a+k*2.5,q=p+2.5;o.face([[p,0],[q,0],[q,1],[p,1]].map(([t,s])=>{const v=ring38(a,b,HALL,t);return [v[0],(s?top:typeof lo==='function'?lo(t):lo)+BASE,v[2]]}),k%2?bandB:bandA,K.post)
+   if(!mobile)for(const t of [p+.35,p+1.2,p+2.05]){const v=ring38(a,b,HALL-.012,t),w=ring38(a,b,HALL-.012,t+.18),y=(typeof lo==='function'?lo(t):lo)+BASE;o.face([[v[0],y,v[2]],[w[0],y,w[2]],[w[0],top+BASE,w[2]],[v[0],top+BASE,v[2]]],[.028,.027,.027],K.dark)}}
+  flat(a,b,3.86,HALL,top,[.052,.054,.060],K.plain)
+ }
+ spoke(S0+140,4.92,5.2,STAGE,tier(4)+.02,pitch)
+ // 段床。前後二段の台と外側の通路。
+ for(let k=0;k<13;k++){
+  const F=tier(k),s=S0+30*k,cuts=k===12?[s,s+10,s+20,s+30,350]:[s,s+10,s+20,s+30],over=k>8&&k<12
+  for(let i=1;i<cuts.length;i++){
+   const a=cuts[i-1],b=cuts[i],lo=Math.max(STAGE,F-.34)
+   flat(a,b,4.70,5.57,F,ink);wall(a,b,5.57,F,F+.3,edge,K.tread);flat(a,b,5.57,6.40,F+.3,ink);wall(a,b,4.70,lo,F,edge,K.tread)
+   if(lo>STAGE)flat(a,b,4.70,over?6.40:5.22,lo,pitch)
+   quad(a,b,6.40,HALL,aisle,aisle,[.17,.175,.182]);wall(a,b,6.40,q=>Math.min(F+.3,aisle(q))-(over?.32:.02),q=>Math.max(F+.3,aisle(q)),edge,K.tread)
+   if(over)quad(a,b,6.40,HALL,q=>aisle(q)-.3,q=>aisle(q)-.3,pitch)
+  }
+  const e=k===12?350:null,from=k?tier(k-1)-.34:STAGE
+  spoke(s,4.70,5.57,Math.max(STAGE,from),F,edge);spoke(s,5.57,6.40,k>9?from:k?tier(k-1)+.28:STAGE,F+.3,edge)
+  if(e){spoke(e,4.70,5.57,F-.34,F,edge);spoke(e,5.57,6.40,F-.34,F+.3,edge);spoke(e,6.40,HALL,aisle(e)-.3,aisle(e),edge);flat(338.6,350,4.70,6.40,F-.34,pitch);quad(338.6,350,6.40,HALL,q=>aisle(q)-.3,q=>aisle(q)-.3,pitch)}
+  // 前縁の亜鉛めっきの柱とワイヤーの網。
+  for(let i=0;i<cuts.length;i++){
+   const q=cuts[i],p=point(q+(i?i===cuts.length-1?-.35:0:.35),4.68,F),big=!i||i===cuts.length-1
+   o.box(shift(p,[0,big?.45:.42,0]),along(q,big?.028:.014),[0,big?.79:.70,0],outward(q,big?.03:.014),zinc,K.metal,0,'yY')
+   if(!i)continue
+   const v=point(cuts[i-1],4.68,F),len=Math.hypot(p[0]-v[0],p[2]-v[2])
+   net(v,p,len)
+  }
+  if(e){const v=point(e,4.68,F),p=point(e,HALL-.05,F);net(v,p,HALL-4.73);for(const r of [5.57,6.40,HALL-.05])o.box(shift(point(e,r,F),[0,.6,0]),along(e,.02),[0,.6,0],outward(e,.02),zinc,K.metal,0,'yY')}
+  // 紺色の折畳み座席。前後の列。
+  for(const [r,h,n]of [[5.27,F,4],[6.06,F+.3,5]])for(let i=0;i<n;i++)seat(s+30*((i+.62)/(n+.24)),r,h)
+ }
+ function net(a,b,len){
+  glass.face([shift(a,[0,-.28,0]),shift(b,[0,-.28,0]),shift(b,[0,1.16,0]),shift(a,[0,1.16,0])],[.46,.48,.50],2,[[200,0],[200+len,0],[200+len,1.44],[200,1.44]])
+  o.tube([shift(a,[0,1.17,0]),shift(b,[0,1.17,0])],.006,4,steel,K.metal,0,false)
+ }
+ function seat(g,r,h){
+  const p=point(g,r,h),x=along(g,1),n=outward(g,1),navy=[.115,.145,.31],at=(b,y)=>shift(p,n.map(v=>v*b),[0,y,0])
+  o.box(at(.16,.66),x.map(v=>v*.225),[0,.20,0],n.map(v=>v*.035).map((v,j)=>j===1?0:v),navy,K.plain,0,'y')
+  o.box(at(.06,.52),x.map(v=>v*.215),[0,.19,0],n.map(v=>v*.045),[.135,.168,.35],K.plain,0,'yZ')
+  o.box(at(.12,.17),x.map(v=>v*.05),[0,.17,0],n.map(v=>v*.05),black,K.metal,0,'yY')
+  if(!mobile)o.face([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>shift(at(.012,.62),x.map(v=>v*a*.045),[0,b*.028,0])),[.86,.87,.86],K.plain)
+ }
+ // 前室との境の壁。戸口だけを開ける。
+ for(const [a,b,l]of [[5.2,5.88,STAGE],[5.88,HALL,STAGE+2.12]])spoke(219.1,a,b,l,tier(8)+.32,pitch,K.post)
+ // 通路の坂の始まり。舞台と同じ高さから客席の外側へ上がる。
+ for(const [a,b]of [[-105.6,-101.4],[-101.4,-91.4],[-91.4,-81.4],[-81.4,-71.4],[-71.4,-61.4],[-61.4,S0]]){quad(a,b,6.40,HALL,q=>aisle(q)+.004,q=>aisle(q)+.004,[.17,.175,.182]);wall(a,b,6.40,STAGE,q=>aisle(q)+.004,edge,K.tread)}
+ // 平土間の席。
+ for(const [r,n]of [[5.28,9],[6.0,8]])for(let i=0;i<n;i++)seat(260+(306-260)*(i+.5)/n,r,STAGE)
+ // 天井。天窓を囲む金色の有孔板18枚と黒い管、外側の暗い天井と送風管。
+ for(let a=0;a<360;a+=20){
+  const b=a+20,P=(g,r)=>point(g,r,10.30-(r-1.6)*.335)
+  o.face([P(a+.6,1.6),P(a+.6,3.72),P(b-.6,3.72),P(b-.6,1.6)],[.56,.43,.21],K.tread);o.face([P(a+.6,3.72),P(a+.6,3.86),P(b-.6,3.86),P(b-.6,3.72)],[.84,.69,.38],K.tread)
+  o.face([point(a,1.56,10.4),point(a,4,10.4),point(b,4,10.4),point(b,1.56,10.4)],[.05,.05,.052],K.dark)
+  o.tube([shift(P(a,1.6),[0,-.07,0]),shift(P(a,3.95),[0,-.07,0])],.045,mobile?5:8,black,K.metal,0,false)
+  o.tube([shift(P(a,3.95),[0,-.07,0]),shift(P(b,3.95),[0,-.07,0])],.045,mobile?5:8,black,K.metal,0,false)
+  o.tube([shift(P(a,3.95),[0,-.07,0]),point(a,4.6,top)],.02,4,black,K.metal,0,false)
+ }
+ {const n=mobile?24:36,run=[];for(let i=0;i<=n;i++)run.push(point(i*360/n,6.78,9.84));o.tube(run,.33,mobile?6:10,[.17,.175,.18],K.metal,0,false)
+  const m=mobile?18:36,rail=[[4.32,8.98],[4.58,8.98],[4.45,8.76]]
+  for(const [r,h]of rail){const t=[];for(let i=0;i<=m;i++)t.push(point(i*360/m,r,h));o.tube(t,.022,mobile?3:5,black,K.metal,0,false)}
+  for(let i=0;i<m;i++)for(const [u,v]of mobile?[[0,2]]:[[0,2],[2,1],[1,0]])o.tube([point(i*360/m,...rail[u]),point((i+.5)*360/m,...rail[v]),point((i+1)*360/m,...rail[u])],.009,3,black,K.metal,0,false)
+  for(let a=10;a<360;a+=40)o.tube([point(a,4.45,8.98),point(a,4.45,top)],.012,4,black,K.metal,0,false)
+ }
+ for(let i=0;i<9;i++){
+  const a=i*40+10,p=point(a,4.45,8.52),x=along(a,.25),n=outward(a,.13);n[1]=.05
+  o.box(p,x,[0,.19,0],n,[.42,.43,.44],K.plain)
+  const q=point(a+20,4.45,8.74),w=outward(a+20,1),t=along(a+20,1)
+  o.box(shift(q,[0,-.05,0]),t.map(v=>v*.13),[0,.06,0],w.map(v=>v*.1),black,K.dark);for(const s of [-1,1])o.beam(shift(q,t.map(v=>v*s*.14),[0,-.1,0]),shift(q,t.map(v=>v*s*.14),[0,-.38,0]),.03,.07,black,K.dark)
+  const u=shift(q,[0,-.26,0]),v=shift(q,w.map(k=>-k*.10),[0,-.58,0]);o.tube([u,lerp(u,v,.6),v],[.09,.115,.105],mobile?7:12,black,K.dark)
+  const d=[v[0]-u[0],v[1]-u[1],v[2]-u[2]],l=Math.hypot(...d),e=shift(v,d.map(k=>k/l*.006));o.tube([v,e],.082,mobile?7:12,[.62,.72,.80],K.plain)
+ }
+ // 通路の外側の閉じた扉と誘導灯。
+ for(const f of [-26,35,93,343]){
+  const y=aisle(f),q=(s,h,d)=>shift(point(f,HALL-.05-d,y+h),along(f,s*.46))
+  o.face([q(-1,.01,0),q(1,.01,0),q(1,2.05,0),q(-1,2.05,0)],[.125,.127,.132],K.metal)
+  for(const s of [-1,1])o.beam(q(s*1.04,0,0),q(s*1.04,2.09,0),.05,.05,[.19,.195,.2],K.metal);o.beam(q(-1.04,2.09,0),q(1.04,2.09,0),.05,.05,[.19,.195,.2],K.metal)
+  o.beam(q(.78,.95,.04),q(.52,.95,.04),.02,.02,zinc,K.metal);const c=q(0,2.36,.03);o.box(c,along(f,.17),[0,.085,0],outward(f,.025),[.90,.92,.91],K.lamp);o.face([[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>shift(c,along(f,a*.075),outward(f,-.028),[0,b*.075,0])),[.02,.46,.28],K.lamp)
+ }
+ // 舞台のグランドピアノと椅子。鍵盤は西、尾は東へ向く。
+ {const c=point(piano[0],piano[1],STAGE),x=along(piano[0],1),z=outward(piano[0],1),gloss=[.035,.035,.038],p=(a,b,h)=>shift(c,x.map(v=>v*a),z.map(v=>v*b),[0,h,0])
+  const body=[[-.78,.74],[-.50,.74],[.30,.74],[.66,.66],[.80,.42],[.74,.16],[.52,-.06],[.26,-.26],[.04,-.50],[-.16,-.70],[-.50,-.74],[-.78,-.74]]
+  body.forEach(([a,b],i)=>{const [d,e]=body[(i+1)%body.length];o.face([p(a,b,.64),p(d,e,.64),p(d,e,.98),p(a,b,.98)],gloss,K.metal)})
+  o.face(body.map(([a,b])=>p(a,b,.95)),[.36,.25,.12],K.tread);o.face(body.map(([a,b])=>p(a,b,.64)),gloss,K.metal)
+  // 奥の縁を軸に開いた屋根。
+  const lid=(a,b)=>p(a,.74-(.74-b)*.80,1.0+(.74-b)*.60);o.face(body.filter(([a])=>a>=-.5).map(([a,b])=>lid(a,b)),gloss,K.metal);o.beam(p(-.16,-.62,.96),lid(-.12,-.46),.02,.02,gloss,K.metal)
+  o.box(p(-.93,0,.70),x.map(v=>v*.16),[0,.06,0],z.map(v=>v*.73),gloss,K.metal);o.face([p(-1.07,-.62,.765),p(-.93,-.62,.765),p(-.93,.62,.765),p(-1.07,.62,.765)],[.94,.94,.91],K.plain)
+  if(!mobile)for(let i=0;i<35;i++)if(![2,6].includes(i%7)){const b=.60-i*.0349;o.box(p(-.965,b,.772),x.map(v=>v*.045),[0,.008,0],z.map(v=>v*.008),[.02,.02,.02],K.plain,0,'y')}
+  for(const [a,b]of [[-.62,.58],[-.62,-.58],[.50,.36]])o.lathe(...p(a,b,0),[[.035,.0],[.03,.08],[.045,.12],[.06,.62]],8,gloss,K.metal)
+  o.box(p(-1.52,.05,.46),x.map(v=>v*.17),[0,.045,0],z.map(v=>v*.29),gloss,K.plain);for(const a of [-.13,.13])for(const b of [-.24,.24])o.beam(p(-1.52+a,.05+b,0),p(-1.52+a,.05+b,.42),.035,.035,gloss,K.metal,0,'xX')
+ }
+}
+// a と b の頂点を結ぶ直線の上で、角 t の方向にある点。
+const ring38=(a,b,r,t)=>{const R=r*Math.cos((b-a)/2*RAD)/Math.cos((t-(a+b)/2)*RAD);return point(t,R)}
+
+// 既設外殻の開口。扉、食堂の南側、ラウンジの窓と戸口、ホールの天窓、ホールの前室の扉だけ。
 export function openings(){
  const D=RAD
  const radial=(f,s)=>{const a=(f+TURN)*D,nx=Math.cos(a)*s,nz=Math.sin(a)*s;return (x,y,z)=>(x-CX)*nx+(z-CZ)*nz}
@@ -548,6 +898,12 @@ export function openings(){
  const box=(f0,f1,r0,r1,y0,y1)=>[radial(f0,1),radial(f1,-1),reach((f0+f1)/2,r0,1),reach((f0+f1)/2,r1,-1),(x,y)=>y-y0-BASE,(x,y)=>y1+BASE-y]
  const list=[box(-52.4,-48.6,10.06,11.8,.935,3.3),box(18,23,10.37,11.53,level(1100)-.4,level(1100)+2.12),box(-62.5,-57.5,5.96,7.29,DISC-.9,DISC+2.12),box(117.5,122.5,8.3,9.4,-.1,2.12)]
  for(let a=160;a<230;a+=10)list.push(box(a,a+10,9.4,10.4,.03,2.36))
+ // 前室の扉、天窓、ラウンジの東の戸口、外側と広場側の窓。
+ list.push(box(121.3,127.9,7.6,8.2,.03,1.97))
+ {const lid=[(x,y)=>y-BASE-9.9,(x,y)=>BASE+10.6-y];for(let a=0;a<360;a+=30)lid.push(reach(a,1.38,-1));list.push(lid)}
+ list.push(box(127,130.2,7.95,12.15,loungeLevel(128.5)-.75,loungeLevel(128.5)+2.17))
+ for(let i=0;i<9;i++){const [a,r]=loungeOut[i],[b,R]=loungeOut[i+1];list.push(box(a+.15,b-.15,Math.min(r,R)-.5,Math.max(r,R)+.2,loungeLevel(a)-.1,loungeLevel(a)+2.3))}
+ for(let i=0;i<6;i++){const [a]=loungeIn[i],[b]=loungeIn[i+1],w=(b-a)*.13,y=loungeLevel((a+b)/2);list.push(box(a+w,b-w,7,7.6,y+.12,y+2.1))}
  return list
 }
 
@@ -565,11 +921,11 @@ export function installHall({meshes,light,mobile}){
   front.material.needsUpdate=true
   undo.push(()=>{front.material.fragmentShader=before;front.material.needsUpdate=true})
  }
- const parts=buildHall({mobile}),names={shell:'回廊の床と壁',fit:'枠と設備',low:'出口階段と食堂',roof:'屋上',show:'展示',art:'壁画',glass:'ガラスと柵'}
- for(const key of ['shell','fit','low','roof','show','art','glass']){
-  const m=new T.Mesh(parts[key].geometry(),key==='glass'?clearMaterial(light):solidMaterial(light,key==='art'?-1:0))
+ const parts=buildHall({mobile}),names={shell:'回廊の床と壁',fit:'枠と設備',low:'出口階段と食堂',roof:'屋上',show:'展示',art:'壁画',glass:'ガラスと柵',veil:'屋上のガラス',bar:'ラウンジの家具',stage:'大末ホール'}
+ for(const key of ['shell','fit','low','roof','show','bar','stage','art','glass','veil']){
+  const m=new T.Mesh(parts[key].geometry(),key==='glass'||key==='veil'?clearMaterial(light):solidMaterial(light,key==='art'?-1:0))
   m.name='P38 '+names[key];m.userData.group=60
-  if(key==='glass')m.renderOrder=3
+  if(key==='glass'||key==='veil')m.renderOrder=3
   meshes.push(m);made.push(m)
  }
  const sheet=printSheet(ring,mobile)
@@ -577,14 +933,19 @@ export function installHall({meshes,light,mobile}){
   const m=new T.Mesh(sheet.geometry,printMaterial(light,sheet.texture))
   m.name='P38 館内の文字';m.userData.group=60;meshes.push(m);made.push(m);undo.push(()=>sheet.texture.dispose())
  }
- const inside=made.filter(m=>m.name!=='P38 外周の裏面'&&m.name!=='P38 屋上')
+ // 屋上とラウンジの外殻は常に描く。館内は近くだけ、家具とホールは見える位置だけ。
+ const named=n=>made.find(m=>m.name==='P38 '+n),bar=named(names.bar),stage=named(names.stage)
+ const inside=made.filter(m=>!['P38 外周の裏面','P38 屋上','P38 屋上のガラス',bar.name,stage.name].includes(m.name))
  let shown=true,done=false
  return {
   floor:floorAt,
   update(camera){
    // 外からは入口と食堂の開口から見える距離だけ描く。
-   const p=camera.position,near=Math.hypot(p.x-CX,p.z-CZ)<62&&p.y<BASE+18
+   const p=camera.position,r=Math.hypot(p.x-CX,p.z-CZ),h=p.y-BASE,near=r<62&&h<18
    if(near!==shown){shown=near;for(const m of inside)m.visible=near}
+   bar.visible=near&&(h>9.6||r>30)
+   // ホールは踊り場から上の扉口、ホールの中、天窓の真上からだけ見える。
+   stage.visible=h<10.9?h>3.2&&r<7.86:r<7.4&&h<18
   },
   dispose(){if(done)return;done=true;for(const f of undo.reverse())f()}
  }

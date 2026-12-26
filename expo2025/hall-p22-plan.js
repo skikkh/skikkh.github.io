@@ -97,15 +97,43 @@ export const consoleArc={from:-140*PI/180,to:-48*PI/180,inner:3.72,outer:4.12}
 export const projection={az:-94*PI/180,el:.2,half:1.2,bottom:.95}
 
 // ④ 円形画は、平面図の球3・球4の境にある幅2.8mの面。球3の膨らみの手前へ合わせる。
-export const picture={p:[8,4.61],t:[.883,-.4694],n:[.4694,.883],r:1.31,y:1.24}
+// 正面から撮った写真では、円の下端が中心から半径の0.72倍の高さで切れ、白い台に載る。中心はそこから逆算。
+export const picture={p:[8,4.61],t:[.883,-.4694],n:[.4694,.883],r:1.31,y:1.07,cut:.945}
 export const swings=[{p:[4.86,8.15],a:.62},{p:[5.98,8.98],a:.22}]
 export const stamp=[8.98,5.72]
 
-// 売店の円形棚と会計台。
+// 売店の円形棚と会計台。最初の6本は平面図の位置。続く5本は、戸口の環と丸窓を基準に店内写真から出した実際の足元で、
+// 図面とは35〜58cm違う（誤差は約20cm）。図面の12本目は、写真でいちばん手前の柱と重なるため同じ物とみなす。
 const shop=(x,y)=>[(x-360)/94.84+5.22,(y-892)/94.84+12.731]
-export const shelves=[[272,675,.31],[212,727,.36],[160,783,.32],[147,860,.36],[143,928,.33],[532,733,.31],[564,810,.36],[583,895,.33],[565,980,.31],[514,1055,.38],[439,1103,.36],[346,1114,.36]].map(([x,y,r])=>[...shop(x,y),r])
+export const shelves=[[272,675,.31],[212,727,.36],[160,783,.32],[147,860,.36],[143,928,.33],[532,733,.31]].map(([x,y,r])=>[...shop(x,y),r]).concat([[7.86,12.26,.34],[7.76,13.19,.33],[7.22,14.02,.32],[6.34,14.58,.32],[5.26,14.78,.35]])
 export const counter={a:shop(322,783),b:shop(433,808),r:.27}
-export const shopWindow={a:26.8*PI/180,y:1.62,r:.72}
+// 丸窓。方位は平面図の枠25.3度、外装の継ぎ目が通る25度、通路側の写真26.5度が揃う。
+// 店内写真も、この窓と戸口を基準にすると平均3cmで合う。仰角と内半径は写真2枚の逆算（6.7〜9.3度、0.74〜0.76m）。
+export const shopWindow=(()=>{
+  const a=25.5*PI/180,e=8.5*PI/180,n=[cos(e)*cos(a),sin(e),cos(e)*sin(a)],t=[-sin(a),0,cos(a)],up=[-sin(e)*cos(a),cos(e),-sin(e)*sin(a)],c=rooms.shop.c
+  // 軸方向 d、右 x、上 y。室内から外を向いた右と上
+  const at=(d,x,y)=>c.map((v,i)=>v+n[i]*d+t[i]*x+up[i]*y)
+  // 軸からの距離と、軸方向の位置
+  const from=p=>{const q=p.map((v,i)=>v-c[i]),d=q[0]*n[0]+q[1]*n[1]+q[2]*n[2];return [hypot(...q.map((v,i)=>v-n[i]*d)),d]}
+  return {n,t,up,at,from,r:.76,film:.80,edge:.965,skin:.90}
+})()
+// 棚ごとの [高さ,半径,品]。後ろの5本は店内写真からの実測（誤差は約5cm）。前の6本は写っておらず、
+// 同じ品と高さの範囲で置いた推定。写真で品が見えない段は空けておく。
+export const shelfStock=[
+  [[.40,.27,'card'],[.93,.31,'rose'],[1.55,.28,'kraft']],
+  [[.24,.30,'pack'],[.80,.32,'cup'],[1.43,.29,'white']],
+  [[.42,.27,'crate'],[.97,.31,'card'],[1.70,.27,'kraft']],
+  [[.23,.31,'cow'],[.79,.32,'pack'],[1.45,.29,'cup']],
+  [[.43,.29,'rose'],[1.00,.32,'wine'],[1.72,.27,'card']],
+  [[.40,.27,'kraft'],[.96,.31,'red'],[1.68,.26,'white']],
+  [[.43,.28,'album'],[.99,.33,'card'],[1.73,.27,'']],
+  [[.22,.28,'rose'],[.785,.32,'wine'],[1.44,.295,'white'],[1.85,.28,'']],
+  [[.43,.275,'cup'],[.985,.315,'red'],[1.73,.275,'kraft']],
+  [[.225,.31,'crate'],[.79,.32,'stripe'],[1.46,.28,'kraft']],
+  [[.43,.29,'cow'],[.99,.34,'pack'],[1.76,.27,'cow']]
+]
+// 床の吸気口。写真の四隅を床へ下ろした位置
+export const shopVent=[[6.45,14.86],[6.57,14.92],[5.61,15.15],[5.51,15.09]]
 
 // ---- 通行 ----
 function segment(p,a,b){
@@ -134,7 +162,8 @@ export function onRoute(u,v){
   const p=[u,v]
   for(const key in tubes){
     const [s,w]=along(tubes[key],u,v),[a,b]=spans[key]
-    if(s>a&&s<b&&abs(w)<.62&&(key!=='toFuture'||lineDistance(p,poolRail)>body&&lineDistance(p,stubRail)>body))return true
+    // 目の高さで両脇の枠に触れない幅。①から②へ下りる所は、球の切り口が内側へ出ている
+    if(s>a&&s<b&&abs(w)<(key==='toVision'?.45:.53)&&(key!=='toFuture'||lineDistance(p,poolRail)>body&&lineDistance(p,stubRail)>body))return true
   }
   // 円筒の外側は、筒の厚みに体の幅を加えて避ける。
   for(const key of ['toVision','toFuture','toJoy','entry','exit','shop']){
@@ -150,7 +179,8 @@ export function onRoute(u,v){
     return swings.every(w=>hypot(u-w.p[0],v-w.p[1])>.5)
   }
   const lower=far(p,rooms.future)<rooms.future.floor-.42,upper=far(p,rooms.future2)<rooms.future2.floor-.4
-  if((lower||upper)&&far(p,rooms.vision)>rooms.vision.floor+1.12){
+  // ②の外膜は、目の高さでは床の円より1.3m外へ張り出す
+  if((lower||upper)&&far(p,rooms.vision)>rooms.vision.floor+1.45){
     const e=rooms.future2.c,a=atan2(v-e[2],u-e[0]),r=far(p,rooms.future2)
     if(v<e[2]&&r>consoleArc.inner-body&&a>consoleArc.from-.06&&a<consoleArc.to+.06)return false
     if(box(p,screenPanel.p,[screenPanel.half,.03])<body)return false

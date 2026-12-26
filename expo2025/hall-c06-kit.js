@@ -7,6 +7,8 @@ export function frame(ox,oz,degrees){
   const c=Math.cos(degrees*Math.PI/180),s=Math.sin(degrees*Math.PI/180)
   return {
     ox,oz,c,s,
+    // (u,v) を原点に、上から見て degrees だけ回した子の座標。
+    turn:(u,v,more)=>frame(ox+u*c-v*s,oz+u*s+v*c,degrees+more),
     at:(u,y,v)=>[ox+u*c-v*s,y,oz+u*s+v*c],
     inside:(x,z)=>[(x-ox)*c+(z-oz)*s,(z-oz)*c-(x-ox)*s]
   }
@@ -18,8 +20,8 @@ export const site={
   R:frame(95.08,-234.85,18.7)    // テラスのテント
 }
 // 材種と区画。塗装の面だけは区画の照明で陰影が決まる。
-export const M={paint:0,deck:1,turf:2,guide:3,carpet:4,metal:5,sheet:6,lamp:7,cloth:8,wall:9,sign:10,blind:11,mural:12}
-export const Z={open:0,tent:1,lounge:2,studio:3}
+export const M={paint:0,deck:1,turf:2,guide:3,carpet:4,metal:5,sheet:6,lamp:7,cloth:8,wall:9,sign:10,blind:11,mural:12,reed:13}
+export const Z={open:0,tent:1,lounge:2,studio:3,rest:4}
 
 export function assembly(){
   const pos=[],nor=[],rgb=[],uv=[],idx=[]
@@ -135,6 +137,7 @@ const hallLight=`
 uniform float captureFloor;
 const vec2 siteO=vec2(95.55,-257.62),siteU=vec2(.987136,.159881);
 const vec2 roomO=vec2(95.42,-246.68),roomU=vec2(.986458,.164015);
+const vec2 restO=vec2(95.08,-234.85),restU=vec2(.947210,.320613);
 vec2 local(vec2 p,vec2 o,vec2 e){vec2 d=p-o;return vec2(dot(d,e),dot(d,vec2(-e.y,e.x)));}
 float grit(vec2 p){p=fract(p*vec2(.1031,.1137));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x*7.13);}
 // 継ぎ目。遠くでは幅に応じて平均の濃さへ寄せる。
@@ -165,6 +168,12 @@ void daylight(vec3 n,int zone,float late,out vec3 noon,out vec3 dark){
     float corner=smoothstep(-.12,.62,P.y-.54)*.13+.87;
     noon=(vec3(.985,1.,1.)*lamp+vec3(.37,.345,.335)*side)*corner;
     dark=vec3(.83,.835,.80)*lamp*corner;
+  }else if(zone==4){
+    // 飲み物の小部屋。北のガラス戸から入る光が奥へ弱まる。夜の様子は未確認で控えめに保つ。
+    vec2 q=local(P.xz,restO,restU);
+    float day=exp(-max(0.,q.y-21.2)*.24),front=.5-.5*dot(n.xz,vec2(-restU.y,restU.x));
+    noon=vec3(.50,.505,.495)*(.86+.12*n.y)+vec3(.40,.395,.375)*day*(.35+.65*front);
+    dark=vec3(.30,.30,.295)*(.86+.14*n.y);
   }else{
     noon=vec3(.965,.975,1.)*(.80+.115*n.y)*(smoothstep(-.12,.62,P.y-.54)*.1+.9);
     dark=vec3(.27,.27,.285)*(.86+.14*n.y);
@@ -221,6 +230,13 @@ void main(){
     float stripe=smoothstep(.12,.32,abs(fract(x)-.5));
     base*=1.-.055*mix(stripe,.5,smoothstep(.25,.8,fwidth(x)));
     base*=1.-.10*seam(x*.021/.92,.0018);
+  }else if(kind==13){
+    // すだれ。横に並ぶよしと縦の編み糸。近くでは隙間から奥が見える。
+    float y=P.y/.0086,far=smoothstep(.22,.6,fwidth(y)),row=floor(y);
+    float reed=abs(fract(y)-.5);
+    if(far<.5&&reed>.40-.10*grit(vec2(row,floor(q.y*9.))))discard;
+    base*=.80+.34*mix(grit(vec2(row,7.)),.5,far)-.26*(1.-far)*reed;
+    base*=1.-.62*seam(q.y/.155,.014);
   }else if(kind==12){
     // 撮影室の西壁。上空の実写に残る帯と、正面・受付からの見えを通る円で描く。
     vec2 d=P.xz-vec2(100.93,-256.05);

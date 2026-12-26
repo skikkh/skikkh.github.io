@@ -1,7 +1,7 @@
 // 1階。東の広間、持続可能性の映像室、人物の通路、売店とカフェ、前面のガラス。
 // 根拠: SAYSの19f6、会期写真b15、来場者6月20日の売店、どこでも11・NY13・よかろぐの店内、設計者の1階平面と断面。
 import {Y1,Y2,walls1,columns1,things1,tables,theatre,lip,ring,GLAZING,DOORS,ENTRY2,frontV} from './hall-p02-plan.js'
-import {PAINT,WOOD,LAMP,PRINT,SCREEN,FLOOR,PLASTER,METAL,BAMBOO,LEAF,LATTICE,CLOTH,GLASS} from './hall-p02-parts.js'
+import {PAINT,WOOD,LAMP,PRINT,SCREEN,FLOOR,PLASTER,METAL,BAMBOO,LEAF,LATTICE,CLOTH,GLASS,crop} from './hall-p02-parts.js'
 import {services} from './hall-p02-culture.js'
 const tau=Math.PI*2,oak=0xdcb987,brown=0x51403a
 let seed=53
@@ -83,8 +83,8 @@ function shop(b,g,fine){
  const arc=[[18.9,13.35],[19.05,14.1],[19.35,14.85],[19.78,15.6],[20.32,16.3]],side=(o)=>arc.map(([u,v],i)=>{const p=arc[Math.max(0,i-1)],q=arc[Math.min(arc.length-1,i+1)],x=q[0]-p[0],y=q[1]-p[1],l=Math.hypot(x,y);return [u-y/l*o,v+x/l*o]})
  for(const [y,o,w] of [[.62,-.28,.56],[1.02,-.2,.4]]){const p=side(o),q=side(o+w);b.loft(p.map(([u,v])=>[u,y,v]),q.map(([u,v])=>[u,y,v]),oak,WOOD);b.loft(p.map(([u,v])=>[u,y-.035,v]),p.map(([u,v])=>[u,y,v]),0xc9a470,WOOD);b.loft(q.map(([u,v])=>[u,y-.035,v]),q.map(([u,v])=>[u,y,v]),0xc9a470,WOOD)
   for(const [u,v] of side(o+w/2)){b.rod([u,0,v],[u,y,v],.018,0x6d6f71,METAL,5);for(let i=0;i<5;i++)for(const lift of i%2?[0,.077]:[0])can(u+(i%3-1)*.11,v+(i%2-.5)*.13,y+lift,.042,.075,colours[(Math.floor(i/3)*3+Math.round(u*4))%8])}}
- // 会計台と窓際の棚
- {const [p,q,s,t]=things1[9];b.slab(p,q,s,t,0,.92,0xd6b27f,WOOD);b.slab(p-.04,q-.04,s+.04,t+.04,.92,.97,0xe4cfa8,WOOD);for(const x of [16.4,17.8]){b.box(x,.97,21,.32,.05,.28,0x25272b);b.quad([x-.15,1.02,20.93],[x+.15,1.02,20.93],[x+.15,1.26,21.03],[x-.15,1.26,21.03],0x8fb6d2,LAMP)}}
+ // 受付台。平面図の Concierge の形で、窓の斜めの線に沿う楔形。前に低い棚が付く。
+ {const desk=[[15.75,20.8],[17.93,20.1],[20.47,20.1],[15.75,21.63]],rim=[[15.7,20.76],[17.92,20.05],[20.6,20.05],[15.7,21.7]];b.strip([...desk,desk[0]],0,.98,0,WOOD,0xd6b27f);b.strip([...desk,desk[0]].map(([u,v])=>[u+(17.2-u)*.012,v+(20.7-v)*.03]),0,.09,0,PAINT,0x3a2d24);b.poly(rim,[],1.03,0xe4cfa8,WOOD);b.strip([...rim,rim[0]],.98,1.03,0,WOOD,0xcdb488);b.floor(Y1+.06);for(const x of [16.2,17]){b.box(x,.97,21,.32,.05,.28,0x25272b);b.quad([x-.15,1.02,20.93],[x+.15,1.02,20.93],[x+.15,1.26,21.03],[x-.15,1.26,21.03],0x8fb6d2,LAMP)}b.floor(Y1)}
  {const [p,q,s,t]=things1[10];b.slab(p,q,s,t,.7,.74,oak,WOOD);b.slab(p,q,s,t,.3,.33,oak,WOOD);for(const x of [p+.04,(p+s)/2,s-.04])b.slab(x-.02,q,x+.02,t,0,.72,0xc29b66,WOOD);for(let i=0;i<(fine?22:11);i++)b.box(p+.12+i*(s-p-.24)/(fine?22:11),.74,(q+t)/2+(r()-.5)*.35,.1,.12+.12*r(),.09,colours[i%8],CLOTH)}
  {const [p,q,s,t]=things1[11];for(const y of [.1,.55,1,1.42])b.slab(p,q,s,t,y,y+.03,oak,WOOD);for(let x=p;x<=s+.01;x+=(s-p)/4)b.slab(x-.015,q,x+.015,t,0,1.5,oak,WOOD);for(const y of [.13,.58,1.03])for(let i=0;i<(fine?24:12);i++)b.box(p+.1+i*(s-p-.2)/(fine?24:12),y,(q+t)/2+.04,.085,.14+.18*r(),.14,colours[(i*3+Math.round(y*10))%8],CLOTH)}
  for(const [u,v,y] of [[6.95,18.6,2.95],[20.4,18.2,2.95]]){b.box(u,y,v,.06,.4,.42,0x0f6f4b);b.sign([u+.035,y+.01,v+.2],[u+.035,y+.01,v-.2],.38,'exit',SCREEN);b.sign([u-.035,y+.01,v-.2],[u-.035,y+.01,v+.2],.38,'exit',SCREEN)}
@@ -99,6 +99,10 @@ function seats(b,fine){
    for(const p of [-.18,.18]){b.box(c[0]+p,0,c[1]+s*.2,.03,.84,.03,0xc59f6b,WOOD);b.box(c[0]+p,0,c[1]-s*.17,.03,.42,.03,0xc59f6b,WOOD)}
   }
  }
+ // 押印台。黒い丸卓、青い敷物、赤い印二つと札。場所は茶色の壁ぎわに推定で置く。
+ {const u=7.06,v=22.6;b.lathe(u,v,[[.2,0],[.2,.02],[.03,.04],[.03,.7],[.34,.71],[.345,.735],[0,.735]],0x1d1c1e,METAL,18);b.prism([u+.1,.738,v+.1],[.24,0,.05],[0,.005,0],[-.07,0,.3],0x2a64a0,CLOTH)
+  for(const z of [-.13,.03]){b.lathe(u-.02,v+z,[[.032,.735],[.034,.77],[.014,.785],[.014,.81]],0xc22f38,PAINT,10);b.lathe(u-.02,v+z,[[.024,.81],[.026,.835],[0,.84]],0xf0ede6,PLASTER,10)}
+  b.prism([u-.281,.935,v-.02],[-.06,.39,0],[0,0,.325],[.012,.0018,0],0xe9e7e1);b.sign([u-.24,.745,v+.137],[u-.24,.745,v-.177],.385,'stamp',PRINT,0xffffff,[-.152,.988,0])}
  // 西端の低い長椅子
  const [p,q,s,t]=things1[12];b.slab(p,q,s,t,.36,.43,0xd9b582,WOOD);b.slab(p+.1,q+.1,s-.1,t-.1,0,.36,0x6a4a34,WOOD)
 }
@@ -121,7 +125,7 @@ function front(b,g,fine){
  b.floor(Y1)
 }
 // 2階の入口。館の外から見える木調の枠と自動扉。
-export function entrance(b,g){
+export function entrance(b,g,fine){
  b.floor(0)
  const {from,to,door,v,top}=ENTRY2,z=v-.12,ink=0x24211f
  for(const u of [from+.03,door[0],door[1],to-.03])b.box(u,Y2,z,.07,top-Y2,.12,ink,METAL)
@@ -135,6 +139,31 @@ export function entrance(b,g){
  b.quad([from,top,v],[to,top,v],[to,top,22.36],[from,top,22.36],0x2b2623)
  b.quad([from,Y2+.004,v+.02],[to,Y2+.004,v+.02],[to,Y2+.004,22.3],[from,Y2+.004,22.3],0x4b4742,PLASTER)
  b.quad([from,top,22.29],[to,top,22.29],[to,Y2+5.1,22.29],[from,Y2+5.1,22.29],0x24262d)
+ guide(b,fine)
+}
+ // 2階の踊り場、昇降機棟の壁の案内図。色分けした島と道、六つの札だけを置く。会期写真にある人物・動物・像は描かない。
+function guide(b,fine){
+ const at=(x,y,o)=>[6.705+o*.004,4.98+(855-Math.max(0,Math.min(855,y)))/855*4.2,25.83-Math.max(0,Math.min(480,x))/480*2.36],shape=(l,o,c)=>b.poly(l,[],0,c,PAINT,(x,y)=>at(x,y,o)),n=fine?22:12
+ const round=(x,y,a,c,o,q=a*.62)=>shape(Array.from({length:n},(_,i)=>[x+a*Math.cos(i*tau/n),y+q*Math.sin(i*tau/n)]),o,c),band=(l,w,o,c)=>{for(let i=1;i<l.length;i++){const [p,q]=[l[i-1],l[i]],m=Math.hypot(q[0]-p[0],q[1]-p[1]),x=-(q[1]-p[1])/m*w/2,y=(q[0]-p[0])/m*w/2;shape([[p[0]+x,p[1]+y],[q[0]+x,q[1]+y],[q[0]-x,q[1]-y],[p[0]-x,p[1]-y]],o,c)}for(const p of l)round(p[0],p[1],w/2,c,o,w/2)}
+ b.box(6.695,4.94,24.65,.012,4.28,2.4,0x2a2c30)
+ const ids=[[0,0x2f8fc4],[300,0x62b4d6],[600,0x9bd3e4],[855,0xb9e0ea]].map(([y,c])=>[b.point(at(0,y,1),c,PAINT),b.point(at(480,y,1),c,PAINT)]);for(let i=1;i<4;i++){const [p,q]=ids[i-1],[s,t]=ids[i];b.face(p,s,t);b.face(p,t,q)}
+ for(const [x,y,s] of [[60,70,42],[150,34,30],[300,40,34],[36,470,44],[420,560,38],[300,640,46],[60,800,54],[430,760,50]])for(const [d,e,k] of [[0,0,1],[-.7,.2,.7],[.75,.18,.72],[.2,-.3,.7]])round(x+d*s,y+e*s,s*k*.7,0xeef4f4,2,s*k*.4)
+ const leaves=[0x2f5f2c,0x477f35,0x68993f],hedge=(x,y,w,h,k,o=3)=>{for(let i=0;i<(fine?k:k*.6);i++){const p=(i*.7549+.31)%1,q=(i*.5698+.17)%1,s=1-.35*q;round(x+w*p,y+h*q,(21+11*((i*7)%5)/5)*s,leaves[(i*5)%3],o+(i%4)*.35,(15+7*((i*3)%4)/4)*s)}}
+ hedge(355,14,125,95,26);hedge(430,240,50,190,20);hedge(0,90,26,90,8);hedge(0,360,130,60,16);hedge(0,620,120,215,30);hedge(330,790,150,60,16)
+ // 六つの場所と、間を結ぶ道
+ const path=0xe6d79f,lawn=0x7fae45
+ band([[165,850],[150,740],[150,600]],22,5,path);band([[190,470],[262,430],[330,418]],24,5,path);band([[350,410],[384,350],[384,262]],20,5,path);band([[340,236],[285,262]],16,5,path);band([[180,262],[130,205],[165,150],[168,118]],16,5,path)
+ for(const [x,y,a,q] of [[150,520,108,72],[300,420,66,40],[385,238,62,30],[232,268,82,48],[102,178,74,38],[166,104,24,19]])round(x,y+7,a,0xa58f58,5.1,q);
+ round(150,520,108,path,5.2,72);round(300,420,66,path,5.2,40);round(385,238,62,path,5.2,30);round(232,268,82,lawn,5.2,48);round(102,178,74,path,5.2,38);round(166,104,24,path,5.2,19);round(100,176,56,lawn,5.6,26)
+ for(const [x,y,w,h,c] of [[100,520,46,58,0xd8c9a6],[146,512,34,48,0xc4573b],[180,520,30,42,0x5f9f8c],[112,560,26,22,0x3f7f5a],[158,566,28,20,0xc9803a]]){shape([[x,y],[x+w,y],[x+w,y-h],[x,y-h]],6,c);shape([[x-3,y-h],[x+w+3,y-h],[x+w/2,y-h-14]],6,0x8c3a2c)}
+ shape([[56,452],[206,412],[206,388],[56,428]],6,0xb5333a);shape([[60,446],[202,408],[202,394],[60,432]],6.4,0xe9e4da)
+ for(const [x,h,w] of [[274,62,9],[292,92,8],[306,92,8],[324,48,14],[258,40,12]])shape([[x-w,424],[x+w,424],[x+w*.7,424-h],[x,412-h],[x-w*.7,424-h]],6,x%4?0xa9d3ea:0x7fb4d6)
+ shape([[376,232],[392,232],[388,160],[380,160]],6,0x9a6238);for(const [x,y,s] of [[384,142,30],[360,150,20],[408,150,20],[384,126,20]])round(x,y,s,[0x7f8f45,0xa8803f,0x5f7d3a][(x+y)%3],6.4)
+ shape([[196,262],[250,262],[238,232],[212,232]],6,0x88b7d8);shape([[262,284],[292,276],[286,254],[258,262]],6,0x4a6cab)
+ shape([[52,176],[108,160],[108,132],[52,148]],6,0x8d7a66);shape([[108,160],[146,168],[146,142],[108,132]],6,0x77675a);for(const [p,q,c] of [[58,78,0x2e55a5],[82,102,0xa33b36]])shape([[p,170-(p-52)*.286],[q,170-(q-52)*.286],[q,152-(q-52)*.286],[p,152-(p-52)*.286]],6.5,c);for(const [p,q,c] of [[112,126,0xd3d1ca],[130,143,0x4f9a72]])shape([[p,155+(p-108)*.21],[q,155+(q-108)*.21],[q,139+(q-108)*.21],[p,139+(p-108)*.21]],6.5,c)
+ shape([[158,106],[174,106],[174,90],[166,84],[158,90]],6,0xb5333a)
+ const tag=(x0,x1,y0,y1,name)=>{const p=at(x0,y1,7.4),q=at(x1,y1,7.4);b.sign(p,q,(y1-y0)/855*4.2,name)}
+ ;[[222,328,557,611],[127,233,355,409],[354,460,447,501],[372,478,180,234],[210,316,181,235],[44,150,208,262]].forEach(([p,q,s,t],i)=>tag(p,q,s,t,crop('guide',i/6,0,.1655,1)));tag(187,225,113,130,'egress')
 }
 export function living(b,g,fine){
  b.floor(Y1)
@@ -157,6 +186,11 @@ export function living(b,g,fine){
  for(const [p,q,a] of [[[37.4,4.1,18.6],[44.6,4.1,24.6],.2],[[37,4.15,21.6],[42.6,4.15,26.6],.17],[[40,4.2,17.9],[45.6,4.2,21.4],.14]])b.rod(p,q,a,0x5d666a,METAL,fine?12:8)
  for(let i=0;i<5;i++)b.box(38.6+i*1.35,4.2,19.4+i*1.2,.95,.22,.55,0x777f82,METAL)
  for(let i=0;i<7;i++){const u=38.4+i*.95,v=18.4+i*1.05;b.rod([u,4.3,v],[u+.05,3.98,v+.08],.055,0x17181c,0,8);b.disc(u+.05,3.975,v+.08,.045,i%2?0xc58cff:0x8df5d0,LAMP,8)}
+ // 映像室から売店へ続く通路の絵。案内図の6番に描かれた、鉤形の壁の四枚と向かいの三枚。現地の写真がないため、内容は色の調子だけにする。
+ {const view=[[.4,.11,.2,.5],[.68,.17,.2,.45],[.12,.33,.2,.4],[.36,.4,.24,.3],[.02,.3,.2,.36],[.6,.25,.16,.36],[.8,.18,.18,.42]],tone=[0x7f9ce0,0xd8655c,0xd2cfc8,0x7fbf8f,0x9a8c80,0x7d8a92,0xa39074]
+  const hang=(p,q,i)=>{const x=q[0]-p[0],y=q[1]-p[1],l=Math.hypot(x,y),o=[-y/l,x/l],m=[(p[0]+q[0])/2+o[0]*.03,(p[1]+q[1])/2+o[1]*.03];b.prism([m[0],1.6,m[1]],[x+x/l*.06,0,y+y/l*.06],[0,2.06,0],[o[0]*.05,0,o[1]*.05],0x26262a);b.sign([p[0]+o[0]*.06,.6,p[1]+o[1]*.06],[q[0]+o[0]*.06,.6,q[1]+o[1]*.06],2,crop('land',...view[i]),PRINT,tone[i])}
+  hang([31,17.63],[33,17.63],0);hang([33.4,17.63],[35.4,17.63],1);hang([36.47,17.72],[36.47,18.78],2);hang([36.47,18.9],[36.47,19.96],3)
+  const a=[32.18,22.717],d=[-.8565,-.5162];for(let i=0;i<3;i++){const s=.28+i*1.3,p=[a[0]+d[0]*s+.041,a[1]+d[1]*s-.07],q=[p[0]+d[0]*1.12,p[1]+d[1]*1.12];hang(p,q,4+i)}}
  // 広間と通路の灯
  for(const [u,v] of [[37.6,11.6],[39.6,12.4],[41.8,12.4],[37.6,14.6],[40,15.6],[35.6,21.4],[33.8,20.6],[32,19.4],[30.2,18.8]]){b.rod([u,4.5,v],[u,4.22,v],.055,0x26272b,0,8);b.disc(u,4.215,v,.046,0xffe6bd,LAMP,8)}
 }

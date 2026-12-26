@@ -388,22 +388,27 @@ export function prints(scale=1){
  for(const k in monitors)A.add('m:'+k,186,318,monitors[k])
  A.add('frieze',352,258,frieze)
  A.add('pillar',92,430,(c,w,h)=>{
-  fill(c,NAVY,w,h);c.fillStyle=GOLD;c.fillRect(-4,-4,9,h+8);c.fillRect(w-5,-4,9,h+8)
-  for(let i=0;i<4;i++){const y=h*(.08+i*.25);c.strokeStyle=GOLD;c.lineWidth=9;c.beginPath();c.moveTo(w*.15,y-22);c.lineTo(w*.5,y+16);c.lineTo(w*.85,y-22);c.moveTo(w*.15,y+92);c.lineTo(w*.5,y+52);c.lineTo(w*.85,y+92);c.stroke()
-   if(i%2===0){c.beginPath();c.arc(w/2,y+34,21,0,TAU);c.stroke()}}
+  // 幕板と同じ太い線の輪と、上下の頂点が輪に付く濃色の菱が縦に連なる。
+  fill(c,NAVY,w,h);c.strokeStyle=GOLD;c.lineWidth=15;c.lineJoin='miter'
+  const gap=h*.357,first=h*.117,r=w*.3,line=pts=>{c.beginPath();pts.forEach((p,i)=>i?c.lineTo(...p):c.moveTo(...p));c.stroke()}
+  for(let i=-1;i<3;i++){const y=first+i*gap,top=y+r,end=y+gap-r,mid=(top+end)/2;for(const k of [.03,.97])line([[w*.5,top-3],[w*k,mid],[w*.5,end+3]])}
+  for(let i=0;i<3;i++){c.beginPath();c.arc(w/2,first+i*gap,r,0,TAU);c.fillStyle=NAVY;c.fill();c.stroke()}
  })
- A.add('menuWall',620,270,(c,w,h)=>{
+ A.add('menuWall',620,310,(c,w,h)=>{
+  // 横4.02m・高さ2m。右端は黒い館名壁の手前まで。
   fill(c,'#e2ddda',w,h);const k='#33313a'
-  text(c,'CAFÉ',w*.04,h*.2,25,w*.09,k);text(c,'RESTAURANTE',w*.04,h*.31,25,w*.2,k);text(c,'COFFEE',w*.36,h*.2,25,w*.1,k,it);text(c,'RESTAURANT',w*.36,h*.31,25,w*.17,k,it)
-  text(c,'カフェ',w*.64,h*.2,23,w*.11,k,jp);text(c,'レストラン',w*.64,h*.31,23,w*.18,k,jp)
-  c.strokeStyle='#e0962a';c.lineWidth=8;for(let i=0;i<4;i++){c.beginPath();c.moveTo(w*.4,h*(1.02+i*.1));c.lineTo(w*.66,h*(.56+i*.1));c.lineTo(w*.92,h*(1.02+i*.1));c.stroke()}
-  poly(c,[[w*.05,h*.63],[w*.26,h*.42],[w*.47,h*.63],[w*.26,h*.84]],'#26242c');text(c,'IMBONDEIRO',w*.26,h*.665,30,w*.25,GOLD,{center:true,weight:600})
+  text(c,'CAFÉ',w*.31,h*.255,25,w*.085,k);text(c,'RESTAURANTE',w*.31,h*.34,25,w*.185,k);text(c,'COFFEE',w*.535,h*.255,25,w*.105,k,it);text(c,'RESTAURANT',w*.535,h*.34,25,w*.17,k,it)
+  text(c,'カフェ',w*.746,h*.255,23,w*.105,k,jp);text(c,'レストラン',w*.746,h*.34,23,w*.175,k,jp)
+  c.strokeStyle='#d9942c';c.lineWidth=8.6;for(let i=0;i<4;i++){const y=h*(.54+i*.1175);c.beginPath();c.moveTo(w*.796-190,y+118);c.lineTo(w*.796,y);c.lineTo(w*.796+190,y+118);c.stroke()}
+  poly(c,[[w*.363,h*.61],[w*.485,h*.455],[w*.607,h*.61],[w*.485,h*.765]],'#26242c');text(c,'IMBONDEIRO',w*.485,h*.638,26,w*.165,GOLD,{center:true,weight:600})
  })
- A.add('counter',240,200,(c,w,h)=>{
-  fill(c,'#d08d33',w,h);c.globalAlpha=.14;for(let i=0;i<50;i++){c.fillStyle='#7c4a12';c.fillRect(0,i*4,w,1.2)}c.globalAlpha=1
-  poly(c,[[w*.5,h*.2],[w*.68,h*.33],[w*.5,h*.46],[w*.32,h*.33]],'#8d5c22');poly(c,[[w*.5,h*.24],[w*.63,h*.33],[w*.5,h*.42],[w*.37,h*.33]],'#2c2a30')
-  poly(c,[[-4,h*.36],[w*.5,h*.66],[w+4,h*.36],[w+4,h+4],[-4,h+4]],'#b9b7b8')
-  c.strokeStyle='#f6f3ee';c.lineWidth=13;for(let i=0;i<4;i++){c.beginPath();c.moveTo(-8,h*(.35+i*.17));c.lineTo(w*.5,h*(.65+i*.17));c.lineTo(w+8,h*(.35+i*.17));c.stroke()}
+ A.add('counter',240,252,(c,w,h)=>{
+  // 一枚が幅95cm。金地に三重の菱、下は灰白の地に細い山形、床際は濃灰。
+  fill(c,'#d9992b',w,h);petals(c,w,h,'#e6b04b',11)
+  for(const [k,tone]of [[.46,'#c98622'],[.37,'#a9701f'],[.29,'#c08027'],[.17,'#26242b']])poly(c,[[w*(.5-k),h*.37],[w*.5,h*(.37-k*.56)],[w*(.5+k),h*.37],[w*.5,h*(.37+k*.56)]],tone)
+  poly(c,[[-4,h*.47],[w*.5,h*.74],[w+4,h*.47],[w+4,h+4],[-4,h+4]],'#e9e6e4')
+  c.lineWidth=5;for(let i=0;i<6;i++){c.strokeStyle=i%2?'#8b8582':'#d9992b';const y=h*(.52+i*.072);c.beginPath();c.moveTo(-8,y-4);c.lineTo(w*.5,y+h*.27);c.lineTo(w+8,y-4);c.stroke()}
+  c.fillStyle='#4a4b4f';c.fillRect(-4,h*.93,w+8,h*.07+4)
  })
  A.add('banner',190,400,(c,w,h)=>{fill(c,'#25242b',w,h);brand(c,w*.5,h*.3,w*.6,'#c73238','#f0ece8')})
  A.add('vip',210,470,(c,w,h)=>{
@@ -418,15 +423,73 @@ export function prints(scale=1){
  })
  A.add('leaf',512,420,botanic)
  A.add('goldZig',260,300,(c,w,h)=>zigzag(c,w,h,[[26,0,5],[104,1,5],[170,0,4]],74,8.5,40,true))
- A.add('stageZig',150,212,(c,w,h)=>zigzag(c,w,h,[[42,0,5]],150,15,62,false))
+ // 舞台の壁の幕。灰白の山形5本が柱をまたいで続く。一枚が一周期2.85m、床から4.35〜7.75m。
+ A.add('stageZig',285,340,(c,w,h)=>{
+  fill(c,'#cf8f22',w,h);petals(c,w,h,'#dda33a',10)
+  c.strokeStyle='#c6bab6';c.lineWidth=8.5;c.lineJoin='miter'
+  for(let k=0;k<5;k++){const y=185-k*28;c.beginPath();c.moveTo(-w*.5,y+90);c.lineTo(0,y);c.lineTo(w*.5,y+90);c.lineTo(w,y);c.lineTo(w*1.5,y+90);c.stroke()}
+ })
+ // 舞台の出口側に下がる案内幕。文字のある上の二帯は実写の位置、器材に隠れる下端の帯は続きを短く閉じる。
+ A.add('stageSign',240,553,(c,w,h)=>{
+  const k='#231f25',q=(...n)=>{const o=[];for(let i=0;i<n.length;i+=2)o.push([n[i]*w,n[i+1]*h]);return o}
+  fill(c,'#d08f20',w,h);petals(c,w,h,'#dda33a',10)
+  poly(c,q(-.02,-.01,1.02,-.01,1.02,.027,.63,.027,1.02,.146,1.02,.402,0,.087,-.02,.08),k)
+  poly(c,q(-.02,.209,.887,.475,.62,.652,-.02,.462),k)
+  poly(c,q(-.02,.596,.345,.706,.16,.83,-.02,.775),k)
+  poly(c,q(.815,.586,.675,.675,.861,.695),k);poly(c,q(.815,.583,1.02,.567,1.02,.66,.985,.645),k)
+  poly(c,q(.953,.492,.967,.481,1.02,.507,1.02,.53),k);poly(c,q(.96,.752,1.02,.69,1.02,.77),k)
+  text(c,'ステージ',w*.575,h*.113,34,w*.47,'#ece6dd',{jp:true,rotate:.56,weight:700})
+  text(c,'STAGE',w*.478,h*.168,36,w*.365,'#e8432f',{rotate:.56,weight:700})
+  text(c,'PALCO',w*.222,h*.357,35,w*.37,'#e6e0d8',{rotate:.56,weight:700})
+ })
+ // 卓の赤い札。二次元符号は読み取れる図柄にせず、位置合わせの角だけを示す。
+ A.add('sticker',132,88,(c,w,h)=>{
+  fill(c,'#c4212b',w,h);c.save();c.translate(w*.33,h*.5);c.rotate(-.12)
+  c.fillStyle='#f3efec';c.fillRect(-19,-19,38,38);c.fillStyle='#8d8a8a';c.fillRect(-15,-15,30,30)
+  for(const [x,y]of [[-15,-15],[5,-15],[-15,5]]){c.fillStyle='#29272a';c.fillRect(x,y,10,10);c.fillStyle='#f3efec';c.fillRect(x+2,y+2,6,6);c.fillStyle='#29272a';c.fillRect(x+3.5,y+3.5,3,3)}
+  c.restore()
+  text(c,'アンゴラパビリオン',w*.5,h*.42,8.5,w*.36,'#f3e6e2',{jp:true,rotate:.12});text(c,'ANGOLA PAVILION',w*.49,h*.53,9,w*.35,'#f3e6e2',{rotate:.12})
+  text(c,'PAVILHÃO DE',w*.48,h*.65,9,w*.27,'#f3e6e2',{rotate:.12});text(c,'ANGOLA',w*.47,h*.75,9,w*.17,'#f3e6e2',{rotate:.12})
+ })
+ // 注文口の飲み物の札。手書きの追記と会社の印は入れない。
+ A.add('drinks',132,186,(c,w,h)=>{
+  fill(c,'#f6f4f2',w,h);c.fillStyle='#e29a22';c.fillRect(-4,h*.05,w+8,h*.18)
+  text(c,'“IMBONDEIRO”',w*.5,h*.15,19,w*.62,'#2b2930',{center:true,weight:700});text(c,'RESTAURANT AT ANGOLA PAVILION',w*.5,h*.2,7,w*.6,'#fff7e8',{center:true})
+  const cup=(y,liquid,slice)=>{oval(c,w*.27,y,w*.2,w*.2,0,'#2f2a63');poly(c,[[w*.16,y-w*.11],[w*.38,y-w*.11],[w*.345,y+w*.17],[w*.195,y+w*.17]],liquid);oval(c,w*.27,y-w*.11,w*.115,w*.03,0,'#e9d9b8');oval(c,w*.31,y-w*.09,w*.07,w*.04,-.4,slice);c.strokeStyle='#d9b98a';c.lineWidth=2;c.beginPath();c.moveTo(w*.25,y-w*.1);c.lineTo(w*.24,y-w*.2);c.stroke()}
+  cup(h*.42,'#b9672a','#f2cf3c');cup(h*.76,'#e09a33','#f4c22d')
+  c.fillStyle='#e2b67c';c.fillRect(w*.1,h*.585,w*.8,1.2)
+  for(const [y,a,b,d,price]of [[.33,'Lemon Ice Tea','Chá gelado de limão','レモンアイスティー','¥800'],[.66,'Mango Habanera','Habanero de Manga','マンゴーハバネロ','¥900']]){
+   text(c,a,w*.52,h*y,10,w*.31,'#26242a');text(c,b,w*.52,h*(y+.055),10,w*.4,'#cf8a22');text(c,d,w*.52,h*(y+.11),9,w*.42,'#c9303a',{jp:true})
+   c.fillStyle='#e29a22';c.fillRect(w*.52,h*(y+.135),w*.15,h*.05);text(c,price,w*.535,h*(y+.175),9,w*.12,'#26242a',{weight:700})
+  }
+  emblem(c,w*.78,h*.93,8,RED);text(c,'ANGOLA',w*.85,h*.935,6,w*.11,RED,{weight:700})
+ })
  A.add('goldFine',160,160,(c,w,h)=>{fill(c,'#dd9a1c',w,h);petals(c,w,h,'#e9ae36',10)})
  A.add('exit',128,64,(c,w,h)=>{fill(c,'#f4fbf6',w,h);c.fillStyle='#0b9650';c.fillRect(6,6,w-12,h-12);poly(c,[[w*.62,h*.5],[w*.76,h*.26],[w*.76,h*.41],[w*.9,h*.41],[w*.9,h*.6],[w*.76,h*.6],[w*.76,h*.75]],'#fff');oval(c,w*.36,h*.27,5,5,0,'#fff');c.strokeStyle='#fff';c.lineWidth=6;c.lineCap='round';c.beginPath();c.moveTo(w*.34,h*.4);c.lineTo(w*.3,h*.6);c.lineTo(w*.4,h*.74);c.moveTo(w*.3,h*.6);c.lineTo(w*.2,h*.74);c.moveTo(w*.22,h*.5);c.lineTo(w*.34,h*.4);c.lineTo(w*.44,h*.52);c.stroke()})
- A.add('menu',260,372,(c,w,h)=>{
-  fill(c,'#f5f3f1',w,h);const band=y=>{c.save();c.translate(0,y);c.beginPath();c.rect(-4,0,w+8,24);c.clip();c.scale(.13,.094);for(let i=-1;i<7;i++){c.save();c.translate(i*352,0);frieze(c,352,258);c.restore()}c.restore()}
-  band(16);band(84);text(c,'“IMBONDEIRO”',w/2,62,30,150,'#26252b',{center:true,weight:700});text(c,'RESTAURANT AT ANGOLA PAVILION',w/2,76,10,120,'#b8454a',{center:true});text(c,'MENU',w/2,128,15,34,'#26252b',{center:true})
-  const rows=[['SAVOURY','SALGADO セイボリー'],['Pão de queijo x 5 pieces  ポン・デ・ケージョ5個','¥900'],['SWEET','DOCE スイーツ'],['Pastel de Nata – Custard Egg tart  パステル・デ・ナタ','¥900'],['Ice Cream  Sorvete  アイスクリーム','¥800'],['SNACKS','LANCHES スナック'],['Dried Mango, Pineapple and Banana  ドライフルーツ','¥950'],['DRINKS','BEBIDAS ドリンク'],['Beer  Cerveja  ビール','¥1000'],['Fresh Juice  Suco Fresco  フレッシュジュース','¥650'],['Kobe Sparkling Mineral Water  スパークリングウォーター','¥800'],['Kirin still water  Kirin ainda água  キリンおいしい天然水','¥600'],['COFFEES','CAFÉS コーヒー'],['Americano  アメリカーノ','¥600'],['Expresso  エスプレッソ','¥600'],['Latte  カフェラテ','¥800']]
-  rows.forEach(([a,b],i)=>{const y=142+i*13,head=!b.startsWith('¥');text(c,a,20,y,head?9.5:8,head?a.length*5:Math.min(180,a.length*3.9),'#2d2b31',{weight:head?700:500});head?text(c,b,24+a.length*5,y,9,b.length*6.4,'#c33a40',{weight:600}):text(c,b,w-46,y,8.5,24,'#2d2b31',{weight:500})})
- })
+ // 注文列の先に立つ二つ折りの品書き。2025年秋の来場者写真2件で読めた品名と価格。
+ function menuPage(c,w,h,rows){
+  fill(c,'#eeecee',w,h);c.fillStyle='#3a3a3e';c.fillRect(-4,-4,w+8,h*.07+4);c.fillStyle='#e9dcc3';c.fillRect(-4,h*.07,w+8,h*.24)
+  c.save();c.translate(0,h*.075);c.beginPath();c.rect(-4,0,w+8,h*.1);c.clip();c.scale(.135,h*.1/258);for(let i=-1;i<6;i++){c.save();c.translate(i*352,0);frieze(c,352,258);c.restore()}c.restore()
+  text(c,'“IMBONDEIRO”',w*.5,h*.245,31,w*.66,'#2b2a30',{center:true,weight:700});text(c,'RESTAURANT AT ANGOLA PAVILION',w*.5,h*.28,10,w*.62,'#bf4148',{center:true})
+  for(const [kind,y,a,b,price]of rows){
+   if(kind==='h'){poly(c,[[w*.36,h*(y-.024)],[w*.65,h*(y-.03)],[w*.68,h*(y+.004)],[w*.63,h*(y+.012)],[w*.34,h*(y+.01)],[w*.37,h*(y-.006)]],'#df4a44');text(c,a,w*.5,h*y,8.5,w*(b||.2),'#f0c08a',{center:true,jp:/[ァ-ヴ]/.test(a)});continue}
+   if(kind==='t'){oval(c,w*.22,h*(y-.012),w*.14,h*.018,-.03,'#eaa437');text(c,a,w*.12,h*y,11,w*b,'#2b2a30',{weight:700});text(c,price,w*.8,h*y,10.5,w*.1,'#2b2a30',{weight:700});continue}
+   if(kind==='d'){text(c,a,w*.12,h*y,7.4,w*b,'#2b2a30',{jp:!!price,weight:price?500:600});continue}
+   oval(c,w*.17,h*(y-.007),w*.07,h*.011,-.03,'#eaa437');text(c,a,w*.12,h*y,7.2,w*b[0],'#2b2a30',{weight:700});if(b[1])text(c,b[1],w*(.135+b[0]),h*y,6.6,w*b[2],'#2b2a30',{jp:true,weight:500});if(price)text(c,price,w*.84,h*y,6.8,w*.06,'#2b2a30')
+  }
+  emblem(c,w*.74,h*.94,9.5,'#d8303a');text(c,'ANGOLA',w*.8,h*.93,8,w*.11,'#d8303a',{weight:700});text(c,'EXPO 2025',w*.8,h*.948,6.4,w*.11,'#2b2a30');text(c,'OSAKA, JAPAN',w*.8,h*.963,5,w*.11,'#77757a')
+ }
+ A.add('menuL',250,350,(c,w,h)=>menuPage(c,w,h,[
+  ['h',.355,'SANDWICHES'],['t',.4,'MAGOGA',.15,'¥1,400'],['d',.437,'ANGOLAN FRIED CHICKEN SANDWICH',.44],['d',.462,'アンゴラフライドチキンサンドイッチ',.43,1],
+  ['t',.52,'PREGO',.11,'¥1,400'],['d',.557,'PORK WITH CARAMELISED ONIONS AND CHEESE',.54],['d',.582,'キャラメリゼした玉ねぎとチーズを添えた豚肉',.53,1],['h',.622,'HOT DISHES'],
+  ['t',.66,'FEIJOADA',.16,'¥2,150'],['d',.695,'BLACK BEAN AND PORT STEW LAYERED ON BASMATI RICE, SERVICED WITH',.8],['d',.715,'BRAZILIAN VINAIGRETTE.',.27],['d',.739,'黒豆とポートワインのシチューをバスマティ米の上に重ね、ブラジルのビネグレッ',.82,1],['d',.76,'トソースを添えて。',.2,1],
+  ['t',.815,'CHICKEN MOAMBA',.28,'¥2,150'],['d',.85,'ANGOLAN CHICKEN SIMMERED IN PEANUT GRAVY, SERVED OVER BASMATI RICE.',.8],['d',.872,'アンゴラの鶏肉をピーナッツグレービーで煮込み、バスマティライスの上に盛り付けた。',.82,1]]))
+ A.add('menuR',250,350,(c,w,h)=>menuPage(c,w,h,[
+  ['h',.335,'SAVOURY セイボリー',.25],['i',.365,'PÃO DE QUEIJO X 5 PIECES',[.27,'ポン・デ・ケージョ5個',.2],'¥900'],['i',.395,'BACALAO  CRISPY COD FISH BITES',[.35,'干しダラ(バカリャオ)のサクサクフリット',.3],'¥1000'],
+  ['h',.433,'SNACKS スナック',.22],['i',.46,'DRIED MANGO, PINEAPPLE AND BANANA',[.37],'¥950'],['d',.482,'ドライフルーツ マンゴー、パイナップル、バナナ',.42,1],['h',.52,'SWEET スイーツ',.2],
+  ['i',.553,'PASTEL DE NATA – CUSTARD EGG TART',[.37,'パステル・デ・ナタ',.15],'¥900'],['i',.576,'ICE CREAM',[.11,'アイスクリーム',.13],'¥800'],['i',.599,'BOLO DE GINGUBA  PEANUT SPONGE CAKE',[.36,'ピーナッツスポンジケーキ',.22],'¥900'],['i',.622,'CHEESE CAKE GINGUENGA',[.25,'チーズケーキ',.12],'¥900'],
+  ['h',.66,'DRINKS ドリンク',.2],['i',.692,'BEER',[.06,'ビール',.06],'¥1,200'],['i',.715,'FRESH JUICE',[.13,'フレッシュジュース',.16],'¥650'],['i',.738,'GUARANA',[.1,'ガラナ',.06],'¥800'],['i',.761,'KOBE SPARKLING MINERAL WATER',[.32,'スパークリングウォーター',.22],'¥800'],['i',.784,'KIRIN STILL WATER',[.19,'キリンおいしい天然水',.18],'¥600'],
+  ['h',.82,'COFFEES コーヒー',.2],['i',.85,'AMERICANO',[.12],'¥600'],['i',.873,'EXPRESSO',[.1],'¥600'],['i',.896,'LATTE',[.065],'¥800']]))
  A.add('skirt',150,150,(c,w,h)=>{fill(c,'#e7bd4c',w,h);const r=random(5);for(let i=0;i<16;i++){c.globalAlpha=.75;c.fillStyle=['#3d4f66','#efe4c4','#c78d2c','#6d8495'][i%4];c.fillRect(r()*w,r()*h*.9,9+r()*17,14+r()*30)}c.globalAlpha=1})
  A.add('floral',150,150,(c,w,h)=>{fill(c,'#2a2226',w,h);const r=random(9);for(let i=0;i<120;i++)oval(c,r()*w,r()*h,3+r()*8,1.4+r()*3,r()*3,['#d9cfd0','#8e6b78','#b99da3','#f1e9e6','#5d3b4b'][i%5])})
  A.add('violet',150,150,(c,w,h)=>{fill(c,'#d9d5ec',w,h);const r=random(15);for(let i=0;i<54;i++){const x=r()*w,y=r()*h,s=3+r()*5;oval(c,x,y,s,s*.62,r()*3,'#5a4797');if(i%3===0)oval(c,x,y,s*.4,s*.25,0,'#e9e6f5')}})

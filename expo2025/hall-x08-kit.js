@@ -3,7 +3,7 @@ import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 
 // 材の番号
-export const K={plaster:0,floor:1,concrete:2,siding:3,timber:4,ply:5,stage:6,curtain:7,veneer:8,velvet:9,steel:10,lamp:11,rib:12,black:13,panel:14,boards:15,cedar:16,slab:17,frost:18,sash:19,aged:20,cove:21,red:22,gravel:23,shade:24}
+export const K={plaster:0,floor:1,concrete:2,siding:3,timber:4,ply:5,stage:6,curtain:7,veneer:8,velvet:9,steel:10,lamp:11,rib:12,black:13,panel:14,boards:15,cedar:16,slab:17,frost:18,sash:19,aged:20,cove:21,red:22,gravel:23,shade:24,deck:25}
 
 // (u,y,d) で面を貯め、世界座標の形状にする。
 export function builder(place){
@@ -108,7 +108,9 @@ vec3 outdoors(vec3 n){
  return mix(day,vec3(.085,.078,.07),d);
 }
 // 独立した森の集会所。三方の硝子から回る空の光と、夜は梁下の線状灯。
-bool inForest(vec3 q){return q.x>34.&&q.z>-8.;}
+bool inForest(vec3 q){return q.x>34.&&q.z>-8.||q.x>30.&&dot(q.xz,vec2(-0.89783,0.44035))<-25.811&&dot(q.xz,vec2(-0.44035,-0.89783))<-15.133;}
+// 集会所の軸。x は南、z は西向き。本館とは約26度ずれる。
+vec3 toForest(vec3 p){return vec3(.20116688*p.x+.97955699*p.z,p.y,.20116688*p.z-.97955699*p.x);}
 vec3 forest(vec3 n){
  vec3 day=mix(vec3(.60,.66,.70)*(.56+.16*n.y+.10*abs(n.z))+vec3(.13,.115,.09),vec3(.38,.27,.22)*(.75+.2*n.y),dusk);
  return mix(day,vec3(1.,.84,.60)*(.20+.07*n.y),bright());
@@ -185,6 +187,7 @@ void main(){
  int k=int(U.x+.5);
  float g=0.,rough=8.,fade=1.;
  vec3 glow=vec3(0.);
+ vec3 lie=inForest(q)?toForest(P):q;
  vec2 along=abs(m.x)>.7?vec2(q.z,q.y):abs(m.z)>.7?vec2(q.x,q.y):vec2(q.x,q.z);
  if(k==0){c*=.965+.05*cloudy(along*1.7);}
  else if(k==1){
@@ -213,7 +216,7 @@ void main(){
  }else if(k==4||k==15||k==14||k==16){
   // 角材・腰壁・杉の一枚板。uv.y の整数部が木目の向き（0:u,1:高さ,2:d）、小数が個体。
   float dir=floor(U.y+.001),seed=fract(U.y)*9.7;
-  vec2 p=dir<.5?vec2(abs(m.y)>.7?q.z:q.y,q.x):dir<1.5?vec2(abs(m.x)>.7?q.z:q.x,q.y):vec2(abs(m.y)>.7?q.x:q.y,q.z);
+  vec2 p=dir<.5?vec2(abs(m.y)>.7?lie.z:lie.y,lie.x):dir<1.5?vec2(abs(m.x)>.7?lie.z:lie.x,lie.y):vec2(abs(m.y)>.7?lie.x:lie.y,lie.z);
   fade=1.-smoothstep(.008,.05,fwidth(p.x));
   float v=grain(p,seed,fade);
   if(k==15||k==14){
@@ -267,6 +270,11 @@ void main(){
  }else if(k==21){glow=c*show.x;}
  else if(k==22){c*=.82+.30*cloudy(along*6.);g=.10;}
  else if(k==23){c*=.72+.42*value(q.xz*46.)+.14*cloudy(q.xz*2.);}
+ else if(k==25){
+  // 集会所2階の床。新しい板を棟の長手に張り、目地をあける。
+  vec4 b=plank(vec2(lie.z,lie.x),.122,3.64,9.);
+  c*=(.84+.30*b.x)*(.80+.40*grain(vec2(lie.z,lie.x),b.z,b.w))*(1.-.80*b.y);g=.05;rough=16.;
+ }
  else if(k==24){glow=c*(.55+.45*pow(abs(dot(n,eye)),.6));}
  vec3 E=k==23||U.y<-.5?outdoors(n):interior(q,m);
  vec3 tint=c*E;

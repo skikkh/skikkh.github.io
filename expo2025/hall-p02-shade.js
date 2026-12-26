@@ -78,6 +78,8 @@ vec3 room(vec3 q,vec3 n,float e){
   }
   if(up){
     float h=q.y-4.94;
+    // 2階の踊り場は屋根の下の外気。昼は空の明るさ、夜は暖かい灯。
+    if(q.x<14.&&q.z>22.75)return mix(vec3(.74,.76,.78),vec3(.50,.42,.32),e)*facing;
     if(q.x<13.55&&q.z>7.5){
       float side=min(q.x-1.4,12.6-q.x),shops=exp(-max(0.,side-.3)*1.05)*smoothstep(-.4,.7,h)*(1.-.72*smoothstep(2.9,3.7,h))*step(7.9,q.z);
       float wall=exp(-max(0.,q.z-7.6)*1.25)*(1.-smoothstep(3.1,4.2,h));
@@ -109,7 +111,12 @@ vec3 room(vec3 q,vec3 n,float e){
     return c*facing*mix(1.,.45,smoothstep(3.4,4.5,q.y));
   }
   if(q.x>35.3)return vec3(.60,.575,.54)*facing;
-  if(q.x>28.7)return vec3(.31,.29,.28)*(facing+.3*exp(-abs(fract(q.x*.55)-.5)*4.)*step(q.y,3.));
+  if(q.x>28.7){
+    // 通路の壁の絵を上から洗う灯
+    float south=(q.x-28.7)*.516-(q.z-20.62)*.857,lit=smoothstep(.2,.8,q.y)*(1.-smoothstep(2.5,3.1,q.y));
+    vec3 c=vec3(.31,.29,.28)*(facing+.3*exp(-abs(fract(q.x*.55)-.5)*4.)*step(q.y,3.));
+    return c+vec3(.44,.41,.36)*lit*(exp(-max(0.,q.z-17.62)*2.2)*step(30.6,q.x)+exp(-max(0.,south-.08)*2.2)*step(q.x,32.5));
+  }
   float glassy=exp(-max(0.,frontAt(q.x)-q.z)*.3);
   vec3 cafe=vec3(.67,.565,.455)*mix(1.,.46,smoothstep(3.85,4.5,q.y));
   cafe+=vec3(.33,.38,.42)*glassy*(1.-e)*(1.-.5*smoothstep(2.8,4.4,q.y));

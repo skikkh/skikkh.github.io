@@ -91,8 +91,9 @@ function blocked(u,v){
 }
 // 返却値は床の高さ、false は壁と什器、undefined は館の担当範囲外。
 export function level(x,z,eye){
- if(x<143||x>178||z<87||z>120||!(eye<2.95))return
+ if(x<143||x>178||z<87||z>120||!(eye<2.95||Math.abs(eye-EYE-CAFE)<1.15))return
  const [u,v]=local(x,z)
+ if(eye>2.95)return upstairs(u,v)
  for(const [a,b] of leaves)if(far(u,v,[...a,...b])<.23*.23)return within(u,v,body)?false:v<8.4?false:undefined
  for(const yard of porch)if(within(u,v,yard)){
   for(const wall of facade)if(far(u,v,wall)<g2)return false
@@ -136,3 +137,55 @@ export function curve(points,step=.3,front){
 }
 const west=curve(white2,.3,[-7,-3])
 for(const f of portraits){const p=west.at(west.length*f,.22);consoles.push([p.u,p.v])}
+
+// 3階のカフェ。床と入口の凹部、側面の窓は外壁の面、屏風の曲面壁・酒台・卓は会期写真2枚を屏風1枚の実寸
+// （幅0.607m、高さ1.82m）で同じ平面へ合わせた位置（±0.4m）。前庭側の壁の線は写真に入らず推定。
+export const CAFE=5.5927
+export const bow={u:-5.75,v:-3.96,r:9.65,first:19.4,panel:.607,count:8,low:.555,h:1.82}
+export const cafeDoor={left:10.82,right:12.5,outer:2.02,inner:1.9,h:2.05}
+export const recess={left:9.41,right:12.55,front:4.73,open:10.411,h:2.448}
+export const bar={left:2.76,right:6.2,front:-8.7,back:-11.5,h:2.06}
+export const panes=[[-1.21,1.58],[-5.22,-1.6],[-8.41,-5.62]].map(([from,to])=>({from,to,low:.587,high:2.881}))
+export const cafeRoom=[...arc(bow,bow.r,-29.4,26,2.77),[2.5,1.05],[2.5,2.35],[3.74,4.5],[9.3,4.5],[9.3,cafeDoor.inner],[12.9,cafeDoor.inner],[12.9,bar.front]]
+// 丸卓は左右または前後、角卓は左右に椅子が向き合う。
+const across=[[-.42,0],[.42,0]],along=[[0,-.35],[0,.35]]
+export const tables=[
+ ...[[5.1,-1],[5.3,-2.35],[5.3,-3.65],[5.25,-5.05],[5.35,-6.4]].map(p=>({p,round:.3,seats:across})),
+ ...[[7.4,-.8],[7.4,-2.1],[7.36,-3.35],[7.25,-4.7],[7.1,-6]].map(p=>({p,half:[.4,.3],seats:across})),
+ ...[[9.4,-.85],[9.25,-2.6],[9.05,-4.45],[8.95,-6]].map(p=>({p,round:.3,seats:along})),
+ {p:[11.38,-2.07],half:[.43,.3],seats:[[-.55,0]]}
+]
+export const sofas=[{v:-.62,face:1,from:11.35,to:12.82},{v:-1.32,face:-1,from:11.35,to:12.82},{v:-2.92,face:1,from:11.35,to:12.82}]
+export const stool={p:[11.7,.4],r:.31}
+export const sake={table:[3.05,1.2],large:[3.02,1.78],small:[3.12,.66]}
+export const pot=[12.5,.62]
+export const queue={posts:[[10.6,3.75],[10.6,2.75]],board:[9.98,2.62]}
+const cafeEdges=cafeRoom.map((p,i)=>[...p,...cafeRoom[(i+1)%cafeRoom.length]]).flatMap(w=>w[1]===cafeDoor.inner&&w[3]===cafeDoor.inner?[[w[0],w[1],cafeDoor.left,w[1]],[cafeDoor.right,w[1],w[2],w[3]]]:[w])
+const rounds=[[...stool.p,stool.r+.2],[...sake.table,.5],[...sake.large,.5],[...sake.small,.42],[...pot,.42],...queue.posts.map(p=>[...p,.24]),[...queue.board,.44],[...polar(bow,bow.r+.05,21.7),.42]]
+// 奥と左の幕のひだ、列の柱を結ぶ帯、ソファーの奥、鉢の脇は入れない。
+const boxes=[[7.1,12.9,-8.7,-8.24],[2.5,2.98,1.9,2.7],[10.4,10.8,2.6,3.9],[11.15,13,-2.45,-1.7],[12.3,13,-.15,.3],[12.3,13,.9,1.05]]
+for(const {p,round,half,seats} of tables){
+ if(round)rounds.push([...p,round+.2])
+ else boxes.push([p[0]-half[0]-.2,p[0]+half[0]+.2,p[1]-half[1]-.2,p[1]+half[1]+.2])
+ for(const [x,z] of seats)rounds.push([p[0]+x*1.05,p[1]+z*1.05,.42])
+}
+for(const {v,from,to} of sofas)boxes.push([from-.2,to+.2,v-.35-.18,v+.35+.18])
+function upstairs(u,v){
+ if(!within(u,v,body)&&v<recess.front)return
+ const {left,right,inner,outer}=cafeDoor
+ // 踊り場との重なりは外階段側の判定と0.05mだけ重ねる。
+ if(v>5.06)return
+ if(v>4.45){
+  if(u>recess.open+.23&&u<recess.right-.23)return CAFE
+  return v>recess.front?undefined:false
+ }
+ if(v>inner+.02&&u>9.35){
+  if(v<outer+.24?u<left+.2||u>right-.2:u<recess.left+.25||u>recess.right-.25)return false
+ }else{
+  if(!within(u,v,cafeRoom)&&!(v>inner-.3&&u>left&&u<right))return false
+  for(const wall of cafeEdges)if(far(u,v,wall)<g2)return false
+ }
+ for(const [a,b,r] of rounds)if((u-a)**2+(v-b)**2<r*r)return false
+ for(const [a,b,c,d] of boxes)if(u>a&&u<b&&v>c&&v<d)return false
+ return CAFE
+}

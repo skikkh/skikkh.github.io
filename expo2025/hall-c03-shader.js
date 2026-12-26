@@ -1,13 +1,13 @@
 // C03 館内の素材・照明・映像。共通の air(時刻・霞)だけを使い、ほかの棟の材質は変えない。
 import {air,varying,vert} from './light.js'
-import {rooms,ringScreen} from './hall-c03-plan.js'
+import {rooms,ringScreen,bistro,lounge} from './hall-c03-plan.js'
 const v2=o=>`vec2(${o.x.toFixed(3)},${o.z.toFixed(3)})`
 export const vertexShader='attribute float kind;varying float part;\n'+vert.replace('U=uv;','U=uv;part=kind;')
 export const fragmentShader=varying+air+`
 uniform float captureFloor;
 uniform sampler2D signs,scenes,mural;
 varying float part;
-const vec2 cB=${v2(rooms.B)},cA=${v2(rooms.A)},cC=${v2(rooms.C)},cD=${v2(rooms.D)},cR=${v2(ringScreen)};
+const vec2 cB=${v2(rooms.B)},cA=${v2(rooms.A)},cC=${v2(rooms.C)},cD=${v2(rooms.D)},cR=${v2(ringScreen)},cE=${v2(bistro)},cS=${v2(lounge)};
 float hash(vec2 p){p=fract(p*vec2(.1031,.1030));p+=dot(p,p.yx+33.33);return fract((p.x+p.y)*p.x);}
 float noise(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x),f.y);}
 float fbm(vec2 p){return noise(p)*.55+noise(p*2.1+7.)*.28+noise(p*4.3+3.)*.17;}
@@ -110,7 +110,7 @@ void main(){
  }else if(k==3){c*=.965+.05*fbm(P.xz*2.7);gloss=.10;
  }else if(k==4){
   vec2 q=mat2(.966,-.259,.259,.966)*P.xz;float w=.18,r=floor(q.y/w),x=q.x/1.9+hash(vec2(r,2.));
-  c=mix(vec3(.80,.66,.48),vec3(.89,.78,.61),hash(vec2(floor(x),r)))*(.93+.11*fbm(vec2(q.x*2.2,q.y*38.)));
+  c=mix(vec3(.80,.66,.48),vec3(.89,.78,.61),hash(vec2(floor(x),r)))*(.93+.11*fbm(vec2(q.x*2.2,q.y*38.)))*col;
   c*=1.-.24*max(edge(abs(fract(q.y/w+.5)-.5)*w-.0012),edge(abs(fract(x+.5)-.5)*1.9-.0012));gloss=.07;
  }else if(k==5){c*=.86+.22*fbm(P.xz*5.)*1.05+.10*(noise(P.xz*170.)-.5)*(1.-smoothstep(.002,.008,px));
  }else if(k==6){c*=.93+.11*fbm(vec2(U.x*3.2,U.y*13.))+.02*sin(U.x*21.+6.*noise(U*2.));
@@ -158,6 +158,12 @@ void main(){
  // 坂は高窓の光
  float cor=smoothstep(5.62,5.8,dC)*(1.-smoothstep(7.3,7.6,dC))*step(P.z,-172.)*step(dB,40.)*step(8.4,dB)*step(7.2,dD);
  amb=mix(amb,mix(warm*.62,vec3(1.,.965,.92),day)*(.78+.17*up),cor);
+ // 地上の飲食・売店。昼は窓際ほど明るく、夜は室内の灯だけ。外の床へは窓明かりが少し漏れる
+ if(P.z<-219.&&P.y<4.5){
+  float q=distance(P.xz,cE),s=distance(P.xz,cS);
+  if(q<8.2||s<7.6)amb=mix(warm*.66,mix(vec3(.80,.72,.61),vec3(.99,.96,.91),smoothstep(3.2,8.,q)),day)*(.70+.30*up);
+  else amb=mix(vec3(.085,.10,.135)+warm*.34*exp(-(q-8.2)*.75),vec3(.95,.965,.98)*(P.y<2.?.86:1.),day)*(.70+.30*up);
+ }
  float sun1=sat(dot(n,normalize(vec3(-.4,.86,.32))));
  vec3 lit=c*amb*(.90+.20*sun1*day);
  lit*=1.-.13*step(k==3||k==4||k==5||k==18?1.:0.,.5)*exp(-abs(P.y-(P.y<3.35&&dB<8.8?1.2:3.4))*5.);
@@ -191,7 +197,7 @@ void main(){
  float f=pow(1.-sat(dot(n,V)),3.),power=max(after,night);
  if(part<.5){
   vec3 r=reflect(-V,n);vec3 s=mix(vec3(.30,.33,.34),atmosphere(r),smoothstep(-.1,.2,r.y))*mix(.9,.35,power);
-  bool room=distance(cameraPosition.xz,vec2(161.,-190.))<15.;
+  bool room=distance(cameraPosition.xz,vec2(161.,-190.))<15.||cameraPosition.y<3.&&(distance(cameraPosition.xz,${v2(bistro)})<8.1||distance(cameraPosition.xz,${v2(lounge)})<7.4);
   gl_FragColor=vec4(haze(mix(s,vec3(.10,.13,.14),.35),P),(room?.05:.13)+(room?.30:.62)*f);return;
  }
  if(part<1.5){

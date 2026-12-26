@@ -109,6 +109,18 @@ export class Kit{
   }
   for(let i=0;i<n;i++)for(let j=0;j<m;j++){const a=base+i*(m+1)+j;this.i.push(a,a+1,a+m+2,a,a+m+2,a+m+1)}
  }
+ // 上から見た任意の多角形。pts は [x,z]
+ poly(k,c,pts,y,up=1){
+  const col=typeof c==='number'?rgb(c):c,base=this.k.length
+  for(const [x,z]of pts)this.vertex(k,col,[x,y,z],[0,up,0],[x,z])
+  for(const f of T.ShapeUtils.triangulateShape(pts.map(p=>new T.Vector2(...p)),[]))this.i.push(...f.map(i=>base+i))
+ }
+ // 折れ線に沿う角材。継ぎ目を共有して面を減らす
+ rail(k,c,pts,w,h){
+  const n=pts.length,R=pts.map((p,i)=>{const a=pts[Math.max(0,i-1)],b=pts[Math.min(n-1,i+1)],r=unit(cross([0,1,0],sub(b,a))),t=unit(cross(sub(b,a),r));return [[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>p.map((e,j)=>e+r[j]*w*.5*u+t[j]*h*.5*v))})
+  let l=0;for(let i=1;i<n;i++){const d=Math.hypot(...sub(pts[i],pts[i-1]));for(let j=0;j<4;j++){const q=(j+1)%4,s=j%2?h:w;this.face(k,c,[R[i-1][j],R[i][j],R[i][q],R[i-1][q]],[[l,0],[l+d,0],[l+d,s],[l,s]])}l+=d}
+  this.face(k,c,R[0]);this.face(k,c,[...R[n-1]].reverse())
+ }
  mesh(name,material){
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(this.p,3))
@@ -181,7 +193,44 @@ export function plants(kit,seed,density=1){
   },
   // 土を覆う丸葉
   cover(x,y,z,r,base=[.24,.42,.15],n=5){for(let i=0,m=Math.max(2,Math.round(n*density));i<m;i++)leaf([x+(rnd()-.5)*r,y+rnd()*.07,z+(rnd()-.5)*r],rnd()*tau,.5+rnd()*.7,.13+rnd()*.08,.10+rnd()*.05,tone(base,.3),.6,1)},
+  // 傘状に小葉が開く細い木(カポック)
+  umbrella(x,y,z,h,base=[.17,.33,.12],n=9){
+   for(let i=0;i<n;i++){
+    const a=i/n*tau*2.4+rnd()*.6,t=.5+.5*(i+1)/n,l=h*(.10+.17*rnd()),e=[x+Math.cos(a)*l,y+h*t,z+Math.sin(a)*l]
+    kit.rod(1,0x5d4a34,[x,y+h*(t-.2),z],e,.008,.006,3)
+    for(let j=0,m=Math.max(6,Math.round(9*density));j<m;j++)leaf(e,j/m*tau+rnd()*.3,.18+rnd()*.12,.20+rnd()*.07,.062,tone(base,.22),.75)
+   }
+   kit.rod(1,0x5d4a34,[x,y,z],[x,y+h*.95,z],.02,.009,5)
+  },
   aloe(x,y,z,h){for(let i=0;i<14;i++){const a=i/14*tau*2.6;leaf([x,y,z],a,1.1+rnd()*1.2,h*(.7+rnd()*.3),h*.14,tone([.42,.58,.45],.12),.6)}},
   rnd,tone
  }
+}
+// 飲食の椅子。座面から曲木の背と肘が一続きになる木の椅子。high=カウンター用
+export function armchair(kit,x,y,z,yaw,{high=false,lite=false,c=0xc78a4e}={}){
+ const f=[Math.cos(yaw),Math.sin(yaw)],q=(u,v,h)=>[x+f[0]*u-f[1]*v,y+h,z+f[1]*u+f[0]*v]
+ const seat=high?.68:.43,arm=seat+(high?.17:.22),back=seat+(high?.25:.33),n=lite?3:4,s=high?.93:1
+ kit.box(1,c,...q(.01,0,seat-.035),.44*s,.035,.46*s,-yaw)
+ for(const v of [-1,1]){kit.rod(1,c,q(.24*s,v*.25*s,0),q(.19*s,v*.265*s,arm),.017,.019,n);kit.rod(1,c,q(-.24*s,v*.23*s,0),q(-.20*s,v*.205*s,back-.03),.018,.016,n)}
+ const line=[[.23,-.265,arm],[.02,-.275,arm+.005],[-.15,-.235,(arm+back)/2+.02],[-.235,-.11,back],[-.235,.11,back],[-.15,.235,(arm+back)/2+.02],[.02,.275,arm+.005],[.23,.265,arm]]
+ kit.rail(1,c,(lite?line.filter((_,i)=>i!==1&&i!==6):line).map(([u,v,h])=>q(u*s,v*s,h)),.045,high?.035:.05)
+ if(high){for(const v of [-1,1])kit.beam(1,c,q(.23,v*.235,.24),q(-.225,v*.215,.24),.025,.03);kit.beam(0,0x17181b,q(.23,-.235,.27),q(.23,.235,.27),.018,.022)}
+}
+// 板を並べた両掛けの長椅子。背は低い端からゆるく立ち上がり、奥の端の手前で最も高い
+export function ribBench(kit,line,y,{pitch=.062,c=0xd9a565,peak=1.02}={}){
+ const len=[0];for(let i=1;i<line.length;i++)len.push(len[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1]))
+ const L=len.at(-1),at=s=>{let i=1;while(i<line.length-1&&s>len[i])i++;const a=line[i-1],b=line[i],t=(s-len[i-1])/(len[i]-len[i-1]);return [a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t]}
+ const dir=s=>{const a=at(Math.max(0,s-.25)),b=at(Math.min(L,s+.25)),l=Math.hypot(b[0]-a[0],b[1]-a[1]);return [(b[0]-a[0])/l,(b[1]-a[1])/l]}
+ const outline=s=>{const k=s/L,t=Math.max(0,k<.8?(k-.06)/.74:1-(k-.8)*2.6),h=.455+(peak-.455)*t*t*(3-2*t);return [[-.35,.12],[-.36,.41],[-.13,.44],[-.045,h-.03],[0,h],[.045,h-.03],[.13,.44],[.36,.41],[.35,.12]]}
+ const place=(s,pts,o=0)=>{const p=at(s),d=dir(s);return pts.map(([w,h])=>[p[0]-d[1]*w+d[0]*o,y+h,p[1]+d[0]*w+d[1]*o])}
+ const n=Math.round(L/pitch),w=pitch*.29
+ for(let i=0;i<=n;i++){
+  const end=i===0||i===n,s=Math.min(L-.05,Math.max(.05,i/n*L)),o=outline(s),a=place(s,o,-(end?.05:w)),b=place(s,o,end?.05:w)
+  for(let j=1;j<o.length;j++)kit.face(1,c,[a[j-1],a[j],b[j],b[j-1]])
+  for(const e of [a,b]){kit.face(1,c,[e[0],e[1],e[7],e[8]]);kit.face(1,c,[e[1],e[2],e[6],e[7]]);kit.face(1,c,[e[2],e[3],e[4],e[5],e[6]])}
+ }
+ // 座面の隙間から見える下地
+ const m=Math.max(2,Math.ceil(L/.4)),core=[[-.33,.13],[-.33,.385],[.33,.385],[.33,.13]]
+ for(let i=0;i<m;i++){const a=place(i/m*L,core),b=place((i+1)/m*L,core);for(let j=1;j<4;j++)kit.face(0,0x4a321f,[a[j-1],b[j-1],b[j],a[j]])}
+ kit.rail(0,0x1b1a19,Array.from({length:m+1},(_,i)=>{const p=at(.2+(L-.4)*i/m);return [p[0],y+.06,p[1]]}),.34,.12)
 }

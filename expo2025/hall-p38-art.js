@@ -1,7 +1,7 @@
 // P38 の壁画と文字。回廊の三面は hall-p38-mural.js の線と色面、吹き抜け下は竣工写真40・50番の輪郭から描く。
 // 写真は使わない。写っていない区間は無地のまま残す。
 import * as T from './lib/three.module.min.js'
-import {CORE,RAD,level as printLevel} from './hall-p38-plan.js'
+import {CORE,RAD,level as printLevel,point,endWall,loungeDoor,loungeLevel,cart,boardFace} from './hall-p38-plan.js'
 import {KIND as K} from './hall-p38-kit.js'
 import {murals} from './hall-p38-mural.js'
 
@@ -178,7 +178,7 @@ export function paintWalls({art,ring,level,ceiling,mobile,prints}){
  }
 }
 
-// 読めた語だけを組み直した印刷面。小さく潰れて読めない一覧は行の長さと位置だけを残す。
+// 写真で読めた語だけを組み直した印刷面。
 export function printSheet(ring,mobile){
  if(typeof document==='undefined')return null
  const cv=document.createElement('canvas'),W=cv.width=mobile?1024:2048,H=cv.height=mobile?1024:2048,g=cv.getContext('2d'),s=W/2048
@@ -196,12 +196,14 @@ export function printSheet(ring,mobile){
   oval(236,186,104,60,'#d8c7a0',.2);oval(246,164,54,30,'#d5232f',.15);oval(242,352,66,54,'#e5ba55',.1);oval(180,320,20,12,'#e5ba55')
   g.lineWidth=20;g.strokeStyle='#d02637';for(const [a,b,y]of [[92,56,520],[70,40,524],[86,50,538]]){g.beginPath();g.ellipse(236,y,a,b,.08,0,7);g.stroke()}
   g.fillStyle='#ddd3c8';g.beginPath();g.moveTo(46,690);g.lineTo(150,628);g.lineTo(372,728);g.lineTo(226,806);g.closePath();g.fill();oval(188,696,72,42,'#1f5fa8',.05);g.lineWidth=15;g.strokeStyle='#d02637';g.beginPath();g.ellipse(180,694,84,52,.1,2.2,5.6);g.stroke()
-  // 番号付きの一覧。語は判読できないため、確認できた行の長さだけ。
-  g.fillStyle='#8d9199';[86,140,96,206,140,104,104,118].forEach((w,i)=>{g.fillRect(500,150+i*24,9,9);g.fillRect(524,150+i*24,w,8)});[176,236,100,146,84,158,148,112].forEach((w,i)=>{g.fillRect(500,400+i*24,9,9);g.fillRect(524,400+i*24,w,8)})
-  ;[['#d02637',176],['#e5ba55',92],['#e7cfa6',110],['#1f5fa8',90]].forEach(([c,w],i)=>{oval(522,632+i*46,8,8,c);g.fillStyle='#8d9199';g.fillRect(544,626+i*46,w,8);g.fillRect(544,644+i*46,w*.86,7)})
+  // 番号付きの一覧と色分け。会期中の来場写真で読める全文。
+  const no=(i,x,y)=>{g.lineWidth=1.3;g.strokeStyle='#33363c';g.beginPath();g.arc(x+8,y-6,8.5,0,7);g.stroke();text(String(i+1),x+8,y-1.5,13,'#33363c',{a:'center',w:500})}
+  ;['展示順路','帰路・出口階段','レストラン','CTPラウンジエレベーター','ギフトショップ','大末ホール','屋上テラス','CTPラウンジ'].forEach((t,i)=>{no(i,484,160+i*24.4);text(t,512,160+i*24.4,18,'#33363c',{w:500,max:236})})
+  ;['Exhibition Direction','Exhibition End - Exit Stairs','Restaurant','CTP Lounge Lift','Giftshop','Daisue Hall Stairs','Rooftop Terrace','CTP Lounge'].forEach((t,i)=>{no(i,484,408+i*24.4);text(t,512,408+i*24.4,18,'#33363c',{w:500,max:250})})
+  ;[['#d02637','展示順路 / 屋上テラス','Exhibition/Teracce'],['#e5ba55','大末ホール','Daisue Hall'],['#e7cfa6','CTPラウンジ','CTP Lounge'],['#1f5fa8','レストラン','Restaurant']].forEach(([c,t,u],i)=>{oval(514,640+i*50,8.5,8.5,c);text(t,536,645+i*50,18,'#33363c',{w:500,max:214});text(u,536,665+i*50,16,'#33363c',{w:500})})
   const arrow=(x,y,c)=>{g.strokeStyle=c;g.lineWidth=13;g.lineCap='round';g.beginPath();g.moveTo(x+46,y-34);g.lineTo(x+8,y);g.moveTo(x,y-34);g.lineTo(x+6,y+2);g.lineTo(x+46,y+4);g.stroke()}
   arrow(44,896,'#1f5fa8');arrow(390,896,'#d63640');arrow(44,1000,'#e9b52a');arrow(390,1000,'#1f5fa8')
-  text('レストラン',142,892,31,'#26282c');text('Restaurant',146,922,21,'#5b5e65',{w:500});text('帰路・出口階段',490,892,31,'#26282c',{max:226});text('Exhibition Exit Stairs',490,922,21,'#5b5e65',{w:500,max:250})
+  text('レストラン',142,892,31,'#26282c');text('Restaurant',146,922,21,'#5b5e65',{w:500});text('帰路・出口階段',490,892,31,'#26282c',{max:226});text('Exhibition End - Exit Stairs',490,922,21,'#5b5e65',{w:500,max:250})
   text('大末ホール',142,1002,31,'#26282c');text('Daisue Hall',146,1032,21,'#5b5e65',{w:500});text('ギフトショップ',490,1002,31,'#26282c');text('Giftshop',490,1032,21,'#5b5e65',{w:500});g.restore()}
  // 食堂の掛け幕 820,330 各 560x720
  {area(820,330,560,720,'#c8bfb4');text('TASTE THE',900,566,84,'#1b1c1f',{w:800,max:400});text('ORIGINAL',900,658,84,'#1b1c1f',{w:800,max:400});text('PILSNER',900,750,84,'#1b1c1f',{w:800,max:400})
@@ -209,6 +211,35 @@ export function printSheet(ring,mobile){
   area(820,1070,1140,340,'#15211d');g.fillStyle='#7c2320';g.beginPath();g.arc(1200,1160,56,0,7);g.fill();g.font=`italic 700 150px Georgia,"Times New Roman",serif`;g.fillStyle='#d9d8cf';g.textAlign='center';g.fillText('Pilsner Urquell',1390,1310);g.fillRect(1010,1338,740,9)}
  // 彫像の題箋 0,1430 700x260
  area(0,1430,760,300,'#e2e3e1');text('Alfons Mucha',40,1500,52,'#17181b',{w:700});text('Nude on a Rock',40,1566,52,'#17181b',{w:700});text('1898–1899, Bronze',40,1632,52,'#17181b',{w:700});text('Courtesy',40,1698,52,'#17181b',{w:700})
+ // ラウンジの戸口の印、台車の正面、二つの品書き。料理や人物の写真、細かな価格表は写さない。
+ {const round=(x,y,w,h,r,c)=>{g.fillStyle=c;g.beginPath();g.moveTo(x+r,y);g.arcTo(x+w,y,x+w,y+h,r);g.arcTo(x+w,y+h,x,y+h,r);g.arcTo(x,y+h,x,y,r);g.arcTo(x,y,x+w,y,r);g.fill()}
+  const beer=(cx,y,px,ink)=>{g.fillStyle='#c0202c';g.beginPath();g.arc(cx-px*.95,y-px*1.05,px*.44,0,7);g.fill();g.font=`italic 700 ${px}px Georgia,"Times New Roman",serif`;g.fillStyle=ink;g.textAlign='center';g.textBaseline='alphabetic';g.fillText('Pilsner Urquell',cx,y);g.fillRect(cx-px*2.7,y+px*.24,px*5.2,px*.07)}
+  area(1040,0,150,150,'#d5202b');text('ctp',1115,94,62,'#fff',{a:'center',w:700})
+  area(1210,0,410,328,'#ece7d4');beer(1415,205,44,'#1e4a38')
+  // 出口階段の踊り場の扉の上
+  area(1040,160,160,120,'#f3f2ee');text('BREWING',1120,190,24,'#6b625c',{a:'center',w:500});area(1040,236,160,44,'#6a5650');for(let i=0;i<3;i++)area(1066+i*6,202+i*9,108-i*12,3,'#a39b94')
+  // 03_022 の立て札
+  {const X=1640,Y=0;area(X,Y,240,324,'#eef1f4');const c=X+120
+   text('Czech dumplings stuffed with',c,Y+26,13,'#4b5058',{a:'center'});text('shredded roast duck and red',c,Y+42,13,'#4b5058',{a:'center'});text('cabbage',c,Y+58,13,'#4b5058',{a:'center'})
+   text('鴨のローストを詰めたクネドリーキ',c,Y+84,11,'#d2604f',{a:'center',w:500,max:200});text('(ダンプリング)と紫キャベツ',c,Y+98,11,'#d2604f',{a:'center',w:500,max:180})
+   text('2200,-',X+62,Y+146,16,'#d2503f',{a:'center'});g.fillStyle='#d99a50';g.beginPath();g.moveTo(X+138,Y+130);g.lineTo(X+168,Y+104);g.lineTo(X+204,Y+128);g.lineTo(X+196,Y+176);g.lineTo(X+150,Y+178);g.fill()
+   beer(X+72,Y+206,12,'#1e4a38');text('ピルスナーウルケル',X+72,Y+226,10,'#d2604f',{a:'center',w:500});text('BEER',X+172,Y+200,16,'#33373e',{a:'center'});text('ビール',X+172,Y+214,11,'#d2604f',{a:'center',w:500});text('1450,-',X+172,Y+232,15,'#d2503f',{a:'center'})
+   g.fillStyle='#d9932c';g.beginPath();g.moveTo(X+48,Y+250);g.lineTo(X+100,Y+250);g.lineTo(X+93,Y+306);g.lineTo(X+55,Y+306);g.fill();area(X+47,Y+240,54,12,'#f7f3e4');text('Hladinka',X+168,Y+272,13,'#4b5058',{a:'center',w:500});text('ハラディンカ',X+168,Y+290,12,'#d2604f',{a:'center',w:500})}
+  // 03_023 の大きな品書き。見出しだけを組む。
+  {const X=800,Y=1425,ink='#26272a',band=(x,y,w,n)=>{g.fillStyle='#a5a498';for(let i=0;i<n;i++)g.fillRect(x,y+i*9,w*(.68+.3*Math.abs(Math.sin(i*2.7+x))),2.4)}
+   area(X,Y,820,623,'#e4e2d6');area(X+252,Y+12,4,600,'#b9b6a6')
+   text('EXPO VIEW BAR AND',X+20,Y+42,30,ink,{w:800,max:218});text('TERRACE RESTAURANT',X+20,Y+74,30,ink,{w:800,max:218});text('CTP LOUNGE',X+20,Y+124,28,ink,{w:800,max:140});g.font='italic 500 28px Georgia,serif';g.fillStyle=ink;g.textAlign='left';g.fillText('Drinks',X+170,Y+124)
+   ;[['SIGNATURE',2],['CZECH BASE DRINKS',5],['SPIRITS',7],['SPIRITS - CZECHIA',5],['JAPAN BASE DRINK - HIGHBALL',3],['NON ALCOHOLIC DRINKS',3],['HOT DRINKS',3]].reduce((y,[t,n])=>{text(t,X+20,y,13,ink,{w:800});band(X+20,y+8,190,n);return y+n*9+30},Y+154)
+   text('ORIGINAL DUMPLINGS & CZECH SPECIALS',X+272,Y+40,28,ink,{w:800,max:400});text('TRADITIONAL CZECH SWEET',X+272,Y+264,26,ink,{w:800,max:268})
+   const plate=(x,y)=>{g.fillStyle='#f6f5f0';g.beginPath();g.ellipse(X+x,Y+y,36,30,0,0,7);g.fill();g.lineWidth=2;g.strokeStyle='#c9c6ba';g.stroke()}
+   for(const y of [100,184])for(const x of [316,500,684]){plate(x,y);band(X+x+44,Y+y-18,84,4)}
+   for(const x of [312,452]){plate(x,322);band(X+x+42,Y+304,54,4)}
+   area(X+576,Y+240,230,122,'#4a3a26');text('SET MENU',X+592,Y+276,28,'#ece6d4',{w:800})
+   text('BEER',X+272,Y+412,32,ink,{w:800});text('1 850,-',X+344,Y+412,20,'#b5532c',{w:800,max:66});text('ビール',X+414,Y+410,12,'#b5532c',{max:38});beer(X+345,Y+570,20,'#1e4a38')
+   for(const x of [286,336,386]){area(X+x,Y+446,34,52,'#b9552a');area(X+x,Y+438,34,10,'#f3efe2')}
+   text('WINE',X+470,Y+412,30,ink,{w:800});band(X+470,Y+436,100,3);text('SOFT DRINKS',X+620,Y+412,28,ink,{w:800,max:130});text('900,-',X+758,Y+412,20,'#b5532c',{w:800,max:50});band(X+620,Y+436,80,6);band(X+716,Y+436,76,6)
+   text('DALLMAYR COFFEE',X+470,Y+530,24,ink,{w:800,max:190});text('& AMADEUS ICE TEA',X+470,Y+556,24,ink,{w:800,max:190});band(X+680,Y+516,110,5)}
+ }
  const map=new T.CanvasTexture(cv);map.colorSpace=T.NoColorSpace;map.anisotropy=8;map.generateMipmaps=true;map.minFilter=T.LinearMipmapLinearFilter
  return {texture:map,geometry:printGeometry(ring)}
 }
@@ -239,6 +270,12 @@ export function printGeometry(ring){
   inward(272,7.48,1.02,1.12,2.42,[820,1070,1140,340],.02,.34);inward(292,7.48,1.0,1.12,2.42,[1400,330,560,720],.02);inward(301,7.48,1.0,1.12,2.42,[820,330,560,720],.02)
   // 題箋は台の外周側の面に付く。
   {const f=962,o=ring(f,10.62+.274,printLevel(f)),a=(f+17)*RAD,u=[-Math.cos(a),0,-Math.sin(a)],q=(x,h)=>[o[0]+u[0]*x,o[1]+h,o[2]+u[2]*x];add([q(-.22,.80),q(0,.80),q(0,.887),q(-.22,.887)],[0,1430,760,300],1)}
+  // ラウンジの戸口。開いた扉の印、台車の正面、二つの立て札。
+  const push=(p,...d)=>d.reduce((q,e)=>q.map((v,i)=>v+e[i]),p),turn=(g,d)=>{const a=(g+17)*RAD;return [Math.cos(a)*d,0,Math.sin(a)*d]},away=(g,d)=>{const a=(g+17)*RAD;return [Math.sin(a)*d,0,-Math.cos(a)*d]}
+  {const r=loungeDoor[0]+.02,q=(d,h)=>push(point(endWall(r),r,loungeLevel(128.5)+h),turn(128.5,-.05-d),away(128.5,-.012));add([q(.60,1.30),q(.27,1.30),q(.27,1.63),q(.60,1.63)],[1040,0,150,150],1)}
+  {const [g,r]=cart,c=point(g,r,loungeLevel(g)),q=(a,h)=>push(c,away(g,a),turn(g,-.306),[0,h,0]);add([q(.49,.12),q(-.49,.12),q(-.49,.90),q(.49,.90)],[1210,0,410,328],1)}
+  for(const [name,rect]of [['menu',[1640,0,240,324]],['big',[800,1425,820,623]]]){const {p,x,n,w,h,lo,lean}=boardFace(name),q=(a,b)=>push(p,x.map(v=>v*a),[0,lo+b*h,0],n.map(v=>v*(.008-b*lean)));add([q(w,0),q(-w,0),q(-w,1),q(w,1)],rect,1)}
+  {const f=35,r=9.585,q=(d,h)=>push(point(f,r,4.6+h),turn(f,d));add([q(-.45,1.78),q(.45,1.78),q(.45,2.42),q(-.45,2.42)],[1040,160,160,120],1)}
   const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setIndex(ix);g.computeBoundingSphere();return g
  }
  function inward(f,r,w,h0,h1,rect,base,scale){

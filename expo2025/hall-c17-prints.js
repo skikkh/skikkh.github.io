@@ -252,6 +252,25 @@ add('train',512,72,(c,w,h)=>{
 })
 add('quiz',480,280,(c,w,h)=>{box(c,0,0,w,h,down(c,h,[[0,'#0f2f86'],[1,'#081646']]));glow(c,w*.6,h*.55,150,'rgba(70,130,235,.55)','rgba(20,60,160,0)');type(c,'知識を試そう',w*.47,h*.22,30,'#eaf3ff',{align:'center'});loop(c,w*.76,h*.18,15,'#eaf3ff',2.5);type(c,'?',w*.76,h*.215,22,'#eaf3ff',{align:'center'})})
 add('book',120,160,(c,w,h)=>{box(c,0,0,w,h,'#efe6d3');box(c,0,0,w,54,'#b44b2f');lines(c,12,22,96,2,14,'#f7ecd4',3,6);flower(c,60,100,30,10,'#c8762c','#5a2b1f','#5a2b1f')})
+// --- 第212回の追加。案内の紙と赤い表示は、写真で読める文と組み方に合わせる。 ---
+const paper=(name,rows,left)=>add(name,200,284,(c,w,h)=>{box(c,0,0,w,h,'#f4f3ee');rows.forEach(([s,y,z])=>type(c,s,w/2,y,z,'#1d1d1f',{align:'center',weight:500,font:serif}));const y=178,k='#1d5f96';box(c,left?54:22,y-14,124,28,k);path(c,left?[[56,y-32],[16,y],[56,y+32]]:[[144,y-32],[184,y],[144,y+32]],k)})
+paper('guideShop',[['インド雑貨のお土産屋',62,18],['Gift Shop BHARAT Bazar',90,16]],true)
+paper('guideFood',[['インド料理のお店',44,18],['（テイクアウト専門店）',72,17],['BHARAT Food Court',98,17],['Take out only',124,17]],false)
+add('vip',300,240,(c,w,h)=>{for(const [y,a,b] of [[0,'VIPラウンジ','VIP Lounge'],[122,'グリーンルーム','Green room']]){box(c,0,y,w,118,down(c,h,[[0,'#c03a25'],[1,'#a62c1b']]));type(c,a,108,y+46,27,'#fff8ee',{align:'center'});type(c,b,108,y+90,32,'#fff8ee',{align:'center'});disc(c,252,y+59,30,'#fff8ee');path(c,[[234,y+59],[266,y+59]],'#b3301e',6,0);path(c,[[255,y+45],[270,y+59],[255,y+73]],'#b3301e',6,0)}})
+// 奥の間の肩掛け。生成りに赤と緑の花の裾、緑褐色に濃い縁。
+const stole=(name,k,edge,u,v,style)=>add(name,140,280,(c,w,h)=>{const r=seeded(name.length*11);box(c,0,0,w,h,k);for(let i=0;i<70;i++)box(c,0,i*4,w,1,'rgba(60,44,24,.10)')
+  if(style){for(const x of [0,w-26]){box(c,x,0,26,h,edge);for(let i=0;i<20;i++)path(c,[[x+3,i*14],[x+13,i*14+7],[x+23,i*14],[x+13,i*14+11]],u,1.8)}for(const y of [h-86,h-58,h-30])box(c,26,y,w-52,12,v)}
+  else{box(c,0,0,9,h,edge);box(c,w-9,0,9,h,edge);for(let i=0;i<46;i++)flower(c,12+r()*(w-24),h*.62+r()*h*.30,4+4*r(),6,r()>.45?u:v,'#e8d9b0');for(const y of [h*.60,h*.94])box(c,0,y,w,5,u)}
+  for(let i=0;i<28;i++)box(c,i*5+1,h-12,2,12,k)})
+stole('stoleBeige','#cdbd92','#8f8a5a','#a8483a','#6f8350',0);stole('stoleBrown','#6d6245','#3b3327','#b9a878','#a99667',1)
+// 縞の茣蓙。褐色の綾の地に白い縦縞、黒い縁。
+add('mat',120,300,(c,w,h)=>{box(c,0,0,w,h,'#6f6450');for(let j=0;j<50;j++)for(let i=0;i<20;i++)path(c,[[i*6+3,j*6],[i*6+6,j*6+3],[i*6+3,j*6+6],[i*6,j*6+3]],(i+j)%2?'#574c3a':'#857962',1,1);for(const x of [16,45,69,98]){box(c,x,0,7,h,'#ece8dc');for(let j=0;j<60;j++)box(c,x,j*5,7,1,'#c9c2af')}c.strokeStyle='#17171a';c.lineWidth=6;c.strokeRect(3,3,w-6,h-6)})
+// 右ラウンジの陳列台に敷く刺繍布。青と桃の花、緑の葉。
+add('crewel',300,130,(c,w,h)=>{const r=seeded(61);box(c,0,0,w,h,'#e9e4d6');for(const m of [5,20]){c.strokeStyle='#7f9a72';c.lineWidth=1.5;c.strokeRect(m,m,w-2*m,h-2*m)}for(let i=0;i<23;i++)for(const y of [12.5,h-12.5])flower(c,14+i*12.4,y,5,5,i%2?'#6f8fc0':'#b0647a','#e8d08a');for(let i=0;i<9;i++)for(const x of [12.5,w-12.5])flower(c,x,18+i*12,5,5,i%2?'#6f8fc0':'#b0647a','#e8d08a')
+  for(let i=0;i<30;i++){const x=34+r()*(w-68),y=30+r()*(h-60),t=r()*6.28;for(const s of [-1,1])petal(c,x,y,15,t+s*.9,4,'#6d8f62');flower(c,x,y,7+4*r(),6,['#a8485e','#5f82b8','#c98a94'][i%3],'#ecd48e')}})
+add('leafpad',120,120,(c,w,h)=>{box(c,0,0,w,h,'#ece9dc');for(let j=0;j<3;j++)for(let i=0;i<3;i++){const x=22+i*38,y=30+j*36;path(c,[[x,y+15],[x,y-13]],'#7e9268',1.5,0);for(const s of [-1,1])for(let q=0;q<3;q++)petal(c,x,y+9-q*8,12,s*.95,3.4,q%2?'#8da577':'#6f8a5c')}})
+// 奥の間の後ろの壁の白い幕。画角の外と小字は読めないので、行の濃淡と丸い印の位置だけを残す。
+add('cloth10',320,260,(c,w,h)=>{box(c,0,0,w,h,'#ecebe6');lines(c,60,26,200,2,22,'rgba(176,50,44,.78)',5,10);lines(c,84,82,150,1,1,'rgba(44,110,168,.8)',6,13);lines(c,126,104,110,1,1,'rgba(66,140,82,.8)',8,8);for(const [x,s] of [[92,34],[226,34]]){disc(c,x,164,s,'#dfe4ea');loop(c,x,164,s,'#27457e',7);loop(c,x,164,s-11,'#27457e',1.5)}lines(c,60,214,72,1,1,'rgba(176,50,44,.7)',7,8);lines(c,200,214,54,1,1,'rgba(176,50,44,.7)',9,8);lines(c,112,240,96,1,1,'rgba(40,44,60,.7)',10,6)})
 add('frieze',512,64,(c,w,h)=>{box(c,0,0,w,h,'#5a3222');for(let i=0;i<8;i++){flower(c,32+i*64,h/2,24,12,'#8f5836','#c78d58','#3c2015');for(const s of [-1,1])petal(c,64+i*64,h/2,22,s*PI/2,8,'#a06a42')}box(c,0,0,w,4,'#c08a58');box(c,0,h-4,w,4,'#c08a58')})
 
 export function pack(width){

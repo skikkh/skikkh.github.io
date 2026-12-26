@@ -120,3 +120,67 @@ export function pedestal(s,X,Y,floor,type,seg=20){
  else s.lathe(c,[[.135,0],[.14,.42],[.13,.54],[.165,.575],[.22,.66],[.248,.77],[.25,.885]],tone.caneDark,seg,{strands:26})
  s.lathe(c,[[.252,.885],[.254,.905],[.246,.915],[.01,.915]],{k:K.satin,c:[.95,.94,.92]},seg)
 }
+// ── レストランの家具と食器 ──
+// 図面座標の点を原点に、右・前・上(m)で置くための枠。
+export function local(X,Y,yaw,floor=F1){
+ const [x,z]=at(X,Y),c=Math.cos(yaw),d=Math.sin(yaw)
+ return {yaw,q:(a,b,y)=>[x+c*a+d*b,floor+y,z-d*a+c*b],way:(a,b,y)=>[c*a+d*b,y,-d*a+c*b]}
+}
+const black={k:K.satin,c:[.06,.058,.056]},light={k:K.veneer,c:[.74,.575,.4]}
+// 曲げ合板の椅子。背が座を抱き、縁は明るく内側は濃い。highは足掛けの付いた高い椅子。
+export function shell(s,X,Y,to,fine,high=false){
+ const {q,way}=local(X,Y,facing([X,Y],to)),h=high?.75:.45,M=fine?10:6,G=1.95,ring=[]
+ for(let i=0;i<=M;i++){
+  const g=-G+2*G*i/M,u=Math.sin(g),v=-Math.cos(g),top=h+.05+.27*Math.max(0,Math.cos(g*.78)),low=h-.02+.035*(g/G)**2
+  ring.push([u,v,low,top])
+ }
+ for(let i=0;i<M;i++){
+  const a=ring[i],b=ring[i+1],pt=(e,r,y)=>q(e[0]*r,.02+e[1]*r,y),n=(e,k)=>way(e[0]*k,e[1]*k,.12),t=[[a[2],i*.09],[b[2],i*.09+.09],[b[3],i*.09+.09],[a[3],i*.09]]
+  s.quad([pt(a,.222,a[2]),pt(b,.222,b[2]),pt(b,.242,b[3]),pt(a,.242,a[3])],[n(a,-1),n(b,-1),n(b,-1),n(a,-1)],t,{k:K.veneer,c:[.43,.285,.18]})
+  s.quad([pt(a,.236,a[2]),pt(b,.236,b[2]),pt(b,.256,b[3]),pt(a,.256,a[3])],[n(a,1),n(b,1),n(b,1),n(a,1)],t,{k:K.veneer,c:[.6,.43,.28]})
+  s.quad([pt(a,.242,a[3]),pt(b,.242,b[3]),pt(b,.256,b[3]),pt(a,.256,a[3])],[0,1,0],[[0,0],[0,.1],[.014,.1],[.014,0]],light)
+ }
+ s.lathe(q(0,.02,0),[[.2,h-.02],[.214,h+.012],[.195,h+.036],[.01,h+.04]],{k:K.plain,c:[.72,.65,.58]},fine?14:8)
+ const foot=[[-1,1],[1,1],[1,-1],[-1,-1]].map(([a,b])=>[a*(high?.2:.21),b*(high?.2:.21)+.01])
+ for(const [a,b] of foot)s.tube(q(a*.72,b*.72,h-.02),q(a,b,0),.0105,black,fine?5:4)
+ if(high)foot.forEach(([a,b],i)=>{const [c,d]=foot[(i+1)%4],k=.89;s.tube(q(a*k,b*k,.3),q(c*k,d*k,.3),.009,black,4)})
+}
+// 二人用の小卓。天板は写真の明るいナラ。脚は写真に写らないため、黒い一本脚の推定。
+export function smallTable(s,X,Y,yaw){
+ const {q}=local(X,Y,yaw)
+ s.block(q(0,0,.73),[.61,.028,.61],light,{yaw});s.tube(q(0,0,.012),q(0,0,.718),.026,black,8);s.block(q(0,0,.008),[.4,.016,.4],black,{yaw})
+}
+// 陶器。kind は 0 藍地に白点、1 白地に藍点、2 白地に小花。
+const around=r=>({strands:Math.max(6,Math.round(6.283*r/.0125))/6.28319})
+const glaze=(kind,c=[1,1,1])=>({k:K.glaze,p:kind,c})
+export const ware={
+ // 重ねた鉢や皿。縁が1枚ごとに張り出す。
+ pile(s,p,r,n,pitch,kind,seg){
+  const f=[[r*.45,0]];for(let i=0;i<n;i++)f.push([r*.84,i*pitch+pitch*.12],[r,(i+1)*pitch])
+  s.lathe(p,[...f,[r*.93,n*pitch],[r*.55,n*pitch-pitch*.5],[.004,n*pitch-pitch*.62]],glaze(kind),seg,around(r))
+ },
+ cup(s,p,r,h,kind,yaw,seg,foot){
+  s.lathe(p,[[r*.72,0],[r*.96,h*.35],[r,h],[r*.93,h],[r*.86,h*.25],[.003,h*.2]],glaze(kind),seg,around(r))
+  if(foot)s.lathe(p,[[r*.73,.001],[r*.985,h*.36]],{k:K.satin,c:foot},seg)
+  const c=Math.cos(yaw),d=Math.sin(yaw),m={k:K.satin,c:kind?[.88,.86,.81]:[.07,.1,.27]},t=[[.95,.8],[1.45,.78],[1.6,.5],[1.35,.25],[.92,.22]].map(([a,b])=>[p[0]+c*a*r,p[1]+b*h,p[2]-d*a*r])
+  s.path(t,r*.13,m,4)
+ },
+ pot(s,p,r,kind,yaw,seg,base){
+  s.lathe(p,[[r*.62,0],[r,r*.55],[r*.98,r*.95],[r*.6,r*1.38],[r*.5,r*1.42],[r*.34,r*1.62],[.07*r,r*1.7],[.12*r,r*1.8],[.003,r*1.92]],glaze(kind),seg,around(r))
+  if(base)s.lathe(p,[[r*.63,.001],[r*1.004,r*.53]],{k:K.satin,c:base},seg)
+  const c=Math.cos(yaw),d=Math.sin(yaw),g=(a,b)=>[p[0]+c*a*r,p[1]+b*r,p[2]-d*a*r],m={k:K.satin,c:kind?[.88,.86,.81]:[.07,.1,.27]}
+  s.tube(g(.8,.6),g(1.5,1.2),r*.14,m,5);s.path([g(-.7,1.2),g(-1.35,1.25),g(-1.6,.85),g(-1.3,.45),g(-.92,.4)],r*.085,m,4)
+ },
+ bottle(s,p,h,m,label,seg){
+  const r=h*.122
+  s.lathe(p,[[r*.9,0],[r,h*.03],[r,h*.6],[r*.42,h*.76],[r*.36,h*.95],[r*.42,h*.955],[r*.42,h],[.002,h]],m,seg)
+  if(label)s.lathe(p,[[r*1.02,h*.18],[r*1.02,h*.46]],{k:K.plain,c:label},seg)
+ },
+ // 立て掛けた皿。yawは表の向き。
+ plate(s,p,r,kind,yaw,seg,rim=[.06,.09,.3]){
+  const tilt=[Math.sin(yaw),Math.cos(yaw),1.36],c=[p[0],p[1]+r*.98,p[2]]
+  s.lathe(c,[[.004,0],[r*.6,.004],[r*.72,.012]],glaze(kind),seg,{...around(r*.5),tilt});s.lathe(c,[[r*.72,.012],[r*.985,.024],[r,.02],[r*.6,-.012]],{k:K.satin,c:rim},seg,{tilt})
+ },
+ glass(clear,p,profile,seg){clear.lathe(p,[[profile[0][0]*.9,profile[0][1]],...profile],{k:5,p:.2,c:[1,1,1]},seg)}
+}
+export const cupShape={tumbler:[[.027,.004],[.029,.02],[.033,.088]],wine:[[.03,.001],[.004,.008],[.004,.075],[.028,.1],[.037,.135],[.031,.185]],flute:[[.027,.001],[.004,.006],[.004,.08],[.018,.1],[.023,.21]]}

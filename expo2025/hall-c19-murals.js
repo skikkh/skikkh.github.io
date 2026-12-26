@@ -261,3 +261,113 @@ export function murals(g){
   for(const [x,y,r]of taps.white)tap(x,y,r,'#d3d7d2',['#a9bfb4','#59b48e','#3e4b46'])
  })
 }
+
+// ---- 一階の飲食の壁の線画 ----
+// 実物は作家の手描き。人物・顔・手書きの文は写さず、描かれた範囲、題材（枝、町並み、石蹴り、流れる線）と線の密度だけを合わせた別の線。
+const INK='#1d1a19'
+const dice=seed=>()=>{seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296}
+const trace=(g,p,w)=>{
+ g.strokeStyle=INK;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();g.moveTo(...p[0])
+ for(let i=1;i<p.length-1;i++)g.quadraticCurveTo(...p[i],(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2)
+ g.lineTo(...p.at(-1));g.stroke()
+}
+// 根元から先へ細る枝。左右の輪郭を描き、途中から小枝を出す。小枝には葉が互い違いに付く。
+const twig=(g,rnd,x,y,a,len,leaf,inside,w=1.1)=>{
+ const p=[[x,y]],n=Math.max(3,Math.round(len/11));let bend=(rnd()-.5)*.5
+ for(let i=0;i<n;i++){bend+=(rnd()-.5)*.5;a+=bend*.45;x+=Math.cos(a)*len/n;y+=Math.sin(a)*len/n;if(!inside(x,y))break;p.push([x,y])
+  if(rnd()<leaf){const t=a+(i%2?1:-1)*(.5+rnd()*.6),l=5+rnd()*7,q=[x+Math.cos(t)*l,y+Math.sin(t)*l],m=[x+Math.cos(t+.55)*l*.6,y+Math.sin(t+.55)*l*.6],o=[x+Math.cos(t-.55)*l*.6,y+Math.sin(t-.55)*l*.6];trace(g,[[x,y],m,q],.9);trace(g,[q,o,[x,y]],.9)}
+ }
+ if(p.length>1)trace(g,p,w);return p
+}
+const limb=(g,rnd,x,y,a,len,wide,inside,{shoots=9,reach=.5,leaf=.7,curl=.3}={})=>{
+ const n=9,C=[[x,y,a]];let bend=(rnd()-.5)*.2
+ for(let i=0;i<n;i++){bend+=(rnd()-.5)*curl;a+=bend*.5;x+=Math.cos(a)*len/n;y+=Math.sin(a)*len/n;C.push([x,y,a])}
+ const side=k=>C.map(([u,v,t],i)=>{const r=wide*Math.pow(1-i/(n+.6),.8)+.6;return [u-Math.sin(t)*r*k,v+Math.cos(t)*r*k]})
+ trace(g,side(1),1.5);trace(g,side(-1),1.5)
+ if(wide>5)for(const k of [-.35,.3])trace(g,side(k).slice(0,6),.9)
+ for(let i=0;i<shoots;i++){const [u,v,t]=C[2+Math.floor((n-2)*(i+rnd())/shoots)]??C[n];twig(g,rnd,u,v,t+(i%2?1:-1)*(.45+rnd()*.7),len*reach*(.55+rnd()*.7),leaf,inside)}
+ return C
+}
+const house=(g,rnd,x,y,w,h,rows=2)=>{
+ const j=()=>(rnd()-.5)*2.2
+ trace(g,[[x,y],[x+j(),y-h/2],[x+j(),y-h]],1.4);trace(g,[[x+w,y],[x+w+j(),y-h/2],[x+w+j(),y-h]],1.4);trace(g,[[x-3,y-h],[x+w/2,y-h-w*.32-3*rnd()],[x+w+3,y-h]],1.4);trace(g,[[x,y-h],[x+w/2,y-h+j()],[x+w,y-h]],1.2)
+ const n=Math.max(1,Math.round(w/11))
+ for(let r=0;r<rows;r++)for(let i=0;i<n;i++){const a=x+(i+.3)*w/n,b=y-h+(r+.28)*h/rows,q=w/n*.42,t=h/rows*.45;trace(g,[[a,b],[a+q,b+j()*.4],[a+q,b+t],[a+j()*.4,b+t],[a,b]],1)}
+}
+export const sketches={
+ // 西の壁。左右の幹と張り出す枝、小屋、縄梯子、吊り縄
+ forest(g,w,h){
+  const rnd=dice(19),inside=(x,y)=>x>6&&x<w-6&&y>6&&y<h*.92
+  // 二本の幹
+  for(const [x,y,a,l,k]of [[.45,.66,-1.72,.56,17],[.93,.70,-1.75,.50,13]])limb(g,rnd,w*x,h*y,a,h*l,k,inside,{shoots:12,reach:.26,curl:.14})
+  for(const [x,y,a,l,k]of [[.40,.37,-2.75,.40,8],[.385,.27,-2.45,.34,6],[.39,.30,-.62,.36,8],[.42,.47,2.86,.42,8],[.415,.45,-.12,.36,7],[.86,.34,-2.6,.30,6],[.885,.47,3.3,.34,6],[.91,.58,-.4,.10,5],[.37,.20,-2.0,.22,5],[.375,.21,-.8,.28,5]])limb(g,rnd,w*x,h*y,a,w*l,k,inside,{shoots:15,reach:.42})
+  // 小屋
+  const X=w*.60,Y=h*.47,W=w*.17,H=h*.17
+  trace(g,[[X,Y],[X,Y-H]],1.6);trace(g,[[X+W,Y],[X+W,Y-H]],1.6);trace(g,[[X-12,Y-H+4],[X+W*.45,Y-H*1.75],[X+W*.5,Y-H*1.78]],1.6);trace(g,[[X+W*.5,Y-H*1.78],[X+W+14,Y-H+4]],1.6);trace(g,[[X-10,Y],[X+W/2,Y+3],[X+W+12,Y]],1.6)
+  for(let i=1;i<7;i++)trace(g,[[X,Y-H*i/7],[X+W/2,Y-H*i/7+2],[X+W,Y-H*i/7]],.9)
+  for(const q of [[.28,.18,.28,.70],[.28,.70,.74,.70],[.74,.70,.74,.18],[.74,.18,.28,.18]])trace(g,[[X+W*q[0],Y-H*q[1]],[X+W*q[2],Y-H*q[3]]],1.4)
+  for(let i=0;i<9;i++)trace(g,[[X+W*.30+i*5,Y-H*.68],[X+W*.30+i*5+rnd()*5,Y-H*.45],[X+W*.30+i*5,Y-H*.20]],.9)
+  // 床下の柱と垂れる蔓
+  for(const x of [.61,.68,.77])for(const d of [0,7])trace(g,[[w*x+d,h*.47],[w*x+d+(rnd()-.5)*5,h*.58],[w*x+d,h*.70]],1.3)
+  for(let i=0;i<20;i++)twig(g,rnd,w*(.58+.36*rnd()),h*(.47+.04*rnd()),1.57+(rnd()-.5)*.3,h*(.10+.14*rnd()),.35,inside,.9)
+  // 縄梯子と吊り縄
+  const P=t=>[w*(.50-.17*t),h*(.55+.30*t)]
+  for(const d of [0,24])trace(g,[0,.25,.5,.75,1].map(t=>{const [x,y]=P(t);return [x+d+(rnd()-.5)*4,y]}),1.5)
+  for(let i=0;i<17;i++){const [x,y]=P(i/16);trace(g,[[x,y],[x+12,y+2],[x+24,y]],1.2)}
+  for(const [x,a,b]of [[.13,.46,.62],[.21,.44,.80],[.28,.44,.78]])trace(g,[[w*x,h*a],[w*x+(rnd()-.5)*5,h*(a+b)/2],[w*x+(rnd()-.5)*6,h*b]],1.4)
+  trace(g,[[w*.19,h*.80],[w*.245,h*.805],[w*.30,h*.785]],1.8)
+  // 足元の石と草
+  for(let i=0;i<40;i++){const x=w*(.02+.44*rnd()),y=h*(.83+.06*rnd()),q=8+rnd()*22;trace(g,[[x,y],[x+q*.2,y-q*.3],[x+q*.8,y-q*.28],[x+q,y]],1.1)}
+  for(let i=0;i<26;i++)twig(g,rnd,w*(.42+.24*rnd()),h*(.82+.15*rnd()),-1.57+(rnd()-.5)*1.8,h*(.05+.05*rnd()),.5,()=>true,1)
+ },
+ // 奥の壁。斜めに伸びる太い幹と、横へ広がる梢。同色の扉の割れ目も線で入れる。
+ tree(g,w,h){
+  const rnd=dice(7),inside=(x,y)=>x>5&&x<w-5&&y>5&&y<h*.56
+  for(const [x,y,a,l,k]of [[.40,.50,-2.35,.40,9],[.46,.48,-1.95,.34,10],[.52,.48,-1.5,.36,10],[.58,.49,-1.05,.36,9],[.62,.51,-.62,.38,8],[.38,.47,-2.85,.36,6],[.64,.46,-.22,.34,6],[.30,.30,-2.95,.26,4],[.68,.26,-.18,.28,4],[.34,.20,-2.6,.28,4],[.62,.17,-.5,.28,4],[.26,.40,3.0,.24,4]])limb(g,rnd,w*x,h*y,a,w*l,k,inside,{shoots:17,reach:.46})
+  // 幹の裾は指のように分かれて垂れる
+  for(let i=0;i<9;i++){const x=w*(.38+i*.032),d=(i-4)*7;for(const k of [0,8])trace(g,[[x+k,h*.45],[x+k+(rnd()-.5)*12,h*.50],[x+k+d*.5,h*.555],[x+d+k*.3,h*(.61+.03*rnd())]],1.4)}
+  for(const q of [[.318,.97,.318,.546],[.318,.546,.66,.546],[.66,.546,.66,.97]])trace(g,[[w*q[0],h*q[1]],[w*q[2],h*q[3]]],1.3)
+  const low=(x,y)=>x>4&&x<w*.62&&y>h*.72&&y<h-4
+  for(const [x,a,l]of [[.03,-.35,.30],[.10,-.6,.30],[.22,-.75,.30],[.34,-.9,.24]])limb(g,rnd,w*x,h*.96,a,w*l,3,low,{shoots:12,reach:.42})
+ },
+ // 酒の台の北の壁。細い枝が降りかかる。
+ bough(g,w,h){
+  const rnd=dice(41),inside=(x,y)=>x>5&&x<w-5&&y>5&&y<h*.74
+  for(const [x,y,a,l,k]of [[.58,.50,-1.75,.80,9],[.62,.46,-1.15,.58,7],[.54,.44,-2.35,.60,7],[.66,.34,-.6,.40,5],[.50,.30,-2.75,.46,5],[.60,.24,-1.3,.34,4],[.52,.20,-2.2,.38,4]])limb(g,rnd,w*x,h*y,a,w*l,k,inside,{shoots:15,reach:.44,leaf:.4})
+  for(let i=0;i<26;i++)twig(g,rnd,w*(.08+.84*rnd()),h*(.34+.14*rnd()),1.57+(rnd()-.5)*.5,h*(.10+.14*rnd()),.15,inside,.9)
+  const foot=(x,y)=>x>4&&x<w-4&&y>h*.62&&y<h-3
+  for(const [x,a]of [[.46,-1.5],[.52,-1.1],[.40,-2.0]])limb(g,rnd,w*x,h*.98,a,w*.36,4,foot,{shoots:7,reach:.5,leaf:.2})
+ },
+ // 奥の壁の石蹴り。升と数字だけを読める形で残し、周りの手書き文は濃淡に留める。
+ hop(g,w,h){
+  const rnd=dice(3),sq=(x,y,a,b,t)=>{trace(g,[[x,y],[x+a/2,y+rnd()*2],[x+a,y]],1.6);trace(g,[[x+a,y],[x+a+rnd()*2,y+b/2],[x+a,y+b]],1.6);trace(g,[[x+a,y+b],[x+a/2,y+b+rnd()*2],[x,y+b]],1.6);trace(g,[[x,y+b],[x-rnd()*2,y+b/2],[x,y]],1.6)
+   g.fillStyle=INK;g.font='400 24px "Bradley Hand","Comic Sans MS","Segoe Print",cursive';g.textAlign='center';g.fillText(t,x+a/2,y+b/2+9)}
+  const c=w/2,u=44
+  sq(c-u/2,h-u-16,u,u,'1');sq(c-u/2,h-2*u-16,u,u,'2');sq(c-u*1.12,h-3*u-16,u*1.12,u,'3');sq(c,h-3*u-16,u*1.12,u,'4');sq(c-u/2,h-4*u-16,u,u,'5');sq(c-u*1.12,h-5*u-16,u*1.12,u,'6');sq(c,h-5*u-16,u*1.12,u,'7')
+  g.strokeStyle=INK;g.lineWidth=1.6;g.beginPath();g.arc(c,h-5*u-16,u*1.12,Math.PI,Math.PI*2);g.stroke()
+  g.globalAlpha=.55
+  for(let k=0;k<3;k++)for(let a=3.3;a<6.1;a+=.10+.05*rnd()){const q=u*1.12+14+k*12,x=c+Math.cos(a)*q,y=h-5*u-16+Math.sin(a)*q;trace(g,[[x-3,y+2],[x,y-3*rnd()],[x+3,y+2]],1)}
+  for(const [x,y,n]of [[8,150,5],[w-60,148,5],[8,206,8],[w-62,236,7]])for(let i=0;i<n;i++)for(let a=0;a<44+12*rnd();a+=5+4*rnd())trace(g,[[x+a,y+i*9],[x+a+2,y+i*9-3-2*rnd()],[x+a+4,y+i*9]],.9)
+  g.globalAlpha=1
+ },
+ // 東の壁。流れる線の下に連なる町並みと塔
+ town(g,w,h){
+  const rnd=dice(27)
+  for(let i=0;i<7;i++){const y=h*(.05+.05*i),p=[];for(let x=.10;x<=1;x+=.09)p.push([w*x,y+Math.sin(x*9+i*1.3)*h*.05+h*.05*(1-x)]);trace(g,p,1.3)}
+  for(let r=0;r<5;r++){let x=w*(.36+.02*r);const y=h*(.42+.075*r);while(x<w*.99){const a=16+rnd()*22,b=20+rnd()*24;house(g,rnd,x,y+(rnd()-.5)*10,Math.min(a,w*.995-x),b,2);x+=a+rnd()*7}}
+  const X=w*.70,Y=h*.44
+  for(const [a,b,c]of [[13,0,.16],[10,.16,.27],[7,.27,.35]]){trace(g,[[X-a,Y-h*b],[X-a,Y-h*c]],1.5);trace(g,[[X+a,Y-h*b],[X+a,Y-h*c]],1.5);trace(g,[[X-a-3,Y-h*c],[X,Y-h*c-2],[X+a+3,Y-h*c]],1.5)}
+  trace(g,[[X-7,Y-h*.35],[X-4,Y-h*.40],[X,Y-h*.43]],1.4);trace(g,[[X,Y-h*.43],[X+4,Y-h*.40],[X+7,Y-h*.35]],1.4)
+  // 左へほどける渦と巻き毛のような線
+  for(let i=0;i<58;i++){const t=i/58,a=1.9+t*2.9,q=h*(.40+.10*rnd()),x=w*.24+Math.cos(a)*q*1.1,y=h*.50+Math.sin(a)*q,r=7+rnd()*11,p=[];for(let k=0;k<9;k++)p.push([x+Math.cos(k*.8+i)*r*(1-k*.08),y+Math.sin(k*.8+i)*r*(1-k*.08)]);trace(g,p,1.2)}
+  for(let i=0;i<9;i++)trace(g,[[w*(.30+.02*i),h*(.20+.03*i)],[w*(.36+.03*i),h*(.34+.02*i)],[w*(.42+.05*i),h*(.70-.01*i)],[w*(.62+.04*i),h*(.76+.015*rnd())]].map(([x,y])=>[Math.min(w-4,x),y]),1.2)
+  for(let i=0;i<12;i++){const x=w*(.55+.035*i);trace(g,[[x,h*.74],[x+20,h*(.80+.06*rnd())],[x+46,h*.75]].map(([a,b])=>[Math.min(w-4,a),b]),1.2)}
+ },
+ // 窪みの南の壁。二段の町並みと、その下の流れ
+ river(g,w,h){
+  const rnd=dice(5)
+  for(let i=0;i<4;i++)trace(g,[0,.25,.5,.75,1].map(t=>[w*t,h*(.05+.06*i+.05*Math.sin(t*5+i))]),1.3)
+  for(const y of [.40,.60]){let x=3;while(x<w-14){const a=13+rnd()*15;house(g,rnd,x,h*y,Math.min(a,w-4-x),13+rnd()*13,1);x+=a+3}trace(g,[[2,h*y+3],[w/2,h*y+5],[w-2,h*y+2]],1.4)}
+  for(let i=0;i<16;i++)trace(g,[[w*(.02+.05*i),h*(.64+.02*rnd())],[w*(.10+.05*i),h*(.78+.1*rnd())],[w*(.30+.04*i),h*(.90-.05*rnd())],[w*Math.min(.98,.40+.06*i),h*(.68+.03*rnd())]],1.2)
+ }
+}

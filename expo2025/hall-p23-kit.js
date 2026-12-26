@@ -34,17 +34,25 @@ export function lighting(rooms){
 export function aim(p,to,c,r,core=.93,edge=.7){return {p,c,r,dir:norm(to[0]-p[0],to[1]-p[1],to[2]-p[2]),core,edge}}
 
 // 無地は U.x=-1-光沢。版下と画面は U が原図の座標。
-export function kit(shade){
+// sky を渡すと、U.y の整数部に仕上げの種類、小数部に灯りに対する昼光の割合を納める。
+export function kit(shade,sky){
  const pos=[],nor=[],col=[],tex=[],idx=[]
- let room='第1室'
+ let room='第1室',skin=0,share=0
  function vertex(p,n,c,t){
+  if(sky&&t[0]<0)t=[t[0],skin+.04+.9*Math.min(1,share/4)]
   pos.push(...world(...p));nor.push((.674*n[0]-.739*n[2]),n[1],(.739*n[0]+.674*n[2]))
   col.push(...c);tex.push(...t)
   return pos.length/3-1
  }
  const tone=(p,n,c,glow)=>{
+  share=0
   if(glow)return c
   const e=shade(room,p,n)
+  if(sky){
+   // 昼の合計が白く飛ばないよう、足す光は灯りの残りまでに抑える。
+   const l=e[0]*.3+e[1]*.6+e[2]*.1
+   share=Math.min(sky(room,p,n),Math.max(0,1.16-l))/l
+  }
   return [c[0]*e[0],c[1]*e[1],c[2]*e[2]]
  }
  function quad(ps,n,c,{t,gloss=0,glow}={}){
@@ -143,6 +151,7 @@ export function kit(shade){
  return {
   quad,wall,shelf,trace,box,rod,plate,slab,turn,shade:(p,n)=>shade(room,p,n),
   in(name){room=name;return this},
+  as(kind=0){skin=kind;return this},
   get count(){return idx.length/3},
   finish(name,material){
    const g=new T.BufferGeometry()
@@ -205,5 +214,65 @@ export function materials(light,print,screen){
    vec3 day=vec3(.46,.5,.56)+vec3(.62,.55,.45)*sat(dot(n,sun))*(1.-.6*dusk);
    gl_FragColor=vec4(haze(col*mix(day,vec3(.36,.29,.23),late),P),1.);
   }`})
- return {plain,ink,image,yard}
+ // 3階の仕上げ。1・2 寄木の板二方向 3 縦目の木 4 有孔の天井板 5 縦長のタイル 6 集成材の天板 7 布。
+ // 昼は窓からの光を足し、夜は灯りだけにする。微分は分岐の前でまとめて取る。
+ const cafe=new T.ShaderMaterial({...base,uniforms:light.uniforms,fragmentShader:head+`
+  uniform sampler2D wood;
+  float pick(vec2 k){return fract(sin(dot(k,vec2(12.9898,78.233)))*4375.545);}
+  void main(){
+   if(P.y<captureFloor)discard;
+   vec3 v=normalize(cameraPosition-P),n=normalize(toolNormal);
+   if(dot(n,v)<0.)n=-n;
+   vec2 o=P.xz-vec2(157.799,107.229);
+   vec2 q=vec2(dot(o,vec2(.674,.739)),dot(o,vec2(-.739,.674)));
+   float kind=floor(U.y+.002),share=max(0.,U.y-kind-.04)*4.4445,gloss=sat(-U.x-1.);
+   float facing=abs(dot(n.xz,vec2(.674,.739))),flat1=step(.7,abs(n.y));
+   float run=mix(q.x,q.y,step(.6,facing));
+   vec2 slope=vec2(q.x+q.y,q.x-q.y)*.7071;
+   vec2 g=mix(vec2(P.y,run),q,flat1);
+   g=mix(g,slope,step(.5,kind)*step(kind,1.5));
+   g=mix(g,slope.yx,step(1.5,kind)*step(kind,2.5));
+   float grain=texture2D(wood,g*vec2(.31,1.7)).g;
+   vec2 slot=q/vec2(.046,.0215),tile=vec2(run/.066,P.y/.205),strip=vec2(q.y/.043,q.x/.34);
+   float fs=max(fwidth(slot.x),fwidth(slot.y)),ft=max(fwidth(tile.x),fwidth(tile.y)),fb=max(fwidth(strip.x),fwidth(strip.y)),fm=length(fwidth(q));
+   vec3 c=col;
+   if(kind>.5&&kind<3.5)c*=.74+.38*grain;
+   else if(kind>3.5&&kind<4.5){
+    vec2 a=abs(fract(q/.6)-.5),h=abs(fract(slot)-.5);
+    float edge=max(a.x,a.y),inside=1.-step(.445,edge);
+    float hole=(1.-smoothstep(.29,.37,h.x))*(1.-smoothstep(.14,.24,h.y));
+    c*=1.-.66*inside*mix(.26,hole,1.-smoothstep(.3,.95,fs));
+    c*=1.-.35*smoothstep(.4915,.496,edge)*(1.-smoothstep(.004,.02,fm));
+   }else if(kind>4.5&&kind<5.5){
+    vec2 a=abs(fract(tile)-.5);
+    float joint=max(smoothstep(.455,.475,a.x),smoothstep(.484,.491,a.y))*(1.-smoothstep(.2,.8,ft));
+    c*=(.86+.28*pick(floor(tile)))*(1.-.3*joint);
+   }else if(kind>5.5&&kind<6.5){
+    float row=floor(strip.x),tone=pick(vec2(row,floor(strip.y+.37*row)));
+    c*=mix(1.,.87+.24*tone,1.-smoothstep(.25,.9,fb))*(.8+.28*grain);
+   }else if(kind>6.5)c*=.95+.08*grain;
+   float late=max(night,smoothstep(.05,.88,after)),f=pow(1.-sat(dot(n,v)),4.);
+   vec3 day=(1.-late)*mix(vec3(.97,1.,1.05),vec3(1.12,.82,.62),dusk);
+   c*=1.+share*day;
+   if(gloss>.001){
+    // 床と天板には、窓の並ぶ壁を面で映す。
+    vec3 r=reflect(-v,n);
+    float ru=dot(r.xz,vec2(.674,.739)),rv=dot(r.xz,vec2(-.739,.674)),t=(12.9-q.x)/max(.03,ru);
+    vec2 hit=vec2(q.y+t*rv,P.y+t*r.y-5.5927);
+    float span=max(max(1.-smoothstep(1.25,1.5,abs(hit.x-.185)),1.-smoothstep(1.66,1.92,abs(hit.x+3.41))),1.-smoothstep(1.25,1.5,abs(hit.x+7.015)));
+    float seen=step(.03,ru)*step(q.x,12.9)*span*(1.-smoothstep(1.,1.25,abs(hit.y-1.73)));
+    c+=gloss*(.05+.6*f)*seen*day*.8+gloss*f*vec3(.1,.075,.06);
+   }
+   gl_FragColor=vec4(haze(c,P),1.);
+  }`})
+ // 窓・引き戸・吊り下げたグラス。頂点の赤に濃さを納める。
+ const pane=new T.ShaderMaterial({...base,uniforms:light.uniforms,transparent:true,depthWrite:false,forceSinglePass:true,fragmentShader:head+`
+  void main(){
+   if(P.y<captureFloor)discard;
+   vec3 d=normalize(P-cameraPosition),n=normalize(toolNormal);
+   float f=pow(1.-abs(dot(d,n)),4.);
+   vec3 tint=mix(vec3(.3,.33,.34),atmosphere(reflect(d,n)),.55);
+   gl_FragColor=vec4(haze(tint,P),col.r*(.1+.56*f));
+  }`})
+ return {plain,ink,image,yard,cafe,pane}
 }

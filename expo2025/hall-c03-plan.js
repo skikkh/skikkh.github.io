@@ -96,6 +96,8 @@ const terrace=[[150.2,-216],[150.2,-204.4],[163.9,-200.2],[171.7,-203.2],[173.0,
 const stairFoot=[176.95,-221.05],stairDir=[-.779,.628]
 export function stair(x,z){
  const dx=x-stairFoot[0],dz=z-stairFoot[1],d=dx*stairDir[0]+dz*stairDir[1],e=-dx*stairDir[1]+dz*stairDir[0]
+ // 最下段の先。共通の通行判定の升目が階段の端と一緒に塞いでいる約0.5mを、地面として通す
+ if(d<= -.5&&d> -1.3&&Math.abs(e)<1.45)return 0
  if(d< -.5||d>7.35||Math.abs(e)>1.62)return
  // 既設の二本の手すり
  if(near(d,e,[-.4,.55],[7.6,.87])<.17||near(d,e,[.6,-1.6],[7.2,-.78])<.17)return false
@@ -144,6 +146,8 @@ export function levels(x,z){
 }
 const footprint=(x,z)=>{for(const o of [A,B,C,D])if(dist(o,x,z)<o.r+.28)return true;return false}
 export function floor(x,z,eye){
+ const meal=dining(x,z,eye-1.67)
+ if(meal!==undefined)return meal
  if(!(x>144.5&&x<189.5&&z> -222.4&&z< -172.6))return
  const foot=eye-1.67
  const list=levels(x,z)
@@ -187,3 +191,83 @@ export const windows=[
 ['C',33.7,45.1,170.674,-176.847,169.729,-175.801,5.75,8.5],['C',46.6,57.7,169.535,-175.625,168.429,-174.855,5.75,8.5],['C',59.5,71.4,168.167,-174.698,166.845,-174.155,4.55,8.5],['C',72.8,84.3,166.601,-174.078,165.248,-173.858,4.58,8.5],['C',86,98,164.972,-173.833,163.545,-173.937,4.58,8.5],['C',99.6,111.3,163.272,-173.973,161.953,-174.369,4.58,8.5],['C',112.9,125.1,161.697,-174.466,160.436,-175.169,4.58,8.5],
 ['D',-178.7,-166.8,145.836,-185.205,146.121,-186.622,5.83,9.75],['D',-164.7,-152.7,146.214,-186.944,146.728,-188.305,5.83,9.75],['D',103.5,114.6,151.439,-177.801,150.149,-178.243,7,9.75],['D',116.1,126.8,149.905,-178.354,148.788,-179.049,5.83,9.75],['D',128.7,140.2,148.525,-179.227,147.518,-180.221,5.83,9.75],['D',141.9,152.8,147.339,-180.453,146.626,-181.587,5.83,9.75],['D',154.9,165.3,146.476,-181.893,146.079,-183.092,5.83,9.75],['D',167.4,179.6,146.004,-183.423,145.833,-184.913,5.83,9.75]
 ]
+
+// ── 飲食「Oishii! Germany」と売店（地上階、別棟の円筒）──
+// 円筒・窓・扉は点群建物 3-17-0 の折れ面。家具は会期写真6枚を窓の柱列に合わせて逆算した位置（調査/返却/親への報告.md）。
+export const bistro={x:167.303,z:-229.798,r:8.15,y:.04,top:3.34,drum:2.74}
+// 売店側へ食い込む舞台棟の円。柱は写真2枚の交会(±0.4m)。厚板で、長手は三本とも同じ向きに見える。
+export const lounge={x:160.72,z:-219.9,r:7.45}
+export const stands=[[160.1,-226.15],[163.87,-225.3],[166.45,-222.9]],standYaw=104
+export const panes=[
+[159.339,-227.726,159.119,-228.988],[159.12,-229.158,159.124,-230.378],[159.125,-230.558,159.352,-231.812],[159.4,-231.979,159.817,-233.117],[159.893,-233.286,160.541,-234.403],[160.644,-234.54,161.42,-235.46],[161.548,-235.592,162.533,-236.414],[162.677,-236.511,163.732,-237.116],[163.899,-237.196,165.098,-237.629],[165.265,-237.67,166.453,-237.876],[166.635,-237.897,167.914,-237.894],[168.086,-237.876,169.282,-237.663],[169.46,-237.619,170.65,-237.183],[170.807,-237.111,171.859,-236.499],[172.014,-236.398,172.986,-235.579],[173.108,-235.46,173.884,-234.528],[173.995,-234.384,174.632,-233.274],[174.708,-233.121,175.122,-231.975],[175.176,-231.802,175.396,-230.537],[175.413,-230.368,175.411,-229.152],[175.402,-228.97,175.176,-227.704],[175.135,-227.539,174.006,-225.126],[173.91,-224.986,173.125,-224.039],[172.988,-223.908,172.014,-223.093],[171.868,-222.99,170.796,-222.375],[170.67,-222.308,169.454,-221.869],[169.284,-221.823,168.003,-221.6]
+]
+export const frontDoor=21,sideDoor=4,nameDoor=20
+// 扉の上の欄間2枚。中央の方立に向けて外へ浅く折れる
+export const transoms=[[175.135,-227.539,174.716,-226.399],[174.657,-226.25,174.006,-225.126]]
+export const shopPanes=[[159.399,-227.546,159.517,-227.189,2.85],[159.517,-227.189,158.825,-227.074,3.19],[158.647,-227.019,157.409,-226.525,3.19],[157.266,-226.437,156.1,-225.652,3.19],[155.957,-225.529,155.024,-224.57,3.19]] // 末尾は上端
+// 売店の奥の壁。写真の丸い通気口の帯の遠近から引いた推定線。奥の開口は手洗い側で、入れない。
+export const backWall=[[155.02,-224.5],[157.6,-224.3],[160,-223.7],[162.6,-222.6],[165.2,-221.95],[168.02,-221.6]]
+export const planter={x:167.15,z:-229.55,r:1.6}
+const tongue=[[170.70,-227.84],[170.66,-228.35],[170.30,-228.95],[169.75,-229.45],[169.10,-229.95],[168.62,-230.2],[168.72,-229.25],[168.45,-228.6],[167.95,-228.15],[168.05,-227.72],[168.6,-227.72],[169.25,-227.95],[169.92,-228.29]]
+export const bar={r0:3.02,r1:3.92,a0:30,a1:147,y:1.08,tongue}
+const island=[...Array.from({length:16},(_,i)=>polar(bistro,bar.r1,bar.a1-i*(bar.a1-bar.a0)/15)),...tongue.slice(1,6),...Array.from({length:22},(_,i)=>polar(planter,planter.r+.06,-22-i*9)),polar(bistro,bar.r0,bar.a1)]
+// 卓 [x, z, 向き(度), 椅子の側]。側は 0=向きの先 1=右回りに90度 … 。壁沿いは窓列、内側は写真の卓から
+const ringSeat=(r,a,sides=[1,3])=>[...polar(bistro,r,a),a,sides]
+export const tables=[
+ ...[-14,-33,-52,-71,-90,-109,-128,-166].map(a=>ringSeat(6.85,a)),
+ [162.08,-229.12,8,[2]],[162.02,-230.78,-6,[2]],[164.2,-229.75,0,[0]],[164.95,-232.05,30,[1,3]],[163.25,-232.65,-148,[1,3]],
+ [165.35,-233.95,-116,[1,3]],[167.2,-234.35,-91,[1,3]],[169.35,-233.85,-63,[0]],[171.1,-231.75,-27,[0]],[171.85,-230.42,-8,[0]]
+]
+export const stools=[139,128.5,115.5,105,94.5,84,73.5,63,52].map(a=>[...polar(bistro,4.36,a),a])
+// 両側に掛けるリブの長椅子。中心線
+export const benches=[
+ [[163.42,-228.42],[163.12,-229.35],[162.98,-230.25],[163.2,-231.25]],
+ [[171.22,-229.62],[170.42,-230.72],[169.45,-231.72],[168.25,-232.62],[167.05,-233.1]]
+]
+// 売店の円い台 [x,z,半径]
+export const goods=[[162.75,-225.0,.56],[160.75,-225.55,.6],[158.75,-225.65,.5]]
+// 外の木の床。卓と日傘の位置は室内から見えた日傘4本の交会
+export const deck={r0:8.24,r1:10.35,a0:-100,a1:46,y:.04}
+export const deckTables=[-76,-56.5,-38,-21.5,-4].map(a=>ringSeat(9.4,a))
+export const shades=[-66,-47,-29.5,-13].map(a=>[...polar(bistro,9.85,a),a])
+export const boards=[[...polar(bistro,8.95,40.2),40],[...polar(bistro,8.98,44.4),45]]
+export const dresser=[...polar(bistro,8.62,10.3),10.3]
+export const leaves=[[0,72],[1,118]] // 扉の開き角。来場写真では北の扉が半開き
+const wallZ=x=>{for(let i=1;i<backWall.length;i++){const [a,b]=backWall[i-1],[c,d]=backWall[i];if(x<=c)return b+(d-b)*clamp((x-a)/(c-a))}return backWall.at(-1)[1]}
+export const leaf=([side,open])=>{
+ const [a,b,c,d]=panes[frontDoor],L=Math.hypot(c-a,d-b),u=[(c-a)/L,(d-b)/L],n=[-u[1],u[0]],s=side?-1:1,o=side?[c,d]:[a,b],w=L/2-.05
+ const k=n[0]*(a-bistro.x)+n[1]*(b-bistro.z)>0?1:-1,q=Math.cos(open*rad)*s,v=Math.sin(open*rad)*k
+ return [[o[0]+u[0]*.04*s,o[1]+u[1]*.04*s],[o[0]+(u[0]*q+n[0]*v)*w,o[1]+(u[1]*q+n[1]*v)*w]]
+}
+const swing=leaves.map(leaf)
+const seatsAt=[...tables,...deckTables].flatMap(([x,z,a,sides])=>sides.map(k=>{const t=(a+k*90)*rad;return [x+Math.cos(t)*.62,z+Math.sin(t)*.62,.26]}))
+const posts=stands.flatMap(([x,z])=>[-.15,.15].map(s=>[x+Math.cos(standYaw*rad)*s,z+Math.sin(standYaw*rad)*s,.13])),stoolDiscs=stools.map(([x,z])=>[x,z,.24]),shadePosts=shades.map(([x,z])=>[x,z,.1])
+const discs=[...seatsAt,...posts,...stoolDiscs,...shadePosts,...goods]
+const boxAt=(x,z,[u,v,a],w,d)=>{const c=Math.cos(a*rad),s=Math.sin(a*rad),e=x-u,f=z-v;return Math.abs(e*c+f*s)<w&&Math.abs(-e*s+f*c)<d}
+function taken(x,z){
+ const g=.2
+ for(const [u,v,r]of discs)if((x-u)**2+(z-v)**2<(r+g)**2)return true
+ for(const t of tables)if(boxAt(x,z,t,.36+g,.36+g))return true
+ for(const t of deckTables)if(boxAt(x,z,t,.36+g,.36+g))return true
+ for(const p of benches)for(let i=1;i<p.length;i++)if(near(x,z,p[i-1],p[i])<.36+g)return true
+ for(const b of boards)if(boxAt(x,z,b,.24+g,.3+g))return true
+ if(boxAt(x,z,dresser,.27+g,.5+g))return true
+ for(const [a,b]of swing)if(near(x,z,a,b)<.05+g)return true
+ if(inside(x,z,island))return true
+ for(let i=0,j=island.length-1;i<island.length;j=i++)if(near(x,z,island[j],island[i])<g)return true
+ return false
+}
+// 数値=床、false=壁や家具、undefined=従来の判定へ渡す。上のテラス(3.4m)と階段では何もしない。
+export function dining(x,z,foot){
+ if(foot>1.2||x<153||x>178.2||z> -212||z< -240.6)return
+ const r=dist(bistro,x,z),q=dist(lounge,x,z)
+ if(r>deck.r1+.02&&q>7.75)return
+ const t=angleOf(bistro,x,z),y=bistro.y
+ const hall=r<7.82||q<7.1&&x>155.4
+ if(hall)return z<wallZ(x)-.28&&!taken(x,z)?y:false
+ // 東の両開き戸
+ const [a,b,c,d]=panes[frontDoor],L=Math.hypot(c-a,d-b),u=((x-a)*(c-a)+(z-b)*(d-b))/L
+ if(r<8.5&&t>12&&t<39&&u>.28&&u<L-.28)return taken(x,z)?false:y
+ if(r<8.44||q<7.75)return false
+ if(t>deck.a0&&t<deck.a1)return taken(x,z)?false:y
+}

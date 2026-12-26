@@ -9,18 +9,24 @@ const head=varying+air+`
  varying vec4 lit;
 `
 const build=(light,uniforms,body,set={})=>Object.assign(new T.ShaderMaterial({uniforms:uniforms?{...light.uniforms,...uniforms}:light.uniforms,vertexColors:true,side:T.DoubleSide,vertexShader:vertex,fragmentShader:head+body}),set)
-// 1 壁の文字、2 光る題字、3 端末の画面、4 二次元コードの代わりに置く模様のない紙面。
+// 1 壁の文字、2 光る題字、3 端末の画面、4 二次元コードの代わりに置く模様のない紙面、5 二色刷りの品書き。
 export function printMaterial(light,map){
  return build(light,{tex:{value:map}},`
   uniform sampler2D tex;
   void main(){
    if(P.y<captureFloor)discard;
    int k=int(kindOf.x+.5);
-   float ink=texture2D(tex,U).r;
+   vec2 both=texture2D(tex,U).rg;
+   float ink=both.r;
    vec3 L=lit.rgb*2.;
    vec4 c;
    if(k==2)c=vec4(col*kindOf.y,smoothstep(.12,.72,ink));
    else if(k==3)c=vec4(mix(vec3(.88,.9,.9),col,ink),1.);
+   else if(k==5){
+    // 品書き。赤成分が黒の墨、緑成分が赤の墨。紙は不透明で、屋外の札は日中の空の光も受ける。
+    vec3 light=L+lit.a*2.*mix(vec3(.02,.025,.04),mix(vec3(.86,.93,1.),vec3(.95,.66,.44),dusk),(1.-night)*(1.-after));
+    c=vec4(mix(mix(col,vec3(.13,.12,.13),ink),vec3(.66,.17,.16),both.g)*light,1.);
+   }
    else if(k==4){
     vec2 q=abs(U-.5);
     float edge=1.-smoothstep(.45,.47,max(q.x,q.y));

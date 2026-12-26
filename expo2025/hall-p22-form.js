@@ -95,7 +95,7 @@ export function builder(){
     g.computeBoundingSphere()
     return g
   }
-  const api={use,poly,sheet,tube,box,lathe,ball,clipped,geometry,get size(){return idx.length/3}}
+  const api={use,poly,sheet,tube,box,lathe,ball,clipped,geometry,get size(){return idx.length/3},get current(){return [paint,kind,room]}}
   return api
 }
 // 乱数は形の並びを毎回同じにするためだけに使う。

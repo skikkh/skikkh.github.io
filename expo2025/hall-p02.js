@@ -6,10 +6,10 @@ import {artwork} from './hall-p02-art.js'
 import {builder} from './hall-p02-parts.js'
 import {culture} from './hall-p02-culture.js'
 import {tech,bars,portraits} from './hall-p02-tech.js'
-import {hollow} from './hall-p02-tree.js'
+import {hollow,yard} from './hall-p02-tree.js'
 import {ground,entrance,living} from './hall-p02-cafe.js'
 import {finishes} from './hall-p02-shade.js'
-import {openShell} from './hall-p02-shell.js'
+import {openShell,canes,stanchions,railings,rooftopWorks} from './hall-p02-shell.js'
 const place=new T.Matrix4().set(COS,0,-SIN,OX,0,1,0,0,SIN,0,COS,OZ,0,0,0,1)
 // 屋外の楕円舞台と、外階段の下の擦り付け。会場の共通材質と日影を使う。
 function outdoors(light){
@@ -60,7 +60,18 @@ export function installHall({meshes,light,renderer,mobile,terrainMap}){
  add('調和の樹と曲線階段',(b,g)=>hollow(b,g,fine),'hollow')
  add('映像室と東の広間',(b,g)=>living(b,g,fine),'living')
  add('売店とカフェ',(b,g)=>ground(b,g,fine),'cafe')
- add('2階の入口',(b,g)=>entrance(b,g),'gate')
+ add('2階の入口',(b,g)=>entrance(b,g,fine),'gate')
+ // 屋外の部材は会場の共通材質で描き、日影と外壁照明を受ける。
+ function open(name,build,zone,venue){
+  const b=builder();build(b);if(!b.size)return
+  const m=b.lit(venue===undefined?plain:light.material(0,null,[1,1,1],true,true,13),'P02 '+name,place,venue)
+  m.userData.group=13;parts.push([m,zone]);meshes.push(m)
+ }
+ const plain=light.material(0,null,[1,1,1],true)
+ open('屋上を囲む竹',b=>canes(b,shell.live,fine),'fence',shell.kind??0)
+ open('外階段の手すりと屋上の柱',b=>{railings(b,fine);stanchions(b,fine)},'fence')
+ open('屋上の床板と天窓',b=>rooftopWorks(b,fine),'crown')
+ open('屋上の庭',b=>yard(b,fine),'yard')
  const stage=outdoors(light);meshes.push(stage)
  let closed=false,state=''
  return {
@@ -69,14 +80,22 @@ export function installHall({meshes,light,renderer,mobile,terrainMap}){
   update(camera){
    const {x,y,z}=camera.position,[u,v]=toLocal(x,z)
    const away=Math.hypot(Math.max(0,-u,u-46.7),Math.max(0,-v,v-28.7),Math.max(0,y-11))
-   const within=away===0&&y<10.6&&(u>28?v<20.8+Math.max(0,u-28.8)*.72:v<(y>4.9?22.5:25.66-.32969*(u-6.7)))
+   // 2階の南壁は入口の東で北東へ折れる。その外側には屋上へ続く階段がある。
+   const within=away===0&&y<10.6&&(u>28?v<20.8+Math.max(0,u-28.8)*.72:v<(y>4.9?(u<13.6?22.5:Math.max(20.42,22.64-.2883*(u-13.6))):25.66-.32969*(u-6.7)))
    const deep=((u-VOID.u)/8.6)**2+((v-VOID.v)/5.4)**2>1
-   const next=!within?(away>75?'far':'out'):y>Y2+.6&&deep?'upper':y<Y1+2.6&&deep?(u<28.4?'cafe':'lower'):'hollow'
+   // 外階段の上と屋上からは館内が見えないため描かない。高い所から遠く見る時は、口を閉じて屋上だけを残す。
+   const flat=Math.hypot(Math.max(0,-u,u-46.7),Math.max(0,-v,v-28.7)),high=y>6.9
+   const next=!within?(high?(flat<3?(y<9.6?'climb':'roof'):flat<40&&y<18?'above':'sky'):away>75?'far':fine&&away>14?'out':'near'):y>Y2+.6&&deep?(u<14&&v>16?'door':'upper'):y<Y1+2.6&&deep?(u<28.4?'cafe':'lower'):'hollow'
    if(next===state)return
    state=next
-   const show={far:['gate'],out:['west','east','hollow','living','cafe','gate'],upper:['west','east','hollow','gate'],cafe:['cafe','living'],lower:['cafe','living','hollow'],hollow:['west','east','hollow','living']}[next]
-   for(const [m,zone] of parts)m.visible=show.includes(zone)||next==='far'&&panes.includes(m)&&zone==='cafe'
-   for(const m of panes)m.material.uniforms.solid.value=next==='far'?1:0
+   const shut=['far','sky','roof'].includes(next),rooms=['west','east','hollow','living','cafe','gate'],top=['fence','crown','yard']
+   const show={far:fine?['gate','fence','yard']:['gate','fence'],sky:['gate',...top],above:[...rooms,...top],out:[...rooms,'fence','yard'],near:[...rooms,'fence'],climb:['west','gate',...top],roof:['gate',...top],
+    door:['west','east','hollow','gate','fence'],upper:['west','east','hollow','gate'],cafe:['cafe','living','fence'],lower:['cafe','living','hollow'],hollow:['west','east','hollow','living']}[next]
+   for(const [m,zone] of parts){
+    const glass=panes.includes(m),closed=glass&&(shut||next==='climb'&&zone==='cafe')
+    m.visible=show.includes(zone)||closed&&zone==='cafe'
+    if(glass)m.material.uniforms.solid.value=closed?1:0
+   }
   },
   dispose(){if(closed)return;closed=true;ink.dispose();ink.image.width=ink.image.height=1}
  }

@@ -57,9 +57,9 @@ export const panels=[
  {id:'women',at:[19.69,1.82],dir:[.805,-.5933],face:[.5933,.805]},
  {id:'health',at:[23.34,1.82],dir:[.805,-.5933],face:[.5933,.805]}
 ]
-// 食卓。列は幕板と平行、列の中は1.75m間隔。色は椅子（0黒、1黄、2赤）。
-export const tables=[[7.6,3.1,4,1],[7.3,5.4,4,0],[6.9,7.5,4,2]].flatMap(([b,t,n,tone])=>
- Array.from({length:n},(_,i)=>({t,b:b+i*1.75,tone,i})))
+// 食卓。列は幕板と平行。舞台寄りの赤い列は実写で5卓、ほかは4卓。色は椅子（0黒、1黄、2赤）。
+export const tables=[[7.6,3.1,4,1,1.75],[7.3,5.4,4,0,1.75],[5.9,7.5,5,2,1.6]].flatMap(([b,t,n,tone,pitch])=>
+ Array.from({length:n},(_,i)=>({t,b:b+i*pitch,tone,i})))
 // 衣装台の脇の黒い長椅子（t,b の範囲）。
 export const BENCH=[1.7,3.5,3.78,4.36]
 // 舞台は角を丸めた赤い台。外の台は既存・別担当のため、館内側だけ。
@@ -77,12 +77,22 @@ export const PLATFORM=[[.75,2.15],[1.15,1.75],[4.0,1.75],[4.55,2.2],[4.62,3.1],[
 export const antelopes=[[4.9,2.7,-1.5],[4.85,3.7,-.85]].map(([t,b,turn])=>({at:along(t,b),turn}))
 // 線状の障害。衣装掛け、列の仕切り（t,b）、入口の寄せた幕（u,v）。
 export const RACK={at:[26.95,10.62],half:.44}
-export const ropes=[[[1.0,1.55],[2.85,1.55]],[[2.85,1.55],[4.55,1.62]],[[.95,8.95],[.95,10.7]],[[.95,10.7],[.95,12.3]]]
+// 注文の列は腰壁から1.5mほど離れて客席との間を区切る。
+export const ropes=[[[1.0,1.55],[2.85,1.55]],[[2.85,1.55],[4.55,1.62]],[[1.55,8.95],[1.55,10.75]],[[1.55,10.75],[1.55,12.55]]]
 export const TABLE={at:[27.95,11.55],radius:.35}
 // 衣装3体の足元（t,b）。写真2方向の前後関係から、中央の白いブラウスだけ手前に立つ。
 export const FIGURES={floral:[1.45,2.12],white:[2.7,2.86],violet:[1.75,3.38]}
-export const MENU=[.95,8.3]
-export const COUNTER={from:8.45,to:13.05,depth:.68}
+export const MENU=[1.55,8.55]
+export const COUNTER={from:7.95,to:13.65,depth:.68}
+// 幕板の柱型の前に並ぶ、ガラス扉の冷蔵庫2台（t,b）。
+export const fridges=[[.43,7.4],[.43,8.05]]
+// 正面側の壁の柱間は約1.9m。舞台前の灯具の梁は4枚の実写から逆算し、壁に対して約17度開く。
+export const BAY={corner:41.5,step:1.876}
+export const RIG={from:[31.9,1.57],to:[41.2,4.36],low:5.6,high:6.0}
+// 舞台の下手（出口側）の床に立つ拡声器2台、窓前の仕切り、北東の飲み物台と厨房機器。[u,v,半幅u,半幅v]
+export const SPEAKERS=[[33.5,2.5],[33.42,3.24]]
+export const WINDOW_ROPE=[[41.0,4.75],[41.0,6.85],[41.0,8.95]]
+export const SERVICE=[[39.75,13.5,.62,.3],[39.75,14.24,.68,.28],[41.14,13.35,.33,.78]]
 export const inside=(poly,x,y)=>{
  let hit=false
  for(let i=0,j=poly.length-1;i<poly.length;j=i++){
@@ -161,6 +171,12 @@ export function level(x,z,eyeY,base=0){
   // カウンターの内側は従業員の区画。
   if(b>7&&t<.24)return false
   if(near(t,BENCH[0],BENCH[1],.18)&&near(b,BENCH[2],BENCH[3],.18))return false
+  for(const [p,q] of fridges)if(near(t,p-.33,p+.33,.18)&&near(b,q-.31,q+.31,.18))return false
+  for(const [x,y] of SPEAKERS)if(near(u,x-.31,x+.31,.2)&&near(v,y-.33,y+.33,.2))return false
+  for(const [x,y,w,d] of SERVICE)if(near(u,x-w,x+w,.2)&&near(v,y-d,y+d,.2))return false
+  // 飲み物台の奥は従業員側。
+  if(u>38.95&&v>13.1)return false
+  for(let i=1;i<WINDOW_ROPE.length;i++)if(gap(u,v,WINDOW_ROPE[i-1],WINDOW_ROPE[i])<.27)return false
   for(const p of tables)if(near(t,p.t-.62,p.t+.62,.16)&&near(b,p.b-.72,p.b+.72,.12))return false
   if(inside(STAGE.points,u,v))return false
   for(let i=1;i<STAGE.points.length;i++)if(gap(u,v,STAGE.points[i-1],STAGE.points[i])<.24)return false

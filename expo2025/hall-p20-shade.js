@@ -4,7 +4,7 @@ import * as T from './lib/three.module.min.js'
 import {air} from './light.js'
 import {islands,spline} from './hall-p20-plan.js'
 // 材の番号
-export const K={plain:0,glow:1,floorOne:2,ribbonIn:3,ribbonOut:4,wallTwo:5,floorTwo:6,mirror:7,wood:8,rope:10,globe:11,gold:12,sea:13,concrete:14,soffit:15,mesh:16,yarn:17,deep:18,porch:19}
+export const K={plain:0,glow:1,floorOne:2,ribbonIn:3,ribbonOut:4,wallTwo:5,floorTwo:6,mirror:7,wood:8,rope:10,globe:11,gold:12,sea:13,concrete:14,soffit:15,mesh:16,yarn:17,deep:18,porch:19,tile:20,glass:0}
 const vertex=`
 attribute vec3 tone;
 attribute vec4 mark;
@@ -129,6 +129,15 @@ vec3 lamp20(float zone,vec3 q,vec3 n,float e){
     float front=exp(-.5*max(0.,q.z-15.9));
     return vec3(.2,.23,.29)*(.75+.25*n.y)+vec3(.02,.2,.23)*front;
   }
+  if(zone>5.5){
+    // 飲食店。白い壁と間接光で明るく、昼は正面の硝子から外光が入る。
+    float glassy=smoothstep(-14.,-12.2,q.x)*(1.-smoothstep(-8.4,-5.,q.x));
+    float sun=(1.-e)*glassy*exp(-.62*max(0.,31.4-.075*q.x-q.z));
+    vec3 c=vec3(.89,.87,.835)*(.86+.09*n.y);
+    c+=vec3(.2,.24,.29)*sun*(.55+.45*abs(n.z));
+    // 夜は店内写真に合わせて全体を落とし、間接光と、棒状の灯りを受ける水平面を際立たせる。
+    return c*(1.-mix(.14,.36,e)*smoothstep(2.6,4.4,q.y))*mix(1.,.76+.26*max(0.,n.y),e);
+  }
   // 売店。正面からの外光と、棚の裏の温かい灯りで奥行きを作る。
   float open=smoothstep(21.,31.,q.z)*(.55+.45*smoothstep(-8.,-1.,q.x));
   vec3 c=vec3(.42,.44,.46)*(.72+.28*n.y);
@@ -152,8 +161,10 @@ void main(){
   vec3 lit=lamp20(zone,Q,n,e);
   float edge=pow(1.-abs(dot(n,v)),3.);
   if(kind<.5){
-    c=base*lit*(.96+.08*noise20(Q.xz*31.+Q.y*17.));
+    c=base*lit*(zone>5.5?.985+.03*noise20(Q.xz*31.+Q.y*17.):.96+.08*noise20(Q.xz*31.+Q.y*17.));
     c+=lit*edge*.05;
+    // 飲食店の間接光。長椅子の背から上へ、円形の台では天板の下から下へ弱まる。
+    if(zone>5.5)c+=base*aux*vec3(.42,.405,.37)*mix(1.,1.35,e)*(Q.y>.92?exp(-1.35*(Q.y-.92)):exp(-3.6*(.92-Q.y)));
   }else if(kind<1.5){
     c=base*(.35+1.5*aux);
   }else if(kind<2.5){
@@ -197,13 +208,17 @@ void main(){
     vec2 g=abs(n.y)>.6?Q.xz:vec2(Q.x+Q.z,Q.y*2.);
     g=mat2(.972,.235,-.235,.972)*g;
     float grain=fbm20(vec2(g.x*2.3,g.y*21.)),ring=line20(g.y*8.5+grain*1.8,.1);
-    c=base*lit*(.86+.23*grain-.09*ring);
+    // 飲食店の家具は木目の淡い明るい板。
+    c=base*lit*mix(1.,.86+.23*grain-.09*ring,zone>5.5?.42:1.);
+    if(zone>5.5)c*=mix(1.,1.25,e*aux);
   }else if(kind<10.5){
     float twist=at20.y*13.+at20.x*2.,f=fwidth(twist);
     float strand=1.+.27*sin(twist*6.2831853)*(1.-smoothstep(.14,.5,f));
     if(at20.x>1.2)strand=.82;
     float side=.62+.38*max(0.,dot(n,-v));
     c=base*lit*strand*side*mix(.68,1.12,smoothstep(4.2,1.6,Q.y));
+    // 昼の店内では、硝子に近い綱ほど外光を受けて明るい青灰色に見える。
+    if(zone>5.5)c*=mix(mix(vec3(1.34,1.42,1.46),vec3(.9),smoothstep(-6.6,-3.6,Q.x)),vec3(1.),e);
   }else if(kind<11.5){
     vec4 map=texture2D(ink20,vec2(.367-at20.x,.5+at20.y*.5));
     c=map.rgb*(.9+.35*max(0.,-dot(n,v)))+vec3(.35,.5,.95)*edge*.6;
@@ -244,7 +259,7 @@ void main(){
     c=mix(c,vec3(.62,.8,.93),smoothstep(.83,.87,y));
     c+=vec3(.16,.62,.78)*smoothstep(.2,0.,y+.07*noise20(vec2(at20.x*9.,1.)))*(.6+.6*fbm20(at20*11.));
     c+=vec3(.6,.62,.42)*exp(-26.*dot(at20-vec2(.63,.36),at20-vec2(.63,.36)));
-  }else{
+  }else if(kind<19.5){
     // 正面側の床。既設の床の昼の濃淡と境で揃える。
     float open=1.-smoothstep(1.83,3.6,abs(Q.x-1.01));
     vec3 day=mix(vec3(.133,.152,.192),vec3(.503,.601,.72),smoothstep(26.48,32.17,Q.z));
@@ -254,6 +269,13 @@ void main(){
     vec2 rack=Q.xz-clamp(dot(Q.xz-vec2(-3.9,23.1),vec2(.972,-.235)),0.,5.3)*vec2(.972,-.235)-vec2(-3.9,23.1);
     c+=vec3(.25,.18,.1)*(exp(-1.3*length(rack))+.7*exp(-1.25*length(Q.xz-vec2(.18,26.2)))+.6*exp(-1.4*length(Q.xz-vec2(2.8,24.6))));
     c*=mix(1.,.94,open);
+  }else{
+    // 飲食店の床。店内写真の目地を床面へ戻し、約28×56cmの板の半分ずらしと約22度の傾きを得た。
+    vec2 g=vec2(dot(Q.xz,vec2(.924,.383))/.56-.1,dot(Q.xz,vec2(-.383,.924))/.28+.4);
+    g.x+=.5*mod(floor(g.y),2.);
+    float joint=max(line20(g.x,.0035),line20(g.y,.007)),grit=noise20(Q.xz*47.);
+    c=base*lit*(.9+.14*fbm20(Q.xz*2.6)+.07*grit+.04*(rnd20(floor(g))-.5))*(1.-.2*joint)*mix(vec3(1.06,1.12,1.18),vec3(.63,.61,.57),e);
+    c+=vec3(.12,.115,.1)*pow(1.-max(0.,-v.y),4.);
   }
   gl_FragColor=vec4(haze(max(c,vec3(0.)),P),alpha);
 }`

@@ -176,6 +176,31 @@ export function botany(mobile){
  const map=texture(c)
  return map
 }
+// レストランの品書き。黒の墨を赤成分、赤の墨を緑成分に描き、紙と二色の墨は材質側で付ける。
+// 店頭の2枚は2025-08-27と06-28、飲物は08-27の実写。飲物の値段は数字を判読しきれないので入れない。!は赤の行。
+const bill=`!トマトスープ|なめらかなトマトベースのスープ。日によってパスタまたはご飯付き。野菜ブロスで調理され、|仕上げに角切りのにんじんとパセリをトッピング。|完全ベジタリアン対応。|!Tomato Soup|A smooth tomato-based soup served with pasta or rice – depending on the day.|Cooked on a vegetable broth, topped with a small portion of diced carrot|(added at the end) and fresh parsley as garnish.|100% vegetarian.||!ビゴス（ポーランド風キャベツ煮込み）|当店自慢の温かい料理。じっくり煮込んで深い味わいに仕上げています。|・肉入り：ザワークラウト、キャベツ、豚肩肉、スモークソーセージ、干しキノコとプルーン、玉ねぎ、|トマトペースト。ローレル、胡椒、オールスパイスで味付け。|→ 豚肉、ソーセージ、キノコを含む。|・ベジタリアン：ベースは同じで、キノコとプルーンを増量。肉なしでも旨味たっぷり。|ヴィーガン対応。キノコとドライフルーツ入り。|!Bigos – Traditional Polish Sauerkraut Stew|Our signature hot dish, slowly simmered for deep flavor.|• With meat: Includes sauerkraut, white cabbage, pork shoulder, smoked sausage,|dried mushrooms and plums, onion, tomato paste. Seasoned with bay leaf, pepper, and allspice.|Contains pork, sausage, mushrooms.|• Vegetarian: Same base with extra mushrooms and dried plums. Rich and meat-free.|Vegan. Contains mushrooms and dried fruit.||!緑レンズ豆ときのこのピエロギ|緑レンズ豆、きのこ、玉ねぎ、バターを使った塩味のピエロギ。|塩とこしょうで味付けしています。||!Pierogi with green lentils and mushrooms|Savory dumplings filled with green lentils, mushrooms, onion, and butter.|Seasoned simply with salt and pepper.|||!サワードウブレッドとハーブクリームチーズ|ライ麦サワードウブレッドにパセリとディル入りのハーブクリームチーズ添え。|ベジタリアン対応。乳製品とグルテンを含む。|!Sourdough Bread with Herb Cream Cheese|Rye sourdough bread with herb cream cheese (parsley & dill).|Vegetarian. Contains dairy and gluten.||!キャロットサラダ|生のにんじんをすりおろし、オリーブオイル、塩、胡椒で味付け。甘みとして少量のすりおろしリンゴを使用。|主役はにんじん。|ヴィーガン対応。さっぱりとした味わい。|!Carrot Salad|Grated raw carrot salad with olive oil, salt, pepper, and a bit of grated apple for sweetness.|Carrot is the main ingredient.|Vegan. Fresh and light.||!レモンヨーグルトケーキ|ヨーグルトとレモン果汁で作ったしっとりケーキ。ふわっとしたスポンジのような軽さ。|卵、小麦粉、乳製品を含む。|!Lemon Yogurt Cake|Soft, moist cake made with yogurt and lemon juice. Light and airy like sponge cake.|Contains egg, flour, dairy.`.split('|')
+export function menus(mobile){
+ const [c,g]=canvas(mobile?768:1024),box={},black='#f00',red='#0f0'
+ g.fillStyle='#000';g.fillRect(0,0,2048,2048);g.textBaseline='alphabetic'
+ const mark=(name,x,y,w,h,W,H)=>{box[name]=[x/2048,1-(y+h)/2048,(x+w)/2048,1-y/2048,W,H]}
+ // 同じ行の赤と黒を続けて置く。収まらない行は文字の大きさで合わせる。
+ const put=(parts,x,y,size,max,align='center')=>{
+  const wide=()=>parts.reduce((a,[t,,w=600])=>{g.font=w+' '+size.toFixed(2)+'px '+face;return a+g.measureText(t).width},0)
+  size*=Math.min(1,max/wide())
+  let u=align==='center'?x-wide()/2:x
+  for(const [t,ink,w=600] of parts){g.font=w+' '+size.toFixed(2)+'px '+face;g.fillStyle=ink;g.fillText(t,u,y);u+=g.measureText(t).width}
+ }
+ mark('dishes',0,0,1360,1984,.42,.613)
+ bill.forEach((t,i)=>{if(t)put([[t[0]==='!'?t.slice(1):t,t[0]==='!'?red:black]],680,62+i*34.2,25,1290)})
+ mark('sets',1380,0,660,934,.42,.594)
+ for(const [y,size,...parts] of [[545,29,['メニューから１セットを選んでください',red]],[583,23,['Please select one version of menu',black]],[616,24,['テイスティング　セット A',red],[' - ベジタリアン　セット',black,500]],[653,23,['Tasting Set A',red],[' - vegetarian',black,500]],[684,21,['4900¥',red],[' with tax',black,500]],[706,17,['(税込)',black,500]],[741,24,['テイスティング　セット B',red],[' -肉セット',black,500]],[781,23,['Tasting Set B',red],[' - meat',black,500]],[813,21,['4900¥',red],[' with tax',black,500]],[834,17,['(税込)',black,500]]])put(parts,1710,y,size,620)
+ mark('drinks',1380,954,640,914,.28,.4)
+ const column=(x,rows)=>rows.forEach(([y,t,ink=black])=>put([[t,ink]],x,y,ink===red?23:18,300,'left'))
+ column(1410,[[1040,'Soft drinks',red],[1070,'Polish fruits compote'],[1120,'Still water'],[1170,'Sparkling water'],[1220,'Coffee'],[1270,'Iced coffee'],[1390,'Alcohols',red],[1420,'Wiśniewski Liquor'],[1510,'Vodka Żubrówka'],[1590,'Bison Grass Vodka with apple'],[1614,'juice']])
+ column(1700,[[1040,'ドリンクメニュー',red],[1070,'ポーランドのフルーツコンポート'],[1120,'ミネラルウォーター（静水）'],[1170,'炭酸水（スパークリングウォーター）'],[1220,'コーヒー'],[1270,'アイスコーヒー'],[1390,'アルコールメニュー',red],[1420,'ウィシニェフスキ リキュール'],[1510,'ズブロッカ ウォッカ'],[1590,'バイソングラスウォッカとりんごジュース']])
+ put([['Poland.',red],['Taste',black]],1890,1832,28,220)
+ return {map:texture(c),box}
+}
 export const plantCell=i=>[i%8/8+.002,1-(Math.floor(i/8)+1)/4+.002,(i%8+1)/8-.002,1-Math.floor(i/8)/4-.002]
 export const herbCell=i=>[i/4+.004,.254,(i+1)/4-.004,.496]
 export const shadowCell=i=>[i/8+.002,1-1752/2048,(i+1)/8-.002,.248]

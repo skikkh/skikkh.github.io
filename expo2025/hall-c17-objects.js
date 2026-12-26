@@ -194,7 +194,9 @@ export function sofa(k,a,d,yaw,w,o={}){
 }
 export function armchair(k,a,d,yaw,name,c=0xd8b13e){
   k.at(a,0,d,yaw,()=>{for(const x of [-.27,.27])for(const z of [-.25,.27])k.post(x,z,.02,0,.17,7,dark,M.wood);k.box(-.31,.31,.17,.44,-.33,.27,c,M.cloth);const back=[],s=name&&k.slots[name];for(let i=0;i<=8;i++){const t=(i/8-.5)*2.7;back.push([sin(t)*.40,.06+cos(t)*.28,.56+.30*max(0,cos(t))])}
-    for(let i=1;i<back.length;i++){const p=back[i-1],q=back[i];const u=s&&[s[0]+(s[2]-s[0])*(i-1)/8,s[1],s[0]+(s[2]-s[0])*i/8,s[3]];k.quad([p[0],.20,p[1]],[q[0],.20,q[1]],[q[0]*1.04,q[2],q[1]+.05],[p[0]*1.04,p[2],p[1]+.05],s?0xffffff:c,s?M.print:M.cloth,u?{uv:u}:{});k.quad([p[0]*.84,.42,p[1]*.8],[q[0]*.84,.42,q[1]*.8],[q[0]*1.04,q[2],q[1]+.05],[p[0]*1.04,p[2],p[1]+.05],s?0xffffff:c,s?M.print:M.cloth,u?{uv:u}:{})}})
+    for(let i=1;i<back.length;i++){const p=back[i-1],q=back[i];const u=s&&[s[0]+(s[2]-s[0])*(i-1)/8,s[1],s[0]+(s[2]-s[0])*i/8,s[3]];k.quad([p[0],.20,p[1]],[q[0],.20,q[1]],[q[0]*1.04,q[2],q[1]+.05],[p[0]*1.04,p[2],p[1]+.05],s?0xffffff:c,s?M.print:M.cloth,u?{uv:u}:{});k.quad([p[0]*.84,.42,p[1]*.8],[q[0]*.84,.42,q[1]*.8],[q[0]*1.04,q[2],q[1]+.05],[p[0]*1.04,p[2],p[1]+.05],s?0xffffff:c,s?M.print:M.cloth,u?{uv:u}:{})}
+    // 柄の布は座面と前面にも続く。
+    if(s){k.quad([-.31,.442,-.33],[.31,.442,-.33],[.31,.442,.27],[-.31,.442,.27],0xffffff,M.print,{uv:s});k.quad([-.31,.17,-.332],[.31,.17,-.332],[.31,.44,-.332],[-.31,.44,-.332],0xffffff,M.print,{uv:[s[0],s[1],s[2],s[1]+(s[3]-s[1])*.45]})}})
 }
 export function roundTable(k,a,d,r,h,c=0xe9e5dd,o={}){
   k.lathe(a,0,d,[[0,h-.035],[r-.02,h-.035],[r,h-.025],[r,h-.006],[r-.008,h],[0,h]],36,c,o.mat??M.marble,{wrap:4});k.lathe(a,0,d,[[r*.52,0],[r*.52,.018],[.09,.035],[.055,.06],[.055,h-.035]],22,o.base??0xc9c9c6,M.metal)
@@ -256,6 +258,73 @@ export function minerals(k,a,y,d,R){
 }
 export function trackLight(k,a,y,d,yaw=0,tilt=.6){
   k.rod([a,y,d],[a,y-.08,d],.012,black,M.flat,5);k.at(a,y-.13,d,yaw,()=>{k.lathe(0,-.09,0,[[.034,0],[.04,.16],[.03,.18],[0,.18]],10,black);k.lathe(0,-.088,0,[[.03,0],[0,.002]],10,0xfff0d2,M.glow,{power:.62})},{pitch:-tilt})
+}
+// 座布団。正面に図柄、縁は無地。
+export function pad(k,x,y,z,yaw,name,h=.2,c=0xb9ab95,pitch=-.18){
+  const s=k.slots[name];k.at(x,y,z,yaw,()=>{k.quad([-h,-h,-.05],[h,-h,-.05],[h,h,-.05],[-h,h,-.05],0xffffff,M.print,{uv:s});for(const y of [-h,h])k.quad([-h,y,-.05],[h,y,-.05],[h,y,.05],[-h,y,.05],c,M.cloth);for(const x of [-h,h])k.quad([x,-h,-.05],[x,h,-.05],[x,h,.05],[x,-h,.05],c,M.cloth)},{pitch})
+}
+// 舞台の右奥に立つ透明な演台。2025年8月13日の上映時の写真による。
+export function lectern(k,s,a,y,d,yaw){
+  const c=0xe3edee,edge=0xcfdcdd
+  s.at(a,y,d,yaw,()=>{s.box(-.24,.24,0,.014,-.17,.17,c,M.glass,{power:.24});for(const x of [-.105,.105])s.box(x-.02,x+.02,.014,.96,-.02,.02,c,M.glass,{power:.26});s.box(-.105,.105,.40,.412,-.02,.02,c,M.glass,{power:.24});s.at(0,1.0,0,0,()=>s.box(-.27,.27,-.006,.006,-.19,.19,c,M.glass,{power:.30}),{pitch:-.36})})
+  // 切り口の明るい縁だけは不透明な細材にする。
+  k.at(a,y,d,yaw,()=>{for(const z of [-.17,.17])k.rod([-.24,.014,z],[.24,.014,z],.003,edge,M.metal,3);for(const x of [-.125,-.085,.085,.125])k.rod([x,.014,-.02],[x,.96,-.02],.0025,edge,M.metal,3);k.at(0,1.0,0,0,()=>{for(const z of [-.19,.19])k.rod([-.27,.007,z],[.27,.007,z],.0035,edge,M.metal,3);for(const x of [-.27,.27])k.rod([x,.007,-.19],[x,.007,.19],.0035,edge,M.metal,3)},{pitch:-.36})})
+}
+// 真鍮の灯火台。節のある軸、五つの口の油皿、上端に開いた飾り。
+export function oilLamp(k,a,y,d,s=1){
+  const c=0xc79a45,m=M.gild;k.at(a,y,d,0,()=>{
+    k.lathe(0,0,0,[[.125,0],[.13,.018],[.10,.045],[.055,.07],[.062,.095],[.026,.125],[.022,.27],[.042,.295],[.042,.31],[.022,.335],[.020,.50],[.040,.525],[.040,.54],[.020,.565],[.020,.68],[.05,.705],[.115,.735],[.122,.755],[.03,.748],[.017,.79],[.032,.815],[.032,.83],[.012,.855],[.012,.88],[0,.90]],18,c,m)
+    for(let i=0;i<5;i++){const t=i*2*PI/5;k.tube([[sin(t)*.10,.742,-cos(t)*.10],[sin(t)*.155,.758,-cos(t)*.155]],[.022,.006],5,c,m);k.tube(bend([[0,.86,0],[sin(t+.6)*.055,.885,-cos(t+.6)*.055],[sin(t+.6)*.06,.955,-cos(t+.6)*.06]],4),[.012,.013,.012,.008,.002],5,c,m)}
+  },{scale:s})
+}
+// 白い管の物掛け。上の枠に肩掛けを何枚も重ねて掛ける。
+export function foldRack(k,a,d,yaw){
+  const c=0xf1f1ed,j=0xb9c1c5,w=.40,z=.24,h=1.06;k.at(a,0,d,yaw,()=>{
+    for(const x of [-w,w])for(const e of [-z,z]){k.rod([x,0,e*1.12],[x,h,e],.017,c,M.flat,8);for(const y of [.025,.44,h-.015])k.lathe(x,y-.03,e*(1.12-.12*y/h),[[.024,0],[.024,.06],[0,.06]],8,j,M.flat)}
+    for(const x of [-w,w]){k.rod([x,h,-z],[x,h,z],.017,c,M.flat,8);k.rod([x,.44,-z*1.07],[x,.44,z*1.07],.015,c,M.flat,7)}for(const e of [-z,z])k.rod([-w,h,e],[w,h,e],.017,c,M.flat,8);k.rod([-w,.44,z*1.07],[w,.44,z*1.07],.013,c,M.flat,7)
+    const cloth=(name,x,e,yaw,top,bottom,len,o={})=>k.drape(name,x,h+.022,e,top,bottom,len,yaw,{deep:.045,folds:3,nx:14,ny:6,...o})
+    cloth('stoleBeige',w+.02,.02,PI/2,.42,.36,.80);cloth('stoleBeige',w-.02,.02,-PI/2,.42,.34,.46);cloth('stoleBeige',.15,-z-.02,0,.44,.30,.30,{belly:.03})
+    cloth('stoleBrown',-.17,-z-.022,0,.36,.50,.66,{deep:.08,folds:4,lean:-.05});cloth('stoleBrown',-.17,-z+.03,PI,.36,.42,.52);cloth('stoleBrown',-w-.02,.03,-PI/2,.34,.30,.58)
+    k.quad([-.36,h+.03,-z-.03],[.40,h+.03,-z-.03],[.40,h+.03,-z+.03],[-.36,h+.03,-z+.03],0x8f805f,M.cloth);k.quad([w-.04,h+.03,-z],[w+.04,h+.03,-z],[w+.04,h+.03,z],[w-.04,h+.03,z],0xd4c49a,M.cloth)
+  })
+}
+// 楕円の鏡を載せた三本脚の小卓。黒い木に白い象嵌の点が並ぶ。
+export function vanityMirror(k,a,d,yaw){
+  const c=0x33201a,i=0xe9dfc9;k.at(a,0,d,yaw,()=>{
+    for(let j=0;j<3;j++){const t=j*2*PI/3+.4,p=bend([[sin(t)*.17,.725,-cos(t)*.17],[0,.52,0],[0,.30,0],[sin(t)*.22,.01,-cos(t)*.22]],9);k.tube(p,.015,6,c,M.wood);for(const q of [1,3,6,8])k.ball([p[q][0]+sin(t)*.013,p[q][1],p[q][2]-cos(t)*.013],.006,5,i,M.flat)}
+    k.lathe(0,.33,0,[[.03,0],[.036,.02],[.03,.04]],10,c,M.wood);k.lathe(0,.72,0,[[0,0],[.195,0],[.21,.012],[.21,.048],[.195,.06],[0,.06]],26,c,M.wood);for(let j=0;j<22;j++){const t=j*2*PI/22;k.ball([sin(t)*.21,.75,-cos(t)*.21],.0075,5,i,M.flat)}k.lathe(0,.781,0,[[.165,0],[.158,.001]],26,i,M.flat)
+    k.lathe(0,.78,0,[[.075,0],[.06,.015],[.022,.035],[.018,.085],[.03,.11]],12,c,M.wood)
+    const oval=(rx,ry,n)=>Array.from({length:n+1},(_,j)=>{const t=j*2*PI/n;return [sin(t)*rx,1.15-cos(t)*ry,0]});k.tube(oval(.152,.222,26),.027,7,c,M.wood);k.plate(oval(.138,.208,26).slice(0,-1).map(([x,y])=>[x,y]),-.006,.012,0xdfe7ea,M.metal,{edge:c});for(const [x,y] of oval(.152,.222,24).slice(1))k.ball([x,y,-.026],.007,5,i,M.flat)
+    k.plate([[-.045,1.385],[.045,1.385],[.022,1.42],[0,1.47],[-.022,1.42]],-.012,.012,c,M.wood)
+  })
+}
+// 丸く包む形の長椅子。細い黒い脚。
+export function shellSofa(k,a,d,yaw,w,c=0xb8ad9b,pads=[]){
+  k.at(a,0,d,yaw,()=>{const R=w/2,D=.42,n=18,rim=[]
+    for(const x of [-.62,.62])for(const z of [-.24,.24])k.rod([x*R,.22,z*.8],[x*R*1.18,0,z*1.25],.012,0x191919,M.metal,6)
+    k.at(0,0,0,0,()=>k.lathe(0,0,0,[[.40,.20],[.47,.24],[.485,.32],[.46,.385],[0,.40]],30,c,M.cloth),{scale:[w,1,D*2]})
+    for(let i=0;i<=n;i++){const t=(i/n-.5)*4.1,e=.5+.5*cos(t*.75);rim.push([sin(t)*R,cos(t)*D,.42+.36*e])}
+    for(let i=1;i<=n;i++){const [x,z,y]=rim[i-1],[u,v,h]=rim[i],o={u:i*.1};k.quad([x*.97,.24,z*.97],[u*.97,.24,v*.97],[u*1.05,h,v*1.12],[x*1.05,y,z*1.12],c,M.cloth,o);k.quad([x*.84,.37,z*.72],[u*.84,.37,v*.72],[u*.94,h,v*.92],[x*.94,y,z*.92],c,M.cloth,o);k.quad([x*.94,y,z*.92],[u*.94,h,v*.92],[u*1.05,h,v*1.12],[x*1.05,y,z*1.12],c,M.cloth,o)}
+    for(const [x,name] of pads)pad(k,x,.58,.14,x*-.35,name,.19,0x9d9a88,-.24)
+  })
+}
+// 椰子の殻と縄の工芸。殻から出た縄を右端で束ねる。
+export function coconuts(k,a,y,d,yaw){
+  k.at(a,y,d,yaw,()=>{const h=0xb39a76,end=[.36,.052,.0];[[-.34,-.06,0x4a2a1c],[-.27,.05,0x55301f],[-.20,-.08,0x3d2118],[-.12,.07,0xb08b58],[-.06,-.03,0x7a5130],[.04,.05,0xc09a62]].forEach(([x,z,c],i)=>{k.ball([x,.046,z],[.047,.043,.043],10,c,M.wood);k.ball([x-.036,.05,z],[.016,.026,.026],8,0x1d120d,M.flat);k.tube(bend([[x+.035,.046,z],[x+.13,.035,z],[.24,.03+.012*(i%3),z*.7],end],6),[.028,.017,.013,.013,.013,.014,.018],6,h,M.cloth)});k.ball(end,[.05,.032,.036],8,h,M.cloth)})
+}
+// 伏せた牛の真鍮像。
+export function nandi(k,a,y,d,yaw,s=1){
+  const c=0xa98a45,t=0x7c6330,m=M.gild;k.at(a,y,d,yaw,()=>{k.box(-.085,.085,0,.022,-.16,.15,t,m);k.ball([0,.085,.035],[.072,.066,.115],12,c,m);k.ball([0,.145,-.035],[.034,.034,.038],9,c,m);k.tube([[0,.10,-.05],[0,.15,-.10]],[.05,.036],9,c,m);k.ball([0,.17,-.122],[.034,.036,.044],10,c,m);k.ball([0,.156,-.162],[.021,.02,.022],8,c,m);for(const x of [-1,1]){k.tube(bend([[x*.018,.20,-.115],[x*.045,.225,-.115],[x*.03,.25,-.12]],4),[.009,.008,.007,.005,.002],5,c,m);k.ball([x*.043,.175,-.108],[.018,.009,.012],6,c,m);k.tube([[x*.055,.06,-.05],[x*.06,.034,-.12],[x*.035,.03,-.15]],[.024,.018,.014],6,c,m);k.tube([[x*.062,.055,.08],[x*.08,.035,.03]],[.034,.02],6,c,m)}for(let i=0;i<9;i++){const q=(i/8-.5)*2.6;k.ball([sin(q)*.048,.125-.018*cos(q),-.075-.035*cos(q)],.008,5,t,m)}},{scale:s})
+}
+// 金具を打った小箱。
+export function jewelBox(k,a,y,d,yaw,s=1){
+  const c=0x4c2418,b=brass;k.at(a,y,d,yaw,()=>{k.box(-.09,.09,.012,.085,-.06,.06,c,M.wood);k.plate([[-.09,.088],[.09,.088],[.074,.125],[-.074,.125]],-.06,.06,c,M.wood);for(const x of [-.086,.074])k.box(x,x+.012,.01,.09,-.063,.063,b,M.gild);k.box(-.018,.018,.055,.10,-.066,-.058,b,M.gild);k.tube(bend([[-.03,.125,0],[0,.16,0],[.03,.125,0]],5),.005,5,b,M.gild);for(const x of [-.08,.08])for(const z of [-.05,.05])k.ball([x,.008,z],.009,5,b,M.gild)},{scale:s})
+}
+// 案内の立て札。白い伸縮柱の横棒に、紙を金具で二枚留める。
+export function guideStand(k,s,a,d,yaw){
+  k.at(a,0,d,yaw,()=>{const c=0xeeeeea;k.lathe(0,0,0,[[.17,0],[.17,.02],[.03,.035]],20,c,M.flat);k.rod([0,.03,0],[0,1.14,0],.017,c,M.flat,9);k.lathe(0,1.12,0,[[.024,0],[.026,.05],[.018,.07]],10,c,M.flat);k.rod([0,1.18,0],[0,1.62,0],.013,c,M.flat,9);k.rod([-.40,1.585,0],[.40,1.585,0],.009,c,M.flat,7)
+    for(const [x,name] of [[-.23,'guideShop'],[.23,'guideFood']]){k.box(x-.152,x+.152,1.125,1.565,-.004,.002,0xf4f3ee,M.flat,{under:1});k.sheet(name,x,1.345,-.006,.297,.42);for(const e of [-.10,.10]){k.box(x+e-.014,x+e+.014,1.545,1.585,-.014,.01,0x232323);k.tube(bend([[x+e-.010,1.585,0],[x+e,1.635,0],[x+e+.010,1.585,0]],4),.0015,3,0x3a3a3a,M.metal)}}})
+  shadow(s,a,d,.24)
 }
 export const palette={wood,dark,brass,silver,steel,black,cream,leafy}
 export {bend}

@@ -7,7 +7,8 @@ export const slot={
  building:[904,526,380,330],round0:[0,1046,300,300],round1:[304,1046,300,300],round2:[608,1046,300,300],round3:[912,1046,300,300],round4:[1216,1046,300,300],round5:[1520,1046,300,300],
  vision:[1290,842,360,200],harmony:[1654,842,300,200],energy:[0,1350,420,420],hydrogen:[424,1350,380,380],seed:[808,1350,360,360],economy:[1172,1350,320,240],loops:[1496,1350,360,270],
  pinball:[1172,1624,300,420],cityA:[1496,1624,270,200],cityB:[1770,1624,270,200],triple:[1496,1828,552,130],marker:[904,862,180,180],stand:[1496,1962,340,82],
- mirror:[1816,600,230,230],lines:[0,1774,900,268],language:[904,1774,264,264],exitsign:[1814,240,234,100]
+ mirror:[1816,600,230,230],lines:[0,1774,900,268],language:[904,1774,264,264],exitsign:[1814,240,234,100],
+ mealname:[1814,0,234,138],mealtall:[1824,1046,224,300],mealboard:[1860,1350,188,270],mealdish:[1088,862,196,180],price:[1840,1962,208,82]
 }
 export const at=(name,s=1/2048)=>{const [x,y,w,h]=slot[name];return [x*s,1-(y+h)*s,(x+w)*s,1-y*s]}
 function sheet(w,h,draw){
@@ -136,6 +137,18 @@ export function signSheet(){return sheet(2048,2048,g=>{
   P(9,()=>{g.beginPath();g.ellipse(0,0,44,24,-.35,0,7);g.stroke();g.beginPath();g.ellipse(0,0,24,11,-.35,0,7);g.stroke()});P(10,()=>{poly([-34,-30],[34,-30],[28,40],[-28,40]);g.beginPath();g.arc(0,-30,20,Math.PI,0);g.stroke()});P(11,()=>{poly([-8,-46],[8,-46],[8,30],[0,46],[-8,30]);poly([-8,-30],[8,-30])})
  })
  clip(g,slot.language,(w,h)=>{g.fillStyle=grad(g,[0,0],[0,h],[[0,'#e58f9f'],[.62,'#d5a2c0'],[1,'#7f86cf']]);g.fillRect(0,0,w,h);['JP','EN','DE'].forEach((t,i)=>{g.fillStyle='#f4f4f1';g.beginPath();g.roundRect(24+i*74,h*.40,66,58,26);g.fill();text(g,[t],57+i*74,h*.40+38,22,{align:'center',font:la,weight:700})});text(g,['言語を選んでください'],w/2,h*.76,14,{align:'center',weight:700,fill:'#fff'});text(g,['Please choose your language','Bitte wähle deine Sprache'],w/2,h*.83,11.5,{align:'center',font:la,weight:700,fill:'#fff'})})
+ // 飲食と売店。窓の白文字、入口脇の立て看板、値札(写真 05_003、05_004、02_026)
+ clip(g,slot.mealname,(w,h)=>{g.clearRect(0,0,w,h);text(g,['レストラン'],w/2,h*.50,42,{align:'center',weight:700,fill:'#f4f4f1',width:w*.94});text(g,['Restaurant'],w/2,h*.86,36,{align:'center',font:la,weight:600,fill:'#f4f4f1',width:w*.80})})
+ clip(g,slot.mealtall,(w,h)=>{g.clearRect(0,0,w,h);for(const [t,x,l]of [['Oishii!',w*.40,h*.67],['Germany',w*.80,h*.99]]){g.save();g.translate(x,h*.995);g.rotate(-Math.PI/2);text(g,[t],0,0,76,{font:la,weight:700,fill:'#f4f4f1',width:l});g.restore()}})
+ const chalk=(g,t,x,y,s,o={})=>text(g,t,x,y,s,{fill:'#eceeea',weight:600,...o})
+ clip(g,slot.mealboard,(w,h)=>{
+  g.fillStyle='#17191c';g.fillRect(0,0,w,h);g.fillStyle='#1f3fa0';g.fillRect(0,0,w,h*.36);g.fillStyle='#f0f0ec';g.beginPath();g.ellipse(w/2,h*.155,w*.17,h*.135,0,0,7);g.fill();g.fillStyle='#1f3fa0';g.beginPath();g.ellipse(w/2,h*.155,w*.145,h*.115,0,0,7);g.fill()
+  text(g,['HB'],w/2,h*.195,31,{align:'center',font:la,weight:700,fill:'#f0f0ec'});text(g,['MÜNCHEN'],w/2,h*.34,15,{align:'center',font:la,weight:600,fill:'#f0f0ec'})
+  chalk(g,['スペシャルウィーク'],w*.5,h*.46,19,{align:'center',width:w*.92});chalk(g,['おみやげ'],w*.5,h*.545,15,{align:'center'});chalk(g,['SHOP ONLY'],w*.5,h*.62,14,{align:'center',font:la});chalk(g,['全商品'],w*.42,h*.725,22,{align:'center'});chalk(g,['20'],w*.42,h*.93,52,{align:'center',font:la,weight:700});chalk(g,['%'],w*.76,h*.84,22,{align:'center',font:la});chalk(g,['オフ'],w*.78,h*.93,17,{align:'center'})})
+ clip(g,slot.mealdish,(w,h)=>{g.fillStyle='#17191c';g.fillRect(0,0,w,h);chalk(g,['本日の一品'],w*.47,h*.15,25,{align:'center'});chalk(g,['DISH OF THE DAY'],w*.47,h*.25,12.5,{align:'center',font:la});chalk(g,['ローストポーク'],w*.47,h*.40,22,{align:'center'});chalk(g,['パンだんご&いんげん'],w*.47,h*.505,12.5,{align:'center'});chalk(g,['Schweinebraten','mit Semmelknödel','und grüne Bohnen'],w*.08,h*.64,14.5,{font:la,gap:1.15});chalk(g,['¥2800'],w*.70,h*.965,17,{align:'center',font:la})})
+ clip(g,slot.price,(w,h)=>{const e=w/4,f=h/2;['¥900','¥350','¥190','¥390','¥1600','¥1,400'].forEach((t,i)=>{const x=(i%4)*e,y=Math.floor(i/4)*f;g.fillStyle='#17191a';g.fillRect(x,y,e,f);g.fillStyle='#2f8a53';g.fillRect(x,y,e,f*.26);text(g,[t],x+e/2,y+f*.78,17,{align:'center',font:la,weight:700,fill:'#f2f2ee',width:e*.9})})
+  // 胸の三つの輪(黒・赤・金)
+  const x=e*3.5,y=f*1.5;g.fillStyle='#e8eaea';g.fillRect(e*3,f,e,f);g.lineWidth=3.6;for(const [c,u,v]of [['#17181a',4,-10],['#c8242b',-6,0],['#e7b63a',4,9]]){g.strokeStyle=c;g.beginPath();g.arc(x+u,y+v,5.6,0,7);g.stroke()}})
  clip(g,slot.exitsign,(w,h)=>{g.fillStyle='#eef4ef';g.fillRect(0,0,w,h);g.fillStyle='#1c9a58';g.fillRect(w*.30,h*.10,w*.40,h*.80);g.strokeStyle='#eef4ef';g.fillStyle='#eef4ef';g.lineWidth=7;g.lineCap='round';g.beginPath();g.arc(w*.49,h*.24,6.5,0,7);g.fill();g.beginPath();g.moveTo(w*.49,h*.35);g.lineTo(w*.47,h*.58);g.lineTo(w*.52,h*.80);g.moveTo(w*.47,h*.58);g.lineTo(w*.41,h*.76);g.moveTo(w*.49,h*.37);g.lineTo(w*.56,h*.48);g.moveTo(w*.49,h*.37);g.lineTo(w*.43,h*.48);g.stroke()})
 })}
 export function sceneSheet(){return sheet(2048,2048,g=>{

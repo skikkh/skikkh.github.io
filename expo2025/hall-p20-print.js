@@ -6,7 +6,7 @@ const W=2048,H=2048
 export const area={
   words:[0,0,1200,760],feed:[0,780,1100,300],cantino:[0,1100,1500,64],cantinoEn:[0,1172,900,48],cantinoPt:[0,1226,900,44],
   techPt:[0,1290,1500,56],techEn:[0,1354,1500,64],techJa:[0,1426,1100,80],stamp:[1230,0,420,560],book:[1670,0,150,240],bookPale:[1830,0,150,240],
-  gauge:[1230,580,420,420],nft:[1670,260,300,420]
+  gauge:[1230,580,420,420],nft:[1670,260,300,420],clear:[1990,1990,48,48]
 }
 export const rect=k=>{const [x,y,w,h]=area[k];return [x/W,1-(y+h)/H,(x+w)/W,1-y/H]}
 const sans='"Helvetica Neue",Arial,"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif'
@@ -18,6 +18,8 @@ function put(c,text,x,y,size,color,{weight=500,family=sans,align='left',width}={
 function sheet(){
   const b=document.createElement('canvas');b.width=W;b.height=H
   const c=b.getContext('2d')
+  // 硝子の色だけを載せるための白い余白。
+  c.fillStyle='#ffffff';c.fillRect(...area.clear)
   // 日葡で音の似た言葉。P06 の写真と来場者の写真の両方で同じ行に確認した語。
   const row=(y,size,...list)=>{
     let x=list.shift()

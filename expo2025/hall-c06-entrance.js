@@ -1,26 +1,28 @@
 // 受付のテント、芝、階段、手すり、受付台、景品台、抽選機、プリントシール機。
 import {site} from './hall-c06-kit.js'
-import {deckLevel as D,riser,tread,front,back,rails} from './hall-c06-floor.js'
+import {deckLevel as D,riser,tread,front,back,rails,west,westEnd} from './hall-c06-floor.js'
 const {F,A,B,R}=site
 export const tone={
   alu:[.70,.715,.72],wood:[.90,.735,.54],plank:[.80,.575,.395],side:[.66,.47,.33],white:[.95,.94,.92],
   cream:[.985,.975,.945],black:[.088,.09,.098],gold:[.91,.74,.13],steel:[.52,.53,.54]
 }
 // 5m 間隔の骨組に膜を張った切妻テント。v0 は北端、bays は間数。
-export function tent({solid:g,block,M},f,{half,v0,bays,ends,base=0,centre=[],zone}){
+// post は柱の半幅、rafter は合掌の幅と丈。knee が偽なら方杖と頂部つなぎを省き、膝を鋼板で留める。
+export function tent({solid:g,block,M},f,{half,v0,bays,ends,base=0,centre=[],zone,post=[.065,.055],rafter=[.10,.17],knee=true}){
   const eave=3.40,ridge=5.10,over=.26,end=v0+bays*5,k=tone.alu
   g.use(f,zone,M.metal)
   for(let i=0;i<=bays;i++){
     const v=v0+i*5
     for(const s of [-1,1]){
-      g.box(s*half-.065,s*half+.065,base,eave,v-.055,v+.055,k,'y-')
+      g.box(s*half-post[0],s*half+post[0],base,eave,v-post[1],v+post[1],k,'y-')
       g.box(s*half-.12,s*half+.12,base,base+.02,v-.12,v+.12,tone.steel,'y-')
-      g.bar([s*half,eave-.10,v],[0,ridge-.135,v],.10,.17,k,false)
+      g.bar([s*half,eave-.10,v],[0,ridge-.05-rafter[1]/2,v],...rafter,k,false)
       // 柱と合掌を結ぶ方杖、頂部のつなぎ。
-      g.bar([s*half,2.62,v],[s*(half-.95),eave+.20,v],.06,.08,k,false)
-      block(f,s*half-.07,s*half+.07,v-.07,v+.07)
+      if(knee)g.bar([s*half,2.62,v],[s*(half-.95),eave+.20,v],.06,.08,k,false)
+      else g.extrude('v',[[s*(half+.05),eave-.42],[s*(half-.16),eave-.42],[s*(half-.52),eave-.02],[s*(half-.46),eave+.16],[s*(half+.05),eave-.02]],v-post[1]-.012,v+post[1]+.012,tone.steel.map(e=>e*.72))
+      block(f,s*half-post[0],s*half+post[0],v-.07,v+.07)
     }
-    g.bar([-.72,ridge-.36,v],[.72,ridge-.36,v],.06,.08,k,false)
+    if(knee)g.bar([-.72,ridge-.36,v],[.72,ridge-.36,v],.06,.08,k,false)
     g.box(-.16,.16,ridge-.44,ridge-.07,v-.075,v+.075,tone.steel)
   }
   for(const v of centre){g.box(-.06,.06,base,ridge-.2,v-.06,v+.06,k,'y-');block(f,-.08,.08,v-.08,v+.08)}
@@ -114,10 +116,10 @@ export function entrance(kit){
   // デッキ。板は南北へ通る。
   const deck=(points,zone)=>{g.use(F,zone,M.deck).face(points.map(([u,v])=>[u,D,v]),tone.plank,[0,1,0])}
   deck([[2.23,.5],[5.60,.5],[5.60,10],[2.23,10]],z)
-  deck([[-5.1,10],[1.62,10],[1.62,20.6],[-5.1,20.6]],Z.open)
+  deck([[west(10),10],[1.62,10],[1.62,20.6],[west(20.6),20.6]],Z.open)
   deck([[1.62,10],[5.60,10],[5.60,10.95],[1.62,10.95]],Z.open)
   const skirt=(a,b,zone)=>g.use(F,zone,M.deck).face([[a[0],0,a[1]],[b[0],0,b[1]],[b[0],D,b[1]],[a[0],D,a[1]]],tone.side)
-  skirt([2.23,.5],[2.23,10],z);skirt([-5.1,10],[-2.5,10],z);skirt([-5.1,10],[-5.1,41.5],Z.open);skirt([2.23,.5],[5.6,.5],z);skirt([-2.5,10],[2.23,10],z)
+  skirt([2.23,.5],[2.23,10],z);skirt([-5.1,10],[-2.5,10],z);skirt([west(10),10],[west(westEnd),westEnd],Z.open);skirt([2.23,.5],[5.6,.5],z);skirt([-2.5,10],[2.23,10],z)
   for(const s of [front,back]){
     for(let i=1;i<=3;i++){
       const y=D-riser*i,v1=s.edge-tread*(i-1),v0=s.edge-tread*i
@@ -131,7 +133,7 @@ export function entrance(kit){
   g.use(F,z,M.guide).box(-2.4,2.17,D,D+.007,10.12,10.42,tone.gold,'y-').box(2.35,4.85,D,D+.007,.62,.92,tone.gold,'y-');guide(2.35,4.85,-.82,-.52,Z.open)
   for(const [a,b,c,d] of [rails[2],rails[3]])railing(kit,F,[a,b],[c,d],{zone:z})
   railing(kit,F,[2.23,.5],[2.23,10],{zone:z})
-  railing(kit,F,[-5.1,10],[-5.1,41.5],{zone:Z.open})
+  railing(kit,F,[west(10),10],[west(westEnd),westEnd],{zone:Z.open,height:1.05})
   for(const u of [2.23,4.94])railing(kit,F,[u,.5],[u,-.42],{zone:z,q2:.06,posts:.5})
   for(const u of [-2.5,2.13])railing(kit,F,[u,10],[u,9.08],{zone:z,q2:.06,posts:.5,height:u>0?.80:.92})
   // 正面の投光器と柱の掲示。
@@ -253,13 +255,19 @@ export function canopy({solid:g,block,M},f,u,v,size,base,eave,peak,zone,weights=
     g.face([a,b,[u,peak,v]],k,n.map(e=>e*Math.SQRT1_2));g.face([a,b,[b[0],eave-.24,b[2]],[a[0],eave-.24,a[2]]],k,out)
   }
 }
-export function chain({solid:g,block,M},f,points,y,zone){
+// 2点の間に垂れる白い鎖。輪を一つおきに寝かせる。
+export function links({solid:g,M},f,a,b,y,sag,zone,pitch=.052){
+  const n=Math.round(Math.hypot(b[0]-a[0],b[1]-a[1])/pitch),p=t=>[a[0]+(b[0]-a[0])*t,y-sag*4*t*(1-t),a[1]+(b[1]-a[1])*t]
+  g.use(f,zone,M.paint)
+  for(let j=0;j<n;j++)g.bar(p(j/n),p((j+.92)/n),j%2?.022:.006,j%2?.006:.022,[.95,.95,.94],false)
+}
+export function chain(kit,f,points,y,zone){
+  const {solid:g,block,M}=kit
   g.use(f,zone,M.paint)
   for(const [u,v] of points){g.rod([u,y,v],[u,y+.05,v],.16,.14,[.90,.90,.89],16).rod([u,y+.05,v],[u,y+.86,v],.02,.02,[.93,.93,.92],10).rod([u,y+.86,v],[u,y+.90,v],.034,.02,[.93,.93,.92],10);block(f,u-.05,u+.05,v-.05,v+.05)}
   for(let i=0;i<points.length-1;i++){
-    const a=points[i],b=points[i+1],l=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.round(l/.052),p=t=>[a[0]+(b[0]-a[0])*t,y+.83-.20*4*t*(1-t),a[1]+(b[1]-a[1])*t]
-    // 輪を一つおきに寝かせる。
-    for(let j=0;j<n;j++)g.bar(p(j/n),p((j+.92)/n),j%2?.022:.006,j%2?.006:.022,[.95,.95,.94],false)
+    const a=points[i],b=points[i+1]
+    links(kit,f,a,b,y+.83,.20,zone)
     block(f,Math.min(a[0],b[0]),Math.max(a[0],b[0]),Math.min(a[1],b[1]),Math.max(a[1],b[1]))
   }
 }

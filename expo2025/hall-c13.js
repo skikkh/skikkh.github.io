@@ -1,8 +1,8 @@
 // C13 スペイン館の館内と出入口。hall-visits.js の installHall 契約で近景と一緒に読込・解放する。
 import * as T from './lib/three.module.min.js'
 import {air} from './light.js'
-import {A,B,X0,Z0,TOP,toLocal,level,line,rampA,globe} from './hall-c13-plan.js'
-import {builder,plaza,ocean,greetings,market,glazing} from './hall-c13-build.js'
+import {A,B,X0,Z0,TOP,toLocal,level,line,rampA,globe,dineFrom,windowOpen} from './hall-c13-plan.js'
+import {builder,plaza,ocean,greetings,market,dining,glazing} from './hall-c13-build.js'
 import {printSheet} from './hall-c13-print.js'
 const shellName='スペイン館・段床と切文字',frontName='スペイン館・黒潮',sunName='太陽の広場・発光面'
 // 外殻(kuroshio.js)に残る仮の壁。[範囲の点列(u,v), 下端, 上端]。点列は反時計・時計を問わない凸形。
@@ -17,7 +17,9 @@ export const openings=[
  {name:'通り抜けの奥の口',ring:slab([-6.5,-.31],[-2.56,-2.75],.2),low:.03,high:3.19},
  {name:'売場の左の口',ring:slab([-2.55,-2.85],[-6.74,-9.84],.2),low:.03,high:3.19},
  {name:'売場の右の口・側面',ring:slab([7.95,-9.84],[7.95,-8.25],.2),low:.03,high:3.19},
- {name:'売場の右の口・正面',ring:slab([8.0,-8.17],[9.5,-7.43],.2),low:.03,high:3.19}
+ {name:'売場の右の口・正面',ring:slab([8.0,-8.17],[9.5,-7.43],.2),low:.03,high:3.19},
+ {name:'レストランの外側の口',ring:slab([9.83,18.32],[13.13,16.31],.2),low:.03,high:5.09},
+ ...(windowOpen?[{name:'レストランの窓',ring:slab([11.28,-8.05],[13.22,15.98],.12),low:.1,high:6.5}]:[])
 ]
 function planes(o){
  const n=o.ring.length,cx=o.ring.reduce((a,p)=>a+p[0],0)/n,cz=o.ring.reduce((a,p)=>a+p[1],0)/n
@@ -169,7 +171,15 @@ void main(){
   c=base*(.84+.2*rough.g)*(1.-.25*joint)*(1.-.09*rule(Q.z/.02,.24));
   c*=mix(1.05,.33,e);c+=vec3(.35,.085,.012)*exp(-max(0.,Q.z+8.)*.15)*mix(.2,1.,e);
  }
- else{c=base*lam*(.93+.12*rough.r)*vec3(1.03,.96,.85);}
+ else if(k<16.5){c=base*lam*(.93+.12*rough.r)*vec3(1.03,.96,.85);}
+ else if(k<17.5){
+  // 客席の卓と梁。板の継ぎ目のない木目。
+  vec3 g=texture2D(wood,face.yx*vec2(.31,.83)).rgb;c=base*(.66+.52*g)*lam*1.04;
+ }
+ else{
+  // 殻を残した窓。昼は外の明るさだけ、夜は室内を映す暗いガラス。
+  float f=pow(1.-facing,3.);c=mix(base*(.86+.1*facing),vec3(.062,.052,.043)+vec3(.30,.21,.11)*f,e);
+ }
  gl_FragColor=vec4(haze(c,P),opacity);
 }`.replace('TOPLINE','6.5').replace('GLOBE',[globe[0],line(globe[1],rampA)+.82+1.13,globe[1]].map(v=>v.toFixed(4)).join())
 export function installHall({meshes,light,renderer,mobile}){
@@ -186,7 +196,7 @@ export function installHall({meshes,light,renderer,mobile}){
  let seed=29
  const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const zones={}
- for(const [key,name,make,glass] of [['plaza','太陽の広場の奥',plaza],['ocean','海流の展示室',ocean],['greetings','Greetings from Spain',greetings],['market','地上の売場と通り抜け',market],['glazing','ガラスと展示球',glazing,true]]){
+ for(const [key,name,make,glass] of [['plaza','太陽の広場の奥',plaza],['ocean','海流の展示室',ocean],['greetings','Greetings from Spain',greetings],['market','地上の売場と通り抜け',market],['dining','レストランとテラスカフェ',dining],['glazing','ガラスと展示球',glazing,true]]){
   const b=builder(T,sheet.map);make(b,mobile,rnd)
   const m=b.mesh(shader(glass),name)
   m.matrix.set(A,0,B,X0, 0,1,0,0, -B,0,A,Z0, 0,0,0,1);m.matrixAutoUpdate=false;m.updateMatrixWorld(true)
@@ -218,7 +228,12 @@ export function installHall({meshes,light,renderer,mobile}){
   zones.greetings.visible=v<-9.7&&near?under||(y<7.4&&v>-26):y<6&&v<22&&v>-60&&Math.abs(u)<42
   zones.market.visible=y<7&&(v>-16.8||!near)&&Math.hypot(u,v+2)<90
   zones.plaza.visible=!(near&&v<-13.6)
-  zones.glazing.visible=zones.ocean.visible||zones.market.visible
+  // 客席は地上階で見る。床より上の広場と、奥の斜路からは描かない。外側の口の正面だけは、高い所と遠くからも中が見える。
+  const [a,b]=dineFrom(u,v),front=a>21.5||(windowOpen&&u>13.3)
+  zones.dining.visible=(y<6.6||(front&&!near))&&(v>-15.7||!near)&&Math.hypot(a-10,b-4)<(front?90:52)
+  // 客席の内側からは、仕切りと幕の向こうの橙色の通路は見えない。
+  if(y<6.6&&a>0&&a<21.5&&b>3.5&&u<13.3)zones.greetings.visible=false
+  zones.glazing.visible=zones.ocean.visible||zones.market.visible||zones.dining.visible
  }
  function dispose(){
   if(shell){if(shell.geometry===opened)shell.geometry=original;opened.dispose()}

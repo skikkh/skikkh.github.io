@@ -26,6 +26,60 @@ export function terraceEdge(f){
  return crown[i]+(crown[i+1]-crown[i])*(t-i)-.18
 }
 export const CORE=10.07
+// 角[度]と半径の頂点を直線で結ぶ輪郭。
+export function facet(list,q){
+ let i=1
+ while(i<list.length-1&&q>list[i][0])i++
+ const [a,r]=list[i-1],[b,R]=list[i],S=x=>Math.sin(x*RAD)
+ return r*R*S(b-a)/(r*S(q-a)+R*S(b-q))
+}
+// 屋上のCTPラウンジ。既設外殻の内側・外側の折れ点と、外側デッキのガラス手すりの内面。
+export const loungeIn=[[128.1,7.32],[138.4,7.32],[148.7,7.32],[159,7.32],[169.3,7.34],[179.5,7.36],[189.7,7.38],[199.8,7.41],[209.9,7.44],[219.9,7.46]]
+export const loungeOut=[[128.9,12.69],[140,13.18],[149.8,13.62],[159.4,14],[169.4,14.29],[179.5,14.38],[189.4,14.24],[199.1,13.95],[209,13.59],[218.6,13.14],[228.5,12.68],[238.7,12.29]]
+export const parapet=[[124.9,13.3],[135.1,14.08],[144.7,15.02],[153.8,15.85],[162.5,16.61],[171.1,17.14],[179.6,17.34],[188.2,17.14],[196.8,16.6],[205.5,15.83],[214.6,15],[224.1,14.07],[234.5,13.28]]
+export const loungeLevel=q=>level(q+1080)
+export const HEAD=2.36
+// 東の端の壁に沿う位置。r は中心からの距離。両開き戸の実寸は平面図で 9.83〜11.61。
+export const endWall=r=>128.1+.8*(r-7.32)/5.37
+export const loungeDoor=[9.83,11.61]
+// 最上階平面の卓。[角,半径,椅子の向き(0 放射方向の二人 / 1 円周方向の二人 / 2 円周方向の四人)]
+export const loungeSets=[[135.2,8.76,0],[144.9,8.72,0],[154.5,8.85,0],[164.4,8.76,0],[174.5,8.75,0],[184.7,8.76,0],[145,12,1],[154.9,12.63,2],[174.9,13.23,2],[185,13.22,2],[195,13.1,2]]
+export const loungeBar={a:[196.6,8],b:[197.7,11.24],w:.82}
+export const cart=[133.8,11.67]
+// 会期中の写真の立て札と仕切り。[角,半径,避ける半径]
+export const boards={menu:[114.5,9.35,.42],big:[121.5,8.55,.6],posts:[[125.3,11.5],[118.6,11.55]]}
+// 立て札の面。順路の手前から読める向きに、少し後ろへ倒す。x は外向き、n は面の向き。
+export function boardFace(name){
+ const [g,r]=boards[name],a=(g+TURN)*RAD,small=name==='menu'
+ return {p:point(g,r,deckAt(g,r)),x:[Math.sin(a),0,-Math.cos(a)],n:[-Math.cos(a),0,-Math.sin(a)],...(small?{w:.23,h:.62,lo:.80,lean:.14}:{w:.46,h:.70,lo:.55,lean:.12})}
+}
+// 屋上の高さ。外周の坂は90°付近で広場と同じ高さになり、その先は内側7.4mの腰掛けまで一段高い。
+export const tip=[71.4,7.2]
+export const BENCH=[73.5,128.2,6.95,7.42,11.37]
+export function deckAt(q,r){
+ const L=level(q+1080)
+ if(q<70)return r>9.94?L:DISC
+ if(q<92){const t=Math.max(0,Math.min(1,(r-8.4)/1.6));return DISC+(L-DISC)*t}
+ return r>=BENCH[3]-.08?L:DISC
+}
+export const outerDeck=q=>loungeLevel(q)-.08*Math.max(0,Math.min(1,(q-128)/12))
+// 大末ホール。床と、30°ごとに一段上がる客席、時計回りに続く通路の坂。通し角は -105.6〜345。
+export const STAGE=3.29
+export const HALL=7.44
+export const AISLE=[-105.6,345]
+export const aisle=f=>Math.max(STAGE,4.17+Math.min(344,f)/120)
+export const block=f=>Math.floor((f+51.4)/30)
+export const tier=k=>3.53+.264*k
+// 1階の出口脇からホールへ上る階段。[始角,終角,下の高さ,上の高さ,段数]
+export const climb=[[129,177.5,.02,2.94,18],[192.3,199.5,2.94,STAGE,3]]
+export const CLIMB=[5.72,7.5]
+export function climbLevel(q){
+ if(q<129)return .02
+ if(q>199.5)return STAGE
+ for(const [a,b,l,h]of climb)if(q>=a&&q<=b)return l+(h-l)*(q-a)/(b-a)
+ return 2.94
+}
+export const piano=[16,3.15,1.3]
 // 円筒側に入り込む展示の区画。[始角,終角,奥の壁の半径,柱の角度]
 export const bays=[[-39.6,0,8.33,[-30,-20,-10]],[281,299,8.4,[290]],[311,329,8.4,[320]],[490,590,8.12,[500,510,520,530,540,550,560,570,580]],[641,659,8.4,[650]],[812,948,8.12,[820,830,840,850,860,870,880,890,900,910,920,930,940]]]
 export const bay=f=>bays.find(([a,b])=>f>a&&f<b)
@@ -69,6 +123,9 @@ export const tiers=[[140,200,13.9,15.9],[140,190,15.9,17.9],[150,180,17.9,19.9],
 export const trunks=[[-8.88,13.24],[-6.96,15.22],[-9.96,16.42]]
 
 const near=(a,b,c,d)=>Math.hypot(a-c,b-d)
+export const polar=(q,r)=>[r*Math.sin(q*RAD),-r*Math.cos(q*RAD)]
+// 立て札、仕切り、腰掛けの端の木の柱、屋外側へ開いたラウンジの二枚の扉。
+const blocked=(u,v,q,r)=>[boards.menu,boards.big,[...tip,.42]].some(([q,r,w])=>near(u,v,...polar(q,r))<w)||boards.posts.some(([q,r])=>near(u,v,...polar(q,r))<.3)||q>122.4&&loungeDoor.some(k=>Math.abs(r-k)<.27)
 // 目の高さから同じ平面にある階を選ぶ。通れる床は会場Y、壁や什器はfalse、館の外はundefined。
 export function floorAt(x,z,eye){
  const dx=x-CX,dz=z-CZ,r=Math.hypot(dx,dz)
@@ -111,11 +168,45 @@ export function floorAt(x,z,eye){
  }
  if(q>-79.5&&q<-59&&r>5.5&&r<8.2)offer(DISC,q<-62?(r>6.05&&r<7.4&&q>-77||r>=7.4&&q>-77&&q<-71.5):r>6.36&&r<6.92)
  // 屋上。北側の扉から外周を時計回りに上がり、腰掛けの切れ目から中央の円い床へ入る。
- if(q>20.6&&q<126.5&&r>(q<22.5?10.78:q<95?10.4:9.9))offer(level(q+1080),r<(q<29?11.28:terraceEdge(q+1080)-(q<37?.95:.42)))
+ const wall=endWall(r)
+ if(q>20.6&&q<wall-1.45&&r>(q<22.5?10.78:q<69?10.36:q<112?7.78:q<117.5?7.62:7.36))offer(deckAt(q,r),r<(q<29?11.28:(q<124.9?terraceEdge(q+1080):facet(parapet,q))-(q<37?.95:.42))&&!blocked(u,v,q,r))
  if(r<10.3){
-  const R=q>=24.5&&q<125?(q<95?9.4:10):q>-60&&q<24.5?(q>-51?6.62:7.05):q<=-60&&q>-124?5.2:7
+  // 坂の内側の柵は70°の手前で切れ、腰掛けは73.5°から始まる。そこで坂と広場を行き来する。
+  const R=q>=24.5&&q<128?(q<69?9.4:q<72?8.4:6.65):q>-60&&q<24.5?(q>-51?6.62:7.05):q<=-60&&q>-124?5.2:7
   // 前室の扉は屋上側へ開いたまま。扉板の所は通れない。
-  offer(DISC,r<R&&near(u,v,-4.8,-3.1)>.56&&!roofItems.some(([a,b,w])=>near(u,v,a,b)<w))
+  offer(DISC,r<R&&near(u,v,-4.8,-3.1)>.56&&near(u,v,...polar(...tip))>.42&&!roofItems.some(([a,b,w])=>near(u,v,a,b)<w))
+ }
+ // 屋上のラウンジ。東の端の両開き戸から入る。戸口の外に開いた扉板の分は幅から除く。
+ {const g=(q+360)%360
+  if(g>=wall-1.45&&g<=wall+1.45&&r>9.4&&r<12)offer(loungeLevel(g),r>loungeDoor[0]+.27&&r<loungeDoor[1]-.27)
+  else if(g>wall+1.45&&g<220&&r>7.3&&r<facet(loungeOut,g)){
+   let ok=r>facet(loungeIn,g)+.62&&r<facet(loungeOut,g)-.55&&!(g>189&&r<8.35)&&g<217.4
+   for(const [a,b,k]of loungeSets){
+    const s=(g-a)*RAD*b,d=r-b
+    if(Math.abs(s)<(k?k>1?1.12:1.06:.58)&&Math.abs(d)<(k?k>1?.86:.6:1.02))ok=false
+   }
+   if(near(u,v,...polar(...cart))<.84)ok=false
+   if(g>192.6&&r<11.62)ok=false
+   offer(loungeLevel(g),ok)
+  }
+  // ラウンジの外側を回る細いデッキ。
+  if(g>=wall-1.45&&g<240&&r>12&&r>facet(loungeOut,g)&&r<facet(parapet,g)+.4)offer(outerDeck(g),r>(g<129.4?12.98:facet(loungeOut,g)+.3)&&r<facet(parapet,g)-.3&&g<234)
+ }
+ // 1階の出口脇の前室と、大末ホールへ上る階段、踊り場、ホール前。
+ {const g=(q+360)%360
+  if(g>100&&g<222&&r>5.5&&r<8.7){
+   const door=g>122.6&&g<126.6&&r>7&&r<8.75,leaf=g>216
+   if(door)offer(.02,true)
+   else if(r<CLIMB[1]+.1)offer(climbLevel(g),r>CLIMB[0]+.28&&r<CLIMB[1]-.28&&g>102.6&&(!leaf||r>6.2&&r<7.14))
+  }
+  // 大末ホールの床。段床の下と客席、舞台の楽器は避ける。
+  if(r<HALL){
+   const low=g>222&&g<308.6
+   let ok=low?r<HALL-.32&&!(g>255.2&&r>4.72):r<4.36
+   if(near(u,v,...polar(piano[0],piano[1]))<piano[2]||near(u,v,...polar(-9.2,3.5))<.56)ok=false
+   offer(STAGE,ok)
+   for(const f of [g-360,g])if(f>AISLE[0]&&f<AISLE[1]+4)offer(aisle(f),r>6.62&&r<HALL-.3&&f<AISLE[1])
+  }
  }
  // 1階のレストラン。南の開いた二枚戸から入る。
  if(r<10.46&&!(q>113&&q<160&&r>8.2)){
@@ -123,11 +214,12 @@ export function floorAt(x,z,eye){
   let ok=r<7.3
   if(g>160&&g<227.4)ok=r<9.4
   if(cafeDoors.some(([a,b])=>g>a+3&&g<b-2.4))ok=true
+  if(g>96.5&&g<162&&r>5.3)ok=false
   if(near(u,v,...cafe.table.slice(0,2))<cafe.table[2]+.28)ok=false
   for(const [a,b]of cafe.posts)if(near(u,v,a,b)<.4)ok=false
   for(const [a,b]of cafe.sets)if(near(u,v,a,b)<1.06)ok=false
   if(u>-3.45&&v>3.1&&u>-1.42-(v-3.3)*.42||u>1.5&&v>2)ok=false
-  if(g>158&&g<163)ok=false
+  if(g>158&&g<167&&(r>5.3||g<163))ok=false
   offer(.02,ok)
  }
  // 前庭と庇の下。登り口、東の出口、南の道路をつなぐ。

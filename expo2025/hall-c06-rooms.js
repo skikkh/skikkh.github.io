@@ -1,9 +1,9 @@
-// 記念撮影室（ミート・ザ・ミャクミャク）とレジェンドラウンジ。外壁の開口部と室内。
+// 記念撮影室（ミート・ザ・ミャクミャク）、レジェンドラウンジ、テラス南端の飲み物の小部屋。
 import {site} from './hall-c06-kit.js'
-import {deckLevel as D,studioDoor,loungeDoor} from './hall-c06-floor.js'
+import {deckLevel as D,studioDoor,loungeDoor,rest as room} from './hall-c06-floor.js'
 import {tone} from './hall-c06-entrance.js'
-const {A,B}=site
-export function rooms(kit){studio(kit);lounge(kit)}
+const {A,B,R}=site
+export function rooms(kit){studio(kit);lounge(kit);rest(kit)}
 
 // 蛍光灯。天井に埋めた枠と乳白の面。長手は 'u' か 'v'。
 function tube({solid:g,M},f,zone,u,v,y,length,axis,width=.20){
@@ -151,8 +151,8 @@ function lounge(kit){
   g.box(x-.012,x-.004,D+.18,D+.62,2.60,2.88,[.92,.92,.91],'u+').box(x-.016,x-.012,D+.51,D+.58,2.67,2.81,[.10,.10,.11],'u+').box(x-.0145,x-.012,D+.41,D+.44,2.63,2.85,[.93,.82,.22],'u+').box(x-.03,x-.004,D+.34,D+.58,3.10,3.44,[.95,.95,.945],'u+')
   g.box(x-.004,x,D+.03,D+.08,2.34,3.52,[.23,.13,.12],'u+')
   sign(B,'menu','u-',[x-.0015,D+1.445,2.73],.77,z,{glow:.35});sign(B,'dispenser','u-',[x-.0015,D+1.26,3.32],.375,z,{glow:.2,height:1.0});g.box(x-.004,x,D+.985,D+1.05,2.35,3.10,[.88,.88,.87],'u+')
-  g.box(x+.12,x1,D,D+1.72,3.66,4.30,[.93,.93,.925],'y-u+').box(x+.112,x+.12,D+.30,D+.86,3.72,4.00,[.93,.64,.10],'u+').box(x+.105,x+.112,D+.42,D+.72,3.76,3.96,[.11,.08,.07],'u+').box(x+.104,x+.112,D+.76,D+.82,3.80,3.94,[.13,.08,.05],'u+').box(x+.02,x+.12,D+.27,D+.31,3.74,3.98,[.95,.66,.12],'u+').box(x+.114,x+.12,D+.45,D+.62,4.07,4.21,[.88,.88,.875],'u+')
-  sign(B,'drinks','u-',[x+.1185,D+1.12,3.98],.50,z,{glow:.25});block(B,x-.02,x1,2.34,4.30)
+  dispenser(kit,B.turn(x+.12,4.29,-90),z,{depth:x1-x-.12});block(B,x-.02,x1,2.34,4.30)
+  g.use(B,z)
   // 茶色い布を掛けた卓。
   g.kind(M.cloth).box(6.62,x1,D+.70,D+.725,4.62,6.10,[.215,.125,.11]).drape([6.62,6.10],[6.62,4.62],D+.01,D+.71,11,.018,[.20,.115,.10],undefined,1,4).drape([x1,6.10],[6.62,6.10],D+.01,D+.71,5,.014,[.20,.115,.10],undefined,1,4).drape([6.62,4.62],[x1,4.62],D+.01,D+.71,5,.014,[.20,.115,.10],undefined,1,4)
   g.kind(M.paint).box(6.92,6.94,D+.725,D+.94,5.20,5.36,[.90,.90,.88]);block(B,6.6,x1,4.60,6.12)
@@ -165,4 +165,85 @@ function lounge(kit){
     for(const s of [-.335,.335]){seat('armchair',B,u+s,D,v,0);seat('armchair',B,u+s,D,v+1.50,Math.PI)}
     seat('lowTable',B,u,D,v+.75);block(B,u-.66,u+.66,v-.32,v+1.82)
   }
+}
+
+// 白い給茶機。幅 .62、高さ 1.73。原点は客から見て右端の足元、正面は v=0 で客は v の負の側に立つ。
+export function dispenser({solid:g,sign,M},f,zone,{depth=.60}={}){
+  const W=.62,orange=[.93,.60,.11],white=[.93,.925,.91]
+  // x は客から見て左端からの距離。
+  const box=(x,w,y,h,v0,v1,k,skip='v+')=>g.box(W-x-w,W-x,D+y,D+y+h,v0,v1,k,skip)
+  g.use(f,zone,M.paint)
+  box(0,W,.04,1.69,0,depth,white,'y-');box(.02,W-.04,0,.04,.03,depth-.03,[.22,.22,.23],'y-y+')
+  box(.0,.004,.04,1.69,-.0015,0,[.30,.30,.31])
+  // 橙色の取出口。奥まった面、褐色の透けた扉、掛け金。
+  box(.094,.273,.665,.395,-.014,0,orange);box(.125,.218,.693,.282,-.0155,-.014,orange.map(e=>e*.72))
+  box(.125,.062,.930,.045,-.024,-.014,orange);box(.144,.164,.695,.242,-.034,-.0155,[.125,.078,.055]);box(.168,.118,.725,.170,-.0355,-.034,[.045,.035,.035]);box(.308,.020,.850,.034,-.030,-.0155,orange.map(e=>e*.8))
+  // 白い小扉、鍵、紙コップを置く橙の棚。
+  box(.402,.113,.845,.096,-.003,0,white.map(e=>e*.74));box(.404,.109,.847,.092,-.005,0,white)
+  g.kind(M.metal).rod([W-.048,D+.836,0],[W-.048,D+.836,-.010],.013,.012,[.62,.62,.61],10).kind(M.paint)
+  const l=W-.549,r=W-.312,e=.10
+  for(const [y,k,n] of [[.640,1.04,[0,1,0]],[.598,.80,[0,-1,0]]])g.face([[l,D+y,0],[r,D+y,0],[r,D+y,-e*.55],[r-.045,D+y,-e],[l+.045,D+y,-e],[l,D+y,-e*.55]],orange.map(t=>t*k),n)
+  for(const [p,q] of [[[r,0],[r,-e*.55]],[[r,-e*.55],[r-.045,-e]],[[r-.045,-e],[l+.045,-e]],[[l+.045,-e],[l,-e*.55]],[[l,-e*.55],[l,0]]])g.face([[p[0],D+.598,p[1]],[q[0],D+.598,q[1]],[q[0],D+.640,q[1]],[p[0],D+.640,p[1]]],orange)
+  box(.375,.11,.572,.026,-.05,0,orange.map(t=>t*.75))
+  sign(f,'drinks','v-',[W-.3145,D+1.265,-.004],.435,zone,{glow:.15});sign(f,'onSale','v-',[W-.2705,D+1.015,-.0145],.127,zone,{glow:.4});sign(f,'caution','v-',[W-.233,D+.752,-.036],.126,zone)
+}
+
+// テラス南端の飲み物の小部屋。灰色の組立式の壁に、東は閉じた戸、西はガラスの引き違い戸2組。
+// 室内の床・天井・内壁の色と、東側を閉じる間仕切りの位置は推定。
+function rest(kit){
+  const {solid:g,glass,sign,block,M,Z}=kit,z=Z.rest,[u0,u1]=room.u,[v0,v1]=room.v,[a,b,c,d]=room.inner
+  const band=3.16,top=3.50,head=D+2.06,ceil=D+2.44,wall=[.58,.58,.57],dark=[.31,.315,.32],alu=[.68,.69,.695]
+  const front=(v,u,w,y0,y1,k,n=[0,0,-1])=>g.face([[u,y0,v],[w,y0,v],[w,y1,v],[u,y1,v]],k,n)
+  // 北の外面。戸の所だけ抜く。
+  g.use(R,Z.tent,M.paint)
+  for(const [p,q] of [[u0,-4.70],[-3.00,-2.87],[-1.22,2.50],[4.16,u1]])front(v0,p,q,D-.02,band,wall)
+  for(const [p,q] of [[-4.70,-3.00],[-2.87,-1.22],[2.50,4.16]])front(v0,p,q,head,band,wall)
+  for(const u of [4.22,2.43,.64,-1.15,-2.94,-4.73])g.box(u-.014,u+.014,u>-1.2&&u<2.4?D:head+.02,band,v0-.012,v0,[.74,.75,.75],'v+y-y+')
+  g.use(R,Z.open,M.paint)
+  g.face([[u0,0,v0],[u0,0,v1],[u0,band,v1],[u0,band,v0]],wall,[-1,0,0]);g.face([[u1,0,v0],[u1,0,v1],[u1,band,v1],[u1,band,v0]],wall,[1,0,0]);front(v1,u0,u1,0,band,wall,[0,0,1])
+  for(let i=1;i<5;i++)g.box(u1-.20-i*1.79,u1-.172-i*1.79,0,band,v1,v1+.012,[.74,.75,.75],'v-y-y+')
+  // 平らな屋根と、暗い縁。
+  g.box(u0-.025,u1+.025,band,top,v0-.025,v1+.025,dark,'y-y+');g.face([[u0-.025,top,v0-.025],[u0-.025,top,v1+.025],[u1+.025,top,v1+.025],[u1+.025,top,v0-.025]],[.60,.61,.61],[0,1,0])
+  // 東の引き違い戸は閉じたまま。来場者は入れない。
+  g.use(R,Z.tent,M.paint)
+  front(v0+.035,2.50,4.16,D,head,[.47,.475,.475]);g.box(3.335,4.12,D+.05,head-.05,v0+.012,v0+.035,[.50,.505,.505],'v+')
+  g.kind(M.metal)
+  for(const [p,q] of [[2.50,2.545],[4.115,4.16],[3.305,3.355]])g.box(p,q,D,head,v0-.012,v0+.036,alu,'v+y-')
+  g.box(2.50,4.16,head-.045,head,v0-.012,v0+.036,alu,'v+').box(2.50,4.16,D,D+.04,v0-.012,v0+.036,alu,'v+y-')
+  sign(R,'doorTag','v-',[2.965,D+1.47,v0+.034],.23,Z.tent)
+  // 西のガラス戸。東の組は西の戸を東の戸の裏へ引いて開けてある。
+  const leaf=(p,q,v)=>{
+    g.use(R,Z.tent,M.metal);for(const s of [p,q-.05])g.box(s,s+.05,D+.03,head-.045,v-.016,v+.016,alu,'y-y+');g.box(p+.05,q-.05,D+.03,D+.12,v-.016,v+.016,alu,'y-').box(p+.05,q-.05,head-.11,head-.045,v-.016,v+.016,alu,'y+')
+    glass.use(R,Z.tent,0).face([[p+.05,D+.12,v],[q-.05,D+.12,v],[q-.05,head-.11,v],[p+.05,head-.11,v]],[.86,.92,.93],[0,0,-1])
+  }
+  for(const [p,q] of [[-4.70,-3.00],[-2.87,-1.22]]){
+    g.use(R,Z.tent,M.metal);for(const s of [p,q-.04])g.box(s,s+.04,D,head,v0-.012,c+.012,alu,'y-');g.box(p,q,head-.045,head,v0-.012,c+.012,alu).box(p,q,D,D+.014,v0-.012,c+.012,tone.steel,'y-')
+  }
+  leaf(-3.875,-3.04,v0+.035);leaf(-4.66,-3.825,v0+.085);leaf(-2.07,-1.26,v0+.035);leaf(-2.105,-1.295,v0+.085)
+  // 庇、樋、白い縦樋。
+  for(const [p,q] of [[2.32,4.50],[-4.90,-1.00]]){
+    g.use(R,Z.tent,M.paint).extrude('u',[[v0,D+2.44],[v0-.32,D+2.38],[v0-.32,D+2.30],[v0,D+2.27]],p,q,[.60,.605,.61])
+    g.kind(M.metal).box(p-.02,q+.02,D+2.27,D+2.38,v0-.385,v0-.32,[.74,.75,.75])
+  }
+  for(const u of [2.39,-1.04])g.use(R,Z.tent,M.paint).rod([u,D,v0-.05],[u,D+2.30,v0-.05],.030,.030,[.90,.90,.89],10,false)
+  // 室内の殻。
+  const inner=[.80,.80,.785]
+  g.use(R,z,M.paint).face([[a,D+.004,c],[b,D+.004,c],[b,D+.004,d],[a,D+.004,d]],[.50,.49,.47],[0,1,0]);g.face([[a,ceil,c],[b,ceil,c],[b,ceil,d],[a,ceil,d]],[.86,.86,.85],[0,-1,0])
+  front(d,a,b,D,ceil,inner);g.face([[a,D,c],[a,D,d],[a,ceil,d],[a,ceil,c]],inner,[1,0,0]);g.face([[b,D,c],[b,D,d],[b,ceil,d],[b,ceil,c]],inner,[-1,0,0])
+  for(const [p,q] of [[a,-4.70],[-3.00,-2.87],[-1.22,b]])front(c,p,q,D,ceil,inner,[0,0,1]);for(const [p,q] of [[-4.70,-3.00],[-2.87,-1.22]])front(c,p,q,head,ceil,inner,[0,0,1])
+  // 奥に並ぶ同型の給茶機4台と、白い箱形の機器（用途は未確認）。
+  for(let i=0;i<4;i++)dispenser(kit,R.turn(-4.485+i*.625,23.75,0),z,{depth:.72})
+  g.use(R,z,M.paint).box(-1.36,-.76,D+.05,D+1.80,23.75,24.45,[.90,.90,.89],'y-v+').box(-1.34,-.78,D,D+.05,23.78,24.45,[.24,.24,.25],'y-y+').box(-1.362,-.758,D+.93,D+.936,23.747,23.75,[.52,.52,.52],'v+');
+  // 機器の脇と裏へは回れない。
+  block(R,a,b,23.75,d)
+  // 外壁沿いの分別箱（1口と2口）と流し台。
+  for(const [p,q,n] of [[1.14,1.66,1],[.24,1.12,2]]){
+    g.use(R,Z.tent,M.paint).box(p,q,D+.05,D+.95,20.63,21.05,[.60,.61,.61],'y-v+').box(p+.03,q-.03,D,D+.05,20.66,21.05,[.24,.24,.25],'y-y+v+')
+    for(let i=0;i<n;i++){const l=p+.025+(q-p-.02)/n*i,r=l+(q-p-.02)/n-.03;g.box(l,r,D+.60,D+.92,20.622,20.63,[.20,.205,.21],'v+').box(l+.012,r-.012,D+.605,D+.845,20.612,20.622,[.93,.905,.84],'v+').box(l+.03,l+.085,D+.625,D+.655,20.609,20.612,[.80,.20,.19],'v+')}
+    block(R,p,q,20.62,21.1)
+  }
+  g.use(R,Z.tent,M.metal).box(-.82,-.24,D+.82,D+.96,20.64,21.05,alu).box(-.76,-.30,D+.9605,D+.962,20.70,20.98,[.33,.34,.35],'y-').box(-.82,-.24,D+.96,D+1.08,21.03,21.05,alu,'y-')
+  for(const u of [-.79,-.27])for(const v of [20.67,21.02])g.rod([u,D,v],[u,D+.82,v],.014,.014,alu,8,false)
+  g.bar([-.79,D+.20,20.67],[-.27,D+.20,20.67],.02,.02,alu,false).rod([-.55,D+.96,20.99],[-.55,D+1.16,20.99],.012,.012,alu,8).rod([-.55,D+1.15,20.99],[-.55,D+1.13,20.84],.011,.010,alu,8).rod([-.55,D+1.13,20.84],[-.55,D+1.09,20.83],.010,.010,alu,8)
+  block(R,-.82,-.24,20.62,21.1)
 }

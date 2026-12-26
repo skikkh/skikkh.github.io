@@ -106,5 +106,18 @@ export function builder(){
   m.name=name;m.matrix.copy(matrix);m.matrixAutoUpdate=false
   return m
  }
- return {floor:y=>{base=y},face:(a,b,c)=>{I.push(a,b,c)},get size(){return I.length/3},point,tri,quad,sign,strip,loft,poly,prism,box,slab,wall,beam,rod,pipe,lathe,disc,wheel,mesh}
+ // 屋外用。会場の共通材質で描くため、色を線形の8bitで持つ。venue は外壁照明の区分で、竹の外装だけに渡す。
+ function lit(material,name,matrix,venue){
+  const n=P.length/3,g=new T.BufferGeometry(),tone=Array.from({length:256},(_,i)=>{const c=i/255;return Math.round(255*(c<=.04045?c/12.92:((c+.055)/1.055)**2.4))})
+  g.setAttribute('position',new T.Float32BufferAttribute(P,3))
+  const col=new Uint8Array(n*4),up=new Int8Array(n*4)
+  for(let i=0;i<n;i++){for(let k=0;k<3;k++)col[i*4+k]=tone[K[i*4+k]];col[i*4+3]=255;up[i*4+1]=127}
+  g.setAttribute('color',new T.BufferAttribute(col,4,true));g.setAttribute('normal',new T.BufferAttribute(up,4,true));g.setAttribute('uv',new T.BufferAttribute(new Uint16Array(n*2),2,true))
+  if(venue!==undefined)g.setAttribute('venue',new T.BufferAttribute(new Uint8Array(n).fill(venue),1))
+  g.setIndex(n>65535?new T.Uint32BufferAttribute(I,1):new T.Uint16BufferAttribute(I,1))
+  g.computeBoundingSphere();g.computeBoundingBox()
+  const m=new T.Mesh(g,material);m.name=name;m.matrix.copy(matrix);m.matrixAutoUpdate=false
+  return m
+ }
+ return {lit,floor:y=>{base=y},face:(a,b,c)=>{I.push(a,b,c)},get size(){return I.length/3},point,tri,quad,sign,strip,loft,poly,prism,box,slab,wall,beam,rod,pipe,lathe,disc,wheel,mesh}
 }

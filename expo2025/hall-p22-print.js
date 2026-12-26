@@ -3,7 +3,7 @@ import * as T from './lib/three.module.min.js'
 export const cells={
   ring:[0,0,1300,1300],disc:[1320,0,640,640],boardA:[1320,660,700,324],boardB:[1320,1000,700,324],values:[0,1320,480,384],
   augment:[500,1320,512,512],quantum:[1030,1340,512,512],stamp:[1560,1340,200,280],inveel:[1780,1340,240,280],qubits:[1560,1640,460,300],
-  laser:[0,1720,480,220],epfl:[1030,1870,300,100],
+  laser:[0,1720,480,220],epfl:[1030,1870,300,100],ask0:[2,1946,236,48],ask1:[242,1946,236,48],ask2:[2,1998,236,48],
   tag0:[500,1840,256,100],tag1:[762,1840,256,100],tag2:[500,1944,256,100],tag3:[762,1944,256,100],tag4:[1560,1945,238,93],tag5:[1802,1945,238,93]
 }
 const latin='"Helvetica Neue",Arial,sans-serif',japanese='"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
@@ -83,6 +83,8 @@ export function printSheet(){
     line('ボタンを押して、2種類のレーザーを起動してください',12,40,f,ink);line('（緑＝イメージ用レーザー、赤＝カット用レーザー）',12,64,f,ink)
     line('Press the buttons to activate lasers with different',12,94,`600 16px ${latin}`,ink);line('purposes (green = imaging laser, red = cutting laser)',12,116,`600 16px ${latin}`,ink)
   })
+  // 体験卓の画面で読めた問い。改行の位置も写真どおり
+  ;['どの科学的なト','ピックを探求し','たいですか？'].forEach((o,i)=>cell('ask'+i,(w,h)=>line(o,w/2,h*.76,`600 32px ${japanese}`,'#eef4f6','center')))
   cell('epfl',w=>line('EPFL',w/2,78,`700 82px ${latin}`,'#f4f4f4','center'))
   // ①の解説札。見出しは写真で読めた語だけ。図は原画を写さず、主題を示す独自の簡単な形にする。
   ;[['世界トップクラスの研究','World-Class Research'],['優れた教育','Excellent Education'],[],['民主主義','Democracy'],['','Solidarity'],[]].forEach(([ja,en],i)=>cell('tag'+i,(w,h)=>{

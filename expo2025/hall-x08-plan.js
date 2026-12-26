@@ -83,8 +83,13 @@ export const solids=[
  // 開いた庭側の扉
  [door[1]-.04,door[1]+.06,-9,-8.1,.2,2.6,'出口'],[door[0]-.1,door[0],-9.3,-9,.2,2.6,'出口']
 ]
+// 森の集会所（棟50）の外形。上階の壁の判定が隣の2階へかからないよう、床は hall-x08-forest.js に任せる。
+const besideForest=(u,d)=>{
+ const [x,,z]=world(u,0,d),r=x*.20116687880864817+z*.9795569850041327+35.31530732178766,q=z*.20116687880864817-x*.9795569850041327-20.350477649096423
+ return r>.2&&r<23&&q>.7&&q<11.4
+}
 export function hallFloor(u,d,feet){
- if(u<-1||u>43||d<-21.5||d>7)return
+ if(u<-1||u>43||d<-21.5||d>7||u>30&&besideForest(u,d))return
  if(feet<1&&u>notice[0]-R&&u<notice[1]+R&&d>notice[2]-R&&d<notice[3]+R)return false
  let best,gap=.7,name
  for(const [n,a,b,c,e,y] of zones){

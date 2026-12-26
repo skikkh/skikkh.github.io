@@ -1,11 +1,11 @@
 // S20 の通行域。平面図の部屋を約10cmの格子へ塗り、壁・組木・展示・家具の分だけ狭める。
 // 高さは目の高さに近い階を選び、階段は段線の間を連続した斜面として返す。
-import {at,back,UNIT,F1,F2,RISE,pts,smooth,curves,rooms,upFlights,downFlights,upLandings,downLandings,grow} from './hall-s20-plan.js'
+import {at,back,UNIT,F1,F2,RISE,pts,smooth,along,curves,rooms,upFlights,downFlights,upLandings,downLandings,grow,diner} from './hall-s20-plan.js'
 import {side} from './hall-s20-kit.js'
 import {clusters,seats} from './hall-s20-lower.js'
 import {screens} from './hall-s20-upper.js'
 
-const S=5,X0=380,Y0=30,W=290,H=236,BODY=.21/UNIT
+const S=5,X0=80,Y0=30,W=350,H=236,BODY=.21/UNIT
 const cell=(X,Y)=>{const i=Math.floor((X-X0)/S),j=Math.floor((Y-Y0)/S);return i<0||j<0||i>=W||j>=H?-1:i+j*W}
 function paint(poly,fn){
  let top=1e9,low=-1e9;for(const p of poly){top=Math.min(top,p[1]);low=Math.max(low,p[1])}
@@ -39,11 +39,29 @@ const inner=pts('548,125 690,192 676,226 534,158'),shopIn=pts('838,165 896,208 8
 // 建物の外形。この内側で床のない所は通さない。
 const shell=grow([...curves.westFront,...curves.westDark.slice(1),...pts('533,670 567,706'),...curves.westUpper.slice(1),[1102,889],[1214,881],[1286,1169],...curves.eastHerbs.slice(0,-1).reverse(),...curves.eastStair.slice(0,-2).reverse(),[1690,449],[1756,402],...curves.eastLobby.slice(0,-1).reverse(),[1390,198],...curves.lobbyIn.slice().reverse(),[926,258],[901,211],[833,163],[796,112],[752,170],[727,212],[696,195],[542,123]],8)
 
+// レストラン。扉の開口だけが床でつながる。壁沿いの長椅子、卓、椅子、棚の分を塞ぐ。
+const cafeIn=pts('317,134 326,116 394,143 385,161')
+function tables(mask){
+ const mid=[300,400],near=(c,p)=>smooth(c,4).reduce((a,b)=>Math.hypot(b[0]-p[0],b[1]-p[1])<Math.hypot(a[0]-p[0],a[1]-p[1])?b:a)
+ line(mask,offset(diner.west.slice(2),mid,.27),m(.25));line(mask,offset(diner.east.slice(3),mid,.31),m(.29));line(mask,offset(diner.east.slice(0,4),mid,.18),m(.2))
+ for(const [list,wall] of [[diner.westTables,diner.west],[diner.eastTables,diner.east]])for(const p of list){
+  const q=near(wall,p),l=Math.hypot(q[0]-p[0],q[1]-p[1]),e=.54/UNIT/l;block(mask,...p,m(.34));block(mask,p[0]-(q[0]-p[0])*e,p[1]-(q[1]-p[1])*e,m(.24))
+ }
+ for(const t of [diner.long,diner.high]){const [a,b]=t.dir,at=(u,v)=>[t.at[0]+a*u-b*v,t.at[1]+b*u+a*v];for(const v of [-6,6])line(mask,[at(-37,v),at(37,v)],m(.3));for(const v of [-1,1])line(mask,[at(-28,v*(t.wide+8)),at(28,v*(t.wide+8))],m(.2))}
+ const {from,bay,count}=diner.shelf,f=along(smooth(diner.outer,3)),row=Array.from({length:count+1},(_,i)=>f((from+i*bay)/UNIT).p);line(mask,offset(row,[300,560],.17),m(.2))
+ block(mask,...diner.desk,m(.32));const [X,Y]=diner.cart;
+ // 奥の仕切り壁は格子1つより薄く、外壁は折れ線より内へふくらむので、壁の線で塞ぐ。
+ line(mask,diner.back.slice(0,3),m(.04));line(mask,diner.back.slice(2),m(0));line(mask,smooth(diner.outer.slice(3),6),m(0));line(mask,[[X-4,Y-13],[X+4,Y+13]],m(.24))
+}
+// 店先で会場側の地図へはみ出す物：開いた扉の板2枚と品書き台2基。
+const leaves=[[1.765,1],[3.485,-1]].map(([e,k])=>{const h=[-160.37+.92798*(e+.03*k),63.694+.37261*(e+.03*k)];return [back(...h),back(h[0]+.37261*.95,h[1]-.92798*.95)]})
+const apart=(X,Y,[a,b])=>{const u=b[0]-a[0],v=b[1]-a[1],t=Math.max(0,Math.min(1,((X-a[0])*u+(Y-a[1])*v)/(u*u+v*v)));return Math.hypot(X-a[0]-u*t,Y-a[1]-v*t)}
+const stands=(X,Y)=>Y<150&&(diner.boards.some(b=>Math.hypot(X-b[0],Y-b[1])<m(.2))||leaves.some(l=>apart(X,Y,l)<m(.03)))
 export function walkway(){
  let made
  function build(){
   const low=new Uint8Array(W*H),high=new Uint8Array(W*H),stair=new Uint8Array(W*H),up=quads(upFlights),down=quads(downFlights)
-  for(const p of [...rooms.lower.slice(1,4),...rooms.lower.slice(5),porch,step,inner,shopIn])paint(p,k=>low[k]=1)
+  for(const p of [...rooms.lower.slice(1,4),...rooms.lower.slice(5),porch,step,inner,shopIn,diner.room,diner.porch,cafeIn])paint(p,k=>low[k]=1)
   // ホールの出入口2か所は壁の厚みを貫く。
   for(const [a,b] of [[[1046,268],[1112,300]],[[1448,512],[1380,452]]])paint(corridor(a,b,30),k=>low[k]=1)
   for(const p of rooms.upper)paint(p,k=>high[k]=1)
@@ -74,10 +92,12 @@ export function walkway(){
   for(const s of seats)block(L,...s,m(.18))
   line(L,offset(rail([1380,318],[1400,366]),[1200,400],0),m(.62));block(L,1352,250,m(.24));block(L,1420,430,m(.24));block(L,1362,392,m(.22))
   {const ring=[];for(let i=0;i<=120;i++){const g=i/120*2*Math.PI,x=264*.965*Math.cos(g),y=173.5*.965*Math.sin(g);ring.push([1239+.9516*x+.3073*y,382.5-.3073*x+.9516*y])}for(const p of ring)if(Math.hypot(p[0]-1414,p[1]-482)>34&&Math.hypot(p[0]-1080,p[1]-268)>34)block(L,...p,m(.03))}
+  tables(L)
   // 開いた扉の厚み。
   const g=[-154.94,63.85],c=.908837,q=.417151,door=u=>back(g[0]+c*u,g[1]+q*u),far=(p,r)=>[p[0]+r*.423,p[1]-r*.906]
   for(const u of [1.13,2.907,4.69]){const p=door(u);line(L,[p,far(p,40)],m(.03))}
   for(const p of [[833,163],[901,211]])line(L,[p,[p[0]+.63*40,p[1]-.777*40]],m(.03))
+  for(const l of leaves)line(L,l,m(.03))
   // 2階
   line(U,smooth(curves.waveOutFront.slice(1),6),m(.42));line(U,smooth(curves.ovalOutUpper,6),m(.42))
   for(const [curve,stands] of screens){line(U,smooth(pts(curve),6),m(.05));for(const p of stands)block(U,...p,m(.25))}
@@ -105,13 +125,14 @@ export function walkway(){
  }
  // 入口とショップの外は、地盤0mから床11cmへゆるく上げる。
  function sill(X,Y){
-  const a=within(porch,X,Y)?[porch[0],porch[3]]:within(step,X,Y)?[step[0],step[3]]:null
+  const a=within(porch,X,Y)?[porch[0],porch[3]]:within(step,X,Y)?[step[0],step[3]]:within(diner.porch,X,Y)?[diner.porch[0],diner.porch[3]]:null
   return a?F1*(1-Math.min(1,Math.max(0,Math.abs(signed(a[0],a[1],X,Y))*UNIT-.35)/1.1)):F1
  }
  return {
   footprint:(X,Y)=>within(shell,X,Y),
+  diner:(X,Y)=>within(diner.room,X,Y),
   floor(x,z,eye){
-   if(x<-158.5||x>-126||z<59.5||z>88)return undefined
+   if(x<-165.5||x>-126||z<59.5||z>88)return undefined
    const [X,Y]=back(x,z),k=cell(X,Y)
    if(k<0)return undefined
    if(!made)build()
@@ -122,6 +143,9 @@ export function walkway(){
    if(made.U[k])offer(F2)
    if(made.V[k]){const y=height(made.stair[k],X,Y);if(y!==null)offer(y)}
    if(value!==undefined)return value
+   if(foot<3.3&&(within(diner.shell,X,Y)||stands(X,Y)))return false
+   // 展示側の範囲より西は、レストランのほかは会場側の地図に任せる。
+   if(x<-158.5||X<380)return undefined
    return within(shell,X,Y)||foot>1.2&&foot<8?false:undefined
   }
  }

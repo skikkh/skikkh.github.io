@@ -1,7 +1,7 @@
 // C19 の掲示。来場写真で読めた文言と行組みだけを描き起こす。写真は貼らない。
 // 読み取れない行は文字の並びの濃淡だけを残し、文言は作らない。
 import * as T from './lib/three.module.min.js'
-import {murals,MURAL} from './hall-c19-murals.js'
+import {murals,MURAL,sketches} from './hall-c19-murals.js'
 const latin='"Avenir Next","Poppins","Century Gothic","Futura","Helvetica Neue",sans-serif'
 const kana='"Hiragino Sans","Noto Sans JP","Yu Gothic","Meiryo",sans-serif'
 export const SHEET=[2048,2624]
@@ -18,12 +18,24 @@ export const cells={
  flower:[1130,2270,190,225],bird:[1328,2270,250,225],mosaic:[1586,2270,230,225],zone:[1824,2270,220,150],
  human:[948,2500,1096,30],power:[948,2534,540,26],together:[948,2564,540,26],innov:[1496,2534,548,26],togetherK:[0,2594,1000,28],powerK:[1020,2594,1000,28]
 }
-export const at=(name,part=[0,0,1,1])=>{
- const [x,y,w,h]=cells[name],[W,H]=SHEET
+const place=(set,[W,H])=>(name,part=[0,0,1,1])=>{
+ const [x,y,w,h]=set[name]
  return [(x+part[0]*w)/W,(y+part[1]*h)/H,part[2]*w/W,part[3]*h/H]
 }
+export const at=place(cells,SHEET)
+// 一階の飲食の版。壁の線画は 1m を 190 画素、品書きは A4 を 262×371 で持つ。
+export const CAFE=[2048,1184]
+export const cafeCells={
+ forest:[0,0,621,701],tree:[629,0,507,551],bough:[1144,0,361,494],food:[1513,0,262,371],drink:[1783,0,262,371],
+ hop:[1513,379,236,342],order:[1757,379,250,340],river:[1144,502,162,300],town:[0,709,796,422],
+ tag0:[1312,729,180,124],tag1:[1496,729,180,124],tag2:[1680,729,180,124],tag3:[1864,729,180,124],
+ tag4:[1312,857,180,124],tag5:[1496,857,180,124],tag6:[1680,857,180,124],next:[1864,857,88,124],
+ kilim:[1312,989,380,190],cushion:[1700,989,190,190],exit:[1898,989,146,116],
+ screenA:[804,810,300,166],screenB:[804,984,300,190]
+}
+export const cafeAt=place(cafeCells,CAFE)
 export function sheets(mobile){
- if(typeof document==='undefined')return {text:null,mural:null,dispose(){}}
+ if(typeof document==='undefined')return {text:null,mural:null,cafe:null,dispose(){}}
  const list=[]
  const page=(w,h,scale,draw)=>{
   const c=document.createElement('canvas');c.width=Math.round(w*scale);c.height=Math.round(h*scale)
@@ -37,11 +49,12 @@ export function sheets(mobile){
  return {
   text:page(...SHEET,1,words),
   mural:page(...MURAL,mobile?.5:1,murals),
+  cafe:page(...CAFE,mobile?.75:1,menus),
   dispose(){for(const t of list){t.onUpdate=null;t.dispose()}}
  }
 }
-function pen(g,name){
- const [x,y,w,h]=cells[name]
+function pen(g,name,set=cells){
+ const [x,y,w,h]=set[name]
  g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x,y)
  const say=(t,px,py,size,color,{font=latin,weight=500,max,align='left',track=0}={})=>{
   g.font=`${weight} ${size}px ${font}`;g.fillStyle=color;g.textAlign=align
@@ -330,4 +343,110 @@ function icons(g){
   for(let j=0;j<10;j++)for(let i=0;i<12;i++)if((i*7+j*5+i*j)%5<3){g.globalAlpha=.35+.13*((i*3+j*7)%5);g.fillRect(10+i*17,12+j*20,15,17)}
   g.globalAlpha=1;end()
  }
+}
+
+// ---- 一階の飲食。品書きと札は会期中の写真で読めた品名と価格だけ ----
+function menus(g){
+ for(const name of ['forest','tree','bough','hop','river','town']){
+  const {w,h,end}=pen(g,name,cafeCells);sketches[name](g,w,h);end()
+ }
+ const serif='"Times New Roman","Hiragino Mincho ProN","Yu Mincho",serif',ming='"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif',red='#8a2b33',ink='#2a2624'
+ // 赤い見出し、二重線、右上の国名の印
+ const head=(say,w,en,ja)=>{
+  say(en,14,27,17,red,{font:serif,weight:'italic 700',max:86});say(ja,103,26,8.5,ink,{font:ming,weight:600,max:44})
+  say('表記の金額は全て税込価格です。',150,20,4.6,ink,{font:ming,max:62});say('All prices are tax included.',150,27,4.8,ink,{font:latin,max:62})
+  box(g,red,13,32,w-26,1.4);box(g,red,13,34.6,w-26,.6);brand(g,w-43,11,.155)
+ }
+ const item=(say,x,y,m,ja,en,price,size=8.2)=>{
+  say(ja,x,y,size,ink,{font:ming,weight:600,max:m-24});if(en)say(en,x,y+7.4,6,ink,{font:serif,weight:'italic 400',max:m-26})
+  say(price,x+m,y,8.2,ink,{font:serif,align:'right'});say('(税込 / including tax)',x+m,y+6.6,3.8,ink,{font:ming,align:'right'})
+ }
+ {
+  const {w,h,say,end}=pen(g,'food',cafeCells),title=(en,ja,y)=>{say(en,15,y,11,red,{font:serif,weight:'italic 700'});say(ja,19+{Recommend:56,'Bread & Pie':62,Salad:32,Dessert:42}[en],y,6.2,ink,{font:ming})}
+  box(g,'#f3f1ec',0,0,w,h);head(say,w,'Food Menu','料理メニュー')
+  title('Recommend','おすすめ',54)
+  item(say,18,70,226,'チェヴァピ','Ćevap','480',10);say('セルビアのケバブ風料理',18,84.5,5,ink,{font:ming})
+  item(say,18,99,226,'チェヴァピ サンド','Ćevap sando','880',10);say('チェバピをピタで挟みました',18,113.5,5,ink,{font:ming})
+  title('Bread & Pie','パン&パイ',134)
+  item(say,18,149,105,'ピタ サ シロム','Pita sa Sirom','780');item(say,137,149,107,'ピタ サ メソム','Pita sa Mesom','780')
+  item(say,18,175,105,'プロヤ プレーン','Proja plain','250');item(say,137,175,107,'プロヤ ベジタブル','Proja vegetables','250');say('オリジナルコーンブレット',18,190,4.8,ink,{font:ming})
+  title('Salad','サラダ',211)
+  item(say,18,226,105,'ヨーグルトサラータ','','780');item(say,137,226,107,'ヨーグルトサラータ','','780')
+  say('（トマト&キュウリ）',18,235,7,ink,{font:ming,weight:600});say('（トマト&アボガド）',137,235,7,ink,{font:ming,weight:600})
+  say('Yogurt Salata (tomato & cucumber)',18,243,5.6,ink,{font:serif,weight:'italic 400',max:92});say('Yogurt Salata (tomato & avocado)',137,243,5.6,ink,{font:serif,weight:'italic 400',max:92})
+  title('Dessert','デザート',268)
+  item(say,18,283,105,'ベリーヨーグルト','Berry Yogurt','880');item(say,137,283,107,'ヴァニリツェ(3個)','Vanilice (3 pieces)','300')
+  item(say,18,312,105,'マンゴーヨーグルト','Mango Yogurt','880')
+  say('2025.5.5',w-14,h-12,5,ink,{font:serif,align:'right'});end()
+ }
+ {
+  const {w,h,say,end}=pen(g,'drink',cafeCells)
+  box(g,'#f3f1ec',0,0,w,h);head(say,w,'Drink Menu','ドリンクメニュー')
+  say('Cocktail',15,54,11,red,{font:serif,weight:'italic 700'});say('カクテル',62,54,6.4,ink,{font:ming,weight:600})
+  const list=[['ジントニック','Gin And Tonic'],['フレーバージントニック','Flavored Gin And Tonic'],['ジンバック','Gin Buckwheat'],['ジンライム','Gin And Lime'],['オレンジブロッサム','Orange Blossom'],['ジンリッキー','Gin Rickey'],['ジンコーク','Gin And Coke'],['モスコミュール','Moscow Mule'],['スクリュードライバー','Screwdriver'],['ブラックベリーウォッカトニック','Blackberry Vodka Tonic'],['ジンジャーハイボール','Ginger Highball'],['サングリア','Sangria']]
+  list.forEach(([ja,en],i)=>{const y=71+i*24;say(ja,18,y,8,ink,{font:ming,weight:600,max:118});say(en,140,y,6.6,ink,{font:serif,weight:'italic 400',max:74});say('1,000',w-18,y,8.4,ink,{font:serif,align:'right'});say('(税込 / including tax)',w-18,y+6.6,3.8,ink,{font:ming,align:'right'})})
+  end()
+ }
+ // 値札。価格の読めない一枚は品名だけにする。
+ const tags=[['ヨーグルトサラータ','(トマト&キュウリ)','Yogurt Salata (tomato & cucumber)','¥780'],['ヨーグルトサラータ','(トマト&アボガド)','Yogurt Salata (tomato & avocado)','¥780'],['ベリーヨーグルト','','Berry Yogurt','¥880'],['マンゴーヨーグルト','','Mango Yogurt','¥880'],['ホームメイド','アイスティ(ピーチ)','Homemade Iced Tea (Peach)','¥600'],['ホームメイド','アイスティ(アップル)','Homemade Iced Tea (Apple)','']]
+ tags.forEach(([a,b,en,price],i)=>{
+  const {w,h,say,end}=pen(g,'tag'+i,cafeCells),o={align:'center',max:w-14}
+  box(g,'#d9b18f',0,0,w,h)
+  say(a,w/2,b?34:44,17,ink,{...o,font:ming,weight:700});if(b)say(b,w/2,54,15,ink,{...o,font:ming,weight:700})
+  say(en,w/2,b?71:66,10.5,ink,{...o,font:serif,weight:'italic 600'});if(price)say(price,w/2,97,22,ink,{...o,font:serif,weight:600});end()
+ })
+ {
+  const {w,h,say,end}=pen(g,'tag6',cafeCells),o={align:'center',max:w-14}
+  box(g,'#dcae8e',0,0,w,h);say('セルビアで人気の洋菓子',w/2,20,10,ink,{...o,font:ming})
+  say('ヴァニリツェ(3個)',w/2,43,17,ink,{...o,font:ming,weight:700});box(g,'#6d4a3b',18,50,w-36,.9)
+  say('Vanilice (3pieces)',w/2,64,11.5,ink,{...o,font:serif,weight:'italic 700'});say('¥300',w/2,87,21,ink,{...o,font:serif,weight:600});say('(税込 / including tax)',w/2,99,8,ink,{...o,font:ming});end()
+ }
+ {
+  const {w,h,say,lines,end}=pen(g,'order',cafeCells)
+  box(g,'#f4f2ee',0,0,w,h)
+  lines(['飲み物だけを','注文したい場合は、','こちらでも','ご注文できます。'],24,44,30,25,ink,{font:kana,weight:700,max:204})
+  lines(['If you want to','order drink,','you can also','order here.'],24,172,30,28,ink,{weight:800,max:204});brand(g,w/2-31,290,.32);end()
+ }
+ {
+  const {w,h,say,end}=pen(g,'next',cafeCells)
+  box(g,'#f1efe9',0,0,w,h);emblem(g,30,56,.42)
+  say('DISCOVER',8,20,10,ink,{weight:800});say('EXPO',8,36,16,ink,{weight:900});say('2027',8,51,16,ink,{weight:900});end()
+ }
+ {
+  // 赤地に白と黒の階段状の菱。織りの密度だけを写した簡略。
+  const {w,h,end}=pen(g,'kilim',cafeCells);box(g,'#9c1f22',0,0,w,h)
+  box(g,'#efe6d6',0,0,w,14);box(g,'#efe6d6',0,h-14,w,14);box(g,'#efe6d6',0,0,14,h);box(g,'#efe6d6',w-14,0,14,h)
+  for(let x=4;x<w-8;x+=16)for(const y of [3,h-11])box(g,'#1c1716',x,y,8,8)
+  for(let y=18;y<h-20;y+=16)for(const x of [3,w-11])box(g,'#1c1716',x,y,8,8)
+  for(const cx of [w*.2,w*.5,w*.8])for(const [c,n]of [['#efe6d6',7],['#1c1716',5],['#9c1f22',4],['#efe6d6',2]])for(let i=-n;i<=n;i++){const k=n-Math.abs(i);box(g,c,cx-(k+.5)*8,h/2+(i-.5)*9,(k*2+1)*8,9.4)}
+  end()
+ }
+ {
+  const {w,h,end}=pen(g,'cushion',cafeCells);g.clearRect(0,0,w,h)
+  for(const [c,n]of [['#f0ebe2',9],['#b01c26',7],['#f0ebe2',4],['#b01c26',3],['#231d1d',1]])for(let i=-n;i<=n;i++){const k=n-Math.abs(i);box(g,c,w/2-(k+.5)*6.4,h/2+(i-.5)*6.4,(k*2+1)*6.4,6.7)}
+  end()
+ }
+ {
+  // 誘導灯の避難口の絵記号
+  const {w,h,end}=pen(g,'exit',cafeCells);box(g,'#0e9a55',0,0,w,h);box(g,'#f4fbf4',w*.40,h*.12,w*.42,h*.76)
+  g.strokeStyle='#0e9a55';g.lineWidth=11;g.lineCap='round';g.lineJoin='round'
+  const go=p=>{g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x*w,y*h):g.moveTo(x*w,y*h));g.stroke()}
+  go([[.60,.36],[.55,.58],[.66,.70],[.64,.86]]);go([[.55,.58],[.47,.72],[.36,.74]]);g.lineWidth=8;go([[.60,.38],[.70,.50],[.77,.46]]);go([[.60,.38],[.50,.42],[.45,.54]])
+  g.fillStyle='#0e9a55';g.beginPath();g.arc(w*.65,h*.24,9,0,7);g.fill();end()
+ }
+ // 二つの画面。上映は写し取らず、写真の色合いだけの静かな面にする。
+ for(const [name,base,tone]of [['screenA','#b9d3e6',['#e8eef2','#8db4d2','#d9a7b4','#c4574f','#f1e9e2']],['screenB','#241c5a',['#3e57c4','#c33a86','#7a3bb0','#f0883e','#58b7d8']]]){
+  const {w,h,end}=pen(g,name,cafeCells);box(g,base,0,0,w,h);g.globalAlpha=.34
+  for(let i=0;i<26;i++){const a=(i*.618%1)*w,b=(i*.7549%1)*h,l=60+(i*37%70);g.strokeStyle=tone[i%5];g.lineWidth=10+(i*13%22);g.lineCap='round';g.beginPath();g.moveTo(a-l,b+l*.2);g.quadraticCurveTo(a,b-l*.35,a+l,b+l*.1);g.stroke()}
+  g.globalAlpha=1;end()
+ }
+}
+// 品書きの右上の印。円の中の赤・青・白の波と国名。
+function brand(g,x,y,k){
+ g.save();g.translate(x,y);g.scale(k,k)
+ g.fillStyle='#1d3f7d';g.beginPath();g.arc(50,50,48,0,7);g.fill()
+ g.lineCap='round'
+ for(const [c,a,b]of [['#c8313a',34,15],['#f2efe9',55,11],['#4f8fc4',74,12]]){g.strokeStyle=c;g.lineWidth=b;g.beginPath();g.moveTo(14,a);g.quadraticCurveTo(38,a-22,54,a);g.quadraticCurveTo(68,a+16,86,a-6);g.stroke()}
+ g.fillStyle='#2a2624';g.textAlign='left';g.font='700 28px '+kana;g.fillText('セルビア',112,46,92);g.font='800 34px '+latin;g.fillText('SERBIA',112,80,98)
+ g.restore()
 }

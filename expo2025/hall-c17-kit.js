@@ -356,11 +356,12 @@ void main(){
     lit=mix(base*light,vec3(1.36,1.14,.80),mix(dot18,.27,smoothstep(.5,1.4,a)));
   }
   if(s==21.){
-    // 舞台の前面。透かし彫りの後ろから光る。
-    vec2 w=U/.16;vec2 e=fract(w)-.5;float a=atan(e.y,e.x),r=length(e);
-    float petal=smoothstep(.05,.0,abs(r-.25-.10*cos(a*6.))-.035),edge=smoothstep(.05,.0,abs(max(abs(e.x),abs(e.y))-.48)-.02);
-    float bars=mix(max(petal,edge),.45,smoothstep(.35,1.2,fwidth(w.x)));
-    lit=mix(vec3(1.25,1.03,.62),vec3(.20,.13,.08)*(light+.3),bars);
+    // 舞台の前面。三方向の細い桟が六角形と三角形を作る透かし板を、後ろから照らす。kind.z=1 は消灯した板。
+    vec2 w=U/.105;float a=w.x,b=dot(w,vec2(.5,.8660254)),c=dot(w,vec2(-.5,.8660254)),e=max(fwidth(w.x),fwidth(w.y));
+    float gap=min(min(abs(fract(a)-.5),abs(fract(b)-.5)),abs(fract(c)-.5));
+    float bars=mix(1.-smoothstep(.095,.13+e,gap),.50,smoothstep(.30,.95,e));
+    vec3 back=kind.z>.5?vec3(.030,.024,.019):vec3(1.25,1.03,.62);
+    lit=mix(back,vec3(.115,.082,.056)*(light+.3),bars);
   }
   lit=mix(lit,.80+(1.-exp(-(lit-.80)*2.6))*.2,step(.80,lit));
   gl_FragColor=vec4(haze(lit,P),1.);

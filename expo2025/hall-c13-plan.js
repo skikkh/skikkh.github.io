@@ -32,6 +32,29 @@ export const info=[9.4,-4.4,.9]
 export const passage=[[5.3,18.3],[8.5,16.2],[-1.9,.3],[-6.6,-.2]]
 export const counter=[-3.5,-6.85,1.55]
 export const islands=[[[5.15,-6.75],[1.75,-4.45]],[[1.45,-4.25],[-1.75,-2.1]]]
+// レストラン etxolamar。1階平面(1m=15.07px)を、通り抜けの壁の向きに合わせた軸で測る。
+// a=売場側の隅から外の口へ、b=通り抜けの壁から窓へ。
+export const DC=.8368,DS=.5474
+export const dineTo=(a,b)=>[-1.9+DS*a+DC*b,.3+DC*a-DS*b]
+export const dineFrom=(u,v)=>{const x=u+1.9,y=v-.3;return [DS*x+DC*y,DC*x-DS*y]}
+export const dineTurn=Math.atan2(DS,DC)
+export const paneB=a=>15.72-(a+.107)*.5448
+export const paneU=v=>11.25+(v+8.43)*.08066
+export const dineEnd=21.55,screenA=5.25,screenB=4.55,privateB=10.5,niche=.85,barFront=2.85,lattice=[14.1,19.2,2.7]
+// 開いた扉は、外側が右の1枚を外へ(02_008)。売場側は開く向きが写真に無く、通り抜けを狭めない客席側とする。[閉じた戸の端, 口の始まり, 口の終わり]
+export const shopDoor=[.35,1.25,2.15],frontDoor=[-.04,1.4,2.85]
+export const tableRows=[[6.75,[10.7,9.3,7.9,6.5,5.1]],[9.3,[9.4,7.97,6.53,5.1]],[11.7,[7.95,6.5,5.05]],[14.15,[6.5,5]]]
+export const roundTables=[[1.55,4.8],[3.7,4.8],[1.55,7],[3.7,7],[1.55,9.2],[3.7,9.2]]
+export const booth=[17.04,4.68,1.1]
+export const waiting=[[19.56,.55],[19.56,1.25],[19.56,1.95],[20.95,3.4]]
+// 窓側の殻は切らない。true にすると hall-c13.js の開口と窓の描き方が、透けるガラスへ同時に切り替わる(歩ける範囲は同じ)。
+export const windowOpen=false
+// テラスカフェ。s=バーの壁に沿って外へ、d=壁の奥へ。
+export const barTo=(s,d)=>[-6.58-.85*s+.527*d,-.27+.527*s+.85*d]
+export const barFrom=(u,v)=>{const x=u+6.58,y=v+.27;return [-.85*x+.527*y,.527*x+.85*y]}
+export const terraceTables=[[-10.44,-4.39],[-10.48,-1.57],[-10.82,.82]]
+export const posts=[[.86,-7.9],[-3.95,-4.75],[-8.3,-7.1],[-6.05,-6.0]]
+export const terracePosts=[[-10.02,-5.97],[-8.76,-3.98],[-7.54,-1.96]]
 export function inside(u,v,p){
  let hit=false
  for(let i=0,j=p.length-1;i<p.length;j=i++){
@@ -45,8 +68,8 @@ export function fromLine(u,v,[a,b]){
  return Math.hypot(u-a[0]-x*t,v-a[1]-y*t)
 }
 // 売場は壁面棚・自動扉口・右の植栽側開口・左の通路側と、通り抜けの両壁の内側。
-const shopArea=[[-11.3,-9.15],[4.95,-9.05],[4.95,-9.9],[8.45,-9.9],[8.45,-9.25],[12.1,-9.25],[12.1,-8.45],[10.55,-8.2],[-1.95,-.05],[8.0,16.05],[9.0,17.2],[6.1,19.1],[5.55,17.75],[-6.2,-.4],[-6.95,.0],[-11.3,2.9]]
-// 今回は外から見える範囲に留めるレストランと講堂。通り抜けの両壁の向こうへは入れない。
+const shopArea=[[-11.3,-9.15],[5.42,-9.05],[5.42,-9.9],[7.98,-9.9],[7.98,-9.25],[12.1,-9.25],[12.1,-8.62],[11.15,-8.62],[10.55,-8.3],[-2.31,.21],[8.0,16.05],[9.0,17.2],[6.1,19.1],[5.55,17.75],[-6.2,-.4],[-6.95,.0],[-11.3,2.9]]
+// 通り抜けの両壁の向こう。レストランは dining が返す床だけを歩ける。講堂は一般公開を確かめられず閉じたまま。
 const closed=[[[10.95,-8.05],[11.6,-8.35],[13.2,16.1],[9.8,18.25],[8.5,16.2],[-1.9,.3]],[[-6.6,-.2],[5.3,18.3],[7.4,21.8],[-13.9,21.8],[-13.2,16],[-12.4,6],[-5.4,1.75]]]
 const near=(a,b)=>Math.abs(a-b)<.62
 // 各床。該当する階だけを足元の高さで選ぶ。障害物は false。
@@ -105,6 +128,36 @@ function shop(u,v){
  if(r<c[2]+.3)return false
  for(const s of islands)if(fromLine(u,v,s)<.62)return false
  if(fromLine(u,v,[[.75,-7.5],[-.95,-5.85]])<.58)return false
+ // 出口の開いた扉2枚と、天井を支える柱。
+ if(v<-8.48&&[5.245,8.155].some(s=>Math.abs(u-s)<.17))return false
+ if(posts.some(t=>Math.hypot(u-t[0],v-t[1])<.2))return false
+ // テラスのカウンター・卓・柱。
+ if(u<-6.2&&v>-7){
+  const [s,d]=barFrom(u,v)
+  if(s>-.1&&d>-.98)return false
+  if(terraceTables.some(t=>Math.hypot(u-t[0],v-t[1])<1))return false
+  if(terracePosts.some(t=>Math.hypot(u-t[0],v-t[1])<.24))return false
+ }
+ return BASE
+}
+// レストランの床。卓・椅子・カウンター・仕切り・格子壁は通さない。口は開いた戸の幅だけ。
+function dining(u,v){
+ const [a,b]=dineFrom(u,v)
+ if(b>-.45&&b<.4&&a>shopDoor[1]+.14&&a<shopDoor[2]-.14)return BASE
+ if(a>dineEnd-.4&&a<dineEnd+1.45&&b>frontDoor[1]+.17&&b<frontDoor[2]-.17)return BASE
+ if(a>dineEnd-.05&&a<dineEnd+1.5&&b>=frontDoor[2]-.17&&b<frontDoor[2]+.28)return false
+ const edge=paneB(a)
+ if(a<0||a>dineEnd||b<0||b>edge)return
+ if(a<.62||a>dineEnd-.36||b<.4||b>edge-.42)return false
+ if(Math.abs(a-shopDoor[2]-.07)<.19&&b<1.08)return false
+ if(a>2.4&&a<lattice[0]&&b<(a>6.85&&a<13.05?3.5:barFront+.27))return false
+ if(a>13&&a<lattice[1]+.3&&b<lattice[2]+.28)return false
+ if(Math.abs(a-screenA)<.35&&b>screenB-.3)return false
+ if(a<screenA&&b>privateB-.32)return false
+ for(const [t,list] of tableRows)if(Math.abs(a-t)<.98&&b>list.at(-1)-.75&&b<list[0]+.75)return false
+ for(const t of roundTables)if(Math.hypot(a-t[0],b-t[1])<.92)return false
+ if(Math.hypot(a-booth[0],b-booth[1])<booth[2]+.18)return false
+ for(const t of waiting)if(Math.hypot(a-t[0],b-t[1])<.46)return false
  return BASE
 }
 export function level(x,z,eye){
@@ -113,13 +166,13 @@ export function level(x,z,eye){
  if(v<-53.4||v>21.9||Math.abs(u)>14)return
  const foot=eye-1.67
  let found
- for(const f of [upper,entry,first,turn,second,lobby,third_,back,hall,out,shop]){
+ for(const f of [upper,entry,first,turn,second,lobby,third_,back,hall,out,shop,dining]){
   const y=f(u,v)
   if(!Number.isFinite(y)||!near(y,foot))continue
   if(found===undefined||Math.abs(y-foot)<Math.abs(found-foot))found=y
  }
  if(found!==undefined)return found
- if(foot<2.3&&closed.some(p=>inside(u,v,p)))return false
+ if(foot<2.3&&(inside(u,v,passage)||closed.some(p=>inside(u,v,p))))return false
  const wall=v<-4?11.7+(v+4)*.081:12.5
  // 上階では広場と外殻の内側、地上では来場者域の壁・什器を塞ぐ。階段下の外部は既存判定へ渡す。
  if(foot>2.3)return v<14.9&&Math.abs(u)<wall?false:undefined

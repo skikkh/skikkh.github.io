@@ -1,4 +1,4 @@
-import {FLOOR,stands,standAxes,screenPanel} from './hall-p22-plan.js'
+import {FLOOR,stands,standAxes,screenPanel,shelves,shelfStock,shopVent,counter,tubes} from './hall-p22-plan.js'
 import {seeded} from './hall-p22-form.js'
 // ③ 金属管と二色性の色板を積んだ展示台。位置と列数は平面図、段と色は会期写真。
 // 台の上の物は写真で形が分かったものを置き、どの台に載るかは未確認。
@@ -119,4 +119,60 @@ function contents(b,prints,{index,at,deck,w,l,turn}){
     b.use([1.25,.05,.17],4,3);for(const s of [-1,1]){b.poly([at(.13,deck+.012,o[1]+.02*s),at(.02,deck+.012,o[1]+.19*s),at(.02,deck+.36,o[1]+.19*s),at(.13,deck+.36,o[1]+.02*s)]);b.box(at(.075,deck+.375,o[1]+.105*s),[.07,.010,.085],turn+.55*s)}
     b.use([.72,.74,.78],4,3);line([[.13,deck+.01,o[1]],[.13,deck+.41,o[1]]],.014,10);for(const y of [.08,.19,.30])line([[.02,deck+y,o[1]+.19],[-.03,deck+y,o[1]+.23]],.011,8)
   }
+}
+
+// 売店。11本の柱に円い棚を通し、上に白い球の灯を載せる。棚の高さと品は写真で見えた5本が実測、残りは推定。
+// 品は形と色だけを置き、銘柄・値札・絵柄は写真で読めないため付けない。
+export function shopFittings(b,mobile){
+  const rnd=seeded(41),white=[.95,.935,.88],kraft=[.80,.66,.40],red=[.70,.065,.075],entry=tubes.shop.a,{abs,sqrt,atan2,hypot}=Math
+  shelves.forEach(([u,v],index)=>{
+    // 品は戸口へ向けて並べる。x は戸口から見た右、z は手前
+    const l=hypot(entry[0]-u,entry[1]-v),f=[(entry[0]-u)/l,(entry[1]-v)/l],s=[f[1],-f[0]],turn=atan2(s[1],s[0])
+    const at=(x,z)=>[u+s[0]*x+f[0]*z,v+s[1]*x+f[1]*z],box=(x,y,z,h,color,a=0)=>{const p=at(x,z);b.use(color,0,5);b.box([p[0],y+h[1],p[1]],h,turn+a)}
+    const round=(x,z,y,color,profile,sides=mobile?7:11)=>{const p=at(x,z);b.use(color,0,5);b.lathe(p[0],p[1],profile.map(([r,h])=>[r,y+h]),sides)}
+    b.use(white,4,5);b.lathe(u,v,[[.034,FLOOR],[.034,FLOOR+.014],[.0185,FLOOR+.016],[.0185,2.21]],mobile?8:12)
+    b.use([1,.97,.88],25,5);b.ball([u,2.30,v],.098,mobile?16:26)
+    const bottle=(x,z,y,dark)=>{
+      round(x,z,y,dark?[.045,.060,.035]:[.66,.085,.12],[[.036,0],[.0375,.012],[.0375,.155],[.031,.182],[.0135,.212],[.0135,.226]])
+      round(x,z,y,dark?[.52,.40,.16]:[.60,.055,.09],[[.0148,.214],[.0148,.284],[0,.285]],mobile?6:8);round(x,z,y,[.93,.91,.86],[[.0382,.050],[.0382,.118]])
+    }
+    // 小さな牛の置物。4本脚・胴・頭だけの簡単な形に斑を付ける
+    const cow=(x,z,y,a,k,dark)=>{
+      const p=at(x,z),q=turn+a,c=Math.cos(q),e=sin(q),g=(i,h,j,half,color)=>{b.use(color,0,5);b.box([p[0]+(i*c-j*e)*k,y+h*k,p[1]+(i*e+j*c)*k],half.map(o=>o*k),q)},pale=[.93,.91,.87],spot=dark?[.05,.045,.05]:[.33,.17,.09]
+      g(0,.062,0,[.050,.026,.024],pale);g(.062,.086,0,[.020,.018,.017],spot);if(!mobile){g(-.018,.070,0,[.020,.020,.0255],spot);g(.026,.058,0,[.012,.014,.0255],spot)}
+      for(const i of [-.036,.036])g(i,.018,0,[.008,.018,.021],pale)
+    }
+    // 透明な袋に入った小物の山。色の異なる小片を重ねる
+    const heap=(y,q,count,colors)=>{for(let i=0;i<count;i++){const a=i*2.39996,r=q*.80*sqrt((i+.5)/count),p=[u+r*cos(a),v+r*sin(a)],h=.020+.018*rnd(),up=.052*(1-r/q)*(i%3);b.use(colors[i%colors.length],0,5);b.box([p[0],y+up+h,p[1]],[.026+.012*rnd(),h,.017+.010*rnd()],a*1.7)}}
+    shelfStock[index].forEach(([top,q,kind],level)=>{
+      // 天板と、薄い下面の縁
+      b.use(white,0,5);b.lathe(u,v,[[0,top-.026],[q-.004,top-.026],[q,top-.022],[q,top-.003],[q-.003,top],[0,top]],mobile?20:32);b.use(white,4,5);b.lathe(u,v,[[.034,top-.060],[.034,top-.026]],8)
+      const row=(count,gap,z=.09)=>Array.from({length:count},(_,i)=>[(i-(count-1)/2)*gap,z*(1-.18*abs(i-(count-1)/2))])
+      if(kind==='white')for(const [x,z] of row(4,.125))bottle(x,z,top,true)
+      else if(kind==='wine'){for(const [i,[x,z]] of row(4,.118).entries())bottle(x,z,top,i<2);bottle(.06,-.12,top,false)}
+      else if(kind==='rose')for(const [x,z] of row(2,.150,.07))bottle(x,z,top,false)
+      else if(kind==='kraft')for(const s of [-1,1]){box(s*.092,top,.05,[.084,.070,.062],kraft,s*.05);box(s*.092,top+.1402,.05,[.018,.0012,.064],[.66,.52,.29],s*.05)}
+      else if(kind==='cup')for(const [x,z] of [...row(4,.115,.12),[-.08,-.12],[.09,-.10]]){round(x,z,top,[.94,.92,.87],[[.038,0],[.041,.006],[.041,.098],[.036,.099],[.034,.085],[0,.084]]);round(x,z,top,red,[[.0415,.030],[.0415,.066]])}
+      else if(kind==='red'){
+        // 赤い小箱の積み重ね、赤い円錐、立てた絵札2枚
+        box(-.155,top,.07,[.050,.050,.045],red,.1);box(-.150,top+.1,.07,[.032,.028,.030],[.62,.05,.07],-.2);box(-.055,top,.09,[.052,.043,.040],[.75,.09,.09],.05)
+        round(.085,.08,top,red,[[.068,0],[.070,.012],[.008,.192],[0,.195]],mobile?9:16)
+        for(const [x,a] of [[-.02,.16],[.185,-.18]]){box(x,top,-.05,[.080,.088,.004],[.93,.86,.76],a);box(x-.03,top+.05,-.044,[.016,.040,.004],red,a);box(x+.034,top+.03,-.044,[.012,.026,.004],[.62,.46,.30],a)}
+      }else if(kind==='album'){box(.0,top,.02,[.112,.104,.010],[.72,.78,.66],.06);box(.005,top+.018,.033,[.088,.050,.003],[.90,.86,.80],.06);box(.02,top+.03,.037,[.040,.022,.002],[.72,.30,.30],.06);box(-.13,top,.05,[.055,.014,.050],[.86,.80,.62],.3)}
+      else if(kind==='card'){box(-.13,top,.07,[.040,.040,.034],[.92,.90,.86],.2);for(const [x,z,a,c] of [[.0,.0,.1,[.88,.72,.66]],[.115,.05,-.25,[.80,.83,.78]]]){box(x,top,z,[.070,.076,.005],[.93,.91,.86],a);box(x,top+.020,z+.006,[.050,.040,.003],c,a)}}
+      else if(kind==='crate'){box(-.09,top,.04,[.095,.060,.075],kraft,.08);box(-.09,top+.121,.04,[.080,.010,.060],[.90,.84,.72],.08);box(.125,top,.03,[.070,.078,.060],[.70,.54,.33],-.12)}
+      else if(kind==='stripe'){for(let i=0;i<3;i++){const x=-.15+i*.125;box(x,top,.06,[.055,.082,.045],[.93,.91,.86],.04*i);for(let k=0;k<4;k++)box(x,top+.022+k*.036,.107,[.044,.007,.002],i===1?red:[.12,.11,.12],.04*i)}box(.21,top,.02,[.036,.050,.050],red,.2)}
+      else if(kind==='cow'){const c=level>1?6:9;for(let i=0;i<c;i++){const a=2*PI*i/c+.3,r=q*(i%3===2?.32:.66);cow(r*sin(a),r*cos(a),top,a*1.3,level>1?1.05:.92,(i+index)%2===0)}if(level<2)heap(top,q*.62,mobile?6:12,[[.90,.88,.86],[.78,.77,.76]])}
+      else if(kind==='pack')heap(top,q,mobile?20:44,[[.36,.17,.10],[.88,.80,.76],[.70,.32,.32],[.93,.91,.88],[.30,.14,.09],[.80,.62,.46]])
+    })
+  })
+  // 会計台。角の丸い白い台
+  const {a,b:e,r}=counter,l=hypot(e[0]-a[0],e[1]-a[1]),d=[(e[0]-a[0])/l,(e[1]-a[1])/l],w=[-d[1],d[0]],o=[]
+  for(const [p,q0] of [[a,PI/2],[e,-PI/2]])for(let i=0;i<=10;i++){const q=q0+PI*i/10,m=[d[0]*cos(q)+w[0]*sin(q),d[1]*cos(q)+w[1]*sin(q)];o.push([p[0]+r*m[0],p[1]+r*m[1],...m])}
+  const edge=(from,to,k)=>b.sheet(o.length,1,(i,j)=>{const q=o[Math.round(i*o.length)%o.length];return [[q[0]-q[2]*k,from+(to-from)*j,q[1]-q[3]*k],[q[2],0,q[3]]]})
+  b.use([.55,.53,.49],0,5);edge(FLOOR,.13,.035);b.use(white,0,5);edge(.13,.95,0);edge(.955,.985,-.012);b.poly(o.map(q=>[q[0]+q[2]*.012,.985,q[1]+q[3]*.012]).reverse(),[0,1,0])
+  // 床の吸気口。細い桟を並べた長方形
+  const [p0,p1,p2,p3]=shopVent,y=FLOOR+.003,mixed=(i,j)=>[0,1].map(k=>(p0[k]*(1-j)+p1[k]*j)*(1-i)+(p3[k]*(1-j)+p2[k]*j)*i)
+  const strip=(i0,i1,j0,j1,h)=>b.poly([mixed(i0,j0),mixed(i0,j1),mixed(i1,j1),mixed(i1,j0)].map(q=>[q[0],h,q[1]]),[0,1,0])
+  b.use([.62,.57,.47],0,5);strip(0,1,0,1,y);b.use([.09,.085,.08],0,5);for(let j=0;j<4;j++)strip(.025,.975,.10+.215*j,.24+.215*j,y+.0015)
 }

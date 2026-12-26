@@ -9,6 +9,14 @@ export const room={
  ceiling:4.95,plinth:.22,rail:2.42,top:4.45,
  entry:[-8.3,-5.3],leave:[-25.3,-22.3],door:2.35,pass:[4.3,6.4],passTop:2.84
 }
+// 売店と喫茶。玄関の凹みは既存モデル、店内は会期中の写真5枚の撮影位置を逆算して求めた。
+export const shop={
+ west:-5.6,east:-.12,back:-39.3,door:-35.09,bar:-32.14,rear:-30.12,inner:-3.42,floor:.012,
+ porch:{front:-5.71,back:-3.555,north:-34.97,south:-32.26,top:2.45},
+ low:2.86,high:3.25,step:-3.5,cafe:2.62,
+ niche:{a:-5.25,b:-1.6,top:2.58,r:.5},arch:{a:-38.7,b:-37.77,top:2.5,r:.465},
+ counter:{u:-2.05,d:-38.05,half:.72,r:.48},panel:{u:-3.33,y:1.77,r:.85}
+}
 const f=n=>{const s=String(+n.toFixed(6)),t=/[.e]/.test(s)?s:s+'.';return n<0?`(${t})`:t}
 const rect=([x,y,w,h])=>`vec4(${[x/board,1-(y+h)/board,w/board,h/board].map(f).join(',')})`
 const common=`
@@ -162,6 +170,59 @@ const shows=`
  }
  vec3 dark15(vec3 q){return vec3(.013,.014,.022)+tone15()*glow15()*.045*exp(-(${f(room.glass)}-q.x)*.2)+(1.-glow15())*vec3(.012,.018,.075);}
 `
+const store=`
+ // 赤い塗り壁。玄関は外光と軒灯、店内は天井の灯で照らす。
+ float lamp15(vec2 at,vec2 pitch,float up){vec2 r=(fract(at/pitch+.5)-.5)*pitch;return 1./(1.+1.7*(dot(r,r)+up*up));}
+ vec3 light15(vec3 q,vec3 N,float e){
+   if(q.x<-5.7){
+     float lit=max(0.,dot(N,turn15(sun)));
+     return mix((.70+.46*lit*(1.-.35*dusk))*vec3(1.,.985,.96),vec3(.30,.29,.29),e);
+   }
+   if(q.x<${f(shop.porch.back+.02)}&&q.z>${f(shop.porch.north-.02)}&&q.z<${f(shop.porch.south+.02)}){
+     float t=smoothstep(-3.4,-5.9,q.x),h=clamp(q.y/2.45,0.,1.);
+     vec3 day=(.74+.24*t+.10*(1.-h)*max(0.,.6-N.y))*vec3(1.,.985,.97);
+     float down=lamp15(vec2(q.x+4.2,q.z+33.62),vec2(9.,.93),2.45-q.y);
+     return mix(day,vec3(.25),e)+down*mix(.18,.84,e)*vec3(1.,.93,.83);
+   }
+   float top=q.z<${f(shop.door)}?(q.x<${f(shop.step)}?${f(shop.low)}:${f(shop.high)}):${f(shop.cafe)};
+   float a=lamp15(q.xz+vec2(.42,.35),vec2(1.36,1.28),max(.62,top-q.y));
+   return (.56+.74*a+.10*max(0.,N.y))*vec3(1.,.955,.90);
+ }
+ // 壁龕の縁までの距離。内側が正。
+ float arch15(vec2 p,float half0,float top,float r){
+   vec2 q=vec2(abs(p.x)-(half0-r),p.y-(top-r));
+   return r-length(max(q,0.))-min(max(q.x,q.y),0.);
+ }
+ vec3 slate15(vec2 p,float edge){
+   vec2 a=p*vec2(1.25,1.9);a+=.7*vec2(noise15(p*1.7+3.),noise15(p*1.3+11.));
+   float n=cloud15(a*1.5),m=cloud15((a+vec2(.035,.06))*1.5);
+   // 割れ肌の段と、上からの灯が作る陰影。
+   float ledge=smoothstep(.47,.50,n)-smoothstep(.47,.50,m)+.6*(smoothstep(.60,.62,n)-smoothstep(.60,.62,m));
+   vec3 col=mix(vec3(.40,.345,.318),vec3(.63,.555,.515),smoothstep(.28,.72,n));
+   col*=.92+1.7*(n-m)+.20*ledge+.13*(noise15(p*46.)-.5);
+   float x=fract((p.x+3.93)/.96)*.96;
+   col*=1.-.82*max(line15(x-.004,.004),line15(x-.39,.004));
+   return col*(.60+.80*exp(-edge*4.6))+vec3(1.,.97,.90)*.62*exp(-edge*34.);
+ }
+ // 喫茶の奥。ヘアラインの金属板に、弧の灯と波打つ光が映る。
+ vec3 sheet15(vec2 p){
+   float hair=noise15(vec2(p.x*3.,p.y*420.))*.5+noise15(vec2(p.x*9.,p.y*190.))*.5;
+   float h=smoothstep(1.1,2.6,p.y);
+   vec3 col=mix(vec3(.56,.22,.32),vec3(.50,.33,.41),h);
+   col=mix(col,vec3(.73,.33,.50),.6*exp(-pow((p.y-1.56-.05*sin(p.x*2.1))/.17,2.)));
+   col=mix(col,vec3(.40,.05,.08),.65*exp(-pow((p.y-2.05)/.17,2.)));
+   col*=.88+.24*hair;
+   for(int i=0;i<4;i++){
+     float j=float(i),y=2.31+.052*j+.030*sin(p.x*(2.2+.35*j)+j*1.9)+.012*sin(p.x*5.3+j);
+     float w=max(fwidth(p.y),.0022);
+     col+=vec3(1.,.93,.78)*(exp(-pow((p.y-y)/(w*1.4),2.))*.62+.12*exp(-abs(p.y-y)*48.))*smoothstep(-2.75,-3.2,p.x);
+   }
+   vec2 c=p-vec2(${f(shop.panel.u)},${f(shop.panel.y)});
+   float edge=${f(shop.panel.r)}-(c.x>0.?(c.y>0.?length(c):c.x):max(0.,c.y));
+   if(c.x>-.02)col+=vec3(.86,.90,1.)*(.95*exp(-max(0.,edge)*38.)+.33*exp(-max(0.,edge)*6.));
+   return col*(1.-.35*line15(fract((p.x+4.18)/1.22+.5)-.5,.0012));
+ }
+`
 const main=`
  vec3 metal15(vec3 N,vec3 V,vec3 base,float e){
    vec3 r=reflect(-V,N);
@@ -301,6 +362,49 @@ const main=`
     // 磨き仕上げのわずかな曇りで、映り込みは少し灰に寄る。
     seen=mix(seen,vec3(dot(seen,vec3(.3,.55,.15))),.38);
     col=base*seen*.92*(1.-.5*seam)+.05;
+  }else if(k==34.){
+    // 塗り壁の細かい凹凸。
+    float skin=noise15(face*92.)*(1.-smoothstep(.25,1.1,length(fwidth(face*92.))));
+    col=base*light15(Q,N,e)*(.93+.08*grit.g+.07*skin);
+  }else if(k==35.){
+    float north=step(.65,abs(N.z));
+    vec2 p=vec2(mix(Q.z,Q.x,north),Q.y);
+    float edge=north>.5?arch15(vec2(p.x-${f((shop.niche.a+shop.niche.b)/2)},p.y),${f((shop.niche.b-shop.niche.a)/2)},${f(shop.niche.top)},${f(shop.niche.r)})
+      :arch15(vec2(p.x-${f((shop.arch.a+shop.arch.b)/2)},p.y),${f((shop.arch.b-shop.arch.a)/2)},${f(shop.arch.top)},${f(shop.arch.r)});
+    col=slate15(p,max(0.,edge));
+  }else if(k==36.){
+    col=sheet15(Q.xy);
+  }else if(k==37.){
+    // 印刷物。地の色ごと文字の画像から読み、外形の外は抜く。
+    vec4 ink=texture2D(s15Print,panel);
+    if(ink.a<.5)discard;
+    col=ink.rgb/max(.5,ink.a)*base*min(vec3(1.),light15(Q,N,e)*1.22);
+  }else if(k==38.){
+    // 磨いた金属の切文字。向かいの赤い壁と外の明るさを映す。
+    if(texture2D(s15Print,panel).a<.42)discard;
+    float band=smoothstep(.10,.36,noise15(Q.zy*vec2(5.3,1.7)+V.xz*2.3+5.));
+    col=mix(vec3(.47,.045,.06),vec3(.90,.87,.84),band)*mix(1.,.55,e);
+  }else if(k==39.){
+    // 銅色の腰板。縦の細かい磨き目。
+    float hair=noise15(vec2((Q.x+Q.z)*420.,Q.y*3.))*(1.-smoothstep(.3,1.3,length(fwidth(Q.xz*420.))));
+    float glow=pow(max(0.,1.-abs(dot(N,V))),2.);
+    vec3 r=reflect(-V,N);
+    // 向かいの赤い壁と明るい床が、ぼやけて縦に映る。
+    float soft=smoothstep(.25,.75,noise15(vec2(r.x*3.1+Q.x*1.3,2.)+r.z));
+    col=base*light15(Q,N,e)*(.80+.28*soft+.07*(hair-.5))+(glow+.22*soft)*vec3(.21,.075,.085)*(.55+.45*smoothstep(.1,.8,Q.y));
+  }else if(k==40.){
+    // 店内の床。0.6m角の石目タイル。
+    vec2 tile=floor(Q.xz/.6),at=fract(Q.xz/.6);
+    float n=cloud15(Q.xz*1.9+tile*3.7),joint=max(line15(min(at.x,1.-at.x)*.6,.0014),line15(min(at.y,1.-at.y)*.6,.0014));
+    col=mix(vec3(.49,.44,.42),vec3(.70,.645,.61),n)*(.95+.08*hash15(tile))*light15(Q,N,e)*(1.-.32*joint)*(.95+.1*grit.g);
+    col+=vec3(.11,.012,.018)*pow(1.-max(0.,V.y),3.);
+  }else if(k==41.){
+    // 店内の品と設え。
+    col=base*light15(Q,N,e)*(.80+.24*abs(N.y)+.05*abs(N.x));
+  }else if(k==42.){
+    // 冷蔵の陳列台。青白い灯に、横に渡した針金の棚が浮く。
+    float wire=line15(fract(panel.y*3.)-.5,.03),post=line15(fract(panel.x*22.)-.5,.05);
+    col=vec3(.012,.022,.034)+vec3(.07,.22,.34)*pow(panel.y,2.)+vec3(.42,.50,.54)*(wire+.35*post*step(.30,fract(panel.y*3.))*step(fract(panel.y*3.),.52));
   }
   gl_FragColor=vec4(haze(col,P),1.);
  }`
@@ -330,6 +434,10 @@ const glass=`
     vec4 ink=texture2D(s15Print,panel);
     float soft=ink.a;for(int i=0;i<6;i++){float a=float(i)*1.0472;soft+=texture2D(s15Print,panel+vec2(cos(a),sin(a))*.0032).a;}
     col=vec3(.05,.055,.06);alpha=soft*.040;
+  }else if(k==34.){
+    // 店内の硝子棚。空は映らず、小口だけが濃い。
+    alpha=.17+.42*edge;
+    col=paint.rgb/255.*(1.+.55*edge);
   }else{
     alpha=.10+.48*edge;
     col=mix(paint.rgb/255.,col,.45+.5*edge);
@@ -348,7 +456,7 @@ const vertex=`
  }`
 export function finishes(light,letters,etched){
  const uniforms={...light.uniforms,s15Print:{value:letters},s15Etch:{value:etched}}
- const solid=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:air+common+shows+main,side:T.DoubleSide})
+ const solid=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:air+common+shows+store+main,side:T.DoubleSide})
  const clear=new T.ShaderMaterial({uniforms,vertexShader:vertex,fragmentShader:air+common+shows+glass,side:T.DoubleSide,transparent:true,depthWrite:false})
  clear.forceSinglePass=true
  return {solid,clear}

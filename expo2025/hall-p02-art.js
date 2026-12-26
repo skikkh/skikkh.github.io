@@ -10,7 +10,8 @@ export const sheet={
  aik:[552,1576,300,110],kapten:[552,1690,300,86],tiffin:[552,1780,300,56],barber:[856,1576,300,96],order:[856,1676,180,60],exit:[1040,1676,60,60],
  card:[856,1740,120,60],card2:[980,1740,120,60],welcome:[1160,1576,200,260],red:[1364,1576,200,170],leaf:[1364,1750,200,86],design:[1568,1576,190,110],flag:[1762,1576,180,110],
  door:[1160,1840,150,200],window:[1314,1840,150,200],tile:[1468,1840,200,200],floor:[1672,1840,200,200],cloth:[1876,1840,168,200],
- waves:[0,1840,1000,204],plaque:[1004,1840,152,90],region:[1004,1934,152,106],screen:[1568,1690,374,146]
+ waves:[0,1840,1000,204],plaque:[1004,1840,152,90],region:[1004,1934,152,106],screen:[1568,1690,374,146],
+ pillars:[1404,884,640,136],guide:[1404,1022,640,52],stamp:[1946,1576,98,120],egress:[1946,1700,98,44]
 }
 export function artwork(small){
  const board=document.createElement('canvas'),full=2048
@@ -348,6 +349,23 @@ export function artwork(small){
  part('plaque',(w,h)=>{rect(0,0,w,h,'#ece3cf');c.beginPath();c.moveTo(8,20);c.quadraticCurveTo(26,45,8,70);c.quadraticCurveTo(40,84,76,68);c.quadraticCurveTo(112,84,144,70);c.quadraticCurveTo(126,45,144,20);c.quadraticCurveTo(112,6,76,22);c.quadraticCurveTo(40,6,8,20);c.fillStyle='#37603f';c.fill();rect(28,30,96,30,'#c99a4a');for(let i=0;i<7;i++)disc(36+i*13.4,45,5,'#7a4a20',8)})
  part('region',(w,h)=>{rect(0,0,w,h,'#ef7f6a');poly([[20,20],[52,14],[60,38],[44,60],[24,50]],'#7fb6dc');poly([[30,28],[46,24],[50,40],[36,48]],'#c9372f');rows(72,18,6,68,7,'rgba(90,26,20,.75)');for(let i=0;i<3;i++){disc(24+i*42,82,12,['#d9b44a','#5f9a48','#b5532e'][i],9)}})
  part('screen',(w,h)=>{slope(0,0,w,h,[[0,'#f3f6fa'],[1,'#c9d9ea']]);rect(12,12,60,30,'#2a63a8');rows(86,18,4,250,8,'rgba(40,60,96,.75)',4);for(let i=0;i<5;i++){rect(14+i*71,62,62,66,['#d9e6f2','#e8efe0','#f3e6d2','#dfe0ef','#e4f0ee'][i]);rows(20+i*71,72,5,50,9,'rgba(40,60,96,.6)',3.4)}})
+ // 湾曲壁の解説。施工写真1では文が判読できないため、段組と挿絵の色だけを写す。人物は描かない。
+ part('pillars',(w,h)=>{
+  rect(0,0,w,h,'#3b3350');rows(4,8,7,142,6,'rgba(244,243,250,.8)',2.4);rows(4,58,2,142,6,'rgba(244,243,250,.7)',2.2);rows(4,82,6,142,8,'rgba(232,230,242,.6)',2);rect(158,6,1.6,124,'rgba(240,240,248,.75)')
+  for(let i=0;i<4;i++){
+   const x=172+i*118,y=6,a=110,q=68;c.save();c.beginPath();c.roundRect?c.roundRect(x,y,a,q,7):c.rect(x,y,a,q);c.clip();c.translate(x,y)
+   if(i===0){slope(0,0,a,q,[[0,'#f0ece6'],[1,'#d8cfc4']]);rect(0,0,30,q,'#c9d5da');rect(8,48,a,20,'#e6cf9f');poly([[58,34],[80,34],[84,50],[54,50]],'#2b3040');rect(88,14,22,34,'#b9a79b')}
+   if(i===1){rect(0,0,a,q,'#2a2c3b');rect(30,4,48,34,'#8d8b9d');disc(56,46,22,'#7fa7dc',9);poly([[0,24],[22,30],[30,q],[0,q]],'#191b26');poly([[80,28],[a,22],[a,q],[74,q]],'#161823')}
+   if(i===2){slope(0,0,a,q,[[0,'#dfe9ec'],[.4,'#bcd3c2'],[1,'#86a45c']]);for(let k=0;k<9;k++)rect(12+k*10,10+(k*7)%9,7,20,'#c2ccd1');foliage(0,26,a,16,['#4d7a35','#6f9a45','#3c6430'],50);poly([[8,q],[34,40],[78,40],[102,q]],'#6f8fb8');for(let k=1;k<5;k++)line([[8+k*19,q],[34+k*9,40]],'rgba(230,240,250,.6)',1)}
+   if(i===3){slope(0,0,a,q,[[0,'#e9f1f5'],[1,'#c9d8e0']]);rect(40,8,44,26,'#a9cfe4');rect(10,46,90,10,'#f5f7f7');for(let k=0;k<5;k++)rect(20+k*16,36,6,12,['#d9dfe6','#7fb6d2','#e6e2d8'][k%3])}
+   c.restore();rows(x,80,i%3?2:1,a*.86,6,'rgba(255,255,255,.92)',3.4);rows(x,i%3?93:87,3,a,5,'rgba(236,234,244,.6)',1.9);rows(x,114,1,a*.5,5,'rgba(255,255,255,.88)',3.2);rows(x,121,2,a*.9,5,'rgba(236,234,244,.55)',1.8)
+  }
+ })
+ // 2階の踊り場の案内図に付く札。番号・名称は会期写真で読めた文字、下の説明文は濃淡だけ。
+ part('guide',(w,h)=>{for(const [i,[n,en,ja,f]] of [['1','Cultural Hall','文化ホール','#b5333a'],['2','Passage of Progress','進歩の回廊','#d8772c'],['3','Progress Hall','プログレスホール','#3c74c4'],['4','Tree of Harmony','調和の樹','#b5333a'],['5','Sustainability Hall','サスティナビリティホール','#d8772c'],['6','Hall of Fame','ホール・オブ・フェーム','#3c74c4']].entries()){const x=i*106.6;rect(x,0,106,h,'#f3f1ea');rect(x,0,23,h,f);text(n,x+11.5,35,25,'#17171a',800,undefined,'center');text(en,x+26,12,9.6,'#1d1d20',700,undefined,'left',78);text(ja,x+26,22,7.6,'#1d1d20',600,undefined,'left',78);rows(x+26,27,5,76,4.6,'rgba(40,40,44,.55)',1.5)}})
+ part('egress',(w,h)=>{rect(0,0,w,h,'#f3f1ea');text('EXIT',w/2,31,25,'#1d1d20',800,undefined,'center')})
+ // 押印台の札。会期写真で読めた館番号と館名だけ。催事の図柄とロゴは入れない。
+ part('stamp',(w,h)=>{rect(0,0,w,h,'#f6f5f1');poly([[0,0],[26,0],[0,30]],'#c8323c');poly([[w,h],[w-30,h],[w,h-34]],'#2f62ad');rect(11,30,76,42,'#1f7d62');text('P02',49,43,12,'#fff',800,undefined,'center');text('マレーシア館',49,57,11,'#fff',700,undefined,'center',70);text('Malaysia Pavilion',49,67,7.4,'#fff',500,undefined,'center',70)})
  const map=new T.CanvasTexture(board)
  map.anisotropy=4;map.wrapS=map.wrapT=T.ClampToEdgeWrapping
  return map

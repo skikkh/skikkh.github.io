@@ -2,6 +2,7 @@
 // 版下は 赤=文字色 緑=桃色の面 青=黒い線。縁の色がにじまないよう色は頂点側で決める。
 import * as T from './lib/three.module.min.js'
 const ja='"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif',en='"Avenir Next","Montserrat","Helvetica Neue",Arial,sans-serif'
+const mincho='"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif',roman='"Times New Roman","Noto Serif",serif',sans='"Helvetica Neue","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
 const R='#f00',G='#0f0',B='#00f',K='#000',pi=Math.PI
 
 const texts={
@@ -50,6 +51,13 @@ const texts={
  未来文:[['オーストリアは法治国家主義と多国間協調主義','を信じており、正義と平和のために尽力していま','す。私たちは、国連が掲げる「持続可能な開発のた','めの2030アジェンダ」と17の「持続可能な開発目標','（SDGs）」の実施に対して支持を表明しています。','オーストリアは、SDGsの実施において世界トップ','10に入っており（2024年度SDGs達成度ランキン','グ）、これは各方面において友好的な協力関係が','築けていることを示しています。私たちは世界の未','来と社会のために尽力するだけの価値があると信','じています。','','皆さまにとって、世界の未来のために特に重要な','ことは何ですか？テーマを選択し、私たちが共有す','る未来の構図にメロディーを流してください。'],18,400,ja],
  未来文独:[['In Österreich glauben wir an Rechts-','staatlichkeit sowie Multilateralismus und','arbeiten für Gerechtigkeit und Frieden.','Wir bekennen uns zur Umsetzung der','Agenda 2030 der Vereinten Nationen','mit ihren 17 nachhaltigen Entwicklungs-','zielen (SDGs). Österreich ist bei der','Umsetzung der SDGs unter den Top-10-','Nationen (2024 SDG Index Ranking), was','unter anderem auf eine erfolgreiche','partnerschaftliche Zusammenarbeit auf','allen Ebenen zurückzuführen ist. Wir sind','überzeugt: Es lohnt sich, sich gemeinsam','für die Welt von morgen und ihre Gesell-','schaft zu engagieren.','','Aber was ist Ihnen besonders wichtig','für die Welt von morgen? Wählen Sie','Ihr Thema und lassen Sie Ihre Melodie','einfließen in die Komposition unserer','gemeinsamen Zukunft.'],16,400,en],
  M名:[['LISE MEITNER'],44,900,en],
+ // 3階の飲食。品書きは入口の立て札で読めた行だけ。猪口の印章や細目は濃淡で示す。
+ 獺祭:[['獺','祭'],96,700,mincho],獺祭英:[['DASSAI'],44,500,roman],純米:[['純','米','大','吟','醸'],30,700,mincho],旭酒造:[['旭','酒','造','株','式','會','社'],22,500,mincho],
+ 品書題:[['Flavors of Austria'],58,700,'"Snell Roundhand","Brush Script MT","Segoe Script",cursive',1],
+ 品書:[['Restaurant of the Austria Pavilion EXPO 2025 Osaka','EXPO 2025 大阪 オーストリア館 レストラン','','Coffee&Cake from 10:00','コーヒーとケーキ10時より','LUNCH from 11:00 - 14:00 (L.O. 13:30)','ランチ11時～14時（ラストオーダー 13時30分）','','CLOSED 14:00 – 16:00','準備中 14時～16時','','DINNER from 16:00 - 20:00 (L.O. 19:30)','ディナー 16時～20時（ラストオーダー 19時30分）'],21,600,sans],
+ 品書下:[['Follow us on Instagram and discover the taste of Austria at','Expo 2025 Osaka.','','つながりましょう。','インスタグラムで「Flavors of Austria」をフォローして、','2025年大阪万博でオーストリアの味を発見しよう！'],17,600,sans],
+ 品書結:[['Let’s connect'],32,600,'"Snell Roundhand","Brush Script MT","Segoe Script",cursive',1],
+ 体験:[['HOW TO EXPERIENCE'],24,900,en],
  音楽:[['音楽'],104,700,ja],Music:[['Music'],104,900,en],
  ファルコ:[['ファルコ','Falco'],26,600,ja],モーツァルト:[['ヴォルフガング・アマデウス','モーツァルト','Wolfgang Amadeus','Mozart'],26,600,ja],佐渡:[['佐渡　裕','Yutaka Sado'],26,600,ja],
  人工知能:[['人工知能','テクノロジー','ARTIFICIAL','INTELLIGENCE','TECHNOLOGY'],34,800,ja,0,1],
