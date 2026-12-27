@@ -6,8 +6,8 @@ export function returnView(){
   const display=u.searchParams.get('lite')==='1'?'lite':u.searchParams.get('gl')==='1'?'gl':'auto'
   u.searchParams.delete('lite')
   let prior=null,restoring=null,last='',updated=-Infinity,stamp=-Infinity,leaving=false,retry=false
-  let tab=null,backup=-Infinity,pendingBackup=false,latest=null
-  let switchTo='',lastLandingBackup=-Infinity
+  let tab=null,backup=-Infinity,pendingBackup='',latest=null
+  let switchTo='',lastLandingBackup=-Infinity,lastFailure=-Infinity
   try{tab=history.state?.expoTab}catch{}
   function forget(){
     try{sessionStorage.removeItem(key)}catch{}
@@ -18,24 +18,32 @@ export function returnView(){
         history.replaceState(state,'')
       }
     }catch{}
-    backup=-Infinity;pendingBackup=false;latest=null
+    backup=lastFailure=-Infinity;pendingBackup='';latest=null
   }
   // セッション用の保存とは独立して、同じ履歴項目に小さな控えを置く。
   // 通常の履歴更新は2秒に1回。セッションに書き込めないときは着地も1秒に1回まで即時反映する。
-  function write(item,force,arrival=false){
+  function write(item,force,arrival=false,again=false){
     latest=item
     let kept=false
-    try{sessionStorage.setItem(key,JSON.stringify(item));kept=true}catch{}
+    if(!again)try{sessionStorage.setItem(key,JSON.stringify(item));kept=true}catch{}
+    pendingBackup=''
     try{
       const now=performance.now()
       if(!tab||history.state?.expoTab!==tab)return
       const landing=arrival&&!kept&&now-lastLandingBackup>=1000
-      pendingBackup=!force&&!landing&&now-backup<2000
-      if(pendingBackup)return
-      history.replaceState({...history.state,expoWalk:item},'')
+      if(!force&&!landing&&now-backup<2000){pendingBackup='wait';return}
+      let written=false
+      try{history.replaceState({...history.state,expoWalk:item},'');written=true}
+      catch{
+        if(!again)pendingBackup='retry'
+        // 履歴しか使えず、復帰元を含む古い控えが残るとき、初回失敗で次の移動を遅らせない。
+        const allowMove=!again&&!kept&&(backup>lastFailure||lastFailure===-Infinity&&history.state?.expoWalk?.tab===tab)
+        lastFailure=now
+        if(allowMove)return
+      }
       backup=now
       if(landing)lastLandingBackup=now
-      return true
+      return written
     }catch{}
   }
   function consider(item){
@@ -110,7 +118,7 @@ export function returnView(){
     const signature=[rate,...pose.map(n=>n.toFixed(4)),spot.index,spot.code,v.mode,clock.hour,clock.wet,clock.magic].join()
     if(signature===last&&!force&&now-updated<30000){
       // 着地後に静止しても、間引いた履歴の控えを前の地点のままにしない。
-      if(pendingBackup&&now-backup>=2000)write(latest,false)
+      if(pendingBackup&&now-Math.max(backup,lastFailure)>=2000)write(latest,false,false,pendingBackup==='retry')
       return
     }
     last=signature;updated=now

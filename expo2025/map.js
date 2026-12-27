@@ -229,7 +229,9 @@ export function atlas(w,nav,go,ui){
   const countries=all.flatMap(s=>(s.members||[]).map(m=>{
     const shared=s.members.length>1
     const name=shared?m.name.replace(/館$/,'')+(s.code==='P29'?'':'館'):s.name
-    return {...s,name,zone:shared?s.name+' 内':s.zone,alias:[s.alias,s.name,m.kana,m.en,m.full].join(' '),member:true,order:m.kana}
+    // S14 の施設別名には国名も含まれる。各国には施設の和名と英名だけを引き継ぐ。
+    const hallAlias=s.code==='S14'?'Commons D':s.alias
+    return {...s,name,zone:shared?s.name+' 内':s.zone,alias:[hallAlias,s.name,m.kana,m.en,m.full].join(' '),member:true,order:m.kana}
   })).sort((a,b)=>a.order.localeCompare(b.order,'ja'))
   const library=[...spots,...all,...countries.filter(s=>all.find(t=>t.code===s.code).members.length>1)]
   let searchIndex
@@ -425,7 +427,7 @@ export function atlas(w,nav,go,ui){
       const [x,,z]=s.mark,fs=fit()*scale
       if(Math.abs(x-cx)*fs>map.clientWidth*.39||Math.abs(z-cz)*fs>map.clientHeight*.32){cx=x;cz=z}
     }
-    focus.hidden=true
+    if(!focus.hidden)focus.hidden=true
     render()
   }
   function pick(s){
@@ -433,7 +435,12 @@ export function atlas(w,nav,go,ui){
     closeMap()
     go(s)
   }
-  const rows=new Map()
+  const rows=new Map(),tabs=document.querySelectorAll('[data-list]')
+  let listedName,listedMode,listedCode
+  function setPressed(button,on){
+    const value=String(on)
+    if(button.getAttribute('aria-pressed')!==value)button.setAttribute('aria-pressed',value)
+  }
   function rowFor(s){
     let row=rows.get(s)
     if(!row){
@@ -455,22 +462,25 @@ export function atlas(w,nav,go,ui){
       row.onfocus=()=>center(s)
       rows.set(s,row)
     }
-    const current=String(s.name===nav.spot.name&&s.mode===nav.spot.mode&&s.code===nav.spot.code)
+    const current=String(s.name===listedName&&s.mode===listedMode&&s.code===listedCode)
     if(row.getAttribute('aria-current')!==current)row.setAttribute('aria-current',current)
     return row
   }
   list.onpointerleave=()=>{if(!field.value||selected)center(null)}
   function updateList(){
-    const q=normalize(field.value.trim())
+    const q=normalize(field.value.trim()),previous=group,spot=nav.spot
     group=selected?all.filter(s=>zoneOf(s)===selected):q?search(q):groups[mode]
+    // 固定の一覧と現在地が同じなら各行の再照合を省く。検索・ゾーンは毎回別の配列になる。
+    const sameSpot=spot.name===listedName&&spot.mode===listedMode&&spot.code===listedCode
     if(!group.length){
       const p=document.createElement('p');p.textContent='該当する施設がありません。';list.replaceChildren(p)
-    }else{
+    }else if(group!==previous||!sameSpot||list.children.length!==group.length){
+      listedName=spot.name;listedMode=spot.mode;listedCode=spot.code
       const items=group.map(rowFor)
       if(list.children.length!==items.length||items.some((row,i)=>list.children[i]!==row))list.replaceChildren(...items)
     }
     list.scrollTop=0
-    for(let b of document.querySelectorAll('[data-list]'))b.setAttribute('aria-pressed',String(b.dataset.list===mode))
+    for(const b of tabs)setPressed(b,b.dataset.list===mode)
     if(q&&group.length&&!selected){
       const first=group[0]
       cx=first.mark[0];cz=first.mark[2]
@@ -492,7 +502,8 @@ export function atlas(w,nav,go,ui){
     return [x,z,t]
   }
   function reset(){
-    cx=-90;cz=-180;scale=1;highlight=null;focus.hidden=true
+    cx=-90;cz=-180;scale=1;highlight=null
+    if(!focus.hidden)focus.hidden=true
   }
   function showZone(zone){
     selected=zone;mode='all'
@@ -636,15 +647,16 @@ export function atlas(w,nav,go,ui){
   function setPaths(on){
     paths=on
     loadMaps()
-    $('#mTrails').setAttribute('aria-pressed',String(on))
-    $('#mVenue').setAttribute('aria-pressed',String(!on))
-    $('#mapKey').hidden=!on
-    $('#mapTip').hidden=on
+    setPressed($('#mTrails'),on)
+    setPressed($('#mVenue'),!on)
+    const key=$('#mapKey'),tip=$('#mapTip')
+    if(key.hidden===on)key.hidden=!on
+    if(tip.hidden!==on)tip.hidden=on
     center(null)
   }
   $('#mTrails').onclick=()=>setPaths(true)
   $('#mVenue').onclick=()=>setPaths(false)
-  for(const b of document.querySelectorAll('[data-list]'))b.onclick=()=>{
+  for(const b of tabs)b.onclick=()=>{
     selected=null;mode=b.dataset.list;field.value='';updateList()
   }
   field.oninput=()=>{
