@@ -288,47 +288,59 @@ export function fleet(group,light,limit){
  const door=part(pieces.door,'左後席・スライドドア'),pane=part(pieces.pane,'後席・ドア窓')
  const lights=part(pieces.lights,'前照灯と行灯',lamp)
  const rear=part(pieces.rear,'尾灯・制動灯',lamp),wheel=part(pieces.wheel,'前後輪',coat,4)
+ // 一緒に生成・解放する同じ姿勢の部品は、描画用の行列も共用する。
+ fixed.instanceMatrix=rear.instanceMatrix=lights.instanceMatrix=body.instanceMatrix
+ pane.instanceMatrix=door.instanceMatrix
  const shade=contacts(group)
  for(let i=0;i<limit;i++)shade(0,0,1.57,3.92,.69,0,.008,.42)
  const shadow=shade.add()
  shadow.name='車底の接地影';items.push(shadow)
  const bounds=new T.Box3(),range=new T.Sphere()
- const base=new T.Matrix4(),offset=new T.Matrix4(),world=new T.Matrix4()
+ const base=new T.Matrix4(),offset=new T.Matrix4(),world=new T.Matrix4(),flipped=new T.Matrix4()
  const tint=new T.Color(),up=v(0,1,0),left=v(),normal=v()
- let count=0
+ const slots=[]
+ let count=0,changed=false
  const place=(mesh,i,local)=>mesh.setMatrixAt(i,world.multiplyMatrices(base,local))
- function put(a,id){
-   const i=count++,color=tones[(id*7+Math.floor(id/9))%tones.length]
+ function put(a,id,path){
+   const i=count++,last=slots[i]
    bounds.expandByPoint(a.point)
+   // 停車中も扉・制動灯は独立して動く。表示順がずれた枠は別の車として更新。
+   if(last&&last.path===path&&last.id===id&&last.s===a.s&&last.door===a.door&&last.brake===a.brake)return
+   const slot=last??(slots[i]={})
+   slot.path=path;slot.id=id;slot.s=a.s;slot.door=a.door;slot.brake=a.brake
+   changed=true
    left.crossVectors(up,a.dir).normalize()
    normal.crossVectors(a.dir,left)
    base.makeBasis(left,normal,a.dir).setPosition(a.point)
-   for(const m of [body,fixed,rear,lights])m.setMatrixAt(i,base)
-   body.setColorAt(i,color)
-   door.setColorAt(i,color)
+   body.setMatrixAt(i,base)
+   body.setColorAt(i,tones[(id*7+Math.floor(id/9))%tones.length])
    rear.setColorAt(i,tint.setScalar(a.brake?1.54:.22))
    place(door,i,offset.makeTranslation(.143*Math.min(1,4*a.door),0,-.786*a.door))
-   place(pane,i,offset)
    place(shadow,i,offset.makeScale(2.41,1,4.76).setPosition(0,.009,0))
-   for(let j=0;j<4;j++){
-     const half=j<2?.7425:.735
-     offset.makeRotationX(a.s/tyre).setPosition(j%2?half:-half,tyre,j<2?front:back)
-     if(j%2===0)offset.multiply(opposite)
-     place(wheel,4*i+j,offset)
-   }
+   // 左右の回転は前後で共通。前後別のトレッドと車軸位置は元の値を使う。
+   offset.makeRotationX(a.s/tyre)
+   flipped.multiplyMatrices(offset,opposite)
+   place(wheel,4*i,flipped.setPosition(-.7425,tyre,front))
+   place(wheel,4*i+1,offset.setPosition(.7425,tyre,front))
+   place(wheel,4*i+2,flipped.setPosition(-.735,tyre,back))
+   place(wheel,4*i+3,offset.setPosition(.735,tyre,back))
  }
  function flush(){
    if(count){bounds.getBoundingSphere(range);range.radius+=3.3;bounds.makeEmpty()}
    for(const m of items){
      m.count=m===wheel?count*4:count
      m.visible=count>0
-     if(count){
-       m.boundingSphere.copy(range)
-       upload(m.instanceMatrix,m.count)
-       if(m.instanceColor)upload(m.instanceColor,m.count)
-     }
+     if(count)m.boundingSphere.copy(range)
    }
-   count=0
+   // 前回が未描画のまま表示台数が減り、再び増える場合も使用範囲を全て送る。
+   if(changed){
+     for(const m of [body,door,shadow,wheel])upload(m.instanceMatrix,m.count)
+     door.instanceColor=body.instanceColor
+     upload(body.instanceColor,count)
+     upload(rear.instanceColor,count)
+   }
+   slots.length=count
+   count=0;changed=false
  }
  // 描画が間引かれても古い更新範囲を積み上げない。車輪だけは台数の4倍。
  function upload(attr,n){

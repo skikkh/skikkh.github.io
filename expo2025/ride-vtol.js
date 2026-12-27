@@ -6,14 +6,17 @@ import {cockpit} from './ride-vtol-ui.js'
 // 歩行の視点は地上に保持する。機内の視点を地図や中断復帰用の徒歩座標にしない。
 export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build=aircraft}){
   if(signal?.aborted)return {tick:()=>false,startShow(){},active:false}
-  let phase='ground',plane,alpha=0,warning=false
+  let phase='ground',plane,alpha=0,warning=false,prompted=false
   let mode,view,craft,rig,origin,open=false,elapsed=0,away=0
   const panel=display({board,back,turn,zoom:d=>rig?.zoom(d),change,door,replay,signal})
   // 降機待ちから素材の読込完了まで、撮影側と同じ予約を参照する。
   const blocked=()=>restricted(show.active||world.pendingShow)
   const near=()=>!gallery.active&&besidePort(nav.focus)
   function prompt(){
-    if(phase==='ground'&&!signal?.aborted)panel.prompt(near(),blocked())
+    if(phase!=='ground'||signal?.aborted)return
+    const visible=near()
+    if(visible||prompted)panel.prompt(visible,blocked())
+    prompted=visible
   }
   // 「散策に戻る」と Escape はどちらも公演を解除してから徒歩視点を復元する。
   const exit=nav.exit
@@ -22,9 +25,18 @@ export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build
     prompt()
   }
   if(exit)nav.exit=exitShow
+  // 駐機中は pose が確定した行列を使う。非表示でも親からの強制更新が子まで届くため両方を切り替える。
+  function autoMatrices(enabled){
+    if(build!==aircraft)return
+    craft.root.traverse(m=>{m.matrixAutoUpdate=m.matrixWorldAutoUpdate=enabled})
+  }
+  function park(dt){
+    craft.pose(atPad(world),dt)
+    autoMatrices(false)
+  }
   function prepare(){
     away=0
-    if(craft)return
+    if(craft){autoMatrices(true);return}
     craft=build(world)
     rig=cameraRig(world,craft)
   }
@@ -41,15 +53,19 @@ export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build
   },{once:true})
   function ground(dt){
     const pos=nav.focus.base
-    if(Math.abs(pos.x-pad[0])<160&&Math.abs(pos.z-pad[2])<160){
-      prepare()
-      if(!craft.root.visible)craft.pose(atPad(world),.1)
+    const inside=Math.abs(pos.x-pad[0])<160&&Math.abs(pos.z-pad[2])<160
+    if(inside){
+      if(!craft?.root.visible){
+        prepare()
+        park(.1)
+      }
     }else if(craft){
       craft.root.visible=false
       // 乗り場の境界を往復する間は再利用し、離れたままなら機体と影の除外登録を解放する。
       away+=dt
       if(away>=3)release()
     }
+    return inside
   }
   function change(next){
     if(!rig)return
@@ -147,8 +163,8 @@ export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build
   function tick(dt){
     if(signal?.aborted)return false
     if(phase==='ground'){
-      ground(dt)
-      prompt()
+      // 乗り場は機体の表示範囲内。遠方では表示中の案内を一度だけ閉じる。
+      if(ground(dt)||prompted)prompt()
       return false
     }
     // 時刻だけの変更は飛行を続ける。地図等で別地点に移れば、新しい視点を優先する。
@@ -166,7 +182,7 @@ export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build
           warning=false
           phase='landed'
           nav.stop()
-          craft.pose(atPad(world),2)
+          park(2)
           ground(0)
           panel.landed()
           return false

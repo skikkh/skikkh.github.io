@@ -772,15 +772,25 @@ export function controls(world,canvas,ui){
     cancelGestures()
     resetStick()
   }
+  function cancelLook(id){
+    const v=touches.get(id)
+    if(!v)return
+    // 通常の指離しは追従を保つ。視点ドラッグが奪われた時だけ未表示分を破棄。
+    if(v.looking&&!ride&&!metro.active&&assist!=='lap'){
+      aim.yaw=view.yaw;aim.pitch=view.pitch
+    }
+    touches.delete(id)
+    if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id)
+  }
   function clearLook(){
-    for(const id of touches.keys())if(canvas.hasPointerCapture?.(id))canvas.releasePointerCapture(id)
-    touches.clear()
+    for(const id of touches.keys())cancelLook(id)
     pan=0;lastTap=-Infinity
   }
   function resetStick(){
     padPointer=null
+    padRect=null
     stick.x=stick.y=0
-    ui.knob.style.transform='none'
+    setKnob('none')
   }
   function place(spot,snap=true){
     metro.close()
@@ -956,10 +966,12 @@ export function controls(world,canvas,ui){
     if(aim.mode==='camera')return
     ui.engaged()
     canvas.setPointerCapture(e.pointerId)
-    touches.set(e.pointerId,{x:e.clientX,y:e.clientY,dist:0,start:performance.now()})
+    const x=e.clientX,y=e.clientY
+    touches.set(e.pointerId,{x,y,x0:x,y0:y,dist:0,start:performance.now(),finger:e.pointerType==='touch'?null:undefined})
     pan=e.button!==0||e.shiftKey
     if(touches.size>1){
-      for(const point of touches.values())point.turn=null
+      // 二本目を動かす前に離しても、どちらの指もタップには戻さない。
+      for(const point of touches.values()){point.turn=null;point.dist=100}
     }else if(!metro.active&&!pan&&aim.mode==='walk'){
       touches.get(e.pointerId).turn=world.court.grab(world.camera,{x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight})
     }
@@ -973,14 +985,15 @@ export function controls(world,canvas,ui){
     v.dist+=Math.hypot(dx,dy)
     if(touches.size===1&&v.turn&&aim.mode==='walk'){
       v.turn({x:e.clientX*2/innerWidth-1,y:1-e.clientY*2/innerHeight})
-    }else if(touches.size===1)drag(dx,dy,pan)
-    else if(touches.size===2){
+    }else if(touches.size===1){
+      if(e.pointerType==='touch'&&(dx||dy)&&(walking()||(aim.mode==='air'&&!pan)))v.looking=true
+      drag(dx,dy,pan)
+    }else if(touches.size===2){
       const other=[...touches.values()].find(t=>t!==v)
       const before=Math.hypot(v.x-other.x,v.y-other.y)
       const after=Math.hypot(e.clientX-other.x,e.clientY-other.y)
       if(Math.min(before,after)>5)zoom(Math.log(before/after))
       if(aim.mode==='air')drag(dx*.5,dy*.5,true)
-      v.dist=other.dist=100
     }
     v.x=e.clientX;v.y=e.clientY
   })
@@ -988,7 +1001,15 @@ export function controls(world,canvas,ui){
     const v=touches.get(e.pointerId)
     touches.delete(e.pointerId)
     const now=performance.now()
-    if(!v||v.turn||v.dist>=7||now-v.start>450||pan)return
+    if(!v||v.turn||now-v.start>450||pan)return
+    // 最後の移動通知が間引かれた場合も、指を離した位置までを測る。
+    if(e.pointerType==='touch')v.dist+=Math.hypot(e.clientX-v.x,e.clientY-v.y)
+    if(v.dist>=7)return
+    if(e.pointerType==='touch'&&walking()&&!metro.active){
+      // 左右の縁から内向きの短い水平操作だけを除外。静止タップ、縦操作とドラッグは残す。
+      const dx=e.clientX-v.x0,dy=e.clientY-v.y0
+      if(Math.abs(dx)>Math.abs(dy)&&((v.x0<=8&&dx>=3)||(v.x0>=innerWidth-8&&dx<=-3)))return
+    }
     if(document.body.classList.contains('uncluttered'))return
     if(metro.active){drive('');metro.tap(e);return}
     const sumitomoAction=aim.mode==='walk'&&world.sumitomoHall.touch?.(world.camera,{x:2*e.clientX/innerWidth-1,y:1-2*e.clientY/innerHeight})
@@ -1022,20 +1043,34 @@ export function controls(world,canvas,ui){
       lastTap=0
     }else lastTap=now
   })
-  for(let evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>touches.delete(e.pointerId))
+  for(const evt of ['pointercancel','lostpointercapture'])canvas.addEventListener(evt,e=>cancelLook(e.pointerId))
   canvas.addEventListener('wheel',e=>{e.preventDefault();zoom(clamp(e.deltaY*(e.deltaMode? .033:e.ctrlKey?.009:.00132),-.35,.35))},{passive:false})
-  const pad=ui.knob.parentElement
-  let padPointer=null
+  const pad=ui.knob.parentElement,padHint=document.getElementById('hint')
+  let padPointer=null,padRect=null,knobTransform
+  // 同じ指の操作中だけ位置を使い回す。収納や公演切替では寸法が同じでも位置が変わる。
+  const invalidatePad=()=>{padRect=null}
+  const padResize=new ResizeObserver(invalidatePad)
+  for(const node of [pad,document.getElementById('walking'),document.getElementById('moving')])padResize.observe(node)
+  new MutationObserver(invalidatePad).observe(document.body,{attributeFilter:['class','data-mode','data-act']})
+  addEventListener('scroll',invalidatePad,{capture:true,passive:true})
+  for(const type of ['resize','scroll'])window.visualViewport?.addEventListener(type,invalidatePad,{passive:true})
+  function setKnob(transform){
+    if(knobTransform===transform)return
+    ui.knob.style.transform=transform
+    knobTransform=transform
+  }
   function tilt(e){
     if(e.pointerId!==padPointer||!pad.hasPointerCapture(e.pointerId))return
-    const b=pad.getBoundingClientRect()
+    const b=padRect??pad.getBoundingClientRect()
+    if(!padRect&&b.width&&b.height)padRect=b
     const x=e.clientX-b.left-b.width/2,y=e.clientY-b.top-b.height/2
     const l=b.width*.32,r=Math.max(l,Math.hypot(x,y))
     stick.x=x/r;stick.y=y/r
-    ui.knob.style.transform='translate('+stick.x*l+'px,'+stick.y*l+'px)'
-    ui.engaged()
+    setKnob('translate('+stick.x*l+'px,'+stick.y*l+'px)')
+    // drive('') が押下時に案内を消す。途中で新しい案内が出た場合だけ再度消す。
+    if(padHint?.textContent!=='')ui.engaged()
   }
-  pad.onpointerdown=e=>{drive('');pad.setPointerCapture(e.pointerId);padPointer=e.pointerId;tilt(e)}
+  pad.onpointerdown=e=>{drive('');pad.setPointerCapture(e.pointerId);padPointer=e.pointerId;padRect=null;tilt(e)}
   pad.onpointermove=tilt
   pad.onpointerup=pad.onpointercancel=pad.onlostpointercapture=e=>{
     if(e.pointerId===padPointer)resetStick()
@@ -1072,11 +1107,25 @@ export function controls(world,canvas,ui){
       if(control.hasPointerCapture(pointerId))control.releasePointerCapture(pointerId)
     },{passive:true})
   }
-  canvas.addEventListener('touchcancel',e=>{if(e.touches?.length)clearLook()},{passive:true})
+  // 二指での拡大中に片方が取り消されても、残る指で視点操作を続ける。
+  canvas.addEventListener('touchstart',e=>{
+    const pending=[...touches.values()].filter(v=>v.finger===null)
+    for(const t of e.changedTouches){
+      const v=pending.length===1&&e.changedTouches.length===1?pending[0]:
+        pending.find(p=>p.finger===null&&Math.abs(t.clientX-p.x0)<1&&Math.abs(t.clientY-p.y0)<1)
+      if(v)v.finger=t.identifier
+    }
+  },{passive:true})
+  canvas.addEventListener('touchcancel',e=>{
+    if(!e.touches?.length)return
+    const live=Array.from(e.touches)
+    for(const [id,v] of touches)if(v.finger!==undefined&&!live.some(t=>t.identifier===v.finger))cancelLook(id)
+  },{passive:true})
   // walkPace が resize に登録した close だけを差し替える。アドレスバーの伸縮では止めない。
   window.removeEventListener?.('resize',paceMenu.close)
   let inputWidth=innerWidth
   addEventListener('resize',()=>{
+    invalidatePad()
     if(inputWidth===innerWidth)return
     inputWidth=innerWidth
     cancelGestures()

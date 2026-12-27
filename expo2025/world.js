@@ -214,6 +214,41 @@ function images(renderer,objects){
 function primeImages(renderer,batch){
   for(const t of images(renderer,batch.children))renderer.initTexture(t)
 }
+// 住友館前を折り返すと、電力館の解放（63m超）から再生成（56m以内）まで約0.83秒。
+// 銀膜の子だけを隠し、芝・膜・同じ区画の他館には触れない。区画ごと降ろす時は従来の
+// releaseChildren に任せる。期限は描画時に判定し、区画を参照し続けるタイマーを作らない。
+function holdElectricity(meshes){
+  const view=meshes.electricityView,shell=meshes.find(m=>m.name==='E08 銀色の膜')
+  const pile=meshes.find(m=>m.name==='E08 人工芝の毛足')
+  if(!view||!shell||!pile)return
+  let held
+  meshes.electricityView=(p,now,jumped)=>{
+    const sumitomoSide=!jumped&&p.x>400&&p.z< -55&&p.y<8
+    if(!held&&(!sumitomoSide||!meshes.electricityTake))return view(p)
+    // 境界で解放と復帰の側が食い違わないよう electricityVisit と同じ座標変換で判定する。
+    const x=p.x-369.945,z=p.z+31.466,s=.431,c=Math.sqrt(1-s*s)
+    const distance=Math.hypot(s*x+c*z,-c*x+s*z,p.y-3)
+    const nearby=sumitomoSide&&distance<=70
+    if(held){
+      if(distance<=56){
+        for(const [part,visible] of held.parts)part.visible=visible
+        meshes.electricityTake=held.take
+      }else{
+        if(nearby&&now<held.until)return
+        // 56～63mに戻って止まった場合も、元の解放処理に離脱位置を渡す。
+        if(distance<=63)view(held.outside)
+      }
+      held=null
+    }else if(nearby&&distance>63&&!pile.visible&&shell.children.length===8){
+      held={outside:p.clone(),until:now+.95,take:meshes.electricityTake,
+        parts:shell.children.map(part=>[part,part.visible])}
+      meshes.electricityTake=null
+      for(const [part] of held.parts)part.visible=false
+      return
+    }
+    view(p)
+  }
+}
 export async function createWorld(canvas,progress,film=false,lightweight=false){
   quickGeometry(T)
   const mobile=!film&&(lightweight||innerWidth<800||navigator.maxTouchPoints>1)
@@ -300,6 +335,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   clearOuterStage(low)
   const reborn=await osaka(scene,light,low,mobile)
   const halls=openHalls()
+  // tour.place は地図の直行と昇降の到着で focus を呼ぶ。床の補正後のカメラで一度だけ選び直す。
+  let destination,focusCode
+  const focus=halls.focus
+  halls.focus=(code,p)=>{focus(code,p);destination={code}}
   const sumitomoHall=sumitomo(scene,light,low,mobile)
   const e07=guide.find(o=>o.code==='E07')
   if(e07){
@@ -309,6 +348,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const e02=guide.find(o=>o.code==='E02')
   if(e02)Object.assign(e02,{fov:56,rise:.214})
   const eastNtt=await ntt(renderer,scene,light,low,mobile)
+  // 銀幕の反射の強さを渡し、撮影の準備中に遠くへ移動したら残りの画像転送を止める。
+  const nttWeight=eastNtt.group.getObjectByName('銀幕の小片')?.material?.uniforms?.probeReady
   const e03=guide.find(o=>o.code==='E03')
   if(e03)e03.rise=.134
   const tm=await steed(renderer,scene,light,low,mobile)
@@ -595,7 +636,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='1')kansaiBands(meshes,light)
     yield
     if(g.key==='59')nordicExit(meshes,light)
-    if(g.key==='46')powerSkin(meshes,light,renderer)
+    if(g.key==='46'){
+      powerSkin(meshes,light,renderer)
+      if(!film)holdElectricity(meshes)
+    }
     yield
     if(g.key==='46')womenTrellis(meshes,light)
     if(g.key==='46'){nomoShell(meshes,light);applyNomo(meshes)}
@@ -910,7 +954,13 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   function frame(seconds,travelClock,initial,beforePaint){
     now=performance.now()*.001
     // 行き先の切り替え。歩行と乗り物では、1回の描画の間に25mも進まない。
-    const jumped=!film&&!firstView&&eye.distanceToSquared(camera.position)>625
+    const step2=!film&&!firstView?eye.distanceToSquared(camera.position):0
+    const jumped=step2>625
+    // 同じ場所の再指定では、優先館か高速移動の予測が変わるときだけ更新する。
+    const placed=destination&&(destination.code!==focusCode||!stood.equals(camera.position)||drift.lengthSq()>64)
+    if(destination){focusCode=destination.code;destination=null}
+    // 歩行・屋上だけ、place を通らない階移動も拾う。12倍歩行の上限 27m/s × .095秒に追従の余裕を足す。
+    const relocated=jumped||((placed||step2>16)&&!film&&!firstView&&post.walkLight.value>0)
     eye.copy(camera.position)
     byGroup['59']?.hi?.bahrainVisit?.(camera.position)
     byGroup['53']?.hi?.lifeVisit?.(camera.position)
@@ -951,7 +1001,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     byGroup['14']?.hi?.philippinesView?.(camera.position)
     byGroup['76']?.hi?.singaporeView?.(camera.position)
     byGroup['46']?.hi?.japanVisibility?.(camera.position,seconds)
-    byGroup['46']?.hi?.electricityView?.(camera.position)
+    byGroup['46']?.hi?.electricityView?.(camera.position,now,jumped)
     byGroup['67']?.hi?.hungaryVisit?.(camera.position)
     byGroup['11']?.hi?.luxUpdate?.(camera.position)
     byGroup['52']?.hi?.exhibitView?.(camera.position)
@@ -963,8 +1013,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     gateways.update(camera.position,seconds)
     // 携帯の最初の一枚は選んだ入口の原寸近景で描く。次の区画は初回コンパイル後に選ぶ。
     // 行き先を切り替えたら次の周期を待たない。離れた近景を先に降ろし、新しい場所の物を送る前に領域を空ける。
-    if(!film && !(initial&&mobile) && (jumped||now-last>.42)){
-      if(jumped||now-last>2)drift.set(0,0,0)
+    if(!film && !(initial&&mobile) && (relocated||now-last>.42)){
+      if(relocated||now-last>2)drift.set(0,0,0)
       else drift.subVectors(camera.position,stood).divideScalar(now-last)
       stood.copy(camera.position)
       last=now
@@ -1100,7 +1150,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     dust.visible=!!(light.uniforms.dream.value&&light.uniforms.night.value)
     stair.update(camera,!!byGroup['47']?.hi)
     const silver=()=>eastNtt.update(camera,seconds,!!byGroup['0']?.hi)
-    if(film)silver();else rest.capture(silver)
+    if(film)silver();else rest.capture(silver,nttWeight)
     // ショーをシークしても、散策中の鏡膜と音は同じ連続時刻を使う。
     const newReflection=pavilion.update(camera,travelClock,byGroup['60'])
     if(signWeight)rest.capture(()=>waReflection(camera,!!byGroup['17']?.hi),signWeight)

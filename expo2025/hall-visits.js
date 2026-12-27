@@ -47,7 +47,7 @@ function disposeParts(visit){
 export function hallVisits(groups){
   const active = new Map(), owner = new Map(), preparing=new Map()
   const approaches=new Map(Object.entries({"S16":"67","STUDIOEAST":"61","STUDIOWEST":"88","NORTHDESK":"1","EASTREST":"0","EASTCLINIC":"0","SEDESK":"55","B25-1":"25","B27-3":"27","B25-3":"25","B44-10":"44","B34-0":"34","B44-4":"44","B0-3":"0"}))
-  let direct
+  let direct,earlyKey,cameraView,edge
   for (const [key,list] of groups) for (const {code} of list) {
     if (owner.has(code)) throw Error('館内の読込先が重複しています '+code)
     owner.set(code,key)
@@ -55,8 +55,54 @@ export function hallVisits(groups){
   function release(key){
     const visit = active.get(key)
     if (!visit) return
+    if(edge?.held&&edge.key===key)edge=null
     active.delete(key)
     disposeParts(visit)
+  }
+  // 4m の猶予を越えてすぐ戻った後、再び境界を出たときだけ空き枠の末尾を使う。
+  // 外殻ごと解放されるので、破棄済みの部材は保存しない。退出が続けば次の選択で返す。
+  function keepOnReturn(selected,byGroup,pos,range,count){
+    const prev=edge
+    edge=null
+    const g=prev&&byGroup[prev.key]
+    // 戻りきらず猶予の中で止まっても、前回の保留だけで近景を選び続けない。
+    if(prev?.held&&g?.d>=range){
+      const i=selected.indexOf(g)
+      if(i>=0)selected.splice(i,1)
+    }
+    if(count<=2||cameraView?.position!==pos)return
+    const margin=4,last=selected[selected.length-1]
+    const near=last&&last.d>=range-margin&&last.d<range
+    if(!prev&&!near)return
+    const now=performance.now()
+    const close=prev&&prev.range===range&&prev.count===count&&now-prev.time<2000&&
+      Math.hypot(pos.x-prev.x,pos.y-prev.y,pos.z-prev.z)<2*margin
+    if(near&&last.boxes?.length===1&&groups.get(last.key)?.length===1){
+      edge={key:last.key,x:pos.x,y:pos.y,z:pos.z,range,count,time:now,back:close&&prev.out&&last===g}
+      return
+    }
+    if(!close||prev.out||!g?.hi||!(g.d>=range+margin&&g.d<range+2*margin)||
+       selected.length>=count||selected.includes(g)||selected.some(o=>!o.hi))return
+    // すぐ次の枠を争う棟がある場所と、報告されたヒープ使用量が上限に近い時は除く。
+    if(prev.back){
+      const heap=performance.memory
+      if(heap?.jsHeapSizeLimit&&heap.usedJSHeapSize>=heap.jsHeapSizeLimit*.8)return
+      for(const key in byGroup){
+        const other=byGroup[key]
+        if(other!==g&&other.d<range+margin&&!selected.includes(other))return
+      }
+    }
+    // 棟全体がカメラの背後で、館自身も展示をすべて隠した場合に限る。
+    const visit=active.get(g.key)
+    if(!visit?.mounted()||visit.meshes!==g.hi||visit.first>=g.hi.length||!cameraView.matrixWorldInverse)return
+    for(let i=visit.first;i<g.hi.length;i++)if(g.hi[i].visible!==false)return
+    if(!(g.boxes[0].clone().applyMatrix4(cameraView.matrixWorldInverse).min.z>0))return
+    edge={key:g.key,x:pos.x,y:pos.y,z:pos.z,range,count,time:now,out:true,held:!!prev.back}
+    if(edge.held)selected.push(g)
+  }
+  // 保留中の棟は元の解放時と同じく、床・案内・展示の更新に参加させない。
+  function inUse(visit){
+    return visit&&!(edge?.held&&edge.key===visit.key)&&visit.mounted()
   }
   return {
     prepare(key){
@@ -73,7 +119,7 @@ export function hallVisits(groups){
     *attach(key,modules,context,mounted=()=>true){
       if(!modules)return
       const {meshes,mobile}=context
-      const visit={key,meshes,mounted,parts:[],first:mobile?meshes.length:0,source:mobile?new TextureSource().id:null}
+      const visit={key,meshes,mounted,parts:[],first:meshes?.length??0,source:mobile?new TextureSource().id:null}
       let complete=false
       try{
         for (const {installHall} of modules){
@@ -89,20 +135,25 @@ export function hallVisits(groups){
       }
     },
     waiting(code){
-      return owner.has(code)&&!active.get(owner.get(code))?.mounted()
+      return owner.has(code)&&!inUse(active.get(owner.get(code)))
     },
     focus(code,eye){
+      edge=null
       const key=owner.get(code)??approaches.get(code)
       direct=key!==undefined&&eye?{key,x:eye[0],z:eye[2]}:null
+      // P26・P27 も52の外殻と一緒に P23 を組む。形状取得とコードの読込だけを重ね、
+      // 棟の選択順と床の待機判定は従来のままにする。
+      earlyKey=direct?.key??(eye&&(code==='P26'||code==='P27')?'52':undefined)
     },
     requested(key){
-      return direct?.key===key
+      return earlyKey===key
     },
     prioritize(selected,byGroup,pos,range,count){
       // 地図の視点では隣棟の庇の方が近い場合がある。選んだ地点の読込時だけ枠を入れ替える。
-      if(!direct||!count)return
-      const distance=Math.hypot(pos.x-direct.x,pos.z-direct.z)
-      if(!Number.isFinite(distance)||distance>1.5)return
+      const distance=direct?Math.hypot(pos.x-direct.x,pos.z-direct.z):Infinity
+      if(!Number.isFinite(distance)||distance>1.5)return keepOnReturn(selected,byGroup,pos,range,count)
+      edge=null
+      if(!count)return
       const group=byGroup[direct.key]
       if(!group||!Number.isFinite(group.d)||group.d>=range)return
       // 既に先頭でも、別の棟を読み込んでいる場合がある。直行先だけを呼出元へ返す。
@@ -114,13 +165,14 @@ export function hallVisits(groups){
       return group
     },
     level(x,z,eye){
-      for(const {parts,mounted} of active.values())if(mounted())for(const part of parts){
+      for(const visit of active.values())if(inUse(visit))for(const part of visit.parts){
         const value=part.floor(x,z,eye)
         if(value===false || Number.isFinite(value))return value
       }
     },
     update(camera,seconds){
-      for(const {parts,mounted} of active.values())if(mounted())for(const part of parts)part.update?.(camera,seconds)
+      cameraView=camera
+      for(const visit of active.values())if(inUse(visit))for(const part of visit.parts)part.update?.(camera,seconds)
     },
     release
   }

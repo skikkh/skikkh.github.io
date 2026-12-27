@@ -331,7 +331,13 @@ function surface(scene,field,open){
     #else
     const bool raisedBed=false;
     #endif
-    if(raisedBed||${outer?'bedDist<94.75':'(openBed>.01||bedDist<31.&&all(greaterThan(bedUv,vec2(.0)))&&all(lessThan(bedUv,vec2(1.))))'}){
+    ${outer?`
+    // 公式109-2、植床台帳4。補修域の外でなじませ、輪郭は既存の20cm格子だけで決める。
+    float eastKeep=0.;
+    if(!raisedBed&&bedDist>91.&&abs(P.y)<.004&&all(lessThan(abs(P.xz-vec2(493.4,-136.3)),vec2(5.5))))
+      eastKeep=1.-smoothstep(4.,5.5,length(P.xz-vec2(493.4,-136.3)));
+    `:''}
+    if(raisedBed||${outer?'bedDist<94.75||eastKeep>0.':'(openBed>.01||bedDist<31.&&all(greaterThan(bedUv,vec2(.0)))&&all(lessThan(bedUv,vec2(1.))))'}){
       vec4 soil=${outer?'bedDist<28.?textureLod(tex,(P.xz-bedOrigin+vec2(.1,-3.1))/vec2(72.,88.),0.):vec4(0.)':'factors'};
       ${outer?'':'soil.a=max(soil.a*smoothstep(.4,.89,textureLod(tex,U,0.).r),openBed);'}
       float strength=1.-smoothstep(24.,${outer?'28.':'31.'},bedDist);
@@ -350,6 +356,7 @@ function surface(scene,field,open){
           for(int packIndex=0;packIndex<4;packIndex++){
             ivec2 qBed=(meter+ivec2(packIndex%2,packIndex/2))%200;
             int address=qBed.y*200+qBed.x;
+            if(eastKeep>0.)address=40000+(qBed.y-56)*16+qBed.x-86;
             uvec4 packedBed=uvec4(texelFetch(tex,ivec2(address%360,328+address/360),0)*255.+.5);
             blocks[packIndex]=packedBed.x|(packedBed.y<<8)|(packedBed.z<<16)|(packedBed.w<<24);
             if(packIndex==0&&blocks.x==0u)break;
@@ -379,7 +386,7 @@ function surface(scene,field,open){
             weights*=vec4(notEqual(blocks&cells25,uvec4(0u)));
             float density=dot(weights,vec4(blocks>>25))/max(1.e-6,dot(weights,vec4(127.)));
             soil.r=mix(soil.r,density,1.-strength);
-            blend+=smoothstep(.374,.57,coverage+.054*(sampleGrit.r-.5))*(1.-strength)*(1.-smoothstep(91.,94.75,bedDist));
+            blend+=smoothstep(.374,.57,coverage+.054*(sampleGrit.r-.5))*(1.-strength)*(1.-smoothstep(91.,94.75,bedDist)*(1.-eastKeep));
           }
         }
       #endif`:''}
@@ -466,9 +473,9 @@ function surface(scene,field,open){
   // 遠くの平地にも植樹床の輪郭を残す。1m四方の実データ25点を25bit、
   // 土と地被の比率を7bitで同じテクスチャの下端へ。別の面やサンプラは増やさない。
   const bank=new Uint8Array(bytes)
-  function distantBeds(cx,cz){
+  function distantBeds(cx,cz,radius=12){
     const ox=origin.x/8+4,oz=origin.y/8+4
-    for(let j=cz-12;j<=cz+12;j++)for(let i=cx-12;i<=cx+12;i++){
+    for(let j=cz-radius;j<=cz+radius;j++)for(let i=cx-radius;i<=cx+radius;i++){
       if(Math.abs(i-ox)<=12&&Math.abs(j-oz)<=12)continue
       // 8m区画ごとに循環。歩行で新たに入った行・列だけを差し替える。
       const at=4*(pixels+8*((i+2500)%25)+1600*((j+2500)%25))
@@ -515,6 +522,15 @@ function surface(scene,field,open){
   function update(p){
     const x0=8*(tile(p.x)-4),z0=8*(tile(p.z)-4)
     if(origin.x===x0&&origin.y===z0)return
+    if(origin.x===Infinity){
+      // 初回だけ東ゲートの16m四方（X486〜501、Z−144〜−129）を同じ手順で詰める。
+      // 循環領域の後ろの空き320画素中256画素を使用。通常の初回転送で循環領域は全て上書き。
+      distantBeds(61,-18,1)
+      for(let j=0;j<16;j++){
+        const head=4*(pixels+(56+j)*200+86)
+        rgba.copyWithin(4*(pixels+40000+16*j),head,head+64)
+      }
+    }
     distantBeds(x0/8+4,z0/8+4)
     origin.set(x0,z0)
     rgba.fill(0,0,4*pixels)

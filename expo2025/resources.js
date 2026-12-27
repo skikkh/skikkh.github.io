@@ -1,4 +1,5 @@
 import {asset} from './assets.js'
+import {decodeTimber} from './timber.js'
 
 // 参照する版はリトライしても同じ。永続エラー・中止・ファイル形式の違いを握り潰さない。
 const transient=new Set([408,500,502,503,504])
@@ -254,6 +255,8 @@ async function fillModel(stream,length,signal,target){
 }
 async function download(path,type='json',saved,signal=modelSignal,target){
   const url=asset(path)
+  const timber=type==='timber'&&url==='model/timber.dat?v=68ead418f9'
+  if(type==='timber')type='gzip'
   const format=type==='prepared'||type==='gzip'?lossless[url]:null
   let wire=saved?saved.wire:format
   const reusable=type==='gzip'&&large.has(path)&&!format
@@ -291,6 +294,11 @@ async function download(path,type='json',saved,signal=modelSignal,target){
             if(size&&size<=32*1024*1024)length=size
           }
           const unpack=stream.pipeThrough(new DecompressionStream('gzip'),{signal})
+          if(timber&&wire&&wire[0]==='model/timber-d50f2129d80fc3.dat'){
+            const parts=await decodeTimber(unpack,true,signal)
+            if(signal.aborted||modelSignal.aborted)throw new DOMException('展開を中断しました','AbortError')
+            return parts
+          }
           const data=length!=null?await fillModel(unpack,length,signal,output):new Uint8Array(await new Response(unpack).arrayBuffer())
           if(signal.aborted||modelSignal.aborted)throw new DOMException('展開を中断しました','AbortError')
           if(wire)restoreBytes(data,wire)

@@ -117,9 +117,14 @@ function build(raw,mobile,detail){
     cells.push({i,j,a,b,c,d,hi,color:[2,3,4].map(m=>(data[off+m]/255)**2)})
   }
   const layers=detail?(mobile?6:9):0,capacity=pts.length/3+8*layers*cells.length
-  const xyz=new Float32Array(capacity*3),tint=new Float32Array(capacity*3),coord=new Float32Array(capacity*2)
+  const xyz=new Float32Array(capacity*3),tint=new Uint8Array(capacity*3),coord=new Int8Array(capacity*2)
   const faces=new Uint32Array(idx.length+24*layers*cells.length)
-  xyz.set(pts);tint.set(rgb);coord.set(uv);faces.set(idx)
+  // 元の Float32Array への書き込みと同じ丸めを挟み、色とUVを直接格納する。
+  const byte=t=>Math.min(255,Math.round(Math.fround(t)*255))
+  const signed=t=>Math.round(Math.fround(t)*127)
+  xyz.set(pts);faces.set(idx)
+  for(let i=0;i<rgb.length;i++)tint[i]=byte(rgb[i])
+  for(let i=0;i<uv.length;i++)coord[i]=signed(uv[i])
   let cursor=pts.length/3,count=idx.length
   const counts=[count]
   function bladeOK(z,y){
@@ -129,7 +134,7 @@ function build(raw,mobile,detail){
     const a=Math.floor(u*5)+w*5*Math.floor(v*5)
     return (data[5*w*h+(a>>3)]&(128>>(a&7)))!==0
   }
-  function leaf(o){
+  function leaf(o,first){
     const {i,j,a,b,c,d,hi,color}=o
     const s=.04+.92*rand(),t=.04+.92*rand()
     const z=zAt(i+s),y=yAt(j+t)
@@ -141,7 +146,7 @@ function build(raw,mobile,detail){
     const dx=Math.max(.012,(plane(z)+hi-x)*(.54+.46*rand()))
     const tone=.84+.53*rand()
     const warm=.95+.15*rand()
-    const base=cursor
+    const base=cursor-first
     function vertex(u,v,f,l){
       const r=cursor++
       let yy=y+span*v*cs*-1+width*u*sn,zz=z+span*v*sn+width*u*cs
@@ -154,10 +159,10 @@ function build(raw,mobile,detail){
       const front=plane(zz)+bounds[Math.floor((zz-origin)*10)]
       xyz[r*3]=Math.min(front-.0001,x+dx*f+.008*(z-zz)+width*(u*tilt-.29*Math.abs(u))*m)
       xyz[r*3+1]=yy;xyz[r*3+2]=zz
-      tint[r*3]=color[0]*l*tone*warm
-      tint[r*3+1]=color[1]*l*tone
-      tint[r*3+2]=color[2]*l*tone*(2-warm)
-      coord[r*2]=u;coord[r*2+1]=v
+      tint[r*3]=byte(color[0]*l*tone*warm)
+      tint[r*3+1]=byte(color[1]*l*tone)
+      tint[r*3+2]=byte(color[2]*l*tone*(2-warm))
+      coord[r*2]=signed(u);coord[r*2+1]=signed(v)
     }
     vertex(0,0,-.085,.29)
     vertex(-.93,.32,.53,.72);vertex(0,.31,.61,.74);vertex(.9,.29,.52,.76)
@@ -165,17 +170,30 @@ function build(raw,mobile,detail){
     vertex(0,1,.69+.28*warm*sn,1.04)
     for(const off of [0,1,2,0,2,3,1,4,2,2,4,5,2,5,3,3,5,6,4,7,5,5,7,6])faces[count++]=base+off
   }
+  const g=new T.BufferGeometry(),normal=new Int8Array(capacity*3)
+  // 壁面と葉の各層は頂点を共有しない。層内の番号で法線を計算し、作業配列を次の層で再利用する。
+  function packNormals(first,start){
+    g.setAttribute('position',new T.BufferAttribute(xyz.subarray(first*3,cursor*3),3))
+    g.setIndex(new T.BufferAttribute(faces.subarray(start,count),1))
+    g.computeVertexNormals()
+    const src=g.attributes.normal.array
+    for(let i=0;i<src.length;i++)normal[first*3+i]=Math.round(src[i]*127)
+    if(first)for(let i=start;i<count;i++)faces[i]+=first
+  }
+  packNormals(0,0)
+  g.deleteAttribute('normal')
   for(let r=0;r<layers;r++){
-    for(const o of cells)leaf(o)
+    const first=cursor,start=count
+    for(const o of cells)leaf(o,first)
+    packNormals(first,start)
     counts.push(count)
   }
-  const g=new T.BufferGeometry()
+  g.deleteAttribute('normal')
   g.setAttribute('position',new T.BufferAttribute(xyz,3))
-  g.setAttribute('color',new T.BufferAttribute(Uint8Array.from(tint,t=>Math.min(255,Math.round(t*255))),3,true))
-  g.setAttribute('uv',new T.BufferAttribute(Int8Array.from(coord,t=>Math.round(t*127)),2,true))
+  g.setAttribute('color',new T.BufferAttribute(tint,3,true))
+  g.setAttribute('uv',new T.BufferAttribute(coord,2,true))
   g.setIndex(new T.BufferAttribute(faces,1))
-  g.computeVertexNormals()
-  g.setAttribute('normal',new T.BufferAttribute(Int8Array.from(g.attributes.normal.array,t=>Math.round(t*127)),3,true))
+  g.setAttribute('normal',new T.BufferAttribute(normal,3,true))
   g.computeBoundingSphere()
   g.setDrawRange(0,counts[0])
   return {g,counts,bounds}

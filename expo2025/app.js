@@ -71,6 +71,25 @@ function linkMetroShows(metro,show){
     }finally{preparing=false}
   }
 }
+// 売店の扉を続けて選んだ時だけ、自由歩行で表示済みの室内を保つ。
+let shopView
+function placeGallery(s){
+  const last=shopView
+  shopView=null
+  if(s.mode==='walk'&&s.code==='P12'&&s.p===observed['p12-11'][1]&&s.t===observed['p12-11'][2]&&
+      !loading&&!stop&&!framesPaused&&!settling&&!needsResize&&!clock.flowing&&
+      !gallery.active&&!show?.active&&!ride?.active&&!world.chuo?.active){
+    const v=nav.focus,button=$('#enterFrance')
+    shopView={spot:s,focus:v,hour:clock.hour,wet:clock.wet,magic:clock.magic,width:innerWidth,height:innerHeight}
+    // 読込中・案内開始中は従来どおり取り消す。入場の印だけでは室内の完成を判別できない。
+    if(last?.next===s&&last.hour===clock.hour&&last.wet===clock.wet&&last.magic===clock.magic&&
+        last.width===innerWidth&&last.height===innerHeight&&button&&!button.disabled&&!button.hidden&&
+        last.focus.base.equals(v.base)&&last.focus.yaw===v.yaw&&last.focus.pitch===v.pitch&&
+        last.focus.range===v.range&&last.focus.fov===v.fov&&world.camera.position.equals(v.base)&&
+        world.scene.children.some(o=>o.name==='フランス館 常設展示・庭'&&o.visible&&o.children.length))return
+  }
+  gallery.place(s)
+}
 function spot(s){
   if(world&&nav&&!loading&&!stop){
     const b=nav.focus.base,mode=nav.focus.mode
@@ -83,7 +102,7 @@ function spot(s){
   body.dataset.mode=s.mode;engaged()
   // 初期は10月。会場や通常の乗降場へ移っても、選んだ早朝の時期を保つ。
   if(typeof s.summerTaxi==='boolean')summerTaxi=s.summerTaxi
-  gallery?.place(s)
+  if(gallery)placeGallery(s)
   // 地図での着地は次の描画より先に記録する。再開準備中や終了処理の視点は保存しない。
   if(!loading&&!stop&&nav&&clock)resume.save(nav,clock,show?.active||gallery?.active,false,true)
   if(resizeCamera)resize()
@@ -350,6 +369,8 @@ function go(s){
   if(s.crossing)world.crossings.visit(s.crossing,mainClock)
   if(s.index===12)world.parkMist.start(mainClock+1.35)
   if(s.dusk&&clock&&!clock.magic&&!clock.flowing)clock.change(17.75)
+  // place が移動の印と視点を初期化する前に確認。視線だけの変更でも focus は入れ替わる。
+  if(shopView&&nav.spot===shopView.spot&&nav.focus===shopView.focus&&!nav.moved)shopView.next=s
   nav.place(s)
 }
 // 観察用の視点を選んだ時だけ、その箇所の変化の直前から見られるようにする。
@@ -576,8 +597,9 @@ function fitScene(apply=true){
   const fixed=body.dataset.mode==='camera'
   const width=fixed?Math.min(innerWidth,innerHeight*16/9):innerWidth
   const height=fixed?width*9/16:innerHeight
-  const density=Math.min(devicePixelRatio||1,Math.sqrt(cap/(width*height)))*(stillDetail?1:scale)
-  const w=fixed?16*Math.max(1,Math.round(width*density/16)):Math.max(2,Math.floor(width*density))
+  const edge=world.light.targetEdge
+  const density=Math.min(Math.min(devicePixelRatio||1,Math.sqrt(cap/(width*height)))*(stillDetail?1:scale),edge/Math.max(width,height))
+  const w=fixed?16*Math.max(1,Math.min(Math.floor(edge/16),Math.round(width*density/16))):Math.max(2,Math.floor(width*density))
   const h=fixed?w*9/16:Math.max(2,Math.floor(height*density))
   if(applyScale&&arrivalHold&&w*h>=canvas.width*canvas.height)return
   // 画角は移動・可視判定に先に渡す。描画を見送る間は画面と描画先を前の寸法で残す。

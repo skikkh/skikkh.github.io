@@ -5,7 +5,17 @@ const $=q=>document.querySelector(q)
 const rates=[1,1.25,1.5,2]
 const pad=x=>String(Math.floor(x)).padStart(2,'0')
 const clock=t=>pad(t/60)+':'+pad(t%60)
+// Three.js は非表示の子にも行列更新を伝える。公演用の舞台だけ、再表示時にまとめて反映する。
+function deferHiddenStage(stage){
+  if(!stage)return
+  const update=stage.updateMatrixWorld
+  stage.updateMatrixWorld=function(force){
+    if(this.visible)return update.call(this,force)
+    if(force)this.matrixWorldNeedsUpdate=true
+  }
+}
 export function shows(world,nav,player,ui){
+  deferHiddenStage(world.shows.stage)
   const bar=$('#time'),pause=$('#pause'),chapter=$('#chapter')
   const sheet=$('#scenes'),rows=$('#sceneRows')
   // 一覧は直前の公演の一組だけ。画像の取得に失敗した場合は次の入場で作り直す。

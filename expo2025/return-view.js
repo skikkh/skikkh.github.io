@@ -35,6 +35,7 @@ export function returnView(){
       history.replaceState({...history.state,expoWalk:item},'')
       backup=now
       if(landing)lastLandingBackup=now
+      return true
     }catch{}
   }
   function consider(item){
@@ -55,7 +56,12 @@ export function returnView(){
     if(!transfer&&!reload&&!document.wasDiscarded&&document.body.dataset.recovery!=='lite')return
     if(!prior||prior.time<item.time)prior=item
   }
-  try{consider(JSON.parse(sessionStorage.getItem(key)))}catch{}
+  let canRead=false
+  try{
+    const stored=sessionStorage.getItem(key)
+    canRead=true
+    consider(JSON.parse(stored))
+  }catch{}
   try{
     const h=history.state?.expoWalk
     if(tab&&h?.tab===tab&&(h.retry||document.wasDiscarded||document.body.dataset.recovery==='lite'))consider(h)
@@ -132,6 +138,12 @@ export function returnView(){
     if(!root)return false
     // navと時刻の途中状態で復元記録を上書きしない。最初の描画・GLの確認後に解除。
     restoring=item
+    // 保存禁止で原因不明の再読込が続くとき、同じ再試行の印で何度も視点を適用しない。
+    // 破棄通知と軽量復帰には座標・元の期限を残し、処理できた中断なら interrupted で再び印を付ける。
+    if(!canRead&&item.retry){
+      const used={...item,retry:false}
+      if(write(used,true))restoring=used
+    }
     const a=Math.cos(pitch),dx=Math.sin(yaw)*a*range,dy=Math.sin(pitch)*range,dz=-Math.cos(yaw)*a*range
     const base=[x,y,z],p=mode==='air'?[x-dx,y-dy,z-dz]:base,t=mode==='air'?base:[x+dx,y+dy,z+dz]
     nav.resume({...root,mode,p,t,fov,rise:0},root.p?root:{...root,p,t,fov},item)

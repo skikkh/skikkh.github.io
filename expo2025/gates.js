@@ -4,6 +4,7 @@ import {exitNotices} from './gate-notices.js'
 import {readModel} from './resources.js'
 import {yumeshima} from './yumeshima.js'
 import {outerWalk} from './outer-walk.js'
+import {road} from './taxi-dawn-path.js'
 import {gateApproach} from './gate-approach.js'
 import {sortingStation} from './sorting-station.js'
 // 立面は PLATEAU 0-9・44-3、柱列と機器の列は会期中の移動計測点群を集計。
@@ -584,10 +585,44 @@ function build(parent,spec,light,letters){
  }
  return {block,update,group}
 }
+// taxi-dawn-road.js の上り側壁と同じ断面。s=516 の先は桁下が開くので地上を残す。
+function southRampBarrier(){
+ const left=[],right=[],rows=new Map(),radius=.245 // outer-walk.js の歩行半径
+ for(let s=246;s<=516;s+=2){
+   const p=road.at(s),f=road.along(s),r=Math.hypot(f.x,f.z)
+   const edge=q=>[Math.fround(p.x-f.z*q/r),Math.fround(p.z+f.x*q/r)]
+   left.push(edge(-5.72));right.push(edge(9.28))
+ }
+ // 両壁と端の輪郭を南北8mごとに登録。内側への着地と、外側からの身体の接触を防ぐ。
+ const outline=left.concat(right.reverse())
+ let west=Infinity,east=-Infinity
+ for(let i=0;i<outline.length;i++){
+   const [a,b]=outline[i],[u,v]=outline[(i+1)%outline.length],dx=u-a,dz=v-b
+   west=Math.min(west,a-radius);east=Math.max(east,a+radius)
+   const edge={a,b,v,dx,dz,len2:dx*dx+dz*dz}
+   for(let j=Math.floor((Math.min(b,v)-radius)/8);j<=Math.floor((Math.max(b,v)+radius)/8);j++){
+     if(!rows.has(j))rows.set(j,[])
+     rows.get(j).push(edge)
+   }
+ }
+ return (x,z)=>{
+   if(x<west||x>east)return false
+   const edges=rows.get(Math.floor(z/8))
+   if(!edges)return false
+   let inside=false
+   for(const {a,b,v,dx,dz,len2} of edges){
+     const t=T.MathUtils.clamp(((x-a)*dx+(z-b)*dz)/len2,0,1)
+     if((x-a-t*dx)**2+(z-b-t*dz)**2<radius**2)return true
+     if((b>z)!==(v>z)&&x<a+(z-b)*dx/dz)inside=!inside
+   }
+   return inside
+ }
+}
 export async function portals(scene,light){
  const letters=await readModel('model/letters.json')
  const list=specs.map(s=>build(scene,s,light,letters))
  list.push(sortingStation(scene,light))
  list.push(gateApproach(scene,light,true),outerWalk(scene,light),yumeshima(scene,light))
- return {update(p,seconds){for(const g of list)g.update(p,seconds)},block(x,z){return list.some(g=>g.block(x,z))}}
+ const ramp=southRampBarrier()
+ return {update(p,seconds){for(const g of list)g.update(p,seconds)},block(x,z){return ramp(x,z)||list.some(g=>g.block(x,z))}}
 }

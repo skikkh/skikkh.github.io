@@ -565,11 +565,12 @@ export function rockGarden(scene,light){
   // 近づいた最初の一度だけ、割れ肌と矢穴のある面を作る。1フレームに使う時間は約10msまで。
   const queue=[...names.map(n=>function*(){const small=n==='F'||n==='G',g=yield*stone(n,small?96:128,small?52:90,true);yield;return mesh([g],skinOf(n),'石'+n)}),
     function*(){return mesh([gravel(1,true)],bed,'砕石')},function*(){return mesh([chips()],bed,'砕石の粒')},function*(){return mesh([concrete()],make(paving),'園路のコンクリート')}]
-  let work=null
+  let work=null,refreshed=false
   const near=[]
   return {group,removed,names,
     update(p){
       const d=Math.hypot(p.x+228,p.z-80,p.y)
+      const staying=refreshed&&group.visible
       group.visible=d<430
       if(!group.visible)return
       if(d<46&&(work||queue.length)){
@@ -578,10 +579,13 @@ export function rockGarden(scene,light){
       }
       const ready=!work&&!queue.length&&d<52
       if(near[0]&&near[0].visible===ready)return
+      // 近景がまだ空でも、初回と再進入を除き、遠景2枚の表示が変わらなければ影を保つ。
+      if(!near.length&&staying&&far[0].visible&&far[1].visible)return
       for(const m of near)m.visible=ready
       for(const m of far)m.visible=!ready
       // 遠景の形で焼いた影を残すと割れ肌に縞が出る。切り替えた時だけ影を描き直す。
       light.refresh?.()
+      refreshed=true
     },
     // 検査用。近景をすべて作る。
     complete(){while(work||queue.length){work??=queue.shift()();const m=whole(work);m.visible=true;near.push(m);work=null}for(const m of far)m.visible=false;return near}

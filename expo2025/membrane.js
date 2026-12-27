@@ -360,6 +360,26 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     front=back;back=previous
     return true
   }
+  // b60 の固定鏡・ホルン・可動膜と、同じ反射を使う入口・北西のガラスを囲む。
+  // 原点からの u,v と x,z の範囲を使用。水面や路面に映す際も水平成分は共通。
+  // 最大1.184倍の投影幅に余裕を足し、
+  // 視点が外側にあり、四隅の光線が全てさらに外へ進む場合だけ省く。
+  function lookingAway(view){
+    if(!view.isPerspectiveCamera||view.parent||view.view?.enabled)return false
+    const p=view.projectionMatrix.elements
+    if(p[8]||p[9]||!(p[0]>0&&p[5]>0))return false
+    view.updateMatrixWorld()
+    const m=view.matrixWorld.elements,x=m[12]-origin.x,z=m[14]-origin.z
+    function outside(a,b,lo,hi){
+      const d=a*x+b*z
+      if(d>=lo&&d<=hi)return false
+      const forward=-(a*m[8]+b*m[10])
+      const span=1.2*(Math.abs(a*m[0]+b*m[2])/p[0]+Math.abs(a*m[4]+b*m[6])/p[5])
+      return d<lo?forward+span<-.001:d>hi&&forward-span>.001
+    }
+    return outside(-.367,.93,-25.5,15.5)||outside(-.93,-.367,-20.5,20.5)||
+      outside(1,0,-16.6,20.9)||outside(0,1,-28.2,21.8)
+  }
   function update(view,sec,tile){
     const state=reading(sec,light.uniforms.night.value>.5)
     uniforms.letter.value=applyLight(light.uniforms.hornSignal.value,state)
@@ -373,7 +393,12 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     }
     const u=light.uniforms
     const key=[u.night.value,u.dream.value,u.rain.value,Math.round(u.after.value*13),Math.round(u.dusk.value*10),Math.round(u.sun.value.x*10)].join('.')
-    if(!face&&key===last&&Math.abs(sec-frame)<(film?4:6))return
+    if(!face&&key===last){
+      if(Math.abs(sec-frame)<(film?4:6))return
+      // 初回・再入場・光の変化・撮影途中は従来通り。最後の完了時刻を進めず、
+      // 同じ夜景の定期更新は振り向いた最初の枠から再開する。
+      if(mobile&&!film&&front&&u.night.value>.5&&lookingAway(view))return
+    }
     if(key!==collecting){collecting=key;face=0}
     if(mobile&&!front){
       // チェコ館と null² は同じ区画。螺旋回廊の近くでは、隣館の鏡面を

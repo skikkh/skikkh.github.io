@@ -177,7 +177,8 @@ export function eastShuttle(section,light,cones){
  section('バス停・夢洲駅横の東西シャトル',S=>{
   const F=kit(S,light,lights)
   const walk=pavement(S,light,'交通路・駅と乗車口の間',false,lights)
-  walk.area([...fence.slice(0,21),[105.07,80.86],[105.22,158.35],[78.5,158.35]],0x999897)
+  const walkY=.009
+  walk.area([...fence.slice(0,21),[105.07,80.86],[105.22,158.35],[78.5,158.35]],0x999897,walkY)
   walk.add()
   screen(S,F);placards(F);waiting(S,F,cones,light);tents(S,F,light)
   // 駅外周の明色の蓋と目地。既存の駅床を持ち上げない。
@@ -187,6 +188,6 @@ export function eastShuttle(section,light,cones){
    for(const x of [105.22,105.50])F.fine(x,q,.027,.019,.982,.004,0x707678)
    for(const u of [-.4,.4])F.fine(105.46,q+u,.028,.039,.026,.005,0x494d54)
   }
-  tactile(F,[105.88,158.91],[102.29,158.91],[3.43])
+  tactile(F,[105.88,158.91],[102.29,158.91],[3.43],walkY)
  })
 }

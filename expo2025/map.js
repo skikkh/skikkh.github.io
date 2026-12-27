@@ -9,6 +9,7 @@ import {crossingStops,taxiStop} from './crossing.js'
 import {liftStops} from './escalators.js'
 import {spots,catalogue} from './tour.js'
 import {icon} from './icons.js'
+import {modelSignal} from './resources.js'
 const $=q=>document.querySelector(q)
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 const normalize=s=>s.toLowerCase().normalize('NFKC').replace(/[ぁ-ゖ]/g,k=>String.fromCharCode(k.charCodeAt(0)+96)).replace(/[・、"',() 　「」]/g,'').replace(/パビリオン/g,'館').replace(/[-−ー‐²]/g,c=>c==='ー'?c:c==='²'?'2':'')
@@ -257,6 +258,18 @@ export function atlas(w,nav,go,ui){
   let frame=null,labels=true,paths=true,visible=null,selected=null
   const mapRatio=2
   const mini={},layer=$('#zoneLabels'),miniZoom=$('#mHere')
+  // ミニ地図の表示寸法だけを再利用する。変更通知では描かず、次の判定で実寸を読む。
+  let measureMini=true
+  const invalidateMiniSize=()=>{measureMini=true}
+  const miniObserver=new ResizeObserver(invalidateMiniSize)
+  miniObserver.observe(radar)
+  const options={signal:modelSignal}
+  addEventListener('resize',invalidateMiniSize,options)
+  window.visualViewport?.addEventListener('resize',invalidateMiniSize,options)
+  addEventListener('pageshow',invalidateMiniSize,options)
+  document.addEventListener('visibilitychange',invalidateMiniSize,options)
+  document.addEventListener('resume',invalidateMiniSize,options)
+  modelSignal.addEventListener('abort',()=>miniObserver.disconnect(),{once:true})
   let tourMarks
   const walk=paper(()=>{if(paths)render()},true)
   const venue=paper(()=>{mini.width=0;if(!paths||!walk.image?.naturalWidth)render()})
@@ -530,11 +543,11 @@ export function atlas(w,nav,go,ui){
     const [u,v]=roof?[x,z]:p
     nav.land(u,v,{index:-1,name:'会場散策',zone:'夢洲',mark:[u,0,v]})
   }
-  const pointers=new Map(),tapDistance=6
+  const pointers=new Map(),zoomTouches=new Set(),tapDistance=6
   let drag=null
   function clearInteraction(){
     if(frame!==null){cancelAnimationFrame(frame);frame=null}
-    pointers.clear();drag=null;visible=null
+    pointers.clear();zoomTouches.clear();drag=null;visible=null
   }
   function closeMap(){
     clearInteraction()
@@ -557,7 +570,7 @@ export function atlas(w,nav,go,ui){
     if(e.button!==0||!dialog.open)return
     pointers.set(e.pointerId,{x:e.clientX,y:e.clientY})
     map.setPointerCapture(e.pointerId)
-    startDrag(pointers.size===1)
+    startDrag(pointers.size===1&&!zoomTouches.size)
   }
   map.onpointermove=e=>{
     if(!pointers.has(e.pointerId)){
@@ -602,6 +615,15 @@ export function atlas(w,nav,go,ui){
       if(pointers.size)startDrag()
     }
   }
+  // 拡大ボタンの click より先に地図側の指が離れても、行先を選ばない。
+  for(const button of [$('#mIn'),$('#mOut'),$('#mFit'),miniZoom]){
+    button.onpointerdown=e=>{
+      if(e.pointerType!=='touch'||!dialog.open)return
+      zoomTouches.add(e.pointerId)
+      if(drag)drag.tap=false
+    }
+    button.onpointerup=button.onpointercancel=button.onlostpointercapture=e=>{zoomTouches.delete(e.pointerId)}
+  }
   map.onwheel=zoomControl(e=>{
     e.preventDefault()
     const [x,z]=nearest(e),n=clamp(scale*Math.exp(-e.deltaY*.0018),1,20)
@@ -639,7 +661,7 @@ export function atlas(w,nav,go,ui){
   }
   function show(near=false){
     clearInteraction()
-    nav.stop();last=-1;sample.moving=false
+    nav.stop();last=-1;sample.moving=false;measureMini=true
     mode='tour';field.value='';selected=null
     dialog.showModal()
     reset();setPaths(near)
@@ -670,10 +692,15 @@ export function atlas(w,nav,go,ui){
   const projected=new Vector3(),used=new Float64Array(6)
   let last=-1
   function update(sec){
-    if(document.body.dataset.act||dialog.open){sample.moving=false;return}
+    if(document.body.dataset.act||dialog.open){sample.moving=false;measureMini=true;return}
     if(sec-last>.085){
       const p=nav.focus.base,r=nav.focus.mode==='air'&&nav.focus.range>250?960:320
-      const a=radar.clientWidth,b=a&&radar.clientHeight
+      let a=mini.width,b=mini.height
+      if(measureMini||!a){
+        a=radar.clientWidth;b=a&&radar.clientHeight
+        // 読み込み中など非表示の寸法は保存しない。
+        measureMini=!a||!b
+      }
       if(a&&b)diagram(radar,a/r,p.x,p.z,true,a,b)
       else sample.moving=false
       last=sec

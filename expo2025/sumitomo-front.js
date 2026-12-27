@@ -70,8 +70,29 @@ export function ground(x,z){
 }
 // 共通の地面に開ける穴の北側。sumitomoOpening の輪郭へ差し込む。
 export const rim=[[16.27,-1.1],[41.02,-1.1],[41.02,service],[yard.west,service],[yard.west,yard.north],[yard.east,yard.north],[yard.east,3.48],[edge(3.48),3.48],[edge(-8),-8]]
-// 芝の面。通路の面から縁石の天端近くまで、内側ほどわずかに高い。
-export const turfLevel=(x,z)=>lane(x,z)+.045*(1-clamp((x-edge(z)-.1)/(-3.37-edge(z)),0,1))+.006
+// 芝の内側4列は元の断面を保ち、通路側の一列は舗装と頂点を合わせる。
+const turfEnd=-3.3,turfZ=[0,1.2,2.4,3.3]
+const turf=turfZ.map(z=>{
+ const start=edge(z)+.1,span=-3.37-edge(z)
+ const row=[0,.25,.5,.75].map(t=>{
+   const x=start+span*t
+   return V(x,lane(x,z)+.045*(1-t)+.006,z)
+ })
+ row.push(V(turfEnd,lane(turfEnd,z),z))
+ return row
+})
+// 葉の根元は地盤の式から再計算せず、quad と同じ対角線 a-c で区切った面から測る。
+export function turfLevel(x,z){
+ const i=z<turfZ[1]?0:z<turfZ[2]?1:2
+ const lo=turf[i],hi=turf[i+1],t=(z-turfZ[i])/(turfZ[i+1]-turfZ[i])
+ const at=(a,b)=>a+(b-a)*t
+ for(let j=0;j<4;j++){
+   const a=lo[j],b=hi[j],c=hi[j+1],d=lo[j+1]
+   if(j<3&&x>at(d.x,c.x))continue
+   const dx=x-at(a.x,c.x)
+   return at(a.y,c.y)+dx*(dx<0?(c.y-b.y)/(c.x-b.x):(d.y-a.y)/(d.x-a.x))
+ }
+}
 export function surfaces(B){
  // 折れ線の位置を格子に含めて、歩く高さと面を一致させる。
  const patch=(xs,zs,f)=>{
@@ -81,12 +102,10 @@ export function surfaces(B){
  const zs=[3.75,4.15,4.6,5,5.35,6.5,8,10]
  const east=[-4,-3.7,-3.399,-2.9,-2.4,-1.6,-1.22,-.82,-.42,-.235,-.05,.3,.6,.9,1.2]
  patch(east,zs,lane)
- patch([-3.3,-2.9,-2.4,-1.6,-.82,-.42],[0,1.2,2.4,3.3,3.75],lane)
- // 縁石の内側の芝。通路の面から縁石の天端近くまで上がる。
- const turf=[0,1.2,2.4,3.3]
+ patch([turfEnd,-2.9,-2.4,-1.6,-.82,-.42],[...turfZ,3.75],lane)
  for(let i=1;i<turf.length;i++)for(let j=0;j<4;j++){
-   const pt=(z,t)=>{const x=edge(z)+.1+t*(-3.27-edge(z)-.1);return V(x,turfLevel(x,z),z)}
-   B.quad(pt(turf[i-1],j/4),pt(turf[i],j/4),pt(turf[i],j/4+.25),pt(turf[i-1],j/4+.25),0x657036,29)
+   const lo=turf[i-1],hi=turf[i]
+   B.quad(lo[j],hi[j],hi[j+1],lo[j+1],0x657036,29)
  }
  patch([-4,-3.7,-3.3],[3.3,3.75],(x,z)=>lane(x,Math.max(z,3.5)))
  patch([1.2,right.x1,8.3,10,14.5,18.3,20,24,28.5,32,36,41.02,41.62,43.4,yard.west],[5,6.5,8,10],terrace)

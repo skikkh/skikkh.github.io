@@ -129,10 +129,12 @@ export function kit(S,light,lights=[]){
  return {box,fine,pole,shade,stop,along,put,lamps,sheet}
 }
 // 線状・警告用の板。小片と溝を遠景に常駐させない。
-export function tactile(F,a,b,alerts=[]){
+export function tactile(F,a,b,alerts=[],baseY=.012){
  const length=dist(a,b),n=Math.max(1,Math.round(length/.3)),dx=(b[0]-a[0])/length,dq=(b[1]-a[1])/length
  const angle=Math.atan2(dq,dx),pitch=length/n
- F.along(a,b,.02,.301,.016,0xc8993b)
+ // 台座の上面を保ち、夢洲駅横では下面だけを舗装に合わせる。
+ const topY=.028
+ F.along(a,b,(baseY+topY)*.5,.301,topY-baseY,0xc8993b)
  for(let i=0;i<n;i++){
   const [x,q]=lerp(a,b,(i+.5)/n)
   F.fine(x,q,.029,pitch-.004,.296,.007,0xe6b744,angle)

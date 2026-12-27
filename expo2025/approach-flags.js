@@ -233,6 +233,6 @@ export function flagPlazas(light){
    cap.add().name='ポールの頂部';head.add().name='銘板下のねじ'
    const fabric=cloth.flush();labels.flush()
    group.userData.flagPoles=record
-   return flagPlayback(fabric,east,rectangles,light)
+   return flagPlayback(fabric,east,rectangles,light,group)
  }
 }

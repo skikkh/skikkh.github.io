@@ -4032,7 +4032,12 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     }finally{renderer.setRenderTarget(target)}
   }
   let wideTarget,wideCamera
-  const maps=[mobile?2048:4096,mobile?1024:2048].map((size,i)=>{
+  // 画面と影には描画先の制限も掛かる。データだけのテクスチャとは分けて一度だけ取得する。
+  const gl=renderer.isWebGLRenderer?renderer.getContext():null
+  const textureEdge=gl?renderer.capabilities.maxTextureSize:renderer.device.limits.maxTextureDimension2D
+  const targetEdge=gl?Math.min(textureEdge,gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),...gl.getParameter(gl.MAX_VIEWPORT_DIMS)):textureEdge
+  const maps=[mobile?2048:4096,mobile?1024:2048].map((requested,i)=>{
+    const size=Math.min(requested,targetEdge)
     // 参照するのは深度だけ。付随する未使用の色面は1成分で足りる。
     const fb=new T.WebGLRenderTarget(size,size,{format:T.RedFormat,depthTexture:new T.DepthTexture(size,size)})
     fb.depthTexture.type=T.UnsignedIntType
@@ -4191,7 +4196,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
       .replace('uniform bool mapped,measuredWest;', 'const bool mapped=true,measuredWest=false;')
     return tile
   }
-  return {prepareShadow,uniforms,rig,material,forestFloor,update,settle,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
+  return {textureEdge,targetEdge,prepareShadow,uniforms,rig,material,forestFloor,update,settle,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
     get sceneHour(){return hour},
     nearChanged(){near.set(999,0,0)},
     get closing(){return hour>=20.999&&!currentShow&&!uniforms.dream.value},

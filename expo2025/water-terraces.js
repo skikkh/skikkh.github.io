@@ -139,10 +139,10 @@ export function waterTerraces(scene,light){
     box(a,b,l,r,y,Math.max(.18,1.38+y+Math.abs(dy)+Math.abs(dv)),color,tag,dy,dv)
     register(a,b,l,r,y,dy/(b-a),dv/(r-l))
   }
-  function rail(a,f,y,b,g,t,style=0,protect=true){
+  function rail(a,f,y,b,g,t,style=0,protect=true,sharedStart=false){
     const h=style===2?.84:1.038,n=Math.ceil(Math.hypot(b-a,g-f)/1.91)
     if(protect)block(a,b,f,g)
-    for(let j=0;j<=n;j++){
+    for(let j=sharedStart?1:0;j<=n;j++){
       const k=j/n,u=a+(b-a)*k,v=f+(g-f)*k,r=y+(t-y)*k
       pole(u,v,r-.025,r+h,.039)
       pole(u,v,r,r+.027,.09,cap)
@@ -207,7 +207,9 @@ export function waterTerraces(scene,light){
         }
       }
       warning(l+.063,r-.063,1.84,2.14,wet)
-      warning(l+.04,r-.04,7.66,7.96,y)
+      // 上端の警告帯は最上段に収める。段鼻の端（54 mm）から6 mm空ける。
+      const last=8.4-1.2/k
+      warning(l+.04,r-.04,last+.06,last+.36,y)
     }
     bench(edge,b)
 
@@ -318,13 +320,16 @@ export function waterTerraces(scene,light){
   }
   // 通りとの高低差を吸収する裏側のスロープ、段床と段鼻。
   const ramp=(l,r,a,b)=>{
-    floor(l,r,back,15.03,a,b-a)
+    // 上側の開口1.54 mを広場と同じ高さにし、勾配は手すりの端で止める。
+    const edge=b>a?r-1.54:l+1.54
+    floor(l,edge,back,15.03,a,high-a)
+    floor(edge,r,back,15.03,high,b-high)
     if(a>low)rail(l,back,a,l,15.03,a)
     if(b>low)rail(r,back,b,r,15.03,b)
-    rail(l,15.03,a,r,15.03,b,2)
-    // 下の歩道からは低い端、上の広場へは高い端に平坦な出入口を置く。
-    if(b>a)rail(l,back,high,r-1.54,back,high)
-    else rail(l+1.54,back,high,r,back,high)
+    rail(l,15.03,a,edge,15.03,high,2)
+    rail(edge,15.03,high,r,15.03,b,2,true,true) // 折れ点の支柱は共用
+    if(b>a)rail(l,back,high,edge,back,high)
+    else rail(edge,back,high,r,back,high)
   }
   const stairs=(l,r)=>{
     const n=6

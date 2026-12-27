@@ -189,15 +189,17 @@ async function facades(){
 }
 export async function loadMeshes(name,material,signal,upload){
   const [raw,info]=await Promise.all([
-    unpack(name,signal),
+    name==='timber'?readModel(path+'timber.dat','timber',signal):unpack(name,signal),
     name==='timber'?null:(facadeTable??=facades().catch(error=>{facadeTable=null;throw error}))
-  ]),data=new DataView(raw)
+  ]),data=Array.isArray(raw)?null:new DataView(raw)
   let i=0
   const uint=()=>{i+=4;return data.getUint32(i-4,true)}
   const float=()=>{i+=4;return data.getFloat32(i-4,true)}
   check(signal)
   const parts=[],start=visitStart()
-  while(i<raw.byteLength){
+  if(!data){
+    for(const {group,label,pos,uv,indices} of raw)addPart(group,label,pos,uv,indices)
+  }else while(i<raw.byteLength){
     const group=uint(),n=uint(),count=uint(),len=uint()
     const min=Array.from({length:5},float),range=Array.from({length:5},float)
     const label=text.decode(new Uint8Array(raw,i,len)); i+=len
@@ -217,6 +219,10 @@ export async function loadMeshes(name,material,signal,upload){
       idx+=(v>>>1)^-(v&1)
       indices[t]=idx
     }
+    addPart(group,label,pos,uv,indices)
+  }
+  function addPart(group,label,pos,uv,indices){
+    const n=pos.length/3
     const geo=new T.BufferGeometry()
     geo.setAttribute('position',new T.BufferAttribute(pos,3))
     geo.setAttribute('uv',new T.BufferAttribute(uv,2))
@@ -230,7 +236,7 @@ export async function loadMeshes(name,material,signal,upload){
     parts.push({geo,group,label})
   }
   // 全頂点・面は独立配列に展開済み。外壁区分は意匠の別バッファを参照する。
-  discardBuffer(raw)
+  if(data)discardBuffer(raw)
   // 1枚の失敗で同じ区画の他の画像や作成済みジオメトリを残さない。
   const owned=new Map(),built=[]
   try{
