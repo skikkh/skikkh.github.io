@@ -17,7 +17,7 @@ jobs:
         device: [phone, pc]
     env:
       VIEW: ${{ matrix.device }}
-      EDITION: '216'
+      EDITION: '220'
     steps:
       - name: 軽量3Dで空飛ぶクルマの乗り場へ直行して往復
         shell: bash
@@ -88,9 +88,9 @@ jobs:
     env:
       BATCH: ${{ matrix.batch }}
       VIEW: ${{ matrix.device }}
-      EDITION: '216'
+      EDITION: '220'
     steps:
-      - name: 既設の案内への直行と地図からの再訪を確認
+      - name: 緑76・オランダ館を含む直行と地図での往復を確認
         shell: bash
         run: |
           set -euo pipefail
@@ -100,32 +100,34 @@ jobs:
           mkdir -p node_modules/playwright-core
           tar -xzf browser.tgz --strip-components=1 -C node_modules/playwright-core
           node <<'JS'
-          // 公開用の軽量Chromeで、既設の案内の直行リンクを実際に開く。
+          // 公開用の軽量Chromeで、緑76とオランダ館を含む直行リンクを実際に開く。
           const assert=require('node:assert/strict')
           const {chromium}=require('playwright-core')
           const {createHash}=require('node:crypto')
-          const records=[["E07","stage-sm","住友館",417.5136575,-28.3519534,56],["S22","s22-07","英国館",-178.528,98.502,76],["E07","path-sm","住友館",427.947,-46.179,68],["S22","s22-03","英国館",-176.918,85.688,70],["X02","x02-04","いのちの未来",25.391033696,56.635043194,65],["X02","x02-05","いのちの未来",21.1,60.8,65],["X02","x02-07","いのちの未来",25.9,42.5,65],["X02","x02-08","いのちの未来",24.8,47.2,65],["X02","x02-09","いのちの未来",24.879169752689418,54.07640115917078,65],["W07","w07-06","GUNDAM NEXT FUTURE PAVILION",-324.6549,-247.2696,62],["P38","p38-10","チェコ館",23.08,162.473,68],["P02","p02-square","マレーシア館",211.969,-127.625,60],["W04","iida-city","飯田グループ×大阪公立大学共同出展館",-163.436703,-342.764273,62],["W02","tw-nature","TECH WORLD",-101.6333,-363.1216,72],["E11","e11-upper","EXPOホール「シャインハット」",378.73,135.084,60],["L01","l01-large","ギャラリーWEST",-633.041,-575.998,60],["E13","e13-sea","ギャラリー EAST",271.392,258.604,60],["L04","l04-06","モビリティエクスペリエンス",-571.32379,-686.12035,46],["B1-1","sgn-03","リングサイドマーケットプレイス東",241.114,-278.79,64],["B1-1","b1-1-mart","リングサイドマーケットプレイス東",147.718,-323.054,60],["B1-1","b1-1-sofra","リングサイドマーケットプレイス東",207.182,-294.697,60],["B3-0","west-brew-front","リングサイドマーケットプレイス西",-58.297,-332.488,46],["B3-0","west-brew-deck","リングサイドマーケットプレイス西",-57.883,-348.858,46],["B3-0","west-brew-hall","リングサイドマーケットプレイス西",-34.495,-351.873,54],["B3-0","west-brew-bar","リングサイドマーケットプレイス西",-24.99,-373.14,66],["B3-0","west-brew-stage","リングサイドマーケットプレイス西",-28.71,-368.617,72],["B3-0","west-brew-kegs","リングサイドマーケットプレイス西",-33.299,-373.228,70],["B3-0","west-brew-mural","リングサイドマーケットプレイス西",-34.535,-369.005,74],["B3-0","b3-0-udon","リングサイドマーケットプレイス西",3.299,-344.833,65],["B3-0","b3-0-counter-01","リングサイドマーケットプレイス西",-32.123,-361.238,70]]
-          const trips={"stage-sm":["l01-large","b1-1-mart","x02-04","stage-sm"],"s22-07":["e13-sea","l04-06","west-brew-deck","w07-06","s22-07"]}
-          const labels={"stage-sm":"シアター","s22-07":"PIXの立方体","path-sm":"根と小径","s22-03":"展示室へ上るスロープ","x02-04":"上り通路","x02-05":"上の階の廊下","x02-07":"舞台の前","x02-08":"階段の外壁","x02-09":"吹き抜けを見上げる","w07-06":"展望広間","p38-10":"屋上の円形広場","p02-square":"屋上ガーデンの広場","iida-city":"2階から見る都市模型","tw-nature":"自然劇場","e11-upper":"客席の最上段","l01-large":"大きい展示室の仕切り","e13-sea":"海側の戸","l04-06":"機体と撮影用の銘板","sgn-03":"献立の表示","b1-1-mart":"韓国市場の激辛麺の棚","b1-1-sofra":"SOFRA の客席","west-brew-front":"「世界最古のビール醸造所」の正面","west-brew-deck":"2階の外廊下と看板","west-brew-hall":"編み椅子と旗の客席","west-brew-bar":"ビールサーバーの注文台","west-brew-stage":"演奏の一角と水彩の街並み","west-brew-kegs":"樽の壁","west-brew-mural":"青い壁画","b3-0-udon":"つくもうどんの入口","b3-0-counter-01":"たこ家道頓堀くくる"}
-          const shops={"b1-1-mart":"韓国市場","west-brew-deck":"世界最古のビール醸造所"}
+          const records=[["E03","ntt-denwa","NTTパビリオン",426.355,-173.398,48],["E03","ntt-touch","NTTパビリオン",427.427,-174.841,66],["E03","ntt-screen","NTTパビリオン",418.174,-159.94,76],["L05","l05-01","未来の都市",-713.276,-570.774,62],["W11","w11-robots","EXPOメッセ「WASSE」",-405.9813,-0.7039,60],["W11","w11-north","EXPOメッセ「WASSE」",-372.3295,-20.5301,60],["E07","arch-sm","住友館",429.753,-47.999,69],["E07","path-sm","住友館",427.947,-46.179,68],["E07","light-sm","住友館",402.128,-51.706,69],["E07","stage-sm","住友館",417.5136575,-28.3519534,56],["P12","p12-01","フランス館",213.4302,-16.8443,58.4369],["P12","p12-06","フランス館",163.66004297347916,24.532464538442387,72],["P12","p12-10","フランス館",203.85712410691053,1.5103454276321102,65],["P12","p12-mirror","フランス館",211.1307,-6.0607,60],["W06","w06-04","BLUE OCEAN DOME （ブルーオーシャン・ドーム）",-282.729,-217.527,66],["S14","s14-01","コモンズ-D",-216.66,40.574,62],["S14","s14-04","コモンズ-D",-218.762,17.684,66],["S14","s14-13","コモンズ-D",-217.446,11.114,64],["S14","s14-08","コモンズ-D",-195.702,4.719,64],["S13","entry-nl","オランダ館",-272.9827,64.1256,50],["S13","court-nl","オランダ館",-274.8964,38.9984,75],["S13","sphere-nl","オランダ館",-277.9792,33.4164,85],["P12","p12-05","フランス館",168.19384815844424,12.191864449922225,65],["E07","model-sm","住友館",402.0414615,-22.5373188,64],["B0-7","B0-7","夢洲駅",531.38554,-261.0837,51],["METRO","METRO","中央線　夢洲駅から電車に乗る",542.55578,-274.69485,61],["BUS1","BUS1","第1交通ターミナル",-476.883,-507.1079,55],["BUS2","BUS2","第2交通ターミナル",-209.0403,-547.0201,52],["TAXI1","TAXI1","一般タクシー乗り場",-385.283,-295.226,55],["TAXI2","TAXI2","アプリタクシー乗り場",-193.956,-633.329,55],["CULVERT","CULVERT","二連カルバートの通路",720.157,-240.24,69],["WESTPAV","WESTPAV","西ゲートの路面サイン",-605.49,-261.96,69],["EASTPAV","EASTPAV","東ゲートの路面サイン",536.443,-122.581,67],["E08","E08","電力館 可能性のタマゴたち",394.14,-4.49,49],["IRISHG","IRISHG","アイルランド館前の植栽",279.2,-118.967,65],["PARASOL","PARASOL","日傘と植え込み",-55.61,144.33,63],["WC15","WC15","休憩所2のトイレ",-238.066,-300.933,66],["A15","A15","e Mover リング西ターミナル",-243.5183,-316.4854,61],["W11","W11","EXPOメッセ「WASSE」",-342.6639,-32.5697,52],["WC13","WC13","トイレ3",-353.021,32.767,65],["WC12","WC12","休憩所1のトイレ",-338.32,70.5,66],["P12","P12","フランス館",232,-37,58],["B0-9","B0-9","東ゲート",579.8532,-176.4726,54],["B44-3","B44-3","西ゲート",-571.029,-318.3062,54],["RINGFLAG","RINGFLAG","案内所前の旗と柵",200.07676097545314,-231.33466710102527,77.5524543466126],["JAPANFRONT","JAPANFRONT","日本館 正面の館名と旗",342,32.5,61],["B0-4","B0-4","e Mover 東ゲート北停留所",457.5102,-233.929,59],["B46-5","B46-5","e Mover 東ゲート南停留所",483.3421,57.787,64]]
+          const trips={"ntt-denwa":["W11","WC13","WC12","l05-01","WC15","WESTPAV","B0-7","w11-north","path-sm","p12-06","path-sm","W11","s14-01","s14-04","s14-13","s14-08","p12-05","s14-13","ntt-denwa"],"ntt-touch":["WESTPAV","w06-04","B0-9","BUS1","METRO","TAXI2","w06-04","p12-mirror","IRISHG","p12-mirror","ntt-screen","entry-nl","court-nl","sphere-nl","model-sm","sphere-nl","entry-nl","ntt-touch"]}
+          const labels={"ntt-denwa":"せかいがきこえる伝話","ntt-touch":"いのちふれあう伝話","ntt-screen":"投影","l05-01":"入口の前","w11-robots":"作業ロボット","w11-north":"会場を見渡す","arch-sm":"森への入口","path-sm":"根と小径","light-sm":"木漏れ日","stage-sm":"シアター","p12-01":"踊り場から見る2階の窓","p12-06":"奇跡の庭","p12-10":"退館通路","p12-mirror":"鏡の前の客席","w06-04":"上段の解説壁","s14-01":"西の入口","s14-04":"マリの門とジョリバ川の地図","s14-13":"スーダンの水が流れる立体文字（緑76）","s14-08":"南スーダンの木の門","entry-nl":"正面","court-nl":"中庭","sphere-nl":"球体の中","p12-05":"曲面シアター","model-sm":"模型室"}
           async function fromMap(page,row){
            const [venue,view,title,x,z]=row
-           const query=shops[view]||title
+           const query=title
            const click=loc=>loc.click({timeout:45000})
            await click(page.locator('#map:visible,#radar:visible,#showMap:visible').first())
            await page.locator('#guide[open] #find').fill(query)
-           const hit=page.locator('#places [data-venue="'+venue+'"]').filter({hasText:'地上'})
+           const candidates=page.locator('#places [data-venue="'+venue+'"]').filter({hasText:'地上'})
+           const hit=venue==='S14'?candidates.filter({has:page.locator('xpath=./span[text()[1]="コモンズ-D"]')}):candidates
            assert.equal(await hit.count(),1,query+' '+venue)
            assert.equal(await hit.locator('span').evaluate(el=>el.firstChild.textContent),title)
            await click(hit)
            await page.locator('#guide').waitFor({state:'hidden'})
-           const open=page.locator('#usaStops[data-code="'+venue+'"]')
-           if(!await open.isVisible())await click(page.locator('#moreOpen'))
-           await click(open)
-           const stop=page.locator('#usaPlaces[open] [data-usa="'+view+'"]')
-           assert.equal(await stop.count(),1,view)
-           assert.equal(await stop.textContent(),labels[view])
-           await click(stop)
+           if(view!==venue){
+            const open=page.locator('#usaStops[data-code="'+venue+'"]')
+            if(!await open.isVisible())await click(page.locator('#moreOpen'))
+            await click(open)
+            const stop=page.locator('#usaPlaces[open] [data-usa="'+view+'"]')
+            assert.equal(await stop.count(),1,view)
+            assert.equal(await stop.textContent(),labels[view])
+            await click(stop)
+           }
            await page.waitForFunction(([title,x,z])=>document.body.classList.contains('failed')||window.__loss||
             (!document.querySelector('dialog[open]')&&document.body.dataset.mode==='walk'&&
              document.querySelector('#title')?.textContent===title&&window.__located&&
@@ -136,7 +138,8 @@ jobs:
 
           const legacy=[["E01","mural","関西パビリオン",317.39779,-209.64238,60.07],["E02","cradle","大阪ヘルスケアパビリオン",349.62551,-152.7686,52],["E02","basin","大阪ヘルスケアパビリオン",310.26685,-184.14647,59.79],["E02","stage-june","大阪ヘルスケアパビリオン",306.618,-173.058,42],["E10","west","日本館",332.52372,66.52642,77.56],["P12","bread-fr","フランス館",217.661005,-14.430961,42],["P12","priority-fr","フランス館",237.590553,-19.510375,25],["P12","statue-fr","フランス館",233.385515,-21.276039,64.735481],["P26","inside-br","ブラジル館",113.61382,80.02085,69],["P27","music","クウェート館",85.834513,83.381532,57],["P27","cafe","クウェート館",94.271181,77.679547,63],["P27","sound-kw","クウェート館",86.767316,81.580011,28],["P27","food-kw","クウェート館",109.781274,28.664778,70],["S12","inside-bg","ブルガリア館",-281.34467,17.641,69],["X02","spray","いのちの未来",4.559733,70.279643,60],["X02","water","いのちの未来",2.50603,37.52491,80]]
           const fixes={"music":[86.494513,83.381532],"sound-kw":[86.28065398036007,82.0258361660012]}
-          const groups={"1":["stage-sm","path-sm","x02-04","x02-07","x02-09","p38-10","iida-city","e11-upper","e13-sea","sgn-03","b1-1-sofra","west-brew-deck","west-brew-bar","west-brew-kegs","b3-0-udon"],"2":["s22-07","s22-03","x02-05","x02-08","w07-06","p02-square","tw-nature","l01-large","l04-06","b1-1-mart","west-brew-front","west-brew-hall","west-brew-stage","west-brew-mural","b3-0-counter-01"],"3":["mural","basin","west","priority-fr","inside-br","cafe","food-kw","spray"],"4":["cradle","stage-june","bread-fr","statue-fr","music","sound-kw","inside-bg","water"]}
+          const groups={"1":["ntt-denwa","ntt-screen","w11-robots","arch-sm","light-sm","p12-01","p12-10","w06-04","s14-04","s14-08","court-nl","p12-05","B0-7","BUS1","TAXI1","CULVERT","EASTPAV","IRISHG","WC15","W11","WC12","B0-9","RINGFLAG","B0-4"],"2":["ntt-touch","l05-01","w11-north","path-sm","stage-sm","p12-06","p12-mirror","s14-01","s14-13","entry-nl","sphere-nl","model-sm","METRO","BUS2","TAXI2","WESTPAV","E08","PARASOL","A15","WC13","P12","B44-3","JAPANFRONT","B46-5"],"3":["mural","basin","west","priority-fr","inside-br","cafe","food-kw","spray"],"4":["cradle","stage-june","bread-fr","statue-fr","music","sound-kw","inside-bg","water"]}
+          const shops={}
           const edition=Number(process.env.EDITION)
           const phone=process.env.VIEW==='phone'
           const batch=Number(process.env.BATCH)
@@ -151,7 +154,7 @@ jobs:
           }
           async function start(){
            assert.ok([1,2,3,4].includes(batch))
-           assert.equal(edition,216)
+           assert.equal(edition,220)
            assert.ok(['phone','pc'].includes(process.env.VIEW))
            const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
            try{
@@ -171,10 +174,10 @@ jobs:
             })
             const isGuide=batch<=2
             const todo=isGuide?records.filter((_,i)=>i%2===batch-1):legacy.filter((_,i)=>i%2===batch-3)
-            assert.equal(records.length,30)
+            assert.equal(records.length,48)
             assert.equal(legacy.length,16)
-            assert.equal(new Set([...records,...legacy].map(r=>r[1])).size,46)
-            assert.equal(todo.length,isGuide?15:8)
+            assert.equal(new Set([...records,...legacy].map(r=>r[1])).size,64)
+            assert.equal(todo.length,[24,24,8,8][batch-1])
             assert.deepEqual(todo.map(r=>r[1]),groups[batch])
             const seen=new Set(),fail=[],revisited=[]
             const firstView=todo[0][1]
@@ -189,9 +192,10 @@ jobs:
              page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())docs++})
              page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)errors.push(new URL(r.url()).pathname+' '+r.status())})
              try{
-              const url=origin+'?'+new URLSearchParams({venue,view,hour:phone?'20':'12',gl:'1',lite:'1'})
+              const url=origin+'?'+new URLSearchParams({venue,...(view===venue?{}:{view}),hour:phone?'20':'12',gl:'1',lite:'1'})
               const res=await page.goto(url,{waitUntil:'domcontentloaded',timeout:95000})
               assert.equal(res.status(),200)
+              assert.equal(res.url(),url)
               const first=await page.evaluate(()=>performance.timeOrigin)
               const route=[view,...(isGuide&&view===firstView?trips[view]:[])]
               for(const [i,key] of route.entries()){
@@ -218,6 +222,7 @@ jobs:
                assert.equal(data.name.replace(/\s/g,''),title.replace(/\s/g,''))
                assert.equal(data.width,viewport.width)
                assert.equal(data.height,viewport.height)
+               assert.equal(data.aspect,viewport.width/viewport.height)
                const [x0,z0]=expected(target,data.aspect)
                const [x,z]=fixes[view]||[x0,z0]
                const delta=Math.hypot(data.at[0]-x,data.at[1]-z)
@@ -239,7 +244,7 @@ jobs:
               const item={venue,view,active,issue:String(e).slice(0,330),errors}
               console.log('直行の失敗',JSON.stringify(item))
               fail.push(item)
-             }finally{await page.close().catch(()=>{})}
+             }finally{await page.close()}
             }
             assert.deepEqual(fail,[])
             assert.equal(seen.size,todo.length)
