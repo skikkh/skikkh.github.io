@@ -105,9 +105,13 @@ function preview(onClose){
   share.onclick=async e=>{
     if(!e.isTrusted||!file||share.disabled||!open())return
     share.disabled=true
-    let failed=false
-    try{await navigator.share({files:[file]})}
+    // 端末の共有は中止せず、閉じた画面での応答待ちだけを終える。
+    let failed=false,stop
+    const closed=new Promise(resolve=>{stop=()=>resolve()})
+    pending.signal.addEventListener('abort',stop)
+    try{await Promise.race([navigator.share({files:[file]}),closed])}
     catch(error){failed=error?.name!=='AbortError'}
+    finally{pending.signal.removeEventListener('abort',stop)}
     if(document.hidden&&open())await waitForReturn(pending.signal)
     if(!open())return
     share.disabled=false

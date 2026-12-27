@@ -754,7 +754,8 @@ export async function dutch(scene,light,low,ring){
  for(const m of low)if(m.userData.group===81)m.visible=false
  scene.add(group)
  // 建物の外皮は従来のまま常駐。館内の生成と解放は距離に余裕を持たせる。
- let visit=null,pending=null,near=false,failed=false
+ let visit=null,pending=null,target=null,attempted=false,setupFailed=false
+ let retry=0,retryAt=0
  function range(inside){
    fixed.geometry.setDrawRange(0,inside?stop[0]:Infinity)
    glazing.geometry.setDrawRange(0,inside?stop[1]:Infinity)
@@ -764,17 +765,24 @@ export async function dutch(scene,light,low,ring){
    const d2=(p.x-x0)**2+(p.z-z0)**2+p.y*p.y
    // シンガポール館側へ抜けたら展示用の確保を止める。
    const rear=s*(p.x-x0)+c*(p.z-z0)
-   near=d2<(visit?58*58:49*49)&&rear>(visit?-31:-27)
-   if(!near){
+   target=d2<(visit?58*58:49*49)&&rear>(visit?-31:-27)?camera:null
+   if(!target){
+     attempted=false
      if(visit){visit.dispose();visit=null;range(false)}
      return
    }
-   if(!visit&&!pending&&!failed){
+   if(!visit&&!pending&&!attempted&&!setupFailed){
+     // 一度の接近で一回だけ。通信断のまま往復する場合は間隔も空ける。
+     if(retryAt&&(performance.now()<retryAt||globalThis.navigator?.onLine===false))return
+     attempted=true
      // 版指定.mjs の単一ファイル化でも近景の本体を遅延読込にする。
      const url=new URL('./netherlands-visit.js',import.meta.url)
      url.search='?v=1c1517716e'
+     // 失敗したモジュールのURLを避け、成功後の再入場では同じURLを使う。
+     if(retry)url.searchParams.set('retry',retry)
      pending=import(url.href).then(m=>{
-       if(!near)return
+       retryAt=0
+       if(!target)return
        visit=m.netherlandsVisit(front,light,{
          Vector3:T.Vector3,Color:T.Color,Mesh:T.Mesh,DoubleSide:T.DoubleSide,
          CanvasTexture:T.CanvasTexture,Float32BufferAttribute:T.Float32BufferAttribute,
@@ -782,10 +790,15 @@ export async function dutch(scene,light,low,ring){
          SphereGeometry:T.SphereGeometry,BufferGeometry:T.BufferGeometry
        })
        range(true)
-       visit.update(camera)
-     }).catch(error=>{
-       failed=true
+       visit.update(target)
+     },error=>{
+       retry++
+       retryAt=performance.now()+Math.min(30000,1500*2**(retry-1))
        console.warn('オランダ館の展示を読み込めません',error)
+     }).catch(error=>{
+       setupFailed=true
+       console.warn('オランダ館の展示を初期化できません',error)
+       if(visit){visit.dispose();visit=null;range(false)}
      }).finally(()=>{pending=null})
    }
    visit?.update(camera)

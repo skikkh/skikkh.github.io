@@ -92,12 +92,15 @@ export function returnView(){
   // 履歴から復帰した最初の保存は、離脱前の保存間隔で抑止しない。
   addEventListener('pageshow',e=>{leaving=false;if(e.persisted){last='';stamp=-Infinity}})
   function save(nav,clock,skip,force=false,arrival=false){
-    if(restoring||!nav||!clock||leaving)return
+    if((restoring&&!(force&&arrival))||!nav||!clock||leaving)return
+    // 復帰中の着地は、新しい場所と元の時刻・天気を組にする。準備途中の昼・晴れを保存しない。
+    if(restoring&&Number.isFinite(restoring.hour)&&restoring.hour>=4&&restoring.hour<=21)clock=restoring
     const now=performance.now()
     if(!force&&!arrival&&now-stamp<300)return
     stamp=now
     const {spot,focus:v}=nav
     if(skip||!['air','walk','roof','seat','food'].includes(v.mode)||(!nav.moved&&spot.index===0&&v.mode==='air')){
+      restoring=null
       if(last)forget()
       last=''
       return
@@ -113,6 +116,7 @@ export function returnView(){
     last=signature;updated=now
     write({time:Date.now(),url:u.href,display,tab,mode:v.mode,pose,travel,rate,index:spot.index,code:spot.code,
       hour:clock.hour,wet:clock.wet,magic:clock.magic,retry},force,arrival)
+    if(restoring)restoring=latest
   }
   function interrupted(nav,clock,skip){
     if(leaving||retry)return
@@ -125,7 +129,7 @@ export function returnView(){
     }
     save(nav,clock,skip,true)
   }
-  async function restore(nav,clock,chart,spots){
+  async function restore(nav,clock,chart,spots,sky){
     const item=prior
     prior=null
     if(!item)return false
@@ -147,6 +151,8 @@ export function returnView(){
     const a=Math.cos(pitch),dx=Math.sin(yaw)*a*range,dy=Math.sin(pitch)*range,dz=-Math.cos(yaw)*a*range
     const base=[x,y,z],p=mode==='air'?[x-dx,y-dy,z-dz]:base,t=mode==='air'?base:[x+dx,y+dy,z+dz]
     nav.resume({...root,mode,p,t,fov,rise:0},root.p?root:{...root,p,t,fov},item)
+    if(sky)await sky
+    if(retry)return true
     if(Number.isFinite(hour)&&hour>=4&&hour<=21&&(clock.hour!==hour||clock.wet!==wet||clock.magic!==magic))
       await clock.change(hour,!!wet,!!magic)
     return true

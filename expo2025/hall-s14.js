@@ -232,7 +232,7 @@ function openShell(base){
 
 export function installHall({meshes,light,renderer,mobile}){
   const scale=mobile?.75:1.5
-  const signs=atlas(2048,2720,scale,signRecipes),banners=atlas(2048,2448,mobile?.5:1,{...bannerRecipes,...wideRecipes})
+  const signs=atlas(2304,2720,scale,signRecipes),banners=atlas(2048,2448,mobile?.5:1,{...bannerRecipes,...wideRecipes})
   if(renderer?.capabilities)for(const a of [signs,banners])a.texture.anisotropy=Math.min(mobile?2:8,renderer.capabilities.getMaxAnisotropy?.()||1)
   const k=toolkit({light,mobile,signs,banners})
   shell(k);ceiling(k);partitions(k);fittings(k);flags(k);buildBooths(k);buildIslands(k)

@@ -178,24 +178,32 @@ export function photoPending(){return encoding}
 function encode(canvas,signal,checks){
   encoding=true
   return new Promise((resolve,reject)=>{
-    let done=false
+    let done=false,image
     function finish(blob,error){
       if(done)return
       done=true
       encoding=false
       clearTimeout(timer)
+      settle(blob,error)
+    }
+    // 閉じた後も変換の排他だけは維持し、遅い応答から画面やPNGを参照させない。
+    function settle(blob,error){
+      if(!signal)return
       signal.removeEventListener('abort',cancel)
       if(blob?.size&&blob.type==='image/png')resolve(blob)
       else reject(error||Error('写真を作れません'))
+      image=signal=resolve=reject=null
     }
-    const cancel=()=>reject(Error('撮影が中断されました'))
+    const cancel=()=>settle(null,Error('撮影が中断されました'))
     const timer=setTimeout(()=>finish(null),15000)
     signal.addEventListener('abort',cancel,{once:true})
     try{
       canvas.toBlob(blob=>{
-        if(done||signal.aborted||!blob){finish(null);return}
-        checks.then(errors=>finish(errors.some(Boolean)?null:blob),()=>finish(null))
+        if(done||!signal||signal.aborted||!blob){finish(null);return}
+        image=blob
+        checks.then(errors=>finish(errors.some(Boolean)?null:image),()=>finish(null))
       },'image/png')
+      canvas=null
     }catch(error){finish(null,error)}
   })
 }
