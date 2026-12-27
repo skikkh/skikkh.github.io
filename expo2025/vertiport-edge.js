@@ -168,6 +168,10 @@ function makeWire(light,shape,uv){
    attr.push(s,h,line)
   }
  }
+ return wirePanel(light,xyz,attr,'027 見学通路の金網と上の三線')
+}
+// 位置と網の実寸座標だけを受け取る。外周路でも同じ遠景の線幅処理を使う。
+export function wirePanel(light,xyz,attr,label){
  const geom=new T.BufferGeometry()
  geom.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
  geom.setAttribute('color',new T.Float32BufferAttribute(attr,3))
@@ -193,7 +197,7 @@ function makeWire(light,shape,uv){
    gl_FragColor=vec4(mix(vec3(.408,.423,.455),vec3(.049,.061,.089),max(night,smoothstep(.023,.79,after))),a*.91);
  }`})
  const m=new T.Mesh(geom,mat)
- m.name='027 見学通路の金網と上の三線'
+ m.name=label
  const cutout=new T.MeshBasicMaterial({visible:false})
  light.cutouts.push({m,mat,cutout})
  return m

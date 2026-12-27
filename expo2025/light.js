@@ -4105,11 +4105,25 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     return mat
   }
   let dirty=true,near=v3(999,0,0)
+  const wide=v3()
   function update(p,sec,distant){
     uniforms.time.value=sec
     updateRig(p)
     dome.position.copy(p)
-    if(dirty)maps[0](v3())
+    // 橋の影が近影範囲で切れないよう島の外周では既存の広域影を移す。
+    // 会場内の基準点は固定。復路に余裕を取り、境目を往復しても毎歩描き直さない。
+    const r2=p.x*p.x+p.z*p.z
+    if(r2>850*850||((wide.x||wide.z)&&r2>785*785)){
+      const x=p.x-wide.x,z=p.z-wide.z
+      if(x*x+z*z>440*440){
+        wide.set(Math.round(p.x/360)*360,0,Math.round(p.z/360)*360)
+        dirty=true
+      }
+    }else if(wide.x||wide.z){
+      wide.set(0,0,0)
+      dirty=true
+    }
+    if(dirty)maps[0](wide)
     if(dirty||near.distanceTo(p)>22){
       near.copy(p)
       maps[1](v3(p.x,6,p.z),distant)

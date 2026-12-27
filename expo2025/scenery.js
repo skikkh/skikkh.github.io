@@ -10,6 +10,7 @@ import {readModel} from './resources.js'
 import {replacedPlate} from "./tactile.js"
 import {ringWalk} from './ring-walk.js'
 import {port} from './port.js'
+import {coast} from './yume-coast.js'
 import {crossedBamboo} from './crossed-bamboo.js'
 import {seatRows} from './seat-rows.js'
 import {plazaLamps} from './plaza-lamps.js'
@@ -105,8 +106,15 @@ function horizon(scene,light){
     let b=point(-23,49,0);add(b.x,b.y,b.z,14,8,18,white,-a)
   }
   for(const [x,z] of [[1095,410],[1131,369],[1163,318],[1372,77],[1407,36],[1444,-16]])crane(x,z,.681)
+  // 遠景の手前の縁を、同じ方向に最も張り出す護岸の外へ。島と対岸の間に海面を残す。
+  function rim(a){
+    const x=c(a),z=s(a)
+    let near=1402.5
+    for(const [u,v] of coast)near=Math.max(near,u*x+v*z+180)
+    return near
+  }
   for(let i=0;i<930;i++){
-    const a=rand()*4.05-3.22,r=1670+rand()*952+48*Math.sin(a*17.)
+    const a=rand()*4.05-3.22,r=Math.max(1670+rand()*952+48*Math.sin(a*17.),rim(a)+38)
     const h=7+rand()**4*(67+52*Math.sin(a*8.1)**4)
     const x=c(a)*r,z=s(a)*r
     add(x,h*.5-3,z,11+rand()*23,h,17+rand()*24,[0x8193a4,0x576882,0x728090,0xb7b4aa][i%4],a)
@@ -128,8 +136,8 @@ function horizon(scene,light){
     distant.add(new T.Mesh(g,light.material(4,null,[.12,.24,.32])))
   }
   for(let i=0;i<88;i++){
-    const a=i*.048-3.3,r=1790
-    add(c(a)*r,-.3,s(a)*r,775,3.8,94,0x435463,-a)
+    const a=i*.048-3.3,near=rim(a),far=2177.5,r=(near+far)*.5
+    add(c(a)*r,-.3,s(a)*r,far-near,3.8,106,0x435463,-a)
   }
   add.add();scene.add(distant)
   return distant

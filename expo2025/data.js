@@ -1,3 +1,4 @@
+import {overWestPool} from './yume-coast.js'
 import {taxiNorth} from './taxi-stand-access.js'
 import {eastApron,approachHeight} from './bus-east-access.js'
 import {releaseChildren,visitStart,recordVisit,watchVisit} from './detail-assets.js'
@@ -299,6 +300,7 @@ export async function terrain(){
   const blocked=(x,z)=>{
     if(taxiNorth(x,z))return z< -819.2?false:blocks.blocked(index(x,z))
     if(x< -951||(x>790&&!eastApron(x,z))||z< -804||x< -957-(z+337)*.673||z>385||z>202+.292*x-1)return true
+    if(x< -477&&overWestPool(x,z))return true
     if(x< -815){
       const i=Math.round(x*2.5+2752)+768*Math.round(z*2.5+2048)
       return Boolean(westWalls[i>>3]&(128>>(i&7)))

@@ -313,7 +313,7 @@ export function bankCover(g,field,cover){
       const k=U-cell.x*5+40*(V-cell.z*5)
       const w=(1-Math.abs(U-x))*(1-Math.abs(V-z))
       c+=cell.contact[k]*w
-      if(!cell.data[4*k])continue
+      if(!cell.data[4*k]||cell.interior?.[k]===2)continue
       a+=lush(cell,k)*w
       if(!cell.grass?.[k])b+=Math.min(255,cell.data[4*k+1]*2)*w
       d+=w

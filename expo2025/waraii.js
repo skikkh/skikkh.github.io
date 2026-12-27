@@ -9,7 +9,21 @@ const clamp=k=>Math.min(1,Math.max(0,k))
 const margin=z=>Math.max(1.843,.384*Math.abs(z)-.376)
 let terrain
 function shape(S){
-  const [A,B,m]=S.hill
+  const [A,B,raw]=S.hill
+  // 測点の低い裾を一律の高さで切ると斜面が階段状に欠ける。
+  // 裾の2列分を平滑化して舗装へすり付け、上の傾斜と通路の線は実測を使う。
+  const m=new Float32Array(raw)
+  for(let l=0;l<2;l++)for(let j=1;j<B-1;j++)for(let i=1;i<A;i++){
+    const k=(l*B+j)*A+i
+    if(raw[k]>=380)continue
+    let s=0,w=0
+    for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++){
+      if(j+a<0||j+a>=B||i+b<0||i+b>=A)continue
+      const f=(3-Math.abs(a))*(3-Math.abs(b))
+      s+=f*raw[k+a*A+b];w+=f
+    }
+    m[k]=mix(s/w,raw[k],clamp((raw[k]-100)/280))
+  }
   function point(i,j,l){
     let v=33.6*j/(B-1)-16.8
     return [(2*l-1)*mix(margin(v),18.02,i/(A-1)),m[(l*B+j)*A+i]*.001,v]
@@ -24,20 +38,22 @@ function shape(S){
     const i0=(Math.abs(u)-w)/(18.02-w)*(A-1),j0=(v/33.6+.5)*(B-1)
     const i=Math.min(A-2,Math.floor(i0)),j=Math.max(0,Math.min(B-2,Math.floor(j0)))
     const k=((u>0?B:0)+j)*A+i
-    return Math.max(0,.001*mix(mix(m[k],m[k+1],i0-i),mix(m[k+A],m[k+1+A],i0-i),j0-j))
+    return Math.max(0,.001*mix(mix(raw[k],raw[k+1],i0-i),mix(raw[k+A],raw[k+1+A],i0-i),j0-j))
   }
   terrain=height
-  const lawn=brushed(S,[.257,.391,.273],`
+  const lawn=brushed(S,[.205,.392,.327],`
     vec2 grassAt=localP.xz*.46+vec2(.051,.24)*P.y;
     vec3 meadow=texture2D(grass,grassAt).rgb;
     float pitchL=abs(fract(localP.x*.48+.492)-.5);
     float jointL=(1.-smoothstep(.0003,.0025+.7*fwidth(localP.x),pitchL))*(1.-smoothstep(13.,26.,dist));
-    base*=.76+meadow*.582+sampleGrit*.138-.109*jointL;
+    // 斜面は粒状の仕上げ。草地用の濃淡を弱め、近くの粒の明暗と列の目地を残す。
+    float rubberL=texture2D(grain,localP.xz*1.39+P.yy*.57).r;
+    base*=.853+meadow*.244+sampleGrit*.102+.154*(rubberL-.43)-.052*jointL;
     base*=.65+.35*smoothstep(8.84,11.03,length(localP.xz));
-    n=normalize(n+vec3(meadow.gb-.37,meadow.g-.36)*.194);
+    n=normalize(n+vec3(meadow.gb-.37,meadow.g-.36)*.088);
     gloss=.008;
   `,`
-    result+=base*(.085+.318*power)*(.48+.52*smoothstep(9.,15.,length(localP.xz)));
+    result+=base*(.071+.223*power)*(.48+.52*smoothstep(9.,15.,length(localP.xz)));
   `,10)
   const cliff=brushed(S,[.099,.233,.183],`
     float lineL=abs(fract(localP.z*.993)-.5);
@@ -47,7 +63,7 @@ function shape(S){
     let pos=[],idx=[],side=[],edges=[]
     for(let j=0;j<B;j++)for(let i=0;i<A;i++){
       let k=j*A+i,[x,y,z]=point(i,j,l)
-      pos.push(x,y>.021?y:-.011,z)
+      pos.push(x,y+.033*(1-clamp(y/.42))-.068*(1-clamp(y/.11)),z)
       if(i&&j)idx.push(k,k-1,k-A,k-A,k-1,k-A-1)
       if(i===0){
         side.push(x,-.06,z,x,y,z)

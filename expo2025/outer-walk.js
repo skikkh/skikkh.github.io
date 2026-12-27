@@ -6,6 +6,8 @@ import {avenueFittings} from './avenue-fittings.js'
 import {taxiStand} from './taxi-stand.js'
 import {taxiAccess} from './taxi-access.js'
 import {edging} from './yume-coast.js'
+import {westBusSection} from './yumeshima-road.js'
+import {wirePanel} from './vertiport-edge.js'
 import {measuredRails} from './outer-detail.js'
 import {streetPosts,pavementOpenings} from './outer-posts.js'
 // 9月の東→西外周歩道。実測座標、会期中の記録との対応は統合.mdを参照。
@@ -169,6 +171,41 @@ function paving(group,light){
  const mesh=new T.Mesh(geometry,material)
  mesh.name='外周の歩道と車道'
  group.add(mesh)
+}
+// 西ゲート南のバスの通路。VR West-18 の曲がり角と10cm測量の連続面。
+// 直線の中心から金網まで3.65～3.7m、上端は約2.85m。支柱間は反射周期から約2m。
+function southStopFence(section,light){
+ const row=westBusSection()
+ // 遠景では網目を画素面積に合わせて消し、支柱と横桟は残す。
+ for(const [start,end] of [[46,52],[52,63],[63,70],[70,85]])section('西ゲート南の外周バスと草地の境',S=>{
+  const xyz=[],attr=[]
+  const pt=(i,h=0,d=0)=>{
+   const {rim,at}=row[i],p=at(rim+.217+d)
+   return new T.Vector3(p[0],h,p[1])
+  }
+  let span=0
+  for(let i=start;i<end;i++){
+   const a=pt(i),b=pt(i+1),length=a.distanceTo(b)
+   S.stop(a,b,.052)
+   for(const h of [.116,1.252,2.418])S.bar.bar(pt(i,h),pt(i+1,h),.031,iron)
+   for(const [low,high,bottom,top,arm] of [[.116,2.418,0,0,0],[2.418,2.84,0,.213,1]]){
+    for(const [s,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+     const h=t?high:low,p=pt(i+s,h,t?top:bottom)
+     xyz.push(p.x,h,p.z)
+     attr.push(span+s*length,arm?1.997+t*.444:h,arm)
+    }
+   }
+   const count=Math.max(1,Math.round(length/2))
+   for(let j=0;j<count+(i===84?1:0);j++){
+    const u=j/count,c=a.clone().lerp(b,u)
+    S.post(c.x,1.22,c.z,.065,2.44,.065,iron)
+    S.post.bar(pt(i,2.41).lerp(pt(i+1,2.41),u),pt(i,2.85,.221).lerp(pt(i+1,2.85,.221),u),.046,iron)
+    S.bar(c.x,.057,c.z,.167,.111,.165,0x92918b,-Math.atan2(b.z-a.z,b.x-a.x))
+   }
+   span+=length
+  }
+  S.near.add(wirePanel(light,xyz,attr,'外周バスの金網と上端の三線'))
+ })
 }
 function addFence(S,start,end,offset,last){
  const {bar,post,wire,stop}=S
@@ -379,6 +416,7 @@ export function outerWalk(scene,light){
  section('外周・道路照明柱',streetPosts)
  avenueFittings(section,light)
  busStops(section,light)
+ southStopFence(section,light)
  eastRoad(section,light)
  eastShuttle(section,light,cones)
  eastGroups(section,light)

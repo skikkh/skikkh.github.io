@@ -29,37 +29,89 @@ function setFloor(S){
     return .029
   }
 }
+// 大成建設の平面図、会期中の938・716・717、10cm地表断面。
+// 丘側の白い帯の内縁を通る片側の曲線。中央の通路で左右が滑らかにつながる。
+// 頂点ごとに距離を持たせ、近づいても帯の輪郭が画像の解像度で崩れないようにする。
+function waveGround(S,material){
+  const curve=new T.CatmullRomCurve3([
+    [-3,-12.21],[0,-11.68],[3,-12.21],[6.55,-13.96],[9.23,-15.22],
+    [11.37,-15.61],[12.92,-14.83],[13.48,-12.84],[13.26,-9.04],
+    [13.67,-6.44],[15.05,-4.22],[17.51,-2.02],[18.36,-.12],
+    [17.66,1.84],[15.55,3.82],[13.95,6.09],[13.51,8.31],[13.92,11.28],
+    [14.81,15.38],[14.54,17.07],[13.37,17.8],[11.55,17.64],
+    [8.13,16.17],[5.65,15.18],[2.55,14.41],[0,14.23],[-2.55,14.41]
+  ].map(([x,z])=>V(x,0,z)))
+  const outline=curve.getPoints(130)
+  function verge(u,v){
+    let best=1e4,side=1
+    const x=Math.abs(u+.18)
+    for(let j=1;j<outline.length;j++){
+      const a=outline[j-1],b=outline[j]
+      const dx=b.x-a.x,dz=b.z-a.z,px=x-a.x,pz=v-a.z
+      const k=bound(0,1,(dx*px+dz*pz)/(dx*dx+dz*dz))
+      const d=(px-dx*k)**2+(pz-dz*k)**2
+      if(d<best){
+        best=d
+        side=dz*px-dx*pz<0?-1:1
+      }
+    }
+    return side*Math.sqrt(best)
+  }
+  const floor=ornament(S,'丘からアシタ広場へ続く緑白の舗装',material)
+  // リング側は歩道に沿う弧。西はPASONAに接する直線。背後はステージの脇で曲がる。
+  function strip(from,to,left,n,m){
+    floor.grid(n,m,(i,j)=>{
+      const z=from+(to-from)*j
+      const right=361.77866-Math.sqrt(339.81**2-(z-17.32)**2)
+      const x=left+(right-left)*i
+      return [x,.031,z]
+    },white)
+  }
+  strip(-18.08,21.4,-21.94,82,76)
+  strip(21.4,33.18,-21.94,76,3)
+  strip(33.18,40.16,-12.29,20,2)
+  strip(40.16,48.64,6.93,12,2)
+  const mesh=floor.end(),geo=mesh.geometry,p=geo.attributes.position
+  const uv=new Float32Array(2*p.count)
+  for(let i=0;i<p.count;i++){
+    const x=p.getX(i),z=p.getZ(i)
+    uv[2*i+1]=z>21.41?10:verge(x,z)
+  }
+  geo.setAttribute('uv',new T.BufferAttribute(uv,2))
+}
 function plaza(S,block){
   setFloor(S)
   const material=brushed(S,[1,1,1],`
     vec2 dk=localP.xz-vec2(.28,27.748);
-    float radiusX=length(dk);
-    float bladeX=smoothstep(-.013,.013,cos((radiusX-.036)*3.684));
+    // 波形と舞台の同心円の近い方。東の一番奥では白線がステージの袖と平行に伸びる。
+    float ringW=(length(dk)-.036)*3.684;
+    float hillW=(U.y-.625)*3.531;
+    float lineW=ringW-50.265482;
+    if(dk.x>4.5 && dk.y>2.){
+      vec2 arcW=vec2(dk.x-6.88,max(0.,11.18-dk.y));
+      float bendW=(length(arcW)-3.13)*3.58-12.566371;
+      lineW=mix(lineW,bendW,smoothstep(4.4,8.6,dk.y)*smoothstep(6.2,8.1,dk.x));
+    }
+    // 同心円と波の折返しで角が立たないように合流部だけをつなぐ。
+    float turnW=max(0.,1.-abs(lineW-hillW)/6.);
+    float dW=mix(min(lineW,hillW)-1.5*turnW*turnW,lineW,smoothstep(20.,21.35,localP.z));
+    float aaW=clamp(fwidth(dW)*.57,.014,1.68);
+    float bladeX=smoothstep(-aaW,aaW,cos(dW));
+    // 山裾を無地の帯で受ける。通り抜ける軒下は白線を続ける。
+    float solidW=1.-smoothstep(-.49,-.13,U.y);
+    float laneW=smoothstep(0.,.05,abs(localP.x)-max(1.837,.384*abs(localP.z)-.39));
+    bladeX*=1.-solidW*laneW;
     float dirtX=smoothstep(.29,.76,texture2D(grain,localP.xz*.156).r);
-    base=mix(vec3(.141,.461,.367),vec3(.911,.903,.837),bladeX);
-    base*=.864+sampleGrit.r*.12+.103*dirtX;
+    base=mix(vec3(.154,.427,.353),vec3(.865,.862,.827),bladeX);
+    base*=.868+sampleGrit.r*.122+.102*dirtX;
     base*=.76+.24*smoothstep(.2,6.,abs(dk.x)+abs(dk.y));
     gloss=.025;
   `,`
     float poolSt=exp(-.029*pow(abs(localP.z-36.),2.))*(.571+.429*cos(localP.x*1.27));
     result+=base*vec3(.533,.488,.431)*(.14+power*(1.142+.341*poolSt));
-    result*=.6+.4*smoothstep(6.3,13.2,localP.z);
+    result*=.62+.38*smoothstep(6.3,13.2,length(localP.xz));
   `)
-  let floor=ornament(S,'広場の舗装',material)
-  floor.grid(2,10,(u,v)=>{
-    const z=6.11+v*10.2
-    return [(2*u-1)*Math.min(17.6,.384*z-.376),.031,z]
-  },white)
-  floor.grid(6,6,(u,v)=>[(u-.5)*31.94,.031,16.31+23.85*v],white)
-  // 球体側から大きな弧で広場へ開く
-  for(let s of [-1,1]){
-    floor.grid(5,36,(u,v)=>{
-      const a=pi*.5*v
-      let x=5.52+8.16*sin(a),z=16.315-3.475*sin(a)*sin(a)
-      return [s*x,.031,z+u*(16.31-z)]
-    },white)
-  }
-  floor.end()
+  waveGround(S,material)
   const o=ornament(S,'パネルを分割した同心円の小舞台')
   for(let [rad,y,prev,d,tint]of [[2.923,.427,.029,.041,green],[1.361,.868,.429,.037,white]]){
     o.grid(96,3,(u,v)=>[center+cos(u*tau)*rad,prev+v*(y-prev),cz+sin(u*tau)*rad],tint,true)
