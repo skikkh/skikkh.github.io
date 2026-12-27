@@ -5,7 +5,7 @@
 import * as T from './lib/three.module.min.js'
 
 export const JOINTS=42,TIPS=24,STEMS=JOINTS-TIPS,LINE=28
-const tau=2*Math.PI
+const tau=2*Math.PI,FAR_STEMS=7
 export function random(i){return ()=>((i=(Math.imul(i,1664525)+1013904223)>>>0)/4294967296)}
 const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
 
@@ -170,6 +170,14 @@ export function reduce(tree){
     let k=-1
     waiting.forEach((q,j)=>{if((q.p<0||order.includes(q.p))&&(k<0||r[q.i]>r[waiting[k].i]))k=j})
     order.push(waiting.splice(k,1)[0].i)
+  }
+  // 遠方の枠が根だけで埋まる株は、根を最初の子の直前へ移す。枝の順と枝先の枠は保つ。
+  const first=order.findIndex(i=>parent[i]>=0)
+  if(first>=FAR_STEMS){
+    for(const root of order.splice(0,first)){
+      const child=order.findIndex(i=>above(i)===root)
+      order.splice(child<0?order.length:child,0,root)
+    }
   }
   const nodes=new Int32Array(JOINTS).fill(order[0]),up=new Uint8Array(JOINTS)
   for(let j=0;j<STEMS;j++){
@@ -645,7 +653,7 @@ function assemble(columns,index){
 const levels=[
   {sides:5,stems:STEMS,ends:3,fan:[[.35,.3,1.16,.57],[1.25,.36,1.1,.55],[1.35,.36,1.08,.55],[1.95,.26,1.02,.54],[.9,.42,.98,.5]]},
   {sides:3,stems:STEMS,ends:3,fan:[[.6,.24,1.5,.8],[1.6,.24,1.42,.78]]},
-  {sides:3,stems:7,ends:0,flat:true,fan:[[.75,.2,1.55,.8],[1.75,.16,1.5,.78]]}
+  {sides:3,stems:FAR_STEMS,ends:0,flat:true,fan:[[.75,.2,1.55,.8],[1.75,.16,1.5,.78]]}
 ]
 export function crownShape(level){
   const {sides,stems,ends,fan,flat}=levels[level],position=[],limb=[],facing=[],seed=[],index=[]

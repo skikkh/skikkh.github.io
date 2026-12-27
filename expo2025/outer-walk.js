@@ -5,6 +5,7 @@ import {busStops} from './bus-stops.js'
 import {avenueFittings} from './avenue-fittings.js'
 import {taxiStand} from './taxi-stand.js'
 import {taxiAccess} from './taxi-access.js'
+import {edging} from './yume-coast.js'
 import {measuredRails} from './outer-detail.js'
 import {streetPosts,pavementOpenings} from './outer-posts.js'
 // 9月の東→西外周歩道。実測座標、会期中の記録との対応は統合.mdを参照。
@@ -395,15 +396,17 @@ export function outerWalk(scene,light){
    })
  }
  section('歩道縁石',S=>{
+   const lines=[]
    for(const [a,b,w,h,left] of [[m.外壁端,1171.31,.255,.17,false],[m.分岐,m.西の金網,.212,.099,true]]){
-     const seq=along(a,b)
-     for(let i=1;i<seq.length;i++){
-       const u=at(seq[i-1])(0,h/2,left),v=at(seq[i])(0,h/2,left)
-       const p=u.clone().lerp(v,.5),yaw=-Math.atan2(v.z-u.z,v.x-u.x)
-       S.bar(p.x,p.y,p.z,u.distanceTo(v)+.03,h,w,0xd3d1c9,yaw)
-       S.stop(u,v,w/2)
-     }
+     const seq=along(a,b).map(d=>at(d)(0,0,left))
+     // 衝突判定は測線のまま。南高架橋の擁壁足元（gate-approach.js）の端面から車道側へ折り返す。
+     for(let i=1;i<seq.length;i++)S.stop(seq[i-1],seq[i],w/2)
+     if(!left)seq.unshift(east(-13.9,180.52+.297/2-.01))
+     lines.push({points:seq.map(p=>[p.x,p.z]),width:w,top:h})
    }
+   const curb=new T.Mesh(edging(lines),light.material(5,null,[.827,.82,.788]))
+   curb.name='外周歩道の連続縁石'
+   S.plot.add(curb)
  })
  const runs=outsideSurvey([[m.舗装開始,openings[0]-.82],...openings.map((d,i)=>[d+.82,i===openings.length-1?1171.31:openings[i+1]-.82]).filter(([a,b])=>b-a>.5),[1294.65,m.横断部-6.9]])
  const chunks=new Map()

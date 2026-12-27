@@ -1,3 +1,4 @@
+import {shoreline} from './yume-coast.js'
 import {lampReflections} from './lamp-wakes.js'
 import {basinView} from './basin-view.js'
 import {stationOpening,stationCut} from './yumeshima.js'
@@ -12,10 +13,7 @@ import * as T from './lib/three.module.min.js'
 import {shade,air,varying,wrap} from './light.js'
 const sea=-1.15
 export function island(scene,light,park){
-  const coords=[[-963,-337],[-495,-1032],[804,-1032],[1510,-898],[1510,-38],[849,790],[742,718],[-407,633]]
-  const lagoon=[[-652,12],[359,307],[129,639],[-393,598]]
-  const shape=new T.Shape(coords.map(([x,z])=>new T.Vector2(x,-z)))
-  shape.holes.push(new T.Path(lagoon.map(([x,z])=>new T.Vector2(x,-z))))
+  const shape=shoreline(scene,light)
   park.surface(scene,light,shape)
   inochiOpening(shape)
   eastOpening(shape)
@@ -25,26 +23,6 @@ export function island(scene,light,park){
   surface.rotateX(-Math.PI/2)
   scene.add(surface)
   surface.name='夢洲の地面'
-  const wall=light.material(5,null,[.47,.47,.46])
-  for(const a of [coords,lagoon])for(let i=0;i<a.length;i++){
-    const [x,z]=a[i], [xx,zz]=a[(i+1)%a.length]
-    if(a===lagoon&&i===0){
-      // 既存の護岸と段床が重なる区間だけ笠木を床の下に納める。
-      const cut=[x,-205.4,93.2,xx],k=(zz-z)/(xx-x)
-      for(let j=1;j<cut.length;j++){
-        const u=(cut[j]+cut[j-1])*.5
-        const p=new T.Mesh(new T.BoxGeometry((cut[j]-cut[j-1])*Math.hypot(1,k),2.5,.28),wall)
-        p.position.set(u,j===2?-1.28:-1.19,z+(u-x)*k)
-        p.rotation.y=-Math.atan(k)
-        scene.add(p)
-      }
-      continue
-    }
-    const m=new T.Mesh(new T.BoxGeometry(Math.hypot(xx-x,zz-z),2.5,.28),wall)
-    m.position.set((x+xx)/2,-1.19,(z+zz)/2)
-    m.rotation.y=-Math.atan2(zz-z,xx-x)
-    scene.add(m)
-  }
 }
 export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
   const hdr=renderer.extensions.has('EXT_color_buffer_float')&&renderer.extensions.has('OES_texture_float_linear')

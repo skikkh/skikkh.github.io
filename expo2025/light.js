@@ -2052,7 +2052,8 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
         float side=max(max(54.45-u,u-56.72),14.27-d);
         float bed=length(vec2((u-13.86)*.89,d-13.25))-2.475;
         float garden=min(bed,max(abs(u-13.86)-2.78,13.25-d));
-        float north=max(max(2.98-u,u-67.84),max(fence-d,d-(u<18.98?17.38:14.57)));
+        float frontage=max(2.98-u,u-67.84);
+        float north=max(frontage,max(fence-d,d-(u<18.98?17.38:14.57)));
         float south=max(max(54.46-u,u-67.84),12.21-d);
         float limit=min(north,south);
         float approach=1.-smoothstep(-px,px,max(limit,-garden));
@@ -2063,6 +2064,8 @@ ${forest?'':`      if(windSouth&&!mapped&&!measuredWest&&abs(P.y)<.087){
         float dark=max(1.-smoothstep(-px,px,min(apron,max(max(.12-u,u-2.77),max(-.1-d,d-8.0)))),1.-smoothstep(-px,px,inset));
         dark*=smoothstep(-30.44,-26.4,d);
         float field=max(dark,approach);
+        // 駐機面と側溝の共有辺。色はdarkで渡し、下地の被覆は歩道の両端だけでぼかす。
+        if(abs(d-fence)<px)field=max(field,1.-smoothstep(-px,px,frontage));
         if(field>0.){
           float fine=1.-smoothstep(.005,.024,px);
           float grit=noise2(loc*174.3)+.414*noise2(loc*61.4);

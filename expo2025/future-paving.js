@@ -9,6 +9,42 @@ const rows=gridRows+markRows
 export function futurePavingRows(bytes){
   if(bytes.length!==rows*wide*12)throw Error('未来区画の舗装の表のサイズが違います')
   if(bytes[bytes.length-12]!==lines||bytes[bytes.length-9]!==covers)throw Error('未来区画の線と蓋の件数が違います')
+  // 配信表の寸法・照明の行数はそのまま。読込み時に該当する格子だけを補正する。
+  const at=(u,d)=>12*((d-grid.d0)*grid.nu+u-grid.u0)
+  const pack=m=>Math.max(0,Math.min(255,Math.round(128+25*m)))
+  // 246、253〜255、262〜264。06OC95673A・06OC95674A・06OC95770Aの断面 [d,歩道側u,白膜側u]。
+  // 黄帯と白い縁の間。入口側の見切り、白膜沿いのくびれ、都市館戸口の南の1島。
+  function bed(rows){
+    const first=rows[0][0],last=rows.at(-1)[0]
+    for(let i=1;i<rows.length;i++){
+      const [a,l,r]=rows[i-1],[b,L,R]=rows[i]
+      for(let d=a;d<b;d++){
+        const f=(d-a)/(b-a),lo=l+(L-l)*f,hi=r+(R-r)*f
+        for(let u=9;u<=19;u++){
+          bytes[at(u,d)+2]=pack(Math.min(u-lo,hi-u,d-first,last-d))
+        }
+      }
+    }
+  }
+  bed([[10,14.1,14.1],[11,13.5,14.6],[12,12.9,15],[15,10.6,15.9],[19,10.5,16.6],
+       [23,11,16.9],[26,12,17.2],[29,14,16.9],[32,13.5,17.1],[34,12.6,17.2],
+       [38,10.4,16.2],[39,10.3,16],[42,11.6,16.8],[45,11.1,16.7]])
+  bed([[96,14.7,14.7],[97,14,15.4],[99,12.1,16.6],[101,12.3,17.1],[105,12.6,17],
+       [108,12.5,15.8],[109,13.4,14.7],[110,14,14]])
+  // 331-3と06OC95762D/E。北門の舗装両端は棟172と同じ傾き。築山・淡い帯も同じ線で切る。
+  for(let d=255;d<=295;d++)for(let u=6;u<=44;u++){
+    const x=-579.94689-.83082827*u-.55652887*d,z=-680.955632-.55652887*u+.83082827*d
+    if(x< -764.5||x> -743||z< -479||z> -452)continue
+    const i=at(u,d),side=7.5-Math.abs(x+753.63-.02274*(z+476))
+    const end=-454.7-z-.02274*(x+753.15),gate=Math.min(side,z+476.4,end)
+    bytes[i+5]=pack(gate)
+    // 弧状の園路は門の正面まで。西端に残っていた洗い出しの帯を隣接する芝までつなぐ。
+    if(z> -459)bytes[i+4]=Math.max(bytes[i+4],pack(Math.min(side,-end)))
+    if(z> -472&&z< -453)bytes[i+3]=pack(Math.min(-side,Math.hypot(x+752.03,z+401.86)-52.6))
+    else bytes[i+3]=Math.min(bytes[i+3],pack(-side))
+    bytes[i+6]=Math.min(bytes[i+6],pack(-gate))
+    bytes[i+8]=Math.min(bytes[i+8],pack(-gate))
+  }
   return bytes
 }
 // 天空光・照り返しの補正。表の範囲外にかかる床だけ。
@@ -62,14 +98,42 @@ export const futurePaving=`
       vec2 q=vec2(dot(loc,axisU),dot(loc,axisD));
       vec2 cell=q-vec2(${grid.u0}.,${grid.d0}.);
       float before=clamp(max(futureSmooth,max(chowa,kaze)),0.,1.);
-      if(min(cell.x,cell.y)>0.&&cell.x<${grid.nu-1}.&&cell.y<${grid.nd-1}.){
-        ivec2 c=ivec2(cell);
-        vec2 f=cell-vec2(c);
+      // 246-2・254-4、06OC95673A/B。既設の側溝終端からコーンの先まで黒い搬入面。
+      // u=3.18で歩道に接し、奥は既存の車路に戻す。格納庫の床、見学側の排水板には掛けない。
+      if(q.y>14.6&&q.y<21.9&&q.x<3.4&&q.x> -6.9&&abs(P.y)<.012){
+        float aa=clamp(.67*max(dp.x,dp.y),.0011,.19);
+        float lane=min(3.18-q.x,min(q.y-14.6,21.7-q.y));
+        float cover=smoothstep(-aa,aa,lane)*smoothstep(-6.9,-5.7,q.x);
+        float grit=noise2(loc*174.3)+.414*noise2(loc*61.4);
+        float dust=.897+.124*sampleGrit.r+.056*sampleGrit.b;
+        base=mix(base,vec3(.263,.251,.347)*(dust+.64*grit*(1.-smoothstep(.005,.024,aa))),cover);
+        n=normalize(mix(n,vec3(0.,1.,0.),cover*.929));
+        vitrified=mix(vitrified,.128,cover);
+        before=max(before,cover);
+        futureSmooth=max(futureSmooth,cover);
+      }
+      // 289-0〜4・290-3、06OC95860E。L07南は距離表より先まで洗い出しが続く。
+      // 西門座標で設備柵と塀の内側、車道手前の白線まで。出入口の小割は残す。
+      float camp=-6.,campBed=-6.;
+      if(P.x< -710.&&P.z> -300.&&abs(P.y)<.012){
+        vec2 m=gateUV(P.xz,false)*vec2(1.,-1.);
+        float edge=73.6+max(0.,.55*(m.x+109.));
+        camp=min(min(m.x+134.6,-104.6-m.x),min(m.y-edge,93.35-m.y));
+        // ベンチ横。点群で砂利と草が連続する範囲だけを除く。
+        vec2 v=m-vec2(-117.7,76.95);
+        campBed=min(2.25-length(vec2(.44*v.x,v.y+.12*v.x)),v.y+1.91+.27*v.x);
+      }
+      bool inGrid=min(cell.x,cell.y)>0.&&cell.x<${grid.nu-1}.&&cell.y<${grid.nd-1}.;
+      if(inGrid||camp>0.){
         vec4 low=vec4(0.),mid=vec4(0.),high=vec4(0.);
-        futureCell(c,(1.-f.x)*(1.-f.y),low,mid,high);
-        futureCell(c+ivec2(1,0),f.x*(1.-f.y),low,mid,high);
-        futureCell(c+ivec2(0,1),(1.-f.x)*f.y,low,mid,high);
-        futureCell(c+ivec2(1,1),f.x*f.y,low,mid,high);
+        if(inGrid){
+          ivec2 c=ivec2(cell);
+          vec2 f=cell-vec2(c);
+          futureCell(c,(1.-f.x)*(1.-f.y),low,mid,high);
+          futureCell(c+ivec2(1,0),f.x*(1.-f.y),low,mid,high);
+          futureCell(c+ivec2(0,1),(1.-f.x)*f.y,low,mid,high);
+          futureCell(c+ivec2(1,1),f.x*f.y,low,mid,high);
+        }
         float open=mid.z/255.;
         low=(low-128.)*.04;mid=(mid-128.)*.04;high=(high-128.)*.04;
         // 投影幅。区画の軸ごとに分け、斜めから見た目地だけが先に消えないようにする。
@@ -78,9 +142,10 @@ export const futurePaving=`
         float px=clamp(.62*max(dp.x,dp.y),.0009,.6);
         // 場外側には路面色も反射光も足さない。海側の柵は距離表の量子化より手前で止める。
         float edgeDistance=min(low.x,69.9-q.x);
+        high.x=max(high.x,campBed);
         float inside1=smoothstep(0.,2.*px,edgeDistance),plot=smoothstep(-px,px,high.x);
         // 測量済み区画は残す。ただし実在する植込みの上まで舗装していた所は植込みを優先する。
-        float own=inside1*max(1.-before,plot);
+        float own=max(inside1*max(1.-before,plot),smoothstep(0.,2.*px,camp));
         // 都市館とL04の周りの測量済み区画は、目地・溝・砂利の描き込みを残し、灰色の敷材の明るさだけを隣とそろえる。
         float tuned=inside1*before*(1.-plot)*smoothstep(-8.6,-7.,q.x)*smoothstep(3.4,4.6,q.y)*(1.-smoothstep(181.,196.,q.y));
         tuned*=smoothstep(.02,.09,base.b-base.r)*(1.-smoothstep(.62,.86,base.g));
@@ -135,7 +200,7 @@ export const futurePaving=`
           // アリーナの園路。10×20cmの馬踏み。横断路と両端は薄紅、縦の通路と外周は灰色。
           float court=smoothstep(-px,px,mid.y);
           if(court>0.){
-            bool north=P.z< -448.9&&P.x> -763.&&P.x< -745.8;
+            bool north=P.z< -448.9&&P.x> -763.&&P.x< -745.1;
             vec2 id;
             vec2 ww=north?clamp(.54*(abs(futureX)+abs(futureY)),vec2(.0004),vec2(.6)):w;
             float joint=futureJoint(north?P.xz:q,vec2(.2,.1),.0042,ww,id);
@@ -154,8 +219,9 @@ export const futurePaving=`
           float passage=smoothstep(-px,px,high.y);
           if(passage>0.){
             bool north=P.z< -445.;
-            vec2 span=north?P.zx:vec2(dot(P.xz,vec2(.9421,-.3353)),dot(P.xz,vec2(.3353,.9421)));
-            vec2 side=north?vec2(1.,0.):vec2(.3353,.9421);
+            vec2 side=north?vec2(.99974142,-.02273975):vec2(.3353,.9421);
+            vec2 alongGate=north?vec2(-side.y,side.x):vec2(side.y,-side.x);
+            vec2 span=vec2(dot(P.xz,alongGate),dot(P.xz,side));
             float ws=clamp(.54*(abs(dot(futureX,side))+abs(dot(futureY,side))),.0004,.6);
             vec2 id;
             float joint=futureJoint(span,vec2(.298,.0985),.0036,vec2(max(ws,px),ws),id);
@@ -166,7 +232,7 @@ export const futurePaving=`
             pebble*=1.-passage;
           }
           // 線状排水・破線・壁際の側溝・蓋。格子が指す1件だけを読む。
-          ivec4 near4=futureTexel(int(floor(cell.y+.5))*${grid.nu}+int(floor(cell.x+.5)));
+          ivec4 near4=inGrid?futureTexel(int(floor(cell.y+.5))*${grid.nu}+int(floor(cell.x+.5))):ivec4(0);
           int lineId=near4.w&255,coverId=(near4.w>>8)&255;
           if(lineId>0){
             vec4 ends=vec4(futureTexel(${lineAt-2}+2*lineId))/20000.-200.;

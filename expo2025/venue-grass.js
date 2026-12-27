@@ -107,7 +107,12 @@ export function bedGrass(t,rows,cells,key,ground,blocked){
 // 広場の円い植え床。腰掛けの有無によらず草が茂る。公式VR 202-2、203-3、207-1、208-2、222-2、223-1。
 // 草丈は座面(高さ約43cm)との比較による近似。土の円(半径0.97m)から外へは出さない。
 export function wellGrass(cells,key,ground,treeWells){
-  for(const [n,[x,z]] of treeWells.entries()){
+  // park-seats.js の土は半径0.97mの正32角形。葉束の横幅を各辺の内側に収める。
+  const edge=.97*Math.cos(Math.PI/32)
+  for(const [n,[x,z,,radius]] of treeWells.entries()){
+    // 半径を個別に測った openPlots と northOpen は park-plants.js に専用の下草がある。
+    // 232-3 の裸地や 218-3 の突起に共通の草を重ねない。後続の配置には元の番号を使う。
+    if(radius!=null)continue
     for(let k=0;k<40;k++){
       const g=((n*37+k*61)%101)/101,e=((n*53+k*29)%89)/89
       const r=.86*Math.sqrt((k+.5)/40),a=k*2.399963+n*.7
@@ -115,7 +120,7 @@ export function wellGrass(cells,key,ground,treeWells){
       const t=cells.get(key(Math.floor(u/8),Math.floor(v/8)))
       if(!t)continue
       t.shadowOnly=false
-      const w=Math.min(.19+.1*g,1.05-r)
+      const w=Math.min(.19+.1*g,edge-r)
       ;(t.bank??=[]).push(u,ground(u,v)+.01,v,w,(.24+.22*e)*(r>.7?.8:1),(a+g*3)%tau,.78+.3*g,.93+.24*e,0)
     }
   }

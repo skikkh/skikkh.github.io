@@ -200,6 +200,14 @@ export function stonePergola(scene,light,ground,buffer){
   metal.push(discs,eastDiscs)
   g.add(...cable,...metal,cover,vines,rock,side,front)
   const feet=yard(scene,ground,own),lamp=pergolaLamps(scene,light,ground,chunk,lamps)
+  // 屋外の発光面と床は night・after を点灯率 on にだけ使う。距離減衰はこの2面に限る。
+  // 合成済みの on を night に渡すので、薄暮分をもう一度加えない。
+  const lens=lamp.group.getObjectByName('植栽の投光器・発光面')
+  const floor=lamp.group.getObjectByName('石のパーゴラ・床の光')
+  for(const m of [lens,floor]){
+    m.material.uniforms.night={value:0}
+    m.material.uniforms.after={value:0}
+  }
   function block(x,z){
     if(x< -246||x> -197||z< -314||z> -265)return false
     const i=(x+238)*c+(z+322)*s,j=-(x+238)*s+(z+322)*c
@@ -222,5 +230,14 @@ export function stonePergola(scene,light,ground,buffer){
     vines.visible=d<110
     feet.group.visible=d<190
     lamp.update(d)
+    if(d<150){
+      const {night,after}=light.uniforms
+      const on=Math.max(night.value,T.MathUtils.smoothstep(after.value,.023,.79))
+      // 共有の近接光が切れる89mから発光面を、床は表示終端の20m手前から弱める。
+      lens.material.uniforms.night.value=on*(1-T.MathUtils.smoothstep(d,89,105))
+      const bounce=on*(1-T.MathUtils.smoothstep(d,130,150))
+      floor.material.uniforms.night.value=bounce
+      if(bounce<.002)floor.visible=false // 床のシェーダーが全画素を捨てるときは描かない。
+    }
   }}
 }

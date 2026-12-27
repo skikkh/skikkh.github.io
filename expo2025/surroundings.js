@@ -230,6 +230,7 @@ export function shoreMusic(c,output,deck){
   }
   let next=-1,index=0,prev=-1,alive=false
   const previous=areaNames.map(()=>-1)
+  const fading=new Map()
   function reseat(i,t){
     const old=layers[i]
     tune(old.gain,0,t,.126)
@@ -238,7 +239,11 @@ export function shoreMusic(c,output,deck){
     layer.connect(image)
     layers[i]=layer
     // 残っている旧曲の長い音符や先読み分を新しい音量で再発音しない。
-    setTimeout(()=>old.disconnect(),1050)
+    const timer=setTimeout(()=>{
+      fading.delete(old)
+      old.disconnect()
+    },1050)
+    fading.set(old,timer)
   }
   return {
     update(point,nearMirror,night,wet,wind=0,t=c.currentTime,hour=12,show=false){
@@ -272,7 +277,15 @@ export function shoreMusic(c,output,deck){
     end(){
       tune(main.gain,0,c.currentTime,.029)
       for(const node of active)node.stop(c.currentTime+.18)
-      setTimeout(()=>{main.disconnect();lp.disconnect();room.disconnect()},420)
+      setTimeout(()=>{
+        main.disconnect();lp.disconnect();room.disconnect()
+        // 地上音の出力を切った後は、曲替えの余韻を待つ必要がない。
+        for(const [layer,timer] of fading){
+          clearTimeout(timer)
+          layer.disconnect()
+        }
+        fading.clear()
+      },420)
     }
   }
 }

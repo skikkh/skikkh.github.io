@@ -44,7 +44,14 @@ export function areaRig(mobile,course,tones,future){
     if(tones&&pavingRows!==1&&pavingRows!==2&&pavingRows!==4)throw Error('敷材の位置の記録に誤りがあります')
     const futureRows=future?future.length/(wide*12):0
     if(!Number.isInteger(futureRows))throw Error('未来区画の舗装の記録に誤りがあります')
-    const h=Math.ceil((base+4*all.length)/wide)+futureRows+pavingRows,data=new Float32Array(wide*h*4)
+    if(course&&(course.length>start*3||course.length%3))throw Error('舗装データの長さが違います')
+    const h=Math.ceil((base+4*all.length)/wide)+futureRows+pavingRows
+    // 携帯で転送待ち・解放済みの表は従来どおり入れ替え、呼出側の再転送と解放を保つ。
+    const previous=lightList.value,image=previous?.image
+    const reuse=image?.width===wide&&image.height===h&&image.data instanceof Float32Array&&
+      image.data.length===wide*h*4&&!previous.onUpdate&&previous.source.dataReady!==false
+    // 灯具が増えると同じ高さでも参照列の端や光源の開始位置が動く。空き領域も新規配列と揃える。
+    const data=reuse?image.data.fill(0):new Float32Array(wide*h*4)
     // 未来区画の床は末尾の敷材の行の直前。末尾からの行番号で読む既存の参照は変わらない。
     if(future){
       for(let i=0,j=(h-pavingRows-futureRows)*wide*4;i<future.length;i+=3,j++)data[j]=future[i]+256*future[i+1]+65536*future[i+2]
@@ -56,7 +63,6 @@ export function areaRig(mobile,course,tones,future){
     // 舗装用。索引の先頭320×240件の未使用の第4成分に3バイトずつ置く。
     // 24ビットの整数はFloat32に正確に収まる。照明索引のxyzと後続の参照配列は保つ。
     if(course){
-      if(course.length>start*3||course.length%3)throw Error('舗装データの長さが違います')
       for(let i=0,j=3;i<course.length;i+=3,j+=4)data[j]=course[i]+256*course[i+1]+65536*course[i+2]
     }
     let offset=start*4
@@ -71,10 +77,13 @@ export function areaRig(mobile,course,tones,future){
       data.set([va.x,va.y,va.z,1/(range*range),delta.x,delta.y,delta.z,soft*soft,
                 c[0],c[1],c[2],down,forward?.x||0,forward?.y||0,forward?.z||0,(forward?2:0)+Math.max(0,Math.min(1,day))],n)
     }
-    const tex=new DataTexture(data,wide,h,RGBAFormat,FloatType)
-    tex.needsUpdate=true
-    lightList.value?.dispose()
-    lightList.value=tex
+    if(reuse)previous.needsUpdate=true
+    else{
+      const tex=new DataTexture(data,wide,h,RGBAFormat,FloatType)
+      tex.needsUpdate=true
+      previous?.dispose()
+      lightList.value=tex
+    }
     uniforms.barCount.value=all.length
     Object.assign(stats,{count:all.length,max,links,bytes:data.byteLength})
   }

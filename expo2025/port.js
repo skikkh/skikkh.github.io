@@ -1,5 +1,4 @@
-import {atCulvert} from './approach-paving.js'
-import {outerRoad} from './outer-line.js'
+import {yumeshimaRoad} from './yumeshima-road.js'
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 
@@ -8,7 +7,6 @@ export function port(scene,light,mobile){
   const site=new T.Group()
   scene.add(site)
   const wall=batch(site,light.material(7,null,[1,1,1])),prop=batch(site,light.material(5,null,[1,1,1]))
-  const v=(x,y,z)=>new T.Vector3(x,y,z)
   let seed=9577
   const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
   const x=p=>311.12+2.7661*p,z=p=>-1033.64+2.772*p
@@ -33,7 +31,9 @@ export function port(scene,light,mobile){
   buildings.forEach(([X,Z,b,d,h,a],i)=>{
     // 南東の管理・供給処理棟と重なる仮の倉庫。後続の乱数は同じ順に消費する。
     const covered=(X===162&&Z===559&&b===96&&d===61)||(X===121&&Z===540&&b===115&&d===55)||(X===80&&Z===510&&b===128&&d===66)
-    const put=covered||(X===138&&Z===216&&b===23&&d===239)?()=>{}:yard(x(X),z(Z),a)
+    // 51357381。道路と中央帯をふさぐ仮の箱だけを除き、後の棟とコンテナの乱数は維持。
+    const onRoad=X===143&&Z===181&&b===27&&d===181
+    const put=covered||onRoad||(X===138&&Z===216&&b===23&&d===239)?()=>{}:yard(x(X),z(Z),a)
     put(wall,0,0,h*.5,b,d,h,roofs[i%5])
     put(prop,0,0,h,b+1.6,d+1.6,.85,roofs[(i+3)%5])
     if(i===6){
@@ -64,45 +64,9 @@ export function port(scene,light,mobile){
       if(!mobile&&rand()>.36)put(prop,dx,dz-2.99,length+.6,12.12,2.6,1.32,color[Math.floor(rand()*8)])
     }
   }
-  const roads=[
-    [[168,533],[162,517],[109,478],[88,460],[80,446],[80,430],[85,412],[166,313],[165,299],[102,250],[93,245],[82,255],[58,278],[38,282],[-78,261],[-107,275]],
-    [[167,310],[262,191],[256,179],[198,137],[181,135],[102,240]],
-    [[-115,9],[28,34],[118,56],[270,177],[282,180],[296,176],[383,48]],
-    [[113,218],[194,113],[256,37],[383,48],[423,-4]]
-  ]
-  for(let [i,path] of roads.entries()){
-    const spline=new T.CatmullRomCurve3(path.map(([a,b])=>v(x(a),0,z(b))))
-    const length=spline.getLength(),steps=Math.floor(length/(mobile?28:18))
-    const width=i?12:19
-    for(let k=0;k<steps;k++){
-      const p=spline.getPointAt(k/steps),q=spline.getPointAt((k+1)/steps)
-      const mid=p.clone().lerp(q,.5),a=Math.atan2(q.z-p.z,q.x-p.x),l=p.distanceTo(q)
-      // 外周道路の北端がリング内の歩道に入り込む区間。車等の乱数列は維持。
-      const entersRing=i===0&&Math.min(Math.hypot(p.x,p.z),Math.hypot(q.x,q.z))-width*.5<337.2
-      // 691〜693の売場と客席、関西館の敷地まで続く旧外周線。1-1〜1-4の範囲で
-      // 仮の路面、車両、照明柱が店舗に重なる。乱数は消費して港側の並びを維持する。
-      const inMarket=i===0&&mid.x>=117.87&&mid.x<=345.85&&mid.z>=-338.98&&mid.z<=-241.37
-      // 南高架橋の置換区間。旧道路上の仮車両も同じ区間だけ除く。
-      const southRamp=i===0&&mid.x>510&&mid.z> -251&&mid.z<356
-      const put=entersRing||inMarket||southRamp||atCulvert(i,p,q)||outerRoad(i,p,q)?()=>{}:yard(mid.x,mid.z,a)
-      put(prop,0,0,.025,l+.55,width,.117,0x545c63)
-      put(prop,0,0,.108,l+.37,.32,.062,0xe5e2ce)
-      for(let g of [-1,1]){
-        put(prop,0,g*(width*.5-.29),.161,l+.3,.32,.24,0xb2aeab)
-        if(rand()<.47){
-          const shade=[0xf3efe9,0xd8dadd,0x445059,0x324761,0xffffff][Math.floor(5*rand())]
-          const bus=rand()<.29,b=bus?10:4.48,d=bus?2.34:1.83
-          put(prop,0,g*width*.22,1.12,b,d,bus?2.2:1.34,shade)
-          put(prop,bus?0:-.16,g*width*.22,bus?2.32:1.73,bus?b-.44:2.85,d-.12,bus?1.11:.71,0x465369)
-          put(prop,bus?0:-.16,g*width*.22,bus?2.94:2.14,bus?b:2.48,d-.12,.21,shade)
-        }
-      }
-      if(k%2===0){
-        put(prop,0,width*.5,5.7,.16,.16,11.36,0x696d70)
-        put(prop,0,width*.5-1.42,11.4,.26,3.1,.25,0x8a939b)
-      }
-    }
-  }
+  yumeshimaRoad(scene,light,mobile)
+  // 第213回の仮道路4本で消費していた乱数。後続の工事区画の配置は変えない。
+  for(let i=0;i<(mobile?826:1256);i++)rand()
   // 西の連絡歩道と第2交通ターミナル。51357380では旧仮バス列は
   // 太陽光パネルと団体乗降場をまたぐ。乱数の順序を保ち仮車両だけ除外。
   for(let k=0;k<18*6;k++)rand()
@@ -110,7 +74,9 @@ export function port(scene,light,mobile){
     const x=-.83236*(X+589.42)-.55424*(Z+286.1)
     const q=.55424*(X+589.42)-.83236*(Z+286.1)
     const northRoad=x> -224.5-r&&x< -197.63+r&&q>394-r&&q<811+r
-    return northRoad||(x> -197.63-r&&x< -18+r&&q>430.32-r&&q<819.04+r)
+    // 北端の曲線へ向かう取付。仮の資材置場・機材だけを車道の外に残す。
+    const approach=q>810-r&&q<930+r&&x> -225-r&&x< -201+r
+    return approach||northRoad||(x> -197.63-r&&x< -18+r&&q>430.32-r&&q<819.04+r)
   }
   for(let j=0;j<90;j++){
     const X=365*rand()-142,Z=-878+rand()*235

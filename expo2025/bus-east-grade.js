@@ -43,6 +43,9 @@ function surface(mesh){
   const tri=[k,idx[n+1],idx[n+2]].map(i=>local(p.getX(i),p.getZ(i)))
   const xs=tri.map(p=>p[0]),qs=tri.map(p=>p[1])
   const x0=Math.min(...xs),x1=Math.max(...xs),q0=Math.min(...qs),q1=Math.max(...qs)
+  // 取付道路の南の折返しと白線は標高格子より先まで続く。
+  // 格子外は apronHeight が 0 の平面。境界で切り分け、内側の勾配は延長しない。
+  if(q0<rows[0])facet(clipped(tri,(_,q)=>rows[0]-q),h,k)
   for(let i=0;i<columns.length-1;i++){
    const l=columns[i],r=columns[i+1]
    if(x0>=r||x1<=l)continue
@@ -62,6 +65,11 @@ function surface(mesh){
     facet(clipped(quad,(x,q)=>-split(x,q)),h,k)
    }
   }
+ }
+ // 団体区画の原図では白線は舗装端より外にも半幅ある。矩形の下地を
+ // 折返しの縁までだけ延ばす。bus-east-group.js の先頭が下地の四角形。
+ if(mesh.name==='交通路・団体車室と入口'){
+  facet([[-134,199],[-129.4,199],[-133.3,195],[-134,195]],p.getY(0),0)
  }
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(points,3))

@@ -16,13 +16,15 @@ const FACE=250,LIMIT=6000
 export function workshop(){
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(65,1,.035,270)
  scene.background=new T.Color(0x05070a)
- const paint=finishes(),shapes=new Set(),maps=new Set(),planes=new T.PlaneGeometry()
+ const paint=finishes(),maps=new Set(),planes=new T.PlaneGeometry()
  const panel=new T.BufferGeometry()
  panel.setAttribute('position',new T.Float32BufferAttribute([0,0,0,1,0,0,0,1,0],3))
  panel.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,0,1],2))
  panel.setIndex([0,1,2]);panel.computeVertexNormals()
  const boxShape=new T.BoxGeometry(),rodShape=new T.CylinderGeometry(.5,.5,1,10,1)
  const thickRod=new T.CylinderGeometry(.5,.5,1,36,1),thinRod=new T.CylinderGeometry(.5,.5,1,6,1)
+ // 基本形状は組立の途中でも解放し、仕上げ時に再登録されても一度だけ破棄する。
+ const shapes=new Set([panel,boxShape,rodShape,thickRod,thinRod,planes])
  const v=(...a)=>new T.Vector3(...a)
  const up=v(0,1,0),q=new T.Quaternion(),matrix=new T.Matrix4(),p=v(),size=v(),euler=new T.Euler()
  const prints=atlas(maps),welded=new Map()
@@ -217,7 +219,7 @@ export function workshop(){
  function dispose(){
    scene.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
    paint.dispose()
-   for(const g of [...shapes,panel,boxShape,rodShape,thickRod,thinRod,planes])g.dispose()
+   for(const g of shapes)g.dispose()
    for(const map of maps)map.dispose()
    maps.clear();shapes.clear();welded.clear();scene.clear();prints.clear()
  }

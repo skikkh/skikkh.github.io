@@ -17,11 +17,16 @@ export function bedSection(s){
  if(s.phase==='closing'||s.phase==='leaving')return {key:'close',time:s.door==null?t:(1-s.door)*2.4}
  return {key:'air',time:t}
 }
+function forget(ctx,entry){
+ if(cache.get(ctx)!==entry)return
+ clearTimeout(entry.timer)
+ cache.delete(ctx)
+}
 function acquire(ctx){
  let entry=cache.get(ctx)
  if(!entry){
    const controller=new AbortController()
-   entry={controller,users:0,settled:false,promise:null,timer:0}
+   entry={controller,users:0,promise:null,timer:0}
    entry.promise=Promise.resolve().then(()=>{
      if(controller.signal.aborted)throw Error('音源取得を中止')
      return fetch(url,{signal:controller.signal,credentials:'same-origin'})
@@ -30,23 +35,25 @@ function acquire(ctx){
      return r.arrayBuffer()
    }).then(bytes=>{
      if(controller.signal.aborted||bytes.byteLength>650000)throw Error('音源の確認を中止')
+     // ここから先は中止できない。同じコンテキストで乗り直したら結果を共有する。
+     entry.controller=null
      return ctx.decodeAudioData(bytes)
    }).then(buffer=>{
      if(buffer.duration<47.95||buffer.duration>48.2||buffer.numberOfChannels!==1)throw Error('音源の長さまたはチャンネル数が不正')
+     if(!entry.users)forget(ctx,entry)
      return buffer
-   }).catch(()=>null).finally(()=>{entry.settled=true})
+   }).catch(()=>{forget(ctx,entry);return null})
    cache.set(ctx,entry)
  }
  clearTimeout(entry.timer);entry.users++
  return entry
 }
-function release(ctx,entry){
- if(!entry||--entry.users)return
- function forget(){
-   if(!entry.users&&cache.get(ctx)===entry)cache.delete(ctx)
- }
- if(!entry.settled){entry.controller.abort();forget()}
- else entry.timer=setTimeout(forget,8000)
+function release(ctx,entry,failed){
+ if(!entry||--entry.users||cache.get(ctx)!==entry)return
+ if(entry.controller||failed){
+   forget(ctx,entry)
+   entry.controller?.abort()
+ }else entry.timer=setTimeout(()=>forget(ctx,entry),8000)
 }
 
 // 走行中も録音の音程を維持する。速度に追従する成分は chuo-rail 側で重ねる。
@@ -67,6 +74,7 @@ export function railBed(ctx,bus){
    }
  }
  function mix(part,seconds,target,now){
+   if(disposed)return
    const [a,b,loop]=bands[part]
    const offset=loop?Math.max(0,seconds)%(b-a):Math.max(0,seconds)
    let v=active.get(part)
@@ -81,10 +89,11 @@ export function railBed(ctx,bus){
        if(active.get(part)===v)active.delete(part)
        source.disconnect();gain.disconnect()
      }
-     if(loop){
-       source.loop=true;source.loopStart=a;source.loopEnd=b
-       source.start(now,a+offset)
-     }else source.start(now,a+offset,b-a-offset)
+     if(loop){source.loop=true;source.loopStart=a;source.loopEnd=b}
+     try{
+       if(loop)source.start(now,a+offset)
+       else source.start(now,a+offset,b-a-offset)
+     }catch{dispose(true);return}
    }
    if(Math.abs(target-v.level)>.004||target===0&&v.level){
      v.gain.gain.setTargetAtTime(target,now,part==='open'||part==='close' ? .009 : .047);v.level=target
@@ -94,7 +103,11 @@ export function railBed(ctx,bus){
    if(disposed)return false
    if(!entry){
      entry=acquire(ctx)
-     entry.promise.then(value=>{if(!disposed)buffer=value})
+     entry.promise.then(value=>{
+       if(disposed)return
+       if(value)buffer=value
+       else dispose(true)
+     })
    }
    if(!buffer)return false
    const now=ctx.currentTime,section=bedSection(s),run=s.phase==='run',t=s.elapsed||0
@@ -117,10 +130,11 @@ export function railBed(ctx,bus){
      mix('cruise',t-5,gain,now)
      if(t>=236)mix('brake',t-236,.96*ramp((t-236)*.72),now)
    }else if(section.key!=='air')mix(section.key,section.time,1,now)
-   return true
+   return !disposed
  }
- return {set,stop(){
+ function dispose(failed){
    if(disposed)return
-   disposed=true;release(ctx,entry);entry=null;buffer=null;clear();master.disconnect()
- }}
+   disposed=true;release(ctx,entry,failed);entry=null;buffer=null;clear();master.disconnect()
+ }
+ return {set,stop(){dispose(false)}}
 }

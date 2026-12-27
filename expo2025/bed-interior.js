@@ -1,4 +1,4 @@
-import {fills,foots,specks} from './bed-interior-data.js'
+import {fills,foots,specks,seams} from './bed-interior-data.js'
 
 // 植え床の中で抜けていた升だけを補う。対象は判定台帳で「埋める」とした升の列挙で、実行時の自動の穴埋めはしない。
 // 裏付けは公開点群06OC95ほか(令和7年4〜5月計測)の地際の色と高さ、および公式VRの実写。草丈は周囲の升の中央値。
@@ -45,6 +45,14 @@ export function fillInterior(cells,key){
       }
     }
     touched.push([t,list])
+  }
+  // 株4047の西の幹（184.836,-236.484）。06OC95891Aで地際の褐色が続く1升だけ。比高・株・草丈はそのまま。
+  const root=cells.get(key(23,-30)),base=4+17*N // (184.8,-236.6)
+  if(root&&!root.shadowOnly&&root.interior?.[base]!==2&&!root.data[4*base])root.data[4*base]=4
+  // 森北の舗装（台帳103、06OC95882D）。同じ舗装の切抜の間に1升ずつ残り、平滑化で土が戻っていた。
+  const walk=cells.get(key(-1,-22))
+  if(walk?.interior)for(const i of [32+35*N,34+35*N]){ // (-1.6,-169), (-1.2,-169)
+    if(walk.interior[i-1]===2&&walk.interior[i+1]===2&&!walk.data[4*i+2])walk.interior[i]=2
   }
   // 穴の縁にあって立体を止めていた升は、周囲8点中7点以上が床になった分だけ元の株を戻す。
   const at=(t,i,j)=>{
@@ -131,6 +139,7 @@ export function turfLawns(plaza,cells){
 export function openBeds(field,key,park){
   // 20cmの床を40cmの地形頂点で二値化すると、斜めの縁が三角形ごとに尖る。
   // 床の内外をタイル越しに計測し、同じ座標なら細かい岸辺と粗い地形で同じ値を返す。
+  const joint=new Set(seams)
   const kernel=[1,10,45,120,210,252,210,120,45,10,1]
   function present(u,v){
     const a=Math.floor(u/N),b=Math.floor(v/N),t=field.cells.get(key(a,b))
@@ -151,8 +160,14 @@ export function openBeds(field,key,park){
     const u=Math.round(x*5),v=Math.round(z*5),a=Math.floor(u/N),b=Math.floor(v/N),t=field.cells.get(key(a,b))
     if(!t||t.shadowOnly)return 0
     const i=u-a*N+(v-b*N)*N
-    if(t.interior?.[i]===2||park.planted(x,z)>.65)return 0
+    if(t.interior?.[i]===2)return 0
     const inside=t.data[4*i]
+    if(park.planted(x,z)>.65){
+      // 10cmの植栽値が隣の頂点まで続かないと、両端に床があっても三角形の途中で両方の被覆が消える。
+      // 接する6面がすべて既存の床の内側と確認した頂点だけ、外側と同じ被覆を補間する。岸の細分点は除く。
+      if(!inside||!joint.has(u+16384*v)||Math.abs(x*5-u)>.0001||Math.abs(z*5-v)>.0001)return 0
+      for(let a=-2;a<=2;a++)for(let b=-2;b<=2;b++)if(Math.abs(a+b)<=2&&!present(u+a,v+b))return 0
+    }
     if(!inside&&!present(u-2,v)&&!present(u+2,v)&&!present(u,v-2)&&!present(u,v+2))return 0
     for(let q=-1;q<=1;q+=.5)for(let p=-1;p<=1;p+=.5)if(park.path(x+p,z+q))return 0
     // 被覆半分の位置を土の混合の中点 .33 に置く。空の頂点は粒状の揺らぎを含めても発色させない。

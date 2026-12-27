@@ -30,8 +30,15 @@ export function apronHeight(x,q){
  return u+v<=1?a+(b-a)*u+(c-a)*v:d+(b-d)*(1-v)+(c-d)*(1-u)
 }
 const angle=Math.atan2(.63085,.77591),cos=Math.cos(angle),sin=Math.sin(angle)
+// 二連カルバートの駅側。gate-approach.js の舗装上端 .5+.012+.023/2 から
+// 駅裏の舗装 .009 へ。両側の三角形は歩道・広場の高さまで下げる。
+export function stationRise(t,q){
+ if(t< -18.4001||t>=1||q<=167.25||q>=174.7)return 0
+ return .5145*Math.min(1,(1-t)/19.4,(q-167.25)/.28,(174.7-q)/.28)
+}
 export function approachHeight(x,z){
- if(x<703||x>855||z< -365||z> -209)return 0
+ if(x<660||x>855||z< -365||z> -209)return 0
  const a=x-556.63,b=z+147.41
+ if(x<703)return x<683&&z>=-285&&z<=-264?stationRise(-cos*a-sin*b,sin*a-cos*b):0
  return apronHeight(-cos*a-sin*b,sin*a-cos*b)
 }

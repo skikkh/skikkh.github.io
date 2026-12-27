@@ -136,9 +136,14 @@ void main(){
  U=turf.xy;kindOf=turf.z;col=vec3(0.);
  #ifdef PILE
   col.x=layer;
-  // 毛先は巻き方向へわずかに寝る。
-  p+=normal*layer*${PILE}+vec3(-.309,0.,.951)*layer*layer*.011;
+  p+=vec3(-.309,0.,.951)*layer*layer*.004;
  #endif
+ // 密に詰まった下毛は一枚の面で受ける。毛間から裏地まで深度が飛ぶと共通の接地影が斑になる。
+ // 舗装と溝では元の高さに戻し、毛先の上限と誘導板の高さは変えない。
+ if(turf.z<.5){
+  float bed=.86*smoothstep(0.,.14,turf.x)*smoothstep(.29,.43,turf.y);
+  p+=normal*mix(bed,1.,col.x)*${PILE};
+ }
  toolNormal=normal;
  P=(modelMatrix*vec4(p,1.)).xyz;
  gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
@@ -165,41 +170,43 @@ void main(){
  vec3 eye=toEye/dist,n=normalize(toolNormal);
  // 巻き方向。北東の実写で見える継ぎ目は、標の面に直交する向きに通る。
  vec2 at=P.xz-vec2(364.,-40.),q=vec2(dot(at,vec2(.951,.309)),dot(at,vec2(-.309,.951)));
- float footprint=max(length(dFdx(q)),length(dFdy(q)));
- float tall=col.x,close=1.-smoothstep(3.4,6.9,dist);
+ vec2 dx=dFdx(q),dy=dFdy(q);
+ float footprint=max(length(dx),length(dy));
+ // 繊維の間隔より粗い画素では、同じ地色の面へ連続的に戻す。束の格子を切り替えない。
+ float width=abs(dx.x*dy.y-dx.y*dy.x)/max(.00001,footprint);
+ float detail=(1.-smoothstep(3.4,6.9,dist))*(1.-smoothstep(.0035,.008,width));
  vec3 base;
- float sky=1.;
+ float sky=1.,roughness=.5;
  if(kindOf<1.5){
   #ifdef PILE
-   // 1画素より細い葉は作らず、画面上の太さがそろう束に置き換える。
-   // 浅い角度では奥行きの1画素が長く伸びるので、葉の太さは短い側で決める。
-   float level=exp2(ceil(log2(max(1.,min(length(dFdx(q)),length(dFdy(q)))*150.*1.2))));
-   vec2 blade=(q+vec2(0.,tall*tall*.006))*vec2(150.,122.)/level;
+   if(detail<=0.)discard;
+   float tall=col.x;
+   vec2 blade=(q+vec2(0.,tall*tall*.002))*vec2(150.,122.);
    blade.y+=.5*mod(floor(blade.x),2.)+.37*sin(q.x*9.);
    vec2 id=floor(blade);
-   float seed=scatter(id+level*17.),turn=scatter(id+41.7);
-   vec2 offset=fract(blade)-.5-.62*(vec2(turn,scatter(id+9.1))-.5);
-   float reach=(.52+.48*seed)*close;
-   if(tall>reach||length(offset)>.47*(1.-.72*tall/reach)||kindOf>1.5)discard;
+   float seed=scatter(id+17.),turn=scatter(id+41.7);
+   vec2 offset=fract(blade)-.5-.46*(vec2(turn,scatter(id+9.1))-.5);
+   float reach=.52+.48*seed,radius=.56*(1.-.72*tall/reach);
+   if(tall>reach||dot(offset,offset)>radius*radius*detail)discard;
   #endif
   float mottled=texture2D(grass,q*.061).g-.379,patchy=texture2D(grass,q*.49).g-.379,fibre=texture2D(grass,q*3.27).g-.379;
-  base=vec3(.347,.47,.246)*(1.+.26*mottled+.3*patchy+.44*fibre);
+  base=vec3(.352,.488,.26)*(1.+.20*mottled+.25*patchy+.36*fibre);
   // 緑と黄緑の二色の芝糸。
   base=mix(base*vec3(.93,1.,1.02),base*vec3(1.11,1.02,.88),sat(.46+1.7*patchy+.9*fibre));
   // 踏まれて寝た筋。光の返りだけが変わり、枯れ色は加えない。
   float nap=texture2D(grain,q*vec2(.19,.071)).r-.466;
-  base*=1.+.2*nap;
+  roughness=sat(.5+2.4*nap+1.5*patchy);
+  base*=1.+.14*nap;
   float roll=q.x*.5,lane=(.5-abs(fract(roll)-.5))*2.,line=max(.007,footprint);
   base*=1.+.045*(scatter(vec2(floor(roll),3.7))-.5);
   base*=1.-.2*(1.-smoothstep(line*.4,line*1.4,lane))*min(1.,.011/line);
   // 斜めから見るほど明るい毛先が重なり、真下では根元が見える。
   float grazing=1.-abs(dot(eye,n));
-  base*=.86+.2*grazing;
+  base*=.97+.09*grazing;
   #ifdef PILE
-   base*=mix(1.,(.93+.5*tall)*(.9+.22*seed),close);
+   base*=mix(1.,(.96+.18*tall)*(.95+.10*seed),detail);
   #else
-   base*=1.-.1*close*(1.-.35*grazing);
-   if(kindOf>.5)base*=.8;
+   base*=kindOf>.5?.76:1.-.025*detail*(1.-.35*grazing);
   #endif
   // 銀膜の足元は空が半分隠れる。
   sky=1.-.4*exp(-max(0.,U.y)*.62);
@@ -217,12 +224,22 @@ void main(){
  float direct=vis*mix(lambert,sqrt(lambert),.492)*1.2;
  vec3 ambient=mix(vec3(.615,.655,.65),vec3(.4,.445,.575),dusk);
  ambient=mix(ambient,vec3(.112,.166,.268),after)*(.82+.18*n.y)*sky;
+ // 共通の昼・夕の間接光格子を日陰の芝だけに使う。夜間の8層は従来の会場灯専用。
+ if(kindOf<.5&&vis<1.&&night<.5&&after<1.){
+  vec3 point=P+n*1.46;
+  vec3 probe=vec3((point.xz+vec2(684.,456.))/vec2(1368.,864.),clamp((point.y-.47)/3.55+.5,.5,7.5)/24.);
+  vec3 day=vec3(0.),late=vec3(0.);
+  if(dusk<1.)day=texture(bounce,probe).rgb;
+  if(dusk>0.)late=texture(bounce,probe+vec3(0.,0.,1./3.)).rgb;
+  vec3 indirect=1.386*sqrt(mix(day*day,late*late,dusk));
+  ambient+=indirect*mix(vec3(.332,.315,.271),vec3(.581,.356,.21),dusk)*(1.-vis)*(1.-after);
+ }
  vec3 key=mix(vec3(.522,.462,.37),vec3(.79,.51,.245),dusk)*(1.-after*.96);
  vec3 result=base*(ambient+key*direct);
  if(kindOf<1.5){
   // 逆光で毛先が黄緑に透け、樹脂の葉が低い角度で白く返る。
   float through=pow(sat(.5-.5*dot(eye,sun)),3.);
-  float gleam=pow(sat(dot(reflect(-eye,normalize(n+vec3(-.1,0.,.3))),sun)),9.);
+  float gleam=pow(sat(dot(reflect(-eye,normalize(n+vec3(-.1,0.,.3))),sun)),mix(12.,5.,roughness))*(1.12-.4*roughness);
   result+=vis*(1.-after)*(base*vec3(.3,.27,.03)*through+vec3(.052,.054,.043)*gleam);
  }
  float power=max(night,smoothstep(.023,.79,after));
@@ -343,9 +360,9 @@ export function electricityLawn(light){
  const make=defines=>new T.ShaderMaterial({uniforms:light.uniforms,vertexShader,fragmentShader:shader,defines,side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2})
  const ground=new T.Mesh(geometry,make({}))
  ground.name='E08 人工芝';ground.userData.group=46
- // 毛足。手前の区画だけを同じ頂点から7段に重ねる。上の段から描き、隠れる葉の照明計算を省く。面と葉を別の高さに二重に置かない。
- const layers=7,near=new Uint32Array(cells.length*6),reach=7.4
- fur.setAttribute('layer',new T.InstancedBufferAttribute(Float32Array.from({length:layers},(_,i)=>1-i/layers),1))
+ // 手前の毛先だけ4層。各区間の中央を取り、必ず刈られる高さ1の層を作らない。
+ const layers=4,near=new Uint32Array(cells.length*6),reach=7.4
+ fur.setAttribute('layer',new T.InstancedBufferAttribute(Float32Array.from({length:layers},(_,i)=>1-(i+.5)/layers),1))
  fur.setIndex(new T.BufferAttribute(near,1).setUsage(T.DynamicDrawUsage))
  fur.instanceCount=layers;fur.setDrawRange(0,0);fur.boundingSphere=geometry.boundingSphere.clone()
  const pile=new T.Mesh(fur,make({PILE:1}))

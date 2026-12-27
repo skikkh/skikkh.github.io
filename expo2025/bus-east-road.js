@@ -1,8 +1,9 @@
 // 51357381。黄線の折点を独立させる。外周歩道の内側の端とバス車路は別の曲率。
 import {edges} from './outer-line.js'
 import {local,dist,lerp,offset,pavement,kit} from './bus-east-parts.js'
-export const roadwayLimits=[7,30]
-const [begin,end]=roadwayLimits
+import {stationRise} from './bus-east-access.js'
+export const roadwayLimits=[3,30]
+const begin=7,end=roadwayLimits[1]
 function seam(i,d){
  const [x,z,u,v]=edges[i],r=d/Math.hypot(u-x,v-z)
  return local(u+r*(u-x),v+r*(v-z))
@@ -21,6 +22,8 @@ const axis=[
 const outside=offset(axis,3.74),inside=offset(axis,-3.71)
 outside[0]=seam(begin,0);outside[axis.length-1]=seam(end,0)
 inside[0]=seam(begin,7.45);inside[axis.length-1]=seam(end,8.30)
+// 最後の折点では幅一定の平行線が歩道へ出る。測線29からは歩道縁を共用する。
+outside[axis.length-2]=seam(end-1,0)
 // 駅側の網は外周歩道側の網とは別。写真で支柱が折れ曲がる部分と乗車口を分割する。
 export const fence=[
  [78.5,165.67],[92.52,165.56],[97.63,165.16],[101.49,164.02],[105.37,162.12],
@@ -31,21 +34,63 @@ export const fence=[
 ]
 export const gateIndex=14
 export const lights=[[116.06,147.7],[116.52,122.95],[112.51,95.88]]
+// カルバート端から測線4の手前まで。下の既設平面は測線3で止める。
+// 上面と両側のすり付けを別の三角形にし、白線・黄線も同じ勾配に載せる。
+function stationLink(S,asphalt,paint){
+ const top=[[-18.4,174.42],[-18.4,167.53]],foot=[[1,174.7],[1,167.25]]
+ asphalt.area([...top,foot[1],foot[0]],0x424145)
+ for(let i=0;i<2;i++)asphalt.area([top[i],[-18.4,foot[i][1]],foot[i]],0x565456)
+ const field=(i,d)=>i===3?[1,174.7-d]:seam(i,d)
+ for(let i=4;i<=begin;i++){
+  asphalt.area([field(i-1,0),field(i,0),field(i,7.45),field(i-1,7.45)],0x424145)
+ }
+ // 金網の下に既設の車道が残るのは測線3まで。
+ asphalt.area([seam(3,0),seam(4,0),foot[0],[seam(3,0)[0],174.7]],0x555657)
+ for(const [d,w,color] of [[.17,.134,0xdddcd6],[3.74,.155,0xe39742],[7.02,.133,0xdddcd6]]){
+  const edge=(i,k)=>i===2?[-18.4,174.42-(d+k*w/2)*6.89/7.45]:field(i,d+k*w/2)
+  for(let i=3;i<=begin;i++){
+   paint.area([edge(i-1,-1),edge(i,-1),edge(i,1),edge(i-1,1)],color)
+  }
+ }
+ S.fitFloor=plot=>{
+  for(const mesh of plot.children){
+   if(!mesh.name.startsWith('交通路・'))continue
+   const g=mesh.geometry,p=g.attributes.position
+   for(let i=0;i<p.count;i++){
+    const h=stationRise(...local(p.getX(i),p.getZ(i)))
+    if(h)p.setY(i,p.getY(i)+h)
+   }
+   g.computeVertexNormals()
+  }
+ }
+}
+// 白線の位置は outer-walk.js の band=2 と共通。線の両端も測線の向きに切る。
+function stripe(paint,r,width,d,color=0xdddcd6){
+ const side=k=>{
+  const line=offset(axis,r+k*width/2)
+  line[0]=seam(begin,d-k*width/2)
+  line[line.length-1]=seam(end,d-k*width/2)
+  return line
+ }
+ const a=side(1),b=side(-1)
+ for(let i=1;i<axis.length;i++)paint.area([a[i-1],a[i],b[i],b[i-1]],color)
+}
 export function eastRoad(section,light){
  section('交通路・駅の裏のバス道路',S=>{
   const F=kit(S,light)
   const asphalt=pavement(S,light,'交通路・構内の曲線と路肩',false,lights)
   const paint=pavement(S,light,'交通路・黄線と両側の区画線',true,lights)
-  const boundary=edges.slice(begin,end+1).map(e=>local(e[2],e[3]))
-  asphalt.area([...boundary,...outside.slice(1,-1).reverse()],0x555657)
+  stationLink(S,asphalt,paint)
+  const boundary=edges.slice(begin,end).map(e=>local(e[2],e[3]))
+  asphalt.area([...boundary,...outside.slice(1,-2).reverse()],0x555657)
   for(let i=1;i<axis.length;i++){
    asphalt.area([outside[i-1],outside[i],inside[i],inside[i-1]],0x424145)
   }
   // 西行車線の路肩。駅前側の門扉は開口を残す。
   asphalt.area([...inside.slice(1,36),[110.47,55.91],...fence.slice().reverse()],0x565456)
-  paint.line(axis,.155,0xe39742)
-  paint.line(offset(axis,3.37),.134)
-  paint.line(offset(axis,-3.34),.133)
+  stripe(paint,0,.155,3.74,0xe39742)
+  stripe(paint,3.37,.134,.17)
+  stripe(paint,-3.34,.133,7.02)
   // 駅前側の白色の停車枠。車両を路面に焼き込まない。
   paint.line([[115.94,112.01],[119.08,111.47]],.14)
   paint.line([[113.74,99.16],[116.85,98.63]],.14)
@@ -53,6 +98,10 @@ export function eastRoad(section,light){
   const fan=[[115.58,41.12],[116.62,37.65],[117.77,34.42],[119.35,31.08],[121.62,27.88],
    [124.69,24.58],[128.12,21.73],[131.12,19.69],[136.19,17.58]]
   asphalt.area([...inside.slice(37,45),...fan.slice().reverse()],0x424145)
+  // 51357381 駅南端。導流帯の裏側から建物際の折れまで濃色の路肩が続く。
+  asphalt.area([...inside.slice(35,38),...fan,inside[44],inside[45],
+   [143,13.8],[136.4,15.9],[132,15.6],[126.8,17.7],[120,15.8],
+   [111.7,16.2],[110.9,54.7],[110.47,55.91]],0x565456)
   paint.line(fan,.147)
   const tips=[[116.46,39.42],[117.31,37.73],[118.08,36.15],[119,34.65],[119.85,33.42],
    [120.73,32.12],[121.69,30.69],[122.77,29.42],[123.85,28.23],[125,27.04],[126.27,25.88],

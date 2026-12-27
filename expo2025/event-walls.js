@@ -14,10 +14,15 @@ import {coolSeats} from './cool-spot-interior.js'
 import {storeWindows,storeDepth} from './store-windows.js'
 // 案内用の建物番号と実測した座標の両方で照合する。対象外の壁・後ろの入口・演出は既存のまま。
 import * as T from './lib/three.module.min.js'
+function venueAttribute(count,value){
+  const attr=new T.Uint8BufferAttribute(count,1)
+  attr.array.fill(value)
+  return attr
+}
 function build(meshes,light,id,X,Z,dx,dz,make){
   const name='一般施設'+id
   if(meshes.some(m=>m.name===name))return
-  const info={},smooth=[],pos=[],cols=[],color=new T.Color()
+  const info={},smooth=[],pos=[],colorRuns=[]
   if(id==='210'||id==='192'||id==='030'||id==='223'||id==='230'||id==='122'||id==='255'||id==='219')info.count=()=>pos.length/3
   if(id==='075')info.count=()=>pos.length/3
   function local(p,i){
@@ -25,9 +30,9 @@ function build(meshes,light,id,X,Z,dx,dz,make){
     return [dx*x+dz*z,p.getY(i),dx*z-dz*x]
   }
   function face(a,b,c,t){
-    pos.push(...a,...b,...c)
-    color.setHex(t).convertLinearToSRGB()
-    for(let j=0;j<3;j++)cols.push(color.r,color.g,color.b)
+    // 同じ色が続く間は先頭の座標成分の位置と色だけを記録する。
+    if(!colorRuns.length||colorRuns[colorRuns.length-1]!==t)colorRuns.push(pos.length,t)
+    pos.push(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2])
   }
   function quad(a,b,c,d,t){face(a,b,c,t);face(c,d,a,t)}
   function front(l,r,b,h,z,t){quad([l,b,z],[r,b,z],[r,h,z],[l,h,z],t)}
@@ -39,7 +44,17 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   if(!make({meshes,local,face,quad,front,block,smooth,info}))return
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
-  g.setAttribute('color',new T.Float32BufferAttribute(cols,3))
+  const colors=new T.Float32BufferAttribute(pos.length,3),color=new T.Color()
+  for(let i=0;i<colorRuns.length;i+=2){
+    const end=colorRuns[i+2]??pos.length
+    color.setHex(colorRuns[i+1]).convertLinearToSRGB()
+    for(let j=colorRuns[i];j<end;j+=3){
+      colors.array[j]=color.r
+      colors.array[j+1]=color.g
+      colors.array[j+2]=color.b
+    }
+  }
+  g.setAttribute('color',colors)
   g.computeVertexNormals()
   for(const [from,to]of smooth){
     const ns=new Map(),normal=g.attributes.normal
@@ -55,18 +70,18 @@ function build(meshes,light,id,X,Z,dx,dz,make){
   const street={'219':50,'138':18,'122':4,'139':19,'135':17,'255':82,'212':46,'192':35,'030':27,'223':52,'230':61,'276':88,'206':44,'207':44,'158':26,'158W':26,'161':26,'195':37,'210':46}
   if(id==='210')material=finishGuest(g,light,info)
   else if(street[id]){
-    g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
+    g.setAttribute('venue',venueAttribute(pos.length/3,info.venue))
     material=light.material(0,null,[1,1,1],true,true,street[id])
   }else if(id==='120'||id==='205'||id==='215'||id==='229'||id==='256'){
-    g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
+    g.setAttribute('venue',venueAttribute(pos.length/3,info.venue))
     material=light.material(0,null,[1,1,1],true,true,id==='120'?3:id==='215'?46:id==='229'?61:id==='256'?84:44)
   }else if(id==='193')material=finishSushi(g,light,info.venue)
   else if(id==='028'||id==='075'||id==='109'){
-    g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
+    g.setAttribute('venue',venueAttribute(pos.length/3,info.venue))
     material=light.material(0,null,[1,1,1],true,true,id==='028'?24:id==='075'?57:1)
   }else if(id==='052'){
     // 既存の外壁照明を同じ建築物IDで使い、なだらかな部分だけ頂点法線を利用する。
-    g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(pos.length/3).fill(info.venue),1))
+    g.setAttribute('venue',venueAttribute(pos.length/3,info.venue))
     material=light.material(0,null,[1,1,1],true,true,44)
     if(material.fragmentShader){
       // 躯体には写真の代用となる建具や縦筋を塗らず、実測した面へ既存の配光だけを適用。
@@ -541,7 +556,7 @@ function finishSushi(g,light,id){
     uv[2*j]=c===0x7d919d?1:c===0x384850?2:c===0x8799c6?3:0
   }
   g.setAttribute('uv',new T.BufferAttribute(uv,2))
-  g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(color.count).fill(id),1))
+  g.setAttribute('venue',venueAttribute(color.count,id))
   const mat=light.material(0,null,[1,1,1],true,true,35)
   if(mat.fragmentShader)mat.fragmentShader=mat.fragmentShader.replace('gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);',`
     if(U.x>2.5){
@@ -732,7 +747,7 @@ function ringMarketGlazing(meshes,light,frame,venue){
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
   geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
-  geo.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(xyz.length/3).fill(venue),1))
+  geo.setAttribute('venue',venueAttribute(xyz.length/3,venue))
   geo.computeVertexNormals()
   const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
   tex.anisotropy=4
@@ -1715,7 +1730,7 @@ function finishGuest(g,light,info){
     start=end
   }
   g.setAttribute('uv',new T.BufferAttribute(uv,2))
-  g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(start).fill(info.venue),1))
+  g.setAttribute('venue',venueAttribute(start,info.venue))
   const mat=light.material(0,null,[1,1,1],true,true,46)
   if(!mat.vertexShader||!mat.fragmentShader)return mat
   mat.vertexShader=mat.vertexShader.replace('  P=world.xyz;',`
@@ -2414,9 +2429,9 @@ function waterArrows(ctx){
 }
 // 文字だけのマスク。近接時の読み取り用に、一つの材質、同じ印字解像度に揃える。
 function waterPrint(g,material,info){
-  const uv=new Float32Array(g.attributes.position.count*2)
-  uv.fill(-1);uv.set(info.water)
-  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  const uv=new T.Float32BufferAttribute(g.attributes.position.count*2,2)
+  uv.array.fill(-1);uv.array.set(info.water)
+  g.setAttribute('uv',uv)
   if(!material.vertexShader||typeof document==='undefined')return
   const canvas=document.createElement('canvas')
   canvas.width=512;canvas.height=384
@@ -2554,15 +2569,15 @@ function coolSpot(ctx){
 }
 // 桟の影の参照位置を同じ面の面外方向に合わせる。個々の桟は残し、投影間隔で材の明暗だけを抑える。
 function coolTimber(g,material,info){
-  const p=g.attributes.position,out=new Float32Array(p.count*4)
+  const p=g.attributes.position,out=new T.Float32BufferAttribute(p.count*4,4)
   for(const [a,b,c,s,kind]of info.ice){
     for(let j=a;j<b;j++){
       const lateral=p.getZ(j)*c-p.getX(j)*s
       const phase=lateral*24/Math.tan(Math.PI/12)
-      out.set([c,s,phase,kind===2?-1:kind===3?1:j<a+6?2:3],4*j)
+      out.setXYZW(j,c,s,phase,kind===2?-1:kind===3?1:j<a+6?2:3)
     }
   }
-  g.setAttribute('coolBlade',new T.Float32BufferAttribute(out,4))
+  g.setAttribute('coolBlade',out)
   if(!material.vertexShader)return
   const pass='varying vec4 coolPlane;\n'
   material.vertexShader=pass+'attribute vec4 coolBlade;\n'+material.vertexShader.replace('  P=world.xyz;',`
@@ -2765,7 +2780,7 @@ function forestFrames(g,mat,info){
 function forestPanes(meshes,light,frame,info){
   const geo=new T.BufferGeometry()
   geo.setAttribute('position',new T.Float32BufferAttribute(info.house.panes,3))
-  geo.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(info.house.panes.length/3).fill(info.venue),1))
+  geo.setAttribute('venue',venueAttribute(info.house.panes.length/3,info.venue))
   geo.computeVertexNormals()
   const mat=light.material(0,null,[.235,.303,.302],false,true,50)
   mat.transparent=true
