@@ -903,6 +903,7 @@ async function start(){
     field.attach(world,musicPoint,musicTime)
     nav=controls(world,canvas,ui)
     installPhotoShutter(world,{signal:modelSignal,mobile:small,lite:lightweight,message,
+      context:()=>({nav,clock,show,chart,spots,cameras,flight:ride?.active,train:world.chuo?.active}),
       ready:()=>!loading&&!stop&&!settling&&!needsResize&&document.getElementById('vtolBlack')?.hidden!==false,showing:()=>show?.active,
       resetTiming:()=>{last=lastWall=performance.now();frameCounter=frameStart=heavyStreak=breatherStreak=0}})
     gallery=galleryTour(world,nav,canvas,message)

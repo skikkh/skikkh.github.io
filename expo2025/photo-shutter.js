@@ -1,4 +1,5 @@
 import {capturePhoto,photoPending} from './photo-shutter-render.js'
+import {photoScene,photoPost} from './photo-post.js'
 
 const label=(ja,en)=>document.documentElement.lang==='en'?en:ja
 
@@ -37,6 +38,12 @@ function waitForReturn(signal){
   })
 }
 
+function saveURL(url,dispose=false){
+  if(!dispose)keepDownload(url)
+  else if(download?.url===url)download.closed=true
+  else URL.revokeObjectURL(url)
+}
+
 function preview(onClose){
   const dialog=document.createElement('dialog')
   dialog.id='photoPreview'
@@ -59,7 +66,8 @@ function preview(onClose){
   const pending=new AbortController()
   // 標準の閉じる操作では close イベントより先に open が外れる。
   const open=()=>dialog.open&&!pending.signal.aborted
-  let url,file
+  const closeButton=get('button')
+  let url,file,post
   const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
   let hint=['写真を仕上げています…','Finishing your photo…']
   function tell(ja,en){
@@ -68,29 +76,27 @@ function preview(onClose){
   }
   function localize(){
     get('strong').textContent=label('撮った写真','Your photo')
-    get('button').textContent=label('閉じる','Close')
+    closeButton.textContent=label('閉じる','Close')
     img.alt=label('撮影した会場の3D風景','3D view of the Expo grounds')
     save.textContent=apple?label('ファイルに保存','Save to Files'):label('写真を保存','Save photo')
     share.textContent=apple?label('写真に保存','Save to Photos'):label('共有','Share')
     status.textContent=label(...hint)
+    post?.describe()
   }
   localize()
   function close(){
     if(pending.signal.aborted)return
     pending.abort()
-    dialog.onclose=dialog.onclick=get('button').onclick=img.onerror=save.onclick=share.onclick=null
+    dialog.onclose=dialog.onclick=closeButton.onclick=img.onerror=save.onclick=share.onclick=null
     if(dialog.open)dialog.close()
-    if(url){
-      if(download?.url===url)download.closed=true
-      else URL.revokeObjectURL(url)
-    }
+    if(url)saveURL(url,true)
     img.removeAttribute('src')
     save.removeAttribute('href')
-    url=file=null
+    url=file=post=null
     dialog.remove()
     onClose(pending.signal)
   }
-  dialog.onclose=get('button').onclick=close
+  dialog.onclose=closeButton.onclick=close
   dialog.onclick=e=>{
     if(e.target!==dialog)return
     const box=dialog.getBoundingClientRect()
@@ -102,20 +108,24 @@ function preview(onClose){
     if(apple)tell('写真アプリに残すには、画像を長押しして保存できます。','Touch and hold the image to save it to Photos.')
     else tell('保存が始まらないときは、写真を長押しするか、右クリックで保存してください。','If the download does not start, touch and hold the photo or right-click it to save.')
   }
-  share.onclick=async e=>{
-    if(!e.isTrusted||!file||share.disabled||!open())return
+  async function shareSheet(payload){
+    if(share.disabled||!open())return 'closed'
     share.disabled=true
     // 端末の共有は中止せず、閉じた画面での応答待ちだけを終える。
-    let failed=false,stop
+    let state='returned',stop
     const closed=new Promise(resolve=>{stop=()=>resolve()})
     pending.signal.addEventListener('abort',stop)
-    try{await Promise.race([navigator.share({files:[file]}),closed])}
-    catch(error){failed=error?.name!=='AbortError'}
+    try{await Promise.race([navigator.share(payload),closed])}
+    catch(error){state=error?.name==='AbortError'?'cancelled':'failed'}
     finally{pending.signal.removeEventListener('abort',stop)}
     if(document.hidden&&open())await waitForReturn(pending.signal)
-    if(!open())return
+    if(!open())return 'closed'
     share.disabled=false
-    if(!failed)return
+    return state
+  }
+  share.onclick=async e=>{
+    if(!e.isTrusted||!file||share.disabled||!open())return
+    if(await shareSheet({files:[file]})!=='failed')return
     if(apple)saveWithoutShare()
     else tell('共有できませんでした。「写真を保存」をお試しください。','Sharing failed. Try Save photo.')
   }
@@ -123,7 +133,7 @@ function preview(onClose){
     tell('写真を長押しして保存するか、「ファイルに保存」をお試しください。','Touch and hold the photo to save it, or use Save to Files.')
   }
   img.onerror=()=>tell('写真のプレビューを表示できません。下のボタンから保存してください。','Preview unavailable. Use the button below to save your photo.')
-  function display({width,height,blob},time){
+  function display({width,height,blob},time,scene){
     url=URL.createObjectURL(blob)
     img.src=save.href=url
     save.download='夢洲回遊-'+time+'.png'
@@ -142,12 +152,13 @@ function preview(onClose){
     }else if(apple)saveWithoutShare()
     else if(share.hidden)tell('「写真を保存」で端末に保存できます。','Select Save photo to keep this image.')
     else tell('端末に保存するか、写真を共有できます。','Save your photo or share it.')
+    post=photoPost({dialog,scene,img,blob,save,signal:pending.signal,saveURL,shareSheet,apple})
   }
   try{dialog.showModal()}catch(error){close();throw error}
-  return {open,close,display,localize,signal:pending.signal}
+  return {open,close,display,localize,back:()=>post?.back(),signal:pending.signal}
 }
 
-export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,message,resetTiming}){
+export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,message,resetTiming,context}){
   if(signal.aborted)return
   const $=id=>document.getElementById(id)
   let panel,limit
@@ -174,13 +185,14 @@ export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,mess
       // 開いたダイアログは冒頭で除外済み。閉じる通知を待つ旧画面を先に片付ける。
       close()
       current=panel=preview(closed)
+      const scene=context?photoScene(context()):{link:'https://skikkh.github.io/expo2025/',h:12}
       const result=capturePhoto(world,{mobile,lite,signal:current.signal,limit})
       resetTiming()
       const photo=await result
       if(document.hidden&&current.open())await waitForReturn(current.signal)
       if(panel===current&&current.open()){
         limit=photo.ceiling
-        current.display(photo,time)
+        current.display(photo,time,scene)
       }
     }catch(error){
       if(document.hidden&&current?.open())await waitForReturn(current.signal)
@@ -193,7 +205,7 @@ export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,mess
   // 館内の Esc は通常「館外に戻る」。撮影中は写真だけを閉じる。
   window.addEventListener('keydown',e=>{
     if($('photoPreview')?.open){
-      if(e.key==='Escape'){e.preventDefault();close()}
+      if(e.key==='Escape'&&!e.isComposing){e.preventDefault();if(!panel?.back())close()}
       e.stopImmediatePropagation()
       return
     }

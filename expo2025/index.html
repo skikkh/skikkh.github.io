@@ -9,8 +9,14 @@
   <meta property="og:title" content="大阪・関西万博を巡る｜夢洲回遊">
   <meta property="og:description" content="大屋根リングを歩く。空からパビリオンを巡る。水と光のショーを見上げる。">
   <meta property="og:image" content="https://skikkh.github.io/expo2025/cover.jpg">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="夢洲回遊｜もう一度、万博を歩こう">
+  <meta name="twitter:description" content="大屋根リングから夜の水上ショーまで。大阪・関西万博の3D会場を、好きな時間に散策できます。">
+  <meta name="twitter:image" content="https://skikkh.github.io/expo2025/cover.jpg">
+  <meta name="twitter:image:alt" content="大阪湾に面した大屋根リングとパビリオンを上空から見た万博会場の3D風景">
+  <meta property="og:image:alt" content="大阪湾に面した大屋根リングとパビリオンを上空から見た万博会場の3D風景">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
-  <meta name="expo-edition" content="225">
+  <meta name="expo-edition" content="226">
   <script>
     // 通常の入口だけ新しい公開回を照合する。版の確認ができなくても起動を止めない。
     (()=>{
@@ -85,8 +91,8 @@
   </style>
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg?v=76c77d82e8" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=a5f3f31027">
-  <link rel="modulepreload" href="./visit.min.js?v=c306fcf329">
+  <link rel="stylesheet" href="./style.css?v=826b17daca">
+  <link rel="modulepreload" href="./visit.min.js?v=1fd77c052f">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -120,7 +126,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=c306fcf329')
+      const updated=classic.getAttribute('href').endsWith('?v=1fd77c052f')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -156,7 +162,7 @@
       const enabled=!phoneGL&&!previous&&updated&&navigator.gpu&&window.DecompressionStream&&params.get('gl')!=='1'&&params.get('lite')!=='1'
       const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=15a0e035c4":[90099,142129],"model/optics.bin?v=5fa9ffdc37":[142129,158513],"model/signature-course.dat?v=6d14f57da1":[158513,208006],"model/facades.dat?v=4307963e1e":[208006,214491],"model/osaka.dat?v=1977714a32":[214491,263675],"model/ntt.dat?v=3d496edc58":[263675,316683],"model/mercury.dat?v=8949883979":[316683,576375],"model/score.json?v=18e1bafff3":[576375,618919],"model/east-plaza.dat?v=4202f6a4f1":[618919,760933],"model/bases.json?v=16541756b6":[760933,776495],"model/rootbed.dat?v=a93d77fd5f":[776495,921867],"model/greenwall.dat?v=122c349f20":[921867,935766],"model/america.dat?v=b94c4d592d":[935766,943930],"model/sills.json?v=7a4a9c0fe2":[943930,952300],"model/jasmine.json?v=eb3742b37b":[952300,958816],"model/orbs.json?v=3c6d9a9bee":[958816,963298],"model/korea.dat?v=2c14d439d0":[963298,1122216],"model/tides.json?v=41032a4830":[1122216,1124567],"model/terrace.json?v=7225cd7eb8":[1124567,1127457],"model/escalier.json?v=1d64a8a999":[1127457,1152403],"model/iris.json?v=c3f16c9911":[1152403,1169060],"model/silver.dat?v=30f3d0fffe":[1169060,1249949],"model/fixtures.json?v=8aa1272c30":[1249949,1375688],"model/radiosity.dat?v=fec70154a3":[1375688,1437319],"model/basins.json?v=65846e2dca":[1437319,1443878],"model/letters.json?v=60009af2a3":[1443878,1817325],"model/grove.json?v=844e95bde7":[1817325,2421931],"model/detail.json?v=f5ca9cd095":[2421931,2689002]}
       if(enabled){
-        classic.href='./tour-e5abf83df95220.js'
+        classic.href='./tour-931ccab337535d.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -502,7 +508,7 @@
             note.firstElementChild.textContent=card[0]
             note.lastElementChild.replaceChildren(card[1],document.createElement('br'),card[2])
           }
-          const translations={"歩く速さを変える":"Choose a speed","下の「歩く」を長押ししたまま、指を上下に滑らせます。初めは2倍。1〜12倍の好きな速さで指を離します。":"Hold Walk in the bottom bar. Slide up or down, then release at the speed you want. The default is 2×. You can choose any speed from 1× to 12×.","行きたい館へ移動する":"Visit a pavilion","「マップ」でエリアを選び、施設名を押します。館内の行き先が表示される館では、展示やお店にも移動できます。":"Open Map, pick an area, then choose a venue. If it has an indoor menu, you can jump straight to the exhibits or shops.","景色を写真に残す":"Take a photo","ミニマップの上の丸いシャッターで、操作ボタンのない写真を撮れます。iPhoneでは「写真に保存」を押し、共有画面で「画像を保存」を選びます。「写真に保存」がないときは、写真を長押しするか「ファイルに保存」を選びます。":"Tap the round shutter above the mini-map to take a photo without the controls. On iPhone, tap Save to Photos and choose Save Image in the share sheet. If there’s no Save to Photos button, touch and hold the photo or tap Save to Files.","花火・ドローンの上演中は撮影できません。":"The shutter is unavailable during fireworks and drone shows.","同じ場所で昼と夜を見比べる":"See a place by day and night","右上の天気のボタンから時刻や霧の濃さを調節します。夜には「幻想の夜景」も試せます。":"Use the weather button at the top right to change the time or adjust the mist. After dark, try Night Sky.","好きな場所でショーを見る":"Find a spot for a show","観覧したい場所まで歩き、上のメニューから演目を選びます。噴水は「映像同期」でYouTubeの映像に合わせて楽しめます。":"Walk to a spot you like, then choose a show from the top menu. For the fountains, select Video Sync to watch in time with the YouTube video.","電車と空の旅":"By train or by air","夢洲駅からホームへ進むと、中央線でコスモスクエア駅まで往復できます。空飛ぶクルマは、マップから北の乗り場へ。":"Go down to the platform at Yumeshima Station and take the Chuo Line to Cosmosquare and back. For a flight, use the map to find the launch site on the north side of the Expo grounds.","夢洲回遊":"Yumeshima Walk","散策ガイド":"Visitor guide","歩く":"Walk","マップ":"Map","時刻":"Time","ショー":"Shows","夢洲駅":"Yumeshima","詳しい操作方法と出典を見る":"Details and sources (Japanese)","図で見る使い方ガイド":"Illustrated guide","上空":"Sky","会場":"","ライブ":"","カメラ":"Views","使い方ガイド":"Visitor guide","図で見る":"How to explore","操作を隠す":"Hide controls","タップで戻す":"Tap to restore","音量と万博の音楽":"Sound and music","地名":"Labels","視点を戻す":"Reset view","会場マップ":"Expo map","地図":"Map","現在地":"You are here","道・広場":"Paths","屋上":"Roof","散策例":"Routes","歩く速さ":"Walking speed","「歩く」を長押しして速さを調整":"Hold Walk to change speed","時刻と天気":"Time & weather","晴れ":"Clear","雨上がり":"After rain","霧の濃さ":"Mist","なし":"Off","標準":"Light","濃い":"Heavy","幻想の夜景":"Night Sky","時間を進める":"Play time","ゾーンを選んで拡大":"Select an area to zoom in","自動で歩く":"Auto walk","屋上を一周":"Ring walk","北":"N","見どころ一覧":"Places","その他の操作":"More","全画面":"Full screen","散策中の音":"Sound","操作方法と出典":"Info & sources","軽量3Dで開く":"Lite 3D","通常の3Dで開く":"Full 3D","映像で見る":"Watch video"}
+          const translations={"歩く速さを変える":"Choose a speed","下の「歩く」を長押ししたまま、指を上下に滑らせます。初めは2倍。1〜12倍の好きな速さで指を離します。":"Hold Walk in the bottom bar. Slide up or down, then release at the speed you want. The default is 2×. You can choose any speed from 1× to 12×.","行きたい館へ移動する":"Visit a pavilion","「マップ」でエリアを選び、施設名を押します。館内の行き先が表示される館では、展示やお店にも移動できます。":"Open Map, pick an area, then choose a venue. If it has an indoor menu, you can jump straight to the exhibits or shops.","景色を写真に残す":"Take a photo","ミニマップの上の丸いシャッターで、操作ボタンのない写真を撮れます。iPhoneでは「写真に保存」を押し、共有画面で「画像を保存」を選びます。「写真に保存」がないときは、写真を長押しするか「ファイルに保存」を選びます。":"Tap the round shutter above the mini-map to take a photo without the controls. On iPhone, tap Save to Photos and choose Save Image in the share sheet. If there’s no Save to Photos button, touch and hold the photo or tap Save to Files.","撮影後の「Xでシェア」では、投稿文を編集できます。「写真と投稿文を共有」があるときは共有先でXを選びます。「Xを開く」を使うときは、先に写真を保存して投稿画面で添付してください。":"After shooting, choose Share on X to edit a caption. If available, select Share photo and text and choose X. For Open X, save the photo first and attach it in the X composer.","花火・ドローンの上演中は撮影できません。":"The shutter is unavailable during fireworks and drone shows.","同じ場所で昼と夜を見比べる":"See a place by day and night","右上の天気のボタンから時刻や霧の濃さを調節します。夜には「幻想の夜景」も試せます。":"Use the weather button at the top right to change the time or adjust the mist. After dark, try Night Sky.","好きな場所でショーを見る":"Find a spot for a show","観覧したい場所まで歩き、上のメニューから演目を選びます。噴水は「映像同期」でYouTubeの映像に合わせて楽しめます。":"Walk to a spot you like, then choose a show from the top menu. For the fountains, select Video Sync to watch in time with the YouTube video.","電車と空の旅":"By train or by air","夢洲駅からホームへ進むと、中央線でコスモスクエア駅まで往復できます。空飛ぶクルマは、マップから北の乗り場へ。":"Go down to the platform at Yumeshima Station and take the Chuo Line to Cosmosquare and back. For a flight, use the map to find the launch site on the north side of the Expo grounds.","夢洲回遊":"Yumeshima Walk","散策ガイド":"Visitor guide","歩く":"Walk","マップ":"Map","時刻":"Time","ショー":"Shows","夢洲駅":"Yumeshima","詳しい操作方法と出典を見る":"Details and sources (Japanese)","図で見る使い方ガイド":"Illustrated guide","上空":"Sky","会場":"","ライブ":"","カメラ":"Views","使い方ガイド":"Visitor guide","図で見る":"How to explore","操作を隠す":"Hide controls","タップで戻す":"Tap to restore","音量と万博の音楽":"Sound and music","地名":"Labels","視点を戻す":"Reset view","会場マップ":"Expo map","地図":"Map","現在地":"You are here","道・広場":"Paths","屋上":"Roof","散策例":"Routes","歩く速さ":"Walking speed","「歩く」を長押しして速さを調整":"Hold Walk to change speed","時刻と天気":"Time & weather","晴れ":"Clear","雨上がり":"After rain","霧の濃さ":"Mist","なし":"Off","標準":"Light","濃い":"Heavy","幻想の夜景":"Night Sky","時間を進める":"Play time","ゾーンを選んで拡大":"Select an area to zoom in","自動で歩く":"Auto walk","屋上を一周":"Ring walk","北":"N","見どころ一覧":"Places","その他の操作":"More","全画面":"Full screen","散策中の音":"Sound","操作方法と出典":"Info & sources","軽量3Dで開く":"Lite 3D","通常の3Dで開く":"Full 3D","映像で見る":"Watch video"}
           const accessibility={"brand":"Back to the aerial view","closer":"Zoom in","farther":"Zoom out","moreOpen":"More options","bookOpen":"Illustrated visitor guide","radar":"Show my location on the map","help":"Help and sources","next":"Next place","prev":"Previous place","daylight":"Time & weather","volume":"Walk sound","fullscreen":"Full screen","paceTip":"Hold Walk and slide up or down to change speed. Dismiss","home":"Reset view","weatherClose":"Close settings","hour":"Time","cameras":"Camera views","dream":"Night Sky","labels":"Place names","scene":"Drag to look around the Expo site","walk":"Walk. Hold and slide to adjust your speed."}
           Object.assign(translations,{
             '見どころ':'Highlights','施設一覧':'Venues','国・機関':'Countries & orgs',
@@ -870,7 +876,7 @@
         </li>
         <li>
           <div class="controlSketch"><span class="sketchShutter"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linejoin="round" aria-hidden="true"><path d="M5 6.5h2.4L9 4h6l1.6 2.5H19A2.5 2.5 0 0 1 21.5 9v8A2.5 2.5 0 0 1 19 19.5H5A2.5 2.5 0 0 1 2.5 17V9A2.5 2.5 0 0 1 5 6.5Z"/><circle cx="12" cy="13" r="3.8"/></svg></span><svg viewBox="0 0 52 52" class="sketchMap" aria-hidden="true"><circle cx="26" cy="26" r="25" fill="#b9dfdc"/><path d="M7 14 40 43M14 43 40 15M1 25h50" stroke="#fff" stroke-width="2.6"/><circle cx="26" cy="26" r="15" fill="none" stroke="#b0945b" stroke-width="3"/><path d="m26 17-6 16 6-3 6 3Z" fill="#b93a34"/></svg></div>
-          <div><h3>景色を写真に残す</h3><p>ミニマップの上の丸いシャッターで、操作ボタンのない写真を撮れます。iPhoneでは「写真に保存」を押し、共有画面で「画像を保存」を選びます。「写真に保存」がないときは、写真を長押しするか「ファイルに保存」を選びます。</p><p>花火・ドローンの上演中は撮影できません。</p></div>
+          <div><h3>景色を写真に残す</h3><p>ミニマップの上の丸いシャッターで、操作ボタンのない写真を撮れます。iPhoneでは「写真に保存」を押し、共有画面で「画像を保存」を選びます。「写真に保存」がないときは、写真を長押しするか「ファイルに保存」を選びます。</p><p>撮影後の「Xでシェア」では、投稿文を編集できます。「写真と投稿文を共有」があるときは共有先でXを選びます。「Xを開く」を使うときは、先に写真を保存して投稿画面で添付してください。</p><p>花火・ドローンの上演中は撮影できません。</p></div>
         </li>
         <li>
           <div class="controlSketch"><span><i data-icon="sun"></i>時刻</span></div>
@@ -1247,13 +1253,13 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=c306fcf329"
+    const entry="./visit.min.js?v=1fd77c052f"
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-e5abf83df95220.js'?'./tour-e5abf83df95220.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-931ccab337535d.js'?'./tour-931ccab337535d.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

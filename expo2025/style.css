@@ -1581,3 +1581,93 @@ body:not(.vtol) #photoFlight{display:none!important}
  #viewer:lang(en) #nextTip{margin-top:8px}
  #viewer:lang(en) .tipHead{margin-top:5px}
 }
+
+/* 撮影した画像をそのまま保存する操作と、文を添える操作を分ける。 */
+#photoPreview{overscroll-behavior:contain}
+#photoPreview .photoActions{flex-wrap:wrap}
+#photoPreview .photoActions .postStart{background:#f7fafc;color:#0b2433;font-weight:700;order:1}
+#photoPreview :is(button,a,textarea):focus-visible{outline:3px solid #ffd687;outline-offset:2px}
+#photoPreview.composing{display:grid;grid-template-columns:minmax(0,1fr) minmax(345px,42%);align-items:start;column-gap:18px;padding:16px 18px 18px}
+#photoPreview.composing .photoBar{grid-column:1/-1;gap:10px}
+#photoPreview.composing .postBack{margin:0;padding:0 12px;gap:6px}
+#photoPreview.composing .postBack:before{content:"";width:7px;height:7px;border-left:2px solid;border-bottom:2px solid;transform:rotate(45deg)}
+#photoPreview.composing img{align-self:stretch;max-height:calc(90dvh - 100px);min-height:0;height:100%;background:#061b29}
+#postEditor{min-width:0;align-self:center;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#postEditor :is(.postLocation,.postField){display:flex;justify-content:space-between;align-items:center;gap:8px}
+#postEditor .postLocation span{font-size:13px;font-weight:600;color:#ace9dd;overflow-wrap:anywhere}
+#postEditor .postLocation button{padding:0;background:transparent;font-size:13px;text-underline-offset:4px;text-decoration:underline;text-decoration-color:#92c5cf}
+#postEditor .postWords{display:flex;background:#061a26;border-radius:14px;padding:3px}
+#postEditor .postWords button{flex:1;min-width:0;padding:0 4px;border-radius:11px;font-size:13px;background:none;color:#bdced6}
+#postEditor .postWords [aria-pressed=true]{background:#245165;color:white;box-shadow:0 1px 3px #0003}
+#postEditor .postField{margin-top:4px;font-weight:600;font-size:14px}
+#postEditor #postCount{font-variant-numeric:tabular-nums;font-size:12px;font-weight:400}
+#postEditor #postCount.over{color:#ffce91}
+#postCaption{font:inherit;font-size:16px;line-height:1.45;letter-spacing:0;min-width:0;width:100%;height:calc(7.25em + 24px);resize:vertical;min-height:86px;max-height:32dvh;user-select:text;-webkit-user-select:text;background:#061b29;color:#f5fcff;border:1px solid #77929f;border-radius:12px;padding:10px 12px;overflow-wrap:anywhere;touch-action:auto;overscroll-behavior:contain}
+#postEditor .postButtons{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px}
+#postEditor .postButtons :is(button,a){flex:1 1 auto;min-width:0;line-height:1.25;background:#254454;color:white;padding:5px 10px;font-weight:600;letter-spacing:0;font-size:13px;white-space:normal;text-align:center}
+#postEditor .postButtons .postNative{flex-basis:100%;font-size:15px;background:#b5f1e6;color:#102e39}
+#postEditor .postButtons .postX{background:white;color:#102431}
+#postEditor button:disabled{cursor:default}
+#postEditor p{color:#bfd5e1;font-size:13px;margin:0;line-height:1.55;overflow-wrap:anywhere}
+#postEditor .postStatus{color:#aaf1de;user-select:text;-webkit-user-select:text}
+#postEditor .postStatus:empty{display:none}
+@media(max-width:740px){
+ #photoPreview.composing{display:flex;flex-direction:column;align-items:stretch;padding:12px}
+ #photoPreview.composing .photoBar{gap:7px;margin-bottom:6px;font-size:15px}
+ #photoPreview.composing .photoBar span{display:none}
+ #photoPreview.composing .photoBar button{padding:0 12px}
+ #photoPreview.composing img{height:clamp(80px,90dvh - 492px,32dvh);align-self:stretch}
+ #postEditor{width:100%;gap:6px}
+ #postCaption{height:calc(7.25em + 20px);padding:9px}
+ #postEditor .postButtons :is(button,a){padding-inline:9px}
+}
+@media(max-width:430px){
+ #photoPreview .photoActions{gap:6px}
+ #photoPreview .photoActions :is(a,button),#photoPreview:lang(en) .photoActions>*{flex:1 1 auto;padding-inline:8px;letter-spacing:0;white-space:normal;line-height:1.3;font-size:13px;text-align:center}
+ #photoPreview:lang(en) .photoActions>*{flex-basis:26%}
+ #photoPreview .photoActions.native button:not(.postStart){flex-grow:2}
+ #photoPreview.composing .photoBar button{padding-inline:10px}
+ #postEditor .postLocation span,#postEditor .postLocation button{font-size:12px}
+}
+@media(max-width:370px),(max-height:740px) and (max-width:740px){
+ #photoPreview.composing{padding:9px}
+ #photoPreview.composing .photoBar{font-size:14px}
+ #postEditor .postButtons{gap:5px}
+ #postEditor .postButtons :is(button,a){font-size:12px;padding-inline:6px}
+ #postEditor .postButtons .postNative{font-size:14px}
+ #postEditor p{font-size:12px}
+}
+@media(min-width:741px) and (max-height:620px){
+ #photoPreview.composing{padding:8px 12px;column-gap:12px;grid-template-columns:minmax(0,1fr) minmax(360px,53%)}
+ #photoPreview.composing .photoBar{margin-bottom:3px}
+ #photoPreview.composing img{height:calc(90dvh - 70px);position:sticky;top:0}
+ #postEditor{gap:5px}
+ #postCaption{height:95px}
+ #postEditor p{font-size:12px}
+}
+
+@media(min-width:560px) and (max-height:480px){
+ #photoPreview.composing{display:grid;grid-template-columns:minmax(0,1fr) minmax(330px,56%);grid-template-rows:44px minmax(0,1fr);align-items:start;padding:8px 12px;gap:6px 14px;max-height:96dvh}
+ #photoPreview.composing .photoBar{grid-column:1;grid-row:1;position:sticky;top:0;justify-content:space-between;gap:5px;margin:0;font-size:14px}
+ #photoPreview.composing .photoBar span{display:none}
+ #photoPreview.composing .photoBar button{padding-inline:11px;margin:0;font-size:13px}
+ #photoPreview.composing img{grid-column:1;grid-row:2;position:sticky;top:50px;align-self:start;flex-shrink:0;height:calc(96dvh - 67px);max-height:calc(96dvh - 67px)}
+ #postEditor{grid-column:2;grid-row:1/3;align-self:start;gap:4px}
+ #postEditor .postField{margin:0}
+ #postEditor p{font-size:12px}
+ #postCaption{height:clamp(86px,100dvh - 295px,120px);padding:6px 9px}
+ #postEditor .postButtons{gap:5px}
+ #postEditor .postButtons :is(button,a){min-height:44px;padding:4px 8px}
+}
+@media(min-width:560px) and (max-width:694px) and (max-height:480px){
+ #photoPreview.composing #photoTitle{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
+#photoPreview.composing .photoBar .postClipboard{color:#b2f1e5;margin-left:auto;background:transparent;font-size:13px;padding:0 8px;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#92c5cf}
+#photoPreview .postClipboard+button{margin-left:0}
+@media(max-width:650px),(max-width:1060px) and (max-height:480px){
+ #photoPreview.composing .postClipboard{display:none}
+}
+@media(max-width:480px) and (min-height:750px){
+ #photoPreview.composing img{height:clamp(140px,90dvh - 520px,32dvh)}
+ #postCaption{height:calc(8.7em + 20px)}
+}
