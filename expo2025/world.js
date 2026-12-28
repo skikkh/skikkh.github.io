@@ -1117,7 +1117,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     }
     if(lastShadow<0 && !pending){light.refresh();lastShadow=now}
     table.visible=camera.position.y<30&&Math.hypot(camera.position.x+57,camera.position.z-183.22)<64
-    const active=shows.stage.visible
+    // 準備で描画を見送る間は stage.visible が false のまま。上演状態は play() が設定した値を使う。
+    const active=light.uniforms.spectacle.value===1
     shows.stage.visible=false; jets.visible=false; dust.visible=false
     fittings.group.visible=false
     meshFence.visible=false
