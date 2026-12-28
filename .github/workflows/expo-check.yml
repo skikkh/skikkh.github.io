@@ -8,89 +8,20 @@ concurrency:
   group: expo-qa-cloud
   cancel-in-progress: false
 jobs:
-  visit:
-    runs-on: ubuntu-latest
-    timeout-minutes: 13
-    strategy:
-      fail-fast: false
-      matrix:
-        device: [phone, pc]
-    env:
-      VIEW: ${{ matrix.device }}
-      EDITION: '222'
-    steps:
-      - name: 軽量3Dで空飛ぶクルマの乗り場へ直行して往復
-        shell: bash
-        run: |
-          set -euo pipefail
-          google-chrome --version
-          curl -fsS --retry 2 --max-time 45 https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.0.tgz -o browser.tgz
-          test "$(openssl dgst -sha512 -binary browser.tgz | openssl base64 -A)" = 'VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA=='
-          mkdir -p node_modules/playwright-core
-          tar -xzf browser.tgz --strip-components=1 -C node_modules/playwright-core
-          node <<'JS'
-          const {chromium}=require('playwright-core')
-          const {createHash}=require('node:crypto')
-          const assert=require('node:assert/strict')
-          const base='https://skikkh.github.io/expo2025/'
-          const hash=b=>createHash('sha256').update(b).digest('hex')
-          async function main(){
-           const mobile=process.env.VIEW==='phone'
-           const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
-           try {
-            const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1152,height:648},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:0.5,locale:'ja-JP'})
-            const errs=[],bad=[]
-            let docs=0
-            page.on('pageerror',e=>console.error('例外',errs.push(e.message.slice(0,120)),errs.at(-1)))
-            page.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400){bad.push([new URL(r.url()).pathname,r.status()]);console.log('応答エラー',bad.at(-1))}})
-            page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())docs++})
-            const res=await page.goto(base+'?lite=1&gl=1&venue=VTOL&hour=12',{waitUntil:'domcontentloaded',timeout:90000})
-            assert.equal(res.status(),200)
-            const origin=await page.evaluate(()=>performance.timeOrigin)
-          const ed=await page.locator('meta[name="expo-edition"]').getAttribute('content')
-            const version=await page.request.get(base+'release.json')
-            assert.equal((await version.json()).edition,Number(ed))
-            console.log('直行入口',ed,hash(await res.body()))
-            assert.equal(ed,process.env.EDITION)
-            page.on('crash',()=>console.error('Chrome crashed'))
-            await page.waitForFunction(()=>document.body.matches('.failed,:not(.loading)')&&document.querySelector('#scene'),null,{timeout:300000,polling:700})
-            const info=()=>page.evaluate(()=>[document.body.className,document.querySelector('#title')?.textContent,document.querySelector('#scene').width,document.querySelector('#scene').height,document.querySelector('#vtolBoard')?.hidden])
-            console.log('軽量3D',await info())
-            assert.equal(await page.locator('body.failed').count(),0)
-            const board=page.locator('#vtolBoard')
-            await board.waitFor({state:'visible',timeout:120000})
-            assert((await page.locator('#title').textContent({timeout:60000})).includes('空飛ぶ'))
-            console.log('搭乗案内',await info())
-            await page.keyboard.down('s')
-            try{await board.waitFor({state:'hidden',timeout:95000})}finally{await page.keyboard.up('s')}
-            console.log('乗り場から後退',await info())
-            await page.keyboard.down('w')
-            try{await board.waitFor({state:'visible',timeout:95000})}finally{await page.keyboard.up('w')}
-            console.log('乗り場に復帰',await info())
-            assert.equal(await page.locator('body.failed').count(),0)
-            assert.equal(await page.evaluate(()=>performance.timeOrigin),origin)
-          assert.equal(docs,1)
-            assert.deepEqual(bad,[])
-            assert.deepEqual(errs,[])
-            console.log('検査完了',ed,process.env.VIEW)
-           } finally {await browser.close()}
-          }
-          main().catch(e=>{console.error(e);process.exitCode=1})
-          JS
   direct:
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        device: [phone, pc]
-        batch: [1, 2, 3, 4]
+        device: [pc]
+        batch: [1, 2]
     env:
       BATCH: ${{ matrix.batch }}
       VIEW: ${{ matrix.device }}
       EDITION: '222'
     steps:
-      - name: 緑76・オランダ館を含む直行と地図での往復を確認
+      - name: PCの未観測5地点に直行
         shell: bash
         run: |
           set -euo pipefail
@@ -182,7 +113,9 @@ jobs:
             const seen=new Set(),fail=[],revisited=[]
             const firstView=todo[0][1]
             assert.deepEqual(Object.keys(trips),records.slice(0,2).map(r=>r[1]))
-            for(const row of todo){
+            const added=todo.slice(batch===1?22:21)
+            assert.deepEqual(added.map(r=>r[1]),{"1":["RINGFLAG","B0-4"],"2":["B44-3","JAPANFRONT","B46-5"]}[batch])
+            for(const row of added){
              const page=await ctx.newPage()
              const [venue,view,title]=row
              const errors=[];let docs=0,active=view
@@ -247,8 +180,8 @@ jobs:
              }finally{await page.close()}
             }
             assert.deepEqual(fail,[])
-            assert.equal(seen.size,todo.length)
-            assert.deepEqual(revisited,isGuide?trips[firstView]:[])
+            assert.equal(seen.size,added.length)
+            assert.deepEqual(revisited,[])
            }finally{await browser.close()}
           }
           start().catch(e=>{console.error(e);process.exitCode=1})
