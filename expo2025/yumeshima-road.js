@@ -387,6 +387,17 @@ export function yumeshimaRoad(scene,light,mobile){
   course(from,to,lip,({rim})=>rim,0x716f69)
  }
 
+ // 屋外催事場の西端。外側の縁石は車道の円弧から離れて直角に折れる。
+ // 51357289 の路肩を周囲の断面と辺を共有させて縫う。斜面に舗装をせり出させない。
+ const rimAt=(i,offset=0)=>busLane[i].at(busLane[i].rim+offset)
+ const elbow=[[-875.08,-379.93],[-883.9,-366.27],[-883.73,-363.82],
+   [-882.88,-361.48],[-873.21,-355.18]].map(([x,z])=>[x,z,ground])
+ patch([...Array.from({length:7},(_,i)=>rimAt(i+37)),...elbow.slice().reverse()])
+ patch([rimAt(35),rimAt(36),rimAt(37),...elbow,rimAt(43),rimAt(43,.35),
+   [-887.93,-363.735,ground],[-889.015,-363.284,ground],
+   [-886.52,-366.87,ground],[-875.86,-382.22,ground],rimAt(36,1.09),rimAt(35,.85)],0xb7b4a9)
+ course(43,46,({rim})=>rim,({rim})=>rim+.35,0xa4a298)
+
  // 北ターミナル①。06OC95771A/B の路面反射列・オルソと大和ハウス写真05、07。
  // 既設上屋と同じ基準で、東の断面1と西の断面15の全ての分割点を共有する。
  function northTurn(){

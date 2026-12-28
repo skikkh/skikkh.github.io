@@ -175,33 +175,41 @@ function paving(group,light){
 // 西ゲート南のバスの通路。VR West-18 の曲がり角と10cm測量の連続面。
 // 直線の中心から金網まで3.65～3.7m、上端は約2.85m。支柱間は反射周期から約2m。
 function southStopFence(section,light){
- // 分岐の向かいから06OC95970Cまで金網が連続。以南は高さ方向に追えない。
- const row=westBusSection(),last=91
- // 遠景では網目を画素面積に合わせて消し、支柱と横桟は残す。
- for(const [start,end] of [[46,52],[52,63],[63,70],[70,last]])section('西ゲート南の外周バスと草地の境',S=>{
+ // 06OC95860D で柱を確認し、そこから西端までは会期の正射の路肩をたどる。
+ // 車窓15分10秒、金網は車道のカーブに沿わず控えのある護岸へ下りる。斜面の落差は arenaBank に合わせる。
+ const row=westBusSection().map(({rim,at})=>(h,d)=>{
+   const [x,z]=at(rim+.217+d)
+   return new T.Vector3(x,h,z)
+ })
+ const corner=[[-897.8,-359.7,-.486,-.38,.925],[-889.015,-363.284,0,-.38,.925],[-887.93,-363.735,0,-.554,.832]]
+ const slope=corner.map(([x,z,y,nx,nz])=>(h,d)=>new T.Vector3(x+d*nx,h+y,z+d*nz))
+ // 遠景では網目を画素面積に合わせて消し、支柱と横桟は残す。区画の端の柱は次区画が持つ。
+ const runs=[slope.concat(row.slice(43,47)),row.slice(46,53),row.slice(52,64),row.slice(63,71),row.slice(70,92)]
+ for(const run of runs)section('西ゲート南の外周バスと草地の境',S=>{
   const xyz=[],attr=[]
-  const pt=(i,h=0,d=0)=>{
-   const {rim,at}=row[i],p=at(rim+.217+d)
-   return new T.Vector3(p[0],h,p[1])
-  }
+  const pt=(i,h=0,d=0)=>run[i](h,d)
   let span=0
-  for(let i=start;i<end;i++){
+  for(let i=0;i+1<run.length;i++){
    const a=pt(i),b=pt(i+1),length=a.distanceTo(b)
    S.stop(a,b,.052)
    for(const h of [.116,1.252,2.418])S.bar.bar(pt(i,h),pt(i+1,h),.031,iron)
    for(const [low,high,bottom,top,arm] of [[.116,2.418,0,0,0],[2.418,2.84,0,.213,1]]){
     for(const [s,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
      const h=t?high:low,p=pt(i+s,h,t?top:bottom)
-     xyz.push(p.x,h,p.z)
+     xyz.push(p.x,p.y,p.z)
      attr.push(span+s*length,arm?1.997+t*.444:h,arm)
     }
    }
    const count=Math.max(1,Math.round(length/2))
-   for(let j=0;j<count+(i===last-1?1:0);j++){
+   if(run===runs[0]){
+     for(const h of [1.196,1.303,2.362])S.wire.bar(pt(i,h),pt(i+1,h),.013,iron)
+   }
+   const finalPost=run===runs.at(-1)&&i===run.length-2
+   for(let j=0;j<count+Number(finalPost);j++){
     const u=j/count,c=a.clone().lerp(b,u)
-    S.post(c.x,1.22,c.z,.065,2.44,.065,iron)
+    S.post(c.x,c.y+1.22,c.z,.065,2.44,.065,iron)
     S.post.bar(pt(i,2.41).lerp(pt(i+1,2.41),u),pt(i,2.85,.221).lerp(pt(i+1,2.85,.221),u),.046,iron)
-    S.bar(c.x,.057,c.z,.167,.111,.165,0x92918b,-Math.atan2(b.z-a.z,b.x-a.x))
+    S.bar(c.x,c.y+(c.y<0?.048:.057),c.z,.167,c.y<0?.124:.111,.165,0x92918b,-Math.atan2(b.z-a.z,b.x-a.x))
    }
    span+=length
   }

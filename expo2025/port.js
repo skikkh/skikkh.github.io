@@ -353,9 +353,10 @@ function solarPlant(scene,mat){
   }
   for(const [i,j,k] of T.ShapeUtils.triangulateShape(rim,[]))indices.push(i,k,j)
   const px=.365889121286,pz=.442749325976,X=x=>-777.653428+x*px,Z=y=>-1033.411339+y*pz
-  const north=1.38,south=.56
+  const north=1.38,south=.56,bands=[]
   function string(x,z,w,count,frame){
     const a=x+w,b=z-4.35*pz,d=z+4.35*pz
+    bands.push(x,b,a,d)
     const ink=frame?0xacb2b4:0x375375
     tile(x+.056,b+.1,a-.056,d-.16,.025,frame?0x535650:0x353c40)
     face([x,north,b],[x,south,d],[a,south,d],[a,north,b],ink,count,2,frame?5:1)
@@ -393,18 +394,58 @@ function solarPlant(scene,mat){
   const mesh=new T.Mesh(geometry(),mat)
   mesh.name='大阪ひかりの森・発電設備と保守区画'
   scene.add(mesh)
-  // 二本一組の支持脚を共用する。位置と傾斜は列と同じ正射座標から求める。
+  // 車窓の17分35秒。列を横切る発電設備の低いコンクリート台、V字の支持材と上の鋼材を一組ずつ共用する。
+  // 配置は正射画像の列から。架台の高さ、台座の断面、金物の幅は映像からの推定。
   positions.length=colors.length=uv.length=indices.length=0
   const half=4.35*pz
-  for(const v of [.56-half,half-.56]){
-    const h=north+(south-north)*(v+half)/(2*half)
-    side(-.049,v,.049,v,h,.012,0x8c9698)
-    side(0,v-.045,0,v+.045,h,.012,0x748185)
+  const height=v=>north+(south-north)*(v+half)/(2*half)-.056
+  const edge=half-.21,w=.186,deck=.191
+  const arms=[]
+  for(const s of [-1,1]){
+    const v=s*half*.52
+    for(const u of [-.684,.684]){
+      const t=v+u
+      arms.push([v,t])
+      face([-.04,.278,v],[.04,.278,v],[.04,height(t),t],[-.04,height(t),t],0xafb9bc)
+    }
+  }
+  const far=indices.length
+  tile(-w,-edge,w,edge,deck,0xb7b6af)
+  for(const s of [-1,1])side(s*w,-edge,s*w,edge,deck,.012,s<0?0x8b8e8d:0x9c9e98)
+  face([0,height(-half)+.056,-half],[0,height(-half)-.043,-half],[0,height(half)-.043,half],[0,height(half)+.056,half],0x9eabae)
+  const mid=indices.length
+  for(const s of [-1,1]){
+    side(-w,s*edge,w,s*edge,deck,.012,0x979892)
+    const v=s*half*.52
+    side(-.056,v,.056,v,.335,deck,0x748182)
+    side(0,v-.049,0,v+.049,.335,deck,0x617376)
+  }
+  for(const [v,t] of arms){
+    // 腹材は斜めから見ても幅が残るよう、フランジを断面と直角に立てる。
+    face([0,.278,v-.042],[0,.278,v+.042],[0,height(t+.042),t+.042],[0,height(t-.042),t-.042],0x858f91)
   }
   const legs=new T.InstancedMesh(geometry(),mat,supports.length/2)
   const pose=new T.Matrix4()
   for(let i=0;i<supports.length;i+=2)legs.setMatrixAt(i/2,pose.makeTranslation(supports[i],0,supports[i+1]))
   legs.name='大阪ひかりの森・架台の支持脚'
   legs.computeBoundingSphere()
+  // 会場側から見て角材が画素に収まらなくなる距離では、裏面と台座を順に省く。
+  // 初期表示と反射の描画で別の配列を作らず、遠景の面数は従来の一組8面まで。
+  const eye=new T.Vector3(),near=indices.length
+  legs.onBeforeRender=(renderer,root,camera)=>{
+    eye.setFromMatrixPosition(camera.matrixWorld)
+    // 全体を囲う矩形には西ゲートも入るため、各帯までの実距離を使う。
+    const high=(91*camera.zoom)**2,low=(206*camera.zoom)**2
+    const h=Math.max(0,eye.y-north)
+    let end=far
+    for(let i=0;i<bands.length;i+=4){
+      const dx=Math.max(0,bands[i]-eye.x,eye.x-bands[i+2])
+      const dz=Math.max(0,bands[i+1]-eye.z,eye.z-bands[i+3])
+      const d2=dx*dx+dz*dz+h*h
+      if(d2<high){end=near;break}
+      if(d2<low)end=mid
+    }
+    legs.geometry.setDrawRange(0,end)
+  }
   scene.add(legs)
 }
