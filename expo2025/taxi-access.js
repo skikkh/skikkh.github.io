@@ -252,7 +252,7 @@ function guard(S,points){
    })
  }
 }
-function channel(S){
+function channel(S,light){
  // 側溝の蓋と縁石。端部は直線から折れるため、車道に沿った法線で置く。
  const approach=[A(-47,.07),edge(81),edge(82),edge(83),edge(84),edge(85)]
  const stop=[edge(85),[2.1,1.14],...edges.slice(86,91).map(([x,z])=>local(x,z))]
@@ -268,6 +268,28 @@ function channel(S){
      for(const k of [-.526,.018])along(S,shift(a,n,k),shift(b,n,k),.019,top-.012,.013,steel)
    }
  }
+ // 85の外角だけ、進入側と降車側の蓋・鋼縁・縁石の端面をつなぐ。
+ const p=approach.at(-1),pts=[],rgb=[]
+ const end=(n,h)=>[[.5165,h-.009],[.5165,h+.001],[.5355,h+.001],[.536,h],[.694,h],[.694,.016]]
+   .map(([w,y])=>V(shift(p,n,-w),y))
+ const l=end(normal(approach.at(-2),p),.128),r=end(normal(p,stop[1]),.074)
+ function face(k,...q){
+   const c=new T.Color(k).convertLinearToSRGB()
+   for(let j=2;j<q.length;j++)for(const v of [q[0],q[j-1],q[j]]){
+     pts.push(v);rgb.push(c.r,c.g,c.b)
+   }
+ }
+ const tip=V(p,.092),foot=V(p,.012)
+ face(slab,tip,r[0],l[0])
+ face(slab,tip,l[0],l[0].clone().setY(.012),foot)
+ face(slab,tip,foot,r[0].clone().setY(.012),r[0])
+ for(let i=0;i<5;i++)face(i<3?steel:0xc7c7c4,l[i],r[i],r[i+1],l[i+1])
+ const g=new T.BufferGeometry().setFromPoints(pts)
+ g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ g.computeVertexNormals()
+ const corner=new T.Mesh(g,light.material(10,null,[1,1,1],true))
+ corner.name='降車側の側溝の曲がり'
+ S.plot.add(corner)
  // 映像で格子が連続して見える区間。近距離でのみ細目を表示。
  for(const a of [-41.52,-40.35,-39.2,-38.17,-8.53,-7.38,-6.49]){
    along(S,A(a-.33,-.253),A(a+.33,-.253),.513,.12,.009,0x52585a)
@@ -339,7 +361,7 @@ export function taxiAccess(group,light,section,at,cones){
  paint(group,light,at)
  section('タクシー進入路・歩道の誘導柵',S=>crossing(S,cones))
  section('タクシー進入路・誘導ポール',delineators)
- section('タクシー進入路・側溝と縁石',channel)
+ section('タクシー進入路・側溝と縁石',S=>channel(S,light))
  section('タクシー進入路・三段柵',S=>{
    const posts=[[-38.16,-.92],[-36.76,-.91],[-33.78,-.86],[-30.75,-.85],[-27.79,-.93],[-24.76,-.92],
      [-21.74,-.91],[-18.76,-.88],[-15.7,-.89],[-12.71,-.86],[-9.71,-.87],[-6.73,-.85],

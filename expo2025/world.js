@@ -240,7 +240,8 @@ function holdElectricity(meshes){
       }
       held=null
     }else if(nearby&&distance>63&&!pile.visible&&shell.children.length===8){
-      held={outside:p.clone(),until:now+.95,take:meshes.electricityTake,
+      // 住友館側を往復する最中の、電力館の近景の作り直しを抑える。
+      held={outside:p.clone(),until:now+3.2,take:meshes.electricityTake,
         parts:shell.children.map(part=>[part,part.visible])}
       meshes.electricityTake=null
       for(const [part] of held.parts)part.visible=false
@@ -850,7 +851,14 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         const built=await assemble(install(g,meshes,gateLight,italia,singapore?.singaporeVisit,hallModules,studios,visitorServices),signal)
         if(!built||signal.aborted)continue
         // 近景のプログラムと画像の準備が済むまで遠景を残す。差し替えた瞬間に描画が止まらないようにする。
-        if(!firstView)await rest.arrive(meshes,post.rt,signal)
+        if(!firstView){
+          // 区画40を付けると、常設のタマーの球面・丘・通路と、区画内の展示室が同時に見える。
+          // 舞台から振り向いた最初のフレームに内壁だけが出ないよう、同じ待ちに含める。
+          // 常設の建物は区画の破棄対象へ移さない。
+          const skin=g.key==='40'&&scene.getObjectByName('球面膜と裾の返し')
+          const outside=skin?.parent?.isGroup?skin.parent.children:null
+          await rest.arrive(outside?[...outside,...meshes]:meshes,post.rt,signal)
+        }
         if(signal.aborted||!selected.includes(g))continue
         attach(g,meshes)
         lastDetail=performance.now()
@@ -913,7 +921,15 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     const margin=film?0:4
     // 入口だけを選ぶ一時的な距離指定や、隣棟との順位の入れ替わりで再取得しない。
     if(forecourtFailures&&s12.d>=detailRange+margin)resumeForecourt()
-    const priority=g=>g.d-(g.hi||g===loading?.g?Math.min(g.d,margin):0)
+    // よしもと広場の八段は41、正面のタマーは40。軽量版の2枠目を背後のメッセと入れ替える。
+    // model/detail.json の W10-S 座標で舞台の内側を選ぶ。読込距離と解放時の猶予は変えない。
+    let front
+    if(count===2&&byGroup['41']?.d<5&&byGroup['40']?.d<range){
+      const x=pos.x+340.44,z=pos.z+123.63
+      const u=.95518812*x+.29599942*z,v=.95518812*z-.29599942*x
+      if(u>=-12.22&&u<=11.47&&v>=16.27&&v<=45.63)front=byGroup['40']
+    }
+    const priority=g=>g===front?0:g.d-(g.hi||g===loading?.g?Math.min(g.d,margin):0)
     const inside=groups.find(g=>g.frVisit)
     // 速く進んでいる間は、読み終える頃の位置からも届く区画だけを新しく読む。通り過ぎる区画を読んでは捨てる繰り返しは、
     // 組み立てと転送の山を続けざまに生む。表示中の区画、歩く速さでの選び方は変えない。
@@ -1144,15 +1160,16 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
           const notice=share=>document.getElementById('tourLinks')?.progress?.(98+.9*share,'この端末での初めての表示を準備しています')
           const ready=prepareGL?
             rest.choose(batch,post.rt).then(async()=>{
-              if(opening&&stopped())return
+              if(stopped())return
               const list=[...batch.children]
-              await post.prepare(batch,scene,!lightweight&&!active&&jets.material.uniforms.mode.value===0&&post.lens.value<.001,opening?firstPrograms:null)
-              if(opening&&stopped())return
+              const withHistory=!lightweight&&(parallel||!active&&jets.material.uniforms.mode.value===0&&post.lens.value<.001)
+              await post.prepare(batch,scene,withHistory,opening?firstPrograms:null)
+              if(stopped())return
               await polish(list,frustum,reflected,notice)
             }):
             renderer.compileAsync(batch,camera,scene)
           return ready.then(async()=>{
-            if(modelSignal.aborted)return
+            if(stopped())return
             // 影や鏡の描画を発行する前に初回だけ必要な状態照会を終える。
             // リンク時の検査と uniform / attribute の取得は Three.js の既存処理を使う。
             if(opening){

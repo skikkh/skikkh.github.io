@@ -169,8 +169,8 @@ function canyonMesh(scene,light){
  }
  const mesh=new T.Mesh(f.finish(),material)
  mesh.name=group.name
- group.add(mesh);contact.add();scene.add(group)
- return group
+ group.add(mesh);scene.add(group)
+ return contact.add()
 }
 // 壁や座面を下草に誤認した地表を、立ち上がりの内側でだけ除外する。
 // t.data は展開後の当該区画用。shadowOnly の共有領域には書かない。
@@ -278,6 +278,12 @@ export function plantLevels(park){
 }
 
 export function alignParkTrees(trees){
+ // G-5088は低層の点が隣の幹群まで途切れる。樹冠の中心を維持し根元を点群の連続部に戻す。
+ const west=trees[5088]
+ if(west?.[0]===-6.074&&west[1]===42.295&&west[2]===4.5&&west.length===16){
+   west[0]=-5.536;west[1]=41.513
+   west[3]-=.538;west[4]+=.782
+ }
  // 米国館向かいの座板。旧4709・4711は4710から張る二側の枝に接続。
  // 実測の各枝節が符号内に収まるよう登録原点を32cm移す。幹の実座標は維持。
  const seatTree=trees[4710]
@@ -1108,7 +1114,7 @@ export function parkSeats(scene,light){
  const updateForestWay=forestWayfinding(T,scene,light,matte,metal,form,contacts)
  const updateGarden=springGarden(T,scene,light)
  const updatePlants=measuredPlants(T,scene,matte)
- const canyonGroup=canyonMesh(scene,light)
+ const canyonShadow=canyonMesh(scene,light)
  const austria=austriaPots(T,scene,matte)
  const plantersGroup=boxesOfSoil(scene,matte)
  function add(name,items,geo,mat){
@@ -1173,7 +1179,7 @@ export function parkSeats(scene,light){
    updatePlants(p)
    west(p)
    austria(p)
-   canyonGroup.visible=p.y<135&&Math.abs(p.x+235)<112&&Math.abs(p.z+252)<112
+   canyonShadow.visible=p.y<135&&Math.abs(p.x+235)<112&&Math.abs(p.z+252)<112
    plantersGroup.visible=p.y<130&&Math.abs(p.x+239)<100&&Math.abs(p.z-27)<100
    group.visible=p.y<175&&Math.abs(p.x+31)<165&&Math.abs(p.z-98)<187
    glow.visible=group.visible&&(light.uniforms.night.value>0||light.uniforms.after.value>.023)

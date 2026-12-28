@@ -9,7 +9,7 @@ function hallPrints({meshes,first,source}){
     seen.add(mat)
     for(const key in mat.uniforms){
       const t=mat.uniforms[key]?.value
-      if(!t?.isCanvasTexture||!(t.image instanceof HTMLCanvasElement))continue
+      if(!t?.isTexture||!(t.image instanceof HTMLCanvasElement))continue
       const c=t.image
       // 同じ絵を複数の画像が使っている場合は、どちらの破棄でも消さない。
       if(!prints.has(c))prints.set(c,t)

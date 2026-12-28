@@ -38,7 +38,7 @@ import {batch} from './scenery.js'
 import {channel,incandescent} from './fixtures.js'
 import {festival,rampLevel,switchShed} from './festival.js'
 import {feast,feastGround} from './feast.js'
-import {theatre,stageGround} from './theatre.js'
+import {theatre,stageGround,stageBlocked} from './theatre.js'
 import {waraii,laughterGround} from './waraii.js'
 import {conch,conchGround} from './conch.js'
 import {messe,messeGround} from './messe.js'
@@ -579,6 +579,25 @@ function monacoLobby(scene,light,x,z){
   return g
 }
 
+// 近景待ちの着地点に重なる遠景の壁だけを開く。退場・近景の読込後は元に戻す。
+function landingFront(s,low,group,count,first,ids,x,y,z){
+  if(+s.group!==group||s.commonsNear)return
+  const m=low.find(m=>m.userData.group===group&&m.userData.label==='2-1-0')
+  const ix=m?.geometry.index,j=3*first
+  if(ix?.count!==3*count||ids.some((v,i)=>ix.getX(j+i)!==v))return
+  const cut=[ids[0],ids[0],ids[0],ids[3],ids[3],ids[3]]
+  let open=false
+  s.commonsNear=p=>{
+    const near=m.visible&&(p.x-x)**2+(p.y-y)**2+(p.z-z)**2<(open?9:4)
+    if(near!==open){
+      ix.array.set(near?cut:ids,j)
+      ix.needsUpdate=true
+      open=near
+    }
+    return near
+  }
+}
+
 export async function sills(scene,light,letters,ring,low,mobile){
   const attachCommons=await commonsFront(scene,light,low,mobile)
   const swap=switchShed(ring)
@@ -617,6 +636,8 @@ export async function sills(scene,light,letters,ring,low,mobile){
     else if(s.key==='W05')feast(s,block)
     else if(s.key==='W01')studio(s,block)
     else fronts(s,block,tick,flowers,orbs)
+    if(s.key==='W05')landingFront(s,low,30,1968,1723,[2135,2136,2137,2136,2138,2137],-193.5635,2.142,-285.3268)
+    if(s.key==='S02')landingFront(s,low,38,70,66,[98,99,100,98,100,101],-172.9416,1.67,-94.2191)
     s.add()
   }
   function split(k,meshes){
@@ -645,7 +666,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     for(const fn of tick)fn(t)
   }
   function blocked(x,z){
-    if(indiaFrontBlocked(x,z))return true
+    if(stageBlocked(x,z)||indiaFrontBlocked(x,z))return true
     // 関西パビリオンの館内は、外壁の囲いより先に館内の床だけで決める。
     if(kansaiHallLevel(x,z)!==undefined||kansaiHallBlocked(x,z))return kansaiHallBlocked(x,z)
     if(travelRoomBlocked(x,z))return true

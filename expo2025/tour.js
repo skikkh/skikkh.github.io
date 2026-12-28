@@ -1,3 +1,4 @@
+import {visitorZone} from './visitor-boundary.js'
 import {waveFloor} from './theatre.js'
 import {eastLinesBlocked} from './east-lines.js'
 import {electricityFloor} from './electricity-visit.js'
@@ -288,6 +289,7 @@ export function controls(world,canvas,ui){
     if(aim.mode==='walk'&&x> -301&&x< -253&&z>22&&z<54)return world.netherlands?.level(x,z,aim.base.y)
   }
   function ground(x,z){
+    if(!visitorZone(x,z))return false
     if(awaitingRoom())return Math.hypot(x-point.p[0],z-point.p[2])<.001
     const hallLevel=aim.mode==='walk'?world.halls.level(x,z,aim.base.y):undefined
     if(hallLevel!==undefined)return hallLevel!==false
@@ -440,7 +442,7 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
-    if(Number.isFinite(lux?.hi?.luxLevel?.(x,z)))return [x,z]
+    if(visitorZone(x,z)&&Number.isFinite(lux?.hi?.luxLevel?.(x,z)))return [x,z]
     const clear=(u,v)=>ground(u,v)&&(aim.mode==='walk'&&Number.isFinite(world.halls.level(u,v,aim.base.y))||Number.isFinite(japanFloor(u,v))||Number.isFinite(indonesiaLevel(u,v))||Number.isFinite(italiaFloor(u,v))||Number.isFinite(electricityFloor(u,v,aim.base.y))||luxRetailWay(u,v)===true||convenienceWay(u,v)===true||kuraWay(u,v)===true||Number.isFinite(world.portable.access(u,v))||Number.isFinite(australiaFloor(u,v))||az?.hi?.azView&&Number.isFinite(azFloor(u,v,aim.base.y))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v,aim.base.y)!==undefined||world.reborn.level(u,v,aim.base.y)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(philippinesGroup?.hi?.philippinesReady&&Number.isFinite(philippinesLevel(x,z))&&ground(x,z))return [x,z]
     if(clear(x,z))return [x,z]
@@ -814,6 +816,10 @@ export function controls(world,canvas,ui){
     setKnob('none')
   }
   function place(spot,snap=true,resuming=false){
+    if(nextBoundary>=0){
+      if(document.getElementById('notify')?.textContent===outside)ui.message('')
+      nextBoundary=-1
+    }
     metro.close()
     setRide(null)
     // 芝庭と出口の案内だけ、従来の着地点から同じ方向を見る。元の案内と館の入口は書き換えない。
@@ -851,6 +857,11 @@ export function controls(world,canvas,ui){
     aim.pitch+=Math.atan(tiltShift)
     if(aim.mode==='walk'&&!ground(aim.base.x,aim.base.z)){
       const t=near(aim.base.x,aim.base.z)
+      if(!t&&!visitorZone(aim.base.x,aim.base.z)){
+        place(spots[1],snap)
+        boundaryNotice()
+        return
+      }
       if(t){
         const [x,z]=t
         const keepLevel=resuming&&Number.isFinite(lifeFloor(x,z,aim.base.y))
@@ -879,6 +890,7 @@ export function controls(world,canvas,ui){
     if(which.index===0||which.index===11){place(spots[1]);return}
     if(which.index===9){place({...spots[9],mode:'walk',p:[-55,1.68,165],t:[-78,7.55,229]});return}
     if(which.index===10){place({...spots[9],mode:'walk',p:[-55,1.68,165],t:[-78,7.55,229]});return}
+    if(which.index===-1&&!visitorZone(x,z)){boundaryNotice();return}
     const found=near(x,z,which.index===-1?90:128)
     if(!found){ui.message('ここには降りられません。地上の通路を選んでください。');return}
     const [a,b]=found,fy=aim.yaw
@@ -902,6 +914,14 @@ export function controls(world,canvas,ui){
     place({...point,p:[x+60,92,z+85],t:[x,4,z],mode:'air',fov:51})
   }
   let stepped=false
+  const outside='この先は来場者エリアの外です。'
+  let nextBoundary=-1
+  function boundaryNotice(){
+    const t=performance.now()
+    if(t<nextBoundary)return
+    nextBoundary=t+3600
+    ui.message(outside,1900)
+  }
   function step(dx,dz){
     const a=aim.base
     if(aim.mode==='air'){
@@ -945,6 +965,7 @@ export function controls(world,canvas,ui){
       let x=a.x+dx/count,z=a.z+dz/count
       // 住友館の中では縁に沿って向きを回す。ほかの場所（undefined）は従来どおり東西か南北の片方だけ進む。
       const p=valid(x,z)?[x,z]:aim.mode==='walk'?world.sumitomoHall.slide?.(a.x,a.z,x,z,a.y,valid):undefined
+      if(!p&&aim.mode==='walk'&&!visitorZone(x,z))boundaryNotice()
       if(p){a.x=p[0];a.z=p[1]}
       else if(p===undefined&&valid(x,a.z))a.x=x
       else if(p===undefined&&valid(a.x,z))a.z=z
@@ -1374,6 +1395,15 @@ export function controls(world,canvas,ui){
   function exit(){restore();saved=null}
   place(spots[0]);tick(.03)
   function resume(location,origin,progress={}){
+    // 旧版で車路や港に保存した場所からは、当時の行先へ戻る。行先も範囲外ならリングへ。
+    if(location.mode==='walk'&&!visitorZone(location.p[0],location.p[2])){
+      const back=origin.mode==='walk'&&visitorZone(origin.p[0],origin.p[2])?origin:spots[1]
+      place(back,true)
+      paceMenu.restore(progress.rate)
+      ui.message('保存した場所が来場者エリアの外のため、'+back.name+'に戻りました。',3200)
+      ui.engaged()
+      return
+    }
     place(location,true,true)
     paceMenu.restore(progress.rate)
     if(walking()&&Number.isFinite(progress.travel)&&progress.travel>0&&progress.travel<1e6){

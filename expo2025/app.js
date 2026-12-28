@@ -92,7 +92,11 @@ function placeGallery(s){
   }
   gallery.place(s)
 }
+// 早朝の降車案内は、別の行き先の表示に持ち越さない。
+let dawnNotice
 function spot(s){
+  if(dawnNotice&&dawnNotice!==s.notice&&$('#notify').textContent===dawnNotice)message('')
+  dawnNotice=s.notice
   if(world&&nav&&!loading&&!stop){
     const b=nav.focus.base,mode=nav.focus.mode
     if(!Number.isFinite(prevFocusX)||Math.hypot(b.x-prevFocusX,b.z-prevFocusZ)+Math.abs(b.y-prevFocusY)*2>16||mode!==prevFocusMode){

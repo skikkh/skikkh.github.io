@@ -398,11 +398,13 @@ function approach(S,block){
   sheet(S,points.map(p=>p.toArray()),deck,.13,'入口の橋')
   const exit=[[-26.76,-15.283],[-21.202,-18.187],[-25.23,-5.87],[-30.336,-5.711]]
   sheet(S,exit.map(([u,v])=>[u,platform(u,v),v]),deck,.133,'出口の橋')
-  for(const [a,b,c,d]of [[first,pathZ(first),first,-9.823],[last,pathZ(last),last,-9.83],[-26.76,-15.283,-28.94,-9.981],[-21.202,-18.187,-24.176,-9.612]]){
+  // 出口は89×87mmの底板を桁内に収める。y0,y1は各列の両端で底板の最も低い隅に接する桁上面の高さ。
+  for(const [a,b,c,d,y0,y1]of [[first,pathZ(first),first,-9.823],[last,pathZ(last),last,-9.83],
+    [-26.714,-15.238,-28.678,-9.981,.087,.1639],[-21.303,-18.065,-24.176,-9.612,.0871,.1823]]){
     const step=Math.round(Math.hypot(c-a,d-b)/1.591)
     const q=t=>{
       const x=a+(c-a)*t,z=b+(d-b)*t
-      return V(x,(a<0?platform:bridge)(x,z),z)
+      return V(x,y0===undefined?bridge(x,z):y0+(y1-y0)*t,z)
     }
     for(let j=0;j<=step;j++){
       const v=q(j/step)

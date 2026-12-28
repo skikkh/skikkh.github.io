@@ -34,7 +34,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
   const simulation=splashField(renderer,mobile,hdr,jets)
   const shared={reflection:wrap(fb.texture),mirrored:wrap(reflected)}
   const uniforms={...light.uniforms,...shared,mirrorDepth:wrap(fb.depthTexture),nearFar:wrap(new T.Vector2()),
-    impactMap:simulation.uniform,hasSplash:simulation.hasSplash}
+    seaReady:wrap(0),seaBlend:wrap(0),impactMap:simulation.uniform,hasSplash:simulation.hasSplash}
   const hydrology=oscillate+`
     uniform sampler2D impactMap;
     uniform float hasSplash;
@@ -59,6 +59,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     }`,
     fragmentShader:varying+air+shade+hydrology+reflectiveInterface+`
     uniform sampler2D reflection,mirrorDepth;
+    uniform float seaReady,seaBlend;
     uniform vec2 nearFar;
     uniform mat4 mirrored;
     float hash(vec2 pos){
@@ -83,6 +84,11 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     }
     // 鏡像カメラの深度から反射先までの距離を推定し、傾いた局所法線で光線を折り返す。
     vec3 radiance(vec3 ray,vec3 view,float roughness,out float skyWeight){
+      // 降りた先で海の鏡を省いたら、上空の投影・深度・色を読まずに今の空を映す。
+      if(seaReady<.5){
+        skyWeight=1.;
+        return atmosphere(ray);
+      }
       vec4 base=mirrored*vec4(P,1.);
       vec2 uv=base.xy/base.w*.5+.5;
       vec3 plane=vec3(-view.x,view.y,-view.z);
@@ -106,6 +112,10 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
         // 近くの水柱や灯具が背後の構造物の深度で極端に横へ飛ばないよう、細い反射を面積で平均する。
         vec3 nearRGB=textureLod(reflection,mix(uv,q,.16),lod+.68).rgb;
         hitRGB=mix(hitRGB,nearRGB,.38*show);
+      }
+      if(seaBlend<1.){
+        skyWeight=mix(1.,skyWeight,seaBlend);
+        hitRGB=mix(atmosphere(ray),hitRGB,seaBlend);
       }
       return hitRGB;
     }
@@ -211,6 +221,7 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
     return -e[10]+Math.abs(e[2]/k[0])+Math.abs(e[6]/k[5])<-.025
   }
   const draw=(camera,render=true,targetBuffer)=>{
+    uniforms.seaReady.value=0
     const inland=lookingInland(camera)
     const p=camera.position,u=light.uniforms
     frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -225,20 +236,30 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       transform.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
       uniforms.nearFar.value.set(cam.near,cam.far)
       u.captureFloor.value=level+.002
-      renderer.setRenderTarget(buffer)
-      renderer.render(scene,cam)
-      renderer.setRenderTarget(null)
-      u.captureFloor.value=-200
+      const hideLand=(buffer===basinMirror||buffer===street)&&land.visible
+      if(hideLand)land.visible=false
+      try{
+        renderer.setRenderTarget(buffer)
+        renderer.render(scene,cam)
+      }finally{
+        if(hideLand)land.visible=true
+        u.captureFloor.value=-200
+        renderer.setRenderTarget(null)
+      }
+      // 水盤・池・路面も同じカメラを使う。海の描画が終わった時だけ有効にする。
+      if(buffer===fb)uniforms.seaReady.value=1
     }
     const rForest=Math.hypot(p.x-10.61,p.z+103.85)
     if(!inland&&seaVisible(render,p,rForest)){
+      // 会場南端・高度・森の境界から1mかけて現在の空と実際の反射をつなぐ。
+      const outside=Math.max(rForest-96,p.y-48)
+      const reach=film?outside:Math.min(outside,Math.max(p.y-18,p.z-80))
+      uniforms.seaBlend.value=T.MathUtils.smoothstep(reach,0,1)
       mirrorPass(sea,fb,reflected,film?.96:mobile?.64:.835,1.12)
     }
     // カスケードの鏡にも水盤が映り得る。水中灯・噴霧の可視判定は変更しない。
     if(poolView&&(arch.inView(frustum)||basinView(pools.water,frustum))){
-      land.visible=false
       mirrorPass(.036,basinMirror,poolProjection,film?.9:mobile?.526:.712,1.12)
-      land.visible=true
     }
     for(const sheet of surfaces.values()){
       let dist=Infinity
@@ -260,19 +281,21 @@ export async function water(renderer,scene,light,mobile,film,jets,parkMap,arch){
       const r=Math.hypot(p.x,p.z)
       const roof=r>306&&r<338&&p.y>12.6&&p.y<27
       const level=roof?12.43:parkMap.ground(p.x,p.z)+.012
-      land.visible=false
       u.wetLevel.value=level
       const width=rain?(film?.76:mobile?.48:.67):(film?.62:mobile?.364:.464)
       mirrorPass(level,street,u.wetProjection.value,width,rain?1.045:1.184)
       u.wetMirror.value=street.texture
-      land.visible=true
     }else u.wetLevel.value=-100
     renderer.setRenderTarget(targetBuffer)
     surface.visible=!inland
     pools.water.visible=true
     park.water.visible=true
-    arch.capture(camera,targetBuffer)
-    renderer.render(scene,camera)
+    try{
+      arch.capture(camera,targetBuffer)
+      renderer.render(scene,camera)
+    }finally{hideWater()}
+  }
+  function hideWater(){
     surface.visible=false
     pools.water.visible=false
     park.water.visible=false

@@ -41,6 +41,11 @@ const outer=[...straight(entry,southWest,.9),...sample(sweep,.85).slice(1),...sa
 // 膜の下端から一定の離れを取った芝の内側の縁。
 const inner=foot.map((p,i)=>{
  const a=foot[Math.max(0,i-1)],b=foot[Math.min(foot.length-1,i+1)],d=Math.hypot(b[0]-a[0],b[1]-a[1])
+ if(i===foot.length-1){
+  // 擁壁の芝側へ延ばし、膜の最終辺からの直角距離はGAPのまま。
+  const u=east[0]-p[0],v=east[1]-p[1],k=GAP*d/(u*(b[1]-a[1])-v*(b[0]-a[0]))
+  return [p[0]+u*k,p[1]+v*k]
+ }
  return [p[0]+(b[1]-a[1])/d*GAP,p[1]-(b[0]-a[0])/d*GAP]
 })
 const along=(line,t)=>{
@@ -293,17 +298,26 @@ function build(){
  // 外側の縁から銀膜の縁へ張る面。縁の近くほど細かく割る。
  const rows=returnRow.length-1,grid=[]
  let reached=0
- for(const [x,z] of outer){
-  reached=Math.max(reached,nearest(x,z,inner)[1])
-  const b=along(inner,Math.min(reached,inner.length-1.00001)),line=[]
+ const edge=outer.slice(0,-2),start=edge.length-1
+ const joint=Math.round(rows*((east[0]-wallTo[0])/(east[0]-inner.at(-1)[0]))**(1/1.45))
+ for(const p of outer.slice(-2))edge.push(...straight(edge.at(-1),p,.24).slice(1))
+ for(const [i,[x,z]] of edge.entries()){
+  reached=i<=start?Math.max(reached,nearest(x,z,inner)[1]):mix(reached,inner.length-1,1/(edge.length-i))
+  const b=along(inner,reached),line=[],last=i===edge.length-1
   for(let j=0;j<=rows;j++){
-   const t=(j/rows)**1.45,u=mix(x,b[0],t),v=mix(z,b[1],t),{y,rim,hem}=relief(u,v)
-   line.push(vertex(u,y,v,slope(u,v),rim,hem,0))
+   const t=(j/rows)**1.45
+   const [u,v]=last&&j===joint?wallTo:[mix(x,b[0],t),mix(z,b[1],t)]
+   const {y,rim,hem}=relief(u,v)
+   line.push(vertex(u,y,v,slope(u,v),last?0:rim,hem,0))
   }
   grid.push(line)
  }
  grid.unshift(returnRow.map(([x,z])=>vertex(x,pavingY,z,new T.Vector3(0,1,0),0,nearest(x,z,foot)[0],0)))
- for(let i=0;i<grid.length-1;i++)for(let j=0;j<rows;j++)patch(grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1])
+ for(let i=0;i<grid.length-1;i++)for(let j=0;j<rows;j++){
+  const a=grid[i],b=grid[i+1]
+  if(i>start)patch(a[j+1],a[j],b[j],b[j+1])
+  else patch(a[j],b[j],b[j+1],a[j+1])
+ }
  // 待機列の裏の平らな芝。三つの四辺形に分け、裾からの距離を細かく持たせる。
  const up=new T.Vector3(0,1,0),ring=[...foot,[386.87,-40.28],[388.99,-35.19],[390.66,-24.79],[388.75,-15.58],[383.59,-9.16],[380.05,-7.37],[376.19,-6.15],[371.66,-6.36],[365.7,-9.05]]
  const notch=[365.125,-5.31]
@@ -328,7 +342,7 @@ function build(){
  strip(flush,-.012,surface,1,1.3)
  strip([...south.slice(2),south[0]],-.012,BASE+.002,1,1.3)
  // 裾の溝。昼は暗い隙間、夜は線状灯になる。
- const lip=Array.from({length:93},(_,i)=>along(inner,Math.min(i/92*(inner.length-1),inner.length-1.00001)))
+ const lip=Array.from({length:93},(_,i)=>along(inner,i/92*(inner.length-1)))
  strip(lip,.004,surface,2)
  for(let i=0;i<foot.length-1;i++)quad(...[inner[i],inner[i+1],foot[i+1],foot[i]].map(p=>vertex(p[0],.006,p[1],up,0,0,2)))
  const block=(list,low,high,kind)=>{

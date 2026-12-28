@@ -1,5 +1,5 @@
 import {approachWear} from './approach-paving.js'
-// 舗装のひび、低く水が集まる箇所、軒下の乾いた領域を別々に評価
+// 舗装の骨材、低く水が集まる箇所、軒下の乾いた領域を別々に評価
 export const stains=`
 float fadeEdge(float a,float b,float x){return 1.-smoothstep(a,b,x);}
 float asphaltZone(vec2 p){
@@ -25,7 +25,7 @@ vec3 weathered(vec3 c,vec3 n,vec3 p,float range,vec3 surface){
 }
 // 乾いた石の磨耗した頂面にも、低い角度からだけ光が返る。水のない目地と土は反射を抑える。
 // 鏡像の解像度に応じて粗さの半径を決め、縦長の反射の明るさは線形光量のまま積算する。
-vec3 satin(vec3 c,vec3 p,vec3 n,vec3 view,float road,float crack,float polish,float range){
+vec3 satin(vec3 c,vec3 p,vec3 n,vec3 view,float road,float roughPatch,float polish,float range){
   if(range>97.||n.y<.72||abs(p.y-wetLevel)>.51||polish<.003)return c;
   vec4 q=wetProjection*vec4(p.x,wetLevel,p.z,1.);
   if(q.w<.002)return c;
@@ -50,14 +50,13 @@ vec3 satin(vec3 c,vec3 p,vec3 n,vec3 view,float road,float crack,float polish,fl
   vec3 f=textureLod(wetMirror,at+dy*2.43,mip+1.18).rgb;
   vec3 flux=.392*a*a+.211*(b*b+d*d)+.093*(e*e+f*f);
   flux=min(flux,vec3(3.7));
-  float k=(.032+.69*fres)*weight*polish*mix(.22,1.,n.y)*(1.-.81*road)*(1.-.93*crack);
+  float k=(.032+.69*fres)*weight*polish*mix(.22,1.,n.y)*(1.-.81*road)*(1.-.93*roughPatch);
   return sqrt(mix(c*c,flux,clamp(k,.0,.274)));
 }
 vec3 wetFinish(vec3 c,vec3 p,vec3 n,vec3 view,float openness,bool boards,float vis,float range,float vitrified,float smoothPaving){
   vec2 uv=mat2(.96,-.28,.28,.96)*p.xz;
   vec2 plan=uv*.068;
-  vec4 wear=texture2D(grain,plan);
-  vec3 surface=wear.rgb;
+  vec3 surface=texture2D(grain,plan).rgb;
   vec3 micro=texture2D(grain,vec2(-plan.y,plan.x)*3.13).rgb;
   float road=boards?0.:asphaltZone(p.xz);
   vec2 apronDelta=p.x>0.?p.xz-vec2(556.63,-147.41):p.xz-vec2(-589.42,-286.1);
@@ -70,31 +69,29 @@ vec3 wetFinish(vec3 c,vec3 p,vec3 n,vec3 view,float openness,bool boards,float v
   float depression=texture2D(grain,p.xz*.018).g;
   float trail=sin(uv.x*.24+sin(uv.y*.115));
   float footfall=pow(sat(.5+.5*trail),2.)*.61+.32;
-  float grit=clamp((surface.r-.435)*2.3,-.75,.88);
-  vec3 tarmac=vec3(.351,.367,.383)*(1.+grit*.96+footfall*.155);
-  float crack=smoothstep(.49,.765,.43-surface.r+1.-surface.b);
-  // tokyo-platform の破断線を 14.7 m と 7.4 m の別々の座標で合成
-  float joint=(1.-wear.a)*1.45;
-  float fine=(1.-texture2D(grain,mat2(.826,.564,-.564,.826)*plan*1.985).a)*1.45;
-  float openCrack=sat(joint+fine*.64)*smoothstep(.12,.68,micro.g+.34*surface.b);
-  openCrack*=boards||mapped?0.:(1.-ring)*(1.-apron);
-  openCrack*=smoothstep(.268,.778,surface.g)*.668;
-  openCrack*=1.-smoothPaving;
-  crack=sat(crack*(1.-apron)*(1.-smoothPaving)+openCrack);
-  tarmac*=1.-.63*crack;
-  c*=1.-openCrack*close*mix(.18,.42,road);
-  c=mix(c,c*tarmac*2.03,road*(1.-smoothPaving)*(.36+.64*close));
-  c*=1.-.11*close*crack*(1.-ring)*(mapped?.13:1.);
+  // 外周は車道・歩道・ヤードの下地も共通。ほかの路面写真の割れ目を
+  // この上に反復させず、同じ粒度の骨材の濃淡だけを使う。雨だまりは別に残す。
+  // 島外周の粒は地表の描画に合わせる。反射用は割れの細線を含まない広い範囲の平均で決める。
+  if(road>.0){
+    float field=textureLod(grain,plan,6.).g;
+    float runoff=textureLod(grain,plan.yx*.63,6.).g;
+    surface=mix(surface,vec3(.466,field,.715),road);
+    micro=mix(micro,vec3(.466,runoff,.715),road);
+    depression=mix(depression,textureLod(grain,p.xz*.018,6.).g,road);
+  }
+  float roughPatch=smoothstep(.58,.84,surface.g)*(1.-smoothPaving)*(1.-apron);
+  float aggregateWeight=road*(1.-smoothPaving);
+  c*=mix(vec3(1.),vec3(.788,.81,.827)*(.992+close*.018*(footfall-.63)),aggregateWeight);
   if(captureFloor> -19.||abs(p.y-wetLevel)>2.)return c;
   float polish=clamp(.59+.228*footfall-.39*surface.g+.36*(micro.b-.46),.114,.92);
   polish*=vitrified*(1.-.45*ring);
-  if(rain<.01)return satin(c,p,n,view,road,crack,polish,range);
+  if(rain<.01)return satin(c,p,n,view,road,roughPatch,polish,range);
   float exposed=boards?1.:mix(smoothstep(.14,.74,openness),smoothstep(3.,18.,abs(length(p.xz)-323.)),ring);
   exposed*=.87+.13*surface.b;
-  if(exposed<.015)return satin(c,p,n,view,road,crack,polish,range);
+  if(exposed<.015)return satin(c,p,n,view,road,roughPatch,polish,range);
   // 屋根の端から落ちた水。歩行帯の中央は先に乾く。
-  if(exposed<.6)c=mix(satin(c,p,n,view,road,crack,polish,range),c,smoothstep(.046,.6,exposed));
-  float water=sat(1.11-.655*surface.g-.19*micro.g-.258*depression-.143*footfall+.052*crack);
+  if(exposed<.6)c=mix(satin(c,p,n,view,road,roughPatch,polish,range),c,smoothstep(.046,.6,exposed));
+  float water=sat(1.11-.655*surface.g-.19*micro.g-.258*depression-.143*footfall+.052*roughPatch);
   float puddle=smoothstep(.489,.546,water)*exposed;
   if(boards)puddle*=.34;
   float saturated=smoothstep(.13,.57,water)*exposed;

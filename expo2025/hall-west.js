@@ -71,10 +71,10 @@ function mound(T,scene,soil){
  scene.add(m)
 }
 // 接続先2バイト、X/Zを31.25mm、Yを50mm、半径をmmで格納。下端は土へ埋める。
-// 遠近で同じ幹と枝の節を使い、画面上で細くなる枝の断面だけを簡略化する。
-function shape(T,record,lod){
+// 幹、枝、葉、株元は同じ形を共有。近くまで来て枝葉の乱数列が変わるのを防ぐ。
+function shape(T,record){
  const [id,,,x,z,X,Z,r,h,code,cover]=record
- const near=lod===0,mid=lod===1,dry=id===5801||id===5864
+ const dry=id===5801||id===5864
  const V=(x,y,z)=>new T.Vector3(x,y,z)
  const up=V(0,1,0),east=V(1,0,0)
  const pos=[],ix=[],rgb=[]
@@ -93,7 +93,7 @@ function shape(T,record,lod){
    point(m.clone().add(s),colour,.94*shine)
    point(m.clone().sub(s),colour,.73*shine)
    point(b,colour,1.09*shine)
-   if(!near||width<.028){ix.push(k,k+1,k+2,k+1,k+3,k+2);return}
+   if(width<.028){ix.push(k,k+1,k+2,k+1,k+3,k+2);return}
    m.y+=.34*width
    point(m,colour,shine)
    ix.push(k,k+1,k+4,k,k+4,k+2,k+1,k+3,k+4,k+2,k+4,k+3)
@@ -104,16 +104,16 @@ function shape(T,record,lod){
    for(let i=0;i<32;i++){
      const count=Number(cover[i])
      if(!count)continue
-     for(let j=0;j<(near?3:mid?2:1);j++){
+     for(let j=0;j<3;j++){
        seed=(id*257+i*31+j)*199
        const a=(i+rand())*tau/32,d=.68+rand()*.184
        const u=X-x+r*d*cos(a),v=Z-z+r*d*sin(a)
        const b=V(u,rise(d,h)-.018,v)
        const c=rand()>.38?colour:dark,shine=.75+.45*rand()
        const len=.148+.013*count
-       for(let l=0;l<(near?3:mid?1.8:.7)*count;l++){
+       for(let l=0;l<3*count;l++){
          const angle=rand()*tau,extent=(.32+.85*rand())*len
-         const t=V(cos(angle),0,sin(angle)),s=V(-t.z,0,t.x).multiplyScalar((near?.007:mid?.012:.024)*(.61+rand()*.63))
+         const t=V(cos(angle),0,sin(angle)),s=V(-t.z,0,t.x).multiplyScalar(.007*(.61+rand()*.63))
          const root=b.clone().addScaledVector(t,.028*rand()),end=root.clone().addScaledVector(t,extent)
          const f=Math.min(1.,(.994*r)/Math.hypot(end.x+x-X,end.z+z-Z))
          end.x=X-x+f*(end.x+x-X);end.z=Z-z+f*(end.z+z-Z)
@@ -149,7 +149,7 @@ function shape(T,record,lod){
      else u.addScaledVector(d,-u.dot(d)).normalize()
      const v=V(0,0,0).crossVectors(d,u)
      const w=j?Math.min(r,baseRadius):baseRadius
-     const radius=Math.max(w,near?.002:mid?.0034:.0065)
+     const radius=Math.max(w,.002)
      const q=p.clone().addScaledVector(d,j===0?-.49*radius:j===path.length-1?.38*radius:0)
      for(let i=0;i<sides;i++){
        const a=i*tau/sides,b=radius*(1+.041*sin(a*3+j*1.17))
@@ -159,30 +159,30 @@ function shape(T,record,lod){
      }
    }
    const end=pos.length/3-sides
-   if(near||baseRadius>.018)for(let j=2;j<sides;j++)ix.push(start,start+j,start+j-1,end,end+j-1,end+j)
+   for(let j=2;j<sides;j++)ix.push(start,start+j,start+j-1,end,end+j-1,end+j)
  }
  function tips(k){
    const [parent,b,,score]=pts[k],a=pts[parent][1],axis=b.clone().sub(a).normalize()
    seed=(id*149+k)*739
    const fresh=dry?score>.074||rand()<score*1.4:score>.044
-   const n=near?fresh?4:3:mid?fresh?3:2:fresh?2:0
+   const n=fresh?4:3
    for(let j=0;j<n;j++){
      const start=a.clone().lerp(b,.27+j*.166)
      const angle=rand()*tau,rad=.07+.068*rand()
      const end=start.clone().addScaledVector(axis,.08+.085*rand()).add(V(sin(angle)*rad,.043+.043*rand(),cos(angle)*rad))
      const tangent=end.clone().sub(start).normalize()
      const s=V(0,0,0).crossVectors(tangent,east).normalize(),t=V(0,0,0).crossVectors(tangent,s)
-     const k0=pos.length/3,w=near?.003:mid?.0045:.008
+     const k0=pos.length/3,w=.003
      for(let i=0;i<3;i++){
        const d=i*tau/3
        point(start.clone().addScaledVector(s,w*cos(d)).addScaledVector(t,w*sin(d)),bark,.82)
      }
      point(end,bark,.96);ix.push(k0,k0+1,k0+3,k0+1,k0+2,k0+3,k0+2,k0,k0+3)
      if(!fresh)continue
-     const count=Math.floor((near?5:mid?3:2)+(near?10:mid?7:3)*score)
+     const count=Math.floor(5+10*score)
      for(let i=0;i<count;i++){
        const p=start.clone().lerp(end,(i+1)/count),d=angle+i*2.4
-       const size=(.056+rand()*.056)*(near?1.07:mid?1.29:1.72)
+       const size=(.056+rand()*.056)*1.07
        const tip=p.clone().add(V(size*cos(d),size*(rand()-.63),size*sin(d)))
        blade(p,tip,size*(.215+rand()*.185),rand()>.29?[134,177,70]:[84,147,52],.78+rand()*.41)
      }
@@ -195,7 +195,7 @@ function shape(T,record,lod){
      let b=a
      while(forks[b].length===1){b=forks[b][0];path.push(b)}
      const w=forks[k].length>1?Math.min(r,pts[a][2]*1.32):r
-     const sides=near?w>.075?15:w>.027?10:w>.014?6:w>.007?4:3:mid?w>.063?10:w>.024?7:w>.009?4:3:w>.064?6:3
+     const sides=w>.075?15:w>.027?10:w>.014?6:w>.007?4:3
      limb(path,sides,w)
      if(forks[b].length)spine(b)
      else tips(b)
@@ -267,22 +267,13 @@ function westLight(soil){
 export function westPlants(T,scene,soil){
  westLight(soil)
  mound(T,scene,soil)
- const groundCover=stopPlants(T,scene,soil)
- const list=row.concat(stopTrees).map(record=>{
+ stopPlants(T,scene,soil)
+ for(const record of row.concat(stopTrees)){
    const [id,,,x,z]=record
-   const mesh=new T.Mesh(shape(T,record,2),soil)
+   const mesh=new T.Mesh(shape(T,record),soil)
    mesh.name=(id<3000?'西ゲート南②・':'E52西の株・')+id
    mesh.scale.setScalar(11);mesh.position.set(x,0,z)
    scene.add(mesh)
-   let level=2
-   const cache=[null,null,mesh.geometry]
-   return p=>{
-     const d=(p.x-x)**2+(p.z-z)**2+(p.y-3)**2
-     const next=d<(level===0?6.1:4.85)**2?0:d<(level<=1?21:16)**2?1:2
-     if(next===level)return
-     level=next
-     mesh.geometry=cache[next]??=shape(T,record,next)
-   }
- })
- return p=>{groundCover(p);for(const change of list)change(p)}
+ }
+ return ()=>{}
 }

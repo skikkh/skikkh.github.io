@@ -17,11 +17,21 @@ function round(x,z){return Math.hypot(x-center,z-cz)}
 let level
 export let waveFloor
 export const stageGround=(x,z)=>level?.(x,z)
+export const stageBlocked=(x,z)=>level?.(x,z,true)
 function setFloor(S){
-  level=(x,z)=>{
+  const c=cos(.011),s=sin(.011)
+  level=(x,z,solid)=>{
     const dx=x-S.x,dz=z-S.z
     if(dx>18||dx< -34||dz<0||dz>54)return
     const u=dx*S.n[1]-dz*S.n[0],v=dx*S.n[0]+dz*S.n[1]
+    if(solid){
+      const a=u+16.256,b=v-41.372,i=a*c-b*s,j=a*s+b*c
+      // W10-B の箱に、前と右の緑の縦帯の張り出しを含める。
+      if(i>=-4.0365&&i<=4.123&&j>=-8.405&&j<=8.2215)return true
+      if(u< -12.21||u>11.462||v>49.07)return false
+      // 背面と二段目以降の脇。最大歩幅0.21mを超える0.22mを舞台側に取る。
+      return v>45.62||u<=-11.99&&v>=apron(-12.21)+.318||u>=11.23&&v>=apron(11.45)+.318
+    }
     if(v<6.11||v>45.62||u< -12.111||u>11.462)return
     if(v<=16.8&&Math.abs(u)>Math.max(1.833,.384*v-.38))return
     const gap=v-apron(u),d=round(u,v)

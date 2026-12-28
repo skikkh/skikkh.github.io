@@ -53,35 +53,58 @@ function guide(b,id,s,len){
  }
 }
 // 軌道。頭だけ光るレール、締結具、覆いの付いた第三軌条、道床の溝。
-export function rails(b,x0,x1,z,s,pitch=.65){
+export function rails(b,x0,x1,z,s,pitch=.65,station=false){
  const {box,sheet,bar}=b,l=x1-x0,m=(x0+x1)/2,rust=0x4f3a2d
- sheet(m,-1.19,z,l,3.3,0x4a4744,look(82,13),0,flat)
- box(m,-1.185,z,l,.02,.42,0x2c2b2a,look(60,13))
+ // 400系の車軸中心から半径を引いた踏面に合わせる。駅と隧道でレールの断面をそろえる。
+ const top=-.745-.80/2,bed=top-.155,bank=-1.185,foot=station?bed:bank
+ // 駅は第三軌条の脚まで平ら。隧道では底板の外から立ち上げ、脚を円形の覆工に埋めない。
+ const pad=.75+.33/2,inside=1.27-.16/2,outside=1.27+.16/2
+ const seat=station?outside:pad,shoulder=station?1.50:inside,run=shoulder-seat,rise=bank-bed
+ const stone=0x4a4744,finish=look(82,13),end=station?1-.10/2:0
+ const base=(y,u,w,tilt=flat,len=l)=>sheet(m,y,u,len,w,stone,finish,0,tilt)
+ base(bed,z,2*pad)
+ box(m,bed+.005,z,l,.02,.42,0x2c2b2a,look(60,13))
  for(const t of [-1,1]){
+   base((bed+bank)/2,z+t*(seat+shoulder)/2,Math.hypot(run,rise),flat-t*Math.atan2(rise,run),l-2*end)
+   base(bank,z+t*(shoulder+1.65)/2,1.65-shoulder)
+   if(station){
+     base(bed,z+t*(pad+outside)/2,outside-pad,flat,l-2*end)
+     // 駅端の支持脚より先だけで隧道の断面につなぎ、覆工の端面に重なる壁を作らない。
+     for(const [x,u] of [[x0,x0+end],[x1,x1-end]]){
+       const a=[x,bed,z+t*pad],h=[x,bank,z+t*inside],c=[u,bank,z+t*shoulder],d=[u,bed,z+t*outside]
+       b.facet(a,h,c,stone,finish);b.facet(a,c,d,stone,finish)
+       b.facet(a,d,[u,bed,z+t*pad],stone,finish);b.facet(h,[x,bank,z+t*shoulder],c,stone,finish)
+     }
+   }
    const u=z+t*.75
-   box(m,-1.036,u,l,.012,.056,0xcfd0cd,look(116,0,0,0,0))
-   box(m,-1.058,u,l,.036,.066,0x6a5546,look(150,0,0,0,4))
-   box(m,-1.112,u,l,.08,.017,rust,look(70,0,0,0,0))
-   box(m,-1.158,u,l,.016,.127,rust,look(70,0,0,0,0))
-   for(let x=x0+pitch/2;x<x1;x+=pitch){
-     box(x,-1.174,u,.17,.022,.33,0x3b3a38,look(66))
-     for(const k of [-1,1])box(x,-1.146,u+k*.088,.075,.03,.05,0x2c2a29,look(150))
+   box(m,top-.006,u,l,.012,.056,0xcfd0cd,look(116,0,0,0,0))
+   box(m,top-.028,u,l,.036,.066,0x6a5546,look(150,0,0,0,4))
+   box(m,top-.082,u,l,.08,.017,rust,look(70,0,0,0,0))
+   box(m,top-.128,u,l,.016,.127,rust,look(70,0,0,0,0))
+   // 最後尾が隠れた先では個々の締結具を省く。軌条と道床は途切れさせない。
+   const detailEnd=station?Math.min(x1,95.65):x1
+   for(let x=x0+pitch/2;x<detailEnd;x+=pitch){
+     box(x,top-.144,u,.17,.022,.33,0x3b3a38,look(66))
+     for(const k of [-1,1])box(x,top-.116,u+k*.088,.075,.03,.05,0x2c2a29,look(150))
    }
  }
- const v=z+s*1.27
- box(m,-.975,v,l,.085,.062,0x74655a,look(136))
- box(m,-.862,v,l,.022,.24,0xb9b1a0,look(58))
- box(m,-.905,v+s*.112,l,.09,.018,0xb9b1a0,look(58))
+ const v=z+s*1.27,head=top+.015
+ box(m,top+.055,v,l,.085,.062,0x74655a,look(136))
+ box(m,top+.168,v,l,.022,.24,0xb9b1a0,look(58))
+ box(m,top+.125,v+s*.112,l,.09,.018,0xb9b1a0,look(58))
  for(let x=x0+1;x<x1;x+=3){
-   box(x,-1.10,v,.10,.17,.16,0x5d5a57,look(66));bar([x,-1.02,v],[x,-.985,v],.07,0x7b3f2b,'艶')
-   box(x,-.94,v+s*.10,.05,.17,.02,0x4a4b4c,'梨地');box(x,-.848,v,.05,.012,.25,0x8e887b,look(58))
+   box(x,(foot+head)/2,v,.10,head-foot,.16,0x5d5a57,look(66));bar([x,top+.010,v],[x,top+.045,v],.07,0x7b3f2b,'艶')
+   box(x,top+.09,v+s*.10,.05,.17,.02,0x4a4b4c,'梨地');box(x,top+.182,v,.05,.012,.25,0x8e887b,look(58))
  }
  for(const k of [0,1])bar([x0,-1.15+k*.06,z+s*1.52],[x1,-1.15+k*.06,z+s*1.52],.05,k?0x2b2c2d:0x3d3f41,'半艶')
 }
 export function railway(b,len){
  for(const s of [-1,1]){
-   rails(b,-len,len,s*track,s)
-   b.sheet(0,-1.195,s*8.0,2*len,.8,0x403e3b,look(82,13),0,flat)
+   // コスモスクエアの引上げ側。切替時の先頭車軸まで道床を続ける。場外の延長は運転模型のための補間。
+   rails(b,-len,len===61?202.25:len,s*track,s,.65,true)
+   // 壁際の既存の板は道床の肩から外端まで。底板や支持脚の上を横切らせない。
+   const start=track+1.50
+   b.sheet(0,-1.195,s*(start+8.40)/2,2*len,8.40-start,0x403e3b,look(82,13),0,flat)
  }
 }
 // 可動柵の固定部、端部の防護柵、扉。扉と戸閉め表示灯は番号だけを付け、描画側が開閉と点灯を受け持つ。

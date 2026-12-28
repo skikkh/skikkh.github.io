@@ -446,7 +446,37 @@ ${forest?`    // 森北の歩道3か所。361-2・350-4・368-2、06OC95882D/E�
     }
     float blend=inside;
     blend=max(blend,ringway);
-    base=mix(ortho*1.05,plaza,blend);
+    float scalePx=max(length(dFdx(P.xz)),length(dFdy(P.xz)));
+    // 島外周。航空写真には撮影時の車、影、白い資材も焼き込まれている。
+    // 広域の舗装色だけを残し、来場者の視点では区画ごとの粒と地面の色を使う。
+    // 広場、測量した植床、バス乗り場、敷き分けなどの個別処理はこの後も有効。
+    vec3 outer=ortho*1.05;
+    if(blend<1.&&abs(P.y)<.055){
+      vec3 areaColor=textureLod(island,uv,4.).rgb;
+      float luma=dot(areaColor,vec3(.23,.68,.09));
+      vec3 aggregate=mix(vec3(.425,.444,.462),vec3(.578,.594,.604),smoothstep(.222,.762,luma));
+      // 外周材。wear は RGB 全成分に撮影元の割れと合成目地が入る。
+      // 独立した粗骨材・細粒・締固めの濃淡を、見分けられる距離でだけ描く。
+      float fine=1.-smoothstep(.004,.020,scalePx);
+      float pebble=1.-smoothstep(.013,.043,scalePx);
+      float tone=1.-smoothstep(.058,.182,scalePx);
+      float granules=.0;
+      if(fine>.0)granules=.36*fine*noise2(road*138.7);
+      if(pebble>.0)granules+=.137*pebble*noise2(road*48.26);
+      if(tone>.0)granules+=.051*tone*noise2(road*9.91);
+      float stone=clamp(granules,-.162,.167);
+      sampleGrit=mix(sampleGrit,meanWear+vec3(stone*.48,stone*.45,stone*.33),1.-blend);
+      gritDelta=sampleGrit-meanWear;
+      vec3 groundTone=aggregate*(1.+stone);
+      // 施工区画と緑地のまとまりは上空からも維持。個々の影色や屋根の白は落とす。
+      float earth=smoothstep(.009,.058,areaColor.r-areaColor.b);
+      float turf=smoothstep(.012,.06,areaColor.g-max(areaColor.r,areaColor.b*.96));
+      groundTone=mix(groundTone,groundTone*vec3(1.054,1.,.915),earth);
+      groundTone=mix(groundTone,lawn,turf);
+      float farLand=smoothstep(93.,374.,max(cameraPosition.y,dist*.57));
+      outer=mix(groundTone,outer,.018+.982*farLand);
+    }
+    base=mix(outer,plaza,blend);
 ${paving&&!film?`    // RL-out09〜11。リング外縁の細粒面。Z16.3より北では61番の境を含め変更しない。
     float eastDrain=0.;
 ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs(P.y)<.08||japanSlope)){
@@ -1597,7 +1627,18 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
                       h<17.?-147.792-.342*(h+4.):h<38.?-154.974+.278*(h-17.):h<54.?-149.136+.477*(h-38.):-141.504;
           // よしもと館前の小割は緑白の舗装の始端（局所 z=-18.08）で止める。
           if(h>=54.&&h<89.)south=max(south,min(-132.,-123.63+(.29599942*(P.x+340.44)-18.08)/.95518812));
-          weight=min(min(gateUV(P.xz,false).x-86.,r-${paving&&!film&&!forest?'340.4':'339.'}),min(P.z-north,south-P.z));
+          weight=min(min(gateUV(P.xz,false).x-86.,r-${paving&&!film&&!forest?'340.4':'339.'}),min(P.z-north,south-P.z));${paving&&!film&&!forest?`
+          // West-17・18、06OC95872D。停留所の自販機の裏から長椅子を経て東の乗降口へ。
+          // 西の低柵は westStopApron、折返しは westBusSection の74～77。色と目地は広場の同じ座標で連続させる。
+          vec2 stopDelta=P.xz+vec2(415.82,150.17);
+          float fence=.184466*stopDelta.x-stopDelta.y;
+          float opening=stopDelta.x+.40767*stopDelta.y;
+          float busRim=max(P.x+416.99-.66001*(P.z+147.30),P.x+414.3223-.43114*(P.z+143.2581));
+          busRim=max(busRim,P.x+413.0435-.26355*(P.z+140.292));
+          float kerb=max(fence,min(opening,busRim));
+          // 柵の西の設備区画とPASONA前の明色の舗装は除く。後者は写真と反射から推定した見切り。
+          float entryLimit=min(min(P.x+428.35,P.z+172.2),-147.792-1.25*(P.x+404.)-P.z);
+          weight=max(weight,min(kerb,entryLimit));`:''}
         }else if(music){
           float crossAxis=x+.143*z;
           weight=min(min(crossAxis+9.45,12.84-crossAxis),min(z+24.7,24.5-z));
@@ -1936,7 +1977,8 @@ ${paving&&!film&&!forest?`    // 692-2、695-0、698-0、701-2。灰の客席と
 ${paving&&!film&&!forest?`
       // 東ゲートマーケットプレイス、協会VR 155-0・156-1/2。二方向からの逆投影で長い目地の間隔74〜74.4mm。
       // 案内所の敷材と通しで割る。屋根の直下でも点字ブロックと原地盤の高さは変えない。
-      if(!mapped&&!measuredWest&&abs(P.y)<.012&&P.x>534.&&P.x<600.&&P.z> -88.&&P.z< -27.){
+      // 東の公式店は点字広場が正面レールの上端（26 mm）へ続く。建物内部は従来どおり field で分ける。
+      if(!mapped&&!measuredWest&&abs(P.y)<.027&&P.x>534.&&P.x<600.&&P.z> -88.&&P.z< -27.){
         vec2 nearEast=P.xz-vec2(581.536,-41.62);
         vec2 aisle=mat2(-.6340814,-.7732663,.7732663,-.6340814)*nearEast;
         float x=aisle.x,z=aisle.y;
@@ -3612,7 +3654,8 @@ ${paving&&!film&&!forest?`    // 進歩07の地上。UENOA竣工写真C01/C02、
   #endif
 ${paving&&!film&&!forest?futureAmbient:''}  if((kind==0||kind==2||kind==5)&&dist<162.)base=weathered(base,n,P,dist,sampleGrit);
   vec4 bounceLight=radiance(P+n*1.46);
-${paving&&!film&&!forest?futureBounce:''}  float rimPower=1.-smoothstep(6.,21.,abs(r-323.));
+${paving&&!film&&!forest?futureBounce:''}  float rimPower=(kind==2||kind==1&&abs(r-323.)<18.)?1.:0.;
+  if(kind==1&&!mapped&&abs(P.y)<.08&&abs(r-341.)<1.)rimPower=1.-smoothstep(340.,342.,r);
   if(kind==5){
     gloss=.14;
     base*=.89+tile*.237;
@@ -3653,7 +3696,7 @@ ${paving&&!film&&!forest?futureBounce:''}  float rimPower=1.-smoothstep(6.,21.,a
   light*=mix(vec3(.69,.621,.569),vec3(1.082,1.073,1.056),ambientLight);
   vec3 bounced=sqrt(max(vec3(.0),bounceLight.rgb))*mix(vec3(.332,.315,.271),vec3(.581,.356,.21),dusk);
   light+=bounced*(.78+.44*(1.-ambientLight))*(1.-after*.89);
-  if(kind==2||kind==1&&abs(r-323.)<18.)light+=mix(vec3(.316,.294,.297),vec3(.102,.073,.061),after)*(1.-ambientLight)${paving&&!film?`*(1.-max(earthWear,eastTrack*step(340.55,r)))*(1.-northDining*(1.-after)*(1.-dusk))`:''};
+  if(rimPower>0.)light+=rimPower*mix(vec3(.316,.294,.297),vec3(.102,.073,.061),after)*(1.-ambientLight)${paving&&!film?`*(1.-max(earthWear,eastTrack*step(340.55,r)))*(1.-northDining*(1.-after)*(1.-dusk))`:''};
   vec3 key=mix(vec3(.596,.507,.411),vec3(.98,.67,.307),dusk)*(1.-after*.96);
   float direct=vis*mix(lambert,sqrt(lambert),.492);
   light*=.789+.191*ambientLight;

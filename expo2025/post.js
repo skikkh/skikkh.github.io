@@ -418,21 +418,61 @@ export function finish(renderer,camera,light,mobile,film){
       keepHistoryUntil=0
     }
   }
-  // 最初の実描画の途中で色・深度・露出のプログラムを順に待たない。
-  function prepare(batch,scene,temporalView,prepareBatch){
-    const target=renderer.getRenderTarget()
-    try{
-      const pending=[]
-      if(temporalView){
-        renderer.setRenderTarget(null)
-        if(prepareBatch)renderer.compile(present,cam,scene)
-        else pending.push(renderer.compileAsync(present,cam,scene))
+  // WebGL の初回。履歴合成を切り替えると grade は画面と中間描画先で別のプログラムを使う。
+  // 同じ材質に対する次の発行で currentProgram が替わっても、各リンクの完了を確認する。
+  async function prepare(batch,scene,withHistory,prepareBatch){
+    const gl=renderer.getContext(),stopped=()=>modelSignal.aborted||gl.isContextLost()
+    if(stopped())return
+    const parallel=renderer.extensions.has('KHR_parallel_shader_compile')
+    const target=renderer.getRenderTarget(),pending=new Set()
+    function issue(objects,eye){
+      const materials=renderer.compile(objects,eye,scene)
+      // iPhone は先に発行した画面用も含めて firstPrograms が少数ずつ受け取る。
+      if(prepareBatch||!parallel)return
+      for(const mat of materials){
+        const programs=renderer.properties.get(mat).programs
+        if(programs)for(const p of programs.values())pending.add(p)
       }
+    }
+    let opening
+    const screen=withHistory?[present]:[]
+    const effects=[adapt,...bloomPass,shadow,volume]
+    if(withHistory)effects.push(grade)
+    try{
+      renderer.setRenderTarget(null)
+      if(!withHistory||parallel)screen.push(grade)
+      issue({traverse:visit=>screen.forEach(visit),traverseVisible(){}},cam)
+      if(stopped())return
       renderer.setRenderTarget(rt)
-      batch.children.push(adapt,...bloomPass,shadow,volume,grade)
-      pending.push(prepareBatch?prepareBatch(batch.children,rt):renderer.compileAsync(batch,camera,scene))
-      return Promise.all(pending)
+      const list=batch.children
+      if(!list.includes(adapt))list.push(...effects)
+      if(prepareBatch)opening=prepareBatch(list,rt)
+      else issue(batch,camera)
     }finally{renderer.setRenderTarget(target)}
+    if(opening)await opening
+    while(pending.size&&!stopped()){
+      for(const p of pending)if(!p.program||p.isReady())pending.delete(p)
+      if(pending.size)await new Promise(done=>setTimeout(done,10))
+    }
+    // 準備後の状態照会を初回描画の途中に挟まない。リンク失敗は既存の起動時の復帰処理に渡す。
+    if(stopped())return
+    const checked=new Set(),passes=[...screen,...effects]
+    for(const m of passes){
+      const programs=renderer.properties.get(m.material).programs
+      if(!programs)continue
+      for(const p of programs.values()){
+        if(!p.program||checked.has(p))continue
+        checked.add(p)
+        p.getUniforms()
+        if(p.diagnostics?.runnable===false){
+          // にじみの各段のように、失敗した同じリンクを参照している材質も一緒に返す。
+          for(const {material} of passes){
+            if(renderer.properties.get(material).programs?.get(p.cacheKey)===p)material.dispose()
+          }
+          throw new Error('画面の合成プログラムのリンクに失敗しました')
+        }
+      }
+    }
   }
   return {photo:{cam,grade,shadow,volume,bloomPass,present,get temporal(){return temporal}},
     begin,end,resize,rt,composite,prepare,passes:[adapt,...bloomPass,shadow,volume,grade],hdr,landing,walkLight:uniforms.walkLight,lens:uniforms.lens,focus:uniforms.focus.value}

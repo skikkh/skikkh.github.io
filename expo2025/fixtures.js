@@ -237,11 +237,15 @@ export async function illumination(scene,light,mobile,ground,sky){
   }
   for(const key of ['lipIn','lipOut']){
     const sign=key==='lipIn'?-1:1
-    for(const [x,y,z] of data[key]){
+    for(const [i,[x,y,z]] of data[key].entries()){
       if(key==='lipIn'&&overLiftLanding(x,z))continue
       const dx=x/Math.hypot(x,z)*sign,dz=z/Math.hypot(x,z)*sign
       const {lamp,mount}=bay(x,z)
-      mount(x,y,z,.28,.142,.22,bronze,-Math.atan2(z,x))
+      // 海上の内周で床裏より47〜48mm低い座金を上に延ばす。灯筒が既に梁に
+      // 接する9地点を除き、灯体・座金下端・照準は保つ。i は原本の円周順。
+      const rise=key==='lipIn'&&z>202+.292*x&&(y===12.302||y===12.303)&&
+        ![58,64,77,83,89,108,114,133,139].includes(i) ? .052 : 0
+      mount(x,y+rise*.5,z,.28,.142+rise,.22,bronze,-Math.atan2(z,x))
       lamp.bar(V(x,y,z),V(x+dx*.31,y-.22,z+dz*.31),.16,shade)
       push(x+dx*.377,y-.25,z+dz*.377,.763,[1.331,.854,.363])
     }
