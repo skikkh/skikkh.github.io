@@ -9,14 +9,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: 第225回の公開ファイルを照合
+      - name: 第226回の公開ファイルを照合
         run: |
           python3 - <<'PY'
           from urllib.request import urlopen
           from concurrent.futures import ThreadPoolExecutor
           from hashlib import sha256
           import json,time
-          files={"world.js":"3fe0e62652261d0daff018bfa985f05fc0049cafea1379a1e152f5aef8e9263e","release.json":"d0e181923ab5cd6b2f2949ed180854f233bcbda492c620dd6be57c77ccd89709","visit.min.js":"c306fcf329d1907bf28c8adc6a45965a120350af1373fe69a994a205a523a648","index.html":"c077a6e9d39d0d8720c6c289f84a644758cecb6ec3137ca9b91148fc1cfde708"}
+          files={"app.js":"800ac3ae4b85efa131bd54e7c0d2b2be45ebedd3ff5aac7246d0fa931a3b088f","photo-post.js":"f545deaba5d6bd574e30897eef4bfb44752e1c14704f98b25b2b6011eac189f1","photo-shutter.js":"8f09f0a4aab619e6260e29b055d61483e637c110a2b181ba0ff7693d696e6221","style.css":"826b17daca2fdd11a2ce304b25bd881ff4dcc01aff7e629b2a19950a67ef6f33","release.json":"86e51e5a4869faaecb31fcc7f1220680fbc3325b78a1582b6c2b62a7dedb65d5","visit.min.js":"1fd77c052f9ea4a495293d969a7f7c085ff3af9b2d767b2ba6bd94846c2aad78","index.html":"f1ce720fde519e702d7c435d323a00231984c61ffb2c93fe263f9acd5b2c6f41","tour-931ccab337535d.js":"931ccab337535d4cdc683b69dea621a630e171b89300556c74f9476b3957d3ce"}
           def check(k):
               url='https://skikkh.github.io/expo2025/'+('' if k=='index.html' else k)
               if k not in ('index.html','release.json'):url+='?v='+files[k][:10]
@@ -25,7 +25,7 @@ jobs:
                       with urlopen(url,timeout=30) as r:
                           data=r.read()
                           assert r.status==200 and r.url==url and sha256(data).hexdigest()==files[k]
-                          if k=='release.json':assert json.loads(data)['edition']==225
+                          if k=='release.json':assert json.loads(data)['edition']==226
                       print('一致',k,len(data))
                       return True
                   except Exception as e:
@@ -33,6 +33,6 @@ jobs:
                       if trial<2:time.sleep(4)
               return False
           with ThreadPoolExecutor(max_workers=4) as pool:passed=sum(pool.map(check,files))
-          print('第225回',passed,'/',len(files))
+          print('第226回',passed,'/',len(files))
           if passed!=len(files):raise SystemExit(1)
           PY
