@@ -251,7 +251,8 @@ async function fillModel(stream,length,signal,target){
   }catch(e){
     await reader.cancel().catch(()=>{})
     throw e
-  }finally{reader.releaseLock()}
+  }
+  // この展開用ストリームは読み切るか中止して終わり。再読しないので WebKit で停止し得る明示解放を避ける。
 }
 async function download(path,type='json',saved,signal=modelSignal,target){
   const url=asset(path)

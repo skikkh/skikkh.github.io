@@ -675,7 +675,9 @@ function drawFrame(t,initial=false){
   const seconds=Math.min(.32,Math.max(0,(t-(last||t-16.7))*.001))
   last=t;mainClock+=seconds
   if(needsResize)fitScene(initial)
-  const elapsed=show.active?show.step(seconds):mainClock
+  // 着地や公演の材質待ちの間、3Dだけの夜の上演が先に進まないようにする。
+  // 会場とカメラの更新は続け、映像同期中は従来どおり step 内で映像の時刻を使う。
+  const elapsed=show.active?show.step(show.active==='night'&&world.holdingFrame?0:seconds):mainClock
   const flying=ride.tick(seconds)
   const paceRate=Math.max(1,nav.progress?.rate||2)
   if(!gallery.active&&!flying){

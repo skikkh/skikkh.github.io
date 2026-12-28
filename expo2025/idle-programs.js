@@ -632,14 +632,14 @@ export function idlePrograms(renderer,scene,camera,T,images){
     }finally{cube.update=update}
   }
   // 画面と水面の鏡を描く。最初の一枚は準備を終えてから呼ばれるので全てを描き、描けた組を覚える。
-  function guard(work,target){
+  function guard(work,target,omitted){
     if(!parallel)return work()
     if(!begun){begun=true;return select(work,true)}
     const now=performance.now()
     if(now-surveyed>400)survey(now)
     if(urgent.length||fresh.length||links.length)advance(target,budget)
     const lacking=new Set()
-    select(work,false,e=>lacking.add(e))
+    select(work,false,(e,o)=>{lacking.add(e);omitted?.(o)})
     missing=lacking.size
     if(!missing)return
     // 会場の物の多くは同じプログラムを使い回すので、発行した時点で描けることが多い。
@@ -647,7 +647,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
     advance(target,budget)
     for(const e of lacking)if(!usable(e))return
     missing=0
-    select(work,false,()=>missing++)
+    select(work,false,(_,o)=>{missing++;omitted?.(o)})
   }
   // 最初の一枚を描き始めるまで。読み込みの表示中は、発行を分けずに最も早く終わる従来の手順に任せる。
   let opening=true
@@ -678,7 +678,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
         let e=made.get(material)?.[kindOf(o,geometry,material)]
         if((!e||!usable(e))&&inside(o)){
           queue(e||=entry(o,material),o,material,true)
-          skipped(e)
+          skipped(e,o)
           return
         }
       }

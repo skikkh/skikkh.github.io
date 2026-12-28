@@ -171,7 +171,7 @@ export async function decodeTimber(stream,columns,signal){
     await reader.cancel().catch(()=>{})
     throw error
   }finally{
-    reader.releaseLock()
+    // 展開専用で次の読み手はいない。WebKit での明示解放時の停止を避け、作業領域だけを返す。
     try{bytes.buffer.transfer?.(0)}catch{/* 移譲できない場合は参照を手放す */}
   }
 }

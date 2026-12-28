@@ -1241,6 +1241,18 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     const update=()=>light.update(camera.position,seconds,landscape.view)
     if(film)update();else rest.shadow(update,light.refresh)
   }
+  // 地上への切替後も、端末によっては公演用の材質だけが数秒遅れて仕上がる。
+  // 画面に出すはずの主噴水か舞台を見送ったときだけ、次の上演時刻を保留する。
+  let waitingWater=false,waterSince=-1
+  function omittedWater(o){
+    for(let p=o;p&&!waitingWater;p=p.parent)if(p===jets||p===shows.stage)waitingWater=true
+  }
+  function waterHold(min=0){
+    if(waterSince<0||jets.material.uniforms.mode.value!==2)return false
+    const elapsed=performance.now()-waterSince
+    // 材質側の準備期限より長く上演を待たせない。
+    return elapsed>=min&&elapsed<60000
+  }
   function paint(seconds,travelClock,active,shaded=false){
     if(!shaded)shade(seconds)
     meshFence.visible=true
@@ -1269,7 +1281,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       if(film||active||!renderer.isWebGLRenderer||!sumitomoHall.enclosure(camera,renderer,post.rt)){
         const picture=()=>draw(camera,film||camera.position.y>18||camera.position.z>80,post.rt)
         rest.hide()
-        try{film?picture():rest.guard(picture,post.rt)}finally{rest.show()}
+        waitingWater=false
+        try{film?picture():rest.guard(picture,post.rt,active&&jets.visible?omittedWater:null)}finally{rest.show()}
+        if(!waitingWater)waterSince=-1
+        else if(waterSince<0)waterSince=performance.now()
       }
       post.composite()
     }finally{post.end()}
@@ -1293,5 +1308,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {halls,netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,westPlay,schoolTents,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,get preparing(){return rest.busy||heldUntil>0},get waiting(){return rest.slow&&landing&&heldUntil>0},detailBusy,detail,db,groups,guide,fittings}
+  return {halls,netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,westPlay,schoolTents,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,get preparing(){return rest.busy||heldUntil>0},get holdingFrame(){return heldUntil>0||waterHold()},get waiting(){return rest.slow&&landing&&heldUntil>0||waterHold(500)},detailBusy,detail,db,groups,guide,fittings}
 }
