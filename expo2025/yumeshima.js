@@ -10,7 +10,9 @@ import {glyphs} from './yumeshima-letters.js'
 const cx=562.40716,cz=-298.88409,u=.773014043528,v=.634388909509
 const V=(...a)=>new T.Vector3(...a),pi=Math.PI
 const white=0xf1f0e9,steel=0xd4d4cd,sill=0x989896,lead=0x303239,rail=0xcd862e
-const floor=z=>.018+.364*T.MathUtils.clamp((z+37.53)/4.53,0,1)
+const toe=-37.75,drainSlope=.018/(-37.53-toe)
+const floor=z=>z< -37.53?Math.max(0,z-toe)*drainSlope:
+ .018+.364*T.MathUtils.clamp((z+37.53)/4.53,0,1)
 const frontPiers=[5.08,-2.49]
 
 // 通行は正面の踊り場と背面のエレベーター前まで。地下・可動部へは進入させない。
@@ -18,7 +20,7 @@ export function stationLevel(x,z){
  const a=x-cx,b=z-cz
  if(Math.abs(a)>41||Math.abs(b)>42)return
  const t=-a*u-b*v,d=a*v-b*u
- if(Math.abs(t)<8.22&&d>=-37.53&&d< -26.95)return floor(d)
+ if(Math.abs(t)<8.22&&d>=toe&&d< -26.95)return floor(d)
  if(d>33.33&&d<35.36&&Math.abs(t+5.075)<2.22)return d<34.36?.024:0
 }
 function block(x,z){
@@ -85,6 +87,8 @@ function finish(light,role){
      if(base.r>2.*base.b){
        vec2 ax=vec2(sx+5.485+.15,sz+27.79);
        if(P.y<0.)ax=vec2(mod(sx+8.73,1.6225)-.81125,sz+3.486);
+       // 屋外階段の中間踊り場。上側の蹴上げから285mm空けた列の端を基準にする。
+       if(P.y<0.&&sx> -2.24&&sz< -8.)ax=vec2(sx,mod(sz+22.104,5.796)-.285);
        vec2 d=fract(ax/.06)-.5;
        float q=max(fwidth(ax.x),fwidth(ax.y))/.06;
        float cap=1.-smoothstep(.115,.195+.45*q,length(d));
@@ -362,7 +366,7 @@ function entrance(S){
 function landing(S){
  const {sheet,slim,rod,deck,occlude}=S
  const gray=0x59575a
- for(const [a,b,w]of [[-37.53,-33,8.61],[-33,-26.43,8.73]]){
+ for(const [a,b,w]of [[toe,-37.53,8.61],[-37.53,-33,8.61],[-33,-26.43,8.73]]){
    const p=(s,z)=>[s*w,floor(z),z]
    deck(p(-1,a),p(-1,b),p(1,b),p(1,a),gray)
    for(const s of [-1,1])sheet(p(s,a),p(s,b),[w*s,0,b],[w*s,0,a],sill)
@@ -378,8 +382,13 @@ function landing(S){
    for(const q of [.62,.858])rod.bar(V(8.51*s,h+q,-31.74),V(8.51*s,h+q,-27.07),.042,rail)
    for(const z of [-30,-28.28,-27.07])rod(s*8.51,h+.424,z,.066,.848,.066,rail)
  }
- for(let i=0;i<56;i++)slim(-8.25+i*.3,.021,-37.65,.291,.025,.20,lead)
- for(let j=0;j<10;j++)slim(0,.037,-37.74+j*.02,16.79,.011,.009,sill)
+ const k=Math.hypot(1,drainSlope),pitch=-Math.atan(drainSlope)
+ function grate(x,z,w,d,h,c,base=0){
+   z+=drainSlope*h/(2*k*k)
+   slim(x,floor(z)+base+h/2,z,w,h/k,d*k,c,0,pitch)
+ }
+ for(let i=0;i<56;i++)grate(-8.25+i*.3,-37.65,.291,.20,.0016,lead)
+ for(let j=0;j<10;j++)grate(0,-37.74+j*.02,16.79,.009,.0014,sill,.0016)
  for(const x of frontPiers)occlude(x,-32.58,.49,.61,.45,0,h+.004,.52)
 }
 
@@ -562,7 +571,7 @@ function stationBank(S,high,low,start,stop,end){
 }
 
 function stairwell(S){
- const {box,sheet,rod,glass,slim}=S
+ const {box,sheet,rod,deck}=S
  const start=-26.43,high=floor(start),rise=.16,depth=.309
  const grade=14*depth,rest=1.47,low=high-60*rise
  // 段鼻の輝度ピーク58本と上端の2本。勾配と踊り場の奥行は投影からの近似。
@@ -587,7 +596,21 @@ function stairwell(S){
        sheet([x,escalator(a),a],[x,escalator(b),b],[x,h-rise,b],[x,h-rise,a],sill)
      }
      if(i!==3||j!==14)sheet([-2.24,h-rise,a],[8.73,h-rise,a],[8.73,h-rise,b],[-2.24,h-rise,b],0x615f5f)
-     slim(3.245,h+.002,a,10.958,.009,.055,0xa29f95)
+     // ZElHy1NFGzo 177・185秒。細い黄線の先に金属の縁。段から突き出さず遠景にも残す。
+     const lip=(p,q,c)=>sheet([-2.24,h+.0016,p],[-2.24,h+.0016,q],[8.73,h+.0016,q],[8.73,h+.0016,p],c)
+     lip(a-.045,a-.008,0xf1b329)
+     lip(a-.008,a,0xa29f95)
+     // 188・195秒。手すりの間で二列に分かれ、中央に灰色一枚分。端の割付は近似。
+     if(i<3&&j===14){
+       const level=h-rise+.003
+       for(const [x,n] of [[-1.8,9],[1.68,9],[5.22,10]])for(let k=0;k<n;k++){
+         const l=x+k*.3+.002,r=l+.296
+         for(const offset of [.285,.885]){
+           const p=a+offset+.002,q=p+.296
+           deck([l,level,p],[l,level,q],[r,level,q],[r,level,p],0xe2ac28)
+         }
+       }
+     }
    }
    for(const [x,dx]of [[-2.18,0],[1.25,.103],[1.25,-.103],[4.81,.103],[4.81,-.103],[8.62,0]]){
      for(const q of [.617,.89]){

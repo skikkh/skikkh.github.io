@@ -6,7 +6,7 @@ import {avenueFittings} from './avenue-fittings.js'
 import {taxiStand} from './taxi-stand.js'
 import {taxiAccess} from './taxi-access.js'
 import {edging} from './yume-coast.js'
-import {westBusSection} from './yumeshima-road.js'
+import {westBusSection,westStopApron} from './yumeshima-road.js'
 import {wirePanel} from './vertiport-edge.js'
 import {measuredRails} from './outer-detail.js'
 import {streetPosts,pavementOpenings} from './outer-posts.js'
@@ -175,9 +175,10 @@ function paving(group,light){
 // 西ゲート南のバスの通路。VR West-18 の曲がり角と10cm測量の連続面。
 // 直線の中心から金網まで3.65～3.7m、上端は約2.85m。支柱間は反射周期から約2m。
 function southStopFence(section,light){
- const row=westBusSection()
+ // 分岐の向かいから06OC95970Cまで金網が連続。以南は高さ方向に追えない。
+ const row=westBusSection(),last=91
  // 遠景では網目を画素面積に合わせて消し、支柱と横桟は残す。
- for(const [start,end] of [[46,52],[52,63],[63,70],[70,85]])section('西ゲート南の外周バスと草地の境',S=>{
+ for(const [start,end] of [[46,52],[52,63],[63,70],[70,last]])section('西ゲート南の外周バスと草地の境',S=>{
   const xyz=[],attr=[]
   const pt=(i,h=0,d=0)=>{
    const {rim,at}=row[i],p=at(rim+.217+d)
@@ -196,7 +197,7 @@ function southStopFence(section,light){
     }
    }
    const count=Math.max(1,Math.round(length/2))
-   for(let j=0;j<count+(i===84?1:0);j++){
+   for(let j=0;j<count+(i===last-1?1:0);j++){
     const u=j/count,c=a.clone().lerp(b,u)
     S.post(c.x,1.22,c.z,.065,2.44,.065,iron)
     S.post.bar(pt(i,2.41).lerp(pt(i+1,2.41),u),pt(i,2.85,.221).lerp(pt(i+1,2.85,.221),u),.046,iron)
@@ -205,6 +206,45 @@ function southStopFence(section,light){
    span+=length
   }
   S.near.add(wirePanel(light,xyz,attr,'外周バスの金網と上端の三線'))
+ })
+}
+// 西ゲート南②。06OC95872D の低柵。中央は West-17～19 の会期中の開いた状態を採用。
+function southStopGates(section,light){
+ section('西ゲート南②の黒い低柵と開いた扉',S=>{
+  const xyz=[],attr=[],ink=0x252428
+  function run(corners,door){
+   const path=corners.map(([x,z])=>V(x,0,z))
+   let span=0
+   for(let i=0;i<path.length-1;i++){
+    const a=path[i],b=path[i+1],length=a.distanceTo(b),yaw=-Math.atan2(b.z-a.z,b.x-a.x)
+    const gate=i===door,low=gate?.109:.074,high=1.16
+    S.stop(a,b,gate?.048:.035)
+    const c=a.clone().lerp(b,.5)
+    for(const h of gate?[low,.68,high]:[low,high]){
+     S.bar(c.x,h,c.z,length,gate?.061:.026,gate?.045:.023,ink,yaw)
+    }
+    // 門柱は扉と固定柵で共用。扉は中桟と中央の縦枠を持つ。
+    const count=gate?1:Math.max(1,Math.round(length/2))
+    for(let j=0;j<count+(i===path.length-2?1:0);j++){
+     const p=a.clone().lerp(b,j/count),jamb=gate||(i===door+1&&j===0)
+     const w=jamb?.085:.039
+     S.bar(p.x,.601,p.z,w,1.202,w,ink,yaw)
+    }
+    if(gate)S.bar(c.x,(low+high)/2,c.z,.046,high-low,.041,ink,yaw)
+    for(const [s,t] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+     const p=s?b:a,h=t?high:low
+     xyz.push(p.x,h,p.z)
+     attr.push(span+s*length,h,0)
+    }
+    span+=length
+   }
+  }
+  // 植栽側の扉の向きは実写から推定。両扉の間には網も衝突判定も張らない。
+  run([...westStopApron(),[-419.10,-148.90]],2)
+  run([[-413.13,-142.27],[-412.41,-139.98],[-411.90,-138.19],[-411.68,-136.34],
+   [-411.67,-134.75],[-411.87,-133.07],[-412.28,-131.19],[-412.92,-129.11],
+   [-413.72,-126.87],[-414.37,-124.84],[-414.94,-122.90],[-415.47,-120.98],[-416.49,-117.50]],0)
+  S.near.add(wirePanel(light,xyz,attr,'西ゲート南②の低柵の金網'))
  })
 }
 function addFence(S,start,end,offset,last){
@@ -417,6 +457,7 @@ export function outerWalk(scene,light){
  avenueFittings(section,light)
  busStops(section,light)
  southStopFence(section,light)
+ southStopGates(section,light)
  eastRoad(section,light)
  eastShuttle(section,light,cones)
  eastGroups(section,light)

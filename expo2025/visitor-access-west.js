@@ -85,7 +85,8 @@ export function accessWest(meshes,light,mobile){
   // 両隣の棟との間を閉じる、黒い横格子の塀。
   for(const [l,r]of [[-4.5,0],[W,W+4.55]]){const n=Math.round((r-l)/1.5);for(let i=0;i<=n;i++){const u=l+(r-l)*i/n;s.box(u-.035,u+.035,0,2.05,-.62,-.55,0x2f3237)}for(let y=.08;y<2;y+=.155)s.box(l,r,y,y+.125,-.56,-.535,0x3a3e44,{bottom:false})}
   // 広場の誘導帯と入口への枝、貸出の車いすと歩行車、白い板、仮柵、縦型の案内。
-  guide(b,[[-13,3.05],[W+4.4,3.05]]);guide(b,[[1.0,2.72],[1.0,-.2]])
+  // 屋外の直線は tactile.js の西門外と共用。端の半枚を含め本線の手前で止める。
+  guide(b,[[1.0,1.45845],[1.0,-.2]],{y:.003})
   on(.92,.34);chairs.forEach(([u,z,a],i)=>wheelchair(b,u,z,a,{cloth:i%2?0x232a55:0x6e1f35}));walkers.forEach(([u,z,a])=>rollator(b,u,z,a))
   s.box(3.45,4.35,.12,1.42,1.28,1.31,0xe4e5e6,{back:true});for(const u of [3.55,4.25])s.box(u-.02,u+.02,0,.12,1.05,1.55,0x9b9da0)
   for(const [u,z]of fences)fence(b,[u,z],[u+2.3,z])

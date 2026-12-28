@@ -24,21 +24,46 @@ function shape(S){
     }
     m[k]=mix(s/w,raw[k],clamp((raw[k]-100)/280))
   }
+  // 最外列は測点が路面から最大13cm浮く。外縁から2列だけを舗装に潜らせ、
+  // 位置は実測のまま、描画面・側壁・歩行面に同じ補正高さを使う。
+  for(let l=0;l<2;l++)for(let j=0;j<B;j++)for(let i=0;i<A;i++){
+    const k=(l*B+j)*A+i,y=m[k]*.001
+    const surface=y+.033*(1-clamp(y/.42))-.068*(1-clamp(y/.11))
+    // 南肩は左右で白い帯の曲がりが違う。10cm地表断面から裾の折り返しを近似。
+    let edge=Math.min(A-1-i,j,B-1-j)
+    if(j>=B-8){
+      const [u,,v]=point(i,j,l)
+      const end=(l?15.4:15.7)+.5*Math.abs(Math.abs(u)-8.8)
+      edge=Math.min(edge,(end-v)/.28)
+    }
+    m[k]=mix(Math.min(.023,surface),surface,clamp(edge*.5))
+    // 手すりの下は両端とも白舗装まで下がる。地表断面から手すり脇の広がりを近似。
+    const [u,,v]=point(i,j,l)
+    const reach=13.9+.4*Math.max(0,Math.abs(u)-5)+Math.max(0,Math.abs(u)-7)
+    const cap=Math.max(-.035,.031+.73*(reach-Math.abs(v)))
+    m[k]=mix(m[k],Math.min(m[k],cap),clamp(Math.abs(v)-8.9))
+  }
   function point(i,j,l){
     let v=33.6*j/(B-1)-16.8
-    return [(2*l-1)*mix(margin(v),18.02,i/(A-1)),m[(l*B+j)*A+i]*.001,v]
+    return [(2*l-1)*mix(margin(v),18.02,i/(A-1)),m[(l*B+j)*A+i],v]
   }
   function height(x,z){
     const dx=x-S.x,dz=z-S.z
     if(Math.abs(dx)>23||Math.abs(dz)>23)return
     const u=dx*S.n[1]-dz*S.n[0],v=dx*S.n[0]+dz*S.n[1]
     if(Math.abs(u)>18.02||Math.abs(v)>16.8)return
-    const w=margin(v)
-    if(Math.abs(u)<w)return .011
-    const i0=(Math.abs(u)-w)/(18.02-w)*(A-1),j0=(v/33.6+.5)*(B-1)
-    const i=Math.min(A-2,Math.floor(i0)),j=Math.max(0,Math.min(B-2,Math.floor(j0)))
+    const t=(v/33.6+.5)*(B-1),j=Math.min(B-2,Math.floor(t)),s=t-j
+    const a=margin(33.6*j/(B-1)-16.8),b=margin(33.6*(j+1)/(B-1)-16.8)
+    const w=mix(a,b,s),along=Math.abs(u)-w
+    if(along<=0)return .031
+    const span=(18.02-w)/(A-1),i=Math.min(A-2,Math.floor(along/span))
     const k=((u>0?B:0)+j)*A+i
-    return Math.max(0,.001*mix(mix(raw[k],raw[k+1],i0-i),mix(raw[k+A],raw[k+1+A],i0-i),j0-j))
+    // 幅が変わる列を対角線で割る。描画する三角形の頂点から求める。
+    const offset=along-span*i,lo=(18.02-a)/(A-1),hi=(18.02-b)/(A-1)
+    const y=offset<=lo*(1-s)
+      ?mix(m[k],m[k+A],s)+(m[k+1]-m[k])*offset/lo
+      :mix(m[k+1],m[k+A],s)+(m[k+A+1]-m[k+A])*(offset-lo*(1-s))/hi
+    return Math.max(.031,y)
   }
   terrain=height
   const lawn=brushed(S,[.205,.392,.327],`
@@ -53,7 +78,7 @@ function shape(S){
     n=normalize(n+vec3(meadow.gb-.37,meadow.g-.36)*.088);
     gloss=.008;
   `,`
-    result+=base*(.071+.223*power)*(.48+.52*smoothstep(9.,15.,length(localP.xz)));
+    result+=base*mix(.071,.294*smoothstep(.031,.42,P.y),power)*(.48+.52*smoothstep(9.,15.,length(localP.xz)));
   `,10)
   const cliff=brushed(S,[.099,.233,.183],`
     float lineL=abs(fract(localP.z*.993)-.5);
@@ -63,7 +88,7 @@ function shape(S){
     let pos=[],idx=[],side=[],edges=[]
     for(let j=0;j<B;j++)for(let i=0;i<A;i++){
       let k=j*A+i,[x,y,z]=point(i,j,l)
-      pos.push(x,y+.033*(1-clamp(y/.42))-.068*(1-clamp(y/.11)),z)
+      pos.push(x,y,z)
       if(i&&j)idx.push(k,k-1,k-A,k-A,k-1,k-A-1)
       if(i===0){
         side.push(x,-.06,z,x,y,z)
@@ -169,8 +194,8 @@ function railings(S,block){
     for(const side of [-1,1]){
       let prev=null
       for(let j=0;j<11;j++){
-        const z=side*(5.91+j*.944),u=sign*(margin(z)+.092)
-        const h=Math.max(.009,Math.min(3.844,3.843-(Math.abs(z)-9.86)*.651,(15.42-Math.abs(z))*.921))
+        const z=side*mix(5.91,13.9,j/10),u=sign*(margin(z)+.092)
+        const h=terrain(S.x+u*S.n[1]+z*S.n[0],S.z-u*S.n[0]+z*S.n[1])
         const p=V(u,h+.983,z)
         pipe(u,h+.469,z,.055,1.048,.055,emerald)
         if(prev){
@@ -225,9 +250,10 @@ function railings(S,block){
   S.disk(-.091,.052,0,.649,.093,.649,0x4e545a)
   block(-.091,0,-.091,0,.549)
 }
+export const plazaLights=[[-6.94,-16.58],[6.84,-16.72],[-20.8,-11.64],[-20.74,.35],[-20.54,12.19],[20.71,-.18],[20.29,11.49],[21.59,-12.73]]
 function spots(S,block){
   const {metal,pipe}=S
-  const positions=[[-6.94,-16.58],[6.84,-16.72],[-20.8,-11.64],[-20.74,.35],[-20.54,12.19],[20.71,-.18],[20.29,11.49],[21.59,-12.73]]
+  const positions=plazaLights
   const bulbs=meshBatch(S,incandescent(S.light,[1.,.828,.698],4.269,.491),new T.CylinderGeometry(.5,.5,1,16))
   positions.forEach(([x,z],i)=>{
     const y=6.768
@@ -250,7 +276,34 @@ function spots(S,block){
   })
   bulbs.add()
 }
-export function waraii(S,block){
+// 地図から通路に着いたとき、区画40を読んでいる間も丘と赤い天井を残す。
+// 区画40の2メッシュで西側のよしもとは先頭に連続する。別棟との間は34m以上。
+// 原本の並びが変わった場合は、片方だけを切り替えない。
+function entryView(S,low){
+  if(!low)return
+  const spans=[]
+  for(const [label,count,total] of [['',96,149],['2-1-0',978,4857]]){
+    const g=low.find(m=>m.userData.group===+S.group&&m.userData.label===label)?.geometry
+    if(g?.index?.count!==total*3||g.drawRange.start||g.drawRange.count!==Infinity)return
+    const p=g.attributes.position,start=count*3
+    for(let i=0;i<g.index.count;i++)
+      if((p.getX(g.index.getX(i))< -310)!==(i<start))return
+    spans.push([g,start])
+  }
+  let opened=false
+  S.commonsNear=pos=>{
+    const dx=pos.x-S.x,dz=pos.z-S.z
+    const u=dx*S.n[1]-dz*S.n[0],v=dx*S.n[0]+dz*S.n[1]
+    const near=pos.y<3.143&&Math.abs(v)<=16.8&&Math.abs(u)<=margin(v)
+    if(opened!==near){
+      for(const [g,start] of spans)g.setDrawRange(near?start:0,Infinity)
+      opened=near
+    }
+    return near
+  }
+}
+export function waraii(S,block,low){
+  entryView(S,low)
   shape(S)
   membrane(S)
   railings(S,block)

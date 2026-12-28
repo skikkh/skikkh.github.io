@@ -163,7 +163,11 @@ export function terminalGround(S){
  const material=light.material(17,null,[1,1,1])
  material.polygonOffset=true;material.polygonOffsetFactor=-.22;material.polygonOffsetUnits=-4
  firstPaint(group,material)
- const lines=batch(second,material),frame=batch(second,light.material(10,null,[1,1,1]))
+ // 進入路から続く舗装は残し、区画線とテントだけを従来の距離で切り替える。
+ const detail=new T.Group()
+ detail.name='乗降場・第2の区画線とテント'
+ second.add(detail)
+ const lines=batch(detail,material),frame=batch(detail,light.material(10,null,[1,1,1]))
  for(const x of [-154.2,-180.65])for(const z of [452.88,479.72])tent(S,frame,x,z)
  // 白線は解像した繰返し区間。番号と当日割当ては読めない。端の不整形枠は保留。
  for(const [x,dir,lo,hi,pitch] of [[-32.37,-1,474,746,5],[-76.93,1,478,742,5],[-88.45,-1,464,747,4.75],[-132.82,1,465,748,5]]){
@@ -185,5 +189,5 @@ export function terminalGround(S){
  }
  lines.add().name='乗降場・団体バス枠と横断部'
  frame.add().name='乗降場・団体待機テント4張'
- return (x,z,y)=>{second.visible=Math.hypot(Math.max(0,x-55,-209-x),Math.max(0,247-z,z-820),y)<554}
+ return (x,z,y)=>{detail.visible=Math.hypot(Math.max(0,x-55,-209-x),Math.max(0,247-z,z-820),y)<554}
 }

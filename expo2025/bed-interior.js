@@ -72,6 +72,20 @@ export function fillInterior(cells,key){
     }
     if(n>=7)e[0].interior[e[1]]=1
   }
+  // 06OC95994B。上段背面だけ [z×5, x×5始, 終, 比高cm]。草と除外印はそのまま。
+  for(const [v,a,b,h=60] of [
+    [1237,1207,1209],[1238,1194,1216],[1239,1188,1193],[1239,1208,1217],
+    [1240,1186,1188],[1240,1213,1218],[1241,1178,1179,45],[1241,1180,1185],
+    [1241,1216,1219],[1242,1177,1178,45],[1242,1179,1182],[1242,1219,1221],
+    [1243,1177,1177,45],[1243,1178,1180],[1243,1221,1223],[1244,1177,1177,45],
+    [1244,1178,1178],[1244,1223,1226],[1245,1225,1227],[1246,1227,1228],
+    [1247,1228,1228],[1247,1229,1230,45],[1248,1230,1231,45],[1249,1231,1231,30]
+  ])for(let u=a;u<=b;u++){
+    const t=cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(!t||t.shadowOnly)continue
+    const j=4*(u%N+N*(v%N))+2
+    if(!t.data[j])t.data[j]=h
+  }
 }
 
 // 静けさの森の10cmの植栽記録に散っていた数点ずつの抜け。床の色は植栽値を掛けて出すため、そこだけ舗装色の点になっていた。
@@ -161,6 +175,10 @@ export function openBeds(field,key,park){
     if(!t||t.shadowOnly)return 0
     const i=u-a*N+(v-b*N)*N
     if(t.interior?.[i]===2)return 0
+    // 東水盤南東岸。石積みと水面の境で、旧植床の補助色だけを止める。
+    if(x>47.75&&x<49.15&&z> -92.55&&z< -90.65&&
+       park.block(x,z)&&park.planted(x,z)===0&&
+       park.shore.sample(x,z,2)>=.8)return 0
     const inside=t.data[4*i]
     if(park.planted(x,z)>.65){
       // 10cmの植栽値が隣の頂点まで続かないと、両端に床があっても三角形の途中で両方の被覆が消える。
@@ -231,6 +249,7 @@ export function ringEdge(T,scene,light,nav){
       const [,z]=arc(a,x),[,v]=arc(a,u),[,Z]=arc(b,x),[,V]=arc(b,u),low=stair.tiers[n+1]?.[2]??-.02,k=.95+.1*rand()
       quad([x,h,z],[x,h,Z],[u,h,V],[u,h,v],stone.map(q=>q*k))
       quad([x,h,Z],[x,low,Z],[u,low,V],[u,h,V],stone.map(q=>q*.82))
+      if(!n)quad([x,h,z],[u,h,v],[u,-.02,v],[x,-.02,z],stone.map(q=>q*.82))
       if(i===0||i===43){const w=i?u:x,f=i?v:z,g=i?V:Z;quad([w,h,f],[w,-.02,f],[w,-.02,g],[w,h,g],stone.map(q=>q*.8))}
     })
   }

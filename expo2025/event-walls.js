@@ -985,7 +985,8 @@ function ringMarketStairs(g,local,quad){
     function span(l,r,h,H,n){
       if(!count)quad(at(l,h-.16,i),at(r,H-.16,i),at(r,H-.16,o),at(l,h-.16,o),0x565b62)
       for(let j=0;j<n;j++){
-        const u=l+(r-l)*j/n,v=l+(r-l)*(j+1)/n
+        // 中央階段の最上段だけ、外廊下の床端 s=8.41 まで通す。
+        const u=l+(r-l)*j/n,v=r===-8.44&&j===n-1?-8.41:l+(r-l)*(j+1)/n
         const y=h+(H-h)*j/n,Y=h+(H-h)*(j+1)/n
         if(Y!==y)quad(at(u,y,i+.06),at(u,Y,i+.06),at(u,Y,o-.06),at(u,y,o-.06),0x7b8187)
         for(const [x,X,t]of [[u,u+.045,0xc9cbcc],[u+.045,v,0xa2a4a5]])

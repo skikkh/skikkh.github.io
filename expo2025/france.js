@@ -513,9 +513,10 @@ export async function france(renderer,scene,light,mobile,film){
  function update(view,enabled){
    const near=view.position.distanceTo(anchor)
    group.visible=near<107;details.visible=enabled&&near<86
-   if(!enabled)return
-   if(!shop&&near<56)shop=bakery(details,light,origin,angle)
+   if(enabled&&!shop&&near<56)shop=bakery(details,light,origin,angle)
+   // 区画を離れた後も看板用の画像を遠方で解放する。
    if(shop)shop(view.position)
+   if(!enabled)return
    const u=light.uniforms
    const key=[u.night.value,u.rain.value,u.dream.value,Math.round(u.after.value*8),Math.round(u.dusk.value*7),Math.round(u.sun.value.x*6)].join('/')
    if(key===last)return

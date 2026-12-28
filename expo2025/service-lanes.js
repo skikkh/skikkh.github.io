@@ -155,7 +155,7 @@ export function approaches(group,shared,id,c,s,part){
         }
       }
     }
-    const dashes=[[],[354,356,358,360,362,364,366,368,370],[346,348,350,352,354,379,381,383,385,387],[350,359.6,369,378.45,387.95,397.45]][div]
+    const dashes=[[],[354,356,358,360,362,364,366,368,370],[346,348,350,352,354,379,381,383,385,387],[350,359.6,369,378.45,387.95]][div]
     for(const r of dashes){
       const length=div===3?4.72:1.1
       for(let t=r;t<r+length;t+=.6)stripe(t,Math.min(.6,r+length-t),.49,.51)

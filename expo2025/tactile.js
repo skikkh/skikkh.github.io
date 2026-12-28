@@ -136,7 +136,7 @@ const paths={
   西環南:[[40,[-312.65,53.392],51,[-314.005,44.597],[-315.297,35.086],52,[-316.05,26.118],[-316.511,19.637],[-317.005,13.154],[-317.211,2.256],41,[-316.737,-17.635],[-316.029,-26.004]]],
   鏡横:[[38,[-39.529,161.227],[-43.283,161.957]]],
   鏡南枝:[[鏡南分岐,[-26.307,177.42],観覧東角,観覧東坂]],
-  環六外:[[41,[-320.952,-7.553],[-333.604,-8.012],[-339.691,-8.587]]],
+  環六外:[[41,[-320.952,-7.553],[-333.604,-8.012],[-339.691,-8.587],[-356.45,-9.27]]],
   環十三:[[[-286.886,-135.152],42,[-282.024,-145.131]],[[-262.885,-132.422],[-276.573,-136.311],[-277.21,-136.634],42,[-289.586,-142.852],[-303.55,-150.026],[-305.207,-149.828]]],
   環十九:[[[-238.717,-208.765],43,[-232.707,-215.464]],[43,[-244.496,-219.994],65]],
   環二十一:[[[-215.907,-232.298],44,[-209.217,-238.318]],[44,[-220.523,-244.154],[-227.949,-252.269]]],
@@ -200,6 +200,26 @@ paths.北売店前=[[[76.25692,-329.14218],北売店前]]
 const 西広場丁字=junctions.push(paths.西交通南[0][0])
 paths.西交通南[0][0]=paths.西交通西[0][0]=西広場丁字
 paths.西交通[0].push(西広場丁字)
+// 門外の航空測線（51357380・81）。門の柱列を基準に、黄芯が読めない区間は空ける。
+function plazaAxis(x,z,u,v){
+  const n=Math.hypot(u,v)
+  return (t,d)=>[x+(v*d-u*t)/n,z-(u*d+v*t)/n]
+}
+const eastPlaza=plazaAxis(556.63,-147.41,.77591,.63085)
+const westPlaza=plazaAxis(-589.42,-286.1,.83236,.55424)
+paths.東門外=[
+  [[56,16.6],[56,42.1]],[[56,42.6],[56,49.3]],[[56,50.2],[56,50.7]],
+  [[56,51.1],[56,52.4],[57.7,52.4]],[[58.4,52.4],[59.5,52.4]],
+  [[59.9,52.4],[70.9,52.4]],[[71.7,52.4],[90.2,52.4]],
+  [[90.8,52.4],[103.25,52.4],[103.25,86.4]],
+  // 夢洲駅の横列の端から排水蓋の手前まで。枝を本線の側面で止める。
+  [[103.10,78.55],[99.35,78.55],[99.35,83.46]]
+].map(row=>row.map(([t,d])=>eastPlaza(t,d)))
+paths.西門外=[
+  [[69.2,16.2],[69.2,84.5]],[[69.2,84.8],[69.2,125.6]],
+  // W54前は測線の広場寄り（黄芯の読取幅 -138.4〜-138.2）。Dの横列端まで。
+  [[-69.6,19.35],[-138.2,19.35],[-138.2,121.531],[-138.2,122.131]]
+].map(row=>row.map(([t,d])=>westPlaza(t,d)))
 const point=i=>typeof i==='number'?junctions[i-1]:i
 // Mori-06・10・11・14・19〜24・71、コモンズB/C前のDaichi16〜19。主列と分岐の灰色の側帯。
 const forestRim=new Set(['北内','森北','森南','森出口','森東','東森枝','西内'])
@@ -252,7 +272,7 @@ function survey(){
           name==='球体北'||name==='西店舗'||name==='西門東'||name==='西路'&&(
           row[0][0]===-555.061&&j>=4||row[0][0]===-413.102&&j<=2)
         const trim=westBorder?2:(name==='東門北'&&(p===8||q===8))||name==='東門北西'?2:name==='東門北東'?(j<3?2:-2):name==='東環口'&&j>=6?2:name==='光'&&j>=2&&j<=8?true:black
-        runs.push({a:add(p,q,trim),b:add(q,p,trim),black:trim})
+        runs.push({a:add(p,q,trim),b:add(q,p,trim),black:trim,plaza:name==='東門外'||name==='西門外'})
       }
     }
   }
@@ -354,6 +374,11 @@ warningRows.set(ブラジル東,3)
 warningRows.set(木館前,5)
 warningRows.set(北売店前,3)
 warningRows.set(森東斜路,4)
+// RL-out34・702-0/1。水栓台の西からW01の黒い壁前へ。
+const 西飲食端=junctions.push([-62.523,-335.265],[-61.610,-342.879])-1
+paths.西飲食端=[[西飲食端,[-63.184,-339.496],西飲食端+1]]
+warningRows.set(西飲食端,3)
+warningRows.set(西飲食端+1,3)
 
 // 協会の施設整備ガイドライン G-8〜10、172-1/3、173-3、230-3/4、231-0。
 // 同じ列の線状・点状・遠景は同じ素材。写真の夕空や日陰の青みを反射色に重ねない。
@@ -366,7 +391,12 @@ const deckTone=new Map([[ochre,[150,132,94]],[face,[153,135,97]],[rib,[161,142,1
 const slopeTone=new Map([[ochre,[203,149,104]],[face,[209,155,110]],[rib,[217,165,121]],
   [foot,[169,108,81]],[edge,[146,88,75]]])
 // 広場側の横断蓋は既存の gate-approach.js の上端+12mm。両端を1枚でまたぐ。
-function crossingLip(x,z){
+function crossingLip(x,z,h){
+  // 西Dの最後二枚。奥行121.63から待機床（+3.5mm）を越え、既存横列の上端20mmに合わせる。
+  if(h>0&&x> -407.2&&x< -406.5&&z> -311.3&&z< -310.5){
+    const d=((x+589.42)*.55424-(z+286.1)*.83236)/Math.hypot(.83236,.55424)
+    return .017*Math.max(0,Math.min(1,(d-121.531)/.6))
+  }
   // 東坂手前のすり付け。架台の高さを敷材に合わせる。
   if(x> -31.6&&x< -28.55&&z>189.15&&z<193.25){
     const q=x+61,r=z-184.188
@@ -395,7 +425,7 @@ function batch(ground,upper=false){
   const xyz=[],rgb=[],indices=[]
   function point(p,h,color){
     const x=p[0],z=p[1]
-    xyz.push(x,(upper?(ground(x,z)??p[3]):ground(x,z))+h+(upper?(p[2]??0):crossingLip(x,z)),z)
+    xyz.push(x,(upper?(ground(x,z)??p[3]):ground(x,z))+h+(upper?(p[2]??0):crossingLip(x,z,h)),z)
     const tone=upper?(deckTone.get(color)||color):color
     rgb.push(tone[0],tone[1],tone[2])
     return xyz.length/3-1
@@ -694,6 +724,7 @@ const trimColor=kind=>greyWidths.has(kind)?greyEdge:blackEdge
 const trimWidth=kind=>kind?(greyWidths.get(kind)??darkWidth):0
 function lineSurface(g,run,near){
   const {frame:baseFrame,step,count,black}=run
+  const mat=c=>run.plaza?slopeTone.get(c):c
   // 188-0。分岐の南側で線状列が細い排水格子に突き当たる。面と突起を同じ位置で切る。
   if(run.slot){
     const a=run.slot-.019,b=run.slot+.019
@@ -766,7 +797,7 @@ function lineSurface(g,run,near){
         }
         continue
       }
-      g.plane(frame,a,b,-w,w,.0016,ochre)
+      g.plane(frame,a,b,-w,w,.0016,mat(ochre))
       if(greyWidths.has(black)){
         // 外側の目地も各縁幅に含める。地面側の面と同じメッシュにまとめる。
         const outer=w+border,join=outer-.004
@@ -783,15 +814,15 @@ function lineSurface(g,run,near){
   }
   for(let i=0;i<count;i++){
     const a=i*step,b=a+step
-    const w=.15+border,c=black?edging:edge
+    const w=.15+border,c=black?edging:mat(edge)
     g.wall(frame,a,w,b,w,c)
     g.wall(frame,b,-w,a,-w,c)
     if(i===0&&run.start)g.wall(frame,a,-w,a,w,c)
     if(i===count-1&&run.end)g.wall(frame,b,w,b,-w,c)
-    g.bevel(frame,a+.001,b-.001,-.149,.149,.0016,.003,.0014,edge,face)
+    g.bevel(frame,a+.001,b-.001,-.149,.149,.0016,.003,.0014,mat(edge),mat(face))
     for(let j=0;j<4;j++){
       const v=(j-1.5)*.075
-      g.bevel(frame,a+.01,b-.01,v-.0135,v+.0135,.003,.008,.005,foot,rib)
+      g.bevel(frame,a+.01,b-.01,v-.0135,v+.0135,.003,.008,.005,mat(foot),mat(rib))
     }
   }
 }
@@ -1055,7 +1086,7 @@ export function tactile(scene,light,ground,mobile=false,terrain){
   const inside=[surface(1,true),surface(1,false)]
   const outer=[surface(5,true),surface(5,false)]
   function add(x,z,draw,item,slab){
-    const external=x< -420||x>425
+    const external=x< -420||x>425||item?.plaza
     // 遠景と近景は同じ測線・描画関数を参照し、頂点は区画ごとに確定する。
     const material=external?outer:inside,entry={draw,item}
     if(slab){
@@ -1072,6 +1103,15 @@ export function tactile(scene,light,ground,mobile=false,terrain){
     if(!detail.has(id))detail.set(id,{x:10*i+5,z:10*j+5,items:[],mesh:null,material,slab})
     detail.get(id).items.push(entry)
   }
+  // 夢洲駅正面、4xUHssxk7QQ 295秒。坂下の黄帯は航空測線で幅約60cm。
+  // 300mm角の割付は推定。突起の形までは確認できないので目地までとする。
+  for(const t of [84.5,88.7,92.9,97.1])add(...eastPlaza(t,82.25),(g,_,near)=>{
+    const f=(u,v)=>eastPlaza(t+u,82.25+v)
+    if(!near){g.plane(f,-2.1,2.1,-.3,.3,.0016,slopeTone.get(ochre));return}
+    for(let i=-7;i<7;i++)for(const v of [-.3,0]){
+      g.bevel(f,i*.3+.001,i*.3+.299,v+.001,v+.299,.0016,.003,.0014,slopeTone.get(edge),slopeTone.get(face))
+    }
+  })
   // 255-3・256-2。植え込みの切れ目に向き合う点状の二列。両面の縁を閉じ、線状列で結ばない。
   for(const [c,s,d,tiles] of [[11.9501,-.0735,51.061,12],[15.0427,-.1125,51.493,15]]){
     const u=c+s*(d-51),v=1/Math.hypot(1,s)
@@ -1096,11 +1136,12 @@ export function tactile(scene,light,ground,mobile=false,terrain){
       g.lineStud(strip,end-(i?.275:.227),end+.009,v)
     }
   })
-  for(const {a,b,black} of runs){
+  for(const {a,b,black,plaza} of runs){
     const [x,z]=a.pos,[dx,dz]=plus(b.pos,a.pos,-1)
     const length=Math.hypot(dx,dz)
     // 標準部は300 mmピッチ。測線の余りは端の切り物だけで吸収する。
-    const step=.30,n=Math.ceil(length/step),cut=(n*step-length)*.5
+    // 門外の軸変換で25.5mが僅かに伸びても、85枚の両端を半枚に割らない。
+    const step=.30,n=Math.ceil(length/step-(plaza?1e-9:0)),cut=(n*step-length)*.5
     const u=-dz/length,v=dx/length
     // 黒縁を含む直角の内側が反転しないよう、斜めの切り口は隣接二枚までで戻す。
     const reach=Math.min(2,n)
@@ -1119,7 +1160,7 @@ export function tactile(scene,light,ground,mobile=false,terrain){
       const branch=black===9&&Math.abs(x-215.084)<.01&&Math.abs(z+93.674)<.01
       const rim=black===2&&x>433.5&&x<435.&&z> -143.&&z< -141.&&dx>12
       add(...frame(count*step*.5,0),rim?socketGuide:lineSurface,{frame,step,count,
-        first:!i,last:i+count===n,black,slot:branch&&!i?.957-.45+cut:0,start:!i&&a.end,end:i+count===n&&b.end})
+        first:!i,last:i+count===n,black,plaza,slot:branch&&!i?.957-.45+cut:0,start:!i&&a.end,end:i+count===n&&b.end})
     }
   }
   // 長さ1.68mの3点を同じ既設区画で表示。境の1点だけに近景の描画を増やさない。

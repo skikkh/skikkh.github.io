@@ -196,11 +196,17 @@ function roofSupports(s){
    // 機器の列に沿う2本と、広場側の軒先の真下の1本の溝蓋。幅約0.48m、約1.5mごとに短い白札。
    const from=axes[0]+.4,to=axes.at(-1)-.4,n=Math.round((to-from)/1.5),step=(to-from)/n
    for(const z of [-4.8,2.1,14.68]){
-     box((from+to)*.5,.0015,z,to-from,.003,.48,0x8f8d86)
-     for(const side of [-1,1])lip((from+to)*.5,.0036,z+side*.232,to-from,.0016,.016,0x5d6060)
+     // 東誘導格子の3組目。東カルバートから東案内へ続く300mmの両側で蓋と縁を切る。
+     const t=-54.909359-.004617304*z
+     const cover=(put,l,r,y,q,h,d,c)=>{
+       for(const [a,b] of [[l,Math.min(r,t-.152)],[Math.max(l,t+.152),r]])
+         if(b>a)put((a+b)*.5,y,q,b-a,h,d,c)
+     }
+     cover(box,from,to,.0015,z,.003,.48,0x8f8d86)
+     for(const side of [-1,1])cover(lip,from,to,.0036,z+side*.232,.0016,.016,0x5d6060)
      for(let i=0;i<n;i++){
        const x=from+(i+.5)*step
-       lip(x,.0036,z,step-.012,.0016,.44,0xb5b2a9)
+       cover(lip,x-step*.5+.006,x+step*.5-.006,.0036,z,.0016,.44,0xb5b2a9)
        lip(x,.0052,z,.05,.0014,.2,0xe9e8e2)
      }
    }
@@ -485,7 +491,8 @@ function equipment(s){
    }
    for(const dir of [-1,1]){
      const laneX=x+dir*offset
-     barricade(s,laneX+dir*1.183,front+6.268,4.45)
+     if(east&&i===axes.length-1&&dir<0)barricade(s,-53.91,10.525,3.25)
+     else barricade(s,laneX+dir*1.183,front+6.268,4.45)
      pathRails(s,laneX+dir*.845,front+1.976,front+3.795)
    }
  }

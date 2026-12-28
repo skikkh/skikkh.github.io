@@ -35,7 +35,15 @@ export async function relief(unpack){
    const a=values[k],b=values[k+1],c=values[k+nx],h=values[k+nx+1]
    return shore.sample(x,z)+.01*(s+t<=1?a+(b-a)*s+(c-a)*t:h+(c-h)*(1-s)+(b-h)*(1-t))
  }
- const block=(x,z)=>inside(x,z)&&(landscape[at(x,z)+3]&7)!==0
+ function block(x,z){
+   if(!inside(x,z))return false
+   const k=at(x,z),water=landscape[k+3]&7
+   if(water!==2||z> -95.2||landscape[k])return water!==0
+   // 東水盤の乾いた岸。西の園路との合流部だけ中央の区分が欠ける。
+   const join=z>=-97&&path(x-1,z)&&path(x+1,z)
+   return !((path(x,z)||join)&&shore.sample(x,z,4)>.48&&
+     originalLevel(x,z)>=plan.pools[1][0]+.025)
+ }
  const planted=(x,z)=>inside(x,z)?landscape[at(x,z)]/255:0
  const path=(x,z)=>inside(x,z)&&landscape[at(x,z)+1]>111
  function surface(scene,light,shape){

@@ -332,11 +332,16 @@ function culvert(S,openWest){
      }
    }
  }
+ // 白線と車列は東広場の表示範囲外にも続く。路面と桁だけを広場と同じ座標で残す。
+ const bridge=new T.Group()
+ bridge.name='夢洲南高架橋・取付坂と桁'
+ bridge.position.copy(S.group.position);bridge.rotation.copy(S.group.rotation)
+ S.group.parent.add(bridge)
  for(const [data,color] of [[road,[.29,.293,.307]],[curb,[.68,.59,.552]]]){
    const g=new T.BufferGeometry()
    g.setAttribute('position',new T.Float32BufferAttribute(data,3));g.computeVertexNormals()
    const m=new T.Mesh(g,S.light.material(5,null,color))
-   m.name='高架の取付部';S.group.add(m)
+   m.name='高架の取付部';bridge.add(m)
  }
  wire(S,-98,-85.8,180.54,180.54,1.92,0x318060,true)
  box(-91.9,.087,180.56,12.2,.174,.186,0xd9dad8)

@@ -1,5 +1,5 @@
 // 東ゲート店の外装、ガラス面、床・天井・壁、会計と裏通路。数値はすべて店の局所座標（m）。
-import {A,F,L,R,front,back,rear,bay,roofAt,partition,entry,leave,shut,tills,lanternWall,counter,fold,side,low,world} from './daimaru-gate-plan.js'
+import {A,F,L,R,front,back,rear,bay,roofAt,partition,entry,leave,forecourt,sideCourt,shut,tills,lanternWall,counter,fold,side,low,world} from './daimaru-gate-plan.js'
 import {K} from './daimaru-gate-kit.js'
 const iron=0x24262a,black=0x1b1c20,larch=0xb98a5a,glulam=0xc08a55,wall=0x35363a
 export const glazed=[7.387,21.433],lintel=2.31,sash=[.04,3.17]
@@ -53,18 +53,60 @@ export function cladding(){
  return s
 }
 
+// 屋外の取合い。既設レールはそのまま使い、両脇は壁際の通行制限が切れる位置で地盤に戻す。
+export function outsidePaving(k){
+ const {use,quad,form}=k,gray=0x969593
+ use(K.paint)
+ function triangle(p,q,r){
+  const [x,y,z]=q.map((v,i)=>v-p[i]),[u,v,w]=r.map((a,i)=>a-p[i])
+  const cross=[y*w-z*v,z*u-x*w,x*v-y*u],len=Math.hypot(...cross)
+  const n=cross.map(a=>a/len)
+  form({p:[...p,...q,...r],n:[...n,...n,...n],i:[0,1,2]},gray)
+ }
+ function join({a,b,pad,start,edge,end,height},at){
+  const pt=(x,d)=>at(x,height(x,d),d)
+  // 中央は一枚の平面。左右のすり付けは歩行面と同じ折れ線で分ける。
+  quad(pt(a+pad,start),pt(a+2*pad,edge),pt(b-2*pad,edge),pt(b-pad,start),gray)
+  quad(pt(a+2*pad,edge),pt(a+pad,end),pt(b-pad,end),pt(b-2*pad,edge),gray)
+  for(const [x,s] of [[a,pad],[b,-pad]]){
+   const l=x+s,r=x+2*s
+   quad(pt(x,start),pt(x,edge),pt(l,edge),pt(l,start),gray)
+   triangle(pt(l,start),pt(l,edge),pt(r,edge))
+   triangle(pt(l,edge),pt(l,end),pt(r,edge))
+   triangle(pt(x,start),at(x,0,start),pt(x,edge))
+  }
+ }
+ join(forecourt,(u,y,v)=>[u,y,v])
+ join(sideCourt,(v,y,d)=>[-d,y,v])
+ // 側面はレール内端から測量外壁まで160mm。壁線より店内に延ばさない。
+ const [p,q]=leave,u=flank+.08,h=sideCourt.height(p,sideCourt.start)
+ quad([u,h,p],[u,h,q],[L,F,q],[L,F,p],gray)
+ for(const v of leave){
+  quad([flank+.02,0,v],[u,0,v],[u,F,v],[flank+.02,F,v],gray)
+  quad([u,0,v],[L,0,v],[L,F,v],[u,h,v],gray)
+ }
+}
+
 export function store(k,C,mobile){
  const {use,box,beam,quad,tube,lathe,pane,card,within}=k
  glassFront();glassSide();room();ceiling();cashier();passage()
  // 黒いサッシ、上の横桟、二重の下枠。
- function mullions(at,a,b,n,skip=()=>false){
+ function mullions(at,a,b,n,opening){
   use(K.iron)
-  for(let i=0;i<=n;i++){const x=a+(b-a)*i/n;if(!skip(x))beam(at(x,sash[0],0),at(x,sash[1],0),.058,.09,iron)}
-  for(const [y,h]of [[sash[1]-.04,.09],[sash[0]+.03,.09]])beam(at(a,y,0),at(b,y,0),.1,h,iron)
+  for(let i=0;i<=n;i++){
+   const x=a+(b-a)*i/n
+   if(opening&&x>opening[0]-.35&&x<opening[1]+.35)continue
+   beam(at(x,sash[0],0),at(x,sash[1],0),.058,.09,iron)
+  }
+  const top=sash[1]-.04,bottom=sash[0]+.03
+  beam(at(a,top,0),at(b,top,0),.1,.09,iron)
+  // 大丸松坂屋の正面写真。下枠は左右の縦枠（幅75mm）で止まり、開口を横切らない。
+  const runs=opening?[[a,opening[0]-.0375],[opening[1]+.0375,b]]:[[a,b]]
+  for(const [l,r] of runs)beam(at(l,bottom,0),at(r,bottom,0),.1,.09,iron)
  }
  function glassFront(){
   const at=(u,y,d)=>[u,y,face+d],[a,b]=glazed,g=(b-a)/panes,unit=[a+7*g,b-4*g]
-  mullions(at,a,b,panes,u=>u>entry[0]-.35&&u<entry[1]+.35)
+  mullions(at,a,b,panes,entry)
   use(K.iron);beam(at(a,lintel,0),at(b,lintel,0),.07,.07,iron)
   for(const u of entry)beam(at(u,0,0),at(u,lintel,0),.075,.1,black)
   // ガラスの箱の両端の袖と天端。

@@ -47,9 +47,17 @@ const along=(line,t)=>{
  const i=Math.min(line.length-2,Math.floor(t)),f=t-i
  return [mix(line[i][0],line[i+1][0],f),mix(line[i][1],line[i+1][1],f)]
 }
-// 高さが舗装へそろう縁。擁壁で受ける区間と銀膜側は含めない。
-const flush=[inner[0],...outer,wallTo]
-const crescent=[...outer,...inner.slice().reverse()]
+// 入口左。06OC95894C の地表色と協会実写681-0。灰色の帯の先の不確かな緑は含めない。
+// 元の盛土の端から舗装までを、既存の16区間へ折り返しなしでつなぐ。
+const corners=[entry,[349.6,-25.05],[349.05,-26.85],[349.8,-27.1],[349.55,-28.4],
+ [350.3,-28.65],[349.95,-29.45],[349.85,-30.6],[349.72,-31.6]]
+const returnRow=[.25,.5,.75,1,1.25,1.5,1.75,2,3,10/3,11/3,4,5,5.5,6,7,8].map(t=>along(corners,t))
+export const entryRim=[entry,...returnRow],pavingY=.005
+const extension=[...entryRim,inner[0]]
+// 回り込みは旧縁から最大約2.18m。盛土の起点と植床を除く幅2.3mの基準はそのままにする。
+const bank=[inner[0],...outer,wallTo]
+const flush=[inner[0],...returnRow.slice().reverse(),...outer,wallTo]
+const crescent=[...outer,...inner.slice().reverse(),...returnRow.slice().reverse()]
 const south=[[365.72,-9.06],[377.52,-7.26],[376.11,-5.31],[371.74,-5.32],[371.78,8.26],[370.2,10.4],[362.7,10.45],[362.98,8.21]]
 const inside=(x,z,poly)=>{
  let hit=false
@@ -60,18 +68,24 @@ const inside=(x,z,poly)=>{
  return hit
 }
 function relief(x,z){
- const rim=nearest(x,z,flush)[0],[hem,s]=nearest(x,z,foot),i=Math.min(foot.length-2,Math.floor(s))
+ const rim=nearest(x,z,bank)[0],[hem,s]=nearest(x,z,foot),i=Math.min(foot.length-2,Math.floor(s))
  const top=mix(crown[i],crown[i+1],s-i),t=rim/(rim+Math.max(0,hem-GAP)+1e-6)
  // 縁の立ち上がりが急で、館に近づくほど平らになる。面のわずかな波打ちは実写に合わせた推定。
  const wave=Math.min(1,rim/1.6)*(.007*Math.sin(x*1.31+z*.74)+.006*Math.sin(z*1.17-x*.53+1.4))
- return {y:BASE+top*(1-(1-t)**2.3)+wave,rim,hem}
+ const y=BASE+top*(1-(1-t)**2.3)+wave
+ if(x<346.8||x>350.5||z< -32.35||z> -24||hem<GAP+.04)return {y,rim,hem,walk:y}
+ // 舗装の描画面は地盤より5mm高い。新しい縁で描画は舗装へ、歩行高は地盤へそろえる。
+ const added=inside(x,z,extension),edge=nearest(x,z,extension)[0]
+ const f=added?edge/Math.max(.14,edge+segment(x,z,entry,inner[0])[0]):Math.min(1,edge/.14)
+ const walk=(added?BASE:y)*f
+ return {y:walk+pavingY*(1-f),rim:nearest(x,z,flush)[0],hem,walk,added}
 }
 export const lawnHeight=(x,z)=>relief(x,z).y
 
 // 植床の格子から外す範囲。輪郭の外でも縁に接する土色と株は芝の誤判定なので含める。
 export function onLawn(x,z,margin=0){
  if(x<338.5||x>392.5||z<-66.5||z>12)return false
- if(z<-20)return inside(x,z,crescent)||margin>0&&nearest(x,z,flush)[0]<margin
+ if(z<-20)return inside(x,z,crescent)||margin>0&&nearest(x,z,bank)[0]<margin
  return inside(x,z,south)||margin>0&&nearest(x,z,[...south,south[0]])[0]<margin
 }
 
@@ -121,8 +135,9 @@ export function lawnFloor(x,z){
  if(segment(x,z,wallFrom,wallTo)[0]<.27)return false
  // 溝は芝の内側の縁から膜の下端まで。館内の床には及ばない。
  if(!inside(x,z,crescent))return nearest(x,z,foot)[0]<GAP+.04?false:undefined
- const {y,hem}=relief(x,z)
- return hem<GAP+.3?false:y
+ const {walk,hem,added}=relief(x,z)
+ // 回り込み部分は従来の舗装側と同じ溝の通行制限を保つ。
+ return hem<GAP+(added ? .04 : .3)?false:walk
 }
 
 const vertexShader=varying+`
@@ -276,7 +291,7 @@ function build(){
   cells.push({at,x,z,radius:Math.max(...list.map(v=>Math.hypot(v[0]-x,v[1]-z)))})
  }
  // 外側の縁から銀膜の縁へ張る面。縁の近くほど細かく割る。
- const rows=16,grid=[]
+ const rows=returnRow.length-1,grid=[]
  let reached=0
  for(const [x,z] of outer){
   reached=Math.max(reached,nearest(x,z,inner)[1])
@@ -287,6 +302,7 @@ function build(){
   }
   grid.push(line)
  }
+ grid.unshift(returnRow.map(([x,z])=>vertex(x,pavingY,z,new T.Vector3(0,1,0),0,nearest(x,z,foot)[0],0)))
  for(let i=0;i<grid.length-1;i++)for(let j=0;j<rows;j++)patch(grid[i][j],grid[i+1][j],grid[i+1][j+1],grid[i][j+1])
  // 待機列の裏の平らな芝。三つの四辺形に分け、裾からの距離を細かく持たせる。
  const up=new T.Vector3(0,1,0),ring=[...foot,[386.87,-40.28],[388.99,-35.19],[390.66,-24.79],[388.75,-15.58],[383.59,-9.16],[380.05,-7.37],[376.19,-6.15],[371.66,-6.36],[365.7,-9.05]]

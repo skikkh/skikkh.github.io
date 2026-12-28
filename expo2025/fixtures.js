@@ -324,6 +324,17 @@ export async function illumination(scene,light,mobile,ground,sky){
       }
     }
   }
+  // Kaze-22/23、06OC95770A-197-390。円盤灯1本。屋外通路に収まるよう照射長と向きを調整。
+  {
+    const x=-669.0981,z=-556.0877,y=ground(x,z),h=y+5.815
+    paths.push([x,6,z])
+    for(const [lo,hi,d] of [[0,.036,.326],[.036,2.68,.22],[2.68,4.37,.178],
+        [4.37,5.475,.143],[5.475,5.831,.076],[5.875,6,.615]]){
+      torch(x,y+(lo+hi)/2,z,d,hi-lo,d,0x232628)
+    }
+    prism(x,y+5.852,z,.55,.052,.55,0xd7d0bd)
+    light.rig.line([x-.156,h,z],[x+.156,h,z],[15.62,11.48,6.61],8,.841,.971,[-.9513,-.35,-.30825])
+  }
   // 東西の門は、屋根の断面、文字、通路各列の部材を gates.js でまとめて作る。
   torch.add();strut.add();prism.add();slab.add()
   eastLanternLight(push,ground)

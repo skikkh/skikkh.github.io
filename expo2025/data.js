@@ -1,4 +1,5 @@
 import {overWestPool} from './yume-coast.js'
+import {southRailBlocked} from './south-quay.js'
 import {taxiNorth} from './taxi-stand-access.js'
 import {eastApron,approachHeight} from './bus-east-access.js'
 import {releaseChildren,visitStart,recordVisit,watchVisit} from './detail-assets.js'
@@ -149,7 +150,21 @@ export function texture(name,repeat=false,signal,upload){
   if(signal?.aborted||modelSignal.aborted)return Promise.reject(new DOMException('画像の取得を中断しました','AbortError'))
   if(held.has(name))hurry()
   if(!cache.has(name)){
-    const request=loadTexture(name,repeat,signal,upload)
+    let request=loadTexture(name,repeat,signal,upload)
+    // S12の前庭もこの外壁と同時に組み立てる。退避先も元の要求に含め、離脱時にまとめて返す。
+    if(name==='3-77-0'&&device!=='film'&&signal&&signal!==modelSignal)
+      request=request.catch(async error=>{
+        if(!error?.repeated503||signal.aborted||modelSignal.aborted)throw error
+        const alternate='m-'+name
+        if(device==='desktop'&&modelTexture(name+'.webp',true)===path+alternate+'.webp'){
+          try{return await loadTexture(alternate,repeat,signal,upload)}
+          catch(cause){
+            if(signal.aborted||modelSignal.aborted||cause?.name==='AbortError')throw cause
+            error.cause=cause
+          }
+        }
+        throw Object.assign(error,{forecourtUnavailable:true})
+      })
     cache.set(name,request)
     // 中止直後の再訪が、失敗通知を待っている前回の要求に合流しないようにする。
     const cancel=()=>releaseTexture(name,request)
@@ -297,10 +312,13 @@ export async function terrain(){
   ao.magFilter=ao.minFilter=T.LinearFilter
   ao.needsUpdate=true
   const index=(x,z)=>Math.round(x*2.5+2048)+4096*Math.round(z*2.5+2048)
+  const apronPastGrid=(x,z,coarse=false)=>x>817.3&&eastApron(x,z)&&
+    (coarse?Math.round(x/1.6+512)>=1024:Math.round(x*2.5+2048)>=4096)
   const blocked=(x,z)=>{
     if(taxiNorth(x,z))return z< -819.2?false:blocks.blocked(index(x,z))
     if(x< -951||(x>790&&!eastApron(x,z))||z< -804||x< -957-(z+337)*.673||z>385||z>202+.292*x-1)return true
     if(x< -477&&overWestPool(x,z))return true
+    if(z>260&&southRailBlocked(x,z))return true
     if(x< -815){
       const i=Math.round(x*2.5+2752)+768*Math.round(z*2.5+2048)
       return Boolean(westWalls[i>>3]&(128>>(i&7)))
@@ -313,10 +331,11 @@ export async function terrain(){
     // 40cm格子を膨張した際に路面の矢印を塞いだ外側だけ、柱の向きで区切る。
     if(x>=205.4&&x<206.6&&z>=242.6&&z<243.8&&
        (x-205.833)*.770548-(z-243.628)*.637382>.446)return false
+    if(apronPastGrid(x,z))return false
     const i=index(x,z)
     return blocks.blocked(i)
   }
-  const height=(x,z)=>z< -819.2&&taxiNorth(x,z)?0:blocks.height(index(x,z))*.1
-  const elevation=(x,z)=>z< -819.2&&taxiNorth(x,z)?0:x< -815?westMap[Math.round(x/1.6+688)+192*Math.round(z/1.6+512)]:map[Math.round(x/1.6+512)+1024*Math.round(z/1.6+512)]
+  const height=(x,z)=>apronPastGrid(x,z)||z< -819.2&&taxiNorth(x,z)?0:blocks.height(index(x,z))*.1
+  const elevation=(x,z)=>apronPastGrid(x,z,true)||z< -819.2&&taxiNorth(x,z)?0:x< -815?westMap[Math.round(x/1.6+688)+192*Math.round(z/1.6+512)]:map[Math.round(x/1.6+512)+1024*Math.round(z/1.6+512)]
   return {ao,blocked,height,map,elevation,westMap,park,ground:park.ground}
 }

@@ -55,6 +55,23 @@ const lines=[
 ]
 const shades=[[26.52,5.27],[28.83,5.26],[31.03,3.51],[32.13,2.83]]
 const benches=[[-.598,-.31,3.56],[0,.33,3.69],[.74,1.295,3.76],[1.53,2.09,3.76],[2.23,2.81,3.7]]
+// 前庭.npy（06OC95880B/C、10cm）の地際と低木の端。陰で欠けたエミュー側の奥は幹と列の間で補間。
+// 砂色の舗装の端と通行判定に同じ閉曲線を使う。座標は館の前庭(u,d)。
+const bedSteps=3
+function bedLine(points){
+ const curve=new T.CatmullRomCurve3(points.map(([u,d])=>new T.Vector3(u,0,d)),true,'catmullrom')
+ return curve.getPoints(points.length*bedSteps).slice(0,-1).map(p=>[p.x,p.z])
+}
+const emuBed=bedLine([
+ [24.36,8.25],[24.62,7.54],[25.12,6.97],[25.66,6.67],[26.19,6.76],[26.79,7.13],[27.23,7.61],[27.62,8.23],
+ [27.78,8.84],[27.63,9.44],[27.22,9.97],[26.59,10.13],[25.98,10],[25.39,9.65],[24.94,9.22],[24.55,8.79]
+])
+const kangarooBed=bedLine([
+ [17.69,14.58],[17.81,13.77],[18.17,12.98],[18.52,12.19],[19.12,11.56],[19.8,11.24],[20.52,11.56],
+ [21.34,12.06],[22.08,12.61],[22.69,13.37],[23.12,14.14],[23.42,14.98],[23.62,15.89],[23.62,16.85],
+ [23.48,17.56],[23.06,18.21],[22.34,18.72],[21.48,19.08],[20.72,19.14],[19.98,18.91],[19.16,18.45],
+ [18.66,18.23],[18.48,17.74],[18.24,17.1],[18.03,16.7],[17.71,15.65]
+])
 function obstacle(u,d){
  if(u>25&&u<34.4&&d>2.3&&d<13.8){
   for(const path of lines)if(nearEdge(u,d,path,0,path.length-1,.204))return true
@@ -64,7 +81,9 @@ function obstacle(u,d){
   const a=Math.atan2(d-5.5,u-17.2),r=hypot(u-17.2,d-5.5)
   for(const [lo,hi,m]of benches)if(a>=lo-.05&&a<=hi+.05&&Math.abs(r-m)<.51)return true
  }
- if(hypot((u-20.5)*.9,d-15.14)<3.15||hypot(u-10.8,(d-22.54)*1.23)<1.72)return true
+ if(u>24&&u<28&&d>6&&d<11&&inside(u,d,emuBed))return true
+ if(u>17&&u<24&&d>11&&d<20&&inside(u,d,kangarooBed))return true
+ if(hypot(u-10.8,(d-22.54)*1.23)<1.72)return true
  return false
 }
 const exitCentre=mix(outA,outB,.49)
@@ -929,12 +948,17 @@ if(k.x<21.86&&h<3.38&&k.y< -3.39){
      c=mix(c,c*.36+washTone*(.236+.472*stripe)+vec3(.031,.084,.138)*abs(refl.y),nightfall);
     }
    }
+   if(id==61.){
+    float chips=.52+.38*field(f*7.)+.37*field(f*33.)+.21*seed(floor(f*112.));
+    c=col*chips*mix(.92,.42,nightfall);
+   }
    if(id==19.){
     float shade=mix(smoothstep(-3.,8.,f.y),.15,nightfall);
     c=col*(.48+.34*shade+.09*seed(floor(f*106.))+.065*field(f*10.));
-    vec2 tree=vec2(length((f-vec2(20.5,15.14))*vec2(.9,1.)),length((f-vec2(10.8,22.54))*vec2(1.,1.23)));
-    if(tree.x<3.11||tree.y<1.65)discard;
-    c*=.73+.27*smoothstep(.1,1.8,min(tree.x-3.11,tree.y-1.65));
+    float smallBed=length((f-vec2(10.8,22.54))*vec2(1.,1.23))-1.65;
+    if(smallBed<0.)discard;
+    float crowns=min(length((f-vec2(20.55,15.23))*vec2(1.18,.92))-3.3,length(f-vec2(26.08,8.42))-1.65);
+    c*=.73+.27*smoothstep(.1,1.8,min(crowns,smallBed));
     c*=.79+.21*smoothstep(-5.,5.,f.y);
     float feet=min(length((f-vec2(24.61,15.52))*vec2(1.6,.74)),length((f-vec2(28.11,10.96))*vec2(2.6,1.68)));
     c*=.57+.43*smoothstep(.44,1.48,feet);
@@ -1673,7 +1697,22 @@ function outsideQueue(b){
 }
 function court(b){
  // 前庭と舞台周囲。09–13秒の入口手前の黒い床は別仕上げ。
- b.floor([[.05,.14],[3,.14],[4.95,-4.3],[7,-6.02],[18.28,-5],[23.72,-2.35],[25.58,0],[33.51,0],[33,12.29],[25.5,21.83],[16,25.11],[9.7,24.38],[3.94,13.98]],.032,0xe0c39c,19)
+ const paving=[[.05,.14],[3,.14],[4.95,-4.3],[7,-6.02],[18.28,-5],[23.72,-2.35],[25.58,0],[33.51,0],[33,12.29],[25.5,21.83],[16,25.11],[9.7,24.38],[3.94,13.98]]
+ const beds=[emuBed,kangarooBed],vertices=[paving,...beds].flat()
+ const loop=line=>line.map(([u,d])=>new T.Vector2(u,d))
+ for(const tri of T.ShapeUtils.triangulateShape(loop(paving),beds.map(loop))){
+  b.face(0xe0c39c,tri.map(i=>point(vertices[i],.032)),19)
+ }
+ // 既存舗装の小口を閉じる。共通の植樹床が実測の縁まで届かない区間だけ、表土を同じ縁までつなぐ。
+ for(const bed of beds)for(let i=0;i<bed.length;i++)b.wall(bed[i],bed[(i+1)%bed.length],0,.032,0x33281e,61)
+ function soil(bed,from,to,inner){
+  const edge=bed.slice(from*bedSteps,to*bedSteps+1)
+  b.floor([...edge,...inner.reverse()],.012,0x443829,61)
+ }
+ soil(emuBed,0,7,[[24.7,8.15],[25.12,8.5],[25.5,8.7],[25.8,8.62],[25.97,8.17],[26.17,7.65],[26.53,7.59],[26.93,7.88]])
+ soil(kangarooBed,3,8,[[19.35,11.85],[19.8,11.39],[20.36,11.68],[20.7,12.59]])
+ soil(kangarooBed,9,11,[[22.77,14.14]])
+ soil(kangarooBed,14,20,[[22.89,18.08],[22.22,18.23],[21.22,18.18],[20.72,18.55],[19.94,18.53]])
  b.floor(gate,.058,0x292634)
 }
 

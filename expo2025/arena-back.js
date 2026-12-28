@@ -6,6 +6,7 @@ import {collector} from './arena-back-kit.js'
 import {concrete,glass,lamp,net,sheet,steel,turf} from './arena-back-finish.js'
 import {printSheet,sheetAreas} from './arena-back-print.js'
 import {earth,screen,yardFence} from './arena-back-berm.js'
+import {arenaWest} from './arena-west.js'
 export {arenaBackBlocked,arenaBackLevel} from './arena-back-plan.js'
 
 const black=0x34373d,trim=0x24262a,deck=0x1d1f23,under=0x1a1c20,cap=0x82878f,pipe=0xb4b8bc,cast=0x959a9d,wingCast=0xd6d7d8,pale=0xc3c5c9
@@ -266,6 +267,7 @@ export function arenaBack(meshes,light,near=true){
   const kit=collector()
   bottom(kit);walls(kit,near);storey(kit,near);roof(kit,near);canopy(kit,near);lights(kit,near);rooms(kit);notices(kit)
   earth(kit);screen(kit,near);yardFence(kit,near)
+  arenaWest(kit,near)
   const print=printSheet(light),paper=sheet(light,print.tex)
   const drop=()=>{paper.removeEventListener('dispose',drop);print.release()}
   paper.addEventListener('dispose',drop)

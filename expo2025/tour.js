@@ -1,3 +1,4 @@
+import {waveFloor} from './theatre.js'
 import {eastLinesBlocked} from './east-lines.js'
 import {electricityFloor} from './electricity-visit.js'
 import {bahrainFloor} from './bahrain-route.js'
@@ -664,7 +665,7 @@ export function controls(world,canvas,ui){
     if(Number.isFinite(outer))return outer
     const seat=terraceLevel(x,z)
     if(typeof seat==='number')return seat
-    return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z,aim.base.y)??world.hill.level(x,z)??world.reborn.level(x,z,aim.base.y)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z,aim.base.y)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??world.spanish.level(x,z,nav.ground))
+    return (photoLevel(x,z)??world.toiletSites.height(x,z,aim.base.y)??stationLevel(x,z)??world.sumitomoHall.level(x,z,aim.base.y)??world.hill.level(x,z)??world.reborn.level(x,z,aim.base.y)??world.eastInner.level(x,z)??world.infinity.level(x,z)??world.usa.level(x,z,aim.base.y)??world.parkMist.level(x,z)??world.entries.rampLevel(x,z)??waveFloor?.(x,z)??world.spanish.level(x,z,nav.ground))
   }
   function passable(x,z){
     if(aim.mode!=='roof')return ground(x,z)
@@ -715,6 +716,25 @@ export function controls(world,canvas,ui){
     const p=castGround(e);hover=p&&(p.stairs||passable(p.x,p.z))?p:null
   })
   canvas.addEventListener('pointerleave',()=>{hover=null})
+  // 駅の乗降場では、経路を短縮する直線も柱と手すりの判定に通す。
+  function walkClear(a,b){
+    if(!terraceClear(a,b))return false
+    // 経路探索の15cm間隔より手前に手すりの端が入ると、実際の一歩目で止まる。
+    // 出発地点に接する辺だけを細かく確かめ、進める隣の格子へ回り込む。
+    if(a.x===aim.base.x&&a.z===aim.base.z){
+      const dx=b.x-a.x,dz=b.z-a.z,len=Math.hypot(dx,dz)
+      for(let s=.04;s<Math.min(.15,len);s+=.04){
+        if(!passable(a.x+dx*s/len,a.z+dz*s/len))return false
+      }
+    }
+    if(Math.max(a.x,b.x)<785||Math.min(a.z,b.z)>-252||Math.max(a.z,b.z)<-337)return true
+    const n=Math.ceil(Math.hypot(a.x-b.x,a.z-b.z)/.025)
+    for(let i=1;i<n;i++){
+      const x=a.x+(b.x-a.x)*i/n,z=a.z+(b.z-a.z)*i/n
+      if(world.gateways.block(x,z))return false
+    }
+    return true
+  }
   function destination(e){
     const target=castGround(e)
     if(!target){
@@ -726,7 +746,7 @@ export function controls(world,canvas,ui){
   }
   function flyTo(target){
     const climb=target.france?[target]:aim.mode==='walk'?austria.routeTo(aim.base,target,route,passable):undefined
-    const path=climb??route(aim.base,target,passable,aim.mode==='walk'?terraceClear:null)
+    const path=climb??route(aim.base,target,passable,aim.mode==='walk'?walkClear:null)
     drive('')
     if(!path.length){
       ui.message('通路や広場の地面を選んでください。',1650);return
@@ -737,6 +757,7 @@ export function controls(world,canvas,ui){
   }
   function assisted(dt){
     if(!walking()||!assist)return
+    if(assist==='forward'&&awaitingRoom())return
     if(assist==='lap'){
       turn=Math.min(L,turn+1.79*rate*dt)
       guided()
@@ -757,7 +778,7 @@ export function controls(world,canvas,ui){
     const stride=dt*rate*(goal?.guide?1.55:2.16)
     const ds=goal?Math.min(len,stride):stride
     step(dx*ds/len,dz*ds/len);moved=true
-    if(Math.hypot(aim.base.x-x,aim.base.z-z)<ds*.054){
+    if(assist&&Math.hypot(aim.base.x-x,aim.base.z-z)<ds*.054){
       drive('')
       ui.message('この先は通れません。進む方向を変えてください。',1900)
     }
@@ -792,7 +813,7 @@ export function controls(world,canvas,ui){
     stick.x=stick.y=0
     setKnob('none')
   }
-  function place(spot,snap=true){
+  function place(spot,snap=true,resuming=false){
     metro.close()
     setRide(null)
     // 芝庭と出口の案内だけ、従来の着地点から同じ方向を見る。元の案内と館の入口は書き換えない。
@@ -830,7 +851,11 @@ export function controls(world,canvas,ui){
     aim.pitch+=Math.atan(tiltShift)
     if(aim.mode==='walk'&&!ground(aim.base.x,aim.base.z)){
       const t=near(aim.base.x,aim.base.z)
-      if(t)aim.base.set(t[0],1.68,t[1])
+      if(t){
+        const [x,z]=t
+        const keepLevel=resuming&&Number.isFinite(lifeFloor(x,z,aim.base.y))
+        aim.base.set(x,keepLevel?aim.base.y:1.68,z)
+      }
     }
     if(aim.mode==='roof'||aim.mode==='walk')aim.base.y=floorAt(aim.base.x,aim.base.z)+1.67
     if(snap)view={...aim,base:aim.base.clone()}
@@ -910,6 +935,13 @@ export function controls(world,canvas,ui){
     }
     const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.21))
     for(let j=0;j<count;j++){
+      // 自動前進だけを乗降板の手前で止め、壁沿いに乗り場を通り過ぎないようにする。
+      const entry=assist==='forward'&&aim.mode==='roof'&&(atElevator(aim)??onLanding(aim))
+      if(entry){
+        const {b}=entry,u=(a.x-b.x)*b.c+(a.z-b.z)*b.s
+        // 有効幅が狭まる1.52mまでに、最長の一歩（0.21m）ぶんの余裕を取る。
+        if((entry.elevator?-u:u-b.exit)<=1.75){drive('');break}
+      }
       let x=a.x+dx/count,z=a.z+dz/count
       // 住友館の中では縁に沿って向きを回す。ほかの場所（undefined）は従来どおり東西か南北の片方だけ進む。
       const p=valid(x,z)?[x,z]:aim.mode==='walk'?world.sumitomoHall.slide?.(a.x,a.z,x,z,a.y,valid):undefined
@@ -1342,7 +1374,7 @@ export function controls(world,canvas,ui){
   function exit(){restore();saved=null}
   place(spots[0]);tick(.03)
   function resume(location,origin,progress={}){
-    place(location)
+    place(location,true,true)
     paceMenu.restore(progress.rate)
     if(walking()&&Number.isFinite(progress.travel)&&progress.travel>0&&progress.travel<1e6){
       travel=progress.travel

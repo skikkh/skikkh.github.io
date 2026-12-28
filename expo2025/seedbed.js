@@ -152,6 +152,8 @@ function survey(raw,trees,soils){
 // 西の外周道路の路肩、腰掛け下などの旧被覆だけを除外する。実測樹木・勾配・影・乱数の進みは変えない。
 // Zごとに並べた20cm格子。前の帯の直後からの差、東へ続く格子数の順。
 function clearPaving(cells){
+  // 近くも遠くも、平滑化の後に同じ舗装の中心を抜く。1m内の明示指定25点だけを記録する。
+  const masks=[0]
   const strips=atob(
     '64bdBQH/PwGcgSUBhIACAoBAAYFAAYBAAv4/A+g/ARYDgEABgEAC/z8C/z8D/j8D/j8Ch4ACAoBAAYBAAYBAAYiAAwH/PwL+PwECAf1/AYBAAYBA'+
     'AgMC+j8H/T8E/D8F/D8EAQH7PwQBAvk/AgQE/T8Eh4ADAv4/BPw/BYFAAbv8CwHsgngBx4AHAfa/BAGS/ZgBAcWANgHJ3AQC7vwWAYGAAQH/PwIH'+
@@ -186,41 +188,50 @@ function clearPaving(cells){
     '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
-    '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'+
-    'AQHJvgEBs4ECAf8/Af6/AQH9vwMB/v8BAcy+AQH+vwIB/z8B/z8B/v8BAf8/Af8/Af8/Af8/Aa8BAc4+Aew4ApEHAYQ5CPMGAf8/Af8/Af8/Af8/'+
-    'Aa4BAf8/Af6/AQH/PwHQfgGtQQHQ/gEB/z8B/b8GAf8/Af8/Af8/AY0EAvA7AY4EAu77AQGqAQHoAgHrOwGqAQHUPgH/PwGpAQH/PwH+fwH/PwH+'+
-    'vwEB/z8B/n8B1j4B/z8B/78BAf6/AQH/PwH/PwH/PwGmAQHYPgGmAQH/PwH+fwH/PwH+vwEB/r8BAf8/Adk+Af8/Af8/AaQBAdo+Af6/AQH/PwH/'+
-    'PwH/PwH/PwGiwQEB2r4FAf8/Af6/AwH+vwMB0LMHAYBAAYFAAfq/AQOBQAH9PwP/PwGZgAwB/j8B8F0B/j8C/j8C/z8BiOkBBu8WA4MpAwEI7hYC'+
-    'gSkR7RYBgSkS7T8U7D8U7D8U7T8S7z8R7z8Q8T8Q8T8P8j8O8z8N9D8L9j8J9z8J9z8J+D8H+j8FhYURAf4/Av4/ApISAuotAZISAustAZISAewt'+
-    'AZESAuwtAZASA+wtAZASA+wtAf8/AZKAAQHrPwESAew/ARABAgEFAeQ/Ag8EBQPjPwIPAQECBAXiPwIOBQQF4j8CEgEEBeI/ARQBAgEBBuA/ASAB'+
-    '3T8C/j8C/j8C/j8C/j8C/j8B/z8B/j8C/j8C/j8C/j8C/j8C/j8B/z8B/j8C/j8C/j8C/j8C/j8C/j8C/T8C/j8C/j8C/j8C/j8C/T8D/T8D/T8C'+
-    '/z8BiIACAbgKAc11AbIKAc81AfOAAwH/PwH+fwGDgAEB/j8B+z8B/z8B/z8Bxn8CNgHKPwKCQAGCQAIrAdY/ASgC2D8CJALcPwEiAQEB3T8BgkAC'+
-    'GQHoPwEWAew/AREC7z8BDgPwPwILA/Q/AgcC+T8BAwLBuhMBmoQSAeu/AQH+PwL+PwKGQAPciQYBq3cC/j8B/z8B/z8B/j8B/z8B/z8B/n8B/z8B'+
-    '10gCgEABpDcB/z8B/z8B/n8B/z8B6T4BlQEB6D4FkQEB6j4EkQEB6j4DkgEB6z4CkgEB6z4CkQEC6z4BkgEC6z4BkgEC/X8B/z8B8T4BjQEB/z8B'+
-    'vwUBvjoCvgUEvToBvQUF+T8H+D8H+D8HlwMB4DwH+D8G+T8G+T8G+j8F+z8DwzoB/z8B/z8B/z8BnfkCA/0/AajMAwL9PwT7Pwb5Pwf4Pwf4Pwf4'+
-    'Pwf4Pwn1Pwr1Pwr0Pwr2Pwn2Pwn3Pwb6Pwb7PwOOvgMC/j8C/j8BrbUGAf4/Avc/AQEH9z8J+z8G+z8E/j8D/j8C/oUUA/8/BP4/BWMBmD8IXwGe'+
-    'PwX+PwX+PwVUAqk/BVADrD8ETQOuPwVKArM/BUYBtz8F/z8EgEAEgEADicABAYBAAyoB1D8EJgPVPwYiBNQ/AgQDHgXdPwMbBd4/BRgE4T8BGwHz'+
-    'vwEB+8otAb/zJwL/PwOAQAK1iQkB/j8ChL4GAv0/A/w/Av4/Av4/Av4/AqHCBwHKvwIC/T8D/z8BhIABAYBAArj5DQkBAfA/Eew/FOk/DwEGCwPa'+
-    'Pw4FAwwH1j8OFAnUPw4VCtE/DxYLzz8QFgvOPxAXC80/CQEHFwrNPwgEBRgJzj8IBQMZCNA/BiII0T8EJAb7PwTPvgYD/D8F+j8H+T8H+T8H+j8F'+
-    '/D8Dl0EB/z8B3n8D/D8F+z8G+j8G+j8G+z8F/D8E/T8CtIACAfY/A/w/BPs/Bvo/Bfs/Bfs/Bfs/Bfw/A/4/Ae7/AQH+PwL7PwX6Pwb5Pwj4Pwn3'+
-    'Pwr2Pwr3Pwr2Pwr2Pwr2Pwr2Pwv1Pwv1Pwv1Pwv1Pwv1Pwv1PwsTBt0/CxID4D8MEALjPwz0Pwz1Pwv2Pwn6PwOm0DwDgEADgUAD9bQBBP4/AYvA'+
-    'AQL+PwL+PwMFAfk/AwIC/D8E/j8Cw4pMAey/FQH9PwT8PwM=')
+    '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'+
+    'DgfNMQJYAdINBc4xAlgC0g0DzzECWAOjPwJYA6I/A1gDoj8CWQKjPwJZAqQ/AVkC/j8C1gcBpzgB2AcDpDgB3gcBAgObOAHjBwLnFQGcKgHiFQH7'+
+    'PwL4fwG7YgGGCAT1NwKLCAXuNwKQCASkFQHFIgKVCAGfFQTFIgKbCAKEFQURAcYiAv4/AsZIAv4/Adz2AgGLCQLyNgGKCQXwNgFZAbAIBfA2AVkB'+
+    'sAgCAQLwNgFZAbAIAfQ2AVkBrwgBzzcBrwgBzzcB/z8B/z8B/z8BpP8BAf4/Av4/Af8/Af8/AdrAAgGrCAH/PwH9vwMB/r8BAcm+AQGzgQIB/z8B'+
+    '/r8BAf2/AwH+/wEBzL4BAf6/AgH/PwH/PwH+/wEB/z8B/z8B/z8B/z8BrwEBzj4B7DgCkQcBhDkI8wYB/z8B/z8B/z8B/z8BrgEB/z8B/r8BAf8/'+
+    'AdB+Aa1BAdD+AQH/PwH9vwYB/z8B/z8B/z8BjQQC8DsBjgQC7vsBAaoBAegCAes7AaoBAdQ+Af8/AakBAf8/Af5/Af8/Af6/AQH/PwH+fwHWPgH/'+
+    'PwH/vwEB/r8BAf8/Af8/Af8/AaYBAdg+AaYBAf8/Af5/Af8/Af6/AQH+vwEB/z8B2T4B/z8B/z8BpAEB2j4B/r8BAf8/Af8/Af8/Af8/AaLBAQHa'+
+    'vgUB/z8B/r8DAf6/AwHQswcBgEABgUAB+r8BA4FAAf0/A/8/AZmADAH+PwHwXQH+PwL+PwL/PwGI6QEG7xYDgykDAQjuFgKBKRHtFgGBKRLtPxTs'+
+    'PxTsPxTtPxLvPxHvPxDxPxDxPw/yPw7zPw30Pwv2Pwn3Pwn3Pwn4Pwf6PwWFhREB/j8C/j8CkhIC6i0BkhIC6y0BkhIB7C0BkRIC7C0BkBID7C0B'+
+    'kBID7C0B/z8BkoABAes/ARIB7D8BEAECAQUB5D8CDwQFA+M/Ag8BAQIEBeI/Ag4FBAXiPwISAQQF4j8BFAECAQEG4D8BIAHdPwL+PwL+PwL+PwL+'+
+    'PwL+PwH/PwH+PwL+PwL+PwL+PwL+PwL+PwH/PwH+PwL+PwL+PwL+PwL+PwL+PwL9PwL+PwL+PwL+PwL+PwL9PwP9PwP9PwL/PwGIgAIBuAoBzXUB'+
+    'sgoBzzUB84ADAf8/Af5/AYOAAQH+PwH7PwH/PwH/PwHGfwI2Aco/AoJAAYJAAisB1j8BKALYPwIkAtw/ASIBAQHdPwGCQAIZAeg/ARYB7D8BEQLv'+
+    'PwEOA/A/AgsD9D8CBwL5PwEDAsG6EwH9/ggC/T8E+z8G+j8H+T8H+j8G+z8EmYUGAeu/AQH+PwL+PwKGQAPciQYBq3cC/j8B/z8B/z8B/j8B/z8B'+
+    '/z8B/n8B/z8B10gCgEABpDcB/z8B/z8B/n8B/z8B6T4BlQEB6D4FkQEB6j4EkQEB6j4DkgEB6z4CkgEB6z4CkQEC6z4BkgEC6z4BkgEC/X8B/z8B'+
+    '8T4BjQEB/z8BvwUBvjoCvgUEvToBvQUF+T8H+D8HrjkByQYHlwMBlzYByAYHrDkEyAYGrjkExwYGrjkFxgYGrjkGxgYFrjkGxwYDsDkGjQEB7D4G'+
+    'jQEB7D4GjQEB6z4GjgEB6z4G+j8G+j8F+z8F+z8FrToDywUFrToBzQUE/D8E/D8E/D8D/T8D/T8D/T8D/T8C2QYCozkC2AYEojkC1wYGoTkC1gYH'+
+    'oTkB1gYHojkB1QYHozkB1AYH+D8JoTkC0gYKojkC0QYKozkCzwYKpTkB0AYJpjkBzwYJpzkBzwYG+j8G+z8Dq3kB/j8B/z8B/z8B/z8B40QC/j8C'+
+    '/j8BmXsB/z8B/z8B/j8B/j8C/j8C/T8C/T8D/T8D/T8D+z8EljoB5QUElToC5QUEjjoBAQfkBQWOOgnkBQSTOgbjBQSUOgTjBQWWOgPiBQSYOgLi'+
+    'BQT8PwT8PwT8PwP9PwP9PwP9PwP9PwL+PwKagBAD/z8E/j8FYwGYPwhfAZ4/Bf4/Bf4/BVQCqT8FUAOsPwRNA64/BUoCsz8FRgG3PwX/PwSAQASA'+
+    'QAOJwAEBgEADKgHUPwQmA9U/BiIE1D8CBAMeBd0/AxsF3j8FGAThPwEbAfO/AQH7yi0Bv/MnAv8/A4BAArWJCQH+PwKEvgYC/T8D/D8C/j8C/j8C'+
+    '/j8CocIHAcq/AgL9PwP/PwGEgAEBgEACuPkNCQEB8D8R7D8U6T8PAQYLA9o/DgUDDAfWPw4UCdQ/DhUK0T8PFgvPPxAWC84/EBcLzT8JAQcXCs0/'+
+    'CAQFGAnOPwgFAxkI0D8GIgjRPwQkBvs/BM++BgP8PwX6Pwf5Pwf5Pwf6PwX8PwOXQQH/PwHefwP8PwX7Pwb6Pwb6Pwb7PwX8PwT9PwK0gAIB9j8D'+
+    '/D8E+z8G+j8F+z8F+z8F+z8F/D8D/j8B7v8BAf4/Avs/Bfo/Bvk/CPg/Cfc/CvY/Cvc/CvY/CvY/CvY/CvY/C/U/C/U/C/U/C/U/C/U/C/U/CxMG'+
+    '3T8LEgPgPwwQAuM/DPQ/DPU/C/Y/Cfo/A+XIBAL+PwP9PwS9hzcDgEADgUAD9bQBBP4/AYvAAQL+PwL+PwMFAfk/AwIC/D8E/j8Cw4pMAey/FQH9'+
+    'PwT8PwM=')
   let cursor=0,at=0
   function next(){
     let n=0,shift=0,b
@@ -241,10 +252,15 @@ function clearPaving(cells){
       t.interior??=new Uint8Array(N*N)
       const cell=u-a*N+(v-b*N)*N
       t.interior[cell]=2
+      const x=u-a*N,z=v-b*N,slot=Math.floor(z/5)*8+Math.floor(x/5)
+      t.paving??=new Uint16Array(64)
+      if(!t.paving[slot])t.paving[slot]=masks.push(0)-1
+      masks[t.paving[slot]]|=1<<((z%5)*5+x%5)
       // 実測に混入した塊の高さも落とす。色・葉・盛土の三角形・接地で同じ舗装を使う。
       t.data[cell*4+2]=0
     }
   }
+  return new Uint32Array(masks)
 }
 
 // 林内は既存の築山そのものに土と接触陰影を描く。外部は舗装と標高差のある断面だけ三角形化。
@@ -322,8 +338,9 @@ function embankments(scene,nav,field,material){
 
 // カメラ近傍の区画だけを転送。元の舗装・日照・濡れ・雲と水面の反射を共用する。
 function surface(scene,field,open){
-  clearPaving(field.cells)
-  const side=N*9,trim=16,pixels=side*(side-trim*2),rows=side-trim*2+112,rgba=new Uint8Array(side*rows*4)
+  const masks=clearPaving(field.cells)
+  const side=N*9,trim=16,pixels=side*(side-trim*2),rows=side-trim*2+Math.ceil((40256+2*masks.length)/side)
+  const rgba=new Uint8Array(side*rows*4)
   const edge=new Uint16Array(pixels),left=new Uint16Array(side),right=new Uint16Array(side)
   const texture=new T.DataTexture(rgba,side,rows)
   texture.magFilter=texture.minFilter=T.LinearFilter
@@ -438,7 +455,7 @@ function surface(scene,field,open){
       eastKeep=1.-smoothstep(4.,5.5,length(P.xz-vec2(493.4,-136.3)));
     `:''}
     if(raisedBed||${outer?'bedDist<94.75||eastKeep>0.':'(openBed>.01||bedDist<31.&&all(greaterThan(bedUv,vec2(.0)))&&all(lessThan(bedUv,vec2(1.))))'}){
-      vec4 soil=${outer?'bedDist<28.?textureLod(tex,(P.xz-bedOrigin+vec2(.1,-3.1))/vec2(72.,88.),0.):vec4(0.)':'factors'};
+      vec4 soil=${outer?'bedDist<28.?textureLod(tex,(P.xz-bedOrigin+vec2(.1,-3.1))/(.2*vec2(textureSize(tex,0))),0.):vec4(0.)':'factors'};
       ${outer?'':'soil.a=max(soil.a*smoothstep(.4,.89,textureLod(tex,U,0.).r),openBed);'}
       float strength=1.-smoothstep(24.,${outer?'28.':'31.'},bedDist);
       float blend=raisedBed?1.:smoothstep(${outer?'.374,.57':'.19,.47'},soil.a+.054*(sampleGrit.r-.5))*${outer?'strength':'mix(strength,1.,smoothstep(.0,.19,openBed))'};
@@ -452,14 +469,24 @@ function surface(scene,field,open){
           ivec2 meter=firstCell/5%200;
           ivec2 shiftBed=firstCell%5;
           vec2 fraction=fract(cellXZ);
-          uvec4 blocks=uvec4(0u);
+          uvec4 blocks=uvec4(0u),paving=uvec4(0u);
           for(int packIndex=0;packIndex<4;packIndex++){
             ivec2 qBed=(meter+ivec2(packIndex%2,packIndex/2))%200;
             int address=qBed.y*200+qBed.x;
             if(eastKeep>0.)address=40000+(qBed.y-56)*16+qBed.x-86;
             uvec4 packedBed=uvec4(texelFetch(tex,ivec2(address%360,328+address/360),0)*255.+.5);
             blocks[packIndex]=packedBed.x|(packedBed.y<<8)|(packedBed.z<<16)|(packedBed.w<<24);
-            if(packIndex==0&&blocks.x==0u)break;
+            uint refBed=blocks[packIndex];
+            if(packIndex==0&&refBed==0u)break;
+            // 通常の1mは1回の取得。明示の舗装を含む場合だけ末尾の実データと境界を読む。
+            if(refBed>0u&&refBed<33554432u){
+              int placeBed=40256+2*int(refBed);
+              ivec2 pairUV=ivec2(placeBed%360,328+placeBed/360);
+              uvec4 dataBed=uvec4(texelFetch(tex,pairUV,0)*255.+.5);
+              uvec4 maskBed=uvec4(texelFetch(tex,pairUV+ivec2(1,0),0)*255.+.5);
+              blocks[packIndex]=dataBed.x|(dataBed.y<<8)|(dataBed.z<<16)|(dataBed.w<<24);
+              paving[packIndex]=maskBed.x|(maskBed.y<<8)|(maskBed.z<<16)|(maskBed.w<<24);
+            }
           }
           const uint cells25=33554431u;
           float coverage=0.;
@@ -476,6 +503,13 @@ function surface(scene,field,open){
                 // 左右2点の横方向の重みは1、4、6、4、1。縦方向にも同じ順で掛ける。
                 uvec2 weighted=(pairBed&1u)+((pairBed&2u)<<1)+((pairBed&4u)>>1)*3u+((pairBed&8u)>>1)+((pairBed&16u)>>4);
                 totals+=weighted.xyxy*((uvec4(0x14641u,0x14641u,0x146410u,0x146410u)>>(4*rowBed))&15u);
+              }
+              if((paving.x|paving.y|paving.z|paving.w)!=0u){
+                for(int h=0;h<4;h++){
+                  ivec2 centre=shiftBed+ivec2(2+h%2,2+h/2);
+                  uint mask=paving[centre.x/5+2*(centre.y/5)];
+                  if(((mask>>(centre.x%5+5*(centre.y%5)))&1u)!=0u)totals[h]=0u;
+                }
               }
               vec4 smoothBed=vec4((totals*255u+128u)>>8)/255.;
               coverage=mix(mix(smoothBed.x,smoothBed.y,fraction.x),mix(smoothBed.z,smoothBed.w,fraction.x),fraction.y);
@@ -518,7 +552,7 @@ function surface(scene,field,open){
           vec2 margin=vec2(2.3,2.5)-abs(P.xz-vec2(342.3,28.9));
           float lawn=0.;
           for(int j=0;j<5;j++){
-            vec2 uvBed=(P.xz-bedOrigin+vec2(.1,-3.1)+vec2((j==1?.164:j==2?-.164:0.),(j==3?.164:j==4?-.164:0.)))/vec2(72.,88.);
+            vec2 uvBed=(P.xz-bedOrigin+vec2(.1,-3.1)+vec2((j==1?.164:j==2?-.164:0.),(j==3?.164:j==4?-.164:0.)))/(.2*vec2(textureSize(tex,0)));
             vec2 mark=j==0?soil.rg:textureLod(tex,uvBed,0.).rg;
             lawn+=smoothstep(.765,.998,mark.r)*(1.-smoothstep(.015,.257,mark.g))*(j==0?.32:.17);
           }
@@ -573,6 +607,13 @@ function surface(scene,field,open){
   // 遠くの平地にも植樹床の輪郭を残す。1m四方の実データ25点を25bit、
   // 土と地被の比率を7bitで同じテクスチャの下端へ。別の面やサンプラは増やさない。
   const bank=new Uint8Array(bytes)
+  function word(k,bits){
+    rgba[k]=bits
+    rgba[k+1]=bits>>8
+    rgba[k+2]=bits>>16
+    rgba[k+3]=bits>>24
+  }
+  for(let i=1;i<masks.length;i++)word(4*(pixels+40256+2*i+1),masks[i])
   function distantBeds(cx,cz,radius=12){
     const ox=origin.x/8+4,oz=origin.y/8+4
     for(let j=cz-radius;j<=cz+radius;j++)for(let i=cx-radius;i<=cx+radius;i++){
@@ -611,11 +652,11 @@ function surface(scene,field,open){
           }
         }
         const h=at+v*800+u*4
-        bits|=(n?Math.round(sum*127/(255*n)):1)<<25
-        rgba[h]=bits
-        rgba[h+1]=bits>>8
-        rgba[h+2]=bits>>16
-        rgba[h+3]=bits>>24
+        // 被覆色の上位7bitが全て0で下位が非0の場合を舗装表への参照に使う。
+        bits|=(n?Math.max(1,Math.round(sum*127/(255*n))):1)<<25
+        const slot=t.paving?.[8*v+u]
+        if(slot)word(4*(pixels+40256+2*slot),bits)
+        word(h,slot||bits)
       }
     }
   }
@@ -679,6 +720,19 @@ function surface(scene,field,open){
       const end=r*side+Math.max(right[r-2],right[r-1],right[r],right[r+1],right[r+2])
       for(let i=start;i<end;i++){
         rgba[i*4+3]=(edge[i-2*side]+4*edge[i-side]+6*edge[i]+4*edge[i+side]+edge[i+2*side]+128)>>8
+      }
+    }
+    // ぼかしが隣の舗装まで戻るのを防ぐ。周囲の植床の濃度・接地影は保持する。
+    for(let j=0;j<9;j++)for(let i=0;i<9;i++){
+      const cuts=field.cells.get(key(x0/8+i,z0/8+j))?.paving
+      if(!cuts)continue
+      for(let l=0;l<64;l++){
+        let mask=masks[cuts[l]]
+        while(mask){
+          const a=31-Math.clz32(mask),y=j*N+5*Math.floor(l/8)+Math.floor(a/5)-trim
+          if(y>=0&&y<side-2*trim)rgba[4*(y*side+i*N+5*(l%8)+a%5)+3]=0
+          mask^=1<<a
+        }
       }
     }
     texture.needsUpdate=true

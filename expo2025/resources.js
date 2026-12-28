@@ -261,6 +261,7 @@ async function download(path,type='json',saved,signal=modelSignal,target){
   let wire=saved?saved.wire:format
   const reusable=type==='gzip'&&large.has(path)&&!format
   if(reusable&&!saved&&repeats.has(url))saved={blob:repeats.get(url),attempt:0}
+  let count503=0
   for(let attempt=saved?.attempt??0;;attempt++){
     if(signal.aborted||modelSignal.aborted)throw new DOMException('取得を中断しました','AbortError')
     const retry=attempt<2
@@ -322,6 +323,9 @@ async function download(path,type='json',saved,signal=modelSignal,target){
     }
     if(r&&!r.ok){
       await r.body?.cancel().catch(()=>{})
+      // 最後の応答だけが503だった場合や、中断・通信エラーの混在を区別する。
+      if(type==='blob'&&r.status===503&&++count503===3)
+        throw Object.assign(Error(path+' 503'),{repeated503:true})
       again=transient.has(r.status)
       if(!retry||(!wire&&!again))throw Error(path+' '+r.status)
     }

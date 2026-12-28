@@ -5,7 +5,7 @@ import {vert,varying,air} from './light.js'
 import {fixedPrint} from './static-memory.js'
 import {O,A,L,R,front,rear,leave,world,local,floor} from './daimaru-gate-plan.js'
 import {kit,geometry,materials,sheet,roomLight} from './daimaru-gate-kit.js'
-import {cladding,store} from './daimaru-gate-build.js'
+import {cladding,store,outsidePaving} from './daimaru-gate-build.js'
 import {prints} from './daimaru-gate-print.js'
 import {goods,plush,lantern} from './daimaru-gate-goods.js'
 const face=front+.26,flank=L-.24
@@ -96,6 +96,21 @@ export function installHall({meshes,light,renderer,mobile}){
    vec4 h=fract(sin(vec4(dot(i,vec2(127.1,311.7)),dot(i+vec2(1.,0.),vec2(127.1,311.7)),dot(i+vec2(0.,1.),vec2(127.1,311.7)),dot(i+1.,vec2(127.1,311.7))))*43758.5453);
    base*=1.+(mix(mix(h.x,h.y,f.x),mix(h.z,h.w,f.x),f.y)-.5)*.16*(1.-smoothstep(9.,38.,length(cameraPosition-P)));}`)
   add('板張りの外装',g,mat)
+ }
+ // 入口・出口の舗装は広場と連続する。店内の照明でベージュに浮かないように、
+ // 島の地面と同じ材質・会場座標の目地にする。高さは歩行用の勾配を保つ。
+ {
+  const outside=kit()
+  outsidePaving(outside)
+  const {pos,nor,ix}=outside.sets.solid,uv=[]
+  for(let i=0;i<pos.length;i+=3)uv.push(pos[i],-pos[i+2])
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setAttribute('normal',new T.Float32BufferAttribute(nor,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(ix)
+  g.computeBoundingSphere()
+  add('屋外の舗装',g,light.material(1))
  }
  const solid=add('建具と什器',geometry(k.sets.solid),M.solid),print=add('印刷と絵付け',geometry(k.sets.print),M.print),decal=add('重ね刷り',geometry(k.sets.decal),M.decal,-3),pane=add('ガラス',geometry(k.sets.pane),M.pane,-2)
  // 複製する小物。

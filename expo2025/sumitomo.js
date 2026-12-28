@@ -1199,13 +1199,14 @@ function wall(B,A,E,dir,top,foot,detail,band=0,above=-9){
      if(stop<=start) {a=b;if(bend)j--;continue}
      if(valley){
        // 上下の角材の裏まで通し、細い隙間を作らない。
-       const low=y-.004,rise=y+h+.004,cap=x=>Math.max(low,Math.min(top(x),rise)),t0=cap(left),t1=cap(right),plane=offset+.006
+       const span=band===1&&over===0&&row<=endStack.length?h+.0027:h+.008
+       const low=y-.004,rise=low+span,cap=x=>Math.max(low,Math.min(top(x),rise)),t0=cap(left),t1=cap(right),plane=offset+.006
        // 奥の入隅では谷どうしの間に隙間ができるので、互いの裏へ延ばす。
        const start0=A.x===6&&A.z===-5.46&&left<.01?-.12:start,stop0=entrance&&right>len-.01?len+.12:stop
        const off=reveal&&band!==1?j*.51:grid(start),wide=reveal&&band!==1?stop-start:grid(stop)-off
        const shadowed=over>.012&&t0>rise-.001&&t1>rise-.001
        const pair=section>=0&&!stepped&&shadowed&&Math.min(t,u)>=y+h+.0027+profile(row+1)[0]-.0016
-       face(pt(start0,low,plane),pt(stop0,low,plane),pt(stop0,t1,plane),pt(start0,t0,plane),0xe3bd98,grain+(pair?mark(0,over):0),fade*depth,wide,h+.008,off)
+       face(pt(start0,low,plane),pt(stop0,low,plane),pt(stop0,t1,plane),pt(start0,t0,plane),0xe3bd98,grain+(pair?mark(0,over):0),fade*depth,wide,span,off)
        if(shadowed){
          const drop=Math.min(.017,over*.3)+.004,z=plane+.0008
          B.quad(pt(start,rise-drop,z),pt(stop,rise-drop,z),pt(stop,rise,z),pt(start,rise,z),0xa9835f,cedar+(pair?mark(1,over):0),fade)

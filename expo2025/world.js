@@ -249,17 +249,31 @@ function holdElectricity(meshes){
     view(p)
   }
 }
+// 既存の WebGL 描画先で一度だけ判定する。名称はここで照合して破棄する。
+function isSwiftShader(gl){
+  if(!gl)return false
+  try{
+    const swift=/\bSwiftShader\b/i
+    const name=gl.getParameter(gl.RENDERER)
+    if(name&&!/^(WebKit WebGL|WebGL|ANGLE|Mozilla)$/i.test(name))return swift.test(name)
+    const key=gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL
+    return key!=null&&swift.test(gl.getParameter(key))
+  }catch{return false}
+}
 export async function createWorld(canvas,progress,film=false,lightweight=false){
   quickGeometry(T)
-  const mobile=!film&&(lightweight||innerWidth<800||navigator.maxTouchPoints>1)
-  const phone=mobile&&/iPhone|iPod/.test(navigator.userAgent)
   // 最終画面は全面を覆う一枚。3Dのマルチサンプル処理は post.rt で行う。
   const renderer=new T.WebGLRenderer({canvas,antialias:film,preserveDrawingBuffer:film,powerPreference:'high-performance'})
-  resolution(film?'film':mobile?'mobile':'desktop',renderer.isWebGLRenderer)
   const gl=renderer.getContext()
+  const mobile=!film&&(lightweight||innerWidth<800||navigator.maxTouchPoints>1||isSwiftShader(gl))
+  const phone=mobile&&/iPhone|iPod/.test(navigator.userAgent)
+  resolution(film?'film':mobile?'mobile':'desktop',renderer.isWebGLRenderer)
   cacheUniformArrays(renderer)
   releaseSources(renderer)
+  const facadePrograms=new Map()
   if(!film)modelSignal.addEventListener('abort',()=>{
+    for(const m of facadePrograms.values())m.dispose()
+    facadePrograms.clear()
     renderer.dispose()
     if(!gl.isContextLost())renderer.forceContextLoss()
   },{once:true})
@@ -285,7 +299,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     return data
   }),lighting])
   for(const [key,boxes] of Object.entries(db))boxes.forEach((b,i)=>b.street=street[key+'-'+i])
-  const buildingMat=(g,t)=>light.material(0,t,undefined,false,true,g)
+  let facadeCompile,facadeKey
+  const buildingMat=(g,t)=>{
+    const m=light.material(0,t,undefined,false,true,g)
+    facadeCompile??=m.onBeforeCompile;facadeKey??=m.customProgramCacheKey
+    return m
+  }
   const finishes=[
     [.51,.49,.455],[.68,.66,.64],[.67,.66,.65],[.63,.66,.67],
     [.465,.482,.49],[.66,.65,.61],[.73,.715,.68],[.34,.35,.36],
@@ -338,7 +357,17 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   // tour.place は地図の直行と昇降の到着で focus を呼ぶ。床の補正後のカメラで一度だけ選び直す。
   let destination,focusCode
   const focus=halls.focus
-  halls.focus=(code,p)=>{focus(code,p);destination={code}}
+  const s12=byGroup['77'],detailRange=film?225:mobile?88:150
+  let forecourtFailures=0
+  function resumeForecourt(){
+    if(!forecourtFailures)return
+    forecourtFailures=0
+    s12.retries=0;s12.retryAt=0
+  }
+  halls.focus=(code,p)=>{
+    if(code==='S12')resumeForecourt()
+    focus(code,p);destination={code}
+  }
   const sumitomoHall=sumitomo(scene,light,low,mobile)
   const e07=guide.find(o=>o.code==='E07')
   if(e07){
@@ -489,6 +518,43 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     }
     groups.sort((a,b)=>a.d-b.d)
   }
+  // 同じ建物の近くで移動すると、外壁を外した直後に同じ変換を待つことがある。
+  // 直近の変換だけを保持する。元の外壁、頂点、画像、照明の値は保持しない。
+  function keepFacades(meshes){
+    if(!phone||!renderer.isWebGLRenderer||limit3D<456||modelSignal.aborted||
+       !renderer.extensions.has('KHR_parallel_shader_compile')||gl.isContextLost())return
+    const prev=renderer.getRenderTarget()
+    renderer.setRenderTarget(post.rt)
+    try{
+      for(const o of meshes){
+        const m=Array.isArray(o.material)?o.material[0]:o.material
+        if(!m?.defines?.FACADES||!m.defines.LUMINOUS_SHELL||m.onBeforeCompile!==facadeCompile||m.customProgramCacheKey!==facadeKey)continue
+        const live=renderer.properties.get(m).programs
+        if(live?.size!==1)continue
+        const p=live.values().next().value
+        if(!p?.program||!p.isReady())continue
+        const held=facadePrograms.get(p)
+        if(held){facadePrograms.delete(p);facadePrograms.set(p,held);continue}
+        const stand=new T.ShaderMaterial({
+          defines:{...m.defines},vertexShader:m.vertexShader,fragmentShader:m.fragmentShader,
+          side:m.side,vertexColors:m.vertexColors,transparent:m.transparent,forceSinglePass:m.forceSinglePass,
+          uniforms:{kind:{value:0}}
+        })
+        stand.onBeforeCompile=m.onBeforeCompile
+        stand.customProgramCacheKey=m.customProgramCacheKey
+        const proxy=Object.create(o)
+        proxy.material=stand
+        renderer.compile({traverse(visit){visit(proxy)},traverseVisible(){}},camera,scene)
+        const programs=renderer.properties.get(stand).programs
+        if(programs?.size!==1||programs.values().next().value!==p){stand.dispose();continue}
+        facadePrograms.set(p,stand)
+        if(facadePrograms.size>12){
+          const [key,value]=facadePrograms.entries().next().value
+          facadePrograms.delete(key);value.dispose()
+        }
+      }
+    }finally{renderer.setRenderTarget(prev)}
+  }
   const dropDetail=meshes=>freeMeshes(meshes,renderer,new Set(Object.values(light.uniforms)))
   // 取消・失敗時も同じ所有物を返す。未完成の棟をシーンに加えたり、遠景を隠したりしない。
   function unload(g,meshes=g.hi){
@@ -504,6 +570,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='60')refund.group.visible=false
     if(g.key==='4')craft.active=false
     if(g.hi===meshes){
+      keepFacades(meshes)
       g.hi=null
       g.lo.forEach(m=>m.visible=true)
       lastShadow=-10
@@ -789,9 +856,19 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         lastDetail=performance.now()
         span+=(Math.min(8,Math.max(1,(lastDetail-started)*.001))-span)*.3
         g.retries=0;g.retryAt=0
+        if(g===s12)forecourtFailures=0
       }catch(error){
         if(signal.aborted)continue
         if(film||g.frVisit)throw error
+        // PCでは原寸と携帯版、携帯では従来の区画再取得を一度だけ。別の失敗は数えない。
+        if(g===s12){
+          forecourtFailures=error?.forecourtUnavailable?forecourtFailures+1:0
+          if(forecourtFailures>=(mobile?2:1)){
+            g.retryAt=Infinity
+            console.warn('近景の再取得を休止',g.key,error)
+            continue
+          }
+        }
         g.retries=(g.retries||0)+1
         g.retryAt=performance.now()+Math.min(30000,1500*2**(g.retries-1))
         console.warn('近景の読み込みを延期',g.key,error)
@@ -806,7 +883,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     }
   }
   // 取得と画像展開は1区画ずつ。移動後は新しい候補を優先し、旧位置の応答を取り付けない。
-  function detail(pos,range=film?225:mobile?88:150,count=film?17:mobile?(lightweight?2:3):7){
+  function detail(pos,range=detailRange,count=film?17:mobile?(lightweight?2:3):7){
     // 入口と地点の切替時は、正面の印刷面も形状の取得と同時に開始。
     const sign=reborn.prepareSigns(pos)
     const indonesia=byGroup['31'],indonesiaX=pos.x+140,indonesiaZ=pos.z+225
@@ -834,6 +911,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   function loadDetail(pos,range,count){
     rank(pos)
     const margin=film?0:4
+    // 入口だけを選ぶ一時的な距離指定や、隣棟との順位の入れ替わりで再取得しない。
+    if(forecourtFailures&&s12.d>=detailRange+margin)resumeForecourt()
     const priority=g=>g.d-(g.hi||g===loading?.g?Math.min(g.d,margin):0)
     const inside=groups.find(g=>g.frVisit)
     // 速く進んでいる間は、読み終える頃の位置からも届く区画だけを新しく読む。通り過ぎる区画を読んでは捨てる繰り返しは、
@@ -1056,6 +1135,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
           draw.firstSurfaces(batch,frustum,camera.position)
         }
         if(initial&&(opening||renderer.extensions.has('KHR_parallel_shader_compile'))){
+          // 起動画角の外にある植樹床は、法線ありの長いプログラムまで代理の解放時に失うと、
+          // 近づいた瞬間に再変換してしまう。常設の実材質に参照を一つ渡し、初回の画像や描画には加えない。
+          if(parallel&&limit3D>=456){
+            const bed=scene.children.find(m=>m.isMesh&&m.material?.defines?.RAISED_BED&&m.geometry.attributes.normal)
+            if(bed&&!batch.children.includes(bed))renderer.compile(bed,camera,scene)
+          }
           const notice=share=>document.getElementById('tourLinks')?.progress?.(98+.9*share,'この端末での初めての表示を準備しています')
           const ready=prepareGL?
             rest.choose(batch,post.rt).then(async()=>{

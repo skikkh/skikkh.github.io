@@ -606,7 +606,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     else if(s.key==='W04')await brocade(s,block)
     else if(s.key==='W03')flame(s,block)
     else if(s.key==='W10-S'||s.key==='W10-B')theatre(s,block)
-    else if(s.key==='W10')waraii(s,block)
+    else if(s.key==='W10')waraii(s,block,low)
     else if(s.key==='W09'){
       conch(s,block)
       conchDoorway(s,low)

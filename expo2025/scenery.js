@@ -11,6 +11,7 @@ import {replacedPlate} from "./tactile.js"
 import {ringWalk} from './ring-walk.js'
 import {port} from './port.js'
 import {coast} from './yume-coast.js'
+import {southRails} from './south-quay.js'
 import {crossedBamboo} from './crossed-bamboo.js'
 import {seatRows} from './seat-rows.js'
 import {plazaLamps} from './plaza-lamps.js'
@@ -184,10 +185,13 @@ function rails(scene,light,nav){
       add(r*c(a),-1.28,r*s(a),1.33,1.38,1.52,0x665e59,-a)
     }
   }
-  for(let i=0;i<240;i++){
-    let x=i*2.82-409,z=200.5+.292*x
-    if(x>=-206&&x<94)continue // 段床は最前列の水際に独立した柵を持つ
+  southRails(add)
+  // 西棟、段床、M棟とレイガーデン車道は各々の柵を持つ。
+  // 旧柵を残す区間は X=-409〜-282.1 と 157.82〜211.4。終端は柱だけ。
+  for(const [first,last] of [[0,45],[201,220]])for(let i=first;i<=last;i++){
+    const x=i*2.82-409,z=200.5+.292*x
     add(x,.56,z,.09,1.16,.09,steel)
+    if(i===last)continue
     for(let y of [.12,.5,.8,1.11])
       add(x+1.41,y,z+.412,2.99,y===1.11?.092:.03,.073,y===1.11?wood:steel,-.284)
   }

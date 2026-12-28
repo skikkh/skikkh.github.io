@@ -246,7 +246,12 @@ function run(w,line,train,tubes,offset,caption,clips,samples){
    mirror.reflect(renderer,camera,s,train.root,scene,train.panes)
    light.draw(renderer,scene,camera)
  }
- return {tick,render,look,tap,sound:pa.sound,dispose(){pa.stop();light.dispose();mirror.dispose();w.dispose()},state:s,scene,camera,zoom:d=>{if(d)freeLook();fov=clamp(fov*Math.exp(d),35,83)},
+ return {tick,render,look,tap,sound:pa.sound,dispose(clean=fn=>fn()){
+   clean(()=>pa.stop())
+   clean(()=>light.dispose())
+   clean(()=>mirror.dispose())
+   clean(()=>w.dispose())
+ },state:s,scene,camera,zoom:d=>{if(d)freeLook();fov=clamp(fov*Math.exp(d),35,83)},
    act,stop,
    // 初めて見せる前に、最初の位置へ置いてからプログラムだけを用意しておく。
    // 閉じた後も待機中の Promise が乗車用オブジェクトを保持しないよう、準備の結果を直接返す。

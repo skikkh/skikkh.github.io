@@ -2,7 +2,6 @@ import {air,vert,varying} from './light.js'
 import {attachDetail} from './detail-assets.js'
 // ポーランド館の前庭。会期初週の案内の見出しだけを活字で組む。背景映像と再生周期は未収録。
 import * as T from './lib/three.module.min.js'
-const cache=new WeakMap()
 function front(pos,light){
  const canvas=document.createElement('canvas')
  canvas.width=768;canvas.height=400
@@ -51,10 +50,10 @@ export function podlasiePanel(meshes,light){
   if(x< -133||x> -128.78||z<65.38||z>66.49||y<.85||y>3.08)return
   pos.push(x,y,z)
  }
- if(!cache.has(light))cache.set(light,front(pos,light))
+ const panel=front(pos,light)
  for(const j of ids)I[j+1]=I[j+2]=I[j]
  index.needsUpdate=true
- src.add(cache.get(light))
+ attachDetail(src,panel)
 }
 
 // 波0。入口の梁や背面を含めず、既設切文字の表面だけを取り分ける。

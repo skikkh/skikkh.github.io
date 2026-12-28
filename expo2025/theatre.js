@@ -4,6 +4,7 @@ import * as T from './lib/three.module.min.js'
 import {V,axis,attach,brushed,meshBatch} from './join.js'
 import {ornament} from './ornament.js'
 import {incandescent} from './fixtures.js'
+import {plazaLights} from './waraii.js'
 const pi=Math.PI,tau=pi*2,sin=Math.sin,cos=Math.cos
 const dark=0x24252a,steel=0x707878,alloy=0x8b9496,frame=0x515955,white=0xeeeae2,green=0x157156,iron=0x35393e
 const bound=(a,b,x)=>Math.max(a,Math.min(b,x))
@@ -14,6 +15,7 @@ function apron(x){
 }
 function round(x,z){return Math.hypot(x-center,z-cz)}
 let level
+export let waveFloor
 export const stageGround=(x,z)=>level?.(x,z)
 function setFloor(S){
   level=(x,z)=>{
@@ -21,7 +23,7 @@ function setFloor(S){
     if(dx>18||dx< -34||dz<0||dz>54)return
     const u=dx*S.n[1]-dz*S.n[0],v=dx*S.n[0]+dz*S.n[1]
     if(v<6.11||v>45.62||u< -12.111||u>11.462)return
-    if(v<16.32&&Math.abs(u)>Math.max(1.833,.384*v-.38))return
+    if(v<=16.8&&Math.abs(u)>Math.max(1.833,.384*v-.38))return
     const gap=v-apron(u),d=round(u,v)
     if(d<1.32)return .872
     if(d<2.887)return .441
@@ -42,6 +44,43 @@ function waveGround(S,material){
     [8.13,16.17],[5.65,15.18],[2.55,14.41],[0,14.23],[-2.55,14.41]
   ].map(([x,z])=>V(x,0,z)))
   const outline=curve.getPoints(130)
+  // PLATEAUの10cm反射の白と緑から、基準曲線と舗装の差だけをcm単位で測定。
+  // 左右で異なる帯の間隔を補間する。写真の色や影は描画に持ち込まない。
+  const delta=[
+    -18,-8,-7,-9,0,-5,-40,-64,-98,-72,-41,-12,-23,-27,-13,-3,-5,
+    -5,2,2,1,-6,-12,-42,-76,-98,-77,-48,-20,-19,-8,12,3,-1,
+    11,18,19,29,11,-24,-51,-83,-100,-85,-46,-28,-21,33,24,18,11,
+    34,31,32,36,25,-19,-63,-88,-90,-89,-54,-19,-7,36,28,21,12,
+    39,42,36,36,21,-19,-49,-83,-94,-83,-47,-19,-11,25,28,9,7,
+    31,37,46,44,7,0,0,0,0,0,0,0,-25,12,34,5,-1,
+    16,25,39,26,1,0,0,0,0,0,0,0,-31,-6,7,-7,-16,
+    18,20,37,20,0,0,0,0,0,0,0,0,-32,-12,5,-12,-14,
+    23,38,59,55,6,0,0,0,0,0,0,0,-26,23,27,13,-8,
+    40,58,67,58,19,0,0,0,0,0,0,0,-13,26,30,31,8,
+    43,52,44,42,27,0,0,-14,-3,-4,0,0,-5,10,12,20,11,
+    21,33,36,41,26,0,0,-20,-6,-8,0,0,-6,9,4,1,-16,
+    20,32,34,42,28,9,-15,-26,-9,-13,-18,0,-4,-27,2,0,-12,
+    13,36,37,45,44,75,-54,-35,-13,-18,-51,130,93,-24,-22,-11,-2,
+    7,36,32,33,48,57,-67,-31,-17,-22,-67,81,94,23,-15,-20,-3
+  ]
+  function shift(x,z){
+    const a=bound(0,16,(x+22)/2.75),b=bound(0,14,(z+17)/2.5)
+    const i=Math.min(15,Math.floor(a)),j=Math.min(13,Math.floor(b)),k=j*17+i
+    const l=delta[k]+(delta[k+1]-delta[k])*(a-i)
+    const r=delta[k+17]+(delta[k+18]-delta[k+17])*(a-i)
+    return .01*(l+(r-l)*(b-j))
+  }
+  // 夜の補光は既設の投光器の近くに限定。舗装の縁で明るさが跳ねないよう減衰させる。
+  function lit(x,z){
+    let amount=0
+    for(const [u,v] of plazaLights){
+      const d=(x-u)**2+(z-v)**2
+      amount+=1/(1+d*.035)**2
+    }
+    const edge=Math.min(z+18.08,x+21.94,361.77866-Math.sqrt(339.81**2-(z-17.32)**2)-x)
+    const t=bound(0,1,edge*.42)
+    return t*t*(3-2*t)*Math.min(1,amount)
+  }
   function verge(u,v){
     let best=1e4,side=1
     const x=Math.abs(u+.18)
@@ -59,23 +98,39 @@ function waveGround(S,material){
   }
   const floor=ornament(S,'丘からアシタ広場へ続く緑白の舗装',material)
   // リング側は歩道に沿う弧。西はPASONAに接する直線。背後はステージの脇で曲がる。
+  const bands=[],paintY=.031
   function strip(from,to,left,n,m){
+    const rim=[]
+    bands.push({from,to,left,m,rim})
     floor.grid(n,m,(i,j)=>{
       const z=from+(to-from)*j
       const right=361.77866-Math.sqrt(339.81**2-(z-17.32)**2)
       const x=left+(right-left)*i
-      return [x,.031,z]
+      if(i===1)rim.push(x)
+      return [x,paintY,z]
     },white)
   }
   strip(-18.08,21.4,-21.94,82,76)
   strip(21.4,33.18,-21.94,76,3)
   strip(33.18,40.16,-12.29,20,2)
   strip(40.16,48.64,6.93,12,2)
+  // 歩行の高さだけに使う。曲線の端は描画した三角形と同じ折れ線に合わせる。
+  waveFloor=(x,z)=>{
+    const dx=x-S.x,dz=z-S.z
+    if(Math.abs(dx)>40||Math.abs(dz)>55)return
+    const u=dx*S.n[1]-dz*S.n[0],v=dx*S.n[0]+dz*S.n[1]
+    for(const {from,to,left,m,rim} of bands){
+      if(v<from||v>to||u<left)continue
+      const t=(v-from)*m/(to-from),j=Math.min(m-1,Math.floor(t))
+      if(u<=rim[j]+(rim[j+1]-rim[j])*(t-j))return paintY
+    }
+  }
   const mesh=floor.end(),geo=mesh.geometry,p=geo.attributes.position
   const uv=new Float32Array(2*p.count)
   for(let i=0;i<p.count;i++){
     const x=p.getX(i),z=p.getZ(i)
-    uv[2*i+1]=z>21.41?10:verge(x,z)
+    uv[2*i]=lit(x,z)
+    uv[2*i+1]=z>21.41?10:verge(x,z)+shift(x,z)
   }
   geo.setAttribute('uv',new T.BufferAttribute(uv,2))
 }
@@ -84,23 +139,28 @@ function plaza(S,block){
   const material=brushed(S,[1,1,1],`
     vec2 dk=localP.xz-vec2(.28,27.748);
     // 波形と舞台の同心円の近い方。東の一番奥では白線がステージの袖と平行に伸びる。
-    float ringW=(length(dk)-.036)*3.684;
+    // 同心円の中心は台の中心より入口側。白帯の中心間隔は約1.80m。
+    float ringW=length(localP.xz-vec2(.197,25.334))*3.48458+1.59735;
     float hillW=(U.y-.625)*3.531;
-    float lineW=ringW-50.265482;
+    float lineW=ringW-43.982297;
     if(dk.x>4.5 && dk.y>2.){
       vec2 arcW=vec2(dk.x-6.88,max(0.,11.18-dk.y));
-      float bendW=(length(arcW)-3.13)*3.58-12.566371;
+      float bendW=(length(arcW)-3.13)*3.58-6.283185;
       lineW=mix(lineW,bendW,smoothstep(4.4,8.6,dk.y)*smoothstep(6.2,8.1,dk.x));
     }
     // 同心円と波の折返しで角が立たないように合流部だけをつなぐ。
-    float turnW=max(0.,1.-abs(lineW-hillW)/6.);
-    float dW=mix(min(lineW,hillW)-1.5*turnW*turnW,lineW,smoothstep(20.,21.35,localP.z));
+    float turnW=max(0.,1.-abs(lineW-hillW)/4.);
+    float dW=mix(min(lineW,hillW)-turnW*turnW,lineW,smoothstep(20.,21.35,localP.z));
     float aaW=clamp(fwidth(dW)*.57,.014,1.68);
     float bladeX=smoothstep(-aaW,aaW,cos(dW));
     // 山裾を無地の帯で受ける。通り抜ける軒下は白線を続ける。
     float solidW=1.-smoothstep(-.49,-.13,U.y);
     float laneW=smoothstep(0.,.05,abs(localP.x)-max(1.837,.384*abs(localP.z)-.39));
     bladeX*=1.-solidW*laneW;
+    if(localP.z<18.){
+      float toeW=1.-smoothstep(8.,8.5,abs(localP.x));
+      bladeX=max(bladeX,toeW*smoothstep(-aaW,aaW,1.570796-abs(lineW)));
+    }
     float dirtX=smoothstep(.29,.76,texture2D(grain,localP.xz*.156).r);
     base=mix(vec3(.154,.427,.353),vec3(.865,.862,.827),bladeX);
     base*=.868+sampleGrit.r*.122+.102*dirtX;
@@ -108,7 +168,7 @@ function plaza(S,block){
     gloss=.025;
   `,`
     float poolSt=exp(-.029*pow(abs(localP.z-36.),2.))*(.571+.429*cos(localP.x*1.27));
-    result+=base*vec3(.533,.488,.431)*(.14+power*(1.142+.341*poolSt));
+    result+=base*vec3(.533,.488,.431)*(.044*(1.-power)+power*(.021+.236*U.x+.154*poolSt));
     result*=.62+.38*smoothstep(6.3,13.2,length(localP.xz));
   `)
   waveGround(S,material)

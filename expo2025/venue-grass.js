@@ -75,6 +75,9 @@ export function bedGrass(t,rows,cells,key,ground,blocked){
       if(near<6)continue
     }
     const x=t.x+a*.2+(q-.5)*.19,z=t.z+b*.2+(w-.5)*.19
+    // Mori-114。20cm格子(352,-262)から舗装側へ出る株だけを除く。
+    if(g===42&&t.x*5+a===352&&t.z*5+b===-262&&
+       1.85*(x-69.83)+2.41*(z+51.97)<0)continue
     if(blocked(x,z))continue
     const y=ground(x,z)-.009
     if(kind===2){

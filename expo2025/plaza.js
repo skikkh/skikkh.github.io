@@ -36,7 +36,8 @@ export function plaza(scene,light,mobile){
   }
   for(let i=0;i<N;i++){
     const {x,z,u,row}=nozzles[i]
-    posts(x,waterY+.017,z,.341,.137,.341,0x2e333b)
+    // 上面を保ち、波の谷でも架台下端が水面より下に収まる長さにする。
+    posts(x,waterY-.10225,z,.341,.3755,.341,0x2e333b)
     posts(x,waterY+.093,z,.097,.081,.097,0x6a7379)
     const code=[(i+.5)/N,1.-(u+64.77)/129.,(row-1)/13]
     locations.push(x,waterY+.131,z)

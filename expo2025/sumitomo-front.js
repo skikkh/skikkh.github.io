@@ -132,7 +132,7 @@ export function surfaces(B){
    y=h;z=end
  }
  patch([left.x0,left.x1],[left.z1-.02,3.75],()=>0)
- patch([right.x0-.01,right.x1],[2.1,3.75],()=>0)
+ patch([b,right.x1],[2.1,3.75],()=>0)
  // 石張りとの境の細い見切り。
  const line=(p,q,n)=>{
    for(let i=0;i<n;i++){

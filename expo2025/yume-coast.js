@@ -1,10 +1,10 @@
 import * as T from './lib/three.module.min.js'
+import {front,southCut,southRim,southQuay} from './south-quay.js'
 
 // PLATEAU 2025 オルソ6図郭。北東は橋の下の水際が読めないため、橋幅内だけ旧取付線を残す。
 export const coast=[[-965,-338],[-503,-1032],[678,-1032],[1356,-905],[1359,-926.66],[1404,-918.11],
- [1404,-896],[1510,-875],[1510,-9],[976,645],[850,794],[784,739],[-413,640],[-587,324]]
-// 段床・リング・歩行端と共用する北辺の直線は動かさず、両端で内側の護岸に接続。
-const front=x=>[x,12+(x+652)*295/1011]
+ // 北東角は 513573 DEM の (1489.40,-879.44)、(1498.35,-872.09) から東端まで斜めに落ちる。
+ [1404,-896],[1490,-878.96],[1510,-862.57],[1510,-9],[976,645],[850,794],[784,739],[-413,640],[-587,324]]
 // 大阪市PLATEAUの会期中のオルソと協会の環境影響評価・事後調査報告書 p.70 図1の⑦。
 // 外周道路の西の水たまり。水際は撮影時の状態。南側の「つながりの海」との間には堤を残す。
 const westPool=[
@@ -48,8 +48,12 @@ function westBank(scene,light){
 
 // 西の倉庫の裏側は道路の海側まで陸。リング前の既存の段床と歩行範囲はそのまま。
 const westQuay=[[-536.6,57.6],[-462,80.8],[-328,119.8],[-323,120.3],front(-315)]
-export const inlet=[...westQuay,front(319),[319,312],[301,313],[301,322],[332,328],
+const opposite=[[301,313],[301,322],[332,328],
  [129,646],[-359,607],[-385,564],[-407,572],[-422,554],[-629,187]]
+const [westLawn,eastLawn,road]=southRim
+export const inlet=[...westQuay,...westLawn,...eastLawn,...road,...opposite]
+// 斜面を地盤の下に埋めない。車道と芝は southQuay が切り口から護岸までを埋める。
+const baseCut=[...westQuay,...southCut,...opposite]
 
 // 護岸と縁石。隣り合う区間が同じ断面を使い、折れの外側が開いたり内側の天端が重なったりしないようにする。
 export function edging(lines){
@@ -97,21 +101,22 @@ const crown=[strip(...south,55,1160,17.25,33,18.5,36),
 const path=line=>line.map(([x,z])=>new T.Vector2(x,-z))
 export function shoreline(scene,light){
  const shape=new T.Shape(path(coast))
- for(const line of [inlet,westPool,...crown])shape.holes.push(new T.Path(path(line)))
+ for(const line of [baseCut,westPool,...crown])shape.holes.push(new T.Path(path(line)))
  const slab=new T.Mesh(new T.ShapeGeometry(crown.map(line=>new T.Shape(path(line)))),light.material(5,null,[.793,.786,.743]))
  // ShapeGeometry の世界Xを U.x に渡すと、8m以東が水盤用の濃色石に変わる。
  slab.geometry.deleteAttribute('uv')
  slab.rotateX(-Math.PI/2)
  slab.name='南・南西護岸の天端'
  scene.add(slab)
- // 客席の段床と重なる区間だけ従来の高さへ下げる。境で断面同士が重ならないよう1cmでつなぐ。
  westBank(scene,light)
- const rim=[...westQuay,front(-205.41),[...front(-205.4),-.03],[...front(93.2),-.03],front(93.21),...inlet.slice(westQuay.length)]
+ southQuay(scene,light)
+ // 新しい岸壁の両端から従来の岸へつなぐ。観覧席の下だけは天端を低く保つ。
+ const rim=[[road.at(-1),...opposite,...westQuay,westLawn[0]],[westLawn.at(-1),eastLawn[0]],[eastLawn.at(-1),road[0]]]
  const wall=light.material(5,null,[.47,.47,.46])
- for(const line of [coast,rim]){
-  const g=edging([{points:line,width:.28,top:.06,bottom:-2.44,closed:true}])
+ for(const lines of [[coast],rim]){
+  const g=edging(lines.map((points,i)=>({points,width:.28,top:i===1?-.03:.06,bottom:-2.44,closed:points===coast})))
   const edge=new T.Mesh(g,wall)
-  edge.name=line===coast?'夢洲外周の護岸':'内水面の護岸'
+  edge.name=lines===rim?'内水面の護岸':'夢洲外周の護岸'
   scene.add(edge)
  }
  return shape

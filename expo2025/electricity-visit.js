@@ -2,7 +2,7 @@
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 import {attachDetail,releaseChildren} from './detail-assets.js'
-import {onLawn,lawnFloor,signs,stakes} from './electricity-lawn.js'
+import {onLawn,lawnFloor,signs,stakes,entryRim,pavingY} from './electricity-lawn.js'
 
 const X=369.945,Z=-31.466,S=.431,C=Math.sqrt(1-S*S),F=.074,H=4.574,pi=Math.PI
 const world=(u,y,v)=>[X+S*u-C*v,y,Z+C*u+S*v]
@@ -1773,10 +1773,12 @@ function service(b){
 function porch(b,r){
  service(b)
  const {face,box,tube,wall,rod,floor}=b
- const entryPaving=[[352.56,-28.23],[353.31,-23.65],[359.09,-15.81],[365.49,-9.04],[362.82,7.04],[351.02,8.01],[347.87,8.01],[347.12,-24.2],[348.4,-28],[349.72,-31.6],[350.85,-28.3]].map(q=>local(...q))
+ const entryPaving=[[352.56,-28.23],[353.31,-23.65],[359.09,-15.81],[365.49,-9.04],[362.82,7.04],[351.02,8.01],[347.87,8.01],[347.12,-24.2],...entryRim,[350.85,-28.3]]
  const paving=v=>face(white,v,v.map(()=>[-8,0]))
- for(const tri of T.ShapeUtils.triangulateShape(entryPaving.map(p=>new T.Vector2(...p)),[]))
-  paving(tri.map(i=>[entryPaving[i][0],.005,entryPaving[i][1]]))
+ // 1cm単位の折点と3・4等分点。分割判定だけ整数にし、同一直線上に薄い三角形を作らない。
+ const outline=entryPaving.map(([x,z])=>new T.Vector2(Math.round(x*1200),Math.round(z*1200)))
+ for(const tri of T.ShapeUtils.triangulateShape(outline,[]))
+  paving(tri.map(i=>garden(entryPaving[i][0],pavingY,entryPaving[i][1])))
  const landing=(u,v)=>[u,F-(v-18.599)*.066/3.291,v]
  for(let j=0;j<13;j++){
   const a=-1.3+j*.75

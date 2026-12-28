@@ -4,13 +4,8 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
  let ride=null,token=0,pending=null,warming=null,last=null,railGL=null
  // 画面の小さい機器とタッチ機器は、縁の処理を合成側だけで行い描画先のメモリを増やさない。
  const small=()=>innerWidth<800||(globalThis.navigator?.maxTouchPoints||0)>1
- function releaseRail(){
-   if(!railGL)return
-   const r=railGL
-   railGL=null
-   r.domElement.remove()
-   r.dispose()
-   r.forceContextLoss()
+ function clean(fn){
+   try{fn()}catch(e){console.warn('中央線の終了処理',e)}
  }
  function enterRail(){
    if(world.renderer.isWebGLRenderer||!world.renderer.device)return
@@ -46,12 +41,16 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
    if(Math.abs(u)<8.2&&v>=-34.6&&v< -26.94)return entrance
  }
  function close(){
-   if(!ride&&!pending)return
-   token++;pending?.abort();pending=null
-   // コンパイル待ちでも、専用の描画先と駅・車両を閉じた時点で解放する。
-   const current=ride||warming
-   ride=warming=null;last=null
-   current?.dispose();releaseRail()
+   // 途中の一項目が破棄済みでも、残りの描画資源と操作を片付ける。
+   const current=ride||warming,req=pending,r=railGL
+   if(!current&&!req&&!r)return
+   token++
+   ride=warming=pending=railGL=last=null
+   clean(()=>req?.abort())
+   clean(()=>current?.dispose(clean))
+   clean(()=>r?.domElement.remove())
+   clean(()=>r?.dispose())
+   clean(()=>r?.forceContextLoss())
    label.textContent=entrance.label;time.textContent=''
    button.classList.remove('skip')
    button.classList.add('descending')
@@ -62,7 +61,7 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
    if(!open())return
    const next=await prepareRide(offset(aim.base)[0],(msg,ms)=>ui.message(msg,ms),clips,small()?0:4,open,pending.signal)
    if(!next)return
-   if(!open()){next.dispose();return}
+   if(!open()){clean(()=>next.dispose(clean));return}
    warming=next
    return showRail(id)
  }

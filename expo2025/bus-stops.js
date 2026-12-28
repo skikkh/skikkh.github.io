@@ -34,10 +34,10 @@ function local(S,x,z,a){
   stop(u,v,i,j,.055)
  }
  const feet=new Set()
- function edge(start,end,v,side){
+ function edge(start,end,v,side,mark=true){
   const n=Math.round(end-start)
   for(let i=0;i<n;i++)box(start+(end-start)*(i+.5)/n,v,.033,(end-start)/n-.009,.161,.067,0xbfbfba)
-  box((start+end)/2,v+.203*side,.006,end-start,.115,.011,0xe1e2de)
+  if(mark)box((start+end)/2,v+.203*side,.006,end-start,.115,.011,0xe1e2de)
   shadow((start+end)/2,v,end-start,.16,.26,.14)
  }
  return {at,box,pipe,put,small,shadow,stop,belt,edge,a}
@@ -294,11 +294,9 @@ function north(S,light){
   for(let j=0;j<n;j++)small(l+(j+.5)*(r-l)/n,v,.594,.008,.009,1.068,iron)
   stop(l,v,r,v,.039)
  }
- box(-6.315,-1.268,.009,19.492,.105,.014,0xe3e5e4)
- for(let j=0;j<8;j++)box(3.98-2.54*j,-2.37,.009,1.29,.107,.014,0xe4e5e5)
- box(-2.74,-1.81,.01,.116,.964,.013,0xe4e5e5)
+ // 北の乗降枠と破線は yumeshima-road.js の転回場に同じ高さで組み込む。
  shadow(-6.39,.92,18.2,2.41,.38,.77)
- F.edge(-16.55,3.92,-.93,-1)
+ F.edge(-16.55,3.92,-.93,-1,false)
  guidance(S,F,-15.51,2.87,-.535,2,true)
  for(const u of [-1.8,0,1.8])belt(u,.132,u+1.8,.132,red)
  belt(-14.42,.2,-5.42,.2,blue,5)

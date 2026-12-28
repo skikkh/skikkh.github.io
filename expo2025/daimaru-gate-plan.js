@@ -62,11 +62,31 @@ function near(u,v,[a,b,c,d,w]){
  return Math.hypot(u-a-t*x,v-b-t*z)<w+pad
 }
 // 戸口の内外。入口は広場から、出口は隣棟との間の通路へつながる。
+// d は屋外向き（正面は v、側面は -u）。既存のレール上端から通行域の外端で地盤に戻す。
+// 測量ではこの高低差を読めないため、勾配は接続用の補間。横から歩ける位置では両端も地盤に合わせる。
+const railTop=F+.006
+function apron([a,b],start,edge,end){
+ const mid=railTop*(end-edge)/(end-start)
+ function height(x,d){
+  if(d<=start)return railTop
+  const slope=railTop*(end-d)/(end-start)
+  const margin=Math.max(0,Math.min(x-a,b-x)-pad)
+  return Math.min(slope,mid*margin/pad+railTop*Math.max(0,(edge-d)/(edge-start)))
+ }
+ return {a,b,pad,start,edge,end,height}
+}
+export const forecourt=apron(entry,front+.19,front+.52,16.4)
+export const sideCourt=apron(leave,-(L-.22),-(L-.32),-5.4)
 const inside=(u,v)=>u>L&&u<partition&&v>back&&v<front
-const porch=(u,v)=>u>entry[0]+pad&&u<entry[1]-pad&&v>=front-.4&&v<16.4
-const gate=(u,v)=>v>leave[0]+pad&&v<leave[1]-pad&&u<=L+.5&&u>5.4
+const porch=(u,v)=>u>entry[0]+pad&&u<entry[1]-pad&&v>=front-.4&&v<forecourt.end
+const gate=(u,v)=>v>leave[0]+pad&&v<leave[1]-pad&&u<=L+.5&&-u<sideCourt.end
 export function floorAt(u,v){
- if(porch(u,v)||gate(u,v))return F
+ if(porch(u,v))return v<front+.13?F:forecourt.height(u,v)
+ if(gate(u,v)){
+  if(u>=L)return F
+  if(u>L-.16)return F+(railTop-F)*(L-u)/.16
+  return sideCourt.height(v,-u)
+ }
  // 会計台と裏通路に挟まれた職員側。
  if(u>fold.u&&u<side&&v>low&&v<-9.54)return false
  // 閉じたガラスとバックヤードは外からも内からも通さない。

@@ -101,7 +101,11 @@ export const hedge={from:-49,to:49,near:-5.95,far:-7,fence:-7.15,top:.73}
 // 監視カメラの付いた暗色の柱。A・Bそれぞれ2地点の方位の交点から。
 export const poles={A:[[-38,-7.55],[9.1,-7.55]],B:[[10.95,-7.55]],C:[]}
 // 排水蓋。縦樋のある柱から北へ1.55m、柵の外側。
-export const grates=k=>roofs[k].front.map((_,i)=>[columnU(i)+1.55,5.46]).filter(([u])=>u<45.5)
+// 西Aの幕前の2枚は285-4・284-1と06OC95762Dの暗い約0.45m角の中心で補正。
+export const grates=k=>roofs[k].front.map((_,i)=>{
+  if(k==='A'&&(i===2||i===3))return [columnU(i)-.78,5.61]
+  return [columnU(i)+1.55,5.46]
+}).filter(([u])=>u<45.5)
 
 // EXPOサンセットビアテラス（2025年7月19日〜10月13日）の門と、夜に光るミャクミャクの像。どちらもBの前。
 // 門は Kaze-32 の足元三点と天端から。u=左右の足の内外、v=足の前後、h=足の台・桁下・天端。

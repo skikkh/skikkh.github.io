@@ -407,9 +407,10 @@ export function canopy(scene,light,park,trees,mobile){
  }
  return p=>{
   // 毎フレームの割合だけはGPUで追従し、組み直しは50cm移動した時か、近景の株が変わった時だけ。
+  const still=foliage.viewer.value.equals(p)
   foliage.viewer.value.copy(p)
   const moved=(p.x-X)**2+(p.z-Z)**2+(p.y-Y)**2>=.25
-  const changed=near.update(p,moved)
+  const changed=near.update(p,moved,still)
   if(!moved&&!late&&!near.rebuild){
    if(changed)fillMiddle()
    return
@@ -423,6 +424,20 @@ export function canopy(scene,light,park,trees,mobile){
    let level=0
    while(level<2&&d>=(bands[level+1][1]+.5)**2)level++
    const mixed=level<2&&d>(bands[level+1][0]-.5)**2
+   if(t.summer){
+     // 詳細の取得時に、すでに消えた手前の幹を出し直さない。staged(.5,x) の中点で選ぶ。
+     if(t.slot<0||t.hidden)t.pendingLevel=0
+     else{
+       const held=t.pendingLevel||0
+       if(!held&&mixed){
+         const b=bands[level+1]
+         const half=.57*((.5*23.117+.41)%1)+.43*.5
+         if(d>=(b[0]+(b[1]-b[0])*half)**2)level++
+       }
+       level=Math.max(level,held-1)
+       t.pendingLevel=level+1
+     }
+   }
    // 比較株は遠方の骨格から直接、同じ全節と葉へ移る。移行中も幹を二重に描かない。
    if(level&&t.summer&&t.slot>=0){
      if(!t.hidden){

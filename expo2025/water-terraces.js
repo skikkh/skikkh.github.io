@@ -2,8 +2,10 @@
 // u は西から東へ、v は最前列の手すりから会場側へ。岸壁の折れに合わせて原点を補正する。
 import * as T from './lib/three.module.min.js'
 import {vert,air,varying,shade} from './light.js'
-const c=1/Math.hypot(1,.292),s=.292*c,wet=-1.026,low=.034,high=.882
-const west=-150,east=160.45,lip=2.4,back=12.42
+import {promenade,quayWalks} from './south-quay.js'
+const {from:shoreWest,to:shoreEast,wet,width:lip}=promenade
+const c=1/Math.hypot(1,.292),s=.292*c,low=.034,high=.882
+const west=-150,east=160.45,back=12.42
 const hedge=0x24242a,cap=0x38383c,stone=0xcacac8,gold=0xe9ae44
 const gradient=u=>u< -7.7?.00586:u>10.8?.00384:(12.375+.00384*10.8-12.553+.00586*7.7)/18.5
 const shift=u=>u< -7.7?12.553+.00586*u:u>10.8?12.375+.00384*u:12.553-.00586*7.7+gradient(u)*(u+7.7)
@@ -22,20 +24,21 @@ const slopes=[[west,-137.86,-1,2.85],[-69.2,-56.8,1,4.65],[51.6,64,-1,4.65],[148
 const bays=[[-117.2,-108.9],[-7.8,.8],[43.1,51.6]]
 // 踏み面を作った寸法から歩行高を得る。通行判定では地面の高さ 0 と通行不可を区別する。
 let zones
+const bucketAt=u=>Math.floor((u-shoreWest+1)/4)
 function register(u0,u1,v0,v1,y,dx=0,dz=0){
   const z={u0,u1,v0,v1,y,dx,dz}
-  for(let i=Math.floor((u0+152)/4);i<=Math.floor((u1+152)/4);i++)
+  for(let i=bucketAt(u0);i<=bucketAt(u1);i++)
     (zones[i]??=[]).push(z)
 }
 export function terraceLevel(x,z){
-  if(x< -212||x>99||z<128||z>249||!zones)return
+  if(x< -237||x>121||z<129||z>252||!zones)return
   const u=(x+61)*c+(z-184.188)*s
-  if(u<west-.18||u>east+.18)return
+  if(u<shoreWest-.18||u>shoreEast+.18)return
   const v=(x+61)*s-(z-184.188)*c+shift(u)
   if(v< -1.21)return
   if(v<.23)return false
   if(v>15.45)return
-  const bucket=zones[Math.floor((u+152)/4)]
+  const bucket=zones[bucketAt(u)]
   let height
   if(bucket)for(let i=bucket.length-1;i>=0;i--){
     const t=bucket[i]
@@ -49,7 +52,7 @@ export function terraceLevel(x,z){
 
 // 15 cm の通過点の間だけ手すりの角を横切る近道を避ける。折れ点で直線を分割する。
 function crosses(a,f,b,g){
-  const left=Math.floor((Math.min(a,b)+152)/4),right=Math.floor((Math.max(a,b)+152)/4)
+  const left=bucketAt(Math.min(a,b)),right=bucketAt(Math.max(a,b))
   const du=b-a,dv=g-f
   for(let j=Math.max(0,left);j<=Math.min(zones.length-1,right);j++){
     const cells=zones[j]
@@ -66,11 +69,11 @@ function crosses(a,f,b,g){
   return false
 }
 export function terraceClear(p,q){
-  if(!zones||Math.min(p.x,q.x)>99||Math.max(p.x,q.x)< -212||Math.min(p.z,q.z)>249||Math.max(p.z,q.z)<128)return true
+  if(!zones||Math.min(p.x,q.x)>121||Math.max(p.x,q.x)< -237||Math.min(p.z,q.z)>252||Math.max(p.z,q.z)<129)return true
   let a=(p.x+61)*c+(p.z-184.188)*s,f=(p.x+61)*s-(p.z-184.188)*c
   let b=(q.x+61)*c+(q.z-184.188)*s,g=(q.x+61)*s-(q.z-184.188)*c
   if(a>b){const u=a,v=f;a=b;f=g;b=u;g=v}
-  if(b<west-.19||a>east+.19||Math.min(f,g)>4||Math.max(f,g)< -14)return true
+  if(b<shoreWest-.19||a>shoreEast+.19||Math.min(f,g)>4||Math.max(f,g)< -14)return true
   for(const k of [-7.7,10.8])if(a<k&&b>k){
     const v=f+(k-a)*(g-f)/(b-a)
     if(crosses(a,f+shift(a),k,v+shift(k)))return false
@@ -107,9 +110,9 @@ export function waterTerraces(scene,light){
     const w=b-a,d=r-l,e=shift(b)-shift(a)
     const p=xyz((a+b)*.5,(l+r)*.5,y+(dy+dv-h)*.5)
     transform.set(c*w-s*e,0,-s*d,p.x,dy,h,-dv,p.y,s*w+c*e,0,c*d,p.z,0,0,0,1)
-    // 240～244。陸側と小割が続く低い通路だけを同じ地面の材質へ渡す。
+    // 240～244 の敷石と 47・896 の両端の細粒舗装は、広場と同じ地面の材質へ渡す。
     // 位置、踏み面、傾斜は元の変換を使い、観覧席の箱群からは除く。
-    if(tag===3&&a>=-38.25&&b<=33.3){
+    if(tag===3&&(a>=-38.25&&b<=33.3||b<=-147.15||a>=157.6)){
       const slab=new T.BoxGeometry().applyMatrix4(transform)
       const first=paving.length/3
       paving.push(...slab.attributes.position.array)
@@ -118,6 +121,17 @@ export function waterTerraces(scene,light){
       return
     }
     record(color,tag)
+  }
+  // 陸側の切り口と芝際の座標をそのまま使う。既存の敷石と同じ描画にまとめる。
+  function triangle(a,b,d){
+    const n=new T.Vector3().crossVectors(b.clone().sub(a),d.clone().sub(a))
+    if(n.y<0){const p=b;b=d;d=p;n.negate()}
+    n.normalize()
+    for(const p of [a,b,d]){
+      slabIndex.push(paving.length/3)
+      paving.push(p.x,p.y,p.z)
+      corners.push(n.x,n.y,n.z)
+    }
   }
   function pole(u,v,y,t,w=.034,color=hedge){
     box(u-w/2,u+w/2,v-w/2,v+w/2,t,t-y,color,1)
@@ -136,6 +150,29 @@ export function waterTerraces(scene,light){
   }
   function floor(a,b,l,r,y,dy=0,dv=0,color=stone,tag=0){
     if(b-a<.006||r-l<.006)return
+    // 端の踊り場だけ48cmですり付ける。背後で元の横断勾配と交わる箇所は
+    // 二つの平面の高い方を採り、描画と歩行の三角形の対角を揃える。
+    if(tag===3&&(a===west||b===east)){
+      const left=a===west,u=left?a:b,t=u+(left?.48:-.48),base=.005
+      const x0=Math.min(u,t),x1=Math.max(u,t),k=(y-base)/(t-u)
+      const start=left?base:y
+      // 箱と地盤の頂点の単精度化の差を覆うため、5mm高い方の縁を0.3mm延ばす。
+      const edge=left?u-.0003:u+.0003
+      if(l===back){
+        const p=xyz(edge,l,base),q=xyz(t,l,y),w=xyz(edge,r,base),e=xyz(t,r,base)
+        triangle(p,q,e)
+        triangle(p,w,e)
+        register(x0,x1,l,r,base)
+        // p-q-e は u と v の両方に傾く。
+        const dz=(base-y)/(r-l)
+        register(x0,x1,l,r,start,k,dz)
+      }else{
+        box(Math.min(edge,t),Math.max(edge,t),l,r,start,1.42,color,tag,k*(x1-x0))
+        register(x0,x1,l,r,start,k)
+      }
+      if(left)a=t
+      else b=t
+    }
     box(a,b,l,r,y,Math.max(.18,1.38+y+Math.abs(dy)+Math.abs(dv)),color,tag,dy,dv)
     register(a,b,l,r,y,dy/(b-a),dv/(r-l))
   }
@@ -154,22 +191,55 @@ export function waterTerraces(scene,light){
     box(a,b,f,g,y+.004,.004,gold,2)
   }
   // 背後の格子とは別に、最前列の通路と護岸。客席に向く面だけに細い照明を付ける。
-  floor(west,east,0,lip,wet,0,0,0xc4c4c3)
+  floor(shoreWest,shoreEast,0,lip,wet,0,0,0xc4c4c3)
   box(west,east,-.48,.01,wet+.072,.67,0x8c8d8d)
-  box(west,east,-.475,-.111,wet+.089,.018,0x676769,6)
-  for(let l=west;l<east;l+=1.92){
-    const r=Math.min(east,l+1.92)
+  box(shoreWest,shoreEast,-.475,-.111,wet+.089,.018,0x676769,6)
+  function front(l,r){
     pole(l,.014,wet,wet+1.092,.044)
     box(l,r,-.024,.052,wet+1.091,.054,0xcdced0,1)
     box(l,r,.051,.065,wet+1.054,.019,0xd6c7ab,4)
     for(const h of [.16,.39,.62,.85])box(l,r,.001,.024,wet+h,.018,0x383d42,1)
   }
+  for(let l=west;l<east;l+=1.92)front(l,Math.min(east,l+1.92))
+  // 46-0・896-1。最前列は折返しの横を通り抜ける。外端でだけ柵を岸に返す。
+  for(const [a,b,stop,end] of [[-177.36,west,-177.36,shoreWest],[east,186.34,186.34,shoreEast]]){
+    const count=Math.round((b-a)/1.92)
+    for(let j=0;j<count;j++)front(a+(b-a)*j/count,a+(b-a)*(j+1)/count)
+    if(stop===b)pole(stop,.014,wet,wet+1.092,.044)
+    for(const v of [1.19,lip])pole(stop,v,wet,wet+1.092,.044)
+    box(stop-.038,stop+.038,.052,lip,wet+1.091,.054,0xcdced0,1)
+    for(const h of [.16,.39,.62,.85])box(stop-.012,stop+.012,.024,lip,wet+h,.018,0x383d42,1)
+    block(stop,end,0,lip)
+  }
   for(const u of [west,east]){
-    rail(u,.014,wet,u,2.36,wet,1,false)
     rail(u,2.36,wet,u,4.39,wet+(low-wet)/3,1,false)
     rail(u,4.39,wet+(low-wet)/3,u,6.41,low,1,false)
     rail(u,6.41,low,u,8.4,low,1,false)
-    block(u,u,0,8.56)
+    block(u,u,2.36,8.4)
+  }
+  // 47-2・895-1。上通路はマーケットプレイス前の舗装と同じ高さ。
+  const pt=([x,z,h])=>new T.Vector3(x,h,z)
+  for(const rows of quayWalks)for(let j=1;j<rows.length;j++){
+    const a=rows[j-1].row,b=rows[j].row
+    triangle(pt(a[0]),pt(a[1]),pt(b[0]))
+    triangle(pt(a[1]),pt(b[1]),pt(b[0]))
+  }
+  for(const [a,b,r] of [[shoreWest,west,13.27],[east,shoreEast,14.63]]){
+    register(a,b,7.68,r,0)
+    block(a,b,lip,7.47)
+  }
+  // 06OC95982A・84E の座板の点列と 46-1・895-1 の折り曲げた白い腰掛け。
+  // 座面の両端を丸め、下の空間を残す。印字や仮設のコーンは描かない。
+  for(const u of [-175.53,-171.43,-167.33,-163.24,-159.14,168.38,172.74,177.11,181.47,185.84]){
+    const v=u<0?8.97:8.93-(u-168.38)*.003,l=v-.277,r=v+.277
+    const seat=(a,b,y,h,dy=0)=>box(u+a,u+b,l,r,y,h,0xebeae6,6,dy)
+    seat(-.92,.92,.425,.06)
+    for(const d of [-1,1]){
+      const a=d<0?-.99:.92
+      seat(a,a+.07,.37,.37)
+      seat(a,a+.07,d<0?.37:.425,.055,d<0?.055:-.055)
+    }
+    block(u-.99,u+.99,l,r)
   }
   // 5 段の大きな座段。中央は一段を二分、東西は三分して間の小階段をつくる。
   for(const [a,b,y,aisles] of blocks){
@@ -255,7 +325,6 @@ export function waterTerraces(scene,light){
     }
     for(const u of [lo,hi]){
       if(u!==west&&u!==east)rail(u,8.4,high,u,(u===a||u===b)?back:9.47,high)
-      else rail(u,8.4,low,u,back,low,1)
     }
   }
   // 陸側の通り。側壁の内側だけ横階段でつなぎ、階段の下を天端まで埋めない。

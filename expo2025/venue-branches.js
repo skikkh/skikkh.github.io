@@ -179,7 +179,7 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
      if(p.y>range+25||a>square(range+22))continue
      tile.at=epoch
      const request=tile.survey&&!tile.rows&&!tile.loading&&now>=tile.retry?{tile,a,rank:Infinity}:null
-     if(request)queue.push(request)
+     if(request&&!arriving)queue.push(request)
      if(p.y>range+16||a>square(range))continue
      for(const t of tile.trees){
        const d=Math.sqrt(square(t.x-p.x)+square(t.z-p.z)+square(Math.max(0,p.y-t.y-t.h*.83)))
@@ -201,6 +201,7 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
        // 既に立っている株を2.5m分優先し、上限の境で隣の株と交互に作り直さない。
        nearby.push({t,row,d:t.slot<0?d:d-2.5})
      }
+     if(request&&arriving&&request.rank<Infinity)queue.push(request)
    }
    // 取得中の2区画も16区画に含める。新しい要求が来た時だけ古い区画を退避。
    const need=Math.min(queue.length,2-pending)
@@ -289,7 +290,7 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
    }
    sprays.flush(n/8);leaves.flush(m/8)
  }
- return {get rebuild(){return rebuild},add(t){add(t);dirty=true},update(p,moved){
+ return {get rebuild(){return rebuild},add(t){add(t);dirty=true},update(p,moved,still){
    rebuild=false
    if(modelSignal.aborted)return false
    const now=performance.now(),dt=Math.min(.1,Math.max(0,(now-last)*.001))
@@ -310,8 +311,13 @@ export function surveyedGrove(scene,light,stock,mobile,park,{crown,detail,foliag
        plots[4*t.slot+3]=t.fade
        continue
      }
-     t.outside=square(t.x-p.x)+square(t.z-p.z)+square(Math.max(0,p.y-t.h-2))>=square(limits[2]-.5)
-     if(!t.goal&&(square(t.x-p.x)+square(t.z-p.z)>square(leave+9)||p.y>t.y+t.h+leave+9)){release(t);changed=refill=true;continue}
+     const r2=square(t.x-p.x)+square(t.z-p.z)
+     t.outside=r2+square(Math.max(0,p.y-t.h-2))>=square(limits[2]-.5)
+     if(!t.goal&&(r2>square(leave+9)||p.y>t.y+t.h+leave+9)){release(t);changed=refill=true;continue}
+     // 止まった位置が選別の50cm未満でも、すでに読んだ株は近景への移行を終える。
+     if(still&&t.keep&&t.target>0&&t.target<1){
+       t.goal=r2+square(Math.max(0,p.y-t.y-t.h*.83))<=square(enter-(mobile?5:6))?1:t.target
+     }
      const before=t.fade
      if(opening&&t.goal>t.fade)t.fade=t.goal
      else t.fade+=Math.max(-dt/.58,Math.min(dt/.58,t.goal-t.fade))

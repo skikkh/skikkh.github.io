@@ -15,28 +15,15 @@ function panels(S,face,start,end,h0,h1,color=ferro){
   }
   for(let v of [h0+.015,h1-.013])face.metal((start+end)*.5,v,.038,width,.027,.069,alloy)
 }
-function balcony(S,face,start,end){
-  // 1階のガラス上端、梁、腰壁、縦格子の手すり、軒天
-  panels(S,face,start,end,3.151,4.832)
-  panels(S,face,start,end,7.815,11.328)
-  const center=(start+end)*.5,w=end-start
-  face.box(center,4.796,-1.917,w,.177,3.904,0x757579)
-  face.box(center,7.823,-1.874,w,.107,3.741,0x959592)
-  face.box(center,3.177,-1.874,w,.092,3.711,0xc8c9c7)
-  for(const h of [4.955,5.938])face.metal(center,h,.015,w,.056,.074,zinc)
-  const n=Math.ceil(w/.115)
-  for(let j=0;j<=n;j++){
-    const p=j%n===0?.05:j%14===0?.043:.021
-    face.metal(start+(w-.05)*j/n+.025,5.394,.014,p,.991,.028,zinc)
-  }
-  const l=Math.ceil(w/2.614)
+// W01の正面入口。2階の床・手すり・軒天と灯具は西市場の外廊下に含まれる。
+function canopy(S,face,w){
+  face.box(w*.5,3.177,-1.874,w,.092,3.711,0xc8c9c7)
+  const l=Math.ceil(w/2.614),h=3.101
   for(let j=0;j<l;j++){
-    const u=start+(j+.5)*w/l
-    for(const h of [3.101,7.739]){
-      face.put(S.disk,u,h,-1.251,.202,.042,.202,0x67676a)
-      face.put(S.unit,u,h-.029,-1.251,.115,.023,.115,0xfff6db)
-      face.beam(u,h-.097,-1.251,.147,[3.171,2.834,2.511],5.446,.482,[0,-1,0],.051)
-    }
+    const u=(j+.5)*w/l
+    face.put(S.disk,u,h,-1.251,.202,.042,.202,0x67676a)
+    face.put(S.unit,u,h-.029,-1.251,.115,.023,.115,0xfff6db)
+    face.beam(u,h-.097,-1.251,.147,[3.171,2.834,2.511],5.446,.482,[0,-1,0],.051)
   }
 }
 function doors(S,face,start,end,glass,h0=.027,h1=3.142,n=9,door=1){
@@ -62,55 +49,24 @@ function doors(S,face,start,end,glass,h0=.027,h1=3.142,n=9,door=1){
     }
   }
 }
-function stair(S,block){
-  const {box,metal,pipe,beam}=S
-  const top=4.851
-  const z=-6.24,w=2.061
-  // 踏面と蹴上、両側の斜桁、縦子、笠木、2本のステンレス手すり。下の通路にも光を落とす。
-  const count=29,depth=.287,step=top/count,x=16.59
-  for(let i=0;i<count;i++){
-    const y=top-(i+1)*step,k=x+(i+.5)*depth
-    metal(k,y-.037,z,depth,.078,w,0x878787)
-    metal(k-depth*.5,y+.067,z,.032,step+.022,w,0x6d6d71)
-    metal(k+.104,y+.006,z,.056,.01,w,0xb9b7b2)
-  }
-  for(const sign of [-1,1]){
-    const v=z+sign*w*.5
-    const end=x+count*depth,L=Math.hypot(end-x,top)
-    const center=(x+end)*.5
-    metal(center,top*.5-.227,v,L+.153,.351,.089,0x8a8b8c,0,0,-Math.atan2(top,end-x))
-    metal(center,top*.5-.096,v,L+.133,.061,.128,zinc,0,0,-Math.atan2(top,end-x))
-    const h=1.096
-    metal.bar(V(x,top+h,v),V(end,h,v),.049,zinc)
-    for(let j=0;j<=count*3;j++)metal(x+depth*j/3,top+h*.417-j*step/3,v,j%12===0?.051:.023,h+.169,.031,zinc)
-    for(let dy of [.654,.864]){
-      const a=v-.089*sign
-      pipe.bar(V(x,top+dy,a),V(end,dy,a),.041,zinc)
-      pipe.bar(V(end,dy,a),V(end+.302,dy,a),.041,zinc)
-      pipe.bar(V(x-.29,top+dy,a),V(x,top+dy,a),.041,zinc)
-      for(let k=1;k<9;k++)metal(x+depth*k*3,top+dy-step*k*3,v-.043*sign,.025,.024,.095,zinc)
-    }
-    block(x,v,end,v,.17)
-  }
-  metal(x-1.087,top-.102,z,2.179,.214,w,0x72757a)
-  box(18.179,top*.5-.681,z-.587,.243,top-1.362,.243,0x999895)
-  block(x,z,25.02,z,1.054)
-  // 玄関上の段床
-  const L=axis(S,14.38,-8.08,26.086,-8.086)
-  for(let h of [5.072,6.831])L.metal(5.757,h,-.221,11.516,.076,.13,alloy)
-  beam(16.135,4.366,-6.31,.87,[2.423,1.741,1.043],5.21,.742,[0,-.998,.069],.186)
-}
 function entrance(S,block,glass){
-  const {box,metal,lens,pipe,print,beam}=S
+  const {box,metal,lens,print,beam}=S
+  // 120号棟の南面（t=-27.01）は躯体を残す。1階はD101の戸、2階はD-203の
+  // 外廊下に合わせて各々が開口を抜くので、W01の旧立面・背板をかぶせない。
+  const label='3-3-0'
+  S.cut={...S.cut,[label]:S.cut[label].filter(i=>i<404||i>409)}
   const F=axis(S,0,0,14.403,0)
   const E=axis(S,14.403,0,14.403,-8.11)
-  const C=axis(S,14.403,-8.11,32.665,-8.084)
   const W=axis(S,-31.0552,-34.96736,0,0)
-  panels(S,W,0,W.len,.0,11.324)
+  // hall-n05-shell.js の折板下端（CUT-.02）で接続。斜面は西端から25mで
+  // 外廊下の端（s=-65.75、t=-18.89）に当たる。そこより西は全高を維持。
+  const base=4.60
+  panels(S,W,0,25,0,11.324)
+  panels(S,W,25,W.len,0,base)
   panels(S,F,0,2.83,0,3.15)
   panels(S,F,11.91,14.403,0,3.15)
-  panels(S,F,11.023,14.403,3.151,11.326)
-  balcony(S,F,0,11.023)
+  panels(S,F,0,14.403,3.151,base)
+  canopy(S,F,11.023)
   doors(S,F,2.822,11.904,glass,.025,3.144,10,1)
   // W01の案内板は動線に沿った2面。側面の角に入るアルミ止縁。
   const luminous=incandescent(S.light,[.82,.91,.95],1.81,1.29)
@@ -146,39 +102,9 @@ function entrance(S,block,glass){
   }
   beam(6.614,2.45,-1.56,3.16,[4.946,4.522,4.074],5.34,.975,[0,-.48,.94],.251)
   beam(7.45,2.663,-1.407,2.316,[4.816,4.832,4.141],4.815,.764,[0,-.259,-.962],.467)
-  const rear=axis(S,0,-3.31,11.09,-3.31)
-  doors(S,rear,.102,11.026,glass,4.812,7.747,11,-3)
-  box(5.539,6.317,-3.414,11.104,3.014,.095,0x20232c)
-  for(const x of [.694,5.587,10.818]){
-    box(x,6.262,-.364,.39,3.015,.371,0x929499)
-    box(x,4.986,-.364,.426,.214,.407,0x74757a)
-  }
-  panels(S,E,0,4.345,0,11.316)
-  panels(S,E,4.345,8.11,0,4.759)
-  balcony(S,E,4.345,8.11)
-  box(12.715,6.219,-4.397,3.45,3.162,.093,0x606166)
-  balcony(S,C,0,18.267)
-  doors(S,C,.01,18.227,glass,.011,3.121,16,9)
-  const R=axis(S,14.297,-11.491,32.745,-11.466)
-  doors(S,R,.1,18.238,glass,4.819,7.762,16,-3)
-  box(21.439,6.253,-11.675,22.631,3.079,.098,dark)
-  box(23.442,1.553,-11.541,18.381,3.155,.092,0x7b603c)
-  for(let x of [14.881,20.886,27.053,32.171]){
-    metal(x,6.429,-8.67,.326,3.288,.322,0x939498)
-    beam(x,2.621,-9.921,2.088,[3.76,2.995,1.851],5.681,.818,[0,-.71,.71],.47)
-    lens(x+1.316,2.936,-9.165,2.577,.037,.19,0xffddbc)
-  }
-  for(let i=0;i<12;i++){
-    const x=14.96+1.153*i
-    box(x,1.565,-10.636,1.128,2.811,.129,i%3===0?0xb68247:0x8a5a30)
-    for(let j=0;j<3;j++){
-      box(x,.698+.794*j,-10.183,1.152,.065,.826,0x36261c)
-      lens(x,1.404+.794*j,-10.028,1.073,.024,.116,0xedcd99)
-    }
-  }
+  // 側壁の通行止めは avenue-fittings.js、段と手すりは event-walls.js に一組ある。
+  panels(S,E,0,E.len,0,base)
   block(.006,.015,14.4,.015,.209)
-  block(14.402,0,14.401,-8.102,.184)
-  stair(S,block)
 }
 function terrace(S,block){
   const {metal,pipe,box}=S
@@ -208,7 +134,8 @@ function terrace(S,block){
   seat.quadraticCurveTo(.271,.418,.282,.315);seat.lineTo(.323,.011);seat.lineTo(.294,.011)
   seat.quadraticCurveTo(.206,.311,0,.311);seat.quadraticCurveTo(-.206,.311,-.294,.011);seat.closePath()
   const bench=meshBatch(S,S.light.material(5,null,[1,1,1]),new T.ExtrudeGeometry(seat,{depth:.383,steps:1,curveSegments:7,bevelEnabled:true,bevelSize:.005,bevelThickness:.007,bevelSegments:2}).translate(0,0,-.1915))
-  for(const [x,z,angle]of [[8.714,3.614,-.057],[20.693,-.331,0],[26.593,-.345,0]]){
+  // W01正面の一基だけ。外階段前の二基は northernDining の卓・脚・接地影と一体。
+  for(const [x,z,angle]of [[8.714,3.614,-.057]]){
     // 店内外から天蓋の下へ漏れる光
     S.beam(x,2.849,z-1.771,2.466,[3.931,3.291,2.517],6.49,1.768,[0,-.381,.633],.11)
     const m=attach(S,'広場の幕と放射状の支持骨',g,canopy);m.position.set(x,0,z);m.rotation.y=angle

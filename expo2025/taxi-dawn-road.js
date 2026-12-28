@@ -205,6 +205,10 @@ export function roadway(group,light){
            const u=a(q,-.6),v=b(q,-.6)
            metal.face(0x9b9b98,u,v,[v[0],0,v[2]],[u[0],0,u[2]])
          }
+         if(next===516){
+           const u=b(l,soffit(next)),v=b(r,soffit(next))
+           metal.face(0x9b9b98,[u[0],0,u[2]],[v[0],0,v[2]],v,u)
+         }
        }else if(s%8===0)line(1.79)
      }else{
        if(s%10<6)line(3.52)

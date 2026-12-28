@@ -341,6 +341,16 @@ ${paving&&!film&&!forest?`    // RL-out22〜34。店舗前の外縁と売店前�
       northDining=smoothstep(-67.,-48.,along)*(1.-smoothstep(254.,275.,along))
            *smoothstep(329.,338.,r)*(1.-smoothstep(349.,359.,r))*(1.-green);
       northApron=smoothstep(rim-.036,rim+.035,r);
+      // 702-1、701-0。水栓台の下だけ茶色い細粒面。
+      if(along> -61.6&&along< -57.2&&r>340.45&&r<342.95){
+        vec2 q=P.xz-vec2(-59.593,-336.443);
+        vec2 e=vec2(.984673,-.174412);
+        vec2 d=abs(vec2(dot(q,e),dot(q,vec2(e.y,-e.x))))-vec2(2.035,1.10);
+        float pad=1.-smoothstep(-playAA,playAA,max(d.x,d.y));
+        ringway=max(ringway,pad);
+        futureSmooth=max(futureSmooth,pad);
+        northApron*=1.-pad;
+      }
     }
     if(P.z< -141.504&&r>338.&&r<341.06&&abs(P.y)<.08&&!mapped&&!measuredWest){
       float along=340.4*P.x/r;
@@ -387,10 +397,29 @@ ${paving&&!film&&!forest?`    // RL-out22〜34。店舗前の外縁と売店前�
     }
     vec3 lawn=texture2D(grass,P.xz*.19).rgb*vec3(.78,1.26,.68);
     green*=1.-smoothstep(0.,.23,max(0.,parcel.g-.28));
-    plaza=mix(plaza,lawn,green);
+${forest?`    // 森北の歩道3か所。361-2・350-4・368-2、06OC95882D/E。植え床の外で空撮由来の芝色だけを弱める。
+    if(green>0.&&abs(P.y)<.012&&P.x>22.&&P.x<51.&&P.z> -158.&&P.z< -141.){
+      float x=P.x,z=P.z;
+      float west=40.82+clamp(2.*(z+152.22),0.,.4)+clamp(2.*(z+151.42),0.,.4)+clamp(2.*(z+150.62),0.,.4);
+      float avenue=min(min(x-west,43.52-x),min(z+154.45,-150.05-z));
+      float turn=z+144.;
+      float curve=min(48.14+.94*turn,47.91+.54*turn);
+      float rim=min(49.22,max(curve,47.23+turn));
+      float south=min(min(x-rim,50.72+.36*min(turn,0.)-x),min(z+146.16,-141.20-z));
+      float bank=min(-154.49,-155.52+max(.77*(25.3-x),1.28*(x-25.47)));
+      float stones=-157.08+.56*max(x-25.48,0.);
+      float fork=min(min(x-22.86,27.39-x),min(z-stones,bank-z));
+      float walk=max(avenue,max(south,fork));
+      green*=1.-smoothstep(0.,.10,walk);
+    }
+`:''}    plaza=mix(plaza,lawn,green);
 
-    // 観覧席から竹屋根までの会場側は木デッキではない。
-    if(abs(P.z-.292*P.x-195.)<6. && (P.x< -206.||P.x>94.) && !(P.x>200. && r>305. && r<344.)){
+    // 46-1、47-2、895-1。両端の階段から腰掛けの後ろまで細粒面が続く。
+    float endRun=dot(P.xz-vec2(-61.,184.188),vec2(1.,.292))*.95991394642;
+    float endDepth=.96*(202.+.292*P.x-P.z);
+    bool sideWalk=abs(P.y)<.08&&endDepth> -5.73&&endDepth<12.55
+      &&((endRun>=-177.8&&endRun<=-147.15)||(endRun>=157.6&&endRun<=186.94));
+    if(!sideWalk && abs(P.z-.292*P.x-195.)<6. && (P.x< -206.||P.x>94.) && !(P.x>200. && r>305. && r<344.)){
       plaza=mix(plaza,texture2D(wood,road*.13).rgb*vec3(1.32,1.37,1.4),.72);
     }
     float footpath=0.,leafCover=0.;${paving&&!film?`
@@ -632,6 +661,8 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
       if(site.x> -10.613&&front<9.751&&edge<21.096&&y>7.324&&max(edge,front)>-1.758){
         vec2 v=vec2(dot(site,vec2(.882994,-.46938)),front);
         vec2 q=vec2(v.x/.438,v.y/.223);
+        // 段ごとの半枚ずらしが隣の画素との差に加わらないようにする。
+        vec2 aa=min(vec2(.433),fwidth(q)*.49);
         q.x+=.5*mod(floor(q.y),2.);
         vec2 id=floor(q);
         float h=fract(17.31*fract(dot(id,vec2(.06127,.138989)))*fract(.1119*id.x+.6691*id.y));
@@ -644,9 +675,11 @@ ${forest?'':`    if(!mapped&&P.x>277.&&P.z>16.3&&P.z<196.&&r>333.7&&(r<406.&&abs
         terracotta+=.158*lightTile;
         float whiteZone=1.-smoothstep(2.36,2.47,max(edge,front));
         terracotta=mix(terracotta,vec3(.861,.849,.812),whiteZone);
-        vec2 aa=min(vec2(.433),fwidth(q)*.49);
-        vec2 gap=smoothstep(vec2(.004),aa+.015,abs(fract(q)-.5));
-        float seam=1.-.236*(1.-min(gap.x,gap.y))*(1.-smoothstep(.1,.346,aa.y));
+        vec2 edgeDist=abs(fract(q+.5)-.5);
+        vec2 grout=vec2(.005,.010);
+        vec2 halfPixel=max(aa,vec2(.001)),halfLine=max(grout,halfPixel);
+        vec2 gap=(1.-smoothstep(halfLine-halfPixel,halfLine+halfPixel,edgeDist))*(grout/halfLine);
+        float seam=1.-.236*max(gap.x,gap.y)*(1.-smoothstep(.1,.346,aa.y));
         vec3 aggregate=texture2D(grain,v*.729).rgb;
         base=terracotta*seam*(.81+.35*aggregate.g+.104*h);
         green=0.;
@@ -1127,7 +1160,8 @@ ${forest?'':`    if(!mapped&&!measuredWest&&P.y<.08&&P.x>102.&&P.x<181.&&P.z>90.
     }`}
     float roadEntry=0.;
     if(P.x>423.&&P.z<31.)base=wavePaving(P,base,true,roadEntry);
-    if(P.x< -421.&&P.z< -128.)base=wavePaving(P,base,false,roadEntry);
+    // 西のD列手前。乗降場の床が始まる線まで、広場の斜辺を切らない。
+    if(P.z< -128.&&(P.x< -421.||P.x< -404.&&P.z> -321.&&P.z< -282.&&gateUV(P.xz,false).y<=121.64))base=wavePaving(P,base,false,roadEntry);
     float gateSlot=0.,gateRows=0.;
     // 東案内所。113-0〜3・123-0〜4の円周側は細粒。門側は106-2/4の短冊。
     // X298 でテラスを切らず、奥の曲線と斜めの通路に届く範囲も判定する。
@@ -1543,7 +1577,7 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
       bool blue=P.x> -142.&&P.x< -98.&&P.z> -136.&&P.z< -100.;
       bool rock=P.x> -255.&&P.x< -206.&&P.z>71.&&P.z<120.;
       // 公式928〜943。店舗、樹間、PASONA前、球体前は像の前と連続する長手約122度の小割。
-      bool westStatue=!measuredWest&&P.x> -558.&&P.x< -265.&&P.z> -246.&&P.z< -136.&&r>338.;
+      bool westStatue=!measuredWest&&P.x> -558.&&P.x< -265.&&P.z> -246.&&P.z< -132.&&r>338.;
       bool statue=westStatue;
       if(music||leaves||blue||rock||statue){
         vec2 delta=P.xz-(westStatue?vec2(-352.,-165.):music?vec2(-684.23,-340.44):leaves?vec2(151.55,-93.8):blue?vec2(-117.5,-123.56):vec2(-227.,96.));
@@ -1561,6 +1595,8 @@ ${paving&&!film?`        // 木館側の目地。46.046、44.845、41.275秒の�
                       h<102.?-207.627+.148*(h-88.3):-205.6+.253*(h-102.);
           float south=h< -20.?-170.+.154*(h+20.):h< -4.?-170.+1.388*(h+20.):
                       h<17.?-147.792-.342*(h+4.):h<38.?-154.974+.278*(h-17.):h<54.?-149.136+.477*(h-38.):-141.504;
+          // よしもと館前の小割は緑白の舗装の始端（局所 z=-18.08）で止める。
+          if(h>=54.&&h<89.)south=max(south,min(-132.,-123.63+(.29599942*(P.x+340.44)-18.08)/.95518812));
           weight=min(min(gateUV(P.xz,false).x-86.,r-${paving&&!film&&!forest?'340.4':'339.'}),min(P.z-north,south-P.z));
         }else if(music){
           float crossAxis=x+.143*z;
@@ -1755,6 +1791,7 @@ ${paving&&!film&&!forest?`    // 西門内側。944〜959、965〜970。上屋�
     float quayWalk=smoothstep(.0,.42,min(quayDepth-2.94,17.31-quayDepth))
       *smoothstep(.0,.46,max(min(quayRun+154.3,-56.45-quayRun),min(quayRun-39.1,148.2-quayRun)))
       *(1.-max(green,leafCover))*(1.-footpath);
+    if(sideWalk&&n.y>.92)quayWalk=max(quayWalk,(endDepth<.5?1.:1.-max(green,leafCover))*(1.-footpath));
     if(quayWalk>.0){
       vec3 terrazzo=mix(walkFine*(1.+.19*gritDelta.r+.206*(texture2D(grain,P.xz*.87).r-.46555)),walkChip,walkRise);
       base=mix(base,terrazzo,quayWalk);
@@ -3756,7 +3793,7 @@ ${street?`      // 夜のモザンビーク館とコモンズA、マレーシア
         }
       }
 `:''}      if(P.x>423.&&P.z<31.)fixtures+=gateGround(P,n,base,view,true);
-      if(P.x< -421.&&P.z< -128.)fixtures+=gateGround(P,n,base,view,false);
+      if(P.z< -128.&&(P.x< -421.||P.x< -404.&&P.z> -321.&&P.z< -282.&&gateUV(P.xz,false).y<=121.64))fixtures+=gateGround(P,n,base,view,false);
       if(mapped){
         vec4 survey=texture2D(tex,U);
         float path=clamp((survey.a*255.-2.)/246.,0.,1.);

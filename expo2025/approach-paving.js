@@ -8,12 +8,14 @@ export const approachPaving=`
    float strip=east?14.51:16.;
    float pad=min(depth-strip,(east?166.5:100.)-depth);
    // 付属棟の間口と広場の外周。駅舎とその奥の通路を塗りつぶさない。
-   float left=east?(depth<52.?-59.5:-114.):(depth<20.?-73.:-137.);
+   // 西はW54の戸前まで。横列の芯は奥行19.35m、縦列は壁の約2m手前。
+   float left=east?(depth<52.?-59.5:-114.):(depth<19.?-73.:-140.3);
    float right=east?(depth<52.?59.5:depth<85.5?104.:77.7):74.;
    pad=min(pad,min(lateral-left,right-lateral));
    if(east)pad=min(pad,31.-length(max(vec2(-83.-lateral,depth-135.5),vec2(0.))));
+   if(east)pad=max(pad,min(min(depth-158.35+edgeAA,166.5-depth),min(lateral-76.8,78.5+edgeAA-lateral)));
    float roadMask=east?min(min(depth-167.2,180.65-depth),min(lateral+98.,-35.-lateral))
-                      :min(min(depth-100.,126.-depth),min(lateral+137.,74.-lateral));
+                      :min(min(depth-100.,126.-depth),min(lateral+(depth<121.64?140.3:137.),74.-lateral));
    if(!east)roadMask=max(roadMask,min(min(depth-125.,133.-depth),min(lateral+122.75,24.25-lateral)));
    float grit=texture2D(grain,p.xz*.83).g;
    vec3 asphalt=walkFine*(1.+.241*(micro-.46555)+.16*(grit-.54802));
@@ -69,9 +71,10 @@ export function atCulvert(i,p,q){
 export const approachWear=`
  vec2 entryUV=vec2(-dot(apronDelta,along),dot(apronDelta,vec2(along.y,-along.x)));
  float entryDist=p.x>0.?min(min(entryUV.y-52.,166.5-entryUV.y),min(entryUV.x+114.,(entryUV.y<85.5?104.:77.7)-entryUV.x)):
-                        min(min(entryUV.y-20.,126.-entryUV.y),min(entryUV.x+137.,74.-entryUV.x));
+                        min(min(entryUV.y-19.,126.-entryUV.y),min(entryUV.x+(entryUV.y<121.64?140.3:137.),74.-entryUV.x));
  if(p.x<0.)entryDist=max(entryDist,min(min(entryUV.y-125.,133.-entryUV.y),min(entryUV.x+122.75,24.25-entryUV.x)));
  if(p.x>0.)entryDist=max(entryDist,min(min(entryUV.y-166.5,180.65-entryUV.y),min(entryUV.x+98.,-35.-entryUV.x)));
+ if(p.x>0.)entryDist=max(entryDist,min(min(entryUV.y-158.,166.5-entryUV.y),min(entryUV.x-77.,78.85-entryUV.x)));
  if(p.x>526.&&p.x<600.&&p.z< -252.&&p.z> -341.){
    vec2 ds=p.xz-vec2(562.40716,-298.88409);
    float sx=dot(ds,vec2(-.77301404,-.63438891)),sz=dot(ds,vec2(.63438891,-.77301404));

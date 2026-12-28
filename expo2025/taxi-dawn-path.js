@@ -59,7 +59,7 @@ const fromFirst=[V(48.4,4.7),V(52,11),V(57.1,19.8),V(54,26.9),V(46,27.2),V(4,27.
 // 10月13日。時別来場台数と5:00～6:30の第2利用台数を制約にする。
 export const lastDay={five:886,six:831,by630:1382,first:150,initial:105}
 const secondBays=Array.from({length:16},(_,j)=>W(-130.9,530+8*j))
-const fromSecond=[W(-140,503),W(-169,498),W(-190,510),W(-193,555),W(-193,745),
+const fromSecond=[W(-130.9,515),W(-140,503),W(-169,498),W(-190,510),W(-193,555),W(-193,745),
  crossing,W(-191,800),W(-206,807),W(-221,795),W(-222,770),W(-222,570),W(-222,415),W(-222,397)]
 export const junction=[[-159,-457],[-181,-465],[-192,-477]]
 const clockRoad=path(ramp)

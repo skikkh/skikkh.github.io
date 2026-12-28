@@ -9,21 +9,21 @@ const turf=[.48,.55,.245]
 const turfHex=turf.reduce((n,v)=>n<<8|Math.round(v*255),0)
 const white=0xe6e8e4,frame=0x25272b,wire=0x33363b,mesh=0x17191c
 // 半径rの円が、ゲート前の舗装の縁と交わる位置。
-export function outer(r){
+export function outer(r,side=1){
   let a=.2,b=.72
   for(let i=0;i<34;i++){
     const m=(a+b)/2
-    if(inside(...at(r,m))>0)a=m;else b=m
+    if(inside(...at(r,side*m))>0)a=m;else b=m
   }
   return a
 }
 // 頂部の緩い面が、ゲートへ下りる斜面と交わる角度。
-function ridge(r,end){
+function ridge(r,end,side){
   let a=0,b=end
   const top=mound(0,centre-r)
   for(let i=0;i<34;i++){
     const m=(a+b)/2
-    if(mound(...at(r,m))<top-1e-6)b=m;else a=m
+    if(mound(...at(r,side*m))<top-1e-6)b=m;else a=m
   }
   return a
 }
@@ -43,7 +43,7 @@ export function earth(kit){
     // 頂部とゲート側の斜面は一本の稜線で折れる（施設紹介No.27の空撮）。頂点を分けて角を残す。
     const upper=[],slope=[]
     for(const r of far){
-      const start=Math.asin(half/r),end=outer(r),k=ridge(r,end),a=[],b=[]
+      const start=Math.asin(half/r),end=outer(r,side),k=ridge(r,end,side),a=[],b=[]
       for(let i=0;i<=14;i++)a.push(point(r,side*(start+(k-start)*i/14)))
       for(let i=0;i<=5;i++)b.push(point(r,side*(k+(end-k)*i/5)))
       upper.push(a);slope.push(b)

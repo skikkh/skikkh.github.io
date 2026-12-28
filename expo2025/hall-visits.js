@@ -1,6 +1,6 @@
 import {TextureSource} from './lib/three.module.min.js'
 
-// 近景の破棄通知はGPUの画像だけを返す。携帯では、館が自分で破棄した印刷用の
+// 近景の破棄通知はGPUの画像だけを返す。館が自分で破棄した印刷用の
 // キャンバスも次の館を作る前に返す。組立前からある画像や、その複製の元には触れない。
 function hallPrints({meshes,first,source}){
   const prints=new Map(),seen=new Set()
@@ -118,8 +118,8 @@ export function hallVisits(groups){
     // 1館ごとに区切る。途中でやめたときと失敗したときは、組み終えた館を返す。
     *attach(key,modules,context,mounted=()=>true){
       if(!modules)return
-      const {meshes,mobile}=context
-      const visit={key,meshes,mounted,parts:[],first:meshes?.length??0,source:mobile?new TextureSource().id:null}
+      const {meshes}=context
+      const visit={key,meshes,mounted,parts:[],first:meshes?.length??0,source:meshes?new TextureSource().id:null}
       let complete=false
       try{
         for (const {installHall} of modules){
