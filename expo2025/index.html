@@ -92,7 +92,7 @@
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg?v=76c77d82e8" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css?v=826b17daca">
-  <link rel="modulepreload" href="./visit.min.js?v=c096c5b8d2">
+  <link rel="modulepreload" href="./visit.min.js?v=e22828d6f0">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -126,7 +126,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=c096c5b8d2')
+      const updated=classic.getAttribute('href').endsWith('?v=e22828d6f0')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -1270,7 +1270,7 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=c096c5b8d2"
+    const entry="./visit.min.js?v=e22828d6f0"
     await document.getElementById('tourLinks').choose
     for(let attempt=0;attempt<3;attempt++){
       try{

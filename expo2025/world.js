@@ -185,13 +185,13 @@ import {eastStage} from './east-stage.js'
 import {island,water} from './bay.js'
 
 // 画面に映るプログラムの有効な画像のうち、まだ転送していない大きなものを選ぶ。
-function images(renderer,objects){
+function images(renderer,objects,programFor){
   const seen=new Set(),found=[]
-  function queue(mat){
+  function queue(mat,o){
     if(!mat?.visible||seen.has(mat))return
     seen.add(mat)
     // 別の種類の形のために発行したリンクがまだ続いていると、一覧を読むだけで完了を待ってしまう。
-    const program=renderer.properties.get(mat).currentProgram
+    const program=programFor?programFor(o,mat):renderer.properties.get(mat).currentProgram
     if(!program?.isReady())return
     const uniforms=program.getUniforms().seq
     for(const info of uniforms){
@@ -205,8 +205,8 @@ function images(renderer,objects){
   }
   for(const o of objects){
     if(!o.visible||!o.material)continue
-    if(Array.isArray(o.material)){for(const m of o.material)queue(m)}
-    else queue(o.material)
+    if(Array.isArray(o.material)){for(const m of o.material)queue(m,o)}
+    else queue(o.material,o)
   }
   return found
 }
@@ -284,9 +284,12 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const camera=new T.PerspectiveCamera(48,1,.12,6200)
   camera.rotation.order='YXZ'
   const scene=new T.Scene()
-  const rest=idlePrograms(renderer,scene,camera,T,images)
+  // タッチ端末の初回だけ、画角確定前の一括発行を避け、初回に使う物を数本ずつ受け取る。
+  const splitStart=renderer.isWebGLRenderer&&mobile&&(phone||navigator.maxTouchPoints>1)
+  const rest=idlePrograms(renderer,scene,camera,T,images,splitStart?modelSignal:null)
   // 組み立て中に発行するときの描画先。形式は post.rt と同じにする。大きさによらず同じプログラムになる。
-  const early=(heavy,extra)=>{if(!film&&limit3D>=456)rest.early(off,heavy,extra,phone&&!heavy)}
+  const early=(heavy,extra)=>{if(!film&&limit3D>=456)return rest.early(off,heavy,extra,splitStart&&!heavy)}
+  let pendingEarly
   const off=film?null:new T.WebGLRenderTarget(1,1,{type:renderer.extensions.has('EXT_color_buffer_float')?T.HalfFloatType:T.UnsignedByteType,depthTexture:new T.DepthTexture(1,1),samples:mobile?0:4})
   progress(10)
   // 照明が地形を読むのは最後の一度だけ。先に両方を要求して通信待ちを重ねる。
@@ -313,7 +316,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   ]
   const ringMat=(g,t)=>g===200?webnet(light):g>=200?light.material(5,null,finishes[g-200]):g===100?light.material(2,t):light.material(0,t)
   progress(53)
-  early(true)
+  pendingEarly=early(true)
+  if(pendingEarly)await pendingEarly
   // 地表の画像と光の立体データは組み立てと並行して届き、転送される。揃うのは最後に待つ。
   const [low,ring,stoneData]=await Promise.all([
     loadMeshes('low',buildingMat),loadMeshes('timber',ringMat),readModel('model/hanging.dat','gzip')
@@ -406,7 +410,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const updateManeki=manekiMenus(scene,light,mobile,ring)
   const gateways=await portals(scene,light)
   progress(84)
-  early(true)
+  pendingEarly=early(true)
+  if(pendingEarly)await pendingEarly
   const eastOuter=outerStage(scene,light,guide,mobile)
   const portable=portableStages(scene,light,guide,mobile)
   const eastInner=await eastStage(scene,light,ring,mobile)
@@ -422,7 +427,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const post=finish(renderer,camera,light,mobile,film)
   const infinity=infiniteGarden(renderer,scene,light,mobile,film)
   const landscape=await scenery(scene,light,terrainMap,mobile,ring)
-  early(true,post.passes)
+  pendingEarly=early(true,post.passes)
+  if(pendingEarly)await pendingEarly
   if(film)await landscape.loadRoof()
   const westWall=megaCanvas(renderer,scene,light,terrainMap,mobile)
   const india=indiaRoof(scene,light)
@@ -859,7 +865,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
           const outside=skin?.parent?.isGroup?skin.parent.children:null
           await rest.arrive(outside?[...outside,...meshes]:meshes,post.rt,signal)
         }
-        if(signal.aborted||!selected.includes(g))continue
+        if(signal.aborted||gl.isContextLost()||!selected.includes(g))continue
         attach(g,meshes)
         lastDetail=performance.now()
         span+=(Math.min(8,Math.max(1,(lastDetail-started)*.001))-span)*.3
@@ -1005,7 +1011,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       plain.dispose()
     }
   }
-  // iPhoneの最初の一枚。並列リンク非対応時も、照会の同期待ちをまとめて描画中に負わない。
+  // タッチ端末の最初の一枚。並列リンク非対応時も、照会の同期待ちをまとめて描画中に負わない。
   // Three.js は非対応時に isReady() が常に真になり、最初の getUniforms() でリンクを待つ。
   const stopped=()=>modelSignal.aborted||gl.isContextLost()
   const breathe=()=>new Promise(resolve=>setTimeout(resolve,4))
@@ -1014,26 +1020,27 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     let i=0
     while(!stopped()){
       // 影と仕上げ用に先に発行した分も対象。リンク中は描画先を元に戻して待つ。
+      const start=performance.now()
       let count=0,waiting=false
       for(const p of programs){
         if(done.has(p)||!p.program)continue
+        if(stopped())return
         if(!p.isReady()){waiting=true;continue}
         p.getUniforms()
         done.add(p)
-        if(++count===4)break
+        if(++count===4||performance.now()-start>=3)break
       }
       if(count||waiting){await breathe();continue}
       if(i===objects.length)return
-      const before=renderer.getRenderTarget(),start=programs.length
+      const before=renderer.getRenderTarget()
       // 初回の対象は画角で選択済み。元の順と同じく子へ再帰しない。
       const batch={traverseVisible(){},traverse(visit){
-        const end=Math.min(objects.length,i+64)
-        while(i<end&&programs.length-start<4)visit(objects[i++])
+        i=rest.firstBatch(objects,i,visit,stopped)
       }}
       try{
         renderer.setRenderTarget(target)
         renderer.compile(batch,camera,scene)
-        gl.flush()
+        if(!stopped())gl.flush()
       }finally{renderer.setRenderTarget(before)}
       await breathe()
     }
@@ -1041,7 +1048,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   function render(seconds,travelClock=seconds,initial=false,beforePaint){
     // 画面の準備より早い場内モニター等の描画も、組み立て中に発行した長いリンクの後ろで同期的に待つ。
     // この時点で既に出した分だけを、描画を始める前に同じ分割処理で受け取る。
-    if(initial&&phone&&renderer.extensions.has('KHR_parallel_shader_compile')){
+    if(initial&&splitStart&&renderer.extensions.has('KHR_parallel_shader_compile')){
       return firstPrograms([],null).then(()=>{if(!stopped())return frame(seconds,travelClock,initial)})
     }
     return frame(seconds,travelClock,initial,beforePaint)
@@ -1135,7 +1142,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
       const batch=new T.Group()
       // 影・鏡・仕上げのプログラムも、最初の一枚と地上へ降りた最初の一枚の前に並列で準備する。PC と携帯の WebGL で同じ手順を使う。
-      const opening=initial&&phone&&renderer.isWebGLRenderer
+      const opening=initial&&splitStart
       const prepareGL=parallel||opening
       const reflected=prepareGL?draw.firstMirror(camera,film||camera.position.y>18||camera.position.z>80):null
       // 親の形状だけが画角内のとき、その子の全てを再帰的に準備しない。
@@ -1272,7 +1279,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     const newReflection=pavilion.update(camera,travelClock,byGroup['60'])
     if(signWeight)rest.capture(()=>waReflection(camera,!!byGroup['17']?.hi),signWeight)
     else waReflection?.(camera,!!byGroup['17']?.hi)
-    if(phone)rest.prepareFaces(()=>infinity.update(camera,seconds))
+    // 初回に先送りした画角外の分を、六面の準備で一括発行し直さない。
+    if(splitStart)rest.prepareFaces(()=>infinity.update(camera,seconds))
     else infinity.update(camera,seconds)
     // 案内表示器のガラスは、視点が動いたときだけ描き直される。足りない物が揃ったら、4mmずらした視点を渡して描き直させる。
     const {projectionMatrix,matrixWorldInverse}=camera
@@ -1303,7 +1311,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     camera.near=camera.position.y>80?1.2:range<.71?.013:.131
     camera.updateProjectionMatrix()
   }
-  early(true)
+  pendingEarly=early(true)
+  if(pendingEarly)await pendingEarly
   rest.settled().finally(()=>off?.dispose())
   await Promise.all([light.settle(),settleTextures()])
   endModels()

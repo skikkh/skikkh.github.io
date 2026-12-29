@@ -324,7 +324,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     })
     warm[slot]=1
     const job=renderer.compileAsync(batch,view,scene).then(()=>{warm[slot]=2},e=>{
-      warm[slot]=2
+      warm[slot]=e?.linkPending?0:2
       if(!modelSignal.aborted)console.warn('鏡面の先行準備',e)
     })
     linking.add(job)
