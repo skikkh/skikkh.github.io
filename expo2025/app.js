@@ -94,7 +94,10 @@ function placeGallery(s){
 }
 // 早朝の降車案内は、別の行き先の表示に持ち越さない。
 let dawnNotice
+// 案内の切替と実際のカメラ更新は別の時点。直前の風景に次の案内を付けない。
+let arrivalRevision=0,paintedRevision=-1
 function spot(s){
+  arrivalRevision++
   if(dawnNotice&&dawnNotice!==s.notice&&$('#notify').textContent===dawnNotice)message('')
   dawnNotice=s.notice
   if(world&&nav&&!loading&&!stop){
@@ -519,6 +522,7 @@ let pending=params.has('show')&&Object.hasOwn(acts,params.get('show'))?params.ge
 const small=innerWidth<800||navigator.maxTouchPoints>1
 // 携帯で最初から高密度の描画先を何枚も確保しない。余裕が続くと段階的に戻す。
 const applePhone=/iPhone|iPod/.test(navigator.userAgent)
+const appleTouch=applePhone||/iPad/.test(navigator.userAgent)||(/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>1)
 const adaptive=applePhone&&!lightweight
 if(adaptive)scale=.73
 // canvas.width/height を変更すると直前のフレームは消える。イベントや描画後は
@@ -628,7 +632,7 @@ function fitScene(apply=true){
   }
   frameCounter=0;frameStart=0;heavyStreak=0
 }
-// iPhone の WebGL は未完了の主画面を二枚までにする。待機中に古い地点の描画を積み増さない。
+// iPhone・iPad の WebGL は未完了の主画面を二枚までにする。待機中に古い地点の描画を積み増さない。
 let frameGL=null,waitSince=0
 const submissions=[]
 function releaseFrames(){
@@ -752,19 +756,21 @@ function drawFrame(t,initial=false){
   const metro=world.chuo?.active&&!gallery.active&&!show.active
   // 初回の準備と中央線は独自の描画経路。通常の会場はリンク待ちを抜けた回だけ寸法を反映する。
   if(initial||metro)fitScene()
-  const ready=metro?world.chuo.render():world.render(elapsed,mainClock,initial,initial?null:fitScene)
+  const reportInitial=initial?(v,label)=>{
+    if(stop)return
+    $('#loading').value=v
+    startup?.progress?.(v,label)
+  }:null
+  const ready=metro?world.chuo.render():world.render(elapsed,mainClock,initial,initial?null:fitScene,reportInitial)
   if(arrivalHold>0)arrivalHold--
   // 初めての端末で降り立つ準備に時間がかかる間は、前の画面のまま待つことを知らせる。
   if(world.waiting!==waiting){waiting=world.waiting;message(waiting?'この端末での初めての表示を準備しています':'',0)}
   if(initial&&!stop)field.prepare()
-  if(initial&&ready&&!stop){
-    $('#loading').value=98
-    startup?.progress?.(98,'建物の光と質感を仕上げています')
-  }
+  if(initial&&metro&&ready&&!stop)reportInitial(98,'建物の光と質感を仕上げています')
   if(initial&&!stop&&world.renderer.isWebGLRenderer){
     return Promise.resolve(ready).then(()=>{
       if(stop)return
-      startup?.progress?.(99,'最初の景色を表示しています')
+      reportInitial(99,'最初の景色を表示しています')
       return firstSubmission(world.renderer.getContext(),modelSignal)
     }).then(()=>{if(!stop)endFrame(last=lastDraw=performance.now(),false,true,true)})
   }
@@ -780,6 +786,7 @@ function endFrame(frameEnter,still,painted=true,initial=false){
     else releaseFrames()
   }
   if(framesPaused){queueFrame();return}
+  if(painted)photoPainted()
   const after=performance.now(),spent=initial?0:Math.max(0,after-frameEnter)
   lastWall=after
   if(spent>180&&!initial)last=Math.max(last,after-48)
@@ -872,6 +879,19 @@ function firstSubmission(gl,signal){
     ticket=requestAnimationFrame(poll)
   })
 }
+function photoWaiting(){
+  if(arrivalRevision!==paintedRevision)return true
+  return !show?.active&&!ride?.active&&!gallery?.active&&!world.chuo?.active&&
+    nav.focus.mode==='walk'&&!!world.photoWaiting?.()
+}
+function photoPainted(){
+  paintedRevision=arrivalRevision
+  const button=document.getElementById('photoShoot'),hold=photoWaiting()
+  if(button&&button.disabled!==hold){
+    button.disabled=hold
+    button.setAttribute('aria-busy',String(hold))
+  }
+}
 async function start(){
   try{
     startup?.progress?.(1,'3D表示を準備しています')
@@ -906,7 +926,7 @@ async function start(){
     nav=controls(world,canvas,ui)
     installPhotoShutter(world,{signal:modelSignal,mobile:small,lite:lightweight,message,
       context:()=>({nav,clock,show,chart,spots,cameras,flight:ride?.active,train:world.chuo?.active}),
-      ready:()=>!loading&&!stop&&!settling&&!needsResize&&document.getElementById('vtolBlack')?.hidden!==false,showing:()=>show?.active,
+      ready:()=>!loading&&!stop&&!settling&&!needsResize&&!photoWaiting()&&document.getElementById('vtolBlack')?.hidden!==false,showing:()=>show?.active,
       resetTiming:()=>{last=lastWall=performance.now();frameCounter=frameStart=heavyStreak=breatherStreak=0}})
     gallery=galleryTour(world,nav,canvas,message)
     chart=atlas(world,nav,go,ui)
@@ -1026,7 +1046,7 @@ async function start(){
     $('#loading').value=100
     if(stop)return
     const gl=world.renderer.getContext()
-    if(applePhone&&world.renderer.isWebGLRenderer&&gl.fenceSync&&gl.clientWaitSync)frameGL=gl
+    if(appleTouch&&world.renderer.isWebGLRenderer&&gl.fenceSync&&gl.clientWaitSync)frameGL=gl
     // 起動時だけ、先に別のエラーが立ったときもメモリ不足を確認する。
     if(gl.isContextLost()){fail('3D表示が中断されました。再読み込みするか、表示方法を切り替えてください。');return}
     for(let i=0;i<8;i++){

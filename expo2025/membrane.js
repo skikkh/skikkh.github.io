@@ -300,6 +300,7 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     patches.finish()
     makeExtraSkin()
     last='';face=0;pending=null
+    if(!front)warm=new Uint8Array(6)
   }
   // 携帯では、表示中の6面を残したまま次の景色を1面ずつ撮る。
   // 初回だけは映り込みがそろうまで区画の遠景をそのまま見せる。
@@ -311,20 +312,22 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
   // 初めて鏡面に入る背後の材質を、6方向のうち次に使う分だけ先にリンクする。
   // 入力と表示を止めず、完成した6面の切り替え・寸法・反射時刻は従来と同じ。
   const parallel=mobile&&renderer.isWebGLRenderer&&renderer.extensions.has('KHR_parallel_shader_compile')
-  const warm=new Uint8Array(6),linking=new Set()
+  // 初回の六面が未完成のまま離れた場合、旧訪問の完了通知は旧配列にだけ返す。
+  let warm=new Uint8Array(6)
+  const linking=new Set()
   function preparedFace(view){
     if(!parallel||front||warm[face]===2)return true
     if(warm[face]===1)return false
-    const slot=face
+    const slot=face,visit=warm
     const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse))
     const batch=new T.Group()
     scene.traverseVisible(m=>{
       if(m.material&&m.layers.test(view.layers)&&(m.isMesh||m.isLine||m.isPoints)&&
         (!m.frustumCulled||frustum.intersectsObject(m)))batch.children.push(m)
     })
-    warm[slot]=1
-    const job=renderer.compileAsync(batch,view,scene).then(()=>{warm[slot]=2},e=>{
-      warm[slot]=2
+    visit[slot]=1
+    const job=renderer.compileAsync(batch,view,scene).then(()=>{visit[slot]=2},e=>{
+      visit[slot]=e?.linkPending?0:2
       if(!modelSignal.aborted)console.warn('鏡面の先行準備',e)
     })
     linking.add(job)
@@ -432,5 +435,5 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
     }
   }
 
-  return {split,update,prepare,group,horns,reflect,linking}
+  return {split,update,prepare,group,horns,reflect,linking,get firstReflection(){return !!pending&&!front}}
 }

@@ -420,7 +420,7 @@ export function finish(renderer,camera,light,mobile,film){
   }
   // WebGL の初回。履歴合成を切り替えると grade は画面と中間描画先で別のプログラムを使う。
   // 同じ材質に対する次の発行で currentProgram が替わっても、各リンクの完了を確認する。
-  async function prepare(batch,scene,withHistory,prepareBatch){
+  async function prepare(batch,scene,withHistory,prepareBatch,onProgress){
     const gl=renderer.getContext(),stopped=()=>modelSignal.aborted||gl.isContextLost()
     if(stopped())return
     const parallel=renderer.extensions.has('KHR_parallel_shader_compile')
@@ -446,13 +446,29 @@ export function finish(renderer,camera,light,mobile,film){
       renderer.setRenderTarget(rt)
       const list=batch.children
       if(!list.includes(adapt))list.push(...effects)
-      if(prepareBatch)opening=prepareBatch(list,rt)
-      else issue(batch,camera)
+      if(prepareBatch)opening=prepareBatch(list,rt,onProgress)
+      else{
+        issue(batch,camera)
+        if(!stopped()&&pending.size)gl.flush()
+      }
     }finally{renderer.setRenderTarget(target)}
     if(opening)await opening
+    let total=pending.size,doneCount=0
     while(pending.size&&!stopped()){
-      for(const p of pending)if(!p.program||p.isReady())pending.delete(p)
-      if(pending.size)await new Promise(done=>setTimeout(done,10))
+      const start=performance.now()
+      let count=0
+      for(const p of pending){
+        if(!p.program){pending.delete(p);total--;continue}
+        if(stopped())return
+        if(!p.isReady())continue
+        if(count===4||count&&performance.now()-start>=3)break
+        p.getUniforms()
+        pending.delete(p)
+        doneCount++
+        count++
+      }
+      if(count&&total>0)onProgress?.(doneCount/total)
+      if(pending.size&&!stopped())await new Promise(done=>setTimeout(done,4))
     }
     // 準備後の状態照会を初回描画の途中に挟まない。リンク失敗は既存の起動時の復帰処理に渡す。
     if(stopped())return

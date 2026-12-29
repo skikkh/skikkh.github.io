@@ -14,6 +14,7 @@ import {serviceBay} from './service-bay.js'
 import {curveUnit} from './curve-unit.js'
 import {screenYard} from './screen-yard.js'
 import {panel,wallKit} from './glazing.js'
+import {mountFacade} from './detail-assets.js'
 import {paintedFace} from './painted-north.js'
 import {muralWall} from './mural-wall.js'
 const records=[
@@ -666,7 +667,8 @@ function openRun(r){
    for(const i of ids)index[i+1]=index[i+2]=index[i]
    g.index.needsUpdate=true
   }
-  m.add(state.root)
+  if(r.id==='008')m.add(state.root)
+  else mountFacade(m,state.root,r.id==='225'?null:state.rest,state.inset)
  }
 }
 const groups=new Map()
