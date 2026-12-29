@@ -15,12 +15,12 @@ jobs:
       max-parallel: 8
       fail-fast: false
       matrix:
-        device: [stage-lite-pc, flight-lite-phone, burst-lite-phone, shutter-full-phone]
+        device: [shutter-full-phone, tree-lite-phone, tree-full-phone, pond-lite-pc, to-lite-phone, forest-full-phone, burst-lite-phone, burst-full-pc]
     env:
       VIEW: ${{ matrix.device }}
       EDITION: '228'
-      REVISION: '3864dac70b334b464b338dd8420e80ae6fa9947e'
-      PINS: '{"idle-programs.js":"407f1d64dec85653d4df82c3b8fc5ee8638c8fc3704e3a2c7b09a5b6401e46b6","world.js":"7dc8d54ee2fecea0b5038e710897ac80590ae9fc0b99955a6e34831e9e936ac8","resources.js":"1769f8061c0197fa5e1de001137c1501d04584081b2bf28f237c99239fe0fe28","photo-shutter-render.js":"98ae1daecc89d9be3d7873484a61b57539b2c626bb7b8e969f3d00532605bb36","release.json":"b0b3c651fa74279e61617f0a95b0f2d22f7b660c710910f97f773df6146c4767","visit.min.js":"1aa872c8a829db6fb53ea5aec27987a0daf60000c2c585a59b8233139ee3410d","index.html":"c7d4e4b703cfcb28f2e83baf00151721420e7ab87b26b533741bd60a9637f4cd","tour-81f663b4d536f3.js":"81f663b4d536f384191eca4861576531ee5944cd997ca844c745e100ac71c49d","scene-120e8eca0fdaae.dat":"120e8eca0fdaae06332e8bd7d5b73922bc1b9bd1c0625f6a641edf0701ca45f8"}'
+      REVISION: '69b513ac11a2af814800d45a6f1fe227838b61a9'
+      PINS: '{"idle-programs.js":"0581a55dcef432c40ced7c36924f6c15233e4e0bbb246c26d1e32c387ae0348a","world.js":"7dc8d54ee2fecea0b5038e710897ac80590ae9fc0b99955a6e34831e9e936ac8","resources.js":"1769f8061c0197fa5e1de001137c1501d04584081b2bf28f237c99239fe0fe28","photo-shutter-render.js":"98ae1daecc89d9be3d7873484a61b57539b2c626bb7b8e969f3d00532605bb36","release.json":"b0b3c651fa74279e61617f0a95b0f2d22f7b660c710910f97f773df6146c4767","visit.min.js":"c096c5b8d241cb5f530a62d74b8da6a1b55ba771125c89aa02016cd50672be05","index.html":"58c15ba0aaa42363e8259c2a807cd85d65ab799375c9a32e44220a9cdd025173","tour-81f663b4d536f3.js":"81f663b4d536f384191eca4861576531ee5944cd997ca844c745e100ac71c49d","scene-120e8eca0fdaae.dat":"120e8eca0fdaae06332e8bd7d5b73922bc1b9bd1c0625f6a641edf0701ca45f8"}'
     steps:
       - name: 公開前に指定した端末から切替と会場の復帰を検査
         shell: bash
@@ -186,12 +186,14 @@ jobs:
             }else if(route==='shutter'){
              for(const [width,height] of [[844,390],[390,844]]){
               await page.setViewportSize({width,height});await step('回転')
-              await page.locator('#photoShoot').click()
+              const shutterAt=Date.now()
+              await page.locator('#photoShoot').tap({timeout:175000})
+              console.log('シャッター操作',Date.now()-shutterAt,'ms',Date.now()-shutterAt>65000?'旧時間超過':'規定内')
               await page.locator('#photoPreview[open]').waitFor({state:'visible',timeout:15000})
               await page.waitForFunction(()=>document.querySelector('#photoPreview[open] img:not([hidden])')?.naturalWidth>0,null,{timeout:85000})
               const size=await page.locator('#photoPreview img').evaluate(e=>[e.naturalWidth,e.naturalHeight])
-              console.log('写真',size)
-              await page.locator('#photoPreview .photoBar button[autofocus]').click();await step('撮影後')
+              console.log('写真',size,Date.now()-shutterAt);assert(size[0]>500&&size[1]>500)
+              await page.locator('#photoPreview .photoBar button[autofocus]').tap({timeout:105000});await step('撮影後')
               assert.equal(await page.locator('#photoPreview[open]').count(),0)
              }
             }else if(isShow){
