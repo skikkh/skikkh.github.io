@@ -15,12 +15,12 @@ jobs:
       max-parallel: 12
       fail-fast: false
       matrix:
-        device: [tabserial-full-phone, background-full-phone]
+        device: [tablet-full-phone, tabserial-full-phone, background-full-phone, tree-full-phone, pond-lite-pc, shutter-full-phone, forest-full-phone, burst-lite-phone, stage-full-phone, sky-lite-phone, burst-full-pc, to-lite-phone]
     env:
       VIEW: ${{ matrix.device }}
       EDITION: '228'
-      REVISION: '7b28dcea83238acbeaba48aa5a78d336e7bb667c'
-      PINS: '{"idle-programs.js":"338bac24af4c26bf72e4db300b215d234a02a7f249647640e10e0ac58af821b8","world.js":"70f7922620cfe520fc6cef64225e2e379ca50369750990dfa7b0c4b1c30f7383","membrane.js":"46ab05a25afd1d5a4755b777da486e7aa5f55f9acfa8a40d753338083461e53d","resources.js":"1769f8061c0197fa5e1de001137c1501d04584081b2bf28f237c99239fe0fe28","photo-shutter-render.js":"98ae1daecc89d9be3d7873484a61b57539b2c626bb7b8e969f3d00532605bb36","release.json":"b0b3c651fa74279e61617f0a95b0f2d22f7b660c710910f97f773df6146c4767","visit.min.js":"e22828d6f027326dc60f8a5a646d76d3415598f39a9bd44c1f1ccb3b9bf50a47","index.html":"4f42eef66cab645c45851c2ed160f9c79950b173ecc92277009bd1bf496ed07d","tour-81f663b4d536f3.js":"81f663b4d536f384191eca4861576531ee5944cd997ca844c745e100ac71c49d","scene-120e8eca0fdaae.dat":"120e8eca0fdaae06332e8bd7d5b73922bc1b9bd1c0625f6a641edf0701ca45f8"}'
+      REVISION: 'f7aec9c8cd6997e76f9700ed08c3f8c3b30c589a'
+      PINS: '{"idle-programs.js":"2c811b1f20836495460d6402ee74b07d6adc1914a78d5faea5f0108d9c2439d3","world.js":"af087b57aae8896008f2ab533609d30fd1caa3c7e94a7696cf09d882f46b246e","membrane.js":"56734f0a9407ff9a0e5db3f7eeee2e3ac05b1d59887c2048e86d74a0c8742096","app.js":"79f385bc3795d808deb6fb4f88506a03e5555109b4a87885003be35e9364a464","post.js":"010cd475add470d1b5fe93f8339fd1d40208a6f2402e69274197ba8c717842f9","detail-assets.js":"e9279da0f62b972ccfd1bfc933af7b490e3daa00d2297c0320f3c898ec1eced6","glazing.js":"2db5a6a8038bc2b43d97df7a6e6351f295ad48e814f6cf65feb32faaa97b92ba","window-runs.js":"1a2db8bd80b9af6d85caca10a7a6948a04ab93b57196c07d27b4c5f4325f6fba","resources.js":"1769f8061c0197fa5e1de001137c1501d04584081b2bf28f237c99239fe0fe28","photo-shutter-render.js":"98ae1daecc89d9be3d7873484a61b57539b2c626bb7b8e969f3d00532605bb36","release.json":"b0b3c651fa74279e61617f0a95b0f2d22f7b660c710910f97f773df6146c4767","visit.min.js":"3f6c66ef805479a811867915ef10188d7ac9c12936f24e6401fe200b2bcce320","index.html":"d332b8f3a6e24746e026a317f6bd8a4564d8daa67ce9a2b67ae98ba1801169e6","tour-c7a2740a30779e.js":"c7a2740a30779e65c505418255c5698abd87e14bfb6281ea220ee80b04bd5c64","scene-120e8eca0fdaae.dat":"120e8eca0fdaae06332e8bd7d5b73922bc1b9bd1c0625f6a641edf0701ca45f8"}'
     steps:
       - name: 公開前に指定した端末から切替と会場の復帰を検査
         shell: bash
