@@ -491,7 +491,8 @@ export function idlePrograms(renderer,scene,camera,T,images){
   }
   // 1組の準備を進める。描けるようになれば true。
   function ready(e,target,plain){
-    if(!e.ready&&performance.now()-e.since<60000){
+    // 仕上げの制限時間を過ぎても、未完了のリンクを描画に渡さない。
+    if(!e.ready){
       if(!linkedUp(e))return false
       // 同じ材質を別の種類の形でも使うと、そちらのリンクがまだ続いていることがある。画像の一覧は今のプログラムから読むので待つ。
       if(programOf(e.material)?.isReady()===false)return false
@@ -501,7 +502,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
         sent+=t.image.width*t.image.height
         renderer.initTexture(t)
       }
-      if(slow&&!plain){
+      if(slow&&!plain&&performance.now()-e.since<60000){
         // 映らない物はリンクまでにとどめる。仕上げは、視点が止まっている間か、映るときに行う。
         if(!e.near){
           e.rough=gathering=true
@@ -518,24 +519,47 @@ export function idlePrograms(renderer,scene,camera,T,images){
     return true
   }
   // 発行済みの分を確かめ、空いた分だけ次を発行する。waiting は画面を待たせている間で、映る物だけを扱う。plain は仕上げの変換を後に回す。
-  let inspecting=null
+  // 発行した列ごとに完了を確かめる。後から見えてきた物には空き枠を使える。
+  // 待機失敗と未発行は成功にせず、次の回に新しい印を置き直す。
+  function clearTicket(ticket){
+    if(ticket.sync)gl.deleteSync(ticket.sync)
+    ticket.sync=null
+  }
+  function received(ticket){
+    if(!ticket.sync){ticket.sync=fence();return false}
+    const status=gl.clientWaitSync(ticket.sync,0,0)
+    if(status===gl.TIMEOUT_EXPIRED)return false
+    clearTicket(ticket)
+    return status===gl.ALREADY_SIGNALED||status===gl.CONDITION_SATISFIED
+  }
+  const checks=new Set()
   function advance(target,ms,waiting=false,plain=false){
-    // 発行済みの処理がGPUに残る間、情報取得で描画の列全体を待たない。
-    if(inspecting){
-      if(!gl.isContextLost()&&!passed(inspecting))return
-      gl.deleteSync(inspecting)
-      inspecting=null
+    if(gl.isContextLost()){
+      for(const ticket of checks)clearTicket(ticket)
+      checks.clear()
+      return
     }
     const start=performance.now(),late=()=>performance.now()-start>ms
     sent=0
-    links=links.filter(e=>{
-      if(!e.ready){
-        if(late())return true
-        if(inside(e.object)&&e.programs.some(p=>p.program)&&!ready(e,target,plain))return true
+    for(const ticket of checks){
+      if(received(ticket)){
+        for(const e of links)if(e.ticket===ticket)e.ticket=null
+        checks.delete(ticket)
       }
+    }
+    links=links.filter(e=>{
+      if(!e.ready&&inside(e.object)&&e.programs.some(p=>p.program)){
+        if(e.ticket||late()||!ready(e,target,plain))return true
+      }
+      e.ticket=null
       release(e)
       return false
     })
+    for(const ticket of checks)if(!links.some(e=>e.ticket===ticket)){
+      clearTicket(ticket)
+      checks.delete(ticket)
+    }
+    const first=links.length
     while(links.length<several&&!late()){
       // 画角の外の物は半分までにし、映る物がいつでも割り込めるようにする。速く移動している間は、通り過ぎるだけの物を準備しない。
       const e=pick(urgent,2)||!waiting&&!hurried&&links.length<several/2&&pick(fresh,1)
@@ -548,7 +572,11 @@ export function idlePrograms(renderer,scene,camera,T,images){
       if(e.programs.every(p=>linked.has(p))&&ready(e,target,plain))release(e)
       else links.push(e)
     }
-    if(links.length&&!gl.isContextLost())inspecting=fence()
+    if(links.length>first&&!gl.isContextLost()){
+      const ticket={sync:fence()}
+      checks.add(ticket)
+      for(let i=first;i<links.length;i++)links[i].ticket=ticket
+    }
     if(rough.length&&!rubbing){
       rubbing=true
       polish([...rough],target,null,inside,true).finally(()=>{rubbing=false})
@@ -777,9 +805,17 @@ export function idlePrograms(renderer,scene,camera,T,images){
   let flying=0,holds=0
   async function link(objects,target,live,shared=false){
     const found=new Set(),list=objects.filter(lacks)
-    let work=[],i=0,moved=performance.now(),counted=0
+    let work=[],i=0,moved=performance.now(),counted=0,sync=null
     const count=n=>{if(shared){flying+=n-counted;counted=n}}
     try{while((i<list.length||work.length)&&live()){
+      // 近景の発行直後に情報を取ると、完了通知済みでも同じ列の描画を同期で待つ端末がある。
+      // この回の発行分だけを非同期で追い、移動で中断するときは待たずに返す。
+      if(gl.isContextLost()||performance.now()-moved>20000)break
+      if(sync){
+        if(!received(sync)){await pause();continue}
+        sync=null
+      }
+      let issued=false
       const start=performance.now(),before=work.length
       work=work.filter(e=>performance.now()-start>budget||!linkedUp(e))
       if(work.length<before||!work.length)moved=start
@@ -804,13 +840,13 @@ export function idlePrograms(renderer,scene,camera,T,images){
           if(usable(e)||found.has(e))continue
           found.add(e)
           // 他の物と同じプログラムなら、発行した時点で済んでいる。
-          if(!e.programs.every(p=>linked.has(p))){work.push(e);moved=performance.now()}
+          if(!e.programs.every(p=>linked.has(p))){work.push(e);issued=true;moved=performance.now()}
         }
       }
       count(work.length)
-      if(performance.now()-moved>20000)break
+      if(issued&&!gl.isContextLost())sync={sync:fence()}
       if(i<list.length||work.length)await pause()
-    }}finally{count(0)}
+    }}finally{if(sync)clearTicket(sync);count(0)}
     for(const e of work)found.delete(e)
     return found
   }
