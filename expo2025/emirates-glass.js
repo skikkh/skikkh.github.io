@@ -1,6 +1,8 @@
 // P18　東角の連続する二面。測量面の位置を保ったまま原画の代わりに透過面を置く。
 import * as T from './lib/three.module.min.js'
 import {wallKit,facade} from './glazing.js'
+import {diningEntry,diningPath,sideEaves} from './emirates-dining.js'
+import {diningJambs,diningLocal} from './emirates-dining-way.js'
 import {emiratesCourt} from './emirates-court.js'
 const pose=[269.231127,88.590045,.4340454,-.900891]
 import {emiratesMeasured as measured,emiratesRoof,emiratesRoofAt as roofHeight,emiratesSide as slant,emiratesDoors as doors,emiratesOutline as outline} from './emirates-interior-data.js'
@@ -14,8 +16,8 @@ function create(light,source){
   const round=pieces(10,new T.CylinderGeometry(.5,.5,1,8,1))
   const depth=x=>x< -5.594?(x+5.594)*.0093:x>6.37?(x-6.37)*.00135:0
   const bar=(x,y,z,l,t,d,c=color)=>glass(x,y,z,l,t,d,c)
-  // 格子の立ち位置は点群の強い反射位置を優先。屋根の折点とは別。
-  const uprights=[-5.76,.15,6.15,12.15,18.30]
+  // 格子の立ち位置は点群の強い反射位置を優先。施工写真 Exterior-1・9 の奥の乳白部にも横桟が続く。
+  const uprights=[-5.76,.15,6.15,12.15,18.30,24.3,30.3,36.3,42.3]
   for(const x of uprights){
     const h=roofHeight(x)-.54
     bar(x,h/2,depth(x)-.14,.242,h,.374)
@@ -27,7 +29,6 @@ function create(light,source){
     if(i===0)continue
     const [b,k]=roof[i-1],w=depth(b)
     glass.bar(new T.Vector3(b,k-.298,w),new T.Vector3(a,h-.298,v),.576,color,.24)
-    if(a>18.4)continue
     for(const y of row){
       if(y>k-.57)continue
       const end=y<=h-.57?a:b+(a-b)*(k-y-.57)/(k-h)
@@ -41,6 +42,7 @@ function create(light,source){
     for(const x of [a,b])bar(x,h/2,depth(x)+.04,.088,h,.145,edge)
     bar((a+b)/2,h,depth((a+b)/2)+.04,b-a,.081,.145,edge)
   }
+  sideEaves(glass,metal,depth)
   const sx=z=>-8.46-.00146*z
   for(const z of side.slice(0,-1))bar(sx(z),7.74,z,.236,15.48,.169)
   for(const y of row)glass(sx(-20.51),y,-20.51,.133,.109,Math.hypot(41.02,41.02*.00146),color,-Math.atan(.00146))
@@ -59,6 +61,7 @@ function create(light,source){
     metal(sx(z)-.02,.016,z,.085,.012,b-a,0x4a4d4d)
   }
   const panes=[]
+  diningEntry(glass,metal,panes)
   for(const [a,b,h,wide] of doors){
     const w=(b-a)/2-.05
     // 両開きの戸。閉じた組は間口の面に、開いた組は外側へ振る（入口は約105度、出口は約90度）。
@@ -79,31 +82,28 @@ function create(light,source){
     if(turn)panes.push([at(.07,.13),at(w-.07,.13),at(w-.07,h-.07),at(.07,h-.07)])
   }
   // 海側の斜めの側壁。夜景の首0・首4で、正面と同じ高さの横桟と白い柱が奥へ続くのが見える。
-  // 柱の位置と、12.4mから先が連続した明るい面になることは点群の断面による。
+  // 奥の明るい面もガラスにドットフィルム。第212回 05_005、追加04_017、施工事例で支柱と横桟を確認。
   function sideWall(){
     const yaw=-Math.atan(.26919),k=Math.hypot(1,.26919),inward=[-.26919/k,1/k]
-    const end=12.433
-    for(const x of [-5.6,-.06,5.66,11.44]){
+    // 手前4本は点群、奥は写真で読める支柱間隔を繰り返した近似。
+    for(const x of [-5.6,-.06,5.66,11.44,17.12,22.8,28.48,34.16,39.84,45.52,51.20,56.88]){
       const h=roofHeight(x)-.54
       glass(x+inward[0]*.16,h/2,slant(x)+inward[1]*.16,.242,h,.374,color,yaw)
     }
-    glass(end,roofHeight(end)/2-.15,slant(end),.10,roofHeight(end)-.3,.14,edge,yaw)
-    for(let i=1;i<roof.length;i++){
-      const [b,p]=roof[i-1],[a,h]=roof[i]
+    for(let i=1;i<emiratesRoof.length;i++){
+      const [b,p]=emiratesRoof[i-1],[a,h]=emiratesRoof[i]
       glass.bar(new T.Vector3(b,p-.298,slant(b)+.02),new T.Vector3(a,h-.298,slant(a)+.02),.576,color,.24)
-      if(b>=end)continue
       for(const y of row){
         if(y>p-.57)continue
         const t=y<=h-.57?a:b+(a-b)*(p-y-.57)/(p-h)
         if(t>b)glass((b+t)/2,y,slant((b+t)/2)-.03,(t-b)*k,.113,.17,color,yaw)
       }
     }
-    // 館内図の切れ目と、扉枠らしい点（3.5・4.6m）にある片側の戸。開閉方向と高さは未確認。
-    for(const x of [3.5,4.62])glass(x,1.18,slant(x)-.03,.07,2.36,.13,edge,yaw)
-    glass(4.06,2.36,slant(4.06)-.03,1.12*k,.08,.13,edge,yaw)
+    // 目地の裏に立つ支柱とは別に、戸の縦材3本を diningEntry で扱う。
   }
   const root=finish()
   emiratesCourt(root,light)
+  diningPath(root,light)
   // 天端を測量屋根の各勾配に合わせる。標本の上方は欠けが多く、その高さで切らない。
   const points=[],indices=[]
   for(const [x,z,r] of measured){
@@ -156,19 +156,12 @@ function create(light,source){
   root.add(new T.Mesh(trunks,bark))
   root.updateMatrix()
   const inv=root.matrix.clone().invert()
-  // 18.39mより先は点群が連続した明るい面。折点で元三角形を切り、開口をそのまま残す。
-  function clip(near){
+  // 正面と反対側通路のガラス。既存の出入口の見込みを保つ。
+  function glazing(){
     const geometry=new T.BufferGeometry(),points=[]
-    for(let i=0;i<source.length;i+=9){
-      const tri=[0,3,6].map(j=>new T.Vector3().fromArray(source,i+j).applyMatrix4(inv))
-      const poly=[]
-      for(let j=0;j<3;j++){
-        const a=tri[j],b=tri[(j+1)%3]
-        const inside=a.x<18.391
-        if(near===inside)poly.push(a)
-        if(inside!==(b.x<18.391))poly.push(a.clone().lerp(b,(18.391-a.x)/(b.x-a.x)))
-      }
-      for(let j=2;j<poly.length;j++)for(const p of [poly[0],poly[j-1],poly[j]])points.push(p.x,p.y,p.z)
+    for(let i=0;i<source.length;i+=3){
+      const p=new T.Vector3().fromArray(source,i).applyMatrix4(inv)
+      points.push(p.x,p.y,p.z)
     }
     geometry.setAttribute('position',new T.Float32BufferAttribute(points,3))
     geometry.computeVertexNormals()
@@ -181,15 +174,16 @@ function create(light,source){
     return geometry
   }
   // 斜めの側壁を屋根の折れで分け、外向きの三角形にする。
-  function sidePoints(from,to){
+  function sidePoints(from,to,bottom=-.03){
     const stops=[from,...emiratesRoof.map(p=>p[0]).filter(x=>x>from+.01&&x<to-.01),to],points=[]
     for(let i=1;i<stops.length;i++){
-      const a=stops[i-1],b=stops[i],A=[a,-.03,slant(a)],B=[b,-.03,slant(b)],C=[b,roofHeight(b),slant(b)],D=[a,roofHeight(a),slant(a)]
+      const a=stops[i-1],b=stops[i],A=[a,bottom,slant(a)],B=[b,bottom,slant(b)],C=[b,roofHeight(b),slant(b)],D=[a,roofHeight(a),slant(a)]
       points.push(...A,...C,...B,...A,...D,...C)
     }
     return points
   }
-  const solid=extend(clip(false),sidePoints(12.433,59.11))
+  const solid=new T.BufferGeometry()
+  solid.setAttribute('position',new T.Float32BufferAttribute([],3))
   // 奥の端面は、外側の仕上げを確かめられる写真がないので元の面を残し、館内側だけ無地の壁を立てる。
   {
     const [a,b]=[outline[1],outline[2]],i=[-.84,-.53].map(v=>v*.09),h=roofHeight(50)-.02
@@ -198,9 +192,15 @@ function create(light,source){
   }
   const wall=new T.Mesh(solid,light.material(0,null,[.81,.827,.823],false,true))
   wall.name='P18 不透明の壁';root.add(wall)
-  const skinGeometry=clip(true)
+  const skinGeometry=glazing()
   // 側壁の透明部と、開いた戸のガラスを同じ膜へ加える。戸は両側から見えるので二面。
-  extend(skinGeometry,sidePoints(-8.40,12.433))
+  const left=diningLocal(diningJambs[0],0)[0],right=diningLocal(diningJambs[2],0)[0]
+  const wallGlass=[...sidePoints(-8.4,left),...sidePoints(left,right,2.40),...sidePoints(right,59.11)]
+  // 二面を重ねず、各視点に面する向きだけを描く。店内からも引戸越しと同じ濃度で通路が見える。
+  extend(skinGeometry,wallGlass)
+  const sides=[]
+  for(let j=0;j<wallGlass.length;j+=9)sides.push(...wallGlass.slice(j,j+3),...wallGlass.slice(j+6,j+9),...wallGlass.slice(j+3,j+6))
+  extend(skinGeometry,sides)
   extend(skinGeometry,panes.flatMap(([a,b,c,d])=>[a,b,c,a,c,d,a,c,b,a,d,c].flat()))
   const skin=light.material(0,null,[.202,.296,.366],false,true)
   // 開いた扉の間口にはガラスを残さない。
@@ -210,12 +210,20 @@ function create(light,source){
     if(door18.x>-8.53&&door18.x<-8.3&&P.y<2.38&&(${doors.filter(d=>d[3]).map(d=>`door18.y>${d[0].toFixed(2)}&&door18.y<${d[1].toFixed(2)}`).join('||')}))discard;`)
   skin.transparent=true
   skin.fragmentShader=skin.fragmentShader.replace('if(any(isnan(result))',`
+    // フューデコ施工資料のドット濃淡。反射の連続面が始まる点群断面で透明部を終える。
+    float film18=door18.y< -21.?smoothstep(11.7,16.8,door18.x):smoothstep(18.3,24.3,door18.x);
+    vec2 dotGrid18=vec2(door18.x,P.y)*224.;
+    float density18=mix(.63,.88,smoothstep(2.6,7.8,P.y));
+    float mark18=1.-smoothstep(.33,.45,length(fract(dotGrid18)-.5));
+    float average18=smoothstep(.21,.68,length(fwidth(dotGrid18)));
+    film18*=mix(.50+.50*mark18,density18,average18);
     vec3 ray=reflect(-view,n);
     vec3 env=mix(vec3(.214,.187,.146)*mix(1.,.16,power),
         atmosphere(ray)*mix(.6,.126,power),smoothstep(-.05,.19,ray.y));
     result=mix(result,env,.26+.25*pow(1.-sat(dot(n,view)),4.));
+    result=mix(result,vec3(.76,.805,.83)*(.87-.68*night)+env*.11,film18*.87);
     if(any(isnan(result))`).replace('haze(result,P),0.,16.),1.);',
-    'haze(result,P),0.,16.),.31+.64*pow(1.-sat(dot(n,view)),5.));')
+    'haze(result,P),0.,16.),mix(.31+.64*pow(1.-sat(dot(n,view)),5.),.97,film18));')
   skin.depthWrite=false
   skin.side=T.FrontSide
   const film=new T.Mesh(skinGeometry,skin);film.name='P18 ガラス';root.add(film)
@@ -241,6 +249,17 @@ const build=facade(key,l=>create(l,source.get(l)),(ix,p)=>{
       if(Math.abs(v-slant(u))>.12)return null
     }
     ids.push(i*3)
+  }
+  // 10301〜10324の3個の突出部は薄い庇。別の棟や改版後の面を隠さない。
+  for(const [start,x0,x1,z0,z1,h]of [[10301,25,29.8,-.01,.93,2.32],[10309,36.4,38.7,0,.94,2.414],[10317,45.72,47.73,-3.59,-1.10,2.26]]){
+    for(let i=start*3;i<(start+8)*3;i+=3){
+      for(let k=i;k<i+3;k++){
+        const j=ix[k]*3,x=p[j]-pose[0],z=p[j+2]-pose[1]
+        const u=x*pose[3]-z*pose[2],v=x*pose[2]+z*pose[3],y=p[j+1]
+        if(u<x0||u>x1||v<z0||v>z1||Math.min(Math.abs(y+.026),Math.abs(y-h))>.025)return null
+      }
+      ids.push(i)
+    }
   }
   return ids
 })

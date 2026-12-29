@@ -855,7 +855,9 @@ function alongRamp(x,z){
   if(j>=-.0001&&k>=-.0001&&j+k<=1.0001)return a[1]*(1.-j-k)+b[1]*j+c[1]*k
  }
 }
+import {frontBlocked} from './shinpo-rest.js'
 export function hungaryWay(x,z){
+ if(z>=18.5&&frontBlocked(x,z))return false
  if(x< -154||x> -131.56||z< -33.9||z>32.37)return
  if(z<6.76){
    const floor=auditoriumFloor(x,z)

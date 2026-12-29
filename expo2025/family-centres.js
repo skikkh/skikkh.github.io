@@ -1,6 +1,7 @@
 // 迷子／ベビーセンターが入る W56 と、アクセシビリティセンターが入る E41。
 // 建具の各枠を点群・既存屋根端に合わせる。施設内の用便区画や開閉状態は未確定。
 import {workbench} from './facility-kit.js'
+import {yumeshimaRestroom} from './yumeshima-restroom.js'
 import {plan,elevation,finish} from './gate-room-kit.js'
 const west=plan(-500,-233,33.7),east=plan(504,-207,39.15)
 // 遠景用の窓。近景（service-west-family.js）が出ている間は隠す。
@@ -103,6 +104,7 @@ export const familyCentres=[
      return on(([u,v])=>u<9.04&&Math.abs(v-9.255)<.063)||on(([u,v,y])=>u<9.04&&y>3.69&&Math.abs(v-9.01)<.059)||on(([u,v])=>u>8.9&&Math.abs(v-.163)<.07)||
        [28.775,8.985,-28.485].some(k=>on(([u])=>Math.abs(u-k)<.07))
    }},
+  yumeshimaRestroom,
   {groups:[0],build:eastDesk,
    // 仮の外形は上端が5.12mで、実写の4.41mより高い。この棟の上端だけを下げる。
    cut(m){

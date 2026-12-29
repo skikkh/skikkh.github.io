@@ -78,7 +78,7 @@ export function westClinic(meshes,light,mobile){
   s.box(yard.leaves[2][0]-.04,yard.leaves[2][0]+.03,1.0,1.1,.02,.06,0x8a8c8e);on(.86,.42);print(C.plate,[-2.46,-2.1,1.16,1.44,.04])
   for(const [l,r]of [[-3.15,-2.1],[-2.08,-1.1]])s.box(l,r,.1,2.62,-1.2,-.42,0xc6bfae,{back:true})
   // 広場から入口へ続く、棟とゲートの間の仮柵。
-  b.aim(E);for(let i=0;i<6;i++)fence(b,[.9+2.35*i,2.35],[3.1+2.35*i,2.35])
+  b.aim(E);for(let i=0;i<6;i++)fence(b,[.9+2.35*i,clinicWest.rail],[3.1+2.35*i,clinicWest.rail])
   b.done()
   // 診療時間（9:00〜22:00）の外は、硝子の戸の奥の灯りを落とす。
   hours(meshes,light,open,{dim:[name+' 室内']})

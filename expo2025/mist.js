@@ -88,7 +88,17 @@ float noise(vec2 p){
   return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
 }
 `
-const veilVertex=photometry+waterPath+`
+// 扇の厚みより細くなる方向で、測光面から立体の飛沫に受光を渡す。
+// fanDepth の微分から求めた局所法線は、反対側から見ても同じ投影幅になる。
+const fanCoverage=`
+float fanArea(vec3 v,float x,float h){
+  float slope=13.6*x/(extent.x*extent.x);
+  vec3 axis=normalMatrix[2]-slope*normalMatrix[0];
+  float facing=abs(dot(normalize(v),normalize(axis)));
+  return smoothstep(0.,.23+.42*clamp(h,0.,1.),facing*extent.x/58.);
+}
+`
+const veilVertex=photometry+waterPath+fanCoverage+`
 varying vec3 loc;
 #ifdef GATE_PROJECTION
 varying vec3 gatePoint;
@@ -118,9 +128,7 @@ void main(){
   // 1セルの投影幅が既存の飛沫の広がりより小さいときだけ、立体の水粒へ移る。
   sheetArea=1.;
   if(extent.y>31.){
-    vec3 eye=normalize((modelViewMatrix*vec4(loc,1.)).xyz);
-    float facing=abs(dot(eye,normalize(normalMatrix[2])));
-    sheetArea=smoothstep(0.,.23+.42*h,facing*extent.x/58.);
+    sheetArea=fanArea((modelViewMatrix*vec4(loc,1.)).xyz,loc.x,h);
   }
   // 投影の採光位置は既存の計測格子を保つ。
   loc.xy=p;
@@ -191,7 +199,7 @@ void main(){
   #endif
   gl_FragColor=vec4(light*(1.36+.24*dither),opacity)*sheetArea;
 }`
-const dropVertex=photometry+waterPath+`
+const dropVertex=photometry+waterPath+fanCoverage+`
 uniform float pixelHeight;
 varying vec3 energy;
 void main(){
@@ -222,6 +230,14 @@ void main(){
   gateRay(gateGrain,p.xy);
   #endif
   energy=received(p.xy)*(.14+.255*position.z)*((curtain>.5&&time>=1344.)?.65:1.);
+  // 門上の扇だけ。噴き上がった実際の滴を使い、暗転や幕の投影範囲を守る。
+  if(extent.y>31.){
+    float edge=1.-fanArea(pos.xyz,p.x,p.y/extent.y);
+    float lift=smoothstep(.0,2.4,p.y);
+    float widening=1.+.56*edge*lift;
+    gl_PointSize=min(19.,gl_PointSize*widening);
+    energy*=1.+1.43*edge*lift;
+  }
   #ifdef GATE_PROJECTION
   energy*=mix(1.,.13,gateWeight(p.y))*(1.-.935*abs(rimLevel)*rearScatter());
   #endif

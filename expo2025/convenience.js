@@ -3,7 +3,8 @@
 // 店ごとの座標は、店先から見て右が x、ガラス面から室内へ d、どちらもm。
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
-const version='171a',revised={'convenience-seven.js':'191a'}
+import {dining} from './b84-dining-plan.js?v=230a'
+const version='171a',revised={'convenience-seven.js':'230a'}
 const stores={
  // セブン‐イレブン 西ゲート店（J-101）
  W:{key:'44',file:'convenience-seven.js',at:[-639.789285,-227.059773,-.83168084,-.55525398],size:[20.81,12],
@@ -14,7 +15,7 @@ const stores={
    {name:'一般施設207',solid:[-.012,20.822,-.01,3.34,-.012,.2]}
   ],doors:[[3.095,2.05],[17.42,2.26]]},
  // セブン‐イレブン ウォータープラザ店（L-102）
- P:{key:'84',file:'convenience-seven.js',at:[-237.748230,115.772583,-.37685777,-.92627114],size:[16.7,14.5],
+ P:{key:'84',file:'convenience-seven.js',at:[-237.748230,115.772583,-.37685777,-.92627114],size:[16.7,14.5],sideCuts:true,
   cuts:[{label:'3-84-0',flat:[0,22.47,-.027,3.03]},{label:'3-84-0',flat:[0,22.47,4.22,7.2]}],doors:[[4.045,1.83],[10.905,1.83]]},
  // ファミリーマート 大阪・関西万博店（M-103）。原点は店の左端の方立。
  F:{key:'61',file:'convenience-family.js',at:[174.530133,225.710614,-.55907472,-.82911727],size:[12.02,12.7],
@@ -58,8 +59,8 @@ const plan={
   more:[[5.42,.12],[9.22,.12],[9.22,11],[9.5,11.1],[9.5,12.98],[5.42,12.98],[5.42,9.99],[6.6,9.92],[6.6,2.68],[5.42,2.61]],
   stop:[[3.7,4.35,1.28,2.64],[-7.5,-6.55,4.66,10.64],[-4.46,-3.49,4.33,9.92],[-2.16,-1.2,4.17,9.03],[.16,1.27,4.46,5.08],[.26,1.06,5.27,9.9],[1.02,1.58,2.2,2.66],[2.74,3.3,1.5,1.96],
    [7.6,8.27,1.72,5.94],[7.6,8.27,6.82,10.98],[5.42,9.5,12.65,12.98],[8.97,9.5,1.42,3.4],[8.97,9.5,3.8,5.78],[8.97,9.5,6.18,8.06],[8.97,9.5,8.45,10.4],[5.42,6.2,.2,.85],[8.9,9.5,3.4,3.8]],
-  posts:[[-6.4,-1.15],[-4.75,-1.15],[-3.1,-1.15],[-1.45,-1.15],[.2,-1.15],[-6.4,-2.3],[-4.6,-2.3],[-2.8,-2.3],[-1,-2.3],[.8,-2.3],[3.72,-1.2],[4.7,-1.2],[5.62,-1.45]],
-  belts:[[-6.4,-1.15,.2,-1.15],[-6.4,-2.3,.8,-2.3],[3.72,-1.2,4.7,-1.2],[4.7,-1.2,5.62,-1.45]]}
+  posts:[[-5.04,-1.15],[-3.73,-1.15],[-2.42,-1.15],[-1.11,-1.15],[.2,-1.15],[-4.63,-2.3],[-3.27,-2.3],[-1.91,-2.3],[-.55,-2.3],[.8,-2.3],[3.72,-1.2],[4.7,-1.2],[5.62,-1.45]],
+  belts:[[-5.04,-1.15,.2,-1.15],[-4.63,-2.3,.8,-2.3],[3.72,-1.2,4.7,-1.2],[4.7,-1.2,5.62,-1.45]]}
 }
 export const conveniencePlan=plan
 function inside(list,x,d){
@@ -89,6 +90,8 @@ function barred(p,x,d,r){
 // 棟の角にある店。売場と客席の2室を、正面2か所と側面1か所の扉でつなぐ。
 function corner(s,p,x,d){
  const [l,r,deep]=p.block
+ // 105-3。店外の触知図へ向かう点字は、列の左側を通り壁の手前で止まる。
+ if(s.id==='L'&&x>=-6.04&&x<=-5.29&&d<=-.39&&d>=-3.1)return !barred(p,x,d,.055)
  for(const [c,w,side] of s.doors){
   const across=side?Math.abs(d-c):Math.abs(x-c),depth=side?side-x:d
   if(across<w/2-body-.02&&depth> -1.12&&depth<.62)return !barred(p,x,d,.055)
@@ -136,6 +139,10 @@ export function convenienceWay(x,z){
  const hit=locate(x,z)
  if(hit)return way(...hit)
 }
+// 棟84の共用階段と2階。目の高さで階を分ける。undefined=関与しない、false=通れない、数値=床の高さ（m）。
+export function convenienceUpstairs(x,z,eye){
+ if(!shut.has('P'))return dining(x,z,eye)
+}
 const step=.03
 export function convenienceHeight(x,z){
  const hit=locate(x,z)
@@ -160,6 +167,8 @@ function area(poly){
  for(let i=2;i<poly.length;i++)s+=Math.abs((poly[i-1][0]-poly[0][0])*(poly[i][1]-poly[0][1])-(poly[i][0]-poly[0][0])*(poly[i-1][1]-poly[0][1]))/2
  return s
 }
+// 側面・背面の壁。wall=[x,d,向き] の枠で、壁沿い・高さ・壁からの出へ直す。
+function along([x,z,turn],u,d,y){const a=Math.cos(turn),b=Math.sin(turn);return [(u-x)*a+(d-z)*b,y,(d-z)*a-(u-x)*b]}
 export function openFront(s,meshes){
  const undo=[],patches=[]
  for(const c of s.cuts){
@@ -173,7 +182,7 @@ export function openFront(s,meshes){
   let removed=0
   // 一般施設の壁は棟ごとの局所座標で置かれているため、必ず会場座標へ直して比べる。
   mesh.updateWorldMatrix(true,false)
-  const at=new T.Vector3(),point=i=>{at.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);const [u,d]=s.local(at.x,at.z);return [u,at.y,d]}
+  const at=new T.Vector3(),point=i=>{at.fromBufferAttribute(pos,i).applyMatrix4(mesh.matrixWorld);const [u,d]=s.local(at.x,at.z);return c.wall?along(c.wall,u,d,at.y):[u,at.y,d]}
   for(let j=0;j<total;j+=3){
    const ids=[id(j),id(j+1),id(j+2)]
    if(ids[0]===ids[1]&&ids[1]===ids[2])continue

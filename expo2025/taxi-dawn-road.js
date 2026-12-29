@@ -38,19 +38,35 @@ function guide(m){
      return p
    }
    m.face(white,point(-.7,.012,-1),point(.45,.012,.42),point(.45,.012,.83),point(-.7,.012,-.59))
-   for(let j=0;j<8;j++){
-     const edge=(i,y)=>point((.155-.18*y)*Math.cos(i*Math.PI/4),y,(.155-.18*y)*Math.sin(i*Math.PI/4))
-     for(const [a,b,k] of [[.01,.35,0xe34b1c],[.35,.47,white],[.47,.67,0xe34b1c]])
+   // 第2分岐。台と反射帯を同じ車路基準で組み、先端の暗い抜けを残す。
+   const t=.188
+   for(let j=0;j<4;j++){
+     const corner=(k,h)=>point(k%4<2?t:-t,h,(k+1)%4<2?t:-t)
+     m.face(0x383637,corner(j,0),corner(j+1,0),corner(j+1,.033),corner(j,.033))
+   }
+   m.face(0x393737,point(-t,.033,-t),point(-t,.033,t),point(t,.033,t),point(t,.033,-t))
+   for(let j=0;j<12;j++){
+     const edge=(i,y)=>point((.155-.18*y)*Math.cos(i*Math.PI/6),y,(.155-.18*y)*Math.sin(i*Math.PI/6))
+     for(const [a,b,k] of [[.033,.35,0xe34b1c],[.35,.47,white],[.47,.67,0xe34b1c]])
        m.face(k,edge(j,a),edge(j+1,a),edge(j+1,b),edge(j,b))
    }
+   m.face(0x522716,...Array.from({length:12},(_,j)=>point(.0344*Math.cos(j*Math.PI/6),.67,.0344*Math.sin(j*Math.PI/6))))
  }
  for(const s of [36,42,48,54,60,66]){
-   const at=frame(branch,s),pt=(x,h)=>at(-2.19+x,h)
+   const at=frame(branch,s),d=branch.along(s)
+   const pt=(x,h,z=0)=>{const p=at(-2.19+x,h);return [p[0]+d.x*z,p[1],p[2]+d.z*z]}
    const k=0x342d25,y=0xf7ca35
-   m.face(curb,pt(-.037,.03),pt(.037,.03),pt(.037,.92),pt(-.037,.92))
-   m.face(y,pt(-.31,.86),pt(.31,.86),pt(.31,1.78),pt(-.31,1.78))
+   // 山形板の正面位置を保持して小口・背面・支持柱に厚みを持たせる。
+   function slab(l,r,b,t,z,w,front,back){
+     m.face(front,pt(l,b,z),pt(r,b,z),pt(r,t,z),pt(l,t,z))
+     m.face(back,pt(l,b,z+w),pt(l,t,z+w),pt(r,t,z+w),pt(r,b,z+w))
+     for(const x of [l,r])m.face(back,pt(x,b,z),pt(x,t,z),pt(x,t,z+w),pt(x,b,z+w))
+     for(const h of [b,t])m.face(back,pt(l,h,z),pt(l,h,z+w),pt(r,h,z+w),pt(r,h,z))
+   }
+   slab(-.037,.037,0,1.735,.036,.074,curb,0x8b8e8c)
+   slab(-.31,.31,.86,1.78,0,.036,y,0x929897)
    for(const sign of [-1,1]){
-     const q=(x,h)=>{const p=pt(x,1.32+sign*h),d=branch.along(s);return [p[0]-d.x*.008,p[1],p[2]-d.z*.008]}
+     const q=(x,h)=>pt(x,1.32+sign*h,-.008)
      m.face(k,q(.24,0),q(-.065,.418),q(-.266,.418),q(.035,0))
    }
  }

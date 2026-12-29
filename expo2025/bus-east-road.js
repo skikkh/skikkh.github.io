@@ -122,9 +122,17 @@ export function eastRoad(section,light){
   for(const [p,q] of [[[114.38,105.2],[115.12,109.56]],[[115.12,109.67],[115.47,111.68]]]){
    F.along(p,q,.016,.183,.014,0x33383a)
    const n=Math.round(dist(p,q)/.042),dd=.093
+   // 乗車口の細い受け縁と、横桟をまたぐ縦材。
+   for(const d of [-.101,0,.101]){
+    const shift=([x,v])=>[x+d*(q[1]-p[1])/dist(p,q),v-d*(q[0]-p[0])/dist(p,q)]
+    F.along(shift(p),shift(q),d?.024:.035,d?.017:.008,d?.024:.005,0x868d90,true)
+   }
    for(let j=1;j<n;j++){
     const [x,z]=lerp(p,q,j/n);F.fine(x,z,.027,dd*2,.012,.011,0xa4a5a5,-.169)
    }
   }
  })
 }
+
+// 乗車中の車線は路面に引いた黄線と同じ折点を参照。⑤の分岐手前で切り、歩道へ直結しない。
+export const stationBusLine=reverse=>offset(axis,reverse?1.82:-1.82).slice(0,39)

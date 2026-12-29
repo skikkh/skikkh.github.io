@@ -117,3 +117,6 @@ export function rayStairs({quad,info,smooth}){
  rayLanding({quad,point,mark,width75,height,last,top,landing,end,first})
  mark(0)
 }
+
+// 外階段の待機表示も同じ踏み面・側端を参照する。
+export {steps as loungeSteps,point as loungePoint}

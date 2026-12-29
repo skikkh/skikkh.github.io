@@ -1,4 +1,6 @@
+import {distantFacade} from './distant-facade.js'
 import {openHalls} from './hall-index.js'
+import {recordWalkTime} from './walk-limit.js'
 import {portableStages} from './portable-stages.js'
 import {waEave} from './wa-eave.js'
 import {italianKiosks} from './italian-kiosks.js'
@@ -8,6 +10,7 @@ import {myakuEave} from './myaku-eave.js'
 import {myakuService} from './myaku-service.js'
 import {coCloud} from './co-cloud.js'
 import {coCloudDistant} from './co-cloud.js'
+import {rayDistant} from './ray-garden.js'
 import {myakuEntry} from './myaku-entry.js'
 import {commonsCOpen} from './commons-c-open.js'
 import {commonsCorners} from './commons-corners.js'
@@ -42,10 +45,11 @@ import {luxVisit} from './lux-visit.js'
 import {luxFrame,luxRoof} from './lux-frame.js'
 import {angolaSide} from './angola-side.js'
 import {cellCourt} from './cell-court.js'
+import {cellWest} from './cell-west.js'
 import {kuraFront} from './kura-front.js'
 import {arenaBack,arenaBackLevel} from './arena-back.js'
 import {nepalVisit} from './nepal-visit.js'
-import {nepalCourt} from './nepal-court.js'
+import {nepalCourt,nepalOuterMaskRelief} from './nepal-court.js'
 import {courtRibbon} from './court-ribbon.js'
 import {dialogueEntry} from './dialogue-entry.js'
 import {philippinesVisit} from './philippines-visit.js'
@@ -54,9 +58,9 @@ import {brazilTransom} from './brazil-transom.js'
 import {pavilionBays} from './pavilion-bays.js'
 import {earthShelf} from './earth-shelf.js'
 import {bahrainLetters,bahrainVisit} from './bahrain-visit.js'
-import {bahrainFrame} from './bahrain-frame.js'
+import {bahrainFrame,bahrainDistant} from './bahrain-frame.js'
 import {facadeLamps,singaporeName} from './facade-lamps.js'
-import {gardenFrames} from './garden-frames.js'
+import {gardenFrames,c19Distant} from './garden-frames.js'
 import {walletSash} from './wallet-sash.js'
 import {sailFront} from './sail-front.js'
 import {belgiumEdge} from './belgium-edge.js'
@@ -70,7 +74,7 @@ import {australiaVisit} from './australia-visit.js'
 import {australiaArch} from './australia-arch.js'
 import {saudiLight} from './saudi-light.js'
 import {courtStone} from './court-stone.js'
-import {omanEnds,omanName} from './oman-ends.js'
+import {omanEnds,omanName,omanExteriorFinish} from './oman-ends.js'
 import {hungaryPosts,hungarySign} from './hungary-posts.js'
 import {motherRibs} from './mother-ribs.js'
 import {malaysiaLower} from './malaysia-lower.js'
@@ -90,6 +94,7 @@ import {valleyGate} from './valley-gate.js'
 import {lifeBoxes} from './life-boxes.js'
 import {villagePassage} from './village-passage.js'
 import {commonsTrim} from './commons-trim.js'
+import {sideEaves} from './side-eaves.js'
 import {kansaiBands} from './kansai-bands.js'
 import {prepareKansai} from './kansai-ink.js'
 import {monacoCourt} from './monaco-court.js'
@@ -346,6 +351,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   kuraFront(low,light,false)
   arenaBack(low,light,false)
   southSlips(low,light,false)
+  c19Distant(low,light)
   const groups=Object.keys(db).map(key=>({
     key,lo:low.filter(m=>m.userData.group===+key),
     boxes:db[key].map(({min,max})=>new T.Box3(new T.Vector3(...min),new T.Vector3(...max))),
@@ -353,6 +359,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   }))
   // rank は配列の順序だけを変える。6館の近景の有無は同じグループを直接参照する。
   const byGroup=Object.fromEntries(groups.map(g=>[g.key,g]))
+  omanExteriorFinish(byGroup['67'].lo,false)
+  rayDistant(byGroup['57'].lo)
   const utilities=surveyedUtilities(scene,light,byGroup)
   for(const m of low){classifyShell(m,false);siteShell(m)}
   withoutOldGates(low)
@@ -361,6 +369,44 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const halls=openHalls()
   // tour.place は地図の直行と昇降の到着で focus を呼ぶ。床の補正後のカメラで一度だけ選び直す。
   let destination,focusCode
+  // 地図の直行で、正面が近景に置き換わる仮の外壁で埋まるときだけ表示を待つ。
+  // 各館の開口処理を済ませた後、着地の一度だけ調べる。区画や面の表示状態には触れない。
+  let entranceWait=null
+  function coveredEntrance(){
+    const walls=[]
+    for(const g of selected)if(!g.hi&&g.d<8)for(const m of g.lo)if(m.visible)walls.push(m)
+    if(!walls.length)return
+    const ray=new T.Raycaster()
+    ray.near=camera.near
+    // 中央は8m以内。斜めの壁は端の光線だけ少し奥まで届く。
+    ray.far=10
+    let group,corners=0,nearest=Infinity
+    for(const [x,y] of [[0,0],[-.1,-.1],[.1,.1],[.1,-.1],[-.1,.1]]){
+      ray.setFromCamera({x,y},camera)
+      const hit=ray.intersectObjects(walls,false)[0]
+      if(!group){
+        if(!hit||hit.distance>=8)return
+        group=byGroup[hit.object.userData.group]
+        if(!group)return
+      }else if(hit&&byGroup[hit.object.userData.group]===group){
+        corners++
+        nearest=Math.min(nearest,hit.distance)
+      }
+    }
+    // 通路とほぼ平行な壁は中央から片側だけを覆い、手前の縁が3m以内に迫る。
+    if(corners<4&&(corners<2||nearest>=3))return
+    return {group,eye:camera.position.clone(),look:camera.quaternion.clone(),at:performance.now()}
+  }
+  function waitAtEntrance(){
+    if(!entranceWait)return false
+    const {group,eye,look,at}=entranceWait
+    const clock=performance.now()
+    // 直行の取消、歩行・視線操作、取得失敗時は入力を優先。応答が途絶えても待ち続けない。
+    if(!group.hi&&selected.includes(group)&&!(group.retryAt>clock)&&clock-at<30000&&
+       eye.distanceToSquared(camera.position)<.01&&Math.abs(look.dot(camera.quaternion))>.9999)return true
+    entranceWait=null
+    return false
+  }
   const focus=halls.focus
   const s12=byGroup['77'],detailRange=film?225:mobile?88:150
   let forecourtFailures=0
@@ -387,6 +433,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const e03=guide.find(o=>o.code==='E03')
   if(e03)e03.rise=.134
   const tm=await steed(renderer,scene,light,low,mobile)
+  bahrainDistant(byGroup['59'].lo,light)
   thaiCourt(scene,ring,light)
   luxRoof(ring,light)
   luxAperture(ring)
@@ -451,6 +498,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const entries=await sills(scene,light,craft.letters,ring,low,mobile)
   coCloudDistant(byGroup['49'].lo,light,scene)
   commonsCorners(byGroup['37'].lo,light,scene)
+  cellWest(byGroup['68'].lo,light,true)
   commonsFDoor(scene)
   commonsCOpen(scene,light)
   const pair=await monuments(scene,light,craft.letters,terrainMap.ground)
@@ -479,7 +527,11 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const shows=performances(scene,light,jets,mobile,film)
 
   let now=0,last=-10,lastShadow=-10,pending=null,loading=null
-  let selected=[]
+  let selected=[],exterior
+  const preferExterior=distantFacade()
+  // 同じ棟が通常の距離内に入ったら、外形だけの状態を入館可能な近景として扱わない。
+  const stale=g=>g.hi&&(!selected.includes(g)||g.hi.exteriorOnly&&g!==exterior)
+  const walkQueue={get selected(){return selected},get loading(){return loading},fetchTime:0,setupTime:0}
   // 直前の選択からの平均の速度（m/秒）と、1区画を読み終えて取り付けるまでの秒数。秒数は実際にかかった時間でならす。
   const drift=new T.Vector3(),stood=new T.Vector3(),due=new T.Vector3()
   let span=3
@@ -487,13 +539,28 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   let resizingUntil=0,lastTransfer=-Infinity
   // 近景の取付直後に色と深度の描画先をまとめて確保し直さない。
   let lastDetail=-Infinity
-  // 地図の着地点に最も近い区画だけを見る。隣棟の読込や再取得の打切りでシャッターを塞がない。
+  // 撮影直前の視点で、近景が実際に映る区画と入場先だけを待つ。
+  // 移動中の順位や前の描画の距離に頼らず、行き先以外の背後の建物は除外。
+  const photoField=new T.Frustum(),photoMatrix=new T.Matrix4()
   function photoWaiting(){
-    if(heldUntil)return true
-    const g=selected[0]
-    if(!g||g.d>=24)return false
-    if(g.hi)return g.key==='60'&&!!pavilion.firstReflection
-    return g.retryAt!==Infinity&&((g.retries||0)<2||loading?.g===g)
+    if(entranceWait||heldUntil)return true
+    let ready=false
+    for(let i=0;i<selected.length;i++){
+      const g=selected[i]
+      if(g.hi){
+        if(g.key!=='60'||!pavilion.firstReflection)continue
+      }else if(g.retryAt===Infinity||((g.retries||0)>=2&&loading?.g!==g))continue
+      for(const box of g.boxes){
+        if(box.distanceToPoint(camera.position)>=24)continue
+        if(i===0&&halls.requested(g.key))return true
+        if(!ready){
+          photoField.setFromProjectionMatrix(photoMatrix.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse),camera.coordinateSystem)
+          ready=true
+        }
+        if(photoField.intersectsBox(box))return true
+      }
+    }
+    return false
   }
   function detailBusy(){
     return !!loading||performance.now()-Math.max(lastDetail,lastTransfer)<60
@@ -573,6 +640,15 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const dropDetail=meshes=>freeMeshes(meshes,renderer,new Set(Object.values(light.uniforms)))
   // 取消・失敗時も同じ所有物を返す。未完成の棟をシーンに加えたり、遠景を隠したりしない。
   function unload(g,meshes=g.hi){
+    if(meshes.exteriorOnly){
+      if(g.hi===meshes){
+        g.hi=null
+        g.lo.forEach(m=>m.visible=true)
+        lastShadow=-10
+      }
+      dropDetail(meshes)
+      return
+    }
     halls.release(g.key)
     // 組み立ての途中でやめた日本館。組み終えていれば画像は材質の側から返る。
     if(meshes.jpModel){releaseTexture('japan-letter');releaseTexture('japan-plant-letter')}
@@ -590,6 +666,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       g.lo.forEach(m=>m.visible=true)
       lastShadow=-10
     }
+    if(g.key==='60')meshes.maltaDetach?.()
     dropDetail(meshes)
   }
   const serviceGroups=new Set(['0','1','25','27','34','44','55'])
@@ -620,7 +697,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     shore.split(g.key,meshes)
     if(g.key==='47')stair.split(meshes)
     if(g.key==='52')austria.split(meshes)
-    if(g.key==='60')maltaDisplay(meshes,light,true)
+    if(g.key==='60')maltaDisplay(meshes,light,true,g.lo)
     if(g.key==='60'){refund.split(meshes);pavilion.split(meshes)}
     if(g.key==='4'){korean.split(meshes);craft.split(meshes)}
     if(g.key==='32')india.split(meshes)
@@ -672,7 +749,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='40'){italianKiosks(meshes,light);meshes.italia=italia(meshes,light)}
     yield
     if(g.key==='31')sailFront(meshes,light)
-    if(g.key==='36')gardenFrames(meshes,light)
+    if(g.key==='36')gardenFrames(meshes,light,mobile,g.lo)
     if(g.key==='17')walletSash(meshes,light)
     if(g.key==='40'||g.key==='76')facadeLamps(g.key,meshes,light)
     if(g.key==='76')singaporeVisit(meshes,light,mobile)
@@ -701,7 +778,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='4')azFacade(meshes,light,ring,renderer,terrainMap.ground)
     yield
     if(g.key==='25'){futureFeet(meshes,light);windStreet(meshes,light)}
-    if(g.key==='11'){valleyGate(meshes,light);nepalVisit(meshes,light,mobile,ring)}
+    if(g.key==='11'){valleyGate(meshes,light);nepalVisit(meshes,light,mobile,ring);yield;nepalOuterMaskRelief(meshes,light,mobile)}
     yield
     if(g.key==='11')luxRetail(meshes,light,mobile,renderer)
     convenience(g.key,meshes,light,mobile,renderer)
@@ -746,6 +823,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='47')myakuService(meshes,light)
     if(g.key==='47')myakuEave(meshes,light)
     if(g.key==='37')commonsCorners(meshes,light)
+    sideEaves(g.key,meshes,light)
     if(g.key==='46'){
       nomoFan(meshes,light)
       yield
@@ -763,6 +841,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     yield
     // リンクと画像の転送中は、まだ親のない展示の更新や床への進入を始めない。
     if(hallModules)yield* halls.attach(g.key,hallModules,{meshes,light,renderer,mobile,terrainMap},()=>g.hi===meshes)
+    if(g.key==='68')cellWest(meshes,light)
   }
   // 組み立てを8ミリ秒ずつ進める。別の行き先が選ばれたら残りを作らず、false を返す。
   async function assemble(work,signal){
@@ -804,10 +883,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   async function drain(){
     while(!modelSignal.aborted){
       // 館の鏡面が発行したリンクの途中では、古い区画をまだ降ろしていないことがある。残したまま新しい区画を読み重ねない。
-      if(groups.some(o=>o.hi&&!selected.includes(o))){
+      if(groups.some(stale)){
         if(rest.linking)await waitLinks()
         if(modelSignal.aborted)break
-        for(const o of groups)if(o.hi&&!selected.includes(o))unload(o)
+        for(const o of groups)if(stale(o))unload(o)
         continue
       }
       const g=selected.find(o=>!o.hi&&(o.retryAt||0)<=performance.now())
@@ -815,10 +894,23 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       const started=performance.now()
       const controller=new AbortController(),cancel=()=>controller.abort()
       const {signal}=controller
-      loading={g,cancel,d:g.d}
+      const exteriorOnly=g===exterior
+      loading={g,cancel,d:g.d,started,signal,exteriorOnly}
       modelSignal.addEventListener('abort',cancel,{once:true})
       let meshes
       try{
+        if(exteriorOnly){
+          // 館内、案内所、動的な展示物を取り寄せず、測量済みの外形だけを使う。
+          meshes=await loadMeshes('b'+g.key,buildingMat,signal,mobile?transfer:null)
+          meshes.exteriorOnly=true
+          if(signal.aborted||exterior!==g)continue
+          for(const m of meshes){classifyShell(m,true);siteShell(m)}
+          if(!firstView)await rest.arrive(meshes,post.rt,signal)
+          if(signal.aborted||exterior!==g)continue
+          attach(g,meshes)
+          lastDetail=performance.now()
+          continue
+        }
         // 60区画へ入るまで鏡膜の高精細な面は不要。音の位置・遠景・待機列は常駐。
         if(g.key==='60')await pavilion.prepare(signal)
         if(signal.aborted)continue
@@ -831,6 +923,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         earlyService?.catch(()=>{})
         meshes=await loadMeshes('b'+g.key,buildingMat,signal,mobile?transfer:null)
         if(signal.aborted)continue
+        loading.expanded=performance.now()
         if(g.key==='31'){
           const visit=await waitCode(import('./saudi-visit.js'),signal)
           if(signal.aborted)continue
@@ -877,11 +970,19 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
         if(signal.aborted||gl.isContextLost()||!selected.includes(g))continue
         attach(g,meshes)
         lastDetail=performance.now()
+        recordWalkTime(walkQueue,loading,lastDetail)
         span+=(Math.min(8,Math.max(1,(lastDetail-started)*.001))-span)*.3
         g.retries=0;g.retryAt=0
         if(g===s12)forecourtFailures=0
       }catch(error){
         if(signal.aborted)continue
+        if(exteriorOnly){
+          // 遠景で失敗しても、歩いて近づいた際の再取得は待たせない。
+          g.exteriorRetry=performance.now()+30000
+          if(exterior===g)selected=selected.filter(o=>o!==g)
+          console.warn('外壁の遠景を延期',g.key,error)
+          continue
+        }
         if(film||g.frVisit)throw error
         // PCでは原寸と携帯版、携帯では従来の区画再取得を一度だけ。別の失敗は数えない。
         if(g===s12){
@@ -956,7 +1057,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       if(g===loading?.g&&(!mobile||g.d<=range/2||g.d<=loading.d))return false
       return g.boxes.every(box=>box.distanceToPoint(due)>=range)
     }
-    selected=groups.filter(g=>g.key!=='10'&&(film||!nederland||g.key!=='81')&&g.d<range+(g.hi?margin:0)&&!passing(g))
+    selected=groups.filter(g=>g.key!=='10'&&(film||!nederland||g.key!=='81')&&g.d<range+(g.hi&&!g.hi.exteriorOnly?margin:0)&&!passing(g))
       .sort((a,b)=>priority(a)-priority(b)||a.d-b.d).slice(0,count)
     // 画角外の僅差の交換で、直前の棟の材質を捨ててすぐ作り直すのを避ける。
     // 指定された行き先はこの後で優先し、距離上限、総数、見えている棟は変えない。
@@ -964,7 +1065,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       const end=selected[6]
       if(!end.hi&&end!==loading?.g&&!halls.requested(end.key)){
         let kept
-        for(const g of groups)if(g.hi&&!selected.includes(g)&&g.key!=='10'&&(!nederland||g.key!=='81')&&
+        for(const g of groups)if(g.hi&&!g.hi.exteriorOnly&&!selected.includes(g)&&g.key!=='10'&&(!nederland||g.key!=='81')&&
           g.d<range+margin&&g.d<end.d+2*margin&&(!kept||g.d<kept.d))kept=g
         if(kept){
           const field=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -974,6 +1075,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     }
     if(nederland)selected=selected.filter(g=>g.key!=='81')
     const target=!film&&!inside&&halls.prioritize(selected,byGroup,pos,range,count)
+    exterior=preferExterior(groups,selected,camera,count,mobile,
+      !film&&!lightweight&&!inside&&!quick&&range===detailRange&&count===(mobile?3:7)&&
+      pos===camera.position&&drift.lengthSq()<.25&&!camera.view?.enabled,target,loading?.g)
     if(inside&&!selected.includes(inside)){
       if(!film&&selected.length===count)selected.pop()
       selected.unshift(inside)
@@ -981,17 +1085,17 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(loading){
       // 着地した棟をすぐ読めるときだけ順番を譲る。選択内の隣棟は直行先の後で読み直す。
       const switchToTarget=target&&target!==loading.g&&!target.hi&&(target.retryAt||0)<=performance.now()
-      if(switchToTarget||!selected.includes(loading.g))loading.cancel()
+      if(switchToTarget||!selected.includes(loading.g)||loading.exteriorOnly!==(loading.g===exterior))loading.cancel()
     }
     return applySelection()
   }
   function applySelection(){
     // 鏡に映り込む材質のリンクが終わる前に区画を解放すると、WebGLが破棄済みのプログラムを検査してしまう。
     // 画面はそのまま描き、解放を伴う選択だけを保留する。待機中の再選択は最新の内容を使う。
-    if(rest.linking&&groups.some(g=>g.hi&&!selected.includes(g))){
+    if(rest.linking&&groups.some(stale)){
       return waitLinks().then(()=>{if(!modelSignal.aborted)return applySelection()})
     }
-    for(const g of groups)if(g.hi&&!selected.includes(g))unload(g)
+    for(const g of groups)if(stale(g))unload(g)
     if(pending)return pending
     if(!selected.some(g=>!g.hi&&(g.retryAt||0)<=performance.now()))return Promise.resolve()
     pending=drain().finally(()=>{pending=null})
@@ -1153,6 +1257,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     const jumped=step2>625
     // 同じ場所の再指定では、優先館か高速移動の予測が変わるときだけ更新する。
     const placed=destination&&(destination.code!==focusCode||!stood.equals(camera.position)||drift.lengthSq()>64)
+    const arrival=destination
     if(destination){focusCode=destination.code;destination=null}
     // 歩行・屋上だけ、place を通らない階移動も拾う。12倍歩行の上限 27m/s × .095秒に追従の余裕を足す。
     const relocated=jumped||((placed||step2>16)&&!film&&!firstView&&post.walkLight.value>0)
@@ -1163,6 +1268,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(nederland)nederland.update(camera)
     utilities.update(camera.position)
     halls.update(camera,seconds)
+    byGroup['60']?.hi?.maltaTransomOrder?.(camera.position.y)
     sumitomoHall.update(camera.position)
     eastInner.update(camera.position)
     parkMist.update(camera.position,seconds)
@@ -1215,6 +1321,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
       last=now
       detail(camera.position).catch(e=>console.warn('近景の読み込み',e))
     }
+    if(arrival)entranceWait=arrival.code&&!initial&&!film?coveredEntrance():null
+    const resumingEntrance=!!entranceWait
+    if(waitAtEntrance())return
     if(lastShadow<0 && !pending){light.refresh();lastShadow=now}
     table.visible=camera.position.y<30&&Math.hypot(camera.position.x+57,camera.position.z-183.22)<64
     // 準備で描画を見送る間は stage.visible が false のまま。上演状態は play() が設定した値を使う。
@@ -1229,7 +1338,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(camera.position.y>8)wasHigh=true
     else if(entering)wasHigh=false
     const parallel=!film&&renderer.isWebGLRenderer&&renderer.extensions.has('KHR_parallel_shader_compile')
-    if(firstView||(!film&&entering)||jumped&&parallel&&!active){
+    if(firstView||(!film&&entering)||(jumped||resumingEntrance)&&parallel&&!active){
       firstView=false
       scene.updateMatrixWorld()
       const frustum=new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
@@ -1422,5 +1531,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {halls,netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,westPlay,schoolTents,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,get preparing(){return rest.busy||heldUntil>0},get holdingFrame(){return heldUntil>0||waterHold()},get waiting(){return rest.slow&&landing&&heldUntil>0||waterHold(500)},detailBusy,photoWaiting,detail,db,groups,guide,fittings}
+  return {halls,netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,westPlay,schoolTents,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,get waitingEntrance(){return !!entranceWait&&performance.now()-entranceWait.at>380},get preparing(){return !!entranceWait||rest.busy||heldUntil>0},get holdingFrame(){return !!entranceWait||heldUntil>0||waterHold()},get waiting(){return rest.slow&&landing&&heldUntil>0||waterHold(500)},detailBusy,photoWaiting,detail,walkQueue,db,groups,guide,fittings}
 }

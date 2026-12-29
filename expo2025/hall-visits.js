@@ -123,7 +123,13 @@ export function hallVisits(groups){
       let complete=false
       try{
         for (const {installHall} of modules){
+          const first=meshes?.length??0
           const part=installHall(context)
+          // 共通の近景棟は複数の館を載せたまま移動する。視点に付く端末だけを所属床に限定する。
+          if(key==='56'&&meshes&&part&&groups.get(key)?.[visit.parts.length]?.code==='P19'){
+            const items=meshes.slice(first).filter(o=>o.name?.startsWith('P19 端末 '))
+            if(items.length)visit.carried={part,items}
+          }
           if(part)visit.parts.push(part)
           if(!part || typeof part.floor!=='function') throw Error('館内の床を確認できません '+key)
           yield
@@ -172,7 +178,19 @@ export function hallVisits(groups){
     },
     update(camera,seconds){
       cameraView=camera
-      for(const visit of active.values())if(inUse(visit))for(const part of visit.parts)part.update?.(camera,seconds)
+      for(const visit of active.values()){
+        const activeHere=inUse(visit), carried=visit.carried
+        let hide=false
+        if(carried){
+          const {x,y,z}=camera.position
+          hide=!activeHere||!camera.isPerspectiveCamera||!Number.isFinite(carried.part.floor(x,z,y))
+          if(hide)for(const item of carried.items)item.visible=false
+        }
+        if(activeHere)for(const part of visit.parts){
+          if(hide&&part===carried.part)continue
+          part.update?.(camera,seconds)
+        }
+      }
     },
     release
   }

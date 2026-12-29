@@ -683,7 +683,8 @@ function terminal(S,light){
  rail.stop(-.28,0,.484,0,.08)
  const pier=frame(S,-600.133,-501.829,a)
  S.post(-600.133,1.141,-501.829,.222,2.282,.222,iron)
- pier.stop(0,0,0,0,.144);pier.occlude(0,0,.223,.226)
+ // ①の既設円柱は直径 .222。外周歩道の人体分 .245 は stop 側で加える。
+ pier.stop(0,0,0,0,.111);pier.occlude(0,0,.223,.226)
  // 協会周囲320-4では上端に灰色の覆い。内部の機構は未同定。
  const x=-601.376,z=-499.955,base=frame(S,x,z,a)
  S.post(x,.41,z,.102,.82,.102,foot)

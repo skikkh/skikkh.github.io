@@ -31,16 +31,18 @@ function word(c,text,x,y,size,width,color){
  c.fillStyle=color;c.font='600 '+size+'px "Hiragino Sans",sans-serif'
  c.textBaseline='middle';c.textAlign='center';c.fillText(text,x,y,width)
 }
-function number(c,id,color){
+function number(c,id,color,side){
  const ink=[0xe4e5e1,0xe2c340,0xd59440].includes(color)?'#24262b':'#f3f1ed'
  c.fillStyle='#'+color.toString(16).padStart(6,'0');c.fillRect(0,0,256,176)
  if(id==='D-7'){
-  word(c,'駅シャトル',128,20,22,150,ink)
-  word(c,'降車',128,58,42,113,ink)
+  const x=side?179:128
+  word(c,'駅シャトル',x,20,22,132,ink)
+  word(c,'降車',x,58,42,113,ink)
  }
  if(id==='C-1'){
-  c.fillStyle='#8bb4de';c.fillRect(91,2,87,73)
-  word(c,'大阪 南',134,22,24,81,'#263948');word(c,'中之島',134,56,25,83,'#263948')
+  const x=side?192:134
+  c.fillStyle='#8bb4de';c.fillRect(x-43,2,87,73)
+  word(c,'大阪 南',x,22,24,81,'#263948');word(c,'中之島',x,56,25,83,'#263948')
  }
  word(c,id,128,121,68,209,ink)
 }
@@ -122,6 +124,7 @@ function cabinetPaper(c,id){
   c.fillStyle='#b8c6df';c.fillRect(0,0,340,346)
   c.fillStyle='#287752'
   for(const y of [0,316])c.fillRect(0,y,340,30)
+  for(const x of [4,316])c.fillRect(x,0,20,346)
   traces(c,京阪掲示,23,22,294,300,'#222a3a')
   return
  }
@@ -139,6 +142,56 @@ function cabinetPaper(c,id){
  c.fillStyle='#be1f32';c.fillRect(105,887,194,48)
  c.beginPath();c.moveTo(64,910);c.lineTo(130,871);c.lineTo(130,948);c.fill()
  c.fillStyle='#204898';c.beginPath();c.moveTo(243,939);c.lineTo(315,869);c.lineTo(315,939);c.fill()
+}
+
+// 6月のC-1、C-7。カラーコーンの白帯は側面の傾きに沿わせ、掲示4種を小さな版で共有。
+function westFirstGuides(near,light,metal){
+ const cones=batch(near,metal,new T.CylinderGeometry(.033,.144,.637,12))
+ const bands=batch(near,metal,new T.CylinderGeometry(.415,.5,1,12,1,true))
+ const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
+ mat.side=T.FrontSide
+ const pos=[],uv=[],indices=[]
+ function guide(x,z,id){
+  cones(x,.36,z,1,1,1,0xd84328)
+  for(const y of [.326,.494]){
+   const d=.294-.3485*(y-.09)
+   bands(x,y,z,d,.094,d,0xe4e4e0)
+  }
+  const i=pos.length/3
+  for(const t of [1,-1])for(const r of [-1,1]){
+   pos.push(x+.097-.041*t,.426+.181*t,z-.136*r)
+   uv.push((id+.5+.489*r)/4,.5+.485*t)
+  }
+  indices.push(i,i+2,i+1,i+2,i+3,i+1)
+ }
+ guide.add=()=>{
+  bands.add().name='乗降場・C列の反射帯'
+  cones.add().name='乗降場・C列の案内コーン'
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setIndex(indices);g.computeVertexNormals()
+  const m=new T.Mesh(g,mat);near.add(m);m.name='乗降場・C列の行先と禁煙'
+  m.onBeforeRender=(_r,_s,_c,_g,material)=>{
+   if(mat!==material||tex.image)return
+   const p=document.createElement('canvas');p.width=704;p.height=240
+   const c=p.getContext('2d',{alpha:false}),ink='#36404b'
+   c.fillStyle='#e8e8e5';c.fillRect(0,0,704,240)
+   function down(str,x,y,d){
+    for(const [i,s] of [...str].entries())word(c,s,x,y+i*d,d-2,d,ink)
+   }
+   down('中之島駅',116,56,43);down('大阪駅',292,51,42);word(c,'(南)',292,181,38,68,ink)
+   for(const [x,name] of [[49,'Nakanoshima Sta.'],[225,'Osaka Sta.(South)']]){
+    c.save();c.translate(x,125);c.rotate(half);word(c,name,0,0,20,185,ink);c.restore()
+   }
+   down('近畿',477,48,52);down('北陸',404,48,52);down('方面',477,150,42)
+   c.fillStyle=ink;c.fillRect(581,80,55,8);c.fillRect(641,80,5,8)
+   c.strokeStyle=ink;c.lineWidth=3;c.beginPath();c.moveTo(642,74);c.bezierCurveTo(649,61,619,69,626,55);c.stroke()
+   c.strokeStyle='#ae372e';c.lineWidth=6;c.beginPath();c.arc(616,78,42,0,Math.PI*2);c.stroke()
+   c.beginPath();c.moveTo(586,48);c.lineTo(646,108);c.stroke()
+   word(c,'交通ターミナル',616,148,17,146,ink);word(c,'全面禁煙',616,172,19,123,ink)
+   tex.image=p;tex.anisotropy=4;fixedPrint(tex);tex.needsUpdate=true
+  }
+ }
+ return guide
 }
 
 function prints(S){
@@ -168,6 +221,21 @@ function prints(S){
  }
  const shared=new T.Texture(),printed=S.light.material(10,shared,[1,1,1])
  const labels=[],atlas=shared,displays=new Map(),notes=new Map()
+ // 1536×880のうち上612行は無地の筐体を露出させて番号の周りだけを収める。
+ // 下264行はC-1とD-7の正面、6月の写真で車路寄りに札のある側面の4枚。
+ function numberAtlas(c){
+  for(const [i,[id,col]] of labels.entries()){
+   c.save();c.translate(i%5*306,Math.floor(i/5)*102)
+   c.beginPath();c.rect(0,0,306,102);c.clip()
+   c.translate(153,51);c.scale(1.30,1.30);c.translate(-128,-121)
+   number(c,id,col,false);c.restore()
+  }
+  for(let i=0;i<4;i++){
+   const key=i<2?'C':'D',j=i<2?1:7
+   c.save();c.translate(i*384,612);c.scale(1.5,1.5)
+   number(c,key+'-'+j,tone(key,j),i%2===1);c.restore()
+  }
+ }
  function notice(group,x,y,z,a,id,w,h){
   if(!notes.has(id))notes.set(id,new T.Texture())
   const tex=notes.get(id),mat=S.light.material(10,tex,[1,1,1])
@@ -190,9 +258,21 @@ function prints(S){
   mat.side=T.FrontSide
   const geo=new T.PlaneGeometry(screen ? .89:.867,screen ? .501:.596)
   if(!screen){
-   const i=labels.findIndex(l=>l[0]===id),k=i<0?labels.push([id,color])-1:i
    const uv=geo.attributes.uv
-   for(let j=0;j<4;j++)uv.setXY(j,(k%6+.01+.98*uv.getX(j))/6,1-(Math.floor(k/6)+.99-.98*uv.getY(j))/5)
+   if(id==='C-1'||id==='D-7'){
+    const k=id==='C-1'?(a===half?1:0):(a===-half?3:2)
+    for(let j=0;j<4;j++)uv.setXY(j,(k+.01+.98*uv.getX(j))/4,1-(612+264*(.99-.98*uv.getY(j)))/880)
+   }else{
+    const i=labels.findIndex(l=>l[0]===id),k=i<0?labels.push([id,color])-1:i
+    // 原寸の中央226×74を切り出す。文字の実寸と3面の基準座標は従来どおり。
+    geo.scale(226/(256*.98),74/(176*.98),1)
+    geo.translate(0,-33*.596/(176*.98),0)
+    for(let j=0;j<4;j++){
+     const u=k%5*306+153+(uv.getX(j)-.5)*226*1.30
+     const v=Math.floor(k/5)*102+51+(.5-uv.getY(j))*74*1.30
+     uv.setXY(j,u/1536,1-v/880)
+    }
+   }
   }
   const m=new T.Mesh(geo,mat)
   m.name='乗降場・'+id+(screen?' 運行情報':'')
@@ -214,7 +294,12 @@ function prints(S){
      if(record)traces(c,record,0,0,1024,576,'#738294')
      if(id!=='D-7')word(c,id,82,48,54,146,'#e8ecf4')
 
-     for(const [x,t] of [[217,'定刻'],[316,'状況'],[612,'行先'],[923,'運行会社']])word(c,t,x,97,19,125,'#1e2934')
+     if(id==='C-7'||id==='B-8'||id==='B-9'){
+      c.fillStyle='#d9e0e4';c.fillRect(162,76,862,43)
+      for(const [x,t,e] of [[217,'定刻','Departure'],[316,'状況','Status'],[612,'行先','Destination'],[923,'運行会社','Company']]){
+       word(c,t,x,87,18,114,'#1e2934');word(c,e,x,107,14,112,'#1e2934')
+      }
+     }else for(const [x,t] of [[217,'定刻'],[316,'状況'],[612,'行先'],[923,'運行会社']])word(c,t,x,97,19,125,'#1e2934')
      if(id==='C-7'||id==='B-8'||id==='B-9'){
       const i=id==='B-8'?'③':''
       word(c,'高速バスのりば '+i,389,24,24,374,'#c6d6e6')
@@ -222,7 +307,7 @@ function prints(S){
      }
     }
    }
-   else labels.forEach(([id,col],i)=>{c.save();c.translate(i%6*256,Math.floor(i/6)*176);number(c,id,col);c.restore()})
+   else numberAtlas(c)
    tex.image=p;tex.anisotropy=4;fixedPrint(tex);tex.needsUpdate=true
   }
   if(screen)group.add(m)
@@ -297,7 +382,8 @@ function line(S,near,face,row){
   box(-length/2,v,.011,length,.298,.018,yellow)
   for(const t of [-1.5,-.5,.5,1.5])small(-length/2,v+t*.065,.022,length,.024,.005,0xf7c753)
   const count=Math.round(length/.3)
-  for(let i=1;i<count;i++)small(-i*length/count,v,.0206,.006,.299,.002,0x988245)
+  // 点字の突起は立体のまま。水平な目地面だけを共用する。
+  for(let i=1;i<count;i++)box(-i*length/count,v,.0216,.006,.299,1,0x988245,0,S.joints)
  }
  function rail(l,r,v){
   const count=Math.round((r-l)/2)
@@ -319,6 +405,33 @@ function line(S,near,face,row){
   box((l+r)/2,v,.859,r-l,.012,.055,0xc82c3d)
   block((l+r)/2,v,r-l,.089)
  }
+ // コーンは赤いベルトの外にある。点字ブロックをまたがない。
+ function cone(u,v,kind){
+  const p=at(u,v)
+  S.guide(p.x,p.z,kind)
+  box(u,v,.023,.354,.354,.042,0xce412b)
+  shadow(u,v,.356,.356,.61,.13);block(u,v,.354,.354)
+  small(u,v,.61,.108,.285,.016,silver)
+  for(const t of [-1,1]){
+   S.detail(p.x+.09*t,.426,p.z,.277,.372,.009,0xe8e8e5,t*half,-.223)
+   for(const r of [-1,1])small(u+.065*t,v+r*.106,.589,.012,.011,.011,grey)
+  }
+ }
+ function storage(u){
+  // D-7の一時保管。脚の円盤を重ねて傾けた支柱の束を、通路側の赤帯と区別する。
+  belt(u-5.46,u-.61,-1.261)
+  for(let i=0;i<10;i++){
+   const x=u-.97-i*.456
+   for(let j=0;j<6;j++){
+    const v=-.957+j*.125,b=.017+j*.024
+    const p=at(x,v)
+    S.discs(p.x,b,p.z,1,1,1,silver)
+    S.detail.bar(at(x,v,b),at(x+.119,v,.824+j*.012),.047,silver)
+    small(x+.123,v,.854+j*.012,.066,.066,.081,iron)
+   }
+  }
+  shadow(u-3.025,-.643,4.51,.945,.47,.33);block(u-3.025,-.643,4.51,.945)
+ }
  for(let i=first;i<=last;i++){
   const id=key+'-'+i,color=tone(key,i),u=-step*(index+(i-first)*stride),v=rear-side*.642
   box(u,v,.962,.914,.889,1.56,color);block(u,v,.93,.9);shadow(u,v,.949,.923,.65,.26)
@@ -331,6 +444,16 @@ function line(S,near,face,row){
    }
    box(u,v, .962+.781*t,.942,.914,.025,silver)
   }
+  if(id==='C-1'||id==='C-7'||id==='D-7'){
+   // 角枠と足の間の暗い開口と防護網。接地した台に固定する。
+   small(u,v,.102,.3,.742,.143,iron)
+   for(const t of [-1,1]){
+    for(const y of [.053,.092,.131,.168])small(u,v+t*.38,y,.304,.012,.01,grey)
+    small(u+t*.402,v,.103,.009,.018,.152,grey)
+    for(const r of [-1,1])for(const y of [.205,1.712])small(u+t*.452,v+r*.459,y,.015,.009,.013,iron)
+   }
+  }
+  if(id==='D-7')storage(u)
   for(const angle of [side>0?Math.PI:0,half,-half]){
    const pos=at(u+.462*Math.sin(angle),v+.45*Math.cos(angle),1.407)
    face(near,pos.x,pos.y,pos.z,a+angle,id,color)
@@ -369,21 +492,36 @@ function line(S,near,face,row){
   if(!a&&(key==='C'||key==='B'||key==='D')){
    rail(u-7.11,u+2.06,side*.802)
    if(key==='C'){
-    belt(u-6.67,u+3.8,2.612);belt(u-6.67,u+3.8,3.91)
+    const end=i===1?u-2.4:u+3.8
+    for(const t of [2.612,3.91])belt(u-6.67,end,t)
+    if(i===1){
+     cone(end+.33,3.91,0);cone(end+.33,2.612,1)
+    }
+    if(i===7){
+     cone(end+.33,2.33,2);cone(end+.33,.765,3)
+     cone(u+.73,.455,3);cone(u+.73,.847,3)
+    }
    }
    if(key==='B'&&i>=2&&i<=7)for(const q of [3.91,6.07,9.01])belt(u-7.9,u+7.94,-q)
   }
  }
 }
 // 斜めのバス枠の外周。オルソで追える中待機列も区別して記す。
-function lanes(put){
+function lanes(put,touch){
  function mark(x,z,u,v,w=.105){
-  put((x+u)/2,.009,(z+v)/2,Math.hypot(x-u,z-v),.013,w,paint,-Math.atan2(v-z,u-x))
+  put((x+u)/2,.009,(z+v)/2,Math.hypot(x-u,z-v),1,w,paint,-Math.atan2(v-z,u-x))
  }
- for(const [x0,z0,count,step,side] of [[30.91,238.26,9,24,-1],[42.24,192.68,9,21.5,1],[6.8,170.96,7,24.5,-1]]){
-  for(let i=0;i<count;i++){
-   const x=x0-step*i,z=z0+side*2.64
-   mark(x+.49,z0,x,z);mark(x,z,x-13.16,z+2.12);mark(x-13.16,z+2.12,x-13.65,z0+2.12)
+ // 51357380で列ごとに測った車路側の長辺と両端。歩道側に開き、見える側のすり付けだけ延ばす。
+ for(const [x0,step,z,w,k,d,e,n,edge] of [
+  [30.367,24.001,232.942,12.825,1.901,3.122,3.054,9,238.12],
+  [42.173,21.497,196.403,12.876,1.94,-2.97,-2.969,9,192.83],
+  [6.544,24.488,165.456,12.873,1.866,3.38,2.99,7,170.82]
+ ]){
+  for(let i=0;i<n;i++){
+   const x=x0-step*i,r=x-w,t=z+k
+   mark(x+.16*d,z+d,x,z);mark(x,z,r,t);mark(r,t,r+.16*e,t+e)
+   if(d>0)mark(x+.16*d,z+d,x+4.9,edge)
+   else if(i<n-1)mark(r+.16*e,t+e,r-5.03,edge)
   }
  }
  for(const [x,z,n] of [[33.9,219.5,31],[5.2,151.85,28]]){
@@ -393,15 +531,161 @@ function lanes(put){
    mark(u-9.06,z-9.56,u-2.6,z+1.52);mark(u-2.6,z+1.52,u,z)
   }
  }
- for(const [x,z,a] of [[-135.52,129.24,-.152],[-169.7,140.15,-1.17],[-179.87,158.68,-1.17],[-190.93,177.62,-1.17],[-168.5,180.27,-1.04]]){
+ for(const [x,z,a,w,d,corner] of [
+  [-137.203,128.252,-.136,13.058,3.345],[-165.814,139.458,-1.186,12.981,3.357],
+  [-176.791,158.503,-1.177,13.004,3.333],[-187.745,177.633,-1.173,12.985,3.343],
+  [-168.753,180.302,-1.054,13.044,3.765,true]
+ ]){
   const c=Math.cos(a),s=Math.sin(a)
-  const at=(u,v)=>[x+c*u-s*v,z+s*u+c*v]
-  const r=[at(-6.58,-1.49),at(6.58,-1.49),at(6.58,1.49),at(-6.58,1.49)]
+  const at=(u,v)=>[x+(c*u*w-s*v*d)/2,z+(s*u*w+c*v*d)/2]
+  // C-8は折返し歩道が枠の隅に出る。車路側の長辺を保ち、歩道に当たる2本の端だけを切る。
+  if(corner){
+   mark(...at(-1,-1),...at(1,-1));mark(...at(1,-1),...at(1,1))
+   mark(...at(1,1),-168.976,184.505);mark(-171.303,186.354,...at(-1,-1))
+   continue
+  }
+  const r=[at(-1,-1),at(1,-1),at(1,1),at(-1,1)]
   for(let j=0;j<4;j++)mark(...r[j],...r[(j+1)%4])
  }
  const v=122.28
- put(-49.25,.011,v,147,.018,.298,yellow)
- for(const t of [-1.5,-.5,.5,1.5])put(-49.25,.021,v+t*.065,147,.005,.024,0xf7c753)
+ touch(-49.25,.011,v,147,.018,.298,yellow)
+ for(const t of [-1.5,-.5,.5,1.5])touch(-49.25,.021,v+t*.065,147,.005,.024,0xf7c753)
+}
+// 第1の中待機列。51357380で車体長と屋根の両側を追える位置だけを固定。
+// 青系2台はD-7からの実写とも照合。側面の事業者名、行先や登録番号は描かない。
+function westFirstCoaches(group,metal,geo){
+ const fleet=new T.Group(),near=new T.Group()
+ fleet.name='乗降場・第1の待機と着車';near.name='乗降場・車体細部'
+ group.add(fleet);fleet.add(near)
+ // 前後の隅を落とし、屋根肩を内側に巻く。窓、腰板、屋根が共用する断面。
+ const points=[],indices=[]
+ function ring(y){
+  return [[-.483,-.439],[-.468,-.48],[.465,-.48],[.49,-.39],[.49,.39],[.465,.48],[-.468,.48],[-.483,.439]].map(([u,v])=>[u,y,v])
+ }
+ const low=ring(-.5),high=ring(.5)
+ function quad(a,b,c,d){
+  const i=points.length/3
+  points.push(...a,...b,...c,...d);indices.push(i,i+1,i+2,i,i+2,i+3)
+ }
+ for(let i=0;i<8;i++){
+  const j=(i+1)%8
+  quad(low[i],high[i],high[j],low[j])
+ }
+ for(let i=1;i<=6;i++){
+  const k=points.length/3
+  points.push(...low[0],...low[i],...low[i+1],...high[0],...high[i+1],...high[i])
+  indices.push(k,k+1,k+2,k+3,k+4,k+5)
+ }
+ const hull=new T.BufferGeometry()
+ hull.setAttribute('position',new T.Float32BufferAttribute(points,3));hull.setIndex(indices);hull.computeVertexNormals()
+ const skin=batch(fleet,metal,hull),panel=batch(fleet,metal,geo),detail=batch(near,metal,geo)
+ const wheel=new T.CylinderGeometry(.5,.5,1,12),tires=batch(fleet,metal,wheel),hubs=batch(near,metal,new T.CircleGeometry(.5,10))
+ const glass=batch(near,metal,new T.PlaneGeometry()),shade=contacts(near)
+ const chalk=0xe0e1dd,blue=0x336493,black=0x191f26,steel=0x919ca3
+ function coach(x,z,a,l,body,roof=body,local=false,ev=false){
+  const c=Math.cos(a),s=Math.sin(a),end=l/2,h=local?3.00:3.39,sill=local?1.01:1.54
+  const at=(u,v,y)=>new T.Vector3(x+c*u-s*v,y,z+s*u+c*v)
+  const put=(b,u,v,y,w,d,t,k,pitch=0)=>b(x+c*u-s*v,y,z+s*u+c*v,w,t,d,k,-a,pitch)
+  const side=(r,u,y,w,t,k,depth=1.228)=>glass(x+c*u-s*r*depth,y,z+s*u+c*r*depth,w,t,1,k,-a+(r<0?Math.PI:0))
+  const front=(r,v,y,w,t,k,depth=end+.008)=>glass(x+c*r*depth-s*v,y,z+s*r*depth+c*v,w,t,1,k,r*half-a)
+  // 片側の乗降扉、側窓、前後の曲面ガラス。短い車体は低い窓台に合わせる。
+  put(panel,0,0,.626,l-.54,1.83,.75,black)
+  for(const [y,t,w,d,k] of [[.955,sill-.955,l,2.45,body],[sill,h-.18-sill,l,2.45,black],[h-.18,.126,l-.064,2.39,roof],[h-.054,.054,l-.28,2.23,roof]]){
+   put(skin,-.003597*w,0,y+t/2,w/.973,d/.96,t,k)
+  }
+  const rear=-l*.247,driver=l*.247
+  for(const [lo,hi] of [[-end+.203,rear-.53],[rear+.53,driver-.53],[driver+.53,end-.203]]){
+   put(panel,(lo+hi)/2,0,.635,hi-lo,2.414,.64,body)
+  }
+  for(const r of [-1,1]){
+   for(const u of [rear,driver]){
+    put(tires,u,r*1.053,.482,.954,.954,.315,0x1a1a20,half)
+    for(const [radius,depth,k] of [[.571,1.214,steel],[.354,1.218,0x485054]]){
+     hubs(x+c*u-s*r*depth,.482,z+s*u+c*r*depth,radius,radius,1,k,-a+(r<0?Math.PI:0))
+    }
+   }
+   const top=h-.285,width=(l-2.35)/6
+   for(let j=0;j<6;j++)side(r,-end+.478+(j+.5)*width,(sill+top+.11)/2,width-.05,top-sill-.11,0x283744)
+   side(r,0,top-.135,l-3.05,.045,0x45515c,1.233)
+   if(!local){
+    for(const u of [-1.28,0,1.28])side(r,u,.645,.018,.605,steel,1.211)
+    for(const u of [-1.92,-.64,.64,1.92])side(r,u,.871,.13,.036,0x48515a,1.211)
+   }
+   side(r,0,.353,driver-rear-1.08,.05,0x656872,1.211)
+   for(const u of [-end+.62,end-.62])side(r,u,.574,.145,.061,0xd28745,1.211)
+   detail.bar(at(end-.57,r*1.175,top-.055),at(end-.18,r*1.387,top-.087),.036,black)
+   put(detail,end-.172,r*1.379,top-.27,.095,.174,.402,black)
+   front(1,r*.446,(sill+top)/2,.87,top-sill-.11,0x364754)
+   front(1,r*.823,.689,.325,.113,0xe8e9db)
+   front(-1,r*.883,.754,.145,.414,0xb63b3b)
+   front(-1,r*.883,.845,.145,.076,0xe79c4c,end+.014)
+  }
+  // 前面と背面の下端は腰板の折れに沿わせる。
+  for(const r of [-1,1]){
+   put(panel,r*(end-.102),0,.635,.202,1.983,.64,body)
+   front(r,0,.456,1.84,.061,0x383e44)
+   front(r,0,.558,.346,.168,0x25443e,end+.017)
+  }
+  front(-1,0,h-.862,1.561,.87,0x2b3640)
+  for(let j=0;j<4;j++)front(-1,0,.691+j*.061,1.286,.032,black)
+  if(!local)front(1,0,(sill+1)/2,1.962,sill-.98,0x35434a)
+  for(const r of [-1,1]){
+   side(r,end-1.08,r<0?1.689:2.056,1.16,r<0?2.65:1.38,black,1.233)
+   side(r,end-1.08,2.056,1.022,1.28,0x35434a,1.239)
+  }
+  // 日本の左扉。反対側には運転席の側窓だけ。
+  side(-1,end-1.08,.932,.982,.776,0x283744,1.239)
+  side(-1,end-1.08,1.52,.053,2.304,black,1.245)
+  if(ev){
+   // C-1越しに見える桜島シャトルの運転席側。車輪上の弧と窓に立ち上がる帯。文字は入れない。
+   const stripe=(pts,w,k,d)=>{
+    for(let i=1;i<pts.length;i++){
+     const [u,y]=pts[i-1],[v,t]=pts[i],m=(u+v)/2
+     glass(x+c*m-s*d,(y+t)/2,z+s*m+c*d,Math.hypot(v-u,t-y)+.014,w,1,k,-a,0,Math.atan2(t-y,v-u))
+    }
+   }
+   const red=0xb53538,sky=0x2d7ac4
+   side(1,0,.72,4.158,.622,black,1.214)
+   const arch=u=>Array.from({length:13},(_,i)=>[u-.929+i*.155,.591+.499*Math.sin(Math.PI*i/12)**2])
+   stripe([[-4.81,.591],...arch(rear)],.098,sky,1.237)
+   stripe([[rear+.929,.591],[-1.36,.467],[-.99,.418],[-.28,.437],[.16,.572],[.531,.86],[.803,1.226]],.083,red,1.237)
+   stripe([[.803,1.226],[1.01,1.74],[1.05,2.16],[.968,2.594],[.795,2.85]],.096,sky,1.237)
+   stripe([[.06,.429],[.42,.618],[.79,.978],[.989,1.287]],.049,chalk,1.24)
+   stripe([[.4,.42],[1.32,.42],...arch(driver),[4.7,.591]],.147,sky,1.237)
+  }
+  const airX=ev?1.45:roof===black?1.95:-.72
+  put(panel,airX,0,h+.093,ev?3.87:2.39,1.57,.186,roof===black?steel:roof)
+  for(let i=0;i<6;i++){
+   const u=airX-.71+i*.284
+   glass(x+c*u,h+.189,z+s*u,.112,1.163,1,roof===black?black:steel,-a,-half)
+  }
+  if(roof===black){
+   put(panel,4.076,0,h+.064,.71,1.49,.126,pale)
+   put(panel,-3.83,0,h+.039,.374,1.138,.076,silver)
+  }
+  shade(x,z,l-.32,2.245,.7,-a,.007,.68)
+ }
+ const angle=Math.atan2(11.08,6.46)
+ for(const i of [16,18,19,21,23,25]){
+  const x=29.37-(i-1)*5.17
+  coach(x,214.72,angle,11.76,chalk)
+  if(i===18||i===21||i===19){
+   const red=i===19,u=red?0:-4.72
+   detail(x+u*Math.cos(angle),3.398,214.72+u*Math.sin(angle),red?10.44:1.054,.012,red?.32:1.86,red?0xb55245:0xd5b74e,-angle)
+  }
+ }
+ for(const i of [1,3,6,8,9,10,24,25])coach(.67-(i-1)*5.17,147.07,angle,11.68,i>=24?blue:i===10?0x62aebb:chalk)
+ // 3枠は暗い車体。長軸方向に並ぶ明るい機器と両脇の影を確認したもの。
+ for(const i of [5,6])coach(29.37-(i-1)*5.17,214.72,angle,10.17,0x38444e,black,true)
+ coach(.67-25*5.17,147.07,angle,10.23,0x38444e,black,true)
+ coach(-48.2,235.31,Math.PI-.147,11.46,chalk)
+ coach(-.25,168.04,Math.PI-.144,10.31,chalk,chalk,true)
+ coach(-63.31,127.79,-.148,10.45,chalk,chalk,true,true)
+ for(const [b,name] of [[skin,'車体'],[panel,'腰板'],[tires,'タイヤ'],[hubs,'車輪'],[detail,'鏡と通風口'],[glass,'窓と灯具'],[shade,'車体直下']])b.add().name='第1バス・'+name
+ return (x,z,y)=>{
+  const d=Math.hypot(Math.max(0,x-12,-134-x),Math.max(0,124-z,z-238),y)
+  fleet.visible=d<462;near.visible=d<84
+ }
 }
 export function terminalBays(S){
  const {light,group}=S,face=prints(S),parts=[]
@@ -410,22 +694,29 @@ export function terminalBays(S){
  const updateGround=terminalGround(S)
  const paintMat=light.material(17,null,[1,1,1])
  paintMat.polygonOffset=true;paintMat.polygonOffsetFactor=-.25;paintMat.polygonOffsetUnits=-4
- const marks=batch(group,paintMat,geo)
- lanes(marks);marks.add().name='乗降場・車路区画'
+ const flat=new T.PlaneGeometry().rotateX(-half),marks=batch(group,paintMat,flat),touch=batch(group,paintMat,geo)
+ lanes(marks,touch);marks.add().name='乗降場・車路区画';touch.add().name='乗降場・D列の誘導'
+ const shuttles=westFirstCoaches(group,metal,geo)
  for(const row of rows){
   const plot=new T.Group(),near=new T.Group()
   plot.name='乗降場・'+row[6]+'列'+row[7]
   group.add(plot);plot.add(near)
   const part={stop:S.stop,box:batch(plot,metal,geo),pipe:batch(plot,metal,pole),
     detail:batch(near,metal,geo),led:batch(plot,lamp,geo),occlude:contacts(near)}
+  if(row[6]==='D'&&row[7]===7)part.discs=batch(near,metal,new T.CylinderGeometry(.153,.153,.024,8))
+  if(row[6]!=='A')part.joints=batch(near,metal,flat)
+  if(row[6]==='C'&&row[7]===1)part.guide=westFirstGuides(near,light,metal)
   line(part,near,face,row)
+  part.guide?.add()
+  if(part.discs)part.discs.add().name='乗降場・D-7の重ねた脚'
+  if(part.joints)part.joints.add().name='乗降場・誘導ブロック目地'
   face.combine(near)
   for(const k of ['box','pipe','detail','led','occlude'])part[k].add()
   const [x,z,a,l]=row
   parts.push({plot,near,x,z,l,c:Math.cos(a),s:Math.sin(a)})
  }
  return (x,z,y)=>{
-  updateGround(x,z,y)
+  updateGround(x,z,y);shuttles(x,z,y)
   for(const r of parts){
    const u=(x-r.x)*r.c-(z-r.z)*r.s,v=(x-r.x)*r.s+(z-r.z)*r.c
    const d=Math.hypot(Math.max(0,u,-r.l-u),v,y)

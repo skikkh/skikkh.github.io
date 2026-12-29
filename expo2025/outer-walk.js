@@ -1,3 +1,4 @@
+import {thinParts} from './thin-parts.js'
 import {eastRoad,roadwayLimits} from './bus-east-road.js'
 import {eastShuttle} from './bus-east.js'
 import {eastGroups} from './bus-east-group.js'
@@ -436,14 +437,32 @@ export function outerWalk(scene,light){
  const paint=light.material(5,null,[1,1,1],true)
  const blue=coneBody(),tint=blue.getAttribute('color')
  for(let i=0;i<tint.count;i++)if(tint.getY(i)<.8)tint.setXYZ(i,.053,.493,.683)
+ const wireMetal=thinParts(light.material(10,null,[1,1,1]))
  const {stop,block}=barriers(),plots=[]
  const box=new T.BoxGeometry(),pipe=new T.CylinderGeometry(.5,.5,1,9)
  const shape=coneBody(),cap=new T.SphereGeometry(.5,8,6)
- function section(label,build){
+ // 約2万本の場内道路の金網だけは、4標本の画面で追加の広がりを重ねない。
+ // 斜め遠方の多重合成を避ける。単標本へ戻る時は同じ材質で被覆率を復帰。
+ const prepareGrid=wireMetal.onBeforeRender
+ wireMetal.onBeforeRender=(renderer,scene,camera)=>{
+   const native=renderer.getRenderTarget()?.samples>1
+   wireMetal.depthWrite=native
+   wireMetal.blending=native?T.NoBlending:T.NormalBlending
+   if(native)wireMetal.uniforms.partScale.value.set(0,0,1,1)
+   else prepareGrid(renderer,scene,camera)
+ }
+ // 同じ部材名を使うバス停の小物や灯具は除外し、線材だけの区画から指定する。
+ // 独立した縦棒と補強材には履歴の位置合わせ用の深度を残す。
+ // 4.4mmの線が密集する区画は半透明部分が奥の線を塞ぐので書き込まない。
+ const bars=thinParts(light.material(10,null,[1,1,1]),'bars')
+ bars.depthWrite=true
+ const fence=(label,build)=>section(label,build,bars)
+ const grille=(label,build)=>section(label,build,wireMetal)
+ function section(label,build,lines){
    const plot=new T.Group(),near=new T.Group()
    plot.name=label
    group.add(plot);plot.add(near)
-   const bar=batch(plot,metal,box),post=batch(plot,metal,pipe),wire=batch(near,metal,box)
+   const bar=batch(plot,metal,box),post=batch(plot,metal,pipe),wire=batch(near,lines===wireMetal||lines===bars?lines:metal,box)
    const top=batch(plot,brass,cap),cone=batch(plot,paint,shape),cyan=batch(plot,paint,blue),contact=contacts(near)
    const parts={bar,post,wire,top,cone,blue:cyan,contact,stop,near,plot}
    build(parts)
@@ -464,12 +483,12 @@ export function outerWalk(scene,light){
  section('外周・道路照明柱',streetPosts)
  avenueFittings(section,light)
  busStops(section,light)
- southStopFence(section,light)
+ southStopFence(fence,light)
  southStopGates(section,light)
  eastRoad(section,light)
  eastShuttle(section,light,cones)
  eastGroups(section,light)
- section('東広場臨時動線',S=>{
+ fence('東広場臨時動線',S=>{
    portable(S,east(71.7,86),east(71.7,155.4))
    portable(S,east(71.7,155.4),east(-64.9,155.4))
    cones(S,[-41,-43,-45,-47,-49,-51,-53,-55,-57,-59].map(x=>east(x,158.15)),true,0)
@@ -478,7 +497,7 @@ export function outerWalk(scene,light){
  const offset=d=>d<291?0:d<391?.61*(d-291)/100:d<870?.61:d<933?.61*(933-d)/63:d<1100?0:.74
  for(const [lo,hi] of [[m.内側金網,m.分岐],[m.西の金網,1213.08]]){
    const seq=span(lo,hi,76)
-   for(let j=1;j<seq.length;j++)section('場内道路の金網',S=>{
+   for(let j=1;j<seq.length;j++)grille('場内道路の金網',S=>{
      addFence(S,seq[j-1],seq[j],offset,j===seq.length-1)
    })
  }

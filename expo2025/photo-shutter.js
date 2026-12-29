@@ -1,3 +1,4 @@
+import {addPhotoNote,noteCamera} from './photo-note.js'
 import {capturePhoto,photoPending} from './photo-shutter-render.js'
 import {photoScene,photoPost} from './photo-post.js'
 
@@ -67,7 +68,7 @@ function preview(onClose){
   // 標準の閉じる操作では close イベントより先に open が外れる。
   const open=()=>dialog.open&&!pending.signal.aborted
   const closeButton=get('button')
-  let url,file,post
+  let url,file,post,describeNote
   const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)
   let hint=['写真を仕上げています…','Finishing your photo…']
   function tell(ja,en){
@@ -82,6 +83,7 @@ function preview(onClose){
     share.textContent=apple?label('写真に保存','Save to Photos'):label('共有','Share')
     status.textContent=label(...hint)
     post?.describe()
+    describeNote?.()
   }
   localize()
   function close(){
@@ -92,7 +94,7 @@ function preview(onClose){
     if(url)saveURL(url,true)
     img.removeAttribute('src')
     save.removeAttribute('href')
-    url=file=post=null
+    url=file=post=describeNote=null
     dialog.remove()
     onClose(pending.signal)
   }
@@ -133,7 +135,7 @@ function preview(onClose){
     tell('写真を長押しして保存するか、「ファイルに保存」をお試しください。','Touch and hold the photo to save it, or use Save to Files.')
   }
   img.onerror=()=>tell('写真のプレビューを表示できません。下のボタンから保存してください。','Preview unavailable. Use the button below to save your photo.')
-  function display({width,height,blob},time,scene){
+  function display({width,height,blob},time,scene,eye){
     url=URL.createObjectURL(blob)
     img.src=save.href=url
     save.download='夢洲回遊-'+time+'.png'
@@ -153,12 +155,14 @@ function preview(onClose){
     else if(share.hidden)tell('「写真を保存」で端末に保存できます。','Select Save photo to keep this image.')
     else tell('端末に保存するか、写真を共有できます。','Save your photo or share it.')
     post=photoPost({dialog,scene,img,blob,save,signal:pending.signal,saveURL,shareSheet,apple})
+    describeNote=addPhotoNote(dialog,blob,scene,eye,pending.signal)
   }
   try{dialog.showModal()}catch(error){close();throw error}
   return {open,close,display,localize,back:()=>post?.back(),signal:pending.signal}
 }
 
-export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,message,resetTiming,context}){
+export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,message,resetTiming,context,delay}){
+  let accepted=null,askedAt=0
   if(signal.aborted)return
   const $=id=>document.getElementById(id)
   let panel,limit
@@ -179,6 +183,15 @@ export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,mess
       message(label('景色の準備ができたら、もう一度撮ってください。','Wait for the scene to load, then try again.'))
       return
     }
+    const choice=delay?.(),now=performance.now()
+    if(choice!=null&&(choice!==accepted||now-askedAt>5400||now-askedAt<360)){
+      if(accepted!==choice||now-askedAt>=360){
+        askedAt=now;accepted=choice
+        message(label('建物を読み込み中です。今の景色で撮るにはもう一度押してください。','Some buildings are still loading. Press again to capture this view.'),5400)
+      }
+      return
+    }
+    accepted=null
     const time=new Date().toISOString().replace(/[-:.]/g,'').replace('T','-')
     let current
     try{
@@ -186,13 +199,14 @@ export function installPhotoShutter(world,{signal,mobile,lite,ready,showing,mess
       close()
       current=panel=preview(closed)
       const scene=context?photoScene(context()):{link:'https://skikkh.github.io/expo2025/',h:12}
+      const eye=noteCamera(world)
       const result=capturePhoto(world,{mobile,lite,signal:current.signal,limit})
       resetTiming()
       const photo=await result
       if(document.hidden&&current.open())await waitForReturn(current.signal)
       if(panel===current&&current.open()){
         limit=photo.ceiling
-        current.display(photo,time,scene)
+        current.display(photo,time,scene,eye)
       }
     }catch(error){
       if(document.hidden&&current?.open())await waitForReturn(current.signal)

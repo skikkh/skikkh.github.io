@@ -530,3 +530,232 @@ export function rayGarden(parent,light,info){
  rim([-39.29,west(-39.29),9.62],[-40.92,west(-40.92),14.68])
  solid.finish();mesh.finish()
 }
+
+import {loungeSteps,loungePoint,width75} from './ray-steps.js'
+
+// 075。地上60cmの底板と、斜路を地面まで引き延ばした遠景だけを置換する。
+// 区画の既存2メッシュを使う。取消時も退場時も world の lo/hi 切替だけで足りる。
+export function rayDistant(lo){
+ const floor=lo.find(o=>o.userData.group===57&&o.userData.label==='')
+ const shell=lo.find(o=>o.userData.group===57&&o.userData.label==='2-2-0')
+ const base=floor?.geometry,g=shell?.geometry
+ if(base?.index?.count!==141||g?.index?.count!==1569||
+    base.attributes.position.count!==49||g.attributes.position.count!==713)return
+ const A=.88448605,B=.46656664,p=g.attributes.position,ix=g.index.array
+ // 海側の既存の面とUVは保持。正面側の庇・階段・斜路は一枚の板に戻さない。
+ const keep=[],v=[]
+ for(let i=0;i<p.count;i++){
+  const x=p.getX(i)-286.008,z=p.getZ(i)-253.556
+  v.push(-B*x-A*z-tilt*(-A*x+B*z))
+ }
+ for(let i=0;i<ix.length;i+=3){
+  const a=ix[i],b=ix[i+1],c=ix[i+2]
+  const rear=Math.max(v[a],v[b],v[c])<10.14
+  const crest=Math.min(v[a],v[b],v[c])>=9.6&&Math.min(p.getY(a),p.getY(b),p.getY(c))>=13.1
+  if(rear&&!crest)keep.push(a,b,c)
+ }
+ // 頂点や並びが変わったら、片方だけを落とさず元の一組を残す。
+ if(keep.length!==144*3||v[ix[360*3]]<27||v[ix[362*3]]<27)return
+ const pos=[],colors=[],indices=[]
+ const white=0xe4e4df,metal=silver,stone=walk,timber=wood,shade=shadow
+ // [u,v,高さ] は ray-garden-way の歩行座標。
+ function quad(a,b,c,d,col){
+  const i=pos.length/3
+  for(const [u,v,h] of [a,b,c,d]){
+   const w=v+u*tilt
+   pos.push(286.008-A*u-B*w,h,253.556+B*u-A*w)
+   colors.push(col>>16,col>>8&255,col&255)
+  }
+  indices.push(i,i+1,i+2)
+  if(c!==d)indices.push(i+2,i+3,i)
+ }
+ const lift=([u,v,h],y)=>[u,v,h+y]
+ const mix=(a,b,t)=>[a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]
+ function band(a,b,bottom,top,color){
+  quad(lift(a,bottom),lift(b,bottom),lift(b,top),lift(a,top),color)
+ }
+ function pier(u,v,h,H,r=.174,n=8,col=0xced0ca){
+  const q=i=>[u+r*Math.cos(i*2*Math.PI/n),v+r*Math.sin(i*2*Math.PI/n),h]
+  for(let i=0;i<n;i++)band(q(i),q(i+1),0,H-h,col)
+ }
+ function rail(a,b,h=1.165,spacing=1.533,tone=metal){
+  band(a,b,h-.034,h+.022,tone)
+  const count=Math.max(1,Math.round(Math.hypot(a[0]-b[0],a[1]-b[1])/spacing))
+  for(let i=0;i<count;i++){
+   const q=mix(a,b,i/count)
+   band([q[0]-.021,q[1]-.012,q[2]],[q[0]+.021,q[1]+.012,q[2]],0,h-.034,tone)
+  }
+ }
+ function slab(a,b,c,d,th=.472,col=stone,join=0){
+  quad(a,b,c,d,col)
+  const C=lift(c,-th)
+  quad(lift(a,-th),lift(b,-th),C,c===d?C:lift(d,-th),timber)
+  if(!(join&1))band(a,b,-th,0,white)
+  if(c!==d&&!(join&2))band(d,c,-th,0,white)
+ }
+ const y=(n,u)=>section(rays[n],u)
+ function span(n,start,end,inside,outside,th=.472,join=0){
+  const line=rays[n],cuts=[start,...line.map(q=>q[0]).filter(u=>u>start&&u<end),end]
+  for(let i=1;i<cuts.length;i++){
+   const l=cuts[i-1],r=cuts[i],a=y(n,l),b=y(n,r)
+   slab([l,inside,a],[r,inside,b],[r,outside,b],[l,outside,a],th,stone,join)
+  }
+ }
+ function fence(n,a,b,v,edge=false){
+  let start=[a,v,y(n,a)]
+  for(const [x,h] of [...rays[n],[b,y(n,b)]]){
+   if(x<=a||x>b||x===start[0])continue
+   const next=[x,v,h]
+   if(edge){
+    band(start,next,-.583,.155,white)
+    band(start,next,-.614,-.583,shade)
+   }else rail(start,next)
+   start=next
+  }
+ }
+ // 屋上の往復路。転回部は通路の奥まで延ばし、横断する所では柵を切る。
+ span(0,-33.74,24.31,24.47,27.485)
+ slab([24.31,24.47,5.283],[28.07,24.47,5.283],[25.03,27.485,5.283],[24.31,27.485,5.283])
+ // 下段の終わりは勾配の違う斜路が段鼻に重なる。階段幅だけ踏み面を優先する。
+ // join=1 は内側、2 は外側を隣の床と接続し、小口を二重に張らない。
+ function returnPath(n,left,right,inside,outside,s,depth){
+  const a=s[3],b=a+depth,H=s[6]
+  span(n,left,s[0],inside,outside,.472,2)
+  span(n,b,right,inside,outside,.472,2)
+  // 斜路の上に階段がある範囲は、下端の一段を除いて軒裏を続ける。
+  const last=a-(a-s[2])/s[8]
+  const start=s[0],h=y(n,start)
+  slab([start,inside,h],[last,inside,H-.225],[last,outside,H-.225],[start,outside,h])
+  slab([a,inside,H],[b,inside,H],[b,outside,H],[a,outside,H])
+ }
+ span(1,-36.34,31.31,21.86,24.47,.472,1)
+ returnPath(1,-36.34,31.31,19.59,21.86,steps[0],2.15)
+ slab([31.31,19.59,y(1,31.31)],[37.55,19.59,5.082],[31.48,24.47,5.082],[31.31,24.47,y(1,31.31)])
+ // 次の折返しの横断部分は歩行高さが切り替わる位置まで上側の床を延ばす。
+ span(2,-34.21,-13.17,19.59,21.855,.438)
+ span(2,-13.17,-11.45,20.09,21.855,.438,1)
+ span(3,-13.17,-11.45,19.59,20.005,.438,3)
+ // この幅は往路と復路のどちらの高さも通るため、床を一枚の緩い勾配でつなぐ。
+ for(let i=0;i<4;i++){
+  const a=-13.17+i*.43,b=a+.43
+  slab([a,20.005,y(3,a)],[b,20.005,y(3,b)],[b,20.09,y(2,b)],[a,20.09,y(2,a)],.438,stone,3)
+ }
+ span(3,-40.38,46.38,17.042,19.59,.472,1)
+ returnPath(3,-40.38,46.38,14.68,17.042,steps[1],1.96)
+ const tip=[46.38,19.59,y(3,46.38)]
+ slab([46.38,14.68,y(3,46.38)],[51.62,14.68,12.207],tip,tip)
+ span(4,-13.17,25.65,14.681,17.037,.451)
+ span(5,-13.58,47.34,9.622,14.681,.545)
+ slab([47.34,9.622,y(5,47.34)],[47.92,9.622,y(5,47.92)],[53.43,14.681,17.746],[47.34,14.681,y(5,47.34)],.545)
+ slab([-39.29,9.62,10.903],[-13.58,9.62,12.806],[-13.58,14.68,12.806],[-40.92,14.68,10.783],.55)
+ fence(0,-25.4,24.31,27.485,true)
+ fence(0,-26.52,24.31,26.837);fence(0,-33.47,24.31,24.76)
+ rail([24.31,26.837,5.283],[24.77,26.837,5.283]);rail([24.77,26.837,5.283],[27.21,24.334,5.283])
+ fence(1,-36.23,24.345,24.332);fence(1,27.21,31.325,24.332)
+ fence(1,-34.21,11.68,21.868);fence(1,13.91,34.18,21.866)
+ fence(2,-34.21,-13.16,19.881)
+ rail([-36.23,19.88,7.353],[-36.23,24.332,7.353])
+ rail([31.325,24.332,y(1,31.31)],[36.82,19.882,5.11])
+ for(const [a,b] of [[-11.55,-1.54],[.36,46.09]])fence(3,a,b,19.374)
+ fence(3,-13.11,25.6,17.05);fence(3,27.59,38.075,17.056);fence(3,40.05,48.55,17.056)
+ fence(4,-11.55,25.61,14.887);fence(5,-13.2,47.55,9.911)
+ fence(5,-11.53,24.38,14.267);fence(5,26.39,51.154,14.267)
+ // 軒下を通す。柱と梁は近景の芯、梁下と外側の鼻隠しを分ける。
+ for(const [u,v] of firstPiers)pier(u,v,.01,y(1,u)-.468)
+ for(const [u,v,h] of innerPiers)pier(u,v,h,y(3,u)-.476,.171)
+ for(let i=-14;i<=10;i++){
+  const u=5.61+2.166*i,h=y(0,u)-.472
+  const end=Math.min(27.456,52.47-u)
+  if(end<=24.5)continue
+  for(const x of [u-.073,u+.073])band([x,24.5,h],[x,end,h],-.157,0,white)
+  quad([u-.073,24.5,h-.157],[u-.073,end,h-.157],[u+.073,end,h-.157],[u+.073,24.5,h-.157],white)
+ }
+ // 段板の上面と両側、裏側の段差。始端の蹴上げと踏み面の高さは歩行用の表を使う。
+ function tread(a,b,c,d,dh,tone,front=0x919699){
+  slab(a,b,c,d,.218,tone)
+  band(a,d,-dh,0,front)
+  band(a,d,-dh-.218,-.218,timber)
+ }
+ // ラウンジの外階段。幅が変わるので、左右とも各段の側端を参照。
+ function side(t,j,h){
+  const [u,,w]=loungePoint(width75(t,j),h,t)
+  return [u,w-u*tilt,h]
+ }
+ for(const [t,T,h,H] of loungeSteps){
+  tread(side(t,1,H),side(T,1,H),side(T,2,H),side(t,2,H),H-h,0xdddad2,0xcac2b7)
+ }
+ for(const j of [1,2]){
+  const railLine=[[3.13,0],[-.5,1.671],[-2.978,2.811],[-5.021,2.811],[-8.101,4.583],[-9.08,4.583]]
+  for(let i=1;i<railLine.length;i++){
+   const [t,h]=railLine[i-1],[T,H]=railLine[i]
+   rail(side(t,j,h),side(T,j,H),1.055,.56,0xdddad2)
+  }
+ }
+ const [px,,pw]=loungePoint(-1.772,0,.966)
+ pier(px,pw-px*tilt,-.02,6.04,.204)
+ // 上端の戸口までの屋外の踊り場。ガラス戸・室内・家具は詳細側だけ。
+ const landing=(x,z)=>[x*Math.cos(.06223)-z*Math.sin(.06223),z/Math.cos(.06223),4.586]
+ slab(side(-9.08,1,4.586),landing(7,14.25),landing(9.554488,14.25),side(-9.08,2,4.586),.24)
+ // ギャラリー側の連窓と柱。奥まった面の方立だけを残す。
+ for(const [u,v,r] of [[12.553,14.618,.196],[16.953,14.646,.196],[21.458,14.659,.196],[25.409,14.672,.206],[31.722,14.672,.206]])pier(u,v,-.023,4.51,r)
+ for(const u of [12.58,12.89,13.69,15.17,16.72,18.22,19.72,21.26,22.72,24.21,25.67,27.15,28.71,30.21,31.88])
+  band([u-.035,14.415,0],[u+.035,14.415,0],0,4.51,metal)
+ // E13の正面は開いている戸の幅に下枠を渡さない。
+ for(const h of [2.09,3.93])band([12.58,14.43,h],[31.88,14.43,h],0,.07,metal)
+ for(const [u,U] of [[12.58,15.22],[16.67,31.88]])band([u,14.43,0],[U,14.43,0],0,.07,metal)
+ // 半開放部と上段に板を渡さない。通行判定が窓面を横切る下階は方立だけを残す。
+ for(const u of [.20,3.93,7.65])band([u-.16,18.8,0],[u+.16,18.8,0],-.023,4.11,0x717478)
+ band([.04,18.8,0],[7.49,18.8,0],4.11,5.55,0x717478)
+ band([7.81,18.8,0],[12.58,18.8,0],-.023,2.648,shade)
+ // 屋上の二組の階段と中間の踊り場。
+ for(const [j,s] of steps.entries()){
+  const l=s[9],r=s[10],high=s[0]-(j===0?1.9:2.06),v=j===0?19.59:14.681
+  slab([high,v,s[4]],[s[0],v,s[4]],[s[0],r,s[4]],[high,r,s[4]],.25)
+  slab([s[1],l,s[5]],[s[2],l,s[5]],[s[2],r,s[5]],[s[1],r,s[5]],.25)
+  for(const [a,b,H,h,n] of [[s[0],s[1],s[4],s[5],s[7]],[s[2],s[3],s[5],s[6],s[8]]]){
+   for(let i=0;i<n;i++){
+    const x=a+(b-a)*i/n,X=a+(b-a)*(i+1)/n,Y=H+(h-H)*(i+1)/n
+    tread([x,l,Y],[X,l,Y],[X,r,Y],[x,r,Y],(h-H)/n,stone)
+   }
+   for(const V of [l,r])rail([a,V,H],[b,V,h])
+  }
+  for(const V of [l,r])rail([s[1],V,s[5]],[s[2],V,s[5]])
+ }
+ // 広場の七段、土手から斜路に合流する道。草葉や照明を作らず、歩ける幅を残す。
+ const [x,z,X,Z,n,h]=foot,len=Math.hypot(X-x,Z-z)
+ const f=(i,s,y)=>[x+(X-x)*i/n+(Z-z)*s/len,z+(Z-z)*i/n+(x-X)*s/len,y]
+ for(let i=0;i<n;i++){
+  const H=(i+1)*h/n
+  tread(f(i,-.968,H),f(i+1,-.968,H),f(i+1,.968,H),f(i,.968,H),h/n,0xc4af92)
+ }
+ for(const s of [-.96,.96])rail(f(0,s,.08),f(n,s,h+.04),.837)
+ for(const line of [hill,approach]){
+  function edge(i,k){
+   const a=line[Math.max(0,i-1)],b=line[Math.min(i+1,line.length-1)],q=line[i]
+   const u=b[0]-a[0],v=b[1]-a[1],d=k*.982/Math.hypot(u,v)
+   return [q[0]+d*v,q[1]-d*u,q[2]]
+  }
+  for(let i=1;i<line.length;i++){
+   const a=edge(i-1,-1),b=edge(i,-1),c=edge(i,1),d=edge(i-1,1)
+   slab(a,b,c,d,.196)
+   if(i<line.length-2&&(line===hill?i>2:i!==10))rail(a,b,.837)
+   if(i<line.length-1&&(line===approach||i>1))rail(d,c,.837)
+  }
+ }
+ // 無地の底の材質を、既存の頂点色付き外壁と同じ構成で使用。追加の画像を要求しない。
+ const geo=new T.BufferGeometry(),count=pos.length/3
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(count*2),2))
+ geo.setAttribute('venue',new T.BufferAttribute(new Uint8Array(count).fill(base.attributes.venue.getX(0)),1))
+ geo.setAttribute('color',new T.Uint8BufferAttribute(colors,3,true))
+ geo.setIndex(indices)
+ geo.computeBoundingSphere()
+ // 取り除いた底板につながっていた海側の外壁の裾だけ地面へ下ろす。
+ for(const i of keep)if(Math.abs(p.getY(i)-.6035)<.0011)p.setY(i,-.02)
+ g.setIndex(keep)
+ g.computeBoundingSphere()
+ floor.geometry=geo
+ floor.material.vertexColors=true
+ floor.material.uniforms.tint.value.set(1,1,1)
+ base.dispose()
+}

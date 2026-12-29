@@ -62,6 +62,9 @@ export const plaza={
         if((x-X)**2+(z-Z)**2>2500)return false
         if(item.block(x,z)||outside.block(x,z))return true
         const [u,t]=local(x,z)
+        // 西門外の黄線は翼棟左の広場側（u≈−25.9）。塀の左端を背面へ直線で
+        // 延ばした閉鎖域だけを軒端 −24.14 の外で切る。建具、塀、支柱は上の実体判定を保つ。
+        if(u< -24.58&&t>=-21.53)return false
         return within(u,-t)&&!open(u,t)
       },
       update(eye){item.update(eye);outside.update(eye)},

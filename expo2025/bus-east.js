@@ -45,6 +45,20 @@ function screen(S,F){
   const p=fence[s===1?gateIndex:gateIndex+1],x=p[0]+.089,q=p[1]-.017
   const r=[x+.366*s,q+2.18*s]
   for(const h of [.152,1.236,2.385])F.along([x,q],r,h,.044,.057,dark)
+  // 7月7日、乗車側から見える引戸の縦框と戸当たり。開口を横断しない。
+  const turn=Math.atan2(r[1]-q,r[0]-x)
+  const a=lerp([x,q],r,.042)
+  F.pole(...a,1.268,.093,2.508,0x202126)
+  F.pole(...a,2.535,.075,.026,0x353638)
+  for(const y of [.17,.76,1.225,1.92,2.362]){
+   F.fine(...a,y,.11,.113,.037,0x393a3a,turn)
+   F.fine(a[0]+.056,a[1]-.009,y,.058,.024,.025,0x131419,turn)
+  }
+  for(const y of [.215,1.173,1.29,2.319])F.along(a,r,y,.024,.019,0x36363a,true)
+  for(let j=1;j<20;j++){
+   const y=.152+j*.112
+   if(Math.abs(y-1.236)>.092)F.along(a,r,y,.007,.006,dark,true)
+  }
   F.pole(...r,1.26,.079,2.52,dark)
   F.stop([x,q],r,.058)
   for(let j=1;j<26;j++){
@@ -101,10 +115,23 @@ function waiting(S,F,cones,light){
    const [u,v]=lerp(a,b,j/count),key=u.toFixed(2)+' '+v.toFixed(2)
    if(posts.has(key))continue
    posts.add(key)
-   F.pole(u,v,.032,.351,.043,dark);F.pole(u,v,.472,.044,.846,dark)
-   F.pole(u,v,.883,.079,.124,dark);F.shade(u,v,.33,.33)
+   F.pole(u,v,.026,.351,.032,dark)
+   F.pole(u,v,.053,.283,.024,0x303239)
+   F.pole(u,v,.444,.044,.758,dark)
+   F.pole(u,v,.877,.079,.114,dark)
+   F.pole(u,v,.938,.073,.009,0x9fa6b4);F.shade(u,v,.33,.33)
+   const heading=Math.atan2(b[1]-a[1],b[0]-a[0])
+   F.fine(u,v,.866,.103,.044,.075,0x35363e,heading)
   }
-  F.along(a,b,.863,.014,.056,tone)
+  // ベルトごとの小さなたわみ。衝突線は従来の一本を残す。
+  for(let j=0;j<count;j++){
+   const [x,q]=lerp(a,b,(j+.5)/count),m=at(x,q,.839)
+   for(const k of [j,j+1]){
+    const u=at(...lerp(a,b,k/count),.867)
+    const dx=m.x-u.x,dz=m.z-u.z,heading=Math.atan2(dx,dz)
+    S.bar((m.x+u.x)*.5,.853,(m.z+u.z)*.5,.014,.056,Math.hypot(dx,dz,.028),tone,heading,Math.atan2(.028,Math.hypot(dx,dz)))
+   }
+  }
   F.stop(a,b,.055)
  }
  // 駅裏の夜景。網と赤帯の間の赤いカラーコーンには横棒も白帯もない。
@@ -135,7 +162,7 @@ function waiting(S,F,cones,light){
  }
  cones(S,[[109.3,121],[109.3,123],[109.3,125],[109.3,127],[109.3,129]].map(p=>at(...p)),false,.009)
  cones(S,[[104.21,143],[104.21,146],[104.21,149],[104.21,152]].map(p=>at(...p)),true,.009)
- cones(S,[[102.18,160.7],[105.21,159.54],[107.54,157.99]].map(p=>at(...p)),true,.009)
+ cones(S,[[102.18,160.7],[105.41,159.79],[107.54,157.99]].map(p=>at(...p)),true,.009)
  F.fine(109.29,127.96,.398,.502,.011,.354,0xf0eeee,Math.PI/2)
  for(const v of [127.759,128.161]){
   F.fine(109.29,v,.59,.011,.008,.103,0xededeb)
@@ -155,13 +182,42 @@ function tents(S,F,light){
   const w=width/2,peak=at(x,q,3.071),corners=[[x-w,q-w],[x+w,q-w],[x+w,q+w],[x-w,q+w]]
   for(let i=0;i<4;i++){
    const p=corners[i],t=corners[(i+1)%4]
-   F.box(...p,1.123,.047,.047,2.22,0xe8e8e2)
-   F.pole(...p,.079,.287,.139,0x373a42);F.shade(...p,.29,.29)
-   F.stop(p,p,.133)
-   F.along(p,t,2.148,.038,.182,tone)
-   S.wire.bar(at(...p,2.201),peak,.03,steel)
-   const sag=j=>at(...lerp(p,t,j/8),2.246-.036*Math.sin(Math.PI*j/8))
-   for(let j=0;j<8;j++)tri(peak,sag(j),sag(j+1),tone)
+   // 駅側から見える二段の脚、黒い重しとその外縁。隣の脚の間隔はそのまま保つ。
+   F.box(...p,.603,.04,.04,1.166,0xc7ccd0)
+   F.box(...p,1.706,.049,.049,1.078,0xe8e8e2)
+   F.fine(...p,1.165,.066,.066,.064,0xaeb3ba)
+   F.fine(...p,2.058,.081,.081,.117,0xd4d6da)
+   F.pole(...p,.066,.285,.112,0x363944)
+   F.pole(...p,.137,.263,.03,0x262833)
+   F.pole(...p,.175,.121,.05,0x383b44)
+   F.shade(...p,.29,.29);F.stop(p,p,.133)
+   S.wire.bar(at(...p,2.201),at(x,q,3.021),.03,steel)
+   // 頂点から軒へ緩む青幕。四隅では隣の面と同じ座標を使い、裾までつなぐ。
+   const edge=(j,r)=>{
+    const f=j/12,[u,v]=lerp(p,t,f),wave=Math.sin(Math.PI*f)
+    const fold=wave*(.017*Math.sin(6*Math.PI*f)+.009*Math.sin(14*Math.PI*f))
+    const y=3.071-.825*r-r*wave*(.04+.103*(1-r))+fold*r
+    return at(x+(u-x)*r,q+(v-q)*r,y)
+   }
+   const hem=j=>{
+    const v=edge(j,1)
+    v.y=2.051-.029*Math.sin(j*Math.PI/12)+.006*Math.sin(j*Math.PI/2)
+    return v
+   }
+   const tape=new T.Color(tone).multiplyScalar(.76).getHex()
+   for(let j=0;j<12;j++){
+    let a=edge(j,.35),b=edge(j+1,.35)
+    tri(peak,b,a,tone)
+    for(const r of [.69,.93,1]){
+     const m=edge(j,r),n=edge(j+1,r)
+     tri(a,b,n,tone);tri(a,n,m,tone)
+     a=m;b=n
+    }
+    const c=hem(j),d=hem(j+1)
+    tri(a,b,d,tone);tri(a,d,c,tone)
+    S.wire.bar(c,d,.012,tape)
+   }
+   S.wire.bar(edge(0,1),peak,.015,tape)
    for(let j=0;j<3;j++)for(const k of [0,1])
     S.wire.bar(at(...lerp(p,t,j/3),2.02+.18*k),at(...lerp(p,t,(j+1)/3),2.2-.18*k),.016,steel)
   }

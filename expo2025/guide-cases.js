@@ -1,3 +1,4 @@
+import {printCoverage} from './fine-pattern.js'
 import {fixedPrint} from './static-memory.js'
 // 主催番号は暫定。資料85照合.tsv参照。表示面は共通処理から渡す。
 import * as T from './lib/three.module.min.js'
@@ -49,7 +50,12 @@ function stampMaterial(light){
   const mark=new T.CanvasTexture(stamp)
   mark.anisotropy=4
   fixedPrint(mark)
-  return light.material(10,mark,[1.61,1.58,1.79])
+  const print=printCoverage(light.material(10,mark,[1.61,1.58,1.79]),true)
+  // 印刷と筐体の間隔は2mm。位置や傾きは変えず深度の丸めだけを補う。
+  print.polygonOffset=true
+  print.polygonOffsetUnits=-1
+  print.polygonOffsetFactor=0
+  return print
 }
 function housing(width,depth,height){
   const pos=[],col=[],norm=[],idx=[]

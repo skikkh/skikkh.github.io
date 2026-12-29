@@ -1,10 +1,13 @@
 import * as T from './lib/three.module.min.js'
 import {front,southCut,southRim,southQuay} from './south-quay.js'
 
-// PLATEAU 2025 オルソ6図郭。北東は橋の下の水際が読めないため、橋幅内だけ旧取付線を残す。
-export const coast=[[-965,-338],[-503,-1032],[678,-1032],[1356,-905],[1359,-926.66],[1404,-918.11],
- // 北東角は 513573 DEM の (1489.40,-879.44)、(1498.35,-872.09) から東端まで斜めに落ちる。
+// PLATEAU万博の画像範囲は外周の一部で終わる。元のUVと海岸形状を別に保つ。
+// 国土地理院最適化ベクトルタイルの海岸線、地理院タイル（全国最新写真）を加工。
+// 513573 DEMの北東角 (1489.40,-879.44)、(1498.35,-872.09) を結ぶ延長線上で接続。
+const photoExtent=[[-965,-338],[-503,-1032],[678,-1032],[1356,-905],[1364,-903.25],[1396,-897.24],
  [1404,-896],[1490,-878.96],[1510,-862.57],[1510,-9],[976,645],[850,794],[784,739],[-413,640],[-587,324]]
+const northTip=[-376.57,-1232.26],northToe=[-371.16,-1231.28],eastTip=[1928.45,-521.98]
+export const coast=[...photoExtent.slice(0,2),northTip,northToe,...photoExtent.slice(2,9),eastTip,...photoExtent.slice(9)]
 // 大阪市PLATEAUの会期中のオルソと協会の環境影響評価・事後調査報告書 p.70 図1の⑦。
 // 外周道路の西の水たまり。水際は撮影時の状態。南側の「つながりの海」との間には堤を残す。
 const westPool=[
@@ -222,8 +225,93 @@ function arenaBank(shape,scene,light){
  mesh.name='アリーナ西側の斜面、管理路と護岸'
  scene.add(mesh)
 }
+// 基図を引き延ばさず、元の三辺の外だけに新しい地面を切り出す。
+// 色の境目は同一平面を分割する。透過テクスチャ、影用の平面、追加の描画処理は不要。
+function islandEnds(scene,light){
+ const pos=[],rgb=[],indices=[]
+ const tint=new Map()
+ function emit(poly,col){
+  if(poly.length<3)return
+  let k=tint.get(col)
+  if(!k){k=[(col>>16)/255,((col>>8)&255)/255,(col&255)/255];tint.set(col,k)}
+  const i=pos.length/3
+  for(const [x,z] of poly){pos.push(x,0,z);rgb.push(...k)}
+  for(let j=1;j+1<poly.length;j++){
+   const [a,b]=poly[0],[x,z]=poly[j],[u,v]=poly[j+1],t=(x-a)*(v-b)-(z-b)*(u-a)
+   if(Math.abs(t)>1e-7)indices.push(i,i+j+(t>0?1:0),i+j+(t>0?0:1))
+  }
+ }
+ // 半平面で分けるたびに切断点を両側で共有。分割線上のゼロ面積の三角形は捨てる。
+ function split(poly,dist){
+  const lo=[],hi=[]
+  for(let i=0;i<poly.length;i++){
+   const a=poly[i],b=poly[(i+1)%poly.length],p=dist(...a),q=dist(...b)
+   if(p<=0)lo.push(a)
+   if(p>=0)hi.push(a)
+   if(p*q<0){
+    const t=p/(p-q),c=[a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])]
+    lo.push(c);hi.push(c)
+   }
+  }
+  return [lo,hi]
+ }
+ function bands(poly,d,rows){
+  let rest=poly
+  for(const [end,style] of rows){
+   if(rest.length<3)break
+   const [next,remain]=split(rest,(x,z)=>d(x,z)-end)
+   if(next.length>=3){
+    if(typeof style==='number')emit(next,style)
+    else style(next)
+   }
+   rest=remain
+  }
+ }
+ // 北港処分地。岸の平場、法面、管理道と整地の境を南端で既成面に接続する。
+ const nx=(x,z)=>x+.189*(z+1231),nz=(x,z)=>z+1231.28-(x+371.16)*.18936
+ const fieldCuts=[
+  [-420,0x908d81],[-411,0x666769],[-334,0xb0ab9e],[-313,0x898a73],[-309,0x63696c],
+  [-220,0x969284],[-212,0x707173],[-72,0x989487],[-66,0x777774],[10,0x958f80],
+  [102,0x72805b],[112,0x787777],[323,0x958c79],[600,0xa19783],[900,0x928878]]
+ const field=poly=>bands(poly,nx,fieldCuts)
+ bands([photoExtent[1],northTip,northToe,photoExtent[2]],nz,[
+  [5,0xa09c92],[10,0x7e837c],[22,0x938f7f],[28,0x8a8d78],[34,0x696b68],[36,0x939287],
+  [49,0x788060],[63,0x908c79],[280,field]].map(([t,f])=>[t,f===field?f:poly=>bands(poly,nx,fieldCuts.map(([u])=>[u,f]))]))
+ const bank=edging([{points:[[-369.94,-1231.1],[-352.96,-1319.14],[236.94,-1207.04]],width:2.54,bottom:-2.44,top:.68}])
+ const breakwater=new T.Mesh(bank,light.material(5,null,[.58,.57,.54]))
+ breakwater.name='夢洲北岸の離岸部と細い防波堤'
+ scene.add(breakwater)
+ // 東端。海側に平行な荷捌き帯、走行帯と積置帯、横断レーン。
+ const length=Math.hypot(1078.45,1315.98),sn=1078.45/length,cs=1315.98/length
+ const along=(x,z)=>length+(x-eastTip[0])*sn-(z-eastTip[1])*cs
+ const apron=(x,z)=>-(x-eastTip[0])*cs-(z-eastTip[1])*sn
+ const cut=(fill,curb)=>[
+  [1129,fill],[1130,curb],[1164,0x67696a],[1165,curb],[1337,fill],[1338,curb],
+  [1377,0x6b6c6a],[1378,curb],[1493,fill],[1494,curb],[1511,0x686a69],
+  [1512,curb],[1652,fill],[1653,curb],[1686,0x6c6c69],[1800,0x84847e]]
+ const pipe=(fill,curb)=>poly=>bands(poly,along,cut(fill,curb))
+ const yard=pipe(0x767875,0x98978a)
+ bands([photoExtent[8],eastTip,photoExtent[9]],apron,[
+  [5.2,0x898985],[7.2,0x646662],[35.7,0x929189],[37.5,0x63635f],[43,0x878680],
+  [44,0x98968d],[64.4,yard],[73,0x636566],[74,0xaa9d83],[94.7,yard],[103,0x646767],
+  [104,0x9e9482],[125.4,yard],[134,0x686968],[134.9,0x999991],[155.6,yard],
+  [164.4,0x636566],[165.3,0x9e9482],[186.3,yard],[195,0x616264],[195.8,0xaaa088],
+  [216.5,yard],[225,0x65686a],[226,0x9e9482],[247.1,yard],[256,0x66676a],
+  [256.8,0xa09381],[277.8,yard],[282,0x717475],[319,0x8a8882],[328,0x77766f],
+  [367,yard],[397,0x898880],[446,pipe(0x777976,0x9e9d8b)],[468,0x777777],
+  [491,0x61666a],[497,0x82817b],[520,0x697360],[580,0x8a897f]].map(([t,f])=>[t,typeof f==='function'?f:poly=>bands(poly,along,cut().map(([u])=>[u,f]))]))
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))
+ g.setIndex(indices);g.computeVertexNormals()
+ const end=new T.Mesh(g,light.material(5,null,[1,1,1],true))
+ end.name='夢洲北端の管理地と東埠頭の断面'
+ scene.add(end)
+}
+
 export function shoreline(scene,light){
- const shape=new T.Shape(path(coast))
+ const shape=new T.Shape(path(photoExtent))
+ islandEnds(scene,light)
  arenaBank(shape,scene,light)
  for(const line of [baseCut,westPool,...crown])shape.holes.push(new T.Path(path(line)))
  const slab=new T.Mesh(new T.ShapeGeometry(crown.map(line=>new T.Shape(path(line)))),light.material(5,null,[.793,.786,.743]))

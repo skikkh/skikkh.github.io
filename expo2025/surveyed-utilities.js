@@ -174,6 +174,48 @@ function removeHull(meshes) {
 export function surveyedUtilities(scene,light,byGroup){
   const items=new Map(),mat=light.material(5,null,[1,1,1],true)
   let tower=false,south=false,hall=false
+  // 第2便の外殻に対応する折板と設備を一度だけ組む。近景でも同じ実測部材を使う。
+  const ridges=new Set(),railings=new Set()
+  let stack=null
+  if(byGroup['36']?.lo.some(m=>m.userData.label==='2-sky-3')){
+    const checked=new Set([98,100,104,155,186,188,189,190,197,202,204,209,221,231,235,237,239,247,250,261,284])
+    const rails=new Set([233,236,240,245])
+    for(const [key,rows] of Object.entries(utilityParts)){
+      const shared=[]
+      for(const row of rows){
+        const i=row[0]
+        if(checked.has(i)){
+          const roof=row[1].filter(p=>p[0]===3)
+          if(roof.length){shared.push(...roof);ridges.add(i)}
+        }
+        if(key==='64'&&rails.has(i)){shared.push(...row[1]);railings.add(i)}
+        if(key==='64'&&i===232){
+          // 六角の仮外殻。下面4面と側面・上面16面を座標で見分け、全て一致する時だけ外す。
+          const remove=[]
+          for(const m of byGroup[key].lo){
+            if(m.userData.label&&m.userData.label!=='2-2-0')continue
+            const g=m.geometry,p=g.attributes.position,ix=g.index.array
+            const ok=j=>Math.abs(Math.hypot(p.getX(j)-638.542,p.getZ(j)-538.211)-1.907)<.011&&
+              Math.min(Math.abs(p.getY(j)+.026),Math.abs(p.getY(j)-8.211))<.006
+            for(let j=0;j<ix.length;j+=3){
+              if(ix[j]!==ix[j+1]&&ok(ix[j])&&ok(ix[j+1])&&ok(ix[j+2]))remove.push([ix,j,!!m.userData.label])
+            }
+          }
+          if(remove.length===20&&remove.filter(x=>x[2]).length===16){
+            stack=build(row[1],mat,i)
+            for(const [ix,j]of remove)ix[j+1]=ix[j+2]=ix[j]
+            stack.visible=true
+            scene.add(stack)
+          }
+        }
+      }
+      if(shared.length){
+        const top=build(shared,mat,'屋根 '+key)
+        top.visible=true
+        scene.add(top)
+      }
+    }
+  }
   return {
     install(key,meshes){
       const data=utilityParts[key]
@@ -188,7 +230,12 @@ export function surveyedUtilities(scene,light,byGroup){
       for(const row of data){
         const i=row[0]
         if(key==='24'&&(i===149||i===151))continue
+        if(railings.has(i)||(i===232&&stack))continue
         let parts=i===224?null:row[1]
+        if(ridges.has(i)){
+          parts=parts.filter(p=>p[0]!==3)
+          if(!parts.length)continue
+        }
         // 東案内所の窓・入口・文字はservice-info-east.js。ここには帯と屋根だけを残す。
         if(i===99)parts=parts.filter(q=>q.slice(2,q[0]?6:4).every(p=>p[1]>4.2))
         const obj=i===224?hallCounter(light,mat):build(parts,i===102?eastLowLight(light):i===101?northSteel(light):i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
@@ -199,6 +246,7 @@ export function surveyedUtilities(scene,light,byGroup){
       items.set(key,list)
     },
     update(p){
+      if(stack)stack.visible=!byGroup['64'].hi||tower
       for(const [key,list] of items)for(const [id,obj]of list){
         // 東の水辺棟は鏡面館と同一区画。携帯の反射六面を撮り終わるまで
         // 低精細の外壁から窓枠や吊り箱だけが突き出さないよう本体に追従。

@@ -93,10 +93,24 @@ function marble(light){
     vec3 soft=vec3(.384,.327,.291)*(.68+.32*pale);
     vec3 day=base*((light*(.79+.29*pale)+soft)*resinLight+key*direct*(.57+.43*cavity));
     day+=vec3(.08,.076,.070)*direct*pow(nh,18.);
-    // 低い投光器と足首の近接で光が飽和しないよう軸の上側へ配光を寄せる。
-    float beam=(.47+.5*smoothstep(1.13,2.65,P.y))*mix(U.y,sqrt(max(0.,U.y)),.24);
-    vec3 lit=min(result*.39,vec3(.299,.26,.228))*resinLight;
-    lit+=base*(vec3(.225,.171,.136)*resinLight+vec3(1.28,.993,.674)*beam*(.72+.28*cavity));
+    // 側庭は頭上の分岐した灯具、前庭は柵の下の4灯。U.y にはそれぞれの遮蔽を含む入射の強さが入る。
+    // 側庭の三像は Z=-4 m 付近、前庭の群像は Z=-22.4 m 付近。前庭だけに足元の減光を適用。
+    float courtyard=step(-13.,P.z);
+    float incident=clamp(U.y,0.,1.);
+    float frontBeam=(.47+.5*smoothstep(1.13,2.65,P.y))*mix(incident,sqrt(incident),.24);
+    float tallBeam=incident*(1.1+.22*smoothstep(.84,2.54,P.y));
+    // 幕の反射と白い床からの回り込みを分ける。手指、羽根の間は自己遮蔽を保つ。
+    float fill=.82+.18*sat(.5-.5*n.y);
+    vec3 lamps=mix(vec3(1.065,.947,.744)*frontBeam,vec3(1.67,1.53,1.208)*tallBeam,courtyard);
+    vec3 stray=mix(vec3(.227,.19,.159),vec3(.326,.307,.264)*fill,courtyard);
+    vec3 lit=min(result*.31,vec3(.206,.194,.179))*resinLight;
+    lit+=base*(stray*resinLight+lamps*(.67+.33*cavity));
+    // 保持する陰影を日中から独立させ、近くから見た手・頬で赤の飽和を抑える。
+    float peak=max(lit.r,max(lit.g,lit.b));
+    // 側庭は高い位置の羽根、手の上面だけを緩やかに抑える。幕側の頬の陰と前庭の照明は変えない。
+    float knee=mix(.82,.61,courtyard);
+    float bright=max(0.,peak-knee);
+    lit*=(1.-bright*bright/((mix(.34,.415,courtyard)+bright)*max(peak,knee)));
     result=mix(day,lit,power)*(1.+fine*.032)+vec3(.064,.07,.076)*rim*cavity;
   }
 `+ma.fragmentShader.slice(end)
@@ -320,3 +334,6 @@ export function plinthBlock(x,z){
   const u=x-229.48,v=z+22.4
   return Math.abs(-.487*u-.8734*v)<1.698&&Math.abs(.8734*u-.487*v+.209)<1.519
 }
+
+// 南東側の屋外三像にも前庭と同じ展開、樹脂の陰影を用いる。
+export {figures as castFigures,marble as castMaterial}

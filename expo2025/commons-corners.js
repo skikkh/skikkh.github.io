@@ -1,4 +1,5 @@
 // 045 COMMONS-C、Daichi18/19、06OC95883B/C。外壁は金属調の窯業系サイディング。
+import {commonsCRest,commonsCRestBlocked} from './commons-c-rest.js'
 import * as T from './lib/three.module.min.js'
 export function commonsCorners(meshes,light,scene){
  const source=meshes.find(o=>o.userData.label===(scene?'2-1-0':'3-37-2'))
@@ -168,6 +169,8 @@ export function commonsCorners(meshes,light,scene){
    J.push(j,j+1,j+2,j,j+2,j+3)
   }
  }
+ ax=W
+ commonsCRest((pts,paint)=>face(pts.map(q0=>q(...q0)),paint))
  const geo=new T.BufferGeometry()
  for(const [name,list,n]of [['position',P,3],['color',C,3],['uv',U,2]])geo.setAttribute(name,new T.Float32BufferAttribute(list,n))
  geo.setIndex(J)
@@ -246,6 +249,7 @@ export function commonsCorners(meshes,light,scene){
  if(scene)scene.add(out)
 }
 export function commonsSideBlocked(x,z){
+ if(commonsCRestBlocked(x,z))return true
  if(x< -160.75||x> -102.45||z< -105.6||z> -65.92)return false
  const d=(z+105.13)*.99656-(x+157.363)*.08285,u=(z+105.13)*.08285+(x+157.363)*.99656
  if(d>-.1&&d<34.38&&(Math.abs(u)<.286||Math.abs(u-54.697+.00249*d)<.264))return true

@@ -1,6 +1,118 @@
 // 台帳085。列の入口の赤い壁と外側の折返しの間。側面と鼻先は元の形状を残す。
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
+
+// S15。859-3/4、860-0/4、876-2。元の面の区分で塗装と銀縁を分ける。
+// 区画36の各連結面を分類。0は元のまま、1は塗装、2は銀縁、3は無彩色の手すり・斜路と遠景の開口。
+// 4は回廊と頂点を共有する外壁、5は赤と灰色の境、6は東棟屋根。
+const omanRed=[.827,.199,.25]
+const omanKeep=[
+ 9650,9651,9654,9655,9676,9677,9682,9687,9706,9707,9759,9760,9800,9801,9879,9880,
+ 9900,9903,9930,9931,10013,10014,10024,10025,10035,10036,10074,10075,10116,10117,10122,10123,
+ 10169,10170,10372,10375,10378,10379,10452,10457,10516,10517,10525,10530,10542,10543,10562,10563,
+ 10581,10582,10604,10605,10635,10636,10703,10704,10735,10738,10750,10751,10756,10757,10869,10874,
+ 10890,10891,10929,10930,10958,10959,11065,11066,11085,11090
+]
+const omanMixed=[
+ 9678,9679,9784,9785,9837,9838,9915,9916,10106,10107,10157,10158,10167,10168,10364,10365,
+ 10448,10449,10558,10559,10625,10626,10629,10630,10691,10692,10760,10761,10840,10841,11003,11008,
+ 11020,11021,11077,11078
+]
+const omanRims=[9519,9528,9934,9941,10366,10367,10631,10632,10731,10732,10828,10829,10884,10885,10931,10934,10937,10938]
+const omanReturns=[9656,9671,9977,10002]
+
+// 近遠ともこの2枚の材質インスタンスだけに適用。共通照明、隣館、開口を作る索引はそのまま。
+export function omanExteriorFinish(meshes,near){
+ const label=near?'3-67-0':'2-3-0'
+ const base=meshes.find(m=>m.userData.group===67&&m.userData.label===label)
+ if(!base)return
+ const {geometry:g,material:mat}=base
+ const {position:p,venue:v}=g.attributes,I=g.index.array
+ if(g.attributes.omanFinish||!v||!mat?.defines?.FACADES||
+    I.length!==(near?20165:1427)*3||p.count!==(near?27985:2083))return
+ const start=near?8683:749,end=near?11155:1331
+ const kind=new Uint8Array(end-start)
+ const mark=(k,ranges)=>{
+  for(let j=0;j<ranges.length;j+=2)kind.fill(k,ranges[j]-start,ranges[j+1]+1-start)
+ }
+ if(near){
+  mark(3,[8683,9510])
+  mark(1,[9511,11140])
+  mark(0,omanKeep)
+  mark(2,omanRims)
+  mark(4,omanReturns)
+  mark(5,omanMixed)
+  mark(6,[10737,10738])
+ }else{
+  mark(1,[749,1183,1226,1330])
+  mark(0,[751,752,815,816])
+  mark(6,[1178,1179])
+  mark(2,[1200,1225])
+  mark(3,[1184,1199])
+  mark(5,[1064,1071])
+ }
+ const tag=new Uint8Array(p.count)
+ for(let i=start*3;i<end*3;i++){
+  const j=I[i]
+  if(v.getX(j)!==36||p.getX(j)<-176.4||p.getX(j)>-155||p.getZ(j)<-44.67||p.getZ(j)>29.06)return
+  tag[j]=kind[Math.floor(i/3)-start]
+ }
+ // 頂点の共有関係が変わっていたら、部分的には適用しない。
+ for(let i=start*3;i<end*3;i++)if(tag[I[i]]!==kind[Math.floor(i/3)-start])return
+ const sample='if(mapped)base=texture2D(tex,U).rgb;'
+ const lamp='fixtures=facadeLight(P,n,view,base,sampleGrit);'
+ const glass='base=mix(base,atmosphere(reflect(-view,n)),glass*.21);'
+ const lit='vec3 result=base*(light*occ+key*direct);'
+ const begin='void main(){'
+ if(![sample,glass,lit,lamp].every(s=>mat.fragmentShader.includes(s))||!mat.vertexShader.includes(begin))return
+ const surface=`
+   if(building==36.&&omanPart>.5){
+     float paint=omanPart<1.5?1.:0.;
+     if(omanPart==5.){
+       // 北側の曲面と段の付け根。隣り合う灰色の仕上げは残す。
+       paint=smoothstep(.085,.19,base.r-max(base.g,base.b));
+     }else if(omanPart==4.){
+       // 内装の回廊は d=-46.27 ～ -1.93。両端の外側だけを対象にする。
+       float d=dot(P.xz-vec2(-164.457184,16.687080),vec2(-.01381572,.99990456));
+       paint=(d< -46.29||d> -1.91)?1.:0.;
+     }else if(omanPart>1.5&&omanPart<2.5){
+       // 空を映す銀色の縁。照り返しの違いを残す。
+       base=mix(base,vec3(.70,.735,.77),.46);
+     }
+     if(paint>0.){
+       // 画像中の陰を弱める。面の向き、現時刻の直射と遮蔽は後段で計算。
+       float value=.875+.14*smoothstep(.09,.88,base.r);
+       base=mix(base,vec3(${omanRed.join(',')})*value,paint);
+     }
+   }`
+ // 859-4 と雨天時の銀縁。既存の反射計算を使い、昼の鉛直面だけ空の映り込みを強める。
+ const reflection=glass.replace('glass*.21','(building==36.&&omanPart==2.)?max(glass*.21,.50*(1.-abs(n.y))*(1.-max(night,after))):glass*.21')
+ // 025・027 の日なたと 030 の天面。遮蔽されると元の値に戻す。
+ const daylight=`
+  // 遠景の南面と東壁は頂点を共有する。位置と法線で南面だけを分ける。
+  if(building==36.&&(omanPart==6.||(omanPart==1.&&P.x> -162.5&&P.z>22.6&&abs(n.z)>.99))){
+    float sunlit=smoothstep(.05,.56,direct)*(1.-max(night,max(after,dusk)));
+    vec3 gain=omanPart==6.?vec3(.74,.78,.86):vec3(1.065,1.29,1.30);
+    base*=mix(vec3(1.),gain,sunlit);
+  }
+  `
+ const night=`
+        if(building==36.&&omanPart>1.5&&omanPart<3.5){
+          // 枠と同じ一般材の照り返し。壁用の赤い配光は回さない。
+          fixtures=base*incandescent*(.108+.258*peak((P.y-1.3)*.54));
+          // 南の銀縁の正面2面。斜めから見たときの暖色の反射を、壁の赤とは分ける。
+          if(omanPart==2.&&P.z>24.9&&abs(n.z)>.99){
+            float grazing=1.-smoothstep(.77,.97,abs(dot(view,n)));
+            fixtures+=base*incandescent*(.195+.35*grazing);
+          }
+        }else `
+ g.setAttribute('omanFinish',new T.BufferAttribute(tag,1))
+ mat.vertexShader='attribute float omanFinish; flat out float omanPart;\n'+mat.vertexShader.replace(begin,begin+'\n  omanPart=omanFinish;')
+ mat.fragmentShader='flat in float omanPart;\n'+mat.fragmentShader.replace(sample,sample+surface)
+   .replace(glass,reflection).replace(lit,daylight+lit).replace(lamp,night+lamp)
+ mat.needsUpdate=true
+}
+
 export function omanEnds(meshes,light){
  const base=meshes.find(m=>m.userData.label==='3-67-0')
  const name='S15 通路入口の透明庇'
@@ -72,7 +184,7 @@ export function omanEnds(meshes,light){
  geometry.setIndex(J);geometry.computeVertexNormals()
  geometry.addGroup(0,split,0)
  geometry.addGroup(split,J.length-split,1)
- const frame=light.material(0,null,[1,1,1],true,true,67)
+ const frame=light.material(0,null,[1,1,1],true)
  const pane=new T.ShaderMaterial({
   uniforms:light.uniforms,transparent:true,vertexShader:vert,side:T.DoubleSide,depthWrite:false,
   fragmentShader:varying+air+`
@@ -90,13 +202,14 @@ export function omanEnds(meshes,light){
  frame.addEventListener('dispose',()=>pane.dispose())
  const m=new T.Mesh(geometry,[frame,pane])
  m.userData.group=67;m.name=name
+ omanExteriorFinish(meshes,true)
  for(const j of drop)I[j+1]=I[j+2]=I[j]
  index.needsUpdate=true;meshes.push(m)
 }
 
 
 // S15。859-3とOman News Agencyの正面で確認した、手前の英字と一段奥のアラビア文字。
-// timber の同じ壁内にある縦書きと赤い下地は変更しない。
+// timber の同じ壁内にある縦書きは変更しない。
 export function omanName(ring,light){
  const m=ring.find(o=>o.userData.group===103)
  if(!m||m.geometry.index.count!==168627||ring.some(o=>o.name==='S15 赤い袖壁の金属文字'))return
@@ -148,4 +261,54 @@ export function omanName(ring,light){
  sign.name='S15 赤い袖壁の金属文字'
  for(const j of drop)I[j+1]=I[j+2]=I[j]
  index.needsUpdate=true;ring.push(sign)
+ omanNameWall(ring,light,index,p)
+}
+
+// 859-3と雨天の南正面。金属の字形を除いて連結した段の下地だけを取る。
+// 庭の西列と入口東の低壁は近遠共通の signs。黒い架台・金属文字・縦書きは除く。
+function omanNameWall(ring,light,index,p){
+ const faces=[15596,15600,15616,15637,15640,15677,16774,16920,16923,16928,16932,16933,
+  16969,16975,16977,17043,17045,17324,17326,17327,17905,17906,17911,17930,17933,17952,17957,17986,17994,17999]
+ const west=[21698,22017,28482,28713,28854,28969,39202,39261,43842,43959,46542,46581,48120,48199]
+ const east=ring.find(m=>m.userData.group===102&&m.userData.label==='signs')?.geometry
+ const position=[],tri=[],parts=[]
+ // 同じ材質へまとめる。区画ごとに座標・頂点数を照合し、確認できた元面だけを後で外す。
+ function collect(idx,pos,ranges,vertices,minX,maxX,minZ,maxZ,maxY){
+  const I=idx.array,verts=new Map(),points=[],indices=[],offset=position.length/3
+  for(let r=0;r<ranges.length;r+=2)for(let k=3*ranges[r];k<3*(ranges[r+1]+1);k++){
+   const i=I[k]
+   if(!verts.has(i)){
+    const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i)
+    if(!(x>=minX&&x<=maxX&&y>=-.01&&y<=maxY&&z>=minZ&&z<=maxZ))return
+    verts.set(i,offset+verts.size);points.push(x,y,z)
+   }
+   indices.push(verts.get(i))
+  }
+  if(verts.size!==vertices)return
+  position.push(...points);tri.push(...indices);parts.push([idx,ranges])
+ }
+ collect(index,p,faces,632,-174.18,-169.17,33.95,35.25,3.44)
+ collect(index,p,west,1257,-177.66,-171.50,-41.69,32.28,4.65)
+ const eastStart=position.length
+ if(east?.index?.count===10415*3)collect(east.index,east.attributes.position,[124,135],24,-156.91,-156.40,26.85,29.89,.68)
+ if(!tri.length)return
+ const g=new T.BufferGeometry()
+ g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+ g.setAttribute('venue',new T.Uint8BufferAttribute(new Uint8Array(position.length/3).fill(36),1))
+ g.setIndex(tri)
+ // 859-4・876-2。入口東の低壁は主壁より暗い。全壁を一度に描き、低壁の24頂点だけ色を落とす。
+ const hasEast=position.length>eastStart
+ if(hasEast){
+  const color=new Uint8Array(position.length).fill(255)
+  for(let i=eastStart;i<color.length;i+=3){color[i]=206;color[i+2]=223}
+  g.setAttribute('color',new T.BufferAttribute(color,3,true))
+ }
+ const wall=new T.Mesh(g,light.material(0,null,omanRed,hasEast,true,67))
+ wall.name='S15 館名の二段の赤い袖壁'
+ for(const [idx,ranges] of parts){
+  const I=idx.array
+  for(let r=0;r<ranges.length;r+=2)for(let j=3*ranges[r];j<3*(ranges[r+1]+1);j+=3)I[j+1]=I[j+2]=I[j]
+  idx.needsUpdate=true
+ }
+ ring.push(wall)
 }

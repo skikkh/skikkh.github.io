@@ -104,6 +104,45 @@ export function schoolBed(cells,key){
 
 // 440-4と441-2で確認できる石帯。点群で草・園路を外した区間だけを立体化。
 // 通路側の法線に沿う2層の見え方を近似。個々の石の個数、割れ目、埋設深さは未確定。
+// Mori-77/84 の倒木前。06OC95884C の明度変化と15cmの段差が連続する区間のみ。
+// 線は2列の境、+X・+Z側が園路。石の割り付け・色・欠け方は実写に基づく近似。
+function moriInsideStones(p,rgb,ix){
+ const line=[[-40.29,-2.60],[-40.34,-2.40],[-40.46,-2.20],[-40.58,-2],[-40.7,-1.8],
+  [-40.81,-1.6],[-40.94,-1.4],[-41.06,-1.2],[-41.15,-1],[-41.23,-.8],
+  [-41.29,-.6],[-41.36,-.4],[-41.46,-.2],[-41.55,0],[-41.65,.2],[-41.72,.4],[-41.78,.6]]
+ let state=95884
+ const next=()=>((state=Math.imul(1664525,state)+1013904223>>>0)/4294967296)
+ const arc=[0]
+ for(let i=1;i<line.length;i++)arc[i]=arc[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][1]-line[i-1][1])
+ for(let row=0;row<2;row++){
+  const end=arc[arc.length-1]-(row?.03:0)
+  for(let start=row?.063:0,k=1;start<end;){
+   const w=end-start<.31?end-start:.157+.108*next(),s=start+w*.5
+   start+=w
+   while(k<arc.length-1&&arc[k]<s)k++
+   const [x,z]=line[k-1],[x1,z1]=line[k],l=arc[k]-arc[k-1]
+   const tx=(x1-x)/l,tz=(z1-z)/l,a=s-arc[k-1]
+   const b=(row?-.082:.074)+.027*(next()-.5)
+   const root=p.length/3,spin=next()*.83,thick=.076+.024*next()
+   const top=(row?.126:.058)+.049*next(),color=.43+.24*next()
+   const tilt=(next()-.5)*.048
+   // 平らな底は園路下に埋める。肩と頂の輪の大きさを分け、通路へ低く傾ける。
+   for(let j=0;j<3;j++)for(let i=0;i<7;i++){
+    const phi=spin+i*(2*Math.PI/7)+.14*next()
+    const r=(j===0?.82:j===1?1:.58+.21*next())*(.9+.17*next())
+    const u=.555*w*r*Math.cos(phi),v=thick*r*Math.sin(phi)
+    const y=j===0?-.018:top*(j===1?.48+.13*next():.92+.08*next())+tilt*u/w-.16*v
+    p.push(x+tx*(a+u)+tz*(b+v),y,z+tz*(a+u)-tx*(b+v))
+    const q=color*(j===0?.43:j===1?.82:1)
+    rgb.push(.985*q,q,1.035*q)
+    const m=root+j*7+i,n=root+j*7+(i+1)%7
+    if(j)ix.push(m-7,n-7,m,n-7,n,m)
+    if(j===2&&i>0&&i<6)ix.push(root+14,m,n)
+   }
+  }
+ }
+}
+
 export function schoolStones(T,scene,light){
  const p=[],rgb=[],ix=[]
  let seed=95980
@@ -136,6 +175,7 @@ export function schoolStones(T,scene,light){
    }
   }
  }
+ moriInsideStones(p,rgb,ix)
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))

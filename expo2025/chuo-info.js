@@ -149,10 +149,14 @@ export function boards(root,middle,upper,id){
 }
 
 // 車両部資料27頁の黒地の駅名と白地の路線図。車内用の文字は同じ1面を全車で共用する。
+// 夢洲の入線時に車体の基準線を切り替えても、降車が済むまでは到着列車の行先を保つ。
+function displaySide(s){
+ return s.returned&&!s.station&&(s.phase==='stop'||s.phase==='opening'||s.phase==='arrived')?1:s.side
+}
 export function cabinLCD(mesh,route){
  const show=live(mesh,2,(rect,text,t,s,mode,p)=>{
    const moving=s.phase==='run',incoming=moving&&s.elapsed>duration-24
-   const i=moving?1-s.station:s.station,stop=i?cosmo:yume,term=s.side>0?yume:gakken
+   const i=moving?1-s.station:s.station,stop=i?cosmo:yume,term=displaySide(s)>0?yume:gakken
    const foreign=Math.floor(t/4)%2
    const title=moving?(incoming?'まもなく':'次 は'):'ただいま'
    if(route){
@@ -190,7 +194,7 @@ export function destination(mesh,nose){
  let previous=null,changed=-1
  const w=nose?512:640,h=nose?186:160
  const show=live(mesh,18,(rect,text,t,s)=>{
-   const terminal=s.side===1?yume:gakken
+   const terminal=displaySide(s)===1?yume:gakken
    const face=nose||Math.floor(t/4)%2===0,fore='#f3f7ff'
    rect(0,0,w,h,'#05080b')
    if(face){
@@ -205,9 +209,10 @@ export function destination(mesh,nose){
    if(u>0)rect(0,h*(1-u),w,h*u,'#05080b')
  })
  function update(t,s){
-   if(previous!=null&&previous!==s.side)changed=t
-   previous=s.side
-   show(t-changed<.2?t:Math.max(changed+.21,Math.floor(t/4)*4),s,s.side)
+   const side=displaySide(s)
+   if(previous!=null&&previous!==side)changed=t
+   previous=side
+   show(t-changed<.2?t:Math.max(changed+.21,Math.floor(t/4)*4),s,side)
  }
  update(0,{side:-1})
  return update

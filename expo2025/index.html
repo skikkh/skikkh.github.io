@@ -16,7 +16,7 @@
   <meta name="twitter:image:alt" content="大阪湾に面した大屋根リングとパビリオンを上空から見た万博会場の3D風景">
   <meta property="og:image:alt" content="大阪湾に面した大屋根リングとパビリオンを上空から見た万博会場の3D風景">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
-  <meta name="expo-edition" content="228">
+  <meta name="expo-edition" content="229">
   <script>
     // 通常の入口だけ新しい公開回を照合する。版の確認ができなくても起動を止めない。
     (()=>{
@@ -91,8 +91,8 @@
   </style>
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg?v=76c77d82e8" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=826b17daca">
-  <link rel="modulepreload" href="./visit.min.js?v=3f6c66ef80">
+  <link rel="stylesheet" href="./style.css?v=848ab51483">
+  <link rel="modulepreload" href="./visit.min.js?v=a770ea0973">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -126,7 +126,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=3f6c66ef80')
+      const updated=classic.getAttribute('href').endsWith('?v=a770ea0973')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -177,9 +177,9 @@
         finally{clearTimeout(timer)}
         if(document.getElementById('tourLinks').timedOut)return
       }
-      const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=15a0e035c4":[90099,142129],"model/optics.bin?v=5fa9ffdc37":[142129,158513],"model/signature-course.dat?v=6d14f57da1":[158513,208006],"model/facades.dat?v=4307963e1e":[208006,214491],"model/osaka.dat?v=1977714a32":[214491,263675],"model/ntt.dat?v=3d496edc58":[263675,316683],"model/mercury.dat?v=8949883979":[316683,576375],"model/score.json?v=18e1bafff3":[576375,618919],"model/east-plaza.dat?v=4202f6a4f1":[618919,760933],"model/bases.json?v=16541756b6":[760933,776495],"model/rootbed.dat?v=a93d77fd5f":[776495,921867],"model/greenwall.dat?v=122c349f20":[921867,935766],"model/america.dat?v=b94c4d592d":[935766,943930],"model/sills.json?v=7a4a9c0fe2":[943930,952300],"model/jasmine.json?v=eb3742b37b":[952300,958816],"model/orbs.json?v=3c6d9a9bee":[958816,963298],"model/korea.dat?v=2c14d439d0":[963298,1122216],"model/tides.json?v=41032a4830":[1122216,1124567],"model/terrace.json?v=7225cd7eb8":[1124567,1127457],"model/escalier.json?v=1d64a8a999":[1127457,1152403],"model/iris.json?v=c3f16c9911":[1152403,1169060],"model/silver.dat?v=30f3d0fffe":[1169060,1249949],"model/fixtures.json?v=8aa1272c30":[1249949,1375688],"model/radiosity.dat?v=fec70154a3":[1375688,1437319],"model/basins.json?v=65846e2dca":[1437319,1443878],"model/letters.json?v=60009af2a3":[1443878,1817325],"model/grove.json?v=844e95bde7":[1817325,2421931],"model/detail.json?v=f5ca9cd095":[2421931,2689002]}
+      const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=6d5bfa5536":[90099,142192],"model/optics.bin?v=5fa9ffdc37":[142192,158576],"model/signature-course.dat?v=6d14f57da1":[158576,208069],"model/facades.dat?v=3beb1c3b1f":[208069,215449],"model/osaka.dat?v=1977714a32":[215449,264633],"model/ntt.dat?v=3d496edc58":[264633,317641],"model/mercury.dat?v=8949883979":[317641,577333],"model/score.json?v=18e1bafff3":[577333,619877],"model/east-plaza.dat?v=4202f6a4f1":[619877,761891],"model/bases.json?v=16541756b6":[761891,777453],"model/rootbed.dat?v=a93d77fd5f":[777453,922825],"model/greenwall.dat?v=122c349f20":[922825,936724],"model/america.dat?v=b94c4d592d":[936724,944888],"model/sills.json?v=7a4a9c0fe2":[944888,953258],"model/jasmine.json?v=eb3742b37b":[953258,959774],"model/orbs.json?v=3c6d9a9bee":[959774,964256],"model/korea.dat?v=2c14d439d0":[964256,1123174],"model/tides.json?v=41032a4830":[1123174,1125525],"model/terrace.json?v=7225cd7eb8":[1125525,1128415],"model/escalier.json?v=1d64a8a999":[1128415,1153361],"model/iris.json?v=c3f16c9911":[1153361,1170018],"model/silver.dat?v=30f3d0fffe":[1170018,1250907],"model/fixtures.json?v=8aa1272c30":[1250907,1376646],"model/radiosity.dat?v=fec70154a3":[1376646,1438277],"model/basins.json?v=65846e2dca":[1438277,1444836],"model/letters.json?v=60009af2a3":[1444836,1818283],"model/grove.json?v=844e95bde7":[1818283,2422889],"model/detail.json?v=f5ca9cd095":[2422889,2689960]}
       if(enabled){
-        classic.href='./tour-c7a2740a30779e.js'
+        classic.href='./tour-860da84659c922.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -198,7 +198,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-120e8eca0fdaae.dat'
+        const pack='./scene-2e804d416d2919.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -206,13 +206,19 @@
           dep.href='./lib/'+name
           links.append(dep)
         }
+        for(const part of ["piece-OL4KRDFD.js","piece-SOILGYMO.js","piece-42O5ET72.js","piece-XKCUGDYY.js","piece-2IGQET36.js","piece-5PMMEJTF.js","piece-HMPPBWT3.js","piece-QA4BM6JB.js","piece-FEVLEOQR.js","piece-O2JOEVOB.js","piece-U4MPJG2J.js","piece-PNB2GA2F.js","piece-GKIS62O2.js","piece-MNGFYQUG.js","piece-7YQ5XYBH.js","piece-3UBYJ4UB.js","piece-VJJJQ73H.js","piece-527IPS56.js","piece-A77SPRIR.js"]){
+          const dep=document.createElement('link')
+          dep.rel='modulepreload'
+          dep.href='./'+part
+          links.append(dep)
+        }
         document.head.append(links)
         request(pack,'high')
         // 一度にまとめて取得。展開・照合に失敗した場合は個別の元ファイルから読み直す。
-        const group=fetch('./start-9f9830460e8f50.dat',{signal:control.signal,cache:'force-cache'}).then(async r=>{
+        const group=fetch('./start-f97d8f5acb4658.dat',{signal:control.signal,cache:'force-cache'}).then(async r=>{
           if(!r.ok||!r.body)throw Error()
           const data=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-          if(data.byteLength!==2689002)throw Error()
+          if(data.byteLength!==2689960)throw Error()
           return data
         }).catch(()=>null)
         for(const [url,[start,end]] of Object.entries(ranges)){
@@ -220,7 +226,7 @@
         }
         if(!navigator.connection?.saveData){
           const mobile=innerWidth<800||navigator.maxTouchPoints>1
-          const models=mobile?["model/timber.dat?v=68ead418f9","model/low.dat?v=6640b40905","model/nav-blocks.dat?v=6df3b0c5cf","model/bounce.dat?v=237cff6ae0","model/wear.webp?v=5c6fdd8f1d","model/island.webp?v=d9963167a9"]:["model/timber.dat?v=68ead418f9","model/low.dat?v=6640b40905","model/nav-blocks.dat?v=6df3b0c5cf","model/west.dat?v=f19536b97a","model/woods.json?v=bd3611a43e","model/woods.dat?v=2022350d96","model/siteground.dat?v=22f3235ae8","model/west-court.dat?v=485472a7df","model/places.json?v=bab2e6b83a","model/shore.dat?v=7e297ab99e","model/street.json?v=7620a3147d","model/guide.json?v=15a0e035c4","model/optics.bin?v=5fa9ffdc37","model/lamplight.dat?v=b6714d5239","model/bounce.dat?v=237cff6ae0","model/vapor.dat?v=e770b357ec","model/skyLight.dat?v=2c0f7a4a9d","model/beam.dat?v=097489d5c9","model/woodNormal.webp?v=9c07b62e13","model/stoneNormal.webp?v=3d6c4f8d1b","model/sky1.webp?v=8510a6e9c1","model/grass_ground.webp?v=25c7bb85d7","model/hinoki_planks.webp?v=22d3f80d89","model/concrete_pavement_02.webp?v=eff91dcbbd","model/wear.webp?v=5c6fdd8f1d","model/signature-course.dat?v=6d14f57da1","model/island.webp?v=d9963167a9"]
+          const models=mobile?["model/timber.dat?v=68ead418f9","model/low.dat?v=dbf528870f","model/nav-blocks.dat?v=6df3b0c5cf","model/bounce.dat?v=237cff6ae0","model/wear.webp?v=5c6fdd8f1d","model/island.webp?v=d9963167a9"]:["model/timber.dat?v=68ead418f9","model/low.dat?v=dbf528870f","model/nav-blocks.dat?v=6df3b0c5cf","model/west.dat?v=f19536b97a","model/woods.json?v=bd3611a43e","model/woods.dat?v=2022350d96","model/siteground.dat?v=22f3235ae8","model/west-court.dat?v=485472a7df","model/places.json?v=bab2e6b83a","model/shore.dat?v=7e297ab99e","model/street.json?v=7620a3147d","model/guide.json?v=6d5bfa5536","model/optics.bin?v=5fa9ffdc37","model/lamplight.dat?v=b6714d5239","model/bounce.dat?v=237cff6ae0","model/vapor.dat?v=e770b357ec","model/skyLight.dat?v=2c0f7a4a9d","model/beam.dat?v=097489d5c9","model/woodNormal.webp?v=9c07b62e13","model/stoneNormal.webp?v=3d6c4f8d1b","model/sky1.webp?v=8510a6e9c1","model/grass_ground.webp?v=25c7bb85d7","model/hinoki_planks.webp?v=22d3f80d89","model/concrete_pavement_02.webp?v=eff91dcbbd","model/wear.webp?v=5c6fdd8f1d","model/signature-course.dat?v=6d14f57da1","model/island.webp?v=d9963167a9"]
           for(const file of models)if(!pending.has(file))request(file,'low')
         }
         return
@@ -231,13 +237,13 @@
       const gate=document.getElementById('tourLinks'),controller=new AbortController()
       const remaining=new Map(Object.entries(ranges))
       // 既存の開始データはファイル単位の版とバイト範囲を持つ。先に通信し、展開は使用時に一度だけ。
-      const source=fetch('./start-9f9830460e8f50.dat',{signal:controller.signal,cache:'force-cache',priority:'low'}).catch(()=>null)
+      const source=fetch('./start-f97d8f5acb4658.dat',{signal:controller.signal,cache:'force-cache',priority:'low'}).catch(()=>null)
       // 重い木組みと、組み立ての最初に順に待つ形状は本体の起動と並行で取得する。版の一致時だけ一度渡し、展開は使用時。
       const first=new Map([
         ['model/nav-blocks.dat?v=6df3b0c5cf','./model/nav-blocks-fdf4ff1353b1e8.dat'],
         ['model/woods.dat?v=2022350d96','./model/woods-18d55a68bd9866.dat'],
         ['model/shore.dat?v=7e297ab99e','./model/shore.dat?v=7e297ab99e'],
-        ['model/low.dat?v=6640b40905','./model/low.dat?v=6640b40905'],
+        ['model/low.dat?v=dbf528870f','./model/low.dat?v=dbf528870f'],
         ['model/hanging.dat?v=b1d44786c1','./model/hanging.dat?v=b1d44786c1'],
         ['model/steed.dat?v=857da7ce87','./model/steed-f525c679202be7.dat'],
         ['model/timber.dat?v=68ead418f9','./model/timber-d50f2129d80fc3.dat']
@@ -256,7 +262,7 @@
         data??=source.then(async r=>{
           if(!r?.ok||!r.body)return null
           const bytes=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()
-          return bytes.byteLength===2689002?bytes:null
+          return bytes.byteLength===2689960?bytes:null
         }).catch(()=>null)
         const [a,b]=range
         return data.then(bytes=>bytes&&!controller.signal.aborted?new Response(new Uint8Array(bytes,a,b-a)):null)
@@ -309,6 +315,7 @@
     <aside id="morePanel" hidden aria-label="散策と表示の設定">
       <button id="bookOpen" type="button" aria-haspopup="dialog" aria-controls="notes"><i data-icon="map"></i>使い方ガイド<span>図で見る</span></button>
       <button id="hideTools" type="button" title="画面をタップすると操作を表示します"><i data-icon="clearView"></i>操作を隠す<span>タップで戻す</span></button>
+      <button id="visitorLanguage" type="button" lang="en">English</button>
       <div id="placeTools"></div>
       <div id="moveTools"></div>
       <div id="viewTools"></div>
@@ -474,7 +481,7 @@
       </div>
       <script>
         (()=>{
-          const list=[["歩く速さはお好みで","「歩く」を長押ししたまま、上下にスライド。","初めは2倍。1〜12倍から選べます。"],["音楽に合わせて踊る水","噴水ショーの「映像同期」を開くと、","YouTubeの音と映像に噴水が重なります。"],["パビリオンの中へ","館内を歩いて、展示を見られる場所も。","マップから気になる館を選んでみましょう。"],["夕焼けに染まる夢洲","右上の時刻を夕焼けの17時45分に。","霧の濃さで、遠くの景色も変わります。"],["夜空の特等席","時刻の設定で「幻想の夜景」を選ぶと、","空に天の川やオーロラが現れます。"],["ここが、あなたの観覧席","歩いているときにショーを始めると、","好きな場所から、移動しながら楽しめます。"],["一枚の思い出","ミニマップの上にある丸いシャッターで、","操作ボタンのない景色を撮影できます。"],["リングの上を飛ぶ","マップで「空飛ぶクルマの乗り場」を探すと、","北の発着場から、夢洲の空を巡れます。"],["海の下を走る中央線","夢洲駅の入口からホームへ。","電車に乗って、隣のコスモスクエア駅まで。"],["開場を待つ朝","マップで「早朝のタクシー」を選ぶと、","開門を待つ車の列を見に行けます。"]]
+          const list=[["歩く速さはお好みで","「歩く」を長押ししたまま、上下にスライド。","初めは2倍。1〜10倍を1倍ずつ選べます。"],["音楽に合わせて踊る水","噴水ショーの「映像同期」を開くと、","YouTubeの音と映像に噴水が重なります。"],["パビリオンの中へ","館内を歩いて、展示を見られる場所も。","マップから気になる館を選んでみましょう。"],["夕焼けに染まる夢洲","右上の時刻を夕焼けの17時45分に。","霧の濃さで、遠くの景色も変わります。"],["夜空の特等席","時刻の設定で「幻想の夜景」を選ぶと、","空に天の川やオーロラが現れます。"],["ここが、あなたの観覧席","歩いているときにショーを始めると、","好きな場所から、移動しながら楽しめます。"],["一枚の思い出","ミニマップの上にある丸いシャッターで、","操作ボタンのない景色を撮影できます。"],["リングの上を飛ぶ","マップで「空飛ぶクルマの乗り場」を探すと、","北の発着場から、夢洲の空を巡れます。"],["海の下を走る中央線","夢洲駅の入口からホームへ。","電車に乗って、隣のコスモスクエア駅まで。"],["開場を待つ朝","マップで「早朝のタクシー」を選ぶと、","開門を待つ車の列を見に行けます。"]]
           const pane=document.getElementById('travelTips'),note=document.getElementById('tipNote')
           const next=document.getElementById('nextTip'),bearing=next.querySelector('.tipBearing')
           const art=pane.querySelectorAll('.hintShape')
@@ -518,16 +525,17 @@
           }
           plot()
           window.addEventListener('resize',plot)
-          const englishTips=[["Set your pace","Hold Walk and slide up or down.","Start at 2× and choose any speed from 1× to 12×."],["Water in time with music","Open Video Sync during the fountain show","to follow the music and video on YouTube."],["Step inside","Pick a pavilion on the map.","Some let you walk right into the exhibits."],["Sunset over Yumeshima","Set the time to 5:45 pm.","Adjust the mist to soften the distant skyline."],["A sky full of stars","Choose Night Sky in the time settings","to see the Milky Way and the northern lights."],["The best seat is yours","Start a show while you’re on foot.","Walk around to find your favorite view."],["A photo to take home","Tap the shutter above the mini-map","to capture the scene without the controls."],["Above the Grand Ring","Find the flying car stop on the map.","Take off from the north of the island."],["A train under the sea","Head down to the platform at Yumeshima.","Ride the Chuo Line to Cosmosquare."],["Before the gates open","Select Early Morning Taxis on the map","to see the line waiting for the gate to open."]]
+          const englishTips=[["Set your pace","Hold Walk and slide up or down.","Start at 2×. Choose 1× to 10× in steps of 1×."],["Water in time with music","Open Video Sync during the fountain show","to follow the music and video on YouTube."],["Step inside","Pick a pavilion on the map.","Some let you walk right into the exhibits."],["Sunset over Yumeshima","Set the time to 5:45 pm.","Adjust the mist to soften the distant skyline."],["A sky full of stars","Choose Night Sky in the time settings","to see the Milky Way and the northern lights."],["The best seat is yours","Start a show while you’re on foot.","Walk around to find your favorite view."],["A photo to take home","Tap the shutter above the mini-map","to capture the scene without the controls."],["Above the Grand Ring","Find the flying car stop on the map.","Take off from the north of the island."],["A train under the sea","Head down to the platform at Yumeshima.","Ride the Chuo Line to Cosmosquare."],["Before the gates open","Select Early Morning Taxis on the map","to see the line waiting for the gate to open."]]
           let english=(query.get('lang')||stored('localStorage',langKey))==='en'
           function translateCard(i){
             const card=(english?englishTips:list)[i]
             note.firstElementChild.textContent=card[0]
             note.lastElementChild.replaceChildren(card[1],document.createElement('br'),card[2])
           }
-          const translations={"歩く速さを変える":"Choose a speed","下の「歩く」を長押ししたまま、指を上下に滑らせます。初めは2倍。1〜12倍の好きな速さで指を離します。":"Hold Walk in the bottom bar. Slide up or down, then release at the speed you want. The default is 2×. You can choose any speed from 1× to 12×.","行きたい館へ移動する":"Visit a pavilion","「マップ」でエリアを選び、施設名を押します。館内の行き先が表示される館では、展示やお店にも移動できます。":"Open Map, pick an area, then choose a venue. If it has an indoor menu, you can jump straight to the exhibits or shops.","景色を写真に残す":"Take a photo","ミニマップの上の丸いシャッターで、操作ボタンのない写真を撮れます。iPhoneでは「写真に保存」を押し、共有画面で「画像を保存」を選びます。「写真に保存」がないときは、写真を長押しするか「ファイルに保存」を選びます。":"Tap the round shutter above the mini-map to take a photo without the controls. On iPhone, tap Save to Photos and choose Save Image in the share sheet. If there’s no Save to Photos button, touch and hold the photo or tap Save to Files.","撮影後の「Xでシェア」では、投稿文を編集できます。「写真と投稿文を共有」があるときは共有先でXを選びます。「Xを開く」を使うときは、先に写真を保存して投稿画面で添付してください。":"After shooting, choose Share on X to edit a caption. If available, select Share photo and text and choose X. For Open X, save the photo first and attach it in the X composer.","花火・ドローンの上演中は撮影できません。":"The shutter is unavailable during fireworks and drone shows.","同じ場所で昼と夜を見比べる":"See a place by day and night","右上の天気のボタンから時刻や霧の濃さを調節します。夜には「幻想の夜景」も試せます。":"Use the weather button at the top right to change the time or adjust the mist. After dark, try Night Sky.","好きな場所でショーを見る":"Find a spot for a show","観覧したい場所まで歩き、上のメニューから演目を選びます。噴水は「映像同期」でYouTubeの映像に合わせて楽しめます。":"Walk to a spot you like, then choose a show from the top menu. For the fountains, select Video Sync to watch in time with the YouTube video.","電車と空の旅":"By train or by air","夢洲駅からホームへ進むと、中央線でコスモスクエア駅まで往復できます。空飛ぶクルマは、マップから北の乗り場へ。":"Go down to the platform at Yumeshima Station and take the Chuo Line to Cosmosquare and back. For a flight, use the map to find the launch site on the north side of the Expo grounds.","夢洲回遊":"Yumeshima Walk","散策ガイド":"Visitor guide","歩く":"Walk","マップ":"Map","時刻":"Time","ショー":"Shows","夢洲駅":"Yumeshima","詳しい操作方法と出典を見る":"Details and sources (Japanese)","図で見る使い方ガイド":"Illustrated guide","上空":"Sky","会場":"","ライブ":"","カメラ":"Views","使い方ガイド":"Visitor guide","図で見る":"How to explore","操作を隠す":"Hide controls","タップで戻す":"Tap to restore","音量と万博の音楽":"Sound and music","地名":"Labels","視点を戻す":"Reset view","会場マップ":"Expo map","地図":"Map","現在地":"You are here","道・広場":"Paths","屋上":"Roof","散策例":"Routes","歩く速さ":"Walking speed","「歩く」を長押しして速さを調整":"Hold Walk to change speed","時刻と天気":"Time & weather","晴れ":"Clear","雨上がり":"After rain","霧の濃さ":"Mist","なし":"Off","標準":"Light","濃い":"Heavy","幻想の夜景":"Night Sky","時間を進める":"Play time","ゾーンを選んで拡大":"Select an area to zoom in","自動で歩く":"Auto walk","屋上を一周":"Ring walk","北":"N","見どころ一覧":"Places","その他の操作":"More","全画面":"Full screen","散策中の音":"Sound","操作方法と出典":"Info & sources","軽量3Dで開く":"Lite 3D","通常の3Dで開く":"Full 3D","映像で見る":"Watch video"}
-          const accessibility={"brand":"Back to the aerial view","closer":"Zoom in","farther":"Zoom out","moreOpen":"More options","bookOpen":"Illustrated visitor guide","radar":"Show my location on the map","help":"Help and sources","next":"Next place","prev":"Previous place","daylight":"Time & weather","volume":"Walk sound","fullscreen":"Full screen","paceTip":"Hold Walk and slide up or down to change speed. Dismiss","home":"Reset view","weatherClose":"Close settings","hour":"Time","cameras":"Camera views","dream":"Night Sky","labels":"Place names","scene":"Drag to look around the Expo site","walk":"Walk. Hold and slide to adjust your speed."}
+          const translations={"歩く速さを変える":"Choose a speed","「歩く」を長押しして上下にスライド。初めは2倍。1〜10倍を1倍ずつ選べます。読み込みや描画で減速すると、ボタンに設定と今の目安が出ます。":"Hold Walk and slide up or down. Choose 1× to 10× in whole steps. The default is 2×. When loading or rendering slows you down, Walk shows the target and approximate speed.","行きたい館へ移動する":"Visit a pavilion","「マップ」でエリアを選び、施設名を押します。館内の行き先が表示される館では、展示やお店にも移動できます。":"Open Map, pick an area, then choose a venue. If it has an indoor menu, you can jump straight to the exhibits or shops.","景色を写真に残す":"Take a photo","ミニマップの上の丸いシャッターで、操作ボタンのない写真を撮れます。iPhoneでは「写真に保存」を押し、共有画面で「画像を保存」を選びます。「写真に保存」がないときは、写真を長押しするか「ファイルに保存」を選びます。":"Tap the round shutter above the mini-map to take a photo without the controls. On iPhone, tap Save to Photos and choose Save Image in the share sheet. If there’s no Save to Photos button, touch and hold the photo or tap Save to Files.","撮影後の「Xでシェア」では、投稿文を編集できます。「写真と投稿文を共有」があるときは共有先でXを選びます。「Xを開く」を使うときは、先に写真を保存して投稿画面で添付してください。":"After shooting, choose Share on X to edit a caption. If available, select Share photo and text and choose X. For Open X, save the photo first and attach it in the X composer.","花火・ドローンの上演中は撮影できません。":"The shutter is unavailable during fireworks and drone shows.","同じ場所で昼と夜を見比べる":"See a place by day and night","右上の天気のボタンから時刻や霧の濃さを調節します。夜には「幻想の夜景」も試せます。":"Use the weather button at the top right to change the time or adjust the mist. After dark, try Night Sky.","好きな場所でショーを見る":"Find a spot for a show","観覧したい場所まで歩き、上のメニューから演目を選びます。噴水は「映像同期」でYouTubeの映像に合わせて楽しめます。":"Walk to a spot you like, then choose a show from the top menu. For the fountains, select Video Sync to watch in time with the YouTube video.","電車と空の旅":"By train or by air","夢洲駅からホームへ進むと、中央線でコスモスクエア駅まで往復できます。空飛ぶクルマは、マップから北の乗り場へ。":"Go down to the platform at Yumeshima Station and take the Chuo Line to Cosmosquare and back. For a flight, use the map to find the launch site on the north side of the Expo grounds.","夢洲回遊":"Yumeshima Walk","散策ガイド":"Visitor guide","歩く":"Walk","マップ":"Map","時刻":"Time","ショー":"Shows","夢洲駅":"Yumeshima","詳しい操作方法と出典を見る":"Details and sources (Japanese)","図で見る使い方ガイド":"Illustrated guide","上空":"Sky","会場":"","ライブ":"","カメラ":"Views","使い方ガイド":"Visitor guide","図で見る":"How to explore","操作を隠す":"Hide controls","タップで戻す":"Tap to restore","音量と万博の音楽":"Sound and music","地名":"Labels","視点を戻す":"Reset view","会場マップ":"Expo map","地図":"Map","現在地":"You are here","道・広場":"Paths","屋上":"Roof","散策例":"Routes","歩く速さ":"Walking speed","「歩く」を長押しして1〜10倍を選択":"Hold Walk for 1× to 10×","時刻と天気":"Time & weather","晴れ":"Clear","雨上がり":"After rain","霧の濃さ":"Mist","なし":"Off","標準":"Light","濃い":"Heavy","幻想の夜景":"Night Sky","時間を進める":"Play time","ゾーンを選んで拡大":"Select an area to zoom in","自動で歩く":"Auto walk","屋上を一周":"Ring walk","北":"N","見どころ一覧":"Places","その他の操作":"More","全画面":"Full screen","散策中の音":"Sound","操作方法と出典":"Info & sources","軽量3Dで開く":"Lite 3D","通常の3Dで開く":"Full 3D","映像で見る":"Watch video"}
+          const accessibility={"brand":"Back to the aerial view","closer":"Zoom in","farther":"Zoom out","moreOpen":"More options","bookOpen":"Illustrated visitor guide","radar":"Show my location on the map","help":"Help and sources","next":"Next place","prev":"Previous place","daylight":"Time & weather","volume":"Walk sound","fullscreen":"Full screen","paceTip":"Hold Walk and slide up or down to choose 1× to 10×. Dismiss","home":"Reset view","weatherClose":"Close settings","hour":"Time","cameras":"Camera views","dream":"Night Sky","labels":"Place names","scene":"Drag to look around the Expo site","walk":"Walk. Hold and slide to choose 1× to 10×."}
           Object.assign(translations,{
+            "地面をクリックまたはタップすると、白い輪まで歩きます。ドラッグで見回し、W・A・S・D、矢印キー、左のスティックでも移動できます。「歩く」を長押しして上下にスライドし、好きな速さで指を離します。初めは2倍。1〜10倍を1倍ずつ選べます。歩行中は倍率表示からも変更できます。「歩く」にフォーカスして ↑ で開き、矢印キーで調整、Enter で決定、Esc で取り消せます。手動歩行中は Shift で一時的に早歩きできます（最大10倍）。読み込みや描画が追いつかない間は手動でも自動でも減速し、「歩く」に目標と今の目安を表示します（例 10→3×）。設定は変わらず、余裕ができると徐々に戻ります。「屋上を一周」では速さと位置を選べます。マップで「エスカレーター」を検索すると、上りと下りの乗り口を選べます。乗り口で「屋上へ上る」または「地上へ下りる」を選ぶと、見回しながら移動できます。北は上り専用です。":"Click or tap the ground to walk to the white ring. Drag to look around. Move with WASD, the arrow keys or the left stick. Hold Walk and slide up or down, then release. Choose 1× to 10× in whole steps. The default is 2×. You can also select the multiplier while walking. With Walk focused, press ↑ to open, use the arrows to adjust, Enter to confirm or Esc to cancel. Hold Shift during manual walking to speed up temporarily, up to 10×. If loading or rendering falls behind, manual and automatic walking slow down. Walk shows the target and approximate speed (for example 10→3×). Your setting stays the same and speed returns gradually. Ring walk lets you change speed and position. Search the map for エスカレーター to find escalators. Choose to go up or down at the landing and look around as you ride. The north escalator only goes up.",
             '見どころ':'Highlights','施設一覧':'Venues','国・機関':'Countries & orgs',
             '会場図':'Map','歩ける道':'Paths','全域':'Fit',
             '施設名や通路を選んで移動':'Select a venue or path to move',
@@ -570,21 +578,11 @@
           // 地図の再表示や操作で textContent が差し替わる要素の直下だけを対象にする。
           // 施設一覧では該当なしの段落だけを扱い、施設名・ゾーン名・検索値には触れない。
           const liveLabels='#mapTip,#mapTitle,#number,#labels span,#forward span,#circuit span,#fullscreen span,#sundown,#weather .clock-head strong,#notify'
-          // walk-pace.js は速度を変えるたびに倍率表示と読み上げ用の属性を更新する。
-          function speedLabels(){
-            const range=document.getElementById('speedRange'),speed=range.value
-            range.setAttribute('aria-valuetext',english?speed+'×':speed+'倍')
-            document.getElementById('pace').setAttribute('aria-label',english?'Change walking speed, currently '+speed+'×':'歩く速さを変更、現在'+speed+'倍')
-            document.getElementById('walk').setAttribute('aria-description',english?
-              'Walking speed '+speed+'×. Hold and slide up or press the Up Arrow key to change it.':
-              '歩く速さ '+speed+'倍。長押しして上にスライド、または上矢印キーで変更')
-          }
           const guideUpdates=new MutationObserver(records=>{
             const seen=new Set()
             for(const {target} of records){
               if(seen.has(target))continue
               seen.add(target)
-              if(target.id==='pace'){speedLabels();continue}
               if(target.id==='places'){
                 const p=target.firstElementChild
                 if(p?.tagName==='P'&&p.firstChild)guideText(p.firstChild)
@@ -600,14 +598,13 @@
             guideUpdates.disconnect()
             for(const revert of translated)revert()
             translated.length=0
-            speedLabels()
-            const fixed='#tourBook,#bookReturn,#bookOpen,#hideTools,#dock,#weather,#paceTip,#speedTitle,#guideTitle,#guide .tabs,#mapViews,#mapKey,#places>p,#home,#labels,#circuit,#radar,#tunes,#fullscreen,#help,#movie,#others,#forward'
+            const fixed='#walkHeading,#walkHelp,#tourBook,#bookReturn,#bookOpen,#hideTools,#dock,#weather,#paceTip,#speedTitle,#guideTitle,#guide .tabs,#mapViews,#mapKey,#places>p,#home,#labels,#circuit,#radar,#tunes,#fullscreen,#help,#movie,#others,#forward'
             for(const el of document.querySelectorAll(fixed+',#mapTip,#mapTitle,#number,#notify')){
               const nodes=document.createTreeWalker(el,NodeFilter.SHOW_TEXT)
               while(nodes.nextNode())guideText(nodes.currentNode)
             }
             if(!english)return
-            for(const el of document.querySelectorAll(liveLabels+',#places,#pace'))guideUpdates.observe(el,{childList:true})
+            for(const el of document.querySelectorAll(liveLabels+',#places'))guideUpdates.observe(el,{childList:true})
             caption(document.getElementById('pace'),'title','Walking speed')
             caption(document.getElementById('find'),'placeholder','Country, venue, area or code')
             for(const [id,label] of Object.entries(accessibility)){
@@ -618,7 +615,11 @@
             }
             for(const el of document.querySelectorAll('.close[aria-label="閉じる"]'))caption(el,'aria-label','Close')
           }
+          const switchLanguage=document.getElementById('visitorLanguage')
+          switchLanguage.onclick=()=>language.querySelector(english?'[lang="ja"]':'[lang="en"]').click()
           function showLanguage(){
+            switchLanguage.lang=english?'ja':'en'
+            switchLanguage.textContent=english?'日本語':'English'
             translateGuide()
             document.documentElement.lang=english?'en':'ja'
             for(const button of language.querySelectorAll('button'))button.setAttribute('aria-pressed',String(button.lang===document.documentElement.lang))
@@ -765,14 +766,15 @@
         <div id="onFoot">
           <button id="forward" class="glass" aria-pressed="false"><i data-icon="walk"></i><span>自動で歩く</span></button>
           <button id="circuit" class="glass" aria-pressed="false"><i data-icon="restart"></i><span>屋上を一周</span></button>
-          <button id="pace" aria-controls="speedMenu" aria-expanded="false" class="glass" title="歩く速さ" aria-label="歩く速さ 2倍">2×</button>
+          <button id="pace" aria-controls="speedMenu" aria-expanded="false" class="glass" title="歩く速さ" aria-label="歩く速さを変更、設定は2倍">2×</button>
         </div>
         <div id="lap" hidden><input type="range" min="0" max="1000" value="0" id="lapPos" aria-label="リング一周の位置"><span id="lapMark"></span></div>
         <output id="distance" aria-label="移動距離">0 m</output>
       </div>
       <div id="hint"></div>
-      <button type="button" id="paceTip" hidden aria-label="「歩く」を長押しして上にスライドすると、歩く速さを変更できます。閉じる">
-        <span>「歩く」を長押しして速さを調整</span>
+      <span id="walkStatus" class="sr-only" role="status" aria-atomic="true"></span>
+      <button type="button" id="paceTip" hidden aria-label="「歩く」を長押しして上下にスライドすると、1〜10倍を選べます。閉じる">
+        <span>「歩く」を長押しして1〜10倍を選択</span>
         <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M4 4l8 8M4 12l8-8"/></svg>
       </button>
       <section id="speedMenu" class="glass" role="group" aria-labelledby="speedTitle" hidden>
@@ -780,15 +782,15 @@
         <span id="speedValue" aria-hidden="true">2×</span>
         <div id="speedScale">
           <div id="speedTrack" aria-hidden="true">
-            <span class="tickHigh">12</span><span class="tickLow">1</span>
+            <span class="tickHigh">10</span><span class="tickLow">1</span>
             <i></i>
           </div>
-          <input id="speedRange" type="range" aria-labelledby="speedTitle" aria-orientation="vertical" min="1" max="12" step="0.1" value="2">
+          <input id="speedRange" type="range" aria-labelledby="speedTitle" aria-orientation="vertical" min="1" max="10" step="1" value="2">
         </div>
       </section>
       <nav id="dock" class="glass" aria-label="巡り方">
         <button id="air" aria-pressed="true"><i data-icon="air"></i>上空</button>
-        <button id="walk" aria-pressed="false" aria-controls="speedMenu" aria-expanded="false" aria-keyshortcuts="ArrowUp ArrowDown"><i data-icon="walk"></i>歩く</button>
+        <button id="walk" aria-pressed="false" aria-controls="speedMenu" aria-expanded="false" aria-keyshortcuts="ArrowUp ArrowDown"><i data-icon="walk"></i>歩く<span id="walkLimit" aria-hidden="true" hidden></span></button>
         <button id="map"><i data-icon="map"></i><span>会場</span>マップ</button>
         <button id="cameras" aria-label="ライブカメラの3D再現" aria-pressed="false"><i data-icon="camera"></i><span>ライブ</span>カメラ</button>
       </nav>
@@ -871,7 +873,9 @@
     <div class="camgroup" id="officialCams"></div>
     <h3>放送局の中継を参考にした眺め</h3>
     <div class="camgroup" id="otherCams"></div>
-    <div class="camfoot"><button id="watchAll"><i data-icon="play"></i>全9地点を自動巡回</button><span>12秒ずつ切り替わります</span></div>
+    <h3>第1交通ターミナルの配信を参考にした眺め</h3>
+    <div class="camgroup" id="taxiCams"></div>
+    <div class="camfoot"><button id="watchAll"><i data-icon="play"></i>全11地点を自動巡回</button><span>12秒ずつ切り替わります</span></div>
   </dialog>
   <dialog id="film" aria-label="夢洲回遊の映像">
     <form method="dialog"><button class="close" aria-label="閉じる"><i data-icon="x"></i></button></form>
@@ -885,7 +889,7 @@
       <ol>
         <li>
           <div class="controlSketch"><span><i data-icon="walk"></i>歩く</span><svg class="scaleArt" width="34" height="60" viewBox="0 0 34 60" aria-hidden="true"><path d="M17 8v44M12 12l5-5 5 5M12 48l5 5 5-5" stroke="currentColor" stroke-width="1.7" fill="none"/><circle cx="17" cy="36" r="4.6" fill="currentColor"/></svg></div>
-          <div><h3>歩く速さを変える</h3><p>下の「歩く」を長押ししたまま、指を上下に滑らせます。初めは2倍。1〜12倍の好きな速さで指を離します。</p></div>
+          <div><h3>歩く速さを変える</h3><p>「歩く」を長押しして上下にスライド。初めは2倍。1〜10倍を1倍ずつ選べます。読み込みや描画で減速すると、ボタンに設定と今の目安が出ます。</p></div>
         </li>
         <li>
           <div class="controlSketch"><span><i data-icon="map"></i>マップ</span></div>
@@ -938,7 +942,7 @@
     <dl>
       <dt>上空</dt><dd>ドラッグで回転、ホイールかピンチで拡大・縮小。上空では一番遠くまで引いてから、さらに縮小すると10mm相当（35mm判の長辺基準）まで広がります。歩行中は2本指を閉じるかホイールで直接引けます。「操作を隠す」で景色だけになり、タップで元に戻ります。右ドラッグまたは2本指で平行移動します。地面をダブルクリックすると付近に降りられます。</dd>
       <dt>会場マップ</dt><dd>ゾーン名を選ぶと、周辺の地図と施設一覧を開きます。白い道や広場で地上へ、金色のリングで屋上へ移動できます。青い点線は3D内を地上で歩く散策例です。「歩ける道」で散策例を表示します。地図は<a href="https://www.expo2025.or.jp/wp/wp-content/themes/expo2025orjp_2022/assets/pdf/expo-map-index/map/map01_A3_color.pdf" target="_blank" rel="noopener">公式マップ Ver.2</a>のゾーンと3Dの地形をもとに作成した非公式の案内図です。</dd>
-      <dt>歩く</dt><dd>地面をクリックまたはタップすると、白い輪の位置まで歩きます。ドラッグで見回し、W・A・S・D、矢印キー、左のスティックでも移動できます。「歩く」を長押しし、上へスライドして好きな速さで指を離します。1〜12倍を0.1倍ずつ調整できます。歩行中は倍率表示からも変更できます。キーボードでは「歩く」にフォーカスして ↑ で開き、矢印キーで調整、Enter で決定、Esc で取り消せます。Shift で早歩き。「屋上を一周」では速度と位置を選べます。マップで「エスカレーター」を検索すると、上りと下りの乗り口を選べます。乗り口で「屋上へ上る」または「地上へ下りる」を選ぶと、見回しながら移動できます。北は上り専用です。</dd>
+      <dt id="walkHeading">歩く</dt><dd id="walkHelp">地面をクリックまたはタップすると、白い輪まで歩きます。ドラッグで見回し、W・A・S・D、矢印キー、左のスティックでも移動できます。「歩く」を長押しして上下にスライドし、好きな速さで指を離します。初めは2倍。1〜10倍を1倍ずつ選べます。歩行中は倍率表示からも変更できます。「歩く」にフォーカスして ↑ で開き、矢印キーで調整、Enter で決定、Esc で取り消せます。手動歩行中は Shift で一時的に早歩きできます（最大10倍）。読み込みや描画が追いつかない間は手動でも自動でも減速し、「歩く」に目標と今の目安を表示します（例 10→3×）。設定は変わらず、余裕ができると徐々に戻ります。「屋上を一周」では速さと位置を選べます。マップで「エスカレーター」を検索すると、上りと下りの乗り口を選べます。乗り口で「屋上へ上る」または「地上へ下りる」を選ぶと、見回しながら移動できます。北は上り専用です。</dd>
       <dt>ショー</dt><dd>歩行中は今いる位置、会場全景からは正面席で始まります。観覧中も歩けます。「現在地」で演出の方角を向き、マップで別の場所に移れます。建物に隠れるときは「正面」へ。定点カメラでは方角が固定されます。場面名から好きな瞬間へ移動できます。</dd>
       <dt>映像同期</dt><dd>画面右上の「映像同期」でYouTubeを開くと、音声と映像に合わせて3Dが動きます。スマホでは最小サイズで開きます。上の6つの点をドラッグすると移動できます。右上の四隅のボタンで広げると、左下の矢印を引いて大きさを調整できます。矢印をタップすると拡大・復元できます。× で映像と音声を閉じても3Dは続きます。</dd>
       <dt>カメラ</dt><dd>会期中の定点写真をもとにした3D再現です。方向・画角は固定しています。画面の矢印、数字キー、または [ と ] で地点を切り替えます。照明、天候や人の動きは演出です。実際の混雑状況や当時の録画は表示しません。</dd>
@@ -954,6 +958,7 @@
     <p>夜の水上ショーは<a href="https://www.youtube.com/watch?v=rBrqqwsNKWg" target="_blank" rel="noopener">公式記録</a>と、<a href="https://www.youtube.com/watch?v=6Yx98Lh_gl4" target="_blank" rel="noopener">客席</a>・<a href="https://www.youtube.com/watch?v=BxKwo6z6Ies" target="_blank" rel="noopener">対岸</a>・<a href="https://www.youtube.com/watch?v=tanLrSMXl_0" target="_blank" rel="noopener">斜め後方</a>の映像を照合しました。水柱の高さと色、炎の位置や点火時刻は映像からの推定です。水幕には投影光の広がりを再現しています。キャラクターの投影や物語の映像は記録映像でご覧ください。</p>
     <p>閉幕日の花火は<a href="https://www.youtube.com/watch?v=3g64JdJL9dI" target="_blank" rel="noopener">ABCテレビの映像</a>に時刻を合わせ、<a href="https://www.youtube.com/watch?v=_WW4F9Y3uZU" target="_blank" rel="noopener">斜めからの記録</a>や<a href="https://www.youtube.com/watch?v=HynNaHP_j1g" target="_blank" rel="noopener">別の視点の映像</a>から、光の位置や色、尾の向きを再構成しました。奥行きは約9割の点で周囲の光から推定しています。</p>
     <h3>出典と利用条件</h3>
+    <p>夢洲の海岸線や港湾、夢舞大橋の周辺は、国土地理院「<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank" rel="noopener">地理院タイル（全国最新写真）</a>」と「<a href="https://github.com/gsi-cyberjapan/optimal_bvmap" target="_blank" rel="noopener">国土地理院最適化ベクトルタイル</a>」を加工して制作しました。撮影時期や整備状況が異なるため、一部は会期中の資料から位置や形を推定しています。</p>
     <p>国土交通省都市局「<a href="https://www.geospatial.jp/ckan/dataset/plateau-27999-osaka-shi-2025" target="_blank" rel="noopener">2025年大阪・関西万博 3D都市モデル（Project PLATEAU）</a>」を加工して制作しました。<strong>非営利利用に限ります。</strong> 詳細は<a href="https://gic-plateau.s3.ap-northeast-1.amazonaws.com/2025/expo-doc/3d-license/license.pdf" target="_blank" rel="noopener">利用規約（PDF）</a>をご確認ください。</p>
     <p>ライブカメラは博覧会協会の<a href="https://www.expo2025.or.jp/wp/wp-content/uploads/JKA2025.pdf#page=1" target="_blank" rel="noopener">万博ライブ情報カメラの写真6点</a>と<a href="https://livecam.asia/expo/" target="_blank" rel="noopener">ライブカメラDBの配信一覧</a>を参照。位置、高さ、画角は推定値です。放送局の中継は撮影エリアごとにまとめています。</p>
     <p>null² の音響と動きは<a href="https://note.com/ochyai/n/n7ec2ae741214" target="_blank" rel="noopener">落合陽一氏の解説</a>、<a href="https://www.itmedia.co.jp/pcuser/articles/2508/29/news066.html" target="_blank" rel="noopener">ホルンのLEDと動作機構</a>、<a href="https://www.youtube.com/watch?v=gajCgxXHo-s" target="_blank" rel="noopener">現地映像</a>を参照しました。<a href="https://www.asratec.co.jp/portfolio_page/null2/" target="_blank" rel="noopener">外装の制御</a>と<a href="https://mag.tecture.jp/feature/20250704-null2/" target="_blank" rel="noopener">設計者の解説</a>も参照しました。<a href="https://noizarchitects.com/projects/1142/" target="_blank" rel="noopener">NOIZ の竣工写真</a>と<a href="https://architecturephoto.net/233781/" target="_blank" rel="noopener">平面図・断面図</a>で入口と膜の位置を照合しています。<a href="https://www.youtube.com/watch?v=o0AdYtlI_wg" target="_blank" rel="noopener">四点の駆動映像</a>と<a href="https://www.youtube.com/watch?v=MN6htdb0g7Q" target="_blank" rel="noopener">施工記録</a>で膜の動きを確認しました。夜の正面4か所は映像から明るさと色の変化を読み取りました。光の模様と膜の変形量は近似です。個々の変形と打音が同期するかは確認できていません。昼夜の断片を繰り返す構成で、実際の上演時刻は未確認です。音響は<a href="https://www.youtube.com/watch?v=P85DZth7wVc" target="_blank" rel="noopener">正面</a>・<a href="https://www.youtube.com/watch?v=QhSwrdp6LLk" target="_blank" rel="noopener">側面</a>・<a href="https://www.youtube.com/watch?v=Cr0f-ltICj0" target="_blank" rel="noopener">夜間</a>の低音を8帯域に分け、変化を測ってブラウザで合成しています。</p>
@@ -1270,14 +1275,14 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=3f6c66ef80"
+    const entry="./visit.min.js?v=a770ea0973"
     await document.getElementById('tourLinks').choose
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-c7a2740a30779e.js'?'./tour-c7a2740a30779e.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-860da84659c922.js'?'./tour-860da84659c922.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

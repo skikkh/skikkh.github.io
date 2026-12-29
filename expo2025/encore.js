@@ -75,7 +75,8 @@ export function encore(raw){
       }
     }
   }
-  return {sample,clock,stable,absolute,animate,objects:[tail,dust]}
+  const interval=i=>frames[i+1].t-frames[i].t
+  return {sample,clock,interval,stable,absolute,animate,objects:[tail,dust]}
 }
 function sequence(seed){
   return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}

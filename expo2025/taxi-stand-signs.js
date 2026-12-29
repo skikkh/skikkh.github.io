@@ -150,3 +150,41 @@ export function signShop(light){
    S.near.add(m)
  }
 }
+
+// 第2の連続する6面だけを一枚にまとめる。画素数と向きは各車室の掲示のまま。
+// 隣の数字が縮小時に写らないよう、上下左右に2画素の余白を持たせる。
+export function secondSigns229(light,near){
+ const entries=[]
+ function add(_s,p,a,_pitch,w,h,key){entries.push({p,a,w,h,key})}
+ function finish(){
+  const pos=[],uv=[],index=[],W=444,H=232
+  for(let i=0;i<entries.length;i++){
+   const {p,a,w,h}=entries[i],j=pos.length/3
+   const u=i%3*148+2,v=Math.floor(i/3)*116+2
+   for(const [x,y] of [[0,0],[1,0],[1,1],[0,1]]){
+    pos.push(p.x+(x-.5)*w*Math.cos(a),p.y+(y-.5)*h,p.z-(x-.5)*w*Math.sin(a))
+    uv.push((u+144*x)/W,1-(v+112*(1-y))/H)
+   }
+   index.push(j,j+1,j+2,j,j+2,j+3)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(index);g.computeVertexNormals()
+  const tex=new T.Texture(),mat=light.material(10,tex,[1,1,1])
+  mat.side=T.FrontSide
+  const m=new T.Mesh(g,mat)
+  m.name='タクシー掲示・第2の番号 '+entries.map(q=>q.key).join('・')
+  m.onBeforeRender=(_r,_s,_c,_g,material)=>{
+   if(material!==mat||tex.image)return
+   const page=document.createElement('canvas')
+   page.width=W;page.height=H
+   const c=page.getContext('2d',{alpha:false})
+   rect(c,0,0,W,H,'#f3f3f0')
+   for(let i=0;i<entries.length;i++)word(c,String(entries[i].key),i%3*148+74,Math.floor(i/3)*116+62,95,129,ink,500)
+   tex.image=page;tex.anisotropy=4;fixedPrint(tex);tex.needsUpdate=true
+  }
+  near.add(m)
+ }
+ return {add,finish}
+}

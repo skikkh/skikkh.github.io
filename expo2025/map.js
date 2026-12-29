@@ -1,6 +1,8 @@
+import {diningDoor,diningMark} from './emirates-dining-way.js'
 import {taxiView} from './taxi-dawn.js'
 import {port as vtolPort} from './ride-vtol-flight.js'
 import {megaStop} from './mega-canvas.js'
+import {englishName,visitorText,originalLabel} from './visitor-english.js'
 import {restroomStops} from './restroom-stops.js'
 import {baseMap,paper,mapScale,stations,zones,zoneOf,trailPoint} from './map-art.js'
 import {Vector3} from './lib/three.module.min.js'
@@ -13,7 +15,7 @@ import {modelSignal} from './resources.js'
 const $=q=>document.querySelector(q)
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 const normalize=s=>s.toLowerCase().normalize('NFKC').replace(/[ぁ-ゖ]/g,k=>String.fromCharCode(k.charCodeAt(0)+96)).replace(/[・、"',() 　「」]/g,'').replace(/パビリオン/g,'館').replace(/[-−ー‐²]/g,c=>c==='ー'?c:c==='²'?'2':'')
-const groupName=s=>s.name.length>34?s.name.slice(0,34)+'…':s.name
+const groupName=s=>visitorText(s.name).length>34?visitorText(s.name).slice(0,34)+'…':visitorText(s.name)
 // 北側の店名は「館内へ」がある地上の棟に結び付ける。別の店の語を連結して検索しない。
 const marketTerms=text=>text.split('|').map(normalize)
 const marketFirst=new Set(marketTerms('東 C棟|マーケットプレイス東 C棟|西1階|西2階|北の飲食店|北側の飲食店|飲食店'))
@@ -98,11 +100,16 @@ export function atlas(w,nav,go,ui){
     all.push({...spot,code,name,zone:spot.summerTaxi?'8月末　早朝の再現':'10月13日　早朝の再現',alias:'タクシー乗り場 車列 南高架橋 早朝 観光外周道路 ゲート 開放 西ゲート 坂',dawnStart:start-9/3600,notice:note})
   }
   const station=all.find(s=>s.code==='B0-7')
+  let metro,cosmo
   if(station){
     station.alias=(station.alias||'')+' 中央線 コスモスクエア 400系 地下鉄 電車 夢洲駅 大阪メトロ'
     const p=[542.55578,1.67,-274.69485],t=[548.89967,.55,-282.425]
-    all.push({code:'METRO',index:-1,name:'中央線　夢洲駅から電車に乗る',zone:'夢洲駅　出入口 1',alias:station.alias,
-      mode:'walk',p,t,mark:t,street:[p,t],fov:innerWidth<innerHeight?80:61})
+    metro={code:'METRO',index:-1,name:'中央線　夢洲駅から電車に乗る',zone:'夢洲駅　出入口 1',alias:station.alias,
+      mode:'walk',p,t,mark:t,street:[p,t],fov:innerWidth<innerHeight?80:61}
+    all.push(metro)
+    // 乗車は地図から選んだときだけ。施設の順送り・保存位置からの復帰では自動発車しない。
+    cosmo={...metro,code:'COSMO',name:'コスモスクエア行きに乗る',zone:'中央線　夢洲駅から約4分',
+      alias:station.alias+' コスモスクエア駅 コスモスクウェア Cosmosquare'}
   }
   restroomStops(all)
   all.push(megaStop(innerWidth<800))
@@ -130,6 +137,10 @@ export function atlas(w,nav,go,ui){
   for(const [code,name,zone,alias,p,t,wide,tall] of [
     ["SEVENWEST","セブン-イレブン 西ゲート店","西ゲートゾーン","コンビニ セブンイレブン 西口 Seven Eleven 711 J-101",[-642.053,1.67,-242.399],[-648.439,1.6,-232.834],52,74],
     ["SEVENWATER","セブン-イレブン ウォータープラザ店","セービングゾーン","コンビニ セブンイレブン 水上 ウォータープラザ Seven Eleven 711 L-102",[-232.664,1.67,105.715],[-240.537,1.5,108.918],52,76],
+    // 棟84の2階。SUIKUUSTAIR は外の入口から歩く案内、残り2件は2階の各店に入った所へ直接着く案内。
+    ["SUIKUUSTAIR","水空・近畿大学水産研究所への階段入口","セービングゾーン","高原レストラン 水空 すいくう SUIKUU スイクウ サントリー ダイキン 近大 近大卒の魚と紀州の恵み 共用階段 2階 外から歩く L-201",[-240.318,1.67,95.658],[-246.061,1.5,97.995],58,78],
+    ["SUIKUU","水空（SUIKUU）店内へ直行","セービングゾーン","高原レストラン 水空 すいくう スイクウ サントリー ダイキン 2階 レストラン L-201",[-245.1,5.77,104.999],[-243.798,5.55,107.006],66,86],
+    ["KINDAI","近畿大学水産研究所 店内へ直行","セービングゾーン","近大 きんだい KINDAI 近大マグロ 近大卒の魚と紀州の恵み 2階 レストラン L-201",[-249.553,5.77,94.719],[-253.33,5.45,93.395],72,90],
     ["FAMILYMART","ファミリーマート 大阪・関西万博店","エンパワーリングゾーン","コンビニ ファミマ FamilyMart M-103",[176.98,1.67,216.822],[171.176,1.5,220.736],50,74],
     ["LAWSON","ローソン 大阪・関西万博店","東ゲートゾーン","コンビニ 東ゲート Lawson",[565.687,1.67,-73.688],[571.1,1.6,-69.25],50,76],
     ["STUDIOEAST","サテライトスタジオ 東","会場散策","放送室 放送局 NHK MBS 毎日放送 読売テレビ YTV",[115.61,1.67,238.148],[113.975,2.087,228.296],46,56],
@@ -216,6 +227,9 @@ export function atlas(w,nav,go,ui){
     mode:'walk',p:[-17.58,1.67,36.63],t:[-13.94,1.42,30.96],fov:60,mark:[-13.13,1.3,31.173]})
   all.push({index:-1,code:'MAP66',name:'66番柱の案内板',zone:'大屋根リング下',alias:'地図 案内図 カタール館 グラウンドウォーク',
     mode:'walk',p:[309.45,1.67,84.45],t:[310.269,1.21,81.231],fov:58,mark:[310.269,1.32,81.231]})
+  all.push({index:-1,code:'UAEDINE',name:'UAE館 レストラン入口',zone:'エンパワーリングゾーン',
+    alias:'P18 UAEパビリオンレストラン UAE レストラン UAE カフェ UAE館 カフェ アラブ首長国連邦 レストラン エミラティ料理 持ち帰り テイクアウト ラクダミルク デーツ UAE Restaurant',
+    mode:'walk',p:diningDoor[1],t:diningDoor[2],street:[diningDoor[1],diningDoor[2]],fov:diningDoor[3],mark:diningMark})
   all.push({index:-1,code:'UAEG',name:'UAE館前の植栽',zone:'エンパワーリングゾーン',alias:'アラブ首長国連邦 デーツ ナツメヤシ 館前 敷き材',
     mode:'walk',p:[275.2,1.67,125.2],t:[270.67,1.03,131.93],fov:59,mark:[270.65,0.3,131.5]})
   // 南の植樹列を一望し、「歩く」で傘と座面のそばに降りる。
@@ -233,13 +247,14 @@ export function atlas(w,nav,go,ui){
     const hallAlias=s.code==='S14'?'Commons D':s.alias
     return {...s,name,zone:shared?s.name+' 内':s.zone,alias:[hallAlias,s.name,m.kana,m.en,m.full].join(' '),member:true,order:m.kana}
   })).sort((a,b)=>a.order.localeCompare(b.order,'ja'))
-  const library=[...spots,...all,...countries.filter(s=>all.find(t=>t.code===s.code).members.length>1)]
+  const places=cosmo?[cosmo,...all]:all
+  const library=[...spots,...places,...countries.filter(s=>all.find(t=>t.code===s.code).members.length>1)]
   let searchIndex
   function search(q){
     // 入力語を蓄積せず、最初の検索で固定の施設名・別名だけを正規化する。
     searchIndex??=library.map(s=>({
       s,title:normalize(s.name),key:s.mode+'\n'+s.name,
-      names:normalize([s.name,s.alias,s.zone,s.code,...(!s.member&&s.members?.length===1?Object.values(s.members[0]):[])].join(' '))
+      names:normalize([s.name,s.alias,s.zone,s.code,englishName(s.name),englishName(s.zone),s.code==="P22"?"Swiss Pavilion":"",...(!s.member&&s.members?.length===1?Object.values(s.members[0]):[])].join(' '))
     }))
     const ranks=Array.from({length:6},()=>new Map())
     for(const {s,title,key,names} of searchIndex){
@@ -253,7 +268,7 @@ export function atlas(w,nav,go,ui){
     }
     return ranks.flatMap(group=>[...group.values()])
   }
-  const groups={tour:spots,all,countries}
+  const groups={tour:cosmo?[spots[0],cosmo,...spots.slice(1)]:spots,all:places,countries}
   const radar=$('#mini'),map=$('#atlas'),dialog=$('#guide'),list=$('#places'),field=$('#find')
   const focus=$('#mapTitle'),pins=$('#pins')
   let mode='tour',group=spots,highlight=null,scale=1,cx=-90,cz=-180
@@ -403,6 +418,7 @@ export function atlas(w,nav,go,ui){
       visible.unshift({s:highlight,x,y:z,box:[tx-width/2,tz-15,tx+width/2,tz+15]})
     }
   }
+  new MutationObserver(render).observe(document.documentElement,{attributes:true,attributeFilter:['lang']})
   function render(){
     if(dialog.open&&frame===null)frame=requestAnimationFrame(paint)
   }
@@ -413,7 +429,7 @@ export function atlas(w,nav,go,ui){
     if(!a||!b)return
     map.parentElement.classList.toggle('overview',overview()&&!paths)
     const tip=$('#mapTip'),text=overview()?'ゾーンを選んで拡大':'施設名や通路を選んで移動'
-    if(tip.textContent!==text)tip.textContent=text
+    if(originalLabel(tip)!==text&&tip.textContent!==visitorText(text))tip.textContent=text
     $('#mFit').disabled=overview()&&!field.value&&mode==='tour'
     $('#mOut').disabled=scale===1
     $('#mIn').disabled=scale===20
@@ -433,6 +449,13 @@ export function atlas(w,nav,go,ui){
   function pick(s){
     if(!dialog.open)return
     closeMap()
+    if(s===cosmo){
+      // 上演用の地図でも、列車を選んだ時だけ観覧を終えてから乗る。
+      if(document.body.dataset.act)$('#back').click()
+      go(metro)
+      if(nav.spot===metro)nav.boardTrain()
+      return
+    }
     go(s)
   }
   const rows=new Map(),tabs=document.querySelectorAll('[data-list]')
@@ -452,7 +475,7 @@ export function atlas(w,nav,go,ui){
       if(zone&&s.code){order.className='zoneCode';order.style.setProperty('--zone',zone[2])}
       const subtitle=document.createElement('small')
       title.textContent=s.name
-      subtitle.textContent=s.zone+' ・ '+({walk:'地上',air:'上空',roof:'屋上',food:'拡大',seat:'観客席'}[s.mode])
+      subtitle.textContent=s.zone+' ・ '+(s===cosmo?'早送り可':{walk:'地上',air:'上空',roof:'屋上',food:'拡大',seat:'観客席'}[s.mode])
       if(s.mode==='walk'&&northMarkets.has(s.code))subtitle.textContent+=' → 館内へ'
       title.append(subtitle)
       row.append(order,title,icon('right'))
@@ -560,9 +583,15 @@ export function atlas(w,nav,go,ui){
     if(frame!==null){cancelAnimationFrame(frame);frame=null}
     pointers.clear();zoomTouches.clear();drag=null;visible=null
   }
-  function closeMap(){
+  function mapClosed(){
+    if(dialog.open)return
     clearInteraction()
+    // 移動先を読み込む前に全体地図だけを縮める。再表示時は diagram が実寸に戻す。
+    if(map.width!==1||map.height!==1)map.width=map.height=1
+  }
+  function closeMap(){
     dialog.close()
+    mapClosed()
   }
   function gesture(){
     const [p,q]=pointers.values(),box=map.getBoundingClientRect()
@@ -684,7 +713,7 @@ export function atlas(w,nav,go,ui){
   $('#others').onclick=()=>show()
   $('#radar').onclick=()=>show(true)
   // close は後から届く。すでに開き直した地図の描画・ドラッグを消さない。
-  dialog.addEventListener('close',()=>{if(!dialog.open)clearInteraction()})
+  dialog.addEventListener('close',mapClosed)
   new ResizeObserver(()=>{
     if(dialog.open&&frame===null&&(map.width!==map.clientWidth*mapRatio||map.height!==map.clientHeight*mapRatio)){
       visible=null

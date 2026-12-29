@@ -207,5 +207,7 @@ export function rideVtol({world,nav,show,gallery,ui,signal,display=cockpit,build
     if(phase==='flying')fly(Math.min(.1,dt))
     return true
   }
-  return {tick,startShow,get active(){return phase!=='ground'}}
+  return {tick,startShow,get active(){return phase!=='ground'},
+    // 搭乗・降機を押してから最初に暗転するまでの間も含む。暗転が明けたら離陸中も撮れる。
+    get photoTransition(){return phase==='boarding'||phase==='return'||phase==='landed'||alpha>0}}
 }

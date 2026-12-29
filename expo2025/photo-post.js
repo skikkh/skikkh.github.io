@@ -91,26 +91,56 @@ export function postWeight(text){
 }
 
 const maxSize=5000000
+// 閉じても開始済みのJPEG変換は止められない。完了まで次のJPEGだけを待たせる。
+let jpegJob=null
+function encodeJPEG(canvas,quality){
+  const job=new Promise(done=>canvas.toBlob(done,'image/jpeg',quality))
+  jpegJob=job
+  const release=()=>{if(jpegJob===job)jpegJob=null}
+  job.then(release,release)
+  return job
+}
+// 「戻る」では待機を続ける。期限や閉じる操作では画面側だけ待機を終え、変換の重複を防ぐ。
+async function waitForCopy(job,signal,timed=false){
+  let stop,timer
+  const closed=new Promise((resolve,reject)=>{
+    stop=()=>resolve()
+    if(timed)timer=setTimeout(()=>reject(Error('共有用の写真を準備できません')),15000)
+  })
+  signal.addEventListener('abort',stop)
+  try{return await Promise.race([job,closed])}
+  finally{clearTimeout(timer);signal.removeEventListener('abort',stop)}
+}
 async function copyForPost(blob,img,signal){
   if(blob.size<=maxSize)return blob
   // 投稿を開いた時に限ってプレビューの画像を再利用。保存用の原画と3D画面には触れない。
-  if(!img.complete)await img.decode()
+  while(jpegJob&&!signal.aborted)await waitForCopy(jpegJob,signal,true)
+  if(signal.aborted)return
+  if(!img.complete)await waitForCopy(img.decode(),signal)
   const w=img.naturalWidth,h=img.naturalHeight
   if(!w||!h||signal.aborted)return
-  const canvas=document.createElement('canvas')
-  try{
-    for(const [edge,quality] of [[2560,.93],[1920,.85]]){
-      if(signal.aborted)return
-      const scale=Math.min(1,edge/Math.max(w,h),Math.sqrt(3600000/w/h))
+  let canvas
+  for(const [edge,quality] of [[2560,.93],[1920,.85]]){
+    // 復号や再試行を待つ間に別の変換が始まった場合も、作業面を広げる前に待つ。
+    while(jpegJob&&!signal.aborted)await waitForCopy(jpegJob,signal,true)
+    if(signal.aborted)return
+    canvas??=document.createElement('canvas')
+    const scale=Math.min(1,edge/Math.max(w,h),Math.sqrt(3600000/w/h))
+    let encoded
+    try{
       canvas.width=Math.max(1,Math.round(w*scale))
       canvas.height=Math.max(1,Math.round(h*scale))
       const c=canvas.getContext('2d')
       c.imageSmoothingQuality='high'
       c.drawImage(img,0,0,canvas.width,canvas.height)
-      const compressed=await new Promise(done=>canvas.toBlob(done,'image/jpeg',quality))
-      if(compressed?.size>0&&compressed.type==='image/jpeg'&&compressed.size<=maxSize)return compressed
+      encoded=encodeJPEG(canvas,quality)
+    }finally{
+      // toBlob は呼び出し時の画素を使う。再試行でも原画から描き直す。
+      canvas.width=canvas.height=1
     }
-  }finally{canvas.width=canvas.height=1}
+    const compressed=await waitForCopy(encoded,signal,true)
+    if(compressed?.size>0&&compressed.type==='image/jpeg'&&compressed.size<=maxSize)return compressed
+  }
 }
 
 export function photoPost({dialog,scene,img,blob,save,signal,saveURL,shareSheet,apple}){
@@ -198,6 +228,7 @@ export function photoPost({dialog,scene,img,blob,save,signal,saveURL,shareSheet,
     const b=await copyForPost(blob,img,signal).catch(()=>null)
     if(!alive())return
     if(!b){
+      prepared=null
       report('共有用の写真を作れませんでした。「戻る」から原画を保存できます。','Could not prepare a smaller copy. Go back to save the original.')
       return
     }

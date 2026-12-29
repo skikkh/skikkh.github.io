@@ -38,10 +38,12 @@ export function pulse(buffer){
   // 655.5〜660秒の点灯時の発光色を、登場時から同じ濃さで使う。
   // 文字は対象外。無彩色への移行と元の無点灯を保持する。
   function palette(t,n,rgb){
-    if(t<611.651||t>=655.25||n<colors.length)return
+    // 閉幕日正面の611.700秒までは暗く、611.757秒の弱い点灯は元の標本にある。
+    // 編隊の切替で色補正まで跳ね上げず、次の増光を観測した611.808秒までに重ねる。
+    if(t<611.757||t>=655.25||n<colors.length)return
     // 655.196秒からは次の対応点も現れる。元の点の順だけを使い、補間中に元の色へ戻す。
     if(n!==colors.length&&t<655.196)return
-    const mix=Math.min(1,(655.25-t)/.054)
+    const mix=Math.min(1,(t-611.757)/.051,(655.25-t)/.054)
     // 時刻の間隔が変わる区間でも同じ点を追い、シーク方向に依存しない。
     const at=(t-611)*1000
     let lo=0,hi=frames-1
@@ -118,19 +120,19 @@ if (band.x>0.) {
   vec3 hue=ratio*ratio;
   // 近くの点を白い光芒で埋めないよう、観測した色を中心と光芒の両方に残す。
   vec3 halo=hue*vec3(.72,1.15,1.16);
-  vec3 beam=tint*(1.69*exp(-d*d*358.)+.26*exp(-d*d*38.)+.040*exp(-d*d*12.));
+  vec3 beam=tint*(1.69*core+.26*exp(-d*d*38.)+.040*exp(-d*d*12.));
   beam+=lum*.105*halo*exp(-d*d*14.);
   c=mix(c,beam,band.x);
 }
 if (band.y>0.) {
-  float center=exp(-d*d*315.);
+  float center=coreScale*exp(-d*d*315.*coreScale);
   c+=band.y*lum*(vec3(.40,.52,.51)-.48*ratio)*center;
 }
 // 余韻と同じ点像にそろえ、高彩度部に従来の白色補正が二重に掛かるのを避ける。
 if(screening>0. && lum>.42){
   float matchHue=smoothstep(.65,.84,abs(ratio.r-ratio.b));
   float bright=smoothstep(.42,.70,lum);
-  vec3 pin=tint*(2.01*exp(-d*d*358.)+.26*exp(-d*d*38.)+.043*exp(-d*d*12.));
+  vec3 pin=tint*(2.01*core+.26*exp(-d*d*38.)+.043*exp(-d*d*12.));
   // 測光した短い増光だけに色付きの光芒を足す。
   pin+=max(0.,lum-.92)*ratio*.29*exp(-d*d*24.);
   c=mix(c,pin,screening*bright*matchHue);

@@ -1,7 +1,11 @@
 import {WebGLRenderer} from './lib/three.module.min.js'
+import {stationForecourt} from './yumeshima-restroom.js'
 // 地上では乗入口の判定のみ。乗車中も会場のカメラ、地形、復帰位置はそのまま保つ。
 export function chuo(world,canvas,button,ui,stop,clips=null){
- let ride=null,token=0,pending=null,warming=null,last=null,railGL=null
+ let ride=null,token=0,pending=null,warming=null,last=null,railGL=null,boarding=false,notice=''
+ let presented=false
+ let releaseForecourt
+ function caption(text,ms){notice=text;ui.message(text,ms)}
  // 画面の小さい機器とタッチ機器は、縁の処理を合成側だけで行い描画先のメモリを増やさない。
  const small=()=>innerWidth<800||(globalThis.navigator?.maxTouchPoints||0)>1
  function clean(fn){
@@ -28,17 +32,28 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
    if(railGL&&!still&&(r.domElement.width!==canvas.width||r.domElement.height!==canvas.height))
      r.setSize(canvas.width,canvas.height,false)
    ride.render(r,world.camera.aspect,world.light?.sceneHour)
+   if(!still)presented=true
  }
  const label=button.querySelector('span'),time=button.querySelector('small')
  const entrance={label:'中央線　夢洲駅に入る',dir:-1}
+ // yumeshima.js の地上座標。真っすぐ改札へ進む向きが駅内の -x、横位置が z。
+ const cx=562.40716,cz=-298.88409,c=.773014043528,s=.634388909509,lip=-26.43
+ const front=Math.atan2(s,c),turn=front+Math.PI/2
  function offset({x,z}){
-   const a=x-562.40716,b=z+298.88409
-   return [-a*.773014043528-b*.634388909509,a*.634388909509-b*.773014043528]
+   const a=x-cx,b=z-cz
+   return [-a*c-b*s,a*s-b*c]
  }
  function near(aim){
    if(aim.mode!=='walk')return
    const [u,v]=offset(aim.base)
    if(Math.abs(u)<8.2&&v>=-34.6&&v< -26.94)return entrance
+ }
+ // 地上の通行止めは v=-26.95、最初の段鼻は -26.43。直前の踊り場を歩いて
+ // 地下へ向かった時だけ接続する。入口を横切る、立ち止まる、引き返す時は地上のまま。
+ function atStep(aim,dx,dz){
+   if(pending||ride||aim.mode!=='walk'||!(dx||dz))return false
+   const angle=aim.yaw-front
+   return offset(aim.base)[1]>=-27.94&&dz*Math.cos(angle)-dx*Math.sin(angle)>.2*Math.hypot(dx,dz)
  }
  function close(){
    // 途中の一項目が破棄済みでも、残りの描画資源と操作を片付ける。
@@ -46,11 +61,17 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
    if(!current&&!req&&!r)return
    token++
    ride=warming=pending=railGL=last=null
+   presented=false
+   boarding=false
    clean(()=>req?.abort())
+   if(releaseForecourt){clean(releaseForecourt);releaseForecourt=undefined}
    clean(()=>current?.dispose(clean))
    clean(()=>r?.domElement.remove())
    clean(()=>r?.dispose())
    clean(()=>r?.forceContextLoss())
+   // 別の場所へ移動したら直前の車内放送だけを消す。新しい案内は残す。
+   if(notice&&globalThis.document?.getElementById?.('notify')?.textContent===notice)ui.message('')
+   notice=''
    label.textContent=entrance.label;time.textContent=''
    button.classList.remove('skip')
    button.classList.add('descending')
@@ -59,10 +80,12 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
  async function prepare(aim,id){
    const {prepareRide}=await import('./chuo-view.js'),open=()=>id===token
    if(!open())return
-   const next=await prepareRide(offset(aim.base)[0],(msg,ms)=>ui.message(msg,ms),clips,small()?0:4,open,pending.signal)
+   const next=await prepareRide(offset(aim.base)[0],caption,clips,small()?0:4,open,pending.signal,boarding)
    if(!next)return
    if(!open()){clean(()=>next.dispose(clean));return}
    warming=next
+   releaseForecourt=stationForecourt(next,offset,lip,()=>world.light?.sceneHour)
+   if(aim.onFoot)next.enterOnFoot(lip-offset(aim.base)[1],aim.yaw-turn,aim.pitch)
    return showRail(id)
  }
  // 待機中に駅と車両を参照するのは warming だけにし、閉じたら応答前でも手放せるようにする。
@@ -76,29 +99,42 @@ export function chuo(world,canvas,button,ui,stop,clips=null){
    ride=warming;warming=null;pending=null
    button.classList.remove('descending')
    button.classList.add('skip')
-   ui.message('階段を下りて改札を通り、1番線の開いた扉へ。乗車後に出発できます。',4700)
+   if(boarding){
+     boarding=false
+     label.textContent=ride.tick(0,0,0,0)
+     caption('夢洲発　次はコスモスクエアです。扉が閉まります。',4700)
+   }else caption('階段を下りて改札を通り、1番線の開いた扉へ。乗車後に出発できます。',4700)
  }
  function enter(aim){
    if(ride){ride.act();return}
+   if(boarding){close();return}
    if(pending||!near(aim))return
-   stop()
+   if(!aim.onFoot)stop()
    const id=++token
-   pending=new AbortController();label.textContent='中央線を準備しています'
+   boarding=!!aim.aboard
+   pending=new AbortController();label.textContent=boarding?'乗車の準備を中止':'中央線を準備しています'
    return prepare(aim,id).catch(()=>{
-     if(id===token){close();ui.message('中央線を読み込めませんでした。駅の入口で再度お試しください。')}
+     if(id===token){stop();close();ui.message('中央線を読み込めませんでした。駅の入口で再度お試しください。')}
    })
  }
- function tick(dt,dx,dz,speed,now){
+ function tick(dt,dx,dz,speed,now,leave){
    if(!ride)return !!pending
    const text=ride.tick(dt,dx,dz,speed,last==null?dt:Math.min(.32,Math.max(0,now-last)))
    last=now
    if(text!==label.textContent)label.textContent=text
    if(ride.state.exit){
-     stop();close();ui.message('夢洲駅　出入口 1')
+     const u=ride.state.z,v=lip-ride.state.x+ride.entryX
+     const a=ride.camera.rotation
+     const back=leave?.(cx-u*c+v*s,cz-u*s-v*c,turn-a.y,a.x)
+     if(!back)stop()
+     close();ui.message('夢洲駅　出入口 1')
+     return !back
    }
    return true
  }
- return {near,enter,close,tick,entrance,sound:(...args)=>ride?.sound(...args),get active(){return !!ride},
+ return {near,atStep,enter,close,tick,entrance,sound:(...args)=>ride?.sound(...args),get active(){return !!ride},
    stop:()=>ride?.stop(),look:(x,y)=>ride.look(x,y),tap:e=>ride.tap(e,canvas),zoom:d=>ride.zoom(d),
+   // 準備中の地上と、駅に切り替わった直後の未表示フレームは撮影しない。
+   get photoTransition(){return !!pending||!!ride&&!presented},
    render,get renderer(){return railGL||world.renderer}}
 }

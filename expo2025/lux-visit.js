@@ -47,7 +47,7 @@ export function luxLevel(x,z){
  const u=along(x,z),d=depth(x,z)
  const inBox=(l,r,a,b)=>u>=l&&u<=r&&d>=a&&d<=b
  if(!inBox(-3,25,-22,32.2))return null
- if(frontBeds.some(([l,r,a,b])=>inBox(l-.09,r+.09,a-.09,b+.09)))return false
+ if(frontBeds.some(([l,r,a,b],i)=>i!==3&&inBox(l-.09,r+.09,a-.09,b+.09)))return false
  if(inBox(16.78,17.23,-13.67,-7.11)||shades.some(([a,b])=>Math.hypot(u-a,d-b)<.49))return false
  if(seats.some(([a,b])=>abs(u-a)<.481&&abs(d+b)<.69))return false
  if(inBox(10.72,21.15,14.38,14.86)&&abs(u-13.475)>.845)return false
@@ -886,6 +886,26 @@ function captions(mobile){
  plate(1388,1286,.739,'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABGOIY5jgEYAAAQzMDHAAY4zDEYAY55ycjAYQ94RnAAA854ycPDf84AAAAAAW54z3PGMAAAAAAAAWY5xiAAAAAAAAAAAeYhAAAAAAAAAgAAAMAAAAAABCA5xgAAAAAAAAACP/E5xgAAAAAAAAAHMfkxxAAAAAAAwDjnAAxxhAAAAAAB4TyBgQxwgAAAAAAB4xmDOcAAAAAAAAAB8znmGAAAAAAAAAAB4DBgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA5J4AAAAAAAAAAAAA4AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYcAAAAAAAAAAAAjGf8AAAAAAAAAAH//mf+AAAAAAACDP///mMAAAAAACMf/PvwBAAAAAAAAP8//HAAAAAAAAMBf/44AAAAAAAAAAPz/84AAAAAACAAh/nz+AAAAAAAf+AA//nwAAAAAID+f4AAP5AAAAAAA8/+fAAAAAAAAAEH/8/8AAAAAAAAADPn/swAAAAAAAAAx/HmAAAAAAAAgGD/x8AAAAAAAAAAxHz+wAAAAAAAAADD','#3d4459')
  text('ATTENTION',1410,1294,8,'#283046',51)
  text('ATTENTION',1410,1314,8,'#283046',51)
+ // RL-in17 と RL-in18。既設の案内用の未使用部分に、前庭の縦幕を横置きして共用。
+ for(let n=0;n<2;n++){
+  g.save()
+  g.translate(1504+267*n+252,1272)
+  g.rotate(Math.PI/2)
+  g.fillStyle='#f8f6ef';g.fillRect(-3,-3,65,258)
+  g.textAlign='center'
+  text('LUXEMBOURG',29,18,8,'#34415a',50)
+  g.fillStyle='#da4051';g.fillRect(16,11,2,6)
+  text(n?'ようこそ':'出口専用',29,51,11,'#31394b',50)
+  text(n?'WELCOME':'EXIT ONLY',29,70,10,'#31394b',49)
+  const blue=['#3686bf','#75b1c8','#cc3b4c','#4a648f']
+  for(let row=0;row<21;row++)for(let i=0;i<9;i++){
+   if(row<6&&((row*7+i*5)%9>row+2))continue
+   const x=4+i*6.2+(row%2?1.7:0),y=91+row*7.45,t=(row*5+i*3+i*row)%7
+   g.fillStyle=blue[t%4]
+   g.beginPath();g.moveTo(x-2.2,y+1);g.lineTo(x-.3,y-2.7);g.lineTo(x+2.1,y-.5);g.lineTo(x+.2,y+3);g.fill()
+  }
+  g.restore()
+ }
  const tex=new T.CanvasTexture(sheet);tex.anisotropy=4
  if(mobile)tex.onUpdate=()=>{tex.onUpdate=null;sheet.width=sheet.height=1}
  return tex
@@ -1218,6 +1238,34 @@ function build(light,mobile,trees,roof){
    post(x,.029,d,.056,.167,black,2,12,.078);post(x,.084,d,.83,.028,black,2)
    post(x,.88,d,.103,.048,black,2)
    if(i)B(x-(b-a)/4,.91,d,(b-a)/2,.048,.012,black,2)
+  }
+ }
+ // 屋外の歓迎・出口専用の幕。点群の白い反射と協会全周で確認した向き。黒帯は通路を開ける。
+ for(const [i,x,z,dx,dz] of [[0,6.76,-22.08,.954,.299],[1,19.96,-18.65,.892,.453]]){
+  const p=(u,y,q=0)=>[x+dx*u+dz*q,y,z+dz*u-dx*q]
+  const u=i?.311:-.311
+  pipe(p(u,.021),p(u,2.086),.0165,0x929696,2,8)
+  pipe(p(u,.027),p(u,.101),.049,0x727477,2,8,.023)
+  pipe(p(u,2.045),p(-u*.94,2.045),.012,0x989c9b,2)
+  for(let j=-2;j<3;j++)pipe(p(j*.103,1.971),p(j*.103,2.05),.009,0xd3d2c7,2,4)
+  const v0=1-1272/1536,v1=1-1330/1536,t=1504+i*267
+  const edge=(q,f)=>p((.47-.024*(1-f))*(q-.5),.342+f*1.643,.012+.031*(1-f)+.012*sin(q*6.28))
+  for(let j=0;j<5;j++){
+   const a=j/5,b=(j+1)/5,lo=(t+a*252)/2048,hi=(t+b*252)/2048
+   Q(edge(1,a),edge(0,a),edge(0,b),edge(1,b),white,5,[lo,v0,lo,v1,hi,v1,hi,v0])
+  }
+ }
+ // 足元の円盤、細い柱と巻き取り筒。出入口の白い帯には横切るベルトを置かない。
+ for(const xy of [[[6.68,-22.39],[8.18,-22.02],[8.54,-21.93],[10.43,-21.47],[12.33,-20.99],[14.21,-20.49]],
+  [[19.16,-19.13],[20.41,-18.77]]]){
+  for(let j=0;j<xy.length;j++){
+   const [x,z]=xy[j]
+   post(x,.022,z,.024,.163,black,2,12,.129)
+   post(x,.046,z,.807,.025,black,2,8)
+   post(x,.853,z,.096,.042,black,2,8)
+   if(!j||j===2)continue
+   const [ax,az]=xy[j-1]
+   Q([ax,.88,az],[x,.88,z],[x,.93,z],[ax,.93,az],black,2)
   }
  }
  // 会期映像192・206・236・242秒。待機列を区切る帯、通路の脇の可動式の日傘。
@@ -2048,6 +2096,13 @@ function build(light,mobile,trees,roof){
   pipe([x-r*.71,1.14,d+.096],[x+r*.71,1.14,d+.096],.041,0x906f51,2)
  }
  for(const [i,[l,r,a,b]] of frontBeds.entries()){
+  if(i===3){
+   // 環状通路側の前列は seedbed の外構が遠近とも担当する。後続の株の並びを保存。
+   for(let u=l+.097;u<r;u+=.215)for(let v=a+.087;v<b;v+=.229)
+    if(min(.116,u-l-.021,r-u-.021,v-a-.021,b-v-.021)>.033)
+     for(let k=0;k<(mobile?5:9)*5;k++)rand()
+   continue
+  }
   const w=r-l,h=b-a,x=(l+r)*.5,z=(a+b)*.5
   B(x,-.004,z,w,.058,h,0x6d5137,2)
   for(const side of [-1,1]){
@@ -2074,8 +2129,9 @@ function build(light,mobile,trees,roof){
  for(const [a,b] of [[-7.91,-7.23],[-9.92,-9.23]])flat(19.15,24.44,a,b,.035,0x827e79,27)
  flat(19.15,20.93,-11.5,-9.92,.035,0x827e79,27)
  flat(23.86,24.44,-11.5,-9.92,.035,0x827e79,27)
- for(const [a,b] of [[-11.54,-9.14],[-13.84,-12.63],[-16.32,-14.9],[-19.63,-17.42]])flat(6.47,14.54,a,b,.029,0xbebdb8,3)
- flat(4.5,6.47,-19.63,-9.14,.029,0xbebdb8,3)
+ for(const [a,b] of [[-11.54,-9.14],[-13.84,-12.63],[-16.32,-14.9],[-18.88,-17.42]])flat(6.47,14.54,a,b,.029,0xbebdb8,3)
+ flat(4.50048,6.45,-21.63,-18.88,.029,0xbebdb8,3)
+ flat(4.5,6.47,-18.88,-9.14,.029,0xbebdb8,3)
  flat(6.47,8.11,-17.42,-16.32,.029,0xbebdb8,3)
  flat(6.47,8.05,-12.63,-11.54,.029,0xbebdb8,3)
  for(const [x,v] of lamps){
@@ -2097,7 +2153,7 @@ function build(light,mobile,trees,roof){
   B(17.64,.035,-(l+r)*.5,.31,.015,r-l,0xe5decc,2)
   for(const u of [-.08,0,.08])B(17.64+u,.05,-(l+r)*.5,.034,.008,r-l,0xece7d4,2)
  }
- flat(14.54,18.944,-19.33,-9.02,.029,0xbebdb8,3)
+ flat(14.54,18.944,-19.275,-9.02,.029,0xbebdb8,3)
  B(16.684,.011,-2.41,.327,.044,3.11,0x796144,2)
  for(let d=-3.84;d<-.94;d+=.113)grass(16.71,.055,d,.081,.137,12,clump)
  // V3JPE9muGLM 20秒。白い雨受け(19.735,0.237)は既存。地被と点字の方向転換。

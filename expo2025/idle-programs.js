@@ -360,7 +360,8 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
     for(const m of batch.children){
       shape(m)
       const mat=m.material
-      if(Array.isArray(mat)||!mat?.visible||!long(mat)||mat.transparent&&mat.depthWrite){
+      // 出口1の正面は階段、地図のどちらからも初回の一枚に含める。
+      if(m.userData?.yumeshimaExit||Array.isArray(mat)||!mat?.visible||!long(mat)||mat.transparent&&mat.depthWrite){
         if(!Array.isArray(mat)&&mat?.visible&&!mat.transparent)list.push(tinted(m,backdrop))
         continue
       }
@@ -790,7 +791,8 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
     if(!missing)return
     // 会場の物の多くは同じプログラムを使い回すので、発行した時点で描けることが多い。
     // 遠景と近景が入れ替わる瞬間に1枚だけ欠けないよう、全て揃ったなら、この画面のうちに描き直す。
-    advance(target,budget)
+    // この時点で主画面は描画済み。仕上げの試し描きで合成前の色を消さない。
+    advance(standIn(target),budget)
     for(const e of lacking)if(!usable(e))return
     missing=0
     select(work,false,(_,o)=>{missing++;omitted?.(o)})
@@ -822,7 +824,7 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
     renderer.renderBufferDirect=function(eye,space,geometry,material,o,group){
       if(depth===1&&space===scene&&!record){
         let e=made.get(material)?.[kindOf(o,geometry,material)]
-        if((!e||!usable(e))&&inside(o)){
+        if((!e||!usable(e))&&!o.userData?.yumeshimaExit&&inside(o)){
           if(preview)return
           queue(e||=entry(o,material),o,material,true)
           skipped(e,o)

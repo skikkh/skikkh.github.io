@@ -1,4 +1,4 @@
-import {rapidWings} from './rapid-beams.js'
+import {rapidWings,beamSection} from './rapid-beams.js'
 import {bankV,shortFans,rangeWeight} from './short-fans.js'
 import * as T from './lib/three.module.min.js'
 
@@ -30,29 +30,24 @@ void main(){
   gl_Position=projectionMatrix*vec4(eyePoint,1.);
 }`
 const fragmentShader=`
+${beamSection}
 varying vec3 eyePoint,origin,axis,power;
 varying float extent,pixelSlope,fine,grazing,originColumn;
 void main(){
   vec3 ray=normalize(eyePoint);
   float c=clamp(dot(ray,axis),-1.,1.);
-  vec3 lateral=axis-ray*c;
-  float s2=dot(lateral,lateral);
-  // 視線から有限長の軸への最近点。ほぼ平行なときは中央断面で安定化。
-  // 視点が筒内にある場合、目より先の線分を対象にする。
-  float ahead=clamp(-dot(origin,axis),0.,extent);
-  float midpoint=.5*(ahead+(c>0.?extent:0.));
-  float u=mix(midpoint,clamp(-dot(origin,lateral)/max(s2,1.e-7),0.,extent),
-              smoothstep(.000001,.00012,s2));
+  vec2 shape=mix(mix(vec2(.087,.010),vec2(.052,.0025),fine),vec2(.052,.0008),grazing);
+  vec2 slice=beamSection(origin,axis,ray,c,extent,vec2(shape.x,shape.x+extent*shape.y),pixelSlope*.53,.00012);
+  float u=slice.x,s2=slice.y;
   vec3 center=origin+u*axis;
   float depth=dot(center,ray);
-  if(depth<=0.)discard;
-  float physical=mix(mix(.087+.010*u,.052+.0025*u,fine),.052+.0008*u,grazing);
+  float physical=shape.x+shape.y*u;
   float footprint=pixelSlope*max(0.,-center.z)*.53;
   float width=sqrt(physical*physical+footprint*footprint);
-  vec3 miss=center-ray*depth;
+  vec3 miss=center-ray*max(depth,0.);
   float r2=dot(miss,miss)/(width*width);
   float along=u/extent;
-  float axial=smoothstep(-width,.35,u)*(1.-smoothstep(mix(.79,.96,grazing),1.0,along));
+  float axial=exitWeight()*smoothstep(-width,width,depth)*smoothstep(-width,.35,u)*(1.-smoothstep(mix(.79,.96,grazing),1.0,along));
   float scatter=(.83+.17*pow(max(-c,0.),3.))*min(3.4,inversesqrt(max(s2,.001)));
   // リング上からの二方向で観測した中央の扇。後方散乱を弱める。
   // 側方の投影筋、低い交差光、客席側からの見え方は維持。

@@ -343,59 +343,138 @@ function label(parent,x,y,z,w,h,angle,W,H){
   c.textAlign='center';c.textBaseline='middle'
   return {c,map,mesh:m}
 }
-function sign(root,b){
-  const {c,map,mesh}=label(root,-1.29,1.30,-.19,.49,1.60,0,256,820)
-  const copy=mesh.clone();copy.position.y+=b.h;root.add(copy)
-  c.fillStyle='#262426';c.fillRect(0,0,256,820)
-  c.fillStyle='#f3f1e9';c.fillRect(68,25,120,135)
-  c.fillStyle='#282529';c.fillRect(86,76,84,73)
-  c.fillStyle='#fffefa'
-  for(const x of [106,128,150]){
-    c.beginPath();c.arc(x,93,7,0,Math.PI*2);c.fill()
-    c.fillRect(x-7,102,14,22)
-    for(const j of [-1,1])c.fillRect(x+j*4-2,124,4,14)
+// EV3 177.22〜178.98秒、EV5 写真9580。号機の異なる中央の帯だけ参照範囲を変える。
+// 左の三つの区画、地上の右掲示、屋上の車いす図を全基で共用する。
+function ringLandingPrint(){
+  const canvas=document.createElement('canvas')
+  canvas.width=512;canvas.height=1024
+  const c=canvas.getContext('2d'),base='#302b2c',paper='#f6f4ed',ink='#262324'
+  c.textAlign='center';c.textBaseline='middle'
+  c.lineCap='round';c.lineJoin='round'
+  function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  function dot(x,y,r,color){
+    c.fillStyle=color;c.beginPath();c.arc(x,y,r,0,2*Math.PI);c.fill()
   }
-  c.font='bold 42px sans-serif';c.fillStyle='#262426';c.fillText('↓↑',128,51)
-  c.fillStyle='#fffefa';c.font='bold 22px sans-serif';c.fillText('エレベーター',128,186)
-  c.font='18px sans-serif';c.fillText('Elevator',128,210)
-  c.fillRect(15,241,226,2)
-  c.font='bold 55px sans-serif';c.fillText('EV'+b.id,128,291)
-  c.fillRect(15,343,226,2)
-  c.font='bold 27px sans-serif';c.fillText('優先利用',128,384)
-  c.font='19px sans-serif';c.fillText('Priority use',128,415)
-  // 6号機 339.09秒と、4・5号機の左側の優先利用案内。細部や小字は省略。
-  c.fillRect(27,435,202,2)
-  c.save();c.translate(0,445)
+  function stroke(color,w,x,y,...points){
+    c.strokeStyle=color;c.lineWidth=w;c.beginPath();c.moveTo(x,y)
+    for(let i=0;i<points.length;i+=2)c.lineTo(points[i],points[i+1])
+    c.stroke()
+  }
+  function text(value,x,y,font){
+    c.fillStyle=paper;c.font=font+'px sans-serif';c.fillText(value,x,y)
+  }
+  function wheel(color){
+    dot(-6,-21,4.6,color)
+    stroke(color,4,-6,-13,-4,5,11,5,18,18,24,16)
+    stroke(color,3.5,-5,-3,6,-3)
+    c.strokeStyle=color;c.lineWidth=3.6;c.beginPath()
+    c.arc(-7,8,15,.22,Math.PI*1.40);c.stroke()
+  }
+  rect(0,0,512,1024,base)
+  // 下降が左、上昇が右。文字フォントの矢印や絵文字に依存しない。
+  rect(58,20,140,136,paper)
+  stroke(ink,5,107,30,107,65);stroke(ink,5,92,50,107,65,122,50)
+  stroke(ink,5,149,30,149,65);stroke(ink,5,134,45,149,30,164,45)
+  rect(81,73,94,74,ink);rect(86,78,84,64,paper)
+  for(const x of [105,128,151]){
+    dot(x,90,5.3,ink);rect(x-7,97,14,19,ink)
+    for(const s of [-1,1])rect(x+4*s-3,115,6,21,ink)
+  }
+  text('エレベーター',128,181,'bold 25')
+  text('Elevator',128,211,'18')
+  for(let i=0;i<6;i++)text('EV'+(i+1),384,36+68*i,'bold 43')
+  text('優先利用',128,279,'bold 25')
+  text('Priority use',128,305,'18')
+  rect(31,322,194,2,paper)
   for(let j=0;j<8;j++){
-    c.save();c.translate(86+j%2*84,31+67*Math.floor(j/2))
-    c.fillStyle='#f6f4ed';c.fillRect(-34,-29,68,58)
-    c.fillStyle='#212123'
-    if(j===0){c.font='51px sans-serif';c.fillText('♿︎',0,0)}
+    c.save();c.translate(76+(j%2)*104,378+88*Math.floor(j/2))
+    c.fillStyle=paper;c.beginPath();c.roundRect(-37,-37,74,74,4);c.fill()
+    if(j===0)wheel(ink)
     else if(j===7){
-      c.fillStyle='#9f2131';c.fillRect(-15,-21,30,42)
-      c.fillStyle='#f6f4ed';c.fillRect(-10,-9,20,6);c.fillRect(-3,-16,6,20)
+      rect(-15,-25,30,50,'#c5323a')
+      rect(-9,-14,18,6,paper);rect(-3,-20,6,18,paper)
+      c.fillStyle=paper;c.beginPath();c.moveTo(0,19)
+      c.bezierCurveTo(-17,7,-6,1,0,7);c.bezierCurveTo(6,1,17,7,0,19);c.fill()
+    }else if(j===6){
+      dot(13,-24,4,ink);dot(-18,6,4,ink)
+      stroke(ink,5,13,-16,14,3,20,25);stroke(ink,5,14,3,7,25)
+      stroke(ink,3.5,13,-13,0,1,-8,18,-27,18)
+      stroke(ink,3,-13,12,-22,12,-25,7)
+      for(const x of [-22,-10])dot(x,24,3.5,ink)
     }else{
-      c.beginPath();c.arc(0,-19,5,0,Math.PI*2);c.fill()
-      c.fillRect(-7,-12,14,22)
-      for(const side of [-1,1]){c.fillRect(side*5-2,9,4,15);c.fillRect(side*10-1,-10,3,16)}
-      if(j===1||j===2)c.fillRect(-14,3,2,21)
-      if(j===3){c.beginPath();c.arc(6,0,8,0,Math.PI*2);c.fill()}
-      if(j===4||j===5){
-        c.fillStyle='#f6f4ed';c.beginPath();c.arc(j===4?0:-4,-6,4,0,Math.PI*2);c.fill()
-        c.fillRect(j===4?-1:-5,-4,2,12)
-      }
-      if(j===6){
-        c.fillRect(-29,9,13,6)
-        c.beginPath();c.arc(-23,4,4,0,Math.PI*2);c.fill()
-        for(const x of [-26,-18]){c.beginPath();c.arc(x,20,3,0,Math.PI*2);c.fill()}
-        c.strokeStyle=c.fillStyle;c.lineWidth=3;c.beginPath();c.moveTo(-10,-6);c.lineTo(-18,15);c.stroke()
+      dot(j===1?2:0,-23,4.5,ink)
+      rect(-8,-16,16,23,ink)
+      for(const s of [-1,1])stroke(ink,5,s*4,5,s*(j===3?2.5:4),25)
+      if(j===1||j===2){
+        stroke(ink,3.5,6,-14,10,-9,10,1)
+        stroke(ink,3.5,-6,-13,-10,-6,-14,-6)
+        stroke(ink,2,-18,23,-18,-6,-13,-6)
+        if(j===2)stroke(ink,2,-21,-13,-18,-4,-15,-13)
+      }else if(j===3){
+        dot(-8,-2,6,ink)
+        c.fillStyle=ink;c.beginPath();c.moveTo(-7,-10);c.lineTo(-14,12);c.lineTo(14,12);c.lineTo(7,-10);c.fill()
+      }else{
+        for(const s of [-1,1])stroke(ink,3.5,s*7,-13,s*11,-7,s*11,2)
+        if(j===4)dot(0,-7,5,paper)
+        else{
+          dot(-3,-11,3.5,paper)
+          stroke(paper,3.5,-6,-6,0,-1,7,-6)
+        }
       }
     }
     c.restore()
   }
-  c.restore()
-  c.fillStyle='#e5e0d6';c.beginPath();c.arc(128,764,32,0,Math.PI*2);c.fill()
-  map.needsUpdate=true
+  // EV3 178.98秒、EV5 写真9580、EV6 341.80秒。左上の赤みと白い縁。図柄・文字は補わない。
+  const tint=c.createRadialGradient(65,718,5,65,718,32)
+  tint.addColorStop(0,'#e5ada9');tint.addColorStop(1,'#f0dfd6')
+  dot(76,731,37,paper);dot(76,731,32,tint)
+  // 地上の暗い短冊。V659・542・575・515の明部の並び。未読の本文は描かない。
+  const bands=['#c4bdaf','#a6a19b','#a39f99','#999493','#97918d','#b9b3ac','#aaa59e','#95908d','#a59f97','#a19b94']
+  for(let j=0;j<bands.length;j++){
+    const y=449+50*j
+    // EV2 127.71、128.65、128.97秒。ガラスがのぞく丸端を地上の印刷部分だけで抜く。
+    c.clearRect(264,y-23,240,46)
+    c.fillStyle='#292627';c.beginPath();c.roundRect(272,y-16,224,32,16);c.fill()
+    rect(288,y-3,192,6,bands[j])
+  }
+  // EV5・6の屋上。呼びボタンの間の白抜き図記号。
+  rect(8,824,64,64,'#21212a');c.save();c.translate(40,856);wheel(paper);c.restore()
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  return new T.MeshBasicMaterial({map,alphaTest:.5})
+}
+function ringLandingSigns(root,b,print){
+  // 局所 +Z が乗場向き。東側3基と西側等3基で違うガラスの前面から4mm。
+  const east=b.id<=3,d=east?-.060:-.189
+  for(const upper of [false,true]){
+    const pos=[],uv=[],index=[],h=upper?b.h:0
+    function face(x,y,z,w,height,s,t,sw,sh){
+      const i=pos.length/3,l=x-w/2,r=x+w/2,lo=h+y-height/2,hi=lo+height
+      pos.push(l,lo,z,r,lo,z,r,hi,z,l,hi,z)
+      const u=s/512,v=1-t/1024,U=(s+sw)/512,V=1-(t+sh)/1024
+      uv.push(u,V,U,V,U,v,u,v)
+      index.push(i,i+1,i+2,i,i+2,i+3)
+    }
+    // EV1 67.16秒・EV3 177.22秒。1〜3号機の屋上は左の細い戸枠に寄せる。
+    const left=upper&&east?-1.12:-1.29
+    // 印刷のない2か所はガラスを残す。中心高は既設と同じ。
+    face(left,1.895,d,.44,.410,8,8,240,224)
+    face(left,1.610,d,.44,.100,264,8+68*(b.id-1),240,54)
+    face(left,1.003,d,.44,1.006,8,248,240,548)
+    if(!upper){
+      // 地上のみ。EV2 128.34秒と公式360°の扉右。閉鎖ベルトの札は含めない。
+      for(let j=0;j<10;j++)face(east?1.08:1.26,1.586-.084*j,d,.40,.064,272,433+50*j,224,32)
+    }else if(b.id===5||b.id===6){
+      face(.703,b.sill+1.04,.012,.05,.05,8,824,64,64)
+    }
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+    g.setIndex(index);g.computeVertexNormals()
+    const m=new T.Mesh(g,print)
+    m.name=upper?'屋上乗場の案内':'地上乗場の案内'
+    root.add(m)
+  }
 }
 function displays(g){
   const {c,map,mesh}=label(g,.66,1.797,-.718,.158,.34,Math.PI,112,240)
@@ -494,13 +573,13 @@ function cabin(parent,mat,glass){
   s.add(g,mat,'床・天井・手すり・操作盤');p.add(g,glass,'背面・側面窓')
   return {g,doors,display:displays(g)}
 }
-function bank(scene,light,b,steps){
+function bank(scene,light,b,steps,landingPrint){
   const root=group(scene,'大屋根リング EV'+b.id)
   root.position.set(b.x,0,b.z);root.rotation.y=-b.a-Math.PI/2
   const signals={value:V(0,1,0)},mat=material(light,false,signals),glass=material(light,true,signals)
   const east=b.id<=3?eastBank(root,b,mat,glass,steps,{batch,group,label,leaf,V},light):null
   const {lower,upper}=east??shaft(root,b,mat,glass,steps,light)
-  sign(root,b)
+  ringLandingSigns(root,b,landingPrint)
   const car=east?.car??cabin(root,mat,glass)
   let ride,parked,offset=0
   function sample(now){return ride?ride.sample(now+offset):{y:parked??0,gap:0}}
@@ -558,7 +637,7 @@ export function ringElevators(scene,light,ring){
   if(old?.index.count!==654*3)throw Error('昇降機の面構成が変わりました')
   const steps=ring.find(m=>m.userData.group===101)?.geometry
   if(steps?.index.count!==46251*3)throw Error('屋上の乗場を再照合してください')
-  const banks=new Map()
+  const banks=new Map(),landingPrint=ringLandingPrint()
   for(const b of sites){
     const {index,attributes:{position}}=old
     for(let i=b.first*3;i<(b.first+b.count)*3;i++){
@@ -569,7 +648,7 @@ export function ringElevators(scene,light,ring){
     index.array.fill(index.getX(3*b.first),3*b.first,3*(b.first+b.count))
     index.needsUpdate=true
     if(b.id===6)clearEntrance(ring,b)
-    banks.set(b,bank(scene,light,b,steps))
+    banks.set(b,bank(scene,light,b,steps,landingPrint))
   }
   return {
     start:(choice,eye,now)=>banks.get(choice.b).start(choice,eye,now),

@@ -1,7 +1,7 @@
 // 大屋根リングの4つの車両横断部。測量の半径 r は内→外、u は柱番号の増加方向。
 // 柱と機器のどちらも継ぎ目の両側で間隔が変わる。50番は7.2mスパンの場所も異なる。
 import * as T from './lib/three.module.min.js'
-import {approaches,accessMaterials} from './service-lanes.js'
+import {approaches,accessMaterials,laneGateViews} from './service-lanes.js'
 const sections=[
   [8,'南西',-.9881426,-.1535392,[306.88,311.78,315.38,322.55,326.10,333.30,336.88],
    [2.68,2.79,2.91,3.14,3.26,3.49,3.60],[2.68,2.79,2.91,3.14,3.26,3.49,3.60],
@@ -19,14 +19,34 @@ const sections=[
 const world=(c,s,r,h,u)=>[r*c-u*s,h,r*s+u*c]
 export const crossingStops=sections.map(([id,name,c,s])=>{
   const p=world(c,s,317.1,1.67,-8.98),t=world(c,s,316.64,1.27,1.1)
-  return {code:'CROSS'+id,name:name+'踏切',alias:'ふみきり 遮断機 遮断棒 車両専用路 横断 車道 '+id+'番柱',
+  return {code:'CROSS'+id,name:name+'踏切',alias:'ふみきり 踏切 遮断機 遮断棒 車両専用路 横断 車道 crossing barrier '+id+'番柱'+(id===74?' スイス館側 スイス 遮断機 Switzerland Swiss P22 Swiss Pavilion':''),
     zone:'大屋根リング下　'+id+'番柱',p,t,mark:t,street:[p,t],fov:63,mode:'walk',index:-1,crossing:id}
 })
+// 協会の運用図「南西離島踏切」。南西の8番柱とは別の車路横断部。
+const islandStop={code:'CROSS_SW_ISLAND',name:'南西離島踏切',zone:'セービングゾーン　コモンズ-D・オマーン館前',
+  alias:'南西離島 ふみきり 遮断機 遮断棒 車両専用路 車路 横断 S14 S15 ルーマニア館 ポーランド館',
+  p:[-165.07,1.67,38.14],t:[-175.60,2.47,45.62],mark:[-175.08,1.2,47.77],
+  fov:66,mode:'walk',index:-1,crossing:'SW_ISLAND'}
+islandStop.street=[islandStop.p,islandStop.t]
+crossingStops.push(islandStop)
 // 西ゲート側、専用車路を歩道から見る。起点は実写と点群を合わせた誘導柵の脇。
 const curb=(u,v,y)=>[-310.4-(2*u+3*v)/Math.sqrt(13),y,-294.4+(3*u-2*v)/Math.sqrt(13)]
 const tx=curb(-23,-2.12,1.67),tt=curb(0,4,.42)
 export const taxiStop={code:'TAXI',mode:'walk',index:-1,name:'タクシー乗降場',zone:'西ゲート　夢洲第1交通ターミナル',
   alias:'西口 交通広場 車両専用路 タクシー専用路 たくしー 乗り場 降り場',p:tx,t:tt,mark:tt,street:[tx,tt],fov:58}
+// 地図の門扉比較は遮断棒の実演と独立。通常の歩行・時刻更新では切り替えない。
+for(const [id,code,r,a,b,,,states] of laneGateViews){
+  const [,,c,s]=sections.find(row=>row[0]===id)
+  const outer=r>320
+  const [x,u,v]=code==='GATE8IN'?[309,-5.85,-.395]:code==='GATE74IN'?[306,-5.85,-.99]:
+    id===8?[338.20,-5.65,-.672]:id===74?[337.90,-7,-2.84]:
+    outer?[333,-5.85,-1.289]:[310,-8,-1.511]
+  const p=world(c,s,x,1.67,u),t=world(c,s,r+(outer?.8:-.8),.75,v)
+  const mark=world(c,s,r,.68,(a+b)*.5)
+  crossingStops.push({code,name:id+'番'+(outer?'外側':'内側')+'の門扉　'+(states.length?'選ぶごとに開閉を比較':'開放時'),
+    alias:'もんぴ 業務車路 車両用 金網 ゲート',zone:'大屋根リング下　'+id+'番柱',
+    p,t,mark,street:[p,t],fov:63,mode:'walk',index:-1,crossing:code})
+}
 // 北東の実写の角度変化。地図から選んだ時だけ通行規制を1回再生する。
 // 最初は開いた状態。閉鎖から解除までは同一映像の経過時間を使う。
 const frames=[[0,0],[4.34,0],[5.01,10],[5.46,17],[6.02,36],[6.46,63],[7.04,83],[7.49,90],
@@ -86,6 +106,7 @@ function assembly(scene,shared,row){
     transform.rotation.set(0,ry,0)
     transform.updateMatrix()
     b.push([transform.matrix.clone(),new T.Color(k).convertLinearToSRGB()])
+    return b.length-1
   }
   function box(x,y,z,dx,dy,dz,k){part('base',x,y,z,dx,dy,dz,k)}
   function tube(r,y,u,d,h,k,kind='post'){part(kind,r,y,u,d,h,d,k)}
@@ -127,7 +148,7 @@ function assembly(scene,shared,row){
         const x=r+(both?.328*e:0)
         casing(x,u,d,e)
         const z=u-d*.291
-        bars.push({x,z,e,length,y:1.114})
+        bars.push({x,z,e,length,y:1.114,paired:!!columns[i+e]?.[e>0?0:1]})
       }
       // 二本一組の反射ポールは梁間の歩道でなく、危険域の柱の脇。
       const end=id===50||id===74
@@ -143,7 +164,24 @@ function assembly(scene,shared,row){
       }
     }
   }
-  const fence=approaches(group,shared,id,c,s,part)
+  // 2025年の走査と RL-mid09/10・112/113・140/141。左・右の網が実写で見える区間。
+  // 半径始点・終点、始点での横位置、勾配。車路を横切る固定柵にはしない。
+  const ends=id===8?[[340.68,343.10,-3.55,.48],[340.68,343.10,3.91,.66]]:
+    id===22?[[340.13,344,-3.40,-.316],[340.17,343.15,2.83,-.316]]:
+    id===74?[[340.60,343.20,-3.18,-.50],[340.60,343.30,2.60,.56]]:[]
+  const fence=approaches(group,shared,id,c,s,part,ends)
+  // 規制中のみ棒先と両側の網端の内側を車路として扱う。74番内側は既存の網を使用。
+  const edges=id===50?[
+    [bars[0],302.23,-4.28-.285*2.23],[bars[10],302.68,1.83-.285*2.68],
+    [bars[9],340.4,-2.61-.13*3.6],[bars[19],340.39,4-.13*3.61]
+  ]:id===74?[
+    [bars[0],302.73,-3.29+.222*2.73],[bars[10],302.8,2.69+.222*2.8]
+  ]:[]
+  for(let j=0;j<ends.length;j++)edges.push([bars[9+10*j],ends[j][0],ends[j][2]])
+  for(let i=0,n=edges.length;i<n;i+=2){
+    const [,r,u]=edges[i],[,end,v]=edges[i+1]
+    edges.push([null,end,v,r,u])
+  }
   function instances(geo,mat,count,label){
     const mesh=new T.InstancedMesh(geo,mat,count)
     mesh.name=label
@@ -210,16 +248,16 @@ function assembly(scene,shared,row){
   }
   fold(0)
   group.visible=false
-  let start=null,held=false
-  function update(p,t){
+  let start=null,held=false,age=0
+  function update(p,t,walker){
     const dx=p.x-322*c,dz=p.z-322*s
     group.visible=dx*dx+dz*dz+p.y*p.y<197*197
     if(start==null)return
-    // 横断中に閉じて歩行者が取り残されることを防ぐ。
-    if(t-start>=4.3&&old===0&&p.y<3.4&&Math.abs(p.z*c-p.x*s)<5.49&&Math.abs(p.x*c+p.z*s-321.7)<19.85){
+    // 降下を始める前に進入した人の退出を待つ。上昇完了後に再発動させない。
+    if(t-start>=4.3&&age<=4.34&&walker.y<3.4&&Math.abs(walker.z*c-walker.x*s)<5.49&&Math.abs(walker.x*c+walker.z*s-321.7)<19.85){
       start=t-4.26;held=true
     }else if(held){start=t-4.26;held=false}
-    const age=t-start
+    age=t-start
     lamps.uniforms.flare.value=age>.35&&age<103.76?.24+.67*Math.pow(.5+.5*Math.sin(age*10.5),3):0
     fold(inclination(age))
     if(age>=103.76||age<0)start=null
@@ -235,15 +273,156 @@ function assembly(scene,shared,row){
       if(Math.abs(a-r)<w+.156&&Math.abs(b-u)<h+.156)return true
     }
     for(const [a,b] of posts)if((a-r)**2+(b-u)**2<.043)return true
-    if(old>.04)for(const b of bars){
+    const lowering=age>4.34&&age<7.49
+    if(edges&&(lowering||bars[0].tipY<1.93)&&(r<304||r>339))for(const [b,end,v,r0,u0] of edges){
+      const tip=b?(lowering?b.x+b.length*b.e:b.tipX):r0,a=b?b.z:u0
+      const dr=end-tip,du=v-a
+      const f=Math.max(0,Math.min(1,((r-tip)*dr+(u-a)*du)/(dr*dr+du*du)))
+      if((r-tip-f*dr)**2+(u-a-f*du)**2<.231**2)return true
+    }
+    if(lowering||old>.04)for(const b of bars){
       if(Math.abs(b.z-u)>.231)continue
       const dx=(r-b.x)*b.e
-      if(dx<-.14||dx>(b.tipX-b.x)*b.e+.106)continue
-      if(Math.min(b.tipY,b.y+Math.max(dx,0)/Math.tan(old))<1.93)return true
+      // 降下中は棒がこれから通る範囲に新たに進入させない。上昇中は実際の高さを使う。
+      // 向き合う先端には横幅と同じ余裕を取る。北東の最大隙間 .352 m も連続する。
+      const reach=lowering?b.length:(b.tipX-b.x)*b.e
+      if(dx<-.14||dx>reach+(b.paired?.231:.106))continue
+      if(lowering||Math.min(b.tipY,b.y+Math.max(dx,0)/Math.tan(old))<1.93)return true
     }
     return false
   }
-  return {id,group,blocked,update,begin(t){start=t;held=false;fold(0)}}
+  return {id,group,blocked,update,get active(){return start!=null},begin(t){start=t;held=false;age=0;fold(0)}}
+}
+// Shinpo-05/06、06OC95980B。u はコモンズDからオマーンへ、v はルーマニア・ポーランド側へ。
+// 機器の内側の回転軸 u、台中心 v、各腕の向き、長さ、起立時の傾き。中央の二本は交差して立つ。
+function southWestIslandCrossing(scene,shared){
+  const s=.236,c=Math.sqrt(1-s*s),cx=-175.08,cz=47.77
+  const banks=[
+    [-2.23,-11.76, 1,4.85,-.087],[-2.25,-.46,0,5.99,-.088],[-2.30,10.87,-1,4.85,-.028],
+    [ 2.31,-10.26, 1,4.37,-.011],[ 2.29, .53,0,5.99,-.100],[ 2.27,11.36,-1,4.37,-.016]
+  ]
+  const group=new T.Group()
+  group.name=islandStop.name
+  group.position.set(cx,0,cz)
+  group.rotation.y=Math.asin(s)
+  group.visible=false
+  scene.add(group)
+  const boxes=[],posts=[],details=[],marks=[],bases=[],arms=[]
+  const bollards=[[-3.74,-12.01],[3.81,-10.09],[3.83,.24]]
+  const obj=new T.Object3D(),tint=new T.Color()
+  function instances(geo,material,parts,name){
+    const mesh=new T.InstancedMesh(geo,material,parts.length)
+    mesh.name=name
+    parts.forEach(([u,y,v,w,h,d,k,yaw=0,roll=0],i)=>{
+      obj.position.set(u,y,v)
+      obj.rotation.set(0,yaw,roll)
+      obj.scale.set(w,h,d)
+      obj.updateMatrix()
+      mesh.setMatrixAt(i,obj.matrix)
+      mesh.setColorAt(i,tint.setHex(k).convertLinearToSRGB())
+    })
+    group.add(mesh)
+    return mesh
+  }
+  // この区間は平坦な既設舗装。点字ブロックは tactile.js の連続列を残す。
+  for(const [u,a,b,tactile] of [[-3.80,-12.01,11.12,2.765],[3.81,-10.09,11.85,2.38]]){
+    for(const [lo,hi] of [[a,tactile-.152],[tactile+.152,b]])
+      boxes.push([u,.002,(lo+hi)*.5,.124,.004,hi-lo,0xe9e8e2])
+  }
+  for(const [u,v] of bollards){
+    posts.push([u,.425,v,.187,.85,.187,0xe9a31d],[u,.865,v,.161,.03,.161,0xe9a31d])
+  }
+  for(const [u,v,end,len,lean] of banks){
+    const side=Math.sign(u),x=u+side*.332,depth=end?.80:1.42
+    bases.push([x,v,depth*.5])
+    boxes.push([x,.064,v,.844,.128,depth,0xc2bfb8])
+    for(const dir of end?[end]:[-1,1]){
+      const z=v+(end?0:dir*.31),axis=u+(end?0:dir*.052)
+      arms.push({u:axis,v:z,dir,len,lean})
+      boxes.push([x,.66,z,.412,1.064,.476,0x686b70],
+        [x,1.204,z,.419,.024,.485,0x818589],
+        [x-side*.207,1.109,z,.052,.176,.183,0x464b52])
+      posts.push([(axis+x)*.5,1.117,z,.126,Math.abs(x-axis)+.072,.126,steel,0,Math.PI/2])
+      // 来場者写真で見える戸面・黒い窓。小字の代筆を避け、手の禁止図だけ既存標識から切り出す。
+      const face=z+dir*.241
+      details.push([x,.665,face,.392,1.019,.009,0x60646a],
+        [x,.611,face+dir*.01,.201,.126,.018,0x181b21],
+        [x-side*.143,.685,face+dir*.009,.019,.063,.018,metal],
+        [x-side*.237,1.117,z,.055,.151,.14,0xb8bcc0])
+      if(dir<0&&(end===0||side>0))marks.push([x,.915,face-.008,.134,.13,1,0xffffff,Math.PI])
+    }
+  }
+  instances(shared.base,shared.coat,boxes,'基礎・制御箱・白線')
+  instances(shared.post,shared.coat,posts,'回転軸と黄ポール')
+  const fine=instances(shared.base,shared.coat,details,'戸面と取付金具')
+  const hand=shared.hand.clone(),uv=hand.attributes.uv
+  for(let i=0;i<uv.count;i++)uv.setY(i,1-(1-uv.getY(i))*.716)
+  const labels=instances(hand,shared.print,marks,'接触禁止の図')
+  // 黄黒の境ごとに頂点色を分け、全8本の行列だけを可動にする。リング用の折り曲げ機構は使わない。
+  const bands=21,rod=new T.CylinderGeometry(.022,.043,1,8,bands).toNonIndexed()
+  const p=rod.attributes.position,colors=new T.BufferAttribute(new Float32Array(p.count*3),3)
+  for(let i=0;i<p.count;i+=3){
+    const band=Math.floor(((p.getY(i)+p.getY(i+1)+p.getY(i+2))/3+.5)*bands)
+    tint.setHex(band<bands&&band%2?yellow:black).convertLinearToSRGB()
+    for(let j=i;j<i+3;j++)colors.setXYZ(j,tint.r,tint.g,tint.b)
+  }
+  rod.setAttribute('color',colors)
+  const motion=new T.InstancedMesh(rod,shared.light.material(9,null,[1,1,1],true),arms.length)
+  motion.name='南西離島の直線遮断棒'
+  motion.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  motion.boundingSphere=new T.Sphere(new T.Vector3(0,3.5,0),14)
+  group.add(motion)
+  let last=-1,start=null,age=0
+  function rotate(q){
+    if(last===q)return
+    last=q
+    for(let i=0;i<arms.length;i++){
+      const a=arms[i],r=a.lean+q*(1-a.lean*2/Math.PI)
+      const dy=Math.cos(r),dv=a.dir*Math.sin(r)
+      obj.position.set(a.u,1.117+dy*a.len*.5,a.v+dv*a.len*.5)
+      obj.rotation.set(r*a.dir,0,0)
+      obj.scale.set(1,a.len,1)
+      obj.updateMatrix()
+      motion.setMatrixAt(i,obj.matrix)
+      // 棒のうち頭の高さ以下になる区間を、同じ姿勢から求める。
+      a.reach=Math.max(0,Math.sin(r)*Math.min(a.len,.813/Math.max(dy,.001)))
+    }
+    motion.instanceMatrix.needsUpdate=true
+  }
+  rotate(0)
+  function blocked(x,z){
+    const dx=x-cx,dz=z-cz
+    if(Math.abs(dx)>8||Math.abs(dz)>14)return false
+    const u=c*dx-s*dz,v=s*dx+c*dz
+    if(Math.abs(u)>4.2)return false
+    for(const [a,b,h] of bases)if(Math.abs(u-a)<.59&&Math.abs(v-b)<h+.17)return true
+    for(const [a,b] of bollards)if((u-a)**2+(v-b)**2<.072)return true
+    // 車路の出入口。両端の台を結ぶ斜めの線より奥へは歩いて進入しない。
+    if(Math.abs(u)<2.35&&((v< -11.02+.33*u&&v> -13.7)||(v>11.12+.108*u&&v<13.6)))return true
+    if(last>0)for(const a of arms){
+      const d=(v-a.v)*a.dir
+      if(Math.abs(u-a.u)<.218&&d>-.17&&d<(age<7.49?a.len:a.reach)+.17)return true
+    }
+    return false
+  }
+  function update(p,t,walker){
+    const dx=p.x-cx,dz=p.z-cz,d2=dx*dx+dz*dz+p.y*p.y
+    group.visible=d2<163*163
+    fine.visible=labels.visible=d2<42*42
+    if(start===null)return
+    const next=t-start
+    // 地図から選んだ時だけ既存の実写時間を共用。この地点の実測時間・運行周期ではない。
+    // リングと同じく、横断中は降下を始めず、降下中の新たな進入は棒の手前で止める。
+    const wx=walker.x-cx,wz=walker.z-cz
+    if(next>=4.30&&last===0&&walker.y<3.4&&Math.abs(c*wx-s*wz)<2.61&&Math.abs(s*wx+c*wz)<12.25){
+      start=t-Math.max(4.26,age)
+      return
+    }
+    age=next
+    rotate(inclination(age))
+    if(age>=102.73||age<0)start=null
+  }
+  return {id:islandStop.crossing,group,blocked,update,get active(){return start!=null},begin(t){age=0;start=t;rotate(0)}}
 }
 export function ringCrossings(scene,light,ground){
   const access=accessMaterials(light)
@@ -253,12 +432,64 @@ export function ringCrossings(scene,light,ground){
     for(let j=0;j<4;j++)uv.setXY(j,(i+.01+.98*uv.getX(j))*.5,1-(1-uv.getY(j))*(i?.901:.66))
     return plane
   }
-  const shared={light,access,ground,post,lamp:post,base:new T.BoxGeometry(),hand:plate(0),stop:plate(1),
+  const shared={light,access,ground,gateViews:new Map(),post,lamp:post,base:new T.BoxGeometry(),hand:plate(0),stop:plate(1),
     coat:light.material(9,null,[1,1,1]),print:light.material(10,labels(),[1,1,1])}
   const systems=sections.map(row=>assembly(scene,shared,row))
+  systems.push(southWestIslandCrossing(scene,shared))
   return {
-    visit(id,t){systems.find(b=>b.id===id)?.begin(t)},
+    active(id){return !!systems.find(b=>b.id===id)?.active},
+    visit(id,t){
+      const compare=shared.gateViews.get(id)
+      if(compare)return compare()
+      systems.find(b=>b.id===id)?.begin(t)
+    },
     blocked(x,z){return systems.some(b=>b.blocked(x,z))},
-    update(p,t){for(const b of systems)b.update(p,t)}
+    update(p,t){for(const b of systems)b.update(p,t,this?.walker??p)}
+  }
+}
+
+// 開閉は観察の選択時に1回だけ。通常歩行へ定期的な規制を追加しない。
+// 74番柱とスイス館は約100 m離れている。新設を推測せず、対応する車路の観察位置へ移動する。
+export function crossingControl(go){
+  const button=document.createElement('button')
+  button.type='button';button.id='crossingReplay';button.className='glass';button.hidden=true
+  Object.assign(button.style,{padding:'0 12px',fontSize:'13px',height:'36px',borderRadius:'18px',whiteSpace:'nowrap'})
+  const narrow=matchMedia('(max-width:760px), (max-height:545px) and (max-width:1024px)')
+  function positionButton(){
+    const frame=document.getElementById('viewer')
+    if(frame&&narrow.matches){
+      button.classList.add('tour')
+      Object.assign(button.style,{position:'fixed',left:'50%',top:'calc(env(safe-area-inset-top, 0px) + 64px)',transform:'translateX(-50%)',zIndex:'5',pointerEvents:'auto'})
+      frame.append(button)
+    }else{
+      button.classList.remove('tour')
+      Object.assign(button.style,{position:'',left:'',top:'',transform:'',zIndex:'',pointerEvents:''})
+      document.getElementById('others').after(button)
+    }
+  }
+  positionButton()
+  narrow.addEventListener('change',positionButton)
+  let choice=null,language
+  button.onclick=()=>{if(choice){const point=choice;choice=null;button.hidden=true;go(point)}}
+  return (spot,focus,occupied,crossings)=>{
+    const p=focus.base
+    let point=null
+    if(!occupied&&focus.mode==='walk'&&p.y<3.5){
+      for(let i=0;i<sections.length;i++){
+        const [id,,c,s]=sections[i],r=p.x*c+p.z*s,u=p.z*c-p.x*s
+        const nearby=r>301&&r<342&&Math.abs(u)>5.6&&Math.abs(u)<28
+        const access=id===74&&((r>222&&r<=301&&Math.abs(u-.222*(r-300))<12)||
+          (spot.code==='P22'&&p.x>131&&p.x<202&&p.z>82&&p.z<162))
+        if((nearby||access)&&!crossings.active(id)){point=crossingStops[i];break}
+      }
+    }
+    if(choice===point&&language===document.documentElement.lang)return
+    language=document.documentElement.lang
+    choice=point;button.hidden=!point
+    if(!point)return
+    const en=document.documentElement.lang==='en'
+    button.textContent=en?'Watch the barrier':'遮断機を見る'
+    button.title=en?'Go to the crossing at pillar '+point.crossing+' and watch one cycle':
+      point.crossing+'番柱の踏切に移動して開閉を1回再生'
   }
 }

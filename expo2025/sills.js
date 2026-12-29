@@ -51,6 +51,7 @@ import {studio} from './studio.js'
 import {mountain,mountainGround} from './mountain.js'
 import {fronts} from './fronts.js'
 import {commonsFront} from './commons-front.js'
+import {attachDetail} from './detail-assets.js'
 import {travelRoomBlocked} from './travel-room.js'
 const V=(...p)=>new T.Vector3(...p)
 const black=0x282b31,seam=0x191d23,steel=0x666c76,edge=0x797f87,chrome=0xbec0c3,handle=0xb4babb
@@ -579,6 +580,116 @@ function monacoLobby(scene,light,x,z){
   return g
 }
 
+// 47-4。低精細では共用棟の庇の先が一枚の壁になり、六つの戸口をまとめて隠していた。
+// 近景と共通の建具寸法で壁を軒下へ戻す。区画47の遠景の子にして、切替時に残さない。
+function sharedPorch(s,low){
+  const get=label=>low.find(m=>m.userData.group===47&&m.userData.label===label)
+  const shell=get('2-2-0'),base=get('')?.geometry,g=shell?.geometry
+  const name='47-4 三館の軒下と出入口（遠景）'
+  if(s.group!=='47'||shell?.getObjectByName(name)||g?.index?.count!==2425*3||base?.index?.count!==305*3)return
+  const p=g.attributes.position,b=base.attributes.position,I=g.index.array,J=base.index.array
+  const {world,doors,profile,joints}=s
+  if(p.count!==3061||b.count!==319||doors.length!==6||Math.abs(s.w-36.5834)>.01)return
+  const check=(a,j,list)=>list.every((id,k)=>a[3*j+k]===id)
+  if(!check(I,1515,[1809,1810,1811,1809,1811,1812])||
+     !check(J,217,[221,222,223])||!check(J,219,[225,222,221]))return
+  const at=(attr,k)=>[attr.getX(k),attr.getY(k),attr.getZ(k)]
+  function match(attr,k,u,h,v){
+    const a=at(attr,k)
+    return world(u,h,v).every((x,i)=>Math.abs(x-a[i])<.012)
+  }
+  if(!match(p,1809,36.677,3.719,1.74)||!match(p,1810,-1.644,3.718,1.8)||
+     !match(p,1811,-1.644,.467,1.8)||!match(p,1812,36.677,.467,1.74)||
+     !match(b,221,.087,.467,-23.775)||!match(b,222,36.677,.467,1.74)||
+     !match(b,223,-1.644,.467,1.8)||!match(b,225,36.633,.468,-26.155))return
+  if(![3.1956,5.7878,15.8064,18.3986,28.4172,31.0094].every((x,i)=>{
+    const [u,y,d,w,h]=doors[i]
+    return Math.abs(u-x)<.002&&Math.abs(y+h-2.979)<.002&&Math.abs(d+2.0163)<.002&&Math.abs(w-2.3634)<.002
+  }))return
+
+  const P=[],C=[],K=[],bottom=-.026
+  function face(a,b,c,d,col){
+    const k=P.length/3
+    for(const q of [a,b,c,d]){P.push(...q);C.push(col>>16,col>>8&255,col&255)}
+    K.push(k,k+1,k+2,k,k+2,k+3)
+  }
+  const height=(a,y)=>[a[0],y,a[2]]
+  const panel=(a,b,y,h,c)=>face(height(a,y),height(b,y),height(b,h),height(a,h),c)
+  const wall=(l,r,y,h,d,c)=>panel(world(l,0,d),world(r,0,d),y,h,c)
+  const side=(x,d,e,y,h,c)=>panel(world(x,0,d),world(x,0,e),y,h,c)
+  const flat=(l,r,y,d,e,c)=>face(world(l,y,d),world(r,y,d),world(r,y,e),world(l,y,e),c)
+  function box(x,y,z,w,h,d,c){
+    const l=x-w/2,r=x+w/2,a=y-h/2,t=y+h/2,f=z+d/2,k=z-d/2
+    wall(l,r,a,t,f,c);wall(r,l,a,t,k,c)
+    side(l,k,f,a,t,c);side(r,f,k,a,t,c)
+    flat(l,r,t,f,k,c);flat(l,r,a,k,f,c)
+  }
+  // 下面217と219が戸口を横切っていた。元の四隅で下げ、残す側面と裏側の継ぎ目を塞ぐ。
+  const rim=[223,221,225,222].map(i=>at(b,i)),foot=rim.map(q=>height(q,bottom))
+  face(...foot,0x525762)
+  for(let i=0;i<3;i++)face(rim[i],rim[i+1],foot[i+1],foot[i],0x45464b)
+
+  // 軒先の上辺は元の屋根に接続する。下端・軒天・梁は既存の awning と同じ位置。
+  const [lo,hi,,under,inner,outer]=profile
+  const L=at(p,1810),R=at(p,1809),A=world(0,0,0),B=world(s.w,0,0)
+  function lip(x){
+    const t=(x+1.644)/38.321
+    return [L[0]+t*(R[0]-L[0]),0,L[2]+t*(R[2]-L[2])]
+  }
+  const U=lip(0),V=lip(s.w)
+  face(L,R,height(R,hi),height(L,hi),0x525e6d)
+  panel(L,R,lo,hi,0x666c76);panel(L,R,under,lo,0x3e4449)
+  panel(L,U,bottom,under,0x515764);panel(V,R,bottom,under,0x515764)
+  panel(U,A,bottom,under,0x45464b);panel(B,V,bottom,under,0x45464b)
+  face(...[A,B,V,U].map(q=>height(q,under)),0x565b62)
+  for(const x of joints)box(x,under-.055,(inner+outer)/2,.092,.106,outer-inner,0x3e4449)
+
+  let edge=0
+  for(const [i,[x,y,d,w,h]] of doors.entries()){
+    const end=x+w,c=x+w/2,head=y+h
+    wall(edge,x,bottom,under,0,0x60616a)
+    wall(x,end,head,under,0,0x45464b)
+    side(x,d,0,bottom,head,0x515764);side(end,0,d,bottom,head,0x515764)
+    flat(x,end,head,d,0,0x303239);flat(x,end,.004,0,d,0x575869)
+    // P16 の片開きと P15・P14 の両開き。開口の奥には板を置かない。
+    const jamb=i<2?w/2-1.066:.073
+    box(c,head-.037,d+.008,w,.074,.155,steel)
+    box(c,i<2?.021:.009,d+.009,w,i<2?.034:.018,.245,0x979995)
+    for(const sign of [-1,1]){
+      box(c+sign*(w-jamb)/2,head/2-.037,d+.008,jamb,head-.074,.155,steel)
+      // P15 は hall-p15-room の外開き。P14 は共通建具の内開きが残る。
+      if(i===2||i===3){
+        const u=12.194+(i===2?4.8:7.39)+sign*1.13
+        box(u,1.47,-1.42,.045,2.86,1.08,0x5d6b7c)
+      }else if(i>=4)box(c+sign*(w/2-.107),1.45,d-.566,.064,2.812,1.124,0x4d535d)
+    }
+    if(i<2){
+      // myaku-entry の閉じた側と hall-p16 の外向きに90度開く側。
+      box(c-.536,1.477,-1.981,1.054,2.853,.044,0x40444d)
+      box(c+1.041,1.477,-1.454,.044,2.853,1.054,0x40444d)
+      for(const y of [.846,1.12]){
+        box(c-.447,y,-1.928,.029,.037,.078,0xa0a0a0)
+        box(c+.981,y,-1.016,.078,.037,.029,0xa0a0a0)
+      }
+      box(c-.447,.983,-1.888,.024,.309,.028,0xafafb1)
+      box(c+.941,.983,-1.016,.028,.309,.024,0xafafb1)
+    }
+    edge=end
+  }
+  wall(edge,s.w,bottom,under,0,0x60616a)
+  for(const x of [3.18,5.67,8.17])box(x,1.49,.056,.095,2.98,.103,0x303239)
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(P,3))
+  geo.setAttribute('color',new T.Uint8BufferAttribute(C,3,true))
+  geo.setIndex(K);geo.computeBoundingSphere()
+  const part=new T.Mesh(geo,s.light.material(0,null,[1,1,1],true))
+  part.name=name;part.userData.group=47
+  attachDetail(shell,part)
+  // 面番号は他の処理も参照する。元の4面だけを縮退し、並びと共有頂点を変えない。
+  for(const [index,f]of [[I,1515],[I,1516],[J,217],[J,219]])index[3*f+1]=index[3*f+2]=index[3*f]
+  g.index.needsUpdate=base.index.needsUpdate=true
+}
+
 // 近景待ちの着地点に重なる遠景の壁だけを開く。退場・近景の読込後は元に戻す。
 function landingFront(s,low,group,count,first,ids,x,y,z){
   if(+s.group!==group||s.commonsNear)return
@@ -636,6 +747,7 @@ export async function sills(scene,light,letters,ring,low,mobile){
     else if(s.key==='W05')feast(s,block)
     else if(s.key==='W01')studio(s,block)
     else fronts(s,block,tick,flowers,orbs)
+    if(s.key==='P14')sharedPorch(s,low)
     if(s.key==='W05')landingFront(s,low,30,1968,1723,[2135,2136,2137,2136,2138,2137],-193.5635,2.142,-285.3268)
     if(s.key==='S02')landingFront(s,low,38,70,66,[98,99,100,98,100,101],-172.9416,1.67,-94.2191)
     s.add()

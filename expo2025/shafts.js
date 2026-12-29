@@ -2,7 +2,7 @@ import {bankGlints} from './bank-glints.js'
 import {lowCrossings,crossingChart} from './low-crossings.js'
 import {pairAxes} from './paired-lights.js'
 import {crossBeams,beamClock} from './cross-beams.js'
-import {rapidBeams,rapidFan,beamVolume} from './rapid-beams.js'
+import {rapidBeams,rapidFan,beamVolume,beamSection} from './rapid-beams.js'
 import {openingBeams} from './opening-beams.js'
 import {measuredBeams} from './bank-observations.js'
 import {bankV} from './short-fans.js'
@@ -77,15 +77,16 @@ const lowFragment=`
    vec3 p=pos;
    float h=p.y+tilt*p.z;
    float stepY=d.y+tilt*d.z;
-   bool inside=abs(eye.y+tilt*eye.z)<.26&&eye.z>0.&&eye.z<range&&eye.x>lo*eye.z&&eye.x<hi*eye.z;
-   if(inside==gl_FrontFacing)discard;
+   // 出口面から目へ戻る。手前の面が近クリップ面より内側でも、光の残る区間を切らない。
    vec4 span=vec4(p.x-lo*p.z,hi*p.z-p.x,range-p.z,p.z);
-   vec4 dv=vec4(lo*d.z-d.x,d.x-hi*d.z,d.z,-d.z);
-   vec4 until=mix(vec4(180.),span/max(dv,vec4(.00001)),greaterThan(dv,vec4(.00001)));
+   vec4 dv=vec4(d.x-lo*d.z,hi*d.z-d.x,-d.z,d.z);
+   vec4 until=mix(vec4(180.),max(span,vec4(0.))/max(dv,vec4(.00001)),greaterThan(dv,vec4(.00001)));
    float len=min(min(until.x,until.y),min(until.z,until.w));
-   len=min(len,(.26-sign(stepY)*h)/max(.00001,abs(stepY)));
-   if(inside){len=distance(p,eye);p=eye;}
+   len=min(len,(.26+sign(stepY)*h)/max(.00001,abs(stepY)));
+   len=min(len,distance(p,eye));
    if(len<=.00001)discard;
+   p-=d*len;
+   float forward=clamp(-dot(d,normalize(p+vec3(0.,0.,.001))),0.,1.);
    // 前後の水面反射まで含む見かけの幅から、散乱の芯を中心に積分する。
    float center=p.y+tilt*p.z;
    if(abs(stepY)>.0001){
@@ -128,14 +129,12 @@ const lowFragment=`
      #endif
    }
    #ifdef SWEEP
-   float forward=clamp(-dot(d,normalize(pos+vec3(0.,0.,.001))),0.,1.);
    vec3 integrated=beam*min(dt,16./float(N));
    // 近くで水平に見ると散乱体を長く通り、真上からは薄い層だけを通過する。
    vec3 emission=(.72+1.34*pow(forward,5.))*(1.-exp(-.54*integrated));
    gl_FragColor=vec4(emission,1.);
    #else
    float opacity=sum*min(dt,16./float(N));
-   float forward=clamp(-dot(d,normalize(pos+vec3(0.,0.,.001))),0.,1.);
    float flux=(.37+mix(2.18,.54,fill)*pow(forward,6.))*(1.-exp(-.96*opacity));
    gl_FragColor=vec4(hue*flux,1.);
    #endif
@@ -148,7 +147,7 @@ function bank(sign,texture,mobile,sweep=false){
     0,.26,0,x,-.5,r,z,-.5,r
   ],3))
   geo.setIndex([0,2,1, 3,4,5, 0,1,4,0,4,3, 1,2,5,1,5,4, 2,0,3,2,3,5])
-  const mesh=new T.Mesh(geo,new T.ShaderMaterial({...common,side:T.DoubleSide,forceSinglePass:true,
+  const mesh=new T.Mesh(geo,new T.ShaderMaterial({...common,side:T.BackSide,forceSinglePass:true,
     defines:sweep?{N:mobile?12:20,SWEEP:1}:{N:mobile?8:14},uniforms:{distribution:{value:texture},row:{value:0},rise:{value:new T.Vector4()},fade:{value:new T.Vector4()},fill:{value:0},signU:{value:sign},hue:{value:new T.Vector3()},thickness:{value:.1}},
     vertexShader:lowVertex,fragmentShader:lowFragment}))
   mesh.position.set(sign*71.5,1.03,55.3)
@@ -190,19 +189,18 @@ const vertex=`
    gl_Position=projectionMatrix*vec4(point,1.);
  }`
 const fragment=`
+ ${beamSection}
  varying vec3 point,base,axis,flux;
  varying float lengthM,spread,zoom,measured;
  uniform float pixelHeight;
  uniform bool blueEnd,fanCue;
  void main(){
    vec3 d=normalize(point);
-   float c=dot(axis,d);
-   vec3 normal=axis-c*d;
-   float denom=max(.000001,dot(normal,normal));
-   float h=mix(.5*lengthM,-dot(base,normal)/denom,smoothstep(.000001,.0001,denom));
+   float c=clamp(dot(axis,d),-1.,1.);
+   vec2 slice=beamSection(base,axis,d,c,lengthM,vec2(.029,spread),.94/(pixelHeight*zoom),.0001);
+   float h=slice.x,denom=max(.000001,slice.y);
    float depth=dot(base,d)+h*c;
-   if(h<=0.||h>=lengthM||depth<=0.)discard;
-   vec3 delta=depth*d-base-axis*h;
+   vec3 delta=max(depth,0.)*d-base-axis*h;
    float k=h/lengthM;
    float r=mix(.029,spread,k);
    float w=max(r,.94*max(.0,-(base+axis*h).z)/(pixelHeight*zoom));
@@ -224,8 +222,8 @@ const fragment=`
      float tail=.13*smoothstep(.42,.70,k)+.35*smoothstep(.70,.91,k);
      profile=(nearLamp+tail)*(1.-smoothstep(.89,.98,k));
    }
-   float gain=min(3.25,inversesqrt(denom))*phase*profile*scatter*r/w;
-   gl_FragColor=vec4(flux*gain*.36,1.);
+   float gain=smoothstep(-w,w,depth)*min(3.25,inversesqrt(denom))*phase*profile*scatter*r/w;
+   gl_FragColor=vec4(flux*gain*(.36*exitWeight()),1.);
  }`
 function uplights(n,pixelHeight,mobile){
   const geo=new T.InstancedBufferGeometry()

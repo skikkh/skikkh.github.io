@@ -5,7 +5,8 @@ import * as T from './lib/three.module.min.js'
 import {workbench} from './facility-kit.js'
 import {printedPanel} from './panel-print.js'
 
-const halls=[
+import {southHall,southSheet,southTables,southFittings,southSeat,progressSeats} from './shinpo-rest.js'
+const halls = [
  ['A',-98.02349,-37.85961,.18734684,25,[3.72,12.44,21.08],[3.28,5.49,7.70,10.0,12.19,14.42,16.62]],
  ['B',-104.73944,-14.99938,.18510393,10,[4.97],[2.70,5.12,7.55,9.96,12.37,14.76,17.10]],
  ['C',-86.35872,-11.13913,.26919360,10,[5.05],[2.70,5.18,7.56,9.96,12.37,14.76,17.10]],
@@ -54,7 +55,10 @@ function shelter(scene,light,ground,mobile,sheet,[letter,ox,oz,a,width,lanes,lev
  const flat=(u,v)=>[ox+u*cs-v*sn,oz+u*sn+v*cs]
  const xyz=(u,y,v)=>[ox+u*cs-v*sn,y,oz+u*sn+v*cs]
  const [X,Z]=flat(width*.5,10)
- const start=(s)=>workbench(scene,light,'S18 団体休憩所 '+letter+' '+s,X,Z,18,ground)
+ const south=letter==='S19'
+ const name=south?'S19 団体休憩所 ':'S18 団体休憩所 '+letter+' '
+ const start=s=>workbench(scene,light,name+s,X,Z,18,ground)
+ const open=(s,u)=>south?s===-1&&(u===5||u===10):s===1&&(letter==='D'&&u===5||letter==='A'&&u===10)
  const fit=start('白い上屋'),low=start('遠景の席')
  const labelPos=[],labelUV=[],labelIndex=[]
  let kit=fit
@@ -133,7 +137,7 @@ function shelter(scene,light,ground,mobile,sheet,[letter,ox,oz,a,width,lanes,lev
     rod(p,.51,v,q,3.23,v,.011,rail)
     rod(p,3.25,v+s*.05,q,6.47,10,.009,rail)
    }
-   if(!(letter==='D'&&s===1&&u===5||letter==='A'&&s===1&&u===10)){
+   if(!open(s,u)){
     // 木の格子を挟んだ外周。入口の切れ目を保つ。
     beam(u+2.5,.07,v,4.79,.085,.078,0x886447)
     beam(u+2.5,.782,v,4.79,.078,.078,0x916245)
@@ -144,7 +148,18 @@ function shelter(scene,light,ground,mobile,sheet,[letter,ox,oz,a,width,lanes,lev
  }
  beam(width/2,6.611,10,width+.41,.103,.14,rim)
  // 平面の16区画は各60席。6人掛けを10卓ずつ。中央の一列は間を空ける。
- const slots=[]
+ const slots=south?southTables():[]
+ if(south){
+  for(const [u,z,cross] of slots){
+   southSeat(low,xyz,a,u,z,cross,false)
+   if(cross)stop(u,z-.924,u,z+.924,1.346)
+   else stop(u-.924,z,u+.924,z,1.346)
+  }
+  southFittings({beam,rod,stop,print})
+  // 妻側に座席列が迫るので、柱脚の実幅まで確保。
+  for(const u of [0,width])for(const z of [0,5,10,15,20])stop(u-.205,z,u+.205,z,.38)
+  for(const u of [5,10,15])for(const z of [0,20])stop(u-.205,z,u+.205,z,.38)
+ }else{
  const letterNo='ABCD'.indexOf(letter),n0=[0,6,8,10][letterNo]
  for(const [n,u]of lanes.entries()){
   for(const [i,z]of levels.entries()){
@@ -180,19 +195,21 @@ function shelter(scene,light,ground,mobile,sheet,[letter,ox,oz,a,width,lanes,lev
  beam(xSign,1.018,zSign,.566,1.96,.164,white,'普通',angle)
  print(xSign-Math.sin(angle)*.086,1.025,zSign+Math.cos(angle)*.086,.559,1.931,angle,letterNo*512+76,0,letterNo*512+436,1148)
  stop(xSign-.27*Math.cos(angle),zSign-.27*Math.sin(angle),xSign+.27*Math.cos(angle),zSign+.27*Math.sin(angle),.184)
- const core=fit.end(),benches=low.end()
+ }
+ const core = fit.end(),benches=low.end()
  const geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(labelPos,3))
  geo.setAttribute('uv',new T.Float32BufferAttribute(labelUV,2))
  geo.setIndex(labelIndex);geo.computeVertexNormals()
- const signs=new T.Mesh(geo,sheet);signs.name=letter+'棟と各区画の案内';core.group.add(signs)
+ const signs=new T.Mesh(geo,sheet);signs.name=south?'S19・入口と6区画の案内':letter+'棟と各区画の案内';core.group.add(signs)
  core.group.userData.seats=slots.length*6
  function small(){
   const detail=start('天板、腰掛け、格子、金物')
   kit=detail
   // 連結する机の黒い丸脚は座面の下で地面まで曲げ戻す。
-  for(const [u,z,p] of slots){
-   const x=u,y=.727
+  if(south)for(const [u,z,cross] of slots)southSeat(kit,xyz,a,u,z,cross,true)
+  else for(const [u,z,p] of slots){
+   const x=u, y=.727
    for(let i=0;i<7;i++)beam(x,y,z+(i-3)*.097,1.849,.041,.092,rowColour[(i+p)%7])
    for(const s of [-1,1]){
     for(let i=-1;i<=1;i++)beam(x,.431,z+s*.535+i*.092,1.849,.035,.088,rowColour[(p+i+7)%7])
@@ -218,7 +235,7 @@ function shelter(scene,light,ground,mobile,sheet,[letter,ox,oz,a,width,lanes,lev
      for(const side of [-1,1])beam(u+side*.057,3.386+h*.073,v+s*.117,.028,.029,.021,rail)
     }
     rod(u,peak(10)+.002,10,u,peak(-.445)+.003,10+s*10.445,.015,rim)
-    if(u===width||letter==='D'&&s===1&&u===5||letter==='A'&&s===1&&u===10)continue
+    if(u===width||open(s,u))continue
     // 納入写真の菱格子。左右方向をずらし、端の材料を笠木で切る。
     for(let j=-3;j<28;j++)for(const d of [-1,1]){
      const start=u+.167+j*.168,lo=Math.max(0,u+.162-start),hi=Math.min(.659,u+4.838-start)
@@ -261,8 +278,14 @@ function shelter(scene,light,ground,mobile,sheet,[letter,ox,oz,a,width,lanes,lev
 export function groupShelters(scene,light,ground,mobile){
  const sheet=printedPanel(light,10,lettering)
  const tents=halls.map(h=>shelter(scene,light,ground,mobile,sheet,h))
+ const south=shelter(scene,light,ground,mobile,printedPanel(light,10,southSheet),southHall)
+ const plaza=progressSeats(scene,light,ground)
  return {
-  block(x,z){return x>=-115&&x<=-66&&z>=-42&&z<=40&&tents.some(q=>q.test(x,z))},
-  update(p){for(const q of tents)q.update(p)}
+  block(x,z){
+   if(z>=66&&z<=98&&x>=-131&&x<=-101)return south.test(x,z)||plaza.westBlock(x,z)
+   if(z>40)return plaza.block(x,z)
+   return x>=-115&&x<=-66&&z>=-42&&tents.some(q=>q.test(x,z))
+  },
+  update(p){south.update(p);plaza.update(p);for(const q of tents)q.update(p)}
  }
 }

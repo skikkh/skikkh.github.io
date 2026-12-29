@@ -240,7 +240,9 @@ const travelBytes={
   'model/b76.dat?v=041473dfbc':1373282,
   'model/skymeadow.dat?v=177dfce958':6769032,
   'model/irises.dat?v=c3a8ee685c':2874968,
-  'model/psyche-158.dat?v=0b3f44c5fc':1548232,
+  'model/cour-walk.dat?v=b024f3c3f0':537294,
+  'model/cour-close.dat?v=3574585e9a':2658998,
+  'model/psyche-158.dat?v=4295f0ddd9':1641042,
   'model/grove-0_m2.dat?v=0f73f0a674':1214508,
   'model/grove-m1_m2.dat?v=36aaab1f5d':1058631
 }

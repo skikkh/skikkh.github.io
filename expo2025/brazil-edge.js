@@ -107,6 +107,32 @@ const stops=[
 export const coffeeFace=-10.03,coffeeStart=-9.39,coffeeEnd=-2.41,coffeeLeft=-7.86,coffeeRight=-3.82
 // 館内の折りたたみ椅子(u,d)。上の線分と同じ位置。
 export const chairs=[[-.55,17.45],[.45,17.6]]
+// 公式11-3/4。点字の前を横切る列柵は残す。経路を短縮する線が支柱の端を
+// かすめるときは、歩幅と独立に線分間の最短距離を調べる。手動と同じ余裕を使う。
+function brazilGap2(x,z,u,v){
+ const t=Math.max(0,Math.min(1,(x*u+z*v)/(u*u+v*v)))
+ return (x-t*u)**2+(z-t*v)**2
+}
+export function brazilQueueClear(a,b){
+ const left=Math.min(a.x,b.x),right=Math.max(a.x,b.x)
+ if(left>119||right<98)return true
+ const lo=Math.min(a.z,b.z),hi=Math.max(a.z,b.z)
+ if(lo>101||hi<81)return true
+ const dx=b.x-a.x,dz=b.z-a.z
+ if(!dx&&!dz)return true
+ for(const [x,z,u,v,r] of stops){
+   if(z<81||x>119||Math.max(x,x+u)+.2<left||Math.min(x,x+u)-.2>right||
+      Math.max(z,z+v)+.2<lo||Math.min(z,z+v)-.2>hi)continue
+   const p=x-a.x,q=z-a.z,k=dx*v-dz*u
+   if(k){
+     const s=(p*v-q*u)/k,t=(p*dz-q*dx)/k
+     if(s>=0&&s<=1&&t>=0&&t<=1)return false
+   }
+   if(brazilGap2(p,q,dx,dz)<r||brazilGap2(p+u,q+v,dx,dz)<r||
+     brazilGap2(-p,-q,u,v)<r||brazilGap2(dx-p,dz-q,u,v)<r)return false
+ }
+ return true
+}
 export function brazilCourtBlocked(x,z){
  if(x<90||x>145||z<22||z>106)return false
  if(x>94&&x<101&&z>82&&z<92){

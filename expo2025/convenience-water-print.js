@@ -1,6 +1,6 @@
 // ウォータープラザ店の棟だけで使う印刷面。公式VR Shinpo-30 で読めた文字だけを書き、読めない所は線の濃淡に留める。
 import {fill,words,shape,dot,curve,latin} from './convenience-kit.js?v=171a'
-import {css,upper} from './convenience-water-shell.js?v=191a'
+import {css,upper} from './convenience-water-shell.js?v=230a'
 const lines=(c,x,y,w,h,n,color)=>{for(let i=0;i<n;i++)fill(c,x,y+h*i/n,w*(i%3===2?.72:1),h/n*.42,color)}
 const arrow=(c,x,y,s,color,width)=>{curve(c,[[x,y+s],[x+s,y]],color,width);curve(c,[[x+s*.3,y],[x+s,y],[x+s,y+s*.7]],color,width)}
 

@@ -408,11 +408,18 @@ export async function mirrorPavilion(renderer,scene,light,mobile,film,ground){
       // 6方向とも準備する間も、取り付けたガラスと回廊を描き続ける。
       const {x,z}=view.position
       const radius=Math.hypot(x-17.94,z-157.15)
-      const court=radius<=24&&radius<Math.hypot(x-origin.x,z-origin.z)
-      if(!pending&&!court)pending={lo:tile.lo,hi:tile.hi.filter(m=>m.visible)}
+      // マルタ館も同じ区画。映像が始まる距離に入ったら、開いた戸・欄間を遠景の閉じた面に戻さない。
+      // 引いた画角でも、視線の中心がマルタ館正面にある間は取得済みの近景を保つ。
+      const mx=x-37.26,my=view.position.y-3,mz=z-171.69,axis37=view.matrixWorld.elements
+      const dist37=mx*mx+my*my+mz*mz,along37=mx*axis37[8]+my*axis37[9]+mz*axis37[10]
+      const maltaNear=tile.hi.maltaTransomOrder&&(dist37<=38*38||(along37>0&&dist37-along37*along37<8.3*8.3))
+      const court=radius<=24&&radius<Math.hypot(x-origin.x,z-origin.z)||maltaNear
+      // 同じ区画60のマルタ館と国際機関館側でも、鏡の初回撮影で来場者の前に遠景を戻さない。
+      const entrance=court||tile.boxes?.[0]?.containsPoint(view.position)||tile.boxes?.[6]?.containsPoint(view.position)
+      if(!pending&&!entrance)pending={lo:tile.lo,hi:tile.hi.filter(m=>m.visible)}
       if(pending){
         showDetail(true)
-        if(court)pending=null
+        if(entrance)pending=null
       }
     }
     const old=u.wetMirror.value,level=u.wetLevel.value

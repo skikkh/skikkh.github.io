@@ -57,7 +57,7 @@ function trainPhoto(world,gl,ctx,w,h){
   }
 }
 
-function paint(world,gl,ctx,w,h){
+function paint(world,gl,ctx,w,h,expand){
   if(world.chuo?.active)return trainPhoto(world,gl,ctx,w,h)
   const {renderer:r,camera,scene,post,shows,sumitomoHall}=world
   const {cam,grade,shadow,volume,bloomPass,present,temporal,water,pixelHeight,rest}=post.photo
@@ -143,6 +143,8 @@ function paint(world,gl,ctx,w,h){
       pass(grade,output)
       // 合成済み。等倍の読戻し領域を確保する前に、出力以外の撮影用描画先を手放す。
       releaseTargets(output)
+      // 等倍の書き込みができないときは、高価な画素の読戻しに進まない。
+      expand?.()
       const data=ctx.createImageData(w,h)
       const bytes=new Uint8Array(data.data.buffer)
       try{
@@ -248,15 +250,26 @@ export async function capturePhoto(world,{mobile,lite,limit,signal}){
     const canvas=document.createElement('canvas')
     let encoded,submitted=false
     try{
-      canvas.width=width;canvas.height=height
+      // 通常版のiPhoneでは、合成用の描画先が揃う間に等倍の2D画面まで確保しない。
+      // 縮小再試行では最初に等倍を確認し、書き込めないときに描画を繰り返さない。
+      const defer=!attempt&&gl&&mobile&&!lite&&!world.chuo?.active&&/iPhone|iPod/.test(navigator.userAgent)
+      canvas.width=width;canvas.height=defer?1:height
       const ctx=canvas.getContext('2d',{willReadFrequently:true})
-      if(!ctx||ctx.isContextLost?.())throw Error('写真用の領域が足りません')
-      // Safariで確保に失敗したときなど、描画前に判別できる不足は同じ瞬間で縮小する。
-      ctx.fillRect(0,0,1,1)
-      if(!ctx.getImageData(0,0,1,1).data[3])throw Error('写真の書き込みができません')
-      ctx.clearRect(0,0,1,1)
+      function verify(){
+        if(!ctx||ctx.isContextLost?.())throw Error('写真用の領域が足りません')
+        ctx.fillRect(0,0,1,1)
+        if(!ctx.getImageData(0,0,1,1).data[3])throw Error('写真の書き込みができません')
+        ctx.clearRect(0,0,1,1)
+      }
+      verify()
+      // 1行で書き込みを確認し、合成後に等倍でも確認する。不足なら同じ瞬間に縮小して再試行する。
+      const expand=defer?()=>{
+        canvas.height=height
+        if(canvas.height!==height)throw Error('写真用の領域が足りません')
+        verify()
+      }:null
       submitted=true
-      const checks=submit(gpu,()=>paint(world,gl,ctx,width,height))
+      const checks=submit(gpu,()=>paint(world,gl,ctx,width,height,expand))
       if(ctx.isContextLost?.()||!ctx.getImageData(0,0,1,1).data[3])throw Error('画像が空です')
       encoded=encode(canvas,signal,checks)
       // toBlob 呼出時点の画素が変換対象。回転や移動と重なる非同期待ちに元の面を残さない。

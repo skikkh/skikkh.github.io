@@ -1,4 +1,5 @@
 import {railPlanting} from './woods-ascent.js'
+import {trimSkyRamp} from './roof-ramp-trim.js'
 import {restLawn} from './group-rest-lawn.js'
 import {lowApproach} from './east-approach.js'
 import {arenaTurf} from './arena-verge.js'
@@ -40,6 +41,223 @@ const tile=x=>Math.floor(x/8)
 // 内部状態を符号付き32ビットに保ち、出力時だけ符号なしに戻す。次の imul の入力ビットは同じ。
 const random=s=>()=>((s=(Math.imul(1664525,s)+1013904223)|0)>>>0)/4294967296
 const tau=2*Math.PI
+
+// 東・南東。実測から外れた幹の補完、照明柱、鉢の下の舗装だけ。Z、X始端・終端の20cm格子。
+function eastSouthPaving228(mark){
+  const bands=[
+    [500,739,740],[501,738,739],[502,739,739],[503,739,739], // 5629
+    [571,865,867],[572,865,867],[573,864,864],[573,867,867],[574,864,864],[574,867,868],[575,864,867],[576,866,866], // 5634
+    [587,601,601],[588,600,604],[589,600,604],[590,600,604],[591,601,603], // 5643
+    [543,1655,1655],[544,1654,1654],[545,1651,1653],[546,1651,1654],[547,1650,1655],[548,1650,1655],[549,1649,1655], // 5680
+    [605,809,813],[606,809,813],[607,809,813],[608,810,812], // 5690
+    [675,807,811],[676,807,811],[677,808,810], // 5706
+    [810,925,928],[811,925,929],[812,925,930],[813,926,929],[814,926,929],[815,927,928], // 5761
+  ]
+  for(const [v,u0,u1] of bands)for(let u=u0;u<=u1;u++)mark(u,v)
+}
+
+// 06OC95991A/C・95992A。鉢と柱を地表の補間から独立させ、接地位置を近景・遠景で共用する。
+function eastSouthDetails228(T,scene,light,nav){
+  const ground=nav.park.ground,limits=[],rnd=random(2285680)
+  let pos=[],rgb=[],tri=[]
+  function point(x,y,z,c,s=1){
+    pos.push(x,y,z)
+    rgb.push(Math.min(255,(c>>>16)*s+.5|0),Math.min(255,((c>>>8)&255)*s+.5|0),Math.min(255,(c&255)*s+.5|0))
+    return pos.length/3-1
+  }
+  function mesh(name,mat){
+    const g=new T.BufferGeometry()
+    g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+    g.setAttribute('color',new T.Uint8BufferAttribute(rgb,3,true))
+    g.setIndex(tri)
+    g.computeVertexNormals()
+    g.computeBoundingSphere()
+    const m=new T.Mesh(g,mat)
+    m.name=name
+    scene.add(m)
+    pos=[];rgb=[];tri=[]
+  }
+  // 周方向に滑らかな面と、縁・土・底のかどを分ける。輪郭は下から上、内側へたどる。
+  function profile(x,y,z,n,steps){
+    for(let k=1;k<steps.length;k++){
+      const [r,h]=steps[k-1],[R,H,c,brightness=1]=steps[k]
+      const start=pos.length/3
+      for(let j=0;j<n;j++){
+        const a=tau*j/n,u=Math.cos(a),v=Math.sin(a)
+        point(x+r*u,y+h,z+r*v,c,brightness)
+        if(R>0)point(x+R*u,y+H,z+R*v,c)
+      }
+      if(!R){
+        const q=point(x,y+H,z,c)
+        for(let j=0;j<n;j++)tri.push(start+j,q,start+(j+1)%n)
+      }else for(let j=0;j<n;j++){
+        const a=start+j*2,b=start+((j+1)%n)*2
+        tri.push(a,a+1,b,b,a+1,b+1)
+      }
+    }
+  }
+  function box(x,y,z,w,h,d,ang,c){
+    const C=Math.cos(ang),S=Math.sin(ang)
+    const corners=[]
+    for(const a of [-1,1])for(const b of [-1,1])for(const e of [-1,1]){
+      const u=a*w/2,v=e*d/2
+      corners.push([x+C*u-S*v,y+b*h/2,z+S*u+C*v])
+    }
+    for(const face of [[0,1,3,2],[4,6,7,5],[2,3,7,6],[0,4,5,1],[1,5,7,3],[0,2,6,4]]){
+      const i=pos.length/3
+      for(const j of face)point(...corners[j],c,j&2?1:.8)
+      tri.push(i,i+1,i+2,i,i+2,i+3)
+    }
+  }
+  const matte=light.material(5,null,[1,1,1],true)
+  matte.side=T.DoubleSide
+  // Chowa-21、22。白い日傘の横の円盤灯。円筒脚だけを目印に島の高木をここへ移さない。
+  {
+    const x=120.425,z=117.89,y=ground(x,z),iron=0x34383f
+    profile(x,y,z,20,[[.161,-.018],[.161,.032,iron],[.126,.041,0x494c51],[.096,2.73,iron,.76],
+      [.086,2.757,0x494d50],[.073,5.511,iron],[.042,5.59,iron],[.042,5.98,0x55595e]])
+    profile(x,y,z,24,[[.302,5.941],[.356,5.982,0x62676d],[.356,6.036,iron],[.317,6.078,0x515760],[0,6.096,0x64676a]])
+    const angle=Math.atan2(.836,-.548)
+    box(x+.132,y+1.445,z-.181,.224,.517,.255,angle,0x3a3b42)
+    box(x+.196,y+1.446,z-.283,.018,.463,.231,angle,0x64666c)
+    box(x-.234,y+4.485,z+.355,.873,.025,.024,angle,iron)
+    // Chowa-21に正対する面。青・黄の図形の外縁と白い抜きを採寸。幕の反りは点群の近似。
+    // 背面はChowa-23で別配色が見える。陰になった細部、上辺の折返し、文字は未確認。
+    function cloth(u,v){
+      const oval=(x,z,a,b,s=0)=>((u-x-s*(v-z))/a)**2+((v-z)/b)**2<1
+      const blue=0x00b8de,yellow=0xe7df62,pale=0xdbe5f3
+      if(oval(.526,.538,.026,.057,.83)||oval(.883,.473,.022,.039,.8))return 0x1663ac
+      if(oval(.477,.555,.059,.091,.88)||oval(.892,.471,.046,.069,.95))return pale
+      if(oval(.171,.581,.447,.197,.15)||oval(.99,.416,.199,.117,.21))return blue
+      if(oval(.48,.282,.309,.117)||oval(.766,.258,.21,.072,-.6)||oval(.102,.083,.19,.065))return yellow
+      if(oval(.586,.079,.258,.103)||oval(.196,.175,.081,.142,-1.57))return blue
+      if(oval(.066,.908,.124,.074)||oval(.749,.851,.078,.055)||oval(.714,1.008,.157,.078)||oval(.97,.694,.091,.026))return 0x029cca
+      if(oval(.39,.939,.081,.125,-1.43)||oval(1.013,.875,.157,.113))return yellow
+      return pale
+    }
+    for(let i=0;i<=36;i++)for(let j=0;j<=20;j++){
+      const u=j/20,v=i/36,s=.14+.663*u,d=v*(.033*Math.sin(u*8.7+v*5.28)-.03*u)
+      const k=point(x-.548*s+.836*d,y+4.417-1.487*v,z+.836*s+.548*d,cloth(u,v))
+      if(i&&j)tri.push(k-22,k-21,k,k-22,k,k-1)
+    }
+    for(const s of [.183,.737])box(x-.548*s,y+4.448,z+.836*s,.009,.066,.009,angle,0x565b60)
+    limits.push([x,z,.162])
+    mesh('東南・日傘横の円盤灯と幟',matte)
+    profile(x,y,z,24,[[.302,5.974],[.307,5.941,0xf2efdc],[0,5.927,0xfff8e3]])
+    const lens=light.material(11,null,[1,1,1],true)
+    lens.side=T.DoubleSide
+    mesh('東南・円盤灯の下面',lens)
+  }
+  // 植木鉢の底の絞り、胴、返しと実際に下がった用土面。貫通する幹は既存の株。
+  function pot(x,z,r,h,c){
+    const y=ground(x,z)
+    profile(x,y,z,20,[[r*.66,-.019],[r*.66,.022,0x303132],[r*.78,.039,c,.43],
+      [r*.925,h*.25,c,.67],[r,h-.017,c,.9],[r-.007,h,c],[r-.026,h,c,1.18],
+      [r-.034,h-.058,c,.83],[0,h-.058,0x392e26,.76]])
+    limits.push([x,z,r])
+    return y+h-.058
+  }
+  function branch(a,b,r,c){
+    const v=new T.Vector3(...b).sub(new T.Vector3(...a)).normalize()
+    const u=new T.Vector3(v.y,-v.x,0).normalize(),t=new T.Vector3().crossVectors(v,u)
+    const k=pos.length/3
+    for(let j=0;j<5;j++){
+      const w=u.clone().multiplyScalar(Math.cos(j*tau/5)*r).addScaledVector(t,Math.sin(j*tau/5)*r)
+      point(a[0]+w.x,a[1]+w.y,a[2]+w.z,c,.79)
+      point(b[0]+.51*w.x,b[1]+.51*w.y,b[2]+.51*w.z,c)
+      const p=k+2*j,q=k+2*((j+1)%5)
+      tri.push(p,q,p+1,p+1,q,q+1)
+    }
+  }
+  // 小鉢の枝先と角鉢の株元。葉の曲がり、個々の枝の向き・葉数は固定近似。
+  function tuft(x,y,z,r,h,c,count){
+    for(let i=0;i<count;i++){
+      const angle=tau*rnd(),w=Math.cos(angle),s=Math.sin(angle)
+      const l=r*(.53+.47*rnd()),bend=h*(.16+.83*rnd()),half=l*(.135+.16*rnd()),light=.79+.43*rnd()
+      const k=point(x,y,z,c,.52*light)
+      point(x+.56*l*w-half*s,y+bend*.8,z+.56*l*s+half*w,c,.79*light)
+      point(x+.5*l*w,y+bend*.9+.012,z+.5*l*s,c,light)
+      point(x+.56*l*w+half*s,y+bend*.83,z+.56*l*s-half*w,c,.85*light)
+      point(x+l*w,y+bend-l*.123,z+l*s,c,1.11*light)
+      tri.push(k,k+1,k+2,k,k+2,k+3,k+2,k+1,k+4,k+2,k+4,k+3)
+    }
+  }
+  // RL-out08、RL-mid21。黒い小棟の横に見える6鉢を、点群の鉢胴の中心で分離。
+  // 写真左から右へ。主木5680だけは既存の樹冠を生かし、隣鉢は実測の低い樹形に留める。
+  const pots=[
+    [332.452,106.243,.318,.657,1.86,.51,0x7c9033],
+    [331.63,107.356,.306,.581,2.21,.54,0x475d33],
+    [331.091,108.477,.221,.43,1.74,.39,0x426036],
+    [330.756,109.166,.329,.681,0,.46,0x36582a],
+    [330.034,109.862,.244,.473,1.56,.51,0x385438],
+    [329.872,111.099,.31,.643,2.04,.52,0x596435]]
+  for(const [x,z,r,h,top,span,c] of pots){
+    const y=pot(x,z,r,h,0x505056)
+    for(let j=0;j<6;j++)tuft(x+r*.39*Math.sin(j),y,z+r*.39*Math.cos(j),r*.51,.14,c,8)
+    if(!top)continue
+    for(let j=0;j<5;j++){
+      const a=j*2.4+.26*rnd(),d=span*(.15+.37*rnd()),up=(top-h)*(j===0?.89:.48+.38*rnd())
+      const root=[x+.06*Math.cos(a),y-.008,z+.06*Math.sin(a)]
+      const head=[x+d*Math.cos(a),y+up,z+d*Math.sin(a)]
+      const mid=root.map((u,k)=>u+(head[k]-u)*(k===1?.52:.33))
+      branch(root,mid,.014,0x69533c)
+      branch(mid,head,.009,0x77634b)
+      for(let i=0;i<4;i++){
+        const t=(i+1)/4,ang=a+2.4*i
+        const from=mid.map((v,k)=>v+t*(head[k]-v))
+        const to=[from[0]+span*.27*Math.cos(ang),from[1]+.07,from[2]+span*.27*Math.sin(ang)]
+        branch(from,to,.005,0x6b603d)
+        tuft(...to,span*.52,.197,c,13)
+      }
+    }
+  }
+  mesh('東南・東ゲート小棟の六鉢',matte)
+  // P23とP22の間。木床際の灰色の丸鉢は入口正面の小鉢列と異なる。
+  pot(162.341,121.359,.321,.648,0x797775)
+  // 同じ木床の奥。P1200895の幹のすぐ外だけが暗く開く。鋼製の桝や縁石は足さない。
+  // 20cm格子の四隅では、平滑化で幹の直下まで薄くなるので暗い切り口を別に作る。
+  {
+    const x=173.135,z=114.638,y=ground(x,z),p=point(x,y+.005,z,0x372b24)
+    for(let i=0;i<20;i++){
+      const a=tau*i/20,r=.203+.013*rnd(),u=Math.cos(a),v=Math.sin(a)
+      point(x+r*u,y+.005+.005*rnd(),z+r*v,0x443026,.83+.22*rnd())
+      point(x+(r+.018)*u,y+.013,z+(r+.018)*v,0x312e30)
+      const j=p+1+2*i,k=p+1+2*((i+1)%20)
+      tri.push(p,k,j,j,k,j+1,j+1,k,k+1)
+    }
+  }
+  mesh('東南・館間の丸鉢と奥の木床の植え穴',matte)
+  // P21東側。白いパラソルの奥。外壁に沿う角鉢と、天端から見える緑。
+  {
+    const x=185.608,z=162.483,y=ground(x,z),ang=48*Math.PI/180
+    const C=Math.cos(ang),S=Math.sin(ang),h=.767
+    box(x,y+.038,z,.802,.103,.802,ang,0x414449)
+    for(let i=0;i<4;i++){
+      const a=ang+i*tau/4,u=x+.443*Math.cos(a),v=z+.443*Math.sin(a)
+      box(u,y+(h+.056)/2,v,.046,h-.118,.84,a,0xb9bdc0)
+      box(u,y+h-.014,v,.051,.032,.84,a,0xc8cace)
+      box(x+.443*(Math.cos(a)-Math.sin(a)),y+(h+.087)/2,z+.443*(Math.sin(a)+Math.cos(a)),.046,h-.087,.046,a,0xadb1b5)
+    }
+    box(x,y+h-.079,z,.84,.062,.84,ang,0x453931)
+    for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){
+      const u=.106*i+.02*(rnd()-.5),v=.106*j+.02*(rnd()-.5)
+      tuft(x+C*u-S*v,y+h-.053,z+S*u+C*v,.156,.217+.177*rnd(),rnd()<.45?0x536531:0x445734,13)
+    }
+    limits.push([x,z,0,C,S])
+    mesh('東南・コロンビア館脇の角鉢と下草',matte)
+  }
+  const prev=nav.blocked
+  nav.blocked=(x,z)=>{
+    if(z>105.5&&z<163.5&&((x>329&&x<333.3)||(x>119.9&&x<120.9)||(x>161.7&&x<163)||(x>184.6&&x<186.6))){
+      for(const [a,b,r,C,S] of limits){
+        const u=x-a,v=z-b
+        if(r?(u*u+v*v<(r+.16)**2):Math.max(Math.abs(C*u+S*v),Math.abs(C*v-S*u))<.621)return true
+      }
+    }
+    return prev(x,z)
+  }
+}
+
 
 // 8m区画に20cm格子。被覆密度6bit＋下草2bit・下層高cm・既存舗装からの比高cm・対象外までの余裕cm。
 function survey(raw,trees,soils){
@@ -145,8 +363,204 @@ function survey(raw,trees,soils){
   guideBed(cells,key,trees)
   lowApproach(cells,key)
   repaveBeds(cells)
+  c19LimitBeds(cells)
   return {cells,level,rise}
 }
+
+// C19南の腰掛け沿い。測量点群の1m断面を既設の占有格子と照合。
+// 反射が混ざる中央は隣の断面と既設格子まで。端の外へ広げず、土と下草に同じ境界を使う。
+const c19Sections=[[-.217,.714],[-.473,.625],[-.418,.184],[-.281,.154],[-.255,.154],
+ [-.267,.174],[-.421,.066],[-.345,.15],[-.39,.093],[-.35,.111],[-.228,.753]]
+function c19SoilRoom(x,z){
+ const dx=x+217.254,dz=z+148.734,u=.8674*dx+.4975*dz+5,v=-.4975*dx+.8674*dz
+ const i=Math.floor(u)
+ if(i<0||i>=c19Sections.length)return 0
+ // 水平10cmの集約点の半幅を含める。実際の床の被覆は既設格子まで。
+ const [a,b]=c19Sections[i]
+ // 背面の縁と手前の座面内端から離す。座面が絞られる両端では点群の形を保つ。
+ const front=.207+Math.max(0,(-2.75-(u-5))*.38,(u-5-3.55)*.24)
+ let d=Math.min(v-a+.05,b-v+.05,u,c19Sections.length-u,v+.412,(front-v)*.93)
+ for(const j of [i-1,i+1]){
+  if(!c19Sections[j])continue
+  const [l,r]=c19Sections[j],du=Math.abs(u-Math.max(j,i))
+  d=Math.min(d,Math.hypot(du,Math.max(0,Math.min(v-l+.05,r-v+.05))))
+ }
+ return d
+}
+function c19LimitBeds(cells){
+ for(const x of [-224,-216]){
+  const t=cells.get(key(x/8,-19))
+  if(!t?.interior||t.shadowOnly)continue
+  for(let i=0;i<N*N;i++)if(t.data[4*i]&&c19SoilRoom(x+i%N*.2,t.z+Math.floor(i/N)*.2)<.137)t.interior[i]=2
+ }
+}
+function c19LimitLeaves(t,rows){
+ if(t.z!==-152||(t.x!==-224&&t.x!==-216))return rows
+ const out=[]
+ for(let k=0;k<rows.length;k+=9){
+  const w=Math.min(rows[k+3],c19SoilRoom(rows[k],rows[k+2])-.014)
+  if(w<.04)continue
+  // 根元は既設地表に固定し、葉先だけを前面の舗装基準で測った高さへ合わせる。
+  out.push(rows[k],rows[k+1],rows[k+2],w,Math.min(.87,rows[k+4]+.30,.321+w*(rows[k+8]===1?3.9:1.94)),
+   rows[k+5],rows[k+6],rows[k+7],rows[k+8])
+ }
+ return new Float32Array(out)
+}
+
+const {nordicCells,nordicVerge}=(()=>{
+// P36 正面。06OC95983E の地表と第24層、協会 Chowa-32・33、AMDL CIRCLE の両斜めの写真。
+// 横材面の中心基準から右 u・通路側 d (m)。室内の座標系と前後が逆。展示の読込に依存させない。
+const X=58.673305,Z=184.997736,A=.95846419,B=.28521289
+const point=(u,d)=>[X+A*u-B*d,Z+B*u+A*d]
+const front=6.98
+// 低い縁の天端中心。両端以外は0.5mごとの横断で求めた。幅、高さは断面と写真の近似。
+const line=[[-1.72,6.13],[-1.5,5.90],[-1,5.39],[-.5,4.96],[0,4.67],[.5,4.43],[1,4.32],[1.5,4.25],
+ [2,4.22],[2.5,4.26],[3,4.36],[3.5,4.48],[4,4.61],[4.5,4.76],[5,4.92],[5.5,5.05],[6,5.17],
+ [6.5,5.26],[7,5.36],[7.5,5.42],[8,5.46],[8.5,5.48],[9,5.46],[9.5,5.42],[10,5.34],[10.5,5.24],[11.05,5.14]]
+// 旧地面1167の格子だけ。旧1170・1172は従来の舗装マスクで既に除外。根元の影や隣区画の乱数を変えない。
+function nordicCells(mark){
+ const runs=[[950,296,296],[951,294,298],[952,289,299],[953,286,302],[954,287,303],[955,287,303],
+  [956,290,304],[957,291,305],[958,292,295],[958,298,306],[959,299,309],[960,300,311],[961,302,311],[962,303,311]]
+ for(const [v,a,b] of runs)for(let u=a;u<=b;u++)mark(u,v)
+}
+function profiles(){
+ const rows=[]
+ for(let i=0;i<line.length;i++){
+  const [u,d]=line[i],a=line[Math.max(0,i-1)],b=line[Math.min(line.length-1,i+1)]
+  const angle=Math.atan2(b[1]-a[1],b[0]-a[0])
+  rows.push([u,d,-Math.sin(angle)*.305,Math.cos(angle)*.305])
+ }
+ const back=rows.map(([u,d,s,t])=>[u-s,d-t]),face=rows.map(([u,d,s,t])=>[u+s,d+t])
+ const gravel=[[-2.52,front],...face,[11.82,front]]
+ return {back,face,gravel,limits:[...back,...face.slice(-1),[11.82,front],[-2.52,front],face[0]]}
+}
+function distanceToEdge(edges,u,d){
+ let distance=Infinity
+ for(let i=1;i<edges.length;i++){
+  const [x,z]=edges[i-1],[a,b]=edges[i],dx=a-x,dz=b-z
+  const t=Math.max(0,Math.min(1,((u-x)*dx+(d-z)*dz)/(dx*dx+dz*dz)))
+  distance=Math.min(distance,Math.hypot(u-x-t*dx,d-z-t*dz))
+ }
+ return distance
+}
+function depth(edge,u){
+ for(let j=1;j<edge.length;j++){
+  const [a,b]=edge[j-1],[x,z]=edge[j]
+  if(u>=a&&u<=x)return b+(z-b)*(u-a)/(x-a)
+ }
+ return Infinity
+}
+// 外周と同じ頂点で判定する。案内柱の既存判定と、縁の背後の入口・店舗・行事用入口の通路は維持。
+function blockedBy(limits,x,z){
+ if(x<53.8||x>69.5||z<187||z>195.5)return false
+ const u=(x-X)*A+(z-Z)*B,d=(z-Z)*A-(x-X)*B
+ if(u< -2.52||u>11.82||d<3.75||d>front)return false
+ let inside=false
+ for(let a=limits.length-1,b=0;b<limits.length;a=b++){
+  const [p,q]=limits[a],[r,s]=limits[b]
+  if((q>d)!==(s>d)&&u<p+(r-p)*(d-q)/(s-q))inside=!inside
+ }
+ return inside
+}
+function nordicVerge(T,scene,light,nav,cells,key){
+ const {back,face,gravel,limits}=profiles()
+ const ground=nav.park.ground
+ const pos=[],rgb=[],tri=[]
+ let seed=95983
+ const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+ function vertex(u,d,h,l,g=l,b=l){
+  const [x,z]=point(u,d)
+  pos.push(x,ground(x,z)+h,z)
+  rgb.push(Math.round(l),Math.round(g),Math.round(b))
+  return pos.length/3-1
+ }
+ const pair=(a,b,c,d)=>tri.push(a,b,c,c,b,d)
+ // 天端、両側の立面、面取り、端面。下端の色を落とし、会場の共通材質で陰影を受ける。
+ const section=[[0,-.008,101],[0,.476,164],[.023,.493,187],[.977,.493,187],[1,.476,164],[1,-.008,91]]
+ const edge=(i,r,h,l)=>{
+  const [a,b]=back[i],[x,z]=face[i]
+  return vertex(a+(x-a)*r,b+(z-b)*r,h,l,l-6,l-14)
+ }
+ for(let j=1;j<section.length;j++)for(let i=0;i<line.length;i++){
+  const k=edge(i,...section[j-1])
+  edge(i,...section[j])
+  if(i)pair(k-2,k-1,k,k+1)
+ }
+ for(const i of [0,line.length-1]){
+  const cap=section.map(s=>edge(i,...s))
+  if(!i)cap.reverse()
+  for(let j=2;j<cap.length;j++)tri.push(cap[0],cap[j-1],cap[j])
+ }
+ // 前は直線、奥は曲面と接する砂利。横断の両端を固定し、旧20cmの緑のぼかしを使わない。
+ const steps=22
+ let prev=[vertex(...gravel[0],.003,136,135,133)]
+ for(let i=1;i<gravel.length;i++){
+  const [a,b]=gravel[i-1],[u,d]=gravel[i]
+  const slices=Math.ceil((u-a)/.081)
+  for(let k=1;k<=slices;k++){
+   const next=[],x=a+(u-a)*k/slices,start=b+(d-b)*k/slices
+   if(k===slices&&i===gravel.length-1)next.push(vertex(u,d,.003,136,135,133))
+   else for(let j=0;j<=steps;j++){
+    const q=j&&j<steps
+    const v=start+(front-start)*(j+(q?(random()-.5)*.53:0))/steps
+    const h=q?.003+.015*random():.003
+    const l=(95+83*random())*(j===0?.67:j===1?.88:1)
+    next.push(vertex(x,v,h,l+3,l+2,l))
+   }
+   for(let j=0;j<steps;j++){
+    if(prev.length>1)tri.push(prev[j],prev[j+1],next[j]??next[0])
+    if(next.length>1)tri.push(next[j],prev[j+1]??prev[0],next[j+1])
+   }
+   prev=next
+  }
+ }
+ // 砕石上の低い株。旧格子の草丈・位置を使い、壁際と路面際の余白を株幅にも適用。
+ // 葉形・株数・草丈は描画上の近似。元の区画の抽選列と別に置き、通常の距離切替を通す。
+ function plant(u,d,width,h,tone,yellow){
+  if(d>=front||d<=depth(gravel,u))return
+  const w=Math.min(width,(Math.min(front-d,distanceToEdge(gravel,u,d))-.075)*.81)
+  if(!(w>=.068))return
+  const [x,z]=point(u,d)
+  const a=Math.floor(x/8),b=Math.floor(z/8),id=key(a,b)
+  let t=cells.get(id)
+  if(!t){
+   t={x:a*8,z:b*8,data:new Uint8Array(6400),contact:new Uint8Array(1600),interior:new Uint8Array(1600)}
+   cells.set(id,t)
+  }
+  if(t.shadowOnly){t.data=t.data.slice();t.interior??=new Uint8Array(1600);t.shadowOnly=false}
+  ;(t.bank??=[]).push(x,ground(x,z)+.001,z,w,h,random()*2*Math.PI,tone,yellow,0)
+ }
+ nordicCells((u,v)=>{
+  const a=Math.floor(u/40),b=Math.floor(v/40),i=u-a*40+(v-b*40)*40
+  const t=cells.get(key(a,b)),h=(t?.grass?.[i]&31)*.05
+  if(t?.grass)t.grass[i]=0
+  if(!h||random()<.27)return
+  const x=u*.2-X,z=v*.2-Z
+  plant(x*A+z*B,z*A-x*B,.17+random()*.105,h*(.91+.34*random()),.86+random()*.23,1.04+.14*random())
+ })
+ // 協会38-4、38-0の左端、背の高い中央、右端の疎らな株。中間の砂利を残す。
+ for(const [u,d,r,n,h] of [[-.95,6.16,.39,9,.21],[.02,5.93,.53,14,.31],[1.53,5.4,.62,19,.57],
+  [2.95,5.39,.54,15,.45],[4.4,5.97,.45,10,.28],[5.64,6.19,.43,10,.3],[6.52,6.19,.38,9,.25],
+  [7.44,6.33,.32,7,.23],[8.47,6.26,.31,6,.18],[9.37,6.09,.28,6,.23],[10.68,6.06,.25,5,.14]]){
+  for(let j=0;j<n;j++){
+   const a=j*2.39996,s=r*Math.sqrt(j/n)
+   plant(u+s*Math.cos(a),d+s*Math.sin(a),.17+.1*random(),h*(.65+.53*random()),1+.22*random(),1.19+.16*random())
+  }
+ }
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('color',new T.Uint8BufferAttribute(rgb,3,true))
+ geo.setIndex(tri)
+ geo.computeVertexNormals()
+ geo.computeBoundingSphere()
+ const mesh=new T.Mesh(geo,light.material(5,null,[1,1,1],true))
+ mesh.name='P36 北欧館正面・曲がる縁と砂利'
+ scene.add(mesh)
+ const previous=nav.blocked
+ nav.blocked=(x,z)=>blockedBy(limits,x,z)||previous(x,z)
+}
+ return {nordicCells,nordicVerge}
+})()
 
 // 10cmの地表断面と会期の外観で照合した舗装。緑白の敷材、人工芝の縁、誘導帯、
 // 西の外周道路の路肩、腰掛け下などの旧被覆だけを除外する。実測樹木・勾配・影・乱数の進みは変えない。
@@ -154,6 +568,7 @@ function survey(raw,trees,soils){
 function clearPaving(cells){
   // 近くも遠くも、平滑化の後に同じ舗装の中心を抜く。1m内の明示指定25点だけを記録する。
   const masks=[0]
+  eastSouthPaving228(mark)
   const strips=atob(
     '64bdBQH/PwGcgSUBhIACAoBAAYFAAYBAAv4/A+g/ARYDgEABgEAC/z8C/z8D/j8D/j8Ch4ACAoBAAYBAAYBAAYiAAwH/PwL+PwECAf1/AYBAAYBA'+
     'AgMC+j8H/T8E/D8F/D8EAQH7PwQBAvk/AgQE/T8Eh4ADAv4/BPw/BYFAAbv8CwHsgngBx4AHAfa/BAGS/ZgBAcWANgHJ3AQC7vwWAYGAAQH/PwIH'+
@@ -242,24 +657,28 @@ function clearPaving(cells){
     }while(b&128)
     return n
   }
+  function mark(u,v){
+    const a=Math.floor(u/N),b=Math.floor(v/N),t=cells.get(key(a,b))
+    if(!t)return
+    t.interior??=new Uint8Array(N*N)
+    const cell=u-a*N+(v-b*N)*N
+    t.interior[cell]=2
+    const x=u-a*N,z=v-b*N,slot=Math.floor(z/5)*8+Math.floor(x/5)
+    t.paving??=new Uint16Array(64)
+    if(!t.paving[slot])t.paving[slot]=masks.push(0)-1
+    masks[t.paving[slot]]|=1<<((z%5)*5+x%5)
+    // 実測に混入した塊の高さも落とす。色・葉・盛土の三角形・接地で同じ舗装を使う。
+    t.data[cell*4+2]=0
+  }
   while(cursor<strips.length){
     at+=next()
     const end=at+next()
     for(;at<end;at++){
       const u=(at&8191)-4096,v=(at>>>13)-4096
-      const a=Math.floor(u/N),b=Math.floor(v/N),t=cells.get(key(a,b))
-      if(!t)continue
-      t.interior??=new Uint8Array(N*N)
-      const cell=u-a*N+(v-b*N)*N
-      t.interior[cell]=2
-      const x=u-a*N,z=v-b*N,slot=Math.floor(z/5)*8+Math.floor(x/5)
-      t.paving??=new Uint16Array(64)
-      if(!t.paving[slot])t.paving[slot]=masks.push(0)-1
-      masks[t.paving[slot]]|=1<<((z%5)*5+x%5)
-      // 実測に混入した塊の高さも落とす。色・葉・盛土の三角形・接地で同じ舗装を使う。
-      t.data[cell*4+2]=0
+      mark(u,v)
     }
   }
+  nordicCells(mark)
   return new Uint32Array(masks)
 }
 
@@ -337,8 +756,249 @@ function embankments(scene,nav,field,material){
 }
 
 // カメラ近傍の区画だけを転送。元の舗装・日照・濡れ・雲と水面の反射を共用する。
+const {ringRoots,ringPaving,ringAt}=(()=>{
+// C02 屋外。RL-in17〜19、STDM 12・60・62、06OC95891B。位置は lux-visit と同じ u,d。
+// 実測の庭と植樹桝の範囲だけ。20cm格子の除外は適用範囲.py から生成し、樹種や色から推定しない。
+const X=192.891,Z=-201.804,A=.86015,B=.51004,n=A*A+B*B
+const xy=(u,d)=>[X+A*u-B*d,Z+B*u+A*d]
+const g0=-B*X+A*Z,g1=A*X+B*Z
+const end=u=>(-Math.sqrt(n*302.57**2-(g1+n*u)**2)-g0)/n
+const left=6.45,right=14.54,back=-18.88,start=18.944,stop=20.51,gate=-17.35
+const taper=d=>2.64+.323*(d+23.24)
+// 西の砂利の境と環状舗装との交点。
+let corner=2.64
+for(let j=0;j<5;j++)corner=taper(end(corner))
+function ringAt(x,z){
+ if(x<198||x>221||z< -226||z> -203)return 0
+ const u=(A*(x-X)+B*(z-Z))/n,d=(A*(z-Z)-B*(x-X))/n
+ if(d<end(u))return 0
+ if(u>=left&&u<=right&&d<=back)return 1
+ if(u>=start&&u<=stop&&d<=gate)return 2
+ if(u>=-3.15&&u<=taper(d)&&d<=-17.48)return 3
+ return 0
+}
+function ringPaving(cells,prior){
+ const masks=Array.from(prior)
+ const runs=[
+  [-2044,-219,-218],[-2043,-220,-215],[-2042,-219,-212],[-2041,-214,-208],[-2040,-211,-208],[-2039,-209,-208],
+  [-2029,-172,-169],[-2028,-173,-166],[-2027,-168,-162],[-2026,-164,-161],[-2025,-164,-161],[-2024,-164,-164],
+  [-2015,-124,-123],[-2014,-125,-119],[-2013,-123,-116],[-2012,-118,-113],[-2011,-116,-113],[-2010,-116,-113],
+  [-2000,-76,-73],[-2000,-69,-69],[-1999,-76,-68],[-1998,-72,-66],[-1997,-68,-65],[-1996,-68,-68],
+  [-1996,-66,-65],[-1994,-72,-72],[-1994,-69,-69],[-1993,-71,-70],[-1986,-28,-27],[-1986,-23,-23],
+  [-1985,-29,-22],[-1984,-28,-26],[-1984,-23,-21],[-1983,-20,-17],[-1982,-20,-17],[-1981,-17,-17],
+  [-1972,20,20],[-1971,19,23],[-1970,21,27],[-1969,24,29],[-1968,28,30],[-1957,67,69],
+  [-1957,73,73],[-1956,67,74],[-1955,73,76],[-1954,76,79],[-1953,76,80],[-1952,78,79],
+  [-1943,115,116],[-1942,114,119],[-1941,115,122],[-1940,120,126],[-1939,124,126],[-1938,123,123],
+  [-1938,125,126],[-1938,128,128],[-1929,163,163],[-1929,168,168],[-1928,162,169],[-1927,162,170],
+  [-1926,167,173],[-1925,170,174],[-1924,172,174],[-1922,166,167],[-1913,210,215],[-1912,213,219],
+  [-1911,217,221],[-1910,219,222],[-1909,222,222],[-1899,266,266],[-1898,263,267],[-1897,264,268],
+  [-1896,267,270],[-1895,267,267],[-1895,269,271],[-1886,302,305],[-1885,304,305],[-1884,312,312],
+  [-1883,311,315],[-1882,312,317],[-1881,316,318],[-1872,348,348],[-1872,350,352],[-1871,350,353],
+  [-1870,352,353],[-1869,360,363],[-1868,359,363],[-1867,359,362],[-1867,364,364],[-1866,359,359],
+  [-1866,361,362],[-1857,398,401],[-1856,398,401],[-1855,399,399],[-1855,408,409],[-1854,407,411],
+  [-1853,407,409],[-1852,407,408],[-1845,448,450],[-1844,447,452],[-1843,446,449],[-1843,452,456],
+  [-1842,447,449],[-1842,455,456],[-1841,455,456],[-1840,455,458],[-1839,457,458],[-1599,1266,1267],
+  [-1595,1265,1266],[-1585,1313,1315],[-1581,1313,1313],[-1580,1314,1315],[-1571,1362,1363],[-1570,1363,1364],
+  [-1566,1362,1363],[-1119,1017,1018],[-1118,1016,1019],[-1117,1016,1019],[-1116,1015,1019],[-1116,1021,1021],
+  [-1115,1014,1021],[-1114,1011,1020],[-1114,1022,1022],[-1113,1011,1020],[-1112,1010,1021],[-1111,1011,1022],
+  [-1110,1013,1020],[-1109,1014,1021],[-1108,1015,1022],[-1107,1015,1022],[-1106,1017,1022],[-1105,1018,1021],
+  [-1103,1024,1026],[-1102,1023,1027],[-1101,1023,1027],[-1100,1023,1029],[-1099,1024,1031],[-1098,1023,1030],
+  [-1097,1023,1031],[-1096,1022,1031],[-1095,1018,1022],[-1095,1026,1030],[-1094,1016,1023],[-1094,1028,1028],
+  [-1093,1016,1023],[-1092,1016,1023],[-1091,1016,1022],[-1090,1019,1020],[-1089,1050,1050],[-1088,1048,1052],
+  [-1087,1047,1053],[-1086,1046,1053],[-1085,1046,1054],[-1084,1044,1056],[-1083,1043,1056],[-1082,1044,1057],
+  [-1081,1043,1058],[-1080,1043,1059],[-1079,1043,1059],[-1078,1043,1059],[-1077,1042,1058],[-1076,1041,1059],
+  [-1075,1042,1063],[-1074,1041,1063],[-1073,1042,1064],[-1072,1046,1065],[-1071,1048,1065],[-1070,1051,1068],
+  [-1069,1052,1068],[-1068,1053,1068],[-1067,1055,1069],[-1066,1056,1071],[-1065,1057,1072],[-1064,1059,1073],
+  [-1063,1061,1074],[-1062,1063,1075],[-1061,1065,1076],[-1060,1066,1075],[-1059,1068,1075],[-1058,1070,1075],
+  [-1057,1043,1043],[-1057,1072,1076],[-1056,1044,1045],[-1056,1074,1076],[-1055,1029,1029],[-1055,1074,1075],
+  [-1054,1028,1028],[-1054,1059,1060],[-1053,1028,1028],[-1053,1037,1037],[-1053,1061,1061],[-1052,1027,1028],
+  [-1052,1039,1039],[-1051,1027,1030],[-1051,1040,1040],[-1051,1064,1064],[-1050,1027,1028],[-1050,1066,1066],
+  [-1049,1027,1027],[-1048,1034,1035],[-1048,1045,1045],[-1048,1069,1069],[-1046,1071,1071],[-1045,1038,1038],
+  [-1044,1051,1052],[-1043,1042,1043],[-1043,1050,1052],[-1042,1049,1053],[-1042,1056,1056],[-1041,1046,1046],
+  [-1041,1048,1052],[-1041,1057,1057],[-1041,1098,1099],[-1040,1038,1039],[-1040,1048,1051],[-1040,1097,1099],
+  [-1039,1040,1041],[-1039,1095,1100],[-1038,1040,1040],[-1038,1095,1099],[-1037,1030,1030],[-1037,1036,1040],
+  [-1037,1053,1053],[-1037,1094,1099],[-1036,1031,1032],[-1036,1035,1040],[-1036,1094,1098],[-1035,1033,1033],
+  [-1035,1037,1039],[-1035,1044,1044],[-1035,1057,1057],[-1035,1093,1097],[-1034,1037,1038],[-1034,1094,1096],
+  [-1033,1036,1037],[-1033,1095,1095],[-1031,1040,1040],[-1030,1040,1040],[-1030,1042,1042],[-1029,1042,1044],
+  [-1028,1043,1045],[-1027,1045,1047],[-1026,1047,1047],[-1955,71,71,1],[-1955,72,72,1],[-1954,72,72,1],
+  [-1954,73,73,1],[-1954,75,75,1],[-1954,74,74,1],[-1953,75,75,1],[-1951,70,70,1],[-1951,71,71,1],
+  [-1951,72,72,1],[-1984,-25,-25,1],[-1984,-24,-24,1],[-1983,-24,-24,1],[-1980,-24,-24,1],[-1980,-25,-25,1],
+  [-1979,-24,-24,1],[-1983,-23,-23,1],[-1983,-22,-22,1],[-1983,-21,-21,1],[-1982,-21,-21,1],[-1979,-23,-23,1]]
+ for(const [v,lo,hi,rimOnly] of runs)for(let u=lo;u<=hi;u++){
+  const a=Math.floor(u/N),b=Math.floor(v/N),t=cells.get(key(a,b))
+  if(!t)continue
+  const x=u-a*N,z=v-b*N,i=x+N*z,slot=Math.floor(z/5)*8+Math.floor(x/5)
+  // 桝の内側25cm以内で元の草丈がある点は、専用面の下のぼかしだけを止める。
+  if(!rimOnly){
+   t.interior??=new Uint8Array(N*N)
+   t.interior[i]=2
+   // 植物の抽選は位置と高さの原データで進め、対象外の株の形・並びを維持。
+   if(t.grass)t.grass[i]=0
+   if(t.data[4*i+2])t.data[4*i+2]=0
+  }
+  t.paving??=new Uint16Array(64)
+  if(!t.paving[slot])t.paving[slot]=masks.push(0)-1
+  masks[t.paving[slot]]|=1<<(5*(z%5)+x%5)
+ }
+ return new Uint32Array(masks)
+}
+// 高さと位置を先に固定し、写真で確認できた地被・砂利と低い見切りを一つの外構として組む。
+function ringRoots(T,scene,light,nav){
+ const pos=[],color=[],idx=[],ground=nav.park.ground
+ let state=41024127
+ const rand=()=>((state=(Math.imul(1664525,state)+1013904223)>>>0)/4294967296)
+ function put(u,d,h,r,g,b){
+  const [x,z]=xy(u,d)
+  pos.push(x,ground(x,z)+h,z)
+  color.push(Math.round(r),Math.round(g),Math.round(b))
+  return pos.length/3-1
+ }
+ const quad=(a,b,c,d)=>idx.push(a,b,c,c,b,d)
+ // 左右の辺、白い見切り、砂利の移り目を同じ端点に置く。円弧は内接折線。
+ const wells=[[-1.61,-22.9,1.08,.68],[1.985,-21.55,.64,.50],[1.07,-20.025,.48,.44],[19.94,-17.97,.435,.425]]
+ function strip(u0,u1,d0,d1,steps,rows,kind,jitter=.62){
+  let prev
+  for(let i=0;i<=steps;i++){
+   const u=u0+(u1-u0)*i/steps
+   let a=d0(u),b=d1(u)
+   const line=[]
+   if(Math.abs(a-b)<1e-5)b=a
+   if(b===a){
+    const v=put(u,a,kind===2?.008:.019,kind===2?108:202,kind===2?111:204,kind===2?115:207)
+    line.push(v)
+    if(prev)for(let j=1;j<=rows;j++)idx.push(prev[j-1],prev[j],v)
+    prev=line
+    continue
+   }
+   for(let j=0;j<=rows;j++){
+    const inner=i&&j&&i<steps&&j<rows
+    const x=u+(inner?(rand()-.5)*jitter*(u1-u0)/steps:0)
+    const d=a+(b-a)*(j+(inner?(rand()-.5)*.64:0))/rows
+    const k=rand()
+    let p
+    if(kind===1){
+     // 通路側は短い地被。土留めと草はどちらも同じ外周より内側にある。
+     p=put(x,d,.034,52+k*28,67+k*37,29+k*20)
+    }else if(kind===2){
+     // 砂利の中の根鉢。別の円盤を重ねず、同じ三角形網の色と凹凸を替える。
+     let ring=3
+     for(const [l,t,w,h] of wells)ring=Math.min(ring,((x-l)/w)**2+((d-t)/h)**2)
+     const y=.008+(inner?.014*k:0)
+     if(ring<=1){
+      const l=(.65+.35*Math.min(1,ring*2.2))*(.68+.32*k)
+      p=put(x,d,y+(.011*(1-ring)),183*l,148*l,101*l)
+     }else{
+      const g=72+79*k
+      p=put(x,d,y,g-1,g+2,g+6)
+     }
+    }else{
+     const l=(kind===3?208:161)+10*k
+     p=put(x,d,.019,l,l+1,l+3)
+    }
+    line.push(p)
+    if(j&&prev){
+     if(prev.length===1)idx.push(prev[0],p,p-1)
+     else quad(prev[j-1],prev[j],p-1,p)
+    }
+   }
+   prev=line
+  }
+ }
+ strip(left,right,end,()=>back,43,11,1)
+ strip(start,stop,end,()=>gate,21,20,2)
+ strip(-3.15,corner,end,()=>-17.48,65,62,2)
+ // 出口側では敷石がリングへ近づくほど幅を増す。
+ const wedge=u=>(u-2.64)/.323-23.24
+ const cap=taper(-17.48)
+ strip(corner,cap,wedge,()=>-17.48,22,42,2,0)
+ const divider=-21.63,knee=taper(divider)
+ strip(corner,knee,end,wedge,5,1,3)
+ strip(knee,left,end,()=>divider,15,1,3)
+ strip(knee,cap,()=>divider,wedge,6,5,4,0)
+ strip(right,start,end,()=>-19.275,18,1,3)
+ // 細い縁。横材は地面の上に出すぎず、通路の側へ広げない。
+ function rim(u,d,x,z,du,dd){
+  const section=(s,t)=>[
+   put(s,t,.002,81,69,49),put(s,t,.044,116,96,71),
+   put(s+du,Math.max(t+dd,end(s+du)),.044,140,119,87),put(s+du,Math.max(t+dd,end(s+du)),.033,95,80,53)]
+  const l=section(u,d),r=section(x,z)
+  for(let k=0;k<3;k++)quad(l[k],l[k+1],r[k],r[k+1])
+ }
+ for(let i=0;i<43;i++){
+  const u=left+(right-left)*i/43,x=left+(right-left)*(i+1)/43
+  rim(u,end(u),x,end(x),0,.023)
+ }
+ rim(right,back,left,back,0,-.023)
+ rim(left,back,left,end(left),.024,0)
+ rim(right,end(right),right,back,-.024,0)
+ // 出口の地被は株の中心から葉が放射状に張る。土留めと同じ境界で葉幅と長さを制限。
+ // 乱数を前庭に閉じ、ほかの樹木の色や生え方に影響させない。
+ const postSeed=state
+ for(let i=0;i<1350;i++){
+  const u=left+.03+rand()*(right-left-.06),d=back-.03-rand()*3.66
+  const slack=Math.min(u-left,right-u,back-d,(d-end(u))*.92)-.027
+  if(slack<.023)continue
+  const h=.092+.070*rand()+.021*Math.cos(u*3.7+d*4.3)
+  const hue=.92+.14*rand(),shade=.68+.32*rand(),a=rand()*Math.PI*2
+  for(let j=0;j<5;j++){
+   const ang=a+2.4*j+.31*rand(),x=Math.cos(ang),z=Math.sin(ang)
+   const radius=Math.min(slack*.96,(.161-j*.018)*(.76+.38*rand()))
+   const w=Math.min(radius*.36,.032+rand()*.018),l=radius*.59
+   const y=h*(.67+.11*j+.23*rand()),t=.032+y
+   const k=shade*(.72+.48*rand())
+   const p=put(u,d,.034,23*k,49*k,19*k)
+   put(u+x*l-z*w,d+z*l+x*w,t-.017,55*k*hue,107*k,39*k)
+   put(u+x*l+z*w,d+z*l-x*w,t-.009,69*k*hue,123*k,47*k)
+   put(u+x*radius,d+z*radius,t+.013*j-.016,99*k*hue,153*k,69*k)
+   idx.push(p,p+1,p+2,p+2,p+1,p+3)
+  }
+ }
+ state=postSeed
+ // 竹色の三脚支柱。材の径・組み方は写真の近似。葉と幹本体には既存の grove を使用。
+ function rod(s,t,r,shade){
+  const ax=t[0]-s[0],az=t[1]-s[1],ay=t[2]-s[2],h=Math.hypot(ax,az),l=Math.hypot(h,ay)
+  const c=h?ax/h:1,b=h?az/h:0
+  const base=pos.length/3
+  for(let j=0;j<6;j++){
+   const a=Math.PI*j/3,f=r*Math.cos(a),g=r*Math.sin(a)
+   for(const e of [s,t]){
+    const k=shade*(.86+.14*rand())
+    put(e[0]-b*f+c*g*ay/l,e[1]+c*f+b*g*ay/l,e[2]-g*h/l,177*k,143*k,91*k)
+   }
+  }
+  for(let j=0;j<6;j++){const p=base+j*2,q=base+(j+1)%6*2;quad(p,q,p+1,q+1)}
+ }
+ function stake(u,d,w,h,a){
+  const top=[]
+  for(let j=0;j<3;j++){
+   const f=a+j*2*Math.PI/3,c=Math.cos(f),s=Math.sin(f)
+   const t=[u+w*.48*c,d+w*.48*s,h]
+   rod([u+w*c,d+w*s,.018],t,.032,1.03)
+   top.push([u+w*.51*c,d+w*.51*s,h-.074])
+  }
+  for(let j=0;j<3;j++)rod(top[j],top[(j+1)%3],.029,.73)
+ }
+ for(const [u,d,w,h,a]of [[7.32,-21.03,.46,1.20,.57],[9.96,-20.22,.46,1.24,1.35],[12.70,-20.02,.42,1.19,.36],
+  [19.94,-17.97,.42,1.19,1.53],[1.985,-21.55,.47,1.20,.8],[1.07,-20.025,.42,1.15,.52],[-1.36,-22.89,.45,1.21,.41]])stake(u,d,w,h,a)
+ const geo=new T.BufferGeometry()
+ geo.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+ geo.setAttribute('color',new T.Uint8BufferAttribute(color,3,true))
+ geo.setIndex(idx)
+ geo.computeVertexNormals()
+ geo.computeBoundingSphere()
+ const mat=light.material(5,null,[1,1,1],true)
+ mat.side=T.DoubleSide
+ const mesh=new T.Mesh(geo,mat)
+ mesh.name='C02 前庭の環状通路側・地被と砂利'
+ scene.add(mesh)
+ const base=nav.blocked
+ nav.blocked=(x,z)=>!!ringAt(x,z)||base(x,z)
+}
+ return {ringRoots,ringPaving,ringAt}
+})()
+
 function surface(scene,field,open){
-  const masks=clearPaving(field.cells)
+  const masks=ringPaving(field.cells,clearPaving(field.cells))
   const side=N*9,trim=16,pixels=side*(side-trim*2),rows=side-trim*2+Math.ceil((40256+2*masks.length)/side)
   const rgba=new Uint8Array(side*rows*4)
   const edge=new Uint16Array(pixels),left=new Uint16Array(side),right=new Uint16Array(side)
@@ -1178,6 +1838,68 @@ function meadow(t){
 
 // 探索正方形の四隅で、どの株も距離判定を通らない区画は展開しない。
 // 第213回の全株の区画外への張り出しは株元で最大約0.222m。個別の移設を含めて1mを見込む。
+// X01 の北西と東、X08 の校舎北。06OC95884C/D と会期の実写で重なる範囲のみ。
+// [Z×5, X×5 の始点, 終点, 草丈5cm単位, 盛土cm]。個々の草丈と倒木下の比高は近似。
+function moriInsideBeds(cells){
+  for(const [v,a,b,grass,rise] of [
+    // X01 西。砂利の手前から左の林床へ。
+    [-145,61,61,6,0],[-144,52,52,6,0],[-144,62,64,6,0],[-143,51,51,6,0],
+    [-143,52,52,7,0],[-143,63,64,9,0],[-143,65,65,6,0],[-142,50,50,6,0],
+    [-142,51,52,7,0],[-142,63,65,9,0],[-142,66,66,6,0],[-141,50,50,6,0],
+    [-141,51,52,7,0],[-141,63,64,9,0],[-141,65,66,7,0],[-141,67,67,6,0],
+    [-140,50,50,6,0],[-140,51,53,7,0],[-140,63,67,9,0],[-140,68,68,6,0],
+    [-139,51,51,6,0],[-139,52,54,7,0],[-139,62,62,7,0],[-139,63,67,9,0],
+    [-139,68,68,6,0],[-138,52,52,6,0],[-138,53,55,7,0],[-138,62,63,7,0],
+    [-138,64,64,9,0],[-138,65,65,7,0],[-138,66,67,9,0],[-138,68,68,6,0],
+    [-137,53,53,6,0],[-137,54,57,7,0],[-137,61,65,7,0],[-137,66,66,9,0],
+    [-137,67,67,6,0],[-136,54,54,6,0],[-136,55,66,7,0],[-136,67,67,6,0],
+    [-135,55,55,6,0],[-135,56,65,7,0],[-135,66,66,6,0],[-134,56,56,6,0],
+    [-134,57,65,7,0],[-134,66,66,6,0],[-133,56,56,6,0],[-133,57,66,7,0],
+    [-133,67,67,6,0],[-132,57,57,6,0],[-132,58,67,7,0],[-132,68,68,6,0],
+    [-131,58,58,6,0],[-131,59,68,7,0],[-131,69,69,6,0],[-130,59,59,6,0],
+    [-130,60,69,7,0],[-130,70,70,6,0],[-129,59,59,6,0],[-129,60,69,7,0],
+    [-129,70,70,6,0],[-128,60,60,6,0],[-128,61,69,7,0],[-128,70,70,6,0],
+    [-127,61,69,6,0],[-126,62,68,6,0],[-125,63,67,6,0],
+    // X01 東。砂利と園路の間。
+    [-129,133,133,4,0],[-128,132,133,6,0],[-127,132,133,6,0],[-126,132,134,6,0],
+    [-125,132,133,6,0],[-124,132,133,6,0],[-123,132,133,4,0],[-122,132,132,4,0],
+    // X08 北。倒木の下から既存の植え込みへ。
+    [-23,-222,-217,6,6],[-22,-225,-223,6,6],[-22,-222,-217,8,12],[-22,-216,-215,6,6],
+    [-21,-226,-226,6,6],[-21,-225,-223,8,12],[-21,-222,-218,8,18],[-21,-217,-217,10,18],
+    [-21,-216,-216,10,12],[-21,-215,-215,8,12],[-21,-214,-214,6,6],[-20,-227,-227,6,6],
+    [-20,-226,-226,8,12],[-20,-225,-223,8,18],[-20,-222,-219,8,24],[-20,-218,-217,10,24],
+    [-20,-216,-215,10,18],[-20,-214,-214,8,12],[-20,-213,-213,6,6],[-19,-228,-228,6,6],
+    [-19,-227,-227,8,12],[-19,-226,-226,8,18],[-19,-225,-223,8,24],[-19,-222,-220,8,30],
+    [-19,-219,-217,10,30],[-19,-216,-216,10,24],[-19,-215,-215,10,18],[-19,-214,-214,10,12],
+    [-19,-213,-213,6,6],[-18,-228,-228,6,6],[-18,-227,-227,10,12],[-18,-226,-226,10,18],
+    [-18,-225,-225,8,24],[-18,-224,-220,8,30],[-18,-219,-217,10,30],[-18,-216,-216,10,24],
+    [-18,-215,-215,10,18],[-18,-214,-214,10,12],[-18,-213,-213,6,6],[-17,-228,-228,6,6],
+    [-17,-227,-227,10,12],[-17,-226,-226,10,18],[-17,-225,-225,10,24],[-17,-224,-220,8,30],
+    [-17,-219,-217,10,30],[-17,-216,-216,10,24],[-17,-215,-215,10,18],[-17,-214,-214,10,12],
+    [-17,-213,-213,6,6],[-16,-227,-227,6,6],[-16,-226,-226,10,12],[-16,-225,-225,10,18],
+    [-16,-224,-223,8,24],[-16,-222,-218,8,30],[-16,-217,-217,8,24],[-16,-216,-216,8,18],
+    [-16,-215,-215,10,12],[-16,-214,-214,6,6],[-15,-226,-226,6,6],[-15,-225,-225,8,12],
+    [-15,-224,-223,8,18],[-15,-222,-222,8,24],[-15,-221,-219,8,30],[-15,-218,-218,8,24],
+    [-15,-217,-217,8,18],[-15,-216,-216,8,12],[-15,-215,-215,6,6],[-14,-225,-225,6,6],
+    [-14,-224,-223,8,12],[-14,-222,-222,8,18],[-14,-221,-218,8,24],[-14,-217,-217,8,18],
+    [-14,-216,-216,8,12],[-14,-215,-215,6,6],[-13,-224,-223,6,6],[-13,-222,-222,8,12],
+    [-13,-221,-218,8,18],[-13,-217,-217,8,12],[-13,-216,-216,8,6],[-12,-222,-222,6,6],
+    [-12,-221,-218,8,12],[-12,-217,-217,10,6],[-11,-221,-218,6,6],
+  ])for(let u=a;u<=b;u++){
+    const t=cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(!t||t.shadowOnly)continue
+    const i=u-5*t.x+N*(v-5*t.z),k=i*4
+    if(t.interior?.[i]===2)continue
+    if(!t.data[k]){
+      t.data[k]=168
+      t.data[k+3]=20
+    }
+    if(rise&&!t.data[k+2])t.data[k+2]=rise
+    const cover=t.grass??=new Uint8Array(N*N)
+    if(!cover[i])cover[i]=grass
+  }
+}
+
 function outside(t,p,radius){
   const dx=Math.max(0,Math.abs(t.x+4-p.x)-5),dz=Math.max(0,Math.abs(t.z+4-p.z)-5)
   return dx*dx+dz*dz>radius*radius
@@ -1202,6 +1924,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
   const connect=rootbed(roots,field)
   monacoSoil(field.cells,key)
   fillInterior(field.cells,key)
+  moriInsideBeds(field.cells)
   fillWoods(nav.park)
   const surfaceMap=surface(scene,field,openBeds(field,key,nav.park))
   arenaTurf(surfaceMap.plaza)
@@ -1209,11 +1932,28 @@ export async function seedbed(scene,light,nav,trees,mobile){
   turfLawns(surfaceMap.plaza,field.cells)
   dateGravel(T,scene,light)
   schoolStones(T,scene,light)
+  eastSouthDetails228(T,scene,light,nav)
   const gravelAt=playGravel(T,scene,light)
   bankFinish(surfaceMap.plaza)
   embankments(scene,nav,field,surfaceMap.plaza)
+  // 夢洲の地面。携帯とPCの広域色を約18m幅に揃える。植樹床の変形面は対象外。
+  const floor=surfaceMap.plaza
+  floor.fragmentShader=floor.fragmentShader.replace("textureLod(island,uv,4.)",
+    "textureLod(island,uv,log2(max(1.,float(textureSize(island,0).x)*(18./3437.86))))")
+    .replace("groundTone=mix(groundTone,groundTone*",`
+      // 北の工事区画・東の埠頭の内側だけ、青灰色の舗装を芝扱いしない。
+      float northYard=max(max(P.z+460.-.099*P.x,-P.x-.615*P.z-484.),max(P.x+.818*P.z-84.,-1050.-P.z));
+      vec2 quaySpan=P.xz-vec2(1000.,-100.);
+      float dock=max(abs(dot(quaySpan,vec2(-.63267,.77442))+2.)-641.,
+                     abs(dot(quaySpan,vec2(.77442,.63267))-198.)-284.);
+      float built=1.-smoothstep(-8.,8.,min(northYard,dock));
+      turf*=mix(1.,smoothstep(.008,.035,areaColor.g-areaColor.b),built);
+      earth*=mix(.12,1.,smoothstep(-8.,8.,dock));
+      groundTone=mix(groundTone,groundTone*`)
   stoneBorders(T,scene,light,nav.park.ground)
+  nordicVerge(T,scene,light,nav,field.cells,key)
   ringEdge(T,scene,light,nav)
+  ringRoots(T,scene,light,nav)
   playHedge(field.cells,key,nav.park.ground)
   // Hikari-34。06OC95894B/Cの低層のうち葉色と高さが連続する箇所。座標・幅・高さはcm。株姿は描画近似。
   const band=atob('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')+atob('MwY8AxBFEOEFgwMROA0=')+atob('wAAZARNGEg==')+atob('tgEpAg9qDAUCXAIIVQo=')+atob('6gMGAxFiEA==')+atob('iAi1AxhyD+YHkQMYTBHUB8cDGGYJiAgPBBdcC6wIZAMOQRIuCG0DCzMRUghOBBRSCLkH6wMOPwaaCDMEDUUO5gcPBBYuB5EIdgMMPRE=')
@@ -1228,6 +1968,25 @@ export async function seedbed(scene,light,nav,trees,mobile){
     rows.push(x,nav.park.ground(x,z)-.006,z,w,h+.01,(k*2.399963+g)%tau,.76+.24*g,1.08-.18*g,+(h>.32))
   }
   wellGrass(field.cells,key,nav.park.ground,treeWells)
+  // 北・北西の低木。エミュー像の曲線内、モナコ館北、アゼルバイジャン館南の木壁側。
+  // 低い反射のある地点のみ。既設の株の抽選順と地形を保ち、近中景で同じ根元を使う。
+  for(const [u,v,r,h] of [
+    [-642,-1336,17,52],[-640,-1336,24,52],[-646,-1335,18,18],[-644,-1334,20,32],[-642,-1334,19,18],
+    [-647,-1332,17,18],[-646,-1328,14,18],[-642,-1329,21,52],[-640,-1329,14,52],[-643,-1327,24,44],
+    [-639,-1327,14,52],[-644,-1325,14,52],[-642,-1324,14,32],[149,-1386,14,32],[151,-1386,14,32],
+    [148,-1384,17,32],[150,-1384,20,38],[152,-1384,24,32],[148,-1382,18,32],[151,-1382,24,32],
+    [153,-1382,14,32],[151,-1380,22,32],[373,-930,23,32],[371,-929,22,33],[382,-929,24,32],
+    [385,-929,14,33],[376,-928,14,33],[378,-928,17,18],[380,-928,17,18],[385,-927,14,18],
+    [396,-927,14,18],[398,-927,24,33],[403,-926,23,33],[396,-925,14,33],[400,-925,21,33],
+    [398,-924,14,33],[404,-924,20,18]
+  ]){
+    const t=field.cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(!t||t.shadowOnly||t.interior?.[u-t.x*5+N*(v-t.z*5)]===2)continue
+    const x=u/5,z=v/5,turn=((u*17+v*31)&255)*Math.PI/128
+    // G-3011とヤシの足元は同じ8m区画。専用の低層と草を使う区画ではその標本に追記。
+    if(t.monaco?.rows){t.monaco.rows.push(x,z,h*.01,r*.01);continue}
+    ;(t.bank??=[]).push(x,nav.park.ground(x,z)-.009,z,r*.01,h*.01+.009,turn,.94+.08*Math.sin(turn),.97+.08*Math.cos(turn),+(h>=30))
+  }
   nav.park.shore.undergrowth(field,nav.park.ground,specimens)
   connect(nav.park.ground,specimens,lowCover)
   // 各所の補正が全て終わった後だけ、空の接触陰影を読み取り専用で共有する。
@@ -1277,7 +2036,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
         const t=field.cells.get(key(i,j))
         if(!t||t.shadowOnly||outside(t,p,radius))continue
         active.add(t)
-        const rows=t.rows??=bedGrass(t,fitParkFoliage(t,specimens(t,nav.park.ground),nav.park.ground),field.cells,key,nav.park.ground,nav.blocked)
+        const rows=t.rows??=c19LimitLeaves(t,bedGrass(t,fitParkFoliage(t,specimens(t,nav.park.ground),nav.park.ground),field.cells,key,nav.park.ground,nav.blocked))
         for(let k=0;k<rows.length;k+=9){
           const x=rows[k],y=rows[k+1],z=rows[k+2]
           if(clayFloor(x,z))continue
@@ -1302,7 +2061,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
           if(t.low)t.low=null
           continue
         }
-        const low=t.low??=railPlanting(t,lowCover(t,nav.park.ground),nav.park.ground,true)
+        const low=t.low??=c19LimitLeaves(t,railPlanting(t,lowCover(t,nav.park.ground),nav.park.ground,true))
         const m=groups[8]
         for(let k=0;k<low.length;k+=9){
           const x=low[k],y=low[k+1],z=low[k+2],a=low[k+5],w=low[k+3]
@@ -1321,7 +2080,7 @@ export async function seedbed(scene,light,nav,trees,mobile){
         const t=roof.get(key(i,j))
         if(!t||outside(t,p,range))continue
         active.add(t)
-        const rows=t.rows??=meadow(t)
+        const rows=t.rows??=trimSkyRamp(t,meadow(t))
         for(let k=0;k<rows.length;k+=9){
           const x=rows[k],y=rows[k+1],z=rows[k+2]
           const d=(x-p.x)**2+(z-p.z)**2+Math.max(0,Math.abs(p.y-y)-1.5)**2

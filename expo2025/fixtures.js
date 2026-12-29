@@ -1,3 +1,4 @@
+import {finePattern} from './fine-pattern.js'
 import {eastLanternLight} from './east-lantern.js'
 import {readModel} from './resources.js'
 import * as T from './lib/three.module.min.js'
@@ -10,11 +11,12 @@ const cylinder=(n=10)=>new T.CylinderGeometry(.5,.5,1,n)
 
 // 70 mm の開口を持つステンレス網。遠方は1画素内の被覆率を積分してちらつきを抑える。
 export function webnet(light){
-  const net=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,transparent:true,depthWrite:false,side:T.DoubleSide,fragmentShader:varying+air+`
+  const net=new T.ShaderMaterial({uniforms:light.uniforms,vertexShader:vert,transparent:true,depthWrite:false,side:T.DoubleSide,fragmentShader:varying+air+finePattern+`
   float wire(float x,float size){
-    float a=abs(fract(x+.5)-.5),pixel=max(.0002,fwidth(x));
-    float k=smoothstep(.077,.81,pixel);
-    return mix(clamp((size-a)/pixel+.5,0.,1.)*min(1.,2.*size/pixel),2.*size,k);
+    float w=strandWidth(x);
+    // 1画素未満の菱網は手前と奥の線が重なる。実寸を解像する近景と周期平均は残す。
+    float unresolved=smoothstep(size,2.*size,w)*(1.-smoothstep(.12,.7,w));
+    return strand(x,size*(1.-.27*unresolved),w);
   }
   void main(){
     vec3 n=normalize(cross(dFdx(P),dFdy(P)));

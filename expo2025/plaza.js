@@ -166,6 +166,17 @@ export function plaza(scene,light,mobile){
         width*=1.+.42*wave;
       }
       if(mode>1.5)width*=.79;
+      #ifdef STREAM
+      // 幅が画素の間に落ちる直噴は、横に広げた分だけ透明度を下げて線の光量を保つ。
+      float coverage=1.;
+      if(mode>1.5&&mode<2.5){
+        float depth=-(viewMatrix*vec4(p,1.)).z;
+        float screenWidth=pixelHeight*projectionMatrix[1][1]*width/max(1.,depth);
+        float rasterWidth=max(screenWidth,1.90);
+        coverage=screenWidth/rasterWidth;
+        width*=rasterWidth/max(.0001,screenWidth);
+      }
+      #endif
       p.xz+=vec2(viewMatrix[0][0],viewMatrix[2][0])*width*side;
       details=vec3(side,f,h);
       P=p;
@@ -195,7 +206,7 @@ export function plaza(scene,light,mobile){
           float prev=age+stepAge;
           float stretch=abs(prev*(released(t-stepAge)-4.905*prev)-y)/stepAge;
           float density=1.-smoothstep(1.12,2.08,stretch/max(1.,v0));
-          alpha*=density;
+          alpha*=density*coverage;
           led*=mix(1.,.58,smoothstep(.14,.59,age)*(1.-density));
           // 直射光が入る液柱の芯とそのすぐ上の飛沫。噴口を離れるほど細く暗くなる。
           float base=exp(-max(y,0.)*.81)*smoothstep(0.,.15,y)*smoothstep(.1,.6,h);
@@ -216,7 +227,12 @@ export function plaza(scene,light,mobile){
           radius+=(.037+.058*offset.z)*crown+.041*collision;
           led+=crown*led*vec3(.32,.29,.31);
         }
+        #ifdef IMPACT
         gl_PointSize=clamp(pixelHeight*projectionMatrix[1][1]*radius/gl_Position.w,1.32,51.);
+        #else
+        float diameter=pixelHeight*projectionMatrix[1][1]*radius/max(.001,gl_Position.w);
+      gl_PointSize=clamp(diameter,1.32,51.);
+        #endif
         alpha*=mix(.73-.57*f,.73*(1.-smoothstep(.5,1.,f)),crest)*(mode>1.5?clamp(3.93/sqrt(max(.5,v0)),1.,1.84):1.075);
         if(mode>1.5){
           float spray=smoothstep(.32,.48,f)*(1.-smoothstep(.49,.63,f));
@@ -224,6 +240,13 @@ export function plaza(scene,light,mobile){
           // 最高点を過ぎて粒が拡散し、同じ面積の光量が下がる。
           alpha*=1.-.44*smoothstep(.50,.64,f);
           led*=1.+.82*collision;
+          #ifndef IMPACT
+          // 遠くの水滴を最小描画径まで広げても、発光を投影面積以上に増やさない。
+          if(mode<2.5){
+            float fill=min(1.,diameter/1.32);
+            alpha*=fill*fill;
+          }
+          #endif
         }
         if(alpha<.001)gl_Position=vec4(-3.,-3.,-3.,1.);
       #endif

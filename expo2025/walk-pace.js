@@ -1,3 +1,5 @@
+import {WALK_MAX,walkSetting} from './walk-limit.js'
+
 // tour.js のパッド処理には、最初にパッドを押した指だけを渡す。
 // 視点操作を先に始めたときは、この指が非 primary のこともある。
 function guardStick(pad){
@@ -42,15 +44,74 @@ export function walkPace(control,pace,change){
   const delay=360
   let current=2,press=null,swallow=false,first=2
   let from=control
+  const badge=$('walkLimit'),status=$('walkStatus')
+  let request=0,shown=0,refresh=0
+  const english=()=>document.documentElement.lang==='en'
+  function labels(){
+    const en=english()
+    range.setAttribute('aria-valuetext',en?current+'×':current+'倍')
+    pace.setAttribute('aria-label',en?'Change walking speed, set to '+current+'×':'歩く速さを変更、設定は'+current+'倍')
+    describe()
+  }
+  function describe(){
+    const en=english()
+    const help=en?
+      'Walking speed set to '+current+'×. Hold and slide up or press Up Arrow to choose 1× to 10×.':
+      '歩く速さの設定は'+current+'倍。長押しして上にスライド、または上矢印キーで1〜10倍から選択'
+    if(!request){
+      control.setAttribute('aria-description',help)
+      return
+    }
+    const text=en?'Walking speed reduced from '+request+'× to about '+shown+'× while the view loads.':
+      '読み込みや描画に合わせて歩く速さを'+request+'倍から約'+shown+'倍に調整中'
+    badge.title=text
+    control.setAttribute('aria-description',help+' '+text)
+  }
+  function title(){
+    const onFoot=control.getAttribute('aria-pressed')==='true'
+    control.title=english()?
+      (onFoot?'Start or stop auto walk':'Go to ground level')+'. Hold or slide up to set speed (1×–10×).':
+      (onFoot?'自動歩行の開始・停止':'地上に降りる')+'（上にスライド、または長押しで1〜10倍を選択）'
+  }
+  function announce(){
+    status.textContent=english()?'Walking speed reduced while the view loads.':'読み込みや描画に合わせて減速しています'
+  }
+  // 丸めの境目で表示が点滅しないように、同じ目標の間は最大4回/秒。数値の変化を読み上げ続けない。
+  function limit(target=0,actual=0,now=0){
+    if(request&&target===request&&now<refresh)return
+    if(!target||Math.round(actual)>=target){
+      if(!request)return
+      request=shown=refresh=0
+      badge.hidden=true
+      badge.textContent=''
+      describe()
+      status.textContent=target?(english()?'Walking speed restored.':'歩く速さが戻りました'):''
+      return
+    }
+    const n=Math.round(actual)
+    if(target===request&&n===shown)return
+    const start=!request
+    request=target;shown=n;refresh=now+250
+    badge.textContent=target+'→'+n+'×'
+    badge.hidden=false
+    describe()
+    if(start)announce()
+  }
+  new MutationObserver(()=>{
+    labels();title()
+    if(request)announce()
+    else status.textContent=''
+  }).observe(document.documentElement,{attributeFilter:['lang']})
+  new MutationObserver(title).observe(control,{attributeFilter:['aria-pressed']})
+  title()
   function choose(n){
-    current=Math.round(Math.min(12,Math.max(1,n))*10)/10
+    if(!Number.isFinite(n))return
+    current=walkSetting(n)
     const label=current+'×'
     value.textContent=pace.textContent=label
     range.value=String(current)
-    range.setAttribute('aria-valuetext',current+'倍')
-    rail.style.setProperty('--level',((current-1)*100/11)+'%')
-    pace.setAttribute('aria-label','歩く速さを変更、現在'+current+'倍')
-    control.setAttribute('aria-description','歩く速さ '+current+'倍。長押しして上にスライド、または上矢印キーで変更')
+    rail.style.setProperty('--level',((current-1)*100/(WALK_MAX-1))+'%')
+    labels()
     change(current)
   }
   choose(current)
@@ -157,7 +218,7 @@ export function walkPace(control,pace,change){
       return
     }
     press.valid=true
-    const next=Math.round((1+Math.max(0,Math.min(1,ratio))*11)*10)/10
+    const next=walkSetting(1+Math.max(0,Math.min(1,ratio))*(WALK_MAX-1))
     if(next!==current)choose(next)
   }
   function hold(){
@@ -233,9 +294,8 @@ export function walkPace(control,pace,change){
   })
   range.addEventListener('input',()=>{if(!panel.hidden)choose(range.valueAsNumber)})
   range.addEventListener('keydown',e=>{
-    const delta=e.shiftKey?1:.1
-    const n={ArrowLeft:current-delta,ArrowDown:current-delta,ArrowRight:current+delta,ArrowUp:current+delta,
-      PageUp:current+1,PageDown:current-1,Home:1,End:12}[e.key]
+    const n={ArrowLeft:current-1,ArrowDown:current-1,ArrowRight:current+1,ArrowUp:current+1,
+      PageUp:current+1,PageDown:current-1,Home:1,End:WALK_MAX}[e.key]
     if(n===undefined&&!['Enter',' '].includes(e.key))return
     e.preventDefault();e.stopPropagation()
     if(n===undefined)finish(false)
@@ -268,8 +328,8 @@ export function walkPace(control,pace,change){
     if(document.hidden)suspend()
     else if(hintPending)whenReady()
   })
-  return {close:stop,restore(rate){
-    if(!Number.isFinite(rate)||rate<1||rate>12)return
+  return {close:stop,limit,restore(rate){
+    if(!Number.isFinite(rate)||rate<1)return
     choose(rate)
     if(current!==2)learned()
   }}

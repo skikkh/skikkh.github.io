@@ -1,0 +1,8 @@
+大阪・関西万博フランス館南東側の屋外複製像。cour-marble.dat、cour-walk.dat、cour-close.dat は順に次の3点を収録。
+1. rigsters「Apollo Belvedere」https://doi.org/10.5281/zenodo.10262220 （コペンハーゲンの別鋳造。会場の型と同一ではない）。出典と加工形状は CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+2. Scan-the-World「Venus Genetrix at The Louvre, Paris」https://doi.org/10.5281/zenodo.21161796
+3. Scan-the-World「Psyche Revived by Cupid's Kiss at The Louvre, Paris」https://doi.org/10.5281/zenodo.21377727
+2・3の出典と各加工形状は CC BY-NC-SA 4.0 https://creativecommons.org/licenses/by-nc-sa/4.0/
+各原型を国土交通省「大阪・関西万博会場 3D都市モデル」の点群 06OC95894B と会場資料に基づいて編集。寸法、姿勢、台との接合、輪郭、陰影、面数、転送形式を変更。3の会場で確認できない持ち手の突起を除外。原作・工房・スキャン製作者による承認を意味しません。
+https://www.geospatial.jp/ckan/dataset/plateau-27999-osaka-shi-2025
+近景と中景の再加工。1は原型の接空間法線から頭髪・手などの微小な起伏を抽出し会場寸法に合わせて局所的に再構成。2・3は顔、指、衣、翼に面を再配分。3点とも原型面の遮蔽と展示位置に応じた照明を再計算。原型の画像や素材ファイルは収録していません。

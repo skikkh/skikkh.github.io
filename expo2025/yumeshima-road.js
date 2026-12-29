@@ -1,7 +1,7 @@
 // 国交省 PLATEAU 2025年日本国際博覧会、オルソ 51357380/81/71・513573 DEM。
 // 単位 m、[東,南,島面からの高さ]。既設の車道断面を境界にして、描画面だけを足す。
 import * as T from './lib/three.module.min.js'
-import {edges} from './outer-line.js'
+import {edges,islandKita229,islandMai229} from './outer-line.js'
 import {rows as apronRows,columns,apronHeight} from './bus-east-access.js'
 import {batch} from './scenery.js'
 import {incandescent} from './fixtures.js'
@@ -140,70 +140,137 @@ export function yumeshimaRoad(scene,light,mobile){
   for(const p of poly)vertex(p,k)
   for(const [a,b,c] of T.ShapeUtils.triangulateShape(contour,[]))indices.push(base+a,base+b,base+c)
  }
- function road(rows,lanes,median=0,bridge=false,opening=-1,centerPaint=0){
+ // 直線と曲線で同じ測点を使う。白線・減速標示・伸縮継手は舗装の置換で重ね描きしない。
+ function road(rows,lanes,median=0,bridge=false,opening=-1,centerPaint=0,turn=false){
+  const kita=bridge==='kita',mai=bridge==='mai'
   const cross=rows.map(([a,b])=>{
    const w=gap(a,b)
    return (q,d=0,h=0)=>mix(a,b,q+d/w,h)
   })
-  const band=(k,l,r)=>strip(cross.map(at=>[at(...l),at(...r)]),k)
-  const border=bridge ? .52 : .38
-  const height=bridge ? .68 : .16
+  const dist=[0]
+  for(let i=1;i<rows.length;i++)dist.push(dist[i-1]+gap(cross[i-1](.5),cross[i](.5)))
+  const band=(k,l,r,begin=0,end=rows.length-1)=>strip(cross.slice(begin,end+1).map(at=>[at(...l),at(...r)]),k)
+  const border=bridge ? .52:.38,height=bridge ? .83:.16
+  const on=[0,border+.16],off=[1,-border-.16]
+  // 外側線は携帯でも実幅。出口は路肩と一緒に切り、橋取付の合流口へ壁を横断させない。
   for(const side of [0,1]){
-   const sign=side?-1:1,edge=[side],compact=mobile&&!bridge
-   const inner=[side,compact?0:sign*border],line=[side,sign*(border+.16)]
+   const sign=side?-1:1,edge=[side],inner=[side,sign*border],line=[side,sign*(border+.16)]
    function rim(k,a,b){
     const [l,r]=side?[b,a]:[a,b]
     if(!side||opening<0)return band(k,l,r)
-    // 分岐・合流口の一断面間だけ路側帯と外側線を切る。
-    const pair=at=>[at(...l),at(...r)]
-    strip(cross.slice(0,opening+1).map(pair),k)
-    strip(cross.slice(opening,opening+2).map(pair),asphalt)
-    strip(cross.slice(opening+1).map(pair),k)
+    band(k,l,r,0,opening)
+    band(asphalt,l,r,opening,opening+1)
+    band(k,l,r,opening+1)
    }
-   if(!compact)rim(bridge?stone:shoulder,edge,inner)
-   rim(compact?0xa5a6a3:paint,inner,line)
+   rim(bridge?stone:shoulder,edge,inner)
+   rim(paint,inner,line)
    if(bridge){
-    band(0x969698,inner,[...inner,height])
-    band(0xc7c7c3,[side,0,height],[...inner,height])
+    const taper=i=>kita&&(i===0||i===cross.length-1) ? .13:height
+    const face=(i,d,h)=>cross[i](side,sign*d,h)
+    const raised=(k,a,b)=>strip(cross.map((_,i)=>{
+     const p=face(i,a,taper(i)),q=face(i,b,b===border?0:taper(i))
+     return side?[q,p]:[p,q]
+    }),k)
+    raised(0xb8b8b5,.36,border)
+    raised(0xd7d6ce,0,.36)
    }
   }
-  if(bridge){
-   // 桁裏と両側面。盛土部分は地面まで下げる。
-   const low=p=>[p[0],p[1],Math.max(0,p[2]-1.16)]
-   strip(rows.map(([a,b])=>[low(b),low(a)]),0x78797a)
-   for(const side of [0,1])strip(rows.map(r=>[low(r[side]),mix(r[side],r[side],0,height)]),0x9f9f9e)
-  }
-
-  const on=[0,border+.16],off=[1,-border-.16]
-  let start=on
-  for(let j=1;j<lanes;j++){
-   const t=j/lanes
-   if(t===.5&&centerPaint){
-    // 埠頭の直線の白い中央線は縁石にせず路面と同じ高さで分割する。
-    const a=[t,-centerPaint/2],b=[t,centerPaint/2]
-    band(asphalt,start,a);band(paint,a,b)
-    start=b
-   }else if(t===.5&&median){
-    const a=[t,-median/2],b=[t,median/2]
-    band(asphalt,start,a)
-    band(0x92918e,a,[...a,height]);band(stone,[...a,height],[...b,height]);band(0x92918e,[...b,height],b)
-    start=b
-   }else if(!mobile||t===.5&&lanes===4){
-    const a=[t,-.076],b=[t,.076]
-    band(asphalt,start,a)
-    // 携帯は外側線・分離帯と、北の長い直線の中央の破線を残す。
-    for(let i=1;i<cross.length;i++){
-     const p=cross[i-1],q=cross[i],l=gap(p(t),q(t))
-     const narrow=Math.min(gap(...rows[i-1]),gap(...rows[i]))<3*lanes
-     const n=narrow||(mobile&&l<48)?1:Math.max(1,Math.round(l/10)*2)
-     if(n===1){strip([[p(...a),p(...b)],[q(...a),q(...b)]],asphalt);continue}
-     const at=m=>[mix(p(...a),q(...a),m/n),mix(p(...b),q(...b),m/n)]
-     for(let m=0;m<n;m++)strip([at(m),at(m+1)],m%2?asphalt:paint)
+  // 断面を越えて破線の位相を継ぐ。区間の端にごく短い三角形を残さない。
+  const joints=kita?[3,39]:mai?[5,11]:[]
+  function lane(a,b,mark=0,wide=false){
+   let start=0
+   const pair=at=>[at(...a),at(...b)]
+   for(let i=1;i<cross.length;i++){
+    const guide=kita&&i>3&&i<=39
+    const dash=mark===1&&Math.min(gap(...rows[i-1]),gap(...rows[i]))>=3*lanes
+    const seam=joints.includes(i)
+    if(!seam&&!dash&&!(guide&&mark===2))continue
+    if(start<i-1)band(asphalt,a,b,start,i-1)
+    const sample=wide&&guide?at=>[at(a[0],-.446),at(a[0],.446)]:pair
+    const p=sample(cross[i-1]),q=sample(cross[i])
+    const l=dist[i-1],r=dist[i],cut=seam?r-.31:r
+    const at=u=>p.map((v,j)=>mix(v,q[j],(u-l)/(r-l)))
+    let prev=p
+    if(dash||guide&&mark===2){
+     const step=guide?1:5
+     let n=Math.floor((l+.03)/step)
+     while((n+1)*step<cut-.03){
+      const next=at((n+1)*step)
+      strip([prev,next],n%2?asphalt:paint)
+      prev=next;n++
+     }
+     const end=seam?at(cut):q
+     strip([prev,end],n%2?asphalt:paint)
+     prev=end
+    }else{
+     const end=seam?at(cut):q
+     strip([p,end],asphalt)
+     prev=end
     }
-    start=b
+    if(seam)strip([prev,q],0x9e9f9c)
+    start=i
    }
+   if(start<cross.length-1)band(asphalt,a,b,start)
   }
-  band(asphalt,start,off)
+  if(turn){
+   // 51357371 南側折返し。山形が連続するカーブの区間だけを切り分ける。
+   const left=[0,1.19],right=[1,-1.19]
+   band(asphalt,on,left);band(asphalt,right,off)
+   const at=(s,edge)=>{
+    const i=dist.findIndex((d,j)=>j&&d>=s)
+    return mix(cross[i-1](...edge),cross[i](...edge),(s-dist[i-1])/(dist[i]-dist[i-1]))
+   }
+   for(const side of [0,1]){
+    const edge=side?right:left,mid=[.5]
+    let a=0,b=0
+    // 内側の曲がりを削らないよう両側の元断面でも分割する。
+    const emit=(u,v,k)=>{
+     const breaks=[0,1]
+     for(const d of dist){
+      if(d>a&&d<u)breaks.push((d-a)/(u-a))
+      if(d>b&&d<v)breaks.push((d-b)/(v-b))
+     }
+     strip([...new Set(breaks)].sort((p,q)=>p-q).map(t=>{
+      const p=at(a+(u-a)*t,edge),q=at(b+(v-b)*t,mid)
+      return side?[q,p]:[p,q]
+     }),k)
+     a=u;b=v
+    }
+    for(let i=0;i<29;i++){
+     const s=45+i*4.72
+     emit(s,s+1.75,asphalt);emit(s+.48,s+2.23,paint)
+    }
+    emit(dist.at(-1),dist.at(-1),asphalt)
+   }
+   return
+  }
+  let start=on
+  for(let j=1;j<=lanes;j++){
+   const t=j/lanes
+   const central=t===.5&&(centerPaint||median)
+   const edge=central?central*.5:.076,a=j===lanes?off:[t,-edge],b=[t,edge]
+   if(kita){
+    // 隣り合う車線で位相がそろう減速標示は中央の破線を挟む3本を一本化。
+    const l=[start[0],start[1]+.37],r=[a[0],a[1]-.37]
+    lane(l,r)
+    if(j%2)lane(start,l,2)
+    else lane(r,a,2)
+   }else lane(start,a)
+   if(j===lanes)break
+   if(central&&median){
+    const h=bridge ? .47:height
+    band(0x92918e,a,[...a,h]);band(stone,[...a,h],[...b,h]);band(0x92918e,[...b,h],b)
+   }else if(central)band(paint,a,b)
+   else if(kita){
+    const l=[t,-.446],r=[t,.446]
+    const narrow=(i,j)=>{
+     band(asphalt,l,a,i,j);band(asphalt,b,r,i,j)
+    }
+    narrow(0,3);narrow(39,cross.length-1)
+    lane(a,b,1,true)
+   }else lane(a,b,1)
+   start=b
+  }
  }
  // 観光外周道路北側。第2北端の既成舗装 W(-197.63..-216,810) から北の曲線へ。
  const north=sections([
@@ -211,47 +278,200 @@ export function yumeshimaRoad(scene,light,mobile){
   [133,-967,16],[148,-972,16],[164,-974,16],[181,-973,16],[260,-959,15.5],
   [470,-921,15.5],[539,-908,15.5],[563,-903,15.5],[583,-896,15.5],
   [604,-886,15.5],[624,-874,15.5],[684,-828,15.5],[747,-777,15.5],
-  [793,-739.5,16],[862,-681,16],[930,-623,16],[958,-600.5,16.3]
+  [793,-739.5,16],[862,-681,16],[930,-623,16]
  ])
  // taxi-dawn-path.js の W(-203.63,810) と W(-216,810)。mm単位に丸めると接合部が開く。
  north[0]=cut(29.0078668,-847.4517088,39.30416,-840.59576,.017)
  road(north,4,0,false,18)
- // 北高架橋の東端は幹線中央の2車線ずつに接続。標高は局所の路面との差。
- const deck=sections([
-  [958,-600.5,16.3],[982,-580.5,16.4,1.4],[1004,-561,18.5,4.8],[1020,-549,20,7.1],
-  [1033,-541,21.5,8.5],[1047,-535.2,22,9.4],[1061,-531.5,22,10.1],
-  [1075,-531.5,22,10.7],[1089,-534.6,22,10.8],[1102,-540.6,21,10],
-  [1117,-550.5,19.5,8.9],[1137,-567,17.5,7.2],[1161,-591.5,16,5.1],
-  [1183,-619,15.6,2.6],[1200,-642,15.5,.85],[1218,-666,15.5]
- ])
+ // 北高架。3～39 が伸縮継手、4・12・29・38 が A1 / P1 / P2 / A2。
+ const deck=sections(islandKita229)
  deck[0]=north.at(-1)
  deck[deck.length-1]=cut(1212,-670.9,1224,-661.1)
- road(deck,4,1.1,true)
- // 夢舞大橋の島側取付。bay.js の護岸で止め、海上の橋本体は作らない。
- const approach=sections([
-  [1218,-666,30],[1249,-705,26.2,3.8],[1285,-753,25.6,7.8],
-  [1314,-796,25.5,11.4],[1340,-841,25.5,14.9],[1369,-894,25.5,18.4]
- ])
+ deck.forEach(([l,r],i)=>{
+  const dh=islandKita229[i][4]*.5
+  l[2]-=dh;r[2]+=dh
+ })
+ road(deck,4,1.1,'kita')
+ // 夢舞大橋。主径間に接続する直交断面まで。既存の歩行範囲を保つ。
+ const approach=sections(islandMai229)
  approach[0]=cut(1206,-675.8,1230,-656.2)
- // 島北岸に合わせて斜めに切る。端の高さはDEMの最終標高を維持。
- approach.push(cut(1370.56,-924.01,1396.78,-919.03,18.4))
- road(approach,6,1.25,true)
- const end=approach.at(-1)
- strip([end,end.map(([x,z,y])=>[x,z,y-1.16])],0x8c8c8c)
- // 取付擁壁の側面と桁下の妻面。高架下の平面交差と港の車道は抜く。
- function bank(rows,setback=0){
-  const wall=([x,z,y])=>[[x,z,0],[x,z,Math.max(.004,y-1.16)]]
-  let end=rows.at(-1)
-  if(setback){
-   // 北高架東端だけ側道の路肩を避ける。桁裏の対角線（前の右端→次の左端）も同じ比で切る。
-   const [a,b]=rows
-   rows[0]=a.map((p,i)=>mix(p,b[i],setback))
-   end=[rows[0][0],mix(a[1],b[0],setback),rows[0][1]]
+ road(approach,6,1.25,'mai')
+ // 支点横断面の直交座標系。横桁や支承は横断勾配と同じ高さで合わせる。
+ function islandFrame229([a,b]){
+  const w=gap(a,b),dx=(b[0]-a[0])/w,dz=(b[1]-a[1])/w
+  return (u,h,t=0)=>{
+   const p=mix(a,b,.5+u/w,h)
+   p[0]+=t*dz;p[1]-=t*dx
+   return p
   }
-  for(const side of [0,1])strip(rows.map(r=>wall(r[side])),0x8d8d88)
-  strip(end.map(wall),0x8d8d88)
  }
- bank(deck.slice(0,3));bank(deck.slice(-5),.1);bank(approach.slice(0,3))
+ const islandUp229=([x,z,y],d)=>[x,z,y+d]
+ const islandFloor229=([x,z])=>[x,z,0]
+ function islandBox229(at,l,r,d,e,b,t,k,floor=false){
+  const ring=(h,low)=>[[l,b],[r,b],[r,t],[l,t],[l,b]].map(([u,s])=>{
+   const q=at(u,h,s)
+   return low?islandFloor229(q):q
+  })
+  const a=ring(d,floor),c=ring(e,false)
+  strip(a.map((p,i)=>[p,c[i]]),k)
+  strip([[c[0],c[1]],[c[3],c[2]]],k)
+  if(!floor)strip([[a[1],a[0]],[a[2],a[3]]],k)
+ }
+ // 高欄の上の細い水平材と開口。支柱間隔は写真からの近似、網の不透明板は作らない。
+ function islandRail229(points,h,pitch){
+  const lifted=(p,d)=>islandUp229(p,d)
+  strip(points.map(p=>[lifted(p,h-.074),lifted(p,h)]),0xc0c5c5)
+  for(let i=1;i<points.length;i++){
+   const a=points[i-1],b=points[i],n=Math.max(1,Math.round(gap(a,b)/pitch))
+   const s=.066/gap(a,b)
+   for(let j=0;j<n+(i===points.length-1?1:0);j++){
+    const p=mix(a,b,Math.min(1-s,j/n)),q=mix(a,b,Math.min(1,j/n+s))
+    strip([[p,q],[lifted(p,h-.074),lifted(q,h-.074)]],0xb2babc)
+   }
+  }
+ }
+ // 支持構造と地表が接する区間だけ擁壁。橋下の交差点・埠頭道路へ壁を延ばさない。
+ function islandBase229(rows,lo,hi,mai){
+  const span=rows.slice(lo,hi+1)
+  const depth=mai?1.82:.62
+  const low=p=>islandUp229(p,-depth)
+  for(const side of [0,1]){
+   const wall=(a,b)=>side?[b,a]:[a,b]
+   for(const part of [rows.slice(0,lo+1),rows.slice(hi)]){
+    if(part.length<2)continue
+    strip(part.map(r=>wall(islandFloor229(r[side]),r[side])),0x929390)
+   }
+   strip(span.map(r=>wall(low(r[side]),r[side])),mai?0x78a796:0x8fc7db)
+   strip(rows.map((r,i)=>wall(r[side],islandUp229(r[side],!mai&&(i===0||i===rows.length-1) ? .13:.83))),0xd5d4cd)
+   if(!mai)islandRail229(span.map(r=>islandUp229(r[side],.83)),.69,2.0)
+  }
+  for(const i of [lo,hi])if(i<rows.length-1){
+   const [a,b]=rows[i]
+   strip([i===lo?[islandFloor229(a),a]:[a,islandFloor229(a)],i===lo?[islandFloor229(b),b]:[b,islandFloor229(b)]],0xa6a39c)
+  }
+  if(mai){
+   const [a,b]=rows.at(-1)
+   strip([[a,low(a)],[b,low(b)]],0x788789)
+   strip(span.map(([a,b])=>[low(b),low(a)]),0x617677)
+   return
+  }
+  // 22.65m 基準断面。両外端から2.6m内側に幅3.6mの箱桁、中央の開き10.25m。
+  const across=(side,d,h)=>span.map(r=>mix(r[side],r[1-side],d/gap(...r),-h))
+  const beam=(a,b,k)=>strip(a.map((p,i)=>[p,b[i]]),k)
+  for(const side of [0,1]){
+   const at=(d,h)=>across(side,d,h)
+   const line=(a,b,k)=>side?beam(b,a,k):beam(a,b,k)
+   line(at(2.6,depth),at(0,depth),0x7099a7)
+   line(at(2.6,2.6),at(2.6,depth),0x76b5ce)
+   line(at(6.2,depth),at(6.2,2.6),0x47788b)
+   line(at(2.49,2.6),at(2.6,2.6),0x71a1b6)
+   line(at(6.2,2.6),at(6.31,2.6),0x71a1b6)
+   line(at(2.49,2.74),at(2.49,2.6),0x95c7d5)
+   line(at(6.31,2.6),at(6.31,2.74),0x739aab)
+   line(at(6.31,2.74),at(2.49,2.74),0x628a9b)
+   // 張出しの下の補剛材。横断方向のみ。遠望時も厚い無地の箱で塞がない。
+   const outer=at(.05,depth),inner=at(2.6,depth)
+   for(let i=1;i<span.length;i++){
+    const n=Math.round(gap(outer[i-1],outer[i])/1.8)
+    for(let j=0;j<n;j++){
+     const a=mix(outer[i-1],outer[i],j/n),b=mix(inner[i-1],inner[i],j/n)
+     strip([[a,islandUp229(a,-.085)],[b,islandUp229(b,-.48)]],0x7daebf)
+    }
+   }
+  }
+  beam(across(1,6.2,depth),across(0,6.2,depth),0x587e8c)
+ }
+ islandBase229(deck,3,39,false)
+ islandBase229(approach,5,approach.length-1,true)
+ function islandSeat229(rows,i,type){
+  const row=rows[i],at=islandFrame229(row),w=gap(...row)*.5,mai=rows===approach
+  const depth=mai?1.82:2.74,cap=-depth-.48
+  const outer=mai?w-.12:w-2.1
+  const block=(l,r,d,e,b,t,k,floor=false)=>islandBox229(at,l,r,d,e,b,t,k,floor)
+  const pier=0xb1afa9,head=0xbebbb5
+  const support=mai?7.5:w-4.4
+  if(type===0){
+   // 橋台は背面の土留めに接し、支承台が桁の内側へ出る。
+   const b=i===38?-2.42:mai?0:-1.75,t=i===38?1.75:2.42
+   block(-w+.12,w-.12,0,cap,b,t,pier,true)
+  }else if(mai){
+   // 側道から見える横梁と脚の開口。陸側の取付橋は54・56・54m。
+   block(-outer,outer,cap-1.56,cap,-1.3,1.3,head)
+   for(const sign of [-1,1]){
+    const u=sign*support
+    block(u-1.52,u+1.52,0,cap-1.56,-1.18,1.18,pier,true)
+   }
+  }else{
+   // 森組竣工写真02の二脚と03の一体壁。隅を落とした張出しに合わせる。
+   const knee=cap-1.69,heel=cap-3.19,inner=type===1?2.75:0,end=outer-2.26
+   block(-outer,outer,knee,cap,-1.23,1.23,head)
+   const haunch=(u,v)=>{
+    const a=t=>[at(u,knee,t),at(v,knee,t),at(u,heel,t)]
+    const p=a(-1.23),q=a(1.23)
+    for(const face of [p,q]){
+     const base=vertex(face[0],head)
+     vertex(face[1],head);vertex(face[2],head);indices.push(base,base+1,base+2)
+    }
+    strip([[p[1],q[1]],[p[2],q[2]]],0x9d9d99)
+   }
+   if(type===1){
+    for(const sign of [-1,1]){
+     block(...(sign<0?[-end,-inner]:[inner,end]),0,knee,-1.23,1.23,pier,true)
+     haunch(sign*inner,sign*(inner-1.48))
+    }
+   }else block(-end,end,0,knee,-1.23,1.23,pier,true)
+   for(const sign of [-1,1])haunch(sign*end,sign*outer)
+   block(-w+6.2,w-6.2,-2.43,-.62,-.23,.23,0x6597a8)
+  }
+  for(const sign of [-1,1]){
+   const u=sign*support
+   block(u-1.08,u+1.08,cap,cap+.18,-.8,.8,0xc6c1b8)
+   block(u-.78,u+.78,cap+.18,-depth,-.57,.57,0x444a4c)
+  }
+ }
+ for(const [i,t] of [[4,0],[12,1],[29,2],[38,0]])islandSeat229(deck,i,t)
+ for(const [i,t] of [[5,0],[7,1],[9,1]])islandSeat229(approach,i,t)
+ // 正射にある二つの折れと、既設歩道橋の横断面。歩ける領域はそのまま。
+ function islandWalk229(side,turn){
+  const sign=side?1:-1
+  const ramp=sections(turn).map(r=>side?r:r.slice().reverse())
+  const branch=ramp.length
+  for(const r of approach.slice(4)){
+   const a=r[side],b=r[1-side]
+   ramp.push([a,mix(a,b,-3.24/gap(a,b))])
+  }
+  for(const row of ramp)for(let j=0;j<2;j++)row[j]=islandUp229(row[j],.14)
+  const floor=p=>islandUp229(p,-Math.min(.82,p[2]))
+  const track=r=>mix(...r,.5)
+  strip(ramp.map(r=>side?r:r.slice().reverse()),0x697f74)
+  strip(ramp.slice(2).map(r=>side?[floor(r[1]),floor(r[0])]:[floor(r[0]),floor(r[1])]),0x788079)
+  for(const edge of [0,1]){
+   const part=edge?ramp:ramp.slice(0,branch+1)
+   strip(part.slice(2).map(r=>[floor(r[edge]),r[edge]]),0xc2c5c0)
+   const points=part.map(r=>r[edge])
+   islandRail229(points,1.1,2.05)
+   strip(points.map(p=>[islandUp229(p,.37),islandUp229(p,.44)]),0xb1b9b7)
+  }
+  const end=ramp.at(-1)
+  strip(end.map(p=>[p,floor(p)]),0x9caaa6)
+  const wall=p=>[islandFloor229(p),p]
+  for(const j of [0,1])strip(ramp.slice(0,3).map(r=>wall(r[j])),0x989991)
+  strip(ramp[2].map(p=>wall(floor(p))),0xb9b9b2)
+  // 側道を越す折点の丸柱と横梁。地際は島面、天端は床下に合わせる。
+  for(const j of [3,4]){
+   const r=ramp[j],p=track(r)
+   islandBox229(islandFrame229(r),-1.85,1.85,-1.41,-.82,-.48,.48,0xb5b8b0)
+   const n=mobile?6:10
+   strip(Array.from({length:n+1},(_,k)=>{
+    const a=sign*k*2*Math.PI/n,v=[p[0]+.53*Math.cos(a),p[1]+.53*Math.sin(a),p[2]-1.41]
+    return [islandFloor229(v),v]
+   }),0xbfc0b7)
+  }
+ }
+ islandWalk229(0,[[1202,-685,3.5,-.122],[1225,-714,3.6,2.31],[1237,-728,3.6,3.57],
+  [1256,-751.3,3.6,5.62]])
+ islandWalk229(1,[[1242,-654.8,3.5,-.122],[1261.5,-679.5,3.6,2.1],[1274,-695,3.6,3.55],
+  [1297.8,-724,3.6,5.93]])
 
  // 東の外周歩道沿いの車道から北へ。二つの枝の間にある淡色の中央帯。
  const outgoing=sections([[555,-382,8],[567,-399,8],[594,-441,7.6],[704,-576,7.6],
@@ -259,14 +479,17 @@ export function yumeshimaRoad(scene,light,mobile){
  outgoing[0]=[outer(14),outer(13)]
  const returning=sections([[602,-364,7],[603,-373,10],[606,-384,13],[615,-397,15.4],
   [642,-430,15.5],[751,-564,15.5],[823,-652,15.5],[834,-663,14],[844,-668,12],[855,-664.5,11],
-  [868,-654,9],[943,-594,8.3],[997,-547,9],[1021,-528,11],[1036,-518,13]])
+  [868,-654,9],[943,-594,8.3],[997,-547,9],[1021,-528,11],[1036,-522,16]])
  returning[0]=[outer(9),outer(8)]
+ returning[returning.length-1]=cut(1038,-526.85,1028.6,-516.5)
  road(outgoing,2);road(returning,2)
  patch([outgoing[1][1],...outgoing.slice(2,6).map(r=>r[1]),[818,-682,ground],[829,-683,ground],
   [837,-681,ground],...returning.slice(2,8).reverse().map(r=>r[0]),[589,-387,ground],[579,-391,ground]],0xbfb39c)
- patch([north[18][1],north[19][1],returning[9][0],returning[8][0],returning[7][0],
+ islandPaint229([north[18][1],north[19][1],returning[9][0],returning[8][0],returning[7][0],
   [837,-681,ground],[829,-683,ground],[818,-682,ground],outgoing[5][1],outgoing[6][1],
-  outgoing[7][1],outgoing[7][0]],asphalt)
+  outgoing[7][1],outgoing[7][0]],[
+  ...islandBars229([811.6,-691.7],[820.1,-704.4],[834.3,-693.28],[821.4,-704.36],7,.34)
+ ])
 
  // 夢洲東の地上交差点。高架の両側から合流する側道を別の断面でつなぐ。
  const inbound=sections([[1209,-673,7.7],[1187,-650,8.4],[1161,-623,9],[1125,-588,10],
@@ -275,6 +498,8 @@ export function yumeshimaRoad(scene,light,mobile){
   [1125,-542,10],[1090,-515,14]])
  inbound[0]=[deck.at(-1)[0],approach[0][0]]
  outbound[0]=[approach[0][1],deck.at(-1)[1]]
+ inbound[inbound.length-1]=cut(1072,-520,1060,-520)
+ outbound[outbound.length-1]=cut(1099,-510.6,1081.9,-526.2)
  road(inbound,2);road(outbound,2)
  const west=sections([[1037,-496,12],[983,-444,12],[943,-411,12],[922.5,-390,11.5],
   [824.6,-270,11.5],[789,-217,11],[770,-190,11],[739,-155,11],[644,-39,11],[561,63,11],
@@ -291,6 +516,8 @@ export function yumeshimaRoad(scene,light,mobile){
  const from=195.19,to=247.77,finish=.009
  const main=[span(298.1,-148.5,-140),span(289,-147.5,-140),span(to,-147.5,-140,finish),span(from,-147.5,-140,finish),west[6]]
  // 51357381。交差点から南西へ、淡い中央構造物の西の白線列。乗降場の取付の手前で既設幅に戻す。
+ east[0]=cut(1055,-475,1046.1,-482.8)
+ west[0]=cut(1044.9,-483.7,1029.6,-497.9)
  const westLanes=[west[0],cut(1029.08,-474.41,1018.78,-482.75),cut(1012.88,-455.36,1001.46,-464.61),
   cut(992.45,-434.59,981.49,-443.46),cut(970.48,-411.2,959.64,-419.98),cut(953.74,-392.59,942.63,-401.59),
   cut(927.43,-362.42,916.24,-371.49),cut(907.9,-339.64,896.92,-348.53),cut(895.11,-324.26,884.23,-333.07),
@@ -298,6 +525,45 @@ export function yumeshimaRoad(scene,light,mobile){
  road(westLanes,4)
  road(main,2,0,false,main.length-3)
  road(west.slice(6),3);road(east,2)
+ // 東幹線の二つの車道の間。両縁を断面で合わせ、白い帯の上端はDEMの相対高を補間する。
+ // 西の車線に沿う赤い細帯と暗い舗装は、乗降場の既設地形に入る前で切る。
+ function islandVerge229(){
+  const path=westLanes.slice(0,-1).map(([a,b],i)=>{
+   const at=(d,h)=>mix(b,a,-d/gap(a,b),h)
+   return [b,at(1.04,0),at(1.04,.135),at(1.32,.135),at(2.66,.112),at(4.19,.112),
+    at(i===0?6.2:i<7?9.63:8.61,.112),at(i===0?6.2:i<7?9.63:8.61,-ground)]
+  })
+  const interval=(rows,colors)=>colors.forEach((k,i)=>strip(rows.map(r=>[r[i],r[i+1]]),k))
+  interval(path,[0x666866,0x969490,0xb8b5ad,0x535354,0x92564f,0x4c4c50,0x848580])
+  const end=path.at(-1)
+  strip(end.slice(2,-1).map(v=>[islandFloor229(v),v]),0x858681)
+  // 西角の歩道は交差点の折点と横断歩道の取付へすり付ける。
+  const corner=[path[0].at(-2),[1016.2,-503.5,.122],[1022,-511.6,.122],[1021.4,-517.9,.122],returning.at(-1)[1]]
+  patch([...corner,[1034.6,-514.6,ground],[1036.7,-509.6,ground],[1036.1,-504,ground],
+   path[0][0],...path[0].slice(2,-2)],0x4c4c50)
+  strip(corner.map(v=>[islandFloor229(v),v]),0x858681)
+  const medianRows=[]
+  for(const [i,[a,b]] of [...westLanes,...main.slice(1)].entries()){
+   const eastSide=i<=2?0:i<=13?1:i<=14?2:3
+   const [p,q]=[east[eastSide][1],east[eastSide+1][1]]
+   const dx=a[0]-b[0],dz=a[1]-b[1]
+   const f=v=>dx*(v[1]-a[1])-dz*(v[0]-a[0])
+   const u=i===0?east[0][1]:i===13?east[2][1]:mix(p,q,f(p)/(f(p)-f(q)))
+   if(i===3)medianRows.push([mix(westLanes[2][0],a,.326),east[1][1],3])
+   if(i===15)medianRows.push([mix(main[3][0],a,.628),east[3][1],14])
+   medianRows.push([a,u,i])
+  }
+  const rows=medianRows.map(([a,b,i])=>{
+   const w=gap(a,b)
+   const d=Math.min(.32*w,[.4,2.23,2.05,2.5,2.58,2.56,2.39,2.25,1.18,.84,.65,.6,.57,.5,.46,.52][i])
+   const e=Math.min(.32*w,i<10?1.95:1.58)
+   const h=[.085,.75,.91,.98,.92,.86,.84,.81,.88,.96,.97,1.02,1.02,1.05,1.08,1.03][i]
+   return [b,mix(b,a,e/w),mix(b,a,(e+.11)/w,h),mix(a,b,(d+.11)/w,h),mix(a,b,d/w),a]
+  })
+  interval(rows,[0x696a6b,0xafada8,0xd8d8d4,0xb1b0ad,0x686969])
+  for(const row of [rows[0],rows.at(-1)])strip([[row[1],row[2]],[row[4],row[3]]],0xb7b6b0)
+ }
+ islandVerge229()
  // bus-east-group.js の south 最終辺を再現。fitFloor は単精度の端点を局所座標に
  // 戻して格子の横線と対角線で分割する。分割点もそろえ、既設の白線を下から支える。
  const localEnd=(t,q)=>{
@@ -325,14 +591,51 @@ export function yumeshimaRoad(scene,light,mobile){
  patch([...east.at(-1),[549.574478,116.274502,ground],[548.791422,117.905587,ground],
   [548.040233,119.55554,ground],[547.320838,121.223236,ground],[546.632666,122.908519,ground]])
  const gate=sections([[1088,-484,14],[1114,-464,13],[1141,-442,12],[1165,-422,11]])
+ gate[0]=cut(1095,-494.6,1078.3,-478.3)
  road(gate,2)
- patch([...returning.at(-1).slice().reverse(),...inbound.at(-1).slice().reverse(),
-  ...outbound.at(-1).slice().reverse(),...gate[0],...east[0],...west[0]])
+ // 交差点の実写と51357381。横断歩道を車道に重ねず同一の穴輪郭を共用する。
+ function islandPaint229(outline,groups){
+  const vector=p=>new T.Vector2(Math.fround(p[0]),-Math.fround(p[1]))
+  const contours=groups.map(([k,coords])=>{
+   const points=coords.map(([x,z])=>[x,z,ground])
+   patch(points,k)
+   return points
+  })
+  const base=positions.length/3
+  for(const poly of [outline,...contours])for(const p of poly)vertex(p,asphalt)
+  for(const [a,b,c] of T.ShapeUtils.triangulateShape(outline.map(vector),contours.map(poly=>poly.map(vector)))){
+   indices.push(base+a,base+b,base+c)
+  }
+ }
+ function islandBars229(a,b,c,d,n,fill=.5){
+  const lerp=(u,v,t)=>u.map((p,i)=>p+(v[i]-p)*t)
+  return Array.from({length:n},(_,i)=>{
+   const s=i/n,t=(i+fill)/n
+   return [paint,[lerp(a,b,s),lerp(a,b,t),lerp(c,d,t),lerp(c,d,s)]]
+  })
+ }
+ const junction229=[...returning.at(-1).slice().reverse(),
+  [1053,-523,ground],...inbound.at(-1).slice().reverse(),[1076,-525],
+  ...outbound.at(-1).slice().reverse(),[1093.6,-504],[1093,-499],[1094.5,-495],
+  ...gate[0],[1077.9,-480.7],[1072.2,-482.4],[1066.6,-482.1],[1061.6,-480.7],
+  ...east[0],...west[0],[1036.1,-504],[1036.7,-509.6],[1034.6,-514.6]].map(([x,z,h=ground])=>[x,z,h])
+ islandPaint229(junction229,[
+  ...islandBars229([1031.4,-518.5],[1036.1,-524.1],[1034.1,-516.2],[1038.8,-521.8],8),
+  ...islandBars229([1083.1,-523.2],[1096.58,-509.48],[1080.9,-521],[1094.38,-507.28],21),
+  ...islandBars229([1077.3,-484.4],[1090.8,-497.8],[1079.8,-481.9],[1093.3,-495.3],20),
+  ...islandBars229([1031.7,-497.6],[1045.3,-484.9],[1034.1,-500.2],[1047.7,-487.5],21),
+  ...islandBars229([1046.8,-483.7],[1054.9,-476.9],[1049.2,-486.6],[1057.3,-479.8],12),
+  // 高架から見える赤い帯と斜線。塗色が隠れている文字・記号は作らない。
+  [0x925b50,[[1061.55,-509.7],[1062.6,-519.3],[1065.1,-519.2],[1063.98,-509.47]]],
+  ...islandBars229([1069.5,-512.3],[1079.1,-519.1],[1069.8,-517.4],[1078.9,-522.2],7,.36)
+ ])
  // 南高架橋の取付に続く路面。終端は既存 taxi-dawn-road の s=0 の両端。
- const south=sections([[716,361,15],[750,386,9],[765,398,8],[774,408,8],[778,419,8],
-  [778,431,8],[774,441,8],[766,449,8],[755,453,8],[744,454,8],[731,450,8],[719,443,8],[636,375,7.6]])
+ const south=sections([[716,361,15],[733,382,9],[749,394,7.6],[762.5,404.1,7.5],[771.4,411.6,7.5],
+  [776.2,418.7,7.5],[778,427,7.4],[777.2,435.5,7.4],[773.3,444,7.5],[766.8,450.5,7.5],
+  [758.9,454.3,7.5],[750.4,455.5,7.5],[741.6,454.3,7.5],[733.6,450.4,7.5],
+  [717.5,437.7,7.5],[706,428,7.2],[686,409,6.9],[669,395.7,6.4],[636,370.6,6.4]])
  south[0]=cut(720.145908,355.277434,711.828169,367.76003,.112)
- road(south,1)
+ road(south,1,0,false,-1,0,true)
 
  // 埠頭の白い倉庫前。正射の外側線間は約21 m、中央の連続した明部を挟んで両側に3車線。
  const freight=[cut(1181.59,-437.96,1198.97,-423.87),cut(1199.90,-460.45,1217.27,-446.37),
@@ -345,7 +648,7 @@ export function yumeshimaRoad(scene,light,mobile){
  // 北の折返しを経て夢舞大橋の下へ。高架下の車道は同じ断面を残す。
  const quay=sections([[1431,-725,14],[1455,-755,14],[1469,-775,14],[1478,-796,14],[1479,-811,13],
   [1475,-826,13],[1467,-839,13],[1454,-850,13],[1437,-858,13],[1419,-862,13],
-  [1400,-863,13],[1384,-861,13],[1364,-855,13],[1338,-846,12],[1318,-835,11],
+  [1400,-863,13],[1384,-861,13],[1364,-851.1,12.2],[1338,-845.8,12],[1318,-835,11],
   [1305,-821,11],[1294,-799,11],[1287,-791,11],[1277,-789,11],[1263,-794,11],
   [1210,-817,11],[1118.5,-865.2,12.8],[1043.8,-899.7,17]])
  quay[0]=freight.at(-1)
@@ -612,5 +915,469 @@ export function yumeshimaRoad(scene,light,mobile){
  m.name='夢洲・北側外周と夢洲東の道路'
  // 港の2組のインスタンスは mega-canvas.js の倉庫置換が参照する。
  scene.add(m)
+ yumemaiFloating229(scene,material,mobile,approach)
  northLamp(scene,light)
+}
+
+// 夢舞大橋。島側の取付終点から北東へ s、舞洲向き右へ u、島面からの高さ y。
+// 正射で浮函の中心は s≒59.25 / 339.25。手前70mの緩衝桁は既設取付の末端と重なる。
+function yumemaiFloating229(scene,material,mobile,join){
+ const A=12.906/Math.hypot(12.906,23.716),B=23.716/Math.hypot(12.906,23.716)
+ const centre=199.25,end=489.25,sea=-1.15,top=sea+3.2
+ const steel=0xe1e2de,side=0xc9cfcd,shade=0x9aa4a5,deep=0x656e72,edge=0x82ad9f
+ const alloy=0xbac1bf,rubber=0x363a3e,base=0xb4b6b3
+ const range=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n)
+ const clamp=t=>Math.max(0,Math.min(t,1))
+ const spread=s=>clamp((Math.min(s,2*centre-s)-24)/10)
+ const ramp=s=>clamp(Math.min(s,2*centre-s)/30)
+ const kerb=s=>12.75-1.15*ramp(s),outer=s=>15.99+3.41*spread(s)
+ const offset=s=>-.8*clamp(s/24)
+ // 5% の緩勾配から中央の縦曲線へ。既設の橋面 Y18.4 は保持する。
+ const grade=s=>{
+  if(s<0){
+   const i=s< -27?3:2
+   const t=(s+27*(i-1))/27
+   return join.at(-i)[0][2]*(1-t)+join.at(1-i)[0][2]*t
+  }
+  const a=Math.abs(s-centre)
+  return a>=69.25?18.4+.05*(centre-a):24.9+.025*(69.25-a*a/69.25)
+ }
+ const deck=(s,u,h=0)=>[s,u,grade(s)+h]
+ const marks=[0,6,24,30,34,48,60,107,130,...range(130,268.5,18).slice(1),291.5,338.5,364.5,368.5,374.5,398.5,404.25,433,439,447,456,474.25,end]
+ const section=(a,b)=>[a,...marks.filter(s=>s>a+.001&&s<b-.001),b]
+ function district(name,draw){
+  const positions=[],colors=[],levels=[[],[],[],[]],coarse=[]
+  let tier=0,step=0
+  function part(code,t,make){tier=t;make()}
+  function vertex([s,u,h],k){
+   const i=positions.length/3
+   u+=offset(s)
+   positions.push(1379.2+s*A+u*B,h,-911.9-s*B+u*A)
+   colors.push(k>>16,k>>8&255,k&255)
+   return i
+  }
+  function sheet(rows,k){
+   let prev=-1
+   const out=levels[tier],start=positions.length/3
+   for(const [a,b] of rows){
+    const i=vertex(a,k);vertex(b,k)
+    if(prev>=0)out.push(prev,prev+1,i,i,prev+1,i+1)
+    prev=i
+   }
+   // 同じアーチの断面頂点を間引いて遠景専用の索引を作る。二つを同時には描かない。
+   if(step){
+    for(let k=0;k<rows.length-1;k+=step){
+     const i=start+2*k,n=start+2*Math.min(k+step,rows.length-1)
+     coarse.push(i,i+1,n,n,i+1,n+1)
+    }
+   }
+  }
+  function face(a,b,c,d,k){sheet([[a,b],[d,c]],k)}
+  // 断面ごとに角を分け、長手は頂点を共有する。
+  function shell(rings,k,lids=false){
+   const n=rings[0].length,r0=rings[0],rn=rings.at(-1)
+   // 局所 (s,u,y) は左手系。取り回しの向きによらず断面の外へ法線を向ける。
+   const x=r0[0],d=r0[1],e=r0[2],v=rn[0]
+   const a=d[0]-x[0],b=d[1]-x[1],c=d[2]-x[2],f=e[0]-x[0],g=e[1]-x[1],h=e[2]-x[2]
+   const flip=(b*h-c*g)*(v[0]-x[0])+(c*f-a*h)*(v[1]-x[1])+(a*g-b*f)*(v[2]-x[2])>0
+   for(let i=0;i<n;i++)sheet(rings.map(r=>flip?[r[(i+1)%n],r[i]]:[r[i],r[(i+1)%n]]),typeof k==='number'?k:k[i])
+   if(lids)for(const [r,rev] of [[rings[0],true],[rings.at(-1),false]]){
+    if(lids===1&&!rev||lids===2&&rev)continue
+    const start=positions.length/3
+    for(const p of rev!==flip?r.slice().reverse():r)vertex(p,typeof k==='number'?k:k[0])
+    for(let j=2;j<n;j++)levels[tier].push(start,start+j-1,start+j)
+   }
+  }
+  function box(s,u,y,l,w,h,k,lids=true){
+   shell([y,y+h].map(v=>[[s-l/2,u-w/2,v],[s-l/2,u+w/2,v],[s+l/2,u+w/2,v],[s+l/2,u-w/2,v]]),k,lids)
+  }
+  function bar(p,q,w,d,k,lids=false){
+   const a=new T.Vector3(...p),b=new T.Vector3(...q)
+   const axis=b.clone().sub(a).normalize()
+   const r=new T.Vector3().crossVectors(axis,Math.abs(axis.z)>.98?new T.Vector3(1,0,0):new T.Vector3(0,0,1)).normalize()
+   const v=new T.Vector3().crossVectors(axis,r)
+   shell([a,b].map(t=>[[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>t.clone().addScaledVector(r,i*w/2).addScaledVector(v,j*d/2).toArray())),k,lids)
+  }
+  function along(rows,offsets,k,lids=false){
+   shell(rows.map(s=>offsets(s).map(([u,h])=>deck(s,u,h))),k,lids)
+  }
+  function string(rows,u,h,w,d,k){
+   along(rows,s=>[[u(s)-w/2,h],[u(s)+w/2,h],[u(s)+w/2,h+d],[u(s)-w/2,h+d]],k)
+  }
+  function barrel(s,u,h,profile,axis,k,n=mobile?8:12){
+   shell(profile.map(([v,r])=>Array.from({length:n},(_,i)=>{
+    const a=i*Math.PI*2/n,x=r*Math.cos(a),z=r*Math.sin(a)
+    return axis?[s+x,u+v,h+z]:[s+x,u+z,h+v]
+   })),k,true)
+  }
+  function ribShell(rings){
+   step=mobile?2:3
+   shell(rings,[steel,steel,steel,side,side,side,steel,steel],true)
+   step=0
+  }
+  draw({part,sheet,face,shell,box,bar,along,string,barrel,ribShell})
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  g.setAttribute('color',new T.Uint8BufferAttribute(colors,3,true))
+  const skip=coarse.length
+  g.setIndex(coarse.concat(...levels))
+  g.computeVertexNormals()
+  const normal=g.attributes.normal.array,packed=new Int8Array(normal.length)
+  for(let i=0;i<normal.length;i++)packed[i]=Math.round(normal[i]*127)
+  g.setAttribute('normal',new T.BufferAttribute(packed,3,true))
+  g.computeBoundingBox()
+  const mesh=new T.Mesh(g,material),eye=new T.Vector3(),bounds=g.boundingBox
+  const sizes=levels.map(a=>a.length)
+  for(let i=1;i<sizes.length;i++)sizes[i]+=sizes[i-1]
+  g.setDrawRange(skip,sizes[3])
+  mesh.name='夢舞大橋229・'+name
+  mesh.onBeforeRender=(_renderer,_scene,camera)=>{
+   eye.setFromMatrixPosition(camera.matrixWorld)
+   const d=bounds.distanceToPoint(eye)/camera.zoom
+   const level=d<(mobile?32:49)?3:d<(mobile?111:185)?2:d<(mobile?397:685)?1:0
+   if(level)g.setDrawRange(skip,sizes[level])
+   else g.setDrawRange(0,skip+sizes[0])
+  }
+  scene.add(mesh)
+  for(const a of levels)a.length=0
+  positions.length=colors.length=coarse.length=0
+ }
+ district('橋面と補剛桁',({part,sheet,face,along,string,bar,box})=>{
+  const seams=[404.25,474.25]
+  const split=[0,404.08,404.42,474.08,474.42,end]
+  // 既設の取付と同じ断面。車道内の標示は面を分け、舗装を二重にしない。
+  function lane(left,right,k,dash=false){
+   const breaks=split.slice(),short=dash===2
+   // 51357381 で夢洲向きの3本に共通した明部。読めない文字や矢印は入れない。
+   if(short)for(const a of [.50,2.50,4.50,6.50,8.50,10.50,12.50,14.50,16.50,18.50,20.50,22.50,25,26.50,29,30.50,33,35,37,39,41,43,45,47,49]){
+    breaks.push(a-.43,a+.43)
+   }
+   else if(dash)for(let s=4;s<end-.1;s+=5)if(seams.every(x=>Math.abs(s-x)>.32))breaks.push(s)
+   breaks.sort((a,b)=>a-b)
+   for(let i=1;i<breaks.length;i++){
+    const a=breaks[i-1],b=breaks[i],c=(a+b)*.5
+    const col=seams.some(x=>Math.abs(c-x)<.17)?0x808582:short?(!(i%2)&&c<50?k:asphalt):dash&&Math.floor((c+1)/5)%2?asphalt:k
+    sheet(section(a,b).map(s=>[deck(s,left(s)),deck(s,right(s))]),col)
+   }
+  }
+  part('道',0,()=>{
+   for(const sign of [-1,1]){
+    const pos=(t,a=0)=>s=>sign*(t*kerb(s)+a)
+    const half=(l,r,k,dash)=>sign>0?lane(l,r,k,dash):lane(r,l,k,dash)
+    if(sign>0){
+     half(pos(0,.625),pos(0,1.13),paint,2)
+     half(pos(0,1.13),pos(1/3,-.364),asphalt)
+     half(pos(1/3,-.364),pos(1/3,-.076),paint,2)
+    }else half(pos(0,.625),pos(1/3,-.076),asphalt)
+    half(pos(1/3,-.076),pos(1/3,.076),paint,true)
+    if(sign>0){
+     half(pos(1/3,.076),pos(1/3,.364),paint,2)
+     half(pos(1/3,.364),pos(2/3,-.364),asphalt)
+     half(pos(2/3,-.364),pos(2/3,-.076),paint,2)
+    }else half(pos(1/3,.076),pos(2/3,-.076),asphalt)
+    half(pos(2/3,-.076),pos(2/3,.076),paint,true)
+    if(sign>0){
+     half(pos(2/3,.076),pos(2/3,.364),paint,2)
+     half(pos(2/3,.364),pos(1,-.68),asphalt)
+    }else half(pos(2/3,.076),pos(1,-.68),asphalt)
+    half(pos(1,-.68),pos(1,-.52),paint)
+    half(pos(1,-.52),pos(1),stone)
+    const h=s=>.27+.56*(1-clamp(s/6))
+    along(marks,s=>[[pos(1,-.52)(s),0],[pos(1,-.36)(s),h(s)],[pos(1)(s),h(s)],[pos(1)(s),.14]],[0xb8b8b5,0xd7d6ce,0xb8b8b5,shade])
+    sheet(marks.map(s=>{
+     const a=deck(s,sign*kerb(s),.14),b=deck(s,sign*outer(s),.14)
+     return sign<0?[b,a]:[a,b]
+    }),0x697f74)
+   }
+   along(marks,()=>[[-.625,0],[-.625,.47],[.625,.47],[.625,0]],[0x92918e,stone,0x92918e,shade])
+  })
+  part('主構帯',0,()=>{
+   // 支柱と歩道の間の淡い帯。底面を緑の舗装と重ねない。
+   for(const j of [-1,1]){
+    const rows=section(36.5,362)
+    const pts=s=>[deck(s,11.62*j,.138),deck(s,11.68*j,.282),deck(s,14.85*j,.282),deck(s,14.97*j,.138)]
+    for(let i=0;i<3;i++)sheet(rows.map(s=>{
+     const p=pts(s)
+     return j>0?[p[i],p[i+1]]:[p[i+1],p[i]]
+    }),i===1?side:shade)
+    for(const s of [36.5,362])face(...pts(s),side)
+   }
+  })
+  part('桁',0,()=>{
+   const under=s=>s<24?1.82+.305*s/24:s<374.5?2.125:2.125+.39*clamp((s-374.5)/30)
+   for(const j of [-1,1]){
+    // 歩道下の張出しと、補剛桁の傾いた縁。
+    const skin=(rows,k)=>sheet(j<0?rows.map(([a,b])=>[b,a]):rows,k)
+    const edgeRows=marks.map(s=>[deck(s,j*outer(s),.14),deck(s,j*outer(s),-.39)])
+    skin(edgeRows,edge)
+    skin(marks.map(s=>[deck(s,j*outer(s),-.39),deck(s,j*(outer(s)-.59),-.68)]),0x87a399)
+    skin(marks.map(s=>[deck(s,j*(outer(s)-.59),-.68),deck(s,j*(kerb(s)-.15),-.68)]),shade)
+    skin(marks.map(s=>[deck(s,j*(kerb(s)-.15),-.68),deck(s,j*(kerb(s)-.8),-under(s))]),0x99a5a2)
+   }
+   sheet(marks.map(s=>[deck(s,kerb(s)-.8,-under(s)),deck(s,.8-kerb(s),-under(s))]),0x858f91)
+   const y=grade(end)
+   face([end,-12.75,y],[end,12.75,y],[end,11.95,y-2.515],[end,-11.95,y-2.515],shade)
+   for(const j of [-1,1])face(deck(end,kerb(end)*j,.14),deck(end,outer(end)*j,.14),deck(end,(outer(end)-.59)*j,-.68),deck(end,(kerb(end)-.15)*j,-.68),shade)
+  })
+  part('下面',1,()=>{
+   for(const j of [-1,1]){
+    for(const u of [2.75,8.25]){
+     string([-52,-27,0],()=>j*u,-2.15,.48,.13,deep)
+     string([-52,-27,0],()=>j*u,-2.03,.19,.48,shade)
+     string([404.25,474.25,end],()=>j*u,-2.83,.72,.15,side)
+     string([404.25,474.25,end],()=>j*u,-2.71,.22,.42,shade)
+    }
+    for(const s of range(36,362.5,36)){
+     const h=grade(s)
+     bar([s,j*(kerb(s)-.52),h-1.97],[s,j*(outer(s)-.72),h-.68],.29,.32,side)
+    }
+   }
+   for(const s of [404.25,421.5,439,456,474.25])box(s,0,grade(s)-2.85,.43,21.7,.36,shade)
+  })
+ })
+ district('二重アーチと上横構',({part,bar,box,shell,ribShell})=>{
+  // 建設時の一般図のライズと、会期中の舞洲側の写真を照合。主構間隔26.4m。
+  const crown=top+54
+  const upper=t=>crown-37.6*(t/162)**2
+  const lower=t=>{
+   const a=clamp((t-26)/26)
+   return upper(t)+(crown-52.6*(t/140)**2-upper(t))*a*a*(3-2*a)
+  }
+  const flank=t=>top+1.9+12.28*(1-(1-(t-140)/51)**1.52)
+  const width=13.2
+  for(const j of [-1,1]){
+   const u=width*j
+   function rib(list,height,w,h){
+    const rings=list.map(t=>{
+     const s=centre+t,y=height(Math.abs(t)),a=w/2,b=h/2,r=.22
+     return [[-a+r,b],[a-r,b],[a,b-r],[a,-b+r],[a-r,-b],[-a+r,-b],[-a,-b+r],[-a,b-r]].map(([x,z])=>[s,u+x,y+z])
+    })
+    ribShell(rings)
+   }
+   part('外弧',1,()=>rib(range(-162,162,mobile?48:72),upper,2.9,3.04))
+   for(const e of [-1,1]){
+    part('内弧',1,()=>{
+     rib(range(26,140,mobile?20:30).map(t=>e*t),lower,2.82,2.90)
+     rib(range(140,191,mobile?10:15).map(t=>e*t),flank,2.74,2.87)
+    })
+    part('脚元',0,()=>{
+     const foot=centre+140*e
+     box(foot,u,top,8.2,4.64,1.2,side)
+     box(foot,u,top+1.2,6.68,3.74,1.02,steel)
+    })
+    // 23.5m前後の垂直材。二つのリブの間だけに残る区間も開ける。
+    part('縦材',0,()=>{
+     for(const t of e<0?[0,23.5,47,70.5,94,117.5,140,161]:[23.5,47,70.5,94,117.5,140,161]){
+      const s=centre+e*t,y=grade(s),w=t>=140?3.6:1.65
+      const bottom=t===161?flank(t+.001):t>=117?lower(t):y-.74
+      const high=t===161?y-.12:upper(t)
+      box(s,u,bottom,w,t>=140?2.7:1.84,high-bottom,steel,false)
+     }
+    })
+    part('脚',0,()=>{
+     // 浮函の内外の短柱。主構から見下ろした各柱の下に幅広い足元を残す。
+     for(const t of [117.5,161]){
+      const s=centre+e*t,h=t>140?flank(t):lower(t)
+      box(s,u,top,4.35,4.38,1.08,side)
+      box(s,u,top+1.08,2.68,2.7,h-top-1.08,steel,false)
+     }
+    })
+    part('節',1,()=>{
+     for(const t of e<0?[0,23.5,47,70.5,94,117.5]:[23.5,47,70.5,94,117.5]){
+      const s=centre+e*t,y=grade(s)
+      box(s,u,y-.6,2.6,2.49,1.21,side)
+      for(const sign of [-1,1]){
+       bar([s+sign*.69,u,upper(t)-2.5],[s+sign*2.08,u,upper(t+sign*e*2.08)-.82],1.81,.71,steel)
+      }
+     }
+    })
+   }
+  }
+  const node=i=>centre+i*11.75
+  const chord=(i,u)=>[node(i),u,upper(i*11.75)-.57]
+  part('上横梁',0,()=>{
+   for(let i=-10;i<=10;i++){
+    const y=chord(i,0)[2]
+    const m=i%2===0?1.1:.72
+    const ring=(u,d)=>[[node(i)-m/2,u,y+d],[node(i)+m/2,u,y+d],[node(i)+m/2,u,y-.4],[node(i)-m/2,u,y-.4]]
+    shell([ring(-12.2,1.01),ring(-8.48,.43),ring(8.48,.43),ring(12.2,1.01)],steel)
+   }
+  })
+  part('上斜材',0,()=>{
+   for(let i=-10;i<=10;i++)if(i){
+    const next=i-Math.sign(i)
+    for(const j of [-1,1])bar(chord(i,j*12.13),chord(next,0),.59,.76,side)
+   }
+  })
+  part('連結板',2,()=>{
+   for(let i=-10;i<=10;i++){
+    const [s,,y]=chord(i,0)
+    for(const u of [-11.62,11.62])box(s,u,y-.46,1.62,.56,1.35,side)
+    if(Math.abs(i)<10)box(s,0,y-.45,1.33,1.38,.91,side)
+   }
+  })
+ })
+ for(const e of [-1,1]){
+  const p=centre+e*140,r=centre+e*191
+  district(e<0?'夢洲側の浮函と係留部':'舞洲側の浮函と係留部',({part,bar,barrel,shell,box,face})=>{
+   // 58×58×8m、平均喫水4.8m。上下の濃淡を分けた隅丸の鋼製浮函。
+   const corner=(h,half,c)=>Array.from({length:4},(_,i)=>range(i*Math.PI/2,(i+1)*Math.PI/2,mobile?4:6).map(a=>
+    [p+([1,-1,-1,1][i])*(half-c)+Math.cos(a)*c,([1,1,-1,-1][i])*(half-c)+Math.sin(a)*c,h])).flat()
+   part('浮函',0,()=>{
+    shell([corner(top-8,28.47,10),corner(sea+.18,29,10.53)],0x424849,1)
+    shell([corner(sea+.18,29,10.53),corner(top-.19,29,10.53),corner(top,28.82,10.35)],0xd5d7d2,2)
+   })
+   part('浮函縁',1,()=>{
+    // 外周写真にある縦の継ぎと黒い縁。防舷材は端部の反力壁側に別途設ける。
+    for(const j of [-1,1]){
+     for(const q of [-15,-10,-5,0,5,10,15]){
+      box(p+q,j*29,sea+.32,.15,.19,2.61,shade,false)
+      box(p+j*29,q,sea+.32,.19,.15,2.61,shade,false)
+     }
+    }
+   })
+   part('受梁',0,()=>{
+    const wide=e>0
+    box(r,0,-6.5,wide?12.6:10.8,wide?28.5:25.1,8.55,0x929595)
+    box(r,0,top,wide?16.9:13.55,wide?51.7:46.05,3.68,base)
+    box(r,0,top+3.68,wide?13.1:11.46,34.2,2.69,side)
+    box(r,0,grade(r)-7.87,10.45,33.2,5.61,side)
+    box(r,0,grade(r)-2.26,11.1,31.6,.52,shade)
+   })
+   for(const j of [-1,1]){
+    const w=j>0?6.4:4,foot=top+3.68
+    part('反力壁',0,()=>{
+     const inU=19.1*j,outU=(19.1+w)*j
+     const ring=(h,du)=>[[r-5.43,inU,h],[r-5.43,outU-du*j,h],[r+5.43,outU-du*j,h],[r+5.43,inU,h]]
+     shell([ring(foot,0),ring(foot+8.2,0),ring(foot+17.25,w*.35)],side,true)
+     // 倒伏用の横軸と両端の耳
+     for(const a of [-1,1]){
+      box(r+a*5.4,j*20.6,foot,1.61,4,3.46,steel)
+      bar([r+a*4.94,j*20.6,foot+2.19],[r+a*6.37,j*20.6,foot+2.19],1.27,1.27,shade,true)
+     }
+    })
+    part('防舷',1,()=>{
+     // SUC2500H。片面6基。先端の受圧板と基部を別断面にする。
+     for(const t of [-3.26,0,3.26])for(const dy of [-5.96,-2.86]){
+      const h=grade(r)+dy
+      barrel(r+t,16.6*j,h,[[0,1.475],[.23*j,1.475],[.5*j,1.01],[1.93*j,1.01],[2.23*j,1.475],[2.5*j,1.475]],true,rubber)
+     }
+     box(r,16.54*j,grade(r)-7.68,10.34,.18,7.28,shade)
+    })
+    part('係留金物',2,()=>{
+     for(const a of [-1,1]){
+      const s=r+a*5.91
+      bar([s,17.05*j,foot+.2],[s,19.8*j,foot+6.42],.46,.46,alloy)
+      bar([s,17.05*j,foot+.2],[s,18.71*j,foot+4],.78,.78,deep)
+     }
+     for(const h of [.49,1.02])bar([r-5.71,j*17.69,foot+h],[r+5.71,j*17.69,foot+h],.073,.074,alloy)
+     for(const s of range(r-5.71,r+5.71,6))box(s,j*17.69,foot,.084,.084,1.02,alloy,false)
+    })
+   }
+   if(e>0)part('旋回側',1,()=>{
+    // 橋脚中心の受台。通常時は支持面の上に隙間を残す。
+    barrel(r,0,top+6.37,[[0,3.3],[.56,3.3],[.56,2.65],[1.19,2.65]],false,shade)
+    barrel(r,0,grade(r)-9,[[0,1.92],[1.26,1.92]],false,deep)
+   })
+  })
+ }
+ district('緩衝桁の支持と舞洲の取付',({part,box,bar,barrel,along,string})=>{
+  // 海上の反力壁に載せず、岸側にあるジャッキ架構と取付橋側の支承を分ける。
+  for(const s of [-22,422]){
+   const y=grade(s),level=y-(s<0?2.15:2.83)
+   part('昇降架構',0,()=>{
+    for(const j of [-1,1]){
+     const u=5.5*j
+     box(s,u,-2.38,5.83,7.2,6.34,base)
+     box(s,u,3.96,4.59,6.75,1.84,side)
+     box(s,u,5.8,5.44,7.5,.79,side)
+     box(s,u,level-1.08,3.53,7.45,.73,shade)
+     box(s,u,level-.35,2.57,6.84,.35,deep)
+     for(const d of [-1,1]){
+      const v=u+2.22*d
+      barrel(s,v,6.59,[[0,.71],[1.16,.71],[1.16,.52],[level-7.67,.52]],false,side,8)
+     }
+    }
+   })
+   part('昇降細部',2,()=>{
+    for(const j of [-1,1])for(const h of [4.07,5.36,6.65]){
+     box(s,j*5.5,h,5.61,7.83,.115,alloy,false)
+    }
+   })
+  }
+  const s=473.55,h=grade(s)-2.83
+  part('支承',0,()=>{
+   for(const u of [-7.54,7.54]){
+    box(s,u,-1.9,2.52,3.62,h-.36,base)
+    box(s,u,h-.61,1.9,2.4,.24,side)
+    box(s,u,h-.37,1.58,1.77,.37,deep)
+   }
+   box(s,0,h-2.26,2.86,25.04,1.65,side)
+   box(s,0,h,2.12,21.41,.36,shade)
+  })
+  // 舞洲の分岐は実測 s≒489m から先。最初の陸側支点を越え、歩道が分かれる直前で止める。
+ })
+ for(let i=0;i<4;i++){
+  const l=[0,130,255,374.5][i],r=[130,255,374.5,end][i]
+  district('高欄と灯具'+(i+1),({part,sheet,box,bar,string,barrel})=>{
+   const rows=section(l,r)
+   for(const j of [-1,1]){
+    const path=s=>j*(outer(s)-.09)
+    const roadEdge=s=>j*(kerb(s)-.22)
+    part('笠木',1,()=>{
+     string(rows,path,1.16,.125,.114,alloy)
+     string(rows,roadEdge,.92,.175,.131,shade)
+    })
+    part('横桟',2,()=>{
+     string(rows,path,.51,.074,.071,alloy)
+     string(rows,path,.29,.065,.067,side)
+     string(rows,roadEdge,.548,.125,.114,shade)
+    })
+    const list=range(l,r,Math.round((r-l)/2.05))
+    for(const tier of [1,2])part('主柱',tier,()=>{
+     for(let i=1;i<list.length;i++){
+      if((i%4===0||i===list.length-1)!==(tier===1))continue
+      const s=list[i]
+      const h=grade(s)
+      box(s,path(s),h+.14,.096,.091,1.024,alloy,false)
+      box(s,roadEdge(s),h+.27,.127,.126,.661,shade,false)
+     }
+    })
+    part('足',3,()=>{
+     for(const s of list.slice(1)){
+      box(s,path(s),grade(s)+.14,.214,.178,.074,shade)
+      box(s,roadEdge(s),grade(s)+.27,.247,.214,.091,deep)
+     }
+    })
+    part('縦桟',3,()=>{
+     for(let k=1;k<list.length;k++){
+      const a=list[k-1],b=list[k]
+      for(let q=1;q<12;q++){
+       const s=a+(b-a)*q/12
+       sheet([s-.014,s+.014].map(t=>[deck(t,path(t),.35),deck(t,path(t),1.164)]),alloy)
+      }
+     }
+    })
+    // 柱付きの灯具と、アーチ外の独立した道路灯。夜間の光源は増やさない。
+    const head=(s,u,y)=>{
+     bar([s,u,y],[s,u-j*1.14,y+.25],.135,.13,shade)
+     box(s,u-j*1.23,y+.16,.46,.95,.15,alloy)
+     box(s,u-j*1.23,y+.135,.354,.76,.025,0xebe9dd,1)
+    }
+    part('柱付灯',1,()=>{
+     for(let a=-5;a<=5;a++){
+      const s=centre+a*23.5
+      if(s>=l&&s<r)head(s,j*12.39,grade(s)+8.58)
+     }
+    })
+    part('道路灯',1,()=>{
+     for(const s of [23,57,341.5,375.5,409.5,443.5,477.5])if(s>=l&&s<r){
+      const u=roadEdge(s),y=grade(s)
+      barrel(s,u,y,[[.28,.18],[.98,.18],[1.13,.118],[9.21,.081]],false,alloy,6)
+      head(s,u,y+9.16)
+     }
+    })
+   }
+  })
+ }
 }

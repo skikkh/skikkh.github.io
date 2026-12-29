@@ -59,8 +59,19 @@ const fromFirst=[V(48.4,4.7),V(52,11),V(57.1,19.8),V(54,26.9),V(46,27.2),V(4,27.
 // 10月13日。時別来場台数と5:00～6:30の第2利用台数を制約にする。
 export const lastDay={five:886,six:831,by630:1382,first:150,initial:105}
 const secondBays=Array.from({length:16},(_,j)=>W(-130.9,530+8*j))
-const fromSecond=[W(-130.9,515),W(-140,503),W(-169,498),W(-190,510),W(-193,555),W(-193,745),
- crossing,W(-191,800),W(-206,807),W(-221,795),W(-222,770),W(-222,570),W(-222,415),W(-222,397)]
+// 10月3日の徒歩映像13分30秒〜14分10秒。低棟脇で歩行者と並走する車を参照し、
+// 車を黄柵側の南へ通す。折返しと北端の復路は51357380の白線・導流帯に沿う補間。
+// v=452付近の車道に対し、南の連絡歩道は435、8本の横断帯はu=-88.86〜-78.4。
+const fromSecond=[
+ W(-130.9,515),W(-130.9,486),W(-130.9,469),W(-130.85,463.1),
+ W(-130.05,458.74),W(-127.77,455.23),W(-124.42,453.05),W(-120.74,452.34),
+ W(-116.92,453.02),W(-113.41,455.38),W(-111.2,458.96),W(-110.51,463.4),
+ W(-110.51,477),W(-110.51,525),W(-110.51,650),W(-110.51,727),W(-110.56,744),
+ W(-110.15,750.3),W(-107.7,755.3),W(-103.2,758.25),W(-96.4,759.38),W(-83.6,759.5),
+ W(-76.5,760.57),W(-69.88,763.68),W(-64.79,769.3),W(-61.93,776.1),W(-61.7,783.15),
+ W(-63.83,789.5),W(-68.52,795.06),W(-75.5,798.98),W(-84.3,800.23),
+ W(-112.6,800.22),W(-166,800.16),W(-189,800.5),W(-206,807),
+ W(-221,795),W(-222,770),W(-222,570),W(-222,415),W(-222,397)]
 export const junction=[[-159,-457],[-181,-465],[-192,-477]]
 const clockRoad=path(ramp)
 // gate-approach.js の culvert と同じ局所座標、DEMの両縁、三角形の対角線。
@@ -195,27 +206,10 @@ function make(first,full=null){
    fill(lastDay.by630-lastDay.five,3607-lead,5407-lead,16)
    fill(p.count-lastDay.by630,5407-lead,6300-lead,16)
  }
- // 第2北端で出庫動線が進入車線を横切る。降車後の復路直線で通過時刻を調整。
- if(!first){
-   const out=p.time(p.mark(route.lastIndexOf(crossing)))
-   const duration=out-p.time(p.mark(route.indexOf(crossing)))+12.5+1.7
-   let next=0,previous=-Infinity
-   p.adjustFrom=p.time(p.bays[0])+15
-   p.adjustFor=out-p.adjustFrom-8
-   for(const run of runs){
-     const target=run.offset+duration
-     let pass=Math.max(target,previous+2.1)
-     while(next<runs.length&&runs[next].offset<pass+1.25){
-       pass=Math.max(pass,runs[next].offset+1.25)
-       next++
-     }
-     run.delay=pass-target
-     previous=pass
-   }
- }
+ // 北端は入庫と出庫の間に導流帯がある。旧交差点での時刻調整は不要。
  p.runs=runs
  p.gateTime=p.time(p.gate)
- p.endTime=p.time(p.length)-p.gateTime+48+Math.max(...runs.map(r=>r.delay??0))
+ p.endTime=p.time(p.length)-p.gateTime+48
  p.waitSlots=full?p.count:first?0:Math.ceil(p.gate/6.15)+1
  return onBridge(p)
 }
@@ -267,7 +261,6 @@ export function position(p,i,sec){
  const elapsed=time-base
  const dwell=12.5
  time=base-rampTime(1.7-elapsed,3.4)+rampTime(elapsed-dwell,3.4)
- if(!p.first&&time>p.adjustFrom)time-=p.runs[i].delay*ease((time-p.adjustFrom)/p.adjustFor)
  const s=p.dist(time)
  if(s<2.5||s>p.length-2.5)return null
  const door=ease((elapsed-2)/1.55)*(1-ease((elapsed-dwell+2)/1.5))

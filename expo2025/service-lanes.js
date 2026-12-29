@@ -1,6 +1,19 @@
+import {finePattern,printCoverage} from './fine-pattern.js'
 // 4踏切の両側のサービス車路。各列は測量の半径方向距離、左縁、右縁。
 // 一般通路との境界、車止め、外周側の折れを、車線ごとの測量断面に合わせる。
 import * as T from './lib/three.module.min.js'
+// r、左右の軸 u、開いた面の傾き、固定の袖の端、比較する姿勢（1 は u−、2 は u＋を開く）。
+// 時刻を持たせず、同じ観察点を選び直すたびに実写の静止状態だけを表示する。
+export const laneGateViews=[
+  [8,'GATE8',340.68,-1.90,3.91,[.14,.66],[-3.55,5.90],[3,2,0]],
+  [22,'GATE22',340.16,-3.25,2.65,[-.316,-.50],null,[3,0]],
+  [22,'GATE22IN',302.52,-3.35,2.65,[.203,.204],[-3.80,3.14],[3,0]],
+  [74,'GATE74',340.60,-3.18,2.60,[-.50,.56],[-4.95,4.75],[1,3,1,0]],
+  // 8番は既設の網端支柱を共用。74番内側は左右で柱の半径が異なる。末尾の2値が各支点の r。
+  [8,'GATE8IN',302.90,-2.26,3.51,[.13,.135],null,[3,0]],
+  // 6月20日、リング外から見て奥の門扉。画面左（ポルトガル館側・u＋）から開き、右（カナダ館側・u−）から閉じる。
+  [74,'GATE74IN',300.8995,-1.978,2.391,[.556,.070],null,[2,3,2,0],[301.347,300.452]]
+]
 const arms={
   8:{
     inner:[[255,-8.51,-2.86],[281.8,-5.10,.76],[302.92,-2.35,3.58]],
@@ -23,7 +36,8 @@ const arms={
   74:{
     inner:[[235.58,-17.69,-11.7],[284.75,-6.71,-.66],[302.8,-2.67,3.3]],
     outer:[[341,-3.67,3.54],[345.2,-3.82,4.11],[348.79,-5.07,3.75],[360.5,-9.13,-.30],[378.74,-15.38,-6.51],[389.65,-19.18,-10.32],[393.44,-19.31,-11.68],[401.92,-13.70,-7.21]],
-    rails:[[284.81,302.73,-3.29,.222],[281.12,302.8,2.69,.222],[348.7,372.7,-3.40,-.344],[348.92,378.7,5.43,-.344]],
+    rails:[[284.81,302.73,-3.29,.222],[281.12,302.8,2.69,.222],[340.6,343.20,-4.686,-.14],[340.6,343.30,4.223,-.155],
+      [348.7,372.7,-3.40,-.344],[348.92,378.7,5.43,-.344]],
     asphalt:361.6,line:351.58,letters:[353.46,356.70,359.52],div:3
   }
 }
@@ -42,36 +56,40 @@ function lettering(){
 }
 export function accessMaterials(light){
   const pavement=light.material(9,null,[1,1,1],true)
-  pavement.fragmentShader=pavement.fragmentShader.replace('gloss=.168;',`
+  pavement.fragmentShader=finePattern+pavement.fragmentShader.replace('gloss=.168;',`
     vec3 aggregate=texture2D(grain,P.xz*1.137).rgb;
     float coarse=texture2D(grain,P.xz*.217).r;
     float grit=texture2D(grain,P.xz*2.95).g;
     float wheels=abs(abs(U.x-(U.x>40.?60.:0.))-.77);
     base*=.784+.167*aggregate.g+.246*grit+.091*coarse;
-    if(U.y>222.){
-      float diamond=U.x*.47-U.y*.351;
-      float seam=abs(fract(diamond)-.5);
-      float line=max(.001,min(.24,fwidth(diamond)));
-      float inlay=step(U.y,303.)*step(0.,U.y);
-      if(U.x>40.){
-        base*=mix(1.,.69+.094*floor(mod(diamond,3.)),inlay);
-        base*=.91+.09*smoothstep(.002,.002+line,seam);
-      }
+    float diamond=U.x*.47-U.y*.351;
+    float bandWidth=strandWidth(diamond);
+    if(U.y>222.&&U.x>40.){
+      // 3色の帯を境界の両側で積分。遠い側から見た時は既存3色の平均に収束。
+      float f=fract(diamond),j=floor(mod(diamond,3.));
+      float l=clamp(.5-f/bandWidth,0.,.5),r=clamp(.5-(1.-f)/bandWidth,0.,.5);
+      float band=(1.-l-r)*j+l*mod(j+2.,3.)+r*mod(j+1.,3.);
+      band=mix(band,1.,smoothstep(.88,2.,bandWidth));
+      base*=mix(1.,.69+.094*band,step(U.y,303.));
+      base*=1.-.09*strand(diamond-.5,.0025,bandWidth);
     }
     base*=1.-.047*(1.-smoothstep(.06,.36,wheels));
-    float seams=abs(fract(U.x*.25)-.5);
-    base*=.889+.111*smoothstep(.001,.002+min(fwidth(seams),.05),seams);
+    float joint=U.x*.25;
+    base*=1.-.111*strand(joint-.5,.0015,strandWidth(joint));
     gloss=.026+.018*coarse;
   `)
   pavement.fragmentShader=pavement.fragmentShader.replace('result+=brushedRail(n,view,P,base,vis*(1.-after))','result+=vec3(0.)')
-  const paint=light.material(10,lettering(),[.91,.92,.89])
-  // 透明な板を重ねない。細い格子線は投影画素幅に応じて間引く。
+  const paint=printCoverage(light.material(10,lettering(),[.91,.92,.89]))
+  // 網の孔越しに背景が透ける。片方だけが画素未満でも他方の線を消さない。
   const mesh=light.material(9,null,[.12,.15,.16])
-  mesh.fragmentShader=mesh.fragmentShader.replace('gloss=.168;',`
-    vec2 f=abs(fract(U)-.5),aa=max(fwidth(U)*.56,vec2(.001));
-    if(max(aa.x,aa.y)>.68||min((f.x-.023)/aa.x,(f.y-.021)/aa.y)>.24)discard;
+  mesh.fragmentShader=finePattern+'float gridArea=1.;\n'+mesh.fragmentShader.replace('gloss=.168;',`
+    float a=strand(U.x-.5,.023,.76*strandWidth(U.x));
+    float b=strand(U.y-.5,.021,.76*strandWidth(U.y));
+    gridArea=a+b-a*b;
+    if(gridArea<.001)discard;
     gloss=.105;
-  `)
+  `).replace('gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);','gl_FragColor=vec4(clamp(haze(result,P),0.,16.),gridArea);')
+  mesh.transparent=true;mesh.depthWrite=false;mesh.forceSinglePass=true
   pavement.polygonOffset=paint.polygonOffset=true
   pavement.polygonOffsetFactor=-.58;pavement.polygonOffsetUnits=-1
   paint.polygonOffsetFactor=-1.1;paint.polygonOffsetUnits=-2
@@ -90,6 +108,7 @@ function layers(){
         color.setHex(k).convertLinearToSRGB()
         for(let i=0;i<4;i++)cols.push(color.r,color.g,color.b)
       }
+      return from
     },
     draw(group,mat,name){
       if(v.length===0)return
@@ -100,6 +119,7 @@ function layers(){
       g.setIndex(indices);g.computeVertexNormals()
       const obj=new T.Mesh(g,mat)
       obj.name=name;group.add(obj)
+      return obj
     }
   }
 }
@@ -109,7 +129,7 @@ const solve=(path,r)=>{
   const [x,a,b]=path[j-1],[y,e,f]=path[j],q=(r-x)/(y-x)
   return [a+(e-a)*q,b+(f-b)*q]
 }
-export function approaches(group,shared,id,c,s,part){
+export function approaches(group,shared,id,c,s,part,ends=[]){
   const {inner,outer,rails,asphalt,line,letters,div}=arms[id]
   const deck=layers(),print=layers(),mesh=layers()
   const walls=[]
@@ -170,7 +190,11 @@ export function approaches(group,shared,id,c,s,part){
       print.face(coord(y0,.545),coord(y0,-.545),coord(y1,-.545),coord(y1,.545),.01,1-i/3-.004,.99,1-(i+1)/3+.004)
     }
   }
-  for(const [start,end,t0,slope] of rails){
+  // 踏切側の短い網を、同じ支柱・網面・接触判定にまとめる。
+  const fronts=ends.map(([a,b,u,k])=>[a,b,u+(344-a)*k,k])
+  for(const [start,end,t0,slope] of rails.concat(fronts)){
+    // 8番の正側と74番の両側は開いた扉自体の測線。固定網を重ねない。
+    if((id===74||id===8&&t0>0)&&ends.some(([r,,,k])=>r===start&&k===slope))continue
     const v=r=>t0+(r-(start>320?344:300))*slope
     const len=Math.hypot(1,slope),yaw=-Math.atan(slope)
     const n=Math.ceil((end-start)*len/1.98)
@@ -193,11 +217,103 @@ export function approaches(group,shared,id,c,s,part){
         vertex(b,v(b),1.13),vertex(a,v(a),1.13),0,0,Math.round((b-a)*len/.072),9)
     }
   }
+  // 扉は金網と同じ材質にまとめる。戸先と中桟に基礎は置かない。
+  const panels=[]
+  for(const [site,key,axis,lo,hi,slopes,wings,states,radii] of laneGateViews){
+    if(site!==id)continue
+    const leaves=[]
+    for(const j of [0,1]){
+      const r=radii?.[j]??axis,u=j?hi:lo,base=floor(r,u),k=slopes[j]
+      // 閉じた2枚は写真で確認した斜めの横断線の中点で接する。開閉で片幅は変えない。
+      const mid=(lo+hi)*.5,half=Math.hypot(axis-r,mid-u)
+      const dr=(r>320?1:-1)*half/Math.hypot(1,k)
+      const segment=[r,u,axis,mid]
+      // 74番内側は両姿勢とも従来の業務車路に収まる。歩行範囲を変えない。
+      if(key==='GATE74IN')part('base',r,base+.60,u,.052,1.20,.052,0x22292c)
+      else{
+        panels.push(segment)
+        if(key!=='GATE8IN')part('base',r,base+.61,u,.084,1.22,.084,0x233139)
+      }
+      if(wings){
+        const v=wings[j],w=Math.abs(v-u)
+        if(id===74&&!j||id===8&&j)part('base',r,base+.6,v,.065,1.20,.065,0x233139)
+        for(const y of [.108,.628,1.144])part('base',r,base+y,(u+v)*.5,.029,.031,w,0x283037)
+        mesh.face(vertex(r,u,.12),vertex(r,v,.12),vertex(r,v,1.13),vertex(r,u,1.13),0,0,Math.round(w/.072),9)
+        panels.push([r,u,r,v])
+      }
+      // 2区画の矩形枠と上下の網。戸当たりでは左右の縦枠の面が接する。
+      const frame=[],span=half-.080
+      let first
+      function place(open,batch,transform){
+        const dx=open?dr/half:(axis-r)/half,dz=open?k*dx:(mid-u)/half,yaw=-Math.atan2(dz,dx)
+        segment[2]=r+dx*half;segment[3]=u+dz*half
+        let i=0
+        function bar(f,y,w,h){
+          const a=.053+span*f,x=r+dx*a,z=u+dz*a
+          if(!batch)frame.push(part('base',x,base+y,z,w,h,.044,0x22292c,yaw))
+          else{
+            transform.position.set(x,base+y,z)
+            transform.rotation.set(0,yaw,0)
+            transform.scale.set(w,h,.044)
+            transform.updateMatrix()
+            batch.setMatrixAt(frame[i++],transform.matrix)
+          }
+        }
+        for(const f of [0,.5,1])bar(f,.619,radii&&f===1 ? .054 : .050,1.116)
+        for(const y of [.083,.619,1.155])bar(.5,y,span,.044)
+        const point=(d,h)=>[r+dx*d,base+h,u+dz*d]
+        const v=[point(.053,.105),point(half-.027,.105),point(half-.027,1.133),point(.053,1.133)]
+        if(!batch)first=mesh.face(...v,0,0,Math.round(span/.072),9)
+        else v.forEach((p,n)=>net.geometry.attributes.position.setXYZ(first+n,...p))
+      }
+      place(states[states.length-1]&(1<<j))
+      leaves.push(place)
+    }
+    let next=0
+    shared.gateViews.set(key,()=>{
+      const step=next,state=states[step],batch=group.getObjectByName('base')
+      next=(next+1)%states.length
+      const transform=new T.Object3D()
+      leaves.forEach((set,j)=>set(state&(1<<j),batch,transform))
+      batch.instanceMatrix.needsUpdate=true
+      batch.boundingSphere=null
+      net.geometry.attributes.position.needsUpdate=true
+      net.geometry.computeVertexNormals()
+      net.geometry.boundingSphere=null
+      // 6月20日の一度の通行を説明する。時刻や遮断機には接続しない。
+      if(key==='GATE74IN')return [
+        '6月20日の映像　遮断棒が下がり、ポルトガル館側から開く',
+        '6月20日の映像　カナダ館側も開き、車が通る',
+        '6月20日の映像　最後の車が抜け、カナダ館側から閉じる',
+        '6月20日の映像　両扉が中央でそろい、手前の遮断棒が上がる'
+      ][step]
+    })
+  }
   deck.draw(group,shared.access.pavement,'業務車両専用路')
   print.draw(group,shared.access.paint,'路面のとまれ表示')
-  mesh.draw(group,shared.access.mesh,'歩車道境界の網')
+  const net=mesh.draw(group,shared.access.mesh,'歩車道境界の網')
+  // 車路歩行禁止。網の奥へ経路探索が抜けないよう、俯瞰でも連続する業務車路の面だけを使う。
+  // 青灰色の取付部から舗装境界まで。北西は既存の直線の終点、南東内側は点群と正射画像で二車線を追える走査範囲まで。
+  const outerLimit=id===22?outer[2][0]:asphalt
   return (r,u)=>{
     if(r>=303&&r<=340)return false
+    const path=ends.length&&r>=outer[0][0]&&r<=outerLimit?outer:
+      id===74&&r>=274&&r<=inner[inner.length-1][0]?inner:null
+    if(path){
+      let [lo,hi]=solve(path,r)
+      if(path===outer)for(const [a,b,t,k] of ends){
+        if(r>b)continue
+        const edge=t+(r-a)*k
+        if(t<0)lo=Math.max(lo,edge)
+        else hi=Math.min(hi,edge)
+      }
+      if(u>=lo&&u<=hi)return true
+    }
+    if(panels.length&&(r<303||r>340))for(const [x,z,X,Z] of panels){
+      if(r<Math.min(x,X)-.184||r>Math.max(x,X)+.184)continue
+      const a=X-x,b=Z-z,t=Math.max(0,Math.min(1,((r-x)*a+(u-z)*b)/(a*a+b*b)))
+      if((r-x-a*t)**2+(u-z-b*t)**2<.184**2)return true
+    }
     for(const [a,b,f,k,r0] of walls){
       if(r>=a-.15&&r<=b+.15&&Math.abs(u-(f+k*(r-r0)))<.184)return true
     }

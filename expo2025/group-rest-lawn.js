@@ -2,7 +2,12 @@
 // 水平の芝に誤った植樹床と草が重なるところだけを除外。誘導、標高、遊具の形と幹は従来のまま。
 const sides=[[-0.177148,0.9841842,-21.306274],[-0.9640557,-0.2657001,74.1654576],[0.2837776,-0.9588901,-68.2758332],[0.9908985,0.1346113,-108.6149203]]
 const inside=(x,z)=>sides.every(([u,v,k])=>u*x+v*z>=k)
-// B007。公式962の西ゲート側の芝。北・西・東の直線と、東で強く回り込む南の南北断面。
+// 06OC95980B/C・95981B/C。S19の軒先から舗装まで広がる芝。北端は西から東へ開く。
+function south(x,z){
+ const a=x+115.8647,b=z-82.5191,u=.958662*a+.284538*b,v=.958662*b-.284538*a
+ return Math.abs(u)<=12.44&&v>=-21.72-.165*u&&v<=11.3
+}
+// B007。公式962の西ゲート側にある芝。北・西・東の直線と、東で強く回り込む南の南北断面。
 function west(x,z){
   const a=Math.max(-402,Math.min(-364,x))+383,b=Math.max(0,a-8)
   return z>=21.67954874+0.66758481*x&&x<=-510.89658766-0.70516848*z&&x>=-538.08150497-0.67019649*z&&
@@ -16,6 +21,7 @@ export function restLawn(plaza,cells){
   for(const t of cells.values()){
     if(!t.interior)continue
     const test=t.x+8>=-115&&t.x<=-67&&t.z+8>=-41&&t.z<=45?inside:
+      t.x+8>=-132&&t.x<=-96&&t.z+8>=59&&t.z<=98?south:
       t.x+8>=-403&&t.x<=-356&&t.z+8>=-235&&t.z<=-199?west:null
     if(!test)continue
     for(let i=0;i<1600;i++){
@@ -50,7 +56,17 @@ export function restLawn(plaza,cells){
       base=mix(base,lawn,restLawnEdge);
       vitrified*=1.-restLawnEdge;
     }
-    if(P.x> -403.&&P.x< -356.&&P.z> -235.&&P.z< -199.&&abs(P.y)<.004){
+    if(P.x> -132.&&P.x< -96.&&P.z>59.&&P.z<98.&&abs(P.y)<.004){
+      vec2 q=P.xz-vec2(-115.8647,82.5191);
+      vec2 uv19=vec2(dot(q,vec2(.958662,.284538)),dot(q,vec2(-.284538,.958662)));
+      float width19=clamp(.54*length(soilWidth),.018,.21);
+      float edge19=min(12.44-abs(uv19.x),min(uv19.y+21.72+.165*uv19.x,11.3-uv19.y));
+      float cover19=smoothstep(-width19,width19,edge19);
+      float grain19=textureLod(grass,P.xz*.69,clamp(log2(max(.5,dist*.33)),0.,5.)).g-.379;
+      base=mix(base,vec3(.344,.424,.168)*(1.+.63*grain19+.17*(sampleGrit.r-.466)),cover19);
+      vitrified*=1.-cover19;
+    }
+    if(P.x> -403. &&P.x< -356.&&P.z> -235.&&P.z< -199.&&abs(P.y)<.004){
       float a=clamp(P.x,-402.,-364.)+383.,b=max(0.,a-8.);
       float front=-200.43947376+a*(0.00642727-0.00932217*a)+b*b*(-0.03194698-0.00049022*b)-P.z;
       float back=P.z-(21.67954874+0.66758481*P.x);

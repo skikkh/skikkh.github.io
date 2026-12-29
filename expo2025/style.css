@@ -1269,6 +1269,18 @@ body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
 }
 #walk,#pace,#speedMenu,#speedRange{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 #walk:active,#pace:active,#speed:active{transform:none}
+/* 手元の「歩く」の中に収める。案内・乗降・長押しパネルの位置は動かさない。 */
+#walk{position:relative}
+#moving #dock #walk:has(#walkLimit:not([hidden])){padding-bottom:14px}
+#walkLimit{
+  position:absolute;left:50%;bottom:2px;transform:translateX(-50%);pointer-events:none;
+  background:#075269;color:white;border-radius:7px;padding:0 4px;
+  font-size:11px;font-weight:700;line-height:14px;letter-spacing:0;font-variant-numeric:tabular-nums
+}
+@media(max-height:590px) and (orientation:landscape){
+  #moving #dock #walk:has(#walkLimit:not([hidden])) svg{height:14px}
+  #walkLimit{bottom:1px;line-height:13px}
+}
 #walk[aria-expanded=true]:not([aria-pressed=true]){background:#ffffff30}
 #morePanel #moveTools #pace,#onFoot #pace,.transport #speed{
  flex:0 0 52px;width:52px;min-width:52px;padding-inline:0;font-variant-numeric:tabular-nums;letter-spacing:0
@@ -1288,9 +1300,9 @@ body[data-act] header :is(#daylight span,#daylight .i-swap){display:none}
 #speedMenu strong{display:block;font-size:11px;letter-spacing:.055em;color:#cee1ea;font-weight:550}
 #speedValue{display:block;font-size:22px;font-weight:650;line-height:1.4}
 #speedScale{position:relative;margin-top:2px;height:clamp(105px,29dvh,240px);border-radius:16px}
-#speedTrack{position:absolute;top:13px;bottom:13px;left:0;right:0;pointer-events:none;--level:9.0909%}
+#speedTrack{position:absolute;top:13px;bottom:13px;left:0;right:0;pointer-events:none;--level:calc(100% / 9)}
 #speedTrack::before{content:"";position:absolute;inset:0 calc(50% - 3px);background:linear-gradient(to top,#8ceafb var(--level),#ddeffb47 var(--level));border-radius:6px}
-#speedTrack::after{content:"";position:absolute;top:0;bottom:0;right:calc(50% + 15px);width:6px;background:linear-gradient(to bottom,#b4cddc99 1px,transparent 1px)0 0/100% calc(100% / 11);border-bottom:1px solid #b4cddc99}
+#speedTrack::after{content:"";position:absolute;top:0;bottom:0;right:calc(50% + 15px);width:6px;background:linear-gradient(to bottom,#b4cddc99 1px,transparent 1px)0 0/100% calc(100% / 9);border-bottom:1px solid #b4cddc99}
 #speedTrack i{position:absolute;left:50%;bottom:var(--level);transform:translate(-50%,50%);border-radius:50%;width:22px;height:22px;background:white;box-shadow:0 1px 6px #01122180,0 0 0 4px #94f4ff26}
 #speedTrack span{position:absolute;left:calc(50% + 17px);width:19px;color:#d6e8f4;font-size:11px;font-weight:600}
 #speedTrack .tickHigh{top:-6px}#speedTrack .tickLow{bottom:-6px}
@@ -1474,11 +1486,16 @@ body:not(.vtol) #photoFlight{display:none!important}
 #viewer #welcome .loadChoices{left:50%;right:auto;transform:translateX(-50%);width:max-content}
 #viewer #welcome .loadChoices a:first-child{margin-left:0}
 #viewer #welcome .loadChoices a{display:inline-flex;min-height:44px;align-items:center}
-.tipWheel{width:24px;height:24px;display:block;color:#fff2cc;border-radius:50%;background:repeating-conic-gradient(from 2deg,currentColor 0 19deg,transparent 20deg 40deg);-webkit-mask:radial-gradient(closest-side,transparent 50%,black 59% 93%,transparent 100%);mask:radial-gradient(closest-side,transparent 50%,black 59% 93%,transparent 100%)}
-@media(prefers-reduced-motion:no-preference){
- .tipWheel{animation:turnInk 1.3s steps(9) infinite}
+/* 九つの同形の刻みを40度ずつ動かすと静止して見える。先端と尾に明暗をつけ、合成層だけを回す。 */
+.tipWheel{box-sizing:border-box;width:24px;height:24px;display:block;color:#fff2cc;border-radius:50%;border:3px solid #fff2cc50;border-top-color:currentColor;border-right-color:currentColor}
+@supports (background:conic-gradient(red,blue)) and (mask:radial-gradient(black,transparent)){
+ .tipWheel{border:0;background:conic-gradient(from 15deg,transparent 0 32deg,#fff2cc38 52deg,#fff2cc99 235deg,currentColor 325deg 360deg);mask:radial-gradient(closest-side,transparent 63%,black 69% 94%,transparent 100%)}
 }
-@keyframes turnInk{to{transform:rotate(360deg)}}
+body.failed #viewer #welcome .tipWheel,body:not(.loading) #viewer #welcome .tipWheel{display:none}
+@media(prefers-reduced-motion:no-preference){
+ body.loading:not(.failed) #welcome .tipWheel{will-change:transform;animation:turnInk 1.05s linear infinite}
+}
+@keyframes turnInk{from{transform:translateZ(0) rotate(0turn)}to{transform:translateZ(0) rotate(1turn)}}
 #viewer .chartSky{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:-1}
 #viewer .harbor-ground{position:absolute;inset:0;overflow:hidden;mask-image:linear-gradient(black 68%,transparent)}
 #viewer .harbor-survey{position:absolute;left:var(--x);top:var(--y);width:var(--size);transform:translate(-50%,-50%)}

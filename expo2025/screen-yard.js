@@ -1,3 +1,4 @@
+import {thinParts} from './thin-parts.js'
 // 24-2。06OC95673Bで別々に測定した奥壁、機器、手前の格子。
 // 既存の躯体は左壁端（測量 -4.148m）を -4.809m に合わせる。
 import * as T from './lib/three.module.min.js'
@@ -46,18 +47,8 @@ export function screenYard({l,h,b,t,box,metal,pieces,holes,finish}){
  // 実体は全ての通常視点に残し、支柱・表示・機器は本来の影を残す。
  const root=finish()
  const mesh=root.children.find(o=>o.geometry===grid)
- // 網目が一画素を切るときだけ、投影した線幅に応じて金属の寄与を減らす。
- const m=mesh.material
- m.side=T.FrontSide
- m.transparent=true
- m.depthWrite=false
- m.fragmentShader='#define main wireSurface\n'+m.fragmentShader+`
- #undef main
- void main(){
-  wireSurface();
-  vec2 span=fwidth(U);
-  gl_FragColor.a=clamp(1./max(1.,max(span.x,span.y)),.13,1.);
- }`
+ // 金網を構成する角線だけ。支柱、ルーバー、表示の実体には掛けない。
+ thinParts(mesh.material)
  mesh.onBeforeRender=(_renderer,_scene,camera,geometry,material)=>{
   if(camera.isOrthographicCamera&&material.isMeshDepthMaterial)geometry.setDrawRange(0,0)
  }

@@ -1,3 +1,4 @@
+import {thinParts} from './thin-parts.js'
 import {britishGarden} from './uk-garden.js'
 import {seatBritishBed} from './uk-planting.js'
 import {bambooBeds} from './pavilion-bamboo.js'
@@ -9,6 +10,7 @@ import {philippinePots} from './philippine-pots.js'
 import {readModel} from './resources.js'
 import {replacedPlate} from "./tactile.js"
 import {ringWalk} from './ring-walk.js'
+import {innerSkyBeds} from './sky-inner-beds.js'
 import {port} from './port.js'
 import {coast} from './yume-coast.js'
 import {southRails} from './south-quay.js'
@@ -90,23 +92,88 @@ export function batch(scene,material,geo=new T.BoxGeometry()){
 }
 function horizon(scene,light){
   const distant=new T.Group()
-  const add=batch(distant,light.material(6,null,[1,1,1]))
-  const red=0xb74129,white=0xe1d8bf
-  function crane(x,z,a){
-    const point=(u,v,w)=>V(x+c(a)*u-s(a)*w,v,z+s(a)*u+c(a)*w)
-    for(const side of [-8,8]){
-      for(const dir of [-1,1]){
-        add.bar(point(dir*14,0,side),point(dir*8,45,side),2.6,red)
-        add.bar(point(dir*8,45,side),point(0,75,side),1.25,white)
-        add.bar(point(dir*32,45,side),point(0,75,side),.68,red)
-      }
-      add.bar(point(-35,45,side),point(31,45,side),2.6,red)
-      add.bar(point(31,45,side),point(69,79,side),2.2,red)
-      add.bar(point(0,75,side),point(69,79,side),.48,white)
+  // 建物用の格子窓とその夜灯は対岸の棟だけに付ける。海岸線と荷役設備は通常の不透明材。
+  const building=batch(distant,light.material(6,null,[1,1,1]))
+  const solid=light.material(5,null,[1,1,1])
+  const add=batch(distant,solid)
+  // 阪神国際港湾の2025年4月配置図。C12に4基、C11に2基、C10に3基。
+  // 岸壁上を走るため位置は時点ごとに変わる。南西端からの測線とレール間だけを固定。
+  // 51357371 / 81、右端は地理院の空中写真で読んだ一配置。高さは写真からの近似。
+  const span=Math.hypot(1078.45,1315.98),dx=1078.45/span,dz=1315.98/span,turn=Math.atan2(dx,dz)
+  const steel=0x696664,rail=0xaaa594,gantry=0xbb432d,ivory=0xece4cf,glass=0x283944
+  const parts=batch(distant,solid)
+  function crane(station){
+    const x=850+dx*station-dz*21.7,z=794-dz*station-dx*21.7
+    const here=(u,y,w=0)=>V(x+dz*u-dx*w,y,z+dx*u+dz*w)
+    function piece(put,u,y,w,b,h,d,k){
+      const p=here(u,y,w)
+      put(p.x,p.y,p.z,b,h,d,k,-turn)
     }
-    let b=point(-23,49,0);add(b.x,b.y,b.z,14,8,18,white,-a)
+    function beam(put,p,q,w,k,d=w){put.bar(p,q,w,k,d)}
+    for(const j of [-1,1]){
+      const a=j*8.45
+      for(const k of [-1,1]){
+        const foot=k*15.24,neck=k>0?12.9:-7.45
+        piece(add,foot,1.6,a,2.72,3.2,8.44,steel)
+        beam(add,here(foot,2.84,a),here(neck,43.6,a),2.44,k<0?ivory:gantry,2.08)
+        beam(add,here(neck,43.4,a),here(6.4,72.3,a),1.42,k<0?gantry:ivory)
+        for(const end of [-16.2,16.2]){
+          piece(parts,foot,1.02,a+end*.17,2.97,1.32,2.49,gantry)
+        }
+        beam(parts,here(foot,12.57,a),here(neck*.5,27.65,a),.69,k<0?gantry:ivory)
+      }
+      // 交互塗装したガーダーと吊り材。海側の脚の上でヒンジを折らない荷役時。
+      beam(add,here(-33.6,43.55,a),here(17.95,43.55,a),2.64,gantry,1.65)
+      for(let n=0;n<4;n++){
+        const start=17.95+n*13.75
+        beam(add,here(start,43.55,a),here(start+13.75,43.55,a),2.25,n%2?gantry:ivory,1.57)
+      }
+      beam(add,here(6.4,71.93,a),here(-30.84,44.7,a),.6,ivory)
+      beam(add,here(6.4,71.93,a),here(64.12,44.62,a),.57,ivory)
+      beam(parts,here(6.4,71.93,a),here(37.33,44.62,a),.53,steel)
+      for(const foot of [-15.24,15.24]){
+        const v=a>0?-1:1
+        beam(parts,here(foot,3.43,a+3.19*v),here(foot*.95,15.61,0),.69,ivory)
+      }
+      piece(parts,-12.15,46.08,a,46.25,.37,1.42,rail)
+      beam(parts,here(15.12,38.84,a),here(20.38,43.2,a),1.53,gantry)
+      beam(parts,here(-15.2,4.69,a),here(-9.15,45.28,a),.86,rail)
+      for(let n=0;n<6;n++)piece(parts,-14.79+n*.994,8.4+6.58*n,a,3.45,.45,3.7,steel)
+    }
+    // 上梁・下梁は左右の走行装置をつなぐ。トロリ室と吊り具は別部材。
+    for(const p of [-1,1]){
+      piece(add,p*14.42,16.05,0,2.14,2.94,18.83,p<0?ivory:gantry)
+      piece(add,p>0?12.88:-7.41,42.16,0,2.25,2.46,19.45,gantry)
+    }
+    for(const u of [-32.55,71.9])piece(add,u,43.55,0,1.98,2.14,18.81,gantry)
+    piece(add,6.4,72.03,0,1.7,1.52,18.54,gantry)
+    piece(add,-17.35,48.71,0,13.15,8.03,14.78,ivory)
+    piece(parts,-17.26,52.86,0,14.47,.56,15.42,rail)
+    piece(parts,-13.39,49.43,0,5.45,1.7,14.88,glass)
+    piece(add,6.2,40.36,0,6.35,2.82,15.95,steel)
+    piece(parts,7.1,37.72,5.4,3.18,2.81,3.48,ivory)
+    piece(parts,7.2,37.77,5.47,3.29,1.24,3.61,glass)
+    for(const i of [-1,1]){
+      beam(parts,here(5.95,39.25,5.1*i),here(6.21,27.12,5.1*i),.18,steel)
+      beam(parts,here(6.01,39.25,4.11*i),here(6.3,27.12,4.11*i),.18,steel)
+    }
+    piece(parts,6.24,26.83,0,2.69,1.21,12.12,0xb5983e)
   }
-  for(const [x,z] of [[1095,410],[1131,369],[1163,318],[1372,77],[1407,36],[1444,-16]])crane(x,z,.681)
+  for(const s of [442.6,473.1,502.65,533.35,892.45,935.7,1366.1,1540.6,1616.9])crane(s)
+  // 2本の軌条。給電箱等の細部は遮蔽されない遠景の線幅まで。
+  for(const d of [6.46,36.94]){
+    const p=s=>V(850+dx*s-dz*d,.126,794-dz*s-dx*d)
+    parts.bar(p(334),p(1666),.25,steel,.45)
+  }
+  const hardware=parts.add()
+  parts.close()
+  hardware.name='夢洲 C10〜12 トロリと台車・タラップ'
+  const faces=hardware.geometry.index.count
+  hardware.onBeforeRender=(_r,_s,camera)=>{
+    const e=camera.matrixWorld.elements,u=e[12]-850,v=e[14]-794
+    const station=u*dx-v*dz,a=station-Math.min(1617,Math.max(442,station)),b=u*dz+v*dx+21.7
+    hardware.geometry.setDrawRange(0,a*a+b*b<1120*1120?faces:0)
+  }
   // 遠景の手前の縁を、同じ方向に最も張り出す護岸の外へ。島と対岸の間に海面を残す。
   function rim(a){
     const x=c(a),z=s(a)
@@ -114,19 +181,29 @@ function horizon(scene,light){
     for(const [u,v] of coast)near=Math.max(near,u*x+v*z+180)
     return near
   }
+  // 夢舞大橋の架橋部。係留部は島と切り離し、昇降架構の足元まで海面を通す。
+  // 地理院海岸線を橋の測線（橋軸s、横断u）に移す。舞洲の端は (417.6,-73.9)〜(475.1,103.6)。
+  const L=Math.hypot(12.906,23.716),A=12.906/L,B=23.716/L,K=57.5/177.5
+  const start=417.6+73.9*K
   for(let i=0;i<930;i++){
     const a=rand()*4.05-3.22,r=Math.max(1670+rand()*952+48*Math.sin(a*17.),rim(a)+38)
     const h=7+rand()**4*(67+52*Math.sin(a*8.1)**4)
     const x=c(a)*r,z=s(a)*r
-    add(x,h*.5-3,z,11+rand()*23,h,17+rand()*24,[0x8193a4,0x576882,0x728090,0xb7b4aa][i%4],a)
-    if(h>65)add(x,h-1,z,14,14,14,0x9a9ea0)
+    const w=11+rand()*23,d=17+rand()*24
+    // 既存の遠景が海面や橋の取付に入り込むところだけ省く。遠景の並びは変えない。
+    if(x>1410&&x<1870&&z< -1100){
+      const s=(x-1379.2)*A-(z+911.9)*B,u=(x-1379.2)*B+(z+911.9)*A
+      if(Math.abs(u)<127&&s<start+u*K+34||Math.abs(u)<48&&s<530)continue
+    }
+    building(x,h*.5-3,z,w,h,d,[0x8193a4,0x576882,0x728090,0xb7b4aa][i%4],a)
+    if(h>65)building(x,h-1,z,14,14,14,0x9a9ea0)
   }
   // 湾岸の稜線。東から北にかけて奥行きの異なる山並みを重ねる
   for(let j=0;j<3;j++){
     const pos=[],idx=[]
     for(let i=0;i<=860;i++){
       let a=i/860*tau
-      const r=2090+j*340
+      const r=Math.max(2090,rim(a)+102)+j*340
       const h=(66+23*s(a*9+j)+12*s(a*23+j*4)+28*s(a*3+j)+7*rand()+j*42+4*s(a*37)+5*s(a*55+j))*(.71-.37*s(a))
       pos.push(r*c(a),-21,r*s(a),r*c(a),h,r*s(a))
       if(i>0)idx.push(i*2-2,i*2-1,i*2,i*2-1,i*2,i*2+1)
@@ -137,14 +214,25 @@ function horizon(scene,light){
     distant.add(new T.Mesh(g,light.material(4,null,[.12,.24,.32])))
   }
   for(let i=0;i<88;i++){
-    const a=i*.048-3.3,near=rim(a),far=2177.5,r=(near+far)*.5
-    add(c(a)*r,-.3,s(a)*r,far-near,3.8,106,0x435463,-a)
+    const a=i*.048-3.3,near=rim(a),far=Math.max(2177.5,near+124),r=(near+far)*.5
+    if(i===54||i===55){
+      const nx=(A-B*K)/Math.hypot(1,K),nz=(-B-A*K)/Math.hypot(1,K)
+      const side=i===54?-55:71
+      add(1379.2+start*A+nx*104-nz*side,-.3,-911.9-start*B+nz*104+nx*side,
+        208,3.8,i===54?110.04:142.04,0x435463,Math.atan2(-nz,nx))
+    }else add(c(a)*r,-.3,s(a)*r,far-near,3.8,106,0x435463,-a)
   }
-  add.add();scene.add(distant)
+  add.add().name='港の荷役設備と対岸の地盤'
+  building.add().name='対岸の建物'
+  add.close();building.close()
+  scene.add(distant)
   return distant
 }
 function rails(scene,light,nav){
-  const add=batch(scene,light.material(5,null,[1,1,1]))
+  const box=new T.BoxGeometry()
+  const add=batch(scene,light.material(5,null,[1,1,1]),box)
+  // 屋上の横材だけを分離。支柱、足元、照明、移動判定は従来通り。
+  const rail=batch(scene,thinParts(light.material(5,null,[1,1,1]),'rail'),box)
   const steel=0x827e76,silver=0xaba9a4,stone=0xc5baad,wood=0xb1845c
   // 網と開口を共用。端部と折れ点の柱を笠木の内側まで立て、斜路の床に合わせる。
   const post=new Set()
@@ -163,13 +251,14 @@ function rails(scene,light,nav){
       }
       // 局所Xを長手にし、折れ点で断面がねじれたり網が上に抜けたりしないようにする。
       const m=p.clone().lerp(q,.5),yaw=-Math.atan2(q.z-p.z,q.x-p.x),slope=Math.asin((q.y-p.y)/span)
-      const bar=(offset,h,d,color)=>add(m.x,m.y+offset,m.z,span+Math.min(.068,d+.006),h,d,color,yaw,0,slope)
+      const bar=(offset,h,d,color)=>rail(m.x,m.y+offset,m.z,span+Math.min(.068,d+.006),h,d,color,yaw,0,slope)
       // 曲面の上面には折れ点をまたぐ対角辺がある。軸からの最大の張り出し約41 mmを覆う。
       bar(-.019,.056,.084,silver)
       bar(-.34,.034,.034,steel)
       bar(-1.03,.032,.032,steel)
     }
   }
+  rail.add().name='大屋根リング・笠木と横材'
   // 海上部の連絡路と基礎
   const span=tau/612
   for(let i=0;i<612;i++){
@@ -264,6 +353,7 @@ export async function scenery(scene,light,nav,mobile,ring){
     }
   }
   nav.sky=ringWalk(ring,scene,light)
+  const updateInnerSky=innerSkyBeds(scene,light,ring,nav.sky,mobile)
   philippineWalk(scene,light,nav,batch,ring)
   const view=horizon(scene,light)
   port(scene,light,mobile)
@@ -281,5 +371,5 @@ export async function scenery(scene,light,nav,mobile,ring){
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
   const updatePlaza=plazaLamps(scene,light,nav,batch)
   treeView(scene,light.cutouts)
-  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p,fov){plants.update(p);feet(p);updateBamboo(p);updateBritish?.(p,fov);updateSouth(p);updateWest(p);updateUpper(p);updateWA(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
+  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p,fov){updateInnerSky(p,fov);plants.update(p);feet(p);updateBamboo(p);updateBritish?.(p,fov);updateSouth(p);updateWest(p);updateUpper(p);updateWA(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
 }

@@ -67,6 +67,31 @@ function finale(end,apply){
     out[k]=p[0];out[k+1]=p[1];out[k+2]=p[5]
     out[k+3]=lit?p[2]:0;out[k+4]=lit?p[3]:0;out[k+5]=lit?p[4]:0
   }
+  // 593.75秒で前半の最終点を静止させず、594秒の最初の標本まで同じ会場座標でつなぐ。
+  // 両方にある25点は一対一。片側だけに写った光はその場で点灯・消灯する。
+  function join(n,out){
+    const b=sample(0)
+    used.fill(0,0,n)
+    let count=n
+    for(const p of b){
+      const [x,y,z]=end.absolute(p[0],p[1],p[5])
+      let best=-1,d=3.5**2
+      for(let j=0;j<n;j++){
+        if(used[j])continue
+        const k=j*12,dist=(x-out[k])**2+(y-out[k+1])**2+(z-out[k+2])**2
+        if(dist<d){best=j;d=dist}
+      }
+      const k=(best<0?count++:best)*12
+      if(best<0){
+        out[k]=x;out[k+1]=y;out[k+2]=z
+        out[k+3]=out[k+4]=out[k+5]=0
+      }else used[best]=1
+      out[k+6]=x;out[k+7]=y;out[k+8]=z
+      out[k+9]=p[2];out[k+10]=p[3];out[k+11]=p[4]
+    }
+    for(let j=0;j<n;j++)if(!used[j])out.fill(0,j*12+9,j*12+12)
+    return count
+  }
   function read(i,out){
     const a=sample(i),b=sample(i+1)
     if(a.length===end.stable&&b.length===end.stable){
@@ -83,14 +108,17 @@ function finale(end,apply){
       next[j]=buckets[cell]
       buckets[cell]=j
     }
+    // 前半の誤対応除外と同じ0.25秒当たり3.5m。終幕は標本間隔が一定でなく、
+    // 正面で重なっても奥行きが異なる点がある。追えない点を横切らせない。
+    const limit=(14*end.interval(i))**2
     let at=0
     for(const p of a){
       const center=key(p)
-      let best=-1,d=260*r*r
+      let best=-1,d=limit
       for(let k=-1;k<=1;k++)for(let j=-1;j<=1;j++){
         for(let m=buckets[center+128*k+j];m>=0;m=next[m]){
           if(used[m])continue
-          const q=b[m],dist=(q[0]-p[0])**2+(q[1]-p[1])**2
+          const q=b[m],dist=(q[0]-p[0])**2+(q[1]-p[1])**2+(q[5]-p[5])**2
           if(dist<d){d=dist;best=m}
         }
       }
@@ -109,7 +137,7 @@ function finale(end,apply){
   function clear(){
     cache.fill(null);indices.fill(-1)
   }
-  return {read,clear}
+  return {read,join,clear}
 }
 export async function droneSwarm(light,mobile){
   const [search,first,end,columns,apply]=await Promise.all([unpack('night-rays').then(rays),unpack('paths').then(paths),unpack('applause').then(encore),
@@ -121,24 +149,30 @@ export async function droneSwarm(light,mobile){
   geometry.setAttribute('position',xyz);geometry.setAttribute('led',rgb)
   const pixel={value:1},screening={value:0}
   const material=new T.ShaderMaterial({uniforms:{pixel,screening,band:apply.band},transparent:true,depthWrite:false,blending:T.AdditiveBlending,
-   vertexShader:`attribute vec3 led;varying vec3 tint;uniform float pixel;
+   vertexShader:`attribute vec3 led;varying vec3 tint;varying float coreScale;uniform float pixel;
     void main(){
       tint=led;
       gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
-      gl_PointSize=clamp(pixel*projectionMatrix[1][1]*3.62/gl_Position.w,7.,55.);
+      float span=clamp(pixel*projectionMatrix[1][1]*3.62/gl_Position.w,7.,55.);
+      gl_PointSize=span;
+      // 1画素に満たない光の芯を点で拾うと、同じ光量でも画素の境で消える。
+      // 画素幅の分散1/12を加えて面積積分を近似し、十分に大きい像は変えない。
+      float area=span*span;
+      coreScale=area/(area+(358./6.)*(1.-smoothstep(10.,16.,span)));
     }`,
-   fragmentShader:`varying vec3 tint;uniform float screening; uniform vec2 band;
+   fragmentShader:`varying vec3 tint;varying float coreScale;uniform float screening; uniform vec2 band;
     void main(){
       float d=length(gl_PointCoord-.5);
       // 高輝度の白は狭い発光部とその外の光芒に分ける。色付きの文字には白を混ぜない。
       float white=smoothstep(.33,.57,min(tint.r,min(tint.g,tint.b)));
-      vec3 c=tint*((2.01-1.816*white-.315*screening)*exp(-d*d*358.)
+      float core=coreScale*exp(-d*d*358.*coreScale);
+      vec3 c=tint*((2.01-1.816*white-.315*screening)*core
                     +(.26+.228*screening)*exp(-d*d*38.)+(.043+.085*screening)*exp(-d*d*12.)
                     +white*(.32*exp(-d*d*105.)+.242*exp(-d*d*15.)));
       // 終幕は淡い点の高周波成分と、同色の光点が空間で重なる光芒を分離。
       float lum=max(tint.r,max(tint.g,tint.b));
       vec3 ratio=tint/max(.0001,lum);
-      c+=screening*(.39*(lum-tint)*exp(-d*d*332.)+
+      c+=screening*(.39*(lum-tint)*coreScale*exp(-d*d*332.*coreScale)+
               .142*lum*ratio*ratio*ratio*exp(-d*d*11.)*
               (1.-smoothstep(.32,.5,d))*(1.-smoothstep(.32,.88,min(ratio.x,min(ratio.y,ratio.z)))));
       ${pulseGLSL}
@@ -160,10 +194,15 @@ export async function droneSwarm(light,mobile){
     if(t===last)return
     search.update(t)
     const frame=t<594?t*4:2376+end.clock(t)
-    const i=Math.floor(frame),u=frame-i
+    const i=Math.floor(frame)
+    let u=frame-i
+    // 協賛の表示の切替。位置が固定で片端が全消灯の標本だけ、実写の暗転まで待つ。
+    if(t>=557.25&&t<557.5)u=Math.max(0,(t-557.345)/.155)
+    if(t>=567&&t<567.5)u=t<567.25?Math.min(1,(t-567)/.119):Math.max(0,(t-567.434)/.066)
     if(i!==index){
       if(i<2376&&index>=2376)tail.clear()
       n=i<2376?first(i,pairs):tail.read(i-2376,pairs)
+      if(i===2375)n=tail.join(n,pairs)
       index=i
       geometry.setDrawRange(0,n)
     }

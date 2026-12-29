@@ -6,6 +6,7 @@ import {bergs,sculpt} from './hall-p19-ice.js'
 import {region} from './hall-p19-print.js'
 import {surface} from './hall-p19-light.js'
 import {tablet} from './hall-p19-ar.js'
+import {openings,installFood} from './p19-food.js'
 
 const F=.035,black=[.034,.036,.04],soot=[.095,.095,.10],white=[.90,.89,.87],shell=[.90,.90,.885],steel=[.80,.79,.72],red=[.82,.17,.15],dark=[.05,.05,.054],blue=[.19,.60,.82],navy=[.10,.26,.46]
 export const ring={s:255.7,v:61.9,r:1.9}
@@ -351,6 +352,7 @@ export function plan(s,v){
 export function installHall({meshes,light,mobile}){
  const shellMesh=meshes.find(m=>m.userData.label==='3-56-0'&&m.geometry.index.count>=46929*3)
  let cut=0
+ const gate=openings(shellMesh)
  if(shellMesh){
   // 対象の面が測量時と同じ位置にある場合だけ加工する。隣館の面番号には触れない。
   const p=shellMesh.geometry.attributes.position,a=shellMesh.geometry.index.array,q=a[46842*3+1],e=local(p.getX(q),p.getZ(q))
@@ -358,8 +360,8 @@ export function installHall({meshes,light,mobile}){
    const cuts=[]
    for(const r of recess)for(const face of [46842,46843])cuts.push({face,axis:'s',hole:[[r.a,-1],[r.b,-1],[r.d,r.top],[r.c,r.top]]})
    const d=doors.entry;for(const face of [46552,46553])cuts.push({face,axis:'v',hole:[[d[0],-1],[d[1],-1],[d[1],d[2]],[d[0],d[2]]]})
-   cut=pierce(shellMesh,cuts)
-   hide(shellMesh,[46531,46532,46533,46534,46653,46654,46494,46499,46649,46652])
+   cut=pierce(shellMesh,[...cuts,...gate.cuts])
+   hide(shellMesh,[46531,46532,46533,46534,46653,46654,46494,46499,46649,46652,...gate.faces])
   }
  }
  const k=new Kit()
@@ -368,20 +370,22 @@ export function installHall({meshes,light,mobile}){
  mesh.name='P19 館内';mesh.userData.group=56;mesh.castShadow=mesh.receiveShadow=false
  meshes.push(mesh)
  const hand=tablet(light,mobile);meshes.push(...hand.meshes)
+ // 右棟の店
+ const food=installFood({open:gate.open&&cut>0,light,mobile});if(food)meshes.push(...food.meshes)
  let closed=false
  return {
-  cut,vertices:k.size,triangles:k.x.length/3,
+  cut,vertices:k.size+(food?.vertices??0),triangles:k.x.length/3+(food?.triangles??0),
   floor(x,z,eye){
    if(x<201||x>268||z<96||z>158)return undefined
    if(Number.isFinite(eye)&&(eye<.4||eye>4.2))return undefined
-   const [s,v]=local(x,z);return plan(s,v)
+   const [s,v]=local(x,z),q=plan(s,v);return q===undefined&&food?food.floor(s,v):q
   },
   update(camera,seconds){
    if(closed)return
    const [s,v]=local(camera.position.x,camera.position.z),y=camera.position.y
    hand.update(camera,seconds,s,v,y,mobile)
   },
-  dispose(){if(closed)return;closed=true;look.dispose();hand.dispose()}
+  dispose(){if(closed)return;closed=true;look.dispose();hand.dispose();food?.dispose()}
  }
 }
 export {walls,doors,recess,leftL,rightL,leftC,rightC,F}

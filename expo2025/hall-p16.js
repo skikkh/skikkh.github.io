@@ -11,6 +11,8 @@ const local=(x,z)=>[(OX-x)*a+(OZ-z)*b,(OZ-z)*a-(OX-x)*b]
 // 物語の壁／幕の斜め壁／奥の壁／赤い壁／撮影背景／扉の内面
 const EAST=3.25,BEND=-6.56,TURN=3.88,SOUTH=-7.95,WEST=11.6,NORTH=-.15,NOOK=8.29,GATE=-2.06
 const TOP=2.4,RAIL=2.5,CEIL=3.7
+// 床の表示面。会場の地面（高さ0）と敷居の上面（0.038m）の間に置く。隣のP15の床と同じ高さで、実測の仕上げ寸法ではない。
+const FLOOR=.012
 const SPLIT=[6.83,6.97,-4.55]
 const BOOK=[[3.55,-2.72],[4.1,-2.1],[3.98,-3.43]]
 const STAND=[7.35,-5.75,.8],TABLE=[9.35,-4.2,.28,.3]
@@ -154,8 +156,10 @@ export function installHall({meshes,light,mobile}){
   if(Math.abs(n[1])<.5&&y<.24)v*=.87+.13*y/.24
   return Math.min(255,Math.round(v*160))
  }
+ // 床に載る物だけを表示面の高さへ上げる。明暗は床からの高さで決まるので、上げる前の y のまま計算する。
+ let rise=0
  function vertex(u,y,d,c,kind,l,x=0,z=0){
-  const [X,Y,Z]=at(u,y,d)
+  const [X,Y,Z]=at(u,y+rise,d)
   P.push(X,Y,Z);U.push(x,z);C.push(c>>16&255,c>>8&255,c&255);S.push(kind,l)
   return P.length/3-1
  }
@@ -221,7 +225,7 @@ export function installHall({meshes,light,mobile}){
  }
  function clear(pts,edge=0){
   const k=glass.P.length/3
-  for(const p of pts){glass.P.push(...at(...p));glass.C.push(edge?.62:.86,edge?.82:.9,edge?.76:.93);glass.E.push(edge)}
+  for(const [u,y,d]of pts){glass.P.push(...at(u,y+rise,d));glass.C.push(edge?.62:.86,edge?.82:.9,edge?.76:.93);glass.E.push(edge)}
   for(let i=2;i<pts.length;i++)glass.J.push(k,k+i-1,k+i)
  }
  function acrylic(u,y0,d,w,h,l,{open=false,r=0}={}){
@@ -241,16 +245,26 @@ export function installHall({meshes,light,mobile}){
 
  const WHITE=0xeaeae7,PAINT=0xc9c7bf,SKIRT=0x9b9d9e,DARK=0x44474e,TIMBER=0xd2a062,RAILC=0xeeeeea
  // 床。長尺シートの継ぎ目は材の側で描く。
- const tile=mobile?.3:.2
- const ground=(u0,u1,d0,d1)=>{
-  const us=span(u0,u1,Math.ceil((u1-u0)/tile)),ds=span(d0,d1,Math.ceil((d1-d0)/tile)),k0=P.length/3
-  for(const d of ds)for(const u of us)vertex(u,0,d,0xd3d4d0,2,lit(u,0,d,[0,1,0],.87),u,d)
-  for(let j=0;j<ds.length-1;j++)for(let i=0;i<us.length-1;i++){
-   const k=k0+j*us.length+i;J.push(k,k+1,k+us.length+1,k,k+us.length+1,k+us.length)
+ const tile=mobile?.3:.2,cut=(p,q)=>span(p,q,Math.ceil((q-p)/tile))
+ // 三つの区画が接する線では、両側で同じ頂点を使う。片側だけに頂点があると境の画素が抜け、下の暗い地面が点で見える。
+ const seam=[...cut(EAST-.03,WEST+.02),...cut(NOOK-.02,WEST+.02),...DOORS.flatMap(c=>[c,c+1.08])].sort((p,q)=>p-q).filter((u,i,l)=>!i||u-l[i-1]>1e-6)
+ const along=(p,q)=>seam.filter(u=>u>p-1e-6&&u<q+1e-6)
+ const ground=rows=>{
+  let us=[],k=[]
+  for(const [vs,d]of rows){
+   const l=vs.map(u=>vertex(u,0,d,0xd3d4d0,2,lit(u,0,d,[0,1,0],.87),u,d))
+   for(let i=0,j=0;i<us.length-1||us.length&&j<vs.length-1;){
+    if(i===us.length-1||j<vs.length-1&&vs[j+1]<=us[i+1])J.push(k[i],l[j+1],l[j++])
+    else J.push(k[i],k[++i],l[j])
+   }
+   us=vs;k=l
   }
  }
- ground(EAST-.03,WEST+.02,SOUTH-.02,GATE);ground(NOOK-.02,WEST+.02,GATE,NORTH+.02)
- for(const c of DOORS)face([[c,0,GATE],[c+1.08,0,GATE],[c+1.08,0,-2.0],[c,0,-2.0]],0xd3d4d0,2,{out:[c,1,GATE],uv:[[c,GATE],[c+1.08,GATE],[c+1.08,-2],[c,-2]]})
+ const sheet=(u0,u1,d0,d1)=>ground(cut(d0,d1).map(d=>Math.abs(d-GATE)<1e-6?[along(u0,u1),GATE]:[cut(u0,u1),d]))
+ rise=FLOOR
+ sheet(EAST-.03,WEST+.02,SOUTH-.02,GATE);sheet(NOOK-.02,WEST+.02,GATE,NORTH+.02)
+ for(const c of DOORS)ground([GATE,-2].map(d=>[along(c,c+1.08),d]))
+ rise=0
 
  // 展示の壁。版面の左右は館内から見た向き。
  wall([EAST,GATE],[EAST,BEND],0,TOP,[1,0],0xffffff,1,{print:'story'})
@@ -278,9 +292,11 @@ export function installHall({meshes,light,mobile}){
   const len=Math.hypot(B[0]-A[0],B[1]-A[1])
   box((A[0]+B[0])/2+nu*.006,.036,(A[1]+B[1])/2+nd*.006,nu?.012:len,.072,nu?len:.012,SKIRT)
  }
+ rise=FLOOR
  skirt([EAST,GATE],[EAST,BEND],1,0);skirt([TURN,SOUTH],[WEST,SOUTH],0,1);skirt([WEST,SOUTH],[WEST,NORTH],-1,0)
  skirt([WEST,NORTH],[11.2,NORTH],0,-1);skirt([8.67,NORTH],[NOOK,NORTH],0,-1);skirt([NOOK,NORTH],[NOOK,GATE],1,0)
  skirt([SPLIT[0],GATE],[SPLIT[0],SPLIT[2]],-1,0);skirt([SPLIT[1],GATE],[SPLIT[1],SPLIT[2]],1,0)
+ rise=0
 
  // 建物側の上部の壁と天井。赤い壁の裏は建物の間仕切りまで0.47m空く。
  const upper=(A,B,n,y0=RAIL)=>wall(A,B,y0,CEIL,n,PAINT,0,{step:.4,ambient:.95})
@@ -305,7 +321,7 @@ export function installHall({meshes,light,mobile}){
  // 閉じた灰色の幕。上端を通るレールから床上3cmまで、襞は14山。
  const folds=mobile?56:112,cloth=k=>{const t=.07+1.1*k/folds;return on(t,-.075+.026*Math.sin(k/folds*Math.PI*28)+.008*Math.sin(k*.73))}
  for(let k=0;k<folds;k++){
-  const p=cloth(k),q=cloth(k+1),h=.034+.008*Math.sin(k*.41)
+  const p=cloth(k),q=cloth(k+1),h=FLOOR+.034+.008*Math.sin(k*.41)
   const n=[nu,nd],e=[q[0]-p[0],q[1]-p[1]],l=Math.hypot(...e),slope=(e[0]*n[0]+e[1]*n[1])/l
   const bright=v=>Math.round(160*(.78+.24*slope-(v<1?.05:0)))
   const i=vertex(p[0],h,p[1],0xb9bcbd,0,bright(0));vertex(q[0],h,q[1],0xb9bcbd,0,bright(0));vertex(q[0],2.16,q[1],0xb9bcbd,0,bright(2));vertex(p[0],2.16,p[1],0xb9bcbd,0,bright(2))
@@ -345,6 +361,7 @@ export function installHall({meshes,light,mobile}){
  }
 
  // 本の形の導入。青い三角の台の上で、二枚の頁が室内へ開く。右頁の外側に小口の厚み。
+ rise=FLOOR
  const [F,L,R]=BOOK,yb=.52,yt=1.87
  const page=(A,B,out,print)=>{
   if(print)wall(A,B,yb,yt,out,0xffffff,1,{print:'page',py:yb,x1:.846,step:.28})
@@ -391,6 +408,7 @@ export function installHall({meshes,light,mobile}){
   const p=Math.PI*i/rug,q=Math.PI*(i+1)/rug,at=t=>[WEST-.014-1.07*Math.sin(t),.006,cd-1.07*Math.cos(t)]
   face([[WEST-.014,.006,cd],at(p),at(q)],0x8f121b,8,{out:[WEST,1,cd]})
  }
+ rise=0
  // 65型相当の画面。人物の映像は使わず、水面を思わせる静かな光だけにする。
  box(WEST-.022,1.285,cd,.044,.84,1.47,0x17181b)
  {
@@ -406,6 +424,7 @@ export function installHall({meshes,light,mobile}){
  }
 
  // 青い壁の前。木の支えに緑がかったガラス天板、左に木の上段。
+ rise=FLOOR
  const g0=6.56,g1=8.62,gm=(g0+g1)/2
  for(const u of [6.86,7.6,8.34])timber(u,SOUTH+.25,0,0,.56,.45,.36)
  clear([[g0,.592,SOUTH+.02],[g1,.592,SOUTH+.02],[g1,.592,SOUTH+.52],[g0,.592,SOUTH+.52]])
@@ -414,6 +433,7 @@ export function installHall({meshes,light,mobile}){
  box(gm,.576,SOUTH+.27,g1-g0-.02,.024,.48,0x8fb0a2,{kind:4,skip:''})
  for(const u of [6.9,7.5])box(u,.955,SOUTH+.17,.598,.075,.3,TIMBER,{kind:3})
  for(const u of [6.65,7.75])box(u,.755,SOUTH+.17,.1,.326,.29,0xc08e54,{kind:3})
+ rise=0
  // 応援バトンのケース。間伐材の丸棒に緑のリボン、左に説明札。
  const ku=s1+1.845,k0=1.13,kd=SOUTH+.155
  box(ku,k0+.31,SOUTH+.012,.62,.6,.016,0xf0f0ee);box(ku,k0+.018,kd,.63,.036,.29,0xefefec)
@@ -429,6 +449,7 @@ export function installHall({meshes,light,mobile}){
  ribbon([-.006,.307,.032],[.004,.303,.034],[-.03,.17,.045],[-.052,.062,.04],[-.074,.075,.04],[-.046,.19,.046]);ribbon([-.002,.305,.032],[.012,.305,.034],[.05,.2,.05],[.054,.12,.045],[.034,.085,.04],[.034,.19,.05])
  box(bu,k0+.311,bd+.034,.02,.026,.016,0x0d5730,{kind:4})
 
+ rise=FLOOR
  // 撮影機材の案内台。透明ケースの中身は人物付きの品なので空ける。
  {
   const [u,d,w,l]=TABLE,r=.15
@@ -455,6 +476,7 @@ export function installHall({meshes,light,mobile}){
  }
  print(9.58,-.58,-1.95);print(9.0,-.6,2.35)
  for(const [w,l,z]of [[.13,.032,0],[.034,.06,-.045]])face([[-1,-1],[1,-1],[1,1],[-1,1]].map(([i,j])=>[9.73+i*w/2,.0035,-.95+z+j*l/2]),0xb5202a,0,{out:[9.73,1,-.95]})
+ rise=0
  // 掲示板と、歓迎の壁の小さい端末。
  wall([NOOK+.012,-.7],[NOOK+.012,-1.3],1.0,1.85,[1,0],0xffffff,1,{print:'poster',py:1.0,step:.3})
  box(NOOK+.006,1.425,-1.0,.011,.85,.6,0xd6d6d2)

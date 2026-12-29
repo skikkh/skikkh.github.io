@@ -21,14 +21,47 @@ export const stairs=[
   {a:27,b:14,from:1,to:2,n:36,w:3.1,z:0}]
 ]
 export function height(station,level){return [0,5.76,station?11.52:15.36][level]}
+// chuo-stations の bank と同じ幅・向き・水平部。各列の最後だけが下り。
+// 通れるのは乗り口から降り口まで。側板と、別の階にある同じ平面位置は開けない。
+function lanes({a,b,w,count},from=1,left=-w/2){
+ const pitch=w/count,n=from===2?52:33
+ return Array.from({length:count},(_,j)=>({
+   a,b,from,to:from-1,z:left+(j+.5)*pitch,w:Math.min(1.04,pitch-.40),
+   belt:j===count-1?-1:1,flat:(a-b-n*.304)/2
+ }))
+}
+const ways=[
+ [...stairs[0],...lanes({...stairs[0][0],w:6.49,count:4},2,-8.73),...banks[0].flatMap(r=>lanes(r))],
+ stairs[1]
+]
+function fits(r,z){
+ if(Math.abs(z-r.z)>r.w/2-.24)return false
+ // 踊り場と同じ幅を全段で保つ。降り切ってから外の壁に閉じ込めない。
+ return r.n!==60||Math.abs(z)<=8.2&&Math.abs(z-1.25)>=.23&&Math.abs(z-4.81)>=.23
+}
 export function tread(r,i){
  const landing=r.n===60?15:12,depth=r.n===60?.309:.31
  const rests=r.n/landing-1
  return r.a-i*depth-Math.min(rests,Math.floor(i/landing))*((r.a-r.b-r.n*depth)/rests)
 }
 export function floorY(s){
- if(!s.ramp)return height(s.station,s.level)
+ if(!s.ramp){
+   if(inDoorway(s)){
+     // 可動柵の金属板、黄線、渡り、車両の踏み段、敷居。隙間では両縁の高さをつなぐ。
+     const d=s.z*s.side
+     if(d<4.65)return 0
+     if(d<4.94)return .016
+     if(d<track-1.442)return .022-.012*clamp((d-4.97)/(track-1.442-4.97),0,1)
+     if(d<track-1.392)return .010
+     return d<track-1.295?.004:d<track-1.21?.006:.005
+   }
+   return height(s.station,s.level)
+ }
  const r=s.ramp
+ if(r.belt){
+   const t=clamp((r.a-r.flat-s.x)/(r.a-r.b-2*r.flat),0,1)
+   return height(s.station,r.from)*(1-t)+height(s.station,r.to)*t
+ }
  let i=0
  while(i<r.n&&s.x<tread(r,i))i++
  return height(s.station,r.from)+Math.sign(r.to-r.from)*i*.16
@@ -47,15 +80,28 @@ export function motion(time){
  }
  return {x:distance,speed:0}
 }
-export function trip(offset=0){
- return {station:0,level:2,x:93.3,z:clamp(offset,-1.7,8),ramp:null,
+export function trip(offset=0,aboard=false){
+ const s={station:0,level:2,x:93.3,z:clamp(offset,-8.2,8.2),ramp:null,
    phase:'ready',side:-1,door:1,elapsed:0,distance:0,speed:0,inside:false,limit:false,notice:'',hold:0}
+ if(aboard){
+   // 徒歩案内で乗る1号車の同じ扉。夢洲の停車位置から通常の戸閉め予告を始める。
+   Object.assign(s,{level:0,x:nearest(40),z:s.side*track,inside:true,direct:true,fast:false})
+   action(s)
+ }
+ return s
 }
 const say=(s,t)=>{s.notice=t;s.hold=3}
-const aisleEdge=5.5
-export const inDoorway=s=>s.level===0&&!s.ramp&&s.z*s.side>=4.60&&s.z*s.side<aisleEdge
+const platformEdge=4.61,aisleEdge=5.5
+export const inDoorway=s=>s.level===0&&!s.ramp&&s.z*s.side>platformEdge&&s.z*s.side<aisleEdge
+export const canSkip=s=>(s.direct||s.fast)&&s.inside&&!inDoorway(s)&&
+ (s.phase==='warn'||s.phase==='closing'||s.phase==='locked'||s.phase==='run'&&s.elapsed<duration-10)
 export function action(s){
- if(s.phase==='run'){s.elapsed=Math.max(s.elapsed,duration-10);return}
+ if(canSkip(s)){s.fast=!s.fast;return}
+ // 徒歩で乗車した場合も到着案内とホーム進入を残す。
+ if(s.phase==='run'){
+   if(s.inside&&s.elapsed<duration-10)s.fast=true
+   return
+ }
  if(s.phase==='ready'&&s.inside&&!inDoorway(s)){s.phase='warn';s.elapsed=0;return}
  if(s.phase==='arrived'&&!s.inside&&!inDoorway(s)){s.phase=s.station?'shut':'ready';s.elapsed=0}
 }
@@ -67,13 +113,16 @@ export function advance(s,dt){
  case 'warn':
  case 'shut':
    if(inDoorway(s)||s.inside!==(s.phase==='warn')){
+     s.direct=s.fast=false
      say(s,'扉から離れてください');next(s.phase==='warn'?'ready':'arrived')
    }else if(s.elapsed>=2)next(s.phase==='warn'?'closing':'leaving')
    break
  case 'closing':
  case 'leaving':
-   if(inDoorway(s)){
+   if(inDoorway(s)||s.reopen){
+     s.reopen=false
      // 降車側の列車が再び開いた場合、反対線の出発待ちには切り替えない。
+     s.direct=s.fast=false
      s.arrival=s.phase==='leaving'
      next('opening');say(s,'扉から離れてください');break
    }
@@ -84,9 +133,17 @@ export function advance(s,dt){
    if(s.elapsed>=1)next('run')
    break
  case 'run':{
+   // 発車を見せてから到着放送の直前へ。以降は2倍速でホームへ連続進入し、最後の10秒は等速。
+   // 206.15〜232秒の放送区間は2倍速でも約13秒残す。音声自体の速度は変えない。
+   if(s.fast&&s.elapsed>=4.5){
+     if(s.elapsed<duration-42)s.elapsed=duration-42
+     else if(s.elapsed<duration-10)s.elapsed=Math.min(s.elapsed+dt,duration-10)
+     else s.fast=false
+   }
    const m=motion(s.elapsed)
    s.speed=m.speed;s.distance=m.x
    if(s.elapsed>=duration){
+     s.direct=s.fast=false
      s.station=1-s.station;s.distance=s.speed=0
      // 10月7日の展望で、夢洲進入時にホームが進行左側に見える運用。終端で折り返す。
      s.returned=!s.station;s.returning=false
@@ -126,48 +183,56 @@ export const trainOffset=s=>s.phase==='clear'?-s.side*.45*s.elapsed**2:
  s.phase==='approach'?s.side*.45*(18-s.elapsed)**2:0
 function passage(s,x,z){
  const d=z*s.side
- if(d< -4.61||d>track+1.06)return false
- if(d>4.61&&d<aisleEdge){
-   if(s.door<1||Math.abs(nearest(x)-x)>.39)return false
+ // 夢洲で到着線が入れ替わっても、閉扉側の乗客を戸袋の中へ置かない。
+ if(d< -platformEdge||d>2*track-aisleEdge)return false
+ if(d>platformEdge&&d<aisleEdge){
+   // ホームドアの開口は車両扉より広い。停車側の両方が開き切った区間だけ渡す。
+   if(s.door===1&&(s.phase==='closing'||s.phase==='leaving')&&Math.abs(nearest(x)-x)<=.39)s.reopen=true
+   if(s.door!==1||!['ready','arrived','warn','shut'].includes(s.phase)||Math.abs(nearest(x)-x)>.39)return false
  }
  if(d>=aisleEdge){
    // 車端の優先席は袖仕切りが扉の中心から0.75mにあるので、その手前で止める。
    const seat=Math.abs(x-nearest(x))>.81||Math.abs(x-cars[car(x)])>7.38
    const end=Math.abs(x-cars[car(x)])>8.55
-   if(Math.abs(x)>53.96||Math.abs(d-track)>(end?.32:seat?.49:1.06))return false
+   if(Math.abs(x)>53.96||Math.abs(d-track)>(end?.32:seat?.49:track-aisleEdge))return false
  }
  return true
 }
 function step(s,x,z){
  const {level,station,ramp}=s
  if(ramp){
-   if(Math.abs(z-ramp.z)>ramp.w/2-.24)return false
-   if(ramp.n===60&&(Math.abs(z-1.25)<.23||Math.abs(z-4.81)<.23))return false
+   if(!fits(ramp,z)||ramp.belt&&(x-s.x)*ramp.belt<0)return false
    if(x>=ramp.a||x<=ramp.b){s.level=x>=ramp.a?ramp.from:ramp.to;s.ramp=null}
  }else{
-   for(const r of stairs[station]){
+   for(const r of ways[station]){
      if(level!==r.from&&level!==r.to)continue
-     if(x>r.b&&x<r.a&&Math.abs(z-r.z)<r.w/2+.24){
-       if(r.n===60&&(Math.abs(z-1.25)<.23||Math.abs(z-4.81)<.23))return false
-       if(Math.abs(z-r.z)>r.w/2-.24||(r.from===level?s.x<r.a:s.x>r.b))return false
+     // ホームでは階段の上端の下に壁、改札階では下端の上にガラス柵がある。
+     if(!station&&r===stairs[0][1]&&Math.abs(z)<r.w/2+.24&&
+        (level===0&&x>=r.a&&x<r.a+.24||level===1&&x<=r.b&&x>r.b-.24))return false
+     if(x>r.b&&x<r.a&&fits(r,z)){
+       if(r.from===level?s.x<r.a:s.x>r.b)return false
+       if(r.belt&&(x-s.x)*r.belt<=0)return false
        s.ramp=r;break
      }
+     if(!r.belt&&x>r.b&&x<r.a&&Math.abs(z-r.z)<r.w/2+.24)return false
    }
    if(!s.ramp){
-     if(level<2&&banks[station].some(r=>x>r.b-.19&&x<r.a+.19&&Math.abs(z)<r.w/2+.19))return false
+     // 夢洲の乗り口だけを開け、反対階の壁とガラス柵には従来の余裕を残す。
+     if(level<2&&banks[station].some(r=>x>r.b-(station||level ? .19 : 0)&&
+        x<r.a+(station||!level ? .19 : 0)&&Math.abs(z)<r.w/2+.19))return false
      if(!level){
        if(Math.abs(x)>(station?60:78)||!passage(s,x,z))return false
        if(Math.abs(Math.abs(z)-2.36)<.46&&posts.some(p=>Math.hypot(x-p,Math.abs(z)-2.36)<.46))return false
        if(station&&Math.abs(z)<.48&&[-40,-24,24].some(p=>Math.hypot(x-p,z)<.48))return false
      }else if(!station){
        if(level===2){
-         if(x<91.714||Math.abs(z)>8.2)return false
+         if(x<stairs[0][0].a||Math.abs(z)>8.2)return false
          if(x>=94.6)s.exit=true
        }else{
-         if(x< -74||x>95||Math.abs(z)>8.2)return false
+         if(x< -74||x>stairs[0][0].b||Math.abs(z)>8.2)return false
          if(Math.abs(Math.abs(z)-5.8)<.56&&x<68&&Math.abs(x+71-9*Math.round((x+71)/9))<.56)return false
-         if(x>69.7&&x<92&&z< -2)return false
-         if(Math.abs(x-62)<1.02&&Math.abs(z-1.02*Math.round(z/1.02))>.31)return false
+         // 改札の両端は機器の外側。16台の間にある開いた15通路を使う。
+         if(Math.abs(x-62)<1.02&&(Math.abs(z)>7*1.02+.31||Math.abs(z-1.02*Math.round(z/1.02))>.31))return false
        }
      }else{
        if(level===1&&Math.abs(Math.abs(z)-3.6)<.48&&Math.abs(x+53-6*Math.round((x+53)/6))<.48)return false

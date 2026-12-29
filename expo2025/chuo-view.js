@@ -7,7 +7,7 @@ import {guide} from './chuo-guide.js'
 import {rails} from './chuo-platform.js'
 import {station} from './chuo-stations.js'
 import {series400} from './chuo-series400.js'
-import {trip,move,advance,action,alignment,nearest,stations,car,duration,track,inDoorway,trainOffset,distance,floorY,clamp} from './chuo-trip.js'
+import {trip,move,advance,action,alignment,nearest,stations,stairs,car,duration,track,inDoorway,canSkip,trainOffset,distance,floorY,clamp} from './chuo-trip.js'
 
 // 51mを1単位とする隧道の断面。灯りは17mごとに片側へ並ぶ。
 const SPAN=51,START=79
@@ -57,12 +57,18 @@ function surroundings(w){
 function prompt(s){
  const target=stations[1-s.station]
  if(s.hold>0)return s.notice
+ if(s.ramp?.belt)return s.ramp.belt>0?'エスカレーター　上り':'エスカレーター　下り'
  const offer=guide(s)
  if(offer)return offer.label
  if(s.ramp)return s.station?'階段　改札 ↑ · 中央線 ↓':'階段　出口 ↑ · 中央線 ↓'
  if(s.station&&s.level)return s.level===2?'改札手前まで　戻るには階段へ':'ニュートラム階　改札 ↑ · 中央線 ↓'
  if(!s.station&&s.level)return s.level===2?'大階段から中央線へ':'南改札　中央線 ↓ · 出口 1 ↑'
  if(inDoorway(s))return '扉から離れてください'
+ if(canSkip(s)){
+   if(s.fast)return s.phase==='run'&&s.elapsed>=duration-42?'ここから通常走行':'早送りを取り消す'
+   return s.phase==='run'?target+'へ早送り　'+Math.ceil(duration-s.elapsed)+' 秒':'出発後に早送り'
+ }
+ if(s.phase==='run'&&(s.direct||s.elapsed>=duration-10))return 'まもなく'+target
  if(s.phase==='run')return target+' 到着前へ　'+Math.ceil(duration-s.elapsed)+' 秒'
  if(s.phase==='warn'||s.phase==='shut')return '扉が閉まります'
  if(['closing','leaving','locked'].includes(s.phase))return '閉扉中'
@@ -74,7 +80,7 @@ function prompt(s){
  return (s.station?'2':'1')+'番線　'+target+'方面　'+(Math.abs(d)<.395?'乗車口':('扉まで '+Math.abs(d).toFixed(1)+' m'))
 }
 // 駅・車両・隧道を順に作る。区切りごとに画面へ制御を返せ、途中でやめた時は作りかけを解放する。
-function* assemble(offset,caption,clips,samples){
+function* assemble(state,caption,clips,samples){
  const w=workshop()
  let whole=false
  try{
@@ -84,12 +90,12 @@ function* assemble(offset,caption,clips,samples){
    yield
    const tubes=surroundings(w)
    whole=true
-   return run(w,line,train,tubes,offset,caption,clips,samples)
+   return run(w,line,train,tubes,state,caption,clips,samples)
  }finally{if(!whole)w.dispose()}
 }
-export const createRide=(offset,caption,clips=null,samples=0)=>complete(assemble(offset,caption,clips,samples))
-export async function prepareRide(offset,caption,clips=null,samples=0,alive=()=>true,signal){
- const steps=assemble(offset,caption,clips,samples),page=signal&&globalThis.document
+export const createRide=(offset,caption,clips=null,samples=0,aboard=false)=>complete(assemble(trip(offset,aboard),caption,clips,samples))
+export async function prepareRide(offset,caption,clips=null,samples=0,alive=()=>true,signal,aboard=false){
+ const steps=assemble(trip(offset,aboard),caption,clips,samples),page=signal&&globalThis.document
  // 次のタイマーを待たず、閉じた時点で組みかけの駅・車両を解放する。
  let timer,wake
  function cancel(){
@@ -115,26 +121,28 @@ export async function prepareRide(offset,caption,clips=null,samples=0,alive=()=>
    }
  }finally{signal?.removeEventListener('abort',cancel)}
 }
-function run(w,line,train,tubes,offset,caption,clips,samples){
- const {scene,camera,shared}=w,s=trip(offset),light=interiorLight(samples),mirror=sideGlass(w.mirror)
+function run(w,line,train,tubes,s,caption,clips,samples){
+ const {scene,camera,shared}=w,light=interiorLight(samples),mirror=sideGlass(w.mirror)
  const outside=w.area('車外'),room=w.area('車内'),panes=w.area('窓')
  const pa=onboardAudio(s,caption,clips)
  let clock=0,sceneHour=12,steps=[],walking=false,blocked=0
  function stop(){goal=null;steps=[];walking=false;blocked=0}
  function act(){
    if(walking){stop();return}
+   if(s.ramp?.belt)return
    const offer=guide(s)
    stop()
    if(!offer){
-     if(clips&&s.station===1&&s.phase==='run'&&s.elapsed<duration-44)s.elapsed=duration-44
-     else action(s)
+     action(s)
      return
    }
    steps=offer.path;walking=true;s.hold=0
  }
  let yaw=-Math.PI/2,pitch=-.23,fov=67,walk=0,goal=null,eye=floorY(s)
+ // 車内開始では開いた右扉とホームを少し進行方向へ向いて見る。
+ if(s.direct){yaw=Math.PI-.22;pitch=-.08}
  // 案内からの乗車で一度だけ、停車直前に降り口へ向ける。見回しと自分での歩行を優先する。
- let guideDoor=false,turn=null
+ let guideDoor=!!s.direct,turn=null
  function freeLook(){guideDoor=false;turn=null}
  function approach(dt){
    if(!s.inside){freeLook();return}
@@ -214,6 +222,8 @@ function run(w,line,train,tubes,offset,caption,clips,samples){
        pitch+=u*((s.ramp?Math.sign(a)*(s.station?-.34:.34):-.12)-pitch)
      }
    }
+   // 動く踏段は入力を離しても進む。描画と同じ0.8秒で1段。横には乗り移れない。
+   if(s.ramp?.belt)move(s,s.ramp.belt*.304*seconds/.8,0)
    if(a||b){
      const m=step/Math.max(goal ? .01 : 1,Math.hypot(a,b))
      const boarding=walking&&!s.inside
@@ -252,7 +262,11 @@ function run(w,line,train,tubes,offset,caption,clips,samples){
    clean(()=>mirror.dispose())
    clean(()=>w.dispose())
  },state:s,scene,camera,zoom:d=>{if(d)freeLook();fov=clamp(fov*Math.exp(d),35,83)},
-   act,stop,
+   act,stop,entryX:stairs[0][0].a,
+   enterOnFoot(distance,bearing,tilt){
+     s.x=stairs[0][0].a+distance
+     yaw=bearing;pitch=clamp(tilt,-1.4,1.38)
+   },
    // 初めて見せる前に、最初の位置へ置いてからプログラムだけを用意しておく。
    // 閉じた後も待機中の Promise が乗車用オブジェクトを保持しないよう、準備の結果を直接返す。
    warm(renderer,aspect,hour=12){lens(aspect,hour);tick(0,0,0,0);return light.warm(renderer,scene,camera)}}

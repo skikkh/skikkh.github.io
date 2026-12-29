@@ -938,7 +938,15 @@ export function nepalVisit(meshes,light,mobile,ring){
   }
   const old=obj.material
   obj.material=mat
-  const reset=()=>{obj.material=old;mat.removeEventListener('dispose',reset)}
+  // 外装130の残壁は次の来訪でも使う。外した壁には返却済みの材質を戻さない。
+  let owner=obj
+  while(owner.parent&&owner.parent!==base)owner=owner.parent
+  const reset=()=>{
+   mat.removeEventListener('dispose',reset)
+   if(obj.material!==mat)return
+   if(owner.parent===base)obj.material=old
+   else if(!owner.parent)obj.material=null
+  }
   mat.addEventListener('dispose',reset)
  }
  // 既存の前面の高さ2.503・3.592・3.921mで奥行き.404・.746・.849m。

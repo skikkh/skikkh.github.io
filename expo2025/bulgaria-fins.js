@@ -1,3 +1,4 @@
+import {thinParts} from './thin-parts.js'
 // ブルガリア館。正面の細材だけを投影幅に応じて覆う。窓・扉・横架材と共通の描画はそのまま。
 import * as T from './lib/three.module.min.js'
 export function bulgariaFins(meshes,light){
@@ -47,21 +48,8 @@ export function bulgariaFins(meshes,light){
  const mat=light.material(0,base.material.uniforms.tex.value,undefined,false,true,77)
  const anchor='gl_Position=projectionMatrix*viewMatrix*world;'
  if(!mat.vertexShader.includes(anchor)||!mat.fragmentShader.includes('gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);'))return
- mat.uniforms.rimScale={value:0}
- mat.vertexShader='attribute vec2 rimOffset;uniform float rimScale;varying float coverage;\n'+mat.vertexShader.replace(anchor,`
-  vec4 eye=viewMatrix*world;
-  float ratio=clamp(-eye.z*rimScale,1.,4.);
-  coverage=1./ratio;
-  world.xz+=rimOffset*(ratio-1.);
-  gl_Position=projectionMatrix*viewMatrix*world;`)
- mat.fragmentShader='varying float coverage;\n'+mat.fragmentShader.replace('gl_FragColor=vec4(clamp(haze(result,P),0.,16.),1.);','gl_FragColor=vec4(clamp(haze(result,P),0.,16.),coverage);')
- mat.transparent=true;mat.depthWrite=false;mat.side=T.FrontSide
- const m=new T.Mesh(geom,mat),viewport=new T.Vector4()
+ const m=new T.Mesh(geom,thinParts(mat,'fin'))
  m.name=name;m.userData.group=77;m.position.copy(base.position)
- m.onBeforeRender=(renderer,_scene,camera)=>{
-  renderer.getCurrentViewport(viewport)
-  mat.uniforms.rimScale.value=2*1.35/(Math.max(1,viewport.w)*camera.projectionMatrix.elements[5]*.015)
- }
  // 窓の処理が終わった後で抽出する。元の索引から全側面を除き、三角形数を増やさない。
  const keep=new ix.constructor(ix.length-idx.length)
  let k=0,a=0

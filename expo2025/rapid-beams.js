@@ -131,7 +131,31 @@ void main(){
   endAndCore=vec4(section.zw,extension);
   gl_Position=projectionMatrix*vec4(eye,1.);
 }`
+// 視線に最も近い光軸の断面を、手前から実際に通る幅の中心へ寄せる。
+// 軸に平行なら目の前に残る区間の中央。横向きのときは最近点をそのまま使う。
+export const beamSection=`
+vec2 beamSection(vec3 b,vec3 a,vec3 ray,float c,float len,vec2 radii,float pixel,float limit){
+  vec3 n=cross(a,ray);
+  float s2=dot(n,n),q=max(s2,1.e-10);
+  float eyeAt=clamp(-dot(b,a),0.,len);
+  float lo=c>0.?eyeAt:0.,hi=c>0.?len:eyeAt;
+  float h=clamp(-dot(cross(b,ray),n)/q,lo,hi);
+  float width=max(mix(radii.x,radii.y,h/len),-pixel*(b.z+h*a.z));
+  float reach=abs(c)*width*inversesqrt(q);
+  // 目から軸までの距離で視線と光軸が半径以上離れるときは、実測した端の減衰を保つ。
+  vec3 offset=b+eyeAt*a;
+  float overlap=1.-smoothstep(0.,width*width,s2*dot(offset,offset));
+  h+=.5*overlap*(min(reach,hi-h)-min(reach,h-lo));
+  // 軸の延長から見ると射出口が遠くても奥の広い断面が重なる。
+  h=mix(.5*(lo+hi),h,smoothstep(.000001,limit,s2));
+  return vec2(h,s2);
+}
+// 近クリップ面を横切るときだけ出口面の寄与を下げる。接写と通常の両方で手前の距離の2倍まで。
+float exitWeight(){
+  return smoothstep(0.,.5,gl_FragCoord.z);
+}`
 const fragmentShader=`
+${beamSection}
 #ifdef MEASURED
 varying vec4 odd;
 #endif
@@ -140,18 +164,16 @@ varying vec4 sizes,profile;
 varying vec4 endAndCore;
 void main(){
   vec3 ray=normalize(eye);
-  float c=dot(ray,direction);
-  vec3 normal=direction-c*ray;
-  float s2=dot(normal,normal);
-  float h=mix(.5*sizes.z,clamp(-dot(base,normal)/max(.000001,s2),0.,sizes.z),smoothstep(.000001,.0001,s2));
+  float c=clamp(dot(ray,direction),-1.,1.);
+  vec2 slice=beamSection(base,direction,ray,c,sizes.z,sizes.xy,sizes.w*.43,.0001);
+  float h=slice.x,s2=slice.y;
   vec3 p=base+h*direction;
   float depth=dot(p,ray);
-  if(depth<=0.)discard;
   float u=h/(sizes.z*endAndCore.z);
   float w=mix(sizes.x,sizes.y,min(1.35,u));
   float pixel=sizes.w*max(0.,-p.z)*.43;
   float sigma=sqrt(w*w+pixel*pixel);
-  vec3 e=p-depth*ray;
+  vec3 e=p-max(depth,0.)*ray;
   float r=dot(e,e)/(sigma*sigma);
   // 中心の半値径と外周の霧を分ける。幅が画素未満になった芯を霧で置き換えない。
   float fine=1.-smoothstep(.12,.29,w);
@@ -176,17 +198,18 @@ void main(){
   // 空を背景に背面から確認できた区間だけ、正面の有効長の先へつなぐ。
   brightness=mix(brightness,max(0.,endAndCore.w),smoothstep(.88,1.06,u));
 #endif
-  float visibility=smoothstep(0.,.42,h)*(1.-smoothstep(.94,1.,h/sizes.z));
+  float visibility=smoothstep(-sigma,sigma,depth)*smoothstep(0.,.42,h)*(1.-smoothstep(.94,1.,h/sizes.z));
   float scatter=mix(1.,.12,smoothstep(.1,.7,c))*min(2.8,inversesqrt(max(.0001,s2)));
 #ifndef MEASURED
   // 黄は光軸に近い視線のときだけ手前の霧が長く重なる。正面から見た別の軸には掛けない。
   if(endAndCore.w<0.)scatter*=1.-endAndCore.w*2.53*smoothstep(.979,.999,-c)*smoothstep(.15,.48,u);
 #endif
   // 白・金の射出口は同じ筒の中で一度だけ。黄の24灯には既存の点光を使う。
-  vec3 radial=base-ray*dot(base,ray);
+  float lamp=dot(base,ray);
+  vec3 radial=base-ray*lamp;
   float d2=dot(radial,radial)/(.0144+pixel*pixel);
-  float light=endAndCore.y*(exp(-.693*d2)+.045*exp(-.15*d2));
-  gl_FragColor=vec4(energy*density*brightness*visibility*scatter+light,1.);
+  float light=endAndCore.y*smoothstep(0.,.12,lamp)*(exp(-.693*d2)+.045*exp(-.15*d2));
+  gl_FragColor=vec4((energy*density*brightness*visibility*scatter+light)*exitWeight(),1.);
 }`
 export function beamVolume(group,pixelHeight,mobile,capacity,measured=false){
   const geo=new T.InstancedBufferGeometry(),v=[],sides=mobile?6:10

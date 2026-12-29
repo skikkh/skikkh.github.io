@@ -2,7 +2,7 @@
 // 位置を動かすときは taxi-access.js の区画と bus-terminal.js のD列を基準にする。
 import * as T from './lib/three.module.min.js'
 import {standFront} from './taxi-stand-front.js'
-import {signShop} from './taxi-stand-signs.js'
+import {signShop,secondSigns229} from './taxi-stand-signs.js'
 import {batch} from './scenery.js'
 import {incandescent} from './fixtures.js'
 
@@ -117,21 +117,62 @@ function firstLine(K,cones,sign){
 
 }
 // 第2の南行車が左から降ろす側。上の角を曲げた黄色鋼管、短辺の独立した基礎。
-function hoop(K,x,z,len){
+// 第2専用。半径を保った曲げ部分と直線部を同じ周上でつなぐ。
+// 上面と縦材の境に二重の小口を残さない。上下の接続位置は元の鋼管に合わせる。
+function secondRail229(K,light){
+ const p=[],ix=[],n=10,points=[]
+ // 歩行誘導帯の6 mm目地は上面以外が埋まるため、近景でだけ同じ高さに一枚で張る。
+ const seams=batch(K.S.near,light.material(10,null,[1,1,1]),new T.PlaneGeometry().rotateX(-half))
+ function joint(v){
+  const a=K.point(-139.47,v)
+  seams(a.x,.022,a.z,.29,1,.006,0x9d8450,K.angle)
+ }
+ function arch(x,z,t,r){
+  points.push(K.point(x,z))
+  // 第2の同寸法15基は曲げ・脚の頂点列を共有する。
+  if(points.length>1)return
+  const b=0,side=t-r
+  function ring(v,h,dy,dz){
+   for(let k=0;k<n;k++){
+    const a=k*2*Math.PI/n,u=Math.cos(a)*.0295,l=Math.sin(a)*.0295
+    p.push(u,h+l*dz,v-l*dy)
+   }
+  }
+  ring(-t,.038,1,0)
+  for(const s of [-1,1])for(let i=0;i<=7;i++){
+   const a=(s<0?i:7-i)*Math.PI/14,c=Math.cos(a),d=Math.sin(a)
+   ring(s*(side+r*c),.649+r*d,-s*c,d)
+  }
+  ring(t,.038,-1,0)
+  for(let i=b;i<p.length/3-n;i+=n)for(let j=0;j<n;j++){
+   const a=i+j,d=i+(j+1)%n
+   ix.push(a,d,a+n,d,d+n,a+n)
+  }
+ }
+ function finish(){
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(p,3))
+  g.setIndex(ix);g.computeVertexNormals()
+  const t=g.attributes.normal.array,h=new Int8Array(t.length)
+  for(let j=0;j<h.length;j++)h[j]=Math.round(127*t[j])
+  g.setAttribute('normal',new T.Int8BufferAttribute(h,3,true))
+  const rail=batch(K.S.plot,light.material(10,null,[1,1,1]),g)
+  for(const q of points)rail(q.x,0,q.z,1,1,1,yellow,K.angle)
+  rail.add().name='タクシー第2・黄鋼管の曲げと脚'
+  seams.add().name='タクシー第2・誘導帯目地'
+ }
+ return {arch,joint,finish}
+}
+function hoop(K,x,z,len,rail){
  const {rod,box,block}=K
  const r=.173,t=len/2
  for(const sign of [-1,1]){
    const a=z+sign*t
    box(x,a,.021,.238,.246,.034,0xc4c4bf)
-   rod(x,a,.038,x,a,.649,.059,yellow)
    K.pole(x,a,.052,.083,.083,.041,0xc49937)
    K.shadow(x,a,.238,.24,0,.016,.44,.106)
-   for(let j=0;j<5;j++){
-     const p=i=>[x,z+sign*(t-r+r*Math.cos(i*Math.PI/10)),.649+r*Math.sin(i*Math.PI/10)]
-     rod(...p(j),...p(j+1),.059,yellow)
-   }
  }
- rod(x,z-t+r,.822,x,z+t-r,.822,.059,yellow)
+ rail.arch(x,z,t,r)
  rod(x,z-t,.328,x,z+t,.328,.04,yellow)
  block(x,z-t,x,z+t,.047)
 }
@@ -141,7 +182,8 @@ function blackRail(K,x,z){
    K.box(x,v,.026,.152,.15,.038,steel)
    K.pole(x,v,.473,.073,.073,.875,dark)
    K.pole(x,v,.933,.081,.081,.055,0xd4ad5e)
-   K.pole(x,v,.976,.058,.058,.032,0xc9a658)
+   const cap=K.point(x,v,.964)
+   K.S.top(cap.x,cap.y,cap.z,.077,.071,.077,0xc9a658)
    K.pole(x,v,.898,.077,.077,.018,0xd6d5ca)
    for(const h of [.241,.536,.821])K.fine(x,v,h,.084,.102,.063,0x302c2a)
    for(const t of [-1,1])K.fine(x+t*.054,v,.052,.022,.022,.02,steel)
@@ -177,16 +219,17 @@ export function taxiStand(section,light,cones,use='通常'){
  })
  for(let j=0;j<3;j++)section('タクシー第2・乗降区画 '+(j+1),S=>{
    const K=kit(S,second,a2,light)
+   const rail=secondRail229(K,light),numbers=secondSigns229(light,S.near)
    if(j===1)apron(K,light,true)
    for(let i=j*3;i<j*3+3;i++){
      const z=525+i*24
-     secondGround(K,z,i)
-     for(const t of [-8,-4,0,4,8])hoop(K,-132.82,z+t,2.33)
+     secondGround(K,z,i,rail)
+     for(const t of [-8,-4,0,4,8])hoop(K,-132.82,z+t,2.33,rail)
      for(const t of [-5,5])blackRail(K,-146.1,z+22+t)
-     numberPlate(K,sign,-132.82,z,-1,1+i)
-     numberPlate(K,sign,-146.1,z+24,1,18-i)
+     numberPlate(K,numbers.add,-132.82,z,-1,1+i)
+     numberPlate(K,numbers.add,-146.1,z+24,1,18-i)
    }
-   K.finish()
+   rail.finish();numbers.finish();K.finish()
  })
  section('タクシー第2・乗車ゾーン図と誘導帯',S=>secondWalk(kit(S,second,a2,light),sign))
  section('タクシー第2・アプリ配車待ち',S=>{
@@ -257,14 +300,14 @@ function canopy(S,light,sign){
  K.finish()
 }
 // 第2はバス白線の外側。鋼管の黒柵側にも平行な枠を残す。
-function secondGround(K,z,i){
+function secondGround(K,z,i,rail){
  const {box,fine,pole,rod,lamp,block}=K
  const east=z+22
  box(-146.38,east,.014,.109,24,.009,white)
- for(const t of [-12,-6,0,6])box(-147.79,east+t,.014,2.71,.101,.009,white)
+ // 黒柵の車道側は第2の斜め枠に合わせる。6m刻みの仮の短辺は重ねない。
  box(-139.47,z,.014,.294,24,.013,0xd6b567)
  for(const t of [-1.5,-.5,.5,1.5])fine(-139.47+t*.066,z,.024,.021,24,.007,0xead095)
- for(let j=0;j<80;j++)fine(-139.47,z-11.997+.3*j,.021,.29,.006,.002,0x9d8450)
+ for(let j=0;j<80;j++)rail.joint(z-11.997+.3*j)
  if(i===8){
    box(-139.47,z+23,.014,.294,22,.013,0xd6b567)
    for(const t of [-1.5,-.5,.5,1.5])fine(-139.47+t*.066,z+23,.024,.021,22,.007,0xead095)
@@ -276,6 +319,8 @@ function secondGround(K,z,i){
  for(const dir of [-1,1]){
    rod(x,v,6.94,x+dir*.561,v,7.188,.063,steel)
    box(x+dir*.61,v,7.19,.602,.283,.131,0x899398)
+   fine(x+dir*.61,v,7.27,.483,.238,.044,0xa6acab)
+   fine(x+dir*.314,v,7.19,.132,.164,.091,0x676c6d)
    lamp(x+dir*.65,v,7.116,.499,.222,.026,white)
  }
  block(x,v,x,v,.15)
@@ -308,8 +353,16 @@ function board(K,sign,x,z,turn,key,narrow=false){
    box(K.fine,0,.136,y,w*.258,.006,.021,0x4a4d50)
  }
  K.shadow(x,z,w,.517,turn,base,.48,.23)
- const l=at(-w*.5,0),r=at(w*.5,0)
- K.block(l[0],l[1],r[0],r[1],.293)
+ // 第2の案内板は幅方向に脚の奥行を二重に加えない。足の外端までを前後と中央の3本で覆う。
+ if(key==='位置'||key==='案内'){
+   for(const v of [-.274,.006,.286]){
+     const l=at(-w*.5-.012,v),r=at(w*.5+.012,v)
+     K.block(l[0],l[1],r[0],r[1],.047)
+   }
+ }else{
+   const l=at(-w*.5,0),r=at(w*.5,0)
+   K.block(l[0],l[1],r[0],r[1],.293)
+ }
 }
 function numberPlate(K,sign,x,z,d,n){
  const y=.562
@@ -326,7 +379,8 @@ function secondWalk(K,sign){
  const x=-139.47
  K.box(x,474.05,.014,.294,77.8,.013,0xd6b567)
  for(const t of [-1.5,-.5,.5,1.5])K.fine(x+t*.066,474.05,.024,.021,77.8,.007,0xead095)
- board(K,sign,-136.72,511.52,Math.PI,'位置')
+ // 立て看板の右脚をDの黄線の外に納める。待機帯の真ん中の位置と方向は変えない。
+ board(K,sign,-136.82,511.52,Math.PI,'位置')
  board(K,sign,-199.76,435.99,-half,'案内')
 }
 

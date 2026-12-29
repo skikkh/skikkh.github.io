@@ -2,8 +2,8 @@
 // 平面は公募図17・19頁の区画、公式発表の店内俯瞰図を区画の四隅で透視から戻した位置。
 // 色・商品の並び・掲示は会期中の店内写真。読めない札は図形だけで、値段や品名を補わない。
 import {fill,words,shape,dot,curve,latin,shelfGoods,shell,matAt,umbrellas,basketStack,screen} from './convenience-kit.js?v=171a'
-import {cuts,front,ribWall,entry,upstairs,outside} from './convenience-water-shell.js?v=191a'
-import {waterCells} from './convenience-water-print.js?v=191a'
+import {cuts,front,ribWall,entry,upstairs,outside} from './convenience-water-shell.js?v=230a'
+import {waterCells} from './convenience-water-print.js?v=230a'
 import {ready,plate} from './convenience-water-art.js?v=191a'
 const green='#0b8f5c',orange='#f08a2c',red='#d8283c',ink='#23262a',PI=Math.PI
 export const lamp=id=>id==='W'?[1.02,.965,.86]:[1.04,.975,.86]
