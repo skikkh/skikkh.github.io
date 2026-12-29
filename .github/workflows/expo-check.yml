@@ -1,25 +1,28 @@
-name: 万博3D 公開版の軽量Chrome操作確認
+name: 万博3D 第228回 候補の表示と復帰
 on:
   push:
-    branches: [expo-qa-cloud]
+    branches: [expo-qa-preview]
     paths: ['.github/workflows/expo-check.yml']
 permissions: {}
 concurrency:
-  group: expo-qa-cloud
+  group: expo-qa-preview
   cancel-in-progress: false
 jobs:
   visit:
     runs-on: ubuntu-latest
-    timeout-minutes: 13
+    timeout-minutes: 16
     strategy:
+      max-parallel: 8
       fail-fast: false
       matrix:
-        device: [phone, pc]
+        device: [tree-full-phone, tree-lite-pc, to-lite-phone, forest-lite-phone, shutter-lite-phone, stage-lite-phone, stage-lite-pc, sky-lite-phone]
     env:
       VIEW: ${{ matrix.device }}
-      EDITION: '227'
+      EDITION: '228'
+      REVISION: '3864dac70b334b464b338dd8420e80ae6fa9947e'
+      PINS: '{"idle-programs.js":"407f1d64dec85653d4df82c3b8fc5ee8638c8fc3704e3a2c7b09a5b6401e46b6","world.js":"7dc8d54ee2fecea0b5038e710897ac80590ae9fc0b99955a6e34831e9e936ac8","resources.js":"1769f8061c0197fa5e1de001137c1501d04584081b2bf28f237c99239fe0fe28","photo-shutter-render.js":"98ae1daecc89d9be3d7873484a61b57539b2c626bb7b8e969f3d00532605bb36","release.json":"b0b3c651fa74279e61617f0a95b0f2d22f7b660c710910f97f773df6146c4767","visit.min.js":"1aa872c8a829db6fb53ea5aec27987a0daf60000c2c585a59b8233139ee3410d","index.html":"c7d4e4b703cfcb28f2e83baf00151721420e7ab87b26b533741bd60a9637f4cd","tour-81f663b4d536f3.js":"81f663b4d536f384191eca4861576531ee5944cd997ca844c745e100ac71c49d","scene-120e8eca0fdaae.dat":"120e8eca0fdaae06332e8bd7d5b73922bc1b9bd1c0625f6a641edf0701ca45f8"}'
     steps:
-      - name: 軽量3Dで空飛ぶクルマの乗り場へ直行して往復
+      - name: 公開前に指定した端末から切替と会場の復帰を検査
         shell: bash
         run: |
           set -euo pipefail
@@ -29,227 +32,158 @@ jobs:
           mkdir -p node_modules/playwright-core
           tar -xzf browser.tgz --strip-components=1 -C node_modules/playwright-core
           node <<'JS'
-          const {chromium}=require('playwright-core')
-          const {createHash}=require('node:crypto')
-          const assert=require('node:assert/strict')
-          const base='https://skikkh.github.io/expo2025/'
-          const hash=b=>createHash('sha256').update(b).digest('hex')
-          async function main(){
-           const mobile=process.env.VIEW==='phone'
-           const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
-           try {
-            const page=await browser.newPage({viewport:mobile?{width:390,height:844}:{width:1152,height:648},hasTouch:mobile,isMobile:mobile,deviceScaleFactor:0.5,locale:'ja-JP'})
-            const errs=[],bad=[]
-            let docs=0
-            page.on('pageerror',e=>console.error('例外',errs.push(e.message.slice(0,120)),errs.at(-1)))
-            page.on('response',r=>{if(r.url().startsWith(base)&&r.status()>=400){bad.push([new URL(r.url()).pathname,r.status()]);console.log('応答エラー',bad.at(-1))}})
-            page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())docs++})
-            const res=await page.goto(base+'?lite=1&gl=1&venue=VTOL&hour=12',{waitUntil:'domcontentloaded',timeout:90000})
-            assert.equal(res.status(),200)
-            const origin=await page.evaluate(()=>performance.timeOrigin)
-          const ed=await page.locator('meta[name="expo-edition"]').getAttribute('content')
-            const version=await page.request.get(base+'release.json')
-            assert.equal((await version.json()).edition,Number(ed))
-            console.log('直行入口',ed,hash(await res.body()))
-            assert.equal(ed,process.env.EDITION)
-            page.on('crash',()=>console.error('Chrome crashed'))
-            await page.waitForFunction(()=>document.body.matches('.failed,:not(.loading)')&&document.querySelector('#scene'),null,{timeout:300000,polling:700})
-            const info=()=>page.evaluate(()=>[document.body.className,document.querySelector('#title')?.textContent,document.querySelector('#scene').width,document.querySelector('#scene').height,document.querySelector('#vtolBoard')?.hidden])
-            console.log('軽量3D',await info())
-            assert.equal(await page.locator('body.failed').count(),0)
-            const board=page.locator('#vtolBoard')
-            await board.waitFor({state:'visible',timeout:120000})
-            assert((await page.locator('#title').textContent({timeout:60000})).includes('空飛ぶ'))
-            console.log('搭乗案内',await info())
-            await page.keyboard.down('s')
-            try{await board.waitFor({state:'hidden',timeout:95000})}finally{await page.keyboard.up('s')}
-            console.log('乗り場から後退',await info())
-            await page.keyboard.down('w')
-            try{await board.waitFor({state:'visible',timeout:95000})}finally{await page.keyboard.up('w')}
-            console.log('乗り場に復帰',await info())
-            assert.equal(await page.locator('body.failed').count(),0)
-            assert.equal(await page.evaluate(()=>performance.timeOrigin),origin)
-          assert.equal(docs,1)
-            assert.deepEqual(bad,[])
-            assert.deepEqual(errs,[])
-            console.log('検査完了',ed,process.env.VIEW)
-           } finally {await browser.close()}
-          }
-          main().catch(e=>{console.error(e);process.exitCode=1})
-          JS
-  direct:
-    runs-on: ubuntu-latest
-    timeout-minutes: 125
-    strategy:
-      fail-fast: false
-      matrix:
-        device: [phone, pc]
-        batch: [1, 2, 3, 4]
-    env:
-      BATCH: ${{ matrix.batch }}
-      VIEW: ${{ matrix.device }}
-      EDITION: '227'
-    steps:
-      - name: 緑76・オランダ館を含む直行と地図での往復を確認
-        shell: bash
-        run: |
-          set -euo pipefail
-          google-chrome --version
-          curl -fsS --retry 2 --max-time 45 https://registry.npmjs.org/playwright-core/-/playwright-core-1.66.0.tgz -o browser.tgz
-          test "$(openssl dgst -sha512 -binary browser.tgz | openssl base64 -A)" = 'VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA=='
-          mkdir -p node_modules/playwright-core
-          tar -xzf browser.tgz --strip-components=1 -C node_modules/playwright-core
-          node <<'JS'
-          // 公開用の軽量Chromeで、緑76とオランダ館を含む直行リンクを実際に開く。
-          const assert=require('node:assert/strict')
-          const {chromium}=require('playwright-core')
-          const {createHash}=require('node:crypto')
-          const records=[["E03","ntt-denwa","NTTパビリオン",426.355,-173.398,48],["E03","ntt-touch","NTTパビリオン",427.427,-174.841,66],["E03","ntt-screen","NTTパビリオン",418.174,-159.94,76],["L05","l05-01","未来の都市",-713.276,-570.774,62],["W11","w11-robots","EXPOメッセ「WASSE」",-405.9813,-0.7039,60],["W11","w11-north","EXPOメッセ「WASSE」",-372.3295,-20.5301,60],["E07","arch-sm","住友館",429.753,-47.999,69],["E07","path-sm","住友館",427.947,-46.179,68],["E07","light-sm","住友館",402.128,-51.706,69],["E07","stage-sm","住友館",417.5136575,-28.3519534,56],["P12","p12-01","フランス館",213.4302,-16.8443,58.4369],["P12","p12-06","フランス館",163.66004297347916,24.532464538442387,72],["P12","p12-10","フランス館",203.85712410691053,1.5103454276321102,65],["P12","p12-mirror","フランス館",211.1307,-6.0607,60],["W06","w06-04","BLUE OCEAN DOME （ブルーオーシャン・ドーム）",-282.729,-217.527,66],["S14","s14-01","コモンズ-D",-216.66,40.574,62],["S14","s14-04","コモンズ-D",-218.762,17.684,66],["S14","s14-13","コモンズ-D",-217.446,11.114,64],["S14","s14-08","コモンズ-D",-195.702,4.719,64],["S13","entry-nl","オランダ館",-272.9827,64.1256,50],["S13","court-nl","オランダ館",-274.8964,38.9984,75],["S13","sphere-nl","オランダ館",-277.9792,33.4164,85],["P12","p12-05","フランス館",168.19384815844424,12.191864449922225,65],["E07","model-sm","住友館",402.0414615,-22.5373188,64],["B0-7","B0-7","夢洲駅",531.38554,-261.0837,51],["METRO","METRO","中央線　夢洲駅から電車に乗る",542.55578,-274.69485,61],["BUS1","BUS1","第1交通ターミナル",-476.883,-507.1079,55],["BUS2","BUS2","第2交通ターミナル",-209.0403,-547.0201,52],["TAXI1","TAXI1","一般タクシー乗り場",-385.283,-295.226,55],["TAXI2","TAXI2","アプリタクシー乗り場",-193.956,-633.329,55],["CULVERT","CULVERT","二連カルバートの通路",720.157,-240.24,69],["WESTPAV","WESTPAV","西ゲートの路面サイン",-605.49,-261.96,69],["EASTPAV","EASTPAV","東ゲートの路面サイン",536.443,-122.581,67],["E08","E08","電力館 可能性のタマゴたち",394.14,-4.49,49],["IRISHG","IRISHG","アイルランド館前の植栽",279.2,-118.967,65],["PARASOL","PARASOL","日傘と植え込み",-55.61,144.33,63],["WC15","WC15","休憩所2のトイレ",-238.066,-300.933,66],["A15","A15","e Mover リング西ターミナル",-243.5183,-316.4854,61],["W11","W11","EXPOメッセ「WASSE」",-342.6639,-32.5697,52],["WC13","WC13","トイレ3",-353.021,32.767,65],["WC12","WC12","休憩所1のトイレ",-338.32,70.5,66],["P12","P12","フランス館",232,-37,58],["B0-9","B0-9","東ゲート",579.8532,-176.4726,54],["B44-3","B44-3","西ゲート",-571.029,-318.3062,54],["RINGFLAG","RINGFLAG","案内所前の旗と柵",200.07676097545314,-231.33466710102527,77.5524543466126],["JAPANFRONT","JAPANFRONT","日本館 正面の館名と旗",342,32.5,61],["B0-4","B0-4","e Mover 東ゲート北停留所",457.5102,-233.929,59],["B46-5","B46-5","e Mover 東ゲート南停留所",483.3421,57.787,64]]
-          const trips={"ntt-denwa":["W11","WC13","WC12","l05-01","WC15","WESTPAV","B0-7","w11-north","path-sm","p12-06","path-sm","W11","s14-01","s14-04","s14-13","s14-08","p12-05","s14-13","ntt-denwa"],"ntt-touch":["WESTPAV","w06-04","B0-9","BUS1","METRO","TAXI2","w06-04","p12-mirror","IRISHG","p12-mirror","ntt-screen","entry-nl","court-nl","sphere-nl","model-sm","sphere-nl","entry-nl","ntt-touch"]}
-          const labels={"ntt-denwa":"せかいがきこえる伝話","ntt-touch":"いのちふれあう伝話","ntt-screen":"投影","l05-01":"入口の前","w11-robots":"作業ロボット","w11-north":"会場を見渡す","arch-sm":"森への入口","path-sm":"根と小径","light-sm":"木漏れ日","stage-sm":"シアター","p12-01":"踊り場から見る2階の窓","p12-06":"奇跡の庭","p12-10":"退館通路","p12-mirror":"鏡の前の客席","w06-04":"上段の解説壁","s14-01":"西の入口","s14-04":"マリの門とジョリバ川の地図","s14-13":"スーダンの水が流れる立体文字（緑76）","s14-08":"南スーダンの木の門","entry-nl":"正面","court-nl":"中庭","sphere-nl":"球体の中","p12-05":"曲面シアター","model-sm":"模型室"}
-          async function fromMap(page,row){
-           const [venue,view,title,x,z]=row
-           const query=title
-           const click=loc=>loc.click({timeout:45000})
-           await click(page.locator('#map:visible,#radar:visible,#showMap:visible').first())
-           await page.locator('#guide[open] #find').fill(query)
-           const candidates=page.locator('#places [data-venue="'+venue+'"]').filter({hasText:'地上'})
-           const hit=venue==='S14'?candidates.filter({has:page.locator('xpath=./span[text()[1]="コモンズ-D"]')}):candidates
-           assert.equal(await hit.count(),1,query+' '+venue)
-           assert.equal(await hit.locator('span').evaluate(el=>el.firstChild.textContent),title)
-           await click(hit)
-           await page.locator('#guide').waitFor({state:'hidden'})
-           if(view!==venue){
-            const open=page.locator('#usaStops[data-code="'+venue+'"]')
-            if(!await open.isVisible())await click(page.locator('#moreOpen'))
-            await click(open)
-            const stop=page.locator('#usaPlaces[open] [data-usa="'+view+'"]')
-            assert.equal(await stop.count(),1,view)
-            assert.equal(await stop.textContent(),labels[view])
-            await click(stop)
-           }
-           await page.waitForFunction(([title,x,z])=>document.body.classList.contains('failed')||window.__loss||
-            (!document.querySelector('dialog[open]')&&document.body.dataset.mode==='walk'&&
-             document.querySelector('#title')?.textContent===title&&window.__located&&
-             Math.hypot(window.__located[0]-x,window.__located[1]-z)<.075),
-            [title,x,z],{timeout:95000,polling:350})
-           return query
-          }
-
-          const legacy=[["E01","mural","関西パビリオン",317.39779,-209.64238,60.07],["E02","cradle","大阪ヘルスケアパビリオン",349.62551,-152.7686,52],["E02","basin","大阪ヘルスケアパビリオン",310.26685,-184.14647,59.79],["E02","stage-june","大阪ヘルスケアパビリオン",306.618,-173.058,42],["E10","west","日本館",332.52372,66.52642,77.56],["P12","bread-fr","フランス館",217.661005,-14.430961,42],["P12","priority-fr","フランス館",237.590553,-19.510375,25],["P12","statue-fr","フランス館",233.385515,-21.276039,64.735481],["P26","inside-br","ブラジル館",113.61382,80.02085,69],["P27","music","クウェート館",85.834513,83.381532,57],["P27","cafe","クウェート館",94.271181,77.679547,63],["P27","sound-kw","クウェート館",86.767316,81.580011,28],["P27","food-kw","クウェート館",109.781274,28.664778,70],["S12","inside-bg","ブルガリア館",-281.34467,17.641,69],["X02","spray","いのちの未来",4.559733,70.279643,60],["X02","water","いのちの未来",2.50603,37.52491,80]]
-          const fixes={"music":[86.494513,83.381532],"sound-kw":[86.28065398036007,82.0258361660012]}
-          const groups={"1":["ntt-denwa","ntt-screen","w11-robots","arch-sm","light-sm","p12-01","p12-10","w06-04","s14-04","s14-08","court-nl","p12-05","B0-7","BUS1","TAXI1","CULVERT","EASTPAV","IRISHG","WC15","W11","WC12","B0-9","RINGFLAG","B0-4"],"2":["ntt-touch","l05-01","w11-north","path-sm","stage-sm","p12-06","p12-mirror","s14-01","s14-13","entry-nl","sphere-nl","model-sm","METRO","BUS2","TAXI2","WESTPAV","E08","PARASOL","A15","WC13","P12","B44-3","JAPANFRONT","B46-5"],"3":["mural","basin","west","priority-fr","inside-br","cafe","food-kw","spray"],"4":["cradle","stage-june","bread-fr","statue-fr","music","sound-kw","inside-bg","water"]}
-          const shops={}
-          const edition=Number(process.env.EDITION)
-          const phone=process.env.VIEW==='phone'
-          const batch=Number(process.env.BATCH)
-          const origin='https://skikkh.github.io/expo2025/'
-          const viewport=phone?{width:390,height:844}:{width:1152,height:648}
-          const expected=(item,aspect)=>{
-           const [,key,,x,z,fov]=item
-           if(key!=='cradle')return [x,z]
-           const span=aspect*Math.min(Math.tan(48*Math.PI/180),Math.tan(fov*Math.PI/360)*Math.max(1,(1.28/aspect)**.58))
-           const d=Math.min(4.1,Math.max(1.72,1.304/span))
-           return [349.496-.056*d,-154.436+.99843*d]
-          }
-          async function start(){
-           assert.ok([1,2,3,4].includes(batch))
-           assert.equal(edition,227)
-           assert.ok(['phone','pc'].includes(process.env.VIEW))
-           const browser=await chromium.launch({channel:'chrome',headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']})
+          const assert=require('node:assert/strict'),{chromium}=require('playwright-core'),{createHash}=require('node:crypto')
+          const {createServer}=require('node:http'),{once}=require('node:events')
+          const paths=JSON.parse(process.env.PINS)
+          const edition=Number(process.env.EDITION),goal=process.env.VIEW
+          const sha=d=>createHash('sha256').update(d).digest('hex')
+          const storage='https://raw.githubusercontent.com/skikkh/skikkh.github.io/'+process.env.REVISION+'/expo2025/'
+          assert(/^[a-f0-9]{40}$/.test(process.env.REVISION))
+          let n=0,total=0,active=0
+          const pending=[],cache=new Map(),files=new Set(),errors=[]
+          const MIME={js:'application/javascript; charset=utf-8',mjs:'application/javascript; charset=utf-8',html:'text/html; charset=utf-8',css:'text/css; charset=utf-8',json:'application/json',dat:'application/octet-stream',webp:'image/webp',png:'image/png',svg:'image/svg+xml',jpg:'image/jpeg',mp4:'video/mp4',aac:'audio/aac',woff2:'font/woff2',ico:'image/x-icon',m4a:'audio/mp4',mp3:'audio/mpeg'}
+          async function read(p){
+           if(active>=8)await new Promise(resolve=>pending.push(resolve))
+           active++
            try{
-            const ctx=await browser.newContext({viewport,deviceScaleFactor:0.5,isMobile:phone,hasTouch:phone,locale:'ja-JP'})
-            await ctx.addInitScript(()=>{
-             // 読取対象はミニマップの描画座標だけ。ゲーム側の地図、視点、描画条件は変えない。
-             const prototype=CanvasRenderingContext2D.prototype,scale=prototype.scale
-             prototype.scale=function(x,y){
-              if(this.canvas.id==='mini'&&x===y&&x>0){
-               const mat=this.getTransform(),w=this.canvas.clientWidth,h=this.canvas.clientHeight
-               if(Math.abs(x*320-w)<.01&&Math.abs(mat.b)+Math.abs(mat.c)<1e-5&&mat.a>0&&mat.d>0)
-                window.__located=[(w/2-mat.e/mat.a)/x,(h/2-mat.f/mat.d)/x]
-              }
-              return scale.apply(this,arguments)
+            for(let i=0;i<3;i++){
+             let r
+             try{r=await fetch(storage+p,{signal:AbortSignal.timeout(70000),redirect:'error'})}
+             catch(e){if(i===2)throw e;continue}
+             if(!r.ok){
+              if(i<2&&r.status>=500){await new Promise(f=>setTimeout(f,950));continue}
+              throw Error('HTTP '+r.status+' '+p)
              }
-             document.addEventListener('webglcontextlost',e=>{window.__loss=true;window.__when??=Math.round(performance.now());window.__scene=window.__scene||e.target.id==='scene'},true)
-            })
-            const isGuide=batch<=2
-            const todo=isGuide?records.filter((_,i)=>i%2===batch-1):legacy.filter((_,i)=>i%2===batch-3)
-            assert.equal(records.length,48)
-            assert.equal(legacy.length,16)
-            assert.equal(new Set([...records,...legacy].map(r=>r[1])).size,64)
-            assert.equal(todo.length,[24,24,8,8][batch-1])
-            assert.deepEqual(todo.map(r=>r[1]),groups[batch])
-            const seen=new Set(),fail=[],revisited=[]
-            const firstView=todo[0][1]
-            assert.deepEqual(Object.keys(trips),records.slice(0,2).map(r=>r[1]))
-            for(const row of todo){
-             const page=await ctx.newPage()
-             const [venue,view,title]=row
-             const errors=[];let docs=0,active=view
-             page.on('console',m=>{if(/店内を読み込めませんでした|位置がありません/.test(m.text()))errors.push(m.text().slice(0,120))})
-             page.on('pageerror',e=>errors.push(String(e).slice(0,120)))
-             page.on('crash',()=>errors.push('Chrome停止'))
-             page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())docs++})
-             page.on('response',r=>{if(r.url().startsWith(origin)&&r.status()>=400)errors.push(new URL(r.url()).pathname+' '+r.status())})
-             try{
-              const url=origin+'?'+new URLSearchParams({venue,...(view===venue?{}:{view}),hour:phone?'20':'12',gl:'1',lite:'1'})
-              const res=await page.goto(url,{waitUntil:'domcontentloaded',timeout:95000})
-              assert.equal(res.status(),200)
-              assert.equal(res.url(),url)
-              const first=await page.evaluate(()=>performance.timeOrigin)
-              const route=[view,...(isGuide&&view===firstView?trips[view]:[])]
-              for(const [i,key] of route.entries()){
-               active=key
-               const target=i?records.find(r=>r[1]===key):row
-               const [venue,view,title]=target
-               const began=i?await page.evaluate(()=>Math.round(performance.now())):0
-               const query=i?await fromMap(page,target):null
-               await page.waitForFunction(()=>document.body.classList.contains('failed')||!document.body.classList.contains('loading')&&window.__located&&document.body.dataset.mode==='walk'&&document.querySelector('#title')?.textContent,null,{timeout:232000,polling:450})
-               await page.waitForTimeout(1800)
-               const data=await page.evaluate(async()=>{
-                for(let i=0;i<3;i++)await new Promise(requestAnimationFrame)
-                const c=document.getElementById('scene')
-                return {edition:Number(document.querySelector('meta[name="expo-edition"]')?.content),time:performance.timeOrigin,at:window.__located,
-                 name:document.querySelector('#title')?.textContent,aspect:innerWidth/innerHeight,width:innerWidth,height:innerHeight,
-                 failed:document.body.classList.contains('failed'),walk:document.body.dataset.mode==='walk',
-                 loss:!!window.__loss,when:window.__when,scene:window.__scene,drawn:c.width>0&&c.height>0,elapsed:Math.round(performance.now())}
-               })
-               assert.equal(data.edition,edition)
-               assert.equal(data.time,first)
-               assert.equal(data.failed,false,'初期読込失敗 '+JSON.stringify({loss:data.loss,ms:data.elapsed,scene:data.scene,when:data.when}))
-               assert.equal(data.loss,false,'描画の消失 '+JSON.stringify({scene:data.scene,when:data.when,ms:data.elapsed}))
-               assert.ok(data.drawn&&data.walk)
-               assert.equal(data.name.replace(/\s/g,''),title.replace(/\s/g,''))
-               assert.equal(data.width,viewport.width)
-               assert.equal(data.height,viewport.height)
-               assert.equal(data.aspect,viewport.width/viewport.height)
-               const [x0,z0]=expected(target,data.aspect)
-               const [x,z]=fixes[view]||[x0,z0]
-               const delta=Math.hypot(data.at[0]-x,data.at[1]-z)
-               assert.ok(delta<.075,JSON.stringify({venue,view,wanted:[x,z],at:data.at,delta}))
-               const shot=await page.screenshot({type:'jpeg',quality:83,timeout:85000})
-               assert.ok(shot.length>1500)
-               assert.equal(docs,1)
-               assert.deepEqual(errors,[])
-               const result={width:process.env.VIEW,batch,venue,view,edition,at:data.at.map(n=>+n.toFixed(4)),delta:+delta.toFixed(6),expected:[x,z],nominal:Math.hypot(data.at[0]-x0,data.at[1]-z0),docs,errors:errors.length,ms:data.elapsed-began,bytes:shot.length,sha256:createHash('sha256').update(shot).digest('hex')}
-               if(i){
-                revisited.push(view)
-                console.log('EXPO_REVISIT',JSON.stringify({...result,from:route[i-1],query,step:i}))
-               }else{
-                console.log('EXPO_DIRECT',JSON.stringify(result))
-                seen.add(view)
-               }
-              }
-             }catch(e){
-              const item={venue,view,active,issue:String(e).slice(0,330),errors}
-              console.log('直行の失敗',JSON.stringify(item))
-              fail.push(item)
-             }finally{await page.close()}
+             const b=Buffer.from(await r.arrayBuffer())
+             if(Object.hasOwn(paths,p)){assert.equal(sha(b),paths[p],p);files.add(p)}
+             n++;total+=b.length
+             assert(total<640*1024*1024)
+             return b
             }
-            assert.deepEqual(fail,[])
-            assert.equal(seen.size,todo.length)
-            assert.deepEqual(revisited,isGuide?trips[firstView]:[])
+           }finally{active--;pending.shift()?.()}
+          }
+          const serve=createServer(async(req,res)=>{
+           try{
+            const u=new URL(req.url,'http://127.0.0.1')
+            if(u.pathname==='/favicon.ico'){res.writeHead(204);res.end();return}
+            if(req.method!=='GET'||!u.pathname.startsWith('/expo2025/')){res.writeHead(404);res.end();return}
+            const p=u.pathname.slice(10)||'index.html'
+            assert(/^[a-zA-Z0-9_./-]+$/.test(p)&&!p.includes('..')&&p[0]!=='/'&&p[0]!=='.')
+            if(!cache.has(p))cache.set(p,read(p))
+            const b=await cache.get(p)
+            const h={'Content-Type':MIME[p.split('.').at(-1)]||'application/octet-stream','Cache-Control':'max-age=3600','Content-Security-Policy':"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' blob: data:; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"}
+            const range=/^bytes=(\d+)-(\d*)$/.exec(req.headers.range||'')
+            if(range){
+             const from=Number(range[1]),to=Math.min(b.length-1,range[2]?Number(range[2]):Infinity)
+             if(from>to){res.writeHead(416);res.end();return}
+             res.writeHead(206,{...h,'Content-Range':'bytes '+from+'-'+to+'/'+b.length,'Content-Length':to+1-from});res.end(b.subarray(from,to+1))
+            }else{res.writeHead(200,{...h,'Content-Length':b.length});res.end(b)}
+           }catch(e){console.log('配信確認',e.message.slice(0,142));errors.push(e.message);res.writeHead(502);res.end()}
+          })
+          async function main(){
+           serve.listen(0,'127.0.0.1');await once(serve,'listening')
+           const root='http://127.0.0.1:'+serve.address().port+'/expo2025/'
+           const route=goal.split('-')[0],phone=!goal.endsWith('-pc')
+           const args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--disable-background-networking','--mute-audio','--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1']
+           const browser=await chromium.launch({channel:'chrome',headless:true,args})
+           try{
+            const page=await browser.newPage({viewport:phone?{width:390,height:844}:{width:1152,height:648},hasTouch:phone,isMobile:phone,locale:'ja-JP',deviceScaleFactor:phone?1:0.75,serviceWorkers:'block',acceptDownloads:false})
+            const c=await page.context().newCDPSession(page)
+            await c.send('Performance.enable')
+            let docs=0
+            page.on('pageerror',e=>errors.push(e.message.slice(0,160))).on('crash',()=>errors.push('Chrome停止'))
+            page.on('console',m=>{if(m.type()==='error')console.log('診断',m.text().slice(0,127))})
+            page.on('request',r=>{if(r.isNavigationRequest()&&r.frame()===page.mainFrame())docs++})
+            await page.addInitScript(()=>{
+             let last=0
+             const s=window.exam={lost:0,gap:0,wait:0,frame:0,program:0,buffer:0,texture:0,hitches:0}
+             function tick(t){s.frame++;if(last){s.gap=Math.max(s.gap,t-last);if(t-last>1000)s.hitches++}last=t;requestAnimationFrame(tick)}
+             requestAnimationFrame(tick)
+             addEventListener('webglcontextlost',()=>s.lost++,true)
+             const proto=WebGL2RenderingContext.prototype,orig=proto.getProgramInfoLog
+             proto.getProgramInfoLog=function(...a){const t=performance.now();try{return orig.apply(this,a)}finally{s.wait=Math.max(s.wait,performance.now()-t)}}
+             for(const k of ['Program','Buffer','Texture']){
+              const prev=proto['create'+k],del=proto['delete'+k],alive=new WeakSet()
+              proto['create'+k]=function(...args){const obj=prev.apply(this,args);if(obj){alive.add(obj);s[k.toLowerCase()]++}return obj}
+              proto['delete'+k]=function(obj){if(obj&&alive.delete(obj))s[k.toLowerCase()]--;return del.apply(this,arguments)}
+             }
+            })
+            page.setDefaultTimeout(65000)
+            const isShow=route==='stage'||route==='sky'
+            const sel=route==='tree'?'venue=X01&view=x01-07&hour=20':route==='to'?'venue=E10&hour=12':route==='forest'?'venue=E07&hour=12':isShow?'spot=2&hour=20':'spot=2&hour=12'
+            const res=await page.goto(root+'?gl=1&'+sel+(goal.includes('full')?'':'&lite=1'),{waitUntil:'domcontentloaded',timeout:90000})
+            assert.equal(res.status(),200);assert.equal(sha(await res.body()),paths['index.html'])
+            assert.equal(await page.locator('meta[name="expo-edition"]').getAttribute('content'),String(edition))
+            assert.equal((await (await page.request.get(root+'release.json')).json()).edition,edition)
+            const since=await page.evaluate(()=>performance.timeOrigin)
+            await page.waitForFunction(()=>document.body.matches('.failed,:not(.loading)')&&document.querySelector('#scene'),null,{timeout:300000,polling:420})
+            async function step(label,count=6){
+             const frame=await page.evaluate(()=>exam.frame)
+             await page.waitForFunction(min=>exam.frame>=min&&(!document.querySelector('#notify')?.textContent?.includes('この端末での初めての表示を準備しています')),frame+count,{timeout:85000})
+             const r=await page.evaluate(()=>{
+              const s={...exam,origin:performance.timeOrigin,api:document.body.dataset.renderer,title:document.querySelector('#title')?.textContent?.slice(0,50),show:document.body.dataset.act,state:document.body.className,cw:document.querySelector('#scene').width}
+              exam.gap=exam.wait=exam.hitches=0
+              return s
+             })
+             const mem=(await c.send('Performance.getMetrics')).metrics.filter(x=>['JSHeapUsedSize','Nodes','Documents','JSEventListeners'].includes(x.name))
+             console.log(label,JSON.stringify(r),JSON.stringify(Object.fromEntries(mem.map(x=>[x.name,x.value]))))
+             assert.equal(docs,1);assert.equal(r.origin,since);assert(!/failed|loading/.test(r.state))
+             assert.equal(r.lost,0);assert(r.cw>0);assert.equal(r.api,goal.includes('full')?'WebGL':'WebGL 軽量')
+             assert.deepEqual(errors,[]);return r
+            }
+            async function press(q){await page.locator(q).first().evaluate(e=>{if(e.disabled)throw Error('無効な操作 '+e.id);e.click()})}
+            async function place(t){
+             await press('#map:visible,#radar:visible,#showMap:visible')
+             await page.locator('#find').fill(t)
+             await press('#places [data-venue="'+t+'"]')
+             await page.waitForTimeout(1800)
+             await step(t,10)
+            }
+            await step('入場',10)
+            if(route==='tree'){
+             for(const p of ['x01-08','x01-07','x01-08']){
+              if(!await page.locator('#usaStops').isVisible())await press('#moreOpen')
+              await press('#usaStops');await press('[data-usa="'+p+'"]')
+              await page.waitForTimeout(2000);await step(p,13)
+             }
+            }else if(route==='to'){
+             for(const k of ['E06','E10','E06'])await place(k)
+            }else if(route==='forest'){
+             for(const k of ['P12','E07','P12'])await place(k)
+            }else if(route==='shutter'){
+             for(const [width,height] of [[844,390],[390,844]]){
+              await page.setViewportSize({width,height});await step('回転')
+              await press('#photoShoot')
+              await page.waitForFunction(()=>document.querySelector('#photoPreview[open] img:not([hidden])')?.naturalWidth>0,null,{timeout:85000})
+              const size=await page.locator('#photoPreview img').evaluate(e=>[e.naturalWidth,e.naturalHeight])
+              console.log('写真',size)
+              await press('#photoPreview .photoBar button');await step('撮影後')
+              assert.equal(await page.locator('#photoPreview[open]').count(),0)
+             }
+            }else if(isShow){
+             const what=route==='stage'?'night':'drone'
+             if(!await page.locator('#eventsMenu [data-act="'+what+'"]').first().isVisible())await press('#eventsOpen')
+             await press('#eventsMenu button[data-act="'+what+'"]')
+             await page.waitForFunction(w=>document.body.dataset.act===w&&Number(document.querySelector('#time').max)>600,what,{timeout:145000})
+             if(await page.locator('#pause').getAttribute('aria-label')==='一時停止')await press('#pause')
+             await page.waitForFunction(()=>document.querySelector('#pause').getAttribute('aria-label')==='再生')
+             for(const [t,cam] of (what==='night'?[[701.9,0],[750,2],[1021,1],[1321,0]]:[[148,0],[333,1],[583,0],[148,0]])){
+              const button=page.locator('[data-cam="'+cam+'"]')
+              if(await button.isVisible())await press('[data-cam="'+cam+'"]')
+              await page.locator('#time').evaluate((b,t)=>{b.value=t;for(const k of ['input','change'])b.dispatchEvent(new Event(k,{bubbles:true}))},t)
+              const a=await step(t,9);assert.equal(a.show,what)
+              assert(Math.abs(Number(await page.locator('#time').inputValue())-t)<.13)
+              assert.equal(await page.locator('iframe[src*="youtube"]').count(),0)
+             }
+             await press('#back')
+             await page.waitForFunction(()=>!document.body.dataset.act);await step('上演後',10)
+            }else throw Error('未知の試験')
+            const shot=await page.screenshot({type:'jpeg',quality:75})
+            assert(shot.length>4600)
+            assert(files.has('index.html')&&files.has('visit.min.js')&&files.has('release.json'))
+            assert.deepEqual(errors,[])
+            console.log('候補確認済み',edition,goal,sha(shot),n,total)
            }finally{await browser.close()}
           }
-          start().catch(e=>{console.error(e);process.exitCode=1})
+          main().catch(e=>{console.error(e);process.exitCode=1}).finally(()=>{serve.close();serve.closeAllConnections()})
           JS
