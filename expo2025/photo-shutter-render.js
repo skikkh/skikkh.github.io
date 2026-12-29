@@ -1,4 +1,5 @@
 import {WebGLRenderTarget,DepthTexture} from './lib/three.module.min.js'
+import {discardBuffer} from './static-memory.js'
 
 // 追加分のみ。HDR、深度、光芒、接地影、霧、出力、読戻し、PNG用の複製を見込む。
 // 端末の空きメモリ自体は取得できない。通常表示の描画先は解放しない。
@@ -144,11 +145,16 @@ function paint(world,gl,ctx,w,h){
       releaseTargets(output)
       const data=ctx.createImageData(w,h)
       const bytes=new Uint8Array(data.data.buffer)
-      r.readRenderTargetPixels(output,0,0,w,h,bytes)
-      check(gl)
-      if(bytes[3]!==255)throw Error('写真を読み出せません')
-      flipRows(bytes,w,h)
-      ctx.putImageData(data,0,0)
+      try{
+        r.readRenderTargetPixels(output,0,0,w,h,bytes)
+        check(gl)
+        if(bytes[3]!==255)throw Error('写真を読み出せません')
+        flipRows(bytes,w,h)
+        ctx.putImageData(data,0,0)
+      }finally{
+        // 画素はCanvasに複写済み。失敗時の縮小再試行でも直前の読戻し用配列を残さない。
+        discardBuffer(bytes.buffer)
+      }
     }else{
       // 会場専用のWebGPUには読戻しAPIがない。画面へ送る最後の1パスだけを
       // 同期的に差し替え、等倍で取り出して、ブラウザが表示する前に戻す。

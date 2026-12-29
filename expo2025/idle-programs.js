@@ -518,7 +518,14 @@ export function idlePrograms(renderer,scene,camera,T,images){
     return true
   }
   // 発行済みの分を確かめ、空いた分だけ次を発行する。waiting は画面を待たせている間で、映る物だけを扱う。plain は仕上げの変換を後に回す。
+  let inspecting=null
   function advance(target,ms,waiting=false,plain=false){
+    // 発行済みの処理がGPUに残る間、情報取得で描画の列全体を待たない。
+    if(inspecting){
+      if(!gl.isContextLost()&&!passed(inspecting))return
+      gl.deleteSync(inspecting)
+      inspecting=null
+    }
     const start=performance.now(),late=()=>performance.now()-start>ms
     sent=0
     links=links.filter(e=>{
@@ -541,6 +548,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
       if(e.programs.every(p=>linked.has(p))&&ready(e,target,plain))release(e)
       else links.push(e)
     }
+    if(links.length&&!gl.isContextLost())inspecting=fence()
     if(rough.length&&!rubbing){
       rubbing=true
       polish([...rough],target,null,inside,true).finally(()=>{rubbing=false})
@@ -555,16 +563,21 @@ export function idlePrograms(renderer,scene,camera,T,images){
   function survey(now){
     lack=0
     // 前回の確認からの平均が秒速8mを超えるか。行き先を切り替えた直後も含む。
-    hurried=now-surveyed<2000&&stood.distanceTo(camera.position)>.008*(now-surveyed)
-    // 高速移動中は画角外の列を進めない。外した区画をその列から参照し続けないようにする。
-    if(hurried){
+    const elapsed=now-surveyed,distance=stood.distanceTo(camera.position)
+    hurried=Number.isFinite(elapsed)&&(distance>25||elapsed<2000&&distance>.008*elapsed)
+    // 区画から外した物を、画角外と画角内どちらの順番待ちにも残さない。
+    // 既に優先順位の上がった組は fresh の古い項目だけを外す。
+    // 反射やショー用に一時的に隠す物は、pick と同じく所属で判定する。
+    function prunePending(list,stage){
       let keep=0
-      for(const e of fresh)if(e.stage===1){
-        if(wanted(e))fresh[keep++]=e
+      for(const e of list)if(e.stage===stage){
+        if(stage===1?wanted(e):inside(e.object))list[keep++]=e
         else release(e)
       }
-      fresh.length=keep
+      list.length=keep
     }
+    prunePending(fresh,1)
+    prunePending(urgent,2)
     stood.copy(camera.position);surveyed=now
     view.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
     scene.traverseVisible(o=>{
@@ -617,13 +630,25 @@ export function idlePrograms(renderer,scene,camera,T,images){
     }
     try{return work()}catch(e){if(e!==postponed)throw e}finally{renderer.compile=compile}
   }
-  function capture(work,weight){
+  const sampled=new WeakSet()
+  function capture(work,weight,preview=false){
     if(!parallel)return work()
     const previous=weight?.value
     const cube=T.CubeCamera.prototype,{update}=cube
     cube.update=function(target,space){
-      if(space===scene&&(sending||!allReady()||!sentAll(this.renderTarget,weight)))throw postponed
-      return update.call(this,target,space)
+      if(space!==scene)return update.call(this,target,space)
+      if(sending||!allReady()||!sentAll(this.renderTarget,preview||weight)){
+        // 階段の鏡が初回に黒一色にならないように、今使える物だけで一度映す。
+        // その状態では撮影を完了扱いにせず、準備後に同じ場所から六面を揃え直す。
+        if(preview&&!sampled.has(this.renderTarget)){
+          select(()=>update.call(this,target,space),false,()=>{},true)
+          sampled.add(this.renderTarget)
+        }
+        throw postponed
+      }
+      const result=update.call(this,target,space)
+      if(preview)sampled.add(this.renderTarget)
+      return result
     }
     try{work()}catch(e){
       if(e!==postponed)throw e
@@ -665,7 +690,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
     }
   }
   const shadow=partial(),pane=partial()
-  function select(work,record,skipped){
+  function select(work,record,skipped,preview=false){
     const {render,renderBufferDirect:direct}=renderer,time=performance.now()*.001
     // 物を描く途中で別の描画を始める館がある。その中の描画は従来どおり全て行う。
     let depth=0
@@ -677,6 +702,7 @@ export function idlePrograms(renderer,scene,camera,T,images){
       if(depth===1&&space===scene&&!record){
         let e=made.get(material)?.[kindOf(o,geometry,material)]
         if((!e||!usable(e))&&inside(o)){
+          if(preview)return
           queue(e||=entry(o,material),o,material,true)
           skipped(e,o)
           return

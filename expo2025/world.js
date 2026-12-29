@@ -1263,7 +1263,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     shows.update(seconds)
     arch.illuminate(seconds,jets.material.uniforms.score.value)
     dust.visible=!!(light.uniforms.dream.value&&light.uniforms.night.value)
-    stair.update(camera,!!byGroup['47']?.hi)
+    // 階段の反射には画角外の棟も映る。移動したら前の位置の準備を引きずらない。
+    const stairs=()=>stair.update(camera,!!byGroup['47']?.hi)
+    if(film)stairs();else rest.capture(stairs,null,true)
     const silver=()=>eastNtt.update(camera,seconds,!!byGroup['0']?.hi)
     if(film)silver();else rest.capture(silver,nttWeight)
     // ショーをシークしても、散策中の鏡膜と音は同じ連続時刻を使う。

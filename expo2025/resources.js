@@ -1,5 +1,6 @@
 import {asset} from './assets.js'
 import {decodeTimber} from './timber.js'
+import {discardBuffer} from './static-memory.js'
 
 // 参照する版はリトライしても同じ。永続エラー・中止・ファイル形式の違いを握り潰さない。
 const transient=new Set([408,500,502,503,504])
@@ -230,25 +231,41 @@ async function originalStream(blob,url){
   if(!hex.startsWith(url.split('?v=')[1]))throw Error('起動データの版が一致しません '+url)
   return blob.stream()
 }
+// 移動先で展開する1 MiB超の近景・屋上・植栽。確認した版だけを最終配列に直接受け取る。
+// 版の異なるファイルや小さい区画は従来のまま。展開先を別の訪問と共有しない。
+const travelBytes={
+  'model/b49.dat?v=467757f4d6':10410924,
+  'model/b69.dat?v=fda53b2bef':3134834,
+  'model/b14.dat?v=a80fde8513':2344190,
+  'model/b76.dat?v=041473dfbc':1373282,
+  'model/skymeadow.dat?v=177dfce958':6769032,
+  'model/irises.dat?v=c3a8ee685c':2874968,
+  'model/psyche-158.dat?v=0b3f44c5fc':1548232,
+  'model/grove-0_m2.dat?v=0f73f0a674':1214508,
+  'model/grove-m1_m2.dat?v=36aaab1f5d':1058631
+}
 // 展開後の長さが分かる版では、最終配列に直接受け取る。
 // 中途切れ、長さ超過、CRC不一致は従来と同じ未加工ファイルへの切替対象。
 async function fillModel(stream,length,signal,target){
   const reader=stream.getReader()
-  let offset=0
+  let offset=0,bytes=target
   try{
-    const bytes=target??new Uint8Array(length)
-    if(bytes.byteLength!==length)throw Error('展開先の寸法を確認してください')
+    if(bytes&&bytes.byteLength!==length)throw Error('展開先の寸法を確認してください')
     while(true){
       const {value,done}=await reader.read()
       if(signal.aborted||modelSignal.aborted)throw new DOMException('展開を中断しました','AbortError')
       if(done)break
       if(offset+value.byteLength>length)throw Error('起動データが指定寸法を超えました')
+      // 応答待ちの間に行き先が変わった場合は全長を予約しない。
+      bytes??=new Uint8Array(length)
       bytes.set(value,offset)
       offset+=value.byteLength
     }
     if(offset!==length)throw Error('起動データの寸法を確認してください')
-    return bytes
+    return bytes??new Uint8Array(0)
   }catch(e){
+    // 途中まで書いた専用領域だけを返す。呼出元の照明の共有領域は残す。
+    if(!target&&bytes)discardBuffer(bytes.buffer)
     await reader.cancel().catch(()=>{})
     throw e
   }
@@ -288,7 +305,7 @@ async function download(path,type='json',saved,signal=modelSignal,target){
             ?await originalStream(attempt===saved?.attempt?saved.blob:await r.blob(),url)
             :blob&&attempt!==saved?.attempt?blob.stream():r.body
           const output=target?.()
-          let length=format?.[1]??output?.byteLength
+          let length=format?.[1]??output?.byteLength??travelBytes[url]
           // 既にBlobで持つ公演3本はgzip末尾の寸法を目安にする。巨大な予約を避け、
           // 実際の出力長とCRCは必ず展開の終端まで確認する。
           if(blob&&blob.size>=18){
