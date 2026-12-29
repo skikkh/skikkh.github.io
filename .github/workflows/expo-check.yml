@@ -15,7 +15,7 @@ jobs:
       max-parallel: 8
       fail-fast: false
       matrix:
-        device: [tree-full-phone, tree-lite-pc, shutter-lite-phone, pond-lite-phone]
+        device: [stage-lite-pc, flight-lite-phone, burst-lite-phone, shutter-full-phone]
     env:
       VIEW: ${{ matrix.device }}
       EDITION: '228'
@@ -110,7 +110,7 @@ jobs:
             })
             page.setDefaultTimeout(65000)
             const isShow=route==='stage'||route==='sky'
-            const sel=(route==='tree'||route==='pond')?'venue=X01&view=x01-07&hour='+(route==='tree'?20:12):route==='to'?'venue=E10&hour=12':route==='forest'?'venue=E07&hour=12':isShow?'spot=2&hour=20':'spot=2&hour=12'
+            const sel=(route==='tree'||route==='pond')?'venue=X01&view=x01-07&hour='+(route==='tree'?20:12):route==='flight'?'venue=VTOL&hour=12':route==='to'||route==='burst'?'venue=E10&hour=12':route==='forest'?'venue=E07&hour=12':isShow?'spot=2&hour=20':'spot=2&hour=12'
             const res=await page.goto(root+'?gl=1&'+sel+(goal.includes('full')?'':'&lite=1'),{waitUntil:'domcontentloaded',timeout:90000})
             assert.equal(res.status(),200);assert.equal(sha(await res.body()),paths['index.html'])
             assert.equal(await page.locator('meta[name="expo-edition"]').getAttribute('content'),String(edition))
@@ -161,6 +161,24 @@ jobs:
               await press('#usaStops');await press('[data-usa="'+p+'"]')
               console.log('移動先',p,await page.locator('#usaPlaces[open]').count());await page.waitForTimeout(2000);await step(p,13)
              }
+            }else if(route==='flight'){
+             const boarding=page.locator('#vtolBoard')
+             await boarding.waitFor({state:'visible',timeout:100000})
+             assert((await page.locator('#title').textContent()).includes('空飛ぶ'))
+             for(const [key,state] of [['s','hidden'],['w','visible']]){
+              await page.keyboard.down(key)
+              try{await boarding.waitFor({state,timeout:110000})}finally{await page.keyboard.up(key)}
+              await step('搭乗口へ'+key,5)
+             }
+            }else if(route==='burst'){
+             for(const k of ['E06','E10','E06','E10','E07']){
+              await press('#map:visible,#radar:visible,#showMap:visible')
+              await page.locator('#find').fill(k)
+              await press('#places [data-venue="'+k+'"]')
+              await page.waitForTimeout(230)
+             }
+             const r=await step('連続移動',10)
+             assert(r.title.includes("住友"))
             }else if(route==='to'){
              for(const k of ['E06','E10','E06'])await place(k)
             }else if(route==='forest'){
