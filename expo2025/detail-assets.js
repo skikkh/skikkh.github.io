@@ -7,7 +7,29 @@ export function attachDetail(parent,part){
   list.push(part)
   parent.add(part)
 }
+// 付け直す外装と、今回だけ借りた壁材の参照を分ける。
+// 未取付のまま移動が取り消された場合にも、親を捨てる時にまとめて外す。
+const reusable=new WeakMap()
+export function mountFacade(parent,root,rest,inset){
+  let parts=reusable.get(parent)
+  if(!parts)reusable.set(parent,parts=[])
+  parts.push({root,rest,inset,material:parent.material})
+  parent.add(root)
+}
+function unmountFacades(parent){
+  const parts=reusable.get(parent)
+  if(!parts)return
+  reusable.delete(parent)
+  for(const {root,rest,inset,material} of parts){
+    // 中断した旧世代の後始末で、既に次の親へ移った外装を外さない。
+    if(root.parent!==parent)continue
+    parent.remove(root)
+    if(rest&&rest.material===material)rest.material=null
+    if(inset&&inset.material===material)inset.material=null
+  }
+}
 export function releaseChildren(parent,renderer){
+  unmountFacades(parent)
   const list=children.get(parent)
   if(!list)return
   children.delete(parent)

@@ -1,6 +1,7 @@
 // 各棟の近景が選ばれた時だけ生成。既存メッシュと同じ親子関係で表示を切り替える。
 import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
+import {mountFacade} from './detail-assets.js'
 
 export function wallKit(light,id,x,z,nx,nz){
   const root=new T.Group()
@@ -48,7 +49,7 @@ export function facade(label,create,select){
     }
     for(const i of ids)index[i+1]=index[i+2]=index[i]
     if(ids.length)g.index.needsUpdate=true
-    m.add(root)
+    mountFacade(m,root)
   }
 }
 

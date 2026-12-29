@@ -137,9 +137,9 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
   // 初回の実材質は元の順で全て発行する。長い本文は前後の新規リンクから分ける。
   // 判定のために材質のフックを再度呼ばない。変換後の長さが不明なら元の長さで見積もる。
   // 両面と複数材質は物ごとに扱い、同じプログラムの再利用では不要な待ちを増やさない。
-  function firstBatch(objects,i,visit,stopped){
+  function firstBatch(objects,i,visit,stopped,room=issue){
     const programs=renderer.info.programs,start=programs.length,end=Math.min(objects.length,i+64)
-    while(i<end&&programs.length-start<issue&&!stopped()){
+    while(i<end&&programs.length-start<room&&!stopped()){
       const m=objects[i]
       const large=all(m).some(mat=>mat?.isShaderMaterial&&(sizes.get(mat)??mat.fragmentShader.length)>long)
       if(large&&programs.length>start)break
@@ -222,15 +222,20 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
   }
   // GPU側が追いつくまで待つ。返す時間には、こちらの長い処理で確認が遅れた分を含めない。
   async function complete(){
+    if(cancelled())return null
+    const start=performance.now()
     const ticket={sync:fence()}
-    let busy=0,last=performance.now(),faults=0
+    let last=performance.now(),busy=last-start,faults=0
     try{
       while(!cancelled()&&busy<20000){
         await wait(6)
         const t=performance.now()
-        busy+=Math.min(25,t-last);last=t
+        busy+=Math.min(25,t-last)
         if(cancelled())break
-        if(received(ticket))return busy
+        const done=received(ticket)
+        last=performance.now()
+        busy+=last-t
+        if(done)return busy
         if(!ticket.sync&&++faults>=4)break
       }
       return null
@@ -439,6 +444,7 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
       if(!finished.has(key)&&!work.has(key))work.set(key,[m,mat])
     }
     const turns=[...work],heavy=k=>Math.max(5000,size(turns[k][1][1]))
+    let done=0
     polishing++
     try{
       for(let i=0;i<turns.length;){
@@ -446,7 +452,7 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
         // 待っていた側の中断で、別の組が使っている turning を解除しない。
         if(signal?.aborted)break
         if(turning){left.add(turns[i++][1][1]);continue}
-        const sent=[]
+        const sent=[],before=done
         let spent=0,sum=0
         turning=true
         try{
@@ -455,7 +461,7 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
             sum+=heavy(i++)
             // 途中で終えた分は未処理のまま残し、実際に描いたものだけを済みとする。
             if(gl.isContextLost()||!live(m))left.add(mat)
-            else if(!finished.has(key)&&!touch(m,mat,target))finished.add(key)
+            else if(!finished.has(key)&&!touch(m,mat,target)){finished.add(key);done++}
             else sent.push(key)
           }while(ease&&i<turns.length&&sum+heavy(i)<=costly)
           if(sent.some(key=>!finished.has(key)))spent=await complete()
@@ -463,8 +469,10 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
         if(spent===null){
           // 同期に失敗したときは完了に数えず、表示前の準備に戻す。
           for(const key of sent)left.add(work.get(key)[1])
-        }else for(const key of sent)finished.add(key)
-        tick?.(i,turns.length)
+        }else{
+          for(const key of sent){finished.add(key);done++}
+          if(done>before)tick?.(done,turns.length)
+        }
         if(ease&&spent&&!signal?.aborted)await wait(Math.min(400,spent))
       }
     }finally{polishing--}
@@ -647,7 +655,7 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
     const first=links.length
     while(links.length<several&&!late()){
       // 画角の外の物は半分までにし、映る物がいつでも割り込めるようにする。速く移動している間は、通り過ぎるだけの物を準備しない。
-      const e=pick(urgent,2)||!waiting&&!hurried&&links.length<several/2&&pick(fresh,1)
+      const e=pick(urgent,2)||!waiting&&!hurried&&!nearby&&links.length<several/2&&pick(fresh,1)
       if(!e)break
       e.stage=3
       compile([alone(e)],target)
@@ -890,27 +898,35 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
   let flying=0,holds=0
   async function link(objects,target,live,shared=false){
     const found=new Set(),list=objects.filter(lacks)
-    let work=[],i=0,moved=performance.now(),lastTick=moved,counted=0,sync=null
+    let work=[],i=0,moved=performance.now(),counted=0,sync=null
+    // 描画が遅いだけの時間は待ち時間に含め、タブが実際に隠れた区間だけを差し引く。
+    let hiddenAt=document.hidden?moved:null
+    const visibility=()=>{
+      const now=performance.now()
+      if(document.hidden){hiddenAt??=now;return}
+      if(hiddenAt!==null){moved+=now-hiddenAt;hiddenAt=null}
+    }
+    document.addEventListener('visibilitychange',visibility)
+    const checkWait=()=>{
+      if(performance.now()-moved>20000){
+        throw Object.assign(new Error('近景の描画準備を再試行'),{linkPending:true})
+      }
+    }
     const count=n=>{if(shared){flying+=n-counted;counted=n}}
     try{while((i<list.length||work.length)&&live()){
       // 近景の発行直後に情報を取ると、完了通知済みでも同じ列の描画を同期で待つ端末がある。
       // この回の発行分だけを非同期で追い、移動で中断するときは待たずに返す。
       if(gl.isContextLost())break
-      const now=performance.now()
-      if(now-lastTick>500)moved+=now-lastTick
-      lastTick=now
-      if(now-moved>20000){
-        // 未完了のまま仕上げや画像転送を始めると、その場で同期してしまう。
-        throw Object.assign(new Error('近景の描画準備を再試行'),{linkPending:true})
-      }
+      if(document.hidden){await pause();continue}
       if(sync){
-        if(!received(sync)){await pause();continue}
+        if(!received(sync)){checkWait();await pause();continue}
         sync=null
       }
       let issued=false
       const start=performance.now(),before=work.length
       work=work.filter(e=>performance.now()-start>budget||!linkedUp(e))
-      if(work.length<before||!work.length)moved=start
+      if(work.length<before||!work.length)moved=performance.now()
+      else checkWait()
       // 同じ材質と頂点種別の連続した準備は1回でよい。待ちを挟むと材質・区画が
       // 変わり得るので、この同期区間だけでまとめる。描画と画像転送は元の一覧を使う。
       const last=new Map()
@@ -938,7 +954,11 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
       count(work.length)
       if(issued&&!gl.isContextLost())sync={sync:fence()}
       if(i<list.length||work.length)await pause()
-    }}finally{if(sync)clearTicket(sync);count(0)}
+    }}finally{
+      document.removeEventListener('visibilitychange',visibility)
+      if(sync)clearTicket(sync)
+      count(0)
+    }
     for(const e of work)found.delete(e)
     return found
   }
@@ -970,10 +990,25 @@ export function idlePrograms(renderer,scene,camera,T,images,startSignal){
   }
   // 近景は、全てのプログラムが揃うまで遠景を残したまま待つ。揃わないうちに差し替えると、残りを描画の中で待つことになる。
   // 別の行き先が選ばれれば signal で直ちにやめる。
-  async function arrive(meshes,target,signal){
+  let nearby=0
+  async function arrive(meshes,target,signal,focus=false){
     if(!parallel||signal.aborted)return
+    if(focus)nearby++
+    try{await prepareNear(meshes,target,signal,focus)}
+    finally{if(focus)nearby--}
+  }
+  async function prepareNear(meshes,target,signal,focus){
     const list=[],live=()=>!signal.aborted&&!gl.isContextLost()
-    for(const m of meshes)m.traverseVisible(o=>{if(o.isMesh&&o.material)list.push(o)})
+    // 直行した直後は正面を先に仕上げる。外れた部材は従来の見回し用の準備列で扱う。
+    // ここでは形状の削除や可視状態の変更はしない。影・反射は未準備の部材を後から描き直す。
+    const frustum=focus&&new T.Frustum().setFromProjectionMatrix(new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+    for(const m of meshes){
+      if(focus)m.updateMatrixWorld()
+      m.traverseVisible(o=>{
+        if(!o.isMesh||!o.material)return
+        if(!focus||!o.frustumCulled||!o.geometry?.attributes?.position||frustum.intersectsObject(o))list.push(o)
+      })
+    }
     const found=await link(list,target,live)
     // 行き先を変えたら、旧区画の材質と画像の一覧を作り直さず解放に戻る。
     if(!live())return
