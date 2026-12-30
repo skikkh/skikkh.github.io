@@ -1,3 +1,4 @@
+import {windVertex,clothAir} from './pavilion-wind.js'
 // C03 西側の独立看板。都市設備の同じ640三角形だけを入れ替える。
 import * as T from './lib/three.module.min.js'
 import {waType} from './wa-type.js'
@@ -79,10 +80,11 @@ function prints(){
 }
 // 108 ドイツ館案内所前。公式RL-in19の2方向。既存の三輪の脚と同じ描画に収める。
 function forecourt(root,light,ring){
- const positions=[],colors=[],indices=[]
+ const positions=[],colors=[],indices=[],pins=[]
  const point=(X,Y,Z,tone)=>{
   const u=X-x,v=Z-z
   positions.push(u*c-v*s,Y,u*s+v*c)
+  pins.push(0,0,0,0)
   colors.push((tone>>16)/255,((tone>>8)&255)/255,(tone&255)/255)
   return positions.length/3-1
  }
@@ -147,15 +149,23 @@ function forecourt(root,light,ring){
   }else selected.length=0
  }
  // 477-1の垂れた布の見付。第2旗の星は高所写真でも照合。
- // 写真に写らない風速・周期は設定しない。日章・白地の青い波も布面を分割して着色。
+ // 垂れた原形と色境界を維持。EUの星を切った三角形にも同じ布上の座標を渡す。
  function drape(X,Z,j,sign,nx,nz){
+  const pin=(u,v)=>{
+   const i=pins.length-4
+   pins[i]=u;pins[i+1]=v
+   pins[i+2]=(-nz*c-nx*s)*sign;pins[i+3]=(nx*c-nz*s)*sign
+  }
   const cloth=(u,v,tone)=>{
    const fold=Math.sin(u*10.6+v*4.8+.76*j)
    const across=sign*(.089+u*(.12+.132*v+.062*fold)*(j===2?.46:1))-(j===1?.113*u:0)
    const back=u*(.46-.86*v+.073*Math.sin(u*5+v*9))
    const height=6.022-1.112*v-u*(1.595-.238*v)+u*fold*.041
    const px=X-nz*across+nx*back,pz=Z+nx*across+nz*back
-   return tone===null?[px,height,pz]:point(px,height,pz,tone)
+   if(tone===null)return [px,height,pz]
+   const k=point(px,height,pz,tone)
+   pin(u,v)
+   return k
   }
   if(j===1){
    // 9月1日の高所写真。旗高の1/3を半径とする輪、1/18の正立した星を12個。
@@ -170,6 +180,7 @@ function forecourt(root,light,ring){
     const U=u-a,V=v-b,p=grid[k],q=grid[k+(U>=V?1:9)],r=grid[k+10]
     const l=1-Math.max(U,V),m=Math.abs(U-V),n=Math.min(U,V)
     point(p[0]*l+q[0]*m+r[0]*n,p[1]*l+q[1]*m+r[1]*n,p[2]*l+q[2]*m+r[2]*n,uv[i+2]?0xffcc00:0x003399)
+    pin(u/8,v/6)
    }
    for(const t of tris)indices.push(base+t)
    return
@@ -233,6 +244,23 @@ function forecourt(root,light,ring){
  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
  geo.setIndex(indices);geo.computeVertexNormals();geo.computeBoundingSphere()
  const group=new T.Mesh(geo,light.material(10,null,[1,1,1],true))
+ geo.setAttribute('drapePin',new T.Float32BufferAttribute(pins,4))
+ const mat=group.material
+ mat.uniforms.clothVelocity=clothAir(light)
+ mat.vertexShader=windVertex+'attribute vec4 drapePin;uniform float time;\n'+mat.vertexShader.replace('world=modelMatrix*world;',`
+   if(drapePin.x>0.){
+     vec2 wind=textileAir(),axis=drapePin.zw;
+     float u=drapePin.x,speed=min(30.,length(wind));
+     float delay=time-u*1.51/(1.09+.61*speed);
+     float key=dot(axis,vec2(87.81,9.14));
+     float gust=.38+.14*textileNoise(delay*1.32+key*.2)+.104*textileNoise(4.98*delay+key+.14*drapePin.y);
+     float response=mix(.8,.54+.46*dot(wind,axis)/max(.1,speed),clothVelocity.z);
+     float bend=gust*response*speed*speed/(speed*speed+4.5);
+     world.xz+=axis*(1.44*u*sin(bend));
+     world.y+=1.44*u*(1.-cos(bend));
+   }
+   world=modelMatrix*world;
+ `)
  group.name='ドイツ館の三輪の脚と案内所側の旗・列柵・青コーン'
  root.add(group)
  if(selected.length){

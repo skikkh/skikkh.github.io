@@ -6,10 +6,15 @@ const covered='script,style,svg,canvas,textarea,iframe,[contenteditable],.portLa
 const names=['aria-label','aria-description','aria-valuetext','title','alt','placeholder','label']
 const current=()=>document.documentElement.lang==='en'
 const literal=t=>Object.hasOwn(terms,t)?terms[t]:t
+const vtolText={'発着場の見学範囲はここまでです。':'Edge of the virtual landing pad tour.','機体の近くは「機体を見る」で見学できます。':'Choose “Inspect” for a closer view.','空飛ぶクルマの発着場':'Air taxi landing pad','EXPO Vertiport・仮想見学':'EXPO Vertiport · Virtual visit','発着場を歩く':'Walk on pad','柵の外へ戻る':'Leave pad','発着場内の仮想見学':'Virtual visit to the landing pad','仮想体験・会期中はデモ飛行':'Virtual flight · Expo flights were demos','機体を見る':'Inspect','機体の外':'Outside','模型前席':'Mock front','模型後席':'Mock rear','乗り込む':'Board','乗り場へ戻る':'Go back','26年の計器':'2026 panel','後席を見る':'Rear seats','空飛ぶクルマに乗る':'Fly','接写':'Detail','次へ':'Next','飛行機体を選ぶ':'Select an aircraft','HEXA 4月':'HEXA Apr','HEXA 7月':'HEXA Jul','飛行速度を切り替え':'Change flight speed','計器の地図':'Map','現在地周辺':'Nearby','夢洲全図':'Island','標準':'Normal','高速':'Fast','低速':'Slow','仮想飛行':'Virtual flight','機体見学':'Inspection','同型機を参考':'Based on the same model','操縦席':'Cockpit','左扉から':'Boarding','電動機':'Motor','尾の開口':'Tail vent','窓越しの室内':'Cabin through glass','座席':'Seat','計器盤':'Instruments','計器盤の裏':'Panel back','機首':'Nose','画面と操縦桿':'Tablet and controls','室内右横':'Cabin from right'}
 export function englishName(t){
  if(!t||!japanese.test(t))return t
+ if(Object.hasOwn(vtolText,t))return vtolText[t]
  if(Object.hasOwn(terms,t))return terms[t]
  let m
+ if((m=t.match(/^(SD-05|Joby S4|HEXA)・(.+)$/)))return m[1]+' · '+englishName(m[2])
+ if((m=t.match(/^(.+)　(\d+ \/ \d+)$/))&&Object.hasOwn(vtolText,m[1]))return vtolText[m[1]]+' '+m[2]
+ if((m=t.match(/^([東西南北]+)　(\d+ m)　(\d+ km\/h)$/)))return ({北:'N',北東:'NE',東:'E',南東:'SE',南:'S',南西:'SW',西:'W',北西:'NW'})[m[1]]+'  '+m[2]+'  '+m[3]
  if((m=t.match(/^(\d+)番柱の踏切に移動して開閉を1回再生$/)))return 'Go to the crossing at pillar '+m[1]+' and watch one cycle'
  if((m=t.match(/^([\d.]+)倍$/)))return m[1]+'×'
  if((m=t.match(/^固定　水平 ([\d.]+)°　約 ([\d.]+) mm 相当$/)))return 'Fixed · '+m[1]+'° horizontal · approx. '+m[2]+' mm equivalent'

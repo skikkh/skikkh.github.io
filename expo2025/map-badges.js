@@ -1,9 +1,8 @@
 // 乃村アークスの全体図と8月の森東の周辺図。実物は配置もNaviLensの配色も異なる。
-// QRは印刷の外形と濃淡のみ。読み取り用のリンクや復号データを含まない。
-const matrix=[
- [107398,102886,130710,48522,111610,20526,61468,61502,53286,120870,129062,116262,14840,4598,102428,113048,65552],
- [86791,53490,57303,40133,56315,6301,28686,30733,28691,92183,59447,119318,11452,6603,53277,63948,116752]
-]
+import {appIcon,visitor} from './visitors-imprint.js'
+import {modules} from './sign-modules.js'
+// 全体図・森東・森南は各原写真から別々に復号した同じ版。NaviLens の色セルには適用しない。
+const onMap=[136485250943,69932515649,100092622685,100103955037,99937459293,70202388289,136723125631,359825152,124025087836,46159808573,130040142797,35793470992,59694652514,28803450292,82863650390,40002958224,128767127544,19417084323,130121794136,39796416182,136620542185,45134634027,130175252818,46220885422,67742975342,10871980859,124009969781,883432837,68580455781,39005736704,117391566975,38991040065,128748495709,5695379805,71680077661,73911522369,127477517439]
 const red='#df1b28',blue='#0954a5',white='#fbfcfc',ink='#323338'
 function dot(c,a,b,r,k){c.fillStyle=k;c.beginPath();c.arc(a,b,r,0,2*Math.PI);c.fill()}
 function rect(c,a,b,w,h,k){c.fillStyle=k;c.fillRect(a,b,w,h)}
@@ -23,30 +22,13 @@ function navilens(c,x,y,d,local){
   text(c,3.5,8.8,'Multilingual voice guidance app NaviLens code',.26,7.91,ink,'center')
   c.restore()
 }
-function appMark(c,a,b,m){
-  c.save();c.translate(a,b);c.scale(m,m)
-  c.fillStyle=blue
-  c.fill(new Path2D('M-9 1Q-13 12 -7 10L-6 18Q-8 21 -3 21L-1 15H1L3 21Q10 22 7 18L6 8Q11 13 10 4L8 -4L5 -7H-8Z'))
-  dot(c,0,-5,9,blue)
-  c.fillStyle=white;c.fill(new Path2D('M-3 -5Q0 -3 3 -5Q2 1 -1 -1Z'))
-  for(const [u,v,r,e]of [[-4,-11,3.5,1],[0,-13,3,1],[5,-11,3.6],[8,-8,3.4],[9,-4,3.6,1],[6,-1,3.3],[3,1,3.3],[0,2,3.7,1],[-5,1,3.8],[-9,-2,3.3,1],[-8,-6,3.7],[-7,-9,3]]){
-    dot(c,u,v,r,red)
-    if(e){dot(c,u,v,1.8,white);dot(c,u+.5,v-.4,.9,blue)}
-  }
-  c.restore()
+function printedApp(c,x,y,d){
+  modules(c,onMap,x,y,d,'#171720',white)
+  const w=d*11/37
+  appIcon(c,x+(d-w)/2,y+(d-w)/2,w)
 }
-function coarse(c,x,y,size,index){
-  c.save();c.translate(x,y);c.scale(size/17,size/17)
-  rect(c,0,0,17,17,white)
-  for(const [i,row] of matrix[index].entries())for(let j=0;j<17;j++){
-    if((row>>(16-j))&1)rect(c,j,i,1.03,1.03,ink)
-  }
-  for(const [u,v] of [[0,0],[13,0],[0,13]]){
-    rect(c,u,v,4,4,ink);rect(c,u+.55,v+.55,2.9,2.9,white);rect(c,u+1.21,v+1.21,1.58,1.58,ink)
-  }
-  appMark(c,8.5,8.26,.114)
-  c.restore()
-}
+// 北はNaviLensの現地写真、西は9月の現地写真で、東・南の元版を写真と同じ大きさ・向きで照合。
+// この2面は写真が小さく単独復号ではない。案内図右端と左端で位置が異なる。
 export function localBadges(c,side){
   // 北と南では万博公式アプリがNaviLensの直上に縦に並ぶ。
   const north=side==='北',stack=north||side==='南'
@@ -57,7 +39,8 @@ export function localBadges(c,side){
   rect(c,946,437,126,45,white)
   text(c,954,456,'万博公式アプリ',8.1,56)
   text(c,954,464,'EXPO2025 App',5.2,56)
-  coarse(c,1015,448,22.5,1);appMark(c,1053,457,.95)
+  printedApp(c,1015,448,22.5)
+  visitor(c,1041.5,440.5,37.5)
   c.restore()
 }
 export function mapBadges(c){
@@ -73,7 +56,8 @@ export function mapBadges(c){
   c.font='500 20.1px "Clarimo UD PE",Arial,sans-serif'
   c.fillStyle=red;c.fillText('EXPO',737,68,54);c.fillStyle=blue;c.fillText('2025',792,68,52)
   text(c,797,460,'万博公式アプリ',5.2,35);text(c,797,466,'EXPO2025 App',3.5,35)
-  coarse(c,796,470,29,0);appMark(c,845,475,1.26)
+  printedApp(c,796,470,29)
+  visitor(c,832,450,50)
   navilens(c,797,511,60,false)
   text(c,681,564,'カーボンリサイクル',7.3,83,ink,'center')
   text(c,681,572,'ファクトリー（見学要予約）',7.3,105,ink,'center')

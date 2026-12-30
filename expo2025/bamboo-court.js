@@ -1,3 +1,4 @@
+import {windVertex,clothAir} from './pavilion-wind.js'
 // 検品064。会期の8-1〜9-3の同じ並びを優先。立入判定も脚とロープの座標を共有する。
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
@@ -513,19 +514,22 @@ export function bambooCourt(light,src){
  return finish('中国館・前庭の可動列と隣館の三旗',light,p,c,uv,idx)
 }
 function courtMaterial(light){
- const vertexShader='uniform float time;\n'+vert.replace('world=modelMatrix*world;',`
+ const vertexShader=windVertex+'uniform float time;\n'+vert.replace('world=modelMatrix*world;',`
    if(uv.x>9.5&&uv.x<11.5){
     float u=uv.x-10.,v=uv.y;
-    float a=1.68*time+position.x*.57;
-    float flutter=sin(a-9.*u+1.41*v);
-    float gust=.5+.5*sin(a*.473+v*.3);
-    world.x+=u*(.19+.42*gust+.083*flutter);
-    world.z+=u*(.105*flutter-.207*gust+.077*sin(a*1.61-17.*u));
-    world.y+=u*(.17*gust+.094*flutter);
+    bool china=position.x<60.;
+    float span=u*(china?2.15:1.392);
+    float pole=china?0.:1.+floor(.5+(81.878-position.z-.24*span)/1.755);
+    float x=china?52.010:(pole<1.5?66.633:pole<2.5?67.227:67.833);
+    float z=china?79.370:(pole<1.5?81.878:pole<2.5?80.115:78.368);
+    float h=(china?12.031:8.164)-.156-v*(china?1.51:1.031);
+    float wave=sin(3.4*v+x)*.046;
+    vec3 pin=vec3(x+.087+.37*wave,h,z+wave);
+    world.xyz+=flyPanel(position-pin,u,1.-v,10.1+pole,time,china?1.51:1.031);
    }
    world=modelMatrix*world;
   `)
- return new T.ShaderMaterial({uniforms:{...light.uniforms},vertexColors:true,side:T.DoubleSide,vertexShader,
+ return new T.ShaderMaterial({uniforms:{...light.uniforms,clothVelocity:clothAir(light)},vertexColors:true,side:T.DoubleSide,vertexShader,
   fragmentShader:varying+air+`
   uniform float captureFloor;
   float five(vec2 point,vec2 at,float radius,float theta,float width){

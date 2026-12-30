@@ -1,3 +1,4 @@
+import {shopping} from './store-imprint.js'
 // 風の広場。3店舗の表側。左端からの方立番号は測量とKaze-70〜72による。
 // 一つの建物だが、物販の面は食堂から折れている。レジ側の売場・別の支店とは区別。
 import {artist,windFoodSheet} from './wind-food-print.js'
@@ -453,20 +454,8 @@ function fascia(scale){
  text('EXPO2025',395,159,517,124,'#222831',700)
  text('OFFICIAL',961,158,547,126,'#ce0c26',800)
  text('STORE',1531,158,446,126,'#006dbb',800)
- c.save();c.translate(208,209);c.rotate(.23)
- oval(0,45,79,96,blue)
- for(const j of [-1,1]){
-   oval(j*38,120,35,56,blue,-j*.37)
-   oval(j*93,43,25,63,blue,-j*.51);oval(j*116,71,27,27,red)
- }
- oval(0,-64,87,80,blue)
- for(let k=0;k<11;k++){
-   const u=87*Math.cos(k*.571),v=-57+84*Math.sin(k*.571)
-   oval(u,v,34,35,red)
-   if(k!==0&&k%2===0){oval(u,v-7,17,18,white);oval(u+2,v-11,9,9,blue)}
- }
- shape(white,'M-40 -65Q0 -32 36 -81Q8 -4 -40 -65Z')
- c.restore()
+ // 風の広場だけの横一段。欄間の文字やくじの窓とは異なる。
+ shopping(c,42,54,323)
  return a
 }
 

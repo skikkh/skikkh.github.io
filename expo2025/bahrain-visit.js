@@ -1,3 +1,4 @@
+import {windVertex,clothAir} from './pavilion-wind.js'
 // P34 正面の左上投影を原点とし、右・高さ・奥行の順で組む。
 // 会期写真・断面との対応は第162回と第209回 バーレーン館/調査を参照。
 import * as T from './lib/three.module.min.js'
@@ -399,8 +400,8 @@ function printing(){
 }
 function finish(light,ink,glass=false){
  return new T.ShaderMaterial({side:T.DoubleSide,transparent:glass,depthWrite:!glass,
-   uniforms:{...light.uniforms,bahrainInk:{value:ink}},
-   vertexShader:`
+   uniforms:{...light.uniforms,clothVelocity:clothAir(light),bahrainInk:{value:ink}},
+   vertexShader:windVertex+`
      attribute vec4 finish;
      uniform float time;
      varying vec3 P,Q;
@@ -409,9 +410,8 @@ function finish(light,ink,glass=false){
      void main(){
        Q=position;panel=uv;shade34=finish;
        if(finish.w==17.){
-         float t=uv.x;
-         Q.z+=t*(.144*sin(9.2*t-1.72*time+uv.y)+.063*cos(t*17.3-3.1*time));
-         Q.y+=t*.057*sin(10.1*t-1.61*time+uv.y);
+         vec3 pin=vec3(-5.465,5.836-1.24*(1.-uv.y),-3.64);
+         Q+=flyPanel(position-pin,uv.x,uv.y,34.1,time,1.24);
        }
        P=(modelMatrix*vec4(Q,1.)).xyz;
        gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);

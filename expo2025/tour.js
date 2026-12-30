@@ -1,5 +1,7 @@
+import {onPad,padWalk,padPlace} from './vertiport-pad.js'
 import {visitorZone} from './visitor-boundary.js'
 import {originalLabel} from './visitor-english.js'
+import {bookshopShut} from './visitor-boundary.js'
 import {cellWestBlocked} from './cell-west.js'
 import {waveFloor} from './theatre.js'
 import {eastLinesBlocked} from './east-lines.js'
@@ -19,7 +21,10 @@ import {italianKiosksBlocked} from './italian-kiosks.js'
 import {waterReturnsBlocked} from './water-returns.js'
 import {tablesBlocked} from './waterside-tables.js'
 import {luxRetailWay,luxRetailHeight} from './lux-retail.js'
+import {sweetsWay,sweetsHeight} from './p02-sweets-plan.js'
+import {bashoWay,bashoHeight} from './b44-basho-plan.js'
 import {convenienceWay,convenienceHeight,convenienceUpstairs} from './convenience.js'
+import {honeyWay,honeyHeight} from './b44-honey.js?v=240a'
 import {kuraWay,kuraHeight} from './kura-visit.js'
 import {myakuServiceBlocked} from './myaku-service.js'
 import {coEntryBlocked} from './co-cloud.js'
@@ -103,7 +108,8 @@ export function catalogue(db,guide){
     'L01':[[-647.478,1.674,-594.515],[-635.675,2.7,-588.776],60,75],
     'B18-1':[[-39.474,1.67,-146.507],[-37.796,1.15,-152.187],60,75],
     'B35-0':[[-49.232,1.67,-143.899],[-48.619,1.55,-150.973],60,75],
-    'B37-0':[[-58.091,1.67,-89.356],[-54.948,1.75,-73.136],60,75]
+    'B37-0':[[-58.091,1.67,-89.356],[-54.948,1.75,-73.136],60,75],
+    'B84-0':[[-237.752,1.67,131.226],[-244.825,1.55,129.05],60,75]
   }
   return guide.map(info=>{
     const {name,id,at,code}=info
@@ -264,6 +270,14 @@ export function controls(world,canvas,ui){
   }
   // 上階を直接選ぶと、最初のフレームではまだ館内の床と調度品が届いていない。
   // 読み込み中だけ選択した地点の高さを保ち、床が届くまで壁の内外へ踏み出させない。
+  // 近景5または67が外れたら、モナコ館とミシュカのうち実際に立っていた床だけを再装着まで保つ。
+  // 地図などから別の視点を選べば aim が替わる。周囲を探るだけの判定では立ち位置を更新しない。
+  let upperHallFoot
+  function holdingUpperHall(){
+    const s=upperHallFoot,a=aim.base
+    return s&&s.pose===aim&&aim.mode==='walk'&&a.x===s.x&&a.z===s.z&&
+      Math.abs(a.y-s.y-1.67)<.001&&world.halls.waiting(s.code)
+  }
   function awaitingRoom(){
     if(aim.mode!=='walk'||(!point.hallEntry&&!point.roomFloor))return false
    // 上階の読み込み待ちは、選んだ地点で最初の床を取得するまでに限る。
@@ -292,12 +306,28 @@ export function controls(world,canvas,ui){
   function netherlandsLevel(x,z){
     if(aim.mode==='walk'&&x> -301&&x< -253&&z>22&&z<54)return world.netherlands?.level(x,z,aim.base.y)
   }
+  // 棟84の地上。店舗が受け持つ戸を先に通し、トイレの前室は両脇の袖壁だけを拾う。
+  function westMarketEdge(x,z){
+    if(x< -282.31||x> -246.2||z<87.06||z>127.54||aim.mode!=='walk'||aim.base.y>2.6)return false
+    // 3-84-0の外壁線。片側16.5cmはトイレと同じ歩行半径。
+    function near(ax,az,bx,bz){
+      const u=bx-ax,v=bz-az,t=clamp(((x-ax)*u+(z-az)*v)/(u*u+v*v),0,1)
+      return (x-ax-t*u)**2+(z-az-t*v)**2<.165**2
+    }
+    return near(-246.405,94.496,-267.704,87.265)||near(-267.704,87.265,-268.142,87.505)||
+      near(-268.142,87.505,-267.244,89.146)||near(-270.722,91.051,-271.621,89.409)||
+      near(-271.621,89.409,-282.108,95.151)||near(-282.108,95.151,-269.150,127.332)
+  }
   function ground(x,z){
+    // 仮想の発着場は会場側から離した専用歩行域。実際の見学通路と門の判定は既存のまま。
+    if(onPad(x,z))return padWalk(x,z)
     if(!visitorZone(x,z))return false
     if(cellWestBlocked(x,z))return false
+    if(holdingUpperHall())return x===aim.base.x&&z===aim.base.z
     if(awaitingRoom())return Math.hypot(x-point.p[0],z-point.p[2])<.001
     const hallLevel=aim.mode==='walk'?world.halls.level(x,z,aim.base.y):undefined
     if(hallLevel!==undefined)return hallLevel!==false
+    if(aim.mode==='walk'&&bookshopShut(x,z))return false
     const japan=japanFloor(x,z)
     if(japan!==undefined)return japan!==false
     const storefront=retailWay(x,z)
@@ -353,12 +383,25 @@ export function controls(world,canvas,ui){
     if(italianKiosksBlocked(x,z))return false
     const luxShop=luxRetailWay(x,z)
     if(luxShop!==undefined)return luxShop
+    const bashoShop=bashoWay(x,z)
+    if(bashoShop!==undefined)return bashoShop
     if(eastLinesBlocked(x,z))return false
     // 棟84の右の入口・共用階段・2階の2店。目の高さで階を分け、関与しない所は従来の判定へ進む。
     const upstairs=aim.mode==='walk'?convenienceUpstairs(x,z,aim.base.y):undefined
     if(upstairs!==undefined)return upstairs!==false
+    const honey=honeyWay(x,z)
+    if(honey!==undefined)return honey
+    const sweetsStep=sweetsWay(x,z)
+    if(sweetsStep!==undefined)return sweetsStep
     const shop=convenienceWay(x,z)
     if(shop!==undefined)return shop
+    // 一般施設207。西ゲートの芭蕉堂の右に続くガラス。右の戸の縦枠より手前で止める。
+    if(aim.mode==='walk'&&aim.base.y<2.8&&x> -621&&x< -613&&z> -214&&z< -209){
+      const dx=x+627.42219,dz=z+218.80315
+      const a=-.83168084*dx-.55525398*dz,q=-.55525398*dx+.83168084*dz
+      if(a>=-15.52&&a<=-9.73&&Math.abs(q-.012)<.19)return false
+    }
+    if(westMarketEdge(x,z))return false
     const sushi=kuraWay(x,z)
     if(sushi!==undefined)return sushi
     const italia=italiaFloor(x,z)
@@ -367,6 +410,7 @@ export function controls(world,canvas,ui){
     if(myakuSideBlocked(x,z))return false
     if(myakuServiceBlocked(x,z))return false
     if(commonsSideBlocked(x,z))return false
+    if(world.siteFences.blocked(x,z,aim.mode==='walk'?aim.base:null))return false
     if(apronBlocks(x,z))return false
     if(commonsCLeaf(x,z))return false
     if(nomoFanBlocked(x,z))return false
@@ -455,13 +499,18 @@ export function controls(world,canvas,ui){
     return true
   }
   function near(x,z,limit=90){
+    // 管理柵の外からの着地点探索で内側へ滑らせない。機体そのものを選んだら外縁に着地。
+    if(onPad(x,z)){
+      if(padWalk(x,z))return [x,z]
+      return [padPlace.p[0],padPlace.p[2]]
+    }
     if(visitorZone(x,z)&&Number.isFinite(lux?.hi?.luxLevel?.(x,z)))return [x,z]
-    const clear=(u,v)=>ground(u,v)&&(aim.mode==='walk'&&Number.isFinite(world.halls.level(u,v,aim.base.y))||Number.isFinite(japanFloor(u,v))||Number.isFinite(indonesiaLevel(u,v))||Number.isFinite(italiaFloor(u,v))||Number.isFinite(electricityFloor(u,v,aim.base.y))||luxRetailWay(u,v)===true||convenienceWay(u,v)===true||aim.mode==='walk'&&Number.isFinite(convenienceUpstairs(u,v,aim.base.y))||kuraWay(u,v)===true||Number.isFinite(world.portable.access(u,v))||Number.isFinite(australiaFloor(u,v))||az?.hi?.azView&&Number.isFinite(azFloor(u,v,aim.base.y))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v,aim.base.y)!==undefined||world.reborn.level(u,v,aim.base.y)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
+    const clear=(u,v)=>!onPad(u,v)&&ground(u,v)&&(aim.mode==='walk'&&Number.isFinite(world.halls.level(u,v,aim.base.y))||Number.isFinite(japanFloor(u,v))||Number.isFinite(indonesiaLevel(u,v))||Number.isFinite(italiaFloor(u,v))||Number.isFinite(electricityFloor(u,v,aim.base.y))||luxRetailWay(u,v)===true||convenienceWay(u,v)===true||sweetsWay(u,v)===true||honeyWay(u,v)===true||aim.mode==='walk'&&Number.isFinite(convenienceUpstairs(u,v,aim.base.y))||kuraWay(u,v)===true||Number.isFinite(world.portable.access(u,v))||Number.isFinite(australiaFloor(u,v))||az?.hi?.azView&&Number.isFinite(azFloor(u,v,aim.base.y))||kuwaitWay(u,v)===true||Number.isFinite(lifeFloor(u,v,aim.base.y))||lifeWay(u,v)===true||womenWay(u,v)===true||hallPass(u,v)===true||shinePass(u,v)===true||typeof terraceLevel(u,v)==='number'||stationLevel(u,v)!==undefined||world.sumitomoHall.level(u,v,aim.base.y)!==undefined||world.reborn.level(u,v,aim.base.y)!==undefined||Number.isFinite(world.eastOuter.access(u,v))||world.eastInner.deck(u,v)||world.infinity.level(u,v)!==undefined||world.usa.level(u,v,aim.base.y)!==undefined||world.parkMist.level(u,v)!==undefined||northCourt(u,v)===true||courtFront(u,v)===true||nav.elevation(u,v)<8||world.spanish.walkable(u,v))
     if(philippinesGroup?.hi?.philippinesReady&&Number.isFinite(philippinesLevel(x,z))&&ground(x,z))return [x,z]
-    if(clear(x,z))return [x,z]
+    if(clear(x,z)||bashoWay(x,z)===true&&ground(x,z))return [x,z]
     for(let r=.66;r<=limit;r+=.86)for(let j=0;j<40;j++){
       const a=j*2.39996,u=x+r*Math.cos(a),v=z+r*Math.sin(a)
-      if(clear(u,v))return [u,v]
+      if(clear(u,v)||bashoWay(u,v)===true&&ground(u,v))return [u,v]
     }
     return null
   }
@@ -510,6 +559,10 @@ export function controls(world,canvas,ui){
     const actual=limiter.advance(target,aim.base,dx,dz,view.yaw,speed,dt,seconds,heldFrame,now)
     paceMenu.limit(target,actual,now)
     return actual
+  }
+  function pausePace(){
+    limiter.idle()
+    paceMenu.limit()
   }
   function resetPace(){
     limiter.reset()
@@ -575,7 +628,7 @@ export function controls(world,canvas,ui){
     trip.angle=view.yaw+Math.atan2(Math.sin(delta),Math.cos(delta))
     trip.start=rideNow;trip.tilt=0
     setRide(trip)
-    liftText.textContent=trip.elevator?'乗車をやめる':'降り口へ'
+    liftText.textContent=trip.elevator?'乗車をやめる':choice.dir>0?'屋上の降り口へ':'地上の降り口へ'
     liftButton.classList.add('skip')
     point={...choice.stop,mode:'lift',name:trip.elevator?'エレベーター'+trip.b.id+'号機':'エスカレーター',zone:choice.stop.zone+(choice.dir>0?'　上り':'　下り')}
     optical=normal=0
@@ -616,8 +669,19 @@ export function controls(world,canvas,ui){
   const landing=world.post.landing
   let hover=null,stops=[],marker=null
   function floorAt(x,z){
+    if(aim.mode==='walk'&&onPad(x,z))return nav.ground(x,z)
+    if(holdingUpperHall())return upperHallFoot.y
     if(awaitingRoom())return point.roomFloor
     const hallLevel=aim.mode==='walk'?world.halls.level(x,z,aim.base.y):undefined
+    if(x===aim.base.x&&z===aim.base.z){
+      // 床の回答があるときだけ記録する。ハンガリー館の展示側や隣のオマーン館とは分ける。
+      const code=hallLevel>.03&&x>=17&&x<=40.6&&z>=-275&&z<=-233?'C10':
+        hallLevel>=1.185&&hallLevel<=7.186&&x>=-147&&x<=-132&&z>=-13&&z<=24?'S16-1':null
+      if(code&&Number.isFinite(hallLevel)){
+        const s=upperHallFoot??(upperHallFoot={})
+        s.pose=aim;s.x=x;s.z=z;s.y=hallLevel;s.code=code
+      }else upperHallFoot=undefined
+    }
     if(Number.isFinite(hallLevel))return hallLevel
     const japan=aim.mode==='walk'?japanFloor(x,z):undefined
     if(Number.isFinite(japan))return japan
@@ -656,10 +720,16 @@ export function controls(world,canvas,ui){
       if(Number.isFinite(bahrainLevel))return bahrainLevel
     }
     const kuwait=aim.mode==='walk'?kuwaitFloor(x,z):undefined
+    const bashoLevel=aim.mode==='walk'?bashoHeight(x,z):undefined
+    if(bashoLevel!==undefined)return bashoLevel
     const luxCounter=aim.mode==='walk'?luxRetailHeight(x,z):undefined
     if(luxCounter!==undefined)return luxCounter
     const upstairs=aim.mode==='walk'?convenienceUpstairs(x,z,aim.base.y):undefined
     if(typeof upstairs==='number')return upstairs
+    const honeyFloor=aim.mode==='walk'?honeyHeight(x,z):undefined
+    if(honeyFloor!==undefined)return honeyFloor
+    const sweetsFloor=aim.mode==='walk'?sweetsHeight(x,z):undefined
+    if(sweetsFloor!==undefined)return sweetsFloor
     const shopFloor=aim.mode==='walk'?convenienceHeight(x,z):undefined
     if(shopFloor!==undefined)return shopFloor
     const sushiFloor=aim.mode==='walk'?kuraHeight(x,z):undefined
@@ -791,7 +861,7 @@ export function controls(world,canvas,ui){
   }
   function assisted(dt,seconds,heldFrame){
     if(!walking()||!assist)return
-    if(assist==='forward'&&awaitingRoom()){paceMenu.limit();return}
+    if(assist==='forward'&&awaitingRoom()){pausePace();return}
     if(assist==='lap'){
       const a=origin+turn/R
       const actual=walkingRate(-Math.sin(a),Math.cos(a),1.79,dt,seconds,heldFrame)
@@ -807,6 +877,7 @@ export function controls(world,canvas,ui){
     if(goal?.guide)austria.steer(aim,goal,dt)
     // 曲がり角を省くと列柵に接触する時だけ、経由点まで進んでから向きを変える。
     if(len<.076&&(!stops.length||len<1e-5||aim.mode!=='walk'||brazilQueueClear(aim.base,stops[0]))){
+      pausePace()
       if(stops.length)goal=stops.shift()
       else drive('')
       return
@@ -870,6 +941,13 @@ export function controls(world,canvas,ui){
         spot={...spot,p,t,street:[p,t]}
       }
     }
+    // トルコ館脇の全景は、リングの柱の手前で左右の販売車が見える範囲に収める。
+    const trucks=spot.code==='C11-1'&&spot.mode==='walk'&&spot.p===spot.street?.[0]&&
+      spot.p[0]===14.683&&spot.p[2]===-304.468&&innerWidth<innerHeight*1.45
+    if(trucks){
+      const p=[15.034,1.67,-306.743]
+      spot={...spot,p,street:[p,spot.t],fov:76}
+    }
     stop();point=spot;moved=false
     world.halls.focus(spot.mode==='walk'?spot.code:null,spot.p)
     travel=0;distance.textContent='0 m'
@@ -877,6 +955,7 @@ export function controls(world,canvas,ui){
     const front=spot.code==='P27'&&spot.mode==='walk'&&spot.p===spot.street?.[0]&&spot.p[0]===90.42&&innerWidth<innerHeight*1.1
     aim=pose(front?{...spot,p:[84,1.69,112.8],t:[87,1.69,70],fov:55}:spot)
     if(front)aim.fit={side:.467,base:55,maxFov:104}
+    if(trucks)aim.fit={side:.94,base:76,maxFov:129}
     optical=normal=0
     // 東西の像を選んだ最初の歩行視点。画面の横幅に収まる位置までだけ後退する。
     if((spot.code==='MY-E'||spot.code==='MY-W')&&spot.mode==='walk'&&spot.p===spot.street?.[0]){
@@ -953,11 +1032,11 @@ export function controls(world,canvas,ui){
   let stepped=false
   const outside='この先は来場者エリアの外です。'
   let nextBoundary=-1
-  function boundaryNotice(){
+  function boundaryNotice(message=outside){
     const t=performance.now()
     if(t<nextBoundary)return
     nextBoundary=t+3600
-    ui.message(outside,1900)
+    ui.message(message,1900)
   }
   function step(dx,dz){
     const a=aim.base
@@ -995,16 +1074,21 @@ export function controls(world,canvas,ui){
     const count=Math.max(1,Math.ceil(Math.hypot(dx,dz)/.21))
     for(let j=0;j<count;j++){
       // 自動前進だけを乗降板の手前で止め、壁沿いに乗り場を通り過ぎないようにする。
-      const entry=assist==='forward'&&aim.mode==='roof'&&(atElevator(aim)??onLanding(aim))
+      const entry=assist==='forward'&&(aim.mode==='roof'?(atElevator(aim)??onLanding(aim)):onLanding(aim))
       if(entry){
         const {b}=entry,u=(a.x-b.x)*b.c+(a.z-b.z)*b.s
         // 有効幅が狭まる1.52mまでに、最長の一歩（0.21m）ぶんの余裕を取る。
-        if((entry.elevator?-u:u-b.exit)<=1.75){drive('');break}
+        if((entry.elevator?-u:entry.dir>0?b.comb-u:u-b.exit)<=1.75){drive('');break}
       }
       let x=a.x+dx/count,z=a.z+dz/count
       // 住友館の中では縁に沿って向きを回す。ほかの場所（undefined）は従来どおり東西か南北の片方だけ進む。
       const p=valid(x,z)?[x,z]:aim.mode==='walk'?world.sumitomoHall.slide?.(a.x,a.z,x,z,a.y,valid):undefined
-      if(!p&&aim.mode==='walk'&&!visitorZone(x,z))boundaryNotice()
+      if(!p&&aim.mode==='walk'){
+        if(onPad(a.x,a.z)){
+          if(!onPad(x,z))boundaryNotice('発着場の見学範囲はここまでです。')
+          else if(!padWalk(x,z))boundaryNotice('機体の近くは「機体を見る」で見学できます。')
+        }else if(!visitorZone(x,z))boundaryNotice()
+      }
       if(p){a.x=p[0];a.z=p[1]}
       else if(p===undefined&&valid(x,a.z))a.x=x
       else if(p===undefined&&valid(a.x,z))a.z=z
@@ -1260,7 +1344,7 @@ export function controls(world,canvas,ui){
     stepped=false
     let dx=held('KeyD','ArrowRight')-held('KeyA','ArrowLeft')+stick.x
     let dz=held('KeyW','ArrowUp')-held('KeyS','ArrowDown')-stick.y
-    if(ride||metro.active||!walking()||(!dx&&!dz&&!assist))paceMenu.limit()
+    if(ride||metro.active||!walking()||(!dx&&!dz&&!assist))pausePace()
     if(metro.active&&(dx||dz)&&assist)drive('')
     const forwardInput=dz+(assist==='forward'?1:0)
     if(available===metro.entrance&&!metro.active&&!document.body.dataset.act&&metro.atStep(aim,dx,forwardInput))

@@ -1,3 +1,4 @@
+import {windVertex,clothAir} from './pavilion-wind.js'
 import * as T from './lib/three.module.min.js'
 import {air} from './light.js'
 import {patterns} from './flag-shapes.js'
@@ -48,7 +49,8 @@ export function turkmenVisit(scene,light,mobile,uniform){
  }
 }
 
-const vert=`
+const vert=windVertex+`
+uniform float clock35;
 attribute vec3 ink;
 attribute float surface;
 varying vec3 P,Q,A;
@@ -59,7 +61,11 @@ void main(){
  A=ink;
  U=uv;
  finish=int(surface+.5);
- vec4 world=modelMatrix*vec4(position,1.);
+ if(finish==47){
+  vec3 pin=vec3(-7.877,13.907+1.34*uv.y,-16.902);
+  Q+=flyPanel(position-pin,uv.x,uv.y,35.1,clock35,1.34);
+ }
+ vec4 world=modelMatrix*vec4(Q,1.);
  P=world.xyz;
  gl_Position=projectionMatrix*viewMatrix*world;
 }`
@@ -1270,7 +1276,7 @@ function buildTurkmen(scene,light,mobile){
  root.rotation.y=angle;root.position.set(89.41,0,174.56)
  const shadow35=floorTones35(mobile),texts=signs(),clock35={value:0},baseShadows={value:shadow35.tex}
  const mat=new T.ShaderMaterial({side:T.DoubleSide,vertexShader:vert,fragmentShader:frag,
-  uniforms:{...light.uniforms,clock35,baseShadows,texts:{value:texts}}})
+  uniforms:{...light.uniforms,clothVelocity:clothAir(light),clock35,baseShadows,texts:{value:texts}}})
  const ivory=0xfaf6ed,oak=0xdba977,wood=0xb28057,brass=0xe1b75e,red=0xa92332,green=0x126043,coal=0x31292a,white=0xfffffb,blue=0x3b6db7
  let seed=35
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -3090,7 +3096,8 @@ void main(){
  }
  link(flag,(p,q,i)=>{
   const y=H+3.01-.152*i/19
-  plane(...p,...q,y,1.34,white,47,1/19,1,i/19)
+  const y2=y-.152/19
+  quad([p[0],y,p[1]],[q[0],y2,q[1]],[q[0],y2+1.34,q[1]],[p[0],y+1.34,p[1]],white,47,1/19,1,i/19)
  })
  const chair=(x,z,t,out)=>{
   shadow35.shape(x,H,z,.456,.399,t,.391,94)

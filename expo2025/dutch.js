@@ -1,3 +1,4 @@
+import {windVertex,clothAir} from './pavilion-wind.js'
 import * as T from './lib/three.module.min.js'
 import {loadMeshes} from './data.js'
 import {classifyShell} from './globe-surfaces.js'
@@ -777,7 +778,7 @@ export async function dutch(scene,light,low,ring){
      attempted=true
      // 版指定.mjs の単一ファイル化でも近景の本体を遅延読込にする。
      const url=new URL('./netherlands-visit.js',import.meta.url)
-     url.search='?v=1c1517716e'
+     url.search='?v=d2c2fe74dc'
      // 失敗したモジュールのURLを避け、成功後の再入場では同じURLを使う。
      if(retry)url.searchParams.set('retry',retry)
      pending=import(url.href).then(m=>{
@@ -788,7 +789,7 @@ export async function dutch(scene,light,low,ring){
          CanvasTexture:T.CanvasTexture,Float32BufferAttribute:T.Float32BufferAttribute,
          MeshBasicMaterial:T.MeshBasicMaterial,ShaderMaterial:T.ShaderMaterial,
          SphereGeometry:T.SphereGeometry,BufferGeometry:T.BufferGeometry
-       })
+       },{windVertex,clothAir})
        range(true)
        visit.update(target)
      },error=>{

@@ -4,6 +4,8 @@ import {printedPanel} from './panel-print.js'
 import * as T from './lib/three.module.min.js'
 import {flagPlayback} from './flag-weave.js'
 import {batch} from './scenery.js'
+import {treasury} from './flag-reverse.js'
+import {institution} from './institution-flags.js'
 import {flagOrder,patterns,poleLabels} from './flag-shapes.js'
 
 const tau=Math.PI*2
@@ -32,7 +34,9 @@ export function draw(c,code,x,y,w,h){
  c.save()
  c.translate(x,y)
  c.beginPath();c.rect(0,0,w,h);c.clip()
- if(code==='jp'||code==='bie'){
+ if(code==='rcrc'||code==='istc'||code==='isa'||code==='iter'){
+   institution(c,code,w,h)
+ }else if(code==='jp'||code==='bie'){
    c.fillStyle='#fff';c.fillRect(0,0,w,h)
    if(code==='jp'){
      c.fillStyle='#bc002d';c.beginPath();c.arc(w*.5,h*.5,h*.3,0,tau);c.fill()
@@ -50,16 +54,34 @@ export function draw(c,code,x,y,w,h){
      }
    }
  }else{
-   const [[u,v,a,b],ops]=patterns[code]
-   c.scale(w/a,h/b);c.translate(-u,-v)
-   for(const [op,param,fill,stroke,sw,rule,join,alpha] of ops){
+   const [[u,v,a,b],ops]=code==='py-back'?treasury:patterns[code]
+   if(code==='py'&&w===192&&h===128){
+     // 4:3の原図の円を横長に引き伸ばさず、左右の三色部分だけを延長する。
+     c.fillStyle='#fff';c.fillRect(0,0,w,h)
+     for(const [i,color] of ['#d52b1e','#fff','#0038a8'].entries()){
+       c.fillStyle=color;c.fillRect(0,h*i/3,w,h/3+.5)
+     }
+     c.translate((w-a*h/b)*.5,0);c.scale(h/b,h/b)
+   }else c.scale(w/a,h/b)
+   c.translate(-u,-v)
+   for(const [op,param,fill,stroke,sw,rule,join,alpha,cap] of ops){
      if(op==='s'){c.save();transform(c,param)}
      else if(op==='e')c.restore()
      else if(op==='k')c.clip(path(param))
      else{
        const p=path(param)
        if(fill!=='none'){c.fillStyle=fill;c.globalAlpha=alpha;c.fill(p,rule);c.globalAlpha=1}
-       if(stroke!=='none'&&sw>0){c.strokeStyle=stroke;c.lineWidth=sw;c.lineJoin=join;c.stroke(p)}
+       if(stroke!=='none'&&sw>0){if(cap)c.lineCap=cap;c.strokeStyle=stroke;c.lineWidth=sw;c.lineJoin=join;c.stroke(p)}
+     }
+   }
+   // 4×3版の米国旗の marker-mid は通常のパス変換では消える。原図 us-a と折れ点50か所。
+   if(code==='us'){
+     const star=new Path2D('m14 0 9 27L0 10h28L5 27z')
+     c.fillStyle='#fff'
+     for(const [j,y] of [11,37,63,89,115,141,166,192,218].entries()){
+       for(const x of j%2?[47,108,169,229,290]:[16,77,138,199,260,320]){
+         c.save();c.translate(x,y);c.fill(star);c.restore()
+       }
      }
    }
  }
@@ -73,6 +95,7 @@ function flagPrint(){
    if(code.startsWith('?'))return
    const [x,y]=cell(i)
    draw(c,code,x,y,192,128)
+   if(code==='py')draw(c,'py-back',...cell(flagOrder.length),192,128)
    const label=poleLabels[code]
    if(!label)return
    c.save();c.translate(x+200,y)
@@ -91,9 +114,18 @@ function flagPrint(){
 }
 function clothMaterial(light){
  const mat=printedPanel(light,16,flagPrint,[.78,.75,.7])
- // 旗は両面共用の薄い布。裏は透けた向きで、両面の法線に稜線が出ないようにする。
+ // サウジは両面とも読める向き、パラグアイは裏だけ国庫の紋。銘板とほかの旗の裏は変えない。
+ const sa=flagOrder.indexOf('sa'),py=flagOrder.indexOf('py')
+ const [xa]=cell(sa),[xp,yp]=cell(py),[xb,yb]=cell(flagOrder.length)
  mat.fragmentShader=mat.fragmentShader
-   .replace('vec3 base=tint*col;',`vec3 base=texture2D(tex,U).rgb;
+   .replace('vec3 base=tint*col;',`vec2 fabricPrint=U;
+     vec2 flagCell=floor(vec2(U.x,1.-U.y)*13.);
+     float flagId=flagCell.x+13.*flagCell.y;
+     if(!gl_FrontFacing&&P.y>4.){
+       if(flagId==${sa}.)fabricPrint.x=${2*xa+192}./4082.-U.x;
+       if(flagId==${py}.)fabricPrint=vec2(${xp+xb+192}./4082.-U.x,U.y-${yb-yp}./1846.);
+     }
+     vec3 base=texture2D(tex,fabricPrint).rgb;
      n=normalize(toolNormal)*sign(dot(toolNormal,n));
      gloss=.009;
      // 糸の太さは未計測。既存の微細な凹凸を布の縦横に沿わせ、画素以下の領域で消す。
@@ -133,7 +165,10 @@ export function poleAt(i,east){
  const north=i>=92
  const near=north?j%2===0:i%2===0
  const dz=north?(near?99:97.08):(near?101.34:103.26)
- return [-96.03+2.08*(shift+Math.floor(j/2))+((north===near)?1.04:0),dz,north?0:Math.PI]
+ // 西の横断路を2つ越えた区間。zKDQ3-2wWtE 63〜66.2秒の4列で前後の半間隔を確認。
+ // 奥側2列と通路の反対側2列を一緒に照合し、区間の中心と両端を保つ。
+ const offset=(start===61||start===154)?north!==near:north===near
+ return [-96.03+2.08*(shift+Math.floor(j/2))+(offset?1.04:0),dz,north?0:Math.PI]
 }
 
 function surface(parent,mat,name){
@@ -180,7 +215,7 @@ export function flagPlazas(light){
        for(let k=-7;k<=7;k++)S.detail(x+k*.038,.012,100.16,.016,.002,.28,0x444545)
      }
    }
-   const record=[],rectangles=[]
+   const record=[],panels=[]
    flagOrder.forEach((code,i)=>{
      const [x,z,angle]=poleAt(i,east),[u0,v0]=cell(i)
      record.push([i+1,code,x,z])
@@ -206,13 +241,26 @@ export function flagPlazas(light){
        pipe(px,.043,z,.028,.086,.028,0x757674)
        pipe.bar(new T.Vector3(px,.086,z),new T.Vector3(x-.061,.188,z),.024,0x797d80)
        pipe(x,.192,z,.135,.043,.135,0x86898b)
+       // 西4月17日と8月30日。帯2本と上を向く器具の見付。器具の高さ・方位は列ごとの概算。
+       const hand=z>102||z<98?1:-1
+       const arm=(r,h)=>new T.Vector3(x+.936*hand*r,h,z-.352*hand*r)
+       for(const h of [5.379,5.481])pipe(x,h,z,.132,.016,.132,0x444548)
+       pipe.bar(arm(.058,5.423),arm(.135,5.424),.036,0x313439)
+       pipe.bar(arm(.115,5.404),arm(.241,5.555),.074,0x262930)
+       cap.bar(arm(.241,5.555),arm(.246,5.561),.072,0xd4d1be)
      }
      if(code.startsWith('?'))return
-     // 布幅に沿った積分でひだの分だけ投影長を縮める。静止形状は共通。実写で追えた布だけ同じ支持辺のまま曲げる。
+     // 布幅に沿った積分でひだの分だけ投影長を縮める。初期形状と観測した6面の共通基準。
      const phase=(x*.91+z*.72),a=east?-.87:1.21
      const vx=Math.cos(a),vz=Math.sin(a)
      const edge=.077
-     for(const y of [6.65,7.846])pipe(x,y,z,.129,.034,.129,0x9a9995)
+     // 竿側の白い縁と上下2点。スイブルフックの内部形状は未確定なので接続範囲だけ示す。
+     const tie=y=>new T.Vector3(x+vx*edge,y,z+vz*edge)
+     for(const y of [6.65,7.846]){
+       pipe(x,y,z,.129,.034,.129,0x9a9995)
+       pipe.bar(new T.Vector3(x+vx*.058,y,z+vz*.058),tie(y),.012,0xb8b8b3)
+     }
+     pipe.bar(tie(6.65),tie(7.846),.008,0xdddcd6)
      const point=(s,t)=>{
        const steps=16,du=1.8*s/steps
        let forward=edge,off=0
@@ -226,13 +274,13 @@ export function flagPlazas(light){
      }
      if(code==='np'){
        // 双三角形の外形も頂点で切り、影まで同じ形にする。
-       cloth.add(9,6,(s,t)=>point(s*(.011+.568*t),t*.511))
-       cloth.add(9,6,(s,t)=>point(s*(.19+.378*t),.511+t*.489))
-     }else rectangles.push([i+1,cloth.add(16,7,point),code])
+       panels.push([i+1,cloth.add(9,6,(s,t)=>point(s*(.011+.568*t),t*.511)),code])
+       cloth.add(9,6,(s,t)=>point(s*(.193+.375*t),.511+t*.489))
+     }else panels.push([i+1,cloth.add(16,7,point),code])
    })
    cap.add().name='ポールの頂部';head.add().name='銘板下のねじ'
    const fabric=cloth.flush();labels.flush()
    group.userData.flagPoles=record
-   return flagPlayback(fabric,east,rectangles,light,group)
+   return flagPlayback(fabric,east,panels,light,group)
  }
 }

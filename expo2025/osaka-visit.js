@@ -297,7 +297,6 @@ export function rebornStage(k,bank,west){
     for(let j=1;j<a.length;j++)B.quad(a[j-1],a[j],b[j],b[j-1],0xe2e0db,0)
     line(trim[i-1],trim[i],.253)
   }
-  // 水が当たる円形の盤、周囲の長短の板目と灯具。
   // 3138.002秒の西の水盤は白縁の内側が照らされる。器具のピッチは不明。
   const arch=west.slice(4).concat(west[0])
   const inner=arch.map((p,i)=>{
@@ -305,19 +304,6 @@ export function rebornStage(k,bank,west){
     return up(p,.046).addScaledVector(V(a.z-b.z,0,b.x-a.x).normalize(),.094)
   })
   for(let i=1;i<inner.length;i++)B.beam(inner[i-1],inner[i],.014,.025,0xffb356,lit)
-  for(const pit of [V(340.073,0,-166.048),V(310.94,0,-178.19)]){
-    drum(pit,.031,.0086,1.099,0x78766e,6,48)
-    hoop(pit,.04,1.111,.009,0xaaa49c,6,48)
-    for(let i=0;i<4;i++){
-      const a=i*tau/4+.39,c=V(pit.x+.65*Math.cos(a),0,pit.z+.65*Math.sin(a))
-      drum(c,.037,.012,.091,0x514d48,6,12)
-      drum(c,.049,.005,.062,0xffcb79,lit,12)
-    }
-    for(let i=0;i<48;i++){
-      const a=i*tau/48,tip=r=>V(pit.x+Math.cos(a)*r,.041,pit.z+Math.sin(a)*r)
-      rod(tip(1.122),tip(1.948),.0028,0x55423b,0,4)
-    }
-  }
   // 進入防止用の白い丸頭標識。撮影フレームに確認できる2枚。
   for(const [x,z,nx,nz]of [[340.634,-163.885,-.48,.88],[344.247,-174.459,-.79,.61]]){
     const at=basis(x,z,nx,nz)

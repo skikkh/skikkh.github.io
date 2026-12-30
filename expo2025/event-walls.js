@@ -8,6 +8,7 @@ import {eastMarketPrint} from './east-market-print.js'
 import {windShopPanes,windShopPrint} from './wind-shop-print.js'
 import {windFoodPanes,windFoodPrices} from './wind-food-print.js'
 import {westShopWindow} from './ring-west-shop-signs.js'
+import {westStoreMark} from './west-store-imprint.js'
 import {westStairMenu} from './ring-west-menu.js'
 import {tableRow} from './waterside-tables.js'
 import {addShinePorch} from './shine-porch.js'
@@ -1430,6 +1431,8 @@ function gateK(ctx){
     rail(x-2.15,x+2.15,4.704,5.284,.208,.251,cream)
     label('EXPO2025',x-.762,5.02,1.298,.146,.26,dark)
     store(x-.76,4.812,2.215,.155,.26)
+    // JR西日本グループ、KINTETSU の上段。扉すぐ上の店名札には絵がない。
+    westStoreMark(ctx.face,x-1.366,5.259,z+.26,.522)
   }
   rail(-10.41,-8.36,2.45,3.115,.106,.151,cream)
   store(-10.277,2.833,1.8,.152,.16)

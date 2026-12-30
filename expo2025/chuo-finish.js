@@ -1,5 +1,6 @@
 import {look} from './chuo-build.js'
 import {flange,pierced} from './chuo-parts.js'
+import {doorX} from './chuo-trip.js'
 
 // 客室の内装。寸法は第1編成の車内写真を消失点と扉の間隔で割り戻したもの。
 const chrome=0xcfd2d4,black=0x15171a,lining=0xcfcdc9,half=Math.PI/2
@@ -51,7 +52,16 @@ export function cabinFinish(){
  }
  function floor(b,x0,x1){
    b.sheet((x0+x1)/2,0,0,x1-x0,2.62,0x676467,look(31,9,0,0,0),0,-half)
-   for(const s of [-1,1])b.box((x0+x1)/2,.047,s*1.297,x1-x0,.094,.014,0x7f8386,'梨地')
+   // 乗降口は下の敷居と同じ幅だけ空け、左右の壁際にだけ幅木を残す。
+   function skirting(a,d){
+     for(const s of [-1,1])b.box((a+d)/2,.047,s*1.297,d-a,.094,.014,0x7f8386,'梨地')
+   }
+   let start=x0
+   for(const x of doorX){
+     skirting(start,x-.65)
+     start=x+.65
+   }
+   skirting(start,x1)
  }
  // 窓の入る腰板。外板との間に黒いゴムと金属枠の段を見せる。
  function window(b,panes,x,s,big){

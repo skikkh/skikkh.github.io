@@ -22,6 +22,7 @@ import {surveyedUtilities} from './surveyed-utilities.js'
 import {megaCanvas} from './mega-canvas.js'
 import {westGarden} from './west-shabon.js'
 import {groupShelters} from './rest-tents.js'
+import {sweets} from './p02-sweets.js'
 import {gardenRestroom} from './garden-restroom.js'
 import {stonePergola} from './stone-pergola.js'
 import {cornerSlats} from './corner-slats.js'
@@ -85,7 +86,9 @@ import {koreaRail} from './korea-rail.js'
 import {luxAnnex} from './lux-annex.js'
 import {luxRail} from './lux-rail.js'
 import {luxRetail,luxAperture} from './lux-retail.js'
+import {basho} from './b44-basho-plan.js'
 import {convenience} from './convenience.js'
+import {honeyCafe} from './b44-honey.js?v=240a'
 import {nuriSide} from './nuri-side.js'
 import {azFacade} from './az-facade.js'
 import {windStreet} from './wind-street.js'
@@ -146,6 +149,7 @@ import {southSlips} from './bamboo-front.js'
 import {bambooSigns} from './bamboo-court.js'
 import {classifyShell} from './globe-surfaces.js'
 import {skyFacilities} from './roof-rooms.js'
+import {siteFences as installSiteFences} from './site-fences.js'
 import {siteFinish,siteFittings,siteShell} from './toilet-sites.js'
 import {waRings} from './wa-rings.js'
 import {monuments} from './monuments.js'
@@ -492,8 +496,10 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   const pergola=stonePergola(scene,light,terrainMap.ground,stoneData)
   const westPlay=westGarden(scene,light,terrainMap.ground,mobile)
   const schoolTents=groupShelters(scene,light,terrainMap.ground,mobile)
+  const sweetsTent=sweets(scene,light,mobile,renderer)
   const gardenToilet=gardenRestroom(scene,light,terrainMap.ground)
   const toiletSites=siteFittings(scene,light,terrainMap.ground)
+  const siteFences=installSiteFences(scene,light,mobile,terrainMap.ground,byGroup)
   skyFacilities(scene,light,ring,toiletSites)
   const entries=await sills(scene,light,craft.letters,ring,low,mobile)
   coCloudDistant(byGroup['49'].lo,light,scene)
@@ -781,7 +787,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(g.key==='11'){valleyGate(meshes,light);nepalVisit(meshes,light,mobile,ring);yield;nepalOuterMaskRelief(meshes,light,mobile)}
     yield
     if(g.key==='11')luxRetail(meshes,light,mobile,renderer)
+    basho(g.key,meshes,light,mobile,renderer)
     convenience(g.key,meshes,light,mobile,renderer)
+    if(g.key==='44')honeyCafe(meshes,light,mobile,renderer)
     yield
     if(g.key==='24')lifeBoxes(meshes,light)
     if(g.key==='24')villagePassage(meshes,light,terrainMap.ground)
@@ -1279,14 +1287,18 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     lifts.update(camera.position,travelClock)
     elevators.update(camera.position,travelClock)
     drinks.update(camera.position)
+    byGroup['44']?.hi?.basho?.(camera.position)
     byGroup['11']?.hi?.luxShops?.(camera.position)
     for(const k of ['44','84','61','46'])byGroup[k]?.hi?.convenience?.(camera.position)
+    byGroup['44']?.hi?.honey?.(camera.position)
     byGroup['27']?.hi?.kuraView?.(camera.position,mobile,renderer)
     pergola.update(camera.position)
     westPlay.update(camera.position,seconds)
     schoolTents.update(camera.position)
+    sweetsTent.update(camera.position)
     gardenToilet.update(camera.position)
     toiletSites.update(camera.position)
+    siteFences.update(camera.position)
     helvetia.update(camera.position)
     reborn.update(camera.position,seconds)
     shore.update(groups)
@@ -1531,5 +1543,5 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
   adaptVolumes(scene)
   if(!film){releaseRing(ring);releaseForest(scene)}
   progress(100)
-  return {halls,netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,westPlay,schoolTents,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,get waitingEntrance(){return !!entranceWait&&performance.now()-entranceWait.at>380},get preparing(){return !!entranceWait||rest.busy||heldUntil>0},get holdingFrame(){return !!entranceWait||heldUntil>0||waterHold()},get waiting(){return rest.slow&&landing&&heldUntil>0||waterHold(500)},detailBusy,photoWaiting,detail,walkQueue,db,groups,guide,fittings}
+  return {siteFences,halls,netherlands:nederland||null,hill,court,crossings,elevators,westWall,infinity,reborn,toiletSites,pergola,westPlay,schoolTents,gardenToilet,eastNtt,eastInner,eastOuter,portable,sumitomoHall,usa,helvetia,drinks,parkMist,shows,pair,entries,spanish,horns:pavilion.horns,austria,gateways,landscape,post,scene,camera,terrainMap,light,renderer,render,aim,size,changingSize,get waitingEntrance(){return !!entranceWait&&performance.now()-entranceWait.at>380},get preparing(){return !!entranceWait||rest.busy||heldUntil>0},get holdingFrame(){return !!entranceWait||heldUntil>0||waterHold()},get waiting(){return rest.slow&&landing&&heldUntil>0||waterHold(500)},detailBusy,photoWaiting,detail,walkQueue,db,groups,guide,fittings}
 }

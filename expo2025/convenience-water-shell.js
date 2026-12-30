@@ -215,28 +215,10 @@ function sideWindows(k,xs,b,head,t,metal,vents,doors=[]){
 // ガラス越しの実写は元の壁を残す。扉は外観だけで、セブンの可動扉や通路には含めない。
 function rightShop(k){
  const xs=[.53,1.45,2.43,3.43,4.42,5.42,6.4,7.38,8.436,10.266,11.28,12.25,13.23,14.22,15.257,17.086,18.12,19.03,20.03,21,21.96]
- const metal=tone([.53,.525,.51],5,0,true),pull=tone([.39,.39,.38],5,0,true)
+ const metal=tone([.53,.525,.51],5,0,true)
  const head=2.377,doors=[8,14]
  sideWindows(k,xs,0,head,3.024,metal,[2,3,4,5,16,17],doors)
- // 両扉の框、足元の板と引手の比率は店舗正面写真から。厚みと出は推定。
- function bar(l,r,b,h){
-  const f=-.034
-  k.box(l,r,b,h,f,wallDepth,metal,1,r-l>h-b?'klr':'ktb')
-  dusk(k,l-.004,r+.004,b-.004,h+.004,f-.004)
- }
- for(const i of doors){
-  const l=xs[i]+.03,r=xs[i+1]-.03,c=(l+r)/2
-  k.box(c-.008,c+.008,.012,head-.03,-.015,0,0x1d1e20,0,'klrtb')
-  for(const sign of [-1,1]){
-   const a=sign<0?l+.006:c+.008,e=sign<0?c-.008:r-.006
-   for(const x of [a,e-.105])bar(x,x+.105,.012,head-.036)
-   bar(a+.105,e-.105,.012,.355)
-   bar(a+.105,e-.105,head-.145,head-.036)
-   const x=c+sign*.08
-   k.tube([x,.845,-.103],[x,1.475,-.103],.014,pull,1,6)
-   for(const y of [.94,1.38])k.tube([x,y,-.103],[x,y,-.034],.012,pull,1,5,false)
-  }
- }
+ // 両扉の葉と引手はここでは描かない。店内を読んだあとに b84-urban.js が外へ開いた戸を立て、読む前は元の壁の閉じた戸がそのまま見える。
 }
 
 // 両側面とも元の窓割と夜の陰を残し、斜めから見える桟の厚みを付ける。

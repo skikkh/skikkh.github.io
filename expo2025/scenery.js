@@ -228,6 +228,82 @@ function horizon(scene,light){
   scene.add(distant)
   return distant
 }
+// 細線の色を付ける前に、近い横材の内側だけで裏の網と草地の接地影を遮る。
+// 長手方向が局所Xの笠木・中段・下段を1組とし、最長の笠木から周辺16m区画を引く。
+function nearRailDepth(scene,light,source,sky){
+  const m=source.instanceMatrix.array,grid=new Map(),cell=x=>Math.floor(x/16)
+  // 片側だけが歩廊なら、その側から見下ろす横材は背後の地上まで奥行きが飛ぶ。
+  // 実際の床を両側1mずつで調べる。790px・縦59度で32mmの横材が約1pxになる22mから、0.75pxの30mへと絞る。
+  const side=new Float32Array(source.count/3*2)
+  const floor=(x,y,z)=>Math.abs((sky.high(x,z)??sky.slab(x,z))-y+1.13)<.6
+  let capacity=0,inner=Infinity,outer=0
+  for(let i=0;i<source.count;i+=3){
+    const k=i*16,x=m[k+12],y=m[k+13],z=m[k+14],len=Math.hypot(m[k],m[k+2])||1
+    const nx=m[k+2]/len,nz=-m[k]/len,dir=Number(floor(x+nx,y,z+nz))-Number(floor(x-nx,y,z-nz))
+    side[i/3*2]=nx*dir;side[i/3*2+1]=nz*dir
+    const ring=Math.hypot(x,z)
+    inner=Math.min(inner,ring);outer=Math.max(outer,ring)
+    const radius=dir?30:26,dx=Math.abs(m[k])*.5+radius,dz=Math.abs(m[k+2])*.5+radius
+    for(let a=cell(x-dx);a<=cell(x+dx);a++)for(let b=cell(z-dz);b<=cell(z+dz);b++){
+      const key=a*256+b
+      let list=grid.get(key)
+      if(!list)grid.set(key,list=[])
+      list.push(i)
+      capacity=Math.max(capacity,list.length*3)
+    }
+  }
+  const mat=light.material(5,null,[1,1,1])
+  mat.colorWrite=false;mat.depthWrite=true
+  mat.transparent=true;mat.forceSinglePass=true
+  const depth=new T.InstancedMesh(source.geometry,mat,capacity)
+  depth.name='大屋根リング・近い横材の奥行き'
+  // 不透明物の後、菱網と横材の色の前に描く。
+  depth.renderOrder=-1;depth.visible=false;depth.count=0
+  // 支柱の既存プログラムと同じ属性構成にそろえる。色の書き込みは行わない。
+  depth.setColorAt(0,new T.Color())
+  depth.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  depth.frustumCulled=false
+  scene.add(depth)
+  const last=V(Infinity,0,0),attr=depth.instanceMatrix,input=source.instanceMatrix
+  return p=>{
+    // 描画停止時に属性から切り離される配列を更新関数に持ち続けない。
+    const m=input.array,out=attr.array
+    if(!m||!out||last.equals(p))return
+    last.copy(p)
+    const list=grid.get(cell(p.x)*256+cell(p.z))
+    depth.visible=false;depth.count=0
+    if(!list)return
+    // 歩廊側の延長は縁から2mで戻し、地上から見上げる遠景に適用しない。
+    const ring=Math.hypot(p.x,p.z),deck=1-T.MathUtils.smoothstep(Math.max(inner-ring,ring-outer),0,2)
+    let n=0
+    for(const first of list){
+      const j=first/3*2,k0=first*16
+      const across=(p.x-m[k0+12])*side[j]+(p.z-m[k0+14])*side[j+1]
+      const open=deck*T.MathUtils.smoothstep(across,0,2)*T.MathUtils.smoothstep(p.y-m[k0+13],-1.13,.35)
+      const full=5.5+16.5*open,radius=9+21*open
+      for(let i=first;i<first+3;i++){
+        const k=i*16,dx=m[k],dy=m[k+1],dz=m[k+2]
+        const x=p.x-m[k+12],y=p.y-m[k+13],z=p.z-m[k+14]
+        const t=Math.max(-.5,Math.min(.5,(x*dx+y*dy+z*dz)/(dx*dx+dy*dy+dz*dz)))
+        const d2=(x-t*dx)**2+(y-t*dy)**2+(z-t*dz)**2
+        // 横からは手前の笠木に奥の横材や草の影が重なる。目線の高さに近い56mmの笠木だけを対象に、
+        // 縦790px・59度で正面から2〜1.5pxになる区間で断面を絞る。中段・下段の奥行きは変えない。
+        const cap=i===first&&Math.abs(y)<2.3&&d2<26*26
+        if(!cap&&d2>=radius*radius)continue
+        const d=Math.sqrt(d2)
+        let w=1-T.MathUtils.smoothstep(d,full,radius)
+        if(cap)w=Math.max(w,(1-T.MathUtils.smoothstep(Math.abs(y),1.15,2.3))*(1-T.MathUtils.smoothstep(d,19.5,26)))
+        if(w<.001)continue
+        const at=n++*16
+        for(let j=0;j<16;j++)out[at+j]=m[k+j]*(j>=4&&j<12?w:1)
+      }
+    }
+    depth.count=n
+    if(!n)return
+    attr.clearUpdateRanges();attr.addUpdateRange(0,n*16);attr.needsUpdate=true
+    depth.visible=true
+  }
+}
 function rails(scene,light,nav){
   const box=new T.BoxGeometry()
   const add=batch(scene,light.material(5,null,[1,1,1]),box)
@@ -258,7 +334,9 @@ function rails(scene,light,nav){
       bar(-1.03,.032,.032,steel)
     }
   }
-  rail.add().name='大屋根リング・笠木と横材'
+  const beams=rail.add()
+  beams.name='大屋根リング・笠木と横材'
+  const updateRailDepth=nearRailDepth(scene,light,beams,nav.sky)
   // 海上部の連絡路と基礎
   const span=tau/612
   for(let i=0;i<612;i++){
@@ -298,6 +376,7 @@ function rails(scene,light,nav){
     for(let j=-2;j<=2;j++)add(x+j*.119*c(a),.47,z+j*.119*s(a),.105,.075,4.6,wood,-a)
   }
   add.add()
+  return updateRailDepth
 }
 // 実在の列間隔が変化するユニット境界で、主通路の両側にある柱から取り付け面を計算。
 async function bases(scene,light){
@@ -357,7 +436,7 @@ export async function scenery(scene,light,nav,mobile,ring){
   philippineWalk(scene,light,nav,batch,ring)
   const view=horizon(scene,light)
   port(scene,light,mobile)
-  rails(scene,light,nav)
+  const updateRailDepth=rails(scene,light,nav)
   const updateBamboo=crossedBamboo(scene,light,nav,mobile)
   const updateSouth=womenGarden(scene,light,{base:womenSouthBase})
   const updateWest=westPlants(scene,light,'west',-.714)
@@ -371,5 +450,5 @@ export async function scenery(scene,light,nav,mobile,ring){
   const [plants,feet]=await Promise.all([garden(scene,light,nav,mobile),bases(scene,light)])
   const updatePlaza=plazaLamps(scene,light,nav,batch)
   treeView(scene,light.cutouts)
-  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p,fov){updateInnerSky(p,fov);plants.update(p);feet(p);updateBamboo(p);updateBritish?.(p,fov);updateSouth(p);updateWest(p);updateUpper(p);updateWA(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
+  return {view,trees:plants.trees,loadRoof:plants.loadRoof,update(p,fov){updateRailDepth(p);updateInnerSky(p,fov);plants.update(p);feet(p);updateBamboo(p);updateBritish?.(p,fov);updateSouth(p);updateWest(p);updateUpper(p);updateWA(p);updateSeats(p);updateStreet(p);updatePlaza(p);updatePots?.(p)}}
 }

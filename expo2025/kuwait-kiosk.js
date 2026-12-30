@@ -1,3 +1,4 @@
+import {poleCloths} from './pavilion-cloth.js'
 // 103 signsの売店。地上・台・軒・屋根の536面を分け、既存の49頂点の外周に沿わせる。
 import {location27,parts27} from './kuwait-parts.js'
 import {glass27} from './kuwait-service.js'
@@ -109,6 +110,7 @@ export function kiosk27(ring,light,src){
   beam(dark,[x,2.218,37.199],[x,2.253,37.199],.047,8,.001)
  }
  // 階段側に並ぶ金属鉢と小旗。
+ const smallFlags=[]
  function pot(x,z,flag){
   beam(nickel,[x,1.065,z],[x,1.199,z],.062,10,.083)
   ball([.128,.268,.126],x,1.267,z,.129,.124,.127,9,5)
@@ -120,14 +122,13 @@ export function kiosk27(ring,light,src){
   if(!flag)return
   const at=(t,h)=>[x+.071-.156*t-.044*h,1.324-.119*h-.057*t,z-.131-.036*t+.019*Math.sin(3*t)]
   beam(steel,[x,1.066,z-.131],at(0,-.072),.005,4)
-  for(const [j,color]of [[0,[.044,.406,.234]],[1,ivory],[2,[.783,.073,.094]]]){
-   grid(color,3,1,(t,h)=>at(t,(j+h)/3))
-  }
-  face(black,...[[0,0],[.329,.333],[.329,.666],[0,1]].map(([u,v])=>{
-   const p=at(u,v);p[2]-=.003;return p
-  }))
+  smallFlags.push(['kw',...at(0,0),.119,-.156,-.036,.057,-.044,0])
  }
  for(const [x,z]of [[11.226,35.96],[11.499,35.872],[11.784,35.83],[12.062,35.841],[9.689,36.81]])pot(x,z,true)
+ const cloth=poleCloths(light,'P27 売店の鉢に挿した旗',smallFlags)
+ cloth.position.copy(src.position);cloth.position.x+=99.24571991;cloth.position.z+=26.77737045
+ cloth.rotation.y=Math.atan2(-.30447328,.95252088)
+ cloth.userData.group=52;ring.push(cloth)
  box(wood,10.963,1.163,36.132,.278,.196,.032)
  box(wood,10.42,1.258,42.368,.237,.386,.033)
  box(black,10.208,1.186,42.037,.298,.242,.156)

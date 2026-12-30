@@ -1,3 +1,4 @@
+import {shopping} from './store-imprint.js'
 // 東ゲート店の文字と絵。公式写真と来場者写真で読めた文言だけを組み、読めない細字は行の位置だけを残す。
 const {PI,sin,cos}=Math,TAU=2*PI
 export const sans='"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif',latin='Helvetica,Arial,"Liberation Sans",sans-serif',impact='Impact,"Arial Black","Hiragino Sans",sans-serif'
@@ -52,14 +53,39 @@ export const wallWords=[[28,29,30,31,32,33,34],[21,22,23,24,25,26,27],[14,15,16,
 export function prints(b){
  const C={},cell=b.cell
  C.white=cell(8,8,(c,w,h)=>fill(c,w,h,'#fff'))
- C.sign=cell(1402,414,(c,w,h)=>{fill(c,w,h,'#eef0f3');myaku(c,248,196,1.18,{bags:true});text(c,'EXPO2025',446,160,86,ink,{weight:700,font:latin,align:'left',width:486});c.fillStyle='#8fc2e2';c.fillRect(446,219,826,3);text(c,'OFFICIAL',444,284,92,red,{weight:700,font:latin,align:'left',width:462});text(c,'STORE',924,284,92,'#1b86cc',{weight:700,font:latin,align:'left',width:348})},.8)
- C.entrance=cell(420,580,(c,w,h)=>{fill(c,w,h,'#edeef1');c.strokeStyle='#2b2c30';c.lineWidth=7;c.beginPath();c.moveTo(168,62);c.lineTo(46,62);c.moveTo(90,24);c.lineTo(46,62);c.lineTo(90,100);c.stroke();text(c,'入口',288,50,66,'#26272b',{weight:500,spread:6});text(c,'Entrance',290,106,28,'#26272b',{weight:400,font:latin,spread:3});text(c,'大丸松坂屋百貨店',226,150,21,'#34353a',{weight:500,spread:2});myaku(c,210,300,1.05,{mono:true});text(c,'EXPO2025',210,466,30,'#26272b',{weight:700,font:latin});text(c,'OFFICIAL STORE',210,498,24,'#26272b',{weight:700,font:latin})})
+ // 東ゲート店。袋と片脚を上げた姿。入口板は10月、暖簾は店舗の右端の接写の単色刷り。
+ C.sign=cell(1402,414,(c,w,h)=>{
+  fill(c,w,h,'#eef0f3');shopping(c,148,49,272)
+  const type=(t,x,y,w,h,color)=>{
+   c.save();c.font='700 120px '+latin;c.textBaseline='alphabetic';c.textAlign='left'
+   const m=c.measureText(t);c.translate(x,y);c.scale(w/(m.actualBoundingBoxLeft+m.actualBoundingBoxRight),h/(m.actualBoundingBoxAscent+m.actualBoundingBoxDescent))
+   c.fillStyle=color;c.fillText(t,m.actualBoundingBoxLeft,m.actualBoundingBoxAscent);c.restore()
+  }
+  type('EXPO2025',440,122,473,72,'#595757')
+  c.fillStyle='#0068b6';c.fillRect(440,215,816,2.3)
+  type('OFFICIAL',440,236,451,76,'#e60012');type('STORE',912,236,335,76,'#0068b6')
+ },.8)
+ C.entrance=cell(420,580,(c,w,h)=>{
+  const ink='#202124',paper='#edeef1'
+  fill(c,w,h,paper);c.strokeStyle=ink;c.lineWidth=9;c.beginPath();c.moveTo(188,96);c.lineTo(51,96);c.moveTo(121,31);c.lineTo(51,96);c.lineTo(121,161);c.stroke()
+  text(c,'入口',298,69,65,ink,{weight:500,spread:6});text(c,'Entrance',299,136,31,ink,{weight:400,font:latin,spread:2})
+  text(c,'大丸松坂屋百貨店',210,185,20,ink,{weight:500,spread:1})
+  shopping(c,131,208,158,{ink,paper})
+  text(c,'EXPO2025',210,388,22,ink,{weight:700,font:latin})
+  c.fillStyle=ink;c.fillRect(141,403,138,1.8)
+  text(c,'OFFICIAL',210,424,29,ink,{weight:700,font:latin});text(c,'STORE',210,458,29,ink,{weight:700,font:latin})
+ })
  // 大暖簾は8枚。両端の縦書きと二つの紋。
  C.noren=cell(1640,600,(c,w,h)=>{
   fill(c,w,h,'#f1efea');const p=w/8;for(let i=0;i<26;i++){c.fillStyle=`rgba(120,112,100,${.008+.008*((i*5)%3)})`;c.fillRect((i*67)%w,0,8+(i*13)%22,h)}
   daimaru(c,2*p,330,112);matsuzakaya(c,6*p,330,112)
   text(c,'THE',100,336,25,'#27282c',{weight:800,font:impact});text(c,'PERFECT',100,364,25,'#27282c',{weight:800,font:impact});text(c,'うれしい',100,396,25,'#27282c',{weight:900});hare(c,102,452,.36,false);text(c,'SOU',100,532,24,'#27282c',{weight:800,font:impact});text(c,'VENIRS',100,558,24,'#27282c',{weight:800,font:impact})
-  column(c,'大丸松坂屋百貨店',7*p+100,228,20,'#2b2c30',{weight:500,step:1.12});myaku(c,7*p+100,456,.34,{mono:true,bags:true});text(c,'EXPO2025',7*p+100,520,14,'#26272b',{weight:700,font:latin});text(c,'OFFICIAL',7*p+100,540,16,'#26272b',{weight:700,font:latin});text(c,'STORE',7*p+100,558,16,'#26272b',{weight:700,font:latin})
+  const mid=7*p+100
+  column(c,'大丸松坂屋百貨店',mid,229,20,'#2b2c30',{weight:500,step:1.12})
+  shopping(c,mid-36,420,72,{ink:'#242322',paper:'#f1efea'})
+  text(c,'EXPO2025',mid,504,10,'#26272b',{weight:700,font:latin})
+  c.fillStyle='#26272b';c.fillRect(mid-32,511,64,1)
+  text(c,'OFFICIAL',mid,521,13,'#26272b',{weight:700,font:latin});text(c,'STORE',mid,538,13,'#26272b',{weight:700,font:latin})
  },.92)
  // 出口の暖簾。遠景では白地と丸い印1つまで。印の中身は読めないため、塗りの濃淡だけを置く。
  C.norenOut=cell(420,300,(c,w,h)=>{fill(c,w,h,'#ebe9e4');c.strokeStyle='#3a3b40';c.lineWidth=12;c.beginPath();c.arc(236,170,58,0,TAU);c.stroke();disc(c,236,170,30,'rgba(58,59,64,.55)')})

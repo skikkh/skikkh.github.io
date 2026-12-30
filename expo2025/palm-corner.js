@@ -1,3 +1,4 @@
+import {poleCloths} from './pavilion-cloth.js'
 // 13-0正面の旗竿とヤシ。06OC95892B、06OC95893Bの高さ別測点。
 // 旗と葉先の高さまで幹が伸びた扱いの5件を差し替える。
 import * as T from './lib/three.module.min.js'
@@ -62,7 +63,12 @@ function build(light,nav){
   }
  }
  pieces(10,geo(v,ix))(0,0,0,1,1,1,0x354632)
- return finish()
+ const root=finish()
+ // 2025年8月31日正面。既存の測点の竿を使い、桟の前の3枚だけを追加。
+ const order=['jp','my','asean']
+ root.add(poleCloths(light,'P02 竹の外壁前の三旗',measured.poles.map(([a,b],i)=>
+   [order[i],a-x+.071,9.961,b-z,1.16,1.666,.248,.186])))
+ return root
 }
 export function palmCorner(scene,light,nav,selected){
  // 土の高さと接触陰影は、旗の上端でなく地表から連続している幹1本で求める。

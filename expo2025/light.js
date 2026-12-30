@@ -4262,7 +4262,8 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     const curve=dayCurve(h)
     // 時間を進める場合は早朝から昼、夕焼けへと移る前に空と雲を用意しておく。
     const [late]=await Promise.all([advance||curve.dusk>.56?evening||skyImage('sky2'):null,
-      (advance||water||curve.dusk>.008)&&!magic?loadCloud():null,magic?loadStars():null])
+      // 夜間は daylightSky が雲を読まない。時間再生と雨天の昼公演では続けて使う。
+      (advance||water||(!curve.night&&curve.dusk>.008))&&!magic?loadCloud():null,magic?loadStars():null])
     checkLighting()
     if(token!==clock)return
     if(late){

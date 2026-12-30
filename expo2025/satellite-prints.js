@@ -1,3 +1,4 @@
+import {modules} from './sign-modules.js'
 // サテライトスタジオ東・西の掲示。看板と銘板は2025年8月20日の来場写真、木材提供元の現地写真、公式VR、竣工写真で照合。
 // 文言は写真で読めた行だけ。写真の誤記（Ttree等）もそのまま残す。単位は各版面の画素。
 const sans='"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic",sans-serif',latin='Arial,Helvetica,sans-serif'
@@ -48,10 +49,12 @@ function slab(c,x,y,w,h,r,fill){
  c.beginPath();c.moveTo(x+r,y);c.lineTo(x+w-r,y);c.quadraticCurveTo(x+w,y,x+w,y+r);c.lineTo(x+w,y+h-r);c.quadraticCurveTo(x+w,y+h,x+w-r,y+h)
  c.lineTo(x+r,y+h);c.quadraticCurveTo(x,y+h,x,y+h-r);c.lineTo(x,y+r);c.quadraticCurveTo(x,y,x+r,y);c.closePath();c.fillStyle=fill;c.fill()
 }
-const matrix=[[0x1fcd27f,0x1047a41,0x175d75d,0x174c05d,0x1746e5d,0x104b641,0x1fd557f,0x1cd00,0x1df7bc4,0x12350c1,0x78c27,0x13e32,0xce3bcb,0x9901c9,0x11fc8e7,0xaa6c92,0x17f1bf8,0x1d31b,0x1fd935b,0x1053d18,0x17509fa,0x174d83c,0x1751791,0x105bdda,0x1fd0b23],[0x1fcd27f,0x1047a41,0x175d75d,0x174c05d,0x1746e5d,0x104b641,0x1fd557f,0x1cd00,0x1df7bc4,0x12350c1,0x78c27,0x13e32,0xce3bcb,0x9901c9,0x11fc8e7,0xaa6c92,0x17f1bf8,0x1d31b,0x1fd935b,0x1053d18,0x16509fa,0x174d83c,0x1751791,0x105bdda,0x1fd0b23]]
-function qr(c,x,y,s,id=0,dark='#111216',light='#f2f2ee'){
- c.fillStyle=light;c.fillRect(x-s*2.2,y-s*2.2,s*29.4,s*29.4);c.fillStyle=dark
- matrix[id].forEach((bits,j)=>{for(let i=0;i<25;i++)if(bits>>24-i&1)c.fillRect(x+i*s-.15,y+j*s-.15,s+.3,s+.3)})
+// 木材提供元の17枚と案内板を個別に復号。13・17の一マスを含め25×25で共通。
+const komatta=[33330815,17087553,24500061,24381021,24439901,17095233,33379711,91904,4701687,17175945,29909952,10025216,27769062,19333426,30287857,9596074,4174333,28415744,28676991,3242305,12525917,7878237,18075997,12024641,25796991]
+function qr(c,x,y,s,dark='#111216',light='#f2f2ee'){
+ // 柱17枚の白余白は実写の一辺約1.45マス。白地の説明幕では同じ格子の周囲も白。
+ c.save();c.fillStyle=light;c.fillRect(x-s*1.45,y-s*1.45,s*27.9,s*27.9)
+ modules(c,komatta,x,y,25*s,dark,light);c.restore()
 }
 // 毎日放送。横向きの獅子が左右から挟む。1430×470
 function mbs(c){
@@ -178,10 +181,10 @@ function plaque(c,i){
   row(c,'Column of',266,33,8.6,60,latin);row(c,'Komatta-Ki',266,44,8.6,60,latin)
   row(c,d[0],24,106,19.5,292,sans,700);row(c,d[1],24,124,11.2,292,latin,600)
   d[2].split('|').forEach((t,j)=>row(c,t,24,160+j*12.5,8.2,206,sans,600));d[3].split('|').forEach((t,j)=>row(c,t,24,189+j*8.4,6.3,206,latin,400))
-  row(c,'柱の詳細はこちら',266,150,6.6,54);qr(c,270,159,1.86,+(i===16));return
+  row(c,'柱の詳細はこちら',266,150,6.6,54);qr(c,270,159,1.86);return
  }
  row(c,'Column of',30,74,8.6,60,latin);row(c,'Komatta-Ki',30,84,8.6,60,latin)
- row(c,'柱の詳細はこちら',30,154,6.6,54);qr(c,34,163,1.86,+(i===12))
+ row(c,'柱の詳細はこちら',30,154,6.6,54);qr(c,34,163,1.86)
  let y=26
  const st=stacks[i+1],total=st.reduce((a,b)=>a+b[0],0),k=184/total
  let q=30
@@ -203,7 +206,7 @@ function banner(c){
  const jb=['こんなふうに、木は、私たち人間が決めたひとつの役割だけでその価値が決','まったり失ったりするものではないことに、あらためて気づく機会となりました。','ぜひこの建物をぐるりと周って、あらたな役目を担った「困った木」の個性を感','じていただくとともに、1本1本の木がなぜ困っていたのか、その背景にあるス','トーリーをWEBサイトからぜひご覧ください。']
  const en=['These are stacked columns, made by piling up various types of wood—such as','street trees that were cut down due to the risk of falling, or lumber that had','finished its role in industrial use. All of them are trees that, for one reason or','another, had reached the end of their original purpose. We’ve named these','materials “Komatta-Ki”—a term that translates to “problematic trees” —and','launched a project to collect them from all over Japan. Though these trees','lost their significance in their original places, they now stand tall, supporting','the roof with strength and dignity, fully demonstrating their potential as','building materials. This project became a powerful reminder that the value of','wood—and of all things—is not defined by a single role assigned by humans.','We invite you to walk around the building and experience the unique','personalities of each of these “Komatta-Ki” in their new role. You can also','discover the individual stories behind why each tree was once considered','“problematic” by visiting our website.']
  ja.forEach((t,i)=>row(c,t,38,129+i*18.4,10.6,356,sans,600));jb.forEach((t,i)=>row(c,t,38,251+i*18.4,10.6,356,sans,600));en.forEach((t,i)=>row(c,t,38,356+i*15.4,10.1,356,latin,500))
- c.fillStyle=bl;c.fillRect(38,584,300,1);c.fillRect(38,630,300,1);c.fillStyle='#23242c';row(c,'困った木について',42,612,11.5,90,sans,700);row(c,'About “Komatta-Ki”',134,612,9,90,latin,500);qr(c,352,583,1.86,0,'#2a2425','#eceae8')
+ c.fillStyle=bl;c.fillRect(38,584,300,1);c.fillRect(38,630,300,1);c.fillStyle='#23242c';row(c,'困った木について',42,612,11.5,90,sans,700);row(c,'About “Komatta-Ki”',134,612,9,90,latin,500);qr(c,352,583,1.86,'#2a2425','#eceae8')
  // 平面図。中心(640,322)、1m=17.7。建物・敷材・砂利の輪は竣工平面図と同じ座標。
  c.save();c.translate(650,300);c.scale(17.3,17.3)
  const U=([u,v])=>[-v,u]

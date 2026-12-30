@@ -1,8 +1,10 @@
+import {westSide} from './west-side-imprint.js'
 import {westRingGuide} from './west-ring-guide.js'
 import {westPlazaGuide} from './west-plaza-guide.js'
 import {mapPanelFocus} from './map-panel-focus.js'
 import {seatWood,stockMesh} from './seat-rows.js'
-import {westGatePage} from './ring-directory.js'
+import {skySide} from './sky-imprint.js'
+import {westGatePage,skyPage} from './ring-directory.js'
 import {moverRoute,moverSideSheet,rangePrint} from './east-plaza-posts.js'
 import {observedTerminal} from './guide-display.js'
 import * as T from './lib/three.module.min.js'
@@ -782,6 +784,32 @@ function westPanel(S,light){
 }
 
 // 06OC95870B・871BとWest-40。2基の地図は互いに別で、見えた面だけ作図。
+// 06OC95880E の鉛直面。長辺は施工写真側が全体図、Sora-07 の側が周辺図。
+// Sora-07 と Sora-09 の短辺は同じポーズの反転ではない。
+// 調和は06OC95993A。逆立ちを正面に見るとポルトガル館が後ろ。全体図と周辺図の向きは空と逆。
+function skyInformation(S,light,harmony=false){
+ const [x,z,a,site]=harmony?[173.8452,192.2178,-.6882642,'調和の広場']:[48.5704,-267.9728,.2068294,'空の広場']
+ const {box,p,occlude,stop}=frame(S,x,z,a)
+ const focus=mapPanelFocus(globalThis.matchMedia?.('(max-width: 800px), (pointer: coarse)')?.matches)
+ S.near.userData.westGuideFocus=focus
+ box(0,.15,0,1.64,.30,.816,0x454552)
+ box(0,1.347,0,1.762,2.079,.904,white)
+ for(const y of [.308,2.387])box(0,y,0,1.785,.025,.924,iron)
+ for(const edge of [-1,1]){
+   for(const j of [-1,1])box(.875*edge,1.347,.445*j,.019,2.06,.021,iron)
+   const full=harmony?edge<0:edge>0
+   const main=c=>skyPage(c,!full,harmony)
+   const page=face(S,light,site+(full?'・全体図':'・周辺図'),new T.PlaneGeometry(1.727,2.044),896,1024,main)
+   page.position.copy(p(0,edge*.455,1.347));page.rotation.y=(edge<0?Math.PI:0)-a
+   focusMap(focus,page,896,1024,main)
+   // Chowa-12 の反対面はマーク以下が9×13画素。情報記号だけ保持。
+   const side=c=>skySide(c,edge>0,harmony?(edge<0?0:-1):null)
+   const info=face(S,light,site+(edge>0?'・短辺東':'・短辺西'),new T.PlaneGeometry(.865,2.044),448,1024,side)
+   info.position.copy(p(.884*edge,0,1.347));info.rotation.y=edge*Math.PI/2-a
+   focusMap(focus,info,448,1024,side)
+ }
+ stop(-.44,0,.44,0,.452);occlude(0,0,1.66,.84)
+}
 function westGateSigns(S,light){
  const focus=mapPanelFocus(globalThis.matchMedia?.('(max-width: 800px), (pointer: coarse)')?.matches)
  S.near.userData.westGuideFocus=focus
@@ -793,10 +821,14 @@ function westGateSigns(S,light){
    for(const i of [-1,1])for(const j of [-1,1])box(.871*i,1.347,.445*j,.02,2.06,.021,iron)
    const front=face(S,light,'西門・地図'+k,new T.PlaneGeometry(1.717,2.044),896,1024,c=>westGatePage(c,k))
    front.position.copy(p(0,-.455,1.347));front.rotation.y=Math.PI-a
-   const info=face(S,light,'西門・案内記号'+k,new T.PlaneGeometry(.865,2.044),352,816,c=>westGatePage(c,'短辺'))
-   info.position.copy(p(.881*sign,0,1.347));info.rotation.y=sign*Math.PI/2-a
    focusMap(focus,front,896,1024,c=>westGatePage(c,k))
-   focusMap(focus,info,448,1024,c=>westGatePage(c,'短辺'))
+   // 周辺図は両側に指差し。全体図の右は片脚。全体図左は9月16日の写真で右半分しか見えないため従来の版を維持。
+   for(const edge of [sign,-sign]){
+    const draw=k==='奥'&&edge===1?c=>westGatePage(c,'短辺'):c=>westSide(c,k==='奥')
+    const info=face(S,light,'西門・案内記号'+k+(edge===sign?'':'の反対側'),new T.PlaneGeometry(.865,2.044),352,816,draw)
+    info.position.copy(p(.881*edge,0,1.347));info.rotation.y=edge*Math.PI/2-a
+    focusMap(focus,info,448,1024,draw)
+   }
    stop(-.426,0,.426,0,.452);occlude(0,0,1.64,.83)
  }
  // 同日の測量には残らない手前の仮設札。957-0の四隅と反対の脚で推定。
@@ -1374,6 +1406,8 @@ export function avenueFittings(section,light){
  northernDining(section,light)
  westTerrace(section,light)
  section('西門・店舗の窓の表示',S=>westShopWindow(S,light))
+ section('調和の広場・ポルトガル館の前の地図',S=>skyInformation(S,light,true))
+ section('空の広場・エスカレーター脇の地図',S=>skyInformation(S,light))
  section('西門・二つの地図と誘導柱と立札',S=>{westGateSigns(S,light);westGuide(S,light,true)})
  section('西通路・W07南の三段',S=>westRingPost(S,light))
  section('西通路・球体前の案内',S=>westGuide(S,light,false))

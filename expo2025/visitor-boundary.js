@@ -1,8 +1,10 @@
 // 会期後半の来場者向け地上通路の外縁。個別建物、植床、実測した柵と水際は通常の判定を併用。
 // 施設の未測量箇所は協会地図と正射画像による近似。数cmの継ぎ目だけを吸収し、敷地外への着地は許さない。
 import {edges,fromStation,toWest,foot} from './outer-line.js'
+import {bashoZone} from './b44-basho-plan.js'
 import {eastLotWalk229} from './bus-east-access.js'
 import {walk,stand,connection,fence,guidingLines} from './terminal-edges.js'
+import {noriZone} from './b44-nori-gate.js'
 
 function zone(points){
  const xs=points.map(p=>p[0]),zs=points.map(p=>p[1])
@@ -60,6 +62,10 @@ const pavilion=zone([[-12.31,23.16],[0,0],[0,-8],[54.9,-12],[54.9,4.03],[72.8,4.
  [-327.222+.55352*u-.83283*v,-219.018-.83283*u-.55352*v]))
 // W01 テーマウィークスタジオは舞台側の角。
 const studio=zone([[-89.61,-390.69],[-74.65,-386.22],[-77.3,-377.4],[-92.31,-381.63]])
+// W41。既設 modular-booths.js の屋外通路だけを来場範囲に含める。
+// 便房・傾斜壁は引き続き toiletSites.access が判定。北側の駐車列へは延ばさない。
+const w41Walk=zone([[24,308],[725,308],[725,578],[24,578]].map(([u,v])=>
+ [76.227977+.0538549245*u-.0159691291*v,-371.036441+.0159691291*u+.0538549245*v]))
 // リングサイドマーケットプレイス西、東。道路側の裏壁は外廊下と平行ではない。
 const marketW=zone([[-76,-3],[-76,12.9],[80.2,12.9],[80.2,-3]].map(([s,t])=>{
  const d=t+10.846-.00633*s
@@ -72,6 +78,16 @@ const osaka=zone([[355,-240],[357,-249],[362,-257],[369,-261],[377,-261],[385,-2
 // 東ゲートの大丸松坂屋の裏通路、隣棟との間の出口、三菱未来館の第2シアター。
 const department=zone([[3.5,-14.4],[26.39,-14.4],[26.39,14.74],[3.5,14.74]].map(([u,v])=>
  [581.536-.6340814*u-.7732663*v,-41.62+.7732663*u-.6340814*v]))
+// 一般施設215の西壁。既存の店の奥行きと通行格子の境に残った、開口のない区間。
+const westWall215=strip([5.9,7.7].map(v=>
+ [581.536+.6340814*26.3906-.7732663*v,-41.62-.7732663*26.3906-.6340814*v]),.17)
+// 東ゲート店 MARUZEN JUNKUDO の売場、会計の前、側面の出口と、右の店との間の通路。会計の台の奥は含めない。
+const bookshop=zone([[-20.4,-13.6],[-.6,-13.6],[-.6,-14.4],[3.7,-14.4],[3.7,-5.8],[-20.4,-5.8]].map(([u,v])=>
+ [581.536-.6340814*u-.7732663*v,-41.62+.7732663*u-.6340814*v]))
+// 同じ店の壁の内側。内装が届く前は、硝子を抜けて空の建物へ入れないようにする。左の棟（ローソン側）は含めない。
+const bookshopShell=zone([[-20.67,-15.42],[-.67,-15.42],[-.67,7.846],[-8.96,7.846],[-8.96,7.396],[-20.67,7.396]].map(([u,v])=>
+ [581.536-.6340814*u-.7732663*v,-41.62+.7732663*u-.6340814*v]))
+export const bookshopShut=(x,z)=>x>574&&x<607&&z> -64&&z< -31&&bookshopShell(x,z)
 const theater=zone([[15.8,-5.6],[15.8,5.7],[29,5.7],[29,-5.6]].map(([u,v])=>
  [514.410461+.94129*(67.35-u)+.33757*v,-17.280861+.33757*(67.35-u)-.94129*v]))
 // 専用道の夢洲側の白線・路肩から歩行者の半径20cmを引く。位置は westBusSection の断面から。
@@ -108,18 +124,28 @@ function second(u,v){
  if(v<=455.7&&u>=-88.862&&u<=-78.398)return true
  return guidingLines.platform(u,v)
 }
+// 西ゲート J棟の神戸養蜂場カフェ。戸口と店の床だけ。什器と戸の開閉は b44-honey.js が決める。
+const honeyRoom=zone([[-46.4,-.4],[-44.95,-.4],[-44.95,-.26],[-31.25,-.26],[-31.25,11.1],[-47.95,11.1],[-47.95,-.26],[-46.4,-.26]].map(([a,q])=>
+ [-627.42219-.83168084*a-.55525398*q,-218.80315-.55525398*a+.83168084*q]))
+import {onPad} from './vertiport-pad.js'
 export function visitorZone(x,z){
+ if(onPad(x,z))return true
  if(!Number.isFinite(x)||!Number.isFinite(z))return false
+ if(x>592&&x<594&&z> -68&&z< -65&&westWall215(x,z))return false
  // e Mover ②。白膜の七本柱、待機帯とその背後の既設点字まで。車道側の縁は v=.435。
  if(x> -432&&x< -410&&z> -121&&z< -101){
   const u=-.5048461*(x+420)+.8632094*(z+110),v=-.8632094*(x+420)-.5048461*(z+110)
   if(u>=-8.07&&u<=7.04&&v>=-4.52&&v<=6.6)return v<=.105
  }
+ if(bashoZone(x,z))return true
  if(x*x+z*z<290*290||main(x,z)||westCourt(x,z))return true
+ if(x< -580&&x> -609&&z< -181&&z> -202&&honeyRoom(x,z))return true
  // W06 BLUE OCEAN DOME は中央ドームの半径21mを使用。
  if(x< -280&&(messe(x,z)||pasona(x,z)||pavilion(x,z)||(x+273.88249)**2+(z+251.17668)**2<=21*21))return true
- if(z< -275&&(marketW(x,z)||marketE(x,z)||studio(x,z)))return true
+ if(z< -275&&(marketW(x,z)||marketE(x,z)||studio(x,z)||w41Walk(x,z)))return true
+ if(x>583&&x<606&&z> -54&&z< -29&&bookshop(x,z))return true
  if(x>340&&(osaka(x,z)||department(x,z)||theater(x,z)))return true
+ if(noriZone(x,z))return true
  if(z> -42)return false
  if(link(x,z)||stationPath(x,z)||gatePath(x,z))return true
  if(x>400){

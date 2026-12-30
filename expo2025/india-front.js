@@ -1,3 +1,4 @@
+import {poleCloths} from './pavilion-cloth.js'
 // C17 インド館の街路側。館名の立体文字、車輪、丸い腰掛けと床の飾り、白い砂利。
 // 協会のバーチャル会場の地点493・494を、花弁の先と口の頂点から撮影位置へ戻して地面に落とした。
 // 縮尺は水平線と高さ70cmの保安用コーンで決めた。位置は±0.5m、高さは±10%を見込む。
@@ -135,9 +136,8 @@ export function indiaFront(parent,light){
   }
  })
  drum(12.8,3.02,-30.5,.075,6,.075,0xd6d8da);drum(12.8,.08,-30.5,.4,.12,.4,0x9da0a3)
- // 垂れた国旗。三色の折り目だけ。
- for(let i=0;i<5;i++)for(const [j,color] of [[0,0xd98534],[1,0xe9e7e0],[2,0x2d7a3f]])
-  put(12.72-i*.055,5.55-j*.3-i*.035,-30.5+(i%2?.035:-.035),.07,.31,.05,color,i%2?.5:-.5)
+ // 493-2・494-1。竿に沿って垂れた三色。白帯の法輪は広場と同じ原図。
+ g.add(poleCloths(light,'C17 車輪の横の国旗',[['in',12.753,5.704,-30.5,.90,-.32,-.049,.519]]))
  const stone=batch(g,clay,new T.DodecahedronGeometry(.56,1))
  for(const [x,z,w,h,d,a] of rocks)stone(x,h*.4,z,w,h,d,0x8f8577,a,.12,.08)
  for(const [x,z,w,h,d,a] of black)stone(x,h*.4,z,w,h,d,0x24262a,a,.2,.1)

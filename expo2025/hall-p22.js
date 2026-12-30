@@ -7,6 +7,7 @@ import {printSheet,cells} from './hall-p22-print.js'
 import {displays,shopFittings} from './hall-p22-stand.js'
 import {hallPosition,hallTurn,hallFloor,toHall,FLOOR,AXIS,TUBE,rooms,tubes,along,art,artSmall,tags,island,poolRail,outerRail,stubRail,pool,hoops,lamps,discs,
   consoleArc,projection,picture,swings,stamp,shopWindow} from './hall-p22-plan.js'
+import {installCafe} from './p22-cafe.js'
 const {PI,cos,sin,hypot,sqrt,asin,atan2,max,min,abs}=Math
 
 const steel=[.93,.91,.84],darkSteel=[.055,.057,.063],black=[.035,.034,.036],cream=[.93,.90,.80]
@@ -597,14 +598,17 @@ export function installHall({meshes,light,mobile}){
   const tint=new T.Color();for(let i=0;i<count;i++)foam.setColorAt(i,tint.setRGB((i*.381966)%1,1,1))
   foam.instanceMatrix.setUsage(T.DynamicDrawUsage)
   add(new T.Mesh(prints,mat.print(sheet)),'印刷').renderOrder=6
+  // 4階のハイジカフェ。上にいる間は、見えない地上の4室を描かない。
+  const cafe=installCafe({meshes,light,mobile})
   let doors,shown=false,done=false
   const at={},m=new T.Matrix4()
   return {
-    floor:(x,z,eye)=>hallFloor(x,z,eye),
+    floor(x,z,eye){const y=cafe.floor(x,z,eye);return y===undefined?hallFloor(x,z,eye):y},
     update(camera,seconds){
       if(done)return
+      cafe.update(camera,seconds)
       const p=camera.position,[u,v]=toHall(p.x,p.z),d=hypot(u,v-2)
-      const near=d<(shown?52:48)&&p.y<34
+      const near=d<(shown?52:48)&&p.y<34&&!cafe.above
       if(!doors&&root.parent)doors=doorways(root.parent)
       if(near!==shown){shown=near;for(const o of made)o.visible=near}
       doors?.(shown)
@@ -620,7 +624,7 @@ export function installHall({meshes,light,mobile}){
     },
     dispose(){
       if(done)return
-      done=true;doors?.(false);sheet.dispose();foam.dispose()
+      done=true;cafe.dispose();doors?.(false);sheet.dispose();foam.dispose()
     }
   }
 }

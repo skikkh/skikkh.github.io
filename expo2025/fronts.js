@@ -1,3 +1,4 @@
+import {movingStreamers} from './pavilion-wind.js'
 import {coast} from './capulana.js'
 import {unitedFront,seatedQueue} from './un-counters.js'
 import * as T from './lib/three.module.min.js'
@@ -410,7 +411,7 @@ function vietnam(S,block,tick){
       flags(x+r*Math.sin(roll),y-r*Math.cos(pitch)*Math.cos(roll),z-r*Math.sin(pitch)*Math.cos(roll),.232,h,h,j===0?0xffffff:0xbdacac,0,pitch,roll)
     }
   }
-  flags.add()
+  movingStreamers(flags.add().material,light)
   for(const x of [12.606,15.143,18.037,21.46,23.897])beam(x,2.693,1.242,2.313,[2.423,.969,.456],5.85,.84,[0,-.906,-.219])
   const blue=0x19559a
   queue(S,block,[[12.533,1.55],[15.477,1.55,2],[15.477,3.05],[12.533,3.05,2],[12.533,4.53],[17.744,4.53,3]],blue,true)

@@ -568,6 +568,19 @@ function nordicVerge(T,scene,light,nav,cells,key){
 function clearPaving(cells){
   // 近くも遠くも、平滑化の後に同じ舗装の中心を抜く。1m内の明示指定25点だけを記録する。
   const masks=[0]
+  // C16出口のG-2937とG-2939。06OC95880B・81Bの平坦な舗装に続く補完土だけ。
+  // 同じ13中心を平滑化後と遠景にも渡す。根元、草や盛土の実測値、向かいの植木鉢は残す。
+  for(const [v,x0,x1] of [
+    [-1221,-691,-688],[-1220,-688,-687],[-1219,-688,-688],
+    [-1214,-688,-686],[-1212,-685,-685],[-1211,-685,-685],[-1210,-685,-685]
+  ])for(let u=x0;u<=x1;u++){
+    const t=cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(!t||t.shadowOnly)continue
+    const i=u-t.x*5+N*(v-t.z*5),j=i*4
+    if(t.data[j]!==4||t.data[j+1]||t.data[j+2]||t.data[j+3]!==20||t.grass?.[i]||t.interior?.[i]===2)continue
+    t.data.fill(0,j,j+4)
+    mark(u,v)
+  }
   eastSouthPaving228(mark)
   const strips=atob(
     '64bdBQH/PwGcgSUBhIACAoBAAYFAAYBAAv4/A+g/ARYDgEABgEAC/z8C/z8D/j8D/j8Ch4ACAoBAAYBAAYBAAYiAAwH/PwL+PwECAf1/AYBAAYBA'+
@@ -647,6 +660,15 @@ function clearPaving(cells){
     '/D8E+z8G+j8F+z8F+z8F+z8F/D8D/j8B7v8BAf4/Avs/Bfo/Bvk/CPg/Cfc/CvY/Cvc/CvY/CvY/CvY/CvY/C/U/C/U/C/U/C/U/C/U/C/U/CxMG'+
     '3T8LEgPgPwwQAuM/DPQ/DPU/C/Y/Cfo/A+XIBAL+PwP9PwS9hzcDgEADgUAD9bQBBP4/AYvAAQL+PwL+PwMFAfk/AwIC/D8E/j8Cw4pMAey/FQH9'+
     'PwT8PwM=')
+  // 実測で平らな外縁に限り、空の舗装に周囲の土色を補間しない。
+  // 草、土、盛土、現地の縁や内側の陰影があればそのまま残す。
+  for(const [u,v] of [[-758,574],[-757,567],[-757,568],[-757,569],[-756,567],[-756,568],[-756,569],[-756,575],[-755,567],[-755,568],[-755,575],[-754,567],[-754,568],[-754,575],[-753,567],[-753,568],[-753,569],[-753,574],[-753,575],[-752,568],[-752,569],[-751,568],[-751,569],[89,-1260],[89,-1259],[89,-1258],[89,-1257],[89,-1256],[89,-1255],[90,-1260],[90,-1259],[90,-1258],[90,-1257],[90,-1256],[90,-1255],[90,-1254],[91,-1261],[91,-1260],[91,-1255],[92,-1261],[92,-1260],[472,-122],[473,-122],[473,-121],[766,185],[769,189],[776,201],[776,202],[777,201],[777,203],[777,204],[778,204],[779,204],[788,200],[789,200],[790,199],[790,200],[791,198],[791,199],[791,200],[792,198],[792,199],[793,197],[793,198],[846,151],[846,152],[847,153],[847,154]]){
+    const t=cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(!t||t.shadowOnly)continue
+    const i=u-t.x*5+N*(v-t.z*5),j=i*4
+    if(t.grass?.[i]||t.interior?.[i]||t.data[j]||t.data[j+1]||t.data[j+2]||t.data[j+3])continue
+    mark(u,v)
+  }
   let cursor=0,at=0
   function next(){
     let n=0,shift=0,b
@@ -656,6 +678,16 @@ function clearPaving(cells){
       shift+=7
     }while(b&128)
     return n
+  }
+  // フランス館南の囲いの外、G-5546とG-5547。白灰色の通路へ続く補完土のみ。
+  // 傾いた舗装と低い縁は接触の影と別に扱う。木、元の草、囲いの内側は残す。
+  for(const [u,v] of [[777,200],[778,201],[790,198]]){
+    const t=cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(!t||t.shadowOnly)continue
+    const i=u-t.x*5+N*(v-t.z*5),j=i*4
+    if(t.data[j]!==4||t.data[j+1]||t.data[j+2]||t.data[j+3]!==20||t.grass?.[i]||t.interior?.[i]===2)continue
+    t.data.fill(0,j,j+4)
+    mark(u,v)
   }
   function mark(u,v){
     const a=Math.floor(u/N),b=Math.floor(v/N),t=cells.get(key(a,b))
@@ -677,6 +709,16 @@ function clearPaving(cells){
       const u=(at&8191)-4096,v=(at>>>13)-4096
       mark(u,v)
     }
+  }
+  // G-3055は岩の背後の平坦面、G-5191は東脇の上下二面。両方とも幹から40cm外。
+  // 植込みの中心、陰影、既存の草や盛土、測点のない箇所には手を入れない。
+  for(const [u,v] of [[-755,574],[-754,569],[-754,574],[91,-1259],[92,-1259]]){
+    const t=cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(!t||t.shadowOnly)continue
+    const i=u-t.x*5+N*(v-t.z*5),j=i*4
+    if(t.data[j]!==4||t.data[j+1]||t.data[j+2]||t.data[j+3]!==20||t.grass?.[i]||t.interior?.[i])continue
+    t.data.fill(0,j,j+4)
+    mark(u,v)
   }
   nordicCells(mark)
   return new Uint32Array(masks)
@@ -1924,8 +1966,38 @@ export async function seedbed(scene,light,nav,trees,mobile){
   const connect=rootbed(roots,field)
   monacoSoil(field.cells,key)
   fillInterior(field.cells,key)
+  // ドイツ館の曲がる網柵と四本の案内柱の間。G-4076の植栽帯で測点に合う欠けだけ。
+  for(const [u,v] of [[917,-1121],[917,-1120],[918,-1120],[918,-1119],[919,-1119],[920,-1119]]){
+    const t=field.cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(!t||t.shadowOnly)continue
+    const i=u-t.x*5+N*(v-t.z*5),j=i*4
+    if(!t.data[j]&&!t.data[j+1]&&!t.data[j+2]&&!t.data[j+3]&&!t.grass?.[i]&&t.interior?.[i]!==2)t.data[j]=4
+  }
   moriInsideBeds(field.cells)
   fillWoods(nav.park)
+  // P22 前庭の5704。左の入口と膜の継ぎ目の間。06OC95992A の茶色の地表が続く15中心。
+  // 外装の板を切り欠く下で、既存の土と連続させる。既存の株の乱数と高さは維持。
+  for(const [v,u0,u1] of [[663,835,836],[664,834,836],[665,834,836],[666,834,836],[667,835,837],[668,837,837]]){
+    for(let u=u0;u<=u1;u++){
+      const t=field.cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+      if(!t||t.shadowOnly)continue
+      const i=u-t.x*5+N*(v-t.z*5),j=4*i
+      if(t.data[j]||t.data[j+1]||t.data[j+2]||t.data[j+3]||t.grass?.[i]||t.interior?.[i]===2)continue
+      t.data[j]=4
+      if((u===835&&v===665)||(u===837&&v===668)){
+        const x=u/5,z=v/5
+        ;(t.bank??=[]).push(x,nav.park.ground(x,z)-.009,z,u===835 ? .17 : .13,u===835 ? .729 : .589,u===835 ? 2.1 : 4.4,.95,.99,1)
+      }
+    }
+  }
+  // C03長椅子裏のG-4073。06OC95891Aで低木が続く北東寄りの欠け1中心だけ。
+  {
+    const u=948,v=-1131,t=field.cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(t&&!t.shadowOnly){
+      const i=u-t.x*5+N*(v-t.z*5),j=i*4
+      if(!t.data[j]&&!t.data[j+1]&&!t.data[j+2]&&!t.data[j+3]&&!t.grass?.[i]&&t.interior?.[i]!==2)t.data[j]=4
+    }
+  }
   const surfaceMap=surface(scene,field,openBeds(field,key,nav.park))
   arenaTurf(surfaceMap.plaza)
   restLawn(surfaceMap.plaza,field.cells)
@@ -1987,7 +2059,35 @@ export async function seedbed(scene,light,nav,trees,mobile){
     if(t.monaco?.rows){t.monaco.rows.push(x,z,h*.01,r*.01);continue}
     ;(t.bank??=[]).push(x,nav.park.ground(x,z)-.009,z,r*.01,h*.01+.009,turn,.94+.08*Math.sin(turn),.97+.08*Math.cos(turn),+(h>=30))
   }
+  // C03。既存の下草は幹の南側。長椅子後方の北側にある低層の葉を同じ株群に加える。
+  for(const [u,v,r,h] of [[947,-1131,.16,.63],[948,-1130,.14,.46]]){
+    const t=field.cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(!t||t.shadowOnly)continue
+    const i=u-t.x*5+N*(v-t.z*5),j=i*4
+    if(t.data[j]!==4||t.data[j+1]||t.data[j+2]||t.data[j+3]!==20||t.grass?.[i]||t.interior?.[i]===2)continue
+    const x=u/5,z=v/5,angle=((u*17+v*31)&255)*Math.PI/128
+    ;(t.bank??=[]).push(x,nav.park.ground(x,z)-.009,z,r,h+.009,angle,.94+.08*Math.sin(angle),.97+.08*Math.cos(angle),1)
+  }
   nav.park.shore.undergrowth(field,nav.park.ground,specimens)
+  // G-3810。受付から丘へ上がる段の内側。3-49-0 の実際の斜面に沿う細葉。
+  // X,Zはcm、表面高はmm。既存の土や丘の高さ、歩行判定には加算しない。
+  for(const [a,b,y,w,h] of [[1657,-921,122,14,24],[1699,-920,167,17,33],[1720,-923,182,15,33],[1741,-919,210,16,32],[1637,-903,158,16,30],[1658,-899,189,17,29],[1700,-898,234,16,28],[1721,-901,245,14,28],[1742,-897,273,15,27],[1659,-877,255,16,24],[1680,-880,265,14,24],[1701,-883,280,16,24],[1722,-879,309,17,33],[1743,-882,317,15,33],[1681,-858,331,17,29],[1702,-861,345,15,29],[1723,-857,372,16,28],[1744,-860,380,14,28]]){
+    const x=a*.01,z=b*.01,t=field.cells.get(key(Math.floor(x/8),Math.floor(z/8)))
+    if(!t||t.shadowOnly)continue
+    const i=Math.round(x*5)-t.x*5+N*(Math.round(z*5)-t.z*5)
+    if(t.grass?.[i]||t.data[4*i+1]||t.data[4*i+2]||t.interior?.[i]===2)continue
+    const angle=((a*43+b*37)&255)*Math.PI/128
+    ;(t.bank??=[]).push(x,y*.001-.012,z,w*.01,h*.01+.012,angle,.98+.105*Math.cos(angle),.99+.05*Math.sin(angle),0)
+  }
+  // G-4076。舗装との境を縁取る細葉。既に別の草や遮断がある格子には追加しない。
+  for(const [u,v,w,h] of [[917,-1121,0.135,0.2],[918,-1120,0.15,0.23],[920,-1119,0.135,0.19]]){
+    const t=field.cells.get(key(Math.floor(u/N),Math.floor(v/N)))
+    if(!t||t.shadowOnly)continue
+    const i=u-t.x*5+N*(v-t.z*5),j=i*4
+    if(t.data[j]!==4||t.data[j+1]||t.data[j+2]||t.data[j+3]||t.grass?.[i]||t.interior?.[i]===2)continue
+    const x=u/5,z=v/5,a=((u*31+v*59)&255)*Math.PI/128
+    ;(t.bank??=[]).push(x,nav.park.ground(x,z)-.009,z,w,h+.009,a,.99+.05*Math.cos(a),1.03+.04*Math.sin(a),0)
+  }
   connect(nav.park.ground,specimens,lowCover)
   // 各所の補正が全て終わった後だけ、空の接触陰影を読み取り専用で共有する。
   const blank=new Uint8Array(N*N)

@@ -3,6 +3,7 @@ import {localAt,floorAt} from './hall-p36-plan.js'
 import {printing} from './hall-p36-print.js'
 import {finish} from './hall-p36-finish.js'
 import {interior} from './hall-p36-build.js'
+import {installFood} from './p36-food.js'
 // 正面1階の壁・硝子・店舗の箱と、その範囲の内側だけを開ける。軒天（2.71m）と横材、隣館、床は触らない。
 export function openFront(base){
  const {index,attributes:{position:p,venue}}=base.geometry,I=index.array,removed=[]
@@ -24,18 +25,21 @@ export function installHall({meshes,light,mobile}){
  if(!base)throw Error('P36 の外殻が見つかりません')
  openFront(base)
  const {solid,glass,paper}=interior(),ink=printing(mobile)
+ // 3階の飲食店と昇降機。内装を mesh にする前に、塞いでいる面を外してもらう。
+ const food=installFood({base,solid,light,mobile})
  const parts=[solid.mesh(finish(light,ink),'P36 館内の部屋・展示台・階段'),paper.mesh(finish(light,ink),'P36 吊り紙の渦'),glass.mesh(finish(light,ink,true),'P36 館内の硝子')]
  parts[2].renderOrder=2
- meshes.push(...parts)
+ meshes.push(...parts,...food.parts)
  return {
-  floor(x,z,eye){const [u,w]=localAt(x,z);return floorAt(u,w,eye)},
-  update(camera){
+  floor(x,z,eye){const [u,w]=localAt(x,z),y=food.floor(u,w,eye);return y===undefined?floorAt(u,w,eye):y},
+  update(camera,seconds){
    // 離れた場所や上空では、外壁に隠れる館内を描かない。
    const [u,w]=localAt(camera.position.x,camera.position.z),d=Math.hypot(Math.max(-7.7-u,0,u-14),Math.max(-w,0,w-28.6))
    const show=d<46&&camera.position.y<19
    for(const part of parts)part.visible=show
    parts[1].visible=show&&(w>-14&&d<16)
+   food.update(camera,u,w,seconds)
   },
-  dispose(){ink.dispose()}
+  dispose(){ink.dispose();food.dispose()}
  }
 }

@@ -48,10 +48,15 @@ export function finish(renderer,camera,light,mobile,film){
     page.addEventListener('visibilitychange',reset,{signal:modelSignal})
     page.defaultView?.addEventListener('pageshow',e=>{if(e.persisted)reset()},{signal:modelSignal})
   }
+  // 歩行と屋上のレンズも同じ履歴面を使う。軽量復旧時は既存の省メモリ経路を優先。
+  const recovered=page?.body?.dataset?.recovery==='lite'
+  let lastLens=-1
   function begin(action,low,newReflection){
     uniforms.taxiMotion.value=light.taxiMotion?1:0
-    const lines=!film&&!action&&uniforms.lens.value<.001
-    temporal=lines&&!low
+    const lens=uniforms.lens.value
+    temporal=!film&&!action&&!(low&&recovered)
+    if(Math.abs(lens-lastLens)>.00001)weight=0
+    lastLens=lens
     const mat=camera.projectionMatrix.elements
     centerX=mat[8];centerY=mat[9]
     const power=light.uniforms.sun.value.y
@@ -64,14 +69,19 @@ export function finish(renderer,camera,light,mobile,film){
     lastFocal=mat[5];lastOffsetX=centerX;lastOffsetY=centerY
     previousSun=power
     prior.value=weight?history[index].texture:rt.texture
-    // 軽量散策では隣接画素だけを参照し、前の画面を保持しない。
-    cycle.value=temporal?Math.min(.985,(weight+Math.max(0,rest-7)*4)/(weight+1+Math.max(0,rest-7)*4)):lines?-2:-1
+    // -1と-2は従来の撮影処理のまま。演出中と軽量復旧は現フレーム内だけで処理する。
+    cycle.value=temporal?Math.min(.985,(weight+Math.max(0,rest-7)*4)/(weight+1+Math.max(0,rest-7)*4)):film?-1:-3
     if(!temporal)return
     camera.updateMatrixWorld()
     viewChange.multiplyMatrices(former,camera.matrixWorld)
     // 視点を切り替えた直後はピクセル中心。速い旋回ではぶれを残さない。
-    const amount=weight?Math.max(0,Math.min(1,1.25-pixels*.037-travel*.84))/16:0
-    const span=amount*(1-.38*Math.min(1,pixels*3.8+travel*40))
+    // 4標本済みの歩行は投影を動かさず、古い輪郭の重みを小さくする。
+    // cycle の整数部は 0 が標準、1 が軽量、2 が4標本の歩行。小数部が重み。
+    const resolved=rt.samples>1&&lens>.001
+    cycle.value+=resolved?2:low?1:0
+    const amount=weight&&!resolved?Math.max(0,Math.min(1,1.25-pixels*.037-travel*.84))/16:0
+    // 移動中は静止時より標本の振れ幅を抑える。
+    const span=amount*(1-((low||lens>.001)?.41:.38)*Math.min(1,pixels*3.8+travel*40))
     subpixel.set(offsets[phase]*span,offsets[phase+1]*span)
     phase=weight?(phase+2)%offsets.length:0
     mat[8]+=2*subpixel.x/rt.width
@@ -169,13 +179,16 @@ export function finish(renderer,camera,light,mobile,film){
     // 5画素の範囲で明暗が繰り返す軸にだけ混ぜる。単一の輪郭と平坦部は保つ。
     float ripple;
     float lightLevel(vec3 col){ return dot(col,vec3(.24,.65,.11)); }
-    vec4 across(vec2 center,vec2 stepUV,float value){
+    vec4 across(vec2 center,vec2 stepUV,float value,out float bend){
       vec3 a=texture2D(image,center-stepUV).rgb;
       vec3 b=texture2D(image,center+stepUV).rgb;
       float p=lightLevel(a),q=lightLevel(b);
       float u=lightLevel(texture2D(image,center-2.*stepUV).rgb);
       float w=lightLevel(texture2D(image,center+2.*stepUV).rgb);
       vec4 change=abs(vec4(p-u,value-p,q-value,w-q));
+      // 両方向で同時に色が変わる段差や、孤立した1画素の先端を検出する。
+      // 直線の途中、一定色、緩やかな階調は片方の方向が0になる。
+      bend=abs(.5*(p+q)-value);
       float path=dot(change,vec4(1.));
       float hi=max(value,max(max(p,q),max(u,w)));
       float lo=min(value,min(min(p,q),min(u,w)));
@@ -186,24 +199,55 @@ export function finish(renderer,camera,light,mobile,film){
       float amount=signal*(.04*smoothstep(.12,.82,rate)+.40*repeat);
       return vec4((a+b)*.5,amount);
     }
-    vec3 screenLines(vec2 uv,vec3 c){
+    // 視点が止まって標本が揃ったら4標本の入力に戻す。残る履歴の重みも同時に戻す。
+    float lineMotion(float state){return 1.-smoothstep(2.889,2.947,state);}
+    vec3 screenLines(vec2 uv,vec3 c,float state){
       ripple=0.;
-      vec4 h=across(uv,vec2(1./size.x,0.),lightLevel(c));
-      vec4 v0=across(uv,vec2(0.,1./size.y),lightLevel(c));
+      float bx,by;
+      vec4 h=across(uv,vec2(1./size.x,0.),lightLevel(c),bx);
+      vec4 v0=across(uv,vec2(0.,1./size.y),lightLevel(c),by);
+      if(state!=-2.&&(lens>.001||state==-3.)){
+        float corner=smoothstep(.09,.45,min(bx,by)/(.048+ripple));
+        float amount=corner*smoothstep(.024,.13,ripple);
+        h.a+=amount*(.16-.35*h.a);
+        v0.a+=amount*(.16-.35*v0.a);
+      }
       float mixLimit=max(1.,(h.a+v0.a)*1.8);
-      return c+((h.rgb-c)*h.a+(v0.rgb-c)*v0.a)/mixLimit;
+      float motion=lineMotion(state);
+      float amt=state>=0.&&(state>=1.||lens>.001)?(state>=2.?.16*motion:.52):1.;
+      vec3 outColor=c+amt*((h.rgb-c)*h.a+(v0.rgb-c)*v0.a)/mixLimit;
+      if(state>=2.){
+        // 4標本後のレンズ補間によるぼけだけを、標本間の位置と明暗差で制限して補う。
+        vec2 f=fract(uv*size-.5);
+        vec2 phase=f*(1.-f);
+        float cap=min(.042,ripple*.077);
+        outColor-=motion*clamp(.99*((h.rgb-c)*phase.x+(v0.rgb-c)*phase.y),-cap,cap);
+      }
+      return outColor;
     }
     uniform sampler2D prior;
     uniform mat4 viewChange;
     uniform vec2 subpixel;
     uniform float cycle,taxiMotion;
     // 前の視点に投影し、手前に現れた建物や大きな視点移動には履歴を持ち越さない。
-    vec3 stabilize(vec3 c,float depth,float contrast,float alive){
-      if(cycle<=0.||alive>1.5)return c;
-      vec3 ray=point(v-subpixel/size,depth);
+    // 歩行時の歪みを逆に解いて、直前の画面の座標に戻す。
+    // 距離rの倍率sは s*(a+b*s*s)=1。1回のNewton補正で画面隅の往復誤差も抑える。
+    vec2 previousPixel(vec2 centered){
+      float a=1.-lens*(.067*.51);
+      float b=lens*.067*dot(centered,centered);
+      float s=1./(a+b);
+      float v2=b*s*s;
+      return .5+centered*((1.+2.*s*v2)/(a+3.*v2));
+    }
+    vec3 stabilize(vec3 c,vec2 uv,float depth,float contrast,float alive){
+      float history=fract(cycle);
+      if(history<=0.||alive>1.5)return c;
+      // principal に入っている今の標本ずれは相殺する。履歴には画素中心を用いる。
+      vec3 ray=point(uv-subpixel/size,depth);
       vec4 clip=viewChange*vec4(ray,1.);
-      vec2 old=.5+.5*clip.xy/max(clip.w,.0001);
-      if(clip.w<=0.||any(lessThan(old,vec2(.0)))||any(greaterThan(old,vec2(1.))))return c;
+      if(clip.w<=0.||any(greaterThan(abs(clip.xy),vec2(clip.w))))return c;
+      vec2 old=previousPixel(.5*clip.xy/clip.w);
+      if(any(lessThan(old,vec2(.0)))||any(greaterThan(old,vec2(1.))))return c;
       vec2 delta=(old-v)*size;
       float shift=length(delta);
       if(shift<.012)old=v;
@@ -217,7 +261,7 @@ export function finish(renderer,camera,light,mobile,film){
         vec2 f=fract(old*size-.5);
         vec2 phase2=f*(1.-f);
         float along=smoothstep(.008,.16,min(phase2.x,phase2.y));
-        vec2 k=phase2*mix(.266,.417,along);
+        vec2 k=phase2*mix(.266,.417,along)*((cycle>=1.||lens>.001)?1.87:1.);
         vec2 stepX=vec2(1./size.x,0.);
         vec2 stepY=vec2(0.,1./size.y);
         vec3 edgeX=2.*prev.rgb-texture2D(prior,old-stepX).rgb-texture2D(prior,old+stepX).rgb;
@@ -229,8 +273,15 @@ export function finish(renderer,camera,light,mobile,film){
       float deviation=.046+1.06*contrast;
       float keep=1.-smoothstep(deviation,1.6*deviation+.038,change);
       // 視点固定時は格子の明暗を十分に平均するが、点灯・消灯など面全体の変化は追う。
-      float admit=smoothstep(.78,.93,cycle)*(1.-smoothstep(.12,.74,shift))*smoothstep(.09,.26,contrast);
-      float w=min(cycle+.031*smoothstep(.05,.17,shift),scale)*(1.-occlusion)*mix(.56*(1.-smoothstep(.55,3.1,shift)),1.,max(keep,admit));
+      float admit=smoothstep(.78,.93,history)*(1.-smoothstep(.12,.74,shift))*smoothstep(.09,.26,contrast);
+      float w=min(history+.031*smoothstep(.05,.17,shift),scale)*(1.-occlusion)*mix(.56*(1.-smoothstep(.55,3.1,shift)),1.,max(keep,admit));
+      // 輪郭を横切った後の単色部に古い線が残らないよう、現在の明暗差で履歴を制限。
+      if(cycle>=1.||lens>.001){
+        float limit=.18+1.14*contrast;
+        prev.rgb=c+clamp(prev.rgb-c,-limit,limit);
+        w=min(w,mix(.985,.52,smoothstep(.02,.35,shift)));
+        if(cycle>=2.)w=min(w,.30)*smoothstep(.006,.105,change)*lineMotion(cycle);
+      }
       return mix(c,prev.rgb,min(w,1.-(1.-.235)*alive));
     }
 
@@ -276,11 +327,15 @@ export function finish(renderer,camera,light,mobile,film){
       vec4 frame=texture2D(image,uv);
       vec3 c=frame.rgb;
       ripple=0.;
-      if(cycle!=-1.)c=screenLines(uv,c);
       if(lens>.01){
         vec2 shift=(uv-.5)*lens*.00156*r2;
         c.r=texture2D(image,uv+shift).r;
         c.b=texture2D(image,uv-shift).b;
+      }
+      if(cycle!=-1.){
+        vec3 filtered=screenLines(uv,frame.rgb,cycle);
+        // レンズでずらした赤・青を後から上書きせず、細い輪郭だけ色ずれを抑える。
+        c=filtered+(c-frame.rgb)*(1.-.72*lineMotion(cycle)*smoothstep(.052,.24,ripple));
       }
       float d=z(uv);
       float local=texture2D(occlusion,uv).r*2.;
@@ -363,7 +418,7 @@ export function finish(renderer,camera,light,mobile,film){
         if(world.y>-1.4&&world.y<6.1&&min(room.x,min(room.y,room.z))<0.)
           moving=1.-smoothstep(.28,.985,frame.a);
       }
-      gl_FragColor=vec4(stabilize(c,d,ripple,moving),encodedDepth);
+      gl_FragColor=vec4(stabilize(c,uv,d,ripple,moving),encodedDepth);
     }`)
   grade.material.defines={CINEMA:1}
   const cam=new T.OrthographicCamera(-1,1,1,-1,.1,2)
@@ -404,6 +459,7 @@ export function finish(renderer,camera,light,mobile,film){
     renderer.setRenderTarget(ao);renderer.render(shadow,cam)
     renderer.setRenderTarget(fog);renderer.render(volume,cam)
     renderer.setRenderTarget(temporal?history[index]:null)
+    if(light.osakaFlowHistory)for(const update of light.osakaFlowHistory)update(grade,camera,temporal)
     renderer.render(grade,cam)
     if(temporal){
       present.material.uniforms.completed.value=history[index].texture
@@ -412,8 +468,10 @@ export function finish(renderer,camera,light,mobile,film){
       weight=Math.min(weight+1,8)
       keepHistoryUntil=now+.5
     }else if(keepHistoryUntil&&now>=keepHistoryUntil){
-      // 短い切替では再利用。歩行などで履歴が不要になったら等倍の2面だけ返す。
+      // 短い切替では再利用。上演などで履歴が不要になったら等倍の2面だけ返す。
       present.material.uniforms.completed.value=null
+      prior.value=rt.texture
+      renderer.releaseMaterialBindings?.(grade.material)
       for(const target of history)target.dispose()
       keepHistoryUntil=0
     }
@@ -435,12 +493,14 @@ export function finish(renderer,camera,light,mobile,film){
       }
     }
     let opening
+    const screenOnly=!withHistory
+    if(!film&&!recovered)withHistory=true
     const screen=withHistory?[present]:[]
     const effects=[adapt,...bloomPass,shadow,volume]
     if(withHistory)effects.push(grade)
     try{
       renderer.setRenderTarget(null)
-      if(!withHistory||parallel)screen.push(grade)
+      if(screenOnly||parallel)screen.push(grade)
       issue({traverse:visit=>screen.forEach(visit),traverseVisible(){}},cam)
       if(stopped())return
       renderer.setRenderTarget(rt)

@@ -1,6 +1,8 @@
 import {buildVenueNormals} from './normal-fast.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
+import {printedPanel} from './panel-print.js'
+import {linkLevel} from './roof-links.js'
 
 // 木取り済みの steps 中の f5030。長手 +u は地上→屋上、幅 +v は上りを向いて右。
 // 各軸は両側の壁と屋上デッキ端に合わせて補正済み。単位は m、rad。
@@ -72,33 +74,38 @@ export function track(b){
   const run=(b.h-2*rise)/sin(a),reach=2*r*sin(a)+run*cos(a)
   const u0=(b.exit+b.comb-reach)*.5,u1=u0+reach,total=run+2*arc
   const top=total+b.exit-u1,low=b.comb-u0
-  function point(d){
-    if(d<=0)return [u0+d,0]
-    if(d<arc)return [u0+r*sin(d/r),r*(1-cos(d/r))]
-    if(d<arc+run)return [u0+r*sin(a)+(d-arc)*cos(a),rise+(d-arc)*sin(a)]
-    if(d<total)return [u1-r*sin((total-d)/r),b.h-r*(1-cos((total-d)/r))]
-    return [u1+d-total,b.h]
+  function point(d,out=[]){
+    if(d<=0){out[0]=u0+d;out[1]=0}
+    else if(d<arc){out[0]=u0+r*sin(d/r);out[1]=r*(1-cos(d/r))}
+    else if(d<arc+run){out[0]=u0+r*sin(a)+(d-arc)*cos(a);out[1]=rise+(d-arc)*sin(a)}
+    else if(d<total){out[0]=u1-r*sin((total-d)/r);out[1]=b.h-r*(1-cos((total-d)/r))}
+    else{out[0]=u1+d-total;out[1]=b.h}
+    return out
   }
   const lengths=[0]
   for(let i=1;i<=8;i++)lengths.push(arc*i/8)
   for(let i=0;i<=8;i++)lengths.push(arc+run+arc*i/8)
-  return {point,top,low,lengths,profile:lengths.map(point)}
+  return {point,top,low,lengths,profile:lengths.map(d=>point(d))}
 }
 
 // 対象は5か所・9列。上から見て近い乗降板だけを歩行可能にする。
 // 斜路に地上歩行の平面を延長せず、降りた後は元の地面・屋上の判定に戻す。
 const directions=['南東','西南西','東北東','北','北西']
+// 地図の内部コードと現地の床番号は別。空の広場には下り列がない。
+const plazas=['調和の広場','進歩の広場','光の広場','空の広場','大地の広場']
+const numbers=[6,1,4,3,2]
 const toWorld=(b,u,v,y)=>[b.x+u*b.c-v*b.s,y,b.z+u*b.s+v*b.c]
 const rides=sites.flatMap((b,id)=>{
   const rail=track(b)
   return (b.lane?[1,-1]:[1]).map(dir=>{
     const up=dir>0,lane=b.lane*dir,from=up?-2.74:b.end+2.78
     const h=up?0:b.h,mode=up?'walk':'roof'
-    const p=toWorld(b,from,lane,h+1.67),t=toWorld(b,from+dir*8,lane,h+(up?2.37:-1.39))
+    const p=toWorld(b,from,lane,h+1.67),t=toWorld(b,from+dir*8,lane,h+(up?.41:-1.39))
     const code='lift-'+(id+1)+(up?'-up':'-down')
     const stop={code,mode,p,t,mark:p,fov:63,index:-1,zone:'大屋根リング '+directions[id],
-      name:directions[id]+'エスカレーター'+(up?' 上り':' 下り'),alias:'えすかれーたー エスカレータ '+(up?'登る 昇る 屋上へ スカイウォーク':'降りる 下る 地上へ')}
-    return {b,rail,dir,lane,mode,stop,id}
+      name:directions[id]+'エスカレーター'+(up?' 上り':' 下り'),alias:plazas[id]+' '+numbers[id]+'番 えすかれーたー エスカレータ '+(up?'登る 昇る 屋上へ スカイウォーク':'降りる 下る 地上へ')}
+    const label=up?'エスカレーターで屋上へ':plazas[id]+'へ下りる'
+    return {b,rail,dir,lane,mode,stop,id,label}
   })
 })
 export const liftStops=rides.map(r=>r.stop)
@@ -108,18 +115,23 @@ function site(x,z,roof){
     const dx=x-b.x,dz=z-b.z
     if(dx*dx+dz*dz>1400)continue
     const u=dx*b.c+dz*b.s
-    if(roof?(u<b.exit-.09||u>b.end+2.48):(u<b.start-.29||u>b.comb+.09))continue
+    if(roof?(u<b.exit-.09||u>b.end+2.48):(u<b.start-(b.lane?1.14:.29)||u>b.comb+.09))continue
     const v=dz*b.c-dx*b.s
-    if(Math.abs(v)>b.guard)continue
+    // 地上の旧障害格子は入口の最大約1m手前まで張り出す。乗降板に続く正面だけ通す。
+    if(Math.abs(v)>b.guard||(!roof&&u<b.start&&Math.abs(v)>b.lane+.37))continue
     if(roof?u<b.exit+1.19:u>b.comb-1.19){
       if(Math.abs(Math.abs(v)-b.lane)>.354)continue
-    }else if(Math.abs(v)>b.guard-.23)continue
+    }else if(Math.abs(v)>(roof?u<b.end?b.lane+.38:b.guard-.23:b.guard-.55))continue
     return b
   }
 }
 export function boardingHeight(x,z,roof){
   const b=site(x,z,roof)
-  if(b)return roof?b.h+.013:.013
+  if(!b)return
+  const u=(x-b.x)*b.c+(z-b.z)*b.s
+  if(roof&&u>b.end)return linkLevel(x,z,b.h+1.67)??b.h
+  if(!roof&&u<b.start)return 0
+  return (roof?b.h:0)+.002+.016*frac(roof?b.end-u:u-b.start,0,.29)
 }
 
 export function onLanding(pos){
@@ -132,9 +144,12 @@ export function onLanding(pos){
     if(dx*dx+dz*dz>1400)continue
     const u=dx*b.c+dz*b.s,v=dz*b.c-dx*b.s
     const left=dir*((roof?b.exit:b.comb)-u)
-    if(left<-.08||left>7.9||Math.abs(v-lane)>(left<1.52?.38:2.74))continue
-    if(left<3.6&&Math.abs(v)>b.guard-.16)continue
-    if(Math.abs(Math.atan2(Math.sin(pos.yaw-b.a-dir*PI/2),Math.cos(pos.yaw-b.a-dir*PI/2)))>1.45)continue
+    // 反対列や側壁越しには乗れない。列の入口で歩行判定と同じ幅まで絞る。
+    if(left<-.091||left>7.9||Math.abs(pos.base.y-(roof?b.h:0)-1.67)>.55)continue
+    const front=dir*((roof?b.end:b.start)-u)
+    if(Math.abs(v-lane)>Math.min(b.lane?.72:.91,.354+Math.max(0,front)*.42))continue
+    const error=pos.yaw-b.a-dir*PI/2
+    if(cos(error)<.45)continue
     return ride
   }
 }
@@ -158,15 +173,17 @@ export function journey(ride,eye,time){
   const done=finish+duration
   const slope=up?.28:-.515
   const yaw=b.a+dir*PI/2
-  const h=up?b.h:0
-  const landing={mode:up?'roof':'walk',zone:stop.zone,name:up?'スカイウォーク':'リンググラウンドウォーク',index:-1,
+  const [lx,,lz]=toWorld(b,end,lane,0)
+  const h=up?(linkLevel(lx,lz,b.h+H)??b.h):0
+  const landing={mode:up?'roof':'walk',zone:stop.zone,name:up?'リングスカイウォーク':plazas[id],index:-1,
     p:toWorld(b,end,lane,h+H),t:toWorld(b,end+dir*5,lane,h+H),fov:62,mark:toWorld(b,end,lane,h)}
   function point(now){
     let u,y,v=lane
     if(now<begin){
       const k=frac(now,time,begin)
       u=T.MathUtils.lerp(u0,uEnter,k*k*(2-k))
-      v=T.MathUtils.lerp(v0,lane,ease(Math.min(1,k*1.82)))
+      // 手すりの折り返しより手前で列を合わせる。
+      v=T.MathUtils.lerp(v0,lane,ease(frac(dir*(u-u0),0,Math.max(.3,dir*(uEnter-u0)-1.60))))
       y=T.MathUtils.lerp(eye.y-H,(up?0:b.h)+.006,k)
     }else if(now<=finish){
       const d=entry+dir*(now-begin)*speed
@@ -176,9 +193,13 @@ export function journey(ride,eye,time){
     }else{
       const k=frac(now,finish,done)
       u=T.MathUtils.lerp(uLeave,end,.37*k+.63*k*k*(2-k))
-      y=h+.006*(1-k)
+      y=up&&u>b.end?(linkLevel(b.x+u*b.c-v*b.s,b.z+u*b.s+v*b.c,b.h+H)??h):
+        (up?b.h:0)+.006*(1-k)
     }
-    const tilt=slope*ease(frac(now,begin-1,begin+3))*(1-ease(frac(now,finish-4,finish+1)))
+    // 乗降板と櫛歯を視野に入れ、到着までに水平へ戻す。操作による首振りは残す。
+    const gaze=ease(frac(now,begin,begin+3))*(1-ease(frac(now,finish-4,finish)))
+    const feet=ease(frac(now,time,Math.min(begin,time+.92)))*(1-ease(frac(now,finish,done)))
+    const tilt=(slope+.46)*gaze-.46*feet
     return {p:toWorld(b,u,v,y+H),tilt}
   }
   return {begin,finish,done,yaw,point,landing,id}
@@ -311,7 +332,18 @@ function batch(){
     buildVenueNormals(g)
     return g
   }
-  return {face,solid,strip,pipe,geometry}
+  // 警告列の突起は稜線を共有し、1個7頂点。
+  function dot(p){
+    const [x,y,z]=p,start=xyz.length/3
+    for(let j=0;j<=6;j++){
+      const a=j*PI/3
+      if(j===6)xyz.push(x,y,z)
+      else xyz.push(x+.011*cos(a),y-.005,z+.011*sin(a))
+      rgb.push(.93,.79,.48);uv.push(0,0)
+      if(j<6)indices.push(start+j,start+6,start+(j+1)%6)
+    }
+  }
+  return {face,solid,strip,pipe,geometry,dot}
 }
 
 // 東北東の昇降路の下。座面・筐体・低い台は会期点群、可搬機材は191-3と192-3。
@@ -396,6 +428,185 @@ function eastUnderside(body,detail){
   }
 }
 
+// LIu9pPpwCt8 3.93 / 100.03 / 104.02、9X8qC1s_sw4 25.92 / 84.46、協会RU-in02等。
+// 乗る側から見た図。両端で組版全体を半回転し、人物と文字は反転させない。
+function landingPrint(){
+  const page=document.createElement('canvas')
+  page.width=512;page.height=512
+  const c=page.getContext('2d')
+  const white='#faf9ee',ink='#30333a',red='#bd352e'
+  function line(color,w,...p){
+    c.beginPath()
+    for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1])
+    c.lineWidth=w;c.strokeStyle=color;c.stroke()
+  }
+  function circle(x,y,r,color,w=0){
+    c.beginPath();c.arc(x,y,r,0,2*PI)
+    if(w){c.lineWidth=w;c.strokeStyle=color;c.stroke()}
+    else{c.fillStyle=color;c.fill()}
+  }
+  function rect(x,y,w,h,color){c.fillStyle=color;c.fillRect(x,y,w,h)}
+  c.lineCap=c.lineJoin='round';c.textAlign='center'
+  for(const [i,n] of numbers.entries()){
+    c.save();c.translate(64+128*(i%4),64+128*(i>>2))
+    circle(0,0,59,'#797b80');circle(0,0,58,white,2.8)
+    line(white,14,-30,7,-17,7,14,-20,30,-20)
+    line('#797b80',7,-30,7,-17,7,14,-20,30,-20)
+    circle(-3,-25,4.6,white);line(white,7,-3,-17,-3,-10)
+    c.fillStyle=white;c.font='bold 34px sans-serif';c.fillText(String(n),0,46)
+    c.restore()
+  }
+  // 右の透明柵の三図。判読できない注記は字列の明暗と長さだけ。
+  rect(132,132,244,112,'#efeee8')
+  function person(x,y,h){
+    circle(x,y,h*.094,ink);line(ink,h*.16,x,y+h*.2,x,y+h*.55)
+    for(const k of [-1,1])line(ink,h*.09,x+k*h*.06,y+h*.50,x+k*h*.08,y+h*.86)
+  }
+  person(154,159,43);person(180,173,27)
+  line(ink,3,152,168,144,182);line(ink,3,156,168,169,184,179,179,189,186)
+  for(const x of [251,333]){
+    circle(x,177,27,red,5)
+    line(red,5,x-19,158,x+19,196)
+  }
+  for(const x of [169,251,333]){
+    rect(x-27,215,54,3,'#757772');rect(x-21,223,42,2,'#898b88')
+  }
+  // 側板の白い二段組、上段3群・下段2群。細字や禁止対象の推測はしない。
+  for(const [x,y,w] of [[23,293,91],[160,293,146],[343,293,127],[23,343,86],[160,343,150]]){
+    circle(x,y,15,white);circle(x,y,13,red,3);line(red,3,x-9,y-9,x+9,y+9)
+    rect(x+21,y-10,w,6,'#e3e2da')
+    rect(x+21,y+1,w*.92,4,'#c6c8c7')
+  }
+  // RU-in30の左右二面。夜の接写「旅人のブログ」IMG_7603 と照合。
+  rect(4,388,250,120,'#f4f4ef')
+  for(const [i,color] of ['#24739f',red,'#2472ba'].entries()){
+    const x=46+64*i
+    rect(x,402,43,9,color)
+    c.beginPath();c.moveTo(x+42,395);c.lineTo(x+60,406);c.lineTo(x+42,417);c.fill()
+  }
+  rect(22,418,214,22,'#d54d44')
+  const type=(text,x,y,w,size,color)=>{
+    c.fillStyle=color;c.font='bold '+size+'px "Hiragino Sans","Noto Sans JP",sans-serif'
+    c.fillText(text,x,y,w)
+  }
+  type('降り口は、60m先　右側',129,436,210,18,'#1b1b21')
+  line(ink,1,25,438,233,438)
+  type('エレベーター　・　階段',112,457,182,16,ink)
+  line(ink,1,22,459,203,459)
+  type('To go downstairs',114,480,184,19,ink)
+  type('60meters ahead on your right.',129,498,218,14,ink)
+  for(const [y,color] of [[451,'#3386ad'],[473,red]]){
+    rect(215,y-3,10,7,color)
+    c.beginPath();c.moveTo(224,y-7);c.lineTo(232,y);c.lineTo(224,y+7);c.fill()
+  }
+  // 727-2・777-0・764-4の同版の札を照合。8月26日の接写とは英文の段組が異なる。
+  rect(268,386,240,124,'#bb2c35')
+  type('リング通路での',388,407,158,17,white)
+  type('座り込み・場所取り',388,429,189,20,white)
+  type('禁　止',388,450,83,19,white)
+  rect(271,455,234,51,'#f3f1e8')
+  type('DO NOT SIT OR RESERVE SEATS',388,469,216,13,'#922933')
+  type('IN THE RING PASSAGE',388,485,162,13,'#922933')
+  type('THANK YOU',388,501,92,13,'#922933')
+  return page
+}
+
+function landingMarks(b,body,detail,material){
+  const id=sites.indexOf(b),pos=[],uv=[],idx=[]
+  const {lane,guard,start,end,h}=b
+  // 原稿の左下、右下、右上、左上を順に局所空間へ。
+  function print(x,y,w,H,p){
+    const i=pos.length/3
+    for(const [s,t] of [[0,0],[1,0],[1,1],[0,1]]){
+      pos.push(...p(s,t))
+      uv.push((x+s*w)/512,1-(y+(1-t)*H)/512)
+    }
+    idx.push(i,i+1,i+2,i,i+2,i+3)
+  }
+  for(const d of [1,-1]){
+    const up=d>0,y=up?0:h,base=up?start:end
+    const mark=up?(b.red??1.69):[28.54,28.85,28.30,28.76,28.85][id]
+    if(lane||!up){
+      const z=-d*lane
+      const rim=a=>[mark+.303*cos(a),y+.022,z+.303*sin(a)]
+      const mid=[mark,y+.022,z]
+      for(let i=0;i<40;i++){
+        const a=i*PI/20,A=(i+1)*PI/20
+        const tip=rim(A)
+        body.face(mid,rim(a),tip,tip,0xca3138)
+        const border=t=>[mark+.316*cos(t),y+.022,z+.316*sin(t)]
+        body.face(rim(a),border(a),border(A),rim(A),0xf4f3ed)
+      }
+      body.face([mark-.051,y+.023,z-.213],[mark+.051,y+.023,z-.213],
+        [mark+.051,y+.023,z+.213],[mark-.051,y+.023,z+.213],0xf8f7ee)
+    }
+    if(lane||up){
+      print(128*(id%4),128*(id>>2),128,128,(s,t)=>
+        [mark+d*(t-.5)*.67,y+.022,d*(lane+(s-.5)*.67)])
+    }
+    // 屋上は内側へ下がる斜めの腰壁。地上はガラスを載せる平らな台。
+    const foot=lane+.525,outer=guard-.08
+    if(up)for(const side of [-1,1]){
+      const inner=side*(outer-.30),lip=side*outer
+      const endU=b.comb-.54,cap=[[start,0],[endU,0]]
+      body.strip(cap,lip,inner,.46,.46,0x3b3c42)
+      body.strip(cap,inner,inner,.46,0,0x393a3e)
+      for(const u of [start,endU])
+        body.face([u,0,lip],[u,0,inner],[u,.46,inner],[u,.46,lip],0x303136)
+    }else for(const side of [-1,1]){
+      const p=(u,k)=>[u,h+.018+k*.444,side*(foot+(outer-foot)*k)]
+      const lip=b.exit+.63
+      body.face(p(lip,0),p(end,0),p(end,1),p(lip,1),0x595d67)
+      for(const x of [lip,end]){
+        const top=p(x,1)
+        body.face(p(x,0),[x,h+.018,side*outer],top,top,0x343840)
+      }
+      const j=end-1.32
+      const seam=(x,k)=>{const a=p(x,k);a[2]-=.002*side;return a}
+      detail.face(seam(j,0),seam(j+.011,0),seam(j+.011,1),seam(j,1),0x333339)
+    }
+    // 上り側の右の台から、屋上でそのまま右の斜面へ。下りの乗り手からは左。
+    if(!up||id!==0)print(0,256,512,120,(s,t)=>{
+      if(up)return [base+1.03-.91*s,.463,outer-.26+.18*t]
+      const k=.57+.30*t
+      return [base-.11-1.04*s,h+.021+k*.444,foot+(outer-foot)*k-.002]
+    })
+    if((up&&id!==0)||(!up&&lane)){
+      // 乗り口右のガラス。紙の読み方向は通路内から。
+      print(128,128,252,120,(s,t)=>[base+d*(.54-.42*s),y+.695+.20*t,d*(guard-.005)])
+    }
+  }
+  // timber 200 の網の芯は金属見切りの外端。左右の折れを短い区間で近似。
+  for(const side of [-1,1]){
+    const endU=end+[.719,.721,.723,.716,.719][id]
+    const rail=v=>endU+(id===3&&v< -1.95?.021*(v+1.95):
+      id===4&&v>1.97?-.021*(v-1.97):id===0&&v< -2.11?.032*(v+2.11):0)
+    function notice(left,w,H,origin){
+      const top=[1.0798,1.1499,1.1002,1.15,1.1499][id]
+      // 網の両面のうち通路側の面より約4mm手前。厚み・曲がりは地点で異なる。
+      const offset=(side<0?[.0316,.0301,.0300,.0279,.0297]:[.0253,.0299,.0285,.0309,.0331])[id]
+      const point=(s,t,off=offset)=>{
+        const v=left-w*s
+        return [rail(v)+off,h+top-.072-H*(1-t),v]
+      }
+      print(origin,384,origin?244:258,128,point)
+      // 屋上に向けた印刷の裏から逆向きの案内が透けないようにする。
+      print(143,143,0,0,(s,t)=>point(s,t,offset-.002))
+    }
+    const a=side<0?[1.57,1.50,1.25,1.12,1.37]:[1.39,1.21,1.24,1.13,1.39]
+    notice(side*(guard+a[id])+.21,.42,.264,266)
+    if(!lane)notice(side*(guard+(side>0?.52:2.13))+.235,.47,.269,0)
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  g.setIndex(idx);g.computeVertexNormals()
+  const m=new T.Mesh(g,material)
+  m.name=plazas[id]+'・エスカレーターの床印と注意表示'
+  m.visible=false
+  return m
+}
+
 function casing(b,rail,body,glass,detail){
   const {start,end,h,w,guard,span,post}=b
   const {face,solid,strip,pipe}=body
@@ -441,7 +652,9 @@ function casing(b,rail,body,glass,detail){
       detail.face([x,soffit(x)+.08,t],[x+.012,soffit(x+.012)+.08,t],
                   [x+.012,level(x+.012)+.46,t],[x,level(x)+.46,t],0x979ea3)
     }
-    strip(path,z,v-sign*.08,.46,.46,bright,1)
+    const breakU=b.comb-.54
+    strip([[start,0],[breakU,0]],z,v-sign*.08,.46,.46,0x3b3c42)
+    strip([[breakU,0],...path.slice(1)],z,v-sign*.08,.46,.46,bright,1)
     strip(path,v-sign*.08,v-sign*.08,.46,0,aluminum)
     strip(sill,v-sign*.08,sign*(b.lane+.502),0,0,edge)
     // 側壁の上に独立したガラス柵。上端は内周柵への取り合いまで延長。
@@ -460,7 +673,7 @@ function casing(b,rail,body,glass,detail){
       const u=start+(stop-start)*j/bays,y=level(u)
       solid(u-.011,y+.448,v-.018,u+.011,y+1.15,v+.018,edge)
     }
-    solid(start,0,sign*(guard-.08),start+.035,.46,z,aluminum)
+    solid(start,0,sign*(guard-.08),start+.035,.46,z,0x303136)
     solid(end-.025,b.base,sign*(guard-.08),end,h+.46,z,aluminum)
     const c=sign*span
     if(east){
@@ -510,23 +723,33 @@ function casing(b,rail,body,glass,detail){
   }
   solid(end-.03,b.base,-guard,end,h,guard,edge)
   // 見切りと踏板。地面から降り口まで踏段以外の隙間を塞ぐ。
-  // 地上左側の進入禁止表示と、点群で帯状の黄が読める入口だけ。
-  if(b.red){
-    const x=b.red,z=-b.lane,y=.0205
-    const rim=a=>[x+.302*cos(a),y,z+.302*sin(a)]
-    const mid=[x,y,z]
-    for(let i=0;i<48;i++)face(mid,rim(i*PI/24),rim((i+1)*PI/24),mid,0xcc3335)
-    face([x-.053,y+.001,z-.203],[x+.053,y+.001,z-.203],
-         [x+.053,y+.001,z+.203],[x-.053,y+.001,z+.203],0xf6f4ec)
-  }
-  if(b.band){
-    const [x,X,z,Z]=b.band
-    const rows=Math.round((Z-z)/.3)
-    for(let j=0;j<rows;j++){
-      const a=z+j*(Z-z)/rows
-      solid(x,.001,a,X,.023,a+(Z-z)/rows-.004,0xe4b443)
+  // 横断する点状の警告列。地上は色点と映像が揃う3地点、屋上は5地点。
+  function tiles(x,amount,gap,roof){
+    function p(u,v,dy){
+      if(!roof)return [u,dy,v]
+      const y=linkLevel(b.x+u*b.c-v*b.s,b.z+u*b.s+v*b.c,h+1.67)
+      return [u,y+dy,v]
+    }
+    for(let j=0;j<amount;j++){
+      const z=.3*(j-amount/2)+(j<amount/2?-gap:gap)
+      const y=roof?.005:.024
+      const a=x-.148,A=x+.148,l=z+.002,L=z+.298
+      const floor=roof?-.002:0
+      const corners=[[a,l],[a,L],[A,L],[A,l]]
+      for(let i=0;i<4;i++){
+        const r=corners[i],s=corners[(i+1)%4]
+        body.face(p(...r,floor),p(...s,floor),p(...s,y),p(...r,y),0xac8645)
+      }
+      body.face(...corners.map(q=>p(...q,y)),roof?0xd3b97b:0xe2b445)
+      for(let i=-2;i<=2;i++)for(let k=-2;k<=2;k++){
+        const u=x+i*.06,v=z+.15+k*.06
+        const q=p(u,v,y+.005)
+        detail.dot(q)
+      }
     }
   }
+  if(b.band)tiles((b.band[0]+b.band[1])*.5,8,.15,false)
+  tiles(end+[1.14,1.01,1.03,1.24,1.00][sites.indexOf(b)],b.lane?12:5,0,true)
   const inner=guard-.08
   face([start,.002,-inner],[start,.002,inner],[start,0,inner],[start,0,-inner],graphite)
   solid(b.exit,h-.12,-inner,end+.015,h+.001,inner,edge)
@@ -541,10 +764,16 @@ function casing(b,rail,body,glass,detail){
         strip([[u,y],[stop,y]],v,v,.012,.018,graphite)
         face([stop,y+.012,v],[outer,y+.001,v],[outer,y+.002,v],[stop,y+.018,v],edge)
       }
-      solid(u,y+.015,z-.502,u+.095*d,y+.023,z+.502,aluminum,1)
+      // 踏段まで黄が続く櫛板。溝の山と歯の中心は半ピッチずらす。
+      solid(u,y+.015,z-.502,u+.095*d,y+.023,z+.502,0xedac35)
+      for(let k=-4;k<=4;k++){
+        const x=u+.064*d,t=z+k*.109
+        detail.face([x-.005,y+.024,t-.005],[x+.005,y+.024,t-.005],
+          [x+.005,y+.024,t+.005],[x-.005,y+.024,t+.005],0x786c51)
+      }
       for(let i=0;i<100;i++){
-        const v=z-.5+i*.01
-        detail.face([u,y+.022,v],[u-.042*d,y+.014,v],[u-.042*d,y+.014,v+.005],[u,y+.022,v+.005],bright)
+        const v=z-.494+i*.01
+        detail.face([u,y+.023,v],[u-.042*d,y+.009,v],[u-.042*d,y+.009,v+.0037],[u,y+.023,v+.0037],0xeeb744)
       }
     }
   }
@@ -603,21 +832,23 @@ function handrails(b,rail,lane,dir,body,glass,detail){
       detail.solid(u-.003,y+.314,v-.007,u+.003,y+.934,v+.007,edge)
     }
     const skirt=[[x-.226,0],...rail.profile,[X+.226,h]]
-    body.strip(skirt,edge0,edge0,-.226,.285,0x67686b,7)
+    body.strip(skirt,edge0,edge0,-.226,.285,0x303237)
     body.strip(skirt,edge0,v,.285,.321,bright,1)
     body.strip(skirt,v,outer,.321,.281,aluminum,1)
     body.strip(skirt,outer,outer,.281,.012,graphite,1)
-    body.strip(skirt,edge0-side*.002,edge0-side*.002,.17,.217,graphite)
-    body.strip(skirt,edge0-side*.004,edge0-side*.004,.175,.213,bright,2)
+    // 暗い側板の上縁の細い線光源。発光材を幅全体に広げない。
+    body.strip(skirt,edge0-side*.002,edge0-side*.002,.251,.285,graphite)
+    const glow=[[b.comb-.055,0],...rail.profile,[b.exit+.055,h]]
+    body.strip(glow,edge0-side*.004,edge0-side*.004,.263,.279,bright,2)
     body.strip(skirt,edge0-side*.002,edge0-side*.002,.022,.053,black)
     for(const [u,y,d] of [[x,0,-1],[X,h,1]]){
-      body.solid(u+d*.226,y+.012,edge0,u,y+.285,outer,graphite,1)
+      body.solid(u+d*.226,y+.012,edge0+side*.001,u,y+.285,outer-side*.001,graphite,1)
       body.solid(u+d*.118,y+.191,v-.058,u-d*.085,y+.326,v+.058,black)
-      if(side===-1&&d===-1&&dir===1){
-        // 地上の上り入口で確認できる小さな進行表示。
-        const a=u-.228
-        detail.solid(a-.003,y+.085,v-.053,a,y+.188,v+.053,black)
-        const q=(z,t)=>[a-.004,y+.135+t,v+z]
+      if(d===-dir){
+        // LIu9pPpwCt8 104.02。両脇の内面で矢印が踏段の進行方向を指す。
+        const a=u+d*.147
+        detail.solid(a-.052,y+.081,edge0-side*.004,a+.052,y+.184,edge0-side*.001,black)
+        const q=(z,t)=>[a+dir*t,y+.133+z,edge0-side*.006]
         detail.face(q(-.007,-.033),q(.007,-.033),q(.007,.016),q(-.007,.016),0x52ff96,6)
         for(const k of [-1,1])
           detail.face(q(0,.035),q(.033*k,0),q(.024*k,-.009),q(0,.016),0x52ff96,6)
@@ -636,7 +867,7 @@ function tread(fine){
     top(0,.083,-.5,.5,-.02,0xad7014,true)
     top(.083,.961,-.5,.5,-.02,0x373738)
     top(.961,1,-.5,.5,-.02,0xad7014,true)
-    front(-.5,.5,-1,-.08,.009,0x25262a)
+    front(-.5,.5,-1,-.08,.009,0x19191b)
     front(-.5,.5,-.08,0,.009,0xad7014,true)
   }
   const n=fine?100:1
@@ -644,14 +875,16 @@ function tread(fine){
     const z=i/n-.5,Z=z+(fine?.0057:1)
     const side=fine&&(i<3||i>=n-3)
     top(0,.083,z,Z,0,yellow)
-    top(.083,.961,z,Z,0,side?yellow:fine?0x888985:0x676764)
+    if(fine)top(.083,.961,z,Z,0,side?yellow:0x858680)
+    else{
+      top(.083,.961,-.47,.47,0,0x676764)
+      for(const a of [-.5,.47])top(.083,.961,a,a+.03,0,yellow)
+    }
     top(.961,1,z,Z,0,yellow)
-    front(z,Z,-1,-.08,0,fine?0x63635e:0x494848)
+    front(z,Z,-1,-.08,0,fine?0x3c3c39:0x303033)
     front(z,Z,-.08,0,0,yellow)
     if(fine){
       for(const x of [z,Z])face([0,0,x],[1,0,x],[1,-.02,x],[0,-.02,x],0x4a4845,5.1)
-    }else{
-      for(const a of [-.5,.47])top(.083,.961,a,a+.03,.001,yellow)
     }
   }
   return geometry()
@@ -678,6 +911,7 @@ function bank(b,materials,treads,mobile){
   const root=new T.Group()
   root.position.set(b.x,0,b.z)
   root.rotation.y=-b.a
+  const signs=landingMarks(b,body,detail,materials.print)
   const near=new T.Mesh(detail.geometry(),materials.solid)
   const count=Math.ceil((rail.top-rail.low)/pitch)+3
   const buffers=treads.map((tread,i)=>{
@@ -703,14 +937,18 @@ function bank(b,materials,treads,mobile){
     root.add(grip)
     plates.push({grip,x,y})
   }
+  root.add(signs)
+  const sample=[0,0]
   function move(seconds,eyeU=Infinity,eyeV=Infinity,eyeY=Infinity){
     steps.count=ribs.count=0
     for(const dir of sides){
       const offset=T.MathUtils.euclideanModulo(seconds*speed*dir,pitch)
       const first=rail.low-2*pitch+offset
-      let [u,y]=rail.point(first),previous=y
+      rail.point(first,sample)
+      let u=sample[0],y=sample[1],previous=y
       for(let i=1;i<=count;i++){
-        const [x,h]=rail.point(first+i*pitch)
+        rail.point(first+i*pitch,sample)
+        const x=sample[0],h=sample[1]
         matrix.makeScale(x-u,Math.max(.04,y-previous),1)
         matrix.setPosition(u,y+.006,dir*b.lane)
         const near=(u-eyeU)**2+(dir*b.lane-eyeV)**2+(y-eyeY)**2<(mobile?6.25:12.25)
@@ -735,6 +973,7 @@ function bank(b,materials,treads,mobile){
     const t=T.MathUtils.clamp((u-b.comb)/(b.exit-b.comb),0,1)
     const d=Math.hypot(u-b.comb-t*(b.exit-b.comb),v,p.y-t*b.h)
     near.visible=d<(mobile?10:16)
+    signs.visible=d<(mobile?14:21)
     for(const {grip,x,y} of plates)grip.visible=Math.hypot(u-x,v,p.y-y)<(mobile?3.8:5.5)
     if(d<(mobile?48:85))move(seconds,u,v,p.y)
     else if(ribs.visible)move(seconds)
@@ -744,7 +983,7 @@ function bank(b,materials,treads,mobile){
 
 export function escalators(scene,light,ring,mobile){
   removeOld(ring)
-  const materials={solid:finish(light,false),glass:finish(light,true),studs:studs()}
+  const materials={solid:finish(light,false),glass:finish(light,true),studs:studs(),print:printedPanel(light,10,landingPrint)}
   const treads=[tread(false),tread(true)]
   const banks=sites.map(b=>bank(b,materials,treads,mobile))
   for(const {root} of banks)scene.add(root)

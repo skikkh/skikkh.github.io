@@ -280,9 +280,43 @@ export async function swiss(scene,light,low){
     group.add(mesh)
     return mesh
   }
-  section('気泡膜と鉄骨・円窓・館名',foil)
+  const shell=section('気泡膜と鉄骨・円窓・館名',foil)
   section('前庭と上階の透明膜',clear)
   const small=section('締結具と植栽',foil)
+  // 前庭の木床。元の6面だけを畳み、手前と奥の植栽帯を抜いた板を同じ材質で置く。
+  // 店の窓と出入口が参照する外装の面番号・頂点数は変えない。
+  {
+    const geo=shell.geometry,a=geo.index.array,u=geo.attributes.uv,first=45086*3
+    let ok=a.length===45108*3&&u.count===29939
+    for(let i=first;ok&&i<first+18;i++)ok=u.getX(a[i])===22
+    if(ok){
+      const mm=[-10800,1000,-2000,1000,5400,12690,4730,15670,1250,17840,-3000,18850,-6700,19000,-10800,17980,-648,8634,-455,8425,-163,8630,74,8641,308,8260,633,7926,903,7934,1161,8192,1198,8525,916,8783,430,8783,251,8859,-196,8985,-3198,15018,-3193,14440,-3156,13894,-2968,13702,-2722,13625,-2620,13686,-2589,13800,-2883,14181,-2941,14830,-3120,15045]
+      const ix=[0,24,8,1,8,9,1,13,14,1,14,15,2,1,15,2,15,16,2,27,3,3,27,4,5,21,6,6,21,22,7,23,0,8,1,0,8,25,20,9,13,1,10,12,9,12,10,11,13,9,12,17,2,16,17,18,19,17,19,20,17,27,2,20,26,17,21,5,30,22,7,6,23,7,22,24,0,23,25,8,24,26,20,25,27,17,26,27,28,29,27,29,4,29,30,4,30,5,4]
+      const pos=[],normal=[],uv=[],rings=[8,21,31]
+      function point(j,y,nx,ny,nz,id){
+        pos.push(mm[2*j]*.001,y,mm[2*j+1]*.001)
+        normal.push(nx,ny,nz)
+        uv.push(id,0)
+      }
+      for(let i=0;i<mm.length/2;i++)point(i,.016,0,1,0,22)
+      for(let k=1;k<rings.length;k++)for(let i=rings[k-1];i<rings[k];i++){
+        const j=i+1===rings[k]?rings[k-1]:i+1,p=pos.length/3
+        const x=mm[2*j]-mm[2*i],z=mm[2*j+1]-mm[2*i+1],len=Math.hypot(x,z)
+        for(const y of [.016,-.009])for(const t of [i,j])point(t,y,-z/len,0,x/len,21)
+        ix.push(p,p+2,p+1,p+1,p+2,p+3)
+      }
+      const g=new T.BufferGeometry()
+      g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
+      g.setAttribute('normal',new T.Float32BufferAttribute(normal,3))
+      g.setAttribute('uv',new T.Uint8BufferAttribute(uv,2))
+      g.setIndex(ix)
+      g.computeBoundingSphere()
+      const deck=new T.Mesh(g,foil)
+      deck.name='前庭の木床と植栽の縁'
+      for(let i=first;i<first+18;i+=3)a[i+1]=a[i+2]=a[i]
+      group.add(deck)
+    }
+  }
   if(offset!==data.byteLength)throw Error('P22 区画長が異なります')
   removeSwiss(low,false)
   removeOldBubble(scene)

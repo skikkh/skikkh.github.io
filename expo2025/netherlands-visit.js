@@ -99,9 +99,10 @@ void main(){
  paint=finish;
  st=uv;
  if(finish.a>13.5&&finish.a<16.5){
-   float flutter=sin(time*1.42+position.x*.81-uv.x*5.26+.34*sin(7.*uv.y));
-   q.z+=.059*uv.x*flutter;
-   q.y+=.026*uv.x*flutter;
+   float x=finish.a<14.5?-24.29:finish.a<15.5?-22.839:-21.396;
+   float z=finish.a<14.5?6.493:finish.a<15.5?6.513:6.509;
+   vec3 pin=vec3(x-.081,4.809+uv.y*1.012,z);
+   q+=flyCloth(position-pin,uv.x,uv.y,finish.a+9.,time);
  }
  gl_Position=projectionMatrix*modelViewMatrix*vec4(q,1.);
 }`
@@ -1821,11 +1822,11 @@ export function netherlandsGeometry(T){
  for(const build of [atrium,rise,dome,gallery,shop,eventSpace,garden])build(batch)
  return batch.finishGeometry()
 }
-export function netherlandsVisit(front,light,T){
+export function netherlandsVisit(front,light,T,{windVertex,clothAir}){
  const label=labels(T)
  const visitor=new T.Vector3()
- const mat=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:fragment,side:T.DoubleSide,
-   uniforms:{...light.uniforms,label:{value:label},visitor:{value:visitor}}})
+ const mat=new T.ShaderMaterial({vertexShader:windVertex+vertex,fragmentShader:fragment,side:T.DoubleSide,
+   uniforms:{...light.uniforms,clothVelocity:clothAir(light),label:{value:label},visitor:{value:visitor}}})
  const mesh=new T.Mesh(netherlandsGeometry(T),mat)
  mesh.name='蘭　中庭と展示・カフェ・低木'
  front.add(mesh)

@@ -1,3 +1,4 @@
+import {poleCloths} from './pavilion-cloth.js'
 // C01　開館後の9月9日。11-2 の中庭壁を原点にし、11-1と11-5の実測壁を別の軸に取る。
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
@@ -1943,29 +1944,18 @@ export function nepalVisit(meshes,light,mobile,ring){
  sign(14.938,15.484,.174,.973,22.234,[sample[0],192,156,55])
  post(14.565,22.015,.13,.561,.038,steel,1);post(14.565,22.015,.56,.615,.207,black)
  stop(14.18,15.748,21.591,22.516)
- // 建築02・04。出口の上屋に二本の旗竿。静止した布の折れをつける。
+ // 出口屋根。8月31日の正面写真の左が日本、右がネパール。屋根・内部は変えない。
  for(const side of [-1,1]){
-  const x=16.25+1.956*side
-  post(x,26.77,4.209,5.981,.018,steel,1)
-  ball(x,5.982,26.77,.041,.039,brass)
-  if(side<0){
-   const point=(u,v)=>[x-u*.51-.121*v,5.88-.83*u-.606*v,26.77+.068*sin(11*u)+.077*v]
-   for(let i=0;i<8;i++){
-    const a=i/8,b=a+.125
-    face(point(a,1),point(b,1),point(b,0),point(a,0),0xfaf5f0)
-   }
-   for(let i=0;i<12;i++){
-    const p=a=>{const v=point(.51+.171*cos(a),.5+.22*sin(a));v[2]+=.014;return v}
-    face(p(i*pi/6),p((i+1)*pi/6),[x-.32,5.16,26.823],null,0xc12239)
-   }
-  }else{
-   for(const [h,w]of [[5.89,.38],[5.36,.457]]){
-    face([x,h,26.76],[x-w,h-.679,26.83],[x,h-.484,26.77],null,0x1344a3)
-    face([x-.013,h-.058,26.785],[x-w+.052,h-.627,26.847],[x-.013,h-.454,26.787],null,0xbc1941)
-    ball(x-.124,h-.364,26.826,.037,.041,ivory,0,6)
-   }
-  }
+   const x=16.25+1.956*side
+   post(x,26.77,4.209,5.981,.018,steel,1)
+   ball(x,5.982,26.77,.041,.039,brass)
  }
+ const banners=poleCloths(light,'C01 出口上の日本とネパール',[
+   ['jp',14.269,5.936,26.77,.606,-.422,.072,.785],
+   ['np',18.231,5.936,26.77,1.01,.703,.049,.178]
+ ])
+ banners.position.set(origin[0],0,origin[1]);banners.rotation.y=Math.atan2(origin[3],origin[2])
+ banners.userData.group=11;meshes.push(banners)
  flat(14.495,17.973,26.259,26.58,.134,0xf4b236)
  for(let i=0;i<110;i++){
   const x=14.507+i*.0314

@@ -2,9 +2,10 @@
 // ここには近づく前に必要な位置・壁の開閉・通れる範囲だけを置く。什器と印刷面は近づいてから読む。
 // 店ごとの座標は、店先から見て右が x、ガラス面から室内へ d、どちらもm。
 import * as T from './lib/three.module.min.js'
+import {site as urban,urbanWay} from './b84-urban-plan.js?v=u1'
 import {air,shade,vert,varying} from './light.js'
 import {dining} from './b84-dining-plan.js?v=230a'
-const version='171a',revised={'convenience-seven.js':'230a'}
+const version='171a',revised={'b84-urban.js':'u1','convenience-seven.js':'230au'}
 const stores={
  // セブン‐イレブン 西ゲート店（J-101）
  W:{key:'44',file:'convenience-seven.js',at:[-639.789285,-227.059773,-.83168084,-.55525398],size:[20.81,12],
@@ -17,6 +18,8 @@ const stores={
  // セブン‐イレブン ウォータープラザ店（L-102）
  P:{key:'84',file:'convenience-seven.js',at:[-237.748230,115.772583,-.37685777,-.92627114],size:[16.7,14.5],sideCuts:true,
   cuts:[{label:'3-84-0',flat:[0,22.47,-.027,3.03]},{label:'3-84-0',flat:[0,22.47,4.22,7.2]}],doors:[[4.045,1.83],[10.905,1.83]]},
+ // 同じ棟の右側面、西の URBAN RESEARCH（S74・L-101）。locate() は先に当たった店だけを見るため、必ず P より後ろに置く。
+ U:urban,
  // ファミリーマート 大阪・関西万博店（M-103）。原点は店の左端の方立。
  F:{key:'61',file:'convenience-family.js',at:[174.530133,225.710614,-.55907472,-.82911727],size:[12.02,12.7],
   cuts:[
@@ -50,6 +53,7 @@ const plan={
    [10.44,11.83,10.46,11.0]],
   posts:[[-.2,-1.55],[1.3,-1.55],[2.7,-1.55],[4.1,-1.55],[5.5,-1.55],[7,-1.55],[9.1,-1.35],[9.1,-.62]],
   belts:[[-.2,-1.55,7,-1.55],[9.1,-1.35,9.1,-.62]]},
+ U:{way:urbanWay},
  F:{room:[[0,.12],[8.36,.12],[8.36,.9],[11.95,.9],[11.95,1.62],[10.04,1.62],[10.04,9.4],[10.05,10.3],[9.05,10.3],[8.75,9.5],[.84,9.5],[.84,.9],[0,.9]],
   stop:[[0,.84,.1,.95],[1.1,1.88,.32,.68],[2.0,2.78,.32,.68],[3.1,3.46,.38,.64],[2.28,7.0,2.4,3.52],[7.05,7.6,2.4,3.5],[2.28,7.0,4.86,5.96],[3.16,6.84,6.88,7.92]],
   posts:[[9.05,3.3],[9.05,5.1],[9.05,6.9],[9.05,8.5],[.6,-.95],[1.75,-.95],[2.9,-.95],[4.05,-.95],[4.05,-2.1],[6.38,-1.3]],
@@ -106,6 +110,7 @@ function corner(s,p,x,d){
 }
 function way(s,x,d){
  const p=plan[s.id],[w,deep]=s.size,left=p.left??-.1
+ if(p.way)return p.way(x,d)
  if(p.block)return corner(s,p,x,d)
  const gate=s.doors.some(([c,l])=>Math.abs(x-c)<l/2-body-.02)
  // 開口の前後だけ40cm格子と店内をつなぐ。それ以外の店先は従来の判定に返す。
@@ -123,7 +128,8 @@ function way(s,x,d){
  return !barred(p,x,d,.07)
 }
 // 組み立てに失敗した店。外壁が残っているので、歩行も既存の判定へ返す。
-const shut=new Set()
+// late の店は開いた戸を店内と一緒に立てる。読む前と離れた後は閉じた戸の壁なので、通行も既存の判定へ返す。
+const shut=new Set(Object.values(stores).filter(s=>s.late).map(s=>s.id))
 function locate(x,z){
  for(const id in stores){
   if(shut.has(id))continue
@@ -249,8 +255,16 @@ export function openFront(s,meshes){
 
 // ---- 近づいた店だけを組み立てる -----------------------------------------------
 export function convenience(key,meshes,light,mobile,renderer){
- const s=Object.values(stores).find(s=>s.key===key)
- if(!s||meshes.convenience)return
+ if(meshes.convenience)return
+ // 1棟に複数の店があるときは店ごとに外壁を外し、組み立ては1店ずつ行う。外す面は重ならない。
+ const own=Object.values(stores).filter(s=>s.key===key).map(s=>keep(s,meshes,light,mobile,renderer))
+ if(!own.length)return
+ meshes.convenience=pos=>{for(const f of own)f(pos,own.some(o=>o!==f&&o.busy()))}
+ meshes.convenience.state=()=>own[0].state()
+ meshes.convenience.states=()=>own.map(f=>f.state())
+}
+function keep(s,meshes,light,mobile,renderer){
+ if(s.late)shut.add(s.id)
  const reach=mobile?[40,50]:[64,78]
  let shop,front,parts=null,busy=false,retry=0,last=0
  function leave(){
@@ -264,6 +278,7 @@ export function convenience(key,meshes,light,mobile,renderer){
    if(!m.userData.shared)m.material.dispose()
   }
   shop=front=parts=null
+  if(s.late)shut.add(s.id)
  }
  async function enter(base){
   busy=true
@@ -285,18 +300,20 @@ export function convenience(key,meshes,light,mobile,renderer){
   }finally{busy=false}
  }
  let near=false
- meshes.convenience=pos=>{
+ const run=(pos,wait)=>{
   const dist=(pos.x-s.middle[0])**2+(pos.z-s.middle[1])**2+pos.y**2
   near=dist<(parts||busy?reach[1]:reach[0])**2
   if(parts){
    if(!near)return leave()
    const now=performance.now()*.001
    shop.update(s.local(pos.x,pos.z),Math.min(.1,now-last));last=now
-  }else if(near&&!busy&&performance.now()>retry){
+  }else if(near&&!busy&&!wait&&performance.now()>retry){
    const base=meshes.find(m=>m.userData.label===(s.cuts[0].label||'3-'+s.key+'-0'))
    if(base?.parent)enter(base)
   }
  }
- meshes.convenience.state=()=>({id:s.id,open:!!parts,busy,parts})
+ run.busy=()=>busy
+ run.state=()=>({id:s.id,open:!!parts,busy,parts})
+ return run
 }
 export const convenienceSites=stores

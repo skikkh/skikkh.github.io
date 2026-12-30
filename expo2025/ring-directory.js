@@ -1,3 +1,4 @@
+import {skySide} from './sky-imprint.js'
 import {mapBadges} from './map-badges.js'
 // 協会の会場記録 RL-mid24〜26、Inochi-01・31・32・35 と会期点群の四面を照合。
 // 各面を独立に作図。施設コードと名称は協会の9月版一覧・公式マップを照合。
@@ -424,7 +425,7 @@ function legend(c){
   text(c,'N',281,581,4.48)
   c.fillStyle=ink;c.fill(new Path2D('M281 583L279.7 600L282.3 600Z'))
 }
-function fullMapWords(c){
+function fullMapWords(c,badges=true){
   c.save()
   const duo=(j,e,x,y,s,fill=ink)=>{
     text(c,j,x,y,s,'center',fill)
@@ -451,7 +452,7 @@ function fullMapWords(c){
     mark(c,x,y,11.2,'#fff');mark(c,x,y,10.57,tones[z]);text(c,z,x,y+.5,13.9,'center','#fff')
   }
   legend(c)
-  mapBadges(c)
+  if(badges)mapBadges(c)
   c.restore()
 }
 function present(c,px,py,x,y){
@@ -466,7 +467,7 @@ function present(c,px,py,x,y){
   mark(c,px,py-3.3,4.52,'#fff');mark(c,px+.52,py-4,2.49,'#0b459c')
 }
 
-function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,pole02=false,groundPlaza=false,westFull=false){
+function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,pole02=false,groundPlaza=false,westFull=false,plaza=null){
   const [left,top,w,h]=full?[5,6,886,612]:[5,5,563,1014]
   // 全体図と周辺図は方位が違う。光の広場の周辺図のみ、広場と森の並びを Hikari-27 に合わせる。
   const gateFull=full&&east&&!statue&&!pole02
@@ -542,12 +543,12 @@ function parkPlan(c,nav,full,south=false,hikari=false,east=false,statue=false,po
   }
   c.restore()
   const project=(x,z)=>[tx+(x*cs-z*sn)*scale,tz+(x*sn+z*cs)*scale]
-  const [px,pz]=westFull?project(-600.791,-240.955):groundPlaza?project(-230.3653,-137.2803):pole02?project(-312.7177,71.6324):statue?project(399.186,-105.081):east?project(506.32,-129.79):hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
+  const [px,pz]=plaza?project(plaza.x,plaza.z):westFull?project(-600.791,-240.955):groundPlaza?project(-230.3653,-137.2803):pole02?project(-312.7177,71.6324):statue?project(399.186,-105.081):east?project(506.32,-129.79):hikari?project(251.594915,-86.962892):south?project(-58.939,144.993):project(-13.13,31.173)
   const points=((east&&!gateFull)||groundPlaza?catalog:guide).map(([code,name,x,z])=>[code,name,...project(x,z)])
     .filter(([, ,u,v])=>u>=left&&u<left+w&&v>=top&&v<top+h)
   if(wide){
-    fullMapWords(c)
-    const [mx,my]=westFull?[150,345]:gateFull?[766,351]:hikari?[649,213]:south?[608,556]:[327,513]
+    fullMapWords(c,!plaza||plaza.app)
+    const [mx,my]=plaza?plaza.tag:westFull?[150,345]:gateFull?[766,351]:hikari?[649,213]:south?[608,556]:[327,513]
     const keep=[[mx,my,42,24],[153,534,143,72],[746,314,42,20],[193,256,42,20],
       [450,251,51,7],[423,517,33,11],[824,521,46,72],[681,571,49,22],[768,61,91,40],[352,90,42,13],[252,210,56,14],
       ...[[119,181],[261,296],[441,294],[673,356],[529,414],[450,353],[425,484],[370,386]].map(([x,y])=>[x,y,12,12])]
@@ -1119,7 +1120,7 @@ export function groundPlazaPage(nav,kind,ratio=1){
   }
   if(kind===1){
     const [p,c]=plate(448,1024,[0,0,448,1024,ratio])
-    information(c,false)
+    skySide(c,false,1)
     return p
   }
   const [p,c]=plate(448,1420,[0,0,448,1420,ratio])
@@ -1187,4 +1188,35 @@ export function westGatePage(c,kind){
     buildings(c);mark(c,x,z,36,'#fff');mark(c,x,z,24,'#c42546')
     c.restore()
   }
+}
+
+// 空の広場。全体図の右下は同版の公式アプリ案内。反対側の小さなコードは格子が判別できず保留。
+// 調和は7月3日の全体図の現在地と点群の一致まで。右端は画角外でアプリの符号は足さない。
+export function skyPage(c,reverse,harmony=false){
+  c.fillStyle=paper;c.fillRect(0,0,c.canvas.width,c.canvas.height)
+  c.scale(c.canvas.width/896,c.canvas.height/1024)
+  if(!reverse){
+    const site=harmony?{x:173.8452,z:192.2178,tag:[551,572],app:false}:{x:48.5704,z:-267.9728,tag:[484,160],app:true}
+    parkPlan(c,null,true,false,false,false,false,false,false,false,site)
+    return
+  }
+  // Sora-07。幅の約6割が周辺図。上が水辺、下が空の広場。索引の個々の行は会場台帳による。
+  const [u,v,tx,tz,a]=harmony?[173.8452,192.2178,294,796,.6882642]:[48.5704,-267.9728,294,826,Math.PI-.2068294]
+  const w=552,h=1024,s=1.14,co=Math.cos(a)*s,si=Math.sin(a)*s
+  const points=catalog.map(([code,name,x,z])=>[code,name,tx+(x-u)*co-(z-v)*si,tz+(x-u)*si+(z-v)*co])
+    .filter(([,,x,y])=>x>=0&&x<w&&y>=0&&y<h)
+  c.save();c.beginPath();c.rect(0,0,w,h);c.clip()
+  c.fillStyle='#e6ebf0';c.fillRect(0,0,w,h)
+  c.save();c.translate(tx,tz);c.rotate(a);c.scale(s,s);c.translate(-u,-v)
+  c.save();c.scale(1/.505,1/.505);c.translate(-453,-401);land(c);c.restore()
+  buildings(c,true)
+  c.restore()
+  labels(c,points,5,5,w-4,h-6,tx,tz,10.35,[])
+  here(c,tx,tz,78)
+  c.restore()
+  line(c,556,10,556,1010,1.2,'#abadb1')
+  const per=Math.ceil(points.length/3)
+  table(c,points.slice(0,per),567,42,103,873,1)
+  table(c,points.slice(per,per*2),674,42,103,836,1)
+  table(c,points.slice(per*2),781,42,103,659,1)
 }

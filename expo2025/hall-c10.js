@@ -8,6 +8,7 @@ import {interior,glazing,seaColor} from './hall-c10-light.js'
 import {buildMain,groundMain} from './hall-c10-main.js'
 import {buildLab,groundLab,gate} from './hall-c10-lab.js'
 import {buildSea,groundSea} from './hall-c10-sea.js'
+import {installWine} from './c10-wine.js'
 
 const deg=180/Math.PI
 const polar=([a,b],x,z)=>[Math.hypot(x-a,z-b),Math.atan2(z-b,x-a)*deg]
@@ -78,6 +79,7 @@ export function installHall({meshes,light,renderer,mobile,terrainMap}){
  const paintLab=interior(light,art,state),paintSea=interior(light,art,state)
  const parts=[buildMain(null,paint,glassPlain),buildLab(null,paintLab,glass),buildSea(null,paintSea,glassSea,mobile)]
  for(const {mesh,pane} of parts){if(mesh)meshes.push(mesh);if(pane)attachDetail(mesh,pane)}
+ const wine=installWine({main:parts[0].mesh,shell,paint,light,mobile,retire})
  art.step()
 
  let wait=1,opened=null,scene=null,last=null,gone=false
@@ -92,6 +94,7 @@ export function installHall({meshes,light,renderer,mobile,terrainMap}){
   floor(x,z,eyeY=F1+1.67){
    // 三棟の外では何も返さず、庭と広場は既存の判定へ任せる。
    if(x<17||x>40.6||z<-275||z>-233)return
+   const above=wine.floor(x,z,eyeY);if(above!==undefined)return above
    const near=(o,r)=>{const u=x-o[0],v=z-o[1];return u*u+v*v<r*r}
    if(near(lab,3.95)){const y=groundLab(x,z);if(y!==undefined)return y}
    if(near(core,8.4)){const y=groundMain(x,z,eyeY);if(y!==undefined)return y}
@@ -102,10 +105,12 @@ export function installHall({meshes,light,renderer,mobile,terrainMap}){
    const t=Number.isFinite(seconds)?seconds:performance.now()/1000
    state.time.value=t%3600;seaColor(t,state.sea.value)
    if(art.step&&last!=='done')last=art.step()===0?'done':null
+   wine.update(camera,t)
    if(--wait<=0){wait=30;find()}
   },
   dispose(){
    if(gone)return;gone=true
+   wine.dispose()
    if(opened){opened.close();opened=null}
    for(const m of rest)m.visible=true
    cut?.restore()

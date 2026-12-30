@@ -41,7 +41,8 @@ function approach(queue,seen,p,dx,dz,yaw,speed,now){
   const job=queue.loading,active=job?.g
   // 一つずつ設置するため、進路上の次の区画には施工中の残り時間も加える。
   // 失敗後の再試行、取り消し、進まない待ち列を速度制限の根拠にし続けない。
-  if(job&&now-job.started>=12000)return WALK_MAX
+  // 取得の後に展開できたら、設置待ちはそこから数える。列の古さで新しい処理を無視しない。
+  if(job&&now-(job.expanded??job.started)>=12000)return WALK_MAX
   const fetch=queue.fetchTime||1.2,setup=queue.setupTime||.35
   let remaining=0,wait=0,cap=WALK_MAX
   if(job&&!job.signal.aborted&&!active.retries&&!active.retryAt){
@@ -60,23 +61,33 @@ function approach(queue,seen,p,dx,dz,yaw,speed,now){
       seen.set(g,entry)
     }
     entry.last=now
-    if(now-entry.start>=12000)continue
+    if(g!==active&&now-entry.start>=12000)continue
     if(g!==active)wait+=fetch+setup
     const eta=(g===active?remaining:wait)+.25
-    const reach=Math.min(72,eta*speed*cap)
+    let distance=Infinity
     for(const box of g.boxes){
       // 横歩き、後退、周回時の見回しでは、足の進路とカメラ正面を別々に見る。
-      const distance=Math.min(ahead(box,p,dx,dz,2.4,reach),ahead(box,p,fx,fz,4.5,Math.min(14,reach)))
-      cap=Math.min(cap,distance/(eta*speed))
-      if(cap<=1)return 1
+      distance=Math.min(distance,ahead(box,p,dx,dz,2.4,72),ahead(box,p,fx,fz,4.5,14))
+      if(distance===0)break
     }
+    let safe=distance/(eta*speed)
+    // 進路上の区画は先行処理の完了も待つ。展開から設置へ移る瞬間の再加速を防ぐ。
+    // 離れる、向きを変えて区画を外す、先行処理が完了・取消になった場合は持ち越さない。
+    if(remaining&&distance<Infinity){
+      if(entry.jobStart===job.started&&distance<=entry.distance)safe=Math.min(safe,entry.safe)
+      entry.jobStart=job.started;entry.distance=distance;entry.safe=safe
+    }else entry.jobStart=null
+    cap=Math.min(cap,safe)
+    if(cap<=1)return 1
   }
   return cap
 }
 
 export function walkLimit(queue){
   const seen=new WeakMap()
-  let cap=WALK_MAX,average=0,previous=-Infinity,hold=0
+  let cap=WALK_MAX,average=0,previous=-Infinity,hold=0,paused=true
+  // 歩行入力が途切れた区間をフレーム時間に加えない。減速中の上限と実測は保持する。
+  function idle(){paused=true}
   function reset(){
     cap=WALK_MAX;average=hold=0;previous=-Infinity
   }
@@ -85,7 +96,8 @@ export function walkLimit(queue){
     const gap=(now-previous)*.001
     if(gap>1)reset()
     previous=now
-    const frame=Math.min(.32,Math.max(seconds,gap>1?0:gap,.001))
+    const frame=Math.min(.32,Math.max(seconds,paused||gap>1?0:gap,.001))
+    paused=false
     average+=average?(frame-average)*(1-Math.exp(-frame/(frame>average?.18:.6))):frame
     const render=WALK_MAX*(.036/average)**1.3
     let next=Math.max(1,Math.min(WALK_MAX,render,1.2/(speed*dt)))
@@ -97,5 +109,5 @@ export function walkLimit(queue){
     else if(now>=hold)cap=Math.min(next,cap+3*Math.min(.06,dt))
     return Math.min(target,cap)
   }
-  return {advance,reset}
+  return {advance,reset,idle}
 }

@@ -227,11 +227,12 @@ function arenaBank(shape,scene,light){
 }
 // 基図を引き延ばさず、元の三辺の外だけに新しい地面を切り出す。
 // 色の境目は同一平面を分割する。透過テクスチャ、影用の平面、追加の描画処理は不要。
-function islandEnds(scene,light){
+export function islandEnds(scene,light,paint){
  const pos=[],rgb=[],indices=[]
  const tint=new Map()
  function emit(poly,col){
   if(poly.length<3)return
+  if(paint)return paint(poly,col)
   let k=tint.get(col)
   if(!k){k=[(col>>16)/255,((col>>8)&255)/255,(col&255)/255];tint.set(col,k)}
   const i=pos.length/3
@@ -277,10 +278,12 @@ function islandEnds(scene,light){
  bands([photoExtent[1],northTip,northToe,photoExtent[2]],nz,[
   [5,0xa09c92],[10,0x7e837c],[22,0x938f7f],[28,0x8a8d78],[34,0x696b68],[36,0x939287],
   [49,0x788060],[63,0x908c79],[280,field]].map(([t,f])=>[t,f===field?f:poly=>bands(poly,nx,fieldCuts.map(([u])=>[u,f]))]))
+ if(!paint){
  const bank=edging([{points:[[-369.94,-1231.1],[-352.96,-1319.14],[236.94,-1207.04]],width:2.54,bottom:-2.44,top:.68}])
  const breakwater=new T.Mesh(bank,light.material(5,null,[.58,.57,.54]))
  breakwater.name='夢洲北岸の離岸部と細い防波堤'
  scene.add(breakwater)
+ }
  // 東端。海側に平行な荷捌き帯、走行帯と積置帯、横断レーン。
  const length=Math.hypot(1078.45,1315.98),sn=1078.45/length,cs=1315.98/length
  const along=(x,z)=>length+(x-eastTip[0])*sn-(z-eastTip[1])*cs
@@ -300,6 +303,7 @@ function islandEnds(scene,light){
   [256.8,0xa09381],[277.8,yard],[282,0x717475],[319,0x8a8882],[328,0x77766f],
   [367,yard],[397,0x898880],[446,pipe(0x777976,0x9e9d8b)],[468,0x777777],
   [491,0x61666a],[497,0x82817b],[520,0x697360],[580,0x8a897f]].map(([t,f])=>[t,typeof f==='function'?f:poly=>bands(poly,along,cut().map(([u])=>[u,f]))]))
+ if(paint)return
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.Float32BufferAttribute(pos,3))
  g.setAttribute('color',new T.Float32BufferAttribute(rgb,3))

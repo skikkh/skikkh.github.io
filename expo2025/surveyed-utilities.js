@@ -238,8 +238,14 @@ export function surveyedUtilities(scene,light,byGroup){
         }
         // 東案内所の窓・入口・文字はservice-info-east.js。ここには帯と屋根だけを残す。
         if(i===99)parts=parts.filter(q=>q.slice(2,q[0]?6:4).every(p=>p[1]>4.2))
+        let foodDoor
+        if(i===155)[parts,foodDoor]=foodParts(parts)
         const obj=i===224?hallCounter(light,mat):build(parts,i===102?eastLowLight(light):i===101?northSteel(light):i===211?southFinish(light):(i===228||i===275)?waterfrontFinish(light):mat,i)
-        if(i===155)obj.add(foodName(light))
+        if(i===155){
+          const door=build(foodDoor,mat,'155 戸')
+          door.visible=true
+          obj.add(door,foodName(light))
+        }
         scene.add(obj)
         list.push([i,obj])
       }
@@ -255,6 +261,8 @@ export function surveyedUtilities(scene,light,byGroup){
           if(!host){obj.visible=false;obj.removeFromParent();continue}
           if(obj.parent!==host)host.add(obj)
         }
+        // 店内が載っている間は、閉じた戸と店名の近似を休ませる。離れて店内が外れると元へ戻る。
+        if(id===155)for(const m of obj.children)m.visible=!byGroup[key].hi?.grandFood
         const s=obj.geometry.boundingSphere
         obj.visible=!!byGroup[key].hi&&(id!==224||hall)&&(id!==211||south)&&(id===224|| (id===232?tower:s.center.distanceToSquared(p)<(s.radius+110)**2))
       }
@@ -371,6 +379,28 @@ function cellLight(meshes){
   }
   `+end)
   mat.needsUpdate=true
+}
+
+// グランドフードコート（155）の戸口の部材だけを、壁の枠から分ける。30〜35は両引き戸、
+// 21は戸の中央の縦桟（戸の上の小窓の分は残す）、27は下枠（戸口の両脇は残す）。
+function foodParts(parts){
+  const frame=[],door=[]
+  const piece=(p,u,v)=>{
+    const at=t=>p[2].map((n,k)=>n+(p[3][k]-n)*t)
+    return [p[0],p[1],at(u),at(v),...p.slice(4)]
+  }
+  const along=(p,q)=>Math.hypot(q[0]-p[0],q[2]-p[2])
+  parts.forEach((p,i)=>{
+    if(i>=30&&i<=35)door.push(p)
+    else if(i===21){
+      const t=(parts[28][2][1]-p[2][1])/(p[3][1]-p[2][1])
+      door.push(piece(p,0,t));frame.push(piece(p,t,1))
+    }else if(i===27){
+      const l=along(p[2],p[3]),u=along(p[2],parts[20][2])/l,v=along(p[2],parts[22][2])/l
+      frame.push(piece(p,0,u),piece(p,v,1));door.push(piece(p,u,v))
+    }else frame.push(p)
+  })
+  return [frame,door]
 }
 
 // 西面の入口。正面から見て横方向の増加は世界座標で(-.308249,0,.951306)。

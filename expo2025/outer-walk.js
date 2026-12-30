@@ -16,6 +16,7 @@ import * as T from './lib/three.module.min.js'
 import {batch} from './scenery.js'
 import {contacts} from './contacts.js'
 import {route} from './path.js'
+import {openChains,outerDetail} from './outer-fence-plan.js'
 import {edges,marks as m,foot,fromStation,toWest,openings} from './outer-line.js'
 
 const V=(x,y,z)=>new T.Vector3(x,y,z)
@@ -555,14 +556,17 @@ export function outerWalk(scene,light){
    ['舗装端',[936,938,940,942,944,946,948,950,952,954,956],[.91,-.48]],
    ['西の金網沿い',[1140,1142,1144,1146,1148,1150,1152,1154,1156,1158],[-.22]]
  ]
- for(const [name,line,sides] of groups)section(name,S=>{
-   for(const q of sides)cones(S,line.map(d=>at(d)(q,0,q<0)))
+ const fenceDetail=outerDetail(T,box,(globalThis.innerWidth??1280)<800)
+ for(const [name,lines] of openChains(groups))section(name,S=>{
+   S.fitFloor=fenceDetail
+   for(const line of lines)cones(S,line.map(([d,q])=>at(d)(q,0,q<0)))
  })
  return {block,update(p){
    for(const {plot,near,bounds} of plots){
      const r=bounds.distanceToPoint(p)
      plot.visible=r<440&&(plot.userData.taxiVisible?.()??true)
      near.visible=r<75
+     plot.userData.fenceDetail?.(r)
      near.userData.westGuideFocus?.update(p,near.visible)
    }
  }}

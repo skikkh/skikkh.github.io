@@ -63,8 +63,8 @@ export function thinParts(mat,profile='mesh'){
   }`)
   mat.side=T.FrontSide
   mat.transparent=true
-  // 屋上の笠木と横材は、背後の菱網や草地の接地影が手前に出ないよう奥行きを残す。
-  mat.depthWrite=rail
+  // 画素より細い横材は背景を隠さない。近くの笠木と横材の奥行きだけ scenery.js で補う。
+  mat.depthWrite=false
   mat.onBeforeRender=(renderer,scene,camera)=>{
     renderer.getCurrentViewport(viewport)
     const height=camera.isPerspectiveCamera?viewport.w:0
