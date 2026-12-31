@@ -5,7 +5,7 @@ import {fixedPrint} from './static-memory.js'
 import {O,A,L,R,front,rear,wing,porch,step2,world,local,floor} from './b46-maruzen-plan.js'
 import {kit,geometry,materials,sheet} from './b46-maruzen-kit.js'
 import {cladding,store,paving} from './b46-maruzen-build.js'
-import {prints} from './b46-maruzen-print.js'
+import {prints,plush} from './b46-maruzen-print.js'
 import {goods,toy} from './b46-maruzen-goods.js'
 
 // 元の外壁のうち、この店の正面と側面の板だけを外す。屋根、笠木、左の棟、奥の連結棟、通路の梁と膜は残す。
@@ -33,6 +33,21 @@ function open(meshes){
  return {venue,removed:[cut.length,(a.count-keep.length)/3]}
 }
 
+// 屋根下と店先の日除けの膜を真上から見た覆い。硝子の映り込みに使う。u -10〜8、v -18〜26 を 0.25m の升目で。
+function shades(meshes){
+ const W=72,H=176,d=new Uint8Array(W*H),g=meshes.find(m=>m.userData.label==='3-46-0').geometry,I=g.index.array,p=g.attributes.position
+ for(let j=0;j<I.length;j+=3){
+  const y=p.getY(I[j]);if(I[j]===I[j+1]||y<3.3||y>5.2)continue
+  const q=[0,1,2].map(i=>{const k=I[j+i],[u,v]=local(p.getX(k),p.getZ(k));return [(u+10)*4-.5,(v+18)*4-.5,p.getY(k)]}),[a,b,c]=q
+  if(q.some(t=>t[2]<3.3||t[2]>5.2))continue
+  const s=(b[0]-a[0])*(c[1]-a[1])-(c[0]-a[0])*(b[1]-a[1]);if(Math.abs(s)<.4)continue
+  for(let y=Math.max(0,Math.ceil(Math.min(a[1],b[1],c[1])));y<=Math.min(H-1,Math.max(a[1],b[1],c[1]));y++)for(let x=Math.max(0,Math.ceil(Math.min(a[0],b[0],c[0])));x<=Math.min(W-1,Math.max(a[0],b[0],c[0]));x++){
+   const e=((x-a[0])*(c[1]-a[1])-(c[0]-a[0])*(y-a[1]))/s,f=((b[0]-a[0])*(y-a[1])-(x-a[0])*(b[1]-a[1]))/s;if(e>=0&&f>=0&&e+f<=1)d[y*W+x]=255
+  }
+ }
+ const t=new T.DataTexture(d,W,H,T.RedFormat);t.unpackAlignment=1;t.minFilter=t.magFilter=T.LinearFilter;t.needsUpdate=true;return t
+}
+
 export function installHall({meshes,light,renderer,mobile}){
  // 46番には他の店も入る。形が合わなければ、この店だけ元の外装のまま譲る。
  let venue,removed;try{({venue,removed}=open(meshes))}catch(e){console.warn(e.message);return {floor(){},update(){},dispose(){},stats:()=>null}}
@@ -41,7 +56,8 @@ export function installHall({meshes,light,renderer,mobile}){
  store(shop,C,mobile);const put=goods(stock,C,mobile)
  for(const k of [shop,stock]){paper.place(k.sets.print);paper.place(k.sets.decal)}
  const blank=new T.DataTexture(new Uint8Array([0,0,0,0]),1,1);blank.needsUpdate=true;own.push(blank)
- const ink={value:blank},M=materials(light,ink)
+ const sails=shades(meshes);own.push(sails)
+ const ink={value:blank},M=materials(light,ink,sails)
  const add=(name,g,mat,order=0)=>{const m=new T.Mesh(g,mat);m.name='東丸善 '+name;m.userData.group=46;m.renderOrder=order;m.matrixAutoUpdate=false;meshes.push(m);list.push(m);return m}
  // 板張りの外装は、会場の日射と建物ごとの夜間照明で受ける。木目は右の店と同じ細かさ。
  {
@@ -65,10 +81,11 @@ export function installHall({meshes,light,renderer,mobile}){
  const print=add('看板と壁の絵',geometry(shop.sets.print),M.print),decal=add('硝子の絵',geometry(shop.sets.decal),M.decal,-3);add('硝子',geometry(shop.sets.pane),M.pane,-2)
  const inner=[add('什器',geometry(stock.sets.solid),M.solid),add('ケースの硝子',geometry(stock.sets.pane),M.pane,-2)],wares=add('商品と案内札',geometry(stock.sets.print),M.print)
  // 人形は同じ形を並べる。
- const turn=new T.Matrix4().makeBasis(new T.Vector3(A[0],0,A[1]),new T.Vector3(0,1,0),new T.Vector3(-A[1],0,A[0])).setPosition(O[0],0,O[1]),up=new T.Vector3(0,1,0)
- for(const [name,rows,level]of [['ぬいぐるみの山',put.big,mobile?0:1],['棚の上の人形',put.small,0]]){
+ const turn=new T.Matrix4().makeBasis(new T.Vector3(A[0],0,A[1]),new T.Vector3(0,1,0),new T.Vector3(-A[1],0,A[0])).setPosition(O[0],0,O[1]),up=new T.Vector3(0,1,0),right=new T.Vector3(1,0,0),ahead=new T.Vector3(0,0,1)
+ for(const [name,rows,level]of mobile?[['ぬいぐるみの山',[...put.big,...put.small],0]]:[['ぬいぐるみの山',put.big,1],['棚とケースのぬいぐるみ',put.small,0]]){
   const m=new T.InstancedMesh(geometry(toy(level)),M.solid,rows.length);m.name='東丸善 '+name;m.userData.group=46;m.matrixAutoUpdate=false
-  rows.forEach(([u,y,v,a,s],i)=>m.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(u,y,v),new T.Quaternion().setFromAxisAngle(up,a),new T.Vector3(s,s,s)).premultiply(turn)))
+  // 傾きは体の中ほどを軸にする。lie は、頭を前にして伏せる向き。
+  rows.forEach(([u,y,v,a,s,roll=0,lie=0],i)=>{const q=new T.Quaternion().setFromAxisAngle(up,a).multiply(new T.Quaternion().setFromAxisAngle(right,lie*Math.PI/2)).multiply(new T.Quaternion().setFromAxisAngle(ahead,roll)),c=plush.h/2*s;m.setMatrixAt(i,new T.Matrix4().compose(new T.Vector3(0,-c,0).applyQuaternion(q).add(new T.Vector3(u,y+(lie?.057*s:c),v)),q,new T.Vector3(s,s,s)).premultiply(turn))})
   m.instanceMatrix.needsUpdate=true;m.computeBoundingSphere();meshes.push(m);list.push(m);own.push(m);inner.push(m)
  }
  let canvas=null,ctx=null,next=0,ready=false,closed=false

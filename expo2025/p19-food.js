@@ -2,8 +2,9 @@
 import * as T from './lib/three.module.min.js'
 import {local} from './hall-p19-kit.js'
 import {Shop,Q,A} from './p19-food-kit.js'
-import {interior,yard} from './p19-food-room.js'
-import {surface} from './p19-food-light.js'
+import {interior,yard,spots} from './p19-food-room.js'
+import {surface,power} from './p19-food-light.js'
+import {shading} from './p19-food-shade.js'
 import {shop,F,sw,se} from './p19-food-plan.js'
 // 開ける面と、測量時の頂点 [s, 高さ, v]。入口の扉と敷居、敷居の下の帯、南西の開口の奥の板。
 const known={46624:[280.340,2.462,63.998],46625:[280.340,2.462,63.998],46800:[279.412,.294,63.413],46801:[279.911,.294,63.414],46639:[279.911,.294,63.414],46644:[279.911,.294,63.414],46632:[274.788,2.646,61.027],46633:[274.788,2.646,61.027]}
@@ -31,14 +32,16 @@ export function installFood({open,light,mobile}){
  const kits=[room,front],near=mobile?48:70,eye=new T.Vector3()
  const meshes=kits.map((k,j)=>{const m=new T.Mesh(k.geometry(),look.material);m.name=['P19 店内','P19 店の前'][j];m.userData.group=56;m.castShadow=m.receiveShadow=false;return m})
  const shape=meshes[0].geometry;shape.setDrawRange(0,far)
+ // 近づいてから、最初のこまで掲示の図、続く十数こまに分けて陰りの升目を一度だけ作る。組立の時間を増やさず、どのこまも長く止めない。
+ let work=function*(){look.ready();yield;look.shade(yield* shading({p:shape.attributes.position.array,x:shape.index.array.subarray(far),i:shape.attributes.info.array},spots,power,F,mobile))}()
  meshes[0].onBeforeRender=(renderer,scene,camera)=>{
   eye.setFromMatrixPosition(camera.matrixWorld);const [s,v]=local(eye.x,eye.z),d=Math.hypot(s-279,v-64,(eye.y-F)*.7)
-  if(d<near){shape.setDrawRange(far,Infinity);look.ready()}else shape.setDrawRange(0,far)
+  if(d<near){shape.setDrawRange(far,Infinity);if(work?.next().done)work=null}else shape.setDrawRange(0,far)
  }
  let closed=false
  return {
   meshes,vertices:kits.reduce((n,k)=>n+k.size,0),triangles:kits.reduce((n,k)=>n+k.x.length/3,0),
   floor:shop,
-  dispose(){if(closed)return;closed=true;look.dispose()}
+  dispose(){if(closed)return;closed=true;work=null;look.dispose()}
  }
 }

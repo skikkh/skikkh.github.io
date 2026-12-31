@@ -7,15 +7,65 @@ const rnd=i=>{const s=sin(i*91.7+2.3)*43758.5453;return s-Math.floor(s)}
 export const span=name=>stands.find(s=>s[0]===name).slice(1)
 
 // 座る小さなミャクミャク。複製して棚と山に置く。
-// 細かさは、2が手前で見る山、1が携帯の山、0が棚。
+// 細かさは、2が手前で見る山、1が携帯の山、0が棚。3段階とも同じ表から作り、分割だけを変える。
+// 表は座り型の正面・斜め・背面の写真の画素から求めた（全高19cmを0.264とする）。輪の厚みと腕・足の前後だけは写真で決まらず、全奥行11cmに収まる推定。
+const RED=0xdb2832,BLUE=0x2a63c8,WHITE=0xf6f7f9,IRIS=0x3161cc,thick=.95
+// 赤い輪のこぶ [横,高さ,半径]。上から反時計回り。大きさも間隔もそろわない。
+const buds=[[.0143,.2125,.0208],[-.0208,.2262,.0224],[-.0424,.2059,.0180],[-.0589,.1841,.0180],[-.0640,.1486,.0244],[-.0345,.1126,.0252],[.0040,.1188,.0199],[.0365,.1208,.0186],[.0636,.1466,.0228],[.0655,.1850,.0212],[.0469,.2118,.0180]]
+// 輪の右上に一つ高く載るこぶ。
+const crown=[.0188,.2418,.0210],skull=[.0016,.1720,-.0180,.0585,.0480,.0380],tail=[.0030,.0165,.0190]
+// 目 [載るこぶ,白目の横,高さ,半径,瞳の横,高さ,半径]。瞳は白目の中心から外れ、5つが別々の向きを見る。
+const eyes=[[crown,.0207,.2524,.0116,.0234,.2564,.0044],[buds[1],-.0159,.2258,.0118,-.0121,.2233,.0045],[buds[4],-.0738,.1566,.0114,-.0787,.1580,.0047],[buds[5],-.0386,.1143,.0136,-.0350,.1110,.0052],[buds[8],.0692,.1564,.0126,.0755,.1565,.0051]]
 export function plush(level){
- const fine=level>1
- const k=kit(true),r=0xdb2832,b=0x2a63c8,n=level?6:5,m=fine?4:3
+ const k=kit(true),pick=(...a)=>a[2-level],{hypot,sqrt,min,max,acos}=Math,lerp=n=>Array.from({length:n+1},(_,i)=>i/n)
+ const unit=v=>{const l=hypot(...v)||1;return v.map(x=>x/l)},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
  k.use(K.cloth)
- k.ball(0,.072,0,.055,.075,.05,b,n,m);for(const s of [-1,1]){k.ball(s*.045,.022,.045,.026,.024,.05,b,n,m);if(fine)k.ball(s*.066,.085,.018,.018,.045,.02,b,n,m)}
- const N=level?8:5;for(let i=0;i<N;i++){const a=(i+.5)/N*TAU;k.ball(.062*sin(a),.178+.056*cos(a),.004,level?.031:.042,level?.031:.04,.034,r,n,m)}
- k.ball(0,.178,.022,.045,.04,.03,b,n,m);k.ball(0,.170,.046,.030,.019,.012,0xf6f7f9,n,m)
- for(const [x,y]of level?[[.012,.248],[-.066,.206],[.07,.168],[-.04,.124]]:[[.012,.24],[-.062,.19]]){k.ball(x,y,.034,.017,.017,.012,0xf6f7f9,n,m);if(fine)k.ball(x+.002,y-.002,.044,.008,.008,.005,0x1d56a4,4,2)}
+ // 格子に並べた [点,向き] を一枚の面にする。点が重なる所の面は作らない。
+ function weave(rows,hex){
+  const p=[],n=[],i=[],w=rows[0].length,far=(a,b)=>hypot(p[3*a]-p[3*b],p[3*a+1]-p[3*b+1],p[3*a+2]-p[3*b+2])>1e-5
+  for(const row of rows)for(const [a,b]of row){p.push(...a);n.push(...b)}
+  for(let j=1;j<rows.length;j++)for(let x=1;x<w;x++){const d=j*w+x,c=d-1,b=d-w,a=b-1;for(const t of [[a,b,d],[d,c,a]])if(far(t[0],t[1])&&far(t[1],t[2])&&far(t[2],t[0]))i.push(...t)}
+  k.form({p,n,i},hex)
+ }
+ // こぶの連なり。隣とのくびれの輪を共有してすき間をなくす。round は断面を外側から測った角度で、正が手前。頭に隠れる内側は張らない。
+ function garland(steps,round){
+  const M=buds.length,at=buds.map(([x,y])=>[x,y,0]),way=i=>unit(at[(i+1)%M].map((v,x)=>v-at[(i+M)%M][x])),out=(n,q)=>[cos(q)*n[1],-cos(q)*n[0],sin(q)]
+  const seam=buds.map(([,,r],i)=>{const j=(i+1)%M,n=way(i),D=hypot(...at[j].map((v,x)=>v-at[i][x])),t=(D*D+r*r-buds[j][2]**2)/2/D,R=sqrt(r*r-t*t);return round.map(q=>out(n,q).map((v,x)=>at[i][x]+n[x]*t+v*R))})
+  const arc=(u,v,s)=>{const w=acos(max(-1,min(1,dot(u,v))));return unit(u.map((q,x)=>q*sin((1-s)*w)+v[x]*sin(s*w)))}
+  buds.forEach(([,,r],i)=>{const n=unit(way(i).map((v,x)=>v+way(i+M-1)[x])),to=p=>p.map((v,x)=>(v-at[i][x])/r);weave(lerp(steps).map(s=>round.map((q,j)=>{const m=out(n,q),d=s<.5?arc(to(seam[(i+M-1)%M][j]),m,2*s):arc(m,to(seam[i][j]),2*s-1);return [[at[i][0]+r*d[0],at[i][1]+r*d[1],r*d[2]*thick],unit([d[0],d[1],d[2]/thick])]})),RED)})
+ }
+ // 軸 n のまわりに回した丸み。c は裾の中心、a は裾の半径、h は先までの高さ。back があれば、裾の後ろへ [長さ,半径] の筒を続ける。
+ function dome(c,n,a,h,hex,N,R,back){
+  const e=unit(cross(Math.abs(n[1])>.9?[1,0,0]:[0,1,0],n)),f=cross(n,e),rim=lerp(R).map(j=>{const q=PI/2*j,C=j<1?cos(q):0;return [h*sin(q),a*C,sin(q)/h,C/a]});if(back)rim.unshift([-back[0],back[1],0,1])
+  weave(rim.map(([t,r,u,v])=>lerp(N).map(i=>{const g=e.map((q,x)=>q*cos(TAU*i)+f[x]*sin(TAU*i));return [c.map((q,x)=>q+r*g[x]+t*n[x]),unit(g.map((q,x)=>q*v+n[x]*u))]})),hex)
+ }
+ // 白目をこぶの表面へ、瞳を白目の表面へ載せる。横と高さは正面（尾は真後ろ）から見た位置。
+ function eye([cx,cy,r],x,y,a,u,v,b,cz=0,to=1){
+  const X=(x-cx)/r,Y=(y-cy)/r,Z=to*sqrt(max(.05,1-X*X-Y*Y)),n=unit([X,Y,Z/thick]),h=a*.72,c=[cx+r*X,cy+r*Y,cz+r*Z*thick].map((v,i)=>v-n[i]*a*.30)
+  dome(c,n,a,h,WHITE,pick(9,7,6),2)
+  const p=u-c[0],q=v-c[1],m=1/h/h-1/a/a,s=p*n[0]+q*n[1],A=1/a/a+m*n[2]*n[2],B=m*n[2]*s,D=(p*p+q*q)/a/a+m*s*s-1,z=(to*sqrt(max(0,B*B-A*D))-B)/A,g=[p,q,z],w=dot(g,n),o=unit(g.map((v,i)=>v/a/a+m*w*n[i]))
+  dome(g.map((v,i)=>v+c[i]-o[i]*b*pick(.24,.08,.08)),o,b,b*.58,IRIS,pick(7,6,5),pick(2,1,1))
+ }
+ // PCの山は、出店者の写真の最前列13体の間隔と一体の大きさの比に合わせて少し小さくする。体数の少ない携帯の山と棚は元の大きさ。
+ k.within(0,0,0,0,()=>{
+  garland(pick(4,3,3),pick([-1.75,-.9,0,.75,1.5,2.2,2.9],[-1.75,-.8,0,.95,1.9,2.85],[-1.7,-.05,1.35,2.8]))
+  dome([crown[0],crown[1],0],[0,1,0],crown[2],crown[2],RED,pick(9,7,6),pick(3,3,2),[.0150,.0180])
+  // 向かって右下の、目のない赤い垂れ。
+  dome([.0358,.1190,.0030],[0,-1,0],.0172,.0272,RED,pick(8,6,5),pick(3,2,2))
+  k.ball(...skull,BLUE,pick(12,9,6),pick(6,5,4));k.ball(0,.0665,-.0140,.0490,.0695,.0365,BLUE,pick(8,6,5),pick(6,4,4))
+  for(const q of eyes)eye(...q)
+  // 口。上の縁は左の角から中央へ緩く下がり、下の縁は深く丸い。顔の丸みに沿わせ、中ほどを少し厚くする。
+  {const [hx,hy,hz,a,b,c]=skull;weave(lerp(pick(3,2,2)).map(j=>lerp(pick(10,8,6)).map(i=>{const t=-cos(PI*i),up=.1828-.0033*t+.0035*t*t,chord=.1862-.0033*t,low=up+(.1508-.1862)*max(0,1-t*t)**(t<0?.62:.5)-(up-chord)*(1-t*t),x=.0017+.0235*t,y=up+(low-up)*j,X=(x-hx)/a,Y=(y-hy)/b,Z=sqrt(1-X*X-Y*Y),n=unit([X/a,Y/b,Z/c]),o=.0012+.0014*sin(PI*j)*sin(PI*i);return [[x+n[0]*o,y+n[1]*o,hz+c*Z+n[2]*o],n]})),WHITE)}
+  for(const e of [-1,1]){
+   // 足は前へ開き、丸い足の裏が正面を向く。肘を下げ、手先を輪の下から外へ回して支える。
+   dome([e*.0555,.0237,.0660],unit([e*.42,0,.9]),.0256,.0262,BLUE,pick(8,6,5),pick(3,2,2),[.0700,.0220])
+   k.tube([[e*.038,.0900,-.002],[e*.0745,.0800,.004],[e*.0812,.1070,-.003],[e*.0883,.1300,-.011],[e*.0893,.1395,-.013]].filter((_,i)=>level||i!==2),[.0120,.0132,.0112,.0100,.0030].filter((_,i)=>level||i!==2),BLUE,pick(6,5,4))
+  }
+  // 向かって左の肘の下は小粒一つ、右は三又。
+  k.ball(-.0632,.0628,.0030,.0050,.0088,.0050,BLUE,pick(5,4,4),pick(3,3,2));for(const [x,y]of [[.0535,.0505],[.0699,.0385],[.0835,.0515]])k.tube([[.0735,.0720,.0040],[x,y,.0040]],[.0075,.0030],BLUE,pick(4,3,3))
+  // 尾は胴の下の端の後ろに赤い一粒。瞳は、真後ろから見て中央より左。
+  dome([tail[0],tail[1],-.0340],[0,0,-1],.0198,.0215,RED,pick(8,6,5),pick(3,2,2));eye(tail,.0098,.0195,.0097,.0128,.0215,.0046,-.0375,-1)
+ },level>1?.92:1)
  return k.sets.solid
 }
 // 提灯。U.x は周方向、U.y は紙の高さの割合。

@@ -18,19 +18,23 @@ function fit(c,text,x,y,size,width,color=ink,weight=600,font=latin){
  c.save();c.translate(x,y);if(width&&w>0)c.scale(width/w,1);c.fillStyle=color;c.fillText(text,0,0);c.restore()
 }
 const next=(s=>()=>{s=Math.imul(s^s>>>15,2246822507)+0x9e3779b9|0;return ((s^s>>>13)>>>0)/4294967296})
-// 紙の器に盛った揚げ芋。三種は上にかかる物の色だけが違う。
-function dish(c,x,y,r,top,seed){
- const n=next(seed);shape(c,[[x-r,y],[x-.08*r,y-.86*r],[x+r,y-.05*r],[x+.1*r,y+.95*r]],'#6b4a2b');shape(c,[[x-.86*r,y],[x-.06*r,y-.70*r],[x+.86*r,y-.04*r],[x+.08*r,y+.78*r]],'#8d6236')
+// 紙の舟形の器に盛った揚げ芋。輪郭は献立の写真から測った四隅。三種は、ソースの濃い所の位置と、上にかかる物の色が違う。
+// 三つ目までが色（ソース、揚げ芋、上の物）、四つ目が濃い所の中心と強さ、五つ目は品書きの行からの下がり、六つ目は上に掛かる細い線の色。
+function dish(c,x,y,r,[sauce,fries,top,[gx,gy,deep],,line],seed){
+ const n=next(seed),p=[[-1,-.18],[-.02,-.86],[1.04,-.12],[-.1,.88]],at=(a,b,k=1)=>[x+a*r*k,y+b*r*k],inside=(a,b)=>p.every((q,i)=>{const w=p[(i+1)%4];return (w[0]-q[0])*(b-q[1])-(w[1]-q[1])*(a-q[0])>.10})
+ shape(c,p.map(q=>at(...q)),'#5a3a26');shape(c,p.map(q=>at(...q,.90)),sauce)
  c.lineCap='round'
- for(let j=0;j<62;j++){let a=n()*2-1,b=n()*2-1;if(Math.abs(a)+Math.abs(b)>.92)continue;const t=n()*3.14,l=r*.17;c.strokeStyle=['#d9ab57','#e6c47b','#c08a3d'][n()*3|0];c.lineWidth=r*.065;c.beginPath();c.moveTo(x+a*r*.78-Math.cos(t)*l,y+b*r*.72-Math.sin(t)*l);c.lineTo(x+a*r*.78+Math.cos(t)*l,y+b*r*.72+Math.sin(t)*l);c.stroke()}
- for(let j=0;j<46;j++){const a=(n()*2-1)*.62,b=(n()*2-1)*.52;if(Math.abs(a)+Math.abs(b)>.72)continue;c.fillStyle=top[n()*top.length|0];c.beginPath();c.arc(x+a*r,y+b*r,r*(.05+.07*n()),0,7);c.fill()}
+ for(let j=0;j<150;j++){const a=n()*2.1-1,b=n()*1.8-.9,t=n()*3.14,l=r*(.10+.09*n());if(!inside(a*1.12,b*1.12)||n()<deep*Math.exp(-3.2*((a-gx)*(a-gx)+(b-gy)*(b-gy))))continue;const [u,v]=at(a,b);c.strokeStyle='#4a2a18';c.lineWidth=r*.085;c.beginPath();c.moveTo(u-Math.cos(t)*l,v-Math.sin(t)*l+r*.03);c.lineTo(u+Math.cos(t)*l,v+Math.sin(t)*l+r*.03);c.stroke();c.strokeStyle=fries[n()*fries.length|0];c.lineWidth=r*.058;c.beginPath();c.moveTo(u-Math.cos(t)*l,v-Math.sin(t)*l);c.lineTo(u+Math.cos(t)*l,v+Math.sin(t)*l);c.stroke()}
+ for(let j=0;j<70;j++){const a=n()*1.7-.85,b=n()*1.4-.7;if(!inside(a*1.25,b*1.25))continue;const [u,v]=at(a,b);c.fillStyle=top[n()*top.length|0];c.beginPath();c.ellipse(u,v,r*(.04+.07*n()),r*(.03+.04*n()),n()*3,0,7);c.fill()}
+ // 具の上を左右へ折り返す細い線。向きと位置は写真10に合わせた。折り返しの数と線の色は写真の細かさでは決めきれない
+ if(line){c.strokeStyle=line;c.lineWidth=r*.03;c.beginPath();for(let j=0;j<=8;j++){const e=j/4-1,k=j%2?1:-1,[u,v]=at(-.07-.47*e-.38*k,-.08+.30*e-.30*k);j?c.lineTo(u,v):c.moveTo(u,v)}c.stroke()}
 }
 function menu(c){
  c.fillStyle='#eadfe4';c.fillRect(0,0,640,888)
- const pale='#e9c3bd',soft='#e2aeaa'
+ const pale='#e9c3bd',soft='#e6c8c3'
  // 上のカエデの影と、右下の大きな折り紙状の葉
  shape(c,[[232,58],[285,84],[262,112],[226,92]],pale);shape(c,[[290,58],[320,40],[352,60],[330,84],[300,84]],pale);shape(c,[[356,62],[402,58],[380,86]],pale);shape(c,[[430,76],[398,150],[380,146],[386,92]],pale);shape(c,[[214,92],[246,104],[240,140]],pale)
- shape(c,[[566,528],[600,612],[600,860],[470,780],[424,606],[508,606]],pale);shape(c,[[346,694],[468,724],[508,860],[420,860]],soft);shape(c,[[252,746],[350,766],[404,836],[300,836]],pale)
+ shape(c,[[566,528],[618,576],[618,856],[510,856],[482,726],[424,606],[508,606]],pale);shape(c,[[346,700],[430,682],[468,722],[482,738],[494,846],[396,846],[372,780]],soft);shape(c,[[250,764],[326,766],[354,828],[250,828]],pale)
  shape(c,[[252,100],[378,82],[366,158],[246,158]],red);c.textAlign='center';c.textBaseline='middle'
  fit(c,'Menu',310,108,19,44,'#f6dfe0',500);fit(c,'La Poutinerie',310,127,19,104,'#f6dfe0',500);fit(c,'メニュー',310,146,17,66,'#f6dfe0',500,jp)
  fit(c,'FOOD',316,182,54,156,red,900)
@@ -42,16 +46,16 @@ function menu(c){
   h+=4;fit(c,en[0],42,h,15,en[1],red,700);h+=14;for(const [t,w] of en2){fit(c,t,42,h,10.5,w,'#40363a',500);h+=11}
   h+=4;fit(c,fr[0],42,h,15,fr[1],navy,700);h+=14;fit(c,fr2[0],42,h,10.5,fr2[1],'#40363a',500)
   c.fillStyle=red;c.fillRect(560,y-8,40,40);c.textAlign='center';fit(c,String(no),580,y+13,24,0,'#f8ecec',700);fit(c,'¥'+price,566,y+74,20,58,red,600)
-  dish(c,470,y+42,60,top,seed)
+  dish(c,462,y+top[4],62,top,seed)
  }
- item(292,1,['クラシックモントリオールプティーン',276],[['ポテトにチーズとグレイビーソースをかけた定番スタイル',264]],["'The Classic' Montreal (YUL) Poutine",246],[['Crispy fries topped with cheese and savoury brown gravy.',264]],['Poutine Classique de Montréal',206],['Frites croustillantes garnies de fromage et de sauce brune savoureuse.',320],'1500',['#7a431d','#5e3014','#ead9ae'],7)
+ item(292,1,['クラシックモントリオールプティーン',276],[['ポテトにチーズとグレイビーソースをかけた定番スタイル',264]],["'The Classic' Montreal (YUL) Poutine",246],[['Crispy fries topped with cheese and savoury brown gravy.',264]],['Poutine Classique de Montréal',206],['Frites croustillantes garnies de fromage et de sauce brune savoureuse.',320],'1500',['#6e4026',['#a8733f','#c29155','#8a5730'],['#6a3a20','#532c18','#d9c79c'],[.05,0,.8],31],7)
  c.fillStyle='#6d6063';c.fillRect(42,386,556,1.4)
- item(418,2,['バンクーバープティーン',174],[['ポテトにチーズとグレイビーソース、カニカマ、ガーリックシュリンプ、のり、',352],['マヨネーズをのせたバンクーバー風',160]],['Vancouver (YVR) Poutine',164],[['Classic poutine topped with pollock, garlic prawns and drizzled with',300],['a nori kewpie mayo.',88]],['Poutine de Vancouver',142],["Poutine classique garnie de goberge, de crevettes à l'ail, mayonnaise Kewpie et nori.",372],'2000',['#2c2a1f','#ece4d2','#d9805c','#5e3014'],19)
+ item(418,2,['バンクーバープティーン',174],[['ポテトにチーズとグレイビーソース、カニカマ、ガーリックシュリンプ、のり、',352],['マヨネーズをのせたバンクーバー風',160]],['Vancouver (YVR) Poutine',164],[['Classic poutine topped with pollock, garlic prawns and drizzled with',300],['a nori kewpie mayo.',88]],['Poutine de Vancouver',142],["Poutine classique garnie de goberge, de crevettes à l'ail, mayonnaise Kewpie et nori.",372],'2000',['#4d3a2c',['#8f6c47','#a98a63','#6d4e34'],['#2c2a1f','#2c2a1f','#4a4030','#b87556'],[0,.1,.6],40,'#a5938a'],19)
  c.fillRect(42,534,556,1.4)
- item(560,3,['カルガリーロデオプティーン',202],[['ポテトにチーズとグレイビーソース。',160],['ベーコンとカナダ産ステーキをのせた豪快なカウボーイスタイル',282]],['Calgary (YYC) Rodeo Poutine',190],[['Classic poutine topped with bacon, grilled Canadian steak.',254]],['Poutine « Rodeo » de Calgary',188],['Poutine classique garnie de bacon et de steak canadien.',244],'2200',['#4a2413','#8c3b20','#5e3014','#e4d1a4'],31)
+ item(560,3,['カルガリーロデオプティーン',202],[['ポテトにチーズとグレイビーソース。',160],['ベーコンとカナダ産ステーキをのせた豪快なカウボーイスタイル',282]],['Calgary (YYC) Rodeo Poutine',190],[['Classic poutine topped with bacon, grilled Canadian steak.',254]],['Poutine « Rodeo » de Calgary',188],['Poutine classique garnie de bacon et de steak canadien.',244],'2200',['#3a1f14',['#9a6a3c','#b98a50','#7a4a28'],['#2e150e','#42200f','#6b2c1c','#c9b489'],[.18,-.05,1.2],40],31)
  c.textAlign='left';fit(c,'デザート',224,684,19,74,ink,700,jp);fit(c,'DESSERT',304,684,20,90,red,700);c.fillStyle='#3a3033';c.fillRect(42,698,540,2)
  fit(c,'カナダ産メープルのソフトクリーム',44,716,17,246,ink,600,jp);fit(c,'Maple Soft Serve Ice Cream',44,733,14,176,red,700);fit(c,"Crème glacée au sirop d'érable",44,749,14,198,navy,700)
- shape(c,[[438,748],[468,748],[450,790]],'#c79a5a');for(const [a,b,r] of [[453,742,17],[454,728,13],[457,715,8],[462,706,4]]){c.beginPath();c.arc(a,b,r,0,7);c.fillStyle='#f1e6d8';c.fill()}
+ shape(c,[[446,732],[470,742],[440,778]],'#7d5f4c');for(const [a,b,r] of [[461,733,13],[465,722,10],[469,713,6]]){c.beginPath();c.arc(a,b,r,0,7);c.fillStyle='#f1e6d8';c.fill()}
  c.textAlign='center';fit(c,'¥800',566,744,20,48,red,600);fit(c,'LIVING HOSPITALITY',312,812,13,104,'#6e4a52',500,'Georgia,"Times New Roman",serif')
 }
 // 排気フードの前の看板。両端は紙の器に盛った揚げ芋の絵。

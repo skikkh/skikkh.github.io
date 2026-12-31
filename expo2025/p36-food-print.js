@@ -5,11 +5,11 @@ export const size=[2048,1024]
 export const at={
  menu:[0,0,700,1000],drink:[708,0,420,594],
  en:[708,668,840,84],ja:[708,756,840,84],arrow:[1556,668,240,120],
- logo:[1136,0,400,330],order:[1136,338,400,96],vip:[1136,442,200,70],note:[1344,442,190,216],
- boardLeft:[1544,0,496,520],boardRight:[1800,528,240,252]
+ logo:[1136,0,400,330],order:[1136,338,400,96],vip:[1136,442,200,113],winter:[1136,562,200,79],note:[1344,442,190,216],
+ boardLeft:[1544,0,460,520],boardRight:[1800,528,240,252]
 }
 const face='"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif'
-// [皿, 見出しと英文, 和文, 価格]。北訪05（9月掲載）の黒枠の品書きから。
+// [皿, 見出しと英文, 和文, 価格]。北訪05（8月9日撮影）の黒枠の品書きから。
 const left=[
  ['skagen',['1. Toast Skagen, yuzu kosho, vendace roe, milk bread,','shrimps, yuzu kosho mayonnaise, dill, lemon','(lactose, egg, gluten, mustard, shellfish)'],['北欧風えびとディルのマヨネーズ和え 伝統料理「スター','ゲン」に柚子胡椒をきかせました。香ばしいトーストに','のせて、北欧と日本のフュージョンをお楽しみください。','（乳 卵 小麦 マスタード えび 甲殻類 魚卵）'],'¥ 2600'],
  ['waffle',['2. Nordic waffle','caviar, sour cream, red onion, dill, lemon, black pepper.','Choose your caviar topping.','(gluten, lactose, egg, fish)'],['北欧風ワッフル','キャビア、サワークリーム、赤玉ねぎ、ディル、レモン、ブラッ','クペッパーがアクセント。お好みのトッピングを3つの中から','お選びください。（小麦 乳 卵 魚卵 ）'],''],
@@ -33,7 +33,7 @@ const right=[
  ['pie',['16. Karjalanpiirakka','A traditional Finnish rye pastry filled with creamy rice porridge.','(Gluten, egg, lactose)'],['カレリアンピーラッカライ麦粉と小麦粉の生地を薄','くのばし、ミルク粥を包んで焼いたフィンランド・カレリア地方のパイ。','（小麦　卵　乳）'],'¥ 1280'],
  ['bun',['17. Nordic cinnamon bun','(Gluten, egg, lactose)'],['シナモンロール','シナモンとバター、生地に練りこんだ粗挽きカルダモンの豊かな香り。','（小麦　卵　乳）'],'¥ 1100'],
  ['cone',['18. Soft ice cream','(Gluten, lactose, egg)'],['ソフトクリーム','（小麦　乳 卵）'],'¥ 850']]
-// 北訪06（9月掲載）の卓上の飲み物の表。貼紙で隠れた1行は描かず、貼紙の手書きだけを置く。
+// 北訪06（8月9日撮影）の卓上の飲み物の表。貼紙で隠れた1行は描かず、貼紙の手書きだけを置く。
 const drinks=[['ソフトドリンク / Soft Drinks',[['チェリージュース＆トニック（デンマーク）','Cherry Juice & Tonic (DENMARK)','900 YEN'],['アップルジュース','Apple Juice','400 YEN'],['なっちゃんオレンジ','Natchan Orange','350 YEN'],['SOLD'],['レモンスカッシュ','Lemon Squash','350 YEN'],['レモネード','Lemonade','350 YEN'],['ペプシ','Pepsi','350 YEN'],['ウーロン茶','Oolong Tea','350 YEN'],['緑茶','Green Tea','350 YEN（グラス）/ 450 YEN（ペットボトル）'],['トニックウォーター','Tonic Water','350 YEN（グラス）/ 545 YEN（ペットボトル）'],['ジンジャエール','Ginger Ale','350 YEN（グラス）/ 545 YEN（ペットボトル）'],['いろはす','Still water (Irohasu)','380 YEN'],['アイスパーク','Sparkling water (Icy Spark)','545 YEN']]],
  ['',[['コカ・コーラ','Coca-Cola（ペットボトル）','545 YEN'],['コカ・コーラゼロ','Coca-Cola Zero（ペットボトル）','545 YEN'],['スプライト','Sprite（ペットボトル）','545 YEN'],['ファンタグレープ','Fanta Grape（ペットボトル）','545 YEN'],['ファンタオレンジ','Fanta Orange（ペットボトル）','545 YEN'],['#','コーヒー / Coffee'],['フグレン・コーヒー（ホット）','Fuglen Coffee (Hot)','850 YEN'],['フグレン・コーヒー（水出しコーヒー）','Fuglen Coffee (Cold Brew)','850 YEN']]],
  ['日本酒 / SAKE',[['梅乃宿 あらごし梅酒 720ml 瓶','Coarsely Strained Plum Sake','3900 YEN'],['梅乃宿 あらごしもも720ml瓶','Coarsely Strained Peach Sake','4500 YEN'],['梅乃宿 あらごしれもん720ml瓶','Coarsely Strained Lemon Sake','4700 YEN'],['梅乃宿 あらごしゆず720ml瓶','Coarsely Strained Yuzu Sake','4500 YEN'],['梅乃宿 あらごしりんご720ml瓶','Coarsely Strained Apple Sake','4500 YEN'],['#','ウイスキー & ジン / Whiskey & Gin'],['サントリーワールドウイスキー 碧Ao 43°30ml','AO World Whiskey','1500 YEN'],['サントリーウイスキー角 40°30ml','Suntory Whisky (Kaku)','700 YEN'],['サントリージン翠（スイ）40°30ml','Sui Gin','600 YEN'],['サントリージャパニーズクラフトジン ROKU 47°30ml','Japanese Craft Gin ROKU','800 YEN']]]]
@@ -107,15 +107,15 @@ export function printing(mobile){
  {const [x,y]=at.arrow;for(let i=0;i<3;i++)line([[x+66+i*76,y+14],[x+16+i*76,y+60],[x+66+i*76,y+106]],'#fff',13)}
  paper(at.logo,'#191a1c');logo(at.logo[0]+24,at.logo[1]+40,68,'#f6f4ee')
  {const [x,y]=at.order;paper(at.order,'#f4f5f4');text('ORDER',x+26,y+44,36);text('注文',x+26,y+84,36)}
- {const [x,y]=at.vip;paper(at.vip,'#e7dfd8');text('VIP Meeting Room',x+14,y+48,18,{ink:'#4b4542',fit:172})}
+ {const [x,y]=at.vip,[a,b]=at.winter;paper(at.vip,'#f1ece6');paper(at.winter,'#f1ece6');text('VIP Meeting Room',x+8,y+84,20,{ink:'#4b4542',fit:160});paper([x+8,y+20,84,20],'rgba(75,69,66,.42)');text('Winter',a+100,b+53,33,{ink:'#4b4542',align:'center',fit:98})}
  // 読めない版面は、文字にせず行の濃淡だけを残す。
  const lines=(x,y,w,n,step,h,col)=>{for(let i=0;i<n;i++)paper([x,y+i*step,w*(.55+.45*rnd()),h],col)},faint='rgba(110,112,120,.42)'
  {const [x,y,w]=at.note;paper(at.note,'#ece9df');lines(x+16,y+20,w-32,12,14,6,'rgba(150,120,60,.38)')}
  {const [x,y]=at.boardLeft;paper(at.boardLeft,'#f4f1ec');logo(x+16,y+18,30,'#23262b')
   ;['skagen','waffle','beet','gravlax','blue','sushi','herring','meat','dog','sweet'].forEach((k,i)=>{dish(k,x+216,y+38+i*48,17);lines(x+246,y+22+i*48,86,5,7,3,faint)})
-  ;['sweet','sweet','semla','semla'].forEach((k,i)=>{dish(k,x+372,y+44+i*42,14);lines(x+396,y+34+i*42,84,3,8,3,faint)});lines(x+396,y+212,84,14,11,3,faint)
-  ;['pie','bun','cone'].forEach((k,i)=>dish(k,x+372,y+384+i*42,13))}
+  ;['sweet','sweet','semla','semla'].forEach((k,i)=>{dish(k,x+352,y+44+i*42,14);lines(x+374,y+34+i*42,72,3,8,3,faint)});lines(x+374,y+212,72,14,11,3,faint)
+  ;['pie','bun','cone'].forEach((k,i)=>dish(k,x+352,y+384+i*42,13))}
  {const [x,y]=at.boardRight;paper(at.boardRight,'#f4f1ec');for(let i=0;i<9;i++){disc(x+52,y+26+i*25,6,['#b9814a','#7d3b33','#caa45c'][i%3]);lines(x+68,y+20+i*25,56,2,8,3,faint)}for(let i=0;i<4;i++){disc(x+156,y+30+i*30,6,'#b98d5c');lines(x+170,y+24+i*30,52,2,8,3,faint)}}
- const map=new T.CanvasTexture(board);map.anisotropy=4
+ const map=new T.CanvasTexture(board);map.anisotropy=mobile?4:8
  return map
 }

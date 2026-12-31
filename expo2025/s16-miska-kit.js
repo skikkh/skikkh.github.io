@@ -1,11 +1,12 @@
 // S16-1 ミシュカ キッチン&バー。形・印刷面・明るさを同じ座標で組み立てる部品。
 import * as T from './lib/three.module.min.js'
-import {air,vert,varying} from './light.js'
+import {vert} from './light.js'
 import {fixedPrint} from './static-memory.js'
+import {contact,glazing,surface} from './s16-miska-look.js'
 import {origin,toWorld,G,F2,A,F1,Fb,front,along,core,pass,ceilings,T0,barBack,hall} from './s16-miska-plan.js'
 const {PI,cos,sin,hypot,min,max,abs,ceil,round,exp}=Math
-// 面の種類。20 は印刷、30 は自発光の表示面、40 は切り抜き。
-export const K={paint:0,metal:1,lamp:2,oak:3,woven:4,satin:5,cedar:6,slat:7,gravel:8,grate:9,stud:10,steel:11,outside:12,glaze:13,soffit:14}
+// 面の種類。step は階段の踏み面と蹴込み、board は物の載る黒い天板。20 は印刷、22 は釉をかけた印刷、30 は自発光の表示面、40 は切り抜き。
+export const K={paint:0,metal:1,lamp:2,oak:3,woven:4,satin:5,cedar:6,slat:7,gravel:8,grate:9,stud:10,steel:11,outside:12,glaze:13,soffit:14,step:15,board:16,ware:22}
 const near=(p,q,a,b)=>{const u=q[0]-p[0],v=q[1]-p[1],t=max(0,min(1,((a-p[0])*u+(b-p[1])*v)/(u*u+v*v)));return [p[0]+u*t-a,p[1]+v*t-b]}
 // 昼光が入る窓の線（店側）。
 export const openings=[[A[0],F1],[F1,Fb],[A[0],A[1]],[A[1],A[2]],[A[2],A[3]],[A[4],A[5]],[A[6],A[7]],[A[7],A[8]],[A[8],[T0,A[8][1]]]]
@@ -44,7 +45,10 @@ export function lightAt(x,y,z,n){
  const kitchen=x>T0+.12&&z>pass.b0-.6&&z<pass.b1+.6||x>-2.0&&z<6&&z>-5
  if(kitchen){cool=.86*(1+.08*max(0,ny)-.25*max(0,-ny));return [0,0,min(1,cool),0]}
  const deck=y<ceilings.terrace+.3&&(z>18.2+(-2.8-x)*.13+.05||x<along(max(0,z-14.9))[0]-.05&&z>14.95)
- if(deck){day=.86*(1+.10*max(0,ny)-.42*max(0,-ny));return [.03,0,0,min(1,day)]}
+ if(deck){day=.86*(1+.10*max(0,ny)-.42*max(0,-ny));
+  // 店の灯が窓からテラスへこぼれる分。日中は外光に埋もれ、夜だけ見える。
+  const [dx,dz]=near(F1,Fb,x,z),[ex,ez]=near(A[0],F1,x,z),e=hypot(dx,dz)<hypot(ex,ez)?[dx,dz]:[ex,ez],d=hypot(...e)||.05
+  return [.02+.17*exp(-d/1.7)*(.40+.60*max(0,(nx*e[0]+nz*e[1])/d)+.25*max(0,ny)),0,0,min(1,day)]}
  const rear=z<-2.9
  warm=.27*(1+.14*max(0,ny)-.05*max(0,-ny))
  for(const [a,b,l,h]of strips){
@@ -54,7 +58,7 @@ export function lightAt(x,y,z,n){
  }
  if(rear){const dx=chandelier[0]-x,dy=F2+2.75-y,dz=chandelier[1]-z,d=hypot(dx,dy,dz)||.1;warm+=.55*max(.12,(nx*dx+ny*dy+nz*dz)/d)/(.6+.5*d*d)}
  // 天井の木の面は、下の明るい床からの照り返しも受ける。
- if(ny<-.5&&y>F2+2.6)warm+=.16
+ if(ny<-.5&&y>F2+2.6)warm+=.06
  // 提供台の光と、バーの棚
  const dz=max(0,pass.b0-z,z-pass.b1),dk=hypot(max(0,T0-x),dz)
  if(dk<3.6)cool=.34*exp(-dk/1.1)*max(.2,nx>0?nx:ny>0?.6*ny:.2)
@@ -72,7 +76,8 @@ export function lightAt(x,y,z,n){
 function step(a,b,x){const t=min(1,max(0,(x-a)/(b-a)));return t*t*(3-2*t)}
 export function kit(mobile){
  let P=[],UV=[],C=[],S=[],R=[],L=[],I=[],marks=[]
- const parts=[],panes=[],prints=[]
+ const parts=[],panes=[],prints=[],things=[]
+ let cups=[],cupI=[],still=true
  let M=[0,0,1,0,0,1],base=0
  let seed=252
  const rand=()=>{seed=(seed*16807)%2147483647;return seed/2147483647}
@@ -84,6 +89,15 @@ export function kit(mobile){
   fn();M=prev
  }
  function frame(m,fn){const prev=M;M=m;fn();M=prev}
+ // 床や卓に陰を落とす物の足元を控える。動く物（昇降機）は控えない。
+ function note(a0,a1,b0,b1,y0,y1,e=1,f=0,front=false){
+  if(!still)return
+  const w=abs(a1-a0),d=abs(b1-b0),[x,z]=place((a0+a1)/2,(b0+b1)/2),t={x,z,ux:e*M[2]+f*M[4],uz:e*M[3]+f*M[5],p:w/2,q:d/2,thin:max(w,d)<.07,front},h=y1-y0,u=y0+base-F2
+  if(abs(u)<.06){if(h>.03)things.push({...t,k:'stand',h:y1+base-F2})}
+  else if(u>.38&&u<1.35){if(w*d>.05&&h<.2)things.push({...t,k:'slab',h:u});else if(h>.003&&h<.6)things.push({...t,k:'on',h})}
+  else if(abs(y0+base-G)<.06&&h>.03)things.push({...t,k:'ground',h})
+ }
+ const along2=(p0,p1,y0,y1)=>{const w=hypot(p1[0]-p0[0],p1[1]-p0[1]),x=(p0[0]+p1[0])/2,z=(p0[1]+p1[1])/2;if(y1-y0>.3&&(abs(y0+base-F2)<.06||abs(y0+base-G)<.06))note(x-w/2,x+w/2,z-.005,z+.005,y0,y1,(p1[0]-p0[0])/w,(p1[1]-p0[1])/w,true)}
  const turn=n=>[n[0]*M[2]+n[2]*M[4],n[1],n[0]*M[3]+n[2]*M[5]]
  function push(p,u,v,k,s,n,soft){
   const [x,z]=place(p[0],p[2]),y=p[1]+base,[X,Z]=toWorld(x,z),q=turn(n)
@@ -109,7 +123,7 @@ export function kit(mobile){
  }
  // 垂直な面。p0 から p1 は見る側から見て左から右。
  function wall(p0,p1,y0,y1,k,s=0,cell=0){
-  const w=hypot(p1[0]-p0[0],p1[1]-p0[1]),nx=cell?max(1,round(w/cell)):1,ny=cell?max(1,round((y1-y0)/cell)):1,n=P.length/3
+  const w=hypot(p1[0]-p0[0],p1[1]-p0[1]),nx=cell?max(1,round(w/cell)):1,ny=cell?max(1,round((y1-y0)/cell)):1,n=P.length/3;along2(p0,p1,y0,y1)
   const f=[-(p1[1]-p0[1])/w,0,(p1[0]-p0[0])/w]
   for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){const t=i/nx,y=y0+(y1-y0)*j/ny;push([p0[0]+(p1[0]-p0[0])*t,y,p0[1]+(p1[1]-p0[1])*t],w*t,y-y0,k,s,f)}
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){const m=n+j*(nx+1)+i;I.push(m,m+1,m+nx+2,m,m+nx+2,m+nx+1)}
@@ -118,6 +132,7 @@ export function kit(mobile){
  function box(a0,a1,y0,y1,b0,b1,k,s=0,open=''){
   if(a0>a1)[a0,a1]=[a1,a0]
   if(b0>b1)[b0,b1]=[b1,b0]
+  note(a0,a1,b0,b1,y0,y1)
   const w=a1-a0,h=y1-y0,d=b1-b0,tall=h>w&&h>d
   const g=(a,b,c,e,u,v)=>face(a,b,c,e,k,s,tall?[[0,0],[0,u],[v,u],[v,0]]:u>=v?[[0,0],[u,0],[u,v],[0,v]]:[[0,0],[0,u],[v,u],[v,0]])
   if(!open.includes('s'))g([a0,y0,b1],[a1,y0,b1],[a1,y1,b1],[a0,y1,b1],w,h)
@@ -127,11 +142,22 @@ export function kit(mobile){
   if(!open.includes('t'))g([a0,y1,b1],[a1,y1,b1],[a1,y1,b0],[a0,y1,b0],w,d)
   if(!open.includes('b'))g([a0,y0,b0],[a1,y0,b0],[a1,y0,b1],[a0,y0,b1],w,d)
  }
+ // 天板。上の角を細く面取りした板。携帯は箱のまま。
+ function plank(a0,a1,y0,y1,b0,b1,k,s=K.oak,open='',e=.004){
+  if(mobile)return box(a0,a1,y0,y1,b0,b1,k,s,open)
+  if(a0>a1)[a0,a1]=[a1,a0]
+  if(b0>b1)[b0,b1]=[b1,b0]
+  const y=y1-e,o=[[a0,b1],[a1,b1],[a1,b0],[a0,b0]],i=[[a0+e,b1-e],[a1-e,b1-e],[a1-e,b0+e],[a0+e,b0+e]],w=a1-a0,d=b1-b0
+  box(a0,a1,y0,y,b0,b1,k,s,open+'t')
+  for(let j=0;j<4;j++){const p=o[j],q=o[(j+1)%4],u=i[(j+1)%4],v=i[j],l=j%2?d:w;face([p[0],y,p[1]],[q[0],y,q[1]],[u[0],y1,u[1]],[v[0],y1,v[1]],k,s,[[0,0],[l,0],[l,e],[0,e]])}
+  const m=w>=d?[[0,0],[w,0],[w,d],[0,d]]:[[0,0],[0,w],[d,w],[d,0]];face(...i.map(c=>[c[0],y1,c[1]]),k,s,m)
+ }
  // 角を丸めた革張りの座面・背もたれ。
  function cushion(a0,a1,y0,y1,b0,b1,r,k,s=K.vinyl){
   if(a0>a1)[a0,a1]=[a1,a0]
   if(b0>b1)[b0,b1]=[b1,b0]
   if(mobile)return box(a0,a1,y0,y1,b0,b1,k,s,'b')
+  note(a0,a1,b0,b1,y0,y1)
   const X=[a0,a0+r,a1-r,a1],Y=[y0,y0+r,y1-r,y1],Z=[b0,b0+r,b1-r,b1],lo=[a0+r,y0+r,b0+r],hi=[a1-r,y1-r,b1-r]
   const nrm=p=>{const n=p.map((v,i)=>v-min(hi[i],max(lo[i],v)));return hypot(...n)>1e-6?n:[0,1,0]}
   const at3=(i,j,l)=>{const p=[X[i],Y[j],Z[l]];const e=[i%3===0,j%3===0,l%3===0].filter(Boolean).length;if(e<2)return p;const c=p.map((v,m)=>min(hi[m],max(lo[m],v))),d=p.map((v,m)=>v-c[m]),t=r/hypot(...d);return c.map((v,m)=>v+d[m]*t)}
@@ -140,19 +166,29 @@ export function kit(mobile){
    face(...q,k,s,q.map(p=>[p[0]+p[2],p[1]]),q.map(nrm))}}
   sheet((i,j)=>at3(i,j,3));sheet((i,j)=>at3(3-i,j,0));sheet((i,j)=>at3(3,j,3-i));sheet((i,j)=>at3(0,j,i));sheet((i,j)=>at3(i,3,3-j))
  }
+ const ring=(a,b,f)=>{let r=0,lo=1e9,hi=-1e9;for(const [y,q]of f){r=max(r,q);lo=min(lo,y);hi=max(hi,y)}note(a-r*.886,a+r*.886,b-r*.886,b+r*.886,lo,hi)}
  // 回転体。[高さ, 半径, 色?]
  function lathe(a,b,profile,k,seg=8,s=0){
+  ring(a,b,profile)
   if(mobile)seg=max(5,ceil(seg*.7))
   const n=P.length/3,d=profile.map((p,i)=>{const q=profile[max(0,i-1)],r=profile[min(profile.length-1,i+1)],y=r[0]-q[0],e=r[1]-q[1],l=hypot(y,e)||1;return [y/l,-e/l]})
   profile.forEach(([y,r,c=k],j)=>{for(let i=0;i<=seg;i++){const t=2*PI*i/seg;push([a+r*cos(t),y,b+r*sin(t)],i/seg,j/(profile.length-1),c,s,[d[j][0]*cos(t),d[j][1],d[j][0]*sin(t)],true)}})
   for(let j=0;j<profile.length-1;j++)for(let i=0;i<seg;i++){const m=n+j*(seg+1)+i;I.push(m,m+seg+1,m+seg+2,m,m+seg+2,m+1)}
  }
+ // 薄い硝子の器。窓とは別にまとめ、離れたら家具と一緒に休ませる。
+ function cup(a,b,profile,seg=10){
+  ring(a,b,profile);if(mobile)seg=max(6,ceil(seg*.7))
+  const n=cups.length/7,m=profile.length
+  profile.forEach(([y,r],j)=>{const q=profile[max(0,j-1)],e=profile[min(m-1,j+1)],h=e[0]-q[0],o=e[1]-q[1],l=hypot(h,o)||1;for(let i=0;i<=seg;i++){const t=2*PI*i/seg,c=cos(t),z=sin(t),[X,Z]=toWorld(...place(a+r*c,b+r*z)),g=turn([h/l*c,-o/l,h/l*z]);cups.push(X,y+base,Z,3,g[0]*origin[2]-g[2]*origin[3],g[1],g[0]*origin[3]+g[2]*origin[2])}})
+  for(let j=0;j<m-1;j++)for(let i=0;i<seg;i++){const o=n+j*(seg+1)+i;cupI.push(o,o+seg+1,o+seg+2,o,o+seg+2,o+1)}
+ }
  // 回転体に絵を巻く。絵の中央（u=.5）が angle の向きになる。
- function wrap(a,b,profile,r,angle,seg=12,k=0xffffff){
+ function wrap(a,b,profile,r,angle,seg=12,k=0xffffff,s=20){
+  ring(a,b,profile)
   if(mobile)seg=max(8,ceil(seg*.7))
   const n=P.length/3,y0=profile[0][0],y1=profile[profile.length-1][0]
   const d=profile.map((p,i)=>{const q=profile[max(0,i-1)],e=profile[min(profile.length-1,i+1)],y=e[0]-q[0],o=e[1]-q[1],l=hypot(y,o)||1;return [y/l,-o/l]})
-  profile.forEach(([y,q],j)=>{for(let i=0;i<=seg;i++){const t=angle+PI-2*PI*i/seg;push([a+q*cos(t),y,b+q*sin(t)],i/seg,(y-y0)/(y1-y0),k,20,[d[j][0]*cos(t),d[j][1],d[j][0]*sin(t)],true)}})
+  profile.forEach(([y,q],j)=>{for(let i=0;i<=seg;i++){const t=angle+PI-2*PI*i/seg;push([a+q*cos(t),y,b+q*sin(t)],i/seg,(y-y0)/(y1-y0),k,s,[d[j][0]*cos(t),d[j][1],d[j][0]*sin(t)],true)}})
   for(let j=0;j<profile.length-1;j++)for(let i=0;i<seg;i++){const m=n+j*(seg+1)+i;I.push(m,m+1,m+seg+2,m,m+seg+2,m+seg+1)}
   marks.push([n,(seg+1)*profile.length,r])
  }
@@ -171,6 +207,7 @@ export function kit(mobile){
   }
  }
  function limb(p,q,r0,r1,k,s=0,seg=6){
+  if(q[1]-p[1]>.2&&hypot(q[0]-p[0],q[2]-p[2])<.3)note(p[0]-r0,p[0]+r0,p[2]-r0,p[2]+r0,p[1],q[1])
   const d=[0,1,2].map(i=>q[i]-p[i]),l=hypot(...d)||1,n=d.map(v=>v/l),h=abs(n[1])>.9?[1,0,0]:[0,1,0]
   let u=[n[1]*h[2]-n[2]*h[1],n[2]*h[0]-n[0]*h[2],n[0]*h[1]-n[1]*h[0]];const m=hypot(...u);u=u.map(v=>v/m)
   const w=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]],o=P.length/3
@@ -191,7 +228,7 @@ export function kit(mobile){
  }
  // 壁の絵。地の色は壁と同じ塗り色。壁と同じ細かさに割り、階段の線などで切り落とせる。clips は (壁に沿う長さ, 高さ) の関数。
  function mural(p0,p1,y0,y1,r,k,clips=[],cell=.5,s=21){
-  const w=hypot(p1[0]-p0[0],p1[1]-p0[1]),nx=max(1,round(w/cell)),ny=max(1,round((y1-y0)/cell)),f=[-(p1[1]-p0[1])/w,0,(p1[0]-p0[0])/w],o=P.length/3
+  const w=hypot(p1[0]-p0[0],p1[1]-p0[1]),nx=max(1,round(w/cell)),ny=max(1,round((y1-y0)/cell)),f=[-(p1[1]-p0[1])/w,0,(p1[0]-p0[0])/w],o=P.length/3;along2(p0,p1,y0,y1)
   for(let j=0;j<ny;j++)for(let i=0;i<nx;i++){
    let q=[[w*i/nx,y0+(y1-y0)*j/ny],[w*(i+1)/nx,y0+(y1-y0)*j/ny],[w*(i+1)/nx,y0+(y1-y0)*(j+1)/ny],[w*i/nx,y0+(y1-y0)*(j+1)/ny]]
    for(const g of clips){const t=[];for(let m=0;m<q.length;m++){const u=q[m],v=q[(m+1)%q.length],a=g(...u),b=g(...v);if(a>=0)t.push(u);if(a>=0!==b>=0)t.push(u.map((x,e)=>x+(v[e]-x)*a/(a-b)))}q=t;if(q.length<3)break}
@@ -247,129 +284,25 @@ export function kit(mobile){
   g.setIndex(I);g.computeBoundingSphere()
   parts.push({name,g,marks,move});P=[];UV=[];C=[];S=[];R=[];L=[];I=[];marks=[]
  }
- function emitGlass(name,move=null){
-  if(!panes.length)return
-  const n=panes.length/4,p=new Float32Array(n*3),k=new Float32Array(n)
-  for(let i=0;i<n;i++){p.set(panes.slice(4*i,4*i+3),3*i);k[i]=panes[4*i+3]}
-  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('paneS',new T.BufferAttribute(k,1));g.computeBoundingSphere()
-  parts.push({name,g,glass:true,move});panes.length=0
+ function glassPart(name,list,step,index,move){
+  const n=list.length/step,p=new Float32Array(n*3),c=new Uint8Array(n),r=new Int8Array(n*3)
+  for(let i=0;i<n;i++){p.set(list.slice(step*i,step*i+3),3*i);c[i]=list[step*i+3];if(step>4)for(let j=0;j<3;j++)r[3*i+j]=round(127*list[step*i+4+j])}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.BufferAttribute(p,3));g.setAttribute('paneS',new T.BufferAttribute(c,1));g.setAttribute('roundS',new T.BufferAttribute(r,3,true));if(index)g.setIndex(index);g.computeBoundingSphere()
+  parts.push({name,g,glass:true,move})
  }
+ function emitGlass(name,move=null){if(panes.length)glassPart(name,panes,4,null,move);panes.length=0}
+ function emitCups(name){if(cups.length)glassPart(name,cups,7,cupI,null);cups=[];cupI=[]}
  function finish(light){
-  const used=pack()
+  const used=pack(),floors=contact(things,strips,mobile)
   for(const {g,marks}of parts)if(marks){const u=g.attributes.uv.array;for(const [o,n,r]of marks){const [a,b,c,d]=r.at;for(let i=o;i<o+n;i++){u[2*i]=a+b*u[2*i];u[2*i+1]=c+d*u[2*i+1]}}}
-  const mat=new T.ShaderMaterial({vertexColors:true,side:T.DoubleSide,uniforms:{...light.uniforms,paperS:{value:sheet}},
+  const mat=new T.ShaderMaterial({vertexColors:true,side:T.DoubleSide,uniforms:{...light.uniforms,paperS:{value:sheet},shadeS:{value:floors}},
    vertexShader:'attribute float finishS;attribute vec3 roundS;attribute vec4 lampS;varying float finishV;varying vec3 roundV;varying vec4 lampV;\n'+vert.replace('U=uv;','U=uv;finishV=finishS;roundV=roundS;lampV=lampS;'),
-   fragmentShader:varying+air+surface})
+   fragmentShader:surface})
   const clear=new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,uniforms:{...light.uniforms},
-   vertexShader:'attribute float paneS;varying float paneV;\n'+vert.replace('U=uv;','U=uv;paneV=paneS;'),fragmentShader:varying+air+glazing})
+   vertexShader:'attribute float paneS;attribute vec3 roundS;varying float paneV;varying vec3 roundV;\n'+vert.replace('U=uv;','U=uv;paneV=paneS;roundV=roundS;'),fragmentShader:glazing})
   clear.forceSinglePass=true
   const list=parts.map(({name,g,glass,move})=>{const m=new T.Mesh(g,glass?clear:mat);m.name='S16-1 '+name;m.userData.group=67;if(glass)m.renderOrder=2;m.userData.move=move;return m})
-  return {list,used,sheet,dispose(){sheet.dispose()}}
+  return {list,used,sheet,floors,dispose(){sheet.dispose();floors.dispose()}}
  }
- return {K,mobile,rand,at,frame,face,flat,poly,wall,box,cushion,lathe,wrap,limb,path,pane,glassWall,print,board,mural,top,tilted,emit,emitGlass,finish,parts,prints,lift(y){base=y}}
+ return {K,mobile,rand,at,frame,face,flat,poly,wall,box,cushion,plank,lathe,cup,wrap,limb,path,pane,glassWall,print,board,mural,top,tilted,emit,emitGlass,emitCups,finish,parts,prints,things,lift(y){base=y},still(v){still=v}}
 }
-const grain=`
-float hashS(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-float cloudS(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
- return mix(mix(hashS(i),hashS(i+vec2(1.,0.)),f.x),mix(hashS(i+vec2(0.,1.)),hashS(i+1.),f.x),f.y);}
-`
-const glazing=`
-uniform float captureFloor;varying float paneV;
-void main(){
- if(P.y<captureFloor)discard;
- vec3 n=normalize(cross(dFdx(P),dFdy(P))),v=normalize(cameraPosition-P);
- float f=pow(1.-clamp(abs(dot(n,v)),0.,1.),4.);
- float day=(1.-night)*(1.-.7*after);
- // 0 窓、1 棚や手すりの硝子、2 曇りガラス
- if(paneV>1.5){gl_FragColor=vec4(haze(vec3(.66,.64,.52)*(.42+.40*day),P),.93);return;}
- vec3 tint=mix(vec3(.26,.30,.32)*(.22+.78*day),vec3(.36,.40,.41)*(.3+.7*day),paneV);
- gl_FragColor=vec4(haze(tint,P),mix(.05,.09,paneV)+.36*f);
-}`
-const surface=grain+`
-uniform float captureFloor;uniform sampler2D paperS;
-varying float finishV;varying vec3 roundV;varying vec4 lampV;
-void main(){
- if(P.y<captureFloor)discard;
- float s=floor(finishV+.5);
- vec3 n=normalize(cross(dFdx(P),dFdy(P))),v=normalize(cameraPosition-P);
- if(dot(n,v)<0.)n=-n;
- if(dot(roundV,roundV)>.2){vec3 q=normalize(roundV);n=dot(q,v)<-.15?-q:q;}
- vec2 g=P.xz-vec2(${origin[0].toFixed(5)},${origin[1].toFixed(5)});
- vec2 h=vec2(g.x*${origin[2].toFixed(7)}+g.y*${origin[3].toFixed(7)},g.y*${origin[2].toFixed(7)}-g.x*${origin[3].toFixed(7)});
- vec3 base=col;
- float near=1.-smoothstep(.004,.03,max(length(dFdx(P)),length(dFdy(P))));
- float fine=1.-smoothstep(.002,.018,max(length(dFdx(U)),length(dFdy(U))));
- float day=(1.-night)*(1.-.45*dusk)*(1.-.75*after);
- vec4 l=lampV;
- vec3 lit=vec3(1.26,1.02,.72)*l.x+vec3(1.20,1.12,.98)*l.y+vec3(1.16,1.16,1.08)*l.z+vec3(1.06,1.12,1.18)*l.w*day;
- vec3 extra=vec3(0.),r=reflect(-v,n);
- float rim=pow(1.-clamp(abs(dot(n,v)),0.,1.),4.);
- // 短冊の間を抜けた日が、窓際の床と卓に細い筋で落ちる。
- float sun=0.;
- if(l.w>.16&&n.y>.6&&P.y>${(F2-.1).toFixed(3)}){
-  float row=floor(h.x/.21+h.y*.35),c=floor(h.y/.060+hashS(vec2(row,3.))*4.);
-  float cut=smoothstep(.05,.25,fract(h.x/.21+h.y*.35))*(1.-smoothstep(.72,.95,fract(h.x/.21+h.y*.35)));
-  sun=step(.50,hashS(vec2(c,row)))*cut*smoothstep(.16,.42,l.w)*day*(1.-.8*dusk)*mix(.35,1.,near);
-  lit+=vec3(1.15,1.05,.86)*sun*.62;
- }
- if(s==2.){gl_FragColor=vec4(haze(base*1.5,P),1.);return;}
- // 戸の外。写真に写らないので、空と地面の明るさだけを置く。
- if(s==12.){float u=smoothstep(.3,1.9,U.y);gl_FragColor=vec4(haze(mix(vec3(.40,.42,.36),vec3(.72,.80,.86),u)*(.03+.97*day),P),1.);return;}
- if(s==1.){extra=lit*(.16+.45*rim)*smoothstep(-.3,.9,r.y);lit*=.82;}
- if(s==11.){
-  // 磨き筋のあるステンレス
-  float a=cloudS(vec2(U.x*1.3,U.y*240.)),b=smoothstep(-.6,.9,r.y);
-  base*=.72+.22*a*fine+.34*b;extra=lit*(.10+.35*rim)*b;lit*=.92;
- }
- if(s==3.){
-  // 柾目に近いオーク。細かな導管と、広い板の色むら。
-  float line=floor(U.y/.14),row=hashS(vec2(line,7.)),part=floor(U.x/1.25+row*3.);
-  float fibre=cloudS(vec2(U.x*3.1+row*30.+part*5.,U.y*150.))*.62+cloudS(vec2(U.x*.7+row*9.,U.y*30.))*.38;
-  base*=.90+.10*hashS(vec2(part,line+3.))+.24*(fibre-.5)*mix(.35,1.,fine);
-  extra=lit*(.03+.18*rim);
- }
- if(s==4.){
-  // 織物調の床材。灰緑の横糸と生成りの縦糸。
-  float a=hashS(floor(vec2(h.x*14.,h.y*260.))),b=hashS(floor(vec2(h.x*330.,h.y*26.))),c=cloudS(h*3.1);
-  base*=.90+.13*c+(.26*(a-.5)+.18*(b-.5))*near;
-  extra=lit*.05*rim;
- }
- if(s==5.)extra=lit*(.04+.16*rim+.10*pow(max(0.,r.y),8.));
- if(s==6.||s==14.){
-  // 杉の縦羽目（14 は軒天の長い板）。板ごとの色と節、継ぎ目の陰。
-  vec2 q=U;float w=s==6.?.105:.12,line=floor(q.x/w),t=hashS(vec2(line,11.));
-  float fibre=cloudS(vec2(q.x*62.+t*20.,q.y*1.7+t*9.))*.6+cloudS(vec2(q.x*150.,q.y*4.+t*5.))*.4;
-  vec2 k=vec2(q.x/w,q.y/.62+t*7.),e=fract(k)-.5;float knot=step(.72,hashS(floor(k)+5.))*(1.-smoothstep(.02,.10,length((e-vec2(hashS(floor(k))-.5,.2)*.5)*vec2(.55,3.2))));
-  base*=.80+.30*t+.30*(fibre-.5)*mix(.4,1.,fine)-.42*knot*fine;
-  float edge=abs(fract(q.x/w)-.5);base*=1.-.62*smoothstep(.455,.49,edge)*mix(.45,1.,fine);
-  if(s==14.)extra=lit*.06*rim;
- }
- if(s==7.){
-  // 木の細い桟を並べた天井。桟と黒い目地。
-  float q=fract(U.y/.062),t=hashS(vec2(floor(U.y/.062),2.));
-  float gap=smoothstep(.70,.78,q)*(1.-smoothstep(.92,1.,q));
-  float fibre=cloudS(vec2(U.x*3.+t*40.,U.y*210.));
-  base*=mix(.80,(.86+.18*t+.16*(fibre-.5))*(1.-.90*gap),mix(.25,1.,near));
- }
- if(s==8.){
-  // 小石を洗い出した舗装
-  vec2 c=floor(h*92.);float a=hashS(c),b=cloudS(h*30.);
-  base*=mix(1.,.62+.62*a,near)*(.90+.18*b);
-  if(a>.86)base*=mix(vec3(1.),vec3(1.25,1.0,.78),near);
- }
- if(s==9.){float q=fract(U.x/.022);base*=mix(.7,.28+1.05*smoothstep(.28,.42,q)*(1.-smoothstep(.82,.95,q)),near);}
- if(s==10.){
-  vec2 q=fract(U/.06)-.5;float d=length(q);
-  float a=(1.-smoothstep(.22,.30,d))*near;
-  base*=mix(1.,.86,step(.30,d));base=mix(base,min(base*2.1,vec3(.80,.78,.74)),a);extra+=lit*a*(.06+.22*smoothstep(-.2,.3,q.y));
- }
- if(s==13.){extra=lit*(.05+.40*rim+.35*pow(max(0.,r.y),14.));}
- if(s>=20.){
-  vec4 ink=texture2D(paperS,U);
-  if(s>=40.){if(ink.a<.40)discard;ink.rgb/=max(ink.a,.01);}
-  base*=ink.rgb;
-  if(s>=30.&&s<40.){gl_FragColor=vec4(haze(base*1.12+vec3(.03)*rim,P),1.);return;}
-  if(s==20.)extra=lit*.04*rim;
- }
- gl_FragColor=vec4(haze(max(base*lit+extra,vec3(0.)),P),1.);
-}`

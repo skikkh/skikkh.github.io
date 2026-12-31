@@ -10,25 +10,37 @@ export const deck={u0:-6.24,u1:12.56,w0:17.08,w1:28.78}
 export const lean=.364
 export const left=y=>-6.2+lean*(y-F),right=y=>12.52-lean*(y-F)
 // 注文口のある厨房棟。軒は壁から約1.5m出る。
+// 左の通路の内側の壁と、案内の合板 back。側壁の隙間の高さを夜の北席03で測り（間隔0.316m）、同じ隙間が写る昼の北訪03の撮影位置を解いた（残差0.3画素）。
+// 両方の写真で見える合板の左端が一致する位置。奥行きの幅は±0.1m。
+export const inner=-2.47
+// 正面回廊の右奥、VIP の部屋の硝子壁 w。北席03の撮影位置を床板の目（12cm）と正面の柱から解いた。左端 u0 より左は奥へ広がり、back が案内の合板。
+export const room={w:2.77,u0:.45,u1:3.55,core:4.06,back:3.36}
 export const kitchen={u0:-1.96,u1:8.39,front:26.2,back:28.74,eave:24.68,r0:-2.75,r1:9,low:F+2.98,high:F+3.21,shelf:25.85}
 // 窓口は [u左,u右,方立…]。左が注文口、右は閉じた引違い窓の奥に調理場が見える。
 export const windows=[[-.35,2.6,.92],[4.02,6.87,4.71,5.28]]
-export const boards={left:[-1.92,-.58],logo:[2.68,3.98],right:[6.97,8.33],low:F+.86,high:F+2.24}
-// 棚屋根3基 [u左,u右]。柱は四隅の内側。
-export const pergola={bays:[[-1.62,1.71],[2.09,5.43],[5.97,9.32]],w0:17.53,w1:21.66,top:F+2.95,inset:.17}
+// 左の品書きの白い面の左端は、北席06 で u−1.70（親の照合）、北席04 で −1.83 より左。2枚の重みつきで −1.80。
+export const boards={left:[-1.80,-.58],logo:[2.68,3.98],right:[6.97,8.33],low:F+.86,high:F+2.24}
+// 棚屋根3基 [u左,u右]。柱は四隅の内側。中央の1基は、北席04 の奥の柱2本（画素x393〜400・488〜491）がどちらも右へ0.19〜0.20mずれていたので、幅を保って移した。
+export const pergola={bays:[[-1.62,1.71],[2.28,5.62],[5.97,9.32]],w0:17.53,w1:21.66,top:F+2.95,inset:.17}
 export const posts=pergola.bays.flatMap(([a,b])=>[pergola.w0,pergola.w1].flatMap((w,i)=>[a,b].map((u,j)=>[u+(j?-1:1)*pergola.inset,w+(i?-1:1)*pergola.inset])))
+// 柱の脇に束ねた幕 [柱u,柱w,柱から離れる向き]。左手前の柱の奥向きは、北席04 の画角の右端に写らないので置かない。
+// 5番目は張り出しの上限、6番目は上が大きく開いた幕の印。北席04 では、左の1基の右奥の柱の幕は芯から左へ0.35m、手前へ0.29mまでで後ろの品書きが見え、中央の1基の左奥の柱の幕は、上で右へ0.85mまで開いて帯の所へ寄る。
+export const curtains=posts.flatMap(([u,w],i)=>[[u,w,i%2?-1:1,0,i===3?.30:9,i===6],...(i?[[u,w,0,i%4<2?1:-1,i===3?.24:9]]:[])])
 // 傘 [u,w,六角形の向き(度),半径]。頂部と縁の高さは2枚の写真で 2.55〜2.65m、1.93〜2.16m。
-export const umbrellas=[[-3.55,20.01,38.5,1.48],[-1.63,23.39,43.7,1.48],[1.73,23.3,12.1,1.48],[4.76,23.28,.7,1.48],[8.12,23.26,29.4,1.48],[10.23,25.59,12,1.32]]
-// 木のすのこ卓（0.92m角）と椅子の向き。椅子は s=手前・n=奥・l=左・r=右、数字は卓の中心からの距離。
+export const umbrellas=[[-3.55,20.01,3.4,1.48],[-1.63,23.39,43.7,1.48],[1.73,23.3,12.1,1.48],[4.76,23.28,.7,1.48],[8.12,23.26,29.4,1.48],[10.23,25.59,12,1.32]]
+// 木のすのこ卓 [u,w,椅子,椅子までの距離,卓上灯,半幅,向き]。椅子は s=手前・n=奥・l=左・r=右。半幅を省くと 0.46m、向きは u 軸から奥への回転（rad）。
+// 棚屋根の外の列は、再現日に近い6月の夜の北席04・06 に合わせる。9月掲載の北訪04（撮影日は不明）では左の2組が緑の卓3つに替わっている。
 export const teak=[
- ...[-.95,.9,2.85,4.7,6.7,8.55].flatMap((u,i)=>[[u,18.42,'slrn',.62,i%3===0||i===4],[u,20.86,'slrn',.62,i!==1&&i!==4]]),
- [2.36,23.36,'srnL',.62,true],[4.15,23.45,'slrn',.62,false],[6.95,23.4,'slrn',.62,true]]
-// 9月の写真で注文の列に沿って並ぶ、円錐脚の緑の卓と横桟の椅子。
-export const green=[[-1.75,23.18],[-.45,23.18],[1.02,23.16]]
-// 折畳みの木卓。3階正面の硝子沿いは北席03（8月掲載）、屋上の右手は航空写真の跡（形式は推定）。
-export const bistro=[[3.66,.76,'lr'],[1.52,.76,'lr'],[10.45,19.55,'sn'],[10.45,21.35,'sn'],[10.45,23.15,'sn']]
-// 立って使う高い丸卓 [u,w,半径,色,椅子]。北訪03の画角から求めた位置。
-export const bars=[[-5.18,3.38,.36,'green',[[-5.1,2.68],[-5.1,4.1]]],[-1.2,1.98,.3,'black',[[-1.82,1.98]]]]
+ ...[-.95,.9,2.85,4.7,6.7,8.55].flatMap((u,i)=>[[u,18.42,'slrn',.62,i%3===0||i===4],[u,20.86,'slrn',.62,i%2===0]]),
+ [-2.2,23.0,'sn',.22,false,.3],[.2,23.08,'slrn',.58,true,.46,.227],[2.36,23.36,'srn',.62,false],[4.15,23.45,'slrn',.62,false],[6.95,23.4,'slrn',.62,true]]
+// 折畳みの木卓。正面の回廊は 2025年6月20日 20時57分の北席03 の配置 [u,w,椅子[向き,卓からの距離],卓上灯]。椅子は卓の下へ寄せてある。
+// 3台目の左の椅子は、灯りに隠れて有無が分からないので置かない。屋上の右手 bistro は航空写真の跡（形式は推定）。
+export const fold={half:.30,high:.75}
+export const facade=[[4.05,.70,[['l',.41],['r',.37]],false],[2.16,.70,[['r',.31]],false],[.05,.70,[['r',.26]],true]]
+export const bistro=[[10.45,19.55,'sn'],[10.45,21.35,'sn'],[10.45,23.15,'sn']]
+// 立って使う高い丸卓 [u,w,半径,色,椅子,高さ]。位置は6月の北席03、形は撮影日不明の北訪03（天板・底・笠の画素の比）。緑の椅子2脚の位置は推定。
+// 北訪03 ではこの卓が左奥へ移り、黒い丸卓もあるが、6月の写真では同じ場所に床が見えるので混ぜない。
+export const bars=[[-2.83,1.13,.275,'green',[[-2.83,.66],[-2.31,1.22]],.86]]
 // 列の仕切り。左の通路から注文口へ向かう列と、席へ向かう人を分ける。
 export const ropes=[[-3.03,21.81],[-3.17,23.04],[-3.24,24.34],[-1.62,24.36],[.06,24.36]]
 export const tray={u0:-5.2,u1:-4.12,w0:25.35,w1:25.9}// 食器とごみの返却台
@@ -138,29 +150,34 @@ export function elevator(){
 // ---- 床と障害物 ----
 const chair=(u,w,l=.24)=>[u-l,u+l,w-l,w+l]
 export const seats=[]// 描画と判定で共有する椅子 [種類,u,w,向き(卓へ向く角度)]
-const side={s:[0,-1,0],n:[0,1,Math.PI],l:[-1,0,Math.PI/2],r:[1,0,-Math.PI/2],L:[-1.42,0,Math.PI/2]}
-for(const [u,w,list,d] of teak)for(const k of list){const [a,b,q]=side[k];seats.push(['teak',u+a*d,w+b*d,q])}
-for(const [u,w] of green)for(const k of 'sn'){const [a,b,q]=side[k];seats.push(['green',u+a*.55,w+b*.55,q])}
+const side={s:[0,-1,0],n:[0,1,Math.PI],l:[-1,0,Math.PI/2],r:[1,0,-Math.PI/2]}
+for(const [u,w,list,d,,,t=0] of teak)for(const k of list){const [a,b,q]=side[k],c=Math.cos(t),s=Math.sin(t);seats.push(['teak',u+(a*c-b*s)*d,w+(a*s+b*c)*d,q-t])}
 for(const [u,w,list] of bistro)for(const k of list){const [a,b,q]=side[k];seats.push(['fold',u+a*.62,w+b*.62,q])}
+for(const [u,w,list] of facade)for(const [k,d] of list){const [a,b,q]=side[k];seats.push(['fold',u+a*d,w+b*d,q])}
 for(const [u,w,,,list] of bars)for(const [a,b] of list)seats.push(['stool',a,b,Math.atan2(u-a,w-b)])
+const askew=([k,,,q])=>k==='teak'&&Math.abs(Math.sin(2*q))>.01
 const rects=[
- ...teak.map(([u,w])=>[u-.46,u+.46,w-.46,w+.46]),...green.map(([u,w])=>[u-.31,u+.31,w-.31,w+.31]),...bistro.map(([u,w])=>[u-.29,u+.29,w-.29,w+.29]),
- ...seats.map(([k,u,w])=>chair(u,w,k==='stool'?.18:k==='fold'?.2:.23)),
+ ...teak.filter(t=>!t[6]).map(([u,w,,,,h=.46])=>[u-h,u+h,w-h,w+h]),...[...bistro,...facade].map(([u,w])=>[u-fold.half,u+fold.half,w-fold.half,w+fold.half]),
+ ...seats.filter(s=>!askew(s)).map(([k,u,w])=>chair(u,w,k==='stool'?.26:k==='fold'?.23:.24)),
  [tray.u0,tray.u1,tray.w0,tray.w1]
 ]
 const rounds=[...posts.map(([u,w])=>[u,w,.15]),...umbrellas.map(([u,w])=>[u,w,.05]),...bars.map(([u,w,r])=>[u,w,r]),...ropes.map(([u,w])=>[u,w,.16]),...service.map(([u,w])=>[u,w,.16]),...shed.map(([u,w])=>[u,w,.08])]
+const turned=[...teak.filter(t=>t[6]).map(([u,w,,,,h,t])=>[u,w,h,-t]),...seats.filter(s=>askew(s)).map(([,u,w,q])=>[u,w,.24,q])].map(([u,w,h,q])=>[u,w,h,Math.cos(q),-Math.sin(q)])// 斜めに置いた卓と椅子
 const pad=.17
 const segment=([a,b],[c,d],u,w)=>{const x=c-a,y=d-b,t=Math.max(0,Math.min(1,((u-a)*x+(w-b)*y)/(x*x+y*y)));return Math.hypot(u-a-x*t,w-b-y*t)}
 export function blocked(u,w){
  for(const [a,b,c,d] of rects)if(u>a-pad&&u<b+pad&&w>c-pad&&w<d+pad)return true
+ for(const [a,b,h,c,s] of turned)if(Math.max(Math.abs((u-a)*c+(w-b)*s),Math.abs((w-b)*c-(u-a)*s))<h+pad)return true
  for(const [a,b,r] of rounds)if((u-a)**2+(w-b)**2<(r+pad)**2)return true
  for(let i=1;i<ropes.length;i++)if(segment(ropes[i-1],ropes[i],u,w)<.12)return true
+ for(const [a,b,c,d,e] of curtains)if(segment([a,b],[a+c*Math.min(.33,e+.05),b+d*Math.min(.33,e+.05)],u,w)<.2)return true// 体の高さで幕が張り出す長さ
  return false
 }
 // 客が歩ける範囲 [u0,u1,w0,w1]。壁・手すり・窓口からは体の幅だけ離す。
 export const areas=[
- [-4.95,5.0,.75,2.24],     // 正面の硝子沿い
- [-4.95,-2.8,.75,17.4],    // 左の側壁沿いを屋上へ。傾いた側壁の枠に頭が触れない線で切る
+ [-4.95,5.0,.75,2.24],     // 正面の横材沿い
+ [-4.95,room.core-.2,.75,room.w-.2],[-4.95,room.u0-.2,.75,room.back-.2],// 硝子の前と、案内の壁の前の広がり
+ [-4.95,inner-.2,.75,17.4],    // 左の側壁沿いを屋上へ。傾いた側壁の枠に頭が触れない線で切る
  [-4.95,11.25,17.28,25.62],// 屋上
  [8.6,11.25,25.5,27.05]    // 厨房の右脇
 ]
@@ -181,5 +198,7 @@ export function foodFloor(u,w,eye,lift){
  if(Math.abs(feet-F)>.5)return
  // 階段口の右端。外壁は上へ行くほど内へ倒れるので、3階では目の高さの壁の手前で止める。
  if(u>11.45&&u<12.6&&w<4)return false
+ // 階段の口の両脇の手すり。既存の床は手すりの芯まで続くので、体が触れない所で止める。
+ if(w>3.5&&w<3.8&&u>7.7&&u<12.2&&(u<9.4||u>10.46))return false
  for(const a of areas)if(inside(a,u,w))return blocked(u,w)?false:F
 }

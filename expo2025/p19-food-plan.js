@@ -27,7 +27,8 @@ export const table={s0:277.45,s1:278.28,v0:64.55,v1:65.28,h:.81}
 export const near={s0:278.32,s1:278.60,v0:64.56,v1:ne,h:.99}
 export const bench={s0:274.9,s1:277.45,v0:64.66,v1:65.3,h:.81}
 export const poles=[[274.23,64.37],[275.81,64.35],[277.12,64.36]]
-export const racks=[{o:[276.2,62.79],d:[.88,.45],turn:tilt,h:.94},{o:[275.06,62.64],d:[1.28,.45],turn:tilt,h:.94}]
+// 小物棚。写真08では手前の柱が画面の下端を越えて続き、右の床際の線が奥の角まで見える。柱、横棒、床際の15点から求めた（ずれ平均0.6画素）。
+export const racks=[{o:[276.819,63.078],d:[1.09,.325],turn:tilt,h:1.085}]
 export const slim={o:[273.97,62.66],d:[.26,.3],h:1.19}
 export const fridge={o:[275.98,61.47],d:[.7,.62],turn:tilt,h:2.0}
 export const shelf={o:[273.2,61.15],d:[.4,.98],turn:tilt,h:.92}

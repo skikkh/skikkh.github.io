@@ -140,7 +140,7 @@ function beasts(c){
 }
 // 店内の東の長い壁。左が厨房側、右が緑の戸の側。
 function wallArt(c,w,h){
- const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#5a6f6b');g.addColorStop(.45,'#4a7371');g.addColorStop(1,'#2e5d60');fill(c,w,h,g)
+ const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#3e6265');g.addColorStop(.45,'#32656b');g.addColorStop(1,'#1f525b');fill(c,w,h,g)
  const pale='rgba(126,176,166,.42)',wh='rgba(236,240,232,.88)',L=(q,k=wh,lw=2)=>curve(c,q,k,lw)
  // 淡い波としずく
  c.fillStyle=pale;c.beginPath();c.moveTo(0,300);c.bezierCurveTo(260,190,420,330,640,270);c.bezierCurveTo(820,220,960,250,1100,214);c.bezierCurveTo(1240,190,1390,240,1500,200);c.lineTo(1500,232);c.bezierCurveTo(1390,280,1230,216,1100,240);c.bezierCurveTo(940,282,820,250,650,300);c.bezierCurveTo(420,368,250,224,0,336);c.fill()
@@ -160,4 +160,4 @@ function wallArt(c,w,h){
  for(let i=0;i<5;i++)petal(c,96,250,-2.3+i*.40,124,26,'rgba(140,186,176,.6)');for(const [x,y]of [[172,96],[206,112]]){ring(c,x,y,20,14,wh,1.8);L([[x-20,y+4],[x,y+15],[x+20,y+4]],wh,1.6)}rows(c,160,146,60,2,9,'#dfe5dd',2.6);rows(c,228,176,64,6,9,'#dfe5dd',2.4)
  c.fillStyle='#c9382f';c.fillRect(846,232,11,8)
 }
-function rearArt(c,w,h){const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#55706b');g.addColorStop(1,'#2e5d60');fill(c,w,h,g);const pale='rgba(126,176,166,.42)';for(let i=0;i<6;i++)petal(c,470,300,-2.7+i*.42,170,34,pale);drop(c,190,110,66,.6,170,pale,.2);oval(c,60,210,52,70,pale);c.fillStyle=pale;c.beginPath();c.moveTo(0,330);c.bezierCurveTo(200,270,360,360,620,300);c.lineTo(620,330);c.bezierCurveTo(360,392,200,300,0,362);c.fill()}
+function rearArt(c,w,h){const g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#3b6366');g.addColorStop(1,'#1f525b');fill(c,w,h,g);const pale='rgba(126,176,166,.42)';for(let i=0;i<6;i++)petal(c,470,300,-2.7+i*.42,170,34,pale);drop(c,190,110,66,.6,170,pale,.2);oval(c,60,210,52,70,pale);c.fillStyle=pale;c.beginPath();c.moveTo(0,330);c.bezierCurveTo(200,270,360,360,620,300);c.lineTo(620,330);c.bezierCurveTo(360,392,200,300,0,362);c.fill()}

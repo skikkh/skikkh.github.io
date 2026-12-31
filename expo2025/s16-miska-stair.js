@@ -1,7 +1,7 @@
 // S16-1 地上の独立入口、階段、来客用の昇降機、2階の待合。
 import {G,F2,recess,pillar,entrance,frosted,core,flights,upFlight,landings,lift,hall,cooler,dispenser,standBoard,queue,hoursBoard,ramp,toLocal,RISE,TREAD,T0,apronLine} from './s16-miska-plan.js'
 const {PI,hypot,atan2,min,max,cos,sin,ceil}=Math
-export const C={white:0xefebe2,steel:0xe9e8e2,rail:0xe8dcc0,skirt:0x24262a,frame:0x23272d,floor:0x6f7059,tread:0x494f44,nose:0xb9b7ac,cedar:0xb57f4b,cedarD:0x9a6a3e,oak:0xd3aa70,oakL:0xdcb981,red:0x9b1f2c,green:0x17693f,greenD:0x115433,navy:0x2b3340,black:0x1c1e21,silver:0xb4b6b6,soffit:0x8d6543,grate:0x8d9190,gravel:0xc3b6a4,yellow:0xe2a72e}
+export const C={white:0xefebe2,steel:0xe9e8e2,rail:0xe8dcc0,skirt:0x17191c,frame:0x15181b,floor:0x6d6f60,tread:0x494f44,nose:0xb9b7ac,cedar:0xb57f4b,cedarD:0x9a6a3e,oak:0xb0916f,oakL:0xab9273,red:0x9b1f2c,green:0x17693f,greenD:0x115433,navy:0x2b3340,black:0x131517,silver:0xb4b6b6,soffit:0x8d6543,grate:0x8d9190,gravel:0xc3b6a4,yellow:0xe2a72e}
 const c=C
 export const top=F2+3.72
 // 段鼻を結ぶ線の高さ
@@ -21,8 +21,9 @@ export function stairs(q,print){
    if(i===5){soffit(a0,a1,lo,hi,b0,way,y0,y1);continue}
    // 最後の一段は踊り場の床と同じ高さなので、踏み面と裏は踊り場に任せる。
    const end=j===m-1
-   if(!end)q.flat(a0,a1,lo,hi,y1,c.tread,K.woven)
-   way<0?q.wall([a0,b0],[a1,b0],y0,y1,c.tread,K.woven):q.wall([a1,b0],[a0,b0],y0,y1,c.tread,K.woven)
+   // 絵の縦は、奥の隅（踏み面は次の蹴込み、蹴込みは下の踏み面）からの長さ。隅の陰に使う。
+   const w=a1-a0;if(!end){const L=[a0,y1,b0],R=[a1,y1,b0],Q=[a1,y1,b1],S=[a0,y1,b1],u=[[0,TREAD],[w,TREAD],[w,0],[0,0]];way<0?q.face(L,R,Q,S,c.tread,K.step,u):q.face(R,L,S,Q,c.tread,K.step,u)}
+   way<0?q.face([a0,y0,b0],[a1,y0,b0],[a1,y1,b0],[a0,y1,b0],c.tread,K.step):q.face([a1,y0,b0],[a0,y0,b0],[a0,y1,b0],[a1,y1,b0],c.tread,K.step)
    q.box(a0+.02,a1-.02,y1-.006,y1+.004,b0-.002,b0+way*.042,c.nose,K.metal,'b')
    if(!end)soffit(a0,a1,lo,hi,b0,way,y0,y1)
   }

@@ -7,12 +7,37 @@ const ball=(B,p,r,hue,m=8)=>{const k=4;for(let j=0;j<k;j++){const a=-Math.PI/2+M
 // 面の上の丸。向き s,t を持つ板に貼る
 const dot=(B,at,s,t,r,hue,n=14)=>{for(let i=0;i<n;i++){const a=i/n*TAU,b=(i+1)/n*TAU;B.tri(at(s,t),at(s+r*Math.cos(a),t+r*Math.sin(a)),at(s+r*Math.cos(b),t+r*Math.sin(b)),rgb(hue));B.tri(at(s,t),at(s+r*Math.cos(b),t+r*Math.sin(b)),at(s+r*Math.cos(a),t+r*Math.sin(a)),rgb(hue))}}
 const both=(B,a,b,c,d,hue)=>{B.quad(a,b,c,d,hue);B.quad(d,c,b,a,hue)}
-// ミャクミャクの置物。赤い輪と青い胴だけの簡略な形
-export function plush(B,W,s,y,d,h){
- const p=(a,b,c=0)=>W(s+a*h,y+b*h,d+c*h);limb(B,p(0,0),p(0,.5),.17*h,.2*h,blue,null,{end:blue,sides:12})
- for(const x of [-.2,.2]){limb(B,p(x*.5,0,.05),p(x*.7,-.0,.2),.07*h,.07*h,blue,null,{end:blue,sides:8});limb(B,p(x*.8,.42),p(x*1.6,.2,.05),.05*h,.045*h,blue,null,{end:blue,sides:8})}
- for(let i=0;i<9;i++){const g=i/9*TAU;ball(B,p(.24*Math.cos(g),.72+.22*Math.sin(g),.03),.105*h,red);if(i%2)ball(B,p(.24*Math.cos(g),.72+.22*Math.sin(g),.12),.045*h,0xf5f5f2,6)}
- ball(B,p(0,.72),.17*h,0xe9ecef)
+// ミャクミャクの置物。sは窓の外から見て右、yは足の裏、hは全高。turnは0で顔が窓の外、Math.PIで室内を向く。
+// 比は5月6日掲載のカンテレの写真（人形の全高59画素）から読んだ値。立ち姿は輪の幅0.59・高さ0.53、足の間隔0.24、腕は輪の脇へ上がる。
+// 目の5か所は5月29日掲載の別個体とも揃う。輪の粒の数は読めないので元の9個のまま。
+// 立ち姿の背中の尾は、同じ姿の公式商品606634の背面写真から。室内の写真には写らず、出の量は半球と仮定した。座り姿の尾は寸法が分からず付けない。
+const cells=[[.212,.058],[.128,.192,.13,.227],[-.034,.17,-.032,.171],[-.152,.122],[-.207,.014,-.242,.021],[-.172,-.128,-.186,-.159],[-.052,-.158],[.066,-.166],[.202,-.068,.212,-.08]]
+export function plush(B,W,s,y,d,h,{turn=0,stand=false}={}){
+ const C=Math.cos(turn),Q=Math.sin(turn),p=(a,b,e=0)=>W(s+(a*C+e*Q)*h,y+b*h,d+(e*C-a*Q)*h),paper=0xf5f5f2
+ const rod=(a,b,r,R,sides,end=blue)=>limb(B,a,b,r*h,R*h,blue,null,{end,sides})
+ if(stand){
+  rod(p(0,.11),p(0,.16),.09,.182,12,null);rod(p(0,.16),p(0,.4),.182,.178,12,null);rod(p(0,.4),p(0,.5),.178,.1,12)
+  for(const x of [-1,1]){rod(p(x*.122,0),p(x*.122,.07),.086,.084,10,null);rod(p(x*.122,.045),p(x*.09,.21),.086,.08,10,null)}
+  for(const [x,b]of [[-.28,.64],[.26,.55]]){rod(p(Math.sign(x)*.13,.4,.02),p(x,b,.075),.055,.046,8,null);ball(B,p(x,b,.075),.046*h,blue)}
+  // 赤い尾と、その白目と青い瞳。背面から見て左寄り
+  ball(B,p(0,.195,-.185),.066*h,red);limb(B,p(.023,.185,-.225),p(.023,.185,-.25),.028*h,.025*h,paper,null,{end:paper,sides:10});limb(B,p(.037,.19,-.244),p(.037,.19,-.256),.012*h,.01*h,blue,null,{end:blue,sides:8})
+ }else{
+  rod(p(0,0),p(0,.34),.163,.182,12,null);rod(p(0,.34),p(0,.44),.182,.11,12)
+  for(const x of [-1,1]){rod(p(x*.096,.067,.048),p(x*.134,.067,.19),.067,.067,8);rod(p(x*.11,.35),p(x*.306,.19,.048),.048,.043,8)}
+ }
+ // 頭。青い顔と後ろ頭は一つの横長の球、赤い粒の輪がその前寄りを巻く。k は輪の倍率
+ const k=stand?1:1.12,b0=1-.263*k,at=(a,b,e)=>p(a*k,b0+b*k,e*k),A=.2,V=.165,E=.13,n=14,v=8
+ const skin=(i,j)=>{const g=i/n*TAU,f=-Math.PI/2+j/v*Math.PI,c=Math.max(.02,Math.cos(f));return at(A*c*Math.sin(g),V*Math.sin(f),-.03+E*c*Math.cos(g))}
+ for(let j=0;j<v;j++)for(let i=0;i<n;i++)B.quad(skin(i,j),skin(i+1,j),skin(i+1,j+1),skin(i,j+1),rgb(blue))
+ for(const [a,b,x,z]of cells){
+  const r=.09;ball(B,at(a,b,.02),r*k*h,red);if(x===undefined)continue
+  // 白目と青い瞳。粒の表面から浅く出す
+  const f=.02+Math.sqrt(Math.max(0,r*r-(x-a)**2-(z-b)**2))
+  limb(B,at(x,z,f-.04),at(x,z,f+.012),.042*k*h,.037*k*h,paper,null,{end:paper,sides:10});limb(B,at(x,z,f+.006),at(x,z,f+.019),.018*k*h,.015*k*h,blue,null,{end:blue,sides:8})
+ }
+ // 白い笑い口。上の縁は浅く、下の縁は深い弧
+ const lip=(t,q)=>{const a=.068*t,o=1-t*t,b=mix(.046-.008*o,.046-.098*o**.6,q);return at(a,b,-.022+E*Math.sqrt(1-(a/A)**2-(b/V)**2))},m=8
+ for(let i=0;i<m;i++)for(const q of [0,.5]){const l=(i/m*2-1)*.97,r=((i+1)/m*2-1)*.97;B.quad(lip(l,q+.5),lip(r,q+.5),lip(r,q),lip(l,q),rgb(paper))}
 }
 // 白い樹脂の一体いす。脚は台座か木の四本脚
 function chair(B,W,s,d,turn,legs){
@@ -66,7 +91,8 @@ export function kantele(B,W,[l,r],[a,b]){
  for(const [s,d,R,h]of [[-2.1,-3.3,.24,blue],[-1.2,-3.45,.2,red],[-.35,-3.9,.33,blue],[.55,-3.75,.3,red],[1.55,-4.1,.28,blue]])dot(B,(x,z)=>W(x,y0+.012,z),m+s,d,R,h,24)
  B.quad(W(b-.16,y0,-1.7),W(b-.16,y0,-5.55),W(b-.16,3.45,-5.55),W(b-.16,3.45,-1.7),rgb(0x6fd61c));B.quad(W(b-.16,y0,-5.55),W(b-.16,y0,-1.7),W(b-.16,3.45,-1.7),W(b-.16,3.45,-5.55),rgb(0x6fd61c))
  panel(B,W,m+.2,b-.14,y0,3.45,-5.56,rgb(0x6fd61c))
- plush(B,W,m+.62,1.56,-.26,.3);limb(B,W(m-.72,1.56,-.26),W(m-.72,1.74,-.26),.075,.07,0xf6f6f3,null,{sides:12});ball(B,W(m-.72,1.76,-.26),.075,0xf6f6f3,12);for(const y of [1.8,1.71])limb(B,W(m-.66,1.755,-.23),W(m-.53,y,-.22),.03,.012,red,null,{end:red,sides:8})
+ // 窓台。5月6日掲載の局内正面では、室内から見て左に白い鳥、右に立ち姿の人形。外からは左右が逆になり、人形は背中が見える。鳥のくちばしは人形の側を向く
+ plush(B,W,m-.435,1.555,-.26,.325,{turn:Math.PI,stand:true});limb(B,W(m+.63,1.56,-.26),W(m+.63,1.74,-.26),.075,.07,0xf6f6f3,null,{sides:12});ball(B,W(m+.63,1.76,-.26),.075,0xf6f6f3,12);for(const y of [1.8,1.71])limb(B,W(m+.57,1.755,-.29),W(m+.44,y,-.3),.03,.012,red,null,{end:red,sides:8})
  rig(B,W,a,b)
 }
 // テレビ大阪。窓の縁に段々に組んだ木目の箱、白い丸テーブル3台、木脚の白いいす、鉢植え、置物
@@ -75,12 +101,14 @@ export function tvosaka(B,W,[l,r,y,Y],[a,b],plank){
  const w=r-l;for(const [i,[s,S,k]]of [[0,.12,.32],[.12,.3,.17],[.3,.48,.09],[.48,.72,.2],[.72,.86,.07],[.86,1,.26]].entries())step(l+w*s,l+w*S,Y-k,Y+.14,i)
  for(const [i,[s,S,k]]of [[0,.16,.24],[.16,.34,.1],[.66,.8,.13],[.8,1,.3]].entries())step(l+w*s,l+w*S,y-.12,y+k,i+2,.22)
  for(const [i,[h,H,k]]of [[1.76,2.12,.12],[2.12,2.5,.05],[2.5,2.8,.16]].entries()){step(l-.05,l+k,h,H,i+1);step(r-k*.8,r+.05,h+.1,H+.06,i+3)}
- plush(B,W,l+w*.27,y+.1,-.24,.26)
+ // 室内から見て窓の右端の段に立つ人形。採用サイトの写真では顔が室内を向く
+ plush(B,W,l+w*.194,y+.1,-.24,.38,{turn:Math.PI,stand:true})
  for(const [s,d]of [[-.95,-1.75],[.45,-2.5],[1.5,-1.55]]){
   const c=(l+r)/2+s;limb(B,W(c,y0+.7,d),W(c,y0+.73,d),.46,.46,0xf2f1ec,null,{end:0xf2f1ec,sides:32});for(let i=0;i<4;i++)box(B,W,c-.18+i*.09,c-.092+i*.09,y0,y0+.7,d-.18,d+.18,rgb([0xa08a6e,0x8a7458,0xb59d7e,0x94806a][i]))
   chair(B,W,c-.72,d+.12,Math.PI/2,true);if(s<1)chair(B,W,c+.7,d-.2,-Math.PI/2,true)
  }
- plush(B,W,(l+r)/2+.45,y0+.73,-2.5,.24)
+ // 中央の卓の人形。座り姿で、足先は室内から見て右寄り。卓の上の奥行きと回転の角度は写真から決められず、向きだけを合わせた
+ plush(B,W,(l+r)/2+.312,y0+.73,-2.6,.27,{turn:Math.PI*7/6})
  // 鉢植え。白い鉢、曲がった幹、葉
  {const c=b-.55,d=-1.05;limb(B,W(c,y0,d),W(c,y0+.34,d),.14,.18,0xf0efe9,null,{end:0x4a3a2c,sides:16});const t=i=>W(c+.1*Math.sin(i*2.1),y0+.34+i*.42,d+.05*Math.cos(i*3));for(let i=0;i<4;i++)limb(B,t(i),t(i+1),.017-.002*i,.015-.002*i,0x6d5c48,null,{sides:6})
   for(let i=0;i<70;i++){const h=.75+1.3*noise(i*2.3),g=noise(i*3.7)*TAU,R=.08+.3*noise(i*5.3),q=(e,f,k)=>W(c+Math.cos(g)*(R+e)-Math.sin(g)*f,y0+.3+h+k,d+Math.sin(g)*(R+e)+Math.cos(g)*f);both(B,q(-.07,0,0),q(0,-.035,.015),q(.09,0,-.02),q(0,.035,.015),rgb([0x3d6b35,0x4f7f3f,0x2f5a30][i%3],.8+.4*noise(i)))}}

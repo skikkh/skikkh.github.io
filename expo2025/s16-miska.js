@@ -52,13 +52,17 @@ export function installHall({meshes,light,mobile}){
  outside(q,print);q.emit('地上の入口');line(q,print);q.emit('専用列')
  stairs(q,print);q.emit('階段室');waiting(q,print,T);q.emit('待合と昇降機の乗り場')
  shell(q,print);q.emit('店内の壁と天井');fixtures(q,print);q.emit('台と飾り');seats(q,print);q.emit('卓と椅子')
- q.emitGlass('窓と手すりの硝子');cabin(q)
- const {list,dispose,used}=q.finish(light),find=s=>list.filter(m=>m.name.includes(s))
+ q.emitGlass('窓と手すりの硝子');q.emitCups('卓と椅子の硝子の器');q.still(false);cabin(q)
+ const {list,dispose:drop,used}=q.finish(light),find=s=>list.filter(m=>m.name.includes(s))
  // 2階の乗り場の扉は地上と同じ形を使う。
  const upper=find('乗り場の扉').map(m=>{const o=new T.Mesh(m.geometry,m.material);o.name=m.name+' 2階';o.userData={...m.userData};return o})
  const cars=[...find('昇降機のかご')],doorsG=find('乗り場の扉')
  list.push(...upper);meshes.push(...list)
  for(const m of [...cars,...doorsG,...upper])m.frustumCulled=true
+ // 硝子は日を通す。太陽の影の地図を描く間だけ休ませる。
+ const clear=list.filter(m=>m.material.transparent).map(m=>({m,mat:m.material,cutout:new T.MeshBasicMaterial({visible:false})}))
+ light.cutouts?.push(...clear);light.nearChanged?.()
+ function dispose(){for(const c of clear){const i=light.cutouts?.indexOf(c)??-1;if(i>=0)light.cutouts.splice(i,1);c.cutout.dispose()}drop()}
  resetCar()
  const W=lift.door1-lift.door0,[,,ux,uz]=origin
  let seen,time,lastY,lastDoor

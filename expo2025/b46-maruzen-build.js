@@ -1,8 +1,8 @@
 // 東ゲート店（MARUZEN JUNKUDO）の外装、硝子、壁、天井、会計。数値はすべて店の局所座標（m）。
 import {shell} from './daimaru-gate-build.js'
-import {F,L,R,front,back,top,wing,rear,roofAt,glazed,entry,side,panes,step,at,leave,posts,lights,lightY,tills,counter,desks,belts} from './b46-maruzen-plan.js'
+import {F,L,R,front,back,top,wing,rear,roofAt,glazed,entry,side,panes,step,at,leave,posts,lights,lightY,rims,screens,tills,counter,desks,belts} from './b46-maruzen-plan.js'
 import {K} from './b46-maruzen-kit.js'
-const iron=0x26272b,black=0x1a1b1e,larch=0xc4975f,ply=0xb98c57,steel=0x9ea2a5,shellWhite=0xeceded
+const iron=0x26272b,black=0x1a1b1e,larch=0xc0a585,ply=0xb59b7b,steel=0x9ea2a5,shellWhite=0xeceded
 const rnd=i=>{const s=Math.sin(i*127.1+3.7)*43758.5453;return s-Math.floor(s)}
 // 硝子の面と、枠の外側の面。元の外壁の線から外へ取る。
 export const face=front+.09,flank=R+.09
@@ -110,20 +110,22 @@ export function store(k,C,mobile){
   use(K.paint,{glow:.04});box(flank-.36,flank-.30,.05,2.05,-8.82,-8.01,0xe8ebec);card(C.tall,[flank-.296,.12,-8.02],[flank-.296,.12,-8.81],[flank-.296,2.04,-8.81],[flank-.296,2.04,-8.02])
   use(K.paint);card(C.goOut,P(-11.85,1.385,-.012),P(-12.79,1.385,-.012),P(-12.79,1.89,-.012),P(-11.85,1.89,-.012));quad(P(-12.79,1.385,-.02),P(-11.85,1.385,-.02),P(-11.85,1.89,-.02),P(-12.79,1.89,-.02),0xdfe2e1)
   hood((s,y,d)=>[R+d,y,-s],9.15,11.76)
-  use(K.cloth);for(const [m,n]of [[-10.44,-9.52],[-11.45,-10.50]])box(-1.9,-1.3,F,F+.010,m,n,0x6f7173);use(K.mirror);box(flank-.13,flank+.02,F-.01,F+.006,p,q,0x8d8f92)
+  use(K.cloth);for(const [m,n]of [[-10.44,-9.46],[-11.50,-10.50]])box(-1.85,-1.25,F,F+.010,m,n,0xcccbcc);use(K.mirror);box(flank-.13,flank+.02,F-.01,F+.006,p,q,0x8d8f92)
   // 通路に吊る緑の出口表示。東六02 で、この庇の手前に見える。
   use(K.iron);for(const v of [-8.62,-9.28])tube([[.5,2.62,v],[.5,3.56,v]],.006,0x55585b,4);use(K.paint,{glow:.18});for(const [x,l,r]of [[.52,-8.5,-9.4],[.48,-9.4,-8.5]])card(C.exit,[x,2.2,l],[x,2.2,r],[x,2.62,r],[x,2.62,l]);use(K.iron);box(.485,.515,2.19,2.63,-9.41,-8.49,0x2c5a3d)
  }
  function room(){
   use(K.floor);const n=mobile?3:6,z=front+.02
-  for(let i=0;i<n;i++)for(let j=0;j<n;j++){const a=L+(R+.02-L)*i/n,b=L+(R+.02-L)*(i+1)/n,c=back+(z-back)*j/n,d=back+(z-back)*(j+1)/n;quad([a,F,d],[b,F,d],[b,F,c],[a,F,c],0xeeebe4)}
+  for(let i=0;i<n;i++)for(let j=0;j<n;j++){const a=L+(R+.02-L)*i/n,b=L+(R+.02-L)*(i+1)/n,c=back+(z-back)*j/n,d=back+(z-back)*(j+1)/n;quad([a,F,d],[b,F,d],[b,F,c],[a,F,c],0xf3f1ec)}
   // 戸口の敷居まで床をのばす。
   quad([entry[0],F,face+.21],[entry[1],F,face+.21],[entry[1],F,z],[entry[0],F,z],0xbdbbb6);quad([R+.02,F,leave[1]],[flank+.25,F,leave[1]],[flank+.25,F,leave[0]],[R+.02,F,leave[0]],0xbdbbb6)
   // 什器を組み替えるための床の丸い金具。東丸07 で 0.31m おきに見える列だけ。
   use(K.paint);const dot=(u,v)=>{const r=.017,p=Array.from({length:7},(_,i)=>[u+r*Math.cos(i*Math.PI/3),F+.002,v-r*Math.sin(i*Math.PI/3)]);quad(p[0],p[1],p[2],p[3],0x8f8b84,{n:[0,1,0]});quad(p[3],p[4],p[5],p[0],0x8f8b84,{n:[0,1,0]})}
   for(let i=0;i<7;i++){dot(-6.6,4.71-.31*i);dot(-8.36,4.70-.31*i)}for(let i=0;i<8;i++)dot(-6.38+.31*i,4.71)
   // 左と奥の白い仕切り壁。上は波板と、その奥の暗がり。
-  use(K.paint);card(C.wall,[L+.01,F,-4.7],[L+.01,F,back],[L+.01,3.2+F,back],[L+.01,3.2+F,-4.7]);quad([L+.01,F,front],[L+.01,F,-4.7],[L+.01,2.25,-4.7],[L+.01,2.25,front],shellWhite);card(C.wallShop,[L+.01,2.25,7.4],[L+.01,2.25,-4.7],[L+.01,3.22,-4.7],[L+.01,3.22,7.4])
+  // 絵の裏にも同じ白い壁の実体を置く。絵が仕上がる前や、絵を出せない端末でも奥が抜けない。
+  use(K.paint);quad([L,F,front],[L,F,back],[L,3.22,back],[L,3.22,front],shellWhite);quad([L,.92,back],[R,.92,back],[R,3.22,back],[L,3.22,back],shellWhite)
+  card(C.wall,[L+.01,F,-4.7],[L+.01,F,back],[L+.01,3.2+F,back],[L+.01,3.2+F,-4.7]);quad([L+.01,F,front],[L+.01,F,-4.7],[L+.01,2.25,-4.7],[L+.01,2.25,front],shellWhite);card(C.wallShop,[L+.01,2.25,7.4],[L+.01,2.25,-4.7],[L+.01,3.22,-4.7],[L+.01,3.22,7.4])
   quad([L,F,back+.01],[R,F,back+.01],[R,.92,back+.01],[L,.92,back+.01],shellWhite);card(C.till,[L,.92,back+.01],[-1.4,.92,back+.01],[-1.4,3.22,back+.01],[L,3.22,back+.01])
   // 印刷面の届かない端は、同じ白い壁で閉じる。
   quad([-1.4,.92,back+.01],[R,.92,back+.01],[R,3.22,back+.01],[-1.4,3.22,back+.01],shellWhite);quad([L+.01,2.25,front],[L+.01,2.25,7.4],[L+.01,3.22,7.4],[L+.01,3.22,front],shellWhite)
@@ -147,23 +149,25 @@ export function store(k,C,mobile){
   // 筋交いは、角側の3枚と正面の右端。
   beam([-1.27,.14,6.98],[-1.27,3.1,5.14],.10,.17,larch);beam([-1.39,3.1,6.98],[-1.39,.14,5.14],.10,.17,larch);beam([-1.55,.14,7.33],[-3.1,3.1,7.33],.10,.15,larch)
   // 正面左の壁の上の絵。柱で区切った4枚。
-  use(K.paint);for(const [i,a,b]of [[0,-9.13,-11.27],[1,-11.53,-13.67],[2,-13.93,-16.07],[3,-16.33,-19.2]]){box(b,a,2.3,3.36,front-.06,front-.04,0xe9eaea);card(C.art[i],[a,2.32,front-.064],[b,2.32,front-.064],[b,3.34,front-.064],[a,3.34,front-.064])}
+  use(K.paint);for(const [i,a,b]of [[0,-9.13,-11.27],[1,-11.53,-13.67],[2,-13.93,-16.07],[3,-16.33,-19.2]]){box(b,a,2.24,3.36,front-.06,front-.04,0xe9eaea);card(C.art[i],[a,2.32,front-.064],[b,2.32,front-.064],[b,3.34,front-.064],[a,3.34,front-.064])}
   quad([-19.2,F,front-.045],[L,F,front-.045],[L,3.3,front-.045],[-19.2,3.3,front-.045],0x1557b0)
  }
  function ceiling(){
   use(K.deck);quad([L,roofAt(L)-.12,back],[R,roofAt(R)-.12,back],[R,roofAt(R)-.12,front],[L,roofAt(L)-.12,front],0xb7b2a6,{n:[0,-1,0]})
   // 母屋と、左の壁に平行な木のトラス。
-  use(K.wood);for(let v=back+.5;v<front;v+=mobile?2.36:1.18)beam([L,roofAt(L)-.25,v],[R,roofAt(R)-.25,v],.07,.22,0xb98048)
+  use(K.wood);for(let v=back+.5;v<front;v+=mobile?2.36:1.18)beam([L,roofAt(L)-.25,v],[R,roofAt(R)-.25,v],.07,.22,0xb89e86)
   const tops=[-3.5,-5.9,-8.3,-10.7,-13.1,-15.5,-17.9]
   for(const [i,u]of tops.entries()){
-   const h=roofAt(u)-.50;beam([u,h,back],[u,h,front],.14,.24,0xb87f47);beam([u,4.72,back],[u,4.72,front],.14,.22,0xb87f47)
-   const g=mobile?4.72:2.36;for(let v=back+.35,j=0;v+g<front+.3;v+=g,j++)beam([u,j%2?h:4.78,v],[u,j%2?4.78:h,Math.min(front,v+g)],.11,.15,0xad7740)
+   const h=roofAt(u)-.50;beam([u,h,back],[u,h,front],.14,.24,0xb79d85);beam([u,4.72,back],[u,4.72,front],.14,.22,0xb79d85)
+   const g=mobile?4.72:2.36;for(let v=back+.35,j=0;v+g<front+.3;v+=g,j++)beam([u,j%2?h:4.78,v],[u,j%2?4.78:h,Math.min(front,v+g)],.11,.15,0xad957e)
    use(K.iron);for(let v=back+.35+(i%2?2.36:0);v<front;v+=4.72)box(u-.085,u+.085,4.58,4.88,v-.18,v+.18,black);use(K.wood)
   }
   // 灰色の吊り格子、直管、白い投光器。
   use(K.mirror,{gloss:.1});for(let u=-19.2;u<-2;u+=2.45)tube([[u,3.66,back+.3],[u,3.66,front-.3]],.021,steel,mobile?4:6)
   for(const v of lights){tube([[L+.3,3.60,v],[R-.6,3.60,v]],.018,steel,mobile?4:6);if(!mobile)for(let u=-18;u<-2;u+=4.9)tube([[u,3.66,v],[u,roofAt(u)-.4,v]],.007,steel,3)}
-  const lit=(a,b,c,d)=>{use(K.paint);box(a,b,lightY+.03,lightY+.075,c,d,0xdcdedd);use(K.glow,{glow:.98});box(a+.004,b-.004,lightY,lightY+.03,c+.004,d-.004,0xfdfbf4)}
+  const lit=(a,b,c,d,y=lightY)=>{use(K.paint);box(a,b,y+.03,y+.075,c,d,0xdcdedd);use(K.glow,{glow:.98});box(a+.004,b-.004,y,y+.03,c+.004,d-.004,0xfdfbf4)}
+  // 仕切り壁の上の縁に沿う直管と、それを吊る管。
+  for(const r of rims)lit(...r);use(K.mirror,{gloss:.1});tube([[L+.03,3.66,back+.1],[L+.03,3.66,front-.3]],.021,steel,mobile?4:6)
   for(const v of lights)lit(-19.8,-2.3,v-.035,v+.035);lit(-1.94,-1.87,-14.4,6.9)
   let i=0;for(const v of lights)for(let u=-18.6;u<-2.6;u+=mobile?4.9:2.45,i++){const t=rnd(i)*6.28,x=.09*Math.cos(t),z=.09*Math.sin(t),w=v+1.1;use(K.paint);tube([[u,3.66,w],[u,3.56,w],[u+x,3.45,w+z]],[.02,.036,.045],0xe6e7e7,6);use(K.glow,{glow:.9});lathe(u+x*1.05,3.444,w+z*1.05,[[0,0],[.036,.001]],0xfff6e4,6)}
   // 銀の管、天井吊りの空調機。空調機の台数と位置は写真に写る範囲からの推定。
@@ -176,19 +180,18 @@ export function store(k,C,mobile){
   const [a,b]=counter,r=-2.58,h=.95
   use(K.paint,{gloss:.10});box(L,r,F,h-.03,b-.05,b-.02,0xe9eaeb);box(L,r,h-.03,h,a,b,0xf2f3f3);box(r-.03,r,F,h-.03,a+.04,b-.02,0xe4e6e7);use(K.paint);box(L,r,.30,.32,a+.1,b-.05,0xd6d8d9)
   tills.forEach((u,i)=>{
-   const [p,q,c,d]=desks[i];use(K.paint,{gloss:.06});box(p+.015,q-.015,F,.66,c,d-.02,0x1a57ae);use(K.paint,{gloss:.14});box(p-.01,q+.01,.66,.69,c,d,0xf1f2f2)
+   const [p,q,c,d]=desks[i];use(K.paint,{gloss:.06});box(p+.015,q-.015,F,.66,c,d-.02,0x1a51a4);use(K.paint,{gloss:.14});box(p-.01,q+.01,.66,.69,c,d,0xf1f2f2)
    // 台の間の支え、登録機、客側へ向く画面、白い仕切り。
-   use(K.paint);box(u+.51,u+.53,F,h-.03,a+.06,b-.05,0xdcdee0);box(u+.40,u+.42,h,h+.34,a+.06,b-.10,0xeceeef);box(u-.46,u+.02,h,h+.13,a+.10,a+.42,0xf0f1f1)
-   use(K.iron);within(u-.22,h+.13,a+.24,0,()=>{box(-.12,.12,0,.02,-.09,.09,black);beam([0,.02,0],[0,.13,-.03],.05,.05,black);quad([-.17,.09,.08],[.17,.09,.08],[.17,.30,-.05],[-.17,.30,-.05],0x1e2023);quad([.17,.09,.065],[-.17,.09,.065],[-.17,.30,-.065],[.17,.30,-.065],0x2b2e32)})
+   use(K.paint);box(u+.51,u+.53,F,h-.03,a+.06,b-.05,0xdcdee0);box(u+.40,u+.42,h,h+.34,a+.06,b-.10,0xeceeef);use(K.iron,{gloss:.2});box(u-.46,u+.02,h,h+.13,a+.10,a+.42,0x26282b);use(K.iron);within(u-.22,h+.13,a+.24,0,()=>{box(-.12,.12,0,.02,-.09,.09,black);beam([0,.02,0],[0,.13,-.03],.05,.05,black);quad([-.17,.09,.08],[.17,.09,.08],[.17,.30,-.05],[-.17,.30,-.05],0x1e2023);quad([.17,.09,.065],[-.17,.09,.065],[-.17,.30,-.065],[.17,.30,-.065],0x2b2e32)})
    box(u+.12,u+.30,h,h+.15,a+.12,a+.34,0x2a2c30);use(K.paint);card(C.number[14-i],[u-.17,h+.02,b-.12],[u+.17,h+.02,b-.12],[u+.17,h+.29,b-.12],[u-.17,h+.29,b-.12]);quad([u+.17,h+.02,b-.125],[u-.17,h+.02,b-.125],[u-.17,h+.29,b-.125],[u+.17,h+.29,b-.125],0xe3e5e6)
    // 職員の丸い腰掛け。大日本印刷09。
-   const seat=[0x7d8b45,0x6f7377,0x4f8f87][i%3],z=a-.38;use(K.cloth);lathe(u-.1,.60,z,[[.02,0],[.15,.01],[.17,.05],[.15,.10],[0,.11]],seat,mobile?8:12);use(K.paint);lathe(u-.1,F,z,[[0,.0],[.17,.0],[.16,.03],[.045,.06],[.04,.58]],0x595d61,mobile?7:10)
+   const seat=[0x7d8b45,0x7fa9b8,0x6f7377][i%3],z=a-.38;use(K.cloth);lathe(u-.1,.60,z,[[.02,0],[.15,.01],[.17,.05],[.15,.10],[0,.11]],seat,mobile?8:12);use(K.paint);lathe(u-.1,F,z,[[0,.0],[.17,.0],[.16,.03],[.045,.06],[.04,.58]],0x595d61,mobile?7:10)
   })
   // 右端の小机と白い箱。
   use(K.paint);box(-2.3,-1.55,.70,.73,-15.0,-14.5,0xeeefef);for(const u of [-2.27,-1.58])for(const v of [-14.97,-14.53])beam([u,F,v],[u,.70,v],.03,.03,0xd5d7d8);use(K.iron);box(-2.15,-1.85,.73,1.0,-14.9,-14.7,0x2a2c30);use(K.paint);box(-1.47,-1.13,F,.57,-13.3,-13.0,0xeceded)
   // 壁の看板とモニター。
   use(K.paint);box(-12.34,-9.66,2.15,2.98,back+.02,back+.05,0xf0f1f1);card(C.store,[-12.32,2.17,back+.054],[-9.68,2.17,back+.054],[-9.68,2.96,back+.054],[-12.32,2.96,back+.054])
-  use(K.iron,{gloss:.4});for(const [p,q]of [[-8.43,-6.42],[-6.37,-4.96],[-14.6,-13.5]])box(p,q,2.12,2.84,back+.03,back+.10,0x17181a)
+  use(K.iron,{gloss:.4});for(const [p,q,y,h]of screens)box(p,q,y,h,back+.03,back+.098,0x17181a);use(K.screen);for(const [p,q,y,h]of screens)quad([p+.012,y+.012,back+.101],[q-.012,y+.012,back+.101],[q-.012,h-.012,back+.101],[p+.012,h-.012,back+.101],0x0c0d0f)
  }
  // 帯の張られた支柱と、会計へ回る人へ向く赤い札。
  function ropes(){
