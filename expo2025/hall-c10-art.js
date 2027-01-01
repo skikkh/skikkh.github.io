@@ -1,5 +1,7 @@
 // C10 モナコ館の掲示・画面・壁画の図版。会期中の映像と写真で読めた文だけを文字で描き直す。
 // 読めない行は文字を作らず、行の位置を示す細い線にする。上映と壁画は独自の線画で、原画や実写は使わない。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 
 const SANS='"Avenir Next","Montserrat","Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
@@ -49,11 +51,7 @@ function kit(g){
   return y
  }
  // 判読できない文の行の位置。
- function rows(x,y,widths,lead,color,weight=1.4){
-  g.strokeStyle=color;g.lineWidth=weight
-  for(const w of widths){g.beginPath();g.moveTo(x,y);g.lineTo(x+w,y);g.stroke();y+=lead}
-  return y
- }
+ function rows(x,y,widths,lead,color,weight=1.4){g.strokeStyle=color;g.lineWidth=weight;return y+lead*widths.length/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  const fill=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
  const ring=(x,y,r,c,w=1.5,a=0,b=2*pi)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.arc(x,y,r,a,b);g.stroke()}
  const dot=(x,y,r,c)=>{g.fillStyle=c;g.beginPath();g.arc(x,y,r,0,2*pi);g.fill()}
@@ -160,8 +158,7 @@ function signs(g){
   g.globalAlpha=1
   const cols=[[140,52],[94,96],[53,166]]
   if(v.j)v.j.forEach((s,c)=>{const [x,y]=cols[c];[...s].forEach((q,n)=>{const z=y+n*(s.length>6?20:22.5);k.type(q,x+1,z+1.3,20,'rgba(62,59,52,.75)',400,'center',BRUSH);k.type(q,x,z,20,'#f4f1e8',400,'center',BRUSH)})})
-  // 未判読の句は、刻字の位置だけを細い縦の溝で残す。
-  else cols.forEach(([x,y],c)=>k.line([[x,y-12],[x,y+[78,112,82][c]]],'rgba(238,234,222,.42)',1.3))
+  // 未判読の句は描かない（未確認）。
   if(v.e)v.e.forEach((s,q)=>k.type(s,26,284+q*12.5,9.6,'#f1eee5',500))
   else k.rows(26,281,[62,70,56],12.5,'rgba(241,238,229,.7)',1.2)
   k.rows(110,331,[62],12,'rgba(241,238,229,.7)',1.2)
@@ -487,7 +484,7 @@ export function gallery(mobile){
   t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.anisotropy=mobile?4:8
   t.premultiplyAlpha=clear
   if(repeat)t.wrapS=t.wrapT=T.RepeatWrapping
-  return {t,draw(){const g=canvas.getContext('2d');g.save();g.scale(ratio,ratio);draw(g);g.restore();t.needsUpdate=true}}
+  return {t,draw(){const g=pen(canvas.getContext('2d'),inkLetters);g.save();g.scale(ratio,ratio);draw(g);g.restore();t.needsUpdate=true}}
  }
  const all=[make(2048,2048,signs),make(2048,2048,boards),make(2048,1024,glass,{clear:true}),make(2048,2048,fresco,{repeat:true})]
  const queue=all.slice()

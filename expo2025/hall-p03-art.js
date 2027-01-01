@@ -1,5 +1,7 @@
 // P03 館内の版面。会期中の写真で読めた文字と図柄を描き起こす。写真そのものは使わない。
 // 読めない本文は行を作らず、対象名と色面だけに留める。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {nations,windows,rooms,ovals,splits,islands,corners,smooth,stage} from './hall-p03-plan.js'
 
@@ -146,6 +148,25 @@ slot('h_kenya',768,230,(c,w,h)=>{rect(c,0,0,w,h,'#f0ede6');const x=150,y=74;for(
 slot('m_suriname',640,512,(c,w,h)=>{shade(c,0,0,w,h,['#1f3f86','#5d7fb7','#b0a9b8']);const r=random(6);for(let i=0;i<16;i++)oval(c,r()*w,60+r()*160,60,13,'rgba(255,255,255,.28)');for(const x of [70,110,150,490,530,570])rect(c,x,150,20,330,'#c98f45');for(let k=0;k<3;k++)rect(c,40,140+k*26,560,17,k%2?'#d39f56':'#b97d38');for(let i=0;i<9;i++)path(c,[[230+i*22,170],[205+i*28,66],[218+i*28,66],[243+i*22,170]],'#cf984e');for(const [x,y,k] of [[196,52,1],[256,74,.9],[440,48,1.1]]){const p=(u,v)=>[x+u*k,y+v*k];path(c,[p(-4,0),p(-26,-6),p(-42,2),p(-50,-4)],null,'#e8745a',4,true);path(c,[p(-50,-4),p(-58,2),p(-52,1)],'#241a18');path(c,[p(-8,-2),p(8,-9),p(34,-4),p(12,8)],'#e8745a');path(c,[p(2,-6),p(14,-36),p(40,-44),p(24,-6)],'#d9563f');path(c,[p(14,-36),p(40,-44),p(32,-30)],'#2a1c1a');path(c,[p(32,-2),p(62,2)],null,'#d9563f',3,true)}c.save();c.translate(0,h*.6);foliage(c,w,h*.4,170,8);c.restore()})
 slot('m_malawi',512,512,(c,w,h)=>{const n=8,s=w/n,r=random(21),f=['#17171a','#b5202c','#1d6b3c','#efe9dc'];for(let i=0;i<n;i++)for(let j=0;j<n;j++){const x=i*s,y=j*s,a=Math.floor(r()*4),b=(a+1+Math.floor(r()*3))%4,k=Math.floor(r()*4);rect(c,x,y,s,s,f[a]);c.save();c.beginPath();c.rect(x,y,s,s);c.clip();if(k===0)disc(c,x,y,s,f[b]);else if(k===1){disc(c,x+s/2,y+s/2,s*.42,f[b]);disc(c,x+s/2,y+s/2,s*.2,f[a])}else if(k===2)path(c,[[x,y],[x+s,y],[x+s,y+s]],f[b]);else{disc(c,x+s,y+s,s,f[b]);disc(c,x+s,y+s,s*.5,f[a])}c.restore()}})
 slot('h_trinidad',512,160,(c,w,h)=>{rect(c,0,0,w,h,'#eceae4');text(c,'Trinidad and Tobago',w/2,40,37,'#17181a',{w:'900',max:440});text(c,'The Energy of the Caribbean',w/2,80,37,'#17181a',{w:'900',max:480});text(c,'トリニダード・トバゴ カリブ海のエネルギーの源',w/2,120,21,'#17181a',{max:470})})
+// 国の標語の幕。文面は会期中の館内写真で読めた物だけを入れる。読めない欧文の行は空けてある。
+const motto=(rows)=>(c,w,h)=>{
+ rect(c,0,0,w,h,'#f1eee6');const teal='#12a5a5',blue='#1d62ad',lime='#8fc31f',ink='#1c8f8a'
+ const blob=(f,m,q)=>{c.beginPath();c.moveTo(...m);for(const a of q)c.bezierCurveTo(...a);c.closePath();c.fillStyle=f;c.fill()}
+ blob(teal,[0,0],[[w*.3,0,w*.7,0,w,0],[w,h*.03,w,h*.05,w*.94,h*.05],[w*.84,h*.055,w*.8,h*.075,w*.66,h*.075],[w*.45,h*.07,w*.45,h*.015,w*.33,h*.02],[w*.16,h*.03,w*.36,h*.15,0,h*.16]])
+ blob(lime,[w*.1,h*.03],[[w*.14,h*.005,w*.36,h*.005,w*.38,h*.025],[w*.27,h*.03,w*.3,h*.07,w*.22,h*.11],[w*.24,h*.07,w*.08,h*.06,w*.1,h*.03]])
+ blob(blue,[w*.55,0],[[w*.62,h*.035,w*.8,h*.04,w,h*.035],[w,h*.02,w,h*.01,w,0]])
+ blob(blue,[w,h*.13],[[w*.7,h*.15,w*.62,h*.21,w,h*.235],[w,h*.21,w,h*.16,w,h*.13]])
+ blob(blue,[0,h*.86],[[w*.4,h*.84,w*.02,h*.92,w*.32,h*.92],[w*.72,h*.925,w*.35,h*.955,w*.55,h*.965],[w*.75,h*.975,w*.85,h*.93,w,h*.94],[w,h*.96,w,h*.98,w,h],[w*.6,h,w*.3,h,0,h]])
+ blob(lime,[w*.55,h*.965],[[w*.64,h*.92,w*.82,h*.9,w,h*.895],[w,h*.91,w,h*.93,w,h*.94],[w*.86,h*.93,w*.76,h*.975,w*.55,h*.965]])
+ for(const [t,x,y,z,dark,max] of rows)text(c,t,x<.5?w*.06:w*.94,h*y,z,dark?'#4a4540':ink,{a:x<.5?'left':'right',w:dark?'500':'600',max})
+}
+slot('v_png',300,990,motto([['人々に',0,.222,29],['活力を与え、',0,.262,29],['世界に',0,.302,29],['活力を与える',0,.342,29],['Empowering people,',0,.377,22,0,262],['empowering the world',0,.402,22,0,266],['パプアニューギニア',0,.433,15,1],['Papua New Guinea',0,.454,14,1],
+ ['グレナダの精神',1,.508,31],['責任を負い、',1,.55,31],['変化を促進する',1,.592,31],['The Grenadian Spirit',1,.632,20],['Taking Responsibility and',1,.656,20,0,262],['Inspiring Change',1,.68,20],['グレナダ',1,.71,15,1],['Grenada',1,.731,14,1]]))
+slot('v_palau',300,990,motto([['尾根から',1,.355,54],['岩礁まで',1,.42,54],['Ridge to Reef',1,.47,31],['パラオ',1,.503,16,1],['Palau',1,.522,15,1],['ギニアビサウ人の',1,.605,31],['未来社会の実験場',1,.645,31],['LIVING LABORATORY',1,.678,18],['ギニアビサウ',1,.735,17,1],['Guinea Bissau',1,.755,16,1]]))
+// トンガの角の衝立。鯨の写真は描かず、海の色と題字だけ。
+slot('m_tongasea',768,620,(c,w,h)=>{shade(c,0,0,w,h,['#3d6fc0','#1b2f86','#141d62']);text(c,'KINGDOM OF',w*.41,h*.44,30,'#eef1f8',{font:'serif',w:'600',max:200});text(c,'TONGA',w*.53,h*.525,92,'#eef1f8',{font:'serif',w:'700',max:400})
+ path(c,[[w*.62,h*.45],[w*.605,h*.39],[w*.635,h*.41],[w*.65,h*.365],[w*.665,h*.41],[w*.695,h*.39],[w*.68,h*.45]],'#eef1f8')
+ text(c,'××× THE TRUE SOUTH PACIFIC ×××',w*.53,h*.61,22,'#eef1f8',{w:'600',max:390})})
 slot('h_ghana',640,150,(c,w,h)=>{rect(c,0,0,w,h,'#c9c6bf');c.strokeStyle='#8f8d88';c.lineWidth=3;c.strokeRect(w/2-140,8,280,50);text(c,'GHANA',w/2,35,34,'#4a4a48',{font:'serif',w:'400'});rect(c,0,72,w,5,'#a9a7a1');text(c,'FREEDOM AND JUSTICE',w/2,108,37,'#4b4b49',{font:'serif',w:'400',max:560});rect(c,0,140,w,5,'#a9a7a1')})
 slot('h_burundi',512,150,(c,w,h)=>{rect(c,0,0,w,h,'#8f958f');text(c,'ようこそブルンジへ',w/2,54,31,'#3a3d3e',{w:'700'});text(c,'Welcome to BURUNDI',w/2,94,34,'#3a3d3e',{w:'700',max:330})})
 slot('h_solomon',640,120,(c,w,h)=>{const r=random(5);for(let y=0;y<h;y+=9)for(let x=-40*r();x<w;){const l=24+80*r();rect(c,x,y,l,8.4,['#16233f','#24406b','#1a3055','#32547f','#101a30'][Math.floor(r()*5)]);x+=l+1}text(c,'Welcome to the Happy Isles,',w/2,40,37,'#d8bd84',{max:560});text(c,'the Solomon Islands',w/2,84,37,'#d8bd84',{max:430})})
@@ -350,7 +371,7 @@ export function artwork(renderer,mobile){
  const {slots,size,k}=pack(),scale=mobile?.5:1,canvases=[]
  for(let i=0;i<3;i++){
   const el=document.createElement('canvas');el.width=el.height=size*scale
-  const c=el.getContext('2d',{alpha:false})
+  const c=pen(el.getContext('2d',{alpha:false}),letters)
   if(!c)throw Error('P03 の版面を作れません')
   c.fillStyle='#8a8a88';c.fillRect(0,0,el.width,el.height)
   for(const n in slots){

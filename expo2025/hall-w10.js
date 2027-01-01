@@ -459,12 +459,18 @@ function arcade(m){
       for(const s of [-1,1])side.slice(1,-1).forEach((p,i)=>{const q=side[i+2],a=s>0?H-.028:-H,b=a+.028;m.quad(at(a,p[1],p[0]),at(b,p[1],p[0]),at(b,q[1],q[0]),at(a,q[1],q[0]),0x5a3623,WOOD)})
       const b=H-.03
       panel([.66,.03],[.66,.62],b,0x18191d,GLOSS)
-      panel([.665,.20],[.665,.60],b*.94,c.kind==='interstice'?0xe5c6a4:c.kind==='final'?0x5b87b6:0x7c4d2f,PAINT,c.kind==='liminal'?'bubbles':null)
+      panel([.665,.20],[.665,.60],b*.94,c.kind==='interstice'?0xe5c6a4:c.kind==='final'?0x5b87b6:0x7c4d2f,c.kind==='liminal'?PRINT:PAINT,c.kind==='liminal'?'bubbles':null)
       panel([.67,.64],[.83,.85],b,0x1b1c20,GLOSS);panel([.84,.87],[.52,1.045],b,0x22242a,GLOSS)
       panel([.50,1.07],[.40,1.42],b,0x08090c,GLOSS)
       panel([.492,1.115],[.415,1.395],b*.72,0xffffff,SCREEN,{final:'planet',interstice:'lanes',liminal:'order'}[c.kind])
       panel([.42,1.44],[.77,1.70],b,0x15161a,GLOSS);panel([.785,1.71],[.785,1.885],b,0xffffff,SCREEN,c.kind)
       m.quad(at(-H,1.9,.80),at(H,1.9,.80),at(H,1.9,.05),at(-H,1.9,.05),0x4c2e1e,WOOD)
+      if(c.kind==='liminal'){
+        // 左の側板の吹き出し「MAYBE THE BUTTON WAS YOU」と、画面へ続く三つの丸。
+        const l=-H-.004,dot=(z,y,a,b,e)=>{for(let i=0;i<28;i++){const q=t=>at(e,y+sin(t*tau/28)*b,z+cos(t*tau/28)*a);m.quad(at(e,y,z),q(i),q(i+1),q(i+1),0xeceae6,PAINT)}}
+        for(const [z,y,a,b] of [[.27,1.36,.105,.085],[.36,1.245,.018,.015],[.385,1.205,.012,.010],[.405,1.175,.008,.007]]){for(let i=0;i<28;i++){const q=(t,k)=>at(l+.001,y+sin(t*tau/28)*(b+k),z+cos(t*tau/28)*(a+k));m.quad(at(l+.001,y,z),q(i,.004),q(i+1,.004),q(i+1,.004),0x28231f,PAINT)}dot(z,y,a,b,l)}
+        m.sign(at(l-.001,1.31,.198),at(l-.001,1.31,.342),at(l-.001,1.41,.342),at(l-.001,1.41,.198),'maybe')
+      }
       // 操作棒とボタン
       const j=at(-.16,.965,.72);m.rod(j,at(-.16,1.07,.735),.008,0xb9bcc2,GLOSS,.008,8);m.rod(at(-.16,1.055,.735),at(-.16,1.10,.74),.021,c.kind==='final'?0x3a86d8:0xd7392f,GLOSS,.017,12,true)
       for(const [a,z] of [[.04,.72],[.12,.69],[.20,.66]])m.rod(at(a,.985-(z-.66)*.38,z),at(a,1.003-(z-.66)*.38,z),.017,0xd8d9da,GLOSS,.015,12,true)
@@ -506,6 +512,13 @@ function arcade(m){
   m.quad([a,floorY+.865,b],[c,floorY+.865,d],[c,floorY+.915,d],[a,floorY+.915,b],0x2f9c5c,CARPET)
 }
 function stands(m){
+  // 撮影の案内。仕切りの柱に載る緑の札と、黒い板。場所は来場者写真1枚からの推定。
+  {
+    const [u,v]=[-1.38,3.92],y=floorY
+    m.rod([u,y,v],[u,y+.014,v],.16,0x8a8e94,GLOSS,.15,26,true);m.rod([u,y,v],[u,y+.93,v],.024,0xb9bcc0,GLOSS,.024,14,true);m.rod([u,y+.84,v],[u,y+.95,v],.031,0x26282c,GLOSS,.031,14,true)
+    m.box([u,y+1.155,v],.27,.37,.03,0x5d655f,GLOSS,0);m.sign([u-.112,y+.99,v+.017],[u+.112,y+.99,v+.017],[u+.112,y+1.32,v+.017],[u-.112,y+1.32,v+.017],'photo')
+    const [a,b]=[-1.74,4.45];m.rod([a,y,b],[a,y+.02,b],.13,ink,GLOSS,.12,24,true);m.rod([a,y,b],[a,y+.95,b],.011,ink,GLOSS,.011,8);m.box([a,y+1.12,b],.36,.42,.012,0x211d1c,GLOSS,0);m.sign([a-.17,y+.92,b+.008],[a+.17,y+.92,b+.008],[a+.17,y+1.32,b+.008],[a-.17,y+1.32,b+.008],'spot')
+  }
   // 作品札。白い面の文言は動画では読めないため、行の配置だけを残す。
   for(const [u,v,yaw,y] of [[.61,-.81,.75,1.18],[2.16,-3.30,-.18,1.17]]){
     m.rod([u,floorY,v],[u,floorY+.03,v],.13,ink,GLOSS,.12,24,true);m.rod([u,floorY,v],[u,floorY+y,v],.011,ink,GLOSS,.011,8)

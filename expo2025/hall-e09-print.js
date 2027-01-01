@@ -1,4 +1,6 @@
 // E09 館内の版面。公式写真と来場者写真で読めた文だけを組み直し、読めない行は濃淡の線に留める。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const serif='"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif',latin='"Bodoni 72","Playfair Display",Georgia,"Times New Roman",serif'
 const sans='"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
@@ -12,12 +14,12 @@ export const cells={
 export function prints(){
  if(typeof document==='undefined')return null
  const cv=document.createElement('canvas');cv.width=cv.height=2048
- const g=cv.getContext('2d');if(!g)return null
+ const g=pen(cv.getContext('2d'),letters);if(!g)return null
  g.fillStyle='#000';g.fillRect(0,0,2048,2048);g.textBaseline='alphabetic'
  const sheet=(k,color)=>{const [x,y,w,h]=cells[k];g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x,y);g.fillStyle=color;g.fillRect(0,0,w,h);g.fillStyle='#2b2c33';return [w,h]}
  const line=(t,x,y,size,family,o={})=>{g.font=`${o.weight||400} ${size}px ${family}`;g.textAlign=o.align||'left';g.fillText(t,x,y,o.wide)}
  // 判読できない本文は、文字を作らず行の長さと濃さだけを残す。
- const rows=(x,y,w,n,step,ink='#8b8c92')=>{g.fillStyle=ink;for(let i=0;i<n;i++)g.fillRect(x,y+i*step,w*(i===n-1?.56:.9+.1*((i*7)%3)/2),1.6);g.fillStyle='#2b2c33'}
+ const rows=(x,y,w,n,step,ink='#8b8c92')=>{g.fillStyle='#2b2c33'/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  sheet('bandEn','#f3f1ec')
  line('By 2050, climate change may push up to 158 million more women and girls into extreme poverty ($2.15 per day).',60,62,42,latin,{wide:1930});g.restore()
  sheet('bandJp','#f3f1ec')

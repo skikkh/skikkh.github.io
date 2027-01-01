@@ -1,6 +1,8 @@
 // P16 ミャクミャクハウスの壁面印刷。会期中の来場者写真で読めた文字・枠・地色だけを描き直す。
 // キャラクターの図像、写真、まんがは描かない。該当する枠は無地か、実写の範囲ごとの中央値の色だけにする。
 // 座標は各面の左下を原点にしたメートル。左右は館内から見た向き。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 const SANS='"Hiragino Sans","Noto Sans JP","Noto Sans",sans-serif'
 const ROUND='"Hiragino Maru Gothic ProN","Hiragino Sans","Noto Sans JP",sans-serif'
 const LATIN='Montserrat,"Avenir Next","Helvetica Neue",Arial,sans-serif'
@@ -30,7 +32,7 @@ export function placeUV(name,x,y){
 }
 export function drawPrint(canvas,scale){
  canvas.width=Math.round(extent[0]*scale);canvas.height=Math.round(extent[1]*scale)
- const c=canvas.getContext('2d')
+ const c=pen(canvas.getContext('2d'),letters)
  c.fillStyle='#ececea';c.fillRect(0,0,canvas.width,canvas.height)
  let ox=0,oy=0,sx=1,sy=1,top=1
  const X=x=>ox+x*sx,Y=y=>oy+(top-y)*sy
@@ -120,7 +122,7 @@ export function drawPrint(canvas,scale){
   text('©Expo 2025',...at(44,1003),7.5/424,{w:42*S,f:LATIN})
  })
 
- // 物語の壁。11組の見開きは枠・見出し・行の配置まで。本文は判読できる解像度の資料がなく行だけを置く。
+ // 物語の壁。11組の見開きは枠・見出し・行の配置まで。本文は判読できる解像度の資料がないため描かない（未確認）。books の最後の [和文,英文] は、写真で見えた行数の控え。
  on('story','#e8e8e6',()=>{
   const x=p=>.88+p/540,y=p=>2.4-p/540
   curve(RED,[0,2.4],[.87,2.4],[.62,2.2,.35,1.98,0,2.02])
@@ -153,15 +155,6 @@ export function drawPrint(canvas,scale){
    const w=W/2-m,h=H-2*m
    head.forEach((s,j)=>text(s,L+m+w*u,T-m-h*v-j*.03,.0195,{k:ink,b:600,f:ROUND}))
    rect(L+m+w*u-.05,T-m-h*v-head.length*.03+.008,.1,.003,ink)
-   const random=seeded(83+i*17);let at=T-m-.026
-   count.forEach((n,language)=>{
-    for(let j=0;j<n;j++){
-     const pitch=language?.0092:.0118,width=(.42+.5*random())*(w-.06)
-     rect(L+W/2+.03,at,width,language?.0034:.0052,language?'#a3a3a6':'#85858a')
-     at-=pitch+(j%3===2&&!language?.0045:0)
-    }
-    at-=.012
-   })
    text(String(i+1),L+W/2,T-H-.021,.017,{f:LATIN})
   })
  })
@@ -234,7 +227,7 @@ export function drawPrint(canvas,scale){
   rect(1.02,1.284,.37,.271,'#eeeeec');rect(1.036,1.3,.338,.235,'#1b3c87');rect(1.05,1.312,.31,.196,'#edeeee')
   ;[['Ｘ(旧Twitter)アカウントお持ちのお客様限定‼',1.475,.0165,.24],['各ストアで毎日200名様に',1.45,.021,.18],['「ミャクミャクアニメ」',1.422,.028,.225],['オリジナルピンバッジが当たる！',1.395,.021,.2]]
    .forEach(([s,h,e,w])=>text(s,1.205,h,e,{w,k:'#24418f',b:800}))
-  for(let i=0;i<4;i++)rect(1.13,1.366-i*.012,.17,.004,'#76798a')
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  })
 
  // 帯の右側の街並みの影絵。中央に立つ図像と、その足で隠れた部分は空ける。
@@ -333,14 +326,7 @@ export function drawPrint(canvas,scale){
   c.strokeStyle=inks[0];c.lineWidth=.005*sx;c.beginPath();c.moveTo(X(1.75),Y(1.045))
   for(const q of heart.slice(1))c.bezierCurveTo(X(q[0]),Y(q[1]),X(q[2]),Y(q[3]),X(q[4]),Y(q[5]))
   c.stroke()
-  // 遠くて読めない小さな書き込み。行の長さと色の混じり方だけ。
-  const random=seeded(730)
-  for(let i=0;i<58;i++){
-   const u=i<40?.82+.42*random():.08+.55*random(),v=i<40?.5+1.72*random():1.42+.62*random(),w=.05+.075*random(),k=inks[random()*3|0]
-   c.strokeStyle=k;c.lineWidth=.0028*sx;c.globalAlpha=.62;c.beginPath()
-   for(let j=0;j<=12;j++){const x=u+w*j/12,y=v+.01*(random()-.5)+.05*(x-u);j?c.lineTo(X(x),Y(y)):c.moveTo(X(x),Y(y))}
-   c.stroke();c.globalAlpha=1
-  }
+  // 遠くて読めない小さな書き込みは描かない（未確認）。
  })
  // 壁の上端に重なる円い札。中央の一行だけ読める。
  on('badge','#c32029',()=>{

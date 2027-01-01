@@ -1,6 +1,6 @@
 import * as T from './lib/three.module.min.js'
 import {ORIGIN,TURN,LEVEL,ROOM,DOOR,floorAt,toLocal} from './hall-x04-plan.js'
-import {aisles,lobbies,roomLeaves} from './hall-x04-parts.js'
+import {aisles,lobbies,fittings,roomLeaves} from './hall-x04-parts.js'
 import {roomMaterials,roomShell,panes,slabShape,cubeShape,PANES} from './hall-x04-room.js'
 import {armShape,armPose,housings} from './hall-x04-arm.js'
 import {paintMaterials,bands} from './hall-x04-paint.js'
@@ -15,13 +15,13 @@ export function installHall({meshes,light,renderer,mobile}){
   const slab=new T.Matrix4(),slabPose=new T.Vector4(1,0,0,0)
   const shared={
     captureFloor:value('captureFloor',-100),night:value('night',0),after:value('after',0),dusk:value('dusk',0),
-    floorMap:{value:show.textures.floor},ceilMap:{value:show.textures.ceil},sideMap:{value:show.textures.side},slabMap:{value:show.textures.slab},printMap:{value:paper.map},
+    floorMap:{value:show.textures.floor},ceilMap:{value:show.textures.ceil},sideMap:{value:show.textures.side},slabMap:{value:show.textures.slab},
     slabPose:{value:slabPose},cubeAt:{value:arm.at},cubeTurn:{value:arm.turn},arm:{value:arm.arm},links:{value:arm.links},
     // 床・天井・モノリス・回廊のLEDの明るさ。床はハーフミラーを通る分だけ暗い。
     power:{value:new T.Vector4(.50,2.,1.7,1.25)},porch:{value:1},place:{value:new T.Matrix4()}
   }
-  const {opaque,glass,echo}=roomMaterials(shared,mobile),{still,print,led,machine}=paintMaterials(shared)
-  const body=aisles();lobbies(body);roomLeaves(body.b)
+  const {opaque,glass,echo}=roomMaterials(shared,mobile),{still,led,machine}=paintMaterials(shared)
+  const body=aisles();lobbies(body);fittings(body);roomLeaves(body.b)
   const [north,east]=panes(),fixed=shared.place.value,shell=opaque(fixed)
   const made=[]
   function add(geometry,material,name,order=0){
@@ -34,7 +34,8 @@ export function installHall({meshes,light,renderer,mobile}){
     return m
   }
   add(body.b.geometry(),still,'回廊と階段・扉')
-  add(paper.geometry,print,'館内の掲示')
+  // 掲示は面ごとに画像を持ち、近さで描き直す。
+  paper.pages.forEach((p,i)=>p.watch(add(p.geometry,paintMaterials({...shared,printMap:{value:p.map}}).print,['協賛の壁','スタッフ一覧','#null2 の掲示','入口の協賛の壁','館内の掲示　機材室の扉','館内の掲示　消毒の案内','館内の掲示　消火器の印'][i])))
   add(bands(),led,'回廊のLED面')
   add(roomShell(),shell,'鏡の展示室')
   add(housings(),opaque(fixed),'天井の支柱と箱')
@@ -102,7 +103,7 @@ export function installHall({meshes,light,renderer,mobile}){
   }
   function dispose(){
     doors(false)
-    show.dispose();paper.map.dispose()
+    show.dispose();paper.dispose()
     // 形状と材質は区画の解放処理がまとめて捨てる。取付が途中で終わった場合に備えて一覧からも外す。
     gate=null
   }

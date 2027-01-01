@@ -1,3 +1,5 @@
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 
 // 参照映像 LXO5Bsqhz1E の 4.68–27.87 秒。二枚を上下に配置し、
@@ -56,7 +58,7 @@ vec3 banner(vec2 f){
 function type(){
   const c=document.createElement('canvas')
   c.width=1024;c.height=512
-  const ctx=c.getContext('2d')
+  const ctx=pen(c.getContext('2d'),inkLetters)
   ctx.fillStyle='white'
   function line(text,font,y,h){
     ctx.font=font

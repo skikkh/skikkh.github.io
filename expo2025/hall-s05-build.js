@@ -1,4 +1,6 @@
 // S05 館内の部品を局所座標（a, y, c）で組み、照明込みの材質を作る。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {origin,normal,toWorld} from './hall-s05-plan.js'
@@ -95,7 +97,7 @@ export function sheets(renderer,mobile){
    item.ready=true
    const k=Math.min(ppm*(mobile?.52:.86),cap/Math.max(...size)),canvas=document.createElement('canvas')
    canvas.width=Math.max(2,Math.round(size[0]*k));canvas.height=Math.max(2,Math.round(size[1]*k))
-   const ctx=canvas.getContext('2d',{alpha:clear});if(!ctx)return
+   const ctx=pen(canvas.getContext('2d',{alpha:clear}),letters);if(!ctx)return
    ctx.scale(canvas.width/size[0],canvas.height/size[1]);paint(ctx,...size)
    const t=new T.CanvasTexture(canvas);t.anisotropy=mobile?4:8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter
    // 転送後は描画元のメモリを返す。

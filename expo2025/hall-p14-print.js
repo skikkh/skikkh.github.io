@@ -1,5 +1,7 @@
 // P14 の印刷面。2025年6月4日・6月24日の来場者写真で読めた文言だけを描き直す。
 // 読めない行は行数・長さ・濃さだけを残す（line）。QRは読取用の模様を作らず、位置合わせ記号と平均の濃さで示す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const JP='"Hiragino Sans","Noto Sans JP","Yu Gothic","Meiryo",sans-serif'
 const LT='Montserrat,"Avenir Next","Helvetica Neue",Arial,sans-serif'
@@ -11,7 +13,7 @@ export function layPrints(){
  // 幅と高さは仮想の画素。棚に詰める順で並べる。
  const sizes={
   delivery:[560,560],information:[560,560],mobility:[560,560],drone:[560,560],flagWhite:[270,1130],flagBlue:[270,1130],suitcase:[480,640],
-  kosen:[600,860],wizurg:[600,860],navi1:[600,640],navi2:[600,640],ichimill:[330,860],honda:[760,540],
+  kosen:[600,860],wizurg:[600,860],navi1:[600,640],navi2:[600,640],ichimill:[330,860],carry:[300,430],rtk:[300,430],honda:[760,540],
   tech:[1000,680],future:[1000,680],nakanoshima:[860,680],spec:[560,430],
   tv:[960,540],caption:[960,420],slide:[720,540],map:[560,470],
   glafit:[660,460],touch:[660,400],entry:[520,380],stamp:[520,380],photo:[520,340],plate:[620,310],
@@ -36,7 +38,7 @@ export function printer(mobile){
  layPrints()
  const page=document.createElement('canvas'),scale=(mobile?1800:3072)/VW
  page.width=Math.round(VW*scale);page.height=Math.round(VH*scale)
- const c=page.getContext('2d')
+ const c=pen(page.getContext('2d'),letters)
  c.scale(scale,scale)
  const box=(x,y,w,h,k)=>{c.fillStyle=k;c.fillRect(x,y,w,h)}
  const round=(x,y,w,h,r,k,edge,lw=3)=>{
@@ -53,7 +55,7 @@ export function printer(mobile){
   if(o.edge){c.strokeStyle=o.edge;c.lineWidth=o.lw||6;c.lineJoin='round';c.strokeText(s,0,0)}
   c.fillText(s,0,0);c.restore()
  }
- const line=(x,y,w,size=9,k='#8f8f96')=>{c.globalAlpha=.55;box(x,y-size*.28,w,size*.56,k);c.globalAlpha=1}
+ const line=(x,y,w,size=9,k='#8f8f96')=>{c.fillStyle=k/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  function gradient(x0,y0,x1,y1,...stops){
   const g=c.createLinearGradient(x0,y0,x1,y1);stops.forEach((s,i)=>g.addColorStop(i/(stops.length-1),s));return g
  }
@@ -216,7 +218,20 @@ export function printer(mobile){
   round(w*.09,h*.42,w*.32,h*.115,6,'#f7efc4','#b89c3c',3);text('周辺エリアの',w*.25,h*.45,h*.032,{align:'center',w:w*.28});text('混雑度計測',w*.25,h*.487,h*.032,{align:'center',w:w*.28});text('Monitoring Congestion Levels',w*.25,h*.519,h*.014,{align:'center',w:w*.28})
   round(w*.62,h*.48,w*.3,h*.125,6,'#d9b7dc','#85418c',3);text('落とし物や',w*.77,h*.51,h*.032,{align:'center'});text('迷子の検知',w*.77,h*.546,h*.032,{align:'center'});text('Lost Item and Missing Person Detection',w*.77,h*.582,h*.014,{align:'center',w:w*.27})
   round(w*.33,h*.66,w*.33,h*.07,10,'#2583c6');round(w*.3,h*.72,w*.39,h*.035,6,'#4b5057');c.fillStyle='#17181b';c.fill(new Path2D(`M${w*.36},${h*.66} L${w*.63},${h*.66} L${w*.58},${h*.61} L${w*.41},${h*.61}Z`));box(w*.42,h*.565,w*.15,h*.05,'#202226');c.fillStyle='#2992d6';c.beginPath();c.ellipse(w*.49,h*.55,w*.15,h*.026,0,0,7);c.fill()
-  round(w*.2,h*.775,w*.6,h*.06,20,'#a8327e');text('ユニバーサルマップに対応',w*.5,h*.799,h*.03,{align:'center',weight:700,color:'#fff',w:w*.5});text('Universal Map Compatibility',w*.5,h*.823,h*.013,{align:'center',color:'#fff'});text('ロボットセンサーの世界スタンダード',w*.55,h*.868,h*.026,{align:'center',font:SLAB,w:w*.72});experience(w*.43,h*.893,h*.034,'#5b4a9a');text('HOKUYO',w*.5,h*.955,h*.034,{align:'center',weight:800,font:LT,color:'#fff'})
+  round(w*.2,h*.775,w*.6,h*.06,20,'#a8327e');text('ユニバーサルマップに対応',w*.5,h*.799,h*.03,{align:'center',weight:700,color:'#fff',w:w*.5});text('Universal Map Compatibility',w*.5,h*.823,h*.013,{align:'center',color:'#fff'});text('ロボットセンサーの世界スタンダード',w*.55,h*.856,h*.024,{align:'center',font:SLAB,w:w*.72});experience(w*.43,h*.872,h*.022,'#5b4a9a');text('HOKUYO',w*.5,h*.909,h*.018,{align:'center',weight:800,font:LT,color:'#2a86c8'})
+ })
+ // 二枚とも会期中の来場者写真一枚による。上端は写真の外で、小さい本文は読めないため空けている（未確認）。写真の中身は写さず、置き場所だけを色の面で示す。
+ draw('carry',(w,h)=>{
+  poster(w,h);text('すべての“運ぶ”を自動化する',w*.5,h*.168,h*.046,{align:'center',weight:700,w:w*.84});text('Making All Transport Autonomous',w*.5,h*.212,h*.03,{align:'center',weight:700,color:'#e0504a',w:w*.8})
+  for(let i=0;i<6;i++)box(w*(.05+i*.152),h*.46,w*.14,h*.08,['#8b8a6c','#7c8577','#a8926a','#8d8a4a','#77705c','#8f938c'][i])
+  round(w*.33,h*.81,w*.2,h*.032,h*.016,'#2a55a5');text('Try it now!',w*.43,h*.826,h*.02,{align:'center',weight:700,color:'#fff'});experience(w*.33,h*.853,h*.042,'#5b6fc0')
+ })
+ draw('rtk',(w,h)=>{
+  box(0,0,w,h,'#f3f2f1');c.fillStyle=gradient(0,0,0,h*.69,'#7fa9bb','#2d6f8d','#123b52');c.fillRect(w*.03,h*.02,w*.94,h*.67)
+  const o={align:'center',weight:700,color:'#fff'};text('高精度位置座標と姿勢角、角速度などを',w*.5,h*.575,h*.036,{...o,w:w*.88});text('1デバイスで提供',w*.5,h*.64,h*.072,{...o,weight:800,w:w*.88})
+  c.fillStyle='#2a2358';c.beginPath();c.arc(w*.18,h*.79,w*.125,0,7);c.fill();['RTK','コンパスの','特徴'].forEach((s,i)=>text(s,w*.18,h*(.763+i*.027),h*.024,{...o,w:w*.21}))
+  text('Roll',w*.41,h*.795,h*.026,{weight:600,font:LT,color:'#2a2358'});text('Yaw',w*.68,h*.735,h*.026,{weight:600,font:LT,color:'#2a2358'});text('Pitch',w*.82,h*.815,h*.026,{weight:600,font:LT,color:'#2a2358'})
+  text('姿勢角、角速度、',w*.045,h*.9,h*.022,{weight:600,w:w*.3});box(w*.03,h*.955,w*.94,h*.03,'#26262a');text('SoftBank',w*.5,h*.97,h*.02,{align:'center',weight:600,font:LT,color:'#fff'})
  })
  draw('kosen',(w,h)=>{
   box(0,0,w,h,'#f4f3f5');box(0,h*.045,w,h*.105,'#23529b');text('神戸高専ロボティクス & Universal Hands株式会社',w*.5,h*.08,h*.032,{align:'center',weight:600,color:'#fff',w:w*.93});text('Kobe Kosen Robotics & Universal Hands Corp.',w*.5,h*.122,h*.027,{align:'center',color:'#fff',w:w*.74})
@@ -259,7 +274,7 @@ c.restore()
   box(0,0,w,h,'#f6f7f9');c.save();c.beginPath();c.rect(0,0,w,h);c.rect(14,14,w-28,h-28);c.clip('evenodd');for(let i=-20;i<70;i++){c.fillStyle=['#d8242f','#f6f7f9','#2b52b4','#f6f7f9'][(i+80)%4];c.beginPath();c.moveTo(i*22,0);c.lineTo(i*22+22,0);c.lineTo(i*22+22-h*.5,h);c.lineTo(i*22-h*.5,h);c.fill()}c.restore()
   if(!name){text('RGB-Dカメラ',w*.07,h*.13,h*.05,{weight:700});text('RGB-D Camera',w*.07,h*.18,h*.035,{font:LT});for(let i=0;i<4;i++)line(w*.07,h*(.25+i*.035),w*(i>2?.2:.32),12);text('低位置センサー(LiDAR)',w*.07,h*.62,h*.045,{weight:700,w:w*.36});text('Low-position Sensor',w*.07,h*.67,h*.033,{font:LT});for(let i=0;i<4;i++)line(w*.07,h*(.73+i*.035),w*(i>2?.18:.32),12)
    round(w*.48,h*.12,w*.42,h*.72,24,'#26282d');round(w*.52,h*.17,w*.15,h*.4,6,'#3c3f46');for(let i=0;i<4;i++)box(w*.545,h*(.28+i*.065),w*.09,h*.05,'#d64a86');round(w*.7,h*.17,w*.15,h*.6,6,'#4a4e56');box(w*.73,h*.55,w*.08,h*.12,'#8a3f2c')}
-  else{for(let j=0;j<4;j++){box(w*.08,h*(.1+j*.21),w*.36,h*.026,'#33343a');for(let i=0;i<5;i++)line(w*.08,h*(.15+j*.21+i*.028),w*(i>3?.22:.38),11);round(w*.54,h*(.1+j*.21),w*.38,h*.17,8,['#c9d4e0','#d9dfd0','#d4cfe0','#cddde2'][j])}}
+  else{for(let j=0;j<4;j++){/* 読めない行。文字に見せかけないため描かない（未確認） */for(let i=0;i<5;i++)line(w*.08,h*(.15+j*.21+i*.028),w*(i>3?.22:.38),11);round(w*.54,h*(.1+j*.21),w*.38,h*.17,8,['#c9d4e0','#d9dfd0','#d4cfe0','#cddde2'][j])}}
  })
  const map=new T.CanvasTexture(page);map.flipY=false;map.anisotropy=mobile?4:8
  return map

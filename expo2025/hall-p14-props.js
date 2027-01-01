@@ -325,6 +325,8 @@ const items=[
  [29.57,13.06,face(-.985,-.12),b=>lectern(b,'nakanoshima',.6,.46,1.15,.59),[.66,.42],.25],[30.28,14.58,face(-.965,-.26),b=>easel(b,'kosen',.7,1.0,1.0,{two:true,tilt:.05}),null,.3],[29.75,14.6,face(-1,.08),b=>b.box(white,0,0,0,.42,.38,.4,{bevel:.004,gloss:.15}),null,.4],
  [30.95,13.27,face(0,-1),b=>fillie(b),null,.5,.79],[30.95,13.75,face(0,-1),b=>controlCase(b),null,.5,.88],[30.92,12.8,face(0,-1),b=>workbench(b),null,.25,.82],
  [31.62,12.72,face(-.1,-1),b=>wizurg(b),null,.5],[32.56,13.31,face(-.32,-.95),b=>easel(b,'wizurg',.6,.86,.87),null,.3],
+ // 来場者写真一枚の見え方（板の幅の比）から求めた推定の位置。
+ [33.5,14.3,face(-.2,-.98),b=>easel(b,'carry',.6,.86,.87,{two:true}),null,.3],[34.0,13.65,face(-.38,-.92),b=>easel(b,'rtk',.6,.86,.87,{two:true}),null,.3],
  [33.88,11.92,face(-1,-.04),b=>monitorTable(b),null,.25],[34.42,11.92,face(-.97,-.2),b=>easel(b,'ichimill',.33,.86,.56),null,.25],
  [31.87,15.45,face(.69,-.72),b=>mobiRobot(b),null,.5,.67],[30.2,16.24,-1.308,b=>bench(b),null,.3],[29.1,18.3,-.683,b=>clothTable(b),null,.5,.92],[30.9,18.7,-.43,b=>roundTable(b),null,.3],[30.15,19.2,-.5,b=>b.box(white,0,0,0,.62,.46,.42,{bevel:.004,gloss:.15}),null,.4],
  [32.45,6.75,0,(b,g)=>planterIsland(b,g),[1.7,2.3],.5]

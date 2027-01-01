@@ -149,7 +149,7 @@ export function signs(c){
      c.fillStyle=col
      for(let u=l,i=0;u<r-.004;i++){
        const w=Math.min(r-u,.012+.021*Math.abs(Math.sin(i*12.9+n*4.7)))
-       c.fillRect(x+u*k,y+(v-h/2)*k,w*k,h*k);u+=w+.006
+       u+=w+.006 /* 読めない行。文字に見せかけないため描かない（未確認） */
      }
    }
    row(.185,.08,.36+.05*t.length,.014,'#a98877',j)

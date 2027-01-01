@@ -1,4 +1,6 @@
 // コモンズ-Dの造形部品。面・箱・回転体・管を区域ごとに束ね、材質は1種類に統合する。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {toWorld,toLocal,SITE} from './hall-s14-plan.js'
@@ -374,7 +376,7 @@ export function toolkit({light,mobile,signs,banners}){
 export function atlas(width,height,scale,recipes,pad=3){
   const canvas=document.createElement('canvas')
   canvas.width=Math.round(width*scale);canvas.height=Math.round(height*scale)
-  const ctx=canvas.getContext('2d'),used=new Map(),spot=new Map(),shelves=[]
+  const ctx=pen(canvas.getContext('2d'),letters),used=new Map(),spot=new Map(),shelves=[]
   ctx.scale(scale,scale)
   ctx.fillStyle='#d8d6d0';ctx.fillRect(0,0,width,height)
   let top=0

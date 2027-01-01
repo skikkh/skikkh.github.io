@@ -1,5 +1,7 @@
 // S23 館内の印刷面。来場者写真で読めた文言と図柄だけを描き直す。写真画像は使わない。
 // 肖像と上映場面は、構図・配色を参考にした独自の簡略画。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const LATIN='"Barlow Condensed","Roboto Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif'
 const JP='"Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",Meiryo,sans-serif'
@@ -24,7 +26,7 @@ export function atlas(size,scale=1){
   else{
    const cv=document.createElement('canvas')
    cv.width=cv.height=size*scale
-   const ctx=cv.getContext('2d')
+   const ctx=pen(cv.getContext('2d'),letters)
    ctx.scale(scale,scale)
    for(const c of list){
     ctx.save();ctx.translate(c.x,c.y)

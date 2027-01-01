@@ -1,5 +1,7 @@
 // X05 いのち動的平衡館 解説スクリーン、触覚体験の端末、手すりの掲示。
 // 文字は実写で読めた4場面と掲示だけを組み直した。福岡氏の映像は複製せず、簡略な人影にとどめる。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {FL,DESK,screenLine,bankFoot,curve,deskSets} from './hall-x05-plan.js'
@@ -15,7 +17,7 @@ const W=1024,H=1280,ROW=224
 export function atlas(renderer){
  if(typeof document==='undefined')return null
  const c=document.createElement('canvas');c.width=W;c.height=H
- const g=c.getContext('2d');if(!g)return null
+ const g=pen(c.getContext('2d'),letters);if(!g)return null
  g.fillStyle='#000';g.fillRect(0,0,W,H);g.fillStyle='#fff';g.textBaseline='alphabetic'
  const fit=(text,font,size,max,x,y,align)=>{g.textAlign=align;for(let s=size;s>12;s--){g.font=font.replace('$',s);if(g.measureText(text).width<=max)break}g.fillText(text,x,y)}
  const latin='600 $px "Helvetica Neue","DIN Alternate",Arial,sans-serif',kana='600 $px "Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif'

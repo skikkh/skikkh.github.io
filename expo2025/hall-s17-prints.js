@@ -1,5 +1,7 @@
 // S17 コモンズ-E 万博漫画展（2025年6月）の掲示、名札、壁画。寸法と文言は会期中の映像・写真から起こす。
 // 出展作品、既存キャラクター、来場作家の直筆は複製しない。作品面は色調だけを拾った独自の抽象図とする。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 
 const gothic='"Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif'
@@ -208,7 +210,7 @@ function crest(c,x,y,r,ink,paper){
 }
 
 export function hallPrints(){
- const width=2048,height=2432,el=canvas(width,height),c=el.getContext('2d'),regions={}
+ const width=2048,height=2432,el=canvas(width,height),c=pen(el.getContext('2d'),letters),regions={}
  let x=0,y=0,row=0
  function add(name,w,h,draw){
   if(x+w+6>width){x=0;y+=row;row=0}
@@ -276,8 +278,8 @@ export function hallPrints(){
  }
  const about=(name,title,kana,lines)=>add(name,200,300,(c,w,h)=>{
   c.fillStyle='#f3f1ea';c.fillRect(0,0,w,h);c.fillStyle='#35333a';c.textAlign='center';font(c,18,mincho);c.fillText(title,w/2,48,w*.88);font(c,10,mincho);kana.forEach((t,i)=>c.fillText(t,w/2,68+16*i,w*.86))
-  // 本文は手元の写真で読み切れない。確認できた行の位置と濃さだけを帯で残す。
-  c.fillStyle='#c6c3bd';for(let i=0;i<lines;i++)c.fillRect(w*.13,116+18*i,w*(i===lines-1?.42:.74),5)
+  // 本文は手元の写真で読み切れない。lines は確認できた行数の控え（未確認）。
+  c.fillStyle='#c6c3bd';
  })
  about('cardFur','熊毛植黒糸威具足',['くまげうえくろいとおどしぐそく'],9)
  about('cardHelmet','白檀塗合子形兜',['びゃくだんぬりごうすなりかぶと','通称「如水の赤合子」（じょすいのあかごうす）'],8)
@@ -322,7 +324,7 @@ export function hallPrints(){
 // 壁画。横11.2m（u=5.5〜16.7）、縦4.13m（床上0.07〜4.20m）。
 export const muralSize={u0:5.5,u1:16.7,y0:.07,y1:4.2}
 export function hallMural(){
- const W=2048,H=756,el=canvas(W,H),c=el.getContext('2d'),{u0,u1,y0,y1}=muralSize
+ const W=2048,H=756,el=canvas(W,H),c=pen(el.getContext('2d'),letters),{u0,u1,y0,y1}=muralSize
  const X=u=>(u-u0)/(u1-u0)*W,Y=y=>(y1-y)/(y1-y0)*H,S=W/(u1-u0)
  // 6月の正面写真の画素を、床と白板上端の高さから壁の座標へ移す。
  const M=([x,y])=>[X(5.6+(x-1288)/205),Y((805-y)/205)]

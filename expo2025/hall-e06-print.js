@@ -1,5 +1,7 @@
 // E06 ノモの国　館内の印字。会期の現地写真で読めた文だけを描き直す。
 // 返却壁 BeeTrip（2025年5月来場）、Travel Watch 2025-07。大地の案内 同左、Panasonic Stories 16949。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const W=2048,H=2048
 // 名前 → 画素の矩形 [x,y,幅,高さ]
@@ -18,7 +20,7 @@ const wide='"Avenir Next","Montserrat","Century Gothic","Segoe UI",Arial,sans-se
 export function prints(){
  if(typeof document==='undefined')return new T.Texture()
  const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),letters)
  const navy='#40409a'
  const at=(name,draw)=>{const [x,y,w,h]=area[name];g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x,y);draw(w,h);g.restore()}
  // ruby は [字の始まり,字の終わり,読み]。本文の文字幅から中央に置く。

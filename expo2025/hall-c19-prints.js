@@ -1,5 +1,7 @@
 // C19 の掲示。来場写真で読めた文言と行組みだけを描き起こす。写真は貼らない。
 // 読み取れない行は文字の並びの濃淡だけを残し、文言は作らない。
+import {pen as inkPen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {murals,MURAL,sketches} from './hall-c19-murals.js'
 const latin='"Avenir Next","Poppins","Century Gothic","Futura","Helvetica Neue",sans-serif'
@@ -39,7 +41,7 @@ export function sheets(mobile){
  const list=[]
  const page=(w,h,scale,draw)=>{
   const c=document.createElement('canvas');c.width=Math.round(w*scale);c.height=Math.round(h*scale)
-  const g=c.getContext('2d');if(!g)return null
+  const g=inkPen(c.getContext('2d'),letters);if(!g)return null
   g.scale(scale,scale);draw(g)
   const t=new T.CanvasTexture(c);t.anisotropy=mobile?4:8;t.premultiplyAlpha=true
   // 静止した版なので、転送が済めば描画用の画布を手放す。
@@ -66,11 +68,7 @@ function pen(g,name,set=cells){
   const [s,m]=Array.isArray(t)?t:[t,o.max];say(s,px,py+i*step,size,color,{...o,max:m})
  }})
  // 文字の存在だけ分かる行。字の幅と行長の濃淡を残す。
- const trace=(widths,px,py,step,size,color)=>{
-  g.fillStyle=color;g.globalAlpha=.42
-  widths.forEach((m,i)=>{for(let a=0,k=i*7;a<m;k++){const l=size*(.9+((k*37)%23)/9);g.fillRect(px+a,py+i*step-size*.52,Math.min(l,m-a),size*.44);a+=l+size*.36}})
-  g.globalAlpha=1
- }
+ const trace=(widths,px,py,step,size,color)=>{g.fillStyle=color/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  return {g,w,h,say,lines,trace,end:()=>g.restore()}
 }
 const box=(g,c,...r)=>{g.fillStyle=c;g.fillRect(...r)}
@@ -175,13 +173,13 @@ function words(g){
 }
 // 2027年の標章。色の重なる丸い枝を曲線で描く。
 export function emblem(g,x,y,k){
- g.save();g.translate(x,y);g.scale(k,k)
+ g.save();g.inkShapes=1;g.translate(x,y);g.scale(k,k)
  const petal=(c,p,r)=>{g.strokeStyle=c;g.lineCap='round';g.lineJoin='round';g.lineWidth=r;g.beginPath();g.moveTo(...p[0]);g.quadraticCurveTo(...p[1],...p[2]);g.stroke()}
  petal('#7ea4d8',[[46,16],[46,40],[56,66]],24);petal('#ef3f67',[[14,18],[18,44],[38,74]],27)
  petal('#efd81f',[[116,14],[120,50],[108,78]],29);petal('#f2962f',[[60,72],[84,80],[104,80]],20)
  petal('#7a2b8f',[[22,98],[40,92],[66,88]],26);petal('#8bb63c',[[120,98],[96,86],[80,86]],27)
  petal('#6f8fd4',[[30,136],[44,120],[52,106]],34);petal('#8d8a50',[[94,138],[84,118],[78,100]],23)
- g.fillStyle='#f0efec';g.beginPath();g.arc(56,58,12,0,7);g.fill();g.restore()
+ g.fillStyle='#f0efec';g.beginPath();g.arc(56,58,12,0,7);g.fill();g.inkShapes=0;g.restore()
 }
 // 前室の三連画面。上映は写し取らず、応援席の色の粒と来場写真で確認できた字幕・注意帯で表す。
 function television(g){

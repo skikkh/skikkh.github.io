@@ -24,7 +24,7 @@ function write(c,s,x,y,size,family=LATIN,align='left',weight='400',color='#2f2b2
   c.font=weight+' '+size+'px '+family;c.textAlign=align;c.textBaseline='alphabetic';c.fillStyle=color;c.fillText(s,x,y)
 }
 // 未読の行。字の数・字間・画の濃さだけを線の跡で残す。実在の字にはしない。
-function unread(c,x,y,w,size,rnd,color,kana=false){
+function unread(c,x,y,w,size,rnd,color,kana=false){/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */
   c.fillStyle=color;c.globalAlpha=.78
   const t=Math.max(size*.085,.001)
   for(let a=0;a<w;){
@@ -32,13 +32,13 @@ function unread(c,x,y,w,size,rnd,color,kana=false){
     if(kana){
       if(rnd()>.06){
         const n=1+Math.floor(rnd()*3),v=x+a+l*(.25+.45*rnd())
-        for(let i=0;i<n;i++)c.fillRect(x+a+l*.12*rnd(),y-size*(.10+.68*(i+.5*rnd())/n),l*(.55+.32*rnd()),t)
-        c.fillRect(v,y-size*(.62+.2*rnd()),t,size*(.45+.25*rnd()));if(rnd()<.5)c.fillRect(x+a+l*.8*rnd(),y-size*.42,t,size*.34)
+        for(let i=0;i<n;i++)void[x+a+l*.12*rnd(),y-size*(.10+.68*(i+.5*rnd())/n),l*(.55+.32*rnd()),t]
+        void[v,y-size*(.62+.2*rnd()),t,size*(.45+.25*rnd())];if(rnd()<.5)void[x+a+l*.8*rnd(),y-size*.42,t,size*.34]
       }
     }else{
-      c.fillRect(x+a,y-t*1.6,l,t*1.25)
-      const n=1+Math.floor(l/size*1.9);for(let i=0;i<n;i++){const h=size*(rnd()<.35?.62:.24)*(.8+.4*rnd());c.fillRect(x+a+l*(i+.7*rnd())/n,y-t-h,t,h)}
-      if(rnd()<.6)c.fillRect(x+a+l*rnd()*.8,y+t*(rnd()<.5?1.2:-7),t*1.3,t*1.3)
+      void[x+a,y-t*1.6,l,t*1.25]
+      const n=1+Math.floor(l/size*1.9);for(let i=0;i<n;i++){const h=size*(rnd()<.35?.62:.24)*(.8+.4*rnd());void[x+a+l*(i+.7*rnd())/n,y-t-h,t,h]}
+      if(rnd()<.6)void[x+a+l*rnd()*.8,y+t*(rnd()<.5?1.2:-7),t*1.3,t*1.3]
     }
     a+=q+(kana?size*.10:size*.36)
   }
@@ -218,10 +218,10 @@ function peninsula(c,x,y,w,h){path(c,PENINSULA.map(([a,b])=>[x+(a-.5)*w,y-(b-.5)
 export const cells={
   table:[0,0,2048,600],english:[740,600,480,460],japanese:[1230,600,300,460],arabic:[1540,600,500,460],general:[740,1070,640,450],
   info:[1390,1070,60,450],exit:[1460,1070,200,110],touch:[1460,1190,120,120],notes:[1670,1070,378,450],center:[0,600,720,930],
-  floorText:[650,1530,650,470],captions:[0,1530,640,470]
+  floorText:[1290,1980,12,12],labels:[0,1530,1280,470]
 }
 export const plate=i=>[(i%4)*512,2010+Math.floor(i/4)*340,512,340]
-const HALLS=[['01','خور العديد','ホール・アル・ウダイド自然保護区','Khor Al-Udaid'],['02','مسيعيد والوكرة','メサイード&アル・ワクラ','Mesaieed & Al Wakrah'],['03','كورنيش الدوحة والميناء القديم','ドーハ旧港&コーニッシュ',"Doha's Old Port & Corniche"],['04','اللؤلؤة ولوسيل','ザ・パール&ルサイル','The Pearl & Lusail'],['05','الخور والذخيرة','','Al Khor & Al Thakhira'],['06','رأس لفان والفويرط','ラス・ラファン&フワイリット','Ras Laffan & Fuwairit'],['07','الشمال','アル・シャマール','Al Shamal'],['08','جزر','群島','Islands'],['09','محمية الريم','アル・リーム生物圏保護区','Al Reem Reserve'],['10','رأس ابروق','ラス・アブルーク','Ras Abrouq'],['11','دخان وأم باب','ドゥハーン&ウム・バブ','Dukhan & Umm Bab'],['12','سلوى وأبو سمرة','サルワ&アブ・サムラ','Salwa & Abu Samra']]
+const HALLS=[['01','خور العديد','ホール・アル・アダイト自然保護区','Khor Al-Udaid'],['02','مسيعيد والوكرة','メサイード&アル・ワクラ','Mesaieed & Al Wakrah'],['03','كورنيش الدوحة والميناء القديم','ドーハ旧港&コーニッシュ',"Doha's Old Port & Corniche"],['04','اللؤلؤة ولوسيل','ザ・パール&ルサイル','The Pearl & Lusail'],['05','الخور والذخيرة','アル・ホール&アル・タキーラ','Al Khor & Al Thakhira'],['06','رأس لفان والفويريط','ラス・ラファン&フワイリット','Ras Laffan & Fuwairit'],['07','الشمال','アル・シャマール','Al Shamal'],['08','جزر','群島','Islands'],['09','محمية الريم','アル・リーム生物圏保護区','Al Reem Reserve'],['10','رأس ابروق','ラス・アブルーク','Ras Abrouq'],['11','دخان وأم باب','ドゥハーン&ウム・バブ','Dukhan & Umm Bab'],['12','سلوى وأبو سمرة','サルワ&アブ・サムラ','Salwa & Abu Samra']]
 function noTouch(c,x,y,r,color){
   c.strokeStyle=color;c.fillStyle=color;c.lineWidth=r*.09;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke()
   for(let i=0;i<4;i++){c.beginPath();c.moveTo(x-r*.3+i*r*.17,y+r*.1);c.lineTo(x-r*.36+i*r*.2,y-r*(.42+.12*Math.sin(i+.7)));c.stroke()}
@@ -245,12 +245,35 @@ export function drawPrints(c,w,h){
   for(let i=0;i<13;i++)unread(c,x+272,y+26+i*15,96-[0,4,18,6,2,14,8,0,10,30,4,12,40][i],9,r,'#f3ecd8')
   // 伝統衣装の足元と壁の短い説明。文言は未判読。
   ;[x,y,cw,ch]=cells.floorText
-  for(let i=0;i<12;i++)unread(c,x+8,y+34+i*36,300-(i%4===3?120:10*(i%3)),20,r,'#4c4d4d',true);for(let i=0;i<12;i++)unread(c,x+335,y+34+i*36,300-(i%5===4?140:14*(i%3)),20,r,'#4c4d4d')
-  ;[x,y,cw,ch]=cells.captions
-  for(let i=0;i<12;i++){const a=x+(i%4)*160+8,b=y+Math.floor(i/4)*156+24;for(let j=0;j<7;j++)unread(c,a,b+j*17,132-(j%3)*24,j<2?13:9,r,'#4d4c4a',j%3===1)}
+  // 床の長い説明は描かない（未確認）。
+  ;[x,y,cw,ch]=cells.labels
+  drawLabels(c,x,y)
   motif(c)
-  HALLS.forEach((o,i)=>hallPlate(c,o,i))
+  // 窓01の板だけは「ウダイド」。案内図の「アダイト」は実物の表記のまま。
+  HALLS.forEach((o,i)=>hallPlate(c,i?o:[o[0],o[1],'ホール・アル・ウダイド自然保護区',o[3]],i))
   c.restore()
+}
+// 衣装と道具の札。会期中の4K映像で読めた、物の名前と短い題だけを入れる。
+// 写真の長い説明（8枚）は書き写さず、板も置かない。日本語は実物の表記のまま（外套の札も「女性のドレス」）。
+export const LABELS={
+  spoon:['ملعقة تقديم الطعام (ملاس)','サービングスプーン（マラス）','Serving Spoon (Malas)'],pot:['إبريق القهوة (الدلة)','コーヒーポット（ダラー）','Coffee Pot (Dallah)'],cups:['أكواب قهوة (فنجان)','コーヒーカップ（フィンジャン）','Coffee Cups (Finjan)'],
+  milfa:['غطاء الرأس (ملفع)','ヘッドカバー（ミルファ）','Head Cover (milfa)'],face:['غطاء الوجه (البطولة)','フェイスカバー（バトゥーラ）','Face Cover (Battoulah)'],cloak:['العباءة (الدفّة)','女性のドレス（ダラア）','Cloak (daffah)'],dress:['ملابس نسائية (دراعة)','女性のドレス（ダラア）','Women Dress (Darra’a)'],
+  mortar:['الهاون ويد الهاون (المدقة)','乳鉢（ハワン）と乳棒（ヤダル・ハワン）','Mortar (Hawan) and Pestle (Yadal-Hawan)'],harees:['قدر الهريس','ハリーズポット','Harees Pot'],
+  clip:['مشبك لأنف الغواص (فطام)','ダイバーズノーズクリップ（ファタム）','Divers Nose Clip (Fatam)'],finger:['واقي الأصابع (الخبط)','指プロテクター（カバト）','Finger Protector (Khabat)'],luwzar:['ملابس رجالية (الوزار)','男性用インナーウェア（ルーザー）','Men’s Undergarment (Luwzar)'],
+  qhutra:['غطاء الرأس (غترة)','ヘッドカバー（クトラ）','Head Covering (Qhutra)'],fanela:['قميص (فانيله)','Tシャツ（ファンエラ）','T-shirt (Fanela)'],sieves:['مناخل اللؤلؤ (طاسة)','真珠ふるい（タサ）','Pearling Sieves (Tasah)'],net:['سلة المحار (الديين)','オイスターネット（ディイエン）','Oyster Net (Diyeen)'],
+  dhows:['مراكب شراعية على ساحل الدوحة','ドーハの海岸に停泊するダウ船','Dhows on the coast of Doha','جون ويلكينسون','ジョン・ウィルキンソン','John Wilkinson'],
+  crew:['طاقم الغوص بحثًا عن اللؤلؤ على متن قارب شراعي تقليدي','伝統的なダウ船で真珠採りをする乗組員','Pearl diving crew on a traditional dhow','متحف قطر الوطني','カタール国立博物館','National Museum of Qatar'],
+  merchant:['تاجر لؤلؤ قطري يفحص لؤلؤاته في الدوحة','ドーハで真珠を検査をするカタールの真珠商人','A Qatari pearl merchant examines his pearls in Doha','متحف قطر الوطني','カタール国立博物館','National Museum of Qatar']
+}
+// 札の枠。寸法は m、1mあたり1200画素。
+export const labelBox=k=>{const i=Object.keys(LABELS).indexOf(k),long=i>15;return {at:long?[(i-16)*280,390,270,78]:[(i%5)*256,Math.floor(i/5)*96,252,90],size:long?[.225,.065]:[.21,.075]}}
+function drawLabels(c,x,y){
+  const ink='#39393a'
+  for(const k in LABELS){
+    const {at:[a,b,w,h]}=labelBox(k),t=LABELS[k],m=x+a+w/2,put=(s,v,size,font,slant='')=>{c.font=slant+'500 '+size+'px '+font;c.fillStyle=ink;c.textAlign='center';c.textBaseline='alphabetic';c.fillText(s,m,y+b+v,w-4)}
+    if(t.length<4){put(t[0],19,13.8,ARABIC);put(t[1],44,13.8,KANA);put(t[2],69,13.8,LATIN)}
+    else{put(t[0],10,8.8,ARABIC);put(t[3],20,7.8,ARABIC,'italic ');put(t[1],35,8.8,KANA);put(t[4],46,7.8,KANA,'italic ');put(t[2],61,9.2,LATIN);put(t[5],72,8.2,LATIN,'italic ')}
+  }
 }
 function table(c){
   // 沿岸地図の台。左が1824年、右が2025年。xは中央からの割合、yは手前からの割合。
@@ -284,8 +307,12 @@ function table(c){
   for(const q of [[[1.08,.94],[1.05,1.06],[1.16,1.3],[1.24,1.28],[1.22,1.1],[1.13,.98]],[[1.08,.14],[1.27,.17],[1.38,.4],[1.34,.48],[1.2,.35]]]){shape(c,'#b7a9b1',p(q));c.fillStyle='#e7dfe5';for(let i=0;i<70;i++){const t=r(),k=Math.floor(r()*q.length),a=q[k],b=q[(k+2)%q.length],z=p([[a[0]*t+b[0]*(1-t),a[1]*t+b[1]*(1-t)]])[0];c.fillRect(z[0],z[1],3,2.4)}}
   c.strokeStyle='#fbf8ff';c.lineWidth=3;path(c,p([[1.0,.75],[1.42,.52]]),false);c.stroke();path(c,p([[2.86,.64],[2.95,.56]]),false);c.stroke()
   for(let i=0;i<52;i++){const q=p([[1.35+1.15*r(),.35+1.7*r()]])[0];unread(c,q[0],q[1],9+13*r(),4.4,r,'#5a5560')}
-  const rx=X(2.98/3.36);write(c,'2025',rx,268,15,LATIN,'center','700','#29252b');unread(c,rx-19,284,38,7,r,'#3b3740');write(c,'現在の地図',rx,295,7.4,KANA,'center','500','#29252b');write(c,'Modern Map',rx,304,7.4,LATIN,'center','500','#29252b')
-  ;[78,86].forEach((l,i)=>unread(c,rx-l/2,326+i*8,l,6,r,'#3b3740'));unread(c,rx-27,356,54,5.6,r,'#3b3740',true)
+  // 2025年の地図の地名。会期中の映像で確実に読めた字だけ。場所は地理からの推定。
+  for(const [x,y,al,...l] of [[1420,212,'center','الشمال','アル・シャマール','Al Shamal'],[1445,250,'right','فويرط','Fuwairit'],[1474,275,'left','رأس لفان','ラス・ラファン','Ras Laffan'],[1381,290,'center','محمية الريم','Al Reem Reserve'],[1476,297,'left','الذخيرة','Al Thakhira'],[1476,318,'left','الخور','アル・ホール','Al Khor'],[1468,363,'left','لوسيل','ルサイル','Lusail'],[1454,396,'right','الدوحة','ドーハ','Doha'],[1470,424,'left','الوكرة','アル・ワクラ','Al Wakrah'],[1318,372,'right','دخان','ドゥカーン','Dukhan']])l.forEach((s,i)=>write(c,s,x,y+i*5.2,4.4,i?i===l.length-1?LATIN:KANA:ARABIC,al,'400','#2f2b31'))
+  // 海の管と線に沿う札。
+  for(const [[a,b],[e,f],...l] of [[[1.45,.8],[1.85,1.13],'液化天然ガスラインと石油パイプライン','Liquefied Natural Gas Line and Oil Pipeline'],[[1.45,1.4],[1.74,1.9],'液化天然ガスラインと石油パイプライン','Liquefied Natural Gas Line and Oil Pipeline'],[[1.48,.62],[2.2,1.07],'光ファイバーケーブル','Fiber Optic Cables']]){const [m,n]=p([[a,b],[e,f]]);c.save();c.translate((m[0]+n[0])/2+(n[0]-m[0])*.08,(m[1]+n[1])/2+(n[1]-m[1])*.08);c.rotate(Math.atan2(n[1]-m[1],n[0]-m[0]));l.forEach((s,i)=>write(c,s,0,-8+i*5.2,4.4,i?LATIN:KANA,'center','400','#2f2b31'));c.restore()}
+  const rx=X(2.98/3.36);write(c,'2025',rx,268,15,LATIN,'center','700','#29252b');unread(c,rx-19,284,38,7,r,'#3b3740');write(c,'الخرائط الحديثة',rx,284,7,ARABIC,'center','400','#29252b');write(c,'現在の地図',rx,295,7.4,KANA,'center','500','#29252b');write(c,'Modern Map',rx,304,7.4,LATIN,'center','500','#29252b')
+  ;[78,86].forEach((l,i)=>unread(c,rx-l/2,326+i*8,l,6,r,'#3b3740'));unread(c,rx-27,356,54,5.6,r,'#3b3740',true);write(c,'海、陸、海岸線の地質図',rx,356,5.1,KANA,'center','400','#2f2b31')
   write(c,'未来のカタールを構想するためのナビゲーションツール',rx,364.5,5.1,KANA,'center','400','#2f2b31');write(c,'2025年',rx,373,5.1,KANA,'center','400','#2f2b31')
   ;['Sea, land, and coastline map','A navigational tool for envisioning the future of','Qatar, 2025'].forEach((q,i)=>write(c,q,rx,394+i*8.4,5.9,LATIN,'center','400','#2f2b31'))
   // 中央の三言語。
@@ -325,7 +352,7 @@ function general(c){
   c.save();c.translate(x+462,y+34);c.scale(.86,1);name(HALLS[5],0,0,'left');c.restore();c.save();c.translate(x+540,y+74);c.scale(.86,1);name(HALLS[4],0,0,'left');c.restore()
   write(c,'أنت هنا',x+530,y+298,8.4,ARABIC,'center','400',ink);write(c,'現在地',x+530,y+309,7.6,KANA,'center','400',ink);write(c,'You are here',x+530,y+320,8.4,LATIN,'center','400',ink);shape(c,ink,[[x+496,y+307],[x+505,y+300],[x+505,y+314]])
   write(c,'الخريطة العامة',x+330,y+306,9.4,ARABIC,'center','400',ink);write(c,'案内図',x+330,y+319,8.6,KANA,'center','400',ink);write(c,'General Map',x+330,y+331,9.4,LATIN,'center','400',ink)
-  ;[[70,'التراث','',''],[196,'الطبيعة','自然','Nature'],[318,'الثقافة','文化','Culture'],[440,'الضيافة','ホスピタリティ','Hospitality'],[562,'','','']].forEach(([a,s,t,u])=>{if(s)write(c,s,x+a,y+412,11,ARABIC,'center','400',ink);if(t)write(c,t,x+a,y+425,9.4,KANA,'center','400',ink);if(u)write(c,u,x+a,y+437,10,LATIN,'center','400',ink);else unread(c,x+a-20,y+(s?428:414),40,9,r,'#4c4a48',true)})
+  ;[[70,'التراث','遺産','Heritage'],[196,'الطبيعة','自然','Nature'],[318,'الثقافة','文化','Culture'],[440,'الضيافة','ホスピタリティ','Hospitality'],[562,'الصناعة','産業','Industry']].forEach(([a,s,t,u])=>{if(s)write(c,s,x+a,y+412,11,ARABIC,'center','400',ink);if(t)write(c,t,x+a,y+425,9.4,KANA,'center','400',ink);if(u)write(c,u,x+a,y+437,10,LATIN,'center','400',ink);else unread(c,x+a-20,y+(s?428:414),40,9,r,'#4c4a48',true)})
   c.restore()
 }
 function motif(c){
@@ -349,8 +376,23 @@ export const SHORE=[
   [[.04,.46],[.18,.50],[.30,.62],[.40,.56],[.50,.36],[.62,.42],[.72,.60],[.84,.58],[.97,.62]],[[.03,.30],[.16,.33],[.22,.52],[.34,.56],[.48,.60],[.62,.72],[.78,.80],[.97,.82]],
   [[.02,.50],[.14,.47],[.24,.42],[.38,.42],[.52,.44],[.66,.50],[.80,.52],[.97,.60]],[[.22,.52],[.27,.49],[.30,.52]],[[.02,.46],[.16,.50],[.28,.55],[.42,.44],[.56,.50],[.70,.46],[.84,.56],[.98,.62]],
   [[.02,.62],[.12,.60],[.20,.52],[.28,.44],[.40,.40],[.52,.44],[.66,.46],[.80,.44],[.98,.52]],[[.02,.60],[.20,.55],[.38,.52],[.56,.50],[.74,.50],[.98,.52]],[[.02,.50],[.12,.62],[.17,.40],[.34,.36],[.5,.38]]]
+// 窓の板の地名札。会期中の映像で確実に読めた字だけ。[中央x, 上端y, アラビア語, 日本語, 英語…]。空の欄は未確認。
+// 札は映像と同じ側の、それぞれの玉の横に置く（会期中の映像 271〜442秒の12面と見比べた）。字の大きさも題字との比を映像に合わせた。
+const PLACES=[
+  [[400,179,"","ウィンターキャンプ","Winter Camps"]],
+  [[67,176,"مدينة مسيعيد الصناعية","メサイード工業都市","Mesaieed Industrial City"],[155,192,"ميناء حمد - منشأة الأمن الغذائي الاستراتيجي","ハマド港 - 戦略的食料安全保障施設","Hamad Port - Strategic Food Security Facility"],[212,217,"ميناء حمد - محطة الحاويات","ハマド港 - コンテナターミナル","Hamad Port - Container Terminal"],[242,187,"منطقة أم الحول الحرة","ウム・アル・ホール経済特区","Umm Al Houl Free Zone"],[319,184,"سوق الوكرة والميناء القديم","アル・ワクラ・スーク&旧港","Al Wakrah Souq & Old Port"],[382,183,"منطقة راس بوفنطاس الحرة","","Ras Bufontas Free Zone"],[451,203,"مطار حمد الدولي","ハマド国際空港","Hamad International Airport"]],
+  [[145,199,"ملعب 974","スタジアム974","Stadium 974"],[242,197,"ميناء الدوحة القديم","旧ドーハ港","Old Doha Port"],[133,114,"مترو الدوحة","","Doha Metro"],[321,252,"","","Doha Cruise Terminal"],[247,96,"متحف الفن الإسلامي","イスラム美術館","Museum of Islamic Art"],[162,150,"متحف قطر الوطني","","National Museum of Qatar"],[192,80,"سوق واقف","","Souq Waqif"],[248,82,"","","Qatar National Theatre"],[438,222,"الخليج الغربي","ウェストベイ","West Bay"]],
+  [[173,211,"اللؤلؤة","ザ・パール","The Pearl"],[266,165,"متحف لوسيل","ルサイル博物館","Lusail Museum"],[263,88,"ملعب لوسيل","ルサイル・スタジアム","Lusail Stadium"],[311,152,"مدينة لوسيل","ルサイルシティ","Lusail City"]],
+  [[194,203,"مدينة الخور","アル・ホール市","Al Khor City"],[329,206,"جزيرة أم الفار","ウム・アルファール島","Um Alfar Island"],[428,178,"غابات المانغروف في الذخيرة","アル・タキーラ・マングローブの森","Al Thakhira Mangrove Reserve"],[322,236,"الشعاب المرجانية","サンゴ礁","Coral Reefs"]],
+  [[268,185,"محمية رأس لفان الطبيعية","ラス・ラファン自然保護区","Ras Laffan Nature Reserve"],[407,137,"منتجع فويرط الشاطئي","フワイリット・カイトビーチ","Fuwairit Kite Beach"]],
+  [[53,188,"جزيرة أم تيس","ウム・タイス島","Umm Tays Island"],[154,217,"منتجع زلال الصحي","","Zulal Wellness Resort"],[166,243,"","ラス・ラケン島","Ras Raken Island"],[221,203,"قرية الجميل التراثية","アル・ジュマイル遺産村","Al Jumail Heritage Village"],[308,142,"","","Shadows Travelling on the Sea of the Day","by Olafur Eliasson"],[350,183,"موقع الزبارة للتراث العالمي","アル・ズバラ世界遺産","Al Zubarah World Heritage Site"]],
+  [[83,199,"جزيرة جنان","","Jinan Island"],[246,175,"جزيرة العالية","アル・アーリヤ島","Al Aaliyah Island"],[233,268,"جزيرة السافلية","アル・サフィヤ島","Al Safliya Island","25.34°N, 51.58°E"],[368,298,"جزيرة شراعوه","シュラアワ島","Shura Awa Island","25.03°N, 52.23°E"],[271,135,"فشت الديبل","ファシュト・アル・ディバール","Fasht Al Dibal"],[301,216,"حقل الشاهين","アルシャヒーンフィールド","Al Shaheen Field"],[365,217,"تجمع أسماك قرش الحوت","","Whale Shark Congregation"]],
+  [[269,190,"محمية الريم للمحيط الحيوي","アル・リーム生物圏保護区","Al Reem Bio Sphere Reserve"]],
+  [[215,159,"شرق غرب / غرب شرق - ريتشارد سيرا","リチャード・セラによる「イースト・ウエスト / ウエスト・イースト」","East-West / West-East Sculpture by Richard Serra"],[266,134,"تشكيلات الصخور في زكريت","ゼクリートの岩の形成","Zekreet Rock Formations"]],
+  [[182,210,"شاطئ دخان","ドゥハーンビーチ","Dukhan Beach"],[421,175,"محجر أم باب","ウム・バブ採石場","Umm Bab Quarry"],[383,193,"شاطئ أم باب","","Umm Bab Beach"]],
+  [[198,167,"منتجع وفلل هيلتون شاطئ سلوى","ヒルトン サルワ ビーチ リゾート","Hilton Salwa Beach Resort"],[273,217,"منطقة تجمع الأطوم البحري","ジュゴンの群生","Dugong Congregation"]]]
 function hallPlate(c,o,i){
-  const [x,y,w,h]=plate(i),r=dice(i+60),right=i>7,ink='#2b2e31'
+  const [x,y,w,h]=plate(i),r=dice(i+60),right=i>7||i===4||i===5,ink='#2b2e31'
   c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y)
   c.fillStyle='rgba(74,82,87,.22)';soft(c,[...SHORE[i].map(([a,b])=>[a*w,h-b*h]),[w,h*.9],[w*.5,h*.8],[0,h*.9]]);c.fill()
   c.strokeStyle=ink;c.lineWidth=4.2;c.lineJoin='round'
@@ -361,10 +403,11 @@ function hallPlate(c,o,i){
   const q=[[.66,.12],[.74,.4],[.76,.6],[.74,.7],[.66,.86],[.6,.95],[.46,.97],[.8,.85],[.42,.68],[.24,.5],[.22,.36],[.3,.08]][i];c.fillStyle='#4a1416';c.beginPath();c.arc(mx+(q[0]-.5)*64,h*.80-(q[1]-.5)*112,7,0,TAU);c.fill()
   // 側面の窓は奥行が浅いので、実物で正しい字形になるよう縦だけ伸ばす。
   const a=right?w*.845:w*.145,al=right?'right':'left',tall=i>3&&i<8?1:1.26,put=(q,v,...o)=>{c.save();c.translate(a,h*v);c.scale(1,tall);write(c,q,0,0,...o);c.restore()}
-  put(o[0],.665,38,LATIN,al,'500',ink);put(o[1],.752,17,ARABIC,al,'400',ink);if(o[2])put(o[2],.832,15,KANA,al,'400',ink);else unread(c,a,h*.832,150,14,r,ink,true);put(o[3],.918,18,LATIN,al,'500',ink)
-  noTouch(c,right?w*.41:w*(i?.655:.70),h*.86,15,ink)
+  put(o[0],.715,36,LATIN,al,'500',ink);put(o[1],.782,13,ARABIC,al,'400',ink);if(o[2])put(o[2],.848,12,KANA,al,'400',ink);else unread(c,a,h*.832,150,14,r,ink,true);put(o[3],.918,14,LATIN,al,'500',ink)
+  noTouch(c,right?w*.41:w*(i===7?.60:i?.655:.70),h*.86,15,ink)
   // 小見出しと説明。細字は未判読。
   for(let j=0;j<7;j++){const [m,n]=SHORE[i][Math.min(SHORE[i].length-1,1+j)],u=m*w,v=h-n*h+16;for(let k=0;k<3;k++)unread(c,u-24,v+k*8,38+18*r(),6.4,r,'#494e52',k===1)}
+  for(const [u,v,...l] of PLACES[i]){c.save();c.translate(u,v);c.scale(1,tall);let k=0;l.forEach((s,j)=>{if(s)write(c,s,0,4.4+5.6*k++,4.4,j?j===1?KANA:LATIN:ARABIC,'center','400','#2b2e31')});c.restore()}
   c.restore()
 }
 

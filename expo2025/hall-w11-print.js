@@ -1,5 +1,7 @@
 // W11 催事の印刷面と画面。写真で読めた文言だけを組み、読めない行は位置と濃淡だけを残す。
 // 写真・人物・キャラクターの絵は複製しない。題字の「未来」に続く小さい2字は未判読。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import {SHEET} from './hall-w11-kit.js'
 export const cells={
   title:[0,0,1024,520],zone:[1024,0,1024,406],film:[1024,414,1024,415],
@@ -11,7 +13,7 @@ const sans='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothi
 export function printSheet(scale=1){
   const c=document.createElement('canvas')
   c.width=c.height=SHEET*scale
-  const g=c.getContext('2d')
+  const g=pen(c.getContext('2d'),letters)
   g.scale(scale,scale)
   g.fillStyle='#8a8d8e';g.fillRect(0,0,SHEET,SHEET)
   const page=(name,draw)=>{
@@ -24,13 +26,7 @@ export function printSheet(scale=1){
     if(width)g.fillText(s,x,y,width);else g.fillText(s,x,y)
   }
   // 未判読の行。字の幅ほどの濃淡を並べ、文としては読ませない。
-  const lines=(x,y,w,rows,size,ink,gap=1.75)=>{
-    g.fillStyle=ink
-    for(let r=0;r<rows;r++){
-      const end=r===rows-1&&rows>1?w*.62:w
-      for(let q=0,i=0;q<end-size;q+=size*1.12,i++)g.fillRect(x+q,y+r*size*gap+(i*7+r*3)%3*size*.08,size*(.62+.26*((i*5+r)%4)/3),size*.72)
-    }
-  }
+  const lines=(x,y,w,rows,size,ink,gap=1.75)=>{g.fillStyle=ink/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
   const line=(ink,w,...p)=>{g.strokeStyle=ink;g.lineWidth=w;g.lineCap='round';g.lineJoin='round';g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
   const frame=(ink,w,x,y,W,H,r=0)=>{g.strokeStyle=ink;g.lineWidth=w;g.beginPath();g.roundRect(x,y,W,H,r);g.stroke()}
   const round=(ink,x,y,W,H,r)=>{g.fillStyle=ink;g.beginPath();g.roundRect(x,y,W,H,r);g.fill()}

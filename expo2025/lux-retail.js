@@ -1,5 +1,7 @@
 // C02 ルクセンブルク館。会期の順路板、協会VR 181・186秒、STDM竣工写真、swce1j6JWPc 1584〜1656秒。
 // lux-frame.js と同じ u,v。以下の造作は [u,v,高さ]。ACT3出口とボウリングは館側。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade as sunShade,vert,varying} from './light.js'
 import {fixedPrint} from './static-memory.js'
@@ -119,7 +121,7 @@ export function luxRetail(meshes,light,mobile,renderer){
 function lettering(mobile){
  const canvas=document.createElement('canvas')
  canvas.width=1536;canvas.height=1024
- const c=canvas.getContext('2d'),white='#fffaf1',black='#20212a',red='#cf213c',cyan='#25a4d4'
+ const c=pen(canvas.getContext('2d'),letters),white='#fffaf1',black='#20212a',red='#cf213c',cyan='#25a4d4'
  const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
  function label(t,x,y,w,h,color=white,align='center',weight=600){
   c.fillStyle=color;c.font=weight+' '+h+'px Arial, "Hiragino Sans", sans-serif'
@@ -144,7 +146,7 @@ function lettering(mobile){
   const sx=w/c.measureText(t).width,sy=cap/100/em
   c.translate(x,foot);c.scale(sx,sy)
   const chip=document.createElement('canvas');chip.width=chip.height=20
-  const b=chip.getContext('2d');b.strokeStyle='#b9bdc1';b.lineWidth=1.15
+  const b=pen(chip.getContext('2d'),letters);b.strokeStyle='#b9bdc1';b.lineWidth=1.15
   for(let i=-20;i<24;i+=5){b.beginPath();b.moveTo(i,20);b.lineTo(i+20,0);b.stroke()}
   const hatch=c.createPattern(chip,'repeat')
   hatch.setTransform?.(new DOMMatrix([1/sx,0,0,1/sy,0,0]))
@@ -680,23 +682,20 @@ function build(light,mobile){
  for(const v of [1.037,2.575])box(.073,v,1.498,.016,1.384,.794,0x313542,9)
  for(const [j,width]of [.33,.29,.38,.35,.36,.24,.33,.37,.25,.28,.34,.37,.36,.31,.3,.35,.27,.36,.34,.27].entries()){
   const y=1.773-j*.031
-  for(let n=0;n<9;n++)mark(4.58+width*(n+.5)/9,y,width*.093,n%3?.011:.009,j===0?white:0xb6bdc7)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  for(const v of [5.213,5.495,6.023,6.931]){
   for(let i=0;i<4;i++){
    const y=1.746-i*.149
    mark(v,y,.033,.041,white)
-   mark(v-.017,y-.048,.151,.013,silver)
-   mark(v-.028,y-.073,.127,.007,steel)
+   /* 読めない行。文字に見せかけないため描かない（未確認） */
   }
  }
  for(let i=0;i<24;i++){
   const p=j=>[.087,2.552+.202*Math.cos(j*tau/24),1.48+.205*Math.sin(j*tau/24)]
   pipe(p(i),p(i+1),i%6===0?.011:.004,silver,0,.004,3,false)
  }
- mark(6.319,1.81,.588,.021,white)
- mark(6.332,1.77,.456,.014,silver)
- mark(6.498,1.175,.736,.009,silver)
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  for(let i=0;i<5;i++)for(let j=0;j<3;j++){
   const u=.93+(i-2)*.301,v=6.527+j*.3
   box(u,v,.017,.294,.294,.011,0xc0bbb2,12)
@@ -787,7 +786,7 @@ function build(light,mobile){
      for(const s of [-1,1]){
       const m=u+s*.27+(s<0?-.02:.03),h=s<0?.283:.262
       place(m,.17,t+h/2,.205,.008,h,card)
-      for(let l=0;l<11;l++)place(m-(l<2||l===10?0:.004),.176,t+h-.03-l*.0125,l<2?.09:.155-(l*7%4)*.008,.002,.0035,l<2?black:0x9ea0a3)
+      /* 読めない行。文字に見せかけないため描かない（未確認） */
       if(s<0)for(const e of [-1,1])place(m+e*.043,.176,t+.066,.078,.002,.066,e<0?0x4c4a5c:0x6b4d43)
       else place(m+.055,.176,t+.05,.036,.002,.036,0x55565c)
      }

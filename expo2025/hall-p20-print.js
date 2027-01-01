@@ -1,5 +1,7 @@
 // P20 の文字と地球儀の版面。会期写真で読めた文字だけを描き直す。
 // 読めない箇所は字を作らず、同じ位置と長さの光の帯または淡い行だけを残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const W=2048,H=2048
 // 各版面の [x, y, 幅, 高さ]
@@ -17,7 +19,7 @@ function put(c,text,x,y,size,color,{weight=500,family=sans,align='left',width}={
 }
 function sheet(){
   const b=document.createElement('canvas');b.width=W;b.height=H
-  const c=b.getContext('2d')
+  const c=pen(b.getContext('2d'),letters)
   // 硝子の色だけを載せるための白い余白。
   c.fillStyle='#ffffff';c.fillRect(...area.clear)
   // 日葡で音の似た言葉。P06 の写真と来場者の写真の両方で同じ行に確認した語。
@@ -45,8 +47,8 @@ function sheet(){
   put(c,'カンティーノによるポルトガル製世界地図は最も古い航海図の一つ',6,1150,48,'#3a3a55',{family:narrow})
   put(c,'The Portuguese Cantino Plani',6,1208,36,'#3a3a55',{family:narrow})
   put(c,'O planisfério português de',6,1258,32,'#3a3a55',{family:narrow})
-  put(c,'Portugal é líder em energias renováveis, pesquisa oceânica, sistemas robóti',6,1332,42,'#3a3a55',{family:narrow})
-  put(c,'renewable energy, ocean research vessels, robotic systems,',6,1402,50,'#3a3a55',{family:narrow})
+  put(c,'Portugal é líder em energias renováveis, pesquisa oceânica, sistemas robóti',6,1332,42,'#3a3a55',{family:narrow,width:1486})
+  put(c,'renewable energy, ocean research vessels, robotic systems,',6,1402,50,'#3a3a55',{family:narrow,width:1486})
   put(c,'査、ロボットシステム、航空航法の分',6,1490,62,'#3a3a55',{family:narrow})
   // スタンプ台の案内。中央下の円形の図柄は公式キャラクターを含むため描かず、枠だけを残す。
   const [x,y,w,h]=area.stamp
@@ -96,7 +98,7 @@ const coast=[
 ]
 function globe(){
   const b=document.createElement('canvas');b.width=1536;b.height=768
-  const c=b.getContext('2d')
+  const c=pen(b.getContext('2d'),letters)
   const wash=c.createLinearGradient(0,0,0,768);wash.addColorStop(0,'#1f62f2');wash.addColorStop(1,'#0c3fd8')
   c.fillStyle=wash;c.fillRect(0,0,1536,768)
   const at=([a,h])=>[(a+180)/360*1536,(90-h)/180*768]
@@ -112,8 +114,8 @@ function globe(){
   for(const list of [[[-46,60],[-40,66],[-36,74],[-46,72],[-50,64]],[[-84,22],[-76,20],[-70,19],[-75,23]],[[-74,11],[-60,9],[-48,0],[-36,-6],[-42,-8],[-58,2],[-70,7]]]){
     c.beginPath();list.forEach((p,i)=>i?c.lineTo(...at(p)):c.moveTo(...at(p)));c.closePath();c.fill()
   }
-  // 赤い文字列は判読できないため、経線に沿う色の帯だけ残す。
-  c.fillStyle='rgba(214,54,120,.55)';c.fillRect(at([-34,0])[0],at([0,62])[1],7,210)
+  // 経線に沿う赤い文字列の読めない字は描かない（未確認。読めたら字を入れる）。
+  c.fillStyle='rgba(214,54,120,.55)'
   put(c,'1502',at([-96,0])[0],at([0,3.5])[1],54,'#f4fbff',{weight:700,family:narrow})
   put(c,'Cantino Planisphere',at([-40,0])[0],at([0,3])[1],20,'#e9f5ff',{family:narrow})
   put(c,'Mapa de Cantino',at([-40,0])[0],at([0,8.5])[1],20,'#e9f5ff',{family:narrow})

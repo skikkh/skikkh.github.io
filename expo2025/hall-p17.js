@@ -1,3 +1,5 @@
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 import {skins,toHall,FL} from './hall-p17-skin.js'
@@ -58,7 +60,7 @@ function openDoors(geometry){
 
 function print(size,scale,draw,renderer,alpha){
   const c=document.createElement('canvas');c.width=Math.round(size[0]*scale);c.height=Math.round(size[1]*scale)
-  draw(c.getContext('2d'),c.width,c.height)
+  draw(pen(c.getContext('2d'),letters),c.width,c.height)
   const t=new T.CanvasTexture(c);t.flipY=false;t.premultiplyAlpha=!!alpha
   t.minFilter=T.LinearMipmapLinearFilter;t.magFilter=T.LinearFilter;t.generateMipmaps=true
   t.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||1);fixedPrint(t)

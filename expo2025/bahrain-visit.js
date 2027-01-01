@@ -1,3 +1,5 @@
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import {windVertex,clothAir} from './pavilion-wind.js'
 // P34 正面の左上投影を原点とし、右・高さ・奥行の順で組む。
 // 会期写真・断面との対応は第162回と第209回 バーレーン館/調査を参照。
@@ -169,7 +171,7 @@ function make(){
 function printing(){
  const board=document.createElement('canvas')
  board.width=1024;board.height=1536
- const c=board.getContext('2d')
+ const c=pen(board.getContext('2d'),inkLetters)
  let seed=417
  const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const rect=(x,y,w,h,ink)=>{c.fillStyle=ink;c.fillRect(x,y,w,h)}
@@ -181,7 +183,7 @@ function printing(){
    c.font=weight+size+'px "Times New Roman",serif';c.fillStyle=colour;c.textAlign='left';c.fillText(t,x,y,w)
  }
  function rows(x,y,n,w){
-   for(let i=0;i<n;i++)for(let j=0;j<w-(i===n-1?w*.37:2);j+=3)rect(x+j,y+i*3.6,1+r()*2,1.6,'rgba(53,45,38,'+(.18+r()*.59)+')')
+   for(let i=0;i<n;i++)for(let j=0;j<w-(i===n-1?w*.37:2);j+=3){r();r()}/* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  function path(v,colour,line=0){
    c.beginPath()
@@ -254,9 +256,9 @@ function printing(){
  rect(548,400,5,8,'#d95b3e')
  for(const [t,x,y,s] of [['IRAQ',-52,276,12],['KUWAIT',24,311,13],['IRAN',320,396,12],['SAUDI ARABIA',46,474,13],['BAHRAIN',158,489,14],['QATAR',186,528,12],['UNITED ARAB',362,530,11],['EMIRATES',362,542,11],['OMAN',400,561,11]])text(t,x,y,130,s,t==='BAHRAIN'?'#33291f':'#7a6c60')
  left('真珠の遺産',280,68,90,18);left('Pearling Legacies',280,90,120,18);left('إرث اللؤلؤ',280,109,70,17)
- for(const [y,n,w] of [[148,2,282],[172,6,288],[248,2,270],[274,7,282]])for(let i=0;i<n;i++)for(let j=0;j<(i===n-1?w*.6:w);j+=3)rect(280+j,y+i*10.6,1.4+r()*1.4,5.4,'rgba(60,50,42,'+(.34+r()*.4)+')')
- for(const [y,w] of [[366,46],[384,92]])for(let j=0;j<w;j+=3)rect(556-w+j,y,2.2,7,'rgba(50,42,36,'+(.5+r()*.4)+')')
- for(const [y,w] of [[401,18],[409,30],[421,46],[430,76]])for(let j=0;j<w;j+=3)rect(541-w+j,y,2,4.6,'rgba(70,60,52,'+(.35+r()*.4)+')')
+ for(const [y,n,w] of [[148,2,282],[172,6,288],[248,2,270],[274,7,282]])for(let i=0;i<n;i++)for(let j=0;j<(i===n-1?w*.6:w);j+=3){r();r()/* 読めない行。文字に見せかけないため描かない（未確認） */}
+ for(const [y,w] of [[366,46],[384,92]])for(let j=0;j<w;j+=3)r()/* 読めない行。文字に見せかけないため描かない（未確認） */
+ for(const [y,w] of [[401,18],[409,30],[421,46],[430,76]])for(let j=0;j<w;j+=3)r()/* 読めない行。文字に見せかけないため描かない（未確認） */
  for(let j=0;j<4;j++){c.strokeStyle='#6d6257';c.lineWidth=1.3;c.beginPath();c.moveTo(556+j*4,69);c.quadraticCurveTo(586,70+j*2,590-j*3,108-j*7);c.stroke()}
  c.restore()
  // 2階左の壁の「海をつなぐ」の幕。縦長の紙面を横に寝かせて収める。本文は字群。

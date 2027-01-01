@@ -1,5 +1,7 @@
 // C13 スペイン館の印刷面・映像の文字。会期中の写真で読めた文と行組みだけを描く。
 // 出典は 調査/返却/出典と照合.md。読めない解説は行の位置と濃淡に留め、文を作らない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 const JP='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif'
 const LATIN='"Barlow Condensed","Roboto Condensed","Arial Narrow",Arial,'+JP
 export const pirates=['2012年、米国の裁判所の画期的な判決','により50万枚の硬貨を取り戻すための権','利がスペインに認められました。これらの','硬貨は1804年にイギリス軍によってジブ','ラルタル海峡で沈没させられた「ヌエスト','ラ・セニョーラ・デ・ラス・メルセデス」号の','貴重な積荷でした。こうして、難破船を略','奪し、沈没船の調査を妨げていたトレジャー','ハンター会社のオデッセイの主張が拒否','されました。この判決は大変重要な先例と','なり、スペインは国際的な水中遺産保護','の最前線に立つことになります。アイズナー','賞を受賞した漫画家パコ・ロカや米国アカ','デミー賞受賞監督アレハンドロ・アメナバ','ルなどのクリエーターがこの出来事に着','想を得ています。この物語は、私たちの相','互に複雑に絡み合った世界を理解するた','めに、必要不可欠な知識の源を保存する','べく日々働いている人々を称えています。','スペインは、「ヌエストラ・セニョーラ・デ・ラ','ス・メルセデス」号の宝物を保護するだけ','ではなく、それを展示し、さらには、このス','トーリーが結び合わせるラテンアメリカ諸','国とそれを共有するために多大の努力を','払ってきました。']
@@ -48,10 +50,10 @@ function wave(c,x,y,w,color){
 let seed=1
 const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
 // 判読できない本文。写真の行数と行長を残す。
-function density(c,x,y,w,n,step,color){
+function density(c,x,y,w,n,step,color){/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */
  for(let i=0;i<n;i++){
   const end=i===n-1?w*.62:w*(.93+.07*random())
-  for(let j=0;j<end;j+=step*.62)if(random()>.12)rect(c,x+j,y+i*step,step*.4*(0.6+.4*random()),step*.34,color)
+  for(let j=0;j<end;j+=step*.62)if(random()>.12)void[c,x+j,y+i*step,step*.4*(0.6+.4*random()),step*.34,color]
  }
 }
 function turbine(c,x,y,h,color,w=3,a=0){
@@ -260,6 +262,17 @@ function draws(){
  add('white',16,16,c=>rect(c,0,0,16,16,'#fff'))
  add('landmask',1024,512,c=>{rect(c,0,0,1024,512,'#fff');for(const p of land)fill(c,p.map(([a,b])=>[(a+180)*1024/360,(90-b)*512/180]),'#000');rect(c,0,480,1024,32,'#000')})
  menus(add)
+ // 海藻の水槽の先に並ぶ、光る説明板2枚。来場者の写真で読めた題だけを組む。本文は書き写さず空ける。
+ const glow=(c)=>{const g=c.createLinearGradient(0,0,0,640);g.addColorStop(0,'#4b83d8');g.addColorStop(1,'#1c4d8d');c.fillStyle=g;c.fillRect(0,0,330,640)}
+ add('livingEN',330,640,c=>{glow(c)
+  wave(c,165,42,44,'#8fdcf5');text(c,'LIVING TECHNOLOGY',165,86,30,'#8fdcf5',{weight:700,max:248})
+  wave(c,165,330,44,'#e8ea6c');text(c,'TECNOLOGÍA VIVA',165,374,30,'#e8ea6c',{weight:700,max:214})})
+ add('livingJP',330,640,c=>{glow(c)
+  wave(c,165,42,50,'#fff');text(c,'息づく技術',165,92,36,'#fff',{font:JP,weight:700})
+  c.beginPath();c.arc(165,522,106,0,Math.PI*2);c.strokeStyle='#8fdcf5';c.lineWidth=1.4;c.stroke()
+  // 円の上の小さな魚の印。上半分が黄、下半分が赤。
+  for(const [k,d]of [['#efc24a',0],['#c5371f',6]]){c.beginPath();c.moveTo(138,446+d);c.bezierCurveTo(152,434+d,172,456+d,194,444+d);c.lineTo(194,450+d);c.bezierCurveTo(172,462+d,152,444+d,138,446+d);c.closePath();c.fillStyle=k;c.fill()}
+  text(c,'生きているテクノロジー',165,480,15,'#fff',{font:JP,weight:600})})
  return list
 }
 // レストランの案内。丸い案内は 02_002・04_025、品書きは 01_006・03_034・04_026・04_027 で読めた文と値段。
@@ -346,7 +359,7 @@ export function printSheet(width=4096,scale=1,make=(w,h)=>{const c=document.crea
  }
  const top=Math.max(...sky.map(s=>s[1]))
  const height=Math.ceil(top/4)*4
- const canvas=make(width*scale,height*scale),c=canvas.getContext('2d')
+ const canvas=make(width*scale,height*scale),c=pen(canvas.getContext('2d'),letters)
  const map={}
  for(const e of list){
   c.save();c.scale(scale,scale);c.translate(e.x,e.y);c.beginPath();c.rect(0,0,e.w,e.h);c.clip()

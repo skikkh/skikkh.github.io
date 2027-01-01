@@ -1,4 +1,6 @@
 // X06 館内の版面。写真は貼らず、判読できた文言と図柄の配置だけを線と面で描き起こす。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const pi=Math.PI
 const random=seed=>()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
@@ -7,7 +9,7 @@ const sans='"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif',round='"Futur
 function sheet(size,mobile){
  const k=mobile?.5:1,c=document.createElement('canvas')
  c.width=c.height=size*k
- const g=c.getContext('2d'),rect={}
+ const g=pen(c.getContext('2d'),inkLetters),rect={}
  g.scale(k,k)
  return {rect,g,
   tile(name,x,y,w,h,bg,draw){
@@ -252,7 +254,7 @@ function exhibitSheet(mobile){
   g.fillStyle='#f7f6f2';g.textAlign='center';g.font=`600 104px ${sans}`;g.fillText('創造の源',w/2,142);g.font=`500 59px ${round}`;g.fillText('Source of Creation',w/2,228)
  })
  // 原画の版面。構図と色の配置まで。手書きの本文は読めた範囲がなく、行の密度のみを残す。
- const scribble=(g,x,y,w,n,color,seed=3)=>{const r=random(seed);for(let i=0;i<n;i++){let u=x;while(u<x+w*(i===n-1?.6:1)){const l=5+r()*7;line(g,color,1.6,[u,y+i*13],[u+l*.5,y+i*13-6*r()],[u+l,y+i*13+3*r()]);u+=l+4}}}
+ const scribble=(g,x,y,w,n,color,seed=3)=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  s.tile('原画1',706,0,330,470,'#fdfdfb',(g,w,h)=>{
   const a=g.createLinearGradient(0,0,0,220);a.addColorStop(0,'#163e86');a.addColorStop(.7,'#4c8fca');a.addColorStop(1,'#0e2a5a');g.fillStyle=a;g.fillRect(0,0,w,222)
   for(let i=0;i<20;i++){g.save();g.translate(156,44);g.rotate(i*.314);g.fillStyle='rgba(255,250,215,.28)';g.beginPath();g.moveTo(0,0);g.lineTo(280,-9);g.lineTo(280,9);g.fill();g.restore()}
@@ -386,7 +388,7 @@ export function hallPrints(mobile){
 // 太陽の映像に重なる観測時刻だけを書き換える小さな面。
 export function clockPanel(){
  const c=document.createElement('canvas');c.width=512;c.height=64
- const g=c.getContext('2d'),t=new T.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=T.LinearFilter
+ const g=pen(c.getContext('2d'),inkLetters),t=new T.CanvasTexture(c);t.generateMipmaps=false;t.minFilter=T.LinearFilter
  let last=''
  return {texture:t,write(s){
   if(s===last)return

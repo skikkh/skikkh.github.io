@@ -1,5 +1,7 @@
 // NTTパビリオン館内の印字。会期中の写真で読めた文だけを描き直す。写真そのものは使わない。
 // 版面の割付はDOMなしで決まり、描画は最初に館へ近づいたときに1回だけ行う。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 export const sheet=[2048,4096]
 const wanted={
   z1:[860,900],z2:[1100,1290],logo:[1130,330],film:[1130,330],journey:[800,190],
@@ -36,7 +38,7 @@ const slab='"Rockwell","Roboto Slab","Courier New",serif'
 export function printSheet(scale=1){
   const canvas=document.createElement('canvas')
   canvas.width=sheet[0]*scale;canvas.height=sheet[1]*scale
-  const g=canvas.getContext('2d')
+  const g=pen(canvas.getContext('2d'),inkLetters)
   g.scale(scale,scale)
   g.fillStyle='#000';g.fillRect(0,0,...sheet)
   const on=(name,draw)=>{
@@ -75,7 +77,7 @@ export function printSheet(scale=1){
     V:'M6,-20L44,96M78,15L50,96'
   }
   function letter(c,x,y,size,frame){
-    g.save();g.translate(x,y);g.scale(size/100,size/100)
+    g.save();g.inkShapes=1;g.translate(x,y);g.scale(size/100,size/100)
     if(frame){
       g.lineWidth=2.2
       g.strokeRect(-3,-3,102,106);g.beginPath();g.ellipse(48,50,60,62,0,0,Math.PI*2);g.stroke()
@@ -84,10 +86,10 @@ export function printSheet(scale=1){
     else{
       g.beginPath();g.rect(0,0,c==='E'?92:100,100);g.clip()
       g.lineWidth=29;g.lineCap=g.lineJoin='round'
-      g.stroke(new Path2D(strokes[c]))
+      g.stroke(Object.assign(new Path2D(strokes[c]),{d:strokes[c]}))
       if(c==='A')dot(48,49,14.5)
     }
-    g.restore()
+    g.inkShapes=0;g.restore()
   }
   function brand(frame){
     const size=118,pitch=138

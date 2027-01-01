@@ -1,5 +1,7 @@
 // S02 チリ館。集成材の九架構、手織りのマクン、三面の投影、展示ケースを受付から出口まで歩ける形で組む。
 // 根拠は調査/返却/照合.tsv。上映は色面・水・湖・天文の独自の静止画で、人物写真と音は再現しない。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {world,room,pv,hall,doors,lintel,ground,deck,slab,ramps,surface,lowerBays,showcase,tablet,monitor,bleacher,cart,totem,strips,hallFloor} from './hall-s02-plan.js'
 import {materials} from './hall-s02-shade.js'
@@ -600,7 +602,7 @@ const makunJapanese=['当パビリオンの中心にあるのは、チリに存�
 function inkSheet(mobile){
   if(typeof document==='undefined')return null
   const cv=document.createElement('canvas');const k=mobile?.5:1;cv.width=2048*k;cv.height=2048*k
-  const c=cv.getContext('2d'),sans='"Helvetica Neue","Hiragino Sans","Noto Sans JP",sans-serif'
+  const c=pen(cv.getContext('2d'),inkLetters),sans='"Helvetica Neue","Hiragino Sans","Noto Sans JP",sans-serif'
   const text=(s,x,y,size,color,max,weight=500,align='left')=>{c.font=weight+' '+size+'px '+sans;c.fillStyle=color;c.textAlign=align;c.textBaseline='middle';c.fillText(s,x,y,max)}
   if(k!==1)c.scale(k,k)
   // 場面名。白い札に位置の印。

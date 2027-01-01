@@ -1,6 +1,7 @@
 // 094 S13。球の真下が原点。RAU上下階、ramps-section、sphere-sectionの輪郭を
 // 3-81-0の外周39.18mに合わせた。実測できない床高・手摺・什器は近似。
 // T は館専用の呼出側から受け取り、Three.js の二重読み込みを避ける。
+import {pen} from './outline-share.js'
 const ground=.036,deck=4.32,mid=(ground+deck)/2
 // x始点、終点、床高さ、奥行の範囲。水平な折返しも床と判定の双方で使う。
 const ramps=[
@@ -522,10 +523,10 @@ function makeBatch(T){
 // 文字面の下段に置く見出し。[x,y,幅,高さ]は画素。
 const print={once:[0,1536,300,104],today:[300,1536,300,104],now:[600,1536,300,104],
  onceJ:[0,1640,300,48],todayJ:[300,1640,300,48],nowJ:[600,1640,300,48],
- charge:[0,1692,240,116],body:[250,1692,220,70],bodyE:[480,1692,220,92],
+ charge:[0,1692,240,116],shop:[702,1692,196,94],body:[250,1692,220,70],bodyE:[480,1692,220,92],
  food:[0,1810,512,122],energy:[512,1810,512,122],ride:[0,1932,512,114],design:[512,1932,330,114],
  fruit:[902,1538,58,64],sea:[964,1538,58,64],leaf:[902,1606,58,64],solar:[964,1606,58,64],
- grid:[902,1674,58,64],boat:[964,1674,58,64],house:[902,1742,58,64]}
+ wave:[848,1936,172,104],grid:[902,1674,58,64],boat:[964,1674,58,64],house:[902,1742,58,64]}
 // 3番目の壁の地球。中心は北緯21.4度、東経142.8度、傾き5.6度。経度・緯度の海岸線は大まかな地理。
 const lands=[
  [180,66,170,60,163,58,160,53,157,51,155.5,57,155,59.5,143,59,137,54.5,141,52.5,140,48,135.5,44,131.5,43,129.5,41,127.7,39.5,129.3,37,129.3,35.3,126.4,34.5,126.6,37,125,38,125,39.6,121.5,39,121.5,40.8,118,39,119,37.3,122.5,37.2,119.5,35,121.8,31.7,122,29.5,119.5,25.8,116.5,23,113.5,22,110.3,21.2,108,21.6,106,19.5,108.8,15.5,109.3,12,106.8,10.4,104.8,8.7,105,10.5,102.5,12,100.8,13.4,99.5,10,100.5,7,103.4,4,104.2,1.4,103.3,1.4,100.5,5.5,98.3,8,98.5,13,97.5,16.5,94.3,16,94,19,91.5,22.5,88,21.6,82,16.5,80,13,77.5,8,74,15,72.8,20,69,22,57,26,50,45,60,75,105,78,140,73,180,70],
@@ -549,8 +550,11 @@ function globePoint(lon,lat){
 function labels(T){
  const c=document.createElement('canvas')
  c.width=1024;c.height=2048
- const ctx=c.getContext('2d')
+ const ctx=pen(c.getContext('2d'))
+ // 献立の画面は横長の面へ広げて貼るので、字だけ横を縮めて元の比率に戻す。
+ let squeeze=1
  function cell(i,background){
+   squeeze=i===8?.62:1
    if(i===16||i===17)ctx.setTransform(1,0,0,1,i===17?512:0,512)
    else if(i===8)ctx.setTransform(3,0,0,2,0,1024)
    else if(i===10)ctx.setTransform(1,0,0,2,768,1024)
@@ -561,7 +565,8 @@ function labels(T){
    ctx.textAlign=align
    ctx.fillStyle=color
    ctx.font='bold '+size+'px Arial, sans-serif'
-   ctx.fillText(str,x,y)
+   if(squeeze===1){ctx.fillText(str,x,y);return}
+   ctx.save();ctx.translate(x,y);ctx.scale(squeeze,1);ctx.fillText(str,0,0);ctx.restore()
  }
  function circle(x,y,r,color){
    ctx.fillStyle=color
@@ -571,7 +576,7 @@ function labels(T){
    ctx.fillStyle=ink
    for(let i=0;i<n;i++){
      const width=w*(i===n-1?.6:.96+.04*sin(i))
-     for(let m=0;m<width;m+=4)ctx.fillRect(x+m,y+i*5,3+.7*sin(m*i+1),1.82)
+     /* 読めない行。文字に見せかけないため描かない（未確認） */
    }
  }
  cell(1)
@@ -617,58 +622,59 @@ function labels(T){
  lines(115,108,17,3,'#363537')
  text('エコ・ランナー',166,144,13);lines(115,153,98,9)
  lines(115,202,16,3,'#404048')
- // 散策映像1227～1231秒の掲載価格。判読できる品目と欄だけ。単位は元の表示どおり。
+ // 散策映像1227～1231秒の掲載価格。文面は会期8月8日の画面の写真と照合。品切れの表示は、その日だけなので入れない。
  cell(8,'#f9f7f6')
  text('Drinks ドリンク',56,16,10)
  text('Food 軽食',181,16,10)
- const item=(x,y,n,price)=>{
+ const item=(x,y,n,price,color='#272531')=>{
    ctx.save()
    ctx.translate(x,y);ctx.scale(.68,1)
    ctx.font='7px Arial, sans-serif'
-   ctx.fillStyle='#272531';ctx.textAlign='left'
+   ctx.fillStyle=color;ctx.textAlign='left'
    ctx.fillText(n,0,0,x<100?120:151)
    ctx.restore()
-   text(String(price),x<100?106:242,y,7,'#272531','right')
+   if(price)text(String(price),x<100?106:242,y,7,'#272531','right')
  }
  text('HOT COFFEE ホットコーヒー',56,31,7)
  item(7,40,'Coffee ホットコーヒー',500)
  item(7,48,'Espresso エスプレッソ',500)
- item(7,56,'Cappuccino カプチーノ',500)
- item(7,64,'ラテ Dairy 牛乳',500)
- lines(7,68,62,2,'#916c67')
- text('HOT TEA ホットティー',56,88,7)
+ item(7,56,'Cappuccino カプチーノ Dairy 牛乳',500)
+ item(7,64,'Latte ラテ Dairy 牛乳',500)
+ item(7,71,'*Decaf coffee possible for all')
+ item(7,77.5,'*ノンカフェインもあります',0,'#b8413c')
+ text('HOT TEA ホットティー',56,89,7)
  item(7,98,'Tea - different flavours 各種ティー',300)
  text('ICED DRINKS 冷たいドリンク',56,111,7)
  item(7,120,'Ice Coffee アイスコーヒー',500)
  item(7,129,'Ice Tea アイスティー',300)
  text('SOFT DRINKS-WATERS-JUICES',56,143,6)
- lines(17,147,84,1)
- for(const [j,word] of ['ミネラルウォーター','炭酸水','コカ・コーラ','コカ・コーラ・ゼロ','アクエリアス','オレンジジュース','りんごジュース'].entries())item(7,161+j*8,word,[250,250,400,400,400,350,350][j])
+ text('ソフトドリンク・ミネラルウォーター・ジュース',56,151,5)
+ for(const [j,word] of ['Still Water ミネラルウォーター 0.5 L','Sparkling Water 炭酸水 0.5 L','Coca-Cola コカ・コーラ 0.5 L','Coca-Cola Zero コカ・コーラ・ゼロ 0.5 L','Aquarius アクエリアス 0.5 L','Orange Juice オレンジジュース 0,2 L','Apple Juice りんごジュース 0,2 L'].entries())item(7,161+j*8,word,[250,250,400,400,400,350,350][j])
  text('BEER (0.0%) ノンアルコールビール',57,224,6)
- lines(7,231,64,1)
+ item(7,235,'Heineken ハイネケン 0,33 L',450)
  text('SWEET スイーツ',181,31,8)
  item(117,43,'Stroopwafel ストロープワッフル',450)
- item(117,56,'Vanilla (soft) ice cream with stroopwafel crumble',650)
- lines(117,60,83,1)
+ item(117,56,'Vanilla (soft) ice cream with stroopwafel crumble 砕いたストロープ')
+ item(117,65,'ワッフルをトッピングしたソフトクリーム(バニラ味)',650)
  text('FISH 魚',181,81,8)
  item(117,94,'Herring with onions 塩漬けニシンの玉ねぎ添え',900)
  item(117,108,'Herring on a bun with onions 塩漬けニシンの玉ねぎ添えサンドイッチ',750)
- text('Japan    NL',181,122,9);text('♥',187,122,8,'#da0e34')
+ text('Japan    NL',181,122,9);text('♥',185.8,122,7,'#da0e34')
  item(117,145,'Onigiri Hutspot ニンジン入りヒュッツポットおにぎり',650)
- item(117,161,'Onigiri Bitterbal with vegetarian beef',650)
- lines(117,166,42,1)
- item(117,184,'Dutch Gouda cheese sandwich with mustard',700)
- lines(117,189,66,1)
- text('Allergens',139,222,7);text('食物アレルギー表示',139,230,5.5)
+ item(117,161,'Onigiri Bitterbal with vegetarian beef ベジタリアンビーフを使った')
+ item(117,169,'ビターバルおにぎり',650)
+ item(117,184,'Dutch Gouda cheese sandwich with mustard オランダ産ゴーダチーズの')
+ item(117,192,'サンドイッチ (マスタードソース)',700)
+ text('Allergens',139,222,7);text('食物アレルギー表示:',139,230,5.5)
  for(const [j,word] of ['Eggs 卵','Fish 魚','Wheat 小麦','Milk 牛乳','Mustard マスタード'].entries()){
    const row=215+j*8
    circle(170,row-2,2.6,['#f99e5c','#415f9d','#e6ba53','#cbcbcb','#c59130'][j])
    ctx.fillStyle='#292728';ctx.textAlign='left'
    ctx.font='bold 6px Arial, sans-serif'
-   ctx.fillText(word,176,row,44)
+   ctx.save();ctx.translate(176,row);ctx.scale(.62,1);ctx.fillText(word,0,0,70);ctx.restore()
  }
  // 凡例の右端から5単位空け、同じ円形の印を縮めて使う。
- ctx.drawImage(c,256,0,256,256,225,221,25,25)
+ ctx.drawImage(c,256,0,256,256,230,217,17,29.6)
  // 会期1102秒。階段の降り口から右手の協賛壁、正面にオーブを戻す案内。
  cell(9)
  text('We thank our partners',84,31,14,'white')
@@ -882,11 +888,11 @@ function headings(ctx){
  }
  // 読めない文字は、語の切れ目を持つ細い縦線の並びにする。
  const unread=(x,y,w,size)=>{
-   for(let i=0,u=0;u<w;i++,u+=size*.21)if((i*7)%23>3)ctx.fillRect(x+u,y-size*.5,size*.075,size*.5)
+   for(let i=0,u=0;u<w;i++,u+=size*.21){/* 読めない行。文字に見せかけないため描かない（未確認） */}
  }
  const rows=([x,y,w,h],n,indent=0)=>{
    const step=h/n
-   for(let i=0;i<n;i++)for(let j=indent*(i%2);j<w*(i===n-1?.55:.95+.05*sin(i));j+=7)ctx.fillRect(x+j,y+2+i*step,4.6+sin(j+i),step*.46)
+   for(let i=0;i<n;i++)for(let j=indent*(i%2);j<w*(i===n-1?.55:.95+.05*sin(i));j+=7){/* 読めない行。文字に見せかけないため描かない（未確認） */}
  }
  ctx.fillStyle='#fff'
  for(const [key,lines] of [['once',[['Once,',38,92],['we battled water',2,267],['to keep it out',82,208]]],
@@ -900,6 +906,8 @@ function headings(ctx){
    lines.forEach((t,i)=>write(t,x+2,y+19+i*23,19,294,'bold '))
  }
  write('CHARGE',14,1744,55,224,'bold ')
+ write('SHOP & CAFE',705,1727,38,190,'bold ')
+ write('ショップ&カフェ',705,1776,33,190,'bold ')
  write('チャージする',2,1798,38,234,'bold ')
  rows(print.body,7);rows(print.bodyE,10)
  // 「water」だけを大きく組む。二行目は右寄せ。
@@ -922,6 +930,8 @@ function headings(ctx){
  unread(x+6,y+34,w-60,29);unread(x+30,y+69,104,29)
  write('able design',x+w-8,y+69,29,176,'','right')
  unread(x+90,y+91,w-104,15);unread(x+150,y+110,w-164,15)
+ // 波力の円板の題。来場者の写真（2025年）。本文と社名は空ける（未確認）。
+ {const [x,y]=print.wave;write('Wave Energy',x+3,y+20,24,166);write('Conversion',x+3,y+46,24,166);write('波力エネルギー変換',x+3,y+91,18,166)}
  // 事例写真は題材の色と明暗の帯まで。写真は写し取らない。
  const band=(key,...list)=>{const [x,y]=print[key];for(const [c,u,v,w,h] of list){ctx.fillStyle=c;ctx.fillRect(x+u,y+v,w,h)}}
  band('fruit',['#f6f1ea',0,0,58,64],['#d98a4c',22,30,12,10],['#8c9a4c',10,38,10,9])
@@ -1213,13 +1223,14 @@ function gallery({box,rod,quad,sign,ball,plate,board}){
      }
      plate(points,pixels)
    }
+   if(key==='boat')for(const [v,h,a,b] of [[.44,.36,0,56],[-.20,.19,72,30]])board(...at(edge+.07*r+.35*r,v*r,.057),.70*r,h*r*.62,side,[print.wave[0],print.wave[1]+a,172,b],0x24222a)
    if(key==='runner'){board(...at(0,0,.058),2*r,2*r,side,[768,256,256,256]);continue}
    for(let j=0;j<19;j++){
      const v=r*(.66-.068*j),u=edge+.07*r
      if(j===8||j===17)quad(at(u,v-.09*r,.056),at(u+.1*r,v-.09*r,.056),at(u+.1*r,v+.01*r,.056),at(u,v+.01*r,.056),0x8a8688)
      if(j===8||j===9||j>16)continue
      const w=Math.min(j<2||j===10?.42*r:.62*r,Math.sqrt(r*r-v*v)-u-.09*r)*(.93+.07*sin(j*2.7))
-     quad(at(u,v,.056),at(u+w,v,.056),at(u+w,v+.025*r,.056),at(u,v+.025*r,.056),j<2||j===10?0x6f6a70:0xa7a2a8)
+     /* 読めない行。文字に見せかけないため描かない（未確認） */
    }
  }
  // 壁の見出し。前の壁の東と西、西の壁、北の壁。
@@ -1279,6 +1290,13 @@ function gallery({box,rod,quad,sign,ball,plate,board}){
  box(12.933,3.75,-4.006,13.12,7.6,.115,dark)
  box(19.439,2.29,-1.76,.131,4.58,4.484,dark)
  box(16.608,3.479,-.76,.17,6.966,2.49,dark)
+ // 階段の右壁の案内。会期8月8日の写真。矢印は右から水平に来て、左へ斜めに下りる形。
+ board(19.3645,5.29,-1,1.5,.7194,pi/2,print.shop,0xdfe3e2)
+ {
+   const at=(z,y)=>[19.3645,y,z],bar=(a,b,c,d,w)=>{const l=Math.hypot(c-a,d-b),u=-(d-b)/l*w,t=(c-a)/l*w;quad(at(a-u,b-t),at(c-u,d-t),at(c+u,d+t),at(a+u,b+t),0xdfe3e2)}
+   bar(-.27,4.71,-1.21,4.71,.019);bar(-1.2,4.712,-1.7,4.438,.019)
+   quad(at(-1.77,4.4),at(-1.641,4.392),at(-1.7,4.438),at(-1.707,4.514),0xdfe3e2)
+ }
  for(let j=0;j<steps;j++){
    const y=stairLevel(j+1),x=stairX+.299*(j+.5),z=-1.94+.2*(j+.5)
    box(x,y-step/2,-2.95,.299,step,2.015,0x66616a)

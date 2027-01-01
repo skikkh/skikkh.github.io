@@ -1,5 +1,7 @@
 // S11。GBRC No.23 の断面、PLATEAU 3-76-0 と協会の360°実写を基準にする。
 // u はリングから東へ、v は右（南）。各部の高さは世界座標で扱う。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
 import {attachDetail} from './detail-assets.js'
@@ -465,9 +467,7 @@ function builder(meshes,light,mobile){
    if(col.r<.02&&room.x>15.6&&abs(P.y-4.33)<.72){
     vec2 q=vec2(room.x-(room.y< -6.?16.7:16.95),P.y-4.33);
     float lit=1.-smoothstep(.05,.36,length(max(abs(q)-vec2(.5,.28),0.)));
-    float row=P.y*23.;
-    float ink=step(.45,fract(row))*step(.2,fract(sin(floor(row)*7.13+floor(q.x*31.)*1.7)*43.7))*step(abs(abs(q.x)-.33),.26)*step(-.12,q.y)*step(q.y,.3);
-    result=mix(result,vec3(.73,.53,.33)*(1.-.5*ink*(1.-smoothstep(.2,.55,fwidth(row)))),lit);
+    result=mix(result,vec3(.73,.53,.33),lit);
    }
   }
   // 下がり天井の温白色照明、壁付近の陰、壁と木目の反射を分ける。
@@ -653,7 +653,7 @@ function builder(meshes,light,mobile){
  function print(){
   const canvas=document.createElement('canvas')
   canvas.width=2048;canvas.height=printH
-  drawPrint(canvas.getContext('2d'),random)
+  drawPrint(pen(canvas.getContext('2d'),letters),random)
   atlas=new T.CanvasTexture(canvas);atlas.flipY=false;atlas.anisotropy=4
  }
  function done(){
@@ -686,16 +686,16 @@ function drawPrint(g,rnd){
  let rng=928
  const rr=()=>{rng=(Math.imul(1664525,rng)+1013904223)>>>0;return rng/4294967296}
  const line=(x,y,X,Y,w,c)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.moveTo(x,y);g.lineTo(X,Y);g.stroke()}
- // 5月3日掲載の来場記、端末の誘導画面。右端で切れる英文の末尾は行の濃淡だけを残す。
+ // 5月3日掲載の来場記、端末の誘導画面。英文の末尾は来場者の別の写真で補った。
  rect(0,1024,516,256,'#737988')
  // 円形パネルの割付は横510、縦253画素。縦横比を戻す。
  g.save()
  g.scale(2,1)
- text('ドリーム・リポジトリまで',105,1126,10,'white')
- text('夢を追いかけましょう。',100,1139,10,'white')
- text('Follow your',156,1172,10,'white')
- text('up to the Dream',146,1185,10,'white')
- for(let k=0;k<2;k++)for(let j=0;j<10+k*4;j++)rect(186-2*k+j*2.62,1168+k*13-(j%3),1.9,3+j%3,'#dbdce1')
+ // 来場者の写真2枚で読めた全文。日本語は左上、英文は右寄せで続く。
+ text('ドリーム・リポジトリまで',96,1093,7.4,'white')
+ text('夢を追いかけましょう。',89,1102,7.4,'white')
+ g.textAlign='right'
+ for(const [s,y,w] of [['Follow your dream',1124,400],['up to the Dream Repository.',1133,600]]){g.font=w+' 8px sans-serif';g.fillStyle='white';g.fillText(s,217,y)}
  g.restore()
  // 納入1、写真7-0。赤・白・多色の図案と赤い縁。判読不能の細部は草花・線・色の比率を優先。
  for(let i=0;i<10;i++){
@@ -904,7 +904,7 @@ function drawPrint(g,rnd){
    spot(746,y+15,17-j*4,14-j*3,'#f6f5ef')
   }
   text(String(3-i),790,y+10,14,'#9b3432')
-  for(let j=0;j<[6,4,5][i];j++)rect(804,y+1+j*6,[51,48,32,46,39,47][j],2,'#726e6b')
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  text('SINGAPORE',797,998,11)
  // 北側の赤い幕。写真1-1、6-4。白抜きの円と館名。
@@ -929,7 +929,7 @@ function drawPrint(g,rnd){
  const paper='#f8f4ea',red='#ad413a',grey='#938076'
  rect(1211,515,828,307,paper)
  function rows(x,y,w,n,c){
-  for(let j=0;j<n;j++)for(let m=0;m<6;m++)rect(x+w*m/6,y+4*j,w*(.088+.067*abs(sin(j*5+m*31))),1.43,c)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  function dish(x,y,j){
   spot(x,y,29,35,'#dbcaba',-.22);spot(x,y,27,33,'#fffaf4',-.22)
@@ -1002,10 +1002,7 @@ function drawPrint(g,rnd){
  })
  // 写真0-8の株名札。右は読めない札の行。
  text('ヤブラン',1312,1310,19,'#2c2b30');text('LILY TURF',1312,1326,11,'#3b3a40')
- for(let j=0;j<9;j++)rect(1279+7.4*j,1334,5.6,2.2,'#8d8b90')
- for(let j=0;j<5;j++)rect(1446+14*j,1296,11,13,j%2?'#6b696e':'#57555b')
- for(let j=0;j<11;j++)rect(1434+8.6*j,1320,6.8,5,'#77757a')
- for(let j=0;j<9;j++)rect(1447+7.4*j,1334,5.6,2.2,'#98969b')
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  // 白い格子に下がる赤い円札。題名だけを文字にし、本文は行の長さと濃淡で示す。
  for(let i=0;i<2;i++){
   const x=812+208*i
@@ -1014,7 +1011,7 @@ function drawPrint(g,rnd){
   a.addColorStop(0,'#ff9a2ad0');a.addColorStop(1,'#d8202000');spot(x+102,1290,60,74,a)
   ;(i?['シンガポール','パビリオンについて']:['ABOUT THE','SINGAPORE PAVILION']).forEach((t,j)=>text(t,x+102,1321+14*j,12.5,'#fff3ee'))
   ;[104,154,140,0,158,150,0,146,150,146,112,0,96,88,102].forEach((w,j)=>{
-   for(let k=0;k*13<w;k++)rect(x+102-w/2+k*13,1346+6.4*j,min(11,w-k*13),2.1,'#f3c9c4')
+   /* 読めない行。文字に見せかけないため描かない（未確認） */
   })
  }
 }
@@ -1527,7 +1524,7 @@ function exhibit(b){
   const c=cos(t),q=sin(t),n=[.4*c,.917,.4*q],at=(a,b,d=.021)=>[x-q*a-.917*c*b+n[0]*d,y+h+.4*b+n[1]*d,z+c*a-.917*q*b+n[2]*d]
   A.pillar(x,z,y,h,.013,0xc9c4cb,1,5)
   A.pipe([x,y+h,z],at(0,0,.017),.168,0xe9e5e2,1,18)
-  for(let j=0;j<5;j++){const w=j?.115-.012*abs(j-2):.075,b=.085-.04*j;A.quad(at(-w,b),at(w,b),at(w,b-.011),at(-w,b-.011),0x77716f)}
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  // 63秒の北側7枚、78秒の島の東端3枚と白い森の奥の3枚・2枚。
  for(const [x,z,h] of [[16.15,-7.72,.86],[16.42,-7.96,1.02],[16.72,-7.72,.88],[17,-7.94,1.04],[17.26,-7.74,.9],[17.55,-7.97,1.1],[17.86,-7.76,.92]])plate(x,z,h,PI/2)
@@ -1923,7 +1920,7 @@ function shops(b){
  for(const x of [20.618,21.653]){
   const z=x===20.618?4.178:4.251
   G.box(x,9.333,z,.287,.109,.012,0xe5e5e2)
-  for(let i=0;i<3;i++)G.box(x,9.357+.021*i,z-.008,.184+.039*sin(i),.007,.005,0x707381)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  G.box(21.62,8.801,4.238,.27,.058,.01,milk)
  for(let i=0;i<5;i++)G.box(21.54+i*.04,8.825,4.229,.013,.016,.009,0x8f564f)

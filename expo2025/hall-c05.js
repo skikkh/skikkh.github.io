@@ -1,5 +1,7 @@
 // C05 コモンズ-F館内。カザフスタン・アルメニア・ブルネイの三区画と共用通路。
 // 2025年7〜9月の来館記録と竣工写真から組んだ。実写の画像は使わず、読めない本文は行の濃淡に留める。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {kit} from './hall-c05-kit.js'
 import {drawInk,drawScreens,inkSize,screenSize} from './hall-c05-print.js'
@@ -12,7 +14,7 @@ import {hallFloor,world} from './hall-c05-route.js'
 function sheet(draw,[w,h],scale,renderer){
  const page=document.createElement('canvas')
  page.width=w*scale;page.height=h*scale
- const c=page.getContext('2d')
+ const c=pen(page.getContext('2d'),letters)
  c.scale(scale,scale);draw(c)
  const map=new T.CanvasTexture(page)
  map.flipY=false;map.premultiplyAlpha=true

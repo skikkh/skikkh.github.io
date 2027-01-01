@@ -1,4 +1,6 @@
 // W04 館内の面・材質・版面。座標は hall-w04-plan.js の平面 [x,h,y]。画像の追加取得はない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
 import {world,O,AX,AY,F,table,house} from './hall-w04-plan.js'
@@ -238,7 +240,7 @@ export function materials(light){
 export function press(size,mobile){
   const canvas=document.createElement('canvas'),W=mobile?size/2:size,k=W/size
   canvas.width=canvas.height=W
-  const g=canvas.getContext('2d')
+  const g=pen(canvas.getContext('2d'),letters)
   g.scale(k,k)
   let x=4,y=4,row=0
   const P=[],N=[],C=[],U=[],J=[]

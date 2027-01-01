@@ -250,6 +250,8 @@ function algae(b,L,yb,mobile){
   for(const [d,e,o,r,l,c] of [[-.52,.42,.72,.07,.62,0xe9e6c2],[-.78,.3,1.62,.075,.55,0xd7d58e],[.42,.5,.42,.075,.6,0xe6cfa4],[1.62,.46,.55,.08,.66,0xe9c59a],[1.42,.34,1.72,.07,.5,0xdfe0a0]]){const z=v+d;stand(z+.13,e);tube(u+e,yb(z)+o,z,r,l,c);b.rod([u+e,yb(z)+o+l*.6,z],[u+e,yb(z)+o+l*.6,z+.13],.009,0x26282a,K.metal)
    let p=[u+e,yb(z)+o+l,z];for(let i=1;i<=6;i++){const a=i/6*Math.PI,q=[u+e,yb(z)+o+l+.16*Math.sin(a),z+.07-.07*Math.cos(a)];b.rod(p,q,.006,0xc9b98a);p=q}}
  }
+ // 水槽の右に続く説明板。並びは来場者の写真1枚から、間隔と高さは推定。
+ for(const [name,v] of [['livingEN',-24.75],['livingJP',-26.15]]){const u=L(v)+.09,y=yb(v)+.42;b.box(u-.045,y+.97,v,.08,1.99,1.05,0x0c0d10);b.sign(name,[u+.004,y,v+.5],[0,0,-1],[0,1.94,0])}
 }
 // Greetings from Spain。3本目の細い下りと、4本目の広い下り。
 export function greetings(b,mobile,rnd){

@@ -1,5 +1,7 @@
 // P15 館内の印刷面。写真は貼らず、会期中の写真で読めた文言と版面を描き直す。
 // 読めない本文は行の位置と濃さだけを線で残す（bars）。人物・風景は写真を写さず簡略な絵にする。
+import {pen as inkPen} from './outline-pen.js'
+import letters from './inside-type.js'
 const SANS='"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
 const SERIF='Georgia,"Times New Roman","Hiragino Mincho ProN",serif',SCRIPT='"Snell Roundhand","Brush Script MT",cursive',NARROW='"Avenir Next Condensed","Arial Narrow","Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP",sans-serif'
 const TAU=Math.PI*2
@@ -30,10 +32,7 @@ function pen(c){
     if(row)text(row,x,at,size,color,o)
     return at+lead
   }
-  const bars=(x,y,w,n,lead,color,seed=1,thick=.38)=>{
-    const r=rng(seed*977+n);c.fillStyle=color
-    for(let i=0;i<n;i++){let a=0;const end=w*(i===n-1?.55:.94+.06*r());while(a<end){const l=Math.min(end-a,lead*(.7+2.6*r()));c.fillRect(x+a,y+i*lead,l,lead*thick);a+=l+lead*.3}}
-  }
+  const bars=(x,y,w,n,lead,color,seed=1,thick=.38)=>{c.fillStyle=color/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
   const star=(x,y,r,color,turn=0)=>poly(Array.from({length:10},(_,i)=>{const a=turn-Math.PI/2+i*Math.PI/5,q=i%2?r*.382:r;return [x+q*Math.cos(a),y+q*Math.sin(a)]}),color)
   const round=(x,y,w,h,r,color,stroke,width=2)=>{c.beginPath();c.roundRect(x,y,w,h,r);if(color){c.fillStyle=color;c.fill()}if(stroke){c.strokeStyle=stroke;c.lineWidth=width;c.stroke()}}
   return {c,text,rect,box,oval,poly,line,curve,shade,flow,bars,star,round}
@@ -205,7 +204,7 @@ function faces(q,w,h){
   }
 }
 const CITY=[
-  ['HA NOI','ハノイ — ベトナムの中心地','The heart of Viet Nam','3,359.84 km²','#c5b183','#c8202c','#3a3226'],
+  ['HA NOI','ハノイ — ベトナムの中心地','the heart of Viet Nam','3,359.84 km²','#c5b183','#c8202c','#3a3226'],
   ['HAI PHONG','ハイフォン — 時を超えた美しさ','Timeless beauty','1,527.4 km²','#2e9ed6','#fff6df','#f2fbff'],
   ['HUE','フエ — 古都フエ、新たな地平','Ancient Capital, New Horizons','5,065 km²','#1c2f9d','#f1cf5b','#e6ebff'],
   ['HO CHI MINH','ホーチミン — 自分だけのバイブスを見つけよう','Find Your Vibes','2,095 km²','#e9e02c','#244a9c','#3b3a20'],
@@ -214,9 +213,9 @@ const CITY=[
 function city(i){return (q,w,h)=>{
   const [name,jp,tag,area,bg,title,ink]=CITY[i];q.shade(0,0,w,h,[[0,bg],[.6,bg],[1,'#2c6f86']])
   const r=rng(i*5+2),{c}=q;for(let j=0;j<42;j++){const a=j%2?r()*w*.2:w-r()*w*.2;q.oval(a,h*(.04+.6*r()),w*.045,w*.032,['#2c8b4a','#e4b52c','#d6413f','#4aa35c','#f1e7d5'][j%5],r()*3)}
-  q.oval(w*.5,h*.055,w*.045,w*.045,'#fff3');q.text(jp,w*.5,h*.125,w*.048,ink,{align:'center',weight:600,fit:w*.74})
-  q.text(name,w*.5,h*.205,w*(i>2?.115:.17),title,{align:'center',weight:800,font:i===2?NARROW:SERIF,fit:w*.72});q.text(tag,w*.5,h*.25,w*.066,title,{align:'center',font:SCRIPT,style:'italic',fit:w*.7})
-  if(area){q.text('AREA | 面積',w*.24,h*.313,w*.026,ink,{weight:700});q.text('~'+area,w*.24,h*.337,w*.048,ink,{weight:700});q.text('POPULATION | 人口',w*.55,h*.313,w*.026,ink,{weight:700});q.bars(w*.55,h*.323,w*.2,1,w*.05,ink,i)}
+  q.oval(w*.5,h*.055,w*.045,w*.045,'#fff3');q.text(jp,w*.5,h*(i===4?.15:.125),w*.048,ink,{align:'center',weight:600,fit:w*.74})
+  q.text(name,w*.5,h*(i===4?.11:.205),w*(i>2?.115:.17),title,{align:'center',weight:800,font:i===2?NARROW:SERIF,fit:w*.72});q.text(tag,w*.5,h*.25,w*.066,title,{align:'center',font:SCRIPT,style:'italic',fit:w*.7})
+  if(area){q.text('AREA | 面積',w*.24,h*.313,w*.026,ink,{weight:700});q.text('~'+area,w*.24,h*.337,w*.048,ink,{weight:700,fit:w*.28});q.text('POPULATION | 人口',w*.55,h*.313,w*.026,ink,{weight:700});q.bars(w*.55,h*.323,w*.2,1,w*.05,ink,i)}
   q.bars(w*.23,h*.36,w*.25,9,h*.0145,ink+'cc',i);q.bars(w*.52,h*.36,w*.25,9,h*.0145,ink+'cc',i+7)
   q.text('Do you know?',w*.5,h*.53,w*.06,title,{align:'center',font:SCRIPT,style:'italic'});q.bars(w*.24,h*.55,w*.52,5,h*.0145,ink+'cc',i+3)
   for(const x of [.38,.62]){q.rect(w*(x-.045),h*.636,w*.09,w*.09,'#fff');const s=w*.09/9;for(let a=0;a<9;a++)for(let b=0;b<9;b++)if(r()>.5||a<3&&b<3)q.rect(w*(x-.045)+a*s,h*.636+b*s,s*.9,s*.9,'#222')}
@@ -331,7 +330,7 @@ function souvenir(q,w,h){
 }
 function hue(q,w,h){
   const a=w*.42;q.shade(0,0,a,h,[[0,'#123b83'],[.45,'#2f83bd'],[.6,'#e79a4f'],[.68,'#2d6d9d'],[1,'#143b6d']]);q.text('QUANG NINH',a*.5,h*.14,a*.13,'#fff',{align:'center',weight:700,font:SERIF});q.text('LIVE',a*.5,h*.42,a*.24,'#ffffffcc',{align:'center',weight:700});q.bars(a*.14,h*.18,a*.72,5,h*.016,'#fff9',2);q.poly([[a*.42,h*.62],[a*.56,h*.62],[a*.52,h*.645],[a*.45,h*.645]],'#5d2f1f');q.poly([[a*.48,h*.615],[a*.48,h*.55],[a*.55,h*.61]],'#c95d2e');q.bars(a*.14,h*.8,a*.72,8,h*.016,'#fff8',4)
-  q.shade(a,0,w-a,h,[[0,'#4a1a6e'],[.22,'#a03f86'],[.4,'#f2b155'],[.56,'#f6cf79'],[.62,'#8c4a2c'],[1,'#c06f31']]);const x=(a+w)/2,b=w-a;q.text('VISIT VIETNAM YEAR',x,h*.09,b*.075,'#f5e6c5',{align:'center',weight:700,fit:b*.86});q.text('HUE 2025',x,h*.19,b*.2,'#ffeec2',{align:'center',weight:800,font:SERIF,fit:b*.84});q.text('ANCIENT CAPITAL',x,h*.24,b*.075,'#fff',{align:'center',weight:700});q.text('NEW OPPORTUNITIES',x,h*.28,b*.075,'#fff',{align:'center',weight:700,fit:b*.84})
+  q.shade(a,0,w-a,h,[[0,'#4a1a6e'],[.22,'#a03f86'],[.4,'#f2b155'],[.56,'#f6cf79'],[.62,'#8c4a2c'],[1,'#c06f31']]);const x=(a+w)/2,b=w-a;q.text('VISIT VIET NAM YEAR',x,h*.09,b*.075,'#f5e6c5',{align:'center',weight:700,fit:b*.86});q.text('HUE 2025',x,h*.19,b*.2,'#ffeec2',{align:'center',weight:800,font:SERIF,fit:b*.84});q.text('ANCIENT CAPITAL,',x,h*.24,b*.075,'#fff',{align:'center',weight:700});q.text('NEW HORIZONS',x,h*.28,b*.075,'#fff',{align:'center',weight:700,fit:b*.84})
   // 午門の二層の楼と石の基壇
   q.rect(a+b*.05,h*.61,b*.9,h*.1,'#a8532d');for(let i=0;i<5;i++)q.rect(a+b*(.16+.16*i),h*.64,b*.055,h*.07,'#4b2016');for(const [y,s]of [[.55,.8],[.49,.52]]){q.rect(x-b*s*.44,h*y,b*s*.88,h*.062,'#c2612a');q.poly([[x-b*s*.56,h*(y+.008)],[x-b*s*.4,h*(y-.035)],[x+b*s*.4,h*(y-.035)],[x+b*s*.56,h*(y+.008)]],'#e0a232','#7d4a18',2);for(let i=0;i<9;i++)q.rect(x-b*s*.42+i*b*s*.1,h*y+h*.012,3,h*.05,'#5b2514')}
   const r=rng(6);for(let i=0;i<420;i++)q.oval(a+b*r(),h*(.73+.27*r()),10*r()+4,7*r()+3,['#d8342f','#f0c03a','#c43f86','#4d8f3f','#f3e5cf','#e2752e'][i%6])
@@ -399,7 +398,13 @@ function relief(q,w,h){
 function harbour(q,w,h){q.rect(0,0,w,h,'#17212e');const r=rng(29);for(let i=0;i<120;i++){const x=w*r(),y=h*(.25+.75*r()),a=.7+.6*r(),s=h*(.15+.12*r());q.c.save();q.c.translate(x,y);q.c.rotate(a);q.poly([[-s*1.5,0],[-s,-s*.32],[s,-s*.32],[s*1.5,0],[s,s*.32],[-s,s*.32]],['#3f7f8c','#8a5a37','#b9c0ba','#5c3528','#2f5f6d'][i%5]);for(let k=-3;k<4;k++)q.rect(k*s*.27,-s*.3,s*.09,s*.6,['#d8c9a6','#6e4a30','#c43f33'][i%3]);q.c.restore()}for(let i=0;i<46;i++){const x=w*i/46;for(let j=0;j<9;j++)q.curve(x,h*.02,x+(j-4)*10,h*.1,x+(j-4)*17,h*(.2+.06*Math.abs(j-4)),j%2?'#7b8d33':'#c2a042',5)}}
 function schedule(q,w,h){q.rect(0,0,w,h,'#f6f7f4');emblem(q,w*.25,h*.1,w*.12);const a=w*.25;['Water Puppetry','Vietnamese Traditional Music'].forEach((s,i)=>q.text(s,a,h*(.2+.05*i),h*.038,'#1f2f4d',{align:'center',weight:700,fit:w*.44}));['13:30','15:00','16:30','17:30'].forEach((s,i)=>q.text(s,a,h*(.3+.04*i),h*.034,'#cc2b2b',{align:'center',weight:700}));q.text('水上人形劇',a,h*.49,h*.045,'#1f2f4d',{align:'center',weight:700});q.text('ベトナム伝統音楽',a,h*.545,h*.045,'#1f2f4d',{align:'center',weight:700});['13:30','15:00','16:30','17:30'].forEach((s,i)=>q.text(s,a,h*(.6+.04*i),h*.034,'#cc2b2b',{align:'center',weight:700}));q.poly([[w*.12,h*.86],[w*.17,h*.79],[w*.33,h*.79],[w*.38,h*.86]],'#c84a35');q.rect(w*.15,h*.86,w*.2,h*.07,'#8f2a28');q.rect(w*.03,h*.93,w*.44,h*.05,'#3f9ad0');for(const x of [.08,.42]){q.oval(w*x,h*.83,w*.03,h*.035,'#f6efe4');q.rect(w*(x-.028),h*.865,w*.056,h*.08,'#cf3f3a');q.rect(w*(x-.03),h*.785,w*.06,h*.02,'#dfb03a')}
   q.line([[w*.5,h*.03],[w*.5,h*.97]],'#ccc',2);['Bánh mì Chả lụa','Bánh mì Thịt gà','Phở Trộn','Trà chanh','Trà sữa','Cà phê'].forEach((s,i)=>{q.oval(w*.57,h*(.12+.14*i),w*.04,h*.03,['#c98a42','#b8743a','#4b8f4a','#d99a33','#a6785a','#4a3022'][i]);q.text(s,w*.64,h*(.11+.14*i),h*.028,'#333',{weight:700});q.bars(w*.64,h*(.125+.14*i),w*.2,2,h*.022,'#7777',i)});q.round(w*.79,h*.4,w*.19,h*.2,8,'#f3d52a');q.text('TAKE-OUT ONLY',w*.885,h*.5,h*.024,'#c22',{align:'center',weight:700,fit:w*.17})}
-function arrows(q,w,h){q.rect(0,0,w,h,'#f4f5f0');['#c98a42','#b8743a','#4b8f4a','#d99a33','#a6785a','#4a3022','#8ab98a','#2c2320'].forEach((k,i)=>{const x=w*(i<3?.2+.3*i:i<6?.2+.3*(i-3):.35+.3*(i-6)),y=h*(i<3?.12:i<6?.3:.46);q.oval(x,y,w*.055,h*.045,k);q.bars(x-w*.06,y+h*.055,w*.13,2,h*.018,'#777a',i)});q.line([[w*.47,h*.56],[w*.47,h*.95]],'#555',2);q.text('Exhibition',w*.24,h*.66,h*.075,'#222',{align:'center',weight:700});q.text('展示',w*.24,h*.75,h*.07,'#222',{align:'center'});q.poly([[w*.12,h*.87],[w*.19,h*.8],[w*.19,h*.84],[w*.35,h*.84],[w*.35,h*.9],[w*.19,h*.9],[w*.19,h*.94]],'#2443b8');q.text('Restaurant',w*.66,h*.66,h*.07,'#222',{align:'center',weight:700});q.text('Take-out only',w*.66,h*.74,h*.05,'#222',{align:'center',weight:600});q.text('レストラン',w*.66,h*.83,h*.055,'#222',{align:'center'});q.text('テイクアウトのみ',w*.66,h*.91,h*.045,'#222',{align:'center'});q.poly([[w*.97,h*.71],[w*.91,h*.65],[w*.91,h*.69],[w*.83,h*.69],[w*.83,h*.73],[w*.91,h*.73],[w*.91,h*.77]],'#e04a40')}
+// 会期中の写真（案内板の正面）と照合。品名、訳、値段、並び、矢印の位置。
+const TAKEOUT=[[.09,.13,.173,.078,'Bánh mì Chả lụa','Vietnamese Pork Sausage Sandwich','ベトナム風ポークソーセージサンドイッチ','1900¥','#c98a42'],[.467,.13,.552,.07,'Bánh mì Thịt gà','Vietnamese Chicken Sandwich','ベトナム風チキンサンドイッチ','1900¥','#b8743a'],[.794,.13,.863,.065,'Phở Trộn','Mixed Phở','ミックスフォー','2100¥','#4b8f4a'],
+  [.172,.3,.216,.265,'Trà Chanh','Lemon Tea','レモンティー','1200¥','#d99a33'],[.382,.3,.426,.263,'Trà Sữa','Milk Tea','ミルクティー','1300¥','#a6785a'],[.584,.3,.62,.257,'Cà phê Sữa Việt Nam (Đá/Nóng)','Vietnamese Milk Coffee (Iced/Hot)','ベトナムミルクコーヒー（アイス/ホット）','1500¥ / 1200¥','#4a3022'],
+  [.26,.49,.334,.455,'Nước Dừa','Coconut Water','ココナッツウォーター','1500¥','#8ab98a'],[.519,.49,.556,.45,'Cà phê Đen Việt Nam (Đá/Nóng)','Vietnamese Black Coffee (Iced/Hot)','ベトナムブラックコーヒー（アイス/ホット）','1400¥ / 900¥','#2c2320']]
+function arrows(q,w,h){q.rect(0,0,w,h,'#f4f5f0');for(const [x,y,u,v,a,b,j,yen,k]of TAKEOUT){q.oval(w*x,h*y,w*(y>.2&&k!=='#8ab98a'?.022:.05),h*.052,k);const fit=w*(u>.8?.13:v>.2?.3:u<.2?.23:.18);q.text(a,w*u,h*(v+.009),h*.025,'#333',{weight:700,fit});[b,j,yen].forEach((s,i)=>q.text(s,w*u,h*(v+.032+.0235*i),h*.02,'#444',{fit}))}
+  q.line([[w*.37,h*.61],[w*.37,h*.91]],'#555',2);q.text('Exhibition',w*.203,h*.685,h*.075,'#222',{align:'center',weight:700,fit:w*.24});q.text('展示',w*.205,h*.77,h*.06,'#222',{align:'center'});q.poly([[w*.117,h*.855],[w*.165,h*.8],[w*.165,h*.835],[w*.298,h*.835],[w*.298,h*.875],[w*.165,h*.875],[w*.165,h*.91]],'#2443b8')
+  q.text('Restaurant',w*.545,h*.675,h*.075,'#222',{align:'center',weight:700,fit:w*.26});q.text('Take-out only',w*.55,h*.76,h*.058,'#222',{align:'center',weight:600,fit:w*.27});q.text('レストラン',w*.555,h*.835,h*.055,'#222',{align:'center',fit:w*.2});q.text('テイクアウトのみ',w*.555,h*.905,h*.046,'#222',{align:'center',fit:w*.26});q.poly([[w*.907,h*.745],[w*.855,h*.69],[w*.855,h*.725],[w*.733,h*.725],[w*.733,h*.765],[w*.855,h*.765],[w*.855,h*.8]],'#e04a40')}
 function notes(q,w,h){q.rect(0,0,w,h,'#f8f8f4');q.text('ベトナムの楽器“クロンプット”に挑戦してみよう！',w*.5,h*.13,h*.075,'#223',{align:'center',weight:700,fit:w*.92});q.text('クロンプット',w*.06,h*.28,h*.095,'#223',{weight:700});q.text('klông pút',w*.1,h*.36,h*.05,'#223');q.text('触れずに演奏できる唯一の楽器です。',w*.05,h*.44,h*.048,'#223',{fit:w*.42});q.text('It is the only instrument that can be played without touching.',w*.05,h*.51,h*.045,'#223',{fit:w*.44});q.text('楽器にはさわらないでね！',w*.62,h*.27,h*.05,'#223',{weight:700,fit:w*.33});q.text('DO NOT TOUCH',w*.66,h*.35,h*.055,'#223',{weight:700});q.c.strokeStyle='#d22';q.c.lineWidth=h*.022;q.c.beginPath();q.c.arc(w*.56,h*.3,h*.075,0,TAU);q.c.stroke();q.line([[w*.53,h*.24],[w*.59,h*.36]],'#d22',h*.022);for(let i=0;i<9;i++)q.line([[w*(.12+.03*i),h*.68],[w*(.16+.03*i),h*.6]],'#8d6230',7);q.line([[w*.12,h*.68],[w*.12,h*.88]],'#6d4a22',5);q.line([[w*.4,h*.64],[w*.4,h*.86]],'#6d4a22',5);q.text('ポイント！Tips！',w*.75,h*.6,h*.058,'#223',{align:'center',weight:700});q.text('指の隙間から出る空気で音を鳴らします。',w*.53,h*.68,h*.045,'#223',{fit:w*.43});q.text('ふっくら手を合わせてね！',w*.53,h*.75,h*.045,'#223');q.text('Make a sound using the air that comes out from between your fingers.',w*.53,h*.83,h*.04,'#223',{weight:700,fit:w*.44});q.text('Bring your hands together puffy!',w*.53,h*.9,h*.04,'#223',{weight:700})}
 function request(q,w,h){q.rect(0,0,w,h,'#eef2f4');q.rect(w*.03,h*.04,w*.94,h*.22,'#62b1dd');q.text('水上人形劇・伝統音楽演奏鑑賞のお客様へ',w*.5,h*.13,h*.07,'#17365b',{align:'center',weight:700,fit:w*.88});q.text('ベトナム館からのお願い',w*.5,h*.22,h*.07,'#17365b',{align:'center',weight:700});q.text('このエリアは通常は、展示エリアです。',w*.08,h*.38,h*.06,'#222',{weight:600,fit:w*.7});q.text('開始20分前からの待機（立ち・座り',w*.08,h*.49,h*.075,'#cc2b30',{weight:700,fit:w*.84});q.text('とも）による場所取りはかたく',w*.08,h*.59,h*.075,'#cc2b30',{weight:700,fit:w*.72});q.text('お断りいたします。',w*.08,h*.69,h*.075,'#cc2b30',{weight:700});q.text('多くの皆様がお楽しみいただけるよう、',w*.08,h*.79,h*.055,'#222',{weight:600,fit:w*.7});q.text('ご理解・ご協力よろしくお願いいたします。',w*.08,h*.87,h*.055,'#222',{weight:600,fit:w*.76});q.text('ベトナム館 館長',w*.92,h*.95,h*.05,'#222',{align:'right',weight:600})}
 function silk(q,w,h){const p=w/4;['#f3efe9','#f6cfd4','#f7e3a0','#e2f1ee'].forEach((bg,k)=>{q.rect(k*p,0,p,h,bg);const r=rng(k+51);for(let i=0;i<96;i++){const x=k*p+p*r(),y=h*r(),s=4+7*r();for(let j=0;j<5;j++)q.oval(x+s*.6*Math.cos(j*1.257),y+s*.6*Math.sin(j*1.257),s*.5,s*.4,['#cf3158','#e05d86','#c83b2c','#5a74b8'][k],j*1.257);q.oval(x,y,s*.3,s*.3,'#f3c64a');q.curve(x,y,x+s*2,y+s,x+s*2.6,y+s*2.4,'#3e7d4a',2)}for(let j=0;j<8;j++)q.rect(k*p+p*j/8,0,2,h,'#5a2f2f77')})}
@@ -447,7 +452,7 @@ export const usedHeight=placed.height
 export const regions=Object.fromEntries([...placed].map(([k,r])=>[k,[r.x/SIZE,r.y/SIZE,r.w/SIZE,r.h/SIZE]]))
 export function drawArt(canvas,scale){
   canvas.width=canvas.height=SIZE*scale
-  const c=canvas.getContext('2d',{alpha:false});if(!c)throw Error('館内の印刷面を作れません')
+  const c=inkPen(canvas.getContext('2d',{alpha:false}),letters);if(!c)throw Error('館内の印刷面を作れません')
   c.fillStyle='#8a8278';c.fillRect(0,0,canvas.width,canvas.height)
   for(const {x,y,w,h,dw,dh,draw}of placed.values()){
     c.save();c.setTransform(scale*w/dw,0,0,scale*h/dh,x*scale,y*scale);c.beginPath();c.rect(-2,-2,dw+4,dh+4);c.clip()

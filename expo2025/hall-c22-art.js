@@ -1,3 +1,5 @@
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import {glyphs} from './hall-c22-glyphs.js'
 import {shows,photographs,columnsRed,projection as paintShow} from './hall-c22-scenes.js'
 // C22 エジプト館の印刷面と投影の図柄。写真や動画は読み込まず、すべて線と面で描き直す。
@@ -9,7 +11,7 @@ export const ROUND=2*(LONG+SIDE)
 const paths=new Map()
 function outline(code){
   let p=paths.get(code)
-  if(!p)paths.set(code,p=new Path2D(glyphs[code][3]))
+  if(!p)paths.set(code,p=Object.assign(new Path2D(glyphs[code][3]),{d:glyphs[code][3]}))
   return p
 }
 function rng(seed){return()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)}
@@ -17,7 +19,7 @@ function rng(seed){return()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294
 function sign(ctx,code,x,y,w,h,flip=false,turn=0){
   const [gw,gh]=glyphs[code],k=Math.min(w/(turn%2?gh:gw),h/(turn%2?gw:gh))
   ctx.save();ctx.translate(x,y);if(turn)ctx.rotate(turn*Math.PI/2)
-  ctx.scale(flip?-k:k,k);ctx.translate(-gw/2,-gh/2);ctx.fill(outline(code));ctx.restore()
+  ctx.scale(flip?-k:k,k);ctx.translate(-gw/2,-gh/2);ctx.inkShapes=1;ctx.fill(outline(code));ctx.inkShapes=0;ctx.restore()
 }
 function poly(ctx,...p){ctx.beginPath();for(let i=0;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.closePath();ctx.fill()}
 function limb(ctx,w,...p){ctx.lineWidth=w;ctx.lineCap=ctx.lineJoin='round';ctx.beginPath();for(let i=0;i<p.length;i+=2)ctx.lineTo(p[i],p[i+1]);ctx.stroke()}
@@ -29,7 +31,7 @@ function fade(ctx,x0,y0,x1,y1,...stops){
 }
 function board(w,h){
   const c=document.createElement('canvas');c.width=w;c.height=h
-  const ctx=c.getContext('2d',{alpha:false})
+  const ctx=pen(c.getContext('2d',{alpha:false}),letters)
   if(!ctx)throw Error('エジプト館の図柄を描く領域がありません')
   return ctx
 }

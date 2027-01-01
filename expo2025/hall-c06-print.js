@@ -1,4 +1,6 @@
 // C06 の掲示。実写で読めた語だけを文字として組み直す。読めない細部は面と罫の濃淡に留める。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {lineArt,lineSize} from './hall-c06-line.js'
 const sans='"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif'
@@ -50,10 +52,13 @@ function title(c,x,y,w){
   line('DIGITAL WALLET PARK',s,x,y+s*1.24,w,'#4b4e58')
 }
 // 読めない細字の段落。文字を作らず、行の濃淡だけを残す。
-function rows(c,x,y,w,n,step,color='rgba(70,74,86,.36)',seed=3){
+function rows(c,x,y,w,n,step,color='rgba(70,74,86,.36)',seed=3){c.fillStyle=color/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
+// 飲食の店の表示だけは内装の担当の区画。元の描き方を残す。
+function rowsShop(c,x,y,w,n,step,color='rgba(70,74,86,.36)',seed=3){
   c.fillStyle=color
   for(let i=0;i<n;i++){const r=((i*37+seed*17)%23)/23;c.fillRect(x,y+i*step,w*(.62+.36*r),step*.34)}
 }
+
 const icons={
   video(c,x,y,r){c.beginPath();c.arc(x,y,r,0,7);c.fillStyle='#d9473c';c.fill();c.fillStyle='#f3f0ee';c.beginPath();c.moveTo(x-r*.32,y-r*.5);c.lineTo(x+r*.56,y);c.lineTo(x-r*.32,y+r*.5);c.fill()},
   photo(c,x,y,r){rounded(c,x-r,y-r*.62,r*2,r*1.5,r*.2,'#d9473c');c.fillRect(x-r*.45,y-r*.9,r*.9,r*.4);c.beginPath();c.arc(x,y+r*.12,r*.52,0,7);c.fillStyle='#f3f0ee';c.fill();c.beginPath();c.arc(x,y+r*.12,r*.34,0,7);c.fillStyle='#d9473c';c.fill()},
@@ -117,7 +122,7 @@ const pieces={
   board:[300,430,(c,w,h)=>{plain(c,w,h,'#eef1f3');logo(c,16,16,46);words(c,'EXPO2025',74,26,20,'#b24d6d',{font:latin});words(c,'DIGITAL WALLET PARK',74,48,20,ink,{font:latin,width:206});words(c,'11:00〜18:00',74,70,17,ink,{font:latin});for(const [x,y,k] of [[22,86,'#cfe6f1'],[156,86,'#f3dcd8'],[22,226,'#dbe9d8'],[156,226,'#ece4c9']]){rounded(c,x,y,122,124,8,k);rows(c,x+12,y+16,96,5,20)}rows(c,24,372,250,3,16)}],
   stand:[300,200,(c,w,h)=>{plain(c,w,h,'#eeeef2');words(c,'ミート・ザ・ミャクミャク',150,34,27,'#75666f',{align:'center',width:270});words(c,'Meet The MYAKU-MYAKU',150,60,15,'#77727a',{align:'center',font:latin,width:200});words(c,'次回の受付開始まで',150,112,28,'#33343b',{align:'center',weight:700,width:234});words(c,'しばらくお待ちください',150,152,28,'#33343b',{align:'center',weight:700,width:262})}],
   meetDesk:[240,130,(c,w,h)=>{plain(c,w,h,'#f0f0ee');words(c,'ミート・ザ・ミャクミャク',120,30,20,'#4c4a52',{align:'center',width:214});words(c,'受付',120,76,42,'#33343b',{align:'center',weight:700})}],
-  drink:[300,430,(c,w,h)=>{plain(c,w,h,'#eceef0');c.fillStyle=fade(c,0,w,['#c2414c','#c2414c','#3f78b5']);c.fillRect(8,8,w-16,58);words(c,'ミャクポ！テラス',146,37,33,'#fff',{align:'center',weight:700,width:250});words(c,'MYAKU-POI TERRACE',146,82,20,ink,{align:'center',font:latin,width:210});words(c,'Drink',104,142,74,'#c2414c',{align:'center',weight:500,font:latin});words(c,'付き',240,154,38,ink,{align:'center'});words(c,'休憩所',150,240,78,'#2f6cae',{align:'center',weight:600});rounded(c,18,306,264,34,5,'#c2414c');rounded(c,18,350,264,34,5,'#3f78b5');rows(c,40,317,220,1,18,'rgba(255,255,255,.7)');rows(c,40,361,220,1,18,'rgba(255,255,255,.7)');rows(c,24,398,250,2,14)}],
+  drink:[300,430,(c,w,h)=>{plain(c,w,h,'#eceef0');c.fillStyle=fade(c,0,w,['#c2414c','#c2414c','#3f78b5']);c.fillRect(8,8,w-16,58);words(c,'ミャクポ！テラス',146,37,33,'#fff',{align:'center',weight:700,width:250});words(c,'MYAKU-POI TERRACE',146,82,20,ink,{align:'center',font:latin,width:210});words(c,'Drink',104,142,74,'#c2414c',{align:'center',weight:500,font:latin});words(c,'付き',240,154,38,ink,{align:'center'});words(c,'休憩所',150,240,78,'#2f6cae',{align:'center',weight:600});rounded(c,18,306,264,34,5,'#c2414c');rounded(c,18,350,264,34,5,'#3f78b5');rowsShop(c,40,317,220,1,18,'rgba(255,255,255,.7)');rowsShop(c,40,361,220,1,18,'rgba(255,255,255,.7)');rowsShop(c,24,398,250,2,14)}],
   prizeNote:[420,120,(c,w,h)=>{plain(c,w,h,'#f4f3f1');words(c,'景品のお渡しはその場限りです',210,30,29,'#d5443f',{align:'center',weight:700,width:352});words(c,'もらい忘れ、間違いがないか今一度ご確認下さい',210,66,19,'#3a3b42',{align:'center',width:384});words(c,'一度離れた後でのご対応は致しかねます',210,94,19,'#3a3b42',{align:'center',width:318})}],
   prize5:[240,160,(c,w,h)=>{plain(c,w,h,'#ebdfb6');words(c,'EXPO',78,46,29,'#cf4a4c',{font:latin,weight:700});words(c,'2025',156,46,29,'#3f7fa8',{font:latin,weight:700});c.beginPath();c.arc(40,42,25,0,7);c.fillStyle='#e2593c';c.fill();words(c,'5等',40,43,21,'#fff',{align:'center',weight:700});logo(c,62,74,36);logo(c,118,74,36);for(let i=0;i<3;i++)mark(c,50+i*46,112,36);c.fillStyle='rgba(70,70,80,.55)';c.fillRect(190,78,18,18);c.fillRect(212,78,18,18);rows(c,188,108,42,4,9)}],
   mini:[120,132,(c)=>mark(c,4,4,120)],
@@ -201,7 +206,7 @@ export const names=Object.keys(pieces)
 export function printSheet(mobile){
   const size=2048,k=mobile?.5:1,canvas=document.createElement('canvas')
   canvas.width=canvas.height=size*k
-  const c=canvas.getContext('2d'),at={}
+  const c=pen(canvas.getContext('2d'),letters),at={}
   c.scale(k,k)
   // 上端の段差に沿って低い所から詰める。余白は8画素。
   let sky=[[0,0,size]],used=0

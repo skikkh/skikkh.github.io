@@ -1,12 +1,14 @@
 // W02 TECH WORLD 館内の版面。
 // 文言は会期映像と写真で読めたものだけを組み直す。読めない注記・説明文は描かず、照合表に未読として残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const sans='"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif',latin='"Helvetica Neue",Arial,"Noto Sans JP",sans-serif'
 const empty=()=>{const t=new T.DataTexture(new Uint8Array([0,0,0,0]),1,1);t.needsUpdate=true;return t}
 function canvas(w,h,alpha,draw){
  if(typeof document==='undefined')return empty()
  const c=document.createElement('canvas');c.width=w;c.height=h
- const g=c.getContext('2d',{alpha})
+ const g=pen(c.getContext('2d',{alpha}),letters)
  if(!g)return empty()
  draw(g)
  const t=new T.CanvasTexture(c)

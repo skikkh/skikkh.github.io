@@ -136,6 +136,7 @@ export function centre(k,p,x){
     box(e*1.2,.1,2.55,2.35,.1,.62,kenya?0xf0ede6:c);if(kenya){print('h_kenya',[e*1.2-1.1,.05],[e*1.2+1.1,.05],2.55,3.17);inner(e*1.2+e*1.05,-.3,0,()=>{box(0,0,.03,.8,.05,1.9,0xc9342c);print('m_kenyashop',[-.38,-.025],[.38,-.025],1.2,1.75);block(0,0,.8,.08)})}
     else if(id===27)print('m_mauritius',[e*1.2-1.1,.05],[e*1.2+1.1,.05],2.57,3.15,{crop:[0,.1,1,.62]});else print(sol?'flag_solomon':'flag_tonga',[e*1.2-.42,.05],[e*1.2+.42,.05],2.58,3.14)
    }})
+  if(o.ids[0]===29){const u=o.mid[0][0]-s*.075,d=o.mid[1][1]+1.6;print('m_tongasea',s>0?[u,d+2.35]:[u,d],s>0?[u,d]:[u,d+2.35],.32,2.22)}
   const q=D[1]-.35;for(const y of [.9,1.35,1.8]){box((A[0]+D[0])/2,q+.1,y,Math.abs(A[0]-D[0])-.3,.3,.035,0xd8c3a0,K.walnut);for(let i=0;i<14;i++){const u=Math.min(A[0],D[0])+.3+i*(Math.abs(A[0]-D[0])-.6)/13;i%3?p.bottle(u,q+.1,y+.035,[0x6b3a1a,0xe9b93a,0x2f6fb0][i%3],.2):basket(u,q+.1,y+.035,.1,.15)}}block((A[0]+D[0])/2,q+.1,Math.abs(A[0]-D[0])-.3,.34)
  }
 }

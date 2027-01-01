@@ -155,6 +155,7 @@ async function loadTexture(name,repeat,signal=modelSignal,upload,t=new T.Texture
     try{
       await decode(blob,name,signal,t)
       managed.add(t)
+      inkPicture(name,t)
       if(outerSheet[name]&&file===path+'m-'+name+'.webp')t.userData.outerSheet=blob.size
       t.flipY=false
       t.anisotropy=repeat?8:4
@@ -170,6 +171,8 @@ async function loadTexture(name,repeat,signal=modelSignal,upload,t=new T.Texture
   decodeQueue=run.then(()=>{},()=>{})
   return run
 }
+// 画像に焼き込まれた字を消し、輪郭の字に置き換える
+import {inkPicture} from './outline-picture.js'
 // 名前で管理し releaseTexture が返す画像。区画の後始末ではこの表の画像に触れない。
 const managed=new WeakSet()
 const cache=new Map()

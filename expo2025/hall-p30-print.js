@@ -1,4 +1,6 @@
 // P30の文字・掲示・画面。写真は貼らず、読めた文言と図形を描画時に組む。各面は最初に近づいた時だけ描く。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {decades,rings,creed,thanks,partners,panels,poster,sdg,agencies,land} from './hall-p30-text.js'
 const JP='"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,sans-serif'
@@ -20,7 +22,7 @@ export function printSet(mobile){
   queue.push([name,()=>{
    const c=document.createElement('canvas')
    c.width=w*k;c.height=h*k
-   const ctx=c.getContext('2d')
+   const ctx=pen(c.getContext('2d'),letters)
    ctx.scale(k,k);draw(ctx,w,h);tex.image=c;tex.needsUpdate=true
   }])
  }

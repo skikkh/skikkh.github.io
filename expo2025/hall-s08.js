@@ -1,4 +1,6 @@
 // S08 ベルギー館の館内。入口から映像室、外周スロープ、2階展示、階段室、食堂と屋上への扉まで。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {world,level,P,COARSE,CURVED,CORNER3,ROOMS,CURTAINS,CURTAINS2,RAMP,HALF,STAIR,LANDING,DOOR3,PROPS,F1,F2,F3,hex,ramp} from './hall-s08-plan.js'
@@ -279,7 +281,7 @@ export function installHall({meshes,light,renderer,mobile}){
   for(const m of [-.42,.42]){const n=20;for(let i=0;i<n;i++){const p=i/n*6.283,q=(i+1)/n*6.283;cyl([a-.2+Math.cos(p)*.42,y+.44+Math.sin(p)*.42,b+m],[a-.2+Math.cos(q)*.42,y+.44+Math.sin(q)*.42,b+m],.017,.017,[.09,.09,.09],{l,kind:9,n:4});if(i%2===0)cyl([a-.2,y+.44,b+m],[a-.2+Math.cos(p)*.42,y+.44+Math.sin(p)*.42,b+m],.008,.008,[.2,.18,.15],{l,kind:9,n:4})}}}
 
  // ==== 材質と取付 ====
- const canvas=(w,h,draw,scale,alpha)=>{const c=document.createElement('canvas');c.width=w*scale;c.height=h*scale;const g=c.getContext('2d',{alpha});draw(g,scale);const t=new T.CanvasTexture(c);t.premultiplyAlpha=alpha;t.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||1);t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;return t}
+ const canvas=(w,h,draw,scale,alpha)=>{const c=document.createElement('canvas');c.width=w*scale;c.height=h*scale;const g=pen(c.getContext('2d',{alpha}),letters);draw(g,scale);const t=new T.CanvasTexture(c);t.premultiplyAlpha=alpha;t.anisotropy=Math.min(8,renderer?.capabilities?.getMaxAnisotropy?.()||1);t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;return t}
  const q=mobile?.5:1,art=canvas(W,H,drawScreens,q,false),print=canvas(SW,SH,drawSigns,mobile?.75:1,true)
  const make=(body,o={},head='')=>{const m=new T.ShaderMaterial({vertexShader:vert,vertexColors:true,side:T.DoubleSide,transparent:!!o.clear,depthWrite:!o.clear,
   uniforms:{...light.uniforms,art:{value:art},print:{value:print},...(o.uniforms||{})},

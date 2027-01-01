@@ -1,5 +1,7 @@
 // P23 の壁面文字・肖像の線画・画面。会期中の写真で読めた文だけを組み直す。写真そのものは使わない。
 // 版下は 赤=文字色 緑=桃色の面 青=黒い線。縁の色がにじまないよう色は頂点側で決める。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const ja='"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif',en='"Avenir Next","Montserrat","Helvetica Neue",Arial,sans-serif'
 const mincho='"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif',roman='"Times New Roman","Noto Serif",serif',sans='"Helvetica Neue","Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
@@ -188,7 +190,7 @@ function dial(a,w,kind){
   for(let i=0;i<420;i++){const x=256*r(),y=256*r(),k=5+9*r();a.fillStyle=['#1c4a29','#2f6b38','#48864a','#16391f'][i%4];a.beginPath();a.ellipse(x,y,k,k*.45,r()*pi,0,2*pi);a.fill()}
   a.fillStyle='rgba(8,24,14,.42)';a.fillRect(0,0,256,256);a.fillStyle='#fff';a.textAlign='center'
   a.font=`800 25px ${en}`;a.fillText('Wussten Sie,',128,76);a.font=`600 16px ${en}`;a.fillText('dass Österreich',128,100)
-  a.fillStyle='rgba(255,255,255,.5)';for(const [y,l] of [[116,120],[176,132],[193,104]])a.fillRect(128-l/2,y,l,7)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   a.fillStyle='#fff';a.font=`900 32px ${en}`;a.fillText('Platz 1',128,160);a.textAlign='left';a.restore();return
  }
  const disc=(r,c)=>{a.fillStyle=c;a.beginPath();a.arc(128,128,r,0,2*pi);a.fill()}
@@ -288,7 +290,7 @@ export function artwork(mobile){
  const q=mobile?.68:1,W=2048
  const c=document.createElement('canvas'),c2=document.createElement('canvas')
  c2.width=Math.round(2048*q);c2.height=Math.round(1024*q)
- const b=c2.getContext('2d',{alpha:false})
+ const b=pen(c2.getContext('2d',{alpha:false}),letters)
  b.scale(c2.width/2048,c2.height/1024);b.fillStyle=K;b.fillRect(0,0,2048,1024)
  // 端末の書体で寸法を測ってから、空いた段へ詰め、使う高さだけの画布を作る。
  const rect={},size={},jobs=[]
@@ -363,7 +365,7 @@ export function artwork(mobile){
  }
  const H=Math.ceil(Math.max(...top)/32)*32
  c.width=Math.round(W*q);c.height=Math.round(H*q)
- a=c.getContext('2d',{alpha:false});a.scale(c.width/W,c.height/H);a.fillStyle=K;a.fillRect(0,0,W,H)
+ a=pen(c.getContext('2d',{alpha:false}),letters);a.scale(c.width/W,c.height/H);a.fillStyle=K;a.fillRect(0,0,W,H)
  for(const {key,w,h,x,y,draw} of jobs){
   a.save();a.translate(x,y);a.beginPath();a.rect(-2,-2,w+4,h+4);a.clip();draw();a.restore()
   rect[key]=[x/W,1-(y+h)/H,(x+w)/W,1-y/H];size[key]=[w,h]

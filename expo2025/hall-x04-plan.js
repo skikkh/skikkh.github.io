@@ -35,7 +35,8 @@ export function levelAt(u,v){
   }
   if(u<-15.25||u>1.1||v<-16.3||v>.1)return
   // 西の回廊と、北の回廊への曲がり角。
-  if(v>-2.36)return within(u,-12.88,-2.13)&&v<=-.73?0:false
+  // 消毒の台と、白い板の台二つを避ける。
+  if(v>-2.36)return within(u,-12.88,-2.13)&&v<=-.73&&!(v<-1.96&&within(u,-5.08,-4.06))&&Math.hypot(u+12.75,v+1.08)>.34?0:false
   if(v>-3.2){
     if(within(u,-12.88,-11.02))return 0
     return within(u,-6.31,-5.8)?0:false

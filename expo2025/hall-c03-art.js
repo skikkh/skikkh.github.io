@@ -1,4 +1,6 @@
 // C03 館内の掲示と版面。会期写真で読めた文だけを組み直す。読めない小文は入れない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const jp='"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif',la='"Noto Sans","Open Sans","Helvetica Neue",Arial,sans-serif',nar='"Open Sans Condensed","Arial Narrow","Helvetica Neue",Arial,sans-serif'
 // signs 2048 の区画 [x,y,w,h]。上が0
@@ -14,7 +16,7 @@ export const at=(name,s=1/2048)=>{const [x,y,w,h]=slot[name];return [x*s,1-(y+h)
 function sheet(w,h,draw){
  if(typeof document==='undefined'){const t=new T.DataTexture(new Uint8Array(4),1,1);t.needsUpdate=true;return t}
  const c=document.createElement('canvas');c.width=w;c.height=h
- draw(c.getContext('2d'))
+ draw(pen(c.getContext('2d'),letters))
  const t=new T.CanvasTexture(c);t.anisotropy=8;return t
 }
 function text(g,rows,x,y,size,{gap=1.32,font=jp,weight=500,fill='#1d1d22',align='left',width}={}){

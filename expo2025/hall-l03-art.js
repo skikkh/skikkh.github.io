@@ -1,5 +1,7 @@
 // L03の印刷物と画面。文字は公式発表と会期中の写真で読めたものを組み直す。写真の画素は使わない。
 // 読めない本文は行の位置と濃さだけを残し、架空の文章で埋めない。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 import {themes,projects,ribbonOrder} from './hall-l03-text.js'
@@ -8,7 +10,7 @@ const latin='"Source Sans 3","Clarimo UD PE","Helvetica Neue","Hiragino Sans",Ar
 export function canvasTexture(w,h,draw,mobile,alpha=false){
  if(typeof document==='undefined')return null
  const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h
- const p=canvas.getContext('2d',{alpha});draw(p,w,h)
+ const p=pen(canvas.getContext('2d',{alpha}),inkLetters);draw(p,w,h)
  const t=new T.Texture(canvas);t.anisotropy=mobile?4:8;fixedPrint(t);t.needsUpdate=true
  return t
 }
@@ -31,9 +33,7 @@ function wrap(p,s,x,y,size,width,o={}){
 const box=(p,x,y,w,h,c)=>{p.fillStyle=c;p.fillRect(x,y,w,h)}
 const poly=(p,v,c)=>{p.fillStyle=c;p.beginPath();v.forEach(([x,y],i)=>i?p.lineTo(x,y):p.moveTo(x,y));p.closePath();p.fill()}
 // 読み取れなかった本文。行数・行送り・段の幅だけを写真に合わせる。
-function rows(p,x,y,w,n,step,size,c='rgba(70,72,78,.62)'){
- for(let i=0;i<n;i++){const l=i===n-1?.58:1,k=(i*37%11)/90;box(p,x,y+i*step,w*(l-k*.4),size,c)}
-}
+function rows(p,x,y,w,n,step,size,c='rgba(70,72,78,.62)'){p.fillStyle=c/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
 // 型抜き書体の題字。写真で確認した縦の切れ目を各字へ入れる。
 function stencil(p,s,x,y,size,width=0,ink='#1b1a20'){
  if(size<2||width){

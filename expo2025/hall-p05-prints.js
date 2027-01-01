@@ -1,5 +1,7 @@
 // P05 の版面。設計・施工会社、協会、2025年6月の来場者写真で読めた文言だけを描く。
 // 読めない小文字は行の位置と濃淡に留め、二次元コードは枠と濃度だけを残す（読み取り不可）。映像面は実映像ではなく独自の静止画。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 const JP='"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP","Yu Gothic",sans-serif'
 const EN='"Fira Sans","Trebuchet MS","Hiragino Sans","Noto Sans JP",sans-serif'
 const W=4096,H=2048,tau=2*Math.PI
@@ -20,7 +22,7 @@ export function prints(mobile){
  }
  const lines=(c,a,x,y,s,h,k,o={})=>a.forEach((t,i)=>text(c,t,x,y+i*h,s,k,o))
  const random=n=>()=>((n=Math.imul(n,1664525)+1013904223>>>0)/4294967296)
- const rows=(c,x,y,w,n,h,k,seed=5)=>{const r=random(seed);for(let i=0;i<n;i++){let u=0;const e=w*(i===n-1?.55:.93+.07*r());while(u<e){const l=3+r()*9;c.globalAlpha=.35+.4*r();rect(c,x+u,y+i*h,Math.min(l,e-u),h*.42,k);u+=l+2}}c.globalAlpha=1}
+ const rows=(c,x,y,w,n,h,k,seed=5)=>{c.fillStyle=k/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  const code=(c,x,y,s,k,bg)=>{rect(c,x,y,s,s,bg);const u=s/25,r=random(77);c.globalAlpha=.62;for(let i=1;i<24;i++)for(let j=1;j<24;j++)if(r()<.47)rect(c,x+i*u,y+j*u,u,u,k);c.globalAlpha=1;for(const [i,j] of [[1,1],[17,1],[1,17]]){rect(c,x+i*u,y+j*u,7*u,7*u,k);rect(c,x+(i+1)*u,y+(j+1)*u,5*u,5*u,bg);rect(c,x+(i+2)*u,y+(j+2)*u,3*u,3*u,k)}}
  // 国の標章。左下から立ち上がる線が三巻きし、中心から横線で小文字へ続く。
  const logo=(c,x,y,s,k)=>{
@@ -261,7 +263,7 @@ export function prints(mobile){
  }
  const canvas=document.createElement('canvas'),scale=mobile?.5:1
  canvas.width=W*scale;canvas.height=H*scale
- const c=canvas.getContext('2d');c.scale(scale,scale)
+ const c=pen(canvas.getContext('2d'),letters);c.scale(scale,scale)
  for(const o of cells){c.save();c.translate(o.x,o.y);clip(c,o.w,o.h);c.scale(o.w/o.iw,o.h/o.ih);span=o.iw;o.draw(c,o.iw,o.ih);c.restore()}
  return {canvas,spots,used:cells.reduce((s,o)=>s+o.w*o.h,0)/(W*H),count:cells.length}
 }

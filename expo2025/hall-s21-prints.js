@@ -1,5 +1,7 @@
 // S21 の版面。読める文言だけを文字に起こし、絵と帯は実写の構図を線と面で描く。写真は貼らない。
 // 読めない品名・解説・二次元コードは位置と濃淡だけを残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const N=2048
 const px={
@@ -15,7 +17,7 @@ export function prints(mobile){
  if(typeof document==='undefined')return new T.DataTexture(new Uint8Array([128,128,128,255]),1,1)
  const canvas=document.createElement('canvas'),scale=mobile?.5:1
  canvas.width=canvas.height=N*scale
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),letters)
  g.scale(scale,scale)
  let seed=21
  const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647
@@ -38,7 +40,7 @@ export function prints(mobile){
   g.save();g.translate(x,y);g.scale(s,s)
   text('ROMANIA',4,40,43,c,900,'left',205)
   g.save();g.translate(232,48);g.rotate(Math.PI/2);text('TOMORROW',0,0,38,c,900,'left',212);g.restore()
-  g.lineWidth=5
+  g.lineWidth=5;g.inkShapes=1
   for(let i=0;i<5;i++){
    const q=i*9
    path([[8+q,52],[8+q,146-q],[92,146-q]],c,5)
@@ -46,7 +48,7 @@ export function prints(mobile){
    path([[8+q,254],[8+q,160+q],[52,160+q,92-q,204],[92-q,254]],c,5)
    path([[104,160+q],[150,160+q],[204-q,164+q,204-q,207],[204-q,250-q,150,254-q],[104,254-q]],c,5)
   }
-  text('EXPO 2025 OSAKA',4,284,24,c,800,'left',205)
+  g.inkShapes=0;text('EXPO 2025 OSAKA',4,284,24,c,800,'left',205)
   g.restore()
  }
  area('logo',(w,h)=>{fill('#000',0,0,w,h);logo(22,6,1,'#fff')})
@@ -175,7 +177,7 @@ export function prints(mobile){
   for(const [x,y,f,n] of [[160,392,-1,13],[292,404,1,13]])for(const [r,l,w] of [[96,92,15],[64,74,14],[34,52,13]])for(let i=0;i<n;i++){const t=-1.22+i*.165,q=f>0?t:Math.PI-t,u=x+r*Math.cos(q),v=y+r*Math.sin(q);oval(u,v,l*.62,w,i%2?'#f5f3ee':'#e6e4dd',0,q);oval(u,v,l*.62,w,'rgba(120,122,126,.55)',1.6,q)}
   fill('#1c2024',0,h-26,w,26)
  })
- area('portrait',(w,h)=>{fill('#14151a',0,0,w,h);fill('#e9e9e6',12,12,w-24,h-24);fill('#2e2a2c',26,30,92,120);oval(72,82,22,28,'#c49a80');path([[34,150],[72,104,110,150]],'#17161a');for(let i=0;i<13;i++)fill('#b8b9bb',134,34+i*9,[110,104,112,90][i%4],3.2);for(let i=0;i<11;i++)fill('#bdbec0',28,172+i*9,[214,206,220,150][i%4],3.2)})
+ area('portrait',(w,h)=>{fill('#14151a',0,0,w,h);fill('#e9e9e6',12,12,w-24,h-24);fill('#2e2a2c',26,30,92,120);oval(72,82,22,28,'#c49a80');path([[34,150],[72,104,110,150]],'#17161a');/* 読めない行。文字に見せかけないため描かない（未確認） */})
  // 八弁花の刺し子。橙と黒の図案、方眼を描いてから花を置く。
  area('stitch',(w,h)=>{
   fill('#ece7d9',0,0,w,h);const q=10,put=(x,y,c)=>fill(c,x*q,y*q,q-1,q-1)

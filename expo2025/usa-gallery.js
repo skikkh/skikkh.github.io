@@ -1,5 +1,7 @@
 // 立体模型と月面の展示壁。回収した画像の画素を配信に使わない。
 // とらすず日記（高度別の観測機器）、NAKO（SLS・高度）、Travel Watch（望遠鏡）。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 
 const tau=2*Math.PI
@@ -55,7 +57,7 @@ vec3 mural11(vec2 uv){
 export function captions(){
   const canvas=document.createElement('canvas')
   canvas.width=1536;canvas.height=1024
-  const c=canvas.getContext('2d')
+  const c=pen(canvas.getContext('2d'),letters)
   const rect=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
   const text=(msg,x,y,n,max,col='#f5fcff')=>{
     c.font='bold '+n+'px Arial,"Hiragino Sans",sans-serif'
@@ -80,9 +82,7 @@ export function captions(){
   }
   text('SPACE LAUNCH SYSTEM (SLS)',547,54,30,437)
   text('スペースローンチシステム（SLS）',547,83,22,438)
-  const lines=(x,y,w,n)=>{for(let j=0;j<n;j++)
-    for(let i=0;i<w-6-((j+1)%n===0?w*.29:0);i+=8)
-      rect(x+i,y+j*10,4+(i+j*31)%3,3.8+(j+i)%2,'#dbe5fa96')}
+  const lines=(x,y,w,n)=>{/* 読めない行。文字に見せかけないため描かない（未確認） */}
   lines(547,108,430,4);lines(547,158,430,3)
   for(let j=0;j<6;j++){
     const x=586+j%3*154,y=341+Math.floor(j/3)*164
@@ -91,6 +91,9 @@ export function captions(){
     lines(x+20,y-85,71,4)
     draw([[x-10,y+8],[x+60,y+8]],dim,1)
   }
+  // ロケットの図の名札。会期の写真で読めた物だけ。高さの数字と残りの札は未確認。
+  for(const [x,y,kind,en] of [[586,341,'1','CREW'],[740,341,'1','CARGO'],[894,341,'1B','CREW'],[740,505,'2','CREW']]){text('SLS BLOCK '+kind,x-22,y+23,10,90,light);text(en,x-22,y+34,10,90,light)}
+  for(const [msg,x,y] of [['Launch Abort System',606,248],['Orion Crew Module',606,270],['Exploration Upper',914,248],['Stage',914,259],['Exploration Upper',760,412],['Stage',760,423],['Interstage',606,446],['インターステージ',606,458]])text(msg,x,y,9,112,light)
   text('ALTITUDES OF OBSERVATION',1057,44,27,455)
   text('観測高度',1057,75,23,390)
   lines(1057,96,413,4)
@@ -109,7 +112,7 @@ export function captions(){
   text('JOIN',552,775,182,396);text('US!',552,948,181,351)
   rect(1016,579,126,440,'#101233')
   Array.from('一緒に参加しよう！').forEach((s,i)=>text(s,1054,625+i*46,41,48,'#778eee'))
-  // 題字は実写で識別できたものだけ。左右の短い行は配列の再現に限定。
+  // 題字は実写で識別できたものだけ。図の名札は会期の写真で読めた4つ。
   rect(1156,576,376,442,'#171839')
   text('JAMES WEBB SPACE',1174,613,29,319)
   text('TELESCOPE DIAGRAM',1174,645,26,318)
@@ -120,6 +123,7 @@ export function captions(){
   }
   draw([[1278,767],[1387,717],[1387,836],[1278,767],[1371,798]],light,1.8)
   draw([[1196,834],[1358,817],[1499,836],[1368,858],[1196,834]],light,2)
+  for(const [msg,x,y] of [['Primary Mirror',1432,716],['主鏡',1432,729],['Secondary Mirror',1172,742],['副鏡',1172,755],['Multi-layer',1172,782],['Sunshield',1172,793],['多層サンシールド',1172,806],['Trim Flap',1450,790],['トリムフラップ',1450,803]])text(msg,x,y,11,x>1400?78:104,light)
   text('James Webb',1180,977,18,134);text('Hubble',1390,977,18,118)
   for(const x of [1250,1424]){
     c.beginPath();c.arc(x,916,40,0,tau)

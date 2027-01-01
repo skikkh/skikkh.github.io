@@ -1,4 +1,6 @@
 // L01の版面。写真で読めた文字だけを一般の書体で組み直す（英字の複数形のsは字数と文意からの判読）。筆文字の形、作品の写真、会場の図柄は写さない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 import {trailers,leaves,stacks,notice,level,large} from './hall-l01-plan.js'
@@ -8,13 +10,13 @@ const cell={poster:[0,0,628,680],banner:[660,0,200,706],notice:[880,0,400,770],p
 export function sheet(mobile){
  if(typeof document==='undefined')return null
  const k=mobile?.5:1,canvas=document.createElement('canvas');canvas.width=W*k;canvas.height=H*k
- const p=canvas.getContext('2d',{alpha:true});p.scale(k,k)
+ const p=pen(canvas.getContext('2d',{alpha:true}),letters);p.scale(k,k)
  const text=(s,x,y,size,color='#25262a',{weight=600,align='left',fit=0,slant=false}={})=>{
   p.fillStyle=color;p.textAlign=align;p.textBaseline='alphabetic';p.font=`${slant?'italic ':''}${weight} ${size}px ${sans}`
   const m=fit?p.measureText(s).width:0;p.save();p.translate(x,y);if(m>fit&&fit)p.scale(fit/m,1);p.fillText(s,0,0);p.restore()
  }
  const fill=(x,y,w,h,c)=>{p.fillStyle=c;p.fillRect(x,y,w,h)}
- const rows=(x,y,w,n,step,c='rgba(96,98,104,.55)',t=2.4)=>{for(let i=0;i<n;i++)fill(x,y+i*step,w*(i===n-1?.62:1-.05*(i%3)),t,c)}
+ const rows=(x,y,w,n,step,c='rgba(96,98,104,.55)',t=2.4)=>{p.fillStyle=c/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  // 縦書き。小さい仮名と読点は右上へ寄せる。
  const upright=(s,x,y,size,step,color)=>{let v=y;for(const c of s){const small='ァィゥェォャュョッ'.includes(c),stop='、。'.includes(c);text(c,x+(small?size*.12:stop?size*.58:0),v-(small?size*.12:stop?size*.56:0),small?size*.80:size,color,{weight:800,align:'center'});v+=stop?step*.45:small?step*.86:step}}
  const inside=([x,y,w,h],draw)=>{p.save();p.beginPath();p.rect(x,y,w,h);p.clip();p.translate(x,y);draw(w,h);p.restore()}

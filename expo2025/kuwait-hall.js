@@ -1,5 +1,7 @@
 // 砂の部屋。協会55・62・71秒、LAVA RH3219_0012、展示設計5・7、施工会社13、協会紹介6、BeWunder 2/3、散策219・257・267秒。
 // 部屋の内法と通行の範囲は従来どおり。卓・天蓋・台・籠・地図・配管の形は上の写真を重ねて採った。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {turn,parts27,x0,z0} from './kuwait-parts.js'
@@ -400,7 +402,7 @@ const sandlight=`
 function print27(meshes,light,base,bird){
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=bird?1024:512
- const ctx=canvas.getContext('2d'),P=[],U=[],J=[]
+ const ctx=pen(canvas.getContext('2d'),letters),P=[],U=[],J=[]
  const text=(s,x,y,size,w,bold)=>{ctx.font=(bold?'bold ':'')+size+'px sans-serif';ctx.fillText(s,x,y,w)}
  const panel=(x,y,w,h,f,n=1)=>{
   for(let j=0;j<=n;j++)for(const v of [0,1]){
@@ -428,7 +430,7 @@ function print27(meshes,light,base,bird){
  }
  ctx.fillStyle='#fff4d8';text('HOSPITALITY',150,192,25,250,true)
  panel(20,170,260,30,(s,t)=>{const a=(s-.5)*.92,r=.848-.092*t;return [-1.98+r*Math.cos(a),1.0145,-13.33+r*Math.sin(a)]},10)
- // 残る四枚の札。北西の碑、南西の柱頭、南端の壺、北東の縞のある出土品。読めた見出しだけ文字にし、ほかは行の位置と濃淡。
+ // 残る四枚の札。北西の碑、南西の柱頭、南端の壺、北東の縞のある出土品。読めた見出しだけ文字にし、ほかは描かない（未確認）。
  const figure={
   stone:'M25 47 L43 6 L55 5 L45 38 L50 44 L47 50 L18 50 L19 45 Z',
   column:'M18 14 L49 14 L45 23 L43 33 L51 40 L49 48 L17 45 L21 37 L26 32 L23 22 Z',
@@ -443,27 +445,18 @@ function print27(meshes,light,base,bird){
   ctx.fillStyle='#262430'
   if(name==='stone'){
    ctx.textAlign='left';text('Ikaros stone',82,17,14,96,true)
-   text('イカロスの',238,17,14,72,true);ctx.fillRect(311,6,13,12)
+   text('イカロスの',238,17,14,72,true)
    ctx.textAlign='right';text('حجر إيكاروس',488,17,14,90,true);ctx.textAlign='center'
-  }
-  ctx.globalAlpha=.62
-  for(const [x,w]of [[82,122],[238,122],[384,104]]){
-   if(name!=='stone')ctx.fillRect(x===384?x+w*.45:x,8,w*.55,6)
-   ctx.fillRect(x===384?x+w*.6:x,21,w*.4,3)
-   for(let j=0;j<3;j++)ctx.fillRect(x===384&&j===2?x+w*.4:x,31+j*7,w*(j===2?.6:1),2.2)
   }
   ctx.restore()
   panel(512*(i%2),206+66*(i>>1),500,57,(s,t)=>label(spot[name],s,t),16)
  }
- // 環の見出し。北は読めた全文、南は末尾の語だけ読めるので手前は字幅の線。受話器の手前の二行も線で残す。
+ // 環の見出し。北も南も読めた全文（南は別の来場者の写真で確認）。受話器の手前の二行も描かない（未確認）。
  ctx.fillStyle='#ffd64a';text('A DESERT HOME',430,192,25,250,true)
  panel(300,170,260,30,(s,t)=>{const a=(s-.5)*.92,r=.848-.092*t;return [-1.98+r*Math.cos(a),1.0145,-15.25+r*Math.sin(a)]},10)
- ctx.fillStyle='#a9dcff';text('SKY',790,192,25,60,true)
- ctx.globalAlpha=.8;for(const [x,w]of [[590,62],[660,8],[676,78]])ctx.fillRect(x,176,w,14)
+ ctx.fillStyle='#a9dcff';text('DESERT & NIGHT SKY',710,192,25,252,true)
  ctx.globalAlpha=1
  panel(580,170,260,30,(s,t)=>{const a=(s-.5)*.92,r=.848-.092*t;return [-1.98+r*Math.cos(a),1.0145,-11.41+r*Math.sin(a)]},10)
- ctx.fillStyle='#fff3dc';for(const [x,y,w]of [[866,176,26],[896,176,20],[870,188,16],[890,188,26]])ctx.fillRect(x,y,w,7)
- for(let i=0;i<3;i++)panel(860,170,64,30,(s,t)=>[-2.835-.062*t,1.0085,-11.41-i*1.92-.52+.13*s])
  if(bird)habitat27(ctx,text,panel)
  const map=new T.CanvasTexture(canvas),geo=new T.BufferGeometry()
  geo.setAttribute('position',new T.Float32BufferAttribute(P,3));geo.setAttribute('uv',new T.Float32BufferAttribute(U,2))

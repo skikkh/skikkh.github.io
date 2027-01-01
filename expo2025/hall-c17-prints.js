@@ -1,5 +1,7 @@
 // C17 館内の文字・布・画面。写真で読める文だけを組み直し、読めない部分は行の濃淡に留める。
 // 上映は一場面を独自の図で表す静止表現。実写の画素は使わない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 const {PI,sin,cos,hypot}=Math
 const jp="'Noto Sans JP','Hiragino Sans','Yu Gothic',sans-serif",serif="'Noto Serif JP','Hiragino Mincho ProN',serif",deva="'Noto Sans Devanagari','Kohinoor Devanagari','Devanagari MT',sans-serif"
 const list=[]
@@ -13,7 +15,7 @@ const type=(c,s,x,y,size,k,o={})=>{c.fillStyle=k;c.font=(o.weight||700)+' '+size
 const down=(c,h,stops)=>{const g=c.createLinearGradient(0,0,0,h);stops.forEach(([t,k])=>g.addColorStop(t,k));return g}
 const glow=(c,x,y,r,k,z)=>{const g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,k);g.addColorStop(1,z);c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)}
 // 読めない小文字は、行の長さと濃さだけを残す。
-const lines=(c,x,y,w,n,step,k,seed=7,thick=2)=>{const r=seeded(seed);for(let i=0;i<n;i++){let u=x;const end=x+w*(i===n-1?.55:.86+.14*r());while(u<end){const v=8+r()*22;box(c,u,y+i*step,Math.min(v,end-u),thick,k);u+=v+4}}}
+const lines=(c,x,y,w,n,step,k,seed=7,thick=2)=>{c.fillStyle=k/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
 const petal=(c,x,y,r,t,wide,k,line,w=1)=>{c.save();c.translate(x,y);c.rotate(t);c.beginPath();c.moveTo(0,0);c.quadraticCurveTo(wide,-r*.55,0,-r);c.quadraticCurveTo(-wide,-r*.55,0,0);c.closePath();if(k){c.fillStyle=k;c.fill()}if(line){c.strokeStyle=line;c.lineWidth=w;c.stroke()}c.restore()}
 const flower=(c,x,y,r,n,k,core,line)=>{for(let i=0;i<n;i++)petal(c,x,y,r,i*2*PI/n,r*.42,k,line);disc(c,x,y,r*.26,core)}
 const subtitle=(c,w,h,k='rgba(6,8,14,.55)')=>{box(c,w*.2,h*.86,w*.6,h*.085,k);lines(c,w*.27,h*.89,w*.46,1,1,'rgba(240,240,235,.75)',9,h*.022)}
@@ -286,7 +288,7 @@ export function pack(width){
 export function prints(mobile){
   const W=4096,{slots,height}=pack(W),k=mobile?.5:1,canvas=document.createElement('canvas')
   canvas.width=W*k;canvas.height=Math.ceil(height*k/4)*4
-  const H=canvas.height/k,c=canvas.getContext('2d'),uv={}
+  const H=canvas.height/k,c=pen(canvas.getContext('2d'),letters),uv={}
   for(const s of Object.values(slots)){
     c.save();c.scale(k,k);c.translate(s.x,s.y);c.beginPath();c.rect(0,0,s.w,s.h);c.clip();s.draw(c,s.w,s.h);c.restore()
     uv[s.name]=[(s.x+1)/W,1-(s.y+s.h-1)/H,(s.x+s.w-1)/W,1-(s.y+1)/H]

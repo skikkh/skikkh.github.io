@@ -1,5 +1,7 @@
 // アイルランド館の印字面。英文は公式の展示解説と写真の行が一致したもの、和文は写真で読めた三枚だけを組む。
 // 読めない行は言葉を作らず、行の位置と濃淡だけを残す。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {random} from './hall-p01-kit.js'
@@ -46,7 +48,7 @@ function sheet(mobile){
  if(typeof document==='undefined')return null
  const c=document.createElement('canvas'),scale=mobile?.75:1
  c.width=c.height=SIZE*scale
- const g=c.getContext('2d',{alpha:false})
+ const g=pen(c.getContext('2d',{alpha:false}),inkLetters)
  g.scale(scale,scale);g.fillStyle='#000';g.fillRect(0,0,SIZE,SIZE)
  g.textBaseline='alphabetic'
  const sans='"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif',latin='"Gill Sans","Fira Sans","Trebuchet MS",sans-serif'
@@ -68,8 +70,8 @@ function sheet(mobile){
  }
  const block=(value,x,y,width,limit,jp)=>{
   if(typeof value==='number'){
-   // 未読の和文。行数と行間だけ写真に合わせる。
-   for(let i=0;i<value;i++){g.fillStyle='rgba(60,54,48,.30)';let u=x+(i?0:14);while(u<x+width*(i===value-1?.6:1)-6){const w=Math.min(9+rnd()*26,x+width-u);g.fillRect(u,y+i*limit/18-8,w,6.5);u+=w+3}}
+   // 未読の和文。読めない字は描かない（未確認。読めたら字を入れる）。乱数の順番だけ進める。
+   for(let i=0;i<value;i++){g.fillStyle='rgba(60,54,48,.30)';let u=x+(i?0:14);while(u<x+width*(i===value-1?.6:1)-6){const w=Math.min(9+rnd()*26,x+width-u);u+=w+3}}
    return
   }
   let size=jp?15:15.5,rows
@@ -110,7 +112,7 @@ function sheet(mobile){
   // 紹介文。見出しの英文だけが読め、本文は二列の行配置を残す。
   const [x,y,w]=place.welcome;g.textAlign='left'
   g.fillStyle='#d9b06a';g.font=`600 23px ${latin}`;g.fillText('Welcome to Ireland’s Expo Pavilion.',x+w*.47,y+34,w*.5)
-  g.fillStyle='#fff';const row=(u,v,width)=>{let p=u;while(p<u+width-4){const q=4+rnd()*15;g.fillRect(p,v,Math.min(q,u+width-p),4);p+=q+5}}
+  g.fillStyle='#fff';const row=(u,v,width)=>{let p=u;while(p<u+width-4){const q=4+rnd()*15;p+=q+5}/* 読めない行。文字に見せかけないため描かない（未確認） */}
   g.fillStyle='#d9b06a';row(x+4,y+24,w*.31);g.fillStyle='#fff'
   let v=y+58;for(const n of [4,3,5,3,4]){for(let i=0;i<n;i++){row(x+4,v,w*(i===n-1?.27:.37));v+=17.5}v+=16}
   v=y+58;for(const n of [4,8,4]){for(let i=0;i<n;i++){row(x+w*.47,v,w*(i===n-1?.33:.49));v+=20}v+=20}

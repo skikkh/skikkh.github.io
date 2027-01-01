@@ -1,4 +1,6 @@
 // C21 館内の面・版面・回転体を一つの形状へまとめる道具。座標は hall-c21-plan.js の u,w と床からの高さ。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {atlas,paint} from './hall-c21-art.js'
@@ -91,7 +93,7 @@ export function kit(baseY,lamps){
 export function sheets(mobile){
   return Object.fromEntries([['A',mobile?2048:3072],['B',mobile?1024:2048]].map(([name,size])=>{
     const cv=document.createElement('canvas');cv.width=cv.height=size
-    const c=cv.getContext('2d');c.scale(size/2048,size/2048);paint(name,c)
+    const c=pen(cv.getContext('2d'),letters);c.scale(size/2048,size/2048);paint(name,c)
     const t=new T.CanvasTexture(cv);t.anisotropy=4
     return ['plate'+name,t]
   }))

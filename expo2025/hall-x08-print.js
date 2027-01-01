@@ -1,4 +1,6 @@
 // X08 の印刷・板書・映像面の図版。文字と図は描き起こし、写真や公演の映像は含めない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 
@@ -68,13 +70,14 @@ function maples(c,x0,y0,w,h,seed,size,count){
 export function artwork(mobile){
  const full=2048,k=mobile?.5:1
  const canvas=document.createElement('canvas');canvas.width=canvas.height=full*k
- const c=canvas.getContext('2d');c.scale(k,k)
+ const c=pen(canvas.getContext('2d'),letters);c.scale(k,k)
  c.fillStyle='#000';c.fillRect(0,0,full,full)
  // 右の黒板（0,0,1300,459）。写真の左端で切れる「中」「大」は公式映像21秒の字形で補う。
- c.fillStyle='#fff';handwriting(c,0,0)
+ c.fillStyle='#fff';c.inkShapes=1;handwriting(c,0,0)
  c.strokeStyle='#fff';c.lineWidth=2.6;c.lineCap=c.lineJoin='round'
  const stroke=a=>{c.beginPath();a.forEach(([x,y],i)=>i?c.lineTo(x,y):c.moveTo(x,y));c.stroke()}
  for(const a of [[[62,62],[64,90]],[[62,62],[97,59],[95,86],[64,88]],[[80,42],[79,110]],[[57,173],[112,167]],[[85,147],[82,176],[55,211]],[[84,175],[116,209]],[[56,262],[101,257]],[[80,240],[77,266],[57,296]],[[79,265],[99,293]]])stroke(a)
+ c.inkShapes=0
  // 左の黒板（1320,0,728,459）。学級名と日付欄
  c.save();c.translate(1320,0);c.fillStyle='rgba(255,255,255,.82)'
  lines(c,[['2年1教室',74,43,300,7]],322,'left')
@@ -96,8 +99,32 @@ export function artwork(mobile){
  // 立札（1300,1330,210,240）と、門前の黄色い案内（1600,1330,230,480）。小さい二行は写真で字形まで読めないため館名で組む。
  c.fillStyle='#e9e9e4';c.fillRect(1300,1330,210,240);c.fillStyle='#262624'
  lines(c,[['対話シアター',1452,29,600,1],['Dialogue Theater',1486,18,600]],1405)
- c.fillStyle='#f2bd08';c.fillRect(1600,1330,230,480);c.fillStyle='#fffdf4';balloon(c,1715,1423,66,54)
+ // 黄色は、四月と七月の来場写真と、測量の形に写る同じ板（橙ではなく黄）に合わせた。
+ c.fillStyle='#e7e181';c.fillRect(1600,1330,230,480);c.fillStyle='#fffdf4';balloon(c,1715,1423,66,54)
  c.fillStyle='#2d2718';lines(c,[['Dialogue Theater',1505,17,700],['いのちのあかし',1525,12,600,1],['Signature Pavilion produced by KAWASE Naomi',1540,8,600],['Entrance',1580,25,700]],1715)
+ // 銀の枠の立て札。文面は会期中の来場者写真。小さくて読めない行は空けている（未確認）。
+ const card=(x,y,w,h,edge)=>{c.fillStyle='#ebdca7';c.fillRect(x,y,w,h);c.fillStyle='#f7f6f2';c.beginPath();c.roundRect(x+edge,y+edge,w-edge*2,h-edge*2,edge);c.fill();c.fillStyle='#1f1f1e'}
+ const arrow=(x,y,s)=>{c.strokeStyle='#1f1f1e';c.lineWidth=5;c.lineCap='butt';c.lineJoin='miter';c.beginPath();c.moveTo(x-s*26,y);c.lineTo(x+s*24,y);c.moveTo(x+s*6,y-20);c.lineTo(x+s*26,y);c.lineTo(x+s*6,y+20);c.stroke()}
+ card(1844,1340,200,142,7);lines(c,[['ご予約のお客様',1392,24,700],['のみ受付中',1422,24,700]],1944)
+ card(1844,1490,200,142,7);arrow(1944,1594,-1)
+ card(1844,1640,200,142,7);lines(c,[['予約なし待ち列',1708,25,700],['NO RESERVATIONS',1743,14.5,600]],1944)
+ card(1844,1790,200,142,7);lines(c,[['ホワイエ',1838,28,700,2],['Foyer',1858,13,600]],1944);arrow(1944,1892,1)
+ // 受付時間の表（1310,1590,250,354）
+ card(1310,1590,250,354,9)
+ lines(c,[['Dialogue Theater - いのちのあかし -',1622,13.2,400],['タイムスケジュール',1639,13.5,400],['Dialogue Theater - sign of life -',1655,9.4,400],['TIME SCHEDULE',1667,9.4,400]],1435)
+ c.strokeStyle='#33332f';c.lineWidth=.8;c.strokeRect(1324,1675,222,187)
+ for(const y of [1706,1747,1786,1824]){c.beginPath();c.moveTo(1324,y);c.lineTo(1546,y);c.stroke()}
+ for(const x of [1398,1472]){c.beginPath();c.moveTo(x,1675);c.lineTo(x,1862);c.stroke()}
+ lines(c,[['受付時間',1689,9,400],['RECEPTION TIME',1701,7.6,400],['16:30〜16:50',1730,11.4,400],['17:30〜17:50',1770,11.4,400],['18:30〜18:50',1809,11.4,400],['19:30〜19:50',1847,11.4,400]],1361)
+ lines(c,[['予約をしているお客様',1689,7,400],['RESERVATION',1701,7.6,400]],1435);lines(c,[['予約をしていないお客様',1689,6.4,400],['NO RESERVATION',1701,7.6,400]],1509)
+ lines(c,[['ご観覧される方へ',1879,9.6,400]],1331,'left');lines(c,[['For those who are viewing',1879,7.6,400]],1430,'left')
+ lines(c,[['入場から退場までの',1894,9.2,400]],1331,'left')
+ c.fillStyle='#cf2f2a';lines(c,[['所要時間は約50分',1894,9.2,700]],1414,'left');c.fillRect(1414,1896,74,.9);c.fillStyle='#1f1f1e';lines(c,[['です。',1894,9.2,400]],1489,'left')
+ lines(c,[['Required time is 50min.',1906,7.8,400]],1435)
+ for(const [i,x] of [1378,1435,1492].entries()){
+  c.fillStyle='#1f1f1e';if(i===0){c.fillRect(x-6,1918,5,7);c.fillRect(x,1919,6,6)}else if(i===1){c.fillRect(x-6,1918,12,8);c.fillRect(x-2,1916,4,2)}else{c.fillRect(x-4,1915,5,12);c.fillRect(x+1,1920,6,2)}
+  c.strokeStyle='#1f1f1e';c.lineWidth=1.6;c.beginPath();c.arc(x,1921.5,9.5,0,Math.PI*2);c.moveTo(x-6.7,1914.8);c.lineTo(x+6.7,1928.2);c.stroke()
+ }
  const t=new T.CanvasTexture(canvas)
  t.flipY=false;t.colorSpace=T.SRGBColorSpace;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;t.anisotropy=mobile?4:8
  return fixedPrint(t)||t

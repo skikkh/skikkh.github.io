@@ -5,6 +5,7 @@ import {air,vert,varying} from './light.js'
 import {K,TAU,builder,solidMaterial,leafMaterial,sheerMaterial,roomGLSL} from './hall-s07-parts.js'
 import {FLOOR,world,local,q,len,rooms,floors,beds,nook,arc,bench,sand,terminals,planter,desk,leaves,booth,hallFloor} from './hall-s07-plan.js'
 import {prints} from './hall-s07-prints.js'
+import {inkGeometry,inkMaterial} from './outline-type.js'
 import {planting,random} from './hall-s07-plants.js'
 
 const white=[.93,.93,.905],pale=[.79,.8,.79],black=[.05,.055,.062],one=[1,1,1],pi=Math.PI
@@ -36,12 +37,12 @@ export function installHall({meshes,light,mobile}){
   for(const e of [-1,1])B.tube(K.plain,[.5,.52,.52],[u+r[0]*w*e,y+sheet.cells[name].h*s-.12,d+r[1]*w*e],[u+r[0]*w*e,5.9,d+r[1]*w*e],.0025,3)
  }
  // 白樺合板の解説板。本文は上から四分の一の所で始まり、飾りは右下に付く。
- function board(name,[u,d],f,{low=.36,h=2,w=.72,text=.44,mark=true}={}){
+ function board(name,[u,d],f,{low=.36,h=2,w=.72,text=.44,mark=false}={}){
   const r=right(f),a=Math.atan2(r[1],r[0])
   B.turned(K.veneer,[.84,.765,.685],[u,d],w,h,.032,a,low,u)
-  const at=[u-f[0]*.0195,d-f[1]*.0195],c=sheet.cells[name],s=1.14,cut=mark?.25:0
-  sign(name,at,f,low+h-text-c.h*s*(1-cut),{s,crop:[cut,1]})
-  if(mark)sign(name,at,f,low+.04,{s,crop:[0,cut]})
+  const at=[u-f[0]*.0195,d-f[1]*.0195]
+  sign(name,at,f,low+h-text+.01-sheet.cells[name].h)
+  if(mark)sign('marks',[at[0]+r[0]*(w/2-.172),at[1]+r[1]*(w/2-.172)],f,low+.033)
   for(const e of [-1,1])B.tube(K.plain,[.45,.46,.46],[u+r[0]*.3*e,low+h,d+r[1]*.3*e],[u+r[0]*.3*e,5.9,d+r[1]*.3*e],.002,3)
  }
  // 縦型画面。木の側箱と淡い額縁、発光面。
@@ -133,7 +134,7 @@ export function installHall({meshes,light,mobile}){
  // 新欧州バウハウスの透ける幕、解説板、素材見本台。
  {
   const f=unit([-.56,.83]),r=right(f),c=q(492,905)
-  title('t-bauhaus',[q(437,868)[0]-f[0]*.13,q(437,868)[1]-f[1]*.13],f,2.5);board('bauhaus',q(388,874),unit([.5,.87]),{mark:false,text:.36})
+  title('t-bauhaus',[q(437,868)[0]-f[0]*.13,q(437,868)[1]-f[1]*.13],f,2.5);board('bauhaus',q(388,874),unit([.5,.87]),{text:.36})
   const W=1.5,H=.78,top=(x,y,z=0)=>{const s=x-W/2,t=H/2-y;return [c[0]+r[0]*s+f[0]*t,.885+t*.2+z,c[1]+r[1]*s+f[1]*t]}
   const under=(x,y)=>{const p=top(x,y);return [p[0],p[1]-.022,p[2]]}
   const e=[[0,H],[W,H],[W,0],[0,0]]
@@ -157,7 +158,7 @@ export function installHall({meshes,light,mobile}){
   const p=[q(566,897)[0]-.06,q(566,897)[1]];B.tube(K.plain,[.09,.2,.66],[p[0],.1,p[1]],[p[0],1.26,p[1]],.011,6);B.ring(K.plain,[.09,.2,.66],p,0,.11,.15,.012,{n:18})
   B.turned(K.plain,[.74,.75,.72],[p[0]-f[0]*.03,p[1]-f[1]*.03],.145,.034,.018,Math.atan2(r[1],r[0]),1.22);B.turned(K.disc,[.83,.56,.12],[p[0]-f[0]*.03,p[1]-f[1]*.03],.135,.28,.016,Math.atan2(r[1],r[0]),.945);sign('cardboard',[p[0]-f[0]*.0395,p[1]-f[1]*.0395],f,.95)
  }
- {const f=unit([.94,.34]);board('people',q(470,497),f,{text:.5});title('t-people',q(462,480),f,2.52)}
+ {const f=unit([.94,.34]);board('people',q(470,497),f,{text:.5,mark:true});title('t-people',q(462,480),f,2.52)}
 
  // B 緑の都市。コルクの円弧席と、頭上の円筒の下面にある円形映像。
  {
@@ -237,16 +238,16 @@ export function installHall({meshes,light,mobile}){
  }
  for(let i=0;i<(mobile?26:38);i++){const t=R()*TAU,r=1.45*Math.sqrt(R());bird([D[0]+r*Math.cos(t),2.32+1.55*R(),D[1]+r*Math.sin(t)],R()*TAU,.21+.06*R(),i%5===1?blue:yellow,.18+.42*R())}
  board('lives',[72.27,5.42],[1,0],{text:.48});title('t-lives',[72.17,6.62],[1,0],2.52)
- board('together',[68.27,2.2],[0,-1],{text:.62,mark:false});title('t-together',[68.38,2.33],[0,-1],2.5)
+ board('together',[68.27,2.2],[0,-1],{text:.62});title('t-together',[68.38,2.33],[0,-1],2.5)
 
  // 花形の問い。C と D の間の植え床に立つ。
  function flower([u,d],f,h,r,petals,petal,core,name){
   B.tube(K.plain,teal,[u,.1,d],[u,h,d],.014,6)
   for(const [z,s] of [[.03,1.08],[0,1]])for(let i=0;i<petals;i++){const a=i*TAU/petals+z*4,g=right(f),o=r*.78*Math.cos(a)*s;disc(K.plain,z?petal.map(v=>v*.72):petal,[u+g[0]*o+f[0]*z,h+r*.78*Math.sin(a)*s,d+g[1]*o+f[1]*z],f,r*.315,.014,14)}
-  disc(K.plain,core,[u-f[0]*.014,h,d-f[1]*.014],f,r*.58,.014,26);if(name)sign(name,[u-f[0]*.0225,d-f[1]*.0225],f,h-.19*r*3.05*.5,{s:r*1.52})
+  disc(K.plain,core,[u-f[0]*.014,h,d-f[1]*.014],f,r*.58,.014,26);if(name)sign(name,[u-f[0]*.0225,d-f[1]*.0225],f,h-.19*r*2.96,{s:r*2.96})
  }
  const look=([u,d])=>unit([u-C[0],d-C[1]])
- for(const [p,h,r,m,a,b,e] of [[q(800,533),1.36,.34,10,aqua,[.09,.1,.36]],[q(838,505),1.0,.36,11,[.62,.86,.73],yellow,'question'],[q(876,478),1.28,.3,9,yellow,[.93,.93,.9]],[q(905,440),.94,.3,10,aqua,blue],[q(640,560),1.12,.3,10,yellow,blue]])flower(p,look(p),h,r,m,a,b,e)
+ for(const [p,h,r,m,a,b,e] of [[q(800,533),1.36,.34,10,aqua,[.09,.1,.36],'euro'],[q(838,505),1.0,.36,11,[.62,.86,.73],yellow,'question'],[q(876,478),1.28,.3,9,yellow,[.93,.93,.9],'motto'],[q(905,440),.94,.3,10,aqua,blue],[q(640,560),1.12,.3,10,yellow,blue]])flower(p,look(p),h,r,m,a,b,e)
 
  // 撮影室。木の壁の円い開口をくぐる。内側は鏡、頭上は白い線状の光。
  {
@@ -306,10 +307,15 @@ export function installHall({meshes,light,mobile}){
  if(sheet.texture){sheet.texture.premultiplyAlpha=true;print.blending=T.CustomBlending;print.blendSrc=T.SrcAlphaFactor;print.blendDst=T.OneMinusSrcAlphaFactor;print.blendSrcAlpha=T.OneFactor;print.blendDstAlpha=T.OneMinusSrcAlphaFactor}
  return new T.Mesh(g,print)
  }
- add(printed(front,true),'標題と展示画面').renderOrder=2
- add(printed(text,false),'解説本文と素材台の版').renderOrder=3
+ const heads=add(printed(front,true),'標題と展示画面'),body=add(printed(text,false),'解説本文と素材台の版');heads.renderOrder=2;body.renderOrder=3
  add(new T.Mesh(S.geometry(),sheerMaterial(light)),'透ける幕と奥のガラス').renderOrder=4
 
+ // 字は画像にせず、輪郭から塗る。版の画像には地と絵だけが残る。
+ const inks=sheet.type?[[heads,'.28',3.1],[body,'.012',3.2]].map(([m,cut,order])=>{
+  const {runs,glyphs,size}=sheet.type,{geometry,texture}=inkGeometry(m.geometry,runs,glyphs,size)
+  const ink=add(new T.Mesh(geometry,inkMaterial(m.material,texture,{sample:'texture2D(sheet,U)',premultiplied:true,swap:[['c.a<'+cut,'c.a<.004']]})),m===heads?'標題と画面の字（輪郭）':'板と札の字（輪郭）')
+  ink.renderOrder=order;return ink
+ }):[]
  // 既設の入口背面は奥行2.5mの仮の行き止まり。館内がある間だけ、扉線より奥の部材を畳む。
  let hidden=null,tries=0
  function clearThreshold(){
@@ -339,6 +345,7 @@ export function installHall({meshes,light,mobile}){
    if(last===near+2*close)return
    last=near+2*close
    added[0].visible=near;added[1].visible=near;added[2].visible=close;added[3].visible=near;added[4].visible=close;added[5].visible=near
+   if(inks.length)inks[0].visible=near,inks[1].visible=close
   },
   dispose(){
    if(hidden)for(const [m,i,e] of hidden){m.setMatrixAt(i,e);m.instanceMatrix.needsUpdate=true}

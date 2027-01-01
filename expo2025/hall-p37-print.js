@@ -1,5 +1,7 @@
 // P37 の掲示・作品・献立・映像室の文字を1枚の版に描く。文言は会期写真と原寸映像で読めたもの。
 // 読めない行は長さと濃淡だけを残し、文字を作らない。QRは三隅と濃淡だけでリンクにしない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {stone,cippus} from './hall-p37-marks.js'
 export const SIZE=4096
@@ -15,14 +17,15 @@ export const area={
  face1:[3490,3250,290,470],face2:[3790,3250,290,470],
  tile:[430,3070,576,192],ring:[430,3270,480,90],weave:[430,3370,300,90],leaflet:[740,3370,150,200],
  cisk:[3820,0,270,400],exit:[3820,410,270,136],
- screen:[0,3730,3060,366],unread:[3070,3732,600,360],tall:[3685,3732,300,360]
+ screen:[0,3730,3060,366],unread:[3070,3732,600,360],tall:[3685,3732,300,360],
+ earthen:[1060,3535,300,180],painting:[1370,3535,300,180]
 }
 const ink='#1d1c1e',soft='#7b777c',paper='#eceaf0'
 export function printing(small){
  const board=document.createElement('canvas')
  const scale=small?.5:1
  board.width=board.height=SIZE*scale
- const c=board.getContext('2d',{willReadFrequently:false})
+ const c=pen(board.getContext('2d',{willReadFrequently:false}),letters)
  c.scale(scale,scale)
  let seed=2025
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -35,16 +38,15 @@ export function printing(small){
  // 実写の改行位置を保つ段落
  function lines(list,x,y,size,step,o){
   for(const t of list){
-   // 行頭の [幅] は読めない一語。文字にせず濃淡だけを置く。
+   // 行頭の [幅] は読めない一語。その幅だけ空ける（未確認）。
    const g=/^\[(\d+)\] /.exec(t),d=g?+g[1]:0
-   if(d)rect(x,y-size*.48,d,size*.42,'rgba(60,57,64,.42)')
    if(t)say(g?t.slice(g[0].length):t,x+(d?d+size*.3:0),y,size,o);y+=t?step:step*.86}
   return y
  }
- function grey(x,y,w,n,step,size=6){
+ function grey(x,y,w,n,step,size=6){/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */
   for(let i=0;i<n;i++){
    const end=i===n-1?w*.55:w*(.9+.1*rnd())
-   for(let a=0;a<end;){const l=6+rnd()*22;rect(x+a,y+i*step,Math.min(l,end-a),size,'rgba(60,57,64,'+(.3+.22*rnd())+')');a+=l+5}
+   for(let a=0;a<end;){const l=6+rnd()*22;void[x+a,y+i*step,Math.min(l,end-a),size,'rgba(60,57,64,'+(.3+.22*rnd())+')'];a+=l+5}
   }
  }
  function code(x,y,s){
@@ -151,7 +153,7 @@ export function printing(small){
  // 考古三点と造形・工芸
  const more=['Explore more in Japanese, English, and Maltese languages.','英語・日本語・マルタ語でさらに詳しくご覧いただけます。'],brief=['Explore more.','さらに詳しく見る']
  short('cip',['Cippus of Malta'],'マルタのキップス',['2nd Century BC','紀元前2世紀'],['The Cippus is a symbolic icon for the Maltese Islands, considered as','important as the Rosetta Stone for deciphering Phoenician Script.  The','bilingual Phoenician and Greek inscriptions on its base show an offering','made by two brothers to an important god of the city of Tyre.'].map(t=>t),['キップスはマルタ諸島を象徴する遺物で、フェニキア文字解読においてロゼッタ','ストーン同様の重要性を持ちます。基部のフェニキア語とギリシャ語の二言語碑','文は、ティルス市の主要な神に捧げられた2人兄弟の奉納文が記されています。'],more)
- short('maj',['Majmuna Stone Replica'],'マジュマの石（複製）',['1174 AD','西暦1179年'],['The “Majmuna Stone” represents one of the most important Islamic','[84] from the Arab period in Malta and dates to 1174 AD. This','tombstone of a young Muslim woman named Maimūnah is beautifully','[62] in Kufic script with a memorial prayer together with Qur’anic','verses on the subject of death.'],['この「マジュマの石」は、マルタにおけるアラブ支配時代（1174年）を代表する重','要なイスラム遺物の一つです。マイムーナという名の若いムスリム女性の石碑','で、クーフィー文字で美しく刻まれた追悼の祈りと、死を関するクルアーンの一','節が見られます。'],more)
+ short('maj',['Majmuna Stone Replica'],'マジュマの石（複製）',['1174 AD','西暦1179年'],['The “Majmuna Stone” represents one of the most important Islamic','artifacts from the Arab period in Malta and dates to 1174 AD. This','tombstone of a young Muslim woman named Maimūnah is beautifully','carved in Kufic script with a memorial prayer together with Qur’anic','verses on the subject of death.'],['この「マジュマの石」は、マルタにおけるアラブ支配時代（1174年）を代表する重','要なイスラム遺物の一つです。マイムーナという名の若いムスリム女性の石碑','で、クーフィー文字で美しく刻まれた追悼の祈りと、死を関するクルアーンの一','節が見られます。'],more)
  short('fat',['Neolithic Seated Figure','(Commonly known as “The Fat Lady”)'],'新石器時代の座像（通称"ふくよかな女性"）',['Neolithic Period 3800 – 2500 BC','紀元前3800-2500年'],['Referred to as ‘The Fat Ladies’, ‘Mother Goddess’, or ‘Goddess of fertility’,','these statues were very probably carved to portray abundance. The fact','that most of them have a socket instead of a head means that the head','was interchangeable.'],['「太った女性像」「母なる女神」「豊穣の女神」と呼ばれるこれらの像は、豊かさを','表現したものと考えられています。多くの像に頭部がなく差し替え可能な構造','から、儀式的な用途に使われた可能性が示唆されます。'],more)
  short('glass',['Glass Ornaments'],'ガラス製オーナメント',['Paul Said – Valletta Glass','ポール・サイドーヴァレッタ・グラスv'],['These handcrafted wooden earrings are fun and abstract','interpretations of Malta’s most iconic symbols – the famous Maltese','cross, the island’s colorful doors as well as its iconic fishing boats called','Luzzu, with their decorative eyes offering protection to the fishermen.','All earrings are cut from sustainably grown birch wood, hand painted in','acrylic and adorned with sparkly zirconia stones. The results of this','specialized wood crafting process are colorful jewelry creations that','instantly trigger memories.'],['これらの美しいガラス製オーナメントは、洗練されたデザインとさりげない高級','感を兼ね備えている。ブルーラグーン・ベースは、その美しい色合いと優雅なフォ','ルムで、花を活けるのに最適。滑らかな曲線と鮮やかな色彩が目を引き、空間の','中心となる存在感を放つ。','','ブルーラグーン・デコラティブプレートは、豊かな色合いと洗練された形が印象','的なアートピースで、どんな空間にも上質な彩りを添える。','どちらの作品にも25カラットの金があしらわれており、その華やかさに一層の輝','きを加えている。'],brief)
  {
@@ -164,16 +166,25 @@ export function printing(small){
   border(a,54)
  }
  // 陳列棚の右と左下。見出しは写真で読め、本文は行の長さと濃淡だけ。
- for(const [k,t,n,m]of [['borg','Stephanie Borg® Mediterranean Collection',11,8],['ear','Handcrafted Wooden Earrings',9,7],['bags','Bags Collection',15,12],['lutz','',18,16]]){
+ const guide=(x,y)=>brief.forEach((s,i)=>say(s,x,y+i*20,13,{weight:600}))
+ for(const [k,t,n,m,ja,by]of [['borg','Stephanie Borg® Mediterranea Collection',11,8,'ステファニー・ボージュ®地中海コレクション',['Stephanie Borg','ステファニー・ボージュ']],['ear','Handcrafted Wooden Earrings',9,7,'ハンドメイドの木製イヤリング',['Theresa Boerschlein','テリーザ・ボーシュライン']],['bags','Merkaba Bags Collection',15,12,'マカババッグコレクション'],['lutz','Luzzu',18,16,'ルッツ',['Mark Borg','マーク・ボージュ']]]){
   const a=sheet(area[k]),[x,y,w,h]=a
-  if(t)say(t,x+66,y+86,24,{weight:700,w:400});else rect(x+66,y+68,150,17,'rgba(60,57,64,.5)')
-  rect(x+500,y+68,210,17,'rgba(60,57,64,.45)')
+  say(t,x+66,y+86,24,{weight:700,w:400});if(ja)say(ja,x+500,y+86,24,{weight:700,w:390}) /* 和文の題が読めない板は空ける（未確認） */
   grey(x+66,y+134,390,n,27,8);grey(x+500,y+134,390,m,27,8)
-  code(x+66,y+h-132,66);border(a,44)
+  if(by)by.forEach((s,i)=>say(s,x+[66,500][i],y+112,14.5,{color:soft}))
+  code(x+66,y+h-132,66);guide(x+148,y+h-104);border(a,44)
  }
- // 右壁の作品横、左通路の奥、黒い表示器の脇にある未読の掲示。行の配置と濃淡だけを示す。
- {const [x,y]=area.unread;c.save();c.translate(x,y);c.scale(.625,.625);rect(0,0,960,576,paper);rect(66,66,235,17,'rgba(60,57,64,.55)');rect(500,66,190,17,'rgba(60,57,64,.5)');grey(66,134,390,10,29,9);grey(500,134,390,9,29,9);code(66,444,66);border([0,0,960,576],44);c.restore()}
- {const [x,y]=area.tall;c.save();c.translate(x,y);c.scale(.3125,.3125);rect(0,0,960,1152,paper);rect(66,66,235,19,'rgba(60,57,64,.55)');rect(500,66,190,19,'rgba(60,57,64,.5)');grey(66,134,390,24,30,11);grey(500,134,390,20,30,11);code(66,980,70);border([0,0,960,1152],48);c.restore()}
+ // 右壁の作品横、左通路の奥、黒い表示器の脇にある未読の掲示。読めない字は描かない（未確認。読めたら字を入れる）。
+ {const [x,y]=area.unread;c.save();c.translate(x,y);c.scale(.625,.625);rect(0,0,960,576,paper);grey(66,134,390,10,29,9);grey(500,134,390,9,29,9);code(66,444,66);border([0,0,960,576],44);c.restore()}
+ {const [x,y]=area.tall;c.save();c.translate(x,y);c.scale(.3125,.3125);rect(0,0,960,1152,paper);grey(66,134,390,24,30,11);grey(500,134,390,20,30,11);code(66,980,70);say('Glass Ornaments',66,86,24,{weight:700});say('ガラス製オーナメント',500,86,24,{weight:700});say('Olivia Said – Mdina Glass',66,112,14.5,{color:soft});say('Agape Large Dimi Vase',66,150,14.5,{weight:700});say('アガペ・ラージ・ディミ・ベース',500,150,14.5,{weight:700});guide(152,1010);border([0,0,960,1152],48);c.restore()}
+ // 絵皿の右の柱にある2枚。上が陶器、下が絵画。本文は空ける。後の絵が変わらないよう、乱数は元へ戻す。
+ {const keep=seed
+  for(const [k,en,ja,by,subs]of [['earthen','Glazed Earthenware','釉薬仕上げの陶器',['Christopher Saliba'],[]],['painting','Paintings','絵画',['Michelle Gialanze','ミシェル・ジャランセ'],[['Earthen Echoes: Healing Vessels (the lady painting)','大地からの響き：癒しの器（絵を描く女性）'],['Life Etched in Stone (the eye painting)','石に刻まれた命（目の絵）']]]]){
+   const [x,y]=area[k];c.save();c.translate(x,y);c.scale(.3125,.3125);rect(0,0,960,576,paper)
+   say(en,66,86,24,{weight:700});say(ja,500,86,24,{weight:700});by.forEach((s,i)=>say(s,[66,500][i],112,14.5,{color:soft}))
+   subs.forEach((q,i)=>q.forEach((s,j)=>say(s,[66,500][j],150+i*140,14.5,{weight:700,w:390})))
+   code(66,444,66);guide(148,472);border([0,0,960,576],44);c.restore()}
+  seed=keep}
  {const a=sheet(area.stamp);rect(160,2510,22,18,'#b83a3a');rect(226,2510,16,16,'#7e2736');say('Stamp Station',210,2592,37,{weight:700,align:'center'});say('スタンプコーナー',210,2642,34,{weight:700,align:'center'});border(a,34)}
  for(const k of ['left','right']){
   const a=sheet(area[k]),[x,y,w,h]=a,m=x+w/2,n=y+h/2,g=k==='left'?-1:1,d=k==='left'?58:86

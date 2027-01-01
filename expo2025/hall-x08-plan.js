@@ -17,8 +17,14 @@ export const west=[-17.64,-14.5],east=[-13.69,-10.69]
 export const posts=[-11.14,-9.33,-7.52,-5.68]
 export const dais=[36.2,37.6,-15.04,-12.96]
 export const door=[33.86,35.5]
-// 門前の案内板 [u0,u1,d0,d1]
-export const notice=[15.45,15.55,-3.15,-2.46]
+// 門前の案内板 [u0,u1,d0,d1]。測量の形に写る板（u 14.13、d -4.17〜-4.85、高さ1.54m）を包む。来場写真の柱との見え方から解いた位置とも合う。
+export const notice=[14.05,14.19,-4.88,-4.14]
+// 銀の枠の立て札 [u,d,床,支柱の上端,向きu,向きd,幅,高さ,図版の範囲,光の種類]。
+// 受付の二枚は写真の柱との見え方から、ほかの三枚はその場の背景からの推定。
+export const placards=[
+ [13.1,-6.57,F1,.80,1,0,.30,.213,[1844,1340,200,142],4],[13.1,-6.91,F1,.78,1,0,.30,.213,[1844,1490,200,142],4],
+ [12.95,-9.95,F1,.88,1,0,.42,.298,[1844,1640,200,142],4],[15.9,-3.3,.02,.86,1,0,.42,.595,[1310,1590,250,354],4],
+ [3.98,4.02,F2,.92,.5,.866,.42,.298,[1844,1790,200,142],1]]
 // 森側の扉の外は庭の砂利面まで緩く下る。
 const apron=d=>d<-9?STAGE:Math.max(.02,STAGE*(1-(d+9)/3.4))
 
@@ -90,6 +96,7 @@ const besideForest=(u,d)=>{
 }
 export function hallFloor(u,d,feet){
  if(u<-1||u>43||d<-21.5||d>7||u>30&&besideForest(u,d))return
+ if(placards.some(([a,b,y])=>Math.abs(feet-y)<.6&&Math.hypot(u-a,d-b)<R+.12))return false
  if(feet<1&&u>notice[0]-R&&u<notice[1]+R&&d>notice[2]-R&&d<notice[3]+R)return false
  let best,gap=.7,name
  for(const [n,a,b,c,e,y] of zones){

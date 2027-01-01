@@ -1,4 +1,6 @@
 // P21 コロンビア館の印刷面と投影面。会期の来場写真で読めた文字だけを組み、読めない行は濃淡の線で残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 export const atlasSize=2048
 // 円柱の天面。写真で中身と札を読めた9種と、記事に名があり中身も写る3種。残る6本は確認できず、札を無地にする。
@@ -28,7 +30,7 @@ const pi=Math.PI
 
 export function prints(mobile){
  const scale=mobile?.5:1
- const sheet=size=>{const c=document.createElement('canvas');c.width=c.height=size*scale;const g=c.getContext('2d');g.scale(scale,scale);return [c,g]}
+ const sheet=size=>{const c=document.createElement('canvas');c.width=c.height=size*scale;const g=pen(c.getContext('2d'),letters);g.scale(scale,scale);return [c,g]}
  const [ca,A]=sheet(2048),[cb,B]=sheet(2048),[cc,C]=sheet(1024)
  let seed=731
  const rnd=()=>((seed=Math.imul(1664525,seed)+1013904223)>>>0)/4294967296
@@ -45,7 +47,7 @@ export function prints(mobile){
   if('letterSpacing' in g)g.letterSpacing='0px'
  }
  const lines=(list,x,y,step,size,k,o)=>list.forEach((s,i)=>text(s,x,y+i*step,size,k,o))
- const blurLines=(x,y,w,n,step,k,h=2)=>{for(let i=0;i<n;i++)fill(k,x,y+i*step,i===n-1?w*.6:w,h)}
+ const blurLines=(x,y,w,n,step,k,h=2)=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  function arcText(s,x,y,r,from,step,size,k){g.save();g.translate(x,y);[...s].forEach((c,i)=>{g.save();g.rotate(from+i*step);text(c,0,-r,size,k,{weight:700,align:'center'});g.restore()});g.restore()}
  // 角の丸いCO標章。
  function co(x,y,s,ink='#fff'){
@@ -183,7 +185,7 @@ export function prints(mobile){
  at('species0',(w,h)=>{
   g.scale(w/820,h/410);fill('#f4f3f0',0,0,820,410)
   text('生物多様性が極めて豊富な国―コロンビア',37,64,21,'#17191c',{weight:900,fit:396});text('MEGADIVERSE COUNTRY, COLOMBIA',37,80,10,'#17191c',{font:en,weight:700,fit:172});lines(['コロンビアでは豊かな自然が生物多様性を育み、独特で','美しい魅力を放っている。'],37,97,11,9.4,'#3a3d40',{max:252});lines(['Colombia’s natural diversity is a collection of treasures,','environments, and species, which make the country unique'],37,121,9,7.4,'#5c5f63',{font:en,max:212})
-  for(const [n,ja,eng,x,y,k,own]of [['524','哺乳類','Mammal species',298,104,'#d49a4c'],['4,270','ラン科','Orchid species',452,131,'#a4549b'],['1,954','鳥類','Bird species',102,200,'#6f8f4a',82],['743','爬虫類','Reptile species',298,195,'#c08a54',168],['850','両生類','Amphibian species',31,315,'#48a052',375],['209','コウモリ','Bat species',246,317,'#c0846b',8],['4,013','魚類','Fish species',380,296,'#3d76b5',392],['4,059','蝶','Butterfly species',589,258,'#c8553f',350]]){text(n,x,y,21,k,{font:en,weight:800,fit:n.length*9.8});text(ja,x,y+12,8.5,'#2a2c2f',{weight:800});text('登録されているコロンビア固有種',x,y+20,5.6,'#4c4f53',{max:78});if(own)text('固有種'+own+'種類',x,y+28,5.8,'#2a2c2f',{weight:700});text(eng,x,y+40,7,'#2a2c2f',{font:en,weight:600});text('Registered in Colombia',x,y+48,5.8,'#5c5f63',{font:en});if(own)text(own+' endemic.',x,y+56,5.8,'#5c5f63',{font:en})}
+  for(const [n,ja,eng,x,y,k,own]of [['524','哺乳類','Mammal species',298,104,'#d49a4c',58],['4,270','ラン科','Orchid species',452,131,'#a4549b',1572],['1,954','鳥類','Bird species',102,200,'#6f8f4a',82],['743','爬虫類','Reptile species',298,195,'#c08a54',168],['850','両生類','Amphibian species',31,315,'#48a052',375],['209','コウモリ','Bat species',246,317,'#c0846b',8],['4,013','魚類','Fish species',380,296,'#3d76b5',392],['4,059','蝶','Butterfly species',589,258,'#c8553f',350]]){text(n,x,y,21,k,{font:en,weight:800,fit:n.length*9.8});text(ja,x,y+12,8.5,'#2a2c2f',{weight:800});text('登録されているコロンビア固有種',x,y+20,5.6,'#4c4f53',{max:78});if(own)text('固有種'+own+'種類',x,y+28,5.8,'#2a2c2f',{weight:700});text(eng,x,y+40,7,'#2a2c2f',{font:en,weight:600});text('Registered in Colombia',x,y+48,5.8,'#5c5f63',{font:en});if(own)text(own+' endemic.',x,y+56,5.8,'#5c5f63',{font:en})}
   text('登録されているコロンビア固有種',667,350,9,'#1c1e21',{weight:800,fit:112});text('Species Registered in Colombia',671,361,7.5,'#1c1e21',{font:en,weight:600,fit:92});fill('#7e7f82',14,392,792,1.4);fill('#7e7f82',14,397,792,1)
   const pal=[['#c93f9a','#f08a2c','#8a3fc0','#f2d35a'],['#c62828','#2f9a4a','#e7e2d4','#2a66b0'],['#cdb99a','#8d6c4a'],['#c9ab78','#8a6b48'],['#46a03a','#e0b52c','#d2562a'],['#b98a6a','#5f3b30'],['#3b93c4','#5cb06a','#c0392b','#dfe6e4'],['#1b1b1f','#2b63c4','#f1b72b','#d3462a']]
   const names=['orchid','parrot','jaguar','lizard','frog','monkey','fish','butterfly']
@@ -305,7 +307,7 @@ export function prints(mobile){
   for(const [n,x,y,s,a]of [['parrot',150,1000,190,.7],['lizard',500,95,210,.3],['heron',120,330,190,-.3],['frog',560,1035,150,.4],['orchid',60,560,90,0],['jaguar',330,190,190,-.2],['leaf',330,1050,140,.7],['fish',560,730,150,.3],['bird',520,300,170,-.3]]){stampGlyph(g,n,x,y,s,a,tan);g.save();g.translate(x,y);g.rotate(a);for(let i=-3;i<4;i++)path(`M${i*s*.09},${-s*.13} l${s*.05},${s*.2}`,'#6a4722',2.6);g.restore()}
  })
  // ---- 円柱の天面。外側半分の白い札は写真と同じく文字二段と点字の点列。 ----
- const labels={Salt:['ジパキラ塩','Zipaquirá salt'],Snow:['','Snow'],Sand:['赤砂','Red sand'],Cacao:['カカオ豆','Cacao beans'],Chumbes:['チュンベス','Chumbes'],Mola:['モラ織物','Mola fabric'],Coffee:['コーヒー豆','Coffee beans'],Emerald:['エメラルド','Emerald'],Palm:['パーム油','Palm oil'],Fruit:['アマゾンフルーツ','Amazonian fruits'],Wayuu:['ワユウ織物','Wayuu fabric'],Cane:['',''],Blank:['','']}
+ const labels={Salt:['ジパキラ塩','Zipaquirá salt'],Snow:['雪','Snow'],Sand:['赤砂','Red sand'],Cacao:['カカオ豆','Cacao beans'],Chumbes:['チュンベス','Chumbes'],Mola:['モラ織物','Mola fabric'],Coffee:['コーヒー豆','Coffee beans'],Emerald:['エメラルド','Emerald'],Palm:['パーム油','Palm oil'],Fruit:['アマゾンフルーツ','Amazonian fruits'],Wayuu:['ワユウ織物','Wayuu fabric'],Cane:['',''],Blank:['','']}
  kinds.push('Cane');areas.topCane=['B',1845,1652,195,169]
  for(const kind of kinds)at('top'+kind,(w,h)=>{
   fill('#e6e4e2',0,0,w,h);g.save();g.beginPath();g.ellipse(w/2,h/2,w*.44,h*.44,0,pi,2*pi);g.lineTo(w*.95,h*.55);g.lineTo(w*.05,h*.55);g.clip()

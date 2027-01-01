@@ -1,5 +1,7 @@
 // W05 館内の印刷と画面。2025年4月13日〜5月12日の掲示を対象に、
 // 来場写真で読めた文言だけを組む。読めない小さい行は、確認できた行数と濃淡の線で残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 import {marks} from './hall-w05-marks.js'
@@ -42,7 +44,7 @@ export const sheetSize=[W,H]
 function draw(q){
  const canvas=document.createElement('canvas')
  canvas.width=Math.round(W*q);canvas.height=Math.round(H*q)
- const c=canvas.getContext('2d')
+ const c=pen(canvas.getContext('2d'),letters)
  c.scale(canvas.width/W,canvas.height/H)
  let seed=17
  const rnd=()=>{seed=seed*16807%2147483647;return seed/2147483647}
@@ -65,9 +67,9 @@ function draw(q){
  })
  const grad=(x,y,X,Y,...k)=>{const g=c.createLinearGradient(x,y,X,Y);k.forEach((v,i)=>g.addColorStop(i/(k.length-1),v));return g}
  // 未読の小さな行。文字に見せず、行の位置と濃さだけを示す。
- const lines=(x,y,w,n,gap,k,h=1.6)=>{for(let i=0;i<n;i++)box(x,y+i*gap,w*(i===n-1?.62:.93+.07*((i*7)%3)/2),h,k)}
+ const lines=(x,y,w,n,gap,k,h=1.6)=>{/* 読めない行。文字に見せかけないため描かない（未確認） */}
  const zone=(name,fn)=>{const [x,y,w,h]=areas[name];c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();fn(w,h);c.restore()}
- const mark=(name,x,y,w,k)=>{const [a,,p]=marks[name];c.save();c.translate(x,y);c.scale(w/a,w/a);c.fillStyle=k;c.fill(new Path2D(p),'evenodd');c.restore()}
+ const mark=(name,x,y,w,k)=>{const [a,,p]=marks[name];c.save();c.translate(x,y);c.scale(w/a,w/a);c.fillStyle=k;c.inkShapes=1;c.fill(Object.assign(new Path2D(p),{d:p}),'evenodd');c.inkShapes=0;c.restore()}
  const wheel=(x,y,r,w)=>['#e5243b','#dda63a','#4c9f38','#c5192d','#ff3a21','#26bde2','#fcc30b','#a21942','#fd6925','#dd1367','#fd9d24','#bf8b2e','#3f7e44','#0a97d9','#56c02b','#00689d','#19486a'].forEach((k,i)=>{
   c.strokeStyle=k;c.lineWidth=w;c.lineCap='butt';c.beginPath();c.arc(x,y,r,(i/17)*6.283-1.57,((i+.88)/17)*6.283-1.57);c.stroke()})
  const tamanoi=(x,y,s,k='#1c1c20')=>{
@@ -224,7 +226,7 @@ function draw(q){
   for(let i=0;i<9;i++)dot(100+i*23,60-(i%3)*7,24,'#253244',12)
   for(let i=0;i<8;i++){const x=4+i*43;poly([[x-14,112],[x+7,72],[x+40,72],[x+53,112]],i%2?'#776a5e':'#8f7d69');for(let j=0;j<6;j++)line([[x-6+j*9,109],[x+9+j*5,75]],'#4e463f',1.2);box(x-2,111,40,22,'#c79c6a');for(let j=0;j<4;j++)box(x+2+j*9,113,5,17,'#6a4b36')}
   const flags=[['#23437a','#e8e1cf'],['#2f6a54','#e8e1cf'],['#b43c35','#f0e4cd'],['#efe7d5','#a53c36'],['#243f76','#efe7d5'],['#efe7d5','#2a5846'],['#b43c35','#efe7d5']]
-  flags.forEach(([a,b],i)=>{const x=36+i*41,y=43+(i*13)%22;line([[x,y-13],[x,118]],'#2b2520',1.7);box(x+1,y,12,62,a);for(let j=0;j<6;j++)line([[x+4,y+6+j*9],[x+10,y+9+j*9]],b,1.7)})
+  flags.forEach(([a,b],i)=>{const x=36+i*41,y=43+(i*13)%22;line([[x,y-13],[x,118]],'#2b2520',1.7);box(x+1,y,12,62,a)/* のぼりの字は読めない。文字に見せかけないため描かない（未確認） */})
   for(let i=0;i<16;i++)dot(28+i*18,126,5,i%4?'#e7c178':'#c05b45',7)
   poly([[0,136],[w,127],[w,150],[0,158]],'#2c2a2b');for(let i=0;i<44;i++)line([[i*8,136],[i*8-7,154]],'#5b5652',1.1)
   box(0,156,w,64,'#ece0c8');for(let i=0;i<8;i++)line([[0,160+i*4],[w*(.45+.12*(i%4)),157+i*4]],'#53504d',1.2)

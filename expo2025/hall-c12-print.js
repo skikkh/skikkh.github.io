@@ -76,11 +76,11 @@ function badge(g,W){
  g.font=`700 ${c*.40}px sans-serif`;g.fillText('SHA',0,c*.20)
  g.fillStyle='#b32a6c';g.font=`600 ${c*.10}px sans-serif`;g.fillText('amazing',0,-c*.34);g.font=`700 ${c*.155}px sans-serif`;g.fillText('THAILAND',0,-c*.19)
 }
-function noTouch(g,W,H){
+function noTouch(g,W,H,jp='接触禁止',en){
  g.fillStyle='#f4f3ee';g.fillRect(0,0,W,H);const c=W/2,y=W*.44,r=W*.33
  g.fillStyle='#33508f';g.fillRect(c-r*.36,y-r*.1,r*.72,r*.62);for(let i=0;i<4;i++)g.fillRect(c-r*.36+i*r*.19,y-r*(.52+.1*(i%3)),r*.14,r*.6)
  g.strokeStyle='#c8362c';g.lineWidth=W*.055;g.beginPath();g.arc(c,y,r,0,7);g.moveTo(c-r*.7,y-r*.7);g.lineTo(c+r*.7,y+r*.7);g.stroke()
- g.fillStyle='#26262a';g.textAlign='center';g.font=`700 ${W*.18}px "Hiragino Sans","Yu Gothic",sans-serif`;g.fillText('接触禁止',c,H-W*.05)
+ g.fillStyle='#26262a';g.textAlign='center';g.font=`700 ${W*(en?.15:.18)}px "Hiragino Sans","Yu Gothic",sans-serif`;g.fillText(jp,c,H-W*(en?.19:.05));if(en){g.font=`600 ${W*.115}px sans-serif`;g.fillText(en,c,H-W*.06)}
 }
 // 展示端末の浮かぶ小窓。写真では縮小画像と短い題が無数に漂う。題の読めない小窓は色だけにする。
 function cloud(g,W,H){
@@ -102,7 +102,8 @@ const sheet=(title,en,scene)=>(g,W,H)=>{
  g.fillStyle='#f2a24a';g.font='700 15px "Hiragino Sans","Yu Gothic",sans-serif';for(const [i,t] of title.entries())g.fillText(t,7,H*.45+20+i*18)
  g.fillStyle='#fff';g.font='600 11.5px sans-serif';for(const [i,t] of en.entries())g.fillText(t,7,H*.45+22+title.length*18+i*14)
 }
-const flower=(g,W)=>{g.fillStyle='#fff';const c=W/2;for(let i=0;i<4;i++){g.save();g.translate(c,c);g.rotate(i*Math.PI/2);g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(c*.62,-c*.52,0,-c*.92);g.quadraticCurveTo(-c*.62,-c*.52,0,0);g.fill();g.restore()}}
+const flower=(g,W,ink='#fff',back)=>{g.fillStyle=ink;const c=W/2;for(let i=0;i<4;i++){g.save();g.translate(c,c);g.rotate(i*Math.PI/2);g.beginPath();g.moveTo(0,0);g.quadraticCurveTo(c*.62,-c*.52,0,-c*.92);g.quadraticCurveTo(-c*.62,-c*.52,0,0);g.fill();g.restore()}
+ if(back)for(const [r,q] of [[.36,back],[.30,ink],[.24,back],[.18,ink],[.12,back]]){g.fillStyle=q;g.beginPath();g.arc(c,c,c*r,0,7);g.fill()}}
 function icons(k){
  return (g,W)=>{
   g.strokeStyle=g.fillStyle='#fff';g.lineWidth=W*.05;g.lineJoin=g.lineCap='round';const p=(...q)=>{g.beginPath();q.forEach(([x,y],i)=>i?g.lineTo(x*W,y*W):g.moveTo(x*W,y*W));g.stroke()}
@@ -144,6 +145,36 @@ function scanner(g,W,H){
  P('#aeb7c2',[.1,.80],[.95,.66],[.95,.74],[.2,.93]);P('#ffffff',[0,.73],[.70,.55],[.95,.60],[.95,.66],[.08,.86]);O('#ffffff',.42,.63,.26,.05,-.24);P('#c4ccd6',[.52,.80],[.95,.72],[.95,1],[.6,1])
 }
 
+// 地方ごとの料理の板。来場者の写真4枚（2025年）で読めた名前と、丸い見取り図の番号。東北部の図の上の3つは写真の外なので番号を空ける。
+const regional={
+ 北:['北部','Northern',34,[[-.33,-.50,.21,1],[.26,-.50,.21,5],[-.56,-.02,.21,4],[0,-.02,.19,2],[.56,-.02,.18,3],[-.38,.44,.13,6],[0,.56,.13,7],[.36,.38,.13,8]],[
+  [['タイ北部ソーセージ＆青唐辛','子ディップ（サイウア＆ナムプ','リックヌム）'],['Northern Thai Sausage &','Northern Thai Green Chilli Dip']],[['チキンのココナッツカレー麺','（カオソーイ・ガイ）'],['Chicken Thai Coconut','Curry Noodle Soup']],[['リュウガン入りの北タイ風カレー','（ゲーンハンレー・ランヤイ）'],['Longan in Northern','Thai Yellow Curry']],
+  [['発酵米麺のタイ風トマトスープ','（カノムジーン・ナムギャオ）'],['Rice Vermicelli with','Northern Thai Curry Sauce']],[['肉詰め唐辛子','（ウア・バクペット）'],['Grilled stuffed Chili','Spur Pepper']],[['発酵魚のココナッツディップ','（ロン・プラースム）'],['Pickled Fish','in Coconut Milk Dip']],
+  [['タイ北部炒めスパイシーサラダ','（ラープクア）'],['Fried Spicy Minced Pork']],[['タイ北部チキンハーブスープ','（ゲーンケー・ガイ）'],['Khae Chicken Curry']]]],
+ 中:['中部','Central',34,[[-.44,-.48,.19,1],[.04,-.28,.24,4],[.50,-.42,.18,6],[-.42,.04,.24,3],[.46,.08,.24,2],[-.44,.56,.15,7],[0,.48,.24,5],[.46,.58,.17,8]],[
+  [['タイ風スパイシースープ','（ゲーンランジュアン）'],['Aromatic Shrimp','Paste Soup']],[['インドセンダンと焼き','ナマズの甘辛魚醤ソー','ス和え（サダオナムプラー','ワーンプラードゥックヤーン）'],['Roasted Catfish with Neem','and Sweet Fish Sauce']],[['魚のすり身揚げ','（トートマン）'],['Fried Fish Cake']],
+  [['蓮の葉に包んだハ','ーブ風味のおつまみ','（メアンカム・ブアルアン）'],['Savoury Sacred Lotus','leaf Wraps']],[['タイ風アジのディップ','（ナムプリックプラ','ートゥー）'],['Spicy Shrimp Paste','and Mackerel Fish']],[['海老入り香味野菜のスープ','（ゲーンリアン・クンソット）'],['Spicy Mixed Vegetable','Soup with Prawns']],
+  [['四角豆と海老のスパ','イシーサラダ（ヤムトゥアプ','ーク・クンソット）'],['Prawn & Winged','Bean Salad']],[['チキンのグリ','ーンカレー'],['Green Chicken Curry']]]],
+ 南:['南部','Southern',34,[[-.38,-.42,.26,1],[.14,-.54,.20,4],[.56,-.28,.19,3],[-.58,.14,.24,6],[-.02,.04,.26,7],[.54,.30,.19,5],[-.20,.62,.25,2],[.30,.66,.16,8]],[
+  [['ボラのウコン揚げ','（プラーカボック・トート・カミン）'],['Deep Fried Mullet with','Fresh Turmeric']],[['スパイシー豚そぼろ炒め','（クワクリン・ムー）'],['Southern Stir-Fried Pork','with Yellow Curry Paste']],[['タニシとバイチャプルーのス','パイシーカレー（ゲーンクア・','ホイコム・バイチャプルー）'],['Cockles and Betel Leaves Curry']],
+  [['シダのスパイシーサラダ','（ヤム・パックグート）'],['Paco Fern Salad']],[['南部風魚の内臓ター','メリックカレー（ゲーンカミン・','タイプラー）'],['Fermented Fish Entrails','Turmeric Curry']],[['グネモンの葉の卵炒め','（バイリアン・パット・カイ）'],['Stir-fried Malindjo','Leaves with Egg']],
+  [['サトー豆とエビの発酵エ','ビ味噌炒め（パット・サトー・','カピ・クンソット）'],['Stir-fried Stink Bean','and Prawn']],[['バナナの芯と豚バラの','酸味カレー（ゲーンソム・ヨー','ククルアイ・ムーサムチャン）'],['Banana Stem Sour Curry','with Pork Bell']]]],
+ 東北:['東北部','Northeastern',27,[[-.36,-.52,.20,0],[.30,-.52,.20,0],[-.58,-.02,.22,0],[0,.0,.23,1],[.58,.02,.22,7],[-.40,.46,.19,6],[.02,.64,.15,4],[.38,.48,.15,3]],[
+  [['蒸し魚のジェオディップ添え'],['Steamed Fish with','Thai Spicy Sauce']],[['豚レバーのスパイシーサラダ','（タップワーン）'],['Pork Liver Spicy Salad']],[['発酵魚ディップ','（プラーデークボン）'],['Spicy Fermented','Fish Dip']],
+  [['タケノコのスパイシースープ','（スップノーマイ）'],['Spicy Bamboo','Shoots Salad']],[['青パパイヤのサラダ','（ソムタム）'],['Spicy Green','Papaya Salad']],[['ナマズのイサーン風ハーブスープ','（ゲーンオムプラードゥック）'],['Catfish Herbal Soup']],
+  [['焼き鳥のジェオソース添え','（ガイヤーン）'],['Grilled Chicken with','Thai Spicy Sauce']],[['アヒルのスパイシーサラダ','（ラープペット）'],['Spicy Duck Meat Salad']]]]
+}
+const dishes=k=>(g,W,H)=>{
+ const [jp,en,big,spots,list]=regional[k],ink='#e9d9c4',back='#3a2028',f=(w,s)=>g.font=`${w} ${s}px "DIN Alternate","Barlow","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif`
+ g.fillStyle=ink;g.save();g.translate(W*.10,H*.13);g.scale(W*.165/64,W*.165/64);flower(g,64,ink,back);g.restore()
+ g.fillStyle=ink;g.fillRect(W*.352,H*.12,W*.008,H*.76)
+ g.textAlign='left';f(700,big*1.3);g.fillText(jp,W*.10,H*.72,W*.23);f(600,20);g.fillText(en,W*.103,H*.80,W*.225)
+ const X=W*.55,Y=H*.205,q=W*.115;g.beginPath();g.arc(X,Y,q,0,7);g.fill();g.fillStyle=back;g.beginPath();g.arc(X,Y,q*.93,0,7);g.fill()
+ for(const [x,y,r,n] of spots){g.fillStyle=ink;g.beginPath();g.arc(X+x*q,Y+y*q,r*q,0,7);g.fill();if(!n)continue;g.fillStyle=back;g.textAlign='center';f(600,r*q*1.45);g.fillText(String(n),X+x*q,Y+y*q+r*q*.52)}
+ g.fillStyle=ink;g.textAlign='left'
+ for(const [i,[a,b]] of list.entries()){const x=W*[.385,.60,.805][Math.floor(i/3)],w=W*(i>5?.155:.175);let y=H*(.43+.185*(i%3))
+  f(600,14);g.fillText(String(i+1),x,y+3);f(500,8.2);for(const t of a){g.fillText(t,x+W*.024,y,w);y+=9.6}y+=3.6;f(500,8);for(const t of b){g.fillText(t,x+W*.024,y,w);y+=9.4}}
+}
 export const items={
  治療室:{box:[600,430],draw:therapy},断層:{box:[170,280],draw:scanner},
  大画面:{box:[760,860],draw:mural},
@@ -194,8 +225,10 @@ export const items={
  食卓:L(58,'タイの','食卓の魅力'),食卓英:L(30,'Enchantments of Thai food'),
  食卓文:L(17,'タイ料理の魅力は、各料理の美味しさだけでなく、異なる味わいの料理を','一つの食卓に並べる「タイの食卓」にあります。これにより、食事の多様性が','促進され、美味しさがさらに高められます。また、タイの家族式の食事方法として、','皆が一緒に食事を楽しみながら、バランスの取れた栄養を摂取できます。','各地方には、地元の食材やハーブを独自の方法で扱う調理法があり、','4つの地方それぞれに特徴的な味わいの食卓が生まれています。'),
  食卓文英:L(15,'The charm of Thai food lies not just in the delicious taste of each dish,','but in its presentation as a “Thai Culinary Selection” combining various types','and flavors of food, offering a diverse array of tastes and textures that elevate','the dining experience, also fostering a Thai family-style meal where everyone','can enjoy a meal together and receive balanced nutrition. Each region has','its own method of using local herbs, creating unique food sets representative','of all four regions.'),
- 北:mixed([34,18],['北部','Northern']),中:mixed([34,18],['中部','Central']),南:mixed([34,18],['南部','Southern']),東北:mixed([34,18],['東北部','Northeastern']),
- 南文:L(16,'スパイシーで独特の香りを持つ、','個性的な味わい'),東北文:L(16,'ハーブが効いた刺激的な味わいが、','どの料理も美味しく引き立てる'),
+ 北:{box:[480,460],draw:dishes('北')},中:{box:[480,460],draw:dishes('中')},南:{box:[480,460],draw:dishes('南')},東北:{box:[480,460],draw:dishes('東北')},
+ 北文:mixed([20,20,5,13,13],['地元のハーブが生み出す独特の','甘い香りと味','','Not spicy but uniquely sweet, featuring','various local herbs.']),中文:mixed([20,20,5,13,13],['様々な味が調和し、','繊細でバランスの取れた味わい','','A blend of diverse flavors,','offering a well-rounded and exquisite taste.']),
+ 南文:mixed([20,20,5,13,13],['スパイシーで独特の香りを持つ、','個性的な味わい','','Uses spices to create dishes with a distinctive','spicy taste and pungent aroma.']),東北文:mixed([20,20,5,13,13],['ハーブが効いた刺激的な味わいが、','どの料理も美味しく引き立てる','','Spicy, with local herbs that enhance','the flavor of every dish.']),
+ 触るな:{box:[72,84],draw:(g,W,H)=>{noTouch(g,W,H,'さわるな','Do not Touch')}},
  // 未来食品と厨房
  未来:L(44,'未来食品'),未1:mixed([28,16],['代替タンパク質','ALTERNATIVE PROTEIN']),未2:mixed([28,28,16,16],['機能性食品 &','機能性成分','FUNCTIONAL FOOD &','FUNCTIONAL INGREDIENT']),
  未3:mixed([28,28,16],['医療食品 &','個別化食品','MEDICAL FOOD & PERSONALISED FOOD']),未4:mixed([28,28,16],['オーガニック食品 &','ホールフード','ORGANIC & WHOLE FOODS']),

@@ -1,5 +1,7 @@
 // S09  会期の観覧動線。座標軸は italy-foyer / italian-kiosks と共通。
 // u は正面から見た右、d は正面に向かう奥行きの逆。床は 1F +0.17、3F +9.21。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {texture,releaseTexture,unpack} from './data.js'
 import {fixedPrint} from './static-memory.js'
@@ -128,7 +130,7 @@ const storeDoor=[918,6,104,88],wayOut=[645,992,104,26],noEntry=[750,1582,58,108]
 const folios=[[2,1026,282,374],[307,1026,494,374]]
 function graphics(picture,folioA,folioB){
   const c=document.createElement('canvas');c.width=1024;c.height=1696
-  const g=c.getContext('2d')
+  const g=pen(c.getContext('2d'),letters)
   const paper=(q,col='#faf9f5')=>{g.fillStyle=col;g.fillRect(...q)}
   const lettering=(x,y,s,size,col='#202122',face='bold',family='Arial')=>{
     g.font=face+' '+size+'px '+family;g.textAlign='center';g.textBaseline='middle';g.fillStyle=col;g.fillText(s,x,y)
@@ -184,16 +186,10 @@ function graphics(picture,folioA,folioB){
   paper([6,16,2.5,16],verde);paper([8.5,16,2.5,16],'white')
   paper([34,41,1,22],dark)
   for(const x of [94,150])for(const y of [21,55,84]){
-    paper([x,y-7,40,.65],light);paper([x+8,y,26,1],light);paper([x+8,y+3,18,.8],light)
+    /* 読めない行。文字に見せかけないため描かない（未確認） */
     g.strokeStyle=light;g.lineWidth=.7;g.beginPath();g.arc(x+3,y,2.6,0,tau);g.stroke()
   }
-  for(const [x,y,w,n] of [[8,106,68,17],[8,153,68,16],[8,198,68,16],[8,242,68,5],[90,106,47,4],[90,119,25,16],
-   [90,164,32,6],[90,184,38,6],[90,204,45,4],[90,218,30,5],[143,106,43,3],[143,116,36,8],
-   [143,140,49,9],[143,166,41,3],[143,178,29,6],[143,198,46,5],[143,230,47,11]]){
-    for(let j=0;j<n;j++){
-      paper([x,y+j*2.4,w*(j===n-1?.67:.94+.056*Math.sin(j*55)),.7],light)
-    }
-  }
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   g.restore()
   paper(eataly,'#37281f')
   lettering(124,991,'E A T A L Y',34,'#fffbe6','bold','Georgia')
@@ -243,9 +239,20 @@ function graphics(picture,folioA,folioB){
   paper(floorGuide)
   for(let i=0;i<2;i++){
     const x=645+i*186
-    ellipse(x+36,457,29,29,i?'#efe8cd':gold)
-    lettering(x+36,457,i?'3':'1',33,i?gold:'white')
-    paper([x+75,415,111,41],gold);paper([x+75,456,111,43],'#181719')
+    ellipse(x+21,457,17,17,i?'#efe8cd':gold)
+    lettering(x+21,457,i?'3':'1',21,i?gold:'white')
+    paper([x+96,415,90,42],gold);paper([x+96,457,90,43],'#181719')
+    // 会期写真で読めた全行。和文は白地、英文は金地、伊文は黒地。綴りは現物のまま（EXIBITION, ESPOSTIVA）。
+    const rows=(x,y,step,list,size,col)=>{g.textAlign='left';g.textBaseline='middle';g.fillStyle=col;list.forEach(([s,b],j)=>{g.font=(b?'bold ':'normal ')+size+'px Arial';g.fillText(s,x,y+j*step)})}
+    if(i){
+      rows(x+43,442,15,[['ガーデン',1],['展示ルート',0],['レストラン',1]],10,'#202122')
+      rows(x+101,426,10,[['GARDEN',1],['EXHIBITION ROUTE',0],['RESTAURANT',1]],7.1,'white')
+      rows(x+101,468,10,[['GIARDINO',1],['PERCORSO ESPOSITIVO',0],['RISTORANTE',1]],7.1,'white')
+    }else{
+      rows(x+43,434,11.5,[['展示エリア',1],['オディトリウム',1],['多目的スペース',0],['ショップ',1],['出口',1]],7.2,'#202122')
+      rows(x+101,420.5,7.7,[['EXIBITION AREA',1],['AUDITORIUM',1],['MULTIFUNCTIONAL SPACE',0],['SHOP',1],['EXIT',1]],6.2,'white')
+      rows(x+101,462.5,7.7,[['AREA ESPOSTIVA',1],['AUDITORIUM',1],['SPAZIO MULTIFUNZIONALE',0],['SHOP',1],['USCITA',1]],6.2,'white')
+    }
   }
   // 観覧51・52。州の標章と火口図の印刷。本文は確認できた行の濃淡。
   paper(campania,'#252224')
@@ -259,11 +266,7 @@ function graphics(picture,folioA,folioB){
   ellipse(1012,112,2.1,2.2,'#c5392e')
   paper([970,141,47,34],'#c6d5cc')
   mark('M970 174 L982 170 L992 164 L990 155 L983 150 L971 148 V141 H1017 V148 L1001 153 L995 160 L994 165 L1012 174Z','#d33315')
-  for(let col=0;col<2;col++)for(let line=0;line<27;line++){
-    const width=16+2*Math.sin(line*77+col*34)
-    paper([927+20*col,141+line*2.29,width,.86],line%6?'#b6b2a4':'#ebdecc')
-    if(line<11)paper([975+20*col,179+line*2.12,width,.8],'#aca695')
-  }
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   // 観覧44・45の展示壁に刷られた室内写真。床の絨毯、奥の窓と家具、天井の明暗を小さな図で近似。
   paper(murano,'#b08e6b')
   mark('M920 217 H1021 L991 286 H949Z','#d1b698')
@@ -281,13 +284,12 @@ function graphics(picture,folioA,folioB){
     ellipse(972+12*Math.cos(a),268+7*Math.sin(a),2,4,'#ffe5a8')
   }
   paper([971,229,1.5,39],'#593e2c')
-  paper(holy,'#141415');lettering(830,760,'SANTA SEDE',34,'#dfbf7e','normal','Georgia')
-  lettering(830,806,'HOLY SEE',33,'#dfbf7e','normal','Georgia')
+  paper(holy,'#141415');for(const [t,y,z,f] of [['SANTA SEDE',748,33,'Georgia'],['HOLY SEE',787,33,'Georgia'],['聖座',825,28,'Arial']]){g.font='normal '+z+'px '+f;g.textAlign='left';g.textBaseline='middle';g.fillStyle='#dfbf7e';g.fillText(t,726,y)}
   paper(design,'#eedcd7');lettering(830,904,'THE ITALIAN',26);lettering(830,940,'DESIGN',28)
   // 写真42、設計7で判読できる図説。読み取れない長文とQRを架空の文字にしない。
   paper(author,'#171617')
   lettering(604,1445,'CARAVAGGIO',39,'#c8b383','normal','Georgia')
-  lettering(604,1491,'DEPOSIZIONE',36,'#c8b383','normal','Georgia')
+  lettering(612,1491,'DEPOSIZIONE',36,'#c8b383','italic','Georgia')
   lettering(604,1534,'1600 – 1604',34,'#c8b383','normal','Georgia')
   paper(notes,'#211719')
   g.save();g.translate(4,1410);g.scale(.68,.68)
@@ -320,10 +322,7 @@ function graphics(picture,folioA,folioB){
       }
     }else{
       g.fillStyle='#e0e2e8';g.font='bold 7px Arial';g.fillText('FRANCESCA LEONE',l+13,1597)
-      for(const [j,w] of [49,38,31,23,104,87,35,52,53].entries()){
-        g.fillStyle=j<2?'#dadddf':'#b1b7bf'
-        g.fillRect(l+13,1604+j*6,w,j<2?3:1.6)
-      }
+      /* 下の9行は読めない。文字に見せかけないため描かない（未確認） */
     }
     // コードの印刷域と中心の色。読み取り内容は未確認。
     g.fillStyle='#d8dadd';g.fillRect(l+123,1661,22,22)
@@ -1599,11 +1598,7 @@ function visit(meshes,light,map,atlas){
     const panel=(a,y)=>[x+.398-a,y,-4.251-a*.55]
     face(j===1?0x147649:tint,panel(0,.386),panel(.284,.386),panel(.284,2.81),panel(0,2.656))
     // 判読できない縦方向の印刷幅と行のまとまり。
-    for(let c=0;c<3;c++)for(let i=0;i<(c===2?15:19);i++){
-      const a=.074+c*.042,h=2.27-i*.042
-      const printPt=(x,y)=>{const p=panel(x,y);p[2]-=.002;return p}
-      face(linen,printPt(a,h),printPt(a+.018,h),printPt(a+.018,h+.021),printPt(a,h+.021))
-    }
+    /* 読めない行。文字に見せかけないため描かない（未確認） */
     const y=j===2?1.072:.949+(.083*(j%2))
     box(0x25252a,u-.254,u+.254,.386,y,-4.965,-4.463)
     top(0x383539,u-.258,u+.258,y+.004,-4.968,-4.459)
@@ -1756,11 +1751,10 @@ function visit(meshes,light,map,atlas){
       flat([0x5f2d28,0x2f4a63,0x6b5a34,0x36505a][(i+Math.round(z*3)&3)],p,m-.006,2.3,2.62,.004)
       flat([0x7d8894,0x8a3a30,0x3a4650][(i+Math.round(z*5)&3)%3],m+.006,q,2.3,2.62,.004)
       flat(0xe9e8e3,p,q,1.84,2.29,.004)
-      for(let l=0;l<3;l++)flat(0xa3a19c,p+.03,p+(q-p)*(.5+.08*l),2.2-.1*l,2.212-.1*l,.006)
+      /* 読めない行。文字に見せかけないため描かない（未確認） */
       for(let c=0;c<3;c++){
         const a=p+c*(q-p)/3+.004,b=a+(q-p)/3-.012
         flat(0xe9e8e3,a,b,1.4,1.825,.004)
-        for(let l=0;l<4;l++)flat(0xaaa8a3,a+.012,b-.014,1.75-.085*l,1.785-.085*l,.006)
       }
     }
   }
@@ -1989,9 +1983,9 @@ function visit(meshes,light,map,atlas){
     lobby(x,F,-15.62,-1,.17)
     lobby(x,R,-15.45,1,.05)
   }
-  // 左壁の階案内は食堂5で読める外形と「3」「1」だけ。段違いの二枚。
+  // 左壁の階案内。会期写真で読めた全文と、3階の札が右へずれる段違いの二枚。
   side(white,7.606,F+1.43,F+1.57,-14.74,-15.05,[645,415,186,85])
-  side(white,7.606,F+1.572,F+1.712,-14.66,-14.97,[831,415,186,85])
+  side(white,7.606,F+1.572,F+1.712,-14.81,-15.12,[831,415,186,85])
   box(stone,8.66,8.82,F+1.95,F+2.17,-15.63,-15.57)
   batch('両階段・特許展示とミュージアムショップ・直通エレベーター')
 

@@ -1,5 +1,7 @@
 // P26 触知図と施工者の映像を優先。膜片・膨張体・光の分布は会期写真の近似。
 // 間口と入口は52-0の寸法。棟間の開口は面番号に依存しない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {coffeeFace,coffeeStart,coffeeEnd,coffeeLeft,coffeeRight,chairs} from './brazil-edge.js'
 import {exhibitParts} from './exhibit-parts.js'
@@ -946,7 +948,7 @@ function brazilMap(){
  if(typeof document==='undefined')return null
  const canvas=document.createElement('canvas')
  canvas.width=800;canvas.height=640
- const ctx=canvas.getContext('2d')
+ const ctx=pen(canvas.getContext('2d'),letters)
  posterArt(ctx)
  ctx.save()
  ctx.translate(562,104)
@@ -979,7 +981,7 @@ function brazilMap(){
  ctx.save();ctx.fillStyle='#fff'
  for(let k=0;k<7;k++){
   const len=[163,79,158,113,138,99,86][k]
-  for(let j=0;j<len;j+=4)ctx.fillRect(566+j,4+10*k,2.3+(k*7+j)%7*.19,5.1+(k+j)%3)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  ctx.font='bold 11px sans-serif'
  ctx.fillText('Nelson Cavaquinho / Juízo Final',566,89,215)
@@ -1012,7 +1014,7 @@ function lettering(batch,material){
  if(typeof document==='undefined')return
  const cv=document.createElement('canvas')
  cv.width=1024;cv.height=768
- const ctx=cv.getContext('2d')
+ const ctx=pen(cv.getContext('2d'),letters)
  ctx.fillStyle='#fff';ctx.strokeStyle='#fff'
  function label(x,y,text,size,max=480){
   ctx.font=size+'px "Helvetica Neue","Hiragino Sans",sans-serif'
@@ -1290,7 +1292,7 @@ function coffeeStand(batch,material){
  // 商品前の白い小札。印字の濃淡だけを採り、隠れた価格は付けない。
  for(const d of [lo+.212,lo+.46,lo+.563]){
   bar(cream,d,d+.092,1.286,1.335,x+.302,.009)
-  for(const y of [1.304,1.319])bar(steel,d+.009,d+.078,y,y+.004,x+.309,.004)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  bar([.82,.78,.72],lo+1.061,lo+1.232,1.532,1.544,x+.176,.118)
  bar([.89,.872,.836],lo+1.122,lo+1.174,1.544,1.59,x+.169,.054)
@@ -1409,7 +1411,7 @@ function counterPrint(){
  if(typeof document==='undefined')return null
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=512
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),letters)
  const rect=(c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
  const ink='#262320',paper='#f6f4e7',red='#902035'
  const title=(x,y,str,size,w,c=ink)=>{
@@ -1443,7 +1445,7 @@ function counterPrint(){
   }
   rect(paper,181,54,110,75);rect(paper,181,134,110,350)
   title(184,73,'smoothie',14,94);if(!i){title(184,93,'アサイー',10,60);title(184,111,'￥972',12,60)}
-  else for(let k=0;k<22;k++)rect('#5e5548',184+k*3,86+2*(k%2),2,7-k%4)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   rect('#e3dbcb',261,79,19,36);rect('#784160',264,92,13,18)
   title(184,155,'juice',16,74)
   for(let j=0;j<6;j++){
@@ -1481,9 +1483,9 @@ function counterPrint(){
  title(858,293,'Please use',16,112);title(839,314,'the nearest trash can',15,164)
  rect(paper,609,330,204,147);rect(ink,609,417,204,60)
  title(619,359,'アルコール飲料の',18,185,red);title(623,384,'飲み歩きは禁止です',18,181,red)
- for(let i=0;i<37;i++)rect('#74696b',622+4.6*i,394+(i%3)*2,2,7+i%5)
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  title(617,438,'Do not drink alcohol',15,186,paper);title(630,455,'while walking',15,161,paper)
- for(let i=0;i<41;i++)rect('#e1ded9',619+4.4*i,461+(i%3),2.1,4+i%4)
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  const tex=new T.CanvasTexture(canvas);tex.anisotropy=4
  return tex
 }

@@ -3,7 +3,7 @@
 // 棟66の近景と同時に組む。玄関の建具（dialogue-entry.js）と隣棟の面は変えない。
 import * as T from './lib/three.module.min.js'
 import {K,builder,plates,materials,displayMaterial,cutOpenings} from './hall-x08-kit.js'
-import {F1,F2,F3,REAR,L1,L2,posts,door,notice,local,world,hallFloor} from './hall-x08-plan.js'
+import {F1,F2,F3,REAR,L1,L2,posts,door,notice,placards,local,world,hallFloor} from './hall-x08-plan.js'
 import {theatre,cue,LENGTH} from './hall-x08-theatre.js'
 import {artwork} from './hall-x08-print.js'
 
@@ -284,7 +284,15 @@ function entrance(b,g,pl){
  // 門前の黄色い案内板。来場写真では砂利道の東の縁に立つ。
  {
   const [a,z,w,t]=notice
-  box(K.plaster,[.80,.45,.012],a,z,0,1.44,w,t,-1);pl.add(4,[[z+.004,0,w+.01],[z+.004,0,t-.01],[z+.004,1.435,t-.01],[z+.004,1.435,w+.01]],[1600,1330,230,480])
+  // 銀の枠の立て札。[u,d,床,支柱の上,向き(u,d),幅,高さ,絵,光]。向きの順に左から右へ張る。
+  for(const [p,q,y,top,nu,nd,wide,high,r,k] of placards){
+   const s=nd,v=nu,at=(e,h,o)=>[p+s*e+nu*o,y+h,q-v*e+nd*o]
+   tube(K.steel,[.55,.55,.54],[p,y,q],[p,y+.02,q],.14,16);tube(K.steel,[.55,.55,.54],[p,y,q],[p,y+top,q],.011,6)
+   const plate=(e,h0,h1,o)=>[at(-e,h0,o),at(e,h0,o),at(e,h1,o),at(-e,h1,o)]
+   face(K.steel,[.60,.60,.585],plate(wide/2+.018,top-.018,top+high+.018,.014));face(K.steel,[.60,.60,.585],plate(wide/2+.018,top-.018,top+high+.018,-.004))
+   pl.add(k,plate(wide/2,top,top+high,.018),r)
+  }
+  box(K.plaster,[.71,.67,.19],a,z,0,1.56,w,t,-1);pl.add(4,[[z+.004,0,t-.01],[z+.004,0,w+.01],[z+.004,1.555,w+.01],[z+.004,1.555,t-.01]],[1600,1330,230,480])
  }
 }
 

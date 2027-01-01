@@ -1,5 +1,7 @@
 // E13 ギャラリー EAST 館内。2025年5月20〜25日の Craft x Tech 展示の一状態。
 // 57区画の E12（劇場・ダイニング・外階段）と同じ棟に入るため、展示室に掛かる仮の面だけを切り取って部材を足す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {attachDetail} from './detail-assets.js'
 import {contact,interior,kit,printed} from './hall-e13-kit.js'
@@ -22,7 +24,7 @@ export function installHall({meshes,light,renderer,mobile}){
  const opened=openShell(meshes),{front}=opened
  const canvas=document.createElement('canvas'),scale=mobile?.5:1
  canvas.width=sheet[0]*scale;canvas.height=sheet[1]*scale
- const c=canvas.getContext('2d');c.scale(scale,scale);drawSheet(c)
+ const c=pen(canvas.getContext('2d'),letters);c.scale(scale,scale);drawSheet(c)
  const texture=new T.CanvasTexture(canvas)
  texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter
  texture.anisotropy=Math.min(mobile?4:8,renderer?.capabilities?.getMaxAnisotropy?.()||4)

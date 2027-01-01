@@ -1,4 +1,6 @@
 // 公式360度 Hikari-08。キューブは映像の順に再構成し、ほかの展示は代表場面を描く。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import {captions,mural,observation,webbhall,portals,entryLights,canopy,joinHall} from './usa-gallery.js'
 import * as T from './lib/three.module.min.js'
 import {vertex,parts} from './usa-court.js'
@@ -92,9 +94,9 @@ vec3 flight11(vec2 v,float t,float mainFace,float lid){
    vec3 c=jet11(v,t,mainFace);
    c*=mix(.135,1.,smoothstep(.5,4.,t));
    if(t<4.&&lid<.5){
-     vec2 clock=vec2(v.x*.76+.5,(.621-v.y)*3.81+.5);
-     if(max(abs(clock.x-.5),abs(clock.y-.5))<.5){
-       vec2 at=(vec2(729.,370.+floor(t)*58.)+clock*vec2(265.,48.))/vec2(1536.,1024.);
+     vec2 clock=vec2(v.x*.76+.5,(.621-v.y)*1.155+.5);
+     if(max(abs(clock.x-.5),abs(clock.y-.5))<.5&&clock.y>.17*clamp((clock.x-.6)/.14,0.,1.)){
+       vec2 at=(vec2(727.+136.*mod(floor(t),2.),368.+116.*floor(t*.5))+clock*vec2(134.,88.))/vec2(1536.,1024.);
        vec3 digits=texture2D(exhibit11,vec2(at.x,1.-at.y)).rgb;
        c=digits*digits*1.54+vec3(.024,.21,.344);
      }
@@ -453,7 +455,7 @@ const imagine=[4,4,760,144],dream=[1020,4,504,604]
 function pictures(){
   const canvas=document.createElement('canvas')
   canvas.width=1536;canvas.height=1024
-  const c=canvas.getContext('2d')
+  const c=pen(canvas.getContext('2d'),letters)
   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
   function text(s,x,y,size,color='#ffffff',w=990){
     c.font='bold '+size+'px Helvetica Neue, Hiragino Sans, sans-serif'
@@ -527,7 +529,7 @@ function pictures(){
     rect(-51,66,2,29,'#293646')
     arc(-28,56,10,10,'#2b4c70')
     c.font='600 6px Helvetica';c.fillStyle='#dce2ec';c.fillText('NASA',-36,58)
-    for(let n=0;n<8;n++)rect(-36,119+n*3,18,1,'#354757')
+    /* 読めない行。文字に見せかけないため描かない（未確認） */
     c.restore()
   }
   // 月面解説の脇にある地図の白線と、写真の明暗の輪郭。
@@ -572,9 +574,13 @@ function pictures(){
     c.restore()
   }
   for(let j=0;j<4;j++){
-    rect(726,367+j*58,272,54,'#17538e')
-    c.font='bold 48px Menlo, monospace';c.fillStyle='#ebffff'
-    c.fillText('00:0'+(4-j),792,412+j*58,168)
+    // 秒読みの盤。来場者の写真で「T - MINUS」「分 MINUTES」「秒 SECONDS」と右上の欠けた形を確かめた。
+    const x=726+136*(j%2),y=367+116*(j>>1)
+    rect(x,y,136,116,'#17538e')
+    c.font='bold 9px Arial';c.fillStyle='#ebffff';c.fillText('T - MINUS',x+22,y+15)
+    c.font='bold 41px Menlo, monospace';c.fillText('00:0'+(4-j),x+7,y+60,122)
+    c.fillStyle='#7fe6ff';c.font='bold 8px "Hiragino Sans",sans-serif';c.fillText('分',x+16,y+78);c.fillText('秒',x+78,y+78)
+    c.font='bold 6px Arial';c.fillText('MINUTES',x+28,y+77.5);c.fillText('SECONDS',x+90,y+77.5)
   }
   rect(1020,4,504,604,'#fff2d7')
   rect(1034,16,476,571,'#aa1d36')
@@ -669,7 +675,7 @@ const stamp=[0,796,158,224],nft=[162,796,176,224]
 function goods(){
   const canvas=document.createElement('canvas')
   canvas.width=1536;canvas.height=1024
-  const c=canvas.getContext('2d')
+  const c=pen(canvas.getContext('2d'),letters)
   const rect=(x,y,w,h,color)=>{c.fillStyle=color;c.fillRect(x,y,w,h)}
   function text(s,x,y,size,color,align='left',weight='bold',w=990){
     c.font=weight+' '+size+'px Helvetica Neue, Hiragino Sans, sans-serif'
@@ -1174,7 +1180,7 @@ function shop(p){
 function moonNotice(){
   const canvas=document.createElement('canvas')
   canvas.width=1856;canvas.height=1584
-  const c=canvas.getContext('2d')
+  const c=pen(canvas.getContext('2d'),letters)
   const g=c.createLinearGradient(0,0,151,1560)
   g.addColorStop(0,'#15171b');g.addColorStop(.58,'#0b0e19');g.addColorStop(1,'#102052')
   c.fillStyle=g;c.fillRect(0,0,1856,1584)

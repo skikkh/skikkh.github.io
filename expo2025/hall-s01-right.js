@@ -92,9 +92,9 @@ function sanmarino(s){
  // 頭上の円筒形の下がり壁に、紋章と円の印。
  const hub=Array.from({length:13},(_,i)=>{const t=PI+PI*i/12;return[2.5+1.02*cos(t),2.95+.95*sin(t)]});curve(hub,2.18,3.32,pale);s.ribbon(hub.map(p=>[p[0],2.18,p[1]]),hub.map(p=>[p[0]*.94+.15,2.18,p[1]+.22]),0xffdca4,M.glow)
  s.face(1.94,3.06,2.50,3.03,1.985,0xffffff,M.cut,'紋章')
- // 円筒の上に細い糸の幕、右の壁に題名と説明板。説明文は判読できないため行だけを残す。
+ // 円筒の上に細い糸の幕、右の壁に題名と説明板。説明文の読めない字は描かない（未確認。読めたら字を入れる）。
  for(let i=0;i<=48;i++){const t=PI+PI*i/48,a=2.5+1.0*cos(t),b=2.95+.93*sin(t);s.tube([[a,3.32,b],[a,3.98,b]],.004,0xd6dcdc,1,3)}s.ribbon(Array.from({length:25},(_,i)=>{const t=PI+PI*i/24;return[2.5+1.0*cos(t),3.96,2.95+.93*sin(t)]}),Array.from({length:25},(_,i)=>{const t=PI+PI*i/24;return[2.5+1.0*cos(t),4.0,2.95+.93*sin(t)]}),0xb9bcba,M.metal)
- s.within([W-.62,1.95],[-.55,-.835],()=>{s.face(.25,.52,1.42,1.62,-.05,0x9a9082,M.cut,'聖人');s.box(.26,.44,.98,1.34,-.05,-.03,0x6f695f);for(let i=0;i<14;i++)s.face(.28,.42,1.31-i*.022,1.318-i*.022,-.053,0xb5afa4)})
+ s.within([W-.62,1.95],[-.55,-.835],()=>{s.face(.25,.52,1.42,1.62,-.05,0x9a9082,M.cut,'聖人');s.box(.26,.44,.98,1.34,-.05,-.03,0x6f695f);})
  // 吊り下げた円板。
  for(let i=0;i<22;i++){const t=i*2.4,r=1.05*Math.sqrt((i+.5)/22),a=2.5+r*cos(t),b=3.0+r*1.05*sin(t),y=3.42+.5*((i*7)%11)/11;s.drum(a,b,.17,.17,y,y+.022,pale,1,{n:18});s.tube([[a,y,b],[a,6.6,b]],.003,0xd8d4cc,1,3)}
  // 覗き窓。丸い口の奥に、山と塔の模型や青い景色が見える。

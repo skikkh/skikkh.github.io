@@ -142,7 +142,7 @@ export function banner(code){
 export const pattern=(c,w,h)=>{
  fill(c,w,h,'#f1f3f5')
  for(const [x,y,a,b,t,k]of [[.12,.0,.5,.05,.3,'#2f64b4'],[.62,.02,.42,.055,-.2,'#8c79c4'],[.98,.06,.2,.05,.4,'#35a08a'],[.05,.09,.2,.045,0,'#8c79c4'],[.9,.13,.16,.035,.2,'#2f64b4'],[.1,.985,.42,.05,.2,'#2f64b4'],[.55,1,.4,.045,0,'#35a08a'],[.95,.95,.24,.06,-.3,'#2f64b4'],[.03,.92,.17,.04,.1,'#8c79c4']]){c.fillStyle=k;c.beginPath();c.ellipse(x*w,y*h,a*w,b*h,t,0,2*PI);c.fill()}
- for(let i=0;i<5;i++){c.fillStyle='rgba(44,48,58,.78)';c.fillRect(w*.14,h*(.25+.036*i),w*(i===4?.38:.66),7);c.fillRect(w*.14,h*(.62+.034*i),w*(i===4?.3:.62),6)}
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  lines(c,w*.14,h*.46,w*.68,9,9,'rgba(60,64,72,.55)',5);lines(c,w*.14,h*.81,w*.62,5,9,'rgba(60,64,72,.55)',9)
 }
 export function random(n){let s=n*7919%2147483647||1;return()=>{s=s*16807%2147483647;return s/2147483647}}
@@ -226,9 +226,7 @@ function frond(c,x,y,s,r,k){
   for(let t=.2;t<1;t+=.09){const p=x+(u-x)*t,q=y+(v-y)*t-l*.13*sin(PI*t);for(const d of [-1,1]){c.beginPath();c.moveTo(p,q);c.lineTo(p+d*l*.05,q+l*.13);c.stroke()}}}
 }
 // 額装の解説版。読めない本文は字を作らず、行の配置だけを灰色の帯で残す。
-export function lines(c,x,y,w,rows,gap,k='rgba(70,74,80,.42)',n=1){
- const r=random(n);c.fillStyle=k;for(let i=0;i<rows;i++)c.fillRect(x,y+i*gap,w*(i%5===4?.4+.4*r():.93+.07*r()),max(1.4,gap*.3))
-}
+export function lines(c,x,y,w,rows,gap,k='rgba(70,74,80,.42)',n=1){c.fillStyle=k/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
 export function wrap(c,s,x,y,w,size,gap,k,weight='normal'){
  c.font=`${weight} ${size}px ${sans}`;c.fillStyle=k;c.textAlign='left';c.textBaseline='top'
  let line='';for(const t of s.match(/[A-Za-z0-9,.'’()&-]+ ?|./gu)||[]){if(line&&c.measureText(line+t).width>w){c.fillText(line,x,y);y+=gap;line=t.trimStart()}else line+=t}

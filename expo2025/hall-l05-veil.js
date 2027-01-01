@@ -1,5 +1,7 @@
 // ①「40億年 幸せの旅」の幕。西の帯は弧長0–54m、東の帯は54–108m。1段18m×高さ5mで6段に収める。
 // 絵は会期中の映像と報道写真で確認した場面を描き起こしたもの。文は判読できた行だけを入れる。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import {T,seeded,write as ink,track} from './hall-l05-kit.js'
 import {air,vert,varying} from './light.js'
 import {common} from './hall-l05-kit.js'
@@ -253,12 +255,12 @@ const plot=[
 ]
 export function veilArt(renderer,mobile){
  const W=mobile?1024:2048,H=mobile?1536:3072,canvas=document.createElement('canvas');canvas.width=W;canvas.height=H
- const x=canvas.getContext('2d'),row=H/VEIL.rows,m=W/VEIL.row,q=row/512
+ const x=pen(canvas.getContext('2d'),letters),row=H/VEIL.rows,m=W/VEIL.row,q=row/512
  x.fillStyle='#3a3c40';x.fillRect(0,0,W,H)
  for(let r=0;r<VEIL.rows;r++){x.fillStyle=grad(x,0,r*row,0,(r+1)*row,[0,'#2a2b2f'],[.35,'#4b4d52'],[.8,'#404247'],[1,'#303236']);x.fillRect(0,r*row,W,row)}
- const own=document.createElement('canvas'),y=own.getContext('2d')
+ const own=document.createElement('canvas'),y=pen(own.getContext('2d'),letters)
  const scene=([a,b,name,west],i)=>{
-  const w=Math.round((b-a)*m),lw=Math.round(w/q);own.width=w;own.height=row;y.save();y.scale(q,q);
+  const w=Math.round((b-a)*m),lw=Math.round(w/q);own.width=w;own.height=row;y.clearRect(0,0,w,row);y.save();y.scale(q,q);
   const rnd=seeded(97+i*31);later=[];scenes[name](y,lw,512,rnd);brush(y,lw,512,rnd,Math.round(lw*(mobile?.7:1.5)),13,.34);const notes=later;later=null;for(const a of notes)ink(...a)
   // 投影の縁は幕の地へ溶ける。
   y.globalCompositeOperation='destination-in';y.fillStyle=grad(y,0,0,lw,0,[0,'rgba(0,0,0,0)'],[Math.min(.2,60/lw),'rgba(0,0,0,.96)'],[1-Math.min(.2,60/lw),'rgba(0,0,0,.96)'],[1,'rgba(0,0,0,0)']);y.fillRect(0,0,lw,512)

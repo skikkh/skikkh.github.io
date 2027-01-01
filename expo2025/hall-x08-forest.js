@@ -1,6 +1,8 @@
 // X08 森の集会所（棟50）。旧校舎の木柱と亜鉛めっきの鉄骨、赤いラチス梁、木の椅子と大型画面。
 // 北端の折返し階段から、東側と南側を回る2階の外部通路まで。公式の動線図（平面図8頁）で来場者の経路。
 // 柱・梁・屋根と入口の硝子は既存外装と event-walls.js のものを使い、不透明な壁と手すり板だけを外す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {K,builder,plates,materials,displayMaterial,cutOpenings} from './hall-x08-kit.js'
 import {fixedPrint} from './static-memory.js'
@@ -293,7 +295,7 @@ function gallery(b,g,pl){
 // 画面は、移築の記録映像に出る「窓の光が落ちた教室の床」を面だけで描き起こす。元の映像は使わない。
 function picture(){
  const v=document.createElement('canvas');v.width=v.height=1024
- const g=v.getContext('2d');g.fillStyle='#050405';g.fillRect(0,0,1024,1024)
+ const g=pen(v.getContext('2d'),letters);g.fillStyle='#050405';g.fillRect(0,0,1024,1024)
  g.fillStyle='#0d0a0b';g.fillRect(0,0,960,150)
  g.filter='blur(5px)'
  for(const [x,y,w,h,k,tone] of [[90,170,300,60,-70,'#7d4a44'],[430,165,280,55,-60,'#8d5850'],[210,280,250,105,120,'#a8655a'],[480,270,230,95,120,'#9a5b51'],[330,410,210,90,130,'#8a5048'],[560,400,190,80,120,'#74433d']]){
@@ -302,7 +304,7 @@ function picture(){
  }
  g.filter='none'
  g.fillStyle='#ecebe2';g.fillRect(0,560,150,230);g.fillStyle='#6a6961'
- for(let i=0;i<6;i++)g.fillRect(24,610+i*22,i===0?70:i%2?100:88,2)
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  // 消火器の表示と、北端の緑の誘導灯
  g.fillStyle='#c4161c';g.fillRect(200,560,95,240);g.fillStyle='#fff';g.font='700 62px "Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif';g.textAlign='center';g.textBaseline='middle'
  Array.from('消火器').forEach((c,i)=>g.fillText(c,247,612+i*68))

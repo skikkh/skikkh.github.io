@@ -1,5 +1,7 @@
 // P31 館内の印刷面と映像の静止表現。写真は貼らず、会期の実写で読めた文と版面だけを描く。
 // 肖像は人物を特定できない灰色の半身像、投稿文は記名を除いて判読できた短文だけ。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const gothic='"Noto Sans JP","Hiragino Sans","Yu Gothic",Meiryo,sans-serif'
 const mincho='"Noto Serif JP","Hiragino Mincho ProN","Yu Mincho",serif'
@@ -21,7 +23,7 @@ export const S={cast:[0,0,2048,820],portrait:i=>[(i%7)*292+2,824+Math.floor(i/7)
 function sheet(w,h,k,fn){
  const c=document.createElement('canvas')
  c.width=Math.round(w*k);c.height=Math.round(h*k)
- const g=c.getContext('2d')
+ const g=pen(c.getContext('2d'),letters)
  g.scale(k,k);fn(g)
  const t=new T.CanvasTexture(c)
  t.anisotropy=8;t.premultiplyAlpha=true

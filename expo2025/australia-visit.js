@@ -1,6 +1,8 @@
 // C15。外周は3-31-0、前庭(u,d)はaustralia-archと同じ向き。館内(q,r)は建物側壁に平行。
 // Stagekings施工写真、協会映像991、XOmGTT_tYDA。室間の距離は公開図面がなく推定。
 // 描画と通行は共通の折れ線を使い、一般客の動線から舞台・スロープ・植込みを除く。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {attachDetail,releaseChildren} from './detail-assets.js'
 import {vert,varying,air} from './light.js'
@@ -361,7 +363,7 @@ function projection(kind,mobile){
  const canvas=document.createElement('canvas')
  canvas.width=kind==='print'?(mobile?1024:1536):kind==='sea'||kind==='arch'?(mobile?640:1024):mobile?768:1280;canvas.height=canvas.width*.75
  if(kind==='print')canvas.width*=1.5
- const c=canvas.getContext('2d'),rand=random(157),W=1024,H=768
+ const c=pen(canvas.getContext('2d'),inkLetters),rand=random(157),W=1024,H=768
  c.scale(canvas.height/H,canvas.height/H)
  function ellipse(x,y,w,h,ink,a=0){
   c.fillStyle=ink;c.beginPath();c.ellipse(x,y,w,h,a,0,tau);c.fill()

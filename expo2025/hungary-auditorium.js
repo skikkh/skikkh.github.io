@@ -1,5 +1,7 @@
 // ハンガリー館。外周とドーム心は会場立体、内部は協会の360°映像と会期中の写真から復元した順路。
 // 区間長、間仕切り、客席数は推定。壁・座面の描画と歩行制限には同じ平面を使う。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {attachDetail} from './detail-assets.js'
 import {vert,varying,air} from './light.js'
@@ -60,7 +62,7 @@ export function auditoriumFloor(x,z){
 function dioramas(){
  const c=document.createElement('canvas')
  c.width=1536;c.height=1536
- const g=c.getContext('2d')
+ const g=pen(c.getContext('2d'),letters)
  let seed=63731
  const rand=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
  const dot=(x,y,w=1,h=w)=>g.fillRect(x,y,w,h)

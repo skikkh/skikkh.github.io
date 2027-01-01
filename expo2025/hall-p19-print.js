@@ -1,5 +1,7 @@
 // P19。読める掲示と壁の絵を一枚へまとめて描く。写真は貼らず、版面と配色から描き直す。
 // 地図の文言・位置は会期中の来場者写真で読めたものだけ。判読できない細字は載せない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {land,lakes,others,japan,borders} from './hall-p19-map.js'
 // 2048四方に置く各図の範囲 [x,y,幅,高さ]
@@ -153,7 +155,7 @@ function panels(c,w,h){
 export function prints(mobile){
  if(typeof document==='undefined'||!document.createElement)return null
  const canvas=document.createElement('canvas');const k=mobile?.5:1;canvas.width=canvas.height=2048*k
- const c=canvas.getContext('2d');if(!c)return null
+ const c=pen(canvas.getContext('2d'),letters);if(!c)return null
  const draw=(name,w,h,f)=>{const [x,y,a,b]=cells[name];c.save();c.scale(k,k);c.beginPath();c.rect(x,y,a,b);c.clip();c.translate(x,y);c.scale(a/w,b/h);f(c,w,h);c.restore()}
  c.fillStyle='#777';c.fillRect(0,0,canvas.width,canvas.height)
  draw('map',1400,1270,map);draw('lake',900,700,lake);draw('forest',900,620,forest);draw('mosaic',1130,700,mosaic);draw('panels',2048,200,panels)

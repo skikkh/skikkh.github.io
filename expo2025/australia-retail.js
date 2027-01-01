@@ -1,5 +1,7 @@
 // C15 前庭。点群06OC95880B/Cと既設のsteps。店の左手前が原点に近い。
 // 店の x は窓に向かって右、z は列の側。庭の u,d は australia-arch と共通。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air,shade} from './light.js'
 
@@ -211,7 +213,7 @@ function kit(solid,glass,point){
 function shopPrint(){
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=inkHeight
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),inkLetters)
  function text(x,y,h,label,width,color='#25242a',weight=500){
   g.font=weight+' '+h+'px Arial, "Hiragino Kaku Gothic ProN", sans-serif'
   g.fillStyle=color;g.fillText(label,x,y,width)

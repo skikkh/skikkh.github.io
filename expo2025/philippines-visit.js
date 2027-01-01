@@ -1,5 +1,7 @@
 // 台帳020。正面左を原点、東から見て右が u、奥が v。単位 m。
 // 外周開口は b14、内側の曲線は点群の反射帯、展示列・店舗の奥行きは会期映像からの近似。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {attachDetail} from './detail-assets.js'
 import {vert,varying,air} from './light.js'
@@ -91,7 +93,7 @@ export function philippinesLevel(x,z){
 function artwork(small){
  const el=document.createElement('canvas'),w=small?1024:1536
  el.width=el.height=w
- const c=el.getContext('2d')
+ const c=pen(el.getContext('2d'),letters)
  c.scale(w/1536,w/1536)
  let seed=159
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
@@ -114,7 +116,7 @@ function artwork(small){
  function lines(x,y,w,n,g,k){
   for(let j=0;j<n;j++){
    const end=w*(j%5===4?.42+rand()*.32:1)
-   for(let i=0;i<end;i+=g*.75)rect(x+i,y+j*g,g*(.3+.38*rand()),g*.35,k)
+   for(let i=0;i<end;i+=g*.75)rand()/* 読めない行。文字に見せかけないため描かない（未確認） */
   }
  }
  function plaque(x,y,w,h,draw){
@@ -562,7 +564,7 @@ function artwork(small){
 function notices(small){
  const el=document.createElement('canvas'),w=small?768:1024
  el.width=el.height=w
- const c=el.getContext('2d')
+ const c=pen(el.getContext('2d'),letters)
  c.scale(w/1024,w/1024)
  let seed=209
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
@@ -578,7 +580,7 @@ function notices(small){
   c.font=weight+' '+size+'px sans-serif';c.textAlign=align;c.fillStyle=k;c.fillText(t,x,y,max)
  }
  const rows=(x,y,w,n,gap,k,last=.6)=>{
-  for(let j=0;j<n;j++)for(let i=0,end=j===n-1?w*last:w*(.93+.07*rand());i<end;i+=gap*.55)rect(x+i,y+j*gap,gap*(.2+.27*rand()),gap*.34,k)
+  for(let j=0;j<n;j++)for(let i=0,end=j===n-1?w*last:w*(.93+.07*rand());i<end;i+=gap*.55)rand()/* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  const part=(x,y,w,h,draw)=>{
   c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);draw(w,h);c.restore()
@@ -626,7 +628,7 @@ function notices(small){
  })
  sheet(2,()=>{
   txt(13,86,'DANCING',27,cloth(13,112),112);txt(13,111,'WITH NATURE',27,cloth(13,172),172)
-  rows(14,122,108,1,7,ink)
+  txt(14,127,'自然のリズムに身をゆだねて',9,ink,112,'left','600')
   for(const [y,n] of [[138,3],[166,5],[199,1],[213,2],[235,3],[264,2]])rows(14,y,170,n,7.2,'#6c5750',n===1?.7:.5)
  })
  sheet(3,()=>{
@@ -636,14 +638,22 @@ function notices(small){
     oval(x+s,y-36+72*t,1.4+2.4*rand(),1+1.5*rand(),k[i%k.length],rand()*3)
    }
   }
-  for(const [y,x] of [[63,18],[137,90],[224,18],[313,60],[399,18]]){rect(x,y,82,1,'#7c655c');rows(x,y+4,64,1,5,'#8d776d')}
+  // 見出しと花・果物・魚・木・サンゴの名は、会期の写真で読めたとおり。
+  for(const [y,side,en,jp] of [[63,'left','Transform into blooming flowers','咲き誇る花へと変わる'],[137,'right','Celebrate the richness of Filipino harvest','フィリピンの豊かな収穫を祝おう'],
+    [224,'left','Immerse yourself in the Philippines’ diverse marine world','フィリピンの多様な海の世界に浸る'],[313,'right','Connect with the lush mountains and forests of the Philippines','フィリピンの緑豊かな山や森とつながる'],
+    [399,'left','Step into the beauty of the Philippines’ coral reefs','フィリピンの美しいサンゴ礁に足を踏み入れる']]){
+   const x=side==='left'?18:181;txt(x,y+2,en,4.9,ink,136,side);txt(x,y+7.2,jp,3.9,'#574642',110,side,'normal')
+  }
   herb(138,96,['#8d8a52','#a98d58','#b56b7b']);herb(50,180,['#8e7a45','#6f6f3f','#a75c43'])
   herb(144,270,['#7d766c','#9a9184']);herb(48,357,['#6d8a62','#4f7354','#86a07a'])
+  const names=[['Sampaguita','サンパギータ'],['Waling-Waling','ワリンワリン'],['Ylang-Ylang','イランイラン'],['Bougainvillea','ブーゲンビリア'],['Kiping (Rice Wafers)','キピン（米のウエハース）'],['Mango','マンゴー'],['Coffee Berries','コーヒーベリー'],
+    ['Pineapple','パイナップル'],['Banana','バナナ'],['Orange Clownfish','カクレクマノミ'],['Threadfin Butterflyfish','トゲチョウチョウウオ'],['Flame Angelfish','フレームエンジェルフィッシュ'],['Clown Triggerfish','モンガラカワハギ'],['Spotted Sardinella','スポッテッド・サーディネラ'],['Emperor Angelfish','タテジマキンチャクダイ'],['Bannerfish','ハタタテダイ'],
+    ['Anahaw Palm Leaf','アナハウの葉'],['Sword Fern','タマシダ'],['Anahaw Palm Tree','アナハウヤシ'],['Bubble Coral','バブル・コーラル'],['Sea Fan Coral','ウミウチワ'],['Elkhorn Coral','エルクホーンサンゴ'],['Nepthea Coral','チヂミトサカ'],['Toadstool Coral','ウミキノコ'],['Tayabak','ヒスイカズラ'],['Mangrove Fern','マングローブシダ']]
   for(const [x,y,k] of [[48,86,'#8f9150'],[80,90,'#b13a3a'],[48,112,'#b5a531'],[79,116,'#a02f36'],[100,160,'#a83e37'],[131,160,'#c2a43a'],[147,181,'#ab2f33'],
-    [103,193,'#b8892f'],[134,205,'#ddc879'],[64,242,'#c8483f'],[38,256,'#a49b4b'],[95,252,'#c13e39'],[71,266,'#6d6a62'],[34,281,'#5b5850'],[90,284,'#5f5f58'],[62,291,'#77736a'],
-    [95,335,'#7b8a4b'],[128,334,'#90a05c'],[95,370,'#7d8b72'],[38,427,'#4f9f85'],[66,417,'#d98a68'],[90,435,'#7c6a5a'],[46,462,'#8f7aa0'],[82,464,'#9a9080']]){
+    [103,193,'#b8892f'],[134,205,'#ddc879'],[64,242,'#c8483f'],[38,256,'#a49b4b'],[101,252,'#c13e39'],[71,266,'#6d6a62'],[34,281,'#5b5850'],[90,284,'#5f5f58'],[62,291,'#77736a'],
+    [95,335,'#7b8a4b'],[128,334,'#90a05c'],[95,370,'#7d8b72'],[38,427,'#4f9f85'],[66,417,'#d98a68'],[90,435,'#7c6a5a'],[46,462,'#8f7aa0'],[82,464,'#9a9080'],[166,350,'#3f8f9a'],[138,374,'#7f9a4e']]){
    for(let i=0;i<7;i++)oval(x+(rand()-.5)*13,y+(rand()-.5)*8,2.6+2*rand(),1.8+rand(),k,rand()*3)
-   rows(x-8,y+10,17,1,3.4,'#a08c80')
+   const [en,jp]=names.shift();txt(x,y+11.5,en,3.3,'#4a3f3c',48,'center','normal');txt(x,y+14.4,jp,2.4,'#4a3f3c',48,'center','normal')
   }
  })
  // 3-10。回廊の手摺から下がる標識。上段は左向き、下段は下向きの矢。
@@ -849,7 +859,7 @@ function notices(small){
 function hainPrint(small){
  const el=document.createElement('canvas'),w=small?896:1280
  el.width=el.height=w
- const c=el.getContext('2d');c.scale(w/1024,w/1024)
+ const c=pen(el.getContext('2d'),letters);c.scale(w/1024,w/1024)
  let seed=271
  const rand=()=>((seed=Math.imul(seed,1664525)+1013904223|0)>>>0)/4294967296
  const ink='#40302f',wine='#7d2829',soft='#5e5152',milk='#f4f3f3',card='#b98f67',leaf='#5a9a4a',amber='#dc8242'
@@ -870,7 +880,7 @@ function hainPrint(small){
   const each=[...s].map(t=>c.measureText(t).width),gap=(end-x-each.reduce((a,b)=>a+b,0))/(each.length-1)
   let at=x;[...s].forEach((t,i)=>{c.fillText(t,at,y);at+=each[i]+gap})
  }
- const marks=(x,y,w,size,k=soft)=>{for(let i=0;i<w;){const g=size*(.45+.4*rand());rect(x+i,y-size*.75,Math.min(g,w-i),size*.62,k);i+=g+size*.2}}
+ const marks=(x,y,w,size,k=soft)=>{for(let i=0;i<w;){const g=size*(.45+.4*rand());/* 読めない行。文字に見せかけないため描かない（未確認） */i+=g+size*.2}}
  const ring=(x,y,k,r=6)=>{c.strokeStyle=k;c.lineWidth=r*.17;c.beginPath();c.arc(x,y,r,0,tau);c.stroke();oval(x,y,r*.48,r*.34,k,.3)}
  const strand=(x,y,a,b,n,keys,l=9)=>{for(let i=0;i<n;i++){const t=rand()*tau,q=Math.sqrt(rand());oval(x+a*q*Math.cos(t),y+b*q*Math.sin(t),l*(.6+.6*rand()),1,keys[i%keys.length],rand()*3.1)}}
  const heap=(x,y,a,b,n,keys,r=3)=>{for(let i=0;i<n;i++){const t=rand()*tau,q=Math.sqrt(rand());oval(x+a*q*Math.cos(t),y+b*q*Math.sin(t),r*(.7+.6*rand()),r*(.5+.4*rand()),keys[i%keys.length],rand()*3)}}

@@ -1,5 +1,7 @@
 // S20 の文字と図版。文字は会期中の実写で読めた行だけを組み、読めない行は書かない。
 // 植物は本館の展示と同じく、茎・葉・花の数値から育てる（写真や元作品の画像は使わない）。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {seeded} from './hall-s20-kit.js'
 
@@ -24,7 +26,7 @@ const poems=[['','the jittery border','on a rose petal','for one more moment'],[
 
 function canvas(size){
  const c=document.createElement('canvas');c.width=c.height=size
- const g=c.getContext('2d');g.scale(size/2048,size/2048)
+ const g=pen(c.getContext('2d'),letters);g.scale(size/2048,size/2048)
  return [c,g]
 }
 function texture(c,format){
@@ -86,8 +88,8 @@ export function lettering(mobile){
   const x=1236+(k%4)*200,y=1190+Math.floor(k/4)*170
   mark('poem'+k,x,y,190,160,.1,.084)
   r.slice(0,4).forEach((s,i)=>{if(s)line(s,x+30,y+(i?62+i*14.5:56),i?9.2:9.6,i?500:700,146)})
-  // 作者名は判読できた1編だけ文字にし、他は実写と同じ位置・長さの細い線に留める。
-  if(r[4])line(r[4],x+30,y+142,6.6,500);else g.fillRect(x+30,y+138,54,1.2)
+  // 作者名は判読できた1編だけ文字にし、他は描かない（未確認）。
+  if(r[4])line(r[4],x+30,y+142,6.6,500)
  })
  mark('lift',1236,1540,300,84,.42,.118);line('エレベーター',1246,1572,29,500);line('Elevator',1246,1610,29,500)
  mark('scan',1560,1540,460,104,.6,.136)

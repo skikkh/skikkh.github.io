@@ -1,3 +1,5 @@
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {inset} from './dome-shell.js'
 import {drawMural,muralParts,muralWidth} from './hall-l07-mural.js'
@@ -409,7 +411,7 @@ function buildHatch(solid,glow){
 
 function canvasTexture(w,h,paint){
  if(typeof document==='undefined'){const t=new T.DataTexture(new Uint8Array([210,210,210,255]),1,1);t.needsUpdate=true;return t}
- const c=document.createElement('canvas');c.width=w;c.height=h;paint(c.getContext('2d'),w,h)
+ const c=document.createElement('canvas');c.width=w;c.height=h;paint(pen(c.getContext('2d'),letters),w,h)
  const t=new T.CanvasTexture(c);t.anisotropy=8;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;return t
 }
 // 什器の接地影。床の全面を一枚に描き、昼夜とも同じ位置に置く。

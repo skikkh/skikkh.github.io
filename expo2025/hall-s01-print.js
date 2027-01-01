@@ -20,7 +20,7 @@ export function drawPrints(add,random){
  }
  const round=(g,x,y,w,h,r,c)=>{g.fillStyle=c;g.beginPath();g.roundRect(x,y,w,h,r);g.fill()}
  // 未読の本文。行の長さと濃淡だけを残す。
- const unread=(g,x,y,w,rows,step,c,last=.6)=>{for(let i=0;i<rows;i++)rect(g,x,y+i*step,w*(i===rows-1?last:.94+.06*R()),step*.34,c)}
+ const unread=(g,x,y,w,rows,step,c,last=.6)=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */for(let i=0;i<rows;i++)void[g,x,y+i*step,w*(i===rows-1?last:.94+.06*R()),step*.34,c]}
  const white=(g,w,h)=>rect(g,0,0,w,h,'#fff')
  function trees(g,x0,x1,y0,y1,n,colors,size){
   const p=Array.from({length:n},()=>[x0+(x1-x0)*R(),y0+(y1-y0)*R()]).sort((a,b)=>a[1]-b[1])
@@ -106,6 +106,8 @@ export function drawPrints(add,random){
  slogan('幕ウクライナ',['未来を','築く、','行動の','チカラ'],['Values Of Future,','Actions Over','Declarations'],'ウクライナ','Ukraine')
  slogan('幕サンマリノ',['イタリアの','中心、','世界最古の共和国'],['The world’s oldest','Republic located','in the heart of Italy'],'サンマリノ','San Marino',36)
  slogan('幕クロアチア',['豊かな歴史、','美しい文化、','そして、','手つかずの','自然'],[],'クロアチア','Croatia',34)
+ // 欧文は3行あるが、写真がぼけて確定できないため入れない（未確認）。
+ slogan('幕パナマ',['303,095以上の','自然種の生命を','守るパナマ'],[],'パナマ','Panama',26)
  const lands=[
   [-17,15,-16,22,-10,29,-6,35.5,10,37,11,33,20,31,32,31,37,20,43,12,51,12,48,5,40,-3,40,-15,35,-24,32,-29,26,-34,18,-34,15,-27,12,-17,13,-8,9,-1,9,4,4,6,-8,4.5,-13,9],
   [-9,37,-9,43,-1,44,-5,48,2,51,8,54,10,57,5,60,6,62,14,68,25,71,41,67,60,69,60,45,50,45,50,37,56,27,60,25,57,19,52,16,43,13,35,28,35,36,27,37,26,40,23,37,19,42,13,45,18,40,16,38,10,44,3,43,-1,37],

@@ -673,8 +673,7 @@ function furniture(b){
   tiled(b,(s,v)=>[s,y,v],l,r,f,k,0,PLAIN,tone)
  }
  for(const [l,r,f,k,y]of steps)block(l,r,0,y,f,k,f<cube.depth+.01?'fk':'k'),tiled(b,walls.S(k),-r,-l,y>1?.9:0,y,0,TILED,tone)
- // 上の段の両端の角に貼られた注意書き。公式VRの画素では読めず、二行の濃淡だけを残す。
- for(const e of [-1,1])for(let i=0;i<2;i++)for(let j=0;j<5;j++)b.box(e*2.43-e*.036*j-.012,e*2.43-e*.036*j+.012,.9,.9006,7.585-i*.045-.008-(j%2)*.004,7.585-i*.045+.008,[.42,.42,.4],PAINT,'b')
+ // 上の段の両端の角に貼られた注意書き。公式VRの画素では読めない字は描かない（未確認。読めたら字を入れる）。
 }
 function entrance(print){
  // 二つの扉の間の縦書き。来場写真と動画0:10で同じ順に読める。

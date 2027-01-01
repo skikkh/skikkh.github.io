@@ -178,7 +178,7 @@ export function installHall({meshes,light,mobile}){
   const ball=[];for(let i=0;i<=20;i++){const q=-pi/2+pi*i/20;ball.push([.75*Math.cos(q),.75*Math.sin(q)])}
   lathe([1,1,1],[36.73,1.7,12.95],ball,-pi/2,pi/2,24,K.sun);post(36.9,12.95,.62)
   const S=(n,d,w,y0,y1,cut)=>f.show(n,d-4.2,d-4.2+w,y0,y1,.006,[1,1,1],cut)
-  S('iterPlasma',4.85,.74,2.58,3.1);S('iterUnite',6.4,4.68,2.36,3.38);S('iterBuild',6.8,3.08,.56,1.47);S('iterClimate',10.2,2.24,.66,1.46);S('iterSun',11.1,1.93,2.35,3.38,[.25,.95]);S('iterWelcome',13.95,1.02,2.88,3.17)
+  S('iterTokamak',4.26,2.06,2.35,3.39);S('iterUnite',6.4,4.68,2.36,3.38);S('iterBuild',6.8,3.08,.56,1.47);S('iterClimate',10.2,2.24,.66,1.46);S('iterSun',11.1,1.93,2.35,3.38,[.25,.95]);S('iterWelcome',13.05,2.05,2.36,3.36);S('iterWay',13.74,1.41,.72,1.36)
   // 紺の背壁と裏の通路。非常口の灯だけが見える。
   panel(0x232a4d,[36.75,2.5],[39.15,2.5],3.4,.12);panel(0x1d1d20,[36.35,21.6],[38.7,21.6],4.2,.1);panel(0x232225,[36.75,15.25],[36.75,21.6],3.4,.1);panel(0x232225,[38.62,18.95],[38.62,21.6],3.75,.1)
   lamp.sheet(glow.rects.exitLamp,[37.45,21.53],[37.9,21.53],2.36,2.59);stop([36.8,18.3],[38.6,18.3],.05)

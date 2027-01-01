@@ -1,5 +1,7 @@
 // C09 の印刷物・画面・都市パネルの作図。会期写真で読めた実文だけを文字にし、読めない行は濃淡の帯で残す。
 // 制作写真は撮影物を使わず、写っている素材と道具の色と輪郭だけを描く。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {cityArt} from './hall-c09-city.js'
 const jp='"Hiragino Kaku Gothic ProN","Hiragino Sans","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",sans-serif'
@@ -20,7 +22,7 @@ function kit(g){
     if('letterSpacing' in g)g.letterSpacing='0px'
   })
   // 判読できない本文。行の位置と濃淡だけを示す。
-  const greek=(x,y,w,n,step,h=3,color='rgba(40,38,36,.46)')=>{g.fillStyle=color;for(let i=0;i<n;i++)g.fillRect(x,y+i*step,i===n-1&&n>1?w*.62:w,h)}
+  const greek=(x,y,w,n,step,h=3,color='rgba(40,38,36,.46)')=>{g.fillStyle=color/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
   const block=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
   const disc=(x,y,r,c,ry=r)=>{g.fillStyle=c;g.beginPath();g.ellipse(x,y,r,ry,0,0,7);g.fill()}
   const ring=(x,y,r,w,c,ry=r)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();g.ellipse(x,y,r,ry,0,0,7);g.stroke()}
@@ -341,8 +343,8 @@ const small={
   tablet(k,w,h){k.block(0,0,w,h,'#0b0c0e');k.block(0,0,w,h*.045,'#c9cbcd');becoming(k,w*.2,h*.22,h*.062,'#fff');k.disc(w/2,h*.53,w*.21,'#74561c');k.disc(w/2,h*.53,w*.19,'#1c1a18');k.text('YES',w/2,h*.565,h*.09,{color:'#e6b84e',align:'center',font:en,weight:600});k.greek(w*.16,h*.77,w*.68,1,1,5,'#ddd');k.text('Click YES and contribute to connecting the world.',w/2,h*.82,h*.022,{color:'#ddd',align:'center',font:en,max:w*.86})},
   card(k,w,h){k.block(0,0,w,h,'#242221');k.lines(['輪島塗大型地球儀は','いかがでしたか？','','「よかった！」','「世界はつながっている。」','と感じられた方は','タブレットの「YES」ボタンを','押してみてね！'],w*.08,h*.1,h*.044,h*.064,w*.84,{color:'#f0efec',weight:600,align:'center',ragged:1});k.greek(w*.12,h*.64,w*.76,5,h*.036,2.4,'#aaa');becoming(k,w*.28,h*.92,h*.05,'#fff')},
   exit(k,w,h){k.block(0,0,w,h,'#0b9a62');k.block(w*.5,h*.14,w*.3,h*.72,'#eefdf5');k.disc(w*.37,h*.25,h*.09,'#eefdf5');k.path([[w*.33,h*.36],[w*.45,h*.4],[w*.54,h*.55],[w*.42,h*.58],[w*.46,h*.86],[w*.38,h*.86],[w*.34,h*.64],[w*.22,h*.78],[w*.18,h*.7],[w*.3,h*.55]],'#eefdf5')},
-  // 歌詞は権利物のため字を起こさず、表題と縦組みの行の濃淡だけを残す。
-  song(k,w,h){k.block(0,0,w,h,'#efdfe3');for(let i=0;i<16;i++)k.disc(w*((i*7%16)/16),h*((i*11%16)/16),w*.03,'rgba(232,176,190,.5)',w*.018);k.text('桜、ひらり',w*.09,h*.075,h*.03,{font:mincho});k.text('サザンオールスターズ',w*.92,h*.075,h*.03,{font:mincho,align:'right'});k.g.fillStyle='rgba(60,46,50,.4)';for(const [y,n,l] of [[.13,9,.17],[.36,9,.15],[.6,6,.17]])for(let i=0;i<n;i++)k.g.fillRect(w*(.88-i*.088),h*y,2.2,h*l*(.6+.4*((i*5%7)/7)))},
+  // 歌詞は権利物のため字を起こさず、表題だけを残す。
+  song(k,w,h){k.block(0,0,w,h,'#efdfe3');for(let i=0;i<16;i++)k.disc(w*((i*7%16)/16),h*((i*11%16)/16),w*.03,'rgba(232,176,190,.5)',w*.018);k.text('桜、ひらり',w*.09,h*.075,h*.03,{font:mincho});k.text('サザンオールスターズ',w*.92,h*.075,h*.03,{font:mincho,align:'right'});k.g.fillStyle='rgba(60,46,50,.4)';},
   notice(k,w,h){k.block(0,0,w,h,'#f2f1ee');k.block(w*.1,h*.12,w*.8,h*.3,'#8c97a4');k.greek(w*.1,h*.5,w*.8,6,h*.065,3)},
   care(k,w,h){k.block(0,0,w,h,'#f1f0ed');for(const [x,y] of [[.22,.36],[.5,.36],[.78,.36],[.5,.76]]){k.ring(w*x,h*y,h*.15,5,'#c8282c');k.block(w*(x-.045),h*(y-.05),w*.09,h*.1,'#333')}}
 }
@@ -412,7 +414,7 @@ export function layout(width=4096){
 export function drawArt(mobile){
   const {slots,width,height}=layout(),q=mobile?.42:.8
   const c=document.createElement('canvas');c.width=Math.ceil(width*q);c.height=Math.ceil(height*q)
-  const g=c.getContext('2d',{alpha:false});g.scale(q,q);g.fillStyle='#111';g.fillRect(0,0,width,height)
+  const g=pen(c.getContext('2d',{alpha:false}),letters);g.scale(q,q);g.fillStyle='#111';g.fillRect(0,0,width,height)
   const k=kit(g)
   for(const [name,w,h,draw] of plan){
     const [x,y]=slots[name]
@@ -425,7 +427,7 @@ export function drawArt(mobile){
 export function drawRule(){
   // 子午環の片面。左端が北極、右端が南極。10度ごとの数字と1度の目盛。
   const c=document.createElement('canvas');c.width=2048;c.height=128
-  const g=c.getContext('2d',{alpha:false});g.fillStyle='#000';g.fillRect(0,0,2048,128)
+  const g=pen(c.getContext('2d',{alpha:false}),letters);g.fillStyle='#000';g.fillRect(0,0,2048,128)
   for(let half=0;half<2;half++){
     const y=half*64
     g.fillStyle='#fff';for(const [a,b] of [[5,2.4],[31,2],[53,2.4]])g.fillRect(0,y+a,2048,b)
@@ -439,7 +441,7 @@ export function drawRule(){
 }
 export function drawCities(mobile){
   const q=mobile?.5:1,c=document.createElement('canvas');c.width=2048*q;c.height=1664*q
-  const g=c.getContext('2d',{alpha:false});g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,2048,1664)
+  const g=pen(c.getContext('2d',{alpha:false}),letters);g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,2048,1664)
   const uv={}
   ;['tokyo','beijing','london','newyork'].forEach((id,i)=>{
     const x=i%2*1024,y=(i>>1)*832

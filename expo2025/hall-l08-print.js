@@ -1,4 +1,6 @@
 // L08 の掲示。来場写真で文言を読めたものだけを描き直す。書体は近いものへの置き換え。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 
@@ -75,7 +77,7 @@ function draw(c){
 export function printed(){
   if(typeof document==='undefined'){const t=new T.DataTexture(new Uint8Array([139,140,145,255]),1,1);t.needsUpdate=true;return t}
   const canvas=document.createElement('canvas');canvas.width=W;canvas.height=H
-  draw(canvas.getContext('2d'))
+  draw(pen(canvas.getContext('2d'),letters))
   const t=new T.CanvasTexture(canvas);t.anisotropy=4;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter
   fixedPrint(t)
   return t

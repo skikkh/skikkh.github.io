@@ -1,4 +1,6 @@
 // 2025年日本国際博覧会 政府出展報告 pp.98–137。平面図の紙面座標を plan() で会場に移す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
 import {C,rad,at,plan,polar,step,bearing,len,lerp} from './japan-parts.js'
@@ -333,8 +335,11 @@ function pit(o,a,b,side){
   }
  }
 }
-function plant(o){
+function plant(o,words){
  pit(o,32,81,0)
+ // 写真1533。ごみを運ぶ台を左に見る通路の、右手の暗い壁の題。端からの距離は推定。
+ {const q=77.5,d=.253/34.39/rad,y=h(polar(32.5,q)),f=(u,v)=>at(polar(34.39,u),y+1.05+v);o.box(polar(34.46,q),1.5,.1,y-.3,6.9,0x181822,0,(q+90)*rad)
+  words.push([5,[f(q-d,0),f(q+d,0),f(q+d,.96),f(q-d,.96)]])}
  // 政府出展報告 p.101 の2階平面。外側から中へ折り返す渡り廊下。
  const rail=(p,q)=>{
   const y=h(p),v=h(q)
@@ -1186,8 +1191,8 @@ function shop(o,orders){
  for(const [j,x,w,v,d]of [[0,.4,.15,1.52,.6],[1,.4,.46,1.34,.115],[2,.35,.34,1.24,.055]])
   orders.words.push([j,[at(f(x-w/2,.104),y+v),at(f(x+w/2,.104),y+v),at(f(x+w/2,.104),y+v+d),at(f(x-w/2,.104),y+v+d)]])
 }
-// 既存の文字版にない確認済みの4行。近づいた時だけ小さな版を作り、解放時に破棄する。
-const lines=[[0,0,128,512],[128,0,512,128],[128,128,512,96],[0,512,640,112]]
+// 既存の文字版にない確認済みの4行と、会期写真1533・1539で読めた題2つ。近づいた時だけ小さな版を作り、解放時に破棄する。
+const lines=[[0,0,128,512],[128,0,512,128],[128,128,512,96],[0,512,640,112],[128,224,360,288],[488,224,152,288]]
 export function japanWords(light,words){
  const p=[],v=[],index=[]
  for(const [j,corners]of words){
@@ -1214,7 +1219,7 @@ export function japanWords(light,words){
  let ready=false
  mesh.onBeforeRender=()=>{
   if(ready)return
-  const canvas=document.createElement('canvas'),c=canvas.getContext('2d')
+  const canvas=document.createElement('canvas'),c=pen(canvas.getContext('2d'),letters)
   canvas.width=canvas.height=640
   const put=(s,x,y,px,w,tone,font)=>{
    c.save();c.font=`700 ${px}px ${font}`;c.fillStyle=tone;c.textAlign='center';c.textBaseline='middle'
@@ -1223,6 +1228,16 @@ export function japanWords(light,words){
   const jp='"Hiragino Maru Gothic ProN","Hiragino Sans","Yu Gothic","Noto Sans JP",sans-serif'
   for(const [i,s]of [...'ものもの'].entries())put(s,64,64+i*128,116,0,'#1c1d20',jp)
   put('ALGAL',384,68,122,500,'#1c1d20','Arial,sans-serif');put('By MATSURI',384,178,80,490,'#1c1d20','Arial,sans-serif')
+  // 縦書き。右の列から置き、読点は右上、小さい「っ」は右上寄り、化学式の2は小さく右下へ寄せる。
+  const tall=(list,right,top,px,gap,pitch,tone)=>list.forEach((t,i)=>{
+   let y=top
+   for(const s of t){
+    const e=s==='、'?[.58,-.56]:s==='っ'?[.08,-.08]:s==='2'?[.36,-.22]:[0,0],k=s==='2'?.55:1
+    put(s,right-px/2-i*gap+e[0]*px,y+pitch*k/2+e[1]*px,px*k,0,tone,jp);y+=pitch*k
+   }
+  })
+  tall(['生ごみが、','水になって','熱になって','電気になって','CO2になって','養分になって'],486,225,46,60,43.5,'#f4f2f6')
+  tall(['ごみは、','いのちの','はじまりだ'],632,226,44,50,46,'#e9ebea')
   put('Japan pavilion',320,570,96,620,'#bfe6c0','Arial,sans-serif')
   tex.image=canvas;tex.anisotropy=4;tex.needsUpdate=true;ready=true
  }
@@ -1333,11 +1348,13 @@ function signs(o){
 }
 export function japanExhibits(o,data,orders){
  for(let i=0;i<3;i++){o.section(3+i);entry(o,data.hourglasses[i])}
- o.section(3);plant(o)
+ o.section(3);plant(o,orders.words)
  for(let k=0;k<data.plant.length;k++){
   const [x,z,w]=data.plant[k],p=plan(x,z),y=h(p),t=[45,-43.4,-30.8,-28.7][k]*rad
   o.block(step(p,-w/4,0,t),step(p,w/4,0,t),w/2)
   o.box(p,w-.16,w-.16,y+.012,y+.03,0x08090b,22,t)
+  // 写真1539。奥のガラスの左寄りに白い縦書き。どの画面かは順路の番号からの推定。
+  if(k===1){const e=t+Math.PI,f=(x,v)=>at(step(p,x,w/2-.012,e),y+v),l=w/2-.4;orders.words.push([4,[f(l,.44),f(l-.75,.44),f(l-.75,1.04),f(l,1.04)]])}
   for(let i=0;i<4;i++){
    const e=t+i*Math.PI/2,a=step(p,-w/2,w/2,e),b=step(p,w/2,w/2,e)
    o.bar(a,b,.1,y-.05,y+.2,0x232427,22);o.panel(a,b,y+.2,y+1.12,glass,9)

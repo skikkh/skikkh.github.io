@@ -1,12 +1,14 @@
 // W04 館内の文字と図。文言は2025年5月22日・9月の来場写真と設計者写真で読めたものだけ。
 // 読めない本文は字を作らず、確認できた行数と位置を細い灰色の線で残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 const mincho='"Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif',gothic='"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif',roman='"Times New Roman","Hiragino Mincho ProN",serif'
 const ink='#3a3a3c',wine='#a03448',blue='#1f5f9f'
 const text=(g,s,x,y,z,{c=ink,f=mincho,a='left',w,b=''}={})=>{g.font=(b?b+' ':'')+z+'px '+f;g.fillStyle=c;g.textAlign=a;g.textBaseline='middle';g.fillText(s,x,y,w)}
 // 縦書き。長音と括弧は回す。colors は [文字,色]。
 const tate=(g,s,x,y,z,o={})=>{let v=y;for(const ch of s){const c=o.tint?.includes(ch)?blue:o.c||ink;if('ー（）()'.includes(ch)){g.save();g.translate(x,v+z*.5);g.rotate(Math.PI/2);text(g,ch,0,0,z,{...o,c,a:'center'});g.restore()}else text(g,ch,x+('、。'.includes(ch)?z*.6:0),v+z*.5-('、。'.includes(ch)?z*.55:0),z,{...o,c,a:'center'});v+=z*(o.k||1.06)}}
-const rows=(g,x,y,w,n,s=7,c='#8b8b8d')=>{g.fillStyle=c;for(let i=0;i<n;i++)g.fillRect(x,y+i*s,w*(i===n-1?.58:1-.03*((i*7)%3)),Math.max(1,s*.2))}
-const columns=(g,x,y,h,n,s=9,c='#8b8b8d')=>{g.fillStyle=c;for(let i=0;i<n;i++)g.fillRect(x-i*s,y,Math.max(1,s*.2),h*(i===n-1?.6:1-.05*((i*5)%3)))}
+const rows=(g,x,y,w,n,s=7,c='#8b8b8d')=>{g.fillStyle=c/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
+const columns=(g,x,y,h,n,s=9,c='#8b8b8d')=>{g.fillStyle=c/* 読めない行。文字に見せかけないため描かない（未確認） */}
 const line=(g,p,c,w=2)=>{g.strokeStyle=c;g.lineWidth=w;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke()}
 const oval=(g,x,y,r,s=r,c,f)=>{g.beginPath();g.ellipse(x,y,r,s,0,0,Math.PI*2);if(f){g.fillStyle=f;g.fill()}if(c){g.strokeStyle=c;g.stroke()}}
 const arrow=(g,p,c,w=2)=>{line(g,p,c,w);const [a,b]=p.slice(-2),t=Math.atan2(b[1]-a[1],b[0]-a[0]);g.fillStyle=c;g.beginPath();g.moveTo(b[0]+Math.cos(t)*5,b[1]+Math.sin(t)*5);for(const d of [2.5,-2.5])g.lineTo(b[0]+Math.cos(t+d)*6,b[1]+Math.sin(t+d)*6);g.fill()}
@@ -51,7 +53,14 @@ export function prints(p,H,house,outer,mobile){
     ;for(let i=0;i<30;i++){const x=258+i*9.4,y=326+18*Math.sin(i*2.1)+(i%3)*11;tree(g,x,y,i%3?6:8,i%4===0?'#c6d66b':i%4===2?'#3c3c3c':'#f2f2ee')}
     ;text(g,'光合成',388,342,11,{a:'center',c:wine,f:gothic,b:'bold'});text(g,'Photosynthesis',388,354,8,{a:'center',c:wine,f:gothic});oval(g,388,396,24,24,ink,'#fff');text(g,'植物',388,392,10,{a:'center',f:gothic,b:'bold'});text(g,'Plants',388,404,7,{a:'center',f:gothic})})
   // 人工光合成の表題
-  const s0=sheet(230,330,(g)=>{tate(g,'人工光合成',196,16,40,{});['自然の光合成は太陽光を使い、','水と二酸化炭素から炭水化物と酸素を作ります。','その自然の光合成を手本にし、','太陽光を活用して有用な物質を作り出すことが','人工光合成です。'].forEach((s,i)=>tate(g,s,150-i*15,22,8.8,{}));['ループホールディングスでは、','酸化炭素から蟻酸を生成し','て活用する研究を行っており、','現に向けて取り組んでいます。'].forEach((s,i)=>{const x=75-i*15;g.fillStyle='#9a9a9c';g.fillRect(x-1,22,1.6,36);tate(g,s,x,62,8.8,{})});rows(g,18,240,146,7,8)})
+  const s0=sheet(300,330,(g)=>{tate(g,'水素社会実現に向けた取り組み',282,14,16.5,{});tate(g,'人工光合成',236,34,42,{k:1.2})
+    ;for(const [t,y,z] of [['Toward a Hydrogen Society',46,8.6],['Artificial Photosynthesis',60,12.4]])text(g,t,204,y,z,{a:'right',f:roman});[['实现氢社会的举措','人工光合作用'],['實現氫社會的舉措','人工光合作用'],['수소 사회 실현을 향한 노력','인공 광합성']].forEach(([a,b],i)=>{text(g,b,204,75+i*13,i===2?9.4:9.8,{a:'right'});text(g,a,i===2?148:141,75.6+i*13,7.2,{a:'right'})})
+    ;['自然の光合成は太陽光を使い、','水と二酸化炭素から炭水化物と酸素を作ります。','その自然の光合成を手本にし、','太陽光を活用して有用な物質を作り出すことが','人工光合成です。','大阪公立大学と飯田グループホールディングスでは、','太陽光を使い水と二酸化炭素から蟻酸を生成し','水素キャリアとして活用する研究を行っており、','水素社会の実現に向けて取り組んでいます。'].forEach((s,i)=>tate(g,s,198-i*17,116,8.2,{}))})
+  // STEP 2 の右。画面の上の題と、壁に薄く刷られた英文。丸い写真3枚は描いていない。
+  const lab2=sheet(338,260,(g)=>{text(g,'共同研究　実験紹介',122,42,17,{a:'center'});text(g,'About Our Experiments',122,57,9.4,{a:'center',f:roman});['关于我们的实验','關於我們的實驗','우리의 실험 소개'].forEach((s,i)=>text(g,s,122,69+i*10,7.4,{a:'center'}))
+    ;text(g,'Efforts Beyond Precedent',333,66,10.4,{f:roman,c:'#454340',a:'right'});text(g,'Providing Energy',118,214,15,{f:roman,c:'#454340'});text(g,'for Homes',250,233,15,{f:roman,c:'#454340',a:'right'})})
+  // 家の入口の立て札
+  const free=sheet(150,196,(g,w,h)=>{g.fillStyle='#f0f0ee';g.fillRect(0,0,w,h);for(const [t,y] of [['自由観覧',62],['入口',92]])text(g,t,w/2,y,26,{a:'center',c:'#1d1d1f',f:gothic,b:'bold'});text(g,'Feel free enter.',w/2,130,16,{a:'center',c:'#1d1d1f',f:'Arial,sans-serif'});text(g,'飯田グループ',36,166,7,{f:gothic});text(g,'ホールディングス',36,174,7,{f:gothic});text(g,'×',95.5,170,8,{a:'center',f:gothic});text(g,'大阪公立大学',101,170,7,{f:gothic})})
   // 未来の住宅デザイン
   const s4=sheet(330,330,(g)=>{tate(g,'未来の住宅デザイン',292,20,33,{});text(g,'The Future of House Design',258,22,13,{a:'right',f:roman});['未来的住宅设计','未来的住宅設計','미래의 주택 디자인'].forEach((s,i)=>text(g,s,258,40+i*14,9.5,{a:'right'}));['建築家・','大阪公立大学の学生・','インドネシアのバンドン工科大学の学生・','飯田グループの社員が考える','未来の住宅デザインです。'].forEach((s,i)=>tate(g,s,250-i*20,92,10.5,{}));rows(g,150,304,106,4,6)})
   const boards=[0,1,2,3].map(k=>sheet(170,166,(g,w,h)=>{
@@ -76,10 +85,21 @@ export function prints(p,H,house,outer,mobile){
   const s6=sheet(420,190,(g)=>{text(g,'Wellness Smart House',14,16,15,{f:roman,c:'#8c8c8e'});tate(g,'ウエルネス・',404,20,13,{});tate(g,'スマートハウス。',386,20,13,{})
     ;for(const [x,y,w,d,h] of [[120,80,46,40,10],[166,94,40,34,10],[96,116,30,26,10]])iso(g,x,y,w,d,h,'#7c8794','#eef1f3',3);for(let i=0;i<12;i++){const x=22+(i%6)*62,y=52+(i>5?86:0)+((i*13)%17);g.fillStyle='#3b74ad';g.beginPath();g.arc(x+3,y-6,2.2,0,6.283);g.fill();rows(g,x,y,34,3,4,'#7a93ad');iso(g,x+44,y+8,9,8,7,'#7c8794')}rows(g,368,150,40,5,5)})
   // ギネス世界記録と外装の生地
-  const s7=sheet(330,210,(g)=>{text(g,'2つのギネス世界記録®に認定されました',176,14,14,{a:'center',c:'#c2453c'});text(g,'We have achieved 2 GUINNESS WORLD RECORDS® titles',176,30,8.5,{a:'center',c:'#c2453c',f:roman})
-    ;[[116,['The largest roof in the shape of a fan','in Joint Pavilion','Iida Group × Osaka Metropolitan Univ.','which measures 218.4 m²'],'世界最大の扇子形の屋根','記録達成数値：面積218.4㎡'],[218,['The largest building wrapped','in Jacquard fabric','Iida Group × Osaka Metropolitan Univ.','which measures 3,021.75 m²'],'世界最大の西陣織で包まれた建物','記録達成数値：表面積3,021.75㎡']].forEach(([x,t,s,u])=>{g.fillStyle='#141b28';g.fillRect(x,44,92,122);g.strokeStyle='#9a9c9e';g.lineWidth=5;g.strokeRect(x+8,52,76,106);g.fillStyle='#f1efe6';g.fillRect(x+18,64,56,80);oval(g,x+46,76,8,8,'#22365a');text(g,'CERTIFICATE',x+46,90,5.4,{a:'center',f:gothic,b:'bold'});t.concat('and was achieved by','Iida Group Holdings Co., Ltd. (Japan)','at EXPO 2025 Osaka, Kansai, Japan','on 13 April 2025').forEach((l,i)=>text(g,l,x+46,98+i*5,3.3,{a:'center',f:gothic,w:52}));text(g,s,x+46,176,6,{a:'center',f:gothic});text(g,u,x+46,185,4.8,{a:'center',f:gothic});text(g,'記録認定日：2025年4月13日',x+46,193,4.8,{a:'center',f:gothic})})
+  const records=(g)=>{text(g,'2つのギネス世界記録®に認定されました',176,14,14,{a:'center',c:'#c2453c'});text(g,'We have achieved 2 GUINNESS WORLD RECORDS® titles',176,30,8.5,{a:'center',c:'#c2453c',f:roman})
+    ;[[116,['The largest roof in the shape of a fan','in Joint Pavilion','Iida Group × Osaka Metropolitan Univ.','which measures 218.4 m²'],'世界最大の扇子形の屋根','記録達成数値：面積218.4㎡'],[218,['The largest building wrapped','in Jacquard fabric','in Joint Pavilion','Iida Group × Osaka Metropolitan Univ.','which measures 3,027.75 m²'],'世界最大の西陣織で包まれた建物','記録達成数値：表面積3,027.75㎡']].forEach(([x,t,s,u])=>{g.fillStyle='#141b28';g.fillRect(x,44,92,122);g.strokeStyle='#9a9c9e';g.lineWidth=5;g.strokeRect(x+8,52,76,106);g.fillStyle='#f1efe6';g.fillRect(x+18,64,56,80);oval(g,x+46,76,8,8,'#22365a');text(g,'CERTIFICATE',x+46,90,5.4,{a:'center',f:gothic,b:'bold'});t.concat('and was achieved by','Iida Group Holdings Co., Ltd. (Japan)','at EXPO 2025 Osaka, Kansai, Japan','on 13 April 2025').forEach((l,i)=>text(g,l,x+46,98+i*5,3.3,{a:'center',f:gothic,w:52}));text(g,s,x+46,176,6,{a:'center',f:gothic});text(g,u,x+46,185,4.8,{a:'center',f:gothic});text(g,'記録認定日：2025年4月13日',x+46,193,4.8,{a:'center',f:gothic})})
     ;g.fillStyle='#c4282c';g.fillRect(8,46,92,126);for(let i=0;i<15;i++){const x=18+(i*37)%76,y=58+(i*53)%104,r=8+(i%3)*3;for(let k=0;k<5;k++)oval(g,x+r*.6*Math.cos(k*1.257),y+r*.6*Math.sin(k*1.257),r*.5,r*.42,null,['#efb2b4','#f4ece4','#c98a4a','#8f3550'][i%4]);oval(g,x,y,2,2,null,'#d9b45a')}
-    ;['この生地は','パビリオンの外装に使われている西陣織です。','これに特殊な加工を施して使用しています。'].forEach((s,i)=>text(g,s,54,182+i*9,5,{a:'center',f:gothic,w:98}))})
+    ;['この生地は','パビリオンの外装に使われている西陣織です。','これに特殊な加工を施して使用しています。'].forEach((s,i)=>text(g,s,54,182+i*9,5,{a:'center',f:gothic,w:98}))}
+  // 伝統と進化の融合。来場者の写真1枚（2025年）に合わせ、証書の右に題と建設の流れを組む。説明の本文と人物の写真は空ける（未確認）。
+  const fusion=sheet(600,350,(g)=>{g.save();g.translate(4,34);g.scale(.84,.84);records(g);g.restore()
+    ;tate(g,'伝統と進化の融合',562,14,31,{});text(g,'Blending Tradition and Evolution',532,14,10.5,{a:'right',f:roman});['传统和进化的融合','傳統和進化的融合','전통과 진화의 융합'].forEach((s,i)=>text(g,s,532,30+i*13,9,{a:'right'}))
+    ;['サステナブル・メビウス','「いのち」を紡ぎ、「いのち」を織り成し、','「いのち」を育み、「いのち」を夢見る'].forEach((s,i)=>tate(g,s,528-i*17,82,8.4,{}));['Sustainable Mobius','Spinning “Life”, Weaving “Life”,','Raising “Life”, Dreaming “Life”.'].forEach((s,i)=>text(g,s,494,286+i*9,6.6,{f:roman}))
+    ;for(const [s,e,x,y,z] of [['外観デザイン','Exterior Design',462,82,12],['西陣織','Nishijin Textile',470,196,12],['建設過程','Construction Process',300,212,14]]){tate(g,s,x,y,z,{});g.save();g.translate(x-13,y+2);g.rotate(Math.PI/2);text(g,e,0,0,z*.62,{f:roman});g.restore()}
+    ;g.fillStyle='#5b9bd0';g.fillRect(304,76,72,46);oval(g,340,110,30,13,null,'#c4333a');g.fillStyle='#7a7672';g.fillRect(304,118,72,4);g.fillStyle='#3a3230';g.fillRect(384,126,58,50);oval(g,413,150,25,19,null,'#b22a33');oval(g,413,147,9,5,null,'#d9d6d0')
+    ;g.fillStyle='#5c1f24';g.fillRect(310,200,74,54);for(let i=0;i<4;i++){g.fillStyle=['#c0262e','#e8dfd6','#a81f2a','#d9a0a4'][i];g.fillRect(310,206+i*12,74,6)}
+    ;const red='#c2453c';text(g,'設計に込めた想い',340,132,7.4,{a:'center',c:red});text(g,'Design Concept',340,140,5,{a:'center',c:red,f:roman});text(g,'西陣織に取り入れられた最新技術',365,264,5.6,{a:'center',c:red});text(g,'Infusing Innovation into Nishijin Textile Mastery',365,271,3.6,{a:'center',c:red,f:roman})
+    ;line(g,[[34,226],[252,226]],red,1);[['4','完成','Completed',34],['3','張り付け','Covering',106],['2','鉄骨組立','Steel Frame Assembly',178],['1','西陣織制作','Nishijin Textile Production',250]].forEach(([n,s,e,x],i)=>{oval(g,x,226,7,7,null,'#b9232b');text(g,n,x,226.4,9,{a:'center',c:'#fff'});if(i<3){g.fillStyle='#b9232b';g.beginPath();g.moveTo(x+10,226);g.lineTo(x+16,223);g.lineTo(x+16,229);g.fill()}
+      ;text(g,s,x,242,8.4,{a:'center',c:red});text(g,e,x,250,4.8,{a:'center',c:red,f:roman,w:66});g.fillStyle='#3b3b3e';g.fillRect(x-32,256,64,82);g.fillStyle=['#8c98a4','#6fa3d2','#4d7db4','#b9b2ac'][i];g.fillRect(x-32,256,64,48)
+      ;if(i===0){oval(g,x,280,26,18,null,'#b22a33');oval(g,x,277,10,5,null,'#d9d6d0')}if(i===1){g.fillStyle='#c4333a';g.beginPath();g.moveTo(x-30,300);g.quadraticCurveTo(x-14,262,x+8,272);g.lineTo(x+4,302);g.fill()}if(i===1||i===2)for(let k=0;k<7;k++)line(g,[[x-28+k*9,303],[x-22+k*8,274+Math.abs(k-3)*4]],'#3a3d42',1);if(i===3){g.fillStyle='#c0262e';g.fillRect(x-32,288,64,16);oval(g,x-14,276,9,11,null,'#e9e6e0')}})})
   // 家の看板、階の表示、注意
   const sign=sheet(620,64,(g,w,h)=>{g.shadowColor='#ffffff';for(const [b,c] of [[22,'#dfe9ff'],[10,'#ffffff']]){g.shadowBlur=b;text(g,'WELLNESS SMART HOUSE',w/2,h/2,41,{a:'center',c,f:'Arial,sans-serif',b:'bold',w:590})}g.shadowBlur=0;text(g,'WELLNESS SMART HOUSE',w/2,h/2,40,{a:'center',c:'#747679',f:'Arial,sans-serif',b:'bold',w:584})})
   const floor=n=>sheet(84,56,(g)=>text(g,n,42,30,44,{a:'center',f:'Arial,sans-serif',c:'#4c4a48'}))
@@ -110,22 +130,22 @@ export function prints(p,H,house,outer,mobile){
   const door=sheet(70,116,(g,w)=>{text(g,'STAFF ONLY',w/2,18,8,{a:'center',f:gothic});})
 
   // 掲出。外壁の番号は outer の並び。館内から見た左を起点に置く。
-  wall(s0,18,.3,1.55,.85,3.05);wall(s1,17,.05,2.35,1.0,2.95)
-  {const l=L(16);wall(s2,16,l-6.6,3.5,.85,3.05);wall(s7,3,.3,2.2,1.05,2.45)}
+  wall(s0,18,.9,2.0,.85,3.05);wall(s1,17,.05,2.35,1.0,2.95)
+  {const l=L(16);wall(s2,16,l-6.6,3.5,.85,3.05);wall(lab2,16,.12,2.6,1.0,3.0);wall(fusion,3,.3,3.0,.6,2.35)}
   wall(s3,15,2.1,5.4,.45,3.4)
   wall(s4,14,.35,2.5,.6,3.1);boards.forEach((r,i)=>wall(r,14,3.0+(3-i)*1.2,1.06,1.25,2.28))
   wall(s5,13,.3,4.7,.55,3.4);wall(s6,11,.6,4.9,.8,2.9)
   hang(sign,house(3.75,-.1),house(8.15,-.1),2.52,2.97,.02,1.25)
   hang(f1,[-14.81,-3.93],[-14.81,-4.26],2.2,2.42,0);hang(f2,[-14.81,-3.93],[-14.81,-4.26],6.33,6.55,0)
   wall(door,18,3.15,.75,.95,1.95)
-  return {s1b,up,myaku,talk,food,drink,share,cakes,goods,poster,cards,rule}
+  return {s1b,free,up,myaku,talk,food,drink,share,cakes,goods,poster,cards,rule}
 }
 
 // LEDの画面。会期映像の構図を図形で描き直した静止画で、映像や音は収めない。
 export function films(mobile){
   const c=document.createElement('canvas'),W=mobile?1024:2048
   c.width=c.height=W
-  const g=c.getContext('2d');g.scale(W/2048,W/2048)
+  const g=pen(c.getContext('2d'),letters);g.scale(W/2048,W/2048)
   // 上段　街の全景 2048×576。2階からの設計者写真に写る場面。
   let q=g.createLinearGradient(0,0,0,200);q.addColorStop(0,'#1c5f9c');q.addColorStop(1,'#8fc0dc');g.fillStyle=q;g.fillRect(0,0,2048,200)
   g.fillStyle='#1f3f4c';g.beginPath();g.moveTo(0,190);for(let i=0;i<=64;i++)g.lineTo(i*32,150-34*Math.abs(Math.sin(i*.37))-26*Math.abs(Math.sin(i*.93+1)));g.lineTo(2048,230);g.lineTo(0,230);g.fill()

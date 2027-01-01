@@ -184,7 +184,7 @@ void main(){
 }`.replace('TOPLINE','6.5').replace('GLOBE',[globe[0],line(globe[1],rampA)+.82+1.13,globe[1]].map(v=>v.toFixed(4)).join())
 export function installHall({meshes,light,renderer,mobile}){
  const sheet=printSheet(4096,mobile?.5:1)
- const print=new T.CanvasTexture(sheet.canvas)
+ const print=new T.CanvasTexture(sheet.canvas);print.premultiplyAlpha=true // 式が不透明度で割るので、掛けて渡す
  print.anisotropy=Math.min(mobile?4:8,renderer?.capabilities?.getMaxAnisotropy?.()||4)
  print.generateMipmaps=true;print.minFilter=T.LinearMipmapLinearFilter
  // 固定の印刷面。GPUへ転送した後のCPU側画素は残さない。

@@ -1,5 +1,7 @@
 // S15 オマーン館。会期中の写真で読めた文字と、刻線ガラスの図柄を描き起こす。
 // 読めなかった言葉は作らない。未収録の箇所は 調査/返却/親への報告.md に残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 export const board=2048
 // [x, y, 幅, 高さ]
 export const print={
@@ -19,7 +21,7 @@ const arabic='"Geeza Pro","Noto Naskh Arabic","Segoe UI",Arial,sans-serif'
 export function lettering(scale=1){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=board*scale
- const c=canvas.getContext('2d')
+ const c=pen(canvas.getContext('2d'),letters)
  c.scale(scale,scale)
  c.fillStyle='#fff'
  function text(t,x,y,w,size,align='left',font=sans,weight='600'){
@@ -72,7 +74,7 @@ function shopSigns(c,text){
  const curve=(w,p,col=gold)=>{c.beginPath();p.forEach((a,i)=>a.length===4?c.quadraticCurveTo(...a):i?c.lineTo(...a):c.moveTo(...a));c.lineWidth=w;c.strokeStyle=col;c.stroke()}
  const disc=(fill,x,y,a,b=a,r=0)=>{c.beginPath();c.ellipse(x,y,a,b,r,0,7);c.fillStyle=fill;c.fill()}
  // 館の印。左は弧で欠けた三角、右は四角。
- const mark=(x,y,s,fill)=>{shape(fill,[[x,y+s],[x+s*.86,y+s*.86,x+s*.9,y],[x+s,y],[x+s,y+s]]);shape(fill,[[x+s*1.13,y],[x+s*2.05,y],[x+s*2.05,y+s],[x+s*1.13,y+s]])}
+ const mark=(x,y,s,fill)=>{c.inkShapes=1;shape(fill,[[x,y+s],[x+s*.86,y+s*.86,x+s*.9,y],[x+s,y],[x+s,y+s]]);shape(fill,[[x+s*1.13,y],[x+s*2.05,y],[x+s*2.05,y+s],[x+s*1.13,y+s]]);c.inkShapes=0}
  // 玄関の奥の壁。売店は右揃え、喫茶は左揃えで、下線の外側の端が弧を描いて立つ。
  c.fillStyle='#fff'
  text('المتجر',1272,572,170,66,'right',arabic,'700')
@@ -163,7 +165,7 @@ export const etch={columns:14,width:3584,height:910,split:432}
 export function etching(scale=1){
  const canvas=document.createElement('canvas')
  canvas.width=etch.width*scale;canvas.height=etch.height*scale
- const c=canvas.getContext('2d')
+ const c=pen(canvas.getContext('2d'),letters)
  c.scale(scale,scale)
  c.fillStyle='#000';c.fillRect(0,0,etch.width,etch.height)
  c.lineCap='round';c.lineJoin='round'

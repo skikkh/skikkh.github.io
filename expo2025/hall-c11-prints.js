@@ -1,5 +1,7 @@
 // C11 館内の文字と図柄。会期の来場写真で読めた文言だけを描き直す。写真の画素は使わない。
 // 判読できない説明文は、確認できた行数・行長・濃淡を線で残す。文言は補わない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 
 const heavy='"Arial Rounded MT Bold","Hiragino Maru Gothic ProN","Arial Black","Noto Sans JP",sans-serif'
@@ -24,7 +26,7 @@ export function prints(mobile){
  if(typeof document==='undefined')return null
  const canvas=document.createElement('canvas'),size=mobile?1024:2048
  canvas.width=canvas.height=size
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),letters)
  g.scale(size/2048,size/2048)
  for(const [k,[x,y,w,h]] of Object.entries(place)){
   g.save();g.beginPath();g.rect(x,y,w,h);g.clip();g.translate(x,y)
@@ -90,11 +92,7 @@ function plate(g,w,h,ground,ink,second){
  g.fillStyle=second;for(let i=0;i<8;i++){g.save();g.translate(c,c);g.rotate(i*Math.PI/4);g.beginPath();g.ellipse(0,-17,7,17,0,0,7);g.fill();g.restore()}
  g.fillStyle=ink;g.beginPath();g.arc(c,c,9,0,7);g.fill()
 }
-function rows(g,x,y,w,h,list,c='#7c7f91'){
- // 判読できない文章。実物の行頭・行末と段の間だけを示す。
- g.fillStyle=c;const p=h/list.length
- list.forEach((k,i)=>{if(k)for(let a=0;a<w*k-6;a+=13+((i*7+a)%9))g.fillRect(x+(w-w*k)*.5*(k<.7)+a,y+i*p,8+((a+i*3)%5),Math.max(1.6,p*.30))})
-}
+function rows(g,x,y,w,h,list,c='#7c7f91'){g.fillStyle=c/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
 const draw={
  white(g,w,h){fill(g,'#fff',0,0,w,h)},
  logo(g,w,h){logo(g,w,h)},

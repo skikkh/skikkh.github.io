@@ -1,5 +1,7 @@
 // L05 未来の都市の部材。館内座標 [u,y,v] で形を積み、最後に会場座標へ移す。
 // 灯具と画面の明るさは平面の分布図に一度だけ配り、全ての面が法線の向きに沿ってそこから受け取る。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {attachDetail} from './detail-assets.js'
@@ -480,7 +482,7 @@ export function sheet(width,limit,renderer,mobile){
   const {top,spot}=pack(list,width),order=list;for(const c of list)[c.x,c.y]=spot.get(c)
   if(top-4>limit)throw Error('L05 台紙に入りきりません '+top+' / '+limit)
   const height=Math.ceil(top/8)*8,canvas=document.createElement('canvas');canvas.width=width*q;canvas.height=height*q
-  const x=canvas.getContext('2d'),rect={};for(const {name,x:a,y:b,w,h} of order)rect[name]=[(a+.7)/width,1-(b+h-.7)/height,(a+w-.7)/width,1-(b+.7)/height]
+  const x=pen(canvas.getContext('2d'),letters),rect={};for(const {name,x:a,y:b,w,h} of order)rect[name]=[(a+.7)/width,1-(b+h-.7)/height,(a+w-.7)/width,1-(b+.7)/height]
   const texture=new T.CanvasTexture(canvas);texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter
   texture.anisotropy=Math.min(mobile?4:8,renderer?.capabilities?.getMaxAnisotropy?.()||1)
   let next=0

@@ -158,6 +158,8 @@ function smartHouse(b,g,p,film,scr,P){
   const box=(s,t,l,h,w,d,col,k=0,a=0,f=63)=>b.box(...W(s,t),l,h,w,d,col,k,a,e,f)
   const front=(s,u,l,h,o=0)=>{const c=[s,...(s<L/2&&u>L/2?[L/2]:[]),u];for(let i=1;i<c.length;i++){const f=v=>typeof h==='number'?h:h(v);for(const t of [o,o+.16]){const A=W(c[i-1],t),B=W(c[i],t);b.quad([A[0],l,A[1]],[B[0],l,B[1]],[B[0],f(c[i]),B[1]],[A[0],f(c[i-1]),A[1]],clad,K.wall,0)}
     const A=W(c[i-1],o),B=W(c[i],o),C=W(c[i],o+.16),D=W(c[i-1],o+.16);b.quad([A[0],f(c[i-1]),A[1]],[B[0],f(c[i]),B[1]],[C[0],f(c[i]),C[1]],[D[0],f(c[i-1]),D[1]],0x8f8375);b.quad([A[0],l,A[1]],[B[0],l,B[1]],[C[0],l,C[1]],[D[0],l,D[1]],0xd9cfc0)}}
+  // 入口の手前の立て札。位置は来場写真1枚からの推定。
+  box(2.2,-1.28,.74,1.42,.54,.03,0x17181a,0,.08);for(const u of [2.0,2.4])box(u,-1.265,0,.76,.03,.03,0x17181a,0,.08);box(2.2,-1.2,0,.02,.5,.34,0x17181a,0,.08);p.hang(P.free,W(1.955,-1.3),W(2.445,-1.3),.765,1.4,.006)
   // 切妻の正面。窓3か所と入口、館名は白い光を背負う切文字。
   const holes=[[.65,2.55,.72,2.12],[3.45,4.85,0,2.2],[5.3,8,.62,2.2],[8.95,11.2,.62,2.12]]
   let at=0;for(const [s,u,l,h] of holes){front(at,s,0,top);if(l)front(s,u,0,l);front(s,u,h,top);at=u
@@ -233,6 +235,8 @@ function exhibits(b,g,p,film,scr,P){
   const pipe=pts=>{for(let i=1;i<pts.length;i++){const [a,h]=pts[i-1],[c,k]=pts[i];b.box(...Q(base+(a+c)/2,.13),Math.min(h,k)-.022,Math.max(h,k)+.022,Math.abs(a-c)+.044,.05,0x2fb7e6,K.glow,1.15,ang)}}
   cell(.34,2.08,.42,.70,0x2f8a8c);cell(1.36,2.08,.42,.70,0x3a55b8);cell(.86,2.10,.36,.40,0x6a5fc4);cell(.86,2.10,.15,.15,0x86a8ff,1.3);cell(.46,1.30,.50,.42,0x4a3b86);cell(1.18,1.30,.50,.42,0x2c5da0);cell(.70,.72,.72,.36,0x8b98a0,.5)
   pipe([[.80,2.58],[.80,2.32]]);pipe([[.92,2.58],[.92,2.32]]);pipe([[.55,2.08],[.68,2.08]]);pipe([[1.04,2.12],[1.15,2.12]]);pipe([[.86,1.9],[.86,1.76],[.66,1.76],[.66,1.52]]);pipe([[.71,1.30],[.93,1.30]]);pipe([[.12,1.74],[.12,1.02],[.62,1.02],[.62,.90]]);pipe([[1.0,1.08],[1.0,.9]]);pipe([[1.36,1.08],[1.36,.58],[1.66,.58]]);pipe([[.04,.80],[.34,.80]]);pipe([[.04,.62],[.34,.62]])
+  // STEP 2 の右の画面。映像は収めず、消えた黒い面にする。
+  b.box(...Q(len-1.78,.05),1.477,2.215,1.3,.07,0x0c0d0f,0,.04,ang)
   const label=(s,u,h,w,z=.05)=>{const r=p.sheet(26*s.length+16,34,(c,W,H)=>{c.font='24px Arial,sans-serif';c.fillStyle='#f2f7fa';c.textAlign='center';c.textBaseline='middle';c.fillText(s,W/2,H/2,W-6)});p.hang(r,Q(base+u-w/2,.165),Q(base+u+w/2,.165),h-z,h+z,.0,1.1)}
   label('CO₂',.34,2.05,.24);label('H₂O',1.36,2.05,.24);label('H₂CO₂',.46,1.36,.3);label('H₂',1.18,1.36,.2);label('CO₂・H₂O',1.18,1.22,.3,.035);label('Formic Acid Production Cell',.86,2.26,.34,.022);label('Hydrogen Power Generation Unit',.70,.82,.6,.03);label('Electricity',.16,.86,.26,.028);label('Heat',.12,.68,.16,.028);label('Fuel',1.42,.66,.16,.028)
 }

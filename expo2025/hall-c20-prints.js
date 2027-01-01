@@ -1,5 +1,7 @@
 // C20　壁面・見出し・画面の版下。会期中の公式360度映像と来場者写真で読めた文だけを組む。
 // 読めない小字は行の位置と長さだけを細線で残し、文言は作らない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 // 見出し・白壁・布に共通する織柄。「クレイの感触」の見出しから起こした鏡映の一要素（52×52）。
 const weave='AeAP/B8PgDwA/4Dx8AfAH/gH/gDwAD8AP8AeBgPgAfgDwHA4HB8AeAeAA8PhjwP8AHx8HOA/4A+HgewL/wH58B+B//g//gHwH+fD/8EeBfw+A/gZwP+B8D8B2AfwDwfgHgB+AHgAAeAHwYPAAhwQfDweADGDA8Hg8AOQeB4PB4A+D8Dx8PgDwf4H/h8COD7wP8PgMwfPgfh8A7D8PA8PgDwf4+Bh8AOD7z4APgY4fHfAB8BjD4P4APgH4fAfAR8AfD4B4BvgB4PgDAH8DHB+MACfgOYH/wAP8A/Af/AA/gD4B/4Ab8APACfBJ/gA4EB4Pn8MDBwPB+fgwAHA4PB8HEA8BB8Dh9wHwAPIAH/AAAB4gA/8AAAPAAH/wAAB4PA8/AAA/B4Hj4A//4PA8PgB//h8Hh8AD/4fA8HgAD/h8HwMAAP8Dg/gA+A/AAH/AH4H4AA='
@@ -42,7 +44,7 @@ const rnd=s=>()=>{s=(Math.imul(s,1664525)+1013904223)|0;return (s>>>0)/429496729
 export function prints(scale){
  const cv=document.createElement('canvas')
  cv.width=W*scale;cv.height=H*scale
- const g=cv.getContext('2d')
+ const g=pen(cv.getContext('2d'),letters)
  g.scale(scale,scale)
  const tile=document.createElement('canvas')
  tile.width=tile.height=N*2
@@ -81,11 +83,7 @@ export function prints(scale){
   g.fillText(s,0,0);g.restore()
  }
  // 判読できない小字。行の長さと濃度だけを残す。
- const lines=(x,y,w,n,step,k,align=0,a=.55)=>{
-  g.save();g.globalAlpha=a
-  for(let i=0;i<n;i++){const l=w*(i===n-1&&n>1?.62:.94+.06*Math.sin(i*7.3));box(x-(align?l/2:0),y+i*step,l,Math.max(1.4,step*.3),k)}
-  g.restore()
- }
+ const lines=(x,y,w,n,step,k,align=0,a=.55)=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  const tone=(w,h,list,dir=0)=>{const v=dir?g.createLinearGradient(0,0,w,h):g.createLinearGradient(0,0,0,h);list.forEach((k,i)=>v.addColorStop(i/(list.length-1),k));g.fillStyle=v;g.fillRect(0,0,w,h)}
  const glow=(x,y,r,k,a=1)=>{g.save();g.globalAlpha=a;const v=g.createRadialGradient(x,y,0,x,y,r);v.addColorStop(0,k);v.addColorStop(1,k+'00');g.fillStyle=v;g.fillRect(x-r,y-r,2*r,2*r);g.restore()}
 
@@ -186,8 +184,8 @@ export function prints(scale){
   tone(w,h,['#b9b3ad','#938c87','#5a5553']);glow(270,80,150,'#ece5dd',.6)
   g.fillStyle='#d9d3cc';g.beginPath();g.moveTo(40,150);g.quadraticCurveTo(96,102,132,128);g.lineTo(146,176);g.lineTo(100,214);g.lineTo(34,220);g.fill();g.beginPath();g.moveTo(0,250);g.quadraticCurveTo(96,190,160,220);g.lineTo(168,300);g.lineTo(0,330);g.fill()
   for(let i=0;i<5;i++)box(120+i*20,300+i*20,250,9,i%2?'#3a3838':'#777170')
-  text('AT A 14% CAGR',104,48,13,'#3d3936','center',62);lines(104,57,112,1,5,'#3d3936',1);text('14%のCAGR',104,74,11,'#3d3936','center',50);lines(104,83,84,1,5,'#3d3936',1)
-  text('600000 PEOPLE',268,46,13,'#3d3936','center',66);lines(268,55,100,1,5,'#3d3936',1);text('600,000人',268,72,11,'#3d3936','center',44);lines(268,81,74,1,5,'#3d3936',1)
+  text('AT A 14% CAGR',104,48,13,'#3d3936','center',62);text('MANUFACTURING SECTOR IN BANGLADESH GROWING RAPIDLY',104,58,6.6,'#3d3936','center',122);text('14%のCAGR',104,74,11,'#3d3936','center',50);text('バングラデシュの製造業部門が急成長中',104,84,5.4,'#3d3936','center',86)
+  text('600000 PEOPLE',268,46,13,'#3d3936','center',66);text('EMPLOYED BY 40000 LE COMPANIES',268,56,6.6,'#3d3936','center',71);text('600,000人',268,72,11,'#3d3936','center',44);text('主要企業40,000社により雇用',268,82,5.4,'#3d3936','center',64)
  })
  put('craft',(w,h)=>{
   tone(w,h,['#4a4544','#5f5653','#92765f','#a07f66'],1);glow(150,250,190,'#1f1c1d',.8);glow(420,300,120,'#d59a7a',.9);glow(690,90,170,'#1e1b1c',.7)
@@ -209,8 +207,8 @@ export function prints(scale){
   text('THREADING TOGETHER',150,52,8);text('EVERY-WEAR',150,63,14,'#fff','center',56);text('HERE IN BANGLADESH',150,74,7);text('あらゆるウェア',150,88,10);text('をバングラデシュ国内で縫製',150,98,6.6)
   text('233',430,86,66,'#5d9b36','center',110)
   box(492,56,120,62,'#5d9b36')
-  ;["UNITED STATES GREEN BUILDING COUNCIL’S",'(USGBC) LEADERSHIP IN ENERGY AND','ENVIRONMENTAL DESIGN (LEED) CERTIFIED GREEN','READYMADE GARMENT (RMG) FACTORIES'].forEach((s,i)=>text(s,498,65+i*11,7.2,'#fff','left'))
-  text('233米国グリーン ビルディング評議会(USGBC)の',498,106,4.7,'#fff','left');text('LEED認証を受けた環境配慮型縫製(RMG)工場',498,113,4.7,'#fff','left')
+  ;["UNITED STATES GREEN BUILDING COUNCIL’S",'(USGBC) LEADERSHIP IN ENERGY AND','ENVIRONMENTAL DESIGN (LEED) CERTIFIED GREEN','READYMADE GARMENT (RMG) FACTORIES'].forEach((s,i)=>text(s,502,65+i*10.4,7.2,'#fff','left',[76,66,87,71][i]))
+  text('233米国グリーン ビルディング評議会(USGBC)の',502,106,4.7,'#fff','left',81);text('LEED認証を受けた環境配慮型既製服(RMG)工場',502,113,4.7,'#fff','left',80)
   oval(644,88,38,38,'#f1f3ea');oval(644,88,36,36,'#5d9b36');oval(644,88,26,26,'#f1f3ea')
   g.fillStyle='#5d9b36';for(const a of [-.9,-.45,0,.45,.9]){g.save();g.translate(644,100);g.rotate(a);g.beginPath();g.ellipse(0,-14,4.6,11,0,0,7);g.fill();g.restore()}
   box(616,98,56,10,'#5d9b36');text('LEED CERTIFIED',644,103,7,'#fff','center',50)
@@ -293,8 +291,8 @@ export function prints(scale){
  put('excel',(w,h)=>{
   tone(w,h,['#7e7d80','#8c8a8d','#a3938a','#b08767','#6b5a52'])
   g.fillStyle='#c9c4c0';g.beginPath();g.ellipse(292,90,54,46,0,0,7);g.fill();box(226,96,132,10,'#a9a4a1');oval(300,140,38,46,'#a88f82');oval(258,176,30,40,'#6b4d40');poly([[236,176],[280,168],[276,206],[244,210]],'#f0efec');g.fillStyle='#d59a78';g.beginPath();g.roundRect(236,220,124,250,40);g.fill()
-  // 映像では数値と見出しを読み切れない。行の位置と長さだけを残す
-  for(const [y,p,q]of [[38,46,34],[68,48,38],[98,56,44]]){box(42,y-4,p,7,'#f1f0ee');lines(42,y+7,p*1.02,y>90?1:2,6,'#eee');box(108,y-(y===68?0:4),q,7,'#f1f0ee');lines(108,y+(y===68?-8:7),y===68?66:26,1,6,'#eee')}
+  // 映像では数値と見出しを読み切れない。読めない字は描かない（未確認。読めたら字を入れる）。
+  for(const [y,p,q]of [[38,46,34],[68,48,38],[98,56,44]]){lines(42,y+7,p*1.02,y>90?1:2,6,'#eee');lines(108,y+(y===68?-8:7),y===68?66:26,1,6,'#eee')}
  })
  put('hub',(w,h)=>{
   tone(w,h,['#262528','#3b393c','#59565a','#a5a4a6']);for(let i=0;i<70;i++){g.globalAlpha=.35;line([[150+r()*200,170+r()*30],[150+r()*200,300+r()*60]],'#c9c9cc',1.4)}g.globalAlpha=1
@@ -321,15 +319,15 @@ export function prints(scale){
  }
  put('youth',(w,h)=>{
   brick(w,h);text('REFLECTION OF YOUTH SPIRIT',470,40,29,'#1c6a4e','center',330);text('若者による不屈の精神',470,68,18,'#1c6a4e','center',170)
-  wallArt([[60,92,150,100,'#e4d9d2',["IT'S BETTER",'TO STAND AND FIGHT'],'#2b2829'],[218,92,72,100,'#d3b524',['FREEDOM','OF','SPEECH'],'#1e1c1c'],[298,92,84,100,'#cfc4cd',['GEN-Z','ROCKS','EVERYONE','SHOCKS'],'#cf2d3e'],[390,92,110,100,'#ddd5dc',['DREAM','BANGLADESH','OUR COUNTRY','OUR PRIDE'],'#a32a2e'],[508,92,120,100,'#1e1d20',['IDEAS','ARE','BULLETPROOF']],[636,92,100,100,'#c9d4df',['FREEDOM'],'#cf2d3e'],
+  wallArt([[60,92,150,100,'#e4d9d2',["IT'S BETTER",'TO STAND AND','FIGHT.','IF YOU RUN,','YOU WILL','ONLY DIE TIRED'],'#2b2829'],[218,92,72,100,'#d3b524',['FREEDOM','OF','SPEECH'],'#1e1c1c'],[298,92,84,100,'#cfc4cd',['GEN-Z','ROCKS','EVERYONE','SHOCKS'],'#cf2d3e'],[390,92,110,100,'#ddd5dc',['DREAM','BANGLADESH','OUR COUNTRY','OUR PRIDE'],'#a32a2e'],[508,92,120,100,'#1e1d20',['IDEAS','ARE','BULLETPROOF']],[636,92,100,100,'#c9d4df',['FREEDOM'],'#cf2d3e'],
    [60,204,72,92,'#d2b53c',[]],[140,204,86,92,'#cfc7c3',[]],[234,204,56,92,'#c9402e',[]],[298,204,84,92,'#cc2a30',['RAGE','AGAINST','THE','MACHINE'],'#1c1a1b'],[390,204,110,92,'#c8202a',['WAKE UP','TO REALITY']],[508,204,120,54,'#d8d2d4',['REBIRTH','36 JULY'],'#2a2728'],[636,204,100,92,'#cdc3bd',[]],
-   [60,308,80,96,'#d9d4d4',[],'#222'],[148,308,72,44,'#222022',['REBIRTH','36 JULY']],[148,360,72,44,'#c32630',['TO EXIST','IS TO RESIST']],[228,308,154,96,'#d6d0cf',[]],[390,308,110,96,'#cfccd2',['WHOEVER','IS IN POWER','POLICE MUST','SERVE THE PUBLIC'],'#2a2728'],[508,266,120,138,'#3d617e',[]],[636,308,100,96,'#c6373c',[]]])
+   [60,308,80,96,'#d9d4d4',[],'#222'],[148,308,72,44,'#222022',['REBIRTH','36th July','VICTORY OF TALENT']],[148,360,72,44,'#c32630',['TO EXIST','IS TO RESIST']],[228,308,154,96,'#d6d0cf',[]],[390,308,110,96,'#cfccd2',['WHOEVER','IS IN POWER','POLICE MUST','SERVE THE PUBLIC'],'#2a2728'],[508,266,120,138,'#3d617e',[]],[636,308,100,96,'#c6373c',[]]])
  })
  put('redefine',(w,h)=>{
   brick(w,h);text('REDEFINE NEW BANGLADESH',345,40,29,'#1c6a4e','center',310);text('新生バングラデシュの再定義',345,68,18,'#1c6a4e','center',196)
-  wallArt([[28,92,116,92,'#b4333c',[]],[152,92,54,92,'#8f3a35',[]],[214,92,82,92,'#ddd8d3',[]],[304,92,150,92,'#2561a8',['HERE','WE BORN','AGAIN'],'#e8c33a'],[462,92,200,92,'#cfc9cd',['For Your','Tomorrow','We Sacrifice','Our Today'],'#2e7a52'],
-   [28,196,54,74,'#d9d3cc',[]],[90,196,60,56,'#2b2624',[]],[158,196,50,74,'#b7252d',[]],[216,196,80,74,'#d8d3d1',['It is Time to','REFORM','Bangladesh'],'#b8262f'],[304,196,150,86,'#cf2831',['PEACE','IS','PRECIOUS']],[462,196,200,76,'#d9d32e',[]],
-   [28,282,54,74,'#c6302f',[]],[90,262,60,44,'#cfd4d2',[]],[90,314,60,42,'#3f7f96',[]],[158,282,138,82,'#cbc7d3',['EQUALITY','HURTS NO ONE'],'#3a4660'],[304,292,150,92,'#c8c5c8',[]],[462,282,200,126,'#9fa5ae',[]]])
+  wallArt([[28,92,116,92,'#b4333c',[]],[152,92,54,92,'#8f3a35',[]],[214,92,82,92,'#ddd8d3',[]],[304,92,150,92,'#2561a8',['HERE','WE BORN','AGAIN'],'#e8c33a'],[462,92,200,92,'#cfc9cd',['For Your','Tomorrow','We Sacrificed','Our Today'],'#2e7a52'],
+   [28,196,54,74,'#d9d3cc',[]],[90,196,60,56,'#2b2624',[]],[158,196,50,74,'#b7252d',['শোক','নয়,','দ্রোহ']],[216,196,80,74,'#d8d3d1',['It is Time to','REFORM','Bangladesh'],'#b8262f'],[304,196,150,86,'#cf2831',['PEACE','IS','PRECIOUS']],[462,196,200,76,'#d9d32e',[]],
+   [28,282,54,74,'#c6302f',[]],[90,262,60,44,'#cfd4d2',[]],[90,314,60,42,'#3f7f96',[]],[158,282,138,82,'#cbc7d3',['EQUALITY','HURTS NO ONE'],'#3a4660'],[304,292,150,92,'#c8c5c8',['','','ENOUGH'],'#b8262f'],[462,282,200,126,'#9fa5ae',[]]])
   text('REDEFINE NEW BANGLADESH',592,440,8,'#2a5a47','center');lines(552,450,86,6,6,'#555')
  })
  put('advance',(w,h)=>{
@@ -385,7 +383,7 @@ export function prints(scale){
  tv(8,(w,h)=>{tone(w,h,['#18345e','#244b83','#13294c']);for(const [x,y,s]of [[86,70,38],[190,110,44],[250,48,30]]){oval(x,y,s,s,'#b03655');oval(x,y,s*.72,s*.72,'#23549b');oval(x,y,s*.4,s*.4,'#d9576f')}})
  tv(9,(w,h)=>{tone(w,h,['#0d141f','#3c5f86','#122238']);g.save();g.rotate(-.12);box(-20,86,350,26,'#e9ecd2');box(-20,138,350,24,'#5da4de');g.restore();for(let i=0;i<20;i++)line([[i*18,0],[i*18-20,60]],'#0a0f18',8)})
  tv(10,(w,h)=>{tone(w,h,['#2a6ea9','#2f86c8','#1b4c7d']);for(let i=0;i<6;i++)box(120+i*32,0,12,100,'#8fc6ec');oval(74,52,20,24,'#c5dff0');box(48,76,54,98,'#223a5e');oval(74,56,11,14,'#80604f')})
- tv(11,(w,h)=>{tone(w,h,['#2f7fae','#3a93c4','#7cb8d8']);oval(110,50,18,22,'#4d372c');box(82,74,58,100,'#3f79a8');for(let i=0;i<4;i++)box(190,70+i*22,100,4,'#c9e4f2')})
+ tv(11,(w,h)=>{tone(w,h,['#2f7fae','#3a93c4','#7cb8d8']);oval(110,50,18,22,'#4d372c');box(82,74,58,100,'#3f79a8');/* 読めない行。文字に見せかけないため描かない（未確認） */})
  // 触れて選ぶ案内画面
  put('kiosk0',(w,h)=>{tone(w,h,['#9cd3f2','#86c4ec','#7abce8']);const food=['#a9502c','#6d8f34','#d08c3a','#4a7f58','#caa06a','#8c3a34','#d9c496','#476e92'];for(let i=0;i<150;i++){const t=i/150,x=96+150*t+52*Math.sin(t*9)*(.4+t),y=54+330*t;oval(x+(r()-.5)*(60+80*Math.sin(t*3.1)),y+(r()-.5)*42,12+r()*9,9+r()*7,food[i%8],r()*3)}
   text('Bangladesh',404,92,38,'#7a2a6d','center',116,2);box(414,38,72,14,'#1b7a5a');for(let i=0;i<7;i++){box(346+(i>1?22:0),132+i*37+(i>1?22:0),158,26,'#1b7a5a');lines(364+(i>1?22:0),143+i*37+(i>1?22:0),62,1,9,'#d6ece2',0,.9)}lines(150,60,70,2,9,'#334',0,.7)})

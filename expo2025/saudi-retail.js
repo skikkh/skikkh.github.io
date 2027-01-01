@@ -1,5 +1,7 @@
 // C14 店舗。FP949294/295と3-31-0を館と同じ局所座標で重ねる。
 // u は前庭から奥、v は平面図の下。寸法はm。配置の根拠と残差は調査/統合.md。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {fixedPrint} from './static-memory.js'
@@ -139,7 +141,7 @@ function walking(galleryLevel){
 function signs(){
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=1024
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),letters)
  g.textAlign='center';g.textBaseline='middle'
  const labels=[
   ['出口','EXIT','サウジスーク','SAUDI SOUK'],['サウジスーク','SAUDI SOUK'],
@@ -155,7 +157,7 @@ function signs(){
    // 実写で文言を読めない部分は細かな印字濃淡だけを残す。
    g.fillStyle='#efd9c8'
    for(const [k,width] of [[51,112],[74,168],[90,126],[107,76],[169,145],[184,97],...(i===6?[]:[[218,47]])])
-    for(let j=0;j<width;j+=4)g.fillRect(x+128-width/2+j,y+k,2+(j%3),3+(j%5))
+    {/* 読めない行。文字に見せかけないため描かない（未確認） */}
   }
   if(i===1){
    // 17、640秒。画面左の女性と男性を縦線で分け、その右に上向き矢印。
@@ -240,7 +242,7 @@ function signs(){
    g.fillRect(984+j*3,y+16+j*2,27-j*3,1)
   }
   if(!i){g.font='7px sans-serif';g.fillText('TOTE BAG',902,y+33,66)}
-  else for(let j=0;j<8;j++)g.fillRect(902+j*4,y+31,3,3)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   g.font='bold 16px sans-serif';g.fillText(price,902,y+49)
  }
  const t=new T.CanvasTexture(canvas)
@@ -938,7 +940,7 @@ const cupAt=([x,z,t=0,u=-.192,v=.118])=>[x+u*Math.cos(t)-v*Math.sin(t),z+u*Math.
 function fabrics(){
  const canvas=document.createElement('canvas')
  canvas.width=canvas.height=innerWidth<760?1024:1536
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),letters)
  g.scale(canvas.width/1024,canvas.height/1024)
  let seed=158037
  const rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296)

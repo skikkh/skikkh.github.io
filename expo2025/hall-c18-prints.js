@@ -1,10 +1,13 @@
 // C18 の文字と線画。壁と台の実文は ATELIER BRÜCKNER / TMS の竣工写真と来場者写真から読めた文だけを組む。
 // 円筒と壁の裂け目は、上映の題材（根・霊廟の尖頭アーチ・山と湖）による独自の静止画。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 const TAU=Math.PI*2
 export const ink={
  logo:[0,0,700,500],garden:[700,0,90,330],soil:[800,0,420,330],education:[1230,0,400,330],innovation:[1640,0,408,330],
  sustainability:[800,340,520,330],name:[0,510,780,330],tag:[1330,340,700,420],
  city:[0,1024,512,512],rail:[512,1024,512,512],house:[1024,1024,512,512],research:[1536,1024,512,512],
+ newcity:[0,850,300,60],infra:[320,850,400,34],venice:[740,850,440,110],
  craft:[0,1536,512,512],blossom:[512,1536,512,512],plain:[1024,1536,512,512],cubes:[1536,1536,512,512]
 }
 export const films={crack:[0,0,2048,160],train:[0,170,640,340],gears:[650,170,340,340],turbine:[1000,170,340,340],pyramid:[1350,170,340,340],monitor:[1700,170,340,340]}
@@ -13,7 +16,7 @@ const face='"Avenir Next","Montserrat","Hiragino Sans","Noto Sans JP",sans-serif
 function sheet(w,h,scale,paint){
  const canvas=document.createElement('canvas')
  canvas.width=w*scale;canvas.height=h*scale
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),letters)
  g.scale(scale,scale);paint(g)
  return canvas
 }
@@ -41,6 +44,13 @@ export const inkSheet=scale=>sheet(2048,2048,scale,g=>{
   petals(g,x+632,y+72,48)
  }
  const line=(p,w=2,dash)=>{g.lineWidth=w;g.setLineDash(dash||[]);g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.stroke();g.setLineDash([])}
+ // 展示台の題。線画の上に乗る所は、写真のとおり字の周りを空ける。
+ const cap=(x,y,w,en,jp,size=17)=>{g.fillStyle='#000';g.fillRect(x-6,y-size-1,w+12,size*2.5);g.fillStyle='#fff';text(en,x,y,size,700,w);text(jp,x,y+size*1.3,size*.88,600)}
+ // 円盤の手前側に沿い、台の正面から読める向きの字。
+ const under=(s,x,y,r,from,size,w=700)=>{g.save();g.font=w+' '+size+'px '+face;let a=from;for(const c of s){const m=(g.measureText(c).width||size*.6)/r;g.save();g.translate(x+r*Math.cos(a-m/2),y+r*Math.sin(a-m/2));g.rotate(a-m/2-Math.PI/2);g.fillText(c,-m*r/2,0);g.restore();a-=m}g.restore()}
+ {const [x,y]=ink.newcity;text('NEW TASHKENT CITY',x+4,y+22,22,700,250);text('ニュー・タシケント・シティ',x+4,y+48,19,600)}
+ text('IMPROVED INFRASTRUCTURE　質の高いインフラ',ink.infra[0]+4,ink.infra[1]+22,17,700,360)
+ {const [x,y]=ink.venice;['Italy, Venice – Giardini, Arsenale','Every year since 2021 at the Venice Biennale','イタリア、ヴェネツィア – ジャルディーニ、アルセナーレ','2021年以降、毎年ヴェネツィア・ビエンナーレにて'].forEach((s,i)=>text(s,x+4,y+20+i*25,i<2?19:16,600))}
  const table=(name,draw)=>{
   const [x,y]=ink[name];g.save();g.translate(x,y);g.beginPath();g.rect(0,0,512,512);g.clip()
   g.lineWidth=2;g.strokeRect(13,13,486,486);draw?.();g.restore()
@@ -64,8 +74,9 @@ export const inkSheet=scale=>sheet(2048,2048,scale,g=>{
   for(let i=0;i<25;i++)line([[430+(i%2)*2,30+i*17],[486,30+i*17]],.8)
   for(let i=0;i<4;i++)line([[430+i*18,30],[430+i*18,440]],.8)
   text('INCREASING NUMBER OF EV VEHICLES',100,440,17,700,270);text('電気自動車の増加',100,462,14,600)
-  g.save();g.translate(34,130);g.rotate(Math.PI/2)
-  text('FLOURISHING GREEN',0,0,16,700,158);text('TRANSPORTATION NETWORK',0,-20,16,700,206);g.restore()
+  g.fillStyle='#000';g.fillRect(17,124,60,222);g.fillStyle='#fff'
+  g.save();g.translate(62,130);g.rotate(Math.PI/2)
+  text('FLOURISHING GREEN',0,0,15,700,152);text('TRANSPORTATION NETWORK',0,17,15,700,206);text('発展する環境に優しい交通網',0,34,13,600);g.restore()
   g.save();g.translate(424,170);g.rotate(Math.PI/2);text('EXPANSION OF HIGH-SPEED TRAIN',0,0,12,700,220);g.restore()
  })
  table('rail',()=>{
@@ -79,27 +90,36 @@ export const inkSheet=scale=>sheet(2048,2048,scale,g=>{
  })
  table('house',()=>{
   text('GREEN ENERGY CONSUMPTION　グリーンエネルギー消費',24,488,16,700,330)
-  text("UZBEKISTAN'S FIRST NEARLY ZERO-ENERGY HOUSE",100,414,16,700,318);text('ウズベキスタン初、ほぼゼロ・エネルギー住宅',100,436,14,600)
   for(const [x,y,a] of [[92,120,2.7],[84,214,3.3],[150,336,2.2],[392,330,.6],[404,150,-.3],[256,364,1.57]]){
    for(let k=0;k<3;k++){const r=52-k*13;g.lineWidth=2.4-k*.5;g.beginPath();for(let i=0;i<=8;i++){const b=i*TAU/8;const p=x+Math.cos(a)*r*Math.cos(b)-Math.sin(a)*r*.5*Math.sin(b),q=y+Math.sin(a)*r*Math.cos(b)+Math.cos(a)*r*.5*Math.sin(b);i?g.lineTo(p,q):g.moveTo(p,q)}g.stroke()}
    line([[256,220],[(256+x)/2,y],[x,y]],2)
   }
+  g.save();g.translate(452,380);g.rotate(-Math.PI/2);g.fillStyle='#000';g.fillRect(-4,-13,128,18);g.fillStyle='#fff';text('SOLAR CELL ROOF',0,0,13,700,120);g.restore()
   for(let i=0;i<34;i++){const s=i%2?1:-1,y=30+i*13;line([[256+s*236,y],[256+s*222,y],[256+s*212,y+(rnd()-.5)*18]],1.4)}
+  cap(100,420,318,"UZBEKISTAN'S FIRST NEARLY ZERO-ENERGY HOUSE",'ウズベキスタン初、ほぼゼロ・エネルギー住宅',16)
  })
  table('research',()=>{
   for(const [x,y,a] of [[256,256,0],[256,256,1.2],[256,256,2.3],[256,256,3.4],[256,256,4.4],[256,256,5.4]])branch(x,y,a,42,2,3)
   // 円盤の縁に沿う、読めた三つの名称。
   const curved=(s,x,y,r,from,size)=>{g.save();g.font='700 '+size+'px '+face;let a=from;for(const c of s){const w=(g.measureText(c).width||size*.6)/r;g.save();g.translate(x+r*Math.cos(a+w/2),y+r*Math.sin(a+w/2));g.rotate(a+w/2+Math.PI/2);g.fillText(c,-w*r/2,0);g.restore();a+=w}g.restore()}
   curved('ADVANCED SCHOOL OF ENGINEER',372,366,66,-.9,15);curved('RESEARCH CENTER',142,130,58,2.6,15);curved('FOOD SCIENCE',382,140,56,2.2,15)
+  under('RESEARCH & PRODUCTION CLUSTER',230,410,66,2.75,14);under('研究・生産クラスタ',230,410,80,1.75,12,600)
+  g.fillStyle='#000';g.fillRect(300,474,120,22);g.fillStyle='#fff';text('産業の発展',306,490,16,600)
  })
  table('craft',()=>{
   for(const [x,y,r] of [[150,210,96],[330,300,78],[372,130,54]])for(let k=0;k<5;k++)for(let i=0;i<14;i++){const a=i*TAU/14+k*.22,q=r*(k+1)/5;g.beginPath();g.ellipse(x+Math.cos(a)*q,y+Math.sin(a)*q,r*.15,r*.07,a,0,TAU);k%2?g.fill():g.stroke()}
+  // 題は会期の写真で読めた字だけ。ほかの小さい品名は写真で確定できないため描かない。
+  cap(28,88,300,'TIMELESS CRAFTSMANSHIP – A LEGACY FOREVER FORTIFIED','時代を超えた職人技 – 永遠に揺らぐことのない遺産',10.5)
+  cap(30,438,58,'SUZANI','スザニ',13)
+  g.fillStyle='#000';g.fillRect(18,470,350,27);g.fillStyle='#fff';text('TRADITION & CRAFT AS A DRIVER　推進力となる伝統と工芸',24,488,12,700)
  })
  table('blossom',()=>{
   for(let i=0;i<13;i++)line([[190+i*24,40],[190+i*24,470]],1.2)
   for(const [x,y] of [[100,90],[100,210],[100,330],[190,150],[190,270],[190,390],[280,210]])for(let k=0;k<3;k++){g.lineWidth=2;g.beginPath();for(let i=0;i<=6;i++){const a=i*TAU/6,r=52-k*14;i?g.lineTo(x+r*Math.cos(a),y+r*Math.sin(a)):g.moveTo(x+r*Math.cos(a),y+r*Math.sin(a))}g.stroke()}
+  cap(200,440,288,'OVER 60% OF UZBEKS ARE UNDER 30 – EDUCATION IS KEY','人口の60%以上が30歳以下 – 教育が要',14)
+  text('将来の可能性',60,490,16,600)
  })
- table('cubes',()=>{for(let i=0;i<9;i++)branch(256,256,i*TAU/9,34,1,2.2)})
+ table('cubes',()=>{for(let i=0;i<9;i++)branch(256,256,i*TAU/9,34,1,2.2);cap(130,424,262,"BUILDING UZBEKISTAN'S URBAN FUTURE",'ウズベキスタンの都市の未来を築く',16);text('IMPROVED INFRASTRUCTURE　質の高いインフラ',24,490,16,700,330)})
  table('plain')
 })
 // 館章。上の5枚は一点から開き、横2枚、下4枚が離れる。

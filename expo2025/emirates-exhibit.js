@@ -1,5 +1,7 @@
 // P18 館内の展示と什器。位置は会期4K（xo-Qa4gji8Q 25〜60秒）と会期中の館内写真の床際を、測点の柱へ合わせて戻したもの。
 // 人物像・展示品・商品・映像は作らない。判読できない本文は、行の位置と濃さだけを細い線で表す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {emiratesOutline as outline,emiratesDoors as doors,emiratesSide as slant,emiratesCurve as curve,emiratesRoom as room,emiratesLow as low,emiratesPlinths as plinths,emiratesTables as tables,emiratesBoards as boards,emiratesRocket as rocketAt,emiratesConsoles as consoles,emiratesSolar as solar,emiratesLoom as loom,emiratesLoomAt as loomAt,emiratesScreens as screens,emiratesHalls as halls,emiratesHallDoors as hallDoors,emiratesReception as reception,emiratesStands as stands18,emiratesDiscs as discs,emiratesShop as shop,emiratesCabinets as cabinets,emiratesScreen as screen,emiratesPosts as posts} from './emirates-interior-data.js'
 
@@ -43,7 +45,7 @@ function sheet(){
 function canvas(w,h){
  if(typeof document==='undefined')return null
  const cv=document.createElement('canvas');cv.width=w;cv.height=h
- const c=cv.getContext('2d');return c?{cv,c}:null
+ const c=pen(cv.getContext('2d'),letters);return c?{cv,c}:null
 }
 function printed(light,cv,anisotropy=4){
  const tex=new T.CanvasTexture(cv);tex.anisotropy=anisotropy
@@ -79,11 +81,11 @@ export function emiratesInteriorInfo(root,light){
    c.beginPath();c.moveTo(x-6,y);c.lineTo(x+6,y)
    if(rnd()>.3){c.moveTo(x-5,y+6);c.lineTo(x+6,y+6)}
    if(rnd()>.3){c.moveTo(x-1,y-3);c.lineTo(x-2,y+9)}
-   c.stroke()
+   /* 読めない行。文字に見せかけないため描かない（未確認） */
   }
  }
  c.fillStyle='#35352f';c.direction='rtl';c.textAlign='right';c.font='600 47px Arial,sans-serif';c.fillText('من الأرض إلى الأثير',1500,560,330)
- const lines=(y,n,right,left,gap)=>{for(let k=0;k<n;k++){let x=left+(k===n-1?rnd()*90:0);const end=right;c.beginPath();while(x<end){const w=7+rnd()*22;c.moveTo(x,y+k*gap);c.lineTo(Math.min(end,x+w),y+k*gap+(rnd()-.5)*2);x+=w+5+rnd()*6}c.stroke()}}
+ const lines=(y,n,right,left,gap)=>{for(let k=0;k<n;k++){let x=left+(k===n-1?rnd()*90:0);const end=right;c.beginPath();while(x<end){const w=7+rnd()*22;c.moveTo(x,y+k*gap);c.lineTo(Math.min(end,x+w),y+k*gap+(rnd()-.5)*2);x+=w+5+rnd()*6}/* 読めない行。文字に見せかけないため描かない（未確認） */}}
  c.strokeStyle='rgba(66,66,60,.62)';c.lineWidth=2.2
  lines(640,1,1500,1210,20);lines(688,4,1500,1120,24);lines(806,3,1500,1130,24);lines(900,4,1500,1110,24)
  lines(1030,1,1500,1110,24);lines(1070,5,1500,1110,24);lines(1212,5,1500,1110,24)
@@ -262,7 +264,7 @@ function glassDiscs(root,light){
     for(const [k,t] of [...'our history'].entries()){c.save();c.translate(x,256);c.rotate((292-k*3.6)*Math.PI/180-Math.PI/2);c.fillText(t,0,196);c.restore()}
    }else{
     c.strokeStyle='rgba(255,0,0,.62)';c.lineWidth=3
-    for(let a=0;a<Math.PI*2;a+=.028+rnd()*.03){if(rnd()<.2)continue;const r=184+rnd()*4,t=r+5+rnd()*9;c.beginPath();c.moveTo(x+r*Math.cos(a),256+r*Math.sin(a));c.lineTo(x+t*Math.cos(a+.01),256+t*Math.sin(a+.01));c.stroke()}
+    for(let a=0;a<Math.PI*2;a+=.028+rnd()*.03){if(rnd()<.2)continue;const r=184+rnd()*4,t=r+5+rnd()*9;c.beginPath();c.moveTo(x+r*Math.cos(a),256+r*Math.sin(a));c.lineTo(x+t*Math.cos(a+.01),256+t*Math.sin(a+.01));/* 読めない行。文字に見せかけないため描かない（未確認） */}
    }
   }
   mat=printed(light,cv)
@@ -331,7 +333,7 @@ function space(root,light,side,round){
   c.strokeStyle='rgba(70,70,64,.55)';c.lineWidth=2;const rnd=random(60)
   for(const a of [124,93,56,23,-5])for(let j=0;j<4;j++){
    const q=(.665+j*.032)*k,w=[.20,.19,.17,.09][j]
-   for(let t=-w;t<w;t+=.026){if(rnd()<.18)continue;c.beginPath();c.arc(512,512,q,a*Math.PI/180+t,a*Math.PI/180+t+.018);c.stroke()}
+   for(let t=-w;t<w;t+=.026){if(rnd()<.18)continue;c.beginPath();c.arc(512,512,q,a*Math.PI/180+t,a*Math.PI/180+t+.018);/* 読めない行。文字に見せかけないため描かない（未確認） */}
   }
   c.strokeStyle='rgba(150,148,140,.9)';c.lineWidth=2;for(const [a,q] of [[149,.655],[-40,.66]]){c.beginPath();c.arc(512+q*k*Math.cos(a*Math.PI/180),512+q*k*Math.sin(a*Math.PI/180),38,0,Math.PI*2);c.stroke()}
   mat=printed(light,cv,8)
@@ -627,12 +629,12 @@ function cards(root,light,S){
  const s=canvas(1024,1024);if(!s)return
  const {cv,c}=s,rnd=random(212)
  c.fillStyle='#d3d1cc';c.fillRect(0,0,1024,512)
- const lines=(x,y,n,w,gap)=>{c.beginPath();for(let k=0;k<n;k++){const end=x+(k%5===4?w*.55:w*(.86+.14*rnd()));for(let a=x;a<end;){const b=Math.min(end,a+5+rnd()*13);c.moveTo(a,y+k*gap);c.lineTo(b,y+k*gap);a=b+3.4}}c.stroke()}
+ const lines=(x,y,n,w,gap)=>{c.beginPath();for(let k=0;k<n;k++){const end=x+(k%5===4?w*.55:w*(.86+.14*rnd()));for(let a=x;a<end;){const b=Math.min(end,a+5+rnd()*13);c.moveTo(a,y+k*gap);c.lineTo(b,y+k*gap);a=b+3.4}}/* 読めない行。文字に見せかけないため描かない（未確認） */}
  for(const x of [0,512]){
   c.save();c.translate(x,0);c.strokeStyle='rgba(54,56,58,.62)';c.lineWidth=2.1
   lines(278,122,11,152,10.2);lines(270,240,15,172,9.6)
   // 日本語の本文は縦に11行。
-  for(let k=0;k<11;k++){c.beginPath();for(let y=84;y<84+(k===5?112:k===10?150:216);y+=5.4)if(rnd()>.06){c.moveTo(243-k*11.6,y);c.lineTo(248-k*11.6,y+2)}c.stroke()}
+  for(let k=0;k<11;k++){c.beginPath();for(let y=84;y<84+(k===5?112:k===10?150:216);y+=5.4)if(rnd()>.06){c.moveTo(243-k*11.6,y);c.lineTo(248-k*11.6,y+2)}/* 読めない行。文字に見せかけないため描かない（未確認） */}
   // 館内図のある淡い四角。外形だけを描く。
   c.beginPath();c.moveTo(126,326);c.lineTo(228,329);c.lineTo(226,420);c.lineTo(92,374);c.closePath();c.fillStyle='#e4eaee';c.fill();c.strokeStyle='rgba(70,74,78,.8)';c.lineWidth=1.4;c.stroke()
   c.restore()

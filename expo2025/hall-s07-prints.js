@@ -1,7 +1,10 @@
 import * as T from './lib/three.module.min.js'
+import {recordText} from './outline-record.js'
+import {typeface,SHAPE} from './outline-type.js'
+import letters from './hall-s07-type.js'
 // 館内の標題・解説・画面を一枚の版にまとめる。文言は会期中の写真と動画で読めた行だけを置く。
 // 枝や花に隠れて読めない箇所は「…」で空け、補作しない。
-const W=4096,H=2048,TAU=2*Math.PI
+const W=4096,H=1024,TAU=2*Math.PI
 const JP='"Noto Sans JP","Hiragino Sans","Yu Gothic",sans-serif',EN='"DIN Alternate","Bahnschrift","Barlow","Noto Sans JP",sans-serif'
 const navy='#1d1f5e',cobalt='#1a22a8',sky='#7fc4ee',lemon='#e9e01c',teal='#3cc3b4',rose='#c8557f',lilac='#b9c6f3'
 
@@ -10,6 +13,8 @@ export function prints(mobile){
  const k=mobile?.5:1
  let ctx=null
  if(canvas){canvas.width=W*k;canvas.height=H*k;ctx=canvas.getContext('2d');ctx.scale(k,k)}
+ // 字は画像に描かない。一覧に取り出し、館の側で輪郭から塗る。
+ const glyphs=typeface(letters),record=ctx&&recordText(ctx,glyphs);if(record)ctx=record.ctx
  const queue=[],cells={}
  let used=0
  const cell=(name,w,h,ppm,draw)=>queue.push({name,w,h,ppm,draw,pw:Math.ceil(w*ppm),ph:Math.ceil(h*ppm)})
@@ -53,44 +58,69 @@ export function prints(mobile){
  // 吊り標題。白い切文字と下線の桟。
  function title(name,jp,en,w,align='right'){
   const h=.13+.225*jp.length+.135*en.length
-  cell(name,w,h,300,c=>{
+  cell(name,w,h,60,c=>{
    let v=.2
    for(const s of jp){
     const f=font(c,.215,JP,700),m=Math.min(w-.02,c.measureText(s).width*f),px=align==='right'?w-m-.01:.01
-    text(c,s,px,v,.215,{color:'#fff',weight:700,max:w-.02});c.fillStyle='#fff';c.fillRect(px,v+.028,m,.017);v+=.25
+    text(c,s,px,v,.215,{color:'#fff',weight:700,max:w-.02});shape(c,'square',px,v+.028,m,.017,'#fff');v+=.25
    }
    v-=.075
    for(const s of en){
     const f=font(c,.125,EN,700),m=Math.min(w-.02,c.measureText(s).width*f),px=align==='right'?w-m-.01:.01
-    text(c,s,px,v+.04,.125,{color:'#fff',family:EN,weight:700,max:w-.02});c.fillStyle='#fff';c.fillRect(px,v+.054,m,.013);v+=.135
+    text(c,s,px,v+.04,.125,{color:'#fff',family:EN,weight:700,max:w-.02});shape(c,'square',px,v+.054,m,.013,'#fff');v+=.135
    }
   })
  }
- // 幾何学の飾り。板の右下に抜かれた記号。
- function marks(c,px,py,s){
-  c.strokeStyle='rgba(255,255,255,.9)';c.lineWidth=.004
-  c.beginPath();c.moveTo(px+s*.5,py);c.lineTo(px+s*.95,py+s*.5);c.lineTo(px+s*.5,py+s);c.lineTo(px+s*.05,py+s*.5);c.closePath();c.stroke()
-  c.fillStyle='rgba(255,255,255,.9)';c.beginPath();c.arc(px+s*1.55,py+s*.45,s*.42,0,Math.PI);c.lineTo(px+s*1.55,py+s*.05);c.fill()
-  c.beginPath();c.arc(px+s*.5,py+s*1.62,s*.45,Math.PI/2,Math.PI*1.5);c.fill()
-  c.beginPath();c.moveTo(px+s*.52,py+s*1.62);c.lineTo(px+s*.95,py+s*1.17);c.lineTo(px+s*.95,py+s*2.07);c.fill()
-  star(c,px+s*1.55,py+s*1.65,s*.47,'rgba(255,255,255,.9)')
+ // 輪郭で塗る図形。左上と大きさで置く。
+ function shape(c,kind,px,py,w,h,color){c.save();c.translate(px,py+h);c.scale(w/100,h/100);c.font='400 100px sans-serif';c.textAlign='left';c.textBaseline='alphabetic';c.fillStyle=color;c.fillText(SHAPE[kind],0,0);c.restore()}
+ // 板の右下の飾り。左向きの三角2つ、葉4枚（右上は縁だけ）、円、半円2つ（動画 vK_RQLAgjjI 112・114秒）。
+ function marks(c){
+  const s=.146,g=.007,k='rgba(255,255,255,.9)',q=s/2
+  for(const x of [0,q])shape(c,'point',x,0,q-.002,s,k)
+  const x=s+g,y=s+g
+  shape(c,'leafDown',x,0,q,q,k);shape(c,'leaf',x,q,q,q,k);shape(c,'leafDown',x+q,q,q,q,k);shape(c,'leafLine',x+q,0,q,q,k)
+  shape(c,'disc',0,y,s,s,k);for(const v of [0,q])shape(c,'half',x+v,y,q-.002,s,k)
  }
  function star(c,cx,cy,r,color){
   c.fillStyle=color;c.beginPath()
   for(let i=0;i<10;i++){const a=-Math.PI/2+i*Math.PI/5,m=i%2?r*.39:r;c.lineTo(cx+m*Math.cos(a),cy+m*Math.sin(a))}
   c.closePath();c.fill()
  }
- function board(name,head,body,en,english,{mark=true,tag=''}={}){
-  cell(name,.56,.98,660,c=>{
-   let v=lines(c,head,.02,.05,.034,.043,{weight:700})
-   v=lines(c,body,.02,v+.0,.0208,.0305,{max:.52,color:'#33355f'})+.035
-   v=lines(c,en,.02,v,.033,.041,{family:EN,weight:700})
-   v=lines(c,english,.02,v-.004,.0202,.0295,{family:EN,max:.525,color:'#55566c'})
-   if(tag)text(c,tag,.02,v+.03,.027,{family:EN,weight:700})
-   if(mark)marks(c,.35,.755,.1)
+ // 句読点と括弧は半角に詰める（実物の組み方）。k は字の横幅の縮め方。
+ function tight(c,str,px,py,size,{color=navy,family=JP,weight=400,k=1,max=0}={}){
+  const f=font(c,size,family,weight)*k,parts=[];let x=0
+  for(const v of str.match(/[、。，．）」]|[（「]|・|[^、。，．）」（「・]+/g)||[]){
+   const w=c.measureText(v).width*f,half=/^[、。，．）」（「・]$/.test(v)
+   parts.push([v,x-(half?/[（「]/.test(v)?w/2:v==='・'?w/4:0:0)]);x+=half?w/2:w
+  }
+  const fit=max&&x>max?max/x:1
+  for(const [v,at] of parts){c.save();c.translate(px+at*fit,py);c.scale(f*fit,f/k);font(c,size,family,weight);c.fillStyle=color;c.textAlign='left';c.textBaseline='alphabetic';c.fillText(v,0,0);c.restore()}
+ }
+ // 白樺の板（幅0.72m）。寸法は「人々に力を与える」の4K映像を板の幅0.72mで換算した値。0 は日本語の見出しの基線の0.06m上。
+ function board(name,head,body,en,english,{tag=''}={}){
+  cell(name,.72,1.45,100,c=>{
+   let v=.06;const x=.075,max=.61
+   for(const s of head){tight(c,s,x,v,.0426,{weight:700,max});v+=.058}
+   v+=.054-.058
+   for(const s of body){if(s)tight(c,s,x,v,.0268,{color:'#33355f',max});v+=.0443}
+   v+=.143-.0443
+   for(const s of en){tight(c,s,x,v,.0467,{family:EN,weight:700,k:.86,max});v+=.054}
+   v+=.0645-.054
+   for(const s of english){tight(c,s,x,v,.0295,{family:EN,color:'#55566c',k:.84,max});v+=.0403}
+   if(tag)tight(c,tag,x,v+.045,.036,{family:EN,weight:700,k:.86})
   })
  }
- board('welcome',['未来を育む'],['欧州連合（EU）と日本は、似たような価値や信念を共有し、','全ての人々のためにより明るい未来を築くという野心を','掲げています。大胆なプロジェクトやパートナーシップを','通じてEUはプラスの変化の種をまくとともに、互いに協力し、','イノベーションを起こし、人間や地球を守る、より良い世界の','ための基盤を築いています。','','ここEUパビリオンでは、「新欧州バウハウス（New Euro-','pean Bauhaus）」の基本原則である「持続可能性、美しさ、','インクルージョン（包摂性）」を指針に、現代および将来世代','のために、より持続可能でつながりのある、包摂的で安全な','世界の実現に向けたEUの取り組みを紹介します。'],['NURTURING TOMORROW'],['The EU and Japan share similar values and beliefs,','with the ambition to build a brighter future for all.','Through bold projects and partnerships, we are sowing','the seeds of positive change and laying the groundwork','for a better world – one that collaborates, innovates,','and protects.','','Guided by the principles of the ‘New European Bauhaus’','– sustainability, aesthetics, and inclusion, this Pavilion','showcases the EU’s contributions towards a more','sustainable, connected, inclusive, and secure world for','present and future generations.'],{mark:false})
+ cell('marks',.3,.3,100,c=>marks(c))
+ // 入口の大きな板。行が多く、寸法はまだ測っていない。
+ function entry(name,head,body,en,english){
+  cell(name,.56,.98,100,c=>{
+   let v=lines(c,head,.02,.05,.034,.043,{weight:700})
+   v=lines(c,body,.02,v+.0,.0208,.0305,{max:.52,color:'#33355f',weight:400})+.035
+   v=lines(c,en,.02,v,.033,.041,{family:EN,weight:700})
+   lines(c,english,.02,v-.004,.0202,.0295,{family:EN,max:.525,color:'#55566c',weight:400})
+  })
+ }
+ entry('welcome',['未来を育む'],['欧州連合（EU）と日本は、似たような価値や信念を共有し、','全ての人々のためにより明るい未来を築くという野心を','掲げています。大胆なプロジェクトやパートナーシップを','通じてEUはプラスの変化の種をまくとともに、互いに協力し、','イノベーションを起こし、人間や地球を守る、より良い世界の','ための基盤を築いています。','','ここEUパビリオンでは、「新欧州バウハウス（New Euro-','pean Bauhaus）」の基本原則である「持続可能性、美しさ、','インクルージョン（包摂性）」を指針に、現代および将来世代','のために、より持続可能でつながりのある、包摂的で安全な','世界の実現に向けたEUの取り組みを紹介します。'],['NURTURING TOMORROW'],['The EU and Japan share similar values and beliefs,','with the ambition to build a brighter future for all.','Through bold projects and partnerships, we are sowing','the seeds of positive change and laying the groundwork','for a better world – one that collaborates, innovates,','and protects.','','Guided by the principles of the ‘New European Bauhaus’','– sustainability, aesthetics, and inclusion, this Pavilion','showcases the EU’s contributions towards a more','sustainable, connected, inclusive, and secure world for','present and future generations.'],{mark:false})
  board('bauhaus',['新欧州バウハウス：','美しいデザイン｜持続可能性｜','包摂性や多様性の尊重'],['EUパビリオンのデザインは、より良い未来に','向けて美しさ、持続可能性、包摂性（インクルージョン）','を促進する EU の取り組み「新欧州 バウハウス','（NEB）」の中核的価値を反映しています。NEB は、','適正価格の住宅、バイオベースの材料や','テキスタイルなどの分野のプロジェクトを通じて、','世界各地にイノベーションと創造性をもたらし','ています。'],['NEW EUROPEAN BAUHAUS:','BEAUTIFUL | SUSTAINABLE |','TOGETHER'],['The Pavilion design reflects the core values','of the New European Bauhaus (NEB), the EU','initiative that promotes beauty, sustainability','and inclusivity for a better future.','NEB sparkles innovation and creativity in','neighbourhoods worldwide through projects','in the field of affordable housing, bio-based','materials, textiles and much more.'],{mark:false})
  board('people',['人々に力を与える'],['EUは、平等と持続可能性を促進しています。','グリーン・パートナーシップや食料安全保障に','向けた取り組み、持続可能な農業のための各種','プロジェクトを通じ、自然と調和した、機会を育む','世界の構築に向けた取り組みを行っています。'],['EMPOWERING PEOPLE'],['The EU promotes equality and sustainability.','Through green partnerships, food security','initiatives, and projects in sustainable','agriculture, we are working towards a world','in harmony with nature that cultivates','opportunity.'])
  board('cities',['欧州のグリーン・シティを','体験する'],['都市は、資源効率が……包摂的な','社会を実現する上で……','EUでは、市民生活の質……多くの','取り組みが実施され、……緑地の増加、','異常気象からの保護、……公害の軽減および','環境にやさしい交通……を進めています。'],['EXPERIENCE EUROPE’S','GREEN CITIES'],['Cities play a … role in delivering a','resource-efficient, sustainable and inclusive','society. They face various challenges,','… climate change and urbani-','… EU has developed many initiatives','to improve citizens’ quality of life, resulting in','… air, more green spaces, protection','from extreme weather, reduced noise pollution,','and cleaner transport.'])
@@ -121,7 +151,7 @@ export function prints(mobile){
  }
  const label=(c,jp,en,x,y,r)=>{for(const [str,R,z,f] of [[jp,r,.027,JP],[en,r-.022,.0145,EN]]){const k=font(c,z,f,700),t=c.measureText(str).width*k/R;around(c,str,x,y,R,-Math.PI/2-t/2,z,{family:f,span:t,color:cobalt})}}
  const heading=(c,jp,en)=>{
-  for(const [str,y,z,f] of [[jp,.395,.058,JP],[en,.47,.043,EN]]){text(c,str,.09,y,z,{color:cobalt,family:f,weight:700});const k=font(c,z,f,700);c.fillStyle=cobalt;c.fillRect(.09,y+.009,c.measureText(str).width*k,.005)}
+  for(const [str,y,z,f] of [[jp,.395,.058,JP],[en,.47,.043,EN]]){text(c,str,.09,y,z,{color:cobalt,family:f,weight:700});const k=font(c,z,f,700);shape(c,'square',.09,y+.009,c.measureText(str).width*k,.005,cobalt)}
  }
  const SW=.95,SH=1.93
  // 葉に触れて花が開いている状態。開くと見出しは消える。小さい吹き出しの本文は版の解像度では読めないため行の濃淡だけを置く。
@@ -133,7 +163,7 @@ export function prints(mobile){
   around(c,'核融合エネルギー - ITER（イーター）',.27,.3,.143,-Math.PI*1.14,.04,{span:4.15,color:cobalt});around(c,'FUSION ENERGY - ITER',.27,.3,.106,-Math.PI*1.23,.029,{family:EN,span:2.3,color:cobalt})
   dot(c,.322,.45,.083,'#7cc5f5');dot(c,.322,.45,.039,lemon)
   around(c,'クリーンで持続可能なエネルギー源',.322,.45,.087,-Math.PI*1.11,.0225,{span:3.66,color:cobalt});around(c,'A CLEAN AND SUSTAINABLE ENERGY SOURCE',.322,.45,.064,-Math.PI*1.15,.0155,{family:EN,span:4.2,color:cobalt})
-  const rows=(x,y,r)=>{c.fillStyle='rgba(38,44,110,.55)';for(let i=0;i<4;i++)c.fillRect(x-r*(i?.62-i*.07:.45),y+.008+i*.009,2*r*(i?.62-i*.07:.45),i?.0025:.004)}
+  const rows=(x,y,r)=>{c.fillStyle='rgba(38,44,110,.55)'/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
   for(const [x,y,color,n] of [[.08,.39,'#8fd0f4',4],[.17,.47,lemon,4],[.8,.38,teal,4],[.885,.29,lemon,5]])for(let i=0;i<n;i++){const v=y+i*.054;c.fillStyle=color;c.beginPath();c.arc(x,v,.052,0,Math.PI);c.closePath();c.fill();rows(x,v,.052)}
   stem(c,.664,.59,.664,h,.012,teal);dot(c,.664,.59,.077,teal);dot(c,.664,.59,.037,lemon)
   around(c,'市街地の自然の再生',.664,.59,.081,-Math.PI*.46,.0225,{span:2.1,color:cobalt});around(c,'RENATURING URBAN AREAS',.664,.59,.056,-Math.PI*.49,.0125,{family:EN,span:2.5,color:cobalt})
@@ -210,7 +240,7 @@ export function prints(mobile){
   const o=w/2;dot(c,o,o,o,'#7fa9e6');dot(c,o,o,o*.885,'#17308c')
   for(let i=0;i<12;i++)star(c,o+o*.63*Math.sin(i*TAU/12),o-o*.63*Math.cos(i*TAU/12),.135,'#f3c81d')
  })
- cell('desk',.46,.32,640,(c,w)=>{
+ cell('desk',.46,.32,440,(c,w)=>{
   c.fillStyle='#173f93';c.fillRect(w-.24,.0,.24,.16)
   for(let i=0;i<12;i++)star(c,w-.12+.05*Math.sin(i*TAU/12),.08-.05*Math.cos(i*TAU/12),.0115,'#f3c81d')
   text(c,'欧州連合',w,.245,.092,{align:'right',color:'#1d3f94',weight:900,max:.42});text(c,'EUROPEAN UNION',w,.298,.047,{align:'right',color:'#1d3f94',family:EN,weight:800,max:.42})
@@ -223,7 +253,7 @@ export function prints(mobile){
  title('t-communities',['コミュニティを結び付ける'],['CONNECTING COMMUNITIES'],2.4)
  title('t-lives',['いのちを守る'],['PROTECTING LIVES'],1.5)
  title('t-together',['共に未来を育む'],['NURTURING TOMORROW','TOGETHER'],1.75,'left')
- board('together',['共に未来を育む'],['私たち誰もが、果たすべき役割があります。','環境保護活動を通じてであれ、市民運動や','政治的活動を通してであれ、私たちが望む未来','を築くために、誰もが貢献することができる','のです。力を合わせて取り組めば、そうした未来を','実現することができます。'],['NURTURING TOMORROW','TOGETHER'],['We all have a part to play. Whether it …','through environmental action, civic e…','ment or political activism, we can all …','shape the future we wish to build. Wo…','together, we can make it happen.'],{mark:false,tag:'#EUatExpo'})
+ board('together',['共に未来を育む'],['私たち誰もが、果たすべき役割があります。','環境保護活動を通じてであれ、市民運動や','政治的活動を通してであれ、私たちが望む未来','を築くために、誰もが貢献することができる','のです。力を合わせて取り組めば、そうした未来を','実現することができます。'],['NURTURING TOMORROW','TOGETHER'],['We all have a part to play. Whether it …','through environmental action, civic e…','ment or political activism, we can all …','shape the future we wish to build. Wo…','together, we can make it happen.'],{tag:'#EUatExpo'})
  // 素材見本台の版面。見本は別の立体で、ここは印刷と小さな画面。
  cell('table',1.5,.78,520,(c,w,h)=>{
   text(c,'NEW EUROPEAN',.62,.1,.062,{color:'#2b3ab0',family:EN});text(c,'BAUHAUS',.62,.166,.062,{color:'#2b3ab0',family:EN})
@@ -234,10 +264,8 @@ export function prints(mobile){
   dot(c,.665,.458,.008,teal);dot(c,.69,.458,.008,teal)
   dot(c,.245,.3,.062,'#2b3a9d');lines(c,['FEEL THE','FUTURE','未来を思い','描こう'],.245,.272,.017,.021,{color:'#fff',align:'center',weight:700})
   text(c,'未来を思い描こう',.64,.6,.022,{weight:700});text(c,'FEEL THE FUTURE',.86,.6,.02,{family:EN,weight:700})
-  // 本文は動画でも行の濃淡しか読めない。長さの違う行だけを残す。
+  // 本文の読めない字は描かない（未確認。読めたら字を入れる）。
   c.fillStyle='rgba(40,46,110,.42)'
-  for(let i=0;i<8;i++){c.fillRect(1.06,.235+i*.016,.36-.05*((i*5)%3),.0065);c.fillRect(1.06,.385+i*.014,.38-.04*((i*7)%4),.005)}
-  for(let i=0;i<7;i++){c.fillRect(.64,.62+i*.0145,.17-.02*((i*3)%3),.0055);c.fillRect(.86,.62+i*.0145,.2-.02*((i*5)%4),.005)}
  })
  cell('origami',.58,.66,420,(c,w,h)=>{
   const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#d8e2f4');g.addColorStop(1,'#8fb0ea');c.fillStyle=g;c.fillRect(0,0,w,h)
@@ -251,14 +279,20 @@ export function prints(mobile){
   const w={color:'#fff',max:.115}
   text(c,'CARDBOARD',.0075,.03,.0185,{...w,family:EN,weight:700});c.fillStyle='#fff';c.fillRect(.0075,.034,.09,.0011)
   lines(c,['Versatile, recyclable','and biodegradable.'],.0075,.06,.0115,.0145,{...w,family:EN})
-  text(c,'ボール紙',.0075,.155,.0165,{...w,weight:700});c.fillRect(.0075,.159,.064,.0011)
+  text(c,'ボール紙',.0075,.155,.0165,{...w,weight:700});shape(c,'square',.0075,.159,.064,.0011,w.color||'#fff')
   lines(c,['様々な用途に利用でき、','リサイクル可能な生分','解性素材。'],.0075,.184,.0115,.0165,w)
  })
- cell('question',.38,.38,560,c=>{
-  dot(c,.19,.19,.19,'#ecdb1d');lines(c,['欧州連合の公用語は','いくつ？'],.07,.165,.0245,.031,{weight:700});lines(c,['How many official','languages does','the European Union','have?'],.1,.238,.0185,.022,{family:EN})
+ // 花形の問い。めくる丸い札の表（動画 ssl0yXPweJ0 95・104・147秒）。裏の答えは置かない。
+ // 数値は札の直径.38に対する 左端、日本語の[基線,行送り,大きさ]、英語の[左端,基線,行送り,大きさ]。
+ for(const [name,back,ink,weight,x,[y,step,size],jp,[ex,ey,es,ez],en] of [
+  ['question','#e2b41f',navy,400,.09,[.148,.026,.0225],['欧州連合の公用語は','いくつ？'],[.129,.215,.0218,.0185],['How many official','languages does','the European Union','have?']],
+  ['euro','#1d1f5e','#f4efe9',700,.066,[.128,.034,.0205],['すべてのEU加盟国は','ユーロを自国の通貨として','用いている。○か×か。'],[.115,.245,.0255,.0185],['All EU members use the','Euro as their currency.','– True or false?']],
+  ['motto','#efece6',navy,400,.066,[.126,.041,.0275],['欧州連合が公式に','掲げるモットーは？'],[.12,.22,.0275,.0225],['What is the','European Union’s','official motto?']]])cell(name,.38,.38,100,c=>{
+  shape(c,'disc',0,0,.38,.38,back)
+  jp.forEach((t,i)=>tight(c,t,x,y+i*step,size,{color:ink,weight}));en.forEach((t,i)=>tight(c,t,ex,ey+i*es,ez,{family:EN,color:ink,weight,k:.95}))
  })
- cell('leaflabel',.24,.24,560,c=>{
-  dot(c,.12,.12,.12,'#a7e2bd');lines(c,['本物の植物の','葉っぱをさわって、','対話を始めましょう。'],.045,.083,.0155,.0205,{weight:700});lines(c,['Touch a leaf of the','real plant to start','the interaction!'],.07,.158,.0125,.0155,{family:EN})
+ cell('leaflabel',.24,.24,100,c=>{
+  shape(c,'disc',0,0,.24,.24,'#a7e2bd');lines(c,['本物の植物の','葉っぱをさわって、','対話を始めましょう。'],.045,.083,.0155,.0205,{weight:700});lines(c,['Touch a leaf of the','real plant to start','the interaction!'],.07,.158,.0125,.0155,{family:EN})
  })
  // 奥のガラスの腰に貼られた白い幾何学模様。
  cell('film',3.4,.62,260,(c,w,h)=>{
@@ -279,5 +313,5 @@ export function prints(mobile){
   texture=new T.CanvasTexture(canvas)
   texture.anisotropy=mobile?2:6;texture.generateMipmaps=true;texture.minFilter=T.LinearMipmapLinearFilter
  }
- return {cells,texture,used,release(){texture?.dispose();if(canvas){canvas.width=canvas.height=1}}}
+ return {cells,texture,used,type:record&&{runs:record.runs,glyphs,size:[canvas.width,canvas.height],missing:record.missing},release(){texture?.dispose();if(canvas){canvas.width=canvas.height=1}}}
 }

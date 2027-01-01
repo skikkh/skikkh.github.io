@@ -13,17 +13,8 @@ function upright(c,text,x,y,size){
  }
 }
 // 縦組みの本文。行の長さだけを変えた細い列。
-function columns(c,x,y,n,h,gap,seed){
- c.fillStyle='rgba(48,44,40,.62)'
- for(let i=0;i<n;i++){
-  const l=h*(i===n-1?.46:.90+.10*Math.abs(Math.sin(seed+i*2.1)))
-  for(let q=0;q<l;q+=7.2)c.fillRect(x-i*gap,y+q,gap*.50,5.4)
- }
-}
-function lines(c,x,y,w,n,gap,seed){
- c.fillStyle='rgba(48,44,40,.58)'
- for(let i=0;i<n;i++)c.fillRect(x,y+i*gap,w*(i===n-1?.4:.88+.12*Math.abs(Math.sin(seed+i*1.7))),gap*.46)
-}
+function columns(c,x,y,n,h,gap,seed){c.fillStyle='rgba(48,44,40,.62)'/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
+function lines(c,x,y,w,n,gap,seed){c.fillStyle='rgba(48,44,40,.58)'/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
 function field(c,x,y,w,h,tones,seed){
  const g=c.createLinearGradient(x,y,x,y+h)
  tones.forEach((t,i)=>g.addColorStop(i/(tones.length-1),t))
@@ -58,8 +49,8 @@ export function drawSheet(c){
  upright(c,'グラフィックデザインと',x+300,70,21);upright(c,'空間デザイン',x+262,70,21)
  columns(c,x+206,330,11,190,14,6);columns(c,x+318,330,5,190,14,8)
  lines(c,x+52,640,126,20,9.4,4);lines(c,x+196,640,120,20,9.4,7)
- // 五枚目。題も読めないため、題の位置に少し太い列を置く。
- x=X(4);c.fillStyle='rgba(38,35,31,.78)';for(let q=0;q<9;q++)c.fillRect(x+290,80+q*21,15,16)
+ // 五枚目。題も読めない字は描かない（未確認。読めたら字を入れる）。
+ x=X(4);c.fillStyle='rgba(38,35,31,.78)'
  columns(c,x+314,330,18,150,13,9);columns(c,x+314,496,12,150,13,11)
  lines(c,x+60,700,120,20,9.2,8);lines(c,x+194,700,114,16,9.2,3)
 }

@@ -1,5 +1,7 @@
 // P38 の壁画と文字。回廊の三面は hall-p38-mural.js の線と色面、吹き抜け下は竣工写真40・50番の輪郭から描く。
 // 写真は使わない。写っていない区間は無地のまま残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {CORE,RAD,level as printLevel,point,endWall,loungeDoor,loungeLevel,cart,boardFace} from './hall-p38-plan.js'
 import {KIND as K} from './hall-p38-kit.js'
@@ -181,7 +183,7 @@ export function paintWalls({art,ring,level,ceiling,mobile,prints}){
 // 写真で読めた語だけを組み直した印刷面。
 export function printSheet(ring,mobile){
  if(typeof document==='undefined')return null
- const cv=document.createElement('canvas'),W=cv.width=mobile?1024:2048,H=cv.height=mobile?1024:2048,g=cv.getContext('2d'),s=W/2048
+ const cv=document.createElement('canvas'),W=cv.width=mobile?1024:2048,H=cv.height=mobile?1024:2048,g=pen(cv.getContext('2d'),letters),s=W/2048
  g.scale(s,s);g.fillStyle='#fff';g.fillRect(0,0,2048,2048)
  const sans='"Helvetica Neue",Arial,"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
  const text=(t,x,y,px,c,o={})=>{g.font=`${o.w||600} ${px}px ${sans}`;g.fillStyle=c;g.textAlign=o.a||'left';g.textBaseline='alphabetic';const m=g.measureText(t).width,k=o.max&&m>o.max?o.max/m:(o.sx||1);g.save();g.translate(x,y);g.scale(k,1);g.fillText(t,0,0);g.restore()}
@@ -208,7 +210,7 @@ export function printSheet(ring,mobile){
  // 食堂の掛け幕 820,330 各 560x720
  {area(820,330,560,720,'#c8bfb4');text('TASTE THE',900,566,84,'#1b1c1f',{w:800,max:400});text('ORIGINAL',900,658,84,'#1b1c1f',{w:800,max:400});text('PILSNER',900,750,84,'#1b1c1f',{w:800,max:400})
   area(1400,330,560,720,'#c8bfb4');text('ピルスナー',1480,560,72,'#1b1c1f',{w:800});text('の『元祖』',1480,654,72,'#1b1c1f',{w:800,max:380});text('を味わおう!',1480,748,72,'#1b1c1f',{w:800,max:400})
-  area(820,1070,1140,340,'#15211d');g.fillStyle='#7c2320';g.beginPath();g.arc(1200,1160,56,0,7);g.fill();g.font=`italic 700 150px Georgia,"Times New Roman",serif`;g.fillStyle='#d9d8cf';g.textAlign='center';g.fillText('Pilsner Urquell',1390,1310);g.fillRect(1010,1338,740,9)}
+  area(820,1070,1140,340,'#15211d');g.fillStyle='#7c2320';g.beginPath();g.arc(1200,1160,56,0,7);g.fill();g.font=`italic 700 150px Georgia,"Times New Roman",serif`;g.fillStyle='#d9d8cf';g.textAlign='center';g.fillText('Pilsner Urquell',1390,1310,1060);g.fillRect(1010,1338,740,9)}
  // 彫像の題箋 0,1430 700x260
  area(0,1430,760,300,'#e2e3e1');text('Alfons Mucha',40,1500,52,'#17181b',{w:700});text('Nude on a Rock',40,1566,52,'#17181b',{w:700});text('1898–1899, Bronze',40,1632,52,'#17181b',{w:700});text('Courtesy',40,1698,52,'#17181b',{w:700})
  // ラウンジの戸口の印、台車の正面、二つの品書き。料理や人物の写真、細かな価格表は写さない。

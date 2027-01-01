@@ -1,5 +1,7 @@
 // 館内の掲示・画面・布や紙の刷り面。会期中の写真と公式映像で読めた文字を描き直し、
 // 読めない小さな段落は字を作らず、行の位置・長さ・濃さだけを rows() の線で残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {seeded} from './hall-x07-kit.js'
 import {showcase} from './hall-x07-words.js'
@@ -17,7 +19,7 @@ export function makePrints(mobile,renderer){
  // 縦書き
  const tate=(g,s,x,y,size,o={})=>[...s].forEach((c,i)=>{const r=/[ー・]/.test(c)&&c==='ー';if(r){g.save();g.translate(x,y+i*size*1.12-size*.36);g.rotate(pi/2);say(g,c,0,size*.36,size,{...o,a:'center'});g.restore()}else say(g,c,x,y+i*size*1.12,size,{...o,a:'center'})})
  // 判読できない段落。字形は作らず、行の長さと濃さだけを残す。
- const rows=(g,x,y,w,n,lead,ink=.4,c='30,30,30',t=.34)=>{for(let i=0;i<n;i++){const e=(i===n-1?.55:.9+.1*rnd())*w;let p=x;while(p<x+e){const l=Math.min(x+e-p,lead*(1.4+3*rnd()));g.fillStyle=`rgba(${c},${ink*(.75+.4*rnd())})`;g.fillRect(p,y+i*lead,l,lead*t);p+=l+lead*.3}}}
+ const rows=(g,x,y,w,n,lead,ink=.4,c='30,30,30',t=.34)=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */for(let i=0;i<n;i++){const e=(i===n-1?.55:.9+.1*rnd())*w;let p=x;while(p<x+e){const l=Math.min(x+e-p,lead*(1.4+3*rnd()));g.fillStyle=`rgba(${c},${ink*(.75+.4*rnd())})`;void[p,y+i*lead,l,lead*t];p+=l+lead*.3}}}
  const fill=(g,c,x,y,w,h)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
  const grad=(g,x0,y0,x1,y1,s)=>{const q=g.createLinearGradient(x0,y0,x1,y1);s.forEach(([t,c])=>q.addColorStop(t,c));return q}
  const poly=(g,p,c)=>{g.fillStyle=c;g.beginPath();p.forEach(([x,y],i)=>i?g.lineTo(x,y):g.moveTo(x,y));g.closePath();g.fill()}
@@ -163,7 +165,7 @@ export function makePrints(mobile,renderer){
  // ── エピローグ ──
  tile('Welcome',560,94,(g,w,h)=>{fill(g,'#0b0b0c',0,0,w,h);g.font=face(400,42,latin);const a=g.measureText('Welcome to ').width;g.font=face(800,42,latin);const e=g.measureText('EARTH MART').width,x=(w-a-e)/2;say(g,'Welcome to ',x,62,42,{f:latin,w:400,c:'#fff'});say(g,'EARTH MART',x+a,62,42,{f:latin,w:800,c:'#fff'})})
  tile('ごちそうさま',72,110,(g,w,h)=>{fill(g,'#efe2b8',0,0,w,h);tate(g,'ごちそうさま',46,22,12.4,{f:brush,w:700,c:'#231a0c'});fill(g,'#b22a1c',14,82,15,15)})
- tile('お米のキャラメル',290,190,(g,w,h)=>{fill(g,'#e6e5e2',0,0,w,h);for(const [x,s] of [[46,1],[244,-1]]){g.strokeStyle='#8f8f8d';g.lineWidth=3.4;for(let i=0;i<4;i++){g.beginPath();g.arc(x+s*26,95,58-i*5,s>0?pi*(.72+i*.05):-pi*(.28-i*.05),s>0?pi*(1.28-i*.05):pi*(.28-i*.05));g.stroke()}}say(g,'お米のキャラメル',w/2,98,22,{w:700,c:'#1c1c1e',a:'center'});say(g,'Rice Caramel',w/2,120,12,{f:latin,c:'#333',a:'center'})})
+ tile('お米のキャラメル',290,190,(g,w,h)=>{fill(g,'#e6e5e2',0,0,w,h);for(const [x,s] of [[46,1],[244,-1]]){g.strokeStyle='#8f8f8d';g.lineWidth=3.4;for(let i=0;i<4;i++){g.beginPath();g.arc(x+s*26,95,58-i*5,s>0?pi*(.72+i*.05):-pi*(.28-i*.05),s>0?pi*(1.28-i*.05):pi*(.28-i*.05));g.stroke()}}say(g,'お米由来の原材料をつむいでできた',w/2,72,10,{w:500,c:'#1c1c1e',a:'center',max:176});say(g,'お米のキャラメル',w/2,98,22,{w:700,c:'#1c1c1e',a:'center'});say(g,'Rice soft candy',w/2,118,13,{f:latin,c:'#333',a:'center'});say(g,'made by weaving together rice-derived ingredients.',w/2,131,7,{f:latin,c:'#333',a:'center',max:180})})
  tile('配布の札',110,140,(g,w,h)=>{fill(g,'#ebeae6',0,0,w,h);say(g,'お米のキャラメル',w/2,24,11,{w:700,a:'center'});rows(g,12,36,84,6,10,.5);fill(g,'#1c1c1e',14,102,26,26);for(let i=0;i<30;i++)fill(g,'#ebeae6',15+Math.floor(rnd()*8)*3,103+Math.floor(rnd()*8)*3,3,3);rows(g,48,106,48,3,8,.45)})
  // 卓上へ投影する言葉（透明な地に白い文字）
  tile('投影の問い',370,100,(g,w,h)=>{say(g,'食べるって、なんだろう？',w/2,44,28,{w:600,c:'#fff',a:'center'});say(g,'What does it mean to eat?',w/2,82,26,{f:'"Times New Roman",Times,serif',w:700,c:'#fff',a:'center'})})
@@ -206,7 +208,7 @@ function sheet(cells,W,k,mobile,renderer){
  const out={texture:null,rect:k=>rects[k],size:[W*k,H*k],list:cells.map(c=>[c.key,c.w,c.h]),get ready(){return next>=cells.length},
   paint(limit){
    if(next>=cells.length)return true
-   if(!canvas){canvas=document.createElement('canvas');canvas.width=W*k;canvas.height=H*k;g=canvas.getContext('2d',{willReadFrequently:false})}
+   if(!canvas){canvas=document.createElement('canvas');canvas.width=W*k;canvas.height=H*k;g=pen(canvas.getContext('2d',{willReadFrequently:false}),letters)}
    const t=performance.now()
    do{const c=cells[next++];g.save();g.setTransform(k,0,0,k,c.x*k,c.y*k);g.beginPath();g.rect(0,0,c.w,c.h);g.clip();g.lineCap='butt';g.lineJoin='miter';c.draw(g,c.w,c.h);g.restore()}while(next<cells.length&&performance.now()-t<limit)
    if(next<cells.length)return false

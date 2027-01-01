@@ -1,5 +1,7 @@
 // S01 コモンズ-C 館内の造形部品と材質。
 // 館内座標 u は正面左端(入館者から見て左)から右、v は正面から奥、y は世界の高さ。単位m。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
 import {fixedPrint} from './static-memory.js'
@@ -141,7 +143,7 @@ void main(){
 function sheet(mobile){
  const W=4096,H=2816,q=mobile?.5:1
  const canvas=document.createElement('canvas');canvas.width=W*q;canvas.height=H*q
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),inkLetters)
  g.scale(q,q);g.fillStyle='#000';g.fillRect(0,0,W,H)
  const rects=new Map()
  const wait=[],rows=[];let foot=0

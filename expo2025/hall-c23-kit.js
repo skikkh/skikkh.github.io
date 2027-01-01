@@ -1,5 +1,7 @@
 // C23 コモンズ-B　館内の組立部品。形・印刷面・通行域を同じ座標で作る。
 // 館の座標: x は正面西端から東へ、z は正面の壁芯から外向き（館内は負）、y は会場の高さ。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 import {fixedPrint} from './static-memory.js'
@@ -148,7 +150,7 @@ export function kit(mobile){
     s=sheets.find(o=>o.y+h<=size)
     if(!s){
      const canvas=document.createElement('canvas');canvas.width=canvas.height=size*scale
-     const ctx=canvas.getContext('2d');ctx.scale(scale,scale)
+     const ctx=pen(canvas.getContext('2d'),letters);ctx.scale(scale,scale)
      sheets.push(s={canvas,ctx,y:0,rows:[],i:sheets.length})
     }
     s.rows.push(row={s,x:0,y:s.y,h});s.y+=h

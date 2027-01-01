@@ -1,5 +1,7 @@
 // P36 北欧館の文字と印刷面。館内写真と来場映像で読めた文だけを新しく組む。
 // 未読: 廃棄物の台の見出し、食の台の和文見出し、水の掲示の手に隠れた行頭。これらは描かない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const S=2048
 export const at={
@@ -27,7 +29,7 @@ function flag(c,k,x,y,h){
 export function printing(mobile){
  const board=document.createElement('canvas'),ratio=mobile?.5:1
  board.width=board.height=S*ratio
- const c=board.getContext('2d')
+ const c=pen(board.getContext('2d'),letters)
  c.scale(ratio,ratio)
  let seed=3609
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)

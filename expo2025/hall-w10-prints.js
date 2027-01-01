@@ -1,11 +1,14 @@
 // タマー内の文字と床の刷り。会期中の来場者写真で読めた文言だけを組む。読めない解説は行の濃淡に留める。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 // 2048×1024 の座標。携帯では同じ割付のまま半分の解像度で描く。
 export const regions={
   caption:[0,0,512,512],hop:[0,520,1240,300],led:[520,0,256,256],
   final:[784,0,384,84],interstice:[784,88,384,84],liminal:[784,176,384,84],
   bubbles:[1176,0,328,250],planet:[1512,0,250,330],order:[1770,0,250,330],
-  lines:[520,264,250,250],kana:[0,828,1024,128],lanes:[784,268,384,240],steps:[1250,340,384,300],monitor:[1660,340,340,320]
+  lines:[520,264,250,250],kana:[0,828,1024,128],lanes:[784,268,384,240],steps:[1250,340,384,300],monitor:[1660,340,340,320],
+  maybe:[1260,690,160,110],photo:[1440,680,190,280],spot:[1650,680,220,260]
 }
 // 5×7の字形。LEDの画素を一粒ずつ置く。
 const glyph={
@@ -18,7 +21,7 @@ const glyph={
 export function printW10(mobile){
   const canvas=document.createElement('canvas'),k=mobile?.5:1
   canvas.width=2048*k;canvas.height=1024*k
-  const c=canvas.getContext('2d')
+  const c=pen(canvas.getContext('2d'),letters)
   c.scale(k,k)
   let seed=1671
   const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -75,6 +78,11 @@ export function printW10(mobile){
   c.save();c.translate(1798,34);c.rotate(-.35);rect(-20,-8,44,17,'#e9dfc3');c.restore();c.save();c.translate(1996,38);c.rotate(.5);rect(-22,-8,44,17,'#e9dfc3');c.restore()
   rect(...regions.lanes,'#101a30')
   for(let i=0;i<26;i++)rect(784+i*14.8,268+rnd()*150,11,30+rnd()*80,['#24518f','#1c3568','#3f7cc0','#6f3aa0'][rnd()*4|0])
+  // 三台目の左の側板の吹き出しと、横たわるネギの脇の札。英文の一部と写真の中身は読めず、空けた。
+  rect(...regions.maybe,'#eceae6');['MAYBE','THE BUTTON','WAS YOU'].forEach((s,i)=>text(s,1340,722+i*30,23,'#28231f',700,150,'center','Arial,sans-serif'))
+  rect(...regions.photo,'#39463f');c.fillStyle='#e6dcec';c.fillRect(1498,712,74,46);c.fillRect(1520,698,30,16);c.beginPath();c.arc(1535,735,17,0,7);c.lineWidth=5;c.strokeStyle='#39463f';c.stroke()
+  text('フォトスポット',1535,790,23,'#e6dcec',700,170,'center');text('Photo Spot',1535,816,20,'#e6dcec',500,170,'center');text('拍照打卡点',1535,842,20,'#e6dcec',500,170,'center');text('ネギに座って撮影可',1535,884,18,'#e6dcec',500,172,'center')
+  rect(...regions.spot,'#211d1c');text('Photo spot',1760,722,34,'#f6f4f2',700,200,'center','Arial,sans-serif');c.fillStyle='#f6f4f2';c.beginPath();c.roundRect(1706,742,108,186,14);c.fill();rect(1716,766,88,130,'#3a3c40');c.beginPath();c.arc(1760,912,8,0,7);c.fillStyle='#211d1c';c.fill()
   // 段状ケースのLED。青緑の帯と赤の二状態のうち、来場者映像で見える赤を静止で残す。
   rect(...regions.steps,'#e2241a')
   for(let y=0;y<300;y+=5)rect(1250,340+y,384,1.4,'rgba(120,8,6,.28)')
@@ -85,7 +93,7 @@ export function printW10(mobile){
   pixel(['11111','10000','10000','10000','11111'],1688,418,9.4,'#d9f6ff');pixel(['11111','10001','10001','10001','11111'],1752,418,9.4,'#d9f6ff');pixel(['101','010'],1700,494,9.4,'#7fd6ff')
   // 解説板の未読部分は、題字と三か国語の行の配置だけを残す。
   rect(...regions.lines,'#e3e2dc')
-  const row=(x,y,w,h,a)=>{for(let i=0;i<w;i+=h*.86)rect(x+i,y,h*.62*(.55+rnd()*.45),h,'rgba(40,42,45,'+a+')')}
+  const row=(x,y,w,h,a)=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */for(let i=0;i<w;i+=h*.86)void[x+i,y,h*.62*(.55+rnd()*.45),h,'rgba(40,42,45,'+a+')']}
   row(540,292,96,7,.62);for(let i=0;i<9;i++)row(540,322+i*10,150-(i%4)*17,4.4,.44)
   for(let i=0;i<8;i++){row(540,428+i*7,88-(i%3)*12,2.8,.4);row(652,428+i*7,86-(i%4)*13,2.8,.4)}
   // 「ドリップドロップ」で落ちた仮名。

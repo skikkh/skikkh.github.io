@@ -61,10 +61,7 @@ function pen(g,W,H){
   },
   hex(x,y,r,c,w,ratio=.62){p.line([[0,1],[ratio,.46],[ratio,-.46],[0,-1],[-ratio,-.46],[-ratio,.46]].map(([a,b])=>[x+a*r,y+b*r]),c,w,true)},
   // 判読できない行。語の切れ目と濃さだけを残し、読める字は作らない。
-  unread(x,y,w,h,c,seed=1){
-   let u=0,k=seed
-   while(u<w){const l=h*(1.2+(k*7%5)*.55);g.fillStyle=c;g.globalAlpha=.55;g.fillRect(x+u,Y(y+h*.62),Math.min(l,w-u),h*.34);g.globalAlpha=1;u+=l+h*.45;k+=3}
-  }
+  unread(x,y,w,h,c,seed=1){g.fillStyle=c/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  }
  return p
 }

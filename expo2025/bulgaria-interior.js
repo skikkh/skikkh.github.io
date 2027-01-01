@@ -1,5 +1,7 @@
 // S12 「現在」の展示。入口からの点群の連続線、施工側3-7とDSCF6999、
 // 4Kの15秒と別撮影の50秒・100秒の順に形状を照合。寸法・照明は写真比率を含む。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {exhibitParts} from './exhibit-parts.js'
 import {bulgariaPose,displays,seats,forecourt,futureWall,futureDoor} from './exhibit-route.js'
@@ -644,7 +646,7 @@ function showCaption(){
  if(typeof document==='undefined')return null
  const canvas=document.createElement('canvas')
  canvas.width=512;canvas.height=256
- const ctx=canvas.getContext('2d')
+ const ctx=pen(canvas.getContext('2d'),letters)
  ctx.textAlign='center';ctx.fillStyle='#e1e7f5'
  for(let i=0;i<21;i++)for(let j=0;j<21;j++){
   if((i<6||i>14)&&j<6||i<6&&j>14)continue

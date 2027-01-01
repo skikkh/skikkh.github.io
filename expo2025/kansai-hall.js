@@ -3,6 +3,8 @@
 // 色と形は同じ報告書の竣工写真、Panasonicの納入事例、会期中の来場者写真と照合した。
 // 通路の挿絵、府県の写真、像と作品は複製せず、色の分布と大きさだけを置く。
 // 兵庫、鳥取、徳島、京都の奥は、同じ平面図の点へ施工事例の写真の角を重ねて撮影位置を解き、高さと什器を決めた。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 const CX=296.670027,CZ=-221.392389,C=.6857384,S=.7278481
@@ -252,6 +254,8 @@ function booths(kit){
  plane([[-10.2,F+1.62,.53],[-7,F+1.62,.505],[-7,F+2.62,.505],[-10.2,F+2.62,.53]],0xffffff,1,1,sheet(1024,256,512,160))
  box(-8.65,F+.52,1.05,2.7,1.04,.62,0x7b4c2c,10,.9);box(-8.65,F+1.06,1.05,2.84,.05,.74,0x936039,10,1)
  box(-11.35,F+2.35,.62,1.22,.7,.06,0x274b46,19,1);tube(-7.55,4.75,F,.46,.95,0xa5794f,13,1,9,.8)
+ // 観光案内の板。写真では出口の開口の右の壁。
+ {const r=run([-12.1,3.2],[-8.1,7.2]),[p,q]=[r.at(1.9,-.075),r.at(3.6,-.075)];plane([[q[0],F+1.35,q[1]],[p[0],F+1.35,p[1]],[p[0],F+1.85,p[1]],[q[0],F+1.85,q[1]]],0xffffff,1,1,sheet(1440,900,204,60))}
  dinosaur(kit)
  // 滋賀。黒い入口。奥の幕と冊子棚。
  flat([...arc(-125.8,-88.6),[-20,.4],[-15,-11.2]],F,0x2b2b2e,8,.35)
@@ -309,8 +313,10 @@ function booths(kit){
   const r=run([9.2,5.66],[5.3,3.32]),put=(s,h,t,w,e,d,rgb,kind=0,v=.8)=>{const [x,z]=r.at(s,t);box(x,F+h,z,w,e,d,rgb,kind,v,r.turn)}
   put(2.2,1.75,.13,3,3.1,.04,0x3a3a40,0,.5);put(2.2,2.95,.16,3,.7,.03,0xc0202c,0,.8)
   const [p,q]=[r.at(.75,.185),r.at(3.65,.185)];plane([[p[0],F+2.66,p[1]],[q[0],F+2.66,q[1]],[q[0],F+3.24,q[1]],[p[0],F+3.24,p[1]]],0xffffff,1,1,sheet(1536,420,512,102))
+  // 棚の奥の作家名の札。来場者から見て左から黄、赤、青。
+  for(let i=0;i<3;i++){const s=1.57+.63*i,[p,q]=[r.at(s-.25,.204),r.at(s+.25,.204)];plane([[p[0],F+1.862,p[1]],[q[0],F+1.862,q[1]],[q[0],F+1.945,q[1]],[p[0],F+1.945,p[1]]],0xffffff,1,1,sheet(1140,900+i*30,156,26))}
   put(2.2,1.02,.18,1.9,1.9,.03,0xb08a58,10,.7);for(const h of [.07,.45,.83,1.21,1.59,1.97])put(2.2,h,.31,1.9,.03,.26,0xc9a877,10,.9);for(const s of [1.26,1.88,2.52,3.14])put(s,1.02,.31,.03,1.9,.26,0xc9a877,10,.85)
-  for(let i=0;i<15;i++){const row=i/3|0;put(1.57+.63*(i%3)+.03*((i*5)%4-1.5),.23+.38*row,.3,.3+.04*((i*3)%4),.24+.02*(i%3),.15,[0xb9b2a4,0x7d8b93,0xa8574c,0xc7b06a,0x68776a][i*3%5],0,.7)}
+  for(let i=0;i<15;i++){const row=i/3|0,top=row>3;put(1.57+.63*(i%3)+.03*((i*5)%4-1.5),top?1.707:.23+.38*row,.3,.3+.04*((i*3)%4),top?.2:.24+.02*(i%3),.15,[0xb9b2a4,0x7d8b93,0xa8574c,0xc7b06a,0x68776a][i*3%5],0,.7)}
  }
  // 兵庫。床は扇形のまま、白い廊下と奥は hyogo で置く。
  flat([...arc(19.5,57.9),[15.9,9.6],[10.85,18.6],[2.2,18.6]],F,0x53524f,9,.8)
@@ -454,7 +460,7 @@ function hyogo(kit){
  for(let i=0;i<9;i++)for(const t of [.35,1.4]){const [x,z]=lane.at(1.3+i*.92,t);lamp(x,z,F+2.992)}
  for(let i=0;i<5;i++)for(const z of [16.72,17.95])lamp(5+i*1.05,z,F+2.992)
  // 読めた文言だけを、写真で写る順に置く。
- face(lane,4.45,5.95,1.45,2.43,.05,0xdddbd7,37,1,sheet(1024,548,300,196));face(lane,6.5,8.6,2.18,2.45,.05,0xdddbd7,37,1,sheet(1024,748,340,44))
+ face(lane,4.45,5.45,2.2,2.853,.05,0xdddbd7,37,1,sheet(1024,548,300,196));face(lane,4.72,5.34,1.17,2.085,.05,0xdddbd7,37,1,sheet(1310,898,84,124));face(lane,5.78,6.05,1.3,2.59,.05,0xdddbd7,37,1,sheet(1400,898,26,124));face(lane,6.5,8.6,2.18,2.45,.05,0xdddbd7,37,1,sheet(1024,748,340,44))
  {const r=run([10.24,18.28],[4.4,18.28]);face(r,.35,1.5,1.95,2.38,.01,0xdddbd7,37,1,sheet(1024,796,240,90))}
  face(inner,inner.l-2.6,inner.l-.2,2.17,2.82,.06,0xdddbd7,37,1,sheet(1330,548,430,116))
  {const s=inner.l-.95,p=inner.at(s,.06);box(p[0],F+1.03,p[1],.86,2.06,.04,0xe3e3e0,23,.86,inner.turn);const q=inner.at(s-.33,.1);box(q[0],F+1,q[1],.03,.2,.05,0x9b9b99,17,1,inner.turn)}
@@ -619,6 +625,8 @@ function tunnel({plane,flat}){
  const e=(t,u)=>[a[0]+d[0]*u+n[0]*t,a[1]+d[1]*u+n[1]*t]
  flat([e(-1.3,.1),e(1.3,.1),e(1,4.9),e(-1,4.9)],F+.006,0x5f86d8,22,.8)
  const [p,q]=[e(-1.1,5),e(1.1,5)];plane([[p[0],F,p[1]],[q[0],F,q[1]],[q[0],F+2.6,q[1]],[p[0],F+2.6,p[1]]],0x241c14,0,.5)
+ // 奥の壁の題。人の背丈より上から縦に組む。
+ const w=(t,h)=>{const o=e(t,4.985);return [o[0],F+h,o[1]]};plane([w(-.42,.68),w(-.18,.68),w(-.18,1.59),w(-.42,1.59)],0xffffff,1,.8,sheet(1030,898,32,121));plane([w(-.18,1.46),w(.2,1.46),w(.2,1.55),w(-.18,1.55)],0xffffff,1,.8,sheet(1066,898,64,15));plane([w(-.49,1.42),w(-.42,1.42),w(-.42,1.56),w(-.49,1.56)],0xffffff,1,.8,sheet(1066,916,14,28));plane([w(-.13,.71),w(.73,.71),w(.73,1.395),w(-.13,1.395)],0xffffff,1,.8,sheet(1780,770,250,199))
 }
 function print(ctx){
  const serif='"Hiragino Mincho ProN","Noto Serif JP",serif',sans='"Helvetica Neue","Hiragino Sans","Noto Sans JP",sans-serif'
@@ -643,7 +651,7 @@ function print(ctx){
   ctx.font=`700 13px ${sans}`;ctx.textAlign='left';ctx.fillText(jp,x+12,705)
   ctx.font=`400 7px ${sans}`;ctx.fillText(en+' Prefecture',x+12,717)
   ctx.globalAlpha=.62
-  for(let j=0;j<22;j++)if(j!==10)ctx.fillRect(x+12,730+j*7,j===9||j===21?48:88,1.7)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   ctx.globalAlpha=.82;ctx.fillStyle='#efece6'
   for(const q of [[4,948,22,936,34,944,30,958,38,968,22,974,16,964],[40,930,58,922,66,934,74,930,78,946,66,956,60,948,48,952],[62,962,76,952,92,960,104,950,110,966,98,984,84,978,80,994,68,986],[34,984,48,980,54,994,42,1004]]){ctx.beginPath();for(let j=0;j<q.length;j+=2)ctx[j?'lineTo':'moveTo'](x+q[j],q[j+1]);ctx.closePath();ctx.fill()}
   ctx.globalAlpha=1;ctx.restore()
@@ -657,7 +665,7 @@ function print(ctx){
  // 福井の切文字。
  ctx.fillStyle='#cbb48d';ctx.fillRect(1024,256,512,160);ctx.fillStyle='#4a281b';ctx.textAlign='center'
  ctx.font=`900 74px ${sans}`;ctx.fillText('恐竜王国福井',1280,338,470);ctx.font=`italic 700 34px ${sans}`;ctx.fillText('Dinosaur Kingdom FUKUI',1280,392,440)
- ctx.fillStyle='#eeece8';ctx.fillRect(1024,416,512,128);ctx.fillStyle='#2a83b8';ctx.font=`700 50px ${sans}`;ctx.fillText('HYOGO',1190,475,190);ctx.fillText('Mirai BUS',1210,525,250)
+ ctx.fillStyle='#eeece8';ctx.fillRect(1024,416,512,128);ctx.fillStyle='#2a83b8';ctx.font=`700 50px ${serif}`;ctx.fillText('HYOGO',1190,475,190);ctx.fillText('Mirai BUS',1210,525,250)
  // 鳥取の掲示壁。
  ctx.fillStyle='#f4f2ec';ctx.fillRect(1536,0,512,416)
  for(let i=0;i<9;i++){ctx.fillStyle=['#6b7f58','#a44b38','#5f7f98','#c99b55','#b7b0a0'][(i*3)%5];ctx.fillRect(1800+(i%3)*84,4+(i/3|0)*62,80,58)}
@@ -674,17 +682,34 @@ function print(ctx){
  lay(1900,548,132,86,'#dfeaf2');ctx.fillStyle='#2c6fae';ctx.fillRect(1900,548,132,16);line('出口',1966,612,42,'#24364a',100)
  // 時刻表。題と行の文言だけ。読めない時刻は濃淡に留める。
  lay(1536,776,226,120,'#8fd0ea');line('タイムスケジュール',1602,794,13,'#17324c',118);line('Time Schedule',1572,806,8,'#17324c',70,400)
- for(let i=0;i<2;i++)for(let j=0;j<7;j++){const x=1544+i*108,y=811+j*11.4;ctx.fillStyle=j%2?'#2a5fd0':'#1b48b4';ctx.fillRect(x,y,102,10.8);ctx.globalAlpha=.75;ctx.fillStyle='#dce8f8';ctx.fillRect(x+4,y+3.6,16,3.4);ctx.globalAlpha=1;line('ミライバス Mirai BUS',x+62,y+8.3,7.4,'#fff',70)}
+ for(let i=0;i<2;i++)for(let j=0;j<7;j++){const x=1544+i*108,y=811+j*11.4;ctx.fillStyle=j%2?'#2a5fd0':'#1b48b4';ctx.fillRect(x,y,102,10.8);/* 読めない行。文字に見せかけないため描かない（未確認） */line('ミライバス Mirai BUS',x+62,y+8.3,7.4,'#fff',70)}
  // 鳥取の赤い壁の題字。
  lay(1536,420,512,102,'#c0202c');line('MANGA KINGDOM TOTTORI',1792,446,24,'#fff',400);ctx.font=`900 50px ${sans}`;ctx.fillStyle='#fff';ctx.fillText('まんが王国とっとり',1792,502,480)
+ // 鳥取の棚の作家名、三重の奥の題、兵庫の縦の題、福井の観光の板。
+ for(const [i,bg,ink,en,jp]of [[0,'#f2d21c','#1c1c1c','Shigeru Mizuki','水木しげる'],[1,'#d8281e','#fff','Gosho Aoyama','青山剛昌'],[2,'#0f63b8','#fff','Jiro Taniguchi','谷口ジロー']]){const y=900+i*30;lay(1140,y,156,26,bg);line(en,1218,y+15.5,15,ink,150,500);line(jp,1218,y+23,6,ink,60)}
+ const stack=(t,x,y,size,step,color,font=sans,weight=900)=>{ctx.font=`${weight} ${size}px ${font}`;[...t].forEach((c,i)=>{ctx.fillStyle=typeof color==='string'?color:color(i);if(c==='。')ctx.fillText(c,x+size*.62,y+i*step-size*.55);else if(c==='＝'){ctx.fillRect(x-size*.17,y+i*step-size*.78,size*.11,size*.78);ctx.fillRect(x+size*.07,y+i*step-size*.78,size*.11,size*.78)}else ctx.fillText(c,x,y+i*step)})}
+ lay(1030,898,32,121,'#130f0d');stack('美し国三重',1046,923,25,23.4,'#f4f1ea',serif,700)
+ lay(1066,898,64,15,'#130f0d');line('Umashi-Kuni Mie',1098,908.5,8,'#c9a24e',60,400)
+ lay(1066,916,14,28,'#130f0d');stack('うま',1073,928,10.5,12,'#f4f1ea',serif,400)
+ // 三重の壁の見出しと丸い札。撮影者の違う写真で読めた物。本文と県の地図は描いていない（未確認）。
+ {lay(1780,770,250,199,'#130f0d');const pt=(x,y)=>[1780+x*.2198,770+y*.2198],say=(s,x,y,z,c,a,f=serif,m)=>{ctx.textAlign=a;ctx.fillStyle=c;ctx.font=`${z>60?700:400} ${z*.2198}px ${f}`;const p=pt(x,y);ctx.fillText(s,p[0],p[1],m&&m*.2198)},pale='#f4f1ea',gold='#a08a5a'
+ for(const [a,ax,ay,b,bx,by,e,ex,ey,r]of [['豊かな',266,150,'自然',372,160,'Abundant Nature',340,196,156],['心',774,362,'のふるさと',846,364,'Historic Sites',772,400,122],['食',242,536,'の宝庫',314,540,'A Treasure of Food',240,574,176],['文化',760,776,'の融合',894,780,'Cultural Harmony',757,818,162]]){const h=a==='豊かな';say(a,ax,ay,h?36:64,pale,'left',serif,h?96:a==='文化'?128:64);say(b,bx,by,h?64:36,pale,'left',serif,h?124:b==='のふるさと'?148:98);say(e,ex,ey,24,gold,'left',serif,r)}
+ for(const [t,e,x,y,r]of [['海','Seas',197,206,64],['山','Mountains',327,303,60],['川','Rivers',459,296,59],['伊勢','Ise',772,210,58],['熊野','Kumano',906,210,61],['聖地','Sacred Land',1036,262,64],['海の幸','From|the Sea',211,685,63],['山の幸','From|the Mountains',346,704,60],['野の幸','From|the Fields',467,634,59],['街道','Ancient Roads',700,668,59],['芸術','Arts',829,630,59],['産業','Industry',961,654,62]]){const p=pt(x,y);ctx.strokeStyle='#d8d4c4';ctx.lineWidth=.6;ctx.beginPath();ctx.arc(p[0],p[1],r*.2198,0,Math.PI*2);ctx.stroke();const q=e.split('|');say(t,x,y+(q[1]?6:14),t.length>2?32:36,pale,'center',serif,r*1.5);q.forEach((s,i)=>say(s,x,y+(q[1]?30:42)+i*17,16,pale,'center',serif,r*1.6))}
+ ctx.textAlign='center'}
+ lay(1310,898,84,124);ctx.fillStyle='#d81e6b';ctx.fillRect(1370,901,19,19);stack('国生み神話。',1379.5,917.5,17.5,20.5,i=>i?'#26282b':'#fff');stack('巧みな航海。',1352,917.5,18.5,20.5,'#26282b');stack('漁業＝観光。',1323,917.5,20,21,'#26282b')
+ lay(1400,898,26,124);stack('自治会がつくった株式会社で',1420,906.8,9.3,9.35,i=>i<12?'#d81e6b':'#26282b',sans,700);stack('丹波の名産品を体験',1408.5,906.8,9.3,9.35,'#26282b',sans,700)
+ lay(1440,900,204,60,'#f7f5f3');ctx.fillStyle='#4a2c22';ctx.beginPath();ctx.roundRect(1446,906,192,23,11.5);ctx.fill();ctx.fillStyle='#f7f5f3';ctx.beginPath();ctx.roundRect(1447,907,146,21,[10.5,0,0,10.5]);ctx.fill()
+ line('福井　観光　Fukui Tourism',1520,921.5,10.5,'#4a2c22',134);ctx.strokeStyle='#f7f5f3';ctx.lineWidth=2;ctx.beginPath();ctx.arc(1612,915.5,5,0,Math.PI*2);ctx.moveTo(1616,919.5);ctx.lineTo(1621,924.5);ctx.stroke()
+ line('福井県公式観光サイト',1489,940,4,'#33363a',42,400);line('ふくいドットコム',1493,950,8,'#33363a',52,500)
+ ctx.fillStyle='#ef8354';ctx.beginPath();ctx.arc(1543,940,5.4,0,Math.PI*2);ctx.fill();ctx.font=`400 11px ${serif}`;ctx.fillStyle='#5a4a44';ctx.fillText('ENJOY',1572,943,32);ctx.fillText('FUKUI',1572,954,32)
  // 円卓の案内札。0と2は青い札、1は会場共通のE01の札、3は文言を写真で確かめた兵庫の札。
  for(let i=0;i<4;i++){
   const x=1762+i*68,y=640,blue=i%2===0
   lay(x,y,64,104,'#f6f5f2')
   if(blue){
-   ctx.fillStyle='#2b6cab';ctx.fillRect(x,y,64,20);ctx.fillStyle='#dfe9f3';ctx.fillRect(x+10,y+6,44,2.5);ctx.fillRect(x+16,y+12,32,2)
+   ctx.fillStyle='#2b6cab';ctx.fillRect(x,y,64,20)/* 読めない行。文字に見せかけないため描かない（未確認） */
    ctx.fillStyle='#2f3438';for(let a=0;a<13;a++)for(let b=0;b<13;b++){const corner=(a<5&&b<5)||(a>7&&b<5)||(a<5&&b>7);if(corner?((a%8===0||a%8===4||b%8===0||b%8===4)||(a%8===2&&b%8===2)):(a*7+b*11+a*b)%5<2)ctx.fillRect(x+12.5+a*3,y+30+b*3,3,3)}
-   ctx.fillStyle='#8b9299';for(let j=0;j<5;j++)ctx.fillRect(x+9,y+76+j*5,j%2?34:46,1.6)
+   /* 読めない行。文字に見せかけないため描かない（未確認） */
   }else{
    ctx.fillStyle='#2f6db4';ctx.beginPath();ctx.moveTo(x,y+30);ctx.quadraticCurveTo(x+9,y+66,x,y+104);ctx.fill();ctx.fillStyle='#d3303c';ctx.beginPath();ctx.moveTo(x+64,y);ctx.quadraticCurveTo(x+50,y+58,x+64,y+104);ctx.fill()
    ctx.fillStyle='#c4252d';ctx.fillRect(x+8,y+30,48,10);line('E01',x+32,y+38,8,'#fff',20)
@@ -700,7 +725,7 @@ function print(ctx){
  label('とっとリアル・',1550,112,50,'#1c5fa8',260);label('パビリオン',1812,112,50,'#d3202c',205);label('鳥取県へ出かけよう！',1552,160,34,'#1c5fa8',270)
  ctx.fillStyle='#1f2b38';ctx.font=`700 15px ${sans}`;ctx.fillText('A Totally Real Theme Park:Tottori Prefecture',1552,186,300);ctx.fillText("Let's travel to Tottori!",1552,206)
  ctx.fillStyle='#1c5fa8';ctx.beginPath();ctx.arc(1622,300,58,0,Math.PI*2);ctx.fill();ctx.fillStyle='#f4f2ec';ctx.beginPath();ctx.arc(1622,300,46,0,Math.PI*2);ctx.fill();ctx.fillStyle='#d3202c';ctx.beginPath();ctx.ellipse(1622,304,30,17,0,0,Math.PI*2);ctx.fill()
- ctx.fillStyle='#7f8b96';for(let j=0;j<13;j++)ctx.fillRect(1702,250+j*8,j%4===3?60:112,2.4)
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  ctx.fillStyle='#8fbfd8';ctx.fillRect(1850,236,190,150);ctx.fillStyle='#f0d45a';for(let j=0;j<5;j++){ctx.beginPath();ctx.ellipse(1880+j*33,300+(j%2)*38,20,11,.4,0,Math.PI*2);ctx.fill()}
 }
 const passage=`
@@ -1095,7 +1120,7 @@ export function kansaiHall(meshes,light){
   if(camera)attend(camera.position)
   if(image.image)return
   const c=document.createElement('canvas');c.width=2048;c.height=1024
-  print(c.getContext('2d'));image.image=c;image.needsUpdate=true
+  print(pen(c.getContext('2d'),letters));image.image=c;image.needsUpdate=true
  }
  mesh.material.addEventListener('dispose',()=>{image.dispose();image.image=null})
  meshes.push(mesh,pane,rooms,leaves)

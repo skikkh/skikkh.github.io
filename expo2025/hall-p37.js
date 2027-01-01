@@ -172,7 +172,7 @@ function displays(b,g,sh){
   b.quad([u-.014,y-h,v-w],[u-.014,y-h,v+w],[u-.014,y+h,v+w],[u-.014,y+h,v-w],0xf2efe8,0);b.print([u-.0165,y,v],[0,0,.119],[0,.192,0],k,0,19)
   g.quad([u-.028,y-h+.02,v-w+.02],[u-.028,y-h+.02,v+w-.02],[u-.028,y+h-.02,v+w-.02],[u-.028,y+h-.02,v-w+.02],0xc7d0cc,13)
  }
- for(const y of [1.86,1.36])boardOn(b,'unread',p.art,y,-6.42,-1,0,.36,.216);lamp(b,p.art,2.005,-6.42,-1,0)
+ for(const [k,y] of [['earthen',1.86],['painting',1.36]])boardOn(b,k,p.art,y,-6.42,-1,0,.36,.216);lamp(b,p.art,2.005,-6.42,-1,0)
  // 明るい一角の大型表示器と丸卓。画面は消灯した黒面。
  b.box(3.3,4.5,.89,2.95,-1.035,-.952,black,14);b.box(3.335,4.465,.925,2.915,-1.038,-1.0345,0x09090c,23)
  for(const y of [1.62,1.42])boardOn(b,'unread',4.78,y,p.front,0,-1,.24,.144)

@@ -1,5 +1,7 @@
 // W07 館内の座標、面の組立、照明、文字版面。
 // u は正面右の角から長辺に沿って奥へ、v は長辺の外壁から館内へ。s,t は正面の壁に沿う座標。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
 import {attachDetail} from './detail-assets.js'
@@ -253,7 +255,7 @@ export function chamfer(x,y,w,h,c=.12,d=c){
 export function lettering(){
   const canvas=document.createElement('canvas')
   canvas.width=canvas.height=2048
-  const a=canvas.getContext('2d',{alpha:false}),area={}
+  const a=pen(canvas.getContext('2d',{alpha:false}),letters),area={}
   a.fillStyle='#000';a.fillRect(0,0,2048,2048)
   const face='"Hiragino Sans","Noto Sans JP",sans-serif'
   function tile(key,x,y,w,h,draw,back='#000'){

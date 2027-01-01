@@ -1,3 +1,5 @@
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import {poleCloths} from './pavilion-cloth.js'
 // C01　開館後の9月9日。11-2 の中庭壁を原点にし、11-1と11-5の実測壁を別の軸に取る。
 import * as T from './lib/three.module.min.js'
@@ -96,7 +98,7 @@ export function nepalVisit(meshes,light,mobile,ring){
  const atlas=document.createElement('canvas')
  const scale=mobile?.75:1
  atlas.width=1920*scale;atlas.height=1184*scale
- const ctx=atlas.getContext('2d')
+ const ctx=pen(atlas.getContext('2d'),letters)
  ctx.scale(scale,scale)
  const blockers=[],floors=[],glass=[]
  // x,zは各棟のローカル座標。通れる矩形と障害物は造作と同時に定義する。
@@ -606,7 +608,7 @@ export function nepalVisit(meshes,light,mobile,ring){
   text('エレベーターをご利用のお客様は',80,40,10,'#2a2426',148)
   text('こちらにお並びください',67,66,11,'#2a2426',124)
   text('エレベーターは車椅子、ベビーカー',55,93,6,'#c33a30',92)
-  for(let j=0;j<8;j++){ctx.fillStyle='#d1685e';ctx.fillRect(104+j*6,90.5,4.4,5)}
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   text('If you need to use the elevator, please line up here',80,111,6,'#2a2426',148)
   text('The elevator is for wheelchairs and strollers only',78,129,6,'#2a2426',143)
   text('Nepal pavilion',100,172,8,'#2a2426')
@@ -616,7 +618,7 @@ export function nepalVisit(meshes,light,mobile,ring){
  const paper=low(230,113,160,()=>{
   ctx.fillStyle='#f7f5f2';ctx.fillRect(0,0,113,160)
   for(const [j,w]of [62,38,0,70,66,58,0,44].entries()){
-   ctx.fillStyle=j?'#aeb0bb':'#7f8393';ctx.fillRect(56-w/2,62+j*9,w,j?2.4:3.6)
+   /* 読めない行。文字に見せかけないため描かない（未確認） */
   }
  })
  const guide=low(346,96,72,()=>{
@@ -1119,7 +1121,7 @@ export function nepalVisit(meshes,light,mobile,ring){
   const y=1.047-.014*j
   for(let k=0;k<3;k++){
    const x=-1.984+k*.116
-   front(x,x+.089+.017*sin(j+k),y,y+.0032,.244,0x9e9388)
+   /* 読めない行。文字に見せかけないため描かない（未確認） */
   }
  }
  stop(-2.124,-1.601,.023,.413)
@@ -1734,7 +1736,7 @@ export function nepalVisit(meshes,light,mobile,ring){
     if([3,8,12].includes(j))continue
     for(let i=0;i<12-(j===0?5:j%3);i++){
      ctx.fillStyle=j===0?'#493d31':'#9f8e79'
-     ctx.fillRect(298+6.4*i,8+j*5.2,5.4,j===0?3.4:2)
+     /* 読めない行。文字に見せかけないため描かない（未確認） */
     }
    }
    disc(368,85,3,'#963335')

@@ -188,6 +188,11 @@ function reception(k,sign){
   },back)
   sign('arrow',onto(easel,ft,back,[-.03,1.10,.020]),.345,.41,ft,back);sign('reserve',onto(easel,ft,back,[-.01,.69,.018]),.36,.392,ft,back)
   const [nu,nv]=things.notice,nt=-1.15;k.place([nu,F1,nv],0,()=>{k.lathe([[0,.02],[.17,.02],[.175,0]],0xd8d8d6,metal,22);k.rod(V(0,.02,0),V(0,1.04,0),.010,0xd0d1d2,metal,7)});k.place([nu,F1,nv],nt,()=>k.box(0,1.25,0,.31,.31,.01,0xf4f3ef,matte));sign('notice',onto([nu,F1,nv],nt,0,[0,1.25,.0065]),.30,.30,nt)
+  // 昇降口の横の注意事項と、列の先頭の札。場所は写真一枚の床の見え方から求めた推定。
+  const [hu,hv]=things.head,ht=-.75;post([hu,hv],.95)
+  k.place([hu,F1,hv],ht,()=>k.box(0,.66,.026,.30,.424,.008,0xf6f5f1,matte));sign('head',onto([hu,F1,hv],ht,0,[0,.66,.031]),.297,.42,ht)
+  const [wu,wv]=things.caution,wt=-1.6
+  k.place([wu,F1,wv],wt,()=>{k.box(0,.03,0,.36,.06,.30,0x8d95a3,matte);k.rod(V(0,.05,0),V(0,1.2,0),.011,0xeceae6,matte,8);k.box(0,.86,.016,.424,.895,.006,0xf6f5f1,matte)});sign('caution',onto([wu,F1,wv],wt,0,[0,.86,.020]),.42,.891,wt)
   // 大型の送風機。
   const [a,b]=things.fan
   k.place([a,F1,b],-.75,()=>{

@@ -1,5 +1,7 @@
 // P07 館内の印刷面と表示面。会期中の写真と映像で読めた文言だけを組み直す。
 // 写真の画素は使わない。読めない小字は行の位置と濃さだけを線で残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 const tau=Math.PI*2
 export const SIZE=2048
 // 壁画の版。SkyDrive の壁（左壁）と JAL の映像壁の昼の街の場面。
@@ -32,8 +34,8 @@ function tools(c){
   c.fillText(s,0,0);c.restore()
  }
  // 未読の小字。行の長さと濃さだけを残す。
- function rows(x,y,w,n,pitch,k,h=pitch*.3){
-  for(let i=0;i<n;i++)rect(x,y+i*pitch,w*(i===n-1?.55:.86+.14*r()),h,k)
+ function rows(x,y,w,n,pitch,k,h=pitch*.3){/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */
+  for(let i=0;i<n;i++)void[x,y+i*pitch,w*(i===n-1?.55:.86+.14*r()),h,k]
  }
  // 6つの回転翼と V 字の尾翼を持つ機体の横姿。向きは右が機首。
  function craft(x,y,s,body,wing,dark='#1c232e',flip=1){
@@ -148,13 +150,13 @@ function cityWall(t){
 }
 export function muralArt(scale=1){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=SIZE*scale
- const c=canvas.getContext('2d',{alpha:false});c.scale(scale,scale)
+ const c=pen(canvas.getContext('2d',{alpha:false}),letters);c.scale(scale,scale)
  const t=tools(c);t.rect(0,0,SIZE,SIZE,'#101114');skyWall(t);cityWall(t)
  return canvas
 }
 export function printArt(){
  const canvas=document.createElement('canvas');canvas.width=canvas.height=SIZE
- const c=canvas.getContext('2d'),t=tools(c),{rect,grad,text,rows,disc,line,poly,craft,mark,r}=t
+ const c=pen(canvas.getContext('2d'),letters),t=tools(c),{rect,grad,text,rows,disc,line,poly,craft,mark,r}=t
  const plate=(name,draw)=>{const [x,y,w,h]=PRINT[name];c.save();c.translate(x,y);c.beginPath();c.rect(0,0,w,h);c.clip();draw(w,h);c.restore()}
  plate('entrance',(w,h)=>{rect(0,0,w,h,'#1b1c20');c.translate(w*.5,h*.5);c.rotate(Math.PI/2);text('Entrance',0,4,150,'#f4f4f4',{align:'center',w:640,weight:'600',font:latin})})
  // シアター名の画面。案内と交互に出る白地の場面。
@@ -188,7 +190,7 @@ export function printArt(){
  plate('archer',(w,h)=>{
   sheet(w,h,grad(0,0,0,h,'#123f86','#1d63b4','#3f9ade','#d5ecfb'));text('ARCHER 概要',18,42,25,'#fff',{w:130,weight:'700'});text('MIDNIGHT 概要',178,42,25,'#fff',{w:138,weight:'700'})
   rect(166,28,1.5,360,'rgba(255,255,255,.5)')
-  for(const x of [18,94,178,250])for(let i=0;i<8;i++){if(!(x===94&&i===4||x===250&&i>3&&i<7))rect(x,82+i*38,30,4,'rgba(255,255,255,.92)');rows(x,91+i*38,58,2,7,'rgba(220,234,250,.7)',2.4)}
+  for(const x of [18,94,178,250])for(let i=0;i<8;i++){/* 読めない行。文字に見せかけないため描かない（未確認） */rows(x,91+i*38,58,2,7,'rgba(220,234,250,.7)',2.4)}
   for(const [q,x,y]of [['KEY PARTNERS',94,234],['PAYLOAD',250,234],['FLIGHT RANGE',250,272],['USE CASES',250,310]])text(q,x,y,7,'#fff',{weight:'700',font:latin})
   c.save();c.translate(166,524);c.rotate(.16);poly('#20242c',-152,-22,-30,-8,30,-8,152,-22,152,-12,28,12,-28,12,-152,-12);disc(0,8,33,'#2b313b',26);disc(6,2,24,'#0f141c',15)
   for(const x of [-138,-104,-68,68,104,138]){rect(x-4,-32,8,28,'#e9edf1');for(let k=0;k<5;k++)line('#f4f6f8',4,x,-32,x+17*Math.cos(k*tau/5),-32+9*Math.sin(k*tau/5))}

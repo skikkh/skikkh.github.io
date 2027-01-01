@@ -1,4 +1,6 @@
 // C12 タイ館の館内を組む道具。座標は hall-c12-plan.js と同じ（uが東、dが北、yが高さ）。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,vert,varying} from './light.js'
 
@@ -193,7 +195,7 @@ const glyphs={
 // 画像を使わず、描いた文字と図の置き場を実行時に一枚だけ作る。
 export function printer(items,mobile){
  const canvas=document.createElement('canvas'),spots=new Map(),W0=2048
- let g=canvas.getContext('2d')
+ let g=pen(canvas.getContext('2d'),inkLetters)
  const family=['"DIN Alternate","Barlow","Hiragino Sans","Yu Gothic","Noto Sans JP","Noto Sans CJK JP",sans-serif','"Thonburi","Leelawadee UI","Noto Sans Thai","Sarabun",sans-serif']
  const font=(item,line,i)=>`${item.w||600} ${item.sizes?.[i]||item.size}px ${family[/[\u0e00-\u0e7f]/.test(line)?1:0]}`
  // 書体は端末ごとに違うため、先に幅を測り、高い順に棚へ詰めて必要な高さだけを確保する。
@@ -207,7 +209,7 @@ export function printer(items,mobile){
  for(const e of list){if(x+e.W>W0-6){x=6;y+=h+6;h=0}e.x=x;e.y=y;x+=e.W+6;h=Math.max(h,e.H)}
  const H0=y+h+6,k=Math.min(mobile?.72:1,4096/H0)
  canvas.width=Math.round(W0*k);canvas.height=Math.round(H0*k)
- g=canvas.getContext('2d');g.scale(canvas.width/W0,canvas.height/H0)
+ g=pen(canvas.getContext('2d'),inkLetters);g.scale(canvas.width/W0,canvas.height/H0)
  for(const {name,item,step,W,H,x,y} of list){
   g.save();g.translate(x,y)
   if(item.draw){g.beginPath();g.rect(0,0,W,H);g.clip();item.draw(g,W,H)}
@@ -224,7 +226,8 @@ export function printer(items,mobile){
   }
   g.restore();spots.set(name,[x/W0,y/H0,W/W0,H/H0,W/H])
  }
- const map=new T.CanvasTexture(canvas);map.flipY=false;map.anisotropy=mobile?2:8
+ const map=new T.CanvasTexture(canvas);map.flipY=false;map.premultiplyAlpha=true; // 式が不透明度で割るので、掛けて渡す。割るだけだと縁が何倍も光る
+ map.anisotropy=mobile?2:8
  return {map,spots,free(){map.dispose();canvas.width=canvas.height=1}}
 }
 

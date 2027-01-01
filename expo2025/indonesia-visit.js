@@ -1,4 +1,5 @@
 // C16。後棟の軸で記述。uは入口から右、dは船首向き。三次元の道を描画と判定で共用する。
+import {pen} from './outline-share.js'
 let air,T,forest,slope,gallery
 export function indonesiaPaths(three){
  T=three
@@ -436,7 +437,7 @@ void main(){
   light=max(light,.82);
  }
  if(k==16.){
-  vec4 t=texture2D(signs,vec2(q.x,q.y*.66666667));if(t.a<.18)discard;
+  vec4 t=texture2D(signs,vec2(q.x,q.y*.44444444));if(t.a<.18)discard;
   c=t.rgb*t.rgb;light=1.;
  }
  if(k==37.){
@@ -618,8 +619,8 @@ void main(){
  gl_FragColor=vec4(haze(max(vec3(0.),c*light),P),k==20.?.27+.41*pow(1.-abs(dot(view,n)),3.):1.);
 }`
 function atlas(){
- const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=768
- const g=canvas.getContext('2d')
+ const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=1152
+ const g=pen(canvas.getContext('2d'))
  g.textAlign='center';g.textBaseline='middle'
  g.shadowColor='white';g.shadowBlur=23;g.font='bold 190px Arial'
  g.fillStyle='white';for(let i=0;i<3;i++)g.fillText('Indonesia',512,118,924)
@@ -629,6 +630,18 @@ function atlas(){
  g.font='bold 17px sans-serif';g.fillText('クレワン',768,321)
  g.font='bold 27px Arial';g.fillStyle='#332821';g.fillText('BORNEAN ORANGUTAN',260,400);g.fillText('GRANOLA',763,400)
  g.font='bold 16px sans-serif';g.fillText('ボルネオオランウータン',260,427)
+ // 肖像の坂の入口の題。会期中の写真（右壁、最初の肖像の手前、右ぞろえの3行）。
+ g.textAlign='right';g.fillStyle='#efe6e1'
+ g.font='bold 18px sans-serif';g.fillText('ヌサンタラの素顔',185,457,146)
+ g.font='bold 21px Arial';g.fillText('NUSANTARA',185,479,122);g.font='bold 15px Arial';g.fillText('FACES OF',58,481,57)
+ g.font='bold 14px Arial';g.fillText('BY DAVY LINGGAR',185,499,124)
+ g.textAlign='center'
+ // 刀の陳列箱の札。来場者の写真4枚（2025年）。並ぶ順は写真の順からの推定。
+ for(const [i,l] of [['RENCONG','','ACEH','レンチョン'],['MANDAU','','KALIMANTAN','カリマンタン'],['TOLÖGU','(BALATO)','NORTH SUMATRA','トロエグ'],['BETHOK','(KERIS BETOK)','JAVA','クリス・ベトック']].entries()){
+  const x=256+512*(i%2),y=768+172*(i>>1),s=l[1]?0:12;g.fillStyle='white'
+  g.font='bold 52px Arial';g.fillText(l[0],x,y+36+s);g.font='bold 27px Arial';if(l[1])g.fillText(l[1],x,y+76)
+  g.font='bold 25px Arial';g.fillText(l[2],x,y+(l[1]?106:84)+s*.5);g.font='bold 30px sans-serif';g.fillText(l[3],x,y+(l[1]?140:124)+s*.5)
+ }
  // 飲食5428の大型表示。左右の小さなロゴと注記は形と行位置のみ。
  g.fillStyle='#ebf2fa';g.fillRect(0,512,490,256)
  for(const [x,y,w,c] of [[235,636,46,'#2797cb'],[199,605,29,'#965a34'],[254,581,38,'#864932'],[229,602,22,'#f8e397']]){
@@ -641,7 +654,7 @@ function atlas(){
  g.fillText('THRIVING',104,641);g.fillText('IN HARMONY',363,641)
  g.font='10px Arial';g.fillText('NATURE. CULTURE. FUTURE.',370,697)
  for(const x of [29,405,446]){g.fillStyle='#bc795a';g.fillRect(x,544,13,6)}
- for(let i=0;i<4;i++)g.fillRect(70,673+i*5,i%2?53:62,1)
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  // 8月の卓上案内。説明の細字は行と濃淡で残し、読み取れた部分を組む。既存の文字画像の右下を共用。
  const inkText=(s,x,y,sz,w,c,bold=true)=>{
   g.font=(bold?'bold ':'')+sz+'px Arial, sans-serif';g.fillStyle=c;g.fillText(s,x,y,w)
@@ -653,7 +666,7 @@ function atlas(){
   g.fillStyle='#f2dfcb';g.fillRect(x,521,126,183)
   g.fillStyle='#ead3b9';g.fillRect(x+(j===3?1:67),522,56,181)
   dot(x+81,536,3,3,0,'#b74a46')
-  for(let n=0;n<3;n++){g.fillStyle=faded;g.fillRect(x+87+n*9,535,7,2)}
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   if(j===3){
    inkText(dish,x+85,562,7,72,'#49382d')
    inkText('Black Coffee',x+83,573,5,58,'#49382d')
@@ -671,10 +684,7 @@ function atlas(){
   inkText(dish,x+35,587,10,60,russet)
   dot(x+98,586,18,18,0,russet)
   inkText(['¥1,650','¥1,500','¥2,600'][j],x+98,585,8,30,'#ffead7')
-  for(let m=0;m<11;m++){
-   g.fillStyle=m%2?'#b78a70':'#be967a'
-   g.fillRect(x+8,596+3*m+(m>5?4:0),44-2*(m%4),1)
-  }
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   for(let i=0;i<(j===0?4:3);i++)dot(x+14+i*11,650,3.9,3.9,0,russet)
   if(j===0){
    dot(x+86,634,38,42,0,'#443537');dot(x+87,634,35,38,0,'#bd9059')
@@ -829,7 +839,7 @@ function build(scene,light,mobile,base,sign){
   return [L,R]
  }
  function plaque(a,b,y,h,row,col=0){
-  const u=col*.5,v=row===0?0:row===1?.511:.69,v2=row===0?.49:row===1?.665:.87
+  const u=col*.5,v=row===0?0:row===1?.511:row===2?.69:1.5+(row-3)*.3359375,v2=row===0?.49:row===1?.665:row===2?.87:v+.334
   F(0xffffff,[top(a,h),top(b,h),top(b,y),top(a,y)],16,1,1,[[u,v],[u+(row?.5:1),v],[u+(row?.5:1),v2],[u,v2]])
  }
  function oval([x,y,z],w,h,d,c,k=0,n=6){
@@ -1181,10 +1191,7 @@ function build(scene,light,mobile,base,sign){
    wall(pos(-.213,0),pos(.213,0),.946,1.451,coal)
    wall(pos(-.195,.007),pos(.195,.007),.97,1.433,cream)
    plaque(pos(-.187,.012),pos(.187,.012),1.311,1.402,2)
-   for(let j=0;j<15;j++)for(let i=0;i<2;i++){
-    const u=-.177+.178*i
-    wall(pos(u,.014),pos(u+.122+.028*cos(j*4),.014),1.267-.015*j,1.272-.015*j,0x615951)
-   }
+   // 説明の本文は読めないため、線で代用しない（未確認）。
    continue
   }
   tube([x,.05,z-.019],[x,.964,z-.019],.021,coal)
@@ -1556,15 +1563,7 @@ function build(scene,light,mobile,base,sign){
   const row=(l,r,b,h,c,d)=>F(c,[panel(l,b,d),panel(r,b,d),panel(r,h,d),panel(l,h,d)],42)
   tube(top(p,.025),p,.014,0x373934,5,6)
   row(-.145,.145,-.18,.18,0x433e37,0);row(-.133,.133,-.17,.17,0xe2dcd1,.004)
-  for(let i=0;i<2;i++)for(let j=0;j<16;j++){
-   const u=-.119+i*.124,h=.094-.0147*j
-   row(u,u+.102-.014*(j%5),h,h+.004,0x79786f,.007)
-  }
-  row(-.119,-.036,.124,.142,0x5c5650,.007)
-  for(let i=0;i<6;i++)for(let j=0;j<6;j++)if((i*13+j*7)%5>1){
-   const u=.085+.005*i,h=.116+.005*j
-   row(u,u+.004,h,h+.005,0x414342,.007)
-  }
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  exhibitLabel([4.907,1.214,42.954],-1.48)
  exhibitLabel([1.296,1.251,47.422],3.1416)
@@ -1830,6 +1829,12 @@ function build(scene,light,mobile,base,sign){
   if(i%5!==2||i>99||i<5)return
   const t=-.24-4.54*i/106,y=p[1]
   for(const s of [-1,1]){
+   if(i===7&&s<0){
+    // 題は平らな1面で、曲がった壁に中央を触れさせる。
+    const e=.69/6.3,m=-.24-4.54*7.7/106,a=polar(m-e,6.357,0),b=polar(m+e,6.357,0)
+    F(0xffffff,[top(a,y+2.17),top(b,y+2.17),top(b,y+1.695),top(a,y+1.695)],16,1,1,[[0,.873],[.18164,.873],[.18164,.998],[0,.998]])
+    continue
+   }
    const r=7.49+s*1.19,post=(dt,dy,dx=.0)=>polar(t+dt/r,r-s*dx,y+dy)
    const sign=(w,h,Y,c,dx,k)=>wall(post(-w/2,0,dx),post(w/2,0,dx),y+Y,y+Y+h,c,k)
    sign(.558,.804,1.25,0x0d0c0c,.021)
@@ -1878,7 +1883,9 @@ function build(scene,light,mobile,base,sign){
     slab(.83,1.96,.47,.093,0x312e31)
     slab(.748,1.75,.56,.102,0x9daac1,18)
     slab(.693,.024,2.28,.117,0xe8f5ff,4)
-    slab(.676,.125,2.04,.127,coal)
+    const named=[14,18,22,26].indexOf(i)
+    slab(.676,named<0?.125:.232,2.04,.127,coal)
+    if(named>=0)plaque(point(-.312,0,.131),point(.312,0,.131),hi+2.051,hi+2.261,3+(named>>1),named%2)
     if(i===6)plaque(point(-.312,0,.131),point(.312,0,.131),hi+2.053,hi+2.169,1,0)
     if(i===10)plaque(point(-.312,0,.131),point(.312,0,.131),hi+2.053,hi+2.169,1,1)
     slab(.704,.018,.82,.13,0xdff7ff,4)
@@ -1907,9 +1914,10 @@ function build(scene,light,mobile,base,sign){
      chain(sample(8,tip),(a,b,j)=>tube(a,b,j<7?.024:.043,s===1?0x875b38:0x5d626d,5,5))
      tube(tip(.78),point(.17*s,1.74,.14),.012,amber,5)
     }
-    if(i>10)for(let j=0;j<3;j++)slab(.29-rnd()*.132,.009,2.074+.029*j,.131,cream)
+    // 題と本文の読めない札は、線で代用しない（未確認）。乱数の順は前の版と同じに保つ。
+    if(i>10)for(let j=0;j<3;j++)rnd()
     slab(.61,.157,.61,.135,0xdce1e6)
-    for(let j=0;j<5;j++)slab(.49-rnd()*.11,.006,.635+.021*j,.14,0x78797e)
+    for(let j=0;j<5;j++)rnd()
     cases.push(i)
    }
   }

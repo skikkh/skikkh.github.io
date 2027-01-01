@@ -1,5 +1,7 @@
 // C22 エジプト館の四面投影。会期中の360度映像 _xzOeSdN_D0 を壁面座標へ展開して位置を測り、線と面で描き起こした静止画。
 // 写真・動画の画素は含まない。上段=北と東、下段=南と西。1mを115目盛り、横1918×縦483で描く。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 const tau=Math.PI*2,W=1918,H=483
 const rng=seed=>()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
 const trace=(c,p)=>{c.beginPath();for(let i=0;i<p.length;i+=2)c.lineTo(p[i],p[i+1]);c.closePath()}
@@ -328,7 +330,7 @@ const list={ancient:[shards,script,temple,dusk,tomb],modern:[dawn,capital,harves
 export const shows={ancient:list.ancient.length,modern:list.modern.length}
 export function projection(kind,index,low,sign,codes){
   const canvas=document.createElement('canvas');canvas.width=low?2048:3840;canvas.height=low?1024:1932
-  const c=canvas.getContext('2d',{alpha:false});if(!c)throw Error('エジプト館の投影を描く領域がありません')
+  const c=pen(canvas.getContext('2d',{alpha:false}),letters);if(!c)throw Error('エジプト館の投影を描く領域がありません')
   for(let row=0;row<2;row++){
     c.save();c.beginPath();c.rect(0,row*canvas.height/2,canvas.width,canvas.height/2);c.clip();c.setTransform(canvas.width/W,0,0,canvas.height/2/H,0,row*canvas.height/2)
     list[kind][index](c,row,sign,codes);c.restore()
@@ -401,7 +403,7 @@ const prints=[
 ]
 export function photographs(low){
   const canvas=document.createElement('canvas');canvas.width=low?2048:4096;canvas.height=low?820:1640
-  const c=canvas.getContext('2d',{alpha:false}),w=canvas.width/7;if(!c)throw Error('エジプト館の図版を描く領域がありません')
+  const c=pen(canvas.getContext('2d',{alpha:false}),letters),w=canvas.width/7;if(!c)throw Error('エジプト館の図版を描く領域がありません')
   prints.forEach((p,i)=>{
     const draw=p[p.length-1],lines=p.slice(0,-1),a=lines[0][1],b=lines[lines.length-1][1];c.save();c.beginPath();c.rect(Math.round(i*w),0,Math.round(w),canvas.height);c.clip();c.setTransform(w/300,0,0,canvas.height/840,i*w,0);draw(c)
     c.fillStyle='rgba(64,62,64,.46)';c.fillRect(0,a-66,300,b-a+92);c.fillStyle='#efe9df';c.fillRect(17,a-44,8,b-a+84)
@@ -413,7 +415,7 @@ export function photographs(low){
 // ---- 前室北面の赤い神殿。1mを150目盛り、横1473×縦630。door は開口の左右端(m)。 ----
 export function columnsRed(low,length,door){
   const canvas=document.createElement('canvas');canvas.width=low?1024:2048;canvas.height=low?448:896
-  const c=canvas.getContext('2d',{alpha:false});if(!c)throw Error('エジプト館の図柄を描く領域がありません')
+  const c=pen(canvas.getContext('2d',{alpha:false}),letters);if(!c)throw Error('エジプト館の図柄を描く領域がありません')
   c.setTransform(canvas.width/(length*150),0,0,canvas.height/630,0,0);const L=length*150,[a,b]=door.map(v=>v*150),r=rng(46)
   c.fillStyle='#120608';c.fillRect(0,0,L,630)
   const o={dark:'16,2,6',light:'255,130,60',joint:'rgba(14,2,4,.5)',edge:'rgba(255,140,70,.12)'}

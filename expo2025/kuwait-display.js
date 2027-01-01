@@ -185,15 +185,7 @@ function sandPrint27(ctx,text,print,panel){
  const jp=['4610204412232261021312420','67620222104099231100315512799982215242101021541112','42211400132011101020241311012477999511310221131111','97320102103011111034899972149574112224212301']
  const ar=['3554510425304464025795','022231121211124033201443145641344236544357236','002212665223433042345421215986271556215135554','22478543666612554323778446799824511661465187']
  function faint(data,u,v,scale){
-  for(let j=0;j<data.length;j++){
-   const a=data[j]
-   for(let l=0;l<a.length;l++){
-    const g=+a[l]
-    ctx.globalAlpha=.18+.077*g
-    ctx.fillRect(u+scale*l,v+(j?12*j+7:0)+1-g*.18,scale*.89,3+g*.45)
-   }
-  }
-  ctx.globalAlpha=1
+  // 読めない字は描かない（未確認。読めたら字を入れる）。
  }
  for(const boat of [true,false]){
   const tile=boat?768:896
@@ -501,12 +493,7 @@ function notices27(ctx,text,print,panel,box,beam,face){
  // 10-3。禁止図の左右の小札と文字。解像限界部分は行ごとの墨の濃淡を残す。
  function stamp(s,x,y,scale,ink){
   ctx.fillStyle=ink
-  for(let i=0;i<s.length;i++){
-   const g=+s[i]
-   ctx.globalAlpha=.07+g*.093
-   ctx.fillRect(x+i*scale,y-g*.14,scale*.84,1+.65*g)
-  }
-  ctx.globalAlpha=1
+  // 読めない字は描かない（未確認。読めたら字を入れる）。
  }
  rect('#f4f6f3',142,311,114,83)
  ctx.fillStyle='#142126'
@@ -543,11 +530,7 @@ function notices27(ctx,text,print,panel,box,beam,face){
  line('#4b6a99',6,389,130,389,1.4);line('#86b2a5',54,317,87,317,7)
  function traces(rows,x,y,dx,dy){
   ctx.fillStyle=letters
-  for(const [j,row]of rows.entries())for(let i=0;i<row.length;i++){
-   const level=Number(row[i])
-   if(level){ctx.globalAlpha=level*.224;ctx.fillRect(x+dx*i,y+dy*j,dx+.09,dy+.07)}
-  }
-  ctx.globalAlpha=1
+  // 読めない字は描かない（未確認。読めたら字を入れる）。
  }
  traces([
   '00000000000000000000000000000000000000001',

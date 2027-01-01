@@ -2,7 +2,7 @@
 import * as T from './lib/three.module.min.js'
 import {vert,varying,air} from './light.js'
 import {arcs,at,polar,curve,L,R,H,toWorld,toLocal,columns,columnRadius,letterWall,hallLine,drumFloor,upper,spots,seaAxis,peachWall,alcoves,cases,moonLens,cityLens,seaLens,landing,shop,floorP28,inside,gap} from './hall-p28-plan.js'
-import {letters,letterArea,pictures,pictureArea,disc,discIndex} from './hall-p28-art.js'
+import {letters,letterArea,letterSize,pictures,pictureArea,disc,discIndex} from './hall-p28-art.js'
 
 const tau=Math.PI*2,rad=Math.PI/180
 const oak=[.80,.625,.45],slat=[.75,.55,.375],pale=[.87,.72,.54],dark=[.085,.08,.082],steel=[.5,.5,.5],white=[.93,.92,.89],grey=[.36,.36,.37],bronze=[.265,.275,.165],black=[.02,.02,.024],stone=[.44,.43,.42]
@@ -238,6 +238,12 @@ function climbs(b){
  {const q=79,y=yb(q),g=at(c,q,15.72);b.tube([[g[0],y+.5,g[1]],[g[0],y+1.1,g[1]],[g[0]+.06,y+1.6,g[1]]],.07,[.68,.52,.33],K.relief,8);for(let i=0;i<9;i++){const r=at(c,q+(i%3-1)*1.3,15.76);b.ball(r[0],y+1.35+.23*(i/3|0),r[1],.24,[.72,.56,.37],K.relief,9,[1,.7,.4],q*rad)}}
  person(72.5,yb(72.5),1,-1);person(69.6,yb(69.6),1,1);person(63.4,yb(63.4),.96);person(61.6,yb(61.6),1);person(59.8,yb(59.8),.95)
  {const q=54.5,y=yb(q),s=new Array(15).fill(0).map((_,i)=>{const t=i/14*tau;return at(c,q+Math.sin(t)*2.1*(1+.08*Math.sin(3*t)),15.84).concat(y+1.35+Math.cos(t)*.82*(1+.06*Math.cos(5*t)))});b.face(s.map(p=>[p[0],p[2],p[1]]),[.76,.63,.42],K.relief);for(let i=1;i<s.length;i++){const p=s[i-1],r=s[i],m=at(c,polar(c,p[0],p[1])[0],15.7),n=at(c,polar(c,r[0],r[1])[0],15.7);b.face([[p[0],p[2],p[1]],[r[0],r[2],r[1]],[n[0],r[2],n[1]],[m[0],p[2],m[1]]],[.6,.47,.3],K.relief)}}
+ // 会期写真で読めた浮き彫りの木の名札。角を落とした縦長の板に濃い字。像の左上に付く。
+ for(const [name,q,v,h] of [['ganjin',89.6,1.52,.36],['konosuke',67.9,1.78,.4],['deng',71.35,1.86,.3]]){
+  const w=.1,e=.022,y=yb(q)+v,o=[[-w/2,-h/2+e],[-w/2+e,-h/2],[w/2-e,-h/2],[w/2,-h/2+e],[w/2,h/2-e],[w/2-e,h/2],[-w/2+e,h/2],[-w/2,h/2-e]],pt=([x,t],r)=>{const g=at(c,q+x/r/rad,r);return [g[0],y+t,g[1]]}
+  b.face(o.map(p=>pt(p,15.725)).reverse(),[.86,.72,.52],K.relief);for(let i=0;i<8;i++){const p=o[i],r=o[(i+1)%8];b.face([pt(p,15.7),pt(r,15.7),pt(r,15.725),pt(p,15.725)],[.7,.55,.37],K.relief)}
+  const H2=name==='ganjin'?.33:name==='konosuke'?.36:.3,t=H2/8/15.728/rad;b.screen([at(c,q-t,15.728),at(c,q+t,15.728)],y-H2/2,y+H2/2,letterArea[name],K.letter,[.1,.08,.07],letterSize)
+ }
  // 3.20m の回廊。下の1階を見下ろす縁に手すり。
  const oo=curve(arcs.midOut,34,12.6,22.15,2),ii=curve(arcs.midIn,38,-8,11.7,3)
  const deck=[...oo,...curve(arcs.w3,-56,-66,16.7),...ii.slice().reverse(),at(arcs.w4,60,11.35),at(arcs.w4,60,12.75),...curve(arcs.w4,58,38,12.75)]
@@ -279,13 +285,16 @@ function first(b,g){
   for(const q of [q0,q1])b.wall([at(greet,q,4.02),at(greet,q,4.55)],low,high,[.3,.2,.12],0)
   g.wall(out,low,high,[.7,.8,.8],0)
   const m=(q0+q1)/2,p=at(greet,m,4.24);b.box(p[0],low+.09,p[1],.44,.18,.26,[.82,.8,.74],0,m*rad)
+  // 会期写真で読めた展示の題。白い奥の壁の上に濃い明朝で入る。左に尊、右に詔版。
+  const title=i===2?['hezun',-1.5,.075]:i===3?['edict',0,.28]:0
+  if(title){const A=letterArea[title[0]],h=title[2]*A[3]/A[2],t=title[2]/2/4.03/rad;b.screen(curve(greet,m+title[1]-t,m+title[1]+t,4.03,1),high-.05-h,high-.05,A,K.letter,[.12,.1,.1],letterSize)}
   if(i%2)b.box(p[0],low+.38,p[1],.2,.34,.05,[.16,.17,.13],K.bronze,m*rad);else b.lathe(p[0],low+.18,p[1],[[0,0],[.11,.02],[.13,.16],[.07,.24],[.09,.3]],[.32,.28,.18],K.bronze,12)
  }
  // 文字の滝。黒地を捨てるので木の壁面だけが残る。
- const text=offset(letterWall,-.03),A=letterArea.poem;b.screen(text.slice(1),H.one+.05,H.one+7.6,A,K.letter,[1,1,1],[2048,1024])
- b.screen([text[0],text[1]],H.one+.4,H.one+6.4,[0,0,256,1024],K.letter,[.9,.95,1],[2048,1024])
+ const text=offset(letterWall,-.03),A=letterArea.poem;b.screen(text.slice(1),H.one+.05,H.one+7.6,A,K.letter,[1,1,1],letterSize)
+ b.screen([text[0],text[1]],H.one+.4,H.one+6.4,[0,0,256,1024],K.letter,[.9,.95,1],letterSize)
  // 床を北へ流れる字。平面図の流線に沿って二列。
- const G=letterArea.glyph.map((v,i)=>v/[2048,1024][i%2])
+ const G=letterArea.glyph.map((v,i)=>v/letterSize[i%2])
  for(const line of [[R(940,392),R(860,368),R(770,386),R(690,374),R(610,350),R(545,392),R(440,420),R(330,470)],[R(936,350),R(850,340),R(760,352),R(680,338),R(608,330),R(560,340)]]){
   let s=0
   for(let i=1;i<line.length;i++){const p=line[i-1],q=line[i],l=Math.hypot(q[0]-p[0],q[1]-p[1]),n=[(q[1]-p[1])/l*.62,-(q[0]-p[0])/l*.62],y=H.one+.014;b.face([[p[0]-n[0],y,p[1]-n[1]],[q[0]-n[0],y,q[1]-n[1]],[q[0]+n[0],y,q[1]+n[1]],[p[0]+n[0],y,p[1]+n[1]]],[.8,.86,.95],K.flow,[[s,0],[s+l,0],[s+l,1],[s,1]],[0,1,0]);s+=l}
@@ -384,8 +393,8 @@ function pods(b){
   // 台の皿。奥の画面と連続する丸い投影面と、縁の操作板。
   const cu=u+fx*.05,cv=v+fz*.05,yaw=Math.atan2(fx,fz);b.lathe(cu,y,cv,[[.55,0],[.8,.16],[1.42,.62],[1.5,.8],[1.36,.82]],oak,K.wood,28,yaw-1.75,yaw+1.75);b.lathe(cu,y,cv,[[1.36,.82],[0,.8]],[[.62,.6,.55],[.55,.72,.36],[.22,.5,.78]][n],K.city,28,yaw-1.75,yaw+1.75)
   for(const q of [-.9,-.3,.3,.9])b.box(cu+1.38*Math.sin(yaw+q),y+.85,cv+1.38*Math.cos(yaw+q),.3,.02,.19,[.03,.05,.08],0,yaw+q)
-  if(n===2){const A=letterArea.chapter,q=[];for(let j=5;j<=19;j++)q.push(j/22);for(let j=1;j<q.length;j++){const f=t=>(A[1]+A[3]*(1-(t-q[0])/(q.at(-1)-q[0])))/1024;b.face([p(-.97,q[j-1],.36),p(-.42,q[j-1],.36),p(-.42,q[j],.36),p(-.97,q[j],.36)],[.05,.035,.03],K.letter,[[(A[0]+A[2])/2048,f(q[j-1])],[A[0]/2048,f(q[j-1])],[A[0]/2048,f(q[j])],[(A[0]+A[2])/2048,f(q[j])]])}}
-  if(n===0){const A=letterArea.friends;for(let j=5;j<17;j++)for(let i=-3;i<3;i++){const a=i*.115,c=(i+1)*.115,S=q=>(A[0]+A[2]*(.5-q/.69))/2048,f=t=>(A[1]+A[3]*(1-(t*22-5)/12))/1024,s=j/22,t=(j+1)/22;b.face([p(a,s,.36),p(c,s,.36),p(c,t,.36),p(a,t,.36)],[.045,.035,.03],K.letter,[[S(a),f(s)],[S(c),f(s)],[S(c),f(t)],[S(a),f(t)]])}}
+  if(n===2){const A=letterArea.chapter,q=[];for(let j=5;j<=19;j++)q.push(j/22);for(let j=1;j<q.length;j++){const f=t=>(A[1]+A[3]*(1-(t-q[0])/(q.at(-1)-q[0])))/letterSize[1];b.face([p(-.97,q[j-1],.36),p(-.42,q[j-1],.36),p(-.42,q[j],.36),p(-.97,q[j],.36)],[.05,.035,.03],K.letter,[[(A[0]+A[2])/2048,f(q[j-1])],[A[0]/2048,f(q[j-1])],[A[0]/2048,f(q[j])],[(A[0]+A[2])/2048,f(q[j])]])}}
+  if(n===0){const A=letterArea.friends;for(let j=5;j<17;j++)for(let i=-3;i<3;i++){const a=i*.115,c=(i+1)*.115,S=q=>(A[0]+A[2]*(.5-q/.69))/2048,f=t=>(A[1]+A[3]*(1-(t*22-5)/12))/letterSize[1],s=j/22,t=(j+1)/22;b.face([p(a,s,.36),p(c,s,.36),p(c,t,.36),p(a,t,.36)],[.045,.035,.03],K.letter,[[S(a),f(s)],[S(c),f(s)],[S(c),f(t)],[S(a),f(t)]])}}
  })
  // 天井から吊る投影器の列。
  for(const p of [L(1096,452),L(1128,470),L(1160,484),L(1330,470),L(1360,462)]){b.box(p[0],5.98,p[1],.05,.7,.05,[.07,.07,.07]);b.box(p[0],5.5,p[1],.42,.3,.5,[.09,.09,.09],0,.6);b.lathe(p[0]-.2,5.42,p[1]+.2,[[.07,0],[.08,.12]],[.02,.02,.03],0,12)}
@@ -400,7 +409,7 @@ function second(b,g){
  {const p=[-18.07,-27.67],q=(e,f)=>[p[0]+e*.297+f*.955,p[1]+e*.955-f*.297],h=[-.3,.25,3.25],m=f=>mixes(H.out,H.two,(f-.25)/3)+.006;strip(b,h.map(f=>q(1.0,f)),h.map(f=>q(3.24,f)),h.map(m),[.3,.265,.25],K.floor,.12)
   // 扉枠と避難口の表示。
   for(const e of [.98,3.28])b.box(...[q(e,.02)[0],8.42,q(e,.02)[1]],.1,2.6,.1,[.09,.09,.09]);const s=[q(1,.1),q(3.26,.1)];b.wall(s,9.7,9.82,[.09,.09,.09],0)
-  const e0=q(1.75,.14),e1=q(2.55,.14);b.wall([e0,e1],9.86,10.06,[.05,.42,.18],K.glow);b.screen([q(1.75,.16),q(2.55,.16)],9.87,10.05,letterArea.exit,K.letter,[1.3,1.3,1.3],[2048,1024],true)}
+  const e0=q(1.75,.14),e1=q(2.55,.14);b.wall([e0,e1],9.86,10.06,[.05,.42,.18],K.glow);b.screen([q(1.75,.16),q(2.55,.16)],9.87,10.05,letterArea.exit,K.letter,[1.3,1.3,1.3],letterSize,true)}
  {const p=[-19.04,-48.41],q=(e,f)=>[p[0]-.541*e+.841*f,p[1]+.841*e+.541*f];strip(b,[q(-.02,-.1),q(-.02,1.25)],[q(1.4,-.1),q(1.4,1.25)],[H.west,H.two+.004],[.3,.265,.25],K.floor,.1)}
  // 黒い膜を張ったレンズ形の庇。月は渦の銀河、海は雲と波の彩画。
  const canopy=(poly,y,paint,tone=[1,1,1])=>{b.sheet(poly,y,tone,paint,1.4);b.plane(poly,y+.62,[.16,.16,.165],0);b.wall([...poly,poly[0]],y-.02,y+.62,[.27,.265,.265],0)}
@@ -414,7 +423,7 @@ function second(b,g){
   // 着陸機を模した三脚の台。半球のガラスに月の表と裏の試料。
   const [a,c]=spots.lander;b.lathe(a,y+.62,c,[[.06,-.12],[.42,.02],[.68,.26],[.72,.42],[.68,.46]],[.3,.3,.28],0,34);b.lathe(a,y+.62,c,[[.68,.46],[0,.47]],[.24,.24,.24],0,34);for(let i=0;i<4;i++){const t=i*tau/4+.5;b.tube([[a+.3*Math.sin(t),y+.74,c+.3*Math.cos(t)],[a+.72*Math.sin(t),y+.06,c+.72*Math.cos(t)]],.022,steel,0,7);b.lathe(a+.74*Math.sin(t),y+.004,c+.74*Math.cos(t),[[.11,0],[.09,.05]],steel,0,12)}
   for(const [i,s] of [-1,1].entries()){const x=a+s*.02,z=c+s*.32;b.lathe(x,y+1.09,z,[[.2,0],[.2,.04],[.17,.06]],[.13,.13,.13],0,24);b.lathe(x,y+1.15,z,[[.16,0],[0,.004]],[1.2,1.15,1.02],K.glow,24);for(let k=0;k<26;k++){const t=k*2.4,r=.032*Math.sqrt(k/26);b.ball(x+r*Math.sin(t),y+1.165,z+r*Math.cos(t),.0045,i?[.22,.2,.17]:[.1,.095,.09],0,5)}g.lathe(x,y+1.15,z,new Array(9).fill(0).map((_,k)=>[.17*Math.cos(k*Math.PI/16),.17*Math.sin(k*Math.PI/16)]),[.8,.88,.92],0,24)
-   const A=letterArea[i?'far':'near'].map((v,k)=>v/[2048,1024][k%2]),q=a-.42,f=(m,n)=>[q+(m-.5)*.22,y+1.095,z+(n-.5)*.42];b.face([f(0,0),f(0,1),f(1,1),f(1,0)],[.86,.86,.84],K.letter,[[A[0]+A[2],A[1]],[A[0],A[1]],[A[0],A[1]+A[3]],[A[0]+A[2],A[1]+A[3]]],[0,1,0])}
+   const A=letterArea[i?'far':'near'].map((v,k)=>v/letterSize[k%2]),q=a-.42,f=(m,n)=>[q+(m-.5)*.22,y+1.095,z+(n-.5)*.42];b.face([f(0,0),f(0,1),f(1,1),f(1,0)],[.86,.86,.84],K.letter,[[A[0]+A[2],A[1]],[A[0],A[1]],[A[0],A[1]+A[3]],[A[0]+A[2],A[1]+A[3]]],[0,1,0])}
  }
  // 未来都市。湾曲した青い画面と、光る街区・川の立体模型。
  {const back=cityLens.slice(0,cityLens.length-curve(arcs.cityFront,52,143.5).length),a0=ang(arcs.w5,back[0]),a1=ang(arcs.w5,back.at(-1));b.screen(curve(arcs.w5,a0+2,a1-2,12.1,2),H.two+1.02,9.5,pictureArea.city,K.picture,[1,1,1],undefined,true)
@@ -461,7 +470,7 @@ function submarine(b,g){
  for(const d of [-.55,.55]){const c=p(-3.42,.1,d);b.tube(new Array(17).fill(0).map((_,i)=>p(-3.42,.1+.25*Math.cos(i*tau/16),d+.25*Math.sin(i*tau/16))),.03,[.55,.62,.64],0,7);for(let i=0;i<4;i++)b.tube([c,p(-3.42,.1+.22*Math.cos(i*tau/4),d+.22*Math.sin(i*tau/4))],.018,[.3,.34,.36],0,5)}
  b.box(...p(0,-1.27,.1),3.2,.26,.8,[.3,.33,.34],0,Math.atan2(-az,ax))
  // 船腹の名と国旗。文字面を船体の曲面へ沿わせる。
- const A2=letterArea.sea,skin=(s,a)=>hull(s,a,1.012);for(let i=0;i<8;i++){const s=.62+.105*i,t=s+.105,f=x=>(A2[0]+A2[2]*(x-.62)/.84)/2048,hi=-.98,lo=-1.31;b.face([skin(s,lo),skin(t,lo),skin(t,hi),skin(s,hi)],[.1,.16,.36],K.letter,[[f(s),(A2[1]+A2[3])/1024],[f(t),(A2[1]+A2[3])/1024],[f(t),A2[1]/1024],[f(s),A2[1]/1024]])}
+ const A2=letterArea.sea,skin=(s,a)=>hull(s,a,1.012);for(let i=0;i<8;i++){const s=.62+.105*i,t=s+.105,f=x=>(A2[0]+A2[2]*(x-.62)/.84)/2048,hi=-.98,lo=-1.31;b.face([skin(s,lo),skin(t,lo),skin(t,hi),skin(s,hi)],[.1,.16,.36],K.letter,[[f(s),(A2[1]+A2[3])/letterSize[1]],[f(t),(A2[1]+A2[3])/letterSize[1]],[f(t),A2[1]/letterSize[1]],[f(s),A2[1]/letterSize[1]]])}
  b.face([skin(1.6,-1.24),skin(2.02,-1.24),skin(2.02,-1.03),skin(1.6,-1.03)],[.8,.07,.06],0);{const c=skin(1.68,-1.09),e=skin(1.68,-1.12);b.ball(c[0],c[1],c[2],.024,[.95,.75,.12],0,6)}
 }
 
@@ -495,7 +504,7 @@ function outside(b,g){
  const door=[lerp(A,B,.1),lerp(A,B,.95)],yaw=Math.atan2(-(B[1]-A[1]),B[0]-A[0]);for(const t of [.1,.95]){const p=lerp(A,B,t);b.box(p[0],y+1.36,p[1],.22,2.72,.2,timber,K.wood,yaw)}
  const m=lerp(A,B,.525),len=Math.hypot(B[0]-A[0],B[1]-A[1]);for(const h of [2.72,3.3])b.box(m[0],y+h,m[1],len*.98,.13,.12,[.58,.45,.28],K.wood,yaw)
  {const n=[Math.sin(yaw),Math.cos(yaw)],s=n[0]*(R(560,560)[0]-m[0])+n[1]*(R(560,560)[1]-m[1])>0?1:-1,q=(x,o)=>[m[0]+Math.cos(yaw)*x+n[0]*o*s,m[1]-Math.sin(yaw)*x+n[1]*o*s];b.box(...[q(-.25,.1)[0],y+3.0,q(-.25,.1)[1]],2.9,.74,.1,[.52,.34,.2],K.wood,yaw)
-  const f=s>0?[q(-1.6,.17),q(.75,.17)]:[q(.75,.17),q(-1.6,.17)];b.screen(f,y+2.68,y+3.3,letterArea.shop,K.letter,[1.35,1.35,1.3],[2048,1024],false)
+  const f=s>0?[q(-1.6,.17),q(.75,.17)]:[q(.75,.17),q(-1.6,.17)];b.screen(f,y+2.68,y+3.3,letterArea.shop,K.letter,[1.35,1.35,1.3],letterSize,false)
   bear(b,...[q(1.35,.2)[0],y+2.62,q(1.35,.2)[1]],1.12,Math.atan2(n[0]*s,n[1]*s))}
  // 斜めの垂木、白く光る屋根膜、西側の光る縦窓。
  const eave=p=>y+2.75+.62*Math.max(0,p[0]+27)*.42;for(let i=0;i<=11;i++){const p=lerp(D,C,i/11),q=i<6?lerp(E,A,i/6.4):lerp(A,B,(i-6)/5.4);b.tube([[p[0],eave(p),p[1]],[q[0],eave(q),q[1]]],.065,timber,K.wood,4);if(i){const s=lerp(D,C,(i-1)/11),r=i-1<6?lerp(E,A,(i-1)/6.4):lerp(A,B,(i-7)/5.4);b.face([[p[0],eave(p)+.12,p[1]],[q[0],eave(q)+.12,q[1]],[r[0],eave(r)+.12,r[1]],[s[0],eave(s)+.12,s[1]]],[1.02,1.0,.95],K.roof)}}
@@ -581,13 +590,15 @@ void main(){
   float drift=.965+.035*sin(time*.6+p.x*.8+p.y*.5);
   r=t*col*drift*mix(1.04,.93,dimmed)+.02*sky;
  }else if(k==7.){
-  float m=texture2D(letter28,U).r;float a=max(fwidth(m),.08);if(m<.42)discard;
+  float m=texture2D(letter28,U).r;float a=max(fwidth(m),.08);
+  // 小さな濃い字は、明朝の細い横線が消えないように残す。
+  if(m<(max(max(col.r,col.g),col.b)<.2?.17:.42))discard;
   r=max(max(col.r,col.g),col.b)>.5?col*(1.02+.1*sin(time*.9)):col*(.4+lightAll);
  }else if(k==17.){
   // 床の字は流線に沿って北へ動く。1文字の間隔は約0.86m。
   float s=U.x-time*.16,row=mod(floor(s/5.2),2.);
   vec2 at=vec2(fract(s/5.2),(row+U.y)/2.);
-  float m=texture2D(letter28,vec2(1262.,690.)/vec2(2048.,1024.)+at*vec2(786.,330.)/vec2(2048.,1024.)).r;
+  float m=texture2D(letter28,vec2(1262.,690.)/vec2(2048.,1280.)+at*vec2(786.,330.)/vec2(2048.,1280.)).r;
   if(m<.46)discard;
   r=col*mix(.98,.7,dimmed);
  }else if(k==9.){

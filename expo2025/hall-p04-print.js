@@ -1,16 +1,18 @@
 // P04 の文字と版面。会期写真と映像で読めた文言だけを組み、風景は実写を使わず輪郭から描き起こす。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 export const SIZE=2048
 export const cells={
  welcome:[0,0,288,500],amman:[292,0,288,500],ajloun:[584,0,288,500],salt:[876,0,288,500],jerash:[1168,0,288,500],petra:[1460,0,288,500],ghazal:[1752,0,288,500],
- door:[0,508,760,620],menu:[768,508,480,620],box:[1256,508,200,300],card:[1464,508,200,260],exit:[1672,508,240,120],cloth:[1256,816,256,192],bottle:[1520,776,320,232],notice:[1256,1014,784,134],tea:[1848,840,190,140]
+ door:[0,508,760,620],menu:[768,508,480,620],box:[1256,508,200,300],card:[1464,508,200,260],exit:[1672,508,240,120],spa:[1672,636,196,136],cloth:[1256,816,256,192],bottle:[1520,776,320,232],notice:[1256,1014,784,134],tea:[1848,840,190,140]
 }
 // 織物に映る語。左がアラビア語、右が石を叩いた後の表示。読めた語だけを用いる。
 export const words=[['الأردن','ヨルダン'],['مستقبلية','FUTURE'],['ممتعة','ENJOYABLE'],['اليابان','JAPAN'],['المعرض العالمي','WORLD FAIR'],['الأفضل!','最高！'],['مرحبًا','HELLO'],['صباح الخير','おはよう'],['مساء الخير','こんばんは'],['جميلة','美しい'],['حبيبي','حبيبي'],['التوقع','التوقع']]
 export const wordCell=(i,side)=>[side*512+(i%2)*1024,1152+Math.floor(i/2)*150,504,142]
 export function printing(){
  const board=document.createElement('canvas');board.width=board.height=SIZE
- const c=board.getContext('2d')
+ const c=pen(board.getContext('2d'),letters)
  let seed=904;const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
  const sans='"Noto Sans JP","Hiragino Sans","Yu Gothic",Arial,sans-serif'
  const rect=(x,y,w,h,k)=>{c.fillStyle=k;c.fillRect(x,y,w,h)}
@@ -66,7 +68,7 @@ export function printing(){
   c.fillStyle='#d9cda5';for(const x of [122,176]){c.beginPath();c.ellipse(x,254,17,25,0,0,7);c.fill();rect(x-7,272,14,34,'#c8bb92')}
   poly([[92,318],[112,300],[186,300],[208,318],[205,430],[194,458],[106,458],[95,430]],'#d2c59b');poly([[180,302],[208,318],[205,430],[194,458],[178,458]],'#a89a72')
   for(const x of [115,129,170,183]){c.beginPath();c.ellipse(x,252,4,2.6,0,0,7);c.fillStyle='#2b2519';c.fill()}
-  title(['アイン','ガザル'],'AIN GHAZAL');emblem(236,456,26,'#9c9a90')
+  text('10000年前 | 10,000 years ago',29,30,10.5,'#fff',600);title(['アイン','ガザル'],'AIN GHAZAL');emblem(236,456,26,'#9c9a90')
  })
  clip(cells.door,(w,h)=>{
   rect(0,0,w,h,'#666a71');const m=w/2
@@ -82,6 +84,8 @@ export function printing(){
  })
  clip(cells.box,(w,h)=>{shade(0,0,w,h,'#273157','#6a3266');text('SOULT',w/2,96,38,'#e9e2ef',500,'center');rect(60,112,80,2,'#c8bad1');rect(62,260,76,3,'#e08d54')})
  clip(cells.card,(w,h)=>{rect(0,0,w,h,'#f4f1ea');text('砂アート',w/2,74,34,'#28211d',500,'center');text('コーナー',w/2,116,34,'#28211d',500,'center');text('Sand Art',w/2,184,34,'#28211d',700,'center');text('Corner',w/2,222,34,'#28211d',700,'center')})
+ // 階段の脇に立つ、二階の死海スパの案内。読めた六行。
+ clip(cells.spa,(w,h)=>{rect(0,0,w,h,'#2b2b2e');const m=w/2;text('死海のスパは２階にございます。',m,43,8.4,'#f1efea',600,'center');text('完全予約制',m,55,7,'#f1efea',600,'center');text('ご予約は１階カフェカウンターまでお尋ねください。',m,67,7,'#f1efea',600,'center');text('（事前予約は５月より運用開始いたします。）',m,78,6.6,'#d9d6d0',400,'center');text('Dead Sea Spa Cave on the 2nd floor',m,96,8.6,'#f1efea',600,'center',142);text('Please reserve from the Counter in the Ground floor',m,104,6.4,'#d9d6d0',400,'center',142)})
  clip(cells.exit,(w,h)=>{rect(0,0,w,h,'#0a9a5f');rect(142,14,82,92,'#eefcf4');c.strokeStyle='#eefcf4';c.lineWidth=11;c.lineCap='round';c.lineJoin='round';c.beginPath();c.arc(97,28,8,0,7);c.fillStyle='#eefcf4';c.fill();c.beginPath();c.moveTo(91,46);c.lineTo(80,72);c.lineTo(55,92);c.moveTo(80,72);c.lineTo(103,83);c.lineTo(99,106);c.moveTo(91,48);c.lineTo(117,58);c.moveTo(89,47);c.lineTo(63,53);c.stroke();poly([[148,60],[170,42],[170,54],[214,54],[214,66],[170,66],[170,78]],'#0a9a5f')})
  clip(cells.cloth,(w,h)=>{c.scale(1,h/256);h=256;rect(0,0,w,h,'#f0e7e1');for(let j=0;j<8;j++)for(let i=0;i<8;i++){const x=i*32,y=j*32;poly([[x,y+6],[x+16,y+6],[x+25,y+16],[x+16,y+26],[x,y+26],[x+9,y+16]],'#b51e2b');rect(x+16,y,3,32,'#c8303a')}})
  clip(cells.bottle,(w,h)=>{
@@ -90,10 +94,10 @@ export function printing(){
   text('EXPO',w/2,132,50,'#1d1b22',700,'center');text('2025',w/2,178,50,'#1d1b22',700,'center')
   for(const x of [38,150,262]){c.fillStyle='#231a18';c.beginPath();c.ellipse(x,236,21,11,0,0,7);c.ellipse(x-4,224,9,8,0,0,7);c.fill();for(const q of [-15,-9,9,15])rect(x+q,240,4,26,'#231a18');rect(x+18,212,5,25,'#231a18');rect(x+18,209,14,7,'#231a18')}
  })
- // 劇場の手前の黒い壁に白で刷られた入替えの案内。和文二行は写りが足りず、行の長さと濃淡だけを残す。
+ // 劇場の手前の黒い壁に白で刷られた入替えの案内。和文二行の読めない字は描かない（未確認。読めたら字を入れる）。乱数の順番だけ進める。
  clip(cells.notice,(w,h)=>{
   rect(0,0,w,h,'#0c0b0c');const k='#ddd8d0'
-  for(const [x,y,n] of [[14,8,9],[14,40,14]])for(let i=0;i<n;i++)for(let j=0;j<5;j++)rect(x+i*21+r()*9,y+r()*14,4+r()*7,2+r()*5,'rgba(221,216,208,.24)')
+  for(const [x,y,n] of [[14,8,9],[14,40,14]])for(let i=0;i<n;i++)for(let j=0;j<5;j++)void[r(),r(),r(),r()]
   text('This is a timed experience',14,92,18,k,500,'left',330);text('Please wait here until the next entry',14,118,18,k,500,'left',330)
   text('هذه تجربة محددة بالوقت',654,58,18,k,600,'right',290);text('يرجى الانتظار هنا حتى موعد الدخول التالي',654,80,18,k,600,'right',290)
   c.strokeStyle=k;c.fillStyle=k;c.lineCap='round'

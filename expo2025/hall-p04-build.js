@@ -418,6 +418,8 @@ function upstairs(m,glass,small){
  for(let i=0;i<=n;i++){const a=top(i/n),b=add(top(Math.min(1,(i+.55)/n)),[0,-.9,0]);rod(a,b,.0065,0x43301f,K.rope,5,.0065,false);if(i%3===0)box(a[0],a[1]-.46,a[2],.028,.92,.028,0x1a1512,K.metal);if(i<n)rod(add(top((i+1)/n),[0,0,0]),add(top((i+.45)/n),[0,-.9,0]),.0065,0x43301f,K.rope,5,.0065,false)}
  for(let i=0;i<=10;i++){const p=top(i/10);box(u0+.05,p[1]-.28,p[2],.055,1.05,.075,0x8c5a30,K.wood)}
  for(const y of [0,-.32])rod(add(top(0),[u0+.12-u1+.02,y,0]),add(top(1),[u0+.12-u1+.02,y,0]),.022,0xb8834a,K.wood,8)
+ // 階段の上り口の脇、砂絵の台の端に立つ黒い案内板。文は来場写真、寸法と位置は写真に写る台と階段からの推定。
+ {const u=50.74,d=10.5;box(u,FL+.01,d-.02,.3,.02,.26,0x121213,K.metal);rod([u,FL+.02,d-.02],[u,.98,d-.02],.014,0x121213,K.metal,8);box(u,1.13,d-.012,.45,.312,.018,0x1d1d1f,K.metal);sign([u+.213,.982,d],[u-.213,.982,d],.296,cells.spa)}
  // 二階の床と踊り場。奥に羊毛の玉、左に死海スパの硝子戸。
  const L=landing,s=spa
  slab(L.u0-.09,L.u1+.06,FL2-.2,FL2,L.d0,L.d1,0x5a4c3f,K.mat);slab(51.7,58.42,FL2-.198,FL2,s.d0-.1,5.6,0xddd8cd,K.white)

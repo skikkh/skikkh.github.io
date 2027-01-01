@@ -1,3 +1,5 @@
+import {pen as inkPen} from './outline-pen.js'
+import letters from './inside-type.js'
 import {windVertex,clothAir} from './pavilion-wind.js'
 import * as T from './lib/three.module.min.js'
 import {air} from './light.js'
@@ -847,7 +849,7 @@ void main(){
 function signs(){
  const canvas=document.createElement('canvas')
  canvas.width=1024;canvas.height=1792
- const ctx=canvas.getContext('2d')
+ const ctx=inkPen(canvas.getContext('2d'),letters)
  function cell(i,color){
   ctx.setTransform(1,0,0,1,i%4*256,Math.floor(i/4)*256)
   ctx.fillStyle=color;ctx.fillRect(0,0,256,256)
@@ -937,7 +939,7 @@ function signs(){
    }else ctx.fillRect(x+(i?227:74),y-6,i?28:171,1.2)
    if(i>6){
     for(let k=0;k<(i===7?2:3);k++){
-     for(let m=0;m<23-k*3;m++)ctx.fillRect(x+m*7,y+10+k*7,5+(m*7+k)%2,1.8+(m*5+k)%3)
+     /* 読めない行。文字に見せかけないため描かない（未確認） */
     }
     const px=x+216,py=y+35
     ctx.fillStyle='#704333';ctx.fillRect(px-26,py-26,52,52)
@@ -1218,7 +1220,7 @@ function signs(){
  ctx.textAlign='left';ctx.fillStyle='#3a3b3d';ctx.font='bold 11px sans-serif'
  for(const [t,x,y] of [['「勇ましきアルバイ―',16,46],['虎とライオンのごとく立つ」',16,62],['“The Brave Alabay, Standing',134,46],['Like a Tiger and Lion”',134,62]])ctx.fillText(t,x,y,110)
  ctx.font='8px sans-serif';ctx.fillText('手織りトルクメン絨毯（2024年）',16,88,108)
- for(let j=0;j<14;j++)for(const x of [16,134]){ctx.fillStyle='#8a8b8d';ctx.fillRect(x,106+j*8,(j%7===6?58:100+(j*7)%8),2)}
+ /* 読めない行。文字に見せかけないため描かない（未確認） */
  cell(26,'#dccaa8')
  for(let i=0;i<22;i++)shape('#b98c62',[i*12,16],[i*12+6,6],[i*12+12,16],[i*12+6,11])
  line('3RD FLOOR',52,31,'#c25a45','sans-serif');line('レストラン',77,19,'#8d3438');line('RESTAURANT',96,20,'#8d3438','sans-serif')

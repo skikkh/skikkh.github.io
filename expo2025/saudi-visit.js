@@ -1,6 +1,8 @@
 // C14 31-6。FP949294 の右方向を u、下方向を v、サウジ広場付近を原点とした m。
 // 入口は各棟の PLATEAU 実面上。会期の歩行 lw9jYmSv__8、照明施工写真と対応。
 // 2階の飲食・VIP、スークの各店、日別の中庭公演は対象外。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 import {air,vert,varying} from './light.js'
@@ -116,7 +118,7 @@ function media(){
  const canvas=document.createElement('canvas')
  const scale=typeof window!=='undefined'&&innerWidth<760 ? .75 : 1
  canvas.width=2048*scale;canvas.height=1792*scale
- const g=canvas.getContext('2d')
+ const g=pen(canvas.getContext('2d'),letters)
  g.scale(scale,scale)
  let seed=1147
  const rnd=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -365,7 +367,7 @@ function media(){
  const titles=[
   ['進化する都市','The Evolving Cities','暮らしを形作る多様な環境を探検する','Explore the diverse environments','that shape the way we live'],
   ['持続可能な海','The Sustainable Seas','海中に眠る自然の宝物を探す','Dive into the natural treasures','hidden beneath our waves'],
-  ['イノベーションの頂点','Pinnacle of Innovation','サウジアラビア王国がより良い未来への道を','どのように導いているのか、ご覧ください','Discover how the Kingdom is leading','the journey to a better tomorrow']
+  ['イノベーションの頂点','Pinnacle of Innovation','サウジアラビア王国がより良い未来への旅を','どのように導いているのか、ご覧ください','Discover how the Kingdom is leading','the journey to a better tomorrow']
  ]
  for(const [k,rows] of titles.entries())tile(24+k,null,null,()=>{
   for(const [j,label] of rows.entries()){
@@ -388,9 +390,9 @@ function media(){
    g.fillText(label,271,50+23*k,222)
  })
  const labels=[
-  ['文化視覚芸術スタジオ','CULTURAL VISUAL ARTS STUDIO'],['中庭','COURTYARD'],['進化する都市','THE EVOLVING CITIES'],
+  ['文化視覚芸術スタジオ','CULTURAL VISUAL ARTS STUDIOS'],['中庭','COURTYARD'],['進化する都市','THE EVOLVING CITIES'],
   ['持続可能な海','THE SUSTAINABLE SEAS'],['人間の無限の可能性','UNLIMITED HUMAN POTENTIAL'],['イノベーションの頂点','PINNACLE OF INNOVATION'],
-  ['サウジ広場','SAUDI COURTYARD'],['サウジ広場','SAUDI COURTYARD','発見の旅  →','JOURNEY OF','DISCOVERY']
+  ['サウジ 広場','SAUDI COURTYARD'],['サウジ 広場','SAUDI COURTYARD','発見の旅  →','JOURNEY OF','DISCOVERY']
  ]
  for(const [i,rows] of labels.entries())tile(12+i,null,null,()=>{
   g.textAlign='center';g.textBaseline='middle';g.fillStyle='#33241a'

@@ -1,4 +1,6 @@
 // X03 の版面と、映像に使う手描きのクラゲ。会期写真で読めた文だけを描き、読めない行は位置と濃淡で残す。
+import {pen as inkPen} from './outline-pen.js'
+import letters from './inside-type.js'
 const sans='"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif'
 const round='"Hiragino Maru Gothic ProN","Zen Maru Gothic","Yu Gothic",sans-serif'
 const hand='"Klee One","Klee","YuKyokasho","Yu Kyokasho N","Hiragino Maru Gothic ProN","Yu Gothic",sans-serif'
@@ -12,15 +14,7 @@ function pen(x){
   }
   const bar=(a,b,w,h,c)=>{x.fillStyle=c;x.fillRect(a,b,w,h)}
   // 判読できない小さな行。長さの違う短い線の列で、行の位置と濃さだけを伝える。
-  const lines=(a,b,w,n,step,h,c,seed=1)=>{
-    for(let i=0;i<n;i++){
-      let s=a,k=seed+i*7
-      while(s<a+w*(i===n-1?.55:.97)){
-        k=(k*37+11)%101;const l=h*(1.2+k%5*.7)
-        bar(s,b+i*step,Math.min(l,a+w-s),h,c);s+=l+h*.55
-      }
-    }
-  }
+  const lines=(a,b,w,n,step,h,c,seed=1)=>{x.fillStyle=c/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
   // 館の標章。赤橙の線画のクラゲと小さな館名。
   const mark=(a,b,w)=>{
     x.save();x.translate(a,b);x.scale(w/100,w/100);x.strokeStyle='#d8573a';x.lineWidth=2.6;x.lineCap='round'
@@ -33,7 +27,7 @@ function pen(x){
 
 export function printSheet(mobile){
   const S=mobile?1024:2048,canvas=document.createElement('canvas');canvas.width=canvas.height=S
-  const x=canvas.getContext('2d'),rect={},{text,bar,lines,mark}=pen(x)
+  const x=inkPen(canvas.getContext('2d'),letters),rect={},{text,bar,lines,mark}=pen(x)
   x.scale(S/2048,S/2048)
   // 版面は高い順に、いちばん低いすき間へ詰める。
   // z は、実物の小さい札を小さく描くための倍率。
@@ -107,6 +101,31 @@ export function printSheet(mobile){
   add('notice',330,330,(w,h)=>{
     paper(w,h);for(let i=0;i<3;i++){const a=70+i*95;x.strokeStyle='#cf2e2c';x.lineWidth=7;x.beginPath();x.arc(a,64,32,0,TAU);x.stroke();x.beginPath();x.moveTo(a-22,42);x.lineTo(a+22,86);x.stroke();bar(a-12,54,24,20,'#33353a');bar(a-4,44,8,10,'#33353a')}
     x.fillStyle='#e8b52c';x.beginPath();x.moveTo(118,108);x.lineTo(152,166);x.lineTo(84,166);x.fill();bar(115,126,6,22,'#2b2b2b');bar(196,112,62,50,'#23252b');lines(30,190,w-60,3,18,9,'#6d6e72',4);lines(30,254,w-60,4,13,6,'#8b8c90',9)},.8)
+  // 昇降口の横の三枚組の紙と、列の先頭の札。文面は会期中の来場者写真二枚。三枚目の紙と先頭の英文は読めず空けている（未確認）。
+  const ban=(a,b,r,kind)=>{
+    if(kind===3){x.fillStyle='#d9a13a';x.strokeStyle='#4a3a22';x.lineWidth=1.6;x.beginPath();x.moveTo(a,b-r);x.lineTo(a+r*1.05,b+r*.8);x.lineTo(a-r*1.05,b+r*.8);x.closePath();x.fill();x.stroke();x.strokeStyle='#2b2b2b';x.lineWidth=r*.16;x.lineCap='round';x.beginPath();x.arc(a,b-r*.28,r*.07,0,TAU);x.moveTo(a,b-r*.1);x.lineTo(a-r*.08,b+r*.25);x.lineTo(a+r*.25,b+r*.5);x.moveTo(a-r*.08,b+r*.25);x.lineTo(a-r*.3,b+r*.55);x.stroke();return}
+    if(kind===0){bar(a-r*.3,b-r*.55,r*.6,r*1.1,'#2b2b2e');bar(a-r*.22,b-r*.4,r*.44,r*.75,'#f4f1ee')}
+    if(kind===1){bar(a-r*.52,b-r*.28,r*1.04,r*.7,'#2b2b2e');bar(a-r*.2,b-r*.45,r*.4,r*.2,'#2b2b2e');x.fillStyle='#f4f1ee';x.beginPath();x.arc(a,b+r*.06,r*.2,0,TAU);x.fill()}
+    if(kind===2){bar(a+r*.08,b-r*.3,r*.4,r*.75,'#2b2b2e');bar(a+r*.26,b-r*.6,r*.06,r*.3,'#2b2b2e');bar(a-r*.55,b,r*.52,r*.14,'#2b2b2e');bar(a-r*.55,b+r*.2,r*.52,r*.22,'#2b2b2e')}
+    x.strokeStyle='#c4232b';x.lineWidth=r*.17;x.beginPath();x.arc(a,b,r*.9,0,TAU);x.moveTo(a-r*.62,b-r*.62);x.lineTo(a+r*.62,b+r*.62);x.stroke()
+  }
+  add('caution',420,891,(w,h)=>{
+    paper(w,h);const say=(t,a,b,z=21)=>text(t,a,b,z,{at:'left',w:700}),ruby=(t,a,b)=>text(t,a,b,7.5,{w:600})
+    for(let i=0;i<3;i++){x.strokeStyle='#cf9a90';x.lineWidth=1;x.strokeRect(18,14+i*297,384,269);if(i)bar(0,i*297-.5,w,1,'#d2cfca')}
+    mark(360,34,62);text('注意事項',206,42,33,{w:700})
+    say('◆携帯電話はマナーモードに',26,92);ruby('けいたいでんわ',89,76);say('設定をお願いいたします。',47,124);ruby('せってい',68,109);ruby('ねが',141,109)
+    say('◆フラッシュ撮影はご遠慮ください。',26,166);ruby('さつえい',173,150);ruby('えんりょ',257,150)
+    say('◆飲食は禁止となります。',26,206);ruby('いんしょく',68,190);ruby('きんし',131,190)
+    say('◆地下は暗くなっておりますので',26,244);ruby('ちか',68,229);ruby('くら',120.5,229);say('足元にお気を付けください。',47,272);ruby('あしもと',68,258);ruby('き',141.5,258);ruby('つ',183.5,258)
+    ;[108,154,199,246].forEach((b,i)=>ban(384,b,15,i))
+    mark(360,331,62);text('Attention',206,344,33,{w:700})
+    say('◆Please put your phone on',34,394,20);say('silent mode.',34,416,20);say('◆Please do not use flash.',34,448,20);say('◆Please do not eat and drink.',34,480,20);say('◆Please watch your step, it’s',34,512,20);say('dark inside.',34,534,20)
+    ;[396,434,472,510].forEach((b,i)=>ban(384,b,15,i));mark(210,622,62)
+  },.5)
+  add('head',297,420,(w,h)=>{
+    paper(w,h);bar(0,209.5,w,1,'#d2cfca');mark(w/2,24,66);text('受付済みの方',w/2,62,24,{w:700});text('先 頭',w/2,108,46,{w:800})
+    mark(236,226,62);text('ネックパスをお持ちの方は',w/2,262,19,{w:700});text('こちらにお並びください',w/2,288,19,{w:700});text('Neck pass holders,',w/2,325,18,{w:600});text('Please make a line here.',w/2,352,18,{w:600})
+  },.5)
   add('lamp',900,290,(w,h)=>{paper(w,h,'#fbfaf5');text('いのちの根っこ',330,66,62,{w:400,c:'#5c5a58',f:hand});text('Roots of Life',330,128,31,{w:600,c:'#5c5a58',f:round});text('＜＜＜',150,210,58,{w:500,c:'#6a6867'});text('入口',306,210,56,{w:500,c:'#5c5a58'});text('Entrance',486,212,50,{w:600,c:'#5c5a58',f:round})})
   add('exit',400,236,(w,h)=>{paper(w,h,'#f2f3f4');mark(w/2,28,84);text('出口',w/2,104,84,{w:700,c:'#2b2d31'});text('EXIT',w/2,192,54,{w:700,c:'#2b2d31'})})
   add('mercato',1010,274,(w,h)=>{
@@ -161,7 +180,7 @@ export function printSheet(mobile){
 // 映像用。上段は会期写真のクラゲの色と形に合わせた手描き風、下二段は題字。
 export function seaArt(mobile){
   const S=mobile?512:1024,canvas=document.createElement('canvas');canvas.width=canvas.height=S
-  const x=canvas.getContext('2d'),{text}=pen(x);x.scale(S/1024,S/1024)
+  const x=inkPen(canvas.getContext('2d'),letters),{text}=pen(x);x.scale(S/1024,S/1024)
   const cell=(n,draw)=>{x.save();x.translate(n%4*256+128,Math.floor(n/4)*256+128);x.beginPath();x.rect(-126,-126,252,252);x.clip();x.lineCap='round';draw();x.restore()}
   const dome=(w,h,y=0)=>{x.beginPath();x.moveTo(-w,y);x.bezierCurveTo(-w,y-h*1.3,w,y-h*1.3,w,y);x.bezierCurveTo(w*.6,y+h*.22,-w*.6,y+h*.22,-w,y);x.closePath()}
   const legs=(n,w,y,l,c,b=2.4,dash=[])=>{x.setLineDash(dash);for(let i=0;i<n;i++){const a=-w+2*w*(i+.5)/n;x.strokeStyle=c[i%c.length];x.lineWidth=b;x.beginPath();x.moveTo(a,y);x.bezierCurveTo(a+10*Math.sin(i*2),y+l*.35,a-12*Math.cos(i*3),y+l*.7,a+6*Math.sin(i),y+l*(.8+.2*Math.sin(i*5)));x.stroke()}x.setLineDash([])}
@@ -185,7 +204,7 @@ export function seaArt(mobile){
 // 暗い場面の絵。会期写真に写る、太い根が重なり合って這う海の底。左右がつながる一枚で、一周に三回並べる。
 export function rootArt(mobile){
   const W=2048,H=512,s=mobile?.5:1,canvas=document.createElement('canvas');canvas.width=W*s;canvas.height=H*s
-  const x=canvas.getContext('2d');x.scale(s,s)
+  const x=inkPen(canvas.getContext('2d'),letters);x.scale(s,s)
   let seed=4201;const f=()=>(seed=seed*16807%2147483647)/2147483647
   const deep=x.createLinearGradient(0,0,0,H);deep.addColorStop(0,'#10242a');deep.addColorStop(.5,'#0a141b');deep.addColorStop(1,'#0c1a20');x.fillStyle=deep;x.fillRect(0,0,W,H)
   const tones=[[40,104,104],[56,116,84],[36,78,122],[66,64,128],[92,112,80],[28,88,100],[58,92,120]]

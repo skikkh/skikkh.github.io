@@ -1,5 +1,7 @@
 // P29の印字と映像。会期の実写で読めた文言だけを描き直す。写真や動画は使わない。
 // 読めない本文は、確認できた行の位置と長短だけを薄い線で残す。二次元コードは位置決めの枠だけにする。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 const sans='"Helvetica Neue","Hiragino Sans","Noto Sans JP","Yu Gothic",Arial,sans-serif'
@@ -11,7 +13,7 @@ export function sheets(mobile){
 function compose(W,H,list,mobile){
  const k=mobile?.5:1,canvas=document.createElement('canvas')
  canvas.width=W*k;canvas.height=H*k
- const a=canvas.getContext('2d',{alpha:false})
+ const a=pen(canvas.getContext('2d',{alpha:false}),letters)
  if(!a)throw Error('国際機関館の印刷面を作成できません')
  a.scale(k,k);a.fillStyle='#808080';a.fillRect(0,0,W,H)
  const rects={},tiles=[];list((name,w,h,draw)=>tiles.push([name,w,h,draw]))
@@ -74,10 +76,7 @@ function shade(a,h,stops,w=4096){
 }
 const random=seed=>()=>{seed=(seed*16807)%2147483647;return seed/2147483647}
 // 未読の本文。文字の形は作らない。
-function unread(a,x,y,w,n,step,color,tall=.34,seed=7){
- const r=random(seed*131+n*17)
- for(let i=0;i<n;i++)rect(a,color,x,y+i*step,w*(i===n-1?.45:.84+.16*r()),step*tall)
-}
+function unread(a,x,y,w,n,step,color,tall=.34,seed=7){/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
 function code(a,x,y,s){
  rect(a,'#f4f4f1',x,y,s,s)
  for(const [i,j] of [[0,0],[1,0],[0,1]]){
@@ -341,15 +340,29 @@ function wallTiles(tile){
   rect(a,'#d9d3c8',4,0,144,152);poly(a,'#2f2b2a',[[4,152],[148,152],[148,96],[84,24],[4,88]])
   a.fillStyle='#c99a45';a.beginPath();a.ellipse(184,122,20,31,0,0,tau);a.fill();for(let i=-2;i<=2;i++)poly(a,'#7d8a45',[[177+i*3,94],[191+i*3,94],[184+i*11,54+Math.abs(i)*7]])
   worldMap(a,500,74,450,144,'#f0dcc2');['#2b4f9b','#24489c','#d9d9d9','#2f7f46','#c9332f','#c43a34','#e6e0d8'].forEach((c,i)=>{const x=560+i*52,y=70+(i%3)*8;rect(a,c,x,y,28,17);stroke(a,'#eadfcd',2,[[x,y],[x,y+44]])})
-  type(a,'A Unique International Collaboration',470,34,30,ink,500,452,'left',humane);type(a,'前例のない国際協力',560,62,24,brown,500,216);unread(a,248,40,196,10,16,faint,.36,6)
+  type(a,'A Unique International Collaboration',470,34,30,ink,500,452,'left',humane);type(a,'世界に例のない国際協力',560,62,24,brown,500,250);unread(a,248,40,196,10,16,faint,.36,6)
  })
 
- tile('iterPlasma',240,180,(a,w,h)=>{rect(a,'#5f6b62',0,0,w,h);a.strokeStyle='#c9cbc2';a.lineWidth=15;round(a,null,66,34,108,108,34);a.stroke();a.fillStyle='#d98d7e';a.beginPath();a.ellipse(120,92,34,22,0,0,tau);a.fill()})
+ tile('iterTokamak',900,456,(a,w,h)=>{
+  // トカマクの模型の後ろの壁。題は会期の来場者の写真で読めた。題の下の細かい本文は長い説明文なので空けている。
+  rect(a,orange,0,0,w,h);a.strokeStyle='rgba(255,226,190,.5)';a.lineWidth=1.4;for(const [x,y,p,q] of [[470,640,560,600],[560,640,640,470]]){a.beginPath();a.ellipse(x,y,p,q,0,Math.PI,tau);a.stroke()}
+  for(const [x,y,R] of [[430,34,13],[546,80,8],[262,140,8],[30,372,8]]){const g=a.createRadialGradient(x,y,0,x,y,R);g.addColorStop(0,'rgba(255,240,215,.95)');g.addColorStop(1,'rgba(255,240,215,0)');a.fillStyle=g;a.beginPath();a.arc(x,y,R,0,tau);a.fill()}
+  type(a,'The ITER Tokamak',196,166,64,ink,500,520,'left',humane);type(a,'ITERトカマク',420,232,56,brown,400,330,'left',humane)
+  a.save();a.translate(560,262);a.scale(1.35,.98);rect(a,'#5f6b62',0,0,240,180);a.strokeStyle='#c9cbc2';a.lineWidth=15;round(a,null,66,34,108,108,34);a.stroke();a.fillStyle='#d98d7e';a.beginPath();a.ellipse(120,92,34,22,0,0,tau);a.fill();a.restore()
+ })
  tile('iterClimate',560,200,(a,w,h)=>{
   rect(a,orange,0,0,w,h);type(a,'Climate and Environment',30,60,42,ink,500,410,'left',humane);type(a,'気候と環境',214,104,36,brown,500);unread(a,30,82,160,7,12,faint,.36,7)
   const g=a.createLinearGradient(0,76,0,172);g.addColorStop(0,'#cfd8d2');g.addColorStop(1,'#4f7d42');a.fillStyle=g;a.fillRect(398,76,130,96)
  })
- tile('iterWelcome',420,120,(a,w,h)=>{rect(a,orange,0,0,w,h);type(a,'WELCOME',24,78,58,'#3a2c22',500,330,'left',humane)})
+ // 太陽の右の題。会期の写真で読めた文。ITERの題の下の細かい本文は未確認で空けている。
+ tile('iterWelcome',820,400,(a,w,h)=>{
+  rect(a,orange,0,0,w,h);type(a,'WELCOME TO THE MACHINE',14,66,50,'#3a2c22',500,610,'left',humane);type(a,'FUSION ENERGY IS OUR FUTURE',262,98,25,'#3a2c22',500,362,'left',humane)
+  type(a,'最先端の機構へようこそ',266,130,22,brown,400);type(a,'“フュージョンエネルギーは私たちの未来です”',258,160,22,brown,400,480);type(a,'ITER',392,262,48,ink,400,110,'left',humane)
+ })
+ tile('iterWay',880,400,(a,w,h)=>{
+  rect(a,'#b75c1f',0,0,w,h);a.save();a.transform(1,0,-.16,1,0,0);type(a,'ITER ("The Way" in Latin) is one of the most',50,120,45,ink,400,800,'left',humane);type(a,'ambitious energy projects in the world today.',58,184,45,ink,400,812,'left',humane);a.restore()
+  type(a,'ITER（ラテン語で「道」を意味する）は、現在世界で最も野心的なエネルギープロジェクトの一つです。',30,232,22,brown,400,820)
+ })
  tile('iterLabel',620,60,(a,w,h)=>{rect(a,'#a7a6b4',0,0,w,h);type(a,'The ITER Tokamak',34,44,36,'#8c2a4b',600)})
  // ISTCの壁の文字と社章。
  tile('istcName',640,150,(a,w,h)=>{rect(a,'#8c8d8c',0,0,w,h);type(a,'INTERNATIONAL SCIENCE',14,62,46,'#383f63',700,600);type(a,'AND TECHNOLOGY CENTER',14,120,46,'#383f63',700,600)})
@@ -358,15 +371,18 @@ function wallTiles(tile){
   type(a,'ISTC',236,100,84,'#6c7391',700,250);type(a,'INTERNATIONAL SCIENCE',238,126,21,'#6c7391',600,250);type(a,'AND TECHNOLOGY CENTER',238,150,21,'#6c7391',600,250)
  })
  // 機関ごとの吊り幕。
- const flow=(a,w,h)=>{
+ const flow=(a,w,h,low=0)=>{
   rect(a,'#ece8de',0,0,w,h)
-  region(a,'#1f5fa6',()=>{a.moveTo(0,h*.52);a.quadraticCurveTo(w*.5,h*.44,w*.55,h*.56);a.quadraticCurveTo(w*.8,h*.66,w,h*.54);a.lineTo(w,h*.76);a.quadraticCurveTo(w*.4,h*.8,0,h*.68)})
+  region(a,'#1f5fa6',()=>{a.moveTo(0,h*(.52+low));a.quadraticCurveTo(w*.5,h*(.44+low*1.3),w*.55,h*(.56+low*.6));a.quadraticCurveTo(w*.8,h*.66,w,h*(.54+low*.7));a.lineTo(w,h*.76);a.quadraticCurveTo(w*.4,h*.8,0,h*.68)})
   region(a,'#d9d23c',()=>{a.moveTo(0,h*.6);a.quadraticCurveTo(w*.3,h*.56,w*.36,h*.66);a.quadraticCurveTo(w*.2,h*.74,0,h*.7)})
   region(a,'#2f9e7a',()=>{a.moveTo(0,0);a.lineTo(w,0);a.lineTo(w,h*.1);a.quadraticCurveTo(w*.6,h*.05,w*.4,h*.12);a.quadraticCurveTo(w*.2,h*.17,0,h*.1)})
   region(a,'#1f5fa6',()=>{a.moveTo(w,h*.02);a.quadraticCurveTo(w*.6,h*.1,w*.78,h*.17);a.lineTo(w,h*.2)})
  }
- for(const [n,t,e] of [['bannerAsean',['アセアン','（東南アジア諸国連合）'],'ASEAN'],['bannerWem',['万博博物館'],'World Expo Museum'],['bannerIsa',['ISA','ソーラーハブ','太陽光で','輝くミライ'],'The International Solar Alliance'],['bannerIstc',['国際科学技術','センター'],'']])tile(n,230,620,(a,w,h)=>{
-  flow(a,w,h);t.forEach((s,i)=>type(a,s,w/2,h*.27+i*30,n==='bannerIsa'?29:26,'#4a5148',700,w-24,'center'));if(e)type(a,e,w/2,h*.27+t.length*30+2,13,'#5b625a',500,w-24,'center')
+ for(const [n,t,e] of [['bannerAsean',['ASEAN','誰もが','チャンスを','得られる','共同体'],''],['bannerWem',['万博博物館'],'World Expo Museum'],['bannerIsa',['ISA','ソーラーハブ','太陽光で','輝くミライ'],'The International Solar Alliance'],['bannerIstc',['国際科学技術','センター'],'']])tile(n,230,620,(a,w,h)=>{
+  const left=n==='bannerIsa',at=left?w*.06:w/2,side=left?'left':'center';flow(a,w,h,n==='bannerAsean'?.07:0);t.forEach((s,i)=>type(a,s,at,n==='bannerAsean'||n==='bannerIsa'?126+i*27:h*.27+i*30,n==='bannerIsa'?29:26,'#4a5148',700,w-24,side));if(e&&n!=='bannerIsa')type(a,e,w/2,h*.27+t.length*30+2,13,'#5b625a',500,w-24,'center')
+  // 題の下の小さい字。写真で読めた2枚だけ。
+  const small={bannerAsean:['ASEAN','Community of Opportunities','for All','','アセアン','（東南アジア諸国連合）','ASEAN','（The Association of','Southeast Asian Nations）'],bannerIsa:['ISA Solar Hub','Transforming Lives','with the Power of Solar','','太陽に関する国際的な同盟','The International Solar Alliance']}[n]
+  if(small)small.forEach((s,i)=>s&&type(a,s,at,112+t.length*27+i*11,10,'#4a5148',600,w-24,side))
   for(let i=0;i<7;i++)rect(a,['#e5243b','#dda63a','#4c9f38','#c5192d','#26bde2','#fd6925','#00689d'][i],w/2-66+i*19,h*.8,16,11)
   if(n==='bannerAsean'){rect(a,'#1f4b98',0,h*.78,w,h*.22);emblem(a,w/2,h*.89,42)}else if(n==='bannerWem')wem(a,w/2,h*.9,30,'#2b5fa8')
   else if(n==='bannerIsa')isa(a,w/2-58,h*.92,40,'#c04a63','#a8555f');else type(a,'ISTC',w/2,h*.91,34,'#4d5577',700,undefined,'center')
@@ -380,7 +396,7 @@ function wallTiles(tile){
   type(a,'ASEAN PAVILION',118,592,20,'#2a4a8d',700,150);type(a,'BUILDING BRIDGES',118,614,18,'#3a66ad',400,150);round(a,'#46a6d8',118,624,150,19,9);type(a,'EXPO 2025 OSAKA',193,638,13,'#fff',600,undefined,'center')
  })
  // 会場共通の案内札。
- for(const [n,t,e] of [['in','入口','ENTRANCE'],['reserve','予約なしで',''],['out','出口専用','EXIT ONLY']])tile(n,220,168,(a,w,h)=>{rect(a,'#f0f0ec',0,0,w,h);disc(a,'#285a9e',-14,54,42);disc(a,'#285a9e',w+16,18,32);disc(a,'#c3324c',w,h,42);type(a,t,w/2,82,n==='in'?36:27,'#2c2d30',700,150,'center');if(e)type(a,e,w/2,110,18,'#2c2d30',500,120,'center');else{unread(a,58,92,104,1,12,'rgba(44,45,48,.6)',.6);unread(a,30,112,160,2,14,'rgba(44,45,48,.6)',.6,3)}})
+ for(const [n,t,e] of [['in','入口','ENTRANCE'],['reserve','予約なしで',''],['out','出口専用','EXIT ONLY']])tile(n,220,168,(a,w,h)=>{rect(a,'#f0f0ec',0,0,w,h);disc(a,'#285a9e',-14,54,42);disc(a,'#285a9e',w+16,18,32);disc(a,'#c3324c',w,h,42);type(a,t,w/2,82,n==='in'?36:27,'#2c2d30',700,150,'center');if(e)type(a,e,w/2,110,18,'#2c2d30',500,120,'center');else{type(a,'ご入場いただけます。',w/2,102,13,'#2c2d30',500,150,'center');type(a,'You may enter without any',w/2,124,14.5,'#2b6c9c',600,170,'center');type(a,'reservations.',w/2,141,14.5,'#2b6c9c',600,undefined,'center')}})
  // 青から黄へ変わる無地の面と、東南アジア共同体の壁の続き。
  tile('fade',40,300,(a,w,h)=>shade(a,h,[[0,'#2f7fc4'],[.35,'#4aa0b4'],[.62,'#a8b45a'],[1,'#d6b53e']],w))
  tile('fadeBlue',40,300,(a,w,h)=>shade(a,h,[[0,'#1b2f9e'],[.45,'#1f55b8'],[.75,'#1c86c9'],[1,'#18a3cf']],w))
@@ -462,9 +478,17 @@ function glowTiles(tile){
   stroke(a,'#3d9e58',3,[[60,60],[150,56],[210,96],[250,160],[330,210],[352,232]]);for(const [x,y,c] of [[96,58,'#cf5b44'],[176,62,'#e8a13e'],[206,122,'#d2473f'],[268,78,'#59697e'],[322,72,'#59697e'],[176,166,'#c7483f'],[120,132,'#e8a13e']]){rect(a,c,x-13,y-12,26,18);poly(a,c,[[x-16,y-12],[x+16,y-12],[x,y-27]])}
   unread(a,28,222,180,5,13,'rgba(70,82,98,.5)',.36,3);unread(a,232,235,120,4,13,'rgba(70,82,98,.5)',.36,4)
  })
- tile('museumBlack',560,360,(a,w,h)=>{
-  rect(a,'#15131f',0,0,w,h);for(let i=0;i<34;i++)rect(a,'#c9c6da',10+i*16,180,8,3)
-  ;[[44],[106,'2001'],[190],[262,'2010'],[330],[400,'2012'],[470,'2005'],[530]].forEach(([x,t],i)=>{const up=i%2;stroke(a,'#8d88ac',1.6,[[x,180],[x,up?92:272]]);if(t)type(a,t,x-15,up?172:206,14,'#d9d6ec',700);rect(a,['#5a5f9d','#345aa6','#a84a42','#5d7daa'][i%4],x-24,up?44:236,48,44);unread(a,x-24,up?96:288,46,4,9,'rgba(200,196,224,.45)',.4,i+3)})
+ // 持続可能な開発の軌道。年と題は会期の来場者の写真で読めた。年ごとの説明文は長いので空けている。絵は大まかな形だけ。
+ tile('museumBlack',900,580,(a,w,h)=>{
+  rect(a,'#15131f',0,0,w,h);for(let i=0;i<30;i++)rect(a,'#c9c6da',10+i*30,262,18,4)
+  const bone='#e6e3f0',pic=(x,y,p,q,c)=>round(a,c,x-p/2,y,p,q,6)
+  ;[[34,'1972',1],[82,'1974',0],[140,'1987',1],[186,'1992',0],[216,'1994',0],[286,'2000',1],[362,'2002',1],[402,'2005',0],[486,'2010',1],[536,'2012',0],[616,'2015',1],[716,'2020',0],[850,'2025',1]].forEach(([x,t,up])=>{
+   const far=t==='1992'||t==='1974',y=up?(t==='2000'||t==='1972'?222:t==='2025'||t==='2015'?186:200):far?352:300
+   stroke(a,bone,1.6,[[x,y],[x,264]]);disc(a,bone,x,264,7);disc(a,'#15131f',x,264,5);rect(a,'#15131f',x-23,y-12,46,24);a.strokeStyle=bone;a.lineWidth=1.4;a.strokeRect(x-23,y-12,46,24);type(a,t,x,y+6,17,bone,700,40,'center')
+  })
+  type(a,'21世紀最初の万博',250,178,10,bone,600);type(a,'THE FIRST WORLD EXPO OF',250,191,7,bone,600);type(a,'THE 21ST CENTURY',250,200,7,bone,600)
+  pic(82,182,62,54,'#5d7fa6');pic(196,170,52,64,'#a55a5c');pic(34,298,54,38,'#4c5470');pic(140,284,38,66,'#dfe3ee');rect(a,'#2f55a8',126,308,28,26);pic(286,296,66,56,'#5f8fbf');pic(402,188,62,56,'#8b98bb');pic(536,100,100,66,'#c9752f');pic(716,150,110,66,'#4f7fc0');pic(806,352,170,92,'#6f9fc0');disc(a,'#4d7f5a',800,398,30);a.strokeStyle='#d8c59c';a.lineWidth=4;a.beginPath();a.arc(800,398,33,0,tau);a.stroke();disc(a,'#4f8fd6',370,396,22)
+  type(a,'持続可能な開発の軌道',872,506,31,'#f4f2fa',800,330,'right');type(a,'SUSTAINABLE DEVELOPMENT TRACK',872,534,19,'#f4f2fa',700,330,'right')
  })
  // 丸い画面の壁。実写で輪郭を確認できた図だけを面ごとに描く。
  const crt=(n,sky,ground,draw)=>tile(n,206,164,(a,w,h)=>{shade(a,h,[[0,sky],[1,ground]],w);draw(a,w,h)})
@@ -483,7 +507,15 @@ function glowTiles(tile){
  tile('aseanFilm',400,226,(a,w,h)=>{shade(a,h,[[0,'#2f3452'],[1,'#7e6a2c']],w);emblem(a,250,74,29,false);['one vision','one identity','one community'].forEach((t,i)=>type(a,t,250,126+i*17,15,'#dfe4ef',500,undefined,'center'));stroke(a,'#aab0bf',1.4,[[130,176],[372,176]]);type(a,'www.asean.org',112,196,11,'#dfe4ef',500);type(a,'ASEAN',222,196,11,'#dfe4ef');type(a,'@ASEAN',296,196,11,'#dfe4ef')})
  tile('greenFilm',400,226,(a,w,h)=>{shade(a,h,[[0,'#7fa9cf'],[.35,'#a9c2d3'],[.45,'#3e6d4a'],[1,'#285a2c']],w);poly(a,'#4d7690',[[0,96],[90,50],[170,88],[262,42],[400,94],[400,112],[0,112]]);const r=random(3);a.globalAlpha=.6;for(let i=0;i<90;i++)disc(a,['#2f6a34','#3c7f3c','#20502a'][i%3],r()*w,112+r()*114,8+r()*13);a.globalAlpha=1})
  tile('istcFilm',400,226,(a,w,h)=>{shade(a,h,[[0,'#143a5e'],[1,'#0a1d33']],w);const g=a.createRadialGradient(230,116,8,230,116,86);g.addColorStop(0,'#7fd2ee');g.addColorStop(1,'#123a5a');disc(a,g,230,116,78);type(a,'ISTC ESTABLISHED IN',24,60,14,'#e3f2fa',600,130);type(a,'1992',24,98,42,'#f3fbff',700)})
- tile('isaFilm',400,226,(a,w,h)=>{shade(a,h,[[0,'#8fa2b0'],[.6,'#c8cdd0'],[1,'#6b675c']],w);for(const [x,s] of [[126,1],[206,1.25],[286,1.1]]){disc(a,'#4b525c',x,78,14*s);poly(a,'#4b525c',[[x-20*s,196],[x+20*s,196],[x+16*s,96],[x-16*s,96]])}stroke(a,'#4b525c',11,[[136,120],[206,112],[280,118]]);disc(a,'#fff8dc',170,164,13)})
+ // 発電量の画面。会期の来場者の写真で読めた。数字は写真の時の値。
+ tile('isaFilm',400,226,(a,w,h)=>{
+  for(const [x,bw,c,ink2,ja,en,n] of [[0,186,'#e3a02f','#e08a3c','ソーラーパネルの発電量','POWER GENERATION BY SOLAR PANEL','250 W'],[186,214,'#1f4fd0','#2446a8','エアロバイクの発電量','POWER GENERATION BY EXERCISE BIKE','187.2 W']]){
+   rect(a,c,x,0,bw,h);round(a,'#eef1f4',x+9,9,bw-18,h-18,6);type(a,ja,x+bw/2,40,15.5,ink2,700,bw-34,'center');rect(a,ink2,x+18,48,bw-36,1.4);type(a,en,x+bw/2,60,8.6,ink2,600,bw-34,'center');type(a,n,x+bw/2,200,32,ink2,700,bw-40,'center')
+   a.strokeStyle=ink2;a.lineWidth=1.6
+   if(!x){a.beginPath();a.arc(72,104,12,0,tau);a.stroke();for(let i=0;i<8;i++){const q=i*tau/8;stroke(a,ink2,1.6,[[72+16*Math.cos(q),104+16*Math.sin(q)],[72+22*Math.cos(q),104+22*Math.sin(q)]])}a.strokeRect(88,108,46,32);for(const t of [1,2,3])stroke(a,ink2,1.2,[[88+t*11.5,108],[88+t*11.5,140]]);for(const t of [1,2])stroke(a,ink2,1.2,[[88,108+t*10.6],[134,108+t*10.6]])}
+   else{for(const q of [264,310]){a.beginPath();a.arc(q,136,14,0,tau);a.stroke()}stroke(a,ink2,1.8,[[264,136],[310,136],[302,114]]);stroke(a,ink2,1.8,[[264,136],[272,106],[282,104]]);stroke(a,ink2,1.8,[[296,113],[308,113]]);stroke(a,ink2,1.8,[[322,84],[312,102],[321,101],[314,116]])}
+  }
+ })
  tile('exitLamp',150,76,(a,w,h)=>{rect(a,'#eaf5ee',0,0,w,h);rect(a,'#2aa36b',56,8,60,60);disc(a,'#fff',88,20,6);stroke(a,'#fff',7,[[88,28],[82,44],[92,54],[88,66]]);stroke(a,'#fff',6,[[82,44],[72,60]]);stroke(a,'#fff',5,[[74,38],[86,32],[100,38]])})
  // 照らされた紋章。輪の背後から光が回る。
  tile('emblemLit',360,360,(a,w,h)=>{disc(a,'#5b604f',180,180,176);rect(a,'#5b604f',0,0,w,h);disc(a,'#b52c2b',180,180,168);a.strokeStyle='#d8b435';a.lineWidth=12;for(let i=0;i<10;i++){const t=(i-4.5)/4.5;a.beginPath();a.moveTo(180+t*92,86);a.quadraticCurveTo(180+t*33,180,180+t*92,274);a.stroke()}type(a,'asean',180,320,44,'#31406f',700,undefined,'center')})

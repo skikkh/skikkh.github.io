@@ -1,4 +1,6 @@
 // P12 入場中にだけ読み込む。france.js と共通の右手座標 (u,y,v)、単位 m。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {treads,titles,readings} from './parcours.js'
 import {drop,turn,tint,lower,zones} from './sillage.js'
@@ -1485,7 +1487,7 @@ function lettering(B,mat,center,right,width,height,area,ink=0x11111b){
   if(!mat.u.ink.value&&typeof document!=='undefined'){
     const paper=document.createElement('canvas')
     paper.width=1536;paper.height=1536
-    const ctx=paper.getContext('2d')
+    const ctx=pen(paper.getContext('2d'),letters)
     ctx.fillStyle='#11111b'
     ctx.textAlign='right'
     function line(text,x,y,w,px,font='Arial, sans-serif'){

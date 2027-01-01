@@ -91,6 +91,10 @@ export function shell(k,p){
  }
  for(const o of corners){const e=o.pts[2],s=Math.sign(o.pts[0][0]-e[0]);banner(k,nations.find(n=>n.island===o.ids[0]),e[0]+s*2.9,34.3,0);banner(k,nations.find(n=>n.island===o.ids[1]),e[0]+s*1.05,33.2,0)}
 
+ // 国の標語の幕。国別の看板の間に下がる。場所は館内写真1枚ずつからの推定。
+ mottoFlag('v_palau',60.2,(rooms[5].o[1]-rooms[5].w/2)*.44+(rooms[6].o[1]-rooms[6].w/2)*.56,0);mottoFlag('v_png',52,26.6,0)
+ function mottoFlag(slot,u,d,yaw){k.inner(u,d,yaw,()=>{for(const s of [1,-1])k.inner(0,0,s>0?0:Math.PI,()=>k.print(slot,[-.44,0],[.44,0],2.98,5.88,{off:.006}));k.box(0,0,5.88,.94,.024,.024,0x9a9fa3);k.box(0,0,2.96,.92,.02,.02,0xc3c7ca);for(const s of [-1,1])k.rod([s*.42,5.88,0],[s*.42,6.5,0],.004,0xb0b4b8,K.metal,3)})}
+
  part('共用の什器')
  // センターステージ。床の円と奥の映像面、卓、スピーカー
  const [su,sd]=stage.c

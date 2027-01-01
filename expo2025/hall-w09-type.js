@@ -1,4 +1,6 @@
 // W09 館内の掲示。写真で読めた文だけを描き直し、読めない本文は行数と濃淡を帯で残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const SIZE=2048,sans='"Noto Sans JP","Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic","Malgun Gothic","Apple SD Gothic Neo",sans-serif'
 // 漢字の読みは写真と同じ位置に小さく振る。書式は [漢字|よみ]。
@@ -44,6 +46,13 @@ const boards={
     ;['[小型|こがた]センサーや[非接触型|ひせっしょくがた]センサーが、','24[時間|じかん]わたしの[暮|く]らしを[見守|みまも]ってくれる[未来|みらい]。','[眠|ねむ]っているときも、[働|はたら]いているときも、スポー','わたしよりも[早|はや]くからだの[異常|いじょう]にきづき、[知|し]ら'].forEach((v,i)=>g.ruby(v,46,284+i*48,25,k,400,560))
     g.rows(596,366,96,2,48,k,.35)
     ;['A future where you are protected by vital sensors m','your health 24 hours a day.','Whether asleep, at work, or playing sports, the sens','any abnormality in your body before you do and noti'].forEach((v,i)=>g.text(v,46,490+i*31,21,k,400));g.rows(566,476,120,1,16,k,.35);g.rows(560,538,120,2,31,k,.35)
+  }],
+  // 腰に補助具を付けた人台の横の壁。題は来場者の写真で読めた。本文と韓国語の題は字がつぶれているので空ける（未確認）。
+  regain:[900,330,g=>{
+    g.back('#fff');const k='#4b4641'
+    g.ruby('[脳神経系|のうしんけいけい]とテクノロジーの[融合|ゆうごう]',40,74,34,k,400,560);g.text('Fusion of the brain and nervous system with technology.',42,110,18,k,400)
+    g.ruby('[身体|しんたい][機能|きのう]が[改善|かいぜん]・[再生|さいせい]するわたし',40,206,60,k,400,820);g.text('My physical function improving and regenerating.',42,262,33,k,400)
+    g.text('身体机能得到改善和再生的我',42,306,28,k,400)
   }],
   trybed:[1000,470,g=>{
     g.back('#fff');const k='#5d5572'
@@ -95,8 +104,8 @@ covers.forEach((v,i)=>{boards['entry'+i]=[230,280,g=>{
   g.rows(24,138,130,1,17,'#26262a',.75);g.rows(24,166,86,5,18,'#4a4a4e',.42);g.rows(122,166,84,5,18,'#8a8a90',.34)
 }]})
 // 棚組みで固定配置する。位置は描画環境がなくても決まる。大判の面は見る距離に合わせて縮める。
-const zoom={life:.56,welcome:.6,expand:.82,health:.8,trybed:.72,sleeptech:.68,sleepname:.62,contest:.72,awaji:.6,ammonite:.9}
-words.forEach((v,i)=>{zoom['word'+i]=.7})
+const zoom={life:.56,welcome:.6,expand:.82,health:.8,regain:.36,trybed:.72,sleeptech:.68,sleepname:.62,contest:.72,awaji:.6,ammonite:.9}
+words.forEach((v,i)=>{zoom['word'+i]=.5})
 const places={}
 {
   let x=0,y=0,row=0
@@ -117,7 +126,7 @@ export function lettering(renderer,mobile){
   }
   const canvas=document.createElement('canvas'),scale=mobile?.6:1
   canvas.width=canvas.height=Math.round(SIZE*scale)
-  const c=canvas.getContext('2d')
+  const c=pen(canvas.getContext('2d'),letters)
   c.fillStyle='#fff';c.fillRect(0,0,canvas.width,canvas.height)
   for(const [name,[x,y]]of Object.entries(places)){
     const [w,h]=boards[name],s0=scale*(zoom[name]||1)
@@ -142,7 +151,7 @@ export function lettering(renderer,mobile){
       c.restore()
     }
     // 判読できない本文。文字には見せず、行の長さと濃さだけを写す。
-    const rows=(a,b,l,n,step,k,alpha)=>{c.save();c.globalAlpha=alpha;c.fillStyle=k;for(let i=0;i<n;i++)c.fillRect(a,b+i*step,l*(i===n-1&&n>2?.58:.93+.07*Math.sin(i*2.7+a)),step*.42);c.restore()}
+    const rows=(a,b,l,n,step,k,alpha)=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
     boards[name][2]({c,text,ruby,rows,back:k=>{c.fillStyle=k;c.fillRect(0,0,w,h)}})
     c.restore()
   }

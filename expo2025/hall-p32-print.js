@@ -1,5 +1,7 @@
 // P32の館内の印字。会期の写真で読めた文言だけを描き直し、写真は使わない。
 // 読めない本文は、確認できた行の位置と長短だけを残す。二次元コードは位置決めの枠だけで、読み取れない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 const sans='"Helvetica Neue","Hiragino Sans","Noto Sans JP","Yu Gothic",Arial,sans-serif'
@@ -17,7 +19,7 @@ export function sheets(mobile){
  }
  const H=Math.ceil((y+row+gap)/64)*64,k=mobile?.625:1,canvas=document.createElement('canvas')
  canvas.width=W*k;canvas.height=H*k
- const a=canvas.getContext('2d')
+ const a=pen(canvas.getContext('2d'),letters)
  if(!a)throw Error('当日登録・免税センターの印刷面を作成できません')
  a.scale(k,k)
  const rects={}
@@ -46,7 +48,7 @@ function type(a,text,x,y,size,color,weight=400,align='center',max){
  if(max)a.fillText(text,x,y,max);else a.fillText(text,x,y)
 }
 // 未読の行。[左, 上, 幅, 高さ] を紙面の割合で与える。
-const rows=(a,w,h,c,items)=>{for(const [x,y,l,t] of items)rect(a,c,x*w,y*h,l*w,t*h)}
+const rows=(a,w,h,c,items)=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
 const lines=(x,y,n,step,length,tall,last=.5)=>Array.from({length:n},(_,i)=>[x,y+i*step,length*(i===n-1?last:.9+.1*((i*7)%3)/2),tall])
 function code(a,x,y,s){
  rect(a,'#fbfbf8',x,y,s,s)

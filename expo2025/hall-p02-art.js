@@ -1,5 +1,7 @@
 // P02 の印刷物と映像面。実写の構図と配色を見て描き起こした独自の静止画で、写真や映像は貼らない。
 // 読み取れた実文だけを文字にする。読めない行は濃淡だけを残し、文言・数字を作らない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 // [x,y,幅,高さ]。2048四方の原稿上の位置。
 export const sheet={
@@ -16,7 +18,7 @@ export const sheet={
 export function artwork(small){
  const board=document.createElement('canvas'),full=2048
  board.width=board.height=small?1024:full
- const c=board.getContext('2d')
+ const c=pen(board.getContext('2d'),letters)
  c.scale(board.width/full,board.height/full)
  let seed=20251
  const r=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
@@ -29,9 +31,14 @@ export function artwork(small){
  }
  const slope=(x,y,w,h,list)=>{const g=c.createLinearGradient(0,y,0,y+h);list.forEach(([t,f])=>g.addColorStop(t,f));c.fillStyle=g;c.fillRect(x,y,w,h)}
  // 読めない本文。行の長さと濃さだけ。
- const rows=(x,y,n,w,step=5,f='rgba(240,240,236,.62)',h=1.7)=>{
+ const rows=(x,y,n,w,step=5,f='rgba(240,240,236,.62)',h=1.7)=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */
+  for(let i=0;i<n;i++){let a=0;const end=w*(i===n-1?.6:.94+.06*r());while(a<end){const l=3+r()*9;void[x+a,y+i*step,Math.min(l,end-a),h,f];a+=l+2}}
+ }
+// 飲食の店の表示だけは内装の担当の区画。元の描き方を残す。
+const rowsShop=(x,y,n,w,step=5,f='rgba(240,240,236,.62)',h=1.7)=>{
   for(let i=0;i<n;i++){let a=0;const end=w*(i===n-1?.6:.94+.06*r());while(a<end){const l=3+r()*9;rect(x+a,y+i*step,Math.min(l,end-a),h,f);a+=l+2}}
  }
+
  const part=(name,draw)=>{const [x,y,w,h]=sheet[name];c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);draw(w,h);c.restore()}
  // 編んだ菱形（ケトゥパット）の帯
  const weave=(x,y,w,h,s,f,l)=>{
@@ -271,12 +278,13 @@ export function artwork(small){
  })
  part('states',(w,h)=>{
   rect(0,0,w,h,black);const s=w/13
-  // 手前の5州だけ州名が読める。奥の州名は字の高さだけ残す。
-  const names=[['Selangor','スランゴール'],['Perlis','ペルリス'],['Perak','ペラ'],['Penang','ペナン'],['Negeri Sembilan','ネグリ・センビラン']]
+  const names=[['Selangor','スランゴール'],['Perlis','ペルリス'],['Perak','ペラ'],['Pahang','パハン'],['Negeri Sembilan','ネグリ・センビラン'],['Melaka','マラッカ'],['Kelantan','ケランタン'],['Kedah','ケダ'],['Johor','ジョホール'],['Terengganu','トレンガヌ'],['Sarawak','サラワク'],['Sabah','サバ'],['Penang','ペナン']]
+  // 州名は撮影者の違う二人の写真で読めた。写真の題は読めた物だけを上下の写真の上に置く。サラワク、サバ、ペナンの写真の題は字がつぶれて読めない（未確認）。
+  const cap={0:['Gerbang Kota Darul Ehsan','ゲルバン・コタ・ダルル・エーサン'],1:['Masjid Al-Hussain マスジッド・アル・フサイン'],2:['Lumut Maritime Terminal'],3:['Kuantan 188 クアンタン188'],4:['Lexis Hibiscus, Port Dickson','レクシス・ハイビスカス・ポートディクソン'],5:['Melaka River マラッカ川'],7:['Menara Alor Setar メナラ・アロースター'],8:['Johor Bahru-Singapore Rapid Transit System','ジョホール・バル～シンガポール高速輸送システム'],9:['Terengganu Drawbridge トレンガヌ・ドローブリッジ']}
   for(let i=0;i<13;i++){
    const x=w-(i+1)*s+4,l=s-8
-   if(names[i]){text(names[i][0],x,38,i===4?9:14);text(names[i][1],x,51,i===4?6.5:9)}else{rows(x,30,1,l*.7,5,undefined,5);rows(x,42,1,l*.55,5,undefined,3)}
-   photo(x,62,l,76,true,i+3);rows(x,144,3,l,5);rows(x,164,2,l,5);photo(x,184,l,76,false,i+4)
+   if(names[i]){text(names[i][0],x,38,i===4?9:i===9?11.5:14);text(names[i][1],x,51,i===4?6.5:9)}else{rows(x,30,1,l*.7,5,undefined,5);rows(x,42,1,l*.55,5,undefined,3)}
+   photo(x,62,l,76,true,i+3);if(cap[i])for(const o of [0,122])cap[i].forEach((q,j)=>text(q,x,o+(cap[i].length>1?[56.2,60.4][j]:59),3.6,'#e9e9e5',400,undefined,'left',l));rows(x,144,3,l,5);rows(x,164,2,l,5);photo(x,184,l,76,false,i+4)
   }
   text('The iconic marble structure serves as a',w-s+4,147,3.8,'#e9e9e5',400);text('gateway between tradition and progress.',w-s+4,152,3.8,'#e9e9e5',400)
  })
@@ -316,15 +324,16 @@ export function artwork(small){
   rect(0,0,w,h,'#1f7f80');line([[6,250],[40,190],[30,120],[60,60]],'rgba(170,220,214,.4)',2);text('MAKAN MAKAN',14,26,17,'#f6f2e6',700,'Georgia,serif');text('MENU',118,44,17,'#f6f2e6',700,'Georgia,serif')
   const dish=(x,y,a,f,g)=>{rect(x,y,a,40,'#c9a06a');disc(x+a/2,y+21,a*.36,'#f7f5ef',15);disc(x+a/2-6,y+20,a*.17,f,8);disc(x+a/2+9,y+23,a*.13,g,6)}
   dish(10,52,72,'#d9a441','#a5522c');dish(98,52,72,'#8a4b28','#5e8a3a');dish(10,102,72,'#f0ede4','#9b4422');dish(98,102,72,'#c97a35','#70963f');dish(10,152,72,'#e7c34d','#f0ede4');dish(98,152,72,'#7e3f25','#efe6d0')
-  rect(8,204,164,48,'#efeade');rows(14,210,5,68,8,'rgba(40,44,44,.8)',3);rows(94,210,5,70,8,'rgba(40,44,44,.8)',3);rows(14,97,1,60,5,undefined,3);rows(100,97,1,60,5,undefined,3)
+  rect(8,204,164,48,'#efeade');rowsShop(14,210,5,68,8,'rgba(40,44,44,.8)',3);rowsShop(94,210,5,70,8,'rgba(40,44,44,.8)',3);rowsShop(14,97,1,60,5,undefined,3);rowsShop(100,97,1,60,5,undefined,3)
  })
  part('aik',(w,h)=>{rect(0,0,w,h,'#26262a');c.beginPath();c.roundRect(34,16,232,52,26);c.fillStyle='#d8232f';c.fill();c.strokeStyle='#f4f1ea';c.lineWidth=4;c.stroke();text('AIK CHEONG',150,53,33,'#fff',800,undefined,'center',206);text('Since 1955',150,92,18,'#f0ede6',400,undefined,'center')})
  part('kapten',(w,h)=>{rect(0,0,w,h,'#2a2724');disc(150,26,13,'#d9c49a');disc(150,26,8,'#2a2724');text('KAPTEN BATIK',150,66,25,'#e2d0a8',600,undefined,'center')})
- part('tiffin',(w,h)=>{rect(0,0,w,h,'#2b2420');disc(36,30,13,'#efe8d8',18);text('Tiffin',62,38,27,'#d8b25c',700,'Georgia,serif');rows(152,22,1,118,5,'#d8b25c',14)})
+ // 店名と2行目は来場者写真（IMG_3590）で読めた。右下の小さい連絡先は読めないので空ける。
+ part('tiffin',(w,h)=>{rect(0,0,w,h,'#2b2420');poly([[45,6],[57,6],[62,16],[66,46],[63,51],[39,51],[36,46],[40,16]],'#efeff2');poly([[46,9],[56,9],[59,17],[62,40],[40,40],[43,17]],'#2b3c8e');poly([[44,24],[59,21],[60,29],[43,32]],'#c8443c');text('Tiffin Jeiwa',82,30,27,'#d8b25c',700,'Georgia,serif','left',196);text('HANDPAINTED GIFT COLLECTION',84,44,10.5,'#d8b25c',500,undefined,'left',186)})
  part('barber',(w,h)=>{rect(0,0,w,h,'#eef0e4');text('BARBERSHOP',150,38,33,'#1c8a4c',800,'Georgia,serif','center',274);rows(20,54,1,262,5,'#2b4aa0',22);rows(180,84,1,90,5,'#c2282f',7)})
  // 緑の印だけ確認できた店。店名は読めないため字形の濃淡に留める。
  part('leaf',(w,h)=>{rect(0,0,w,h,'#f1efe6');poly([[28,52],[60,16],[92,22],[84,54],[52,66]],'#3f9a4a');line([[36,56],[84,28]],'#e9f2dc',4);rows(100,28,1,84,5,'#2f7f3f',16);rows(104,56,1,70,5,'#2f7f3f',6)})
- part('order',(w,h)=>{rect(0,0,w,h,'#1c1a17');c.strokeStyle='#e7b93c';c.lineWidth=5;c.strokeRect(4,4,w-8,h-8);text('注文レジ',92,28,22,'#f4c545',700,undefined,'center');poly([[16,44],[36,34],[36,40],[70,40],[70,48],[36,48],[36,54]],'#f4c545');rows(82,42,1,78,5,'#f4c545',6)})
+ part('order',(w,h)=>{rect(0,0,w,h,'#1c1a17');c.strokeStyle='#e7b93c';c.lineWidth=5;c.strokeRect(4,4,w-8,h-8);text('注文レジ',92,28,22,'#f4c545',700,undefined,'center');poly([[16,44],[36,34],[36,40],[70,40],[70,48],[36,48],[36,54]],'#f4c545');rowsShop(82,42,1,78,5,'#f4c545',6)})
  part('exit',(w,h)=>{rect(0,0,w,h,'#f2fbf6');rect(3,3,w-6,h-6,'#13a06a');poly([[10,30],[29,12],[29,24],[50,24],[50,36],[29,36],[29,48]],'#f2fbf6')})
  part('card',(w,h)=>{rect(0,0,w,h,'#ee8f78');weave(0,0,18,h,12,'#d9543d',2);text('The Urban City',64,24,11,'#4a1c16',700,undefined,'center');text('都市エリア',64,40,10,'#4a1c16',700,undefined,'center');rows(34,48,1,60,5,'rgba(74,28,22,.7)')})
  part('card2',(w,h)=>{rect(0,0,w,h,'#ee8f78');weave(0,0,18,h,12,'#d9543d',2);rows(30,14,2,80,8,'rgba(74,28,22,.85)',5);rows(36,38,2,64,7,'rgba(74,28,22,.7)')})
@@ -347,7 +356,8 @@ export function artwork(small){
  part('cloth',(w,h)=>{rect(0,0,w,h,'#a62a35');for(let i=0;i<70;i++){const x=r()*w,y=r()*h,s=5+r()*8;for(let k=0;k<6;k++){const t=k*Math.PI/3;disc(x+Math.cos(t)*s*.7,y+Math.sin(t)*s*.7,s*.36,['#e8b24a','#f0dcc0','#c9572f'][i%3])}disc(x,y,s*.3,'#2f3d68')}rect(0,h-16,w,16,'#2f3d68');weave(0,h-16,w,16,14,'#e8b24a',2)})
  part('waves',(w,h)=>{c.clearRect(0,0,w,h);for(let k=0;k<11;k++){const p=[];for(let i=0;i<=60;i++){const x=i*w/60;p.push([x,h*.5+Math.sin(i*.105+k*.09)*(22+k*6.4)+Math.sin(i*.21)*9])}line(p,k%3?'rgba(150,170,205,.55)':'rgba(120,205,215,.6)',2.2)}})
  part('plaque',(w,h)=>{rect(0,0,w,h,'#ece3cf');c.beginPath();c.moveTo(8,20);c.quadraticCurveTo(26,45,8,70);c.quadraticCurveTo(40,84,76,68);c.quadraticCurveTo(112,84,144,70);c.quadraticCurveTo(126,45,144,20);c.quadraticCurveTo(112,6,76,22);c.quadraticCurveTo(40,6,8,20);c.fillStyle='#37603f';c.fill();rect(28,30,96,30,'#c99a4a');for(let i=0;i<7;i++)disc(36+i*13.4,45,5,'#7a4a20',8)})
- part('region',(w,h)=>{rect(0,0,w,h,'#ef7f6a');poly([[20,20],[52,14],[60,38],[44,60],[24,50]],'#7fb6dc');poly([[30,28],[46,24],[50,40],[36,48]],'#c9372f');rows(72,18,6,68,7,'rgba(90,26,20,.75)');for(let i=0;i<3;i++){disc(24+i*42,82,12,['#d9b44a','#5f9a48','#b5532e'][i],9)}})
+ part('region',(w,h)=>{// 版は横長だが、立てる板は縦長。板の上で正しい字の形になるよう横へ伸ばして描く（板の幅を82として置く）
+  rect(0,0,w,h,'#e0604a');c.save();c.scale(w/82,1);const t='#33262b';text('Southern Region',5,10,5.6,t);text('南部地域',5,15.4,3.6,t);rect(5,18,29,29,'#e9edf2');poly([[9,18],[25,18],[27,29],[17,33],[10,26]],'#a9abb0');poly([[8,26],[17,30],[18,36],[13,35],[9,31]],'#5b9bd0');poly([[13,35],[18,35],[18,39]],'#7d6fc0');poly([[18,33],[27,29],[32,40],[31,44],[20,38]],'#d8503c');for(const [a,x,y] of [['Pahang',18,24],['Negeri Sembilan',13.4,31],['Melaka',10.5,39],['Johor',24.6,37]])text(a,x,y,1.7,t,700,undefined,'center');[['Negeri Sembilan','#d9b44a'],['Melaka','#b5532e'],['Johor','#5f9a48']].forEach(([a,k],i)=>{rect(6,53+i*14,19,10,'#efe9dc');disc(15.5,58+i*14,7,k,4);text(a,28,56.4+i*14,2.4,t)});c.restore()})
  part('screen',(w,h)=>{slope(0,0,w,h,[[0,'#f3f6fa'],[1,'#c9d9ea']]);rect(12,12,60,30,'#2a63a8');rows(86,18,4,250,8,'rgba(40,60,96,.75)',4);for(let i=0;i<5;i++){rect(14+i*71,62,62,66,['#d9e6f2','#e8efe0','#f3e6d2','#dfe0ef','#e4f0ee'][i]);rows(20+i*71,72,5,50,9,'rgba(40,60,96,.6)',3.4)}})
  // 湾曲壁の解説。施工写真1では文が判読できないため、段組と挿絵の色だけを写す。人物は描かない。
  part('pillars',(w,h)=>{

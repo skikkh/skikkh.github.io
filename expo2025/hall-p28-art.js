@@ -1,11 +1,13 @@
 // P28 中国館の画面と印字。会期の写真と来場映像で読めた文言と配色だけを描き直す。写真は貼らない。
+import {pen} from './outline-pen.js'
+import inkLetters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const tau=Math.PI*2
 const mincho='"Hiragino Mincho ProN","Songti SC","Noto Serif CJK SC","Noto Serif JP",serif',gothic='"Hiragino Sans","PingFang SC","Noto Sans CJK SC","Noto Sans JP",sans-serif'
 function random(seed){return ()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}}
 function sheet(w,h,ratio){
  const el=document.createElement('canvas');el.width=Math.round(w*ratio);el.height=Math.round(h*ratio)
- const c=el.getContext('2d');c.scale(ratio,ratio)
+ const c=pen(el.getContext('2d'),inkLetters);c.scale(ratio,ratio)
  return [el,c]
 }
 function texture(el,srgb=false){
@@ -80,7 +82,9 @@ function panda(c,x,y,s){
  c.strokeStyle=k;c.lineWidth=s*.018;c.beginPath();c.arc(0+x,y+.15*s,.07*s,.2,Math.PI-.2);c.stroke()
 }
 // 印字だけを集めた図。白の濃さを文字の範囲として使う。
-export const letterArea={poem:[0,0,768,1024],chapter:[768,0,230,1024],friends:[1000,0,260,1024],shop:[1262,0,786,260],sea:[1262,262,300,110],near:[1262,376,786,150],far:[1262,530,786,150],exit:[1566,262,482,110],glyph:[1262,690,786,330]}
+// 図の大きさ。1024より下は、会期写真で読めた浮き彫りの名札と展示ケースの題。
+export const letterSize=[2048,1280]
+export const letterArea={poem:[0,0,768,1024],chapter:[768,0,230,1024],friends:[1000,0,260,1024],shop:[1262,0,786,260],sea:[1262,262,300,110],near:[1262,376,786,150],far:[1262,530,786,150],exit:[1566,262,482,110],glyph:[1262,690,786,330],ganjin:[0,1030,60,240],konosuke:[64,1030,60,240],deng:[128,1030,60,240],hezun:[196,1030,150,60],edict:[196,1096,560,60]}
 export const pictureArea={scroll:[0,0,2048,420],ink:[0,424,2048,336],animals:[0,764,1360,336],peach:[1364,764,684,336],forest:[0,1104,338,336],sand:[342,1104,338,336],river:[684,1104,338,336],yin:[1026,1104,338,336],liang:[1368,1104,338,336],deep:[1710,1104,338,336],theatre:[0,1444,1200,300],city:[1204,1444,844,300],greet:[0,1748,700,296],tablet:[704,1748,420,296],label:[1128,1748,300,296],mural:[1432,1748,612,296]}
 
 // 160310 の「雨」。楷書から古い字形、雲と雨粒までの変化を線で描く。
@@ -88,6 +92,7 @@ function rain(c,x,y,s,form){
  c.strokeStyle=c.fillStyle='#fff';c.lineWidth=s*.075;c.lineCap='round'
  const l=(...p)=>{c.beginPath();c.moveTo(x+p[0]*s,y+p[1]*s);for(let i=2;i<p.length;i+=2)c.lineTo(x+p[i]*s,y+p[i+1]*s);c.stroke()}
  if(form===0){column(c,'雨',x,y-s*.5,s,'#fff');return}
+ c.inkShapes=1
  if(form<4){
   l(-.42,-.42,.42,-.42);l(-.38,.44,-.38,-.2,.38,-.2,.38,.44)
   if(form<3){l(0,-.42,0,.42);for(const u of [-.2,.2])for(const v of [-.02,.22])l(u-.05,v,u+.05,v+.05)}
@@ -98,10 +103,11 @@ function rain(c,x,y,s,form){
   c.lineWidth=s*.06;c.beginPath();c.arc(x-.2*s,y-.12*s,.17*s,1.4,4.4);c.arc(x,y-.24*s,.2*s,3.5,5.9);c.arc(x+.22*s,y-.1*s,.16*s,4.9,8);c.closePath();c.stroke()
   for(const u of [-.22,-.02,.18])l(u,.22,u-.05,.4)
  }
+ c.inkShapes=0
 }
 export function letters(mobile){
- const [el,c]=sheet(2048,1024,mobile?.5:1)
- c.fillStyle='#000';c.fillRect(0,0,2048,1024)
+ const [el,c]=sheet(...letterSize,mobile?.5:1)
+ c.fillStyle='#000';c.fillRect(0,0,...letterSize)
  // 壁面を約0.78mごとの6列で共有。160310 で見えている字だけを使う。
  const pitch=1.13
  column(c,'水光瀲灔として晴れて方さ',448,150,64,'#fff',pitch)
@@ -119,6 +125,8 @@ export function letters(mobile){
  // 床を流れる字。同じ古い字形を横へ並べる。
  for(let j=0;j<2;j++)for(let i=0;i<6;i++)rain(c,1330+i*126,775+j*160,104,j?5-i:i)
  text(c,'出口  EXIT',1586,344,72,'#fff',gothic,'left','700')
+ column(c,'鉴真和尚',30,1050,44,'#fff',1.14);column(c,'松下幸之助',94,1038,40,'#fff',1.12);column(c,'邓小平',158,1068,46,'#fff',1.24)
+ text(c,'何尊',206,1076,44,'#fff',mincho,'left','700');text(c,'秦始皇二十六年銅詔版',206,1142,44,'#fff',mincho,'left','700')
  return texture(el)
 }
 // 案内札の動物。写真は使わず、種類の見分けがつく輪郭だけを描く。u は横、v は縦、1 が札の半幅。
@@ -284,7 +292,7 @@ function scene(c,n,kind,pal,seed){
 }
 export function disc(mobile){
  const n=mobile?512:1024,el=document.createElement('canvas');el.width=el.height=n
- const c=el.getContext('2d'),map=texture(el)
+ const c=pen(el.getContext('2d'),inkLetters),map=texture(el)
  let shown=-1
  function ring(r,k,f){for(let i=0;i<k;i++){c.save();c.translate(n/2,n/2);c.rotate(i*tau/k);c.translate(0,-r);f(i);c.restore()}}
  function show(i){

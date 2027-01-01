@@ -42,13 +42,13 @@ function tools(c){
    if(max)c.fillText(s,x,y,max);else c.fillText(s,x,y)
  }
  // 読めない本文。行の位置と長さ、字の詰まりだけを残し、字にならない短い画を並べる。
- function lines(x,y,w,n,step,h,fill,last=.6){
+ function lines(x,y,w,n,step,h,fill,last=.6){/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */
    c.fillStyle=fill
    for(let i=0;i<n;i++){
      const e=i===n-1?w*last:w-rnd()*w*.05,v=y+i*step,k=h*.17
      for(let u=0;u+h*.8<e;){
        const d=h*(.62+rnd()*.3),q=rnd()
-       c.fillRect(x+u,v+(q>.4?0:h*.3),d,k);c.fillRect(x+u+d*(q>.5?.42:.05),v,k,h);c.fillRect(x+u+(q>.7?d*.2:0),v+h*(.55+.27*q),d*.8,k)
+       void[x+u,v+(q>.4?0:h*.3),d,k];void[x+u+d*(q>.5?.42:.05),v,k,h];void[x+u+(q>.7?d*.2:0),v+h*(.55+.27*q),d*.8,k]
        u+=d+h*(rnd()>.9?.7:.2)
      }
    }

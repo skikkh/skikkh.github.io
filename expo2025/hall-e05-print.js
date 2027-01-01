@@ -13,11 +13,7 @@ export function diamonds(c,x,y,r,color=RED){
  c.fillStyle=color
  for(let i=0;i<3;i++){const a=i*2*Math.PI/3;c.beginPath();for(const [u,v] of [[0,0],[-.29,-.5],[0,-1],[.29,-.5]])c.lineTo(x+r*(u*Math.cos(a)-v*Math.sin(a)),y+r*(u*Math.sin(a)+v*Math.cos(a)));c.fill()}
 }
-function lines(c,x,y,w,n,pitch,h,last=.62,color='#8b8d92'){
- c.fillStyle=color;c.globalAlpha=.55
- for(let i=0;i<n;i++)c.fillRect(x,y+i*pitch,w*(i===n-1?last:1),h)
- c.globalAlpha=1
-}
+function lines(c,x,y,w,n,pitch,h,last=.62,color='#8b8d92'){c.fillStyle=color/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
 // 位置決めの三隅だけは写真で見える。中身の模様は読めないため平均の濃さ。
 function code(c,x,y,s){
  c.fillStyle='#9a9a9a';c.fillRect(x,y,s,s)
@@ -212,12 +208,12 @@ function astro(c,W,H){
  space(c,W,H,'#05060d','#1c1636');for(const [x,y,r,k] of [[.62,.2,.3,'rgba(150,200,120,.55)'],[.86,.5,.32,'rgba(120,60,130,.55)'],[.55,.75,.3,'rgba(50,60,150,.5)'],[.95,.85,.25,'rgba(60,130,110,.45)']]){const g=c.createRadialGradient(x*W,y*H,0,x*W,y*H,r*W);g.addColorStop(0,k);g.addColorStop(1,'rgba(0,0,0,0)');c.fillStyle=g;c.fillRect(0,0,W,H)}stars(c,W,H,420,19)
  // 横顔の輪郭と縁の光
  c.beginPath();c.moveTo(0,0);c.lineTo(W*.2,0);c.bezierCurveTo(W*.24,H*.14,W*.25,H*.2,W*.29,H*.27);c.bezierCurveTo(W*.33,H*.34,W*.37,H*.38,W*.372,H*.42);c.bezierCurveTo(W*.36,H*.46,W*.35,H*.47,W*.352,H*.5);c.lineTo(W*.372,H*.55);c.lineTo(W*.36,H*.585);c.lineTo(W*.374,H*.63);c.bezierCurveTo(W*.36,H*.68,W*.4,H*.76,W*.375,H*.84);c.bezierCurveTo(W*.35,H*.9,W*.3,H*.9,W*.26,H);c.lineTo(0,H);c.closePath();const g=c.createLinearGradient(0,0,W*.38,0);g.addColorStop(0,'#050608');g.addColorStop(.8,'#17181c');g.addColorStop(1,'#60626a');c.fillStyle=g;c.fill();c.strokeStyle='rgba(235,232,215,.8)';c.lineWidth=W*.0022;c.stroke()
- text(c,'“いのち”を探る──アストロバイオロジー',W*.69,H*.1,H*.052,{w:700,c:'#fff',a:'center'});text(c,'Searching for life in the Universe : Astrobiology',W*.69,H*.165,H*.036,{c:'#fff',a:'center'})
- const ja=['は“いのち”であふれているのでしょうか？ なぜ地球では“いのち”が生まれ、進化','「アストロバイオロジー」です。地球のお隣の惑星・火星には、かつて海があり、厚い','大気もありました。さらに、地球のような水の惑星は、我々のすむ天の川銀河の中に数億個','ほどあるといわれています。これらの惑星たちは、地球と同じように“いのち”を育む星なので']
- ja.forEach((t,i)=>text(c,t,W*.485,H*(.27+.043*i),H*.0245,{c:'#fff',m:W*.46}));lines(c,W*.485,H*.435,W*.46,2,H*.043,H*.012,.75,'#d9dce6')
- const en=['Is our universe full of life? Why was life able to emerge and evolve on Earth?','Astrobiology seeks to address these fundamental questions related to the origin','and evolution of life, life beyond Earth, future of life. Mars, an Earth’s neighboring','planet, had possessed oceans and a thick atmosphere. In our galaxy, several','hundred billions of Earth-like planets with surface oceans would exist. Are these','planets inhabited by life? The elements that constitute you were generated in the','universe. What about considering the story that has led from the universe to you,','and the future that expands from you to the universe?']
+ text(c,'宇宙に“いのち”を探る──アストロバイオロジー',W*.69,H*.1,H*.052,{w:700,c:'#fff',a:'center'});text(c,'Searching for life in the Universe : Astrobiology',W*.69,H*.165,H*.036,{c:'#fff',a:'center'})
+ const ja=['この宇宙は“いのち”であふれているのでしょうか？ なぜ地球では“いのち”が生まれ、進化','とするのが「アストロバイオロジー」です。地球のお隣の惑星・火星には、かつて海があり、厚い','大気もありました。さらに、地球のような水の惑星は、我々のすむ天の川銀河の中に数億個','ほどあるといわれています。これらの惑星たちは、地球と同じように“いのち”を育む星なので']
+ ja.forEach((t,i)=>text(c,t,W*.485,H*(.27+.043*(i+(i>0))),H*.0245,{c:'#fff',m:W*.46}));lines(c,W*.485,H*.485,W*.46,2,H*.043,H*.012,.75,'#d9dce6')
+ const en=['Is our universe full of life? Why was life able to emerge and evolve on Earth?','Astrobiology seeks to address these fundamental questions related to the origin','and evolution of life, life beyond Earth, future of life. Mars, an Earth’s neighboring','planet, had possessed oceans and a thick atmosphere. In our galaxy, several','hundred millions of Earth-like planets with surface oceans would exist. Are these','planets inhabited by life? The elements that constitute you were generated in the','universe. What about considering the story that has led from the universe to you,','and the future that expands from you to the universe?']
  en.forEach((t,i)=>text(c,t,W*.485,H*(.585+.043*i),H*.026,{c:'#fff',m:W*.46}))
- c.fillStyle='#c5b9a8';c.beginPath();c.arc(W*.075,H*.62,H*.055,0,7);c.fill();text(c,'関根 康人　Yasuhito Sekine',W*.115,H*.61,H*.028,{w:600,c:'#fff'});lines(c,W*.115,H*.63,W*.12,3,H*.025,H*.009,.7,'#cfd2da');lines(c,W*.045,H*.71,W*.21,5,H*.032,H*.011,.6,'#cfd2da');code(c,W*.27,H*.8,H*.055)
+ c.fillStyle='#c5b9a8';c.beginPath();c.arc(W*.075,H*.62,H*.055,0,7);c.fill();text(c,'関根 康人　Yasuhito sekine',W*.115,H*.61,H*.028,{w:600,c:'#fff'});text(c,'東京科学大学 地球生命研究所　所長/教授',W*.115,H*.638,H*.02,{w:600,c:'#fff'});text(c,'Director/Professor of Earth-Life Science Institute (ELSI),',W*.115,H*.662,H*.016,{c:'#fff'});text(c,'Institute of Science Tokyo.',W*.115,H*.682,H*.016,{c:'#fff'});lines(c,W*.045,H*.71,W*.21,5,H*.032,H*.011,.6,'#cfd2da');code(c,W*.27,H*.8,H*.055)
 }
 function building(c,W,H){
  c.fillStyle='#f6f6f4';c.fillRect(0,0,W,H);diamonds(c,W*.045,H*.055,H*.026);text(c,'三菱未来館',W*.065,H*.066,H*.04);text(c,'持続可能な未来へ──SDGsを展開するパビリオン',W*.5,H*.118,H*.03,{w:600,a:'center'})

@@ -1,4 +1,6 @@
 // E02 会期展示。設計図の座標は東畑建築事務所・GBRC 図2、館内は協会全周を柱心で標定。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import * as hall from './osaka-entry.js'
 import {batch,surface} from './osaka-entry.js'
@@ -45,7 +47,7 @@ function album(mobile){
   map.flipY=false;map.anisotropy=mobile?2:8
   // {名前:[幅,高さ,描画]} を高い順に詰め、面へ写す矩形を返す。
   function pack(cells){
-    const c=canvas.getContext('2d'),rects={}
+    const c=pen(canvas.getContext('2d'),letters),rects={}
     let x=2,y=2,row=0
     c.save();c.scale(scale,scale)
     c.fillStyle='#e9e7e2';c.fillRect(0,0,size,size)

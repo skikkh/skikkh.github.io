@@ -778,7 +778,7 @@ export async function dutch(scene,light,low,ring){
      attempted=true
      // 版指定.mjs の単一ファイル化でも近景の本体を遅延読込にする。
      const url=new URL('./netherlands-visit.js',import.meta.url)
-     url.search='?v=d2c2fe74dc'
+     url.search='?v=1631e95766'
      // 失敗したモジュールのURLを避け、成功後の再入場では同じURLを使う。
      if(retry)url.searchParams.set('retry',retry)
      pending=import(url.href).then(m=>{

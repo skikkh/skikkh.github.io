@@ -1,4 +1,6 @@
 // C04 韓国館の印刷面・表示画面。会期中の写真と公式VRで読めた文を描き直す。実写や映像の画素は使わない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {knot} from './silk.js'
 import {dice} from './hall-c04-parts.js'
@@ -29,12 +31,15 @@ function path(c,points,color,width,close=false,fill){
 }
 function emblem(c,x,y,size,color){for(const [u,v,w,h,k] of knot)rect(c,x+u*size,y+v*size,w*size,h*size,color||css(k))}
 // 文字と確認できるが内容を読めなかった行。語の区切りと長さだけを残す。
-function unread(c,x,y,w,h,color,seed){
+function unread(c,x,y,w,h,color,seed){c.fillStyle=color/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
+// 飲食の店の表示だけは内装の担当の区画。元の描き方を残す。
+function unreadShop(c,x,y,w,h,color,seed){
   const f=dice(seed);let u=0
   c.globalAlpha=.62
   while(u<w){const l=Math.min(w-u,h*(1.4+4.6*f()));round(c,x+u,y-h*.72,l,h*.62,h*.25,color);u+=l+h*.55}
   c.globalAlpha=1
 }
+
 // 二次元コードは三隅の目印と占有範囲だけ。読取り用の中身は作らない。
 function code(c,x,y,s){
   rect(c,x,y,s,s,'#f4f4f2');rect(c,x+s*.07,y+s*.07,s*.86,s*.86,'#8d8d8c')
@@ -183,8 +188,8 @@ function notices(c){
   // 厨房側の表示
   c.save();c.translate(1670,804);rect(c,0,0,370,150,'#c8102a')
   path(c,[[20,60],[46,38],[46,51],[66,51],[66,70],[46,70],[46,83]],null,0,true,'#fff')
-  text(c,'ドリンク渡し口',86,84,38,{weight:700,width:262});unread(c,88,116,250,15,'#f3c9cb',5);c.restore()
-  c.save();c.translate(1670,960);rect(c,0,0,250,100,'#c8102a');text(c,'返却台',92,50,32,{weight:700,width:88});unread(c,40,78,140,11,'#f3c9cb',9)
+  text(c,'ドリンク渡し口',86,84,38,{weight:700,width:262});unreadShop(c,88,116,250,15,'#f3c9cb',5);c.restore()
+  c.save();c.translate(1670,960);rect(c,0,0,250,100,'#c8102a');text(c,'返却台',92,50,32,{weight:700,width:88});unreadShop(c,40,78,140,11,'#f3c9cb',9)
   path(c,[[232,46],[210,28],[210,39],[194,39],[194,54],[210,54],[210,65]],null,0,true,'#fff');c.restore()
   c.save();c.translate(1300,1024);rect(c,0,0,360,92,'#12243f');text(c,'GAMARO',180,68,64,{font:LA,weight:900,align:'center',width:0,color:'#f2f8ff'});c.restore()
   for(let i=0;i<5;i++){rect(c,1300+i*44,1126,44,52,'#e6e2d6');text(c,String(i+1),1322+i*44,1168,40,{font:LA,weight:500,color:'#2b2b2b',align:'center'})}
@@ -230,7 +235,7 @@ export function rectUV([x,y,w,h]){
 }
 function canvas(w,h,scale){
   const o=document.createElement('canvas');o.width=Math.round(w*scale);o.height=Math.round(h*scale)
-  const c=o.getContext('2d');c.scale(o.width/w,o.height/h)
+  const c=pen(o.getContext('2d'),letters);c.scale(o.width/w,o.height/h)
   return [o,c]
 }
 function texture(o,mip=true){
@@ -254,24 +259,24 @@ export function projection(mobile){
     c.clearRect(0,0,1024,640);rect(c,0,0,1024,640,'#000')
     const ink=alive?'#f2f4ff':'#8fb2ff'
     text(c,'Hall 2',16,40,17,{font:LA,weight:700,color:ink})
-    for(let i=0;i<2;i++)unread(c,16,62+i*18,300-(i*90),13,ink,60+i)
+    text(c,'A Connection from Ruin to the Revival of Life',16,60,16,{font:LA,weight:700,color:ink,width:322});text(c,'through Korean Technology',16,79,16,{font:LA,weight:700,color:ink,width:202})
     for(let i=0;i<3;i++)unread(c,16,106+i*15,286-i*46,11,ink,70+i)
     for(let i=0;i<6;i++)unread(c,16,160+i*15,[296,170,268,306,248,190][i],11,ink,80+i)
     text(c,'第2館',16,284,17,{weight:700,color:ink});text(c,'韓国の技術がつなぐ、廃墟から命の再生へ',16,308,17,{weight:700,color:ink,width:322})
-    lines(c,['第2館は、韓国の技術によって回復する命をテーマに、','韓国の水素エネルギー技術を用いて演出されている。',,'私たちが日常で使っていた現代の機器は、','化石のようにコンクリートの瓦礫に埋もれている。','そこに観覧者の吐息と水素燃料が','化学反応を起こして生まれた水が降り注ぎ、','命をよみがえらせる源泉水として機能するのである。'],16,340,16,12.2,{color:ink})
+    lines(c,['第2館は、韓国の技術によって回復するいのちをテーマに、','韓国の水素エネルギー技術を用いて演出されている。',,'私たちが日常で使っていた現代の機器は、','化石のようにコンクリートの瓦礫に埋もれている。','そこに来場者の吐き出す息と水素燃料が','化学反応を起こして生まれた水が降り注ぎ、','いのちをよみがえらせる源泉水として機能するのである。'],16,340,16,12.2,{color:ink})
     const gold=alive?'#ffffff':'#e7d56a'
     path(c,[[480,52],[760,52]],gold,3);path(c,[[620,14],[620,96]],gold,3)
     for(let i=0;i<8;i++){const x=480+i*40;path(c,[[x,52],[x,82],[x-9,98],[x+9,98],[x,82]],gold,2.2)}
     path(c,[[570,92],[672,92],[686,108],[678,150],[646,168],[586,168],[562,150],[556,108]],ink,2.4,true)
     for(let i=0;i<4;i++)path(c,[[568,106+i*13],[676,106+i*13]],ink,1.6)
     path(c,[[686,112],[772,96]],ink,1.5);path(c,[[682,140],[772,150]],ink,1.5)
-    for(const [x,y,w] of [[780,92,120],[780,110,96],[780,146,128],[780,164,110]])unread(c,x,y,w,11,ink,x+y)
+    for(const [s,y,latin] of [['Pure water (Bubble)',98,1],['ピュアウォーター（バブル）',114],['Hyundai NEXO engine',150,1],['(Hydrogen fuel cell)',164,1],['ヒョンデ NEXO のエンジン',182],['(水素燃料電池)',196]])text(c,s,780,y,12,{font:latin?LA:undefined,weight:700,color:ink,width:0})
     c.save();c.translate(622,300)
     path(c,[[-22,-54],[0,-62],[22,-54],[22,-22],[0,-12],[-22,-22]],ink,2.4,true);path(c,[[-22,-54],[0,-44],[22,-54]],ink,2);path(c,[[0,-44],[0,-12]],ink,2)
-    unread(c,-54,-80,108,11,ink,7)
+    text(c,'Hydrogen fuel cell',0,-86,12,{font:LA,weight:700,color:ink,align:'center'});text(c,'水素燃料電池',0,-71,11.5,{weight:700,color:ink,align:'center'})
     for(const [s,x,y,a,b] of [['O₂',-62,-16,[[-46,-28],[-30,-44]],[[-70,2],[-74,20]]],['H₂O',62,-16,[[34,-44],[50,-28]],[[68,2],[74,20]]],['O₂',0,92,[[-14,86],[-40,80]],[[14,86],[42,80]]]]){text(c,s,x,y,16,{font:LA,weight:700,color:ink,align:'center'});path(c,a,ink,2);path(c,b,ink,2)}
     for(const i of [-1,1]){path(c,[[-84+i*4,26],[-84+i*16,36],[-84+i*20,62],[-84+i*5,60]],ink,2.4,true);path(c,[[80,64],[80+i*24,38],[80+i*30,56]],ink,2.4,true,alive?'#f4ffe8':null)}
-    unread(c,-122,86,72,10,ink,15);unread(c,58,86,52,10,ink,17);c.restore()
+    for(const [s,x,y,latin] of [['Exhaled breath',-90,82,1],['吐息',-90,97],['Plant',86,82,1],['植物',86,97]])text(c,s,x,y,12,{font:latin?LA:undefined,weight:700,color:ink,align:'center'});c.restore()
     for(const [x,s,d] of [[62,1.06,1],[142,1.06,1],[186,1.03,-1],[240,1,1]])person(c,x,536,s,d,ink,x===62&&!alive?'#7da2ff':null)
     path(c,[[318,448],[330,452],[334,466],[326,474],[330,492],[322,528],[336,560],[326,620],[312,620],[314,562],[294,540],[290,506],[304,474],[314,466]],ink,2.2,true)
     path(c,[[352,614],[352,498],[340,482],[334,494]],ink,2.6)

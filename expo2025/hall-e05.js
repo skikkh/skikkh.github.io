@@ -1,4 +1,6 @@
 // E05 三菱未来館の館内。半地下の待合、展示階、二室の上映室、企業展示、先端の三角の床、退場路。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 import {F1,F2,PIT,world,local,bowl,entry,lift,lamps,hex,slant,floor} from './hall-e05-plan.js'
@@ -330,12 +332,12 @@ export function installHall({meshes,light,renderer,mobile}){
  function finish(target,source){const t=new T.CanvasTexture(source);t.colorSpace=T.SRGBColorSpace;t.anisotropy=mobile?2:4;t.generateMipmaps=true;t.minFilter=T.LinearMipmapLinearFilter;own.push(t);target.value=t}
  function paint(all){
   if(done||closed)return
-  if(!canvas){canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;context=canvas.getContext('2d')}
+  if(!canvas){canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;context=pen(canvas.getContext('2d'),letters)}
   const end=all?list.length:Math.min(list.length,next+3)
   for(;next<end;next++){const p=list[next];context.save();context.translate(p.x,p.y);context.beginPath();context.rect(0,0,p.W,p.H);context.clip();p.draw(context,p.W,p.H);context.restore()}
   if(next<list.length)return
   finish(atlas,canvas)
-  const e=document.createElement('canvas');e.width=e.height=mobile?384:768;emblem(e.getContext('2d'),e.width,e.height);finish(sign,e)
+  const e=document.createElement('canvas');e.width=e.height=mobile?384:768;emblem(pen(e.getContext('2d'),letters),e.width,e.height);finish(sign,e)
   done=true
  }
  return {

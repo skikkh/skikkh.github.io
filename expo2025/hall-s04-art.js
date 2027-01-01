@@ -1,5 +1,7 @@
 // S04 の旗、影絵、掲示、画面を一枚に描き起こす。実写や上映の画像は使わない。
 // 読めた文言だけを文字にし、読めない解説は行の位置と濃淡を帯で残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 export const size=2048
 export const cells={
@@ -131,7 +133,7 @@ function khmerFlag(c,w,h){
  c.fillStyle='#b9b3a9';for(let i=-9;i<=9;i++)c.fillRect(w*.5+i*w*.0205,h*.655,w*.004,h*.022)
 }
 // 文字に見える模様は使わず、段落の行だけを残す。
-function lines(c,x,y,w,n,gap,color,last=.6,th=.34){c.fillStyle=color;for(let i=0;i<n;i++)c.fillRect(x,y+i*gap,w*(i===n-1?last:.94+.06*Math.sin(i*2.3)),gap*th)}
+function lines(c,x,y,w,n,gap,color,last=.6,th=.34){c.fillStyle=color/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
 function photo(c,x,y,w,h,k){
  const r=dice(300+k*17),tones=[['#7b3b22','#3fa83a','#d99b5a'],['#8b5a49','#d28b3f','#e7bf92'],['#6b3a20','#b57b4c','#e8c9b0'],['#c49aa4','#8a4d56','#ecd7d2'],['#3c2d1d','#8c6a34','#cda352'],['#8a3b17','#d9772f','#f1b35a'],['#51708a','#2f4d68','#a8c0cf']][k%7]
  const g=c.createLinearGradient(x,y,x+w,y+h);g.addColorStop(0,tones[1]);g.addColorStop(1,tones[0]);c.fillStyle=g;c.fillRect(x,y,w,h)
@@ -217,7 +219,7 @@ export function artwork(mobile,renderer){
  }
  const n=mobile?1024:size,canvas=document.createElement('canvas')
  canvas.width=canvas.height=n
- const c=canvas.getContext('2d')
+ const c=pen(canvas.getContext('2d'),letters)
  if(!c)throw Error('S04 の掲示を描けません')
  c.scale(n/size,n/size);draw(c)
  map=new T.CanvasTexture(canvas)

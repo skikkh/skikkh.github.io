@@ -73,15 +73,17 @@ vec3 west(vec3 p,vec3 n){
   vec3 sum=vec3(0.),down=vec3(0.,-1.,0.);
   for(int i=0;i<6;i++){
     float u=i==0?-12.1:i==1?-10.2:i==2?-8.2:i==3?-6.05:i==4?-4.07:-2.7;
-    sum+=lampAt(p,n,vec3(u,2.04,-1.55),down,2.2,.40)*porch;
+    sum+=lampAt(p,n,vec3(u,2.77,-1.55),down,2.2,.73)*porch;
   }
+  // 入口の協賛の壁へ向けた四つの灯。
+  for(int i=0;i<4;i++)sum+=lampAt(p,n,vec3(-9.07-.7233*float(i),2.63,-.94),normalize(vec3(0.,-1.,.42)),6.,.34)*porch;
   // 一覧の掲示へ向けた灯。
-  vec3 q=vec3(-12.1,2.02,-1.76);
-  sum+=lampAt(p,n,q,normalize(vec3(-.99,-.85,0.)),9.,.75)*porch;
+  vec3 q=vec3(-12.1,2.74,-1.76);
+  sum+=lampAt(p,n,q,normalize(vec3(-.99,-1.0,0.)),9.,.9)*porch;
   vec3 f=beam(p,vec3(-4.594,0.,-.05),vec3(-3.544,0.,-.05),vec3(-3.544,2.,-.05),vec3(-4.594,2.,-.05));
   if(p.z<-.06)sum+=max(0.,dot(f,n))*outside();
   if(p.z>-2.98){
-    vec3 g=beam(p,vec3(-13.09,0.,-2.99),vec3(-10.81,0.,-2.99),vec3(-10.81,2.05,-2.99),vec3(-13.09,2.05,-2.99));
+    vec3 g=beam(p,vec3(-13.09,0.,-2.99),vec3(-10.81,0.,-2.99),vec3(-10.81,2.46,-2.99),vec3(-13.09,2.46,-2.99));
     sum+=max(0.,dot(g,n))*(chamber()*.10+band(.1)*.06);
   }
   // 狭い通路の中の照り返し。

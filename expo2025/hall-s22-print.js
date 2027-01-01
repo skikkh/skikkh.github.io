@@ -1,4 +1,6 @@
 // S22 英国館の掲示と静止画面。会期中の実写で読めた文言だけを描き直す。写真や配信用の画像は使わない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const sans='"Hiragino Sans","Yu Gothic UI","Noto Sans JP","Noto Sans CJK JP",sans-serif'
 const latin='"Avenir Next","Montserrat","Hiragino Sans","Noto Sans JP",sans-serif'
@@ -21,7 +23,7 @@ export function printAtlas(mobile){
   const t=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);t.needsUpdate=true;return t
  }
  const c=document.createElement('canvas');c.width=c.height=mobile?1024:2048
- const g=c.getContext('2d');g.scale(c.width/2048,c.width/2048)
+ const g=pen(c.getContext('2d'),letters);g.scale(c.width/2048,c.width/2048)
  g.textBaseline='alphabetic'
  function open(name,paint){
   const [x,y,w,h]=regions[name]

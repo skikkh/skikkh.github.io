@@ -1,5 +1,7 @@
 // L02 の版面。2025年9月2日〜15日のD棟（NEDO・BRAIN）、常設のB1・B2・A5・Cと、FLEステージの画面。
 // 実写で読めた見出しと文だけを描き直す。読めない本文、二次元コード、キャラクターの図柄は入れない。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 export const areas={
@@ -167,7 +169,7 @@ export function sheet(p,s=1){
 }
 export function makeSheet(mobile){
  const size=mobile?1024:2048,canvas=document.createElement('canvas');canvas.width=canvas.height=size
- sheet(canvas.getContext('2d'),size/2048)
+ sheet(pen(canvas.getContext('2d'),letters),size/2048)
  const map=new T.CanvasTexture(canvas);map.anisotropy=mobile?2:8;fixedPrint(map)
  return map
 }

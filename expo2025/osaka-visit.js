@@ -787,8 +787,7 @@ export function rebornRooms(k,station,area){
       題:[230,450,(c,w,h)=>{
         night(c,w,h,46)
         word(c,'ミライのじぶん',w/2,68,27,'#fff',700);word(c,'Meet Your Future Self',w/2,99,14,'#dfe2ef')
-        c.fillStyle='#8f90a4'
-        for(let i=0;i<9;i++)c.fillRect(w/2-(i%4===3?48:74),140+i*17,i%4===3?96:148,3)
+        /* 読めない行。文字に見せかけないため描かない（未確認） */
       }],
       像:[230,450,(c,w,h)=>{
         night(c,w,h,46);figure(c,w/2,238,270,'#dce9f3')
@@ -937,7 +936,7 @@ export const letter=(c,t,x,y,size,colour='#2b2c33',weight=600,align='center',max
 }
 export const lines=(c,x,y,w,n,gap=7,colour='#a3a5a8')=>{
   c.fillStyle=colour
-  for(let i=0;i<n;i++)c.fillRect(x,y+i*gap,w*(i%5===4?.56:.93+.07*Math.cos(i*7)),gap*.3)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
 }
 export const flat=(c,w,h,colour)=>{c.fillStyle=colour;c.fillRect(0,0,w,h)}
 export const round=(c,x,y,w,h,r,colour)=>{
@@ -945,6 +944,13 @@ export const round=(c,x,y,w,h,r,colour)=>{
   if(colour){c.fillStyle=colour;c.fill()}
 }
 // 標識塔の題名板と説明幕。題名と出展者は総括9・10頁と会場表示、所要時間は読めたものだけ。
+// ミライのヘルスケア1・2の案内板。文は来場者の写真（2025年4月）で読めた。長い紹介文は書き写さず空ける。
+const careItems=(c,x,y,pitch,items,size)=>items.forEach(([t,e,o,m],i)=>{const Y=y+i*pitch
+  letter(c,m+'分',x-8,Y+(pitch>12?6.7:5.4),size*.8,'#2f7fb8',600,'center',9);letter(c,t,x,Y-1.6,size,'#3a3c42',600,'left',62);letter(c,e,x,Y+2.1,size*.6,'#4a4c52',500,'left',62);letter(c,'['+o+']',x-1,Y+5.4,size*.6,'#4a4c52',500,'left',62)})
+const careRoute=(c,x,step,y,now,k=1)=>[['ミライのライド','Ride in the Future'],['ミライのじぶん','Meet Your Future Self'],['ミライの|ヘルスケア1','Healthcare|in the Future 1'],['ミライの|ヘルスケア2','Healthcare|in the Future 2'],['ミライの都市','Cities in the Future'],['リボーンパレード','Reborn Parade']].forEach(([t,e],i)=>{
+  const X=x+i*step,on=i===now,ink=on?'#fff':'#3a3c42',tall=i>1&&i<5,T=t.split('|'),N=e.split('|'),top=tall?y-13*k:y-2*k;let q=top;for(const s of T){letter(c,s,X,q,2.9*k,ink,600,'center',22*k);q+=3.4*k}for(const s of N){letter(c,s,X,q,1.9*k,ink,500,'center',22*k);q+=2.3*k}
+  if(tall){letter(c,'体験時間目安',X,y-.5*k,2*k,ink,500,'center',20*k);letter(c,'10',X-2.4*k,y+6*k,8*k,ink,600,'center');letter(c,'分',X+4.6*k,y+7*k,3.6*k,ink,600,'center');letter(c,'展示を2つ体験',X,y+12.6*k,2*k,ink,500,'center',20*k)}
+  if(on)letter(c,'現在地',X,y-23.4*k,2.6*k,'#2f7fb8',600,'center')})
 export const signs=(name,rows,org,minutes)=>({
   [name+'題']:[170,74,(c,w,h)=>{
     flat(c,w,h,'#f7f8f8');rows.forEach((t,i)=>letter(c,t,w/2,h*(i+.5)/rows.length,rows.length>1?19:22,'#3f87c5',700,'center',w-8))
@@ -1023,11 +1029,12 @@ export function healthOne(k){
     円窓:[96,96,(c,w,h)=>{flat(c,w,h,'#f3f3f1');round(c,12,28,72,42,3,'#aebfe4');lines(c,22,40,52,3,7,'#eef2fb')}],
     案内板:[330,147,(c,w,h)=>{
       flat(c,w,h,'#f6f6f4');letter(c,'ミライのヘルスケア1',13,20,12.6,'#2f6d9c',700,'left',116);letter(c,'Healthcare in the Future 1',13,34,7.4,'#2c2d33',500,'left',112);lines(c,13,47,117,12,7.6);c.fillStyle='#8a8d92';c.fillRect(140,12,.7,122)
-      ;['パーソナルフードスタンド','地球とカラダに親切な除菌','細胞ケア研究所','カラダ拡張スーツ','ひとと地球にやさしい繊維'].forEach((t,i)=>{
-        c.strokeStyle='#55575c';c.lineWidth=.6;c.beginPath();c.arc(151,16+i*14.6,4,0,tau);c.stroke();letter(c,i+1,151,16.4+i*14.6,5.2,'#55575c');letter(c,t,159,14.5+i*14.6,4.8,'#3a3c42',500,'left',62)
-      })
-      c.strokeStyle='#45474d';c.lineWidth=1;c.beginPath();c.ellipse(265,42,37,25,0,0,tau);c.moveTo(301,36);c.bezierCurveTo(310,24,318,20,328,17);c.moveTo(251,66);c.lineTo(251,79);c.moveTo(289,61);c.lineTo(289,79);c.stroke();c.fillStyle='#d2343b';c.fillRect(260,53,32,6)
+      for(let i=0;i<5;i++){c.strokeStyle='#55575c';c.lineWidth=.6;c.beginPath();c.arc(151,16+i*14.6,4,0,tau);c.stroke();letter(c,String(i+1),151,16.4+i*14.6,5.2,'#55575c')}
+      careItems(c,159,15.6,14.6,[['パーソナルフードスタンド','Personal Food Stand','大阪ヘルスケアパビリオン',2],['地球とカラダに親切な除菌','Sanitization Mindful of the Earth and Body','一般社団法人日本MA-T工業会',10],['細胞ケア研究所','Cellular-care Lab.','江崎グリコ株式会社',7],['カラダ拡張スーツ','Body Enhancement Suit','株式会社椿本チエイン',8],['ひとと地球にやさしい繊維','Earth-friendly Fibers','株式会社ファーマフーズ',5]],4.8)
+      c.strokeStyle='#45474d';c.lineWidth=1;c.beginPath();c.ellipse(265,42,37,25,0,0,tau);c.moveTo(301,36);c.bezierCurveTo(310,24,318,20,328,17);c.moveTo(251,66);c.lineTo(251,79);c.moveTo(289,61);c.lineTo(289,79);c.stroke();c.fillStyle='#d2343b';c.fillRect(260,53,32,6);letter(c,'現在地 Current Location',276,56.2,3.1,'#fff',600,'center',30)
+      ;[[234,46],[242,28],[262,22],[266,43],[286,31]].forEach(([x,y],i)=>letter(c,String(i+1),x,y,3.6,'#66686e',500))
       for(let i=0;i<6;i++){const m=i>1&&i<5;c.beginPath();c.strokeStyle='#777';c.ellipse(158+i*30,113,m?12:13,m?21:13,0,0,tau);if(i===2){c.fillStyle='#2f8bd4';c.fill()}c.stroke()}
+      careRoute(c,158,30,113,2)
     }],
     出展:[72,118,(c,w,h)=>{flat(c,w,h,'#f6f6f4');letter(c,'出展企業',w/2,14,8,'#33363c',700);['江崎グリコ','椿本チエイン','ファーマフーズ','日本MA-T工業会'].forEach((t,i)=>letter(c,t,w/2,38+i*19,7.4,'#4c535c'))}],
     右へ:[108,288,(c,w,h)=>gradient(c,w,h,1)],左へ:[128,288,(c,w,h)=>gradient(c,w,h,-1)],
@@ -1281,10 +1288,13 @@ export function healthTwo(k){
     投影:[230,120,(c,w,h)=>{const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#3a5148');g.addColorStop(.5,'#6f8d7b');g.addColorStop(1,'#3d4a55');c.fillStyle=g;c.fillRect(0,0,w,h)}],
     黒卓:[150,86,(c,w,h)=>{flat(c,w,h,'#1c2326');for(let i=0;i<60;i++){c.fillStyle=['#5d7d86','#8a4a55','#43564e','#6f6a80'][i%4];c.fillRect((i*37)%(w-8)+3,(i*53)%(h-8)+3,4+i%4,3+i%3)}}],
     案内板:[330,118,(c,w,h)=>{
-      flat(c,w,h,'#f6f6f4');letter(c,'ミライのヘルスケア2',10,16,14,'#2c2d33',700,'left');letter(c,'Healthcare in the Future 2',10,30,7.5,'#2c2d33',500,'left');lines(c,10,41,82,9,8)
-      for(let i=0;i<7;i++){c.strokeStyle='#55575c';c.lineWidth=.6;c.beginPath();c.arc(108,14+i*10,3.4,0,tau);c.stroke();lines(c,116,13+i*10,58,1,5,'#5b5e64')}
-      c.strokeStyle='#45474d';c.lineWidth=1;c.beginPath();c.ellipse(252,38,40,25,0,0,tau);c.stroke();c.fillStyle='#d2343b';c.fillRect(268,46,34,6)
+      flat(c,w,h,'#f6f6f4');letter(c,'ミライのヘルスケア2',8,16,9.4,'#2c2d33',700,'left',90);letter(c,'Healthcare in the Future 2',8,27,6.2,'#2c2d33',500,'left',88);lines(c,10,41,82,9,8)
+      for(let i=0;i<7;i++){c.strokeStyle='#55575c';c.lineWidth=.6;c.beginPath();c.arc(108,14+i*10,3.4,0,tau);c.stroke();letter(c,String(i+1),108,14.4+i*10,4.4,'#55575c')}
+      careItems(c,116,13.6,10,[['アイケア ステーション','Eye Care Station','ロート製薬株式会社',10],['ヒーローになる二酸化炭素','Carbon Dioxide Becomes a Hero','SyncMOF株式会社',5],['次世代を創る医療技術','Healthcare Technologies Defining a New Era','ニプロ株式会社',10],['ビフィズス菌で超人間','Become a Superhuman with Bifidobacteria','森永乳業株式会社',7],['自分らしく美しく生きる美容室','Salon for Beautiful Living','株式会社ミルボン',5],['宇宙シャワー','Space Shower','株式会社サイエンス',10],['量子飛躍する美の世界','Quantum Leap for Beauty World','タカラベルモント株式会社',3]],3.6)
+      c.strokeStyle='#45474d';c.lineWidth=1;c.beginPath();c.ellipse(252,38,40,25,0,0,tau);c.stroke();c.fillStyle='#d2343b';c.fillRect(268,46,34,6);letter(c,'現在地 Current Location',285,49.2,3.1,'#fff',600,'center',32)
+      ;[[266,24],[252,38],[250,20],[232,25],[220,36],[232,50],[253,56]].forEach(([x,y],i)=>letter(c,String(i+1),x,y,3.6,'#66686e',500))
       for(let i=0;i<6;i++){c.beginPath();c.strokeStyle='#777';c.arc(122+i*36,98,12.5,0,tau);if(i===3){c.fillStyle='#2f8bd4';c.fill()}c.stroke()}
+      careRoute(c,122,36,98,3,.62)
     }]
   })
   function flat2(c,x,y,w,h,colour){c.fillStyle=colour;c.fillRect(x,y,w,h)}
@@ -1351,7 +1361,7 @@ export function healthTwo(k){
     box(row,x,sh+h/2,-.3,w,h,.62,c);for(const s of [-1,1])rod(row(x+s*(w/2-.09),sh+h-.02,-.6),row(x+s*(w/2-.09),sh+h-.02,.02),.1,c,0,9)
     box(row,x,sh+h*.5,.02,w*.72,h*.8,.03,0x1b1c22);print(id,row,x,sh+h*.5,.042,w*.69,h*.77);block([row(x-w/2,0,-.6),row(x+w/2,0,-.6),row(x+w/2,0,.02),row(x-w/2,0,.02)],sh,.21)
   }
-  bay(-3.44,1.42,1.9,0x2fae70,'緑画面');bay(-2.07,1.16,1.84,0x1f7fc4,'青画面');bay(-.86,1,1.66,0xef9db8,'青画面')
+  bay(-3.44,1.42,1.9,0x2fae70,'緑画面');bay(-2.07,1.16,1.84,0x1f7fc4,'青画面');bay(-.86,1,1.66,0xef9db8,'桃画面')
   // 4番目は黒い大画面の筐体。画面の絵は作らず消灯色に留める。
   box(row,.26,sh+.2,-.25,1.24,.4,.8,0xe58fa9);box(row,.26,sh+.72,-.36,1.12,.66,.5,0x2a2428);box(row,.26,sh+1.4,-.3,1.26,.7,.1,0x17151d,2);box(row,.26,sh+1.4,-.24,1.16,.6,.02,0x3b2f55)
   block([row(-.36,0,-.65),row(.88,0,-.65),row(.88,0,.15),row(-.36,0,.15)],sh,.21);bay(1.22,.62,1.6,0xef9db8,'桃画面')

@@ -1,4 +1,6 @@
 // E08 協会団体向け資料 p.30 の長軸を u、待機列側を v とする。平面と高さの推定は調査/接続.md。
+import {pen as inkPen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 import {attachDetail,releaseChildren} from './detail-assets.js'
@@ -458,7 +460,7 @@ function batch(parent,light,name,print){
 function artwork(){
  const c=document.createElement('canvas')
  c.width=c.height=2048
- const a=c.getContext('2d',{alpha:false}),rect={}
+ const a=inkPen(c.getContext('2d',{alpha:false}),letters),rect={}
  function tile(key,x,y,w,h,bg,draw){
   a.save();a.translate(x,y);a.beginPath();a.rect(0,0,w,h);a.clip()
   a.fillStyle=bg;a.fillRect(0,0,w,h)
@@ -544,7 +546,7 @@ function artwork(){
   }
   text('さあ、可能性たちと、未来へ。',214,150,23,'#8b8f92',400)
   text('ご来館ありがとうございました。',318,204,10,'#8b8f92');text('わたしたちは、電気事業連合会です。',318,220,10,'#8b8f92')
-  a.fillStyle='#b9bcbe';for(let i=0;i<7;i++)a.fillRect(318,234+i*8,150-24*(i%3),2)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   a.strokeStyle='#a9adaf';a.lineWidth=1.6
   for(const [x,r] of [[236,7],[262,10],[288,8],[318,12],[352,17],[388,11],[424,21],[474,14],[522,30],[584,24]]){
    const g=a.createRadialGradient(x-r*.4,440-r*.5,1,x,440,r*1.3);g.addColorStop(0,'#f4f4f2');g.addColorStop(1,'#c3c6c6')
@@ -646,6 +648,7 @@ function artwork(){
  tile('題痺',1870,620,46,230,'#fff',()=>column('シビれます',23,6,40,43))
  tile('題着',1916,620,60,250,'#fff',()=>column('届いた！',30,6,54,58))
  tile('題田',1976,620,44,330,'#fff',()=>column('田んぼに育つのは？',22,4,34,35.5))
+ tile('題植',984,1284,48,200,'#fff',()=>{column('植物に学ぼう',31,4,26,32);down('Let’s Learn from Plants',4,10,11)})
  tile('番号',1536,960,512,64,'#54565b',text=>{
   for(let k=0;k<8;k++){
    a.strokeStyle='#eceae4';a.lineWidth=5;a.beginPath();a.arc(32+64*k,32,28,0,2*pi);a.stroke()
@@ -703,8 +706,7 @@ function artwork(){
  tile('植物',1856,1456,110,80,'#8d9298',text=>{
   text('植物発電',10,19,11,'#23262a',700)
   a.fillStyle='#e6e8e8';a.fillRect(8,30,94,20)
-  a.fillStyle='#5a5e62';for(let k=0;k<3;k++)a.fillRect(12,33+k*5.5,82-14*(k%2),2)
-  for(let k=0;k<4;k++)a.fillRect(10,56+k*5,88-9*(k%3),1.4)
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  })
  // 「エネルギーの飛ぶ先は」の投影。白く縁取った島と、上に並ぶ五席分の得点枠。点数は固定しない。
  tile('先',0,900,480,280,'#6d6b9c',(text,w,h)=>{
@@ -762,7 +764,7 @@ function artwork(){
  plate('館灯',128,1180,350,348,'#010102',['#c3c8c0','#7f857e','#5e645d','#7f857e','#c3c8c0'],'#f0f3ec','#f4f7f0')
  // 1階の解説壁。会期の写真で読めた題と見出しだけを文字にし、説明文は行の濃さで置く。図は形を単純にした。
  const body=(x,y,w,n,gap=6)=>{
-  for(let i=0;i<n;i++)for(let k=0;k*4.2<w*(i===n-1?.6:1);k++){a.fillStyle='#8c8f8e';a.fillRect(x+4.2*k,y+gap*i,k%5?3:2,2.6)}
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
  }
  const balloon=(x,y,w)=>{a.fillStyle='#ecdc4f';a.beginPath();a.ellipse(x,y,w,w*.42,-.12,0,2*pi);a.fill();a.fillStyle='#6b6430';for(const d of [-2,2])a.fillRect(x-w*.55,y+d,w*1.1,1.4)}
  const ball=(x,y,r,c)=>{a.fillStyle=c;a.beginPath();a.arc(x,y,r,0,2*pi);a.fill()}
@@ -1426,6 +1428,8 @@ function possibility(b,r){
   slab(white,wave,.16,.92,0,.72,.12,.56);slab(shell,wave,.16,.92,.72,2.02,.1,.2)
   for(const y of [.98,1.36,1.76])slab(white,wave,.18,.9,y,y+.03,.2,.54)
   panel([.12,.2,.72],wave,.24,.84,1.8,1.94,.42);panel([1.28,1.36,1.42],wave,.24,.84,1.42,1.7,.4)
+  // 端末と絵の間の壁の題名。会期の写真で、端末のすぐ右、絵の左に縦書きで読める。
+  slab(shell,wave,.92,1.1,.72,2.4,.1,.2);title(at2(foot(wave,.925,.2),foot(wave,1.095,.2)),0,1,1.62,2.33,r['題植'],ink,.006,1)
   slab([.05,.055,.065],wave,.26,.82,1.02,1.2,.24,.44);panel([.16,.3,.5],wave,.24,.84,.79,.94,.565)
   slab(white,wave,1.1,4.02,0,.94,.2,.72);slab(shell,wave,1.1,4.02,.94,2.3,.12,.32)
   panel([1.36,1.33,1.2],wave,1.16,3.96,.98,2.2,.33,r['波']);panel([1.42,1.4,1.3],wave,3.1,3.82,1.16,1.8,.36)
@@ -1597,7 +1601,7 @@ function shop(b,r){
     }
     // 札は位置と印字の行のみ。読めない単価は入れない。
     box(white,u,h-.038,7.747,.108,.054,.005)
-    for(let k=0;k<3;k++)box(steel,u-.008,h-.027+.011*k,7.752,.076-.019*(k%2),.003,.002)
+    /* 読めない行。文字に見せかけないため描かない（未確認） */
    }
   }
   if(i===0)continue

@@ -78,7 +78,7 @@ export function westArt(renderer,mobile){
   const row=(y,jp,en,c,n,s=33)=>{write(x,jp,n?536:536,y,s,c,{align:'right'});write(x,en,536,y+20,s*.52,c,{align:'right',weight:600});if(n)ball(x,[570,y-6],18,n)}
   row(262,'Society 5.0 と未来の都市','Society 5.0 and the Future City','#f0a63c','2',30);row(332,'株式会社 日立製作所','Hitachi, Ltd.','#fff','',25);row(396,'KDDI株式会社','KDDI Corporation','#fff','',25);row(484,'未来との対話','Dialogue with the Future','#f0a63c','1',32);row(552,'コモン展示01','Common Exhibition 01','#fff','',22)
   ball(x,q([515,135]),17,'2');ball(x,q([392,150]),17,'1')
-  for(const [n,p] of [['C',800],['B',455],['A',230]]){const y=q([p,150])[1];write(x,'Hall',px+128,y+8,25,'#69c6f2',{weight:600});write(x,n,px+176,y+8,42,'#69c6f2',{weight:700})}
+  for(const [n,p] of [['C',800],['B',455],['A',230]]){const y=q([p,150])[1];write(x,'Hall',px+128,y+8,25,'#69c6f2',{weight:600,width:43});write(x,n,px+176,y+8,42,'#69c6f2',{weight:700})}
   const c=q([334,176]);x.fillStyle='#b4283c';x.fillRect(px-26,c[1]-12,66,25);write(x,'現在地',px+7,c[1]+7,18,'#fff',{align:'center'});x.beginPath();x.moveTo(c[0]+6,c[1]-13);x.lineTo(c[0]+20,c[1]+12);x.lineTo(c[0]-8,c[1]+12);x.fillStyle='#d4344a';x.fill()
   const tiny=(t,a,b,al)=>{const p=q([a,b]);write(x,t,p[0],p[1],8.5,'#fff',{align:al,weight:600})}
   tiny('株式会社 IHI',946,70,'right');tiny('日本特殊陶業株式会社',912,70,'right');tiny('カナデビア株式会社',880,70,'right');tiny('株式会社クボタ',868,140,'left');tiny('川崎重工業株式会社',745,70,'right');tiny('関西電力送配電株式会社',712,70,'right');tiny('株式会社 神戸製鋼所',690,150,'left');tiny('コモン展示02',640,100,'left');tiny('テーマ展示',235,118,'left')
@@ -90,10 +90,10 @@ export function westArt(renderer,mobile){
   write(x,'OUT ▲',px+70,py-16,22,'#fff',{align:'center'});write(x,'▲ IN',px+66,py+610,22,'#fff',{align:'center'})
   for(const p of [[944,100],[888,96],[866,190],[832,104],[760,190],[746,104],[708,104],[708,160],[632,140],[516,134],[392,150],[232,130]])ball(x,q(p),12)
   x.fillStyle='#c02a3c';const c=q([178,60]);x.fillRect(c[0]-46,c[1]-9,40,18)
-  const hall=(n,y,t)=>{write(x,'Hall',212,y,27,'#4fb4ea',{weight:600});write(x,n,262,y,58,'#4fb4ea',{weight:700});if(t){write(x,'Society 5.0 の生活発見',330,y-12,26,'#fff');write(x,'Discover Life in Society 5.0',330,y+9,14,'#fff',{weight:600})}}
+  const hall=(n,y,t)=>{write(x,'Hall',212,y,27,'#4fb4ea',{weight:600,width:45});write(x,n,262,y,58,'#4fb4ea',{weight:700});if(t){write(x,'Society 5.0 の生活発見',330,y-12,26,'#fff');write(x,'Discover Life in Society 5.0',330,y+9,14,'#fff',{weight:600})}}
   hall('C',88,false);hall('B',430,true);hall('A',590,false)
   // 判読できない行は、確認できた行の位置と長さだけを淡い帯で残す。
-  const bar=(a,b,l,s=8,c='rgba(226,236,248,.62)')=>{x.fillStyle=c;x.fillRect(a,b,l,s)}
+  const bar=(a,b,l,s=8,c='rgba(226,236,248,.62)')=>{x.fillStyle=c/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
   const item=(a,b,rows,o)=>{x.beginPath();x.arc(a,b,13,0,2*pi);x.fillStyle=o?'#2f9ad8':'#2f9ad8';x.fill();bar(a+26,b-7,o||120,10,'rgba(96,190,236,.78)');rows.forEach((l,i)=>bar(a+26,b+14+i*21,l))}
   bar(330,56,196,13);bar(330,78,150,6);item(344,124,[138,104,126,92]);item(344,232,[132,108,120,140]);item(560,136,[132,108]);item(560,192,[128,142,116,98]);item(560,322,[120,96]);item(344,482,[88,70]);item(560,482,[92,74]);item(344,566,[96])
   for(let i=0;i<3;i++){x.beginPath();x.arc(344,664+i*30,9,0,2*pi);x.fillStyle='#9aa3ad';x.fill();bar(366,659+i*30,[186,206,170][i])}

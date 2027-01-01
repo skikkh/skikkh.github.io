@@ -88,6 +88,8 @@ function contents(b,prints,{index,at,deck,w,l,turn}){
     // 低い台の上に支柱で立つ横長の画面
     b.use(dark,4,3);for(const z of [-.12,.12])line([[0,deck,z],[0,1.72,z]],.020,8);b.box(at(-.05,1.62,0),[.030,.30,.52],turn)
     b.use([.20,.23,.26],1,3);b.poly([at(-.082,1.37,-.49),at(-.082,1.37,.49),at(-.082,1.82,.49),at(-.082,1.82,-.49)],minus(W3))
+    prints.quad('fake',at(-.0815,1.868,0),L3,[0,1,0],.36,.0202,[.95,.95,.95],minus(W3))
+    for(const [k,z] of [['input',-.09],['made',.39]])prints.quad(k,at(-.092,1.783,z),L3,[0,1,0],.085,.0238,[.95,.95,.95],minus(W3))
     for(const z of [-.24,.24]){
       // 並んだ2枚の弧状の像。題字は読めないため載せない
       for(let i=0;i<4;i++){b.use([.45+.1*i,.47+.1*i,.50+.1*i],1,3);const p=[];for(let k=0;k<=12;k++){const a=.2+1.1*k/12;p.push(at(-.084,1.42+(.10+.05*i)*sin(a)*1.6,z-.2+(.10+.05*i)*cos(a)*1.7))}b.tube(p,.006,4)}

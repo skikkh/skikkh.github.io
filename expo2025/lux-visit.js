@@ -1,4 +1,6 @@
 // 016 C02。平面は入口から奥へ d=-v、横は lux-frame.js の u。案内板と会期の点群を基準にする。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {air,shade,vert,varying} from './light.js'
 import {texture,releaseTexture} from './data.js'
@@ -700,7 +702,7 @@ void main(){
 function captions(mobile){
  const sheet=document.createElement('canvas'),res=mobile?.75:1
  sheet.width=2048*res;sheet.height=1536*res
- const g=sheet.getContext('2d')
+ const g=pen(sheet.getContext('2d'),letters)
  g.scale(res,res)
  g.fillStyle='#393941';g.fillRect(0,0,2048,1536)
  function text(s,x,y,h,color='white',limit=2048){
@@ -854,21 +856,9 @@ function captions(mobile){
  g.shadowBlur=16;g.shadowColor='#33abff';text('ドキ',106,1483,115,'#68ddff')
  g.shadowColor='#ff3954';text('ドキ',487,1483,115,'#ff8b91');g.shadowBlur=0
  text('ルクセンブルクでの一日',1217,1396,48);text('ONE DAY IN LUXEMBOURG',1217,1454,40)
- // 協会89、113、121秒。上端と下端の明るい印字を行ごとに保持。
+ // 協会89、113、121秒。読めたのは1行だけ。ほかの読めない字は描かない（未確認。読めたら字を入れる）。
  g.fillStyle='#000';g.fillRect(921,1337,248,193)
  g.fillStyle='white'
- const traces=['0000000000000000000000000000000000000000000000000001801c00800c00800801800800801800c01801800003801c01c83c83c83883c03c03c03c03c0388380380380380380380380380380380380380380380380b80b80b80180380180180380180180180100000000000000',
-  '000000000000000000000000000000300300000300300380200300300300300300300000200200200000200600200200600600600200300000200300200600200200200000600600600200600600600600000300300600600000600600600600300700700600000000000000000000',
-  '000000000000000000000000180180100180100780fc0fc0fc0fc0fc07c0fc0fc0fc0cc04c03807c0fc07c0780380b80fc0dc07c0780d80fc0fc0fc0fc0f80f80f80d80fc07c0180f80f80fc0f80380180fc0c00c00e00e00f80fc0f80f80900000000f80380000000000000000000',
-  '',
-  '0000000000000000000000000000000000000000000000000000000000000788f8df8df8df09d09809f09f09f01f01e09e09e09e09e09e0be0be0be0be0be0be0be0be0be0be03e03c01c08c0800000000000000000000000000000000000000000000000000000000000000000000',
-  '00000000000000000000000000000000000000000000000000000010010070078070070078070070070070071c73c73c73c73c73cf3cf3cf3cf3cf3cf3cf3cf3cf3cf3cf3cf3cf3cf34f30700f00700700700700700700700500500000000000000000000000000000000000000000']
- for(const [i,v]of traces.entries()){
-  for(let j=0;j<v.length;j+=3){
-   const t=parseInt(v.slice(j,j+3),16)
-   for(let k=0;k<12;k++)if(t&(1<<k))g.fillRect(934+j,1341+31*i+2.31*k,3.08,2.37)
-  }
- }
  text('TOGETHER WE MADE IT!',938,1456,20,'white',214)
  // 全周185秒。返球口の小さい赤い紋章、紙の印字跡。
  function plate(x,y,h,bitfield,color){
@@ -1097,7 +1087,7 @@ function woven(light){
 }
 
 function build(light,mobile,trees,roof){
- const ink=captions(mobile),frag=surface(),uniforms={...light.uniforms,ink:{value:ink},faces:{value:ink},loaded:{value:0},pressed:{value:new T.Vector3(0,0,-50)},touchUV:{value:new T.Vector2()}}
+ const ink=captions(mobile),frag=surface(),uniforms={...light.uniforms,ink:{value:ink},faces:{value:null},loaded:{value:0},pressed:{value:new T.Vector3(0,0,-50)},touchUV:{value:new T.Vector2()}}
  const mat=new T.ShaderMaterial({uniforms,side:T.DoubleSide,vertexColors:true,
   vertexShader:'attribute float kind; varying float finish;\n'+vert.replace('U=uv;', 'U=uv;finish=kind;'),fragmentShader:frag})
  const file=mobile?'m-lux-visit':'lux-visit'

@@ -128,6 +128,7 @@ function self(M,G,low){
   chair(put(M,-1.98,4.9,FLOOR+.17,.55),[.93,.93,.94])
   for(const s of [-.13,.13]){put(M,-1.45+s,4.98,FLOOR+.17);M.bar([0,0,0],[0,1.1,0],.02,0x1d1e22,5,7);M.box(0,1.14,0,.03,.05,.19,0x1d1e22,5);M.box(0,.02,0,.06,.04,.5,0x1d1e22,5)}
   M.world()
+  {const [x,z]=B0(-.139,1.75);M.sign(x,2.35,z,B,2.1,2.1*ratio('regain'),rect('regain'),[.84,.89,.92],fin.print)}
   mannequin(put(M,-.6,2.95,FLOOR,pi*.86),low)
   notice(M,-.84,2.5,.42)
   // 曲面の受付台に、上半身のロボットと計測機器を付けた胸像。

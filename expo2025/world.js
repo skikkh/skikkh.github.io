@@ -192,6 +192,9 @@ import {finish} from './post.js'
 import {outerStage,clearOuterStage} from './outer-stage.js'
 import {eastStage} from './east-stage.js'
 import {island,water} from './bay.js'
+import {watcher,pen as inkPen,tend as inkTend} from './outline-pen.js'
+import inkLetters from './inside-type.js'
+globalThis.expoInk=ctx=>inkPen(ctx,inkLetters)
 
 // 画面に映るプログラムの有効な画像のうち、まだ転送していない大きなものを選ぶ。
 function images(renderer,objects,programFor){
@@ -850,6 +853,9 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     // リンクと画像の転送中は、まだ親のない展示の更新や床への進入を始めない。
     if(hallModules)yield* halls.attach(g.key,hallModules,{meshes,light,renderer,mobile,terrainMap},()=>g.hi===meshes)
     if(g.key==='68')cellWest(meshes,light)
+    // 版の字を輪郭で重ねる。材質の準備より前に済ませ、後から描かれる版は毎回の更新で拾う。
+    yield
+    meshes.ink=watcher(meshes,0);meshes.ink()
   }
   // 組み立てを8ミリ秒ずつ進める。別の行き先が選ばれたら残りを作らず、false を返す。
   async function assemble(work,signal){
@@ -1026,7 +1032,7 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     let request=loadDetail(pos,range,count)
     if(indonesia.indonesiaWanted&&selected.includes(indonesia)&&!indonesia.hi?.indonesia){
       // この館に近づくまで館内のコード・植栽・文字を読み込まない。離脱時は外壁の元の面を戻す。
-      const indonesiaURL=new URL('./indonesia-visit.js?v=b4101499eb',import.meta.url)
+      const indonesiaURL=new URL('./indonesia-visit.js?v=75f8da3b84',import.meta.url)
       request=Promise.all([request,import(indonesiaURL.href)]).then(([,room])=>{
         const meshes=indonesia.hi
         if(indonesia.indonesiaWanted&&meshes&&!meshes.indonesia&&selected.includes(indonesia)){
@@ -1276,6 +1282,8 @@ export async function createWorld(canvas,progress,film=false,lightweight=false){
     if(nederland)nederland.update(camera)
     utilities.update(camera.position)
     halls.update(camera,seconds)
+    for(const g of groups)g.hi?.ink?.()
+    inkTend(scene)
     byGroup['60']?.hi?.maltaTransomOrder?.(camera.position.y)
     sumitomoHall.update(camera.position)
     eastInner.update(camera.position)

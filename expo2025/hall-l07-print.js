@@ -93,8 +93,7 @@ export function drawPrints(c,scale){
   rows(['CO₂-SUICOM® absorbs a significant','amount of CO₂ that would otherwise','be produced during the cement','manufacturing process'],283,218,12.5,10,red,700,sans,186,'right')
  })
  S('kt',w=>{plate(w);text('KTドーム®',140,84,34,ink,500,sans);text('KT DOME',140,104,12,red,700,sans)
-  // 本文は写真で字形だけが見える。読めない行は行数と幅だけを淡い線で残す。図は床、曲面、上がる途中の点線。
-  c.fillStyle='#8f8e8c';[70,96,100,92,52].forEach((l,i)=>c.fillRect(36,124+i*12,l,3));c.fillStyle='#b98a86';[84,92,80,96,60].forEach((l,i)=>c.fillRect(44,192+i*9,l,2.4))
+  // 本文は写真で字形だけが見える。読めない字は描かない（未確認。読めたら字を入れる）。図は床、曲面、上がる途中の点線。
   c.strokeStyle=ink;c.lineWidth=4;c.beginPath();c.moveTo(162,196);c.lineTo(246,196);c.quadraticCurveTo(236,142,194,120);c.stroke()
   c.fillStyle=ink;for(let i=0;i<7;i++){const a=i/6;c.beginPath();c.arc(168+50*a*a,184-54*a,1.8,0,7);c.fill();c.beginPath();c.arc(172+60*a,186-8*a,1.8,0,7);c.fill()}c.beginPath();c.arc(214,160,5,0,7);c.fill()
  })
@@ -149,7 +148,7 @@ export function drawPrints(c,scale){
   text('レバーはゆっくり引きだしてね',132,64,7.6,ink,600,round,92);text('Pull the lever gently',132,75,7,'#c3271f',700,sans,56)
   rows(['レバーはトレイが止まるまで、','ゆっくり押してね'],128,251,8,6.4,ink,600,round,76);rows(['Push the lever gently','until the tray comes to a stop'],128,268,7,5.8,'#c3271f',700,sans,76)})
  // 登り禁止の小札。人物の輪郭と斜線のみ。下の細字は未読なので線で残す。
- S('small',(w,h)=>{c.fillStyle='#eceae6';c.fillRect(0,0,w,h);c.strokeStyle='#4c4a48';c.lineWidth=5;c.beginPath();c.arc(84,40,12,0,7);c.moveTo(76,54);c.lineTo(52,82);c.lineTo(80,96);c.moveTo(58,74);c.lineTo(36,60);c.stroke();c.beginPath();c.arc(50,104,20,0,7);c.stroke();c.strokeStyle='#c3271f';c.beginPath();c.moveTo(20,24);c.lineTo(128,122);c.moveTo(128,24);c.lineTo(20,122);c.stroke();c.fillStyle='#8d8b88';c.fillRect(24,140,102,4);c.fillStyle='#b98a86';c.fillRect(24,150,102,3)})
+ S('small',(w,h)=>{c.fillStyle='#eceae6';c.fillRect(0,0,w,h);c.strokeStyle='#4c4a48';c.lineWidth=5;c.beginPath();c.arc(84,40,12,0,7);c.moveTo(76,54);c.lineTo(52,82);c.lineTo(80,96);c.moveTo(58,74);c.lineTo(36,60);c.stroke();c.beginPath();c.arc(50,104,20,0,7);c.stroke();c.strokeStyle='#c3271f';c.beginPath();c.moveTo(20,24);c.lineTo(128,122);c.moveTo(128,24);c.lineTo(20,122);c.stroke();/* 読めない行。文字に見せかけないため描かない（未確認） */})
  S('exit',(w,h)=>{c.fillStyle='#f4fff6';c.fillRect(0,0,w,h);c.fillStyle='#0fae55';c.fillRect(0,0,w,h);c.fillStyle='#f4fff6';c.fillRect(66,22,84,156);c.fillStyle='#0fae55';c.beginPath();c.arc(112,52,12,0,7);c.fill();c.strokeStyle='#0fae55';c.lineWidth=13;c.lineCap='round';c.beginPath();c.moveTo(106,72);c.lineTo(96,112);c.lineTo(118,132);c.lineTo(110,160);c.moveTo(96,112);c.lineTo(80,142);c.lineTo(62,146);c.moveTo(106,76);c.lineTo(84,92);c.moveTo(108,76);c.lineTo(132,96);c.stroke()})
 }
 // 天井の投影。局所座標で横±5.6m、手前-1.0mから奥5.3mまでを1cm単位で描く。

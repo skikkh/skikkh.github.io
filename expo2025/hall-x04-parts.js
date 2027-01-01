@@ -91,6 +91,8 @@ export function builder(){
   return {quad,tri,box,bar,tube,geometry,get size(){return ix.length/3}}
 }
 
+// 西の回廊から吹抜けへ出る開口の上端。
+const RIM=2.46
 const west=-2.99,south=-1.92,deck=STAGE.high,sky=6.35
 const arc=(t,r=STAGE.arc[2])=>[STAGE.arc[0]-r*Math.cos(t),STAGE.arc[1]-r*Math.sin(t)]
 // 観覧ステージの縁。北の階段の上から円弧を回り、東の階段の上まで。
@@ -117,9 +119,9 @@ export function aisles(){
   quad([-13.09,0,west],[nu,0,west],[nu,sky,west],[-13.09,sky,west],paint,[13.09,0])
   // 西の回廊の低い天井は v=-2.45 で切れ、その上は吹抜けの壁になる。
   const brow=-2.45
-  quad([-10.81,2.05,brow],[-13.09,2.05,brow],[-13.09,sky,brow],[-10.81,sky,brow],paint,[10.81,2.05])
-  quad([-13.09,2.05,brow],[-13.09,2.05,west],[-13.09,sky,west],[-13.09,sky,brow],paint,[-brow,2.05])
-  quad([-10.81,2.05,west],[-10.81,2.05,brow],[-10.81,sky,brow],[-10.81,sky,west],paint,[west,2.05])
+  quad([-10.81,RIM,brow],[-13.09,RIM,brow],[-13.09,sky,brow],[-10.81,sky,brow],paint,[10.81,RIM])
+  quad([-13.09,RIM,brow],[-13.09,RIM,west],[-13.09,sky,west],[-13.09,sky,brow],paint,[-brow,RIM])
+  quad([-10.81,RIM,west],[-10.81,RIM,brow],[-10.81,sky,brow],[-10.81,sky,west],paint,[west,RIM])
   quad([-10.73,0,west],[-10.81,0,west],[-10.81,sky,west],[-10.73,sky,west],paint,[10.73,0])
   quad([-13.09,sky,west],[-10.81,sky,west],[-10.81,sky,brow],[-13.09,sky,brow],dark,[0,0])
   quad([south,0,ev],[south,0,-14.09],[south,sky,-14.09],[south,sky,ev],paint,[ev,0])
@@ -284,13 +286,18 @@ export function aisles(){
 }
 
 // 西の回廊、展示室への開口、南の退出通路、二つの外扉。
+// 入口の協賛の壁の南端と北端。
+export const LOGO=[-8.81,-11.23]
+export const WASH=[-9.07,-9.79,-10.53,-11.24]
 export function lobbies({b,spot}){
   const {box,quad,bar}=b
   const wall={c:taupe,k:KIND.plaster,z:1},lid={c:[.62,.60,.585],k:KIND.plaster,z:1},rug={c:[.12,.115,.115],k:KIND.carpet,z:1}
-  const dark={c:[.018,.018,.021],z:1},top=2.05,out=-.53,inn=-2.545
+  const dark={c:[.018,.018,.021],z:1},top=2.78,out=-.53,inn=-2.545,brow=-2.45,rim=RIM
   const [da,db]=[DOOR.west-DOOR.width/2,DOOR.west+DOOR.width/2]
   // 外側の長い壁は扉の開口で分かれる。
-  quad([da,0,out],[-13.09,0,out],[-13.09,top,out],[da,top,out],wall,[-da,0])
+  // 北側には協賛の壁（LOGO の範囲）が同じ面で入る。
+  const soot={...wall,c:[.105,.102,.104]},[la,lb]=LOGO
+  quad([da,0,out],[la,0,out],[la,top,out],[da,top,out],soot,[-da,0]);quad([lb,0,out],[-13.09,0,out],[-13.09,top,out],[lb,top,out],soot,[-lb,0])
   quad([south,0,out],[db,0,out],[db,top,out],[south,top,out],wall,[-south,0])
   quad([db,2,out],[da,2,out],[da,top,out],[db,top,out],wall,[0,2])
   // 扉までの厚み。黒い防音扉の枠。
@@ -303,13 +310,16 @@ export function lobbies({b,spot}){
   // 展示室側の間仕切り。
   quad([-10.81,0,inn],[-7.06,0,inn],[-7.06,top,inn],[-10.81,top,inn],wall,[-10.81,0])
   quad([-5.05,0,inn],[south,0,inn],[south,top,inn],[-5.05,top,inn],wall,[-5.05,0])
-  quad([-10.81,0,west],[-10.81,0,inn],[-10.81,top,inn],[-10.81,top,west],wall,[0,0])
+  quad([-10.81,0,west],[-10.81,0,inn],[-10.81,rim,inn],[-10.81,rim,west],wall,[0,0])
   // 端の壁。北の壁にスタッフの一覧を掲げる。
-  quad([-13.09,0,out],[-13.09,0,west],[-13.09,top,west],[-13.09,top,out],wall,[-out,0])
+  quad([-13.09,0,out],[-13.09,0,brow],[-13.09,top,brow],[-13.09,top,out],wall,[-out,0]);quad([-13.09,0,brow],[-13.09,0,west],[-13.09,rim,west],[-13.09,rim,brow],wall,[-brow,0])
+  // 吹抜けへ出る所の垂れ壁の、通路の側。
+  quad([-10.81,rim,brow+.004],[-10.81,rim,inn],[-10.81,top,inn],[-10.81,top,brow+.004],wall,[0,rim])
+  quad([-13.09,rim,brow+.004],[-10.81,rim,brow+.004],[-10.81,top,brow+.004],[-13.09,top,brow+.004],wall,[-13.09,rim])
   quad([south,0,inn],[south,0,out],[south,top,out],[south,top,inn],wall,[inn,0])
   // 天井と床。北の回廊へは天井が途切れて吹抜けへ出る。
   quad([-10.81,top,inn],[south,top,inn],[south,top,out],[-10.81,top,out],lid,[-10.81,inn])
-  quad([-13.09,top,-2.45],[-10.81,top,-2.45],[-10.81,top,out],[-13.09,top,out],lid,[-13.09,-2.45])
+  quad([-13.09,top,brow],[-10.81,top,brow],[-10.81,top,out],[-13.09,top,out],lid,[-13.09,brow])
   quad([-13.09,0,out],[south,0,out],[south,0,inn],[-13.09,0,inn],rug,[-13.09,-out])
   quad([-13.09,0,inn],[-10.81,0,inn],[-10.81,0,west],[-13.09,0,west],rug,[-13.09,-inn])
   // 展示室の手前の奥行き。上部は黒い垂れ壁。
@@ -323,6 +333,8 @@ export function lobbies({b,spot}){
   quad([q,top,west+.03],[p,top,west+.03],[p,hi,west+.03],[q,hi,west+.03],dark,[0,0])
   // 天井の丸い灯。
   for(const u of [-12.1,-10.2,-8.2,-6.05,-4.07,-2.7])spot(u,-1.55,top,1,.9,.05)
+  // 協賛の壁へ向けた筒形の灯。会期中の4K映像の1コマで位置を解いた。
+  for(const u of WASH){bar([u,top,-.98],[u,top-.13,-.94],.075,.075,dark);spot(u,-.94,top-.135,1,1.2,.032)}
 
   // ---- 南の退出通路。
   const lid2=2.78,E=-14.09,W=-12.12,end=.5,[sa,sb]=[DOOR.south-DOOR.width/2,DOOR.south+DOOR.width/2]
@@ -348,6 +360,36 @@ export function lobbies({b,spot}){
   // 西は隣の出隅と待機列の帯の柱を避けて113度、南は100度まで開く。開き角は推定。
   leaf(b,[db+.03,0,.03],[db+.42,0,.95],1,1)
   leaf(b,[1.01,0,sa-.03],[1.995,0,sa-.204],-1,2)
+}
+// 西の回廊の備品。会期中の4K映像に写る消毒の台、白い板の台二つ、機材室の扉の握り。
+// 寸法は一覧の行の間隔と回廊の幅から測った。数cmから10cm程度の幅がある。
+export const ROOMKEY={u:-1.926,v:[-2.25,-1.4],high:2.1},CARE={u:-4.78,v:-2.33,y:1.1,size:[.21,.297]}
+export function fittings({b}){
+  const {box,quad,bar,tube}=b,z=1
+  const ink={c:[.016,.016,.018],k:KIND.door,z},metal={c:[.10,.10,.105],k:KIND.nose,z},white={c:[.80,.79,.76],k:KIND.plaster,z},lit={c:[.90,.88,.84],k:KIND.plaster,z,e:.32}
+  // 機材室の扉の棒の握りと錠。
+  const h=ROOMKEY.v[1]-.045,f=ROOMKEY.u
+  bar([f,.93,h],[f-.055,.93,h],.018,.018,metal);bar([f-.05,.93,h+.01],[f-.05,.93,h-.16],.018,.018,metal)
+  box(f-.014,f,1.005,1.045,h-.02,h+.02,metal,'nsewtb')
+  // 消毒の台。案内の板、受け皿、白い容器。容器の札は読めないので描かない。
+  const {u,v,y,size:[w,t]}=CARE
+  box(u-w/2-.006,u+w/2+.006,y-.006,y+t+.006,v-.012,v-.002,ink)
+  box(u-.02,u+.02,.02,y,v-.045,v-.012,ink);box(u-.15,u+.15,0,.02,v-.15,v+.17,ink)
+  box(u-.12,u+.12,.875,.89,v-.012,v+.17,ink)
+  const m=v+.075
+  tube([[u,.89,m],[u,1.0,m]],.037,12,white);tube([[u,1.0,m],[u,1.025,m]],.02,10,white);tube([[u,1.025,m],[u,1.065,m]],.008,8,white)
+  bar([u-.03,1.072,m],[u+.03,1.072,m],.02,.016,white)
+  // 白い板の台。板には字の跡が見えない。手元灯の黒い頭と支柱が前に出る。
+  for(const [p,q,a,c] of [[-4.4,-2.28,0,1],[-12.8,-1.08,1,0]]){
+    // a・c は板の正面の向き（南・西）。
+    const at=(s,k,e)=>[p+a*k+c*s,e,q+c*k-a*s],tilt=40*Math.PI/180,S=Math.sin(tilt),C=Math.cos(tilt),on=(s,l,k=0)=>at(s,-l*S+k*C,1.2+l*C+k*S)
+    quad(on(-.15,-.18,.006),on(.15,-.18,.006),on(.15,.18,.006),on(-.15,.18,.006),lit)
+    quad(on(.155,-.27),on(-.155,-.27),on(-.155,.185),on(.155,.185),ink);quad(on(-.155,-.27),on(.155,-.27),on(.155,.185),on(-.155,.185),ink)
+    bar(at(0,-.02,.02),at(0,-.02,1.18),.035,.035,ink)
+    bar(on(0,-.27,.03),on(0,.0,.05),.022,.022,ink);bar(on(-.038,.012,.055),on(.038,.012,.055),.045,.03,ink)
+    const arc=[];for(let i=0;i<=10;i++){const r=Math.PI*i/10;arc.push(at(.17*Math.cos(r),.17*Math.sin(r)-.02,.014))}
+    tube(arc,.013,6,ink);bar(at(-.17,-.02,.014),at(.17,-.02,.014),.026,.026,ink)
+  }
 }
 // 扉1枚。蝶番、握り棒、周囲の気密材。a が蝶番、c が戸先。
 function leaf(b,a,c,side,z){

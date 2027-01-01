@@ -1,10 +1,12 @@
 // W06 館内の掲示。写真で読めた語だけを文字にし、読めない段落は行の長さと濃さだけを残す。
+import {pen as inkPen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 const font='"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif'
 function sheet(w,h,draw){
   if(typeof document==='undefined')return null
   const c=document.createElement('canvas');c.width=w;c.height=h
-  draw(c.getContext('2d'))
+  draw(inkPen(c.getContext('2d'),letters))
   const t=new T.CanvasTexture(c)
   t.anisotropy=8;t.needsUpdate=true
   return t
@@ -19,11 +21,11 @@ function pen(c,unit){
     c.scale(k,1);c.fillText(s,0,0);c.restore()
   }
   // 判読できない段落。字の密度だけを持つ短い線の並び
-  const lines=(x,y,w,rows,pitch,o={})=>{
+  const lines=(x,y,w,rows,pitch,o={})=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */
     c.fillStyle=o.color||'#777a7c'
     for(let r=0;r<rows;r++){
       const end=w*(r===rows-1?.3+.5*rnd():.94+.06*rnd())
-      for(let p=0;p<end;){const l=pitch*(o.latin?.35+.9*rnd():.52);c.globalAlpha=.45+.4*rnd();c.fillRect((x+p)*unit,(y+r*pitch)*unit,Math.max(1,l*unit),Math.max(1,pitch*(o.latin?.36:.52)*unit));p+=l+pitch*(o.latin?.24:.13)}
+      for(let p=0;p<end;){const l=pitch*(o.latin?.35+.9*rnd():.52);c.globalAlpha=.45+.4*rnd();void[(x+p)*unit,(y+r*pitch)*unit,Math.max(1,l*unit),Math.max(1,pitch*(o.latin?.36:.52)*unit)];p+=l+pitch*(o.latin?.24:.13)}
     }
     c.globalAlpha=1
   }

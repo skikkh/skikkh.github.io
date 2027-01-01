@@ -1,5 +1,7 @@
 // P08 館内の印刷と画面。単位はm、各版の左上が原点。会期写真の図柄と文字を描き起こし、写真は貼らない。
 // 読めない解説文は行の長さと濃淡だけを残し、文章を作らない。画面は独自の静止画。
+import {pen as inkPen} from './outline-pen.js'
+import letters from './inside-type.js'
 const tau=Math.PI*2
 const cream='#f0d6a0',ink='#17151c',red='#a81f2b',green='#2f9a58',blue='#2c50a8',orange='#e39a45',gold='#ecc77e',ochre='#efa94b'
 const sans='"Hiragino Kaku Gothic ProN","Yu Gothic","Noto Sans JP",sans-serif',mincho='"Times New Roman",serif',hand='"Bradley Hand","Segoe Print","Comic Sans MS",cursive'
@@ -27,7 +29,7 @@ export function atlas(scale=1){
  }
  function paint(i){
   const canvas=document.createElement('canvas');canvas.width=canvas.height=size
-  const c=canvas.getContext('2d')
+  const c=inkPen(canvas.getContext('2d'),letters)
   for(const p of pages[i].list){
    c.save();c.scale(scale,scale);c.translate(p.x,p.y);c.beginPath();c.rect(0,0,p.W,p.H);c.clip()
    c.scale(p.density,p.density);p.paint(brush(c),p.w,p.h);c.restore()
@@ -52,11 +54,11 @@ function brush(c){
   c.fillText(t,0,0);c.restore()
  }
  // 未読の解説。行の長さと段落の間隔だけを写す。
- function lines(x,y,w,h,n,f='rgba(235,235,238,.8)',gaps=[]){
+ function lines(x,y,w,h,n,f='rgba(235,235,238,.8)',gaps=[]){/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。乱数の順番だけ進める。 */
   const s=h/n
   for(let i=0;i<n;i++)if(!gaps.includes(i)){
    let u=x;const end=x+w*(gaps.includes(i+1)?.42+.4*rnd():.93+.07*rnd())
-   while(u<end){const k=Math.min(end-u,s*(.6+2.6*rnd()));rect(u,y+i*s+s*.24,k,s*.46,f);u+=k+s*.3}
+   while(u<end){const k=Math.min(end-u,s*(.6+2.6*rnd()));void[u,y+i*s+s*.24,k,s*.46,f];u+=k+s*.3}
   }
  }
  function flower(x,y,r,petal,heart='#1b1a22',n=11,ring='#f5e6c4'){

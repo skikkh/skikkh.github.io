@@ -1,16 +1,19 @@
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 // 写真で読めた語だけを鮮明に組み直す。各面の位置は 2048px 角の [左,上,幅,高さ]。
 export const cells={
   ring:[0,0,1300,1300],disc:[1320,0,640,640],boardA:[1320,660,700,324],boardB:[1320,1000,700,324],values:[0,1320,480,384],
   augment:[500,1320,512,512],quantum:[1030,1340,512,512],stamp:[1560,1340,200,280],inveel:[1780,1340,240,280],qubits:[1560,1640,460,300],
   laser:[0,1720,480,220],epfl:[1030,1870,300,100],ask0:[2,1946,236,48],ask1:[242,1946,236,48],ask2:[2,1998,236,48],
-  tag0:[500,1840,256,100],tag1:[762,1840,256,100],tag2:[500,1944,256,100],tag3:[762,1944,256,100],tag4:[1560,1945,238,93],tag5:[1802,1945,238,93]
+  tag0:[500,1840,256,100],tag1:[762,1840,256,100],tag2:[500,1944,256,100],tag3:[762,1944,256,100],tag4:[1560,1945,238,93],tag5:[1802,1945,238,93],
+  fake:[1030,1974,500,28],input:[1030,2004,150,42],made:[1190,2004,150,42]
 }
 const latin='"Helvetica Neue",Arial,sans-serif',japanese='"Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'
 export function printSheet(){
   if(typeof document==='undefined'){const t=new T.DataTexture(new Uint8Array(4),1,1);t.needsUpdate=true;return t}
   const canvas=document.createElement('canvas');canvas.width=canvas.height=2048
-  const c=canvas.getContext('2d')
+  const c=pen(canvas.getContext('2d'),letters)
   c.textBaseline='alphabetic'
   function cell(name,draw){const [x,y,w,h]=cells[name];c.save();c.beginPath();c.rect(x,y,w,h);c.clip();c.translate(x,y);draw(w,h);c.restore()}
   function line(text,x,y,font,color,align='left'){c.font=font;c.fillStyle=color;c.textAlign=align;c.fillText(text,x,y)}
@@ -86,6 +89,9 @@ export function printSheet(){
   // 体験卓の画面で読めた問い。改行の位置も写真どおり
   ;['どの科学的なト','ピックを探求し','たいですか？'].forEach((o,i)=>cell('ask'+i,(w,h)=>line(o,w/2,h*.76,`600 32px ${japanese}`,'#eef4f6','center')))
   cell('epfl',w=>line('EPFL',w/2,78,`700 82px ${latin}`,'#f4f4f4','center'))
+  // 吊り画面の題と、左右の像の名前
+  cell('fake',w=>line('The New Possibilities of Deepfakes Enabled by AI',w/2,20,`700 19px ${latin}`,'#f4f4f4','center'))
+  ;[['input','Input Video'],['made','AI Generated']].forEach(([k,o])=>cell(k,w=>{line('EPFL',w-3,18,`700 19px ${latin}`,'#e0282c','right');line(o,w-3,36,`600 13px ${latin}`,'#f4f4f4','right')}))
   // ①の解説札。見出しは写真で読めた語だけ。図は原画を写さず、主題を示す独自の簡単な形にする。
   ;[['世界トップクラスの研究','World-Class Research'],['優れた教育','Excellent Education'],[],['民主主義','Democracy'],['','Solidarity'],[]].forEach(([ja,en],i)=>cell('tag'+i,(w,h)=>{
     const ink='#15120f',q=h-8;c.save();c.translate(4,4);c.scale(q/100,q/100);c.fillStyle=ink;c.fillRect(0,0,100,100)

@@ -1,5 +1,7 @@
 // 2025年10月8日の公開で読めた文字と版面だけを描き直した原図。写真の貼込みはしない。
 // 人や機体に隠れた語、細字、キャラクターの絵、読取り用の符号は描かず、記録に残す。
+import {pen} from './outline-pen.js'
+import letters from './inside-type.js'
 import * as T from './lib/three.module.min.js'
 import {fixedPrint} from './static-memory.js'
 const W=2048
@@ -270,7 +272,7 @@ export function hallPrint(mobile){
  texture.flipY=false
  texture.anisotropy=mobile?4:8
  function draw(){
-  const c=canvas.getContext('2d',{alpha:false});c.setTransform(s,0,0,s,0,0)
+  const c=pen(canvas.getContext('2d',{alpha:false}),letters);c.setTransform(s,0,0,s,0,0)
   c.fillStyle='#fff';c.fillRect(0,0,W,W)
   const p=painter(c)
   slides(p);taxi(p);plate(p);livery(p);marks(p);lineArt(p)

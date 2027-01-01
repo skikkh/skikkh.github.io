@@ -66,9 +66,7 @@ export function build(solid,ink,image,yard,art){
  const picture=(path,key,s,top,w,c,o={})=>put(path,key,s,top,w/size[key][0],c,o)
  const box=(...a)=>solid.box(...a)
  // 判読できない本文は、確認できた行数と行長の濃淡だけを面として残す。
- const rows=(path,s,top,w,count,lead,h,c,seed=3)=>{
-  for(let i=0;i<count;i++)solid.wall(path,top-i*lead-h,top-i*lead,c,{s0:s,s1:s+w*(i===count-1?.55:.9+.1*Math.abs(Math.sin(i*seed))),off:.006,step:.6,rise:1})
- }
+ const rows=(path,s,top,w,count,lead,h,c,seed=3)=>{/* 読めない行の場所の控え。文字に見せかけないため、何も描かない（未確認。読めたら字に替える）。 */}
  const plain=(p,q,front,y0,y1,c,o)=>solid.wall(straight(p,q,front),y0,y1,c,o)
 
  // 床。半メートルの升へ切り、照明の落ち方を頂点に残す。
@@ -132,13 +130,12 @@ export function build(solid,ink,image,yard,art){
  for(let i=0;i<3;i++)solid.wall(welcome,2.06-.147*(i+1),2.06-.147*i,i===1?[1.1,1.1,1.08]:[1,.06,.06],{s0:.33,s1:.98,off:.056,glow:1})
  solid.wall(welcome,1.42,1.54,[.03,.1,.52],{s0:.8,s1:.98,off:.056,glow:1})
  for(let i=0;i<12;i++){const a=i*pi/6,s=.89+.038*Math.cos(a),y=1.48+.038*Math.sin(a);const star=Array.from({length:11},(_,k)=>{const t=k*pi/5+pi/2,m=k%2?.0034:.0085;return [s+m*Math.cos(t),y+m*Math.sin(t)]});for(let k=0;k<10;k++){const q=j=>{const f=welcome.at(star[j][0],.059);return [f.u,star[j][1],f.v]},c=welcome.at(s,.059);solid.quad([[c.u,y,c.v],q(k),q(k+1)],c.n,[1.25,1,.12],{glow:1})}}
- // 赤いパネル。左辺は垂直、右辺だけ下へ広がる。円の中の細目は写真で読めず、行の濃淡だけを置く。
+ // 赤いパネル。左辺は垂直、右辺だけ下へ広がる。円の中の細目の読めない字は描かない（未確認。読めたら字を入れる）。
  {const face=straight([-1.8,5.38],[-.72,6.18],[1,5]),[w,y0,y1]=[1.26,.44,1.84],at=(s,y,o)=>{const q=face.at(s,o);return [q.u,y,q.v]},shape=[[.02,y0],[w+.02,y0],[w-.24,y1],[.02,y1]],n=face.at(0).n
  solid.quad(shape.map(([s,y])=>at(s,y,.05)),n,RED);for(let i=0;i<4;i++){const [p,q]=[shape[i],shape[(i+1)%4]];solid.quad([at(...p,.05),at(...q,.05),at(...q,-.02),at(...p,-.02)],[0,i===2?1:0,i===0?-1:0],mul(RED,.45))}
  const X=.47,Y=1.18,R0=.27;for(let i=0;i<48;i++){const q=k=>at(X+R0*Math.cos(k*pi/24),Y+R0*Math.sin(k*pi/24),.053);solid.quad([at(X,Y,.053),q(i),q(i+1)],n,WHITE)}
  const lay=(key,s,y,k,c,o)=>{const [m,h]=size[key].map(v=>v*k),e=rect[key];ink.quad([at(s,y,o),at(s+m,y,o),at(s+m,y+h,o),at(s,y+h,o)],n,c,{t:[[e[0],e[1]],[e[2],e[1]],[e[2],e[3]],[e[0],e[3]]]})}
- lay('国境',.3,1.12,.0025,WHITE,.052);lay('国土',.255,1.1,.00136,RED,.056);lay('印',.315,.975,.0011,RED,.056)
- for(const [s,y,l] of [[.36,1.37,.15],[.35,1.342,.12],[.33,1.314,.17],[.43,1.04,.16],[.43,1.012,.18],[.43,.984,.12]])solid.quad([at(s,y-.011,.055),at(s+l,y-.011,.055),at(s+l,y,.055),at(s,y,.055)],n,[.82,.45,.44])}
+ lay('国境',.3,1.12,.0025,WHITE,.052);lay('国土',.255,1.1,.00136,RED,.056);lay('印',.315,.975,.0011,RED,.056)}
  // 前室から第1室へ抜ける開口の上枠と右の小口。
  solid.wall(straight([-2.42,4.72],[.42,4.72],[0,6]),3.3,HIGH,BLACK)
  solid.in('第1室').wall(straight([-2.42,4.7],[.42,4.7],[0,2]),3,HIGH,BLACK)
@@ -483,7 +480,7 @@ export function cafe(solid,ink,pane,art){
  {const q=bend(26,bow.first).at(.72,.03),n=q.n,t=[-n[2],n[0]],tilt=.13,P=(x,y,o=0)=>[q.u+t[0]*x*-1+n[0]*(tilt*(1-y)+.012+o),up(.78+.25*y+o*.5),q.v+t[1]*x*-1+n[2]*(tilt*(1-y)+.012+o)],m=[n[0]*.88,.46,n[2]*.88],sheet=(x0,x1,y0,y1,o,c,p={})=>solid.quad([P(x0,y0,o),P(x1,y0,o),P(x1,y1,o),P(x0,y1,o)],m,c,p)
   sheet(-.29,.29,0,1,0,[.17,.07,.07]);solid.quad([P(-.29,0),P(.29,0),P(.29,1,-.012),P(-.29,1,-.012)],[0,-1,0],[.12,.05,.05])
   sheet(-.25,.25,.52,.95,.002,[.68,.44,.15]);sheet(-.25,.25,.62,.7,.003,NAVY)
-  for(const [x0,n] of [[-.25,5],[.03,5]])for(let i=0;i<n;i++)sheet(x0,x0+.2-(i%3)*.03,.3-i*.055,.315-i*.055,.002,[.6,.5,.47])
+  /* 読めない行。文字に見せかけないため描かない（未確認） */
   const [W,H]=size.体験,g=.19/W,r=rect.体験;ink.quad([P(-.25,.38,.004),P(-.06,.38,.004),P(-.06,.38+H*g/.28,.004),P(-.25,.38+H*g/.28,.004)],m,[.85,.78,.74],{t:[[r[0],r[1]],[r[2],r[1]],[r[2],r[3]],[r[0],r[3]]]})}
 
  // 前庭側と左の壁。写真に入らない範囲は、続いている腰壁と白壁だけで閉じる。
