@@ -16,7 +16,7 @@
   <meta name="twitter:image:alt" content="大阪湾に面した大屋根リングとパビリオンを上空から見た万博会場の3D風景">
   <meta property="og:image:alt" content="大阪湾に面した大屋根リングとパビリオンを上空から見た万博会場の3D風景">
   <title>夢洲回遊｜大阪・関西万博 3Dツアー</title>
-  <meta name="expo-edition" content="231">
+  <meta name="expo-edition" content="232">
   <script>
     // 通常の入口だけ新しい公開回を照合する。版の確認ができなくても起動を止めない。
     (()=>{
@@ -91,8 +91,8 @@
   </style>
   <template id="tourLinks">
   <link rel="icon" href="./mark.svg?v=76c77d82e8" type="image/svg+xml">
-  <link rel="stylesheet" href="./style.css?v=848ab51483">
-  <link rel="modulepreload" href="./visit.min.js?v=8ccdc25223">
+  <link rel="stylesheet" href="./style.css?v=e36d347a91">
+  <link rel="modulepreload" href="./visit.min.js?v=0cd631d4b0">
   <link rel="preload" as="image" href="./cover.jpg">
   </template>
   <style>
@@ -126,7 +126,7 @@
       const links=document.getElementById('tourLinks').content
       const classic=links.querySelector('link[rel="modulepreload"]')
       const params=new URLSearchParams(location.search)
-      const updated=classic.getAttribute('href').endsWith('?v=8ccdc25223')
+      const updated=classic.getAttribute('href').endsWith('?v=0cd631d4b0')
       // 強制終了からの復帰を先読みより先に判定する。退避時は3Dモジュール自体を要求しない。
       const key='expo2025.render.v1'
       let previous
@@ -179,7 +179,7 @@
       }
       const ranges={"model/west.dat?v=f19536b97a":[0,2166],"model/woods.json?v=bd3611a43e":[2166,12973],"model/siteground.dat?v=22f3235ae8":[12973,34140],"model/west-court.dat?v=485472a7df":[34140,50474],"model/places.json?v=bab2e6b83a":[50474,81349],"model/street.json?v=7620a3147d":[81349,90099],"model/guide.json?v=15aa88b711":[90099,143012],"model/optics.bin?v=5fa9ffdc37":[143012,159396],"model/signature-course.dat?v=6d14f57da1":[159396,208889],"model/facades.dat?v=3beb1c3b1f":[208889,216269],"model/osaka.dat?v=1977714a32":[216269,265453],"model/ntt.dat?v=3d496edc58":[265453,318461],"model/mercury.dat?v=8949883979":[318461,578153],"model/score.json?v=18e1bafff3":[578153,620697],"model/east-plaza.dat?v=4202f6a4f1":[620697,762711],"model/bases.json?v=16541756b6":[762711,778273],"model/rootbed.dat?v=a93d77fd5f":[778273,923645],"model/greenwall.dat?v=122c349f20":[923645,937544],"model/america.dat?v=b94c4d592d":[937544,945708],"model/sills.json?v=7a4a9c0fe2":[945708,954078],"model/jasmine.json?v=eb3742b37b":[954078,960594],"model/orbs.json?v=3c6d9a9bee":[960594,965076],"model/korea.dat?v=2c14d439d0":[965076,1123994],"model/tides.json?v=41032a4830":[1123994,1126345],"model/terrace.json?v=7225cd7eb8":[1126345,1129235],"model/escalier.json?v=1d64a8a999":[1129235,1154181],"model/iris.json?v=c3f16c9911":[1154181,1170838],"model/silver.dat?v=30f3d0fffe":[1170838,1251727],"model/fixtures.json?v=8aa1272c30":[1251727,1377466],"model/radiosity.dat?v=fec70154a3":[1377466,1439097],"model/basins.json?v=65846e2dca":[1439097,1445656],"model/letters.json?v=60009af2a3":[1445656,1819103],"model/grove.json?v=844e95bde7":[1819103,2423709],"model/detail.json?v=f5ca9cd095":[2423709,2690780]}
       if(enabled){
-        classic.href='./tour-47182aac7f117b.js'
+        classic.href='./tour-bbd71e87771b23.js'
         const entry=document.getElementById('tourLinks')
         const control=new AbortController(),pending=new Map()
         // WebKit で link と fetch が別の転送になるため、同じ応答を一度だけ取り出す。
@@ -198,7 +198,7 @@
           const work=fetch(file,{signal:control.signal,cache:'force-cache',priority}).catch(()=>null)
           pending.set(file,work)
         }
-        const pack='./scene-5edd9a07f36ff1.dat'
+        const pack='./scene-a0753c875b9dc6.dat'
         // Three.js の依存を本体と同時に要求する。先頭は入口のモジュールのままにする。
         for(const name of ['three.core.min.js','three.module.min.js','RoundedBoxGeometry.js']){
           const dep=document.createElement('link')
@@ -206,7 +206,7 @@
           dep.href='./lib/'+name
           links.append(dep)
         }
-        for(const part of ["piece-5PMMEJTF.js","piece-HMPPBWT3.js","piece-TXSRRJ45.js","piece-OL4KRDFD.js","piece-SOILGYMO.js","piece-42O5ET72.js","piece-LR77X64H.js","piece-IXIE6JCE.js","piece-FEVLEOQR.js","piece-QA4BM6JB.js","piece-O2JOEVOB.js","piece-U4MPJG2J.js","piece-GRTG3AHC.js","piece-PNB2GA2F.js","piece-FZN7GTMT.js","piece-GKIS62O2.js","piece-5VLM2Q3L.js","piece-MNGFYQUG.js","piece-3UBYJ4UB.js","piece-WCINDA37.js","piece-VJJJQ73H.js","piece-VXRX3AEQ.js","piece-527IPS56.js","piece-ES67E2V4.js","piece-6TOHO7M2.js","piece-A77SPRIR.js"]){
+        for(const part of ["piece-5PMMEJTF.js","piece-HMPPBWT3.js","piece-TXSRRJ45.js","piece-OL4KRDFD.js","piece-SOILGYMO.js","piece-42O5ET72.js","piece-7W5MZOCF.js","piece-UMGWTCX5.js","piece-FEVLEOQR.js","piece-QA4BM6JB.js","piece-O2JOEVOB.js","piece-U4MPJG2J.js","piece-GRTG3AHC.js","piece-PNB2GA2F.js","piece-IKWP7STQ.js","piece-GKIS62O2.js","piece-5VLM2Q3L.js","piece-MNGFYQUG.js","piece-3UBYJ4UB.js","piece-WCINDA37.js","piece-VJJJQ73H.js","piece-VXRX3AEQ.js","piece-527IPS56.js","piece-ES67E2V4.js","piece-6TOHO7M2.js","piece-A77SPRIR.js"]){
           const dep=document.createElement('link')
           dep.rel='modulepreload'
           dep.href='./'+part
@@ -328,6 +328,7 @@
       <div id="phases"></div>
       <input type="range" id="hour" min="4" max="21" value="12" step=".25" aria-label="時刻">
       <div class="climate"><button id="dry"><i data-icon="sun"></i>晴れ</button><button id="rain"><i data-icon="rain"></i>雨上がり</button></div>
+      <label class="skyOption" for="skyShape"><span>日中の雲</span><select id="skyShape"><option value="auto">自動</option><option value="cumulus">小積雲</option><option value="congestus">雄大積雲</option><option value="stratocumulus">層積雲</option><option value="altocumulus">高積雲</option><option value="cirrus">薄い巻雲</option><option value="raincloud">雨雲</option></select></label>
       <div id="haze" role="group" aria-label="霧の濃さ">
         <span><i data-icon="haze"></i>霧の濃さ</span>
         <button data-density="0" aria-pressed="true">なし</button>
@@ -532,7 +533,7 @@
             note.firstElementChild.textContent=card[0]
             note.lastElementChild.replaceChildren(card[1],document.createElement('br'),card[2])
           }
-          const translations={"歩く速さを変える":"Choose a speed","「歩く」を長押しして上下にスライド。初めは2倍。1〜10倍を1倍ずつ選べます。読み込みや描画で減速すると、ボタンに設定と今の目安が出ます。":"Hold Walk and slide up or down. Choose 1× to 10× in whole steps. The default is 2×. When loading or rendering slows you down, Walk shows the target and approximate speed.","行きたい館へ移動する":"Visit a pavilion","「マップ」でエリアを選び、施設名を押します。館内の行き先が表示される館では、展示やお店にも移動できます。":"Open Map, pick an area, then choose a venue. If it has an indoor menu, you can jump straight to the exhibits or shops.","景色を写真に残す":"Take a photo","ミニマップの上の丸いシャッターで、操作ボタンのない写真を撮れます。iPhoneでは「写真に保存」を押し、共有画面で「画像を保存」を選びます。「写真に保存」がないときは、写真を長押しするか「ファイルに保存」を選びます。":"Tap the round shutter above the mini-map to take a photo without the controls. On iPhone, tap Save to Photos and choose Save Image in the share sheet. If there’s no Save to Photos button, touch and hold the photo or tap Save to Files.","撮影後の「Xでシェア」では、投稿文を編集できます。「写真と投稿文を共有」があるときは共有先でXを選びます。「Xを開く」を使うときは、先に写真を保存して投稿画面で添付してください。":"After shooting, choose Share on X to edit a caption. If available, select Share photo and text and choose X. For Open X, save the photo first and attach it in the X composer.","花火・ドローンの上演中は撮影できません。":"The shutter is unavailable during fireworks and drone shows.","同じ場所で昼と夜を見比べる":"See a place by day and night","右上の天気のボタンから時刻や霧の濃さを調節します。夜には「幻想の夜景」も試せます。":"Use the weather button at the top right to change the time or adjust the mist. After dark, try Night Sky.","好きな場所でショーを見る":"Find a spot for a show","観覧したい場所まで歩き、上のメニューから演目を選びます。噴水は「映像同期」でYouTubeの映像に合わせて楽しめます。":"Walk to a spot you like, then choose a show from the top menu. For the fountains, select Video Sync to watch in time with the YouTube video.","電車と空の旅":"By train or by air","夢洲駅からホームへ進むと、中央線でコスモスクエア駅まで往復できます。空飛ぶクルマは、マップから北の乗り場へ。":"Go down to the platform at Yumeshima Station and take the Chuo Line to Cosmosquare and back. For a flight, use the map to find the launch site on the north side of the Expo grounds.","夢洲回遊":"Yumeshima Walk","散策ガイド":"Visitor guide","歩く":"Walk","マップ":"Map","時刻":"Time","ショー":"Shows","夢洲駅":"Yumeshima","詳しい操作方法と出典を見る":"Details and sources (Japanese)","図で見る使い方ガイド":"Illustrated guide","上空":"Sky","会場":"","ライブ":"","カメラ":"Views","使い方ガイド":"Visitor guide","図で見る":"How to explore","操作を隠す":"Hide controls","タップで戻す":"Tap to restore","音量と万博の音楽":"Sound and music","地名":"Labels","視点を戻す":"Reset view","会場マップ":"Expo map","地図":"Map","現在地":"You are here","道・広場":"Paths","屋上":"Roof","散策例":"Routes","歩く速さ":"Walking speed","「歩く」を長押しして1〜10倍を選択":"Hold Walk for 1× to 10×","時刻と天気":"Time & weather","晴れ":"Clear","雨上がり":"After rain","霧の濃さ":"Mist","なし":"Off","標準":"Light","濃い":"Heavy","幻想の夜景":"Night Sky","時間を進める":"Play time","ゾーンを選んで拡大":"Select an area to zoom in","自動で歩く":"Auto walk","屋上を一周":"Ring walk","北":"N","見どころ一覧":"Places","その他の操作":"More","全画面":"Full screen","散策中の音":"Sound","操作方法と出典":"Info & sources","軽量3Dで開く":"Lite 3D","通常の3Dで開く":"Full 3D","映像で見る":"Watch video"}
+          const translations={"自動": "Auto", "小積雲": "Small cumulus", "雄大積雲": "Towering cumulus", "層積雲": "Stratocumulus", "高積雲": "Altocumulus", "薄い巻雲": "Thin cirrus", "雨雲": "Rain cloud", "日中の雲": "Daytime clouds", "空の多重散乱の計算": "Multiple scattering in clouds", "使用許諾を表示": "License","歩く速さを変える":"Choose a speed","「歩く」を長押しして上下にスライド。初めは2倍。1〜10倍を1倍ずつ選べます。読み込みや描画で減速すると、ボタンに設定と今の目安が出ます。":"Hold Walk and slide up or down. Choose 1× to 10× in whole steps. The default is 2×. When loading or rendering slows you down, Walk shows the target and approximate speed.","行きたい館へ移動する":"Visit a pavilion","「マップ」でエリアを選び、施設名を押します。館内の行き先が表示される館では、展示やお店にも移動できます。":"Open Map, pick an area, then choose a venue. If it has an indoor menu, you can jump straight to the exhibits or shops.","景色を写真に残す":"Take a photo","ミニマップの上の丸いシャッターで、操作ボタンのない写真を撮れます。iPhoneでは「写真に保存」を押し、共有画面で「画像を保存」を選びます。「写真に保存」がないときは、写真を長押しするか「ファイルに保存」を選びます。":"Tap the round shutter above the mini-map to take a photo without the controls. On iPhone, tap Save to Photos and choose Save Image in the share sheet. If there’s no Save to Photos button, touch and hold the photo or tap Save to Files.","撮影後の「Xでシェア」では、投稿文を編集できます。「写真と投稿文を共有」があるときは共有先でXを選びます。「Xを開く」を使うときは、先に写真を保存して投稿画面で添付してください。":"After shooting, choose Share on X to edit a caption. If available, select Share photo and text and choose X. For Open X, save the photo first and attach it in the X composer.","花火・ドローンの上演中は撮影できません。":"The shutter is unavailable during fireworks and drone shows.","同じ場所で昼と夜を見比べる":"See a place by day and night","右上の天気のボタンから時刻や霧の濃さを調節します。夜には「幻想の夜景」も試せます。":"Use the weather button at the top right to change the time or adjust the mist. After dark, try Night Sky.","好きな場所でショーを見る":"Find a spot for a show","観覧したい場所まで歩き、上のメニューから演目を選びます。噴水は「映像同期」でYouTubeの映像に合わせて楽しめます。":"Walk to a spot you like, then choose a show from the top menu. For the fountains, select Video Sync to watch in time with the YouTube video.","電車と空の旅":"By train or by air","夢洲駅からホームへ進むと、中央線でコスモスクエア駅まで往復できます。空飛ぶクルマは、マップから北の乗り場へ。":"Go down to the platform at Yumeshima Station and take the Chuo Line to Cosmosquare and back. For a flight, use the map to find the launch site on the north side of the Expo grounds.","夢洲回遊":"Yumeshima Walk","散策ガイド":"Visitor guide","歩く":"Walk","マップ":"Map","時刻":"Time","ショー":"Shows","夢洲駅":"Yumeshima","詳しい操作方法と出典を見る":"Details and sources (Japanese)","図で見る使い方ガイド":"Illustrated guide","上空":"Sky","会場":"","ライブ":"","カメラ":"Views","使い方ガイド":"Visitor guide","図で見る":"How to explore","操作を隠す":"Hide controls","タップで戻す":"Tap to restore","音量と万博の音楽":"Sound and music","地名":"Labels","視点を戻す":"Reset view","会場マップ":"Expo map","地図":"Map","現在地":"You are here","道・広場":"Paths","屋上":"Roof","散策例":"Routes","歩く速さ":"Walking speed","「歩く」を長押しして1〜10倍を選択":"Hold Walk for 1× to 10×","時刻と天気":"Time & weather","晴れ":"Clear","雨上がり":"After rain","霧の濃さ":"Mist","なし":"Off","標準":"Light","濃い":"Heavy","幻想の夜景":"Night Sky","時間を進める":"Play time","ゾーンを選んで拡大":"Select an area to zoom in","自動で歩く":"Auto walk","屋上を一周":"Ring walk","北":"N","見どころ一覧":"Places","その他の操作":"More","全画面":"Full screen","散策中の音":"Sound","操作方法と出典":"Info & sources","軽量3Dで開く":"Lite 3D","通常の3Dで開く":"Full 3D","映像で見る":"Watch video"}
           const accessibility={"brand":"Back to the aerial view","closer":"Zoom in","farther":"Zoom out","moreOpen":"More options","bookOpen":"Illustrated visitor guide","radar":"Show my location on the map","help":"Help and sources","next":"Next place","prev":"Previous place","daylight":"Time & weather","volume":"Walk sound","fullscreen":"Full screen","paceTip":"Hold Walk and slide up or down to choose 1× to 10×. Dismiss","home":"Reset view","weatherClose":"Close settings","hour":"Time","cameras":"Camera views","dream":"Night Sky","labels":"Place names","scene":"Drag to look around the Expo site","walk":"Walk. Hold and slide to choose 1× to 10×."}
           Object.assign(translations,{
             "地面をクリックまたはタップすると、白い輪まで歩きます。ドラッグで見回し、W・A・S・D、矢印キー、左のスティックでも移動できます。「歩く」を長押しして上下にスライドし、好きな速さで指を離します。初めは2倍。1〜10倍を1倍ずつ選べます。歩行中は倍率表示からも変更できます。「歩く」にフォーカスして ↑ で開き、矢印キーで調整、Enter で決定、Esc で取り消せます。手動歩行中は Shift で一時的に早歩きできます（最大10倍）。読み込みや描画が追いつかない間は手動でも自動でも減速し、「歩く」に目標と今の目安を表示します（例 10→3×）。設定は変わらず、余裕ができると徐々に戻ります。「屋上を一周」では速さと位置を選べます。マップで「エスカレーター」を検索すると、上りと下りの乗り口を選べます。乗り口で「屋上へ上る」または「地上へ下りる」を選ぶと、見回しながら移動できます。北は上り専用です。":"Click or tap the ground to walk to the white ring. Drag to look around. Move with WASD, the arrow keys or the left stick. Hold Walk and slide up or down, then release. Choose 1× to 10× in whole steps. The default is 2×. You can also select the multiplier while walking. With Walk focused, press ↑ to open, use the arrows to adjust, Enter to confirm or Esc to cancel. Hold Shift during manual walking to speed up temporarily, up to 10×. If loading or rendering falls behind, manual and automatic walking slow down. Walk shows the target and approximate speed (for example 10→3×). Your setting stays the same and speed returns gradually. Ring walk lets you change speed and position. Search the map for エスカレーター to find escalators. Choose to go up or down at the landing and look around as you ride. The north escalator only goes up.",
@@ -983,6 +984,7 @@
     <p>舗装の風化と小物の一部に、norio 氏の <a href="https://github.com/norio/tokyo-platform" target="_blank" rel="noopener">tokyo-platform</a> を改変して使用。© 2026 norio · <a href="./lib/tokyo-platform-LICENSE.txt" target="_blank" rel="noopener">MIT ライセンス</a></p>
     <p>舗装の骨材、金属の光沢、水面の反射率と細波に Gökay Aydoğan 氏の <a href="https://github.com/gokayfem/glsl-studies" target="_blank" rel="noopener">GLSL Studies</a>（<a href="./lib/glsl-studies-LICENSE.txt" target="_blank" rel="noopener">MIT</a>・<a href="./lib/glsl-studies-NOTICES.txt" target="_blank" rel="noopener">第三者表示</a>）と <a href="https://github.com/gokayfem/shader-skills" target="_blank" rel="noopener">Shader Skills</a>（<a href="./lib/shader-skills-LICENSE.txt" target="_blank" rel="noopener">MIT</a>）のコードを改変して使用。</p>
     <p>入場口は<a href="https://built.itmedia.co.jp/bt/spv/2602/26/news006.html" target="_blank" rel="noopener">施工時の解説</a>、<a href="https://wood.jp/12-product/expo2025/gate.html" target="_blank" rel="noopener">軒裏の杉材</a>、<a href="https://epayments.jp/archives/52871" target="_blank" rel="noopener">実機の写真</a>を参照。列の割り当てや機器の位置には推定を含みます。</p>
+    <details class="skyCredits"><summary><span>空の多重散乱の計算</span> · <a href="https://github.com/kylemcdonald/neural-clouds" target="_blank" rel="noopener">Neural Clouds</a> · <span>使用許諾を表示</span></summary><p lang="en">MIT License<br><br>Copyright (c) 2026 Kyle McDonald<br><br>Permission is hereby granted, free of charge, to any person obtaining a copy<br>of this software and associated documentation files (the "Software"), to deal<br>in the Software without restriction, including without limitation the rights<br>to use, copy, modify, merge, publish, distribute, sublicense, and/or sell<br>copies of the Software, and to permit persons to whom the Software is<br>furnished to do so, subject to the following conditions:<br><br>The above copyright notice and this permission notice shall be included in all<br>copies or substantial portions of the Software.<br><br>THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR<br>IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,<br>FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE<br>AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER<br>LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,<br>OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE<br>SOFTWARE.</p></details>
     <p>空・地面・木材・植物の素材は <a href="https://polyhaven.com/" target="_blank" rel="noopener">Poly Haven</a>（CC0）。3D描画には <a href="./lib/three-LICENSE.txt" target="_blank" rel="noopener">Three.js（MIT）</a> を使用しています。</p>
     <p>映像資料は <a href="https://www.youtube.com/watch?v=tsPOB27wmLI" target="_blank" rel="noopener">REDCLIFF のドローンショー</a>、<a href="https://www.youtube.com/watch?v=OpIXKcGGBhE" target="_blank" rel="noopener">昼の噴水の観覧記録</a>、<a href="https://www.youtube.com/watch?v=rBrqqwsNKWg" target="_blank" rel="noopener">アオと夜の虹のパレード</a>、<a href="https://www.youtube.com/watch?v=3g64JdJL9dI" target="_blank" rel="noopener">ABCテレビニュースの閉幕日の花火</a> を参照しました。先行公開中の60秒映像は音声のない試写版です。</p>
     </div>
@@ -1275,14 +1277,14 @@
     }
   </script>
   <script type="module">
-    const entry="./visit.min.js?v=8ccdc25223"
+    const entry="./visit.min.js?v=0cd631d4b0"
     await document.getElementById('tourLinks').choose
     for(let attempt=0;attempt<3;attempt++){
       try{
         if(document.body.dataset.recovery==='paused'||document.getElementById('tourLinks').timedOut)break
         // 通常版の更新に描画データが追いつくまでは、新しい通常版を優先する。
         const preload=document.head.querySelector('link[rel="modulepreload"]')
-        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-47182aac7f117b.js'?'./tour-47182aac7f117b.js':entry
+        const selected=!document.body.dataset.recovery&&preload?.getAttribute('href')==='./tour-bbd71e87771b23.js'?'./tour-bbd71e87771b23.js':entry
         try{await import(attempt?entry+'&retry='+attempt:selected)}
         catch(error){if(attempt===0&&selected!==entry){document.getElementById('tourLinks').finish?.();await import(entry)}else throw error}
         break

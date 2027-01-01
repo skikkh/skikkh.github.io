@@ -65,6 +65,7 @@ export async function voxel(name,w,h,d){
   t.minFilter=t.magFilter=T.LinearFilter
   t.unpackAlignment=1
   if(name==='beam'||name==='cloud')t.wrapS=T.RepeatWrapping
+  if(name==='cloud')t.wrapT=T.RepeatWrapping
   t.needsUpdate=true
   return t
 }

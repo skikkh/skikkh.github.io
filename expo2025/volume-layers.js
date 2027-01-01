@@ -2,7 +2,7 @@ import * as T from './lib/three.module.min.js'
 
 // 幅の大きな3Dテクスチャを確保できない端末では元データのZ面を配列の各層に置く。
 // XY の線形補間と角度のリピートはサンプラー、Z の端の固定と補間はシェーダーが担当。
-const dimensions={beamVolume:2048,skyVolume:832,bounce:456,cloud:640}
+const dimensions={beamVolume:2048,skyVolume:832,bounce:456,cloud:252}
 let limit=2048
 export function volumeLimit(value){limit=value}
 export function volumeTexture(data,w,h,d){
@@ -28,7 +28,7 @@ export function layered(source){
   if(!used)return source
   return interpolate+changed.replace(/texture\((beamVolume|skyVolume|bounce),/g,(all,n)=>
     dimensions[n]>limit?'readVolumeLayer('+n+',':all)
-    .replace('textureLod(cloud,coord,0.)',limit<640?'readVolumeLayer(cloud,coord)':'textureLod(cloud,coord,0.)')
+    .replace('textureLod(cloud,coord,0.)',limit<252?'readVolumeLayer(cloud,coord)':'textureLod(cloud,coord,0.)')
 }
 export function adaptVolumes(scene){
   if(limit>=456)return

@@ -254,7 +254,7 @@ const hashes={
   "model/branch.webp": "7a1aed095a",
   "model/brocade.webp": "c1c7f0cb69",
   "model/bush.webp": "a4944f2da4",
-  "model/cloud.dat": "c696106156",
+  "model/cloud.dat": "e41b0c01a7",
   "model/commons-front.dat": "6b13c588ff",
   "model/concrete_pavement_02.webp": "eff91dcbbd",
   "model/cour-close.dat": "3574585e9a",

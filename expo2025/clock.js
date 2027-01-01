@@ -4,11 +4,16 @@ const $=q=>document.querySelector(q)
 const hours=h=>Math.max(4,Math.min(21,Math.round(h*4)/4))
 export function skyClock(world,nav,message){
   const sun=$('#daylight'),dream=$('#dream'),popup=$('#weather'),bar=$('#hour'),run=$('#sundown')
+  const cloud=$('#skyShape')
+  cloud.value=world.light.cloudShape(new URLSearchParams(location.search).get('cloud')||'auto')
+  cloud.onchange=()=>{cloud.value=world.light.cloudShape(cloud.value)}
+  cloud.onkeydown=e=>{if(e.key!=='Escape')e.stopPropagation()}
   let realUntil=0,pendingPlay=false
   let ticket=0,hour=12,wet=false,magic=false,flowing=false,count=0
   const limit=Number(bar.max),secondsPerHour=38
   const preset=[]
   function paint(){
+    cloud.disabled=magic||hour<5.25||hour>=19.25
     const clock=clockText(realUntil?Math.floor(hour*60+.00001)/60:hour)
     $('#hourValue').textContent=magic?'幻想の夜':clock
     sun.querySelector('span').textContent=magic?'夜景':clock

@@ -421,6 +421,16 @@ body:not([data-mode=camera]) .camera-only,body[data-mode=camera] #others{display
 #hour::-webkit-slider-thumb{appearance:none;border-radius:50%;background:white;width:17px;height:17px;box-shadow:0 1px 7px #071e4488;margin-top:-5.5px}
 #hour::-moz-range-track{height:6px;background:linear-gradient(90deg,#f6ba93,#a2dbfa 37%,#fae9ad 64%,#ff865d 78%,#9377be 84%,#25467f)}
 #hour::-moz-range-thumb{background:white;border:none;width:17px;height:17px;border-radius:50%}
+#weather .skyOption{display:flex;align-items:center;gap:14px;margin:9px 0 0;padding-left:12px;font-size:13px;line-height:1.35}
+.skyOption span{flex:none}
+#weather select{min-width:0;flex:1;color:inherit;background:#092836bf;border:1px solid #ffffff38;border-radius:12px;min-height:38px;padding:4px 10px;font:inherit;color-scheme:dark}
+#weather select:focus-visible{outline:2px solid #94ebff;outline-offset:2px}
+#weather select:disabled{opacity:.6}
+#weather select option{background:#092836;color:white}
+body[data-act] #weather .skyOption{display:none}
+.skyCredits summary{cursor:pointer}
+.skyCredits p{overflow-wrap:anywhere}
+@media(pointer:coarse){#weather select{font-size:16px;min-height:44px}}
 .climate{padding:3px;background:#08243199;border:1px solid #ffffff24;border-radius:40px}
 .climate button,#sundown{border-radius:30px;flex:1;font-size:13px;height:37px}
 #sundown{width:100%;margin-top:9px;background:#ffffff12}

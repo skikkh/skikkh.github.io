@@ -13,7 +13,7 @@ import {displayFilter,buildingInput,receiveLight,lighting} from './lighting.js'
 import {wallLight} from './cascades.js'
 import {timberShader} from './timber.js'
 import {stains} from './wet.js'
-import {dayCurve,cloudShader} from './weather.js'
+import {dayCurve,cloudShader,cloudClock} from './weather.js'
 import {heavens} from './mirage.js'
 import * as T from './lib/three.module.min.js'
 import {texture,voxel} from './data.js'
@@ -4076,7 +4076,8 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     return working
   }
   if(!lightweight)await settle()
-  const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms,side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+layered(cloudShader)+heavens+`
+  const weatherLayers=cloudClock(T)
+  const dome=new T.Mesh(new T.SphereGeometry(5100,40,25),new T.ShaderMaterial({uniforms:{...uniforms,...weatherLayers.uniforms},side:T.BackSide,depthWrite:false,defines:{CLOUD_STEPS:mobile?20:34},vertexShader:vert,fragmentShader:varying+air+layered(cloudShader)+heavens+`
   void main(){vec3 d=normalize(P-cameraPosition);gl_FragColor=vec4(dreamSky(d,daylightSky(d,atmosphere(d))),1.);}`}))
   dome.renderOrder=-100
   scene.add(dome)
@@ -4229,7 +4230,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
   async function loadCloud(){
     if(uniforms.skyReady.value)return
     // 巻雲の到着まで立体の展開元を保持しない。片方だけ失敗した場合も成功した側を再利用する。
-    if(!cloudPromise)cloudPromise=voxel('cloud',640,88,80).then(t=>{
+    if(!cloudPromise)cloudPromise=voxel('cloud',128,128,252).then(t=>{
       checkLighting()
       if(lightweight)uploadLighting(renderer,t)
       return t
@@ -4253,6 +4254,7 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     uniforms.dusk.value=curve.dusk
     uniforms.rain.value=Number(water)
     sun.set(...curve.dir).normalize()
+    weatherLayers.update(actual,water)
     if(Math.abs(actual-previous)>.063){
       dirty=true;previous=actual
     }
@@ -4262,8 +4264,8 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
     const curve=dayCurve(h)
     // 時間を進める場合は早朝から昼、夕焼けへと移る前に空と雲を用意しておく。
     const [late]=await Promise.all([advance||curve.dusk>.56?evening||skyImage('sky2'):null,
-      // 夜間は daylightSky が雲を読まない。時間再生と雨天の昼公演では続けて使う。
-      (advance||water||(!curve.night&&curve.dusk>.008))&&!magic?loadCloud():null,magic?loadStars():null])
+      // 夜の静止時は雲を読まない。時間再生は昼間の表示にも備える。
+      (advance||!curve.night)&&!magic?loadCloud():null,magic?loadStars():null])
     checkLighting()
     if(token!==clock)return
     if(late){
@@ -4291,7 +4293,12 @@ export async function sunlight(renderer,scene,terrainSource,mobile,lightweight=f
       .replace('uniform bool mapped,measuredWest;', 'const bool mapped=true,measuredWest=false;')
     return tile
   }
-  return {textureEdge,targetEdge,prepareShadow,uniforms,rig,material,forestFloor,update,settle,cutouts,setTime,show,sunlightAt,refresh(){dirty=true},
+  return {textureEdge,targetEdge,prepareShadow,uniforms,rig,material,forestFloor,update,settle,cutouts,setTime,show,sunlightAt,
+    cloudShape(name){
+      const chosen=weatherLayers.select(name)
+      weatherLayers.update(currentShow==='day'?12:hour,wet)
+      return chosen
+    },refresh(){dirty=true},
     get sceneHour(){return hour},
     nearChanged(){near.set(999,0,0)},
     get closing(){return hour>=20.999&&!currentShow&&!uniforms.dream.value},
